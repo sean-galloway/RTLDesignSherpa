@@ -123,6 +123,11 @@
 //   SNOOP_INFLIGHT -- ACs accepted by one peer and not yet answered (the
 //                     responder serves one at a time; its transport skids
 //                     the next).  1 = one snoop per peer at a time.
+//   RPL_PRIO_BURSTS -- >= 1, default 4: whole memory bursts a waiting
+//                     replay yields to its requester's memory stream
+//                     before it takes priority (jet-prime BUG-005, as
+//                     onyx BUG-006; wait bound = the remainder of the
+//                     running burst + this many).
 //   Geometry per l1_pkg (the fabric moves lines; SETS/WAYS are package
 //   context only).
 //------------------------------------------------------------------------------
@@ -164,6 +169,7 @@ module jet_prime_pair_fabric
     parameter int AXI_USER_WIDTH = 1,
     parameter int FAB_SLOTS      = 16,
     parameter int SNOOP_INFLIGHT = 2,
+    parameter int RPL_PRIO_BURSTS = 4,
     localparam int STRB_W           = BUS_WIDTH / 8,
     localparam int FILL_BEATS       = LINE_BYTES / STRB_W,
     localparam int BEAT_INDEX_WIDTH = $clog2(FILL_BEATS),
@@ -390,6 +396,8 @@ module jet_prime_pair_fabric
             $error("jet_prime_pair_fabric: LINE_BYTES / BUS_WIDTH*8 must be a power of two >= 2");
         if ((BUS_WIDTH % 8) != 0)
             $error("jet_prime_pair_fabric: BUS_WIDTH must be a multiple of 8");
+        if (RPL_PRIO_BURSTS < 1)
+            $error("jet_prime_pair_fabric: RPL_PRIO_BURSTS must be >= 1");
         if (FAB_SLOTS < 2 || (1 << SLOT_W) < FAB_SLOTS)
             $error("jet_prime_pair_fabric: FAB_SLOTS must be >= 2");
         if ((1 << IW) < FAB_SLOTS)
@@ -765,11 +773,30 @@ module jet_prime_pair_fabric
     // priority (the memory R channel is the shared resource); the replay
     // fills the gaps, and once presented it holds until accepted (AXI
     // payload stability).
+    //
+    // Bounded wait (jet-prime BUG-005, the onyx BUG-006 fix): with memory
+    // streaming the direction's fills back to back the replay would never
+    // be presented.  Once a loaded replay has lost RPL_PRIO_BURSTS WHOLE
+    // memory bursts to its direction (a burst counts when its first beat
+    // was taken while the replay waited, r_rpl_inb, and its RLAST is
+    // taken; r_rpl_lost counts them) it takes priority (r_rpl_prio) at the
+    // next burst boundary and keeps it to its last beat.  Never while
+    // memory owns the direction's R channel (r_mem_own: from a presented
+    // memory beat to the taken RLAST), so neither source ever replaces
+    // the other's presented beat.  The burst running when the replay
+    // loaded does not count; cycles change only where that many bursts
+    // for one direction run back to back while its replay waits.
     // ------------------------------------------------------------------
+    localparam int RPKW = $clog2(RPL_PRIO_BURSTS + 1);
     logic [1:0]        r_rpl_vld;
     logic [SLOT_W-1:0] r_rpl_slot [2];
     logic [BEAT_INDEX_WIDTH-1:0] r_rpl_beat [2];
     logic [1:0]        r_rpl_hold;
+    logic [1:0]        r_rpl_prio;
+    logic [1:0]        r_rpl_inb;     // the current burst began while the replay waited
+    logic [RPKW-1:0]   r_rpl_lost [2];   // whole bursts lost so far (saturates)
+    logic [1:0]        r_mem_own;     // memory owns the R channel (a beat shown, RLAST not taken)
+    logic [1:0]        r_mem_mid;     // a burst's beat was taken and its RLAST not yet
 
     // replay candidate per direction (lowest index): verdict in, line
     // buffered (CD before CR) or no data to replay, not yet replayed
@@ -823,7 +850,8 @@ module jet_prime_pair_fabric
     always_comb begin
         for (int d = 0; d < 2; d++) begin
             w_mem_want[d] = w_mr_fwd & (w_mr_dir == 1'(d));
-            w_rpl_pres[d] = r_rpl_vld[d] & (r_rpl_hold[d] | ~w_mem_want[d]);
+            w_rpl_pres[d] = r_rpl_vld[d] & (r_rpl_hold[d] | ~w_mem_want[d]
+                                          | (r_rpl_prio[d] & ~r_mem_own[d]));
             w_mem_pres[d] = w_mem_want[d] & ~w_rpl_pres[d];
             w_rvalid[d]   = w_rpl_pres[d] | w_mem_pres[d];
             w_rpl_hs[d]   = w_rpl_pres[d] & c_rready[d];
@@ -896,24 +924,37 @@ module jet_prime_pair_fabric
     // orders the two in memory.  (Two first presented in the same cycle
     // cannot be a stale/new pair: the new owner's write-back follows its
     // own fill, which follows the verdict that the stale AW predates.)
+    //
+    // "Presented before" is a presentation-age order (jet-prime BUG-005,
+    // the onyx BUG-005 fix), not a re-armed flag: w_aw_older[e] says e's
+    // AW was first presented in an earlier cycle than the other's and both
+    // are still presented.  It is set in the cycle the other first presents
+    // (its r_aw_pres low) if e was already presented, kept while both stay
+    // presented, and false for an AW in its own first cycle -- so a cache
+    // that is taken and presents its next AW is younger than the one still
+    // waiting.  A strict order, so the yield is acyclic.  (The re-armed
+    // flag it replaces kept a write-back yielding after its older one was
+    // taken, to the taken cache's NEXT write-back, which yielded back.)
     logic [1:0] r_aw_pres;    // presented last cycle and not taken
-    logic [1:0] r_aw_yield;   // presented after the other's, same line
+    logic [1:0] r_aw_older;   // last cycle's w_aw_older
+    logic [1:0] w_aw_older;   // [e]: e presented before the other, both presented
     logic       w_aw_same_line;
     logic [1:0] w_aw_younger;
-    assign w_aw_same_line = c_awvalid[0] & c_awvalid[1]
-                            & (line_of(c_awaddr[0]) == line_of(c_awaddr[1]));
-    assign w_aw_younger[0] = w_aw_same_line
-                             & (r_aw_yield[0] | (r_aw_pres[1] & ~r_aw_pres[0]));
-    assign w_aw_younger[1] = w_aw_same_line
-                             & (r_aw_yield[1] | (r_aw_pres[0] & ~r_aw_pres[1]));
+    assign w_aw_same_line = line_of(c_awaddr[0]) == line_of(c_awaddr[1]);
+    assign w_aw_older[0]  = c_awvalid[0] & c_awvalid[1] & r_aw_pres[0]
+                            & (~r_aw_pres[1] | r_aw_older[0]);
+    assign w_aw_older[1]  = c_awvalid[0] & c_awvalid[1] & r_aw_pres[1]
+                            & (~r_aw_pres[0] | r_aw_older[1]);
+    assign w_aw_younger[0] = w_aw_older[1] & w_aw_same_line;
+    assign w_aw_younger[1] = w_aw_older[0] & w_aw_same_line;
 
     `ALWAYS_FF_RST(clk, rst_n,
         if (`RST_ASSERTED(rst_n)) begin
             r_aw_pres  <= '0;
-            r_aw_yield <= '0;
+            r_aw_older <= '0;
         end else begin
             r_aw_pres  <= c_awvalid & ~{c1_awready, c0_awready};
-            r_aw_yield <= w_aw_younger;
+            r_aw_older <= w_aw_older;
         end
     )
 
@@ -1054,6 +1095,10 @@ module jet_prime_pair_fabric
             r_mar_slot   <= '0;
             r_rpl_vld    <= '0;
             r_rpl_hold   <= '0;
+            r_rpl_prio   <= '0;
+            r_rpl_inb    <= '0;
+            r_mem_own    <= '0;
+            r_mem_mid    <= '0;
             r_wstate     <= W_IDLE;
             r_w_sel      <= '0;
             r_w_slot     <= '0;
@@ -1067,6 +1112,7 @@ module jet_prime_pair_fabric
                 r_cd_beat[d]  <= '0;
                 r_rpl_slot[d] <= '0;
                 r_rpl_beat[d] <= '0;
+                r_rpl_lost[d] <= '0;
             end
         end else begin
             // ---------------- pending queues: push the pulse, pop the grant
@@ -1181,11 +1227,38 @@ module jet_prime_pair_fabric
 
             // ---------------- replay engines
             for (int d = 0; d < 2; d++) begin
+                // memory owns the direction's R channel from a presented
+                // beat to the taken RLAST (a presented beat stays
+                // presented, so ownership persists across a refused cycle)
+                if (w_mem_pres[d])
+                    r_mem_own[d] <= ~(w_mem_hs[d] & mem_rlast);
+                // beats taken: a burst begun (first beat taken) and not ended
+                if (w_mem_hs[d])
+                    r_mem_mid[d] <= ~mem_rlast;
                 if (r_rpl_vld[d]) begin
+                    // whole bursts lost by the waiting replay: one that began
+                    // while it waited (its first beat taken with r_mem_mid
+                    // low) counts at its RLAST; a one-beat burst does both
+                    if (w_mem_hs[d]) begin
+                        automatic logic began = !r_mem_mid[d] || r_rpl_inb[d];
+                        if (!mem_rlast) begin
+                            r_rpl_inb[d] <= began;
+                        end else begin
+                            r_rpl_inb[d] <= 1'b0;
+                            if (began && (r_rpl_lost[d] != RPKW'(RPL_PRIO_BURSTS))) begin
+                                r_rpl_lost[d] <= r_rpl_lost[d] + RPKW'(1);
+                                if (r_rpl_lost[d] == RPKW'(RPL_PRIO_BURSTS - 1))
+                                    r_rpl_prio[d] <= 1'b1;
+                            end
+                        end
+                    end
                     if (w_rpl_hs[d]) begin
                         r_rpl_hold[d] <= 1'b0;
                         if (r_out_rlast[d]) begin
                             r_rpl_vld[d]               <= 1'b0;
+                            r_rpl_prio[d]              <= 1'b0;
+                            r_rpl_inb[d]               <= 1'b0;
+                            r_rpl_lost[d]              <= '0;
                             r_rpl_done[r_rpl_slot[d]]  <= 1'b1;
                         end else begin
                             r_rpl_beat[d] <= r_rpl_beat[d] + BEAT_INDEX_WIDTH'(1);
@@ -1198,6 +1271,9 @@ module jet_prime_pair_fabric
                     r_rpl_slot[d] <= w_rplc_slot[d];
                     r_rpl_beat[d] <= '0;
                     r_rpl_hold[d] <= 1'b0;
+                    r_rpl_prio[d] <= 1'b0;
+                    r_rpl_inb[d]  <= 1'b0;
+                    r_rpl_lost[d] <= '0;
                 end
             end
 

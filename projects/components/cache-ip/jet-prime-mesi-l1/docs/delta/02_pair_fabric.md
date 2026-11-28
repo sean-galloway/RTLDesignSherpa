@@ -121,7 +121,12 @@ Per direction the R channel carries memory pass-through beats (verdict:
 no DataTransfer) and replayed beats (the buffered CD line, or an upgrade's
 single no-data beat). The memory beat has priority (the memory R channel
 is the shared resource), the replay fills the gaps, and a presented replay
-beat holds until accepted (AXI payload stability).
+beat holds until accepted (AXI payload stability). The replay's wait is
+bounded (BUG-005): once a loaded replay has lost `RPL_PRIO_BURSTS` (default
+4) whole memory bursts to its direction, it takes the channel at the next
+burst boundary and keeps it to its last beat. Memory owns the channel from
+a presented beat to the taken RLAST (`r_mem_own`), so neither source
+replaces the other's presented beat.
 
 ### Write port
 
@@ -131,7 +136,10 @@ slot buffer with AWID `8'hA0 | dir`. A write-back AW to a line **holds
 while a slot on that line has no CR yet** or an absorption to it is
 pending, and **two write-backs to one line go in presentation order**: one
 presented while the other cache already presents one to the same line
-yields until that one is taken (BUG-002, [delta 05](05_wb_ownership.md):
+yields until that one is taken. The order is by presentation age
+(`w_aw_older`: first presented in an earlier cycle, both still
+presented), so the yield is acyclic (BUG-005: the re-armed flag it
+replaced could leave two write-backs yielding to each other) (BUG-002, [delta 05](05_wb_ownership.md):
 a victim whose drain had started when a snoop passed its line on still
 drains, and it must land before the new owner's write-back, not after;
 `ap_wb_order`). The absorption hold is what keeps that stale drain behind

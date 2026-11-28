@@ -369,17 +369,19 @@ module jet_prime_pair_fabric (
 	output wire [SLOT_W - 1:0] dbg_grant_slot;
 	initial begin
 		if ((16 & (16 - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:388:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 16 must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:394:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 16 must be a power of two");
 		if (((FILL_BEATS & (FILL_BEATS - 1)) != 0) || (FILL_BEATS < 2))
-			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:390:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 16 / 32*8 must be a power of two >= 2");
+			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:396:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 16 / 32*8 must be a power of two >= 2");
 		if ((32 % 8) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:392:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 32 must be a multiple of 8");
+			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:398:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 32 must be a multiple of 8");
+		if (4 < 1)
+			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:400:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 4 must be >= 1");
 		if ((4 < 2) || ((1 << SLOT_W) < 4))
-			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:394:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 4 must be >= 2");
+			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:402:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 4 must be >= 2");
 		if ((1 << IW) < 4)
-			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:396:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 2**3 must cover 4 (the memory read IDs)");
+			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:404:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 2**3 must cover 4 (the memory read IDs)");
 		if (2 < 1)
-			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:398:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 2 must be >= 1");
+			$display("Error [%0t] .flat_build/prep/jet_prime_pair_fabric.sv:406:13 - jet_prime_pair_fabric.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_pair_fabric: 2 must be >= 1");
 	end
 	localparam [3:0] ACSNOOP_READ_SHARED = 4'h1;
 	localparam [3:0] ACSNOOP_READ_UNIQUE = 4'h7;
@@ -731,10 +733,16 @@ module jet_prime_pair_fabric (
 	wire w_mr_fwd = (mem_rvalid & r_cr_done[w_mr_slot]) & ~r_dt[w_mr_slot];
 	wire w_mr_drop = (mem_rvalid & r_cr_done[w_mr_slot]) & r_dt[w_mr_slot];
 	wire w_mr_dir = r_dir[w_mr_slot];
+	localparam signed [31:0] RPKW = $clog2(4 + 1);
 	reg [1:0] r_rpl_vld;
 	reg [SLOT_W - 1:0] r_rpl_slot [0:1];
 	reg [BEAT_INDEX_WIDTH - 1:0] r_rpl_beat [0:1];
 	reg [1:0] r_rpl_hold;
+	reg [1:0] r_rpl_prio;
+	reg [1:0] r_rpl_inb;
+	reg [RPKW - 1:0] r_rpl_lost [0:1];
+	reg [1:0] r_mem_own;
+	reg [1:0] r_mem_mid;
 	reg [1:0] w_rplc_vld;
 	reg [SLOT_W - 1:0] w_rplc_slot [0:1];
 	function automatic signed [0:0] sv2v_cast_1_signed;
@@ -791,7 +799,7 @@ module jet_prime_pair_fabric (
 			for (d = 0; d < 2; d = d + 1)
 				begin
 					w_mem_want[d] = w_mr_fwd & (w_mr_dir == sv2v_cast_1_signed(d));
-					w_rpl_pres[d] = r_rpl_vld[d] & (r_rpl_hold[d] | ~w_mem_want[d]);
+					w_rpl_pres[d] = r_rpl_vld[d] & ((r_rpl_hold[d] | ~w_mem_want[d]) | (r_rpl_prio[d] & ~r_mem_own[d]));
 					w_mem_pres[d] = w_mem_want[d] & ~w_rpl_pres[d];
 					w_rvalid[d] = w_rpl_pres[d] | w_mem_pres[d];
 					w_rpl_hs[d] = w_rpl_pres[d] & c_rready[d];
@@ -851,20 +859,23 @@ module jet_prime_pair_fabric (
 	reg [1:0] r_w_rr;
 	reg [BEAT_INDEX_WIDTH - 1:0] r_w_beat;
 	reg [1:0] r_aw_pres;
-	reg [1:0] r_aw_yield;
+	reg [1:0] r_aw_older;
+	wire [1:0] w_aw_older;
 	wire w_aw_same_line;
 	wire [1:0] w_aw_younger;
-	assign w_aw_same_line = (c_awvalid[0] & c_awvalid[1]) & (line_of(c_awaddr[0]) == line_of(c_awaddr[1]));
-	assign w_aw_younger[0] = w_aw_same_line & (r_aw_yield[0] | (r_aw_pres[1] & ~r_aw_pres[0]));
-	assign w_aw_younger[1] = w_aw_same_line & (r_aw_yield[1] | (r_aw_pres[0] & ~r_aw_pres[1]));
+	assign w_aw_same_line = line_of(c_awaddr[0]) == line_of(c_awaddr[1]);
+	assign w_aw_older[0] = ((c_awvalid[0] & c_awvalid[1]) & r_aw_pres[0]) & (~r_aw_pres[1] | r_aw_older[0]);
+	assign w_aw_older[1] = ((c_awvalid[0] & c_awvalid[1]) & r_aw_pres[1]) & (~r_aw_pres[0] | r_aw_older[1]);
+	assign w_aw_younger[0] = w_aw_older[1] & w_aw_same_line;
+	assign w_aw_younger[1] = w_aw_older[0] & w_aw_same_line;
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n) begin
 			r_aw_pres <= 1'sb0;
-			r_aw_yield <= 1'sb0;
+			r_aw_older <= 1'sb0;
 		end
 		else begin
 			r_aw_pres <= c_awvalid & ~{c1_awready, c0_awready};
-			r_aw_yield <= w_aw_younger;
+			r_aw_older <= w_aw_older;
 		end
 	reg [1:0] w_wb_blocked;
 	always @(*) begin
@@ -998,6 +1009,10 @@ module jet_prime_pair_fabric (
 		input reg [SNI_IW - 1:0] inp;
 		sv2v_cast_C8806 = inp;
 	endfunction
+	function automatic signed [RPKW - 1:0] sv2v_cast_4E01F_signed;
+		input reg signed [RPKW - 1:0] inp;
+		sv2v_cast_4E01F_signed = inp;
+	endfunction
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n) begin
 			r_vld <= 1'sb0;
@@ -1021,6 +1036,10 @@ module jet_prime_pair_fabric (
 			r_mar_slot <= 1'sb0;
 			r_rpl_vld <= 1'sb0;
 			r_rpl_hold <= 1'sb0;
+			r_rpl_prio <= 1'sb0;
+			r_rpl_inb <= 1'sb0;
+			r_mem_own <= 1'sb0;
+			r_mem_mid <= 1'sb0;
 			r_wstate <= W_IDLE;
 			r_w_sel <= 1'sb0;
 			r_w_slot <= 1'sb0;
@@ -1037,6 +1056,7 @@ module jet_prime_pair_fabric (
 						r_cd_beat[d] <= 1'sb0;
 						r_rpl_slot[d] <= 1'sb0;
 						r_rpl_beat[d] <= 1'sb0;
+						r_rpl_lost[d] <= 1'sb0;
 					end
 			end
 		end
@@ -1159,24 +1179,50 @@ module jet_prime_pair_fabric (
 			begin : sv2v_autoblock_28
 				reg signed [31:0] d;
 				for (d = 0; d < 2; d = d + 1)
-					if (r_rpl_vld[d]) begin
-						if (w_rpl_hs[d]) begin
-							r_rpl_hold[d] <= 1'b0;
-							if (r_out_rlast[d]) begin
-								r_rpl_vld[d] <= 1'b0;
-								r_rpl_done[r_rpl_slot[d]] <= 1'b1;
+					begin
+						if (w_mem_pres[d])
+							r_mem_own[d] <= ~(w_mem_hs[d] & mem_rlast);
+						if (w_mem_hs[d])
+							r_mem_mid[d] <= ~mem_rlast;
+						if (r_rpl_vld[d]) begin
+							if (w_mem_hs[d]) begin : sv2v_autoblock_29
+								reg began;
+								began = !r_mem_mid[d] || r_rpl_inb[d];
+								if (!mem_rlast)
+									r_rpl_inb[d] <= began;
+								else begin
+									r_rpl_inb[d] <= 1'b0;
+									if (began && (r_rpl_lost[d] != sv2v_cast_4E01F_signed(4))) begin
+										r_rpl_lost[d] <= r_rpl_lost[d] + sv2v_cast_4E01F_signed(1);
+										if (r_rpl_lost[d] == sv2v_cast_4E01F_signed(4 - 1))
+											r_rpl_prio[d] <= 1'b1;
+									end
+								end
 							end
-							else
-								r_rpl_beat[d] <= r_rpl_beat[d] + sv2v_cast_9FF7F_signed(1);
+							if (w_rpl_hs[d]) begin
+								r_rpl_hold[d] <= 1'b0;
+								if (r_out_rlast[d]) begin
+									r_rpl_vld[d] <= 1'b0;
+									r_rpl_prio[d] <= 1'b0;
+									r_rpl_inb[d] <= 1'b0;
+									r_rpl_lost[d] <= 1'sb0;
+									r_rpl_done[r_rpl_slot[d]] <= 1'b1;
+								end
+								else
+									r_rpl_beat[d] <= r_rpl_beat[d] + sv2v_cast_9FF7F_signed(1);
+							end
+							else if (w_rpl_pres[d])
+								r_rpl_hold[d] <= 1'b1;
 						end
-						else if (w_rpl_pres[d])
-							r_rpl_hold[d] <= 1'b1;
-					end
-					else if (w_rplc_vld[d]) begin
-						r_rpl_vld[d] <= 1'b1;
-						r_rpl_slot[d] <= w_rplc_slot[d];
-						r_rpl_beat[d] <= 1'sb0;
-						r_rpl_hold[d] <= 1'b0;
+						else if (w_rplc_vld[d]) begin
+							r_rpl_vld[d] <= 1'b1;
+							r_rpl_slot[d] <= w_rplc_slot[d];
+							r_rpl_beat[d] <= 1'sb0;
+							r_rpl_hold[d] <= 1'b0;
+							r_rpl_prio[d] <= 1'b0;
+							r_rpl_inb[d] <= 1'b0;
+							r_rpl_lost[d] <= 1'sb0;
+						end
 					end
 			end
 			(* full_case, parallel_case *)
@@ -1209,7 +1255,7 @@ module jet_prime_pair_fabric (
 					end
 				default: r_wstate <= W_IDLE;
 			endcase
-			begin : sv2v_autoblock_29
+			begin : sv2v_autoblock_30
 				reg signed [31:0] s;
 				for (s = 0; s < 4; s = s + 1)
 					begin

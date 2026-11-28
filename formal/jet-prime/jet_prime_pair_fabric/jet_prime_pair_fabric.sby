@@ -4,6 +4,20 @@ prove_book
 cover
 
 [options]
+# --- jet-prime BUG-005 re-proof (begin) ---
+# On the BUG-005 fix (jet_prime_pair_fabric.sv md5 c45bd200, uncommitted:
+# the presentation-age AW order and the K-burst replay priority), flat
+# regenerated through the Makefile with RPL_PRIO_BURSTS=4 now pinned in
+# FLAT_POST (flat md5 bcd74b2b; REPO_ROOT=/tmp/rds-canonical-repo-root);
+# 2026-11-28; BMC bounds to the stated depth, NOT proofs; each task alone
+# in a scratch copy at nice 19 on a shared host (load ~50-65, 48 cores):
+#   cover       PASS, 22 / 22 reached, deepest cp_abs_landed step 14 (301 s)
+#   prove       PASS, depth 24 (5041 s, boolector)
+#   prove_book  PASS, depth 16 (9777 s, boolector)
+# The bounded LIVENESS of the same fix (the replay's wait, memory's delay,
+# the write-back yield, the write port's round-robin) is the separate unit
+# ../jet_prime_pair_fabric_live.
+# --- jet-prime BUG-005 re-proof (end) ---
 # Two safety tasks (see the harness header).  prove: the 25 "local"
 # properties, BMC depth 24 -- the longest single-transaction path at four
 # beats per line is a PassDirty fill (reset 2, pulse, grant, AR take, AC

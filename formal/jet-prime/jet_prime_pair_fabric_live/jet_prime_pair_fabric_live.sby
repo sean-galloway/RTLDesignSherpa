@@ -1,0 +1,153 @@
+[tasks]
+cover
+prove_own
+prove_rstab
+prove_rsrc
+prove_l4
+prove_l4rr
+prove_l2_mr
+prove_l2_rpl
+
+[options]
+# --- results (begin) ---
+# Measured 2026-11-28 on the BUG-005 fix (jet_prime_pair_fabric.sv md5
+# c45bd200, uncommitted; RPL_PRIO_BURSTS=4 pinned; flat md5 bcd74b2b, the
+# safety unit's), LIVE_E=0 unless stated; BMC bounds to the stated depth,
+# NOT proofs, except prove_own; wall times on a shared host (load ~50-65 on
+# 48 cores), each task alone in a scratch copy at nice 19:
+#   cover         PASS, 13 / 13 reached (61 s): younger AW yields step 4, a
+#                 next same-line AW while the last one's W runs step 5, the
+#                 yield resolved step 5, a replay behind memory step 9, a
+#                 candidate AW waiting > T_W step 11, a due replay waiting
+#                 > FB+1 step 14, >= 3/4 D_L4RR step 22, >= K*FB step 24,
+#                 r_rpl_prio set step 26, a prioritized replay presented over
+#                 a waiting memory beat step 26, a refused verdict-in memory
+#                 beat step 27, refused the full exact bound (4) step 30
+#   prove_own     PASS, k-induction depth 8 (5 s) -- UNBOUNDED
+#   prove_l4      PASS, depth 38 (35 s)
+#   prove_l4rr    PASS, depth 38 (38 s)
+#   prove_l2_mr   PASS, depth 50 (62 s)
+#   prove_l2_rpl  PASS, depth 128 (78 s, abc bmc3: no output asserted
+#                 in 128 frames)
+#   prove_rstab   (LIVE_E=1) RUNNING at hand-off (11:21, 3 h 25 min):
+#                 steps 0-28 clean, on step 29 of depth 40
+#   prove_rsrc    (LIVE_E=0, rready free) PASS, depth 40 (6113 s)
+# PRE-FIX RTL (HEAD jet_prime_pair_fabric.sv md5 a51e38ab, flat md5 5eeec614
+# = the committed pre-fix flat byte for byte), the same tasks unchanged:
+#   prove_l4      FAIL ap_l4_yield at step 5 (6 s) -- BUG-005's yield
+#                 deadlock reproduced (header of the harness: the trace)
+#   prove_l2_rpl  at the real bound (118, depth 128): FAIL ap_l2_rpl at
+#                 step 126 (317 s, smtbmc boolector) under a scratch-only
+#                 NARROWING of the environment (cache 0 issues nothing, no
+#                 write-backs, cache 0's responder answers without data --
+#                 assumptions only restrict, so the trace is a trace of the
+#                 full environment too): slot 1, a CleanUnique due from step
+#                 7, loaded into cache 1's engine at step 8, not presented
+#                 until step 125 (118 cycles of cache 1 memory beats).  The
+#                 task as committed (abc bmc3, full environment): RUNNING
+#                 at hand-off (11:21, 3 h 12 min) on frame 126 of 128, no
+#                 output asserted through frame 125
+#                 and with the asserted bound lowered to 40 (-DB_RPL_OVR=40,
+#                 boolector, depth 60, scratch only): FAIL ap_l2_rpl step 48
+#                 (203 s) -- the starvation trace (harness header)
+#   prove_l4rr    PASS depth 38 (75 s); prove_l2_mr PASS depth 50 (100 s):
+#                 neither rule changed in BUG-005 (pre-fix memory always won)
+# MUTANTS of the fix (each on a scratch copy of this flat; run on the
+# harness before its RSTAB / RSRC blocks and header were added -- the
+# property code these tasks compile is unchanged):
+#   age order symmetric (w_aw_older without its age term)
+#                                      FAIL ap_l4_yield step 4 (21 s)
+#   memory yields to any loaded replay (w_mem_pres = want & ~r_rpl_vld)
+#                                      FAIL ap_l2_mr step 14 (39 s)
+#   prio not gated by r_mem_own        EQUIVALENT: prove_own PASS (10 s),
+#                                      prove_l2_mr PASS (99 s), the safety
+#                                      unit's prove (depth 24) PASS (8010 s)
+#                                      -- the gate never decides (prio =>
+#                                      !r_mem_own, proven by k-induction
+#                                      above), so no property can fail on it
+#   prio raised at a taken mid-burst beat
+#                                      prove_own FAIL ap_prio_own step 22
+#                                      (as bmc depth 40, 68 s; as
+#                                      k-induction: UNKNOWN, the induction
+#                                      step fails, the base case passes)
+#   prio raised on a PRESENTED beat (onyx F5's shape)
+#                                      prove_own FAIL ap_prio_own step 22
+#                                      (bmc, 15 s); prove_rsrc PASS depth 40
+#                                      (5313 s): the gate holds R stable
+#   ... and with the gate dropped      FAIL ap_r_source step 22 (444 s):
+#                                      cache 1 refuses the 4th burst's first
+#                                      beat (rid 4) at step 20, the replay
+#                                      takes the channel at step 21 under
+#                                      RVALID (rid 3) -- the r_mem_own gate
+#                                      is what keeps R stable if the
+#                                      priority can rise mid-burst
+#   write-port pointer frozen          FAIL ap_l4_rr_only step 31 (83 s) =
+#                                      2 + B_L4RR(28) + 1, the first step
+#                                      it can fail
+# --- results (end) ---
+# jet_prime_pair_fabric BOUNDED LIVENESS (harness:
+# formal_jet_prime_pair_fabric_live.sv; its header holds the assumption set,
+# the fairness layer and every bound's derivation), LIVE_E=0.  Every task
+# but prove_own is BMC -- a bound to the stated depth, NOT a proof: depth d
+# checks steps 0..d-1, steps 0-1 are reset.  A wait counter with bound B
+# cannot fail before step 2 + B, so each depth is 2 + the task's largest
+# asserted bound + 8 steps of setup room; a shallower depth would pass by
+# arithmetic and check nothing.  Asserted bounds: L2.rpl 118 (derived 98),
+# L4.rr 28 (derived 23), L2.mr 4 (exact).  L2.mr's own rule would give 14;
+# its depth is set past the step where a prioritized replay first exists
+# (the cover task's cp_rpl_prio / cp_mr_tight steps, recorded above), or
+# the exact bound is checked only where memory cannot lose.  prove_own is
+# k-induction (mode prove): an UNBOUNDED result for the two invariants it
+# asserts.
+cover: mode cover
+cover: depth 50
+prove_own: mode prove
+prove_own: depth 8
+prove_rstab: mode bmc
+prove_rstab: depth 40
+prove_rsrc: mode bmc
+prove_rsrc: depth 40
+prove_l4: mode bmc
+prove_l4: depth 38
+prove_l4rr: mode bmc
+prove_l4rr: depth 38
+prove_l2_mr: mode bmc
+prove_l2_mr: depth 50
+prove_l2_rpl: mode bmc
+prove_l2_rpl: depth 128
+
+[engines]
+cover: smtbmc boolector
+prove_own: smtbmc boolector
+prove_rstab: smtbmc boolector
+prove_rsrc: smtbmc boolector
+prove_l4: smtbmc boolector
+prove_l4rr: smtbmc boolector
+prove_l2_mr: smtbmc boolector
+prove_l2_rpl: abc bmc3
+
+[script]
+# -mem2reg as the safety unit (the transaction table's unpacked arrays)
+read_verilog -formal -sv -mem2reg jet_prime_pair_fabric_flat.v
+cover: read -formal -sv -DP_COVER -DP_FIXREGS -DP_L2_RPL -DP_L2_MR -DP_L4 formal_jet_prime_pair_fabric_live.sv
+prove_own: read -formal -sv -DP_OWN -DP_FIXREGS formal_jet_prime_pair_fabric_live.sv
+prove_rstab: read -formal -sv -DP_RSTAB -DLIVE_E=1 formal_jet_prime_pair_fabric_live.sv
+prove_rsrc: read -formal -sv -DP_RSRC -DF_RR_FREE formal_jet_prime_pair_fabric_live.sv
+prove_l4: read -formal -sv -DP_L4 formal_jet_prime_pair_fabric_live.sv
+prove_l4rr: read -formal -sv -DP_L4RR formal_jet_prime_pair_fabric_live.sv
+prove_l2_mr: read -formal -sv -DP_L2_MR formal_jet_prime_pair_fabric_live.sv
+prove_l2_rpl: read -formal -sv -DP_L2_RPL formal_jet_prime_pair_fabric_live.sv
+proc
+# every wire here exists in the pre-fix RTL too (the property tasks run on
+# it unchanged); the fix's own registers only for the tasks that read them
+expose jet_prime_pair_fabric/w:r_cr_done jet_prime_pair_fabric/w:r_dt jet_prime_pair_fabric/w:r_nodata jet_prime_pair_fabric/w:r_ar_taken jet_prime_pair_fabric/w:r_rpl_done jet_prime_pair_fabric/w:r_pd jet_prime_pair_fabric/w:r_dir jet_prime_pair_fabric/w:r_rpl_vld jet_prime_pair_fabric/w:w_aw_younger jet_prime_pair_fabric/w:w_wb_blocked jet_prime_pair_fabric/w:w_mem_pres jet_prime_pair_fabric/w:w_rpl_pres jet_prime_pair_fabric/w:r_wstate jet_prime_pair_fabric/w:r_w_sel
+cover: expose jet_prime_pair_fabric/w:r_rpl_prio jet_prime_pair_fabric/w:r_mem_own
+prove_own: expose jet_prime_pair_fabric/w:r_rpl_prio jet_prime_pair_fabric/w:r_mem_own
+prep -top formal_jet_prime_pair_fabric_live
+memory_map
+# sv2v keeps the RTL's elaboration-time $error guards as $print cells
+delete t:$print
+
+[files]
+formal_jet_prime_pair_fabric_live.sv
+jet_prime_pair_fabric_flat.v
