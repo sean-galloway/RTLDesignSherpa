@@ -1029,7 +1029,10 @@ def test_ddr2_char_perf(request):
               "SCHED_CORE": os.environ.get("TEST_SCHED_CORE", "0"),  # pumice is FR-FCFS (owner, 2026-10-22)
               # TEST_CLOSE_ON_DRAIN=0/1 overrides pumice's close-on-drain (TASK-044 A/B); unset = the RTL default
               **({"CLOSE_ON_DRAIN": os.environ["TEST_CLOSE_ON_DRAIN"]} if os.environ.get("TEST_CLOSE_ON_DRAIN") else {}),
-              **({} if os.environ.get("TEST_DUAL", "1") == "1" else {"DUAL_ISSUE": "0"}),  # the macro default is the lane (FPGA SKU)
+              # Explicit, not inherited (memory-controllers MC-028): with only the
+              # "0" case passed, a stale 0 default on ddr2_char_uart_tb_top built
+              # the lane out of every "lane on" run from 2026-11-27 to 11-28.
+              "DUAL_ISSUE": "1" if os.environ.get("TEST_DUAL", "1") == "1" else "0",
               # TEST_WR_CAM_DEPTH: the write pool (memory-controllers MC-015); unset = the macro default (8)
               **({"WR_CAM_DEPTH": os.environ["TEST_WR_CAM_DEPTH"]} if os.environ.get("TEST_WR_CAM_DEPTH") else {}),
               # CHAR_RESEARCH_CFG=1: the research configuration (combiners, snarf, narrow pack, pick modes on); the FPGA SKU is the default
