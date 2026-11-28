@@ -264,6 +264,10 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
    2,653 / 1,944 at +1.557 ns with USE_MONITOR=0. The observer is 1,144
    LUT (13 %), 624 FF and 171 LUTRAM; no block RAM either way. The
    counters stay in both rows (USE_MONITOR does not remove them).
+   **2026-11-28,** with the BUG-004..006 fixes and the observer's input
+   stage: `onyx_top` out of context 8,882 LUT / 3,514 FF / 2,115 LUTRAM
+   at +0.665 ns (the worst path the CCU's own, 13 levels); the Genesys2
+   rig SEL 4 +0.366 ns, SEL 5 +0.769 ns.
 6. **No slower than the fabric it replaces.** On the cache-ip reference
    rig's pair sweeps, onyx in parallel-issue mode (D6) at cycles per
    transaction equal to `jet_prime_pair_fabric`'s (bin 7, both injectors)

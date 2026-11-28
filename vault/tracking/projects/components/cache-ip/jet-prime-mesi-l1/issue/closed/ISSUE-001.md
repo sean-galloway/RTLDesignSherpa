@@ -1,6 +1,6 @@
 # ISSUE-001: jet-prime's fill-to-snoop-to-data-array path swings across the 0.2 ns budget from build to build (+0.252 to -0.204 ns routed on the Genesys2 ref rig)
 
-**Status:** open (filed 2026-11-27; first structural cut in 2026-11-27, owner to decide whether it is enough -- see Progress).
+**Status:** closed 2026-11-28 -- resolved by three structural cuts (see Progress and Resolution).
 **Owner:** TBD
 **Where:** the jet-prime cache (`jet_prime_top` / `jet_prime_coh_core`):
 the fill stage's read pointer -> the snoop front end's request
@@ -87,3 +87,32 @@ latency. Resolves to a task (the fix) or a recorded decision.
   the grant and the probe -- an idle port (neither the snoop's nor the
   capture's) always leads the pending snoop's beat 0, which equals the
   grant-cycle address whenever that one is used.
+- 2026-11-28 **third cut: port B's address select no longer looks at the
+  grant or the probe.** In `jet_prime_control` (DATA_SYNC_READ = 1) the
+  port leads `{w_sn_set, 0}` whenever neither the snoop (SN_DATA) nor the
+  capture (`r_cap_busy`) owns it; in the grant cycle that is the address
+  the old `w_sn_portb_pre` select chose (a grant needs SN_IDLE and
+  `~w_cap_active`), and in any other idle cycle no one consumes the word.
+  `w_cap_adr` drops the redundant `~w_sn_portb_pre`; a FORMAL assertion
+  states that the beat-0 lead never overlaps the capture. Formal pins
+  DATA_SYNC_READ = 0, so the control flat (md5 60bdc313) is equivalent to
+  cut 2's: yosys `equiv_induct` proves 2,550 / 2,550 cells, and a mutant
+  of the shared port-B mux leaves 4 unproven -- the running cut-2 proofs
+  carry over. Lint SEL 3 / 4 / 5 clean; jet-prime 155, onyx 75, ref 27
+  passed from clean. SEL 3 routed WNS **+0.857 ns**
+  (`ref_jetpp_i001d_2026-11-28.bit`, sha256 49760b3b3db33072); SEL 4
+  +0.366, SEL 5 +0.769 (with onyx's observer input stage, built together).
+  Board (20261128T143428Z): SEL 3 smoke, dual and single sweeps, io PASS,
+  all 110 cells cycle-, CRC- and bin-identical to cut 2, 0 errors -- the
+  cut costs no snoop latency.
+
+## Resolution
+
+Fixed structurally, no latency cost. The cone (fill stage head ->
+`fill_done` -> `sn_safe_o` -> snoop grant -> tag probe -> data port-B
+address) is cut in three places: the fill stage's head from a flop
+(`gaxi_skid_buffer`), a dedicated CU-done port without the capture-hold
+compare, and a port-B address select independent of the grant and the
+probe. SEL 3 went from -0.204 / +0.252 to +0.857 ns, and every board
+sweep is cycle-identical to the uncut design. Neither the register-the-
+snoop-request option nor its latency cost was needed.

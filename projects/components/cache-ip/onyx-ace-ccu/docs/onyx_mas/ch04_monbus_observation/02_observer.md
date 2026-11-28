@@ -23,8 +23,8 @@
 
 # Holders, Drop-and-Count and the Mask Layers
 
-**RTL:** `onyx_monlite.sv:191-219` (grant time, window), `303-347`
-(layers), `349-411` (holders and drain), `413-488` (output queue, drop
+**RTL:** `onyx_monlite.sv:186-249` (input stage), `256-284` (grant time, window), `368-412`
+(layers), `414-476` (holders and drain), `478-553` (output queue, drop
 report, `USE_MONITOR`).
 
 `onyx_monlite` is a drop-and-count observer: it drives nothing in the
@@ -35,10 +35,19 @@ and nothing backpressures `onyx_ccu` (handbook
 ## Datapath
 
 ```
-evt_* taps -> admission (layers, window) -> per-instance holder, 2 deep
+evt_* taps -> input stage (r_ev_*) -> admission (layers, window) -> per-instance holder, 2 deep
            -> round-robin drain, one a cycle -> gaxi_fifo_sync u_out_q (OUT_DEPTH)
            -> monbus_valid / monbus_packet / monbus_timestamp
 ```
+
+**Input stage.** Every event pulse and its payload are registered on
+entry (`r_ev_*`; the valids reset, the payloads do not). The CCU's
+same-cycle grant, gather and lock logic and the observer's window compare,
+holders and drop count are then separate timing paths: on the Genesys2
+rig the worst onyx path had run from a cache's request address through the
+grant into `r_dropped`, 23 levels. Every packet leaves one cycle later;
+counts, per-class order and the gather latency (a difference of two
+delayed events) are unchanged.
 
 **Holders.** Each of the `N_CL` class instances has a two-entry holder
 (`h_cnt`, `h_d0`, `h_d1`). An admitted event is pushed into its holder if
@@ -98,7 +107,7 @@ fire[c]   = event[c] & w_perf_on & ~cfg_perf_mask[code[c][3:0]]
 | requester | `cfg_port_mask[N_REQ-1:0]` | `TXN_START` by the requester, `GATHER_DONE` / `READ_WASTED` by the answering port, `LOCK_WAIT` by the waiter, `WRITEBACK` only for the IO's (a cache write-back carries no port); `MEM_READ` and `ABSORB` are never port-masked |
 | content | `cfg_addr_win_enable`, `cfg_addr_win_low`, `cfg_addr_win_high` | inclusive address window; disabled = everything |
 
-: Table 4.2: Admission layers (`onyx_monlite.sv:303-347`)
+: Table 4.2: Admission layers (`onyx_monlite.sv:368-412`)
 
 A masked or out-of-window event is dropped **at the source**: it enters
 no holder and is not counted as lost. The drop report says only what the

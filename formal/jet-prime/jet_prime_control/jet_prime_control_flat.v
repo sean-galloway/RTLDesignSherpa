@@ -1717,7 +1717,7 @@ module jet_prime_control (
 	assign dat_a_wr_be_o = (w_cmt_datwr ? (r_cmt_state == C_CU_MERGE ? r_upgr_be : w_slot_be) : r_srv_be);
 	localparam signed [31:0] l1_pkg_AMBER_CRRESP_DT = 0;
 	assign w_sn_portb_pre = ((0 & w_sn_gnt) & ~w_src_wb) & w_sn_crresp[l1_pkg_AMBER_CRRESP_DT];
-	assign w_cap_adr = (r_cap_busy & ~w_sn_portb) & ~w_sn_portb_pre;
+	assign w_cap_adr = r_cap_busy & ~w_sn_portb;
 	assign w_cap_active = r_cap_busy | (0 & r_cap_d1);
 	function automatic [BEAT_W - 1:0] sv2v_cast_6E789;
 		input reg [BEAT_W - 1:0] inp;
@@ -1727,12 +1727,12 @@ module jet_prime_control (
 		if (_sv2v_0)
 			;
 		if (0) begin
-			if (w_sn_portb_pre)
-				dat_b_addr_o = {w_sn_set, sv2v_cast_6E789_signed(0)};
-			else if (w_sn_portb)
+			if (w_sn_portb)
 				dat_b_addr_o = {r_sn_set, (sn_cdready_i ? sv2v_cast_6E789(r_sn_beat + 1'b1) : r_sn_beat)};
-			else
+			else if (r_cap_busy)
 				dat_b_addr_o = {r_cap_set, r_cap_beat};
+			else
+				dat_b_addr_o = {w_sn_set, sv2v_cast_6E789_signed(0)};
 			dat_b_way_o = (r_cap_d1 ? r_cap_way : (w_sn_portb ? r_sn_way : r_cap_way));
 		end
 		else begin

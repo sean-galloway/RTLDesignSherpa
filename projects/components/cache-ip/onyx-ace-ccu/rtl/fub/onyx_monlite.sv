@@ -183,6 +183,71 @@ module onyx_monlite
     output logic [7:0]                  dropped_count
 );
 
+    // ------------------------------------------------------------------
+    // Input stage: every event and its payload are registered here, so the
+    // CCU's same-cycle grant / gather / lock logic and this observer's
+    // window compare, holders and drop count are separate timing paths
+    // (the Genesys2 rig's worst onyx path ran from the request address
+    // through the grant into r_dropped, 23 levels).  Every packet leaves one
+    // cycle later; counts, order and the gather latency (a difference of
+    // two delayed events) are unchanged.
+    // ------------------------------------------------------------------
+    logic r_ev_grant;
+    logic [RQ_W-1:0] r_ev_grant_port;
+    logic [SLOT_W-1:0] r_ev_grant_slot;
+    logic [ADDR_WIDTH-1:0] r_ev_grant_addr;
+    logic [2:0] r_ev_grant_cls;
+    logic [N_PORTS-1:0] r_ev_ac;
+    logic [N_PORTS-1:0] r_ev_gather;
+    logic [SLOT_W-1:0] r_ev_gather_slot [N_PORTS];
+    logic [N_PORTS-1:0] r_ev_gather_dt;
+    logic [N_PORTS-1:0] r_ev_gather_pd;
+    logic r_ev_mem_ar;
+    logic [SLOT_W-1:0] r_ev_mem_ar_slot;
+    logic [N_PORTS-1:0] r_ev_read_wasted;
+    logic r_ev_absorb;
+    logic [SLOT_W-1:0] r_ev_absorb_slot;
+    logic r_ev_wb;
+    logic [RQ_W-1:0] r_ev_wb_port;
+    logic [ADDR_WIDTH-1:0] r_ev_wb_addr;
+    logic [N_REQ-1:0] r_ev_lock_wait;
+    logic [ADDR_WIDTH-1:0] r_ev_lock_wait_addr [N_REQ];
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
+            r_ev_grant <= '0;
+            r_ev_ac <= '0;
+            r_ev_gather <= '0;
+            r_ev_mem_ar <= '0;
+            r_ev_read_wasted <= '0;
+            r_ev_absorb <= '0;
+            r_ev_wb <= '0;
+            r_ev_lock_wait <= '0;
+        end else begin
+            r_ev_grant <= evt_grant_i;
+            r_ev_ac <= evt_ac_i;
+            r_ev_gather <= evt_gather_i;
+            r_ev_mem_ar <= evt_mem_ar_i;
+            r_ev_read_wasted <= evt_read_wasted_i;
+            r_ev_absorb <= evt_absorb_i;
+            r_ev_wb <= evt_wb_i;
+            r_ev_lock_wait <= evt_lock_wait_i;
+        end
+    )
+    always_ff @(posedge clk) begin
+        r_ev_grant_port <= evt_grant_port_i;
+        r_ev_grant_slot <= evt_grant_slot_i;
+        r_ev_grant_addr <= evt_grant_addr_i;
+        r_ev_grant_cls <= evt_grant_cls_i;
+        r_ev_gather_slot <= evt_gather_slot_i;
+        r_ev_gather_dt <= evt_gather_dt_i;
+        r_ev_gather_pd <= evt_gather_pd_i;
+        r_ev_mem_ar_slot <= evt_mem_ar_slot_i;
+        r_ev_absorb_slot <= evt_absorb_slot_i;
+        r_ev_wb_port <= evt_wb_port_i;
+        r_ev_wb_addr <= evt_wb_addr_i;
+        r_ev_lock_wait_addr <= evt_lock_wait_addr_i;
+    end
+
     initial begin
         if ((OUT_DEPTH & (OUT_DEPTH - 1)) != 0 || OUT_DEPTH < 2)
             $error("onyx_monlite: OUT_DEPTH must be a power of two >= 2");
@@ -196,7 +261,7 @@ module onyx_monlite
         if (`RST_ASSERTED(rst_n)) begin
             for (int s = 0; s < SLOTS; s++) r_grant_cyc[s] <= '0;
         end else begin
-            if (evt_grant_i) r_grant_cyc[evt_grant_slot_i] <= i_mon_time;
+            if (r_ev_grant) r_grant_cyc[r_ev_grant_slot] <= i_mon_time;
         end
     )
 
@@ -208,14 +273,14 @@ module onyx_monlite
     function automatic logic in_win(input logic [ADDR_WIDTH-1:0] a);
         return !cfg_addr_win_enable || ((a >= cfg_addr_win_low) && (a <= cfg_addr_win_high));
     endfunction
-    wire  w_grant_in_win = in_win(evt_grant_addr_i);
+    wire  w_grant_in_win = in_win(r_ev_grant_addr);
     logic [SLOTS-1:0] r_slot_watch;
     `ALWAYS_FF_RST(clk, rst_n,
         if (`RST_ASSERTED(rst_n)) r_slot_watch <= '0;
-        else if (evt_grant_i) r_slot_watch[evt_grant_slot_i] <= w_grant_in_win;
+        else if (r_ev_grant) r_slot_watch[r_ev_grant_slot] <= w_grant_in_win;
     )
     function automatic logic slot_watch(input logic [SLOT_W-1:0] s);
-        return (evt_grant_i && (evt_grant_slot_i == s)) ? w_grant_in_win : r_slot_watch[s];
+        return (r_ev_grant && (r_ev_grant_slot == s)) ? w_grant_in_win : r_slot_watch[s];
     endfunction
 
     // ------------------------------------------------------------------
@@ -236,7 +301,7 @@ module onyx_monlite
     logic [RQ_W-1:0]    w_lw_port;
     logic [15:0]        w_lw_dur_out;
     always_comb begin
-        w_lw_release = r_lw_active & ~evt_lock_wait_i;
+        w_lw_release = r_lw_active & ~r_ev_lock_wait;
         w_lw_fire    = 1'b0;
         w_lw_win_out = 1'b0;
         w_lw_port    = '0;
@@ -262,11 +327,11 @@ module onyx_monlite
             end
         end else begin
             for (int d = 0; d < N_REQ; d++) begin
-                if (evt_lock_wait_i[d]) begin
+                if (r_ev_lock_wait[d]) begin
                     r_lw_active[d] <= 1'b1;
                     if (!r_lw_active[d]) begin
                         r_lw_dur[d] <= 16'd1;
-                        r_lw_win[d] <= in_win(evt_lock_wait_addr_i[d]);
+                        r_lw_win[d] <= in_win(r_ev_lock_wait_addr[d]);
                     end else if (r_lw_dur[d] != 16'hFFFF) r_lw_dur[d] <= r_lw_dur[d] + 16'd1;
                 end else begin
                     r_lw_active[d] <= 1'b0;
@@ -306,41 +371,41 @@ module onyx_monlite
     wire w_err_on  = cfg_mon_enable && cfg_error_enable && !cfg_pkt_mask[PktTypeError]
                      && !cfg_error_mask[DROP_CODE[3:0]];
 
-    wire [63:0] w_grant_data = 64'(evt_grant_port_i) | (64'(evt_grant_cls_i) << 5) | (64'(evt_grant_slot_i) << 8);
+    wire [63:0] w_grant_data = 64'(r_ev_grant_port) | (64'(r_ev_grant_cls) << 5) | (64'(r_ev_grant_slot) << 8);
     wire [63:0] w_lw_data    = 64'(w_lw_port) | (64'(w_lw_dur_out) << 8);
 
     always_comb begin
         for (int p = 0; p < N_PORTS; p++) begin
             // GATHER_DONE: [7:0] slot | [8] DT | [9] PD | [15:12] answering port | [31:16] grant-to-gather cycles
             c_code[p] = 8'(ONYX_EV_GATHER_DONE);
-            c_data[p] = 64'(evt_gather_slot_i[p]) | (64'(evt_gather_dt_i[p]) << 8) | (64'(evt_gather_pd_i[p]) << 9)
+            c_data[p] = 64'(r_ev_gather_slot[p]) | (64'(r_ev_gather_dt[p]) << 8) | (64'(r_ev_gather_pd[p]) << 9)
                       | (64'(p) << 12)
-                      | (64'(16'(i_mon_time - r_grant_cyc[evt_gather_slot_i[p]])) << 16);
-            c_raw[p]  = evt_gather_i[p];
+                      | (64'(16'(i_mon_time - r_grant_cyc[r_ev_gather_slot[p]])) << 16);
+            c_raw[p]  = r_ev_gather[p];
             c_port_masked[p] = cfg_port_mask[p];
-            c_in_win[p] = slot_watch(evt_gather_slot_i[p]);
+            c_in_win[p] = slot_watch(r_ev_gather_slot[p]);
             c_code[N_PORTS + p] = 8'(ONYX_EV_READ_WASTED);
             c_data[N_PORTS + p] = 64'(p) << 12;
-            c_raw[N_PORTS + p]  = evt_read_wasted_i[p];
+            c_raw[N_PORTS + p]  = r_ev_read_wasted[p];
             c_port_masked[N_PORTS + p] = cfg_port_mask[p];
-            c_in_win[N_PORTS + p] = slot_watch(evt_gather_slot_i[p]);   // the wasted read's slot is the gather's
+            c_in_win[N_PORTS + p] = slot_watch(r_ev_gather_slot[p]);   // the wasted read's slot is the gather's
         end
-        c_code[CL_MEM] = 8'(ONYX_EV_MEM_READ);  c_data[CL_MEM] = 64'(evt_mem_ar_slot_i); c_raw[CL_MEM] = evt_mem_ar_i;
-        c_code[CL_TXN] = 8'(ONYX_EV_TXN_START); c_data[CL_TXN] = w_grant_data;           c_raw[CL_TXN] = evt_grant_i;
-        c_code[CL_ABS] = 8'(ONYX_EV_ABSORB);    c_data[CL_ABS] = 64'(evt_absorb_slot_i); c_raw[CL_ABS] = evt_absorb_i;
-        c_code[CL_WB]  = 8'(ONYX_EV_WRITEBACK); c_data[CL_WB]  = 64'(evt_wb_port_i);     c_raw[CL_WB]  = evt_wb_i;
+        c_code[CL_MEM] = 8'(ONYX_EV_MEM_READ);  c_data[CL_MEM] = 64'(r_ev_mem_ar_slot); c_raw[CL_MEM] = r_ev_mem_ar;
+        c_code[CL_TXN] = 8'(ONYX_EV_TXN_START); c_data[CL_TXN] = w_grant_data;           c_raw[CL_TXN] = r_ev_grant;
+        c_code[CL_ABS] = 8'(ONYX_EV_ABSORB);    c_data[CL_ABS] = 64'(r_ev_absorb_slot); c_raw[CL_ABS] = r_ev_absorb;
+        c_code[CL_WB]  = 8'(ONYX_EV_WRITEBACK); c_data[CL_WB]  = 64'(r_ev_wb_port);     c_raw[CL_WB]  = r_ev_wb;
         c_code[CL_LW]  = 8'(ONYX_EV_LOCK_WAIT); c_data[CL_LW]  = w_lw_data;              c_raw[CL_LW]  = w_lw_fire;
         c_port_masked[CL_MEM] = 1'b0;
-        c_port_masked[CL_TXN] = cfg_port_mask[evt_grant_port_i];
+        c_port_masked[CL_TXN] = cfg_port_mask[r_ev_grant_port];
         c_port_masked[CL_ABS] = 1'b0;
         // a cache's write-back carries no port in v1 (0, unmasked); the IO's
         // write carries its requester and the IO's mask drops it
-        c_port_masked[CL_WB]  = (evt_wb_port_i == RQ_W'(N_PORTS)) ? cfg_port_mask[N_PORTS] : 1'b0;
+        c_port_masked[CL_WB]  = (r_ev_wb_port == RQ_W'(N_PORTS)) ? cfg_port_mask[N_PORTS] : 1'b0;
         c_port_masked[CL_LW]  = cfg_port_mask[w_lw_port];
-        c_in_win[CL_MEM] = slot_watch(evt_mem_ar_slot_i);
+        c_in_win[CL_MEM] = slot_watch(r_ev_mem_ar_slot);
         c_in_win[CL_TXN] = w_grant_in_win;
-        c_in_win[CL_ABS] = slot_watch(evt_absorb_slot_i);
-        c_in_win[CL_WB]  = in_win(evt_wb_addr_i);
+        c_in_win[CL_ABS] = slot_watch(r_ev_absorb_slot);
+        c_in_win[CL_WB]  = in_win(r_ev_wb_addr);
         c_in_win[CL_LW]  = w_lw_win_out;
         for (int c = 0; c < N_CL; c++)
             c_fire[c] = c_raw[c] && w_perf_on && !cfg_perf_mask[c_code[c][3:0]] && !c_port_masked[c] && c_in_win[c];
@@ -470,7 +535,7 @@ module onyx_monlite
 
     /* verilator lint_off UNUSEDSIGNAL */
     logic unused_fifo;
-    assign unused_fifo = &{1'b0, fifo_count, evt_ac_i};
+    assign unused_fifo = &{1'b0, fifo_count, r_ev_ac};
     /* verilator lint_on UNUSEDSIGNAL */
 
     if (USE_MONITOR) begin : gen_monitor

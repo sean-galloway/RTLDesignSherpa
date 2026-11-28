@@ -832,3 +832,18 @@ Found and measured:
   hot set and IO all PASS, 0 errors, 0 UNEXPECTED. Criterion 6 against
   the current fabric: SEL 4 identical in 31 of 55 dual cells, -3.30 to
   +1.88 % (the pre-fix onyx: 42 of 55, -0.27 to +0.51 %).
+- 2026-11-28 **Observer input stage (timing):** the Genesys2 rig's worst
+  onyx path ran from a cache's request address through the grant into
+  `onyx_monlite`'s drop counter (23 levels; SEL 4 +0.179 ns, under the
+  0.2 ns budget, +0.251 a build earlier). `onyx_monlite` now registers
+  every event and its payload on entry (`r_ev_*`): packets leave one cycle
+  later, counts and order unchanged. Out of context `onyx_top` +0.665 ns
+  (8,882 LUT / 3,514 FF / 2,115 LUTRAM; the worst path now the CCU's own,
+  13 levels). onyx 75, ref 27 passed from clean. Genesys2 SEL 4 +0.366 ns
+  (`ref_onyx_b11_2026-11-28.bit` sha256 4af76522fc4faac7), SEL 5 +0.769
+  (`ref_onyxd_b11`, 6070c08693483283), built with jet-prime ISSUE-001's
+  third cut. Board 20261128T143428Z: smoke, dual, hot set and io PASS, 0
+  errors; every cell cycle- and CRC-identical to the previous build and
+  the exact counters identical; the MonBus tally bins move by about 1 %
+  (every class enabled floods the bus by design; which packets lose the
+  drain shifts with the one-cycle delay -- the bins are lower bounds).

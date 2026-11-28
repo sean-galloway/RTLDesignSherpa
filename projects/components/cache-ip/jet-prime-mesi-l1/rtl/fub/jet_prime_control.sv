@@ -1819,18 +1819,28 @@ module jet_prime_control
     // so the two words never share a data cycle.
     assign w_sn_portb_pre = DATA_SYNC_READ & w_sn_gnt & ~w_src_wb
                             & w_sn_crresp[AMBER_CRRESP_DT];
-    assign w_cap_adr      = r_cap_busy & ~w_sn_portb & ~w_sn_portb_pre;
+    // The grant needs ~w_cap_active (sn_safe_o), so w_sn_portb_pre never
+    // overlaps r_cap_busy: the capture's claim does not depend on it.
+    assign w_cap_adr      = r_cap_busy & ~w_sn_portb;
     assign w_cap_active   = r_cap_busy | (DATA_SYNC_READ & r_cap_d1);
 
     always_comb begin
         if (DATA_SYNC_READ) begin
-            if (w_sn_portb_pre) begin
-                dat_b_addr_o = {w_sn_set, BEAT_W'(0)};
-            end else if (w_sn_portb) begin
+            // jet-prime ISSUE-001: the select never looks at the grant or
+            // the tag probe (the DT bit in w_sn_portb_pre).  A port that is
+            // neither the snoop's nor the capture's leads the pending
+            // snoop's beat 0 every cycle; in the grant cycle that is
+            // exactly the w_sn_portb_pre address (the grant needs SN_IDLE
+            // and ~w_cap_active), and in any other idle cycle nobody
+            // consumes the word (the capture uses the word of a cycle it
+            // presented in, r_cap_d1).
+            if (w_sn_portb) begin
                 dat_b_addr_o = {r_sn_set, sn_cdready_i ? BEAT_W'(r_sn_beat + 1'b1)
                                                        : r_sn_beat};
-            end else begin
+            end else if (r_cap_busy) begin
                 dat_b_addr_o = {r_cap_set, r_cap_beat};
+            end else begin
+                dat_b_addr_o = {w_sn_set, BEAT_W'(0)};
             end
             // the way is applied in the DATA cycle
             dat_b_way_o = r_cap_d1 ? r_cap_way
@@ -2443,6 +2453,12 @@ module jet_prime_control
     assert property (@(posedge clk) disable iff (!rst_n)
         ((w_sn_gnt & w_mshr_pre_ar & ~w_src_wb) |-> (w_sn_src == SRC_NONE)))
         else $error("jet_prime_control: pre-AR pending fill answered as a live fill");
+
+    // The grant-cycle beat-0 lead and the capture never share port B
+    // (the idle-port address lead in dat_b_addr_o relies on it).
+    assert property (@(posedge clk) disable iff (!rst_n)
+        (w_sn_portb_pre |-> (~r_cap_busy & ~r_cap_d1 & ~w_sn_portb)))
+        else $error("jet_prime_control: snoop beat-0 lead overlaps the capture");
 
     // A deferred effect is recorded only on a live (claimed) entry -- the
     // matched entry cannot retire mid-service (commits are blocked).

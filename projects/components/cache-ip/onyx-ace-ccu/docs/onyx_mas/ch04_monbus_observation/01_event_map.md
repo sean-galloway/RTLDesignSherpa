@@ -23,7 +23,7 @@
 
 # Event Classes and Payloads
 
-**RTL:** `onyx_pkg.sv:20-50` (codes, ids), `onyx_monlite.sv:286-347`
+**RTL:** `onyx_pkg.sv:20-50` (codes, ids), `onyx_monlite.sv:351-412`
 (classes and payloads).
 
 Every packet is a 128-bit house MonBus packet built by
@@ -70,13 +70,13 @@ instances N_PORTS .. 2*N_PORTS-1    READ_WASTED, answering port p
 ```
 
 `N_CL = 2 * N_PORTS + 5` instances (9 at two ports, 13 at four),
-`onyx_monlite.sv:293-295`.
+`onyx_monlite.sv:358-360`.
 
 ## Supporting state in the observer
 
 - **Grant time per slot** (`r_grant_cyc[SLOTS]`): `i_mon_time` at each
   grant, for `GATHER_DONE`'s latency.
-- **Lock-wait episodes per requester** (`onyx_monlite.sv:221-284`): an
+- **Lock-wait episodes per requester** (`onyx_monlite.sv:286-349`): an
   episode starts the first cycle `evt_lock_wait[d]` is high (duration 1,
   the window bit latched from the waiting address), counts while it stays
   high, and is released the first cycle it is low. One release is emitted

@@ -12,15 +12,15 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 0 | done (kept for history) |
+| [closed/](closed/) | 1 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-001** ([page](open/ISSUE-001.md)) — jet-prime's fill -> snoop -> data-array path swings across the 0.2 ns budget between builds (+0.252 / -0.204 ns routed on the ref rig SEL 3; +0.005 after phys_opt): placement noise, not closure. Filed 2026-11-27.
+(none)
 
 ## Active
 
@@ -28,7 +28,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Closed
 
-(none)
+- **ISSUE-001** ([page](closed/ISSUE-001.md)) — jet-prime's fill -> snoop -> data-array path swings across the 0.2 ns budget between builds (+0.252 / -0.204 ns routed on the ref rig SEL 3; +0.005 after phys_opt): placement noise, not closure. Filed 2026-11-27. **Closed 2026-11-28:** three structural cuts, SEL 3 +0.857 ns, board cycle-identical (no latency cost).
 
 ## Dropped
 
