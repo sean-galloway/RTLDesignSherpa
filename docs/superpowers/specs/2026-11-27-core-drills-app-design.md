@@ -77,9 +77,10 @@ the RTL and `dv/tests/test_merlin_hazards.py` are the documentation:
   teaches it as a lesson.
 - `ecall`/`ebreak`/illegal/misaligned halt with a cause in WB. The halting
   instruction retires and everything younger is flushed.
-- Book disagreements: the kestrel book's merlin teaser (ch07.2) and merlin HAS ch05
-  give load-use = 1 and taken = 2 but leave out the load-to-branch interlock, which
-  came later, and no document mentions the raw-field stall. The app follows the RTL.
+- Book disagreements: the kestrel book's merlin teaser (ch07.2) gives load-use = 1 and
+  taken = 2 but leaves out the load-to-branch interlock, which came later (the merlin
+  MAS ch04 load-use chapter has it; merlin ISSUE-002), and no document mentions the
+  raw-field stall (merlin ISSUE-001). The app follows the RTL.
   peregrine is no longer "merlin plus additions" for load-use: since P14/TASK-006 it
   does not forward a load WB->EX, so its load-use costs 2. That is one reason modes
   1-2 are merlin-only (decision D6).

@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/riscv-ip/merlin-rv32i — issues
 
-**Next ID: ISSUE-001** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-003** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed: it resolves INTO a bug, a task, or a recorded no-action.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 0 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,7 +20,8 @@ by construction rather than by discipline.
 
 ## Open
 
-(none)
+- **ISSUE-001** — the load-use stall compares the raw rs1/rs2 fields: a load followed by LUI/AUIPC/JAL or an I-type whose immediate bits equal its rd stalls for nothing (cost on real code not yet measured)
+- **ISSUE-002** — the kestrel book's merlin teaser leaves out the load-to-branch interlock (2 bubbles at distance 0, 1 at distance 1); the MAS has it
 
 ## Active
 
