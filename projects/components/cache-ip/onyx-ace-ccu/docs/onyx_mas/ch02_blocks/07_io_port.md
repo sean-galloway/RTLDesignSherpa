@@ -44,9 +44,9 @@ w_io_aw_sh = io_awdomain[0] ^ io_awdomain[1]
 
 Non-shareable (`00`) and system (`11`) are not snooped. `io_arsnoop`,
 `io_awsnoop`, `io_arbar` and `io_awbar` are not decoded: the domain alone
-picks the kind (`onyx_ccu.sv:1600-1602`), and the simulation checks name a
+picks the kind (`onyx_ccu.sv:1804-1806`), and the simulation checks name a
 shareable read whose `ARSNOOP` is not ReadOnce or a shareable write whose
-`AWSNOOP` is not WriteUnique / WriteLineUnique (`onyx_ccu.sv:1645-1660`).
+`AWSNOOP` is not WriteUnique / WriteLineUnique (`onyx_ccu.sv:1849-1864`).
 
 ## State
 
@@ -57,7 +57,7 @@ shareable read whose `ARSNOOP` is not ReadOnce or a shareable write whose
 | `r_iow_busy` | an IO write is in flight: from its grant (WriteUnique) or its write-port selection (WriteNoSnoop) to its BRESP |
 | `r_iow_slot_vld`, `r_iow_slot` | that write is a WriteUnique holding a slot |
 
-: Table 2.9: IO port state
+: Table 2.10: IO port state
 
 One read and one write may be in flight at once, never two of either; the
 same-ID ordering AXI requires of the port then holds by construction.
@@ -81,7 +81,7 @@ rotating grant like a cache's (ch02/02). At the grant:
 | non-shareable read (ReadNoSnoop) | 7 | 0 | 0 | 0 | 1 | `io_arready`; `r_ior_busy` |
 | shareable write (WriteUnique / WriteLineUnique) | 5 | `N_PORTS` | 1 | 1 | 1 | `r_iow_busy`, `r_iow_slot` |
 
-: Table 2.10: What the grant writes for the IO
+: Table 2.11: What the grant writes for the IO
 
 ## The reads
 
@@ -92,7 +92,7 @@ cache supplies the line, its CD beats land in the IO's buffer and the IO's
 replay engine delivers `io_arlen + 1` beats starting at the IO address's
 beat within the line (ch02/05); the memory beats are dropped. A PassDirty
 supply is absorbed like a cache fill's. The v1 contract is a full-width
-INCR read within one line, checked in simulation (`onyx_ccu.sv:1645-1653`);
+INCR read within one line, checked in simulation (`onyx_ccu.sv:1849-1857`);
 the replay comes from a line buffer.
 
 **ReadNoSnoop.** No peers: the slot is gathered and all-accepted at once,
@@ -108,7 +108,7 @@ The IO read's slot frees on its last beat (`r_rack` was set at the grant);
 **WriteUnique / WriteLineUnique.** The slot has no read and no AR to take.
 Every cache receives `ACSNOOP` CleanInvalid; the IO's AW stays unaccepted
 while the slot gathers and any PassDirty line is absorbed. The IO write
-becomes a write-port candidate when (`onyx_ccu.sv:1109-1117`):
+becomes a write-port candidate when (`onyx_ccu.sv:1278-1286`):
 
 ```
 io_awvalid & w_io_aw_sh & r_iow_slot_vld

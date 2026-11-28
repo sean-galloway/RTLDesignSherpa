@@ -35,7 +35,7 @@ FLAT_PREP       := /pragma translate_off/,/pragma translate_on/d
 # specialize_params pins the tiny formal geometry AND deletes the parameter
 # declarations, so the DUT is parameterless and yosys's expose applies
 # (bind silently never fires in this yosys build -- amber Task 13 finding).
-FLAT_POST       := python3 $(REPO_ROOT)/formal/amber/specialize_params.py - /dev/stdout --param ADDR_WIDTH=8 --param LINE_BYTES=16 --param BUS_WIDTH=32 --param AXI_ID_WIDTH=3 --param AXI_USER_WIDTH=1 --param N_PORTS=2 --param SLOTS=4 --param SNOOP_INFLIGHT=2 --param DEFER_AR=0 --param SERIAL_MODE=0 --module onyx_ccu
+FLAT_POST       := python3 $(REPO_ROOT)/formal/amber/specialize_params.py - /dev/stdout --param ADDR_WIDTH=8 --param LINE_BYTES=16 --param BUS_WIDTH=32 --param AXI_ID_WIDTH=3 --param AXI_USER_WIDTH=1 --param N_PORTS=2 --param SLOTS=4 --param SNOOP_INFLIGHT=2 --param DEFER_AR=0 --param SERIAL_MODE=0 --param RPL_PRIO_BURSTS=4 --module onyx_ccu
 include $(REPO_ROOT)/make/formal_flat.mk
 
 .PHONY: prove prove-book cover all clean

@@ -1,0 +1,85 @@
+[tasks]
+cover
+cover_1wr
+prove_l3
+prove_l1b
+prove_l4
+prove_l4_1wr
+prove_l4rr
+prove_l2_mar
+prove_l2_rpl
+prove_l2_abs
+prove_e2e
+
+[options]
+# onyx_ccu BOUNDED LIVENESS at N_PORTS=2, LIVE_E=0 (harness:
+# ../onyx_ccu_live/formal_onyx_ccu_live.sv; its header holds the assumption
+# set, the fairness layer, every bound's derivation and the measured
+# results).  Every task is BMC -- a bound to the stated depth, NOT a proof:
+# depth d checks steps 0..d-1, steps 0-1 are reset.  A wait counter with
+# bound B cannot fail before step 2 + B, so each depth is 2 + the task's
+# largest asserted bound + 8 steps of setup room (the earlier grants that
+# make the wait long); a shallower depth would pass by arithmetic and check
+# nothing.  Asserted bounds at this N (derived + ~20 %): B3 51,
+# L4.rr 36, L2.mar 40, L2.rpl 118, L2.abs 69,
+# e2e B2 200 / B4 191 (prove_e2e: recorded, far past any
+# affordable depth at this geometry).  The three units' .sby files share
+# one template: keep their task lists, defines and depth rule identical.
+cover: mode cover
+cover: depth 60
+cover_1wr: mode cover
+cover_1wr: depth 60
+prove_l3: mode bmc
+prove_l3: depth 61
+prove_l1b: mode bmc
+prove_l1b: depth 61
+prove_l4: mode bmc
+prove_l4: depth 46
+prove_l4_1wr: mode bmc
+prove_l4_1wr: depth 46
+prove_l4rr: mode bmc
+prove_l4rr: depth 46
+prove_l2_mar: mode bmc
+prove_l2_mar: depth 50
+prove_l2_rpl: mode bmc
+prove_l2_rpl: depth 128
+prove_l2_abs: mode bmc
+prove_l2_abs: depth 79
+prove_e2e: mode bmc
+prove_e2e: depth 210
+
+[engines]
+cover: smtbmc boolector
+cover_1wr: smtbmc boolector
+prove_l3: smtbmc boolector
+prove_l1b: smtbmc boolector
+prove_l4: smtbmc boolector
+prove_l4_1wr: smtbmc boolector
+prove_l4rr: smtbmc boolector
+prove_l2_mar: abc bmc3
+prove_l2_rpl: abc bmc3
+prove_l2_abs: abc bmc3
+prove_e2e: smtbmc boolector
+
+[script]
+read_verilog -formal -sv -mem2reg onyx_ccu_flat.v
+cover: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 formal_onyx_ccu_live.sv
+cover_1wr: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_COVER -DA_ONE_WR -DP_L3 -DP_L1B -DP_L4 -DP_L2 formal_onyx_ccu_live.sv
+prove_l3: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_L3 formal_onyx_ccu_live.sv
+prove_l1b: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_L1B formal_onyx_ccu_live.sv
+prove_l4: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_L4 formal_onyx_ccu_live.sv
+prove_l4_1wr: read -formal -sv -DNP=2 -DLIVE_E=0 -DA_ONE_WR -DP_L4 formal_onyx_ccu_live.sv
+prove_l4rr: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_L4RR formal_onyx_ccu_live.sv
+prove_l2_mar: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_L2_MAR formal_onyx_ccu_live.sv
+prove_l2_rpl: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_L2_RPL formal_onyx_ccu_live.sv
+prove_l2_abs: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_L2_ABS formal_onyx_ccu_live.sv
+prove_e2e: read -formal -sv -DNP=2 -DLIVE_E=0 -DP_E2E formal_onyx_ccu_live.sv
+proc
+expose onyx_ccu/w:w_gathered onyx_ccu/w:r_dt onyx_ccu/w:r_pd onyx_ccu/w:r_abs_done onyx_ccu/w:r_iow onyx_ccu/w:w_cand_locked onyx_ccu/w:r_rr onyx_ccu/w:r_wstate onyx_ccu/w:r_aw_old onyx_ccu/w:w_wb_blocked onyx_ccu/w:r_iow_slot_vld onyx_ccu/w:r_iow_slot onyx_ccu/w:r_ar_taken onyx_ccu/w:r_nodata onyx_ccu/w:r_rpl_done onyx_ccu/w:r_mem_issued onyx_ccu/w:w_ac_all onyx_ccu/w:w_aw_younger onyx_ccu/w:r_rack onyx_ccu/w:r_ior_busy onyx_ccu/w:r_iow_busy onyx_ccu/w:r_dir* onyx_ccu/w:r_line* onyx_ccu/w:w_sni_head* onyx_ccu/w:w_cand_addr*
+prep -top formal_onyx_ccu_live
+memory_map
+delete t:$print
+
+[files]
+formal_onyx_ccu_live.sv
+onyx_ccu_flat.v

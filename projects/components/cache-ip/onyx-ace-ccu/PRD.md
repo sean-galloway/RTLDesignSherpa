@@ -230,8 +230,15 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
    TASK-001). N = 2 re-proven on the BUG-001..003 flat (md5 34a9908c):
    `prove` PASS in 18 h 53 min, `prove_book` PASS. Every depth is a BMC bound
    that covers one transaction end to end, not full N-way contention
-   (derivation in the `.sby` headers). **Open:** liveness bounds (the
-   control's derived-bound style).
+   (derivation in the `.sby` headers). **Liveness bounds (2026-11-28,
+   in progress):** units `onyx_ccu_live`, `_n3_live`, `_n4_live` state
+   bounded progress as BMC safety with derived bounds (overtakes, the
+   write port's order and round-robin, the replay, the memory read, the
+   absorption, end to end). They found and fixed three starvation /
+   deadlock bugs (onyx BUG-004..006). On the fixed RTL the overtake bound
+   (fairness) passes at N = 2 and 3, the write-port bounds at N = 2, 3
+   and 4, the replay bound at N = 3; the rest, and the safety re-proofs
+   on the fixed flats, are running (onyx TASK-001).
 4. **Observation.** Every D9 event class visible on MonBus in simulation
    and captured on at least one FPGA board. **Met 2026-11-27:** the
    seven classes (TXN_START, MEM_READ, GATHER_DONE, READ_WASTED, ABSORB,
@@ -277,6 +284,16 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
    reads on `r16k_we64`, 54 % on `r64k_we255` and 49 % on the hot set;
    the deferred mode wastes none, for -1 to +10 % cycles at depth 1 and
    -2 to +3 % at depth 16.
+   **Re-measured 2026-11-28 with the liveness fixes** (onyx BUG-004..006,
+   K = 4; 20261128T111547Z): SEL 4 against the fabric is identical in 31
+   of 55 dual cells, from -3.30 % (`r64b_we64` d4: the wait-age order
+   serves the hammered line in arrival order) to +1.88 % (`r16k_we64`
+   d16, 75,557 against 74,165 cycles); every other cell within +0.5 %.
+   The +1.88 % cell is the age order's cost, not the replay priority's
+   (identical at K = 4 and K = 8). It exceeds "within measurement noise"
+   (the board is cycle-deterministic) and is the price of criterion 3's
+   fairness; recorded here for the owner's ruling. Deferred mode: -2 to
+   +10 % at depth 1.
 
 ## 6. Non-goals
 

@@ -39,6 +39,7 @@
 | `SNOOP_INFLIGHT` | 1 | >= 1 | ACs accepted by one cache and not yet answered; the rigs build 2 |
 | `DEFER_AR` | 0 | 0 / 1 | D6 mode: 0 issues the memory read when every peer has accepted its AC, 1 only once every CR is in with no supplier |
 | `SERIAL_MODE` | 0 | 0 / 1 | D5 bring-up: 1 admits one transaction system-wide |
+| `RPL_PRIO_BURSTS` | 4 | >= 1 | a waiting replay takes its requester's R channel ahead of memory only after losing this many whole memory bursts; bounds the replay's wait (the running burst + this many) while keeping the pair fabric's memory-first order in ordinary traffic. 4 is the measured choice: priority at the first boundary cost the reference rig's thrash cells up to 2-3 %, K = 4 leaves under 0.2 %, K = 8 gains at most 0.1 % more for a bound twice as long. `onyx_top` passes it through |
 
 : Table 5.1: `onyx_ccu` parameters
 
@@ -49,7 +50,7 @@
 | `FILL_BEATS` | `LINE_BYTES * 8 / BUS_WIDTH` | 8 at the rig geometry (64-byte lines, 64-bit bus); the formal geometry uses 4 |
 | `SLOT_W` | `clog2(SLOTS)` | 5 at 18 slots |
 | `PORT_W` | `clog2(N_PORTS)` | 1 at two ports; a peer index |
-| `PC_W` | `clog2(N_PORTS + 1)` | 2 at two ports; the per-slot peer counters are this wide (`onyx_ccu.sv:235`, `563-564`), since the IO's transactions have N_PORTS peers |
+| `PC_W` | `clog2(N_PORTS + 1)` | 2 at two ports; the per-slot peer counters are this wide (`onyx_ccu.sv:240`, `570-571`), since the IO's transactions have N_PORTS peers |
 | pending queue depth | 4 per port | the launches a cache can hold with their AR untaken (its read transport skids up to three ahead of the held AR) |
 | snoop-data buffers | `N_PORTS + 1` buffers (one per requester, the IO's included) of `SLOTS * FILL_BEATS` words | distributed RAM, one write port each, two reads (replay, absorption) |
 

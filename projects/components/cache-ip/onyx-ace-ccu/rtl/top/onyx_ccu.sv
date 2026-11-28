@@ -173,6 +173,10 @@
 //                     slot.
 //   SNOOP_INFLIGHT -- ACs accepted by one peer and not yet answered.
 //   DEFER_AR       -- D6 mode (see above).  SERIAL_MODE -- D5 bring-up.
+//   RPL_PRIO_BURSTS -- >= 1, default 4: whole memory bursts a waiting
+//                     replay yields to its requester's memory stream
+//                     before it takes priority (BUG-006; wait bound =
+//                     the remainder of the running burst + this many).
 //   Geometry per l1_pkg (ADDR_WIDTH, LINE_BYTES, BUS_WIDTH).
 //------------------------------------------------------------------------------
 //
@@ -219,6 +223,7 @@ module onyx_ccu
     parameter int SNOOP_INFLIGHT = 1,
     parameter bit DEFER_AR       = 1'b0,
     parameter bit SERIAL_MODE    = 1'b0,
+    parameter int RPL_PRIO_BURSTS = 4,
     localparam int STRB_W           = BUS_WIDTH / 8,
     localparam int FILL_BEATS       = LINE_BYTES / STRB_W,
     localparam int BEAT_INDEX_WIDTH = $clog2(FILL_BEATS),
@@ -471,6 +476,8 @@ module onyx_ccu
             $error("onyx_ccu: 2**AXI_ID_WIDTH must cover SLOTS (the memory read IDs)");
         if (SNOOP_INFLIGHT < 1)
             $error("onyx_ccu: SNOOP_INFLIGHT must be >= 1");
+        if (RPL_PRIO_BURSTS < 1)
+            $error("onyx_ccu: RPL_PRIO_BURSTS must be >= 1");
     end
 
     // ------------------------------------------------------------------
@@ -687,6 +694,83 @@ module onyx_ccu
     logic [N_REQ-1:0]   r_arw_vld;
     logic [SLOT_W-1:0]  r_arw_slot [N_REQ];
 
+    // Same-line age order at the grant (onyx BUG-004).  The rotating pointer
+    // alone does not bound a lock-blocked wait: a requester whose line is
+    // locked is eligible only from the cycle the lock drops, and any
+    // requester ahead of it in the rotation that wants the same line takes
+    // the line again (other lines' grants keep moving r_rr, so nothing
+    // accumulates).  So each requester's candidate carries its age: a wait
+    // (r_cw) begins in the first cycle the candidate is presented and runs
+    // to its grant or until the candidate goes away, and the waits are
+    // ordered by when they began (r_cw_older[e][d]: e's began first;
+    // same-cycle starts order by index, lower first).  A candidate DEFERS
+    // -- is not eligible -- while an older candidate wants the same line.
+    // Per line the oldest presented candidate therefore never defers and
+    // every other one on the line does, so the line is the oldest's
+    // whenever it is unlocked: no entry is granted the line ahead of a
+    // candidate more than once (only those presented before it, at most
+    // N_REQ: one per cache and the IO's read and write), and once its line
+    // is free the candidate is granted within N_REQ - 1 grants of the
+    // rotation.  The age must count from the
+    // presentation, not from the first LOCKED cycle: a candidate that lost
+    // an unlocked line to the rotation and then waited on the winner's lock
+    // would tie with the winner's next same-line request and lose to it by
+    // index (the liveness harness found that one too).  Different lines are
+    // untouched, so traffic with no two candidates on one line is
+    // cycle-identical.
+    //
+    // The ages are kept per ENTRY, not per requester: entry d < N_PORTS is
+    // cache d's candidate, entry IO its read (AR) and entry IO + 1 its
+    // shareable write (AW).  The IO presents both at once and its candidate
+    // is the read whenever one is presented, so a write that has waited
+    // keeps its own age while the IO's reads are granted (both AR and AW
+    // are held by AXI until taken; a single per-requester age, dropped at
+    // each switch, made the write younger than every cache request to its
+    // line that queued meanwhile, once per IO read).  A candidate defers to
+    // an older waiting entry of ANOTHER requester on its line; the IO's
+    // read never defers to its own write (the write cannot be granted
+    // before the read, so that wait would be a cycle).  A cache that defers
+    // to the IO's write waits at most for the IO's read ahead of it, which
+    // is itself in this order.
+    localparam int NA    = N_REQ + 1;        // age entries: the caches, the IO read, the IO write
+    localparam int NAW   = $clog2(NA);       // an entry index
+    localparam int IOWR  = N_REQ;            // the IO write's entry
+    logic [NA-1:0]      r_cw;
+    logic [NA-1:0]      r_cw_older [NA];     // [e][k]: e's wait began before k's
+    logic [NA-1:0]      w_cw_vld;            // the entry is presented
+    logic [NA-1:0]      w_cw;                // its wait runs
+    logic [NA-1:0]      w_cw_new;            // ... begins this cycle
+    logic [LINE_W-1:0]  w_cw_line [NA];
+    logic [N_REQ-1:0]   w_cw_defer;
+    always_comb begin
+        for (int k = 0; k < N_PORTS; k++) begin
+            w_cw_vld[k]  = w_cand_vld[k];
+            w_cw_line[k] = line_of(w_cand_addr[k]);
+        end
+        w_cw_vld[IO]     = w_io_rd_cand;
+        w_cw_line[IO]    = line_of(io_araddr);
+        w_cw_vld[IOWR]  = w_io_wr_cand;
+        w_cw_line[IOWR] = line_of(io_awaddr);
+        for (int k = 0; k < NA; k++) begin
+            w_cw[k]     = r_cw[k] & w_cw_vld[k];
+            w_cw_new[k] = ~w_cw[k] & w_cw_vld[k];
+        end
+        for (int d = 0; d < N_REQ; d++) begin
+            // requester d's candidate entry: the cache's, or the IO's read
+            // when presented, else its write
+            automatic logic [NAW-1:0] c = ((d == IO) && !w_io_rd_cand) ? NAW'(IOWR) : NAW'(d);
+            w_cw_defer[d] = 1'b0;
+            for (int e = 0; e < NA; e++) begin
+                // d defers to e: e is another requester's, waits, began first
+                // (d's candidate is in its first cycle, or the order says so)
+                if ((e != d) && !((d == IO) && (e == IOWR)) && w_cw[e]
+                    && (!w_cw[c] || r_cw_older[e][c])
+                    && (w_cw_line[e] == w_cw_line[c]))
+                    w_cw_defer[d] = 1'b1;
+            end
+        end
+    end
+
     // grant: rotating priority from r_rr over the N ports and the IO
     logic [N_REQ-1:0]   w_cand_ok;
     logic [RQ_W-1:0]    r_rr;
@@ -694,7 +778,8 @@ module onyx_ccu
     logic [RQ_W-1:0]    w_grant_dir;
     always_comb begin
         for (int d = 0; d < N_REQ; d++)
-            w_cand_ok[d] = w_cand_vld[d] & ~w_cand_locked[d] & w_slot_free & ~r_arw_vld[d];
+            w_cand_ok[d] = w_cand_vld[d] & ~w_cand_locked[d] & w_slot_free & ~r_arw_vld[d]
+                         & ~w_cw_defer[d];
         w_grant     = |w_cand_ok;
         w_grant_dir = r_rr;
         for (int k = N_REQ - 1; k >= 0; k--) begin
@@ -709,6 +794,36 @@ module onyx_ccu
     wire w_grant_io_wr = w_grant_io & (w_cand_type[IO] == CLS_IO_WRITE);
     wire [PC_W-1:0] w_grant_npeer = !w_grant_io ? PC_W'(NPEER)
                                   : (w_grant_io_wr | w_io_ar_sh) ? PC_W'(N_PORTS) : '0;
+
+    // the candidate waits (BUG-004): an entry's wait runs from its first
+    // presented cycle to its grant; a wait that begins is younger than every
+    // wait already running, and two that begin together order by index (an
+    // entry granted in its first cycle has its wait cleared at once)
+    logic [NA-1:0] w_cw_gnt;
+    always_comb begin
+        for (int k = 0; k < N_PORTS; k++)
+            w_cw_gnt[k] = w_grant & (w_grant_dir == RQ_W'(k));
+        // (w_grant_io names the pick, not a grant)
+        w_cw_gnt[IO]    = w_grant & w_grant_io & ~w_grant_io_wr;
+        w_cw_gnt[IOWR] = w_grant & w_grant_io_wr;
+    end
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
+            r_cw <= '0;
+            for (int e = 0; e < NA; e++)
+                r_cw_older[e] <= '0;
+        end else begin
+            r_cw <= w_cw_vld & ~w_cw_gnt;
+            for (int e = 0; e < NA; e++) begin
+                for (int k = 0; k < NA; k++) begin
+                    if (w_cw_new[k])
+                        r_cw_older[e][k] <= (e != k) && (w_cw[e] || (w_cw_new[e] && (e < k)));
+                    else if (w_cw_new[e])
+                        r_cw_older[e][k] <= 1'b0;
+                end
+            end
+        end
+    )
 
     // ------------------------------------------------------------------
     // AR take: arready from registers only (the caches, the IO read)
@@ -890,13 +1005,45 @@ module onyx_ccu
     // Replay per requester: the DT line from the requester's buffer (the
     // IO's: the beats its AR asked for, from its offset), or the single
     // no-data beat of an upgrade; a memory beat for the requester has
-    // priority.  An IO write slot has nothing to replay.
+    // priority, up to its burst's end once the loaded replay has lost a
+    // cycle to it (BUG-006, below).  An IO write slot has nothing to replay.
     // ------------------------------------------------------------------
     logic [N_REQ-1:0]   r_rpl_vld;
     logic [SLOT_W-1:0]  r_rpl_slot [N_REQ];
     logic [BEAT_INDEX_WIDTH-1:0] r_rpl_beat [N_REQ];   // the buffer beat
     logic [7:0]         r_rpl_cnt  [N_REQ];            // beats replayed so far (the IO's RLAST)
     logic [N_REQ-1:0]   r_rpl_hold;
+    // replay vs memory (onyx BUG-006): a memory beat for the requester wins
+    // its R channel, so a replay that is never presented (memory streaming
+    // the requester's fills back to back) would wait forever -- r_rpl_hold
+    // protects only a replay beat already presented.  A loaded replay that
+    // loses a cycle to a memory beat takes priority (r_rpl_prio) at the next
+    // memory BURST BOUNDARY for the requester -- never while memory owns the
+    // requester's R channel (r_mem_own) -- and keeps it until the replay's
+    // last beat, so the replay then goes out whole.  Memory owns the channel
+    // from the cycle it presents a beat to the requester until the beat with
+    // RLAST is taken: that covers a burst in progress AND a beat presented
+    // and not yet accepted, which must not be withdrawn (AXI: RVALID and the
+    // payload hold until RREADY; the safety prove's ap_r_stable found the
+    // version keyed on handshakes alone switching RID under RVALID).  A
+    // presented replay beat is held the same way (r_rpl_hold), so neither
+    // source ever replaces the other's presented beat.
+    //
+    // The priority arms only after the replay has lost RPL_PRIO_BURSTS
+    // WHOLE memory bursts to its requester: a burst counts when its first
+    // beat was taken while the replay waited (r_rpl_inb) and its RLAST is
+    // taken (r_rpl_lost counts them).  The burst already running when the
+    // replay loaded does not count, so the pair fabric's order (A, then
+    // RPL_PRIO_BURSTS more bursts, then the replay) holds, and the wait is
+    // bounded by the remainder of the running burst plus RPL_PRIO_BURSTS
+    // bursts.  Cycles change only where that many bursts for the requester
+    // run back to back while a replay waits.
+    localparam int RPKW = $clog2(RPL_PRIO_BURSTS + 1);
+    logic [N_REQ-1:0]   r_rpl_prio;
+    logic [N_REQ-1:0]   r_rpl_inb;     // the current burst began while the replay waited
+    logic [RPKW-1:0]   r_rpl_lost [N_REQ];   // whole bursts lost so far (saturates)
+    logic [N_REQ-1:0]   r_mem_own;     // memory owns the R channel (a beat shown, RLAST not taken)
+    logic [N_REQ-1:0]   r_mem_mid;     // a burst's beat was taken and its RLAST not yet
 
     logic [N_REQ-1:0]   w_rplc_vld;
     logic [SLOT_W-1:0]  w_rplc_slot [N_REQ];
@@ -959,7 +1106,8 @@ module onyx_ccu
     always_comb begin
         for (int d = 0; d < N_REQ; d++) begin
             w_mem_want[d] = w_mr_fwd & (w_mr_dir == RQ_W'(d));
-            w_rpl_pres[d] = r_rpl_vld[d] & (r_rpl_hold[d] | ~w_mem_want[d]);
+            w_rpl_pres[d] = r_rpl_vld[d] & (r_rpl_hold[d] | ~w_mem_want[d]
+                                          | (r_rpl_prio[d] & ~r_mem_own[d]));
             w_mem_pres[d] = w_mem_want[d] & ~w_rpl_pres[d];
             w_rvalid[d]   = w_rpl_pres[d] | w_mem_pres[d];
             w_rpl_hs[d]   = w_rpl_pres[d] & rq_rready[d];
@@ -1037,16 +1185,35 @@ module onyx_ccu
     // then orders the two in memory.  (Two first presented in the same
     // cycle cannot be a stale/new pair: the new owner's write-back follows
     // its own fill, which follows the verdict that the stale AW predates.)
+    //
+    // "Presented before" is a presentation-age order (onyx BUG-005), not a
+    // re-armed flag: w_aw_older[e][d] says e's AW was first presented in an
+    // earlier cycle than d's and both are still presented.  It is set in
+    // the cycle d first presents (r_aw_pres[d] low) if e was already
+    // presented (r_aw_pres[e] high), kept while both stay presented, and
+    // false for an AW in its own first cycle -- so a port that is taken and
+    // presents its next AW is younger than every AW still waiting.  The
+    // relation follows the first-presentation cycles, a strict order, so
+    // the yield is acyclic: the oldest presented write-back of a line
+    // never yields, and each yielding one waits only for older ones to be
+    // taken.  (The re-armed flag it replaces kept a write-back yielding
+    // after its older one was taken, to the taken port's NEXT write-back --
+    // which yielded back: both blocked forever.)  Two first presented in
+    // the same cycle order neither way.
     logic [N_PORTS-1:0] r_aw_pres;    // presented last cycle and not taken
-    logic [N_PORTS-1:0] r_aw_yield;   // presented after another's, same line
+    logic [N_PORTS-1:0] r_aw_older [N_PORTS];   // last cycle's w_aw_older
+    logic [N_PORTS-1:0] w_aw_older [N_PORTS];   // [e][d]: e presented before d, both presented
     logic [N_PORTS-1:0] w_aw_younger;
     always_comb begin
+        for (int e = 0; e < N_PORTS; e++) begin
+            for (int d = 0; d < N_PORTS; d++)
+                w_aw_older[e][d] = (e != d) && c_awvalid[e] && c_awvalid[d] && r_aw_pres[e]
+                                   && (!r_aw_pres[d] || r_aw_older[e][d]);
+        end
         for (int d = 0; d < N_PORTS; d++) begin
             w_aw_younger[d] = 1'b0;
             for (int e = 0; e < N_PORTS; e++) begin
-                if ((e != d) && c_awvalid[d] && c_awvalid[e]
-                    && (line_of(c_awaddr[d]) == line_of(c_awaddr[e]))
-                    && (r_aw_yield[d] || (r_aw_pres[e] && !r_aw_pres[d])))
+                if (w_aw_older[e][d] && (line_of(c_awaddr[d]) == line_of(c_awaddr[e])))
                     w_aw_younger[d] = 1'b1;
             end
         end
@@ -1055,10 +1222,12 @@ module onyx_ccu
     `ALWAYS_FF_RST(clk, rst_n,
         if (`RST_ASSERTED(rst_n)) begin
             r_aw_pres  <= '0;
-            r_aw_yield <= '0;
+            for (int e = 0; e < N_PORTS; e++)
+                r_aw_older[e] <= '0;
         end else begin
             r_aw_pres  <= c_awvalid & ~c_awready;
-            r_aw_yield <= w_aw_younger;
+            for (int e = 0; e < N_PORTS; e++)
+                r_aw_older[e] <= w_aw_older[e];
         end
     )
 
@@ -1282,6 +1451,10 @@ module onyx_ccu
             r_mar_slot   <= '0;
             r_rpl_vld    <= '0;
             r_rpl_hold   <= '0;
+            r_rpl_prio   <= '0;
+            r_mem_own    <= '0;
+            r_mem_mid    <= '0;
+            r_rpl_inb    <= '0;
             r_wstate     <= W_IDLE;
             r_w_sel      <= '0;
             r_w_slot     <= '0;
@@ -1304,6 +1477,7 @@ module onyx_ccu
                 r_rpl_slot[d] <= '0;
                 r_rpl_beat[d] <= '0;
                 r_rpl_cnt[d]  <= '0;
+                r_rpl_lost[d] <= '0;
             end
         end else begin
             // ---------------- pending queues: push the pulse, pop the grant
@@ -1462,11 +1636,38 @@ module onyx_ccu
             // ---------------- replay engines (the IO's starts at its AR's
             // beat within the line and counts its ARLEN+1 beats)
             for (int d = 0; d < N_REQ; d++) begin
+                // memory owns the requester's R channel from a presented
+                // beat to the taken RLAST (BUG-006; a presented beat stays
+                // presented, so ownership persists across a refused cycle)
+                if (w_mem_pres[d])
+                    r_mem_own[d] <= ~(w_mem_hs[d] & mem_rlast);
+                // beats taken: a burst begun (first beat taken) and not ended
+                if (w_mem_hs[d])
+                    r_mem_mid[d] <= ~mem_rlast;
                 if (r_rpl_vld[d]) begin
+                    // whole bursts lost by the waiting replay: one that began
+                    // while it waited (its first beat taken with r_mem_mid
+                    // low) counts at its RLAST; a one-beat burst does both
+                    if (w_mem_hs[d]) begin
+                        automatic logic began = !r_mem_mid[d] || r_rpl_inb[d];
+                        if (!mem_rlast) begin
+                            r_rpl_inb[d] <= began;
+                        end else begin
+                            r_rpl_inb[d] <= 1'b0;
+                            if (began && (r_rpl_lost[d] != RPKW'(RPL_PRIO_BURSTS))) begin
+                                r_rpl_lost[d] <= r_rpl_lost[d] + RPKW'(1);
+                                if (r_rpl_lost[d] == RPKW'(RPL_PRIO_BURSTS - 1))
+                                    r_rpl_prio[d] <= 1'b1;
+                            end
+                        end
+                    end
                     if (w_rpl_hs[d]) begin
                         r_rpl_hold[d] <= 1'b0;
                         if (w_out_rlast[d]) begin
                             r_rpl_vld[d]              <= 1'b0;
+                            r_rpl_prio[d]             <= 1'b0;
+                            r_rpl_inb[d]              <= 1'b0;
+                            r_rpl_lost[d]             <= '0;
                             r_rpl_done[r_rpl_slot[d]] <= 1'b1;
                         end else begin
                             r_rpl_beat[d] <= r_rpl_beat[d] + BEAT_INDEX_WIDTH'(1);
@@ -1481,6 +1682,9 @@ module onyx_ccu
                     r_rpl_beat[d] <= (d == IO) ? r_io_araddr[OFFSET_W-1 -: BEAT_INDEX_WIDTH] : '0;
                     r_rpl_cnt[d]  <= '0;
                     r_rpl_hold[d] <= 1'b0;
+                    r_rpl_prio[d] <= 1'b0;
+                    r_rpl_inb[d]  <= 1'b0;
+                    r_rpl_lost[d] <= '0;
                 end
             end
 

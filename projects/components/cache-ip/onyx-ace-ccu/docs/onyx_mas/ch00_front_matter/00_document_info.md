@@ -93,7 +93,7 @@ fill, upgrade or write-back launch) and `c_coh_done_valid/id` (the retire).
 
 **FILL_BEATS / BYTE_W / OFFSET_W / LINE_W**
 `LINE_BYTES / (BUS_WIDTH/8)`, `clog2(BUS_WIDTH/8)`, `clog2(LINE_BYTES)`,
-`ADDR_WIDTH - OFFSET_W` (`onyx_ccu.sv:222-231`).
+`ADDR_WIDTH - OFFSET_W` (`onyx_ccu.sv:227-236`).
 
 ## Revision History
 

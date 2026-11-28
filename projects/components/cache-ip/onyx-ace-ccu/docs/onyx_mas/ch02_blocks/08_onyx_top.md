@@ -33,7 +33,7 @@
 | `u_mon` | `onyx_monlite` | the event taps, the grant's debug taps, `mem_arid` and `mem_awaddr`, `mon_cfg_*`, `i_mon_time` |
 | `u_cnt` | `onyx_counters` | the event taps, the grant's debug taps, `dbg_slot_vld`, the caches' `c_awvalid` / `c_awready` / `c_awaddr`, `cnt_clear`, `cnt_freeze` |
 
-: Table 2.11: `onyx_top` instances
+: Table 2.12: `onyx_top` instances
 
 All `onyx_ccu` parameters pass through. `onyx_top` adds `USE_MONITOR`
 (default 1) and `MON_OUT_DEPTH` (default 16, the observer's output queue
@@ -43,7 +43,7 @@ depth, a power of two of at least 2).
 
 - **The grant's port, slot and address** reach the observer from the debug
   taps (`dbg_grant_dir`, `dbg_grant_slot`, `dbg_grant_addr`), which are
-  the same signals as the grant's (`onyx_ccu.sv:1583-1586`).
+  the same signals as the grant's (`onyx_ccu.sv:1787-1790`).
 - **The memory read's slot** is `mem_arid[SLOT_W-1:0]`, sampled in the
   `evt_mem_ar` cycle.
 - **The write-back's requester** is `N_PORTS` for an IO write and 0 for a
@@ -66,4 +66,4 @@ depth, a power of two of at least 2).
 | Genesys2 reference rig, `REF_CACHE_SEL` 4 and 5 | `onyx_top` (`projects/fpga-systems/Genesys2/cache-ip/ref/rtl/ref_harness.sv`); the counters and masks at its harness CSRs (HAS Chapter 4.4) |
 | formal harnesses | `onyx_ccu` alone (flattened) |
 
-: Table 2.12: Which top each consumer instantiates
+: Table 2.13: Which top each consumer instantiates

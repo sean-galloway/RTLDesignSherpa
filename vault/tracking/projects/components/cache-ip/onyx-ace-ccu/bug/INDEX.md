@@ -12,21 +12,21 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 3 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 3 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-004** ([page](open/BUG-004.md)) — the grant's rotating pointer plus the per-line lock can starve a requester on a contended line (an IO polling a line overtakes cache 0 without bound). Found 2026-11-27 by the liveness harness (L1b)
-- **BUG-005** ([page](open/BUG-005.md)) — two yielding same-line write-backs can block each other forever at the write port (`r_aw_yield` re-arms while any same-line AW is presented); N >= 3, or N = 2 with back-to-back same-line AWs. Found 2026-11-27 by the liveness harness (L4.yield)
-- **BUG-006** ([page](open/BUG-006.md)) — a replay can starve behind its requester's streaming memory beats (`r_rpl_hold` arms only after a refused replay beat). Found 2026-11-27 by the liveness harness (L2.rpl)
+(none)
 
 ## Active
 
-(none)
+- **BUG-004** ([page](active/BUG-004.md)) — the grant's rotating pointer plus the per-line lock can starve a requester on a contended line (an IO polling a line overtakes cache 0 without bound). Found 2026-11-27 by the liveness harness (L1b). **Fixed 2026-11-28**; liveness passes on the final RTL, closes on the safety re-proofs
+- **BUG-005** ([page](active/BUG-005.md)) — two yielding same-line write-backs can block each other forever at the write port (`r_aw_yield` re-arms while any same-line AW is presented); N >= 3, or N = 2 with back-to-back same-line AWs. Found 2026-11-27 by the liveness harness (L4.yield). **Fixed 2026-11-28**; liveness passes on the final RTL, closes on the safety re-proofs
+- **BUG-006** ([page](active/BUG-006.md)) — a replay can starve behind its requester's streaming memory beats (`r_rpl_hold` arms only after a refused replay beat). Found 2026-11-27 by the liveness harness (L2.rpl). **Fixed 2026-11-28**; liveness passes on the final RTL, closes on the safety re-proofs
 
 ## Closed
 

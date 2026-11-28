@@ -35,6 +35,7 @@ module onyx_top
     parameter int SNOOP_INFLIGHT = 1,
     parameter bit DEFER_AR       = 1'b0,
     parameter bit SERIAL_MODE    = 1'b0,
+    parameter int RPL_PRIO_BURSTS = 4,             // onyx_ccu: bursts a waiting replay yields before priority
     parameter bit USE_MONITOR    = 1'b1,
     parameter int MON_OUT_DEPTH  = 16,
     localparam int STRB_W = BUS_WIDTH / 8,
@@ -290,7 +291,8 @@ module onyx_top
     onyx_ccu #(
         .N_PORTS(N_PORTS), .ADDR_WIDTH(ADDR_WIDTH), .LINE_BYTES(LINE_BYTES),
         .BUS_WIDTH(BUS_WIDTH), .AXI_ID_WIDTH(AXI_ID_WIDTH), .AXI_USER_WIDTH(AXI_USER_WIDTH),
-        .SLOTS(SLOTS), .SNOOP_INFLIGHT(SNOOP_INFLIGHT), .DEFER_AR(DEFER_AR), .SERIAL_MODE(SERIAL_MODE)
+        .SLOTS(SLOTS), .SNOOP_INFLIGHT(SNOOP_INFLIGHT), .DEFER_AR(DEFER_AR), .SERIAL_MODE(SERIAL_MODE),
+        .RPL_PRIO_BURSTS(RPL_PRIO_BURSTS)
     ) u_ccu (
         .clk(clk), .rst_n(rst_n),
         .c_arid(c_arid), .c_araddr(c_araddr), .c_arlen(c_arlen), .c_arsize(c_arsize), .c_arburst(c_arburst),

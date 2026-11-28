@@ -38,8 +38,8 @@ crosses outside onyx.
   of each slot (`r_dir`), the queue counts, the hold registers, the replay
   engines, the write port's state and selection, the IO port's busy bits,
   the order flags `r_aw_pres` / `r_aw_yield` / `r_aw_old` and the line of
-  the burst in flight `r_wfly_line` (`onyx_ccu.sv:1251-1307`, `1055-1063`,
-  `1122-1128`, `1172-1180`).
+  the burst in flight `r_wfly_line` (`onyx_ccu.sv:1420-1481`, `1222-1232`,
+  `1122-1128`, `1341-1349`).
 - **Payload carries no reset.** The slot's `r_line`, `r_type`, `r_arid`,
   `r_arcache`, `r_arprot`, `r_aruser`; the pending queues' address and
   class (`r_pend_addr`, `r_pend_type`); the snoop queues' slot indices
@@ -59,7 +59,7 @@ crosses outside onyx.
 
 ## Quiescence
 
-`dbg_busy = |r_vld` (`onyx_ccu.sv:1576`): some slot is valid. It is **not**
+`dbg_busy = |r_vld` (`onyx_ccu.sv:1780`): some slot is valid. It is **not**
 the whole completion contract. A cache write-back or an IO WriteNoSnoop
 holds no slot, so the write port can be mid-burst with `dbg_busy` low, and
 the pending queues (`dbg_pend_vld`) and the absorption (`dbg_abs_pend`, a

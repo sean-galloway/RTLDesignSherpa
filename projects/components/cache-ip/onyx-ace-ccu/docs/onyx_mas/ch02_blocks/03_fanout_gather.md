@@ -28,7 +28,7 @@ steps, AC drive), `790-818` (CD write pick), `1406-1449` (sequential).
 
 ## Snoop map
 
-`s_acsnoop[p] = map_snoop(r_type[slot])` (`onyx_ccu.sv:490-500`):
+`s_acsnoop[p] = map_snoop(r_type[slot])` (`onyx_ccu.sv:497-507`):
 
 | Slot class (`r_type`) | `ACSNOOP` |
 |---|---|
@@ -92,17 +92,17 @@ outstanding at that peer, and it belongs to the in-flight head
 **Same-slot steps.** `w_ac_dec[s]` and `w_cr_dec[s]` count the cycle's
 handshakes for slot `s` over all peers, and the counters subtract the count;
 `w_cr_dt_now` / `w_cr_pd_now` OR the cycle's CRs for the event taps
-(`onyx_ccu.sv:745-777`). `w_cr_last[p]` marks the highest-indexed peer
+(`onyx_ccu.sv:860-892`). `w_cr_last[p]` marks the highest-indexed peer
 answering a given slot in the cycle, so a gather completed by two peers at
 once reports once.
 
 **Single supplier.** Under MESI at most one peer holds a line Exclusive or
 Modified, so at most one CR per slot carries DataTransfer. A second is a
-simulation error (`onyx_ccu.sv:1635-1638`); in the RTL the
+simulation error (`onyx_ccu.sv:1839-1842`); in the RTL the
 highest-indexed answering peer's PassDirty would win.
 
 `w_gathered[s] = (r_cr_left[s] == 0)` and `w_ac_all[s] = (r_ac_left[s] ==
-0)` sit in their own `always_comb` (`onyx_ccu.sv:599-604`): the release
+0)` sit in their own `always_comb` (`onyx_ccu.sv:606-611`): the release
 term reads the presented memory AR, whose candidate reads these flags, and
 one block for both looked like a combinational cycle to the scheduler.
 
@@ -113,7 +113,7 @@ head: `w_cd_tgt[p] = r_dir[w_sni_head[p]]`. Each buffer has one write port,
 so for each buffer `a` the pick takes one peer per cycle among those with
 `s_cdvalid` and an outstanding snoop targeting `a`, by rotating priority
 from `r_cd_rr[a]`; the pointer moves one past the writer
-(`onyx_ccu.sv:795-818`, `1446-1449`).
+(`onyx_ccu.sv:910-933`, `1620-1623`).
 
 ```
 s_cdready[p] = cdvalid & outstanding & (p is buffer w_cd_tgt[p]'s pick)

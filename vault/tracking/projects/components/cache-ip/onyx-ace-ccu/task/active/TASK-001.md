@@ -812,3 +812,23 @@ Found and measured:
   are closed. N = 3 `prove_book` (depth 16) PASS in 1 h 35 min, so every
   N = 3 task has passed (cover, prove_fast, prove, prove_book). N = 4
   `prove` and `prove_book` still running.
+- 2026-11-28 **Liveness bounds; BUG-004..006 fixed:** three liveness units
+  (`formal/onyx/onyx_ccu_live`, `_n3_live`, `_n4_live`): bounded-progress
+  claims as BMC safety, each bound derived from the geometry (L1b
+  overtakes, L4.yield / L4.rr write port, L2.rpl / L2.mar / L2.mr / L2.abs
+  stages, L3 end to end), checked at E = 0. They found onyx BUG-004
+  (grant starvation), BUG-005 (write-port yield deadlock) and BUG-006
+  (replay starvation); all three fixed in `onyx_ccu.sv` (per-entry wait
+  ages, presentation-age write order, the K-burst replay priority with
+  `r_mem_own` holding R stable), plus the harness H1 fix in the safety
+  units. K = `RPL_PRIO_BURSTS` = 4 by sim and board measurement (BUG-006
+  page). On the final flats (N=2 b4f9752f, N=3 23c29457, N=4 2e8575d1):
+  liveness cover 19/19 at N = 2, 3; L4 PASS at N = 2 / 3 / 4; L1b PASS at
+  N = 2, 3 (depth 61); L2.rpl PASS at N = 3 (depth 128); safety cover
+  32/32, 41/41, 41/41; mutants fail as intended. Running: L1b N = 4, L2.rpl
+  N = 2 / 4, L2.mar, L2.abs, L3, and the safety re-proofs at every N.
+  Suites from clean: jet-prime 155, onyx 75, ref 27 passed. Genesys2
+  (20261128T111547Z): SEL 4 WNS +0.251, SEL 5 +0.254; smoke, dual sweep,
+  hot set and IO all PASS, 0 errors, 0 UNEXPECTED. Criterion 6 against
+  the current fabric: SEL 4 identical in 31 of 55 dual cells, -3.30 to
+  +1.88 % (the pre-fix onyx: 42 of 55, -0.27 to +0.51 %).

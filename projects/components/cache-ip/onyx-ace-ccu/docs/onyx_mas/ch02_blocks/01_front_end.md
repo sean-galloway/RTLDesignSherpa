@@ -36,7 +36,7 @@ a grant candidate and, once granted, takes the matching AR into the slot.
 
 `coh_req_vld[d] = c_coh_req_valid[d] & is_coh_req(c_coh_req_type[d])`. A
 pulse allocates unless its class is `WRITE_BACK` (`3'b100`), `WRITE_CLEAN`
-(`3'b111`) or `EVICT` (`3'b101`) (`onyx_ccu.sv:509-513`): a write-back's
+(`3'b111`) or `EVICT` (`3'b101`) (`onyx_ccu.sv:516-520`): a write-back's
 or a WriteClean's data is the write port's business, and a clean eviction
 needs no coherence action without a directory. The allocating classes are
 `READ_NOT_SHARED_DIRTY`, `READ_UNIQUE`, `CLEAN_UNIQUE`, and `READ_SHARED`
@@ -63,7 +63,7 @@ The queue is a shift register with its head at entry 0. In one cycle:
   same cycle. A push in a popping cycle lands at `cnt - 1` (the freed tail);
   otherwise at `cnt`, if `cnt < 4`. A push into a full queue sets
   `r_pend_ovf` and the pulse is dropped; the simulation check names it
-  (`onyx_ccu.sv:1640`), and the formal harness proves it unreachable under
+  (`onyx_ccu.sv:1844`), and the formal harness proves it unreachable under
   the caches' launch bound (`ap_no_pend_ovf`, `ap_pend_count`). The depth
   is the launches a cache can hold with their AR untaken (HAS Table 5.2).
 
@@ -84,20 +84,20 @@ combinational from the pulse, so the grant (and with it `dbg_grant_addr`
 and the lock compare) sees the sideband in the cycle it arrives.
 
 The IO port's candidate is described in ch02/07; it joins the same
-candidate arrays at index `N_PORTS` (`onyx_ccu.sv:652-655`).
+candidate arrays at index `N_PORTS` (`onyx_ccu.sv:659-662`).
 
 ## The AR take
 
 A grant arms the requester's AR: `r_arw_vld[d] <= 1`, `r_arw_slot[d] <=
-slot` (`onyx_ccu.sv:1360-1363`; not for the IO's WriteUnique, which has no
+slot` (`onyx_ccu.sv:1534-1537`; not for the IO's WriteUnique, which has no
 read). Then:
 
 - `c_arready[d] = r_arw_vld[d]` and `io_arready = r_arw_vld[IO]`
-  (`onyx_ccu.sv:716-717`): **ARREADY comes from a register only**, never
+  (`onyx_ccu.sv:831-832`): **ARREADY comes from a register only**, never
   combinationally from ARVALID.
 - On the handshake the slot records `r_ar_taken`, `r_arid`, `r_arcache`,
   `r_arprot`, `r_aruser` from the AR, and the arm clears
-  (`onyx_ccu.sv:1380-1389`). For the IO read it also captures the burst
+  (`onyx_ccu.sv:1554-1563`). For the IO read it also captures the burst
   (`r_io_araddr`, `r_io_arlen`, `r_io_arsize`, `r_io_arburst`,
   `r_io_arlock`, `r_io_arqos`, `r_io_arregion`) for the memory AR.
 - While a requester is armed it gets no second grant (`~r_arw_vld[d]` in
@@ -106,7 +106,7 @@ read). Then:
 The pairing is positional: the cache presents its ARs in launch order and
 its pulses in the same order, so the next AR of a port belongs to the slot
 its last grant armed. Two simulation checks hold the cache to it
-(`onyx_ccu.sv:1612-1618`): the AR's line equals the slot's line, and
+(`onyx_ccu.sv:1816-1822`): the AR's line equals the slot's line, and
 `ARLEN == 0` exactly when the class carries no data (CleanUnique,
 MakeUnique). The AR's own length, size, burst, lock, QoS and region are not
 used for a cache (the memory AR is regenerated from the slot, ch02/04).

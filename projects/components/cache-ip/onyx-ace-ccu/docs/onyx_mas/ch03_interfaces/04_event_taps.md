@@ -53,7 +53,7 @@ Two design points carry findings with them:
   different slot's gather in the same cycle; a single `evt_gather` bit
   merged them and lost an event that nothing counted (TASK-001 step 6b).
   Two peers completing the *same* slot report once (`w_cr_last`).
-- **`evt_lock_wait_addr` is assigned per element** (`onyx_ccu.sv:1560-1565`):
+- **`evt_lock_wait_addr` is assigned per element** (`onyx_ccu.sv:1764-1769`):
   a whole-array alias made sv2v pack `w_cand_addr`, which the formal
   harness exposes per element.
 

@@ -27,16 +27,17 @@
 
 | Parameter | Default | Legal range (elaboration check) | Effect on the micro-architecture |
 |---|---|---|---|
-| `N_PORTS` | 2 | 2 to 4 (`onyx_ccu.sv:460`) | number of cache ports; `N_REQ = N_PORTS + 1` requesters; AC / in-flight queues per cache; buffers and replay engines per requester; write-port candidates `N_PORTS + 2` |
+| `N_PORTS` | 2 | 2 to 4 (`onyx_ccu.sv:465`) | number of cache ports; `N_REQ = N_PORTS + 1` requesters; AC / in-flight queues per cache; buffers and replay engines per requester; write-port candidates `N_PORTS + 2` |
 | `ADDR_WIDTH` | `AMBER_ADDR_WIDTH` (32) | - | every address; `LINE_W = ADDR_WIDTH - OFFSET_W` line comparators |
-| `LINE_BYTES` | `AMBER_LINE_BYTES` (64) | power of two (`:462`) | the line; with `BUS_WIDTH`, `FILL_BEATS` |
-| `BUS_WIDTH` | `AMBER_BUS_WIDTH` (64) | multiple of 8 (`:466`); `FILL_BEATS` a power of two of at least 2 (`:464`) | R, W and CD width; buffer word width |
-| `AXI_ID_WIDTH` | 8 | `2**AXI_ID_WIDTH >= SLOTS` (`:470`) | the memory read ID is the slot index |
+| `LINE_BYTES` | `AMBER_LINE_BYTES` (64) | power of two (`:467`) | the line; with `BUS_WIDTH`, `FILL_BEATS` |
+| `BUS_WIDTH` | `AMBER_BUS_WIDTH` (64) | multiple of 8 (`:471`); `FILL_BEATS` a power of two of at least 2 (`:469`) | R, W and CD width; buffer word width |
+| `AXI_ID_WIDTH` | 8 | `2**AXI_ID_WIDTH >= SLOTS` (`:475`) | the memory read ID is the slot index |
 | `AXI_USER_WIDTH` | 1 | - | AR and R user carried; write-side user zeroed |
-| `SLOTS` | 18 | at least 2 (`:468`) | table depth; AC queue depth per cache; buffer rows `SLOTS * FILL_BEATS`; the lock's comparator count |
-| `SNOOP_INFLIGHT` | 1 | at least 1 (`:472`) | ACs a cache may hold unanswered; the in-flight queue depth |
+| `SLOTS` | 18 | at least 2 (`:473`) | table depth; AC queue depth per cache; buffer rows `SLOTS * FILL_BEATS`; the lock's comparator count |
+| `SNOOP_INFLIGHT` | 1 | at least 1 (`:477`) | ACs a cache may hold unanswered; the in-flight queue depth |
 | `DEFER_AR` | 0 | 0 / 1 | the memory-AR trigger: every AC accepted (0) or every CR in with no supplier (1) |
 | `SERIAL_MODE` | 0 | 0 / 1 | 1 locks every candidate while any slot is valid (one transaction system-wide) |
+| `RPL_PRIO_BURSTS` | 4 | at least 1 (`:479`) | whole memory bursts a waiting replay yields to its requester's memory stream before it takes priority (BUG-006); replay wait bound = the running burst + this many; 4 measured within 0.2 % of the pair fabric's order on the thrash cells (ch02/05, Table 2.8); passed through by `onyx_top` |
 
 : Table 6.1: `onyx_ccu` parameters (the `l1_pkg` defaults in parentheses)
 

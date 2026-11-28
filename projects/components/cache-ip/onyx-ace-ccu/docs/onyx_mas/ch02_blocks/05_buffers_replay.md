@@ -58,10 +58,15 @@ buffer is 144 words, three buffers at two ports.
 | `r_rpl_beat[d]` | the buffer beat being presented |
 | `r_rpl_cnt[d]` | beats replayed so far (the IO's RLAST) |
 | `r_rpl_hold[d]` | the current replay beat was presented and not taken |
+| `r_rpl_prio[d]` | the waiting replay has lost `RPL_PRIO_BURSTS` whole memory bursts: it goes at the next memory burst boundary |
+| `r_rpl_lost[d]` | whole memory bursts the waiting replay has lost so far (saturates at `RPL_PRIO_BURSTS`) |
+| `r_rpl_inb[d]` | the requester's current memory burst began while the replay waited (it will count) |
+| `r_mem_own[d]` | memory owns the requester's R channel: a beat presented, its RLAST not yet taken |
+| `r_mem_mid[d]` | a memory burst to the requester has had a beat taken and not yet its RLAST |
 
 : Table 2.7: Replay engine state
 
-**Candidate** (`onyx_ccu.sv:901-916`): the **lowest-indexed** slot of
+**Candidate** (`onyx_ccu.sv:1048-1063`): the **lowest-indexed** slot of
 requester `d` that is gathered, has its AR taken, is supplied or carries no
 data (`r_dt | r_nodata`), is not an IO write, is not yet replayed, and is
 not the one the engine already holds. An idle engine loads it, starting at
@@ -84,11 +89,11 @@ the last beat's handshake `r_rpl_done` sets and the engine frees.
 ## The R select (one per requester)
 
 Each requester's R channel is driven by one of two sources
-(`onyx_ccu.sv:951-1011`):
+(`onyx_ccu.sv:1098-1159`):
 
 ```
 mem_want  = the router forwards a memory beat to this requester
-rpl_pres  = r_rpl_vld & (r_rpl_hold | ~mem_want)
+rpl_pres  = r_rpl_vld & (r_rpl_hold | ~mem_want | (r_rpl_prio & ~r_mem_own))
 mem_pres  = mem_want & ~rpl_pres
 ```
 
@@ -96,7 +101,66 @@ A memory beat has priority over a replay beat that has not yet been
 presented; once a replay beat is presented and not taken (`r_rpl_hold`), it
 stays presented, so the R payload never changes under RVALID (AXI
 stability, `ap_r_stable`). A memory beat refused this way waits on the
-memory R channel (`mem_rready` low). The R outputs are a combinational mux
+memory R channel (`mem_rready` low).
+
+That priority alone starves a replay (onyx BUG-006, found by the liveness
+harness): `r_rpl_hold` arms only after a replay beat was presented, and a
+requester whose fills stream back to back from memory always has a memory
+beat wanting its channel, so a pending upgrade's one beat was never
+presented. So a waiting replay counts the memory bursts it loses, and
+after `RPL_PRIO_BURSTS` of them it takes priority:
+
+- a burst counts when its first beat is taken while the replay waits
+  (`r_rpl_inb`, from `r_mem_mid` low at that beat) and its RLAST is then
+  taken (`r_rpl_lost` steps); the burst already running when the replay
+  loaded does not count;
+- on the `RPL_PRIO_BURSTS`-th counted burst `r_rpl_prio` sets, and from
+  the next memory burst boundary for the requester -- never while memory
+  owns the channel (`r_mem_own`, set by any beat presented to the requester
+  and cleared when the beat with RLAST is taken, so it covers both a burst
+  in progress and a beat presented and refused) -- the replay is presented
+  ahead of memory and keeps the priority to its last beat, so it goes out
+  whole;
+- the replay's load and its last beat clear the count and the priority.
+
+A presented beat of either source is never replaced by the other before
+its handshake: `r_rpl_hold` holds a replay beat, `r_mem_own` a memory beat
+(keyed on the handshake alone, a refused memory beat lost the channel to
+the replay and RID changed under RVALID -- the safety prove's
+`ap_r_stable`) (`onyx_ccu.sv:1016-1046`, `1109-1114`, `1636-1689`).
+
+**Bound.** A loaded replay waits at most the remainder of the burst
+running when it loaded plus `RPL_PRIO_BURSTS` whole bursts --
+`(RPL_PRIO_BURSTS + 1) * FILL_BEATS` memory beats for a cache -- plus the
+requester's RREADY and the memory's stalls, then goes out contiguously.
+Until then the order is the pair fabric's (memory first), so cycles change
+only where more than `RPL_PRIO_BURSTS` bursts for the requester run back to
+back while a replay waits. The R channel of a cache already carries beats
+of different IDs interleaved (a replay presented in a gap of a memory
+burst), which jet_prime_fill demuxes by ID; the boundary rule only avoids
+adding more.
+
+**Why `RPL_PRIO_BURSTS = 4`.** Giving the replay priority at the first
+boundary (A, replay, B where the pair fabric runs A, B, replay) cost the
+reference rig's thrash cells up to 3 % on the board (r64k_we64 depth 8
++3.13 %; 27 of 55 sweep cells identical to the pair fabric, against 42
+before the fix). The sweep in simulation (onyx_hot_set_test as the cell
+reproducer, run cycles against the pre-fix design):
+
+| Cell | Priority at first boundary | K = 2 | K = 4 | K = 8 |
+|---|---|---|---|---|
+| r64k_we64, depth 8 | +2.0 % | +0.8 % | +0.16 % | +0.08 % |
+| r128k_we64, depth 8 | | +0.5 % | +0.18 % | 0 |
+
+: Table 2.8: Replay priority burst count (`RPL_PRIO_BURSTS` = K), run cycles vs pre-fix
+
+With the priority term removed altogether r64k_we64 is +0.08 %, so the
+remaining cost at K = 4 is under 0.2 % and K = 8 buys at most 0.1 % more for
+a bound nearly twice as long. r64b_we64 depth 4 keeps the BUG-004 grant
+order's -3.2 % at K = 4 (that gain disappears with the same-line defer
+removed, not with the replay rule).
+
+The R outputs are a combinational mux
 of the memory R inputs and the buffer's asynchronous read: a cache's or the
 IO's `RVALID`, `RDATA` and `RLAST` follow `mem_rvalid` and `mem_rdata` in
 the same cycle when the memory beat is selected.
@@ -105,7 +169,8 @@ the same cycle when the memory beat is selected.
 
 A requester with a supplied line and a memory read on another slot may be
 offered both in one cycle; one engine per requester, and the memory beat
-first, keeps each requester's R channel a single AXI stream while
+first until a waiting replay has lost `RPL_PRIO_BURSTS` bursts, keeps each
+requester's R channel a single AXI stream while
 different requesters' channels proceed in parallel. `ap_route_rpl` states
 that a replayed beat belongs to a gathered slot of that requester that was
 supplied or needs no data.

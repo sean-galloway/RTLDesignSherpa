@@ -789,6 +789,7 @@ async def onyx_hot_set_test(dut):
     txn, supplied, mem_read, read_wasted, absorb, wb = onyx
     cu_dt = await tb.read32(ADDR_HARNESS_CSR + HCSR_ONYX_CNT_CU_DT)
     old_wb = await tb.read32(ADDR_HARNESS_CSR + HCSR_ONYX_CNT_OLD_WB)
+    run_cycles = [await tb.read32(b + CI_RUN_CYCLES) for b in (ADDR_CYCLE_INJECTOR0, ADDR_CYCLE_INJECTOR1)]
     dut._log.info(f"hot set (SEL {sel}, {count} per injector): txn={txn} supplied={supplied} "
                   f"mem_read={mem_read} read_wasted={read_wasted} absorb={absorb} wb={wb} "
                   f"cu_dt={cu_dt} old_wb={old_wb}")
@@ -799,7 +800,7 @@ async def onyx_hot_set_test(dut):
         with open(os.path.splitext(log_path)[0] + "_hot_set.json", "w") as fh:
             json.dump({"sel": sel, "count": count, "outstanding": outstanding, "txn": txn, "supplied": supplied,
                        "mem_read": mem_read, "read_wasted": read_wasted, "absorb": absorb,
-                       "wb": wb, "cu_dt": cu_dt, "old_wb": old_wb}, fh)
+                       "wb": wb, "cu_dt": cu_dt, "old_wb": old_wb, "run_cycles": run_cycles}, fh)
     assert wb > 0 and supplied > 0, f"hot set: no write-backs or no supplied lines: {onyx}"
     assert cu_dt <= supplied, f"hot set: cu_dt {cu_dt} > supplied {supplied}"
     if sel == 4:

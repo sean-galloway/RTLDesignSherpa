@@ -49,7 +49,7 @@ Data is accepted from the one peer that supplies it (Exclusive or Modified under
 
 ## Fair arbitration everywhere
 
-Rotating priority at the grant over the N_PORTS caches and the IO port (`onyx_ccu.sv:695-704`), at the write port over the N_PORTS write-backs, the absorption and the IO write (`onyx_ccu.sv:1154-1166`), and at each snoop-data buffer's write among the peers.
+Rotating priority at the grant over the N_PORTS caches and the IO port (`onyx_ccu.sv:779-789`), at the write port over the N_PORTS write-backs, the absorption and the IO write (`onyx_ccu.sv:1323-1335`), and at each snoop-data buffer's write among the peers.
 
 ## Observation (D9, decided, built)
 

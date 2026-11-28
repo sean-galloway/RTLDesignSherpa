@@ -70,7 +70,7 @@ that hold a pick stable until its handshake. In one cycle, independently:
 - the write port may advance its one burst by one handshake;
 - any number of slots may be released.
 
-The single sequential block (`onyx_ccu.sv:1251-1537`) updates all of these
+The single sequential block (`onyx_ccu.sv:1420-1741`) updates all of these
 from the cycle's handshakes. The only state machine is the write port's
 four-state burst sequencer (`r_wstate`); every data path is a held pick, in
 line with the house rule against FSMs on the data path
@@ -105,11 +105,11 @@ copy of the HAS Figure 2.1 source kept in step with it.
 
 ### 1. The slot index is the memory read ID
 
-`mem_arid = IW'(slot)` (`onyx_ccu.sv:859`). A returning beat names its slot
+`mem_arid = IW'(slot)` (`onyx_ccu.sv:974`). A returning beat names its slot
 directly, so the R router needs no lookup, several reads are outstanding at
 once (one per slot), and the requester's own `ARID` is restored from the
 slot (`r_arid`) on the way back. The elaboration check
-`2**AXI_ID_WIDTH >= SLOTS` (`onyx_ccu.sv:470`) is this rule.
+`2**AXI_ID_WIDTH >= SLOTS` (`onyx_ccu.sv:475`) is this rule.
 
 ### 2. Counters, not a response window
 

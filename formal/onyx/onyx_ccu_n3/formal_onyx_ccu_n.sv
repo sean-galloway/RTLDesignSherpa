@@ -833,9 +833,16 @@ module formal_onyx_ccu_n #(
                 assume /* as_cr_outstanding */ (!s_crvalid[p] || (sn_out[p] != 2'd0));
                 assume /* as_cd_outstanding */ (!s_cdvalid[p] || ((sn_out[p] != 2'd0) && (cd_cnt[p] < 3'd4)));
                 assume /* as_cd_last */ (!s_cdvalid[p] || (s_cdlast[p] == (cd_cnt[p] == 3'd3)));
+                // CD-before-CR, both halves exact (H1, the liveness run's two
+                // N=3 counterexamples, 2026-11-27): a DT CR may share its
+                // cycle with the 4th CD beat only if that beat HANDSHAKES
+                // there (reading CDVALID let the CR retire the snoop while its
+                // last beat was refused -- the beat never written), and a
+                // non-DT CR carries no CD beat, not even in its own cycle
+                // (cd_cnt counts only earlier beats)
                 assume /* as_cr_cd_pairing */ (!s_crvalid[p]
-                    || (cr_dt[p] ? ((cd_cnt[p] == 3'd4) || ((cd_cnt[p] == 3'd3) && s_cdvalid[p]))
-                                 : (cd_cnt[p] == 3'd0)));
+                    || (cr_dt[p] ? ((cd_cnt[p] == 3'd4) || ((cd_cnt[p] == 3'd3) && cd_hs[p]))
+                                 : ((cd_cnt[p] == 3'd0) && !s_cdvalid[p])));
                 assume /* as_cr_pd_dt */ (!s_crvalid[p] || !cr_pd[p] || cr_dt[p]);
                 assume /* as_cr_mi_nodt */ (!(s_crvalid[p] && (sn_type[p][3:0] == ACSNOOP_MAKE_INVALID))
                     || !cr_dt[p]);

@@ -35,7 +35,7 @@ from selection to BRESP. Three kinds of writer share it:
 | `W_ABS = N_PORTS` | the absorption of a PassDirty slot | the requester's snoop-data buffer | `IW'(8'hA0 \| r_dir[slot])` |
 | `W_IO = N_PORTS + 1` | the IO write (WriteUnique / WriteLineUnique after its gather, or WriteNoSnoop) | `io_w*` | the IO's `io_awid` |
 
-: Table 2.8: Write-port candidates (`NW = N_PORTS + 2`)
+: Table 2.9: Write-port candidates (`NW = N_PORTS + 2`)
 
 ### Figure 2.6: The write port
 
@@ -66,14 +66,14 @@ from selection to BRESP. Three kinds of writer share it:
 A burst therefore costs at least one IDLE cycle, one AW, one cycle per W
 beat and one B. The pass-through is combinational: `mem_aw*`, `mem_w*` are
 the selected writer's inputs, and its `AWREADY`, `WREADY`, `BVALID` are the
-memory's, gated by the state and the selection (`onyx_ccu.sv:1190-1231`).
+memory's, gated by the state and the selection (`onyx_ccu.sv:1359-1400`).
 `mem_wuser` is 0 and an absorption's `AWCACHE`, `AWPROT`, `AWQOS`,
 `AWREGION`, `AWUSER` are 0.
 
 ## Eligibility: the holds
 
 A write-back candidate is `c_awvalid[d] & ~w_wb_blocked[d]`, where
-(`onyx_ccu.sv:1078-1102`):
+(`onyx_ccu.sv:1247-1271`):
 
 ```
 w_wb_blocked[d] = w_aw_younger[d]                    -- yield to an older same-line AW
@@ -97,7 +97,7 @@ while a slot on its line was still gathering predates that slot's verdict:
 r_aw_old <= c_awvalid & ~c_awready & (r_aw_old | w_wb_gather_blk)
 ```
 
-(`onyx_ccu.sv:1122-1128`). An old write-back is not held behind the
+(`onyx_ccu.sv:1291-1297`). An old write-back is not held behind the
 absorption, and the absorption waits while an old write-back to its line is
 presented (`w_abs_old_wb`, `onyx_ccu.sv:1130-1138`). Without this, a past
 owner's drain held across a later slot landed on top of the newer owner's
@@ -105,25 +105,42 @@ absorbed bytes. No cycle results: an absorption needs its slot gathered, so
 an old write-back on that line is never held by a gather while the
 absorption waits for it.
 
-**Presentation order between two caches (jet-prime BUG-002).**
+**Presentation order between caches (jet-prime BUG-002, onyx BUG-005).**
 
 ```
 r_aw_pres  <= c_awvalid & ~c_awready          -- presented last cycle, not taken
-r_aw_yield <= w_aw_younger
-w_aw_younger[d] = some other port e presents an AW to the same line, and
-                  (r_aw_yield[d] | (r_aw_pres[e] & ~r_aw_pres[d]))
+w_aw_older[e][d] = c_awvalid[e] & c_awvalid[d] & r_aw_pres[e]
+                   & (~r_aw_pres[d] | r_aw_older[e][d])   -- e first presented before d
+r_aw_older <= w_aw_older
+w_aw_younger[d] = OR over e != d ( w_aw_older[e][d] & line(e) == line(d) )
 ```
 
-(`onyx_ccu.sv:1040-1063`). A write-back presented while another port
-already presents one to the same line yields until that one is taken, and
-keeps yielding (`r_aw_yield`) while both stay presented. Two first
-presented in the same cycle cannot be a stale / new pair (the new owner's
-write-back follows its fill, which follows the verdict the stale AW
-predates), so neither yields.
+(`onyx_ccu.sv:1177-1232`). The order is the presentation age: `e` is older
+than `d` when `e` was already presented (and not taken) in the cycle `d`
+was first presented, and stays older while both stay presented. An AW in
+its own first cycle is older than nothing, so a port that is taken and
+presents its next AW to the line is younger than every AW still waiting.
+A write-back yields while an older write-back presents the same line, so
+the oldest never yields and each yielding one waits only for older ones to
+be taken: the relation follows the first-presentation cycles, a strict
+order, and cannot form a cycle. Two first presented in the same cycle
+cannot be a stale / new pair (the new owner's write-back follows its fill,
+which follows the verdict the stale AW predates), so neither yields.
+
+The re-armed flag this replaces (`r_aw_yield <= w_aw_younger`, yielding
+while ANY same-line AW was presented) kept a write-back yielding after the
+AW it yielded to was taken -- to that port's next write-back of the line,
+which in turn yielded to it. AXI cannot withdraw an AW, so both stayed
+blocked (onyx BUG-005, found by the liveness harness at N = 2 with a cache
+presenting its next same-line AW while its last one's W beats ran, and at
+N = 3 / 4 with three write-backs to one line). Where the old rule did not
+deadlock the two give the same yield, except that with three or more
+same-line AWs a write-back now yields only to the ones presented before
+it.
 
 **The absorption candidate** is the lowest-indexed valid, gathered slot
 with `r_pd`, not yet issued, and no old write-back to its line presented
-(`onyx_ccu.sv:1140-1152`).
+(`onyx_ccu.sv:1309-1321`).
 
 **The IO write** is eligible as a WriteUnique once its slot is gathered,
 any PassDirty line absorbed, and no cache presents an AW to its line, or as
@@ -133,7 +150,7 @@ write-back (ch02/07).
 ## Selection
 
 Rotating priority over the `NW` candidates from `r_w_rr`
-(`onyx_ccu.sv:1154-1167`); the pointer moves one past each winner. No
+(`onyx_ccu.sv:1323-1336`); the pointer moves one past each winner. No
 candidate has fixed priority, so neither the absorptions, the IO nor any
 cache can be starved by another.
 

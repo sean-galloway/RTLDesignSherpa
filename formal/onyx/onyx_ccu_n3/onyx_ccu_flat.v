@@ -381,19 +381,21 @@ module onyx_ccu (
 	output reg [(N_REQ * 8) - 1:0] evt_lock_wait_addr;
 	initial begin
 		if ((3 < 2) || (3 > 4))
-			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:461:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 3 must be 2..4 (D11)");
+			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:466:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 3 must be 2..4 (D11)");
 		if ((16 & (16 - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:463:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 16 must be a power of two");
+			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:468:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 16 must be a power of two");
 		if (((FILL_BEATS & (FILL_BEATS - 1)) != 0) || (FILL_BEATS < 2))
-			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:465:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 16 / 32*8 must be a power of two >= 2");
+			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:470:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 16 / 32*8 must be a power of two >= 2");
 		if ((32 % 8) != 0)
-			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:467:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 32 must be a multiple of 8");
+			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:472:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 32 must be a multiple of 8");
 		if ((4 < 2) || ((1 << SLOT_W) < 4))
-			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:469:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 4 must be >= 2");
+			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:474:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 4 must be >= 2");
 		if ((1 << IW) < 4)
-			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:471:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 2**3 must cover 4 (the memory read IDs)");
+			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:476:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 2**3 must cover 4 (the memory read IDs)");
 		if (2 < 1)
-			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:473:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 2 must be >= 1");
+			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:478:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 2 must be >= 1");
+		if (4 < 1)
+			$display("Error [%0t] .flat_build/prep/onyx_ccu.sv:480:13 - onyx_ccu.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_ccu: 4 must be >= 1");
 	end
 	localparam [3:0] ACSNOOP_READ_ONCE = 4'h0;
 	localparam [3:0] ACSNOOP_READ_SHARED = 4'h1;
@@ -589,6 +591,59 @@ module onyx_ccu (
 	end
 	reg [N_REQ - 1:0] r_arw_vld;
 	reg [SLOT_W - 1:0] r_arw_slot [0:N_REQ - 1];
+	localparam signed [31:0] NA = N_REQ + 1;
+	localparam signed [31:0] NAW = $clog2(NA);
+	localparam signed [31:0] IOWR = N_REQ;
+	reg [NA - 1:0] r_cw;
+	reg [NA - 1:0] r_cw_older [0:NA - 1];
+	reg [NA - 1:0] w_cw_vld;
+	reg [NA - 1:0] w_cw;
+	reg [NA - 1:0] w_cw_new;
+	reg [LINE_W - 1:0] w_cw_line [0:NA - 1];
+	reg [N_REQ - 1:0] w_cw_defer;
+	function automatic signed [NAW - 1:0] sv2v_cast_2946E_signed;
+		input reg signed [NAW - 1:0] inp;
+		sv2v_cast_2946E_signed = inp;
+	endfunction
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		begin : sv2v_autoblock_8
+			reg signed [31:0] k;
+			for (k = 0; k < 3; k = k + 1)
+				begin
+					w_cw_vld[k] = w_cand_vld[k];
+					w_cw_line[k] = line_of(w_cand_addr[k]);
+				end
+		end
+		w_cw_vld[IO] = w_io_rd_cand;
+		w_cw_line[IO] = line_of(io_araddr);
+		w_cw_vld[IOWR] = w_io_wr_cand;
+		w_cw_line[IOWR] = line_of(io_awaddr);
+		begin : sv2v_autoblock_9
+			reg signed [31:0] k;
+			for (k = 0; k < NA; k = k + 1)
+				begin
+					w_cw[k] = r_cw[k] & w_cw_vld[k];
+					w_cw_new[k] = ~w_cw[k] & w_cw_vld[k];
+				end
+		end
+		begin : sv2v_autoblock_10
+			reg signed [31:0] d;
+			for (d = 0; d < N_REQ; d = d + 1)
+				begin : sv2v_autoblock_11
+					reg [NAW - 1:0] c;
+					c = ((d == IO) && !w_io_rd_cand ? sv2v_cast_2946E_signed(IOWR) : sv2v_cast_2946E_signed(d));
+					w_cw_defer[d] = 1'b0;
+					begin : sv2v_autoblock_12
+						reg signed [31:0] e;
+						for (e = 0; e < NA; e = e + 1)
+							if (((((e != d) && !((d == IO) && (e == IOWR))) && w_cw[e]) && (!w_cw[c] || r_cw_older[e][c])) && (w_cw_line[e] == w_cw_line[c]))
+								w_cw_defer[d] = 1'b1;
+					end
+				end
+		end
+	end
 	reg [N_REQ - 1:0] w_cand_ok;
 	reg [RQ_W - 1:0] r_rr;
 	reg w_grant;
@@ -604,17 +659,17 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_8
+		begin : sv2v_autoblock_13
 			reg signed [31:0] d;
 			for (d = 0; d < N_REQ; d = d + 1)
-				w_cand_ok[d] = ((w_cand_vld[d] & ~w_cand_locked[d]) & w_slot_free) & ~r_arw_vld[d];
+				w_cand_ok[d] = (((w_cand_vld[d] & ~w_cand_locked[d]) & w_slot_free) & ~r_arw_vld[d]) & ~w_cw_defer[d];
 		end
 		w_grant = |w_cand_ok;
 		w_grant_dir = r_rr;
-		begin : sv2v_autoblock_9
+		begin : sv2v_autoblock_14
 			reg signed [31:0] k;
 			for (k = N_REQ - 1; k >= 0; k = k - 1)
-				begin : sv2v_autoblock_10
+				begin : sv2v_autoblock_15
 					reg signed [31:0] idx;
 					idx = (sv2v_cast_32(r_rr) + k) % N_REQ;
 					if (w_cand_ok[idx])
@@ -629,6 +684,42 @@ module onyx_ccu (
 		sv2v_cast_1076A_signed = inp;
 	endfunction
 	wire [PC_W - 1:0] w_grant_npeer = (!w_grant_io ? sv2v_cast_1076A_signed(NPEER) : (w_grant_io_wr | w_io_ar_sh ? sv2v_cast_1076A_signed(3) : {PC_W {1'sb0}}));
+	reg [NA - 1:0] w_cw_gnt;
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		begin : sv2v_autoblock_16
+			reg signed [31:0] k;
+			for (k = 0; k < 3; k = k + 1)
+				w_cw_gnt[k] = w_grant & (w_grant_dir == sv2v_cast_6B2BA_signed(k));
+		end
+		w_cw_gnt[IO] = (w_grant & w_grant_io) & ~w_grant_io_wr;
+		w_cw_gnt[IOWR] = w_grant & w_grant_io_wr;
+	end
+	always @(posedge clk or negedge rst_n)
+		if (!rst_n) begin
+			r_cw <= 1'sb0;
+			begin : sv2v_autoblock_17
+				reg signed [31:0] e;
+				for (e = 0; e < NA; e = e + 1)
+					r_cw_older[e] <= 1'sb0;
+			end
+		end
+		else begin
+			r_cw <= w_cw_vld & ~w_cw_gnt;
+			begin : sv2v_autoblock_18
+				reg signed [31:0] e;
+				for (e = 0; e < NA; e = e + 1)
+					begin : sv2v_autoblock_19
+						reg signed [31:0] k;
+						for (k = 0; k < NA; k = k + 1)
+							if (w_cw_new[k])
+								r_cw_older[e][k] <= (e != k) && (w_cw[e] || (w_cw_new[e] && (e < k)));
+							else if (w_cw_new[e])
+								r_cw_older[e][k] <= 1'b0;
+					end
+			end
+		end
 	assign c_arready = r_arw_vld[3 - 1:0];
 	assign io_arready = r_arw_vld[IO];
 	wire [3 - 1:0] w_ar_take = c_arvalid & c_arready;
@@ -652,7 +743,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_11
+		begin : sv2v_autoblock_20
 			reg signed [31:0] p;
 			for (p = 0; p < 3; p = p + 1)
 				begin
@@ -675,7 +766,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_12
+		begin : sv2v_autoblock_21
 			reg signed [31:0] s;
 			for (s = 0; s < 4; s = s + 1)
 				begin
@@ -683,7 +774,7 @@ module onyx_ccu (
 					w_cr_dec[s] = 1'sb0;
 					w_cr_dt_now[s] = 1'b0;
 					w_cr_pd_now[s] = 1'b0;
-					begin : sv2v_autoblock_13
+					begin : sv2v_autoblock_22
 						reg signed [31:0] p;
 						for (p = 0; p < 3; p = p + 1)
 							begin
@@ -698,12 +789,12 @@ module onyx_ccu (
 					end
 				end
 		end
-		begin : sv2v_autoblock_14
+		begin : sv2v_autoblock_23
 			reg signed [31:0] p;
 			for (p = 0; p < 3; p = p + 1)
 				begin
 					w_cr_last[p] = w_cr_hs[p];
-					begin : sv2v_autoblock_15
+					begin : sv2v_autoblock_24
 						reg signed [31:0] q;
 						for (q = p + 1; q < 3; q = q + 1)
 							if (w_cr_hs[q] && (w_sni_head[q] == w_sni_head[p]))
@@ -719,7 +810,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_16
+		begin : sv2v_autoblock_25
 			reg signed [31:0] p;
 			for (p = 0; p < 3; p = p + 1)
 				begin
@@ -742,21 +833,21 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_17
+		begin : sv2v_autoblock_26
 			reg signed [31:0] p;
 			for (p = 0; p < 3; p = p + 1)
 				w_cd_tgt[p] = r_dir[w_sni_head[p]];
 		end
-		begin : sv2v_autoblock_18
+		begin : sv2v_autoblock_27
 			reg signed [31:0] a;
 			for (a = 0; a < N_REQ; a = a + 1)
 				begin
 					w_buf_we[a] = 1'b0;
 					w_buf_src[a] = r_cd_rr[a];
-					begin : sv2v_autoblock_19
+					begin : sv2v_autoblock_28
 						reg signed [31:0] k;
 						for (k = 3 - 1; k >= 0; k = k - 1)
-							begin : sv2v_autoblock_20
+							begin : sv2v_autoblock_29
 								reg signed [31:0] p;
 								p = (sv2v_cast_32(r_cd_rr[a]) + k) % 3;
 								if (w_cd_want[p] && (w_cd_tgt[p] == sv2v_cast_6B2BA_signed(a))) begin
@@ -767,7 +858,7 @@ module onyx_ccu (
 					end
 				end
 		end
-		begin : sv2v_autoblock_21
+		begin : sv2v_autoblock_30
 			reg signed [31:0] p;
 			for (p = 0; p < 3; p = p + 1)
 				begin
@@ -787,7 +878,7 @@ module onyx_ccu (
 			;
 		w_marc_vld = 1'b0;
 		w_marc_slot = 1'sb0;
-		begin : sv2v_autoblock_22
+		begin : sv2v_autoblock_31
 			reg signed [31:0] s;
 			for (s = 4 - 1; s >= 0; s = s - 1)
 				if ((((((r_vld[s] && r_ar_taken[s]) && !r_nodata[s]) && !r_mem_issued[s]) && !r_dt[s]) && (0 ? w_gathered[s] : w_ac_all[s])) && !(w_wfly_vld && (r_wfly_line == r_line[s]))) begin
@@ -834,18 +925,24 @@ module onyx_ccu (
 	reg [BEAT_INDEX_WIDTH - 1:0] r_rpl_beat [0:N_REQ - 1];
 	reg [7:0] r_rpl_cnt [0:N_REQ - 1];
 	reg [N_REQ - 1:0] r_rpl_hold;
+	localparam signed [31:0] RPKW = $clog2(4 + 1);
+	reg [N_REQ - 1:0] r_rpl_prio;
+	reg [N_REQ - 1:0] r_rpl_inb;
+	reg [RPKW - 1:0] r_rpl_lost [0:N_REQ - 1];
+	reg [N_REQ - 1:0] r_mem_own;
+	reg [N_REQ - 1:0] r_mem_mid;
 	reg [N_REQ - 1:0] w_rplc_vld;
 	reg [SLOT_W - 1:0] w_rplc_slot [0:N_REQ - 1];
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_23
+		begin : sv2v_autoblock_32
 			reg signed [31:0] d;
 			for (d = 0; d < N_REQ; d = d + 1)
 				begin
 					w_rplc_vld[d] = 1'b0;
 					w_rplc_slot[d] = 1'sb0;
-					begin : sv2v_autoblock_24
+					begin : sv2v_autoblock_33
 						reg signed [31:0] s;
 						for (s = 4 - 1; s >= 0; s = s - 1)
 							if (((((((r_vld[s] && (r_dir[s] == sv2v_cast_6B2BA_signed(d))) && w_gathered[s]) && r_ar_taken[s]) && (r_dt[s] || r_nodata[s])) && !r_iow[s]) && !r_rpl_done[s]) && !(r_rpl_vld[d] && (r_rpl_slot[d] == sv2v_cast_7C1AF_signed(s)))) begin
@@ -865,7 +962,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_25
+		begin : sv2v_autoblock_34
 			reg signed [31:0] a;
 			for (a = 0; a < N_REQ; a = a + 1)
 				begin
@@ -873,7 +970,7 @@ module onyx_ccu (
 					w_buf_wdata[a] = s_cddata[((3 - 1) - w_buf_src[a]) * 32+:32];
 				end
 		end
-		begin : sv2v_autoblock_26
+		begin : sv2v_autoblock_35
 			reg signed [31:0] d;
 			for (d = 0; d < N_REQ; d = d + 1)
 				w_rpl_raddr[d] = {r_rpl_slot[d], r_rpl_beat[d]};
@@ -895,7 +992,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_27
+		begin : sv2v_autoblock_36
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
 				rq_rready[d] = c_rready[d];
@@ -911,12 +1008,12 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_28
+		begin : sv2v_autoblock_37
 			reg signed [31:0] d;
 			for (d = 0; d < N_REQ; d = d + 1)
 				begin
 					w_mem_want[d] = w_mr_fwd & (w_mr_dir == sv2v_cast_6B2BA_signed(d));
-					w_rpl_pres[d] = r_rpl_vld[d] & (r_rpl_hold[d] | ~w_mem_want[d]);
+					w_rpl_pres[d] = r_rpl_vld[d] & ((r_rpl_hold[d] | ~w_mem_want[d]) | (r_rpl_prio[d] & ~r_mem_own[d]));
 					w_mem_pres[d] = w_mem_want[d] & ~w_rpl_pres[d];
 					w_rvalid[d] = w_rpl_pres[d] | w_mem_pres[d];
 					w_rpl_hs[d] = w_rpl_pres[d] & rq_rready[d];
@@ -938,7 +1035,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_29
+		begin : sv2v_autoblock_38
 			reg signed [31:0] d;
 			for (d = 0; d < N_REQ; d = d + 1)
 				if (w_rpl_pres[d]) begin
@@ -956,7 +1053,7 @@ module onyx_ccu (
 					rq_ruser[d] = mem_ruser;
 				end
 		end
-		begin : sv2v_autoblock_30
+		begin : sv2v_autoblock_39
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
 				begin
@@ -985,20 +1082,30 @@ module onyx_ccu (
 	reg [WSEL_W - 1:0] r_w_rr;
 	reg [BEAT_INDEX_WIDTH - 1:0] r_w_beat;
 	reg [3 - 1:0] r_aw_pres;
-	reg [3 - 1:0] r_aw_yield;
+	reg [3 - 1:0] r_aw_older [0:3 - 1];
+	reg [3 - 1:0] w_aw_older [0:3 - 1];
 	reg [3 - 1:0] w_aw_younger;
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_31
+		begin : sv2v_autoblock_40
+			reg signed [31:0] e;
+			for (e = 0; e < 3; e = e + 1)
+				begin : sv2v_autoblock_41
+					reg signed [31:0] d;
+					for (d = 0; d < 3; d = d + 1)
+						w_aw_older[e][d] = ((((e != d) && c_awvalid[e]) && c_awvalid[d]) && r_aw_pres[e]) && (!r_aw_pres[d] || r_aw_older[e][d]);
+				end
+		end
+		begin : sv2v_autoblock_42
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
 				begin
 					w_aw_younger[d] = 1'b0;
-					begin : sv2v_autoblock_32
+					begin : sv2v_autoblock_43
 						reg signed [31:0] e;
 						for (e = 0; e < 3; e = e + 1)
-							if (((((e != d) && c_awvalid[d]) && c_awvalid[e]) && (line_of(c_awaddr[((3 - 1) - d) * 8+:8]) == line_of(c_awaddr[((3 - 1) - e) * 8+:8]))) && (r_aw_yield[d] || (r_aw_pres[e] && !r_aw_pres[d])))
+							if (w_aw_older[e][d] && (line_of(c_awaddr[((3 - 1) - d) * 8+:8]) == line_of(c_awaddr[((3 - 1) - e) * 8+:8])))
 								w_aw_younger[d] = 1'b1;
 					end
 				end
@@ -1007,11 +1114,19 @@ module onyx_ccu (
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n) begin
 			r_aw_pres <= 1'sb0;
-			r_aw_yield <= 1'sb0;
+			begin : sv2v_autoblock_44
+				reg signed [31:0] e;
+				for (e = 0; e < 3; e = e + 1)
+					r_aw_older[e] <= 1'sb0;
+			end
 		end
 		else begin
 			r_aw_pres <= c_awvalid & ~c_awready;
-			r_aw_yield <= w_aw_younger;
+			begin : sv2v_autoblock_45
+				reg signed [31:0] e;
+				for (e = 0; e < 3; e = e + 1)
+					r_aw_older[e] <= w_aw_older[e];
+			end
 		end
 	reg [3 - 1:0] w_wb_gather_blk;
 	reg [3 - 1:0] w_wb_abs_blk;
@@ -1021,13 +1136,13 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_33
+		begin : sv2v_autoblock_46
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
 				begin
 					w_wb_gather_blk[d] = 1'b0;
 					w_wb_abs_blk[d] = 1'b0;
-					begin : sv2v_autoblock_34
+					begin : sv2v_autoblock_47
 						reg signed [31:0] s;
 						for (s = 0; s < 4; s = s + 1)
 							if (r_vld[s] && (r_line[s] == line_of(c_awaddr[((3 - 1) - d) * 8+:8]))) begin
@@ -1041,7 +1156,7 @@ module onyx_ccu (
 				end
 		end
 		w_wb_blocked_io = 1'b0;
-		begin : sv2v_autoblock_35
+		begin : sv2v_autoblock_48
 			reg signed [31:0] s;
 			for (s = 0; s < 4; s = s + 1)
 				if ((r_vld[s] && (r_line[s] == line_of(io_awaddr))) && (!w_gathered[s] || (r_pd[s] && !r_abs_done[s])))
@@ -1053,7 +1168,7 @@ module onyx_ccu (
 		if (_sv2v_0)
 			;
 		w_io_line_wb = 1'b0;
-		begin : sv2v_autoblock_36
+		begin : sv2v_autoblock_49
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
 				if (c_awvalid[d] && (line_of(c_awaddr[((3 - 1) - d) * 8+:8]) == r_line[r_iow_slot]))
@@ -1071,12 +1186,12 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_37
+		begin : sv2v_autoblock_50
 			reg signed [31:0] s;
 			for (s = 0; s < 4; s = s + 1)
 				begin
 					w_abs_old_wb[s] = 1'b0;
-					begin : sv2v_autoblock_38
+					begin : sv2v_autoblock_51
 						reg signed [31:0] d;
 						for (d = 0; d < 3; d = d + 1)
 							if ((c_awvalid[d] && r_aw_old[d]) && (line_of(c_awaddr[((3 - 1) - d) * 8+:8]) == r_line[s]))
@@ -1092,7 +1207,7 @@ module onyx_ccu (
 			;
 		w_absc_vld = 1'b0;
 		w_absc_slot = 1'sb0;
-		begin : sv2v_autoblock_39
+		begin : sv2v_autoblock_52
 			reg signed [31:0] s;
 			for (s = 4 - 1; s >= 0; s = s - 1)
 				if ((((r_vld[s] && w_gathered[s]) && r_pd[s]) && !r_abs_issued[s]) && !w_abs_old_wb[s]) begin
@@ -1110,7 +1225,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_40
+		begin : sv2v_autoblock_53
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
 				w_wcand[d] = c_awvalid[d] & ~w_wb_blocked[d];
@@ -1118,10 +1233,10 @@ module onyx_ccu (
 		w_wcand[W_ABS] = w_absc_vld;
 		w_wcand[W_IO] = w_io_w_slot | w_io_w_pass;
 		w_wsel = r_w_rr;
-		begin : sv2v_autoblock_41
+		begin : sv2v_autoblock_54
 			reg signed [31:0] k;
 			for (k = NW - 1; k >= 0; k = k - 1)
-				begin : sv2v_autoblock_42
+				begin : sv2v_autoblock_55
 					reg signed [31:0] idx;
 					idx = (sv2v_cast_32(r_w_rr) + k) % NW;
 					if (w_wcand[idx])
@@ -1172,10 +1287,10 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_43
+		begin : sv2v_autoblock_56
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
-				begin : sv2v_autoblock_44
+				begin : sv2v_autoblock_57
 					reg mine;
 					mine = w_cur_wb && (w_cur_dir == sv2v_cast_65AE2_signed(d));
 					c_awready[d] = ((r_wstate == W_AW) && mine) && mem_awready;
@@ -1198,10 +1313,10 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_45
+		begin : sv2v_autoblock_58
 			reg signed [31:0] s;
 			for (s = 0; s < 4; s = s + 1)
-				begin : sv2v_autoblock_46
+				begin : sv2v_autoblock_59
 					reg [PORT_W - 1:0] dp;
 					dp = sv2v_cast_65AE2(r_dir[s]);
 					w_rack_hit[s] = ((((r_vld[s] & r_ar_taken[s]) & ~r_rack[s]) & (r_dir[s] != sv2v_cast_6B2BA_signed(IO))) & c_coh_done_valid[dp]) & (c_coh_done_id[((3 - 1) - dp) * IW+:IW] == r_arid[s]);
@@ -1231,6 +1346,10 @@ module onyx_ccu (
 	function automatic [SNI_IW - 1:0] sv2v_cast_C8806;
 		input reg [SNI_IW - 1:0] inp;
 		sv2v_cast_C8806 = inp;
+	endfunction
+	function automatic signed [RPKW - 1:0] sv2v_cast_4E01F_signed;
+		input reg signed [RPKW - 1:0] inp;
+		sv2v_cast_4E01F_signed = inp;
 	endfunction
 	function automatic [WSEL_W - 1:0] sv2v_cast_D6176;
 		input reg [WSEL_W - 1:0] inp;
@@ -1270,12 +1389,16 @@ module onyx_ccu (
 			r_mar_slot <= 1'sb0;
 			r_rpl_vld <= 1'sb0;
 			r_rpl_hold <= 1'sb0;
+			r_rpl_prio <= 1'sb0;
+			r_mem_own <= 1'sb0;
+			r_mem_mid <= 1'sb0;
+			r_rpl_inb <= 1'sb0;
 			r_wstate <= W_IDLE;
 			r_w_sel <= 1'sb0;
 			r_w_slot <= 1'sb0;
 			r_w_rr <= 1'sb0;
 			r_w_beat <= 1'sb0;
-			begin : sv2v_autoblock_47
+			begin : sv2v_autoblock_60
 				reg signed [31:0] s;
 				for (s = 0; s < 4; s = s + 1)
 					begin
@@ -1284,7 +1407,7 @@ module onyx_ccu (
 						r_cr_left[s] <= 1'sb0;
 					end
 			end
-			begin : sv2v_autoblock_48
+			begin : sv2v_autoblock_61
 				reg signed [31:0] d;
 				for (d = 0; d < 3; d = d + 1)
 					begin
@@ -1294,7 +1417,7 @@ module onyx_ccu (
 						r_cd_beat[d] <= 1'sb0;
 					end
 			end
-			begin : sv2v_autoblock_49
+			begin : sv2v_autoblock_62
 				reg signed [31:0] d;
 				for (d = 0; d < N_REQ; d = d + 1)
 					begin
@@ -1303,20 +1426,21 @@ module onyx_ccu (
 						r_rpl_slot[d] <= 1'sb0;
 						r_rpl_beat[d] <= 1'sb0;
 						r_rpl_cnt[d] <= 1'sb0;
+						r_rpl_lost[d] <= 1'sb0;
 					end
 			end
 		end
 		else begin
-			begin : sv2v_autoblock_50
+			begin : sv2v_autoblock_63
 				reg signed [31:0] d;
 				for (d = 0; d < 3; d = d + 1)
-					begin : sv2v_autoblock_51
+					begin : sv2v_autoblock_64
 						reg push;
 						reg pop;
 						push = coh_req_vld[d] & ~((w_grant & (w_grant_dir == sv2v_cast_6B2BA_signed(d))) & w_cand_live[d]);
 						pop = (w_grant & (w_grant_dir == sv2v_cast_6B2BA_signed(d))) & ~w_cand_live[d];
 						if (pop) begin
-							begin : sv2v_autoblock_52
+							begin : sv2v_autoblock_65
 								reg signed [31:0] k;
 								for (k = 0; k < 3; k = k + 1)
 									begin
@@ -1378,7 +1502,7 @@ module onyx_ccu (
 			end
 			if (r_ior_busy && w_free_now[r_ior_slot])
 				r_ior_busy <= 1'b0;
-			begin : sv2v_autoblock_53
+			begin : sv2v_autoblock_66
 				reg signed [31:0] d;
 				for (d = 0; d < 3; d = d + 1)
 					if (w_ar_take[d]) begin
@@ -1405,13 +1529,13 @@ module onyx_ccu (
 				r_io_arregion <= io_arregion;
 				r_arw_vld[IO] <= 1'b0;
 			end
-			begin : sv2v_autoblock_54
+			begin : sv2v_autoblock_67
 				reg signed [31:0] p;
 				for (p = 0; p < 3; p = p + 1)
-					begin : sv2v_autoblock_55
+					begin : sv2v_autoblock_68
 						reg push_q;
 						push_q = (w_grant & (w_grant_dir != sv2v_cast_6B2BA_signed(p))) & (w_grant_npeer != {PC_W {1'sb0}});
-						if (w_ac_hs[p]) begin : sv2v_autoblock_56
+						if (w_ac_hs[p]) begin : sv2v_autoblock_69
 							reg signed [31:0] k;
 							for (k = 0; k < (4 - 1); k = k + 1)
 								r_snq[p][k] <= r_snq[p][k + 1];
@@ -1420,7 +1544,7 @@ module onyx_ccu (
 							r_snq[p][sv2v_cast_7C1AF(r_snq_cnt[p] - sv2v_cast_36294(w_ac_hs[p]))] <= w_slot_idx;
 						r_snq_cnt[p] <= (r_snq_cnt[p] + sv2v_cast_36294(push_q)) - sv2v_cast_36294(w_ac_hs[p]);
 						if (w_cr_hs[p]) begin
-							begin : sv2v_autoblock_57
+							begin : sv2v_autoblock_70
 								reg signed [31:0] k;
 								for (k = 0; k < (2 - 1); k = k + 1)
 									r_sni[p][k] <= r_sni[p][k + 1];
@@ -1440,7 +1564,7 @@ module onyx_ccu (
 							r_cd_beat[p] <= (s_cdlast[p] ? {BEAT_INDEX_WIDTH {1'sb0}} : r_cd_beat[p] + sv2v_cast_9FF7F_signed(1));
 					end
 			end
-			begin : sv2v_autoblock_58
+			begin : sv2v_autoblock_71
 				reg signed [31:0] s;
 				for (s = 0; s < 4; s = s + 1)
 					begin
@@ -1450,7 +1574,7 @@ module onyx_ccu (
 							r_cr_left[s] <= r_cr_left[s] - w_cr_dec[s];
 					end
 			end
-			begin : sv2v_autoblock_59
+			begin : sv2v_autoblock_72
 				reg signed [31:0] a;
 				for (a = 0; a < N_REQ; a = a + 1)
 					if (w_buf_we[a])
@@ -1466,30 +1590,56 @@ module onyx_ccu (
 			end
 			if (w_mr_hs && mem_rlast)
 				r_mem_done[w_mr_slot] <= 1'b1;
-			begin : sv2v_autoblock_60
+			begin : sv2v_autoblock_73
 				reg signed [31:0] d;
 				for (d = 0; d < N_REQ; d = d + 1)
-					if (r_rpl_vld[d]) begin
-						if (w_rpl_hs[d]) begin
-							r_rpl_hold[d] <= 1'b0;
-							if (w_out_rlast[d]) begin
-								r_rpl_vld[d] <= 1'b0;
-								r_rpl_done[r_rpl_slot[d]] <= 1'b1;
+					begin
+						if (w_mem_pres[d])
+							r_mem_own[d] <= ~(w_mem_hs[d] & mem_rlast);
+						if (w_mem_hs[d])
+							r_mem_mid[d] <= ~mem_rlast;
+						if (r_rpl_vld[d]) begin
+							if (w_mem_hs[d]) begin : sv2v_autoblock_74
+								reg began;
+								began = !r_mem_mid[d] || r_rpl_inb[d];
+								if (!mem_rlast)
+									r_rpl_inb[d] <= began;
+								else begin
+									r_rpl_inb[d] <= 1'b0;
+									if (began && (r_rpl_lost[d] != sv2v_cast_4E01F_signed(4))) begin
+										r_rpl_lost[d] <= r_rpl_lost[d] + sv2v_cast_4E01F_signed(1);
+										if (r_rpl_lost[d] == sv2v_cast_4E01F_signed(4 - 1))
+											r_rpl_prio[d] <= 1'b1;
+									end
+								end
 							end
-							else begin
-								r_rpl_beat[d] <= r_rpl_beat[d] + sv2v_cast_9FF7F_signed(1);
-								r_rpl_cnt[d] <= r_rpl_cnt[d] + 8'd1;
+							if (w_rpl_hs[d]) begin
+								r_rpl_hold[d] <= 1'b0;
+								if (w_out_rlast[d]) begin
+									r_rpl_vld[d] <= 1'b0;
+									r_rpl_prio[d] <= 1'b0;
+									r_rpl_inb[d] <= 1'b0;
+									r_rpl_lost[d] <= 1'sb0;
+									r_rpl_done[r_rpl_slot[d]] <= 1'b1;
+								end
+								else begin
+									r_rpl_beat[d] <= r_rpl_beat[d] + sv2v_cast_9FF7F_signed(1);
+									r_rpl_cnt[d] <= r_rpl_cnt[d] + 8'd1;
+								end
 							end
+							else if (w_rpl_pres[d])
+								r_rpl_hold[d] <= 1'b1;
 						end
-						else if (w_rpl_pres[d])
-							r_rpl_hold[d] <= 1'b1;
-					end
-					else if (w_rplc_vld[d]) begin
-						r_rpl_vld[d] <= 1'b1;
-						r_rpl_slot[d] <= w_rplc_slot[d];
-						r_rpl_beat[d] <= (d == IO ? r_io_araddr[OFFSET_W - 1-:BEAT_INDEX_WIDTH] : {BEAT_INDEX_WIDTH {1'sb0}});
-						r_rpl_cnt[d] <= 1'sb0;
-						r_rpl_hold[d] <= 1'b0;
+						else if (w_rplc_vld[d]) begin
+							r_rpl_vld[d] <= 1'b1;
+							r_rpl_slot[d] <= w_rplc_slot[d];
+							r_rpl_beat[d] <= (d == IO ? r_io_araddr[OFFSET_W - 1-:BEAT_INDEX_WIDTH] : {BEAT_INDEX_WIDTH {1'sb0}});
+							r_rpl_cnt[d] <= 1'sb0;
+							r_rpl_hold[d] <= 1'b0;
+							r_rpl_prio[d] <= 1'b0;
+							r_rpl_inb[d] <= 1'b0;
+							r_rpl_lost[d] <= 1'sb0;
+						end
 					end
 			end
 			(* full_case, parallel_case *)
@@ -1531,7 +1681,7 @@ module onyx_ccu (
 					end
 				default: r_wstate <= W_IDLE;
 			endcase
-			begin : sv2v_autoblock_61
+			begin : sv2v_autoblock_75
 				reg signed [31:0] s;
 				for (s = 0; s < 4; s = s + 1)
 					begin
@@ -1548,7 +1698,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_62
+		begin : sv2v_autoblock_76
 			reg signed [31:0] p;
 			for (p = 0; p < 3; p = p + 1)
 				begin
@@ -1559,7 +1709,7 @@ module onyx_ccu (
 					evt_read_wasted[p] = (w_cr_hs[p] && s_crresp[(((3 - 1) - p) * l1_pkg_AMBER_CRRESP_WIDTH) + l1_pkg_AMBER_CRRESP_DT]) && (r_mem_issued[w_sni_head[p]] || (w_mar_vld && (w_mar_slot == w_sni_head[p])));
 				end
 		end
-		begin : sv2v_autoblock_63
+		begin : sv2v_autoblock_77
 			reg signed [31:0] d;
 			for (d = 0; d < N_REQ; d = d + 1)
 				begin
@@ -1578,7 +1728,7 @@ module onyx_ccu (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_64
+		begin : sv2v_autoblock_78
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
 				dbg_pend_vld[d] = r_pend_cnt[d] != {3 {1'sb0}};
@@ -1594,7 +1744,7 @@ module onyx_ccu (
 		if (_sv2v_0)
 			;
 		unused_ar = 1'b0;
-		begin : sv2v_autoblock_65
+		begin : sv2v_autoblock_79
 			reg signed [31:0] d;
 			for (d = 0; d < 3; d = d + 1)
 				unused_ar = unused_ar ^ ^{c_arlen[((3 - 1) - d) * 8+:8], c_arsize[((3 - 1) - d) * 3+:3], c_arburst[((3 - 1) - d) * 2+:2], c_arlock[d], c_arqos[((3 - 1) - d) * 4+:4], c_arregion[((3 - 1) - d) * 4+:4], c_wuser[((3 - 1) - d) * UW+:UW]};
