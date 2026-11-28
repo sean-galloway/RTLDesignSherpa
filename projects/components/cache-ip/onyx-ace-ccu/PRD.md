@@ -296,8 +296,9 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
    The +1.88 % cell is the age order's cost, not the replay priority's
    (identical at K = 4 and K = 8). It exceeds "within measurement noise"
    (the board is cycle-deterministic) and is the price of criterion 3's
-   fairness; recorded here for the owner's ruling. Deferred mode: -2 to
-   +10 % at depth 1.
+   fairness. **Ruling 2026-11-28 (Sean): accepted** -- the +1.88 % cell
+   is the cost of fairness and criterion 6 stands as met at this spread
+   (-3.30 to +1.88 %) for SEL 4. Deferred mode: -2 to +10 % at depth 1.
 
 ## 6. Non-goals
 
