@@ -65,3 +65,25 @@ latency. Resolves to a task (the fix) or a recorded decision.
   control's safety proof (BMC 64, ~40 h) and liveness proof re-run.
   SEL 4 / 5 carry the change but are rebuilt with the onyx BUG-004..006
   fixes, not separately.
+- 2026-11-28 **second cut: a dedicated CU-done port.** `jet_prime_fill`
+  drives `fill_cu_done_o = stg_rd_valid & w_pop_cu & w_pop_last`, without
+  the capture-hold compare `fill_done_o` carries, and
+  `jet_prime_control`'s `w_cu_completing` takes it (`fill_cu_done_i`,
+  wired in `jet_prime_coh_core`). The control's TB and both formal
+  harnesses drive it as `fill_done & (cls == CU)`, the fill TB checks
+  that equality every cycle. Suites from clean: jet-prime 155, onyx 75,
+  ref 27 passed. Control formal on the new flat (md5 dfa07af7): safety
+  cover and liveness cover PASS; safety `prove` (BMC 64) and liveness
+  `prove` running. SEL 3 routed WNS **+0.123 ns** (bitstream
+  `ref_jetpp_i001c_2026-11-28.bit` sha256 2108d76a7d30cc23); board
+  (20261128T111547Z) smoke, dual and single sweeps and io PASS, all 110
+  cells cycle-identical to the first cut, 0 errors. Still under the
+  0.2 ns budget: the fill-stage head is off the path, but the cone
+  remains from a flop -- `r_fq_cnt` -> `w_any_done` -> `sn_safe_o` ->
+  snoop grant -> tag LUTRAM probe and compare -> snoop hit -> the
+  grant-cycle beat-0 select (`w_sn_portb_pre`, which needs the probe's DT
+  bit) -> data port-B address, 17 levels, 85 % route (+0.346 ns on the
+  SEL 5 placement). Next cut: port B's address select stops looking at
+  the grant and the probe -- an idle port (neither the snoop's nor the
+  capture's) always leads the pending snoop's beat 0, which equals the
+  grant-cycle address whenever that one is used.

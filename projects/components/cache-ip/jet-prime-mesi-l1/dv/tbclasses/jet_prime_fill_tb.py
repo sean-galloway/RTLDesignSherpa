@@ -246,6 +246,11 @@ class JetFillTB(TBBase):
                                 int(d.fill_beat_data_o.value),
                                 self._mem_beat(rec['line'], num))
                     rec['beats'] += 1
+            # the early CU-done output equals done & class CU, every cycle
+            # (the control's snoop-safe hold-off reads it in place of them)
+            exp_cu = int(d.fill_done_o.value) and int(d.fill_done_cls_o.value) == CLS_CU
+            self._score("fill_cu_done_o == fill_done_o & cls CU",
+                        int(d.fill_cu_done_o.value), int(exp_cu))
             # done
             if int(d.fill_done_o.value):
                 cls = int(d.fill_done_cls_o.value)

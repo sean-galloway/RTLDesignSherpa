@@ -173,6 +173,7 @@ module jet_prime_fill
     output logic                        fill_done_o,
     output logic [MW-1:0]               fill_done_idx_o,
     output logic [1:0]                  fill_done_cls_o,
+    output logic                        fill_cu_done_o,   // == fill_done_o & (fill_done_cls_o == CU), from the queue head alone
     output logic                        fill_done_pd_o,
 
     // any launch accepted and not yet done, or an AR awaiting the transport
@@ -328,6 +329,12 @@ module jet_prime_fill
                                : r_slot_ru[w_pop_slot] ? JET_CLS_RU
                                :                     JET_CLS_RNSD;
     assign fill_done_pd_o    = r_slot_pd[w_pop_slot] | w_pop_pd;
+    // A CU completion, without the capture-hold compare (a CU beat is never
+    // held: w_pop_hold carries ~w_pop_cu): equal to fill_done_o & cls == CU,
+    // but from the queue head's flops alone, so the control's snoop-safe
+    // CU term (w_cu_completing) does not wait on the slot set / way compare
+    // (jet-prime ISSUE-001, the second cut).
+    assign fill_cu_done_o    = stg_rd_valid & w_pop_cu & w_pop_last;
 
     assign fill_busy_o       = r_ar_vld | (r_inflight != '0);
 

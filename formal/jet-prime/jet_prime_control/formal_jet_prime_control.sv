@@ -446,6 +446,7 @@ module formal_jet_prime_control (
         .fill_done_i             (fill_done),
         .fill_done_idx_i         (fill_done_idx),
         .fill_done_cls_i         (fill_done_cls),
+        .fill_cu_done_i          (fill_done && (fill_done_cls == CLS_CU)),   // the fill stage's contract
         .fill_pass_dirty_i       (fill_pass_dirty),
         .fill_ar_done_i          (fill_ar_done),
         .fill_ar_done_idx_i      (fill_ar_done_idx),

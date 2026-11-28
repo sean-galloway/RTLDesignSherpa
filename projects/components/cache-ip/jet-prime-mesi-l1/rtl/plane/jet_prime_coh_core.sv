@@ -466,6 +466,7 @@ module jet_prime_coh_core
     logic                       eng_fill_done;
     logic [MW-1:0]              eng_fill_done_idx;
     logic [1:0]                 eng_fill_done_cls;
+    logic                       eng_fill_cu_done;
     logic                       eng_fill_done_pd;
     logic                       w_ar_done_data;
     logic [MW-1:0]              w_ar_done_idx;
@@ -678,6 +679,7 @@ module jet_prime_coh_core
         .fill_done_i             (eng_fill_done),
         .fill_done_idx_i         (eng_fill_done_idx),
         .fill_done_cls_i         (eng_fill_done_cls),
+        .fill_cu_done_i          (eng_fill_cu_done),
         .fill_pass_dirty_i       (eng_fill_done_pd),
         .fill_ar_done_i          (w_ar_done_data),
         .fill_ar_done_idx_i      (w_ar_done_idx)
@@ -883,6 +885,7 @@ module jet_prime_coh_core
         .fill_done_o       (eng_fill_done),
         .fill_done_idx_o   (eng_fill_done_idx),
         .fill_done_cls_o   (eng_fill_done_cls),
+        .fill_cu_done_o    (eng_fill_cu_done),
         .fill_done_pd_o    (eng_fill_done_pd),
         .fill_busy_o       (eng_fill_busy),
         .fub_axi_arid      (fub_axi_arid),

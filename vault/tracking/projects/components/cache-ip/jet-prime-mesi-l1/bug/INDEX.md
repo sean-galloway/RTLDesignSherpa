@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/jet-prime-mesi-l1 — bugs
 
-**Next ID: BUG-005** — never recycle a number, even when its item closed.
+**Next ID: BUG-006** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what
 correct looks like. If you cannot state the expected behaviour, it is an
@@ -12,7 +12,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 4 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,7 +20,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Open
 
-(none)
+- **BUG-005** ([page](open/BUG-005.md)) — jet_prime_pair_fabric carries onyx BUG-006's replay starvation (reachable at MSHR_COUNT 8) and BUG-005's yield-deadlock shape (latent at two ports); port onyx's fixes once proven. Filed 2026-11-27
 
 ## Active
 

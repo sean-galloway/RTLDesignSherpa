@@ -479,6 +479,7 @@ module jet_prime_control
     input  logic                        fill_done_i,
     input  logic [MW-1:0]               fill_done_idx_i,
     input  logic [1:0]                  fill_done_cls_i,
+    input  logic                        fill_cu_done_i,    // == fill_done_i & (fill_done_cls_i == CU), early (jet_prime_fill)
     input  logic                        fill_pass_dirty_i,
     // a data fill's AR acceptance on the memory side (the transport/m_axi
     // handshake, from the rig top, decoded to the entry by its read ID):
@@ -1081,7 +1082,10 @@ module jet_prime_control
     // cycle of a CU completion (the engine reports the completing fill's
     // class with the done)
     assign w_any_done      = (r_fq_cnt != '0);
-    assign w_cu_completing = fill_done_i & (fill_done_cls_i == JET_CLS_CU);
+    // fill_cu_done_i equals fill_done_i & (fill_done_cls_i == CU) by the
+    // fill stage's contract, computed there without the capture-hold
+    // compare that fill_done_i carries (jet-prime ISSUE-001)
+    assign w_cu_completing = fill_cu_done_i;
     assign sn_safe_o  = ~r_init_busy & (r_sn_state == SN_IDLE)
                         & ~w_any_done & ~w_cap_active & ~w_cu_completing
                         // a pended write hit's array/tag write has not
