@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Core Drills Self-Test</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1.5rem; }
+  #banner { font-size: 1.4rem; font-weight: 700; padding: 0.6rem 1rem;
+            border-radius: 6px; margin-bottom: 1rem; }
+  #banner.pass { background: #d9f0e0; color: #1e7a3c; }
+  #banner.fail { background: #f5dcdc; color: #b02a2a; }
+  #out { font-family: ui-monospace, monospace; font-size: 0.8rem;
+         white-space: pre-wrap; }
+  #out .bad { color: #b02a2a; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div id="banner">running...</div>
+<pre id="out"></pre>
+
+<!-- Same load order as test/load_order.js: JS_MODEL, PACK_ORDER,
+     TEST_FIXTURES, TEST_ORDER (test_shell.js checks it). test_shell itself
+     skips its DOM half in a browser. -->
+<script src="js/registry.js?v=20261128"></script>
+<script src="js/rng.js?v=20261128"></script>
+<script src="js/isa.js?v=20261128"></script>
+<script src="js/asm.js?v=20261128"></script>
+<script src="js/interp.js?v=20261128"></script>
+<script src="js/pipe_merlin.js?v=20261128"></script>
+<script src="js/pipe_mutants.js?v=20261128"></script>
+<script src="js/quizgen.js?v=20261128"></script>
+<script src="js/bpred.js?v=20261128"></script>
+<script src="packs/merlin.js?v=20261128"></script>
+<script src="packs/peregrine.js?v=20261128"></script>
+<script src="test/fixtures/merlin_pipe.js?v=20261128"></script>
+<script src="test/fixtures/bpred_streams.js?v=20261128"></script>
+
+<!-- Suite files register onto window.CORED_TEST_SUITES. -->
+<script src="test/test_isa.js?v=20261128"></script>
+<script src="test/test_asm.js?v=20261128"></script>
+<script src="test/test_interp.js?v=20261128"></script>
+<script src="test/test_pipe_merlin.js?v=20261128"></script>
+<script src="test/test_mutants.js?v=20261128"></script>
+<script src="test/test_quizgen.js?v=20261128"></script>
+<script src="test/test_bpred.js?v=20261128"></script>
+<script src="test/test_packs.js?v=20261128"></script>
+<script src="test/test_shell.js?v=20261128"></script>
+
+<script>
+// Browser port of the node runner's assertion kit: same suite contract,
+// output into #out instead of stdout.
+(function () {
+  'use strict';
+  var out = document.getElementById('out');
+  var banner = document.getElementById('banner');
+
+  function line(text, cls) {
+    var span = document.createElement('span');
+    if (cls) { span.className = cls; }
+    span.textContent = text + '\n';
+    out.appendChild(span);
+  }
+
+  function deepEq(a, b) {
+    if (a === b) { return true; }
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (a.length !== b.length) { return false; }
+      for (var i = 0; i < a.length; i++) {
+        if (!deepEq(a[i], b[i])) { return false; }
+      }
+      return true;
+    }
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      var ka = Object.keys(a);
+      var kb = Object.keys(b);
+      if (ka.length !== kb.length) { return false; }
+      for (var j = 0; j < ka.length; j++) {
+        if (!deepEq(a[ka[j]], b[ka[j]])) { return false; }
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function makeT(state) {
+    return {
+      ok: function (cond, msg) {
+        state.total++;
+        if (cond) {
+          state.passed++;
+        } else {
+          state.failed++;
+          line('not ok ' + state.total + ' - ' + msg, 'bad');
+        }
+      },
+      eq: function (actual, expected, msg) {
+        if (actual !== expected) {
+          msg += ' (expected: ' + JSON.stringify(expected) +
+                 ', got: ' + JSON.stringify(actual) + ')';
+        }
+        this.ok(actual === expected, msg);
+      },
+      deepEq: function (actual, expected, msg) {
+        if (!deepEq(actual, expected)) {
+          msg += ' (expected: ' + JSON.stringify(expected) +
+                 ', got: ' + JSON.stringify(actual) + ')';
+        }
+        this.ok(deepEq(actual, expected), msg);
+      },
+      throws: function (fn, msg) {
+        var threw = false;
+        try { fn(); } catch (e) { threw = true; }
+        this.ok(threw, msg);
+      }
+    };
+  }
+
+  var suites = window.CORED_TEST_SUITES || [];
+  var grand = { total: 0, passed: 0, failed: 0 };
+
+  suites.forEach(function (suite) {
+    line('# suite: ' + suite.name);
+    var state = { total: grand.total, passed: 0, failed: 0 };
+    try {
+      suite.run(makeT(state));
+    } catch (e) {
+      state.total++;
+      state.failed++;
+      line('not ok ' + state.total + ' - suite threw: ' +
+           (e && e.stack ? e.stack.split('\n')[0] : e), 'bad');
+    }
+    grand.total = state.total;
+    grand.passed += state.passed;
+    grand.failed += state.failed;
+  });
+
+  var summary = suites.length + ' suites, ' + grand.total + ' assertions, ' +
+                grand.passed + ' passed, ' + grand.failed + ' failed';
+  line('# ' + summary, grand.failed > 0 ? 'bad' : null);
+  banner.textContent = (grand.failed === 0 ? 'PASS - ' : 'FAIL - ') + summary;
+  banner.className = grand.failed === 0 ? 'pass' : 'fail';
+})();
+</script>
+
+</body>
+</html>

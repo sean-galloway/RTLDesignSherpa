@@ -19,6 +19,7 @@ Every guide for a tool under `bin/` lives here, not beside the tool
 
 - [[cache-sim]] - cache associativity simulator; golden parity model for the cache IPs
 - [[cdc-drill]] - CDC drill
+- [[core-drills]] - RISC-V core drills: merlin stage viewer + hazard quiz, peregrine predictor drill; both fixture regen commands
 - [[crc-calc]] - CRC calculator
 - [[ddr-drills]] - DDR drills: packs, modes, Pages deploy
 - [[ddr-drills-design]] - ddr_drills decision record

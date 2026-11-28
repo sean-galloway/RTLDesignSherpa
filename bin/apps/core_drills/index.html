@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RISC-V Core Drills</title>
+<link rel="stylesheet" href="style.css?v=20261128">
+</head>
+<body>
+
+<header class="app-header">
+  <a class="all-apps" href="../">All apps</a>
+  <h1>RISC-V Core Drills</h1>
+  <p class="tagline">The cores as built: a merlin stage viewer and hazard quiz,
+     and a peregrine branch-predictor drill.</p>
+  <div class="pack-bar">
+    <label for="pack-picker">Core</label>
+    <select id="pack-picker" aria-label="Core pack"></select>
+  </div>
+</header>
+
+<nav class="mode-tabs" aria-label="Drill modes">
+  <button type="button" class="mode-tab" data-mode="stage" disabled>Stage Viewer</button>
+  <button type="button" class="mode-tab" data-mode="hazard" disabled>Hazard Quiz</button>
+  <button type="button" class="mode-tab" data-mode="bpred" disabled>Predictor Drill</button>
+  <button type="button" class="mode-tab" data-mode="rob" disabled>ROB (gyrfalcon)</button>
+  <button type="button" class="mode-tab" data-mode="fpsched" disabled>FP scheduler (garuda)</button>
+</nav>
+
+<main>
+  <section id="mode-stage" class="mode-container" aria-label="Stage viewer"></section>
+  <section id="mode-hazard" class="mode-container" aria-label="Hazard quiz"></section>
+  <section id="mode-bpred" class="mode-container" aria-label="Predictor drill"></section>
+  <section id="mode-rob" class="mode-container" aria-label="Reorder buffer (reserved)"></section>
+  <section id="mode-fpsched" class="mode-container" aria-label="FP scheduler (reserved)"></section>
+</main>
+
+<footer class="app-footer">
+  <p id="pack-citation"></p>
+  <p>Vanilla HTML/CSS/JS, zero build, zero network. Works from file://.
+     Where a book and the RTL disagree, the drills follow the RTL.
+     Tests: <code>node bin/apps/core_drills/test/run_tests.js</code>
+     (or open selftest.html).</p>
+</footer>
+
+<!-- Order MUST match test/load_order.js (JS_MODEL, PACK_ORDER,
+     APP_FIXTURES, JS_UI); test_shell.js checks it and the ?v= query. Bump
+     ?v=YYYYMMDD[letter] on every tag whose file changed (Pages caches ~10 min). -->
+<script src="js/registry.js?v=20261128"></script>
+<script src="js/rng.js?v=20261128"></script>
+<script src="js/isa.js?v=20261128"></script>
+<script src="js/asm.js?v=20261128"></script>
+<script src="js/interp.js?v=20261128"></script>
+<script src="js/pipe_merlin.js?v=20261128"></script>
+<script src="js/pipe_mutants.js?v=20261128"></script>
+<script src="js/quizgen.js?v=20261128"></script>
+<script src="js/bpred.js?v=20261128"></script>
+<script src="packs/merlin.js?v=20261128"></script>
+<script src="packs/peregrine.js?v=20261128"></script>
+<script src="test/fixtures/bpred_streams.js?v=20261128"></script>
+<script src="js/stageview.js?v=20261128"></script>
+<script src="js/hazardquiz.js?v=20261128"></script>
+<script src="js/bpreddrill.js?v=20261128"></script>
+<script src="js/app.js?v=20261128"></script>
+
+</body>
+</html>

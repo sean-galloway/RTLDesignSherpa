@@ -72,6 +72,9 @@ jobs:
       - name: cache_sim suite
         run: node bin/apps/cache_sim/test/run_tests.js
 
+      - name: core_drills isa, asm, pipeline, quiz, predictor and fixture suites
+        run: node bin/apps/core_drills/test/run_tests.js
+
   articles:
     runs-on: ubuntu-latest
     steps:
@@ -107,7 +110,8 @@ jobs:
           cp -r bin/apps/launcher/* _site/
           mkdir -p _site/ddr_drills _site/fifo _site/mtbf_calc \
                    _site/fifo_flags _site/slack_explorer _site/qformat_explorer \
-                   _site/cdc_drill _site/crc_calc _site/cache_sim
+                   _site/cdc_drill _site/crc_calc _site/cache_sim \
+                   _site/core_drills
           cp -r bin/apps/ddr_drills/* _site/ddr_drills/
           cp -r bin/apps/fifo_depth/* _site/fifo/
           cp -r bin/apps/mtbf_calc/* _site/mtbf_calc/
@@ -117,6 +121,7 @@ jobs:
           cp -r bin/apps/cdc_drill/* _site/cdc_drill/
           cp -r bin/apps/crc_calc/* _site/crc_calc/
           cp -r bin/apps/cache_sim/* _site/cache_sim/
+          cp -r bin/apps/core_drills/* _site/core_drills/
           pip install markdown==3.9
           python3 articles/build_articles.py _site
 

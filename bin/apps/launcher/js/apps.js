@@ -56,6 +56,12 @@ var LAUNCHER_APPS = [
     blurb: 'Trace-driven cache simulator: sets/ways/block size, LRU/FIFO/RANDOM replacement, and the compulsory/capacity/conflict miss split'
   },
   {
+    id: 'core_drills',
+    name: 'RISC-V Core Drills',
+    href: 'core_drills/',
+    blurb: 'Pipeline stage viewer, hazard quiz and branch-predictor drill for the merlin and peregrine cores'
+  },
+  {
     id: 'articles',
     name: 'Articles',
     href: 'articles/',

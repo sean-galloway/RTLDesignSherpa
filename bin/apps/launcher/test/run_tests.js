@@ -24,7 +24,8 @@ function test(name, fn) { tests.push({ name: name, fn: fn }); }
 
 var APP_INDEXES = ['ddr_drills', 'fifo_depth', 'launcher', 'mtbf_calc',
                    'fifo_flags', 'slack_explorer', 'qformat_explorer',
-                   'cdc_drill', 'crc_calc', 'cache_sim'].map(function (d) {
+                   'cdc_drill', 'crc_calc', 'cache_sim',
+                   'core_drills'].map(function (d) {
   return path.join(appsRoot, d, 'index.html');
 });
 
@@ -51,7 +52,8 @@ test('launcher tiles point at existing app directories', function () {
     'qformat_explorer/': 'qformat_explorer',
     'cdc_drill/': 'cdc_drill',
     'crc_calc/': 'crc_calc',
-    'cache_sim/': 'cache_sim'
+    'cache_sim/': 'cache_sim',
+    'core_drills/': 'core_drills'
   };
   var apps = require(path.join(root, 'js', 'apps.js'));
   apps.forEach(function (a) {
