@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/riscv-ip/common-rv32i — tasks
 
-**Next ID: TASK-004** — never recycle a number, even when its item closed.
+**Next ID: TASK-005** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-(none)
+- **TASK-004** — move peregrine's CSR, M unit, CLINT, AXI arbiter, uncached port, predictor and I$ into common-rv32i (`FETCH_W` on the last two); gate: peregrine unchanged (gyrfalcon PRD G16)
 
 ## Active
 

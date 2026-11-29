@@ -125,8 +125,9 @@ order rather than ladder position — 21 sits with peregrine's caches,
     technical report, 2015.** (free)
     *Guides:* prior art and differentiation — the open-source OOO RISC-V
     baseline. gyrfalcon is deliberately *not* BOOM: SystemVerilog rather
-    than Chisel, small enough to hold in your head, checkpoints rather
-    than a unified physical register file. Know it so we don't
+    than Chisel, small enough to hold in your head, a merged physical
+    register file with branch checkpoints in the R10000 style (gyrfalcon
+    PRD G9) and none of BOOM's wider machinery. Know it so we don't
     accidentally reimplement its complexity.
 
 ## Interleaved multithreading — gatling
