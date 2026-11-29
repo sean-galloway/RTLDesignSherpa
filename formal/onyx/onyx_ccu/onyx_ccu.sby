@@ -4,6 +4,14 @@ prove_book
 cover
 
 [options]
+# --- K=4 re-proof results (begin) ---
+# Re-proof on the final RTL (onyx_ccu.sv md5 0825cd29, RPL_PRIO_BURSTS=4,
+# flat md5 b4f9752f; 2026-11-28; BMC bounds to the stated depth, NOT proofs;
+# wall times on a shared host at nice 19):
+#   cover       PASS, 32 covers reached (32 s)
+#   prove       PASS, depth 24 (56366 s)
+#   prove_book  PASS, depth 16 (18582 s)
+# --- K=4 re-proof results (end) ---
 # Two safety tasks (see the harness header; the pair fabric's split, onyx's
 # proof at the same geometry).  prove: the 27 "local"
 # properties, BMC depth 24 -- the longest single-transaction path at four

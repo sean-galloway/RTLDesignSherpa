@@ -13,8 +13,8 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 3 | in progress right now |
-| [closed/](closed/) | 3 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 6 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -24,12 +24,13 @@ by construction rather than by discipline.
 
 ## Active
 
-- **BUG-004** ([page](active/BUG-004.md)) — the grant's rotating pointer plus the per-line lock can starve a requester on a contended line (an IO polling a line overtakes cache 0 without bound). Found 2026-11-27 by the liveness harness (L1b). **Fixed 2026-11-28**; liveness passes on the final RTL, closes on the safety re-proofs
-- **BUG-005** ([page](active/BUG-005.md)) — two yielding same-line write-backs can block each other forever at the write port (`r_aw_yield` re-arms while any same-line AW is presented); N >= 3, or N = 2 with back-to-back same-line AWs. Found 2026-11-27 by the liveness harness (L4.yield). **Fixed 2026-11-28**; liveness passes on the final RTL, closes on the safety re-proofs
-- **BUG-006** ([page](active/BUG-006.md)) — a replay can starve behind its requester's streaming memory beats (`r_rpl_hold` arms only after a refused replay beat). Found 2026-11-27 by the liveness harness (L2.rpl). **Fixed 2026-11-28**; liveness passes on the final RTL, closes on the safety re-proofs
+(none)
 
 ## Closed
 
 - **BUG-001** ([page](closed/BUG-001.md)) — a killed upgrade's CleanUnique, snooped as MakeInvalid, dropped the stores of a peer that took the line Modified in between; now snooped CleanInvalid (IHI 0022). Found and fixed 2026-11-26 by the core-alone rig; closed 2026-11-27 on the proofs (`prove` and `prove_book` PASS on the fixed flat)
 - **BUG-002** ([page](closed/BUG-002.md)) — a memory read could issue while a write to the same line was in flight on the memory port, returning pre-write bytes; the read now waits out the write port's burst to its line. Found and fixed 2026-11-26 by the core-alone rig; closed 2026-11-27 on the proofs (`prove` and `prove_book` PASS on the fixed flat)
 - **BUG-003** ([page](closed/BUG-003.md)) — a stale write-back drain held behind a newer owner's absorption landed after it (a third requester needed: the IO port); an old write-back now goes first and the absorption waits for it. Found and fixed 2026-11-26 by the pair rig's full level; closed 2026-11-27 on the proofs (`prove` and `prove_book` PASS on the fixed flat)
+- **BUG-004** ([page](closed/BUG-004.md)) — the grant's rotating pointer plus the per-line lock can starve a requester on a contended line (an IO polling a line overtakes cache 0 without bound). Found 2026-11-27 by the liveness harness (L1b). **Fixed 2026-11-28**; closed 2026-11-28 on the safety re-proofs (`prove`, `prove_book` PASS at N = 2, 3, 4)
+- **BUG-005** ([page](closed/BUG-005.md)) — two yielding same-line write-backs can block each other forever at the write port (`r_aw_yield` re-arms while any same-line AW is presented); N >= 3, or N = 2 with back-to-back same-line AWs. Found 2026-11-27 by the liveness harness (L4.yield). **Fixed 2026-11-28**; closed 2026-11-28 on the safety re-proofs (`prove`, `prove_book` PASS at N = 2, 3, 4)
+- **BUG-006** ([page](closed/BUG-006.md)) — a replay can starve behind its requester's streaming memory beats (`r_rpl_hold` arms only after a refused replay beat). Found 2026-11-27 by the liveness harness (L2.rpl). **Fixed 2026-11-28**; closed 2026-11-28 on the safety re-proofs (`prove`, `prove_book` PASS at N = 2, 3, 4)

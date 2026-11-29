@@ -5,6 +5,15 @@ prove_book
 cover
 
 [options]
+# --- K=4 re-proof results (begin) ---
+# Re-proof on the final RTL (onyx_ccu.sv md5 0825cd29, RPL_PRIO_BURSTS=4,
+# flat md5 2e8575d1; 2026-11-28; BMC bounds to the stated depth, NOT proofs;
+# wall times on a shared host at nice 19):
+#   cover       PASS, 41 covers reached (99 s)
+#   prove_fast  PASS, depth 32 (17380 s)
+#   prove       PASS, depth 20 (41047 s)
+#   prove_book  PASS, depth 16 (34654 s)
+# --- K=4 re-proof results (end) ---
 # onyx_ccu at N_PORTS=4 (onyx TASK-001 "Done when": the serializer and the
 # gather proven safe at N = 2, 3, 4).  Harness: ../onyx_ccu_n3/formal_onyx_ccu_n.sv
 # (N-generic; its header holds the assumption set and the mutation record).

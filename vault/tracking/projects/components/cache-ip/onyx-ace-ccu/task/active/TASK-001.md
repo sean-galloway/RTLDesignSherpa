@@ -847,3 +847,16 @@ Found and measured:
   the exact counters identical; the MonBus tally bins move by about 1 %
   (every class enabled floods the bus by design; which packets lose the
   drain shifts with the one-cycle delay -- the bins are lower bounds).
+- 2026-11-28 **Safety re-proven on the fixed flats; BUG-004..006 closed:**
+  on onyx_ccu.sv md5 0825cd29 (`RPL_PRIO_BURSTS` = 4; flats N=2 b4f9752f,
+  N=3 23c29457, N=4 2e8575d1), every safety task PASS: N = 2 cover 32/32,
+  `prove` depth 24 (56,366 s), `prove_book` depth 16 (18,582 s); N = 3 and
+  N = 4 cover 41/41, `prove_fast` depth 32, `prove` depth 20, `prove_book`
+  depth 16. Liveness: cover 19/19 at N = 4 too; L2.rpl PASS at N = 2 / 4
+  (depth 128). Mutants caught: defer rule removed and IO-write age removed
+  (step 18), symmetric age order (4), write-port pointer frozen (39), CD
+  pointer frozen (8), memory yields to any replay (14), absorption hold
+  (L2.abs, step 78). Still running, so this task stays active: L1b at
+  N = 4, L2.mar, L2.abs and L3 at every N, the replay mutants (whether
+  depth 128 gives L2.rpl teeth) and the F5 mutants (whether `ap_r_stable`
+  catches F5 at K = 4).

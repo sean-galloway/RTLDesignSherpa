@@ -235,10 +235,15 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
    bounded progress as BMC safety with derived bounds (overtakes, the
    write port's order and round-robin, the replay, the memory read, the
    absorption, end to end). They found and fixed three starvation /
-   deadlock bugs (onyx BUG-004..006). On the fixed RTL the overtake bound
-   (fairness) passes at N = 2 and 3, the write-port bounds at N = 2, 3
-   and 4, the replay bound at N = 3; the rest, and the safety re-proofs
-   on the fixed flats, are running (onyx TASK-001).
+   deadlock bugs (onyx BUG-004..006, closed 2026-11-28). On the fixed RTL
+   the overtake bound (fairness) passes at N = 2 and 3, the write-port
+   bounds and the replay bound at N = 2, 3 and 4. **Safety re-proven on
+   the fixed flats (2026-11-28):** every task passes at every N -- N = 2
+   `prove` depth 24 and `prove_book` depth 16; N = 3 and 4 `prove_fast`
+   depth 32, `prove` depth 20, `prove_book` depth 16; covers 32/32, 41/41,
+   41/41. Still running: the overtake bound at N = 4, the memory-read,
+   absorption and end-to-end bounds, and the remaining mutants (onyx
+   TASK-001).
 4. **Observation.** Every D9 event class visible on MonBus in simulation
    and captured on at least one FPGA board. **Met 2026-11-27:** the
    seven classes (TXN_START, MEM_READ, GATHER_DONE, READ_WASTED, ABSORB,
