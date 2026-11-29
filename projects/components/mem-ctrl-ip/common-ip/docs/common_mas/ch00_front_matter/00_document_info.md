@@ -26,8 +26,8 @@
 | Field | Value |
 |---|---|
 | Document | mem-ctrl-ip Common IP — Micro-Architecture Specification |
-| Version | 0.3 |
-| Date | 2026-10-20 |
+| Version | 0.75 |
+| Date | 2026-11-29 |
 | Status | Partner-review draft, land-and-review with the common_has v0.1 book |
 | Owner | mem-ctrl-ip family (common-ip/docs/) |
 | Scope | One chapter per common block: package, eight planes, and the shared FUBs inside their owning plane's chapter |
@@ -39,6 +39,7 @@
 | 0.1 | 2026-10-10 | First edition, written against the Phase-2 extraction as landed: `mc_common_pkg`, eight planes (`mc_axi4_plane`, `mc_storage_plane`, `mc_scheduler_plane`, `mc_training_plane`, `mc_ras_plane`, `mc_dfi_2p1_plane`, `mc_dfi_3p1_plane`, `mc_dfi_4p0_plane`), and seventeen shared FUBs. Skeleton blocks (`mc_ras_plane`, `mc_training_plane` shell, per-generation DFI deltas) are documented honestly thin. |
 | 0.2 | 2026-10-20 | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |
 | 0.3 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. |
+| 0.75 | 2026-11-29 | Revision set by the owner. Brings the book to the RTL as of 2026-11-29. Read latency (granite TASK-003): fast read release, the return-ring head bypass, and the store and DFI fall-throughs. Bank-pick direction ownership. Ocelus observability (granite TASK-008). Narrow AXI bursts through `mc_axi4_narrow_pack` (granite TASK-007). The pick cores renamed to `mc_cmd_arb_frfcfs` and `mc_cmd_arb_bank`. The DUAL_ISSUE row lane as one block, `mc_row_lane`, for both cores (pumice TASK-047, memory-controllers MC-028), drawn in the scheduler-plane and DFI 2.1 figures with a lane off / on slot waveform (MC-029). The title page and page footers now carry the revision (they had said 0.1 since the first edition). |
 
 ## Chapter conventions
 
