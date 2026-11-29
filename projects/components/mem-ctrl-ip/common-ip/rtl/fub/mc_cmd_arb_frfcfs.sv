@@ -1884,7 +1884,7 @@ module mc_cmd_arb_frfcfs
     // into lane 2 at the same edge, side by side with the read/write choice the
     // main ACT/PRE branches would make. Built from registers only, like
     // w_act_pick: the main pick comb's outputs never enter this cone.
-    logic             w2_load_en, w2_pick_act, w2_core_ok, w2_main_row, w2_r_act;
+    logic             w2_load_en, w2_pick_act, w2_core_ok, w2_r_act;
     logic [PAIRW-1:0] w2_pick_pair;
     logic [NUM_BANKS-1:0] w2_closing;
     assign w2_load_en = w_dual && w_dmd_reach && (w_pick_class == CL_COL);
@@ -1895,33 +1895,27 @@ module mc_cmd_arb_frfcfs
     assign w2_pre_pick = (w2_load &&  w2_pre) ? (NUM_BANKS'(1) << w2_bank) : '0;
 
     // ---- DUAL_ISSUE row lane: fire -----------------------------------------
-    // Lane 2 fires on the LIVE bank image, like the main lane, and never beside
-    // a main-lane row, refresh, ZQ or maintenance command (only beside a column
-    // or an idle main lane), so one word carries at most one row command and
-    // tRRD / tFAW still see at most one ACT per cycle. It never blocks the main
+    // Lane 2 fires on the LIVE bank image, like the main lane, and only beside
+    // a main-lane COLUMN (as the bank core's lane; firing beside an idle main
+    // lane too measured identical, MC-028), so one word carries at most one row
+    // command and tRRD / tFAW still see at most one ACT per cycle. It never blocks the main
     // lane. A blocked lane-2 command HOLDS while its bank is in the state it
     // needs (closed or closing for an ACT, open for a PRE) -- the wait is a
     // timer, and holding costs the main lane nothing -- and is dropped
     // otherwise; a drop is lossless (row commands consume no CAM entry, the
     // demand re-classifies). The bank state, timers, tRRD / tFAW and the
     // refresh busy are mc_row_lane's; this core's terms are below.
-    assign w2_main_row = r_pick_valid && !(r_do_rd || r_do_wr);
-    assign w2_core_ok  = !w2_main_row && !maint_busy_i && !w_zq_busy
+    assign w2_core_ok  = !maint_busy_i && !w_zq_busy
                       && !(r_pick_valid && (r_bank == r2_bank));
     assign w2_closing  = (CLOSE_ON_DRAIN ? r_ap_closing : '0) | r_pre_closing;
     generate if (DUAL_ISSUE) begin : g_lane2
         mc_row_lane #(
-            .NUM_BANKS (NUM_BANKS),
-            .ROW_WIDTH (ROW_WIDTH),
-            .PICK_MODE (1),          // per-direction priority (write-first flags)
-            .DIR_RULE  (1'b1),       // the riding column's direction only
-            .HOLD_MODE (0),          // held on the bank state
-            .LATCH_ROW (1'b1)        // the ACT row rides in the lane register
+            .NUM_BANKS    (NUM_BANKS),
+            .ACT_SAME_DIR (1'b1)     // an ACT only in the riding column's direction
         ) u_row_lane (
             .aclk                (aclk),
             .aresetn             (aresetn),
             .en_i                (w_dual),
-            .row_req_i           (w2_act_req | w2_pre_req),
             .act_req_i           (w2_act_req),
             .pre_req_i           (w2_pre_req),
             .col_pend_i          (w2_col_pend),
@@ -1929,21 +1923,16 @@ module mc_cmd_arb_frfcfs
             .load_en_i           (w2_load_en),
             .aged_i              ('0),
             .below_i             ('0),
-            .act_wrf_i           (w_act_wrf),
-            .pre_wrf_i           (w_pre_wrf),
             .upd_i               (w_out_ready),
-            .load_row_i          (w2_row),
             .bank_row_active_i   (bank_row_active_i[RK0]),
             .bank_act_ready_i    (bank_act_ready_i[RK0]),
             .bank_pre_ready_i    (bank_pre_ready_i[RK0]),
-            .bank_act_ready_la_i ('0),
-            .bank_pre_ready_la_i ('0),
             .closing_i           (w2_closing),
             .tfaw_ok_i           (tfaw_ok_i[RK0]),
             .trrd_ok_i           (trrd_ok_i[RK0]),
             .rfc_busy_i          (w_rfc_busy),
             .core_ok_i           (w2_core_ok),
-            .core_fire_i         (cmd_ready_i),
+            .core_fire_i         (cmd_ready_i && r_pick_valid && (r_do_rd || r_do_wr)),
             .ride_any_o          (),
             .ride_act_o          (w2_act_v),
             .ride_pre_o          (w2_pre_v),
@@ -1955,13 +1944,17 @@ module mc_cmd_arb_frfcfs
             .pair_o              (),
             .bank_o              (r2_bank),
             .act_o               (w2_r_act),
-            .row_o               (r2_row),
             .fire_o              (w2_fire),
             .act_fire_o          (row2_act_o),
             .pre_fire_o          (row2_pre_o),
             .hold_o              (w2_hold)
         );
         assign r2_pre = !w2_r_act;
+        // the ACT's row, latched with the pick as the lane latches the pair
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn))        r2_row <= '0;
+            else if (!w2_hold && w_out_ready)  r2_row <= w2_row;
+        )
     end else begin : g_no_lane2
         assign w2_act_v = 1'b0; assign w2_pre_v = 1'b0; assign w2_load = 1'b0;
         assign w2_pick_pair = '0; assign w2_pick_act = 1'b0; assign w2_r_act = 1'b0;

@@ -23,7 +23,7 @@
 
 # Chapter 4 — Scheduler Plane and Pick Machinery
 
-This chapter documents the common `mc_scheduler_plane` and its two pick cores, selected by `SCHED_CORE`: `mc_cmd_arb_frfcfs` (`MC_SCHED_FRFCFS`, pumice; FR-FCFS over every pool entry) and `mc_cmd_arb_bank` (`MC_SCHED_BANK_PICK`, granite; one pick among the per-bank FIFO heads). They do the same job in two ways. Both put their DUAL_ISSUE row lane through one block, `mc_row_lane` (memory-controllers MC-028, 2026-11-28), with each core's lane rules set by its parameters until MC-028 settles them. Until 2026-11-27 they were named `mc_cmd_arbiter` and `mc_bank_pick`; tracker items, dated reports and the formal history before that date use the old names. The surrounding plane-stack and descriptor-seam architecture are defined in the [Hardware Architecture Specification (HAS)](../../common_has/common_has_index.md); this chapter does not restate them.
+This chapter documents the common `mc_scheduler_plane` and its two pick cores, selected by `SCHED_CORE`: `mc_cmd_arb_frfcfs` (`MC_SCHED_FRFCFS`, pumice; FR-FCFS over every pool entry) and `mc_cmd_arb_bank` (`MC_SCHED_BANK_PICK`, granite; one pick among the per-bank FIFO heads). They do the same job in two ways. Both put their DUAL_ISSUE row lane through one block, `mc_row_lane` (memory-controllers MC-028, 2026-11-28; section 8.1). Until 2026-11-27 they were named `mc_cmd_arbiter` and `mc_bank_pick`; tracker items, dated reports and the formal history before that date use the old names. The surrounding plane-stack and descriptor-seam architecture are defined in the [Hardware Architecture Specification (HAS)](../../common_has/common_has_index.md); this chapter does not restate them.
 
 ![mc_scheduler_plane internal block diagram](../assets/graphviz/03_mc_scheduler_plane.png)
 
@@ -48,7 +48,7 @@ All parameters are declared at `macro/mc_scheduler_plane.sv:27-68`.
 | `FAST_RD_RELEASE` | 0 | 1 = a command skips `CMD_DELAY` while no write is in the line: entered after the line has been empty for `CMD_DELAY` + the largest programmed spacing, left by a WR push (that WR takes the full delay). The parameter builds the path; `fast_rd_en_i` enables it at runtime. Granite sets 1 (`granite_pkg`) and ties the enable high; pumice builds it (`pumice_core` parameter, forwarded by `pumice_top` and `pumice_top_geared`) and drives the enable from `SCHED_POLICY.fast_rd_release`, which resets off (pumice BUG-033). |
 | `DIR_OWNS_ROWS` | 1'b0 | `mc_cmd_arb_bank`: the direction holding the bus (`r_dir`) may close the other direction's open row until its batch cap; 0 keeps the courtesy that withholds a PRE while the other direction's head hits the row. From the cap on the courtesy holds again, so the owner cannot close the row the waiting direction opens for the column that flips the bus. Granite sets 1 (`granite_pkg`). |
 | `DIR_HOLD_IDLE` | 0 | `mc_cmd_arb_bank`: the direction register also holds while the current direction has a queued head in any bank, for at most this many cycles without a command of its own (0 = off; the batch cap still bounds a run). Granite sets 8. With `DIR_OWNS_ROWS` it ends the one-bank-per-run lock of a mixed load (board, 100 MHz, 2026-11-01, six runs each: mixed window read 202 -> 283 or 319 MB/s at power-on, 202 -> 330 open page, 197 -> 236 fixed open). |
-| `DUAL_ISSUE` | 1'b0 | FR-FCFS core only: build the arbiter's row lane (section 8.1). Pumice passes it through `pumice_core`, `pumice_top` and `pumice_top_geared`, where it defaults to 1 since 2026-11-27 (pumice TASK-047); granite, scoria and andesite leave it 0. The runtime enable is `dual_issue_en_i`. |
+| `DUAL_ISSUE` | 1'b0 | Build the pick core's row lane, `mc_row_lane` (section 8.1), on either core. Pumice passes it through `pumice_core`, `pumice_top` and `pumice_top_geared` (default 1 since 2026-11-27, pumice TASK-047); granite through `granite_core` and `granite_top_geared` (default 1 since 2026-11-16, MC-017); scoria and andesite leave it 0. The runtime enable is `dual_issue_en_i`. |
 | `HAS_ZQ` | 1'b0 | Include ZQ calibration branch and tZQCS block. |
 | `MAINT_EXTRA_WIDTH` | 1 | Width of `cmd_extra_o` / `maint_extra_i` (pumice=MRR, andesite=MPC[5:0]). |
 | `HAS_INIT_SEQUENCER` | 1'b1 | Build the `mc_xddr2_init_sequencer` child; 0 takes the init stream from the `init_*_i` ports. |
@@ -161,50 +161,90 @@ Other proven guard terms:
 - **Parked-victim PRE guard**: a PRE leaves the registered row image stale for up to three cycles; a column picked against it lands on the closed row and wedges the AR-order drain. The column mask includes `!w_pre_col_guard` (`fub/mc_cmd_arb_frfcfs.sv:441-453`).
 - **BUG-002 / tZQCS fire-stage block**: the tZQCS counter loads on accepted fire, so a classify-time check is one cycle early. Every demand-class fire gate includes `!w_zq_busy` (`fub/mc_cmd_arb_frfcfs.sv:278-284`). Refresh is placed above ZQ in the priority cone because inside tZQCS the refresh branch cannot run; `w_ref_safe` carries `!w_rfc_busy`, while refresh is kept out of the ZQ window by cone priority, and the code warns not to "tidy" this into symmetry (`fub/mc_cmd_arb_frfcfs.sv:1104-1116`, `1378-1386`).
 
-### 8.1 The row lane (`DUAL_ISSUE`, pumice TASK-047)
+### 8.1 The row lane, `mc_row_lane` (`DUAL_ISSUE`, both cores)
 
 At DFI 1:2 with BL4 on x16, one column per MC cycle saturates the data bus, so
-a single-issue arbiter spends a command slot of its own on every ACT and PRE:
+a single-issue scheduler spends a command slot of its own on every ACT and PRE:
 9 slots per 8-column row on a bank walk even with bank preparation hiding tRCD.
-The PHY takes a command on each DFI phase, so the second phase is free.
+The PHY takes a command on each DFI phase, so the second phase is free. Both
+pick cores fill it through one block, `fub/mc_row_lane.sv` (memory-controllers
+MC-014, pumice TASK-047; one block since MC-028). It has four stages.
 
-With the row lane built and enabled:
+| Stage | Rule |
+|---|---|
+| Candidates | Per (bank, direction) pair, from the core's registered requests (`act_req_i`, `pre_req_i`). A pair is a candidate only if its bank has no column pending in either direction (`col_pend_i`): such a bank is streaming an open row, where an ACT is impossible and a PRE would close the row under the column. A PRE must also be in the riding column's direction (`ride_wr_i`); an ACT must be too when `ACT_SAME_DIR` is 1. |
+| Pick | ACT before PRE, then the age tie-break and the rotor (`aged_i`, `below_i`). A core with neither ties them low and gets the lowest pair. |
+| Register | `{vld, pair, class}`. A hold keeps it, an update (`upd_i`) loads this cycle's pick, otherwise it is dropped. |
+| Fire | On the live bank image: an ACT needs the bank closed, `bank_act_ready_i`, tFAW, tRRD and no tRFC; a PRE needs the bank open and `bank_pre_ready_i`; then the core's terms (`core_ok_i`, `core_fire_i`). A blocked command holds while the core still wants it (`core_ok_i`, and no tRFC for an ACT) and its bank is in the state it needs (closed or `closing_i` for an ACT, open for a PRE), and is dropped otherwise. Row commands consume no pool entry, so a drop is lossless. |
 
-- **Pick.** While the class priority picks the column, the pre-pick's demand
-  ACT (or, with none, its demand PRE) is loaded into a second, row-only output
-  register at the same edge as the main one. It is built from the pre-pick
-  registers only, like the TASK-044 forward terms, and skips a row command whose
-  bank is either column candidate's bank. Under the default `access_pref`
-  (bank preparation) a row command that can ride the lane no longer takes the
-  column's slot; one that cannot (its bank is a column candidate's) still does,
-  and with no column pickable the row command takes the main lane as before.
-- **Fire.** The lane fires on the live bank image: an ACT needs the bank closed,
-  `bank_act_ready_i`, tFAW, tRRD and no tRFC; a PRE needs the bank open and
-  `bank_pre_ready_i`. It never fires beside a main-lane row, refresh, ZQ or
-  maintenance command, so a word carries at most one ACT and tRRD / tFAW see at
-  most one per cycle, and never to the main lane's bank. It never blocks the
-  main lane. A blocked lane-2 command holds while its bank is in the state it
-  needs and is dropped otherwise; row commands consume no CAM entry, so a drop
-  is lossless.
-- **Guards.** The lane's register is a row command in flight for every shadow
-  the main lane's is (`w_inflight_preact`, `w_if_preact_out`, `w_act_guard`,
-  the speculative-hit and early-ACT forward terms), and its fires feed
-  `r_guard0`, `r_actg0`, `r_actsh_*`, `r_pre_closing` and `r_preguard0`.
-- **Timers and policy.** `mc_bank_timers` takes a second event set (`evt2_*`),
-  `mc_global_timers` sees the lane's ACT on `evt_act_i`, and `mc_page_policy`
-  takes it on `cmd2_*` for the idle timers, the close predictor and the
-  telemetry.
-- **Placement.** `mc_dfi_cmd_path` drives the lane with its own formatter on
-  `row_phase_i`, which also carries every main-lane non-column command; the core
-  enables the lane only with `row_phase` off `rd_phase` and `wr_phase`.
+Everything into the candidate and pick stages is a register: neither core's
+lane pick reads the main select. The row address is not the lane's. The FR-FCFS
+core latches it with the pick (`r2_row`); the bank core looks it up from the
+held pair's head slot at the fire, because a bank head can move while the lane
+holds and a latched row would open a stale one.
 
-Bench (`test_pumice_core_bankprep.py`, board geometry, bank-interleaved rows,
-2026-11-03): 9 -> 8 slots per row in both directions, columns per cycle 0.878
--> 0.996 (writes) and 0.890 -> 1.000 (reads), no mismatches and no JEDEC
-violations. The formal wrapper's `dual` task checks tRRD / tFAW across both
-lanes and the lane contract above. Not lane-aware: the scheduler-side and
-DFI-wire command-history checkers, the Ocelus accept tap, and the DDR4 L/S
-windows (`NUM_BG > 1` builds leave the lane off).
+**What each core feeds.**
+
+| Input | `mc_cmd_arb_frfcfs` (pumice) | `mc_cmd_arb_bank` (granite) |
+|---|---|---|
+| `col_pend_i` | the two column candidates' banks | every live pair whose class is a column |
+| `ride_wr_i` | the riding column's direction | the batch direction `r_dir` |
+| `ACT_SAME_DIR` | 1 | 0 |
+| `aged_i`, `below_i` | tied low | the pool's age flags and the rotor mask |
+| `closing_i` | auto-precharge and PRE closing | tied low |
+| `upd_i` | the output register accepts | every cycle |
+| `core_fire_i` | `cmd_ready_i` with a main-lane column | the main lane's column fires |
+
+Both cores fire the lane only beside a main-lane column, never beside a row,
+refresh, ZQ or maintenance command. A word therefore carries at most one row
+command, tRRD and tFAW see at most one ACT per cycle, and the two lanes never
+touch one bank in one word. The lane never blocks the main lane.
+
+**Why `ACT_SAME_DIR` is per core.** MC-028 measured every rule the two cores
+had done differently on both perf proxies (`ddr2_char_framework`, mixed,
+`col_ilv` and `col_major`, 4 threads, 8,000 transactions each). Every rule
+measured neutral on one core or both, and became common, except the ACT
+direction. The FR-FCFS core's 8-entry pool cannot see the other direction's
+coming stream, so an ACT for it opens a row the core closes again: mixed fell
+20.8 % (367.5 to 291.2 MB/s) and PREs rose 59 %. The bank core's per-bank
+queues do see that stream, and gating its ACTs to one direction cost it the open
+row at the batch flip: mixed fell 4.8 % (557.1 to 530.3 MB/s). A PRE in either
+direction cost the FR-FCFS core 1.8 % on mixed and the bank core nothing, so the
+PRE rule is common. `col_ilv` and `col_major` were identical under every
+variant, with 0 mismatches.
+
+The hold rule shows why the default config alone was not enough. Holding on
+the bank state without `core_ok_i` was neutral on both cores there, but on the
+granite board's `bank_interleave` close-page cells it cost 10 to 17 % (row-hit
+streams 518..583 to 485 MB/s, `col_major_bl4` 443 to 389). The bank core's
+lane kept a command whose slot record had gone, or whose bank the main lane
+had taken, until the bank changed state. The proxy in that config
+(`TEST_ADDR_SCHEME=2 TEST_PAGE_POLICY=2 TEST_TREFI=780`) reproduces the board
+to 1 MB/s; with `core_ok_i` in the hold it is the pre-MC-028 core cycle for
+cycle, as are both cores on the default config.
+
+**Around the lane.** In the FR-FCFS core the lane's register counts as a row
+command in flight for every shadow the main lane's does (`w_inflight_preact`,
+`w_if_preact_out`, `w_act_guard`, the speculative-hit and early-ACT forward
+terms), and its fires feed `r_guard0`, `r_actg0`, `r_actsh_*`, `r_pre_closing`
+and `r_preguard0`. In the bank core the main select masks the lane's pair the
+cycle after a load or a fire, and while it holds with a column pending
+(`w2_stale_nxt`). `mc_bank_timers` takes a second event set (`evt2_*`),
+`mc_global_timers` sees the lane's ACT on `evt_act_i`, and `mc_page_policy`
+takes it on `cmd2_*`. `mc_dfi_cmd_path` drives the lane with its own formatter
+on `row_phase_i`, which also carries every main-lane non-column command. The
+core enables the lane only with `row_phase` off `rd_phase` and `wr_phase`.
+
+**Verification.** Each core's formal wrapper has a `dual` task: tRRD and tFAW
+across both lanes, one row command per word, the runtime enable, the two lanes
+on different banks, and the live gate. Its `dual_cover` reaches an ACT and a
+PRE beside a column (`formal/mc_common/mc_cmd_arb_frfcfs`,
+`formal/mc_common/mc_cmd_arb_bank`). `formal/mc_common/mc_row_lane` holds the
+lane-off build to the cores before MC-028, cycle for cycle. The bench
+`test_pumice_core_bankprep.py` (board geometry, bank-interleaved rows,
+2026-11-03) went from 9 to 8 slots per row in both directions. Not lane-aware:
+the scheduler-side and DFI-wire command-history checkers, the Ocelus accept tap,
+and the DDR4 L/S windows (`NUM_BG > 1` builds leave the lane off).
 
 ## 9. Page-policy context
 

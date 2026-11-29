@@ -5,8 +5,8 @@
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 24 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 25 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
@@ -18,13 +18,6 @@
   module-hierarchy PNG. Docs only. Filed 2026-11-27. [open/MC-029.md](open/MC-029.md).
 
 ## Active
-
-- **MC-028** -- one row lane for both pick cores. ACTIVE: step A done 2026-11-28 --
-  `mc_row_lane` holds the lane for both cores with their rules as parameters
-  (PICK_MODE, DIR_RULE, HOLD_MODE, LATCH_ROW), proven equivalent to both
-  pre-move cores (lane on and off, BMC 20), 4 / 4 mutations caught,
-  regressions as before, pumice +0.126 / granite +0.012 WNS. Step B (settle
-  each rule on measurement) next. [active/MC-028.md](active/MC-028.md).
 
 ## Deferred
 
@@ -52,6 +45,13 @@
   Dropped: no timing gain, 277 LUT against a measured loss.
 
 ## Closed
+
+- **MC-028** -- one row lane for both pick cores. CLOSED 2026-11-28: `mc_row_lane` (common-ip) is the DUAL_ISSUE
+  lane for both cores; every rule the two copies disagreed on was settled on measurement, and only `ACT_SAME_DIR` stays
+  per core. The first board pass caught a hold rule that cost granite 10-17 % on close-page `bank_interleave`, which the
+  proxy's default config never builds; the hold now carries `core_ok_i`, and the core is step A's to the cycle on both
+  proxies and at refresh offset 0 on the board. Formal 13 / 13, regressions as before, WNS +0.032 / +0.153, both rigs
+  0 mismatched. [closed/MC-028.md](closed/MC-028.md).
 
 - **MC-023** -- the SKU model's open fidelity terms. CLOSED 2026-11-26: items 1 (`ap_row_lag`), 2 (the
   self-close lookahead guard) and 4 (the hybrid: `ref_drain_pb` + `behind_lag` 1, now the SKU defaults; the

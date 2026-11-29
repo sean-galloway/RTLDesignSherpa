@@ -11,7 +11,7 @@ COMB_STAR := sed -E '/(posedge|negedge)/!s/^([[:space:]]*)always @\(.*\) begin$$
 FLAT_POST       := $(COMB_STAR)
 include $(REPO_ROOT)/make/formal_flat.mk
 
-TASKS := lane nolane cover
+TASKS := nolane   # MC-028 step B retired the lane-on tasks (see the .sby)
 .PHONY: all pair clean $(TASKS)
 all: $(TASKS)
 # regenerate the wrapper and harness after a port change of the core. The

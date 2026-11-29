@@ -1384,33 +1384,23 @@ module mc_cmd_arb_bank
     end
     generate if (DUAL_ISSUE) begin : g_lane2
         mc_row_lane #(
-            .NUM_BANKS (NUM_BANKS),
-            .ROW_WIDTH (ROW_WIDTH),
-            .PICK_MODE (0),          // the age tie-break, then the rotor
-            .DIR_RULE  (1'b0),       // either direction
-            .HOLD_MODE (1),          // held on the lookahead timer
-            .LATCH_ROW (1'b0)        // the ACT row is the slot lookup below
+            .NUM_BANKS    (NUM_BANKS),
+            .ACT_SAME_DIR (1'b0)     // an ACT in either direction
         ) u_row_lane (
             .aclk                (aclk),
             .aresetn             (aresetn),
             .en_i                (w_dual),
-            .row_req_i           (w2_row_req),
             .act_req_i           (w2_act_req),
             .pre_req_i           (w2_pre_req),
             .col_pend_i          (w2_col_pend),
-            .ride_wr_i           (1'b0),
+            .ride_wr_i           (r_dir),        // the batch direction
             .load_en_i           (w_dual),
             .aged_i              (w_req_aged),
             .below_i             (w_below_mask),
-            .act_wrf_i           (1'b0),
-            .pre_wrf_i           (1'b0),
             .upd_i               (1'b1),
-            .load_row_i          ('0),
             .bank_row_active_i   (bank_row_active_i[RK0]),
             .bank_act_ready_i    (bank_act_ready_i[RK0]),
             .bank_pre_ready_i    (bank_pre_ready_i[RK0]),
-            .bank_act_ready_la_i (bank_act_ready_la_i[RK0]),
-            .bank_pre_ready_la_i (bank_pre_ready_la_i[RK0]),
             .closing_i           ('0),
             .tfaw_ok_i           (tfaw_ok_i[RK0]),
             .trrd_ok_i           (trrd_ok_i[RK0]),
@@ -1428,7 +1418,6 @@ module mc_cmd_arb_bank
             .pair_o              (r2_pair),
             .bank_o              (w2_bank),
             .act_o               (w2_act),
-            .row_o               (),
             .fire_o              (w2_fire),
             .act_fire_o          (w2_act_fire),
             .pre_fire_o          (w2_pre_fire),
