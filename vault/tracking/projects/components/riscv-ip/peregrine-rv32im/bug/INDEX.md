@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/riscv-ip/peregrine-rv32im — bugs
 
-**Next ID: BUG-001** — never recycle a number, even when its item closed.
+**Next ID: BUG-002** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -14,7 +14,7 @@ by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 0 | done (kept for history) |
+| [closed/](closed/) | 1 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -28,4 +28,4 @@ by construction rather than by discipline.
 
 ## Closed
 
-(none)
+- **BUG-001** — test_peregrine_predictor's A/B counted the post-tohost spin, whose length depends on prediction and random mem_wait; counts now end at the tohost store

@@ -113,7 +113,16 @@ async def _run_program(dut, tb, elf, name, bp_en, work_dir, mem_wait=None) -> di
     errors = lockstep(tb.trace, entry, parse_spike_log(log_path))
     assert not errors, f"{name}: lockstep: " + "; ".join(errors)
     cycles = tb.trace[-1]["cycle"] + 1
-    return {"name": name, "cycles": cycles, "retired": len(tb.trace),
+    # Retired up to and including the store to tohost.  run_to_tohost keeps
+    # sampling a few cycles past it, and how many passes of the `j 1b` spin
+    # behind it retire in that window depends on the prediction and on the
+    # random mem_wait, so the full trace length differs between the BP_EN
+    # builds by timing alone (peregrine BUG-001).
+    th = symbols["tohost"] & ~0x3
+    stores = [i for i, b in enumerate(tb.trace)
+              if b["mem_wmask"] and (b["mem_addr"] & ~0x3) == th]
+    assert stores, f"{name}: no retired store to tohost in the trace"
+    return {"name": name, "cycles": cycles, "retired": stores[-1] + 1,
             "control": verdict.control, "taken": verdict.taken,
             "mispredicts": verdict.mispredicts, "ambiguous": verdict.ambiguous,
             "operands_checked": shadow["operands"]}
