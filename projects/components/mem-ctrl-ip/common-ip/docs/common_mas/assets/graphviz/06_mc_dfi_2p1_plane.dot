@@ -4,8 +4,8 @@
 // right; the DDR PHY (DFI pin bus) is the bar.
 digraph mc_dfi_2p1_plane {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
-           nodesep="0.45", ranksep="0.55", splines=ortho,
-           label="mc_dfi_2p1_plane - DFI 2.1 boundary (single ctl_clk / dfi_clk crossing)", labelloc=t, labeljust=c];
+           nodesep="1.3", ranksep="0.55", splines=ortho,
+           label=<<B>mc_dfi_2p1_plane - DFI 2.1 boundary (single ctl_clk / dfi_clk crossing; DUAL_ISSUE row lane)</B>>, labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
@@ -22,13 +22,16 @@ digraph mc_dfi_2p1_plane {
     cdc_rd  [label="Read Data CDC FIFO\nmc_dfi_cdc - gaxi_fifo_async\n(dfi_clk -> ctl_clk)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
 
     // ---- dfi_clk datapath ----
-    cmd_path [label="DFI Command Path\nmc_dfi_cmd_path - FUB\nDDR2 / LPDDR2 pins, sub-command split,\nwrite / read fire strobes", style="filled", fillcolor="white"];
+    cmd_path [label="Command Unpack + Pacing Gate\nmc_dfi_cmd_path - FUB\npops one word: main command + row lane\n{act, pre, bank, row}; write / read fire strobes", style="filled", fillcolor="white"];
+    fmt_main [label="Main-Lane Formatters\nmc_xddr2_cmd_formatter - g_sub[N_SUBCMD].u_fmt\ncolumn on rd_phase / wr_phase (+ sub stride);\nACT / PRE / REF / MRS on row_phase", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    fmt_row2 [label="Row-Lane Formatter\nmc_xddr2_cmd_formatter - g_row2.u_fmt_row2\n(DUAL_ISSUE=1; DDR2 only)\nACT / PRE on row_phase", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    merge    [label="Phase Merge (comb)\nmc_dfi_cmd_path - FUB\none command slot per DFI phase:\ncs_n / ras_n / cas_n / we_n AND, address / bank OR", style="filled", fillcolor="white"];
     wr_ser   [label="Write Serializer\nmc_dfi_wr_serializer - FUB\nlaunch at t_phy_wrlat", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     rd_al    [label="Read Aligner\nmc_dfi_rd_aligner - FUB\ndfi_rddata_en at t_rddata_en;\ncalibration capture", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- boundary bar (the PHY pins) + parked runtime-inputs legend ----
     bar    [label="DDR PHY (DFI 2.1 pin bus, dfi_clk) - command, dfi_wrdata, dfi_rddata, dfi_init", fillcolor="white", width=9, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
-    legend [label="Runtime inputs (dfi_clk side, CSR-driven)\l  t_phy_wrlat: write serializer launch delay\l  t_rddata_en: read aligner enable delay\l  rd_phase / wr_phase: DFI phase of the column\l  gear: active DFI phases (masks the data enables)\l  n_subcmd / strides: sub-command split\l", fillcolor="white", shape=note];
+    legend [label="Runtime inputs (dfi_clk side, CSR-driven)\l  t_phy_wrlat: write serializer launch delay\l  t_rddata_en: read aligner enable delay\l  rd_phase / wr_phase: DFI phase of the column\l  gear: active DFI phases (masks the data enables)\l  n_subcmd / strides: sub-command split\l  row_phase: DFI phase of row commands and the row lane\l", fillcolor="white", shape=note];
 
     // ---- write data: down the left column ----
     p_wd   -> cdc_wd [xlabel="write data + strb + last"];
@@ -38,9 +41,13 @@ digraph mc_dfi_2p1_plane {
     // ---- command: down the center column ----
     p_cmd    -> cdc_cmd  [penwidth=1.8, xlabel="DDR Command"];
     cdc_cmd  -> cmd_path [penwidth=1.8, xlabel="DDR Command"];
-    cmd_path -> bar      [penwidth=1.8, xlabel="DDR Command"];
-    cmd_path -> wr_ser   [style=dashed, xlabel="write fire"];
-    cmd_path -> rd_al    [style=dashed, xlabel="read fire"];
+    cmd_path -> fmt_main [penwidth=1.8, xlabel="main command"];
+    cmd_path -> fmt_row2 [penwidth=1.8, xlabel="row lane: ACT / PRE\n+ bank, row"];
+    fmt_main -> merge    [penwidth=1.8, xlabel="command on\nits phase"];
+    fmt_row2 -> merge    [penwidth=1.8, xlabel="ACT / PRE on\nrow_phase"];
+    merge    -> bar      [penwidth=1.8, xlabel="DDR Command\n(one multi-phase word)"];
+    cmd_path -> wr_ser   [style=dashed, color="#777777", xlabel="write fire"];
+    cmd_path -> rd_al    [style=dashed, color="#777777", xlabel="read fire"];
 
     // ---- read data: back up the right column ----
     rd_al  -> bar    [color="#1A7A1A", dir=back, xlabel="Read from DDR"];
@@ -52,7 +59,11 @@ digraph mc_dfi_2p1_plane {
     // ---- ranks: three straight columns; legend parked at the bar rank ----
     { rank=same; p_wd; p_cmd; p_rd; p_cal; }
     { rank=same; cdc_wd; cdc_cmd; cdc_rd;  }
-    { rank=same; wr_ser; rd_al; }
+    { rank=same; wr_ser; cmd_path; rd_al; }
+    { rank=same; fmt_main; fmt_row2; }
+    { rank=same; merge; }
+    wr_ser -> cmd_path -> rd_al [style=invis];
+    fmt_main -> fmt_row2 [style=invis];
     { rank=same; bar; legend; }
     p_wd -> p_cmd -> p_rd -> p_cal [style=invis];
     cdc_wd -> cdc_cmd -> cdc_rd [style=invis];

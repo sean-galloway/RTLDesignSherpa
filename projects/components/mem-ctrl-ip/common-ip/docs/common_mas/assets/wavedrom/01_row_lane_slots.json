@@ -1,0 +1,18 @@
+{
+  "signal": [
+    {"name": "aclk (MC cycle)", "wave": "p........."},
+    {},
+    {"name": "lane off: phase 0", "wave": "4444544444",
+     "data": ["RD b0 c0", "c1", "c2", "c3", "ACT b1", "c4", "c5", "c6", "c7", "RD b1 c0"]},
+    {"name": "lane off: phase 1", "wave": "2.........", "data": ["NOP: phase 1 never carries a command"]},
+    {"name": "lane off: row b0", "wave": "3........2", "data": ["9 slots: 8 columns + the next row's ACT", "b1"]},
+    {},
+    {"name": "lane on: phase 0", "wave": "4444444444",
+     "data": ["RD b0 c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "RD b1 c0", "c1"]},
+    {"name": "lane on: phase 1", "wave": "2..52.....", "data": ["NOP", "ACT b1", "NOP"]},
+    {"name": "lane on: row b0", "wave": "3.......2.", "data": ["8 slots: the next row's ACT rides beside c3", "b1"]}
+  ],
+  "head": {"text": "Row lane: one 8-column row at the board geometry (DFI 1:2, x16 BL4, columns on phase 0; lane on: row_phase 1)"},
+  "foot": {"text": "Bank-interleaved rows, tRCD hidden by bank preparation. One MC cycle = one DFI word = one column slot."},
+  "config": {"hscale": 2}
+}

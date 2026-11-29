@@ -103,7 +103,7 @@ Ports are declared at `macro/mc_scheduler_plane.sv:69-240`.
 
 ## 3. Internal structure
 
-The plane instantiates the blocks at `macro/mc_scheduler_plane.sv:288-772`. The first four rows are the DDR2/LPDDR2-generation ("v2") children, each behind its `HAS_*` selector; with the selector at 0 the plane takes that function from its external ports instead. Until 2026-10-11 these children lived in pumice's `pumice_scheduler_plane` wrapper; they are now common-ip FUBs composed here, and pumice instantiates this plane directly with the defaults.
+The plane instantiates the blocks below in `macro/mc_scheduler_plane.sv`. The first four rows are the DDR2/LPDDR2-generation ("v2") children, each behind its `HAS_*` selector; with the selector at 0 the plane takes that function from its external ports instead. Until 2026-10-11 these children lived in pumice's `pumice_scheduler_plane` wrapper; they are now common-ip FUBs composed here, and pumice instantiates this plane directly with the defaults.
 
 | Instance | Module | Built when | Key parameters | Role |
 |---|---|---|---|---|
@@ -113,11 +113,12 @@ The plane instantiates the blocks at `macro/mc_scheduler_plane.sv:288-772`. The 
 | `u_page_policy` | `mc_page_policy` | `HAS_PAGE_POLICY` | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH` | Runtime page-policy engine and page telemetry. |
 | `u_bank_timers` | `mc_bank_timers` | always | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `BANK_LA=4` | Per-bank safe timers and open-row state. |
 | `u_global_timers` | `mc_global_timers` | always | `NUM_BG`, `HAS_LS_PAIRS=(NUM_BG>1)` | Rank/global windows (tFAW, tRRD, tWTR, tRTW, tCCD, L/S pairs). |
-| `u_arbiter` | `mc_cmd_arb_frfcfs` | always | `NUM_BG`, `HAS_ZQ`, `MAINT_EXTRA_WIDTH` | Single-issue pick core. |
+| `g_bank_pick.u_bank_pick` | `mc_cmd_arb_bank` | `SCHED_CORE == MC_SCHED_BANK_PICK` (granite) | `LA`, `HAS_ZQ`, `DIR_OWNS_ROWS`, `HAS_RD_PRIO`, `DUAL_ISSUE` | Pick core over the per-bank head records. With `DUAL_ISSUE` it holds the row lane, `g_lane2.u_row_lane` (`mc_row_lane`, section 8.1). |
+| `g_arbiter.u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE == MC_SCHED_FRFCFS` (pumice) | `NUM_BG`, `HAS_ZQ`, `MAINT_EXTRA_WIDTH`, `DUAL_ISSUE` | FR-FCFS pick core over every pool entry. With `DUAL_ISSUE` it holds the row lane, `g_lane2.u_row_lane` (`mc_row_lane`, section 8.1). |
 | `u_cmd_fifo` | `gaxi_fifo_sync` | always | `DATA_WIDTH=CMD_W`, `DEPTH=CMD_FIFO_DEPTH` | Scheduler-to-DFI command FIFO. |
 | `u_cmd_history` | `mc_cmd_history_checker` | `HAS_CMD_HISTORY && CMD_HISTORY_EN != 0` | `NUM_RANKS`, `NUM_BANKS`, `HIST_T_*` | Simulation-only JEDEC sequencing scoreboard. |
 
-`busy_o` is `!init_done || refresh_req || w_cmd_rd_valid || (|w_bank_row_active[0])` (`macro/mc_scheduler_plane.sv:744-745`).
+`busy_o` is `!init_done || refresh_req || w_cmd_rd_valid || (|w_bank_row_active[0])` (`macro/mc_scheduler_plane.sv:1280-1281`).
 
 ## 4. Schedulable-entry view and unified prospect pool
 
@@ -135,7 +136,7 @@ Rock-specific training/init/ZQ requesters collapse to a generic maintenance slot
 
 ## 7. Output command descriptor
 
-The FIFO write data is packed `{ap, col, row, bg, bank, rank, extra, op}` and unpacked in the same order at the output. A `DUAL_ISSUE` build prepends the row lane, `{act, pre, bank, row, ...}`, and pushes on either lane's fire; a word whose main lane did not fire carries `OP_NOP` there. `CMD_DELAY` and `FAST_RD_RELEASE` treat the word as one command. The `extra` field carries the maintenance value for generic maintenance commands; otherwise it is zero. This is the scheduler-side seam; DFI-generation packing is described in [DFI Boundary Lineage](../../03_dfi_boundary_lineage.md).
+The FIFO write data is packed `{ap, col, row, bg, bank, rank, extra, op}` and unpacked in the same order at the output. A `DUAL_ISSUE` build prepends the row lane, `{act, pre, bank, row, ...}`. Both cores fire the lane only beside a main-lane column (section 8.1), so every word that carries a row command also carries a column. The FR-FCFS branch still ORs the lane's fire into the push, and `mc_dfi_cmd_path` still drives nothing for a main `OP_NOP`; since MC-028 no core produces such a word. `CMD_DELAY` and `FAST_RD_RELEASE` treat the word as one command. The `extra` field carries the maintenance value for generic maintenance commands; otherwise it is zero. This is the scheduler-side seam; DFI-generation packing is described in [DFI Boundary Lineage](../../03_dfi_boundary_lineage.md).
 
 ## 8. Fire-stage authority
 
@@ -169,6 +170,13 @@ a single-issue scheduler spends a command slot of its own on every ACT and PRE:
 The PHY takes a command on each DFI phase, so the second phase is free. Both
 pick cores fill it through one block, `fub/mc_row_lane.sv` (memory-controllers
 MC-014, pumice TASK-047; one block since MC-028). It has four stages.
+
+![Row lane: one 8-column row at the board geometry, lane off and on](../assets/wavedrom/01_row_lane_slots.png)
+
+The waveform shows one bank-interleaved row at the board geometry. With the
+lane off, the next row's ACT takes a phase-0 slot of its own, so the row costs 9
+slots. With it on, that ACT rides phase 1 (`row_phase`) beside a column, so the
+row costs 8. The row's eight columns fill phase 0 either way.
 
 | Stage | Rule |
 |---|---|

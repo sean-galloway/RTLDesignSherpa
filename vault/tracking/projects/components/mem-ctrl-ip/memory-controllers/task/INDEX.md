@@ -4,18 +4,15 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 25 | done (kept for history) |
+| [closed/](closed/) | 26 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
 ## Open
 
-- **MC-029** -- the row lane in the diagrams and the common MAS: the
-  scheduler-plane and DFI 2.1 plane diagrams, a lane off / on slot waveform,
-  the ch04 lane section (its wrong BANK_PICK line fixed 2026-11-28), and the stale pumice
-  module-hierarchy PNG. Docs only. Filed 2026-11-27. [open/MC-029.md](open/MC-029.md).
+None.
 
 ## Active
 
@@ -45,6 +42,13 @@
   Dropped: no timing gain, 277 LUT against a measured loss.
 
 ## Closed
+
+- **MC-029** -- the row lane in the diagrams and the common MAS. CLOSED 2026-11-29: the scheduler-plane figure shows
+  both lanes out of the pick core and the timers, page policy and FIFO word they share; the DFI 2.1 figure shows the
+  row-lane formatter and the phase merge; a new lane off / on slot waveform (9 vs 8 slots per row) sits in ch04 8.1;
+  ch04 section 3 lists both cores; the stale "row lane alone, main op NOP" claim is gone from ch04, ch07 and two RTL
+  comments; the pumice module-hierarchy PNG renders again (the directory lacked the no-sandbox regenerate script).
+  Books regenerated at their current revs. [closed/MC-029.md](closed/MC-029.md).
 
 - **MC-028** -- one row lane for both pick cores. CLOSED 2026-11-28: `mc_row_lane` (common-ip) is the DUAL_ISSUE
   lane for both cores; every rule the two copies disagreed on was settled on measurement, and only `ACT_SAME_DIR` stays

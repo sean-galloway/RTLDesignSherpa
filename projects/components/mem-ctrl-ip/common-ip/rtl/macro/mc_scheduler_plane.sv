@@ -1094,9 +1094,10 @@ module mc_scheduler_plane
     logic [CMD_W1-1:0] w_cmd1_wr_data;
     logic              w_push_valid;
     dram_op_e          w_push_op;
-    // The FR-FCFS core's lane may fire alone (the word's main op is then NOP);
-    // the pick core's lane fires only beside a main column, so its a2_* imply
-    // a_cmd_valid and stay OUT of the push valid: with them in, the lane sat on
+    // Since MC-028 both cores fire the lane only beside a main-lane column, so
+    // a2_* imply a_cmd_valid. The FR-FCFS branch keeps them in the push valid
+    // (harmless, a word never carries the lane alone); the bank core's stay
+    // OUT of it: with them in, the lane sat on
     // the command-valid cone into the DFI path and the granite sys100 build
     // missed by 1.5 ns there (memory-controllers MC-014, 2026-11-12).
     assign w_push_valid   = (SCHED_CORE == MC_SCHED_BANK_PICK) ? a_cmd_valid : (a_cmd_valid || a2_act || a2_pre);

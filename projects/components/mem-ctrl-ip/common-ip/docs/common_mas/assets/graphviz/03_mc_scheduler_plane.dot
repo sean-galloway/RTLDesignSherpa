@@ -2,63 +2,83 @@
 // vault/handbook/authoring/block-diagrams.md and STYLE.md (common_has).
 // Plane scale: the schedulable-entry views and the maintenance requester
 // enter at the top, the DDR command leaves through the plane-edge bar.
-// Every contender lands on the wide edge of the scheduler trapezium; the
-// pick result (commit / issue slot, grant) rides back up the same edge.
+// Every contender lands on the wide edge of the pick core; the pick result
+// (commit / issue slot, grant) rides back up the same edge. Two lanes leave
+// the core (memory-controllers MC-029): the main lane (cmd) and, in a
+// DUAL_ISSUE build, the row lane (cmd2, mc_row_lane inside the core). Both
+// feed the shared timers and the page policy, and both ride one FIFO word.
 digraph mc_scheduler_plane {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
-           nodesep="0.40", ranksep="1.0", splines=ortho,
-           label="mc_scheduler_plane - the command pick (aclk)",
+           nodesep="0.75", ranksep="0.85", splines=ortho,
+           label=<<B>mc_scheduler_plane - the command pick: main lane and row lane (aclk)</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
 
-    // ---- inputs (white) ----
-    p_wr    [label="WR entry view\n(storage plane - wr CAM)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
-    p_rd    [label="RD entry view\n(storage plane - rd CAM)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
-    p_maint [label="Maintenance / ZQ request\n(training plane slot)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
-    cfg     [label="Configuration (sideband, CSR-driven)\l  scheduler policy: order mode, row / col\l    select, write watermarks, QoS enable\l  page-policy mode, JEDEC timings t_*,\l  refresh controls, MR0-MR3\l",
-             fillcolor="white", shape=note];
+    // ---- inputs ----
+    p_wr    [label="WR entry view (flopped)\nstorage plane: wr head records / CAM", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_rd    [label="RD entry view (flopped)\nstorage plane: rd head records / CAM", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_maint [label="Maintenance / ZQ request (flopped)\ntraining plane slot", style="rounded,filled", fillcolor="#E2EFDA"];
 
     // ---- request sources inside the plane (build-dependent) ----
-    init [label="Init Sequencer\nmc_xddr2_init_sequencer\n(HAS_INIT_SEQUENCER=1)", style="filled,dashed", peripheries=2, style="filled,diagonals,dashed", fillcolor="#FCE4D6"];
-    refc [label="Refresh Controller\nmc_xddr2_refresh_ctrl\n(HAS_REFRESH_CTRL=1)", style="filled,dashed", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
-    timers [label="DDR Timing Control\nmc_bank_timers + mc_global_timers - FUB\n(tRCD / tRP / tRAS / tFAW / tRRD /\ntCCD / tWTR / tRTW next-state)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    init [label="Init Sequencer\nmc_xddr2_init_sequencer - u_init\n(HAS_INIT_SEQUENCER=1)", peripheries=2, style="filled,diagonals,dashed", fillcolor="#FCE4D6"];
+    refc [label="Refresh Controller\nmc_xddr2_refresh_ctrl - u_refresh\n(HAS_REFRESH_CTRL=1)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
 
     // ---- the pick ----
-    sched [label="DDR Command Scheduler\nmc_cmd_arbiter - FUB (FR-FCFS pick)",
-           shape=polygon, sides=4, distortion=0.10, width=12, height=0.6, fillcolor="#BDD7EE", fontsize=11, style="filled", fillcolor="#FFF2CC"];
+    sched [group=main, label="DDR Command Pick Core (SCHED_CORE)\nmc_cmd_arb_bank - g_bank_pick.u_bank_pick (granite)  |  mc_cmd_arb_frfcfs - g_arbiter.u_arbiter (pumice)",
+           shape=polygon, sides=4, distortion=0.08, width=13, height=0.55, fontsize=11, style="filled", fillcolor="#FFF2CC"];
 
-    mreg [label="Mode Register Shadow\nmc_xddr2_mode_register - FUB\n(HAS_MODE_REGISTER=1;\nloaded by the init MR writes)", style="filled,dashed", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
-    fifo [label="Command FIFO + fixed-delay release\ngaxi_fifo_sync (CMD_FIFO_DEPTH)\n+ CMD_DELAY token count", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    pp   [label="Page Policy\nmc_page_policy - FUB\n(HAS_PAGE_POLICY=1;\nwatches issued commands)", style="filled,dashed", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
-    hist [label="Command History Checker\nmc_cmd_history_checker - FUB\n(HAS_CMD_HISTORY=1, scoreboard)", style="filled,dashed", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    // ---- the row lane (inside the core) ----
+    lane [label="Row Lane (inside the pick core)\nmc_row_lane - g_lane2.u_row_lane\n(DUAL_ISSUE=1): an ACT / PRE to another bank,\nfired only beside a main-lane column",
+          peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
 
-    bar [label="Plane edge - DFI plane (DDR command, CL / CWL / BL)",
-         fillcolor="white", width=6, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
+    // ---- shared state both lanes feed ----
+    timers [label="DDR Timing Control\nmc_bank_timers - u_bank_timers (evt, evt2)\nmc_global_timers - u_global_timers\n(tFAW / tRRD count both lanes' ACTs)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    fifo [group=main, label="Command FIFO + fixed-delay release\ngaxi_fifo_sync - u_cmd_fifo (CMD_FIFO_DEPTH)\none word: main lane + row lane {act, pre, bank, row}\n+ CMD_DELAY token count", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    pp   [label="Page Policy\nmc_page_policy - u_page_policy\n(HAS_PAGE_POLICY=1; watches cmd and cmd2)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+
+    mreg [label="Mode Register Shadow\nmc_xddr2_mode_register - u_mode_reg\n(HAS_MODE_REGISTER=1;\nloaded by the init MR writes)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    hist [label="Command History Checker\nmc_cmd_history_checker - u_cmd_history\n(HAS_CMD_HISTORY=1, sim scoreboard;\nmain lane only)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    cfg  [label="Configuration (sideband, CSR-driven)\l  scheduler policy: order mode, row / col\l    select, write watermarks, QoS enable\l  dual_issue_en: the row lane's runtime enable\l  page-policy mode, JEDEC timings t_*,\l  refresh controls, MR0-MR3\l",
+          shape=note];
+
+    bar [group=main, label="Plane edge - DFI plane (DDR command word: main lane + row lane; CL / CWL / BL) - flopped (FIFO)",
+         width=15, height=0.5, fontsize=11, style="rounded,filled,bold", penwidth=2.2, fillcolor="#E2EFDA"];
 
     // ---- contenders onto the wide edge (pick result rides back) ----
-    p_wr    -> sched [dir=both, xlabel="WR\n(commit slot back)"];
-    p_rd    -> sched [dir=both, xlabel="RD\n(issue slot back)"];
     init    -> sched [xlabel="INIT / MRS"];
     refc    -> sched [xlabel="REF / REFpb"];
+    p_wr    -> sched [dir=both, xlabel="WR\n(commit slot back)"];
+    p_rd    -> sched [dir=both, xlabel="RD\n(issue slot back)"];
     p_maint -> sched [dir=both, xlabel="ZQ / training\n(grant back)"];
-    sched -> timers [dir=back, style=dashed, color="#777777", xlabel="timer window"];
 
-    // ---- the winner ----
-    sched -> fifo [penwidth=1.8, label="DDR Command"];
-    fifo  -> bar  [penwidth=1.8, xlabel="DDR Command"];
-    sched -> pp   [dir=back, style=dashed, color="#777777", xlabel="auto-PRE /\ntimeout PRE"];
-    fifo  -> hist [style=dashed, color="#777777", xlabel="issued commands"];
+    // ---- the two lanes out of the core ----
+    sched -> fifo [penwidth=1.8, xlabel="main lane (cmd): any op"];
+    sched -> lane [xlabel="ACT / PRE requests (registered),\nmain-lane column fire"];
+    lane  -> fifo [penwidth=1.8, minlen=2, xlabel="row lane (cmd2):\nACT / PRE + bank, row"];
 
-    // ---- init loads the mode-register shadow ----
+    // ---- shared state: each lane's fires in, windows back ----
+    sched -> timers [dir=both, style=dashed, color="#777777", xlabel="main-lane fires (evt) /\ntimer windows"];
+    lane  -> timers [dir=both, style=dashed, color="#777777", xlabel="row-lane fires (evt2) /\nbank ready, tFAW, tRRD"];
+    sched -> pp     [dir=both, style=dashed, color="#777777", xlabel="issued (cmd) /\nauto-PRE, timeout PRE"];
+    lane  -> pp     [style=dashed, color="#777777", xlabel="row-lane fires (cmd2)"];
+
+    // ---- the winner leaves; scoreboard and mode shadow beside it ----
+    fifo -> bar  [penwidth=1.8, xlabel="DDR Command"];
+    fifo -> hist [style=dashed, color="#777777", xlabel="issued commands"];
     mreg -> bar  [style=dashed, color="#777777", xlabel="CL / CWL / BL"];
 
-    // ---- ranks ----
+    // ---- ranks: main lane straight down the center; the row lane and the
+    // timers on the left, page policy right (the row lane's cmd2 crosses the
+    // main lane once, at a right angle); scoreboard, mode shadow, config below ----
     { rank=same; init; refc; p_wr; p_rd; p_maint; }
-    { rank=same; mreg; fifo; pp; timers; }
-    { rank=same; hist; cfg; }
+    { rank=same; lane; }
+    { rank=same; timers; fifo; pp; }
+    { rank=same; cfg; hist; mreg; }
     init -> refc -> p_wr -> p_rd -> p_maint [style=invis];
-    mreg -> fifo -> pp -> timers [style=invis];
-    hist -> cfg [style=invis];
+    timers -> fifo -> pp [style=invis];
+    cfg -> hist -> mreg [style=invis];
+    cfg -> bar [style=invis];
+    hist -> bar [style=invis];
 }

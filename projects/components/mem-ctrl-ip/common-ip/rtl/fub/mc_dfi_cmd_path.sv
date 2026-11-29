@@ -81,8 +81,9 @@ module mc_dfi_cmd_path
     // DUAL_ISSUE (pumice TASK-047): the command word carries a second, row-only
     // command {act, pre, bank, row} in its top bits (the scheduler's row lane).
     // It is driven by its own formatter on row_phase_i, beside the main
-    // command, in the same DFI word; never to the main command's bank. The
-    // main op may be OP_NOP (the word carries the row command alone).
+    // command, in the same DFI word; never to the main command's bank. A main
+    // op of OP_NOP drives nothing (the word would carry the row command
+    // alone); since MC-028 neither pick core produces such a word.
     parameter bit DUAL_ISSUE     = 1'b0,
     // Sub-DFI-word burst packing (task #146). N_SUBCMD sub-column-commands of one
     // scheduled column command are issued in ONE DFI cycle at command phases
