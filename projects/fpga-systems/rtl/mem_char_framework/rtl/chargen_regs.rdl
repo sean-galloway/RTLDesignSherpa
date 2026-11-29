@@ -334,15 +334,17 @@ addrmap chargen_regs {
     // Refresh alignment (memory-controllers MC-025). The controller's tREFI
     // countdown free-runs from init, so a run's GO lands at an arbitrary
     // refresh phase and a pass-to-pass A/B carries that draw (ISSUE-005 /
-    // ISSUE-007). Armed, every launch (any GO bit) reloads the controller's
-    // countdown `offset` cycles later, so refresh sits at the same cycle
-    // relative to the first transaction on every run, and `offset` sweeps the
-    // phase on purpose. Off by default; a controller that does not take the
+    // ISSUE-007). Armed, every GO reloads the controller's countdown at once
+    // and launches the generators a fixed 64 cycles later (so a refresh
+    // already under way finishes first), and the launch reloads it again
+    // `offset` cycles on. Refresh then sits at the same cycle relative to the
+    // first transaction on every run, and `offset` sweeps the phase on
+    // purpose (BUG-005, 2026-11-29). Off by default; a controller that does not take the
     // pulse (only granite does) ignores it.
     //=========================================================================
     reg {
-        desc = "Refresh alignment: reload the controller's tREFI countdown OFFSET mc_clk cycles after each launch";
-        field { sw = rw; hw = r; desc = "1 = pulse the reload on every launch"; } en[0:0] = 0;
-        field { sw = rw; hw = r; desc = "cycles from launch to the reload"; } offset[31:16] = 0;
+        desc = "Refresh alignment: reload the controller's tREFI countdown at each GO, launch 64 cycles later, reload again OFFSET mc_clk cycles after the launch";
+        field { sw = rw; hw = r; desc = "1 = reload at every GO and after every launch; the launch trails GO by 64 cycles"; } en[0:0] = 0;
+        field { sw = rw; hw = r; desc = "cycles from the launch to its reload (it fires at launch + offset + 1)"; } offset[31:16] = 0;
     } REF_ALIGN @ 0x618;
 };

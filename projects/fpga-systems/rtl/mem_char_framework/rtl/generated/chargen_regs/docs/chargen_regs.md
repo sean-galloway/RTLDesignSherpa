@@ -3794,7 +3794,7 @@ Don't override. Generated from: $root
 - Base Offset: 0x618
 - Size: 0x4
 
-<p>Refresh alignment: reload the controller's tREFI countdown OFFSET mc_clk cycles after each launch</p>
+<p>Refresh alignment: reload the controller's tREFI countdown at each GO, launch 64 cycles later, reload again OFFSET mc_clk cycles after the launch</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -3803,8 +3803,8 @@ Don't override. Generated from: $root
 
 #### en field
 
-<p>1 = pulse the reload on every launch</p>
+<p>1 = reload at every GO and after every launch; the launch trails GO by 64 cycles</p>
 
 #### offset field
 
-<p>cycles from launch to the reload</p>
+<p>cycles from the launch to its reload (it fires at launch + offset + 1)</p>

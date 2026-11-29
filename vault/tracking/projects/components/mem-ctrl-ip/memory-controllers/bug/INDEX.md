@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-005** — never recycle a number, even when its item closed.
+**Next ID: BUG-006** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -16,7 +16,7 @@ exactly one state by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 4 | done (kept for history) |
+| [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -29,6 +29,16 @@ None.
 None.
 
 ## Closed
+
+- **BUG-005** -- `char_engine_block`'s REF_ALIGN repeated only at offset 0.
+  The tREFI countdown free-ran through the offset window, so a refresh could
+  fire there at a point set by the host's GO. A refresh issued just before GO
+  could also still be in its tRFC at the launch. Granite board at offset 300:
+  7-10 of 34 rows repeated. Fixed 2026-11-29, active only while REF_ALIGN.en
+  is set: GO reloads the countdown; the launch trails GO by 64 MC cycles;
+  done waits for the launch. Board: offset 300 34 / 34 across three runs,
+  offset 0 34 / 34 against MC-028, 0 mismatched. Granite only; pumice leaves
+  the pulse open. Closed 2026-11-29. [closed/BUG-005.md](closed/BUG-005.md).
 
 - **BUG-004** — `mc_global_timers` enforced a programmed window N as N+1 MC
   cycles (pumice TASK-034 had measured it and kept it as the contract). The

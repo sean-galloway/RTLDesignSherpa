@@ -45,6 +45,15 @@ countdown no refresh state carries over from earlier traffic.
 - Proxy check (`_ref_align_probe`): on every launch, the reload fires at
   launch + offset + 1 and the countdown reads tREFI after it.
 
+> 2026-11-29 (memory-controllers BUG-005): as built, this repeated only at
+> offset 0. Two fixes were added, both active only while `en` is set:
+> - Before the reload at launch + offset + 1, the countdown free-ran from GO,
+>   so a refresh could fire inside the offset window. GO now reloads it.
+> - A refresh issued just before GO could still be in tRFC at the launch. The
+>   launch now trails GO by 64 MC cycles, and done waits for it.
+> Offset-0 results are unchanged to the cycle. Offset 300 now repeats on
+> 34 / 34 rows across three board runs.
+
 ## 3. Proxy: the MC-024 GO-shift case
 
 `test_granite_char_perf`, 100 MHz, `TEST_DUAL=1`, 4 generators, `mixed`
@@ -136,6 +145,8 @@ walk, the gap cell) do not move.
   `TEST_REF_ALIGN`; the difference is the change, to the cycle.
 - **Judge a change across refresh placement:** sweep the offsets (8 points
   over 0 .. 700 at tREFI 780 here) on both arms and compare per offset.
+  Offsets other than 0 are repeatable only on bitstreams with BUG-005's fix
+  (2026-11-29 on). On older bitstreams, only offset 0 is.
 - **Leave it unset** to reproduce the free-running (product-like) draw.
 
 ## 8. Regressions (after `make clean-all`)

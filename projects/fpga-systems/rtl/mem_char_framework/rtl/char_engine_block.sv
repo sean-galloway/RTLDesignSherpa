@@ -138,8 +138,10 @@ module char_engine_block
     output logic gen_crc_match,
 
     //---- Refresh alignment (MC-025): to the controller's refi_reload_i ----
-    // One mc_clk pulse REF_ALIGN.offset cycles after each launch when
-    // REF_ALIGN.en is set; 0 otherwise. Leave unconnected (`.refi_reload_o()`)
+    // When REF_ALIGN.en is set, one mc_clk pulse at each GO and one
+    // REF_ALIGN.offset cycles after the launch it starts (the launch trails
+    // GO by a fixed lead); 0 otherwise.
+    // Leave unconnected (`.refi_reload_o()`)
     // where the controller has no reload input.
     output logic refi_reload_o,
 
@@ -370,9 +372,14 @@ module char_engine_block
                           cg_out.GO.rd_go3.value, cg_out.GO.rd_go2.value,
                           cg_out.GO.rd_go1.value, cg_out.GO.rd_go0.value};
 
+    // w_*_go_req is the host's GO as written; w_*_go is the launch the
+    // generators and the started pulses see. They are the same pulse unless
+    // REF_ALIGN.en is set, when the launch trails GO by REF_ALIGN_LEAD (the
+    // refresh-alignment block below).
+    logic [NUM_GEN-1:0] w_wr_go_req, w_rd_go_req;
     logic [NUM_GEN-1:0] w_wr_go, w_rd_go;
-    assign w_wr_go = w_wr_go_all[NUM_GEN-1:0];
-    assign w_rd_go = w_rd_go_all[NUM_GEN-1:0];
+    assign w_wr_go_req = w_wr_go_all[NUM_GEN-1:0];
+    assign w_rd_go_req = w_rd_go_all[NUM_GEN-1:0];
 
     //=========================================================================
     // Generator unit: N write + N read generator blocks behind one AXI4 port
@@ -531,16 +538,74 @@ module char_engine_block
     assign gen_wr_started = |w_wr_go;
     assign gen_rd_started = |w_rd_go;
 
-    // Refresh alignment (memory-controllers MC-025). A launch (any GO bit,
-    // the same pulse that starts the generators, already in mc_clk) loads the
-    // offset; the reload fires the cycle the count reaches zero. A launch
-    // while a count is pending restarts it. Registered out, so the controller
-    // sees the pulse at a fixed launch + offset + 1.
-    logic        w_launch;
-    logic        r_ra_busy;
-    logic [15:0] r_ra_cnt;
-    logic        r_refi_reload;
+    // Refresh alignment (memory-controllers MC-025, BUG-005). Off
+    // (REF_ALIGN.en clear), GO is the launch and nothing here acts. Armed:
+    //  - GO reloads the controller's tREFI countdown at once (pulse at GO + 1)
+    //    and is held, not launched;
+    //  - the launch fires REF_ALIGN_LEAD cycles after GO, with the GO bits
+    //    that were held;
+    //  - the launch loads the offset, and a second reload fires at
+    //    launch + offset + 1.
+    // A GO while one is held is folded into it and restarts the lead (the
+    // host writes every bit of a launch in one GO write).
+    //
+    // Why both (BUG-005, 2026-11-29). Before, the only reload was at
+    // launch + offset + 1, and two things the host's GO set still reached the
+    // pass. The countdown left from the previous pass ran through the offset
+    // window and could fire a refresh inside it; that is why only offset 0
+    // repeated on the board. And a refresh that fell due just before GO was
+    // still precharging or inside tRFC at the launch, so the first commands
+    // waited a time set by GO (the 13-cycle, one-tRFC draws). The reload at GO
+    // stops a new refresh falling due before GO + tREFI. The lead lets one
+    // already under way finish first: it covers the refresh's precharge plus
+    // tRFC (13 cycles at 100 MHz) with margin.
+    localparam int REF_ALIGN_LEAD = 64;
+
+    logic                w_ra_en;
+    logic                w_go_req;
+    logic                w_launch;
+    logic                r_lead_busy;
+    logic [6:0]          r_lead_cnt;
+    logic [NUM_GEN-1:0]  r_wr_go_held, r_rd_go_held;
+    logic [NUM_GEN-1:0]  r_wr_go_lead, r_rd_go_lead;
+    logic                r_ra_busy;
+    logic [15:0]         r_ra_cnt;
+    logic                r_refi_reload;
+    assign w_ra_en  = cg_out.REF_ALIGN.en.value;
+    assign w_go_req = |w_wr_go_req || |w_rd_go_req;
+    assign w_wr_go  = w_ra_en ? r_wr_go_lead : w_wr_go_req;
+    assign w_rd_go  = w_ra_en ? r_rd_go_lead : w_rd_go_req;
     assign w_launch = |w_wr_go || |w_rd_go;
+
+    `ALWAYS_FF_RST(mc_clk, mc_rst_n,
+        if (`RST_ASSERTED(mc_rst_n)) begin
+            r_lead_busy  <= 1'b0;
+            r_lead_cnt   <= '0;
+            r_wr_go_held <= '0;
+            r_rd_go_held <= '0;
+            r_wr_go_lead <= '0;
+            r_rd_go_lead <= '0;
+        end else begin
+            r_wr_go_lead <= '0;
+            r_rd_go_lead <= '0;
+            if (w_ra_en && w_go_req) begin
+                r_lead_busy  <= 1'b1;
+                r_lead_cnt   <= 7'(REF_ALIGN_LEAD - 2);
+                r_wr_go_held <= r_wr_go_held | w_wr_go_req;
+                r_rd_go_held <= r_rd_go_held | w_rd_go_req;
+            end else if (r_lead_busy) begin
+                if (r_lead_cnt == '0) begin
+                    r_lead_busy  <= 1'b0;
+                    r_wr_go_lead <= r_wr_go_held;
+                    r_rd_go_lead <= r_rd_go_held;
+                    r_wr_go_held <= '0;
+                    r_rd_go_held <= '0;
+                end else begin
+                    r_lead_cnt <= r_lead_cnt - 7'd1;
+                end
+            end
+        end
+    )
 
     `ALWAYS_FF_RST(mc_clk, mc_rst_n,
         if (`RST_ASSERTED(mc_rst_n)) begin
@@ -549,7 +614,10 @@ module char_engine_block
             r_refi_reload <= 1'b0;
         end else begin
             r_refi_reload <= 1'b0;
-            if (w_launch && cg_out.REF_ALIGN.en.value) begin
+            if (w_ra_en && w_go_req) begin
+                r_refi_reload <= 1'b1;
+            end
+            if (w_launch && w_ra_en) begin
                 r_ra_busy <= (cg_out.REF_ALIGN.offset.value != 16'd0);
                 r_ra_cnt  <= cg_out.REF_ALIGN.offset.value - 16'd1;
                 if (cg_out.REF_ALIGN.offset.value == 16'd0) r_refi_reload <= 1'b1;
@@ -567,10 +635,12 @@ module char_engine_block
 
     // Nothing launched is not "done" -- it is "not started". Reporting done
     // before a run begins would let the harness close its measurement window
-    // on an empty interval and call the result zero.
-    assign gen_wr_done = (r_wr_launched != '0) &&
+    // on an empty interval and call the result zero. A launch still held by
+    // the refresh-alignment lead is not done either: the generators still
+    // show the last run finished.
+    assign gen_wr_done = (r_wr_launched != '0) && !r_lead_busy &&
                          ((w_wr_done & r_wr_launched) == r_wr_launched);
-    assign gen_rd_done = (r_rd_launched != '0) &&
+    assign gen_rd_done = (r_rd_launched != '0) && !r_lead_busy &&
                          ((w_rd_done & r_rd_launched) == r_rd_launched);
 
     assign gen_any_error = |w_wr_bresp_err | |w_rd_data_err |

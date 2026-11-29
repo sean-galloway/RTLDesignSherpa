@@ -41,3 +41,10 @@ the rule: a lone one-cycle difference on one row of an aligned A/B is
 repeated before it is believed (MC-025 record, section 5;
 `vault/handbook/dv/dram-cycle-model.md`). Reopen if aligned A/Bs start
 showing it on more than an isolated row.
+
+> 2026-11-29 (BUG-005): a candidate mechanism, not shown to be this one. A
+> refresh issued in the few cycles before GO was still in tRFC at the launch,
+> which delays the start of the pass. BUG-005's fix removes it on bitstreams
+> from 2026-11-29: GO reloads the countdown, and the launch trails GO by 64 MC
+> cycles. Its two offset-0 board runs matched each other and MC-028 on 34 / 34
+> rows, which is too few to settle a one-in-263 draw.

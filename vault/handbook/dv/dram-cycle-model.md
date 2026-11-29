@@ -966,6 +966,20 @@ refresh credits has to clear those too
 a one-cycle draw on one row in 263 survives alignment (memory-controllers
 ISSUE-008), so repeat a lone one-cycle difference before believing it.
 
+**A pin holds only if nothing host-timed is left between GO and the pin
+(2026-11-29, memory-controllers BUG-005).** As first built, REF_ALIGN
+repeated only at offset 0, because two things were still host-timed:
+- For the first `offset` cycles the countdown was still the one GO had
+  caught, so a refresh could fire inside that window.
+- A REF issued just before GO was still in tRFC at the launch.
+Board offset 300 repeated on 7-10 of 34 rows. The fix pins the state at GO:
+GO reloads the countdown, and the launch waits 64 MC cycles so any REF in
+flight drains. Offset 300 then repeated on 34 / 34. Apply it to any
+reset-at-launch probe: list every piece of state the host's timing can
+reach, including in-flight commands, and check that each is cleared before
+the first cycle that is measured. Check it in the sim by shifting GO with
+one extra register write; a pin that holds there holds on the board.
+
 ## A delay term keeps the gate the event comes after (2026-11-25, MC-023)
 
 The close_page read sides were 10 .. 12.5 percent high because the model's

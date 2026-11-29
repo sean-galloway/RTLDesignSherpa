@@ -189,12 +189,17 @@ def _slot_occupancy(log, bin_cycles=1024):
             "top8": [round(o, 4) for o in occ[:8]]}
 
 
+REF_ALIGN_LEAD = 64   # char_engine_block: an armed launch trails its GO by this many mc_clk cycles
+
+
 async def _ref_align_probe(dut, events):
-    """TEST_REF_ALIGN (memory-controllers MC-025): per launch (any GO bit in
-    the chargen block), the cycles to the harness's tREFI reload pulse and the
-    controller's countdown the cycle after it. Checked at the end of the test:
-    every launch gets one reload at offset + 1 and the counter holds tREFI - 1
-    (it expires at 0, so the period is tREFI; MC-023, 2026-11-26)."""
+    """TEST_REF_ALIGN (memory-controllers MC-025, BUG-005): every generator
+    launch and every tREFI reload pulse from the harness, by cycle, with the
+    controller's countdown the cycle after each reload. Checked at the end of
+    the test: each launch L has a reload at L - REF_ALIGN_LEAD + 1 (its GO) and
+    one at L + offset + 1, every reload is one of those, and the counter holds
+    tREFI - 1 after each (it expires at 0, so the period is tREFI; MC-023,
+    2026-11-26)."""
     try:
         mac = dut.u_dut.u_dut
         eng = mac.u_engines
@@ -203,18 +208,20 @@ async def _ref_align_probe(dut, events):
     except AttributeError as e:
         dut._log.info("TEST_REF_ALIGN: probe absent (%r)", e)
         return
-    cyc, last_launch, pending = 0, None, None
+    events.setdefault("launches", [])
+    events.setdefault("reloads", [])
+    cyc, pending = 0, None
     while True:
         await RisingEdge(dut.aclk)
         await ReadOnly()
         cyc += 1
         if pending is not None:
-            events.append({"launch": last_launch, "dist": pending, "cnt_after": int(rc.value)})
+            events["reloads"].append((pending, int(rc.value)))   # the counter reads its reload one cycle on
             pending = None
-        if int(rl.value) and last_launch is not None:
-            pending = cyc - last_launch   # the counter reads its reload one cycle on
+        if int(rl.value):
+            pending = cyc
         if int(eng.w_launch.value):
-            last_launch = cyc
+            events["launches"].append(cyc)
 
 
 async def _dir_flips_probe(dut, path, n_cycles=400000):
@@ -1097,7 +1104,7 @@ async def cocotb_test_granite_perf(dut):
     if os.environ.get("PERF_W_HOPS"):
         cocotb.start_soon(_w_hops_probe(dut, os.environ["PERF_W_HOPS"],
                                         int(os.environ.get("PERF_W_HOPS_CYCLES", "12000"))))
-    ref_align_events = []
+    ref_align_events = {}
     if os.environ.get("TEST_REF_ALIGN", ""):
         cocotb.start_soon(_ref_align_probe(dut, ref_align_events))
     if os.environ.get("PERF_DIR_FLIPS"):
@@ -1136,16 +1143,27 @@ async def cocotb_test_granite_perf(dut):
                       f["wr_util"], f["rd_cycles"], f["rd_bw_mb_s"],
                       f["rd_util"], (f">={gate}" if gate else "-"))
 
-    # TEST_REF_ALIGN: the reload lands at launch + offset + 1 on every launch, and the
-    # controller's countdown holds the programmed tREFI - 1 the cycle after (MC-025;
-    # the counter expires at 0, so the period is tREFI -- MC-023, 2026-11-26).
+    # TEST_REF_ALIGN: each launch L gets a reload at its GO (L - REF_ALIGN_LEAD + 1)
+    # and one at L + offset + 1, and no other reload fires; the controller's
+    # countdown holds the programmed tREFI - 1 the cycle after each (MC-025; the
+    # counter expires at 0, so the period is tREFI -- MC-023, 2026-11-26). The GO
+    # reload and the lead are BUG-005: together they keep any refresh the host's
+    # GO timing could place out of the pass (2026-11-29).
     if os.environ.get("TEST_REF_ALIGN", ""):
         off = int(os.environ["TEST_REF_ALIGN"], 0)
-        dut._log.info("TEST_REF_ALIGN %d: %d reloads %s", off, len(ref_align_events), ref_align_events[:6])
-        assert ref_align_events, "TEST_REF_ALIGN set but no reload pulse was seen"
-        for ev in ref_align_events:
-            assert ev["dist"] == off + 1, f"reload {ev['dist']} cycles after launch, expected {off + 1}: {ev}"
-            assert ev["cnt_after"] == t_refi - 1, f"tREFI countdown {ev['cnt_after']} after the reload, expected {t_refi - 1}: {ev}"
+        launches, reloads = ref_align_events.get("launches", []), ref_align_events.get("reloads", [])
+        dut._log.info("TEST_REF_ALIGN %d: %d launches %s, %d reloads %s", off, len(launches),
+                      launches[:4], len(reloads), reloads[:6])
+        assert launches and reloads, "TEST_REF_ALIGN set but no launch or no reload pulse was seen"
+        at = {c for c, _ in reloads}
+        want = set()
+        for L in launches:
+            for c in (L - REF_ALIGN_LEAD + 1, L + off + 1):
+                assert c in at, f"launch at {L}: no reload at {c} (reloads near it: {sorted(x for x in at if abs(x - L) <= off + REF_ALIGN_LEAD + 2)})"
+                want.add(c)
+        assert at == want, f"reloads no launch accounts for: {sorted(at - want)[:8]}"
+        for c, cnt in reloads:
+            assert cnt == t_refi - 1, f"tREFI countdown {cnt} after the reload at {c}, expected {t_refi - 1}"
 
     # Integrity must hold for the perf number to be trustworthy.
     for fk in fam_names:
