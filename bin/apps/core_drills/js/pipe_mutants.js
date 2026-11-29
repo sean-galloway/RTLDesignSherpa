@@ -29,11 +29,12 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
       explain: 'A producer three ahead is in WB while its consumer is in ID. The regfile ' +
                'writes at the end of that cycle, so merlin bypasses wb_rd_wdata into ID; ' +
                'without it the consumer reads a stale value.' },
-    { id: 'decoded_sources', rules: { rawFieldStall: false },
-      name: 'only real sources stall',
-      explain: 'merlin_hazard compares the RAW fields insn[19:15]/insn[24:20], whether ' +
-               'or not the instruction reads them, so an immediate whose bits alias the ' +
-               'load rd stalls too.' }
+    { id: 'raw_field_stall', rules: { rawFieldStall: true },
+      name: 'every encoded field is a source',
+      explain: 'insn[19:15] and insn[24:20] hold immediate bits in LUI, AUIPC, JAL and ' +
+               'the rs2 slot of an I-type. merlin_core decodes which fields the format ' +
+               'reads (f_reads_rs1 / f_reads_rs2) and the load-use compare checks only ' +
+               'those, so an immediate that aliases the load rd does not stall.' }
   ];
 
   function byId(id) {

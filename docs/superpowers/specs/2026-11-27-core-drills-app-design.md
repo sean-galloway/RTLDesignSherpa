@@ -71,16 +71,17 @@ the RTL and `dv/tests/test_merlin_hazards.py` are the documentation:
   gap 3 in both cases).
 - **Control:** branches, JAL and JALR all resolve in EX. Predict-not-taken; a taken
   transfer flushes IF/ID and ID/EX (2 bubbles). A flush beats a stall.
-- **The ID compares use the raw instruction fields** `insn[19:15]`/`insn[24:20]`,
-  whether or not the instruction reads them. So `lw x5,..` followed by
-  `addi x6,x7,5` stalls (imm[4:0] = 5). The model reproduces that, and the drill
-  teaches it as a lesson.
+- **The load-use compare checks only the fields the instruction reads.** The
+  fields are the raw `insn[19:15]`/`insn[24:20]`, qualified by the opcode
+  (`f_reads_rs1`/`f_reads_rs2`), so `lw x5,..` followed by `addi x6,x7,5` does not
+  stall although imm[4:0] = 5. Until 2026-11-28 the compare was unqualified and that
+  pair stalled (merlin ISSUE-001, fixed); the drill teaches the difference, and the
+  old behaviour is the `raw_field_stall` mutant.
 - `ecall`/`ebreak`/illegal/misaligned halt with a cause in WB. The halting
   instruction retires and everything younger is flushed.
 - Book disagreements: the kestrel book's merlin teaser (ch07.2) gives load-use = 1 and
   taken = 2 but leaves out the load-to-branch interlock, which came later (the merlin
-  MAS ch04 load-use chapter has it; merlin ISSUE-002), and no document mentions the
-  raw-field stall (merlin ISSUE-001). The app follows the RTL.
+  MAS ch04 load-use chapter has it; merlin ISSUE-002). The app follows the RTL.
   peregrine is no longer "merlin plus additions" for load-use: since P14/TASK-006 it
   does not forward a load WB->EX, so its load-use costs 2. That is one reason modes
   1-2 are merlin-only (decision D6).
@@ -169,7 +170,7 @@ merlin's contract (ecall/ebreak/illegal/misaligned).
 `{cycles: [...], insts: [...], cpi}`. It is a **structural, cycle-stepped** mirror of
 `merlin_core`, not a trace-driven dependency count. Each cycle it evaluates the RTL's
 own equations: `pc_d` priority (halt > flush > stall > +4); `merlin_hazard`'s select
-and `stall_lu` on raw fields; `stall_ldbr`; `id_ex_flush_eff = flush | stall`; the
+and `stall_lu` on the fields the instruction reads; `stall_ldbr`; `id_ex_flush_eff = flush | stall`; the
 WB-to-ID bypass. Then it advances the four pipeline registers. Wrong-path fetches come
 from the image, so flushed instructions show up struck out. Per cycle it emits
 `{stage: {IF,ID,EX,MEM,WB: seq|null|'bubble'}, fwdA, fwdB, bypass, stallLu, stallLdbr,
@@ -178,13 +179,14 @@ save file shows. Per instruction it emits `{seq, pc, stageCycles, retireCycle,
 bubblesBefore, opSrc: {a, b}}`, where a source is `regfile|wb_bypass|exmem|memwb`.
 EX computes values through the forwarded operands, so a forwarding bug also shows as
 a value mismatch against `interp.js`. Structural rather than a dependency count,
-because a count would miss the raw-field stall and flush-over-stall.
+because a count would miss flush-over-stall and the forwarding selects on unused
+operands.
 
 **`pipe_mutants.js`.** Named variants of `pipe_merlin` with one rule changed. Each one
 is a misconception: `textbook_branch` (no load-to-branch interlock),
 `id_resolve` (branches resolve in ID: 1 bubble), `memwb_priority` (wrong priority),
-`no_bypass` (no WB-to-ID bypass, so distance 2 reads a stale value), `decoded_sources` (no raw-field
-stall). The quiz builds its wrong answers by running these, so every distractor is what
+`no_bypass` (no WB-to-ID bypass, so distance 2 reads a stale value), `raw_field_stall` (every encoded
+field is a source, the pre-ISSUE-001 compare). The quiz builds its wrong answers by running these, so every distractor is what
 a named misconception predicts, and the explanation names it. This is ddr_drills'
 mutate.js, applied at the level of the model.
 
@@ -194,7 +196,7 @@ consumer (ALU rs1/rs2, store data, store address, branch rs1/rs2, JALR) at a dis
 of 0-3 (merlin DV convention: 0 = the next instruction), plus taken and not-taken
 control. Question kinds: bubbles before X; source of X's operand A/B; which
 instructions flush; retire cycle of X / total cycles; why X stalled (load-use,
-load-to-branch, raw-field). `pipe_merlin` computes the answer; mutants that agree with
+load-to-branch, or a stall on a field it does not read, which only the mutant gives). `pipe_merlin` computes the answer; mutants that agree with
 it are skipped, and a question no mutant distinguishes is rejected. ddr_drills rule:
 at least 2 distinct answers, correct first, the UI shuffles.
 
@@ -219,11 +221,11 @@ or two newest updates, is what `check_trace` tolerates; mode 3 does not show it 
 `--` bubble, struck-out flushed slot) over a five-box datapath strip for the current
 cycle: the instruction in each stage, forwarding arrows from EX/MEM or MEM/WB into EX
 operand A/B, the WB-to-ID bypass arrow, and stall/flush badges with a reason line
-("stall_lu: lw x5 in EX, ID's rs2 field is x5 (addi imm[4:0])"). A signal panel shows
+("stall_lu: lw x5 in EX writes x5; ID addi x11,x5,5 has x5 in its rs1 field"). A signal panel shows
 `ex_fwd_a/b`, `stall_lu`, `stall_ldbr`, `ex_flush`, plus registers and running CPI.
 Step, back, run-to-cycle; pick a pack program or edit it (reassembles live). Teaches
 forwarding priority, the load-use bubble, the 2-bubble flush, the load-to-branch extra
-bubble and the raw-field stall.
+bubble and which fields are sources.
 
 **Hazard Quiz.** One generated snippet (listed asm) and a question; single-select, or
 exact-set multi-select for "which flush". Feedback opens the snippet in the Stage
@@ -267,7 +269,8 @@ hex cases (`dv/tests/programs/hazard_*.hex`, `load_use_distances.hex`), so the
 fixture covers what the RTL suite asserts: forward_matrix, load_use_distances
 (d0/d1/d2), load_branch (cases A-D), branch_after_alu, branch_flush_backtoback,
 jalr_forward, store_data_forward, flush_during_loaduse. Four are new:
-raw_field_stall (lw then addi/lui/jal whose immediate bits alias rd),
+unread_fields (lw then addi/lui/jal whose immediate bits alias rd: no stall; one real
+consumer that does),
 wb_bypass_distance2 (producer 3 ahead, no mux arrow), x0_never_forwards, and
 array_sum_loop (a realistic CPI). `peregrine.js`: the 12
 fixture streams, plus RV32I programs nested_loop, if_else_alternating,

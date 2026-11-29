@@ -54,6 +54,8 @@ CASES = {
         ("hazard_jalr_forward.hex", 0x0000_0000),
     "cocotb_test_merlin_hazard_branch_flush_backtoback":
         ("hazard_branch_flush_backtoback.hex", 0x0000_0000),
+    "cocotb_test_merlin_hazard_raw_field":
+        ("hazard_raw_field.hex", 0x0000_0000),
     "cocotb_test_merlin_hazard_load_branch":
         ("hazard_load_branch.hex", 0x0000_0000),
 }
@@ -254,6 +256,37 @@ async def cocotb_test_merlin_hazard_load_branch(dut):
                                           0x38, 0x3C, 0x40, 0x44, 0x48, 0x4C,
                                           0x50, 0x58])
     dut._log.info("load_branch: load-fed branches and jalr resolved after the interlock")
+
+
+@cocotb.test(timeout_time=1, timeout_unit="ms")
+async def cocotb_test_merlin_hazard_raw_field(dut):
+    """A load followed by an instruction that does not read the load's rd.
+
+    The load-use compare is qualified by the decoded "reads rs1 / rs2" bits
+    (merlin-rv32i ISSUE-001), so a raw field that holds immediate bits equal
+    to the load rd no longer stalls: an I-type's rs2 field (imm[4:0]), LUI's
+    and AUIPC's upper-immediate bits, JAL's offset.  The real consumer at
+    0x2C still takes its one bubble.  Values come from the golden trace.
+    """
+    tb, _ = await _run_case(dut, "hazard_raw_field.hex", 0x0000_0000)
+
+    by_pc = _by_pc(tb.trace)
+    assert by_pc[0x10]["rd_wdata"] == 12, "addi x6, x2, 5"
+    assert by_pc[0x2C]["rd_wdata"] == 12, "addi x11, x5, 5 reads the loaded 7"
+    assert by_pc[0x24]["rd_wdata"] == 8, "addi x10, x4, 1 reads the loaded 7"
+    # (load pc, follower pc, retire gap): 1 = no bubble, 2 = one bubble.
+    for load_pc, nxt_pc, gap, what in (
+            (0x0C, 0x10, 1, "addi rs2 field = imm[4:0] = 5 = load rd"),
+            (0x14, 0x18, 1, "lui rs1 field = 5 = load rd"),
+            (0x1C, 0x20, 1, "jal rs2 field = 4 = load rd"),
+            (0x28, 0x2C, 2, "addi reads the load rd in rs1: real load-use"),
+            (0x30, 0x34, 1, "auipc rs1 field = 7 = load rd")):
+        got = by_pc[nxt_pc]["cycle"] - by_pc[load_pc]["cycle"]
+        assert got == gap, (f"pc=0x{nxt_pc:x} retired {got} cycles after its load "
+                            f"at 0x{load_pc:x}, expected {gap} ({what})")
+    _assert_single_retirement(tb.trace, [0x0C, 0x10, 0x14, 0x18, 0x1C, 0x20,
+                                          0x24, 0x28, 0x2C, 0x30, 0x34])
+    dut._log.info("raw_field: unread fields never stall; the real consumer does")
 
 
 @pytest.mark.parametrize("test_level, description",

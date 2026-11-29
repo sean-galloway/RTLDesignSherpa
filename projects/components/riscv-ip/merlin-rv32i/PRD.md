@@ -79,9 +79,13 @@ contract between stages" lesson made literal.
   (riscv-ip common-rv32i ISSUE-001 row 3a). The WB value it forwards is
   only a load-or-not select: a jump's link and LUI's immediate are
   already in `alu_y` from EX.
-- **Load-use interlock**: a load in EX whose rd matches either ID source
-  stalls IF/ID one cycle and injects a bubble into EX — the one bubble
-  the student must be able to point at on a waveform.
+- **Load-use interlock**: a load in EX whose rd matches a source the ID
+  instruction reads stalls IF/ID one cycle and injects a bubble into EX —
+  the one bubble the student must be able to point at on a waveform.
+  "Reads" is decoded from the opcode (`f_reads_rs1` / `f_reads_rs2` in
+  `merlin_core`): the rs1/rs2 fields of LUI, AUIPC and JAL and the rs2
+  field of an I-type are immediate bits and never stall (merlin-rv32i
+  ISSUE-001).
 - **Load-to-branch interlock**: the branch compare and the JALR target
   have their own operand select, the ALU's with the load data removed
   from its WB arm, so the load-align logic stays out of the redirect
@@ -109,7 +113,10 @@ peregrine's cache slot will drive.
 ### 4.4 RVFI / retire
 
 RVFI valid at WB, in order, one per cycle maximum. `rvfi_order` counts
-retired instructions. The pipelined-machine adaptation of kestrel's
+retired instructions. A source field the instruction does not read
+reports `rvfi_rs*_addr = 0` and `rvfi_rs*_rdata = 0`, as riscv-formal
+allows; its carried operand can be a stale forward, because the load-use
+stall ignores unread fields. The pipelined-machine adaptation of kestrel's
 riscv-formal checks binds at this interface (see §5).
 
 ## 5. Verification

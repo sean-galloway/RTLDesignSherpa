@@ -216,25 +216,27 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
         cite: DVH + ' cocotb_test_merlin_hazard_flush_during_loaduse'
       },
       {
-        id: 'raw_field_stall', title: 'The raw-field stall',
+        id: 'unread_fields', title: 'Immediate bits are not sources',
         asm: lines([
-          '# merlin_hazard compares insn[19:15] and insn[24:20] whatever the instruction is',
+          '# insn[19:15] and insn[24:20] are not always registers',
           'addi x1, x0, 256',
           'addi x2, x0, 7',
           'sw   x2, 0(x1)',
           'lw   x5, 0(x1)',
-          'addi x6, x2, 5       # imm[4:0] = 5 sits in the rs2 field: stalls on x5',
+          'addi x6, x2, 5       # imm[4:0] = 5 sits in the rs2 field: not a source',
           'lw   x5, 0(x1)',
-          'lui  x8, 0x28        # imm bits put 5 in the rs1 field: stalls on x5',
+          'lui  x8, 0x28        # imm bits put 5 in the rs1 field: not a source',
           'lw   x4, 0(x1)',
-          'jal  x9, after       # offset 4 puts 4 in the rs2 field: stalls on x4',
+          'jal  x9, after       # offset 4 puts 4 in the rs2 field: not a source',
           'after:',
           'addi x10, x4, 1',
+          'lw   x5, 0(x1)',
+          'addi x11, x5, 5      # rs1 = x5 is a source: load-use',
           'ecall'
         ]),
-        focus: 'None of the three instructions after a load reads the load rd, yet each one stalls.',
-        look: [{ cycle: 5, note: 'lw x5 in EX, addi x6,x2,5 in ID: stall_lu on the immediate.', expect: { stallLu: 1 } }, { cycle: 8, note: 'lw x5 in EX, lui x8,0x28 in ID: stall_lu on the upper immediate.', expect: { stallLu: 1 } }, { cycle: 11, note: 'lw x4 in EX, jal in ID: stall_lu on the jump offset.', expect: { stallLu: 1 } }],
-        cite: HAZ + ' stall_ifid (raw fields from merlin_core id_ex_d.rs1_addr/rs2_addr)'
+        focus: 'Three instructions after a load carry its rd in an immediate; none stalls. The fourth reads it and does.',
+        look: [{ cycle: 5, note: 'lw x5 in EX, addi x6,x2,5 in ID: the rs2 field is imm[4:0] = 5, not a source, so no stall_lu.', expect: { stallLu: 0 } }, { cycle: 6, note: 'ex_fwd_b = FWD_EXMEM steers the load address onto an operand addi never uses: harmless, the ALU takes the immediate.', expect: { fwdB: 1 } }, { cycle: 7, note: 'lw x5 in EX, lui x8,0x28 in ID: LUI reads no register.', expect: { stallLu: 0 } }, { cycle: 9, note: 'lw x4 in EX, jal in ID: the offset bits are not a source.', expect: { stallLu: 0 } }, { cycle: 14, note: 'lw x5 in EX, addi x11,x5,5 in ID: rs1 is a real source, so stall_lu.', expect: { stallLu: 1 } }],
+        cite: RTL + ' f_reads_rs1 / f_reads_rs2 and ' + HAZ + ' stall_ifid (merlin-rv32i ISSUE-001)'
       },
       {
         id: 'wb_bypass_distance2', title: 'Distance 2: the WB-to-ID bypass',
@@ -297,7 +299,7 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
     ],
     quizTiers: {
       basic: 'forwarding paths, x0, the WB-to-ID bypass',
-      loads: 'load-use, load-to-branch, the raw-field stall',
+      loads: 'load-use, load-to-branch, which fields are sources',
       control: 'taken and not-taken control, flushes',
       all: 'everything'
     },
@@ -328,10 +330,10 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
         explanation: 'The load-align logic stays out of the redirect cone: br_rs1/br_rs2 take mem_wb_q.alu_y on the MEM/WB arm, so a load must reach the regfile path first.',
         cite: RTL + ' stall_ldbr, br_rs1', tier: 'loads' },
       { q: 'lw x5, 0(x1) is followed by addi x6, x7, 5. What happens?',
-        answers: ['One stall_lu bubble: imm[4:0] = 5 sits in the rs2 field', 'No stall: addi does not read x5',
-                  'A two-bubble stall'],
-        explanation: 'merlin_hazard compares the raw insn[24:20] field, which for an I-type holds imm[4:0].',
-        cite: HAZ + ' stall_ifid', tier: 'loads' },
+        answers: ['No stall: the rs2 field holds imm[4:0], and addi does not read it',
+                  'One stall_lu bubble: imm[4:0] = 5 sits in the rs2 field', 'A two-bubble stall'],
+        explanation: 'merlin_core decodes which fields the format reads (f_reads_rs1 / f_reads_rs2); the load-use compare in merlin_hazard checks only those, so an I-type rs2 field never stalls (merlin-rv32i ISSUE-001).',
+        cite: RTL + ' f_reads_rs2; ' + HAZ + ' stall_ifid', tier: 'loads' },
       { q: 'A producer is three instructions ahead of its consumer. Which path delivers the value?',
         answers: ['The WB-to-ID bypass into the ID/EX register', 'The MEM/WB forwarding mux', 'The EX/MEM forwarding mux'],
         explanation: 'When the consumer is in ID the producer is in WB; the regfile writes at the end of that cycle, so id_rs*_data_eff takes wb_rd_wdata.',

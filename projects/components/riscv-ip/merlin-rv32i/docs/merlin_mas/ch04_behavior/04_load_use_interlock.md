@@ -25,7 +25,9 @@
 
 ## Detection
 
-This chapter will explain how the hazard unit detects a load-use hazard: the producer is in EX/MEM as a load (`idex_is_load`) and its destination matches a source register in ID/EX.
+`merlin_hazard` raises `stall_ifid` (`stall_lu` in `merlin_core`) when the instruction in EX is a valid load (`idex_is_load`), its rd is not x0, and the rd matches a source field the instruction in ID reads. The fields are the raw `insn[19:15]` and `insn[24:20]`; whether the format reads them comes from the opcode through `f_reads_rs1` / `f_reads_rs2`, driven into the unit as `id_rs1_used` / `id_rs2_used`. rs1 is read by R-type, I-type ALU, loads, stores, branches and JALR; rs2 by R-type, stores and branches. The fields of LUI, AUIPC and JAL and the rs2 field of an I-type hold immediate bits, so `lw x5, 0(x1)` followed by `addi x6, x2, 5` does not stall although imm[4:0] = 5 (merlin-rv32i ISSUE-001; `cocotb_test_merlin_hazard_raw_field`).
+
+The forwarding selects are not qualified: a select on an operand the instruction does not use steers a value nowhere. For the same reason RVFI reports address 0 and data 0 for an unread field (PRD section 4.4).
 
 ## Stall and Bubble Injection
 
@@ -41,4 +43,4 @@ The branch compare and the JALR target read `br_rs1` / `br_rs2`, which never tak
 
 ---
 
-**Last Updated:** 2026-11-21
+**Last Updated:** 2026-11-28

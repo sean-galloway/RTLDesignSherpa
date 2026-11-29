@@ -8,7 +8,8 @@
 # Purpose: Functional unit test for the merlin forwarding and interlock unit.
 #          Covers the no-hazard, EX/MEM-forward, MEM/WB-forward, both-pending
 #          (EX/MEM wins, on each port), write-enable-low-never-forwards,
-#          x0-never-forwards, load-use stall, load-use-vs-x0 no-stall, and
+#          x0-never-forwards, load-use stall, load-use-vs-x0 no-stall,
+#          load-use on an unread field (no stall, merlin-rv32i ISSUE-001), and
 #          flush-wins-over-stall matrix.
 #
 # Documentation: projects/components/riscv-ip/merlin-rv32i/PRD.md
@@ -46,6 +47,8 @@ def _set_inputs(dut, **kwargs):
     defaults = {
         "id_rs1_addr": 0,
         "id_rs2_addr": 0,
+        "id_rs1_used": 1,
+        "id_rs2_used": 1,
         "fwd_rs1_addr": kwargs.get("fwd_rs1_addr", kwargs.get("id_rs1_addr", 0)),
         "fwd_rs2_addr": kwargs.get("fwd_rs2_addr", kwargs.get("id_rs2_addr", 0)),
         "idex_rd_addr": 0,
@@ -193,6 +196,39 @@ async def cocotb_test_merlin_hazard(dut):
                   "stall_ifid": 0, "flush_ifid": 0, "flush_idex": 0},
         id_rs1_addr=0, id_rs2_addr=16,
         idex_rd_addr=0, idex_is_load=1,
+    )
+
+    # 8b) Load-use on a field the ID instruction does not read: no stall
+    #     (merlin-rv32i ISSUE-001).  An I-type's rs2 field is imm[4:0]; LUI,
+    #     AUIPC and JAL read neither field.
+    await _check_case(
+        dut,
+        expected={"fwd_a": FWD_IDEX, "fwd_b": FWD_IDEX,
+                  "stall_ifid": 0, "flush_ifid": 0, "flush_idex": 0},
+        id_rs1_addr=2, id_rs2_addr=5, id_rs2_used=0,
+        idex_rd_addr=5, idex_is_load=1,
+    )
+    await _check_case(
+        dut,
+        expected={"fwd_a": FWD_IDEX, "fwd_b": FWD_IDEX,
+                  "stall_ifid": 0, "flush_ifid": 0, "flush_idex": 0},
+        id_rs1_addr=5, id_rs2_addr=5, id_rs1_used=0, id_rs2_used=0,
+        idex_rd_addr=5, idex_is_load=1,
+    )
+    # ...but the field it does read still stalls, on either port.
+    await _check_case(
+        dut,
+        expected={"fwd_a": FWD_IDEX, "fwd_b": FWD_IDEX,
+                  "stall_ifid": 1, "flush_ifid": 0, "flush_idex": 0},
+        id_rs1_addr=5, id_rs2_addr=9, id_rs2_used=0,
+        idex_rd_addr=5, idex_is_load=1,
+    )
+    await _check_case(
+        dut,
+        expected={"fwd_a": FWD_IDEX, "fwd_b": FWD_IDEX,
+                  "stall_ifid": 1, "flush_ifid": 0, "flush_idex": 0},
+        id_rs1_addr=9, id_rs2_addr=5, id_rs1_used=0,
+        idex_rd_addr=5, idex_is_load=1,
     )
 
     # 9) ex_flush asserts both flush outputs and beats stall.

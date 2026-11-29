@@ -37,7 +37,7 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
     memwb: 'the MEM/WB forward (ex_fwd = FWD_MEMWB)'
   };
 
-  var FILLER = 'addi x2%d, x0, 64';     // imm[4:0] = 0: the raw fields never alias
+  var FILLER = 'addi x2%d, x0, 64';     // imm[4:0] = 0: the fields never alias, even raw
 
   var CITE = 'merlin-rv32i/rtl/top/merlin_core.sv, rtl/fub/merlin_hazard.sv; ' +
              'dv/tests/test_merlin_hazards.py';
@@ -141,7 +141,7 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
       if (cy.stallLdbr) { ldbr = true; }
     });
     if (lu && ldbr) { return 'load-use (stall_lu), then load-to-branch (stall_ldbr)'; }
-    if (raw) { return 'raw-field stall_lu: the matching field is not a source'; }
+    if (raw) { return 'stall_lu on a field it does not read'; }
     if (lu) { return 'load-use (stall_lu)'; }
     if (ldbr) { return 'load-to-branch (stall_ldbr)'; }
     return 'no stall';

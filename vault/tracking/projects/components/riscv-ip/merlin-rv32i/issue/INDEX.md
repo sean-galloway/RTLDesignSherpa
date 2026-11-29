@@ -12,16 +12,15 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 0 | done (kept for history) |
+| [closed/](closed/) | 2 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-001** — the load-use stall compares the raw rs1/rs2 fields: a load followed by LUI/AUIPC/JAL or an I-type whose immediate bits equal its rd stalls for nothing (cost on real code not yet measured)
-- **ISSUE-002** — the kestrel book's merlin teaser leaves out the load-to-branch interlock (2 bubbles at distance 0, 1 at distance 1); the MAS has it
+(none)
 
 ## Active
 
@@ -29,4 +28,5 @@ by construction rather than by discipline.
 
 ## Closed
 
-(none)
+- **ISSUE-002** — the kestrel book's merlin teaser now names the load-to-branch interlock (2 bubbles at distance 0, 1 at distance 1) and the decoded-source load-use rule; book rebuilt at v0.1
+- **ISSUE-001** — the load-use stall compared the raw rs1/rs2 fields; fixed 2026-11-28: the compare is qualified by decoded reads-rs1/rs2 bits (+2 LUT), RVFI reports unread fields as 0; 10 false stalls in 225k rv32ui instructions removed

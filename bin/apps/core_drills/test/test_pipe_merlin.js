@@ -90,9 +90,9 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
       var x0 = byPc(sim('merlin', 'x0_never_forwards'));
       t.eq(x0[0x04].opSrc.a, 'regfile', 'x0 never forwards');
       t.eq(x0[0x10].rdv, 4, 'EX/MEM beats MEM/WB');
-      var raw = sim('merlin', 'raw_field_stall');
-      t.eq(raw.cycles.filter(function (c) { return c.stallLu; }).length, 3,
-           'raw_field_stall: addi, lui and jal each stall on a field they do not read');
+      var raw = sim('merlin', 'unread_fields');
+      t.eq(raw.cycles.filter(function (c) { return c.stallLu; }).length, 1,
+           'unread_fields: addi, lui and jal do not stall on a field they do not read; the real consumer does');
 
       // Every instruction retires once, in program order, at most one per cycle.
       CORED.listPacks().forEach(function (pack) {

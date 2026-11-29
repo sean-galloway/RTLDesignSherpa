@@ -16,7 +16,7 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
         return { id: p.id, words: CORED.assemble(p.asm).words };
       });
       var ids = CORED.mutants.list();
-      t.deepEq(ids, ['textbook_branch', 'id_resolve', 'memwb_priority', 'no_bypass', 'decoded_sources'],
+      t.deepEq(ids, ['textbook_branch', 'id_resolve', 'memwb_priority', 'no_bypass', 'raw_field_stall'],
                'the five named mutants');
       ids.forEach(function (id) {
         var m = CORED.mutants.get(id);
@@ -31,7 +31,7 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
       t.ok(CORED.mutants.differs('id_resolve', w('branch_flush_backtoback')), 'id_resolve shows on back-to-back branches');
       t.ok(CORED.mutants.differs('memwb_priority', w('x0_never_forwards')), 'memwb_priority shows on the double write');
       t.ok(CORED.mutants.differs('no_bypass', w('wb_bypass_distance2')), 'no_bypass shows at distance 2');
-      t.ok(CORED.mutants.differs('decoded_sources', w('raw_field_stall')), 'decoded_sources shows on the raw-field stall');
+      t.ok(CORED.mutants.differs('raw_field_stall', w('unread_fields')), 'raw_field_stall shows on the unread fields');
       var bb = CORED.mutants.run('id_resolve', w('branch_flush_backtoback'));
       var ok = CORED.pipeMerlin.simulate(w('branch_flush_backtoback'));
       t.eq(ok.insts[3].retireCycle - bb.insts[3].retireCycle, 2, 'id_resolve saves one bubble per taken branch');

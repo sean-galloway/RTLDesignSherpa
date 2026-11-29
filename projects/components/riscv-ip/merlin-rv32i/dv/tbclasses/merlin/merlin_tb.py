@@ -57,6 +57,25 @@ TRACE_FIELDS = (
     "mem_addr", "mem_rmask", "mem_wmask", "mem_rdata", "mem_wdata",
 )
 
+# Opcodes whose format reads the rs1 / rs2 field as a register.  merlin's
+# RVFI reports address 0 and data 0 for a field the instruction does not
+# read (merlin_core f_reads_rs1/f_reads_rs2, merlin-rv32i ISSUE-001); the
+# kestrel golden reports the raw field, so check_trace masks it the same way.
+_READS_RS1 = (0b0110011, 0b0010011, 0b0000011, 0b0100011, 0b1100011, 0b1100111)
+_READS_RS2 = (0b0110011, 0b0100011, 0b1100011)
+
+
+def rvfi_sources(beat):
+    """The golden beat's source fields as merlin's RVFI reports them."""
+    op = beat["insn"] & 0x7F
+    out = dict(beat)
+    if op not in _READS_RS1:
+        out["rs1_addr"], out["rs1_rdata"] = 0, 0
+    if op not in _READS_RS2:
+        out["rs2_addr"], out["rs2_rdata"] = 0, 0
+    return out
+
+
 # gp is TESTNUM in the riscv-tests p-env.
 GP_RD_ADDR = 3
 
@@ -284,6 +303,7 @@ class MerlinTB:
         assert len(self.trace) == len(golden_trace), \
             f"trace length: core={len(self.trace)} golden={len(golden_trace)}"
         for i, (got, want) in enumerate(zip(self.trace, golden_trace)):
+            want = rvfi_sources(want)
             for field in TRACE_FIELDS:
                 if want[field] is None:
                     continue

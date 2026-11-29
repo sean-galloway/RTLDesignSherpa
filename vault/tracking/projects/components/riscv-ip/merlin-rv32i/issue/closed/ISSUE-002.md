@@ -1,8 +1,8 @@
 # ISSUE-002: the kestrel book's merlin teaser lists load-use = 1 bubble and taken = 2 but leaves out the load-to-branch interlock
 
 **Priority:** P4
-**Status:** open (filed 2026-11-28)
-**Owner:** TBD
+**Status:** closed 2026-11-28 (fixed)
+**Owner:** Claude (owner, 2026-11-28: "Finish merlin")
 
 ## What
 
@@ -39,3 +39,17 @@ way, with no bump.
 
 A one-paragraph edit to the teaser and a rebuild at its current revision, or a
 recorded no-action until the merlin book exists.
+
+## Resolution
+
+The teaser gets the sentence now. `02_merlin_teaser.md` gains a
+load-to-branch bullet (two bubbles for a load directly ahead, one for a load
+with one instruction between, and why: the branch operands never take load
+data, keeping load-align out of the redirect path), and the load-use bullet
+now says the stall needs a real read of the register (the ISSUE-001 rule:
+the fields of LUI, AUIPC and JAL and an I-type's rs2 field are immediate
+bits). The numbers are the ones `test_merlin_hazards.py` and the MAS ch04
+load-use chapter pin.
+
+`SIMPLIFIED_RV32I_v0.1.docx/.pdf` rebuilt with `generate_pdf.sh` at v0.1, no
+bump; the PDF text carries both bullets.

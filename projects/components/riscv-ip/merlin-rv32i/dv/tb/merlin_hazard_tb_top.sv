@@ -20,6 +20,8 @@
 module merlin_hazard_tb_top (
     input  logic [4:0] id_rs1_addr,
     input  logic [4:0] id_rs2_addr,
+    input  logic       id_rs1_used,
+    input  logic       id_rs2_used,
     input  logic [4:0] fwd_rs1_addr,
     input  logic [4:0] fwd_rs2_addr,
     input  logic [4:0] idex_rd_addr,
@@ -40,6 +42,8 @@ module merlin_hazard_tb_top (
   merlin_hazard u_hazard (
       .id_rs1_addr  (id_rs1_addr),
       .id_rs2_addr  (id_rs2_addr),
+      .id_rs1_used  (id_rs1_used),
+      .id_rs2_used  (id_rs2_used),
       .fwd_rs1_addr (fwd_rs1_addr),
       .fwd_rs2_addr (fwd_rs2_addr),
       .idex_rd_addr (idex_rd_addr),

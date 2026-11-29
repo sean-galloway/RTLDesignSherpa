@@ -88,6 +88,27 @@ module merlin_core #(
     localparam logic [6:0]  OPCODE_LOAD      = 7'b0000011;
     localparam logic [6:0]  OPCODE_STORE     = 7'b0100011;
     localparam logic [6:0]  OPCODE_LUI       = 7'b0110111;
+    localparam logic [6:0]  OPCODE_OP        = 7'b0110011;
+    localparam logic [6:0]  OPCODE_OP_IMM    = 7'b0010011;
+    localparam logic [6:0]  OPCODE_BRANCH    = 7'b1100011;
+    localparam logic [6:0]  OPCODE_JALR      = 7'b1100111;
+
+    // Whether an opcode's format reads the rs1 / rs2 field as a register
+    // (merlin-rv32i ISSUE-001).  rs1: R-type, I-type ALU, loads, stores,
+    // branches and JALR.  rs2: R-type, stores and branches.  LUI, AUIPC and
+    // JAL fields and the I-type rs2 field are immediate bits; SYSTEM and
+    // FENCE read nothing (ZICSR=0: the CSR stub writes zero).  Used by the
+    // load-use compare in ID and by the RVFI source fields at WB.
+    function automatic logic f_reads_rs1(input logic [6:0] opcode);
+        return (opcode == OPCODE_OP)    || (opcode == OPCODE_OP_IMM) ||
+               (opcode == OPCODE_LOAD)  || (opcode == OPCODE_STORE)  ||
+               (opcode == OPCODE_BRANCH) || (opcode == OPCODE_JALR);
+    endfunction
+
+    function automatic logic f_reads_rs2(input logic [6:0] opcode);
+        return (opcode == OPCODE_OP) || (opcode == OPCODE_STORE) ||
+               (opcode == OPCODE_BRANCH);
+    endfunction
 
     // funct3 encodings selecting the branch condition
     localparam logic [2:0] F3_BEQ       = 3'b000;
@@ -324,9 +345,18 @@ module merlin_core #(
     // forward mux -> branch compare -> redirect.
     logic [1:0] id_fwd_a, id_fwd_b;
 
+    // Which raw source fields the ID instruction reads as registers, for
+    // the load-use compare (merlin-rv32i ISSUE-001).
+    logic id_rs1_used, id_rs2_used;
+
+    assign id_rs1_used = f_reads_rs1(id_opcode);
+    assign id_rs2_used = f_reads_rs2(id_opcode);
+
     merlin_hazard u_hazard (
         .id_rs1_addr  (id_ex_d.rs1_addr),
         .id_rs2_addr  (id_ex_d.rs2_addr),
+        .id_rs1_used  (id_rs1_used),
+        .id_rs2_used  (id_rs2_used),
         .fwd_rs1_addr (id_ex_d.rs1_addr),
         .fwd_rs2_addr (id_ex_d.rs2_addr),
         .idex_rd_addr (id_ex_q.rd_addr),
@@ -693,10 +723,19 @@ module merlin_core #(
     assign rvfi_pc_wdata  = mem_wb_q.next_pc;
     assign rvfi_insn      = mem_wb_q.insn;
     assign rvfi_trap      = halt_now;
-    assign rvfi_rs1_addr  = mem_wb_q.insn[19:15];
-    assign rvfi_rs2_addr  = mem_wb_q.insn[24:20];
-    assign rvfi_rs1_rdata = mem_wb_q.rs1_rdata;
-    assign rvfi_rs2_rdata = mem_wb_q.rs2_rdata;
+    // A source field the instruction does not read reports address 0 and
+    // data 0, as riscv-formal allows: since the load-use stall ignores
+    // unread fields (merlin-rv32i ISSUE-001), the operand carried for one
+    // can be a stale forward, and a nonzero address must carry the
+    // register's pre-state value.
+    logic wb_rs1_used, wb_rs2_used;
+
+    assign wb_rs1_used    = f_reads_rs1(mem_wb_q.insn[6:0]);
+    assign wb_rs2_used    = f_reads_rs2(mem_wb_q.insn[6:0]);
+    assign rvfi_rs1_addr  = wb_rs1_used ? mem_wb_q.insn[19:15] : 5'd0;
+    assign rvfi_rs2_addr  = wb_rs2_used ? mem_wb_q.insn[24:20] : 5'd0;
+    assign rvfi_rs1_rdata = wb_rs1_used ? mem_wb_q.rs1_rdata   : 32'd0;
+    assign rvfi_rs2_rdata = wb_rs2_used ? mem_wb_q.rs2_rdata   : 32'd0;
     assign rvfi_rd_addr   = rd_wb ? mem_wb_q.rd_addr : 5'd0;
     assign rvfi_rd_wdata  = rd_wb ? wb_rd_wdata      : 32'd0;
 

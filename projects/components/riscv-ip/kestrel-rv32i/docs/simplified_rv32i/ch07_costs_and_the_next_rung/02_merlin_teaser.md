@@ -34,6 +34,15 @@ Each new mechanism is the direct consequence of one cut:
 - **Load-use interlock.** A load's data isn't available until the end of
   MEM, one cycle too late for the dependent instruction in EX. The
   interlock stalls one cycle — the first stall the suite has ever had.
+  It stalls only when the next instruction actually reads that register:
+  the rs1/rs2 fields of LUI, AUIPC, JAL and an I-type's rs2 field hold
+  immediate bits, and a match there is not a dependence.
+- **Load-to-branch interlock.** A branch or JALR resolves in EX from
+  operands that never take load data, which keeps the load-align logic
+  out of the redirect path. So a branch whose source is a load waits in
+  ID until the value reaches the register file: a load directly ahead
+  costs two bubbles (load-use, then this one), and a load with one
+  instruction between costs one.
 - **Control hazards.** Branches resolve in EX under merlin's
   predict-not-taken policy; a taken branch flushes the two fetched
   instructions behind it. Kestrel's taken-branch timing freedom

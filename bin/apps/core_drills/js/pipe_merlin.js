@@ -39,7 +39,7 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
     resolveInId: false,     // true: id_resolve (taken control redirects from ID)
     exmemPriority: true,    // false: memwb_priority
     wbBypass: true,         // false: no_bypass
-    rawFieldStall: true     // false: decoded_sources
+    rawFieldStall: false    // true: raw_field_stall (compare the raw fields)
   };
 
   function u32(v) { return v >>> 0; }
