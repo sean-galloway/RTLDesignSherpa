@@ -131,6 +131,17 @@ have the same exposure.
 - Digilent Adept kills the UART ttyUSB. Do NOT power-cycle the board after
   programming - reprogram loses the port binding.
 - ftdi_sio does not block Vivado programming; no driver dance needed.
+- **`setsid make program` returns before the board is programmed.** Plain
+  `setsid` forks when the caller leads its process group (a fresh `bash -c`
+  does), so `rc=0` comes back in milliseconds while Vivado is still running.
+  A host started next talks to the PREVIOUS bitstream. gatling ISSUE-001
+  (2026-11-26) was exactly this: the tetrad host ran 10 s before programming
+  finished, the old DDR2 harness answered `ERR` for an address it does not
+  map, and it was filed as a tetrad fault. Use `setsid -w` (it waits and
+  passes the exit code through) whenever the next step needs the board.
+- **A host's ID check must come before its first other read.** Reading the ID
+  and a second register and comparing afterwards lets the second read fail
+  first, and the failure then names the wrong cause.
 - A7 note: its stream_char build sits on a timing knife-edge at 100 MHz
   (compressor CAM); the K325T does not - prefer the Genesys for monitor
   work ([[timing-closure]]).

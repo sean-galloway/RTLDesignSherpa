@@ -50,9 +50,14 @@ ALL = (1 << NUM_HARTS) - 1
 
 def smoke(k: TetradBoard) -> Report:
     r = Report("smoke")
-    hid, bid = k.harness_id(), k.build_id()
+    # The ID is checked before any other read: on another design the next
+    # read can fail first (gatling ISSUE-001) and blame the wrong thing.
+    hid = k.harness_id()
     if hid != HARNESS_ID:
-        r.failures.append(f"harness ID 0x{hid:08X}, expected 0x{HARNESS_ID:08X}")
+        r.failures.append(f"harness ID 0x{hid:08X}, expected 0x{HARNESS_ID:08X}"
+                          " -- the board is not running the tetrad bitstream")
+        return r
+    bid = k.build_id()
     if bid != BUILD_ID:
         r.failures.append(f"BUILD_ID 0x{bid:08X}, expected 0x{BUILD_ID:08X}")
     for c in range(NUM_HARTS):

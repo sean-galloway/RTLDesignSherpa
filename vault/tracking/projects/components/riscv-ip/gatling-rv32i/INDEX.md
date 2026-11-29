@@ -5,9 +5,7 @@ Tetrad compute engine (barrel RV32I + Xcell), one engine per tetrad,
 
 ## Open
 
-| Item | Summary |
-|---|---|
-| [ISSUE-001](issue/open/ISSUE-001.md) | build-tetrad answered one UART read with ERR on its first run; nothing on the path returns a non-OKAY response; not reproduced since |
+(none)
 
 ## Deferred
 
@@ -17,8 +15,9 @@ Tetrad compute engine (barrel RV32I + Xcell), one engine per tetrad,
 
 ## Closed
 
-| Task | Summary |
+| Item | Summary |
 |---|---|
+| [ISSUE-001](issue/closed/ISSUE-001.md) | No action: the host ran while `setsid make program` was still programming, so the previous (DDR2) bitstream answered `ERR`; smoke now checks the harness ID first |
 | [TASK-005](task/closed/TASK-005.md) | Interlock bounded liveness (prove_live / prove_isolate PASS at depth 100) and the tetrad on the Nexys A7 (bf16, 4.6875 MHz, N = 96 and 384 golden-identical) |
 | [TASK-002](task/closed/TASK-002.md) | Gatling RTL bring-up: barrel, Xcell (custom-0) and the tetrad; the hand-assembled tetrad program runs in DV on the real cell blocks against alu-infer's golden |
 | [TASK-004](task/closed/TASK-004.md) | FPGA rework: the per-context PC file in distributed RAM (common-rv32i ISSUE-001 row 4); 1,308 -> 1,200 LUT, 894 -> 772 FF, WNS +0.190..+0.470 -> +0.424..+0.660 over 3 placer directives |

@@ -34,7 +34,7 @@
      both PASS and golden-identical.
    - A mutant that flips one drained bit fails seven checks.
    - The first board run answered one read with ERR, filed as
-     [ISSUE-001](../../issue/open/ISSUE-001.md). `GatlingBoard.read` now
+     [ISSUE-001](../../issue/closed/ISSUE-001.md). `GatlingBoard.read` now
      raises on it.
 
 ## Gates
