@@ -1,0 +1,147 @@
+[*]
+[*] GTKWave Analyzer v3.3.116 (w)1999-2023 BSI
+[*] Sun Nov 29 00:00:00 2026
+[*]
+[dumpfile] "/mnt/data/github/RTLDesignSherpa/projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/local_sim_build/cocotb_test_gyrfalcon_mem_gate/dump.vcd"
+[savefile] "/mnt/data/github/RTLDesignSherpa/projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/GTKW/gyrfalcon_tb_top/gyrfalcon_tb_top.gtkw"
+[timestart] 0
+[size] 1920 1080
+[pos] -1 -1
+[treeopen] gyrfalcon_tb_top.
+[treeopen] gyrfalcon_tb_top.u_gyrfalcon_core.
+[sst_width] 357
+[signals_width] 333
+[sst_expanded] 1
+[sst_vpaned_height] 508
+@28
+gyrfalcon_tb_top.clk
+gyrfalcon_tb_top.rst_n
+gyrfalcon_tb_top.mem_wait
+@200
+-fetch / dispatch
+@28
+gyrfalcon_tb_top.u_gyrfalcon_core.r_f_valid
+gyrfalcon_tb_top.u_gyrfalcon_core.w_dsp_fire
+gyrfalcon_tb_top.u_gyrfalcon_core.w_dsp_stall
+gyrfalcon_tb_top.u_gyrfalcon_core.w_jal_redirect
+gyrfalcon_tb_top.u_gyrfalcon_core.r_ser_busy
+@22
+gyrfalcon_tb_top.u_gyrfalcon_core.r_pc[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.r_f_pc[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.r_f_insn[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.rob_alloc_idx[4:0]
+@200
+-rename / map table
+@28
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.alloc
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.free_empty
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.commit_alloc
+@22
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.rd[4:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.pd_new[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.pd_old[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_head[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_chead[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_tail[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_busy[63:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(0)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(1)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(2)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(3)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(4)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(5)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(6)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(7)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(8)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(9)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(10)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(11)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(12)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(13)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(14)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(15)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(16)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(17)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(18)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(19)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(20)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(21)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(22)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(23)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(24)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(25)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(26)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(27)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(28)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(29)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(30)[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rename.r_spec_map(31)[5:0]
+@200
+-ROB
+@28
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rob.full
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rob.empty
+gyrfalcon_tb_top.u_gyrfalcon_core.h_valid
+gyrfalcon_tb_top.u_gyrfalcon_core.h_done
+gyrfalcon_tb_top.u_gyrfalcon_core.h_mispredict
+@22
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rob.r_head[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_rob.r_tail[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.h_pc[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.h_insn[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.h_exc[3:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.cmp_valid[2:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.cmp_idx[14:0]
+@200
+-CDB0 / CDB1
+@28
+gyrfalcon_tb_top.u_gyrfalcon_core.cdb_v[1:0]
+@22
+gyrfalcon_tb_top.u_gyrfalcon_core.cdb_tag[11:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.cdb_data[63:0]
+@200
+-ALU stations
+@28
+gyrfalcon_tb_top.u_gyrfalcon_core.as_sel_v[1:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.lsu_cdb1_claim
+@22
+gyrfalcon_tb_top.u_gyrfalcon_core.as_sel_rob[9:0]
+@200
+-LS station / LSU
+@28
+gyrfalcon_tb_top.u_gyrfalcon_core.ls_sel_v
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.r_a_valid
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.r_a_store
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.w_ld_fwd
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.w_ld_replay
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.w_ld_mem
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.r_b_valid
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.w_drain
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.sq_full
+gyrfalcon_tb_top.u_gyrfalcon_core.sq_drained
+@22
+gyrfalcon_tb_top.u_gyrfalcon_core.ls_elig[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.w_addr_wait[5:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.r_sq_head[3:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.r_sq_cmt[3:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.u_lsu.r_sq_tail[3:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.dmem_addr[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.dmem_wstrb[3:0]
+@200
+-commit / traps
+@28
+gyrfalcon_tb_top.u_gyrfalcon_core.c_retire
+gyrfalcon_tb_top.u_gyrfalcon_core.c_commit
+gyrfalcon_tb_top.u_gyrfalcon_core.c_trap
+gyrfalcon_tb_top.u_gyrfalcon_core.c_irq
+gyrfalcon_tb_top.u_gyrfalcon_core.c_mret
+gyrfalcon_tb_top.u_gyrfalcon_core.c_fencei
+gyrfalcon_tb_top.u_gyrfalcon_core.w_flush
+gyrfalcon_tb_top.u_gyrfalcon_core.csr_irq_pending
+@22
+gyrfalcon_tb_top.u_gyrfalcon_core.w_redirect_pc[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.c_trap_cause[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.c_trap_tval[31:0]
+gyrfalcon_tb_top.u_gyrfalcon_core.rvfi_order[63:0]
+[pattern_trace] 1
+[pattern_trace] 0

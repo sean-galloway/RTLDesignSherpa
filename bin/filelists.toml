@@ -373,6 +373,19 @@ filelist_dirs = [
 ]
 
 [[area]]
+name = "riscv-ip/gyrfalcon-rv32ima"
+kind = "component"
+# Out-of-order RV32IM / RV32IMA core (falcon-suite rung 4): rename, ROB,
+# reservation stations, a store buffer (staged, riscv-ip/gyrfalcon-rv32ima
+# TASK-001).  Decode / imm_gen / ALU and the rv32_* CSR / M unit /
+# predictor / I$ / bus blocks are common-rv32i's.
+rtl_roots = ["projects/components/riscv-ip/gyrfalcon-rv32ima/rtl"]
+filelist_dirs = [
+    "projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/filelists",
+    "projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists",
+]
+
+[[area]]
 name = "riscv-ip/gatling-rv32i"
 kind = "component"
 # Four-context barrel RV32I (tetrad compute engine). Registered 2026-10-21

@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 sean galloway
+#
+# RTL Design Sherpa - Industry-Standard RTL Design and Verification
+# https://github.com/sean-galloway/RTLDesignSherpa
+#
+# Module: test_gyrfalcon_directed
+# Purpose: gyrfalcon's stage-1 directed suites (TASK-001, PRD §5): rename
+#          (rename_basic.s) and memory (mem_basic.s).  Each program checks
+#          its own results (tohost == 1), is locked against spike, and must
+#          have reached the machine states it was written for: the TB
+#          counts them off internal signals and fails a run that never got
+#          there, so a test cannot pass by not exercising its case.
+#
+# Documentation: projects/components/riscv-ip/gyrfalcon-rv32ima/PRD.md
+# Subsystem: riscv-ip/gyrfalcon-rv32ima
+#
+# Author: sean galloway
+# Created: 2026-11-29
+
+"""gyrfalcon directed suites, stage 1.
+
+Levels: gate runs each program once with no memory stalls; func adds a run
+with mem_wait asserted on a random 10% of cycles; full adds three more
+seeds at 25%.  Every run: tohost == 1, the RVFI trace checks, spike
+lockstep, and the program's required events (``REQUIRED``) each seen at
+least once in a cycle that advanced.  The stalled runs need the events
+too: a stall must not hide the case.
+"""
+
+import os
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import cocotb
+import pytest
+from cocotb.triggers import FallingEdge, ReadOnly
+from cocotb_test.simulator import run
+
+from TBClasses.shared.filelist_utils import get_sources_from_filelist
+from TBClasses.shared.test_levels import level_env, reg_level_grid
+from TBClasses.shared.utilities import get_paths, sim_build_path
+
+_DV_DIR = str(Path(__file__).resolve().parents[1])
+if _DV_DIR not in sys.path:
+    sys.path.insert(0, _DV_DIR)
+
+from tbclasses.gyrfalcon.gyrfalcon_tb import GyrfalconTB, load_peregrine   # noqa: E402
+
+bat = load_peregrine("battery")
+
+PROGRAMS = Path(__file__).resolve().parent / "programs"
+TOOLCHAIN = os.environ.get("RISCV_TOOLCHAIN", "/mnt/data/tools/xpack-riscv-none-elf-gcc/bin")
+ISA = "rv32i_zicsr_zifencei"
+
+# Events each program must reach.
+REQUIRED = {
+    "rename_basic": ("rob_full_free_empty", "ooo_complete"),
+    "mem_basic": ("forward", "replay", "addr_wait", "sq_full", "mispredict", "ooo_complete"),
+}
+
+# (mem_wait percent, seed) runs per level.
+RUNS = {
+    "gate": [(0, 0)],
+    "func": [(0, 0), (10, 1)],
+    "full": [(0, 0), (10, 1), (25, 2), (25, 3), (25, 4)],
+}
+
+
+def build_elf(name: str, work_dir: Path) -> Path:
+    """Assemble and link programs/<name>.s at the battery's LINK_BASE."""
+    work_dir.mkdir(parents=True, exist_ok=True)
+    obj = work_dir / f"{name}.o"
+    elf = work_dir / f"{name}.elf"
+    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32i_zicsr_zifencei",
+                    "-mabi=ilp32", str(PROGRAMS / f"{name}.s"), "-o", str(obj)], check=True)
+    # --no-relax: gp is the test number, not a global pointer.  -N: one
+    # loadable segment starting at the text, so the ELF headers are not
+    # loaded below LINK_BASE (outside spike's memory, and aliased in the TB's).
+    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-ld", "--no-relax", "-N",
+                    f"-Ttext=0x{bat.LINK_BASE:x}", str(obj), "-o", str(elf)], check=True)
+    return elf
+
+
+class EventCounter:
+    """Counts machine states off internal signals, on cycles that advance."""
+
+    def __init__(self, dut) -> None:
+        self.dut = dut
+        self.core = dut.u_gyrfalcon_core
+        self.counts = {}
+        self.enabled = False
+
+    def reset(self) -> None:
+        self.counts = {k: 0 for k in ("rob_full_free_empty", "ooo_complete", "forward",
+                                      "replay", "addr_wait", "sq_full", "mispredict")}
+
+    def _bump(self, key: str, hit: bool) -> None:
+        if hit:
+            self.counts[key] += 1
+
+    async def run(self) -> None:
+        c = self.core
+        rw = int(c.RW.value) if hasattr(c, "RW") else 5
+        while True:
+            await FallingEdge(self.dut.clk)
+            await ReadOnly()
+            if not self.enabled or int(self.dut.mem_wait.value) or not int(self.dut.rst_n.value):
+                continue
+            self._bump("rob_full_free_empty",
+                       bool(int(c.u_rob.full.value)) and bool(int(c.u_rename.free_empty.value)))
+            self._bump("forward", bool(int(c.u_lsu.w_ld_fwd.value)))
+            self._bump("replay", bool(int(c.u_lsu.w_ld_replay.value)))
+            self._bump("addr_wait", int(c.u_lsu.w_addr_wait.value) != 0)
+            self._bump("sq_full", bool(int(c.u_lsu.sq_full.value)))
+            self._bump("mispredict", bool(int(c.rvfi_valid.value)) and
+                       bool(int(c.rvfi_bp_mispredict.value)))
+            # A completion to an entry that is not the head while the head
+            # is not done: execution out of program order.
+            head = int(c.rob_head_idx.value)
+            head_done = int(c.h_done.value)
+            valid = int(c.cmp_valid.value)
+            idx = int(c.cmp_idx.value)
+            for p in range(3):
+                if (valid >> p) & 1 and ((idx >> (rw * p)) & ((1 << rw) - 1)) != head \
+                        and not head_done:
+                    self.counts["ooo_complete"] += 1
+                    break
+
+
+async def _run_program(dut, tb, ev, name, elf, work_dir, pct, seed) -> str:
+    entry, symbols = bat.read_elf32(elf)
+    rng = random.Random(seed)
+    await tb.assert_reset()
+    await tb.backdoor_load(bat.elf_image(elf))
+    await tb.release_reset()
+    ev.reset()
+    ev.enabled = True
+    driver = (lambda _d, _c: rng.randrange(100) < pct) if pct else None
+    value = await tb.run_to_tohost(symbols["tohost"], max_cycles=200_000,
+                                   mem_wait_driver=driver)
+    ev.enabled = False
+    tag = f"{name} mem_wait={pct}% seed={seed}"
+    assert value == 1, f"{tag}: tohost=0x{value:x} (failing test {value >> 1})"
+    tb.check_order_sequence()
+    tb.check_x0_rd_zero()
+    tb.check_trap_beats()
+    tb.check_mem_side_effects()
+    assert not any(b["trap"] for b in tb.trace), f"{tag}: a trap retired"
+    log_path = work_dir / f"spike_{name}.log"
+    if not log_path.exists():
+        rc = bat.run_spike(ISA, elf, log_path)
+        assert rc == 0, f"{name}: spike rc={rc}"
+    # Lock up to and including the retired store to tohost: spike exits on
+    # that write, while the core retires a few passes of the spin after it
+    # before the TB stops.
+    th = symbols["tohost"] & ~0x3
+    last = max(i for i, b in enumerate(tb.trace)
+               if b["mem_wmask"] and (b["mem_addr"] & ~0x3) == th)
+    errors = bat.lockstep(tb.trace[:last + 1], entry, bat.parse_spike_log(log_path))
+    assert not errors, f"{tag}: lockstep: " + "; ".join(errors)
+    missing = [k for k in REQUIRED[name] if ev.counts[k] == 0]
+    assert not missing, f"{tag}: never reached {missing} (counts {ev.counts})"
+    cycles = tb.trace[-1]["cycle"] + 1
+    return (f"{tag}: PASS, {len(tb.trace)} retired in {cycles} cycles, "
+            f"events {ev.counts}")
+
+
+async def _directed(dut, name):
+    level = os.environ.get("TEST_LEVEL", "func")
+    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"directed_{name}_{level}"
+    elf = build_elf(name, work_dir)
+    tb = GyrfalconTB(dut, reset_addr=bat.LINK_BASE)
+    await tb.ensure_clock()
+    ev = EventCounter(dut)
+    ev.reset()
+    cocotb.start_soon(ev.run())
+    for pct, seed in RUNS[level]:
+        dut._log.info(await _run_program(dut, tb, ev, name, elf, work_dir, pct, seed))
+
+
+@cocotb.test(timeout_time=4000, timeout_unit="ms")
+async def cocotb_test_gyrfalcon_rename(dut):
+    """Rename: WAW, WAR, x0, chains, free-list exhaustion."""
+    await _directed(dut, "rename_basic")
+
+
+@cocotb.test(timeout_time=4000, timeout_unit="ms")
+async def cocotb_test_gyrfalcon_mem(dut):
+    """Memory: forwarding, partial overlap, unknown store address, buffer full, fence, squash."""
+    await _directed(dut, "mem_basic")
+
+
+CASES = ["cocotb_test_gyrfalcon_rename", "cocotb_test_gyrfalcon_mem"]
+
+
+@pytest.mark.parametrize("test_level, description",
+                         [(lvl, f"gyrfalcon_directed {lvl}") for lvl in reg_level_grid()])
+@pytest.mark.parametrize("cocotb_testcase", CASES)
+def test_gyrfalcon_directed(request, cocotb_testcase, test_level, description):
+    """Pytest wrapper: one Verilator build per (program, level) cell."""
+    module, repo_root, tests_dir, log_dir, _ = get_paths({})
+    name = f"{cocotb_testcase}_{test_level}"
+    log_path = os.path.join(log_dir, f"{name}.log")
+    sim_build = sim_build_path(tests_dir, name)
+    os.makedirs(sim_build, exist_ok=True)
+    os.makedirs(log_dir, exist_ok=True)
+
+    verilog_sources, includes = get_sources_from_filelist(
+        repo_root=repo_root,
+        filelist_path="projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists/gyrfalcon_tb.f",
+    )
+    run(
+        python_search=[tests_dir],
+        verilog_sources=verilog_sources,
+        includes=includes,
+        toplevel="gyrfalcon_tb_top",
+        module=module,
+        testcase=cocotb_testcase,
+        sim_build=sim_build,
+        extra_env={
+            "DUT": "gyrfalcon_tb_top",
+            "LOG_PATH": log_path,
+            "COCOTB_LOG_LEVEL": "INFO",
+            "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
+            **level_env(test_level),
+        },
+        parameters={"RESET_ADDR": str(bat.LINK_BASE)},
+        waves=bool(int(os.environ.get("WAVES", "0"))),
+        keep_files=True,
+        compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",
+                      "-Wno-WIDTHTRUNC", "-Wno-WIDTHEXPAND"],
+    )

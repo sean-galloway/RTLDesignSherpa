@@ -407,3 +407,8 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   `rv32_*` in common-rv32i, the CSR constants in `rv32_csr_pkg`; peregrine
   measured unchanged (FULL, riscv-formal 52/52 on both builds, property
   sets, 75 MHz OOC identical). §7 step 1 is complete.
+- 2026-11-29: TASK-001 stage 1, the scalar out-of-order core (§7 1.1):
+  rename, ROB, three stations, the LSU with its store buffer, traps and
+  CSRs at `DISPATCH_W=1`, cacheless, `FLUSH_RESTART`. rv32ui 42/42 and
+  rv32mi 12/12 in spike lockstep; rename and memory directed suites pass
+  with and without mem_wait.
