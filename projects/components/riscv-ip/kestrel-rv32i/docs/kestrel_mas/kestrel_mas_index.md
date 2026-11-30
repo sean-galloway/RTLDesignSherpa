@@ -44,9 +44,9 @@
 ### Chapter 2: Functional Blocks
 
 - [kestrel_core (top)](ch02_blocks/01_kestrel_core.md)
-- [rv32i_decode](ch02_blocks/02_rv32i_decode.md)
-- [rv32i_imm_gen](ch02_blocks/03_rv32i_imm_gen.md)
-- [rv32i_alu](ch02_blocks/04_rv32i_alu.md)
+- [rv32i_decode (kestrel instance)](ch02_blocks/02_rv32i_decode.md)
+- [rv32i_imm_gen (kestrel instance)](ch02_blocks/03_rv32i_imm_gen.md)
+- [rv32i_alu (kestrel instance)](ch02_blocks/04_rv32i_alu.md)
 - [kestrel_regfile](ch02_blocks/05_kestrel_regfile.md)
 - [kestrel_mem_loader](ch02_blocks/06_kestrel_mem_loader.md)
 - [kestrel_mem_bram](ch02_blocks/07_kestrel_mem_bram.md)
@@ -74,11 +74,14 @@
 
 ## Related Documentation
 
-- **[KESTREL HAS](../kestrel_has/kestrel_has_index.md)** - Hardware Architecture Specification (external view)
-- **[Simplified RV32I: kestrel](../simplified_rv32i/simplified_rv32i_index.md)** - Tutorial-study book this core is documented by
-- **[RISC-V Falcon Suite README](../../../README.md)** - Suite overview and rung ladder
-- **[riscv-formal rvfi.md](../../../../../../vendor/riscv-formal/docs/rvfi.md)** - Retire-channel field semantics
-- **[Testplans](../../dv/testplans/README.md)** - V&V cross-reference (six plans)
+Paths are relative to this index. They are written as paths, not links, because the build expands every linked Markdown file into the book.
+
+- **KESTREL HAS** (`../kestrel_has/kestrel_has_index.md`) - Hardware Architecture Specification (external view)
+- **Simplified RV32I: kestrel** (`../simplified_rv32i/simplified_rv32i_index.md`) - Tutorial-study book this core is documented by
+- **RISC-V Falcon Suite README** (`../../../README.md`) - Suite overview and rung ladder
+- **riscv-formal rvfi.md** (`../../../../../../vendor/riscv-formal/docs/rvfi.md`) - Retire-channel field semantics
+- **Testplans** (`../../dv/testplans/README.md`) - V&V cross-reference (three kestrel plans; the shared-block plans are in common-rv32i)
+- **common-rv32i MAS** (`../../../common-rv32i/docs/common_rv32i_mas/`) - specification of the shared `rv32i_pkg`, `rv32i_decode`, `rv32i_imm_gen`, `rv32i_alu`
 
 ---
 

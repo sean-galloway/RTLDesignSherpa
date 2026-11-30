@@ -111,7 +111,7 @@ ECALL/EBREAK/MRET, shift funct7 mismatches — is an illegal instruction in
 kestrel: decode falls to the default row and the core halts with cause
 `4'hF` (Chapter 4 gives the table; Chapter 5 explains the halt).
 HINT encodings (base instructions writing x0, spec Volume I, section
-2.1.9) execute as their base instruction; the x0 write is discarded, so
+2.1.9) execute as their base instruction; the x0 write stores zero, so
 the architectural effect is the NOP the spec recommends.
 
 **Source:** RISC-V Instruction Set Manual, Volume I, sections 2.1.4,

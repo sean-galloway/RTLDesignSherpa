@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MIT
 #
 # Regenerates the committed figures for the kestrel HAS/MAS docs:
-#   - kestrel_mas/assets/wavedrom/wvf_4_1_basic_cycle.png    (wavedrom-cli + inkscape)
-#   - kestrel_mas/assets/wavedrom/wvf_2_7_bram_load.png      (wavedrom-cli + inkscape)
-#   - kestrel_mas/assets/wavedrom/wvf_4_3_halt.png           (wavedrom-cli + inkscape)
+#   - kestrel_mas/assets/wavedrom/wvf_4_1_basic_cycle.png    (wavedrom-cli + rsvg-convert)
+#   - kestrel_mas/assets/wavedrom/wvf_2_7_bram_load.png      (wavedrom-cli + rsvg-convert)
+#   - kestrel_mas/assets/wavedrom/wvf_4_3_halt.png           (wavedrom-cli + rsvg-convert)
 #   - copies: the falcon ladder from the simplified_rv32i book assets, and
-#     the title-page logos from docs/logos.
+#     the title-page logos from docs/logos, and the MAS datapath figure into
+#     the study book (simplified_rv32i Figure 3.1).
 # The block diagrams (system context, datapath, loader composition) are
 # graphviz sources in kestrel_{has,mas}/assets/graphviz/, rendered by that
 # directory's regenerate_all_graphviz.sh.
@@ -145,7 +146,10 @@ WAVFOMS = [
     # The halt timing contract on the pins (rtl/top/kestrel_core.sv):
     # halt = halt_q | halt_now is visible on the detection cycle n, the
     # halting instruction retires that cycle as the one trap beat, and
-    # from n+1 halt_q holds rvfi_valid low and the PC frozen.
+    # from n+1 halt_q holds rvfi_valid low and the PC frozen.  The frozen
+    # ECALL keeps raising its cause, so halt_now (and rvfi_trap, which RVFI
+    # ignores while rvfi_valid is low) stay high (2026-11-29 audit; the
+    # earlier drawing dropped them at n+1, which the RTL does not do).
     (
         MAS_WAV / "wvf_4_3_halt.json",
         MAS_WAV / "wvf_4_3_halt.png",
@@ -155,12 +159,12 @@ WAVFOMS = [
                 {"name": "", "wave": "22222", "data": ["n-1", "n (halting)", "n+1", "n+2", "n+3"]},
                 {"name": "pc", "wave": "==...", "data": ["P", "P+4"]},
                 {"name": "insn", "wave": "==...", "data": ["ADDI", "ECALL"]},
-                {"name": "halt_now", "wave": "010.."},
+                {"name": "halt_now", "wave": "01..."},
                 {"name": "halt_q", "wave": "0.1.."},
                 {"name": "halt", "wave": "01..."},
                 {"name": "halt_cause", "wave": "=====", "data": ["0", "1", "1", "1", "1"]},
                 {"name": "rvfi_valid", "wave": "1.0.."},
-                {"name": "rvfi_trap", "wave": "010.."},
+                {"name": "rvfi_trap", "wave": "01..."},
                 {"name": "rvfi_rd_addr", "wave": "==x..", "data": ["rd", "0"]},
             ],
             "config": {"hscale": 2.4},
@@ -179,9 +183,12 @@ def gen_wavedrom():
         png_abs = png_path.resolve()
         subprocess.run(["wavedrom-cli", "-i", str(json_path), "-s", str(svg_path)],
                        check=True, capture_output=True)
-        subprocess.run(["inkscape", str(svg_path),
-                        "--export-filename=" + str(png_abs), "-w", "1500"],
-                       check=True, capture_output=True)
+        # rsvg-convert, not inkscape: the snap inkscape cannot see /mnt/data
+        # and exits 0 having written nothing (handbook doc-pipeline).
+        subprocess.run(["rsvg-convert", "-w", "1500", "-o", str(png_abs),
+                        str(svg_path)], check=True, capture_output=True)
+        if not png_abs.exists() or png_abs.stat().st_size == 0:
+            sys.exit(f"render produced no PNG: {png_abs}")
         print(f"  wrote {png_path.relative_to(DOCS)}")
 
 
@@ -193,6 +200,11 @@ def main():
          HAS_IMG / "fig_1_1_falcon_ladder.png")
     copy(REPO_LOGOS, HAS_IMG / "logo.png")
     copy(REPO_LOGOS, MAS_IMG / "logo.png")
+    # The study book's Figure 3.1 is the MAS datapath figure (rendered from
+    # kestrel_mas/assets/graphviz/kestrel_datapath.dot by that directory's
+    # regenerate_all_graphviz.sh): one drawing, checked against the RTL once.
+    copy(DOCS / "kestrel_mas" / "assets" / "graphviz" / "kestrel_datapath.png",
+         BOOK / "assets" / "images" / "fig_3_1_datapath.png")
     print("waveforms:")
     gen_wavedrom()
     print("done.")

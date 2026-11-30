@@ -29,7 +29,11 @@
 
 ## Interface
 
-Ports are specified exhaustively in the HAS (Chapter 4 there). Internally the top exposes no hierarchy below the four leaf instances (`u_decode`, `u_imm_gen`, `u_regfile`, `u_alu`) plus its own always-blocks; the loader, when used, sits outside this module.
+Ports are specified exhaustively in the HAS (Chapter 4 there). One parameter, `RESET_ADDR` (`logic [31:0]`, default `32'h0000_0000`). Internally the top has five instances -- `u_reset_sync` (`reset_sync`, N = 3, async assert, from `rtl/cdc`), `u_decode`, `u_imm_gen`, `u_regfile`, `u_alu` -- plus its own always-blocks; the memory system (`kestrel_mem_loader` or `kestrel_mem_bram`), when used, sits outside this module.
+
+### Reset
+
+The port `rst_n` is treated as an asynchronous-assert input of unknown deassert quality: `u_reset_sync` produces the internal reset `w_aresetn`, and every sequential element and reset gate below uses `w_aresetn`, not `rst_n`. The core therefore leaves reset three rising edges after `rst_n` deasserts. While `w_aresetn` is low the core writes zero to x0 (`rf_waddr = 0`, `rf_wen = 1`), drives `imem_addr_next = RESET_ADDR`, suppresses `dmem_req` and holds `rvfi_valid` low.
 
 ## Internal Structure
 
@@ -47,25 +51,25 @@ Ports are specified exhaustively in the HAS (Chapter 4 there). Internally the to
 
 | Priority | Condition | Value |
 |----------|-----------|-------|
-| 1 | `csr_stub` | `32'd0` — the CSR stub's zero writeback |
+| 1 | `csr_stub`, or `rf_waddr == 5'd0` | `32'd0` — the CSR stub's zero writeback, and every write to x0 (including the reset write) |
 | 2 | `opcode == OPCODE_LUI` | `imm` — LUI never passes through the ALU |
 | 3 | `ls_load` | `ls_load_data` — assembled, size/sign-corrected read data |
-| 4 | `jump \|\| jalr` | `pc + 4` — the link value |
+| 4 | `jump` or `jalr` | `pc + 4` — the link value |
 | 5 | default | `alu_y` |
 
 : Writeback priority mux
 
 The register file has no x0 logic: the core keeps entry 0 zero by writing it — in reset (`rd_addr = 0`, write enabled, data zero) and on every instruction that targets x0, whose write data comes from the writeback mux's zero row (the row the CSR stub already uses), so x0 costs nothing on the register-read path (kestrel_regfile chapter).
 
-The write enable is `rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign`: decode's `rd_wen` qualified by the held halt, the memory wait, and the two halts an rd-writing instruction can raise (a misaligned JAL/JALR target, cause 3, and a misaligned load, cause 4). Decode sets `rd_wen` on none of its own halt rows and branches never write rd, so this equals gating with `halt` while keeping the branch comparator off the write-enable path (2026-10-20, the A7 critical path). The register file independently discards writes to x0.
+The write enable is `rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign`: decode's `rd_wen` qualified by the held halt, the memory wait, and the two halts an rd-writing instruction can raise (a misaligned JAL/JALR target, cause 3, and a misaligned load, cause 4). Decode sets `rd_wen` on none of its own halt rows and branches never write rd, so this equals gating with `halt` while keeping the branch comparator off the write-enable path (2026-10-20, the A7 critical path). The port the register file actually sees is `rf_wen = rd_wen_eff | ~w_aresetn` with `rf_waddr = w_aresetn ? insn[11:7] : 0`: the reset write of x0. The register file has no x0 logic of its own.
 
 ### Next-PC Mux
 
-Four rows, in priority order: JAL/JALR (`jump || jalr`) → `jalr ? (rs1_data + imm) & 32'hFFFF_FFFE : pc + imm`; taken branch (`branch_taken`) → `pc + imm`; default → `pc + 4`. `JALR_ALIGN_MASK = 32'hFFFF_FFFE` clears target bit 0 per unpriv §2.1.5.1. In a single-cycle machine the branch decision and the `pc + imm` target settle in parallel, so taken and not-taken branches cost the same cycle.
+Four targets, in priority order: JAL/JALR (`jump || jalr`) → `jalr ? (rs1_data + imm) & 32'hFFFF_FFFE : pc + imm`; taken branch (`branch_taken`) → `pc + imm`; default → `pc + 4`. `JALR_ALIGN_MASK = 32'hFFFF_FFFE` clears target bit 0 per unpriv §2.1.5.1. The targets are the next-PC mux's own adds on `pc`, `rs1_data` and `imm`; the mux does not take `alu_y`. In a single-cycle machine the branch decision and the targets settle in parallel, so taken and not-taken branches cost the same cycle.
 
 ### Branch Comparator (the Ruling)
 
-The ALU exports `eq/lt/ltu` flags, and the core's ALU instance **deliberately leaves them unconnected** (` .eq (), .lt (), .ltu ()`). The reason is a reviewed design ruling: for branches the ALU's left input is the PC (it is simultaneously computing `pc + imm` for the next-PC mux), so its internal flags would compare pc against imm, not rs1 against rs2 — silently wrong branch decisions. Branch conditions therefore come from a dedicated comparator on the register data:
+The ALU exports `eq/lt/ltu` flags, and the core's ALU instance **deliberately leaves them unconnected** (` .eq (), .lt (), .ltu ()`). The reason is a reviewed design ruling: for branches decode sets `alu_src_a_pc`, so the ALU's left input is the PC and its flags would compare pc against imm, not rs1 against rs2 — silently wrong branch decisions. (The ALU's `pc + imm` result is not consumed on a branch either: the next-PC mux forms its own targets.) Branch conditions therefore come from a dedicated comparator on the register data:
 
 - `cmp_eq = (rs1_data == rs2_data)`
 - `cmp_lt = ($signed({s & rs1_data[31], rs1_data}) < $signed({s & rs2_data[31], rs2_data}))` with `s = ~funct3[1]` — one comparator serves signed and unsigned: the operands are extended to 33 bits with their sign bit (BLT/BGE) or a zero (BLTU/BGEU) and compared signed (2026-10-20; the shared-comparator idea is from the BRISKI barrel core)
@@ -85,7 +89,7 @@ Accesses are naturally aligned; a misaligned one halts (cause 4 load, 5 store, C
 - **Store rotation:** `dmem_wdata = rs2_data << (8*o)`, `dmem_wstrb = ls_size_mask << o` (zero when misaligned or not a store).
 - **Load rotation and size/sign select:** `ls_rdata_shifted = dmem_rdata >> (8*o)`; LB sign-extends from bit 7, LBU zero-extends, LH/LHU from bit 15, LW passes `dmem_rdata` through.
 
-`dmem_req` is decode's request qualified by the internal reset and by `halt_q`, so a frozen halting instruction never repeats an access.
+`dmem_req` is decode's request qualified by the internal reset and by `halt_q` (`dmem_req = dec_dmem_req & w_aresetn & ~halt_q`), so a frozen halting instruction never repeats an access. The core has no `dmem_we` port: decode's `dmem_we` stays internal, and a store is visible to the memory only as `dmem_wstrb != 0`. Because `ls_active` is `dmem_req`, `ls_misalign` falls to zero once `halt_q` is set, which is why causes 4 and 5 are visible on `halt_cause` only on the detection cycle (Ch. 4.3).
 
 ### Halt and PC Registers
 
@@ -93,4 +97,4 @@ The halt path (`halt_q`, `misalign_target`, `ls_misalign`, `halt_cause_eff`, `ha
 
 ---
 
-**Last Updated:** 2026-10-20
+**Last Updated:** 2026-11-29

@@ -26,6 +26,7 @@ bypasses the ALU and takes the immediate directly (Chapter 3).
 | 0110011.101.0100000 | SRA | SRA | — | — | — | 1 |
 | 0110011.110.0000000 | OR | OR | — | — | — | 1 |
 | 0110011.111.0000000 | AND | AND | — | — | — | 1 |
+| 0110011.any.0000001 | MUL* | — | — | — | — | — |
 | 0010011.000.any | ADDI | ADD | I | — | 1 | 1 |
 | 0010011.010.any | SLTI | SLT | I | — | 1 | 1 |
 | 0010011.011.any | SLTIU | SLTU | I | — | 1 | 1 |
@@ -39,6 +40,10 @@ bypasses the ALU and takes the immediate directly (Chapter 3).
 | 0010111.any.any | AUIPC | ADD | U | 1 | 1 | 1 |
 
 : Decode rows — OP, OP-IMM, LUI, AUIPC
+
+The `MUL*` row covers all eight M-extension encodings. kestrel builds decode
+with `M_EXT = 0`, so the row only sets `halt_cause = 4'hF`: an illegal
+instruction, exactly as if the row were absent.
 
 ## Loads, stores, branches, jumps
 

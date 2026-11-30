@@ -4,7 +4,7 @@
 
 kestrel's testbench is deliberately thin — the core is the design under
 test and RVFI is the only observation channel it needs.
-`kestrel_tb_top` wraps the core in a behavioral 64 KiB word memory with
+`kestrel_tb_top` wraps the core in a behavioral 64 Ki-word (256 KB) memory with
 combinational reads, loaded at time 0 from `+imem=<hex>` (and
 `+dmem=<hex>`) plusargs via `$readmemh`. The memory is *unified*: one
 array serves fetch and load/store, the testbench choice that lets
@@ -32,7 +32,7 @@ stays raised, `rvfi_valid` stays low, `rvfi_pc_rdata` frozen.
 
 ## The golden interpreter
 
-`rv32i_interpreter.py` is a 476-line Python model of RV32I that emits
+`rv32i_interpreter.py` is a 480-line Python model of RV32I that emits
 the same RVFI beat format as the core — one record per retired
 instruction, none for anything that doesn't retire, plus the halt state.
 Its memory model mirrors the core's conventions exactly: word-based,

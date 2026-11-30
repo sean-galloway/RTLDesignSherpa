@@ -23,11 +23,11 @@ digraph kestrel_datapath {
 
     pc    [label="PC Register\npc (flop, RESET_ADDR)\nholds on halt or mem_wait;\nimem_addr_next = the value it takes next", group=L, peripheries=2, style="filled", fillcolor="#D6E4F0"];
     dec   [label="Decode Truth Table (combinational)\nrv32i_decode - u_decode\ncontrol bundle, halt cause", group=C, style="filled", fillcolor="white"];
-    immg  [label="Immediate Generator\nrv32i_imm_gen - u_imm_gen\nI / S / B / U / J by imm_sel", group=I, style="filled", fillcolor="white"];
+    immg  [label="Immediate Generator\nrv32i_imm_gen - u_imm_gen\nI / S / B / U / J by opcode insn[6:2]", group=I, style="filled", fillcolor="white"];
     rf    [label="Register File\nkestrel_regfile - u_regfile\nx0..x31: 2 comb read, 1 write\n(distributed RAM, no reset; x0 kept 0 by writes)", group=R, shape=cylinder, style="filled", fillcolor="#E8DFF5"];
 
     srcm  [label="Operand Select (combinational)\nA = pc or rs1 (alu_src_a_pc)\nB = imm or rs2 (alu_src_b_imm)", group=C, style="filled", fillcolor="white"];
-    cmp   [label="Branch Compare (combinational)\nrs1 vs rs2: eq / lt / ltu\nby funct3", group=I, style="filled", fillcolor="white"];
+    cmp   [label="Branch Compare (combinational)\nrs1 vs rs2: cmp_eq, cmp_lt (one 33-bit compare,\nsigned or unsigned by funct3[1]); funct3 selects", group=I, style="filled", fillcolor="white"];
     alu   [label="ALU\nrv32i_alu - u_alu\nalu_y (also the L/S address)", group=C, style="filled", fillcolor="white"];
     npc   [label="Next-PC Select (combinational)\nJAL: pc + imm  |  JALR: (rs1 + imm) & ~1\ntaken branch: pc + imm  |  else pc + 4\nmisaligned target -> HALT_IALIGN", group=L, style="filled", fillcolor="white"];
     lsu   [label="Load / Store Path (combinational, Figure 4.1)\nword address from alu_y; offset = rs1[1:0] + imm[1:0]\nbyte-lane rotation, wstrb; load extend;\nmisaligned half / word halts (no strobes)", group=C, style="filled", fillcolor="white"];

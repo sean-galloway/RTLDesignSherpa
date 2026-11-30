@@ -44,7 +44,7 @@ ISA is untouched (HAS Ch. 4, memory contract property 2).
 
 : Loader and block-RAM wrapper compared
 
-### Figure 2.4: kestrel_mem_bram composition
+### Figure 2.2: kestrel_mem_bram composition
 
 ![kestrel_mem_bram: AXIL leaves, write holding, two-stage read, port B owner, port A at the next PC, load wait, run/status registers, the block RAM](../assets/graphviz/kestrel_mem_bram.png)
 
@@ -103,6 +103,8 @@ request or address, so it arrives one LUT after the RAM instead of after the
 address add. A misaligned load waits too; the core then halts without
 writing (Ch. 4.2).
 
+**Known defect, first instruction a load.** `mem_wait` sees `run_q`, not the core's internal reset. After a `run` write the core is still in reset for three cycles (its `reset_sync`), but if the word at `RESET_ADDR` is a load, `mem_wait` and `load_phase_q` already toggle during those cycles (port A has been presenting that word since load mode). With N = 3 the phase bit is 1 in the core's first execute cycle, so the load is not held and takes `dmem_rdata` from a port-B read the core never issued (`kestrel_mem_bram.sv:178`; `kestrel_core.sv:127`). The riscv-tests images start with a jump, so nothing in the battery reaches it.
+
 A store and a fetch of the same word on the same edge collide on port A. The
 fetch may see either value, which RISC-V allows when no `FENCE.I` separates
 the store from the fetch.
@@ -129,7 +131,21 @@ port B.
 
 : kestrel_mem_bram registers
 
-Setting `run` from 0 clears halted, cause and the counters.
+Setting `run` from 0 clears halted, cause and the counters. A CTRL write needs `wstrb[0]`; other register offsets are read-only. `cause_q` is latched once, on the first cycle `halt && !mem_wait` with `halted_q` clear, so STATUS keeps causes 4 and 5 even though the core drops them from `halt_cause` after the detection cycle (Ch. 4.3).
+
+## Parameters and Ports
+
+| Parameter | Default | Description |
+|---|---|---|
+| `AXIL_ADDR_WIDTH` | 18 | AXIL address width; `addr[17]` selects the registers |
+| `AXIL_DATA_WIDTH` | 32 | One 32-bit word per beat |
+| `MEM_WORDS` | 4096 | Words in the unified array (16 KB); `IDX_W = $clog2(MEM_WORDS)`, word index `addr[IDX_W+1:2]` |
+| `SKID_DEPTH_AW` / `_W` / `_B` | 2 / 2 / 2 | `axil4_slave_wr` skid depths |
+| `SKID_DEPTH_AR` / `_R` | 2 / 4 | `axil4_slave_rd` skid depths |
+
+: kestrel_mem_bram parameters
+
+Ports: `aclk`, `aresetn`; the `s_axil_*` AXI4-Lite slave (same set as `kestrel_mem_loader`); the core side `imem_addr_next` in, `imem_rdata` out, `dmem_req`/`dmem_addr`/`dmem_wstrb`/`dmem_wdata` in, `dmem_rdata` out, `mem_wait` and `core_rst_n` out; the status inputs `halt`, `halt_cause`, `rvfi_valid`, `rvfi_rd_addr`, `rvfi_rd_wdata`; and `o_run`, `o_halted` for LEDs. There are no debug busy taps (the leaves' `busy` outputs are left open).
 
 ## Verification
 

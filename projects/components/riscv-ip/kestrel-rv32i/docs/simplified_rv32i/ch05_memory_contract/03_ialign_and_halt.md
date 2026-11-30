@@ -21,8 +21,15 @@ kestrel's `rv32i_pkg` comments state the ownership directly: causes 1,
 `kestrel_core.sv`:
 
 ```
-misalign_target = (jump | jalr | branch_taken) & (next_pc[1:0] != 2'b00);
+tgt_lo_pc       = pc[1:0] + imm[1:0];
+tgt_lo_jalr     = (rs1_data[1:0] + imm[1:0]) & 2'b10;
+misalign_link   = (jump & (tgt_lo_pc != 2'b00)) | (jalr & (tgt_lo_jalr != 2'b00));
+misalign_branch = branch_taken & (tgt_lo_pc != 2'b00);
+misalign_target = misalign_link | misalign_branch;
 ```
+
+That is `(jump | jalr | branch_taken) & (next_pc[1:0] != 2'b00)`, computed
+from two-bit adds so the test does not wait for the 32-bit target adders
 
 — OR-ed into the halt path as `HALT_IALIGN` (`4'h3`), through the same
 holding register as every other halt: trap beat, writeback suppressed,
@@ -33,7 +40,8 @@ PC frozen, cause on the port.
 JAL and JALR set decode's `rd_wen` — they are link instructions, and a
 taken JAL/JALR that *does* align must write `pc+4`. The misaligned case
 must not. Rather than teaching decode about alignment, the core gates
-both the register write and the RVFI report with `halt` itself:
+the register write with the halts an rd-writing instruction can raise and
+the RVFI report with `halt` itself:
 `rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign`
 (the halts an rd-writing JAL/JALR or load can raise; equal to gating with
 `halt`, without the branch comparator on the path) and

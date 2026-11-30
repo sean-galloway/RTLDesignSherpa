@@ -32,7 +32,7 @@
 | Port | Direction | Width | Description |
 |------|-----------|-------|-------------|
 | `clk` | Input | 1 | System clock; the whole machine retires in one `clk` period |
-| `rst_n` | Input | 1 | Active-low reset (asynchronous assert, synchronous deassert via `ALWAYS_FF_RST`); PC → `RESET_ADDR`, halt/run state cleared; the register file is **not** reset (software initializes every register it reads) |
+| `rst_n` | Input | 1 | Active-low reset, asynchronous assert. It is synchronized inside the core by a 3-flop `reset_sync`, so the core leaves reset on the third rising edge after `rst_n` deasserts. PC → `RESET_ADDR`, halt state cleared, x0 written to zero; the rest of the register file is **not** reset (software initializes every register it reads) |
 | `mem_wait` | Input | 1 | Memory not ready this cycle: every piece of architectural state holds (PC, register write, halt latch, retire counter), `rvfi_valid` is low, and the combinational halt is masked. Tie low for combinational memories; `kestrel_mem_bram` drives it |
 
 : Clock and reset
@@ -51,8 +51,7 @@
 
 | Port | Direction | Width | Description |
 |------|-----------|-------|-------------|
-| `dmem_req` | Output | 1 | A load or store is accessing data memory this cycle |
-| `dmem_we` | Output | 1 | The access is a store (high) or a load (low) |
+| `dmem_req` | Output | 1 | A load or store is accessing data memory this cycle (low in reset and once halted). There is no separate write-enable port: a store is `dmem_req` with `dmem_wstrb != 0` |
 | `dmem_addr` | Output | 32 | Word-aligned byte address: `{alu_y[31:2], 2'b00}` |
 | `dmem_wstrb` | Output | 4 | Per-byte write enables, rotated into position for stores; all-zero for loads and for a misaligned (halting) store |
 | `dmem_wdata` | Output | 32 | Store data rotated into the addressed byte lanes |
@@ -65,7 +64,7 @@
 | Port | Direction | Width | Description |
 |------|-----------|-------|-------------|
 | `halt` | Output | 1 | High on the halting cycle and held high forever after (latched); freezes the PC and stops retirement |
-| `halt_cause` | Output | 4 | Cause encoding for the halt in progress (`4'h1`, `4'h2`, `4'h3`, `4'h4`, `4'h5`, `4'hF`); see the halt table in the machine-state chapter |
+| `halt_cause` | Output | 4 | Cause encoding for the halt (`4'h1`, `4'h2`, `4'h3`, `4'h4`, `4'h5`, `4'hF`; see the machine-state chapter); 0 while `mem_wait` is high. Causes 1, 2, 3 and `F` stay on the port while halted; causes 4 and 5 are present on the detection cycle only (Chapter 4, halt timing) |
 
 : Halt outputs
 
@@ -75,12 +74,12 @@ The RVFI port implements the riscv-formal retire convention (`vendor/riscv-forma
 
 | Port | Direction | Width | Aggregation rule |
 |------|-----------|-------|------------------|
-| `rvfi_valid` | Output | 1 | `rst_n & ~halt_q & ~mem_wait` — high exactly on retiring cycles |
+| `rvfi_valid` | Output | 1 | `w_aresetn & ~halt_q & ~mem_wait` (`w_aresetn` = synchronized `rst_n`) — high exactly on retiring cycles |
 | `rvfi_order` | Output | 64 | Retirement index: 0, 1, 2, ... in program order |
 | `rvfi_pc_rdata` | Output | 32 | PC of the retiring instruction |
 | `rvfi_pc_wdata` | Output | 32 | Architecturally next PC (`next_pc`); on a cause-`0x3` halt this is the misaligned target |
 | `rvfi_insn` | Output | 32 | The instruction word |
-| `rvfi_trap` | Output | 1 | `halt_now`: high on the single halting trap beat |
+| `rvfi_trap` | Output | 1 | `halt_now`: high on the single halting trap beat; meaningful only with `rvfi_valid` (it can stay high after the halt) |
 | `rvfi_rs1_addr` / `rvfi_rs2_addr` | Output | 5 + 5 | Register-file read addresses (`insn[19:15]`, `insn[24:20]`) |
 | `rvfi_rs1_rdata` / `rvfi_rs2_rdata` | Output | 32 + 32 | Register-file read data; x0 reads zero naturally |
 | `rvfi_rd_addr` / `rvfi_rd_wdata` | Output | 5 + 32 | Writeback destination and data; both zero when no register write retires (including all writes to x0 and all halted cycles) |
@@ -94,4 +93,4 @@ The invariants verification checks on every run: `rvfi_order` strictly counts 0,
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

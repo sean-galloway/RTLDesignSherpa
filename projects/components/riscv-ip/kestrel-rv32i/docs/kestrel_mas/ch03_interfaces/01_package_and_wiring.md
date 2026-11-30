@@ -25,48 +25,18 @@
 
 ## rv32i_pkg
 
-`rv32i_pkg` (`common-rv32i/rtl/includes/rv32i_pkg.sv`) is the shared type and encoding source, owned by `riscv-ip/common-rv32i` and shared with gatling. It contains no state and no modules; every kestrel and gatling filelist that needs the ISA vocabulary pulls it in with `-f` through `$RV32I_COMMON_ROOT`, and consumers never name the package path directly.
+`rv32i_pkg` (`common-rv32i/rtl/includes/rv32i_pkg.sv`) is the shared type and encoding source, owned by `riscv-ip/common-rv32i`; its enums and constants are specified in the common-rv32i MAS, [rv32i_pkg](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/01_rv32i_pkg.md). kestrel pulls it in with `-f $RV32I_COMMON_ROOT/rtl/filelists/rv32i_pkg.f` and `kestrel_core` imports it (`import rv32i_pkg::*;`). What kestrel uses from it:
 
-### ALU operation enum (`alu_op_e`, 4 bits)
+| Item | Where kestrel uses it |
+|------|-----------------------|
+| `alu_op_e` | the `alu_op` net between `u_decode` and `u_alu` |
+| `imm_sel_e` | nowhere: decode's `imm_sel` output is left open |
+| `HALT_NONE` `HALT_IALIGN` `HALT_LALIGN` `HALT_SALIGN` | `halt_cause_eff` in `kestrel_core` (causes 0, 3, 4, 5) |
+| `HALT_ECALL` `HALT_EBREAK` `HALT_ILL` | raised inside `u_decode` (causes 1, 2, `F`); they reach the core on `dec_halt_cause` |
 
-| Enumerator | Operation |
-|------------|-----------|
-| `ADD` `SUB` | add / subtract |
-| `AND` `OR` `XOR` | bitwise |
-| `SLL` `SRL` `SRA` | shifts (shamt = `b[4:0]`) |
-| `SLT` `SLTU` | set-less-than, signed / unsigned |
+: rv32i_pkg items kestrel uses
 
-: `alu_op_e` enumerators
-
-### Immediate-format enum (`imm_sel_e`, 3 bits)
-
-Decode still produces `imm_sel`; since 2026-10-20 `rv32i_imm_gen` selects the format from the opcode itself and the core leaves decode's `imm_sel` unconnected (rv32i_imm_gen chapter).
-
-| Enumerator | Format | Assembly |
-|------------|--------|----------|
-| `I` | I-type | `{{20{insn[31]}}, insn[31:20]}` |
-| `S` | S-type | `{{20{insn[31]}}, insn[31:25], insn[11:7]}` |
-| `B` | B-type | `{{20{insn[31]}}, insn[7], insn[30:25], insn[11:8], 1'b0}` |
-| `U` | U-type | `{insn[31:12], 12'b0}` |
-| `J` | J-type | `{{12{insn[31]}}, insn[19:12], insn[20], insn[30:21], 1'b0}` |
-
-: `imm_sel_e` enumerators
-
-### Halt-cause encodings (`localparam logic [3:0]`)
-
-| Name | Value | Raised in | Meaning |
-|------|-------|-----------|---------|
-| `HALT_NONE` | `4'h0` | — | running |
-| `HALT_ECALL` | `4'h1` | `rv32i_decode` | ECALL |
-| `HALT_EBREAK` | `4'h2` | `rv32i_decode` | EBREAK |
-| `HALT_IALIGN` | `4'h3` | `kestrel_core` | taken control transfer to a non-4-aligned target |
-| `HALT_LALIGN` | `4'h4` | `kestrel_core` | load address not naturally aligned |
-| `HALT_SALIGN` | `4'h5` | `kestrel_core` | store address not naturally aligned |
-| `HALT_ILL` | `4'hF` | `rv32i_decode` | illegal encoding (default row) |
-
-: `HALT_*` encodings — the single source of truth shared by decode and core
-
-The package comment records the ownership split: causes 1, 2, and `F` belong to decode; cause 3 belongs to the core because the condition needs the resolved next PC and branch decision that decode cannot see.
+The halt-cause ownership split: causes 1, 2 and `F` belong to decode; causes 3-5 belong to the core, because they need the resolved next PC and branch decision, or the access address, that decode cannot see.
 
 ## Top-Level Wiring (kestrel_core)
 
@@ -75,23 +45,24 @@ The instance map every maintainer should be able to redraw from memory:
 | Net(s) | Driver → Load | Notes |
 |--------|---------------|-------|
 | `insn = imem_rdata` | fetch → decode, imm_gen, regfile addrs, RVFI | `opcode = insn[6:0]`, `funct3 = insn[14:12]` |
-| Control bundle (13) | `u_decode` → muxes, regfile, L/S datapath | keyed on `{opcode, funct3, funct7}` |
-| `imm` | `u_imm_gen` → `alu_src_b` mux, writeback (LUI) | |
+| Control bundle (11 of 16 outputs connected) | `u_decode` → muxes, regfile, L/S datapath, halt | keyed on `{opcode, funct3, funct7}`; `imm_sel`, `dmem_size`, `m_op`, `csr_op`, `mret` open (rv32i_decode section) |
+| `imm` | `u_imm_gen` → `alu_src_b` mux, writeback (LUI), next-PC adders, two-bit offset adds | |
 | `rs1_data` / `rs2_data` | `u_regfile` → source muxes, comparator, store-data rotators | read addrs from `insn[19:15]` / `insn[24:20]` |
-| `alu_y` | `u_alu` → dmem address, writeback mux | ALU flags unconnected (ruling, rv32i_alu chapter) |
-| `cmp_eq/cmp_lt/cmp_ltu` → `branch_cond` → `branch_taken` | core comparator → next-PC mux | funct3 selects the condition |
-| `next_pc` | next-PC mux → PC register, `rvfi_pc_wdata` | 4-row priority mux |
-| `rd_wdata` / `rd_wen_eff` | writeback mux + gates → `u_regfile` | x0 kept zero by writes: reset writes zero to entry 0, and an x0 write takes the mux's zero row |
+| `alu_y` | `u_alu` → dmem address, writeback mux | ALU flags unconnected (ruling, rv32i_alu section); not a next-PC source |
+| `cmp_eq`, `cmp_lt` → `branch_cond` → `branch_taken` | core comparator → next-PC mux, `misalign_branch` | one 33-bit signed compare, operands zero- or sign-extended by `funct3[1]`; funct3 selects the condition |
+| `next_pc` | next-PC mux → `pc_d` → PC register and `imem_addr_next`; `rvfi_pc_wdata` | JAL/JALR, taken branch, pc+4, with its own adders |
+| `w_aresetn` | `u_reset_sync` → every flop and reset gate in the core | `rst_n` synchronized, N = 3 |
+| `rd_wdata` / `rf_wen` / `rf_waddr` | writeback mux + gates → `u_regfile` | `rf_wen` is `rd_wen_eff` or reset, `rf_waddr = w_aresetn ? insn[11:7] : 0`; x0 kept zero by writes: reset writes zero to entry 0, and an x0 write takes the mux's zero row |
 | L/S nets (`ls_*`, `dmem_*`) | core rotators → dmem pins | offset from `rs1_data[1:0] + imm[1:0]`; `ls_misalign` joins the halt causes |
-| Halt nets (`halt_*`, `misalign_target`, `ls_misalign`) | core → halt ports, `halt_q` | `halt_cause_eff = dec_halt_cause \| (misalign_target ? HALT_IALIGN : 0) \| (ls_misalign ? (dmem_we ? HALT_SALIGN : HALT_LALIGN) : 0)` |
+| Halt nets (`halt_*`, `misalign_target`, `ls_misalign`) | core → halt ports, `halt_q` | `halt_cause_eff` is the OR of `dec_halt_cause`, `HALT_IALIGN` when `misalign_target`, and `HALT_SALIGN`/`HALT_LALIGN` (by `dmem_we`) when `ls_misalign` (Ch. 4.3) |
 | RVFI bundle (17) | core aggregation assigns → top ports | rules in Chapter 4 |
 
 : kestrel_core internal wiring map
 
 ## Reset Discipline
 
-All sequential logic uses the shared `reset_defs.svh` macros (`ALWAYS_FF_RST`, `RST_ASSERTED`): asynchronous assert, synchronous deassert, active-low `rst_n`. The register file has no reset (it is plain storage, mapped to distributed RAM; software initializes it); the PC clears to `RESET_ADDR`; `halt_q` and `retire_count` clear to zero. The loader applies the same macros with `aresetn`, and its `core_rst_n` output is the core's actual reset in loader integrations.
+All sequential logic uses the shared `reset_defs.svh` macros (`ALWAYS_FF_RST`, `RST_ASSERTED`) on the internal reset `w_aresetn`, which `u_reset_sync` (`reset_sync`, N = 3, `ASYNC_ASSERT = 1`) derives from the port `rst_n`: asynchronous assert, deassert synchronized over three flops. The register file has no reset (it is plain storage, mapped to distributed RAM; software initializes it); the PC clears to `RESET_ADDR`; `halt_q` and `retire_count` clear to zero. The loader applies the same macros with `aresetn`, and its `core_rst_n` output is the core's actual reset in loader integrations.
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

@@ -15,7 +15,7 @@ rules below to be exact.
 
 | Signal | Width | kestrel semantics |
 | --- | --- | --- |
-| `rvfi_valid` | 1 | High exactly on cycles a beat retires: `rst_n & ~halt_q & ~mem_wait` |
+| `rvfi_valid` | 1 | High exactly on cycles a beat retires: `w_aresetn & ~halt_q & ~mem_wait` |
 | `rvfi_order` | 64 | `retire_count`; 0, 1, 2, ... over retired beats |
 | `rvfi_pc_rdata` | 32 | The retiring instruction's PC |
 | `rvfi_pc_wdata` | 32 | `next_pc` — the architecturally next PC (the misaligned target on a cause-3 halt) |
@@ -39,8 +39,8 @@ stream:
    a beat writing x0 reports `rd_addr = 0` with `rd_wdata = 0`. This is
    not merely tidiness: riscv-formal requires `rd_wdata == 0` whenever
    `rd_addr == 0`, and the early core failed exactly there until the rule
-   was pinned. The register file independently discards the x0
-   write architecturally.
+   was pinned. Architecturally the x0 write stores zero (the
+   writeback mux's zero row), so x0 keeps reading zero.
 2. **A wait cycle is silent.** While a block-RAM memory holds the core
    with `mem_wait` (a load's first cycle), `rvfi_valid` is low: the
    instruction reports one beat, on the cycle it completes.

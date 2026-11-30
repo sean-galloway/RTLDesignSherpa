@@ -16,8 +16,9 @@ RV32I defines thirty-two 32-bit registers, x0 through x31 (spec
 Volume I, section 2.1.1). This book uses the ABI names where they aid
 recognition — x1 is `ra` (return address), x2 is `sp`, x3 is `gp`, x10
 and x11 are `a0`/`a1` — and the bare numbers elsewhere. One register is
-special: x0 always reads as zero, and writes to it are discarded. kestrel
-enforces both properties in the register file itself.
+special: x0 always reads as zero, and writes to it have no effect. kestrel
+keeps both properties in the core, not the register file: it writes zero
+to entry 0 during reset and on every instruction that targets x0.
 
 ## Halt versus trap
 

@@ -30,7 +30,8 @@ visible immediately. Once latched:
 - The PC freezes (`pc <= (halt || mem_wait) ? pc : next_pc`).
 - Writeback is suppressed (`rd_wen_eff` on the held halt and the halts an
   rd-writing instruction can raise, `rd_wb` on `halt`).
-- Retirement stops: `rvfi_valid = rst_n & ~halt_q & ~mem_wait`, and
+- Retirement stops: `rvfi_valid = w_aresetn & ~halt_q & ~mem_wait`
+  (`w_aresetn` is the synchronized internal reset), and
   since `halt_q` latches on the halting cycle, the halting instruction
   itself is the last beat — a trap beat with `rvfi_trap = halt_now`.
 - The testbench watches halt-hold: after the trap beat, four more
@@ -39,7 +40,11 @@ visible immediately. Once latched:
 
 A holding register rather than a pulse matters for verification: an
 external observer sampling any time after the halt sees a stable,
-unambiguous stopped state with the cause still on the port.
+unambiguous stopped state. The cause stays on the port for causes 1, 2,
+3 and `F`; for the misaligned-access causes 4 and 5 it is on the port only
+during the halting cycle, because the access is no longer requested once
+the halt is held (the block-RAM memory system latches it in its STATUS
+register).
 
 ## No retry bit, no merge register
 
@@ -62,7 +67,7 @@ cycles.
 
 ## What this buys
 
-Three flops with one-line next-state equations are reviewable in minutes
+Three state elements with one-line next-state equations are reviewable in minutes
 and provable in bounded model checking with shallow depths (Chapter 6's
 formal checks run at depth 6 and cover reset plus memory wait states with
 headroom). The discipline the suite's style brief imposes —

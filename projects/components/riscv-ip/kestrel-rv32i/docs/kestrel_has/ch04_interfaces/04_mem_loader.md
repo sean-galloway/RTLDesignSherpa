@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-# kestrel_mem_loader and the AXIL Programming Interface
+# kestrel_mem_loader, kestrel_mem_bram and the AXIL Programming Interface
 
 ## Purpose
 
@@ -96,7 +96,7 @@ Address-map properties an integrator must know:
 - **Unified array select.** Every port — AXIL and both core ports — selects imem vs dmem by address bit 16, so the core's fetch port can read the dmem array and its data port can reach either array. A flat image (code, `.tohost`, and `.data` interleaved by address, as the riscv-tests p-environment links it) behaves like the unified memory of the simulation testbench.
 - **Word indexing.** A word image streams at byte addresses `4*k` for word *k* (the delivery testbench computes `byte_addr = word_index << 2`). Core fetch and data addresses are always word-aligned, so the core-visible window of each array is 4096 words (16 KB), indexed by `addr[13:2]`; the loader's arrays are 16384 words (64 KB) each, so AXIL traffic can additionally address the unaligned sub-word slots (`addr[1:0] != 0`) that the core never generates.
 - **Aliasing.** Because the index is `addr[13:0]`, byte-address bits [15:14] are not decoded: the 64 KB byte-address window of each region aliases onto the array every `0x4000` bytes. Images must fit the 16 KB core-visible window per region (see Known Limitations, Chapter 6).
-- **Address windowing.** The core presents full 32-bit addresses; only bits [16:14] region/array bits and [13:0] index bits are decoded. The core's `RESET_ADDR` must be chosen so its used range lands in the window (the loader testbench boots battery images linked at `0x8000_0000` with `RESET_ADDR = 0x8000_0000`, whose low 18 bits fall in the imem region).
+- **Address windowing.** The core presents full 32-bit addresses; only bit 16 (array select) and bits [13:0] (index) are decoded on the core ports, and bit 17 (CTRL) only on AXIL. The core's `RESET_ADDR` must be chosen so its used range lands in the window (the loader testbench boots battery images linked at `0x8000_0000` with `RESET_ADDR = 0x8000_0000`, whose low 18 bits fall in the imem region).
 - **Per-byte strobes.** Loader writes merge `fub_wdata` per `fub_wstrb` byte; core stores merge `dmem_wdata` per `dmem_wstrb` byte — the same rotated-strobe contract as the simulation memory.
 
 ## CTRL Register and Run Control
@@ -107,7 +107,7 @@ Address-map properties an integrator must know:
 
 : CTRL register (AXIL offset `0x0002_0000`)
 
-`core_rst_n` is literally `run_q` inverted in role: it *is* the run bit. A CTRL write takes effect on the write commit cycle (W-channel fire); the core starts fetching `RESET_ADDR` the very cycle the run write commits.
+`core_rst_n` is literally `run_q` inverted in role: it *is* the run bit. A CTRL write takes effect on the edge its W beat fires. The core has held `imem_addr = RESET_ADDR` throughout load mode; its internal `reset_sync` releases three edges after `core_rst_n` rises, and the instruction at `RESET_ADDR` executes and retires in the cycle after that.
 
 ## Mutual Exclusion (Load Mode vs Run Mode)
 
@@ -124,10 +124,27 @@ Address-map properties an integrator must know:
 1. Assert `aresetn` low, then release it. The loader powers into load mode: `CTRL` reads 0, `core_rst_n` is low, the core is held.
 2. Stream the program image over AXIL writes: instruction words to the imem region (byte offsets from `0x00000`), data (including `.tohost`/`.data`) to the addresses the image expects — with the unified map, data linked above `0x10000` lands in the dmem region automatically. Writes may be full-word or per-byte (`wstrb`).
 3. (Optional but recommended) Read back critical words over the AXIL read port; reads work in both modes and see loader and core writes.
-4. Write `CTRL.run = 1` (AXIL write of `0x0000_0001` to `0x0002_0000`). The core leaves reset immediately and fetches `RESET_ADDR` on the commit cycle — have any trace sampler armed *before* this write.
+4. Write `CTRL.run = 1` (AXIL write of `0x0000_0001` to `0x0002_0000`). `core_rst_n` rises on the commit edge and the core's own synchronizer releases it three edges later; the first RVFI beat (`RESET_ADDR`) follows — have any trace sampler armed *before* this write.
 5. Observe execution: the core runs to its ECALL halt (`halt` rises with cause `0x1`, `gp == 1` on a successful riscv-tests-style program). Memory the core stores is readable back through the AXIL port in run mode (scenario ML-06).
-6. To load a new image, reset the loader (`aresetn`): `run` clears, load mode re-enters.
+6. To load a new image, reset the loader (`aresetn`): `run` clears, load mode re-enters. (`kestrel_mem_bram` instead returns to load mode on a `CTRL.run = 0` write, below.)
+
+## kestrel_mem_bram: the Block-RAM Memory System
+
+`kestrel_mem_bram` (`rtl/fub/kestrel_mem_bram.sv`) presents the same AXIL ports, the same `addr[17]` register select and the same CTRL `run` bit, so a host written for the loader drives it. It differs where the table below shows:
+
+| | `kestrel_mem_loader` | `kestrel_mem_bram` |
+|---|---|---|
+| Storage | imem + dmem, 16384 words each, distributed RAM | one unified array, `MEM_WORDS` = 4096 words (16 KB), block RAM; word index `addr[13:2]`, aliasing above the array |
+| Core ports | `imem_addr` in, combinational reads | `imem_addr_next` in (fetch one clock early), registered reads; `mem_wait` out, which the core's `mem_wait` input takes |
+| Memory writes in run mode | dropped, B OKAY | dropped, B OKAY |
+| Run control | `run` sticky until `aresetn` | `run` writable both ways: 0 holds the core in reset again (load mode); 0 to 1 clears the status registers |
+| Status | CTRL reads `{31'b0, run}` | registers at `addr[17] = 1`, `addr[4:2]`: 0 CTRL/STATUS (R `{cause[7:4], halted[1], run[0]}`), 1 CYCLES, 2 INSTRET, 3 GP (last write to x3), 4 BUILD_ID `0x4B42524D` |
+| Extra ports | `o_dbg_busy_wr`, `o_dbg_busy_rd` | status inputs `halt`, `halt_cause`, `rvfi_valid`, `rvfi_rd_addr`, `rvfi_rd_wdata` from the core; `o_run`, `o_halted` |
+
+: The two memory systems at the integration boundary
+
+AXIL reads take two registered stages and are refused while the core's load/store or a loader write owns the array's second port. The status cause is latched on the halting cycle, so it is valid for causes 4 and 5 too. The microarchitecture, including a known defect when the instruction at `RESET_ADDR` is itself a load, is in the MAS (`kestrel_mem_bram` chapter).
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

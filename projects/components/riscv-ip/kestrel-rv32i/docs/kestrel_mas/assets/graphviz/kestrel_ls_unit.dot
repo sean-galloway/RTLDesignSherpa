@@ -27,7 +27,7 @@ digraph kestrel_ls_unit {
 
     ldx   [label="Load Rotate / Extend (combinational)\ndmem_rdata >> 8*offset, then\nLB / LH sign, LBU / LHU zero, LW raw\n-> ls_load_data, to the writeback mux", group=X, style="filled", fillcolor="white"];
 
-    bar   [label="Data Memory Port (combinational-read memory, or kestrel_mem_bram with mem_wait)\ndmem_req, dmem_we, dmem_addr, dmem_wstrb, dmem_wdata -> dmem_rdata",
+    bar   [label="Data Memory Port (combinational-read memory, or kestrel_mem_bram with mem_wait)\ndmem_req, dmem_addr, dmem_wstrb (zero for a load), dmem_wdata -> dmem_rdata",
            width=9.0, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2];
 
     inp   -> alu   [xlabel="rs1_data, imm"];

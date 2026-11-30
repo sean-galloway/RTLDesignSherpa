@@ -58,11 +58,12 @@ An honest sketch, from the RTL rather than synthesis:
 
 | Resource | Content |
 |----------|---------|
-| State (core, outside the register file) | Three state elements: `pc` (32b), `retire_count` (64b), `halt_q` (1b) — the entire sequential content besides the register file |
+| State (core, outside the register file) | Three state elements: `pc` (32b), `retire_count` (64b), `halt_q` (1b), plus the three-flop boundary `reset_sync` — the entire sequential content besides the register file |
 | Register file | 32 x 32 bits, 2 combinational read ports, 1 synchronous write port; distributed RAM, since it has no reset; x0 is entry 0, kept zero by the core writing zero to it in reset and on every x0 write, so the read ports need no zero-select |
 | Decode | One `unique casez` truth table keyed on `{opcode, funct3, funct7}` — no FSM, no microcode, no control ROM |
 | Datapath | ALU (10 ops), immediate generator, source muxes, writeback mux, next-PC mux, dedicated branch comparator, byte-lane rotators |
 | Loader addition | Two 16K-word distributed-RAM arrays (2 x 64 KB), AXIL leaf slaves with skid buffers, one run bit and two write-side holding registers |
+| Block-RAM system addition | One 4K-word block-RAM array (16 KB, true dual port), AXIL leaf slaves, write and two-stage read holding registers, a load-phase bit, run/status registers (CYCLES, INSTRET, GP, cause) |
 
 : Resource sketch (no committed synthesis numbers at v0.1)
 
@@ -74,4 +75,4 @@ One instruction per clock at frequency f. The suite's rung 2 (merlin, a five-sta
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

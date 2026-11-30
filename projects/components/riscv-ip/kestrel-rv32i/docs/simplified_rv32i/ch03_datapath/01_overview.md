@@ -2,7 +2,9 @@
 
 ## The machine in one picture
 
-kestrel is six SystemVerilog modules and one package. Fetch is a wire:
+kestrel's core is five SystemVerilog modules and one package (two more
+modules, `kestrel_mem_loader` and `kestrel_mem_bram`, are optional board
+memory systems around it). Fetch is a wire:
 `imem_addr` is driven directly by the PC register and `imem_rdata` is
 the instruction. Everything else — decode, immediate generation,
 register read, execute, memory access, writeback, next-PC selection,
@@ -22,13 +24,20 @@ the source.
 | Module | Role | State |
 | --- | --- | --- |
 | `rv32i_pkg` | Shared enums (`alu_op_e`, `imm_sel_e`) and the halt-cause encodings | none |
-| `kestrel_regfile` | 32 x 32-bit registers, two combinational read ports, one synchronous write, x0 tied to zero | 32 words |
+| `kestrel_regfile` | 32 x 32-bit registers, two combinational read ports, one synchronous write; no x0 logic (the core writes zero to entry 0) | 32 words |
 | `rv32i_imm_gen` | Builds the 32-bit immediate for the five formats | none |
 | `rv32i_alu` | Ten operations: ADD SUB AND OR XOR SLL SRL SRA SLT SLTU | none |
-| `rv32i_decode` | Combinational truth table from `{opcode, funct3, funct7}` to a thirteen-field control bundle | none |
-| `kestrel_core` | Wires the leaves together: source muxes, branch comparator, next-PC mux, writeback mux, load/store rotation, halt, RVFI | 5 flops + counters |
+| `rv32i_decode` | Combinational truth table from `{opcode, funct3, funct7}` to a control bundle (sixteen outputs, eleven used by kestrel) | none |
+| `kestrel_core` | Wires the leaves together: reset synchronizer, source muxes, branch comparator, next-PC mux, writeback mux, load/store rotation, halt, RVFI | `pc`, `halt_q`, `retire_count`, 3 reset-sync flops |
 
-: kestrel's six modules
+: The package and kestrel's five core modules
+
+The package, decode, immediate generator and ALU live in `riscv-ip/common-rv32i`, shared with the
+other falcon-suite cores; their reference specification is the
+common-rv32i MAS ([rv32i_pkg](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/01_rv32i_pkg.md),
+[rv32i_decode](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/02_rv32i_decode.md),
+[rv32i_imm_gen](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/03_rv32i_imm_gen.md),
+[rv32i_alu](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/04_rv32i_alu.md)).
 
 ## The state inventory
 
@@ -42,7 +51,8 @@ Everything kestrel remembers, outside the register file:
 
 : The complete kestrel state inventory, register file aside
 
-That is the whole machine. Three flops plus a 32-word register file is
+That is the whole machine. Three state elements (plus the three-flop reset synchronizer that turns the
+`rst_n` port into the core's internal reset) and a 32-word register file are
 the entire sequential content of a core that passes the rv32ui battery
 and the riscv-formal ISA proofs — the single-cycle discipline buys its
 simplicity honestly, and this table is the receipt. There is no FSM

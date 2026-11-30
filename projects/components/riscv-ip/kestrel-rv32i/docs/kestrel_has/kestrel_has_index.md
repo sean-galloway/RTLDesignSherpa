@@ -55,7 +55,7 @@
 - [kestrel_core Port Specification](ch04_interfaces/01_core_port_spec.md)
 - [Memory Contract](ch04_interfaces/02_memory_contract.md)
 - [Halt and Trap Behavior](ch04_interfaces/03_halt_and_trap_behavior.md)
-- [kestrel_mem_loader and AXIL Programming Interface](ch04_interfaces/04_mem_loader.md)
+- [kestrel_mem_loader, kestrel_mem_bram and the AXIL Programming Interface](ch04_interfaces/04_mem_loader.md)
 
 ### Chapter 5: Performance
 
@@ -69,11 +69,14 @@
 
 ## Related Documentation
 
-- **[KESTREL MAS](../kestrel_mas/kestrel_mas_index.md)** - Micro-Architecture Specification (block-level implementation)
-- **[Simplified RV32I: kestrel](../simplified_rv32i/simplified_rv32i_index.md)** - Tutorial-study book this core is documented by
-- **[RISC-V Falcon Suite README](../../../README.md)** - Suite overview and rung ladder
-- **[RISC-V Unprivileged ISA](../../../references/riscv-spec.pdf)** - ISA authority (cited by chapter)
-- **[Testplans](../../dv/testplans/README.md)** - V&V cross-reference (six plans)
+Paths are relative to this index. They are written as paths, not links, because the build expands every linked Markdown file into the book.
+
+- **KESTREL MAS** (`../kestrel_mas/kestrel_mas_index.md`) - Micro-Architecture Specification (block-level implementation)
+- **Simplified RV32I: kestrel** (`../simplified_rv32i/simplified_rv32i_index.md`) - Tutorial-study book this core is documented by
+- **RISC-V Falcon Suite README** (`../../../README.md`) - Suite overview and rung ladder
+- **RISC-V Unprivileged ISA** (`../../../references/riscv-spec.pdf`) - ISA authority (cited by chapter)
+- **Testplans** (`../../dv/testplans/README.md`) - V&V cross-reference (three kestrel plans; the shared-block plans are in common-rv32i)
+- **common-rv32i MAS** (`../../../common-rv32i/docs/common_rv32i_mas/`) - specification of the shared `rv32i_pkg`, `rv32i_decode`, `rv32i_imm_gen`, `rv32i_alu`
 
 ---
 

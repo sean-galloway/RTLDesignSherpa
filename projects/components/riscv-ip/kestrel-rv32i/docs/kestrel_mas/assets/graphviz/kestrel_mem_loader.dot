@@ -17,7 +17,7 @@ digraph kestrel_mem_loader {
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
     label="kestrel_mem_loader - AXI4-Lite loader and unified imem / dmem (on aclk)";
 
-    host  [label="Host AXI4-Lite Port (s_axil_*)\naddr[17] = CTRL, addr[16] = dmem,\naddr[15:2] = word index", fillcolor="white", group=H, style="rounded,filled", fillcolor="#E2EFDA"];
+    host  [label="Host AXI4-Lite Port (s_axil_*)\naddr[17] = CTRL, addr[16] = dmem,\naddr[13:0] = word index (aliases\nevery 0x4000; core addresses are word-aligned)", fillcolor="white", group=H, style="rounded,filled", fillcolor="#E2EFDA"];
     core  [label="Core Memory Ports (to kestrel_core)\nimem_addr -> imem_rdata\ndmem_req, addr, wstrb, wdata -> dmem_rdata\ncore_rst_n", fillcolor="white", group=K, style="rounded,filled", fillcolor="#E2EFDA"];
 
     skwr  [label="Write Leaf\naxil4_slave_wr\nAW / W / B skids (2 / 2 / 2)", group=H, peripheries=2, style="filled", fillcolor="#D6E4F0"];

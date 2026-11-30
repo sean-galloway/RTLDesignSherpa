@@ -33,7 +33,7 @@
     },
     {
       "name": "halt_now",
-      "wave": "010.."
+      "wave": "01..."
     },
     {
       "name": "halt_q",
@@ -60,7 +60,7 @@
     },
     {
       "name": "rvfi_trap",
-      "wave": "010.."
+      "wave": "01..."
     },
     {
       "name": "rvfi_rd_addr",

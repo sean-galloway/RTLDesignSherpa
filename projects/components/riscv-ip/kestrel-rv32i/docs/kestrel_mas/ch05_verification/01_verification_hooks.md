@@ -52,14 +52,14 @@ kestrel was built RVFI-first, and the verification architecture hangs three obse
 | Golden interpreter lockstep | `rv32i_interpreter.py` emits the same RVFI beat format as the core; the cocotb harness diffs full-field, zero tolerance | Every golden-trace test, plus the constrained-random fuzz (5 gate / 25 func / 200 full streams) |
 | Spike lockstep | `spike --isa=RV32I -l` commit stream walked 1:1 against the core's (pc, insn) beats; exception records verified per beat; exit code confirms tohost==1 | Battery and fuzz at func level, using the pinned spike 1.1.0, which traps misaligned accesses as kestrel halts on them; `ma_data` ends on the matching `trap_load_address_misaligned` (an expected halt) |
 | rv32ui battery | 42 self-checking riscv-tests programs run to the ECALL halt; verdict = x3's last writeback (`ma_data`: the cause-4 halt) | 3/3 gate, 42/42 func and full |
-| riscv-formal | 42 bounded-model-checking proofs (37 instruction models + reg/pc_fwd/pc_bwd/liveness/unique) against the RVFI port, depth 6, z3/smtbmc, `RISCV_FORMAL_ALIGNED_MEM` (misaligned accesses must trap) | Every RTL change; the gate that caught the misaligned-jump bug 42 directed tests missed |
+| riscv-formal | 42 bounded-model-checking proofs (37 instruction models + reg/pc_fwd/pc_bwd/liveness/unique) against the RVFI port, depth 6 (liveness/unique to 30), solver bitwuzla (`checks.cfg`, since 2026-10-20), `mem_wait` free with at most two consecutive waits, `RISCV_FORMAL_ALIGNED_MEM` (misaligned accesses must trap) | Every RTL change; the gate that caught the misaligned-jump bug 42 directed tests missed |
 
 : Verification consumer stack
 
 ## Cross-Reference to the Testplan Set
 
-The six plans in `dv/testplans/` are the V&V cross-reference for both this MAS and the HAS: `kestrel_core_testplan.yaml` (19 scenarios — ISA classes, branches, loads/stores incl. the misaligned-access halts, system layer, battery, lockstep, fuzz, coverage closure at 94.9% line), `kestrel_mem_loader_testplan.yaml` (ML-01..ML-09), and per-FUB plans (`rv32i_alu`, `rv32i_decode`, `rv32i_imm_gen`, `kestrel_regfile`) whose directed rows pin each block's unit behavior against the chapters of this document. Coverage closure is measured across all cells (Verilator line coverage through the central cov_utils hook); regenerate with the commands recorded in each plan.
+The V&V cross-reference for this MAS and the HAS is six testplans. Three are in `dv/testplans/`: `kestrel_core_testplan.yaml` (19 scenarios — ISA classes, branches, loads/stores incl. the misaligned-access halts, system layer, battery, lockstep, fuzz, coverage closure at 96.9% line, measured 2026-10-20), `kestrel_mem_loader_testplan.yaml` (ML-01..ML-09) and `kestrel_regfile_testplan.yaml`. The other three (`rv32i_alu`, `rv32i_decode`, `rv32i_imm_gen`) moved with their blocks to `common-rv32i/dv/testplans/`. `kestrel_mem_bram` has no testplan file; it is exercised by `test_kestrel_mem_bram.py` (Ch. 2.7). Coverage closure is measured across all cells (Verilator line coverage through the central cov_utils hook); regenerate with the commands recorded in each plan.
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

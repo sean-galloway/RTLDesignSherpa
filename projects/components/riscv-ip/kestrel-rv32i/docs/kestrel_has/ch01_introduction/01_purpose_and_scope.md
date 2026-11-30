@@ -29,7 +29,7 @@ This Hardware Architecture Specification is the integration contract for the kes
 
 1. **System architecture** - what the core is, what surrounds it, and how the pieces connect
 2. **ISA scope** - exactly which instructions and instruction classes the core implements, and how it treats the classes it does not
-3. **External interfaces** - complete port specifications for `kestrel_core` and the optional `kestrel_mem_loader`, including the AXIL programming interface
+3. **External interfaces** - complete port specifications for `kestrel_core` and the optional memory systems `kestrel_mem_loader` and `kestrel_mem_bram`, including the AXIL programming interface
 4. **Boundary behavior** - the memory contract, the halt contract, and the retirement-report (RVFI) contract
 5. **Performance characteristics** - cycles per instruction and what limits the clock
 6. **Integration requirements** - embedding recipes, filelists, verification hooks, and known limitations
@@ -57,7 +57,7 @@ Each falcon-suite rung teaches exactly one layer of computer-architecture machin
 - Naturally aligned loads and stores in one cycle; a misaligned access halts (causes `0x4`/`0x5`)
 - The halt contract: six halt causes, trap-beat retirement, post-halt hold
 - The RVFI retirement-report channel
-- The optional `kestrel_mem_loader` board glue: AXIL slave, on-chip memories, load-then-run control
+- The optional board memory systems: `kestrel_mem_loader` (distributed RAM, combinational reads) and `kestrel_mem_bram` (block RAM, registered reads, run/status registers), each an AXIL slave with load-then-run control
 
 ### Explicit Non-Goals
 
@@ -103,4 +103,4 @@ The suite's rung 3 (peregrine) is where real trap handling, a machine-mode CSR f
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

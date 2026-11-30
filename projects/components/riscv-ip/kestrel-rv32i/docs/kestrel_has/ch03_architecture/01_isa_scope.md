@@ -47,7 +47,7 @@ kestrel implements the complete RV32I base integer instruction set — all 37 in
 
 ## Reserved Encodings and HINTs
 
-Every encoding not claimed by a decode row halts as an illegal instruction (cause `0xF`): branch funct3 2-3, load/store funct3 3 and 6-7, MISC-MEM funct3 2-7, SYSTEM funct3 100, SYSTEM imm12 outside ECALL/EBREAK/MRET, and shift funct7 mismatches (unpriv §§2.1.4, 2.1.6 reserve these). HINT encodings — base instructions with rd = x0 (unpriv §2.1.9) — execute as their base instruction; the x0 write is discarded, so the architectural effect is the NOP the spec recommends.
+Every encoding not claimed by a decode row halts as an illegal instruction (cause `0xF`): branch funct3 2-3, load/store funct3 3 and 6-7, MISC-MEM funct3 2-7, SYSTEM funct3 100, SYSTEM imm12 outside ECALL/EBREAK/MRET, and shift funct7 mismatches (unpriv §§2.1.4, 2.1.6 reserve these). HINT encodings — base instructions with rd = x0 (unpriv §2.1.9) — execute as their base instruction; the x0 write stores zero, so the architectural effect is the NOP the spec recommends.
 
 ## Misaligned Data Accesses
 
@@ -57,4 +57,4 @@ Instruction-side misalignment is not permitted this latitude: with IALIGN=32, a 
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

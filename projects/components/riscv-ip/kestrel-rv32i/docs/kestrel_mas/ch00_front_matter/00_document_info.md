@@ -59,6 +59,8 @@ The external contract — ports as an integrator wires them, memory and halt beh
 | [REF-3] | riscv-formal `rvfi.md` (`vendor/riscv-formal/docs/rvfi.md`) | RVFI retire-channel field semantics |
 | [REF-4] | KESTREL testplans (`dv/testplans/*.yaml`) | V&V scenarios and coverage cross-reference |
 | [REF-5] | falcon-suite RTL style brief | Datapath-as-truth-tables / FSMs-only-where-unavoidable discipline |
+| [REF-6] | common-rv32i MAS (`common-rv32i/docs/common_rv32i_mas/`) | Specification of the shared `rv32i_pkg`, `rv32i_decode`, `rv32i_imm_gen` and `rv32i_alu` |
+| [REF-7] | kestrel signal contracts (`docs/kestrel_signal_contracts.xlsx`, `docs/gen_kestrel_contracts_kmaps.py`) | Interface contracts and decision tables computed from the cited RTL |
 
 : Reference Documents
 
@@ -69,7 +71,7 @@ The external contract — ports as an integrator wires them, memory and halt beh
 | Term | Definition |
 |------|------------|
 | Beat | One retired instruction on the RVFI port |
-| Control bundle | The thirteen-field decode output steering the datapath each cycle |
+| Control bundle | The `rv32i_decode` outputs steering the datapath each cycle (sixteen ports; kestrel connects eleven) |
 | FUB | Functional Unit Block - leaf RTL module |
 | Halt holding register | `halt_q` — one bit that latches any halt cause and holds it |
 | Rotator | The byte-lane shift network implementing rotated strobes/data for L/S |
@@ -89,4 +91,4 @@ The external contract — ports as an integrator wires them, memory and halt beh
 
 ---
 
-**Last Updated:** 2026-10-23
+**Last Updated:** 2026-11-29

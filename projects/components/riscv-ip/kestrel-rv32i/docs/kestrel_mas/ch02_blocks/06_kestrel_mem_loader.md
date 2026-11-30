@@ -27,7 +27,7 @@
 
 `kestrel_mem_loader` is the optional board glue (HAS Ch. 4 specifies its external contract; this section covers how it is built). It contains: two 16384-word distributed-RAM arrays (`imem`, `dmem`), a CTRL/run register, and the write-port merge logic — wrapped in the repo's skid-buffered AXIL leaf slaves, composed exactly as `rtl/amba/shared/sdpram_slave_axil_axil.sv` composes them. Mutual exclusion between loader and core is by protocol; there is no contention arbiter and no FSM in the datapath.
 
-### Figure 2.3: Loader composition
+### Figure 2.1: Loader composition
 
 ![kestrel_mem_loader internal composition](../assets/graphviz/kestrel_mem_loader.png)
 
@@ -40,7 +40,7 @@
 
 ## CTRL / Run Register and Reset Sequencing
 
-`run_q` is a sticky bit (set by a CTRL write with `wstrb[0] & wdata[0]`, cleared only by reset). `core_rst_n` is literally `run_q`: low in load mode (the core is held, parks its fetch at `RESET_ADDR`, retires nothing), high from the commit cycle of the run write. Power-on default is load mode.
+`run_q` is a sticky bit (set by a CTRL write with `wstrb[0] & wdata[0]`, cleared only by reset). `core_rst_n` is literally `run_q`: low in load mode (the core is held, parks its fetch at `RESET_ADDR`, retires nothing), high from the edge on which the run write's W beat fires. The core's own `reset_sync` then releases its internal reset three edges later, so the first instruction executes on the fourth cycle after the run write commits. Power-on default is load mode.
 
 ## Write Side: Leaf Slave plus Two Holding Bits
 
@@ -81,4 +81,4 @@ Two consequences the maintainer must not "tidy" without a plan-level decision: b
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

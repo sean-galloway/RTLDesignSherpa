@@ -16,15 +16,18 @@ The sections below follow the data in dependency order, not file order.
 `imem_addr = pc` and `insn = imem_rdata` — the instruction memory is
 expected combinationally: address in at the cycle, word out in the same
 cycle (the contract is Chapter 5). Decode is the truth table of Chapter
-4, keyed on `{opcode, funct3, funct7}`, producing the thirteen-field control
-bundle (`alu_op`, `imm_sel`, `alu_src_a_pc`, `alu_src_b_imm`, `rd_wen`,
-`dmem_req`, `dmem_we`, `dmem_size`, `branch`, `jump`, `jalr`,
-`halt_cause`, `csr_stub`) plus defaults of "no operation, no halt."
+4, keyed on `{opcode, funct3, funct7}`, producing the control
+bundle kestrel uses (`alu_op`, `alu_src_a_pc`, `alu_src_b_imm`, `rd_wen`,
+`dmem_req`, `dmem_we`, `branch`, `jump`, `jalr`, `halt_cause`,
+`csr_stub`) plus defaults of "no operation, no halt." Decode also drives
+`imm_sel`, `dmem_size`, `m_op`, `csr_op` and `mret`, which kestrel leaves
+unconnected (Chapter 4).
 
 ## Operands and immediates
 
 The register file reads `rs1 = insn[19:15]` and `rs2 = insn[24:20]`
-combinationally; x0 reads zero because the file ties it. The immediate
+combinationally; x0 reads zero because the core only ever writes zero
+there. The immediate
 generator builds all five format immediates and picks one by the opcode
 alone, in parallel with the register read (decode's `imm_sel` is unused). Two
 muxes select the ALU inputs: `alu_src_a` is the PC (for AUIPC and
@@ -37,11 +40,13 @@ The ALU computes one of ten operations. Its internal `eq/lt/ltu` flags
 are deliberately left unconnected at the instance: with `src_a = PC` for
 branches those flags would compare pc against imm, not rs1 against rs2.
 Branch conditions come from a dedicated comparator in the core —
-`cmp_eq`, `cmp_lt` (signed), `cmp_ltu` (unsigned) on the register data —
+`cmp_eq` and `cmp_lt` on the register data, where `cmp_lt` is one 33-bit
+signed compare whose operands are sign-extended for BLT/BGE and
+zero-extended for BLTU/BGEU (`funct3[1]`) —
 with funct3 selecting the condition in a `unique case`. In a
 single-cycle machine this parallel evaluation is free: the branch
-decision and the pc+imm target are both ready when the next PC is
-chosen, so taken and not-taken branches cost the same cycle.
+decision and the next-PC mux's own pc+imm add are both ready when the
+next PC is chosen, so taken and not-taken branches cost the same cycle.
 
 ## Next-PC selection
 
@@ -72,7 +77,8 @@ rotation math, the halt, RVFI encoding — is Chapter 5's.
 
 `rd_wdata` is selected by a five-row priority mux:
 
-1. `csr_stub` — hard zero (the CSR stub, Chapter 2).
+1. `csr_stub`, or a write to x0 — hard zero (the CSR stub, Chapter 2;
+   and the zero that keeps x0 zero).
 2. LUI — the U-immediate, straight from the generator, never through
    the ALU.
 3. Load — the assembled, sign-extended read data.
@@ -84,8 +90,8 @@ The write enable is `rd_wen_eff = rd_wen & ~halt_q & ~mem_wait &
 `rd_wen` qualified by halt (the misaligned-control-flow halt retires
 JAL/JALR encodings, and the misaligned-load halt retires loads, whose
 decode `rd_wen` is set, so the gate is halt itself, not decode) and by the
-memory wait of a block-RAM load. The register file discards writes to x0
-independently.
+memory wait of a block-RAM load. A write that targets x0 is not
+suppressed: it writes zero through row 1.
 
 ## Two worked examples
 
@@ -94,8 +100,8 @@ the ALU's `alu_y` passes the priority mux (row 5); x3's entry is written
 on the next rising edge; `next_pc = pc + 4`.
 
 `bne x5, x6, -8` (a backward taken edge): the comparator's `~cmp_eq` is
-selected by funct3; the ALU simultaneously computes `pc + imm`; the
-next-PC mux row 3 wins; the PC register loads the target on the next
+selected by funct3; the next-PC mux's own adder forms `pc + imm` at
+the same time; row 3 wins; the PC register loads the target on the next
 edge and rvfi reports a beat with `pc_wdata` equal to that target.
 
 **Source:** `rtl/top/kestrel_core.sv` (fetch, source muxes, ALU instance,

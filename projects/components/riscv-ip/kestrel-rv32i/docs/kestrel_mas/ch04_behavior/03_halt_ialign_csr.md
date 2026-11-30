@@ -46,7 +46,9 @@ Decode raises `HALT_ECALL (1)`, `HALT_EBREAK (2)`, and `HALT_ILL (F)`; the core 
 
 - The PC freezes (`pc <= (halt || mem_wait) ? pc : next_pc`).
 - Writeback is suppressed (`rd_wen_eff` gates on `halt_q` and the two halts an rd-writing instruction can raise; the RVFI `rd_wb` gate uses `halt`).
-- Retirement stops: `rvfi_valid = rst_n & ~halt_q & ~mem_wait`, and since `halt_q` latches on the halting cycle, the halting instruction itself is the last beat — a trap beat with `rvfi_trap = halt_now`.
+- Retirement stops: `rvfi_valid = w_aresetn & ~halt_q & ~mem_wait`, and since `halt_q` latches on the halting cycle, the halting instruction itself is the last beat — a trap beat with `rvfi_trap = halt_now`.
+
+**What stays on the ports after the halt.** The PC and the register file are frozen, so the halting instruction stays at `imem_rdata` and its decode, target and comparator terms re-evaluate to the same values every cycle. For causes 1, 2, 3 and `F` that keeps `halt_now` high, so `halt_cause` holds the cause and `rvfi_trap` stays high (with `rvfi_valid` low, which makes `rvfi_trap` meaningless to an RVFI consumer). Causes 4 and 5 differ: `ls_misalign` is qualified by `dmem_req`, which `halt_q` forces low, so from the cycle after detection `halt_now`, `rvfi_trap` and `halt_cause` all fall to 0 while `halt` stays 1. A host that needs the cause of a misaligned-access halt must capture it on the detection cycle, as `kestrel_mem_bram`'s STATUS register does. (This is reported as a suspected RTL defect: the HAS halt contract promises the cause held.)
 
 A holding register rather than a pulse matters for verification: an external observer sampling any time after the halt sees a stable, unambiguous stopped state with the cause still on the port. The testbench samples four post-halt cycles pinning `halt` raised, `rvfi_valid` low, `rvfi_pc_rdata` frozen.
 
@@ -57,12 +59,18 @@ With IALIGN=32 — no compressed instructions — every fetch must be 4-byte ali
 The condition, visible only in the core:
 
 ```
-misalign_target = (jump | jalr | branch_taken) & (next_pc[1:0] != 2'b00)
+tgt_lo_pc       = pc[1:0] + imm[1:0]
+tgt_lo_jalr     = (rs1_data[1:0] + imm[1:0]) & 2'b10
+misalign_link   = (jump & (tgt_lo_pc != 2'b00)) | (jalr & (tgt_lo_jalr != 2'b00))
+misalign_branch = branch_taken & (tgt_lo_pc != 2'b00)
+misalign_target = misalign_link | misalign_branch
 ```
+
+This equals `(jump | jalr | branch_taken) & (next_pc[1:0] != 2'b00)`, computed from two-bit adds instead of the 32-bit next-PC adders.
 
 **Why decode cannot catch it:** for JALR the target depends on a register value; for every branch it depends on the taken decision. Decode sees neither — it produces the control bundle, not the data. `rv32i_pkg` states the ownership directly: cause 3 belongs to the core.
 
-**The writeback subtlety.** JAL/JALR set decode's `rd_wen` — they are link instructions, and a taken JAL/JALR that *does* align must write `pc+4`. The misaligned case must not. Rather than teaching decode about alignment, the core gates the register write with the halts that can coincide with an rd write — `rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign`, where `misalign_link` is the JAL/JALR half of `misalign_target` — and the RVFI report with `halt` itself: `rd_wb = rd_wen & (insn[11:7] != 0) & ~halt`. The two agree because no other halt source sets `rd_wen`; leaving the taken-branch term out keeps the branch comparator off the register-write path (2026-10-20). The target's low bits come from two-bit adds (`pc[1:0] + imm[1:0]`, and `rs1[1:0] + imm[1:0]` with bit 0 cleared for JALR), not from the 32-bit next-PC adders. The trap beat reports the misaligned target on `rvfi_pc_wdata` (it is `next_pc`), exactly what a real trap would record as the faulting address — a detail riscv-formal's checks verify explicitly.
+**The writeback subtlety.** JAL/JALR set decode's `rd_wen` — they are link instructions, and a taken JAL/JALR that *does* align must write `pc+4`. The misaligned case must not. Rather than teaching decode about alignment, the core gates the register write with the halts that can coincide with an rd write — `rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign`, where `misalign_link` is the JAL/JALR half of `misalign_target` — and the RVFI report with `halt` itself: `rd_wb = rd_wen & (insn[11:7] != 0) & ~halt`. The two agree because no other halt source sets `rd_wen`; leaving the taken-branch term out keeps the branch comparator off the register-write path (2026-10-20). The trap beat reports the misaligned target on `rvfi_pc_wdata` (it is `next_pc`), exactly what a real trap would record as the faulting address — a detail riscv-formal's checks verify explicitly.
 
 ## The System Layer: Stubs, NOPs, and Halts
 
@@ -70,7 +78,7 @@ The thirty-seven base instructions sit inside two opcode classes that belong to 
 
 ### FENCE and FENCE.I retire as NOPs
 
-kestrel's imem and dmem are separate, combinational-read ports on a single-cycle core: there is no write buffer to drain, no cache to invalidate, no instruction prefetch to refetch. Fence semantics are vacuous at this rung, and decode retires FENCE (MISC-MEM funct3 000) and FENCE.I (funct3 001) as NOPs — one cycle each, no architectural effect. MISC-MEM funct3 2-7 are reserved and halt as illegal. (The one battery test whose program modifies its own instruction stream, `rv32ui-p-fence_i`, works because the *testbench memory* is a single unified array serving both ports — a testbench coherence choice, not a core feature.)
+kestrel's imem and dmem are separate ports on a single-cycle core: there is no write buffer to drain, no cache to invalidate, no instruction prefetch to refetch. (`kestrel_mem_bram` fetches one word ahead at `imem_addr_next`; a store to that very word on the same edge may or may not be seen, which RISC-V allows without a FENCE.I between them, Ch. 2.7.) Fence semantics are vacuous at this rung, and decode retires FENCE (MISC-MEM funct3 000) and FENCE.I (funct3 001) as NOPs — one cycle each, no architectural effect. MISC-MEM funct3 2-7 are reserved and halt as illegal. (The one battery test whose program modifies its own instruction stream, `rv32ui-p-fence_i`, works because the *testbench memory* is a single unified array serving both ports — a testbench coherence choice, not a core feature.)
 
 ### MRET falls through
 
@@ -88,16 +96,16 @@ Say it plainly: **this is not CSR support.** There is no CSR file, no `mstatus`,
 
 ![Waveform 4.3: the ECALL retires as the trap beat on the detection cycle; from the next cycle the machine is frozen](../assets/wavedrom/wvf_4_3_halt.png)
 
-The ADDI at P retires normally in cycle n-1. The ECALL at P+4 raises `halt_now` in cycle n: `halt` and `halt_cause` are visible that same cycle, the instruction retires as the trap beat (`rvfi_valid` and `rvfi_trap` both high, `rvfi_rd_addr` zero), and the PC does not advance. From n+1 `halt_q` holds, `rvfi_valid` is low, and the cause stays on the port until reset.
+The ADDI at P retires normally in cycle n-1. The ECALL at P+4 raises `halt_now` in cycle n: `halt` and `halt_cause` are visible that same cycle, the instruction retires as the trap beat (`rvfi_valid` and `rvfi_trap` both high, `rvfi_rd_addr` zero), and the PC does not advance. From n+1 `halt_q` holds and `rvfi_valid` is low; the frozen ECALL keeps `halt_now`, `rvfi_trap` and the cause up until reset.
 
 | Cycle | `halt` | `rvfi_valid` | `rvfi_trap` | PC | Notes |
 |-------|--------|--------------|-------------|----|-------|
 | Last running cycle | 0 | 1 | 0 | advances | normal retirement |
 | Halting cycle | 1 (immediate) | 1 | 1 | frozen from this edge | trap beat; cause on `halt_cause`; no rd/mem fields |
-| All later cycles | 1 | 0 | 0 | frozen | `halt_q` holds; cause held on the port |
+| All later cycles | 1 | 0 | follows `halt_now`: 1 for causes 1/2/3/F, 0 for 4/5 | frozen | `halt_q` holds; cause held for 1/2/3/F, 0 for 4/5 |
 
 : Halt timing at the boundary
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

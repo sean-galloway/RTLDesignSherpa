@@ -3,19 +3,20 @@
 ## The interface
 
 kestrel talks to memory through two ports that are deliberately
-minimal. There is no bus fabric, no wait states, no byte enables on the
-instruction side, and no burst machinery — at this rung the memory
+minimal. There is no bus fabric, no wait states beyond the one `mem_wait`
+hold, no byte enables on the instruction side, and no burst machinery — at this rung the memory
 system is expected to keep up with the core, and the contract says so
 out loud.
 
 | Port | Direction | Width | Contract |
 | --- | --- | --- | --- |
 | `imem_addr` | out | 32 | Instruction fetch address, driven by the PC |
+| `imem_addr_next` | out | 32 | The PC after the coming edge, for a registered-read instruction memory |
 | `imem_rdata` | in | 32 | Combinational read data: the word at `imem_addr`, valid in the same cycle |
+| `mem_wait` | in | 1 | The memory has not answered this cycle: the core holds all state |
 | `dmem_req` | out | 1 | A load or store is accessing data memory this cycle |
-| `dmem_we` | out | 1 | The access is a store |
 | `dmem_addr` | out | 32 | Word-aligned byte address (`{alu_y[31:2], 2'b00}`) |
-| `dmem_wstrb` | out | 4 | Per-byte write enables, rotated into position for stores |
+| `dmem_wstrb` | out | 4 | Per-byte write enables, rotated into position for stores; zero for a load, which is how the memory tells the two apart (the core has no write-enable port) |
 | `dmem_wdata` | out | 32 | Store data, rotated into position |
 | `dmem_rdata` | in | 32 | Combinational read data for loads |
 

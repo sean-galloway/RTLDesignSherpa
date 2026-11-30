@@ -25,7 +25,7 @@
 
 ## The Contract
 
-kestrel talks to memory through two ports that are deliberately minimal. There is no bus fabric, no wait states, no byte enables on the instruction side, and no burst machinery. At this rung the memory system is expected to keep up with the core, and the contract says so out loud. An integrator replacing the memories must preserve all three properties below, or use the one sanctioned exception: holding the core with `mem_wait` (property 2).
+kestrel talks to memory through two ports that are deliberately minimal. There is no bus fabric, no wait states beyond the one `mem_wait` hold, no byte enables on the instruction side, and no burst machinery. At this rung the memory system is expected to keep up with the core, and the contract says so out loud. An integrator replacing the memories must preserve all three properties below, or use the one sanctioned exception: holding the core with `mem_wait` (property 2).
 
 1. **Harvard at the core.** Fetch and data access are separate ports backed by whatever the integrator provides. The core never issues a data access to the instruction memory or vice versa, and it never sees coherence between them.
 2. **Combinational reads, or an explicit wait.** Both memories answer in the same cycle the address is presented. This is the load-bearing simplification: an instruction's full path — fetch, decode, register read, ALU, data read, writeback — must fit in one clock. `kestrel_mem_loader` honors it with `(* ram_style = "distributed" *)` arrays. A memory with registered reads (block RAM) may instead raise `mem_wait` until its data is valid (owner, 2026-10-20): the core holds every piece of state while `mem_wait` is high, so the ISA is unchanged and only the cycle count grows. `kestrel_mem_bram` is that memory system: it fetches one clock early at the core's `imem_addr_next` (the PC after the coming edge), so an instruction still takes one clock, and it holds the core for one cycle per load (CPI 2 for a load). riscv-formal proves the core under arbitrary wait patterns (formal/kestrel/riscv-formal drives `mem_wait` freely, at most two waits in a row).
@@ -36,7 +36,7 @@ kestrel talks to memory through two ports that are deliberately minimal. There i
 - An instruction that touches memory completes in exactly one clock. Accesses are naturally aligned; a misaligned load or store halts (cause 4 or 5) and performs nothing (below). Each `mem_wait` cycle adds one clock and changes nothing else.
 - The PC holds only for halts and while `mem_wait` is high. `imem_addr_next` always equals the PC the core will hold after the coming edge (`RESET_ADDR` in reset), so a registered-read instruction memory addressed by it presents the word at `pc` one clock later.
 - A store is visible to the very next cycle's load (pinned by testplan scenario CORE-11).
-- `dmem_req` qualifies the access; `dmem_we` distinguishes store from load. Loads drive `dmem_addr` and sample `dmem_rdata` in the same cycle; stores drive `dmem_addr`, `dmem_wstrb`, `dmem_wdata` and commit on the clock edge.
+- `dmem_req` qualifies the access; `dmem_wstrb` distinguishes a store (nonzero) from a load (zero) -- the core has no write-enable port. Loads drive `dmem_addr` and sample `dmem_rdata` in the same cycle; stores drive `dmem_addr`, `dmem_wstrb`, `dmem_wdata` and commit on the clock edge.
 
 ## Misaligned Data Accesses Halt
 
@@ -50,4 +50,4 @@ A half access at an odd byte, or a word access off a 4-byte boundary, halts the 
 
 ---
 
-**Last Updated:** 2026-10-20
+**Last Updated:** 2026-11-29

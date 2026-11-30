@@ -31,15 +31,15 @@ The sections below follow the data in dependency order through a fully general c
 
 ## 1. Fetch and Decode
 
-`imem_addr = pc` and `insn = imem_rdata` — the instruction memory answers in the same cycle. Decode is the truth table of the rv32i_decode chapter, producing the thirteen-field control bundle plus defaults of "no operation, no halt."
+`imem_addr = pc` and `insn = imem_rdata` — the instruction memory answers in the same cycle. Decode is the common-rv32i truth table (rv32i_decode section, Ch. 2.2), producing the control bundle plus defaults of "no operation, no halt."
 
 ## 2. Operands and Immediates
 
-The register file reads `rs1 = insn[19:15]` and `rs2 = insn[24:20]` combinationally; x0 reads zero because the file ties it. The immediate generator builds all five format immediates in parallel and picks one by the opcode alone. Two muxes select the ALU inputs: `alu_src_a` is the PC (for AUIPC and branch targets) or `rs1_data`; `alu_src_b` is the immediate or `rs2_data`.
+The register file reads `rs1 = insn[19:15]` and `rs2 = insn[24:20]` combinationally; x0 reads zero because the core keeps entry 0 zero by writing it (in reset and on every write that targets x0); the file has no zero-select. The immediate generator builds all five format immediates in parallel and picks one by the opcode alone. Two muxes select the ALU inputs: `alu_src_a` is the PC (for AUIPC and branch targets) or `rs1_data`; `alu_src_b` is the immediate or `rs2_data`.
 
 ## 3. Execute
 
-The ALU computes one of ten operations. For branches, the dedicated comparator evaluates `cmp_eq/cmp_lt/cmp_ltu` on `rs1_data`/`rs2_data` in parallel, with funct3 selecting the condition in a `unique case`. Both the ALU's target (`pc + imm`, since `alu_src_a = pc` on branch rows) and the taken decision are ready when the next PC is chosen — taken and not-taken branches cost the same cycle.
+The ALU computes one of ten operations. For branches, the dedicated comparator evaluates `cmp_eq` and `cmp_lt` (one compare, signed or unsigned by `funct3[1]`) on `rs1_data`/`rs2_data` in parallel, with funct3 selecting the condition in a `unique case`. The next-PC mux forms its own `pc + imm` target in parallel too, so the target and the taken decision are ready when the next PC is chosen — taken and not-taken branches cost the same cycle.
 
 ## 4. Memory Access
 
@@ -47,7 +47,7 @@ For loads and stores, `dmem_addr` is the word-aligned ALU result (`{alu_y[31:2],
 
 ## 5. Writeback
 
-`rd_wdata` is selected by the five-row priority mux (CSR stub zero → LUI immediate → load data → link `pc+4` → ALU result); `rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign` qualifies it; the write commits on the edge.
+`rd_wdata` is selected by the five-row priority mux (zero for the CSR stub or a write to x0 → LUI immediate → load data → link `pc+4` → ALU result); `rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign` qualifies it; the write commits on the edge.
 
 ## 6. Next-PC Selection and the Edge
 
@@ -65,13 +65,13 @@ Two back-to-back retiring instructions. During cycle *n* the LW's full path — 
 
 | Transfer | Target computation | Decision source | Cost |
 |----------|--------------------|-----------------|------|
-| BEQ/BNE/BLT/BGE/BLTU/BGEU | `pc + imm(B)` — ALU row `alu_src_a_pc=1` | dedicated comparator, funct3-selected | 1 cycle, taken or not |
+| BEQ/BNE/BLT/BGE/BLTU/BGEU | `pc + imm(B)` — the next-PC mux's own add | dedicated comparator, funct3-selected | 1 cycle, taken or not |
 | JAL | `pc + imm(J)` | unconditional (`jump=1`) | 1 cycle |
 | JALR | `(rs1_data + imm) & 32'hFFFF_FFFE` | unconditional (`jalr=1`) | 1 cycle |
-| Taken transfer to `next_pc[1:0] != 00` | computed but not committed | `misalign_target` → halt cause `0x3` | halts (next section) |
+| Taken transfer to a non-4-aligned target | computed but not committed | `misalign_target` (from the two-bit target adds) → halt cause `0x3` | halts (Ch. 4.3) |
 
 : Control-transfer resolution
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

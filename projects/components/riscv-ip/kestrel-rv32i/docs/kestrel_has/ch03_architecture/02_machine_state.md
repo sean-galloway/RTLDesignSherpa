@@ -30,7 +30,7 @@ The architectural state visible to software is exactly:
 | State element | Width | Reset value | Description |
 |---------------|-------|-------------|-------------|
 | PC | 32 | `RESET_ADDR` (parameter, default `32'h0000_0000`) | Program counter; fetch address of the currently retiring instruction |
-| x0 | 32 | 0 | Hard-wired zero; reads return 0, writes are discarded in the register file |
+| x0 | 32 | 0 | Reads return 0. The register file stores it like any entry; the core writes zero to it during reset and on every instruction that targets x0, so writes to x0 have no effect |
 | x1-x31 | 32 each | none (undefined) | General-purpose registers; the file has no reset (2026-10-20) and holds whatever it held until written |
 | Memory | integrator-defined | integrator-defined | Flat byte-addressed space via the data port; the core provides no protection, mapping, or ordering semantics |
 | Halt state | 1 + 4 | `halt=0`, cause `0x0` | Stop flag and cause code on the boundary (below) |
@@ -48,7 +48,7 @@ There are no CSRs, no counters, no privilege state, and no trap state. `mepc`, `
 
 ## The Halt Boundary as State
 
-`halt` and `halt_cause[3:0]` are outputs, but software-visible behavior makes them part of the machine state: when any halt condition occurs, the PC freezes, writeback is suppressed, and retirement stops after one final trap beat on RVFI. The four causes:
+`halt` and `halt_cause[3:0]` are outputs, but software-visible behavior makes them part of the machine state: when any halt condition occurs, the PC freezes, writeback is suppressed, and retirement stops after one final trap beat on RVFI. The six causes:
 
 | Cause | Name | Raised by | Spec counterpart (unpriv) |
 |-------|------|-----------|---------------------------|
@@ -65,4 +65,4 @@ The full halt timing contract — trap beat, post-hold sampling, and the absence
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

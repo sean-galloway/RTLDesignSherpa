@@ -1,10 +1,16 @@
 # The Control Bundle
 
-## Thirteen wires out of decode
+## The wires out of decode
 
 `rv32i_decode` is a pure function from the 32-bit instruction word to
 a control bundle. It holds no state and no clock; the same word always
-produces the same bundle. The bundle's fields:
+produces the same bundle. It is a common-rv32i block shared with the
+other falcon-suite cores, and its reference specification is the
+common-rv32i MAS ([rv32i_decode](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/02_rv32i_decode.md)). It has two
+parameters, `M_EXT` and `ZICSR`; kestrel sets neither, so both are 0:
+the M encodings are illegal, the CSR class is the stub, MRET falls
+through, and the three outputs those parameters enable (`m_op`, `csr_op`,
+`mret`) are constant 0. The bundle's thirteen RV32I fields:
 
 | Field | Type | Meaning when set / value |
 | --- | --- | --- |
@@ -22,7 +28,12 @@ produces the same bundle. The bundle's fields:
 | `halt_cause` | 4 bits | Halt encoding (Chapter 2), `HALT_NONE` when running |
 | `csr_stub` | bit | SYSTEM CSR class: writeback a hard zero |
 
-: The thirteen decode outputs
+: The thirteen RV32I decode outputs
+
+kestrel connects eleven of them. `imm_sel` is left open because
+`rv32i_imm_gen` picks the format from the opcode itself, and
+`dmem_size` because the core reads the size straight from
+`funct3[1:0]`.
 
 ## The key: opcode, funct3, funct7
 

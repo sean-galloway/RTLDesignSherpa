@@ -51,7 +51,7 @@ Cause ownership is deliberate: decode raises causes 1, 2, and `F` because it can
 
 1. **Detection cycle.** `halt_now` is the combinational OR of the decode cause, the core's `misalign_target` and its `ls_misalign`, masked while `mem_wait` is high. The outputs `halt` and `halt_cause` reflect it immediately (`halt = halt_q | halt_now`), so the first halting cycle is visible without waiting for a latch.
 2. **Trap beat.** The halting instruction retires on the detection cycle as the final RVFI beat: `rvfi_valid=1`, `rvfi_trap=1`, no rd writeback, no memory fields. On a cause-3 halt, `rvfi_pc_wdata` carries the misaligned target — exactly what a real trap would record as the faulting address.
-3. **Hold.** `halt_q` latches on the detection cycle. Afterwards, forever: the PC is frozen, writeback is suppressed, `rvfi_valid` is low, and `halt` stays raised with the cause held on `halt_cause`. Verification samples at least four post-halt cycles to pin the hold (testplan scenario CORE-12).
+3. **Hold.** `halt_q` latches on the detection cycle. Afterwards, forever: the PC is frozen, writeback is suppressed, `rvfi_valid` is low, and `halt` stays raised. For causes 1, 2, 3 and `F` the frozen instruction keeps raising its cause, so `halt_cause` holds it (and `rvfi_trap` stays high, which RVFI ignores while `rvfi_valid` is low). For causes 4 and 5 the access is no longer requested once halted (`dmem_req` is gated by the held halt), so `halt_cause` returns to 0 after the detection cycle while `halt` stays 1; capture the cause on the detection cycle, as `kestrel_mem_bram`'s STATUS register does. This is a deviation from the intended hold, reported against the RTL. Verification samples at least four post-halt cycles to pin the hold (testplan scenario CORE-12).
 4. **No recovery.** The only exit from halt is reset. There is no resume address, no handler, no continue.
 
 ## Writeback Suppression Detail
@@ -64,4 +64,4 @@ In practice ECALL is the program-termination signal: every riscv-tests program e
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29

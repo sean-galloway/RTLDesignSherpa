@@ -31,12 +31,12 @@ Every instruction that retires produces one beat; the halting instruction produc
 
 | Signal | Width | kestrel aggregation |
 |--------|-------|---------------------|
-| `rvfi_valid` | 1 | `rst_n & ~halt_q & ~mem_wait` — high exactly on retiring cycles |
+| `rvfi_valid` | 1 | `w_aresetn & ~halt_q & ~mem_wait` — high exactly on retiring cycles (`w_aresetn` is the synchronized internal reset) |
 | `rvfi_order` | 64 | `retire_count`; 0, 1, 2, ... over retired beats |
 | `rvfi_pc_rdata` | 32 | The retiring instruction's PC |
 | `rvfi_pc_wdata` | 32 | `next_pc` — the architecturally next PC (the misaligned target on a cause-3 halt) |
 | `rvfi_insn` | 32 | The instruction word |
-| `rvfi_trap` | 1 | `halt_now`: high on the single halting trap beat |
+| `rvfi_trap` | 1 | `halt_now`: high on the single halting trap beat; not gated by `rvfi_valid`, so it can stay high after the halt (Ch. 4.3) and is meaningful only with `rvfi_valid` |
 | `rvfi_rs1_addr` / `rvfi_rs2_addr` | 5+5 | Register-file read ports (`insn[19:15]`, `insn[24:20]`) |
 | `rvfi_rs1_rdata` / `rvfi_rs2_rdata` | 32+32 | Read data; x0 reads zero naturally |
 | `rvfi_rd_addr` / `rvfi_rd_wdata` | 5+32 | Writeback, when `rd_wb`; both zero otherwise |
@@ -50,7 +50,7 @@ Every instruction that retires produces one beat; the halting instruction produc
 
 Three qualifications turn the raw datapath signals into a clean retire stream:
 
-1. **x0 reports zero.** `rd_wb = rd_wen & (insn[11:7] != 0) & ~halt`, so a beat writing x0 reports `rd_addr = 0` with `rd_wdata = 0`. This is not merely tidiness: riscv-formal requires `rd_wdata == 0` whenever `rd_addr == 0`, and the early core failed exactly there until the rule was pinned. The register file independently discards the x0 write architecturally.
+1. **x0 reports zero.** `rd_wb = rd_wen & (insn[11:7] != 0) & ~halt`, so a beat writing x0 reports `rd_addr = 0` with `rd_wdata = 0`. This is not merely tidiness: riscv-formal requires `rd_wdata == 0` whenever `rd_addr == 0`, and the early core failed exactly there until the rule was pinned. Architecturally the x0 write stores zero: the writeback mux's zero row covers `rf_waddr == 0`.
 2. **A wait cycle is silent.** While a registered-read memory holds `mem_wait` high (a block-RAM load's first cycle), `rvfi_valid` is low: the instruction reports one beat on the cycle it completes.
 3. **Halt retires one trap beat, then silence.** `rvfi_trap = halt_now` marks the halting instruction itself — a beat with trap set, no rd write, no memory fields — after which the latched `halt_q` holds `rvfi_valid` low forever. The wrapper used by riscv-formal derives `rvfi_halt = rvfi_valid & halt`, which matches the semantics exactly: the trap beat is the final retirement. (`rvfi_intr = 0`, `rvfi_mode = M`, `rvfi_ixl = 32` are generated in the wrapper, not the core.)
 
@@ -64,4 +64,4 @@ Because the rules are few and stated in RTL comments next to the assignments, th
 
 ---
 
-**Last Updated:** 2026-10-07
+**Last Updated:** 2026-11-29
