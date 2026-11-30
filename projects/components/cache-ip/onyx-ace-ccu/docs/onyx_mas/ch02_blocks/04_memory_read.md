@@ -160,7 +160,7 @@ combinationally.
 | `mem_arqos`, `mem_arregion` | 0 | `r_io_arqos`, `r_io_arregion` |
 | `mem_arcache`, `mem_arprot`, `mem_aruser` | the slot's, from the requester's AR | the slot's |
 
-: Table 2.5: Memory AR payload (`onyx_ccu.sv:971-985`)
+: Table 2.5: Memory AR payload (`onyx_ccu.sv:1093-1107`)
 
 The IO's fields come from one capture register set, valid because one IO
 read is in flight at a time (ch02/07).
@@ -168,7 +168,7 @@ read is in flight at a time (ch02/07).
 ## The R router
 
 A memory beat names its slot by `mem_rid[SLOT_W-1:0]`; the upper ID bits
-are ignored. The router classifies it (`onyx_ccu.sv:998-1002`):
+are ignored. The router classifies it (`onyx_ccu.sv:1120-1124`):
 
 ```
 live = mem_rvalid & r_vld[s] & r_mem_issued[s] & ~r_mem_done[s]
@@ -190,7 +190,7 @@ else                                       -> held (mem_rready low)
 - **No read outstanding:** `live` requires the slot to have a read issued
   and undrained. A beat for anything else is a memory fault: it is held,
   never routed, and the simulation check names it
-  (`onyx_ccu.sv:1830-1831`). The qualifier was added at onyx's first formal
+  (`onyx_ccu.sv:2006-2007`). The qualifier was added at onyx's first formal
   run, where a beat nobody asked for was forwarded to whatever port a stale
   slot named (TASK-001 step 4).
 

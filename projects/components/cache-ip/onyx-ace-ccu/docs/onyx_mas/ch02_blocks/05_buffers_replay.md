@@ -23,13 +23,13 @@
 
 # Snoop-Data Buffers and Replay Engines
 
-**RTL:** `onyx_ccu.sv:889-1011` (replay candidates, buffers, R select),
-`1462-1485` (replay sequential).
+**RTL:** `onyx_ccu.sv:1126-1293` (replay candidates, buffers, R select),
+`1796-1856` (replay sequential).
 
 ## The buffers
 
 One buffer per requester, `N_REQ = N_PORTS + 1` in all (`g_buf[a]`,
-`onyx_ccu.sv:937-949`):
+`onyx_ccu.sv:1218-1230`):
 
 | Property | Value |
 |---|---|
@@ -100,7 +100,7 @@ the last beat's handshake `r_rpl_done` sets and the engine frees.
 ## The R select (one per requester)
 
 Each requester's R channel is driven by one of two sources
-(`onyx_ccu.sv:1098-1159`):
+(`onyx_ccu.sv:1232-1293`):
 
 ```
 mem_want  = the router forwards a memory beat to this requester
@@ -138,7 +138,7 @@ A presented beat of either source is never replaced by the other before
 its handshake: `r_rpl_hold` holds a replay beat, `r_mem_own` a memory beat
 (keyed on the handshake alone, a refused memory beat lost the channel to
 the replay and RID changed under RVALID -- the safety prove's
-`ap_r_stable`) (`onyx_ccu.sv:1016-1046`, `1109-1114`, `1636-1689`).
+`ap_r_stable`) (`onyx_ccu.sv:1138-1168`, `1243-1248`, `1796-1856`).
 
 **Bound.** A loaded replay waits at most the remainder of the burst
 running when it loaded plus `RPL_PRIO_BURSTS` whole bursts --

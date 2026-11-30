@@ -23,8 +23,8 @@
 
 # Write Port and Write-Back Order
 
-**RTL:** `onyx_ccu.sv:1013-1231` (candidates, holds, order flags, the
-selection, the AW / W / B muxes), `1487-1529` (the burst FSM).
+**RTL:** `onyx_ccu.sv:1295-1544` (candidates, holds, order flags, the
+selection, the AW / W / B muxes), `1858-1909` (the burst FSM).
 
 onyx has one memory write port and runs **one burst at a time, system-wide**,
 from selection to BRESP. Three kinds of writer share it:
@@ -66,14 +66,14 @@ from selection to BRESP. Three kinds of writer share it:
 A burst therefore costs at least one IDLE cycle, one AW, one cycle per W
 beat and one B. The pass-through is combinational: `mem_aw*`, `mem_w*` are
 the selected writer's inputs, and its `AWREADY`, `WREADY`, `BVALID` are the
-memory's, gated by the state and the selection (`onyx_ccu.sv:1359-1400`).
+memory's, gated by the state and the selection (`onyx_ccu.sv:1503-1544`).
 `mem_wuser` is 0 and an absorption's `AWCACHE`, `AWPROT`, `AWQOS`,
 `AWREGION`, `AWUSER` are 0.
 
 ## Eligibility: the holds
 
 A write-back candidate is `c_awvalid[d] & ~w_wb_blocked[d]`, where
-(`onyx_ccu.sv:1247-1271`):
+(`onyx_ccu.sv:1381-1405`):
 
 ```
 w_wb_blocked[d] = w_aw_younger[d]                    -- yield to an older same-line AW
@@ -97,9 +97,9 @@ while a slot on its line was still gathering predates that slot's verdict:
 r_aw_old <= c_awvalid & ~c_awready & (r_aw_old | w_wb_gather_blk)
 ```
 
-(`onyx_ccu.sv:1291-1297`). An old write-back is not held behind the
+(`onyx_ccu.sv:1425-1431`). An old write-back is not held behind the
 absorption, and the absorption waits while an old write-back to its line is
-presented (`w_abs_old_wb`, `onyx_ccu.sv:1130-1138`). Without this, a past
+presented (`w_abs_old_wb`, `onyx_ccu.sv:1433-1441`). Without this, a past
 owner's drain held across a later slot landed on top of the newer owner's
 absorbed bytes. No cycle results: an absorption needs its slot gathered, so
 an old write-back on that line is never held by a gather while the
@@ -115,7 +115,7 @@ r_aw_older <= w_aw_older
 w_aw_younger[d] = OR over e != d ( w_aw_older[e][d] & line(e) == line(d) )
 ```
 
-(`onyx_ccu.sv:1177-1232`). The order is the presentation age: `e` is older
+(`onyx_ccu.sv:1311-1366`). The order is the presentation age: `e` is older
 than `d` when `e` was already presented (and not taken) in the cycle `d`
 was first presented, and stays older while both stay presented. An AW in
 its own first cycle is older than nothing, so a port that is taken and
@@ -162,7 +162,7 @@ write-back (ch02/07).
 ## Selection
 
 Rotating priority over the `NW` candidates from `r_w_rr`
-(`onyx_ccu.sv:1323-1336`); the pointer moves one past each winner. No
+(`onyx_ccu.sv:1467-1480`); the pointer moves one past each winner. No
 candidate has fixed priority, so neither the absorptions, the IO nor any
 cache can be starved by another. The choice among due absorptions has
 its bounded turn (above), so no single slot's absorption can be starved

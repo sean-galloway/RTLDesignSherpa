@@ -51,7 +51,7 @@
 | `FILL_BEATS` | `LINE_BYTES * 8 / BUS_WIDTH` | 8 at the rig geometry (64-byte lines, 64-bit bus); the formal geometry uses 4 |
 | `SLOT_W` | `clog2(SLOTS)` | 5 at 18 slots |
 | `PORT_W` | `clog2(N_PORTS)` | 1 at two ports; a peer index |
-| `PC_W` | `clog2(N_PORTS + 1)` | 2 at two ports; the per-slot peer counters are this wide (`onyx_ccu.sv:240`, `570-571`), since the IO's transactions have N_PORTS peers |
+| `PC_W` | `clog2(N_PORTS + 1)` | 2 at two ports; the per-slot peer counters are this wide (`onyx_ccu.sv:306`, `682-683`), since the IO's transactions have N_PORTS peers |
 | pending queue depth | 4 per port | the launches a cache can hold with their AR untaken (its read transport skids up to three ahead of the held AR) |
 | snoop-data buffers | `N_PORTS + 1` buffers (one per requester, the IO's included) of `SLOTS * FILL_BEATS` words | distributed RAM, one write port each, two reads (replay, absorption) |
 

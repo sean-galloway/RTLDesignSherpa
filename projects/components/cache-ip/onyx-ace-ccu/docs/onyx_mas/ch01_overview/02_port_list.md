@@ -33,7 +33,7 @@ the counters. Widths: `IW = AXI_ID_WIDTH`, `UW = AXI_USER_WIDTH`,
 Cache-side signals are **unpacked arrays over `N_PORTS`** for multi-bit
 fields (`c_araddr [N_PORTS]`) and packed vectors for single-bit ones
 (`c_arvalid [N_PORTS-1:0]`); a rig flattens them to per-port names
-(`onyx_ccu.sv:185-188`).
+(`onyx_ccu.sv:202-205`).
 
 ## `onyx_ccu` (and `onyx_top`)
 

@@ -51,7 +51,7 @@ in onyx TASK-001.
 
 ## Checks that live in the RTL
 
-`onyx_ccu.sv:1606-1663` (simulation only, `translate_off`): the AR's line
+`onyx_ccu.sv:1986-2043` (simulation only, `translate_off`): the AR's line
 and length against its slot, a memory read of a line while a write to it
 is in flight (reads whose bytes are used), a memory beat for no read, two
 slots on one line, a CD beat with no snoop outstanding, a second

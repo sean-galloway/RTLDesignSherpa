@@ -27,7 +27,7 @@
 
 | Parameter | Default | Legal range (elaboration check) | Effect on the micro-architecture |
 |---|---|---|---|
-| `N_PORTS` | 2 | 2 to 4 (`onyx_ccu.sv:465`) | number of cache ports; `N_REQ = N_PORTS + 1` requesters; AC / in-flight queues per cache; buffers and replay engines per requester; write-port candidates `N_PORTS + 2` |
+| `N_PORTS` | 2 | 2 to 4 (`onyx_ccu.sv:531`) | number of cache ports; `N_REQ = N_PORTS + 1` requesters; AC / in-flight queues per cache; buffers and replay engines per requester; write-port candidates `N_PORTS + 2` |
 | `ADDR_WIDTH` | `AMBER_ADDR_WIDTH` (32) | - | every address; `LINE_W = ADDR_WIDTH - OFFSET_W` line comparators |
 | `LINE_BYTES` | `AMBER_LINE_BYTES` (64) | power of two (`:467`) | the line; with `BUS_WIDTH`, `FILL_BEATS` |
 | `BUS_WIDTH` | `AMBER_BUS_WIDTH` (64) | multiple of 8 (`:471`); `FILL_BEATS` a power of two of at least 2 (`:469`) | R, W and CD width; buffer word width |

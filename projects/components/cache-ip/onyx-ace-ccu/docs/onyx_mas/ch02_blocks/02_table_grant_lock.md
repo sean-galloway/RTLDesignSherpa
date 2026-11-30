@@ -23,9 +23,9 @@
 
 # Transaction Table, Grant and the Per-Line Lock
 
-**RTL:** `onyx_ccu.sv:550-617` (table, gather flags, release term),
-`658-711` (lock, free slot, grant), `1233-1246` (retire), `1336-1374` and
-`1531-1535` (allocation and release).
+**RTL:** `onyx_ccu.sv:669-736` (table, gather flags, release term),
+`777-908` (lock, free slot, grant), `1546-1559` (retire), `1661-1699` and
+`1911-1915` (allocation and release).
 
 ## The table
 
@@ -52,12 +52,12 @@ serialization (D5). Per slot:
 | `r_rack` | 1 | the requester's retire pulse names `r_arid` (set at the grant for the IO) | grant |
 | `r_iow` / `r_iow_done` | 1 / 1 | grant (IO WriteUnique) / the IO write's BRESP | grant |
 
-: Table 2.2: Transaction table fields (`onyx_ccu.sv:560-581`)
+: Table 2.2: Transaction table fields (`onyx_ccu.sv:672-693`)
 
 `PC_W = clog2(N_PORTS + 1)`: a peer count reaches `N_PORTS` for the IO's
 shareable transactions, so the counters are one value wider than a port
 index. The peer count loaded at the grant (`w_grant_npeer`,
-`onyx_ccu.sv:710-711`) is `N_PORTS - 1` for a cache, `N_PORTS` for the IO's
+`onyx_ccu.sv:907-908`) is `N_PORTS - 1` for a cache, `N_PORTS` for the IO's
 WriteUnique or shareable read, and 0 for the IO's non-shareable read.
 
 ## The per-line lock
@@ -67,7 +67,7 @@ w_cand_locked[d] = SERIAL_MODE & |r_vld
                  | OR over s ( r_vld[s] & r_line[s] == line_of(w_cand_addr[d]) )
 ```
 
-(`onyx_ccu.sv:667-676`). A candidate whose line any valid slot holds, from
+(`onyx_ccu.sv:779-788`). A candidate whose line any valid slot holds, from
 any requester, is not granted; it stays in its pending queue (a cache) or
 its AR / AW stays unaccepted (the IO), and different lines interleave.
 `SERIAL_MODE = 1` locks against any valid slot: one transaction
@@ -81,13 +81,13 @@ to the last data beat (jet-prime delta 02's argument, unchanged at N).
 ## Free slot and the grant
 
 - **Free slot:** the lowest-indexed invalid slot (`w_slot_free`,
-  `w_slot_idx`, `onyx_ccu.sv:672-683`).
+  `w_slot_idx`, `onyx_ccu.sv:791-802`).
 - **Eligible:** `w_cand_ok[d] = w_cand_vld[d] & ~w_cand_locked[d] &
   w_slot_free & ~r_arw_vld[d] & ~w_cw_defer[d]` (the deference is the
   same-line age order below).
 - **Pick:** rotating priority over the `N_REQ` requesters, starting at
   `r_rr`; after a grant `r_rr` moves to one past the winner
-  (`onyx_ccu.sv:774-789`, `1547`). The IO port is requester `N_PORTS` in
+  (`onyx_ccu.sv:886-901`, `1698`). The IO port is requester `N_PORTS` in
   the same rotation, so it neither starves the caches nor is starved.
 
 **The same-line age order (onyx BUG-004).** The rotation alone does not
@@ -111,7 +111,7 @@ w_cw_defer[d] = OR over entries e of another requester ( w_cw[e]
                  where c = d's candidate entry (the IO: its read if presented, else its write)
 ```
 
-(`onyx_ccu.sv:697-772`, `798-826`). A wait runs from the candidate's first
+(`onyx_ccu.sv:809-884`, `910-938`). A wait runs from the candidate's first
 presented cycle to its grant; a wait that begins is younger than every wait
 already running (two beginning together order by index). A candidate
 defers while an older candidate wants its line. Per line the oldest never
@@ -150,13 +150,13 @@ w_rack_hit[s] = r_vld[s] & r_ar_taken[s] & ~r_rack[s] & (r_dir[s] != IO)
               & c_coh_done_valid[r_dir[s]] & (c_coh_done_id[r_dir[s]] == r_arid[s])
 ```
 
-(`onyx_ccu.sv:1406-1415`). The cache's retire id is its MSHR entry (the
+(`onyx_ccu.sv:1550-1559`). The cache's retire id is its MSHR entry (the
 upgrade's is `MSHR_COUNT`), which is the `ARID` it issued, so the slot is
 matched by the ID it recorded at the AR take. The IO has no retire
 sideband; its `r_rack` is set at the grant and its slot retires on its
 last beat or its BRESP.
 
-The slot frees in the cycle `w_free_now[s]` holds (`onyx_ccu.sv:612-624`):
+The slot frees in the cycle `w_free_now[s]` holds (`onyx_ccu.sv:724-736`):
 
 ```
 r_vld & gathered & delivered

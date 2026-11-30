@@ -23,12 +23,12 @@
 
 # Snoop Fanout and Response Gather
 
-**RTL:** `onyx_ccu.sv:476-505` (snoop map), `721-788` (queues, per-slot
-steps, AC drive), `790-818` (CD write pick), `1406-1449` (sequential).
+**RTL:** `onyx_ccu.sv:551-580` (snoop map), `948-1015` (queues, per-slot
+steps, AC drive), `1017-1045` (CD write pick), `1731-1774` (sequential).
 
 ## Snoop map
 
-`s_acsnoop[p] = map_snoop(r_type[slot])` (`onyx_ccu.sv:497-507`):
+`s_acsnoop[p] = map_snoop(r_type[slot])` (`onyx_ccu.sv:565-575`):
 
 | Slot class (`r_type`) | `ACSNOOP` |
 |---|---|
@@ -59,7 +59,7 @@ overflow (`ap_snq_count`).
 ## Fanout
 
 A grant with a non-zero peer count pushes the new slot onto the AC queue of
-**every** cache except the requester (`push_q`, `onyx_ccu.sv:1411`; for the
+**every** cache except the requester (`push_q`, `onyx_ccu.sv:1736`; for the
 IO the requester index is `N_PORTS`, so every cache is pushed). The push and
 an AC handshake in the same cycle: the queue shifts first and the push lands
 on the freed tail.
@@ -92,17 +92,17 @@ outstanding at that peer, and it belongs to the in-flight head
 **Same-slot steps.** `w_ac_dec[s]` and `w_cr_dec[s]` count the cycle's
 handshakes for slot `s` over all peers, and the counters subtract the count;
 `w_cr_dt_now` / `w_cr_pd_now` OR the cycle's CRs for the event taps
-(`onyx_ccu.sv:860-892`). `w_cr_last[p]` marks the highest-indexed peer
+(`onyx_ccu.sv:972-1004`). `w_cr_last[p]` marks the highest-indexed peer
 answering a given slot in the cycle, so a gather completed by two peers at
 once reports once.
 
 **Single supplier.** Under MESI at most one peer holds a line Exclusive or
 Modified, so at most one CR per slot carries DataTransfer. A second is a
-simulation error (`onyx_ccu.sv:1839-1842`); in the RTL the
+simulation error (`onyx_ccu.sv:2015-2018`); in the RTL the
 highest-indexed answering peer's PassDirty would win.
 
 `w_gathered[s] = (r_cr_left[s] == 0)` and `w_ac_all[s] = (r_ac_left[s] ==
-0)` sit in their own `always_comb` (`onyx_ccu.sv:606-611`): the release
+0)` sit in their own `always_comb` (`onyx_ccu.sv:718-723`): the release
 term reads the presented memory AR, whose candidate reads these flags, and
 one block for both looked like a combinational cycle to the scheduler.
 
@@ -113,7 +113,7 @@ head: `w_cd_tgt[p] = r_dir[w_sni_head[p]]`. Each buffer has one write port,
 so for each buffer `a` the pick takes one peer per cycle among those with
 `s_cdvalid` and an outstanding snoop targeting `a`, by rotating priority
 from `r_cd_rr[a]`; the pointer moves one past the writer
-(`onyx_ccu.sv:910-933`, `1620-1623`).
+(`onyx_ccu.sv:1022-1045`, `1771-1774`).
 
 ```
 s_cdready[p] = cdvalid & outstanding & (p is buffer w_cd_tgt[p]'s pick)

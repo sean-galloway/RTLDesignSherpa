@@ -23,7 +23,7 @@
 
 # Event Taps and Debug Taps
 
-**RTL:** `onyx_ccu.sv:434-453` (ports), `1539-1586` (drive).
+**RTL:** `onyx_ccu.sv:505-524` (ports), `1919-1966` (drive).
 
 Both sets are outputs of `onyx_ccu` that nothing inside it reads. The event
 taps feed `onyx_monlite` and `onyx_counters`; the debug taps keep the pair
@@ -53,7 +53,7 @@ Two design points carry findings with them:
   different slot's gather in the same cycle; a single `evt_gather` bit
   merged them and lost an event that nothing counted (TASK-001 step 6b).
   Two peers completing the *same* slot report once (`w_cr_last`).
-- **`evt_lock_wait_addr` is assigned per element** (`onyx_ccu.sv:1764-1769`):
+- **`evt_lock_wait_addr` is assigned per element** (`onyx_ccu.sv:1940-1945`):
   a whole-array alias made sv2v pack `w_cand_addr`, which the formal
   harness exposes per element.
 

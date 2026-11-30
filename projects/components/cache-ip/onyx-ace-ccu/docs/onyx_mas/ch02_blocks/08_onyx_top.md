@@ -43,7 +43,7 @@ depth, a power of two of at least 2).
 
 - **The grant's port, slot and address** reach the observer from the debug
   taps (`dbg_grant_dir`, `dbg_grant_slot`, `dbg_grant_addr`), which are
-  the same signals as the grant's (`onyx_ccu.sv:1787-1790`).
+  the same signals as the grant's (`onyx_ccu.sv:1963-1966`).
 - **The memory read's slot** is `mem_arid[SLOT_W-1:0]`, sampled in the
   `evt_mem_ar` cycle.
 - **The write-back's requester** is `N_PORTS` for an IO write and 0 for a

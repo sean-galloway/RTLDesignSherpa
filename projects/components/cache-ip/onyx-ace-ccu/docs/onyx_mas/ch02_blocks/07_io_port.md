@@ -23,10 +23,10 @@
 
 # ACE-Lite IO Port
 
-**RTL:** `onyx_ccu.sv:129-160` (header), `534-539` (domain decode),
-`576-588` (IO state), `627-632` and `652-655` (candidate), `705-711`
-(grant kind and peers), `1104-1118` (the write gates), `1336-1377`,
-`1390-1404`, `1498-1525` (sequential), `1642-1660` (simulation contract).
+**RTL:** `onyx_ccu.sv:134-165` (header), `653-658` (domain decode),
+`695-707` (IO state), `746-751` and `771-774` (candidate), `902-908`
+(grant kind and peers), `1407-1421` (the write gates), `1661-1702`,
+`1715-1729`, `1878-1905` (sequential), `2022-2040` (simulation contract).
 
 The IO port is requester `IO = N_PORTS`: one non-caching master with
 AXI4 plus `AxSNOOP`, `AxDOMAIN`, `AxBAR` and no snoop channels. It uses the
@@ -44,9 +44,9 @@ w_io_aw_sh = io_awdomain[0] ^ io_awdomain[1]
 
 Non-shareable (`00`) and system (`11`) are not snooped. `io_arsnoop`,
 `io_awsnoop`, `io_arbar` and `io_awbar` are not decoded: the domain alone
-picks the kind (`onyx_ccu.sv:1804-1806`), and the simulation checks name a
+picks the kind (`onyx_ccu.sv:1980-1982`), and the simulation checks name a
 shareable read whose `ARSNOOP` is not ReadOnce or a shareable write whose
-`AWSNOOP` is not WriteUnique / WriteLineUnique (`onyx_ccu.sv:1849-1864`).
+`AWSNOOP` is not WriteUnique / WriteLineUnique (`onyx_ccu.sv:2025-2040`).
 
 ## State
 
@@ -92,7 +92,7 @@ cache supplies the line, its CD beats land in the IO's buffer and the IO's
 replay engine delivers `io_arlen + 1` beats starting at the IO address's
 beat within the line (ch02/05); the memory beats are dropped. A PassDirty
 supply is absorbed like a cache fill's. The v1 contract is a full-width
-INCR read within one line, checked in simulation (`onyx_ccu.sv:1849-1857`);
+INCR read within one line, checked in simulation (`onyx_ccu.sv:2025-2033`);
 the replay comes from a line buffer.
 
 **ReadNoSnoop.** No peers: the slot is gathered and all-accepted at once,
@@ -108,7 +108,7 @@ The IO read's slot frees on its last beat (`r_rack` was set at the grant);
 **WriteUnique / WriteLineUnique.** The slot has no read and no AR to take.
 Every cache receives `ACSNOOP` CleanInvalid; the IO's AW stays unaccepted
 while the slot gathers and any PassDirty line is absorbed. The IO write
-becomes a write-port candidate when (`onyx_ccu.sv:1278-1286`):
+becomes a write-port candidate when (`onyx_ccu.sv:1412-1420`):
 
 ```
 io_awvalid & w_io_aw_sh & r_iow_slot_vld

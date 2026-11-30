@@ -29,7 +29,7 @@
 
 onyx holds every transaction in flight in one table of SLOTS entries shared by all ports; a slot is the manager's unit of serialization. A slot carries the requester port, the line, the request class, the taken AR's ID and attributes, the counts of peers yet to accept the AC and yet to answer, the verdict bits (`DataTransfer`, `PassDirty`), and the completion bits (memory read issued and drained, replay done, absorption issued and done, retire seen). The memory read ID is the slot index, so a memory beat names its slot directly and the requester sees its own AR ID back.
 
-SLOTS defaults to 18 (`onyx_ccu.sv:222`), which is N_PORTS times (MSHR_COUNT plus 1) at two ports and jet-prime's MSHR_COUNT of 8: every entry of every cache and every upgrade can be in flight at once and no cache waits for a slot. The IO port's one read and one write are not in that sum.
+SLOTS defaults to 18 (`onyx_ccu.sv:287`), which is N_PORTS times (MSHR_COUNT plus 1) at two ports and jet-prime's MSHR_COUNT of 8: every entry of every cache and every upgrade can be in flight at once and no cache waits for a slot. The IO port's one read and one write are not in that sum.
 
 ## The per-line rule
 
@@ -41,8 +41,8 @@ Two transactions on the same line never proceed together. A grant candidate whos
 
 Three arbiters rotate, and the slot picks below take a bounded turn:
 
-- the grant, over the N_PORTS caches and the IO port (requester N_PORTS): priority starts one past the last granted requester, so a requester that lost a cycle wins the next contested one (`onyx_ccu.sv:774-789`, `1547`). Requesters that want the same line are not left to the rotation: each candidate carries its age from its first presented cycle and the oldest candidate for a line is the only one eligible for it, so no same-line requester overtakes a waiting one more than once, however long the line stays locked (onyx BUG-004; Chapter 2.2 of the MAS);
-- the write port, over the N_PORTS write-back channels, the absorption and the IO write (N_PORTS + 2 candidates), the same way (`onyx_ccu.sv:535`, `1323-1335`);
+- the grant, over the N_PORTS caches and the IO port (requester N_PORTS): priority starts one past the last granted requester, so a requester that lost a cycle wins the next contested one (`onyx_ccu.sv:886-901`, `1698`). Requesters that want the same line are not left to the rotation: each candidate carries its age from its first presented cycle and the oldest candidate for a line is the only one eligible for it, so no same-line requester overtakes a waiting one more than once, however long the line stays locked (onyx BUG-004; Chapter 2.2 of the MAS);
+- the write port, over the N_PORTS write-back channels, the absorption and the IO write (N_PORTS + 2 candidates), the same way (`onyx_ccu.sv:647`, `1467-1479`);
 - the CD write into each requester port's snoop-data buffer, over the peers wanting it (Chapter 3.4).
 
 There are three picks among table slots: the absorption, each requester's replay load, and the memory AR. Each takes the lowest eligible slot by default. Each also keeps its own turn pointer: once SLOT_PICK_T (default 64) takes have gone to other slots ahead of the turn-holder, the pick is forced to it. A slot that stays eligible is therefore overtaken at most (SLOT_PICK_T + 1) x (SLOTS - 1) times. Until onyx BUG-007 and BUG-008 these picks were plain lowest-first scans, and the liveness harness showed those scans unbounded. A pure rotation, tried first, lost the low-slot write combining (up to +19 % cycles on an all-write hot set).

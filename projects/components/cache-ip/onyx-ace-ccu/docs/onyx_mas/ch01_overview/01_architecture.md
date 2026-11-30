@@ -72,7 +72,7 @@ that hold a pick stable until its handshake. In one cycle, independently:
 - the write port may advance its one burst by one handshake;
 - any number of slots may be released.
 
-The single sequential block (`onyx_ccu.sv:1420-1741`) updates all of these
+The single sequential block (`onyx_ccu.sv:1564-1917`) updates all of these
 from the cycle's handshakes. The only state machine is the write port's
 four-state burst sequencer (`r_wstate`); every data path is a held pick, in
 line with the house rule against FSMs on the data path
@@ -107,18 +107,18 @@ copy of the HAS Figure 2.1 source kept in step with it.
 
 ### 1. The slot index is the memory read ID
 
-`mem_arid = IW'(slot)` (`onyx_ccu.sv:974`). A returning beat names its slot
+`mem_arid = IW'(slot)` (`onyx_ccu.sv:1096`). A returning beat names its slot
 directly, so the R router needs no lookup, several reads are outstanding at
 once (one per slot), and the requester's own `ARID` is restored from the
 slot (`r_arid`) on the way back. The elaboration check
-`2**AXI_ID_WIDTH >= SLOTS` (`onyx_ccu.sv:475`) is this rule.
+`2**AXI_ID_WIDTH >= SLOTS` (`onyx_ccu.sv:541`) is this rule.
 
 ### 2. Counters, not a response window
 
 Each slot carries `r_ac_left` and `r_cr_left`, the peers yet to accept the
 AC and yet to answer. They are loaded at the grant with the slot's peer
 count and step down by the number of the cycle's handshakes for that slot,
-not by one (`w_ac_dec`, `w_cr_dec`, `onyx_ccu.sv:753-777`): two peers can
+not by one (`w_ac_dec`, `w_cr_dec`, `onyx_ccu.sv:972-1004`): two peers can
 accept or answer for the same slot in one cycle, and a per-peer decrement
 written twice to one register lands once (the first IO read against two
 sharers hung on exactly that).
