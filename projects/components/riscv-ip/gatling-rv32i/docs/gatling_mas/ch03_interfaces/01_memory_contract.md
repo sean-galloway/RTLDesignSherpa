@@ -31,6 +31,7 @@ Every memory the barrel touches answers exactly one stage after it is asked:
 | Instruction | F | D | `gatling_mem_bram` port A |
 | Register file | D | X | `gatling_regfile` |
 | Data (load) | X | W | `gatling_mem_bram` port B |
+| Xcell return | X (`xc_ok` the same cycle) | W (`xc_rdata`) | `gatling_xcell` |
 
 : Table 3.1: Request and data stages
 

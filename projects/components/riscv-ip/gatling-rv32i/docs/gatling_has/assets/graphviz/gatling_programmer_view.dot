@@ -13,14 +13,14 @@ digraph gatling_programmer_view {
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
-    label="gatling as a programmer sees it - four harts, one datapath, one 16 KB bank each";
+    label=<<B>gatling as a programmer sees it - four harts (NUM_HARTS = 4), one datapath, one 16 KB bank each</B>>;
 
     c0 [label="Hart 0 (architectural state)\nPC, x1-x31, halt state, run bit", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     c1 [label="Hart 1\nPC, x1-x31, halt state, run bit", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     c2 [label="Hart 2\nPC, x1-x31, halt state, run bit", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     c3 [label="Hart 3\nPC, x1-x31, halt state, run bit", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
-    dp [label="One Shared RV32I Datapath (combinational, time-sliced)\ndecode, immediates, ALU, branch compare, load / store alignment\nserves the harts in strict rotation: each gets one instruction every four clocks,\nwhatever the other three do; no CSR state (every CSR reads 0, mhartid included)",
+    dp [label="One Shared RV32I Datapath (combinational, time-sliced)\ndecode, immediates, ALU, branch compare, load / store alignment\nserves the harts in strict rotation: each gets one instruction every four clocks,\nwhatever the other three do; no CSR state (every CSR reads 0, mhartid included)\nXcell (custom-0, tetrad build only): each hart reaches its own cell, never another's",
         width=9.0, style="filled", fillcolor="white"];
 
     bar [label="Program / Data Memory (one 16 KB bank per hart, selected by the hart, never by an address bit)\nbank 0   |   bank 1   |   bank 2   |   bank 3   -- each seen by its hart at every address; four images linked at the same base",

@@ -24,7 +24,7 @@
 
 ## Purpose
 
-The board's memory system: one program/data bank per context in one true-dual-port block RAM, the AXIL loader, per-context run control and per-context status registers. Derived from `kestrel_mem_bram`: the same AXIL leaves, the same load/run discipline and the same register semantics, widened to four contexts.
+The board's memory system: one program/data bank per context in one true-dual-port block RAM, the AXIL loader, per-context run control and per-context status registers. Derived from `kestrel_mem_bram`: the same AXIL leaves, the same load/run discipline and the same register semantics, widened to `NUM_HARTS` contexts (4..16: the per-context register block holds 16; both bounds and the bank-field fit are elaboration-time `$error`s).
 
 ### Figure 2.2: gatling_mem_bram composition
 
@@ -37,7 +37,7 @@ The host's AXI4-Lite port is the left column and the core's memory ports the rig
 `MEM_WORDS` words per context (default 4096, 16 KB), indexed `{ctx, word}`. A context's bank is its whole address space -- the bank index is the context, never an address bit -- so four images linked at the same base (the riscv-tests link at 0x8000_0000) load side by side.
 
 - Port A fetches: `{imem_ctx, imem_addr}` in F, the word in D.
-- Port B is the core's data port while a context's load or store is in X (word in W), and the loader's otherwise. The core always wins; the loader waits a cycle (W is held off while the core owns port B).
+- Port B is the core's data port while a context's load or store is in X (word in W), and the loader's otherwise. The core always wins; the loader waits (W is held off, `fub_wready` has `!core_b`, and AR is held off, `fub_arready` has `!ld_wr && !core_b`). The workbook [REF-12] sheet "D board loader" maps both gates.
 - A store and a fetch never touch the same word on one edge: they belong to different contexts, so different banks.
 
 ## Loader rules
@@ -58,3 +58,5 @@ A loader write lands only in a bank whose context is held (run = 0); a write to 
 : Table 2.4: gatling_mem_bram registers (addr[17] = 1; memory below, bank in addr[15:14])
 
 Status holds its values after the context is stopped and clears when its run bit rises.
+
+A CTRL write needs `wstrb[0]` and then takes every run bit from `wdata[NUM_HARTS-1:0]`; with `NUM_HARTS` above 8 a write that strobes only byte 1 is ignored. The decode is partial: with addr[8] clear only addr[3:2] select (so CTRL also answers at 0x2_0010, ...), and with addr[8] set only the context field addr[4 +: HART_W] and addr[3:2] select, so the per-context block repeats every 0x10 x `NUM_HARTS`. Every response is OKAY.

@@ -16,7 +16,7 @@ digraph gatling_mem_bram {
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
-    label="gatling_mem_bram - AXI4-Lite loader, run / status registers and one 16 KB bank per context (on aclk)";
+    label=<<B>gatling_mem_bram - AXI4-Lite loader, run / status registers and one 16 KB bank per context (on aclk)</B>>;
 
     host  [label="Host AXI4-Lite Port (s_axil_*, flopped at the skids)\naddr[17] = registers, else memory;\naddr[15:14] = context bank, addr[13:2] = word", group=H, style="rounded,filled", fillcolor="#E2EFDA"];
     core  [label="Core Memory Ports (to gatling_core)\nimem_ctx, imem_addr -> imem_rdata (next cycle)\ndmem_req, dmem_ctx, addr, wstrb, wdata -> dmem_rdata (next cycle)\nhart_run[3:0] out; halted, halt_cause, rvfi beat in", group=K, style="rounded,filled", fillcolor="#E2EFDA"];

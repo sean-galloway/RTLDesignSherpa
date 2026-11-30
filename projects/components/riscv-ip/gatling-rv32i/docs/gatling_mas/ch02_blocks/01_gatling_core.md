@@ -55,12 +55,14 @@ Figure 1.1 (Chapter 1) draws the stages and the lanes between them; the table na
 |---|---|---|---|
 | F | `sel_q` | PC of the context to the instruction RAM | `d_valid`, `d_ctx`, `d_pc` |
 | D | `d_ctx` | Fetched word decoded (rv32i_decode) and its immediate built (rv32i_imm_gen); register read issued with `{d_ctx, rs1}`, `{d_ctx, rs2}`; PC+imm and PC+4 formed | control bundle, `x_pc_imm`, `x_pc4`, `x_imm`, `x_insn` |
-| X | `x_ctx` | Operands arrive from the register file; ALU, branch comparator, next PC, misalignment and halt; data access issued; the context's PC (or halt) written | `w_*`: the writeback value, load selectors, RVFI fields |
-| W | `w_ctx` | Load word arrives, aligned and extended; register write `{w_ctx, rd}`; RVFI beat | |
+| X | `x_ctx` | Operands arrive from the register file; ALU, branch comparator, next PC, misalignment and halt; data access issued; Xcell instruction presented on `xc_*` and answered (`xc_ok`); the context's PC (or halt) written unless it stalled | `w_*`: the writeback value, load and Xcell selectors, RVFI fields |
+| W | `w_ctx` | Load word (or `xc_rdata`) arrives; load aligned and extended; register write `{w_ctx, rd}`; RVFI beat | |
 
 : Table 2.2: Work per stage
 
 PC+imm and PC+4 are formed in D because both operands are known there, which keeps the adders off X; X only selects.
+
+The common-rv32i blocks sit in D (`u_decode`, `u_imm_gen`) and X (`u_alu`); "The common-rv32i Blocks in gatling" at the end of this chapter lists their parameters and connections. The register file `u_regfile` is read in D with `rs1_addr = d_is_xc ? d_insn[11:7] : d_insn[19:15]` and `rs2_addr = d_insn[24:20]`, and written from W.
 
 ## Per-context state
 
@@ -68,7 +70,11 @@ The PC file `pc_mem[c]`, with its flag `pc_fresh[c]`, and `halted_q[c]`, `cause_
 
 The PC file is a NUM_HARTS x 32 distributed RAM: X writes it at `x_ctx` and F reads it asynchronously at `sel_q`. The rotation keeps those on different contexts. A RAM has no reset, so `pc_fresh[c]` does that job. Reset sets it, and so does `hart_run[c]` low. The context's first PC write clears it, and while it is set F reads RESET_ADDR. A halt writes no PC and leaves the flag alone, so a context that halts on its first instruction still shows that instruction's address. `halted_q` and `cause_q` stay flops because the `halted` and `halt_cause` ports present every context at once.
 
-Validity is carried per stage (`d_valid`, `x_valid`, `w_valid`) and re-qualified by `hart_run` of the stage's context at every stage, so stopping a context kills its in-flight instruction in whichever stage holds it: no store, no PC update, no register write, no retirement.
+Validity is carried per stage (`d_valid`, `x_valid`, `w_valid`) and re-qualified by `hart_run` of the stage's context at every stage (`f_valid`, `d_live`, `x_live`, `w_live`), so stopping a context kills its in-flight instruction in whichever stage holds it: no store, no PC update, no register write, no retirement.
+
+The update rule per context, in priority order: `hart_run[c]` low sets `pc_fresh[c]` and clears the halt; otherwise, for the context in X, a halt sets `halted_q` and the cause, ECTX sets `halted_q` with cause 8, a stall changes nothing, and anything else writes `pc_mem[x_ctx] <= next_pc` and clears `pc_fresh`. The PC write enable is `pc_we = x_live & ~halt_now & ~x_stall & ~x_ectx`. The workbook [REF-12] sheet "D X-stage commit" tabulates the rule over every legal combination and proves the write enable minimal.
+
+`order_q[c]`, the per-context RVFI order, counts that context's retirements in W and clears while the context is held.
 
 ## Halts (context-lock)
 
@@ -83,3 +89,9 @@ In X the instruction goes out on the `xc_*` port and `gatling_xcell` answers `xc
 POP rd and CFG rd return their value on `xc_rdata` one cycle after X, in W, where it is selected ahead of the load path. ECTX completes like a halt without being a trap: the PC is frozen, `halted[c]` rises with cause 8 (HALT_DONE, outside kestrel's 0-5 and F) and `done[c]` with it, and the retirement beat has `rvfi_trap = 0`. funct3 111 stays illegal.
 
 With `XCELL_EN = 0` every Xcell term is a constant zero and the core is the barrel it was; `xc_ok` and `xc_rdata` are ignored, and the instances that do not build Xcell tie them to zero.
+
+## Writeback and RVFI
+
+W selects the register write data as `xc_rdata` for an Xcell instruction, else the aligned load data for a load, else `w_wb` (the CSR-stub zero, the LUI immediate, the link, or the ALU result, formed in X). An Xcell instruction never loads (`x_dmem_req` is masked), so the order of the first two arms never matters. The register is written when `w_live & w_rd_wb`, where `w_rd_wb` already excludes x0 and a halting instruction.
+
+RVFI follows kestrel_core's field rules: rd fields are zero when nothing is written, and memory fields are zero for a misaligned (halting) access. Two Xcell details: for POP and CFG `rvfi_rs1_addr` is insn[19:15] while `rvfi_rs1_rdata` is the value of insn[11:7] (the register D read for every Xcell instruction), and an ECTX beat reports `rvfi_pc_wdata = pc + 4` although the PC is frozen. Neither is checked by riscv-formal, which does not model custom-0.

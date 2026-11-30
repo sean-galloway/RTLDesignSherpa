@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ------------------------------------------------------------
-# GATLING-RV32ITETRAD Micro-Architecture Specification PDF Generator
+# GATLING-RV32I Micro-Architecture Specification PDF Generator
 # ------------------------------------------------------------
 # Usage:
 #   ./generate_mas_pdf.sh [--rev <version>] [--help]
@@ -84,7 +84,7 @@ Example:
   $0 --rev 0.2
 
 Description:
-  This script generates a DOCX and PDF version of the GATLING-RV32ITETRAD
+  This script generates a DOCX and PDF version of the GATLING-RV32I
   Micro-Architecture Specification by invoking the md_to_docx.py
   converter. It stitches together the Markdown chapters, applies page
   breaks, and includes assets for images and diagrams.
@@ -131,7 +131,7 @@ cd "${SCRIPT_DIR}"
 # Run converter
 # ------------------------------------------------------------
 echo "------------------------------------------------------------"
-echo " Generating GATLING-RV32ITETRAD Micro-Architecture Specification"
+echo " Generating GATLING-RV32I Micro-Architecture Specification"
 echo "------------------------------------------------------------"
 echo "  Version:     ${REV}"
 echo "  Input:       ${MAS_INDEX}"

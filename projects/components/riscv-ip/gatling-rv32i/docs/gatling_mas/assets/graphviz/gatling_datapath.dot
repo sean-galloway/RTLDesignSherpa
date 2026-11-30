@@ -21,21 +21,21 @@ digraph gatling_datapath {
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
-    label="gatling_core - four-context barrel RV32I (one stage per rank; every stage holds a different context)";
+    label=<<B>gatling_core - NUM_HARTS-context barrel RV32I (default 4; one stage per rank; every stage holds a different context)</B>>;
 
     // ---- F ----------------------------------------------------------------
-    hrun  [label="Run Control Port\nhart_run[3:0] (comb)\n1 = run, 0 = hold at RESET_ADDR;\nlow re-qualifies every stage valid", group=F, style="rounded,filled", fillcolor="#E2EFDA"];
-    rot   [label="Rotation Counter\nsel_q (2-bit flop, +1 every clock)\nnames the context in F", group=A, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    pcb   [label="Context State Bank (one entry per context)\npc_mem[4] (distributed RAM) + pc_fresh[4] (reads RESET_ADDR)  |  halted_q[4], cause_q[4] flops (the halted / halt_cause outputs)\nF reads pc_mem[sel_q]; X writes the entry of the context it holds", group=A, width=5.6, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    hrun  [label="Run Control Port\nhart_run[NUM_HARTS-1:0] (comb)\n1 = run, 0 = hold at RESET_ADDR;\nlow re-qualifies every stage valid", group=F, style="rounded,filled", fillcolor="#E2EFDA"];
+    rot   [label="Rotation Counter\nsel_q (flop, +1 every clock,\nwraps at NUM_HARTS-1); names the context in F", group=A, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    pcb   [label="Context State Bank (one entry per context)\npc_mem[NUM_HARTS] (distributed RAM) + pc_fresh (reads RESET_ADDR)  |  halted_q, cause_q flops (the halted / halt_cause outputs)\nF reads pc_mem[sel_q]; X writes the entry of the context it holds", group=A, width=5.6, peripheries=2, style="filled", fillcolor="#D6E4F0"];
     insn  [label="Instruction Word (one stage after the fetch)\nd_insn = imem_rdata", group=Q, style="rounded,filled", fillcolor="#E2EFDA"];
 
     // ---- D ----------------------------------------------------------------
     fd    [label="F->D Register\nd_valid = hart_run & ~halted_q (of sel_q)\nd_ctx, d_pc", group=F, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    dec   [label="Decode Truth Table\nrv32i_decode - u_decode\ncontrol bundle, halt cause", group=C, style="filled", fillcolor="white"];
+    dec   [label="Decode Truth Table\nrv32i_decode - u_decode\ncontrol bundle, halt cause\nXcell (XCELL_EN): custom-0, funct3 != 111;\nrs1 read from insn[11:7], cause dropped", group=C, style="filled", fillcolor="white"];
     immg  [label="Immediate Generator\nrv32i_imm_gen - u_imm_gen\nI / S / B / U / J by opcode", group=I, style="filled", fillcolor="white"];
-    rf    [label="Context Register Files\ngatling_regfile - u_regfile\n4 x 32 regs in block RAM (2 copies)\nread {d_ctx, rs} in D, data in X\nwritten {w_ctx, rd} in W", group=R, shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    rf    [label="Context Register Files\ngatling_regfile - u_regfile\nNUM_HARTS x 32 regs in block RAM (2 copies)\nread {d_ctx, rs} in D, data in X\nwritten {w_ctx, rd} in W", group=R, shape=cylinder, style="filled", fillcolor="#E8DFF5"];
     padd  [label="PC Adders (combinational, in D)\nd_pc + imm  |  d_pc + 4", group=F, style="filled", fillcolor="white"];
-    dx    [label="D->X Register\nx_valid = d_valid & hart_run[d_ctx]  |  x_ctx, x_pc, x_imm, x_pc_imm, x_pc4, x_insn (rd, funct3)\ncontrol bundle: alu_op, src selects, rd_wen, dmem_req / we, branch, jump, jalr, csr_stub, lui, decode cause",
+    dx    [label="D->X Register\nx_valid = d_valid & hart_run[d_ctx]  |  x_ctx, x_pc, x_imm, x_pc_imm, x_pc4, x_insn (rd, funct3)\ncontrol bundle: alu_op, src selects, rd_wen, dmem_req / we, branch, jump, jalr, csr_stub, lui, decode cause, x_is_xc",
            group=C, width=11.0, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- X ----------------------------------------------------------------
@@ -46,15 +46,16 @@ digraph gatling_datapath {
     lsu   [label="Load / Store Issue (combinational; dmem_req, we, size from the bundle)\noffset = rs1[1:0] + imm[1:0] (off the carry chain)\nword address, wstrb = size << offset, wdata = rs2 << 8*offset\nmisaligned half / word: no strobes", group=R, style="filled", fillcolor="white"];
     wbs   [label="Writeback Select (combinational)\nCSR stub: 0 | LUI: imm | JAL / JALR: pc + 4 | else alu_y\nx_rd_wb = rd_wen & rd != x0 & ~halt_now", group=C, style="filled", fillcolor="white"];
     hlt   [label="Halt Resolve (combinational)\ncause = decode cause (from the bundle)\n| IALIGN (misaligned target)\n| LALIGN / SALIGN (misaligned access)\nhalt_now = x_live & |cause; w_trap to W", group=L, style="filled", fillcolor="white"];
-    ctxu  [label="Context Update (combinational, entry x_ctx)\nhart_run low: set pc_fresh (pc reads RESET_ADDR), clear halt\nhalt_now: set halted_q, cause_q (pc holds)\nelse: pc_mem <= next_pc, clear pc_fresh", group=L, style="filled", fillcolor="white"];
-    xw    [label="X->W Register\nw_valid = x_live  |  w_ctx, w_pc, w_pc_wdata, w_insn, w_trap, w_wb, w_rd_wb, w_rd, w_load, w_funct3, w_offset\nrs1 / rs2 addr + data, mem addr / masks / wdata (for RVFI)",
+    xcp   [label="Xcell Issue (combinational, XCELL_EN = 1)\nxc_req = x_live & x_is_xc; xc_reg0 = (rd == x0)\nxc_rs1 = value of insn[11:7]; xc_imm = insn[31:20]\nx_stall = xc_req & ~xc_ok", group=R, style="filled", fillcolor="white"];
+    ctxu  [label="Context Update (combinational, entry x_ctx)\nhart_run low: set pc_fresh (pc reads RESET_ADDR), clear halt\nhalt_now: set halted_q, cause_q (pc holds)\nECTX: set halted_q, cause 8 (pc holds)\nXcell stall (xc_ok = 0): nothing written\nelse: pc_mem <= next_pc, clear pc_fresh", group=L, style="filled", fillcolor="white"];
+    xw    [label="X->W Register\nw_valid = x_live & ~x_stall  |  w_ctx, w_pc, w_pc_wdata, w_insn, w_trap, w_wb, w_rd_wb, w_rd, w_load, w_funct3, w_offset, w_xc_rd\nrs1 / rs2 addr + data, mem addr / masks / wdata (for RVFI)",
            group=C, width=9.0, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- W ----------------------------------------------------------------
-    ret   [label="Retire\norder_q[4] (flops): order_q[w_ctx] + 1 per beat\nrvfi_* from the w_* fields, rvfi_ctx = w_ctx", group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    ldw   [label="Load Align / Extend and rd Select (combinational)\ndmem_rdata >> 8*offset; LB / LH sign, LBU / LHU zero, LW raw\nrd_wdata = load data or w_wb; rf_wen = w_live & w_rd_wb", group=R, style="filled", fillcolor="white"];
+    ret   [label="Retire\norder_q[NUM_HARTS] (flops): order_q[w_ctx] + 1 per beat\nrvfi_* from the w_* fields, rvfi_ctx = w_ctx", group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    ldw   [label="Load Align / Extend and rd Select (combinational)\ndmem_rdata >> 8*offset; LB / LH sign, LBU / LHU zero, LW raw\nrd_wdata = xc_rdata (Xcell) or load data or w_wb; rf_wen = w_live & w_rd_wb", group=R, style="filled", fillcolor="white"];
 
-    bar   [label="Memory and Trace Ports (registered-read memories: the answer arrives one stage later)\nimem_ctx, imem_addr -> imem_rdata   |   dmem_req, dmem_ctx, dmem_addr, dmem_wstrb, dmem_wdata -> dmem_rdata   |   halted, halt_cause, rvfi_*",
+    bar   [label="Memory and Trace Ports (registered-read memories: the answer arrives one stage later)\nimem_ctx, imem_addr -> imem_rdata   |   dmem_req, dmem_ctx, dmem_addr, dmem_wstrb, dmem_wdata -> dmem_rdata   |   xc_* -> xc_ok (same cycle), xc_rdata (next)   |   halted, halt_cause, done, rvfi_*",
            width=16.0, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2];
 
     // ---- F: fetch request down the left, instruction back up the right ----
@@ -94,13 +95,16 @@ digraph gatling_datapath {
     npc   -> ctxu  [xlabel="next_pc"];
     hlt   -> ctxu  [style=dashed, color="#777777", xlabel="halt_now, cause"];
     pcb   -> ctxu  [dir=back, xlabel="pc_mem[x_ctx] <= next_pc,\nor halted_q / cause_q set\n(end of X)"];
+    dx    -> xcp   [xlabel="x_is_xc, funct3,\nrd, imm"];
+    xcp   -> bar   [dir=both, xlabel="xc_* down (in X);\nxc_ok back (same cycle)"];
+    xcp   -> ctxu  [style=dashed, color="#777777", xlabel="x_stall, x_ectx"];
     lsu   -> bar   [xlabel="L/S beat: dmem_req, dmem_ctx,\naddress, wstrb, wdata (in X)", penwidth=1.8];
     lsu   -> xw    [xlabel="w_load, w_offset,\nRVFI mem fields"];
     wbs   -> xw    [xlabel="w_wb, w_rd_wb"];
 
     // ---- W ----------------------------------------------------------------
     xw    -> ldw   [xlabel="w_wb, w_load,\nw_offset, w_funct3"];
-    ldw   -> bar   [dir=back, color="#1A7A1A", xlabel="dmem_rdata\n(load word, in W)"];
+    ldw   -> bar   [dir=back, color="#1A7A1A", xlabel="dmem_rdata (load word)\nxc_rdata (POP rd / CFG rd)\nin W"];
     xw    -> ret   [xlabel="w_valid, w_ctx,\nretire fields"];
     rf    -> ldw   [dir=back, xlabel="rd_wdata to {w_ctx, rd}\n(end of W)"];
     ret   -> bar   [xlabel="rvfi_* (one beat\nper clock at most)"];
@@ -115,7 +119,8 @@ digraph gatling_datapath {
     { rank=same; npc; srcm; }
     { rank=same; alu; }
     { rank=same; wbs; lsu; }
-    { rank=same; hlt; }
+    { rank=same; hlt; xcp; }
+    hlt -> xcp [style=invis];
     { rank=same; ctxu; xw; }
     { rank=same; p_f; ret; ldw; p_r; }
     p_f -> ret [style=invis];

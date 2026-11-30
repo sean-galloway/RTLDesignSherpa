@@ -13,7 +13,7 @@ digraph gatling_regfile {
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
-    label="gatling_regfile - four context register files in one 128-entry block RAM (on clk)";
+    label=<<B>gatling_regfile - four context register files in one 128-entry block RAM (on clk)</B>>;
 
     rdp   [label="Read Address Port (from D)\nrs_ctx, rs1_addr, rs2_addr", group=L, style="rounded,filled", fillcolor="#E2EFDA"];
     wrp   [label="Write Port (from W)\nrd_ctx, rd_addr, rd_data, rd_wen", group=C, style="rounded,filled", fillcolor="#E2EFDA"];

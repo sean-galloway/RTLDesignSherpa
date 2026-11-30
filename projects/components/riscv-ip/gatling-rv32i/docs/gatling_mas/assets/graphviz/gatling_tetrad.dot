@@ -9,7 +9,9 @@
 // Source of truth: rtl/top/gatling_tetrad.sv, rtl/fub/gatling_xcell.sv.
 digraph gatling_tetrad {
     rankdir=TB;
-    graph [splines=ortho, nodesep=1.4, ranksep=1.0, newrank=true, fontname="Helvetica"];
+    graph [splines=ortho, nodesep=1.4, ranksep=1.0, newrank=true, fontname="Helvetica",
+           labelloc=t, labeljust=c, fontsize=12,
+           label=<<B>gatling_tetrad - the core, the Xcell unit and one of NUM_HARTS cells (on clk; Xcell and cells on a reset_sync N = 3)</B>>];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
 
@@ -41,19 +43,24 @@ digraph gatling_tetrad {
     min -> core -> mout [style=invis, minlen=3];
 
     pmem -> core [dir=both, xlabel="fetch {ctx, pc} / word;\nload, store"];
-    core -> xcell [xlabel="xc_req, ctx, funct3,\nreg0, rs1, imm (X)"];
+    core -> xcell [xlabel="xc_* (X)"];
     core -> xcell [dir=back, color="#1A7A1A", xlabel="xc_ok (X);\nxc_rdata (W)"];
 
     bar -> min [xlabel="fill: wr_valid,\naddr, data"];
     xcell -> min [xlabel="POP: rd_valid, rd_addr = head"];
     xcell -> min [dir=back, color="#1A7A1A", xlabel="rd_data (next cycle), occupancy"];
 
-    xcell -> alu [xlabel="POP x0: valid, op_line_a / b,\nfunc_sel, acc_ctrl, threshold"];
-    alu -> xcell [color="#1A7A1A", xlabel="PUSH x0: result_valid,\nline | flags"];
+    xcell -> alu [xlabel="POP x0: valid / ready, op_line_a / b,\nfunc_sel, acc_ctrl, threshold"];
+    alu -> xcell [color="#1A7A1A", xlabel="PUSH x0: result_valid / ready,\nline | flags"];
 
     xcell -> mout [xlabel="PUSH: wr_valid,\naddr = tail, data"];
     mout -> bar [xlabel="drain: rd_valid,\naddr / data"];
 
-    xcell -> bar [dir=both, style=dashed, color="#777777", minlen=2,
-                  xlabel="out: line_consumed,\nFLUSH {dest, tag}, KICK,\nctx_stalled / stall_op\n\nin: cfg_func_sel, op_lines,\nthreshold, credit_batch"];
+    sbp [label="Status / config seam\nout: line_consumed, flush_* {dest, tag},\nkick_*, event_flags, ctx_stalled / stall_op\nin: cfg_func_sel, op_lines, threshold, credit_batch",
+         shape=box, style="filled", fillcolor="white"];
+    { rank=same; alu; sbp; }
+    alu -> sbp [style=invis];
+    xcell -> sbp [dir=both, style=dashed, color="#777777"];
+    sbp -> bar [dir=both, style=dashed, color="#777777"];
+    alu -> bar [style=dashed, color="#777777", xlabel="alu_err_opcode"];
 }

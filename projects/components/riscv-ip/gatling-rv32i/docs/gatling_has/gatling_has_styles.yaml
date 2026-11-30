@@ -1,5 +1,5 @@
 # RTL Design Sherpa Corporate Document Styles
-# GATLING-RV32ITETRAD Hardware Architecture Specification
+# GATLING-RV32I Hardware Architecture Specification
 
 company:
   name: "RTL Design Sherpa"
@@ -109,7 +109,7 @@ title_page:
   logo: "assets/images/logo.png"
   logo_width: 2.5
   company: "RTL Design Sherpa"
-  title: "GATLING-RV32ITETRAD"
+  title: "GATLING-RV32I"
   subtitle: "Hardware Architecture Specification 0.1"
   date: "October 21, 2026"
   # Colors reference the colors section above

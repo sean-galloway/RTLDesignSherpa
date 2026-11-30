@@ -35,7 +35,7 @@ Nothing in this block waits on another context. A context's cell is its own (PRD
 
 | funct3 | Instruction | Completes when | Action |
 |---|---|---|---|
-| 000 | `POP x0` | the stager is empty and the input memory holds `cfg_op_lines` lines | read line A now (and B the next cycle), offer both to the ALU with `cfg_func_sel`, `cfg_threshold` and acc_ctrl = insn[21:20] |
+| 000 | `POP x0` | the stager is empty and the input memory holds two lines if `cfg_op_lines` is 2, else one | read line A now (and B the next cycle), offer both to the ALU with `cfg_func_sel`, `cfg_threshold` and acc_ctrl = insn[21:20] |
 | 000 | `POP rd` | the input memory holds a line | read it; it reaches rd in W |
 | 001 | `PUSH x0` | `alu_result_valid` and the result memory is not full | `alu_result_ready`; write `result_line \| result_flags` at the tail |
 | 001 | `PUSH rs1` | the result memory is not full | write rs1 at the tail |
@@ -72,14 +72,26 @@ Each context has one event bit, set by its KICK and cleared only while the conte
 Every interlock waits on something outside the context -- a line arriving, a result-memory slot draining, the drain controller taking a FLUSH, the ALU taking or returning an invocation -- with three exceptions that only the program can rule out, because the thing waited for is the waiting context's own next instruction:
 
 - `PUSH x0` with no invocation outstanding waits for a result that was never issued.
-- More than `PIPE_DEPTH + 1` `POP x0` outstanding (issued and not yet retired by a `PUSH x0`): the ALU holds `PIPE_DEPTH` and the stager one more, so the next `POP x0` waits for the stager, the stager for the ALU, and the ALU for a `PUSH x0` the stalled context can never reach.
+- More than `PIPE_DEPTH + 1` `POP x0` outstanding (issued and not yet retired by a `PUSH x0`; alu-infer's `PIPE_DEPTH` is 8, its default, in the tetrad): the ALU holds `PIPE_DEPTH` and the stager one more, so the next `POP x0` waits for the stager, the stager for the ALU, and the ALU for a `PUSH x0` the stalled context can never reach.
 - `WAIT` on a context that never KICKs or finishes.
 
 Outside those, no interlock can wait forever: the bounded-liveness proof (Chapter 5, `formal/gatling/xcell_live`) shows it on the real core and unit against a fair abstract cell. The tetrad program keeps one invocation outstanding (POP x0 then PUSH x0), well inside the bound.
 
 ## Status
 
-`ctx_stalled[c]` is set while context c's last X slot stalled and `ctx_stall_op[c]` names the instruction (funct3), `event_flags` shows the event bits, `kick_valid` / `kick_value` the KICKs. With the core's `done` these are the per-context status the PRD gives the tetrad MonBus (active, stall reason, done).
+`ctx_stalled[c]` is set while context c's last X slot stalled (cleared by its next completing Xcell instruction or by a hold) and `ctx_stall_op[c]` names the instruction (funct3) of the last stall, `event_flags` shows the event bits, `kick_valid` / `kick_value` the KICKs. With the core's `done` these are the per-context status the PRD gives the tetrad MonBus (active, stall reason, done).
+
+## The W-stage return
+
+The unit registers, every cycle, whether the instruction in X is a POP (`w_from_mem`), its context (`w_k`) and the CFG value for its `xc_imm` (`cfg_q`). One cycle later `xc_rdata` is the input memory's registered read data for that context on a POP, else `cfg_q`. The core uses it only in the W of a POP or CFG, so the free-running registers need no qualifier.
+
+## What a hold does not clear
+
+`hart_run[c]` low clears only `event_q[c]` and `stall_q[c]`. The head and tail pointers, the stager flags and its offered operands, and a pending FLUSH all survive a hold, as do the cell memories' contents and the ALU's invocations in flight. The pointers must survive, since the memories keep their lines; the rest means a restarted program inherits the cell's state (an offered operand pair still goes to the ALU, a pending FLUSH is still offered). The HAS (3.3) states this as part of the program's contract.
+
+## Decision tables
+
+The workbook [REF-12] sheets "D Xcell issue" and "D Xcell completion" carry every decision above as a term list, its invariants and a computed table: `xc_ok` per instruction, the WAIT bit, the fire decode, the stager's `op_v_q`, the input-memory read, FLUSH and the event and stall bits.
 
 ## Parameters
 

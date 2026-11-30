@@ -35,7 +35,7 @@ The rest of the cell does not exist yet (compute-eng-ip cell TASK-001/002): the 
 
 ## Reset
 
-A `reset_sync` (N = 3) gives the Xcell unit and the cell blocks a synchronized reset; the core synchronizes its own `rst_n` as it always has. The cell side leaves reset first, so the core never sees an unreset cell.
+A `reset_sync` (N = 3) gives the Xcell unit and the cell blocks a synchronized reset; the core synchronizes its own `rst_n` with an identical synchronizer, so both release on the same edge. The core's first instruction reaches X two clocks after its first fetch, so no Xcell instruction meets an unreset cell.
 
 ## Parameters
 

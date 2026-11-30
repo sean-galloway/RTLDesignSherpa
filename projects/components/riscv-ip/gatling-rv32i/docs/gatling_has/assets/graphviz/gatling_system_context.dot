@@ -16,13 +16,13 @@ digraph gatling_system_context {
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
-    label="gatling in a system - minimal integration (top) and the board build with the per-context memory system (bottom)";
+    label=<<B>gatling in a system - minimal integration (top) and the board build with the per-context memory system (bottom)</B>>;
 
     subgraph cluster_min {
         label="Minimal integration (integrator memories)"; style=dashed; fontsize=10;
         m_clk  [label="Clock / Reset / Run\nclk, rst_n, hart_run[3:0]", style="rounded,filled", fillcolor="#E2EFDA"];
-        m_core [label="Four-Context Barrel RV32I\ngatling_core (RESET_ADDR)\none instruction per clock, four contexts", width=3.6, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-        m_tr   [label="Trace Consumer\nRVFI retire beat + rvfi_ctx,\nhalted[3:0], halt_cause", style="rounded,filled", fillcolor="#E2EFDA"];
+        m_core [label="Four-Context Barrel RV32I\ngatling_core (RESET_ADDR, XCELL_EN = 0)\none instruction per clock, four contexts;\nxc_ok, xc_rdata ignored (tie 0)", width=3.6, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+        m_tr   [label="Trace Consumer\nRVFI retire beat + rvfi_ctx,\nhalted[3:0], halt_cause, done", style="rounded,filled", fillcolor="#E2EFDA"];
         m_mem  [label="Integrator Memories (registered read: the word arrives the next cycle)\ninstruction memory by {imem_ctx, imem_addr}   |   data memory by {dmem_ctx, dmem_addr},\nper-byte write merge on dmem_wstrb", width=7.0, style="rounded,filled", fillcolor="#E2EFDA"];
     }
     subgraph cluster_ld {

@@ -20,11 +20,11 @@
 ---
 
 
-# GATLING-RV32ITETRAD Hardware Architecture Specification Index
+# GATLING-RV32I Hardware Architecture Specification Index
 
 **Version:** 0.1
-**Date:** 2026-10-22
-**Purpose:** External architecture of gatling, the four-context barrel RV32I: what an integrator and a programmer see
+**Date:** 2026-11-29
+**Purpose:** External architecture of gatling, the NUM_HARTS-context barrel RV32I with the Xcell custom unit: what an integrator and a programmer see
 
 ---
 
@@ -38,30 +38,50 @@
 
 ### Chapter 1: Introduction
 
-- [What gatling Is](ch01_introduction/01_introduction.md)
+- [Purpose and Scope](ch01_introduction/01_purpose_and_scope.md)
 
-### Chapter 2: Programmer's Model
+### Chapter 2: System Overview
 
-- [Contexts, ISA and Halts](ch02_programmers_model/01_programmers_model.md)
+- [System Overview](ch02_system_overview/01_system_overview.md)
 
-### Chapter 3: Interfaces
+### Chapter 3: Architecture
 
-- [Core Ports and the Board Memory Map](ch03_interfaces/01_interfaces.md)
+- [ISA Scope](ch03_architecture/01_isa_scope.md)
+- [Programmer-Visible Machine State](ch03_architecture/02_machine_state.md)
+- [Xcell: Talking to the Cell](ch03_architecture/03_xcell.md)
+- [Address Map](ch03_architecture/04_address_map.md)
 
-### Chapter 4: Performance
+### Chapter 4: Interfaces
 
-- [Throughput and Clock](ch04_performance/01_performance.md)
+- [gatling_core Port Specification](ch04_interfaces/01_core_port_spec.md)
+- [gatling_tetrad Port Specification](ch04_interfaces/02_tetrad_port_spec.md)
+- [gatling_mem_bram Port Specification](ch04_interfaces/03_mem_bram_port_spec.md)
+- [Memory Contract](ch04_interfaces/04_memory_contract.md)
+- [Halt and Run Behavior](ch04_interfaces/05_halt_and_run.md)
+
+### Chapter 5: Performance
+
+- [Performance](ch05_performance/01_performance.md)
+
+### Chapter 6: Integration
+
+- [Integration Guide](ch06_integration/01_integration.md)
+
+### Chapter 7: Verification
+
+- [Verification Summary](ch07_verification/01_verification_summary.md)
 
 ---
 
 ## Related Documentation
 
-- **[GATLING MAS](../gatling_mas/gatling_mas_index.md)** - Micro-architecture
-- **[The Barrel Model](../barrel_model/barrel_model.md)** - Why four contexts
-- **[GATLING PRD](../../PRD.md)** - Requirements, the Xcell encoding table, owner decisions
-- **[Reading list](../../../references/microarchitecture-papers.md)** - The barrel's primary sources (entries 16-20) and the textbook chapters cited
+- **GATLING MAS** (`../gatling_mas/gatling_mas_index.md`) - Micro-architecture
+- **The Barrel Model** (`../barrel_model/barrel_model.md`) - Why four contexts
+- **GATLING PRD** (`../../PRD.md`) - Requirements, the Xcell encoding table, owner decisions
+- **common-rv32i MAS** (`../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/02_rv32i_decode.md`) - The shared decode, immediate generator, ALU and ISA package
+- **Reading list** (`../../../references/microarchitecture-papers.md`) - The barrel's primary sources (entries 16-20) and the textbook chapters cited
 
 ---
 
-**Last Updated:** 2026-10-22
+**Last Updated:** 2026-11-29
 **Maintained By:** RTL Design Sherpa Project
