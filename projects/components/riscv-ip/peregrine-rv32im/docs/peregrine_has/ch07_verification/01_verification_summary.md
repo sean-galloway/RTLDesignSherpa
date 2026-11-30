@@ -27,7 +27,7 @@ This chapter summarizes how the RTL described here was verified. The stage-by-st
 
 ## Regression
 
-The suite lives in `peregrine-rv32im/dv/tests` (Pattern B cocotb tests, Verilator, gate / func / full levels). The final run of TASK-001, after the last RTL edit: **88/88 cells at full, from `make clean-all`, no reruns** (seed base 489778646).
+The suite lives in `peregrine-rv32im/dv/tests` (Pattern B cocotb tests, Verilator, gate / func / full levels). The final run of TASK-001, after the last RTL edit, was 88/88 cells at full from `make clean-all` with no reruns (seed base 489778646). The suite has grown with the bus errors (TASK-005), the interrupt latency cells (TASK-007) and the `FETCH_W=2` cells of the shared predictor and I\$ (common-rv32i TASK-004): after the move of the shared blocks, **107/107 cells at full from clean** (101 + 6 `FETCH_W=2`).
 
 | Test | Device under test | What it checks |
 |------|-------------------|----------------|
@@ -37,11 +37,13 @@ The suite lives in `peregrine-rv32im/dv/tests` (Pattern B cocotb tests, Verilato
 | `test_peregrine_mext` | cacheless core | Generated programs of 15 hazard shapes around M instructions; register compare, RVFI shadow regfile, spike lockstep; interrupt and `mem_wait` variants, with interrupts taken on running M instructions and every `mepc` read held to the shadow trap-CSR model; a latency test of back-to-back divides under the timer, bounded at 40 cycles (measured 38) |
 | `test_peregrine_predictor` | cacheless core | The PRD §5 predictor streams on both `BP_EN` builds, every retired prediction held to a model; the A/B comparison |
 | `test_rv32_mdu` | `rv32_mdu` | All eight operations against a spec model: edge cross product plus seeded random; exact stall counts, cancel at every step |
-| `test_rv32_bpred` | `rv32_bpred` | Against an exact model, cycle by cycle, with randomized initial memory contents |
-| `test_rv32_icache` | `rv32_icache` | Exact refill counts (cold, warm, conflict, invalidate, last-beat miss), random streams, every word against the memory model |
+| `test_rv32_bpred` | `rv32_bpred` (common-rv32i) | Against an exact model, cycle by cycle, with randomized initial memory contents; `FETCH_W` 1 and 2 |
+| `test_rv32_icache` | `rv32_icache` (common-rv32i) | Exact refill counts (cold, warm, conflict, invalidate, last-beat miss), random streams, every word against the memory model; `FETCH_W` 1 and 2 |
 | `test_rv32_axi4_arb` | `rv32_axi4_arb` | Three masters, a slow out-of-order fabric; R/B routing by id, W order |
 | `test_rv32_clint` | `rv32_clint` | Against a cycle model, `MTIME_DIV` 1 and 3 |
 | `test_peregrine_sys` | `peregrine_top` | rv32ui (with `fence_i`), rv32um, rv32mi in spike lockstep on the cached build; a memory-stall soak; interrupts through the CLINT and the pins; self-modifying code through dirty D\$ lines; the uncached window; the interrupt lock |
+| `test_peregrine_buserr` | `peregrine_top` | Bus errors (TASK-005): every synchronous source (uncached load and store, amber load and store fills, I\$ fills) as a precise access fault, and the failed write-back as interrupt 16 with `mbuserr`; program checks, trace rules, the shadow trap-CSR model and (synchronous program) spike lockstep; with and without random memory stalls |
+| `test_peregrine_bpred_fixture` | (no simulator) | The `core_drills` predictor fixture matches `bpred_model.py` and `predictor_streams.py` and regenerates byte-identical |
 | `test_peregrine_amber_latency` | amber's pair rig | amber's CPU-port hit latency, asserted at the numbers PRD P13 records |
 
 : The peregrine regression
@@ -66,7 +68,7 @@ Under `formal/peregrine/`, SymbiYosys BMC on sv2v flats:
 |------|-------|--------|
 | riscv-formal, `checks` and `checks_dsp` | `peregrine_core`, `CACHE_EN=0`, predictor live with free initial tables, traps in, interrupts tied low | 52/52 on each `MUL_DSP` setting |
 | `core_props` | `peregrine_core`, every input free | 24 asserts at depth 20: the predictor training rule, commit precision, and the TASK-007 rules (no interrupt on the instruction after an `mret`; an interrupted M instruction leaves the unit idle); 13/13 covers |
-| `top_props` | `peregrine_top` with an amber stub whose response data is free on every cycle | Depth 28: every D-side access accepted once and retired with its own data; every fetch carries the memory word; 9/9 covers |
+| `top_props` | `peregrine_top` with an amber stub whose response data is free on every cycle | Depth 28: every D-side access accepted once and retired with its own data, and (with free error bits since TASK-005) an error response retires as an access fault of the right kind and an OKAY one never does; every fetch carries the memory word; 14/14 covers |
 | `mdu_ref` | `rv32_mdu` against the M reference | Bounded operands, depth 40: six of eight operations pass; `mulh` and `mulhsu` reached steps 38 and 37 in the time cap |
 
 : Formal results
@@ -86,8 +88,8 @@ Every stage ended with a mutation pass: each mutant rebuilt from clean, the fail
 
 - Interrupts are not in riscv-formal (P12); the directed suites and `core_props` cover them.
 - On some beats the predictor check accepts either of two predictions the pipeline timing allows; pinning those needs the lookup cycle modelled exactly.
-- No board run: peregrine has been verified in simulation and formal only. The hive HIVE-C integration is its planned system bring-up (TASK-004).
+- No board run: peregrine has been verified in simulation and formal only. The hive HIVE-C integration is its planned system bring-up (compute-eng-ip/hive TASK-001; peregrine TASK-004 was moved there).
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

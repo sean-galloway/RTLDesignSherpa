@@ -53,9 +53,10 @@ EX keeps one cause per instruction, in that order of precedence: the fetch fault
 In MEM, for the valid instruction there:
 
 - `mem_exc`: it carries an exception.
-- `mem_irq = valid & ~m_op & irq_pending & ~r_mem_irq_lock`: an interrupt attaches to it. `irq_pending` is registered in `rv32_csr` (one cycle behind the pins and enables, cleared for the cycle after a CSR write, trap or mret).
-- `mem_trap = (mem_exc | mem_irq) & ~mem_wait`.
-- `mem_mret` and `mem_csr_wen` require no exception and no interrupt.
+- `mem_irq_lv = valid & ~m_op & irq_pending & ~r_mem_irq_lock`: a sampled interrupt attaches to it. `irq_pending` is registered in `rv32_csr` (one cycle behind the pins and enables, cleared for the cycle after a CSR write, trap or mret, and held low by the mret progress rule below).
+- `mem_irq = mem_irq_lv | (valid & irq_take)`: or it is an M instruction EX already took for an interrupt (below).
+- `mem_trap = (mem_exc | mem_irq) & ~wb_fault & ~mem_wait`.
+- `mem_mret` and `mem_csr_wen` require `mem_valid` (MEM's instruction, not killed by a WB bus fault), no exception and no interrupt.
 
 If both an exception and an interrupt are present, the interrupt wins: the instruction never executed, mcause is the interrupt's, `mepc` is the instruction's PC, and after `mret` it executes again and raises its exception then.
 
@@ -111,8 +112,8 @@ Interrupts are sampled at MEM: a pending, enabled interrupt attaches to the vali
 
 ## CSR Read-After-Write
 
-CSR instructions read in EX and write in MEM. The CSR serialization interlock keeps a CSR instruction in ID while an older CSR instruction is in ID/EX or EX/MEM; there is no CSR forwarding. A non-CSR instruction cannot read a CSR, so no other hazard exists. The interrupt-pending decision reads `mie` and `mstatus` combinationally, so a CSR write that enables an interrupt affects the next instruction to reach MEM.
+CSR instructions read in EX and write in MEM. The CSR serialization interlock keeps a CSR instruction in ID while an older CSR instruction is in ID/EX or EX/MEM; there is no CSR forwarding. A non-CSR instruction cannot read a CSR, so no other hazard exists. The interrupt-pending decision is registered in `rv32_csr` (TASK-006): it is computed from `mie`, `mip` and `mstatus.MIE` each cycle and seen by the commit point one cycle later, and the cycle after any CSR write it reads 0. So a CSR write that enables an interrupt affects the instruction that reaches MEM two cycles after the write commits, and one that disables an interrupt is never followed by an interrupt taken on the old enables.
 
 ---
 
-**Last Updated:** 2026-11-27
+**Last Updated:** 2026-11-29

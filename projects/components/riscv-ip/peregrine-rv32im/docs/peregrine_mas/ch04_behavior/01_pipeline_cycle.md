@@ -31,7 +31,7 @@
 | n+1 | ID | Decode, immediate, register read with the WB bypass; forwarding selects computed against the two older instructions; interlocks evaluated; `br_target`, `br_tgt_hit`, `jalr_x` computed; ID/EX captures |
 | n+2 | EX | Forwarded operands; ALU or CSR read or M result; branch resolved against the guess; alignment checks; the predictor is written as the instruction leaves |
 | n+3 | MEM | Trap, `mret` or `fence.i` committed, or the CSR write, or the data access issued; MEM/WB captures |
-| n+4 | WB | Load aligned and extended; register written; forwarded to EX; RVFI retire |
+| n+4 | WB | Load aligned and extended; register written (and bypassed to ID); a non-load result forwarded to EX; RVFI retire |
 
 : Stage timeline
 
@@ -58,8 +58,8 @@ An event that arises during a hold (a mispredict in EX, a trap in MEM) is still 
 |-------|---------|-----------|
 | Mispredict | 2 | EX redirect flushes IF/ID and ID/EX |
 | Trap, `mret`, `fence.i` | 3 | MEM redirect flushes IF/ID, ID/EX and the instruction leaving EX |
-| Load-use | 1 | ID/EX takes a bubble, IF and ID hold |
-| Load to branch / JALR | 1 more | See "Hazards, Forwarding and Interlocks" |
+| Load-use, dependent instruction directly behind | 2 | `stall_lu`, then `stall_ldbr`: ID/EX takes a bubble each cycle, IF and ID hold; the consumer reads the load through the WB-to-ID bypass (TASK-006) |
+| Load-use, one instruction between | 1 | `stall_ldbr` only. See "Hazards, Forwarding and Interlocks" |
 | CSR behind CSR | up to 2 | ID waits until the older CSR instruction has left MEM |
 | M instruction | 33 / 1 / 2 | Hold-in-EX; EX/MEM takes bubbles |
 | Memory | any | `mem_wait` |
@@ -68,4 +68,4 @@ An event that arises during a hold (a mispredict in EX, a trap in MEM) is still 
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

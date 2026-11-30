@@ -25,23 +25,35 @@ handler returned; the M instruction started again; the timer caught it
 again. The program never advanced: a **livelock**, found by the test's
 timeout.
 
-The fix: an M instruction is not interruptible. It reaches MEM only with
+The first fix: an M instruction is not interruptible. It reaches MEM only with
 its result done, and the interrupt is taken on the next instruction. The
 boundary falls between the M instruction and its successor, and `mepc` is
 the successor's PC, so it is still precise.
 
-| | Interruptible M instruction | Uninterruptible (built) |
-|-|-----------------------------|-------------------------|
-| Precise | Yes | Yes |
-| Forward progress under a fast timer | No: livelock | Yes |
-| Worst interrupt latency | Lower | About 34 cycles more per back-to-back M instruction |
+| | Interruptible M instruction (first build) | Uninterruptible (stage 2) | Interrupted from EX, with the progress rule (TASK-007, built) |
+|-|-------------------------------------------|---------------------------|----------------------------------------------------------------|
+| Precise | Yes | Yes | Yes |
+| Forward progress under a fast timer | No: livelock | Yes | Yes (without the rule: no `tohost` in 14,600 cycles) |
+| Worst interrupt latency over back-to-back divides | Lower | About 34 cycles more per M instruction | Bound 40 cycles, measured 38 |
 
-: The trade (TASK-001 stage 2, ISSUE-001)
+: The trade (TASK-001 stage 2, ISSUE-001, TASK-007)
 
-The owner kept the simple solution ("do the simple solution first; we can
-reevaluate later") and the latency question is open as
-riscv-ip/peregrine-rv32im ISSUE-001. The general lesson is a handbook
-rule: an interrupt must not discard work that is already finished.
+The owner kept the simple solution first ("do the simple solution first;
+we can reevaluate later") and filed the latency as riscv-ip/peregrine-rv32im
+ISSUE-001. The re-evaluation (TASK-007) separated the two things that fix
+had tied together. A *running* M instruction is now interrupted from EX
+(`ex_m_irq`: the unit is busy, MEM is empty, an interrupt is pending): it
+moves to MEM tagged `irq_take`, traps there with `mepc` = its own PC, and
+the unit is cancelled. A *finished* one is still not interruptible, so no
+finished work is discarded. What prevents the livelock is a progress
+rule: the first instruction after an `mret` cannot be interrupted until
+it commits (`r_mret_shadow` holds the CSR file's interrupt decision low),
+so every interrupt return retires at least one instruction and a
+cancelled M instruction completes on its second issue.
+
+The general lessons are handbook rules: an interrupt must not discard
+work that is already finished, and a handler return must guarantee
+progress.
 
 ## Two more rules
 

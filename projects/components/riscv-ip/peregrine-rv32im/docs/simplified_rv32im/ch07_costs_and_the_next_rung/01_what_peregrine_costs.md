@@ -23,17 +23,20 @@ before the second load interlock).
 
 The 13.333 ns build of `peregrine_top` used 4,810 LUTs, 3,009
 flip-flops and 9 block RAM tiles on the xc7a100t-1 (TASK-006,
-`MUL_DSP=0`). The target period is 13.333 ns, 75 MHz, the
+`MUL_DSP=0`); with the bus errors and the interruptible M unit
+(TASK-005, TASK-007) it is 5,061 LUTs. The target period is 13.333 ns, 75 MHz, the
 owner's floor; amber's paths still set the margin (Chapter 5).
 
 ## What was left out
 
 | Not built | Why | Where it went |
 |-----------|-----|---------------|
-| Load and store access faults on bus errors | Not needed for the teaching core; bus errors are ignored | riscv-ip/peregrine-rv32im TASK-005 |
 | MonBus observation | Not built; counts come from the RVFI stream in simulation | PRD §4.6 (amended) |
-| Interruptible M instructions | Livelock risk; latency cost accepted | ISSUE-001 |
 | A return-address stack | Out of scope for a bimodal predictor (P5) | |
 | A non-blocking cache | One access in flight; it would be invisible (§2) | |
 
 : Deliberate omissions
+
+Two items once on this list were built later: precise access faults on
+bus errors (TASK-005, Section 3.1) and interrupting a running M
+instruction (TASK-007, Section 3.2).

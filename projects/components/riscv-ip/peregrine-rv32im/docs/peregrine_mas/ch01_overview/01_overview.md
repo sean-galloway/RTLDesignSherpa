@@ -46,6 +46,8 @@ Added:
 
 : What peregrine adds to merlin
 
+The `rv32_*` blocks in the last column were written for peregrine and moved to riscv-ip/common-rv32i in common-rv32i TASK-004, shared with gyrfalcon; peregrine builds them at their peregrine defaults (`FETCH_W=1`, `A_EXT=0`). Chapter 2 gives how peregrine instantiates each, and the common-rv32i MAS documents the blocks.
+
 ## The Stages
 
 | Stage | Work |
@@ -54,7 +56,7 @@ Added:
 | ID | Decode (`rv32i_decode` with `M_EXT` and `ZICSR`), immediate, register read with the WB bypass; forwarding selects; interlocks (load-use, load-to-branch, CSR); the branch/JAL target `pc + imm` and its compare against the guess |
 | EX | Forwarding muxes, ALU, branch compare, JALR target, mispredict detection and the EX redirect; CSR read and write-data; M-unit start and hold; alignment checks; predictor update |
 | MEM | The commit point: trap (exception or interrupt), `mret`, `fence.i`, CSR write; the data access is issued here |
-| WB | Load alignment and extension; register write; the WB forward; RVFI retire |
+| WB | Load alignment and extension; register write and the WB-to-ID bypass; the non-load result forwarded to EX; RVFI retire |
 
 : Work per stage
 
@@ -72,4 +74,4 @@ Added:
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

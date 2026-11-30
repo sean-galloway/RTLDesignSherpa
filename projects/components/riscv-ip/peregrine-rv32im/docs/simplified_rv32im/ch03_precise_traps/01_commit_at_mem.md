@@ -53,6 +53,7 @@ and `fence.i` redirect from MEM the same way and cost the same.
 
 | Stage | Exception | mcause |
 |-------|-----------|--------|
+| ID | Instruction access fault (cached build: the fetch's I\$ refill failed) | 1 |
 | ID | Illegal instruction | 2 |
 | ID | `ebreak` | 3 |
 | ID | `ecall` | 11 |
@@ -60,10 +61,18 @@ and `fence.i` redirect from MEM the same way and cost the same.
 | EX | Instruction address misaligned (a taken branch or jump target) | 0 |
 | EX | Load address misaligned | 4 |
 | EX | Store address misaligned | 6 |
+| WB | Load access fault (cached build: the response was an error) | 5 |
+| WB | Store access fault (cached build: the response was an error) | 7 |
 
 : Exceptions, where they are found, and their cause codes
 
-Bus errors are not on the list. The PRD planned load and store access
-faults on an AXI error response; they are not built, bus errors are
-ignored, and the work is filed as riscv-ip/peregrine-rv32im TASK-005
-(PRD §3, amended 2026-11-25).
+Bus errors were added after the first build (riscv-ip/peregrine-rv32im
+TASK-005). A failed instruction fetch rides to MEM like any other
+exception. A load or store learns that its access failed only from the
+response, and the response arrives in WB, so those two faults are taken
+at WB instead: the wrapper holds the core one more cycle on the error,
+the faulting instruction retires as a trap beat, and the instruction
+behind it in MEM, which has committed nothing, is killed. It is still
+precise. A failed write-back of a dirty line has no instruction to blame,
+so it becomes an interrupt (platform interrupt 16) with a status CSR,
+`mbuserr`.

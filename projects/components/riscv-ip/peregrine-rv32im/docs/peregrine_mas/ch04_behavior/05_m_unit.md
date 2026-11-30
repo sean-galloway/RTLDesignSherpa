@@ -33,6 +33,8 @@ The spec's busy scoreboard would let independent instructions pass the divider, 
 ex_m_valid = id_ex_q.valid & id_ex_q.m_op;
 mdu_start  = ex_m_valid & mdu_idle & ~mem_wait & ~mem_redirect_nw;
 ex_m_stall = ex_m_valid & ~mdu_done;
+ex_m_irq   = ex_m_valid & ~mdu_idle & ~mdu_done & ~ex_mem_q.valid &
+             csr_irq_pending & ~mem_wait;
 ```
 
 The unit's `cancel` is `mem_redirect` and its `consume` is `~mem_wait`.
@@ -42,10 +44,10 @@ The unit's `cancel` is `mem_redirect` and its `consume` is `~mem_wait`.
 While `ex_m_stall` is high:
 
 - the PC, IF/ID and ID/EX hold (the M instruction stays in EX);
-- EX/MEM takes a bubble each cycle (`ex_mem_flush_eff` includes `ex_m_stall`), so the instructions ahead drain to WB and retire;
+- EX/MEM takes a bubble each cycle (`ex_mem_flush_eff` includes `ex_m_stall & ~ex_m_irq`), so the instructions ahead drain to WB and retire; in the cycle `ex_m_irq` is high it takes the M instruction instead, tagged `irq_take`;
 - the ID interlock bubble is suppressed (it would overwrite the held instruction);
 - the EX redirect is suppressed (`ex_flush` includes `~ex_m_stall`): an M instruction that hit a stale BTB entry redirects only as it leaves;
-- the predictor is not written.
+- the predictor is not written (`ex_leaves` needs `~ex_m_stall | ex_m_irq`).
 
 When `done` rises, `ex_m_stall` falls, the result (`mdu_result`, selected into `alu_y`) moves to EX/MEM, and `consume` clears `done` at the same edge (unless `mem_wait` holds it).
 
@@ -75,4 +77,4 @@ The `MUL_DSP=1` product is combinational between registers that sit behind muxes
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

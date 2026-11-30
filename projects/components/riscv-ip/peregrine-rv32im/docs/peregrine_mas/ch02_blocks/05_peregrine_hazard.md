@@ -59,11 +59,11 @@ merlin's forwarding and load-use unit, unchanged: purely combinational, no clock
 ## Behavior
 
 - **Forwarding select**, per source: `FWD_EXMEM` if the EX/MEM-arm producer writes that register, else `FWD_MEMWB` if the MEM/WB-arm producer does, else `FWD_IDEX` (the value read in ID). x0 never forwards.
-- **Load-use:** `stall_ifid` when the instruction in EX is a valid load whose `rd` (not x0) matches either ID source.
+- **Load-use:** `stall_ifid` when the instruction in EX is a valid load whose `rd` (not x0) matches either ID source. The sources are the raw `insn[19:15]` and `insn[24:20]` fields, whether or not the instruction reads them, so an I-type, LUI, AUIPC or JAL whose immediate bits alias the load's `rd` takes a bubble it does not need: a cycle, never a wrong result (the signal-contracts workbook shows the stall independent of a "reads rs2" term).
 - **Flush:** `flush_ifid = flush_idex = ex_flush`.
 
 The core drives the producer inputs one stage early: the ID sources against the instructions now in ID/EX and EX/MEM, which are the ones that will be in EX/MEM and MEM/WB when the consumer reaches EX. It registers `fwd_a` / `fwd_b` beside ID/EX, so EX's forwarding mux selects from a flop.
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

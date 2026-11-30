@@ -35,13 +35,15 @@
 |----------|--------|--------------|
 | `u_core` | `peregrine_core` (`CACHE_EN=1`) | - |
 | `u_rst_sync` | `reset_sync` (the same synchronized reset the core uses) | - |
-| `u_icache` | `rv32_icache` | 0 |
-| `u_dcache` | `amber_top` (`MAINT_EN=1`, `USE_MONITOR=0`, snoop port idle) | 1 |
-| `u_uc` | `rv32_uc_axi` | 2 |
-| `u_clint` | `rv32_clint` | - |
-| `u_arb` | `rv32_axi4_arb` (`NM=3`) | - |
+| `u_icache` | `rv32_icache` (common-rv32i) | 0 |
+| `u_dcache` | `amber_top` (`MAINT_EN=1`, `READ_FILL_E=1`, `BUS_ERR_EN=1`, `USE_MONITOR=0`, snoop port idle) | 1 |
+| `u_uc` | `rv32_uc_axi` (common-rv32i) | 2 |
+| `u_clint` | `rv32_clint` (common-rv32i) | - |
+| `u_arb` | `rv32_axi4_arb` (common-rv32i, `NM=3`) | - |
 
 : peregrine_top instances
+
+The parameter values and connections of the common-rv32i instances are generated from this module in their sections of this chapter ("rv32_icache in peregrine", "rv32_clint in peregrine", "rv32_uc_axi in peregrine", "rv32_axi4_arb in peregrine").
 
 ## Wrapper State
 
@@ -83,4 +85,4 @@ One clean-all (`{maint = 1, we = 0}` on amber's request) in flight at a time, is
 
 ---
 
-**Last Updated:** 2026-11-27
+**Last Updated:** 2026-11-29

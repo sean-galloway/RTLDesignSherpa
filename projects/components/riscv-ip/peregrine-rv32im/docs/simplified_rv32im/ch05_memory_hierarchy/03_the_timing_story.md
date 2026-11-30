@@ -139,6 +139,9 @@ placement closed with the 0.2 ns budget in:
 
 : Clock sweep, the TASK-006 RTL
 
+Later work moved the 75 MHz numbers a little (bus errors, TASK-005:
++0.270 / +0.320 ns; interrupting a running M instruction, TASK-007:
++0.273 / +0.466 ns, for `MUL_DSP` 0 / 1), and every build still closes.
 The target is **13.333 ns, 75 MHz**. Time per kernel instruction went
 from 1.343 x 18.5 = 24.8 ns to 1.429 x 13.333 = 19.1 ns, 1.30 times
 faster. A 2-cycle amber hit, option (b), also closes 75 MHz (+0.30 ns as

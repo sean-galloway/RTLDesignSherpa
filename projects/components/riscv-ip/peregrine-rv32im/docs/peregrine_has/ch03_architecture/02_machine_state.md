@@ -55,7 +55,7 @@ In the cacheless build (`CACHE_EN=0`) `mbuserr` does not exist and `mie.16` read
 | Exception | mcause | mtval | Raised in |
 |-----------|--------|-------|-----------|
 | Instruction address misaligned | 0 | The misaligned target | EX (taken branch, JAL, JALR) |
-| Instruction access fault (cached build) | 1 | The PC | IF (the I\$ refill was answered SLVERR / DECERR) |
+| Instruction access fault (cached build) | 1 | The PC | ID, from the fault bit the fetch carries (the I\$ refill was answered SLVERR / DECERR) |
 | Illegal instruction | 2 | The instruction word | ID (decode) or EX (missing or read-only CSR) |
 | Breakpoint (`ebreak`) | 3 | The PC | ID |
 | Load address misaligned | 4 | The address | EX |
@@ -89,4 +89,4 @@ Traps are precise: every older instruction has completed and no younger instruct
 
 ---
 
-**Last Updated:** 2026-11-27
+**Last Updated:** 2026-11-29

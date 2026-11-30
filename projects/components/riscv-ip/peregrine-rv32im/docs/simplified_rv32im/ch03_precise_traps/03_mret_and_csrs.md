@@ -7,7 +7,8 @@ peregrine implements the machine-mode CSRs a trap needs and little else
 (direct mode only), `mepc`, `mcause`, `mscratch`, `mtval`, the read-only
 identity CSRs (`misa`, `mhartid` = 0, and the vendor, architecture and
 implementation IDs), and zero-entry PMP CSRs that read 0 and ignore
-writes. There are no counters (no Zicntr); cycle counts come from the
+writes. The cached build adds one custom CSR, `mbuserr` (0x7C0), the
+failed-write-back status behind interrupt 16 (TASK-005). There are no counters (no Zicntr); cycle counts come from the
 test bench.
 
 ## Read in EX, write in MEM

@@ -16,15 +16,15 @@ digraph peregrine_dside {
     edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
     mem   [label="Core MEM stage\nperegrine_core\ndmem_req_pre, dmem_addr, wstrb, wdata\n(from the EX/MEM flops)", style="rounded,filled", fillcolor="#E2EFDA"];
-    wb    [label="Core WB stage\nperegrine_core\ndmem_rdata: load align, forward", style="rounded,filled", fillcolor="#E2EFDA"];
+    wb    [label="Core WB stage\nperegrine_core\ndmem_rdata: load align, register write;\ndmem_fault: load / store access fault", style="rounded,filled", fillcolor="#E2EFDA"];
 
-    req   [label="Request (combinational)\nperegrine_top\naddress decode; valid = req_pre and not already\naccepted, no clean, and nothing outstanding\n(or its response arriving)"];
-    hold  [label="Hold (combinational)\nperegrine_top\nmem_wait = I$ stall, fence.i, clean,\nMEM's access not accepted, or a response due"];
+    req   [label="Request (combinational)\nperegrine_top\naddress decode; valid = req_pre and not already\naccepted, no clean, no WB fault this cycle, and\nnothing outstanding (or its OKAY response arriving)"];
+    hold  [label="Hold (combinational)\nperegrine_top\nmem_wait = I$ stall, fence.i, clean,\nMEM's access not accepted, or a response due\n(an error response holds one more cycle)"];
     track [label="In-flight state\nperegrine_top\nr_outstanding, r_tgt, r_lane, r_mem_done", shape=box, peripheries=2, fillcolor="#D6E4F0"];
 
     rsel  [label="Response select (combinational)\nperegrine_top\nby r_tgt (the access in flight);\namber lane by r_lane"];
-    cap   [label="Response capture\nperegrine_top\nr_mem_have / r_mem_data: MEM's early response;\nr_have / r_have_data: WB's, under a hold", shape=box, peripheries=2, fillcolor="#D6E4F0"];
-    wmux  [label="WB data select (combinational)\nperegrine_top\ncaptured word if r_have, else the arriving word"];
+    cap   [label="Response capture\nperegrine_top\nr_mem_have / r_mem_data: MEM's early response;\nr_have / r_have_data: WB's, under a hold;\neach with its error bit (r_mem_err, r_have_err)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    wmux  [label="WB data select (combinational)\nperegrine_top\ncaptured word if r_have, else the arriving word;\ndmem_fault = r_have and r_have_err"];
 
     bar   [label="Targets (flopped responses):   amber_top - u_dcache (GAXI, 1-cycle hit)   |   rv32_clint - u_clint (next cycle)   |   rv32_uc_axi - u_uc (AXI4 round trip)",
            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.0, height=0.5, fontsize=11];

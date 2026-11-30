@@ -23,7 +23,7 @@
 
 # Package Types and Encodings
 
-`peregrine_pkg` (`rtl/includes/peregrine_pkg.sv`) holds the pipeline records, the select encodings, the exception and mcause codes and the CSR addresses. It imports `rv32i_pkg` for the ALU-op enum and the halt-cause values.
+`peregrine_pkg` (`rtl/includes/peregrine_pkg.sv`) holds the pipeline records, the select encodings and the in-pipeline exception codes. It imports `rv32i_pkg` for the ALU-op enum and the halt-cause values. The mcause codes and CSR addresses are `rv32_csr_pkg`'s (common-rv32i, since common-rv32i TASK-004), which `peregrine_core` imports beside it.
 
 ## Encodings
 
@@ -32,11 +32,12 @@
 | `WB_ALU` / `WB_LOAD` / `WB_LINK` / `WB_LUI` | 0 / 1 / 2 / 3 | Writeback source (merlin's) |
 | `FWD_IDEX` / `FWD_EXMEM` / `FWD_MEMWB` | 0 / 1 / 2 | Forwarding source for an EX operand |
 | `EXC_NONE` | `HALT_NONE` | No exception: the bubble value |
-| `EXC_ECALL`, `EXC_EBREAK`, `EXC_IALIGN`, `EXC_LALIGN`, `EXC_SALIGN`, `EXC_ILL` | `rv32i_pkg` halt causes | In-pipeline exception codes; MEM maps them to mcause |
+| `EXC_ECALL`, `EXC_EBREAK`, `EXC_IALIGN`, `EXC_LALIGN`, `EXC_SALIGN`, `EXC_ILL` | `rv32i_pkg` halt causes (1, 2, 3, 4, 5, 0xF) | In-pipeline exception codes; MEM maps them to mcause |
+| `EXC_IFAULT` | 6 | Instruction access fault (TASK-005): raised in ID from the IF/ID `ifault` bit; not a halt cause (6 is free there) |
 
 : peregrine_pkg encodings
 
-The in-pipeline exception codes reuse `rv32i_pkg`'s halt-cause values because decode already raises `ecall`, `ebreak` and illegal in that encoding. The mcause codes (`MCAUSE_*`) are the privileged specification's: 0, 2, 3, 4, 6, 11 for exceptions, and 3, 7, 11 with bit 31 set for MSI, MTI, MEI.
+The in-pipeline exception codes reuse `rv32i_pkg`'s halt-cause values because decode already raises `ecall`, `ebreak` and illegal in that encoding. The mcause codes (`MCAUSE_*`, in `rv32_csr_pkg`) are the privileged specification's: 0, 1, 2, 3, 4, 5, 6, 7, 11 for exceptions (1, 5 and 7 are the access faults of TASK-005; the load and store access faults have no in-pipeline code, because they are raised at WB from the response), and 3, 7, 11 with bit 31 set for MSI, MTI, MEI, plus 16 for the platform bus-error interrupt.
 
 ## The Pipeline Records
 
@@ -47,6 +48,7 @@ The in-pipeline exception codes reuse `rv32i_pkg`'s halt-cause values because de
 | `pc` | 32 | payload | Fetch PC |
 | `insn` | 32 | payload | Instruction word |
 | `pred_taken`, `pred_target` | 1, 32 | payload | The predictor's guess for this instruction |
+| `ifault` | 1 | payload | (`CACHE_EN=1`) the fetch's I\$ refill failed; `insn` is then 0 (TASK-005) |
 | `valid` | 1 | control | Not a bubble |
 
 : if_id_t
@@ -61,7 +63,7 @@ The in-pipeline exception codes reuse `rv32i_pkg`'s halt-cause values because de
 | `funct3`, `alu_op`, `alu_src_a_pc`, `alu_src_b_imm`, `wb_sel` | | payload | Execute and writeback selects |
 | `rd_wen`, `dmem_req`, `dmem_we` | 1 each | control | Register write, memory access, store |
 | `branch`, `jump`, `jalr` | 1 each | control | Control-transfer class |
-| `exc_cause` | 4 | control | Exception raised in ID |
+| `exc_cause` | 4 | control | Exception raised in ID (`EXC_IFAULT` in place of decode's cause for a faulted fetch) |
 | `csr_op` | 1 | control | CSR instruction |
 | `mret`, `m_op` | 1 each | payload | `mret`; M instruction (funct3 selects the operation) |
 | `pred_taken`, `pred_target` | 1, 32 | payload | The guess, carried to EX |
@@ -112,4 +114,4 @@ The committed mcause rides beside MEM/WB in `wb_trap_cause` (loaded whenever `me
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

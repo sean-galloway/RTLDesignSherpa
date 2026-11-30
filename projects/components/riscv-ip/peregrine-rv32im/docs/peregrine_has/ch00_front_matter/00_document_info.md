@@ -61,6 +61,7 @@ The block internals, the cycle-level behavior and the implementation rationale a
 | [REF-6] | amber MAS (`projects/components/cache-ip/amber-mesi-l1/`) | The data cache: CPU port, clean-all request, AXI4 master |
 | [REF-7] | riscv-ip/peregrine-rv32im TASK-001 (`vault/tracking/projects/components/riscv-ip/peregrine-rv32im/task/closed/TASK-001.md`) | Build record: stage gates, measurements, mutation results |
 | [REF-8] | falcon-suite design spec (`docs/superpowers/specs/2026-10-06-riscv-falcon-suite-design.md`) | Suite scope; peregrine is rung 3 |
+| [REF-9] | common-rv32i MAS (`projects/components/riscv-ip/common-rv32i/docs/common_rv32i_mas/`) | The shared `rv32_*` and `rv32i_*` blocks peregrine instantiates (common-rv32i TASK-004) |
 
 : Reference Documents
 

@@ -43,6 +43,7 @@ This Micro-Architecture Specification (MAS) describes the internal implementatio
 
 **Companion Documents:**
 - PEREGRINE-RV32IM Hardware Architecture Specification (HAS) - External view: ISA, ports, contracts, performance
+- common-rv32i Micro-Architecture Specification - The shared blocks, which this MAS references rather than restates
 
 ---
 
@@ -58,6 +59,7 @@ This Micro-Architecture Specification (MAS) describes the internal implementatio
 | [REF-6] | riscv-ip/peregrine-rv32im TASK-001 (`vault/tracking/projects/components/riscv-ip/peregrine-rv32im/task/closed/TASK-001.md`) | Build record: decisions, measurements, mutants |
 | [REF-7] | MERLIN MAS v0.1 | The five-stage pipeline peregrine extends |
 | [REF-8] | Patterson and Hennessy, *Computer Organization and Design*, RISC-V edition (COD) | Fig 4.65 (2-bit predictor), §3.3-3.4 (multiply, divide), §5.4 (memory stalls) |
+| [REF-9] | common-rv32i MAS (`projects/components/riscv-ip/common-rv32i/docs/common_rv32i_mas/`) | The shared `rv32_*` and `rv32i_*` blocks: predictor, CSR file, M unit, I\$, CLINT, uncached port, arbiter, decode, immediate, ALU |
 
 : Reference Documents
 

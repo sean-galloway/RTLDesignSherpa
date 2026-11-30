@@ -32,7 +32,7 @@ peregrine is rung 3 of the RTL Design Sherpa falcon suite: an in-order, single-i
 3. **The M extension.** One iterative multiply/divide unit, `rv32_mdu`. An M instruction holds in EX until its result is ready (33 stall cycles iterative), so the result writes back in program order.
 4. **The memory hierarchy.** Split blocking L1 caches behind AXI4 masters: a 4 KiB direct-mapped I\$ inside peregrine, and amber (cache-ip/amber-mesi-l1) as a 32 KiB 4-way write-back D\$.
 
-peregrine is meant to diff against merlin as additions: merlin's stage registers, forwarding unit (EX/MEM over MEM/WB, select computed in ID), load-use bubble, load-to-branch interlock and WB-to-ID bypass are carried over.
+peregrine is meant to diff against merlin as additions: merlin's stage registers, forwarding unit (EX/MEM over MEM/WB, select computed in ID), load-use bubble, load-to-branch interlock (widened to every consumer of a load by TASK-006) and WB-to-ID bypass are carried over.
 
 ## Two Builds
 
@@ -47,7 +47,7 @@ peregrine is meant to diff against merlin as additions: merlin's stage registers
 
 In scope: the ISA implemented, the programmer-visible state, the address map, every port of `peregrine_core` and `peregrine_top`, the memory and trap contracts at those ports, the cycle costs, the clock reached on the Nexys A7 part, integration rules, and a summary of how the RTL was verified.
 
-Out of scope: block internals (MAS), the predictor drill and the study book (riscv-ip/peregrine-rv32im TASK-003), and the hive HIVE-C integration (TASK-004).
+Out of scope: block internals (the peregrine MAS, and the common-rv32i MAS for the shared `rv32_*` blocks), the predictor drill and the study book (riscv-ip/peregrine-rv32im TASK-003), and the hive HIVE-C integration (compute-eng-ip/hive TASK-001, moved there from peregrine TASK-004).
 
 ## Non-Goals
 
@@ -72,4 +72,4 @@ These are PRD §2's, and the RTL holds to them:
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

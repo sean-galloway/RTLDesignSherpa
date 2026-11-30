@@ -45,7 +45,9 @@ peregrine is a package, one core module, one cached system wrapper, its pipeline
 
 : peregrine deliverables
 
-The D\$ is `amber_top` from `projects/components/cache-ip/amber-mesi-l1`, instantiated with `MAINT_EN=1` so that its CPU port accepts the clean-all request `fence.i` needs.
+The common-rv32i blocks are documented in the [common-rv32i MAS](../../../../common-rv32i/docs/common_rv32i_mas/common_rv32i_mas_index.md); the peregrine MAS records how peregrine builds and wires each one. peregrine builds them at their peregrine defaults (`FETCH_W=1` on the predictor and the I\$, `A_EXT=0` on the CSR file).
+
+The D\$ is `amber_top` from `projects/components/cache-ip/amber-mesi-l1`, instantiated with `MAINT_EN=1` so that its CPU port accepts the clean-all request `fence.i` needs, `READ_FILL_E=1` so that read fills install Exclusive, and `BUS_ERR_EN=1` so that a failed fill or write-back is reported.
 
 ## The Cached System
 
@@ -72,4 +74,4 @@ amber's ACE snoop port is tied idle: there is one core and no other cache, so no
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

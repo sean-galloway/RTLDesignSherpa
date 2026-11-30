@@ -35,5 +35,6 @@ map; the privileged specification is the authority for it.
 ## Citations
 
 The PRD is cited by section (§4.3) or decision row (P13). The
-implementation record is cited as TASK-001 with its stage number. The
+implementation record is cited as TASK-001 with its stage number, and
+the later records by their task number. The
 MAS is cited by chapter title.

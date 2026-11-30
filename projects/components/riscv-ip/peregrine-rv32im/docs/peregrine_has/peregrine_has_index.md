@@ -74,10 +74,10 @@
 
 ## Related Documentation
 
-- **[PEREGRINE MAS](../peregrine_mas/peregrine_mas_index.md)** - Micro-Architecture Specification (block-level implementation)
-- **[PEREGRINE PRD](../../PRD.md)** - Requirements and the P1-P14 decision rows
-- **[RISC-V Falcon Suite README](../../../README.md)** - Suite overview and rung ladder
-- **[MERLIN HAS](../../../merlin-rv32i/docs/merlin_has/merlin_has_index.md)** - The 5-stage predecessor peregrine extends
+- **PEREGRINE MAS** (`../peregrine_mas/peregrine_mas_index.md`) - Micro-Architecture Specification (block-level implementation)
+- **PEREGRINE PRD** (`../../PRD.md`) - Requirements and the P1-P14 decision rows
+- **RISC-V Falcon Suite README** (`../../../README.md`) - Suite overview and rung ladder
+- **MERLIN HAS** (`../../../merlin-rv32i/docs/merlin_has/merlin_has_index.md`) - The 5-stage predecessor peregrine extends
 
 ---
 

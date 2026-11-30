@@ -78,6 +78,11 @@ peregrine_core #(
     .dmem_wdata          (dmem_wdata),
     .dmem_req_pre        (),
     .fencei_req          (),
+    .imem_fault          (1'b0),     // bus errors: CACHE_EN=1 only
+    .dmem_fault          (1'b0),
+    .irq_buserr          (1'b0),
+    .buserr_info         (32'd0),
+    .buserr_clear        (),
     .irq_software        (irq_software),
     .irq_timer           (irq_timer),
     .irq_external        (irq_external),
@@ -105,7 +110,7 @@ peregrine_core #(
 );
 ```
 
-The memories must meet the contract in "Memory Contract". The CLINT is not part of `peregrine_core`; a cacheless system that needs timer and software interrupts drives `irq_timer` and `irq_software` itself.
+The memories must meet the contract in "Memory Contract". The bus-error inputs are ignored at `CACHE_EN=0` (the core gates them with `CACHE_EN`), but tie them so they do not float. The CLINT is not part of `peregrine_core`; a cacheless system that needs timer and software interrupts drives `irq_timer` and `irq_software` itself.
 
 ## Cached Instantiation Checklist
 
@@ -124,4 +129,4 @@ The memories must meet the contract in "Memory Contract". The CLINT is not part 
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

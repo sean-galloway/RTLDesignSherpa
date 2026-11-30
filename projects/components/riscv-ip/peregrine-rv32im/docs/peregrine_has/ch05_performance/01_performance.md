@@ -94,6 +94,8 @@ The FPGA target is **13.333 ns (75 MHz)** on the Nexys A7 part, xc7a100t-1, the 
 
 Every placement closed with the uncertainty budget in. The slack does not order by period (12.5 ns and 13.0 ns are within placement noise of the target), so the margin beyond the budget is about 0.1 to 0.3 ns. The tightest group in every build is the CPU's request valid into amber's fast-path next-state decode (core to D\$, 15 levels); the core's own paths have 0.98 ns or more.
 
+Later RTL moved the 75 MHz point, measured the same way at 13.333 ns: the bus errors (TASK-005) gave +0.270 / +0.320 ns (`MUL_DSP` 0 / 1), and interrupting a running M instruction (TASK-007) +0.273 / +0.466 ns at 14 logic levels, where the `MUL_DSP=0` worst path starts at the `irq_take` flop and ends in amber's control state. The move of the shared blocks to common-rv32i (common-rv32i TASK-004) left both numbers and the LUT, FF, BRAM and LUTRAM counts unchanged.
+
 TASK-006 made five changes to get there from 54.1 MHz (18.5 ns, the stage-7 point) without giving amber a 2-cycle hit:
 
 - no load is forwarded from WB to EX: the consumer waits in ID and reads the load through the WB-to-ID bypass (+6.4% kernel CPI);
@@ -102,10 +104,10 @@ TASK-006 made five changes to get there from 54.1 MHz (18.5 ns, the stage-7 poin
 - amber's clean-all commit takes its still-Modified check from a flop (no cycle cost);
 - amber's port-A address and compare-tag muxes select on ready rather than on the accept, so the CPU's request valid no longer reaches the tag LUTRAM address (no cycle cost; without it a `MUL_DSP=1` placement missed by 0.003 ns).
 
-At 13.333 ns the build used 4,810 LUTs, 3,009 flip-flops and 9 block RAM tiles (`MUL_DSP=0`); `MUL_DSP=1` used 4,805 LUTs and 4 DSPs.
+At 13.333 ns the TASK-006 build used 4,810 LUTs, 3,009 flip-flops and 9 block RAM tiles (`MUL_DSP=0`); `MUL_DSP=1` used 4,805 LUTs and 4 DSPs. The bus errors brought it to 4,943 LUTs and 3,058 flip-flops (TASK-005), and the TASK-007 build is 5,061 LUTs (`MUL_DSP=0`) and 5,076 (`MUL_DSP=1`).
 
-The three tightest path groups all run through amber: amber's own control state into its data RAM address, the core's request into amber's accept-cycle lookup, and amber's response into the core's load alignment and forwarding. Every path group that stays inside peregrine has at least 3.5 ns of slack. amber built alone with `MAINT_EN=1` misses 10 ns on this part by 4.05 ns. The owner kept amber's 1-cycle hit and lowered the clock rather than add a stage to the load path; amber's paths are filed as cache-ip/amber-mesi-l1 TASK-007.
+Before TASK-006 (the stage-7 point, 18.5 ns) the three tightest path groups all ran through amber: amber's own control state into its data RAM address, the core's request into amber's accept-cycle lookup, and amber's response into the core's load alignment and the WB-to-EX forward. amber built alone with `MAINT_EN=1` missed 10 ns on this part by 4.05 ns. The owner kept amber's 1-cycle hit and lowered the clock rather than add a stage to the load path; TASK-006's five changes above are what brought that design to 75 MHz.
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

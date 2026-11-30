@@ -44,16 +44,16 @@
 ### Chapter 2: Functional Blocks
 
 - [peregrine_core (top)](ch02_blocks/01_peregrine_core.md)
-- [rv32_bpred](ch02_blocks/02_peregrine_bpred.md)
-- [rv32_csr](ch02_blocks/03_peregrine_csr.md)
-- [rv32_mdu](ch02_blocks/04_peregrine_mdu.md)
+- [rv32_bpred in peregrine](ch02_blocks/02_rv32_bpred.md)
+- [rv32_csr in peregrine](ch02_blocks/03_rv32_csr.md)
+- [rv32_mdu in peregrine](ch02_blocks/04_rv32_mdu.md)
 - [peregrine_hazard](ch02_blocks/05_peregrine_hazard.md)
 - [Pipeline Registers](ch02_blocks/06_pipeline_registers.md)
-- [rv32_icache](ch02_blocks/07_peregrine_icache.md)
+- [rv32_icache in peregrine](ch02_blocks/07_rv32_icache.md)
 - [peregrine_top (D-side wrapper)](ch02_blocks/08_peregrine_top.md)
-- [rv32_clint](ch02_blocks/09_peregrine_clint.md)
-- [rv32_uc_axi](ch02_blocks/10_peregrine_uc_axi.md)
-- [rv32_axi4_arb](ch02_blocks/11_peregrine_axi4_arb.md)
+- [rv32_clint in peregrine](ch02_blocks/09_rv32_clint.md)
+- [rv32_uc_axi in peregrine](ch02_blocks/10_rv32_uc_axi.md)
+- [rv32_axi4_arb in peregrine](ch02_blocks/11_rv32_axi4_arb.md)
 - [Shared Blocks](ch02_blocks/12_shared_blocks.md)
 
 ### Chapter 3: Internal Interfaces
@@ -83,12 +83,13 @@
 
 ## Related Documentation
 
-- **[PEREGRINE HAS](../peregrine_has/peregrine_has_index.md)** - Hardware Architecture Specification (external view)
-- **[PEREGRINE PRD](../../PRD.md)** - Requirements and the P1-P14 decision rows
-- **[MERLIN MAS](../../../merlin-rv32i/docs/merlin_mas/merlin_mas_index.md)** - The five-stage predecessor
-- **[RISC-V Falcon Suite README](../../../README.md)** - Suite overview and rung ladder
+- **PEREGRINE HAS** (`../peregrine_has/peregrine_has_index.md`) - Hardware Architecture Specification (external view)
+- **PEREGRINE PRD** (`../../PRD.md`) - Requirements and the P1-P14 decision rows
+- **MERLIN MAS** (`../../../merlin-rv32i/docs/merlin_mas/merlin_mas_index.md`) - The five-stage predecessor
+- **COMMON-RV32I MAS** (`../../../common-rv32i/docs/common_rv32i_mas/common_rv32i_mas_index.md`) - The shared rv32_* and rv32i_* blocks peregrine instantiates
+- **RISC-V Falcon Suite README** (`../../../README.md`) - Suite overview and rung ladder
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29
 **Maintained By:** RTL Design Sherpa Project

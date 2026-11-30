@@ -5,7 +5,10 @@
 gyrfalcon, rung 4, is the out-of-order capstone (falcon-suite design).
 Its baseline ISA is peregrine's RV32IM exactly, so every peregrine test
 battery carries over unchanged, and it reuses the predictor, the trap
-machinery, the caches and the AXI fabric (PRD §1).
+machinery, the caches and the AXI fabric (PRD §1). The reuse is literal:
+peregrine's CSR file, M unit, predictor, I\$, CLINT, uncached port and
+arbiter moved to riscv-ip/common-rv32i as the `rv32_*` blocks
+(common-rv32i TASK-004), and both cores build them.
 
 ## What changes
 

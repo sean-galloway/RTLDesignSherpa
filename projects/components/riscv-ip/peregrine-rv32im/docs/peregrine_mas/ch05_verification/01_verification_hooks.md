@@ -57,7 +57,7 @@ Every run counts data-memory requests (`dmem_req` on the cacheless TB, `dobs_val
 
 ## TB Classes and Models
 
-Under `dv/tbclasses/peregrine/`: `peregrine_tb.py` and `peregrine_sys_tb.py` (run to `tohost`, the request contract, the side-effect count), `battery.py` (riscv-tests and spike lockstep), `bpred_model.py` (the predictor model with BHT counters as value sets), `predictor_streams.py` (the PRD §5 streams), `mext_program.py` (generated M hazard programs), `csr_shadow.py` (the shadow trap-CSR model: `mepc`, `mcause`, `mtval` predicted from the trap beats and the CSR writes, and every CSR read of them held to it; TASK-005), and one class per block test. `battery.lockstep` also locks the `tval` of every access fault against spike, and matches an instruction access fault, which has no commit line in spike's log, against spike's exception record alone.
+Under `dv/tbclasses/peregrine/`: `peregrine_tb.py` and `peregrine_sys_tb.py` (run to `tohost`, the request contract, the side-effect count), `battery.py` (riscv-tests and spike lockstep), `bpred_model.py` (the predictor model with BHT counters as value sets), `bpred_fixture.py` (the `core_drills` predictor fixture, kept in sync by `test_peregrine_bpred_fixture`), `predictor_streams.py` (the PRD §5 streams), `mext_program.py` (generated M hazard programs), `csr_shadow.py` (the shadow trap-CSR model: `mepc`, `mcause`, `mtval` predicted from the trap beats and the CSR writes, and every CSR read of them held to it; TASK-005), and one class per block test. `battery.lockstep` also locks the `tval` of every access fault against spike, and matches an instruction access fault, which has no commit line in spike's log, against spike's exception record alone.
 
 ## Waves
 
@@ -74,4 +74,4 @@ The formal units under `formal/peregrine/` use the ports above plus two splices 
 
 ---
 
-**Last Updated:** 2026-11-27
+**Last Updated:** 2026-11-29

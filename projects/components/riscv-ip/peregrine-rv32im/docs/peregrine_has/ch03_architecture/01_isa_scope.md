@@ -62,11 +62,10 @@ IALIGN is 32: there is no C extension. A taken branch, JAL or JALR whose target 
 | PMP regions | PRD P6: the PMP CSRs exist with zero entries (read 0, writes ignored) |
 | Zicntr (`cycle`, `time`, `instret`) | PRD P6: no counters; cycle counts come from the TB and RVFI |
 | Debug mode and triggers | Not in scope |
-| Access-fault exceptions | Not built; see "System Overview" |
 | A, F, C, D | Later rungs (gyrfalcon-A, garuda) |
 
 : Features outside peregrine
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

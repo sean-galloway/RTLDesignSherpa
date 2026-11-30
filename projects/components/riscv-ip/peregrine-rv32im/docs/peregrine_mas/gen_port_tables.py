@@ -12,10 +12,18 @@
 # Each table sits between marker comments in a chapter:
 #     <!-- GEN:ports:peregrine_core -->  ...  <!-- /GEN -->
 #     <!-- GEN:params:peregrine_core --> ...  <!-- /GEN -->
+#     <!-- GEN:inst:peregrine_core:u_bpred --> ... <!-- /GEN -->
 # Names, directions, widths and defaults come from the module header.  The
 # description is the port's own trailing comment when it has one, otherwise
 # the entry in DESC below; a port with neither is an error, as is a DESC or
 # GROUPS entry naming a port the module does not have.
+#
+# An inst block is how peregrine builds a block it does not own (the
+# common-rv32i rv32_* / rv32i_* blocks, documented in the common-rv32i MAS):
+# the parameter values the parent sets and every port's connection, read
+# from the parent's instantiation.  A connection naming a port the child
+# does not have, or a child port left out of the instantiation, is an
+# error.
 #
 # Usage: python3 gen_port_tables.py [--check]   (from any directory)
 #   --check  exit 1 if any chapter would change (nothing is written)
@@ -41,6 +49,9 @@ SOURCES = {
     "rv32_clint": COMMON / "fub/rv32_clint.sv",
     "rv32_uc_axi": COMMON / "fub/rv32_uc_axi.sv",
     "rv32_axi4_arb": COMMON / "fub/rv32_axi4_arb.sv",
+    "rv32i_decode": COMMON / "fub/rv32i_decode.sv",
+    "rv32i_imm_gen": COMMON / "fub/rv32i_imm_gen.sv",
+    "rv32i_alu": COMMON / "fub/rv32i_alu.sv",
     "peregrine_if_id": RTL / "fub/peregrine_if_id.sv",
     "peregrine_id_ex": RTL / "fub/peregrine_id_ex.sv",
     "peregrine_ex_mem": RTL / "fub/peregrine_ex_mem.sv",
@@ -124,31 +135,6 @@ DESC = {
         "rvfi_bp_pred_target": "Predicted target at fetch",
         "rvfi_bp_mispredict": "EX found the prediction wrong",
     },
-    "rv32_bpred": {"clk": "Clock", "rst_n": "Reset (BTB valid bits only)",
-                        "lookup_pc": "Fetch PC (IF)", "pred_taken": "Guess: taken, one bit per slot",
-                        "pred_target": "Guess: target (meaningful when taken); one per slot",
-                        "upd_pc": "PC of the resolved instruction", "upd_taken": "Its resolved direction",
-                        "upd_target": "Its resolved target"},
-    "rv32_csr": {"clk": "Clock", "rst_n": "Reset",
-                      "raddr": "CSR address of the instruction in EX", "rdata": "Its current value",
-                      "r_exists": "The address is implemented (0: illegal instruction)",
-                      "wen": "CSR write committed in MEM", "waddr": "Its address", "wdata": "Its value",
-                      "trap_take": "Trap entry committed in MEM", "trap_cause": "mcause to write",
-                      "trap_epc": "mepc to write (the trapping PC)", "trap_tval": "mtval to write",
-                      "irq_buserr": "amber's write-back error status, mip.16 (level; BUSERR_EN)",
-                      "buserr_info": "What mbuserr (0x7C0) reads: {line address[31:2], overflow, valid}",
-                      "buserr_clear": "A write to mbuserr committed (pulse): clears amber's status",
-                      "mret_take": "mret committed in MEM",
-                      "irq_block": "hold irq_pending low: from an mret until the next instruction commits (TASK-007)",
-                      "irq_software": "MSIP pin (level)", "irq_timer": "MTIP pin (level)",
-                      "irq_external": "MEIP pin (level)",
-                      "mtvec": "Trap vector (direct mode)", "mepc": "Return PC for mret",
-                      "irq_pending": "An enabled interrupt was pending and mstatus.MIE set in the previous cycle (registered)",
-                      "irq_cause": "Its mcause (MEI > MSI > MTI)"},
-    "rv32_mdu": {"clk": "Clock", "rst_n": "Reset (busy, done, count)",
-                      "funct3": "M-extension operation", "idle": "Neither busy nor done",
-                      "done": "Result valid, held until consumed",
-                      "result": "Result word, valid under done"},
     "peregrine_hazard": {"fwd_a": "rs1 forwarding select (FWD_*)", "fwd_b": "rs2 forwarding select (FWD_*)",
                          "stall_ifid": "Load-use stall", "flush_ifid": "EX redirect flush of IF/ID",
                          "flush_idex": "EX redirect flush of ID/EX",
@@ -158,19 +144,6 @@ DESC = {
                          "exmem_rd_addr": "Producer for the EX/MEM arm", "exmem_rd_wen": "Its write enable",
                          "memwb_rd_addr": "Producer for the MEM/WB arm", "memwb_rd_wen": "Its write enable",
                          "ex_flush": "EX redirect (mispredict)"},
-    "rv32_icache": {"clk": "Clock", "rst_n": "Reset (state and valid bits)",
-                         "fetch_rdata": "Word at fetch_addr, the cycle after (FETCH_W=2: the pair, slot i = word i)", "stall": "fetch_rdata is not the word at fetch_addr",
-                         "inv_req": "Invalidate request (level, fence.i)", "inv_ack": "Pulses on the cycle every valid bit clears"},
-    "rv32_clint": {"clk": "Clock", "rst_n": "Reset", "req_valid": "Register access this cycle",
-                        "req_we": "Write", "req_wstrb": "Byte strobes", "req_wdata": "Write data",
-                        "rsp_valid": "Response, the cycle after the request", "rsp_rdata": "Read data",
-                        "irq_software": "msip bit 0", "irq_timer": "mtime >= mtimecmp (registered)"},
-    "rv32_uc_axi": {"clk": "Clock", "rst_n": "Reset", "req_valid": "Load or store request",
-                         "req_ready": "Idle: one transaction at a time", "req_addr": "Byte address",
-                         "req_we": "Store", "req_wstrb": "Byte strobes of the 32-bit word", "req_wdata": "Store word",
-                         "rsp_valid": "One-cycle response (a store's after B)", "rsp_rdata": "Load word, 0 outside rsp_valid",
-                         "rsp_err": "The response was SLVERR / DECERR (RRESP[1] / BRESP[1]), with rsp_valid"},
-    "rv32_axi4_arb": {"clk": "Clock", "rst_n": "Reset"},
 }
 for _m in ("peregrine_if_id", "peregrine_id_ex", "peregrine_ex_mem", "peregrine_mem_wb"):
     DESC[_m] = {"clk": "Clock", "rst_n": "Reset (control fields)", "stall": "Hold the record",
@@ -189,23 +162,10 @@ PDESC = {
     "MTIME_DIV": "CLINT clocks per mtime tick (>= 1)",
     "DC_SETS": "amber sets", "DC_WAYS": "amber ways", "DC_LINE": "amber line bytes",
     "FIW": "Fabric id width (derived)", "STRBW": "Strobe width (derived)",
-    "M_EXT": "Sets misa.M", "A_EXT": "Sets misa.A (gyrfalcon's RV32IMA; peregrine 0)",
-    "FETCH_W": "Words per lookup / fetch: 1 (peregrine) or 2 (gyrfalcon's fetch pair)",
-    "SIZE_BYTES": "Capacity, a power of two", "LINE_BYTES": "Line size, a power of two >= AXI_DW/8",
-    "NM": "Number of masters (>= 2)", "MI_W": "Master index width (derived)",
 }
 PDESC_MOD = {
-    ("rv32_axi4_arb", "FIW"): "Fabric id width, AXI_IW + MI_W (derived)",
-    ("rv32_axi4_arb", "AXI_IW"): "Master-side id width",
-    ("rv32_icache", "AXI_DW"): "Fabric data width, 32 or 64",
-    ("rv32_icache", "AXI_IW"): "AXI id width; the I$ always uses id 0",
-    ("rv32_uc_axi", "AXI_DW"): "Fabric data width, 32 or 64",
-    ("rv32_uc_axi", "AXI_IW"): "AXI id width; the port always uses id 0",
-    ("rv32_axi4_arb", "AXI_DW"): "Data width",
-    ("rv32_mdu", "MUL_DSP"): "0: multiply iteratively, 32 steps; 1: one registered 32x32 product",
     ("peregrine_top", "UC_BASE"): "Uncached window base: an address is uncached when (addr & UC_MASK) == UC_BASE",
     ("peregrine_top", "UC_MASK"): "Uncached window mask (default: bits 31:28, the 0x1000_0000 window)",
-    ("rv32_csr", "BUSERR_EN"): "1: interrupt 16 (mip / mie bit 16) and the mbuserr CSR exist (the cached build)",
 }
 
 GROUPS = {
@@ -327,12 +287,84 @@ def param_table(mod):
     return "\n".join(rows) + f"\n\n: {mod} parameters\n"
 
 
-RE_BLOCK = re.compile(r"(<!-- GEN:(ports|params):(\w+) -->\n)(.*?)(<!-- /GEN -->)", re.S)
+RE_CONN = re.compile(r"^\s*\.(\w+)\s*\((.*)\)\s*,?\s*$")
+
+
+def find_instance(parent, inst):
+    """(child module, {param: expr}, [(port, expr)]) of `inst` in `parent`.
+
+    The parameter and port bodies may not contain ';', which keeps a match
+    from starting at an earlier instantiation and running on to this one.
+    """
+    text = SOURCES[parent].read_text()
+    rx = re.compile(r"^\s*(\w+)\s*(?:#\s*\((?P<params>[^;]*?)\)\s*)?\b" + re.escape(inst)
+                    + r"\s*\((?P<ports>[^;]*?)\)\s*;", re.S | re.M)
+    m = rx.search(text)
+    if not m:
+        raise SystemExit(f"{parent}: no instance {inst}")
+    params, conns = {}, []
+    for body, dest in ((m.group("params") or "", "p"), (m.group("ports"), "c")):
+        for line in body.splitlines():
+            line = line.split("//", 1)[0].rstrip()
+            if not line.strip():
+                continue
+            cm = RE_CONN.match(line)
+            if not cm:
+                raise SystemExit(f"{parent}.{inst}: cannot parse '{line.strip()}'")
+            name, expr = cm.group(1), cm.group(2).strip()
+            if dest == "p":
+                params[name] = expr
+            else:
+                conns.append((name, expr))
+    return m.group(1), params, conns
+
+
+def inst_tables(spec):
+    parent, inst = spec.split(":")
+    child, pset, conns = find_instance(parent, inst)
+    if child not in SOURCES:
+        raise SystemExit(f"{parent}.{inst}: child module {child} has no SOURCES entry")
+    cparams, cports = parse(SOURCES[child])
+    pnames = [p["name"] for p in cparams if p["kind"] == "parameter"]
+    for k in pset:
+        if k not in pnames:
+            raise SystemExit(f"{parent}.{inst}: sets '{k}', not a {child} parameter")
+    out = []
+    if pnames:
+        rows = ["| Parameter | Default in the block | Set by peregrine to |",
+                "|----------------|--------------|------------------------------|"]
+        for p in cparams:
+            if p["kind"] != "parameter":
+                continue
+            val = f"`{esc_code(pset[p['name']])}`" if p["name"] in pset else "the default"
+            rows.append(f"| `{p['name']}` | `{esc_code(p['default'])}` | {val} |")
+        out.append("\n".join(rows) + f"\n\n: {inst} ({child}) parameters in {parent}\n")
+    by = {p["name"]: p for p in cports}
+    names = [n for n, _ in conns]
+    for n in names:
+        if n not in by:
+            raise SystemExit(f"{parent}.{inst}: connects '{n}', not a {child} port")
+    missing = [p["name"] for p in cports if p["name"] not in names]
+    if missing:
+        raise SystemExit(f"{parent}.{inst}: {child} ports not connected {missing}")
+    rows = ["| Port | Dir | Width | Connected to |",
+            "|----------------------|----------|------------|----------------------------------|"]
+    for n, expr in conns:
+        p = by[n]
+        tgt = f"`{esc_code(expr)}`" if expr else "open"
+        rows.append(f"| `{n}` | {p['dir']} | `{esc_code(p['width'])}` | {tgt} |")
+    out.append("\n".join(rows) + f"\n\n: {inst} ({child}) connections in {parent}\n")
+    return "\n".join(out)
+
+
+RE_BLOCK = re.compile(r"(<!-- GEN:(ports|params|inst):([\w:]+) -->\n)(.*?)(<!-- /GEN -->)", re.S)
 
 
 def regen(text):
     def sub(m):
-        body = port_tables(m.group(3)) if m.group(2) == "ports" else param_table(m.group(3))
+        kind, spec = m.group(2), m.group(3)
+        body = (port_tables(spec) if kind == "ports" else
+                param_table(spec) if kind == "params" else inst_tables(spec))
         return m.group(1) + "\n" + body + "\n" + m.group(5)
     return RE_BLOCK.sub(sub, text)
 

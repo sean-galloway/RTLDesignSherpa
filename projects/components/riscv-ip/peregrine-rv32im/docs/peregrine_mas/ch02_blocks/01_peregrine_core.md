@@ -40,11 +40,13 @@
 | `u_regfile` | `kestrel_regfile` | ID read, WB write |
 | `u_hazard` | `peregrine_hazard` | ID |
 | `u_alu` | `rv32i_alu` | EX |
-| `u_mdu` | `rv32_mdu` | EX |
-| `u_bpred` | `rv32_bpred` | IF lookup, EX update |
-| `u_csr` | `rv32_csr` | EX read, MEM write |
+| `u_mdu` | `rv32_mdu` (common-rv32i) | EX |
+| `u_bpred` | `rv32_bpred` (common-rv32i) | IF lookup, EX update |
+| `u_csr` | `rv32_csr` (common-rv32i) | EX read, MEM write |
 
 : peregrine_core instances
+
+How peregrine builds and wires each common-rv32i instance is in its own section of this chapter ("rv32_bpred in peregrine" and the rest, and "Shared Blocks" for decode, immediate and ALU); the blocks themselves are documented in the common-rv32i MAS.
 
 ## Key Internal Signals
 
@@ -54,14 +56,17 @@
 | `if_pred_taken`, `if_pred_target` | The predictor's guess for the instruction at `pc` |
 | `stall_lu`, `stall_ldbr`, `stall_csr`, `stall_ifid` | Load-use, second load (any consumer of a load in MEM) and CSR interlocks; their OR |
 | `ex_m_stall` | An M instruction in EX whose result is not done |
+| `ex_m_irq`, `r_ex_irq_cause` | A running M instruction taken by an interrupt from EX (TASK-007), and the cause latched with that decision |
 | `ex_taken`, `ex_target`, `ex_next_pc` | The resolved direction, target and next PC in EX |
 | `ex_mispredict`, `ex_flush` | The guess disagrees with the outcome; the EX redirect (not while an M instruction holds) |
 | `ex_leaves` | The instruction in EX moves to MEM this cycle: the predictor write enable |
-| `mem_exc`, `mem_irq`, `mem_trap` | An exception rides the instruction in MEM; an interrupt attaches to it; the trap commits |
+| `mem_exc`, `mem_irq_lv`, `mem_irq`, `mem_trap` | An exception rides the instruction in MEM; a sampled interrupt attaches to it (not to an M instruction); that or an `irq_take` tag; the trap commits |
+| `wb_fault`, `wb_trap`, `mem_valid` | (`CACHE_EN=1`) WB's load or store got an error response; its trap commits; MEM's instruction unless that fault kills it (TASK-005) |
 | `mem_mret`, `mem_fencei`, `mem_redirect` | `mret` and `fence.i` commits; the OR of the MEM redirects |
 | `mem_redirect_nw`, `mem_redirect_pc` | The MEM redirect before its `~mem_wait` gate, and its target (`mtvec`, `mepc` or the next PC) |
 | `r_mem_irq_lock` | (`CACHE_EN=1`) the instruction in MEM presented its request during a hold: not interruptible as the hold drops |
-| `wb_fwd_data` | The WB value: the register-file write data and the MEM/WB forward |
+| `r_mret_shadow`, `w_irq_block` | From an `mret`'s commit until the next instruction commits: holds the CSR file's `irq_pending` low (TASK-007) |
+| `wb_fwd_data` | The WB value (load data or `alu_y`, 0 for x0): the register-file write data and the WB-to-ID bypass. EX's MEM/WB forwarding arm reads `mem_wb_q.alu_y`, never this |
 
 : Key peregrine_core signals
 
@@ -81,7 +86,7 @@ In priority order (`pc_d_nw`; `pc_d` is `pc` while `mem_wait` is high):
 |----------|-------------------------------|
 | IF/ID | EX redirect, or MEM redirect |
 | ID/EX | EX redirect, MEM redirect, or an ID interlock (the interlock bubble) unless an M instruction holds ID/EX |
-| EX/MEM | MEM redirect (kills the instruction leaving EX), or an M hold (EX/MEM takes bubbles while the M instruction waits) |
+| EX/MEM | MEM redirect (kills the instruction leaving EX), or an M hold (EX/MEM takes bubbles while the M instruction waits) unless the M instruction is interrupted (`ex_m_irq`: EX/MEM takes it, tagged `irq_take`) |
 | MEM/WB | never |
 
 : Flush conditions
@@ -90,4 +95,4 @@ A flush wins over a stall in every pipeline register. While an M instruction hol
 
 ---
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-11-29

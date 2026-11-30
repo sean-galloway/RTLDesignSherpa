@@ -56,6 +56,9 @@ and WB fill with bubbles. `A` waits in ID the whole time. `MUL` retires at
   leaves EX; a redirect during the hold would flush the held instruction.
 - **An older trap cancels the unit**, which can only happen in the M
   instruction's first EX cycle; after that MEM holds bubbles.
+- **An interrupt can take a running M instruction** (TASK-007): it leaves
+  EX tagged `irq_take`, traps in MEM, and runs again from the start after
+  `mret` (Section 3.2).
 
 ## What hold-in-EX gives up
 

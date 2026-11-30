@@ -75,8 +75,8 @@ A bubble in MEM takes no interrupt; the next valid instruction to reach MEM does
 
 ## Interrupt Latency
 
-From an enabled interrupt line rising to the first handler instruction being fetched: the line reaches `mip` combinationally (the CLINT's timer adds one registered cycle), the interrupt attaches to the next valid instruction in MEM, and the fetch from `mtvec` is the next cycle. In the best case that is 1 to 2 cycles; it grows by the time to the next valid instruction in MEM and any hold in progress. M instructions add at most one M instruction: the worst case is an interrupt arriving just after an `mret` into one, which must finish first (the progress rule). Measured from the timer line to the trap beat retiring, over back-to-back divides, the bound is 40 cycles and the measured worst case 38 (mean 8.1; `test_peregrine_mext`, latency test). Holding an interrupt behind every M instruction, as the core did before TASK-007, cost about 34 cycles per back-to-back M instruction.
+From an enabled interrupt line rising to the first handler instruction being fetched: the line reaches `mip` combinationally (the CLINT's timer adds one registered cycle), the interrupt decision is registered in the CSR file (one cycle, TASK-006), the interrupt attaches to the next valid instruction in MEM, and the fetch from `mtvec` is the next cycle. In the best case that is 2 to 3 cycles; it grows by the time to the next valid instruction in MEM and any hold in progress. M instructions add at most one M instruction: the worst case is an interrupt arriving just after an `mret` into one, which must finish first (the progress rule). Measured from the timer line to the trap beat retiring, over back-to-back divides, the bound is 40 cycles and the measured worst case 38 (mean 8.1; `test_peregrine_mext`, latency test). Holding an interrupt behind every M instruction, as the core did before TASK-007, cost about 34 cycles per back-to-back M instruction.
 
 ---
 
-**Last Updated:** 2026-11-27
+**Last Updated:** 2026-11-29

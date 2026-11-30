@@ -10,7 +10,8 @@ book adds is the reasoning: why each mechanism has the shape it has, what
 it cost, and which alternative was measured and rejected.
 
 Every number in the book comes from the peregrine PRD or from the closed
-implementation record, riscv-ip/peregrine-rv32im TASK-001. Where a number
+implementation records, riscv-ip/peregrine-rv32im TASK-001 and the
+later TASK-005 to TASK-007. Where a number
 is an estimate or a prediction, the text says so.
 
 ## What peregrine adds over merlin
