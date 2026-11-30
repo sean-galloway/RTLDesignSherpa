@@ -40,9 +40,9 @@
 | `u_regfile` | `kestrel_regfile` | ID read, WB write |
 | `u_hazard` | `peregrine_hazard` | ID |
 | `u_alu` | `rv32i_alu` | EX |
-| `u_mdu` | `peregrine_mdu` | EX |
-| `u_bpred` | `peregrine_bpred` | IF lookup, EX update |
-| `u_csr` | `peregrine_csr` | EX read, MEM write |
+| `u_mdu` | `rv32_mdu` | EX |
+| `u_bpred` | `rv32_bpred` | IF lookup, EX update |
+| `u_csr` | `rv32_csr` | EX read, MEM write |
 
 : peregrine_core instances
 

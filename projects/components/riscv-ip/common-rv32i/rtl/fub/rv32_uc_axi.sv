@@ -4,7 +4,7 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: peregrine_uc_axi
+// Module: rv32_uc_axi
 // Purpose: peregrine's uncached data port (PRD P7, §4.5): one 32-bit load
 //          or store at a time, as a single-beat AXI4 transaction on the
 //          fabric's data width.  It serves the uncached I/O window (the
@@ -27,7 +27,7 @@
 //          are presented together and may complete in either order.
 //
 // Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
-// Subsystem: riscv-ip/peregrine-rv32im
+// Subsystem: riscv-ip/common-rv32i
 //
 // Author: sean galloway
 // Created: 2026-11-24
@@ -42,13 +42,13 @@
 //     not, since both pairs mean the same here (no exclusive accesses).
 //
 // Related Modules:
-//   - peregrine_top, peregrine_axi4_arb (port 2)
+//   - peregrine_top, rv32_axi4_arb (port 2)
 
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
-module peregrine_uc_axi #(
+module rv32_uc_axi #(
     parameter int AXI_DW = 64,
     parameter int AXI_IW = 4,
     localparam int STRBW = AXI_DW / 8
@@ -103,7 +103,7 @@ module peregrine_uc_axi #(
 
     initial begin
         if (AXI_DW != 32 && AXI_DW != 64)
-            $error("peregrine_uc_axi: AXI_DW must be 32 or 64");
+            $error("rv32_uc_axi: AXI_DW must be 32 or 64");
     end
 
     typedef enum logic [1:0] {
@@ -213,4 +213,4 @@ module peregrine_uc_axi #(
     logic w_unused;
     assign w_unused = &{1'b0, m_axi_rid, m_axi_rresp[0], m_axi_rlast, m_axi_bid, m_axi_bresp[0]};
 
-endmodule : peregrine_uc_axi
+endmodule : rv32_uc_axi

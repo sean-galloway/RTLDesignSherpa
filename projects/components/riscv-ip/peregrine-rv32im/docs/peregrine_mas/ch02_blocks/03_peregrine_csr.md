@@ -21,30 +21,33 @@
 
 <!-- End Header -->
 
-# peregrine_csr
+# rv32_csr
 
-**Module:** `peregrine_csr.sv`
+**Module:** `rv32_csr.sv`
 
 ## Responsibility
 
 The machine-mode CSR file of PRD P6: one combinational read port (the CSR instruction in EX), one write port, and the trap-entry and `mret` updates, the three driven by the MEM-stage commit with at most one per cycle. It also makes the interrupt-pending decision the commit point samples. The register map is in the HAS ("Programmer-Visible Machine State and Traps").
 
+The source is common-rv32i's since common-rv32i TASK-004, with the mcause codes and CSR addresses in `rv32_csr_pkg`. `A_EXT` sets `misa.A` for gyrfalcon's RV32IMA; peregrine builds it at 0.
+
 ## Parameters
 
-<!-- GEN:params:peregrine_csr -->
+<!-- GEN:params:rv32_csr -->
 
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
 | `M_EXT` | parameter | `bit` | `1'b0` | Sets misa.M |
+| `A_EXT` | parameter | `bit` | `1'b0` | Sets misa.A (gyrfalcon's RV32IMA; peregrine 0) |
 | `BUSERR_EN` | parameter | `bit` | `1'b0` | 1: interrupt 16 (mip / mie bit 16) and the mbuserr CSR exist (the cached build) |
 
-: peregrine_csr parameters
+: rv32_csr parameters
 
 <!-- /GEN -->
 
 ## Ports
 
-<!-- GEN:ports:peregrine_csr -->
+<!-- GEN:ports:rv32_csr -->
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
@@ -73,7 +76,7 @@ The machine-mode CSR file of PRD P6: one combinational read port (the CSR instru
 | `irq_pending` | output | `1` | An enabled interrupt was pending and mstatus.MIE set in the previous cycle (registered) |
 | `irq_cause` | output | `[31:0]` | Its mcause (MEI > MSI > MTI) |
 
-: peregrine_csr ports
+: rv32_csr ports
 
 <!-- /GEN -->
 

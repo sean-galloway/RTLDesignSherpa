@@ -21,39 +21,42 @@
 
 <!-- End Header -->
 
-# peregrine_bpred
+# rv32_bpred
 
-**Module:** `peregrine_bpred.sv`
+**Module:** `rv32_bpred.sv`
 
 ## Responsibility
 
 A direct-mapped BTB and a BHT of 2-bit saturating counters (COD Fig 4.65), looked up by the fetch PC in IF and written once per resolved instruction as it leaves EX. With `BP_EN=0` it instantiates no storage and always predicts not taken.
 
+The source is common-rv32i's since common-rv32i TASK-004. peregrine builds it with `FETCH_W=1`, the logic this chapter describes; gyrfalcon's `FETCH_W=2` adds a second read port on each table, so one lookup returns a prediction for both words of the 8-byte-aligned pair holding `lookup_pc` (`pred_taken[i]`, `pred_target[i]` for the word at `{lookup_pc[31:3], i, 2'b00}`). The update port is unchanged.
+
 ## Parameters
 
-<!-- GEN:params:peregrine_bpred -->
+<!-- GEN:params:rv32_bpred -->
 
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
+| `FETCH_W` | parameter | `int` | `1` | Words per lookup / fetch: 1 (peregrine) or 2 (gyrfalcon's fetch pair) |
 | `BP_EN` | parameter | `bit` | `1'b1` | 1: BTB + BHT prediction; 0: predict not taken (merlin's fetch) |
 | `BTB_ENTRIES` | parameter | `int` | `32` | BTB entries, a power of two (PRD P5: 32) |
 | `BHT_ENTRIES` | parameter | `int` | `256` | BHT counters, a power of two >= BTB_ENTRIES (PRD P5: 256) |
 
-: peregrine_bpred parameters
+: rv32_bpred parameters
 
 <!-- /GEN -->
 
 ## Ports
 
-<!-- GEN:ports:peregrine_bpred -->
+<!-- GEN:ports:rv32_bpred -->
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
 | `clk` | input | `1` | Clock |
 | `rst_n` | input | `1` | Reset (BTB valid bits only) |
 | `lookup_pc` | input | `[31:0]` | Fetch PC (IF) |
-| `pred_taken` | output | `1` | Guess: taken |
-| `pred_target` | output | `[31:0]` | Guess: target (meaningful when taken) |
+| `pred_taken` | output | `[FETCH_W-1:0]` | Guess: taken, one bit per slot |
+| `pred_target` | output | `[FETCH_W-1:0][31:0]` | Guess: target (meaningful when taken); one per slot |
 | `upd_valid` | input | `1` | one resolved instruction, this cycle |
 | `upd_pc` | input | `[31:0]` | PC of the resolved instruction |
 | `upd_cond` | input | `1` | conditional branch |
@@ -62,7 +65,7 @@ A direct-mapped BTB and a BHT of 2-bit saturating counters (COD Fig 4.65), looke
 | `upd_target` | input | `[31:0]` | Its resolved target |
 | `upd_pred_taken` | input | `1` | what the lookup predicted for it |
 
-: peregrine_bpred ports
+: rv32_bpred ports
 
 <!-- /GEN -->
 

@@ -4,7 +4,7 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: peregrine_clint
+// Module: rv32_clint
 // Purpose: peregrine's core-local interruptor (PRD P7), one hart, the
 //          SiFive layout at offsets from the CLINT base (0x0200_0000):
 //
@@ -25,7 +25,7 @@
 //          hit.
 //
 // Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
-// Subsystem: riscv-ip/peregrine-rv32im
+// Subsystem: riscv-ip/common-rv32i
 //
 // Author: sean galloway
 // Created: 2026-11-24
@@ -43,13 +43,13 @@
 //   - peregrine_top (D-side decode, interrupt pins)
 //
 // Test:
-//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_clint.py
+//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_clint.py
 
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
-module peregrine_clint #(
+module rv32_clint #(
     parameter int MTIME_DIV = 1
 ) (
     input  logic        clk,
@@ -73,7 +73,7 @@ module peregrine_clint #(
     localparam int DIV_W = (MTIME_DIV > 1) ? $clog2(MTIME_DIV) : 1;
 
     initial begin
-        if (MTIME_DIV < 1) $error("peregrine_clint: MTIME_DIV must be >= 1");
+        if (MTIME_DIV < 1) $error("rv32_clint: MTIME_DIV must be >= 1");
     end
 
     logic        r_msip;
@@ -151,4 +151,4 @@ module peregrine_clint #(
 
     assign irq_software = r_msip;
 
-endmodule : peregrine_clint
+endmodule : rv32_clint

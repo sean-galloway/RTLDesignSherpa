@@ -25,7 +25,7 @@
 
 ## Lookup in IF
 
-`peregrine_bpred` is looked up combinationally by `pc`. A hit on an unconditional entry, or on a conditional entry whose counter's high bit is set, predicts taken, and the next-PC mux fetches the entry's target in the next cycle; otherwise PC + 4. The guess (`pred_taken`, `pred_target`) rides with the instruction through IF/ID and ID/EX.
+`rv32_bpred` is looked up combinationally by `pc`. A hit on an unconditional entry, or on a conditional entry whose counter's high bit is set, predicts taken, and the next-PC mux fetches the entry's target in the next cycle; otherwise PC + 4. The guess (`pred_taken`, `pred_target`) rides with the instruction through IF/ID and ID/EX.
 
 ### Figure 4.1: Predict in IF, resolve in EX, write as the instruction leaves EX
 
@@ -66,7 +66,7 @@ ex_leaves = id_ex_q.valid & ~mem_wait & ~ex_m_stall & ~mem_redirect_nw;
 
 Every instruction that leaves EX retires, as an ordinary beat or a trap beat (its own exception, or an interrupt taken at MEM). The predictor state is therefore a function of the retire stream including trap beats, and the TB replays the retired stream through a predictor model and checks every prediction (`rvfi_bp_*`). The update is applied at EX resolution, not at retirement, and an update from an instruction that later traps is harmless: predictor state is not architectural.
 
-The update fields are the resolved PC, `branch` (conditional), `jump | jalr` (unconditional), `ex_taken`, `ex_target` and the guess; the table updates are in the `peregrine_bpred` chapter.
+The update fields are the resolved PC, `branch` (conditional), `jump | jalr` (unconditional), `ex_taken`, `ex_target` and the guess; the table updates are in the `rv32_bpred` chapter.
 
 **What this rule cost to verify.** Two write-rule mutants survived the general streams and needed their own: a write from an instruction a trap kills in EX (caught only by `trap_shadow` with a T, T, N, N direction pattern; the alternating version stopped catching it once installs wrote `01`), and a write on every `mem_wait` cycle (caught only once loop and interlock streams ran under random `mem_wait`). The formal `core_props` unit now proves the rule (TASK-001 stage 5).
 

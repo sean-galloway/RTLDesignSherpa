@@ -46,7 +46,7 @@ The geometries are the ones peregrine was gated and timed at; other values elabo
 
 | Define | Effect |
 |--------|--------|
-| `RISCV_FORMAL_ALTOPS` | `peregrine_mdu` returns riscv-formal's stand-in M results. Set only by `formal/peregrine/riscv-formal`; never in simulation or synthesis |
+| `RISCV_FORMAL_ALTOPS` | `rv32_mdu` returns riscv-formal's stand-in M results. Set only by `formal/peregrine/riscv-formal`; never in simulation or synthesis |
 | `XILINX` | Adds `use_dsp = "yes"` on the `MUL_DSP` product |
 
 : Defines
@@ -58,8 +58,8 @@ The predictor tables carry `ram_style = "distributed"`, the I\$ data `ram_style 
 | Filelist | Pulls in |
 |----------|----------|
 | `rtl/filelists/peregrine_pkg.f` | `rv32i_pkg`, `peregrine_pkg` |
-| `rtl/filelists/fub/peregrine_fubs.f` | The pipeline registers, hazard unit, CSR file, M unit, predictor |
-| `rtl/filelists/fub/peregrine_<block>.f` | One per FUB: `bpred`, `mdu`, `icache`, `clint`, `uc_axi`, `axi4_arb` |
+| `rtl/filelists/fub/peregrine_fubs.f` | The pipeline registers and hazard unit, and (from common-rv32i) the CSR file, M unit and predictor |
+| `common-rv32i/rtl/filelists/fub/rv32_<block>.f` | One per shared block (common-rv32i TASK-004): `csr`, `bpred`, `mdu`, `icache`, `clint`, `uc_axi`, `axi4_arb` |
 | `rtl/filelists/top/peregrine_core.f` | `reset_defs`, `reset_sync`, the common-rv32i blocks, `kestrel_regfile`, the FUBs, `peregrine_core` |
 | `rtl/filelists/top/peregrine_top.f` | `peregrine_core.f`, the I\$, CLINT, uncached port, arbiter, `amber_top.f`, `peregrine_top` |
 | `rtl/filelists/peregrine_all.f` | Everything in the area |

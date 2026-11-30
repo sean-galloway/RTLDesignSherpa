@@ -5,7 +5,7 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: mdu_tb
-# Purpose: cocotb TB class for peregrine_mdu (the iterative M unit) and the
+# Purpose: cocotb TB class for rv32_mdu (the iterative M unit) and the
 #          M-extension reference model the core-level tests share.
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
@@ -14,7 +14,7 @@
 # Author: sean galloway
 # Created: 2026-11-23
 
-"""peregrine_mdu TB and the RV32M reference model.
+"""rv32_mdu TB and the RV32M reference model.
 
 ``m_ref`` is the unprivileged spec's definition, written from the division
 table (PRD §3) rather than from the RTL's algorithm: Python integers, signed
@@ -95,7 +95,7 @@ class OpResult:
 
 
 class MduTB(TBBase):
-    """Drive peregrine_mdu's handshake as peregrine_core does."""
+    """Drive rv32_mdu's handshake as peregrine_core does."""
 
     # A runaway guard, not a latency expectation: the longest legal
     # operation is ITERATIVE_STALL.

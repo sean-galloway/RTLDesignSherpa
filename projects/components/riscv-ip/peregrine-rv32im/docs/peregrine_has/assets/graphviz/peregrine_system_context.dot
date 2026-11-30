@@ -21,14 +21,14 @@ digraph peregrine_system_context {
     core  [label="Five-stage RV32IM core\nperegrine_core - u_core (CACHE_EN=1)\nIF / ID / EX / MEM / WB", shape=box, peripheries=2, fillcolor="#D6E4F0", width=13.5];
     rvfi  [label="RVFI retire + observation\nrvfi_*, dobs_* (flopped)", style="rounded,filled", fillcolor="#E2EFDA"];
 
-    ic    [label="Instruction cache\nperegrine_icache - u_icache\n4 KiB direct-mapped, 64 B lines,\nread-only, refill sequencer", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.2];
+    ic    [label="Instruction cache\nrv32_icache - u_icache\n4 KiB direct-mapped, 64 B lines,\nread-only, refill sequencer", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.2];
     dside [label="D-side decode, hold and capture\nperegrine_top\naddress map; one access in flight;\nresponse held while the core waits", shape=box, peripheries=2, fillcolor="#D6E4F0", width=9.0];
 
     dc    [label="Data cache\namber_top - u_dcache\n32 KiB 4-way write-back,\nMAINT_EN=1 (clean-all)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
-    clint [label="Core-local interruptor\nperegrine_clint - u_clint\nmsip, mtimecmp, mtime", shape=box, peripheries=2, fillcolor="#D6E4F0"];
-    uc    [label="Uncached port\nperegrine_uc_axi - u_uc\none single-beat transaction", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    clint [label="Core-local interruptor\nrv32_clint - u_clint\nmsip, mtimecmp, mtime", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    uc    [label="Uncached port\nrv32_uc_axi - u_uc\none single-beat transaction", shape=box, peripheries=2, fillcolor="#D6E4F0"];
 
-    arb   [label="AXI4 arbiter\nperegrine_axi4_arb - u_arb", shape=invtrapezium, fillcolor="#FFF2CC", width=9.0, height=0.55];
+    arb   [label="AXI4 arbiter\nrv32_axi4_arb - u_arb", shape=invtrapezium, fillcolor="#FFF2CC", width=9.0, height=0.55];
 
     bar   [label="AXI4 fabric master port (m_axi_*, id = {master, id})  -  flopped grant, single clock",
            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.0, height=0.5, fontsize=11];

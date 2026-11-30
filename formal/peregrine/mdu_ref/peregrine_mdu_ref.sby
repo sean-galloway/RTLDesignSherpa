@@ -1,4 +1,4 @@
-# peregrine_mdu against the M-extension reference (TASK-001 stage 5).
+# rv32_mdu against the M-extension reference (TASK-001 stage 5).
 # One BMC task per operation (funct3 fixed), on the FSMALL operand domain
 # (see the harness: the full-width proof is not tractable); the depth
 # covers reset, start, 32 steps and done.  See TASK-001 stage 5 for the depths, run times and

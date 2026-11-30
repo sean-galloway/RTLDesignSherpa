@@ -22,7 +22,7 @@
 //          address is uncached when (addr & UC_MASK) == UC_BASE; the
 //          defaults are the window above.  The CLINT decode wins over it.
 //
-//          Fetch: every fetch goes through peregrine_icache.  A miss holds
+//          Fetch: every fetch goes through rv32_icache.  A miss holds
 //          the whole core (mem_wait) until the line is in.
 //
 //          D side: the core issues a load or store in MEM from its EX/MEM
@@ -116,8 +116,8 @@
 //     memory-side-effect count.
 //
 // Related Modules:
-//   - peregrine_core, peregrine_icache, peregrine_clint, peregrine_uc_axi,
-//     peregrine_axi4_arb, amber_top (cache-ip/amber-mesi-l1)
+//   - peregrine_core, rv32_icache, rv32_clint, rv32_uc_axi,
+//     rv32_axi4_arb, amber_top (cache-ip/amber-mesi-l1)
 
 `timescale 1ns / 1ps
 
@@ -344,7 +344,7 @@ module peregrine_top #(
     logic w_ic_inv_req;
     logic w_ic_inv_ack;
 
-    peregrine_icache #(
+    rv32_icache #(
         .SIZE_BYTES (ICACHE_BYTES),
         .LINE_BYTES (ICACHE_LINE),
         .AXI_DW     (AXI_DW),
@@ -473,7 +473,7 @@ module peregrine_top #(
     logic [31:0] w_clint_rsp_rdata;
     assign w_clint_req = w_dhs & (w_tgt == T_CLINT);
 
-    peregrine_clint #(
+    rv32_clint #(
         .MTIME_DIV (MTIME_DIV)
     ) u_clint (
         .clk          (clk),
@@ -497,7 +497,7 @@ module peregrine_top #(
     logic        w_uc_rsp_err;
     assign w_uc_req_valid = w_dvalid & (w_tgt == T_UC);
 
-    peregrine_uc_axi #(
+    rv32_uc_axi #(
         .AXI_DW (AXI_DW),
         .AXI_IW (AXI_IW)
     ) u_uc (
@@ -814,7 +814,7 @@ module peregrine_top #(
     // -----------------------------------------------------------------
     // Arbiter onto the fabric
     // -----------------------------------------------------------------
-    peregrine_axi4_arb #(
+    rv32_axi4_arb #(
         .NM     (NM),
         .AXI_DW (AXI_DW),
         .AXI_IW (AXI_IW)

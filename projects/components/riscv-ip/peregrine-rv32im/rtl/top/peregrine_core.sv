@@ -57,7 +57,7 @@
 //            rd's result and forwards like any ALU result) and write it in
 //            MEM.  A CSR instruction in ID waits while an older one is in
 //            ID/EX or EX/MEM, so its EX read sees every older write.
-//          - The M extension runs on one iterative unit, peregrine_mdu,
+//          - The M extension runs on one iterative unit, rv32_mdu,
 //            started from EX.  The M instruction holds in EX until its
 //            result is ready (hold-in-EX, owner 2026-11-23): the PC, IF/ID
 //            and ID/EX hold and EX/MEM takes bubbles, so the result writes
@@ -66,7 +66,7 @@
 //            operands are valid, and latches them: the forwarding selects
 //            go stale while the producers drain.  A MEM-stage trap or mret
 //            kills the M instruction in EX and cancels the unit.
-//          - Branch prediction (peregrine_bpred): the fetch PC looks up a
+//          - Branch prediction (rv32_bpred): the fetch PC looks up a
 //            BTB and a 2-bit BHT, and IF fetches the predicted next PC.
 //            The guess rides with the instruction to EX, which resolves
 //            it.  A mispredict (wrong direction, or a wrong target on a
@@ -199,6 +199,7 @@ module peregrine_core #(
 );
 
     import rv32i_pkg::*;
+    import rv32_csr_pkg::*;
     import peregrine_pkg::*;
 
     localparam logic [31:0] PC_INCR          = 32'd4;
@@ -269,7 +270,7 @@ module peregrine_core #(
     logic        ex_m_stall;
     // ... and that instruction interrupted while the unit runs (TASK-007).
     logic        ex_m_irq;
-    // The registered interrupt decision (peregrine_csr), read in EX and MEM.
+    // The registered interrupt decision (rv32_csr), read in EX and MEM.
     logic        csr_irq_pending;
     logic [31:0] csr_irq_cause;
 
@@ -629,7 +630,7 @@ module peregrine_core #(
     assign ex_m_irq   = ex_m_valid & ~mdu_idle & ~mdu_done & ~ex_mem_q.valid &
                         csr_irq_pending & ~mem_wait;
 
-    peregrine_mdu #(
+    rv32_mdu #(
         .MUL_DSP (MUL_DSP)
     ) u_mdu (
         .clk     (clk),
@@ -741,7 +742,7 @@ module peregrine_core #(
     assign ex_leaves = id_ex_q.valid & ~mem_wait & (~ex_m_stall | ex_m_irq) &
                        ~mem_redirect_nw;
 
-    peregrine_bpred #(
+    rv32_bpred #(
         .BP_EN       (BP_EN),
         .BTB_ENTRIES (BTB_ENTRIES),
         .BHT_ENTRIES (BHT_ENTRIES)
@@ -976,7 +977,7 @@ module peregrine_core #(
     assign csr_trap_epc   = wb_fault ? mem_wb_q.pc    : ex_mem_q.pc;
     assign csr_trap_tval  = wb_fault ? mem_wb_q.alu_y : mem_trap_tval;
 
-    peregrine_csr #(
+    rv32_csr #(
         .M_EXT     (1'b1),
         .BUSERR_EN (CACHE_EN)
     ) u_csr (

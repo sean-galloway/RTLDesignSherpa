@@ -403,3 +403,7 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   predictor and I$ included behind `FETCH_W` (owner, "follow your
   recommendations"). Implementation: common-rv32i TASK-004 (the move),
   then gyrfalcon-rv32ima TASK-001.
+- 2026-11-29: the G16 move done (common-rv32i TASK-004): the blocks are
+  `rv32_*` in common-rv32i, the CSR constants in `rv32_csr_pkg`; peregrine
+  measured unchanged (FULL, riscv-formal 52/52 on both builds, property
+  sets, 75 MHz OOC identical). §7 step 1 is complete.

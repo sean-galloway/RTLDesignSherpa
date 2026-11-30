@@ -230,7 +230,7 @@ per back-to-back M instruction (271 cycles behind 8 divides, measured).
 
 ### 4.4 M unit
 
-- One iterative unit, `peregrine_mdu`, is started from EX. The spec's
+- One iterative unit, `rv32_mdu`, is started from EX. The spec's
   lesson is a structural hazard, so the unit is a single shared resource.
 - **Hold in EX (P3, revised 2026-11-23, Sean: "Hold in EX").** The M
   instruction waits in EX until its result is ready. The PC, IF/ID and
@@ -274,7 +274,7 @@ per back-to-back M instruction (271 cycles behind 8 divides, measured).
     open-decision default. amber's `AMBER_WRITE_WT_NA` mode is the
     write-through escape hatch the spec names.
 - **I$ (P9).** A small blocking read-only cache inside
-  peregrine, `peregrine_icache`: direct-mapped, 4 KiB, 64-byte lines,
+  peregrine, `rv32_icache`: direct-mapped, 4 KiB, 64-byte lines,
   one AXI4 read master, and no dirty state. A second amber was the
   alternative; it would carry MESI and a snoop port that an I$ never
   uses. The contrast between the I$ and the D$ is itself part of the
@@ -427,7 +427,7 @@ the worked version, with measured miss rates replacing the assumed ones.
 | P6 | CSR set | **AMENDED 2026-11-27 (owner, TASK-005; built):** instruction access fault (cause 1) is in scope: an I$ refill answered SLVERR / DECERR installs nothing and the fetch traps precisely with `mtval` = its PC. The cached build adds platform interrupt 16 (`mip.16` / `mie.16`, mcause 0x8000_0010, highest priority) for amber's failed write-back, and the custom M-mode CSR `mbuserr` at 0x7C0: read {line address[31:2], overflow, valid}, any write clears it. The cacheless build has neither. **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** `mstatus` (MIE, MPIE, MPP fixed at M), `mie`, `mip`, `mtvec` (direct mode only), `mepc`, `mcause`, `mscratch`, `mtval`; read-only `misa`, `mhartid`=0, `mvendorid`/`marchid`/`mimpid`/`mconfigptr`=0; PMP CSRs with zero entries (`pmpcfg0-15`, `pmpaddr0-63` read 0, writes ignored: the spec makes them WARL, so a core without PMP still accepts them; added in stage 1, 2026-11-23); no Zicntr (gatling's 2026-10-21 precedent; cycle counts come from MonBus). CSR read-after-write stalls rather than forwards | decode, trap unit, rv32mi pass set |
 | P7 | Address map and fabric | **AMENDED 2026-11-27 (owner, TASK-005, for hive): the uncached window is the parameters `UC_BASE` / `UC_MASK` of `peregrine_top`, defaults the window below.** **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** RAM cacheable from `RESET_ADDR` (kestrel's 0x0000_0000); CLINT at 0x0200_0000 in the SiFive layout (`msip` +0x0, `mtimecmp` +0x4000, `mtime` +0xBFF8) inside the core wrapper; 0x1000_0000-0x1FFF_FFFF uncached I/O (board UART and other MMIO), everything else cacheable. **AMENDED 2026-11-24 (Sean, "Amend P7"):** the row said "0x1000_0000 and up", but the riscv-tests and arch-test images link at 0x8000_0000 and must stay cacheable, so the window is bounded at 0x1FFF_FFFF. The sim TBs detect `tohost` from the store's RVFI retire, so a `tohost` in the cacheable image needs no uncached path; the I$, D$ and uncached masters merged by a small house AXI4 arbiter to one fabric port | TB top, hive glue |
 | P8 | M-unit latency | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** radix-2 for both (33 cycles), `MUL_DSP` parameter for a 1–2 cycle DSP multiply as the measured contrast. Built 2026-11-23: 33 stall cycles iterative, 1 on a divide early-out, 2 with `MUL_DSP=1` | CPI, book chapter |
-| P9 | I$ | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** in-core `peregrine_icache`, direct-mapped 4 KiB, 64 B lines, read-only, one AXI4 read master; marked as the slot a cache-ip I$ would replace | IF, area |
+| P9 | I$ | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** in-core `peregrine_icache` (common-rv32i `rv32_icache` since common-rv32i TASK-004), direct-mapped 4 KiB, 64 B lines, read-only, one AXI4 read master; marked as the slot a cache-ip I$ would replace | IF, area |
 | P10 | `fence.i` | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** D$ clean-all + I$ invalidate + pipeline flush; needs a CPU-side clean-all request on amber (filed as cache-ip/amber-mesi-l1 TASK-004, done 2026-11-24). The cacheless build (`CACHE_EN=0`) flushes and redirects too (owner 2026-11-25), so both builds pass Zifencei | amber, Zifencei tests |
 | P11 | Decode growth | **DECIDED 2026-11-23 (Sean: "can't it have a param so there is one common file?"):** one `rv32i_decode` with parameters `M_EXT` and `ZICSR` (real CSR ops, `mret`, and trap causes in place of halt causes), both default 0. The new outputs (`m_op`, `csr_op`, `mret`) always exist and are constant 0 when their parameter is off, so kestrel, merlin and gatling elaborate the same logic they do today; their full suites and the common-rv32i unit tests are the proof. gyrfalcon's `A_EXT` and garuda's F decode extend the same file the same way | common-rv32i decode, its testplan and unit test; the three existing cores re-run unchanged |
 | P12 | Cacheless build + formal reach | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** `CACHE_EN=0` gives merlin's Harvard ports; merlin's riscv-formal insn checks run on that build (with traps off via the formal harness); interrupts checked by the directed suite where lockstep cannot align them | DV plan, formal |
@@ -456,6 +456,15 @@ the worked version, with measured miss rates replacing the assumed ones.
 
 ## 8. History
 
+- 2026-11-29: common-rv32i TASK-004 (gyrfalcon PRD G16): the CSR file, M
+  unit, predictor, I$, CLINT, uncached port and AXI arbiter moved to
+  `common-rv32i` as `rv32_*`, the CSR constants to `rv32_csr_pkg`; the
+  predictor and I$ gained `FETCH_W` (default 1) and the CSR file `A_EXT`
+  (default 0) for gyrfalcon. peregrine unchanged: FULL 107/107 (101 + 6
+  `FETCH_W=2` cells), riscv-formal 52/52 on both `MUL_DSP` builds,
+  core_props, top_props and `mdu_ref` as before, 75 MHz +0.273 / +0.466
+  with identical LUT/FF. BUG-001 (a predictor A/B test defect) fixed on
+  the way.
 - 2026-11-27: TASK-007 (from ISSUE-001): a running M instruction is
   interrupted, `mepc` = its PC; the first instruction after an `mret` is
   not interruptible (§4.3, §4.4). Latency bound 40 cycles, measured 38

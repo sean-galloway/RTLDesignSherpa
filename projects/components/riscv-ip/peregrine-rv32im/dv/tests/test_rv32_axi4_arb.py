@@ -4,8 +4,8 @@
 # RTL Design Sherpa - Industry-Standard RTL Design and Verification
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
-# Module: test_peregrine_axi4_arb
-# Purpose: peregrine_axi4_arb unit test (PRD P7, TASK-001 stage 4).
+# Module: test_rv32_axi4_arb
+# Purpose: rv32_axi4_arb unit test (PRD P7, TASK-001 stage 4).
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
 # Subsystem: riscv-ip/peregrine-rv32im
@@ -13,7 +13,7 @@
 # Author: sean galloway
 # Created: 2026-11-24
 
-"""peregrine_axi4_arb: three concurrent masters onto one fabric port.
+"""rv32_axi4_arb: three concurrent masters onto one fabric port.
 
   gate -- 40 random bursts per master, zero-delay fabric
   func -- 300 per master, a slow fabric with random ready/valid delays and
@@ -46,7 +46,7 @@ OPS = {"gate": 40, "func": 300, "full": 1500}
 
 
 @cocotb.test(timeout_time=4000, timeout_unit="ms")
-async def cocotb_test_peregrine_axi4_arb(dut):
+async def cocotb_test_rv32_axi4_arb(dut):
     level = os.environ.get("TEST_LEVEL", "gate")
     seed = int(os.environ.get("RDS_SEED_BASE", "1"))
     tb = Axi4ArbTB(dut, seed=seed)
@@ -72,10 +72,10 @@ async def cocotb_test_peregrine_axi4_arb(dut):
 
 
 @pytest.mark.parametrize("test_level, description",
-                         [(lvl, f"peregrine_axi4_arb {lvl}") for lvl in reg_level_grid()])
-def test_peregrine_axi4_arb(request, test_level, description):
+                         [(lvl, f"rv32_axi4_arb {lvl}") for lvl in reg_level_grid()])
+def test_rv32_axi4_arb(request, test_level, description):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"cocotb_test_peregrine_axi4_arb_{test_level}"
+    name = f"cocotb_test_rv32_axi4_arb_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -90,7 +90,7 @@ def test_peregrine_axi4_arb(request, test_level, description):
         includes=includes,
         toplevel="peregrine_axi4_arb_th",
         module=module,
-        testcase="cocotb_test_peregrine_axi4_arb",
+        testcase="cocotb_test_rv32_axi4_arb",
         sim_build=sim_build,
         extra_env={
             "DUT": "peregrine_axi4_arb_th",

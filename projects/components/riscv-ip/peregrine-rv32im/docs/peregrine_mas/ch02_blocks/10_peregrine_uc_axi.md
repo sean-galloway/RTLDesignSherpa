@@ -21,9 +21,9 @@
 
 <!-- End Header -->
 
-# peregrine_uc_axi
+# rv32_uc_axi
 
-**Module:** `peregrine_uc_axi.sv`
+**Module:** `rv32_uc_axi.sv`
 
 ## Responsibility
 
@@ -31,20 +31,20 @@ The uncached data port (PRD P7): one 32-bit load or store at a time, as a single
 
 ## Parameters
 
-<!-- GEN:params:peregrine_uc_axi -->
+<!-- GEN:params:rv32_uc_axi -->
 
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
 | `AXI_DW` | parameter | `int` | `64` | Fabric data width, 32 or 64 |
 | `AXI_IW` | parameter | `int` | `4` | AXI id width; the port always uses id 0 |
 
-: peregrine_uc_axi parameters
+: rv32_uc_axi parameters
 
 <!-- /GEN -->
 
 ## Ports
 
-<!-- GEN:ports:peregrine_uc_axi -->
+<!-- GEN:ports:rv32_uc_axi -->
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
@@ -89,7 +89,7 @@ The uncached data port (PRD P7): one 32-bit load or store at a time, as a single
 | `m_axi_bvalid` | input | `1` | Write response valid |
 | `m_axi_bready` | output | `1` | Write response ready |
 
-: peregrine_uc_axi ports
+: rv32_uc_axi ports
 
 <!-- /GEN -->
 
@@ -101,7 +101,7 @@ The uncached data port (PRD P7): one 32-bit load or store at a time, as a single
 | `S_RD` | `arvalid` until accepted (AxSIZE 4 bytes, `arlen = 0`) | The R beat: `rsp_valid` next cycle with the word from its lane |
 | `S_WR` | `awvalid` and `wvalid` together until each is accepted (in either order); strobes on the word's lanes | The B response: `rsp_valid` next cycle |
 
-: peregrine_uc_axi states
+: rv32_uc_axi states
 
 - Stores are not posted: a store's response waits for B, so a store that retires has reached the fabric.
 - `rsp_rdata` is driven 0 outside the `rsp_valid` cycle. A consumer that read it late would be relying on this port, not on the contract a D\$ also meets; driving 0 makes such a bug fail in the suites (TASK-001 stage 4).

@@ -5,7 +5,7 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: clint_tb
-# Purpose: Unit TB for peregrine_clint (PRD P7, TASK-001 stage 4).
+# Purpose: Unit TB for rv32_clint (PRD P7, TASK-001 stage 4).
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
 # Subsystem: riscv-ip/peregrine-rv32im
@@ -13,7 +13,7 @@
 # Author: sean galloway
 # Created: 2026-11-24
 
-"""peregrine_clint unit TB.
+"""rv32_clint unit TB.
 
 The CLINT port is a one-cycle register access (valid, always ready, the
 response the next cycle), the D-side wrapper's request beat; there is no

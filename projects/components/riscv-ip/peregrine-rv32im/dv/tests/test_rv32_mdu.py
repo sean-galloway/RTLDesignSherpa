@@ -4,8 +4,8 @@
 # RTL Design Sherpa - Industry-Standard RTL Design and Verification
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
-# Module: test_peregrine_mdu
-# Purpose: FUB test of peregrine_mdu, the iterative M unit: every operation
+# Module: test_rv32_mdu
+# Purpose: FUB test of rv32_mdu, the iterative M unit: every operation
 #          against the spec reference model on the edge-operand cross
 #          product plus seeded random operands, the exact stall count of
 #          each operation (33 iterative, 1 early-out, 2 MUL_DSP multiply),
@@ -18,7 +18,7 @@
 # Author: sean galloway
 # Created: 2026-11-23
 
-"""peregrine_mdu unit test (TASK-001 stage 2).
+"""rv32_mdu unit test (TASK-001 stage 2).
 
 Levels: gate runs the edge cross product once per operation; func adds
 2,000 random operations, cancels at every step and done-holds; full adds
@@ -74,7 +74,7 @@ async def _check(tb, f3, a, b, mul_dsp, hold=0):
 
 
 @cocotb.test(timeout_time=2000, timeout_unit="ms")
-async def cocotb_test_peregrine_mdu(dut):
+async def cocotb_test_rv32_mdu(dut):
     """All eight M operations: results, stall counts, hold, cancel."""
     level = os.environ.get("TEST_LEVEL", "gate")
     mul_dsp = bool(int(os.environ.get("MUL_DSP", "0")))
@@ -110,35 +110,35 @@ async def cocotb_test_peregrine_mdu(dut):
                 cancels += 1
         tb.log.info(f"cancels: {cancels}, each followed by a checked operation")
 
-    tb.log.info(f"peregrine_mdu (MUL_DSP={int(mul_dsp)}, {level}, seed {seed}): "
+    tb.log.info(f"rv32_mdu (MUL_DSP={int(mul_dsp)}, {level}, seed {seed}): "
                 f"{count} operations checked")
 
 
 @pytest.mark.parametrize("mul_dsp", [0, 1])
 @pytest.mark.parametrize("test_level, description",
-                         [(lvl, f"peregrine_mdu {lvl}") for lvl in reg_level_grid()])
-def test_peregrine_mdu(request, test_level, description, mul_dsp):
+                         [(lvl, f"rv32_mdu {lvl}") for lvl in reg_level_grid()])
+def test_rv32_mdu(request, test_level, description, mul_dsp):
     """Pytest wrapper: one Verilator build per (level, MUL_DSP) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"cocotb_test_peregrine_mdu_dsp{mul_dsp}_{test_level}"
+    name = f"cocotb_test_rv32_mdu_dsp{mul_dsp}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/peregrine-rv32im/rtl/filelists/fub/peregrine_mdu.f",
+        filelist_path="projects/components/riscv-ip/common-rv32i/rtl/filelists/fub/rv32_mdu.f",
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="peregrine_mdu",
+        toplevel="rv32_mdu",
         module=module,
-        testcase="cocotb_test_peregrine_mdu",
+        testcase="cocotb_test_rv32_mdu",
         sim_build=sim_build,
         extra_env={
-            "DUT": "peregrine_mdu",
+            "DUT": "rv32_mdu",
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
             "COCOTB_LOG_LEVEL": "INFO",

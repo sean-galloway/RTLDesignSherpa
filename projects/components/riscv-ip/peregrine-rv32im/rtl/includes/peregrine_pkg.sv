@@ -5,8 +5,9 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: peregrine_pkg
-// Purpose: Pipeline-register structs, select encodings, exception codes and
-//          CSR addresses for the peregrine RV32IM core.  The structs are
+// Purpose: Pipeline-register structs, select encodings and in-pipeline
+//          exception codes for the peregrine RV32IM core.  The mcause codes
+//          and CSR addresses are rv32_csr_pkg's (common-rv32i TASK-004).  The structs are
 //          merlin's plus the trap fields: an exception cause rides with its
 //          instruction from the stage that detects it to MEM, where the
 //          trap is committed (PRD §4.3).
@@ -49,47 +50,6 @@ package peregrine_pkg;
   // rv32i_pkg's halt causes (6 is free there).  Load and store access
   // faults need no code: they arrive with the D-side response at WB.
   localparam logic [3:0] EXC_IFAULT = 4'h6;
-
-  // mcause exception codes (privileged spec, table 3.6).
-  localparam logic [30:0] MCAUSE_IALIGN  = 31'd0;
-  localparam logic [30:0] MCAUSE_IFAULT  = 31'd1;   // instruction access fault
-  localparam logic [30:0] MCAUSE_ILL     = 31'd2;
-  localparam logic [30:0] MCAUSE_EBREAK  = 31'd3;
-  localparam logic [30:0] MCAUSE_LALIGN  = 31'd4;
-  localparam logic [30:0] MCAUSE_LFAULT  = 31'd5;   // load access fault
-  localparam logic [30:0] MCAUSE_SALIGN  = 31'd6;
-  localparam logic [30:0] MCAUSE_SFAULT  = 31'd7;   // store/AMO access fault
-  localparam logic [30:0] MCAUSE_ECALL_M = 31'd11;
-  // Interrupt codes (mcause[31] = 1).
-  localparam logic [30:0] MCAUSE_MSI     = 31'd3;
-  localparam logic [30:0] MCAUSE_MTI     = 31'd7;
-  localparam logic [30:0] MCAUSE_MEI     = 31'd11;
-  // Platform local interrupt 16 (TASK-005): amber's failed dirty
-  // write-back, an imprecise bus-error report (codes >= 16 are the
-  // platform's, privileged spec 3.1.9).
-  localparam logic [30:0] MCAUSE_BUSERR  = 31'd16;
-
-  // CSR addresses implemented (PRD P6).
-  localparam logic [11:0] CSR_MSTATUS    = 12'h300;
-  localparam logic [11:0] CSR_MISA       = 12'h301;
-  localparam logic [11:0] CSR_MIE        = 12'h304;
-  localparam logic [11:0] CSR_MTVEC      = 12'h305;
-  localparam logic [11:0] CSR_MSTATUSH   = 12'h310;
-  localparam logic [11:0] CSR_MSCRATCH   = 12'h340;
-  localparam logic [11:0] CSR_MEPC       = 12'h341;
-  localparam logic [11:0] CSR_MCAUSE     = 12'h342;
-  localparam logic [11:0] CSR_MTVAL      = 12'h343;
-  localparam logic [11:0] CSR_MIP        = 12'h344;
-  // Custom machine read/write CSR (TASK-005; 0x7C0-0x7FF is the
-  // custom M-mode range).  Read: the failed write-back's line address in
-  // [31:2], bit 1 = overflow (another failed while it was held), bit 0 =
-  // valid (= mip.16).  Any write clears the status (the value is ignored).
-  localparam logic [11:0] CSR_MBUSERR    = 12'h7C0;
-  localparam logic [11:0] CSR_MVENDORID  = 12'hF11;
-  localparam logic [11:0] CSR_MARCHID    = 12'hF12;
-  localparam logic [11:0] CSR_MIMPID     = 12'hF13;
-  localparam logic [11:0] CSR_MHARTID    = 12'hF14;
-  localparam logic [11:0] CSR_MCONFIGPTR = 12'hF15;
 
   // IF/ID boundary.  pred_* is the predictor's guess for this instruction
   // (payload), checked against the resolved outcome in EX.

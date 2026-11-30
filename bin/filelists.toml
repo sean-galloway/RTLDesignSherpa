@@ -327,7 +327,9 @@ name = "riscv-ip/common-rv32i"
 kind = "component"
 # The RV32I blocks kestrel and gatling share: rv32i_pkg (ISA vocabulary) and
 # the decode / immediate-generator / ALU FUBs.  Pulled out of kestrel
-# 2026-10-22; both cores -f these through $RV32I_COMMON_ROOT.
+# 2026-10-22; both cores -f these through $RV32I_COMMON_ROOT.  Since
+# 2026-11-29 (common-rv32i TASK-004) also peregrine's machine-mode, bus,
+# predictor and I$ blocks (rv32_*, rv32_csr_pkg), shared with gyrfalcon.
 rtl_roots = ["projects/components/riscv-ip/common-rv32i/rtl"]
 filelist_dirs = [
     "projects/components/riscv-ip/common-rv32i/rtl/filelists",
@@ -361,8 +363,9 @@ name = "riscv-ip/peregrine-rv32im"
 kind = "component"
 # Advanced in-order RV32IM core (falcon-suite rung 3): merlin's pipeline
 # with machine-mode traps, an M unit, a predictor and L1 caches (staged,
-# riscv-ip/peregrine-rv32im TASK-001).  Decode / imm_gen / ALU and the ISA
-# package are common-rv32i's.
+# riscv-ip/peregrine-rv32im TASK-001).  Decode / imm_gen / ALU, the ISA
+# package and the rv32_* CSR / M unit / predictor / I$ / CLINT / bus blocks
+# are common-rv32i's.
 rtl_roots = ["projects/components/riscv-ip/peregrine-rv32im/rtl"]
 filelist_dirs = [
     "projects/components/riscv-ip/peregrine-rv32im/rtl/filelists",

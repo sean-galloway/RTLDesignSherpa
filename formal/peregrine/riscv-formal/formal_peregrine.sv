@@ -26,7 +26,7 @@
 //            memories with no reset), so every check also says the guess
 //            never changes an architectural result;
 //          - M instructions run on the iterative unit under
-//            RISCV_FORMAL_ALTOPS (see peregrine_mdu), with the real
+//            RISCV_FORMAL_ALTOPS (see rv32_mdu), with the real
 //            hold-in-EX timing; MUL_DSP is 0 unless PEREGRINE_MUL_DSP is
 //            defined (checks_dsp.cfg).
 //

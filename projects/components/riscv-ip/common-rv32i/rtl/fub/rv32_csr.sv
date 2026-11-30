@@ -4,23 +4,26 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: peregrine_csr
-// Purpose: Machine-mode CSR file and trap state for peregrine (PRD P6).
+// Module: rv32_csr
+// Purpose: Machine-mode CSR file and trap state (peregrine PRD P6; shared
+//          with gyrfalcon since common-rv32i TASK-004).
 //          One combinational read port (the CSR instruction in EX), one
 //          write port and the trap-entry / mret updates (all three driven
 //          by the MEM-stage commit, at most one per cycle), and the
 //          interrupt-pending decision the commit point samples.
 //
 // Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
-// Subsystem: riscv-ip/peregrine-rv32im
+// Subsystem: riscv-ip/common-rv32i
 //
 // Author: sean galloway
 // Created: 2026-11-23
 //
 // Parameters:
 //   - M_EXT: sets misa.M (bit 12).
+//   - A_EXT: sets misa.A (bit 0).  Nothing else changes: the A extension
+//     has no CSR state of its own (gyrfalcon PRD G16).
 //   - BUSERR_EN: 1 (the cached build) adds the bus-error report of
-//     TASK-005: platform interrupt 16 (mip.16 from irq_buserr, mie.16
+//     peregrine TASK-005: platform interrupt 16 (mip.16 from irq_buserr, mie.16
 //     writable, mcause 0x8000_0010) and the custom CSR mbuserr (0x7C0),
 //     which reads buserr_info and pulses buserr_clear on a write.  0 (the
 //     cacheless build): neither exists, the CSR file is the stage-1 one.
@@ -44,14 +47,15 @@
 //     the platform place codes >= 16; spike also takes them first.
 //
 // Related Modules:
-//   - peregrine_core (the only instance)
+//   - peregrine_core; gyrfalcon's core (gyrfalcon-rv32ima TASK-001)
 
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
-module peregrine_csr #(
+module rv32_csr #(
     parameter bit M_EXT     = 1'b0,
+    parameter bit A_EXT     = 1'b0,
     parameter bit BUSERR_EN = 1'b0
 ) (
     input  logic        clk,
@@ -89,7 +93,7 @@ module peregrine_csr #(
     output logic [31:0] irq_cause
 );
 
-    import peregrine_pkg::*;
+    import rv32_csr_pkg::*;
 
     localparam int MSTATUS_MIE  = 3;
     localparam int MSTATUS_MPIE = 7;
@@ -99,6 +103,7 @@ module peregrine_csr #(
     localparam int IRQ_BUSERR   = 16;
 
     localparam logic [31:0] MISA_VALUE = 32'h4000_0000              // MXL = 1
+                                       | (A_EXT ? 32'h1 : 32'h0)     // A
                                        | (32'h1 << 8)               // I
                                        | (M_EXT ? (32'h1 << 12) : 32'h0);
     localparam logic [11:0] CSR_PMPCFG0   = 12'h3A0;   // pmpcfg0..15  0x3A0-0x3AF
@@ -233,4 +238,4 @@ module peregrine_csr #(
     // and sees the dropped status from the cycle after.
     assign buserr_clear = BUSERR_EN & wen & (waddr == CSR_MBUSERR);
 
-endmodule : peregrine_csr
+endmodule : rv32_csr

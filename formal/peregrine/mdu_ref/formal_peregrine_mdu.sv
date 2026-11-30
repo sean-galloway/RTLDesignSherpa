@@ -5,7 +5,7 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: formal_peregrine_mdu
-// Purpose: peregrine_mdu against a reference function (PRD §5 targeted
+// Purpose: rv32_mdu against a reference function (PRD §5 targeted
 //          formal, riscv-ip/peregrine-rv32im TASK-001 stage 5): when the
 //          unit is done, its result is the M-extension result of the
 //          operands it started with -- the RISC-V spec's values, including
@@ -53,7 +53,7 @@ module formal_peregrine_mdu (
     logic        idle, done;
     logic [31:0] result;
 
-    peregrine_mdu #(
+    rv32_mdu #(
         .MUL_DSP (MUL_DSP)
     ) u_mdu (
         .clk     (clk),
@@ -126,7 +126,7 @@ module formal_peregrine_mdu (
     // per operand.  Every step of the iteration, every sign case, the
     // high-word select, the negate-with-carry and both early-outs are
     // reached; the full-width arithmetic is simulation's (rv32um,
-    // arch-test M, test_peregrine_mdu).  Owner, 2026-11-25: "Bounded
+    // arch-test M, test_rv32_mdu).  Owner, 2026-11-25: "Bounded
     // proof + sim" (PRD §5).  A full-width mul run sat on step 35 for
     // 59 min with no result.
 `ifdef FSMALL

@@ -21,9 +21,9 @@
 
 <!-- End Header -->
 
-# peregrine_clint
+# rv32_clint
 
-**Module:** `peregrine_clint.sv`
+**Module:** `rv32_clint.sv`
 
 ## Responsibility
 
@@ -31,19 +31,19 @@ The core-local interruptor for one hart (PRD P7), in the SiFive layout; the regi
 
 ## Parameters
 
-<!-- GEN:params:peregrine_clint -->
+<!-- GEN:params:rv32_clint -->
 
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
 | `MTIME_DIV` | parameter | `int` | `1` | CLINT clocks per mtime tick (>= 1) |
 
-: peregrine_clint parameters
+: rv32_clint parameters
 
 <!-- /GEN -->
 
 ## Ports
 
-<!-- GEN:ports:peregrine_clint -->
+<!-- GEN:ports:rv32_clint -->
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
@@ -59,7 +59,7 @@ The core-local interruptor for one hart (PRD P7), in the SiFive layout; the regi
 | `irq_software` | output | `1` | msip bit 0 |
 | `irq_timer` | output | `1` | mtime >= mtimecmp (registered) |
 
-: peregrine_clint ports
+: rv32_clint ports
 
 <!-- /GEN -->
 

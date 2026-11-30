@@ -44,16 +44,16 @@
 ### Chapter 2: Functional Blocks
 
 - [peregrine_core (top)](ch02_blocks/01_peregrine_core.md)
-- [peregrine_bpred](ch02_blocks/02_peregrine_bpred.md)
-- [peregrine_csr](ch02_blocks/03_peregrine_csr.md)
-- [peregrine_mdu](ch02_blocks/04_peregrine_mdu.md)
+- [rv32_bpred](ch02_blocks/02_peregrine_bpred.md)
+- [rv32_csr](ch02_blocks/03_peregrine_csr.md)
+- [rv32_mdu](ch02_blocks/04_peregrine_mdu.md)
 - [peregrine_hazard](ch02_blocks/05_peregrine_hazard.md)
 - [Pipeline Registers](ch02_blocks/06_pipeline_registers.md)
-- [peregrine_icache](ch02_blocks/07_peregrine_icache.md)
+- [rv32_icache](ch02_blocks/07_peregrine_icache.md)
 - [peregrine_top (D-side wrapper)](ch02_blocks/08_peregrine_top.md)
-- [peregrine_clint](ch02_blocks/09_peregrine_clint.md)
-- [peregrine_uc_axi](ch02_blocks/10_peregrine_uc_axi.md)
-- [peregrine_axi4_arb](ch02_blocks/11_peregrine_axi4_arb.md)
+- [rv32_clint](ch02_blocks/09_peregrine_clint.md)
+- [rv32_uc_axi](ch02_blocks/10_peregrine_uc_axi.md)
+- [rv32_axi4_arb](ch02_blocks/11_peregrine_axi4_arb.md)
 - [Shared Blocks](ch02_blocks/12_shared_blocks.md)
 
 ### Chapter 3: Internal Interfaces

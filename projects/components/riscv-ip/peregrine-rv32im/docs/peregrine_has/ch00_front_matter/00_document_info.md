@@ -76,7 +76,7 @@ The block internals, the cycle-level behavior and the implementation rationale a
 | CLINT | Core-local interruptor: `msip`, `mtimecmp` and `mtime` in the SiFive layout |
 | Commit point | MEM: the stage where a trap, `mret`, a CSR write or a store takes effect |
 | CPI | Cycles per instruction |
-| D\$ / I\$ | Data cache (amber) / instruction cache (`peregrine_icache`) |
+| D\$ / I\$ | Data cache (amber) / instruction cache (`rv32_icache`) |
 | GAXI | The house valid/ready request and response port amber's CPU side uses |
 | Hold-in-EX | An M instruction waits in EX until its result is ready, stalling the front end |
 | `mem_wait` | The core's global hold: while high, no state element updates |

@@ -5,7 +5,7 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: peregrine_axi4_arb_th
-// Purpose: Test harness for peregrine_axi4_arb: unpacks the flattened
+// Purpose: Test harness for rv32_axi4_arb: unpacks the flattened
 //          master-side vectors into one named AXI4 port per master
 //          (s0_axi_*, s1_axi_*, s2_axi_*) so the house AXI4 BFMs bind to
 //          each, and passes the fabric port (m_axi_*) through.  No logic.
@@ -237,7 +237,7 @@ module peregrine_axi4_arb_th #(
     assign s2_axi_bvalid = v_bvalid[2*1 +: 1];
     assign v_bready = {s2_axi_bready, s1_axi_bready, s0_axi_bready};
 
-    peregrine_axi4_arb #(
+    rv32_axi4_arb #(
         .NM     (NM),
         .AXI_DW (AXI_DW),
         .AXI_IW (AXI_IW)

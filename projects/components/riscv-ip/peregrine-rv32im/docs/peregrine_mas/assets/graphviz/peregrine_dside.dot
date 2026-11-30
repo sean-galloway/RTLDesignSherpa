@@ -26,7 +26,7 @@ digraph peregrine_dside {
     cap   [label="Response capture\nperegrine_top\nr_mem_have / r_mem_data: MEM's early response;\nr_have / r_have_data: WB's, under a hold", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     wmux  [label="WB data select (combinational)\nperegrine_top\ncaptured word if r_have, else the arriving word"];
 
-    bar   [label="Targets (flopped responses):   amber_top - u_dcache (GAXI, 1-cycle hit)   |   peregrine_clint - u_clint (next cycle)   |   peregrine_uc_axi - u_uc (AXI4 round trip)",
+    bar   [label="Targets (flopped responses):   amber_top - u_dcache (GAXI, 1-cycle hit)   |   rv32_clint - u_clint (next cycle)   |   rv32_uc_axi - u_uc (AXI4 round trip)",
            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.0, height=0.5, fontsize=11];
 
     // ---- request, top-down ----

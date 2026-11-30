@@ -4,10 +4,18 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: peregrine_bpred
+// Module: rv32_bpred
 // Purpose: The peregrine branch predictor (PRD §4.2, P2, P5): a direct-mapped
 //          BTB and a BHT of 2-bit saturating counters (COD Fig 4.65).
-//          Looked up by the fetch PC in IF; written at EX resolution.
+//          Looked up by the fetch PC in IF; written at EX resolution
+//          (peregrine) or at commit (gyrfalcon, its PRD G12).
+//
+//          FETCH_W = 2 (gyrfalcon's fetch pair, PRD G12): the lookup returns
+//          a prediction for each slot of the 8-byte-aligned pair holding
+//          lookup_pc -- slot 0 at {lookup_pc[31:3], 3'b000}, slot 1 four
+//          bytes on -- from a second read port on each table.  Which slot
+//          ends the pair, and that a PC at offset 4 has no slot 0, is the
+//          fetch unit's business.  The update port stays one per cycle.
 //
 //          Prediction for the instruction at lookup_pc:
 //          - BTB hit (entry valid, tag equal): the target is the entry's;
@@ -32,12 +40,14 @@
 //            BTB entry, so it mispredicts once, not on every pass.
 //
 // Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
-// Subsystem: riscv-ip/peregrine-rv32im
+// Subsystem: riscv-ip/common-rv32i
 //
 // Author: sean galloway
 // Created: 2026-11-24
 //
 // Parameters:
+//   - FETCH_W: lookup slots, 1 (default; peregrine, the logic is the
+//     pre-move peregrine_bpred's) or 2 (the pair, above).
 //   - BP_EN: 1 (default) predicts; 0 always predicts not taken (merlin's
 //     behaviour, the PRD P5 A/B build) and instantiates no storage.
 //   - BTB_ENTRIES: BTB size, a power of two >= 2 (PRD P5: 32).
@@ -63,26 +73,28 @@
 //
 // Related Modules:
 //   - peregrine_core (looks up in IF, updates and detects mispredicts in EX)
+//   - gyrfalcon's front end, FETCH_W = 2 (gyrfalcon-rv32ima TASK-001)
 //
 // Test:
-//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_bpred.py
+//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_bpred.py
 //   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_predictor.py
 
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
-module peregrine_bpred #(
+module rv32_bpred #(
+    parameter int FETCH_W     = 1,
     parameter bit BP_EN       = 1'b1,
     parameter int BTB_ENTRIES = 32,
     parameter int BHT_ENTRIES = 256
 ) (
     input  logic        clk,
     input  logic        rst_n,
-    // Lookup (IF)
-    input  logic [31:0] lookup_pc,
-    output logic        pred_taken,
-    output logic [31:0] pred_target,
+    // Lookup (IF): slot i of the FETCH_W-word group holding lookup_pc
+    input  logic [31:0]              lookup_pc,
+    output logic [FETCH_W-1:0]       pred_taken,
+    output logic [FETCH_W-1:0][31:0] pred_target,
     // Update (EX resolution)
     input  logic        upd_valid,      // one resolved instruction, this cycle
     input  logic [31:0] upd_pc,
@@ -92,6 +104,20 @@ module peregrine_bpred #(
     input  logic [31:0] upd_target,
     input  logic        upd_pred_taken  // what the lookup predicted for it
 );
+
+    initial begin
+        if (FETCH_W != 1 && FETCH_W != 2)
+            $error("rv32_bpred: FETCH_W must be 1 or 2");
+    end
+
+    // The PC each slot looks up.  FETCH_W = 1: lookup_pc itself.
+    logic [FETCH_W-1:0][31:0] w_slot_pc;
+    if (FETCH_W == 1) begin : g_slot1
+        assign w_slot_pc[0] = lookup_pc;
+    end else begin : g_slot2
+        assign w_slot_pc[0] = {lookup_pc[31:3], 3'b000};
+        assign w_slot_pc[1] = {lookup_pc[31:3], 3'b100};
+    end
 
     generate
     if (BP_EN) begin : g_bp
@@ -118,20 +144,22 @@ module peregrine_bpred #(
         logic [BTB_ENTRIES-1:0] r_btb_valid;
 
         // -------------------------------------------------------------
-        // Lookup
+        // Lookup, one read port per slot
         // -------------------------------------------------------------
-        logic [BTB_IW-1:0] w_lk_btb_idx;
-        logic [BHT_IW-1:0] w_lk_bht_idx;
-        btb_entry_t        w_lk_entry;
-        logic              w_lk_hit;
+        for (genvar i = 0; i < FETCH_W; i++) begin : g_lk
+            logic [BTB_IW-1:0] w_lk_btb_idx;
+            logic [BHT_IW-1:0] w_lk_bht_idx;
+            btb_entry_t        w_lk_entry;
+            logic              w_lk_hit;
 
-        assign w_lk_btb_idx = lookup_pc[BTB_IW+1:2];
-        assign w_lk_bht_idx = lookup_pc[BHT_IW+1:2];
-        assign w_lk_entry   = r_btb[w_lk_btb_idx];
-        assign w_lk_hit     = r_btb_valid[w_lk_btb_idx] &
-                              (w_lk_entry.tag == lookup_pc[31:BTB_IW+2]);
-        assign pred_taken   = w_lk_hit & (w_lk_entry.uncond | r_bht[w_lk_bht_idx][1]);
-        assign pred_target  = {w_lk_entry.target, 2'b00};
+            assign w_lk_btb_idx   = w_slot_pc[i][BTB_IW+1:2];
+            assign w_lk_bht_idx   = w_slot_pc[i][BHT_IW+1:2];
+            assign w_lk_entry     = r_btb[w_lk_btb_idx];
+            assign w_lk_hit       = r_btb_valid[w_lk_btb_idx] &
+                                    (w_lk_entry.tag == w_slot_pc[i][31:BTB_IW+2]);
+            assign pred_taken[i]  = w_lk_hit & (w_lk_entry.uncond | r_bht[w_lk_bht_idx][1]);
+            assign pred_target[i] = {w_lk_entry.target, 2'b00};
+        end
 
         // -------------------------------------------------------------
         // Update
@@ -169,7 +197,8 @@ module peregrine_bpred #(
 
         // PCs are word addresses here: bits [1:0] carry no information.
         logic w_unused_lsbs;
-        assign w_unused_lsbs = &{1'b0, lookup_pc[1:0], upd_pc[1:0], upd_target[1:0]};
+        assign w_unused_lsbs = &{1'b0, lookup_pc[2:0], w_slot_pc, upd_pc[1:0],
+                                 upd_target[1:0]};
 
         always_ff @(posedge clk) begin
             if (w_up_bht_we) r_bht[w_up_bht_idx] <= w_up_ctr_next;
@@ -188,15 +217,15 @@ module peregrine_bpred #(
 
     end else begin : g_no_bp
 
-        assign pred_taken  = 1'b0;
-        assign pred_target = 32'd0;
+        assign pred_taken  = '0;
+        assign pred_target = '0;
 
         // The update port is unused when there is no predictor.
         logic w_unused;
-        assign w_unused = &{1'b0, clk, rst_n, lookup_pc, upd_valid, upd_pc, upd_cond,
+        assign w_unused = &{1'b0, clk, rst_n, lookup_pc, w_slot_pc, upd_valid, upd_pc, upd_cond,
                             upd_uncond, upd_taken, upd_target, upd_pred_taken};
 
     end
     endgenerate
 
-endmodule : peregrine_bpred
+endmodule : rv32_bpred

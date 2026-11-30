@@ -27,6 +27,11 @@ The RV32I pieces that are identical in every core built on the kestrel
 ISA contract, kept once. kestrel (single-cycle) and gatling (barrel)
 instantiate these blocks unchanged; a fix here is a fix to both.
 
+Since 2026-11-29 (common-rv32i TASK-004, gyrfalcon PRD G16) the area also
+holds the `rv32_*` blocks peregrine built and gyrfalcon reuses: the CSR file,
+the M unit, the predictor, the I$, the CLINT, the uncached port and the AXI4
+arbiter.
+
 | Block | File | What it is |
 |---|---|---|
 | `rv32i_pkg` | `rtl/includes/rv32i_pkg.sv` | XLEN, `alu_op_e`, `imm_sel_e`, the HALT_* cause encoding (single source of truth) |
@@ -34,7 +39,17 @@ instantiate these blocks unchanged; a fix here is a fix to both.
 | `rv32i_imm_gen` | `rtl/fub/rv32i_imm_gen.sv` | The five immediate formats, selected by the major opcode alone |
 | `rv32i_alu` | `rtl/fub/rv32i_alu.sv` | Ten operations, OR-combined zero-gated rows, one adder, one 33-bit compare; eq/lt/ltu flags |
 
-All three blocks are combinational; the package has no state. The halt
+| `rv32_csr_pkg` | `rtl/includes/rv32_csr_pkg.sv` | mcause exception and interrupt codes, the CSR addresses `rv32_csr` implements |
+| `rv32_csr` | `rtl/fub/rv32_csr.sv` | Machine-mode CSR file and trap state; `M_EXT` / `A_EXT` set misa, `BUSERR_EN` the bus-error report |
+| `rv32_mdu` | `rtl/fub/rv32_mdu.sv` | Iterative multiply / divide (M extension); `MUL_DSP` selects the one-cycle DSP multiply |
+| `rv32_bpred` | `rtl/fub/rv32_bpred.sv` | BTB + 2-bit BHT; `FETCH_W` 1 (peregrine) or 2 (a prediction per slot of an 8-byte fetch pair) |
+| `rv32_icache` | `rtl/fub/rv32_icache.sv` | Direct-mapped, read-only, blocking I$ with one AXI4 read master; `FETCH_W` 1 or 2 (the pair, `AXI_DW` 64) |
+| `rv32_clint` | `rtl/fub/rv32_clint.sv` | Core-local interruptor: msip, mtime, mtimecmp |
+| `rv32_uc_axi` | `rtl/fub/rv32_uc_axi.sv` | Uncached data port: one 32-bit load or store at a time over AXI4 |
+| `rv32_axi4_arb` | `rtl/fub/rv32_axi4_arb.sv` | NM-master AXI4 arbiter with id-routed responses |
+
+The first three blocks (decode, imm_gen, ALU) are combinational; their
+package has no state. The halt
 causes a core raises itself (misaligned control-flow target, misaligned
 load/store) are encoded here too, so one table covers decode and core.
 
@@ -48,7 +63,20 @@ is the master. Consumers `-f` these through `$RV32I_COMMON_ROOT`
 hand-list the sources -- see kestrel's `top/kestrel_core.f` and gatling's
 `top/gatling_core.f`.
 
+The `rv32_*` blocks each have a filelist under `rtl/filelists/fub/`
+(`rv32_csr.f` brings `rv32_csr_pkg.f`); peregrine's `peregrine_fubs.f` and
+`peregrine_top.f` pull them in the same way.
+
 ## Verification
+
+The `rv32_*` blocks' unit tests stay in peregrine's `dv/tests/`
+(`test_rv32_{mdu,bpred,icache,clint,axi4_arb}`; the CSR file is tested in
+the core),
+where the TB classes and the predictor and M-extension programs that share
+their models live; the `FETCH_W = 2` cells of `test_rv32_bpred` and
+`test_rv32_icache` are there too. peregrine's riscv-formal suite,
+`formal/peregrine/mdu_ref` and the core / top property sets prove them in
+context.
 
 `dv/tests/test_rv32i_decode.py` is the unit test of all three blocks
 (exhaustive ALU golden model, immediate vectors plus a seeded sweep, the
@@ -78,3 +106,10 @@ Pulled out of `kestrel-rv32i` on 2026-10-22 when gatling became the second
 consumer (it had been reaching into kestrel's filelists). The modules were
 `kestrel_pkg`, `kestrel_decode`, `kestrel_imm_gen`, `kestrel_alu`; nothing
 but the names and the paths changed.
+
+On 2026-11-29 (common-rv32i TASK-004) peregrine's `peregrine_csr`, `_mdu`,
+`_bpred`, `_icache`, `_clint`, `_uc_axi` and `_axi4_arb` moved here as
+`rv32_*`, ahead of gyrfalcon. The CSR file's mcause codes and CSR addresses
+left `peregrine_pkg` for `rv32_csr_pkg`, and it gained `A_EXT`; the predictor
+and the I$ gained `FETCH_W` (default 1, peregrine's logic). peregrine's
+FULL, riscv-formal, property and 75 MHz OOC results were unchanged by it.

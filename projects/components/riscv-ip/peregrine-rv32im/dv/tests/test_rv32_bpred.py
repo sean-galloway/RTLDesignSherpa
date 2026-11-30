@@ -4,8 +4,8 @@
 # RTL Design Sherpa - Industry-Standard RTL Design and Verification
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
-# Module: test_peregrine_bpred
-# Purpose: FUB test of peregrine_bpred: seeded random lookups and updates
+# Module: test_rv32_bpred
+# Purpose: FUB test of rv32_bpred: seeded random lookups and updates
 #          over a PC pool built to alias (same BTB index with a different
 #          tag; same BHT index), checked cycle by cycle against BpredModel,
 #          plus the BP_EN=0 build that must never predict taken.  Every build
@@ -19,7 +19,7 @@
 # Author: sean galloway
 # Created: 2026-11-24
 
-"""peregrine_bpred unit test (TASK-001 stage 3).
+"""rv32_bpred unit test (TASK-001 stage 3).
 
 Every cycle the TB looks up one PC and, three cycles in four, applies one
 update: a conditional branch, a JAL/JALR, or a non-branch that was predicted
@@ -75,48 +75,60 @@ def random_update(rng, pcs, model) -> Update:
 
 
 @cocotb.test(timeout_time=2000, timeout_unit="ms")
-async def cocotb_test_peregrine_bpred(dut):
+async def cocotb_test_rv32_bpred(dut):
     """Random lookups and updates against the model, every cycle."""
     level = os.environ.get("TEST_LEVEL", "gate")
     bp_en = os.environ.get("BP_EN", "1") == "1"
+    fetch_w = int(os.environ.get("FETCH_W", "1"))
     seed = int(os.environ.get("SEED", "1"))
     rng = random.Random(seed)
-    tb = BpredTB(dut)
+    tb = BpredTB(dut, fetch_w)
     await tb.setup_clocks_and_reset()
 
     model = BpredModel()
     pcs = pc_pool(rng)
-    counts = {"lookups": 0, "hits_taken": 0, "updates": 0, "kills": 0}
+    counts = {"lookups": 0, "hits_taken": 0, "updates": 0, "kills": 0, "both_taken": 0}
     for _ in range(CYCLES[level]):
         lookup = rng.choice(pcs)
         update = random_update(rng, pcs, model) if rng.random() < 0.75 else None
-        want = model.predict_one(lookup) if bp_en else (False, 0)
+        # FETCH_W = 2: slot i is word i of the 8-byte pair holding lookup.
+        slot_pcs = [lookup] if fetch_w == 1 else [(lookup & ~7) + 4 * i for i in range(2)]
         got = await tb.cycle(lookup, update)
-        assert got[0] == want[0] and (not want[0] or got[1] == want[1]), (
-            f"lookup 0x{lookup:08x}: RTL {got[0]}/0x{got[1]:08x}, model "
-            f"{want[0]}/0x{want[1]:08x}")
-        counts["lookups"] += 1
-        counts["hits_taken"] += int(got[0])
+        for slot, (spc, g) in enumerate(zip(slot_pcs, got)):
+            want = model.predict_one(spc) if bp_en else (False, 0)
+            assert g[0] == want[0] and (not want[0] or g[1] == want[1]), (
+                f"lookup 0x{lookup:08x} slot {slot} (0x{spc:08x}): RTL "
+                f"{g[0]}/0x{g[1]:08x}, model {want[0]}/0x{want[1]:08x}")
+            counts["lookups"] += 1
+            counts["hits_taken"] += int(g[0])
+        counts["both_taken"] += int(all(g[0] for g in got) and fetch_w == 2)
         if update is not None:
             counts["updates"] += 1
             counts["kills"] += int(not update.cond and not update.uncond and update.pred_taken)
             model.update(update.pc, update.cond, update.uncond, update.taken,
                          update.target, update.pred_taken)
-    tb.log.info(f"peregrine_bpred (BP_EN={int(bp_en)}, {level}, seed {seed}): {counts}")
+    tb.log.info(f"rv32_bpred (BP_EN={int(bp_en)}, FETCH_W={fetch_w}, {level}, "
+                f"seed {seed}): {counts}")
     if bp_en:
         assert counts["hits_taken"] > counts["lookups"] // 10, "too few taken predictions"
         assert counts["kills"] > 0, "the stale-entry kill never ran"
+        if fetch_w == 2:
+            # both read ports hit in the same cycle, not just one at a time
+            assert counts["both_taken"] > 0, "no pair had both slots predicted taken"
     else:
         assert counts["hits_taken"] == 0
 
 
-@pytest.mark.parametrize("bp_en", [1, 0])
+# FETCH_W = 1 is peregrine's predictor; FETCH_W = 2 is gyrfalcon's fetch pair
+# (common-rv32i TASK-004), with the predictor on (BP_EN = 0 has no storage).
+@pytest.mark.parametrize("bp_en, fetch_w", [(1, 1), (0, 1), (1, 2)])
 @pytest.mark.parametrize("test_level, description",
-                         [(lvl, f"peregrine_bpred {lvl}") for lvl in reg_level_grid()])
-def test_peregrine_bpred(request, test_level, description, bp_en):
-    """Pytest wrapper: one Verilator build per (level, BP_EN) cell."""
+                         [(lvl, f"rv32_bpred {lvl}") for lvl in reg_level_grid()])
+def test_rv32_bpred(request, test_level, description, bp_en, fetch_w):
+    """Pytest wrapper: one Verilator build per (level, BP_EN, FETCH_W) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"cocotb_test_peregrine_bpred_bp{bp_en}_{test_level}"
+    fw = "" if fetch_w == 1 else f"_fw{fetch_w}"
+    name = f"cocotb_test_rv32_bpred_bp{bp_en}{fw}_{test_level}"
     env = level_env(test_level)
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
@@ -124,25 +136,26 @@ def test_peregrine_bpred(request, test_level, description, bp_en):
     os.makedirs(log_dir, exist_ok=True)
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/peregrine-rv32im/rtl/filelists/fub/peregrine_bpred.f",
+        filelist_path="projects/components/riscv-ip/common-rv32i/rtl/filelists/fub/rv32_bpred.f",
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="peregrine_bpred",
+        toplevel="rv32_bpred",
         module=module,
-        testcase="cocotb_test_peregrine_bpred",
+        testcase="cocotb_test_rv32_bpred",
         sim_build=sim_build,
         extra_env={
-            "DUT": "peregrine_bpred",
+            "DUT": "rv32_bpred",
             "LOG_PATH": log_path,
             "BP_EN": str(bp_en),
+            "FETCH_W": str(fetch_w),
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **env,
         },
-        parameters={"BP_EN": str(bp_en)},
+        parameters={"BP_EN": str(bp_en), "FETCH_W": str(fetch_w)},
         # Unreset memories start random, seeded with the test's SEED.
         plus_args=["+verilator+rand+reset+2", f"+verilator+seed+{int(env['SEED']) or 1}"],
         waves=bool(int(os.environ.get("WAVES", "0"))),

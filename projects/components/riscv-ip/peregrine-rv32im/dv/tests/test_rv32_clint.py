@@ -4,8 +4,8 @@
 # RTL Design Sherpa - Industry-Standard RTL Design and Verification
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
-# Module: test_peregrine_clint
-# Purpose: peregrine_clint unit test (PRD P7, TASK-001 stage 4).
+# Module: test_rv32_clint
+# Purpose: rv32_clint unit test (PRD P7, TASK-001 stage 4).
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
 # Subsystem: riscv-ip/peregrine-rv32im
@@ -13,7 +13,7 @@
 # Author: sean galloway
 # Created: 2026-11-24
 
-"""peregrine_clint against a cycle model.
+"""rv32_clint against a cycle model.
 
 Directed (every level): reset values, mtime counting, msip set/clear,
 mtimecmp crossing in both directions, byte strobes, an unmapped offset.
@@ -45,7 +45,7 @@ CYCLES = {"gate": 0, "func": 4000, "full": 40000}
 
 
 @cocotb.test(timeout_time=2000, timeout_unit="ms")
-async def cocotb_test_peregrine_clint(dut):
+async def cocotb_test_rv32_clint(dut):
     level = os.environ.get("TEST_LEVEL", "gate")
     seed = int(os.environ.get("RDS_SEED_BASE", "1"))
     div = int(os.environ.get("MTIME_DIV", "1"))
@@ -88,29 +88,29 @@ async def cocotb_test_peregrine_clint(dut):
 
 
 @pytest.mark.parametrize("test_level, description",
-                         [(lvl, f"peregrine_clint {lvl}") for lvl in reg_level_grid()])
+                         [(lvl, f"rv32_clint {lvl}") for lvl in reg_level_grid()])
 @pytest.mark.parametrize("mtime_div", [1, 3])
-def test_peregrine_clint(request, mtime_div, test_level, description):
+def test_rv32_clint(request, mtime_div, test_level, description):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"cocotb_test_peregrine_clint_div{mtime_div}_{test_level}"
+    name = f"cocotb_test_rv32_clint_div{mtime_div}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/peregrine-rv32im/rtl/filelists/fub/peregrine_clint.f",
+        filelist_path="projects/components/riscv-ip/common-rv32i/rtl/filelists/fub/rv32_clint.f",
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="peregrine_clint",
+        toplevel="rv32_clint",
         module=module,
-        testcase="cocotb_test_peregrine_clint",
+        testcase="cocotb_test_rv32_clint",
         sim_build=sim_build,
         extra_env={
-            "DUT": "peregrine_clint",
+            "DUT": "rv32_clint",
             "LOG_PATH": log_path,
             "MTIME_DIV": str(mtime_div),
             "COCOTB_LOG_LEVEL": "INFO",

@@ -37,12 +37,12 @@ Added:
 
 | Addition | Where | Blocks |
 |----------|-------|--------|
-| Branch prediction: BTB + 2-bit BHT looked up in IF, resolved in EX | IF, EX | `peregrine_bpred` |
-| Precise machine-mode traps committed in MEM; `mret`; interrupts sampled in MEM | ID, EX, MEM | `peregrine_csr` |
-| CSR instructions: read in EX, written in MEM, serialized in ID | ID, EX, MEM | `peregrine_csr` |
-| M extension on one iterative unit, the instruction held in EX | EX | `peregrine_mdu` |
-| Split L1s, CLINT, uncached port, AXI4 arbiter (`CACHE_EN=1`) | IF, MEM, WB | `peregrine_icache`, amber, `peregrine_top`, `peregrine_clint`, `peregrine_uc_axi`, `peregrine_axi4_arb` |
-| Timing restructure (stage 7): branch target and its compare moved to ID, `_nw` redirect paths, I\$ read registers enabled by the hold | ID, EX, IF | `peregrine_core`, `peregrine_icache`, `peregrine_top` |
+| Branch prediction: BTB + 2-bit BHT looked up in IF, resolved in EX | IF, EX | `rv32_bpred` |
+| Precise machine-mode traps committed in MEM; `mret`; interrupts sampled in MEM | ID, EX, MEM | `rv32_csr` |
+| CSR instructions: read in EX, written in MEM, serialized in ID | ID, EX, MEM | `rv32_csr` |
+| M extension on one iterative unit, the instruction held in EX | EX | `rv32_mdu` |
+| Split L1s, CLINT, uncached port, AXI4 arbiter (`CACHE_EN=1`) | IF, MEM, WB | `rv32_icache`, amber, `peregrine_top`, `rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb` |
+| Timing restructure (stage 7): branch target and its compare moved to ID, `_nw` redirect paths, I\$ read registers enabled by the hold | ID, EX, IF | `peregrine_core`, `rv32_icache`, `peregrine_top` |
 
 : What peregrine adds to merlin
 

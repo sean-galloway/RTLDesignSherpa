@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-- **TASK-001** — build gyrfalcon in the PRD §7 stages (scalar OoO, M unit, dual issue, predictor + CKPT_RESTORE, caches, gyrfalcon-A); blocked by common-rv32i TASK-004
+- **TASK-001** — build gyrfalcon in the PRD §7 stages (scalar OoO, M unit, dual issue, predictor + CKPT_RESTORE, caches, gyrfalcon-A); unblocked 2026-11-29 (common-rv32i TASK-004 closed)
 
 ## Active
 

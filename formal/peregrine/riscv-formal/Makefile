@@ -16,7 +16,7 @@
 #   2. runs genchecks.py on <suite>.cfg, which rmtree's and rewrites
 #      <suite>/;
 #   3. converts peregrine_core with sv2v into peregrine_flat.v here
-#      (untracked), with RISCV_FORMAL_ALTOPS defined: peregrine_mdu then
+#      (untracked), with RISCV_FORMAL_ALTOPS defined: rv32_mdu then
 #      returns riscv-formal's stand-in M results with its real timing;
 #   4. runs every task in parallel and fails unless every check is PASS.
 #

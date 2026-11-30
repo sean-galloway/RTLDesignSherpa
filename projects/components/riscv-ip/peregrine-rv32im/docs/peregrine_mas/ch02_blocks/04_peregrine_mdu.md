@@ -21,9 +21,9 @@
 
 <!-- End Header -->
 
-# peregrine_mdu
+# rv32_mdu
 
-**Module:** `peregrine_mdu.sv`
+**Module:** `rv32_mdu.sv`
 
 ## Responsibility
 
@@ -31,19 +31,19 @@ One iterative multiply/divide unit, started from EX, for all eight M operations 
 
 ## Parameters
 
-<!-- GEN:params:peregrine_mdu -->
+<!-- GEN:params:rv32_mdu -->
 
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
 | `MUL_DSP` | parameter | `bit` | `1'b0` | 0: multiply iteratively, 32 steps; 1: one registered 32x32 product |
 
-: peregrine_mdu parameters
+: rv32_mdu parameters
 
 <!-- /GEN -->
 
 ## Ports
 
-<!-- GEN:ports:peregrine_mdu -->
+<!-- GEN:ports:rv32_mdu -->
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
@@ -59,7 +59,7 @@ One iterative multiply/divide unit, started from EX, for all eight M operations 
 | `done` | output | `1` | Result valid, held until consumed |
 | `result` | output | `[31:0]` | Result word, valid under done |
 
-: peregrine_mdu ports
+: rv32_mdu ports
 
 <!-- /GEN -->
 
@@ -71,7 +71,7 @@ One iterative multiply/divide unit, started from EX, for all eight M operations 
 | `r_done` | 0 | Result valid, held until `consume` |
 | `r_count` | 0 | Step number, 0 to 31 |
 
-: peregrine_mdu control registers
+: rv32_mdu control registers
 
 - **Start** (`start` while idle, no `cancel`): capture the operand magnitudes, the result sign and the high/low word select. A divide by zero or the signed overflow -2^31 / -1 writes its specification result directly and goes straight to `done` (the early-out); otherwise `busy`.
 - **Busy:** one radix-2 step per cycle; after step 31 (or after one cycle for a `MUL_DSP` multiply) go to `done`.
@@ -88,7 +88,7 @@ Latency in stall cycles with the M instruction in EX: 33 iterative (start + 32 s
 | Multiply (`MUL_DSP=1`) | \|rs1\| | `{32'd0, \|rs2\|}` | One registered 32x32 product |
 | Divide (restoring) | \|rs2\| | `{32'd0, \|rs1\|}` | Shift the next dividend bit into the remainder, subtract the divisor if it fits: `{remainder, quotient}` |
 
-: peregrine_mdu datapath per operation
+: rv32_mdu datapath per operation
 
 Operand signedness: `mulh` and `mulhsu` take rs1 signed; `mulh` takes rs2 signed; `div` and `rem` take both signed. `mul` (the low word) is the same for signed and unsigned operands, so it takes the unsigned path and never negates.
 

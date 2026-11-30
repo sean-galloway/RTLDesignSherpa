@@ -53,7 +53,7 @@ EX keeps one cause per instruction, in that order of precedence: the fetch fault
 In MEM, for the valid instruction there:
 
 - `mem_exc`: it carries an exception.
-- `mem_irq = valid & ~m_op & irq_pending & ~r_mem_irq_lock`: an interrupt attaches to it. `irq_pending` is registered in `peregrine_csr` (one cycle behind the pins and enables, cleared for the cycle after a CSR write, trap or mret).
+- `mem_irq = valid & ~m_op & irq_pending & ~r_mem_irq_lock`: an interrupt attaches to it. `irq_pending` is registered in `rv32_csr` (one cycle behind the pins and enables, cleared for the cycle after a CSR write, trap or mret).
 - `mem_trap = (mem_exc | mem_irq) & ~mem_wait`.
 - `mem_mret` and `mem_csr_wen` require no exception and no interrupt.
 
@@ -75,7 +75,7 @@ If both an exception and an interrupt are present, the interrupt wins: the instr
 
 A trap:
 
-1. updates `peregrine_csr` (`trap_take`: `mepc`, `mcause`, `mtval`, `mstatus`);
+1. updates `rv32_csr` (`trap_take`: `mepc`, `mcause`, `mtval`, `mstatus`);
 2. redirects the PC to `mtvec` and flushes IF/ID, ID/EX and the instruction leaving EX (`ex_mem_flush_eff`);
 3. suppresses the data access (`dmem_req` needs no exception and no interrupt) and the CSR write;
 4. passes to WB with `trap = 1`, `rd_wen = 0`, `is_mem = 0` and `next_pc = mtvec`, so it retires as a trap beat with no effects;
@@ -88,7 +88,7 @@ A trap:
 A load or store learns that its access failed only from the response, and the registered-read contract delivers the response in WB (TASK-005). The commit point for that one trap is therefore WB, with MEM held so that the trap is still precise:
 
 1. **The wrapper holds on an error.** An error response does not count as a completion: `mem_wait` stays up through it (`r_outstanding & ~w_rsp_ok`) and the next access is not accepted in it (`w_dvalid` requires `~r_outstanding | w_rsp_ok`). The response is captured on the held side (`r_have` / `r_have_err` for WB's access, `r_mem_have` / `r_mem_err` for an access MEM had presented under an I\$ hold), so the error reaches the core from a flop.
-2. **The core traps WB.** `dmem_fault = r_have & r_have_err`; in the core `wb_fault = dmem_fault & WB valid & is_mem`. With `~mem_wait`, `wb_trap` enters the trap in `peregrine_csr` with WB's PC, cause 5 (load) or 7 (store) and `mtval` = WB's `alu_y`; WB retires as a trap beat (`rvfi_trap`, `rvfi_trap_cause`, `rvfi_pc_wdata = mtvec`, no `rd`, no `rvfi_mem_*`), and the register-file write is suppressed.
+2. **The core traps WB.** `dmem_fault = r_have & r_have_err`; in the core `wb_fault = dmem_fault & WB valid & is_mem`. With `~mem_wait`, `wb_trap` enters the trap in `rv32_csr` with WB's PC, cause 5 (load) or 7 (store) and `mtval` = WB's `alu_y`; WB retires as a trap beat (`rvfi_trap`, `rvfi_trap_cause`, `rvfi_pc_wdata = mtvec`, no `rd`, no `rvfi_mem_*`), and the register-file write is suppressed.
 3. **MEM is killed.** Every MEM-stage commit is qualified by `~wb_fault` (`mem_valid = ex_mem_q.valid & ~wb_fault`): no CSR write, no MEM trap, `mret` or `fence.i`, and MEM's instruction does not enter WB. The data request is the one exception: `dmem_req_pre` is left ungated in the core, because it is the core -> amber accept cone that limits the 75 MHz build (gating it there cost a LUT level and 0.31 ns of slack at `MUL_DSP=1`); the wrapper, whose own flop raised the fault, neither presents nor waits for MEM's request in that cycle (`~w_dfault` in `w_dvalid` and in the hold). The redirect (`mem_redirect_nw` includes `wb_fault`) flushes IF/ID, ID/EX and the instruction leaving EX, cancels the M unit, and blocks the predictor update.
 
 Everything older than the faulting instruction has retired, and the instruction in MEM was held through the error response, so nothing younger has committed. The one rule this bends is "every instruction that leaves EX retires": the instruction killed in MEM had already trained the predictor, which is not architectural state (and the predictor model check runs without bus errors). OKAY responses take exactly the cycles they did before.

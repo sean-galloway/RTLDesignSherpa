@@ -17,15 +17,15 @@ digraph peregrine_pipeline {
            fillcolor="white", color="black", margin="0.14,0.07"];
     edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
-    bp    [label="Branch predictor\nperegrine_bpred - u_bpred\nBTB 32 + BHT 256 (LUTRAM)", shape=cylinder, fillcolor="#E8DFF5"];
+    bp    [label="Branch predictor\nrv32_bpred - u_bpred\nBTB 32 + BHT 256 (LUTRAM)", shape=cylinder, fillcolor="#E8DFF5"];
     pc    [group=C, label="IF: PC register and next-PC mux\nperegrine_core\nMEM redirect > EX redirect > hold > guess > PC + 4", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
     ifid  [group=C, label="IF/ID\nperegrine_if_id - u_if_id\n{pc, insn, guess}", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
     id    [group=C, label="ID: decode, immediate, interlocks,\nforward selects, branch target + compare\nrv32i_decode, rv32i_imm_gen, peregrine_hazard", width=4.6];
     rf    [label="Register file\nkestrel_regfile - u_regfile\n2 reads, 1 write, WB bypass", shape=cylinder, fillcolor="#E8DFF5"];
     idex  [group=C, label="ID/EX\nperegrine_id_ex - u_id_ex", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
     ex    [group=C, label="EX: forward mux, ALU, branch resolve,\nmispredict, alignment checks\nrv32i_alu - u_alu", width=4.6];
-    mdu   [label="M unit\nperegrine_mdu - u_mdu\nholds the instruction in EX", shape=box, peripheries=2, fillcolor="#D6E4F0"];
-    csr   [label="CSR file\nperegrine_csr - u_csr\nread in EX, write in MEM", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    mdu   [label="M unit\nrv32_mdu - u_mdu\nholds the instruction in EX", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    csr   [label="CSR file\nrv32_csr - u_csr\nread in EX, write in MEM", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     exmem [group=C, label="EX/MEM\nperegrine_ex_mem - u_ex_mem", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
     mem   [group=C, label="MEM: the commit point\ntrap, mret, fence.i, CSR write;\nthe data access is issued", width=4.6];
     memwb [group=C, label="MEM/WB\nperegrine_mem_wb - u_mem_wb", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];

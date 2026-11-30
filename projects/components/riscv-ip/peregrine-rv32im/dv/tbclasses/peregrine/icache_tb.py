@@ -5,7 +5,7 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: icache_tb
-# Purpose: Unit TB for peregrine_icache (PRD P9, TASK-001 stage 4).
+# Purpose: Unit TB for rv32_icache (PRD P9, TASK-001 stage 4).
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
 # Subsystem: riscv-ip/peregrine-rv32im
@@ -13,7 +13,7 @@
 # Author: sean galloway
 # Created: 2026-11-24
 
-"""peregrine_icache unit TB.
+"""rv32_icache unit TB.
 
 The fetch side is driven exactly as peregrine_core and peregrine_top drive
 it: a registered PC (fetch_addr), the next PC as if the core were not held
@@ -58,8 +58,9 @@ class IcacheTB:
     }
 
     def __init__(self, dut, size_bytes=4096, line_bytes=64, axi_dw=64,
-                 mem_bytes=1 << 16, seed=1) -> None:
+                 mem_bytes=1 << 16, seed=1, fetch_w=1) -> None:
         self.dut = dut
+        self.fetch_w = fetch_w      # 2: fetch_rdata is the 8-byte pair
         self.log = dut._log
         self.size = size_bytes
         self.line = line_bytes
@@ -180,10 +181,13 @@ class IcacheTB:
                 assert not self.is_bad(self.pc), \
                     f"pc 0x{self.pc:x}: fetched from a failed line without fetch_fault"
                 got = int(d.fetch_rdata.value)
-                want = self.word(self.pc)
-                assert got == want, (f"pc 0x{self.pc:x}: fetched 0x{got:08x}, "
-                                     f"memory 0x{want:08x}")
-                self.checked += 1
+                base = self.pc & ~(4 * self.fetch_w - 1)
+                for i in range(self.fetch_w):
+                    g = (got >> (32 * i)) & 0xFFFF_FFFF
+                    want = self.word(base + 4 * i)
+                    assert g == want, (f"pc 0x{self.pc:x} slot {i}: fetched 0x{g:08x}, "
+                                       f"memory 0x{want:08x}")
+                    self.checked += 1
             if int(d.inv_ack.value):
                 self.inv_acks += 1
                 inv_set.discard(k)

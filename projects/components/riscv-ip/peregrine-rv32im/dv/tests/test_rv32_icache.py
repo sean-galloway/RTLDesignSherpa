@@ -4,8 +4,8 @@
 # RTL Design Sherpa - Industry-Standard RTL Design and Verification
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
-# Module: test_peregrine_icache
-# Purpose: peregrine_icache unit test (PRD P9, TASK-001 stage 4).
+# Module: test_rv32_icache
+# Purpose: rv32_icache unit test (PRD P9, TASK-001 stage 4).
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
 # Subsystem: riscv-ip/peregrine-rv32im
@@ -13,7 +13,7 @@
 # Author: sean galloway
 # Created: 2026-11-24
 
-"""peregrine_icache: hits, misses, conflicts, invalidate, random streams.
+"""rv32_icache: hits, misses, conflicts, invalidate, random streams.
 
 Directed phases (every level), each with an exact AR-burst count:
   cold sweep    every word of the 4 KiB once: one burst per line (64)
@@ -55,10 +55,11 @@ LINE = 64
 
 
 @cocotb.test(timeout_time=2000, timeout_unit="ms")
-async def cocotb_test_peregrine_icache(dut):
+async def cocotb_test_rv32_icache(dut):
     level = os.environ.get("TEST_LEVEL", "gate")
     seed = int(os.environ.get("RDS_SEED_BASE", "1"))
-    tb = IcacheTB(dut, size_bytes=SIZE, line_bytes=LINE, seed=seed)
+    fetch_w = int(os.environ.get("FETCH_W", "1"))
+    tb = IcacheTB(dut, size_bytes=SIZE, line_bytes=LINE, seed=seed, fetch_w=fetch_w)
     tb.set_profile("fast")
     await tb.setup_clocks_and_reset()
 
@@ -135,38 +136,43 @@ async def cocotb_test_peregrine_icache(dut):
         await tb.fetch(stream, inv_at=inv_at, hold_pct=20)
         dut._log.info(f"random: {n} fetches (20% outside holds), {tb.ars - before} refills, "
                       f"{len(inv_at)} invalidates, seed {seed}")
-    dut._log.info(f"checked {tb.checked} fetched words against memory")
+    dut._log.info(f"checked {tb.checked} fetched words against memory (FETCH_W={fetch_w})")
 
 
+# FETCH_W = 1 is peregrine's I$; FETCH_W = 2 returns gyrfalcon's 8-byte fetch
+# pair (common-rv32i TASK-004): the same phases, every word of the pair checked.
+@pytest.mark.parametrize("fetch_w", [1, 2])
 @pytest.mark.parametrize("test_level, description",
-                         [(lvl, f"peregrine_icache {lvl}") for lvl in reg_level_grid()])
-def test_peregrine_icache(request, test_level, description):
+                         [(lvl, f"rv32_icache {lvl}") for lvl in reg_level_grid()])
+def test_rv32_icache(request, test_level, description, fetch_w):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"cocotb_test_peregrine_icache_{test_level}"
+    fw = "" if fetch_w == 1 else f"_fw{fetch_w}"
+    name = f"cocotb_test_rv32_icache{fw}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/peregrine-rv32im/rtl/filelists/fub/peregrine_icache.f",
+        filelist_path="projects/components/riscv-ip/common-rv32i/rtl/filelists/fub/rv32_icache.f",
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="peregrine_icache",
+        toplevel="rv32_icache",
         module=module,
-        testcase="cocotb_test_peregrine_icache",
+        testcase="cocotb_test_rv32_icache",
         sim_build=sim_build,
         extra_env={
-            "DUT": "peregrine_icache",
+            "DUT": "rv32_icache",
             "LOG_PATH": log_path,
+            "FETCH_W": str(fetch_w),
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
-        parameters={"SIZE_BYTES": str(SIZE), "LINE_BYTES": str(LINE),
+        parameters={"FETCH_W": str(fetch_w), "SIZE_BYTES": str(SIZE), "LINE_BYTES": str(LINE),
                     "AXI_DW": "64", "AXI_IW": "4"},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,

@@ -11,7 +11,7 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
 (function (CORED) {
   'use strict';
 
-  var BP = 'peregrine-rv32im/rtl/fub/peregrine_bpred.sv';
+  var BP = 'common-rv32i/rtl/fub/rv32_bpred.sv';
   var MODEL = 'peregrine-rv32im/dv/tbclasses/peregrine/bpred_model.py';
 
   function lines(a) { return a.join('\n') + '\n'; }
@@ -93,7 +93,7 @@ var CORED = (typeof window !== 'undefined' ? window : globalThis).CORED ||
           'ecall'
         ]),
         focus: 'Both branches index BTB entry 0 with different tags, so each evicts the other. Move b_site to break the alias.',
-        look: [], cite: BP + ' w_lk_btb_idx / tag'
+        look: [], cite: BP + ' g_lk w_lk_btb_idx / tag'
       },
       {
         id: 'jump_table_jalr', title: 'Jump table through jalr',

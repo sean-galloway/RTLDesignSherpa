@@ -5,16 +5,16 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: bpred_tb
-# Purpose: cocotb TB class for peregrine_bpred, driven in lock with
+# Purpose: cocotb TB class for rv32_bpred, driven in lock with
 #          BpredModel one cycle at a time.
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
-# Subsystem: riscv-ip/peregrine-rv32im
+# Subsystem: riscv-ip/peregrine-rv32im (DUT: common-rv32i's rv32_bpred)
 #
 # Author: sean galloway
 # Created: 2026-11-24
 
-"""peregrine_bpred TB: each cycle presents one lookup and at most one
+"""rv32_bpred TB: each cycle presents one lookup and at most one
 update, checks the lookup against the model's pre-update state (the RTL
 reads before the edge), then applies the update to both."""
 
@@ -36,10 +36,11 @@ class Update:
 
 
 class BpredTB(TBBase):
-    """Drive peregrine_bpred's lookup and update ports."""
+    """Drive rv32_bpred's lookup and update ports."""
 
-    def __init__(self, dut) -> None:
+    def __init__(self, dut, fetch_w: int = 1) -> None:
         super().__init__(dut)
+        self.fetch_w = fetch_w
         self._idle_update()
         dut.lookup_pc.value = 0
 
@@ -66,9 +67,10 @@ class BpredTB(TBBase):
     async def deassert_reset(self) -> None:
         self.dut.rst_n.value = 1
 
-    async def cycle(self, lookup_pc: int, update) -> tuple:
-        """One cycle: returns the (taken, target) the RTL predicted for
-        ``lookup_pc`` before ``update`` (or None) is written."""
+    async def cycle(self, lookup_pc: int, update) -> list:
+        """One cycle: returns one (taken, target) per slot -- what the RTL
+        predicted for slot i of the FETCH_W-word group holding ``lookup_pc``
+        -- before ``update`` (or None) is written."""
         d = self.dut
         await FallingEdge(d.clk)
         d.lookup_pc.value = lookup_pc
@@ -83,6 +85,9 @@ class BpredTB(TBBase):
             d.upd_target.value = update.target
             d.upd_pred_taken.value = int(update.pred_taken)
         await ReadOnly()
-        got = (bool(int(d.pred_taken.value)), int(d.pred_target.value))
+        taken = int(d.pred_taken.value)
+        target = int(d.pred_target.value)
+        got = [(bool((taken >> i) & 1), (target >> (32 * i)) & 0xFFFF_FFFF)
+               for i in range(self.fetch_w)]
         await RisingEdge(d.clk)
         return got

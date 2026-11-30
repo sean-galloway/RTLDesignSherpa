@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 sean galloway
 #
-# peregrine_mdu against the M-extension reference function (riscv-ip/
+# rv32_mdu against the M-extension reference function (riscv-ip/
 # peregrine-rv32im TASK-001 stage 5, PRD §5 targeted formal).
 #
 #     export PATH=/mnt/data/tools/oss-cad-suite/bin:/tmp/sv2v/sv2v-Linux:$PATH
@@ -14,7 +14,7 @@ REPO_ROOT ?= $(shell git rev-parse --show-toplevel)
 export PEREGRINE_ROOT := $(REPO_ROOT)/projects/components/riscv-ip/peregrine-rv32im
 
 FLAT          := peregrine_mdu_flat.v
-FLAT_FILELIST := $(PEREGRINE_ROOT)/rtl/filelists/fub/peregrine_mdu.f
+FLAT_FILELIST := $(RV32I_COMMON_ROOT)/rtl/filelists/fub/rv32_mdu.f
 include $(REPO_ROOT)/make/formal_flat.mk
 
 $(FLAT): FORCE

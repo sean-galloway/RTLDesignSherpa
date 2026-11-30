@@ -21,32 +21,35 @@
 
 <!-- End Header -->
 
-# peregrine_icache
+# rv32_icache
 
-**Module:** `peregrine_icache.sv`
+**Module:** `rv32_icache.sv`
 
 ## Responsibility
 
 peregrine's instruction cache (PRD P9): direct-mapped, read-only, blocking, one AXI4 read master, no dirty state, no coherence. It is the slot a cache-ip I\$ would replace. It meets the core's registered-read fetch contract.
 
+The source is common-rv32i's since common-rv32i TASK-004. peregrine builds it with `FETCH_W=1`, the logic this chapter describes; gyrfalcon's `FETCH_W=2` (with `AXI_DW=64`) returns the whole 8-byte-aligned pair holding `fetch_addr` on `fetch_rdata` (slot `i` is word `i`), with the hit test, refill, fault and invalidate unchanged, since a pair never crosses a beat or a line.
+
 ## Parameters
 
-<!-- GEN:params:peregrine_icache -->
+<!-- GEN:params:rv32_icache -->
 
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
+| `FETCH_W` | parameter | `int` | `1` | Words per lookup / fetch: 1 (peregrine) or 2 (gyrfalcon's fetch pair) |
 | `SIZE_BYTES` | parameter | `int` | `4096` | Capacity, a power of two |
 | `LINE_BYTES` | parameter | `int` | `64` | Line size, a power of two >= AXI_DW/8 |
 | `AXI_DW` | parameter | `int` | `64` | Fabric data width, 32 or 64 |
 | `AXI_IW` | parameter | `int` | `4` | AXI id width; the I\$ always uses id 0 |
 
-: peregrine_icache parameters
+: rv32_icache parameters
 
 <!-- /GEN -->
 
 ## Ports
 
-<!-- GEN:ports:peregrine_icache -->
+<!-- GEN:ports:rv32_icache -->
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
@@ -55,7 +58,7 @@ peregrine's instruction cache (PRD P9): direct-mapped, read-only, blocking, one 
 | `fetch_addr` | input | `[31:0]` | the PC (registered in the core) |
 | `fetch_addr_next_nw` | input | `[31:0]` | the next PC if not held |
 | `hold` | input | `1` | the core holds (mem_wait) |
-| `fetch_rdata` | output | `[31:0]` | Word at fetch_addr, the cycle after |
+| `fetch_rdata` | output | `[FETCH_W-1:0][31:0]` | Word at fetch_addr, the cycle after (FETCH_W=2: the pair, slot i = word i) |
 | `fetch_fault` | output | `1` | the fetch's refill failed (TASK-005) |
 | `stall` | output | `1` | fetch_rdata is not the word at fetch_addr |
 | `inv_req` | input | `1` | Invalidate request (level, fence.i) |
@@ -74,7 +77,7 @@ peregrine's instruction cache (PRD P9): direct-mapped, read-only, blocking, one 
 | `m_axi_rvalid` | input | `1` | Read data valid |
 | `m_axi_rready` | output | `1` | Read data ready |
 
-: peregrine_icache ports
+: rv32_icache ports
 
 <!-- /GEN -->
 
@@ -88,7 +91,7 @@ peregrine's instruction cache (PRD P9): direct-mapped, read-only, blocking, one 
 | Tags | `r_tag`, `ram_style = "distributed"`, one entry per set | None |
 | Valid | `r_valid`, one flop per set | Cleared |
 
-: peregrine_icache storage
+: rv32_icache storage
 
 ## Hit Test
 
@@ -110,7 +113,7 @@ The data, word-select and tag read registers read at `fetch_addr_next_nw` (the n
 | `S_REPLAY` | Always, after one cycle | Re-read the PC's word; the next cycle's hit test passes |
 | `S_FAULT` | An invalidate, or the PC outside the failed line | `fetch_fault` with `stall` low for every fetch from the failed line (TASK-005) |
 
-: peregrine_icache refill states
+: rv32_icache refill states
 
 The burst starts at the line's first beat (no critical word first).
 

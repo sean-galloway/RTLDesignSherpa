@@ -5,7 +5,7 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: bpred_model
-# Purpose: Reference model of peregrine_bpred (BTB + 2-bit BHT) and the
+# Purpose: Reference model of rv32_bpred (BTB + 2-bit BHT) and the
 #          retire-trace check that holds peregrine_core's predictions to it.
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
@@ -54,7 +54,7 @@ def _signed(x: int) -> int:
 
 @dataclass
 class BpredModel:
-    """BTB + 2-bit BHT, the peregrine_bpred contract.
+    """BTB + 2-bit BHT, the rv32_bpred contract.
 
     A BHT counter is held as the SET of values it can have.  The BHT is
     LUTRAM with no reset, so after a core reset (between programs in one

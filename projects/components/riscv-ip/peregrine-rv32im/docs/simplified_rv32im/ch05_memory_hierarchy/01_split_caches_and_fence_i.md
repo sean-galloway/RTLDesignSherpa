@@ -8,7 +8,7 @@ an AXI4 fabric (PRD §4.5, P7, P9):
 
 | Block | What it is |
 |-------|------------|
-| I\$ (`peregrine_icache`) | 4 KiB, direct mapped, 64 B lines, read only, one AXI4 read master; refills a whole line as one burst |
+| I\$ (`rv32_icache`) | 4 KiB, direct mapped, 64 B lines, read only, one AXI4 read master; refills a whole line as one burst |
 | D\$ (amber, from cache-ip) | 32 KiB, 4-way, 64 B lines (128 sets), write-back, blocking, one AXI4 master |
 | Uncached port | One 32-bit load or store at a time, for the I/O window |
 | CLINT | `msip`, `mtimecmp`, `mtime` at the SiFive offsets |

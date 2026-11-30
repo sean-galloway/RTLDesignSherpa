@@ -27,8 +27,8 @@ The address map applies to `peregrine_top`. The cacheless `peregrine_core` has n
 
 | Range | Target | Cached | Notes |
 |-------|--------|--------|-------|
-| 0x0200_0000 - 0x0200_FFFF | CLINT (`peregrine_clint`) | No | Decoded by address bits 31:16 = 0x0200 |
-| 0x1000_0000 - 0x1FFF_FFFF | Uncached I/O (`peregrine_uc_axi` to the fabric) | No | Board UART and other MMIO; the default of `UC_BASE` / `UC_MASK` (below) |
+| 0x0200_0000 - 0x0200_FFFF | CLINT (`rv32_clint`) | No | Decoded by address bits 31:16 = 0x0200 |
+| 0x1000_0000 - 0x1FFF_FFFF | Uncached I/O (`rv32_uc_axi` to the fabric) | No | Board UART and other MMIO; the default of `UC_BASE` / `UC_MASK` (below) |
 | Everything else | RAM through amber | Yes (write-back, write-allocate) | Includes `RESET_ADDR` and the test images at 0x8000_0000 |
 
 : peregrine_top data address map

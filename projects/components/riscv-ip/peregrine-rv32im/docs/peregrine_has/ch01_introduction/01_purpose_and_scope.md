@@ -29,7 +29,7 @@ peregrine is rung 3 of the RTL Design Sherpa falcon suite: an in-order, single-i
 
 1. **Speculation.** A 32-entry BTB and a 256-counter 2-bit BHT fetch down the predicted path. A correctly predicted taken branch costs no cycles; a mispredict costs 2.
 2. **Precise traps.** A machine-mode CSR file, exception delivery through `mtvec`, `mret`, and three interrupt sources. The halt contract of kestrel and merlin is retired: every exception is a trap.
-3. **The M extension.** One iterative multiply/divide unit, `peregrine_mdu`. An M instruction holds in EX until its result is ready (33 stall cycles iterative), so the result writes back in program order.
+3. **The M extension.** One iterative multiply/divide unit, `rv32_mdu`. An M instruction holds in EX until its result is ready (33 stall cycles iterative), so the result writes back in program order.
 4. **The memory hierarchy.** Split blocking L1 caches behind AXI4 masters: a 4 KiB direct-mapped I\$ inside peregrine, and amber (cache-ip/amber-mesi-l1) as a 32 KiB 4-way write-back D\$.
 
 peregrine is meant to diff against merlin as additions: merlin's stage registers, forwarding unit (EX/MEM over MEM/WB, select computed in ID), load-use bubble, load-to-branch interlock and WB-to-ID bypass are carried over.

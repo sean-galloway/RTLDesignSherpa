@@ -35,11 +35,11 @@
 |----------|--------|--------------|
 | `u_core` | `peregrine_core` (`CACHE_EN=1`) | - |
 | `u_rst_sync` | `reset_sync` (the same synchronized reset the core uses) | - |
-| `u_icache` | `peregrine_icache` | 0 |
+| `u_icache` | `rv32_icache` | 0 |
 | `u_dcache` | `amber_top` (`MAINT_EN=1`, `USE_MONITOR=0`, snoop port idle) | 1 |
-| `u_uc` | `peregrine_uc_axi` | 2 |
-| `u_clint` | `peregrine_clint` | - |
-| `u_arb` | `peregrine_axi4_arb` (`NM=3`) | - |
+| `u_uc` | `rv32_uc_axi` | 2 |
+| `u_clint` | `rv32_clint` | - |
+| `u_arb` | `rv32_axi4_arb` (`NM=3`) | - |
 
 : peregrine_top instances
 

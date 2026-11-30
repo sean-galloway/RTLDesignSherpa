@@ -4,7 +4,7 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: peregrine_icache
+// Module: rv32_icache
 // Purpose: peregrine's instruction cache (PRD §4.5, P9): direct-mapped,
 //          read-only, blocking, one AXI4 read master.  This is the slot a
 //          cache-ip I$ would replace; it carries no dirty state, no
@@ -31,6 +31,14 @@
 //            unconditionally.  mem_wait thus reaches the RAMs only as an
 //            enable, not through the address.
 //
+//          FETCH_W = 2 (gyrfalcon's fetch pair, its PRD G12): fetch_rdata
+//          is the 8-byte-aligned pair holding fetch_addr, slot 0 the word
+//          at {fetch_addr[31:3], 3'b000}.  A pair never crosses a beat
+//          (AXI_DW must be 64) or a line, so the hit test, the refill, the
+//          fault and the invalidate are FETCH_W = 1's unchanged; only the
+//          word select goes.  Which slots are live is the fetch unit's
+//          business.
+//
 //          Miss: one INCR burst of the whole line from its first beat
 //          (LINE_BYTES / (AXI_DW/8) beats, no critical-word-first), each
 //          beat written to the data RAM; the last beat writes the tag and
@@ -56,12 +64,14 @@
 //          is not meaningful with fetch_fault (the core discards it).
 //
 // Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
-// Subsystem: riscv-ip/peregrine-rv32im
+// Subsystem: riscv-ip/common-rv32i
 //
 // Author: sean galloway
 // Created: 2026-11-24
 //
 // Parameters:
+//   - FETCH_W: words per fetch, 1 (default; peregrine, the logic is the
+//     pre-move peregrine_icache's) or 2 (the pair, above; AXI_DW = 64).
 //   - SIZE_BYTES: capacity, a power of two (PRD P9: 4096).
 //   - LINE_BYTES: line size, a power of two, >= AXI_DW/8 (PRD P9: 64).
 //   - AXI_DW: fabric data width, 32 or 64.
@@ -75,16 +85,18 @@
 //
 // Related Modules:
 //   - peregrine_top (fetch side, fence.i sequence)
-//   - peregrine_axi4_arb (the refill master is its port 0)
+//   - rv32_axi4_arb (the refill master is its port 0)
+//   - gyrfalcon's front end, FETCH_W = 2 (gyrfalcon-rv32ima TASK-001)
 //
 // Test:
-//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_icache.py
+//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_icache.py
 
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
-module peregrine_icache #(
+module rv32_icache #(
+    parameter int FETCH_W    = 1,
     parameter int SIZE_BYTES = 4096,
     parameter int LINE_BYTES = 64,
     parameter int AXI_DW     = 64,
@@ -96,7 +108,7 @@ module peregrine_icache #(
     input  logic [31:0]         fetch_addr,       // the PC (registered in the core)
     input  logic [31:0]         fetch_addr_next_nw, // the next PC if not held
     input  logic                hold,             // the core holds (mem_wait)
-    output logic [31:0]         fetch_rdata,
+    output logic [FETCH_W-1:0][31:0] fetch_rdata,
     output logic                fetch_fault,      // the fetch's refill failed (TASK-005)
     output logic                stall,
     // Invalidate (fence.i)
@@ -133,11 +145,13 @@ module peregrine_icache #(
 
     initial begin
         if ((SIZE_BYTES & (SIZE_BYTES - 1)) != 0)
-            $error("peregrine_icache: SIZE_BYTES must be a power of two");
+            $error("rv32_icache: SIZE_BYTES must be a power of two");
         if ((LINE_BYTES & (LINE_BYTES - 1)) != 0 || LINE_BYTES < BEAT_BYTES)
-            $error("peregrine_icache: LINE_BYTES must be a power of two >= AXI_DW/8");
+            $error("rv32_icache: LINE_BYTES must be a power of two >= AXI_DW/8");
         if (AXI_DW != 32 && AXI_DW != 64)
-            $error("peregrine_icache: AXI_DW must be 32 or 64");
+            $error("rv32_icache: AXI_DW must be 32 or 64");
+        if (FETCH_W != 1 && !(FETCH_W == 2 && AXI_DW == 64))
+            $error("rv32_icache: FETCH_W must be 1, or 2 with AXI_DW = 64");
     end
 
     typedef enum logic [2:0] {
@@ -289,7 +303,13 @@ module peregrine_icache #(
         end
     end
 
-    if (WORDS_BEAT > 1) begin : g_wsel
+    if (FETCH_W == 2) begin : g_pair
+        // the beat is the pair: no word select (PC bit 2 is not read)
+        assign r_rd_wsel   = '0;
+        assign fetch_rdata = r_rd_beat;
+        logic w_unused_pair;
+        assign w_unused_pair = &{1'b0, w_rd_pc[2]};
+    end else if (WORDS_BEAT > 1) begin : g_wsel
         always_ff @(posedge clk) begin
             if (w_rd_en) begin
                 r_rd_wsel <= w_rd_pc[2 +: WSEL_W];
@@ -318,4 +338,4 @@ module peregrine_icache #(
     assign w_unused = &{1'b0, m_axi_rid, m_axi_rresp[0], fetch_addr[1:0], r_rd_wsel,
                         w_rd_pc[1:0]};
 
-endmodule : peregrine_icache
+endmodule : rv32_icache

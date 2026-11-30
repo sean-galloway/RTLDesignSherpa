@@ -4,7 +4,7 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: peregrine_mdu
+// Module: rv32_mdu
 // Purpose: The peregrine M unit: one iterative multiply/divide resource,
 //          started from EX (PRD §4.4, P3, P8).  The instruction that started
 //          it holds in EX until done; the core stalls the front end behind
@@ -27,7 +27,7 @@
 //          registered product).
 //
 // Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
-// Subsystem: riscv-ip/peregrine-rv32im
+// Subsystem: riscv-ip/common-rv32i
 //
 // Author: sean galloway
 // Created: 2026-11-23
@@ -55,14 +55,14 @@
 //   - peregrine_core (instantiates this in EX and owns the hold-in-EX stall)
 //
 // Test:
-//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_mdu.py
+//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_mdu.py
 //   - rv32um battery and riscv-arch-test rv32i_m/M on peregrine_core
 
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
-module peregrine_mdu #(
+module rv32_mdu #(
     parameter bit MUL_DSP = 1'b0
 ) (
     input  logic        clk,
@@ -237,7 +237,7 @@ module peregrine_mdu #(
     // vendor/riscv-formal/insns/insn_<op>.v.  The control (start, the step
     // count, the early-out, cancel, done, consume) is unchanged, so the
     // proofs still see the real hold-in-EX timing.  The real arithmetic is
-    // verified in simulation (test_peregrine_mdu, rv32um, arch-test M).
+    // verified in simulation (test_rv32_mdu, rv32um, arch-test M).
     // Never defined in a simulation or synthesis build.
     logic [31:0] r_alt_a;
     logic [31:0] r_alt_b;
@@ -273,4 +273,4 @@ module peregrine_mdu #(
     assign idle = ~r_busy & ~r_done;
     assign done = r_done;
 
-endmodule : peregrine_mdu
+endmodule : rv32_mdu

@@ -1,6 +1,6 @@
 // bpred.js -- peregrine predictor model (pure).
 // Mirrors BpredModel (peregrine-rv32im/dv/tbclasses/peregrine/bpred_model.py)
-// and peregrine_bpred.sv with exact counters: a direct-mapped BTB (index
+// and common-rv32i rv32_bpred.sv (FETCH_W=1) with exact counters: a direct-mapped BTB (index
 // pc[log2(N)+1:2], tag pc[31:log2(N)+2], word target, uncond bit, valid bit
 // that resets) and 2-bit BHT counters at pc[log2(M)+1:2] with NO reset
 // (bhtInit is what they hold at the start; the as-built fixture records 0).

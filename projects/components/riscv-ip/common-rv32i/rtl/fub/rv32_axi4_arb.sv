@@ -4,7 +4,7 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: peregrine_axi4_arb
+// Module: rv32_axi4_arb
 // Purpose: peregrine's house AXI4 arbiter (PRD P7): NM masters (the I$
 //          refill, the D$, the uncached port) merged onto one fabric port.
 //
@@ -23,7 +23,7 @@
 //            store), so this costs nothing and needs no W-order FIFO.
 //
 // Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
-// Subsystem: riscv-ip/peregrine-rv32im
+// Subsystem: riscv-ip/common-rv32i
 //
 // Author: sean galloway
 // Created: 2026-11-24
@@ -45,13 +45,13 @@
 //   - peregrine_top
 //
 // Test:
-//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_axi4_arb.py
+//   - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_axi4_arb.py
 
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
-module peregrine_axi4_arb #(
+module rv32_axi4_arb #(
     parameter int NM     = 3,
     parameter int AXI_DW = 64,
     parameter int AXI_IW = 4,
@@ -138,7 +138,7 @@ module peregrine_axi4_arb #(
 );
 
     initial begin
-        if (NM < 2) $error("peregrine_axi4_arb: NM must be >= 2");
+        if (NM < 2) $error("rv32_axi4_arb: NM must be >= 2");
     end
 
     // -----------------------------------------------------------------
@@ -275,4 +275,4 @@ module peregrine_axi4_arb #(
     end
     assign m_axi_bready = s_axi_bready[w_b_mi];
 
-endmodule : peregrine_axi4_arb
+endmodule : rv32_axi4_arb

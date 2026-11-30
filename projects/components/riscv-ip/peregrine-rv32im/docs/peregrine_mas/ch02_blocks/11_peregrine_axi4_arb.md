@@ -21,9 +21,9 @@
 
 <!-- End Header -->
 
-# peregrine_axi4_arb
+# rv32_axi4_arb
 
-**Module:** `peregrine_axi4_arb.sv`
+**Module:** `rv32_axi4_arb.sv`
 
 ## Responsibility
 
@@ -31,7 +31,7 @@ peregrine's house AXI4 arbiter (PRD P7): `NM` masters onto one fabric port. No N
 
 ## Parameters
 
-<!-- GEN:params:peregrine_axi4_arb -->
+<!-- GEN:params:rv32_axi4_arb -->
 
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
@@ -41,13 +41,13 @@ peregrine's house AXI4 arbiter (PRD P7): `NM` masters onto one fabric port. No N
 | `MI_W` | localparam | `int` | `$clog2(NM)` | Master index width (derived) |
 | `FIW` | localparam | `int` | `AXI_IW + MI_W` | Fabric id width, AXI_IW + MI_W (derived) |
 
-: peregrine_axi4_arb parameters
+: rv32_axi4_arb parameters
 
 <!-- /GEN -->
 
 ## Ports
 
-<!-- GEN:ports:peregrine_axi4_arb -->
+<!-- GEN:ports:rv32_axi4_arb -->
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
@@ -122,7 +122,7 @@ peregrine's house AXI4 arbiter (PRD P7): `NM` masters onto one fabric port. No N
 | `m_axi_bvalid` | input | `1` | Write response valid |
 | `m_axi_bready` | output | `1` | Write response ready |
 
-: peregrine_axi4_arb ports
+: rv32_axi4_arb ports
 
 <!-- /GEN -->
 

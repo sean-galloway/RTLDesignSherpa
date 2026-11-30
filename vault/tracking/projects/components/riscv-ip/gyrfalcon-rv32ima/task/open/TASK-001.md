@@ -28,4 +28,8 @@ book and core_drills mode 4 as their own items.
 
 ## Blocked by
 
-riscv-ip/common-rv32i TASK-004 (the shared blocks move first, PRD G16).
+Nothing since 2026-11-29: riscv-ip/common-rv32i TASK-004 (the shared blocks
+move, PRD G16) is closed. The blocks are `rv32_csr` (`A_EXT`), `rv32_mdu`,
+`rv32_bpred` and `rv32_icache` (`FETCH_W=2` for the fetch pair, unit-tested),
+`rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb`, and `rv32_csr_pkg`, all under
+`projects/components/riscv-ip/common-rv32i/rtl/`.

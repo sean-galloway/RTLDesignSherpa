@@ -3,7 +3,7 @@ var CORED_FIXTURES = (typeof window !== 'undefined' ? window : globalThis).CORED
   ((typeof window !== 'undefined' ? window : globalThis).CORED_FIXTURES = {});
 CORED_FIXTURES.bpred_streams = {
   generator: 'projects/components/riscv-ip/peregrine-rv32im/dv/tbclasses/peregrine/bpred_fixture.py', level: 'gate',
-  sources: { 'bpred_model.py': '8b2a5aa5677133ea15e0643f07aea67577d25cf2d96f93a1c7b78656f96c4f85', 'predictor_streams.py': '9ded1d4a74d1404dfee9dee5786bac790203a119dfaa43b29909d31dfd09a5ad' },
+  sources: { 'bpred_model.py': '421cfd1f21a38098475df65727e6aeecbe3e2fad05e9db9c82dc7c68f6fbc3c8', 'predictor_streams.py': '9ded1d4a74d1404dfee9dee5786bac790203a119dfaa43b29909d31dfd09a5ad' },
   config: { btbEntries: 32, bhtEntries: 256, installCtr: 1, bhtInit: 0 },
   streams: {
     'loop_trip1': {

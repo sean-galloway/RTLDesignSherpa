@@ -5,7 +5,7 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: axi4_arb_tb
-# Purpose: Unit TB for peregrine_axi4_arb (PRD P7, TASK-001 stage 4).
+# Purpose: Unit TB for rv32_axi4_arb (PRD P7, TASK-001 stage 4).
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
 # Subsystem: riscv-ip/peregrine-rv32im
@@ -13,7 +13,7 @@
 # Author: sean galloway
 # Created: 2026-11-24
 
-"""peregrine_axi4_arb unit TB.
+"""rv32_axi4_arb unit TB.
 
 Three house AXI4 masters (read + write each) on the harness's s0/s1/s2
 ports, one house AXI4 slave (read + write) on the fabric port over a shared

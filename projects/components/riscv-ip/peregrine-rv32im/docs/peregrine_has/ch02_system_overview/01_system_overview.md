@@ -25,22 +25,23 @@
 
 ## Deliverables
 
-peregrine is a package, one core module, one cached system wrapper and seven blocks that the wrapper and core instantiate. The decode, immediate generator and ALU are `riscv-ip/common-rv32i`'s, shared with kestrel, merlin and gatling; the register file is kestrel's.
+peregrine is a package, one core module, one cached system wrapper, its pipeline registers and hazard unit, and seven blocks that the wrapper and core instantiate. The seven (`rv32_*`) and their package `rv32_csr_pkg` are `riscv-ip/common-rv32i`'s since common-rv32i TASK-004, shared with gyrfalcon; so are the decode, immediate generator and ALU, shared with kestrel, merlin and gatling. The register file is kestrel's.
 
-| Deliverable | File (under `peregrine-rv32im/rtl/`) | Role |
+| Deliverable | File (under `peregrine-rv32im/rtl/`; `common:` under `common-rv32i/rtl/`) | Role |
 |-------------|------|------|
-| `peregrine_pkg` | `includes/peregrine_pkg.sv` | Pipeline-register structs, forwarding and writeback encodings, exception codes, mcause codes, CSR addresses |
+| `peregrine_pkg` | `includes/peregrine_pkg.sv` | Pipeline-register structs, forwarding and writeback encodings, in-pipeline exception codes |
+| `rv32_csr_pkg` | common: `includes/rv32_csr_pkg.sv` | mcause codes, CSR addresses |
 | `peregrine_core` | `top/peregrine_core.sv` | The five-stage RV32IM core; at `CACHE_EN=0` it is the whole cacheless build |
 | `peregrine_top` | `top/peregrine_top.sv` | The cached build: the core with its I\$, amber as the D\$, the CLINT, the uncached port and the AXI4 arbiter |
-| `peregrine_bpred` | `fub/peregrine_bpred.sv` | BTB and BHT |
-| `peregrine_csr` | `fub/peregrine_csr.sv` | Machine-mode CSR file and the interrupt-pending decision |
-| `peregrine_mdu` | `fub/peregrine_mdu.sv` | Iterative multiply/divide unit |
+| `rv32_bpred` | common: `fub/rv32_bpred.sv` | BTB and BHT |
+| `rv32_csr` | common: `fub/rv32_csr.sv` | Machine-mode CSR file and the interrupt-pending decision |
+| `rv32_mdu` | common: `fub/rv32_mdu.sv` | Iterative multiply/divide unit |
 | `peregrine_hazard` | `fub/peregrine_hazard.sv` | Forwarding selects and the load-use interlock |
 | `peregrine_if_id`, `_id_ex`, `_ex_mem`, `_mem_wb` | `fub/` | Pipeline registers |
-| `peregrine_icache` | `fub/peregrine_icache.sv` | 4 KiB direct-mapped instruction cache, one AXI4 read master |
-| `peregrine_clint` | `fub/peregrine_clint.sv` | `msip`, `mtimecmp`, `mtime` |
-| `peregrine_uc_axi` | `fub/peregrine_uc_axi.sv` | Uncached single-beat AXI4 load/store port |
-| `peregrine_axi4_arb` | `fub/peregrine_axi4_arb.sv` | Three AXI4 masters onto one fabric port |
+| `rv32_icache` | common: `fub/rv32_icache.sv` | 4 KiB direct-mapped instruction cache, one AXI4 read master |
+| `rv32_clint` | common: `fub/rv32_clint.sv` | `msip`, `mtimecmp`, `mtime` |
+| `rv32_uc_axi` | common: `fub/rv32_uc_axi.sv` | Uncached single-beat AXI4 load/store port |
+| `rv32_axi4_arb` | common: `fub/rv32_axi4_arb.sv` | Three AXI4 masters onto one fabric port |
 
 : peregrine deliverables
 

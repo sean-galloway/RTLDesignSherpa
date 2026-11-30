@@ -5,7 +5,7 @@
 // interrupt decision joins at MEM as sideband. MEM commits at most one
 // event; its effects (CSR trap entry, the redirect, the flush) fan out
 // below it, and the trap beat crosses the bar into WB and RVFI.
-// Source of truth: rtl/top/peregrine_core.sv, rtl/fub/peregrine_csr.sv.
+// Source of truth: rtl/top/peregrine_core.sv, rtl/fub/rv32_csr.sv.
 digraph peregrine_traps {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.8", ranksep="0.6", splines=ortho, newrank=true,
@@ -20,9 +20,9 @@ digraph peregrine_traps {
     ex    [group=C, label="EX: exceptions from execute\nperegrine_core\nCSR illegal, misaligned target, misaligned access;\none cause kept, decode's first", width=4.6];
     exmem [group=C, label="EX/MEM\nperegrine_ex_mem - u_ex_mem\nexc_cause, m_op", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
     pins  [label="Interrupt pins\nirq_software, irq_timer, irq_external (level)", style="rounded,filled", fillcolor="#E2EFDA"];
-    irq   [label="Interrupt decision\nperegrine_csr - u_csr\nmie and mip and mstatus.MIE;\nMEI > MSI > MTI", width=3.2];
+    irq   [label="Interrupt decision\nrv32_csr - u_csr\nmie and mip and mstatus.MIE;\nMEI > MSI > MTI", width=3.2];
     mem   [group=C, label="MEM commit\nperegrine_core\ntrap if an exception rides, or an interrupt attaches\n(not to an M instruction; not as a presented access's hold drops);\nno access, no CSR write, no rd write", width=6.2];
-    csr   [label="Trap entry\nperegrine_csr - u_csr\nmepc, mcause, mtval;\nMPIE = MIE, MIE = 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    csr   [label="Trap entry\nrv32_csr - u_csr\nmepc, mcause, mtval;\nMPIE = MIE, MIE = 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     pc    [label="Next-PC mux\nperegrine_core\nfetch mtvec next cycle", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     fl    [label="Flush\nperegrine_core\nIF/ID, ID/EX, and the instruction\nleaving EX (3 bubbles)"];
 

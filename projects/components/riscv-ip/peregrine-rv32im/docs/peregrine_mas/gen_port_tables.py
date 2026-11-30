@@ -26,19 +26,21 @@ import sys
 
 DOCS = pathlib.Path(__file__).resolve().parent.parent      # .../docs
 RTL = DOCS.parent / "rtl"
+# The rv32_* blocks are common-rv32i's since common-rv32i TASK-004.
+COMMON = DOCS.parent.parent / "common-rv32i" / "rtl"
 BOOKS = [DOCS / "peregrine_has", DOCS / "peregrine_mas"]
 
 SOURCES = {
     "peregrine_core": RTL / "top/peregrine_core.sv",
     "peregrine_top": RTL / "top/peregrine_top.sv",
-    "peregrine_bpred": RTL / "fub/peregrine_bpred.sv",
-    "peregrine_csr": RTL / "fub/peregrine_csr.sv",
-    "peregrine_mdu": RTL / "fub/peregrine_mdu.sv",
+    "rv32_bpred": COMMON / "fub/rv32_bpred.sv",
+    "rv32_csr": COMMON / "fub/rv32_csr.sv",
+    "rv32_mdu": COMMON / "fub/rv32_mdu.sv",
     "peregrine_hazard": RTL / "fub/peregrine_hazard.sv",
-    "peregrine_icache": RTL / "fub/peregrine_icache.sv",
-    "peregrine_clint": RTL / "fub/peregrine_clint.sv",
-    "peregrine_uc_axi": RTL / "fub/peregrine_uc_axi.sv",
-    "peregrine_axi4_arb": RTL / "fub/peregrine_axi4_arb.sv",
+    "rv32_icache": COMMON / "fub/rv32_icache.sv",
+    "rv32_clint": COMMON / "fub/rv32_clint.sv",
+    "rv32_uc_axi": COMMON / "fub/rv32_uc_axi.sv",
+    "rv32_axi4_arb": COMMON / "fub/rv32_axi4_arb.sv",
     "peregrine_if_id": RTL / "fub/peregrine_if_id.sv",
     "peregrine_id_ex": RTL / "fub/peregrine_id_ex.sv",
     "peregrine_ex_mem": RTL / "fub/peregrine_ex_mem.sv",
@@ -122,12 +124,12 @@ DESC = {
         "rvfi_bp_pred_target": "Predicted target at fetch",
         "rvfi_bp_mispredict": "EX found the prediction wrong",
     },
-    "peregrine_bpred": {"clk": "Clock", "rst_n": "Reset (BTB valid bits only)",
-                        "lookup_pc": "Fetch PC (IF)", "pred_taken": "Guess: taken",
-                        "pred_target": "Guess: target (meaningful when taken)",
+    "rv32_bpred": {"clk": "Clock", "rst_n": "Reset (BTB valid bits only)",
+                        "lookup_pc": "Fetch PC (IF)", "pred_taken": "Guess: taken, one bit per slot",
+                        "pred_target": "Guess: target (meaningful when taken); one per slot",
                         "upd_pc": "PC of the resolved instruction", "upd_taken": "Its resolved direction",
                         "upd_target": "Its resolved target"},
-    "peregrine_csr": {"clk": "Clock", "rst_n": "Reset",
+    "rv32_csr": {"clk": "Clock", "rst_n": "Reset",
                       "raddr": "CSR address of the instruction in EX", "rdata": "Its current value",
                       "r_exists": "The address is implemented (0: illegal instruction)",
                       "wen": "CSR write committed in MEM", "waddr": "Its address", "wdata": "Its value",
@@ -143,7 +145,7 @@ DESC = {
                       "mtvec": "Trap vector (direct mode)", "mepc": "Return PC for mret",
                       "irq_pending": "An enabled interrupt was pending and mstatus.MIE set in the previous cycle (registered)",
                       "irq_cause": "Its mcause (MEI > MSI > MTI)"},
-    "peregrine_mdu": {"clk": "Clock", "rst_n": "Reset (busy, done, count)",
+    "rv32_mdu": {"clk": "Clock", "rst_n": "Reset (busy, done, count)",
                       "funct3": "M-extension operation", "idle": "Neither busy nor done",
                       "done": "Result valid, held until consumed",
                       "result": "Result word, valid under done"},
@@ -156,19 +158,19 @@ DESC = {
                          "exmem_rd_addr": "Producer for the EX/MEM arm", "exmem_rd_wen": "Its write enable",
                          "memwb_rd_addr": "Producer for the MEM/WB arm", "memwb_rd_wen": "Its write enable",
                          "ex_flush": "EX redirect (mispredict)"},
-    "peregrine_icache": {"clk": "Clock", "rst_n": "Reset (state and valid bits)",
-                         "fetch_rdata": "Word at fetch_addr, the cycle after", "stall": "fetch_rdata is not the word at fetch_addr",
+    "rv32_icache": {"clk": "Clock", "rst_n": "Reset (state and valid bits)",
+                         "fetch_rdata": "Word at fetch_addr, the cycle after (FETCH_W=2: the pair, slot i = word i)", "stall": "fetch_rdata is not the word at fetch_addr",
                          "inv_req": "Invalidate request (level, fence.i)", "inv_ack": "Pulses on the cycle every valid bit clears"},
-    "peregrine_clint": {"clk": "Clock", "rst_n": "Reset", "req_valid": "Register access this cycle",
+    "rv32_clint": {"clk": "Clock", "rst_n": "Reset", "req_valid": "Register access this cycle",
                         "req_we": "Write", "req_wstrb": "Byte strobes", "req_wdata": "Write data",
                         "rsp_valid": "Response, the cycle after the request", "rsp_rdata": "Read data",
                         "irq_software": "msip bit 0", "irq_timer": "mtime >= mtimecmp (registered)"},
-    "peregrine_uc_axi": {"clk": "Clock", "rst_n": "Reset", "req_valid": "Load or store request",
+    "rv32_uc_axi": {"clk": "Clock", "rst_n": "Reset", "req_valid": "Load or store request",
                          "req_ready": "Idle: one transaction at a time", "req_addr": "Byte address",
                          "req_we": "Store", "req_wstrb": "Byte strobes of the 32-bit word", "req_wdata": "Store word",
                          "rsp_valid": "One-cycle response (a store's after B)", "rsp_rdata": "Load word, 0 outside rsp_valid",
                          "rsp_err": "The response was SLVERR / DECERR (RRESP[1] / BRESP[1]), with rsp_valid"},
-    "peregrine_axi4_arb": {"clk": "Clock", "rst_n": "Reset"},
+    "rv32_axi4_arb": {"clk": "Clock", "rst_n": "Reset"},
 }
 for _m in ("peregrine_if_id", "peregrine_id_ex", "peregrine_ex_mem", "peregrine_mem_wb"):
     DESC[_m] = {"clk": "Clock", "rst_n": "Reset (control fields)", "stall": "Hold the record",
@@ -187,22 +189,23 @@ PDESC = {
     "MTIME_DIV": "CLINT clocks per mtime tick (>= 1)",
     "DC_SETS": "amber sets", "DC_WAYS": "amber ways", "DC_LINE": "amber line bytes",
     "FIW": "Fabric id width (derived)", "STRBW": "Strobe width (derived)",
-    "M_EXT": "Sets misa.M",
+    "M_EXT": "Sets misa.M", "A_EXT": "Sets misa.A (gyrfalcon's RV32IMA; peregrine 0)",
+    "FETCH_W": "Words per lookup / fetch: 1 (peregrine) or 2 (gyrfalcon's fetch pair)",
     "SIZE_BYTES": "Capacity, a power of two", "LINE_BYTES": "Line size, a power of two >= AXI_DW/8",
     "NM": "Number of masters (>= 2)", "MI_W": "Master index width (derived)",
 }
 PDESC_MOD = {
-    ("peregrine_axi4_arb", "FIW"): "Fabric id width, AXI_IW + MI_W (derived)",
-    ("peregrine_axi4_arb", "AXI_IW"): "Master-side id width",
-    ("peregrine_icache", "AXI_DW"): "Fabric data width, 32 or 64",
-    ("peregrine_icache", "AXI_IW"): "AXI id width; the I$ always uses id 0",
-    ("peregrine_uc_axi", "AXI_DW"): "Fabric data width, 32 or 64",
-    ("peregrine_uc_axi", "AXI_IW"): "AXI id width; the port always uses id 0",
-    ("peregrine_axi4_arb", "AXI_DW"): "Data width",
-    ("peregrine_mdu", "MUL_DSP"): "0: multiply iteratively, 32 steps; 1: one registered 32x32 product",
+    ("rv32_axi4_arb", "FIW"): "Fabric id width, AXI_IW + MI_W (derived)",
+    ("rv32_axi4_arb", "AXI_IW"): "Master-side id width",
+    ("rv32_icache", "AXI_DW"): "Fabric data width, 32 or 64",
+    ("rv32_icache", "AXI_IW"): "AXI id width; the I$ always uses id 0",
+    ("rv32_uc_axi", "AXI_DW"): "Fabric data width, 32 or 64",
+    ("rv32_uc_axi", "AXI_IW"): "AXI id width; the port always uses id 0",
+    ("rv32_axi4_arb", "AXI_DW"): "Data width",
+    ("rv32_mdu", "MUL_DSP"): "0: multiply iteratively, 32 steps; 1: one registered 32x32 product",
     ("peregrine_top", "UC_BASE"): "Uncached window base: an address is uncached when (addr & UC_MASK) == UC_BASE",
     ("peregrine_top", "UC_MASK"): "Uncached window mask (default: bits 31:28, the 0x1000_0000 window)",
-    ("peregrine_csr", "BUSERR_EN"): "1: interrupt 16 (mip / mie bit 16) and the mbuserr CSR exist (the cached build)",
+    ("rv32_csr", "BUSERR_EN"): "1: interrupt 16 (mip / mie bit 16) and the mbuserr CSR exist (the cached build)",
 }
 
 GROUPS = {
@@ -232,7 +235,7 @@ GROUPS = {
 
 RE_HDR = re.compile(r"^module\s+(\w+)(?P<body>.*?)^\);", re.S | re.M)
 RE_PORT = re.compile(r"^\s*(input|output|inout)\s+(?:logic|wire|reg)?\s*(?:signed\s+)?"
-                     r"(\[[^\]]+\]\s*)?([\w:.]+\s+)?(\w+)\s*,?\s*(?://\s*(.*))?$")
+                     r"((?:\[[^\]]+\]\s*)+)?([\w:.]+\s+)?(\w+)\s*,?\s*(?://\s*(.*))?$")
 RE_PARAM = re.compile(r"^\s*(parameter|localparam)\s+(.*?)\s*(\w+)\s*=\s*([^,/]+?)\s*,?\s*(?://\s*(.*))?$")
 
 
