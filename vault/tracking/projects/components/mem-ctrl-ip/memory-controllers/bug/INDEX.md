@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-006** — never recycle a number, even when its item closed.
+**Next ID: BUG-007** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -16,7 +16,7 @@ exactly one state by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 5 | done (kept for history) |
+| [closed/](closed/) | 6 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -30,6 +30,13 @@ None.
 
 ## Closed
 
+- **BUG-006** -- pumice's row lane held a command through a refresh and the
+  scheduler stopped for good (board `half_threads` at four threads, MC-028
+  bitstreams). `mc_cmd_arb_frfcfs`'s `w2_core_ok` had no refresh term, so a
+  held lane command (which fires only beside a column) blocked the refresh
+  that blocked the columns. Fixed 2026-11-29: a pending refresh or ZQCS now drops the hold.
+  Board, pumice 75 MHz with the fix: every profile ok, 0 mismatched; the
+  proxy reproduction is a regression cell.
 - **BUG-005** -- `char_engine_block`'s REF_ALIGN repeated only at offset 0.
   The tREFI countdown free-ran through the offset window, so a refresh could
   fire there at a point set by the host's GO. A refresh issued just before GO

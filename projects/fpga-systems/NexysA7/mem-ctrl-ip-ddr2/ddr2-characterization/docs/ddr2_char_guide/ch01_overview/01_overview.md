@@ -13,21 +13,23 @@ There is no soft CPU in the FPGA — an off-board Python **host** drives the
 harness over the FTDI USB-UART (115200 8N1). The same host programs run against
 a cocotb simulation (Chapter 6).
 
-## The three flows
+## The flows
 
 The project is organized as sibling "flows" plus a shared framework:
 
 | Flow | Controller (DUT) | What it is |
 |------|------------------|-----------|
 | `build-perf/` | pumice DDR2 (black box) + DFI + a7ddrphy | **Primary** flow: UART-driven host + Vivado build of the pumice harness on the Nexys A7. |
+| `../targets/granite/` | granite DDR2 (black box) + DFI + a7ddrphy | The same harness, engines and host around granite, the product controller (FPGA SKU at 75 and 100 MHz). |
 | `flows-litedram-uart/` | LiteDRAM `litedram_core` | Apples-to-apples baseline: LiteDRAM's own DDR2 controller (self-initializing, own PLL/PHY) driven by the **same** engines/taps/host. |
 | `ddr2_char_framework/` | — | Shared instrumentation: harness RTL, the engine spine (`char_engine_block`) and its pumice wrapper (`ddr2_char_macro`), the 1→6 AXIL bridge, and the cocotb DV. |
 
 : The characterization flows
 
 The naming convention is `flows-<controller>-uart/` for on-Nexys builds (host
-over UART, no CPU). pumice is separate IP under
-`projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/`.
+over UART, no CPU). pumice and granite are separate IP under
+`projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/` and
+`projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/`.
 
 ## Board and tools
 

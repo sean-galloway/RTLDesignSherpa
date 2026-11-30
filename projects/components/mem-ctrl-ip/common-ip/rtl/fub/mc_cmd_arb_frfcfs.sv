@@ -1905,7 +1905,21 @@ module mc_cmd_arb_frfcfs
     // otherwise; a drop is lossless (row commands consume no CAM entry, the
     // demand re-classifies). The bank state, timers, tRRD / tFAW and the
     // refresh busy are mc_row_lane's; this core's terms are below.
+    //
+    // A refresh or ZQCS request drops the hold (memory-controllers BUG-006,
+    // 2026-11-29), as the bank core's w_ref_dmd_block does. While one is
+    // pending the main lane carries the drain PREs and the REF, never a
+    // column, so a held lane command cannot fire -- and while it sits in the
+    // register its bank is shadowed out of the drain-PRE picker
+    // (w_guarded_drain) and w_inflight_preact keeps w_ref_safe / w_refpb_safe
+    // / w_zq_safe low. Held, it waits for a column the refresh is waiting
+    // for: the scheduler stopped for good (the board's half_pair at four
+    // threads, refresh-stall counter climbing, no REF after the 138th).
+    // w2_load_en already carries the same terms through w_dmd_reach, so
+    // the dropped register stays empty until the refresh is through.
     assign w2_core_ok  = !maint_busy_i && !w_zq_busy
+                      && !(refresh_req_i || refresh_drain_i)
+                      && !(HAS_ZQ && zq_req_i)
                       && !(r_pick_valid && (r_bank == r2_bank));
     assign w2_closing  = (CLOSE_ON_DRAIN ? r_ap_closing : '0) | r_pre_closing;
     generate if (DUAL_ISSUE) begin : g_lane2

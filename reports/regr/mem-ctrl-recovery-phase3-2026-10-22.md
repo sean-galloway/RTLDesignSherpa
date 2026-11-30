@@ -149,6 +149,13 @@ post-route cones in red with their WNS and endpoint counts.
 
 ## 5. Performance (pumice-CAM perf proxy, board geometry, 75 MHz, tREFI 585)
 
+> **Superseded for current figures (2026-11-29):** `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-11-29.md` measures all
+> three controllers on the BOARD at 75 MHz (granite and LiteDRAM also at 100),
+> with controller-only area from the routed checkpoints. The proxy numbers and
+> the area tables below (5.1, 5.3, 5.9, 5.10) predate the granite FPGA SKU,
+> the row lane on both controllers, MC-028 and BUG-006, and are kept as the
+> record of 2026-10-22 / 23.
+
 Programmed timings and floors as in the Phase 2 report §5 (col_major rd gap
 6 -> 369.2 MB/s, wr gap 8 -> 319.9; streaming 599.9).
 

@@ -951,7 +951,35 @@ async def cocotb_test_pumice_perf(dut):
 # =============================================================================
 # pytest wrapper
 # =============================================================================
+# memory-controllers BUG-006 (2026-11-29): the board's half_threads cell
+# defaults/half_pair_thr4 -- four threads, 4000 bursts each (32,000 host
+# transactions, the board's size) -- stopped the scheduler for good on the
+# MC-028 bitstreams: a refresh came due while the row lane held a command,
+# the lane can fire only beside a column and a pending refresh issues none,
+# and the held command kept REF from ever being safe. The proxy stalls the
+# same way without the fix (engines never done, 149 tREFI violations in the
+# DRAM model) and finishes at 148 / 185 MB/s with it, against the pre-MC-028
+# board's 155 / 186. Smaller runs (32, 512 bursts) never hit the window, so
+# this is the board's size on purpose. FUNC / FULL, like the proxy itself.
+_BUG006_ENV = {
+    "TEST_FAMILIES": "half_pair", "TEST_NUM_GEN": "4",
+    "TEST_HALF_THREADS": "4", "TEST_HALF_BURSTS": "4000",
+}
+
+
+def test_ddr2_char_perf_bug006_half_pair_thr4(request):
+    _run_pumice_perf(request, _BUG006_ENV)
+
+
 def test_ddr2_char_perf(request):
+    _run_pumice_perf(request)
+
+
+def _run_pumice_perf(request, over=None):
+    """One proxy run. `over` is the caller's cell: knob -> value, merged over
+    the environment into extra_env (the cocotb side reads every knob there),
+    so a named cell is spelled out at its call site."""
+    over = dict(over or {})
     if os.environ.get("TEST_LEVEL", "FUNC").upper() == "GATE":
         pytest.skip("perf proxy is a multi-minute run; FUNC/FULL only")
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
@@ -1040,7 +1068,7 @@ def test_ddr2_char_perf(request):
                  if os.environ.get("CHAR_RESEARCH_CFG", "0") == "1" else {}),
               # injectors per direction: the macro default (4) unless the run
               # asks for more (eight per direction is the owner's load point)
-              "NUM_GEN": str(max(4, int(os.environ.get("TEST_NUM_GEN", "1"), 0))),
+              "NUM_GEN": str(max(4, int(over.get("TEST_NUM_GEN", os.environ.get("TEST_NUM_GEN", "1")), 0))),
               "UART_BAUD": str(UART_BAUD),
               "DFI_RATE": str(dfi_rate),
               "DRAM_BL": str(dram_bl),
@@ -1055,6 +1083,7 @@ def test_ddr2_char_perf(request):
         "-Wno-UNUSEDSIGNAL", "-Wno-VARHIDDEN", "-Wno-IMPLICIT",
         "-Wno-CASEOVERLAP", "-Wno-MODDUP", "-Wno-PINMISSING",
     ]
+    extra_env.update(over)
     run(python_search=[tests_dir], verilog_sources=verilog_sources,
         includes=includes, toplevel=dut_name, module=module,
         testcase="cocotb_test_pumice_perf",

@@ -106,8 +106,8 @@ title_page:
   logo_width: 2.5
   company: "RTL Design Sherpa"
   title: "DDR2/LPDDR2 Characterization"
-  subtitle: "Nexys A7 Project Guide 0.90"
-  date: "July 2026"
+  subtitle: "Nexys A7 Project Guide 0.98"
+  date: "November 29, 2026"
   company_color: primary
   title_color: secondary
   company_size: 20

@@ -112,7 +112,9 @@ reads reach **572.3 MB/s** and writes **570.3 MB/s** (post-sdpram-fix image,
 re-measured 2026-10-03, `build-perf/reports/char_postfix_2026-10-03.csv`;
 571.3 / 570.2 pre-fix), which is 95% of the
 600 MB/s pin rate under a page-friendly pattern at a burst length long enough to
-amortize the activate.
+amortize the activate. (That is pumice, measured 2026-10-03. For the current
+figures of all three controllers -- LiteDRAM, granite and pumice -- see
+`char_results/compare_three_way_2026-11-29.md`.)
 
 ---
 

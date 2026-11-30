@@ -1,9 +1,72 @@
 # Measured Results
 
-Every number in this chapter is from the Nexys A7, not simulation: 75 MHz
-controller clock, DDR2-300, BL4 on the x16 MT47H64M16, `open_page` policy, the
-4+4 generator bitstream. **Peak is 600 MB/s** — 8 bytes per controller cycle.
-Measured 2026-09-14; sections 8.2 and 8.5 re-measured 2026-09-26 on the
+Every number in this chapter is from the Nexys A7, not simulation. The first
+section is the current comparison of the three controllers the harness drives
+(2026-11-29). Sections 8.1-8.6 are the September 2026 characterization of
+pumice alone and stay as the record of what the instrument showed and how.
+
+## Current comparison: LiteDRAM, granite and pumice (2026-11-29)
+
+All three controllers on the board through the same harness (4 writers + 4
+readers) and the same host program, DDR2-300 x16, BL4, DFI 1:2, every
+profile, 0 mismatched beats on all three. Granite and pumice run their shipped
+`defaults` (the FPGA SKUs, built at HEAD 2026-11-29, timing met under the
+0.2 ns budget); LiteDRAM has one configuration. The full record, with every
+profile's per-scenario table and the per-plane area breakdown, is
+`char_results/compare_three_way_2026-11-29.md`.
+
+| | LiteDRAM | granite | pumice |
+|---|---|---|---|
+| LUT (of which LUTRAM) | about 2,260 (235) | 7,206 (414) | 9,508 (544) |
+| FF | about 1,580 | 5,561 | 5,593 |
+| RAMB36 / RAMB18 | 3 at most / 1 | 2 / 0 | 2 / 0 |
+| LUT vs LiteDRAM | 1.0x | 3.2x | 4.2x |
+
+: Controller-only area at 75 MHz (routed checkpoints; LiteDRAM is an upper bound, its SoC glue included)
+
+| workload (write / read MB/s, peak 600) | LiteDRAM | granite | pumice |
+|---|---|---|---|
+| incremental, 8-beat | 554 / 564 | 580 / 580 | 574 / 576 |
+| col-major interleaved, 8-beat | 277 / 280 | 574 / 574 | 513 / 576 |
+| random window, 8-beat | 286 / 298 | 545 / 563 | 474 / 529 |
+| half_pair, 4 threads | 70 / 71 | 287 / 287 | 147 / 185 |
+| concurrent, incremental | 124 / 124 | 276 / 276 | 285 / 285 |
+
+: Headline cells at 75 MHz, defaults
+
+| profile | granite / LiteDRAM | pumice / LiteDRAM |
+|---|---|---|
+| every | 1.20x | 1.17x |
+| windows | 1.87x | 1.92x |
+| half_threads | 3.40x | 2.33x |
+| half_burst8 | 3.88x | 2.62x |
+| concurrent | 1.80x | 1.78x |
+| multigen | 1.57x | 1.43x |
+| half_burst, half_gap | 1.00-1.01x | 1.00x |
+
+: Geometric mean of defaults / LiteDRAM per profile, 75 MHz
+
+- **Streaming is a tie at the bus**: all three move 92-97 % of peak, and
+  LiteDRAM has the lowest read latency (48 cycles against 50-51).
+- **Interleaved, random and multi-thread traffic is where the DDR2
+  controllers earn their area**: LiteDRAM's per-bank machines serve the
+  interleaved walk at under half of peak and four threads at 71 MB/s.
+- **Per LUT, LiteDRAM wins every single-stream workload** (streaming read
+  per 1,000 controller LUT: 250 / 80 / 61); on four threads granite leads
+  per LUT as well (31 / 40 / 19).
+- **At 100 MHz** (granite 7,399 LUT and LiteDRAM; pumice's board point is
+  75 MHz) the ratios hold: 1.20x `every`, 2.41x `windows`, 3.39x
+  `half_threads`, 1.78x `concurrent`.
+
+This comparison found memory-controllers BUG-006: since MC-028, pumice's row
+lane could hold a command through a pending refresh and stop the scheduler at
+four threads. It was fixed before these pumice numbers were taken.
+
+## The September 2026 pumice record
+
+The sections below: 75 MHz controller clock, DDR2-300, BL4 on the x16
+MT47H64M16, `open_page` policy, the 4+4 generator bitstream. **Peak is
+600 MB/s** — 8 bytes per controller cycle. Measured 2026-09-14; sections 8.2 and 8.5 re-measured 2026-09-26 on the
 post-RBL-removal bitstream; the page-friendly and page-thrash rows re-verified
 2026-10-03 on the post-sdpram-fix image (`char_postfix_2026-10-03.csv` — the
 fix is on the harness UART/debug SRAM, off this datapath: row_major bl16 read
@@ -237,19 +300,25 @@ its own run from a verified-clean 128 MiB prefill:
 : pumice BUG-014 (was PUMICE-037) — narrowing the failing configuration
 
 Neither engine alone does it at any gap, and the writer's own gap never does
-it. **Everything in this chapter is at gap 0-7 and is unaffected**, but no
-gap >= 8 concurrent point may be quoted as a clean operating point. The plots
-ring those points, and `plot_bank_gap.py` refuses any record file whose
-bandwidth exceeds its own stored ceiling.
+it. In the 2026-09-14 records, every figure this chapter quotes is at gap 0-7
+and was unaffected; no gap >= 8 concurrent point from those pre-fix records may
+be quoted. The plots ring those points, and `plot_bank_gap.py` refuses any
+record file whose bandwidth exceeds its own stored ceiling.
 
-Whether the defect is in the controller or in the harness read engine is not
-yet settled. The stray-beat counter is zero on all 22 failing points, which
-rules out the read engine's stray-drain path and points at the data itself;
-against that, a read engine cannot corrupt cells, and cells are corrupted. The
-next step is a simulation reproduction with waves — and the reason this reached
-the board at all is that both gap-bearing simulation suites drain the writer
-before starting the reader, so **concurrency with a gap has never been
-simulated**.
+**Resolved 2026-09-15 (fix 237d82292): it was the controller.** An ILA
+capture showed `dfi_wrdata_en` asserting while read data was still returning:
+the write driver turning on collapsed the read data on the shared DQ pins, and
+the controller returned the floating bus as valid read data — 51% of the
+corrupted beats read back all ones, the undriven-bus signature, with correct
+framing and `stray=0`, which is why the stray-beat counter never moved. Every
+overlap sat 13 cycles after a READ and none broke the tRTW of 8 then
+programmed: the timing was obeyed, but the window it described was too short.
+tRTW is now derived from the measured read DQ occupancy (`phy_rd_dq_busy`, 14
+cycles on the board) rather than from JEDEC, and the full 192-point matrix
+went from 22 failing points to 0. The finding stands as a DV lesson: both gap-bearing
+simulation suites drained the writer before starting the reader, so
+concurrency with a gap had never been simulated, and the board found it first.
+The table above is the pre-fix narrowing and is kept as the record.
 
 ---
 

@@ -336,6 +336,19 @@ can only see PORTS. Four routes to internal signals were measured on
    $abstract\<checker>`) and the proof passes with NO property cells. sv2v
    cannot parse `bind` at all (`unexpected token 'bind'`).
 
+**The `bind` failure is not PeakRDL-specific** (2026-11-29). A checker bound
+into `mc_cmd_arb_frfcfs` (a plain module, sv2v-flattened, harness read as SV)
+to reach its lane register was dropped the same way: `design.log` showed
+`Removing unused module $abstract\frfcfs_bug006_checker`, the `dual` task
+passed, and `design_prep.il` held no `a_bug006` cell. The same drop is in the
+committed amba harnesses that bind a checker into the DUT (`axi4_slave_wr_cg`'s
+`wake_checker`, and the other `*_cg` harnesses built the same way), so that part
+of each proof checks nothing. **After adding any property, grep the model for
+its name** (`grep -c <name> <task>/model/design_prep.il`); a pass without the
+cell is not a pass. An internal-state property needs another route: a port, a
+sim regression on the scenario, or the RTL read as SystemVerilog where the
+packages allow it.
+
 Reading the RTL as SystemVerilog instead -- how `formal/apbx_xbar` legitimately
 reaches `dut.s0_arb_grant` -- is closed off by the generated package:
 `rtc_regs_pkg.sv:10: ERROR: Only PACKED supported at this time`. That is why

@@ -1,5 +1,10 @@
 # granite vs LiteDRAM, the full sweep (owner's request, 2026-10-29)
 
+> **Current figures: `compare_three_way_2026-11-29.md` beside this file** --
+> LiteDRAM, granite and pumice on the board at one clock, every profile, with
+> controller-only LUT / LUTRAM / FF / block RAM from the routed checkpoints.
+> This page is the dated record of the 10-29 sweep and the 11-09 SKU update.
+
 ## Update 2026-11-09: the FPGA SKU closes 100 MHz under the budget; its size and performance against LiteDRAM at 100 and 75 MHz
 
 Owner, 2026-11-08: "get granite to converge at 100mhz. compare its size and

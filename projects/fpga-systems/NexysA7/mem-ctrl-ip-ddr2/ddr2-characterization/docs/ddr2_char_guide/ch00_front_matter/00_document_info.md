@@ -6,10 +6,12 @@ explains what the project characterizes, how the harness works, how to build /
 simulate / program / run it, how the harness CSR is configured, and what the
 board measured (Chapter 8, added at v0.95).
 
-The memory controller under test — **pumice** — is separate IP
-(`projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2`). This guide treats
-it as a **black box** driven by the characterization harness; it does not
-document the controller's internals.
+The memory controllers under test — **granite** and **pumice**, with LiteDRAM
+as the yardstick — are separate IP
+(`projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2`,
+`projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2`). This guide
+treats each as a **black box** driven by the characterization harness; it does
+not document the controllers' internals.
 
 ---
 
@@ -66,5 +68,6 @@ window; there is no hardware leveling FSM.
 | 0.90 | 2026-07-18 | Initial project guide |
 | 0.96 | 2026-10-20 | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |
 | 0.97 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. |
+| 0.98 | 2026-11-29 | Chapter 8 opens with the current board comparison of LiteDRAM, granite and pumice: every profile at 75 MHz (granite and LiteDRAM also at 100), with controller-only LUT / LUTRAM / FF / block RAM. Section 8.4 records pumice BUG-014's root cause and fix. Chapter 1 lists the granite flow. The title page carries the revision. |
 
 : Revision history
