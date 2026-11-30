@@ -18,7 +18,7 @@ construction.
 |---|---|---|
 | [task/](task/INDEX.md) | planned work we decided to do | `TASK-010` |
 | [bug/](bug/INDEX.md) | defects with a reproduction | `BUG-002` |
-| [issue/](issue/INDEX.md) | undiagnosed problems | `ISSUE-003` |
+| [issue/](issue/INDEX.md) | undiagnosed problems | `ISSUE-005` |
 
 ## Open shortlist
 

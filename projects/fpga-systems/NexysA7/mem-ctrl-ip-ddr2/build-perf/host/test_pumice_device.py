@@ -100,13 +100,13 @@ def test_auto_precharge_trp_fields_follow_the_derivation():
     assert (x0["tRP_AP_RD"], x0["tRP_AP_WR"]) == (2, 1)
 
 
-def test_set_jedec_timings_skips_the_ap_fields_on_a_regmap_without_the_register():
-    """The host serves pumice too; its regmap has no TIMINGS_RP_AP, so the group is skipped and the applied dict
-    does not claim the fields were programmed."""
+def test_set_jedec_timings_programs_the_ap_fields_on_pumice():
+    """memory-controllers MC-031: pumice carries TIMINGS_RP_AP too (it tied the self-close to the shared tRP
+    until 2026-11-30, a cycle per read row on col_major), so the group is written and reported, not skipped."""
     bus = pd.build_ddr2_bus(_MockBridge())
     p = bus["pumice"]
     applied = p.set_jedec_timings(dict(tRP=2, tRP_AP_RD=1, tRP_AP_WR=2))
-    assert applied == {"tRP": 2}
+    assert applied == {"tRP": 2, "tRP_AP_RD": 1, "tRP_AP_WR": 2}
 
 
 

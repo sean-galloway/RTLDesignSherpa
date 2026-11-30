@@ -19,7 +19,7 @@ module pumice_top_csr_tb_top
     parameter int DFI_RATE       = 2,
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_BL             = 8,
-    parameter int NUM_ENTRIES    = 8,
+    parameter int NUM_ENTRIES    = 16,   // the RTL default (MC-031)
     parameter int N_SRAM_SLOTS   = 8,
     parameter int CMD_HISTORY_EN = 0,  // -G from DV: arm the history scoreboard
     parameter int HIST_T_RFC_CORE = 0,   // DV: DFI-WIRE checker windows; the

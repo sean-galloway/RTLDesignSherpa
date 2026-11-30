@@ -40,7 +40,7 @@ PERF_ARB_TRACE (per-cycle FR-FCFS arbiter rows to <PERF_DUMP>.arb.txt, _START/_N
 TEST_ACCESS_PREF (SCHED_POLICY.access_pref, FR-FCFS core), TEST_DUAL (default 1, the
 FPGA SKU since 2026-11-27: pumice's TASK-047 row lane built and run, SCHED_POLICY.dual_issue,
 row_phase 1; 0 = built out, the control), TEST_WR_CAM_DEPTH
-(the write pool, macro default 8; memory-controllers MC-015; its own sim_build tag), TEST_SCHED_CORE
+(the pool per direction, macro default 16 since MC-031, 8 before; MC-015; its own sim_build tag), TEST_SCHED_CORE
 (1 = BANK_PICK, 0 = FRFCFS). TEST_FAMILIES may include `mixed` (perf_mixed_family.py:
 bank-paired threads one row apart, reads and writes concurrent; needs TEST_NUM_GEN >= 2).
 Geometry defaults to the BOARD: rate-2 / 32b beat / x16 / BL4
@@ -1061,7 +1061,7 @@ def _run_pumice_perf(request, over=None):
               # "0" case passed, a stale 0 default on ddr2_char_uart_tb_top built
               # the lane out of every "lane on" run from 2026-11-27 to 11-28.
               "DUAL_ISSUE": "1" if os.environ.get("TEST_DUAL", "1") == "1" else "0",
-              # TEST_WR_CAM_DEPTH: the write pool (memory-controllers MC-015); unset = the macro default (8)
+              # TEST_WR_CAM_DEPTH: the pool (memory-controllers MC-015); unset = the macro default (16 since MC-031)
               **({"WR_CAM_DEPTH": os.environ["TEST_WR_CAM_DEPTH"]} if os.environ.get("TEST_WR_CAM_DEPTH") else {}),
               # CHAR_RESEARCH_CFG=1: the research configuration (combiners, snarf, narrow pack, pick modes on); the FPGA SKU is the default
               **({"WR_MERGE_EN": "1", "RD_MERGE_EN": "1", "HAS_SNARF": "1", "NARROW_EN": "1", "RUNTIME_PICK_MODES": "1"}

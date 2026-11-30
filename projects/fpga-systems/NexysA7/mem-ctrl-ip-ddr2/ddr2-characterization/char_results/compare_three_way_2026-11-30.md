@@ -1,16 +1,19 @@
-# LiteDRAM vs granite vs pumice on the Nexys A7: performance and area (2026-11-29)
+# LiteDRAM vs granite vs pumice on the Nexys A7: performance and area (2026-11-30)
 
 The owner asked, on 2026-11-29, for a current performance comparison of
-LiteDRAM, granite and pumice that also compares area. There was none. The only
-three-way record was section 5 of the Phase 3 report (2026-10-22 / 23). It was
-a simulation proxy, and both DDR2 controllers have changed a great deal since.
-
-This page replaces it:
+LiteDRAM, granite and pumice that also compares area. This page is that
+comparison:
 
 - all three controllers measured on the board;
 - at one clock;
 - through one harness and one host program;
 - with controller-only area from the routed checkpoints.
+
+It was first published on 2026-11-29. The owner then asked why granite so
+often outperformed pumice. The answer was two improvements granite had and
+pumice did not, so pumice took both and was measured again on 2026-11-30
+(memory-controllers MC-031, below). The pumice figures on this page are the
+11-30 run; LiteDRAM and granite are unchanged.
 
 ## Summary
 
@@ -22,28 +25,74 @@ This page replaces it:
   |---|---|---|---|
   | LiteDRAM | about 2,260 | about 1,580 | 1x |
   | granite | 7,206 | 5,561 | 3.2x |
-  | pumice | 9,508 | 5,593 | 4.2x |
+  | pumice | 13,467 | 6,848 | 6.0x |
 
   Granite and pumice each use 2 block RAMs (RAMB36).
 - **Streaming is a tie.** On sequential and one-row-at-a-time traffic all
   three move 92-97 % of the 600 MB/s bus peak in each direction.
 - **Where the DDR2 controllers lead:**
   - Traffic that opens a new row on every burst across the banks: granite
-    574 / 574 MB/s (write / read), pumice 513 / 576, LiteDRAM 277 / 280.
-  - Random traffic on four threads: granite 545 / 563, pumice 474 / 529,
+    574 / 574 MB/s (write / read), pumice 576 / 576, LiteDRAM 277 / 280.
+  - Random traffic on four threads: granite 545 / 563, pumice 535 / 555,
     LiteDRAM 286 / 298.
-  - Four threads at once: granite 287 / 287, pumice 147 / 185, LiteDRAM
-    70 / 71.
-- **Granite against pumice.** Granite is the smaller DDR2 controller by
-  2,300 LUT. It is faster on everything multi-threaded, and its reads and
-  writes are balanced. Pumice reads as fast as granite on the window
-  workloads, but writes slower.
+  - Four threads at once, half-burst transfers: granite 287 / 287, pumice
+    212 / 237, LiteDRAM 70 / 71.
+- **Granite against pumice.**
+  - Granite is about half pumice's size: 7,206 LUT against 13,467.
+  - Granite is ahead on the half-burst thread profiles, by 35 % on writes
+    and 21 % on reads at four threads. It is also ahead on concurrent
+    traffic that opens a new row every burst in one bank.
+  - Pumice is ahead on the mixed read / write window (530 / 280 against
+    201 / 201), and with one writer and one or two readers on the
+    banks-in-turn walk.
+  - Everywhere else the two are within a few percent.
 - **Per LUT, LiteDRAM wins every single-stream workload** (Figure 2). It
-  loses per LUT only at four threads.
+  loses per LUT only at four threads, and there only to granite.
 - **At 100 MHz** (granite and LiteDRAM only) the picture is the same.
-- **One defect found and fixed on the way:** memory-controllers BUG-006. A
-  hang of pumice's row lane through a refresh at four threads, described
-  below.
+
+## Why pumice moved: memory-controllers MC-031
+
+Granite had two measured improvements that pumice did not.
+
+1. **A 16-entry request pool per direction** (MC-015; granite's default since
+   2026-11-16). Pumice had 8. With 8, a write slot turns around in nine
+   cycles, so writes top out at 8/9 of reads on bank-parallel traffic, and four
+   threads cannot keep their rows open.
+2. **Its own precharge time after an auto-precharge** (`TIMINGS_RP_AP`,
+   MC-020). Pumice reused the shared tRP.
+
+Pumice was at 8 for a reason: its FR-FCFS scheduler compares the whole pool
+in one cycle, and at 16 entries the first 75 MHz build missed timing by
+1.49 ns. The scheduler was restructured:
+
+- the pre-pick's close-on-drain hint was removed (the fire stage makes the
+  same decision on live state);
+- the winner's fields are taken straight off the one-hot select instead of
+  through an encoded slot and a mux.
+
+The 16-entry build then met timing at +0.092 ns with the 0.2 ns uncertainty
+budgeted. On the board, against the 8-entry pumice of 11-29:
+
+| workload | 8 entries | 16 entries |
+|------------------------------------------|-------------|-------------|
+| new row every burst, banks in turn, 8-beat | 513 / 576 | 576 / 576 |
+| 4 threads, half-burst transfers | 147 / 185 | 212 / 237 |
+| reads and writes mixed, 4 threads | 188 / 230 | 530 / 280 |
+| random, 4 threads | 474 / 529 | 535 / 555 |
+| 1 writer + 2 readers, banks in turn | 139 / 278 | 171 / 341 |
+| 1 writer + 1 reader, banks in turn | 266 / 266 | 250 / 250 |
+
+: Pumice at 75 MHz, shipped defaults, 8 against 16 entries: write MB/s / read MB/s
+
+The cost is area: the controller goes from 9,508 to 13,467 LUT, almost all
+of it in the scheduler. One cell lost 6 %, the last row above.
+
+`TIMINGS_RP_AP` is in pumice now, but it does not move pumice's own
+numbers: the FR-FCFS core still spends one cycle more than the floor between
+an auto-precharge and the next row's ACT. The same RTL with granite's
+scheduler reaches the floor, so the cycle is in the FR-FCFS pick pipeline.
+That is why pumice's one-bank new-row reads (353 MB/s) trail granite's (390).
+It is open in MC-031.
 
 ## How to read this comparison
 
@@ -98,7 +147,7 @@ half-burst cells sit near 290 MB/s (LiteDRAM's write: 243).
 | LiteDRAM | 100 MHz | `litedram_char_100mhz_2026-10-31.bit` (hx100) | LiteX, unchanged since | +0.182 ns |
 | granite FPGA SKU | 75 MHz | `ddr2_char_granite_sku75_head_2026-11-29.bit` | HEAD fad5017cd | +0.672 ns, 0 failing |
 | granite FPGA SKU | 100 MHz | `ddr2_char_granite_sku100_bug005_2026-11-29.bit` | 9fd6fe3e7 (RTL equal to HEAD) | +0.261 ns, 0 failing |
-| pumice FPGA SKU | 75 MHz | `ddr2_char_pumice_sku75_bug006_2026-11-29.bit` | HEAD + the BUG-006 fix | +0.170 ns, 0 failing |
+| pumice FPGA SKU | 75 MHz | `ddr2_char_pumice_sku75_mc031_2026-11-30.bit` | the MC-031 commit (16 entries, `TIMINGS_RP_AP`, the FR-FCFS rework) | +0.092 ns, 0 failing |
 
 : The builds measured. Setup slack is the worst setup path's margin after
   routing; positive means timing is met.
@@ -110,9 +159,9 @@ half-burst cells sit near 290 MB/s (LiteDRAM's write: 243).
   - The controller and its bitstreams have not changed since.
   - The scenario set of every profile is identical to today's, checked
     profile by profile.
-- **Granite and pumice** were both run on 2026-11-29, granite at both
-  clocks: eight profiles each, with `windows` run three times. Granite uses
-  `--txn-scale 4000`, as in every granite pass since 11-09.
+- **Granite** was run on 2026-11-29 at both clocks, **pumice** on
+  2026-11-30: eight profiles each, with `windows` run three times. Granite
+  uses `--txn-scale 4000`, as in every granite pass since 11-09.
 - **The tables and charts** come from `compare_three_way.py` and
   `plot_three_way.py`, beside this file. Both read the CSVs in `csv/` through
   the same loader.
@@ -128,19 +177,19 @@ part of the LUT count used as small memories. RAMB36 / RAMB18 are block RAMs.
 | | LiteDRAM | granite 75 MHz | granite 100 MHz | pumice 75 MHz |
 |----------------------|------------------|--------------|--------------|--------------|
 | instance measured | `litedram_core` minus `VexRiscv` and the `a7ddrphy` cells | `granite_top_geared` | `granite_top_geared` | `pumice_top_geared` |
-| LUT | about 2,260 | 7,206 | 7,399 | 9,508 |
-| of which LUTRAM | 235 | 414 | 414 | 544 |
-| FF | about 1,580 | 5,561 | 5,561 | 5,593 |
+| LUT | about 2,260 | 7,206 | 7,399 | 13,467 |
+| of which LUTRAM | 235 | 414 | 414 | 526 |
+| FF | about 1,580 | 5,561 | 5,561 | 6,848 |
 | RAMB36 / RAMB18 | 3 at most / 1 | 2 / 0 | 2 / 0 | 2 / 0 |
 | DSP | 0 | 0 | 0 | 0 |
-| LUT as a multiple of LiteDRAM's | 1.0x | 3.2x | 3.3x | 4.2x |
-| LUT in the controller core / in its CSR block | one flat module | 6,895 / 322 | 7,085 / 324 | 9,137 / 379 |
+| LUT as a multiple of LiteDRAM's | 1.0x | 3.2x | 3.3x | 6.0x |
+| LUT in the controller core / in its CSR block | one flat module | 6,895 / 322 | 7,085 / 324 | 13,042 / 429 |
 
 : Controller-only area: one column per build, one resource per row
 
 ### Figure 1: Controller area at 75 MHz
 
-![Controller area at 75 MHz: whole-controller LUT and FF (left), and granite's and pumice's LUT by block (right)](plots/three_way_2026-11-29/fig1_area.png)
+![Controller area at 75 MHz: whole-controller LUT and FF (left), and granite's and pumice's LUT by block (right)](plots/three_way_2026-11-30/fig1_area.png)
 
 - **LiteDRAM is an upper bound**, measured the same way as on 11-09.
   - `litedram_core` is 4,400 LUT / 3,356 FF. Subtract the `VexRiscv` CPU
@@ -163,52 +212,53 @@ part of the LUT count used as small memories. RAMB36 / RAMB18 are block RAMs.
   - The 100 MHz build is 193 LUT larger, mostly in the bank pick (+103) and
     the store (+48): the tighter clock changes what synthesis builds. The FF
     count is identical.
-- **pumice, 75 MHz:**
-  - Scheduler plane 5,801 LUT. Of that, the FR-FCFS arbiter is 3,851 with its
-    row lane 895 inside it. Then the bank timers 1,238, the page policy 326,
-    the refresh controller 119 and the global timers 170.
-  - Storage plane 1,465: the read CAM 562 and the write CAM 903, which holds
-    one RAMB36.
-  - AXI plane 1,259, of which the return ring is 411, holding the second
+- **pumice, 75 MHz**, with the 8-entry build of 11-29 in brackets:
+  - Scheduler plane 9,152 (5,801) LUT. Of that, the FR-FCFS arbiter is
+    6,705 (3,851) with its row lane 1,246 (895) inside it. Then the bank
+    timers 1,771 (1,238), the page policy 311, the refresh controller 94 and
+    the global timers 174.
+  - Storage plane 2,027 (1,465): the read CAM 952 and the write CAM 1,075,
+    which holds one RAMB36.
+  - AXI plane 1,266, of which the return ring is 414, holding the second
     RAMB36.
-  - DFI plane 482; init plane 139.
-  - The BUG-006 fix cost 2 LUT.
-- **Since the last area record** (11-09, granite SKU 5,869 LUT), granite has
-  grown by 1,337 LUT:
-  - Most of it is the 16-entry write and read pools (MC-015: +913 LUT,
-    +667 FF).
-  - The row lane (MC-014, finished in MC-028) is 342-368 of the rest.
+  - DFI plane 482; init plane 125; CSR block 429 (379; the new
+    `TIMINGS_RP_AP` register is most of the difference).
+- **Granite's two pumice-relevant costs** since the 11-09 area record:
+  the 16-entry pools (MC-015: +913 LUT, +667 FF) and the row lane (MC-014,
+  finished in MC-028), 342-368 LUT. The same 16 entries cost pumice about
+  4,000 LUT, because its scheduler selects across the whole pool where
+  granite's picks among eight per-bank heads.
 
 ### Figure 2: Read bandwidth per 1,000 controller LUT, 75 MHz
 
-![Read bandwidth per 1,000 controller LUT at 75 MHz, on four workloads](plots/three_way_2026-11-29/fig2_read_per_lut_75mhz.png)
+![Read bandwidth per 1,000 controller LUT at 75 MHz, on four workloads](plots/three_way_2026-11-30/fig2_read_per_lut_75mhz.png)
 
 Figure 2 divides a read figure from the performance section by the
 controller's LUT count in thousands: the bandwidth each LUT buys.
 
 - On every single-stream workload LiteDRAM's small controller buys the most
   per LUT.
-- Only at four threads does granite's bandwidth outgrow its area: 40 MB/s
-  per 1,000 LUT, against LiteDRAM's 31.
+- Only at four threads does a DDR2 controller's bandwidth outgrow its area:
+  granite 40 MB/s per 1,000 LUT, against LiteDRAM's 31 and pumice's 18.
 
 ## Performance, 75 MHz
 
 ### Figure 3: Write and read bandwidth on eight workloads, 75 MHz
 
-![Write and read MB/s on eight workloads at 75 MHz, shipped defaults](plots/three_way_2026-11-29/fig3_headline_75mhz.png)
+![Write and read MB/s on eight workloads at 75 MHz, shipped defaults](plots/three_way_2026-11-30/fig3_headline_75mhz.png)
 
 | workload (profile / scenario) | LiteDRAM | granite | pumice |
 |------------------------------------|-------------|-------------|-------------|
-| sequential, 8-beat bursts (`every` / `incremental_bl8`) | 554 / 564 (48) | 580 / 580 (51) | 574 / 576 (50) |
-| one row at a time, 8-beat (`every` / `row_major_bl8`) | 569 / 580 (48) | 580 / 583 (51) | 576 / 576 (50) |
-| new row every burst, one bank, 8-beat (`every` / `col_major_bl8`) | 304 / 386 (53) | 333 / 390 (96) | 328 / 353 (54) |
-| new row every burst, banks in turn, 4-beat (`every` / `col_major_interleaved_bl4`) | 180 / 184 (52) | 572 / 569 (51) | 513 / 576 (48) |
-| new row every burst, banks in turn, 8-beat (`every` / `col_major_interleaved_bl8`) | 277 / 280 (86) | 574 / 574 (55) | 513 / 576 (50) |
-| random, 4 threads (`windows` / `random_bl8`) | 286 / 298 (64) | 545 / 563 (95) | 474 / 529 (50) |
-| two rows of one bank in turn, 4 threads (`windows` / `row_thrash_bl8`) | 271 / 278 (92) | 574 / 574 (54) | 513 / 576 (50) |
-| reads and writes mixed, 4 threads (`windows` / `mixed_bl8`), all three runs | 119 / 119 | 201 / 201 | 188 / 230 |
-| 4 threads, half-burst transfers (`half_threads` / `half_pair_thr4`) | 70 / 71 (25) | 287 / 287 (50) | 147 / 185 (50) |
-| 1 writer + 1 reader at once, sequential (`concurrent` / `incremental_bl8`) | 124 / 124 | 276 / 276 | 285 / 285 |
+| sequential, 8-beat bursts (`every` / `incremental_bl8`) | 554 / 564 (48) | 580 / 580 (51) | 576 / 576 (51) |
+| one row at a time, 8-beat (`every` / `row_major_bl8`) | 569 / 580 (48) | 580 / 583 (51) | 576 / 576 (51) |
+| new row every burst, one bank, 8-beat (`every` / `col_major_bl8`) | 304 / 386 (53) | 333 / 390 (96) | 328 / 353 (96) |
+| new row every burst, banks in turn, 4-beat (`every` / `col_major_interleaved_bl4`) | 180 / 184 (52) | 572 / 569 (51) | 576 / 576 (50) |
+| new row every burst, banks in turn, 8-beat (`every` / `col_major_interleaved_bl8`) | 277 / 280 (86) | 574 / 574 (55) | 576 / 576 (51) |
+| random, 4 threads (`windows` / `random_bl8`) | 286 / 298 (64) | 545 / 563 (95) | 535 / 555 (62) |
+| two rows of one bank in turn, 4 threads (`windows` / `row_thrash_bl8`) | 271 / 278 (92) | 574 / 574 (54) | 576 / 576 (51) |
+| reads and writes mixed, 4 threads (`windows` / `mixed_bl8`), all three runs | 119 / 119 | 201 / 201 | 530 / 280 |
+| 4 threads, half-burst transfers (`half_threads` / `half_pair_thr4`) | 70 / 71 (25) | 287 / 287 (50) | 212 / 237 (79) |
+| 1 writer + 1 reader at once, sequential (`concurrent` / `incremental_bl8`) | 124 / 124 | 276 / 276 | 286 / 286 |
 | 1 writer + 1 reader at once, new row every burst (`concurrent` / `col_major_bl8`) | 124 / 124 | 176 / 176 | 124 / 124 |
 | 1 writer + 2 readers at once, one row at a time (`multigen` / `row_major_bl8`) | 106 / 211 | 187 / 375 | 192 / 384 |
 
@@ -218,18 +268,18 @@ controller's LUT count in thousands: the bandwidth each LUT buys.
 
 ### Figure 4: Granite and pumice as a multiple of LiteDRAM, per profile, 75 MHz
 
-![Granite's and pumice's write and read as a multiple of LiteDRAM, per profile, 75 MHz](plots/three_way_2026-11-29/fig4_profiles_75mhz.png)
+![Granite's and pumice's write and read as a multiple of LiteDRAM, per profile, 75 MHz](plots/three_way_2026-11-30/fig4_profiles_75mhz.png)
 
 | profile | scenarios | granite write | granite read | pumice write | pumice read |
 |------------------|-----------|-------------|-------------|-------------|-------------|
-| every | 17 | 1.24x | 1.20x | 1.20x | 1.17x |
-| windows | 3 | 1.90x | 1.87x | 1.70x | 1.92x |
-| half_threads | 16 | 3.52x | 3.40x | 2.01x | 2.33x |
+| every | 17 | 1.24x | 1.20x | 1.23x | 1.17x |
+| windows | 3 | 1.90x | 1.87x | 2.61x | 2.09x |
+| half_threads | 16 | 3.52x | 3.40x | 2.71x | 2.87x |
 | half_burst | 4 | 1.09x | 1.01x | 1.09x | 1.00x |
-| half_burst8 | 4 | 3.59x | 3.88x | 2.12x | 2.62x |
+| half_burst8 | 4 | 3.59x | 3.88x | 3.01x | 3.36x |
 | half_gap | 8 | 1.02x | 1.00x | 1.02x | 1.00x |
-| concurrent | 4 | 1.80x | 1.80x | 1.78x | 1.78x |
-| multigen | 4 | 1.57x | 1.57x | 1.43x | 1.43x |
+| concurrent | 4 | 1.80x | 1.80x | 1.76x | 1.76x |
+| multigen | 4 | 1.57x | 1.57x | 1.58x | 1.58x |
 
 : Each profile summarised as one multiple of LiteDRAM per direction, 75 MHz.
   For every scenario of the profile, granite's (or pumice's) MB/s is divided
@@ -240,7 +290,7 @@ controller's LUT count in thousands: the bandwidth each LUT buys.
 
 ### Figure 5: The thread sweep, 75 MHz
 
-![The thread sweep: half_pair write and read MB/s on 1 to 8 threads, 75 MHz](plots/three_way_2026-11-29/fig5_threads_75mhz.png)
+![The thread sweep: half_pair write and read MB/s on 1 to 8 threads, 75 MHz](plots/three_way_2026-11-30/fig5_threads_75mhz.png)
 
 How to read it:
 
@@ -250,26 +300,25 @@ How to read it:
 - **Bank-interleaved and random traffic is where the DDR2 controllers earn
   their area.**
   - With 4- and 8-beat bursts, LiteDRAM serves the banks-in-turn walk at
-    31-47 % of peak. Granite serves it at 95-96 % both ways; pumice reads at
-    96 % and writes at 86 %.
-  - On the random window, granite reads 1.9x LiteDRAM and pumice 1.8x.
+    31-47 % of peak. Granite serves it at 95-96 % both ways and pumice at
+    96 %.
+  - On the random window, granite reads 1.9x LiteDRAM and pumice 1.9x.
 - **Threads (Figure 5).** With one thread, granite and pumice reach the
   half-burst ceiling of about 290 MB/s; LiteDRAM writes 243 and reads 286.
   From two threads on:
   - LiteDRAM's in-order per-bank machines fall to 71 MB/s.
   - Granite holds 287 in both directions.
-  - Pumice holds 185 read and 147 write. Its FR-FCFS core sees eight entries
-    per direction, and that is not enough to keep four streams' rows open
-    the way granite's per-bank queues do.
-- **Pumice writes slower than it reads** on the window and thread profiles:
-  2.01x vs 2.33x of LiteDRAM on `half_threads`, and 1.70x vs 1.92x on
-  `windows`. Granite's two directions stay within a few percent of each
-  other.
-- **Pumice's weak cell is concurrent col-major:** 124 MB/s, the same as
-  LiteDRAM. Granite holds 176.
-- **The mixed window** is the one cell that has varied between runs before
-  (memory-controllers ISSUE-005: which direction holds the first batch
-  decides it). At 75 MHz all three runs landed the same on both controllers.
+  - Pumice holds 237 read and 212 write (185 / 147 with 8 entries). Granite's
+    per-bank queues keep four streams' rows open better than pumice's
+    FR-FCFS window does.
+- **The mixed window is now pumice's best cell against granite:** 530 / 280
+  against 201 / 201. Pumice's 16-entry window holds enough of both
+  directions to run long write batches without starving the readers. All
+  three runs landed the same on both controllers.
+- **Pumice's weak cells are the one-bank new-row walks:** concurrent
+  col-major at 124 MB/s, the same as LiteDRAM (granite 176), and the
+  single-stream col-major read at 353 (granite 390). Both are the extra cycle
+  per row in the FR-FCFS pick, above.
 
 ## Performance, 100 MHz (granite and LiteDRAM)
 
@@ -288,7 +337,7 @@ The bus peak is 800 MB/s each way.
 
 ### Figure 6: Granite as a multiple of LiteDRAM, per profile, 100 MHz
 
-![Granite's write and read as a multiple of LiteDRAM, per profile, 100 MHz](plots/three_way_2026-11-29/fig6_profiles_100mhz.png)
+![Granite's write and read as a multiple of LiteDRAM, per profile, 100 MHz](plots/three_way_2026-11-30/fig6_profiles_100mhz.png)
 
 | profile | scenarios | granite write | granite read |
 |----------------------|--------------|------------------|------------------|
@@ -310,20 +359,9 @@ ISSUE-005: which direction holds the first batch decides the cell, and it is
 recorded there. The windows row of the summary uses the first run, like every
 summary in this page.
 
-## What changed against the earlier records
-
-- **pumice `half_threads` at four or more threads:** reads unchanged
-  (185 MB/s), writes 147 against 154 on 2026-11-27 (TASK-047, before MC-028),
-  -4.5 %. The perf proxy with the BUG-006 fix gives the same 148. The board
-  cannot split this between MC-028 and the fix: MC-028 without the fix hangs on
-  that cell.
-- **granite:** every gain since the 11-09 comparison -- the row lane
-  (MC-014 / MC-028), the 16-entry pools (MC-015), BUG-004's bank-interleave
-  fix -- is in these numbers.
-
 ## memory-controllers BUG-006, found by this comparison
 
-Pumice built at HEAD stopped for good at `half_threads` / `defaults` /
+Pumice built at HEAD on 11-29 stopped for good at `half_threads` / `defaults` /
 `half_pair_thr4`: both engines never finished, and every later cell failed
 until the next program and init. Bisected on the board (one cell, fresh init):
 the 11-27 bitstream passes, the 11-28 MC-028 and 11-29 HEAD bitstreams hang.
@@ -331,18 +369,21 @@ The mechanism: since MC-028 the row lane fires only beside a main-lane column,
 and pumice's FR-FCFS core kept a lane command held through a pending refresh,
 which issues no columns -- while the held command kept the refresh from ever
 becoming safe. The fix drops the hold on a pending refresh or ZQCS (one term
-in `mc_cmd_arb_frfcfs`'s `w2_core_ok`, as granite's core already did). With it,
-every pumice profile above passed with 0 mismatched. The record:
-`vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/bug/closed/BUG-006.md`.
+in `mc_cmd_arb_frfcfs`'s `w2_core_ok`, as granite's core already did). The
+record: `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/bug/closed/BUG-006.md`.
 
 ## Reproduce
 
 ```bash
 cd ddr2-characterization/char_results
-python3 compare_three_way.py sweep75 2026-10-29 sku75head 2026-11-29 sku75bug006 2026-11-29
+python3 compare_three_way.py sweep75 2026-10-29 sku75head 2026-11-29 sku75mc031 2026-11-30
 python3 compare_three_way.py hx100 2026-10-31 sku100head 2026-11-29 - -
-python3 plot_three_way.py      # the six figures, into plots/three_way_2026-11-29/
+python3 plot_three_way.py      # the six figures, into plots/three_way_2026-11-30/
 ```
+
+The 8-entry pumice run of 11-29 stays in `csv/` as `char_pumice_sku75bug006_*`;
+`compare_three_way.py sweep75 2026-10-29 sku75head 2026-11-29 sku75bug006
+2026-11-29` reproduces the first edition of this page.
 
 Area: `report_utilization -hierarchical -hierarchical_depth 10` on each
 build's routed checkpoint (`fpga/build/vivado_project/ddr2_char.runs/impl_1/
@@ -350,78 +391,78 @@ build's routed checkpoint (`fpga/build/vivado_project/ddr2_char.runs/impl_1/
 from the commit in the builds table to regenerate one). The figures above
 are the record.
 
-PDF: `docs/LiteDRAM_granite_pumice_Comparison_2026-11-29.pdf`, built by
+PDF: `docs/LiteDRAM_granite_pumice_Comparison_2026-11-30.pdf`, built by
 `docs/generate_compare_pdf.sh` (the house pipeline, the guide's fonts and title
 header; its index and style file are in `docs/compare_three_way/`). The CSVs
 are in `csv/` beside this file.
 
 ## Per-profile tables, 75 MHz
 
-How to read these tables. Each row is one scenario (one address pattern) of the profile. The first columns are write / read MB/s with each controller's shipped configuration (granite and pumice `defaults`; LiteDRAM has one configuration). The last columns are granite's and pumice's write / read divided by LiteDRAM's for the same scenario: 2.00 / 1.50 means twice LiteDRAM's write bandwidth and 1.5 times its read bandwidth; below 1.00 means slower than LiteDRAM. The integrity counts in each heading cover every cell of every preset run, not only the defaults shown.
+How to read these tables. Each row is one scenario (one address pattern) of the profile. The first columns are write / read MB/s with each controller's shipped configuration (granite and pumice `defaults`; LiteDRAM has one configuration). The last columns are granite's and pumice's write / read divided by LiteDRAM's for the same scenario: 2.00 / 1.50 means twice LiteDRAM's write bandwidth and 1.5 times its read bandwidth; below 1.00 means slower than LiteDRAM.
 
 ### 75 MHz, every  (17 scenarios; mismatched beats 0; cells not ok 0)
 
 | scenario | LiteDRAM W / R | granite W / R | pumice W / R | granite vs LiteDRAM, W / R | pumice vs LiteDRAM, W / R |
 |----------------------|------------|------------|------------|--------------|--------------|
-| incremental_bl4 | 554 / 564 | 580 / 580 | 574 / 576 | 1.05 / 1.03 | 1.04 / 1.02 |
-| incremental_bl8 | 554 / 564 | 580 / 580 | 574 / 576 | 1.05 / 1.03 | 1.04 / 1.02 |
-| incremental_bl16 | 554 / 564 | 580 / 580 | 574 / 576 | 1.05 / 1.03 | 1.04 / 1.02 |
+| incremental_bl4 | 554 / 564 | 580 / 580 | 576 / 576 | 1.05 / 1.03 | 1.04 / 1.02 |
+| incremental_bl8 | 554 / 564 | 580 / 580 | 576 / 576 | 1.05 / 1.03 | 1.04 / 1.02 |
+| incremental_bl16 | 554 / 564 | 580 / 580 | 576 / 576 | 1.05 / 1.03 | 1.04 / 1.02 |
 | row_major_bl4 | 569 / 579 | 580 / 582 | 576 / 576 | 1.02 / 1.01 | 1.01 / 0.99 |
 | row_major_bl8 | 569 / 580 | 580 / 583 | 576 / 576 | 1.02 / 1.01 | 1.01 / 0.99 |
 | row_major_bl16 | 569 / 580 | 580 / 583 | 576 / 576 | 1.02 / 1.01 | 1.01 / 0.99 |
-| col_major_bl4 | 208 / 290 | 234 / 291 | 234 / 254 | 1.13 / 1.01 | 1.13 / 0.88 |
+| col_major_bl4 | 208 / 290 | 234 / 291 | 230 / 254 | 1.13 / 1.01 | 1.11 / 0.88 |
 | col_major_bl8 | 304 / 386 | 333 / 390 | 328 / 353 | 1.10 / 1.01 | 1.08 / 0.91 |
-| col_major_bl16 | 396 / 464 | 427 / 468 | 419 / 438 | 1.08 / 1.01 | 1.06 / 0.94 |
-| col_major_interleaved_bl4 | 180 / 184 | 572 / 569 | 513 / 576 | 3.17 / 3.09 | 2.85 / 3.13 |
-| col_major_interleaved_bl8 | 277 / 280 | 574 / 574 | 513 / 576 | 2.07 / 2.05 | 1.85 / 2.06 |
-| col_major_interleaved_bl16 | 377 / 380 | 579 / 578 | 542 / 576 | 1.54 / 1.52 | 1.44 / 1.51 |
+| col_major_bl16 | 396 / 464 | 427 / 468 | 418 / 438 | 1.08 / 1.01 | 1.06 / 0.95 |
+| col_major_interleaved_bl4 | 180 / 184 | 572 / 569 | 576 / 576 | 3.17 / 3.09 | 3.20 / 3.13 |
+| col_major_interleaved_bl8 | 277 / 280 | 574 / 574 | 576 / 576 | 2.07 / 2.05 | 2.08 / 2.06 |
+| col_major_interleaved_bl16 | 377 / 380 | 579 / 578 | 576 / 576 | 1.54 / 1.52 | 1.53 / 1.52 |
 | col_major_bl8_multiid | 304 / 386 | 333 / 390 | 328 / 353 | 1.10 / 1.01 | 1.08 / 0.91 |
 | col_major_bl8_gap | 282 / 300 | 282 / 300 | 282 / 300 | 1.00 / 1.00 | 1.00 / 1.00 |
-| incremental_bl8_multiid | 554 / 564 | 580 / 580 | 574 / 576 | 1.05 / 1.03 | 1.04 / 1.02 |
+| incremental_bl8_multiid | 554 / 564 | 580 / 580 | 576 / 576 | 1.05 / 1.03 | 1.04 / 1.02 |
 | row_major_bl8_multiid | 569 / 579 | 580 / 583 | 576 / 576 | 1.02 / 1.01 | 1.01 / 0.99 |
-| col_major_interleaved_bl8_multiid | 277 / 280 | 574 / 574 | 513 / 576 | 2.07 / 2.05 | 1.85 / 2.06 |
+| col_major_interleaved_bl8_multiid | 277 / 280 | 574 / 574 | 576 / 576 | 2.07 / 2.05 | 2.08 / 2.06 |
 
-Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.24x, read 1.20x; pumice write 1.20x, read 1.17x
+Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.24x, read 1.20x; pumice write 1.23x, read 1.17x
 
 ### 75 MHz, windows  (3 scenarios; mismatched beats 0; cells not ok 0)
 
 | scenario | LiteDRAM W / R | granite W / R | pumice W / R | granite vs LiteDRAM, W / R | pumice vs LiteDRAM, W / R |
 |----------------------|------------|------------|------------|--------------|--------------|
-| mixed_bl8 | 119 / 119 | 201 / 201 | 188 / 230 | 1.69 / 1.69 | 1.58 / 1.93 |
-| row_thrash_bl8 | 271 / 278 | 574 / 574 | 513 / 576 | 2.12 / 2.06 | 1.89 / 2.07 |
-| random_bl8 | 286 / 298 | 545 / 563 | 474 / 529 | 1.90 / 1.89 | 1.66 / 1.78 |
+| mixed_bl8 | 119 / 119 | 201 / 201 | 530 / 280 | 1.69 / 1.69 | 4.47 / 2.36 |
+| row_thrash_bl8 | 271 / 278 | 574 / 574 | 576 / 576 | 2.12 / 2.06 | 2.12 / 2.07 |
+| random_bl8 | 286 / 298 | 545 / 563 | 535 / 555 | 1.90 / 1.89 | 1.87 / 1.86 |
 
-Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.90x, read 1.87x; pumice write 1.70x, read 1.92x
+Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.90x, read 1.87x; pumice write 2.61x, read 2.09x
 
 ### 75 MHz, half_threads  (16 scenarios; mismatched beats 0; cells not ok 0)
 
 | scenario | LiteDRAM W / R | granite W / R | pumice W / R | granite vs LiteDRAM, W / R | pumice vs LiteDRAM, W / R |
 |----------------------|------------|------------|------------|--------------|--------------|
-| half_pair_thr1 | 243 / 286 | 290 / 290 | 287 / 287 | 1.19 / 1.01 | 1.18 / 1.01 |
-| half_pair_thr2 | 71 / 72 | 289 / 289 | 171 / 200 | 4.08 / 4.01 | 2.42 / 2.77 |
-| half_pair_thr3 | 70 / 71 | 288 / 288 | 154 / 185 | 4.10 / 4.03 | 2.20 / 2.59 |
-| half_pair_thr4 | 70 / 71 | 287 / 287 | 147 / 185 | 4.12 / 4.04 | 2.12 / 2.60 |
-| half_pair_thr5 | 70 / 71 | 287 / 287 | 148 / 185 | 4.12 / 4.04 | 2.12 / 2.61 |
-| half_pair_thr6 | 70 / 71 | 287 / 287 | 148 / 185 | 4.12 / 4.04 | 2.12 / 2.61 |
-| half_pair_thr7 | 70 / 71 | 287 / 287 | 147 / 185 | 4.12 / 4.04 | 2.11 / 2.61 |
-| half_pair_thr8 | 70 / 71 | 287 / 287 | 147 / 185 | 4.12 / 4.04 | 2.11 / 2.61 |
-| half_oct_thr1 | 243 / 286 | 290 / 290 | 287 / 287 | 1.19 / 1.01 | 1.18 / 1.01 |
-| half_oct_thr2 | 71 / 72 | 289 / 289 | 170 / 199 | 4.08 / 4.01 | 2.40 / 2.76 |
-| half_oct_thr3 | 70 / 71 | 288 / 288 | 155 / 185 | 4.10 / 4.03 | 2.21 / 2.59 |
-| half_oct_thr4 | 70 / 71 | 287 / 287 | 147 / 184 | 4.12 / 4.04 | 2.12 / 2.60 |
-| half_oct_thr5 | 70 / 71 | 287 / 287 | 148 / 185 | 4.12 / 4.04 | 2.12 / 2.61 |
-| half_oct_thr6 | 70 / 71 | 287 / 287 | 148 / 185 | 4.12 / 4.04 | 2.12 / 2.61 |
-| half_oct_thr7 | 70 / 71 | 287 / 287 | 147 / 185 | 4.12 / 4.04 | 2.12 / 2.60 |
-| half_oct_thr8 | 70 / 71 | 287 / 287 | 147 / 185 | 4.12 / 4.04 | 2.11 / 2.61 |
+| half_pair_thr1 | 243 / 286 | 290 / 290 | 288 / 287 | 1.19 / 1.01 | 1.18 / 1.01 |
+| half_pair_thr2 | 71 / 72 | 289 / 289 | 221 / 241 | 4.08 / 4.01 | 3.13 / 3.35 |
+| half_pair_thr3 | 70 / 71 | 288 / 288 | 211 / 234 | 4.10 / 4.03 | 3.00 / 3.27 |
+| half_pair_thr4 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.04 / 3.34 |
+| half_pair_thr5 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.34 |
+| half_pair_thr6 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.34 |
+| half_pair_thr7 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.04 / 3.34 |
+| half_pair_thr8 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.34 |
+| half_oct_thr1 | 243 / 286 | 290 / 290 | 288 / 287 | 1.19 / 1.01 | 1.18 / 1.01 |
+| half_oct_thr2 | 71 / 72 | 289 / 289 | 221 / 240 | 4.08 / 4.01 | 3.13 / 3.33 |
+| half_oct_thr3 | 70 / 71 | 288 / 288 | 211 / 234 | 4.10 / 4.03 | 3.00 / 3.28 |
+| half_oct_thr4 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.34 |
+| half_oct_thr5 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.34 |
+| half_oct_thr6 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.35 |
+| half_oct_thr7 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.34 |
+| half_oct_thr8 | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.34 |
 
-Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 3.52x, read 3.40x; pumice write 2.01x, read 2.33x
+Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 3.52x, read 3.40x; pumice write 2.71x, read 2.87x
 
 ### 75 MHz, half_burst  (4 scenarios; mismatched beats 0; cells not ok 0)
 
 | scenario | LiteDRAM W / R | granite W / R | pumice W / R | granite vs LiteDRAM, W / R | pumice vs LiteDRAM, W / R |
 |----------------------|------------|------------|------------|--------------|--------------|
-| half_pair | 243 / 286 | 290 / 290 | 287 / 287 | 1.19 / 1.02 | 1.18 / 1.01 |
-| half_oct | 243 / 286 | 290 / 290 | 287 / 287 | 1.19 / 1.01 | 1.18 / 1.01 |
+| half_pair | 243 / 286 | 290 / 290 | 287 / 286 | 1.19 / 1.02 | 1.18 / 1.00 |
+| half_oct | 243 / 286 | 290 / 290 | 288 / 287 | 1.19 / 1.01 | 1.18 / 1.01 |
 | half_pair_sweep | 55 / 67 | 55 / 67 | 55 / 67 | 1.00 / 1.00 | 1.00 / 1.00 |
 | half_oct_sweep | 55 / 67 | 55 / 67 | 55 / 67 | 1.00 / 1.00 | 1.00 / 1.00 |
 
@@ -431,19 +472,19 @@ Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.09x, r
 
 | scenario | LiteDRAM W / R | granite W / R | pumice W / R | granite vs LiteDRAM, W / R | pumice vs LiteDRAM, W / R |
 |----------------------|------------|------------|------------|--------------|--------------|
-| half_pair | 70 / 71 | 287 / 287 | 147 / 185 | 4.12 / 4.04 | 2.12 / 2.60 |
-| half_oct | 70 / 71 | 287 / 287 | 147 / 186 | 4.12 / 4.04 | 2.12 / 2.61 |
-| half_pair_sweep | 70 / 71 | 218 / 264 | 148 / 185 | 3.13 / 3.72 | 2.12 / 2.61 |
-| half_oct_sweep | 70 / 71 | 218 / 264 | 147 / 187 | 3.13 / 3.72 | 2.12 / 2.63 |
+| half_pair | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.34 |
+| half_oct | 70 / 71 | 287 / 287 | 212 / 237 | 4.12 / 4.04 | 3.05 / 3.33 |
+| half_pair_sweep | 70 / 71 | 218 / 264 | 207 / 239 | 3.13 / 3.72 | 2.98 / 3.37 |
+| half_oct_sweep | 70 / 71 | 218 / 264 | 207 / 242 | 3.13 / 3.72 | 2.97 / 3.40 |
 
-Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 3.59x, read 3.88x; pumice write 2.12x, read 2.62x
+Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 3.59x, read 3.88x; pumice write 3.01x, read 3.36x
 
 ### 75 MHz, half_gap  (8 scenarios; mismatched beats 0; cells not ok 0)
 
 | scenario | LiteDRAM W / R | granite W / R | pumice W / R | granite vs LiteDRAM, W / R | pumice vs LiteDRAM, W / R |
 |----------------------|------------|------------|------------|--------------|--------------|
 | half_pair_gap0 | 242 / 280 | 283 / 282 | 281 / 278 | 1.17 / 1.01 | 1.16 / 0.99 |
-| half_pair_gap1 | 99 / 148 | 99 / 148 | 99 / 147 | 1.01 / 1.00 | 1.01 / 1.00 |
+| half_pair_gap1 | 99 / 148 | 99 / 148 | 99 / 148 | 1.01 / 1.00 | 1.01 / 1.00 |
 | half_pair_gap2 | 75 / 99 | 75 / 99 | 75 / 99 | 1.00 / 1.00 | 1.00 / 1.00 |
 | half_pair_gap3 | 60 / 75 | 60 / 75 | 60 / 74 | 1.00 / 1.00 | 1.00 / 1.00 |
 | half_pair_gap4 | 50 / 60 | 50 / 60 | 50 / 60 | 1.00 / 1.00 | 1.00 / 1.00 |
@@ -457,23 +498,23 @@ Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.02x, r
 
 | scenario | LiteDRAM W / R | granite W / R | pumice W / R | granite vs LiteDRAM, W / R | pumice vs LiteDRAM, W / R |
 |----------------------|------------|------------|------------|--------------|--------------|
-| incremental_bl8 | 124 / 124 | 276 / 276 | 285 / 285 | 2.23 / 2.23 | 2.31 / 2.31 |
+| incremental_bl8 | 124 / 124 | 276 / 276 | 286 / 286 | 2.23 / 2.23 | 2.31 / 2.31 |
 | row_major_bl8 | 143 / 143 | 278 / 278 | 288 / 288 | 1.95 / 1.95 | 2.01 / 2.01 |
 | col_major_bl8 | 124 / 124 | 176 / 176 | 124 / 124 | 1.42 / 1.42 | 1.00 / 1.00 |
-| col_major_interleaved_bl8 | 123 / 123 | 206 / 206 | 266 / 266 | 1.68 / 1.68 | 2.17 / 2.17 |
+| col_major_interleaved_bl8 | 123 / 123 | 206 / 206 | 250 / 250 | 1.68 / 1.68 | 2.03 / 2.03 |
 
-Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.80x, read 1.80x; pumice write 1.78x, read 1.78x
+Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.80x, read 1.80x; pumice write 1.76x, read 1.76x
 
 ### 75 MHz, multigen  (4 scenarios; mismatched beats 0; cells not ok 0)
 
 | scenario | LiteDRAM W / R | granite W / R | pumice W / R | granite vs LiteDRAM, W / R | pumice vs LiteDRAM, W / R |
 |----------------------|------------|------------|------------|--------------|--------------|
-| incremental_bl8 | 93 / 186 | 140 / 280 | 128 / 256 | 1.50 / 1.50 | 1.37 / 1.37 |
+| incremental_bl8 | 93 / 186 | 140 / 280 | 158 / 316 | 1.50 / 1.50 | 1.69 / 1.69 |
 | row_major_bl8 | 106 / 211 | 187 / 375 | 192 / 384 | 1.78 / 1.78 | 1.82 / 1.82 |
-| col_major_bl8 | 94 / 187 | 121 / 243 | 92 / 185 | 1.29 / 1.29 | 0.99 / 0.99 |
-| col_major_interleaved_bl8 | 82 / 164 | 143 / 286 | 139 / 278 | 1.74 / 1.74 | 1.69 / 1.69 |
+| col_major_bl8 | 94 / 187 | 121 / 243 | 92 / 184 | 1.29 / 1.29 | 0.98 / 0.98 |
+| col_major_interleaved_bl8 | 82 / 164 | 143 / 286 | 171 / 341 | 1.74 / 1.74 | 2.08 / 2.08 |
 
-Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.57x, read 1.57x; pumice write 1.43x, read 1.43x
+Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.57x, read 1.57x; pumice write 1.58x, read 1.58x
 
 ## Per-profile tables, 100 MHz
 

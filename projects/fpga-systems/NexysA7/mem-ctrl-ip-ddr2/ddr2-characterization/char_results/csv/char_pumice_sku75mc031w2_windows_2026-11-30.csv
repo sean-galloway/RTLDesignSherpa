@@ -1,0 +1,10 @@
+config,scenario,family,burst_len,txn_count,gap,id_mode,ok,mismatched,bytes_moved,clk_mhz,wr_cycles,wr_util,wr_bw_mb_s,rd_cycles,rd_util,rd_bw_mb_s,rd_avg_latency_cyc,rd_hist_total,rd_hist_gap,threads,notes,rd_lat_mean,rd_lat_min,rd_lat_max
+defaults,mixed_bl8,mixed,8,8000,0,0,1,0,2048000,75.0,289556,0.0355,530.47,548192,0.0355,280.19,0.00,0,0,4,"mixed: 4 writers + 4 readers from one GO, union 560.4 MB/s over 548192 cycles; layout [(0, 0), (1, 0), (0, 1), (1, 1)]",,,
+defaults,row_thrash_bl8,row_thrash,8,8000,0,0,1,0,2048000,75.0,266511,0.0142,576.34,266500,0.0097,576.36,50.90,32000,0,4,"row_thrash: 4 injector(s), one bank, two rows alternating per burst",52.37,28,74
+defaults,random_bl8,random,8,8000,0,0,1,0,2048000,75.0,286964,0.0142,535.26,276821,0.0097,554.87,62.25,32000,0,4,"random: 4 injector(s), LFSR walk in a 2-row region per injector",62.44,28,103
+open_page,mixed_bl8,mixed,8,8000,0,0,1,0,2048000,75.0,565769,0.0355,271.49,567376,0.0355,270.72,0.00,0,0,4,"mixed: 4 writers + 4 readers from one GO, union 541.4 MB/s over 567376 cycles; layout [(0, 0), (1, 0), (0, 1), (1, 1)]",,,
+open_page,row_thrash_bl8,row_thrash,8,8000,0,0,1,0,2048000,75.0,266489,0.0142,576.38,266503,0.0097,576.35,50.90,32000,0,4,"row_thrash: 4 injector(s), one bank, two rows alternating per burst",52.38,28,75
+open_page,random_bl8,random,8,8000,0,0,1,0,2048000,75.0,295526,0.0142,519.75,283369,0.0097,542.05,54.89,32000,0,4,"random: 4 injector(s), LFSR walk in a 2-row region per injector",61.70,28,123
+close_page,mixed_bl8,mixed,8,8000,0,0,1,0,2048000,75.0,1376635,0.0269,111.58,1443120,0.0269,106.44,0.00,0,0,4,"mixed: 4 writers + 4 readers from one GO, union 212.9 MB/s over 1443120 cycles; layout [(0, 0), (1, 0), (0, 1), (1, 1)]",,,
+close_page,row_thrash_bl8,row_thrash,8,8000,0,0,1,0,2048000,75.0,332840,0.0142,461.48,300036,0.0097,511.94,96.00,32000,0,4,"row_thrash: 4 injector(s), one bank, two rows alternating per burst",67.71,28,92
+close_page,random_bl8,random,8,8000,0,0,1,0,2048000,75.0,417620,0.0142,367.80,388960,0.0097,394.90,98.58,32000,0,4,"random: 4 injector(s), LFSR walk in a 2-row region per injector",86.25,28,186

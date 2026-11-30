@@ -21,7 +21,7 @@ module pumice_top_geared_tb_top
     parameter int DFI_RATE       = 2,
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_BL             = 8,
-    parameter int NUM_ENTRIES    = 8,
+    parameter int NUM_ENTRIES    = 16,   // the RTL default (MC-031)
     parameter int N_SRAM_SLOTS   = 8,
     parameter bit HAS_MON        = 1'b0,  // Ocelus plane (test_pumice_ocelus sets 1)
     parameter int MON_ACLK_MHZ   = 100,

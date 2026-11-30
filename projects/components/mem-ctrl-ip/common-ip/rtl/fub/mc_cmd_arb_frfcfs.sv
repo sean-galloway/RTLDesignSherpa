@@ -82,6 +82,17 @@ module mc_cmd_arb_frfcfs
     // effect on rows with younger same-row demand still in the window, so
     // page-hit streams keep their open-row behavior.
     parameter bit CLOSE_ON_DRAIN = 1'b1,
+    // PREPICK_AP_LAST (memory-controllers MC-031): the pre-pick's close-on-drain
+    // hint (w_rd_ylast / w_wr_ylast: "the selected column is the youngest
+    // same-row demand") folded into rd_col_ap / wr_col_ap. It is evaluated on
+    // the STAGE-1b SELECTION -- argmax, then a mux of the winner's bank and row,
+    // then a compare against every entry -- and at NUM_ENTRIES 16 it is the
+    // arbiter's worst path (17 levels, -1.49 ns at 75 MHz). The fire stage
+    // decides the same close on the live pool (w_ap_last && !w_ap_sibling,
+    // TASK-044), at least as strictly, so with CLOSE_ON_DRAIN the hint adds a
+    // close only when drain_close_ok_i drops in the two cycles between 1b and
+    // the fire. 1 = the hint (the arbiter before); 0 = the fire stage alone.
+    parameter bit PREPICK_AP_LAST = 1'b1,
     parameter int MAINT_EXTRA_WIDTH = 1, // width of maint_extra_i; pumice maps trn_cmd_mrr, andesite maps mpc[5:0]
     // DUAL_ISSUE (pumice TASK-047): a second, ROW-only output lane. While the
     // main lane carries a demand column, a ready demand ACT or PRE to a
@@ -793,6 +804,34 @@ module mc_cmd_arb_frfcfs
     function automatic logic [COL_WIDTH-1:0] f_col (input logic [NUM_ENTRIES*COL_WIDTH-1:0] v, input logic [PTRW-1:0] e);
         return v[e*COL_WIDTH +: COL_WIDTH];
     endfunction
+    // One-hot (AND-OR) forms of the extractors, for the STAGE-1b -> pre-pick
+    // hop (memory-controllers MC-031): the winner's fields straight off the
+    // argmax's one-hot vector instead of encode-to-slot then an N:1 mux by
+    // slot. `oh` is the lowest set bit of the argmax vector (f_lowbit), which
+    // is exactly the entry the slot encode names, so the values are identical.
+    function automatic logic [BKW-1:0]       f_bank_oh(input logic [NUM_ENTRIES*BKW-1:0] v, input logic [NUM_ENTRIES-1:0] oh);
+        logic [BKW-1:0] r; r = '0;
+        for (int i = 0; i < NUM_ENTRIES; i++) r |= v[i*BKW +: BKW] & {BKW{oh[i]}};
+        return r;
+    endfunction
+    function automatic logic [ROW_WIDTH-1:0] f_row_oh (input logic [NUM_ENTRIES*ROW_WIDTH-1:0] v, input logic [NUM_ENTRIES-1:0] oh);
+        logic [ROW_WIDTH-1:0] r; r = '0;
+        for (int i = 0; i < NUM_ENTRIES; i++) r |= v[i*ROW_WIDTH +: ROW_WIDTH] & {ROW_WIDTH{oh[i]}};
+        return r;
+    endfunction
+    function automatic logic [COL_WIDTH-1:0] f_col_oh (input logic [NUM_ENTRIES*COL_WIDTH-1:0] v, input logic [NUM_ENTRIES-1:0] oh);
+        logic [COL_WIDTH-1:0] r; r = '0;
+        for (int i = 0; i < NUM_ENTRIES; i++) r |= v[i*COL_WIDTH +: COL_WIDTH] & {COL_WIDTH{oh[i]}};
+        return r;
+    endfunction
+    function automatic logic [NUM_ENTRIES-1:0] f_lowbit(input logic [NUM_ENTRIES-1:0] x);
+        return x & (~x + NUM_ENTRIES'(1));
+    endfunction
+    function automatic logic [PTRW-1:0] f_enc(input logic [NUM_ENTRIES-1:0] oh);
+        logic [PTRW-1:0] r; r = '0;
+        for (int i = 0; i < NUM_ENTRIES; i++) if (oh[i]) r |= PTRW'(i);
+        return r;
+    endfunction
 
     // ---- CLOSE_ON_DRAIN fire-stage qualifier --------------------------------
     // The pre-pick age-youngest term is only a CANDIDATE auto-precharge. A
@@ -992,12 +1031,12 @@ module mc_cmd_arb_frfcfs
     end
 
     // ---- oldest-in-mask via the age-order matrix ---------------------------
-    function automatic logic [PTRW:0] arg_oldest(
+    // Returns the winner ONE-HOT (the lowest set bit of is_old -- the entry the
+    // slot encode used to name); found = |oh, slot = f_enc(oh) (MC-031).
+    function automatic logic [NUM_ENTRIES-1:0] oh_oldest(
         input logic [NUM_ENTRIES-1:0]              mask,
         input logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  older
     );
-        logic                   found;
-        logic [PTRW-1:0]        slot;
         logic [NUM_ENTRIES-1:0] is_old;
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             automatic logic [NUM_ENTRIES-1:0] orow = older[i*NUM_ENTRIES +: NUM_ENTRIES];
@@ -1006,11 +1045,7 @@ module mc_cmd_arb_frfcfs
                 if ((j != i) && mask[j] && !orow[j]) ge_all = 1'b0;
             is_old[i] = mask[i] && ge_all;
         end
-        found = |is_old;
-        slot  = '0;
-        for (int i = NUM_ENTRIES-1; i >= 0; i--)
-            if (is_old[i]) slot = PTRW'(i);
-        return {found, slot};
+        return f_lowbit(is_old);
     endfunction
 
     // ---- ORDER_MODE overlay -----------------------------------------------
@@ -1135,14 +1170,12 @@ module mc_cmd_arb_frfcfs
     end
 
     // ---- oldest-with-population-policy pick --------------------------------
-    function automatic logic [PTRW:0] arg_sel(
+    function automatic logic [NUM_ENTRIES-1:0] oh_sel(
         input logic [1:0]                          sel,
         input logic [NUM_ENTRIES-1:0]              mask,
         input logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  older,
         input logic [POPW-1:0]                     pops [NUM_ENTRIES]
     );
-        logic                   found;
-        logic [PTRW-1:0]        slot;
         logic [NUM_ENTRIES-1:0] is_best;
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             automatic logic [NUM_ENTRIES-1:0] orow = older[i*NUM_ENTRIES +: NUM_ENTRIES];
@@ -1159,11 +1192,7 @@ module mc_cmd_arb_frfcfs
             end
             is_best[i] = mask[i] && best;
         end
-        found = |is_best;
-        slot  = '0;
-        for (int i = NUM_ENTRIES-1; i >= 0; i--)
-            if (is_best[i]) slot = PTRW'(i);
-        return {found, slot};
+        return f_lowbit(is_best);
     endfunction
 
     // ---- ACCESS_PREF / QoS -------------------------------------------------
@@ -1351,17 +1380,22 @@ module mc_cmd_arb_frfcfs
         end
     end
 
+    // The STAGE-1b winners, one-hot (MC-031): the pre-pick takes the winner's
+    // bank / row / col by AND-OR off these, and the slot by encode.
+    logic [NUM_ENTRIES-1:0] w_oh_rd_col, w_oh_wr_col, w_oh_rd_act, w_oh_wr_act, w_oh_rd_pre, w_oh_wr_pre;
     always_comb begin
-        {w_sel_rd_col_f, w_sel_rd_col_s} =
-            arg_sel(r_col_sel, r_rd_col_q & rd_sch_valid_i & ~w_rd_x_col, r_rd_older, r_rd_pop);
-        {w_sel_wr_col_f, w_sel_wr_col_s} =
-            arg_sel(r_col_sel, r_wr_col_q & wr_sch_valid_i & ~w_wr_x_col, r_wr_older, r_wr_pop);
-        {w_sel_rd_act_f, w_sel_rd_act_s} =
-            arg_sel(r_row_sel, r_rd_act_q & rd_sch_valid_i & ~w_rd_x_act, r_rd_older, r_rd_pop);
-        {w_sel_wr_act_f, w_sel_wr_act_s} =
-            arg_sel(r_row_sel, r_wr_act_q & wr_sch_valid_i & ~w_wr_x_act, r_wr_older, r_wr_pop);
-        {w_sel_rd_pre_f, w_sel_rd_pre_s} = arg_oldest(r_rd_pre_q & rd_sch_valid_i & ~w_rd_x_pre, r_rd_older);
-        {w_sel_wr_pre_f, w_sel_wr_pre_s} = arg_oldest(r_wr_pre_q & wr_sch_valid_i & ~w_wr_x_pre, r_wr_older);
+        w_oh_rd_col = oh_sel(r_col_sel, r_rd_col_q & rd_sch_valid_i & ~w_rd_x_col, r_rd_older, r_rd_pop);
+        w_oh_wr_col = oh_sel(r_col_sel, r_wr_col_q & wr_sch_valid_i & ~w_wr_x_col, r_wr_older, r_wr_pop);
+        w_oh_rd_act = oh_sel(r_row_sel, r_rd_act_q & rd_sch_valid_i & ~w_rd_x_act, r_rd_older, r_rd_pop);
+        w_oh_wr_act = oh_sel(r_row_sel, r_wr_act_q & wr_sch_valid_i & ~w_wr_x_act, r_wr_older, r_wr_pop);
+        w_oh_rd_pre = oh_oldest(r_rd_pre_q & rd_sch_valid_i & ~w_rd_x_pre, r_rd_older);
+        w_oh_wr_pre = oh_oldest(r_wr_pre_q & wr_sch_valid_i & ~w_wr_x_pre, r_wr_older);
+        w_sel_rd_col_f = |w_oh_rd_col; w_sel_rd_col_s = f_enc(w_oh_rd_col);
+        w_sel_wr_col_f = |w_oh_wr_col; w_sel_wr_col_s = f_enc(w_oh_wr_col);
+        w_sel_rd_act_f = |w_oh_rd_act; w_sel_rd_act_s = f_enc(w_oh_rd_act);
+        w_sel_wr_act_f = |w_oh_wr_act; w_sel_wr_act_s = f_enc(w_oh_wr_act);
+        w_sel_rd_pre_f = |w_oh_rd_pre; w_sel_rd_pre_s = f_enc(w_oh_rd_pre);
+        w_sel_wr_pre_f = |w_oh_wr_pre; w_sel_wr_pre_s = f_enc(w_oh_wr_pre);
         if (!w_act_gate_live) begin
             w_sel_rd_act_f = 1'b0;
             w_sel_wr_act_f = 1'b0;
@@ -1445,26 +1479,26 @@ module mc_cmd_arb_frfcfs
         end else if (w_out_ready) begin
             rd_col_f <= w_sel_rd_col_f; rd_col_s <= w_sel_rd_col_s;
             wr_col_f <= w_sel_wr_col_f; wr_col_s <= w_sel_wr_col_s;
-            rd_col_ap <= r_ap_snap[f_bank(rd_sch_bank_i, w_sel_rd_col_s)]
-                       || w_rd_ylast;
-            wr_col_ap <= r_ap_snap[f_bank(wr_sch_bank_i, w_sel_wr_col_s)]
-                       || w_wr_ylast;
+            rd_col_ap <= r_ap_snap[f_bank_oh(rd_sch_bank_i, w_oh_rd_col)]
+                       || (PREPICK_AP_LAST && w_rd_ylast);
+            wr_col_ap <= r_ap_snap[f_bank_oh(wr_sch_bank_i, w_oh_wr_col)]
+                       || (PREPICK_AP_LAST && w_wr_ylast);
             rd_act_f <= w_sel_rd_act_f; rd_act_s <= w_sel_rd_act_s;
             wr_act_f <= w_sel_wr_act_f; wr_act_s <= w_sel_wr_act_s;
             rd_pre_f <= w_sel_rd_pre_f; rd_pre_s <= w_sel_rd_pre_s;
             wr_pre_f <= w_sel_wr_pre_f; wr_pre_s <= w_sel_wr_pre_s;
-            rd_col_bank <= f_bank(rd_sch_bank_i, w_sel_rd_col_s);
-            rd_col_col  <= f_col (rd_sch_col_i,  w_sel_rd_col_s);
-            rd_col_row  <= f_row (rd_sch_row_i,  w_sel_rd_col_s);
-            wr_col_bank <= f_bank(wr_sch_bank_i, w_sel_wr_col_s);
-            wr_col_col  <= f_col (wr_sch_col_i,  w_sel_wr_col_s);
-            wr_col_row  <= f_row (wr_sch_row_i,  w_sel_wr_col_s);
-            rd_act_bank <= f_bank(rd_sch_bank_i, w_sel_rd_act_s);
-            rd_act_row  <= f_row (rd_sch_row_i,  w_sel_rd_act_s);
-            wr_act_bank <= f_bank(wr_sch_bank_i, w_sel_wr_act_s);
-            wr_act_row  <= f_row (wr_sch_row_i,  w_sel_wr_act_s);
-            rd_pre_bank <= f_bank(rd_sch_bank_i, w_sel_rd_pre_s);
-            wr_pre_bank <= f_bank(wr_sch_bank_i, w_sel_wr_pre_s);
+            rd_col_bank <= f_bank_oh(rd_sch_bank_i, w_oh_rd_col);
+            rd_col_col  <= f_col_oh (rd_sch_col_i,  w_oh_rd_col);
+            rd_col_row  <= f_row_oh (rd_sch_row_i,  w_oh_rd_col);
+            wr_col_bank <= f_bank_oh(wr_sch_bank_i, w_oh_wr_col);
+            wr_col_col  <= f_col_oh (wr_sch_col_i,  w_oh_wr_col);
+            wr_col_row  <= f_row_oh (wr_sch_row_i,  w_oh_wr_col);
+            rd_act_bank <= f_bank_oh(rd_sch_bank_i, w_oh_rd_act);
+            rd_act_row  <= f_row_oh (rd_sch_row_i,  w_oh_rd_act);
+            wr_act_bank <= f_bank_oh(wr_sch_bank_i, w_oh_wr_act);
+            wr_act_row  <= f_row_oh (wr_sch_row_i,  w_oh_wr_act);
+            rd_pre_bank <= f_bank_oh(rd_sch_bank_i, w_oh_rd_pre);
+            wr_pre_bank <= f_bank_oh(wr_sch_bank_i, w_oh_wr_pre);
         end
     )
 

@@ -108,8 +108,8 @@ module ddr2_char_macro
     // the CAM backend at N=16 as ~20k LUT more than at N=8 for no bandwidth
     // the Nexys A7 can show, and a default of 16 was the trap for any build
     // that forgot to pass the depth. The harness passes 8 explicitly as well.
-    parameter int WR_CAM_DEPTH     = 8,
-    parameter int RD_CAM_DEPTH     = 8,
+    parameter int WR_CAM_DEPTH     = 16,   // the pool per direction (MC-031)
+    parameter int RD_CAM_DEPTH     = 16,
     // Reads in flight (pumice_rd_return_ring ticket space). The sustained read
     // rate cannot exceed RD_RET_DEPTH / (alloc-to-R-drain latency), so on a
     // board with a long PHY read latency this is a direct bandwidth knob. It

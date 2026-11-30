@@ -19,13 +19,14 @@ records `swept`, because that is the stronger statement: the field is exercised
 at more than its reset. `ships` is for the fields where the reset is the ONLY
 value anything runs, which is precisely the population pumice BUG-003 came from.
 
-WHY THE FILE IS THIS LONG. It is 98 decisions. Before it existed they were
+WHY THE FILE IS THIS LONG. It is 103 decisions. Before it existed they were
 defaults nobody had read, and one of them (policy_mode resetting to the legacy
 build default while the board programmed mode 3) is what BUG-003 was. The
 population churns: 73 at TASK-015, 65 after BUG-020 retired the 27 undriven
 OBS_* registers, +10 writable fields with the 2026-10-07 LPDDR2 calibration
 block, 78 by 2026-11-01 (three added without the count moving), +20 with
-the MON_* Ocelus block that day. DOCUMENTED_FIELD_COUNT below must always
+the MON_* Ocelus block that day; 101 by 2026-11-30 with the count left at 98 (three
+more added without it moving), 103 with TIMINGS_RP_AP that day (MC-031). DOCUMENTED_FIELD_COUNT below must always
 equal len(FIELDS) --
 bin/tests/test_check_csr_reset_parity.py enforces it, because a count pinned
 anywhere else went stale and red for ten days (BUG-023).
@@ -63,7 +64,7 @@ _JEDEC = ("the JEDEC command-stream checker (dv/tbclasses/pumice_cmd_stream_chec
 # asserts len(FIELDS) == this number; the tripwire only works if the count
 # moves in the SAME commit as the fields. BUG-023: the old floor (>= 70) lived
 # in bin/tests, was never re-based at BUG-020, and was red for ten days.
-DOCUMENTED_FIELD_COUNT = 98
+DOCUMENTED_FIELD_COUNT = 103
 
 _MON_TEST = "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/dv/tbclasses/mc_ocelus_tb.py"  # run by dv/tests/top/test_pumice_ocelus.py
 _MON_ORACLE = "packets land in the programmed windows with the expected types and counts; with a source off, none do"
@@ -206,6 +207,8 @@ FIELDS = {
     ),
     "TIMINGS_RTP_RTW.tRTP": dict(ships=0x04, note="board part"),
     "TIMINGS_RTP_RTW.tRTW": dict(ships=0x06, note="derived from MEASURED DQ occupancy (BUG-014), not a formula"),
+    "TIMINGS_RP_AP.tRP_AP_RD": dict(ships=0x0F, note="= tRP's reset, so an unprogrammed field is the shared tRP the self-close reloaded before the register (memory-controllers MC-031); the host programs the derived hop by name (1 at 75 MHz)"),
+    "TIMINGS_RP_AP.tRP_AP_WR": dict(ships=0x0F, note="= tRP's reset, as tRP_AP_RD (MC-031); the host programs 2 at 75 MHz"),
 
     # ---- LPDDR2 calibration / training --------------------------------------
     "CAL_CTRL.zq_en": dict(ships=0x0, note="ZQ periodic calibration disabled by default"),

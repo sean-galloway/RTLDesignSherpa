@@ -117,3 +117,30 @@ RNF moved from 4,647 LUT / 3,480 FF / -0.365 ns to 4,338 / 3,096 / +0.065 ns
 on Artix-7; HNF saved 340 LUT and 384 FF. Its residual miss moved elsewhere
 (response matching into a counter), which is the evidence that the original
 cone was actually removed. Check the new path, not just the intended edit.
+
+## The same after a parallel argmax, at twice the pool (pumice FR-FCFS, 2026-11-30)
+
+The argmax itself was written the parallel way (`is_old[i] = mask[i] &&
+!exists j older`), but its result was then ENCODED to a slot number and the
+winner's bank / row / col read back through an N:1 mux by that slot -- and a
+second test ("is the winner the youngest same-row entry?") compared every
+entry against the muxed fields. Each step waits for the one before: argmax
+-> encode -> mux -> compare -> reduce. At NUM_ENTRIES 8 it met 75 MHz by
++0.17 ns; at 16 the same RTL missed by 1.49 ns, 17 levels, with the select
+cone also growing the scheduler by ~2,900 LUT
+(memory-controllers MC-031).
+
+Fixes, both cycle-identical except where noted:
+- Take the winner's fields off the one-hot vector by AND-OR
+  (`f |= v[i] & {W{oh[i]}}`), and encode the slot in parallel for the
+  consumers that need a number. Isolate the lowest set bit first
+  (`x & (~x + 1)`) so a non-one-hot vector still names the entry the old
+  priority encode named.
+- Do not hang a second N-wide compare off the muxed winner. If a later stage
+  already decides the same thing on live state (here the fire stage's
+  `w_ap_sibling`), drop the early hint; if not, precompute the per-entry
+  answer in parallel and select it with the same one-hot.
+
+After both, 16 entries closed at +0.092 ns under the 0.2 ns budget.
+Selection depth is the pool size's tax: when a pool grows, re-time the
+select before assuming it scales.

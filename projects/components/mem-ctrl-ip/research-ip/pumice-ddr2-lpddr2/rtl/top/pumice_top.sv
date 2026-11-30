@@ -28,7 +28,7 @@ module pumice_top
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,  // physical device word (x16 => 16)
     parameter int DRAM_BL             = 8,
-    parameter int NUM_ENTRIES    = 8,
+    parameter int NUM_ENTRIES    = 16,   // per direction; 16 since 2026-11-30 (memory-controllers MC-031; MC-015 sized it, granite's SKU since 11-16)
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // reads in flight (return ring), power of 2
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
@@ -404,6 +404,8 @@ module pumice_top
         .hash_seed_i        (hwif_out.ADDR_MAP.hash_seed.value),
         .t_rcd_i            (hwif_out.TIMINGS_RC_RCD_RP_RAS.tRCD.value),
         .t_rp_i             (hwif_out.TIMINGS_RC_RCD_RP_RAS.tRP.value),
+        .t_rp_ap_rd_i       (hwif_out.TIMINGS_RP_AP.tRP_AP_RD.value),
+        .t_rp_ap_wr_i       (hwif_out.TIMINGS_RP_AP.tRP_AP_WR.value),
         .t_ras_i            (hwif_out.TIMINGS_RC_RCD_RP_RAS.tRAS.value),
         .t_rc_i             (hwif_out.TIMINGS_RC_RCD_RP_RAS.tRC.value),
         .t_wr_i             (hwif_out.TIMINGS_CL_CWL_WR.tWR.value),

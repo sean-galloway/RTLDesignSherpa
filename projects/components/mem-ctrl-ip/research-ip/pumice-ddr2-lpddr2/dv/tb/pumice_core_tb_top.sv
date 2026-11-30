@@ -28,7 +28,7 @@ module pumice_core_tb_top
     // ratio is what sets AXI beats per DRAM burst -- the quantity a per-
     // sub-command rate limit is measured against. -G from DV.
     parameter int DRAM_DEVICE_WIDTH   = DRAM_BEAT_WIDTH,
-    parameter int NUM_ENTRIES    = 8,
+    parameter int NUM_ENTRIES    = 16,   // the RTL default (MC-031)
     parameter int N_SRAM_SLOTS   = 8,
     parameter int RD_RET_DEPTH   = 32,  // -G from DV: reads in flight (return ring)
     parameter int CMD_HISTORY_EN = 0,  // -G from DV: arm the history scoreboard
@@ -252,6 +252,9 @@ module pumice_core_tb_top
         .zq_busy_o(), .zq_overdue_o(), .zqcs_total_o(),
         .bank_lsb_i(bank_lsb_i), .hash_en_i(hash_en_i), .hash_seed_i(hash_seed_i),
         .t_rcd_i(t_rcd_i), .t_rp_i(t_rp_i), .t_ras_i(t_ras_i), .t_rc_i(t_rc_i),
+        // the self-close's tRP per path follows the shared tRP here, as the
+        // core did before MC-031; the CSR field is exercised through pumice_top
+        .t_rp_ap_rd_i(t_rp_i), .t_rp_ap_wr_i(t_rp_i),
         .t_wr_i(t_wr_i), .t_rtp_i(t_rtp_i), .t_faw_i(t_faw_i), .t_rrd_i(t_rrd_i),
         .t_wtr_i(t_wtr_i), .t_rtw_i(t_rtw_i), .t_ccd_i(t_ccd_i),
         .t_refi_i(t_refi_i), .refi_reload_i(refi_reload_i),

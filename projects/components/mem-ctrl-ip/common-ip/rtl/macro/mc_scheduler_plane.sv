@@ -53,6 +53,7 @@ module mc_scheduler_plane
     parameter bit HAS_ZQ      = 1'b0,
     parameter int MAINT_EXTRA_WIDTH = 1,
     parameter bit CLOSE_ON_DRAIN = 1'b1,
+    parameter bit PREPICK_AP_LAST = 1'b1,  // FR-FCFS: the pre-pick close-on-drain hint (MC-031; 0 = the fire stage's live check alone)
     // DUAL_ISSUE: the pick core's row lane (pumice TASK-047 on the FR-FCFS
     // arbiter; memory-controllers MC-014 on mc_cmd_arb_bank). A demand ACT / PRE
     // rides the command word beside a column (cmd2_*_o); the DFI command path
@@ -944,6 +945,7 @@ module mc_scheduler_plane
         .HAS_ZQ      (HAS_ZQ),
         .MAINT_EXTRA_WIDTH(MAINT_EXTRA_WIDTH),
         .CLOSE_ON_DRAIN(CLOSE_ON_DRAIN),
+        .PREPICK_AP_LAST(PREPICK_AP_LAST),
         .DUAL_ISSUE  (DUAL_ISSUE),
         .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES)
     ) u_arbiter (

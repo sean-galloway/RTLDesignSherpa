@@ -12,92 +12,93 @@ Don't override. Generated from: $root
 
 <p>Configuration and observation registers for the DDR2/LPDDR2 controller</p>
 
-|Offset|       Identifier      |                  Name                  |
-|------|-----------------------|----------------------------------------|
-| 0x000|          CTRL         |            Control Register            |
-| 0x004|         STATUS        |             Status Register            |
-| 0x008|     STATUS_HISTORY    |             Status History             |
-| 0x010| TIMINGS_RC_RCD_RP_RAS |    Timings: tRC / tRCD / tRP / tRAS    |
-| 0x014|    TIMINGS_RFC_REFI   |          Timings: tRFC / tREFI         |
-| 0x018|TIMINGS_RRD_FAW_WTR_CCD|   Timings: tRRD / tFAW / tWTR / tCCD   |
-| 0x01C|   TIMINGS_CL_CWL_WR   |    Timings: CL / CWL / tWR / tRFCpb    |
-| 0x020|          MR0          |             Mode Register 0            |
-| 0x024|          MR1          |             Mode Register 1            |
-| 0x028|          MR2          |             Mode Register 2            |
-| 0x02C|          MR3          |             Mode Register 3            |
-| 0x030|  PASR_BANK_MASK_RANK0 |          PASR Bank Mask Rank 0         |
-| 0x034|  PASR_SEG_MASK_RANK0  |        PASR Segment Mask Rank 0        |
-| 0x038|   TEMP_DERATE_RANK0   |        Temperature Derate Rank 0       |
-| 0x040|      SCHED_TUNING     |            Scheduler Tuning            |
-| 0x048|     REFRESH_TUNING    |             Refresh Tuning             |
-| 0x04C|        ADDR_MAP       |               Address Map              |
-| 0x050|      INIT_TUNING      |               Init Tuning              |
-| 0x054|    TIMINGS_RTP_RTW    |          Timings: tRTP / tRTW          |
-| 0x058|      INIT_TIMING0     |      Init Timing 0: tINIT / tDLLK      |
-| 0x05C|      INIT_TIMING1     | Init Timing 1: tMRD / tRP / tRFC (init)|
-| 0x060|       DFI_PHASE       |       DFI Command Phase Placement      |
-| 0x064|       PHY_TIMING      |  PHY / DFI data timing + memory config |
-| 0x068|      SCHED_POLICY     |            Scheduler Policy            |
-| 0x06C|      SCHED_WR_WM      |       Scheduler Write Watermarks       |
-| 0x070|    PAGE_POLICY_CFG    |           Page Policy Config           |
-| 0x074|    PAGE_TIMEOUT_CFG   |           Page Timeout Config          |
-| 0x080|     OBS_ROW_HIT[0]    |      Per-Bank Row Hit Observation      |
-| 0x084|     OBS_ROW_HIT[1]    |      Per-Bank Row Hit Observation      |
-| 0x088|     OBS_ROW_HIT[2]    |      Per-Bank Row Hit Observation      |
-| 0x08C|     OBS_ROW_HIT[3]    |      Per-Bank Row Hit Observation      |
-| 0x090|     OBS_ROW_HIT[4]    |      Per-Bank Row Hit Observation      |
-| 0x094|     OBS_ROW_HIT[5]    |      Per-Bank Row Hit Observation      |
-| 0x098|     OBS_ROW_HIT[6]    |      Per-Bank Row Hit Observation      |
-| 0x09C|     OBS_ROW_HIT[7]    |      Per-Bank Row Hit Observation      |
-| 0x0A0|        CAL_CTRL       |           Calibration Control          |
-| 0x0A4|    CAL_ZQ_INTERVAL    |               ZQ Interval              |
-| 0x0A8|     CAL_ZQ_TIMING     |           ZQ Post-Grant Hold           |
-| 0x0AC|    CAL_TRAIN_TIMING   |             Training Timing            |
-| 0x0B0|   CAL_MRR32_DATA[0]   |           MRR32 Captured Data          |
-| 0x0B4|   CAL_MRR32_DATA[1]   |           MRR32 Captured Data          |
-| 0x0B8|   CAL_MRR32_DATA[2]   |           MRR32 Captured Data          |
-| 0x0BC|   CAL_MRR32_DATA[3]   |           MRR32 Captured Data          |
-| 0x0E0|   CAL_MRR40_DATA[0]   |           MRR40 Captured Data          |
-| 0x0E4|   CAL_MRR40_DATA[1]   |           MRR40 Captured Data          |
-| 0x0E8|   CAL_MRR40_DATA[2]   |           MRR40 Captured Data          |
-| 0x0EC|   CAL_MRR40_DATA[3]   |           MRR40 Captured Data          |
-| 0x0F0|       CAL_STATUS      |           Calibration Status           |
-| 0x140|        REF_CTRL       |          Refresh Mode Control          |
-| 0x144|     REF_TIMING_PB     |         Per-Bank Refresh Timing        |
-| 0x148|     PAGE_STATS_HIT    |Page Stats: Column Ops (misnamed 'Hits')|
-| 0x14C|    PAGE_STATS_MISS    |           Page Stats: Misses           |
-| 0x150|    PAGE_STATS_EMPTY   |           Page Stats: Empties          |
-| 0x154|    SCHED_STATS_ACT    |         Sched Stats: Activates         |
-| 0x158|    SCHED_STATS_PRE    |         Sched Stats: Precharges        |
-| 0x15C|     REF_STATS_REF     |        Refresh Stats: Refreshes        |
-| 0x160|        STALL_BP       |         Stall: DFI backpressure        |
-| 0x164|     STALL_REFRESH     |             Stall: refresh             |
-| 0x168|    STALL_TURNAROUND   |          Stall: bus turnaround         |
-| 0x16C|       STALL_TCCD      |          Stall: column spacing         |
-| 0x170|     STALL_ACTLIMIT    |       Stall: activate rate limit       |
-| 0x174|    STALL_BANKTIMER    |          Stall: per-bank timer         |
-| 0x178|      STALL_NOREQ      |         Stall: nothing pending         |
-| 0x17C|   REF_STATS_REF_BUSY  |  Refresh Stats: Refreshes with demand  |
-| 0x180|       LP_MR1_OP       |           LPDDR2 MR1 OP Data           |
-| 0x184|       LP_MR2_OP       |           LPDDR2 MR2 OP Data           |
-| 0x188|       LP_MR3_OP       |           LPDDR2 MR3 OP Data           |
-| 0x18C|   STORE_STATS_MERGE   |        Store Stats: Write Merges       |
-| 0x190|  STORE_STATS_RD_MERGE |        Store Stats: Read Merges        |
-| 0x200|        MON_CTRL       |             Ocelus: Control            |
-| 0x204|   MON_LATENCY_THRESH  |        Ocelus: Latency Threshold       |
-| 0x208|       MON_ROUTE       |         Ocelus: Packet Routing         |
-| 0x20C|      MON_CORE_EV      |         Ocelus: Internal Events        |
-| 0x210|     MON_BASE_ADDR     |        Ocelus: Trace Window Base       |
-| 0x214|     MON_LIMIT_ADDR    |       Ocelus: Trace Window Limit       |
-| 0x218|   MON_ERR_BASE_ADDR   |        Ocelus: Error Window Base       |
-| 0x21C|   MON_ERR_LIMIT_ADDR  |       Ocelus: Error Window Limit       |
-| 0x220|     MON_WATERMARK     |        Ocelus: Flush Watermarks        |
-| 0x224|     MON_ERR_STATUS    |          Ocelus: Error Records         |
-| 0x228|      MON_RD_STATS     |       Ocelus: Read Monitor Stats       |
-| 0x22C|      MON_WR_STATS     |       Ocelus: Write Monitor Stats      |
-| 0x230|     MON_CORE_STATS    |      Ocelus: Internal Event Stats      |
-| 0xFF0|           ID          |                Module ID               |
-| 0xFF4|         BUILD         |               Build Hash               |
+|Offset|       Identifier      |                    Name                   |
+|------|-----------------------|-------------------------------------------|
+| 0x000|          CTRL         |              Control Register             |
+| 0x004|         STATUS        |              Status Register              |
+| 0x008|     STATUS_HISTORY    |               Status History              |
+| 0x010| TIMINGS_RC_RCD_RP_RAS |      Timings: tRC / tRCD / tRP / tRAS     |
+| 0x014|    TIMINGS_RFC_REFI   |           Timings: tRFC / tREFI           |
+| 0x018|TIMINGS_RRD_FAW_WTR_CCD|     Timings: tRRD / tFAW / tWTR / tCCD    |
+| 0x01C|   TIMINGS_CL_CWL_WR   |      Timings: CL / CWL / tWR / tRFCpb     |
+| 0x020|          MR0          |              Mode Register 0              |
+| 0x024|          MR1          |              Mode Register 1              |
+| 0x028|          MR2          |              Mode Register 2              |
+| 0x02C|          MR3          |              Mode Register 3              |
+| 0x030|  PASR_BANK_MASK_RANK0 |           PASR Bank Mask Rank 0           |
+| 0x034|  PASR_SEG_MASK_RANK0  |          PASR Segment Mask Rank 0         |
+| 0x038|   TEMP_DERATE_RANK0   |         Temperature Derate Rank 0         |
+| 0x040|      SCHED_TUNING     |              Scheduler Tuning             |
+| 0x048|     REFRESH_TUNING    |               Refresh Tuning              |
+| 0x04C|        ADDR_MAP       |                Address Map                |
+| 0x050|      INIT_TUNING      |                Init Tuning                |
+| 0x054|    TIMINGS_RTP_RTW    |            Timings: tRTP / tRTW           |
+| 0x058|      INIT_TIMING0     |        Init Timing 0: tINIT / tDLLK       |
+| 0x05C|      INIT_TIMING1     |  Init Timing 1: tMRD / tRP / tRFC (init)  |
+| 0x060|       DFI_PHASE       |        DFI Command Phase Placement        |
+| 0x064|       PHY_TIMING      |   PHY / DFI data timing + memory config   |
+| 0x068|      SCHED_POLICY     |              Scheduler Policy             |
+| 0x06C|      SCHED_WR_WM      |         Scheduler Write Watermarks        |
+| 0x070|    PAGE_POLICY_CFG    |             Page Policy Config            |
+| 0x074|    PAGE_TIMEOUT_CFG   |            Page Timeout Config            |
+| 0x078|     TIMINGS_RP_AP     |Timings: auto-precharge tRP per column path|
+| 0x080|     OBS_ROW_HIT[0]    |        Per-Bank Row Hit Observation       |
+| 0x084|     OBS_ROW_HIT[1]    |        Per-Bank Row Hit Observation       |
+| 0x088|     OBS_ROW_HIT[2]    |        Per-Bank Row Hit Observation       |
+| 0x08C|     OBS_ROW_HIT[3]    |        Per-Bank Row Hit Observation       |
+| 0x090|     OBS_ROW_HIT[4]    |        Per-Bank Row Hit Observation       |
+| 0x094|     OBS_ROW_HIT[5]    |        Per-Bank Row Hit Observation       |
+| 0x098|     OBS_ROW_HIT[6]    |        Per-Bank Row Hit Observation       |
+| 0x09C|     OBS_ROW_HIT[7]    |        Per-Bank Row Hit Observation       |
+| 0x0A0|        CAL_CTRL       |            Calibration Control            |
+| 0x0A4|    CAL_ZQ_INTERVAL    |                ZQ Interval                |
+| 0x0A8|     CAL_ZQ_TIMING     |             ZQ Post-Grant Hold            |
+| 0x0AC|    CAL_TRAIN_TIMING   |              Training Timing              |
+| 0x0B0|   CAL_MRR32_DATA[0]   |            MRR32 Captured Data            |
+| 0x0B4|   CAL_MRR32_DATA[1]   |            MRR32 Captured Data            |
+| 0x0B8|   CAL_MRR32_DATA[2]   |            MRR32 Captured Data            |
+| 0x0BC|   CAL_MRR32_DATA[3]   |            MRR32 Captured Data            |
+| 0x0E0|   CAL_MRR40_DATA[0]   |            MRR40 Captured Data            |
+| 0x0E4|   CAL_MRR40_DATA[1]   |            MRR40 Captured Data            |
+| 0x0E8|   CAL_MRR40_DATA[2]   |            MRR40 Captured Data            |
+| 0x0EC|   CAL_MRR40_DATA[3]   |            MRR40 Captured Data            |
+| 0x0F0|       CAL_STATUS      |             Calibration Status            |
+| 0x140|        REF_CTRL       |            Refresh Mode Control           |
+| 0x144|     REF_TIMING_PB     |          Per-Bank Refresh Timing          |
+| 0x148|     PAGE_STATS_HIT    |  Page Stats: Column Ops (misnamed 'Hits') |
+| 0x14C|    PAGE_STATS_MISS    |             Page Stats: Misses            |
+| 0x150|    PAGE_STATS_EMPTY   |            Page Stats: Empties            |
+| 0x154|    SCHED_STATS_ACT    |           Sched Stats: Activates          |
+| 0x158|    SCHED_STATS_PRE    |          Sched Stats: Precharges          |
+| 0x15C|     REF_STATS_REF     |          Refresh Stats: Refreshes         |
+| 0x160|        STALL_BP       |          Stall: DFI backpressure          |
+| 0x164|     STALL_REFRESH     |               Stall: refresh              |
+| 0x168|    STALL_TURNAROUND   |           Stall: bus turnaround           |
+| 0x16C|       STALL_TCCD      |           Stall: column spacing           |
+| 0x170|     STALL_ACTLIMIT    |         Stall: activate rate limit        |
+| 0x174|    STALL_BANKTIMER    |           Stall: per-bank timer           |
+| 0x178|      STALL_NOREQ      |           Stall: nothing pending          |
+| 0x17C|   REF_STATS_REF_BUSY  |    Refresh Stats: Refreshes with demand   |
+| 0x180|       LP_MR1_OP       |             LPDDR2 MR1 OP Data            |
+| 0x184|       LP_MR2_OP       |             LPDDR2 MR2 OP Data            |
+| 0x188|       LP_MR3_OP       |             LPDDR2 MR3 OP Data            |
+| 0x18C|   STORE_STATS_MERGE   |         Store Stats: Write Merges         |
+| 0x190|  STORE_STATS_RD_MERGE |          Store Stats: Read Merges         |
+| 0x200|        MON_CTRL       |              Ocelus: Control              |
+| 0x204|   MON_LATENCY_THRESH  |         Ocelus: Latency Threshold         |
+| 0x208|       MON_ROUTE       |           Ocelus: Packet Routing          |
+| 0x20C|      MON_CORE_EV      |          Ocelus: Internal Events          |
+| 0x210|     MON_BASE_ADDR     |         Ocelus: Trace Window Base         |
+| 0x214|     MON_LIMIT_ADDR    |         Ocelus: Trace Window Limit        |
+| 0x218|   MON_ERR_BASE_ADDR   |         Ocelus: Error Window Base         |
+| 0x21C|   MON_ERR_LIMIT_ADDR  |         Ocelus: Error Window Limit        |
+| 0x220|     MON_WATERMARK     |          Ocelus: Flush Watermarks         |
+| 0x224|     MON_ERR_STATUS    |           Ocelus: Error Records           |
+| 0x228|      MON_RD_STATS     |         Ocelus: Read Monitor Stats        |
+| 0x22C|      MON_WR_STATS     |        Ocelus: Write Monitor Stats        |
+| 0x230|     MON_CORE_STATS    |        Ocelus: Internal Event Stats       |
+| 0xFF0|           ID          |                 Module ID                 |
+| 0xFF4|         BUILD         |                 Build Hash                |
 
 ### CTRL register
 
@@ -1012,6 +1013,43 @@ further amortisation while costing read forward progress.</p>
 #### RSVD_31_24 field
 
 <p>Reserved (was tr_step, the adapt_time TR adjustment step). RETIRED 2026-09-27 with mode 4.</p>
+
+### TIMINGS_RP_AP register
+
+- Absolute Address: 0x78
+- Base Offset: 0x78
+- Size: 0x4
+
+<p>The tRP the bank timer's auto-precharge self-close reloads, in
+MC cycles, per column path (granite's TIMINGS_RP_AP,
+memory-controllers MC-020 decision 2; on pumice since MC-031,
+2026-11-30). The self-close fires the cycle its later counter
+reaches zero -- tRAS from the ACT, or the column's recovery
+(tRTP / tWR) -- and the DRAM starts its internal precharge at
+the CK that recovery ends, so the distance from the fire to
+the next ACT is not the explicit PRE's tRP. The host derives
+each field as the exact hop to an ACT on the row phase
+(pumice_device.ddr2_timings_mc_cycles). Enforced as exactly N
+from the fire. Reset = tRP's reset, so an unprogrammed
+register is the shared tRP of the RTL before the field.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 | tRP_AP_RD|  rw  | 0xF |  — |
+| 15:8| tRP_AP_WR|  rw  | 0xF |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
+
+#### tRP_AP_RD field
+
+<p>tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
+
+#### tRP_AP_WR field
+
+<p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
+
+#### RSVD field
+
+<p>Reserved</p>
 
 ## OBS_ROW_HIT register file
 

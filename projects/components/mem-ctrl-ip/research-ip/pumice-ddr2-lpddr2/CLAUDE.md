@@ -136,6 +136,15 @@ lasted one day; every harness / tb / proxy default followed the flip.
   (40 s; cycles per row, explicit PREs, per-cycle arbiter trace with the
   fire-stage siblings). Design note: `vault/handbook/design/dependent-hops-forward-the-pick.md`.
 
+**Pool size is bounded by the FR-FCFS select** (memory-controllers MC-031,
+2026-11-30). `NUM_ENTRIES` is 16 per direction (8 until 11-30). The FR-FCFS
+core selects across the whole 2N pool in one cycle, so its depth and area
+grow with the pool: the first 16-entry build missed 75 MHz by 1.49 ns. It
+closes (+0.092 ns) with `PREPICK_AP_LAST = 0` (pumice's default: the
+fire stage decides close-on-drain alone) and the one-hot field select in
+STAGE 1b. The FR-FCFS arbiter is 6,705 LUT at 16 against 3,851 at 8. Before
+growing the pool again, re-time the select.
+
 One plane-level trap both cores share: a signal that must mean "the command
 being granted" (the REFpb rotor mirror's `grant_was_pb_i`) has to come from
 the core's output in the grant cycle, not from the command FIFO head

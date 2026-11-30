@@ -57,6 +57,9 @@ module formal_cmd_arb_frfcfs #(
     // every task, so any regression re-opens the bug on prove/cover/issue019
     // alike. Kept as a parameter only so the pre-fix RTL can still be run
     // bare (chparam -set ISSUE019 0) for a mutation-style check.
+    // PAL: the DUT's PREPICK_AP_LAST (memory-controllers MC-031). 1 = the
+    // arbiter's default; the prove_pal0 task proves pumice's build (0).
+    parameter int PAL      = 1,
     parameter int ISSUE019 = 0,
     // DUAL: build the arbiter's TASK-047 row lane, its runtime enable free.
     // The rank-global windows are then checked over BOTH lanes' ACTs, plus the
@@ -154,7 +157,8 @@ module formal_cmd_arb_frfcfs #(
     mc_cmd_arb_frfcfs #(
         .NUM_RANKS(NR), .NUM_BANKS(NB), .ROW_WIDTH(RW), .COL_WIDTH(CW),
         .AXI_ID_WIDTH(IW), .NUM_ENTRIES(NE), .AGE_WIDTH(AGEW),
-        .DUAL_ISSUE(DUAL != 0)
+        .DUAL_ISSUE(DUAL != 0),
+        .PREPICK_AP_LAST(PAL != 0)
     ) u_arb (
         .aclk(aclk), .aresetn(aresetn),
         .page_policy_i(page_policy_i), .dual_issue_en_i(dual_issue_en_i),

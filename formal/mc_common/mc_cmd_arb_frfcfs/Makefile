@@ -21,16 +21,19 @@ COMB_STAR := sed -E '/(posedge|negedge)/!s/^([[:space:]]*)always @\(.*\) begin$$
 FLAT_POST       := $(COMB_STAR)
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: dual_cover prove issue019 cover all clean
+.PHONY: dual_cover prove prove_pal0 issue019 cover all clean
 # `issue019` was the held-red reproduction for pumice BUG-021 (the tRRD/tFAW
 # fire-stage gap). The gap is fixed -- w_out_safe re-checks the rank-global
 # windows live at the fire -- and the .sby now arms the ISSUE019 assertions for
 # every task, so `prove` (and the formal/mc_common area dispatch) guards the fix
 # directly. `make issue019` stays as a named entry point to the same armed
 # task.
-all: prove cover
+all: prove prove_pal0 cover
 prove: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby prove
+# MC-031: the same proof with PREPICK_AP_LAST = 0 (pumice's build)
+prove_pal0: cmd_arb_frfcfs_flat.v
+	sby -f cmd_arb_frfcfs.sby prove_pal0
 issue019: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby issue019
 
@@ -45,4 +48,4 @@ dual: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby dual dual_cover
 
 clean:
-	rm -rf *_flat.v cmd_arb_frfcfs_flat.v cmd_arb_frfcfs_prove cmd_arb_frfcfs_issue019 cmd_arb_frfcfs_cover
+	rm -rf *_flat.v cmd_arb_frfcfs_flat.v cmd_arb_frfcfs_prove cmd_arb_frfcfs_prove_pal0 cmd_arb_frfcfs_issue019 cmd_arb_frfcfs_cover

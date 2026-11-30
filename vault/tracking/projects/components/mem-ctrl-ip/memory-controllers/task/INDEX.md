@@ -1,16 +1,20 @@
 # memory-controllers — task lane
 
-**Next ID: MC-031** — never recycle a number.
+**Next ID: MC-033** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 26 | done (kept for history) |
+| [closed/](closed/) | 27 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
 ## Open
+
+- **MC-032** -- pumice's FR-FCFS spends one cycle more than the floor
+  between an auto-precharge read and the next row's ACT (`col_major` read
+  353 vs granite 390). Out of MC-031. [open/MC-032.md](open/MC-032.md).
 
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
@@ -46,6 +50,10 @@
 
 ## Closed
 
+- **MC-031** -- pumice took granite's two measured wins. CLOSED 2026-11-30: the 16-entry pool (the FR-FCFS select
+  restructured to close 75 MHz: `PREPICK_AP_LAST` 0 on pumice, one-hot field select; +0.092 ns) and `TIMINGS_RP_AP`.
+  Board: four threads 147 / 185 -> 212 / 237, the mixed window 188 / 230 -> 530 / 280, controller 9,508 -> 13,467 LUT.
+  [closed/MC-031.md](closed/MC-031.md).
 - **MC-029** -- the row lane in the diagrams and the common MAS. CLOSED 2026-11-29: the scheduler-plane figure shows
   both lanes out of the pick core and the timers, page policy and FIFO word they share; the DFI 2.1 figure shows the
   row-lane formatter and the phase merge; a new lane off / on slot waveform (9 vs 8 slots per row) sits in ch04 8.1;

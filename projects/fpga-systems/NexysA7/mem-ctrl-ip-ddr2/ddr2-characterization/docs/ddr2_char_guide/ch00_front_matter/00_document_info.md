@@ -69,5 +69,6 @@ window; there is no hardware leveling FSM.
 | 0.96 | 2026-10-20 | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |
 | 0.97 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. |
 | 0.98 | 2026-11-29 | Chapter 8 opens with the current board comparison of LiteDRAM, granite and pumice: every profile at 75 MHz (granite and LiteDRAM also at 100), with controller-only LUT / LUTRAM / FF / block RAM. Section 8.4 records pumice BUG-014's root cause and fix. Chapter 1 lists the granite flow. The title page carries the revision. |
+| 0.99 | 2026-11-30 | Chapter 8's comparison carries pumice re-measured with the 16-entry pool and `TIMINGS_RP_AP` (memory-controllers MC-031): four threads 212 / 237 MB/s (was 147 / 185), the mixed window 530 / 280, controller 13,467 LUT. |
 
 : Revision history

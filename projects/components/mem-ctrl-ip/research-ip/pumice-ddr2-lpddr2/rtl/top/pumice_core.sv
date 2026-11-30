@@ -54,7 +54,7 @@ module pumice_core
     // legacy 1:1 behaviour (no column/burst scaling).
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,
     parameter int DRAM_BL             = 8,        // burst length, JEDEC device beats (MR0)
-    parameter int NUM_ENTRIES    = 8,
+    parameter int NUM_ENTRIES    = 16,   // per direction (MC-031)
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // reads in flight (return ring), power of 2
     // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK = the per-bank
@@ -94,6 +94,12 @@ module pumice_core
     parameter int DFI_CMD_FIFO_DEPTH = 32,
     parameter bit FAST_RD_RELEASE = 1'b1, // build the mc_scheduler_plane fast release (commands skip the CMD_DELAY write-data lead while no write is in the line); runtime enable SCHED_POLICY.fast_rd_release (reset ON since 2026-11-07; it was reset OFF 11-04..11-07 as the pumice BUG-033 workaround)
     parameter bit CLOSE_ON_DRAIN = 1'b1, // last same-row column carries auto-precharge.
+    // PREPICK_AP_LAST (memory-controllers MC-031): 0 = the FR-FCFS core decides
+    // close-on-drain at the fire stage alone (w_ap_last && !w_ap_sibling on the
+    // live pool); the pre-pick's age-order hint was the arbiter's worst path at
+    // NUM_ENTRIES 16 (-1.49 ns at 75 MHz) and adds a close only when the page
+    // policy disarms the bank in the two cycles before the fire.
+    parameter bit PREPICK_AP_LAST = 1'b0,
     // DUAL_ISSUE (TASK-047): build the scheduler's row lane -- a demand ACT /
     // PRE in the same DFI word as a column, on DFI_PHASE.row_phase. Runtime
     // enable SCHED_POLICY.dual_issue; the lane runs only on DDR2 with row_phase
@@ -217,6 +223,7 @@ module pumice_core
     input  logic                       hash_en_i,
     input  logic [7:0]                 hash_seed_i,
     input  logic [7:0]                 t_rcd_i, t_rp_i, t_ras_i, t_rc_i, t_wr_i, t_rtp_i,
+    input  logic [7:0]                 t_rp_ap_rd_i, t_rp_ap_wr_i,   // the self-close's tRP per path (TIMINGS_RP_AP, MC-020; pumice since MC-031)
     input  logic [7:0]                 t_faw_i, t_rrd_i, t_wtr_i, t_rtw_i, t_ccd_i,
     input  logic [15:0]                t_refi_i,
     // DV/bring-up knob: pulse to reload the tREFI countdown immediately
@@ -803,6 +810,7 @@ module pumice_core
         .HAS_INIT_SEQUENCER(1'b0),
         .HAS_MODE_REGISTER (1'b0),
         .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
+        .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),
         .SCHED_CORE        (SCHED_CORE),
@@ -833,8 +841,8 @@ module pumice_core
         .stat_ref_busy_o    (stat_ref_busy_o),
         .t_rcd_i            (t_rcd_i),
         .t_rp_i             (t_rp_i),
-        .t_rp_ap_rd_i       (t_rp_i),   // no TIMINGS_RP_AP on pumice: the self-close reloads tRP (MC-020)
-        .t_rp_ap_wr_i       (t_rp_i),
+        .t_rp_ap_rd_i       (t_rp_ap_rd_i),
+        .t_rp_ap_wr_i       (t_rp_ap_wr_i),
         .t_ras_i            (t_ras_i),
         .t_rc_i             (t_rc_i),
         .t_wr_i             (t_wr_i),

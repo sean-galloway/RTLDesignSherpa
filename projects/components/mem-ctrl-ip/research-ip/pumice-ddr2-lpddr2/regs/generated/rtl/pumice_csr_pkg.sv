@@ -727,6 +727,19 @@ package pumice_csr_pkg;
     } pumice_csr__PAGE_TIMEOUT_CFG__out_t;
 
     typedef struct {
+        logic [7:0] value;
+    } pumice_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } pumice_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t;
+
+    typedef struct {
+        pumice_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t tRP_AP_RD;
+        pumice_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t tRP_AP_WR;
+    } pumice_csr__TIMINGS_RP_AP__out_t;
+
+    typedef struct {
         logic value;
     } pumice_csr__CAL_CTRL__zq_en__out_t;
 
@@ -996,6 +1009,7 @@ package pumice_csr_pkg;
         pumice_csr__SCHED_WR_WM__out_t SCHED_WR_WM;
         pumice_csr__PAGE_POLICY_CFG__out_t PAGE_POLICY_CFG;
         pumice_csr__PAGE_TIMEOUT_CFG__out_t PAGE_TIMEOUT_CFG;
+        pumice_csr__TIMINGS_RP_AP__out_t TIMINGS_RP_AP;
         pumice_csr__CAL_CTRL__out_t CAL_CTRL;
         pumice_csr__CAL_ZQ_INTERVAL__out_t CAL_ZQ_INTERVAL;
         pumice_csr__CAL_ZQ_TIMING__out_t CAL_ZQ_TIMING;

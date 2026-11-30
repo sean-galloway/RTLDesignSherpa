@@ -47,8 +47,8 @@ module pumice_top #(
     parameter int DFI_RATE        = 2,
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int BL              = 8,   // DRAM beats per burst
-    parameter int NUM_ENTRIES     = 8,   // CAM depth
-    parameter int N_SRAM_SLOTS    = 8,   // per-CAM burst-data SRAM slots
+    parameter int NUM_ENTRIES     = 16,  // CAM depth per direction (8 until MC-031, 2026-11-30)
+    parameter int N_SRAM_SLOTS    = NUM_ENTRIES,  // per-CAM burst-data SRAM slots
     parameter int CSR_ADDR_W      = 12
 );
 ```

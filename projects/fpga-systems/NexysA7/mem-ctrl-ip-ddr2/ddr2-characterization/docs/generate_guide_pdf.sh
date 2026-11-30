@@ -13,7 +13,7 @@ set -euo pipefail
 # and styles file differ.
 # ------------------------------------------------------------
 
-REV="0.98"
+REV="0.99"
 DOC="ddr2_char_guide"
 ASSETS="${DOC}/assets"
 SPEC_INDEX="${DOC}/${DOC}_index.md"
