@@ -100,8 +100,8 @@ characterization engines, the UART bridge or the debug RAMs.
   its row lane 895 inside it, the bank timers 1,238, the page policy 326, the
   refresh controller 119, the global timers 170; the storage plane 1,465 (the
   read CAM 562, the write CAM 903 with one RAMB36); the AXI plane 1,259 (the
-  return ring 411 with the second RAMB36); the DFI plane 482; the init plane
-  139. The BUG-006 fix cost 2 LUT.
+  return ring 411 with the second RAMB36); the DFI plane 482; and the init
+  plane 139. The BUG-006 fix cost 2 LUT.
 - **Since the last area record (11-09, granite SKU 5,869 LUT):** granite grew
   by 1,337 LUT. The 16-entry write and read pools (MC-015, +913 LUT, +667 FF)
   account for most of it; the row lane (MC-014, finished in MC-028) is
@@ -173,9 +173,16 @@ How to read it:
 
 : Headline cells at 100 MHz, defaults (peak 800 each way)
 
-| profile | every | windows | half_threads | half_burst | half_burst8 | half_gap | concurrent | multigen |
-|---|---|---|---|---|---|---|---|---|
-| granite / LiteDRAM | 1.20x | 2.41x | 3.39x | 1.01x | 3.85x | 1.00x | 1.78x | 1.56x |
+| profile | granite / LiteDRAM |
+|---|---|
+| every | 1.20x |
+| windows | 2.41x |
+| half_threads | 3.39x |
+| half_burst | 1.01x |
+| half_burst8 | 3.85x |
+| half_gap | 1.00x |
+| concurrent | 1.78x |
+| multigen | 1.56x |
 
 : Geometric mean of defaults / LiteDRAM per profile, 100 MHz
 
@@ -222,243 +229,247 @@ build's routed checkpoint (`fpga/build/vivado_project/ddr2_char.runs/impl_1/
 from the commit in the builds table to regenerate one). The figures above
 are the record.
 
+PDF: `compare_three_way_2026-11-29.pdf` beside this file, built through the
+house pipeline from `compare_three_way_index.md` with
+`compare_three_way_styles.yaml` (`bin/md_to_docx.py ... --style
+compare_three_way_styles.yaml --title-page ../docs/ddr2_char_guide/title.md
+--expand-index --skip-index-content --toc --number-sections --pdf --lot
+--narrow-margins`, the guide's fonts).
+
 ## Per-profile tables, 75 MHz
 
-Each cell is max(write, read) MB/s; "best (preset)" is the controller's best
-preset for that scenario.
+G = granite, P = pumice, L = LiteDRAM. def = the controller's shipped defaults; best = its best preset (def, open = open_page, close = close_page, bi = bank_interleave); G / L, P / L = defaults over LiteDRAM. Cells are max(write, read) MB/s.
 
 ### 75 MHz, every  (17 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM | pumice defaults | pumice best (preset) | pumice defaults / LiteDRAM |
-|---|---|---|---|---|---|---|---|
-| incremental_bl4 | 564 | 580 | 582 (open_page) | 1.03x | 576 | 577 (bank_interleave) | 1.02x |
-| incremental_bl8 | 564 | 580 | 582 (open_page) | 1.03x | 576 | 577 (bank_interleave) | 1.02x |
-| incremental_bl16 | 564 | 580 | 582 (open_page) | 1.03x | 576 | 577 (bank_interleave) | 1.02x |
-| row_major_bl4 | 579 | 582 | 582 (defaults) | 1.01x | 576 | 577 (bank_interleave) | 0.99x |
-| row_major_bl8 | 580 | 583 | 583 (defaults) | 1.01x | 576 | 577 (bank_interleave) | 0.99x |
-| row_major_bl16 | 580 | 583 | 583 (defaults) | 1.01x | 576 | 577 (bank_interleave) | 0.99x |
-| col_major_bl4 | 290 | 291 | 394 (bank_interleave) | 1.01x | 254 | 386 (bank_interleave) | 0.88x |
-| col_major_bl8 | 386 | 390 | 437 (bank_interleave) | 1.01x | 353 | 577 (bank_interleave) | 0.91x |
-| col_major_bl16 | 464 | 468 | 468 (defaults) | 1.01x | 438 | 577 (bank_interleave) | 0.94x |
-| col_major_interleaved_bl4 | 184 | 572 | 574 (open_page) | 3.10x | 576 | 576 (defaults) | 3.13x |
-| col_major_interleaved_bl8 | 280 | 574 | 578 (open_page) | 2.05x | 576 | 577 (bank_interleave) | 2.06x |
-| col_major_interleaved_bl16 | 380 | 579 | 580 (open_page) | 1.52x | 576 | 577 (bank_interleave) | 1.51x |
-| col_major_bl8_multiid | 386 | 390 | 448 (bank_interleave) | 1.01x | 353 | 577 (bank_interleave) | 0.91x |
-| col_major_bl8_gap | 300 | 300 | 300 (defaults) | 1.00x | 300 | 300 (defaults) | 1.00x |
-| incremental_bl8_multiid | 564 | 580 | 582 (open_page) | 1.03x | 576 | 577 (bank_interleave) | 1.02x |
-| row_major_bl8_multiid | 579 | 583 | 583 (defaults) | 1.01x | 576 | 577 (bank_interleave) | 0.99x |
-| col_major_interleaved_bl8_multiid | 280 | 574 | 578 (open_page) | 2.05x | 576 | 577 (bank_interleave) | 2.06x |
+| scenario | LiteDRAM | G def | G best | G / L | P def | P best | P / L |
+|--------------------|-----------|-------|-------------|---------|-------|-------------|---------|
+| incremental_bl4 | 564 | 580 | 582 open | 1.03x | 576 | 577 bi | 1.02x |
+| incremental_bl8 | 564 | 580 | 582 open | 1.03x | 576 | 577 bi | 1.02x |
+| incremental_bl16 | 564 | 580 | 582 open | 1.03x | 576 | 577 bi | 1.02x |
+| row_major_bl4 | 579 | 582 | 582 def | 1.01x | 576 | 577 bi | 0.99x |
+| row_major_bl8 | 580 | 583 | 583 def | 1.01x | 576 | 577 bi | 0.99x |
+| row_major_bl16 | 580 | 583 | 583 def | 1.01x | 576 | 577 bi | 0.99x |
+| col_major_bl4 | 290 | 291 | 394 bi | 1.01x | 254 | 386 bi | 0.88x |
+| col_major_bl8 | 386 | 390 | 437 bi | 1.01x | 353 | 577 bi | 0.91x |
+| col_major_bl16 | 464 | 468 | 468 def | 1.01x | 438 | 577 bi | 0.94x |
+| col_major_interleaved_bl4 | 184 | 572 | 574 open | 3.10x | 576 | 576 def | 3.13x |
+| col_major_interleaved_bl8 | 280 | 574 | 578 open | 2.05x | 576 | 577 bi | 2.06x |
+| col_major_interleaved_bl16 | 380 | 579 | 580 open | 1.52x | 576 | 577 bi | 1.51x |
+| col_major_bl8_multiid | 386 | 390 | 448 bi | 1.01x | 353 | 577 bi | 0.91x |
+| col_major_bl8_gap | 300 | 300 | 300 def | 1.00x | 300 | 300 def | 1.00x |
+| incremental_bl8_multiid | 564 | 580 | 582 open | 1.03x | 576 | 577 bi | 1.02x |
+| row_major_bl8_multiid | 579 | 583 | 583 def | 1.01x | 576 | 577 bi | 0.99x |
+| col_major_interleaved_bl8_multiid | 280 | 574 | 578 open | 2.05x | 576 | 577 bi | 2.06x |
 
 geometric mean, defaults / LiteDRAM: granite 1.20x, pumice 1.17x
 
 ### 75 MHz, windows  (3 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM | pumice defaults | pumice best (preset) | pumice defaults / LiteDRAM |
-|---|---|---|---|---|---|---|---|
-| mixed_bl8 | 119 | 201 | 201 (defaults) | 1.69x | 230 | 481 (open_page) | 1.93x |
-| row_thrash_bl8 | 278 | 574 | 578 (open_page) | 2.06x | 576 | 576 (defaults) | 2.07x |
-| random_bl8 | 298 | 563 | 568 (open_page) | 1.89x | 529 | 529 (defaults) | 1.78x |
+| scenario | LiteDRAM | G def | G best | G / L | P def | P best | P / L |
+|--------------------|-----------|-------|-------------|---------|-------|-------------|---------|
+| mixed_bl8 | 119 | 201 | 201 def | 1.69x | 230 | 481 open | 1.93x |
+| row_thrash_bl8 | 278 | 574 | 578 open | 2.06x | 576 | 576 def | 2.07x |
+| random_bl8 | 298 | 563 | 568 open | 1.89x | 529 | 529 def | 1.78x |
 
 geometric mean, defaults / LiteDRAM: granite 1.87x, pumice 1.92x
 
 ### 75 MHz, half_threads  (16 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM | pumice defaults | pumice best (preset) | pumice defaults / LiteDRAM |
-|---|---|---|---|---|---|---|---|
-| half_pair_thr1 | 286 | 290 | 291 (open_page) | 1.01x | 287 | 287 (defaults) | 1.01x |
-| half_pair_thr2 | 72 | 289 | 290 (open_page) | 4.01x | 200 | 200 (defaults) | 2.77x |
-| half_pair_thr3 | 71 | 288 | 289 (open_page) | 4.03x | 185 | 185 (defaults) | 2.59x |
-| half_pair_thr4 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.60x |
-| half_pair_thr5 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.61x |
-| half_pair_thr6 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.61x |
-| half_pair_thr7 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.61x |
-| half_pair_thr8 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.61x |
-| half_oct_thr1 | 286 | 290 | 291 (open_page) | 1.01x | 287 | 287 (defaults) | 1.01x |
-| half_oct_thr2 | 72 | 289 | 290 (open_page) | 4.01x | 199 | 199 (defaults) | 2.76x |
-| half_oct_thr3 | 71 | 288 | 289 (open_page) | 4.03x | 185 | 185 (defaults) | 2.59x |
-| half_oct_thr4 | 71 | 287 | 288 (open_page) | 4.04x | 184 | 184 (defaults) | 2.60x |
-| half_oct_thr5 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.61x |
-| half_oct_thr6 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.61x |
-| half_oct_thr7 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.60x |
-| half_oct_thr8 | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.61x |
+| scenario | LiteDRAM | G def | G best | G / L | P def | P best | P / L |
+|--------------------|-----------|-------|-------------|---------|-------|-------------|---------|
+| half_pair_thr1 | 286 | 290 | 291 open | 1.01x | 287 | 287 def | 1.01x |
+| half_pair_thr2 | 72 | 289 | 290 open | 4.01x | 200 | 200 def | 2.77x |
+| half_pair_thr3 | 71 | 288 | 289 open | 4.03x | 185 | 185 def | 2.59x |
+| half_pair_thr4 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.60x |
+| half_pair_thr5 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.61x |
+| half_pair_thr6 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.61x |
+| half_pair_thr7 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.61x |
+| half_pair_thr8 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.61x |
+| half_oct_thr1 | 286 | 290 | 291 open | 1.01x | 287 | 287 def | 1.01x |
+| half_oct_thr2 | 72 | 289 | 290 open | 4.01x | 199 | 199 def | 2.76x |
+| half_oct_thr3 | 71 | 288 | 289 open | 4.03x | 185 | 185 def | 2.59x |
+| half_oct_thr4 | 71 | 287 | 288 open | 4.04x | 184 | 184 def | 2.60x |
+| half_oct_thr5 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.61x |
+| half_oct_thr6 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.61x |
+| half_oct_thr7 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.60x |
+| half_oct_thr8 | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.61x |
 
 geometric mean, defaults / LiteDRAM: granite 3.40x, pumice 2.33x
 
 ### 75 MHz, half_burst  (4 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM | pumice defaults | pumice best (preset) | pumice defaults / LiteDRAM |
-|---|---|---|---|---|---|---|---|
-| half_pair | 286 | 290 | 291 (open_page) | 1.02x | 287 | 287 (defaults) | 1.01x |
-| half_oct | 286 | 290 | 291 (open_page) | 1.01x | 287 | 287 (defaults) | 1.01x |
-| half_pair_sweep | 67 | 67 | 67 (defaults) | 1.00x | 67 | 67 (defaults) | 1.00x |
-| half_oct_sweep | 67 | 67 | 67 (defaults) | 1.00x | 67 | 67 (defaults) | 1.00x |
+| scenario | LiteDRAM | G def | G best | G / L | P def | P best | P / L |
+|--------------------|-----------|-------|-------------|---------|-------|-------------|---------|
+| half_pair | 286 | 290 | 291 open | 1.02x | 287 | 287 def | 1.01x |
+| half_oct | 286 | 290 | 291 open | 1.01x | 287 | 287 def | 1.01x |
+| half_pair_sweep | 67 | 67 | 67 def | 1.00x | 67 | 67 def | 1.00x |
+| half_oct_sweep | 67 | 67 | 67 def | 1.00x | 67 | 67 def | 1.00x |
 
 geometric mean, defaults / LiteDRAM: granite 1.01x, pumice 1.00x
 
 ### 75 MHz, half_burst8  (4 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM | pumice defaults | pumice best (preset) | pumice defaults / LiteDRAM |
-|---|---|---|---|---|---|---|---|
-| half_pair | 71 | 287 | 288 (open_page) | 4.04x | 185 | 185 (defaults) | 2.60x |
-| half_oct | 71 | 287 | 288 (open_page) | 4.04x | 186 | 186 (defaults) | 2.61x |
-| half_pair_sweep | 71 | 264 | 264 (defaults) | 3.72x | 185 | 185 (defaults) | 2.61x |
-| half_oct_sweep | 71 | 264 | 264 (open_page) | 3.72x | 187 | 187 (defaults) | 2.63x |
+| scenario | LiteDRAM | G def | G best | G / L | P def | P best | P / L |
+|--------------------|-----------|-------|-------------|---------|-------|-------------|---------|
+| half_pair | 71 | 287 | 288 open | 4.04x | 185 | 185 def | 2.60x |
+| half_oct | 71 | 287 | 288 open | 4.04x | 186 | 186 def | 2.61x |
+| half_pair_sweep | 71 | 264 | 264 def | 3.72x | 185 | 185 def | 2.61x |
+| half_oct_sweep | 71 | 264 | 264 open | 3.72x | 187 | 187 def | 2.63x |
 
 geometric mean, defaults / LiteDRAM: granite 3.88x, pumice 2.62x
 
 ### 75 MHz, half_gap  (8 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM | pumice defaults | pumice best (preset) | pumice defaults / LiteDRAM |
-|---|---|---|---|---|---|---|---|
-| half_pair_gap0 | 280 | 283 | 288 (open_page) | 1.01x | 281 | 287 (open_page) | 1.01x |
-| half_pair_gap1 | 148 | 148 | 148 (defaults) | 1.00x | 147 | 147 (defaults) | 1.00x |
-| half_pair_gap2 | 99 | 99 | 99 (open_page) | 1.00x | 99 | 99 (defaults) | 1.00x |
-| half_pair_gap3 | 75 | 75 | 75 (defaults) | 1.00x | 74 | 74 (defaults) | 1.00x |
-| half_pair_gap4 | 60 | 60 | 60 (defaults) | 1.00x | 60 | 60 (defaults) | 1.00x |
-| half_pair_gap5 | 50 | 50 | 50 (defaults) | 1.00x | 50 | 50 (defaults) | 1.00x |
-| half_pair_gap6 | 43 | 43 | 43 (defaults) | 1.00x | 43 | 43 (defaults) | 1.00x |
-| half_pair_gap7 | 37 | 37 | 37 (defaults) | 1.00x | 37 | 37 (defaults) | 1.00x |
+| scenario | LiteDRAM | G def | G best | G / L | P def | P best | P / L |
+|--------------------|-----------|-------|-------------|---------|-------|-------------|---------|
+| half_pair_gap0 | 280 | 283 | 288 open | 1.01x | 281 | 287 open | 1.01x |
+| half_pair_gap1 | 148 | 148 | 148 def | 1.00x | 147 | 147 def | 1.00x |
+| half_pair_gap2 | 99 | 99 | 99 open | 1.00x | 99 | 99 def | 1.00x |
+| half_pair_gap3 | 75 | 75 | 75 def | 1.00x | 74 | 74 def | 1.00x |
+| half_pair_gap4 | 60 | 60 | 60 def | 1.00x | 60 | 60 def | 1.00x |
+| half_pair_gap5 | 50 | 50 | 50 def | 1.00x | 50 | 50 def | 1.00x |
+| half_pair_gap6 | 43 | 43 | 43 def | 1.00x | 43 | 43 def | 1.00x |
+| half_pair_gap7 | 37 | 37 | 37 def | 1.00x | 37 | 37 def | 1.00x |
 
 geometric mean, defaults / LiteDRAM: granite 1.00x, pumice 1.00x
 
 ### 75 MHz, concurrent  (4 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM | pumice defaults | pumice best (preset) | pumice defaults / LiteDRAM |
-|---|---|---|---|---|---|---|---|
-| incremental_bl8 | 124 | 276 | 277 (open_page) | 2.23x | 285 | 286 (open_page) | 2.31x |
-| row_major_bl8 | 143 | 278 | 278 (defaults) | 1.95x | 288 | 288 (defaults) | 2.01x |
-| col_major_bl8 | 124 | 176 | 176 (defaults) | 1.42x | 124 | 124 (defaults) | 1.00x |
-| col_major_interleaved_bl8 | 123 | 206 | 206 (defaults) | 1.68x | 266 | 266 (defaults) | 2.17x |
+| scenario | LiteDRAM | G def | G best | G / L | P def | P best | P / L |
+|--------------------|-----------|-------|-------------|---------|-------|-------------|---------|
+| incremental_bl8 | 124 | 276 | 277 open | 2.23x | 285 | 286 open | 2.31x |
+| row_major_bl8 | 143 | 278 | 278 def | 1.95x | 288 | 288 def | 2.01x |
+| col_major_bl8 | 124 | 176 | 176 def | 1.42x | 124 | 124 def | 1.00x |
+| col_major_interleaved_bl8 | 123 | 206 | 206 def | 1.68x | 266 | 266 def | 2.17x |
 
 geometric mean, defaults / LiteDRAM: granite 1.80x, pumice 1.78x
 
 ### 75 MHz, multigen  (4 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM | pumice defaults | pumice best (preset) | pumice defaults / LiteDRAM |
-|---|---|---|---|---|---|---|---|
-| incremental_bl8 | 186 | 280 | 281 (open_page) | 1.50x | 256 | 256 (defaults) | 1.37x |
-| row_major_bl8 | 211 | 375 | 375 (defaults) | 1.78x | 384 | 384 (defaults) | 1.82x |
-| col_major_bl8 | 187 | 243 | 243 (open_page) | 1.29x | 185 | 185 (defaults) | 0.99x |
-| col_major_interleaved_bl8 | 164 | 286 | 286 (open_page) | 1.74x | 278 | 278 (defaults) | 1.69x |
+| scenario | LiteDRAM | G def | G best | G / L | P def | P best | P / L |
+|--------------------|-----------|-------|-------------|---------|-------|-------------|---------|
+| incremental_bl8 | 186 | 280 | 281 open | 1.50x | 256 | 256 def | 1.37x |
+| row_major_bl8 | 211 | 375 | 375 def | 1.78x | 384 | 384 def | 1.82x |
+| col_major_bl8 | 187 | 243 | 243 open | 1.29x | 185 | 185 def | 0.99x |
+| col_major_interleaved_bl8 | 164 | 286 | 286 open | 1.74x | 278 | 278 def | 1.69x |
 
 geometric mean, defaults / LiteDRAM: granite 1.57x, pumice 1.43x
-
 
 ## Per-profile tables, 100 MHz
 
 ### 100 MHz, every  (17 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM |
-|---|---|---|---|---|
-| incremental_bl4 | 756 | 777 | 779 (open_page) | 1.03x |
-| incremental_bl8 | 756 | 777 | 779 (open_page) | 1.03x |
-| incremental_bl16 | 756 | 777 | 779 (open_page) | 1.03x |
-| row_major_bl4 | 776 | 779 | 779 (defaults) | 1.00x |
-| row_major_bl8 | 776 | 779 | 779 (defaults) | 1.00x |
-| row_major_bl16 | 776 | 779 | 779 (defaults) | 1.00x |
-| col_major_bl4 | 388 | 390 | 517 (bank_interleave) | 1.00x |
-| col_major_bl8 | 518 | 521 | 581 (bank_interleave) | 1.01x |
-| col_major_bl16 | 621 | 624 | 624 (defaults) | 1.00x |
-| col_major_interleaved_bl4 | 246 | 769 | 771 (open_page) | 3.13x |
-| col_major_interleaved_bl8 | 372 | 771 | 775 (open_page) | 2.07x |
-| col_major_interleaved_bl16 | 507 | 776 | 777 (open_page) | 1.53x |
-| col_major_bl8_multiid | 518 | 521 | 582 (bank_interleave) | 1.01x |
-| col_major_bl8_gap | 400 | 400 | 400 (defaults) | 1.00x |
-| incremental_bl8_multiid | 756 | 777 | 779 (open_page) | 1.03x |
-| row_major_bl8_multiid | 776 | 779 | 779 (defaults) | 1.00x |
-| col_major_interleaved_bl8_multiid | 372 | 771 | 775 (open_page) | 2.07x |
+| scenario | LiteDRAM | G def | G best | G / L |
+|----------------------------------|----------|--------|-----------|--------|
+| incremental_bl4 | 756 | 777 | 779 open | 1.03x |
+| incremental_bl8 | 756 | 777 | 779 open | 1.03x |
+| incremental_bl16 | 756 | 777 | 779 open | 1.03x |
+| row_major_bl4 | 776 | 779 | 779 def | 1.00x |
+| row_major_bl8 | 776 | 779 | 779 def | 1.00x |
+| row_major_bl16 | 776 | 779 | 779 def | 1.00x |
+| col_major_bl4 | 388 | 390 | 517 bi | 1.00x |
+| col_major_bl8 | 518 | 521 | 581 bi | 1.01x |
+| col_major_bl16 | 621 | 624 | 624 def | 1.00x |
+| col_major_interleaved_bl4 | 246 | 769 | 771 open | 3.13x |
+| col_major_interleaved_bl8 | 372 | 771 | 775 open | 2.07x |
+| col_major_interleaved_bl16 | 507 | 776 | 777 open | 1.53x |
+| col_major_bl8_multiid | 518 | 521 | 582 bi | 1.01x |
+| col_major_bl8_gap | 400 | 400 | 400 def | 1.00x |
+| incremental_bl8_multiid | 756 | 777 | 779 open | 1.03x |
+| row_major_bl8_multiid | 776 | 779 | 779 def | 1.00x |
+| col_major_interleaved_bl8_multiid | 372 | 771 | 775 open | 2.07x |
 
 geometric mean, defaults / LiteDRAM: granite 1.20x
 
 ### 100 MHz, windows  (3 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM |
-|---|---|---|---|---|
-| mixed_bl8 | 159 | 562 | 583 (open_page) | 3.53x |
-| row_thrash_bl8 | 368 | 771 | 775 (open_page) | 2.09x |
-| random_bl8 | 397 | 754 | 761 (open_page) | 1.90x |
+| scenario | LiteDRAM | G def | G best | G / L |
+|----------------------------------|----------|--------|-----------|--------|
+| mixed_bl8 | 159 | 562 | 583 open | 3.53x |
+| row_thrash_bl8 | 368 | 771 | 775 open | 2.09x |
+| random_bl8 | 397 | 754 | 761 open | 1.90x |
 
 geometric mean, defaults / LiteDRAM: granite 2.41x
 
 ### 100 MHz, half_threads  (16 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM |
-|---|---|---|---|---|
-| half_pair_thr1 | 383 | 388 | 389 (open_page) | 1.01x |
-| half_pair_thr2 | 96 | 387 | 388 (open_page) | 4.01x |
-| half_pair_thr3 | 96 | 386 | 388 (open_page) | 4.02x |
-| half_pair_thr4 | 95 | 385 | 386 (open_page) | 4.03x |
-| half_pair_thr5 | 95 | 385 | 386 (open_page) | 4.03x |
-| half_pair_thr6 | 95 | 385 | 387 (open_page) | 4.03x |
-| half_pair_thr7 | 95 | 385 | 387 (open_page) | 4.03x |
-| half_pair_thr8 | 95 | 385 | 387 (open_page) | 4.03x |
-| half_oct_thr1 | 383 | 388 | 389 (open_page) | 1.01x |
-| half_oct_thr2 | 96 | 387 | 388 (open_page) | 4.01x |
-| half_oct_thr3 | 96 | 386 | 388 (open_page) | 4.02x |
-| half_oct_thr4 | 95 | 385 | 387 (open_page) | 4.03x |
-| half_oct_thr5 | 95 | 385 | 387 (open_page) | 4.03x |
-| half_oct_thr6 | 95 | 385 | 386 (open_page) | 4.03x |
-| half_oct_thr7 | 95 | 385 | 386 (open_page) | 4.03x |
-| half_oct_thr8 | 95 | 385 | 386 (open_page) | 4.03x |
+| scenario | LiteDRAM | G def | G best | G / L |
+|----------------------------------|----------|--------|-----------|--------|
+| half_pair_thr1 | 383 | 388 | 389 open | 1.01x |
+| half_pair_thr2 | 96 | 387 | 388 open | 4.01x |
+| half_pair_thr3 | 96 | 386 | 388 open | 4.02x |
+| half_pair_thr4 | 95 | 385 | 386 open | 4.03x |
+| half_pair_thr5 | 95 | 385 | 386 open | 4.03x |
+| half_pair_thr6 | 95 | 385 | 387 open | 4.03x |
+| half_pair_thr7 | 95 | 385 | 387 open | 4.03x |
+| half_pair_thr8 | 95 | 385 | 387 open | 4.03x |
+| half_oct_thr1 | 383 | 388 | 389 open | 1.01x |
+| half_oct_thr2 | 96 | 387 | 388 open | 4.01x |
+| half_oct_thr3 | 96 | 386 | 388 open | 4.02x |
+| half_oct_thr4 | 95 | 385 | 387 open | 4.03x |
+| half_oct_thr5 | 95 | 385 | 387 open | 4.03x |
+| half_oct_thr6 | 95 | 385 | 386 open | 4.03x |
+| half_oct_thr7 | 95 | 385 | 386 open | 4.03x |
+| half_oct_thr8 | 95 | 385 | 386 open | 4.03x |
 
 geometric mean, defaults / LiteDRAM: granite 3.39x
 
 ### 100 MHz, half_burst  (4 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM |
-|---|---|---|---|---|
-| half_pair | 383 | 388 | 389 (open_page) | 1.01x |
-| half_oct | 383 | 388 | 389 (open_page) | 1.01x |
-| half_pair_sweep | 89 | 89 | 89 (defaults) | 1.00x |
-| half_oct_sweep | 89 | 89 | 89 (defaults) | 1.00x |
+| scenario | LiteDRAM | G def | G best | G / L |
+|----------------------------------|----------|--------|-----------|--------|
+| half_pair | 383 | 388 | 389 open | 1.01x |
+| half_oct | 383 | 388 | 389 open | 1.01x |
+| half_pair_sweep | 89 | 89 | 89 def | 1.00x |
+| half_oct_sweep | 89 | 89 | 89 def | 1.00x |
 
 geometric mean, defaults / LiteDRAM: granite 1.01x
 
 ### 100 MHz, half_burst8  (4 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM |
-|---|---|---|---|---|
-| half_pair | 95 | 385 | 387 (open_page) | 4.03x |
-| half_oct | 95 | 385 | 387 (open_page) | 4.03x |
-| half_pair_sweep | 95 | 351 | 351 (defaults) | 3.68x |
-| half_oct_sweep | 95 | 352 | 352 (defaults) | 3.68x |
+| scenario | LiteDRAM | G def | G best | G / L |
+|----------------------------------|----------|--------|-----------|--------|
+| half_pair | 95 | 385 | 387 open | 4.03x |
+| half_oct | 95 | 385 | 387 open | 4.03x |
+| half_pair_sweep | 95 | 351 | 351 def | 3.68x |
+| half_oct_sweep | 95 | 352 | 352 def | 3.68x |
 
 geometric mean, defaults / LiteDRAM: granite 3.85x
 
 ### 100 MHz, half_gap  (8 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM |
-|---|---|---|---|---|
-| half_pair_gap0 | 378 | 381 | 381 (defaults) | 1.01x |
-| half_pair_gap1 | 197 | 197 | 197 (defaults) | 1.00x |
-| half_pair_gap2 | 132 | 132 | 132 (defaults) | 1.00x |
-| half_pair_gap3 | 99 | 99 | 99 (defaults) | 1.00x |
-| half_pair_gap4 | 80 | 80 | 80 (defaults) | 1.00x |
-| half_pair_gap5 | 66 | 66 | 66 (defaults) | 1.00x |
-| half_pair_gap6 | 57 | 57 | 57 (defaults) | 1.00x |
-| half_pair_gap7 | 50 | 50 | 50 (defaults) | 1.00x |
+| scenario | LiteDRAM | G def | G best | G / L |
+|----------------------------------|----------|--------|-----------|--------|
+| half_pair_gap0 | 378 | 381 | 381 def | 1.01x |
+| half_pair_gap1 | 197 | 197 | 197 def | 1.00x |
+| half_pair_gap2 | 132 | 132 | 132 def | 1.00x |
+| half_pair_gap3 | 99 | 99 | 99 def | 1.00x |
+| half_pair_gap4 | 80 | 80 | 80 def | 1.00x |
+| half_pair_gap5 | 66 | 66 | 66 def | 1.00x |
+| half_pair_gap6 | 57 | 57 | 57 def | 1.00x |
+| half_pair_gap7 | 50 | 50 | 50 def | 1.00x |
 
 geometric mean, defaults / LiteDRAM: granite 1.00x
 
 ### 100 MHz, concurrent  (4 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM |
-|---|---|---|---|---|
-| incremental_bl8 | 167 | 366 | 366 (defaults) | 2.19x |
-| row_major_bl8 | 192 | 372 | 372 (defaults) | 1.94x |
-| col_major_bl8 | 167 | 236 | 236 (defaults) | 1.42x |
-| col_major_interleaved_bl8 | 164 | 272 | 274 (open_page) | 1.66x |
+| scenario | LiteDRAM | G def | G best | G / L |
+|----------------------------------|----------|--------|-----------|--------|
+| incremental_bl8 | 167 | 366 | 366 def | 2.19x |
+| row_major_bl8 | 192 | 372 | 372 def | 1.94x |
+| col_major_bl8 | 167 | 236 | 236 def | 1.42x |
+| col_major_interleaved_bl8 | 164 | 272 | 274 open | 1.66x |
 
 geometric mean, defaults / LiteDRAM: granite 1.78x
 
 ### 100 MHz, multigen  (4 scenarios; mismatched beats 0; cells not ok 0)
 
-| scenario | LiteDRAM | granite defaults | granite best (preset) | granite defaults / LiteDRAM |
-|---|---|---|---|---|
-| incremental_bl8 | 252 | 374 | 374 (open_page) | 1.49x |
-| row_major_bl8 | 284 | 503 | 503 (defaults) | 1.77x |
-| col_major_bl8 | 252 | 325 | 325 (open_page) | 1.29x |
-| col_major_interleaved_bl8 | 220 | 382 | 382 (open_page) | 1.74x |
+| scenario | LiteDRAM | G def | G best | G / L |
+|----------------------------------|----------|--------|-----------|--------|
+| incremental_bl8 | 252 | 374 | 374 open | 1.49x |
+| row_major_bl8 | 284 | 503 | 503 def | 1.77x |
+| col_major_bl8 | 252 | 325 | 325 open | 1.29x |
+| col_major_interleaved_bl8 | 220 | 382 | 382 open | 1.74x |
 
 geometric mean, defaults / LiteDRAM: granite 1.56x
-

@@ -20,6 +20,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 PROFILES = ("every", "windows", "half_threads", "half_burst", "half_burst8", "half_gap", "concurrent", "multigen")
+# short column / preset names, so a two-controller table fits a portrait page
+SHORT = {"granite": "G", "pumice": "P"}
+PRESET = {"defaults": "def", "open_page": "open", "close_page": "close", "bank_interleave": "bi"}
 
 
 def read(path: Path) -> list[dict[str, str]]:
@@ -75,6 +78,10 @@ def main(argv: list[str]) -> int:
         return 2
     ltag, ldate, gtag, gdate, ptag, pdate = argv[1:7]
     profiles = argv[7:] or list(PROFILES)
+    print("G = granite, P = pumice, L = LiteDRAM. def = the controller's shipped"
+          " defaults; best = its best preset (def, open = open_page,"
+          " close = close_page, bi = bank_interleave); G / L, P / L = defaults"
+          " over LiteDRAM. Cells are max(write, read) MB/s.")
     summary = []
     for prof in profiles:
         lpath = ROOT / f"char_litedram_{ltag}_{prof}_{ldate}.csv"
@@ -89,11 +96,16 @@ def main(argv: list[str]) -> int:
         mism = sum(int(r["mismatched"] or 0) for r in lite.values()) + sum(mismatched(r) for _, r in mcs)
         bad = sum(r["ok"] not in ("1", "True", "true") for r in lite.values()) + sum(not_ok(r) for _, r in mcs)
         print(f"\n### {prof}  ({len(lite)} scenarios; mismatched beats {mism}; cells not ok {bad})\n")
+        # the separator's dash counts set pandoc's relative column widths (a
+        # line past 72 characters switches them on): the scenario name gets
+        # the room, the numbers stay narrow
         head = "| scenario | LiteDRAM |"
-        rule = "|---|---|"
+        two = len(mcs) == 2     # eight columns: give the ratios their room
+        rule = "|" + "-" * (20 if two else 34) + "|" + "-" * (11 if two else 10) + "|"
         for n, _ in mcs:
-            head += f" {n} defaults | {n} best (preset) | {n} defaults / LiteDRAM |"
-            rule += "---|---|---|"
+            g = SHORT[n]
+            head += f" {g} def | {g} best | {g} / L |"
+            rule += "-" * (7 if two else 8) + "|" + "-" * (13 if two else 11) + "|" + "-" * (9 if two else 8) + "|"
         print(head)
         print(rule)
         ratios: dict[str, list[float]] = defaultdict(list)
@@ -106,7 +118,7 @@ def main(argv: list[str]) -> int:
                     continue
                 d, b, bn = cell(rows[scen])
                 ratios[n].append(d / ls)
-                line += f" {d:.0f} | {b:.0f} ({bn}) | {d / ls:.2f}x |"
+                line += f" {d:.0f} | {b:.0f} {PRESET.get(bn, bn)} | {d / ls:.2f}x |"
             print(line)
         gm = {n: geomean(ratios[n]) for n, _ in mcs}
         print("\ngeometric mean, defaults / LiteDRAM: " + ", ".join(f"{n} {g:.2f}x" for n, g in gm.items()))
