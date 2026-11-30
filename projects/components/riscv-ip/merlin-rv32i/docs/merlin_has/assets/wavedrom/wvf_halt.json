@@ -1,0 +1,58 @@
+{
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "p......"
+    },
+    {
+      "name": "imem_addr",
+      "wave": "====...",
+      "data": [
+        "8",
+        "c",
+        "10",
+        "14"
+      ]
+    },
+    {
+      "name": "rvfi_valid",
+      "wave": "0.1.0.."
+    },
+    {
+      "name": "rvfi_trap",
+      "wave": "0..10.."
+    },
+    {
+      "name": "rvfi_pc_rdata",
+      "wave": "=..====",
+      "data": [
+        "0",
+        "4",
+        "8",
+        "c",
+        "10"
+      ]
+    },
+    {
+      "name": "halt",
+      "wave": "0..1..."
+    },
+    {
+      "name": "halt_cause",
+      "wave": "=..=...",
+      "data": [
+        "0",
+        "1"
+      ]
+    }
+  ],
+  "head": {
+    "text": "addi; ecall: the trap beat and the frozen PC"
+  },
+  "foot": {
+    "text": "halt rises with the trap beat; halt_q holds it"
+  },
+  "config": {
+    "hscale": 1
+  }
+}

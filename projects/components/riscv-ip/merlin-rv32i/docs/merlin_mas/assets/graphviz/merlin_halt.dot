@@ -1,0 +1,33 @@
+// merlin_halt - MAS figure: halt causes, the WB resolve, the holding bit and
+// what it gates. House style: vault/handbook/authoring/block-diagrams.md
+// ("A halt figure is causes on top, one resolve box, the holding bit beside
+// the gates it feeds, and the gated state as the bar").
+// Source of truth: rtl/top/merlin_core.sv:514-566, 674-699, 719-725.
+digraph merlin_halt {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="2.0", ranksep="0.6", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>Halt: causes raised in ID and EX, resolved in WB, held by halt_q (on clk)</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    dec   [label="Decode causes (ID)\nrv32i_decode - u_decode\nECALL 1, EBREAK 2, ILL F"];
+    exc   [label="EX causes (merlin_core)\nIALIGN 3: taken target[1:0] != 0\nLALIGN 4 / SALIGN 5: ls_misalign"];
+    carry [label="halt_cause rides the record\nID/EX -> EX/MEM -> MEM/WB control field\nEX ORs its causes in", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.0];
+    res   [label="Resolve in WB\nhalt_now = mem_wb_q.valid & cause != 0 & ~mem_wait\nhalt = halt_q | halt_now", width=4.0];
+    hq    [label="Holding bit\nhalt_q, halt_cause_q\nset by halt_now, cleared by reset only\n(loads again on any later halt_now)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar   [label="Gated:  PC frozen  |  IF/ID, ID/EX, EX/MEM flushed by halt_now  |  no register write, no dmem_req  |  trap beat (rvfi_trap), then rvfi_valid low  |  halt, halt_cause out",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.5, fontsize=11];
+
+    dec   -> carry [xlabel="id_halt_cause"];
+    exc   -> carry [xlabel="misalign causes"];
+    carry -> res   [penwidth=1.8, xlabel="mem_wb_q.halt_cause"];
+    res   -> hq    [dir=both, xlabel="halt_now down;\nhalt_q back up"];
+    res   -> bar   [penwidth=1.8, xlabel="halt, halt_now"];
+    hq    -> bar   [xlabel="halt_cause_q"];
+
+    { rank=same; dec; exc; }
+    { rank=same; res; hq; }
+}

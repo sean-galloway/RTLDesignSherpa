@@ -21,11 +21,12 @@
 
 <!-- End Header -->
 
+
 # MERLIN-RV32I Hardware Architecture Specification Index
 
 **Version:** 0.1
-**Date:** 2026-11-01
-**Purpose:** High-level hardware architecture specification for the merlin-rv32i 5-stage pipelined RV32I core
+**Date:** 2026-11-29
+**Purpose:** High-level hardware architecture specification for the merlin-rv32i 5-stage pipelined RV32I core: ISA, ports, memory contract, halt, cycle costs, integration and verification
 
 ---
 
@@ -64,17 +65,24 @@
 
 - [Integration Guide](ch06_integration/01_integration.md)
 
+### Chapter 7: Verification
+
+- [Verification Summary](ch07_verification/01_verification_summary.md)
+
 ---
 
 ## Related Documentation
 
-- **[MERLIN MAS](../merlin_mas/merlin_mas_index.md)** - Micro-Architecture Specification (block-level implementation)
-- **[KESTREL HAS](../../../kestrel-rv32i/docs/kestrel_has/kestrel_has_index.md)** - Hardware Architecture Specification for the single-cycle predecessor
-- **[RISC-V Falcon Suite README](../../../README.md)** - Suite overview and rung ladder
-- **[RISC-V Unprivileged ISA](../../../references/riscv-spec.pdf)** - ISA authority (cited by chapter)
-- **[Testplans](../../../kestrel-rv32i/dv/testplans/README.md)** - V&V cross-reference (kestrel predecessor; merlin testplans to follow)
+Paths, not links: the book build expands every link in this index into the PDF.
+
+- MERLIN MAS - `projects/components/riscv-ip/merlin-rv32i/docs/merlin_mas/merlin_mas_index.md`
+- MERLIN PRD - `projects/components/riscv-ip/merlin-rv32i/PRD.md`
+- KESTREL HAS (the single-cycle predecessor) - `projects/components/riscv-ip/kestrel-rv32i/docs/kestrel_has/kestrel_has_index.md`
+- RISC-V falcon suite - `projects/components/riscv-ip/README.md`
+- RISC-V Unprivileged ISA - `projects/components/riscv-ip/references/riscv-spec.pdf`
+- Signal contracts - `projects/components/riscv-ip/merlin-rv32i/docs/merlin_signal_contracts.xlsx`
 
 ---
 
-**Last Updated:** 2026-11-01
+**Last Updated:** 2026-11-29
 **Maintained By:** RTL Design Sherpa Project

@@ -21,20 +21,26 @@
 
 <!-- End Header -->
 
-# Rv32i Imm Gen
 
-## Purpose
+# rv32i_imm_gen (shared)
 
-This chapter will describe the Rv32i Imm Gen block as used by merlin. It is shared with the common-rv32i library and kestrel; this chapter will focus on how merlin connects to it and any pipeline-specific considerations.
+`rv32i_imm_gen` is a common-rv32i block, specified in the common-rv32i MAS: [rv32i_imm_gen](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/03_rv32i_imm_gen.md).
 
-## Interface
+## Instance
 
-This section will list the ports and the key internal signals visible in simulation.
+| Item | merlin |
+|------|--------|
+| Instance | `u_imm_gen` (`merlin_core.sv:250-253`), in ID |
+| Parameters | none |
+| Input | `insn` = `if_id_q.insn` |
+| Output | `imm` -> `id_imm` -> `id_ex_d.imm` |
 
-## Behavior
+: rv32i_imm_gen in merlin
 
-This section will summarize the block's function and any caveats relevant to pipeline timing.
+## Use in merlin
+
+The immediate rides ID/EX as payload. In EX it is the ALU's B operand when `alu_src_b_imm` is set, the JALR target addend (`br_rs1 + imm`), and the low two bits feed the misalign checks (`tgt_lo_pc`, `tgt_lo_jalr`, `ls_offset`; `merlin_core.sv:521-535`). The `imm` fields of `ex_mem_t` and `mem_wb_t` are carried but no longer read: since TASK-003, LUI's immediate reaches WB inside `alu_y` ("Package Types and Top-Level Wiring").
 
 ---
 
-**Last Updated:** 2026-11-01
+**Last Updated:** 2026-11-29

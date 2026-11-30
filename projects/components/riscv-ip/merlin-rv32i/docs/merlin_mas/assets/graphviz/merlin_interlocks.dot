@@ -1,0 +1,50 @@
+// merlin_interlocks - MAS figure: the two interlocks and the flush composition.
+// House style: vault/handbook/authoring/block-diagrams.md.
+// Inputs from the three stages at the top; the two stall terms side by side;
+// the OR; the flush composition with the EX redirect and the WB halt; the bar
+// is what the pipeline does with them. All combinational in merlin_core and
+// merlin_hazard. Source of truth: rtl/top/merlin_core.sv:324-418,
+// rtl/fub/merlin_hazard.sv:107-116.
+digraph merlin_interlocks {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.7", ranksep="0.6", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>Interlocks and flushes (combinational, evaluated every cycle)</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    idex  [label="ID/EX record\nidex_is_load = dmem_req & ~dmem_we & valid\nrd_addr", style="rounded,filled", fillcolor="#E2EFDA"];
+    id    [label="ID instruction (IF/ID)\nrs1 / rs2 fields, valid\nid_rs1_used / id_rs2_used (f_reads_rs1/2)\nid_branch, id_jalr; id_fwd_a / id_fwd_b", style="rounded,filled", fillcolor="#E2EFDA"];
+    exmem [label="EX/MEM record\nexmem_is_load = dmem_req & ~dmem_we & valid", style="rounded,filled", fillcolor="#E2EFDA"];
+
+    lu    [label="Load-use compare\nmerlin_hazard - u_hazard (stall_ifid -> stall_lu)\nload in EX, rd != 0, rd == a source ID reads"];
+    ldbr  [label="Load-to-branch\nmerlin_core (stall_ldbr)\nbranch / JALR source selected FWD_MEMWB\nwhile EX/MEM holds a valid load"];
+    orr   [label="stall_ifid = stall_lu | stall_ldbr", width=3.5];
+
+    exr   [label="EX redirect\nex_flush = id_ex_q.valid &\n(jump | jalr | branch_taken)", style="rounded,filled", fillcolor="#E2EFDA"];
+    hn    [label="WB halt\nhalt_now = mem_wb_q.valid &\ncause != 0 & ~mem_wait", style="rounded,filled", fillcolor="#E2EFDA"];
+
+    fl    [label="Flush composition (all & ~mem_wait)\nif_id_flush_eff  = ex_flush | halt_now\nid_ex_flush_eff  = ex_flush | stall_ifid | halt_now\nex_mem_flush_eff = halt_now", width=4.4];
+
+    bar   [label="Effects:  PC holds (pc_d = pc)  |  IF/ID holds  |  ID/EX and the select register take a bubble (valid = 0, FWD_IDEX)  |  flushed records turn to bubbles",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.0, height=0.5, fontsize=11];
+
+    idex  -> lu   [xlabel="is_load, rd"];
+    id    -> lu   [xlabel="sources, used"];
+    id    -> ldbr [xlabel="branch / jalr,\nselects"];
+    exmem -> ldbr [xlabel="is_load"];
+    lu    -> orr  [xlabel="stall_lu"];
+    ldbr  -> orr  [xlabel="stall_ldbr"];
+    orr   -> fl   [penwidth=1.8, xlabel="stall_ifid"];
+    orr   -> bar  [xlabel="hold PC, IF/ID"];
+    exr   -> fl   [xlabel="ex_flush"];
+    hn    -> fl   [xlabel="halt_now"];
+    fl    -> bar  [penwidth=1.8, xlabel="flushes"];
+
+    { rank=same; idex; id; exmem; }
+    { rank=same; lu; ldbr; }
+    { rank=same; exr; orr; hn; }
+    idex -> id [style=invis]; id -> exmem [style=invis];
+    orr -> exr [style=invis]; exr -> hn [style=invis];
+}

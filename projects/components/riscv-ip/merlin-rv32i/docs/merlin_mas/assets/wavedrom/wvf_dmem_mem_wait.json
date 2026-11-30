@@ -1,0 +1,79 @@
+{
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "p........."
+    },
+    {
+      "name": "mem_wait",
+      "wave": "0.1.0....."
+    },
+    {
+      "name": "dmem_req",
+      "wave": "010...10.."
+    },
+    {
+      "name": "dmem_addr",
+      "wave": "=.=..===..",
+      "data": [
+        "40",
+        "0",
+        "8",
+        "44",
+        "0"
+      ]
+    },
+    {
+      "name": "dmem_wstrb",
+      "wave": "=.....==..",
+      "data": [
+        "0",
+        "f",
+        "0"
+      ]
+    },
+    {
+      "name": "dmem_wdata",
+      "wave": "=....===..",
+      "data": [
+        "0",
+        "7",
+        "8",
+        "0"
+      ]
+    },
+    {
+      "name": "dmem_rdata",
+      "wave": "=.=....=..",
+      "data": [
+        "0",
+        "7",
+        "8"
+      ]
+    },
+    {
+      "name": "rvfi_valid",
+      "wave": "0...101..0"
+    },
+    {
+      "name": "rvfi_pc_rdata",
+      "wave": "=....=.===",
+      "data": [
+        "0",
+        "4",
+        "8",
+        "c",
+        "10"
+      ]
+    }
+  ],
+  "head": {
+    "text": "lw; addi; sw with 2 cycles of mem_wait"
+  },
+  "foot": {
+    "text": "dmem_rdata: one cycle after dmem_req, held while it is low"
+  },
+  "config": {
+    "hscale": 1
+  }
+}

@@ -1,0 +1,33 @@
+// merlin_system_context - HAS figure: merlin_core in its system.
+// House style: vault/handbook/authoring/block-diagrams.md ("System and
+// context figures: white masters and slaves around one blue unit").
+// Source of truth: rtl/top/merlin_core.sv:48-81; the DV wrapper
+// dv/tb/merlin_tb_top.sv shows the reference connection.
+digraph merlin_system_context {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="1.6", ranksep="1.1", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>merlin_core in a system: Harvard ports, one clock, one hold input</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    clk   [label="Clock and reset\nclk, rst_n (active low, async assert;\nsynchronized inside, 3 flops)", style="rounded,filled", fillcolor="#E2EFDA"];
+    host  [label="Host / harness\nwatches halt and halt_cause\nto end a run", style="rounded,filled", fillcolor="#E2EFDA"];
+
+    core  [label="merlin_core\n5-stage pipelined RV32I (IF ID EX MEM WB)\nparameter RESET_ADDR", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.5, height=1.0];
+
+    rvfi  [label="RVFI monitor\nriscv-formal checks, spike lockstep,\nthe golden-model trace diff", style="rounded,filled", fillcolor="#E2EFDA"];
+
+    bar   [label="Memory system:  instruction memory (read only, every cycle)   |   data memory (registered read, byte strobes)   |   raises mem_wait when not ready\n(merlin_tb_top: one unified array, combinational fetch, registered data read)",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.7, fontsize=11];
+
+    clk  -> core [style=dashed, color="#777777", xlabel="clk, rst_n"];
+    core -> host [style=dashed, color="#777777", xlabel="halt, halt_cause[3:0]"];
+    core -> rvfi [xlabel="rvfi_*: one retire\nbeat per cycle (WB)"];
+    core -> bar  [dir=both, xlabel="imem_addr(_next) -> imem_rdata\ndmem_req, addr, wstrb, wdata\n-> dmem_rdata;  mem_wait <-"];
+
+    { rank=same; clk; host; }
+    { rank=same; core; rvfi; }
+    clk -> host [style=invis];
+}

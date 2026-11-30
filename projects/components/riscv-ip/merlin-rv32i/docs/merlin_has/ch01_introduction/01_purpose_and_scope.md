@@ -21,20 +21,41 @@
 
 <!-- End Header -->
 
+
 # Purpose and Scope
 
-## What This Document Is
+## What merlin Is
 
-This chapter will introduce the merlin-rv32i core, state the design intent (a 5-stage pipelined RV32I implementation sharing the common-rv32i functional blocks with kestrel), and define the scope of the HAS: external behavior, port contracts, memory timing, halt semantics, and integration guidance.
+merlin-rv32i is the second rung of the RISC-V falcon suite: kestrel's RV32I, pipelined into five stages (IF, ID, EX, MEM, WB), single issue and in order (PRD §1, M1). It is the rung where hazards appear: the lesson it teaches is the pipeline register, operand forwarding, the load-use bubble and the control-hazard flush. It also sets the stage boundaries, hazard unit and RVFI retire point that peregrine (rung 3) extends with traps, a predictor and an M unit.
 
-## What This Document Is Not
+merlin shares its ISA package, decode, immediate generator and ALU with the other falcons (common-rv32i) and uses kestrel's register file unchanged, so moving from kestrel to merlin changes the machine's timing, not its ISA: the same programs run, the same rv32ui battery passes, the same spike lockstep holds.
 
-The HAS will not describe internal pipeline timing, forwarding muxes, or the hazard unit; those live in the companion MAS.
+## What This Document Covers
 
-## Scope Boundaries
+| In scope | Where |
+|----------|-------|
+| RV32I base integer ISA and the CSR stub | ISA Scope |
+| Programmer-visible state, reset, halt state | Programmer-Visible Machine State |
+| Ports, parameter, timing classes | merlin_core Port Specification |
+| Instruction and data memory timing, `mem_wait` | Memory Contract |
+| Halt causes, halt timing, the trap beat | Halt and Trap Behavior |
+| Cycle costs, FPGA area and timing | Performance |
+| Filelists, instantiation, memories, RVFI | Integration |
+| What the DV suite and formal checks cover | Verification Summary |
 
-This section will enumerate what is in scope (RV32I base integer ISA, registered-read memory contract, halt/trap reporting via RVFI) and what is deliberately out of scope (prediction, CSRs beyond the stub, M/A/F/D extensions, caches, MonBus).
+: Scope
+
+## What merlin Is Not
+
+These are deliberate (PRD §2):
+
+- **No branch prediction**: predict not taken; every taken branch, JAL and JALR costs two cycles.
+- **No traps**: an exception halts the core with a cause (kestrel's contract); machine-mode CSRs are peregrine's.
+- **No M, A, F, D or C extension**; M encodings decode as illegal instructions.
+- **No caches, no MMU, no bus protocol**: flat Harvard memory ports with a single hold input.
+- **No counters** (Zicntr): CSR reads return 0.
+- **Single issue, in order.**
 
 ---
 
-**Last Updated:** 2026-11-01
+**Last Updated:** 2026-11-29

@@ -1,0 +1,50 @@
+{
+  "signal": [
+    {
+      "name": "clk",
+      "wave": "p......."
+    },
+    {
+      "name": "rvfi_valid",
+      "wave": "0.1.0..."
+    },
+    {
+      "name": "rvfi_trap",
+      "wave": "0..1.0.."
+    },
+    {
+      "name": "rvfi_pc_rdata",
+      "wave": "=..=====",
+      "data": [
+        "0",
+        "4",
+        "8",
+        "c",
+        "10",
+        "14"
+      ]
+    },
+    {
+      "name": "halt",
+      "wave": "0..1...."
+    },
+    {
+      "name": "halt_cause",
+      "wave": "=..=.=..",
+      "data": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  ],
+  "head": {
+    "text": "ecall; ebreak: halt_cause reloaded after the halt"
+  },
+  "foot": {
+    "text": "the ebreak reaches WB and rewrites halt_cause"
+  },
+  "config": {
+    "hscale": 1
+  }
+}

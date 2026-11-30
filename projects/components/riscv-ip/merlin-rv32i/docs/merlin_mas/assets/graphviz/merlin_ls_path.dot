@@ -1,0 +1,41 @@
+// merlin_ls_path - MAS figure: the load/store path.
+// House style: vault/handbook/authoring/block-diagrams.md ("A load/store path
+// figure exists to show what is OFF the carry chain").
+// EX: the 2-bit offset adder and the misalign test, off the ALU carry chain.
+// MEM: strobes and lane shift onto the bar. WB: the load word climbs back
+// (green) through the align/extend into the writeback select.
+// Source of truth: rtl/top/merlin_core.sv:528-539, 585-672.
+digraph merlin_ls_path {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.9", ranksep="0.55", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>Load / store path: address in MEM, data in WB (registered-read memory)</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    ops   [label="EX operands\nex_rs1_fwd, imm, ex_rs2_fwd (store data)\nfunct3, dmem_req, dmem_we", style="rounded,filled", fillcolor="#E2EFDA"];
+    off   [label="Offset adder + misalign (EX)\nls_offset = ex_rs1_fwd[1:0] + imm[1:0]\nhalf: offset[0]; word: offset != 0\n-> HALT_LALIGN / HALT_SALIGN"];
+    alu   [label="Address (EX)\nalu_y = rs1 + imm\nrv32i_alu - u_alu"];
+    exmem [label="EX/MEM\nmerlin_ex_mem - u_ex_mem\nalu_y, store_data, funct3, ls_misalign", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.0];
+    lanes [label="Request + lanes (MEM)\ndmem_req = valid & !misalign & !halt & !mem_wait\nwstrb = size mask << offset; wdata = data << 8*offset", width=4.0];
+    memwb [label="MEM/WB\nmerlin_mem_wb - u_mem_wb\nalu_y[1:0], funct3, wb_sel", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.0];
+    align [label="Load align + extend (WB)\ndmem_rdata >> 8*offset; LB/LBU/LH/LHU/LW\nwb_rd_wdata = stub|x0 ? 0 : load ? load data : alu_y"];
+
+    bar   [label="Data port:  dmem_req, dmem_addr = {alu_y[31:2], 00}, dmem_wstrb, dmem_wdata  (MEM)   |   dmem_rdata, registered, held while dmem_req is low  (WB)",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.5, fontsize=11];
+
+    ops   -> off   [xlabel="rs1[1:0], imm[1:0]"];
+    ops   -> alu   [penwidth=1.8, xlabel="rs1, imm"];
+    off   -> exmem [xlabel="ls_misalign"];
+    alu   -> exmem [penwidth=1.8, xlabel="address"];
+    exmem -> lanes [penwidth=1.8, xlabel="access"];
+    lanes -> memwb [xlabel="record"];
+    lanes -> bar   [penwidth=1.8, xlabel="request,\nstore lanes"];
+    memwb -> align [xlabel="offset,\nsize / sign"];
+    align -> bar   [dir=back, color="#1A7A1A", xlabel="load word"];
+
+    { rank=same; off; alu; }
+    off -> alu [style=invis];
+    { rank=same; memwb; }
+}

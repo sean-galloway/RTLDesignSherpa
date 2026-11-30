@@ -21,11 +21,12 @@
 
 <!-- End Header -->
 
+
 # MERLIN-RV32I Micro-Architecture Specification Index
 
 **Version:** 0.1
-**Date:** 2026-11-01
-**Purpose:** Block-level micro-architecture specification for the merlin-rv32i 5-stage pipelined RV32I core
+**Date:** 2026-11-29
+**Purpose:** Block-level micro-architecture specification for the merlin-rv32i 5-stage pipelined RV32I core: the stages and pipeline registers, forwarding, the two interlocks, branch and flush, memory and mem_wait, halt and RVFI
 
 ---
 
@@ -44,15 +45,12 @@
 ### Chapter 2: Functional Blocks
 
 - [merlin_core (top)](ch02_blocks/01_merlin_core.md)
-- [rv32i_decode](ch02_blocks/02_rv32i_decode.md)
-- [rv32i_imm_gen](ch02_blocks/03_rv32i_imm_gen.md)
-- [rv32i_alu](ch02_blocks/04_rv32i_alu.md)
+- [rv32i_decode (shared)](ch02_blocks/02_rv32i_decode.md)
+- [rv32i_imm_gen (shared)](ch02_blocks/03_rv32i_imm_gen.md)
+- [rv32i_alu (shared)](ch02_blocks/04_rv32i_alu.md)
 - [kestrel_regfile](ch02_blocks/05_kestrel_regfile.md)
-- [merlin_if_id](ch02_blocks/06_merlin_if_id.md)
-- [merlin_id_ex](ch02_blocks/07_merlin_id_ex.md)
-- [merlin_ex_mem](ch02_blocks/08_merlin_ex_mem.md)
-- [merlin_mem_wb](ch02_blocks/09_merlin_mem_wb.md)
-- [merlin_hazard](ch02_blocks/10_merlin_hazard.md)
+- [Pipeline Registers](ch02_blocks/06_pipeline_registers.md)
+- [merlin_hazard](ch02_blocks/07_merlin_hazard.md)
 
 ### Chapter 3: Internal Interfaces
 
@@ -60,31 +58,37 @@
 
 ### Chapter 4: Micro-Architecture Behavior
 
-- [The Pipelined Cycle, Step by Step](ch04_behavior/01_pipeline_cycle.md)
-- [Hazard Detection and Operand Forwarding](ch04_behavior/02_hazard_forwarding.md)
+- [The Pipelined Cycle](ch04_behavior/01_pipeline_cycle.md)
+- [Forwarding](ch04_behavior/02_hazard_forwarding.md)
 - [Branch Resolution and Flush](ch04_behavior/03_branch_flush.md)
-- [Load-Use Interlock](ch04_behavior/04_load_use_interlock.md)
-- [RVFI Aggregation](ch04_behavior/05_rvfi_aggregation.md)
+- [Interlocks](ch04_behavior/04_load_use_interlock.md)
+- [Memory Access and mem_wait](ch04_behavior/05_memory_and_mem_wait.md)
+- [Halt](ch04_behavior/06_halt.md)
+- [RVFI Aggregation](ch04_behavior/07_rvfi_aggregation.md)
 
-### Chapter 5: Verification Hooks
+### Chapter 5: Verification
 
-- [Verification Hooks and Observability](ch05_verification/01_verification_hooks.md)
+- [Verification](ch05_verification/01_verification_hooks.md)
 
 ### Chapter 6: Configuration
 
-- [Parameters, Defines, and Filelists](ch06_configuration/01_configuration.md)
+- [Parameters, Defines and Filelists](ch06_configuration/01_configuration.md)
 
 ---
 
 ## Related Documentation
 
-- **[MERLIN HAS](../merlin_has/merlin_has_index.md)** - Hardware Architecture Specification (external view)
-- **[KESTREL MAS](../../../kestrel-rv32i/docs/kestrel_mas/kestrel_mas_index.md)** - Micro-Architecture Specification for the single-cycle predecessor
-- **[RISC-V Falcon Suite README](../../../README.md)** - Suite overview and rung ladder
-- **[riscv-formal rvfi.md](../../../../../../vendor/riscv-formal/docs/rvfi.md)** - Retire-channel field semantics
-- **[Testplans](../../../kestrel-rv32i/dv/testplans/README.md)** - V&V cross-reference (kestrel predecessor; merlin testplans to follow)
+Paths, not links: the book build expands every link in this index into the PDF.
+
+- MERLIN HAS - `projects/components/riscv-ip/merlin-rv32i/docs/merlin_has/merlin_has_index.md`
+- MERLIN PRD - `projects/components/riscv-ip/merlin-rv32i/PRD.md`
+- common-rv32i MAS (the shared blocks) - `projects/components/riscv-ip/common-rv32i/docs/common_rv32i_mas/`
+- KESTREL MAS (the single-cycle predecessor) - `projects/components/riscv-ip/kestrel-rv32i/docs/kestrel_mas/kestrel_mas_index.md`
+- PEREGRINE MAS (merlin's pipeline extended) - `projects/components/riscv-ip/peregrine-rv32im/docs/peregrine_mas/peregrine_mas_index.md`
+- Signal contracts - `projects/components/riscv-ip/merlin-rv32i/docs/merlin_signal_contracts.xlsx`
+- riscv-formal RVFI - `vendor/riscv-formal/docs/rvfi.md`
 
 ---
 
-**Last Updated:** 2026-11-01
+**Last Updated:** 2026-11-29
 **Maintained By:** RTL Design Sherpa Project

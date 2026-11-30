@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/riscv-ip/merlin-rv32i — tasks
 
-**Next ID: TASK-005** — never recycle a number, even when its item closed.
+**Next ID: TASK-006** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -14,7 +14,7 @@ by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 4 | done (kept for history) |
+| [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -36,3 +36,4 @@ by construction rather than by discipline.
   rv32ui + directed hazard suite + spike lockstep + riscv-formal retire).
   Outcome: core/DV/formal green, GTKW verified, HAS/MAS skeletons committed.
   Commit range: Task 1 through Task 7.
+- **TASK-005** — merlin HAS/MAS rewritten against the RTL and built to PDF for the first time (figures from simulation), shared blocks linked to common-rv32i, workbook; BUG-001 filed

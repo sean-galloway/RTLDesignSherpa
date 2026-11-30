@@ -1,0 +1,61 @@
+// merlin_pipeline - MAS Figure 1.1 (merlin_core).
+// House style: vault/handbook/authoring/block-diagrams.md.
+// The instruction flows DOWN the center column through the four pipeline
+// registers. The instruction port is an interface of its own at the top; the
+// data port is the boundary bar: the access leaves from MEM and the load word
+// climbs back into WB (green). Results forwarded back to EX and the register
+// write climb back (green). The EX redirect and the WB halt reach the PC as
+// sideband (dashed). Source of truth: rtl/top/merlin_core.sv.
+digraph merlin_pipeline {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="1.1", ranksep="0.55", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>merlin_core - five stages on clk, one instruction per stage, mem_wait holds every register</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    imem  [label="Instruction port (comb read of imem_addr,\nor registered read at imem_addr_next)\nimem_rdata = word at the PC", style="rounded,filled", fillcolor="#E2EFDA"];
+    pc    [group=C, label="IF: PC register and next-PC mux\nmerlin_core\nhalt > mem_wait > EX redirect > interlock > PC + 4", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
+    ifid  [group=C, label="IF/ID\nmerlin_if_id - u_if_id\n{pc, insn, valid}", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
+    id    [group=C, label="ID: decode, immediate, register read + WB bypass,\nforward selects, load-use and load-to-branch interlocks\nrv32i_decode, rv32i_imm_gen, merlin_hazard", width=4.6];
+    rf    [label="Register file\nkestrel_regfile - u_regfile\n2 comb reads, 1 write (no reset)", shape=cylinder, fillcolor="#E8DFF5"];
+    idex  [group=C, label="ID/EX + forward-select register\nmerlin_id_ex - u_id_ex, ex_fwd_a / ex_fwd_b", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
+    ex    [group=C, label="EX: forward muxes, ALU, branch compare,\ntarget, misalign checks, link into alu_y\nrv32i_alu - u_alu", width=4.6];
+    exmem [group=C, label="EX/MEM\nmerlin_ex_mem - u_ex_mem", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
+    mem   [group=C, label="MEM: data request, store lanes + strobes", width=4.6];
+    memwb [group=C, label="MEM/WB\nmerlin_mem_wb - u_mem_wb (never flushed)", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.6];
+    wb    [group=C, label="WB: load align + extend, writeback select,\nhalt detect (halt_q), RVFI retire", width=4.6];
+
+    bar   [label="Data port (registered read):  dmem_req, dmem_addr, dmem_wstrb, dmem_wdata out in MEM  ->  dmem_rdata in WB   |   mem_wait in",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.0, height=0.5, fontsize=11];
+
+    pc    -> ifid  [xlabel="pc", penwidth=1.8];
+    ifid  -> id    [penwidth=1.8, xlabel="instruction"];
+    id    -> idex  [penwidth=1.8, xlabel="control,\noperands,\nselects"];
+    idex  -> ex    [penwidth=1.8, xlabel="to EX"];
+    ex    -> exmem [penwidth=1.8, xlabel="alu_y,\nnext pc"];
+    exmem -> mem   [penwidth=1.8, xlabel="to MEM"];
+    mem   -> memwb [penwidth=1.8, xlabel="record"];
+    memwb -> wb    [penwidth=1.8, xlabel="to WB"];
+
+    pc    -> imem  [xlabel="imem_addr /\nimem_addr_next"];
+    imem  -> ifid  [color="#1A7A1A", xlabel="instruction\nword"];
+
+    id    -> rf    [xlabel="rs1, rs2\nread"];
+    rf    -> wb    [dir=back, color="#1A7A1A", xlabel="register\nwrite"];
+
+    mem   -> bar   [xlabel="load / store"];
+    wb    -> bar   [dir=back, color="#1A7A1A", xlabel="load word"];
+
+    fwd   [label="Forward sources\nEX/MEM alu_y (one ahead)\nwb_rd_wdata / MEM/WB alu_y (two ahead)", shape=box, fillcolor="white"];
+    ex    -> fwd   [dir=back, color="#1A7A1A", xlabel="forwarded\noperands"];
+    fwd   -> wb    [dir=back, color="#1A7A1A", xlabel="WB value"];
+
+    pc    -> ex    [dir=back, style=dashed, color="#777777", xlabel="EX redirect\n(taken branch, jump)"];
+    pc    -> wb    [dir=back, style=dashed, color="#777777", xlabel="halt: freeze PC,\nflush IF/ID, ID/EX, EX/MEM"];
+
+    { rank=same; imem; pc; }
+    { rank=same; idex; rf; }
+    { rank=same; exmem; fwd; }
+}

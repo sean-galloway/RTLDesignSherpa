@@ -1,0 +1,56 @@
+// merlin_forwarding - MAS figure: operand forwarding.
+// House style: vault/handbook/authoring/block-diagrams.md.
+// Left column: the select is computed in ID and registered beside ID/EX.
+// Center: the operand read in ID (with the WB-to-ID bypass) rides ID/EX into
+// two mux families in EX: the ALU operands take the full WB value, the
+// branch / JALR operands take MEM/WB alu_y (never load data). Results that
+// come back from later stages are green. The bar is what EX feeds.
+// Source of truth: rtl/top/merlin_core.sv:255-404, 427-509; rtl/fub/merlin_hazard.sv.
+digraph merlin_forwarding {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.8", ranksep="0.55", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>Operand forwarding: selects computed in ID, registered, muxed in EX (on clk)</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    idin  [label="ID instruction\nrs1 / rs2 fields (IF/ID)", style="rounded,filled", fillcolor="#E2EFDA", width=3.2];
+    prod  [label="Producers one and two ahead\nID/EX rd, rd_wen & valid\nEX/MEM rd, rd_wen & valid", style="rounded,filled", fillcolor="#E2EFDA"];
+
+    hz    [label="Select compare (combinational)\nmerlin_hazard - u_hazard\nEX/MEM producer > MEM/WB producer > regfile; x0 never", width=3.2];
+    rf    [label="Register file read + WB-to-ID bypass\nkestrel_regfile - u_regfile\nwb_rd_addr == rs && rs != 0 && wb_rd_wen_eff ? wb_rd_wdata", shape=cylinder, fillcolor="#E8DFF5"];
+
+    sel   [label="Select register\nex_fwd_a / ex_fwd_b (merlin_core)\nreset / flush: FWD_IDEX; holds on mem_wait", shape=box, peripheries=2, fillcolor="#D6E4F0", width=3.2];
+    idex  [label="ID/EX\nmerlin_id_ex - u_id_ex\nrs1_data, rs2_data", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    exm   [label="EX/MEM alu_y\n(one ahead; link and LUI\nalready in it, CSR stub = 0)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    wbv   [label="MEM/WB value\nwb_rd_wdata (load or alu_y)\nmem_wb_q.alu_y (non-load)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    mux   [label="EX operand muxes (one select drives both families)\nALU:     ex_rs1_fwd / ex_rs2_fwd = 00 ID/EX | 01 EX/MEM alu_y | 10 wb_rd_wdata\nbranch: br_rs1 / br_rs2         = 00 ID/EX | 01 EX/MEM alu_y | 10 MEM/WB alu_y (no load data)", width=6.5];
+
+    alu   [label="ALU operands + ALU\nalu_a: PC | 0 (LUI) | ex_rs1_fwd\nalu_b: imm | ex_rs2_fwd\nrv32i_alu - u_alu", width=3.4];
+    br    [label="Branch compare + JALR target\ncmp_eq / cmp_lt on br_rs1, br_rs2\n(br_rs1 + imm) & ~1", width=3.4];
+
+    bar   [label="To EX/MEM: alu_y, store_data (= ex_rs2_fwd), ls offset (ex_rs1_fwd[1:0])   |   To the PC: ex_flush, ex_target",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=9.0, height=0.5, fontsize=11];
+
+    idin -> hz   [xlabel="rs1, rs2"];
+    prod -> hz   [xlabel="rd, wen"];
+    idin -> rf   [xlabel="read address"];
+    hz   -> sel  [xlabel="id_fwd_a / b"];
+    rf   -> idex [xlabel="rs*_data_eff"];
+    sel  -> mux  [style=dashed, color="#777777", xlabel="select"];
+    idex -> mux  [penwidth=1.8, xlabel="00"];
+    exm  -> mux  [color="#1A7A1A", xlabel="01"];
+    wbv  -> mux  [color="#1A7A1A", xlabel="10"];
+    mux  -> alu  [penwidth=1.8, xlabel="ALU\noperands"];
+    mux  -> br   [xlabel="branch\noperands"];
+    alu  -> bar  [penwidth=1.8, xlabel="alu_y, store data"];
+    br   -> bar  [xlabel="taken, target"];
+
+    { rank=same; idin; prod; }
+    { rank=same; hz; rf; }
+    { rank=same; sel; idex; exm; wbv; }
+    { rank=same; alu; br; }
+    sel -> idex [style=invis]; idex -> exm [style=invis]; exm -> wbv [style=invis];
+}

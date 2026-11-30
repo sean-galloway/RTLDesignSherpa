@@ -21,20 +21,55 @@
 
 <!-- End Header -->
 
+
 # System Overview and Context
 
 ## Place in the Falcon Suite
 
-This chapter will describe merlin as the rung-2 pipelined core in the RISC-V Falcon suite, positioned between the single-cycle kestrel and future superscalar or out-of-order designs.
+| Rung | Core | Organization | What it adds |
+|------|------|--------------|--------------|
+| 1 | kestrel | Single cycle | RV32I, the halt contract, RVFI |
+| 2 | **merlin** | **Five-stage pipeline** | **Pipeline registers, forwarding, interlocks, flushes** |
+| 3 | peregrine | merlin's pipeline extended | Branch predictor, machine-mode traps and CSRs, M unit, caches |
+| 4 | gyrfalcon | Out of order | Rename, reorder buffer, reservation stations |
 
-## High-Level Block Diagram
+: The falcon ladder (garuda, planned, sits above gyrfalcon; gatling is not a ladder rung)
 
-> **Placeholder:** A house-style graphviz block diagram will be added in a follow-on task. It will show the IF/ID/EX/MEM/WB stages, the memory ports, and the RVFI retire channel.
+## System Context
+
+### Figure 2.1: merlin_core in a system
+
+![System context](../assets/graphviz/merlin_system_context.png)
+
+**Source:** [merlin_system_context.dot](../assets/graphviz/merlin_system_context.dot)
+
+The core has one clock, one active-low reset, an instruction port that reads every cycle, a data port with a request and byte strobes, a single hold input (`mem_wait`) for both ports, a halt output with a cause, and the RVFI retire channel. There is no bus protocol: an integrator who needs one wraps the ports, as peregrine's top does.
 
 ## Pipeline at a Glance
 
-This section will summarize the five stages, the registered-read memory contract, and the key micro-architectural features (forwarding, load-use interlock, branch flush).
+### Figure 2.2: merlin_core pipeline
+
+![merlin_core pipeline](../assets/graphviz/merlin_pipeline.png)
+
+**Source:** [merlin_pipeline.dot](../assets/graphviz/merlin_pipeline.dot)
+
+| Stage | Work |
+|-------|------|
+| IF | The PC addresses the instruction memory |
+| ID | Decode, immediate, register read; hazard detection |
+| EX | ALU, branch compare and redirect, forwarding |
+| MEM | Data memory request; store byte lanes |
+| WB | Load data aligned; register written; halt decided; RVFI retire |
+
+: The five stages
+
+Boundary-visible consequences of the pipeline:
+
+- One instruction retires per cycle when nothing stalls.
+- A taken branch, JAL or JALR costs two cycles; a load whose result is used by the next instruction costs one; a load feeding a branch or JALR costs up to two (Performance).
+- An instruction is fetched (`imem_addr`) four cycles before it retires, and the data access of a load or store is issued one cycle before it retires.
+- Halt is decided in WB, so the halting instruction is the last to retire and nothing behind it writes a register or memory.
 
 ---
 
-**Last Updated:** 2026-11-01
+**Last Updated:** 2026-11-29
