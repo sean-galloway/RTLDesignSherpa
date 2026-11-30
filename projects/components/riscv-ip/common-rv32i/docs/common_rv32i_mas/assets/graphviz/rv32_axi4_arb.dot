@@ -1,0 +1,44 @@
+// rv32_axi4_arb - common-rv32i MAS Figure 2.7.
+// House style: vault/handbook/authoring/block-diagrams.md.
+// The NM masters enter at the top. AR (left) and AW (center) each pass a
+// round-robin pick with a registered grant held to the handshake; W follows
+// the AW owner (center-right). R and B climb back up the right edge, routed
+// by the master field of the id. The bar is the fabric port.
+// Source of truth: rtl/fub/rv32_axi4_arb.sv.
+digraph rv32_axi4_arb {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.9", ranksep="0.7", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>rv32_axi4_arb: NM masters onto one AXI4 port; AR and AW picked independently, W follows AW, R / B by id</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    m_in   [label="Master side s_axi_* (comb), masters 0 .. NM-1\nAR, AW, W in; R, B out",
+            shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", width=8.5];
+
+    ar_arb [label="u_ar_arb\narbiter_round_robin, ACK mode", shape=invtrapezium, fillcolor="#FFF2CC", width=3.0, height=0.6];
+    aw_arb [label="u_aw_arb\narbiter_round_robin, ACK mode\nblock_arb = r_w_busy", shape=invtrapezium, fillcolor="#FFF2CC", width=3.0, height=0.7];
+    ar_mux [label="AR forward (combinational)\nfields of grant_id;\narid = {grant_id, id}", width=2.6];
+    aw_mux [label="AW forward (combinational)\nawvalid masked by ~r_w_busy;\nawid = {grant_id, id}", width=2.6];
+    wown   [label="W owner\nr_w_busy, r_w_owner\nset at AW handshake,\ncleared at wlast", shape=box, peripheries=2, fillcolor="#D6E4F0", width=2.2];
+    route  [label="Response route (combinational)\nmaster = id[FIW-1 -: MI_W]\nrvalid / bvalid to that master,\nits rready / bready back", width=2.8];
+
+    bar    [label="Fabric port m_axi_* (comb): AR, AW, W out (Ax LOCK/CACHE/PROT/QOS/REGION = 0) | R, B in",
+            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.5, fontsize=11];
+
+    m_in   -> ar_arb [xlabel="RD: arvalid[NM]", penwidth=1.8];
+    m_in   -> aw_arb [xlabel="WR: awvalid[NM]", penwidth=1.8];
+    ar_arb -> ar_mux [xlabel="grant (held\nto handshake)", penwidth=1.8];
+    aw_arb -> aw_mux [xlabel="grant (held\nto handshake)", penwidth=1.8];
+    ar_mux -> bar    [xlabel="AR", penwidth=1.8];
+    aw_mux -> bar    [xlabel="AW", penwidth=1.8];
+    aw_mux -> wown   [style=dashed, color="#777777", xlabel="AW handshake:\nowner = grant_id"];
+    m_in   -> wown   [xlabel="WR data:\nW of the owner", penwidth=1.8];
+    wown   -> bar    [xlabel="W (only after\nthe AW handshake)", penwidth=1.8];
+    m_in   -> route  [dir=back, color="#1A7A1A", xlabel="R, B to the\nissuing master"];
+    route  -> bar    [dir=back, color="#1A7A1A", xlabel="R, B"];
+
+    { rank=same; ar_arb; aw_arb; }
+    { rank=same; ar_mux; aw_mux; }
+}

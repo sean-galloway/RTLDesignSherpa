@@ -1,0 +1,43 @@
+// rv32_mdu - common-rv32i MAS Figure 2.4.
+// House style: vault/handbook/authoring/block-diagrams.md.
+// Operands flow down the center: decode at start, the payload registers,
+// the step logic, the result fixup, out at the bar. The step result climbs
+// back into the payload (feedback, right edge). Control (busy / done /
+// count) sits on the left and gates the payload as sideband.
+// Source of truth: rtl/fub/rv32_mdu.sv.
+digraph rv32_mdu {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="1.0", ranksep="0.6", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>rv32_mdu: start, 32 radix-2 steps (or one DSP product), done held until consume</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    ctl_in [label="Control in (comb)\nstart, cancel, consume", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", width=2.4];
+    op_in  [label="Operands in (comb)\nfunct3, a (rs1), b (rs2)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", width=2.6];
+
+    opdec  [label="Operation decode (combinational)\nsignedness, |a|, |b|, sel_hi, neg\ndiv0, ovf (early-out)", width=3.0];
+    ctl    [label="Control registers\nr_busy, r_done, r_count[4:0]\ncancel > start > step > consume", shape=box, peripheries=2, fillcolor="#D6E4F0", width=2.6];
+    pay    [label="Payload registers (no reset)\nr_is_div, r_sel_hi, r_neg, r_opnd, r_acc[63:0]\nload on every idle cycle", shape=box, peripheries=2, fillcolor="#D6E4F0", width=3.4];
+    step   [label="Step logic (combinational)\nmul: shift-add | div: restoring shift-subtract\nMUL_DSP: one 32x32 product", width=3.4];
+    fix    [label="Result fixup (combinational)\nword = sel_hi ? acc[63:32] : acc[31:0]\nneg ? ~word + carry : word", width=3.4];
+
+    bar    [label="Outputs: done (flopped); result, idle (comb from flops)",
+            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=8.0, height=0.5, fontsize=11];
+
+    op_in -> opdec [xlabel="operands", penwidth=1.8];
+    opdec -> pay   [xlabel="magnitudes, select,\nsign; early-out value", penwidth=1.8];
+    pay   -> step  [xlabel="r_acc, r_opnd", penwidth=1.8];
+    pay   -> fix   [xlabel="r_acc, sel_hi, neg", penwidth=1.8];
+    pay   -> step  [dir=back, color="#1A7A1A", xlabel="next r_acc"];
+    fix   -> bar   [xlabel="result", penwidth=1.8];
+
+    ctl_in -> ctl  [xlabel="start, cancel,\nconsume", penwidth=1.8];
+    opdec  -> ctl  [style=dashed, color="#777777", xlabel="early-out"];
+    ctl    -> pay  [style=dashed, color="#777777", xlabel="load enable\n(idle / busy)"];
+    ctl    -> bar  [xlabel="done, idle", penwidth=1.8];
+
+    { rank=same; ctl_in; op_in; }
+    step -> fix [style=invis];
+}

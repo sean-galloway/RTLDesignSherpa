@@ -1,0 +1,44 @@
+// rv32_csr - common-rv32i MAS Figure 2.3.
+// House style: vault/handbook/authoring/block-diagrams.md.
+// Three flows: the commit (write / trap / mret) comes down the center into
+// the state registers; the read port reads them back up on the left
+// (green); the interrupt pins come down the right into the registered
+// decision. The bar is the set of outputs to the core.
+// Source of truth: rtl/fub/rv32_csr.sv.
+digraph rv32_csr {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="1.0", ranksep="0.7", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>rv32_csr: combinational read, commit updates, registered interrupt decision</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    rd_in  [label="Read port (comb)\nraddr", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", width=2.2];
+    cm_in  [label="Commit port (sampled at the edge)\nwen, waddr, wdata; trap_take, trap_cause,\ntrap_epc, trap_tval; mret_take", shape=box, style="rounded,filled", fillcolor="#E2EFDA", width=3.4];
+    irq_in [label="Interrupt pins (sampled at the edge)\nirq_software, irq_timer, irq_external,\nirq_buserr (BUSERR_EN), irq_block", shape=box, style="rounded,filled", fillcolor="#E2EFDA", width=3.2];
+
+    rmux   [label="Read decode (combinational)\nunique case raddr -> rdata, r_exists\nPMP 0x3A0-0x3EF reads 0", width=2.6];
+    upd    [label="Update priority (combinational)\ntrap_take > mret_take > wen\nwrite masks per CSR", width=3.4];
+    state  [label="CSR state (flops, reset 0)\nMIE, MPIE, mie, mtvec[31:2], mscratch,\nmepc[31:2], mcause, mtval", shape=box, peripheries=2, fillcolor="#D6E4F0", width=3.4];
+    dec    [label="Interrupt decision (registered)\nw_irq_en = mie & mip & MIE\nr_irq_pending, r_irq_cause\n(BUSERR > MEI > MSI > MTI)", shape=box, peripheries=2, fillcolor="#D6E4F0", width=3.2];
+
+    bar    [label="To the core: rdata, r_exists (comb) | mtvec, mepc, irq_pending, irq_cause (flopped) | buserr_clear (comb)",
+            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.0, height=0.5, fontsize=11];
+
+    rd_in -> rmux  [xlabel="CSR address", penwidth=1.8];
+    cm_in -> upd   [xlabel="write / trap / mret", penwidth=1.8];
+    upd   -> state [xlabel="next values", penwidth=1.8];
+    irq_in -> dec  [xlabel="mip bits,\nblock", penwidth=1.8];
+    rmux  -> state [dir=back, color="#1A7A1A", xlabel="register values"];
+    state -> dec   [style=dashed, color="#777777", xlabel="mie, MIE"];
+    upd   -> dec   [style=dashed, color="#777777", xlabel="clear on\nwen / trap / mret"];
+    rmux  -> bar   [xlabel="rdata, r_exists", penwidth=1.8];
+    state -> bar   [xlabel="mtvec, mepc", penwidth=1.8];
+    dec   -> bar   [xlabel="irq_pending,\nirq_cause", penwidth=1.8];
+    upd   -> bar   [style=dashed, color="#777777", xlabel="buserr_clear\n(wen to 0x7C0)"];
+
+    { rank=same; rd_in; cm_in; irq_in; }
+    { rank=same; rmux; upd; }
+
+}

@@ -1,0 +1,44 @@
+// rv32_icache - common-rv32i MAS Figure 2.6.
+// House style: vault/handbook/authoring/block-diagrams.md.
+// The fetch flow comes down the left: next PC into the read registers,
+// the registered word and tag, the hit test, out at the bar. The refill
+// request goes down the center to the AXI AR at the bar; the R beats
+// climb back up the right (green) into the data and tag RAMs.
+// Source of truth: rtl/fub/rv32_icache.sv.
+digraph rv32_icache {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="1.0", ranksep="0.65", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>rv32_icache: registered-read fetch, blocking line refill over AXI4, invalidate</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    f_in   [label="Fetch side in (comb)\nfetch_addr, fetch_addr_next_nw, hold", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", width=3.0];
+    inv_in [label="Invalidate in (comb)\ninv_req (level)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", width=2.2];
+
+    rdsel  [label="Read address (combinational)\nREPLAY ? fetch_addr : fetch_addr_next_nw\nenable = ~hold | REPLAY", width=3.0];
+    dram   [label="Data RAM r_data (block)\nSETS x BEATS x AXI_DW\nsync read into r_rd_beat", shape=cylinder, fillcolor="#E8DFF5"];
+    tram   [label="Tag RAM r_tag (distributed)\nread into r_tag_q;\nvalid flops r_valid (reset)", shape=cylinder, fillcolor="#E8DFF5"];
+    hit    [label="Hit / stall (combinational)\nhit = IDLE & valid & tag_q == tag\nstall, fetch_fault, inv_ack, miss_start", width=3.0];
+    fsm    [label="Refill sequencer\nIDLE -> AR -> FILL -> REPLAY | FAULT\nr_fill_idx, r_fill_tag, r_fill_beat, r_fill_err", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", width=3.4];
+
+    bar    [label="Fetch out: fetch_rdata (flopped beat + word select), stall, fetch_fault, inv_ack (comb) | AXI4 AR out (flopped state), R in",
+            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11.0, height=0.5, fontsize=11];
+
+    f_in  -> rdsel [xlabel="next PC, hold", penwidth=1.8];
+    rdsel -> dram  [xlabel="{index, beat}", penwidth=1.8];
+    rdsel -> tram  [xlabel="index"];
+    dram  -> bar   [xlabel="fetch_rdata", penwidth=1.8];
+    tram  -> hit   [xlabel="tag_q, valid"];
+    hit   -> bar   [xlabel="stall, fault", penwidth=1.8];
+    hit   -> fsm   [style=dashed, color="#777777", xlabel="miss_start"];
+    inv_in -> fsm  [xlabel="invalidate", penwidth=1.8];
+    fsm   -> bar   [xlabel="AR: line address,\narlen = BEATS-1", penwidth=1.8];
+    fsm   -> dram  [dir=back, color="#1A7A1A", style=invis];
+    bar   -> dram  [color="#1A7A1A", xlabel="R beats\n(write at fill index)", constraint=false];
+    fsm   -> tram  [style=dashed, color="#777777", xlabel="tag + valid at\nlast beat; clear all\non invalidate"];
+
+    { rank=same; f_in; inv_in; }
+    { rank=same; dram; tram; }
+}

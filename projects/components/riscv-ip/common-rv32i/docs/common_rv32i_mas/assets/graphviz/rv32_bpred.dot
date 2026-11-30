@@ -1,0 +1,46 @@
+// rv32_bpred - common-rv32i MAS Figure 2.5.
+// House style: vault/handbook/authoring/block-diagrams.md.
+// The lookup flows down the left: the fetch PC indexes the BTB and BHT,
+// the reads climb back (green) into the lookup compare, and the guess
+// leaves at the bar. The update flows down the right: the resolved
+// instruction reads its old entry and counter (green), and the update
+// rule writes them (the tables are shared by both columns).
+// Source of truth: rtl/fub/rv32_bpred.sv.
+digraph rv32_bpred {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="1.6", ranksep="0.65", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>rv32_bpred: combinational lookup per slot, one update per cycle (BP_EN=1)</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    lk_in  [label="Lookup port (comb)\nlookup_pc", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", width=2.8];
+    up_in  [label="Update port (comb)\nupd_valid, upd_pc, upd_cond, upd_uncond,\nupd_taken, upd_target, upd_pred_taken", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", width=3.6];
+
+    slot   [label="Slot PCs (combinational)\nFETCH_W=1: lookup_pc\nFETCH_W=2: {pc[31:3],000}, {pc[31:3],100}", width=2.8];
+    lkcmp  [label="Lookup compare, per slot (combinational)\nhit = valid & tag match\ntaken = hit & (uncond | ctr[1])", width=2.8];
+    uprule [label="Update rule (combinational)\ncond_hit; ctr_next: install 01 / step\nbtb_we, btb_kill, bht_we", width=3.6];
+
+    btb    [label="BTB\nBTB_ENTRIES x {tag, target[31:2], uncond}\nLUTRAM, no reset + valid flops (reset)", shape=cylinder, fillcolor="#E8DFF5"];
+    bht    [label="BHT\nBHT_ENTRIES x 2-bit counter\nLUTRAM, no reset", shape=cylinder, fillcolor="#E8DFF5"];
+
+    bar    [label="Prediction out (comb): pred_taken[FETCH_W-1:0], pred_target[FETCH_W-1:0]",
+            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=7.5, height=0.5, fontsize=11];
+
+    lk_in -> slot   [xlabel="fetch PC", penwidth=1.8];
+    slot  -> lkcmp  [xlabel="slot PC", penwidth=1.8];
+    lkcmp -> btb    [dir=back, color="#1A7A1A", xlabel="entry, valid"];
+    lkcmp -> bht    [dir=back, color="#1A7A1A", xlabel="counter"];
+
+    up_in  -> uprule [xlabel="resolved\ninstruction", penwidth=1.8];
+    uprule -> btb    [xlabel="entry RMW"];
+    uprule -> bht    [xlabel="counter RMW"];
+
+    bht -> bar [style=invis];
+    lkcmp -> bar [xlabel="guess per slot", penwidth=1.8];
+
+    { rank=same; lk_in; up_in; }
+    { rank=same; lkcmp; uprule; }
+    btb -> bht [style=invis];
+}
