@@ -19,6 +19,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+CSV = ROOT / "csv"     # every char CSV lives in csv/ (owner, 2026-11-29)
 PROFILES = ("every", "windows", "half_threads", "half_burst", "half_burst8", "half_gap", "concurrent", "multigen")
 # short column / preset names, so a two-controller table fits a portrait page
 SHORT = {"granite": "G", "pumice": "P"}
@@ -38,7 +39,7 @@ def mc_rows(name: str, tag: str, date: str, prof: str) -> dict[str, dict[str, di
     """scenario -> config -> row, or None when the controller is dropped or the CSV is missing."""
     if tag == "-":
         return None
-    path = ROOT / f"char_{name}_{tag}_{prof}_{date}.csv"
+    path = CSV / f"char_{name}_{tag}_{prof}_{date}.csv"
     if not path.exists():
         print(f"\n> {prof}: missing {path.name}")
         return None
@@ -84,7 +85,7 @@ def main(argv: list[str]) -> int:
           " over LiteDRAM. Cells are max(write, read) MB/s.")
     summary = []
     for prof in profiles:
-        lpath = ROOT / f"char_litedram_{ltag}_{prof}_{ldate}.csv"
+        lpath = CSV / f"char_litedram_{ltag}_{prof}_{ldate}.csv"
         if not lpath.exists():
             print(f"\n> {prof}: missing {lpath.name}")
             continue

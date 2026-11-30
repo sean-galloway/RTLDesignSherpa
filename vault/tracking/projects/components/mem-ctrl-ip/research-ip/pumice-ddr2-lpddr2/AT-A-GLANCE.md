@@ -39,7 +39,7 @@ images built from one commit (pumice `char_postfix_2026-10-03.csv`, LiteDRAM
 571.3 pre-fix — `docs/char_results/FINDINGS_litedram_ab_2026-10-03.md`). The
 concurrent row is the 2026-10-04 re-verification on the same 2026-10-03 images
 (`reports/concurrent_postfix_2026-10-04.csv`,
-`char_results/litedram_concurrent_2026-10-04.csv`; 570.1 / 285.6 pre-fix) —
+`char_results/csv/litedram_concurrent_2026-10-04.csv`; 570.1 / 285.6 pre-fix) —
 the full A/B table is the addendum in FINDINGS_litedram_ab_2026-10-03.md.
 
 Roughly **five times the logic for equal streaming bandwidth** — and 2.0x
@@ -784,7 +784,7 @@ controller cycle). Raw CSVs in `docs/char_results/`; reproduce with
 ### Single stream, one direction at a time (`open_page`) — measured 2026-09-10/14, pre-sdpram-fix
 
 > **Vintage + post-fix cross-check.** This table is the 2026-09-10/14
-> single-stream campaign (`docs/char_results/board_2026-09-10_burstlen.csv`),
+> single-stream campaign (`docs/char_results/csv/board_2026-09-10_burstlen.csv`),
 > pre-sdpram-fix (2026-10-02). The page-friendly rows re-measured essentially
 > unchanged 2026-10-03 (row_major bl8 rd 572.2, incremental bl8 rd 561.6,
 > `char_postfix_2026-10-03.csv`). The `col_major` rows moved between the

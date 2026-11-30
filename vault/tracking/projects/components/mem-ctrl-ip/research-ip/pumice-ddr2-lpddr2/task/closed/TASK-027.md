@@ -45,7 +45,7 @@ That flow already exists and is documented as **WIRED** in its `HARNESS_PLAN.md`
 
 **DONE 2026-09-10 — measured.** Timing-clean LiteDRAM bitstream (WNS +0.195, after
 adding the core's CRG reset-strobe false path), `--char-profile matrix --char-scale 1000`,
-14/14 integrity, saved as `docs/char_results/litedram_2026-09-10_matrix.csv` with the
+14/14 integrity, saved as `docs/char_results/csv/litedram_2026-09-10_matrix.csv` with the
 write-up `FINDINGS_litedram_ab_2026-09-10.md`. Headline: LiteDRAM reads 564-579 MB/s
 (94-97% of peak) through the identical harness where pumice reads 291.7; writes equal
 (~554-569 vs 551-570). The read ceiling is pumice's, not the operating point's -- see

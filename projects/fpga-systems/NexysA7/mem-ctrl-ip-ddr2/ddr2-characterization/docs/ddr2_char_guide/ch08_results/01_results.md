@@ -13,7 +13,8 @@ profile, 0 mismatched beats on all three. Granite and pumice run their shipped
 `defaults` (the FPGA SKUs, built at HEAD 2026-11-29, timing met under the
 0.2 ns budget); LiteDRAM has one configuration. The full record, with every
 profile's per-scenario table and the per-plane area breakdown, is
-`char_results/compare_three_way_2026-11-29.md`.
+`char_results/compare_three_way_2026-11-29.md`, and as a PDF
+`docs/LiteDRAM_granite_pumice_Comparison_2026-11-29.pdf`.
 
 | | LiteDRAM | granite | pumice |
 |---|---|---|---|

@@ -102,7 +102,7 @@ lists:
 # ---- Project-specific title page (only this block varies per project) ----
 title_page:
   enabled: true
-  logo: "../docs/ddr2_char_guide/assets/images/logo.png"
+  logo: "../ddr2_char_guide/assets/images/logo.png"
   logo_width: 2.5
   company: "RTL Design Sherpa"
   title: "LiteDRAM / granite / pumice"

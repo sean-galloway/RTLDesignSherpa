@@ -74,7 +74,7 @@ doc/table repinned, task done-criteria met:
   was the one gap in the 10-03 campaign): pumice 571.1 / LiteDRAM 285.8 MB/s
   total 1+1 row_major (2.00x stands), multigen 569.8 / 316.5 (1.80x stands).
   Raw: `build-perf/reports/{concurrent,multigen}_postfix_2026-10-04.csv`,
-  `ddr2-characterization/char_results/litedram_{concurrent,multigen}_2026-10-04.csv`.
+  `ddr2-characterization/char_results/csv/litedram_{concurrent,multigen}_2026-10-04.csv`.
 - **Knee (PUMICE-036) did not move.** 48-point spot-check at gaps 0/4/8/15
   (`build-perf/reports/bank_gap_sweep_postfix_2026-10-04.json`): 4+4 reproduces
   the committed pre-fix record to the digit (bus 550.0 vs 549.9 MB/s); every

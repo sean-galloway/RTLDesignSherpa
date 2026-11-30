@@ -15,7 +15,7 @@ subclass below turns those calls into no-ops so the shared suite runs
 unchanged, and a single `litedram` config stands in for the pumice presets.
 
     make host-litedram_char ARGS="--char-profile matrix --char-scale 1000 \
-                                  --csv ../char_results/litedram_YYYY-MM-DD.csv"
+                                  --csv ../char_results/csv/litedram_YYYY-MM-DD.csv"
 """
 from __future__ import annotations
 

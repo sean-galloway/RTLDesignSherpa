@@ -312,7 +312,7 @@ and d36ee4882): `build-perf/fpga/bitstream/ddr2_char_pumice_sku75_lane_2026-11-2
 WNS +0.089 ns, 0 failing, WHS +0.008, 39,613 LUT (+598 over the 11-09 lane-off
 build at +0.002 ns; both are noise-level margins). Arms: lane off (no TEST_DUAL_ISSUE)
 and lane on (`TEST_DUAL_ISSUE=1`, row_phase 1), interleaved per profile,
-`PUMICE_MC_CLK_HZ=75000000`. CSVs: `char_results/char_pumice_sku75lane{0,1}*_2026-11-27.csv`.
+`PUMICE_MC_CLK_HZ=75000000`. CSVs: `char_results/csv/char_pumice_sku75lane{0,1}*_2026-11-27.csv`.
 
 | profile | rows | mismatched off / on | wr / rd on vs off (mean) | worst row |
 |---|---|---|---|---|

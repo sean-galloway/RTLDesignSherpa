@@ -4,6 +4,7 @@ from pathlib import Path
 from collections import defaultdict
 
 ROOT = Path(__file__).parent
+CSV = ROOT / "csv"     # every char CSV lives in csv/ (owner, 2026-11-29)
 
 def load(path):
     rows = []
@@ -19,9 +20,9 @@ def load(path):
             rows.append(r)
     return rows
 
-granite = load(ROOT / 'char_granite_n8_soak_2026-10-13.csv')
-pumice = load(ROOT / 'char_pumice_soak_2026-10-13.csv')
-litedram = load(ROOT / 'char_litedram75_soak_2026-10-13.csv')
+granite = load(CSV / 'char_granite_n8_soak_2026-10-13.csv')
+pumice = load(CSV / 'char_pumice_soak_2026-10-13.csv')
+litedram = load(CSV / 'char_litedram75_soak_2026-10-13.csv')
 
 scenarios = ['incremental', 'row_major', 'col_major', 'col_major_interleaved']
 granite_configs = ['defaults', 'close_page', 'bank_interleave', 'open_page', 'inorder', 'age_thr']

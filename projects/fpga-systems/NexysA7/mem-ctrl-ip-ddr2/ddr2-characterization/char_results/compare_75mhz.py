@@ -5,6 +5,7 @@ from pathlib import Path
 from collections import defaultdict
 
 ROOT = Path(__file__).parent
+CSV = ROOT / "csv"     # every char CSV lives in csv/ (owner, 2026-11-29)
 
 def read_csv(path):
     with open(path, newline='') as f:
@@ -23,11 +24,11 @@ def best_per_scenario(recs):
 def bytes_per_cycle(bytes_moved, cycles):
     return float(bytes_moved) / float(cycles)
 
-pumice = read_csv(ROOT / 'char_pumice_soak_2026-10-13.csv')
+pumice = read_csv(CSV / 'char_pumice_soak_2026-10-13.csv')
 import sys
 granite_csv = sys.argv[1] if len(sys.argv) > 1 else 'char_granite_soak_2026-10-13.csv'
-granite = read_csv(ROOT / granite_csv)
-litedram = read_csv(ROOT / 'char_litedram75_soak_2026-10-13.csv')
+granite = read_csv(CSV / granite_csv)
+litedram = read_csv(CSV / 'char_litedram75_soak_2026-10-13.csv')
 
 pumice_best = best_per_scenario(pumice)
 granite_best = best_per_scenario(granite)

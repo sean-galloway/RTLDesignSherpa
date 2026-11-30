@@ -229,12 +229,10 @@ build's routed checkpoint (`fpga/build/vivado_project/ddr2_char.runs/impl_1/
 from the commit in the builds table to regenerate one). The figures above
 are the record.
 
-PDF: `compare_three_way_2026-11-29.pdf` beside this file, built through the
-house pipeline from `compare_three_way_index.md` with
-`compare_three_way_styles.yaml` (`bin/md_to_docx.py ... --style
-compare_three_way_styles.yaml --title-page ../docs/ddr2_char_guide/title.md
---expand-index --skip-index-content --toc --number-sections --pdf --lot
---narrow-margins`, the guide's fonts).
+PDF: `docs/LiteDRAM_granite_pumice_Comparison_2026-11-29.pdf`, built by
+`docs/generate_compare_pdf.sh` (the house pipeline, the guide's fonts and title
+header; its index and style file are in `docs/compare_three_way/`). The CSVs
+are in `csv/` beside this file.
 
 ## Per-profile tables, 75 MHz
 

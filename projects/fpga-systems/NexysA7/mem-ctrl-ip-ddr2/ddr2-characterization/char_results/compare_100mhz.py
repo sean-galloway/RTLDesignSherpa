@@ -15,6 +15,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+CSV = ROOT / "csv"     # every char CSV lives in csv/ (owner, 2026-11-29)
 PROFILES = ("every", "windows", "half_threads", "half_burst", "half_burst8", "half_gap", "concurrent", "multigen")
 TIE = 0.02
 
@@ -45,8 +46,8 @@ def main(argv: list[str]) -> int:
     profiles = argv[5:] or list(PROFILES)
     tally = defaultdict(int)
     for p in profiles:
-        gpath = ROOT / f"char_granite_{gtag}_{p}_{gdate}.csv"
-        lpath = ROOT / f"char_litedram_{ltag}_{p}_{ldate}.csv"
+        gpath = CSV / f"char_granite_{gtag}_{p}_{gdate}.csv"
+        lpath = CSV / f"char_litedram_{ltag}_{p}_{ldate}.csv"
         if not gpath.exists() or not lpath.exists():
             print(f"\n### {p}: missing {gpath.name if not gpath.exists() else lpath.name}")
             continue

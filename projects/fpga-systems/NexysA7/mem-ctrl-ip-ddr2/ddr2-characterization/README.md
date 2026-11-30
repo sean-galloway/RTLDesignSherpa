@@ -29,7 +29,7 @@ with its own HAS and MAS in that component's `docs/`.
 
 ## Pattern legend (what each name means)
 
-The names in every `char_results/*.csv` and in `pumice_char.py`'s profiles,
+The names in every `char_results/csv/*.csv` and in `pumice_char.py`'s profiles,
 in plain words. The aggregation (half-burst) families are the `half_*` rows.
 
 **Families** are what one injector walks. The DRAM is x16, a burst is BL8 =

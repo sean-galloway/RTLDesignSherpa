@@ -105,7 +105,7 @@ bitstreams (pumice sha256 `61d35ff7...` still loaded; LiteDRAM sha256
 found). Profiles `concurrent` (1w+1r) and `multigen` (1w+2r), `--char-scale
 1000`. Sources: `build-perf/reports/concurrent_postfix_2026-10-04.csv` +
 `multigen_postfix_2026-10-04.csv` (pumice, 4/4 + 4/4 integrity) and
-`char_results/litedram_concurrent_2026-10-04.csv` +
+`char_results/csv/litedram_concurrent_2026-10-04.csv` +
 `litedram_multigen_2026-10-04.csv` (LiteDRAM, 4/4 + 4/4). LiteDRAM `clk_mhz`
 again reads 100.0 from the identity register (the known flow bug); normalized
 to the real 75 MHz by scaling 0.75 from recorded cycles.

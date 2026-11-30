@@ -45,7 +45,7 @@ the twelve worst; the 100 MHz constraint already pulled most of that in.
 ### Performance: current design on the board at 75 MHz (2026-10-26)
 
 Same harness, same operating point as the LiteDRAM A/B (75 MHz, 1:2, 300
-MT/s DDR2, peak 600 MB/s). CSVs: `char_results/char_granite_agefifo75_*_2026-10-26.csv`.
+MT/s DDR2, peak 600 MB/s). CSVs: `char_results/csv/char_granite_agefifo75_*_2026-10-26.csv`.
 
 | MB/s, peak 600 | LiteDRAM | pumice | granite 15 Oct | granite 26 Oct |
 |---|---|---|---|---|

@@ -36,7 +36,7 @@ place (references/ramulator2/fetch.sh):
   python3 projects/components/mem-ctrl-ip/references/ramulator2/bin/char_model.py run \\
       --config open32 --out <dir>/model_ramulator2_ddr2_open32_<date>.csv
   python3 .../char_model.py compare --model <that csv> \\
-      --measured projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results \\
+      --measured projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv \\
       --granite sku100_2026-11-09 --litedram hx100_2026-10-31 --out <md>
 
 MC-013 added the controller-side axes the configs below sweep (write-drain
@@ -1424,14 +1424,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     t.set_defaults(func=cmd_run_trace)
     c = sub.add_parser("compare", help="model CSV(s) beside measured granite / LiteDRAM CSVs as markdown")
     c.add_argument("--model", nargs="+", required=True)
-    c.add_argument("--measured", required=True, help="the char_results directory")
+    c.add_argument("--measured", required=True, help="the char_results/csv directory")
     c.add_argument("--granite", required=True, help="<point>_<date>, e.g. sku100_2026-11-09")
     c.add_argument("--litedram", default="", help="<point>_<date>, e.g. hx100_2026-10-31")
     c.add_argument("--out", default="")
     c.set_defaults(func=cmd_compare)
     bc = sub.add_parser("board-compare", help="the SKU model CSV(s) beside a board CSV set, cell by cell, with tolerances")
     bc.add_argument("--model", nargs="+", required=True)
-    bc.add_argument("--measured", required=True, help="the char_results directory")
+    bc.add_argument("--measured", required=True, help="the char_results/csv directory")
     bc.add_argument("--granite", required=True, help="<point>_<date>, e.g. sku100def_2026-11-16")
     bc.add_argument("--board-also", nargs="*", default=[],
                     help="more board CSVs of the same point (reruns); a cell with several runs is read by mode")

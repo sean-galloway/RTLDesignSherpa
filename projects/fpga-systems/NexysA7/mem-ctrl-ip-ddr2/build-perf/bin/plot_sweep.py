@@ -59,7 +59,7 @@ class Series:
     def rows(self, profile):
         if profile in self.cache:
             return self.cache[profile]
-        p = os.path.join(C, f"char_{self.ctrl}_{self.tag}_{profile}_{self.date}.csv")
+        p = os.path.join(C, "csv", f"char_{self.ctrl}_{self.tag}_{profile}_{self.date}.csv")
         rows = list(csv.DictReader(open(p))) if os.path.exists(p) else []
         if self.config:
             rows = [r for r in rows if r["config"] == self.config]
