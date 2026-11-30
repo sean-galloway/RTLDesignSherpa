@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""LiteDRAM vs granite vs pumice at one clock, per profile, from the char CSVs beside this file.
+"""LiteDRAM vs granite vs pumice at one clock, per profile, from the char CSVs in csv/.
 
     compare_three_way.py <litedram_tag> <litedram_date> <granite_tag> <granite_date> \
                          <pumice_tag> <pumice_date> [profiles...]
 
 A tag of "-" drops that controller (granite and LiteDRAM at 100 MHz, where pumice has
-no board point). For every scenario: LiteDRAM's one config, each MC's `defaults` preset
-(the configuration it ships with) and its best preset, scored as max(write, read) MB/s --
-the figure compare_100mhz.py and the sweep write-up use. Per profile the geometric mean
-of the defaults / LiteDRAM ratio. Prints Markdown.
+no board point). Prints Markdown:
+
+- per profile, one row per scenario: each controller's write and read MB/s with its
+  shipped configuration (granite and pumice `defaults`; LiteDRAM has one
+  configuration), then granite's and pumice's write and read as multiples of
+  LiteDRAM's for the same scenario;
+- a summary: per profile, the geometric mean of those multiples, write and read
+  separately.
+
+Write and read are never folded into one number: a controller that is fast one way
+and slow the other shows as exactly that. `load()` is the one loader, also used by
+plot_three_way.py, so the charts and the tables cannot disagree.
 """
 from __future__ import annotations
 
@@ -21,9 +29,9 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 CSV = ROOT / "csv"     # every char CSV lives in csv/ (owner, 2026-11-29)
 PROFILES = ("every", "windows", "half_threads", "half_burst", "half_burst8", "half_gap", "concurrent", "multigen")
-# short column / preset names, so a two-controller table fits a portrait page
-SHORT = {"granite": "G", "pumice": "P"}
-PRESET = {"defaults": "def", "open_page": "open", "close_page": "close", "bank_interleave": "bi"}
+MCS = ("granite", "pumice")
+
+Cell = tuple[float, float]          # (write MB/s, read MB/s)
 
 
 def read(path: Path) -> list[dict[str, str]]:
@@ -31,41 +39,37 @@ def read(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(f))
 
 
-def score(r: dict[str, str]) -> float:
-    return max(float(r["wr_bw_mb_s"]), float(r["rd_bw_mb_s"]))
+def _wr_rd(r: dict[str, str]) -> Cell:
+    return float(r["wr_bw_mb_s"]), float(r["rd_bw_mb_s"])
 
 
-def mc_rows(name: str, tag: str, date: str, prof: str) -> dict[str, dict[str, dict[str, str]]] | None:
-    """scenario -> config -> row, or None when the controller is dropped or the CSV is missing."""
-    if tag == "-":
+def load(prof: str, ltag: str, ldate: str, gtag: str, gdate: str, ptag: str, pdate: str
+         ) -> tuple[dict[str, dict[str, Cell]], dict[str, int]] | None:
+    """scenario -> controller -> (write, read) at the shipped configuration, in
+    LiteDRAM's scenario order; plus the profile's integrity counts over every cell
+    of every preset (mismatched beats, cells not ok). None if LiteDRAM's CSV is
+    missing. A controller whose tag is "-" or whose CSV is missing is absent."""
+    lpath = CSV / f"char_litedram_{ltag}_{prof}_{ldate}.csv"
+    if not lpath.exists():
         return None
-    path = CSV / f"char_{name}_{tag}_{prof}_{date}.csv"
-    if not path.exists():
-        print(f"\n> {prof}: missing {path.name}")
-        return None
-    out: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
-    for r in read(path):
-        out[r["scenario"]][r["config"]] = r
-    return out
-
-
-def mismatched(rows: dict[str, dict[str, dict[str, str]]] | None) -> int:
-    if rows is None:
-        return 0
-    return sum(int(r["mismatched"] or 0) for cfgs in rows.values() for r in cfgs.values())
-
-
-def not_ok(rows: dict[str, dict[str, dict[str, str]]] | None) -> int:
-    if rows is None:
-        return 0
-    return sum(r["ok"] not in ("1", "True", "true") for cfgs in rows.values() for r in cfgs.values())
-
-
-def cell(cfgs: dict[str, dict[str, str]]) -> tuple[float, float, str]:
-    """(defaults score, best score, best preset name)."""
-    d = score(cfgs["defaults"]) if "defaults" in cfgs else float("nan")
-    best = max(cfgs, key=lambda c: score(cfgs[c]))
-    return d, score(cfgs[best]), best
+    out: dict[str, dict[str, Cell]] = {}
+    mism = bad = 0
+    for r in read(lpath):
+        out.setdefault(r["scenario"], {})["LiteDRAM"] = _wr_rd(r)
+        mism += int(r["mismatched"] or 0)
+        bad += r["ok"] not in ("1", "True", "true")
+    for name, tag, date in (("granite", gtag, gdate), ("pumice", ptag, pdate)):
+        if tag == "-":
+            continue
+        path = CSV / f"char_{name}_{tag}_{prof}_{date}.csv"
+        if not path.exists():
+            continue
+        for r in read(path):
+            mism += int(r["mismatched"] or 0)
+            bad += r["ok"] not in ("1", "True", "true")
+            if r["config"] == "defaults" and r["scenario"] in out:
+                out[r["scenario"]][name] = _wr_rd(r)
+    return out, {"mismatched": mism, "not_ok": bad}
 
 
 def geomean(xs: list[float]) -> float:
@@ -73,64 +77,75 @@ def geomean(xs: list[float]) -> float:
     return math.exp(sum(math.log(x) for x in xs) / len(xs)) if xs else float("nan")
 
 
+def ratios(rows: dict[str, dict[str, Cell]], mc: str) -> tuple[list[float], list[float]]:
+    """Per scenario, the controller's write and read as multiples of LiteDRAM's."""
+    w, r = [], []
+    for cells in rows.values():
+        if mc in cells:
+            (mw, mr), (lw, lr) = cells[mc], cells["LiteDRAM"]
+            w.append(mw / lw)
+            r.append(mr / lr)
+    return w, r
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 7:
         print(__doc__)
         return 2
-    ltag, ldate, gtag, gdate, ptag, pdate = argv[1:7]
+    tags = argv[1:7]
     profiles = argv[7:] or list(PROFILES)
-    print("G = granite, P = pumice, L = LiteDRAM. def = the controller's shipped"
-          " defaults; best = its best preset (def, open = open_page,"
-          " close = close_page, bi = bank_interleave); G / L, P / L = defaults"
-          " over LiteDRAM. Cells are max(write, read) MB/s.")
+    print("How to read these tables. Each row is one scenario (one address pattern) of the"
+          " profile. The first columns are write / read MB/s with each controller's shipped"
+          " configuration (granite and pumice `defaults`; LiteDRAM has one configuration)."
+          " The last columns are granite's and pumice's write / read divided by LiteDRAM's"
+          " for the same scenario: 2.00 / 1.50 means twice LiteDRAM's write bandwidth and"
+          " 1.5 times its read bandwidth; below 1.00 means slower than LiteDRAM.")
     summary = []
     for prof in profiles:
-        lpath = CSV / f"char_litedram_{ltag}_{prof}_{ldate}.csv"
-        if not lpath.exists():
-            print(f"\n> {prof}: missing {lpath.name}")
+        got = load(prof, *tags)
+        if got is None:
+            print(f"\n> {prof}: LiteDRAM CSV missing")
             continue
-        lite = {r["scenario"]: r for r in read(lpath)}
-        mcs = [(n, rows) for n, rows in (("granite", mc_rows("granite", gtag, gdate, prof)),
-                                         ("pumice", mc_rows("pumice", ptag, pdate, prof))) if rows is not None]
-        if not mcs:
-            continue
-        mism = sum(int(r["mismatched"] or 0) for r in lite.values()) + sum(mismatched(r) for _, r in mcs)
-        bad = sum(r["ok"] not in ("1", "True", "true") for r in lite.values()) + sum(not_ok(r) for _, r in mcs)
-        print(f"\n### {prof}  ({len(lite)} scenarios; mismatched beats {mism}; cells not ok {bad})\n")
+        rows, integ = got
+        mcs = [m for m in MCS if any(m in c for c in rows.values())]
+        print(f"\n### {prof}  ({len(rows)} scenarios; mismatched beats {integ['mismatched']}; "
+              f"cells not ok {integ['not_ok']})\n")
         # the separator's dash counts set pandoc's relative column widths (a
-        # line past 72 characters switches them on): the scenario name gets
-        # the room, the numbers stay narrow
-        head = "| scenario | LiteDRAM |"
-        two = len(mcs) == 2     # eight columns: give the ratios their room
-        rule = "|" + "-" * (20 if two else 34) + "|" + "-" * (11 if two else 10) + "|"
-        for n, _ in mcs:
-            g = SHORT[n]
-            head += f" {g} def | {g} best | {g} / L |"
-            rule += "-" * (7 if two else 8) + "|" + "-" * (13 if two else 11) + "|" + "-" * (9 if two else 8) + "|"
+        # line past 72 characters switches them on)
+        head = "| scenario | LiteDRAM W / R |"
+        rule = "|" + "-" * 22 + "|" + "-" * 12 + "|"
+        for m in mcs:
+            head += f" {m} W / R |"
+            rule += "-" * 12 + "|"
+        for m in mcs:
+            head += f" {m} vs LiteDRAM, W / R |"
+            rule += "-" * 14 + "|"
         print(head)
         print(rule)
-        ratios: dict[str, list[float]] = defaultdict(list)
-        for scen, lr in lite.items():
-            ls = score(lr)
-            line = f"| {scen} | {ls:.0f} |"
-            for n, rows in mcs:
-                if scen not in rows:
-                    line += " - | - | - |"
-                    continue
-                d, b, bn = cell(rows[scen])
-                ratios[n].append(d / ls)
-                line += f" {d:.0f} | {b:.0f} {PRESET.get(bn, bn)} | {d / ls:.2f}x |"
+        for scen, cells in rows.items():
+            lw, lr = cells["LiteDRAM"]
+            line = f"| {scen} | {lw:.0f} / {lr:.0f} |"
+            for m in mcs:
+                line += (f" {cells[m][0]:.0f} / {cells[m][1]:.0f} |" if m in cells else " - |")
+            for m in mcs:
+                if m in cells:
+                    line += f" {cells[m][0] / lw:.2f} / {cells[m][1] / lr:.2f} |"
+                else:
+                    line += " - |"
             print(line)
-        gm = {n: geomean(ratios[n]) for n, _ in mcs}
-        print("\ngeometric mean, defaults / LiteDRAM: " + ", ".join(f"{n} {g:.2f}x" for n, g in gm.items()))
-        summary.append((prof, len(lite), gm))
+        gm = {m: tuple(geomean(x) for x in ratios(rows, m)) for m in mcs}
+        print("\nGeometric mean over the profile's scenarios, vs LiteDRAM: "
+              + "; ".join(f"{m} write {w:.2f}x, read {r:.2f}x" for m, (w, r) in gm.items()))
+        summary.append((prof, len(rows), gm))
     if summary:
-        names = sorted({n for _, _, gm in summary for n in gm}, key=lambda n: ("granite", "pumice").index(n))
-        print("\n### Summary: geometric mean of defaults / LiteDRAM per profile\n")
-        print("| profile | scenarios | " + " | ".join(names) + " |")
-        print("|---|---|" + "---|" * len(names))
+        names = [m for m in MCS if any(m in gm for _, _, gm in summary)]
+        print("\n### Summary: geometric mean of the per-scenario multiples of LiteDRAM\n")
+        print("| profile | scenarios | " + " | ".join(f"{m} write | {m} read" for m in names) + " |")
+        print("|---|---|" + "---|---|" * len(names))
         for prof, k, gm in summary:
-            print(f"| {prof} | {k} | " + " | ".join(f"{gm[n]:.2f}x" if n in gm else "-" for n in names) + " |")
+            print(f"| {prof} | {k} | "
+                  + " | ".join(f"{gm[m][0]:.2f}x | {gm[m][1]:.2f}x" if m in gm else "- | -" for m in names)
+                  + " |")
     return 0
 
 

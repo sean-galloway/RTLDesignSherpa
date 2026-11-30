@@ -96,7 +96,7 @@ margins:
 
 lists:
   lot: true    # List of Tables
-  lof: false   # List of Figures (no figures in this record)
+  lof: true    # List of Figures
   low: false   # List of Waveforms
 
 # ---- Project-specific title page (only this block varies per project) ----

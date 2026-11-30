@@ -24,7 +24,9 @@ python3 "${REPO_ROOT}/bin/md_to_docx.py" \
   --number-sections \
   --pdf \
   --lot \
+  --lof \
   --narrow-margins \
+  --assets-dir "../char_results" \
   --pdf-engine=lualatex \
   --mainfont "Noto Serif" \
   --monofont "Noto Sans Mono" \

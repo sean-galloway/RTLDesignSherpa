@@ -33,19 +33,28 @@ profile's per-scenario table and the per-plane area breakdown, is
 | half_pair, 4 threads | 70 / 71 | 287 / 287 | 147 / 185 |
 | concurrent, incremental | 124 / 124 | 276 / 276 | 285 / 285 |
 
-: Headline cells at 75 MHz, defaults
+: Headline cells at 75 MHz, shipped defaults: each cell is write MB/s / read MB/s
 
-| profile | granite / LiteDRAM | pumice / LiteDRAM |
-|---|---|---|
-| every | 1.20x | 1.17x |
-| windows | 1.87x | 1.92x |
-| half_threads | 3.40x | 2.33x |
-| half_burst8 | 3.88x | 2.62x |
-| concurrent | 1.80x | 1.78x |
-| multigen | 1.57x | 1.43x |
-| half_burst, half_gap | 1.00-1.01x | 1.00x |
+Each profile below is a batch of scenarios (address patterns, burst lengths or
+thread counts) run on all three controllers. For every scenario, granite's or
+pumice's MB/s is divided by LiteDRAM's in the same direction. The cell is the
+geometric mean of those multiples over the profile: 1.24x means about 24 %
+more than LiteDRAM, and 1.00x means the same. The comparison PDF defines each
+profile and charts these multiples.
 
-: Geometric mean of defaults / LiteDRAM per profile, 75 MHz
+| profile | granite write | granite read | pumice write | pumice read |
+|--------------------|--------------|--------------|--------------|--------------|
+| every | 1.24x | 1.20x | 1.20x | 1.17x |
+| windows | 1.90x | 1.87x | 1.70x | 1.92x |
+| half_threads | 3.52x | 3.40x | 2.01x | 2.33x |
+| half_burst8 | 3.59x | 3.88x | 2.12x | 2.62x |
+| concurrent | 1.80x | 1.80x | 1.78x | 1.78x |
+| multigen | 1.57x | 1.57x | 1.43x | 1.43x |
+| half_burst | 1.09x | 1.01x | 1.09x | 1.00x |
+| half_gap | 1.02x | 1.00x | 1.02x | 1.00x |
+
+: Shipped defaults as a multiple of LiteDRAM, per profile and direction, 75 MHz
+  (geometric mean of the per-scenario multiples)
 
 - **Streaming is a tie at the bus**: all three move 92-97 % of peak, and
   LiteDRAM has the lowest read latency (48 cycles against 50-51).
@@ -55,9 +64,11 @@ profile's per-scenario table and the per-plane area breakdown, is
 - **Per LUT, LiteDRAM wins every single-stream workload** (streaming read
   per 1,000 controller LUT: 250 / 80 / 61); on four threads granite leads
   per LUT as well (31 / 40 / 19).
+- **Pumice writes slower than it reads** on the thread and window profiles.
+  Granite's write and read stay within a few percent of each other.
 - **At 100 MHz** (granite 7,399 LUT and LiteDRAM; pumice's board point is
-  75 MHz) the ratios hold: 1.20x `every`, 2.41x `windows`, 3.39x
-  `half_threads`, 1.78x `concurrent`.
+  75 MHz) the multiples hold. Granite reads 1.20x LiteDRAM on `every`, 2.41x on
+  `windows`, 3.39x on `half_threads` and 1.78x on `concurrent`.
 
 This comparison found memory-controllers BUG-006: since MC-028, pumice's row
 lane could hold a command through a pending refresh and stop the scheduler at
