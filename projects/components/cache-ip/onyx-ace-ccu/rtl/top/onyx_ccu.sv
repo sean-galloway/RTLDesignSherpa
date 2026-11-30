@@ -121,6 +121,11 @@
 //   retired), the requester's rready and retire (local), the memory, and
 //   the write port's round-robin.  Fair round-robin at the grant over the
 //   N ports, at the write port over N+1, and at each buffer's CD write.
+//   The three choices among table slots -- the absorption, each
+//   requester's replay load and the memory AR -- take the lowest eligible
+//   slot but give a rotating turn-holder a forced turn after SLOT_PICK_T
+//   other takes, so a slot that stays eligible is overtaken at most
+//   (SLOT_PICK_T+1)*(SLOTS-1) times (onyx BUG-007, BUG-008; see the Notes).
 //
 //   Observation (D9): the unit exposes one-cycle event taps (evt_*) that
 //   onyx_monlite turns into MonBus packets; onyx_top composes the two.
@@ -177,6 +182,18 @@
 //                     replay yields to its requester's memory stream
 //                     before it takes priority (BUG-006; wait bound =
 //                     the remainder of the running burst + this many).
+//   SLOT_PICK_T    -- >= 1, default 64: how many takes of other slots a
+//                     slot pick's turn-holder allows before the pick is
+//                     forced to it (BUG-007 / BUG-008; the hybrid slot
+//                     picks in the Notes).  Shared by the absorption,
+//                     replay and memory AR picks.  Larger keeps more of
+//                     lowest-first's write combining; smaller tightens the
+//                     bound ((T+1)*(SLOTS-1) overtakes).
+//                     32 is the smallest of 2..64 within 0.5 % of the
+//                     lowest-first cycles on every swept ref hot-set cell
+//                     (2026-11-29 sim sweep); 8 and 16 still cost up to
+//                     +4.1 % / +1.7 % on the all-write 4 KB set.  Not a
+//                     parameter of onyx_top: the default applies.
 //   Geometry per l1_pkg (ADDR_WIDTH, LINE_BYTES, BUS_WIDTH).
 //------------------------------------------------------------------------------
 //
@@ -189,6 +206,54 @@
 //   - The memory read ID is the slot index; the requester sees its own
 //     ARID back.  Beats of different slots may interleave on a cache's R
 //     channel (AXI4 permits it per ID; jet_prime_fill demuxes by ID).
+//   - Slot picks: lowest-first with a bounded turn (onyx BUG-007 /
+//     BUG-008, 2026-11-29).  The absorption, each requester's replay load
+//     (d < N_REQ) and the memory AR each choose among eligible table slots
+//     with the same hybrid (slot_pick):
+//       default   the lowest eligible slot, as before the fix (it keeps
+//                 the write combining a pure rotation lost: up to +19 %
+//                 cycles on the board's all-write 4 KB hot set);
+//       turn      the TURN-HOLDER is the first eligible slot at or after
+//                 the pick's rotating pointer, wrapping (r_absc_ptr,
+//                 r_rplc_ptr[d], r_mar_ptr; a double-width masked
+//                 priority encode, no modulo, any SLOTS);
+//       counter   r_*_ovt counts TAKES that went to a slot other than the
+//                 turn-holder; it saturates at SLOT_PICK_T, and at
+//                 SLOT_PICK_T the pick is forced to the turn-holder.
+//                 The select is the counter flop's compare, independent
+//                 of the eligibility vector.
+//       advance   only when the turn-holder itself is taken (by default or
+//                 forced): the pointer moves to turn-holder + 1 mod SLOTS
+//                 and the counter clears.
+//     A take is the absorption selected by the write port, the replay
+//     loaded, the memory AR handshaken.  The turn-holder is recomputed from
+//     the pointer every cycle; when it leaves eligibility without being
+//     taken the next eligible slot becomes turn-holder and the counter
+//     KEEPS its count (clearing there would let a turn-holder that
+//     flickers -- the memory AR's write-in-flight hold -- reset it without
+//     bound).  The memory AR latches at presentation whether its pick was
+//     the turn-holder (r_mar_th), because the presented AR is held to its
+//     handshake (r_mar_vld / r_mar_slot) while the turn-holder may move.
+//     Bound, T = SLOT_PICK_T: between two pointer advances at most T other
+//     slots are taken, then the turn-holder.  While slot s stays eligible
+//     the turn-holder lies cyclically in [pointer, s], so every advance
+//     shortens the pointer's distance to s (at most SLOTS-1) by at least
+//     one and never passes s; after at most SLOTS-1 advances s is the
+//     turn-holder and is taken within T more takes.  A take other than the
+//     turn-holder's is the lowest eligible slot, below the turn-holder, so
+//     the interval whose turn-holder is slot 0 has none; a run through all
+//     SLOTS turn-holders therefore spends at most (SLOTS-1)*T such takes.
+//     So s is overtaken at most (T+1)*(SLOTS-1) times (1105 at the
+//     defaults).  An exhaustive model (SLOTS 1..5, T 1..4, adversarial
+//     eligibility, the held memory AR included) reaches exactly that, and
+//     the AR already presented when s becomes eligible does not raise it.
+//     The bound is per continuous eligibility.  The replay terms only fall
+//     by the take; the absorption's can drop and return through the old
+//     write-back hold (w_abs_old_wb, from the caches' AW), and the memory
+//     AR's through the BUG-002 write-in-flight hold, either of which
+//     restarts it.
+//     The lowest-first scans alone were unbounded (ap_l2_absovt,
+//     ap_l2_rpl / ap_l2_rplovt).  Pointers and counters reset to 0.
 //
 //------------------------------------------------------------------------------
 // Related Modules:
@@ -224,6 +289,7 @@ module onyx_ccu
     parameter bit DEFER_AR       = 1'b0,
     parameter bit SERIAL_MODE    = 1'b0,
     parameter int RPL_PRIO_BURSTS = 4,
+    parameter int SLOT_PICK_T    = 64,
     localparam int STRB_W           = BUS_WIDTH / 8,
     localparam int FILL_BEATS       = LINE_BYTES / STRB_W,
     localparam int BEAT_INDEX_WIDTH = $clog2(FILL_BEATS),
@@ -478,6 +544,8 @@ module onyx_ccu
             $error("onyx_ccu: SNOOP_INFLIGHT must be >= 1");
         if (RPL_PRIO_BURSTS < 1)
             $error("onyx_ccu: RPL_PRIO_BURSTS must be >= 1");
+        if (SLOT_PICK_T < 1)
+            $error("onyx_ccu: SLOT_PICK_T must be >= 1");
     end
 
     // ------------------------------------------------------------------
@@ -524,6 +592,50 @@ module onyx_ccu
         return addr[ADDR_WIDTH-1 -: LINE_W];
     endfunction
     /* verilator lint_on UNUSEDSIGNAL */
+
+    // Hybrid slot pick (onyx BUG-007 / BUG-008), shared by the absorption,
+    // replay and memory AR candidates (see the Notes).  Two parallel
+    // lowest-first scans over elig: lo, the lowest eligible slot, and hi,
+    // the lowest eligible slot at or after ptr.  The turn-holder rr is hi if
+    // there is one, else lo -- the FIRST eligible slot at or after ptr,
+    // scanning upward and wrapping from SLOTS-1 to 0 (the double-width
+    // masked priority encode, no modulo).  The pick is lo, or rr when force
+    // (the caller's overtake counter is at SLOT_PICK_T); th says the pick is
+    // the turn-holder.  Checked at a non-symmetric input (SLOTS=18): elig
+    // {2,3,17} -> rr is 2 / 3 / 17 / 17 at ptr 0 / 3 / 5 / 17, lo is 2;
+    // elig {2,3} at ptr 17 -> rr 2 (the wrap).  Returns {valid, th, slot}.
+    localparam int OVTW = $clog2(SLOT_PICK_T + 1);   // overtake counter, saturates at SLOT_PICK_T
+    function automatic logic [SLOT_W+1:0] slot_pick(input logic [SLOTS-1:0]  elig,
+                                                    input logic [SLOT_W-1:0] ptr,
+                                                    input logic              force_rr);
+        logic              lo_vld;
+        logic [SLOT_W-1:0] lo_idx;
+        logic              hi_vld;
+        logic [SLOT_W-1:0] hi_idx;
+        logic [SLOT_W-1:0] rr_idx;
+        lo_vld = 1'b0;
+        lo_idx = '0;
+        hi_vld = 1'b0;
+        hi_idx = '0;
+        for (int s = SLOTS - 1; s >= 0; s--) begin
+            if (elig[s]) begin
+                lo_vld = 1'b1;
+                lo_idx = SLOT_W'(s);
+            end
+            if (elig[s] && (SLOT_W'(s) >= ptr)) begin
+                hi_vld = 1'b1;
+                hi_idx = SLOT_W'(s);
+            end
+        end
+        rr_idx = hi_vld ? hi_idx : lo_idx;
+        return {lo_vld, force_rr | (lo_idx == rr_idx), force_rr ? rr_idx : lo_idx};
+    endfunction
+
+    // the pointer past a taken slot: (slot + 1) mod SLOTS, for any SLOTS >= 1
+    // (SLOTS need not be a power of 2; the default 18 is not)
+    function automatic logic [SLOT_W-1:0] rr_slot_next(input logic [SLOT_W-1:0] slot);
+        return (32'(slot) == SLOTS - 1) ? '0 : slot + SLOT_W'(1);   // slot < SLOTS always
+    endfunction
 
     localparam int SNQ_W      = SLOT_W + 1;                 // snoop queue count
     localparam int SNI_W      = $clog2(SNOOP_INFLIGHT + 1); // issued count
@@ -935,8 +1047,16 @@ module onyx_ccu
     // ------------------------------------------------------------------
     // Memory AR issue: a slot whose AR is taken, with data to fetch, no
     // DataTransfer yet, and -- DEFER_AR=0 -- every peer's AC accepted, or
-    // -- DEFER_AR=1 -- every peer's CR in.  Lowest index first; once
-    // presented the AR is HELD until its handshake (ap_mar_stable).
+    // -- DEFER_AR=1 -- every peer's CR in.  The hybrid slot pick
+    // (slot_pick, the Notes; the BUG-007 / BUG-008 class): the lowest ready
+    // slot, or the turn-holder (first ready at or after r_mar_ptr) once
+    // SLOT_PICK_T other slots' ARs have handshaken ahead of it (r_mar_ovt);
+    // the pointer moves past the turn-holder when ITS AR handshakes.
+    // L2.mar's bound is (SLOT_PICK_T+1)*(SLOTS-1) overtakes while the slot
+    // stays eligible -- the write-in-flight hold below can drop and restore
+    // eligibility, restarting it.  Once presented the AR is HELD until its handshake
+    // (r_mar_vld / r_mar_slot, ap_mar_stable), whatever the pointer says;
+    // r_mar_th keeps whether it was the turn-holder when presented.
     //
     // Nor while the write port has a burst to the slot's line selected and
     // not yet BRESP'd (r_wfly_*): AXI orders nothing between a read and a
@@ -948,24 +1068,26 @@ module onyx_ccu
     // ------------------------------------------------------------------
     logic              w_wfly_vld;     // the write port holds a burst (selected, not yet BRESP'd)
     logic [LINE_W-1:0] r_wfly_line;    // ... to this line
+    logic [SLOTS-1:0]  w_marc_elig;    // slots ready to read memory
     logic              w_marc_vld;
+    logic              w_marc_th;      // the pick is the turn-holder
     logic [SLOT_W-1:0] w_marc_slot;
     logic              r_mar_vld;
     logic [SLOT_W-1:0] r_mar_slot;
+    logic              r_mar_th;       // the held AR was the turn-holder when presented
+    logic [SLOT_W-1:0] r_mar_ptr;      // turn pointer (BUG-007/008 class)
+    logic [OVTW-1:0]  r_mar_ovt;      // ARs taken ahead of the turn-holder
+    wire               w_mar_force = (r_mar_ovt == OVTW'(SLOT_PICK_T));
     always_comb begin
-        w_marc_vld  = 1'b0;
-        w_marc_slot = '0;
-        for (int s = SLOTS - 1; s >= 0; s--) begin
-            if (r_vld[s] && r_ar_taken[s] && !r_nodata[s] && !r_mem_issued[s]
-                && !r_dt[s] && (DEFER_AR ? w_gathered[s] : w_ac_all[s])
-                && !(w_wfly_vld && (r_wfly_line == r_line[s]))) begin
-                w_marc_vld  = 1'b1;
-                w_marc_slot = SLOT_W'(s);
-            end
-        end
+        for (int s = 0; s < SLOTS; s++)
+            w_marc_elig[s] = r_vld[s] && r_ar_taken[s] && !r_nodata[s] && !r_mem_issued[s]
+                             && !r_dt[s] && (DEFER_AR ? w_gathered[s] : w_ac_all[s])
+                             && !(w_wfly_vld && (r_wfly_line == r_line[s]));
+        {w_marc_vld, w_marc_th, w_marc_slot} = slot_pick(w_marc_elig, r_mar_ptr, w_mar_force);
     end
     assign w_mar_vld  = r_mar_vld | w_marc_vld;
     assign w_mar_slot = r_mar_vld ? r_mar_slot : w_marc_slot;
+    wire   w_mar_th   = r_mar_vld ? r_mar_th   : w_marc_th;
     wire   w_mar_hs   = w_mar_vld & mem_arready;
 
     // a cache's read is the slot's full line; the IO's read is its own AR
@@ -1045,20 +1167,32 @@ module onyx_ccu
     logic [N_REQ-1:0]   r_mem_own;     // memory owns the R channel (a beat shown, RLAST not taken)
     logic [N_REQ-1:0]   r_mem_mid;     // a burst's beat was taken and its RLAST not yet
 
+    // The replay candidate per requester d: the hybrid slot pick (onyx
+    // BUG-008; slot_pick, the Notes) over d's slots ready to replay -- the
+    // lowest, or the turn-holder (first at or after r_rplc_ptr[d]) once
+    // SLOT_PICK_T other loads went ahead of it (r_rplc_ovt[d]).  The pointer moves past
+    // the turn-holder when the engine LOADS it, so a ready slot is overtaken
+    // by at most (SLOT_PICK_T+1)*(SLOTS-1) loads of its requester; the plain
+    // lowest-first scan let two lower slots that alternate keep a higher one
+    // waiting forever.  One pointer and counter per requester (the caches
+    // and the IO), reset to 0.
+    logic [SLOTS-1:0]   w_rplc_elig [N_REQ];
     logic [N_REQ-1:0]   w_rplc_vld;
+    logic [N_REQ-1:0]   w_rplc_th;
+    logic [N_REQ-1:0]   w_rplc_force;
     logic [SLOT_W-1:0]  w_rplc_slot [N_REQ];
+    logic [SLOT_W-1:0]  r_rplc_ptr  [N_REQ];
+    logic [OVTW-1:0]   r_rplc_ovt  [N_REQ];
     always_comb begin
         for (int d = 0; d < N_REQ; d++) begin
-            w_rplc_vld[d]  = 1'b0;
-            w_rplc_slot[d] = '0;
-            for (int s = SLOTS - 1; s >= 0; s--) begin
-                if (r_vld[s] && (r_dir[s] == RQ_W'(d)) && w_gathered[s] && r_ar_taken[s]
-                    && (r_dt[s] || r_nodata[s]) && !r_iow[s] && !r_rpl_done[s]
-                    && !(r_rpl_vld[d] && (r_rpl_slot[d] == SLOT_W'(s)))) begin
-                    w_rplc_vld[d]  = 1'b1;
-                    w_rplc_slot[d] = SLOT_W'(s);
-                end
-            end
+            for (int s = 0; s < SLOTS; s++)
+                w_rplc_elig[d][s] = r_vld[s] && (r_dir[s] == RQ_W'(d))
+                                    && w_gathered[s] && r_ar_taken[s]
+                                    && (r_dt[s] || r_nodata[s]) && !r_iow[s] && !r_rpl_done[s]
+                                    && !(r_rpl_vld[d] && (r_rpl_slot[d] == SLOT_W'(s)));
+            w_rplc_force[d] = (r_rplc_ovt[d] == OVTW'(SLOT_PICK_T));
+            {w_rplc_vld[d], w_rplc_th[d], w_rplc_slot[d]} =
+                slot_pick(w_rplc_elig[d], r_rplc_ptr[d], w_rplc_force[d]);
         end
     end
 
@@ -1306,18 +1440,28 @@ module onyx_ccu
         end
     end
 
-    // absorption candidate: lowest slot with PassDirty not yet written
+    // absorption candidate: a slot with PassDirty not yet written, by the
+    // hybrid slot pick (onyx BUG-007; slot_pick, the Notes) -- the lowest
+    // due slot, or the turn-holder (first due at or after r_absc_ptr) once
+    // SLOT_PICK_T other absorptions went ahead of it (r_absc_ovt).  The
+    // pointer moves past the turn-holder when the write port SELECTS its
+    // absorption, so a due slot is passed by at most
+    // (SLOT_PICK_T+1)*(SLOTS-1) absorptions while it stays eligible (the old
+    // write-back hold, w_abs_old_wb, can drop and restore eligibility,
+    // restarting the bound); the plain lowest-first scan let lower slots,
+    // re-granted and passed dirty again, win forever.
+    logic [SLOTS-1:0]  w_absc_elig;
     logic              w_absc_vld;
+    logic              w_absc_th;
     logic [SLOT_W-1:0] w_absc_slot;
+    logic [SLOT_W-1:0] r_absc_ptr;
+    logic [OVTW-1:0]  r_absc_ovt;
+    wire               w_absc_force = (r_absc_ovt == OVTW'(SLOT_PICK_T));
     always_comb begin
-        w_absc_vld  = 1'b0;
-        w_absc_slot = '0;
-        for (int s = SLOTS - 1; s >= 0; s--) begin
-            if (r_vld[s] && w_gathered[s] && r_pd[s] && !r_abs_issued[s] && !w_abs_old_wb[s]) begin
-                w_absc_vld  = 1'b1;
-                w_absc_slot = SLOT_W'(s);
-            end
-        end
+        for (int s = 0; s < SLOTS; s++)
+            w_absc_elig[s] = r_vld[s] && w_gathered[s] && r_pd[s]
+                             && !r_abs_issued[s] && !w_abs_old_wb[s];
+        {w_absc_vld, w_absc_th, w_absc_slot} = slot_pick(w_absc_elig, r_absc_ptr, w_absc_force);
     end
 
     logic [NW-1:0]     w_wcand;
@@ -1449,6 +1593,11 @@ module onyx_ccu
             r_iow_slot   <= '0;
             r_mar_vld    <= 1'b0;
             r_mar_slot   <= '0;
+            r_mar_th     <= 1'b0;
+            r_mar_ptr    <= '0;
+            r_mar_ovt    <= '0;
+            r_absc_ptr   <= '0;
+            r_absc_ovt   <= '0;
             r_rpl_vld    <= '0;
             r_rpl_hold   <= '0;
             r_rpl_prio   <= '0;
@@ -1475,6 +1624,8 @@ module onyx_ccu
                 r_arw_slot[d] <= '0;
                 r_cd_rr[d]    <= '0;
                 r_rpl_slot[d] <= '0;
+                r_rplc_ptr[d] <= '0;
+                r_rplc_ovt[d] <= '0;
                 r_rpl_beat[d] <= '0;
                 r_rpl_cnt[d]  <= '0;
                 r_rpl_lost[d] <= '0;
@@ -1626,9 +1777,18 @@ module onyx_ccu
             if (w_mar_hs) begin
                 r_mem_issued[w_mar_slot] <= 1'b1;
                 r_mar_vld                <= 1'b0;
+                // the turn-holder taken: the pointer past it, the count clears;
+                // another slot taken: one more overtake (saturating)
+                if (w_mar_th) begin
+                    r_mar_ptr <= rr_slot_next(w_mar_slot);
+                    r_mar_ovt <= '0;
+                end else if (!w_mar_force) begin
+                    r_mar_ovt <= r_mar_ovt + OVTW'(1);
+                end
             end else if (w_mar_vld) begin
                 r_mar_vld  <= 1'b1;
                 r_mar_slot <= w_mar_slot;
+                r_mar_th   <= w_mar_th;
             end
             if (w_mr_hs && mem_rlast)
                 r_mem_done[w_mr_slot] <= 1'b1;
@@ -1679,6 +1839,13 @@ module onyx_ccu
                 end else if (w_rplc_vld[d]) begin
                     r_rpl_vld[d]  <= 1'b1;
                     r_rpl_slot[d] <= w_rplc_slot[d];
+                    // turn-holder loaded: pointer past it, count clears
+                    if (w_rplc_th[d]) begin
+                        r_rplc_ptr[d] <= rr_slot_next(w_rplc_slot[d]);
+                        r_rplc_ovt[d] <= '0;
+                    end else if (!w_rplc_force[d]) begin
+                        r_rplc_ovt[d] <= r_rplc_ovt[d] + OVTW'(1);
+                    end
                     r_rpl_beat[d] <= (d == IO) ? r_io_araddr[OFFSET_W-1 -: BEAT_INDEX_WIDTH] : '0;
                     r_rpl_cnt[d]  <= '0;
                     r_rpl_hold[d] <= 1'b0;
@@ -1697,8 +1864,17 @@ module onyx_ccu
                         r_w_rr   <= WSEL_W'((32'(w_wsel) + 1) % NW);
                         r_w_beat <= '0;
                         r_wstate <= W_AW;
-                        if (w_wsel == WSEL_W'(W_ABS))
+                        if (w_wsel == WSEL_W'(W_ABS)) begin
                             r_abs_issued[w_absc_slot] <= 1'b1;
+                            // turn-holder taken: pointer past it, count
+                            // clears; else one more overtake (BUG-007)
+                            if (w_absc_th) begin
+                                r_absc_ptr <= rr_slot_next(w_absc_slot);
+                                r_absc_ovt <= '0;
+                            end else if (!w_absc_force) begin
+                                r_absc_ovt <= r_absc_ovt + OVTW'(1);
+                            end
+                        end
                         // the IO's non-shareable write holds the port from its
                         // selection (its WriteUnique has held it since its grant)
                         if (w_wsel == WSEL_W'(W_IO))

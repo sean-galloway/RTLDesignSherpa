@@ -34,7 +34,7 @@ digraph onyx_whole_unit {
     pend  [group=C, label="Pending request queues\nr_pend_* - 4 deep per cache\n(the sideband pulses, in order)", shape=cylinder, fillcolor="#E8DFF5"];
     grant [group=C, label="Grant: rotating priority over N_PORTS + 1\nunder the per-line lock and a free slot", shape=invtrapezium, fillcolor="#FFF2CC", width=4.4, height=0.55];
     table [group=C, label="Transaction table (point of serialization, D5)\nSLOTS entries: requester, line, class, AR fields,\npeer counters r_ac_left / r_cr_left, verdict r_dt / r_pd,\ncompletion bits (retire: the coh_done id);\none valid slot per line", shape=cylinder, fillcolor="#E8DFF5"];
-    mar   [group=C, label="Memory AR stage\nlowest ready slot; DEFER_AR picks the trigger;\npresented AR held (r_mar_vld) until taken", peripheries=2, fillcolor="#D6E4F0"];
+    mar   [group=C, label="Memory AR stage\nlowest ready slot, bounded turn (r_mar_ptr/ovt); DEFER_AR picks the trigger;\npresented AR held (r_mar_vld) until taken", peripheries=2, fillcolor="#D6E4F0"];
 
     // ---- snoop path ---------------------------------------------------------
     snq   [group=S, label="AC queues + in-flight queues per cache\nr_snq (grant order) / r_sni (SNOOP_INFLIGHT)\nCR pairs with the in-flight head", shape=cylinder, fillcolor="#E8DFF5"];

@@ -46,7 +46,9 @@ elaboration parameters (Chapter 6).
 
 1. **Per-block state and decisions.** The table's fields and their set and
    clear points, the queues' shift discipline, the pick rules (lowest index
-   or rotating priority, and where each is used), the hold registers.
+   for the free slot, rotating priority for the grant, the write port, the
+   CD writes, and lowest-first with a bounded turn for the three slot
+   picks: absorption, replay, memory AR), the hold registers.
 2. **Cycle-level interface behavior.** Which outputs come from flops, which
    pass an input through combinationally, and which READY depends on VALID.
 3. **The ordering rules as the RTL states them.** The per-line lock, the

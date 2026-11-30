@@ -40,6 +40,7 @@
 | `DEFER_AR` | 0 | 0 / 1 | D6 mode: 0 issues the memory read when every peer has accepted its AC, 1 only once every CR is in with no supplier |
 | `SERIAL_MODE` | 0 | 0 / 1 | D5 bring-up: 1 admits one transaction system-wide |
 | `RPL_PRIO_BURSTS` | 4 | >= 1 | a waiting replay takes its requester's R channel ahead of memory only after losing this many whole memory bursts; bounds the replay's wait (the running burst + this many) while keeping the pair fabric's memory-first order in ordinary traffic. 4 is the measured choice: priority at the first boundary cost the reference rig's thrash cells up to 2-3 %, K = 4 leaves under 0.2 %, K = 8 gains at most 0.1 % more for a bound twice as long. `onyx_top` passes it through |
+| `SLOT_PICK_T` | 64 | >= 1 | the absorption, replay and memory AR picks take the lowest eligible slot, but a rotating turn-holder is forced after this many other slots have been taken ahead of it, so a slot that stays eligible is overtaken at most (SLOT_PICK_T + 1) x (SLOTS - 1) times, 1105 at the defaults (onyx BUG-007 / BUG-008). A sim sweep put 32 within 0.5 % of lowest-first on every cell, but on the board 32 still cost 3.6 % on the all-write 4 KB set at depth 8 (210,512 against 203,161 cycles); 64 cost 3.1 % on the same cell and is the default (accepted 2026-11-30): raising T does not recover that one schedule-sensitive cell. a pure rotation cost up to 19 % on an all-write hot set. Not a parameter of `onyx_top` |
 
 : Table 5.1: `onyx_ccu` parameters
 

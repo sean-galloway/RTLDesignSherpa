@@ -24,7 +24,7 @@ digraph onyx_write_port {
 
     holds [label="Write-back holds per cache\nyield to an older same-line AW;\nline still gathers; line owes an\nabsorption (old write-back exempt)"];
     iog   [label="IO write gate\nWriteUnique: gathered, absorbed,\nno cache AW on the line;\nWriteNoSnoop: the holds"];
-    absc  [label="Absorption candidate\nlowest gathered PassDirty slot,\nnot issued, no old write-back\npresented to its line"];
+    absc  [label="Absorption candidate\nlowest gathered PassDirty slot, bounded turn (r_absc_ptr/ovt),\nnot issued, no old write-back\npresented to its line"];
     { rank=same; holds; iog; absc; }
     iog -> holds -> absc [style=invis];
 

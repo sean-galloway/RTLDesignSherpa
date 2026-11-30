@@ -138,9 +138,21 @@ deadlock the two give the same yield, except that with three or more
 same-line AWs a write-back now yields only to the ones presented before
 it.
 
-**The absorption candidate** is the lowest-indexed valid, gathered slot
-with `r_pd`, not yet issued, and no old write-back to its line presented
-(`onyx_ccu.sv:1309-1321`).
+**The absorption candidate** is chosen with the **hybrid slot pick**
+(Chapter 2.4). The candidates are the slots that are valid and gathered,
+have `r_pd`, are not yet issued, and have no old write-back to their line
+presented (`w_absc_elig`, `onyx_ccu.sv:1443-1464`). The pick is the lowest
+such slot by default, and the turn-holder from `r_absc_ptr` once
+`r_absc_ovt` has reached `SLOT_PICK_T`. A take is the write port
+**selecting** the absorption (`onyx_ccu.sv:1871-1876`). A due absorption is
+passed by at most `(SLOT_PICK_T + 1)(SLOTS - 1)` others while it stays
+eligible. Its eligibility includes the old write-back hold, which can drop
+and return with the caches' AW channels, and that restarts the count. This is onyx
+BUG-007. A plain lowest-first scan let lower slots that were re-granted
+and passed dirty again win against a higher one indefinitely
+(`ap_l2_absovt`, step 33 at N = 2 and N = 3). A pure rotation fixed that,
+but on the all-write hot set it raised absorptions by about 20 % and cost
+up to 19 % in cycles. The low-slot default keeps the combining.
 
 **The IO write** is eligible as a WriteUnique once its slot is gathered,
 any PassDirty line absorbed, and no cache presents an AW to its line, or as
@@ -152,7 +164,9 @@ write-back (ch02/07).
 Rotating priority over the `NW` candidates from `r_w_rr`
 (`onyx_ccu.sv:1323-1336`); the pointer moves one past each winner. No
 candidate has fixed priority, so neither the absorptions, the IO nor any
-cache can be starved by another.
+cache can be starved by another. The choice among due absorptions has
+its bounded turn (above), so no single slot's absorption can be starved
+by the others.
 
 ## What the harnesses state here
 

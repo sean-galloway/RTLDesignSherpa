@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/onyx-ace-ccu — bugs
 
-**Next ID: BUG-007** — never recycle a number, even when its item closed.
+**Next ID: BUG-009** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -13,7 +13,7 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [active/](active/) | 2 | in progress right now |
 | [closed/](closed/) | 6 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
@@ -24,7 +24,8 @@ by construction rather than by discipline.
 
 ## Active
 
-(none)
+- **BUG-007** ([page](active/BUG-007.md)) — the absorption pick is lowest-slot-first; a due absorption starves behind re-granted lower slots. Found 2026-11-29 by the liveness harness (`ap_l2_absovt`, step 33, N = 2 / 3)
+- **BUG-008** ([page](active/BUG-008.md)) — the replay load is lowest-slot-first; a requester's replay starves behind its own lower slots. Found 2026-11-29 by the liveness harness (`ap_l2_rplovt` step 24 at K = 4; `ap_l2_rpl` step 70 at K = 1)
 
 ## Closed
 

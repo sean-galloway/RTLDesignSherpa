@@ -66,10 +66,21 @@ buffer is 144 words, three buffers at two ports.
 
 : Table 2.7: Replay engine state
 
-**Candidate** (`onyx_ccu.sv:1048-1063`): the **lowest-indexed** slot of
-requester `d` that is gathered, has its AR taken, is supplied or carries no
-data (`r_dt | r_nodata`), is not an IO write, is not yet replayed, and is
-not the one the engine already holds. An idle engine loads it, starting at
+**Candidate** (`onyx_ccu.sv:1170-1195`): requester `d` considers its
+slots that are gathered, have their AR taken, are supplied or carry no
+data (`r_dt | r_nodata`), are not an IO write, are not yet replayed, and
+are not the one the engine already holds. It chooses among them with the
+**hybrid slot pick** (Chapter 2.4). That is the lowest such slot by
+default, and the turn-holder from the requester's pointer `r_rplc_ptr[d]`
+once `r_rplc_ovt[d]` has reached `SLOT_PICK_T`. Each requester, the caches
+and the IO, has its own pointer and counter, reset to 0. A take is the
+engine **loading** the slot (`onyx_ccu.sv:1843-1848`). A ready slot is
+overtaken by at most `(SLOT_PICK_T + 1)(SLOTS - 1)` loads of its
+requester. This is onyx BUG-008. A plain lowest-first scan let two lower
+slots that alternated keep a higher one waiting without bound (`ap_l2_rpl`
+at K = 1, `ap_l2_rplovt` at K = 4). BUG-006's K-burst rule does not help here: it
+bounds the memory preempting a replay that is already loaded, not this
+pick. An idle engine loads the candidate, starting at
 beat 0 for a cache and at the IO's address offset within the line
 (`r_io_araddr[OFFSET_W-1 -: BEAT_INDEX_WIDTH]`) for the IO.
 
@@ -177,7 +188,9 @@ supplied or needs no data.
 
 ## Relationship to the HAS
 
-HAS Chapter 3.4 says the replay engine "serves the port's oldest slot";
-the RTL serves the lowest-indexed eligible slot, which is not the oldest
-when slots are reused out of order. Nothing depends on age: a cache demuxes
-by ID.
+HAS Chapter 3.4 says the replay engine "serves the port's oldest slot".
+The RTL serves the lowest eligible slot, with a bounded turn for the
+others (the hybrid pick, Chapter 2.4). That is not necessarily the
+oldest. Correctness does not depend on age, because a cache demuxes by
+ID. Fairness has a bound instead: a ready slot waits for at most
+`(SLOT_PICK_T + 1)(SLOTS - 1)` other loads (BUG-008).

@@ -304,6 +304,16 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
    fairness. **Ruling 2026-11-28 (Sean): accepted** -- the +1.88 % cell
    is the cost of fairness and criterion 6 stands as met at this spread
    (-3.30 to +1.88 %) for SEL 4. Deferred mode: -2 to +10 % at depth 1.
+   **Re-measured 2026-11-30 with the hybrid slot pick** (onyx BUG-007 /
+   BUG-008, `SLOT_PICK_T = 64`; 20261130T002940Z): SEL 4 against the
+   fabric is identical in 27 of 55 dual cells and within 0.5 % in 46, from
+   -3.30 % (`r64b_we64` d4) to +3.08 % (`r4k_we255` d8, 209,409 against
+   203,161 cycles); the other cells above 0.5 % are `r16k_we64` d16
+   (+2.15 %) and `r4k_we255` d2 (+1.26 %). The d8 cell is pick-order
+   sensitive, not a cost of `T`: it was +3.62 % at T = 32, and SEL 5 ran it
+   in 208,937 cycles before the change. A pure rotation cost +15 to +19 %
+   there. **Ruling 2026-11-30 (Sean): accepted** at this spread for SEL 4.
+   SEL 5 against its own pre-change run: -1.45 to +0.85 %.
 
 ## 6. Non-goals
 

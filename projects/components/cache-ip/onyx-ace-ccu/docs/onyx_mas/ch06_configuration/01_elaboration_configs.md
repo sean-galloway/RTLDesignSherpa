@@ -37,7 +37,8 @@
 | `SNOOP_INFLIGHT` | 1 | at least 1 (`:477`) | ACs a cache may hold unanswered; the in-flight queue depth |
 | `DEFER_AR` | 0 | 0 / 1 | the memory-AR trigger: every AC accepted (0) or every CR in with no supplier (1) |
 | `SERIAL_MODE` | 0 | 0 / 1 | 1 locks every candidate while any slot is valid (one transaction system-wide) |
-| `RPL_PRIO_BURSTS` | 4 | at least 1 (`:479`) | whole memory bursts a waiting replay yields to its requester's memory stream before it takes priority (BUG-006); replay wait bound = the running burst + this many; 4 measured within 0.2 % of the pair fabric's order on the thrash cells (ch02/05, Table 2.8); passed through by `onyx_top` |
+| `RPL_PRIO_BURSTS` | 4 | at least 1 (`:545`) | whole memory bursts a waiting replay yields to its requester's memory stream before it takes priority (BUG-006); replay wait bound = the running burst + this many; 4 measured within 0.2 % of the pair fabric's order on the thrash cells (ch02/05, Table 2.8); passed through by `onyx_top` |
+| `SLOT_PICK_T` | 64 | at least 1 (`:547`) | takes that may go to other slots ahead of a slot pick's turn-holder before the pick is forced to it (the hybrid slot pick, ch02/04; BUG-007 / BUG-008); a continuously eligible slot is overtaken at most (T + 1) x (SLOTS - 1) times, 1105 at the defaults; 64 is the accepted default (ch02/04: 32 passed the sim sweep but cost 3.6 % on one board cell, 64 cost 3.1 % on the same cell); `onyx_ccu` only, not a parameter of `onyx_top` |
 
 : Table 6.1: `onyx_ccu` parameters (the `l1_pkg` defaults in parentheses)
 

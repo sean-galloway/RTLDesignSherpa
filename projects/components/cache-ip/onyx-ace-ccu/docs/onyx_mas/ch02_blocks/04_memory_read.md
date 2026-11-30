@@ -23,13 +23,14 @@
 
 # Memory Read Path: AR Stage, Hold and R Router
 
-**RTL:** `onyx_ccu.sv:820-870` (AR candidate, hold, payload), `872-887`
-(R router), `1451-1460` (sequential).
+**RTL:** `onyx_ccu.sv:1047-1107` (AR candidate, hold, payload),
+`1109-1124` (R router), `1776-1794` (sequential).
 
 ## The AR candidate
 
-The memory AR stage picks the **lowest-indexed** slot that is ready to read
-(`w_marc_vld`, `w_marc_slot`, `onyx_ccu.sv:840-851`):
+The memory AR stage picks a slot that is ready to read using the
+**hybrid slot pick** described below (`w_marc_elig`, `w_marc_vld`,
+`w_marc_slot`, `onyx_ccu.sv:1071-1090`). A slot is ready when:
 
 ```
 r_vld & r_ar_taken & ~r_nodata & ~r_mem_issued & ~r_dt
@@ -51,9 +52,83 @@ r_vld & r_ar_taken & ~r_nodata & ~r_mem_issued & ~r_dt
   candidate. AXI orders nothing between a read and a write in flight, and a
   snooped cache that has already completed its own write-back answers
   Invalid or Shared, so stale beats would be forwarded. The simulation
-  check (`onyx_ccu.sv:1823-1829`) applies to reads whose bytes are used: a
+  check (`onyx_ccu.sv:2003-2005`) applies to reads whose bytes are used: a
   supplied slot's read, presented alongside its own absorption, is
   discarded.
+
+### The hybrid slot pick
+
+Three choices among table slots use the same rule: the memory AR (here),
+each requester's replay load (Chapter 2.5), and the absorption
+(Chapter 2.6). The rule is `slot_pick`, `onyx_ccu.sv:596-638`.
+
+- **Default: the lowest eligible slot.** This is what onyx did before
+  2026-11-29. It keeps the write combining that the low slots give.
+- **Turn-holder.** Each pick keeps a rotating pointer (`r_mar_ptr`,
+  `r_rplc_ptr[d]`, `r_absc_ptr`). The turn-holder is the first eligible
+  slot at or after the pointer, wrapping from `SLOTS - 1` to 0. It is
+  computed with a double-width masked priority encode: two lowest-first
+  scans side by side and a 2:1 mux, with no modulo.
+- **Overtake counter.** `r_mar_ovt`, `r_rplc_ovt[d]` and `r_absc_ovt`
+  count the takes that went to a slot other than the turn-holder. Each
+  saturates at `SLOT_PICK_T` (default 64). At `SLOT_PICK_T` the pick is
+  forced to the turn-holder. The mux select is a compare on the counter
+  flop, so it does not depend on the eligibility vector.
+- **Advance.** The pointer moves only when the turn-holder itself is
+  taken, by default or forced. It moves to the turn-holder plus one, and
+  the counter clears.
+
+A take is the AR handshake here, the replay load in Chapter 2.5, and the
+write port selecting the absorption in Chapter 2.6. The turn-holder is
+recomputed from the pointer every cycle. If it leaves eligibility without
+being taken, the next eligible slot becomes the turn-holder and the
+counter keeps its count. Clearing the counter there would let a
+turn-holder that flickers, as the memory AR's does through the
+write-in-flight hold, reset it forever. An AR that has been presented is
+held until its handshake (`r_mar_vld`, `r_mar_slot`; `ap_mar_stable`),
+whatever the pointer says. `r_mar_th` records whether it was the
+turn-holder when it was presented, and that is what the handshake uses.
+
+**Bound.** Write `T` for `SLOT_PICK_T`. Between two pointer advances, at
+most `T` other slots are taken, then the turn-holder. While a slot `s`
+stays eligible, the turn-holder lies cyclically between the pointer and
+`s`. Each advance therefore shortens the pointer's distance to `s` by at
+least one and never passes it. The distance starts at no more than
+`SLOTS - 1`, so after at most `SLOTS - 1` advances `s` is the
+turn-holder, and it is taken within `T` more takes. A take that is not the
+turn-holder's goes to the lowest eligible slot, which lies below the
+turn-holder. So the interval whose turn-holder is slot 0 has no such
+takes, and a run through all `SLOTS` turn-holders spends at most
+`(SLOTS - 1) T` of them. `s` is overtaken at most `(T + 1)(SLOTS - 1)`
+times, which is 1105 at the defaults. An exhaustive model (SLOTS 1 to 5,
+T 1 to 4, adversarial eligibility, with the held memory AR) reaches
+exactly that bound. The AR that was already presented when `s` became
+eligible does not raise it.
+
+The bound holds for as long as `s` stays eligible. The replay eligibility
+terms only fall when the slot is taken. The absorption's can drop and
+return through the old write-back hold (`w_abs_old_wb`, which follows the
+caches' AW channels; Chapter 2.6), and the memory AR's through the
+BUG-002 hold. Either restarts the count.
+
+A pure rotation (always the turn-holder) has a bound of `SLOTS - 1`. On
+the board it cost up to 19 % more cycles on the all-write 4 KB hot set,
+because it lost lowest-first's combining. In the sim sweep (2, 4, 8, 16,
+32, 64), 32 was the smallest value within 0.5 % of the lowest-first cycles
+on every swept reference-rig hot-set cell. On the board, 32 still cost
+3.6 % on the all-write 4 KB set at depth 8 (210,512 against 203,161
+cycles). 64 was tried on the board and cost 3.1 % on the same cell
+(209,409 cycles) and 1.3 % at depth 2, with every other cell within
+0.5 % of lowest-first on SEL 4 and within 1.5 % on SEL 5. Raising `T`
+does not recover that cell: lowest-first's 203,161 is one particular
+schedule (SEL 5 ran the same cell in 208,937 cycles before the change),
+and any change to the pick order moves off it. `SLOT_PICK_T = 64` is the
+default (accepted 2026-11-30, Sean). At 8 and 16
+the all-write 4 KB set still cost up to 4.1 % and 1.7 %. From 16 up the
+cost is no longer systematic: cells move by up to about 2 % in either
+direction (64 is 0.7 % slower on one cell). A pure lowest-first scan has no
+bound at all: the liveness harness showed it failing at the absorption and
+the replay (onyx BUG-007, BUG-008).
 
 ## The AR hold
 
