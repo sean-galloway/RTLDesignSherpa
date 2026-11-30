@@ -1,0 +1,47 @@
+// gyrfalcon_system_context - HAS Figure 2.1.
+// House style: vault/handbook/authoring/block-diagrams.md.
+// Left: the built stage-1 system, gyrfalcon_core over the DV memory.
+// Right: the planned stage-5 gyrfalcon_top (dashed), peregrine_top's shape:
+// the core, the I$ and amber D$, the uncached port and the CLINT behind one
+// AXI4 master. Requests flow down to the boundary bar; returns climb back
+// (green).
+digraph gyrfalcon_system_context {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.6", ranksep="0.55", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>gyrfalcon in context - stage 1 built (left), stage 5 gyrfalcon_top planned (right, dashed)</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    subgraph cluster_built {
+        label="gyrfalcon_tb_top (built, stage 1)"; style="rounded"; color="#555555";
+        irq   [label="Interrupt levels\nirq_software, irq_timer, irq_external", style="rounded,filled", fillcolor="#E2EFDA"];
+        core  [label="gyrfalcon_core\nrename, ROB, 3 stations, LSU + store buffer\nCSRs, traps, RVFI", peripheries=2, fillcolor="#D6E4F0"];
+        tbm   [label="Unified behavioral memory\ncombinational fetch, registered data read,\nbyte strobes, backdoor loader", shape=cylinder, fillcolor="#E8DFF5"];
+        rvfi  [label="RVFI retire channel\n(TB: spike lockstep)", style="rounded,filled", fillcolor="#E2EFDA"];
+        irq  -> core [xlabel="levels"];
+        core -> tbm  [xlabel="imem_addr;\ndmem_req / wstrb"];
+        tbm  -> core [color="#1A7A1A", xlabel="imem_rdata;\ndmem_rdata"];
+        core -> rvfi [xlabel="retire beats"];
+    }
+
+    subgraph cluster_top {
+        label="gyrfalcon_top (planned, stage 5)"; style="rounded,dashed"; color="#555555";
+        tcore [label="gyrfalcon_core\nCACHE_EN = 1", peripheries=2, fillcolor="#D6E4F0", style="filled,dashed"];
+        ic    [label="I$ rv32_icache\nFETCH_W = 2", shape=cylinder, fillcolor="#E8DFF5", style="filled,dashed"];
+        dc    [label="D$ amber\nblocking, 1-cycle hit", shape=cylinder, fillcolor="#E8DFF5", style="filled,dashed"];
+        uc    [label="Uncached port\nrv32_uc_axi (ROB head only)", peripheries=2, fillcolor="#D6E4F0", style="filled,dashed"];
+        cl    [label="CLINT\nrv32_clint", peripheries=2, fillcolor="#D6E4F0", style="filled,dashed"];
+        arb   [label="AXI4 arbiter\nrv32_axi4_arb", shape=trapezium, fillcolor="#FFE699", style="filled,dashed"];
+        tcore -> ic  [style=dashed, xlabel="fetch pair"];
+        tcore -> dc  [style=dashed, xlabel="loads, drains"];
+        tcore -> uc  [style=dashed, xlabel="MMIO"];
+        cl    -> tcore [style=dashed, color="#1A7A1A", xlabel="msip, mtip"];
+        ic -> arb [style=dashed]; dc -> arb [style=dashed]; uc -> arb [style=dashed];
+    }
+
+    bar [label="System AXI4 master (peregrine_top's interface: the same glue serves both cores)", style="rounded,filled,dashed", fillcolor="#E2EFDA", penwidth=2.2, width=9.0, height=0.5, fontsize=11];
+    arb -> bar [style=dashed, xlabel="AR / AW / W"];
+    bar -> arb [style=dashed, color="#1A7A1A", xlabel="R / B"];
+}

@@ -1,0 +1,75 @@
+<!-- RTL Design Sherpa Documentation Header -->
+<table>
+<tr>
+<td width="80">
+  <a href="https://github.com/sean-galloway/RTLDesignSherpa">
+    <img src="https://raw.githubusercontent.com/sean-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
+  </a>
+</td>
+<td>
+  <strong>RTL Design Sherpa</strong> · <em>Learning Hardware Design Through Practice</em><br>
+  <sub>
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa">GitHub</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
+  </sub>
+</td>
+</tr>
+</table>
+
+---
+
+<!-- End Header -->
+
+# Document Information
+
+## GYRFALCON-RV32IMA Micro-Architecture Specification
+
+**Document Number:** GYRFALCON-MAS-001
+**Version:** 0.1
+**Status:** Draft (plan for review; stage 1 of 6 built)
+**Classification:** Open Source - MIT License
+
+---
+
+## Document Purpose
+
+This Micro-Architecture Specification (MAS) describes how gyrfalcon is built: each block, its ports and parameters, the cycle-level behavior of every structure, and the reasoning behind the choices the PRD left to implementation.
+
+Like the HAS, it is written as the plan before stages 2-6 are coded (owner, 2026-11-29). Every section is marked **Built (stage 1)** (the RTL at commit cef3e8593; port and parameter tables are generated from it) or **Planned (stage N)** (design intent for review). The planned chapters (4.7-4.11) say what each later stage changes in the stage-1 blocks, so the review can catch a plan that does not fit what is already built.
+
+**Companion Documents:**
+- GYRFALCON-RV32IMA Hardware Architecture Specification (HAS)
+- common-rv32i MAS: the shared blocks, specified once
+- `gyrfalcon_signal_contracts.xlsx`: interface contracts and the computed decision tables for the stage-1 RTL
+
+---
+
+## References
+
+| ID | Document | Description |
+|----|----------|-------------|
+| [REF-1] | GYRFALCON HAS v0.1 | Companion |
+| [REF-2] | gyrfalcon PRD 0.1 | Decision rows G1-G22 |
+| [REF-3] | common-rv32i MAS v0.1 | Shared blocks |
+| [REF-4] | PEREGRINE MAS v0.1 | The in-order core; the trap, CSR and memory contracts gyrfalcon keeps |
+| [REF-5] | riscv-ip/gyrfalcon-rv32ima TASK-001 | Build record |
+| [REF-6] | `vault/handbook/design/signal-contracts-and-kmaps.md` | Workbook method |
+| [REF-7] | Shen and Lipasti, *Modern Processor Design*, ch. 4-5; Hennessy and Patterson, *Computer Architecture*, ch. 3 | Renaming, Tomasulo, ROB, store buffer, recovery |
+| [REF-8] | Yeager, "The MIPS R10000 Superscalar Microprocessor"; Hwu and Patt, "Checkpoint Repair" | Merged PRF and checkpoint recovery |
+
+: Reference Documents
+
+---
+
+## Revision History
+
+| Version | Date | Author | Description |
+|---------|------|--------|-------------|
+| 0.1 | 2026-11-29 | seang | Initial MAS, written as the plan for review: the stage-1 blocks as built (rename, ROB, stations, LSU, PRF, core), the stage-2 to stage-6 changes as planned. |
+
+: Document Revision History
+
+---
+
+**Last Updated:** 2026-11-29

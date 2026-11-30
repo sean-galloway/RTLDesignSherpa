@@ -1,0 +1,116 @@
+<!-- RTL Design Sherpa Documentation Header -->
+<table>
+<tr>
+<td width="80">
+  <a href="https://github.com/sean-galloway/RTLDesignSherpa">
+    <img src="https://raw.githubusercontent.com/sean-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
+  </a>
+</td>
+<td>
+  <strong>RTL Design Sherpa</strong> · <em>Learning Hardware Design Through Practice</em><br>
+  <sub>
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa">GitHub</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
+  </sub>
+</td>
+</tr>
+</table>
+
+---
+
+<!-- End Header -->
+
+# gyrfalcon_core
+
+**Built (stage 1).** `rtl/top/gyrfalcon_core.sv`. The top of the core: it owns fetch, the decode / rename / dispatch stage, the two ALU execute registers, the CDB and completion-port muxes, the head CSR unit, the commit decision and RVFI, and instantiates the other blocks.
+
+## Parameters
+
+<!-- GEN:params:gyrfalcon_core -->
+
+| Parameter | Kind | Type | Default | Description |
+|----------------|----------|------------|--------------|------------------------------|
+| `RESET_ADDR` | parameter | `logic [31:0]` | `32'h0000_0000` | First fetch address |
+| `DISPATCH_W` | parameter | `int` | `1` | Instructions renamed and dispatched per cycle: 1 (stage 1); 2 arrives with stage 3 (G10) |
+| `COMMIT_W` | parameter | `int` | `1` | Instructions committed per cycle: 1 (stage 1); 2 with stage 3 (G10) |
+| `NUM_PREGS` | parameter | `int` | `64` | Physical registers; must equal 32 + ROB_ENTRIES (sizing invariant) |
+| `ROB_ENTRIES` | parameter | `int` | `32` | ROB depth, a power of two (G4: 32) |
+| `RS_ALU_ENTRIES` | parameter | `int` | `4` | Entries per ALU station (G11: 4) |
+| `RS_LS_ENTRIES` | parameter | `int` | `6` | LS station entries (G11: 6) |
+| `SB_ENTRIES` | parameter | `int` | `8` | Store buffer entries, a power of two (G14: 8) |
+| `RECOVERY_MODE` | parameter | `int` | `0` | 0 FLUSH_RESTART (stage 1); 1 CKPT_RESTORE arrives with stage 4 (G8) |
+| `M_EXT` | parameter | `bit` | `1'b0` | M extension: 0 in stage 1 (the M encodings are illegal); 1 with stage 2 |
+| `BP_EN` | parameter | `bit` | `1'b0` | Branch prediction: 0 in stage 1 (predict not taken); 1 with stage 4 |
+| `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1 with stage 5 |
+
+: gyrfalcon_core parameters
+
+<!-- /GEN -->
+
+## Ports
+
+See the HAS, Chapter 4.1 (the same generated tables).
+
+## Instances
+
+| Instance | Module | Notes |
+|----------|--------|-------|
+| `u_reset_sync` | `reset_sync` | Three-stage reset synchronizer (`w_aresetn` drives every block) |
+| `u_decode` | `rv32i_decode` | `ZICSR = 1`, `M_EXT` = the core's |
+| `u_imm_gen` | `rv32i_imm_gen` | |
+| `u_rename` | `gyrfalcon_rename` | |
+| `u_rob` | `gyrfalcon_rob` | |
+| `g_alu[0].u_rs`, `g_alu[1].u_rs` | `gyrfalcon_rs` | `KEEP = 0`, `RS_ALU_ENTRIES` |
+| `g_alu[0].u_alu`, `g_alu[1].u_alu` | `rv32i_alu` | One per ALU execute stage |
+| `u_rs_ls` | `gyrfalcon_rs` | `KEEP = 1`, `RS_LS_ENTRIES` |
+| `u_lsu` | `gyrfalcon_lsu` | |
+| `u_prf` | `gyrfalcon_prf` | 8 read ports |
+| `u_csr` | `rv32_csr` | `A_EXT = 0`, `BUSERR_EN = 0` (stage 1) |
+
+: gyrfalcon_core instances
+
+## Fetch
+
+`r_pc` drives `imem_addr`; the word arrives the same cycle and is written into the fetch register (`r_f_valid`, `r_f_pc`, `r_f_insn`) when the register is empty or dispatching. The PC update priority is: commit redirect (`w_flush`, to `w_redirect_pc`) > JAL redirect at dispatch (`w_jal_redirect`, to `w_jal_target`) > advance (`w_dsp_fire || !r_f_valid`, to `r_pc + 4`) > hold. A redirect empties the fetch register.
+
+## Decode, rename and dispatch
+
+One stage from the fetch register. Derived classes:
+
+| Signal | Meaning |
+|--------|---------|
+| `d_exc` | decode raised a cause (illegal, ecall, ebreak) |
+| `d_fence`, `d_fencei` | MISC-MEM funct3 000 / 001 |
+| `d_ser`, `d_serial` | serializing kind (CSR, mret, fence.i), and serializing including ecall / ebreak |
+| `d_uses1`, `d_uses2` | the instruction reads rs1 / rs2 (an unused source renames to p0, ready, value 0) |
+| `d_has_rd` | writes an rd other than x0 (never for a decode exception) |
+| `d_to_alu` | goes to an ALU station (not an exception, serializing, memory or fence) |
+
+: Dispatch classes
+
+`w_dsp_stall` is the OR of: ROB full; an rd with the free list empty; an ALU op with both ALU stations full; a memory op with the LS station full; a store with the store buffer full; a serializing instruction with the ROB not empty; or a serializing instruction already in flight (`r_ser_busy`). `w_dsp_fire = r_f_valid && !w_dsp_stall && !w_flush`.
+
+An ALU op goes to ALU0 when ALU0 has a free entry and at least as many free entries as ALU1 (or ALU1 is full), otherwise to ALU1.
+
+## ALU execute (`g_alu[u]`)
+
+The execute register (`r_x_valid`, `r_x_pay`, `r_x_rob`, `r_x_rs1`, `r_x_rs2`) is written from the station's select with operands from the PRF or a CDB (`opnd`). Execute: operand a is the PC or rs1, b the immediate or rs2; `rv32i_alu` computes the result; the branch compare is on rs1 / rs2 directly; the target is PC + imm (JALR: (rs1 + imm) with bit 0 cleared); the next PC is the target when taken, else PC + 4; a taken target with bit 1 set is `EXC_IALIGN`. JAL and JALR write PC + 4. `o_mispredict` is "next PC differs from PC + 4", except for JAL, whose target was fetched at dispatch.
+
+## CDBs and completion ports
+
+| | Source |
+|-|--------|
+| CDB0 | ALU0, or the head CSR unit's rd write (`c_csr_wb`) |
+| CDB1 | ALU1, or the LSU's load writeback (`cb_wen`) |
+| Completion port 0 | ALU0 |
+| Completion port 1 | the LSU's load writeback when valid, else ALU1 |
+| Completion port 2 | the LSU's address stage |
+
+: Buses and ports
+
+CDB1 never sees ALU1 and a load together: ALU1's station does not select in a cycle the LSU holds a load in its address stage (`lsu_cdb1_claim`). CDB0 never sees ALU0 and the CSR unit together: a serializing instruction is the only instruction in flight.
+
+## Head CSR unit and commit
+
+See Chapter 4.5.

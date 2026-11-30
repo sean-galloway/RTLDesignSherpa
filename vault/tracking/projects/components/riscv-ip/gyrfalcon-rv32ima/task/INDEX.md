@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/riscv-ip/gyrfalcon-rv32ima — tasks
 
-**Next ID: TASK-002** — never recycle a number, even when its item closed.
+**Next ID: TASK-003** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -14,7 +14,7 @@ by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 0 | done (kept for history) |
+| [closed/](closed/) | 1 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -27,5 +27,4 @@ by construction rather than by discipline.
 - **TASK-001** — build gyrfalcon in the PRD §7 stages (scalar OoO, M unit, dual issue, predictor + CKPT_RESTORE, caches, gyrfalcon-A); stage 1 (scalar OoO) done 2026-11-29
 
 ## Closed
-
-(none)
+- **TASK-002** — gyrfalcon HAS and MAS v0.1 (the whole PRD machine, stage 1 as built, stages 2-6 as plan with open questions) and the stage-1 workbook; for owner review before TASK-001 stage 2

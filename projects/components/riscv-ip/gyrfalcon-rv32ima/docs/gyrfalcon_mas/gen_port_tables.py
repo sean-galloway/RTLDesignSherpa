@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 sean galloway
+#
+# RTL Design Sherpa - Industry-Standard RTL Design and Verification
+# https://github.com/sean-galloway/RTLDesignSherpa
+#
+# Module: gen_port_tables
+# Purpose: Regenerate the port and parameter tables of the gyrfalcon HAS and
+#          MAS from the RTL, so the books cannot drift from the source.
+#          (peregrine's generator, docs/peregrine_mas/gen_port_tables.py,
+#          with gyrfalcon's modules and descriptions.)
+#
+# Each table sits between marker comments in a chapter:
+#     <!-- GEN:ports:gyrfalcon_core -->  ...  <!-- /GEN -->
+#     <!-- GEN:params:gyrfalcon_core --> ...  <!-- /GEN -->
+# Names, directions, widths and defaults come from the module header.  The
+# description is the port's own trailing comment when it has one, otherwise
+# the entry in DESC below; a port with neither is an error, as is a DESC or
+# GROUPS entry naming a port the module does not have.
+#
+# Usage: python3 gen_port_tables.py [--check]   (from any directory)
+#   --check  exit 1 if any chapter would change (nothing is written)
+
+import pathlib
+import re
+import sys
+
+DOCS = pathlib.Path(__file__).resolve().parent.parent      # .../docs
+RTL = DOCS.parent / "rtl"
+BOOKS = [DOCS / "gyrfalcon_has", DOCS / "gyrfalcon_mas"]
+
+SOURCES = {
+    "gyrfalcon_core": RTL / "top/gyrfalcon_core.sv",
+    "gyrfalcon_rename": RTL / "fub/gyrfalcon_rename.sv",
+    "gyrfalcon_rob": RTL / "fub/gyrfalcon_rob.sv",
+    "gyrfalcon_rs": RTL / "fub/gyrfalcon_rs.sv",
+    "gyrfalcon_lsu": RTL / "fub/gyrfalcon_lsu.sv",
+    "gyrfalcon_prf": RTL / "fub/gyrfalcon_prf.sv",
+}
+
+RVFI = {
+    "rvfi_valid": "One instruction leaves the ROB head this cycle (commit or trap), not under mem_wait",
+    "rvfi_order": "Retire index, counting trap beats",
+    "rvfi_pc_rdata": "PC of the retiring instruction",
+    "rvfi_pc_wdata": "Its next PC: the redirect target on a flush (trap vector, mepc, fall-through of fence.i, resolved branch)",
+    "rvfi_insn": "Instruction word",
+    "rvfi_trap": "The instruction trapped (exception, or interrupted at the head)",
+    "rvfi_rs1_addr": "rs1 field", "rvfi_rs2_addr": "rs2 field",
+    "rvfi_rs1_rdata": "rs1 value the instruction read (0 for an unused source)",
+    "rvfi_rs2_rdata": "rs2 value the instruction read (0 for an unused source)",
+    "rvfi_rd_addr": "rd written (0 when none, or on a trap)",
+    "rvfi_rd_wdata": "Value written to rd (read from the PRF at commit)",
+    "rvfi_mem_addr": "Word address of a committed load or store",
+    "rvfi_mem_rmask": "Load byte mask", "rvfi_mem_wmask": "Store byte mask",
+    "rvfi_mem_rdata": "The word a load read (from memory or forwarded from the store buffer)",
+    "rvfi_mem_wdata": "Store data, lane-aligned",
+}
+
+C = "Clock"
+R = "Reset (asynchronous, active low)"
+ADV = "0: hold every register this cycle (the core's mem_wait)"
+FL = "Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head)"
+
+DESC = {
+    "gyrfalcon_core": {
+        "clk": C, "rst_n": R, "mem_wait": "1: memories not ready; every register in the core holds",
+        "imem_addr": "Fetch address (the PC register)",
+        "imem_rdata": "Instruction word at imem_addr, same cycle (combinational read)",
+        "dmem_req": "Data request this cycle (a load in the LSU's address stage, or a store-buffer drain); gated by mem_wait",
+        "dmem_addr": "Word address of the request",
+        "dmem_rdata": "Read data for the previous cycle's request (registered read)",
+        "dmem_wstrb": "Byte strobes; nonzero only on a drain (a committed store)",
+        "dmem_wdata": "Lane-aligned store data",
+        "irq_software": "Machine software interrupt (level)", "irq_timer": "Machine timer interrupt (level)",
+        "irq_external": "Machine external interrupt (level)",
+        **RVFI,
+        "rvfi_trap_cause": "mcause of the trap taken with this beat (valid with rvfi_trap)",
+        "rvfi_bp_pred_taken": "The fetch guess (always 0: predict not taken until stage 4)",
+        "rvfi_bp_pred_target": "The guessed target (0 until stage 4)",
+        "rvfi_bp_mispredict": "This committed branch / JALR redirected fetch (FLUSH_RESTART recovery)",
+        "rvfi_rob_idx": "ROB index of the retiring instruction (G19)",
+    },
+    "gyrfalcon_rename": {
+        "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
+        "rs1": "Architectural source 1", "rs2": "Architectural source 2", "rd": "Architectural destination",
+        "ps1": "Physical register mapped to rs1", "ps2": "Physical register mapped to rs2",
+        "rdy1": "ps1 holds its value (not busy, or written on a CDB this cycle)",
+        "rdy2": "ps2 holds its value (not busy, or written on a CDB this cycle)",
+        "pd_new": "Head of the free list: the register an allocation takes",
+        "pd_old": "rd's mapping before this instruction (freed when it commits)",
+        "free_empty": "No free physical register", "alloc": "Dispatch renames an rd other than x0",
+        "cdb_valid": "Per CDB: a register is written this cycle", "cdb_tag": "Per CDB: which register",
+        "commit_alloc": "The head commits an instruction that allocated",
+        "commit_rd": "Its architectural rd", "commit_pd": "Its physical rd (enters the committed map)",
+        "commit_pd_old": "Its previous mapping (returns to the free list)",
+    },
+    "gyrfalcon_rob": {
+        "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
+        "alloc": "Dispatch allocates the tail entry", "alloc_pc": "PC", "alloc_insn": "Instruction word",
+        "alloc_next_pc": "Fall-through PC, or the JAL target decode redirected to",
+        "alloc_done": "Completes at dispatch (decode exception, fence)",
+        "alloc_exc": "Exception detected at decode (EXC_NONE if none)",
+        "alloc_rd": "Architectural rd (0: writes no register)",
+        "alloc_pd": "Physical rd", "alloc_pd_old": "Previous mapping of rd",
+        "alloc_ps1": "Physical rs1 (the head CSR unit reads it)",
+        "alloc_is_load": "Load", "alloc_is_store": "Store", "alloc_fence": "fence",
+        "alloc_ser": "Serializing kind executed at the head (CSR, mret, fence.i)",
+        "alloc_idx": "Index the allocation takes (the tail)",
+        "full": "No free entry", "empty": "No entry in flight", "head_idx": "Index of the oldest entry",
+        "cmp_valid": "Per completion port: an entry completes", "cmp_idx": "Its index",
+        "cmp_exc": "Exception found in execute (EXC_NONE if none)",
+        "cmp_set_npc": "Write next_pc and mispredict (the ALU ports)",
+        "cmp_next_pc": "Resolved next PC", "cmp_mispredict": "Resolved next PC is not the fetched path",
+        "cmp_mem_addr": "Byte address of a load or store", "cmp_mem_rdata": "Word a load read",
+        "cmp_rs1": "rs1 value read (RVFI)", "cmp_rs2": "rs2 value read (RVFI)",
+        "head_valid": "An entry is in flight", "head_done": "The head has completed",
+        "head_pc": "Head PC", "head_insn": "Head instruction", "head_next_pc": "Head next PC",
+        "head_mispredict": "Head is a mispredicted branch / JALR", "head_exc": "Head exception",
+        "head_rd": "Head rd (0: none)", "head_pd": "Head physical rd", "head_pd_old": "Head previous mapping",
+        "head_ps1": "Head physical rs1", "head_is_load": "Head is a load", "head_is_store": "Head is a store",
+        "head_fence": "Head is a fence", "head_ser": "Head serializing kind",
+        "head_mem_addr": "Head access address", "head_mem_rdata": "Head load word",
+        "head_rs1": "Head rs1 value", "head_rs2": "Head rs2 value",
+        "retire": "The head leaves this cycle (commit or trap)",
+    },
+    "gyrfalcon_rs": {
+        "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
+        "ins_valid": "Dispatch inserts an entry", "ins_ps1": "Physical source 1", "ins_ps2": "Physical source 2",
+        "ins_rdy1": "Source 1 ready at insert", "ins_rdy2": "Source 2 ready at insert",
+        "ins_rob": "ROB index (its age)", "ins_pay": "Unit payload (opaque to the station)",
+        "full": "No free entry", "free_count": "Free entries (dispatch steers to the emptier ALU station)",
+        "cdb_valid": "Per CDB: a tag broadcast this cycle", "cdb_tag": "Per CDB: the tag",
+        "sel_en": "0: select nothing this cycle (ALU1 while the LSU reserves CDB1)",
+        "elig": "Per entry: the unit can take it now (the LS store-address rule)",
+        "rob_head": "ROB head index, the reference for age",
+        "sel_valid": "An entry issues this cycle", "sel_idx": "Which entry",
+        "sel_ps1": "Its source 1 (PRF read address)", "sel_ps2": "Its source 2",
+        "sel_byp1": "Source 1 from a CDB this cycle (one-hot {CDB1, CDB0}; 0 = PRF)",
+        "sel_byp2": "Source 2 from a CDB this cycle", "sel_rob": "Its ROB index", "sel_pay": "Its payload",
+        "dealloc_valid": "KEEP: the unit is done with an issued entry", "dealloc_idx": "Which entry",
+        "replay_valid": "KEEP: an issued entry returns to waiting", "replay_idx": "Which entry",
+        "ent_valid": "Per entry: occupied", "ent_pay": "Per entry: payload (for the unit's eligibility)",
+    },
+    "gyrfalcon_lsu": {
+        "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
+        "sq_alloc": "Dispatch of a store takes the tail entry", "sq_tail": "Tail pointer (a store's own entry; a load's older-store boundary)",
+        "sq_full": "No free entry", "sq_empty": "No entry",
+        "sq_commit": "The head store commits",
+        "ls_ent_valid": "LS station entries: occupied", "ls_ent_store": "LS station entries: is a store",
+        "ls_ent_sq": "LS station entries: buffer tail seen at dispatch",
+        "ls_elig": "LS station entries: eligible to issue",
+        "rs_dealloc_valid": "The entry in A is finished", "rs_dealloc_idx": "Which station entry",
+        "rs_replay_valid": "The load in A replays (partial overlap)", "rs_replay_idx": "Which station entry",
+        "a_in_valid": "An entry issues into A", "a_in_rsidx": "Its station entry",
+        "a_in_base": "rs1 value", "a_in_rs2": "rs2 value (store data)", "a_in_imm": "Offset",
+        "a_in_funct3": "Size and sign", "a_in_store": "Store", "a_in_sq": "Buffer pointer",
+        "a_in_pd": "Physical rd", "a_in_has_rd": "Writes a register", "a_in_rob": "ROB index",
+        "cdb1_claim": "A holds a load: B drives CDB1 next cycle",
+        "ca_valid": "Completion in A (a store, or a misaligned access)", "ca_rob": "Its ROB index",
+        "ca_exc": "Its exception", "ca_addr": "Byte address", "ca_rs1": "rs1 value", "ca_rs2": "rs2 value",
+        "cb_valid": "Load writeback in B", "cb_wen": "... with a register to write",
+        "cb_pd": "Physical rd", "cb_data": "Aligned, extended load value", "cb_rob": "ROB index",
+        "cb_addr": "Byte address", "cb_word": "The word read (memory or forwarded)", "cb_rs1": "rs1 value",
+    },
+    "gyrfalcon_prf": {
+        "clk": C, "adv": ADV, "wen": "Per CDB: write", "waddr": "Per CDB: register", "wdata": "Per CDB: value",
+        "raddr": "Read addresses", "rdata": "Read values (p0 reads 0)",
+    },
+}
+for _k in ("dmem_req", "dmem_addr", "dmem_wstrb", "dmem_wdata", "dmem_rdata"):
+    DESC["gyrfalcon_lsu"][_k] = DESC["gyrfalcon_core"][_k]
+
+PDESC = {
+    "RESET_ADDR": "First fetch address",
+    "DISPATCH_W": "Instructions renamed and dispatched per cycle: 1 (stage 1); 2 arrives with stage 3 (G10)",
+    "COMMIT_W": "Instructions committed per cycle: 1 (stage 1); 2 with stage 3 (G10)",
+    "NUM_PREGS": "Physical registers; must equal 32 + ROB_ENTRIES (sizing invariant)",
+    "ROB_ENTRIES": "ROB depth, a power of two (G4: 32)",
+    "RS_ALU_ENTRIES": "Entries per ALU station (G11: 4)", "RS_LS_ENTRIES": "LS station entries (G11: 6)",
+    "SB_ENTRIES": "Store buffer entries, a power of two (G14: 8)",
+    "RECOVERY_MODE": "0 FLUSH_RESTART (stage 1); 1 CKPT_RESTORE arrives with stage 4 (G8)",
+    "M_EXT": "M extension: 0 in stage 1 (the M encodings are illegal); 1 with stage 2",
+    "BP_EN": "Branch prediction: 0 in stage 1 (predict not taken); 1 with stage 4",
+    "CACHE_EN": "0: the cacheless build (stage 1); 1 with stage 5",
+    "PW": "Physical register tag width (derived)", "FW": "Free-list pointer width (derived)",
+    "RW": "ROB index width (derived)", "EW": "Station entry index width (derived)",
+    "SW": "Store-buffer pointer width (derived)",
+    "ENTRIES": "Station depth", "PAY_W": "Payload width",
+    "KEEP": "0: an entry leaves when selected (ALU stations); 1: it stays until the unit deallocates or replays it (LS)",
+    "RS_ENTRIES": "Depth of the LS station the replay wait bits shadow",
+    "NR": "Read ports",
+}
+PDESC_MOD = {}
+
+GROUPS = {
+    "gyrfalcon_core": [
+        ("Clock, reset and hold", ["clk", "rst_n", "mem_wait"]),
+        ("Instruction fetch", ["imem_addr", "imem_rdata"]),
+        ("Data access", ["dmem_req", "dmem_addr", "dmem_rdata", "dmem_wstrb", "dmem_wdata"]),
+        ("Interrupts", ["irq_software", "irq_timer", "irq_external"]),
+        ("RVFI retire", [p for p in RVFI]),
+        ("Trap, predictor and out-of-order observation", ["rvfi_trap_cause", "rvfi_bp_pred_taken",
+                                                          "rvfi_bp_pred_target", "rvfi_bp_mispredict",
+                                                          "rvfi_rob_idx"]),
+    ],
+}
+
+RE_HDR = re.compile(r"^module\s+(\w+)(?P<body>.*?)^\);", re.S | re.M)
+RE_PORT = re.compile(r"^\s*(input|output|inout)\s+(?:logic|wire|reg)?\s*(?:signed\s+)?"
+                     r"((?:\[[^\]]+\]\s*)+)?([\w:.]+\s+)?(\w+)\s*,?\s*(?://\s*(.*))?$")
+RE_PARAM = re.compile(r"^\s*(parameter|localparam)\s+(.*?)\s*(\w+)\s*=\s*([^,/]+?)\s*,?\s*(?://\s*(.*))?$")
+
+
+def parse(path):
+    text = path.read_text()
+    m = RE_HDR.search(text)
+    if not m:
+        raise SystemExit(f"{path}: no module header")
+    body = m.group("body")
+    split = re.search(r"^\)\s*\($", body, re.M)       # ") (" between params and ports
+    if split:
+        pblock, portblock = body[:split.start()], body[split.end():]
+    else:
+        pblock, portblock = "", body
+    params, ports = [], []
+    for line in pblock.splitlines():
+        pm = RE_PARAM.match(line)
+        if pm:
+            kind, ptype, name, default, cmt = pm.groups()
+            params.append(dict(kind=kind, type=ptype.strip() or "-", name=name,
+                               default=default.strip(), cmt=(cmt or "").strip()))
+    for line in portblock.splitlines():
+        pp = RE_PORT.match(line)
+        if pp:
+            d, rng, typ, name, cmt = pp.groups()
+            if typ and not rng:
+                width = typ.strip()            # a struct type, e.g. peregrine_pkg::if_id_t
+            else:
+                width = (rng or "").strip() or "1"
+            ports.append(dict(dir=d, width=width, name=name, cmt=(cmt or "").strip()))
+    if not ports:
+        raise SystemExit(f"{path}: no ports parsed")
+    return params, ports
+
+
+def esc(s):
+    """Escape a table cell: pipes, and dollar signs (pandoc reads $...$ as math)."""
+    return s.replace("|", "\\|").replace("$", "\\$")
+
+
+def esc_code(s):
+    """Escape a code-span cell: pipes only ($ is literal inside backticks)."""
+    return s.replace("|", "\\|")
+
+
+def port_tables(mod):
+    _, ports = parse(SOURCES[mod])
+    names = [p["name"] for p in ports]
+    desc = DESC.get(mod, {})
+    for k in desc:
+        if k not in names:
+            raise SystemExit(f"{mod}: DESC names '{k}', not a port")
+    groups = GROUPS.get(mod, [("Ports", names)])
+    seen = [n for _, g in groups for n in g]
+    for n in seen:
+        if n not in names:
+            raise SystemExit(f"{mod}: GROUPS names '{n}', not a port")
+    missing = [n for n in names if n not in seen]
+    dup = {n for n in seen if seen.count(n) > 1}
+    if missing or dup:
+        raise SystemExit(f"{mod}: ports not grouped {missing}, grouped twice {sorted(dup)}")
+    by = {p["name"]: p for p in ports}
+    out = []
+    for title, group in groups:
+        rows = ["| Port | Dir | Width | Description |",
+                "|----------------------|----------|------------|----------------------------------|"]
+        for n in group:
+            p = by[n]
+            text = p["cmt"] or desc.get(n) or axi_desc(n)
+            if not text:
+                raise SystemExit(f"{mod}.{n}: no trailing comment and no DESC entry")
+            rows.append(f"| `{n}` | {p['dir']} | `{esc_code(p['width'])}` | {esc(text)} |")
+        cap = f": {mod} ports" if len(groups) == 1 else f": {mod} ports: {esc(title)}"
+        out.append("\n".join(rows) + "\n\n" + cap + "\n")
+    return "\n".join(out)
+
+
+def param_table(mod):
+    params, _ = parse(SOURCES[mod])
+    if not params:
+        return "No parameters.\n"
+    rows = ["| Parameter | Kind | Type | Default | Description |",
+            "|----------------|----------|------------|--------------|------------------------------|"]
+    for p in params:
+        text = PDESC_MOD.get((mod, p["name"])) or p["cmt"] or PDESC.get(p["name"])
+        if not text:
+            raise SystemExit(f"{mod}.{p['name']}: no description")
+        rows.append(f"| `{p['name']}` | {p['kind']} | `{esc_code(p['type'])}` | `{esc_code(p['default'])}` | {esc(text)} |")
+    return "\n".join(rows) + f"\n\n: {mod} parameters\n"
+
+
+RE_BLOCK = re.compile(r"(<!-- GEN:(ports|params):(\w+) -->\n)(.*?)(<!-- /GEN -->)", re.S)
+
+
+def regen(text):
+    def sub(m):
+        body = port_tables(m.group(3)) if m.group(2) == "ports" else param_table(m.group(3))
+        return m.group(1) + "\n" + body + "\n" + m.group(5)
+    return RE_BLOCK.sub(sub, text)
+
+
+def main():
+    check = "--check" in sys.argv[1:]
+    changed = []
+    for book in BOOKS:
+        for md in sorted(book.rglob("*.md")):
+            old = md.read_text()
+            new = regen(old)
+            if new != old:
+                changed.append(md)
+                if not check:
+                    md.write_text(new)
+    for md in changed:
+        print(("stale: " if check else "updated: ") + str(md.relative_to(DOCS)))
+    if not changed:
+        print("port/parameter tables current")
+    return 1 if (check and changed) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

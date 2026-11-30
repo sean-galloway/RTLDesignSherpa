@@ -1,0 +1,43 @@
+<!-- RTL Design Sherpa Documentation Header -->
+<table>
+<tr>
+<td width="80">
+  <a href="https://github.com/sean-galloway/RTLDesignSherpa">
+    <img src="https://raw.githubusercontent.com/sean-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
+  </a>
+</td>
+<td>
+  <strong>RTL Design Sherpa</strong> · <em>Learning Hardware Design Through Practice</em><br>
+  <sub>
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa">GitHub</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
+  </sub>
+</td>
+</tr>
+</table>
+
+---
+
+<!-- End Header -->
+
+# Shared Blocks
+
+gyrfalcon instantiates these common-rv32i blocks; each is specified once, in the common-rv32i MAS. This chapter says only how gyrfalcon uses them.
+
+| Block | Instance | gyrfalcon parameters | Connection | Stage | Specification |
+|-------|----------|----------------------|------------|-------|---------------|
+| `rv32i_decode` | `u_decode` | `ZICSR = 1`; `M_EXT` = core (0 in stage 1) | the fetch register's word; outputs drive dispatch | 1 | [rv32i_decode](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/02_rv32i_decode.md) |
+| `rv32i_imm_gen` | `u_imm_gen` | - | the fetch register's word | 1 | [rv32i_imm_gen](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/03_rv32i_imm_gen.md) |
+| `rv32i_alu` | `g_alu[0..1].u_alu` | - | the ALU execute stages; its compare outputs are unused (branch compare is on rs1 / rs2 in the core) | 1 | [rv32i_alu](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/04_rv32i_alu.md) |
+| `rv32_csr` | `u_csr` | `M_EXT` = core, `A_EXT = 0`, `BUSERR_EN = 0` | read and written by the head CSR unit; trap / mret from commit; `irq_block` is the mret progress rule | 1 | [rv32_csr](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/06_rv32_csr.md) |
+| `rv32_mdu` | (planned) | `MUL_DSP` | ALU1's station, a busy bit | 2 | [rv32_mdu](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/07_rv32_mdu.md) |
+| `rv32_bpred` | (planned) | `FETCH_W = 2` | looked up for the fetch pair, trained at commit | 4 | [rv32_bpred](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/08_rv32_bpred.md) |
+| `rv32_icache` | (planned) | `FETCH_W = 2`, `AXI_DW = 64` | the fetch pair | 5 | [rv32_icache](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/09_rv32_icache.md) |
+| `rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb` | (planned) | peregrine_top's | `gyrfalcon_top` | 5 | [rv32_clint](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/10_rv32_clint.md), [rv32_uc_axi](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/11_rv32_uc_axi.md), [rv32_axi4_arb](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/12_rv32_axi4_arb.md) |
+
+: Shared blocks in gyrfalcon
+
+Package use: `rv32i_pkg` ([spec](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/01_rv32i_pkg.md)) and `rv32_csr_pkg` ([spec](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/05_rv32_csr_pkg.md)).
+
+How the CSR file's single-commit assumptions hold in gyrfalcon: `rv32_csr` expects trap entry, `mret` and a CSR write never to coincide; in gyrfalcon all three come from the one instruction at the ROB head in a cycle, so they cannot. Stage 3's dual commit keeps that by committing a CSR op, an `mret` or a trap only in the first commit slot.

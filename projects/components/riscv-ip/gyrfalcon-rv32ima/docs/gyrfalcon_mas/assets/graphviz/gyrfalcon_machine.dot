@@ -1,0 +1,99 @@
+// gyrfalcon_machine - MAS Figure 1.1 (gyrfalcon_core).
+// House style: vault/handbook/authoring/block-diagrams.md.
+// The instruction flows DOWN the center: fetch, the fetch register, the
+// dispatch stage, a reservation station, an execute unit, and (for memory)
+// the data port, the boundary bar. Results climb back up on the right
+// (green): CDB0 / CDB1 into the PRF and the stations, completions into the
+// ROB. The in-order back end is the left column: the ROB head feeds commit,
+// which writes the committed map, the CSR file and the store buffer's
+// commit pointer, and redirects fetch (dashed sideband). Dashed boxes are
+// planned, labelled with the stage that builds them.
+// Source of truth: rtl/top/gyrfalcon_core.sv.
+digraph gyrfalcon_machine {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.5", ranksep="0.55", splines=ortho, newrank=true,
+           labelloc=t, labeljust=c,
+           label=<<B>gyrfalcon_core - in-order front end, out-of-order execution, in-order commit (stage 1 solid, later stages dashed)</B>>];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    imem  [label="Instruction port\nimem_addr -> imem_rdata (same cycle)\n(I$, FETCH_W = 2: stage 5)", style="rounded,filled", fillcolor="#E2EFDA"];
+    pc    [group=C, label="Fetch: PC register\nredirect > JAL > PC + 4\n(fetch pair: stage 3)", peripheries=2, fillcolor="#D6E4F0", width=3.2];
+    bp    [label="Predictor rv32_bpred\nFETCH_W = 2, trained at commit\n(stage 4)", shape=cylinder, fillcolor="#E8DFF5", style="filled,dashed"];
+    freg  [group=C, label="Fetch register\nr_f_pc, r_f_insn", peripheries=2, fillcolor="#D6E4F0", width=3.2];
+    dsp   [group=C, label="Decode / rename / dispatch\nrv32i_decode, rv32i_imm_gen\nstall: ROB, station, buffer, serializing", width=3.2];
+    ren   [label="Rename: gyrfalcon_rename\nspec map, committed map,\nfree list, busy bits", shape=cylinder, fillcolor="#E8DFF5"];
+    rob   [label="ROB: gyrfalcon_rob\n32 entries, in order", shape=cylinder, fillcolor="#E8DFF5"];
+
+    rs0   [label="ALU0 station\n4 entries\nwakeup, oldest-ready select", shape=cylinder, fillcolor="#E8DFF5"];
+    rs1   [label="ALU1 station\n4 entries (M ops: stage 2)\nwakeup, oldest-ready select", shape=cylinder, fillcolor="#E8DFF5"];
+    rsl   [label="LS station\n6 entries, keep-until-done\nolder-store-address rule", shape=cylinder, fillcolor="#E8DFF5"];
+
+    alu0  [label="ALU0\nexecute register + rv32i_alu\nbranch resolve", peripheries=2, fillcolor="#D6E4F0"];
+    alu1  [label="ALU1\nexecute register + rv32i_alu\nbranch resolve", peripheries=2, fillcolor="#D6E4F0"];
+    mdu   [label="M unit rv32_mdu\nnon-pipelined, busy bit\n(stage 2)", peripheries=2, fillcolor="#D6E4F0", style="filled,dashed"];
+    lsu   [label="LSU: gyrfalcon_lsu\nA: address, buffer search\nB: load word", peripheries=2, fillcolor="#D6E4F0"];
+    sb    [label="Store buffer\n8 entries, in program order\ndrains after commit", shape=cylinder, fillcolor="#E8DFF5"];
+
+    prf   [label="PRF: gyrfalcon_prf\n64 x 32, p0 = 0\n8 reads, 2 writes", shape=cylinder, fillcolor="#E8DFF5"];
+    cdb   [label="CDB0 = ALU0 | head CSR unit\nCDB1 = ALU1 | LSU B (LSU first)", shape=trapezium, fillcolor="#FFE699"];
+
+    cmt   [label="Commit (ROB head)\ninterrupt > exception > commit\nhead CSR unit; flush + redirect", width=3.0];
+    csr   [label="CSR file\nrv32_csr - u_csr", peripheries=2, fillcolor="#D6E4F0"];
+
+    bar   [label="Data port (cacheless contract):  dmem_req, dmem_addr, dmem_wstrb, dmem_wdata -> dmem_rdata next cycle   |   mem_wait in (holds every register)   |   amber D$: stage 5",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11.0, height=0.5, fontsize=11];
+
+    // ---- the instruction, top-down ----
+    imem -> freg [color="#1A7A1A", xlabel="instruction\nword"];
+    pc   -> imem [xlabel="PC"];
+    pc   -> freg [penwidth=1.8, xlabel="pc"];
+    freg -> dsp  [penwidth=1.8, xlabel="instruction"];
+    dsp  -> rs0  [penwidth=1.8, xlabel="insert"];
+    dsp  -> rs1  [penwidth=1.8, xlabel="insert"];
+    dsp  -> rsl  [penwidth=1.8, xlabel="insert"];
+    dsp  -> ren  [xlabel="rename"];
+    dsp  -> rob  [xlabel="allocate"];
+    rs0  -> alu0 [penwidth=1.8, xlabel="select +\noperands"];
+    rs1  -> alu1 [penwidth=1.8, xlabel="select +\noperands"];
+    rs1  -> mdu  [style=dashed, xlabel="M op"];
+    rsl  -> lsu  [penwidth=1.8, xlabel="select +\noperands"];
+    lsu  -> sb   [xlabel="store entry"];
+    lsu  -> bar  [xlabel="load read"];
+    sb   -> bar  [xlabel="drain\n(committed)"];
+    bar  -> lsu  [color="#1A7A1A", xlabel="load word"];
+    prf  -> rs1  [xlabel="operand\nread"];
+    bp   -> pc   [style=dashed, xlabel="guess"];
+
+    // ---- results climbing back ----
+    alu0 -> cdb  [color="#1A7A1A"];
+    alu1 -> cdb  [color="#1A7A1A"];
+    lsu  -> cdb  [color="#1A7A1A"];
+    mdu  -> cdb  [color="#1A7A1A", style=dashed];
+    cdb  -> prf  [color="#1A7A1A", xlabel="write"];
+    cdb  -> rsl  [color="#1A7A1A", xlabel="wakeup\ntags"];
+    cdb  -> rob  [color="#1A7A1A", xlabel="completions"];
+
+    // ---- in-order back end ----
+    rob  -> cmt  [xlabel="head"];
+    cmt  -> ren  [xlabel="commit map,\nfree old pd"];
+    cmt  -> csr  [xlabel="read / write,\ntrap, mret"];
+    cmt  -> sb   [xlabel="commit\nstore"];
+
+    // ---- redirects (sideband) ----
+    pc -> cmt [dir=back, style=dashed, color="#777777", xlabel="flush redirect\n(trap, mret, fence.i,\nmispredict)"];
+    pc -> dsp [dir=back, style=dashed, color="#777777", xlabel="JAL\nredirect"];
+
+    { rank=same; bp; pc; imem; }
+    { rank=same; ren; dsp; rob; }
+    { rank=same; rs0; rs1; rsl; }
+    { rank=same; alu0; alu1; mdu; lsu; }
+    { rank=same; cmt; csr; cdb; prf; sb; }
+    // left-to-right order within the ranks
+    bp -> pc -> imem [style=invis];
+    ren -> dsp -> rob [style=invis];
+    rs0 -> rs1 -> rsl [style=invis];
+    alu0 -> alu1 -> mdu -> lsu [style=invis];
+    cmt -> csr -> cdb -> prf -> sb [style=invis];
+}

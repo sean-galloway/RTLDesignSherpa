@@ -85,3 +85,10 @@ Gate results:
 
 Not covered by stage 1: interrupts are built (taken at the head, the
 peregrine mret rule) but untested until the stage-5 interrupt suite.
+
+### Stage 2 -- on hold for the plan review
+
+2026-11-29 (owner: "Do all of these for gyrfalcon before proceeding so I
+can see the plans before coding too much"): stage 2 waits on the owner's
+review of the HAS / MAS v0.1 plan (gyrfalcon-rv32ima TASK-002, closed),
+in particular the open questions in MAS 4.7-4.11.
