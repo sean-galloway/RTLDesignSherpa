@@ -33,7 +33,7 @@ Two flavors, one core, one directory (PRD §3, G2):
 : Flavors
 
 - `A_EXT = 0` is behavior-identical to the baseline for every non-A program, and the A machinery is generate-gated: absent from the baseline build, not idle.
-- **Stage 1 builds `M_EXT = 0`**: the M encodings decode as illegal instructions and `misa.M` reads 0, so stage 1's batteries run spike as `rv32i_zicsr_zifencei`. Stage 2 sets `M_EXT = 1`.
+- **`M_EXT = 1` from stage 2** (the default): the M unit is built, `misa.M` reads 1 and every battery runs spike as `rv32im_zicsr_zifencei`. `M_EXT = 0` leaves the M encodings illegal (the stage-1 build).
 - `fence` orders memory by draining the committed stores before it commits (Chapter 4). `fence.i` is a serializing instruction: it commits once the committed stores have drained, and fetch restarts at the next instruction (stage 5 adds the D\$ clean and I\$ invalidate, peregrine's P10 sequence).
 - `wfi` retires as a no-op (the shared decoder's behavior, as in peregrine).
 - Misaligned loads, stores, LR/SC and AMOs trap; none is emulated or split.

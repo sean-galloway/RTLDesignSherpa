@@ -43,7 +43,7 @@ An instruction flows down the center column in program order (fetch, the fetch r
 | `gyrfalcon_prf` | `rtl/fub/gyrfalcon_prf.sv` | Physical register file | Built (1) |
 | `gyrfalcon_pkg` | `rtl/includes/gyrfalcon_pkg.sv` | Exception codes, recovery modes, serializing kinds | Built (1) |
 | `rv32i_decode`, `rv32i_imm_gen`, `rv32i_alu`, `rv32_csr` | common-rv32i | Shared | Built (1) |
-| `rv32_mdu` | common-rv32i | M unit | Planned (2) |
+| `rv32_mdu` | common-rv32i | M unit (divider) | Built (2) |
 | checkpoint store | `gyrfalcon_rename` | `CKPT_RESTORE` | Planned (4) |
 | `rv32_bpred`, `rv32_icache`, amber, `rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb`, `gyrfalcon_top` | common-rv32i / cache-ip / this area | Caches and fabric | Planned (4, 5) |
 

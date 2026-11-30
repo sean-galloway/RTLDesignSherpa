@@ -192,8 +192,13 @@ breaks the invariant fails elaboration.
   from ALU1's station when the unit is free, and independent work keeps
   issuing past it (G11).
 - **Two CDBs, four producers.** ALU0 owns CDB0 and ALU1 owns CDB1. The LSU
-  and the M unit arbitrate for a bus, and a loser holds its result for a
-  cycle (G11).
+  takes CDB1 (LSU first: ALU1 does not select an ALU op behind a load) and
+  the M unit takes CDB0, ahead of ALU0, whose execute register holds for the
+  cycle (G11, as built in stage 2: loads and M results never compete).
+- **Multiply** (G11, owner 2026-11-29, best performance): with `MUL_DSP = 1`
+  (the default) a multiply goes to a pipelined two-cycle multiplier, one a
+  cycle; only divides use `rv32_mdu`.  `MUL_DSP = 0` keeps both in
+  `rv32_mdu`.
 - **Operand read** is from the PRF after select (issue-then-read), with a
   CDB bypass for a source woken the same cycle.
 
@@ -348,7 +353,7 @@ Generate-gated on `A_EXT` (spec):
 | G8 | Recovery | **DECIDED (spec, 2026-10-11, Sean; alignment R2):** `RECOVERY_MODE = CKPT_RESTORE` (default) and `FLUSH_RESTART`, both shipped, identical batteries, recovery-cycle delta measured for the book | rename, ROB, book |
 | G9 | Where values live | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** merged physical register file (values in the PRF only; R10000, references entry 11), not P6-style values in the ROB with a retirement file. Matches G3's 64 physical registers, and garuda's FP class adds a second PRF the same way. Note: `references/microarchitecture-papers.md` entry 15 says gyrfalcon uses "checkpoints rather than a unified physical register file"; with G3 it is both, and that line should be corrected when this row is ruled | PRF, ROB width, book |
 | G10 | Widths | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** fetch/decode/rename/dispatch 2, commit 2 (`COMMIT_W`); `DISPATCH_W=1` builds as the scalar out-of-order bring-up stage and as an A/B for the book | every in-order stage, RVFI `NRET` |
-| G11 | Station sizes and the M unit | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 4 entries per ALU station, 6 in LS; M ops issue from ALU1's station to the non-pipelined M unit (keeps the spec's three stations); CDB0 = ALU0, CDB1 = ALU1, and the LSU and M unit arbitrate for a bus (LSU first), a loser holding one cycle | issue, area, timing |
+| G11 | Station sizes and the M unit | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 4 entries per ALU station, 6 in LS; M ops issue from ALU1's station to the non-pipelined M unit (keeps the spec's three stations); CDB0 = ALU0, CDB1 = ALU1, and the LSU and M unit arbitrate for a bus (LSU first), a loser holding one cycle. **Amended 2026-11-29 (owner, "follow the choices leading to the best performance"):** the M unit takes CDB0 ahead of ALU0 (ALU0 holds a cycle) and the LSU keeps CDB1, so loads and M results never compete; `MUL_DSP = 1` (default) multiplies in a pipelined two-cycle multiplier, divides stay in `rv32_mdu` | issue, area, timing |
 | G12 | Fetch and predictor shape | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 8-byte-aligned fetch pair, BTB/BHT read for both slots, first predicted-taken slot ends the pair; peregrine's table sizes (P5); training moves to commit so wrong-path branches never train | front end, predictor area |
 | G13 | Checkpoints | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 4 (`NUM_CKPT`), dispatch stalls the next branch when all are live; JAL takes no checkpoint (its target is known at decode), JALR and conditional branches do | rename area, mispredict stalls |
 | G14 | Memory disambiguation and buffer | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** conservative (a load waits for every older store address), no dependence prediction or replay; store buffer 8 entries; partial overlap waits for the drain | LSU, CPI |

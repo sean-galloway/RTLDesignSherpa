@@ -13,8 +13,10 @@
 //          out-of-order core.  DISPATCH_W = COMMIT_W = 1, no caches
 //          (CACHE_EN = 0), no predictor (predict not taken), FLUSH_RESTART
 //          recovery; ALU0, ALU1, the LSU with its store buffer, traps and
-//          the CSRs.  The M unit is stage 2 (M_EXT = 0 here: the M
-//          encodings are illegal).
+//          the CSRs.  Stage 2 adds the M unit (M_EXT = 1): M ops issue
+//          from ALU1's station into a pipelined multiplier (MUL_DSP = 1)
+//          or the iterative divider rv32_mdu, and independent work keeps
+//          issuing past a busy divide (G11).
 //
 //          The machine, front to back:
 //          - Fetch.  r_pc addresses the instruction memory (combinational
@@ -44,9 +46,22 @@
 //            unit's execute register.  ALU ops take one execute cycle; a
 //            dependent ALU op issues the cycle after its producer
 //            (wakeup on the producer's CDB broadcast, data bypassed).
-//          - CDB0 = ALU0 (or the head CSR unit's rd write); CDB1 = ALU1 or
-//            the LSU's load writeback, the LSU first: ALU1 does not select
-//            in a cycle the LSU has a load in its address stage (G11).
+//          - CDB0 = ALU0, the M unit (or the head CSR unit's rd write);
+//            CDB1 = ALU1 or the LSU's load writeback, the LSU first: ALU1
+//            does not select an ALU op in a cycle the LSU has a load in its
+//            address stage (G11).
+//          - The M unit (stage 2).  An M op is steered to ALU1's station
+//            and selected into ALU1's execute register like an ALU op;
+//            from there a multiply (MUL_DSP = 1) enters the two-cycle
+//            pipelined multiplier (one product register, a new multiply
+//            every cycle) and a divide (or any M op at MUL_DSP = 0) starts
+//            rv32_mdu, non-pipelined with a busy bit: a station entry
+//            for it is eligible only while the unit is free.  M results
+//            take CDB0 and completion port 0 ahead of ALU0 (the multiplier
+//            first, then the divider's held result); ALU0's execute
+//            register holds for the cycle and its station does not select.
+//            Loads keep CDB1 to themselves and ALU1.  A flush cancels the
+//            divider and empties the multiplier (FLUSH_RESTART).
 //          - Commit, one a cycle at the head: an interrupt (pending and
 //            enabled) is taken on the head instruction instead of it; a
 //            done entry with an exception traps; a done entry commits (a
@@ -76,7 +91,11 @@
 //   - RS_ALU_ENTRIES, RS_LS_ENTRIES: 4 and 6 (G11).
 //   - SB_ENTRIES: 8 (G14).
 //   - RECOVERY_MODE: FLUSH_RESTART only in stage 1 (CKPT_RESTORE is stage 4).
-//   - M_EXT: 0 in stage 1 (the M unit is stage 2).
+//   - M_EXT: 1 builds the M unit (stage 2); 0 leaves the M encodings
+//     illegal.
+//   - MUL_DSP: 1 (default) multiplies in the pipelined two-cycle multiplier
+//     (a DSP product on the FPGA; owner 2026-11-29, best performance);
+//     0 multiplies iteratively in rv32_mdu beside the divide.
 //   - BP_EN, CACHE_EN: 0 in stage 1.
 
 `timescale 1ns / 1ps
@@ -93,7 +112,8 @@ module gyrfalcon_core #(
     parameter int          RS_LS_ENTRIES  = 6,
     parameter int          SB_ENTRIES     = 8,
     parameter int          RECOVERY_MODE  = 0,
-    parameter bit          M_EXT          = 1'b0,
+    parameter bit          M_EXT          = 1'b1,
+    parameter bit          MUL_DSP        = 1'b1,
     parameter bit          BP_EN          = 1'b0,
     parameter bit          CACHE_EN       = 1'b0
 ) (
@@ -162,11 +182,11 @@ module gyrfalcon_core #(
 
     initial begin
         if (DISPATCH_W != 1 || COMMIT_W != 1)
-            $error("gyrfalcon_core: stage 1 builds DISPATCH_W = COMMIT_W = 1 only");
+            $error("gyrfalcon_core: stage 2 builds DISPATCH_W = COMMIT_W = 1 only");
         if (RECOVERY_MODE != FLUSH_RESTART)
-            $error("gyrfalcon_core: stage 1 builds RECOVERY_MODE = FLUSH_RESTART only");
-        if (M_EXT || BP_EN || CACHE_EN)
-            $error("gyrfalcon_core: M_EXT, BP_EN and CACHE_EN arrive in stages 2, 4 and 5");
+            $error("gyrfalcon_core: stage 2 builds RECOVERY_MODE = FLUSH_RESTART only");
+        if (BP_EN || CACHE_EN)
+            $error("gyrfalcon_core: BP_EN and CACHE_EN arrive in stages 4 and 5");
     end
 
     // Boundary reset synchronization.
@@ -238,7 +258,7 @@ module gyrfalcon_core #(
     logic [1:0]  d_size;
     logic        d_branch, d_jump, d_jalr;
     logic [3:0]  d_halt;
-    logic        d_csr, d_mret;
+    logic        d_csr, d_mret, d_m;
     logic [31:0] d_imm;
 
     rv32i_decode #(
@@ -259,7 +279,7 @@ module gyrfalcon_core #(
         .jalr          (d_jalr),
         .halt_cause    (d_halt),
         .csr_stub      (),
-        .m_op          (),
+        .m_op          (d_m),
         .csr_op        (d_csr),
         .mret          (d_mret)
     );
@@ -334,6 +354,7 @@ module gyrfalcon_core #(
         logic        jump;
         logic        jalr;
         logic [2:0]  funct3;
+        logic        m_op;
         logic        has_rd;
         logic [PW-1:0] pd;
     } alu_pay_t;
@@ -358,12 +379,15 @@ module gyrfalcon_core #(
 
     logic w_dsp_stall, w_to_alu0, w_to_alu1;
 
-    assign w_to_alu0 = d_to_alu && !alu0_full && (alu1_full || (alu0_free >= alu1_free));
+    // M ops go to ALU1's station only (the M unit sits behind it).
+    assign w_to_alu0 = d_to_alu && !d_m && !alu0_full &&
+                       (alu1_full || (alu0_free >= alu1_free));
     assign w_to_alu1 = d_to_alu && !w_to_alu0 && !alu1_full;
 
     assign w_dsp_stall = rob_full ||
                          (d_has_rd && rn_free_empty) ||
-                         (d_to_alu && alu0_full && alu1_full) ||
+                         (d_to_alu && !d_m && alu0_full && alu1_full) ||
+                         (d_m && alu1_full) ||
                          (d_mem && ls_full) ||
                          (d_mem && d_we && sq_full) ||
                          (d_serial && !rob_empty) ||
@@ -382,7 +406,8 @@ module gyrfalcon_core #(
     ls_pay_t  w_ls_pay;
     assign w_alu_pay = '{pc: r_f_pc, imm: d_imm, alu_op: d_alu_op, src_a_pc: d_src_a_pc,
                          src_b_imm: d_src_b_imm, branch: d_branch, jump: d_jump,
-                         jalr: d_jalr, funct3: d_f3, has_rd: d_has_rd, pd: rn_pd_new};
+                         jalr: d_jalr, funct3: d_f3, m_op: d_m, has_rd: d_has_rd,
+                         pd: rn_pd_new};
     assign w_ls_pay  = '{imm: d_imm, funct3: d_f3, store: d_we, sq: sq_tail,
                          has_rd: d_has_rd, pd: rn_pd_new};
 
@@ -529,10 +554,16 @@ module gyrfalcon_core #(
     logic [1:0][RW-1:0]         as_sel_rob;
     logic [1:0][ALU_PAY_W-1:0]  as_sel_pay;
     logic                       lsu_cdb1_claim;
+    // M unit status, for ALU1's eligibility and ALU0's hold.
+    logic                       mdu_idle;
+    logic                       m_out_v;
 
     for (genvar u = 0; u < 2; u++) begin : g_alu
         logic          w_full;
         logic [AEW:0]  w_free;
+        logic          w_hold;   // ALU0: an M result has CDB0 this cycle
+        logic [RS_ALU_ENTRIES-1:0]                w_elig;
+        logic [RS_ALU_ENTRIES-1:0][ALU_PAY_W-1:0] w_ent_pay;
         // Execute register
         logic          r_x_valid;
         alu_pay_t      r_x_pay;
@@ -561,8 +592,8 @@ module gyrfalcon_core #(
             .free_count    (w_free),
             .cdb_valid     (cdb_v),
             .cdb_tag       (cdb_tag),
-            .sel_en        ((u == 0) ? 1'b1 : !lsu_cdb1_claim),
-            .elig          ('1),
+            .sel_en        (!w_hold),
+            .elig          (w_elig),
             .rob_head      (rob_head_idx),
             .sel_valid     (as_sel_v[u]),
             .sel_idx       (as_sel_idx[u]),
@@ -577,8 +608,27 @@ module gyrfalcon_core #(
             .replay_valid  (1'b0),
             .replay_idx    ('0),
             .ent_valid     (),
-            .ent_pay       ()
+            .ent_pay       (w_ent_pay)
         );
+
+        // Eligibility.  ALU0: everything.  ALU1: an ALU op only while CDB1
+        // is not claimed by a load (LSU first); a pipelined multiply
+        // always; a divider op only while rv32_mdu is free (idle, and not
+        // about to start from this execute register).
+        logic w_mdu_free;
+        assign w_mdu_free = mdu_idle &&
+                            !(r_x_valid && r_x_pay.m_op && (!MUL_DSP || r_x_pay.funct3[2]));
+        always_comb begin
+            for (int e = 0; e < RS_ALU_ENTRIES; e++) begin
+                alu_pay_t p;
+                p = alu_pay_t'(w_ent_pay[e]);
+                if (u == 0)                         w_elig[e] = 1'b1;
+                else if (!p.m_op)                   w_elig[e] = !lsu_cdb1_claim;
+                else if (MUL_DSP && !p.funct3[2])   w_elig[e] = 1'b1;
+                else                                w_elig[e] = w_mdu_free;
+            end
+        end
+        assign w_hold = (u == 0) && r_x_valid && m_out_v;
 
         assign prf_raddr[2*u]     = as_sel_ps1[u];
         assign prf_raddr[2*u + 1] = as_sel_ps2[u];
@@ -587,7 +637,8 @@ module gyrfalcon_core #(
             if (`RST_ASSERTED(w_aresetn)) begin
                 r_x_valid <= 1'b0;
             end else if (adv) begin
-                r_x_valid <= as_sel_v[u] && !w_flush;
+                if (w_flush)      r_x_valid <= 1'b0;
+                else if (!w_hold) r_x_valid <= as_sel_v[u];
             end
         )
 
@@ -647,13 +698,109 @@ module gyrfalcon_core #(
         // A JAL was redirected at dispatch (its ROB next PC is the target);
         // a misaligned JAL traps, so its next PC does not matter.
         assign o_mispredict = !r_x_pay.jump && (w_next_pc != w_pc4);
-        assign o_wen        = r_x_valid && r_x_pay.has_rd;
+        assign o_wen        = r_x_valid && r_x_pay.has_rd && !r_x_pay.m_op && !w_hold;
     end
 
     assign alu0_full = g_alu[0].w_full;
     assign alu1_full = g_alu[1].w_full;
     assign alu0_free = g_alu[0].w_free;
     assign alu1_free = g_alu[1].w_free;
+
+    // ---- The M unit (stage 2) ---------------------------------------------
+    // ALU1's execute register holds the selected M op for one cycle: a
+    // multiply (MUL_DSP) moves into the product register, a divide (or any
+    // M op at MUL_DSP = 0) starts rv32_mdu.
+    logic x1_m, x1_mul, x1_mdu;
+    assign x1_m   = M_EXT && g_alu[1].r_x_valid && g_alu[1].r_x_pay.m_op;
+    assign x1_mul = x1_m && MUL_DSP && !g_alu[1].r_x_pay.funct3[2];
+    assign x1_mdu = x1_m && !x1_mul;
+
+    // Pipelined multiplier: one registered 33 x 33 signed product.
+    logic        w_mul_sa, w_mul_sb;
+    logic [65:0] w_mul_prod;
+    assign w_mul_sa   = (g_alu[1].r_x_pay.funct3[1:0] == 2'b01) ||
+                        (g_alu[1].r_x_pay.funct3[1:0] == 2'b10);   // mulh, mulhsu
+    assign w_mul_sb   = (g_alu[1].r_x_pay.funct3[1:0] == 2'b01);   // mulh
+    `ifdef XILINX
+        (* use_dsp = "yes" *)
+    `endif
+    logic [65:0] w_mul_prod_dsp;
+    assign w_mul_prod_dsp = $signed({w_mul_sa & g_alu[1].r_x_rs1[31], g_alu[1].r_x_rs1}) *
+                            $signed({w_mul_sb & g_alu[1].r_x_rs2[31], g_alu[1].r_x_rs2});
+    assign w_mul_prod = w_mul_prod_dsp;
+
+    logic          r_m2_valid, r_m2_hi, r_m2_has_rd;
+    logic [63:0]   r_m2_prod;
+    logic [PW-1:0] r_m2_pd;
+    logic [RW-1:0] r_m2_rob;
+    logic [31:0]   r_m2_rs1, r_m2_rs2;
+
+    `ALWAYS_FF_RST(clk, w_aresetn,
+        if (`RST_ASSERTED(w_aresetn)) r_m2_valid <= 1'b0;
+        else if (adv)                 r_m2_valid <= x1_mul && !w_flush;
+    )
+    always_ff @(posedge clk) begin
+        if (adv && x1_mul) begin
+            r_m2_prod   <= w_mul_prod[63:0];
+            r_m2_hi     <= (g_alu[1].r_x_pay.funct3[1:0] != 2'b00);
+            r_m2_has_rd <= g_alu[1].r_x_pay.has_rd;
+            r_m2_pd     <= g_alu[1].r_x_pay.pd;
+            r_m2_rob    <= g_alu[1].r_x_rob;
+            r_m2_rs1    <= g_alu[1].r_x_rs1;
+            r_m2_rs2    <= g_alu[1].r_x_rs2;
+        end
+    end
+
+    // Divider (and the iterative multiply at MUL_DSP = 0).
+    logic          mdu_done, mdu_take;
+    logic [31:0]   mdu_result;
+    logic          r_md_has_rd;
+    logic [PW-1:0] r_md_pd;
+    logic [RW-1:0] r_md_rob;
+    logic [31:0]   r_md_rs1, r_md_rs2;
+
+    // The multiplier has CDB0 first; the divider's result waits in done.
+    assign mdu_take = mdu_done && !r_m2_valid;
+
+    rv32_mdu #(
+        .MUL_DSP (1'b0)
+    ) u_mdu (
+        .clk     (clk),
+        .rst_n   (w_aresetn),
+        .start   (adv && x1_mdu && !w_flush),
+        .cancel  (adv && w_flush),
+        .consume (adv && mdu_take),
+        .funct3  (g_alu[1].r_x_pay.funct3),
+        .a       (g_alu[1].r_x_rs1),
+        .b       (g_alu[1].r_x_rs2),
+        .idle    (mdu_idle),
+        .done    (mdu_done),
+        .result  (mdu_result)
+    );
+
+    always_ff @(posedge clk) begin
+        if (adv && x1_mdu) begin
+            r_md_has_rd <= g_alu[1].r_x_pay.has_rd;
+            r_md_pd     <= g_alu[1].r_x_pay.pd;
+            r_md_rob    <= g_alu[1].r_x_rob;
+            r_md_rs1    <= g_alu[1].r_x_rs1;
+            r_md_rs2    <= g_alu[1].r_x_rs2;
+        end
+    end
+
+    // The M result this cycle (multiplier first).
+    logic          m_has_rd;
+    logic [PW-1:0] m_pd;
+    logic [RW-1:0] m_rob;
+    logic [31:0]   m_data, m_rs1, m_rs2;
+    assign m_out_v  = r_m2_valid || mdu_done;
+    assign m_has_rd = r_m2_valid ? r_m2_has_rd : r_md_has_rd;
+    assign m_pd     = r_m2_valid ? r_m2_pd     : r_md_pd;
+    assign m_rob    = r_m2_valid ? r_m2_rob    : r_md_rob;
+    assign m_data   = r_m2_valid ? (r_m2_hi ? r_m2_prod[63:32] : r_m2_prod[31:0])
+                                 : mdu_result;
+    assign m_rs1    = r_m2_valid ? r_m2_rs1 : r_md_rs1;
+    assign m_rs2    = r_m2_valid ? r_m2_rs2 : r_md_rs2;
 
     // ---- LS station and the LSU ------------------------------------------
     logic                  ls_sel_v;
@@ -922,27 +1069,39 @@ module gyrfalcon_core #(
     // =================================================================
     // CDBs and completion ports
     // =================================================================
-    // CDB0: ALU0, or the head CSR unit's rd (nothing else is in flight
-    // behind a serializing instruction).  CDB1: ALU1 or the load writeback.
-    assign cdb_v[0]    = g_alu[0].o_wen || c_csr_wb;
-    assign cdb_tag[0]  = c_csr_wb ? h_pd : g_alu[0].r_x_pay.pd;
-    assign cdb_data[0] = c_csr_wb ? hc_rdata : g_alu[0].o_result;
+    // CDB0: the head CSR unit's rd (nothing else is in flight behind a
+    // serializing instruction), else an M result, else ALU0 (held while
+    // an M result has the bus).  CDB1: ALU1 or the load writeback.
+    assign cdb_v[0]    = c_csr_wb || (m_out_v ? m_has_rd : g_alu[0].o_wen);
+    assign cdb_tag[0]  = c_csr_wb ? h_pd : m_out_v ? m_pd : g_alu[0].r_x_pay.pd;
+    assign cdb_data[0] = c_csr_wb ? hc_rdata : m_out_v ? m_data : g_alu[0].o_result;
     assign cdb_v[1]    = g_alu[1].o_wen || cb_wen;
     assign cdb_tag[1]  = cb_wen ? cb_pd : g_alu[1].r_x_pay.pd;
     assign cdb_data[1] = cb_wen ? cb_data : g_alu[1].o_result;
 
     always_comb begin
-        // port 0: ALU0
-        cmp_valid[0]      = g_alu[0].r_x_valid;
-        cmp_idx[0]        = g_alu[0].r_x_rob;
-        cmp_exc[0]        = g_alu[0].o_mis ? EXC_IALIGN : EXC_NONE;
-        cmp_set_npc[0]    = 1'b1;
-        cmp_next_pc[0]    = g_alu[0].o_next_pc;
-        cmp_mispredict[0] = g_alu[0].o_mispredict;
+        // port 0: an M result, else ALU0
+        if (m_out_v) begin
+            cmp_valid[0]      = 1'b1;
+            cmp_idx[0]        = m_rob;
+            cmp_exc[0]        = EXC_NONE;
+            cmp_set_npc[0]    = 1'b0;
+            cmp_next_pc[0]    = '0;
+            cmp_mispredict[0] = 1'b0;
+            cmp_rs1[0]        = m_rs1;
+            cmp_rs2[0]        = m_rs2;
+        end else begin
+            cmp_valid[0]      = g_alu[0].r_x_valid;
+            cmp_idx[0]        = g_alu[0].r_x_rob;
+            cmp_exc[0]        = g_alu[0].o_mis ? EXC_IALIGN : EXC_NONE;
+            cmp_set_npc[0]    = 1'b1;
+            cmp_next_pc[0]    = g_alu[0].o_next_pc;
+            cmp_mispredict[0] = g_alu[0].o_mispredict;
+            cmp_rs1[0]        = g_alu[0].r_x_rs1;
+            cmp_rs2[0]        = g_alu[0].r_x_rs2;
+        end
         cmp_mem_addr[0]   = '0;
         cmp_mem_rdata[0]  = '0;
-        cmp_rs1[0]        = g_alu[0].r_x_rs1;
-        cmp_rs2[0]        = g_alu[0].r_x_rs2;
         // port 1: ALU1 or the load writeback
         if (cb_valid) begin
             cmp_valid[1]      = 1'b1;
@@ -956,7 +1115,7 @@ module gyrfalcon_core #(
             cmp_rs1[1]        = cb_rs1;
             cmp_rs2[1]        = '0;
         end else begin
-            cmp_valid[1]      = g_alu[1].r_x_valid;
+            cmp_valid[1]      = g_alu[1].r_x_valid && !g_alu[1].r_x_pay.m_op;
             cmp_idx[1]        = g_alu[1].r_x_rob;
             cmp_exc[1]        = g_alu[1].o_mis ? EXC_IALIGN : EXC_NONE;
             cmp_set_npc[1]    = 1'b1;

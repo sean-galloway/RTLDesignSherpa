@@ -56,6 +56,27 @@ def load_peregrine(module: str):
     return mod
 
 
+def peregrine_package():
+    """Make peregrine's TB package importable as ``tbclasses.peregrine``.
+
+    Its modules import each other by package (``.mdu_tb``,
+    ``tbclasses.peregrine.battery``), and ``tbclasses`` here is gyrfalcon's
+    own package, so the package is registered under that name by path.  The
+    M-unit stress generator and the trap-CSR shadow come in this way,
+    unchanged (PRD section 5).
+    """
+    name = "tbclasses.peregrine"
+    if name in sys.modules:
+        return sys.modules[name]
+    import tbclasses   # noqa: F401  (gyrfalcon's package, the parent)
+    spec = importlib.util.spec_from_file_location(
+        name, _PEREGRINE_DV / "__init__.py", submodule_search_locations=[str(_PEREGRINE_DV)])
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 PeregrineTB = load_peregrine("peregrine_tb").PeregrineTB
 
 

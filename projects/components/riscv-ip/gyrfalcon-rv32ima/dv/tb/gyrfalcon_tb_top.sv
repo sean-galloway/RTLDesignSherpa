@@ -40,7 +40,10 @@ module gyrfalcon_tb_top #(
     parameter int          MEM_WORDS  = 65536,
     // Out-of-order sizes (PRD §4.1), overridable for directed tests.
     parameter int          ROB_ENTRIES = 32,
-    parameter int          SB_ENTRIES  = 8
+    parameter int          SB_ENTRIES  = 8,
+    // The M unit (stage 2): MUL_DSP 1 = pipelined multiplier, 0 = iterative.
+    parameter bit          M_EXT       = 1'b1,
+    parameter bit          MUL_DSP     = 1'b1
 ) (
     input  logic        clk,
     input  logic        rst_n,
@@ -143,7 +146,9 @@ module gyrfalcon_tb_top #(
         .RESET_ADDR  (RESET_ADDR),
         .NUM_PREGS   (32 + ROB_ENTRIES),
         .ROB_ENTRIES (ROB_ENTRIES),
-        .SB_ENTRIES  (SB_ENTRIES)
+        .SB_ENTRIES  (SB_ENTRIES),
+        .M_EXT       (M_EXT),
+        .MUL_DSP     (MUL_DSP)
     ) u_gyrfalcon_core (
         .clk            (clk),
         .rst_n          (rst_n),

@@ -23,7 +23,7 @@
 
 # Plan: the Predictor and CKPT_RESTORE (Stage 4)
 
-**Planned.** PRD §4.2, §4.6, G8, G12, G13. The proposal for review.
+**Planned (reviewed 2026-11-29).** PRD §4.2, §4.6, G8, G12, G13. Decisions at review are recorded below.
 
 ## Predictor
 
@@ -48,6 +48,6 @@
 
 peregrine's predictor stress streams; recovery suites in both `RECOVERY_MODE`s (a mispredict under every checkpoint count, during a busy M op, nested mispredicts with the younger resolving first); **retire-trace equivalence** between the two modes on every battery and stream, cycle counts aside; the recovery-cycle delta measured for the book.
 
-## Open question for review
+## Decision at review
 
-- Restoring at execute puts the restore on the ALU's resolve path (a timing risk, G22). The alternative is a one-cycle-later restore from a registered mispredict; the proposal starts with the registered version and measures.
+Owner, 2026-11-29: "follow the choices leading to the best performance." Performance is IPC times clock, so the choice is made by measurement: the restore is built from a **registered mispredict** (one cycle after resolution), which keeps the restore off the ALU's resolve path, and the same-cycle restore is built as a variant and synthesized. The variant ships only if its cycle saved per mispredict outweighs the clock it costs at G22.

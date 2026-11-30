@@ -11,6 +11,7 @@
 -f $RV32I_COMMON_ROOT/rtl/filelists/fub/rv32i_imm_gen.f
 -f $RV32I_COMMON_ROOT/rtl/filelists/fub/rv32i_alu.f
 -f $RV32I_COMMON_ROOT/rtl/filelists/fub/rv32_csr.f
+-f $RV32I_COMMON_ROOT/rtl/filelists/fub/rv32_mdu.f
 -f $GYRFALCON_ROOT/rtl/filelists/fub/gyrfalcon_rename.f
 -f $GYRFALCON_ROOT/rtl/filelists/fub/gyrfalcon_rob.f
 -f $GYRFALCON_ROOT/rtl/filelists/fub/gyrfalcon_rs.f

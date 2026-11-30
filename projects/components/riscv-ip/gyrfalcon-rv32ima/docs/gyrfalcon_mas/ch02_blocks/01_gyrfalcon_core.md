@@ -40,7 +40,8 @@
 | `RS_LS_ENTRIES` | parameter | `int` | `6` | LS station entries (G11: 6) |
 | `SB_ENTRIES` | parameter | `int` | `8` | Store buffer entries, a power of two (G14: 8) |
 | `RECOVERY_MODE` | parameter | `int` | `0` | 0 FLUSH_RESTART (stage 1); 1 CKPT_RESTORE arrives with stage 4 (G8) |
-| `M_EXT` | parameter | `bit` | `1'b0` | M extension: 0 in stage 1 (the M encodings are illegal); 1 with stage 2 |
+| `M_EXT` | parameter | `bit` | `1'b1` | M extension: 1 (stage 2) builds the M unit; 0 leaves the M encodings illegal |
+| `MUL_DSP` | parameter | `bit` | `1'b1` | 1: multiplies in the pipelined two-cycle multiplier (default, G11 amended); 0: iterative, in rv32_mdu |
 | `BP_EN` | parameter | `bit` | `1'b0` | Branch prediction: 0 in stage 1 (predict not taken); 1 with stage 4 |
 | `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1 with stage 5 |
 
@@ -101,15 +102,15 @@ The execute register (`r_x_valid`, `r_x_pay`, `r_x_rob`, `r_x_rs1`, `r_x_rs2`) i
 
 | | Source |
 |-|--------|
-| CDB0 | ALU0, or the head CSR unit's rd write (`c_csr_wb`) |
+| CDB0 | the head CSR unit's rd write (`c_csr_wb`), else an M result (the product register, else the divider's held result), else ALU0 |
 | CDB1 | ALU1, or the LSU's load writeback (`cb_wen`) |
-| Completion port 0 | ALU0 |
+| Completion port 0 | an M result, else ALU0 |
 | Completion port 1 | the LSU's load writeback when valid, else ALU1 |
 | Completion port 2 | the LSU's address stage |
 
 : Buses and ports
 
-CDB1 never sees ALU1 and a load together: ALU1's station does not select in a cycle the LSU holds a load in its address stage (`lsu_cdb1_claim`). CDB0 never sees ALU0 and the CSR unit together: a serializing instruction is the only instruction in flight.
+CDB1 never sees ALU1 and a load together: ALU1's station does not select an ALU op in a cycle the LSU holds a load in its address stage (`lsu_cdb1_claim`, per-entry eligibility; an M op may still select). CDB0 never sees ALU0 and the CSR unit together: a serializing instruction is the only instruction in flight. ALU0 yields CDB0 to an M result: its execute register holds (`w_hold`) and its station selects nothing that cycle. The M unit itself is Section 4.7.
 
 ## Head CSR unit and commit
 

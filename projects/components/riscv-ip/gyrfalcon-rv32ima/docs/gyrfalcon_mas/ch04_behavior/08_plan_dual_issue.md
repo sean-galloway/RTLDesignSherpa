@@ -23,7 +23,7 @@
 
 # Plan: Dual Issue and Dual Commit (Stage 3)
 
-**Planned.** PRD §4.1-4.3, G10, G12, G19. The proposal for review.
+**Planned (reviewed 2026-11-29).** PRD §4.1-4.3, G10, G12, G19. Decisions at review are recorded below.
 
 ## Front end
 
@@ -53,7 +53,10 @@
 
 Everything again at `DISPATCH_W = 2`, plus the **house random-stream generator** (G18): constrained-random RV32IM streams that always terminate, seeds logged, locked against spike at retire (two retirements a cycle compared in order). The rename suite adds a dependence inside a dispatch pair.
 
-## Open questions for review
+## Decisions at review
 
-- Second insert port on the ALU stations (proposal) versus steering-only (a pair aimed at one full station splits).
-- Whether slot 1 may commit a store in the same cycle as a slot-0 store (proposal: yes; the buffer commit pointer advances by two).
+Owner, 2026-11-29: "follow the choices leading to the best performance."
+
+- **Second insert port on the ALU stations: yes.** A pair of ALU ops dispatches together even when one station is full, rather than splitting.
+- **Two store commits a cycle: yes.** Slot 1 may commit a store in the same cycle as a slot-0 store; the buffer's commit pointer advances by two.
+- Traps, serializing instructions, fences and mispredicts stay slot-0 only (above): they are rare, and keeping them single-slot keeps recovery and `rv32_csr` single-event at no measurable cost.

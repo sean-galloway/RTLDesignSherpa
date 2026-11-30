@@ -97,4 +97,4 @@
 
 The tag compare uses the CDB tags, which come from registers (the execute stage and the LSU's B stage), so the select path starts early in the cycle; the CDB data is late and goes only to the operand mux.
 
-**Planned (stage 2)**: ALU1's station also holds M ops, selected only while the M unit is free. **Planned (stage 3)**: two inserts a cycle into different stations or the same one.
+**Built (stage 2)**: ALU1's station also holds M ops; `elig` is per entry: an ALU op while CDB1 is not claimed, a multiply always (`MUL_DSP = 1`), a divider op only while `rv32_mdu` is free. ALU0's station uses `sel_en` for the cycle an M result holds its execute register. **Planned (stage 3)**: two inserts a cycle into different stations or the same one.

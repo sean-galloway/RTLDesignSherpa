@@ -27,11 +27,11 @@ gyrfalcon instantiates these common-rv32i blocks; each is specified once, in the
 
 | Block | Instance | gyrfalcon parameters | Connection | Stage | Specification |
 |-------|----------|----------------------|------------|-------|---------------|
-| `rv32i_decode` | `u_decode` | `ZICSR = 1`; `M_EXT` = core (0 in stage 1) | the fetch register's word; outputs drive dispatch | 1 | [rv32i_decode](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/02_rv32i_decode.md) |
+| `rv32i_decode` | `u_decode` | `ZICSR = 1`; `M_EXT` = core (1 from stage 2) | the fetch register's word; outputs drive dispatch | 1 | [rv32i_decode](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/02_rv32i_decode.md) |
 | `rv32i_imm_gen` | `u_imm_gen` | - | the fetch register's word | 1 | [rv32i_imm_gen](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/03_rv32i_imm_gen.md) |
 | `rv32i_alu` | `g_alu[0..1].u_alu` | - | the ALU execute stages; its compare outputs are unused (branch compare is on rs1 / rs2 in the core) | 1 | [rv32i_alu](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/04_rv32i_alu.md) |
 | `rv32_csr` | `u_csr` | `M_EXT` = core, `A_EXT = 0`, `BUSERR_EN = 0` | read and written by the head CSR unit; trap / mret from commit; `irq_block` is the mret progress rule | 1 | [rv32_csr](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/06_rv32_csr.md) |
-| `rv32_mdu` | (planned) | `MUL_DSP` | ALU1's station, a busy bit | 2 | [rv32_mdu](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/07_rv32_mdu.md) |
+| `rv32_mdu` | `u_mdu` | `MUL_DSP = 0` (divides; also multiplies when the core's `MUL_DSP = 0`) | started from ALU1's execute register; result on CDB0; `cancel` on a flush | 2 | [rv32_mdu](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/07_rv32_mdu.md) |
 | `rv32_bpred` | (planned) | `FETCH_W = 2` | looked up for the fetch pair, trained at commit | 4 | [rv32_bpred](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/08_rv32_bpred.md) |
 | `rv32_icache` | (planned) | `FETCH_W = 2`, `AXI_DW = 64` | the fetch pair | 5 | [rv32_icache](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/09_rv32_icache.md) |
 | `rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb` | (planned) | peregrine_top's | `gyrfalcon_top` | 5 | [rv32_clint](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/10_rv32_clint.md), [rv32_uc_axi](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/11_rv32_uc_axi.md), [rv32_axi4_arb](../../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/12_rv32_axi4_arb.md) |

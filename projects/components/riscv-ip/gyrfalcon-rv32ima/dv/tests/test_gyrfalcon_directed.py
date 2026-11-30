@@ -5,8 +5,9 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: test_gyrfalcon_directed
-# Purpose: gyrfalcon's stage-1 directed suites (TASK-001, PRD §5): rename
-#          (rename_basic.s) and memory (mem_basic.s).  Each program checks
+# Purpose: gyrfalcon's directed suites (TASK-001, PRD §5): rename
+#          (rename_basic.s) and memory (mem_basic.s), stage 1; the M unit
+#          (m_basic.s, both multiply builds), stage 2.  Each program checks
 #          its own results (tohost == 1), is locked against spike, and must
 #          have reached the machine states it was written for: the TB
 #          counts them off internal signals and fails a run that never got
@@ -53,12 +54,16 @@ bat = load_peregrine("battery")
 
 PROGRAMS = Path(__file__).resolve().parent / "programs"
 TOOLCHAIN = os.environ.get("RISCV_TOOLCHAIN", "/mnt/data/tools/xpack-riscv-none-elf-gcc/bin")
-ISA = "rv32i_zicsr_zifencei"
+ISA = "rv32im_zicsr_zifencei"   # misa.M = 1 from stage 2
 
 # Events each program must reach.
 REQUIRED = {
     "rename_basic": ("rob_full_free_empty", "ooo_complete"),
     "mem_basic": ("forward", "replay", "addr_wait", "sq_full", "mispredict", "ooo_complete"),
+    # m_collide needs the pipelined multiplier; the iterative build checks
+    # the rest (the sweep's multiplies then wait behind the divide).
+    "m_basic": ("div_overlap", "flush_div_busy", "alu0_hold", "ooo_complete"),
+    "m_basic_dsp1": ("m_collide", "mul_b2b"),
 }
 
 # (mem_wait percent, seed) runs per level.
@@ -74,7 +79,7 @@ def build_elf(name: str, work_dir: Path) -> Path:
     work_dir.mkdir(parents=True, exist_ok=True)
     obj = work_dir / f"{name}.o"
     elf = work_dir / f"{name}.elf"
-    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32i_zicsr_zifencei",
+    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32im_zicsr_zifencei",
                     "-mabi=ilp32", str(PROGRAMS / f"{name}.s"), "-o", str(obj)], check=True)
     # --no-relax: gp is the test number, not a global pointer.  -N: one
     # loadable segment starting at the text, so the ELF headers are not
@@ -95,7 +100,10 @@ class EventCounter:
 
     def reset(self) -> None:
         self.counts = {k: 0 for k in ("rob_full_free_empty", "ooo_complete", "forward",
-                                      "replay", "addr_wait", "sq_full", "mispredict")}
+                                      "replay", "addr_wait", "sq_full", "mispredict",
+                                      "div_overlap", "flush_div_busy", "alu0_hold",
+                                      "m_collide", "mul_b2b")}
+        self._prev_m2 = 0
 
     def _bump(self, key: str, hit: bool) -> None:
         if hit:
@@ -128,6 +136,27 @@ class EventCounter:
                         and not head_done:
                     self.counts["ooo_complete"] += 1
                     break
+            # The M unit (stage 2): younger work completing while the
+            # divider is busy; a flush while it is busy; ALU0 yielding CDB0;
+            # the multiplier and the divider's result in the same cycle;
+            # back-to-back products.
+            n = 1 << rw
+            busy = not int(c.mdu_idle.value) and not int(c.mdu_done.value)
+            m2 = int(c.r_m2_valid.value)
+            if busy:
+                age_div = (int(c.r_md_rob.value) - head) % n
+                for p in range(3):
+                    i = (idx >> (rw * p)) & (n - 1)
+                    if (valid >> p) & 1 and (i - head) % n > age_div:
+                        self.counts["div_overlap"] += 1
+                        break
+                self._bump("flush_div_busy", bool(int(c.w_flush.value)))
+            self._bump("alu0_hold", bool(int(c.g_alu[0].w_hold.value)))
+            self._bump("m_collide", bool(m2) and bool(int(c.mdu_done.value)))
+            self._bump("mul_b2b", bool(m2) and bool(self._prev_m2))
+            self._prev_m2 = m2
+            if os.environ.get("DBG_M") and (m2 or int(c.mdu_done.value)):
+                self.dut._log.info(f"DBG t={cocotb.utils.get_sim_time('ns')} m2={m2} done={int(c.mdu_done.value)} gp={int(c.u_prf.r_mem[0].value) if False else 0}")
 
 
 async def _run_program(dut, tb, ev, name, elf, work_dir, pct, seed) -> str:
@@ -161,7 +190,8 @@ async def _run_program(dut, tb, ev, name, elf, work_dir, pct, seed) -> str:
                if b["mem_wmask"] and (b["mem_addr"] & ~0x3) == th)
     errors = bat.lockstep(tb.trace[:last + 1], entry, bat.parse_spike_log(log_path))
     assert not errors, f"{tag}: lockstep: " + "; ".join(errors)
-    missing = [k for k in REQUIRED[name] if ev.counts[k] == 0]
+    required = REQUIRED[name] + REQUIRED.get(f"{name}_dsp{os.environ.get('MUL_DSP', '1')}", ())
+    missing = [k for k in required if ev.counts[k] == 0]
     assert not missing, f"{tag}: never reached {missing} (counts {ev.counts})"
     cycles = tb.trace[-1]["cycle"] + 1
     return (f"{tag}: PASS, {len(tb.trace)} retired in {cycles} cycles, "
@@ -170,7 +200,9 @@ async def _run_program(dut, tb, ev, name, elf, work_dir, pct, seed) -> str:
 
 async def _directed(dut, name):
     level = os.environ.get("TEST_LEVEL", "func")
-    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"directed_{name}_{level}"
+    dsp = os.environ.get("MUL_DSP", "1")
+    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
+        f"directed_{name}_dsp{dsp}_{level}"
     elf = build_elf(name, work_dir)
     tb = GyrfalconTB(dut, reset_addr=bat.LINK_BASE)
     await tb.ensure_clock()
@@ -193,16 +225,25 @@ async def cocotb_test_gyrfalcon_mem(dut):
     await _directed(dut, "mem_basic")
 
 
-CASES = ["cocotb_test_gyrfalcon_rename", "cocotb_test_gyrfalcon_mem"]
+@cocotb.test(timeout_time=4000, timeout_unit="ms")
+async def cocotb_test_gyrfalcon_m(dut):
+    """M unit: work past a busy divide, back-to-back multiplies, the CDB0 collision, cancel."""
+    await _directed(dut, "m_basic")
+
+
+# (program, MUL_DSP): m_basic on both multiply builds.
+CASES = [("cocotb_test_gyrfalcon_rename", 1), ("cocotb_test_gyrfalcon_mem", 1),
+         ("cocotb_test_gyrfalcon_m", 0), ("cocotb_test_gyrfalcon_m", 1)]
 
 
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_directed {lvl}") for lvl in reg_level_grid()])
-@pytest.mark.parametrize("cocotb_testcase", CASES)
-def test_gyrfalcon_directed(request, cocotb_testcase, test_level, description):
-    """Pytest wrapper: one Verilator build per (program, level) cell."""
+@pytest.mark.parametrize("cocotb_testcase, mul_dsp", CASES,
+                         ids=[f"{c[0].rsplit('_', 1)[1]}_dsp{c[1]}" for c in CASES])
+def test_gyrfalcon_directed(request, cocotb_testcase, mul_dsp, test_level, description):
+    """Pytest wrapper: one Verilator build per (program, MUL_DSP, level) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"{cocotb_testcase}_{test_level}"
+    name = f"{cocotb_testcase}_dsp{mul_dsp}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -223,11 +264,12 @@ def test_gyrfalcon_directed(request, cocotb_testcase, test_level, description):
         extra_env={
             "DUT": "gyrfalcon_tb_top",
             "LOG_PATH": log_path,
+            "MUL_DSP": str(mul_dsp),
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
-        parameters={"RESET_ADDR": str(bat.LINK_BASE)},
+        parameters={"RESET_ADDR": str(bat.LINK_BASE), "MUL_DSP": str(mul_dsp)},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",

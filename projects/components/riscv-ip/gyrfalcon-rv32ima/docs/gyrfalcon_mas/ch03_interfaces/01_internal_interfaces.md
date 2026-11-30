@@ -57,14 +57,14 @@ The stations carry an opaque payload; its layout is the core's.
 
 A CDB is `(cdb_v[c], cdb_tag[c], cdb_data[c])`: valid, physical register, value. In a cycle it writes the PRF (at the edge), clears the busy bit (at the edge), and wakes every station entry and the dispatching instruction (this cycle). `cdb_v` and `cdb_tag` come from registers; `cdb_data` is the ALU output (or the aligned load word), the late signal.
 
-| CDB | Producers (stage 1) | Rule |
+| CDB | Producers (stage 2) | Rule |
 |-----|---------------------|------|
-| 0 | ALU0; the head CSR unit | exclusive: a serializing instruction runs alone |
-| 1 | ALU1; LSU stage B | exclusive: ALU1 does not select while a load is in stage A |
+| 0 | the head CSR unit; the multiplier; the divider; ALU0 | in that priority: a serializing instruction runs alone; an M result holds ALU0's execute register a cycle |
+| 1 | ALU1; LSU stage B | exclusive: ALU1 does not select an ALU op while a load is in stage A |
 
 : CDB producers
 
-Planned (stage 2): the M unit's result joins CDB1, the LSU first and the M unit holding its result a cycle when it loses (G11).
+Stage 2 amends G11's plan (owner 2026-11-29, best performance): the M unit is on CDB0, not CDB1, so a load's writeback never waits for an M result (Section 4.7).
 
 ## Completion ports
 

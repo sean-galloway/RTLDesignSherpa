@@ -23,7 +23,7 @@
 
 # Plan: gyrfalcon-A (Stage 6)
 
-**Planned.** PRD §4.9, G20, G21. The proposal for review.
+**Planned (reviewed 2026-11-29).** PRD §4.9, G20, G21. The review raised no open questions here.
 
 - `A_EXT = 1`: decode accepts LR/SC and the nine word AMOs; `misa.A` reads 1 (`rv32_csr`'s `A_EXT`); spike runs `rv32ima`.
 - **Non-speculative at the head** (G20): an A instruction dispatches to the LS station and is eligible only when it is the ROB head and every committed store has drained. The LSU then performs it as a read-modify-write through the data port: read the word; for an AMO, compute the new value (the ALU operation named by funct5 on the old value and rs2) and write it; rd gets the old value.

@@ -40,7 +40,8 @@
 | `RS_LS_ENTRIES` | parameter | `int` | `6` | LS station entries (G11: 6) |
 | `SB_ENTRIES` | parameter | `int` | `8` | Store buffer entries, a power of two (G14: 8) |
 | `RECOVERY_MODE` | parameter | `int` | `0` | 0 FLUSH_RESTART (stage 1); 1 CKPT_RESTORE arrives with stage 4 (G8) |
-| `M_EXT` | parameter | `bit` | `1'b0` | M extension: 0 in stage 1 (the M encodings are illegal); 1 with stage 2 |
+| `M_EXT` | parameter | `bit` | `1'b1` | M extension: 1 (stage 2) builds the M unit; 0 leaves the M encodings illegal |
+| `MUL_DSP` | parameter | `bit` | `1'b1` | 1: multiplies in the pipelined two-cycle multiplier (default, G11 amended); 0: iterative, in rv32_mdu |
 | `BP_EN` | parameter | `bit` | `1'b0` | Branch prediction: 0 in stage 1 (predict not taken); 1 with stage 4 |
 | `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1 with stage 5 |
 
@@ -48,7 +49,7 @@
 
 <!-- /GEN -->
 
-Stage 1 accepts only `DISPATCH_W = COMMIT_W = 1`, `RECOVERY_MODE = FLUSH_RESTART`, `M_EXT = BP_EN = CACHE_EN = 0`; any other value fails elaboration with an `$error` naming the stage that brings it.
+Stage 2 accepts only `DISPATCH_W = COMMIT_W = 1`, `RECOVERY_MODE = FLUSH_RESTART`, `BP_EN = CACHE_EN = 0` (`M_EXT` and `MUL_DSP` either value); any other value fails elaboration with an `$error` naming the stage that brings it.
 
 ## Ports
 

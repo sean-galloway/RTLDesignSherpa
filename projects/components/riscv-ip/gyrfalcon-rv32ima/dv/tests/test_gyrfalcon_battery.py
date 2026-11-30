@@ -7,8 +7,9 @@
 # Module: test_gyrfalcon_battery
 # Purpose: riscv-tests batteries on gyrfalcon_core through peregrine's
 #          battery runner (PRD §5: carried over unchanged): rv32ui and
-#          rv32mi (TASK-001 stage 1).  Gate runs a smoke subset per suite;
-#          func and full run every image with spike lockstep.
+#          rv32mi (TASK-001 stage 1) and rv32um (stage 2, on both multiply
+#          builds).  Gate runs a smoke subset per suite; func and full run
+#          every image with spike lockstep.
 #
 # Documentation: projects/components/riscv-ip/gyrfalcon-rv32ima/PRD.md
 # Subsystem: riscv-ip/gyrfalcon-rv32ima
@@ -16,7 +17,7 @@
 # Author: sean galloway
 # Created: 2026-11-29
 
-"""gyrfalcon riscv-tests batteries (TASK-001 stage 1: scalar OoO, cacheless)."""
+"""gyrfalcon riscv-tests batteries (TASK-001 stages 1-2: scalar OoO, the M unit)."""
 
 import os
 import sys
@@ -40,21 +41,23 @@ _battery_mod = load_peregrine("battery")
 Battery = _battery_mod.Battery
 LINK_BASE = _battery_mod.LINK_BASE
 
-# Suite -> spike ISA string.  Stage 1 has no M unit (M_EXT = 0, misa.M = 0),
-# so spike runs RV32I: an rv32mi test that reads misa must see the same M
-# bit on both sides of the lockstep.
+# Suite -> spike ISA string.  The core builds M (misa.M = 1) from stage 2,
+# so spike runs RV32IM for every suite: an rv32mi test that reads misa must
+# see the same M bit on both sides of the lockstep.
 SUITES = {
-    "rv32ui": "rv32i_zicsr_zifencei",
-    "rv32mi": "rv32i_zicsr_zifencei",
+    "rv32ui": "rv32im_zicsr_zifencei",
+    "rv32mi": "rv32im_zicsr_zifencei",
+    "rv32um": "rv32im_zicsr_zifencei",
 }
 
 
 async def _battery(dut, suite):
     repo_root = os.environ.get("REPO_ROOT", str(Path(__file__).resolve().parents[6]))
     level = os.environ.get("TEST_LEVEL", "func")
-    # Per level, so parallel cells never share spike logs.
+    dsp = os.environ.get("MUL_DSP", "1")
+    # Per (MUL_DSP, level), so parallel cells never share spike logs.
     work_dir = os.path.join(os.path.dirname(os.environ.get("LOG_PATH", ".")),
-                            f"{suite}_battery_{level}")
+                            f"{suite}_battery_dsp{dsp}_{level}")
     tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
     await tb.ensure_clock()
     await Battery(tb, repo_root, suite, SUITES[suite], level, work_dir).run()
@@ -72,16 +75,28 @@ async def cocotb_test_gyrfalcon_rv32mi(dut):
     await _battery(dut, "rv32mi")
 
 
-CASES = ["cocotb_test_gyrfalcon_rv32ui", "cocotb_test_gyrfalcon_rv32mi"]
+@cocotb.test(timeout_time=4000, timeout_unit="ms")
+async def cocotb_test_gyrfalcon_rv32um(dut):
+    """rv32um-p-*: the eight M operations, spike lockstep at func."""
+    await _battery(dut, "rv32um")
+
+
+# (cocotb test, MUL_DSP).  rv32um runs on both multiply builds; the other
+# suites on the default (pipelined multiplier) build.
+CASES = [("cocotb_test_gyrfalcon_rv32ui", 1),
+         ("cocotb_test_gyrfalcon_rv32mi", 1),
+         ("cocotb_test_gyrfalcon_rv32um", 0),
+         ("cocotb_test_gyrfalcon_rv32um", 1)]
 
 
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_battery {lvl}") for lvl in reg_level_grid()])
-@pytest.mark.parametrize("cocotb_testcase", CASES)
-def test_gyrfalcon_battery(request, cocotb_testcase, test_level, description):
-    """Pytest wrapper: one Verilator build per (suite, level) cell."""
+@pytest.mark.parametrize("cocotb_testcase, mul_dsp", CASES,
+                         ids=[f"{c[0].rsplit('_', 1)[1]}_dsp{c[1]}" for c in CASES])
+def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, description):
+    """Pytest wrapper: one Verilator build per (suite, MUL_DSP, level) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"{cocotb_testcase}_{test_level}"
+    name = f"{cocotb_testcase}_dsp{mul_dsp}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -102,11 +117,12 @@ def test_gyrfalcon_battery(request, cocotb_testcase, test_level, description):
         extra_env={
             "DUT": "gyrfalcon_tb_top",
             "LOG_PATH": log_path,
+            "MUL_DSP": str(mul_dsp),
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
-        parameters={"RESET_ADDR": str(LINK_BASE)},
+        parameters={"RESET_ADDR": str(LINK_BASE), "MUL_DSP": str(mul_dsp)},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",

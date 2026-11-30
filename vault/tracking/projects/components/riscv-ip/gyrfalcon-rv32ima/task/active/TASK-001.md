@@ -1,7 +1,7 @@
 # TASK-001: build gyrfalcon, the out-of-order RV32IM / RV32IMA core, in the PRD §7 stages
 
 **Priority:** P2
-**Status:** active (filed and started 2026-11-29; stage 1 of 6 done)
+**Status:** active (filed and started 2026-11-29; stages 1-2 of 6 done)
 **Owner:** Claude (owner, 2026-11-29: "start gyrfalcon with the PRD")
 
 ## What
@@ -86,9 +86,84 @@ Gate results:
 Not covered by stage 1: interrupts are built (taken at the head, the
 peregrine mret rule) but untested until the stage-5 interrupt suite.
 
-### Stage 2 -- on hold for the plan review
+### Plan review -- 2026-11-29
 
-2026-11-29 (owner: "Do all of these for gyrfalcon before proceeding so I
-can see the plans before coding too much"): stage 2 waits on the owner's
-review of the HAS / MAS v0.1 plan (gyrfalcon-rv32ima TASK-002, closed),
-in particular the open questions in MAS 4.7-4.11.
+The owner reviewed the HAS / MAS v0.1 plan (gyrfalcon-rv32ima TASK-002):
+"proceed; follow the choices leading to the best performance."  The
+open questions in MAS 4.7-4.11, decided on that rule and recorded in
+each chapter:
+
+- stage 2: multiplies in their own pipelined two-cycle multiplier at
+  `MUL_DSP = 1` (the default); only divides use `rv32_mdu`.  M results
+  on CDB0 ahead of ALU0, not CDB1 behind the LSU (PRD G11 amended), so a
+  load's writeback never waits for an M result;
+- stage 3: a second insert port on the ALU stations; two store commits a
+  cycle; traps and recovery stay slot-0 only;
+- stage 4: restore from a registered mispredict, the same-cycle restore
+  built as a variant and kept only if it wins on IPC x clock at G22;
+- stage 5: per-port stalls (fetch on the I$, the LSU on the D$; the rest
+  keeps running); a store's drain error reported as the imprecise bus
+  error (interrupt 16, `mbuserr`), no extra D$ probe per store.
+
+### Stage 2, the M unit -- done 2026-11-29
+
+As built (`M_EXT = 1`, `MUL_DSP = 1` default):
+
+- M ops are steered to ALU1's station and selected into ALU1's execute
+  register.  Eligibility is per entry: an ALU op while CDB1 is not
+  claimed by a load, a multiply always, a divider op only while
+  `rv32_mdu` is free.  (Stage 1's whole-station `sel_en` for ALU1 is
+  gone, so an M op selects even in a load's claim cycle.)
+- Multiply: one registered 33 x 33 signed product (`r_m2_*`), a new one
+  every cycle.  Divide (and any M op at `MUL_DSP = 0`): `rv32_mdu`
+  started from the execute register, its tag and operands latched.
+- CDB0 / completion port 0 priority: head CSR unit, the product, the
+  divider's held result, ALU0.  ALU0's execute register holds while an M
+  result has the port and its station does not select; the hold is from
+  registers only.  A flush cancels the divider and empties the product
+  register.
+
+Verification (`dv/`):
+- rv32um on both builds; rv32ui and rv32mi now lock against spike
+  `rv32im` (misa.M = 1).
+- riscv-arch-test rv32i_m/M on both builds and rv32i_m/Zifencei
+  (`test_gyrfalcon_arch.py`, the common-rv32i runner).
+- `test_gyrfalcon_mext.py`: peregrine's generated M hazard programs and
+  timer source, unchanged (lockstep, interrupts, interrupts with
+  mem_wait), with counted events: younger work completing while the
+  divider is busy, a flush while it is busy, back-to-back multiplies.
+  Interrupt latency under back-to-back divides: worst 38 cycles at gate
+  (bound 40: an interrupt is taken on the head whether or not it is done,
+  except the instruction after an mret).
+- `m_basic.s` (directed, both builds): work past a busy divide,
+  back-to-back multiplies, the CDB0 collision sweep (a product and a
+  finished divide in the same cycle), a divide cancelled on a wrong path,
+  x0 destinations and early-outs; required events counted.
+- Mutants, each caught: no ALU0 hold (M result overwrites ALU0's
+  completion); divider eligibility ignoring the op about to start (two
+  starts); mulh's rs2 sign dropped (rv32um); the divider consuming while
+  the product has the bus (`m_basic.s` test 3 -- the first sweep, a
+  chain of dependent addi, never produced the collision because the ROB
+  filled first, and the mutant survived until the sweep was rebuilt on a
+  dependent-multiply chain).
+- Measured on the way: a dependent ALU chain issues one per cycle (200
+  dependent addi retire in 201 cycles).
+
+Docs: MAS 4.7 rewritten as built; the review decisions in 4.8-4.10; the
+port tables regenerated; the workbook gains `D_munit` (w_hold, mdu_take,
+the CDB0 source table) and the per-entry ALU1 eligibility K-map:
+68 citations, 13 K-maps, all IDENTICAL.
+
+Gate results (2026-11-29):
+- FULL `make clean-all && make run-all-full-parallel`: 45/45, 0 reruns
+  (15 cells x gate / func / full).
+- riscv-arch-test rv32i_m/M 8/8 on both builds, Zifencei; rv32um on both
+  builds; rv32ui / rv32mi unchanged against spike `rv32im`.
+- mext at full: 2,000 blocks per variant, interrupts on M instructions
+  (1,515 in the irq variant, 1,673 with mem_wait), every interrupted pc
+  re-executed; interrupt latency worst 38 cycles behind back-to-back
+  divides.
+
+### Stage 3 -- next
+
+Dual issue and dual commit (MAS 4.8, with the review decisions above).

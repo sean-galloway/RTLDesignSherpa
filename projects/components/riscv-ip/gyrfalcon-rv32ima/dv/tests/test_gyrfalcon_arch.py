@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 sean galloway
+#
+# RTL Design Sherpa - Industry-Standard RTL Design and Verification
+# https://github.com/sean-galloway/RTLDesignSherpa
+#
+# Module: test_gyrfalcon_arch
+# Purpose: riscv-arch-test rv32i_m/M (both multiply builds) and
+#          rv32i_m/Zifencei on gyrfalcon_core through the shared
+#          common-rv32i runner (TASK-001 stage 2): each test passes on
+#          tohost == 1 and a signature equal to the reference's.
+#
+# Documentation: projects/components/riscv-ip/gyrfalcon-rv32ima/PRD.md
+# Subsystem: riscv-ip/gyrfalcon-rv32ima
+#
+# Author: sean galloway
+# Created: 2026-11-29
+
+"""gyrfalcon riscv-arch-test cells: M on MUL_DSP 0 and 1, Zifencei."""
+
+import os
+import sys
+from pathlib import Path
+
+import cocotb
+import pytest
+from cocotb_test.simulator import run
+
+from TBClasses.shared.filelist_utils import get_sources_from_filelist
+from TBClasses.shared.test_levels import level_env, reg_level_grid
+from TBClasses.shared.utilities import get_paths, sim_build_path
+
+_DV_DIR = str(Path(__file__).resolve().parents[1])
+if _DV_DIR not in sys.path:
+    sys.path.insert(0, _DV_DIR)
+_ARCH_DIR = str(Path(__file__).resolve().parents[3] / "common-rv32i" / "dv" / "arch_test")
+if _ARCH_DIR not in sys.path:
+    sys.path.insert(0, _ARCH_DIR)
+
+from rv32_arch_test import LINK_BASE, run_tohost                    # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import GyrfalconTB           # noqa: E402
+
+MEM_WORDS = 1 << 19          # 2 MiB: jal-01 is a 1.7 MiB image
+MAX_CYCLES = 400_000
+
+
+@cocotb.test(timeout_time=3000, timeout_unit="sec")
+async def cocotb_test_gyrfalcon_arch(dut):
+    """Every rv32i_m/<ext> test: tohost == 1 and the reference signature."""
+    repo_root = os.environ.get("REPO_ROOT", str(Path(__file__).resolve().parents[6]))
+    level = os.environ.get("TEST_LEVEL", "func")
+    dsp = os.environ.get("MUL_DSP", "1")
+    ext = os.environ.get("ARCH_EXT", "M")
+    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
+        f"arch_test_{ext}_dsp{dsp}_{level}"
+    tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
+    await run_tohost(dut, tb, f"gyrfalcon_dsp{dsp}", repo_root, level, work_dir,
+                     MEM_WORDS, MAX_CYCLES, ext=ext)
+
+
+# (extension, MUL_DSP)
+CELLS = [("M", 0), ("M", 1), ("Zifencei", 1)]
+
+
+@pytest.mark.parametrize("ext, mul_dsp", CELLS,
+                         ids=[f"{e.lower()}_dsp{d}" for e, d in CELLS])
+@pytest.mark.parametrize("test_level, description",
+                         [(lvl, f"gyrfalcon_arch {lvl}") for lvl in reg_level_grid()])
+def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp):
+    """Pytest wrapper: one Verilator build per (level, cell)."""
+    module, repo_root, tests_dir, log_dir, _ = get_paths({})
+    name = f"cocotb_test_gyrfalcon_arch_{ext.lower()}_dsp{mul_dsp}_{test_level}"
+    log_path = os.path.join(log_dir, f"{name}.log")
+    sim_build = sim_build_path(tests_dir, name)
+    os.makedirs(sim_build, exist_ok=True)
+    os.makedirs(log_dir, exist_ok=True)
+    verilog_sources, includes = get_sources_from_filelist(
+        repo_root=repo_root,
+        filelist_path="projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists/gyrfalcon_tb.f",
+    )
+    run(
+        python_search=[tests_dir],
+        verilog_sources=verilog_sources,
+        includes=includes,
+        toplevel="gyrfalcon_tb_top",
+        module=module,
+        testcase="cocotb_test_gyrfalcon_arch",
+        sim_build=sim_build,
+        extra_env={
+            "DUT": "gyrfalcon_tb_top",
+            "LOG_PATH": log_path,
+            "MUL_DSP": str(mul_dsp),
+            "ARCH_EXT": ext,
+            "COCOTB_LOG_LEVEL": "INFO",
+            "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
+            **level_env(test_level),
+        },
+        parameters={"RESET_ADDR": str(LINK_BASE), "MEM_WORDS": str(MEM_WORDS),
+                    "MUL_DSP": str(mul_dsp)},
+        waves=bool(int(os.environ.get("WAVES", "0"))),
+        keep_files=True,
+        compile_args=["--timescale", "1ns/1ps",
+                      "-Wno-WIDTHTRUNC", "-Wno-WIDTHEXPAND"],
+    )
