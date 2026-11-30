@@ -31,7 +31,9 @@ What differs on an out-of-order core:
   reads.  It must hold for writes: the store buffer writes memory only
   after a store commits.  ``check_mem_side_effects`` counts the write
   requests and requires exactly one per retired store.
-* Each retire beat also carries ``rob_idx`` (G19).
+* Each retire beat also carries ``rob_idx``, ``iss_seq`` and ``dsp_lat``
+  (G19), and ``slot``: the core retires up to two a cycle (RVFI NRET = 2,
+  stage 3), sampled here oldest first so the trace stays in program order.
 """
 
 import importlib.util
@@ -86,6 +88,7 @@ class GyrfalconTB(PeregrineTB):
     def __init__(self, dut, reset_addr: int = 0) -> None:
         super().__init__(dut, reset_addr)
         self.mem_writes = 0
+        self.sb_pending = 0
         self._write_monitor = None
 
     async def ensure_clock(self) -> None:
@@ -101,27 +104,74 @@ class GyrfalconTB(PeregrineTB):
             # mem_wait inside the core, so high means taken.
             await FallingEdge(dut.clk)
             await ReadOnly()
-            if int(dut.rst_n.value) and int(dut.dmem_req.value) and int(dut.dmem_wstrb.value):
+            if not int(dut.rst_n.value):
+                continue
+            write = int(dut.dmem_req.value) and int(dut.dmem_wstrb.value)
+            if write:
                 self.mem_writes += 1
+            # Committed stores not yet in memory once this cycle's edge
+            # lands: the buffer's committed span, plus the stores
+            # committing now (already in the trace this cycle), less the
+            # one draining now (already counted above).
+            lsu = dut.u_gyrfalcon_core.u_lsu
+            span = 1 << len(lsu.r_sq_cmt)
+            committed = (int(lsu.r_sq_cmt.value) - int(lsu.r_sq_head.value)) % span
+            self.sb_pending = committed + int(lsu.sq_commit.value) - (1 if write else 0)
 
     async def run_to_tohost(self, tohost: int, **kwargs) -> int:
         self.mem_writes = 0
+        self.sb_pending = 0
         return await super().run_to_tohost(tohost, **kwargs)
 
-    def _sample_beat(self, cycle: int) -> dict:
-        beat = super()._sample_beat(cycle)
-        beat["rob_idx"] = int(self.dut.rvfi_rob_idx.value)
-        return beat
+    # RVFI fields and their per-slot widths (NRET slots packed, slot 0 in
+    # the low bits).
+    _FIELDS = (("order", "rvfi_order", 64), ("pc", "rvfi_pc_rdata", 32),
+               ("insn", "rvfi_insn", 32), ("trap", "rvfi_trap", 1),
+               ("trap_cause", "rvfi_trap_cause", 32), ("rs1_rdata", "rvfi_rs1_rdata", 32),
+               ("rs2_rdata", "rvfi_rs2_rdata", 32), ("rd_addr", "rvfi_rd_addr", 5),
+               ("rd_wdata", "rvfi_rd_wdata", 32), ("pc_wdata", "rvfi_pc_wdata", 32),
+               ("mem_addr", "rvfi_mem_addr", 32), ("mem_rmask", "rvfi_mem_rmask", 4),
+               ("mem_wmask", "rvfi_mem_wmask", 4), ("bp_pred_taken", "rvfi_bp_pred_taken", 1),
+               ("bp_pred_target", "rvfi_bp_pred_target", 32),
+               ("bp_mispredict", "rvfi_bp_mispredict", 1),
+               ("iss_seq", "rvfi_iss_seq", 16), ("dsp_lat", "rvfi_dsp_lat", 16))
+
+    def _sample_beats(self, cycle: int) -> list:
+        """Up to NRET retirements this cycle, slot 0 (older) first."""
+        d = self.dut
+        valid = int(d.rvfi_valid.value)
+        if not valid:
+            return []
+        nret = len(d.rvfi_valid)
+        rw = len(d.rvfi_rob_idx) // nret
+        raw = {sig: int(getattr(d, sig).value) for _, sig, _ in self._FIELDS}
+        rob = int(d.rvfi_rob_idx.value)
+        beats = []
+        for k in range(nret):
+            if not (valid >> k) & 1:
+                continue
+            beat = {key: (raw[sig] >> (w * k)) & ((1 << w) - 1) for key, sig, w in self._FIELDS}
+            beat["rob_idx"] = (rob >> (rw * k)) & ((1 << rw) - 1)
+            beat["slot"] = k
+            beat["cycle"] = cycle
+            beats.append(beat)
+        return beats
 
     def check_mem_side_effects(self) -> None:
-        """Exactly one memory write per retired store: no squashed store
-        (wrong path, or younger than a trap) reached memory, and no
-        committed one was dropped or written twice.
+        """Every retired store is in memory exactly once or still waiting in
+        the store buffer: no squashed store (wrong path, or younger than a
+        trap) reached memory, and no committed one was dropped or written
+        twice.
 
         Sampled at the run's stop, a few cycles after the tohost store was
-        written: the buffer drains in order, so every store older than it
-        has drained, and the spin after it has no stores.
+        written.  The riscv-tests spin after it keeps storing to tohost,
+        and two stores can commit in a cycle while the buffer drains one,
+        so a store retired in the last cycles may not have drained yet:
+        ``sb_pending`` is that backlog, read from the buffer's pointers in
+        the same cycle the trace and the write count were sampled.
         """
         stores = sum(1 for b in self.trace if b["mem_wmask"])
-        assert self.mem_writes == stores, \
-            f"{self.mem_writes} data-memory writes, {stores} retired stores"
+        assert self.sb_pending >= 0, f"store buffer backlog {self.sb_pending} < 0"
+        assert self.mem_writes + self.sb_pending == stores, \
+            (f"{self.mem_writes} data-memory writes + {self.sb_pending} committed in the "
+             f"buffer, {stores} retired stores")

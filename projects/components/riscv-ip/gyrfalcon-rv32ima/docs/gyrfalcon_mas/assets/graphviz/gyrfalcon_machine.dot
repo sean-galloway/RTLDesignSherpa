@@ -1,7 +1,7 @@
 // gyrfalcon_machine - MAS Figure 1.1 (gyrfalcon_core).
 // House style: vault/handbook/authoring/block-diagrams.md.
-// The instruction flows DOWN the center: fetch, the fetch register, the
-// dispatch stage, a reservation station, an execute unit, and (for memory)
+// The instruction flows DOWN the center: fetch, the two-slot fetch buffer,
+// the two-wide dispatch stage, a reservation station, an execute unit, and (for memory)
 // the data port, the boundary bar. Results climb back up on the right
 // (green): CDB0 / CDB1 into the PRF and the stations, completions into the
 // ROB. The in-order back end is the left column: the ROB head feeds commit,
@@ -13,21 +13,21 @@ digraph gyrfalcon_machine {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.5", ranksep="0.55", splines=ortho, newrank=true,
            labelloc=t, labeljust=c,
-           label=<<B>gyrfalcon_core - in-order front end, out-of-order execution, in-order commit (stages 1-2 solid, later stages dashed)</B>>];
+           label=<<B>gyrfalcon_core - in-order front end, out-of-order execution, in-order commit (stages 1-3 solid, later stages dashed)</B>>];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
-    imem  [label="Instruction port\nimem_addr -> imem_rdata (same cycle)\n(I$, FETCH_W = 2: stage 5)", style="rounded,filled", fillcolor="#E2EFDA"];
-    pc    [group=C, label="Fetch: PC register\nredirect > JAL > PC + 4\n(fetch pair: stage 3)", peripheries=2, fillcolor="#D6E4F0", width=3.2];
+    imem  [label="Instruction port\nimem_addr -> imem_rdata[63:0], the aligned pair\n(I$, FETCH_W = 2: stage 5)", style="rounded,filled", fillcolor="#E2EFDA"];
+    pc    [group=C, label="Fetch: PC register\nredirect > JAL > PC + 4 x taken", peripheries=2, fillcolor="#D6E4F0", width=3.2];
     bp    [label="Predictor rv32_bpred\nFETCH_W = 2, trained at commit\n(stage 4)", shape=cylinder, fillcolor="#E8DFF5", style="filled,dashed"];
-    freg  [group=C, label="Fetch register\nr_f_pc, r_f_insn", peripheries=2, fillcolor="#D6E4F0", width=3.2];
-    dsp   [group=C, label="Decode / rename / dispatch\nrv32i_decode, rv32i_imm_gen\nstall: ROB, station, buffer, serializing", width=3.2];
-    ren   [label="Rename: gyrfalcon_rename\nspec map, committed map,\nfree list, busy bits", shape=cylinder, fillcolor="#E8DFF5"];
-    rob   [label="ROB: gyrfalcon_rob\n32 entries, in order", shape=cylinder, fillcolor="#E8DFF5"];
+    freg  [group=C, label="Fetch buffer, two slots\nr_fb_v, r_fb_pc, r_fb_insn\nkeeps what did not dispatch", peripheries=2, fillcolor="#D6E4F0", width=3.2];
+    dsp   [group=C, label="Decode / rename / dispatch, two slots\n2 x rv32i_decode, rv32i_imm_gen\nslot 1 with slot 0: no jump / serializing ahead,\none memory op per pair", width=3.2];
+    ren   [label="Rename: gyrfalcon_rename\ntwo a cycle, intra-pair bypass;\nmaps, free list, busy bits", shape=cylinder, fillcolor="#E8DFF5"];
+    rob   [label="ROB: gyrfalcon_rob\n32 entries, two allocations,\ntwo head views", shape=cylinder, fillcolor="#E8DFF5"];
 
-    rs0   [label="ALU0 station\n4 entries\nwakeup, oldest-ready select", shape=cylinder, fillcolor="#E8DFF5"];
-    rs1   [label="ALU1 station\n4 entries, ALU and M ops\nper-entry eligibility", shape=cylinder, fillcolor="#E8DFF5"];
+    rs0   [label="ALU0 station\n4 entries, 2 insert ports\nwakeup, oldest-ready select", shape=cylinder, fillcolor="#E8DFF5"];
+    rs1   [label="ALU1 station\n4 entries, 2 insert ports\nALU and M ops, per-entry eligibility", shape=cylinder, fillcolor="#E8DFF5"];
     rsl   [label="LS station\n6 entries, keep-until-done\nolder-store-address rule", shape=cylinder, fillcolor="#E8DFF5"];
 
     alu0  [label="ALU0\nexecute register + rv32i_alu\nbranch resolve", peripheries=2, fillcolor="#D6E4F0"];
@@ -36,20 +36,20 @@ digraph gyrfalcon_machine {
     lsu   [label="LSU: gyrfalcon_lsu\nA: address, buffer search\nB: load word", peripheries=2, fillcolor="#D6E4F0"];
     sb    [label="Store buffer\n8 entries, in program order\ndrains after commit", shape=cylinder, fillcolor="#E8DFF5"];
 
-    prf   [label="PRF: gyrfalcon_prf\n64 x 32, p0 = 0\n8 reads, 2 writes", shape=cylinder, fillcolor="#E8DFF5"];
+    prf   [label="PRF: gyrfalcon_prf\n64 x 32, p0 = 0\n9 reads, 2 writes", shape=cylinder, fillcolor="#E8DFF5"];
     cdb   [label="CDB0 = head CSR | M unit | ALU0\nCDB1 = LSU B | ALU1 (LSU first)", shape=trapezium, fillcolor="#FFE699"];
 
-    cmt   [label="Commit (ROB head)\ninterrupt > exception > commit\nhead CSR unit; flush + redirect", width=3.0];
+    cmt   [label="Commit, two a cycle\nhead: interrupt > exception > commit,\nCSR unit, flush + redirect;\nslot 1: plain commits only", width=3.0];
     csr   [label="CSR file\nrv32_csr - u_csr", peripheries=2, fillcolor="#D6E4F0"];
 
     bar   [label="Data port (cacheless contract):  dmem_req, dmem_addr, dmem_wstrb, dmem_wdata -> dmem_rdata next cycle   |   mem_wait in (holds every register)   |   amber D$: stage 5",
            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11.0, height=0.5, fontsize=11];
 
     // ---- the instruction, top-down ----
-    imem -> freg [color="#1A7A1A", xlabel="instruction\nword"];
+    imem -> freg [color="#1A7A1A", xlabel="1 or 2\nwords"];
     pc   -> imem [xlabel="PC"];
     pc   -> freg [penwidth=1.8, xlabel="pc"];
-    freg -> dsp  [penwidth=1.8, xlabel="instruction"];
+    freg -> dsp  [penwidth=1.8, xlabel="slot 0,\nslot 1"];
     dsp  -> rs0  [penwidth=1.8, xlabel="insert"];
     dsp  -> rs1  [penwidth=1.8, xlabel="insert"];
     dsp  -> rsl  [penwidth=1.8, xlabel="insert"];
@@ -79,7 +79,7 @@ digraph gyrfalcon_machine {
     rob  -> cmt  [xlabel="head"];
     cmt  -> ren  [xlabel="commit map,\nfree old pd"];
     cmt  -> csr  [xlabel="read / write,\ntrap, mret"];
-    cmt  -> sb   [xlabel="commit\nstore"];
+    cmt  -> sb   [xlabel="commit\n0-2 stores"];
 
     // ---- redirects (sideband) ----
     pc -> cmt [dir=back, style=dashed, color="#777777", xlabel="flush redirect\n(trap, mret, fence.i,\nmispredict)"];

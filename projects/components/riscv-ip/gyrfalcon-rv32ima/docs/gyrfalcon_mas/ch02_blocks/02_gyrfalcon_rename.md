@@ -50,23 +50,24 @@
 | `rst_n` | input | `1` | Reset (asynchronous, active low) |
 | `adv` | input | `1` | 0: hold all state (mem_wait) |
 | `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head) |
-| `rs1` | input | `[4:0]` | Architectural source 1 |
-| `rs2` | input | `[4:0]` | Architectural source 2 |
-| `rd` | input | `[4:0]` | Architectural destination |
-| `ps1` | output | `[PW-1:0]` | Physical register mapped to rs1 |
-| `ps2` | output | `[PW-1:0]` | Physical register mapped to rs2 |
-| `rdy1` | output | `1` | ps1 holds its value (not busy, or written on a CDB this cycle) |
-| `rdy2` | output | `1` | ps2 holds its value (not busy, or written on a CDB this cycle) |
-| `pd_new` | output | `[PW-1:0]` | the register an allocation takes |
-| `pd_old` | output | `[PW-1:0]` | rd's mapping before it |
-| `free_empty` | output | `1` | No free physical register |
-| `alloc` | input | `1` | dispatch fires with an rd != x0 |
+| `rs1` | input | `[1:0][4:0]` | Per slot: architectural source 1 |
+| `rs2` | input | `[1:0][4:0]` | Per slot: architectural source 2 |
+| `rd` | input | `[1:0][4:0]` | Per slot: architectural destination |
+| `has_rd` | input | `[1:0]` | decode: rd != x0, no exception |
+| `ps1` | output | `[1:0][PW-1:0]` | Per slot: physical source 1 (slot 1: slot 0's new register when rs1 is slot 0's rd) |
+| `ps2` | output | `[1:0][PW-1:0]` | Per slot: physical source 2 (likewise) |
+| `rdy1` | output | `[1:0]` | ps1 holds its value (not busy, or written on a CDB this cycle; never for an intra-pair source) |
+| `rdy2` | output | `[1:0]` | ps2 holds its value (likewise) |
+| `pd_new` | output | `[1:0][PW-1:0]` | the register an allocation takes |
+| `pd_old` | output | `[1:0][PW-1:0]` | rd's mapping before it |
+| `free_cnt` | output | `[FW:0]` | Free physical registers now |
+| `alloc` | input | `[1:0]` | slot dispatches with has_rd |
 | `cdb_valid` | input | `[1:0]` | Per CDB: a register is written this cycle |
 | `cdb_tag` | input | `[1:0][PW-1:0]` | Per CDB: which register |
-| `commit_alloc` | input | `1` | The head commits an instruction that allocated |
-| `commit_rd` | input | `[4:0]` | Its architectural rd |
-| `commit_pd` | input | `[PW-1:0]` | Its physical rd (enters the committed map) |
-| `commit_pd_old` | input | `[PW-1:0]` | Its previous mapping (returns to the free list) |
+| `commit_alloc` | input | `[1:0]` | Per commit slot: commits an instruction that allocated |
+| `commit_rd` | input | `[1:0][4:0]` | Its architectural rd |
+| `commit_pd` | input | `[1:0][PW-1:0]` | Its physical rd (enters the committed map) |
+| `commit_pd_old` | input | `[1:0][PW-1:0]` | Its previous mapping (returns to the free list) |
 
 : gyrfalcon_rename ports
 
@@ -94,4 +95,4 @@
 
 The three-pointer free list is the reason a flush is one pointer copy: allocations and commits both happen in program order, so `[r_chead, r_head)` is exactly the set of registers held by in-flight instructions, in order, and returning them is moving `r_head` back. `[r_chead, r_tail)` always holds `ROB_ENTRIES` registers, so a commit's push at `r_tail` overwrites the slot `r_chead` leaves in the same cycle (the committing instruction's own allocation, now mapped).
 
-**Planned (stage 3)**: two renames per cycle with the intra-pair bypass (the second instruction sees the first's new mapping and its busy bit), two commits per cycle. **Planned (stage 4)**: `NUM_CKPT` checkpoints of `r_spec_map` and `r_head` (Chapter 4.9).
+**Built (stage 3)**: two renames a cycle. Slot 1 pops the entry after slot 0's when slot 0 allocates (`r_head + has_rd[0]`). The intra-pair bypass (`w_byp1`, `w_byp2`, `w_bypd`): a slot-1 source equal to slot 0's rd takes slot 0's new register, not ready; a slot-1 rd equal to slot 0's takes it as its old mapping. Both map writes land, slot 1 last. Two commits a cycle write the committed map in order and push at `r_tail` and `r_tail + commit_alloc[0]`. **Planned (stage 4)**: `NUM_CKPT` checkpoints of `r_spec_map` and `r_head` (Chapter 4.9).

@@ -37,7 +37,17 @@
 //   - Busy bits: set by an allocation, cleared by a CDB write.  A source is
 //     ready at dispatch when its register is not busy or is being written
 //     on a CDB this cycle (that write lands in the PRF at this edge).
-//   - Stage 1 (DISPATCH_W=1): one rename per cycle, one commit per cycle.
+//   - Two renames a cycle (stage 3, G10).  Slot 0 is older.  Slot 1 pops
+//     the free-list entry after slot 0's (r_head + has_rd[0]) and sees slot
+//     0 through the intra-pair bypass: a slot-1 source that names slot 0's
+//     rd takes slot 0's new register, not ready; a slot-1 rd equal to slot
+//     0's takes slot 0's new register as its old mapping.  Both map writes
+//     land; slot 1 wins on the same rd.  has_rd is the decode's (rd != x0,
+//     no exception), independent of whether the pair dispatches, so the
+//     bypass does not wait on the stall logic; alloc is the dispatch.
+//   - Two commits a cycle: committed-map writes in order (slot 1 wins on
+//     the same rd), pushes compacted at r_tail.  free_cnt is the number of
+//     free registers now; dispatch needs one per allocating slot.
 
 `timescale 1ns / 1ps
 
@@ -49,30 +59,31 @@ module gyrfalcon_rename #(
     localparam int PW = $clog2(NUM_PREGS),
     localparam int FW = $clog2(ROB_ENTRIES)
 ) (
-    input  logic          clk,
-    input  logic          rst_n,
-    input  logic          adv,          // 0: hold all state (mem_wait)
-    input  logic          flush,
-    // Rename (dispatch)
-    input  logic [4:0]    rs1,
-    input  logic [4:0]    rs2,
-    input  logic [4:0]    rd,
-    output logic [PW-1:0] ps1,
-    output logic [PW-1:0] ps2,
-    output logic          rdy1,
-    output logic          rdy2,
-    output logic [PW-1:0] pd_new,       // the register an allocation takes
-    output logic [PW-1:0] pd_old,       // rd's mapping before it
-    output logic          free_empty,
-    input  logic          alloc,        // dispatch fires with an rd != x0
+    input  logic                clk,
+    input  logic                rst_n,
+    input  logic                adv,          // 0: hold all state (mem_wait)
+    input  logic                flush,
+    // Rename (dispatch), slot 0 older
+    input  logic [1:0][4:0]     rs1,
+    input  logic [1:0][4:0]     rs2,
+    input  logic [1:0][4:0]     rd,
+    input  logic [1:0]          has_rd,       // decode: rd != x0, no exception
+    output logic [1:0][PW-1:0]  ps1,
+    output logic [1:0][PW-1:0]  ps2,
+    output logic [1:0]          rdy1,
+    output logic [1:0]          rdy2,
+    output logic [1:0][PW-1:0]  pd_new,       // the register an allocation takes
+    output logic [1:0][PW-1:0]  pd_old,       // rd's mapping before it
+    output logic [FW:0]         free_cnt,
+    input  logic [1:0]          alloc,        // slot dispatches with has_rd
     // CDB writes (clear busy)
     input  logic [1:0]          cdb_valid,
     input  logic [1:0][PW-1:0]  cdb_tag,
-    // Commit (the ROB head retires an instruction that allocated)
-    input  logic          commit_alloc,
-    input  logic [4:0]    commit_rd,
-    input  logic [PW-1:0] commit_pd,
-    input  logic [PW-1:0] commit_pd_old
+    // Commit (the ROB head and the entry behind it retire)
+    input  logic [1:0]          commit_alloc,
+    input  logic [1:0][4:0]     commit_rd,
+    input  logic [1:0][PW-1:0]  commit_pd,
+    input  logic [1:0][PW-1:0]  commit_pd_old
 );
 
     initial begin
@@ -94,15 +105,46 @@ module gyrfalcon_rename #(
         return (v[0] && (t[0] == p)) || (v[1] && (t[1] == p));
     endfunction
 
-    assign ps1    = r_spec_map[rs1];
-    assign ps2    = r_spec_map[rs2];
-    assign rdy1   = ~r_busy[ps1] | on_cdb(ps1, cdb_valid, cdb_tag);
-    assign rdy2   = ~r_busy[ps2] | on_cdb(ps2, cdb_valid, cdb_tag);
-    assign pd_new = r_fl[r_head[FW-1:0]];
-    assign pd_old = r_spec_map[rd];
-    assign free_empty = (r_head == r_tail);
+    logic [FW:0] w_head1;
+    assign w_head1   = r_head + (FW+1)'(has_rd[0]);
+    assign pd_new[0] = r_fl[r_head[FW-1:0]];
+    assign pd_new[1] = r_fl[w_head1[FW-1:0]];
+    assign free_cnt  = r_tail - r_head;
+
+    // Slot 0: the map.  Slot 1: the map, or slot 0's new register.
+    logic [1:0] w_byp1, w_byp2, w_bypd;
+    assign w_byp1 = {has_rd[0] && (rd[0] == rs1[1]), 1'b0};
+    assign w_byp2 = {has_rd[0] && (rd[0] == rs2[1]), 1'b0};
+    assign w_bypd = {has_rd[0] && (rd[0] == rd[1]),  1'b0};
+
+    always_comb begin
+        for (int s = 0; s < 2; s++) begin
+            logic [PW-1:0] m1, m2;
+            m1 = r_spec_map[rs1[s]];
+            m2 = r_spec_map[rs2[s]];
+            ps1[s]    = w_byp1[s] ? pd_new[0] : m1;
+            ps2[s]    = w_byp2[s] ? pd_new[0] : m2;
+            rdy1[s]   = !w_byp1[s] && (~r_busy[m1] | on_cdb(m1, cdb_valid, cdb_tag));
+            rdy2[s]   = !w_byp2[s] && (~r_busy[m2] | on_cdb(m2, cdb_valid, cdb_tag));
+            pd_old[s] = w_bypd[s] ? pd_new[0] : r_spec_map[rd[s]];
+        end
+    end
 
     // ---- Map tables -----------------------------------------------------
+    // The committed map after this cycle's commits (slot 1 wins), for the
+    // flush copy.
+    function automatic logic [PW-1:0] com_next(input int i,
+                                               input logic [PW-1:0] cur,
+                                               input logic [1:0] ca,
+                                               input logic [1:0][4:0] crd,
+                                               input logic [1:0][PW-1:0] cpd);
+        logic [PW-1:0] v;
+        v = cur;
+        if (ca[0] && (crd[0] == 5'(i))) v = cpd[0];
+        if (ca[1] && (crd[1] == 5'(i))) v = cpd[1];
+        return v;
+    endfunction
+
     // Not reset through the macro: the reset value of each entry is its own
     // index (identity map), written by the reset branch below.
     `ALWAYS_FF_RST(clk, rst_n,
@@ -112,21 +154,26 @@ module gyrfalcon_rename #(
                 r_com_map[i]  <= PW'(i);
             end
         end else if (adv) begin
-            if (commit_alloc) r_com_map[commit_rd] <= commit_pd;
+            for (int i = 0; i < 32; i++) begin
+                r_com_map[i] <= com_next(i, r_com_map[i], commit_alloc, commit_rd, commit_pd);
+            end
             if (flush) begin
                 for (int i = 0; i < 32; i++) begin
-                    r_spec_map[i] <= (commit_alloc && (commit_rd == 5'(i))) ? commit_pd
-                                                                          : r_com_map[i];
+                    r_spec_map[i] <= com_next(i, r_com_map[i], commit_alloc, commit_rd,
+                                              commit_pd);
                 end
-            end else if (alloc) begin
-                r_spec_map[rd] <= pd_new;
+            end else begin
+                if (alloc[0]) r_spec_map[rd[0]] <= pd_new[0];
+                if (alloc[1]) r_spec_map[rd[1]] <= pd_new[1];
             end
         end
     )
 
     // ---- Free list --------------------------------------------------------
-    logic [FW:0] w_chead_next;
-    assign w_chead_next = r_chead + (FW+1)'(commit_alloc);
+    logic [FW:0] w_ncommit, w_chead_next, w_tail1;
+    assign w_ncommit    = (FW+1)'(commit_alloc[0]) + (FW+1)'(commit_alloc[1]);
+    assign w_chead_next = r_chead + w_ncommit;
+    assign w_tail1      = r_tail + (FW+1)'(commit_alloc[0]);
 
     `ALWAYS_FF_RST(clk, rst_n,
         if (`RST_ASSERTED(rst_n)) begin
@@ -135,13 +182,12 @@ module gyrfalcon_rename #(
             r_chead <= '0;
             r_tail  <= (FW+1)'(ROB_ENTRIES);
         end else if (adv) begin
-            if (commit_alloc) begin
-                r_fl[r_tail[FW-1:0]] <= commit_pd_old;
-                r_tail  <= r_tail + 1'b1;
-                r_chead <= w_chead_next;
-            end
-            if (flush)      r_head <= w_chead_next;
-            else if (alloc) r_head <= r_head + 1'b1;
+            if (commit_alloc[0]) r_fl[r_tail[FW-1:0]]  <= commit_pd_old[0];
+            if (commit_alloc[1]) r_fl[w_tail1[FW-1:0]] <= commit_pd_old[1];
+            r_tail  <= r_tail + w_ncommit;
+            r_chead <= w_chead_next;
+            if (flush) r_head <= w_chead_next;
+            else       r_head <= r_head + (FW+1)'(alloc[0]) + (FW+1)'(alloc[1]);
         end
     )
 
@@ -153,7 +199,10 @@ module gyrfalcon_rename #(
             for (int c = 0; c < 2; c++) begin
                 if (cdb_valid[c]) r_busy[cdb_tag[c]] <= 1'b0;
             end
-            if (alloc && !flush) r_busy[pd_new] <= 1'b1;
+            if (!flush) begin
+                if (alloc[0]) r_busy[pd_new[0]] <= 1'b1;
+                if (alloc[1]) r_busy[pd_new[1]] <= 1'b1;
+            end
         end
     )
 

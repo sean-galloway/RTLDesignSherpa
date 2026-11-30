@@ -32,8 +32,8 @@
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
 | `RESET_ADDR` | parameter | `logic [31:0]` | `32'h0000_0000` | First fetch address |
-| `DISPATCH_W` | parameter | `int` | `1` | Instructions renamed and dispatched per cycle: 1 (stage 1); 2 arrives with stage 3 (G10) |
-| `COMMIT_W` | parameter | `int` | `1` | Instructions committed per cycle: 1 (stage 1); 2 with stage 3 (G10) |
+| `DISPATCH_W` | parameter | `int` | `2` | Instructions renamed and dispatched per cycle: 2 (stage 3, G10); 1 builds the scalar A/B |
+| `COMMIT_W` | parameter | `int` | `2` | Instructions committed per cycle, and RVFI NRET: 2 (stage 3, G10); 1 the scalar A/B |
 | `NUM_PREGS` | parameter | `int` | `64` | Physical registers; must equal 32 + ROB_ENTRIES (sizing invariant) |
 | `ROB_ENTRIES` | parameter | `int` | `32` | ROB depth, a power of two (G4: 32) |
 | `RS_ALU_ENTRIES` | parameter | `int` | `4` | Entries per ALU station (G11: 4) |
@@ -73,11 +73,11 @@ See the HAS, Chapter 4.1 (the same generated tables).
 
 ## Fetch
 
-`r_pc` drives `imem_addr`; the word arrives the same cycle and is written into the fetch register (`r_f_valid`, `r_f_pc`, `r_f_insn`) when the register is empty or dispatching. The PC update priority is: commit redirect (`w_flush`, to `w_redirect_pc`) > JAL redirect at dispatch (`w_jal_redirect`, to `w_jal_target`) > advance (`w_dsp_fire || !r_f_valid`, to `r_pc + 4`) > hold. A redirect empties the fetch register.
+`r_pc` drives `imem_addr`; the 8-byte-aligned pair holding it arrives the same cycle (`imem_rdata[63:0]`): two instructions from offset 0, one from offset 4 (G12). The two-slot fetch buffer (`r_fb_v`, `r_fb_pc`, `r_fb_insn`; slot 0 older) keeps what dispatch did not take this cycle (`w_fb_rem`; when one remains it moves to slot 0) and fills the rest from the pair (`w_fb_take`), and the PC advances by 4 per instruction taken. The PC update priority is: commit redirect (`w_flush`, to `w_redirect_pc`) > JAL redirect at dispatch (`w_jal_redirect`, to `w_jal_target`) > advance by `w_fb_take` > hold. A redirect empties the buffer.
 
 ## Decode, rename and dispatch
 
-One stage from the fetch register. Derived classes:
+One stage from the fetch buffer, two slots (`g_dec[s]`: an `rv32i_decode` and an `rv32i_imm_gen` each). Derived classes, per slot:
 
 | Signal | Meaning |
 |--------|---------|
@@ -90,9 +90,11 @@ One stage from the fetch register. Derived classes:
 
 : Dispatch classes
 
-`w_dsp_stall` is the OR of: ROB full; an rd with the free list empty; an ALU op with both ALU stations full; a memory op with the LS station full; a store with the store buffer full; a serializing instruction with the ROB not empty; or a serializing instruction already in flight (`r_ser_busy`). `w_dsp_fire = r_f_valid && !w_dsp_stall && !w_flush`.
+Slot 0 stalls (`w_stall0`) on: no free ROB entry; an rd with no free register; an ALU op with no station room; a memory op with the LS station full; a store with the store buffer full; a serializing instruction with the ROB not empty; or a serializing instruction already in flight (`r_ser_busy`). `w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush`.
 
-An ALU op goes to ALU0 when ALU0 has a free entry and at least as many free entries as ALU1 (or ALU1 is full), otherwise to ALU1.
+Slot 1 (`w_fire1`) needs `w_fire0`, `r_fb_v[1]`, `DISPATCH_W = 2` and none of `w_stall1`: fewer than two free ROB entries; too few free registers for both slots; no station room after slot 0's choice; a memory op beside another (one LS insert a cycle) or with the LS station full; a store with the buffer full; either slot serializing; slot 0 a JAL.
+
+Steering: slot 0's ALU op goes to ALU0 when ALU0 has a free entry and at least as many free entries as ALU1 (or ALU1 is full), otherwise to ALU1; M ops only to ALU1. Slot 1 applies the same rule to the free counts left after slot 0's choice (`w_f0`, `w_f1`), so both may go to one station (its second insert port). The LS insert takes the pair's one memory operation from either slot (`w_ls_slot`).
 
 ## ALU execute (`g_alu[u]`)
 

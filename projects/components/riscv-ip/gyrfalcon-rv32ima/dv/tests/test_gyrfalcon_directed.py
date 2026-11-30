@@ -118,13 +118,13 @@ class EventCounter:
             if not self.enabled or int(self.dut.mem_wait.value) or not int(self.dut.rst_n.value):
                 continue
             self._bump("rob_full_free_empty",
-                       bool(int(c.u_rob.full.value)) and bool(int(c.u_rename.free_empty.value)))
+                       int(c.u_rob.free_cnt.value) == 0 and int(c.u_rename.free_cnt.value) == 0)
             self._bump("forward", bool(int(c.u_lsu.w_ld_fwd.value)))
             self._bump("replay", bool(int(c.u_lsu.w_ld_replay.value)))
             self._bump("addr_wait", int(c.u_lsu.w_addr_wait.value) != 0)
             self._bump("sq_full", bool(int(c.u_lsu.sq_full.value)))
-            self._bump("mispredict", bool(int(c.rvfi_valid.value)) and
-                       bool(int(c.rvfi_bp_mispredict.value)))
+            self._bump("mispredict", bool(int(c.rvfi_valid.value) & 1) and
+                       bool(int(c.rvfi_bp_mispredict.value) & 1))
             # A completion to an entry that is not the head while the head
             # is not done: execution out of program order.
             head = int(c.rob_head_idx.value)

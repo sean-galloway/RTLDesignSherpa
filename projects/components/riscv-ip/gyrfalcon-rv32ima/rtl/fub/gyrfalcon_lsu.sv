@@ -70,8 +70,9 @@ module gyrfalcon_lsu #(
     output logic                  sq_full,
     output logic                  sq_empty,
     output logic                  sq_drained,     // every committed store is in memory
-    // Commit: the head store retires
-    input  logic                  sq_commit,
+    // Commit: 0, 1 or 2 stores retire this cycle (stage 3: two commits a
+    // cycle may both be stores; the commit pointer advances by the count)
+    input  logic [1:0]            sq_commit,
     // LS station view and verdicts
     input  logic [RS_ENTRIES-1:0]           ls_ent_valid,
     input  logic [RS_ENTRIES-1:0]           ls_ent_store,
@@ -306,7 +307,7 @@ module gyrfalcon_lsu #(
         end else if (adv) begin
             // drain
             if (w_drain) r_sq_head <= r_sq_head + 1'b1;
-            if (sq_commit) r_sq_cmt <= r_sq_cmt + 1'b1;
+            r_sq_cmt <= r_sq_cmt + (SW+1)'(sq_commit);
             // replay waits
             if (flush || w_drain) r_wait <= '0;
             else if (w_ld_replay) r_wait[r_a_rsidx] <= 1'b1;

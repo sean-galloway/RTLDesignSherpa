@@ -52,13 +52,13 @@
 | `rst_n` | input | `1` | Reset (asynchronous, active low) |
 | `adv` | input | `1` | 0: hold every register this cycle (the core's mem_wait) |
 | `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head) |
-| `ins_valid` | input | `1` | Dispatch inserts an entry |
-| `ins_ps1` | input | `[PW-1:0]` | Physical source 1 |
-| `ins_ps2` | input | `[PW-1:0]` | Physical source 2 |
-| `ins_rdy1` | input | `1` | Source 1 ready at insert |
-| `ins_rdy2` | input | `1` | Source 2 ready at insert |
-| `ins_rob` | input | `[RW-1:0]` | ROB index (its age) |
-| `ins_pay` | input | `[PAY_W-1:0]` | Unit payload (opaque to the station) |
+| `ins_valid` | input | `[1:0]` | Per insert port: dispatch inserts (port 0 the lowest free entry, port 1 the next) |
+| `ins_ps1` | input | `[1:0][PW-1:0]` | Physical source 1 |
+| `ins_ps2` | input | `[1:0][PW-1:0]` | Physical source 2 |
+| `ins_rdy1` | input | `[1:0]` | Source 1 ready at insert |
+| `ins_rdy2` | input | `[1:0]` | Source 2 ready at insert |
+| `ins_rob` | input | `[1:0][RW-1:0]` | ROB index (its age) |
+| `ins_pay` | input | `[1:0][PAY_W-1:0]` | Unit payload (opaque to the station) |
 | `full` | output | `1` | No free entry |
 | `free_count` | output | `[EW:0]` | Free entries (dispatch steers to the emptier ALU station) |
 | `cdb_valid` | input | `[1:0]` | Per CDB: a tag broadcast this cycle |
@@ -97,4 +97,4 @@
 
 The tag compare uses the CDB tags, which come from registers (the execute stage and the LSU's B stage), so the select path starts early in the cycle; the CDB data is late and goes only to the operand mux.
 
-**Built (stage 2)**: ALU1's station also holds M ops; `elig` is per entry: an ALU op while CDB1 is not claimed, a multiply always (`MUL_DSP = 1`), a divider op only while `rv32_mdu` is free. ALU0's station uses `sel_en` for the cycle an M result holds its execute register. **Planned (stage 3)**: two inserts a cycle into different stations or the same one.
+**Built (stage 2)**: ALU1's station also holds M ops; `elig` is per entry: an ALU op while CDB1 is not claimed, a multiply always (`MUL_DSP = 1`), a divider op only while `rv32_mdu` is free. ALU0's station uses `sel_en` for the cycle an M result holds its execute register. **Built (stage 3)**: two insert ports. Port 0 takes the lowest free entry, port 1 the next free one (the lowest when port 0 is idle); dispatch never inserts more than `free_count`. The ALU stations use both, the LS station ties port 1 off.

@@ -23,11 +23,11 @@
 
 # Configuration
 
-| Parameter | Default | Legal now (stage 1) | Planned |
+| Parameter | Default | Legal now (stage 3) | Planned |
 |-----------|---------|---------------------|---------|
 | `RESET_ADDR` | 0 | any word-aligned address | |
-| `DISPATCH_W` | 1 | 1 | 2 at stage 3 (the default then) |
-| `COMMIT_W` | 1 | 1 | 2 at stage 3 |
+| `DISPATCH_W` | 2 (stage 3) | 1 or 2 | |
+| `COMMIT_W` | 2 (stage 3) | 1 or 2 | |
 | `NUM_PREGS` | 64 | `32 + ROB_ENTRIES` | |
 | `ROB_ENTRIES` | 32 | a power of two | |
 | `RS_ALU_ENTRIES` | 4 | >= 1 | |

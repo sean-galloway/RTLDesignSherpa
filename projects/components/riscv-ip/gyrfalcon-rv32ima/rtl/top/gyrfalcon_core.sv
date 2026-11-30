@@ -16,23 +16,38 @@
 //          the CSRs.  Stage 2 adds the M unit (M_EXT = 1): M ops issue
 //          from ALU1's station into a pipelined multiplier (MUL_DSP = 1)
 //          or the iterative divider rv32_mdu, and independent work keeps
-//          issuing past a busy divide (G11).
+//          issuing past a busy divide (G11).  Stage 3 widens the in-order
+//          ends to two (DISPATCH_W = COMMIT_W = 2, G10): a fetch pair and
+//          a two-slot fetch buffer, two decodes and two renames a cycle
+//          with the intra-pair bypass, two ROB allocations, a second
+//          insert port on each ALU station, and two commits a cycle
+//          (RVFI NRET = 2).
 //
 //          The machine, front to back:
 //          - Fetch.  r_pc addresses the instruction memory (combinational
-//            read, the cacheless contract); the word lands in the fetch
-//            register r_f_*.  Sequential fetch, plus one redirect at
-//            dispatch: a JAL's target is known there (G13), so dispatching
-//            a JAL whose target is aligned refetches from the target and
-//            drops the fall-through word fetched behind it.
-//          - Decode / rename / dispatch, one stage from the fetch register:
-//            rv32i_decode and rv32i_imm_gen, the map-table read, a free-
-//            list pop for an rd other than x0, the ROB entry, and the
-//            station entry (ALU0 or ALU1 by free space, or LS; a store also
-//            takes its store-buffer entry).  Dispatch stalls on a full ROB,
-//            station or store buffer.  A source the instruction does not
-//            use renames to p0 (always ready, reads zero), so LUI's operand
-//            a is zero without a special case.
+//            read, the cacheless contract), which returns the 8-byte-
+//            aligned pair holding it (G12): two instructions, or one when
+//            the PC is at offset 4.  They land in the two-slot fetch
+//            buffer r_fb_* (slot 0 older), as many as fit after this
+//            cycle's dispatch; the PC advances by what was taken, so a
+//            pair that dispatches only its first slot keeps the second
+//            rather than refetching it.  One redirect at dispatch: a JAL's
+//            target is known there (G13), so dispatching a JAL whose target
+//            is aligned refetches from the target and drops what was
+//            fetched behind it.
+//          - Decode / rename / dispatch, one stage from the fetch buffer,
+//            two slots (DISPATCH_W = 2): rv32i_decode and rv32i_imm_gen per
+//            slot, the map-table reads with the intra-pair bypass, a free-
+//            list pop per rd other than x0, the ROB entries, and the
+//            station entries (ALU0 or ALU1 by free space, slot 1 seeing
+//            slot 0's choice; or LS; a store also takes its store-buffer
+//            entry).  Slot 0 stalls on a full ROB, station or store buffer;
+//            slot 1 dispatches only with slot 0 and only when slot 0 is not
+//            a jump or serializing, it is not serializing itself, and the
+//            pair does not hold two memory operations (one LS insert a
+//            cycle).  A source the instruction does not use renames to p0
+//            (always ready, reads zero), so LUI's operand a is zero without
+//            a special case.
 //          - Instructions that need no execute unit complete at dispatch: a
 //            decode exception (illegal, ecall, ebreak) and fence.
 //          - Serializing instructions (G17): CSR ops, mret, ecall, ebreak
@@ -62,7 +77,12 @@
 //            register holds for the cycle and its station does not select.
 //            Loads keep CDB1 to themselves and ALU1.  A flush cancels the
 //            divider and empties the multiplier (FLUSH_RESTART).
-//          - Commit, one a cycle at the head: an interrupt (pending and
+//          - Commit, up to two a cycle.  Slot 1 (the entry behind the
+//            head) commits with slot 0 only when slot 0 commits normally
+//            without a flush and slot 1 is a plain done instruction: no
+//            exception, fence, serializing kind or mispredict.  Those wait
+//            to reach the head, so traps, recovery and rv32_csr stay
+//            single-slot.  Two stores may commit together.  At the head: an interrupt (pending and
 //            enabled) is taken on the head instruction instead of it; a
 //            done entry with an exception traps; a done entry commits (a
 //            store marks its buffer entry committed; fence and fence.i
@@ -85,7 +105,8 @@
 //
 // Parameters:
 //   - RESET_ADDR: first fetch address.
-//   - DISPATCH_W, COMMIT_W: 1 (stage 1; 2 arrives with stage 3, G10).
+//   - DISPATCH_W, COMMIT_W: 2 (stage 3, G10); 1 builds the scalar
+//     bring-up core as an A/B.  The fetch pair is built either way.
 //   - NUM_PREGS, ROB_ENTRIES: 64 and 32 (G3, G4; NUM_PREGS = 32 +
 //     ROB_ENTRIES is checked by gyrfalcon_rename).
 //   - RS_ALU_ENTRIES, RS_LS_ENTRIES: 4 and 6 (G11).
@@ -104,8 +125,8 @@
 
 module gyrfalcon_core #(
     parameter logic [31:0] RESET_ADDR     = 32'h0000_0000,
-    parameter int          DISPATCH_W     = 1,
-    parameter int          COMMIT_W       = 1,
+    parameter int          DISPATCH_W     = 2,
+    parameter int          COMMIT_W       = 2,
     parameter int          NUM_PREGS      = 64,
     parameter int          ROB_ENTRIES    = 32,
     parameter int          RS_ALU_ENTRIES = 4,
@@ -121,7 +142,7 @@ module gyrfalcon_core #(
     input  logic        rst_n,
     input  logic        mem_wait,
     output logic [31:0] imem_addr,
-    input  logic [31:0] imem_rdata,
+    input  logic [63:0] imem_rdata,     // the 8-byte-aligned pair holding imem_addr
     output logic        dmem_req,
     output logic [31:0] dmem_addr,
     input  logic [31:0] dmem_rdata,
@@ -130,31 +151,37 @@ module gyrfalcon_core #(
     input  logic        irq_software,
     input  logic        irq_timer,
     input  logic        irq_external,
-    output logic        rvfi_valid,
-    output logic [63:0] rvfi_order,
-    output logic [31:0] rvfi_pc_rdata,
-    output logic [31:0] rvfi_pc_wdata,
-    output logic [31:0] rvfi_insn,
-    output logic        rvfi_trap,
-    output logic [4:0]  rvfi_rs1_addr,
-    output logic [4:0]  rvfi_rs2_addr,
-    output logic [31:0] rvfi_rs1_rdata,
-    output logic [31:0] rvfi_rs2_rdata,
-    output logic [4:0]  rvfi_rd_addr,
-    output logic [31:0] rvfi_rd_wdata,
-    output logic [31:0] rvfi_mem_addr,
-    output logic [3:0]  rvfi_mem_rmask,
-    output logic [3:0]  rvfi_mem_wmask,
-    output logic [31:0] rvfi_mem_rdata,
-    output logic [31:0] rvfi_mem_wdata,
-    output logic [31:0] rvfi_trap_cause,
-    // Predictor observation (peregrine's RVFI extras; no predictor in
-    // stage 1, so the guess is always not-taken).
-    output logic        rvfi_bp_pred_taken,
-    output logic [31:0] rvfi_bp_pred_target,
-    output logic        rvfi_bp_mispredict,
-    // Out-of-order observation (G19): the retiring instruction's ROB index.
-    output logic [$clog2(ROB_ENTRIES)-1:0] rvfi_rob_idx
+    // RVFI, NRET = COMMIT_W retirements a cycle; slot 0 is the older.
+    output logic [COMMIT_W-1:0]        rvfi_valid,
+    output logic [COMMIT_W-1:0][63:0]  rvfi_order,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_pc_rdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_pc_wdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_insn,
+    output logic [COMMIT_W-1:0]        rvfi_trap,
+    output logic [COMMIT_W-1:0][4:0]   rvfi_rs1_addr,
+    output logic [COMMIT_W-1:0][4:0]   rvfi_rs2_addr,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_rs1_rdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_rs2_rdata,
+    output logic [COMMIT_W-1:0][4:0]   rvfi_rd_addr,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_rd_wdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_mem_addr,
+    output logic [COMMIT_W-1:0][3:0]   rvfi_mem_rmask,
+    output logic [COMMIT_W-1:0][3:0]   rvfi_mem_wmask,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_mem_rdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_mem_wdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_trap_cause,
+    // Predictor observation (peregrine's RVFI extras; no predictor before
+    // stage 4, so the guess is always not-taken).
+    output logic [COMMIT_W-1:0]        rvfi_bp_pred_taken,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_bp_pred_target,
+    output logic [COMMIT_W-1:0]        rvfi_bp_mispredict,
+    // Out-of-order observation (G19): the retiring instruction's ROB
+    // index, its issue sequence number (the order the stations selected
+    // in, ALU0 / ALU1 / LS within a cycle) and its dispatch-to-commit
+    // latency in cycles (mod 2^16).
+    output logic [COMMIT_W-1:0][$clog2(ROB_ENTRIES)-1:0] rvfi_rob_idx,
+    output logic [COMMIT_W-1:0][15:0]  rvfi_iss_seq,
+    output logic [COMMIT_W-1:0][15:0]  rvfi_dsp_lat
 );
 
     import rv32i_pkg::*;
@@ -166,6 +193,7 @@ module gyrfalcon_core #(
     localparam int SW  = $clog2(SB_ENTRIES);
     localparam int AEW = (RS_ALU_ENTRIES > 1) ? $clog2(RS_ALU_ENTRIES) : 1;
     localparam int LEW = (RS_LS_ENTRIES > 1) ? $clog2(RS_LS_ENTRIES) : 1;
+    localparam int STW = 16;    // G19 stamp width
 
     localparam logic [6:0] OPC_OP     = 7'b0110011;
     localparam logic [6:0] OPC_OP_IMM = 7'b0010011;
@@ -181,10 +209,10 @@ module gyrfalcon_core #(
     localparam logic [1:0] CSR_RC = 2'b11;
 
     initial begin
-        if (DISPATCH_W != 1 || COMMIT_W != 1)
-            $error("gyrfalcon_core: stage 2 builds DISPATCH_W = COMMIT_W = 1 only");
+        if (DISPATCH_W < 1 || DISPATCH_W > 2 || COMMIT_W < 1 || COMMIT_W > 2)
+            $error("gyrfalcon_core: DISPATCH_W and COMMIT_W are 1 or 2");
         if (RECOVERY_MODE != FLUSH_RESTART)
-            $error("gyrfalcon_core: stage 2 builds RECOVERY_MODE = FLUSH_RESTART only");
+            $error("gyrfalcon_core: stage 3 builds RECOVERY_MODE = FLUSH_RESTART only");
         if (BP_EN || CACHE_EN)
             $error("gyrfalcon_core: BP_EN and CACHE_EN arrive in stages 4 and 5");
     end
@@ -211,110 +239,137 @@ module gyrfalcon_core #(
     logic [31:0] w_redirect_pc;
 
     // =================================================================
-    // Fetch
+    // Fetch: the pair, and the two-slot fetch buffer
     // =================================================================
-    logic [31:0] r_pc;
-    logic        r_f_valid;
-    logic [31:0] r_f_pc;
-    logic [31:0] r_f_insn;
+    logic [31:0]      r_pc;
+    logic [1:0]       r_fb_v;       // r_fb_v[1] implies r_fb_v[0]
+    logic [1:0][31:0] r_fb_pc;
+    logic [1:0][31:0] r_fb_insn;
 
-    logic        w_dsp_fire;     // the fetch register dispatches this cycle
-    logic        w_jal_redirect; // ... and it is a JAL with an aligned target
+    logic [1:0]  w_fire;            // slot dispatches this cycle
+    logic        w_jal_redirect;    // a dispatching JAL with an aligned target
     logic [31:0] w_jal_target;
 
     assign imem_addr = r_pc;
 
+    // What the buffer keeps after this cycle's dispatch, and what fetch adds.
+    logic [1:0]  w_fb_cnt, w_fb_rem, w_fb_take, w_f_avail;
+    logic [31:0] w_rem_pc, w_rem_insn;
+    logic [31:0] w_f_insn0, w_f_insn1;
+    assign w_fb_cnt   = 2'(r_fb_v[0]) + 2'(r_fb_v[1]);
+    assign w_fb_rem   = w_fb_cnt - (2'(w_fire[0]) + 2'(w_fire[1]));
+    assign w_rem_pc   = w_fire[0] ? r_fb_pc[1]   : r_fb_pc[0];
+    assign w_rem_insn = w_fire[0] ? r_fb_insn[1] : r_fb_insn[0];
+    assign w_f_avail  = r_pc[2] ? 2'd1 : 2'd2;
+    assign w_fb_take  = (w_fb_rem == 2'd2) ? 2'd0 :
+                        (w_fb_rem == 2'd1) ? 2'd1 : w_f_avail;
+    assign w_f_insn0  = r_pc[2] ? imem_rdata[63:32] : imem_rdata[31:0];
+    assign w_f_insn1  = imem_rdata[63:32];
+
     `ALWAYS_FF_RST(clk, w_aresetn,
         if (`RST_ASSERTED(w_aresetn)) begin
-            r_pc      <= RESET_ADDR;
-            r_f_valid <= 1'b0;
+            r_pc   <= RESET_ADDR;
+            r_fb_v <= 2'b00;
         end else if (adv) begin
             if (w_flush) begin
-                r_pc      <= w_redirect_pc;
-                r_f_valid <= 1'b0;
+                r_pc   <= w_redirect_pc;
+                r_fb_v <= 2'b00;
             end else if (w_jal_redirect) begin
-                r_pc      <= w_jal_target;
-                r_f_valid <= 1'b0;
-            end else if (w_dsp_fire || !r_f_valid) begin
-                r_pc      <= r_pc + 32'd4;
-                r_f_valid <= 1'b1;
+                r_pc   <= w_jal_target;
+                r_fb_v <= 2'b00;
+            end else begin
+                r_pc   <= r_pc + {w_fb_take, 2'b00};
+                r_fb_v <= (w_fb_rem + w_fb_take == 2'd2) ? 2'b11 :
+                          (w_fb_rem + w_fb_take == 2'd1) ? 2'b01 : 2'b00;
             end
         end
     )
 
     always_ff @(posedge clk) begin
-        if (adv && (w_dsp_fire || !r_f_valid)) begin
-            r_f_pc   <= r_pc;
-            r_f_insn <= imem_rdata;
+        if (adv) begin
+            if (w_fb_rem == 2'd1) begin
+                r_fb_pc[0]   <= w_rem_pc;
+                r_fb_insn[0] <= w_rem_insn;
+                r_fb_pc[1]   <= r_pc;
+                r_fb_insn[1] <= w_f_insn0;
+            end else if (w_fb_rem == 2'd0) begin
+                r_fb_pc[0]   <= r_pc;
+                r_fb_insn[0] <= w_f_insn0;
+                r_fb_pc[1]   <= r_pc + 32'd4;
+                r_fb_insn[1] <= w_f_insn1;
+            end
         end
     end
 
     // =================================================================
-    // Decode
+    // Decode (two slots)
     // =================================================================
-    alu_op_e     d_alu_op;
-    imm_sel_e    d_imm_sel;
-    logic        d_src_a_pc, d_src_b_imm, d_rd_wen, d_mem, d_we;
-    logic [1:0]  d_size;
-    logic        d_branch, d_jump, d_jalr;
-    logic [3:0]  d_halt;
-    logic        d_csr, d_mret, d_m;
-    logic [31:0] d_imm;
+    alu_op_e     [1:0] d_alu_op;
+    logic        [1:0] d_src_a_pc, d_src_b_imm, d_rd_wen, d_mem, d_we;
+    logic        [1:0] d_branch, d_jump, d_jalr, d_csr, d_mret, d_m;
+    logic [1:0][3:0]   d_halt;
+    logic [1:0][31:0]  d_imm;
+    logic [1:0][2:0]   d_f3;
+    logic [1:0][4:0]   d_rs1, d_rs2, d_rd;
+    logic        [1:0] d_exc, d_fence, d_fencei, d_ecall_brk, d_serial;
+    logic        [1:0] d_uses1, d_uses2, d_has_rd, d_to_alu, d_jal_ok;
+    ser_e        [1:0] d_ser;
+    logic [1:0][31:0]  d_jal_target;
 
-    rv32i_decode #(
-        .M_EXT (M_EXT),
-        .ZICSR (1'b1)
-    ) u_decode (
-        .insn          (r_f_insn),
-        .alu_op        (d_alu_op),
-        .imm_sel       (d_imm_sel),
-        .alu_src_a_pc  (d_src_a_pc),
-        .alu_src_b_imm (d_src_b_imm),
-        .rd_wen        (d_rd_wen),
-        .dmem_req      (d_mem),
-        .dmem_we       (d_we),
-        .dmem_size     (d_size),
-        .branch        (d_branch),
-        .jump          (d_jump),
-        .jalr          (d_jalr),
-        .halt_cause    (d_halt),
-        .csr_stub      (),
-        .m_op          (d_m),
-        .csr_op        (d_csr),
-        .mret          (d_mret)
-    );
+    for (genvar s = 0; s < 2; s++) begin : g_dec
+        logic [31:0] w_insn;
+        logic [6:0]  w_opc;
+        assign w_insn = r_fb_insn[s];
+        assign w_opc  = w_insn[6:0];
 
-    rv32i_imm_gen u_imm_gen (
-        .insn (r_f_insn),
-        .imm  (d_imm)
-    );
+        rv32i_decode #(
+            .M_EXT (M_EXT),
+            .ZICSR (1'b1)
+        ) u_decode (
+            .insn          (w_insn),
+            .alu_op        (d_alu_op[s]),
+            .imm_sel       (),
+            .alu_src_a_pc  (d_src_a_pc[s]),
+            .alu_src_b_imm (d_src_b_imm[s]),
+            .rd_wen        (d_rd_wen[s]),
+            .dmem_req      (d_mem[s]),
+            .dmem_we       (d_we[s]),
+            .dmem_size     (),
+            .branch        (d_branch[s]),
+            .jump          (d_jump[s]),
+            .jalr          (d_jalr[s]),
+            .halt_cause    (d_halt[s]),
+            .csr_stub      (),
+            .m_op          (d_m[s]),
+            .csr_op        (d_csr[s]),
+            .mret          (d_mret[s])
+        );
 
-    logic [6:0] d_opc;
-    logic [2:0] d_f3;
-    logic [4:0] d_rs1, d_rs2, d_rd;
-    logic       d_exc, d_fence, d_fencei, d_ecall_brk, d_serial;
-    logic       d_uses1, d_uses2, d_has_rd, d_to_alu;
-    ser_e       d_ser;
+        rv32i_imm_gen u_imm_gen (
+            .insn (w_insn),
+            .imm  (d_imm[s])
+        );
 
-    assign d_opc  = r_f_insn[6:0];
-    assign d_f3   = r_f_insn[14:12];
-    assign d_rs1  = r_f_insn[19:15];
-    assign d_rs2  = r_f_insn[24:20];
-    assign d_rd   = r_f_insn[11:7];
-    assign d_exc  = (d_halt != EXC_NONE);
-    assign d_fence  = (d_opc == OPC_FENCE) && (d_f3 == 3'b000) && !d_exc;
-    assign d_fencei = (d_opc == OPC_FENCE) && (d_f3 == 3'b001) && !d_exc;
-    assign d_ecall_brk = (d_halt == EXC_ECALL) || (d_halt == EXC_EBREAK);
-    assign d_ser    = d_csr ? SER_CSR : d_mret ? SER_MRET : d_fencei ? SER_FENCEI : SER_NONE;
-    assign d_serial = (d_ser != SER_NONE) || d_ecall_brk;
-    assign d_uses1  = (d_opc == OPC_OP) || (d_opc == OPC_OP_IMM) || (d_opc == OPC_LOAD) ||
-                      (d_opc == OPC_STORE) || (d_opc == OPC_BRANCH) || (d_opc == OPC_JALR) ||
-                      (d_csr && !d_f3[2]);
-    assign d_uses2  = (d_opc == OPC_OP) || (d_opc == OPC_STORE) || (d_opc == OPC_BRANCH);
-    assign d_has_rd = d_rd_wen && (d_rd != 5'd0) && !d_exc;
-    assign d_to_alu = !d_exc && !d_serial && !d_mem && !d_fence;
-
-    assign w_jal_target = r_f_pc + d_imm;
+        assign d_f3[s]  = w_insn[14:12];
+        assign d_rs1[s] = w_insn[19:15];
+        assign d_rs2[s] = w_insn[24:20];
+        assign d_rd[s]  = w_insn[11:7];
+        assign d_exc[s] = (d_halt[s] != EXC_NONE);
+        assign d_fence[s]  = (w_opc == OPC_FENCE) && (d_f3[s] == 3'b000) && !d_exc[s];
+        assign d_fencei[s] = (w_opc == OPC_FENCE) && (d_f3[s] == 3'b001) && !d_exc[s];
+        assign d_ecall_brk[s] = (d_halt[s] == EXC_ECALL) || (d_halt[s] == EXC_EBREAK);
+        assign d_ser[s]    = d_csr[s] ? SER_CSR : d_mret[s] ? SER_MRET :
+                             d_fencei[s] ? SER_FENCEI : SER_NONE;
+        assign d_serial[s] = (d_ser[s] != SER_NONE) || d_ecall_brk[s];
+        assign d_uses1[s]  = (w_opc == OPC_OP) || (w_opc == OPC_OP_IMM) || (w_opc == OPC_LOAD) ||
+                             (w_opc == OPC_STORE) || (w_opc == OPC_BRANCH) ||
+                             (w_opc == OPC_JALR) || (d_csr[s] && !d_f3[s][2]);
+        assign d_uses2[s]  = (w_opc == OPC_OP) || (w_opc == OPC_STORE) || (w_opc == OPC_BRANCH);
+        assign d_has_rd[s] = d_rd_wen[s] && (d_rd[s] != 5'd0) && !d_exc[s];
+        assign d_to_alu[s] = !d_exc[s] && !d_serial[s] && !d_mem[s] && !d_fence[s];
+        assign d_jal_target[s] = r_fb_pc[s] + d_imm[s];
+        assign d_jal_ok[s]     = d_jump[s] && !d_exc[s] && (d_jal_target[s][1:0] == 2'b00);
+    end
 
     // =================================================================
     // Rename, ROB, stations, LSU (declarations)
@@ -323,26 +378,58 @@ module gyrfalcon_core #(
     logic [1:0][PW-1:0]  cdb_tag;
     logic [1:0][31:0]    cdb_data;
 
-    logic [PW-1:0] rn_ps1, rn_ps2, rn_pd_new, rn_pd_old;
-    logic          rn_rdy1, rn_rdy2, rn_free_empty;
+    logic [1:0][PW-1:0] rn_ps1, rn_ps2, rn_pd_new, rn_pd_old;
+    logic [1:0]         rn_rdy1, rn_rdy2;
+    logic [RW:0]        rn_free_cnt;
 
-    logic          rob_full, rob_empty;
-    logic [RW-1:0] rob_alloc_idx, rob_head_idx;
+    logic          rob_empty;
+    logic [RW:0]   rob_free;
+    logic [1:0][RW-1:0] rob_alloc_idx;
+    logic [RW-1:0] rob_head_idx;
 
-    // Head view
+    // Head views: hx_*[0] is the head, hx_*[1] the entry behind it.  The
+    // h_* names are slot 0's, for the single-slot commit, trap and CSR
+    // logic.
+    logic [1:0]          hx_valid, hx_done, hx_mispredict, hx_is_load, hx_is_store, hx_fence;
+    logic [1:0][31:0]    hx_pc, hx_insn, hx_next_pc, hx_mem_addr, hx_mem_rdata, hx_rs1, hx_rs2;
+    logic [1:0][3:0]     hx_exc;
+    logic [1:0][4:0]     hx_rd;
+    logic [1:0][PW-1:0]  hx_pd, hx_pd_old, hx_ps1;
+    ser_e [1:0]          hx_ser;
+    logic [1:0][STW-1:0] hx_stamp, hx_iss;
+
     logic          h_valid, h_done, h_mispredict, h_is_load, h_is_store, h_fence;
     logic [31:0]   h_pc, h_insn, h_next_pc, h_mem_addr, h_mem_rdata, h_rs1, h_rs2;
     logic [3:0]    h_exc;
     logic [4:0]    h_rd;
     logic [PW-1:0] h_pd, h_pd_old, h_ps1;
     ser_e          h_ser;
+    assign h_valid      = hx_valid[0];
+    assign h_done       = hx_done[0];
+    assign h_mispredict = hx_mispredict[0];
+    assign h_is_load    = hx_is_load[0];
+    assign h_is_store   = hx_is_store[0];
+    assign h_fence      = hx_fence[0];
+    assign h_pc         = hx_pc[0];
+    assign h_insn       = hx_insn[0];
+    assign h_next_pc    = hx_next_pc[0];
+    assign h_mem_addr   = hx_mem_addr[0];
+    assign h_mem_rdata  = hx_mem_rdata[0];
+    assign h_rs1        = hx_rs1[0];
+    assign h_rs2        = hx_rs2[0];
+    assign h_exc        = hx_exc[0];
+    assign h_rd         = hx_rd[0];
+    assign h_pd         = hx_pd[0];
+    assign h_pd_old     = hx_pd_old[0];
+    assign h_ps1        = hx_ps1[0];
+    assign h_ser        = hx_ser[0];
 
     // Commit decisions
-    logic        c_retire, c_commit, c_trap;
+    logic        c_retire, c_commit, c_trap, c1_commit;
     logic [31:0] c_trap_cause, c_trap_tval;
 
     // =================================================================
-    // Dispatch
+    // Dispatch (two slots)
     // =================================================================
     typedef struct packed {
         logic [31:0] pc;
@@ -377,48 +464,88 @@ module gyrfalcon_core #(
     logic [SW:0]   sq_tail;
     logic          r_ser_busy;
 
-    logic w_dsp_stall, w_to_alu0, w_to_alu1;
-
-    // M ops go to ALU1's station only (the M unit sits behind it).
-    assign w_to_alu0 = d_to_alu && !d_m && !alu0_full &&
+    // ALU station steering.  Slot 0: ALU0 or ALU1 by free space (M ops to
+    // ALU1 only, the M unit sits behind it).  Slot 1: the same rule on the
+    // free counts left after slot 0's choice, so a pair goes one to each
+    // station, or both to one when the other is full (second insert port).
+    // (Scalars per slot: slot 1 depends on slot 0, and a packed vector
+    // would read to Verilator as a loop through itself.)
+    logic [1:0] w_to_alu0, w_to_alu1;
+    logic w_s0_alu0, w_s0_alu1, w_s1_alu0, w_s1_alu1;
+    logic [AEW:0] w_f0, w_f1;
+    assign w_s0_alu0 = d_to_alu[0] && !d_m[0] && !alu0_full &&
                        (alu1_full || (alu0_free >= alu1_free));
-    assign w_to_alu1 = d_to_alu && !w_to_alu0 && !alu1_full;
+    assign w_s0_alu1 = d_to_alu[0] && !w_s0_alu0 && !alu1_full;
+    assign w_f0 = alu0_free - (AEW+1)'(w_s0_alu0);
+    assign w_f1 = alu1_free - (AEW+1)'(w_s0_alu1);
+    assign w_s1_alu0 = d_to_alu[1] && !d_m[1] && (w_f0 != '0) &&
+                       ((w_f1 == '0) || (w_f0 >= w_f1));
+    assign w_s1_alu1 = d_to_alu[1] && !w_s1_alu0 && (w_f1 != '0);
+    assign w_to_alu0 = {w_s1_alu0, w_s0_alu0};
+    assign w_to_alu1 = {w_s1_alu1, w_s0_alu1};
 
-    assign w_dsp_stall = rob_full ||
-                         (d_has_rd && rn_free_empty) ||
-                         (d_to_alu && !d_m && alu0_full && alu1_full) ||
-                         (d_m && alu1_full) ||
-                         (d_mem && ls_full) ||
-                         (d_mem && d_we && sq_full) ||
-                         (d_serial && !rob_empty) ||
-                         r_ser_busy;
-    assign w_dsp_fire     = r_f_valid && !w_dsp_stall && !w_flush;
-    assign w_jal_redirect = w_dsp_fire && d_jump && !d_exc && (w_jal_target[1:0] == 2'b00);
+    logic w_stall0, w_stall1, w_fire0, w_fire1;
+    assign w_stall0   = (rob_free == '0) ||
+                        (d_has_rd[0] && (rn_free_cnt == '0)) ||
+                        (d_to_alu[0] && !w_s0_alu0 && !w_s0_alu1) ||
+                        (d_mem[0] && ls_full) ||
+                        (d_mem[0] && d_we[0] && sq_full) ||
+                        (d_serial[0] && !rob_empty) ||
+                        r_ser_busy;
+    assign w_stall1   = (rob_free < (RW+1)'(2)) ||
+                        (d_has_rd[1] &&
+                         (rn_free_cnt < (RW+1)'(1) + (RW+1)'(d_has_rd[0]))) ||
+                        (d_to_alu[1] && !w_s1_alu0 && !w_s1_alu1) ||
+                        (d_mem[1] && (d_mem[0] || ls_full)) ||
+                        (d_mem[1] && d_we[1] && sq_full) ||
+                        d_serial[1] || d_serial[0] || d_jump[0];
+    assign w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush;
+    assign w_fire1 = (DISPATCH_W == 2) && w_fire0 && r_fb_v[1] && !w_stall1;
+    assign w_fire  = {w_fire1, w_fire0};
 
-    logic [PW-1:0] w_dsp_ps1, w_dsp_ps2;
-    logic          w_dsp_rdy1, w_dsp_rdy2;
-    assign w_dsp_ps1  = d_uses1 ? rn_ps1 : '0;
-    assign w_dsp_ps2  = d_uses2 ? rn_ps2 : '0;
-    assign w_dsp_rdy1 = !d_uses1 || rn_rdy1;
-    assign w_dsp_rdy2 = !d_uses2 || rn_rdy2;
+    // A JAL redirects from whichever slot it dispatches in (slot 1 never
+    // dispatches behind a jump in slot 0).
+    assign w_jal_redirect = (w_fire0 && d_jal_ok[0]) || (w_fire1 && d_jal_ok[1]);
+    assign w_jal_target   = (w_fire0 && d_jal_ok[0]) ? d_jal_target[0] : d_jal_target[1];
 
-    alu_pay_t w_alu_pay;
-    ls_pay_t  w_ls_pay;
-    assign w_alu_pay = '{pc: r_f_pc, imm: d_imm, alu_op: d_alu_op, src_a_pc: d_src_a_pc,
-                         src_b_imm: d_src_b_imm, branch: d_branch, jump: d_jump,
-                         jalr: d_jalr, funct3: d_f3, m_op: d_m, has_rd: d_has_rd,
-                         pd: rn_pd_new};
-    assign w_ls_pay  = '{imm: d_imm, funct3: d_f3, store: d_we, sq: sq_tail,
-                         has_rd: d_has_rd, pd: rn_pd_new};
+    logic [1:0][PW-1:0] w_dsp_ps1, w_dsp_ps2;
+    logic [1:0]         w_dsp_rdy1, w_dsp_rdy2;
+    alu_pay_t [1:0]     w_alu_pay;
+    ls_pay_t  [1:0]     w_ls_pay;
+    for (genvar s = 0; s < 2; s++) begin : g_dsp
+        assign w_dsp_ps1[s]  = d_uses1[s] ? rn_ps1[s] : '0;
+        assign w_dsp_ps2[s]  = d_uses2[s] ? rn_ps2[s] : '0;
+        assign w_dsp_rdy1[s] = !d_uses1[s] || rn_rdy1[s];
+        assign w_dsp_rdy2[s] = !d_uses2[s] || rn_rdy2[s];
+        assign w_alu_pay[s]  = '{pc: r_fb_pc[s], imm: d_imm[s], alu_op: d_alu_op[s],
+                                 src_a_pc: d_src_a_pc[s], src_b_imm: d_src_b_imm[s],
+                                 branch: d_branch[s], jump: d_jump[s], jalr: d_jalr[s],
+                                 funct3: d_f3[s], m_op: d_m[s], has_rd: d_has_rd[s],
+                                 pd: rn_pd_new[s]};
+        assign w_ls_pay[s]   = '{imm: d_imm[s], funct3: d_f3[s], store: d_we[s], sq: sq_tail,
+                                 has_rd: d_has_rd[s], pd: rn_pd_new[s]};
+    end
+
+    // The LS insert: the pair's one memory operation, from either slot.
+    logic w_ls_slot, w_ls_ins, w_sq_alloc;
+    assign w_ls_slot  = !d_mem[0];
+    assign w_ls_ins   = (w_fire0 && d_mem[0] && !d_exc[0]) ||
+                        (w_fire1 && d_mem[1] && !d_exc[1]);
+    assign w_sq_alloc = w_ls_ins && d_we[w_ls_slot];
 
     `ALWAYS_FF_RST(clk, w_aresetn,
         if (`RST_ASSERTED(w_aresetn)) begin
             r_ser_busy <= 1'b0;
         end else if (adv) begin
             if (w_flush || c_retire) r_ser_busy <= 1'b0;
-            if (w_dsp_fire && d_serial) r_ser_busy <= 1'b1;
+            if (w_fire0 && d_serial[0]) r_ser_busy <= 1'b1;
         end
     )
+
+    logic [1:0]          cm_alloc;
+    logic [1:0][4:0]     cm_rd;
+    assign cm_alloc = {c1_commit && (hx_rd[1] != 5'd0), c_commit && (hx_rd[0] != 5'd0)};
+    assign cm_rd    = hx_rd;
 
     gyrfalcon_rename #(
         .NUM_PREGS   (NUM_PREGS),
@@ -431,20 +558,21 @@ module gyrfalcon_core #(
         .rs1           (d_rs1),
         .rs2           (d_rs2),
         .rd            (d_rd),
+        .has_rd        (d_has_rd),
         .ps1           (rn_ps1),
         .ps2           (rn_ps2),
         .rdy1          (rn_rdy1),
         .rdy2          (rn_rdy2),
         .pd_new        (rn_pd_new),
         .pd_old        (rn_pd_old),
-        .free_empty    (rn_free_empty),
-        .alloc         (w_dsp_fire && d_has_rd),
+        .free_cnt      (rn_free_cnt),
+        .alloc         (w_fire & d_has_rd),
         .cdb_valid     (cdb_v),
         .cdb_tag       (cdb_tag),
-        .commit_alloc  (c_commit && (h_rd != 5'd0)),
-        .commit_rd     (h_rd),
-        .commit_pd     (h_pd),
-        .commit_pd_old (h_pd_old)
+        .commit_alloc  (cm_alloc),
+        .commit_rd     (cm_rd),
+        .commit_pd     (hx_pd),
+        .commit_pd_old (hx_pd_old)
     );
 
     // =================================================================
@@ -461,30 +589,52 @@ module gyrfalcon_core #(
     logic [2:0][31:0]      cmp_rs1;
     logic [2:0][31:0]      cmp_rs2;
 
+    // G19 observation: a free-running cycle count (dispatch stamps) and the
+    // issue sequence (stamped at each station select).
+    logic [STW-1:0]        r_cycle, r_iss_seq;
+    logic [2:0]            iss_v;
+    logic [2:0][RW-1:0]    iss_idx;
+    logic [2:0][STW-1:0]   iss_seq;
+
+    logic [1:0][31:0]      w_alloc_npc;
+    logic [1:0][4:0]       w_alloc_rd;
+    logic [1:0][PW-1:0]    w_alloc_pd;
+    logic [1:0]            w_alloc_done, w_alloc_ld, w_alloc_st;
+    for (genvar s = 0; s < 2; s++) begin : g_alloc
+        assign w_alloc_npc[s]  = (d_jal_ok[s]) ? d_jal_target[s] : r_fb_pc[s] + 32'd4;
+        assign w_alloc_rd[s]   = d_has_rd[s] ? d_rd[s] : 5'd0;
+        assign w_alloc_pd[s]   = d_has_rd[s] ? rn_pd_new[s] : '0;
+        assign w_alloc_done[s] = d_exc[s] || d_fence[s];
+        assign w_alloc_ld[s]   = d_mem[s] && !d_we[s] && !d_exc[s];
+        assign w_alloc_st[s]   = d_mem[s] && d_we[s] && !d_exc[s];
+    end
+
     gyrfalcon_rob #(
         .ROB_ENTRIES (ROB_ENTRIES),
-        .PW          (PW)
+        .PW          (PW),
+        .STW         (STW)
     ) u_rob (
         .clk             (clk),
         .rst_n           (w_aresetn),
         .adv             (adv),
         .flush           (w_flush),
-        .alloc           (w_dsp_fire),
-        .alloc_pc        (r_f_pc),
-        .alloc_insn      (r_f_insn),
-        .alloc_next_pc   (w_jal_redirect ? w_jal_target : r_f_pc + 32'd4),
-        .alloc_done      (d_exc || d_fence),
+        .alloc           (w_fire),
+        .alloc_pc        (r_fb_pc),
+        .alloc_insn      (r_fb_insn),
+        .alloc_next_pc   (w_alloc_npc),
+        .alloc_done      (w_alloc_done),
         .alloc_exc       (d_halt),
-        .alloc_rd        (d_has_rd ? d_rd : 5'd0),
-        .alloc_pd        (d_has_rd ? rn_pd_new : '0),
+        .alloc_rd        (w_alloc_rd),
+        .alloc_pd        (w_alloc_pd),
         .alloc_pd_old    (rn_pd_old),
         .alloc_ps1       (w_dsp_ps1),
-        .alloc_is_load   (d_mem && !d_we && !d_exc),
-        .alloc_is_store  (d_mem && d_we && !d_exc),
+        .alloc_is_load   (w_alloc_ld),
+        .alloc_is_store  (w_alloc_st),
         .alloc_fence     (d_fence),
         .alloc_ser       (d_ser),
+        .alloc_stamp     (r_cycle),
         .alloc_idx       (rob_alloc_idx),
-        .full            (rob_full),
+        .free_cnt        (rob_free),
         .empty           (rob_empty),
         .head_idx        (rob_head_idx),
         .cmp_valid       (cmp_valid),
@@ -497,32 +647,37 @@ module gyrfalcon_core #(
         .cmp_mem_rdata   (cmp_mem_rdata),
         .cmp_rs1         (cmp_rs1),
         .cmp_rs2         (cmp_rs2),
-        .head_valid      (h_valid),
-        .head_done       (h_done),
-        .head_pc         (h_pc),
-        .head_insn       (h_insn),
-        .head_next_pc    (h_next_pc),
-        .head_mispredict (h_mispredict),
-        .head_exc        (h_exc),
-        .head_rd         (h_rd),
-        .head_pd         (h_pd),
-        .head_pd_old     (h_pd_old),
-        .head_ps1        (h_ps1),
-        .head_is_load    (h_is_load),
-        .head_is_store   (h_is_store),
-        .head_fence      (h_fence),
-        .head_ser        (h_ser),
-        .head_mem_addr   (h_mem_addr),
-        .head_mem_rdata  (h_mem_rdata),
-        .head_rs1        (h_rs1),
-        .head_rs2        (h_rs2),
-        .retire          (c_retire)
+        .iss_valid       (iss_v),
+        .iss_idx         (iss_idx),
+        .iss_seq         (iss_seq),
+        .head_valid      (hx_valid),
+        .head_done       (hx_done),
+        .head_pc         (hx_pc),
+        .head_insn       (hx_insn),
+        .head_next_pc    (hx_next_pc),
+        .head_mispredict (hx_mispredict),
+        .head_exc        (hx_exc),
+        .head_rd         (hx_rd),
+        .head_pd         (hx_pd),
+        .head_pd_old     (hx_pd_old),
+        .head_ps1        (hx_ps1),
+        .head_is_load    (hx_is_load),
+        .head_is_store   (hx_is_store),
+        .head_fence      (hx_fence),
+        .head_ser        (hx_ser),
+        .head_mem_addr   (hx_mem_addr),
+        .head_mem_rdata  (hx_mem_rdata),
+        .head_rs1        (hx_rs1),
+        .head_rs2        (hx_rs2),
+        .head_stamp      (hx_stamp),
+        .head_iss        (hx_iss),
+        .retire_cnt      ({1'b0, c_retire} + {1'b0, c1_commit})
     );
 
     // ---- PRF read ports -------------------------------------------------
     // 0/1 ALU0 src1/src2, 2/3 ALU1, 4/5 LS, 6 the head's rd (RVFI), 7 the
-    // head CSR op's rs1.
-    localparam int NR = 8;
+    // head CSR op's rs1, 8 the commit slot 1's rd (RVFI).
+    localparam int NR = 9;
     logic [NR-1:0][PW-1:0] prf_raddr;
     logic [NR-1:0][31:0]   prf_rdata;
 
@@ -581,7 +736,7 @@ module gyrfalcon_core #(
             .rst_n         (w_aresetn),
             .adv           (adv),
             .flush         (w_flush),
-            .ins_valid     (w_dsp_fire && ((u == 0) ? w_to_alu0 : w_to_alu1)),
+            .ins_valid     (w_fire & ((u == 0) ? w_to_alu0 : w_to_alu1)),
             .ins_ps1       (w_dsp_ps1),
             .ins_ps2       (w_dsp_ps2),
             .ins_rdy1      (w_dsp_rdy1),
@@ -838,13 +993,13 @@ module gyrfalcon_core #(
         .rst_n         (w_aresetn),
         .adv           (adv),
         .flush         (w_flush),
-        .ins_valid     (w_dsp_fire && d_mem && !d_exc),
-        .ins_ps1       (w_dsp_ps1),
-        .ins_ps2       (w_dsp_ps2),
-        .ins_rdy1      (w_dsp_rdy1),
-        .ins_rdy2      (w_dsp_rdy2),
-        .ins_rob       (rob_alloc_idx),
-        .ins_pay       (w_ls_pay),
+        .ins_valid     ({1'b0, w_ls_ins}),
+        .ins_ps1       ({PW'(0), w_dsp_ps1[w_ls_slot]}),
+        .ins_ps2       ({PW'(0), w_dsp_ps2[w_ls_slot]}),
+        .ins_rdy1      ({1'b0, w_dsp_rdy1[w_ls_slot]}),
+        .ins_rdy2      ({1'b0, w_dsp_rdy2[w_ls_slot]}),
+        .ins_rob       ({RW'(0), rob_alloc_idx[w_ls_slot]}),
+        .ins_pay       ({LS_PAY_W'(0), w_ls_pay[w_ls_slot]}),
         .full          (ls_full),
         .free_count    (),
         .cdb_valid     (cdb_v),
@@ -871,6 +1026,22 @@ module gyrfalcon_core #(
     assign prf_raddr[4] = ls_sel_ps1;
     assign prf_raddr[5] = ls_sel_ps2;
 
+    // ---- G19 stamps -------------------------------------------------------
+    assign iss_v      = {ls_sel_v, as_sel_v[1], as_sel_v[0]};
+    assign iss_idx    = {ls_sel_rob, as_sel_rob[1], as_sel_rob[0]};
+    assign iss_seq[0] = r_iss_seq;
+    assign iss_seq[1] = r_iss_seq + STW'(iss_v[0]);
+    assign iss_seq[2] = r_iss_seq + STW'(iss_v[0]) + STW'(iss_v[1]);
+    `ALWAYS_FF_RST(clk, w_aresetn,
+        if (`RST_ASSERTED(w_aresetn)) begin
+            r_cycle   <= '0;
+            r_iss_seq <= '0;
+        end else begin
+            r_cycle <= r_cycle + 1'b1;
+            if (adv) r_iss_seq <= r_iss_seq + STW'(iss_v[0]) + STW'(iss_v[1]) + STW'(iss_v[2]);
+        end
+    )
+
     logic          ca_valid;
     logic [RW-1:0] ca_rob;
     logic [3:0]    ca_exc;
@@ -890,12 +1061,12 @@ module gyrfalcon_core #(
         .rst_n            (w_aresetn),
         .adv              (adv),
         .flush            (w_flush),
-        .sq_alloc         (w_dsp_fire && d_mem && d_we && !d_exc),
+        .sq_alloc         (w_sq_alloc),
         .sq_tail          (sq_tail),
         .sq_full          (sq_full),
         .sq_empty         (sq_empty),
         .sq_drained       (sq_drained),
-        .sq_commit        (c_commit && h_is_store),
+        .sq_commit        ({1'b0, c_commit && h_is_store} + {1'b0, c1_commit && hx_is_store[1]}),
         .ls_ent_valid     (ls_ent_valid),
         .ls_ent_store     (ls_ent_store),
         .ls_ent_sq        (ls_ent_sq),
@@ -949,6 +1120,7 @@ module gyrfalcon_core #(
 
     assign prf_raddr[6] = h_pd;
     assign prf_raddr[7] = h_ps1;
+    assign prf_raddr[8] = hx_pd[1];
 
     assign hc_is_csr = h_valid && (h_ser == SER_CSR);
     assign hc_addr   = h_insn[31:20];
@@ -986,6 +1158,13 @@ module gyrfalcon_core #(
     assign c_trap   = c_irq || c_exc;
     assign c_commit = c_ser_go || c_fence_go || c_normal;
     assign c_retire = c_trap || c_commit;
+
+    // Slot 1: behind a normal slot-0 commit that does not flush, a plain
+    // done instruction (owner decision 2026-11-29: traps, serializing
+    // instructions, fences and mispredicts stay slot-0 only).
+    assign c1_commit = (COMMIT_W == 2) && c_normal && !h_mispredict &&
+                       hx_valid[1] && hx_done[1] && (hx_exc[1] == EXC_NONE) &&
+                       !hx_fence[1] && (hx_ser[1] == SER_NONE) && !hx_mispredict[1];
     assign c_mret   = c_ser_go && (h_ser == SER_MRET);
     assign c_fencei = c_ser_go && (h_ser == SER_FENCEI);
     assign c_csr_wb = c_ser_go && (h_ser == SER_CSR) && (h_rd != 5'd0);
@@ -1140,51 +1319,61 @@ module gyrfalcon_core #(
     end
 
     // =================================================================
-    // RVFI (commit)
+    // RVFI (commit), NRET = COMMIT_W, slot 0 older
     // =================================================================
     logic [63:0] r_order;
     `ALWAYS_FF_RST(clk, w_aresetn,
         if (`RST_ASSERTED(w_aresetn)) r_order <= '0;
-        else if (rvfi_valid)          r_order <= r_order + 64'd1;
+        else if (adv)                 r_order <= r_order + 64'(c_retire) + 64'(c1_commit);
     )
 
-    logic [1:0]  rv_off;
-    logic [3:0]  rv_size_mask;
-    logic [31:0] rv_data_mask;
-    logic        rv_mem;
-    assign rv_off = h_mem_addr[1:0];
-    always_comb begin
-        unique case (h_insn[13:12])
-            2'b00:   begin rv_size_mask = 4'b0001; rv_data_mask = 32'h0000_00FF; end
-            2'b01:   begin rv_size_mask = 4'b0011; rv_data_mask = 32'h0000_FFFF; end
-            default: begin rv_size_mask = 4'b1111; rv_data_mask = 32'hFFFF_FFFF; end
-        endcase
-    end
-    assign rv_mem = c_commit && (h_is_load || h_is_store);
+    logic [1:0]       rx_valid, rx_commit, rx_mem;
+    logic [1:0][31:0] rx_rd_val, rx_rs1, rx_pc_wdata;
+    assign rx_valid    = {c1_commit, c_retire};
+    assign rx_commit   = {c1_commit, c_commit};
+    assign rx_rd_val   = {prf_rdata[8], (h_ser == SER_CSR) ? hc_rdata : prf_rdata[6]};
+    assign rx_rs1      = {hx_rs1[1], (h_ser == SER_CSR) ? prf_rdata[7] : h_rs1};
+    assign rx_pc_wdata = {hx_next_pc[1], w_flush ? w_redirect_pc : h_next_pc};
+    assign rx_mem      = rx_commit & (hx_is_load | hx_is_store);
 
-    assign rvfi_valid      = w_aresetn && adv && c_retire;
-    assign rvfi_order      = r_order;
-    assign rvfi_pc_rdata   = h_pc;
-    assign rvfi_pc_wdata   = w_flush ? w_redirect_pc : h_next_pc;
-    assign rvfi_insn       = h_insn;
-    assign rvfi_trap       = c_trap;
-    assign rvfi_trap_cause = c_trap ? c_trap_cause : 32'd0;
-    assign rvfi_rs1_addr   = h_insn[19:15];
-    assign rvfi_rs2_addr   = h_insn[24:20];
-    assign rvfi_rs1_rdata  = (h_ser == SER_CSR) ? prf_rdata[7] : h_rs1;
-    assign rvfi_rs2_rdata  = h_rs2;
-    assign rvfi_rd_addr    = (c_commit && (h_rd != 5'd0)) ? h_rd : 5'd0;
-    assign rvfi_rd_wdata   = (c_commit && (h_rd != 5'd0))
-                             ? ((h_ser == SER_CSR) ? hc_rdata : prf_rdata[6]) : 32'd0;
-    assign rvfi_mem_addr   = rv_mem ? {h_mem_addr[31:2], 2'b00} : 32'd0;
-    assign rvfi_mem_rmask  = (rv_mem && h_is_load)  ? (rv_size_mask << rv_off) : 4'd0;
-    assign rvfi_mem_wmask  = (rv_mem && h_is_store) ? (rv_size_mask << rv_off) : 4'd0;
-    assign rvfi_mem_rdata  = (rv_mem && h_is_load)  ? h_mem_rdata : 32'd0;
-    assign rvfi_mem_wdata  = (rv_mem && h_is_store)
-                             ? ((h_rs2 & rv_data_mask) << {rv_off, 3'b000}) : 32'd0;
-    assign rvfi_bp_pred_taken  = 1'b0;
-    assign rvfi_bp_pred_target = 32'd0;
-    assign rvfi_bp_mispredict  = c_normal && h_mispredict;
-    assign rvfi_rob_idx        = rob_head_idx;
+    for (genvar k = 0; k < COMMIT_W; k++) begin : g_rvfi
+        logic [1:0]  w_off;
+        logic [3:0]  w_size_mask;
+        logic [31:0] w_data_mask;
+        assign w_off = hx_mem_addr[k][1:0];
+        always_comb begin
+            unique case (hx_insn[k][13:12])
+                2'b00:   begin w_size_mask = 4'b0001; w_data_mask = 32'h0000_00FF; end
+                2'b01:   begin w_size_mask = 4'b0011; w_data_mask = 32'h0000_FFFF; end
+                default: begin w_size_mask = 4'b1111; w_data_mask = 32'hFFFF_FFFF; end
+            endcase
+        end
+
+        assign rvfi_valid[k]      = w_aresetn && adv && rx_valid[k];
+        assign rvfi_order[k]      = r_order + 64'(k);
+        assign rvfi_pc_rdata[k]   = hx_pc[k];
+        assign rvfi_pc_wdata[k]   = rx_pc_wdata[k];
+        assign rvfi_insn[k]       = hx_insn[k];
+        assign rvfi_trap[k]       = (k == 0) && c_trap;
+        assign rvfi_trap_cause[k] = ((k == 0) && c_trap) ? c_trap_cause : 32'd0;
+        assign rvfi_rs1_addr[k]   = hx_insn[k][19:15];
+        assign rvfi_rs2_addr[k]   = hx_insn[k][24:20];
+        assign rvfi_rs1_rdata[k]  = rx_rs1[k];
+        assign rvfi_rs2_rdata[k]  = hx_rs2[k];
+        assign rvfi_rd_addr[k]    = (rx_commit[k] && (hx_rd[k] != 5'd0)) ? hx_rd[k] : 5'd0;
+        assign rvfi_rd_wdata[k]   = (rx_commit[k] && (hx_rd[k] != 5'd0)) ? rx_rd_val[k] : 32'd0;
+        assign rvfi_mem_addr[k]   = rx_mem[k] ? {hx_mem_addr[k][31:2], 2'b00} : 32'd0;
+        assign rvfi_mem_rmask[k]  = (rx_mem[k] && hx_is_load[k])  ? (w_size_mask << w_off) : 4'd0;
+        assign rvfi_mem_wmask[k]  = (rx_mem[k] && hx_is_store[k]) ? (w_size_mask << w_off) : 4'd0;
+        assign rvfi_mem_rdata[k]  = (rx_mem[k] && hx_is_load[k])  ? hx_mem_rdata[k] : 32'd0;
+        assign rvfi_mem_wdata[k]  = (rx_mem[k] && hx_is_store[k])
+                                    ? ((hx_rs2[k] & w_data_mask) << {w_off, 3'b000}) : 32'd0;
+        assign rvfi_bp_pred_taken[k]  = 1'b0;
+        assign rvfi_bp_pred_target[k] = 32'd0;
+        assign rvfi_bp_mispredict[k]  = (k == 0) && c_normal && h_mispredict;
+        assign rvfi_rob_idx[k]        = rob_head_idx + RW'(k);
+        assign rvfi_iss_seq[k]        = hx_iss[k];
+        assign rvfi_dsp_lat[k]        = r_cycle - hx_stamp[k];
+    end
 
 endmodule : gyrfalcon_core

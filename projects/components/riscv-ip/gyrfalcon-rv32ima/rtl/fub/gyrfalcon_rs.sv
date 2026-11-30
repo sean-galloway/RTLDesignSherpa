@@ -36,6 +36,10 @@
 //     address rule); sel_en blocks the whole station for a cycle (ALU1 when
 //     CDB1 is reserved for a load).
 //   - Flush clears every entry.
+//   - Two insert ports (stage 3, G10, owner 2026-11-29): port 0 takes the
+//     lowest free entry, port 1 the next free one (the lowest, when port 0
+//     is idle).  Dispatch never inserts more than free_count entries.  The
+//     LS station ties port 1 off (one memory operation per dispatch pair).
 
 `timescale 1ns / 1ps
 
@@ -54,13 +58,13 @@ module gyrfalcon_rs #(
     input  logic                  adv,
     input  logic                  flush,
     // Insert
-    input  logic                  ins_valid,
-    input  logic [PW-1:0]         ins_ps1,
-    input  logic [PW-1:0]         ins_ps2,
-    input  logic                  ins_rdy1,
-    input  logic                  ins_rdy2,
-    input  logic [RW-1:0]         ins_rob,
-    input  logic [PAY_W-1:0]      ins_pay,
+    input  logic [1:0]                 ins_valid,
+    input  logic [1:0][PW-1:0]         ins_ps1,
+    input  logic [1:0][PW-1:0]         ins_ps2,
+    input  logic [1:0]                 ins_rdy1,
+    input  logic [1:0]                 ins_rdy2,
+    input  logic [1:0][RW-1:0]         ins_rob,
+    input  logic [1:0][PAY_W-1:0]      ins_pay,
     output logic                  full,
     output logic [EW:0]           free_count,
     // Wakeup
@@ -137,20 +141,29 @@ module gyrfalcon_rs #(
     assign sel_rob  = r_rob[sel_idx];
     assign sel_pay  = r_pay[sel_idx];
 
-    // ---- Free slot for insert --------------------------------------------
-    logic [EW-1:0] w_ins_idx;
+    // ---- Free entries for insert ------------------------------------------
+    // w_ins_idx[0]: the lowest free entry; w_ins_idx[1]: port 1's entry, the
+    // second-lowest free when port 0 inserts, else the lowest.
+    logic [1:0][EW-1:0] w_ins_idx;
+    logic [EW-1:0]      w_free0, w_free1;
     always_comb begin
-        w_ins_idx  = '0;
-        full       = 1'b1;
+        logic f0;
+        w_free0    = '0;
+        w_free1    = '0;
+        f0         = 1'b0;
         free_count = '0;
-        for (int e = ENTRIES-1; e >= 0; e--) begin
+        for (int e = 0; e < ENTRIES; e++) begin
             if (!r_valid[e]) begin
-                w_ins_idx = EW'(e);
-                full      = 1'b0;
+                if (!f0) w_free0 = EW'(e);
+                else if (free_count == (EW+1)'(1)) w_free1 = EW'(e);
+                f0         = 1'b1;
                 free_count = free_count + 1'b1;
             end
         end
+        full = !f0;
     end
+    assign w_ins_idx[0] = w_free0;
+    assign w_ins_idx[1] = ins_valid[0] ? w_free1 : w_free0;
 
     // ---- State -------------------------------------------------------------
     `ALWAYS_FF_RST(clk, rst_n,
@@ -177,22 +190,26 @@ module gyrfalcon_rs #(
                     r_valid[dealloc_idx]  <= 1'b0;
                     r_issued[dealloc_idx] <= 1'b0;
                 end
-                if (ins_valid) begin
-                    r_valid[w_ins_idx]  <= 1'b1;
-                    r_issued[w_ins_idx] <= 1'b0;
-                    r_rdy1[w_ins_idx]   <= ins_rdy1;
-                    r_rdy2[w_ins_idx]   <= ins_rdy2;
+                for (int k = 0; k < 2; k++) begin
+                    if (ins_valid[k]) begin
+                        r_valid[w_ins_idx[k]]  <= 1'b1;
+                        r_issued[w_ins_idx[k]] <= 1'b0;
+                        r_rdy1[w_ins_idx[k]]   <= ins_rdy1[k];
+                        r_rdy2[w_ins_idx[k]]   <= ins_rdy2[k];
+                    end
                 end
             end
         end
     )
 
     always_ff @(posedge clk) begin
-        if (adv && !flush && ins_valid) begin
-            r_ps1[w_ins_idx] <= ins_ps1;
-            r_ps2[w_ins_idx] <= ins_ps2;
-            r_rob[w_ins_idx] <= ins_rob;
-            r_pay[w_ins_idx] <= ins_pay;
+        for (int k = 0; k < 2; k++) begin
+            if (adv && !flush && ins_valid[k]) begin
+                r_ps1[w_ins_idx[k]] <= ins_ps1[k];
+                r_ps2[w_ins_idx[k]] <= ins_ps2[k];
+                r_rob[w_ins_idx[k]] <= ins_rob[k];
+                r_pay[w_ins_idx[k]] <= ins_pay[k];
+            end
         end
     end
 

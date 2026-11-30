@@ -27,7 +27,7 @@
 
 `gyrfalcon_core` keeps peregrine's cacheless contract, so `gyrfalcon_tb_top` is `peregrine_tb_top`'s memory:
 
-- **Instruction port.** `imem_addr` is the PC register; `imem_rdata` is the word at that address **in the same cycle** (a combinational read). One word per cycle.
+- **Instruction port.** `imem_addr` is the PC register; `imem_rdata` is the 8-byte-aligned pair holding that address, 64 bits, **in the same cycle** (a combinational read): `[31:0]` the word at offset 0, `[63:32]` at offset 4 (stage 3, G12). From offset 4 the core takes one instruction.
 - **Data port.** One request per cycle at most: `dmem_req` with a word address `dmem_addr`; a write when `dmem_wstrb` is nonzero, with lane-aligned `dmem_wdata`. A read's data is on `dmem_rdata` **in the next cycle** (a registered read). The memory must apply a write before it samples a read in the same cycle (the core never issues both in one cycle).
 - **`mem_wait`.** While high, every register in the core holds, and `dmem_req` is low. A read issued in the cycle before `mem_wait` rises has its data held on `dmem_rdata` until the core advances (the TB memory holds its read register when no request is taken).
 

@@ -27,7 +27,7 @@
 
 **Document Number:** GYRFALCON-MAS-001
 **Version:** 0.1
-**Status:** Draft (plan reviewed 2026-11-29; stages 1-2 of 6 built)
+**Status:** Draft (plan reviewed 2026-11-29; stages 1-3 of 6 built)
 **Classification:** Open Source - MIT License
 
 ---
@@ -36,12 +36,12 @@
 
 This Micro-Architecture Specification (MAS) describes how gyrfalcon is built: each block, its ports and parameters, the cycle-level behavior of every structure, and the reasoning behind the choices the PRD left to implementation.
 
-Like the HAS, it is written as the plan before stages 2-6 are coded (owner, 2026-11-29). Every section is marked **Built (stage 1)** (the RTL at commit cef3e8593; port and parameter tables are generated from it) or **Planned (stage N)** (design intent for review). The planned chapters (4.7-4.11) say what each later stage changes in the stage-1 blocks, so the review can catch a plan that does not fit what is already built.
+Like the HAS, it was written as the plan before stages 2-6 were coded (owner, 2026-11-29), and each stage rewrites its part as built. Every section is marked **Built (stage N)** (the RTL as committed; port and parameter tables are generated from it) or **Planned (stage N)** (design intent for review). Chapters 4.7 and 4.8 describe stages 2 and 3 as built; the planned chapters (4.9-4.11) say what each later stage changes in the built blocks, so the review can catch a plan that does not fit what is already built.
 
 **Companion Documents:**
 - GYRFALCON-RV32IMA Hardware Architecture Specification (HAS)
 - common-rv32i MAS: the shared blocks, specified once
-- `gyrfalcon_signal_contracts.xlsx`: interface contracts and the computed decision tables for the stage-1 RTL
+- `gyrfalcon_signal_contracts.xlsx`: interface contracts and the computed decision tables for the built RTL
 
 ---
 

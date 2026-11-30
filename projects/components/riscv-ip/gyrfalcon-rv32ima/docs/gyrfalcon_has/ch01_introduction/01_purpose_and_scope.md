@@ -42,4 +42,4 @@ Out of scope (PRD §2, non-goals): a performance target (gyrfalcon is a teaching
 
 ## How to read the status marks
 
-This HAS is the plan the owner reviews before stages 2-6 are coded. Each section that describes hardware says which stage builds it. **Built (stage 1)** text describes the RTL at commit cef3e8593 and is checked against it; **Planned (stage N)** text is the design intent the PRD rules and the MAS details, and will be revised as each stage lands.
+This HAS was written as the plan the owner reviewed before stages 2-6 were coded, and each stage revises its part as built. Each section that describes hardware says which stage builds it. **Built (stage N)** text describes the RTL as committed and is checked against it; **Planned (stage N)** text is the design intent the PRD rules and the MAS details, and will be revised as each stage lands.

@@ -32,8 +32,8 @@
 | Parameter | Kind | Type | Default | Description |
 |----------------|----------|------------|--------------|------------------------------|
 | `RESET_ADDR` | parameter | `logic [31:0]` | `32'h0000_0000` | First fetch address |
-| `DISPATCH_W` | parameter | `int` | `1` | Instructions renamed and dispatched per cycle: 1 (stage 1); 2 arrives with stage 3 (G10) |
-| `COMMIT_W` | parameter | `int` | `1` | Instructions committed per cycle: 1 (stage 1); 2 with stage 3 (G10) |
+| `DISPATCH_W` | parameter | `int` | `2` | Instructions renamed and dispatched per cycle: 2 (stage 3, G10); 1 builds the scalar A/B |
+| `COMMIT_W` | parameter | `int` | `2` | Instructions committed per cycle, and RVFI NRET: 2 (stage 3, G10); 1 the scalar A/B |
 | `NUM_PREGS` | parameter | `int` | `64` | Physical registers; must equal 32 + ROB_ENTRIES (sizing invariant) |
 | `ROB_ENTRIES` | parameter | `int` | `32` | ROB depth, a power of two (G4: 32) |
 | `RS_ALU_ENTRIES` | parameter | `int` | `4` | Entries per ALU station (G11: 4) |
@@ -49,7 +49,7 @@
 
 <!-- /GEN -->
 
-Stage 2 accepts only `DISPATCH_W = COMMIT_W = 1`, `RECOVERY_MODE = FLUSH_RESTART`, `BP_EN = CACHE_EN = 0` (`M_EXT` and `MUL_DSP` either value); any other value fails elaboration with an `$error` naming the stage that brings it.
+Stage 3 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE = FLUSH_RESTART` and `BP_EN = CACHE_EN = 0` (`M_EXT` and `MUL_DSP` either value); any other value fails elaboration with an `$error` naming the stage that brings it.
 
 ## Ports
 
@@ -66,7 +66,7 @@ Stage 2 accepts only `DISPATCH_W = COMMIT_W = 1`, `RECOVERY_MODE = FLUSH_RESTART
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
 | `imem_addr` | output | `[31:0]` | Fetch address (the PC register) |
-| `imem_rdata` | input | `[31:0]` | Instruction word at imem_addr, same cycle (combinational read) |
+| `imem_rdata` | input | `[63:0]` | the 8-byte-aligned pair holding imem_addr |
 
 : gyrfalcon_core ports: Instruction fetch
 
@@ -90,33 +90,35 @@ Stage 2 accepts only `DISPATCH_W = COMMIT_W = 1`, `RECOVERY_MODE = FLUSH_RESTART
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
-| `rvfi_valid` | output | `1` | One instruction leaves the ROB head this cycle (commit or trap), not under mem_wait |
-| `rvfi_order` | output | `[63:0]` | Retire index, counting trap beats |
-| `rvfi_pc_rdata` | output | `[31:0]` | PC of the retiring instruction |
-| `rvfi_pc_wdata` | output | `[31:0]` | Its next PC: the redirect target on a flush (trap vector, mepc, fall-through of fence.i, resolved branch) |
-| `rvfi_insn` | output | `[31:0]` | Instruction word |
-| `rvfi_trap` | output | `1` | The instruction trapped (exception, or interrupted at the head) |
-| `rvfi_rs1_addr` | output | `[4:0]` | rs1 field |
-| `rvfi_rs2_addr` | output | `[4:0]` | rs2 field |
-| `rvfi_rs1_rdata` | output | `[31:0]` | rs1 value the instruction read (0 for an unused source) |
-| `rvfi_rs2_rdata` | output | `[31:0]` | rs2 value the instruction read (0 for an unused source) |
-| `rvfi_rd_addr` | output | `[4:0]` | rd written (0 when none, or on a trap) |
-| `rvfi_rd_wdata` | output | `[31:0]` | Value written to rd (read from the PRF at commit) |
-| `rvfi_mem_addr` | output | `[31:0]` | Word address of a committed load or store |
-| `rvfi_mem_rmask` | output | `[3:0]` | Load byte mask |
-| `rvfi_mem_wmask` | output | `[3:0]` | Store byte mask |
-| `rvfi_mem_rdata` | output | `[31:0]` | The word a load read (from memory or forwarded from the store buffer) |
-| `rvfi_mem_wdata` | output | `[31:0]` | Store data, lane-aligned |
+| `rvfi_valid` | output | `[COMMIT_W-1:0]` | Per slot (NRET = COMMIT_W, slot 0 the older): an instruction leaves the ROB this cycle (commit or trap), not under mem_wait; slot 1 only with slot 0 |
+| `rvfi_order` | output | `[COMMIT_W-1:0][63:0]` | Retire index, counting trap beats (slot 1 is slot 0's + 1) |
+| `rvfi_pc_rdata` | output | `[COMMIT_W-1:0][31:0]` | PC of the retiring instruction |
+| `rvfi_pc_wdata` | output | `[COMMIT_W-1:0][31:0]` | Its next PC: the redirect target on a flush (trap vector, mepc, fall-through of fence.i, resolved branch) |
+| `rvfi_insn` | output | `[COMMIT_W-1:0][31:0]` | Instruction word |
+| `rvfi_trap` | output | `[COMMIT_W-1:0]` | The instruction trapped (exception, or interrupted at the head) |
+| `rvfi_rs1_addr` | output | `[COMMIT_W-1:0][4:0]` | rs1 field |
+| `rvfi_rs2_addr` | output | `[COMMIT_W-1:0][4:0]` | rs2 field |
+| `rvfi_rs1_rdata` | output | `[COMMIT_W-1:0][31:0]` | rs1 value the instruction read (0 for an unused source) |
+| `rvfi_rs2_rdata` | output | `[COMMIT_W-1:0][31:0]` | rs2 value the instruction read (0 for an unused source) |
+| `rvfi_rd_addr` | output | `[COMMIT_W-1:0][4:0]` | rd written (0 when none, or on a trap) |
+| `rvfi_rd_wdata` | output | `[COMMIT_W-1:0][31:0]` | Value written to rd (read from the PRF at commit) |
+| `rvfi_mem_addr` | output | `[COMMIT_W-1:0][31:0]` | Word address of a committed load or store |
+| `rvfi_mem_rmask` | output | `[COMMIT_W-1:0][3:0]` | Load byte mask |
+| `rvfi_mem_wmask` | output | `[COMMIT_W-1:0][3:0]` | Store byte mask |
+| `rvfi_mem_rdata` | output | `[COMMIT_W-1:0][31:0]` | The word a load read (from memory or forwarded from the store buffer) |
+| `rvfi_mem_wdata` | output | `[COMMIT_W-1:0][31:0]` | Store data, lane-aligned |
 
 : gyrfalcon_core ports: RVFI retire
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
-| `rvfi_trap_cause` | output | `[31:0]` | mcause of the trap taken with this beat (valid with rvfi_trap) |
-| `rvfi_bp_pred_taken` | output | `1` | The fetch guess (always 0: predict not taken until stage 4) |
-| `rvfi_bp_pred_target` | output | `[31:0]` | The guessed target (0 until stage 4) |
-| `rvfi_bp_mispredict` | output | `1` | This committed branch / JALR redirected fetch (FLUSH_RESTART recovery) |
-| `rvfi_rob_idx` | output | `[$clog2(ROB_ENTRIES)-1:0]` | ROB index of the retiring instruction (G19) |
+| `rvfi_trap_cause` | output | `[COMMIT_W-1:0][31:0]` | mcause of the trap taken with this beat (valid with rvfi_trap) |
+| `rvfi_bp_pred_taken` | output | `[COMMIT_W-1:0]` | The fetch guess (always 0: predict not taken until stage 4) |
+| `rvfi_bp_pred_target` | output | `[COMMIT_W-1:0][31:0]` | The guessed target (0 until stage 4) |
+| `rvfi_bp_mispredict` | output | `[COMMIT_W-1:0]` | This committed branch / JALR redirected fetch (FLUSH_RESTART recovery) |
+| `rvfi_rob_idx` | output | `[COMMIT_W-1:0][$clog2(ROB_ENTRIES)-1:0]` | ROB index of the retiring instruction (G19) |
+| `rvfi_iss_seq` | output | `[COMMIT_W-1:0][15:0]` | Its issue sequence number: the order the stations selected in, ALU0 / ALU1 / LS within a cycle; a replayed load keeps its last (G19) |
+| `rvfi_dsp_lat` | output | `[COMMIT_W-1:0][15:0]` | Its dispatch-to-commit latency in cycles, mod 2^16 (G19) |
 
 : gyrfalcon_core ports: Trap, predictor and out-of-order observation
 
@@ -126,7 +128,6 @@ Stage 2 accepts only `DISPATCH_W = COMMIT_W = 1`, `RECOVERY_MODE = FLUSH_RESTART
 
 | Stage | Change |
 |-------|--------|
-| 3 | RVFI becomes `NRET = COMMIT_W = 2` wide (each `rvfi_*` gains a slot dimension); per-slot issue order and dispatch-to-commit latency are added (G19). The fetch port returns an 8-byte pair |
 | 5 | peregrine_core's cached-build handshake and bus-error ports (`dmem_req_pre`, `fencei_req`, `imem_fault`, `dmem_fault`, `irq_buserr`, `buserr_info`, `buserr_clear`) and the pre-hold fetch address, for `gyrfalcon_top` |
 | 6 | RVFI carries the `aq` / `rl` bits of A instructions (G21) |
 

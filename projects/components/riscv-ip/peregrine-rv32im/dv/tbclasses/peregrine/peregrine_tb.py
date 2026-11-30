@@ -109,8 +109,7 @@ class PeregrineTB:
             await ReadOnly()
             if irq_driver is not None:
                 pins = irq_driver(dut, cycle, self.trace)
-            if int(dut.rvfi_valid.value):
-                self.trace.append(self._sample_beat(cycle))
+            self.trace.extend(self._sample_beats(cycle))
             if int(dut.dmem_req.value):
                 self.mem_requests += 1
             if stop_at is None and self._tohost_store(tohost):
@@ -139,6 +138,11 @@ class PeregrineTB:
             return False
         self.tohost_writes.append(value)
         return True
+
+    def _sample_beats(self, cycle: int) -> list:
+        """This cycle's retirements, oldest first (one RVFI slot here; a
+        core with NRET > 1 overrides this)."""
+        return [self._sample_beat(cycle)] if int(self.dut.rvfi_valid.value) else []
 
     def _sample_beat(self, cycle: int) -> dict:
         d = self.dut

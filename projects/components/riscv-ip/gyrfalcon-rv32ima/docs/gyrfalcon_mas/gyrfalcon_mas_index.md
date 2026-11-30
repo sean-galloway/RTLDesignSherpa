@@ -25,7 +25,7 @@
 
 **Version:** 0.1
 **Date:** 2026-11-29
-**Purpose:** Block-level implementation of gyrfalcon-rv32ima: stage 1 as built, stages 2-6 as planned
+**Purpose:** Block-level implementation of gyrfalcon-rv32ima: stages 1-3 as built, stages 4-6 as planned
 
 ---
 
@@ -64,8 +64,8 @@
 - [Loads, Stores and the Store Buffer](ch04_behavior/04_memory.md)
 - [Commit, Traps, Interrupts and Serialization](ch04_behavior/05_commit.md)
 - [Recovery](ch04_behavior/06_recovery.md)
-- [Plan: the M Unit (Stage 2)](ch04_behavior/07_plan_m_unit.md)
-- [Plan: Dual Issue and Dual Commit (Stage 3)](ch04_behavior/08_plan_dual_issue.md)
+- [The M Unit (Stage 2)](ch04_behavior/07_plan_m_unit.md)
+- [Dual Issue and Dual Commit (Stage 3)](ch04_behavior/08_plan_dual_issue.md)
 - [Plan: the Predictor and CKPT_RESTORE (Stage 4)](ch04_behavior/09_plan_predictor_ckpt.md)
 - [Plan: Caches, Fabric and CLINT (Stage 5)](ch04_behavior/10_plan_caches.md)
 - [Plan: gyrfalcon-A (Stage 6)](ch04_behavior/11_plan_a_ext.md)

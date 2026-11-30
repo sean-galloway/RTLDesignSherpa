@@ -27,7 +27,7 @@ What follows is what an observer outside the core can rely on, and what it canno
 
 ## What is guaranteed
 
-- **Program order at retire.** Instructions retire in program order, one per cycle in stage 1 (two in stage 3), and RVFI reports them in that order. Every retire is checked against spike in the TB.
+- **Program order at retire.** Instructions retire in program order, up to two a cycle (stage 3; one in the scalar build), and RVFI reports them in that order. Every retire is checked against spike in the TB.
 - **Precise traps.** At a trap, all older instructions have committed and no younger instruction has changed architectural state (registers, CSRs, memory).
 - **Stores reach memory in program order and only after commit.** A store executes speculatively into the store buffer; the buffer writes memory only for committed stores, oldest first. A store on a wrong path, or younger than a trap, never reaches memory.
 - **A hart sees its own memory accesses in program order.** A load returns the value of the youngest older store to the same bytes, whether that store is still in the buffer (forwarded) or already in memory.

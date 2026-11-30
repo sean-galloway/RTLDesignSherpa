@@ -23,13 +23,13 @@
 
 # Build Plan and Status
 
-gyrfalcon is built in six stages, each gated before the next (PRD §7, riscv-ip/gyrfalcon-rv32ima TASK-001). The table is the status of every structure in the machine on 2026-11-29.
+gyrfalcon is built in six stages, each gated before the next (PRD §7, riscv-ip/gyrfalcon-rv32ima TASK-001). The table is the status of every structure in the machine on 2026-11-30.
 
 | Stage | What it adds | Gate | Status |
 |-------|--------------|------|--------|
 | 1 (built) | Scalar out-of-order core: `DISPATCH_W = COMMIT_W = 1`, cacheless, predict-not-taken, `FLUSH_RESTART`; rename, ROB, ALU0 / ALU1 / LS stations, LSU and store buffer, traps, CSRs | rv32ui + rv32mi in spike lockstep; rename and memory directed suites | **Built** (2026-11-29, cef3e8593): FULL 12/12, rv32ui 42/42, rv32mi 12/12, both directed suites at 0/10/25% mem_wait, three planted bugs caught |
-| 2 (built) | The M unit issued from ALU1's station: a pipelined two-cycle multiplier (`MUL_DSP = 1`) and `rv32_mdu` as a non-pipelined divider with a busy bit, results on CDB0; independent work passes a busy divide | rv32um, riscv-arch-test M, the "work passes a busy divide" directed test | Planned |
-| 3 | Dual issue and dual commit: `DISPATCH_W = COMMIT_W = 2`, the fetch pair, intra-pair rename bypass, two commits a cycle, RVFI `NRET = 2` | Everything again at width 2, plus the house random-stream generator (G18) | Planned |
+| 2 (built) | The M unit issued from ALU1's station: a pipelined two-cycle multiplier (`MUL_DSP = 1`) and `rv32_mdu` as a non-pipelined divider with a busy bit, results on CDB0; independent work passes a busy divide | rv32um, riscv-arch-test M, the "work passes a busy divide" directed test | **Built** (2026-11-29, cd53f2b11): FULL 45/45, rv32um and arch-test M 8/8 on both multiply builds, four planted bugs caught |
+| 3 (built) | Dual issue and dual commit: `DISPATCH_W = COMMIT_W = 2`, the fetch pair, intra-pair rename bypass, a second insert port on the ALU stations, two commits a cycle (two stores), RVFI `NRET = 2` | Everything again at width 2, plus the house random-stream generator (G18) | **Built** (2026-11-30): FULL 51/51; random streams locked to spike on both widths (40 seeds at full); ten planted bugs caught; IPC 0.428 to 0.504 on the same streams |
 | 4 | The predictor (`rv32_bpred`, `FETCH_W = 2`, trained at commit) and `CKPT_RESTORE` recovery (4 checkpoints) | peregrine's predictor streams, recovery suites in both modes, retire-trace equivalence across modes | Planned |
 | 5 | `CACHE_EN = 1`: the I\$ (`rv32_icache`, `FETCH_W = 2`), amber as the D\$, the AXI fabric, the CLINT, the uncached window at the ROB head, `fence.i` through the caches | Everything at `CACHE_EN = 1`, `fence.i`, the interrupt suite | Planned |
 | 6 | gyrfalcon-A (`A_EXT = 1`): LR/SC and the AMOs at the ROB head | rv32ua, arch-test A, the A directed suite; the baseline trace unchanged | Planned |
@@ -42,7 +42,7 @@ After stage 6, as their own items (PRD §7): targeted formal (§5), the FPGA mea
 
 | Structure | PRD row | Stage |
 |-----------|---------|-------|
-| Fetch, fetch register, JAL redirect at dispatch | §4.2, G13 | 1 |
+| Fetch, fetch register (a two-slot buffer from stage 3), JAL redirect at dispatch | §4.2, G13 | 1, 3 |
 | Fetch pair, predictor lookup for both slots | G12 | 3 (pair), 4 (predictor) |
 | Decode (`rv32i_decode`, `ZICSR = 1`, `M_EXT`, `A_EXT`) | G2 | 1 (`M_EXT = 0`), 2 (M), 6 (A) |
 | Rename: map tables, free list, busy bits | G3 | 1 (one a cycle), 3 (two a cycle, intra-pair bypass) |

@@ -61,4 +61,4 @@
 
 Two write ports (the CDBs) and `NR` combinational read ports. p0 is never written and reads zero. No reset: a register is read only after its producer wrote it (the busy bits guarantee it), except p0.
 
-The core uses eight read ports: two per ALU station's select, two for the LS station's select, one for the head's rd (RVFI) and one for the head CSR op's rs1. Planned (stage 3): dual issue adds no read ports (still one select per station a cycle), but the second commit slot adds an RVFI read.
+The core uses nine read ports: two per ALU station's select, two for the LS station's select, one for the head's rd (RVFI), one for the head CSR op's rs1, and one for commit slot 1's rd (RVFI, stage 3). Dual dispatch adds none: each station still selects one entry a cycle.

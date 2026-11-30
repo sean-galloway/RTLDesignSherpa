@@ -57,7 +57,7 @@
 | `sq_full` | output | `1` | No free entry |
 | `sq_empty` | output | `1` | No entry |
 | `sq_drained` | output | `1` | every committed store is in memory |
-| `sq_commit` | input | `1` | The head store commits |
+| `sq_commit` | input | `[1:0]` | Stores committing this cycle, 0..2 (the commit pointer advances by it) |
 | `ls_ent_valid` | input | `[RS_ENTRIES-1:0]` | LS station entries: occupied |
 | `ls_ent_store` | input | `[RS_ENTRIES-1:0]` | LS station entries: is a store |
 | `ls_ent_sq` | input | `[RS_ENTRIES-1:0][SW:0]` | LS station entries: buffer tail seen at dispatch |

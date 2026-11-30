@@ -40,10 +40,10 @@ The canonical shape (S&L §4.3): an in-order front end, out-of-order execution, 
 
 | Part | Order | What happens |
 |------|-------|--------------|
-| Fetch | in order | The PC addresses the instruction port; the word lands in the fetch register. Stage 3 fetches an 8-byte-aligned pair; stage 4 adds the predictor |
-| Decode, rename, dispatch | in order | Decode; read the speculative map for the sources; take a free physical register for rd; allocate the ROB entry; insert into a reservation station (and, for a store, a store-buffer entry) |
+| Fetch | in order | The PC addresses the instruction port, which returns the 8-byte-aligned pair holding it; one or two words land in a two-slot fetch buffer (stage 3). Stage 4 adds the predictor |
+| Decode, rename, dispatch | in order | Two a cycle (stage 3), the second seeing the first's rename. Decode; read the speculative map for the sources; take a free physical register for rd; allocate the ROB entry; insert into a reservation station (and, for a store, a store-buffer entry) |
 | Issue and execute | out of order | Each station selects its oldest ready entry; ALU0 and ALU1 execute in one cycle; the LSU computes the address, forwards from the store buffer or reads memory; results broadcast on CDB0 / CDB1 |
-| Commit | in order | The ROB head retires: a store's buffer entry becomes committed, the committed map takes rd, the old mapping returns to the free list. Traps, interrupts and recovery happen here |
+| Commit | in order | The ROB head retires, and the entry behind it with it when both are plain completed instructions (stage 3): a store's buffer entry becomes committed, the committed map takes rd, the old mapping returns to the free list. Traps, interrupts and recovery happen here |
 | Store drain | in order | Committed stores leave the store buffer for memory, oldest first |
 
 : The machine, front to back

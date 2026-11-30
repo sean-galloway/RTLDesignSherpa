@@ -1,7 +1,7 @@
 # TASK-001: build gyrfalcon, the out-of-order RV32IM / RV32IMA core, in the PRD §7 stages
 
 **Priority:** P2
-**Status:** active (filed and started 2026-11-29; stages 1-2 of 6 done)
+**Status:** active (filed and started 2026-11-29; stages 1-3 of 6 done)
 **Owner:** Claude (owner, 2026-11-29: "start gyrfalcon with the PRD")
 
 ## What
@@ -164,6 +164,62 @@ Gate results (2026-11-29):
   re-executed; interrupt latency worst 38 cycles behind back-to-back
   divides.
 
-### Stage 3 -- next
+### Stage 3, dual issue and dual commit -- done 2026-11-30
 
-Dual issue and dual commit (MAS 4.8, with the review decisions above).
+As built (`DISPATCH_W = COMMIT_W = 2` default; 1 builds the scalar A/B):
+
+- Fetch pair: `imem_rdata` is 64 bits, the 8-byte-aligned pair holding the
+  PC.  A two-slot fetch buffer keeps what dispatch did not take and fills
+  the rest from the pair; the PC advances by what was taken.
+- Two decodes; `gyrfalcon_rename` renames two a cycle: slot 1 pops after
+  slot 0, sources and old mapping bypassed from slot 0's rd (`has_rd`
+  from decode, so the bypass does not wait for the stall logic).
+- Slot 1 dispatches only with slot 0, not behind a JAL, neither slot
+  serializing, at most one memory op per pair (one LS insert).  Steering:
+  slot 1 sees the free counts slot 0 leaves; `gyrfalcon_rs` has a second
+  insert port (review decision).
+- ROB: two allocations, two head views, `retire_cnt`.  Slot 1 commits
+  only behind a normal slot-0 commit and only a plain done instruction;
+  traps, serializing, fences and mispredicts stay slot 0.  Two store
+  commits a cycle (review decision).
+- RVFI `NRET = 2`, packed per slot; G19 extras per slot: ROB index, issue
+  sequence number, dispatch-to-commit latency.  Ninth PRF read port for
+  slot 1's rd.
+
+Verification (`dv/`):
+- The TB samples both retire slots oldest first (a `_sample_beats` hook
+  added to peregrine's base TB loop; peregrine's behaviour unchanged).
+- The side-effect check counts the store buffer's committed backlog at
+  the stop: two stores can commit a cycle while one drains, and the
+  riscv-tests tohost loop keeps storing, so a retired store may not have
+  drained when the run stops (the first gate run failed on exactly that;
+  the check now reads the buffer pointers in the same cycle).
+- G18 random streams: `dv/tbclasses/gyrfalcon/stream_gen.py`,
+  `test_gyrfalcon_stream.py` (spike lockstep, RVFI operand shadow, seeds
+  logged, mem_wait on every other seed above gate), both widths; the
+  two-wide cell must reach all eight stage-3 events.
+- Ten mutants, each caught by the two-wide stream cell at gate and func
+  plus other suites (MAS Chapter 5 lists them).
+
+Docs: MAS 4.8 rewritten as built; block chapters, lifecycle, recovery,
+configuration, verification; HAS build plan (stage 2's row also still
+read Planned -- fixed), RVFI, port spec, memory contract, performance,
+verification; port tables regenerated (the parser learned
+`pkg::type [1:0]` ports); the machine diagram; the workbook (102
+citations, 14 K-maps, all IDENTICAL; the generator now rewrites the
+openpyxl save time and zip entry times, so reruns are byte-identical --
+stage 2's "byte-stable" held only within the same minute).
+
+Gate results (2026-11-30):
+- FULL `make clean-all && make run-all-full-parallel`: 51/51, 0 reruns
+  (17 cells x gate / func / full).
+- Width A/B, `SEED=2026` stream test at full, the same 40 programs on
+  both widths: 109,658 retired; 256,437 cycles (IPC 0.428) scalar,
+  217,618 (IPC 0.504) two-wide.  The streams are mispredict-heavy
+  (FLUSH_RESTART, no predictor until stage 4).
+
+### Stage 4 -- next
+
+The predictor and `CKPT_RESTORE` (MAS 4.9, with the review decisions:
+restore from a registered mispredict; the same-cycle restore built as a
+variant and kept only if it wins IPC x clock at G22).

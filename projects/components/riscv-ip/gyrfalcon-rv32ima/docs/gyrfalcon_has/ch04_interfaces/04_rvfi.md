@@ -25,9 +25,9 @@
 
 RVFI reports at commit, in program order (PRD §4.8). Field semantics follow riscv-formal's `rvfi.md` and peregrine's extras.
 
-**Built (stage 1)**: one retire beat per cycle at most (`NRET = 1`), the peregrine fields (`rvfi_trap_cause`; `rvfi_bp_*`, which read not-taken until stage 4), and `rvfi_rob_idx`, the ROB index of the retiring instruction.
+**Built (stage 1)**: the peregrine fields (`rvfi_trap_cause`; `rvfi_bp_*`, which read not-taken until stage 4), and `rvfi_rob_idx`, the ROB index of the retiring instruction.
 
-**Planned (stage 3, G19)**: `NRET = COMMIT_W = 2`, two beats a cycle compared in order; per slot, the ROB index, the **issue order** (the cycle order in which instructions left their stations) and the **dispatch-to-commit latency**. Those let the TB and core_drills mode 4 show the out-of-order execution under the in-order retirement the golden model checks.
+**Built (stage 3, G19)**: `NRET = COMMIT_W = 2`. Every `rvfi_*` port is packed per slot, slot 0 in the low bits; slot 0 is the older, slot 1 retires only with slot 0, and its `rvfi_order` is slot 0's + 1. A trap and a mispredict are reported only in slot 0. Per slot, the ROB index, the **issue order** (`rvfi_iss_seq`: each station select takes the next number, ALU0 / ALU1 / LS within a cycle) and the **dispatch-to-commit latency** (`rvfi_dsp_lat`, cycles). Those let the TB and core_drills mode 4 show the out-of-order execution under the in-order retirement the golden model checks. `COMMIT_W = 1` gives one slot.
 
 What RVFI reports for each kind of beat:
 

@@ -40,8 +40,8 @@ SOURCES = {
 }
 
 RVFI = {
-    "rvfi_valid": "One instruction leaves the ROB head this cycle (commit or trap), not under mem_wait",
-    "rvfi_order": "Retire index, counting trap beats",
+    "rvfi_valid": "Per slot (NRET = COMMIT_W, slot 0 the older): an instruction leaves the ROB this cycle (commit or trap), not under mem_wait; slot 1 only with slot 0",
+    "rvfi_order": "Retire index, counting trap beats (slot 1 is slot 0's + 1)",
     "rvfi_pc_rdata": "PC of the retiring instruction",
     "rvfi_pc_wdata": "Its next PC: the redirect target on a flush (trap vector, mepc, fall-through of fence.i, resolved branch)",
     "rvfi_insn": "Instruction word",
@@ -66,7 +66,7 @@ DESC = {
     "gyrfalcon_core": {
         "clk": C, "rst_n": R, "mem_wait": "1: memories not ready; every register in the core holds",
         "imem_addr": "Fetch address (the PC register)",
-        "imem_rdata": "Instruction word at imem_addr, same cycle (combinational read)",
+        "imem_rdata": "The 8-byte-aligned pair holding imem_addr, same cycle (combinational read); [31:0] the word at offset 0, [63:32] at offset 4 (G12)",
         "dmem_req": "Data request this cycle (a load in the LSU's address stage, or a store-buffer drain); gated by mem_wait",
         "dmem_addr": "Word address of the request",
         "dmem_rdata": "Read data for the previous cycle's request (registered read)",
@@ -80,24 +80,29 @@ DESC = {
         "rvfi_bp_pred_target": "The guessed target (0 until stage 4)",
         "rvfi_bp_mispredict": "This committed branch / JALR redirected fetch (FLUSH_RESTART recovery)",
         "rvfi_rob_idx": "ROB index of the retiring instruction (G19)",
+        "rvfi_iss_seq": "Its issue sequence number: the order the stations selected in, ALU0 / ALU1 / LS within a cycle; a replayed load keeps its last (G19)",
+        "rvfi_dsp_lat": "Its dispatch-to-commit latency in cycles, mod 2^16 (G19)",
     },
     "gyrfalcon_rename": {
         "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
-        "rs1": "Architectural source 1", "rs2": "Architectural source 2", "rd": "Architectural destination",
-        "ps1": "Physical register mapped to rs1", "ps2": "Physical register mapped to rs2",
-        "rdy1": "ps1 holds its value (not busy, or written on a CDB this cycle)",
-        "rdy2": "ps2 holds its value (not busy, or written on a CDB this cycle)",
-        "pd_new": "Head of the free list: the register an allocation takes",
-        "pd_old": "rd's mapping before this instruction (freed when it commits)",
-        "free_empty": "No free physical register", "alloc": "Dispatch renames an rd other than x0",
+        "rs1": "Per slot: architectural source 1", "rs2": "Per slot: architectural source 2",
+        "rd": "Per slot: architectural destination",
+        "has_rd": "Per slot, from decode: rd is not x0 and no exception (drives the intra-pair bypass and slot 1's pop)",
+        "ps1": "Per slot: physical source 1 (slot 1: slot 0's new register when rs1 is slot 0's rd)",
+        "ps2": "Per slot: physical source 2 (likewise)",
+        "rdy1": "ps1 holds its value (not busy, or written on a CDB this cycle; never for an intra-pair source)",
+        "rdy2": "ps2 holds its value (likewise)",
+        "pd_new": "Per slot: the free-list entry it takes (slot 1 the one after slot 0's when slot 0 allocates)",
+        "pd_old": "rd's mapping before this instruction, freed when it commits (slot 1: slot 0's new register on the same rd)",
+        "free_cnt": "Free physical registers now", "alloc": "Per slot: dispatch renames an rd other than x0",
         "cdb_valid": "Per CDB: a register is written this cycle", "cdb_tag": "Per CDB: which register",
-        "commit_alloc": "The head commits an instruction that allocated",
+        "commit_alloc": "Per commit slot: commits an instruction that allocated",
         "commit_rd": "Its architectural rd", "commit_pd": "Its physical rd (enters the committed map)",
         "commit_pd_old": "Its previous mapping (returns to the free list)",
     },
     "gyrfalcon_rob": {
         "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
-        "alloc": "Dispatch allocates the tail entry", "alloc_pc": "PC", "alloc_insn": "Instruction word",
+        "alloc": "Per slot: dispatch allocates (slot 1 only with slot 0)", "alloc_pc": "PC", "alloc_insn": "Instruction word",
         "alloc_next_pc": "Fall-through PC, or the JAL target decode redirected to",
         "alloc_done": "Completes at dispatch (decode exception, fence)",
         "alloc_exc": "Exception detected at decode (EXC_NONE if none)",
@@ -106,15 +111,18 @@ DESC = {
         "alloc_ps1": "Physical rs1 (the head CSR unit reads it)",
         "alloc_is_load": "Load", "alloc_is_store": "Store", "alloc_fence": "fence",
         "alloc_ser": "Serializing kind executed at the head (CSR, mret, fence.i)",
-        "alloc_idx": "Index the allocation takes (the tail)",
-        "full": "No free entry", "empty": "No entry in flight", "head_idx": "Index of the oldest entry",
+        "alloc_stamp": "This cycle's count, kept for the dispatch-to-commit latency (G19)",
+        "alloc_idx": "Per slot: the index it takes (the tail, the tail + 1)",
+        "free_cnt": "Empty entries", "empty": "No entry in flight", "head_idx": "Index of the oldest entry",
+        "iss_valid": "Per issue port (ALU0, ALU1, LS): a station selected an entry", "iss_idx": "Its ROB index",
+        "iss_seq": "Its issue sequence number (G19)",
         "cmp_valid": "Per completion port: an entry completes", "cmp_idx": "Its index",
         "cmp_exc": "Exception found in execute (EXC_NONE if none)",
         "cmp_set_npc": "Write next_pc and mispredict (the ALU ports)",
         "cmp_next_pc": "Resolved next PC", "cmp_mispredict": "Resolved next PC is not the fetched path",
         "cmp_mem_addr": "Byte address of a load or store", "cmp_mem_rdata": "Word a load read",
         "cmp_rs1": "rs1 value read (RVFI)", "cmp_rs2": "rs2 value read (RVFI)",
-        "head_valid": "An entry is in flight", "head_done": "The head has completed",
+        "head_valid": "Per head slot: an entry is there (slot 1: two in flight)", "head_done": "It has completed",
         "head_pc": "Head PC", "head_insn": "Head instruction", "head_next_pc": "Head next PC",
         "head_mispredict": "Head is a mispredicted branch / JALR", "head_exc": "Head exception",
         "head_rd": "Head rd (0: none)", "head_pd": "Head physical rd", "head_pd_old": "Head previous mapping",
@@ -122,11 +130,12 @@ DESC = {
         "head_fence": "Head is a fence", "head_ser": "Head serializing kind",
         "head_mem_addr": "Head access address", "head_mem_rdata": "Head load word",
         "head_rs1": "Head rs1 value", "head_rs2": "Head rs2 value",
-        "retire": "The head leaves this cycle (commit or trap)",
+        "head_stamp": "Head dispatch cycle (G19)", "head_iss": "Head issue sequence number (G19)",
+        "retire_cnt": "Entries leaving from the head this cycle, 0..2 (commit or trap)",
     },
     "gyrfalcon_rs": {
         "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
-        "ins_valid": "Dispatch inserts an entry", "ins_ps1": "Physical source 1", "ins_ps2": "Physical source 2",
+        "ins_valid": "Per insert port: dispatch inserts (port 0 the lowest free entry, port 1 the next)", "ins_ps1": "Physical source 1", "ins_ps2": "Physical source 2",
         "ins_rdy1": "Source 1 ready at insert", "ins_rdy2": "Source 2 ready at insert",
         "ins_rob": "ROB index (its age)", "ins_pay": "Unit payload (opaque to the station)",
         "full": "No free entry", "free_count": "Free entries (dispatch steers to the emptier ALU station)",
@@ -146,7 +155,7 @@ DESC = {
         "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
         "sq_alloc": "Dispatch of a store takes the tail entry", "sq_tail": "Tail pointer (a store's own entry; a load's older-store boundary)",
         "sq_full": "No free entry", "sq_empty": "No entry",
-        "sq_commit": "The head store commits",
+        "sq_commit": "Stores committing this cycle, 0..2 (the commit pointer advances by it)",
         "ls_ent_valid": "LS station entries: occupied", "ls_ent_store": "LS station entries: is a store",
         "ls_ent_sq": "LS station entries: buffer tail seen at dispatch",
         "ls_elig": "LS station entries: eligible to issue",
@@ -173,8 +182,8 @@ for _k in ("dmem_req", "dmem_addr", "dmem_wstrb", "dmem_wdata", "dmem_rdata"):
 
 PDESC = {
     "RESET_ADDR": "First fetch address",
-    "DISPATCH_W": "Instructions renamed and dispatched per cycle: 1 (stage 1); 2 arrives with stage 3 (G10)",
-    "COMMIT_W": "Instructions committed per cycle: 1 (stage 1); 2 with stage 3 (G10)",
+    "DISPATCH_W": "Instructions renamed and dispatched per cycle: 2 (stage 3, G10); 1 builds the scalar A/B",
+    "COMMIT_W": "Instructions committed per cycle, and RVFI NRET: 2 (stage 3, G10); 1 the scalar A/B",
     "NUM_PREGS": "Physical registers; must equal 32 + ROB_ENTRIES (sizing invariant)",
     "ROB_ENTRIES": "ROB depth, a power of two (G4: 32)",
     "RS_ALU_ENTRIES": "Entries per ALU station (G11: 4)", "RS_LS_ENTRIES": "LS station entries (G11: 6)",
@@ -190,6 +199,7 @@ PDESC = {
     "ENTRIES": "Station depth", "PAY_W": "Payload width",
     "KEEP": "0: an entry leaves when selected (ALU stations); 1: it stays until the unit deallocates or replays it (LS)",
     "RS_ENTRIES": "Depth of the LS station the replay wait bits shadow",
+    "STW": "Width of the G19 stamps (cycle count and issue sequence)",
     "NR": "Read ports",
 }
 PDESC_MOD = {}
@@ -203,13 +213,13 @@ GROUPS = {
         ("RVFI retire", [p for p in RVFI]),
         ("Trap, predictor and out-of-order observation", ["rvfi_trap_cause", "rvfi_bp_pred_taken",
                                                           "rvfi_bp_pred_target", "rvfi_bp_mispredict",
-                                                          "rvfi_rob_idx"]),
+                                                          "rvfi_rob_idx", "rvfi_iss_seq", "rvfi_dsp_lat"]),
     ],
 }
 
 RE_HDR = re.compile(r"^module\s+(\w+)(?P<body>.*?)^\);", re.S | re.M)
 RE_PORT = re.compile(r"^\s*(input|output|inout)\s+(?:logic|wire|reg)?\s*(?:signed\s+)?"
-                     r"((?:\[[^\]]+\]\s*)+)?([\w:.]+\s+)?(\w+)\s*,?\s*(?://\s*(.*))?$")
+                     r"(\w+::\w+\s*)?((?:\[[^\]]+\]\s*)+)?([\w:.]+\s+)?(\w+)\s*,?\s*(?://\s*(.*))?$")
 RE_PARAM = re.compile(r"^\s*(parameter|localparam)\s+(.*?)\s*(\w+)\s*=\s*([^,/]+?)\s*,?\s*(?://\s*(.*))?$")
 
 
@@ -234,8 +244,10 @@ def parse(path):
     for line in portblock.splitlines():
         pp = RE_PORT.match(line)
         if pp:
-            d, rng, typ, name, cmt = pp.groups()
-            if typ and not rng:
+            d, ptyp, rng, typ, name, cmt = pp.groups()
+            if ptyp:                           # a package type with packed dims, e.g. ser_e [1:0]
+                width = f"{ptyp.strip()} {(rng or '').strip()}".strip()
+            elif typ and not rng:
                 width = typ.strip()            # a struct type, e.g. peregrine_pkg::if_id_t
             else:
                 width = (rng or "").strip() or "1"

@@ -27,18 +27,18 @@
 
 ![The gyrfalcon machine](../assets/graphviz/gyrfalcon_machine.png)
 
-**Source:** [gyrfalcon_machine.dot](../assets/graphviz/gyrfalcon_machine.dot). Solid boxes are built (stage 1); dashed boxes are planned, labelled with their stage.
+**Source:** [gyrfalcon_machine.dot](../assets/graphviz/gyrfalcon_machine.dot). Solid boxes are built (stages 1-3); dashed boxes are planned, labelled with their stage.
 
-An instruction flows down the center column in program order (fetch, the fetch register, decode / rename / dispatch, the ROB), waits in a reservation station, executes out of order in ALU0, ALU1 or the LSU, broadcasts its result on a CDB into the PRF, and climbs back to the ROB as a completion. The head of the ROB commits in program order; a committed store drains to the data port from the store buffer.
+An instruction flows down the center column in program order (fetch, the two-slot fetch buffer, decode / rename / dispatch two a cycle, the ROB), waits in a reservation station, executes out of order in ALU0, ALU1 or the LSU, broadcasts its result on a CDB into the PRF, and climbs back to the ROB as a completion. The head of the ROB commits in program order; a committed store drains to the data port from the store buffer.
 
 ## Blocks
 
 | Block | File | Role | Status |
 |-------|------|------|--------|
-| `gyrfalcon_core` | `rtl/top/gyrfalcon_core.sv` | Fetch, decode / rename / dispatch, the two ALU execute stages, the CDB and completion muxes, the head CSR unit, commit, RVFI | Built (1) |
-| `gyrfalcon_rename` | `rtl/fub/gyrfalcon_rename.sv` | Speculative and committed maps, the free list, busy bits | Built (1) |
-| `gyrfalcon_rob` | `rtl/fub/gyrfalcon_rob.sv` | Reorder buffer | Built (1) |
-| `gyrfalcon_rs` | `rtl/fub/gyrfalcon_rs.sv` | Reservation station (three instances) | Built (1) |
+| `gyrfalcon_core` | `rtl/top/gyrfalcon_core.sv` | Fetch pair and buffer, two-wide decode / rename / dispatch, the two ALU execute stages, the M unit, the CDB and completion muxes, the head CSR unit, dual commit, RVFI | Built (1-3) |
+| `gyrfalcon_rename` | `rtl/fub/gyrfalcon_rename.sv` | Speculative and committed maps, the free list, busy bits; two renames with the intra-pair bypass | Built (1, 3) |
+| `gyrfalcon_rob` | `rtl/fub/gyrfalcon_rob.sv` | Reorder buffer; two allocations, two head views | Built (1, 3) |
+| `gyrfalcon_rs` | `rtl/fub/gyrfalcon_rs.sv` | Reservation station (three instances); two insert ports | Built (1, 3) |
 | `gyrfalcon_lsu` | `rtl/fub/gyrfalcon_lsu.sv` | Store buffer, address stage, load writeback, drain | Built (1) |
 | `gyrfalcon_prf` | `rtl/fub/gyrfalcon_prf.sv` | Physical register file | Built (1) |
 | `gyrfalcon_pkg` | `rtl/includes/gyrfalcon_pkg.sv` | Exception codes, recovery modes, serializing kinds | Built (1) |
@@ -53,7 +53,7 @@ An instruction flows down the center column in program order (fetch, the fetch r
 
 | Structure | Size | Parameter | Row |
 |-----------|------|-----------|-----|
-| Dispatch / commit width | 1 (stage 1), 2 (stage 3) | `DISPATCH_W`, `COMMIT_W` | G10 |
+| Dispatch / commit width | 2 (stage 3; 1 builds the scalar A/B) | `DISPATCH_W`, `COMMIT_W` | G10 |
 | Physical registers | 64 = 32 + `ROB_ENTRIES` | `NUM_PREGS` | G3 |
 | ROB | 32 | `ROB_ENTRIES` | G4 |
 | ALU0, ALU1 stations | 4 each | `RS_ALU_ENTRIES` | G11 |

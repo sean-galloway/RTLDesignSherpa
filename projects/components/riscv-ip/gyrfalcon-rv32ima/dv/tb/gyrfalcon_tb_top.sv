@@ -5,13 +5,14 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: gyrfalcon_tb_top
-// Purpose: gyrfalcon_core (the cacheless build, TASK-001 stage 1) wrapped with
+// Purpose: gyrfalcon_core (the cacheless build, TASK-001) wrapped with
 //          a behavioral MEM_WORDS-word unified (von Neumann) word memory:
 //          peregrine_tb_top's memory, so peregrine's batteries and their
 //          TB drive both cores the same way.  Programs load at time 0 via +imem=<hex>
 //          plusargs into $readmemh word arrays; instruction reads are
-//          combinational, data reads are registered to match the core's
-//          block-RAM timing contract.
+//          combinational and return the 8-byte-aligned pair (G12), data
+//          reads are registered to match the core's block-RAM timing
+//          contract.
 //
 //          Data-memory writes honor dmem_wstrb per byte (the store buffer
 //          drains lane-aligned data and strobes).
@@ -43,7 +44,10 @@ module gyrfalcon_tb_top #(
     parameter int          SB_ENTRIES  = 8,
     // The M unit (stage 2): MUL_DSP 1 = pipelined multiplier, 0 = iterative.
     parameter bit          M_EXT       = 1'b1,
-    parameter bit          MUL_DSP     = 1'b1
+    parameter bit          MUL_DSP     = 1'b1,
+    // Widths (stage 3, G10): 2 = dual issue / dual commit, 1 = scalar A/B.
+    parameter int          DISPATCH_W  = 2,
+    parameter int          COMMIT_W    = 2
 ) (
     input  logic        clk,
     input  logic        rst_n,
@@ -56,28 +60,31 @@ module gyrfalcon_tb_top #(
     output logic [31:0] dmem_addr,
     output logic [3:0]  dmem_wstrb,
     output logic [31:0] dmem_wdata,
-    output logic        rvfi_valid,
-    output logic [63:0] rvfi_order,
-    output logic [31:0] rvfi_pc_rdata,
-    output logic [31:0] rvfi_pc_wdata,
-    output logic [31:0] rvfi_insn,
-    output logic        rvfi_trap,
-    output logic [4:0]  rvfi_rs1_addr,
-    output logic [4:0]  rvfi_rs2_addr,
-    output logic [31:0] rvfi_rs1_rdata,
-    output logic [31:0] rvfi_rs2_rdata,
-    output logic [4:0]  rvfi_rd_addr,
-    output logic [31:0] rvfi_rd_wdata,
-    output logic [31:0] rvfi_mem_addr,
-    output logic [3:0]  rvfi_mem_rmask,
-    output logic [3:0]  rvfi_mem_wmask,
-    output logic [31:0] rvfi_mem_rdata,
-    output logic [31:0] rvfi_mem_wdata,
-    output logic [31:0] rvfi_trap_cause,
-    output logic        rvfi_bp_pred_taken,
-    output logic [31:0] rvfi_bp_pred_target,
-    output logic        rvfi_bp_mispredict,
-    output logic [$clog2(ROB_ENTRIES)-1:0] rvfi_rob_idx,
+    // RVFI, NRET = COMMIT_W slots packed slot 0 in the low bits.
+    output logic [COMMIT_W-1:0]        rvfi_valid,
+    output logic [COMMIT_W-1:0][63:0]  rvfi_order,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_pc_rdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_pc_wdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_insn,
+    output logic [COMMIT_W-1:0]        rvfi_trap,
+    output logic [COMMIT_W-1:0][4:0]   rvfi_rs1_addr,
+    output logic [COMMIT_W-1:0][4:0]   rvfi_rs2_addr,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_rs1_rdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_rs2_rdata,
+    output logic [COMMIT_W-1:0][4:0]   rvfi_rd_addr,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_rd_wdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_mem_addr,
+    output logic [COMMIT_W-1:0][3:0]   rvfi_mem_rmask,
+    output logic [COMMIT_W-1:0][3:0]   rvfi_mem_wmask,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_mem_rdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_mem_wdata,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_trap_cause,
+    output logic [COMMIT_W-1:0]        rvfi_bp_pred_taken,
+    output logic [COMMIT_W-1:0][31:0]  rvfi_bp_pred_target,
+    output logic [COMMIT_W-1:0]        rvfi_bp_mispredict,
+    output logic [COMMIT_W-1:0][$clog2(ROB_ENTRIES)-1:0] rvfi_rob_idx,
+    output logic [COMMIT_W-1:0][15:0]  rvfi_iss_seq,
+    output logic [COMMIT_W-1:0][15:0]  rvfi_dsp_lat,
     // TB backdoor image loader: write one word per cycle while held in reset.
     input  logic        tb_mem_we,
     input  logic [31:0] tb_mem_addr,
@@ -95,7 +102,7 @@ module gyrfalcon_tb_top #(
     string dmem_file;
 
     logic [31:0] imem_addr;
-    logic [31:0] imem_rdata;
+    logic [63:0] imem_rdata;
     logic [31:0] dmem_rdata_q;
     logic [31:0] dmem_rdata;
 
@@ -111,7 +118,10 @@ module gyrfalcon_tb_top #(
         end
     end
 
-    assign imem_rdata = mem[imem_addr[MEM_ADDR_MSB:WORD_ADDR_LSB]];
+    // The fetch pair (G12): the 8-byte-aligned doubleword holding imem_addr.
+    logic [MEM_ADDR_MSB-2:0] w_pair;
+    assign w_pair     = imem_addr[MEM_ADDR_MSB:3];
+    assign imem_rdata = {mem[{w_pair, 1'b1}], mem[{w_pair, 1'b0}]};
 
     // Registered-read data memory with store-to-load forwarding.  The core
     // expects block-RAM timing (address in cycle N, data in cycle N+1).  The
@@ -148,7 +158,9 @@ module gyrfalcon_tb_top #(
         .ROB_ENTRIES (ROB_ENTRIES),
         .SB_ENTRIES  (SB_ENTRIES),
         .M_EXT       (M_EXT),
-        .MUL_DSP     (MUL_DSP)
+        .MUL_DSP     (MUL_DSP),
+        .DISPATCH_W  (DISPATCH_W),
+        .COMMIT_W    (COMMIT_W)
     ) u_gyrfalcon_core (
         .clk            (clk),
         .rst_n          (rst_n),
@@ -184,7 +196,9 @@ module gyrfalcon_tb_top #(
         .rvfi_bp_pred_taken (rvfi_bp_pred_taken),
         .rvfi_bp_pred_target(rvfi_bp_pred_target),
         .rvfi_bp_mispredict (rvfi_bp_mispredict),
-        .rvfi_rob_idx       (rvfi_rob_idx)
+        .rvfi_rob_idx       (rvfi_rob_idx),
+        .rvfi_iss_seq       (rvfi_iss_seq),
+        .rvfi_dsp_lat       (rvfi_dsp_lat)
     );
 
 endmodule : gyrfalcon_tb_top

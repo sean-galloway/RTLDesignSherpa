@@ -30,7 +30,7 @@ A branch or JALR that resolves to a next PC other than its fall-through sets its
 - its own effects commit (a JALR's rd enters the committed map);
 - the ROB, the three stations, both ALU execute registers, the LSU's A and B stages and the uncommitted store-buffer entries are emptied;
 - the speculative map takes the committed map (with this commit applied) and the free list's head returns to its committed head, which frees every in-flight allocation;
-- the fetch register empties and the PC takes the resolved target.
+- the fetch buffer empties and the PC takes the resolved target.
 
 Traps recover the same way, the trapping instruction included in what is discarded. The cost is the branch's wait to reach the head: work younger than the mispredicted branch runs on the wrong path in the meantime.
 

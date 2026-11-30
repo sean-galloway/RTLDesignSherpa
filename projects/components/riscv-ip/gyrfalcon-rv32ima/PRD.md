@@ -417,3 +417,15 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   CSRs at `DISPATCH_W=1`, cacheless, `FLUSH_RESTART`. rv32ui 42/42 and
   rv32mi 12/12 in spike lockstep; rename and memory directed suites pass
   with and without mem_wait.
+- 2026-11-29: TASK-001 stage 2, the M unit (§7 1.2): a pipelined
+  multiplier and `rv32_mdu` as the divider, issued from ALU1's station,
+  results on CDB0 (G11 amended). rv32um and arch-test M on both multiply
+  builds; FULL 45/45.
+- 2026-11-30: TASK-001 stage 3, dual issue and dual commit (§7 1.3,
+  G10, G12, G18, G19): the fetch pair and a two-slot fetch buffer, two
+  renames a cycle with the intra-pair bypass, a second insert port on the
+  ALU stations, two commits a cycle (two stores), RVFI `NRET = 2` with the
+  per-slot ROB index, issue order and dispatch-to-commit latency. The
+  house random-stream generator locks constrained-random RV32IM streams
+  to spike on both widths; FULL 51/51; IPC 0.428 to 0.504 on the same
+  streams.

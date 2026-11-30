@@ -33,6 +33,7 @@
 |----------------|----------|------------|--------------|------------------------------|
 | `ROB_ENTRIES` | parameter | `int` | `32` | ROB depth, a power of two (G4: 32) |
 | `PW` | parameter | `int` | `6` | Physical register tag width (derived) |
+| `STW` | parameter | `int` | `16` | G19 stamp width |
 | `RW` | localparam | `int` | `$clog2(ROB_ENTRIES)` | ROB index width (derived) |
 
 : gyrfalcon_rob parameters
@@ -49,22 +50,23 @@
 | `rst_n` | input | `1` | Reset (asynchronous, active low) |
 | `adv` | input | `1` | 0: hold every register this cycle (the core's mem_wait) |
 | `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head) |
-| `alloc` | input | `1` | Dispatch allocates the tail entry |
-| `alloc_pc` | input | `[31:0]` | PC |
-| `alloc_insn` | input | `[31:0]` | Instruction word |
-| `alloc_next_pc` | input | `[31:0]` | Fall-through PC, or the JAL target decode redirected to |
-| `alloc_done` | input | `1` | completes at dispatch (decode exception, fence) |
-| `alloc_exc` | input | `[3:0]` | Exception detected at decode (EXC_NONE if none) |
-| `alloc_rd` | input | `[4:0]` | 0 when the instruction writes no register |
-| `alloc_pd` | input | `[PW-1:0]` | Physical rd |
-| `alloc_pd_old` | input | `[PW-1:0]` | Previous mapping of rd |
-| `alloc_ps1` | input | `[PW-1:0]` | Physical rs1 (the head CSR unit reads it) |
-| `alloc_is_load` | input | `1` | Load |
-| `alloc_is_store` | input | `1` | Store |
-| `alloc_fence` | input | `1` | fence |
-| `alloc_ser` | input | `gyrfalcon_pkg::ser_e` | Serializing kind executed at the head (CSR, mret, fence.i) |
-| `alloc_idx` | output | `[RW-1:0]` | Index the allocation takes (the tail) |
-| `full` | output | `1` | No free entry |
+| `alloc` | input | `[1:0]` | Per slot: dispatch allocates (slot 1 only with slot 0) |
+| `alloc_pc` | input | `[1:0][31:0]` | PC |
+| `alloc_insn` | input | `[1:0][31:0]` | Instruction word |
+| `alloc_next_pc` | input | `[1:0][31:0]` | Fall-through PC, or the JAL target decode redirected to |
+| `alloc_done` | input | `[1:0]` | completes at dispatch (decode exception, fence) |
+| `alloc_exc` | input | `[1:0][3:0]` | Exception detected at decode (EXC_NONE if none) |
+| `alloc_rd` | input | `[1:0][4:0]` | 0 when the instruction writes no register |
+| `alloc_pd` | input | `[1:0][PW-1:0]` | Physical rd |
+| `alloc_pd_old` | input | `[1:0][PW-1:0]` | Previous mapping of rd |
+| `alloc_ps1` | input | `[1:0][PW-1:0]` | Physical rs1 (the head CSR unit reads it) |
+| `alloc_is_load` | input | `[1:0]` | Load |
+| `alloc_is_store` | input | `[1:0]` | Store |
+| `alloc_fence` | input | `[1:0]` | fence |
+| `alloc_ser` | input | `gyrfalcon_pkg::ser_e [1:0]` | Serializing kind executed at the head (CSR, mret, fence.i) |
+| `alloc_stamp` | input | `[STW-1:0]` | this cycle (G19) |
+| `alloc_idx` | output | `[1:0][RW-1:0]` | Per slot: the index it takes (the tail, the tail + 1) |
+| `free_cnt` | output | `[RW:0]` | Empty entries |
 | `empty` | output | `1` | No entry in flight |
 | `head_idx` | output | `[RW-1:0]` | Index of the oldest entry |
 | `cmp_valid` | input | `[2:0]` | Per completion port: an entry completes |
@@ -77,26 +79,31 @@
 | `cmp_mem_rdata` | input | `[2:0][31:0]` | Word a load read |
 | `cmp_rs1` | input | `[2:0][31:0]` | rs1 value read (RVFI) |
 | `cmp_rs2` | input | `[2:0][31:0]` | rs2 value read (RVFI) |
-| `head_valid` | output | `1` | An entry is in flight |
-| `head_done` | output | `1` | The head has completed |
-| `head_pc` | output | `[31:0]` | Head PC |
-| `head_insn` | output | `[31:0]` | Head instruction |
-| `head_next_pc` | output | `[31:0]` | Head next PC |
-| `head_mispredict` | output | `1` | Head is a mispredicted branch / JALR |
-| `head_exc` | output | `[3:0]` | Head exception |
-| `head_rd` | output | `[4:0]` | Head rd (0: none) |
-| `head_pd` | output | `[PW-1:0]` | Head physical rd |
-| `head_pd_old` | output | `[PW-1:0]` | Head previous mapping |
-| `head_ps1` | output | `[PW-1:0]` | Head physical rs1 |
-| `head_is_load` | output | `1` | Head is a load |
-| `head_is_store` | output | `1` | Head is a store |
-| `head_fence` | output | `1` | Head is a fence |
-| `head_ser` | output | `gyrfalcon_pkg::ser_e` | Head serializing kind |
-| `head_mem_addr` | output | `[31:0]` | Head access address |
-| `head_mem_rdata` | output | `[31:0]` | Head load word |
-| `head_rs1` | output | `[31:0]` | Head rs1 value |
-| `head_rs2` | output | `[31:0]` | Head rs2 value |
-| `retire` | input | `1` | the head leaves (commit or trap) |
+| `iss_valid` | input | `[2:0]` | Per issue port (ALU0, ALU1, LS): a station selected an entry |
+| `iss_idx` | input | `[2:0][RW-1:0]` | Its ROB index |
+| `iss_seq` | input | `[2:0][STW-1:0]` | Its issue sequence number (G19) |
+| `head_valid` | output | `[1:0]` | Per head slot: an entry is there (slot 1: two in flight) |
+| `head_done` | output | `[1:0]` | It has completed |
+| `head_pc` | output | `[1:0][31:0]` | Head PC |
+| `head_insn` | output | `[1:0][31:0]` | Head instruction |
+| `head_next_pc` | output | `[1:0][31:0]` | Head next PC |
+| `head_mispredict` | output | `[1:0]` | Head is a mispredicted branch / JALR |
+| `head_exc` | output | `[1:0][3:0]` | Head exception |
+| `head_rd` | output | `[1:0][4:0]` | Head rd (0: none) |
+| `head_pd` | output | `[1:0][PW-1:0]` | Head physical rd |
+| `head_pd_old` | output | `[1:0][PW-1:0]` | Head previous mapping |
+| `head_ps1` | output | `[1:0][PW-1:0]` | Head physical rs1 |
+| `head_is_load` | output | `[1:0]` | Head is a load |
+| `head_is_store` | output | `[1:0]` | Head is a store |
+| `head_fence` | output | `[1:0]` | Head is a fence |
+| `head_ser` | output | `gyrfalcon_pkg::ser_e [1:0]` | Head serializing kind |
+| `head_mem_addr` | output | `[1:0][31:0]` | Head access address |
+| `head_mem_rdata` | output | `[1:0][31:0]` | Head load word |
+| `head_rs1` | output | `[1:0][31:0]` | Head rs1 value |
+| `head_rs2` | output | `[1:0][31:0]` | Head rs2 value |
+| `head_stamp` | output | `[1:0][STW-1:0]` | Head dispatch cycle (G19) |
+| `head_iss` | output | `[1:0][STW-1:0]` | Head issue sequence number (G19) |
+| `retire_cnt` | input | `[1:0]` | 0, 1 or 2 leave (commit or trap) |
 
 : gyrfalcon_rob ports
 
@@ -122,4 +129,4 @@ No result value is stored (G9): a retiring instruction's rd value is read from t
 
 Head and tail pointers carry a wrap bit (`full` when the indices match and the wrap bits differ). Allocation writes the tail; completions set `done` and their fields; `retire` advances the head. Flush empties the buffer: head and tail both become head plus `retire`. The `done` bits reset to 0; payload fields have no reset (written at allocation before they are read).
 
-**Planned (stage 3)**: two allocations and two retires a cycle. **Planned (stage 4)**: the age compare for `CKPT_RESTORE` invalidation (entries younger than a mispredicted branch), and the tail returning to the entry after the branch.
+**Built (stage 3)**: two allocations a cycle (`alloc_idx[1]` = tail + 1, slot 1 only with slot 0); two head views (slot 1 the entry behind the head, valid when two are in flight); `retire_cnt` 0..2. Per entry, the G19 stamps: the dispatch cycle and the last issue sequence number, written by three issue ports. **Planned (stage 4)**: the age compare for `CKPT_RESTORE` invalidation (entries younger than a mispredicted branch), and the tail returning to the entry after the branch.

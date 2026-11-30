@@ -28,25 +28,25 @@ PRD §5. Directed tests reach the cases a person thinks of; an out-of-order core
 | Item | What | Stage | Status |
 |------|------|-------|--------|
 | rv32ui, rv32mi | riscv-tests, peregrine's runner by path, spike lockstep at func and full | 1 | **Built**: 42/42, 12/12 (peregrine's four rv32mi exclusions) |
-| rv32um, arch-test M | | 2 | Planned |
-| arch-test I, Zifencei, privilege | The 3.10.0 pin, common-rv32i's shared harness | 2-5 | Planned |
+| rv32um, arch-test M | | 2 | **Built**: rv32um, arch-test M 8/8, on both multiply builds |
+| arch-test I, Zifencei, privilege | The 3.10.0 pin, common-rv32i's shared harness | 2-5 | **Built**: Zifencei (stage 2); I and privilege planned |
 | rv32ua, arch-test A | gyrfalcon-A | 6 | Planned |
-| Rename directed | WAW, WAR, x0 as destination, chains, free-list exhaustion at the sizing invariant | 1 | **Built** (`rename_basic.s`); intra-pair dependence at stage 3 |
+| Rename directed | WAW, WAR, x0 as destination, chains, free-list exhaustion at the sizing invariant | 1 | **Built** (`rename_basic.s`); intra-pair dependence in the random streams' pair shapes (stage 3) |
 | Memory directed | Forwarding, youngest store wins, partial overlap, load behind an unknown store address, buffer full, fence, wrong-path store squash | 1 | **Built** (`mem_basic.s`); uncached window at stage 5 |
 | Recovery directed | A mispredict under every checkpoint count, during a busy M op, nested mispredicts; both modes | 2-4 | Planned |
-| Trap directed | Every cause with older and younger instructions in flight; interrupts during an M op, a D\$ miss, a wrong path | 2-5 | Planned (interrupts untested until stage 5) |
+| Trap directed | Every cause with older and younger instructions in flight; interrupts during an M op, a D\$ miss, a wrong path | 2-5 | Interrupts during an M op **built** (stage 2, peregrine's timer source on the generated M programs); the rest planned |
 | gyrfalcon-A directed | LR/SC success, SC failure across a trap or interrupt, every AMO, `aq`/`rl` on RVFI | 6 | Planned |
-| Random streams | House generator in `dv/`, constrained-random, always terminating, seeds logged (G18) | 3 | Planned |
+| Random streams | House generator in `dv/`, constrained-random, always terminating, seeds logged (G18) | 3 | **Built** (`stream_gen.py`, `test_gyrfalcon_stream.py`): spike lockstep on the two-wide and scalar builds, every stage-3 case reached |
 | `RECOVERY_MODE` equivalence | Identical retire traces in both modes on every battery and stream | 4 | Planned |
 | Targeted formal | In-order commit; precision; recovery correctness; free-list conservation; bounded liveness; SC failure and reservation granularity | after 6 | Planned |
 
 : Verification items
 
-## What the stage-1 suite checks on every run
+## What the suite checks on every run
 
 - **Spike lockstep** on the (pc, insn) stream and every trap's cause, epc and tval.
-- **Trace checks**: retire order, x0 never written, trap beats write nothing and are followed by their target, and **exactly one memory write per retired store** (the out-of-order replacement for peregrine's "every data request belongs to a retired access": a wrong-path load may read, but no squashed store may write).
+- **Trace checks**: retire order, x0 never written, trap beats write nothing and are followed by their target, and **every retired store written to memory exactly once, or still committed in the store buffer at the stop** (the out-of-order replacement for peregrine's "every data request belongs to a retired access": a wrong-path load may read, but no squashed store may write). From stage 3, two retirements a cycle are sampled oldest first.
 - **Coverage gates on the directed programs**: each must reach its machine states, counted off internal signals; a run that never got there fails. Stage 1 reached ROB-full-with-the-free-list-empty, store-to-load forwarding, partial-overlap replay, a load held by an unknown store address, a full store buffer, mispredicts and out-of-order completion.
 - **Memory stalls**: the directed programs run at 0, 10 and 25% random `mem_wait`.
 
-Mutation (stage 1): forwarding from the oldest instead of the youngest overlapping store, no map restore on flush, and loads ignoring the older-store-address rule are each caught.
+Mutation (stage 1): forwarding from the oldest instead of the youngest overlapping store, no map restore on flush, and loads ignoring the older-store-address rule are each caught. Stages 2 and 3 carry their own mutant lists (MAS Chapter 5).
