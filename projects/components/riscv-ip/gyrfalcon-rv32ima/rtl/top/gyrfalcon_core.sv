@@ -1360,16 +1360,16 @@ module gyrfalcon_core #(
     // instructions and fences stay slot-0 only).  A mispredict in slot 1
     // waits for the head under FLUSH_RESTART (it flushes there); under
     // CKPT_RESTORE it was repaired when it resolved and commits like any
-    // other.  Behind a slot-0 mispredict, slot 1 waits a cycle: under
-    // CKPT_RESTORE it can be a wrong-path instruction in the cycle a
-    // registered restore (RESTORE_REG = 1) removes it.  The predictor trains one control-flow
+    // other.  Behind a slot-0 mispredict, slot 1 waits a cycle only under
+    // FLUSH_RESTART or the registered restore (RESTORE_REG = 1), where it can
+    // be a wrong-path instruction not yet removed.  The predictor trains one control-flow
     // instruction a cycle, so slot 1 also waits behind one in slot 0.
     logic [1:0] c_trains;
     for (genvar k = 0; k < 2; k++) begin : g_trains
         assign c_trains[k] = (hx_insn[k][6:0] == OPC_BRANCH) || (hx_insn[k][6:0] == OPC_JALR) ||
                              (hx_insn[k][6:0] == OPC_JAL) || hx_ptaken[k];
     end
-    assign c1_commit = (COMMIT_W == 2) && c_normal && !h_mispredict &&
+    assign c1_commit = (COMMIT_W == 2) && c_normal && !(h_mispredict && (!CKPT || RESTORE_REG)) &&
                        hx_valid[1] && hx_done[1] && (hx_exc[1] == EXC_NONE) &&
                        !hx_fence[1] && (hx_ser[1] == SER_NONE) &&
                        (CKPT || !hx_mispredict[1]) && !(BP_EN && c_trains[0] && c_trains[1]);

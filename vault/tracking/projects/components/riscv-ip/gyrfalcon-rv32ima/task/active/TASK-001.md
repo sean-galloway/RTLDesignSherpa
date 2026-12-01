@@ -239,7 +239,7 @@ RTL (`rtl/top/gyrfalcon_core.sv` and the fubs):
   | Restore | Stream cycles | Predictor cycles | OOC period |
   |---------|--------------:|-----------------:|-----------:|
   | registered | 280,167 | 117,724 | 25.42 ns |
-  | same cycle | 268,872 | 113,041 | 25.05 ns |
+  | same cycle | 268,843 | 113,040 | 25.05 / 26.07 ns |
 
 Verification:
 - Every stage 1-3 suite runs in both recovery modes; the sim work
@@ -254,7 +254,12 @@ Verification:
 - Fourteen mutants (M11-M24), all caught on the shipped default (MAS
   Chapter 5).  M24 (slot 1 commits behind a mispredicted slot 0) fails
   only the flush and registered cells: under the same-cycle default that
-  wait is unnecessary.  Relaxing it is a follow-up, not done.
+  wait is unnecessary.  Relaxed (owner: "do option 1"): the default no
+  longer waits; FLUSH_RESTART and RESTORE_REG = 1 keep it.  Measured 29
+  fewer stream cycles, 1 fewer predictor-stream cycle (right-path work
+  behind a restored branch is rarely done when it reaches the head):
+  kept for correctness and less logic, not speed.  M24 rerun on the new
+  RTL: the same 18 cells fail.
 
 Docs: MAS 4.9 (results), recovery, configuration, verification; HAS
 build plan, execution model, port spec, performance (A/B tables and the
@@ -267,9 +272,11 @@ Gate results (2026-11-30):
 - `SEED=2026` at full, 141,175 retired in every stream cell, identical
   digests: stage-3 machine 315,621 cycles (IPC 0.447), scalar 305,216
   (0.463), predictor + flush 309,335 (0.456), registered restore 280,167
-  (0.504), same-cycle default 268,872 (0.525).
+  (0.504), same-cycle default 268,843 (0.525).
 - G22 OOC (xc7a100tcsg324-1, 13.333 ns, 0.2 ns uncertainty): WNS
-  -11.715 ns, about 40 MHz, 55,297 LUTs / 17,625 FFs; the worst path is
+  -11.715 ns, then -12.738 ns after the slot-1 relaxation (same path,
+  same logic delay, routing only: about 1 ns placement spread), 38 to
+  40 MHz, 55,274 LUTs / 17,646 FFs; the worst path is
   ROB-head commit decode into wakeup and LS / ALU select (31 levels, 80%
   route) in all four builds.
 

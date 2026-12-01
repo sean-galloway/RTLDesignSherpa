@@ -169,7 +169,7 @@ Four are caught narrowly:
 - **M21** is architecturally correct. Killed checkpoints stay allocated until the next flush, so dispatch stalls on a full ring. Only the suite's performance assertion catches it; the gate stream cells fail on a coverage miss (no two mispredicts resolved together on those seeds), not a catch.
 - **M19** can act only in the registered variant, so only its two cells see it.
 
-M24 fails no same-cycle cell. In the default, a mispredicted branch reaches the head at least a cycle after its restore, so nothing behind it in slot 1 is on the wrong path. The slot-1 wait is needed under `FLUSH_RESTART` and the registered variant, and costs the default cycles it need not.
+M24 removes the slot-1 wait in every build, and fails no same-cycle cell. In the default, a mispredicted branch reaches the head at least a cycle after its restore, so nothing behind it in slot 1 is on the wrong path. The RTL now keeps the wait only under `FLUSH_RESTART` and the registered variant; M24, rerun on that RTL, fails the same 18 cells.
 
 An earlier run on the registered default had three flush cells fail spuriously: the ckpt and flush builds of a level shared a work directory. The work directories are now per build (the handbook's test-runner note records the failure).
 

@@ -135,7 +135,7 @@ CITES = [
     (CORE, 1354, "assign c_trap   = c_irq || c_exc;"),
     (CORE, 1355, "assign c_commit = c_ser_go || c_fence_go || c_normal;"),
     (CORE, 1356, "assign c_retire = c_trap || c_commit;"),
-    (CORE, 1372, "assign c1_commit = (COMMIT_W == 2) && c_normal && !h_mispredict &&"),
+    (CORE, 1372, "assign c1_commit = (COMMIT_W == 2) && c_normal && !(h_mispredict && (!CKPT || RESTORE_REG)) &&"),
     (CORE, 1373, "hx_valid[1] && hx_done[1] && (hx_exc[1] == EXC_NONE) &&"),
     (CORE, 1369, "assign c_trains[k] = (hx_insn[k][6:0] == OPC_BRANCH) || (hx_insn[k][6:0] == OPC_JALR) ||"),
     (CORE, 1370, "(hx_insn[k][6:0] == OPC_JAL) || hx_ptaken[k];"),
@@ -549,19 +549,21 @@ def build_commit(wb):
                        ("a head is serializing or normal, never both",
                         lambda t, s, n, m, c: not (s and n), f"{CORE}:1351-1352")])
     km.kmap("c1_commit (the second commit slot)", f"{CORE}:1372-1375",
-            "c1_commit = (COMMIT_W == 2) && c_normal && !h_mispredict && hx_valid[1] && hx_done[1] && "
+            "c1_commit = (COMMIT_W == 2) && c_normal && !(h_mispredict && (!CKPT || RESTORE_REG)) && hx_valid[1] && hx_done[1] && "
             "(hx_exc[1] == EXC_NONE) && !hx_fence[1] && (hx_ser[1] == SER_NONE) && "
             "(CKPT || !hx_mispredict[1]) && !(BP_EN && c_trains[0] && c_trains[1])",
             [("c_normal", "slot 0 commits normally", f"{CORE}:1351"),
-             ("h_mis", "h_mispredict: slot 0 is a mispredict", f"{CORE}:1372"),
+             ("h_mis", "h_mispredict && (!CKPT || RESTORE_REG): slot 0 is a mispredict whose wrong path may "
+              "not be removed yet (FLUSH_RESTART or the registered restore)", f"{CORE}:1372"),
              ("ready1", "hx_valid[1] && hx_done[1]: the entry behind the head is complete", f"{CORE}:1373"),
              ("plain1", "no exception, fence or serializing kind in slot 1, and no mispredict under "
               "FLUSH_RESTART", f"{CORE}:1373-1375"),
              ("train2", "BP_EN && c_trains[0] && c_trains[1]: both would train the predictor "
               "(one update a cycle)", f"{CORE}:1369-1375")],
             lambda n, m, r, p, t: int(n and not m and r and p and not t),
-            "EXACTLY ONE 1-cell. Slot 1 never commits with a slot-0 trap, serializing commit, fence or "
-            "mispredict, so recovery and rv32_csr stay single-slot (owner decision 2026-11-29), and "
+            "EXACTLY ONE 1-cell. Slot 1 never commits with a slot-0 trap, serializing commit or fence, "
+            "nor behind a slot-0 mispredict under FLUSH_RESTART or the registered restore (the "
+            "same-cycle default has already removed the wrong path), so recovery and rv32_csr stay single-slot (owner decision 2026-11-29), and "
             "never as a second predictor update in the cycle.",
             depends_only_on="these five (and COMMIT_W = 2).",
             rtl_sop="c_normal & !h_mis & ready1 & plain1 & !train2")

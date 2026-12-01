@@ -76,7 +76,7 @@ The ROB tail needs no checkpoint: it returns to the branch's own index + 1.
   - the checkpoint ring is cut back;
   - the fetch buffer empties, fetch restarts at the resolved next PC, and dispatch holds for the cycle.
 - **Busy bits need no restore.** A register the restored map names is either written or has an older producer still in flight. A freed register is set busy again when it is next allocated.
-- **At commit,** a mispredicted branch commits normally: nothing flushes, the recovery is done. Slot 1 waits a cycle behind a slot-0 mispredict, because in the registered variant's restore cycle slot 1 can be a wrong-path instruction about to be removed. The default keeps the rule; it was measured with it. A mispredict in slot 1 commits there. The trap, `mret` and `fence.i` paths keep `FLUSH_RESTART` at the head in both modes.
+- **At commit,** a mispredicted branch commits normally: nothing flushes, the recovery is done. Behind a slot-0 mispredict, slot 1 waits a cycle only in the registered variant, where in the restore cycle it can be a wrong-path instruction about to be removed (and under `FLUSH_RESTART`, where the head flushes). In the default the restore came at least a cycle earlier, so slot 1 is on the right path and commits. A mispredict in slot 1 commits there. The trap, `mret` and `fence.i` paths keep `FLUSH_RESTART` at the head in both modes.
 
 ## FLUSH_RESTART with the predictor
 
@@ -109,12 +109,12 @@ The same front end, decode redirect and training. A mispredict flushes at commit
 - **The restore point.** Same `SEED`, same programs, two-wide, measured OOC at G22 (xc7a100t-1, 0.2 ns uncertainty):
 
 | Restore | Stream cycles | Predictor-stream cycles | Routed period (ns) | M instructions / s |
-|------------------------------|----------:|----------:|----------:|----------:|
+|----------------------------------|---------:|---------:|--------------:|------------:|
 | Registered (`RESTORE_REG = 1`) | 280,167 | 117,724 | 25.42 | 19.8 |
-| Same cycle (`RESTORE_REG = 0`) | 268,872 | 113,041 | 25.05 | 21.0 |
+| Same cycle (`RESTORE_REG = 0`) | 268,843 | 113,040 | 25.05, 26.07 | 21.0, 20.1 |
 
 : The restore-point A/B
 
-The same-cycle restore saves a cycle per mispredict and is not slower: the worst path in both builds is commit decode into wakeup and select, and the restore is on neither. It ships as the default; the registered restore stays as a build option with its own cells (`ckpt_reg`, `w2_reg`).
-- **Clock:** about 40 MHz, against a 75 MHz floor that G22 reports and does not chase (HAS Chapter 5).
-- **Open:** under the same-cycle default, slot 1's wait behind a mispredicted slot 0 is no longer needed (the mutant that removes it fails only the flush and registered cells). Keeping it costs cycles; relaxing it is a follow-up.
+The same-cycle restore saves a cycle per mispredict, and its clock is the registered one's within placement noise (two routed runs of the default, 1 ns apart): the worst path in both builds is commit decode into wakeup and select, and the restore is on neither. It ships as the default; the registered restore stays as a build option with its own cells (`ckpt_reg`, `w2_reg`).
+- **Clock:** 38 to 40 MHz, against a 75 MHz floor that G22 reports and does not chase (HAS Chapter 5).
+- **Slot-1 wait relaxed:** the default no longer holds slot 1 behind a mispredicted slot 0 (the mutant that removes the wait everywhere fails only the flush and registered cells). Measured: 29 fewer stream cycles and one fewer predictor-stream cycle, because the right-path work behind a restored branch is rarely done when the branch reaches the head. Kept because it is correct and removes logic, not for speed. The second routed period above is this build.
