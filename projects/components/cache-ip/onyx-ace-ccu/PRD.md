@@ -241,9 +241,46 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
    the fixed flats (2026-11-28):** every task passes at every N -- N = 2
    `prove` depth 24 and `prove_book` depth 16; N = 3 and 4 `prove_fast`
    depth 32, `prove` depth 20, `prove_book` depth 16; covers 32/32, 41/41,
-   41/41. Still running: the overtake bound at N = 4, the memory-read,
-   absorption and end-to-end bounds, and the remaining mutants (onyx
-   TASK-001).
+   41/41. **The slot picks (2026-11-29/30):** the liveness harness then
+   found that the absorption pick and the replay load were lowest-first
+   with no bound (onyx BUG-007, BUG-008). The fix is the hybrid slot pick
+   (`SLOT_PICK_T` = 64): lowest-first with a rotating turn-holder, which is
+   forced after `T` overtakes, giving a bound of (T + 1)(SLOTS - 1).
+   **Final status on that RTL (onyx_ccu.sv md5 cd5fdea7; flats N=2
+   f77bfd0f, N=3 b32a4008, N=4 b28e691f):**
+   - **Safety.** Every task passes at every N: covers at depth 40;
+     `prove` at depth 24 / 20 / 20; `prove_fast` at depth 32 (N = 3, 4);
+     `prove_book` at depth 16.
+   - **Liveness, passing at N = 2 / 3 / 4:** the liveness cover; the
+     overtake bound L1b (depth 61 / 61 / 80); the write-port bounds L4 and
+     L4.rr (46 / 55 / 63); and the absorption round-robin L2.absrr
+     (78 / 87 / 95).
+   - **The memory read L2.mard** passes at N = 3 and 4 (depth 60). At
+     N = 2 it was stopped clean at frame 50.
+   - **The replay line bound L2.rplline** (bound 30, needs depth 32) was
+     stopped clean at frames 47 / 45 / 44.
+   - **The gather, G1, G2 and the count lemma:** proven unbounded by
+     k-induction (k = 12) at every N.
+   - **The gather, G3** (a CD beat is refused at most SIG cycles): no
+     failure through steps 34 / 21 / 20, but not proven. k-induction is
+     inconclusive and abc pdr gave no verdict in 18 h. This is open as
+     onyx ISSUE-003.
+   - **The pick overtake bounds** were checked at T = 1 and 2 (not at the
+     shipped 64) with N = 2 / 3 / 4:
+     - The absorption and the memory AR pass at every T and N; the
+       absorption reaches its bound exactly.
+     - The replay passes at T = 1, N = 2 (depth 80). The other five
+       cases were stopped clean at frames 60 to 80.
+     - The memory-AR and replay bounds are sound, but they were not
+       shown to be tight.
+   - **Mutants.** Every mutant fails, including the pick mutants (never
+     forcing, the pointer never advancing, the `r_mar_th` latch dropped).
+     The memory-AR pick mutants fail only with ready stalls of up to 4
+     cycles (E = 4).
+   - **Depths are BMC bounds.** Each `.sby` header gives every depth
+     with its time and exit code; a run marked stopped has no exit code.
+   - **Status:** criterion 3 is met, except that G3 is not proven
+     (ISSUE-003).
 4. **Observation.** Every D9 event class visible on MonBus in simulation
    and captured on at least one FPGA board. **Met 2026-11-27:** the
    seven classes (TXN_START, MEM_READ, GATHER_DONE, READ_WASTED, ABSORB,

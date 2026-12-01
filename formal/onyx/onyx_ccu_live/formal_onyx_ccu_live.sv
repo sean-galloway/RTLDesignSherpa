@@ -107,18 +107,120 @@
 // "Bounds" block, with its derivation; the .sby depth is init + the
 // largest bound in the task + margin.
 //
+// RESULTS ON THE HYBRID-PICK RTL (2026-11-29..12-01: onyx_ccu.sv md5
+// cd5fdea7, commit 918f8e5e6 -- BUG-007 / BUG-008 hybrid slot picks,
+// SLOT_PICK_T = 64, RPL_PRIO_BURSTS = 4; T = 64 flats N=2 f77bfd0f, N=3
+// b32a4008, N=4 b28e691f; the overtake runs used T = 1 / T = 2 flats of the
+// same RTL that differ only in the T literal.  Per-task lines with depths,
+// wall times and exit codes are in the three .sby headers.  BMC bounds, not
+// proofs, unless marked PROVEN):
+//   covers, L1b, L4, L4.rr, L2.absrr: PASS at N=2/3/4 to the .sby depths.
+//   L2.mard PASS N=3 / N=4 (depth 60); N=2 BMC-clean through frame 50 (stopped).
+//   L2.rplline BMC-clean through frames 47 / 45 / 44 of depth 60 (stopped;
+//           the bound needs 32, the f3 / kcnt mutants fail it at step 39).
+//   L3d     G1 + G2 + the count lemma PROVEN (k-induction, k=12) at N=2/3/4.
+//           G3 (CD refused <= SIG) BMC-clean through step 34 / 21 / 20 (N=2 /
+//           3 / 4, stopped).  NOT proven: k-induction (k=16) fails on an
+//           unreachable state (rc=4), and with strengthening lemmas tried in a
+//           scratch copy (snoop-queue entries live and foreign, CRs owed =
+//           entries, occupancy, IO slot registers; none kept here) the
+//           remaining counterexample to induction sits in the IO write slot's
+//           bookkeeping (r_iow_slot_vld drops while the slot still owes a CR).
+//           abc pdr gave no verdict in 18 h.  The open question G3 leaves:
+//           three IO-owned slots owing CRs at once would put three writers on
+//           the IO's buffer and break SIG = 1 at N = 3; a cover for it is
+//           unreached to step 19 at N = 3 (stopped), not ruled out.
+//   Overtakes, parametric in T, checked at T = 1 and 2 only (the shipped
+//           T = 64 gives 195): ABS PASS all six (T, N) at E=0; MAR PASS all
+//           six at E=0 and E=4; RPL PASS T=1 N=2 E=4 (depth 80), the other
+//           five BMC-clean through frames 74 / 60 (T=1 N=3 / 4) and 80 / 75 /
+//           62 (T=2 N=2 / 3 / 4) of depths 80 / 110 (stopped).  E=4 includes
+//           every E=0 behaviour (each fairness assumption is a wait < E); the
+//           E=0 RPL runs were stopped as superseded.  Tightness: ABS reaches
+//           its bound (T=1 step 55, T=2 step 83); MAR and RPL reach bound-1 =
+//           5 (T=1, E=4, steps 21 / 24) and the bound is unreached to depth
+//           90 -- sound, not shown exact.  These runs used this wrapper with
+//           6-bit counters, equivalent below 63 (the bound here is <= 9).
+//   Mutants (each fails the property it targets): defer rule removed and
+//           the IO write's age removed -> L1b step 18; age order symmetric ->
+//           L4 step 4; write-port pointer frozen -> L4.rr step 39 and absrr
+//           step 45; r_rpl_prio never set and the burst counter never at K ->
+//           rplline step 39; RAW hold line-blind -> mard step 5; CD pointer
+//           frozen -> G3 step 8; AC with no snoop out only -> G1 step 5; CR
+//           with one out only -> G2 step 6; per pick, never-forces and
+//           pointer-never-advances: ABS step 54 (E=0), RPL step 26 (E=4),
+//           MAR step 23 (E=4); r_mar_th dropped (the held AR re-reads the
+//           threshold) -> MAR step 23 at E=4.  The three MAR mutants PASS to
+//           depth 80 at E=0 and E=2: without ready stalls the held AR and the
+//           competing slots never build up the overtakes, so they are caught
+//           only at E=4.
+//   The end-to-end L2.mar / L2.rpl / L2.abs / e2e tasks are retired: their
+//           bounds now carry (T+1)*(SLOTS-1) overtakes (thousands of steps at
+//           T = 64); L2 is closed by its decomposition.
+//
 // RESULTS ON THE K-BURST REPLAY RTL (2026-11-28: onyx_ccu.sv md5 0825cd29,
 // RPL_PRIO_BURSTS = 4 pinned in the Makefiles' --param list; flats N=2 md5
 // b4f9752f, N=3 23c29457, N=4 2e8575d1; LIVE_E=0; BMC bounds, not proofs):
-//   covers  N=2 19 / 19 (1727 s), N=3 19 / 19 (4099 s), N=4 @K4COV@
-//   L1b     PASS N=2 (depth 61, 3640 s); N=3 / N=4 @K4L1B@
+//   covers  N=2 19 / 19 (1727 s), N=3 19 / 19 (4099 s), N=4 19 / 19 (31632 s)
+//   L1b     PASS N=2 (depth 61, 3640 s), N=3 (61, 6616 s), N=4 (80, 63577 s)
 //   L4      PASS N=2 (46, 70 s), N=3 (55, 2690 s), N=4 (63, 3887 s); L4.rr
 //           alone PASS N=2 / 3 / 4 (115 / 2911 / 3437 s)
 //   L2.rpl  bound re-derived for the K-burst rule (98 derived, 118
-//           asserted, depth 128): @K4RPL@
+//           asserted, depth 128): PASS N=2 (10524 s), N=3 (5569 s),
+//           N=4 (8802 s)
 //   L2.mr   bound unchanged (an armed replay still goes out as one line).
-//   L2.mar, L2.abs, L3: @K4LONG@
-//   mutants @K4MUT@
+//   L2.mar, L2.abs, L3: see the slow-BMC note below.
+//   F5 (the ap_r_stable mutation check), settled by cover, not argument: on
+//           this RTL the F5 window -- replay priority armed while a memory
+//           beat is presented to the requester and refused -- is UNREACHED to
+//           depth 80 at K=4 (2278 s) and at K=1 (104 s), and the invariant
+//           "r_rpl_prio => !r_mem_own" holds by BMC to depth 40 (k-induction
+//           at k=20 does not close it).  The K-burst rule arms the priority
+//           only at a TAKEN RLAST, where ownership clears, and once armed the
+//           replay is presented so memory cannot re-own; the ~r_mem_own gate
+//           is therefore redundant here, and the two F5 mutants of the gate
+//           (dropped; ownership set on the handshake) are EQUIVALENT -- their
+//           PASS at depth 24 was not a missed bug.  The mutant that restores
+//           the F5 mechanism (priority armed when memory merely PRESENTS, gate
+//           dropped) fails ap_r_stable at step 9.
+//   F6 (NEW FINDING, ap_l2_absovt, N=2 and N=3 step 33): the absorption pick
+//           is lowest-index-first, so a higher slot's PassDirty absorption is
+//           overtaken without bound while lower slots keep coming back with
+//           their own -- N=2 trace: slot 2 due from step 10; slots 0 and 1,
+//           re-granted and passed dirty again, are absorbed at steps 10, 17,
+//           24, 31 (the write port runs absorptions back to back; at each
+//           IDLE a lower slot has just become due); period 14, nothing
+//           accumulates.  Slot 2's transaction never completes.
+//   decomposed (cheaper routes to L3 and L2.abs): L3d = G1 (a queued AC is
+//           presented while < SNOOP_INFLIGHT are out), G2 (CR accepted when
+//           a snoop is out), G3 (CD refused <= SIG) -- the gather bound is
+//           those + the environment's T_AC / T_SN + FIFO order + the safety
+//           units' ap_snq_count / ap_peer_shadow; L2.absrr = the absorption
+//           candidate (per slot) is selected within the L4.rr bound: PASS
+//           N=2 (depth 79, 19 s).
+//   L3d     G1 + G2 + the count lemma PROVEN (k-induction, k=12, UNBOUNDED)
+//           at N=2 / 3 / 4 (7 / 10 / 14 s); G3 (CD refused <= SIG) by BMC,
+//           running; G4 / G5 are the safety units' ap_snq_count /
+//           ap_peer_shadow (N=3 / 4 safety PASS, depth 20).  Mutants: AC
+//           shown only with no snoop out -> ap_l3d_acv step 5; CR accepted
+//           only with exactly one out -> ap_l3d_crr step 6; CD pointer
+//           frozen -> ap_l3d_cd step 8.
+//   L2.rpl  FAILS on the RTL (finding F7): the depth-128 PASS above was too
+//           shallow (8 steps of setup).  At K=1 (same rule, bound 60) the
+//           real RTL fails ap_l2_rpl at step 70 (4951 s); at the shipped K=4
+//           ap_l2_rplovt fails at N=2 step 24 (8064 s).  F7: the replay
+//           engine loads the LOWEST-index due replay of its requester, so a
+//           higher slot's replay waits while lower slots come back -- N=2 K=1
+//           trace: all four slots cache 1's; slot 3 a CleanUnique due from
+//           step 9; the engine alternates slots 2 and 0 (re-granted fills)
+//           and never picks 3 (period ~18).  BUG-006's K-burst rule bounds
+//           memory's preemption of a LOADED replay, not this pick.
+//   L2.abs  FAILS on the RTL (finding F6 above, ap_l2_absovt N=2 / 3 step
+//           33); the per-candidate round-robin half holds: ap_l2_absrr PASS
+//           N=2 / 3 / 4 (depth 79 / 96 / 112; 19 / 854 / 81 s), the
+//           frozen-pointer mutant fails it at step 45.
+//   mutants (N=2) also: line-blind hold -> ap_l2_mar step 46 (76195 s);
+//           absorption waits on any AW -> ap_l2_abs step 78 (18054 s).
 //
 // RESULTS ON THE FINAL RTL OF THIS ROUND (2026-11-27: BUG-004/005/006 + F5
 // fixed (r_mem_own) + per-entry ages with the IO read and write separate;
@@ -277,6 +379,12 @@
 `endif
 `ifndef LIVE_E
 `define LIVE_E 0
+`endif
+`ifndef LIVE_K
+`define LIVE_K 4
+`endif
+`ifndef LIVE_T
+`define LIVE_T 4
 `endif
 
 module formal_onyx_ccu_live #(
@@ -545,6 +653,18 @@ module formal_onyx_ccu_live #(
     logic [NP-1:0]  obs_aw_younger;
     logic [NRQ*AW-1:0] obs_cand_addr_f;
     logic           obs_ior_busy, obs_iow_busy;
+    logic [NP*3-1:0] obs_snq_cnt_f;   // per peer: slots queued for an AC (L3d)
+    logic [NP*2-1:0] obs_sni_cnt_f;   // per peer: ACs accepted, not answered (L3d)
+    logic           obs_absc_vld;     // the absorption is a write-port candidate (L2.absrr)
+    logic [1:0]     obs_absc_slot;    // ... for this slot (the lowest due one)
+    logic [3:0]     obs_abs_issued;
+    logic [3:0]     obs_absc_elig;    // the absorption pick's eligibility vector
+    logic [WSW-1:0] obs_w_sel;
+    logic [1:0]     obs_w_slot;
+    logic [LINE_W-1:0] obs_wfly_line;   // the line of the write-port burst in flight (BUG-002 hold)
+    logic [NRQ-1:0] obs_rpl_vld;     // a replay is loaded per requester (L2.rplline)
+    logic [NRQ*2-1:0] obs_rpl_slot_f; // the loaded replay's slot per requester
+    logic           obs_mar_vld;     // a presented memory AR is held (L2.mard)
     logic [SLOTS*RQW-1:0] obs_dir_f;
 
     // ------------------------------------------------------------------
@@ -672,12 +792,23 @@ module formal_onyx_ccu_live #(
         .\r_dir[2] (obs_dir_f[2*RQW +: RQW]), .\r_dir[3] (obs_dir_f[3*RQW +: RQW]),
         .\r_line[0] (obs_line_f[0*LINE_W +: LINE_W]), .\r_line[1] (obs_line_f[1*LINE_W +: LINE_W]),
         .\r_line[2] (obs_line_f[2*LINE_W +: LINE_W]), .\r_line[3] (obs_line_f[3*LINE_W +: LINE_W]),
-        .\w_sni_head[0] (obs_sni_head_f[0 +: 2]), .\w_sni_head[1] (obs_sni_head_f[2 +: 2])
+        .\w_sni_head[0] (obs_sni_head_f[0 +: 2]), .\w_sni_head[1] (obs_sni_head_f[2 +: 2]),
+        .\r_snq_cnt[0] (obs_snq_cnt_f[0 +: 3]), .\r_snq_cnt[1] (obs_snq_cnt_f[3 +: 3]),
+        .\r_sni_cnt[0] (obs_sni_cnt_f[0 +: 2]), .\r_sni_cnt[1] (obs_sni_cnt_f[2 +: 2]),
+        .w_absc_vld(obs_absc_vld), .w_absc_slot(obs_absc_slot), .r_abs_issued(obs_abs_issued), .w_absc_elig(obs_absc_elig),
+        .r_w_sel(obs_w_sel), .r_w_slot(obs_w_slot), .r_wfly_line(obs_wfly_line),
+        .r_rpl_vld(obs_rpl_vld), .r_mar_vld(obs_mar_vld),
+        .\r_rpl_slot[0] (obs_rpl_slot_f[0 +: 2]), .\r_rpl_slot[1] (obs_rpl_slot_f[2 +: 2]),
+        .\r_rpl_slot[2] (obs_rpl_slot_f[4 +: 2])
 `ifdef NP3UP
         , .\w_sni_head[2] (obs_sni_head_f[4 +: 2]), .\w_cand_addr[3] (obs_cand_addr_f[3*AW +: AW])
+        , .\r_snq_cnt[2] (obs_snq_cnt_f[6 +: 3]), .\r_sni_cnt[2] (obs_sni_cnt_f[4 +: 2])
+        , .\r_rpl_slot[3] (obs_rpl_slot_f[6 +: 2])
 `endif
 `ifdef NP4
         , .\w_sni_head[3] (obs_sni_head_f[6 +: 2]), .\w_cand_addr[4] (obs_cand_addr_f[4*AW +: AW])
+        , .\r_snq_cnt[3] (obs_snq_cnt_f[9 +: 3]), .\r_sni_cnt[3] (obs_sni_cnt_f[6 +: 2])
+        , .\r_rpl_slot[4] (obs_rpl_slot_f[8 +: 2])
 `endif
     );
 
@@ -1233,17 +1364,46 @@ module formal_onyx_ccu_live #(
     // of it), each a full burst T_W, then its own IDLE select + AW (2+E).
     localparam integer D_L4RR  = NW * T_W + 2 + E;
     localparam integer B_L4RR  = D_L4RR + (D_L4RR + 4) / 5;
+    // the three slot picks' overtake bounds (onyx BUG-007 / BUG-008, the
+    // hybrid pick, T = SLOT_PICK_T): lowest-first by default; the turn-holder
+    // (first eligible at/after the pick's pointer) is forced once T takes
+    // went elsewhere; the pointer advances past the turn-holder only when it
+    // is taken.  A continuously eligible slot is overtaken at most
+    // (T+1)*(SLOTS-1) times -- the rds-rtl-review's exhaustive model of the
+    // pick (worst case reached exactly; the memory AR's held AR does not
+    // raise it).  The RTL header's (T+1)*SLOTS - 1, and a first draft here,
+    // are upper bounds: they count a final T overtakes that cannot follow
+    // the SLOTS-1 advances in full.  Counted per CONTINUOUS ELIGIBILITY with
+    // the RTL's own notion of a take: the absorption selected (count resets
+    // when w_absc_elig[s] falls -- an old write-back on the line), the
+    // replay LOADED (eligibility only falls on its load), the memory AR
+    // handshaken (resets through the BUG-002 hold).  No margin.  Tightness
+    // (T=1, N=2): the absorption count reaches the bound (step 55; T=2:
+    // step 83); the memory-AR and replay counts reach bound-1 (5, at E=4,
+    // steps 21 / 24) and the bound itself is unreached to depth 90 -- so
+    // for those two picks the bound is sound but not shown exact.
+    // T = `LIVE_T must equal the flat's SLOT_PICK_T.  The properties are
+    // parametric in T and are checked at T = 1 and 2 only; the shipped
+    // default T = 64 gives 195 at SLOTS = 4, past any BMC depth here.
+    // Counters are 8 bits, saturating at 255 > 195.
+    localparam integer T_PICK    = `LIVE_T;
+    localparam integer B_OVT_ABS = (T_PICK + 1) * (SLOTS - 1);   // max overtakes allowed
+    localparam integer B_OVT_RPL = (T_PICK + 1) * (SLOTS - 1);
+    localparam integer B_OVT_MAR = (T_PICK + 1) * (SLOTS - 1);
     // L2.mar -- a slot whose memory AR is due (AR taken, data, no DT, every
     // AC accepted, not issued) presents and hands it over within: the
-    // write-port bursts to its own line (w_wfly).  While the slot gathers
-    // every write-back to the line is held; once gathered, A-wb-coh and
-    // A-io-nsh leave only writes FIRST presented before -- the burst in
-    // flight, the NP caches' drains (one presented AW each) and the IO's
-    // one write: NP+2 bursts of T_W.  Then the lowest-index-first pick
-    // passing it over for at most SLOTS-1 lower slots plus the one held AR,
-    // each <= 1+E, + 1 for the handshake cycle.  (A first derivation
-    // counted NP+1 bursts and missed the IO's earlier write.)
-    localparam integer D_L2MAR = (NP + 2) * T_W + SLOTS * (1 + E) + 1;
+    // write-port bursts to its own line (w_wfly, BUG-002's hold).  While the
+    // slot gathers every write-back to the line is held; once gathered the
+    // coherence assumptions leave the writes FIRST presented before (the
+    // burst in flight, the NP caches' drains, the IO's one write) and, for an
+    // IO read slot only, one write-back per cache after (ReadOnce leaves an
+    // Exclusive holder free to store and evict once): 2*NP+2 bursts of T_W.
+    // Then the hybrid AR pick (BUG-007) passes it over at most B_OVT_MAR
+    // times per continuous-eligibility interval, each <= 1+E, + 1 for the
+    // handshake.  (History: NP+1 missed the IO's earlier write; NP+2 missed
+    // the IO-read case's post-gather write-backs -- ap_mard_bursts N=2
+    // step 34, an IO read slot whose line both caches wrote back twice.)
+    localparam integer D_L2MAR = (2 * NP + 2) * T_W + (B_OVT_MAR + 1) * (1 + E) + 1;
     localparam integer B_L2MAR = D_L2MAR + (D_L2MAR + 4) / 5;
     // L2.mr -- a memory beat for a slot whose gather is complete (forward
     // or drop) waits at most for one replay line to the same requester:
@@ -1262,26 +1422,36 @@ module formal_onyx_ccu_live #(
     // plus K whole bursts (each counted at its RLAST once its first beat was
     // taken while the replay waited); r_rpl_prio then arms and the replay
     // goes out whole -- per line (K+1) bursts of FB beats + its own FB beats
-    // = (K+2)*FB beats at 1+E; at most SLOTS-1 other slots' lines ahead of
-    // it in the engine plus its own: SLOTS lines, + the engine's pick and
-    // the done flag (2).  98 at K = 4, E = 0.  (The K=1 rule gave
+    // = (K+2)*FB beats at 1+E; at most B_OVT_RPL other slots' lines ahead
+    // of it in the engine (the hybrid pick, BUG-008) plus its own, + the
+    // engine's pick and the done flag (2).  (Under the pure rotation it was
+    // SLOTS lines: 98 at K = 4, E = 0.)  (The K=1 rule gave
     // SLOTS*2*FB*(1+E)+2 = 34; before BUG-006 the wait was unbounded --
     // finding F3.)
-    localparam integer K_RPL   = 4;        // the flat's RPL_PRIO_BURSTS (Makefile --param)
-    localparam integer D_L2RPL = SLOTS * (K_RPL + 2) * FB * (1 + E) + 2;
+    localparam integer K_RPL   = `LIVE_K;  // the flat's RPL_PRIO_BURSTS (Makefile --param; 4 ships)
+    localparam integer D_L2RPL = (B_OVT_RPL + 1) * (K_RPL + 2) * FB * (1 + E) + 2;
     localparam integer B_L2RPL = D_L2RPL + (D_L2RPL + 4) / 5;
-    // L2.abs -- a gathered PassDirty slot's absorption lands (BRESP) within:
-    // the old write-backs to its line it waits for (w_abs_old_wb), then its
-    // own round-robin turn.  Every selection lowers the rank of every
-    // candidate continuously present (the one chosen is ahead of them all),
-    // so the old write-backs -- candidates from the gather on -- are all
-    // taken within NW-1 selections after the burst in flight; the
-    // absorption, a candidate only then, waits at most NW-1 more and is
-    // chosen: 1 + (NW-1) + (NW-1) + 1 = 2*NW bursts of T_W, + 1 for the
-    // done flag.  (A first derivation, (NW+NP) bursts, under-counted the
-    // round-robin.)
-    localparam integer D_L2ABS = 2 * NW * T_W + 1;
+    // L2.abs -- a gathered PassDirty slot's absorption lands (BRESP) within
+    // (onyx BUG-007's hybrid absorption pick: a due absorption is
+    // overtaken by at most B_OVT_ABS others): the burst in flight, then for
+    // itself and each absorption ahead of it (<= B_OVT_ABS+1) a write-port
+    // turn of at most NW selections, plus the old write-backs its line waits
+    // for (<= NP, each at most NW selections): (1 + (B_OVT_ABS+1)*NW +
+    // NP*NW) bursts of T_W, + 1 for the done flag -- far past an affordable BMC
+    // depth, so L2.abs is CLAIMED by its decomposition: ap_l2_absrr (the
+    // current candidate is selected within the L4.rr bound) + ap_l2_absovt
+    // (<= B_OVT_ABS overtakes) + L4.rr / L4.yield (the old write-backs).
+    // (History: 2*NW bursts under-counted the absorptions queued ahead;
+    // before BUG-007 their number was unbounded -- finding F6.)
+    localparam integer D_L2ABS = (1 + (B_OVT_ABS + 1) * NW + NP * NW) * T_W + 1;
     localparam integer B_L2ABS = D_L2ABS + (D_L2ABS + 4) / 5;
+    // L2.rplline -- a LOADED replay (r_rpl_vld) goes out within the rest of
+    // the memory burst running when it loaded + K whole bursts + its own FB
+    // beats, at 1+E each, + its done flag: (K+2)*FB*(1+E) + 1 -- 25 at K=4,
+    // E=0.  With ap_l2_rplovt (<= B_OVT_RPL lines ahead under BUG-008's
+    // hybrid pick) it composes to D_L2RPL.
+    localparam integer D_L2RPLLINE = (K_RPL + 2) * FB * (1 + E) + 1;
+    localparam integer B_L2RPLLINE = D_L2RPLLINE + (D_L2RPLLINE + 4) / 5;
     // L1b -- the same-line age order (onyx BUG-004, per-entry ages with the
     // IO read and the IO write as separate entries, NA = NP + 2): a waiting
     // candidate defers to every same-line entry first presented before it
@@ -1435,9 +1605,145 @@ module formal_onyx_ccu_live #(
     // 2 + B (handbook formal note, "a round bound costs the solver more than
     // a derived one").  smtbmc assumes it at the earlier steps.  Per group,
     // so a task's model carries only its own counters.
+    // L3d / L2.absrr support
+    reg [NP-1:0] v_l3d_acv, v_l3d_crr, v_l3d_cnt;
+    always @(*) begin
+        for (p = 0; p < NP; p = p + 1) begin
+            v_l3d_acv[p] = (obs_snq_cnt_f[p*3 +: 3] != 3'd0) && (obs_sni_cnt_f[p*2 +: 2] < 2'd2) && !s_acvalid[p];
+            v_l3d_crr[p] = (sn_out[p] != 2'd0) && !s_crready[p];
+            v_l3d_cnt[p] = (sn_out[p] != obs_sni_cnt_f[p*2 +: 2]);
+        end
+    end
+    // f_absrr: cycles the CURRENT absorption candidate (one slot: the pick is
+    // the lowest due slot) has waited -- restarts when the candidate slot
+    // changes (a lower slot became due, or this one was selected).
+    // f_absovt[s]: absorptions of OTHER slots selected while slot s's own is
+    // due (gathered, PassDirty, not issued) -- the lowest-index pick's
+    // fairness: at most SLOTS-1 if no slot can overtake twice.
+    reg [7:0] f_absrr;
+    reg [1:0] f_absc_slot_d;
+    reg       f_absc_vld_d;
+    reg [7:0] f_absovt [0:SLOTS-1];
+    wire [SLOTS-1:0] f_abs_due_s = dbg_slot_vld & obs_gathered & obs_pd & ~obs_abs_issued;
+    // an absorption selection: the write FSM leaves IDLE for AW with the
+    // absorption selected (r_w_slot names its slot) -- counted per selection,
+    // so a slot absorbed twice counts twice
+    reg  [1:0]       f_wstate_d;
+    wire             f_abs_go  = (obs_wstate == 2'd1) && (f_wstate_d == 2'd0) && (obs_w_sel == NP);
+    wire [SLOTS-1:0] f_abs_sel = f_abs_go ? (4'd1 << obs_w_slot) : 4'd0;
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_absrr <= 8'd0;  f_absc_slot_d <= 2'd0;  f_absc_vld_d <= 1'b0;  f_wstate_d <= 2'd0;
+            for (s = 0; s < SLOTS; s = s + 1) f_absovt[s] <= 8'd0;
+        end else begin
+            f_absc_slot_d <= obs_absc_slot;  f_absc_vld_d <= obs_absc_vld;  f_wstate_d <= obs_wstate;
+            f_absrr <= (obs_absc_vld && (!f_absc_vld_d || (obs_absc_slot == f_absc_slot_d)))
+                       ? f_absrr + (f_absrr != 8'hFF) : (obs_absc_vld ? 8'd1 : 8'd0);
+            for (s = 0; s < SLOTS; s = s + 1)
+                // per continuous eligibility (an old write-back on the line
+                // makes the slot ineligible and restarts the count)
+                if (!obs_absc_elig[s])  f_absovt[s] <= 8'd0;
+                else if (((f_abs_sel & ~(4'd1 << s)) != 0) && (f_absovt[s] != 8'hFF))
+                    f_absovt[s] <= f_absovt[s] + 8'd1;
+        end
+    end
+    reg [SLOTS-1:0] v_absovt;
+    always @(*) for (s = 0; s < SLOTS; s = s + 1) v_absovt[s] = (f_absovt[s] > B_OVT_ABS);
+    // replay and memory-AR overtakes: LOADS of OTHER slots' replays by the
+    // same requester's engine while slot s's replay is due (r_rpl_vld rising,
+    // r_rpl_slot naming the slot); memory AR handshakes of OTHER slots while
+    // slot s's AR is eligible
+    reg [7:0] f_rplovt [0:SLOTS-1];
+    reg [7:0] f_marovt [0:SLOTS-1];
+    reg [NRQ-1:0] f_rpl_vld_d;
+    reg [SLOTS-1:0] f_rpl_fin;   // slot q's replay was LOADED this cycle (by its requester's engine)
+    always @(*) begin
+        f_rpl_fin = '0;
+        for (d = 0; d < NRQ; d = d + 1)
+            if (obs_rpl_vld[d] && !f_rpl_vld_d[d]) f_rpl_fin[obs_rpl_slot_f[d*2 +: 2]] = 1'b1;
+    end
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_rpl_vld_d <= '0;
+            for (s = 0; s < SLOTS; s = s + 1) begin f_rplovt[s] <= 8'd0; f_marovt[s] <= 8'd0; end
+        end else begin
+            f_rpl_vld_d <= obs_rpl_vld;
+            for (s = 0; s < SLOTS; s = s + 1) begin
+                if (!f_rpl_due[s]) f_rplovt[s] <= 8'd0;
+                else begin
+                    for (q = 0; q < SLOTS; q = q + 1)
+                        if ((q != s) && f_rpl_fin[q] && (obs_dir_f[q*RQW +: RQW] == obs_dir_f[s*RQW +: RQW])
+                            && (f_rplovt[s] != 8'hFF))
+                            f_rplovt[s] <= f_rplovt[s] + 8'd1;
+                end
+                // PER CONTINUOUS-ELIGIBILITY INTERVAL (the rds-rtl-review's
+                // point): the AR's eligibility toggles through the BUG-002
+                // write-in-flight hold, and each hold restarts the rotation's
+                // lap, so the count restarts whenever slot s is held by a
+                // write burst to its own line.  Within one interval the
+                // rotating pick overtakes s at most SLOTS-1 times; the number
+                // of intervals is bounded by ap_mard_bursts (<= 2*NP+2 bursts to
+                // the line while due, so <= 2*NP+3 intervals), giving at most
+                // (2*NP+3)*(SLOTS-1) overtakes over the whole wait.
+                if (!f_mar_due[s] || ((obs_wstate != 2'd0) && (obs_wfly_line == sl_line(s))))
+                    f_marovt[s] <= 8'd0;
+                else if (mar_hs && (mem_arid[1:0] != s) && (f_marovt[s] != 8'hFF))
+                    f_marovt[s] <= f_marovt[s] + 8'd1;
+            end
+        end
+    end
+    reg [SLOTS-1:0] v_rplovt, v_marovt;
+    always @(*) for (s = 0; s < SLOTS; s = s + 1) begin
+        v_rplovt[s] = (f_rplovt[s] > B_OVT_RPL);
+        v_marovt[s] = (f_marovt[s] > B_OVT_MAR);
+    end
+    // L2.rplline: cycles each requester's LOADED replay has been loaded
+    reg [7:0] f_rline [0:NRQ-1];
+    // L2.mard: d1 -- a due AR not held by a burst to its own line, with no
+    // AR already held, is presented this cycle; d3 -- the write port's
+    // consecutive non-IDLE cycles (one burst is AW 1+E, FB W beats, B: at
+    // most T_W-1); d4 -- per slot, write bursts SELECTED to its line while
+    // its AR is due (at most 2*NP+2: see D_L2MAR -- the drains and the IO's
+    // write first presented before, the burst in flight, and for an IO read
+    // slot one write-back per cache after)
+    reg [SLOTS-1:0] f_mar_free;
+    reg [7:0] f_wbusy;
+    reg [3:0] f_mbur [0:SLOTS-1];
+    reg [1:0] f_wst_d2;
+    always @(*) for (s = 0; s < SLOTS; s = s + 1)
+        f_mar_free[s] = f_mar_due[s] && !((obs_wstate != 2'd0) && (obs_wfly_line == sl_line(s)));
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_wbusy <= 8'd0;  f_wst_d2 <= 2'd0;
+            for (d = 0; d < NRQ; d = d + 1) f_rline[d] <= 8'd0;
+            for (s = 0; s < SLOTS; s = s + 1) f_mbur[s] <= 4'd0;
+        end else begin
+            for (d = 0; d < NRQ; d = d + 1)
+                f_rline[d] <= obs_rpl_vld[d] ? f_rline[d] + (f_rline[d] != 8'hFF) : 8'd0;
+            f_wbusy  <= (obs_wstate != 2'd0) ? f_wbusy + (f_wbusy != 8'hFF) : 8'd0;
+            f_wst_d2 <= obs_wstate;
+            for (s = 0; s < SLOTS; s = s + 1)
+                if (!f_mar_due[s]) f_mbur[s] <= 4'd0;
+                else if ((obs_wstate == 2'd1) && (f_wst_d2 == 2'd0) && (obs_wfly_line == sl_line(s))
+                         && (f_mbur[s] != 4'hF))
+                    f_mbur[s] <= f_mbur[s] + 4'd1;
+        end
+    end
+    reg [NRQ-1:0]   v_rline;
+    reg [SLOTS-1:0] v_mard_pres, v_mbur;
+    always @(*) begin
+        for (d = 0; d < NRQ; d = d + 1) v_rline[d] = (f_rline[d] >= B_L2RPLLINE);
+        for (s = 0; s < SLOTS; s = s + 1) begin
+            v_mard_pres[s] = f_mar_free[s] && !obs_mar_vld && !mem_arvalid;
+            v_mbur[s]      = (f_mbur[s] >= 2 * NP + 3);
+        end
+    end
     reg f_lem_ok;
     always @(*) begin
         f_lem_ok = 1'b1;
+`ifdef P_L3D
+        for (d = 0; d < NP; d = d + 1)    f_lem_ok = f_lem_ok && (f_cdst[d] <= f_past_valid);
+`endif
 `ifdef P_L3
         for (s = 0; s < SLOTS; s = s + 1) f_lem_ok = f_lem_ok && (f_age[s] <= f_past_valid);
         for (d = 0; d < NP; d = d + 1)    f_lem_ok = f_lem_ok && (f_cdst[d] <= f_past_valid);
@@ -1465,6 +1771,15 @@ module formal_onyx_ccu_live #(
 `endif
 `ifdef P_L4RR
         for (d = 0; d < NP; d = d + 1)    f_lem_ok = f_lem_ok && (f_l4c[d] <= f_past_valid);
+`endif
+`ifdef P_L2ABSRR
+        f_lem_ok = f_lem_ok && (f_absrr <= f_past_valid);
+`endif
+`ifdef P_L2RPLLINE
+        for (d = 0; d < NRQ; d = d + 1) f_lem_ok = f_lem_ok && (f_rline[d] <= f_past_valid);
+`endif
+`ifdef P_L2MARD
+        f_lem_ok = f_lem_ok && (f_wbusy <= f_past_valid);
 `endif
 `ifdef P_E2E
         for (s = 0; s < SLOTS; s = s + 1) f_lem_ok = f_lem_ok && (f_age[s] <= f_past_valid);
@@ -1522,6 +1837,62 @@ module formal_onyx_ccu_live #(
 `ifdef P_L2_ABS
             ap_l2_abs:    assert (v_l2abs == 0);
 `endif
+`ifdef P_L3D
+            // L3 decomposed (the gather bound's DUT obligations; the rest of
+            // the B3 arithmetic is the environment's T_AC / T_SN and the
+            // queue's FIFO order, with ap_snq_count / ap_peer_shadow from the
+            // safety units):
+            // G1: a peer with a queued AC and fewer than SNOOP_INFLIGHT (2)
+            //     outstanding presents it (no wait at all);
+            ap_l3d_acv:   assert (v_l3d_acv == 0);
+            // G2: a CR is accepted whenever a snoop is outstanding at the peer;
+            ap_l3d_crr:   assert (v_l3d_crr == 0);
+            // lemma (strengthens G2 for k-induction): the responder model's
+            // outstanding count is the DUT's r_sni_cnt
+            ap_l3d_cnt:   assert (v_l3d_cnt == 0);
+            // G3: a CD beat is refused at most SIG cycles in a row (= ap_l3_cd)
+            ap_l3d_cd:    assert (v_l3cd == 0);
+`endif
+`ifdef P_L2RPLLINE
+            // L2.rpl decomposed: a loaded replay completes within D_L2RPLLINE
+            ap_l2_rplline: assert (v_rline == 0);
+`endif
+`ifdef P_L2MARD
+            // L2.mar decomposed (d2 is ap_l2_marovt, task prove_l2ovt / MAR)
+            ap_mard_pres:  assert (v_mard_pres == 0);
+            ap_mard_wbusy: assert (f_wbusy < T_W);
+            ap_mard_bursts: assert (v_mbur == 0);
+`endif
+`ifdef P_L2ABSRR
+            // L2.abs decomposed: the absorption, while it stays a write-port
+            // candidate, is selected within the L4.rr bound (the same round-
+            // robin argument as a cache write-back: NW*T_W + 2 + E); the old
+            // write-backs it waits for are cache candidates (L4.rr, L4.yield)
+            ap_l2_absrr:  assert (f_absrr < B_L4RR);
+`endif
+`ifdef P_L2OVT
+            // the three lowest-index-first picks (absorption, a requester's
+            // replay, the memory AR) let no slot be overtaken by more than
+            // the SLOTS-1 others while it is due -- an overtake count above
+            // that means a lower slot came back for a second turn, the
+            // pattern that starves the higher slot without bound (EXACT)
+`define P_OVT_ABS
+`define P_OVT_RPL
+`define P_OVT_MAR
+`endif
+`ifdef P_OVT_ABS
+            ap_l2_absovt: assert (v_absovt == 0);
+`endif
+`ifdef P_OVT_RPL
+            ap_l2_rplovt: assert (v_rplovt == 0);
+`endif
+`ifdef P_OVT_MAR
+            // d2 of L2.mar (onyx BUG-007's hybrid AR pick).  History: on the
+            // lowest-index pick it failed at N=2/3/4 step 16 -- a lower slot
+            // re-due after its short lifetime won an IDLE window -- without
+            // starving the slot (issued 7 cycles after due).
+            ap_l2_marovt: assert (v_marovt == 0);
+`endif
 `ifdef P_E2E
             ap_l2_slot:   assert (v_l2slot == 0);
             ap_l4_aw:     assert (v_l4aw == 0);
@@ -1553,6 +1924,17 @@ module formal_onyx_ccu_live #(
             cp_l1b_max:       cover ((f_byp[0] == NP + 1) || (f_byp[1] == NP + 1));
             cp_l1b_iow_max:   cover (f_bypw == NP);
             cp_l1b_iow_own:   cover (f_bypw_own >= 4'd2);
+            // the memory-AR overtake count within one eligibility interval:
+            // does it reach 2 and SLOTS-1 (the bound) at all?
+            cp_marovt2:       cover ((f_marovt[0] >= 4'd2) || (f_marovt[1] >= 4'd2) || (f_marovt[2] >= 4'd2) || (f_marovt[3] >= 4'd2));
+`ifdef P_COVER_OVT
+            // the overtake bounds are tight: each pick's count reaches its bound
+            // (only at small T -- the T=1 / T=2 cover units define this; at T=64
+            // the bound, 195, is past any cover depth)
+            cp_marovt_max:    cover ((f_marovt[0] >= B_OVT_MAR) || (f_marovt[1] >= B_OVT_MAR) || (f_marovt[2] >= B_OVT_MAR) || (f_marovt[3] >= B_OVT_MAR));
+            cp_absovt_max:    cover ((f_absovt[0] >= B_OVT_ABS) || (f_absovt[1] >= B_OVT_ABS) || (f_absovt[2] >= B_OVT_ABS) || (f_absovt[3] >= B_OVT_ABS));
+            cp_rplovt_max:    cover ((f_rplovt[0] >= B_OVT_RPL) || (f_rplovt[1] >= B_OVT_RPL) || (f_rplovt[2] >= B_OVT_RPL) || (f_rplovt[3] >= B_OVT_RPL));
+`endif
             // tightness witness for L4.rr: a candidate AW waits >= 3/4 of
             // the derived bound D_L4RR
             cp_l4_rr_deep:    cover ((f_l4c[0] >= (3 * D_L4RR) / 4) || (f_l4c[1] >= (3 * D_L4RR) / 4));

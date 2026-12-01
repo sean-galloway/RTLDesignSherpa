@@ -4,14 +4,15 @@ prove_book
 cover
 
 [options]
-# --- K=4 re-proof results (begin) ---
-# Re-proof on the final RTL (onyx_ccu.sv md5 0825cd29, RPL_PRIO_BURSTS=4,
-# flat md5 b4f9752f; 2026-11-28; BMC bounds to the stated depth, NOT proofs;
-# wall times on a shared host at nice 19):
-#   cover       PASS, 32 covers reached (32 s)
-#   prove       PASS, depth 24 (56366 s)
-#   prove_book  PASS, depth 16 (18582 s)
-# --- K=4 re-proof results (end) ---
+# --- hybrid-pick re-proof results (begin) ---
+# Re-proof on the hybrid-pick RTL: onyx_ccu.sv md5 cd5fdea7 (commit 918f8e5e6),
+# SLOT_PICK_T = 64, RPL_PRIO_BURSTS = 4; flat md5 f77bfd0f (T = 64).
+# 2026-11-29..12-01, shared host, nice 19.  BMC bounds to the stated depth are
+# NOT proofs; only lines marked PROVEN are unbounded.
+#   cover       PASS, 32 covers reached, depth 40 (773 s, rc=0)
+#   prove       PASS, depth 24 (49571 s, rc=0)
+#   prove_book  PASS, depth 16 (10644 s, rc=0)
+# --- hybrid-pick re-proof results (end) ---
 # Two safety tasks (see the harness header; the pair fabric's split, onyx's
 # proof at the same geometry).  prove: the 27 "local"
 # properties, BMC depth 24 -- the longest single-transaction path at four

@@ -1,7 +1,7 @@
 # TASK-001: onyx v1 -- the ACE coherency unit per the D rulings, measured against the pair fabric it replaces
 
 **Priority:** P2
-**Status:** active (filed 2026-11-20, started 2026-11-21)
+**Status:** closed 2026-11-30 (filed 2026-11-20, started 2026-11-21); PRD criteria 1-6 recorded, with criterion 3's G3 open as onyx ISSUE-003
 **Owner:** TBD
 
 Filed 2026-11-20 at the owner's word ("follow the D recommendations"):
@@ -860,3 +860,38 @@ Found and measured:
   N = 4, L2.mar, L2.abs and L3 at every N, the replay mutants (whether
   depth 128 gives L2.rpl teeth) and the F5 mutants (whether `ap_r_stable`
   catches F5 at K = 4).
+- 2026-11-29 **The slot picks (onyx BUG-007, BUG-008).** The liveness
+  harness found the absorption pick and the replay load lowest-first and
+  unbounded. A pure rotation cost up to 19 % more cycles on the board, so
+  the fix is the hybrid pick, applied to the memory AR as well:
+  lowest-first, with a rotating turn-holder forced after `SLOT_PICK_T`
+  overtakes (918f8e5e6).
+  - **T sweep:** in sim, T = 32 was the smallest value within 0.5 % on
+    every reference-rig hot-set cell. On the board, T = 32 cost 3.6 % on
+    the all-write 4 KB set at depth 8 and T = 64 cost 3.1 %. Raising T
+    does not recover that cell: lowest-first's count was one particular
+    schedule.
+  - **Ruling:** the owner chose T = 64 and accepted the cost on
+    2026-11-30 (PRD criterion 6).
+  - **Suites from clean:** jet-prime 155, onyx 75 and ref 27 passed.
+  - **Genesys2 b14:** SEL 4 WNS +0.361 ns and SEL 5 +0.576 ns; 120 runs
+    with 0 errors and 0 unexpected.
+- 2026-11-30 **Formal closed; this task closed.** On onyx_ccu.sv md5
+  cd5fdea7 (flats N=2 f77bfd0f, N=3 b32a4008, N=4 b28e691f):
+  - **Safety:** every task passes at every N.
+  - **Liveness:** L1b passes at N = 4 (depth 80); the rest is in PRD
+    criterion 3.
+  - **Gather G1, G2 and the count lemma:** proven unbounded by
+    k-induction.
+  - **Gather G3** (CD refused at most SIG cycles): no failure through
+    steps 34 / 21 / 20 at N = 2 / 3 / 4, but not proven. This is filed
+    as onyx ISSUE-003.
+  - **Picks:** the overtake bounds pass at T = 1 and 2. Some replay-bound
+    cases were stopped clean at the frames they reached.
+  - **Retired tasks:** the end-to-end L2.mar / L2.rpl / L2.abs / e2e
+    tasks are gone. Under the hybrid pick their depths are thousands of
+    steps, so at the old depths they would pass while checking nothing.
+  - **Mutants:** every mutant fails.
+  - **Docs:** HAS/MAS line references current (3c0ee6ef3).
+  - **Result:** PRD criteria 1, 2 and 4-6 are met, and criterion 3 is met
+    except G3.

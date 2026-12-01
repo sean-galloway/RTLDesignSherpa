@@ -6,12 +6,58 @@ prove_l1b
 prove_l4
 prove_l4_1wr
 prove_l4rr
-prove_l2_mar
-prove_l2_rpl
-prove_l2_abs
-prove_e2e
+prove_l3d
+prove_l2_absrr
+prove_l2_rplline
+prove_l2_mard
+ovt_abs_t1
+ovt_mar_t1
+ovt_rpl_t1
+ovt_abs_t2
+ovt_mar_t2
+ovt_rpl_t2
+cover_ovt_t1
+cover_ovt_t2
 
 [options]
+# --- hybrid-pick re-proof results (begin) ---
+# Re-proof on the hybrid-pick RTL: onyx_ccu.sv md5 cd5fdea7 (commit 918f8e5e6),
+# SLOT_PICK_T = 64, RPL_PRIO_BURSTS = 4; flat md5 b28e691f (T = 64).
+# Overtake tasks ran on T = 1 / T = 2 flats from the same RTL (md5 81a1c850 / 56785ba9),
+# identical to cd5fdea7's but for the T literal.  The overtake properties are
+# parametric in T: checked at T = 1 and 2, NOT at the shipped 64 (bound 195).
+# 2026-11-29..12-01, shared host, nice 19.  BMC bounds to the stated depth are
+# NOT proofs; only lines marked PROVEN are unbounded.
+#   cover            PASS, 20 covers reached, depth 60 (18489 s, rc=0)
+#   prove_l1b        PASS, depth 80 (76904 s, rc=0)
+#   prove_l4         PASS, depth 63 (2695 s, rc=0)
+#   prove_l4rr       PASS, depth 63 (1505 s, rc=0)
+#   prove_l2_absrr   PASS, depth 95 (785 s, rc=0)
+#   prove_l2_mard    PASS, depth 60 (2838 s, rc=0)
+#   prove_l2_rplline STOPPED at depth 60: no failure through frame 44 (28 h, rc none)
+#     (bound 30 needs depth >= 32; the f3 / kcnt mutants fail it at step 39)
+#   prove_l3d G1+G2+count lemma: PROVEN, k-induction k=12 (568 s, rc=0)
+#   prove_l3d G3 (CD refused <= SIG), BMC boolector: STOPPED at depth 80: no failure through step 20 (28 h, rc none)
+#     G3 k-induction (k=16): UNKNOWN: induction fails on ap_l3d_cd, base case clean to 16 (580 s, rc=4)
+#     G3 abc pdr: STOPPED at depth 16: no verdict (18 h, rc none)
+#     G3 k-induction + strengthening lemmas (queued / outstanding snoop entries
+#       live and foreign, CRs owed = entries, occupancy, IO slot registers; scratch
+#       only, not in the wrapper): UNKNOWN: induction fails on ap_l3d_dir, base case clean to 16 (651 s, rc=4)
+#       -- remaining CTI: r_iow_slot_vld drops while the IO write slot still owes a
+#       CR; G3 is BMC-clean to the steps above, NOT proven
+#   E=0 replay-overtake runs stopped (E=4 includes every E=0 behaviour: all
+#   fairness assumptions are wait < E).
+#   G3 writer-count cover (3 IO-owned slots owing CRs; 2 IO write slots; a CD
+#     refused 2 cycles): STOPPED at depth 40: no failure through step 21 (11 h, rc none)
+#   ovt_abs_t1 (E=0) PASS, depth 80 (222 s, rc=0)
+#   ovt_abs_t2 (E=0) PASS, depth 110 (6835 s, rc=0)
+#   ovt_mar_t1 (E=0) PASS, depth 80 (94 s, rc=0)
+#   ovt_mar_t1 (E=4) PASS, depth 80 (60 s, rc=0)
+#   ovt_mar_t2 (E=0) PASS, depth 110 (84 s, rc=0)
+#   ovt_mar_t2 (E=4) PASS, depth 110 (164 s, rc=0)
+#   ovt_rpl_t1 (E=4) STOPPED at depth 80: no failure through frame 60 (13 h, rc none)
+#   ovt_rpl_t2 (E=4) STOPPED at depth 110: no failure through frame 62 (13 h, rc none)
+# --- hybrid-pick re-proof results (end) ---
 # onyx_ccu BOUNDED LIVENESS at N_PORTS=4, LIVE_E=0 (harness:
 # ../onyx_ccu_live/formal_onyx_ccu_live.sv; its header holds the assumption
 # set, the fairness layer, every bound's derivation and the measured
@@ -21,10 +67,20 @@ prove_e2e
 # largest asserted bound + 8 steps of setup room (the earlier grants that
 # make the wait long); a shallower depth would pass by arithmetic and check
 # nothing.  Asserted bounds at this N (derived + ~20 %): B3 70,
-# L4.rr 53, L2.mar 57, L2.rpl 118, L2.abs 102,
-# e2e B2 269 / B4 278 (prove_e2e: recorded, far past any
-# affordable depth at this geometry).  The three units' .sby files share
-# one template: keep their task lists, defines and depth rule identical.
+# L4.rr 53; L2.rplline / L2.mard / L2.absrr per the wrapper.
+# The end-to-end L2.mar / L2.rpl / L2.abs / e2e tasks are retired: under
+# the hybrid slot picks their bounds carry (SLOT_PICK_T+1)*(SLOTS-1)
+# overtakes -- thousands of steps at the shipped T = 64 -- so L2 is closed
+# by its decomposition (rplline, mard, absrr + the overtake bounds).
+# The ovt_* / cover_ovt_* tasks run the overtake bounds at a SMALL T
+# (-DLIVE_T=1 or 2) and therefore need a flat built at that T: in a
+# scratch copy of this directory, `make -B onyx_ccu_flat.v SLOT_PICK_T=1`
+# (or 2).  NEVER against the committed T = 64 flat, and never commit that
+# flat.  -DLIVE_E=4 on the MAR / RPL tasks: every fairness assumption is a
+# wait < E, so E = 4 includes every E = 0 behaviour, and only ready stalls
+# expose the held memory AR (the MAR mutants pass at E = 0 / 2).
+# The three units' .sby files share one template: keep their task lists,
+# defines and depth rule identical.
 cover: mode cover
 cover: depth 60
 cover_1wr: mode cover
@@ -39,14 +95,30 @@ prove_l4_1wr: mode bmc
 prove_l4_1wr: depth 63
 prove_l4rr: mode bmc
 prove_l4rr: depth 63
-prove_l2_mar: mode bmc
-prove_l2_mar: depth 67
-prove_l2_rpl: mode bmc
-prove_l2_rpl: depth 128
-prove_l2_abs: mode bmc
-prove_l2_abs: depth 112
-prove_e2e: mode bmc
-prove_e2e: depth 288
+prove_l3d: mode bmc
+prove_l3d: depth 80
+prove_l2_absrr: mode bmc
+prove_l2_absrr: depth 95
+prove_l2_rplline: mode bmc
+prove_l2_rplline: depth 60
+prove_l2_mard: mode bmc
+prove_l2_mard: depth 60
+ovt_abs_t1: mode bmc
+ovt_abs_t1: depth 80
+ovt_mar_t1: mode bmc
+ovt_mar_t1: depth 80
+ovt_rpl_t1: mode bmc
+ovt_rpl_t1: depth 80
+ovt_abs_t2: mode bmc
+ovt_abs_t2: depth 110
+ovt_mar_t2: mode bmc
+ovt_mar_t2: depth 110
+ovt_rpl_t2: mode bmc
+ovt_rpl_t2: depth 110
+cover_ovt_t1: mode cover
+cover_ovt_t1: depth 90
+cover_ovt_t2: mode cover
+cover_ovt_t2: depth 120
 
 [engines]
 cover: smtbmc boolector
@@ -56,26 +128,42 @@ prove_l1b: smtbmc boolector
 prove_l4: smtbmc boolector
 prove_l4_1wr: smtbmc boolector
 prove_l4rr: smtbmc boolector
-prove_l2_mar: abc bmc3
-prove_l2_rpl: abc bmc3
-prove_l2_abs: abc bmc3
-prove_e2e: smtbmc boolector
+prove_l3d: smtbmc boolector
+prove_l2_absrr: abc bmc3
+prove_l2_rplline: abc bmc3
+prove_l2_mard: abc bmc3
+ovt_abs_t1: abc bmc3
+ovt_mar_t1: abc bmc3
+ovt_rpl_t1: abc bmc3
+ovt_abs_t2: abc bmc3
+ovt_mar_t2: abc bmc3
+ovt_rpl_t2: abc bmc3
+cover_ovt_t1: smtbmc boolector
+cover_ovt_t2: smtbmc boolector
 
 [script]
 read_verilog -formal -sv -mem2reg onyx_ccu_flat.v
-cover: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 formal_onyx_ccu_live.sv
-cover_1wr: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_COVER -DA_ONE_WR -DP_L3 -DP_L1B -DP_L4 -DP_L2 formal_onyx_ccu_live.sv
-prove_l3: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_L3 formal_onyx_ccu_live.sv
-prove_l1b: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_L1B formal_onyx_ccu_live.sv
-prove_l4: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_L4 formal_onyx_ccu_live.sv
-prove_l4_1wr: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DA_ONE_WR -DP_L4 formal_onyx_ccu_live.sv
-prove_l4rr: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_L4RR formal_onyx_ccu_live.sv
-prove_l2_mar: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_L2_MAR formal_onyx_ccu_live.sv
-prove_l2_rpl: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_L2_RPL formal_onyx_ccu_live.sv
-prove_l2_abs: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_L2_ABS formal_onyx_ccu_live.sv
-prove_e2e: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DP_E2E formal_onyx_ccu_live.sv
+cover: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 formal_onyx_ccu_live.sv
+cover_1wr: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_COVER -DA_ONE_WR -DP_L3 -DP_L1B -DP_L4 -DP_L2 formal_onyx_ccu_live.sv
+prove_l3: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_L3 formal_onyx_ccu_live.sv
+prove_l1b: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_L1B formal_onyx_ccu_live.sv
+prove_l4: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_L4 formal_onyx_ccu_live.sv
+prove_l4_1wr: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DA_ONE_WR -DP_L4 formal_onyx_ccu_live.sv
+prove_l4rr: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_L4RR formal_onyx_ccu_live.sv
+prove_l3d: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_L3D formal_onyx_ccu_live.sv
+prove_l2_absrr: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_L2ABSRR formal_onyx_ccu_live.sv
+prove_l2_rplline: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_L2RPLLINE formal_onyx_ccu_live.sv
+prove_l2_mard: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=64 -DP_L2MARD formal_onyx_ccu_live.sv
+ovt_abs_t1: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=1 -DP_L2OVT -DP_OVT_ABS formal_onyx_ccu_live.sv
+ovt_mar_t1: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=4 -DLIVE_T=1 -DP_L2OVT -DP_OVT_MAR formal_onyx_ccu_live.sv
+ovt_rpl_t1: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=4 -DLIVE_T=1 -DP_L2OVT -DP_OVT_RPL formal_onyx_ccu_live.sv
+ovt_abs_t2: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=2 -DP_L2OVT -DP_OVT_ABS formal_onyx_ccu_live.sv
+ovt_mar_t2: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=4 -DLIVE_T=2 -DP_L2OVT -DP_OVT_MAR formal_onyx_ccu_live.sv
+ovt_rpl_t2: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=4 -DLIVE_T=2 -DP_L2OVT -DP_OVT_RPL formal_onyx_ccu_live.sv
+cover_ovt_t1: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=4 -DLIVE_T=1 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 -DP_COVER_OVT formal_onyx_ccu_live.sv
+cover_ovt_t2: read -formal -sv -DNP=4 -DNP3UP -DNP4 -DLIVE_E=0 -DLIVE_T=2 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 -DP_COVER_OVT formal_onyx_ccu_live.sv
 proc
-expose onyx_ccu/w:w_gathered onyx_ccu/w:r_dt onyx_ccu/w:r_pd onyx_ccu/w:r_abs_done onyx_ccu/w:r_iow onyx_ccu/w:w_cand_locked onyx_ccu/w:r_rr onyx_ccu/w:r_wstate onyx_ccu/w:r_aw_old onyx_ccu/w:w_wb_blocked onyx_ccu/w:r_iow_slot_vld onyx_ccu/w:r_iow_slot onyx_ccu/w:r_ar_taken onyx_ccu/w:r_nodata onyx_ccu/w:r_rpl_done onyx_ccu/w:r_mem_issued onyx_ccu/w:w_ac_all onyx_ccu/w:w_aw_younger onyx_ccu/w:r_rack onyx_ccu/w:r_ior_busy onyx_ccu/w:r_iow_busy onyx_ccu/w:r_dir* onyx_ccu/w:r_line* onyx_ccu/w:w_sni_head* onyx_ccu/w:w_cand_addr*
+expose onyx_ccu/w:w_gathered onyx_ccu/w:r_dt onyx_ccu/w:r_pd onyx_ccu/w:r_abs_done onyx_ccu/w:r_iow onyx_ccu/w:w_cand_locked onyx_ccu/w:r_rr onyx_ccu/w:r_wstate onyx_ccu/w:r_aw_old onyx_ccu/w:w_wb_blocked onyx_ccu/w:r_iow_slot_vld onyx_ccu/w:r_iow_slot onyx_ccu/w:r_ar_taken onyx_ccu/w:r_nodata onyx_ccu/w:r_rpl_done onyx_ccu/w:r_mem_issued onyx_ccu/w:w_ac_all onyx_ccu/w:w_aw_younger onyx_ccu/w:r_rack onyx_ccu/w:r_ior_busy onyx_ccu/w:r_iow_busy onyx_ccu/w:r_dir* onyx_ccu/w:r_line* onyx_ccu/w:w_sni_head* onyx_ccu/w:w_cand_addr* onyx_ccu/w:r_snq_cnt* onyx_ccu/w:r_sni_cnt* onyx_ccu/w:w_absc_vld onyx_ccu/w:w_absc_slot onyx_ccu/w:r_abs_issued onyx_ccu/w:w_absc_elig onyx_ccu/w:r_w_sel onyx_ccu/w:r_w_slot onyx_ccu/w:r_wfly_line onyx_ccu/w:r_rpl_vld onyx_ccu/w:r_rpl_slot* onyx_ccu/w:r_mar_vld
 prep -top formal_onyx_ccu_live
 memory_map
 delete t:$print

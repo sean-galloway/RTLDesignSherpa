@@ -13,8 +13,8 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
-| [closed/](closed/) | 6 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 8 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -24,8 +24,7 @@ by construction rather than by discipline.
 
 ## Active
 
-- **BUG-007** ([page](active/BUG-007.md)) — the absorption pick is lowest-slot-first; a due absorption starves behind re-granted lower slots. Found 2026-11-29 by the liveness harness (`ap_l2_absovt`, step 33, N = 2 / 3)
-- **BUG-008** ([page](active/BUG-008.md)) — the replay load is lowest-slot-first; a requester's replay starves behind its own lower slots. Found 2026-11-29 by the liveness harness (`ap_l2_rplovt` step 24 at K = 4; `ap_l2_rpl` step 70 at K = 1)
+(none)
 
 ## Closed
 
@@ -35,3 +34,5 @@ by construction rather than by discipline.
 - **BUG-004** ([page](closed/BUG-004.md)) — the grant's rotating pointer plus the per-line lock can starve a requester on a contended line (an IO polling a line overtakes cache 0 without bound). Found 2026-11-27 by the liveness harness (L1b). **Fixed 2026-11-28**; closed 2026-11-28 on the safety re-proofs (`prove`, `prove_book` PASS at N = 2, 3, 4)
 - **BUG-005** ([page](closed/BUG-005.md)) — two yielding same-line write-backs can block each other forever at the write port (`r_aw_yield` re-arms while any same-line AW is presented); N >= 3, or N = 2 with back-to-back same-line AWs. Found 2026-11-27 by the liveness harness (L4.yield). **Fixed 2026-11-28**; closed 2026-11-28 on the safety re-proofs (`prove`, `prove_book` PASS at N = 2, 3, 4)
 - **BUG-006** ([page](closed/BUG-006.md)) — a replay can starve behind its requester's streaming memory beats (`r_rpl_hold` arms only after a refused replay beat). Found 2026-11-27 by the liveness harness (L2.rpl). **Fixed 2026-11-28**; closed 2026-11-28 on the safety re-proofs (`prove`, `prove_book` PASS at N = 2, 3, 4)
+- **BUG-007** ([page](closed/BUG-007.md)) — the absorption pick is lowest-slot-first; a due absorption starves behind re-granted lower slots. Found 2026-11-29 by the liveness harness (`ap_l2_absovt`, step 33, N = 2 / 3). **Fixed 2026-11-29** (918f8e5e6, the hybrid slot pick); closed 2026-11-30 on the overtake bounds (tight) and the safety re-proofs
+- **BUG-008** ([page](closed/BUG-008.md)) — the replay load is lowest-slot-first; a requester's replay starves behind its own lower slots. Found 2026-11-29 by the liveness harness (`ap_l2_rplovt` step 24 at K = 4; `ap_l2_rpl` step 70 at K = 1). **Fixed 2026-11-29** (918f8e5e6, the hybrid slot pick); closed 2026-11-30 on the overtake bounds and the safety re-proofs

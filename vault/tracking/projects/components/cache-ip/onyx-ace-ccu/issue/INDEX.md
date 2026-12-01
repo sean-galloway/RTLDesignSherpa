@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/onyx-ace-ccu — issues
 
-**Next ID: ISSUE-003** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-004** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed: it resolves INTO a bug, a task, or a recorded no-action.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 2 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-(none)
+- **ISSUE-003** ([page](open/ISSUE-003.md)) — the gather bound G3 (a CD beat refused at most SIG cycles) is BMC-clean through steps 34 / 21 / 20 at N = 2 / 3 / 4 but not proven; open question whether three IO-owned slots can owe CRs at once (SIG = 1 at N = 3). Filed 2026-11-30 at TASK-001's close
 
 ## Active
 

@@ -5,15 +5,16 @@ prove_book
 cover
 
 [options]
-# --- K=4 re-proof results (begin) ---
-# Re-proof on the final RTL (onyx_ccu.sv md5 0825cd29, RPL_PRIO_BURSTS=4,
-# flat md5 23c29457; 2026-11-28; BMC bounds to the stated depth, NOT proofs;
-# wall times on a shared host at nice 19):
-#   cover       PASS, 41 covers reached (55 s)
-#   prove_fast  PASS, depth 32 (15347 s)
-#   prove       PASS, depth 20 (20990 s)
-#   prove_book  PASS, depth 16 (14944 s)
-# --- K=4 re-proof results (end) ---
+# --- hybrid-pick re-proof results (begin) ---
+# Re-proof on the hybrid-pick RTL: onyx_ccu.sv md5 cd5fdea7 (commit 918f8e5e6),
+# SLOT_PICK_T = 64, RPL_PRIO_BURSTS = 4; flat md5 b32a4008 (T = 64).
+# 2026-11-29..12-01, shared host, nice 19.  BMC bounds to the stated depth are
+# NOT proofs; only lines marked PROVEN are unbounded.
+#   cover       PASS, 41 covers reached, depth 40 (821 s, rc=0)
+#   prove_fast  PASS, depth 32 (10996 s, rc=0)
+#   prove       PASS, depth 20 (21447 s, rc=0)
+#   prove_book  PASS, depth 16 (12091 s, rc=0)
+# --- hybrid-pick re-proof results (end) ---
 # onyx_ccu at N_PORTS=3 (onyx TASK-001 "Done when": the serializer and the
 # gather proven safe at N = 2, 3, 4).  Harness: ../onyx_ccu_n3/formal_onyx_ccu_n.sv
 # (N-generic; its header holds the assumption set and the mutation record).
