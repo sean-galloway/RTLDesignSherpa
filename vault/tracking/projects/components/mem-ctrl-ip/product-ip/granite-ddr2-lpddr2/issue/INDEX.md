@@ -2,7 +2,7 @@
 
 # granite-ddr2-lpddr2 — issues
 
-**Next ID: ISSUE-005** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-006** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed. It RESOLVES INTO a bug, a task, or a recorded no-action.
 
@@ -12,13 +12,17 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
+
+- **ISSUE-005** -- `bank_interleave` `row_major` reads are bimodal on one
+  bitstream: 436 or about 570 MB/s from pass to pass, writes steady at 436.
+  Filed 2026-12-01 from the depth 8 / 16 characterization.
 
 - **ISSUE-004** -- the granite perf proxy does not reproduce the board on
   multi-thread half-burst: 67 / 94 MB/s in sim against 282-290 on the board

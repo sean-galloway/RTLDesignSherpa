@@ -1,0 +1,13 @@
+config,scenario,family,burst_len,txn_count,gap,id_mode,ok,mismatched,bytes_moved,clk_mhz,wr_cycles,wr_util,wr_bw_mb_s,rd_cycles,rd_util,rd_bw_mb_s,rd_avg_latency_cyc,rd_hist_total,rd_hist_gap,threads,notes,rd_lat_mean,rd_lat_min,rd_lat_max
+defaults,half_pair,half_pair,1,32000,0,1,1,0,128000,75.0,33177,0.0033,289.36,33095,0.0033,290.07,24.59,32000,0,1,no merge / column-op telemetry on this build,26.47,23,46
+defaults,half_oct,half_oct,1,32000,0,1,1,0,128000,75.0,33160,0.0033,289.51,33111,0.0032,289.93,24.60,32000,0,1,no merge / column-op telemetry on this build,26.47,23,45
+defaults,half_pair_sweep,half_pair_sweep,1,32000,0,1,1,0,128000,75.0,176013,0.0034,54.54,144023,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+defaults,half_oct_sweep,half_oct_sweep,1,32000,0,1,1,0,128000,75.0,176013,0.0033,54.54,144023,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+close_page,half_pair,half_pair,1,32000,0,1,1,0,128000,75.0,290860,0.0033,33.01,258751,0.0033,37.10,114.22,32000,0,1,no merge / column-op telemetry on this build,125.61,23,143
+close_page,half_oct,half_oct,1,32000,0,1,1,0,128000,75.0,290817,0.0034,33.01,258694,0.0033,37.11,114.11,32000,0,1,no merge / column-op telemetry on this build,125.59,23,143
+close_page,half_pair_sweep,half_pair_sweep,1,32000,0,1,1,0,128000,75.0,290810,0.0033,33.01,258760,0.0033,37.10,114.13,32000,0,1,no merge / column-op telemetry on this build,125.67,23,143
+close_page,half_oct_sweep,half_oct_sweep,1,32000,0,1,1,0,128000,75.0,290809,0.0033,33.01,258756,0.0033,37.10,114.22,32000,0,1,no merge / column-op telemetry on this build,125.67,23,143
+open_page,half_pair,half_pair,1,32000,0,1,1,0,128000,75.0,33166,0.0033,289.45,32983,0.0034,291.06,24.59,32000,0,1,no merge / column-op telemetry on this build,26.39,23,44
+open_page,half_oct,half_oct,1,32000,0,1,1,0,128000,75.0,33169,0.0033,289.43,33000,0.0033,290.91,24.61,32000,0,1,no merge / column-op telemetry on this build,26.47,23,50
+open_page,half_pair_sweep,half_pair_sweep,1,32000,0,1,1,0,128000,75.0,176018,0.0033,54.54,144023,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+open_page,half_oct_sweep,half_oct_sweep,1,32000,0,1,1,0,128000,75.0,176011,0.0033,54.54,144023,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102

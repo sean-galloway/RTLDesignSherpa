@@ -50,6 +50,16 @@ Pumice (research reference) keeps all options at their default 1.
 
 ## Parameters / knobs
 
+**Pool depth** (`NUM_ENTRIES`, default `GRANITE_SEAM_N` = 16; board builds
+override with `GRANITE_NUM_ENTRIES`; `BANK_FIFO_DEPTH` 0 follows it). Measured
+at 75 MHz on the Nexys A7, 2026-12-01: depth 8 saves 931 LUT / 673 FF
+(controller 7,206 -> 6,275, 13 %; the queue store is all of it) and gains
+0.2 ns of slack, for about 3-4 % on the broad `every` sweep, 4 % on writes
+from four or more threads, 9-13 % on the window mixes and up to 40 % on
+close-page bank-interleaved column walks; single streams and half-burst
+traffic are unchanged. Every cell:
+`fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/granite_depth8_vs16_2026-12-01.md`.
+
 Committed in `granite_pkg.sv`: `GRANITE_SEAM_N`, `GRANITE_ENTRY_STORE_DEPTH`,
 `GRANITE_WR_DATA_BUF_WORDS`, `GRANITE_ACLK_MHZ`, `GRANITE_DFI_MHZ`.
 **Every timer CSR is an mc_clk cycle count derived from the
