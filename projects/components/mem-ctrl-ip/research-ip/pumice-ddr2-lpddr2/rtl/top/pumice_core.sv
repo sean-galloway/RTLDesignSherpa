@@ -107,6 +107,13 @@ module pumice_core
     // skips the AP column guard (the fire stage checks the live row).
     // col_major read 353 -> 381 MB/s on the proxy at 75 MHz.
     parameter bit AP_NEXT_ROW_EARLY = 1'b1,
+    // ROW_HIT_HELD (memory-controllers MC-033 cut 1): the FR-FCFS classify
+    // reads a row-hit bit held per CAM slot (mc_row_hit_track) instead of
+    // comparing every entry's row against its bank's open row. Same pick,
+    // shorter classify cone. The held bit's load path takes the AR / AW
+    // push, which is the slot's row only without write combining, so it is
+    // built only with WR_MERGE_EN = 0 (the FPGA SKU).
+    parameter bit ROW_HIT_HELD = 1'b1,
     // DUAL_ISSUE (TASK-047): build the scheduler's row lane -- a demand ACT /
     // PRE in the same DFI word as a column, on DFI_PHASE.row_phase. Runtime
     // enable SCHED_POLICY.dual_issue; the lane runs only on DDR2 with row_phase
@@ -819,6 +826,7 @@ module pumice_core
         .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
+        .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),
         .SCHED_CORE        (SCHED_CORE),
@@ -927,6 +935,10 @@ module pumice_core
         .rd_sch_age_exceed_i(w_rd_sch_agex),
         .rd_sch_qos_i       (w_rd_sch_qos),
         .rd_sch_head_rel_i  (w_rd_sch_hrel),
+        .rd_push_bank_i     (ar_push_bank),
+        .rd_push_row_i      (ar_push_row),
+        .wr_push_bank_i     (aw_push_bank),
+        .wr_push_row_i      (aw_push_row),
         .wr_head_i          (w_wr_head),
         .wr_head2_i         (w_wr_head2),
         .rd_head_i          (w_rd_head),

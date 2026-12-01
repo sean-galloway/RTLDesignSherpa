@@ -70,9 +70,13 @@ PIN_ERRORS = ("PINMISSING", "PINNOTFOUND")
 # forgot it passed clean -- tooling BUG-013, found when 16 pumice tests
 # failed to build behind a green run. The lazy prefix stops at the FIRST
 # identifier the tail can follow, so a packed range's parameter (`[W-1:0]`)
-# is not taken for the name.
+# is not taken for the name. A port may carry a DEFAULT (`input logic
+# [3:0] x = '0,`): the optional `= ...` tail lets that shape parse too --
+# without it a defaulted port was invisible here, so an added one was never
+# checked (found 2026-12-01, memory-controllers MC-033).
 PORT_RE = re.compile(
-    r"^\s*(?:input|output|inout)\b[^;]*?([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:,|\)|//|$)", re.M
+    r"^\s*(?:input|output|inout)\b[^;]*?([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*"
+    r"(?:=[^,)/]*)?(?:,|\)|//|$)", re.M
 )
 PIN_NAME_RE = re.compile(r"'([A-Za-z_]\w*)'")
 MODULE_RE = re.compile(r"^\s*module\s+([A-Za-z_]\w*)", re.M)

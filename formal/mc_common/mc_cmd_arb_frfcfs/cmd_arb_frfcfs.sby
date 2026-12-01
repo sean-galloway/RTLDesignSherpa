@@ -2,6 +2,7 @@
 prove
 prove_pal0
 prove_anre
+prove_rhh
 issue019
 cover
 dual
@@ -17,6 +18,8 @@ prove_pal0: mode bmc
 prove_pal0: depth 30
 prove_anre: mode bmc
 prove_anre: depth 30
+prove_rhh: mode bmc
+prove_rhh: depth 30
 issue019: mode bmc
 issue019: depth 30
 cover: mode cover
@@ -30,6 +33,7 @@ dual_cover: depth 30
 prove:    smtbmc bitwuzla
 prove_pal0: smtbmc bitwuzla
 prove_anre: smtbmc bitwuzla
+prove_rhh: smtbmc bitwuzla
 issue019: smtbmc bitwuzla
 cover: smtbmc bitwuzla
 dual: smtbmc bitwuzla
@@ -54,6 +58,11 @@ prove_pal0: chparam -set PAL 0 formal_cmd_arb_frfcfs
 prove_anre: chparam -set PAL 0 formal_cmd_arb_frfcfs
 prove_anre: chparam -set ANRE 1 formal_cmd_arb_frfcfs
 prove_anre: chparam -set DUAL 1 formal_cmd_arb_frfcfs
+# MC-033 cut 1: pumice's build with the held row hit
+prove_rhh: chparam -set PAL 0 formal_cmd_arb_frfcfs
+prove_rhh: chparam -set ANRE 1 formal_cmd_arb_frfcfs
+prove_rhh: chparam -set DUAL 1 formal_cmd_arb_frfcfs
+prove_rhh: chparam -set RHH 1 formal_cmd_arb_frfcfs
 prep -top formal_cmd_arb_frfcfs
 
 [files]

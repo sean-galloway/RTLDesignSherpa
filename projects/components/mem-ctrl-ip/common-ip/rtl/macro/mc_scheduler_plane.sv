@@ -55,6 +55,7 @@ module mc_scheduler_plane
     parameter bit CLOSE_ON_DRAIN = 1'b1,
     parameter bit PREPICK_AP_LAST = 1'b1,  // FR-FCFS: the pre-pick close-on-drain hint (MC-031; 0 = the fire stage's live check alone)
     parameter bit AP_NEXT_ROW_EARLY = 1'b0, // FR-FCFS: the read-side row turn behind an auto-precharge one cycle shorter (MC-032; 0 = the arbiter before)
+    parameter bit ROW_HIT_HELD = 1'b0,      // FR-FCFS: the row hit held per store slot (mc_row_hit_track, MC-033 cut 1); needs rd/wr_push_* and a store with WR_MERGE_EN = 0. 0 = the per-entry compares
     // DUAL_ISSUE: the pick core's row lane (pumice TASK-047 on the FR-FCFS
     // arbiter; memory-controllers MC-014 on mc_cmd_arb_bank). A demand ACT / PRE
     // rides the command word beside a column (cmd2_*_o); the DFI command path
@@ -263,6 +264,12 @@ module mc_scheduler_plane
     input  logic [NUM_ENTRIES-1:0]              rd_sch_age_exceed_i,
     input  logic [NUM_ENTRIES*4-1:0]            rd_sch_qos_i,
     input  logic [15:0]                         rd_sch_head_rel_i,
+    // ROW_HIT_HELD: the store's push fields (bank / row of an AR / AW
+    // allocation), one cycle before the slot is visible. Unused otherwise.
+    input  wire logic [BKW-1:0]                      rd_push_bank_i = '0,
+    input  wire logic [ROW_WIDTH-1:0]                rd_push_row_i  = '0,
+    input  wire logic [BKW-1:0]                      wr_push_bank_i = '0,
+    input  wire logic [ROW_WIDTH-1:0]                wr_push_row_i  = '0,
 
     // ---- per-bank head records (storage -> scheduler contract; consumed by
     // the BANK_PICK core, ignored by FRFCFS) ---------------------------------
@@ -392,6 +399,40 @@ module mc_scheduler_plane
     // the records carry the head's hit against the registered row image;
     // the flat vectors are compared here against the same image.
     logic [NUM_BANKS-1:0]       w_open_row_demand;
+    // ROW_HIT_HELD (memory-controllers MC-033 cut 1): the per-slot row hit,
+    // held. hit = against the registered image (the arbiter's classify),
+    // hit_next = against the live image (the demand vector below).
+    localparam bit ROW_HIT_HELD_EFF = ROW_HIT_HELD && (SCHED_CORE != MC_SCHED_BANK_PICK);
+    logic [NUM_ENTRIES-1:0] w_rd_hit, w_wr_hit, w_rd_hit_next, w_wr_hit_next;
+    generate if (ROW_HIT_HELD_EFF) begin : g_hit_track
+        mc_row_hit_track #(
+            .NUM_ENTRIES (NUM_ENTRIES),
+            .NUM_BANKS   (NUM_BANKS),
+            .ROW_WIDTH   (ROW_WIDTH)
+        ) u_hit_track (
+            .aclk              (aclk),
+            .aresetn           (aresetn),
+            .bank_row_active_i (w_bank_row_active[0]),
+            .bank_open_row_i   (w_bank_open_row[0]),
+            .rd_load_i         (rd_sch_valid_i),
+            .rd_bank_i         (rd_sch_bank_i),
+            .rd_row_i          (rd_sch_row_i),
+            .rd_push_bank_i    (rd_push_bank_i),
+            .rd_push_row_i     (rd_push_row_i),
+            .rd_hit_o          (w_rd_hit),
+            .rd_hit_next_o     (w_rd_hit_next),
+            .wr_load_i         (wr_sch_pend_i | wr_sch_valid_i),
+            .wr_bank_i         (wr_sch_bank_i),
+            .wr_row_i          (wr_sch_row_i),
+            .wr_push_bank_i    (wr_push_bank_i),
+            .wr_push_row_i     (wr_push_row_i),
+            .wr_hit_o          (w_wr_hit),
+            .wr_hit_next_o     (w_wr_hit_next)
+        );
+    end else begin : g_no_hit_track
+        assign w_rd_hit = '0;  assign w_rd_hit_next = '0;
+        assign w_wr_hit = '0;  assign w_wr_hit_next = '0;
+    end endgenerate
     // REGISTERED before it reaches the policy: on FR-FCFS this is 2 x
     // NUM_ENTRIES row compares OR-reduced per bank, and the policy's close
     // request feeds the arbiter's pick comb (its timeout branch). Live, that
@@ -420,7 +461,8 @@ module mc_scheduler_plane
                 automatic logic [BKW-1:0]       wb = wr_sch_bank_i[e*BKW +: BKW];
                 automatic logic [ROW_WIDTH-1:0] rr = rd_sch_row_i[e*ROW_WIDTH +: ROW_WIDTH];
                 automatic logic [ROW_WIDTH-1:0] wrw = wr_sch_row_i[e*ROW_WIDTH +: ROW_WIDTH];
-                if (rd_sch_valid_i[e] && w_bank_row_active[0][rb] && (rr == w_bank_open_row[0][rb]))
+                if (rd_sch_valid_i[e] && (ROW_HIT_HELD_EFF ? w_rd_hit_next[e]
+                        : (w_bank_row_active[0][rb] && (rr == w_bank_open_row[0][rb]))))
                     w_open_row_demand[rb] = 1'b1;
                 // TASK-045: a write allocated at AW whose data has not landed
                 // (pend) is demand for its row as much as a landed one -- the
@@ -430,8 +472,8 @@ module mc_scheduler_plane
                 // column paid an ACT (+ the PRE slot): 761 ACTs per 16 384
                 // incremental columns on FR-FCFS against 523 on BANK_PICK,
                 // 539 vs 557 MB/s (perf proxy, 2026-10-23).
-                if ((wr_sch_valid_i[e] || wr_sch_pend_i[e]) && w_bank_row_active[0][wb]
-                    && (wrw == w_bank_open_row[0][wb]))
+                if ((wr_sch_valid_i[e] || wr_sch_pend_i[e]) && (ROW_HIT_HELD_EFF ? w_wr_hit_next[e]
+                        : (w_bank_row_active[0][wb] && (wrw == w_bank_open_row[0][wb]))))
                     w_open_row_demand[wb] = 1'b1;
             end
         end
@@ -948,6 +990,7 @@ module mc_scheduler_plane
         .CLOSE_ON_DRAIN(CLOSE_ON_DRAIN),
         .PREPICK_AP_LAST(PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY(AP_NEXT_ROW_EARLY),
+        .ROW_HIT_HELD(ROW_HIT_HELD_EFF),
         .DUAL_ISSUE  (DUAL_ISSUE),
         .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES)
     ) u_arbiter (
@@ -1030,6 +1073,8 @@ module mc_scheduler_plane
         .rd_sch_col_i       (rd_sch_col_i),
         .rd_sch_older_i     (rd_sch_older_i),
         .rd_sch_pend_i      (rd_sch_pend_i),
+        .rd_sch_hit_i       (w_rd_hit),
+        .wr_sch_hit_i       (w_wr_hit),
         .rd_issue_ready_i   (rd_issue_ready_i),
         .rd_issue_valid_o   (rd_issue_valid_o),
         .rd_issue_slot_o    (rd_issue_slot_o),

@@ -784,4 +784,5 @@ filelist_dirs = [
     "formal/mc_common/mc_bank_timer/filelists",
     "formal/mc_common/mc_global_timers/filelists",
     "formal/mc_common/mc_cmd_arb_frfcfs/filelists",
+    "formal/mc_common/mc_row_hit_track/filelists",
 ]

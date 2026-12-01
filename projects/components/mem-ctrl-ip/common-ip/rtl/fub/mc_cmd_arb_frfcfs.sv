@@ -110,6 +110,14 @@ module mc_cmd_arb_frfcfs
     // 6 -> 5 (tRTP + tRP_AP + tRCD); writes and the other families unchanged.
     // 0 = the arbiter before.
     parameter bit AP_NEXT_ROW_EARLY = 1'b0,
+    // ROW_HIT_HELD (memory-controllers MC-033 cut 1): an entry's row hit
+    // comes from rd_sch_hit_i / wr_sch_hit_i, a bit held beside each store
+    // slot (mc_row_hit_track in mc_scheduler_plane), instead of a compare of
+    // the entry's row against its bank's registered open row through an 8:1
+    // mux. The held bit IS that compare (proven in
+    // formal/mc_common/mc_row_hit_track), so the pick is unchanged; the
+    // classify cone loses 2N row compares and bank muxes. 0 = the compare.
+    parameter bit ROW_HIT_HELD = 1'b0,
     parameter int MAINT_EXTRA_WIDTH = 1, // width of maint_extra_i; pumice maps trn_cmd_mrr, andesite maps mpc[5:0]
     // DUAL_ISSUE (pumice TASK-047): a second, ROW-only output lane. While the
     // main lane carries a demand column, a ready demand ACT or PRE to a
@@ -250,6 +258,10 @@ module mc_cmd_arb_frfcfs
     input  logic [NUM_ENTRIES*COL_WIDTH-1:0]    rd_sch_col_i,
     input  logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  rd_sch_older_i,
     input  logic [NUM_ENTRIES-1:0]              rd_sch_pend_i,   // reads are schedulable at insert; tied 0 by every backend today
+    // ROW_HIT_HELD: per-slot row hit against the registered bank image
+    // (unused, and defaulted, otherwise)
+    input  wire logic [NUM_ENTRIES-1:0]              rd_sch_hit_i = '0,
+    input  wire logic [NUM_ENTRIES-1:0]              wr_sch_hit_i = '0,
     input  logic                                rd_issue_ready_i,
     output logic                                rd_issue_valid_o,
     output logic [PTRW-1:0]                     rd_issue_slot_o,
@@ -920,6 +932,8 @@ module mc_cmd_arb_frfcfs
     assign pool_bank  = {wr_sch_bank_i,  rd_sch_bank_i};
     assign pool_row   = {wr_sch_row_i,   rd_sch_row_i};
     assign pool_col   = {wr_sch_col_i,   rd_sch_col_i};
+    logic [POOL-1:0]           pool_hit;
+    assign pool_hit   = {wr_sch_hit_i,   rd_sch_hit_i};
     function automatic logic [BKW-1:0]       f_pool_bank(input logic [PTXW-1:0] e);
         return pool_bank[e*BKW +: BKW];
     endfunction
@@ -1028,8 +1042,9 @@ module mc_cmd_arb_frfcfs
             automatic int             pslot = pdir ? (e - NUM_ENTRIES) : e;
             automatic logic [BKW-1:0] pbank = f_pool_bank(PTXW'(e));
             automatic logic [ROW_WIDTH-1:0] prow = f_pool_row(PTXW'(e));
-            automatic logic           phit = r_bank_row_active[RK0][pbank]
-                                             && (prow == r_bank_open_row[RK0][pbank]);
+            automatic logic           phit = ROW_HIT_HELD ? pool_hit[e]
+                                             : (r_bank_row_active[RK0][pbank]
+                                                && (prow == r_bank_open_row[RK0][pbank]));
             // TASK-044 speculative hit: the ACT for this row is being picked
             // this cycle, is in the output register, or fired last cycle. The
             // fire stage re-reads the live row (w_col_row_ok) and holds for

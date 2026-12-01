@@ -7,6 +7,11 @@ hierarchy -check
 proc
 flatten mc_cmd_arb_frfcfs mc_cmd_arb_frfcfs_gold
 async2sync
+# MC-033 cut 1 added two inputs the gold copy predates, rd/wr_sch_hit_i, read
+# only under ROW_HIT_HELD = 1. Both runs here build ROW_HIT_HELD = 0, where they
+# feed nothing; dropped as ports so equiv_make can pair the port lists. (The
+# held form is proven by prove_rhh and formal/mc_common/mc_row_hit_track.)
+delete -port mc_cmd_arb_frfcfs/rd_sch_hit_i mc_cmd_arb_frfcfs/wr_sch_hit_i
 opt_clean
 equiv_make mc_cmd_arb_frfcfs_gold mc_cmd_arb_frfcfs equiv
 hierarchy -top equiv

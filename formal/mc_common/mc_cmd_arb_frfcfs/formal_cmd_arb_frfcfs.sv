@@ -66,6 +66,11 @@ module formal_cmd_arb_frfcfs #(
     // the AP column guard, so a_col_live_row (every task) is the property it
     // leans on: a column fires only to an open bank, on its own row, ready.
     parameter int ANRE     = 0,
+    // RHH: the DUT's ROW_HIT_HELD (memory-controllers MC-033 cut 1). The row
+    // hit arrives as rd/wr_sch_hit_i, driven here as the compare against the
+    // registered bank image -- exactly what formal/mc_common/mc_row_hit_track
+    // proves mc_row_hit_track delivers. prove_rhh is pumice's build with it.
+    parameter int RHH      = 0,
     parameter int ISSUE019 = 0,
     // DUAL: build the arbiter's TASK-047 row lane, its runtime enable free.
     // The rank-global windows are then checked over BOTH lanes' ACTs, plus the
@@ -158,6 +163,21 @@ module formal_cmd_arb_frfcfs #(
 
     // the timers' readiness, produced by the REAL global_timers below
     wire [NR-1:0] tfaw_ok_i, trrd_ok_i;
+
+    // RHH: the held row hit, as mc_row_hit_track delivers it (rank 0)
+    reg [NB-1:0]    q_bact;
+    reg [NB*RW-1:0] q_bopen;
+    always @(posedge aclk or negedge aresetn)
+        if (!aresetn) begin q_bact <= 0; q_bopen <= 0; end
+        else begin q_bact <= bank_row_active_i[NB-1:0]; q_bopen <= bank_open_row_i[NB*RW-1:0]; end
+    wire [NE-1:0] rd_hit_h, wr_hit_h;
+    genvar ge;
+    generate for (ge = 0; ge < NE; ge = ge + 1) begin : g_hit
+        wire [BKW-1:0] rb = rd_sch_bank_i[ge*BKW +: BKW];
+        wire [BKW-1:0] wb = wr_sch_bank_i[ge*BKW +: BKW];
+        assign rd_hit_h[ge] = q_bact[rb] && (rd_sch_row_i[ge*RW +: RW] == q_bopen[rb*RW +: RW]);
+        assign wr_hit_h[ge] = q_bact[wb] && (wr_sch_row_i[ge*RW +: RW] == q_bopen[wb*RW +: RW]);
+    end endgenerate
     wire twtr_ok_i, trtw_ok_i, tccd_ok_i;
 
     mc_cmd_arb_frfcfs #(
@@ -165,7 +185,8 @@ module formal_cmd_arb_frfcfs #(
         .AXI_ID_WIDTH(IW), .NUM_ENTRIES(NE), .AGE_WIDTH(AGEW),
         .DUAL_ISSUE(DUAL != 0),
         .PREPICK_AP_LAST(PAL != 0),
-        .AP_NEXT_ROW_EARLY(ANRE != 0)
+        .AP_NEXT_ROW_EARLY(ANRE != 0),
+        .ROW_HIT_HELD(RHH != 0)
     ) u_arb (
         .aclk(aclk), .aresetn(aresetn),
         .page_policy_i(page_policy_i), .dual_issue_en_i(dual_issue_en_i),
@@ -202,6 +223,7 @@ module formal_cmd_arb_frfcfs #(
         .rd_sch_valid_i(rd_sch_valid_i), .rd_sch_bank_i(rd_sch_bank_i),
         .rd_sch_row_i(rd_sch_row_i), .rd_sch_col_i(rd_sch_col_i),
         .rd_sch_older_i(rd_sch_older_i), .rd_issue_ready_i(rd_issue_ready_i),
+        .rd_sch_hit_i(rd_hit_h), .wr_sch_hit_i(wr_hit_h),
         .rd_issue_valid_o(rd_issue_valid_o), .rd_issue_slot_o(rd_issue_slot_o),
         .evt_act_o(evt_act_o), .evt_rd_o(evt_rd_o), .evt_wr_o(evt_wr_o),
         .evt_pre_o(evt_pre_o), .evt_ap_o(evt_ap_o), .evt_rank_o(evt_rank_o),

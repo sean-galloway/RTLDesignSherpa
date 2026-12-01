@@ -1,0 +1,54 @@
+[tasks]
+prove
+store
+store_rdmerge
+cover
+store_cover
+
+[options]
+# prove: the tracker against the store contract, unbounded (k-induction).
+prove: mode prove
+prove: depth 4
+# store / store_rdmerge: the tracker composed with the real mc_storage_plane
+# (4 slots a direction), bounded: the contract and the held bit, cycle by
+# cycle, from reset. 22 cycles fills both CAMs, drains, evicts and reloads; a
+# step costs ~2x the one before (step 22 ~8 min, step 23 > 15 min), so 22.
+store: mode bmc
+store: depth 22
+store_rdmerge: mode bmc
+store_rdmerge: depth 22
+cover: mode cover
+cover: depth 12
+# store_cover: the composed harness is not vacuous -- a held hit on a
+# visible slot in each direction, and two banks opening with a read queued
+store_cover: mode cover
+store_cover: depth 16
+
+[engines]
+prove: smtbmc bitwuzla
+store: smtbmc bitwuzla
+store_rdmerge: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+store_cover: smtbmc bitwuzla
+
+[script]
+read_verilog -formal row_hit_track_flat.v
+prove: read -formal -sv formal_row_hit_track_contract.sv
+prove: prep -top formal_row_hit_track_contract
+cover: read -formal -sv formal_row_hit_track_contract.sv
+cover: prep -top formal_row_hit_track_contract
+store: read -formal -sv formal_row_hit_track.sv
+store: prep -top formal_row_hit_track
+store: setundef -undriven -anyseq
+store_rdmerge: read -formal -sv formal_row_hit_track.sv
+store_rdmerge: chparam -set RD_MERGE 1 formal_row_hit_track
+store_rdmerge: prep -top formal_row_hit_track
+store_rdmerge: setundef -undriven -anyseq
+store_cover: read -formal -sv formal_row_hit_track.sv
+store_cover: prep -top formal_row_hit_track
+store_cover: setundef -undriven -anyseq
+
+[files]
+formal_row_hit_track.sv
+formal_row_hit_track_contract.sv
+row_hit_track_flat.v

@@ -175,6 +175,22 @@ is issuable when:
 - **RD**: `rd_lu_hit && bank_rdwr_ready && w_tccd_fwd_ok && twtr_ok`
 - **WR**: `wr_lu_hit && bank_rdwr_ready && w_tccd_fwd_ok && trtw_ok`
 
+**The row hit is held, not compared (memory-controllers MC-033 cut 1,
+`ROW_HIT_HELD = 1` in `pumice_core`).** The common arbiter classifies each
+pool entry's hit as `bank_row_active && row == bank_open_row[bank]` against
+its registered bank image: 2N 13-bit compares, each behind an 8:1 bank mux,
+on the column classify cone that sets the 75 MHz floor. In pumice's build the
+hit arrives instead as one flop per CAM slot from `mc_row_hit_track` in
+`mc_scheduler_plane`: loaded from a compare of the AR / AW push the cycle
+before the slot becomes visible, cleared when the slot's bank closes, and
+recomputed when the bank opens a row, against one of two broadcast buses (the
+bank timers open at most two rows a cycle). The held bit equals the compare
+in every cycle (`formal/mc_common/mc_row_hit_track`), so the pick is
+unchanged; the same tracker's next-state bit replaces the plane's own 2N
+compares for the page policy's open-row demand. It needs `WR_MERGE_EN = 0`:
+write combining's fill-time allocation loads a row the push never carried,
+so `pumice_core` builds the tracker only without it.
+
 plus three guards added with the 2026-09-08/09 bandwidth work:
 
 - **Auto-precharge stale-image guard** — `!(w_ap_bank[b] && w_col_inflight_bank[b])

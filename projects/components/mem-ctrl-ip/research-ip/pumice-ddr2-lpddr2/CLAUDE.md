@@ -153,8 +153,16 @@ other user of `mc_cmd_arb_frfcfs`). Board `col_major_bl8` read 353 -> 383
 The same item folded the classify terms once per bank: the arbiter is 6,004
 LUT, the controller 12,714, and `make equiv` in
 `formal/mc_common/mc_cmd_arb_frfcfs` proves the fold against a golden copy.
-75 MHz closes at +0.030 ns with the 0.2 ns budget; the critical cone is the
-column classify (`r_rfc_cnt` -> `r_*_col_q`), MC-033. Never call a function
+75 MHz closed at +0.030 ns with the 0.2 ns budget, the column classify
+(`r_rfc_cnt` -> `r_*_col_q`) the critical cone. **MC-033 cut 1 (2026-12-01)**
+took the row compares out of that cone: `ROW_HIT_HELD = 1` in `pumice_core`
+reads a row-hit bit held per CAM slot (`mc_row_hit_track` in
+`mc_scheduler_plane`; proven equal to the compare in
+`formal/mc_common/mc_row_hit_track`), and the plane's open-row demand reads
+its next state. Controller 12,714 -> 11,384 LUT, arbiter 5,459, WNS +0.292;
+the worst path is now the tracker into `r_open_row_demand`. It needs
+`WR_MERGE_EN = 0` (combining's fill-time allocation loads a row the push
+never carried), so `pumice_core` builds it only then. Never call a function
 that reads ports with loop-constant arguments in this core: yosys folds it
 to undef (that is what `f_ap` did to `r_ap_snap` in every SBY model).
 
