@@ -80,3 +80,17 @@ decisions (2026-11-27):
 - Known limit, documented in the MAS: at `BUS_ERR_EN=1` a snoop answered
   during a fill that later fails is given that fill's data; acceptable for
   a cache with no coherent peer (peregrine).
+
+## Board (2026-12-01)
+
+The common-ip change (`l1_control`, `l1_coh_core`, `l1_cpu_plane`,
+`l1_cpu_frontend`) postdated the last board runs of every rig built on it.
+Rebuilt at 2452db601 and run on the Genesys 2 (0.2 ns uncertainty, all
+met): amber bin15 WNS +0.463, jet bin22 +0.327, ref jetp bin3 +0.973.
+Init, smoke and sweeps all rc=0, 0 errors, 0 UNEXPECTED. Against the
+previous runs: amber dual 55/55 and single 55/55, jet dual 55/55 and single
+55/55, jetp single 55/55 cells cycle-identical. `BUS_ERR_EN=0` changes
+nothing on the board. (A first amber single run taken straight after the
+dual sweep differed in 3 early depth-1 cells, read CRCs only: it started
+from the dual sweep's memory contents. Rerun from a fresh program + smoke,
+like the baseline, it matched 55/55.)
