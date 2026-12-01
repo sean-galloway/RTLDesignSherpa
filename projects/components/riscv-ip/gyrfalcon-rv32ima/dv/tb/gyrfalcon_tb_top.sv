@@ -44,6 +44,8 @@ module gyrfalcon_tb_top #(
     parameter int          SB_ENTRIES  = 8,
     // The M unit (stage 2): MUL_DSP 1 = pipelined multiplier, 0 = iterative.
     parameter bit          M_EXT       = 1'b1,
+    // gyrfalcon-A (stage 6): 1 builds LR / SC / the AMOs.
+    parameter bit          A_EXT       = 1'b0,
     parameter bit          MUL_DSP     = 1'b1,
     // Widths (stage 3, G10): 2 = dual issue / dual commit, 1 = scalar A/B.
     parameter int          DISPATCH_W  = 2,
@@ -165,6 +167,7 @@ module gyrfalcon_tb_top #(
         .ROB_ENTRIES (ROB_ENTRIES),
         .SB_ENTRIES  (SB_ENTRIES),
         .M_EXT       (M_EXT),
+        .A_EXT       (A_EXT),
         .MUL_DSP     (MUL_DSP),
         .DISPATCH_W  (DISPATCH_W),
         .COMMIT_W    (COMMIT_W),

@@ -39,6 +39,9 @@ What RVFI reports for each kind of beat:
 | Load | rd and the loaded value | word address, read mask, the word read (from memory or forwarded) | PC + 4 |
 | Store | 0 | word address, write mask, lane-aligned data | PC + 4 |
 | CSR op | rd and the CSR's old value | 0 | PC + 4 |
+| LR (stage 6) | rd and the word read | word address, read mask `1111`, the word read | PC + 4 |
+| SC (stage 6) | rd: 0 if it wrote, 1 if not | when it wrote: word address, write mask `1111`, rs2; else 0 | PC + 4 |
+| AMO (stage 6) | rd and the word read (the old value) | word address, read and write mask `1111`, the word read and the word written | PC + 4 |
 | `mret` | 0 | 0 | `mepc` |
 | Trap beat | 0 | 0 | `mtvec` |
 

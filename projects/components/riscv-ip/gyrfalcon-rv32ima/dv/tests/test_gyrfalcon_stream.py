@@ -39,6 +39,13 @@ the same programs and every retirement of each is held to spike's, so two
 cells that pass retire the same architectural trace.  Each cell also writes
 a digest of its architectural trace per seed into its summary, so the
 equivalence can be read off directly.
+
+The gyrfalcon-A cells (stage 6) generate streams with A ops (``stream_gen``
+with ``a_ext``) on an A_EXT = 1 build, lock them against spike RV32IMA, and
+must reach the A cases too (``REQUIRED_A``): every A kind retired (the TB's
+reservation / AMO model checks each, ``check_atomics``), an A op waiting at
+the head for the store buffer to drain, and one dropped from the fetch
+buffer on a wrong path.
 """
 
 import hashlib
@@ -63,7 +70,8 @@ if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
 from tbclasses.gyrfalcon.builds import BUILDS                              # noqa: E402
-from tbclasses.gyrfalcon.gyrfalcon_tb import core_held, core_of, load_peregrine, peregrine_package, tb_class  # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import (core_held, core_of, load_peregrine,  # noqa: E402
+                                              peregrine_package, tb_class, younger_done)
 from tbclasses.gyrfalcon.stream_gen import generate                      # noqa: E402
 
 peregrine_package()
@@ -94,6 +102,16 @@ REQUIRED_BP = ("pred_taken_fetch", "jal_followed", "dec_redirect", "mispredict")
 # kills a store-buffer entry.
 REQUIRED_CKPT = ("restore", "ckpt_full_stall", "dual_resolve", "drop_younger",
                  "nested_older", "restore_sq_kill")
+# gyrfalcon-A cells: machine cases (counted here) and retired A kinds
+# (check_atomics, summed over the seeds).
+REQUIRED_A_EV = ("a_drain_wait", "a_wrong_path", "a_ld_block", "a_overlap")
+# gyrfalcon-A cycle statistics (reported, not required): an A op held at
+# dispatch (another in flight), and an A op at the ROB head.
+A_STATS = ("a_dsp_wait", "a_head", "a_ld_older_gen")
+AMOS_LIST = ("amoadd.w", "amoswap.w", "amoxor.w", "amoand.w", "amoor.w", "amomin.w",
+             "amomax.w", "amominu.w", "amomaxu.w")
+REQUIRED_A_KINDS = ("amoadd", "amoswap", "amoxor", "amoand", "amoor", "amomin", "amomax",
+                    "amominu", "amomaxu", "lr", "sc_ok", "sc_fail", "aqrl")
 
 # Cells: name -> (width, RECOVERY_MODE, RESTORE_REG, BP_EN).
 CELLS = {
@@ -104,10 +122,15 @@ CELLS = {
     "w2_s3": (2, 0, 0, 0),      # the stage-3 machine: no predictor, flush
     "w2_sys": (2, 1, 0, 1),     # stage 5: the default on the cached build
     "w2_flush_sys": (2, 0, 0, 1),   # FLUSH_RESTART on the cached build
+    "w2_a": (2, 1, 0, 1),       # stage 6: gyrfalcon-A, the default
+    "w2_flush_a": (2, 0, 0, 1),     # gyrfalcon-A, FLUSH_RESTART
+    "w2_a_sys": (2, 1, 0, 1),   # gyrfalcon-A on the cached build
 }
+# The gyrfalcon-A cells (A_EXT = 1, streams with A ops).
+CELL_A = {"w2_a", "w2_flush_a", "w2_a_sys"}
 # The DV top per cell (tbclasses.gyrfalcon.builds); every other cell is the
 # cacheless core.
-CELL_BUILD = {"w2_sys": "sys", "w2_flush_sys": "sys"}
+CELL_BUILD = {"w2_sys": "sys", "w2_flush_sys": "sys", "w2_a_sys": "sys"}
 ARCH_FIELDS = ("pc", "insn", "pc_wdata", "trap", "trap_cause", "rd_addr", "rd_wdata",
                "mem_addr", "mem_rmask", "mem_wmask")
 
@@ -117,7 +140,7 @@ def build_elf(source: str, work_dir: Path, name: str) -> Path:
     work_dir.mkdir(parents=True, exist_ok=True)
     asm, obj, elf = (work_dir / f"{name}{ext}" for ext in (".s", ".o", ".elf"))
     asm.write_text(source)
-    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32im_zicsr_zifencei",
+    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32ima_zicsr_zifencei",
                     "-mabi=ilp32", str(asm), "-o", str(obj)], check=True)
     subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-ld", "--no-relax", "-N",
                     f"-Ttext=0x{LINK_BASE:x}", str(obj), "-o", str(elf)], check=True)
@@ -130,7 +153,8 @@ class PairEvents:
 
     def __init__(self, dut) -> None:
         self.dut = dut
-        self.counts = {k: 0 for k in REQUIRED + REQUIRED_BP + REQUIRED_CKPT}
+        self.counts = {k: 0 for k in REQUIRED + REQUIRED_BP + REQUIRED_CKPT + REQUIRED_A_EV +
+                       A_STATS}
         self.enabled = False
         self._last_rs = None        # ROB index of the last restore
 
@@ -191,6 +215,27 @@ class PairEvents:
             self.counts["dual_commit"] += int(c.c1_commit.value)
             self.counts["dual_store_commit"] += int(c.u_lsu.sq_commit.value) == 2
             self._stage4(c, fire)
+            if hasattr(c, "g_amo"):
+                self._stage6(c, fire)
+
+    def _stage6(self, c, fire: int) -> None:
+        """gyrfalcon-A: an A op at the head waiting for the drain; an A op
+        removed on a wrong path (dropped from the fetch buffer, or dispatched
+        and killed); a load held behind an A op; younger work completing
+        while an A op is in flight."""
+        self.counts["a_dsp_wait"] += bool(int(c.r_fb_v.value) & 1) and \
+            bool(int(c.d_a.value) & 1) and not (fire & 1)
+        self.counts["a_head"] += int(c.h_amo.value)
+        self.counts["a_drain_wait"] += bool(int(c.h_amo.value)) and \
+            int(c.g_amo.r_st.value) == 0 and not int(c.sq_drained.value)
+        fb_v, fb_i = int(c.r_fb_v.value), int(c.r_fb_insn.value)
+        drop = int(c.w_flush.value) or int(c.w_rs_v.value) or int(c.w_dec_redirect.value)
+        fb_drop = drop and any((fb_v >> k) & 1 and not (fire >> k) & 1 and
+                               ((fb_i >> (32 * k)) & 0x7F) == 0x2F for k in range(2))
+        self.counts["a_wrong_path"] += bool(fb_drop or int(c.g_amo.w_a_kill.value))
+        self.counts["a_ld_block"] += (int(c.ls_a_blk.value) & int(c.ls_ent_valid.value)) != 0
+        self.counts["a_overlap"] += younger_done(c, int(c.RW.value))
+        self.counts["a_ld_older_gen"] += (int(c.ls_a_old.value) & int(c.ls_ent_valid.value)) != 0
 
 
 @cocotb.test(timeout_time=6000, timeout_unit="ms")
@@ -199,6 +244,9 @@ async def cocotb_test_gyrfalcon_stream(dut):
     level = os.environ.get("TEST_LEVEL", "gate")
     cell = os.environ.get("CELL", "w2")
     width, mode, restore_reg, bp_en = CELLS[cell]
+    a_ext = cell in CELL_A
+    spike_isa = "rv32ima_zicsr_zifencei" if a_ext else SPIKE_ISA
+    a_kinds: dict = {}
     base = int(os.environ.get("SEED", "1"))
     seeds, blocks = PLAN[level]
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"stream_{cell}_{level}"
@@ -212,7 +260,7 @@ async def cocotb_test_gyrfalcon_stream(dut):
 
     for n in range(seeds):
         seed = base * 1000 + n
-        stream = generate(seed, blocks)
+        stream = generate(seed, blocks, a_ext=a_ext)
         elf = build_elf(stream.text, work_dir, f"stream_{seed}")
         entry, symbols = bat.read_elf32(elf)
         stalls = level != "gate" and n % 2 == 1
@@ -238,12 +286,14 @@ async def cocotb_test_gyrfalcon_stream(dut):
         tb.check_trap_beats()
         tb.check_mem_side_effects()
         counts = shadow_check(tb.trace)
+        for k, v in tb.atomic_counts.items():
+            a_kinds[k] = a_kinds.get(k, 0) + v
 
         th = symbols["tohost"] & ~0x3
         last = max(i for i, b in enumerate(tb.trace)
                    if b["mem_wmask"] and (b["mem_addr"] & ~0x3) == th)
         log_path = work_dir / f"spike_{seed}.log"
-        rc = bat.run_spike(SPIKE_ISA, elf, log_path)
+        rc = bat.run_spike(spike_isa, elf, log_path)
         assert rc == 0, f"{tag}: spike rc={rc}"
         errors = bat.lockstep(tb.trace[:last + 1], entry, bat.parse_spike_log(log_path))
         assert not errors, f"{tag}: lockstep: " + "; ".join(errors[:5])
@@ -262,7 +312,7 @@ async def cocotb_test_gyrfalcon_stream(dut):
 
     summary = (f"stream {cell} {level} seeds {base * 1000}..{base * 1000 + seeds - 1}: "
                f"{tot_retired} retired in {tot_cycles} cycles, IPC {tot_retired / tot_cycles:.3f}; "
-               f"events {ev.counts}")
+               f"events {ev.counts}" + (f"; A ops {a_kinds}" if a_ext else ""))
     dut._log.info(summary)
     (work_dir / "summary.txt").write_text(summary + "\ndigests " + " ".join(digests) + "\n")
     required = (REQUIRED if width == 2 else ()) + (REQUIRED_BP if bp_en else ()) + \
@@ -273,8 +323,30 @@ async def cocotb_test_gyrfalcon_stream(dut):
         # Two mispredicts resolving together are rare behind one dispatch a
         # cycle; the scalar cell is the IPC A/B and still reports the count.
         required = tuple(k for k in required if k != "dual_resolve")
+        # So is an older mispredict resolving after a younger one restored:
+        # 33 at func and 235 at full, but none in two short gate seeds at
+        # seed base 93630 (the stage-6 FULL); func and full still require it.
+        if level == "gate":
+            required = tuple(k for k in required if k != "nested_older")
+    # gyrfalcon-A: func and full must reach every A case and kind.  Gate
+    # (two short seeds) is a smoke run: the A ops ran and an SC succeeded (a
+    # full gate list missed amoswap and amomin on seed base 1345459301, and
+    # a failed SC needs a bare SC, which two short seeds may not draw).
+    kinds = ()
+    if a_ext and level == "gate":
+        # The A cells' streams carry fewer branches; the rarest stage-4
+        # events (1-2 a gate run, and once none: seed base of mutant M53's
+        # run) are the baseline cells' to hold at gate.
+        required = tuple(k for k in required if k not in ("nested_older", "dual_resolve"))
+        kinds = ("lr", "sc_ok")
+        if not any(a_kinds.get(k[:-2]) for k in AMOS_LIST):
+            kinds += ("an AMO",)
+    elif a_ext:
+        required += REQUIRED_A_EV
+        kinds = REQUIRED_A_KINDS
     missing = [k for k in required if ev.counts[k] == 0]
-    assert not missing, f"never reached {missing} (counts {ev.counts})"
+    missing += [k for k in kinds if not a_kinds.get(k)]
+    assert not missing, f"never reached {missing} (counts {ev.counts}, A ops {a_kinds})"
 
 
 @pytest.mark.parametrize("cell", list(CELLS))
@@ -313,7 +385,8 @@ def test_gyrfalcon_stream(request, test_level, description, cell):
         },
         parameters={"RESET_ADDR": str(LINK_BASE), "DISPATCH_W": str(width),
                     "COMMIT_W": str(width), "RECOVERY_MODE": str(mode),
-                    "RESTORE_REG": str(restore_reg), "BP_EN": str(bp_en)},
+                    "RESTORE_REG": str(restore_reg), "BP_EN": str(bp_en),
+                    "A_EXT": str(int(cell in CELL_A))},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",

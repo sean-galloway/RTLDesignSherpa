@@ -180,7 +180,7 @@ Both outputs are registered (peregrine TASK-006: `mie` through the decision into
 | Core | `M_EXT` | `A_EXT` | `BUSERR_EN` | Notes |
 |------|---------|---------|-------------|-------|
 | peregrine (`peregrine_core`) | 1 | 0 (default) | `CACHE_EN`: 0 in the cacheless core, 1 inside `peregrine_top` | Read in EX, written at the MEM commit |
-| gyrfalcon (`gyrfalcon_core`) | core `M_EXT` (0 in stage 1) | 0 | 0 | Read and written by the serialized CSR instruction at the ROB head; `irq_buserr`, `buserr_info` tied 0 |
+| gyrfalcon (`gyrfalcon_core`) | core `M_EXT` (1 from stage 2) | core `A_EXT` (gyrfalcon-A, stage 6) | `CACHE_EN`: 0 in the cacheless core, 1 inside `gyrfalcon_top` (stage 5) | Read and written by the serialized CSR instruction at the ROB head |
 
 : rv32_csr consumers
 

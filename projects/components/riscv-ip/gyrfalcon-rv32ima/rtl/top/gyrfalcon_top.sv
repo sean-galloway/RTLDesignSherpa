@@ -68,7 +68,7 @@
 // Parameters:
 //   - RESET_ADDR and the out-of-order sizes, RECOVERY_MODE, RESTORE_REG,
 //     NUM_CKPT, M_EXT, MUL_DSP, BP_EN, BTB_ENTRIES, BHT_ENTRIES, DISPATCH_W,
-//     COMMIT_W: gyrfalcon_core's.
+//     COMMIT_W, A_EXT: gyrfalcon_core's.
 //   - ICACHE_BYTES, ICACHE_LINE: I$ geometry (peregrine P9: 4096, 64).
 //   - AXI_DW: fabric data width, and amber's BUS_WIDTH: 64 (the fetch pair
 //     needs a 64-bit beat).
@@ -102,6 +102,7 @@ module gyrfalcon_top #(
     parameter int          NUM_CKPT       = 4,
     parameter bit          RESTORE_REG    = 1'b0,
     parameter bit          M_EXT          = 1'b1,
+    parameter bit          A_EXT          = 1'b0,
     parameter bit          MUL_DSP        = 1'b1,
     parameter bit          BP_EN          = 1'b1,
     parameter int          BTB_ENTRIES    = 32,
@@ -281,6 +282,7 @@ module gyrfalcon_top #(
         .NUM_CKPT      (NUM_CKPT),
         .RESTORE_REG   (RESTORE_REG),
         .M_EXT         (M_EXT),
+        .A_EXT         (A_EXT),
         .MUL_DSP       (MUL_DSP),
         .BP_EN         (BP_EN),
         .BTB_ENTRIES   (BTB_ENTRIES),

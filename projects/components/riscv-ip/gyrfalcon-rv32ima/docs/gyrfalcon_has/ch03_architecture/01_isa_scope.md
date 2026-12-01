@@ -28,7 +28,7 @@ Two flavors, one core, one directory (PRD §3, G2):
 | Flavor | `A_EXT` | ISA | Golden model | Stage |
 |--------|---------|-----|--------------|-------|
 | gyrfalcon (baseline) | 0 | RV32IM + Zicsr + Zifencei, machine mode: peregrine's ISA exactly | spike `rv32im_zicsr_zifencei` | 1 (RV32I), 2 (M) |
-| gyrfalcon-A | 1 | baseline + Zalrsc (`lr.w`, `sc.w`) + Zaamo (the nine word AMOs) | spike `rv32ima_zicsr_zifencei` | 6 |
+| gyrfalcon-A | 1 | baseline + Zalrsc (`lr.w`, `sc.w`) + Zaamo (the nine word AMOs) | spike `rv32ima_zicsr_zifencei` | 6 (built) |
 
 : Flavors
 
@@ -37,3 +37,4 @@ Two flavors, one core, one directory (PRD §3, G2):
 - `fence` orders memory by draining the committed stores before it commits (Chapter 4). `fence.i` is a serializing instruction: it commits once the committed stores have drained, and fetch restarts at the next instruction (stage 5 adds the D\$ clean and I\$ invalidate, peregrine's P10 sequence).
 - `wfi` retires as a no-op (the shared decoder's behavior, as in peregrine).
 - Misaligned loads, stores, LR/SC and AMOs trap; none is emulated or split.
+- **gyrfalcon-A's encodings** (stage 6): funct3 010 (word) only; an LR with a nonzero rs2 field, a doubleword AMO (funct3 011), Zacas (`amocas.w`) and the reserved funct5 values are illegal instructions. `aq` and `rl` are accepted on every A op and change nothing (Chapter 3.3).

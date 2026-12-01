@@ -380,7 +380,7 @@ module peregrine_core #(
         .csr_stub      (),
         .m_op          (id_m_op),
         .csr_op        (id_csr_op),
-        .mret          (id_mret)
+        .mret          (id_mret), .a_op ()    // a_op: A_EXT=0, constant 0
     );
 
     rv32i_imm_gen u_imm_gen (

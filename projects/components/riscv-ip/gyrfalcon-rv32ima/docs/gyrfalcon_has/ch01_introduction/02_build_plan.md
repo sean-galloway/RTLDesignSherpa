@@ -23,7 +23,7 @@
 
 # Build Plan and Status
 
-gyrfalcon is built in six stages, each gated before the next (PRD §7, riscv-ip/gyrfalcon-rv32ima TASK-001). The table is the status of every structure in the machine on 2026-11-30.
+gyrfalcon is built in six stages, each gated before the next (PRD §7, riscv-ip/gyrfalcon-rv32ima TASK-001). The table is the status of every structure in the machine on 2026-12-01.
 
 | Stage | What it adds | Gate | Status |
 |-------|--------------|------|--------|
@@ -32,7 +32,7 @@ gyrfalcon is built in six stages, each gated before the next (PRD §7, riscv-ip/
 | 3 (built) | Dual issue and dual commit: `DISPATCH_W = COMMIT_W = 2`, the fetch pair, intra-pair rename bypass, a second insert port on the ALU stations, two commits a cycle (two stores), RVFI `NRET = 2` | Everything again at width 2, plus the house random-stream generator (G18) | **Built** (2026-11-30): FULL 51/51; random streams locked to spike on both widths (40 seeds at full); ten planted bugs caught; IPC 0.428 to 0.504 on the same streams |
 | 4 (built) | The predictor (`rv32_bpred`, `FETCH_W = 2`, trained at commit) and `CKPT_RESTORE` recovery (4 checkpoints, restored in the resolution cycle) | peregrine's predictor streams, recovery suites in both modes, retire-trace equivalence across modes | **Built** (2026-11-30): FULL 108/108; fourteen planted bugs caught; the same-cycle restore chosen over the registered one by OOC measurement (G22); IPC 0.447 to 0.525 on the same streams |
 | 5 (built) | `CACHE_EN = 1` in `gyrfalcon_top`: the I\$ (`rv32_icache`, `FETCH_W = 2`, `PC_FREE = 1`), amber as the D\$, the AXI fabric, the CLINT, the uncached window at the ROB head, `fence.i` through the caches; per-port stalls | Everything at `CACHE_EN = 1`, `fence.i`, the interrupt suite | **Built** (2026-12-01): FULL 264/264; every suite on both builds, the cached traces equal to the cacheless ones; fourteen of sixteen planted bugs caught on the first run, one survivor exposing an interrupt bug on uncached loads (fixed); `gyrfalcon_top` routes at 31 MHz (G22) |
-| 6 | gyrfalcon-A (`A_EXT = 1`): LR/SC and the AMOs at the ROB head | rv32ua, arch-test A, the A directed suite; the baseline trace unchanged | Planned |
+| 6 (built) | gyrfalcon-A (`A_EXT = 1`): LR/SC and the AMOs at the ROB head, by a head A unit; the A op dispatches normally and younger work runs behind it | rv32ua, arch-test A, the A directed suite; the baseline trace unchanged | **Built** (2026-12-01): FULL 369/369; rv32ua 10/10, arch-test A 9/9; the baseline's cycle counts unchanged and its decoder proven equal; 25 planted bugs caught; 10.5% fewer cycles than a serializing build on A-heavy streams |
 
 : TASK-001 stages and their status
 

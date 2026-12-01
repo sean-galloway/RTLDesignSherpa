@@ -38,7 +38,13 @@ batteries and their programs carry over), plus gyrfalcon's bus-error pair:
   LSU: the core must take them on the next instruction, so the window is
   read exactly once per load (the uncached-read count);
 * ``stall`` -- rv32ui images under random memory stalls (the cached
-  battery itself runs in test_gyrfalcon_battery's ``sys`` cells).
+  battery itself runs in test_gyrfalcon_battery's ``sys`` cells);
+* gyrfalcon-A (A_EXT = 1, stage 6): ``a_buserr`` -- an LR's failed read is
+  a load access fault, an AMO's a store/AMO access fault, precise, spike
+  lockstep from func; ``a_irq`` -- timer interrupts raised while the head A
+  unit is busy and right after an LR retires, on cacheable and uncached
+  words: no A op is interrupted once started (the counts are exact, the
+  uncached reads one per retired read), and an SC behind an interrupt fails.
 
 Every run also holds the D-side request contract (GyrfalconSysTB's monitor)
 and the write count (every retired store in memory once, nothing squashed).
@@ -79,6 +85,11 @@ LINK_BASE = bat.LINK_BASE
 
 TOOLCHAIN = os.environ.get("RISCV_TOOLCHAIN", "/mnt/data/tools/xpack-riscv-none-elf-gcc/bin")
 SPIKE_ISA = "rv32im_zicsr_zifencei"
+
+
+def spike_isa() -> str:
+    """The flavor's ISA: misa.A = 1 on gyrfalcon-A."""
+    return "rv32ima_zicsr_zifencei" if os.environ.get("A_EXT") == "1" else SPIKE_ISA
 HERE = Path(__file__).resolve().parent
 PEREGRINE_TESTS = HERE.parents[2] / "peregrine-rv32im" / "dv" / "tests"
 PROGRAMS = {"clint_basic": PEREGRINE_TESTS / "programs",
@@ -89,7 +100,9 @@ PROGRAMS = {"clint_basic": PEREGRINE_TESTS / "programs",
             "buserr_wb": PEREGRINE_TESTS / "programs",
             "buserr_sync_g": HERE / "programs",
             "buserr_store": HERE / "programs",
-            "irq_uc": HERE / "programs"}
+            "irq_uc": HERE / "programs",
+            "a_buserr": HERE / "programs",
+            "a_irq": HERE / "programs"}
 STALL_PERCENT = 15
 STALL_IMAGES = {"gate": ("fence_i", "lw", "sw"),
                 "func": ("fence_i", "lw", "sw", "lbu", "sh", "jal"),
@@ -128,7 +141,7 @@ def _build(src: Path, work: Path) -> Path:
     work.mkdir(parents=True, exist_ok=True)
     obj = work / (src.stem + ".o")
     elf = work / (src.stem + ".elf")
-    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32im_zicsr_zifencei",
+    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32ima_zicsr_zifencei",
                     "-mabi=ilp32", str(src), "-o", str(obj)], check=True)
     subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-ld", "--no-relax", "-N",
                     f"-Ttext=0x{LINK_BASE:x}", str(obj), "-o", str(elf)], check=True)
@@ -204,7 +217,7 @@ async def _program(dut, name, irq_source_cls=None, lock=False):
         tb.check_mem_side_effects()
         if lock and label == "no stalls" and level != "gate":
             log_path = work / f"spike_{name}.log"
-            rc = bat.run_spike(SPIKE_ISA, elf, log_path)
+            rc = bat.run_spike(spike_isa(), elf, log_path)
             assert rc == 0, f"spike rc={rc} on {name}"
             errors = bat.lockstep(trace, entry, bat.parse_spike_log(log_path))
             assert not errors, "lockstep: " + "; ".join(errors[:5])
@@ -388,6 +401,90 @@ async def cocotb_test_gyrfalcon_sys_buserr_wb(dut):
         _reexecuted(label, trace)
 
 
+@cocotb.test(timeout_time=600, timeout_unit="ms")
+async def cocotb_test_gyrfalcon_sys_a_buserr(dut):
+    """a_buserr.s: an LR's failed read is cause 5, an AMO's cause 7, precise."""
+    for label, trace in await _program(dut, "a_buserr", lock=True):
+        got = {}
+        for b in trace:
+            if b["trap"]:
+                key = (b["trap_cause"], "uc" if (bat.expected_tval(b) >> 28) == 0x1 else "dc")
+                got[key] = got.get(key, 0) + 1
+        want = {(5, "uc"): 2, (7, "uc"): 3, (5, "dc"): 1, (7, "dc"): 2}
+        assert got == want, f"{label}: traps by (cause, source) {got}, want {want}"
+
+
+class _AAim:
+    """a_irq.s's interrupt source: raise MTIP while the head A unit is busy
+    (u_core.am_busy: started, its accesses issued or due), or the cycle an
+    LR commits, alternately; drop it when the handler stores to irq_ack.
+    Re-armed a few cycles after each drop, up to MAX_AIMS raises a run: an
+    interrupt after every LR fails every SC, and the LR / SC loop would
+    never finish (no forward progress is promised under an interrupt storm;
+    the first run without the cap livelocked in test 3)."""
+
+    REARM = 3
+    MAX_AIMS = 40
+
+    def __init__(self, symbols, rng):
+        self._ack = symbols["irq_ack"] & ~0x3
+        self._pin = 0
+        self._quiet = 0
+        self._on_lr = False
+        self.aimed_busy = 0
+        self.aimed_lr = 0
+
+    def __call__(self, dut, cycle, trace):
+        core = dut.u_top.u_core
+        if int(dut.dmem_req.value) and int(dut.dmem_wstrb.value) and \
+                (int(dut.dmem_addr.value) & ~0x3) == self._ack:
+            self._pin = 0
+            self._quiet = self.REARM
+        elif self._quiet:
+            self._quiet -= 1
+        elif not self._pin and self.aimed_busy + self.aimed_lr < self.MAX_AIMS:
+            lr_now = int(core.c_amo_go.value) and (int(core.h_insn.value) >> 27) == 0b00010
+            if self._on_lr and lr_now:
+                self._pin = 1
+                self.aimed_lr += 1
+                self._on_lr = False
+            elif not self._on_lr and int(core.am_busy.value):
+                self._pin = 1
+                self.aimed_busy += 1
+                self._on_lr = True
+        return (0, self._pin, 0)
+
+
+def _sc_fail_after_irq(trace) -> int:
+    """SCs that failed with an interrupt taken since their LR."""
+    n, irq_since_lr = 0, False
+    for b in trace:
+        if b["trap"]:
+            irq_since_lr = irq_since_lr or bool(b["trap_cause"] >> 31)
+            continue
+        if (b["insn"] & 0x7F) == 0x2F and (b["insn"] >> 27) == 0b00010:
+            irq_since_lr = False
+        elif (b["insn"] & 0x7F) == 0x2F and (b["insn"] >> 27) == 0b00011:
+            n += int(irq_since_lr and not b["mem_wmask"])
+    return n
+
+
+@cocotb.test(timeout_time=600, timeout_unit="ms")
+async def cocotb_test_gyrfalcon_sys_a_irq(dut):
+    """a_irq.s: no interrupt is taken on a started A op; an SC behind one fails."""
+    for label, trace in await _program(dut, "a_irq", _AAim):
+        irq_beats = [b for b in trace if b["trap"] and (b["trap_cause"] >> 31)]
+        on_a = sum(1 for b in irq_beats if (b["insn"] & 0x7F) == 0x2F)
+        fails = _sc_fail_after_irq(trace)
+        dut._log.info(f"{label}: interrupts {len(irq_beats)}, {on_a} on an A op not yet "
+                      f"started, {fails} SCs failed behind an interrupt")
+        _reexecuted(label, trace)
+        assert fails >= 4, f"{label}: only {fails} SCs failed behind an interrupt"
+    aimed = [(s.aimed_busy, s.aimed_lr) for s in _LAST_SOURCES]
+    dut._log.info(f"interrupts raised (A unit busy, LR commit) per variant: {aimed}")
+    assert all(b >= 8 and lr >= 4 for b, lr in aimed), f"too few aimed raises: {aimed}"
+
+
 class _StallBattery(bat.Battery):
     """The house battery on an explicit image list, under random memory
     stalls; level "gate" keeps it to tohost and the trace checks (the
@@ -435,7 +532,10 @@ CASES = ["cocotb_test_gyrfalcon_sys_clint", "cocotb_test_gyrfalcon_sys_irq",
          "cocotb_test_gyrfalcon_sys_io", "cocotb_test_gyrfalcon_sys_buserr_sync",
          "cocotb_test_gyrfalcon_sys_buserr_store", "cocotb_test_gyrfalcon_sys_buserr_wb",
          "cocotb_test_gyrfalcon_sys_irq_uc",
-         "cocotb_test_gyrfalcon_sys_stall"]
+         "cocotb_test_gyrfalcon_sys_stall",
+         "cocotb_test_gyrfalcon_sys_a_buserr", "cocotb_test_gyrfalcon_sys_a_irq"]
+# The cases built as gyrfalcon-A (A_EXT = 1); the rest are the baseline.
+A_CASES = {"cocotb_test_gyrfalcon_sys_a_buserr", "cocotb_test_gyrfalcon_sys_a_irq"}
 
 # Recovery builds (G8: the same programs in both modes): name -> RECOVERY_MODE.
 RECOVERY = {"ckpt": 1, "flush": 0}
@@ -469,6 +569,7 @@ def test_gyrfalcon_sys(request, cocotb_testcase, test_level, description, recove
             "DUT": toplevel,
             "LOG_PATH": log_path,
             "RECOVERY": recovery,
+            "A_EXT": str(int(cocotb_testcase in A_CASES)),
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
@@ -476,7 +577,8 @@ def test_gyrfalcon_sys(request, cocotb_testcase, test_level, description, recove
         # RSP_SCRAMBLE: amber's held response word is noise outside its
         # valid cycle, so a wrapper reading it late fails (peregrine's).
         parameters={"RESET_ADDR": str(LINK_BASE), "MEM_WORDS": str(1 << 18),
-                    "RSP_SCRAMBLE": "1", "RECOVERY_MODE": str(RECOVERY[recovery])},
+                    "RSP_SCRAMBLE": "1", "RECOVERY_MODE": str(RECOVERY[recovery]),
+                    "A_EXT": str(int(cocotb_testcase in A_CASES))},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",

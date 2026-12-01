@@ -257,6 +257,7 @@ PDESC = {
     "MUL_DSP": "1: multiplies in the pipelined two-cycle multiplier (default, G11 amended); 0: iterative, in rv32_mdu",
     "BP_EN": "Branch prediction: 1 (stage 4, rv32_bpred with FETCH_W = 2); 0 predicts not taken",
     "CACHE_EN": "0: the cacheless build (stage 1); 1: the cached build inside gyrfalcon_top (stage 5)",
+    "A_EXT": "1: gyrfalcon-A (stage 6): LR / SC and the nine word AMOs, executed at the ROB head by the head A unit, misa.A = 1; 0: the baseline, the AMO opcode illegal and none of it built",
     "UC_BASE": "Uncached window base: an address is uncached when (addr & UC_MASK) == UC_BASE (peregrine P7, TASK-005)",
     "UC_MASK": "Uncached window mask (default 0x1000_0000 / 0xF000_0000: 0x1000_0000 - 0x1FFF_FFFF)",
     "ICACHE_BYTES": "I$ capacity (peregrine P9: 4096)", "ICACHE_LINE": "I$ line (P9: 64)",

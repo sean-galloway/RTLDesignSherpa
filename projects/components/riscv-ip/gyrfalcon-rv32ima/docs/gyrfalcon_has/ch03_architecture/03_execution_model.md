@@ -31,6 +31,7 @@ What follows is what an observer outside the core can rely on, and what it canno
 - **Precise traps.** At a trap, all older instructions have committed and no younger instruction has changed architectural state (registers, CSRs, memory).
 - **Stores reach memory in program order and only after commit.** A store executes speculatively into the store buffer; the buffer writes memory only for committed stores, oldest first. A store on a wrong path, or younger than a trap, never reaches memory.
 - **A hart sees its own memory accesses in program order.** A load returns the value of the youngest older store to the same bytes, whether that store is still in the buffer (forwarded) or already in memory.
+- **An A op is atomic and ordered** (gyrfalcon-A, stage 6). LR, SC and the AMOs execute alone at the ROB head, after every older store has drained: nothing older is in flight and no younger load has issued (a load dispatched behind an A op waits until it commits), so every `aq` / `rl` ordering holds by construction (PRD G21; on one hart they are unobservable anyway). No interrupt splits an AMO's read from its write, and an A op on a wrong path is removed before it executes. Younger non-load work (ALU, M, stores into the buffer) dispatches and executes around it.
 
 ## What is not guaranteed
 

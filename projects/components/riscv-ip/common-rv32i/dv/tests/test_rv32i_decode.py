@@ -168,6 +168,7 @@ def _ctrl(
     m_op=0,
     csr_op=0,
     mret=0,
+    a_op=0,
 ):
     return {
         "alu_op": alu_op,
@@ -186,6 +187,7 @@ def _ctrl(
         "m_op": m_op,
         "csr_op": csr_op,
         "mret": mret,
+        "a_op": a_op,
     }
 
 
@@ -297,6 +299,33 @@ EXT_ILLEGAL = [
     0xFFFFFFFF,
 ]
 
+# A_EXT=1 build (gyrfalcon-A, riscv-ip/gyrfalcon-rv32ima TASK-001 stage 6):
+# Zalrsc + Zaamo, word width only.  Every (funct5, funct3) under the AMO
+# opcode is swept, with and without aq / rl: the word ops decode to a_op with
+# rd_wen; an LR needs rs2 = 0; every other funct5 and every other width is
+# illegal (amocas.w, funct5 00101, is Zacas, not in gyrfalcon-A).
+A_LEGAL_F5 = (0b00000, 0b00001, 0b00100, 0b01100, 0b01000, 0b10000, 0b10100,
+              0b11000, 0b11100, 0b00011, 0b00010)
+
+
+def _a_word(f5: int, f3: int, rs2: int = 3, aqrl: int = 0) -> int:
+    """An AMO-opcode word: rd = x1, rs1 = x2."""
+    return (f5 << 27) | (aqrl << 25) | (rs2 << 20) | (2 << 15) | (f3 << 12) | (1 << 7) | 0x2F
+
+
+def a_cases():
+    """(word, legal) for every funct5 / funct3, aq / rl and the LR rs2 rule."""
+    out = []
+    for f5 in range(32):
+        for f3 in range(8):
+            for aqrl in range(4):
+                rs2 = 0 if f5 == 0b00010 else 3
+                legal = f3 == 0b010 and f5 in A_LEGAL_F5
+                out.append((_a_word(f5, f3, rs2, aqrl), legal))
+        out.append((_a_word(0b00010, 0b010, 3), False))        # LR with rs2 != 0
+    return out
+
+
 # Words chosen so that imm_golden can exercise every format including sign
 # extension and the large U/J encodings.
 IMM_VECTORS = [
@@ -360,6 +389,7 @@ def _check_decode(dut, exp):
     assert int(dut.m_op.value) == exp["m_op"], "m_op mismatch"
     assert int(dut.csr_op.value) == exp["csr_op"], "csr_op mismatch"
     assert int(dut.mret.value) == exp["mret"], "mret mismatch"
+    assert int(dut.a_op.value) == exp["a_op"], "a_op mismatch"
 
 
 # ---------------------------------------------------------------------------
@@ -450,8 +480,9 @@ async def cocotb_test_rv32i_decode(dut):
         _check_decode(dut, expected)
 
     illegal = _ctrl(halt_cause=0xF)
-    # With M_EXT=0 the M encodings are illegal too, and the new outputs stay 0.
-    for insn in ILLEGAL_WORDS + RESERVED_WORDS + M_WORDS:
+    # With M_EXT=0 the M encodings are illegal too, and with A_EXT=0 every
+    # AMO-opcode word; the new outputs stay 0.
+    for insn in ILLEGAL_WORDS + RESERVED_WORDS + M_WORDS + [w for w, _ in a_cases()]:
         dut.insn.value = insn
         await Timer(1, units="ns")
         _check_decode(dut, illegal)
@@ -477,6 +508,28 @@ async def cocotb_test_rv32i_decode_ext(dut):
     dut._log.info(f"rv32i_decode (M_EXT=1, ZICSR=1) test PASSED: {checked} words")
 
 
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def cocotb_test_rv32i_decode_a(dut):
+    """A_EXT=1 (with M_EXT=1, ZICSR=1, gyrfalcon-A's build): the RV32IM
+    table unchanged, plus LR / SC / the nine word AMOs on a_op."""
+    checked = 0
+    for insn, expected in {**DECODE_GOLDEN, **EXT_OVERRIDES}.items():
+        dut.insn.value = insn
+        await Timer(1, units="ns")
+        _check_decode(dut, expected)
+        checked += 1
+    legal, illegal = _ctrl(rd_wen=1, a_op=1), _ctrl(halt_cause=0xF)
+    n_legal = 0
+    for insn, ok in a_cases():
+        dut.insn.value = insn
+        await Timer(1, units="ns")
+        _check_decode(dut, legal if ok else illegal)
+        checked += 1
+        n_legal += ok
+    assert n_legal == 11 * 4, f"{n_legal} legal A words swept, want 44"
+    dut._log.info(f"rv32i_decode (A_EXT=1) test PASSED: {checked} words, {n_legal} legal A words")
+
+
 # ---------------------------------------------------------------------------
 # pytest wrappers
 # ---------------------------------------------------------------------------
@@ -486,11 +539,13 @@ DUT_CASES = [
     ("rv32i_imm_gen", "cocotb_test_rv32i_imm_gen"),
     ("rv32i_decode", "cocotb_test_rv32i_decode"),
     ("rv32i_decode", "cocotb_test_rv32i_decode_ext"),
+    ("rv32i_decode", "cocotb_test_rv32i_decode_a"),
 ]
 
 # Elaboration parameters per test case (default build otherwise).
 CASE_PARAMETERS = {
     "cocotb_test_rv32i_decode_ext": {"M_EXT": "1", "ZICSR": "1"},
+    "cocotb_test_rv32i_decode_a": {"M_EXT": "1", "ZICSR": "1", "A_EXT": "1"},
 }
 
 

@@ -58,6 +58,8 @@ In a cycle, the port carries either the load in stage A (when it reads memory) o
 
 From stage 5 the port is a handshake (Chapter 4.10): a request is presented until it is taken, one access is in flight, and its response may come any number of cycles later. A load that cannot go to the port holds stage A (the LS station stops selecting), a load waiting on a miss waits in B, and the drain also waits for the port; nothing else in the core stops. The cacheless build answers every request the next cycle, which is the timing above.
 
+From stage 6 (`A_EXT = 1`) the port has a third user, the head A unit (Chapter 2.1): an LR, SC or AMO at the ROB head reads and writes through it once every committed store has drained and the port is idle, ahead of the LSU's request in the mux. They never overlap: a load dispatched behind an A op is held until the A op leaves the ROB, older ones have committed, and a younger store only writes its buffer entry, so the LSU has nothing to present. The A op takes no store-buffer entry and never forwards; it waits for the drain instead, so it reads memory, and a younger load (which issues only after the A op commits) sees its write.
+
 ## fence
 
 `fence` completes at dispatch and commits only when every committed store has drained (`sq_drained`: `r_sq_cmt == r_sq_head`). It must not wait for an empty buffer: a younger store may already hold an uncommitted entry behind the fence, and it cannot commit before the fence does. (Stage 1's first version waited for an empty buffer and deadlocked on exactly that; the memory suite found it.)

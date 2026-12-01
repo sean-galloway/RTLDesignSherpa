@@ -37,6 +37,12 @@ What differs on an out-of-order core:
   in the LSU's request skid, and counts as pending.  ``GyrfalconSysTB``
   adds the D$ clean hook and the request-stability monitor of peregrine's
   system TB; ``GyrfalconArchSysTB`` cleans after the tohost store.
+* gyrfalcon-A (stage 6): ``check_atomics`` holds every retired LR, SC and
+  AMO to a reference model of the reservation (LR sets it, any SC, trap or
+  mret clears it: PRD §4.9) and of the AMO arithmetic, off the RVFI memory
+  fields.  It checks values spike cannot: spike keeps a reservation across
+  a trap and drops it every 5000 steps (its hart interleave), so its SC
+  results are not the core's rule.
 * Each retire beat also carries ``rob_idx``, ``iss_seq`` and ``dsp_lat``
   (G19), and ``slot``: the core retires up to two a cycle (RVFI NRET = 2,
   stage 3), sampled here oldest first so the trace stays in program order.
@@ -110,6 +116,114 @@ def core_of(dut):
     return dut.u_gyrfalcon_core
 
 
+# ---- gyrfalcon-A (stage 6) -------------------------------------------------
+OPC_AMO = 0x2F
+F5_LR, F5_SC = 0b00010, 0b00011
+MRET = 0x3020_0073
+MASK32 = 0xFFFF_FFFF
+
+
+def is_amo(insn: int) -> bool:
+    """An A-extension instruction (LR, SC or an AMO)."""
+    return (insn & 0x7F) == OPC_AMO
+
+
+def _s32(v: int) -> int:
+    return v - (1 << 32) if v & 0x8000_0000 else v
+
+
+# funct5 -> the AMO's new memory value from (old, rs2)
+AMO_OPS = {
+    0b00000: ("amoadd", lambda a, b: (a + b) & MASK32),
+    0b00001: ("amoswap", lambda a, b: b),
+    0b00100: ("amoxor", lambda a, b: a ^ b),
+    0b01100: ("amoand", lambda a, b: a & b),
+    0b01000: ("amoor", lambda a, b: a | b),
+    0b10000: ("amomin", lambda a, b: a if _s32(a) < _s32(b) else b),
+    0b10100: ("amomax", lambda a, b: b if _s32(a) < _s32(b) else a),
+    0b11000: ("amominu", lambda a, b: a if a < b else b),
+    0b11100: ("amomaxu", lambda a, b: b if a < b else a),
+}
+
+
+def a_name(insn: int) -> str:
+    f5 = insn >> 27
+    return {F5_LR: "lr", F5_SC: "sc"}.get(f5) or AMO_OPS[f5][0]
+
+
+def check_atomics(trace: list) -> dict:
+    """Hold every retired A op to the reference model (PRD §4.9, G20).
+
+    The reservation: one word, set by an LR, cleared by any SC, any trap
+    (interrupts included) and mret.  An SC succeeds exactly when it holds
+    its word: it then writes rs2 there (wmask 1111) and rd = 0, else it
+    writes nothing and rd = 1.  An LR reads its word into rd.  An AMO reads
+    the word into rd and writes op(old, rs2).  Returns counts by kind
+    (``sc_ok`` / ``sc_fail`` for the SCs, ``aqrl`` for ops with aq or rl).
+    """
+    counts: dict = {}
+    resv = None
+
+    def bump(k: str) -> None:
+        counts[k] = counts.get(k, 0) + 1
+
+    for i, b in enumerate(trace):
+        insn = b["insn"]
+        where = f"beat {i} pc 0x{b['pc']:x} insn 0x{insn:08x}"
+        if b["trap"]:
+            resv = None
+            continue
+        if insn == MRET:
+            resv = None
+            continue
+        if not is_amo(insn):
+            continue
+        f5 = insn >> 27
+        addr = b["rs1_rdata"]
+        rd = b["rd_addr"]
+        if (insn >> 25) & 0x3:
+            bump("aqrl")
+        assert addr & 0x3 == 0, f"{where}: a misaligned A op retired"
+        if f5 == F5_LR:
+            assert (b["mem_rmask"], b["mem_wmask"], b["mem_addr"]) == (0xF, 0, addr),                 f"{where}: LR memory fields {b['mem_rmask']:x}/{b['mem_wmask']:x}"
+            assert not rd or b["rd_wdata"] == b["mem_rdata"], f"{where}: LR rd != word read"
+            resv = addr >> 2
+            bump("lr")
+        elif f5 == F5_SC:
+            ok = resv == (addr >> 2)
+            assert b["mem_rmask"] == 0, f"{where}: an SC read memory"
+            if ok:
+                assert (b["mem_wmask"], b["mem_addr"]) == (0xF, addr),                     f"{where}: SC held the reservation but did not write its word"
+                assert b["mem_wdata"] == b["rs2_rdata"], f"{where}: SC wrote != rs2"
+            else:
+                assert b["mem_wmask"] == 0, f"{where}: SC without the reservation wrote memory"
+            assert not rd or b["rd_wdata"] == (0 if ok else 1),                 f"{where}: SC rd {b['rd_wdata']} (reservation {'held' if ok else 'not held'})"
+            resv = None
+            bump("sc_ok" if ok else "sc_fail")
+        else:
+            name, op = AMO_OPS[f5]
+            assert (b["mem_rmask"], b["mem_wmask"], b["mem_addr"]) == (0xF, 0xF, addr),                 f"{where}: {name} memory fields"
+            want = op(b["mem_rdata"], b["rs2_rdata"])
+            assert b["mem_wdata"] == want,                 (f"{where}: {name}(0x{b['mem_rdata']:x}, 0x{b['rs2_rdata']:x}) wrote "
+                 f"0x{b['mem_wdata']:x}, want 0x{want:x}")
+            assert not rd or b["rd_wdata"] == b["mem_rdata"], f"{where}: {name} rd != old word"
+            bump(name)
+    return counts
+
+
+def younger_done(c, rw: int) -> bool:
+    """An instruction younger than the A op in flight completes this cycle
+    (``c`` is gyrfalcon_core, A_EXT = 1): younger work executing around an
+    A op, the point of dispatching it without serializing."""
+    if not int(c.am_inflight.value):
+        return False
+    n = 1 << rw
+    head = int(c.rob_head_idx.value)
+    arob = (int(c.g_amo.r_arob.value) - head) % n
+    valid, idx = int(c.cmp_valid.value), int(c.cmp_idx.value)
+    return any((valid >> p) & 1 and ((((idx >> (rw * p)) & (n - 1)) - head) % n) > arob
+               for p in range(3))
+
 class GyrfalconTB(PeregrineTB):
     """Drive gyrfalcon_tb_top and capture the core's RVFI retire trace."""
 
@@ -118,6 +232,7 @@ class GyrfalconTB(PeregrineTB):
         self.mem_writes = 0
         self.sb_pending = 0
         self.uc_reads = 0
+        self.atomic_counts: dict = {}
         self._write_monitor = None
 
     async def ensure_clock(self) -> None:
@@ -144,14 +259,20 @@ class GyrfalconTB(PeregrineTB):
             # Committed stores not yet in memory once this cycle's edge
             # lands: the buffer's committed span, plus the stores
             # committing now (already in the trace this cycle), less the
-            # one draining now (already counted above).
-            lsu = core_of(dut).u_lsu
+            # one draining now (already counted above).  A cycle the core
+            # is held (mem_wait, cacheless) commits nothing and retires no
+            # beat, though sq_commit may read 1: count it only when the core
+            # advances (a run that stopped on a held cycle over-counted by
+            # one; found by a_resv.s, 2026-12-01).
+            core = core_of(dut)
+            lsu = core.u_lsu
             span = 1 << len(lsu.r_sq_cmt)
             committed = (int(lsu.r_sq_cmt.value) - int(lsu.r_sq_head.value)) % span
             # a drain issued earlier and still in the request skid (cached
             # build): out of the buffer, not yet in memory
             skid = 1 if (int(lsu.r_req_v.value) and int(lsu.r_req_strb.value)) else 0
-            self.sb_pending = committed + skid + int(lsu.sq_commit.value) - (1 if write else 0)
+            commit_now = int(lsu.sq_commit.value) if int(core.adv.value) else 0
+            self.sb_pending = committed + skid + commit_now - (1 if write else 0)
 
     async def run_to_tohost(self, tohost: int, **kwargs) -> int:
         self.mem_writes = 0
@@ -167,7 +288,8 @@ class GyrfalconTB(PeregrineTB):
                ("rs2_rdata", "rvfi_rs2_rdata", 32), ("rd_addr", "rvfi_rd_addr", 5),
                ("rd_wdata", "rvfi_rd_wdata", 32), ("pc_wdata", "rvfi_pc_wdata", 32),
                ("mem_addr", "rvfi_mem_addr", 32), ("mem_rmask", "rvfi_mem_rmask", 4),
-               ("mem_wmask", "rvfi_mem_wmask", 4), ("bp_pred_taken", "rvfi_bp_pred_taken", 1),
+               ("mem_wmask", "rvfi_mem_wmask", 4), ("mem_rdata", "rvfi_mem_rdata", 32),
+               ("mem_wdata", "rvfi_mem_wdata", 32), ("bp_pred_taken", "rvfi_bp_pred_taken", 1),
                ("bp_pred_target", "rvfi_bp_pred_target", 32),
                ("bp_mispredict", "rvfi_bp_mispredict", 1),
                ("iss_seq", "rvfi_iss_seq", 16), ("dsp_lat", "rvfi_dsp_lat", 16))
@@ -211,6 +333,10 @@ class GyrfalconTB(PeregrineTB):
         assert self.mem_writes + self.sb_pending == stores, \
             (f"{self.mem_writes} data-memory writes + {self.sb_pending} committed in the "
              f"buffer, {stores} retired stores")
+        # Every retired A op against the reservation / AMO model (an SC or
+        # AMO that wrote is among the stores above: it commits only after
+        # its write was answered).
+        self.atomic_counts = check_atomics(self.trace)
 
 
 class GyrfalconSysTB(GyrfalconTB):
@@ -286,7 +412,10 @@ class GyrfalconSysTB(GyrfalconTB):
         or to a load access fault there (the fault is its response)."""
         expected_tval = load_peregrine("battery").expected_tval
         loads = sum(1 for b in self.trace if b["mem_rmask"] and is_uncached(b["mem_addr"]))
-        faults = sum(1 for b in self.trace if b["trap"] and b["trap_cause"] == 5
+        # an LR's failed read is a load access fault (5), an AMO's a store /
+        # AMO access fault (7): both read the window once
+        faults = sum(1 for b in self.trace if b["trap"] and
+                     (b["trap_cause"] == 5 or (b["trap_cause"] == 7 and is_amo(b["insn"])))
                      and is_uncached(expected_tval(b)))
         assert self.uc_reads == loads + faults, \
             (f"{self.uc_reads} uncached reads, {loads} retired uncached loads + {faults} "

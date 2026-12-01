@@ -220,5 +220,61 @@ Each mutant ran the func regression of the cached cells (every cell whose build 
 
 M26 is caught narrowly, by the random streams and one battery image: the replay-cycle redirect it breaks needs a restore or flush in exactly the cycle a refill replays.
 
+### gyrfalcon-A (stage 6)
+
+| Item | Path |
+|------|------|
+| Build axis | `A_EXT` on both DV tops; the A cells: rv32ua and rv32ui / rv32mi again (`test_gyrfalcon_battery.py`), arch-test `rv32i_m/A` (`test_gyrfalcon_arch.py`), the A directed programs (`test_gyrfalcon_directed.py`), `a_buserr` / `a_irq` (`test_gyrfalcon_sys.py`), the stream cells `w2_a`, `w2_flush_a`, `w2_a_sys`; both recovery modes, both builds where they apply |
+| Reference model | `check_atomics` (`gyrfalcon_tb.py`), run on every trace by `check_mem_side_effects`: the reservation (LR sets; SC, a trap beat and mret clear) and every SC's outcome, LR's rd, and every AMO's write = op(old, rs2), from the RVFI memory fields. spike's reservation is not the core's (it survives traps and drops every 5000 steps), so lockstep cannot check SC outcomes |
+| Directed | `a_basic.s` (every AMO at its edges, rd forms, LR / SC success and failure, the reservation through a plain store and an AMO, fence / fence.i / a CSR read inside an LR / SC, the drain wait, a wrong-path AMO, younger work and a held load around an A op, cold lines, test 13's generation case; spike lockstep), `a_align.s` (misaligned LR = cause 4, SC / AMO = 6; illegal A encodings; spike lockstep), `a_resv.s` (an SC after ecall, an illegal instruction, a misaligned load or an mret fails; not on spike) |
+| Cached | `a_buserr` (an LR's failed read = 5, an AMO's = 7, uncached and amber, spike lockstep), `a_irq` (timer interrupts raised while the head A unit is busy and as an LR commits, capped at 40 a run: AMO counts exact on cacheable and uncached words, uncached reads one per retired read, SCs fail behind an interrupt) |
+| Streams | `stream_gen` with `a_ext`: AMOs (through x29) anywhere straight-line code goes, an LR and an `sc.w x0` of the value it read with ALU work between, bare SCs; the baseline streams are byte-identical without it |
+| Events | the drain wait at the head, an A op removed on a wrong path, a load held behind an A op, younger work completing around one, a load held behind an earlier A op while a later one is in flight (`ls_a_old`), a late D\$ response to the unit (cached) |
+
+: Stage-6 DV
+
+Three things stage 6 changed in the test infrastructure:
+- **`sb_pending` counts only commits that happen.** The write-count check adds the stores committing in the sampled cycle; on the cacheless top a `mem_wait` cycle holds the core, `sq_commit` can read 1 and nothing commits. A run that stopped on such a cycle over-counted by one (latent since stage 1; `a_resv.s` under stalls found it).
+- **Gate-level A streams require only that the A ops ran** (an LR, a successful and a failed SC, an AMO): two seeds of 150 shapes did not always retire all nine AMOs or reach the cacheless drain wait; func and full require everything.
+- **The aimed interrupt source is capped.** Raising an interrupt after every LR fails every SC, and the retry loop never ends (no forward progress is promised under an interrupt storm): the first `a_irq` run hung.
+
+### Mutation (stage 6)
+
+Each mutant ran the func regression of the A cells (every cell built with `A_EXT = 1`: 70 cells) from a clean build, with no reruns; the baseline passed all of them. The first chain was stopped when its baseline found the generation deadlock (a real bug, fixed; M65 added) and rerun from scratch.
+
+| Mutant | Cells failed | Caught by |
+|----------------------------------------------|------:|------------------------------------|
+| M41 An interrupt is taken on a started A op | 4 | a_irq |
+| M42 A trap keeps the reservation | 8 | a_resv (test 7) |
+| M43 Mret keeps the reservation | 8 | a_resv |
+| M44 An SC to any word succeeds while a reservation is held | 8 | a_basic |
+| M45 The A op starts before older stores drain | 17 | a_basic, a_resv, the A streams |
+| M46 Amomin compares unsigned | 21 | rv32ua, arch-test A, a_basic, the A streams |
+| M47 An AMO's failed read is a load access fault | 4 | a_buserr |
+| M48 A misaligned SC / AMO is a load address misaligned | 8 | a_align |
+| M49 A failing SC keeps the reservation | 8 | a_basic |
+| M50 The A op's rs2 is read from the wrong register | 54 | nearly every A cell |
+| M51 An A op also goes to an ALU station | 54 | nearly every A cell |
+| M52 The A unit presents its request again while it waits for the response | 46 | nearly every A cell (the dport and write counts) |
+| M53 An AMO sets the reservation too | 8 | a_basic (test 14) |
+| M54 The A op starts with the last drain's response outstanding | 9 | a_basic, a_resv, w2_a_sys |
+| M55 An LR with rs2 != 0 decodes | 8 | a_align (test 5) |
+| M56 A halfword-aligned A op is not misaligned | 8 | a_align |
+| M57 The A unit does not wait for a late response (cached build) | 14 | a_basic, a_buserr, a_irq, w2_a_sys |
+| M58 The A unit never returns to idle after a commit | 50 | nearly every A cell (hangs) |
+| M59 A load is held by a younger A op (the generation ignored) | 16 | a_basic, rv32ua, the A streams (deadlock) |
+| M60 Loads behind an A op are not held | 30 | rv32ua, a_basic, a_resv, a_buserr, the A streams |
+| M61 A load beside the A op in its dispatch pair is not held | 12 | a_basic, the A streams |
+| M62 The A unit's CDB1 claim does not stop ALU1 | 25 | rv32ua, arch-test A, a_basic, the A streams (a lost ALU1 result) |
+| M63 An A op killed by a restore stays in flight | 8 | a_basic, w2_a, w2_a_sys (the next A op never dispatches) |
+| M64 A second A op dispatches while one is in flight | 49 | nearly every A cell (rs2 overwritten) |
+| M65 A killed A op's generation toggle is not undone (an older load can be held by a younger A op) | 4 | a_basic (test 13: deadlock) |
+
+: Stage-6 mutants
+
+**Two survived the first run, and both found a hole in the tests, not the RTL.** M42 (a trap keeps the reservation) passed `a_resv.s` because every handler returns through `mret`, which clears it too; test 7 now runs an SC inside the handler, before its `mret`. M53 (an AMO sets the reservation) passed because the AMO keeps the last LR's address in the mutant, and no test aimed an SC at that word after an AMO; test 14 does (LR X, SC X, AMO Y, SC X must fail). Both are caught on the rerun. M54 (start with the last drain's response outstanding), expected near-equivalent, is caught on the cached build: amber answers a drained store a cycle or more after taking it, the A unit's request goes out behind it, and the drain's response arrives while the unit waits for its own, which it takes as its read (`a_basic` test 1 reads the wrong word; one stream's write count comes up a write short). `lsu_port_idle` in the start condition is what keeps the two responses apart.
+
+**M42's first catch did not count.** Its one failed cell was a gate stream that drew no bare SC (a coverage floor, seed-dependent); gate streams now require only that an LR and a successful SC ran. The same audit made the rare stage-4 events (`nested_older`, `dual_resolve`) gate-optional on the A cells and `nested_older` on the scalar cell: the stage-6 FULL's first run failed `w1` gate on it at seed base 93630 (0 there, 33 at func, 235 at full).
+
 ## Planned
 - **Targeted formal** (after stage 6): properties in an external `formal/gyrfalcon/` harness (no assertions in the RTL), each mutation-checked: in-order commit, precision, recovery correctness in both modes, free-list conservation (every physical register in exactly one of the free list, the committed map, or an in-flight old mapping), bounded liveness of the head, SC failure and reservation granularity.

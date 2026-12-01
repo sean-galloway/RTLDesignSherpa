@@ -25,7 +25,7 @@
 
 **Version:** 0.1
 **Date:** 2026-11-29
-**Purpose:** Block-level implementation of gyrfalcon-rv32ima: stages 1-5 as built, stage 6 as planned
+**Purpose:** Block-level implementation of gyrfalcon-rv32ima: stages 1-6 as built
 
 ---
 
@@ -68,7 +68,7 @@
 - [Dual Issue and Dual Commit (Stage 3)](ch04_behavior/08_plan_dual_issue.md)
 - [The Predictor and CKPT_RESTORE (Stage 4)](ch04_behavior/09_plan_predictor_ckpt.md)
 - [Caches, Fabric and CLINT (Stage 5)](ch04_behavior/10_plan_caches.md)
-- [Plan: gyrfalcon-A (Stage 6)](ch04_behavior/11_plan_a_ext.md)
+- [gyrfalcon-A (Stage 6)](ch04_behavior/11_plan_a_ext.md)
 
 ### Chapter 5: Verification
 

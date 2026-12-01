@@ -55,117 +55,117 @@ TOP = f"{A}/top/gyrfalcon_top.sv"
 
 # (path, line, snippet): each quoted expression, checked on every run.
 CITES = [
-    (CORE, 359, "assign w_fb_rem   = w_fb_cnt - (2'(w_fire[0]) + 2'(w_fire[1]));"),
-    (CORE, 347, "assign w_f_stall = CACHE_EN && imem_stall;"),
-    (CORE, 348, "assign w_f_flt   = CACHE_EN && imem_fault;"),
-    (CORE, 349, "assign w_fp0_t   = !w_f_flt && (r_pc[2] ? bp_taken[1] : bp_taken[0]);"),
-    (CORE, 362, "assign w_f_avail  = w_f_stall ? 2'd0 : (r_pc[2] || w_fp0_t || w_f_flt) ? 2'd1 : 2'd2;"),
-    (CORE, 363, "assign w_fb_take  = (w_fb_rem == 2'd2) ? 2'd0 :"),
-    (CORE, 364, "(w_fb_rem == 2'd1) ? ((w_f_avail != 2'd0) ? 2'd1 : 2'd0) : w_f_avail;"),
-    (CORE, 369, "assign w_last_t   = (w_fb_take == 2'd2) ? w_fp1_t : w_fp0_t;"),
-    (CORE, 371, "assign w_pc_seq   = (w_fb_take != 2'd0 && w_last_t) ? w_last_tgt"),
-    (CORE, 376, "assign w_pc_d = w_flush        ? w_redirect_pc :"),
-    (CORE, 377, "w_rs_v         ? w_rs_tgt      :"),
-    (CORE, 378, "w_dec_redirect ? w_dec_target  : w_pc_seq;"),
-    (CORE, 379, "assign imem_addr_next = w_pc_d;"),
-    (CORE, 387, "if (w_flush || w_rs_v || w_dec_redirect) begin"),
-    (CORE, 450, "assign d_halt[s] = r_fb_flt[s] ? EXC_IFAULT : w_halt_dec;"),
-    (CORE, 1288, "assign lsu_dready   = CACHE_EN ? dmem_ready : 1'b1;"),
-    (CORE, 1289, "assign lsu_drsp_v   = CACHE_EN ? dmem_rvalid : r_dacc;"),
-    (CORE, 1291, "assign dmem_req     = lsu_dreq_v && adv;"),
-    (CORE, 1648, "cmp_exc[1]        = cb_exc;"),
-    (CORE, 490, "assign d_serial[s] = (d_ser[s] != SER_NONE) || d_ecall_brk[s];"),
-    (CORE, 495, "assign d_has_rd[s] = d_rd_wen[s] && (d_rd[s] != 5'd0) && !d_exc[s];"),
-    (CORE, 496, "assign d_to_alu[s] = !d_exc[s] && !d_serial[s] && !d_mem[s] && !d_fence[s];"),
-    (CORE, 498, "assign d_jal_ok[s]     = d_jump[s] && !d_exc[s] && (d_jal_target[s][1:0] == 2'b00);"),
-    (CORE, 499, "assign d_ctl[s]        = d_branch[s] || d_jump[s] || d_jalr[s];"),
-    (CORE, 502, "assign d_ckpt[s]       = CKPT && (d_branch[s] || d_jalr[s]) && !d_exc[s];"),
-    (CORE, 506, "assign d_pnpc[s]       = d_jal_ok[s] ? d_jal_target[s] :"),
-    (CORE, 507, "(d_branch[s] || d_jalr[s]) ? r_fb_npc[s] : r_fb_pc[s] + 32'd4;"),
-    (CORE, 510, "assign d_redir[s]      = d_jal_ok[s] ? (r_fb_npc[s] != d_jal_target[s])"),
-    (CORE, 511, ": (r_fb_pt[s] && !d_ctl[s]);"),
-    (CORE, 623, "assign w_s0_alu0 = d_to_alu[0] && !d_m[0] && !alu0_full &&"),
-    (CORE, 624, "(alu1_full || (alu0_free >= alu1_free));"),
-    (CORE, 625, "assign w_s0_alu1 = d_to_alu[0] && !w_s0_alu0 && !alu1_full;"),
-    (CORE, 626, "assign w_f0 = alu0_free - (AEW+1)'(w_s0_alu0);"),
-    (CORE, 627, "assign w_f1 = alu1_free - (AEW+1)'(w_s0_alu1);"),
-    (CORE, 628, "assign w_s1_alu0 = d_to_alu[1] && !d_m[1] && (w_f0 != '0) &&"),
-    (CORE, 629, "((w_f1 == '0) || (w_f0 >= w_f1));"),
-    (CORE, 630, "assign w_s1_alu1 = d_to_alu[1] && !w_s1_alu0 && (w_f1 != '0);"),
-    (CORE, 635, "assign w_stall0   = (rob_free == '0) ||"),
-    (CORE, 636, "(d_has_rd[0] && (rn_free_cnt == '0)) ||"),
-    (CORE, 637, "(d_to_alu[0] && !w_s0_alu0 && !w_s0_alu1) ||"),
-    (CORE, 638, "(d_mem[0] && ls_full) ||"),
-    (CORE, 639, "(d_mem[0] && d_we[0] && sq_full) ||"),
-    (CORE, 640, "(d_serial[0] && !rob_empty) ||"),
-    (CORE, 641, "(d_ckpt[0] && ck_full) ||"),
-    (CORE, 642, "r_ser_busy;"),
-    (CORE, 643, "assign w_stall1   = (rob_free < (RW+1)'(2)) ||"),
-    (CORE, 644, "(d_has_rd[1] &&"),
-    (CORE, 645, "(rn_free_cnt < (RW+1)'(1) + (RW+1)'(d_has_rd[0]))) ||"),
-    (CORE, 646, "(d_to_alu[1] && !w_s1_alu0 && !w_s1_alu1) ||"),
-    (CORE, 647, "(d_mem[1] && (d_mem[0] || ls_full)) ||"),
-    (CORE, 648, "(d_mem[1] && d_we[1] && sq_full) ||"),
-    (CORE, 649, "(d_ckpt[1] && (d_ckpt[0] || ck_full)) ||"),
-    (CORE, 650, "d_serial[1] || d_serial[0] || d_redir[0] ||"),
-    (CORE, 651, "(d_jump[0] && !d_jal_ok[0]);"),
-    (CORE, 652, "assign w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush && !w_rs_v;"),
-    (CORE, 653, "assign w_fire1 = (DISPATCH_W == 2) && w_fire0 && r_fb_v[1] && !w_stall1;"),
-    (CORE, 660, "assign w_dec_redirect = (w_fire0 && d_redir[0]) || (w_fire1 && d_redir[1]);"),
-    (CORE, 683, "assign w_ls_slot  = !d_mem[0];"),
-    (CORE, 714, "assign ck_full      = CKPT && ((r_ck_tail - r_ck_head) == (CKW+1)'(NUM_CKPT));"),
-    (CORE, 740, "assign cm_alloc = {c1_commit && (hx_rd[1] != 5'd0), c_commit && (hx_rd[0] != 5'd0)};"),
-    (CORE, 915, "return w_rs_v && ((r - rob_head_idx) > (w_rs_rob - rob_head_idx));"),
-    (CORE, 966, ".sel_en        (!w_hold),"),
-    (CORE, 990, "assign w_mdu_free = mdu_idle &&"),
-    (CORE, 991, "!(r_x_valid && r_x_pay.m_op && (!MUL_DSP || r_x_pay.funct3[2]));"),
-    (CORE, 996, "if (u == 0)                         w_elig[e] = 1'b1;"),
-    (CORE, 997, "else if (!p.m_op)                   w_elig[e] = !lsu_cdb1_claim;"),
-    (CORE, 998, "else if (MUL_DSP && !p.funct3[2])   w_elig[e] = 1'b1;"),
-    (CORE, 999, "else                                w_elig[e] = w_mdu_free;"),
-    (CORE, 1002, "assign w_hold = (u == 0) && r_x_valid && m_out_v;"),
-    (CORE, 1057, "assign w_taken    = (r_x_pay.branch && w_cond) || r_x_pay.jump || r_x_pay.jalr;"),
-    (CORE, 1061, "assign w_misalign = w_taken && w_target[1];"),
-    (CORE, 1074, "assign o_mispredict = !r_x_pay.jump && (w_next_pc != r_x_pay.pnpc);"),
-    (CORE, 1079, "assign o_resolve    = CKPT && r_x_valid && !w_hold && !r_x_pay.m_op &&"),
-    (CORE, 1080, "(r_x_pay.branch || r_x_pay.jalr) && o_mispredict && !w_misalign;"),
-    (CORE, 1142, "assign mdu_take = mdu_done && !r_m2_valid;"),
-    (CORE, 1175, "assign m_out_v  = r_m2_valid || mdu_done;"),
-    (CORE, 1319, ".sq_commit        ({1'b0, c_commit && h_is_store} + {1'b0, c1_commit && hx_is_store[1]}),"),
-    (CORE, 1388, "assign hc_wen    = (hc_f3[1:0] == CSR_RW) || (h_insn[19:15] != 5'd0);"),
-    (CORE, 1396, "assign hc_ill = hc_is_csr && (!hc_exists || (hc_wen && (hc_addr[11:10] == 2'b11)));"),
-    (CORE, 1408, "assign w_fi_req   = CACHE_EN && h_valid && (h_ser == SER_FENCEI) && sq_drained && lsu_port_idle;"),
-    (CORE, 1413, "assign c_irq      = h_valid && csr_irq_pending && !lsu_uc_busy && !w_fi_req;"),
-    (CORE, 1415, "assign c_exc      = h_valid && !c_irq &&"),
-    (CORE, 1416, "((h_done && (h_exc != EXC_NONE)) || hc_ill);"),
-    (CORE, 1417, "assign c_ser_go   = h_valid && !c_irq && !c_exc && (h_ser != SER_NONE) &&"),
-    (CORE, 1418, "((h_ser != SER_FENCEI) || (sq_drained && (!CACHE_EN || fencei_done)));"),
-    (CORE, 1419, "assign c_fence_go = h_valid && !c_irq && !c_exc && h_done && h_fence && sq_drained;"),
-    (CORE, 1420, "assign c_normal   = h_valid && !c_irq && !c_exc && h_done && !h_fence &&"),
-    (CORE, 1421, "(h_ser == SER_NONE);"),
-    (CORE, 1423, "assign c_trap   = c_irq || c_exc;"),
-    (CORE, 1424, "assign c_commit = c_ser_go || c_fence_go || c_normal;"),
-    (CORE, 1425, "assign c_retire = c_trap || c_commit;"),
-    (CORE, 1441, "assign c1_commit = (COMMIT_W == 2) && c_normal && !(h_mispredict && (!CKPT || RESTORE_REG)) &&"),
-    (CORE, 1442, "hx_valid[1] && hx_done[1] && (hx_exc[1] == EXC_NONE) &&"),
-    (CORE, 1438, "assign c_trains[k] = (hx_insn[k][6:0] == OPC_BRANCH) || (hx_insn[k][6:0] == OPC_JALR) ||"),
-    (CORE, 1439, "(hx_insn[k][6:0] == OPC_JAL) || hx_ptaken[k];"),
-    (CORE, 1443, "!hx_fence[1] && (hx_ser[1] == SER_NONE) &&"),
-    (CORE, 1444, "(CKPT || !hx_mispredict[1]) && !(BP_EN && c_trains[0] && c_trains[1]);"),
-    (CORE, 1445, "assign c_mret   = c_ser_go && (h_ser == SER_MRET);"),
-    (CORE, 1446, "assign c_fencei = c_ser_go && (h_ser == SER_FENCEI);"),
-    (CORE, 1449, "assign w_flush = c_trap || c_mret || c_fencei || (!CKPT && c_normal && h_mispredict);"),
-    (CORE, 1477, "assign w_res_pick1 = g_alu[1].o_resolve &&"),
-    (CORE, 1478, "(!g_alu[0].o_resolve ||"),
-    (CORE, 1479, "((g_alu[1].r_x_rob - rob_head_idx) < (g_alu[0].r_x_rob - rob_head_idx)));"),
-    (CORE, 1480, "assign w_res_v   = g_alu[0].o_resolve || g_alu[1].o_resolve;"),
-    (CORE, 1495, "assign w_take = w_res_v && !rs_kill(w_res_rob);"),
-    (CORE, 1498, "else if (adv)                 r_mp_v <= w_take && !w_flush;"),
-    (CORE, 1507, "assign w_rs_v   = r_mp_v && !w_flush;"),
-    (CORE, 1513, "assign w_rs_v   = w_res_v && !w_flush;"),
-    (CORE, 1571, "assign w_irq_block = c_mret || (r_mret_shadow && !c_retire);"),
-    (CORE, 1614, "assign cdb_v[0]    = c_csr_wb || (m_out_v ? m_has_rd : g_alu[0].o_wen);"),
-    (CORE, 1617, "assign cdb_v[1]    = g_alu[1].o_wen || cb_wen;"),
+    (CORE, 388, "assign w_fb_rem   = w_fb_cnt - (2'(w_fire[0]) + 2'(w_fire[1]));"),
+    (CORE, 376, "assign w_f_stall = CACHE_EN && imem_stall;"),
+    (CORE, 377, "assign w_f_flt   = CACHE_EN && imem_fault;"),
+    (CORE, 378, "assign w_fp0_t   = !w_f_flt && (r_pc[2] ? bp_taken[1] : bp_taken[0]);"),
+    (CORE, 391, "assign w_f_avail  = w_f_stall ? 2'd0 : (r_pc[2] || w_fp0_t || w_f_flt) ? 2'd1 : 2'd2;"),
+    (CORE, 392, "assign w_fb_take  = (w_fb_rem == 2'd2) ? 2'd0 :"),
+    (CORE, 393, "(w_fb_rem == 2'd1) ? ((w_f_avail != 2'd0) ? 2'd1 : 2'd0) : w_f_avail;"),
+    (CORE, 398, "assign w_last_t   = (w_fb_take == 2'd2) ? w_fp1_t : w_fp0_t;"),
+    (CORE, 400, "assign w_pc_seq   = (w_fb_take != 2'd0 && w_last_t) ? w_last_tgt"),
+    (CORE, 405, "assign w_pc_d = w_flush        ? w_redirect_pc :"),
+    (CORE, 406, "w_rs_v         ? w_rs_tgt      :"),
+    (CORE, 407, "w_dec_redirect ? w_dec_target  : w_pc_seq;"),
+    (CORE, 408, "assign imem_addr_next = w_pc_d;"),
+    (CORE, 416, "if (w_flush || w_rs_v || w_dec_redirect) begin"),
+    (CORE, 479, "assign d_halt[s] = r_fb_flt[s] ? EXC_IFAULT : w_halt_dec;"),
+    (CORE, 1358, "assign lsu_dready   = CACHE_EN ? dmem_ready : 1'b1;"),
+    (CORE, 1359, "assign lsu_drsp_v   = CACHE_EN ? dmem_rvalid : r_dacc;"),
+    (CORE, 1365, "assign dmem_req     = (lsu_dreq_v || am_req_v) && adv;"),
+    (CORE, 1937, "cmp_exc[1]        = cb_exc;"),
+    (CORE, 523, "assign d_serial[s] = (d_ser[s] != SER_NONE) || d_ecall_brk[s];"),
+    (CORE, 529, "assign d_has_rd[s] = d_rd_wen[s] && (d_rd[s] != 5'd0) && !d_exc[s];"),
+    (CORE, 530, "assign d_to_alu[s] = !d_exc[s] && !d_serial[s] && !d_mem[s] && !d_fence[s] && !d_a[s];"),
+    (CORE, 532, "assign d_jal_ok[s]     = d_jump[s] && !d_exc[s] && (d_jal_target[s][1:0] == 2'b00);"),
+    (CORE, 533, "assign d_ctl[s]        = d_branch[s] || d_jump[s] || d_jalr[s];"),
+    (CORE, 536, "assign d_ckpt[s]       = CKPT && (d_branch[s] || d_jalr[s]) && !d_exc[s];"),
+    (CORE, 540, "assign d_pnpc[s]       = d_jal_ok[s] ? d_jal_target[s] :"),
+    (CORE, 541, "(d_branch[s] || d_jalr[s]) ? r_fb_npc[s] : r_fb_pc[s] + 32'd4;"),
+    (CORE, 544, "assign d_redir[s]      = d_jal_ok[s] ? (r_fb_npc[s] != d_jal_target[s])"),
+    (CORE, 545, ": (r_fb_pt[s] && !d_ctl[s]);"),
+    (CORE, 675, "assign w_s0_alu0 = d_to_alu[0] && !d_m[0] && !alu0_full &&"),
+    (CORE, 676, "(alu1_full || (alu0_free >= alu1_free));"),
+    (CORE, 677, "assign w_s0_alu1 = d_to_alu[0] && !w_s0_alu0 && !alu1_full;"),
+    (CORE, 678, "assign w_f0 = alu0_free - (AEW+1)'(w_s0_alu0);"),
+    (CORE, 679, "assign w_f1 = alu1_free - (AEW+1)'(w_s0_alu1);"),
+    (CORE, 680, "assign w_s1_alu0 = d_to_alu[1] && !d_m[1] && (w_f0 != '0) &&"),
+    (CORE, 681, "((w_f1 == '0) || (w_f0 >= w_f1));"),
+    (CORE, 682, "assign w_s1_alu1 = d_to_alu[1] && !w_s1_alu0 && (w_f1 != '0);"),
+    (CORE, 687, "assign w_stall0   = (rob_free == '0) ||"),
+    (CORE, 688, "(d_has_rd[0] && (rn_free_cnt == '0)) ||"),
+    (CORE, 689, "(d_to_alu[0] && !w_s0_alu0 && !w_s0_alu1) ||"),
+    (CORE, 690, "(d_mem[0] && ls_full) ||"),
+    (CORE, 691, "(d_mem[0] && d_we[0] && sq_full) ||"),
+    (CORE, 692, "(d_serial[0] && !rob_empty) ||"),
+    (CORE, 693, "(d_ckpt[0] && ck_full) ||"),
+    (CORE, 695, "r_ser_busy;"),
+    (CORE, 696, "assign w_stall1   = (rob_free < (RW+1)'(2)) ||"),
+    (CORE, 697, "(d_has_rd[1] &&"),
+    (CORE, 698, "(rn_free_cnt < (RW+1)'(1) + (RW+1)'(d_has_rd[0]))) ||"),
+    (CORE, 699, "(d_to_alu[1] && !w_s1_alu0 && !w_s1_alu1) ||"),
+    (CORE, 700, "(d_mem[1] && (d_mem[0] || ls_full)) ||"),
+    (CORE, 701, "(d_mem[1] && d_we[1] && sq_full) ||"),
+    (CORE, 702, "(d_ckpt[1] && (d_ckpt[0] || ck_full)) ||"),
+    (CORE, 704, "d_serial[1] || d_serial[0] || d_redir[0] ||"),
+    (CORE, 705, "(d_jump[0] && !d_jal_ok[0]);"),
+    (CORE, 706, "assign w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush && !w_rs_v;"),
+    (CORE, 707, "assign w_fire1 = (DISPATCH_W == 2) && w_fire0 && r_fb_v[1] && !w_stall1;"),
+    (CORE, 714, "assign w_dec_redirect = (w_fire0 && d_redir[0]) || (w_fire1 && d_redir[1]);"),
+    (CORE, 743, "assign w_ls_slot  = !d_mem[0];"),
+    (CORE, 774, "assign ck_full      = CKPT && ((r_ck_tail - r_ck_head) == (CKW+1)'(NUM_CKPT));"),
+    (CORE, 800, "assign cm_alloc = {c1_commit && (hx_rd[1] != 5'd0), c_commit && (hx_rd[0] != 5'd0)};"),
+    (CORE, 975, "return w_rs_v && ((r - rob_head_idx) > (w_rs_rob - rob_head_idx));"),
+    (CORE, 1026, ".sel_en        (!w_hold),"),
+    (CORE, 1050, "assign w_mdu_free = mdu_idle &&"),
+    (CORE, 1051, "!(r_x_valid && r_x_pay.m_op && (!MUL_DSP || r_x_pay.funct3[2]));"),
+    (CORE, 1056, "if (u == 0)                         w_elig[e] = 1'b1;"),
+    (CORE, 1057, "else if (!p.m_op)                   w_elig[e] = !lsu_cdb1_claim && !am_cdb1_claim;"),
+    (CORE, 1058, "else if (MUL_DSP && !p.funct3[2])   w_elig[e] = 1'b1;"),
+    (CORE, 1059, "else                                w_elig[e] = w_mdu_free;"),
+    (CORE, 1062, "assign w_hold = (u == 0) && r_x_valid && m_out_v;"),
+    (CORE, 1117, "assign w_taken    = (r_x_pay.branch && w_cond) || r_x_pay.jump || r_x_pay.jalr;"),
+    (CORE, 1121, "assign w_misalign = w_taken && w_target[1];"),
+    (CORE, 1134, "assign o_mispredict = !r_x_pay.jump && (w_next_pc != r_x_pay.pnpc);"),
+    (CORE, 1139, "assign o_resolve    = CKPT && r_x_valid && !w_hold && !r_x_pay.m_op &&"),
+    (CORE, 1140, "(r_x_pay.branch || r_x_pay.jalr) && o_mispredict && !w_misalign;"),
+    (CORE, 1202, "assign mdu_take = mdu_done && !r_m2_valid;"),
+    (CORE, 1235, "assign m_out_v  = r_m2_valid || mdu_done;"),
+    (CORE, 1396, ".sq_commit        ({1'b0, c_commit && h_is_store} + {1'b0, c1_commit && hx_is_store[1]}),"),
+    (CORE, 1467, "assign hc_wen    = (hc_f3[1:0] == CSR_RW) || (h_insn[19:15] != 5'd0);"),
+    (CORE, 1475, "assign hc_ill = hc_is_csr && (!hc_exists || (hc_wen && (hc_addr[11:10] == 2'b11)));"),
+    (CORE, 1487, "assign w_fi_req   = CACHE_EN && h_valid && (h_ser == SER_FENCEI) && sq_drained && lsu_port_idle;"),
+    (CORE, 1493, "assign c_irq      = h_valid && csr_irq_pending && !lsu_uc_busy && !w_fi_req && !am_busy;"),
+    (CORE, 1495, "assign c_exc      = h_valid && !c_irq &&"),
+    (CORE, 1496, "((h_done && (h_exc != EXC_NONE)) || hc_ill || am_exc_v);"),
+    (CORE, 1497, "assign c_ser_go   = h_valid && !c_irq && !c_exc && (h_ser != SER_NONE) &&"),
+    (CORE, 1498, "((h_ser != SER_FENCEI) || (sq_drained && (!CACHE_EN || fencei_done)));"),
+    (CORE, 1499, "assign c_fence_go = h_valid && !c_irq && !c_exc && h_done && h_fence && sq_drained;"),
+    (CORE, 1500, "assign c_normal   = h_valid && !c_irq && !c_exc && h_done && !h_fence &&"),
+    (CORE, 1501, "(h_ser == SER_NONE);"),
+    (CORE, 1506, "assign c_trap   = c_irq || c_exc;"),
+    (CORE, 1507, "assign c_commit = c_ser_go || c_fence_go || c_normal || c_amo_go;"),
+    (CORE, 1508, "assign c_retire = c_trap || c_commit;"),
+    (CORE, 1524, "assign c1_commit = (COMMIT_W == 2) && c_normal && !(h_mispredict && (!CKPT || RESTORE_REG)) &&"),
+    (CORE, 1525, "hx_valid[1] && hx_done[1] && (hx_exc[1] == EXC_NONE) &&"),
+    (CORE, 1521, "assign c_trains[k] = (hx_insn[k][6:0] == OPC_BRANCH) || (hx_insn[k][6:0] == OPC_JALR) ||"),
+    (CORE, 1522, "(hx_insn[k][6:0] == OPC_JAL) || hx_ptaken[k];"),
+    (CORE, 1526, "!hx_fence[1] && (hx_ser[1] == SER_NONE) &&"),
+    (CORE, 1527, "(CKPT || !hx_mispredict[1]) && !(BP_EN && c_trains[0] && c_trains[1]);"),
+    (CORE, 1528, "assign c_mret   = c_ser_go && (h_ser == SER_MRET);"),
+    (CORE, 1529, "assign c_fencei = c_ser_go && (h_ser == SER_FENCEI);"),
+    (CORE, 1532, "assign w_flush = c_trap || c_mret || c_fencei || (!CKPT && c_normal && h_mispredict);"),
+    (CORE, 1560, "assign w_res_pick1 = g_alu[1].o_resolve &&"),
+    (CORE, 1561, "(!g_alu[0].o_resolve ||"),
+    (CORE, 1562, "((g_alu[1].r_x_rob - rob_head_idx) < (g_alu[0].r_x_rob - rob_head_idx)));"),
+    (CORE, 1563, "assign w_res_v   = g_alu[0].o_resolve || g_alu[1].o_resolve;"),
+    (CORE, 1578, "assign w_take = w_res_v && !rs_kill(w_res_rob);"),
+    (CORE, 1581, "else if (adv)                 r_mp_v <= w_take && !w_flush;"),
+    (CORE, 1590, "assign w_rs_v   = r_mp_v && !w_flush;"),
+    (CORE, 1596, "assign w_rs_v   = w_res_v && !w_flush;"),
+    (CORE, 1662, "assign w_irq_block = c_mret || (r_mret_shadow && !c_retire);"),
+    (CORE, 1901, "assign cdb_v[0]    = c_csr_wb || (m_out_v ? m_has_rd : g_alu[0].o_wen);"),
+    (CORE, 1906, "assign cdb_v[1]    = c_amo_wb || g_alu[1].o_wen || cb_wen;"),
     (LSU, 184, "assign sq_drained = (r_sq_cmt == r_sq_head);"),
     (LSU, 212, "if ((ds < sq_dist(ls_ent_sq[e], r_sq_head)) && !r_sq_addr_v[s]) ok = 1'b0;"),
     (LSU, 214, "ls_elig[e] = ls_ent_valid[e] && !w_a_hold &&"),
@@ -199,16 +199,16 @@ CITES = [
     (LSU, 421, "if (dreq_valid && dreq_ready) r_out <= 1'b1;"),
     (LSU, 423, "if (!r_req_v && dreq_valid && !dreq_ready) r_req_v <= 1'b1;"),
     (LSU, 439, "if (!w_b_wb && r_b_mine && drsp_valid) begin"),
-    (TOP, 404, "assign w_fi_clean_want = w_fencei_req & ~r_fi_clean_done;"),
-    (TOP, 405, "assign w_ic_inv_req    = w_fencei_req & r_fi_clean_done & ~r_fi_done;"),
-    (TOP, 406, "assign w_fencei_done   = w_fencei_req & r_fi_done;"),
-    (TOP, 431, "assign w_cl_want = w_fi_clean_want | w_ext_busy;"),
-    (TOP, 432, "assign w_dready  = w_tgt_ready & ~w_cl_want;"),
-    (TOP, 435, "assign w_drsp_valid = w_rsp_valid & r_outstanding;"),
-    (TOP, 465, "assign w_dvalid       = w_dreq & ~w_cl_want;"),
-    (TOP, 537, "assign w_cl_valid = w_cl_want & ~r_cl_wait & ~r_outstanding;"),
-    (TOP, 686, "assign w_se_set   = w_drsp_valid & r_out_we & w_rsp_err;"),
-    (TOP, 687, "assign w_be_valid = w_wb_err_valid | r_se_valid;"),
+    (TOP, 406, "assign w_fi_clean_want = w_fencei_req & ~r_fi_clean_done;"),
+    (TOP, 407, "assign w_ic_inv_req    = w_fencei_req & r_fi_clean_done & ~r_fi_done;"),
+    (TOP, 408, "assign w_fencei_done   = w_fencei_req & r_fi_done;"),
+    (TOP, 433, "assign w_cl_want = w_fi_clean_want | w_ext_busy;"),
+    (TOP, 434, "assign w_dready  = w_tgt_ready & ~w_cl_want;"),
+    (TOP, 437, "assign w_drsp_valid = w_rsp_valid & r_outstanding;"),
+    (TOP, 467, "assign w_dvalid       = w_dreq & ~w_cl_want;"),
+    (TOP, 539, "assign w_cl_valid = w_cl_want & ~r_cl_wait & ~r_outstanding;"),
+    (TOP, 688, "assign w_se_set   = w_drsp_valid & r_out_we & w_rsp_err;"),
+    (TOP, 689, "assign w_be_valid = w_wb_err_valid | r_se_valid;"),
     (LSU, 333, "assign ca_valid = r_a_valid & (r_a_store | w_mis) & ~flush;"),
     (LSU, 340, "assign rs_dealloc_valid = r_a_valid & ~w_ld_replay & ~w_uc_wait & ~w_a_hold;"),
     (LSU, 380, "assign w_drain = ~w_a_load & (r_sq_head != r_sq_cmt) & w_can_issue;"),
@@ -234,14 +234,25 @@ CITES = [
     (ROB, 259, "assign head_valid[1] = (w_count > (RW+1)'(1));"),
 ]
 
-STATUS = ("Stage-5 RTL (riscv-ip/gyrfalcon-rv32ima TASK-001 stage 5: the caches, fabric and CLINT, "
-          "gyrfalcon_top, per-port stalls). "
+STATUS = ("Stage-6 RTL (riscv-ip/gyrfalcon-rv32ima TASK-001 stage 6: gyrfalcon-A, the head A unit; "
+          "stage 5 added the caches, fabric and CLINT, gyrfalcon_top, per-port stalls). "
           "Later stages add rows; a planned structure has no sheet until it is RTL.")
 
 
 # ---------------------------------------------------------------------------
 # The three-part decision table
 # ---------------------------------------------------------------------------
+def cite(path, snippet):
+    """path:line of the one RTL line holding snippet, registered in CITES
+    (stage 6 on): the quote must exist exactly once, or the run fails."""
+    lines = open(os.path.join(REPO, path)).read().splitlines()
+    hits = [i + 1 for i, line in enumerate(lines) if snippet in line]
+    if len(hits) != 1:
+        raise SystemExit(f"cite: {snippet!r} in {path} matches lines {hits}")
+    CITES.append((path, hits[0], snippet))
+    return f"{path}:{hits[0]}"
+
+
 def decision_table(km, name, source, terms, invariants, outputs, note=""):
     """terms: [(name, verbatim RTL, cite)].  invariants: [(id, text, cite,
     pred(env) -> True when the combination is possible)].  outputs:
@@ -425,20 +436,20 @@ def build_dispatch(wb):
     km = new_kmap_sheet(wb, "D_dispatch", widths=(34, 12, 12, 12, 12, 12, 12, 12))
     km.sheet_intro("Dispatch: fetch buffer, stall, fire, steering (two slots)", [STATUS])
     decision_table(
-        km, "Fetch take (w_fb_take)", f"{CORE}:334-364",
-        [("rem2", "w_fb_rem == 2: both buffer slots stay", f"{CORE}:363"),
-         ("rem1", "w_fb_rem == 1: one stays (moved to slot 0)", f"{CORE}:364"),
-         ("stall", "w_f_stall = CACHE_EN && imem_stall: the I$ has not delivered the pair", f"{CORE}:347"),
-         ("flt", "w_f_flt = CACHE_EN && imem_fault: the pair's refill failed", f"{CORE}:348"),
-         ("off4", "r_pc[2]: the PC is at offset 4 of its pair", f"{CORE}:362"),
+        km, "Fetch take (w_fb_take)", f"{CORE}:363-393",
+        [("rem2", "w_fb_rem == 2: both buffer slots stay", f"{CORE}:392"),
+         ("rem1", "w_fb_rem == 1: one stays (moved to slot 0)", f"{CORE}:393"),
+         ("stall", "w_f_stall = CACHE_EN && imem_stall: the I$ has not delivered the pair", f"{CORE}:376"),
+         ("flt", "w_f_flt = CACHE_EN && imem_fault: the pair's refill failed", f"{CORE}:377"),
+         ("off4", "r_pc[2]: the PC is at offset 4 of its pair", f"{CORE}:391"),
          ("fp0_t", "w_fp0_t: the predictor guesses the first fetched word taken (never on a fault)",
-          f"{CORE}:349")],
-        [("I1", "the buffer keeps two or one or none, not two and one", f"{CORE}:359",
+          f"{CORE}:378")],
+        [("I1", "the buffer keeps two or one or none, not two and one", f"{CORE}:388",
           lambda e: not (e["rem2"] and e["rem1"])),
-         ("I2", "a faulted fetch is not followed by a guess: w_fp0_t = !w_f_flt && ...", f"{CORE}:349",
+         ("I2", "a faulted fetch is not followed by a guess: w_fp0_t = !w_f_flt && ...", f"{CORE}:378",
           lambda e: not (e["flt"] and e["fp0_t"])),
          ("I3", "the I$ presents a fault only with its stall low (rv32_icache: fetch_fault = "
-          "w_fault_line & ~w_inv_take, stall = ~(w_hit | w_fault_line) | w_inv_take)", f"{CORE}:347",
+          "w_fault_line & ~w_inv_take, stall = ~(w_hit | w_fault_line) | w_inv_take)", f"{CORE}:376",
           lambda e: not (e["stall"] and e["flt"]))],
         [("w_f_avail", lambda e: 0 if e["stall"] else 1 if (e["off4"] or e["fp0_t"] or e["flt"]) else 2),
          ("w_fb_take", lambda e: 0 if e["rem2"] else
@@ -452,15 +463,15 @@ def build_dispatch(wb):
         "marked r_fb_flt, which dispatch completes as EXC_IFAULT. The next PC is the last taken "
         "word's guessed target when it is guessed taken, else r_pc + 4 x take (w_pc_seq).")
     decision_table(
-        km, "Fetch PC priority (r_pc, and the I$ read address imem_addr_next)", f"{CORE}:376-391",
-        [("w_flush", "commit flushes (trap, mret, fence.i; a mispredict under FLUSH_RESTART)", f"{CORE}:1449"),
-         ("w_rs_v", "a checkpoint restore this cycle (CKPT_RESTORE)", f"{CORE}:1513"),
-         ("w_dec_redirect", "a dispatching slot redirects at decode", f"{CORE}:660")],
+        km, "Fetch PC priority (r_pc, and the I$ read address imem_addr_next)", f"{CORE}:405-420",
+        [("w_flush", "commit flushes (trap, mret, fence.i; a mispredict under FLUSH_RESTART)", f"{CORE}:1532"),
+         ("w_rs_v", "a checkpoint restore this cycle (CKPT_RESTORE)", f"{CORE}:1596"),
+         ("w_dec_redirect", "a dispatching slot redirects at decode", f"{CORE}:714")],
         [("I1", "a restore never shares a cycle with a flush: w_rs_v = w_res_v && !w_flush "
-          "(likewise r_mp_v && !w_flush in the registered variant)", f"{CORE}:1513",
+          "(likewise r_mp_v && !w_flush in the registered variant)", f"{CORE}:1596",
           lambda e: not (e["w_flush"] and e["w_rs_v"])),
          ("I2", "a decode redirect needs a dispatch, and w_fire0 requires !w_flush && !w_rs_v",
-          f"{CORE}:652", lambda e: not (e["w_dec_redirect"] and (e["w_flush"] or e["w_rs_v"])))],
+          f"{CORE}:706", lambda e: not (e["w_dec_redirect"] and (e["w_flush"] or e["w_rs_v"])))],
         [("w_pc_d (r_pc <=)", lambda e: "w_redirect_pc" if e["w_flush"] else "w_rs_tgt" if e["w_rs_v"] else
           "w_dec_target" if e["w_dec_redirect"] else "w_pc_seq"),
          ("buffer emptied", lambda e: bool(e["w_flush"] or e["w_rs_v"] or e["w_dec_redirect"]))],
@@ -470,14 +481,14 @@ def build_dispatch(wb):
         "address (PC_FREE = 1: the PC moves on a redirect while the I$ stalls, and the I$ reads "
         "where it goes).")
     decision_table(
-        km, "Decode redirect (d_redir[s]) and the followed next PC (d_pnpc[s])", f"{CORE}:498-512",
-        [("jal_ok", "d_jal_ok[s]: a JAL with an aligned target", f"{CORE}:498"),
-         ("followed", "r_fb_npc[s] == d_jal_target[s]: fetch followed the JAL to its target", f"{CORE}:510"),
-         ("br_jalr", "d_branch[s] || d_jalr[s]", f"{CORE}:507"),
-         ("pt", "r_fb_pt[s]: fetch guessed this slot taken", f"{CORE}:511")],
-        [("I1", "a JAL is neither a branch nor a JALR: jal_ok excludes br_jalr", f"{CORE}:499",
+        km, "Decode redirect (d_redir[s]) and the followed next PC (d_pnpc[s])", f"{CORE}:532-546",
+        [("jal_ok", "d_jal_ok[s]: a JAL with an aligned target", f"{CORE}:532"),
+         ("followed", "r_fb_npc[s] == d_jal_target[s]: fetch followed the JAL to its target", f"{CORE}:544"),
+         ("br_jalr", "d_branch[s] || d_jalr[s]", f"{CORE}:541"),
+         ("pt", "r_fb_pt[s]: fetch guessed this slot taken", f"{CORE}:545")],
+        [("I1", "a JAL is neither a branch nor a JALR: jal_ok excludes br_jalr", f"{CORE}:533",
           lambda e: not (e["jal_ok"] and e["br_jalr"])),
-         ("I2", "followed is a JAL comparison: drawn as 0 unless jal_ok", f"{CORE}:510",
+         ("I2", "followed is a JAL comparison: drawn as 0 unless jal_ok", f"{CORE}:544",
           lambda e: e["jal_ok"] or not e["followed"])],
         [("d_redir", lambda e: (not e["followed"]) if e["jal_ok"] else (e["pt"] and not e["br_jalr"])),
          ("d_redir_tgt", lambda e: ("jal target" if e["jal_ok"] else "pc+4")
@@ -487,47 +498,47 @@ def build_dispatch(wb):
         "BTB entry; d_ctl excludes a misaligned-target JAL only through jal_ok, which traps instead). A "
         "branch or JALR keeps fetch's next PC as d_pnpc, which the ALU checks (o_mispredict).")
     decision_table(
-        km, "w_stall0 (slot 0)", f"{CORE}:635-642",
+        km, "w_stall0 (slot 0)", f"{CORE}:687-695",
         [("rob_none", "rob_free == 0", f"{ROB}:175"),
-         ("need_preg", "d_has_rd[0] && rn_free_cnt == 0", f"{CORE}:636"),
-         ("no_station", "d_to_alu[0] && !w_s0_alu0 && !w_s0_alu1", f"{CORE}:637"),
-         ("ls_blocked", "(d_mem[0] && ls_full) || (d_mem[0] && d_we[0] && sq_full)", f"{CORE}:638-639"),
-         ("ckpt_full", "d_ckpt[0] && ck_full: a branch / JALR with every checkpoint taken", f"{CORE}:641"),
-         ("ser_wait", "(d_serial[0] && !rob_empty) || r_ser_busy", f"{CORE}:640-642")],
+         ("need_preg", "d_has_rd[0] && rn_free_cnt == 0", f"{CORE}:688"),
+         ("no_station", "d_to_alu[0] && !w_s0_alu0 && !w_s0_alu1", f"{CORE}:689"),
+         ("ls_blocked", "(d_mem[0] && ls_full) || (d_mem[0] && d_we[0] && sq_full)", f"{CORE}:690-691"),
+         ("ckpt_full", "d_ckpt[0] && ck_full: a branch / JALR with every checkpoint taken", f"{CORE}:693"),
+         ("ser_wait", "(d_serial[0] && !rob_empty) || r_ser_busy", f"{CORE}:692-695")],
         [("I1", "no free register only with the ROB full (sizing invariant, NUM_PREGS = 32 + "
           "ROB_ENTRIES): need_preg implies rob_none", f"{REN}:179",
           lambda e: not (e["need_preg"] and not e["rob_none"])),
          ("I2", "an instruction is at most one of: an ALU op, a memory op, a serializing instruction "
           "(d_to_alu excludes d_mem and d_serial): no_station and ls_blocked never together",
-          f"{CORE}:496", lambda e: not (e["no_station"] and e["ls_blocked"])),
+          f"{CORE}:530", lambda e: not (e["no_station"] and e["ls_blocked"])),
          ("I3", "a checkpointed instruction is a branch or JALR, an ALU op: ckpt_full and ls_blocked "
-          "never together", f"{CORE}:502", lambda e: not (e["ckpt_full"] and e["ls_blocked"]))],
+          "never together", f"{CORE}:536", lambda e: not (e["ckpt_full"] and e["ls_blocked"]))],
         [("w_stall0", lambda e: any(e.values()))],
         "Any legal 1 stalls slot 0 (and so slot 1). Rows with need_preg = 1 and rob_none = 0 are "
         "ILLEGAL(I1); the rename suite counts both together. ckpt_full is 0 under FLUSH_RESTART.")
-    km.kmap("w_fire0", f"{CORE}:652",
+    km.kmap("w_fire0", f"{CORE}:706",
             "w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush && !w_rs_v",
-            [("fb_v0", "the buffer's slot 0 holds an instruction", f"{CORE}:652"),
-             ("w_stall0", "the OR above", f"{CORE}:635"),
-             ("w_flush", "commit flushes this cycle", f"{CORE}:1449"),
-             ("w_rs_v", "a checkpoint restore this cycle", f"{CORE}:1513")],
+            [("fb_v0", "the buffer's slot 0 holds an instruction", f"{CORE}:706"),
+             ("w_stall0", "the OR above", f"{CORE}:687"),
+             ("w_flush", "commit flushes this cycle", f"{CORE}:1532"),
+             ("w_rs_v", "a checkpoint restore this cycle", f"{CORE}:1596")],
             lambda v, st, f, r: None if (f and r) else int(v and not st and not f and not r),
             "EXACTLY ONE 1-cell (valid, no stall, no flush, no restore). A 1 under w_flush or w_rs_v "
             "would dispatch an instruction the repair is discarding (the buffer empties that cycle).",
             depends_only_on="these four; every structural limit is folded into w_stall0.",
             rtl_sop="fb_v0 & !w_stall0 & !w_flush & !w_rs_v",
             relations=[("a restore is never with a flush (w_rs_v = w_res_v && !w_flush)",
-                        lambda v, st, f, r: not (f and r), f"{CORE}:1513")])
+                        lambda v, st, f, r: not (f and r), f"{CORE}:1596")])
     decision_table(
-        km, "w_fire1 (slot 1 beside slot 0)", f"{CORE}:643-653",
-        [("fire0", "w_fire0", f"{CORE}:652"),
-         ("fb_v1", "r_fb_v[1]: the buffer holds a second instruction", f"{CORE}:653"),
+        km, "w_fire1 (slot 1 beside slot 0)", f"{CORE}:696-707",
+        [("fire0", "w_fire0", f"{CORE}:706"),
+         ("fb_v1", "r_fb_v[1]: the buffer holds a second instruction", f"{CORE}:707"),
          ("pair_rule", "d_serial[1] || d_serial[0] || d_redir[0] || (d_jump[0] && !d_jal_ok[0])",
-          f"{CORE}:650-651"),
-         ("ckpt_pair", "d_ckpt[1] && (d_ckpt[0] || ck_full): one checkpoint a cycle", f"{CORE}:649"),
-         ("mem_pair", "d_mem[1] && d_mem[0] (one LS insert a cycle)", f"{CORE}:647"),
+          f"{CORE}:704-705"),
+         ("ckpt_pair", "d_ckpt[1] && (d_ckpt[0] || ck_full): one checkpoint a cycle", f"{CORE}:702"),
+         ("mem_pair", "d_mem[1] && d_mem[0] (one LS insert a cycle)", f"{CORE}:700"),
          ("res1", "the other w_stall1 terms: ROB < 2 free, registers for both, slot-1 station room, "
-          "LS / store buffer full", f"{CORE}:643-648")],
+          "LS / store buffer full", f"{CORE}:696-701")],
         [],
         [("w_fire1", lambda e: e["fire0"] and e["fb_v1"] and not e["pair_rule"]
           and not e["ckpt_pair"] and not e["mem_pair"] and not e["res1"])],
@@ -535,18 +546,18 @@ def build_dispatch(wb):
         "buffer keeps it, and it becomes slot 0 next cycle. A JAL the predictor followed to its "
         "target does not redirect, so its target word dispatches beside it.")
     decision_table(
-        km, "Slot-0 steering (w_s0_alu0 / w_s0_alu1)", f"{CORE}:623-625",
-        [("d_to_alu", "!d_exc && !d_serial && !d_mem && !d_fence", f"{CORE}:496"),
-         ("d_m", "rv32i_decode.m_op (an M op: ALU1's station only)", f"{CORE}:623"),
-         ("alu0_full", "g_alu[0].w_full", f"{CORE}:623"),
-         ("alu1_full", "g_alu[1].w_full", f"{CORE}:624"),
-         ("ge", "alu0_free >= alu1_free", f"{CORE}:624")],
-        [("I1", "a full station has 0 free entries: alu0_full and not alu1_full implies !ge", f"{CORE}:624",
+        km, "Slot-0 steering (w_s0_alu0 / w_s0_alu1)", f"{CORE}:675-677",
+        [("d_to_alu", "!d_exc && !d_serial && !d_mem && !d_fence", f"{CORE}:530"),
+         ("d_m", "rv32i_decode.m_op (an M op: ALU1's station only)", f"{CORE}:675"),
+         ("alu0_full", "g_alu[0].w_full", f"{CORE}:675"),
+         ("alu1_full", "g_alu[1].w_full", f"{CORE}:676"),
+         ("ge", "alu0_free >= alu1_free", f"{CORE}:676")],
+        [("I1", "a full station has 0 free entries: alu0_full and not alu1_full implies !ge", f"{CORE}:676",
           lambda e: not (e["alu0_full"] and not e["alu1_full"] and e["ge"])),
-         ("I2", "alu1_full and not alu0_full implies ge", f"{CORE}:624",
+         ("I2", "alu1_full and not alu0_full implies ge", f"{CORE}:676",
           lambda e: not (e["alu1_full"] and not e["alu0_full"] and not e["ge"])),
          ("I3", "an M op is an ALU-class instruction (not exception, serializing, memory or fence): "
-          "d_m implies d_to_alu", f"{CORE}:496",
+          "d_m implies d_to_alu", f"{CORE}:530",
           lambda e: not (e["d_m"] and not e["d_to_alu"]))],
         [("w_s0_alu0", lambda e: e["d_to_alu"] and not e["d_m"] and not e["alu0_full"]
           and (e["alu1_full"] or e["ge"])),
@@ -557,17 +568,17 @@ def build_dispatch(wb):
         "Never both 1. An M op goes to ALU1 or nowhere (then slot 0 stalls). Both 0 with an ALU op "
         "only when both stations are full.")
     decision_table(
-        km, "Slot-1 steering (w_s1_alu0 / w_s1_alu1)", f"{CORE}:626-630",
-        [("d_to_alu1", "d_to_alu[1]", f"{CORE}:496"),
-         ("d_m1", "d_m[1]", f"{CORE}:628"),
-         ("f0z", "w_f0 == 0: ALU0 has no entry left after slot 0's choice", f"{CORE}:626"),
-         ("f1z", "w_f1 == 0: ALU1 likewise", f"{CORE}:627"),
-         ("ge1", "w_f0 >= w_f1", f"{CORE}:629")],
-        [("I1", "f0z and not f1z implies !ge1 (0 < w_f1)", f"{CORE}:629",
+        km, "Slot-1 steering (w_s1_alu0 / w_s1_alu1)", f"{CORE}:678-682",
+        [("d_to_alu1", "d_to_alu[1]", f"{CORE}:530"),
+         ("d_m1", "d_m[1]", f"{CORE}:680"),
+         ("f0z", "w_f0 == 0: ALU0 has no entry left after slot 0's choice", f"{CORE}:678"),
+         ("f1z", "w_f1 == 0: ALU1 likewise", f"{CORE}:679"),
+         ("ge1", "w_f0 >= w_f1", f"{CORE}:681")],
+        [("I1", "f0z and not f1z implies !ge1 (0 < w_f1)", f"{CORE}:681",
           lambda e: not (e["f0z"] and not e["f1z"] and e["ge1"])),
-         ("I2", "f1z implies ge1 (w_f0 >= 0)", f"{CORE}:629",
+         ("I2", "f1z implies ge1 (w_f0 >= 0)", f"{CORE}:681",
           lambda e: not (e["f1z"] and not e["ge1"])),
-         ("I3", "d_m1 implies d_to_alu1", f"{CORE}:496",
+         ("I3", "d_m1 implies d_to_alu1", f"{CORE}:530",
           lambda e: not (e["d_m1"] and not e["d_to_alu1"]))],
         [("w_s1_alu0", lambda e: e["d_to_alu1"] and not e["d_m1"] and not e["f0z"]
           and (e["f1z"] or e["ge1"])),
@@ -584,27 +595,36 @@ def build_commit(wb):
     km.sheet_intro("Commit at the ROB head", [STATUS,
                    "One instruction a cycle. Priority: interrupt > exception > the head's own commit."])
     decision_table(
-        km, "Commit outcome", f"{CORE}:1408-1449",
+        km, "Commit outcome", f"{CORE}:1487-1532",
         [("h_valid", "ROB not empty", f"{ROB}:258"),
-         ("irq", "csr_irq_pending (registered) && !lsu_uc_busy && !w_fi_req: not while an uncached "
-          "load is in flight (it is the head, and its read cannot be undone), nor once fence.i's "
-          "cache sequence has started", f"{CORE}:1413"),
-         ("exc", "(h_done && (h_exc != EXC_NONE)) || hc_ill", f"{CORE}:1416"),
-         ("ser", "h_ser != SER_NONE", f"{CORE}:1417"),
-         ("fence", "h_fence", f"{CORE}:1419"),
-         ("done", "h_done", f"{CORE}:1420"),
+         ("irq", "csr_irq_pending (registered) && !lsu_uc_busy && !w_fi_req && !am_busy: not while an "
+          "uncached load is in flight (it is the head, and its read cannot be undone), nor once fence.i's "
+          "cache sequence has started, nor once the head A unit has started (stage 6)", f"{CORE}:1493"),
+         ("exc", "(h_done && (h_exc != EXC_NONE)) || hc_ill || am_exc_v (the head A unit's fault, stage 6)", f"{CORE}:1496"),
+         ("ser", "h_ser != SER_NONE", f"{CORE}:1497"),
+         ("fence", "h_fence", f"{CORE}:1499"),
+         ("done", "h_done", f"{CORE}:1500"),
          ("drained", "sq_drained (committed stores all in memory) and, cached, fencei_done (the D$ "
           "clean and the I$ invalidate are done); for a serializing head only fence.i reads it, "
-          "mapped here as 'fence.i waits'", f"{CORE}:1418")],
-        [("I1", "ser and fence are different instructions: never both", f"{CORE}:1419",
+          "mapped here as 'fence.i waits'", f"{CORE}:1418"),
+         ("amo", "am_done && !am_exc_v: the head A unit has finished an A op without a fault and "
+          "holds CDB1 this cycle (stage 6)", cite(CORE, "assign c_amo_go = am_done && !am_exc_v && !c_irq;"))],
+        [("I1", "ser and fence are different instructions: never both", f"{CORE}:1499",
           lambda e: not (e["ser"] and e["fence"])),
-         ("I2", "a fence completes at dispatch: fence implies done", f"{CORE}:1419",
+         ("I2", "a fence completes at dispatch: fence implies done", f"{CORE}:1499",
           lambda e: not (e["fence"] and not e["done"])),
          ("I3", "a serializing head (CSR op, mret, fence.i; ecall / ebreak carry SER_NONE) is never done: "
           "it executes at the head (alloc_done = d_exc || d_fence); its exc can only be hc_ill",
-          f"{CORE}:1416", lambda e: not (e["ser"] and e["done"])),
+          f"{CORE}:1496", lambda e: not (e["ser"] and e["done"])),
          ("I4", "an empty ROB has no head state: !h_valid forces the rest to 0 in this table",
-          f"{ROB}:258", lambda e: e["h_valid"] or not any(v for k, v in e.items() if k != "h_valid"))],
+          f"{ROB}:258", lambda e: e["h_valid"] or not any(v for k, v in e.items() if k != "h_valid")),
+         ("I5", "an A op at the head is never done, serializing or a fence, and a finished one has no "
+          "fault (amo excludes am_exc_v; nothing else can raise exc for a not-done, non-CSR head)",
+          cite(CORE, "assign h_amo = A_EXT && h_valid && !h_done && (h_insn[6:0] == OPC_AMO);"),
+          lambda e: not (e["amo"] and (e["done"] or e["ser"] or e["fence"] or e["exc"]))),
+         ("I6", "no interrupt is taken while the head A unit is busy, so never with amo",
+          cite(CORE, "assign c_irq      = h_valid && csr_irq_pending && !lsu_uc_busy && !w_fi_req && !am_busy;"),
+          lambda e: not (e["amo"] and e["irq"]))],
         [("c_irq", lambda e: e["h_valid"] and e["irq"]),
          ("c_exc", lambda e: e["h_valid"] and not e["irq"] and e["exc"]),
          ("c_ser_go(fence.i)", lambda e: e["h_valid"] and not e["irq"] and not e["exc"] and e["ser"]
@@ -612,16 +632,17 @@ def build_commit(wb):
          ("c_fence_go", lambda e: e["h_valid"] and not e["irq"] and not e["exc"] and e["done"]
           and e["fence"] and e["drained"]),
          ("c_normal", lambda e: e["h_valid"] and not e["irq"] and not e["exc"] and e["done"]
-          and not e["fence"] and not e["ser"])],
+          and not e["fence"] and not e["ser"]),
+         ("c_amo_go", lambda e: e["h_valid"] and not e["irq"] and not e["exc"] and e["amo"])],
         "At most one output is 1 on every legal row. The serializing column is drawn for fence.i (the "
         "only one that reads drained); a CSR op or mret goes whenever ser = 1 and no irq / exc.")
-    km.kmap("w_flush", f"{CORE}:1449",
+    km.kmap("w_flush", f"{CORE}:1532",
             "w_flush = c_trap || c_mret || c_fencei || (!CKPT && c_normal && h_mispredict)",
-            [("c_trap", "c_irq || c_exc", f"{CORE}:1423"),
-             ("c_redir_ser", "c_mret || c_fencei (a serializing commit that redirects)", f"{CORE}:1445-1446"),
-             ("c_normal", "the head's normal commit", f"{CORE}:1420"),
-             ("h_mispredict", "the head's mispredict bit", f"{CORE}:1449"),
-             ("CKPT", "RECOVERY_MODE == CKPT_RESTORE (a parameter)", f"{CORE}:1449")],
+            [("c_trap", "c_irq || c_exc", f"{CORE}:1506"),
+             ("c_redir_ser", "c_mret || c_fencei (a serializing commit that redirects)", f"{CORE}:1528-1529"),
+             ("c_normal", "the head's normal commit", f"{CORE}:1500"),
+             ("h_mispredict", "the head's mispredict bit", f"{CORE}:1532"),
+             ("CKPT", "RECOVERY_MODE == CKPT_RESTORE (a parameter)", f"{CORE}:1532")],
             lambda t, s, n, m, c: (None if (t and (s or n)) or (s and n)
                                    else int(t or s or (n and m and not c))),
             "c_trap, c_redir_ser and c_normal are mutually exclusive (X where two are 1). The flush is "
@@ -631,21 +652,21 @@ def build_commit(wb):
             depends_only_on="these five; the redirect target is a separate mux (w_redirect_pc).",
             rtl_sop="c_trap | c_redir_ser | c_normal & h_mispredict & !CKPT",
             relations=[("c_trap excludes the head's commit (c_ser_go and c_normal require !c_irq && !c_exc)",
-                        lambda t, s, n, m, c: not (t and (s or n)), f"{CORE}:1417-1420"),
+                        lambda t, s, n, m, c: not (t and (s or n)), f"{CORE}:1497-1500"),
                        ("a head is serializing or normal, never both",
-                        lambda t, s, n, m, c: not (s and n), f"{CORE}:1420-1421")])
-    km.kmap("c1_commit (the second commit slot)", f"{CORE}:1441-1444",
+                        lambda t, s, n, m, c: not (s and n), f"{CORE}:1500-1501")])
+    km.kmap("c1_commit (the second commit slot)", f"{CORE}:1524-1527",
             "c1_commit = (COMMIT_W == 2) && c_normal && !(h_mispredict && (!CKPT || RESTORE_REG)) && hx_valid[1] && hx_done[1] && "
             "(hx_exc[1] == EXC_NONE) && !hx_fence[1] && (hx_ser[1] == SER_NONE) && "
             "(CKPT || !hx_mispredict[1]) && !(BP_EN && c_trains[0] && c_trains[1])",
-            [("c_normal", "slot 0 commits normally", f"{CORE}:1420"),
+            [("c_normal", "slot 0 commits normally", f"{CORE}:1500"),
              ("h_mis", "h_mispredict && (!CKPT || RESTORE_REG): slot 0 is a mispredict whose wrong path may "
-              "not be removed yet (FLUSH_RESTART or the registered restore)", f"{CORE}:1441"),
-             ("ready1", "hx_valid[1] && hx_done[1]: the entry behind the head is complete", f"{CORE}:1442"),
+              "not be removed yet (FLUSH_RESTART or the registered restore)", f"{CORE}:1524"),
+             ("ready1", "hx_valid[1] && hx_done[1]: the entry behind the head is complete", f"{CORE}:1525"),
              ("plain1", "no exception, fence or serializing kind in slot 1, and no mispredict under "
-              "FLUSH_RESTART", f"{CORE}:1442-1444"),
+              "FLUSH_RESTART", f"{CORE}:1525-1527"),
              ("train2", "BP_EN && c_trains[0] && c_trains[1]: both would train the predictor "
-              "(one update a cycle)", f"{CORE}:1438-1444")],
+              "(one update a cycle)", f"{CORE}:1521-1527")],
             lambda n, m, r, p, t: int(n and not m and r and p and not t),
             "EXACTLY ONE 1-cell. Slot 1 never commits with a slot-0 trap, serializing commit or fence, "
             "nor behind a slot-0 mispredict under FLUSH_RESTART or the registered restore (the "
@@ -653,22 +674,22 @@ def build_commit(wb):
             "never as a second predictor update in the cycle.",
             depends_only_on="these five (and COMMIT_W = 2).",
             rtl_sop="c_normal & !h_mis & ready1 & plain1 & !train2")
-    km.kmap("w_irq_block (mret progress rule)", f"{CORE}:1571",
+    km.kmap("w_irq_block (mret progress rule)", f"{CORE}:1662",
             "w_irq_block = c_mret || (r_mret_shadow && !c_retire)",
-            [("c_mret", "an mret commits", f"{CORE}:1445"),
-             ("r_mret_shadow", "w_irq_block last cycle", f"{CORE}:1574"),
-             ("c_retire", "the head leaves", f"{CORE}:1425")],
+            [("c_mret", "an mret commits", f"{CORE}:1528"),
+             ("r_mret_shadow", "w_irq_block last cycle", f"{CORE}:1665"),
+             ("c_retire", "the head leaves", f"{CORE}:1508")],
             lambda m, s, r: None if (m and not r) else int(m or (s and not r)),
             "Holds the interrupt decision low from an mret until the next instruction leaves the head. "
             "X where c_mret without c_retire (an mret commit is a retire).",
             rtl_sop="c_mret | r_mret_shadow & !c_retire",
-            relations=[("c_mret implies c_retire", lambda m, s, r: not (m and not r), f"{CORE}:1424-1445")])
-    km.kmap("hc_ill (head CSR unit)", f"{CORE}:1396",
+            relations=[("c_mret implies c_retire", lambda m, s, r: not (m and not r), f"{CORE}:1507-1528")])
+    km.kmap("hc_ill (head CSR unit)", f"{CORE}:1475",
             "hc_ill = hc_is_csr && (!hc_exists || (hc_wen && (hc_addr[11:10] == 2'b11)))",
-            [("hc_is_csr", "h_valid && h_ser == SER_CSR", f"{CORE}:1396"),
-             ("hc_exists", "rv32_csr.r_exists", f"{CORE}:1396"),
-             ("hc_wen", "(hc_f3[1:0] == CSR_RW) || (h_insn[19:15] != 5'd0)", f"{CORE}:1388"),
-             ("ro", "hc_addr[11:10] == 2'b11 (read-only range)", f"{CORE}:1396")],
+            [("hc_is_csr", "h_valid && h_ser == SER_CSR", f"{CORE}:1475"),
+             ("hc_exists", "rv32_csr.r_exists", f"{CORE}:1475"),
+             ("hc_wen", "(hc_f3[1:0] == CSR_RW) || (h_insn[19:15] != 5'd0)", f"{CORE}:1467"),
+             ("ro", "hc_addr[11:10] == 2'b11 (read-only range)", f"{CORE}:1475")],
             lambda c, x, w, r: int(c and (not x or (w and r))),
             "Illegal when the CSR is missing, or when the op writes a read-only CSR. A read of a "
             "read-only CSR (csrrs with rs1 = x0) is legal.",
@@ -791,12 +812,12 @@ def build_stations(wb):
             lambda v, i, el, a, b: int(v and not i and el and a and b),
             "One 1-cell. sel_valid is the OR over entries, then ANDed with sel_en.",
             rtl_sop="valid & !issued & elig & src1 & src2")
-    km.kmap("ALU1 entry eligibility w_elig[e]", f"{CORE}:997-999",
+    km.kmap("ALU1 entry eligibility w_elig[e]", f"{CORE}:1057-1059",
             "!p.m_op ? !lsu_cdb1_claim : (MUL_DSP && !p.funct3[2]) ? 1 : w_mdu_free",
-            [("m_op", "p.m_op: the entry is an M op", f"{CORE}:997"),
-             ("pipe", "MUL_DSP && !p.funct3[2]: a multiply for the pipelined multiplier", f"{CORE}:998"),
+            [("m_op", "p.m_op: the entry is an M op", f"{CORE}:1057"),
+             ("pipe", "MUL_DSP && !p.funct3[2]: a multiply for the pipelined multiplier", f"{CORE}:1058"),
              ("claim", "lsu_cdb1_claim: a load drives CDB1 next cycle", f"{LSU}:327"),
-             ("mdu_free", "w_mdu_free: rv32_mdu idle and not about to start", f"{CORE}:990-991")],
+             ("mdu_free", "w_mdu_free: rv32_mdu idle and not about to start", f"{CORE}:1050-1051")],
             lambda m, pp, c, f: int((not c) if not m else (1 if pp else f)),
             "An ALU op yields to a load (LSU first, G11); an M op ignores CDB1 (its result is on CDB0); "
             "a multiply is always eligible; a divider op waits for the free divider. No X cells: "
@@ -829,32 +850,32 @@ def build_stations(wb):
 def build_munit(wb):
     km = new_kmap_sheet(wb, "D_munit", widths=(30, 10, 10, 10, 10, 10, 10, 12, 12))
     km.sheet_intro("The M unit on CDB0 (stage 2)", [STATUS])
-    km.kmap("w_hold (ALU0 yields CDB0)", f"{CORE}:1002",
+    km.kmap("w_hold (ALU0 yields CDB0)", f"{CORE}:1062",
             "w_hold = (u == 0) && r_x_valid && m_out_v",
-            [("u0", "the instance is ALU0", f"{CORE}:1002"),
-             ("x_valid", "r_x_valid: the execute register holds an op", f"{CORE}:1002"),
-             ("m_out_v", "r_m2_valid || mdu_done", f"{CORE}:1175")],
+            [("u0", "the instance is ALU0", f"{CORE}:1062"),
+             ("x_valid", "r_x_valid: the execute register holds an op", f"{CORE}:1062"),
+             ("m_out_v", "r_m2_valid || mdu_done", f"{CORE}:1235")],
             lambda u, v, m: int(u and v and m),
             "One 1-cell: ALU0 with an op while an M result has CDB0. It keeps its register and its "
             "station selects nothing (sel_en = !w_hold). ALU1 never holds.",
             rtl_sop="u0 & x_valid & m_out_v")
-    km.kmap("mdu_take (the divider's result leaves)", f"{CORE}:1142",
+    km.kmap("mdu_take (the divider's result leaves)", f"{CORE}:1202",
             "mdu_take = mdu_done && !r_m2_valid",
-            [("done", "mdu_done: the divider holds a result", f"{CORE}:1142"),
-             ("m2", "r_m2_valid: a product this cycle", f"{CORE}:1142")],
+            [("done", "mdu_done: the divider holds a result", f"{CORE}:1202"),
+             ("m2", "r_m2_valid: a product this cycle", f"{CORE}:1202")],
             lambda d, m: int(d and not m),
             "The multiplier has CDB0 first (it cannot hold: one product a cycle); the divider's "
             "result waits in done. m_basic.s test 3 sweeps the two into the same cycle.",
             rtl_sop="done & !m2")
     decision_table(
-        km, "CDB0 source", f"{CORE}:1614-1616",
-        [("csr_wb", "c_csr_wb: the head CSR op writes rd", f"{CORE}:1614"),
-         ("m2", "r_m2_valid", f"{CORE}:1175"),
-         ("done", "mdu_done", f"{CORE}:1175"),
-         ("alu0", "g_alu[0].r_x_valid", f"{CORE}:1002")],
+        km, "CDB0 source", f"{CORE}:1901-1903",
+        [("csr_wb", "c_csr_wb: the head CSR op writes rd", f"{CORE}:1901"),
+         ("m2", "r_m2_valid", f"{CORE}:1235"),
+         ("done", "mdu_done", f"{CORE}:1235"),
+         ("alu0", "g_alu[0].r_x_valid", f"{CORE}:1062")],
         [("I1", "a CSR op runs alone in the ROB (G17): when it writes back no M op is in flight",
-          f"{CORE}:1614", lambda e: not (e["csr_wb"] and (e["m2"] or e["done"]))),
-         ("I2", "and no ALU0 op either", f"{CORE}:1614",
+          f"{CORE}:1901", lambda e: not (e["csr_wb"] and (e["m2"] or e["done"]))),
+         ("I2", "and no ALU0 op either", f"{CORE}:1901",
           lambda e: not (e["csr_wb"] and e["alu0"]))],
         [("source", lambda e: "csr" if e["csr_wb"] else "mul" if e["m2"] else
           "div" if e["done"] else "alu0" if e["alu0"] else "-"),
@@ -868,17 +889,17 @@ def build_alu(wb):
     km = new_kmap_sheet(wb, "D_alu", widths=(30, 10, 10, 10, 10, 10, 10, 10, 12))
     km.sheet_intro("ALU execute: misalignment, mispredict and resolution", [STATUS])
     decision_table(
-        km, "o_mispredict", f"{CORE}:1057-1074",
-        [("jump", "r_x_pay.jump: a JAL (decode saw to its next PC)", f"{CORE}:1074"),
-         ("taken", "w_taken: branch condition, JAL or JALR", f"{CORE}:1057"),
-         ("ptaken", "fetch followed a taken guess: r_x_pay.pnpc is the guessed target", f"{CORE}:506-507"),
-         ("g_eq_t", "guessed target == w_target", f"{CORE}:1074"),
-         ("t_eq_4", "w_target == PC + 4", f"{CORE}:1074"),
-         ("g_eq_4", "guessed target == PC + 4", f"{CORE}:1074")],
-        [("I1", "equality is transitive: two of g_eq_t, t_eq_4, g_eq_4 imply the third", f"{CORE}:1074",
+        km, "o_mispredict", f"{CORE}:1117-1134",
+        [("jump", "r_x_pay.jump: a JAL (decode saw to its next PC)", f"{CORE}:1134"),
+         ("taken", "w_taken: branch condition, JAL or JALR", f"{CORE}:1117"),
+         ("ptaken", "fetch followed a taken guess: r_x_pay.pnpc is the guessed target", f"{CORE}:540-541"),
+         ("g_eq_t", "guessed target == w_target", f"{CORE}:1134"),
+         ("t_eq_4", "w_target == PC + 4", f"{CORE}:1134"),
+         ("g_eq_4", "guessed target == PC + 4", f"{CORE}:1134")],
+        [("I1", "equality is transitive: two of g_eq_t, t_eq_4, g_eq_4 imply the third", f"{CORE}:1134",
           lambda e: (e["g_eq_t"] + e["t_eq_4"] + e["g_eq_4"]) != 2),
-         ("I2", "a JAL is always taken", f"{CORE}:1057", lambda e: not (e["jump"] and not e["taken"])),
-         ("I3", "the guess columns are defined only when ptaken: drawn as 0 otherwise", f"{CORE}:507",
+         ("I2", "a JAL is always taken", f"{CORE}:1117", lambda e: not (e["jump"] and not e["taken"])),
+         ("I3", "the guess columns are defined only when ptaken: drawn as 0 otherwise", f"{CORE}:541",
           lambda e: e["ptaken"] or not (e["g_eq_t"] or e["g_eq_4"]))],
         [("o_mispredict", lambda e: (not e["jump"]) and (
             (not e["g_eq_t"]) if (e["taken"] and e["ptaken"]) else
@@ -888,14 +909,14 @@ def build_alu(wb):
         "followed. Taken and guessed taken mispredicts on a wrong target; taken and not guessed, "
         "unless the target is the fall-through; not taken and guessed taken, unless the guess was "
         "the fall-through. A plain ALU op has pnpc = PC + 4 and is never taken, so it never flags.")
-    km.kmap("o_resolve (a restore candidate, CKPT_RESTORE)", f"{CORE}:1079-1080",
+    km.kmap("o_resolve (a restore candidate, CKPT_RESTORE)", f"{CORE}:1139-1140",
             "o_resolve = CKPT && r_x_valid && !w_hold && !r_x_pay.m_op && (r_x_pay.branch || "
             "r_x_pay.jalr) && o_mispredict && !w_misalign",
-            [("CKPT", "RECOVERY_MODE == CKPT_RESTORE (a parameter)", f"{CORE}:1079"),
-             ("completes", "r_x_valid && !w_hold && !r_x_pay.m_op: an ALU op leaves execute", f"{CORE}:1079"),
-             ("br_jalr", "r_x_pay.branch || r_x_pay.jalr", f"{CORE}:1080"),
-             ("mis", "o_mispredict", f"{CORE}:1074"),
-             ("misal", "w_misalign: the taken target is misaligned (traps at the head)", f"{CORE}:1061")],
+            [("CKPT", "RECOVERY_MODE == CKPT_RESTORE (a parameter)", f"{CORE}:1139"),
+             ("completes", "r_x_valid && !w_hold && !r_x_pay.m_op: an ALU op leaves execute", f"{CORE}:1139"),
+             ("br_jalr", "r_x_pay.branch || r_x_pay.jalr", f"{CORE}:1140"),
+             ("mis", "o_mispredict", f"{CORE}:1134"),
+             ("misal", "w_misalign: the taken target is misaligned (traps at the head)", f"{CORE}:1121")],
             lambda c, x, b, m, a: None if (m and not b) else int(c and x and b and m and not a),
             "EXACTLY ONE 1-cell among the reachable. X where mis without br_jalr: a JAL never flags "
             "and a non-control op's pnpc is PC + 4. RECONCILED: the derived cover drops br_jalr, "
@@ -905,10 +926,10 @@ def build_alu(wb):
             "Cost: one LUT input on the resolve path; it was not on the G22 worst path.",
             rtl_sop="CKPT & completes & br_jalr & mis & !misal",
             relations=[("o_mispredict implies a branch or JALR", lambda c, x, b, m, a: not (m and not b),
-                        f"{CORE}:506-507")])
-    km.kmap("w_misalign", f"{CORE}:1061",
+                        f"{CORE}:540-541")])
+    km.kmap("w_misalign", f"{CORE}:1121",
             "w_misalign = w_taken && w_target[1]",
-            [("taken", "w_taken", f"{CORE}:1057"), ("tgt1", "w_target[1]", f"{CORE}:1061")],
+            [("taken", "w_taken", f"{CORE}:1117"), ("tgt1", "w_target[1]", f"{CORE}:1121")],
             lambda t, b: int(t and b),
             "IALIGN only on a taken transfer: a not-taken branch to a misaligned target is legal.",
             rtl_sop="taken & tgt1")
@@ -920,22 +941,22 @@ def build_recovery(wb):
                    "Two ALUs can resolve a mispredict in one cycle; the older restores. The restore "
                    "kills everything younger than its branch (rs_kill)."])
     decision_table(
-        km, "Restore select (w_res_v / w_res_pick1)", f"{CORE}:1477-1483",
-        [("r0", "g_alu[0].o_resolve", f"{CORE}:1480"),
-         ("r1", "g_alu[1].o_resolve", f"{CORE}:1477"),
-         ("older1", "ALU1's ROB age (from the head) < ALU0's", f"{CORE}:1479")],
+        km, "Restore select (w_res_v / w_res_pick1)", f"{CORE}:1560-1566",
+        [("r0", "g_alu[0].o_resolve", f"{CORE}:1563"),
+         ("r1", "g_alu[1].o_resolve", f"{CORE}:1560"),
+         ("older1", "ALU1's ROB age (from the head) < ALU0's", f"{CORE}:1562")],
         [("I1", "older1 is a comparison of two resolving branches: drawn as 0 unless both resolve",
-          f"{CORE}:1478", lambda e: (e["r0"] and e["r1"]) or not e["older1"])],
+          f"{CORE}:1561", lambda e: (e["r0"] and e["r1"]) or not e["older1"])],
         [("w_res_v", lambda e: bool(e["r0"] or e["r1"])),
          ("w_res_pick1", lambda e: bool(e["r1"] and (not e["r0"] or e["older1"])))],
         "The older of two simultaneous mispredicts is the one on the right path; the younger is on "
         "its wrong path and dies with the restore. The two ROB indices always differ.")
-    km.kmap("r_mp_v next (RESTORE_REG = 1, the variant)", f"{CORE}:1495-1498",
+    km.kmap("r_mp_v next (RESTORE_REG = 1, the variant)", f"{CORE}:1578-1581",
             "r_mp_v <= w_take && !w_flush, w_take = w_res_v && !rs_kill(w_res_rob)",
-            [("res_v", "w_res_v: an ALU resolves a mispredict", f"{CORE}:1480"),
+            [("res_v", "w_res_v: an ALU resolves a mispredict", f"{CORE}:1563"),
              ("killed", "rs_kill(w_res_rob): it is younger than the branch restoring this cycle",
-              f"{CORE}:915"),
-             ("w_flush", "commit flushes this cycle", f"{CORE}:1449")],
+              f"{CORE}:975"),
+             ("w_flush", "commit flushes this cycle", f"{CORE}:1532")],
             lambda v, k, f: None if (k and f) else int(v and not k and not f),
             "The registered-restore variant (the review's first choice; the same-cycle restore won the "
             "G22 A/B and is the default): a mispredict that resolves while an older "
@@ -943,7 +964,129 @@ def build_recovery(wb):
             "where killed with a flush: rs_kill needs w_rs_v, which a flush forces to 0.",
             rtl_sop="res_v & !killed & !w_flush",
             relations=[("rs_kill needs w_rs_v = r_mp_v && !w_flush", lambda v, k, f: not (k and f),
-                        f"{CORE}:915")])
+                        f"{CORE}:975")])
+
+
+def build_amo(wb):
+    km = new_kmap_sheet(wb, "D_amo", widths=(34, 10, 10, 10, 10, 10, 12, 12, 12))
+    km.sheet_intro("gyrfalcon-A: the head A unit (A_EXT = 1, g_amo)", [STATUS,
+                   "An A op dispatches into the ROB only, one in flight; a load behind it waits; at "
+                   "the head it reads, computes, writes, claims CDB1 and commits (MAS 2.1, 4.11)."])
+    c_start = cite(CORE, "assign w_start = h_amo && (r_st == AM_IDLE) && sq_drained && lsu_port_idle && !c_irq;")
+    decision_table(
+        km, "Start (w_start)", c_start,
+        [("h_amo", "the head is an A op, not done", cite(CORE, "assign h_amo = A_EXT && h_valid")),
+         ("idle", "r_st == AM_IDLE", c_start),
+         ("drained", "sq_drained: every committed store is in memory", c_start),
+         ("port_idle", "lsu_port_idle: nothing in flight on the data port", c_start),
+         ("irq", "c_irq: an interrupt is taken this cycle", c_start)],
+        [("I1", "c_irq is low while the unit is busy (am_busy = !idle)",
+          cite(CORE, "&& !w_fi_req && !am_busy;"), lambda e: e["idle"] or not e["irq"])],
+        [("w_start", lambda e: e["h_amo"] and e["idle"] and e["drained"] and e["port_idle"]
+          and not e["irq"]),
+         ("am_busy", lambda e: not e["idle"])],
+        "The unit starts only with the drain done and the port idle (the LSU then has nothing to "
+        "present: older work committed, a younger load held), and never in a cycle an interrupt "
+        "is taken; once started no interrupt is taken (am_busy in c_irq).")
+
+    def start_next(e):
+        if e["mis"]:
+            return "DONE (fault)"
+        if e["sc"]:
+            return "WR" if e["sc_ok"] else "DONE (rd = 1)"
+        return "RD"
+
+    c_mis = cite(CORE, "assign w_mis   = (w_a[1:0] != 2'b00);")
+    decision_table(
+        km, "Start outcome (r_st after w_start)", cite(CORE, "if (w_mis)                r_st <= AM_DONE;"),
+        [("mis", "w_mis: rs1 not word-aligned", c_mis),
+         ("sc", "funct5 == 00011", cite(CORE, "assign w_sc    = (w_f5 == 5'b00011);")),
+         ("lr", "funct5 == 00010", cite(CORE, "assign w_lr    = (w_f5 == 5'b00010);")),
+         ("sc_ok", "w_sc_ok: the reservation holds rs1's word",
+          cite(CORE, "assign w_sc_ok = r_resv_v && (r_resv == w_a[31:2]);"))],
+        [("I1", "one funct5: never both sc and lr", c_mis, lambda e: not (e["sc"] and e["lr"]))],
+        [("next", start_next),
+         ("r_exc", lambda e: ("LALIGN" if e["lr"] else "SALIGN") if e["mis"] else "NONE"),
+         ("clears resv", lambda e: bool(e["sc"]))],
+        "A misaligned A op touches nothing (an LR is a load for trap purposes, an SC or AMO a "
+        "store). An SC without the reservation is done with rd = 1 and no access. Any SC clears the "
+        "reservation at its start, whether it succeeds or not.")
+    c_rsp = cite(CORE, "r_st  <= ((r_st == AM_RD) && !w_err && !w_lr) ? AM_WR : AM_DONE;")
+    decision_table(
+        km, "Read response (r_st == AM_RD, w_rsp)", c_rsp,
+        [("err", "w_err: the response is a bus error (cached build)", cite(CORE, "assign w_err   = CACHE_EN && dmem_rerr;")),
+         ("lr", "the op is an LR", cite(CORE, "assign w_lr    = (w_f5 == 5'b00010);"))],
+        [],
+        [("next", lambda e: "DONE" if (e["err"] or e["lr"]) else "WR"),
+         ("r_exc", lambda e: ("LFAULT" if e["lr"] else "SFAULT") if e["err"] else "NONE"),
+         ("sets resv", lambda e: bool(e["lr"] and not e["err"]))],
+        "An AMO goes on to its write with the new value registered; an LR is done and takes the "
+        "reservation. A failed read is a load access fault for an LR, a store/AMO access fault for "
+        "an AMO (as spike reports it). A write's error is the wrapper's (interrupt 16).")
+    c_rv = cite(CORE, "if (c_trap || c_mret) r_resv_v <= 1'b0;")
+    km.kmap("r_resv_v next (the reservation)", c_rv,
+            "if (w_start && w_sc) <= 0; if (w_rsp && RD && w_lr && !w_err) <= 1; if (c_trap || c_mret) <= 0",
+            [("sc_start", "w_start && w_sc", cite(CORE, "if (w_start && w_sc) r_resv_v <= 1'b0;")),
+             ("lr_ok", "w_rsp && (r_st == AM_RD) && w_lr && !w_err",
+              cite(CORE, "if (w_rsp && (r_st == AM_RD) && w_lr && !w_err) r_resv_v <= 1'b1;")),
+             ("trap_mret", "c_trap || c_mret", c_rv),
+             ("cur", "r_resv_v", c_rv)],
+            lambda sc, lr, tm, cur: None if (sc and lr) else int(not tm and (lr or (cur and not sc))),
+            "Set by a successful LR; cleared by any SC, any trap (interrupts included) and mret; "
+            "nothing else touches it (one hart, G20). X where an SC starts and an LR's read answers "
+            "in one cycle: one A op is in flight.",
+            rtl_sop="!trap_mret & lr_ok | !trap_mret & !sc_start & cur",
+            relations=[("one A op: an SC start and an LR response never coincide",
+                        lambda sc, lr, tm, cur: not (sc and lr), c_rv)])
+    c_blk = cite(CORE, "ls_a_blk[e]     = A_EXT && p.a_blk && !p.store && am_inflight && (p.a_gen == am_gen);")
+    km.kmap("ls_a_blk[e] (a load held behind an A op)", c_blk,
+            "ls_a_blk[e] = A_EXT && p.a_blk && !p.store && am_inflight && (p.a_gen == am_gen)",
+            [("a_blk", "the entry was dispatched behind an A op", c_blk),
+             ("store", "the entry is a store (never held: it only writes its buffer entry)", c_blk),
+             ("inflight", "am_inflight: an A op is in flight", c_blk),
+             ("gen_eq", "the entry's generation is the current one", c_blk)],
+            lambda b, st, i, g: int(b and not st and i and g),
+            "EXACTLY ONE 1-cell. The generation counts the A ops that survive dispatch (toggled at a "
+            "dispatch, back when a restore kills the A op in flight), so a load is never held by an A "
+            "op younger than itself.",
+            rtl_sop="a_blk & !store & inflight & gen_eq")
+    c_gen = cite(CORE, "if (w_a_fire || (w_rs_v && r_inflight && rs_kill(r_arob))) r_gen <= !r_gen;")
+    c_inf = cite(CORE, "if (w_flush || c_amo_go || (w_rs_v && rs_kill(r_arob))) r_inflight <= 1'b0;")
+    km.kmap("r_inflight next", c_inf,
+            "if (w_flush || c_amo_go || (w_rs_v && rs_kill(r_arob))) <= 0; else if (w_a_fire) <= 1",
+            [("leave", "w_flush || c_amo_go: a flush, or the A op commits", c_inf),
+             ("killed", "w_rs_v && rs_kill(r_arob): a restore removes it", c_inf),
+             ("a_fire", "an A op dispatches", cite(CORE, "assign w_a_fire = (w_fire0 && d_a[0]) || (w_fire1 && d_a[1]);")),
+             ("cur", "r_inflight", c_inf)],
+            lambda lv, k, f, cur: None if (f and (lv or k or cur)) else int(not lv and not k and (f or cur)),
+            "One A op in flight: dispatch holds a second, and no dispatch happens in a flush or restore "
+            "cycle (X where a_fire meets leave, killed or cur).",
+            rtl_sop="!leave & !killed & a_fire | !leave & !killed & cur",
+            relations=[("a_fire only with nothing in flight and no flush / restore",
+                        lambda lv, k, f, cur: not (f and (lv or k or cur)), c_inf)])
+    km.kmap("r_gen toggle", c_gen,
+            "r_gen <= !r_gen when w_a_fire || (w_rs_v && r_inflight && rs_kill(r_arob))",
+            [("a_fire", "an A op dispatches", c_gen),
+             ("kill", "a restore removes the A op in flight", c_gen)],
+            lambda f, k: None if (f and k) else int(f or k),
+            "Toggled per surviving dispatch: the undo on a kill is what stops a later A op from "
+            "re-holding an older load (deadlock, stream seed 38697001; mutant M65).",
+            rtl_sop="a_fire | kill",
+            relations=[("no dispatch in a restore cycle", lambda f, k: not (f and k), c_gen)])
+    c_cl = cite(CORE, "assign am_cdb1_claim = (r_st == AM_DONE) && (r_exc == EXC_NONE) && !r_wbok;")
+    decision_table(
+        km, "Done, the CDB1 claim and commit", c_cl,
+        [("done_st", "r_st == AM_DONE (at the head)", c_cl),
+         ("fault", "r_exc != EXC_NONE", c_cl),
+         ("wbok", "r_wbok: the claim was made last cycle", cite(CORE, "r_wbok <= am_cdb1_claim && !w_flush;"))],
+        [("I1", "r_wbok follows a claim, which needs DONE and no fault",
+          c_cl, lambda e: not e["wbok"] or (e["done_st"] and not e["fault"]))],
+        [("am_cdb1_claim", lambda e: e["done_st"] and not e["fault"] and not e["wbok"]),
+         ("am_done", lambda e: e["done_st"] and (e["wbok"] or e["fault"])),
+         ("am_exc_v", lambda e: e["done_st"] and e["fault"])],
+        "A finished op claims CDB1 for the next cycle (ALU1 selects no ALU op; the LSU has no "
+        "load), then commits writing rd there (c_amo_wb). A fault traps at once and writes nothing. "
+        "CDB0 is not used: younger ALU0 and M results may own it (the first build's hang).")
 
 
 def _fix_timestamps(path, stamp):
@@ -993,14 +1136,14 @@ def build_top(wb):
     km = new_kmap_sheet(wb, "D_top", widths=(34, 12, 12, 12, 12, 12, 12, 12))
     km.sheet_intro("gyrfalcon_top: the D-side accept, the clean engine, fence.i", [STATUS])
     decision_table(
-        km, "D-side accept and the clean engine", f"{TOP}:431-537",
-        [("dreq", "w_dreq: the core presents a request", f"{TOP}:465"),
-         ("tgt_ready", "w_tgt_ready: the decoded target can take it", f"{TOP}:432"),
-         ("cl_want", "w_cl_want = w_fi_clean_want | w_ext_busy", f"{TOP}:431"),
-         ("cl_wait", "r_cl_wait: a clean-all is in flight", f"{TOP}:537"),
-         ("out", "r_outstanding: a core access is in flight", f"{TOP}:537")],
+        km, "D-side accept and the clean engine", f"{TOP}:433-539",
+        [("dreq", "w_dreq: the core presents a request", f"{TOP}:467"),
+         ("tgt_ready", "w_tgt_ready: the decoded target can take it", f"{TOP}:434"),
+         ("cl_want", "w_cl_want = w_fi_clean_want | w_ext_busy", f"{TOP}:433"),
+         ("cl_wait", "r_cl_wait: a clean-all is in flight", f"{TOP}:539"),
+         ("out", "r_outstanding: a core access is in flight", f"{TOP}:539")],
         [("I1", "a clean is in flight only while one is wanted (its sources hold until it is done)",
-          f"{TOP}:537", lambda e: e["cl_want"] or not e["cl_wait"])],
+          f"{TOP}:539", lambda e: e["cl_want"] or not e["cl_wait"])],
         [("w_dvalid", lambda e: e["dreq"] and not e["cl_want"]),
          ("w_dready", lambda e: e["tgt_ready"] and not e["cl_want"]),
          ("w_dhs", lambda e: e["dreq"] and e["tgt_ready"] and not e["cl_want"]),
@@ -1009,13 +1152,13 @@ def build_top(wb):
         "is not presented (it waits, unchanged, in the LSU's skid), and the clean issues only with "
         "nothing in flight.")
     decision_table(
-        km, "fence.i sequence", f"{TOP}:404-406",
-        [("req", "w_fencei_req (the core: fence.i at the head, stores drained)", f"{TOP}:404"),
-         ("clean_done", "r_fi_clean_done", f"{TOP}:405"),
-         ("fi_done", "r_fi_done (the invalidate was taken)", f"{TOP}:406")],
-        [("I1", "the invalidate follows the clean", f"{TOP}:405",
+        km, "fence.i sequence", f"{TOP}:406-408",
+        [("req", "w_fencei_req (the core: fence.i at the head, stores drained)", f"{TOP}:406"),
+         ("clean_done", "r_fi_clean_done", f"{TOP}:407"),
+         ("fi_done", "r_fi_done (the invalidate was taken)", f"{TOP}:408")],
+        [("I1", "the invalidate follows the clean", f"{TOP}:407",
           lambda e: e["clean_done"] or not e["fi_done"]),
-         ("I2", "both clear while no request", f"{TOP}:404",
+         ("I2", "both clear while no request", f"{TOP}:406",
           lambda e: e["req"] or not (e["clean_done"] or e["fi_done"]))],
         [("w_fi_clean_want", lambda e: e["req"] and not e["clean_done"]),
          ("w_ic_inv_req", lambda e: e["req"] and e["clean_done"] and not e["fi_done"]),
@@ -1038,6 +1181,7 @@ def main():
     build_alu(wb)
     build_recovery(wb)
     build_top(wb)
+    build_amo(wb)
     # Byte-stable output.  openpyxl stamps dcterms:modified with the time of
     # the save whatever wb.properties says, and zip entries carry the write
     # time, so both are rewritten after the save.

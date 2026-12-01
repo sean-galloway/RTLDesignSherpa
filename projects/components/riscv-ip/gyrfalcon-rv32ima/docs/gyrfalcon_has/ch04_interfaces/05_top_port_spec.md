@@ -52,6 +52,7 @@ The CLINT decode wins over the window. The riscv-tests and arch-test images link
 | `NUM_CKPT` | parameter | `int` | `4` | Branch checkpoints, a power of two (G13: 4) |
 | `RESTORE_REG` | parameter | `bit` | `1'b0` | 0: restore in the cycle the mispredict resolves (default, G22); 1: the variant that restores from the registered mispredict a cycle later |
 | `M_EXT` | parameter | `bit` | `1'b1` | M extension: 1 (stage 2) builds the M unit; 0 leaves the M encodings illegal |
+| `A_EXT` | parameter | `bit` | `1'b0` | 1: gyrfalcon-A (stage 6): LR / SC and the nine word AMOs, executed at the ROB head by the head A unit, misa.A = 1; 0: the baseline, the AMO opcode illegal and none of it built |
 | `MUL_DSP` | parameter | `bit` | `1'b1` | 1: multiplies in the pipelined two-cycle multiplier (default, G11 amended); 0: iterative, in rv32_mdu |
 | `BP_EN` | parameter | `bit` | `1'b1` | Branch prediction: 1 (stage 4, rv32_bpred with FETCH_W = 2); 0 predicts not taken |
 | `BTB_ENTRIES` | parameter | `int` | `32` | Predictor BTB entries (P5: 32) |

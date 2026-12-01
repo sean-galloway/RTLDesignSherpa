@@ -281,7 +281,7 @@ module gatling_core #(
         .csr_stub      (dec_csr_stub),
         .m_op          (),   // M_EXT=0, ZICSR=0: constant 0
         .csr_op        (),
-        .mret          ()
+        .mret          (), .a_op ()    // a_op: A_EXT=0, constant 0
     );
 
     rv32i_imm_gen u_imm_gen (

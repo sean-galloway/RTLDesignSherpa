@@ -72,9 +72,10 @@
 //            dependent ALU op issues the cycle after its producer
 //            (wakeup on the producer's CDB broadcast, data bypassed).
 //          - CDB0 = ALU0, the M unit (or the head CSR unit's rd write);
-//            CDB1 = ALU1 or the LSU's load writeback, the LSU first: ALU1
-//            does not select an ALU op in a cycle the LSU has a load in its
-//            address stage (G11).
+//            CDB1 = ALU1 or the LSU's load writeback (or the head A unit's
+//            rd write, A_EXT), the LSU first: ALU1 does not select an ALU op
+//            in a cycle the LSU has a load in its address stage (G11), nor
+//            when the head A unit claims CDB1.
 //          - The M unit (stage 2).  An M op is steered to ALU1's station
 //            and selected into ALU1's execute register like an ALU op;
 //            from there a multiply (MUL_DSP = 1) enters the two-cycle
@@ -110,6 +111,29 @@
 //            killed, and fetch restarts at the resolved next PC.  Precise by construction: nothing writes
 //            the committed map, the CSR file or memory before its
 //            instruction is at the head.
+//          - gyrfalcon-A (A_EXT = 1, stage 6, G20): LR, SC and the AMOs
+//            dispatch into the ROB only (no station, no store-buffer entry),
+//            one in flight at a time, and execute at the head, once every
+//            committed store has drained and the data port is idle, through
+//            the head A unit: a read (LR, AMO), the AMO's new value, a write
+//            (a successful SC, AMO), then commit with rd on CDB1 (claimed a
+//            cycle ahead, as a load claims it: younger ALU and M work may own
+//            CDB0 that cycle).  Younger
+//            instructions keep dispatching and executing behind it, except
+//            that a load dispatched behind an A op is not eligible to issue
+//            until the A op has left the ROB (its LS payload carries the A
+//            op's generation, so an older load is never held by a younger A
+//            op); so the LSU has nothing for the port when the unit starts,
+//            and the unit takes it.  One reservation (a word address
+//            and a valid bit): LR sets it, any SC, trap, interrupt or mret
+//            clears it.  No interrupt is taken once the unit has started (its
+//            accesses cannot be undone).  Faults: a misaligned LR is a load
+//            address misaligned, a misaligned SC or AMO a store one; an LR
+//            whose read fails is a load access fault, an AMO a store/AMO
+//            access fault; a failed SC or AMO write is the store bus error
+//            the wrapper reports (imprecise, as every store's).  aq / rl need
+//            nothing more: at the head with the buffer drained every
+//            ordering holds (§4.9).
 //          - mem_wait holds every register in the core for the cycle
 //            (adv = 0), as in peregrine's cacheless contract.
 //
@@ -139,6 +163,9 @@
 //   - BP_EN: 1 (stage 4) builds rv32_bpred with FETCH_W = 2; 0 predicts
 //     not taken.  BTB_ENTRIES, BHT_ENTRIES: 32 and 256 (P5).
 //   - CACHE_EN: 0, the cacheless build (stage 5 adds the caches).
+//   - A_EXT: 1 builds gyrfalcon-A (stage 6, PRD §4.9, G20): lr.w, sc.w and
+//     the nine word AMOs, executed at the ROB head by the head A unit; 0
+//     (default) leaves the AMO opcode illegal and builds none of it.
 
 `timescale 1ns / 1ps
 
@@ -162,6 +189,7 @@ module gyrfalcon_core #(
     parameter int          BTB_ENTRIES    = 32,
     parameter int          BHT_ENTRIES    = 256,
     parameter bit          CACHE_EN       = 1'b0,
+    parameter bit          A_EXT          = 1'b0,
     parameter logic [31:0] UC_BASE        = 32'h1000_0000,
     parameter logic [31:0] UC_MASK        = 32'hF000_0000
 ) (
@@ -252,6 +280,7 @@ module gyrfalcon_core #(
     localparam logic [6:0] OPC_JAL    = 7'b1101111;
     localparam logic [6:0] OPC_SYSTEM = 7'b1110011;
     localparam logic [6:0] OPC_FENCE  = 7'b0001111;
+    localparam logic [6:0] OPC_AMO    = 7'b0101111;
 
     localparam logic [1:0] CSR_RW = 2'b01;
     localparam logic [1:0] CSR_RS = 2'b10;
@@ -426,7 +455,7 @@ module gyrfalcon_core #(
     // =================================================================
     alu_op_e     [1:0] d_alu_op;
     logic        [1:0] d_src_a_pc, d_src_b_imm, d_rd_wen, d_mem, d_we;
-    logic        [1:0] d_branch, d_jump, d_jalr, d_csr, d_mret, d_m;
+    logic        [1:0] d_branch, d_jump, d_jalr, d_csr, d_mret, d_m, d_a;
     logic [1:0][3:0]   d_halt;
     logic [1:0][31:0]  d_imm;
     logic [1:0][2:0]   d_f3;
@@ -451,7 +480,8 @@ module gyrfalcon_core #(
 
         rv32i_decode #(
             .M_EXT (M_EXT),
-            .ZICSR (1'b1)
+            .ZICSR (1'b1),
+            .A_EXT (A_EXT)
         ) u_decode (
             .insn          (w_insn),
             .alu_op        (d_alu_op[s]),
@@ -469,7 +499,8 @@ module gyrfalcon_core #(
             .csr_stub      (),
             .m_op          (d_m[s]),
             .csr_op        (d_csr[s]),
-            .mret          (d_mret[s])
+            .mret          (d_mret[s]),
+            .a_op          (d_a[s])
         );
 
         rv32i_imm_gen u_imm_gen (
@@ -487,13 +518,16 @@ module gyrfalcon_core #(
         assign d_ecall_brk[s] = (d_halt[s] == EXC_ECALL) || (d_halt[s] == EXC_EBREAK);
         assign d_ser[s]    = d_csr[s] ? SER_CSR : d_mret[s] ? SER_MRET :
                              d_fencei[s] ? SER_FENCEI : SER_NONE;
+        // An A op (A_EXT) goes to no station: the head A unit executes it,
+        // and it reaches the head not done.
         assign d_serial[s] = (d_ser[s] != SER_NONE) || d_ecall_brk[s];
         assign d_uses1[s]  = (w_opc == OPC_OP) || (w_opc == OPC_OP_IMM) || (w_opc == OPC_LOAD) ||
                              (w_opc == OPC_STORE) || (w_opc == OPC_BRANCH) ||
-                             (w_opc == OPC_JALR) || (d_csr[s] && !d_f3[s][2]);
-        assign d_uses2[s]  = (w_opc == OPC_OP) || (w_opc == OPC_STORE) || (w_opc == OPC_BRANCH);
+                             (w_opc == OPC_JALR) || (d_csr[s] && !d_f3[s][2]) || d_a[s];
+        assign d_uses2[s]  = (w_opc == OPC_OP) || (w_opc == OPC_STORE) || (w_opc == OPC_BRANCH) ||
+                             d_a[s];
         assign d_has_rd[s] = d_rd_wen[s] && (d_rd[s] != 5'd0) && !d_exc[s];
-        assign d_to_alu[s] = !d_exc[s] && !d_serial[s] && !d_mem[s] && !d_fence[s];
+        assign d_to_alu[s] = !d_exc[s] && !d_serial[s] && !d_mem[s] && !d_fence[s] && !d_a[s];
         assign d_jal_target[s] = r_fb_pc[s] + d_imm[s];
         assign d_jal_ok[s]     = d_jump[s] && !d_exc[s] && (d_jal_target[s][1:0] == 2'b00);
         assign d_ctl[s]        = d_branch[s] || d_jump[s] || d_jalr[s];
@@ -571,6 +605,22 @@ module gyrfalcon_core #(
     logic        c_retire, c_commit, c_trap, c1_commit;
     logic [31:0] c_trap_cause, c_trap_tval;
 
+    // The head A unit's view (A_EXT; all zero otherwise).  h_amo: the head
+    // is an A op (one decode accepted, so not done at dispatch).
+    logic        h_amo;
+    logic        am_busy, am_done, am_exc_v, am_read, am_wrote;
+    logic [3:0]  am_exc;
+    logic [31:0] am_addr, am_rd, am_rs2, am_wd;
+    logic        am_req_v;
+    logic [3:0]  am_req_strb;
+    logic        am_cdb1_claim;     // CDB1 is the A unit's next cycle
+    logic [PW-1:0] am_ps2;
+    logic        c_amo_go, c_amo_wb;
+    // An A op in flight (dispatched, not yet out of the ROB; one at a time)
+    // and its generation, toggled at each A op's dispatch (A_EXT).
+    logic        am_inflight, am_gen;
+    assign h_amo = A_EXT && h_valid && !h_done && (h_insn[6:0] == OPC_AMO);
+
     // =================================================================
     // Dispatch (two slots)
     // =================================================================
@@ -598,6 +648,8 @@ module gyrfalcon_core #(
         logic [SW:0] sq;
         logic        has_rd;
         logic [PW-1:0] pd;
+        logic        a_blk;         // dispatched behind an A op (A_EXT) ...
+        logic        a_gen;         // ... of this generation
     } ls_pay_t;
 
     localparam int ALU_PAY_W = $bits(alu_pay_t);
@@ -639,6 +691,7 @@ module gyrfalcon_core #(
                         (d_mem[0] && d_we[0] && sq_full) ||
                         (d_serial[0] && !rob_empty) ||
                         (d_ckpt[0] && ck_full) ||
+                        (d_a[0] && am_inflight) ||
                         r_ser_busy;
     assign w_stall1   = (rob_free < (RW+1)'(2)) ||
                         (d_has_rd[1] &&
@@ -647,6 +700,7 @@ module gyrfalcon_core #(
                         (d_mem[1] && (d_mem[0] || ls_full)) ||
                         (d_mem[1] && d_we[1] && sq_full) ||
                         (d_ckpt[1] && (d_ckpt[0] || ck_full)) ||
+                        (d_a[1] && (d_a[0] || am_inflight)) ||
                         d_serial[1] || d_serial[0] || d_redir[0] ||
                         (d_jump[0] && !d_jal_ok[0]);
     assign w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush && !w_rs_v;
@@ -674,8 +728,14 @@ module gyrfalcon_core #(
                                  branch: d_branch[s], jump: d_jump[s], jalr: d_jalr[s],
                                  funct3: d_f3[s], m_op: d_m[s], has_rd: d_has_rd[s],
                                  pd: rn_pd_new[s], pnpc: d_pnpc[s], ckpt: ck_alloc_id};
+        // Behind an A op: one in flight, or the A op dispatching in slot 0
+        // beside this slot-1 memory op (whose generation it then is).
+        logic w_behind_s0;
+        assign w_behind_s0   = (s == 1) && d_a[0];
         assign w_ls_pay[s]   = '{imm: d_imm[s], funct3: d_f3[s], store: d_we[s], sq: sq_tail,
-                                 has_rd: d_has_rd[s], pd: rn_pd_new[s]};
+                                 has_rd: d_has_rd[s], pd: rn_pd_new[s],
+                                 a_blk: A_EXT && (am_inflight || w_behind_s0),
+                                 a_gen: w_behind_s0 ? !am_gen : am_gen};
     end
 
     // The LS insert: the pair's one memory operation, from either slot.
@@ -994,7 +1054,7 @@ module gyrfalcon_core #(
                 alu_pay_t p;
                 p = alu_pay_t'(w_ent_pay[e]);
                 if (u == 0)                         w_elig[e] = 1'b1;
-                else if (!p.m_op)                   w_elig[e] = !lsu_cdb1_claim;
+                else if (!p.m_op)                   w_elig[e] = !lsu_cdb1_claim && !am_cdb1_claim;
                 else if (MUL_DSP && !p.funct3[2])   w_elig[e] = 1'b1;
                 else                                w_elig[e] = w_mdu_free;
             end
@@ -1189,7 +1249,8 @@ module gyrfalcon_core #(
     logic [RW-1:0]         ls_sel_rob;
     logic [LS_PAY_W-1:0]   ls_sel_pay;
     ls_pay_t               ls_sel_p;
-    logic [RS_LS_ENTRIES-1:0]                ls_ent_valid, ls_elig;
+    logic [RS_LS_ENTRIES-1:0]                ls_ent_valid, ls_elig, lsu_elig, ls_a_blk;
+    logic [RS_LS_ENTRIES-1:0]                ls_a_old;   // observation (TB)
     logic [RS_LS_ENTRIES-1:0][LS_PAY_W-1:0]  ls_ent_pay;
     logic [RS_LS_ENTRIES-1:0]                ls_ent_store;
     logic [RS_LS_ENTRIES-1:0][SW:0]          ls_ent_sq;
@@ -1202,9 +1263,18 @@ module gyrfalcon_core #(
             p = ls_pay_t'(ls_ent_pay[e]);
             ls_ent_store[e] = p.store;
             ls_ent_sq[e]    = p.sq;
+            // A load behind the A op in flight waits until it leaves the ROB.
+            ls_a_blk[e]     = A_EXT && p.a_blk && !p.store && am_inflight && (p.a_gen == am_gen);
+            // A load marked behind an earlier A op, waiting while a later one
+            // is in flight: the case the generation bit keeps from deadlock.
+            ls_a_old[e]     = A_EXT && p.a_blk && !p.store && am_inflight && (p.a_gen != am_gen);
         end
     end
     assign ls_sel_p = ls_pay_t'(ls_sel_pay);
+    assign ls_elig  = lsu_elig & ~ls_a_blk;
+    // The A tag is read in the station (ls_a_blk), not after select.
+    logic w_unused_ls_a;
+    assign w_unused_ls_a = &{1'b0, ls_sel_p.a_blk, ls_sel_p.a_gen, ls_a_old};
 
     gyrfalcon_rs #(
         .ENTRIES (RS_LS_ENTRIES),
@@ -1288,7 +1358,14 @@ module gyrfalcon_core #(
     assign lsu_dready   = CACHE_EN ? dmem_ready : 1'b1;
     assign lsu_drsp_v   = CACHE_EN ? dmem_rvalid : r_dacc;
     assign lsu_drsp_err = CACHE_EN && dmem_rerr;
-    assign dmem_req     = lsu_dreq_v && adv;
+    // The head A unit (A_EXT) presents its accesses only while the LSU is
+    // idle (drained, nothing in flight), so the port is one or the other.
+    logic [31:0] lsu_daddr, lsu_dwdata;
+    logic [3:0]  lsu_dwstrb;
+    assign dmem_req     = (lsu_dreq_v || am_req_v) && adv;
+    assign dmem_addr    = am_req_v ? {am_addr[31:2], 2'b00} : lsu_daddr;
+    assign dmem_wstrb   = am_req_v ? am_req_strb : lsu_dwstrb;
+    assign dmem_wdata   = am_req_v ? am_wd : lsu_dwdata;
     `ALWAYS_FF_RST(clk, w_aresetn,
         if (`RST_ASSERTED(w_aresetn)) r_dacc <= 1'b0;
         else if (adv)                 r_dacc <= lsu_dreq_v;
@@ -1320,7 +1397,7 @@ module gyrfalcon_core #(
         .ls_ent_valid     (ls_ent_valid),
         .ls_ent_store     (ls_ent_store),
         .ls_ent_sq        (ls_ent_sq),
-        .ls_elig          (ls_elig),
+        .ls_elig          (lsu_elig),
         .rs_dealloc_valid (ls_dealloc_v),
         .rs_dealloc_idx   (ls_dealloc_idx),
         .rs_replay_valid  (ls_replay_v),
@@ -1357,9 +1434,9 @@ module gyrfalcon_core #(
         .cb_rs1           (cb_rs1),
         .dreq_valid       (lsu_dreq_v),
         .dreq_ready       (lsu_dready),
-        .dreq_addr        (dmem_addr),
-        .dreq_wstrb       (dmem_wstrb),
-        .dreq_wdata       (dmem_wdata),
+        .dreq_addr        (lsu_daddr),
+        .dreq_wstrb       (lsu_dwstrb),
+        .dreq_wdata       (lsu_dwdata),
         .drsp_valid       (lsu_drsp_v),
         .drsp_rdata       (dmem_rdata),
         .drsp_err         (lsu_drsp_err)
@@ -1377,7 +1454,9 @@ module gyrfalcon_core #(
 
     assign prf_raddr[6] = h_pd;
     assign prf_raddr[7] = h_ps1;
-    assign prf_raddr[8] = hx_pd[1];
+    // Port 8 is commit slot 1's rd, except behind an A op at the head
+    // (nothing commits in slot 1 then): the A op's rs2.
+    assign prf_raddr[8] = h_amo ? am_ps2 : hx_pd[1];
 
     assign hc_is_csr = h_valid && (h_ser == SER_CSR);
     assign hc_addr   = h_insn[31:20];
@@ -1410,18 +1489,22 @@ module gyrfalcon_core #(
 
     // Not interrupted: an uncached load in flight (it is the head, and its
     // read cannot be undone), or fence.i once its sequence has started.
-    assign c_irq      = h_valid && csr_irq_pending && !lsu_uc_busy && !w_fi_req;
-    assign c_exc_code = hc_ill ? EXC_ILL : h_exc;
+    // Nor an A op once the head A unit has started (A_EXT).
+    assign c_irq      = h_valid && csr_irq_pending && !lsu_uc_busy && !w_fi_req && !am_busy;
+    assign c_exc_code = hc_ill ? EXC_ILL : am_exc_v ? am_exc : h_exc;
     assign c_exc      = h_valid && !c_irq &&
-                        ((h_done && (h_exc != EXC_NONE)) || hc_ill);
+                        ((h_done && (h_exc != EXC_NONE)) || hc_ill || am_exc_v);
     assign c_ser_go   = h_valid && !c_irq && !c_exc && (h_ser != SER_NONE) &&
                         ((h_ser != SER_FENCEI) || (sq_drained && (!CACHE_EN || fencei_done)));
     assign c_fence_go = h_valid && !c_irq && !c_exc && h_done && h_fence && sq_drained;
     assign c_normal   = h_valid && !c_irq && !c_exc && h_done && !h_fence &&
                         (h_ser == SER_NONE);
 
+    assign c_amo_go = am_done && !am_exc_v && !c_irq;
+    assign c_amo_wb = c_amo_go && (h_rd != 5'd0);
+
     assign c_trap   = c_irq || c_exc;
-    assign c_commit = c_ser_go || c_fence_go || c_normal;
+    assign c_commit = c_ser_go || c_fence_go || c_normal || c_amo_go;
     assign c_retire = c_trap || c_commit;
 
     // Slot 1: behind a normal slot-0 commit that is not a mispredict, a
@@ -1526,6 +1609,10 @@ module gyrfalcon_core #(
                            c_mret ? csr_mepc  :
                            c_fencei ? h_pc + 32'd4 : h_next_pc;
 
+    // The faulting address: the LSU's, or the head A unit's.
+    logic [31:0] w_h_maddr;
+    assign w_h_maddr = h_amo ? am_addr : h_mem_addr;
+
     always_comb begin
         c_trap_tval = 32'd0;
         if (c_irq) begin
@@ -1543,11 +1630,11 @@ module gyrfalcon_core #(
                 end
                 EXC_LALIGN: begin
                     c_trap_cause = {1'b0, MCAUSE_LALIGN};
-                    c_trap_tval  = h_mem_addr;
+                    c_trap_tval  = w_h_maddr;
                 end
                 EXC_SALIGN: begin
                     c_trap_cause = {1'b0, MCAUSE_SALIGN};
-                    c_trap_tval  = h_mem_addr;
+                    c_trap_tval  = w_h_maddr;
                 end
                 EXC_IFAULT: begin
                     c_trap_cause = {1'b0, MCAUSE_IFAULT};
@@ -1555,7 +1642,11 @@ module gyrfalcon_core #(
                 end
                 EXC_LFAULT: begin
                     c_trap_cause = {1'b0, MCAUSE_LFAULT};
-                    c_trap_tval  = h_mem_addr;
+                    c_trap_tval  = w_h_maddr;
+                end
+                EXC_SFAULT: begin
+                    c_trap_cause = {1'b0, MCAUSE_SFAULT};
+                    c_trap_tval  = w_h_maddr;
                 end
                 default: begin
                     c_trap_cause = {1'b0, MCAUSE_ILL};
@@ -1576,7 +1667,7 @@ module gyrfalcon_core #(
 
     rv32_csr #(
         .M_EXT     (M_EXT),
-        .A_EXT     (1'b0),
+        .A_EXT     (A_EXT),
         .BUSERR_EN (CACHE_EN)
     ) u_csr (
         .clk          (clk),
@@ -1606,6 +1697,202 @@ module gyrfalcon_core #(
     );
 
     // =================================================================
+    // Head A unit (A_EXT, stage 6, PRD §4.9, G20)
+    // =================================================================
+    // The A op at the head, once every committed store has drained and the
+    // data port is idle (the LSU then has nothing to present: everything
+    // older committed, a younger load is held until the A op leaves, a
+    // younger store only writes its buffer entry).  One A op is in flight at
+    // a time (r_inflight, from dispatch until it leaves the ROB: commit, a
+    // flush, or a restore that kills it); r_gen marks the loads behind it
+    // (toggled at each A dispatch, back when a restore kills one).
+    // At the start the operands come from the
+    // PRF (rs1 on port 7, rs2 on port 8 by the tag latched at dispatch) and
+    // the checks run: misaligned -> the fault, no access; an SC without the
+    // reservation -> rd = 1, no access.  Then a read (LR, AMO) and a write
+    // (a successful SC, AMO), each presented until the port takes it and
+    // held until its response (the cacheless port answers the next cycle).
+    // DONE claims CDB1 for the next cycle (ALU1 then selects no ALU op;
+    // the LSU has no load: older ones committed, younger ones held), then
+    // commits writing rd there (or traps at once, writing nothing).
+    if (A_EXT) begin : g_amo
+        typedef enum logic [1:0] {
+            AM_IDLE = 2'd0,
+            AM_RD   = 2'd1,
+            AM_WR   = 2'd2,
+            AM_DONE = 2'd3
+        } am_st_e;
+
+        am_st_e        r_st;
+        logic          r_acc;          // the request was taken; its response is due
+        logic          r_read, r_wrote;
+        logic          r_resv_v;       // the reservation (G20: one word)
+        logic [29:0]   r_resv;
+        logic [31:0]   r_addr, r_rs2, r_rd, r_wd;
+        logic [3:0]    r_exc;
+        logic [PW-1:0] r_ps2;
+        logic          r_inflight, r_gen;
+        logic          r_wbok;         // DONE: CDB1 was claimed, it is ours now
+        logic [RW-1:0] r_arob;         // the A op in flight's ROB index
+        logic          w_a_fire, w_a_slot, w_a_kill;
+        assign w_a_fire = (w_fire0 && d_a[0]) || (w_fire1 && d_a[1]);
+        assign w_a_slot = !(w_fire0 && d_a[0]);
+        // Removed before it executed: a flush from an older instruction, or
+        // a restore to an older branch (observation: a wrong-path A op).
+        assign w_a_kill = r_inflight && !(c_trap && h_amo) &&
+                          (w_flush || (w_rs_v && rs_kill(r_arob)));
+        logic w_unused_kill;            // read by the TB's event counters only
+        assign w_unused_kill = &{1'b0, w_a_kill};
+
+        logic [4:0]  w_f5;
+        logic        w_lr, w_sc, w_mis, w_sc_ok, w_start, w_take, w_rsp, w_err;
+        logic [31:0] w_a, w_b, w_old, w_new;
+        assign w_f5    = h_insn[31:27];
+        assign w_lr    = (w_f5 == 5'b00010);
+        assign w_sc    = (w_f5 == 5'b00011);
+        assign w_a     = prf_rdata[7];
+        assign w_b     = prf_rdata[8];
+        assign w_mis   = (w_a[1:0] != 2'b00);
+        assign w_sc_ok = r_resv_v && (r_resv == w_a[31:2]);
+        assign w_start = h_amo && (r_st == AM_IDLE) && sq_drained && lsu_port_idle && !c_irq;
+        assign am_req_v    = ((r_st == AM_RD) || (r_st == AM_WR)) && !r_acc;
+        assign am_req_strb = (r_st == AM_WR) ? 4'b1111 : 4'b0000;
+        assign w_take  = am_req_v && (CACHE_EN ? dmem_ready : 1'b1);
+        assign w_rsp   = r_acc && (CACHE_EN ? dmem_rvalid : 1'b1);
+        assign w_err   = CACHE_EN && dmem_rerr;
+        assign w_old   = dmem_rdata;
+
+        // The AMO's new value from the word read and rs2.
+        always_comb begin
+            unique case (w_f5)
+                5'b00001: w_new = r_rs2;                                          // swap
+                5'b00100: w_new = w_old ^ r_rs2;                                  // xor
+                5'b01100: w_new = w_old & r_rs2;                                  // and
+                5'b01000: w_new = w_old | r_rs2;                                  // or
+                5'b10000: w_new = ($signed(w_old) < $signed(r_rs2)) ? w_old : r_rs2;  // min
+                5'b10100: w_new = ($signed(w_old) < $signed(r_rs2)) ? r_rs2 : w_old;  // max
+                5'b11000: w_new = (w_old < r_rs2) ? w_old : r_rs2;                // minu
+                5'b11100: w_new = (w_old < r_rs2) ? r_rs2 : w_old;                // maxu
+                default:  w_new = w_old + r_rs2;                                  // add
+            endcase
+        end
+
+        `ALWAYS_FF_RST(clk, w_aresetn,
+            if (`RST_ASSERTED(w_aresetn)) begin
+                r_st       <= AM_IDLE;
+                r_acc      <= 1'b0;
+                r_resv_v   <= 1'b0;
+                r_inflight <= 1'b0;
+                r_gen      <= 1'b0;
+                r_wbok     <= 1'b0;
+            end else if (adv) begin
+                r_wbok <= am_cdb1_claim && !w_flush;
+                // In flight: set at dispatch (never in a flush or restore
+                // cycle), cleared when it leaves (commit, any flush, a
+                // restore that kills it).
+                if (w_flush || c_amo_go || (w_rs_v && rs_kill(r_arob))) r_inflight <= 1'b0;
+                else if (w_a_fire)                                       r_inflight <= 1'b1;
+                // The generation counts the A ops that survive dispatch:
+                // toggled at a dispatch, toggled back when a restore kills
+                // the A op in flight.  A load held behind A op k can then be
+                // held again only by A op k + 2, and k + 1 (younger than the
+                // load) commits only after the load does.  Without the undo
+                // a killed A op and the next one toggled the bit back and a
+                // waiting older load was held by a younger A op: deadlock
+                // (stream seed 38697001, 2026-12-01).  A flush removes every
+                // load, so it needs nothing.
+                if (w_a_fire || (w_rs_v && r_inflight && rs_kill(r_arob))) r_gen <= !r_gen;
+                if (w_flush) begin
+                    r_st  <= AM_IDLE;
+                    r_acc <= 1'b0;
+                end else begin
+                    if (w_start) begin
+                        if (w_mis)                r_st <= AM_DONE;
+                        else if (w_sc && !w_sc_ok) r_st <= AM_DONE;
+                        else if (w_sc)            r_st <= AM_WR;
+                        else                      r_st <= AM_RD;
+                    end
+                    if (w_take) r_acc <= 1'b1;
+                    if (w_rsp) begin
+                        r_acc <= 1'b0;
+                        r_st  <= ((r_st == AM_RD) && !w_err && !w_lr) ? AM_WR : AM_DONE;
+                    end
+                    if (c_amo_go) r_st <= AM_IDLE;
+                end
+                // The reservation: any SC clears it, a successful LR sets it,
+                // a trap (interrupts included) or mret clears it.
+                if (w_start && w_sc) r_resv_v <= 1'b0;
+                if (w_rsp && (r_st == AM_RD) && w_lr && !w_err) r_resv_v <= 1'b1;
+                if (c_trap || c_mret) r_resv_v <= 1'b0;
+            end
+        )
+
+        always_ff @(posedge clk) begin
+            if (adv) begin
+                if (w_a_fire) begin
+                    r_ps2  <= w_dsp_ps2[w_a_slot];
+                    r_arob <= rob_alloc_idx[w_a_slot];
+                end
+                if (w_start) begin
+                    r_addr  <= w_a;
+                    r_rs2   <= w_b;
+                    r_wd    <= w_b;
+                    r_rd    <= 32'd1;          // SC failure; replaced otherwise
+                    r_read  <= 1'b0;
+                    r_wrote <= 1'b0;
+                    r_exc   <= !w_mis ? EXC_NONE : (w_lr ? EXC_LALIGN : EXC_SALIGN);
+                end
+                if (w_rsp && (r_st == AM_RD)) begin
+                    if (w_err) begin
+                        r_exc <= w_lr ? EXC_LFAULT : EXC_SFAULT;
+                    end else begin
+                        r_rd   <= w_old;
+                        r_wd   <= w_new;
+                        r_read <= 1'b1;
+                    end
+                    if (w_lr && !w_err) r_resv <= r_addr[31:2];
+                end
+                if (w_rsp && (r_st == AM_WR)) begin
+                    r_wrote <= 1'b1;
+                    if (w_sc) r_rd <= 32'd0;
+                end
+            end
+        end
+
+        assign am_busy  = (r_st != AM_IDLE);
+        assign am_cdb1_claim = (r_st == AM_DONE) && (r_exc == EXC_NONE) && !r_wbok;
+        assign am_done  = h_amo && (r_st == AM_DONE) && (r_wbok || (r_exc != EXC_NONE));
+        assign am_exc_v = am_done && (r_exc != EXC_NONE);
+        assign am_exc   = r_exc;
+        assign am_addr  = r_addr;
+        assign am_rd    = r_rd;
+        assign am_rs2   = r_rs2;
+        assign am_wd    = r_wd;
+        assign am_read  = r_read;
+        assign am_wrote = r_wrote;
+        assign am_ps2   = r_ps2;
+        assign am_inflight = r_inflight;
+        assign am_gen      = r_gen;
+    end else begin : g_no_amo
+        assign am_busy     = 1'b0;
+        assign am_done     = 1'b0;
+        assign am_exc_v    = 1'b0;
+        assign am_exc      = EXC_NONE;
+        assign am_addr     = '0;
+        assign am_rd       = '0;
+        assign am_rs2      = '0;
+        assign am_wd       = '0;
+        assign am_read     = 1'b0;
+        assign am_wrote    = 1'b0;
+        assign am_ps2      = '0;
+        assign am_inflight = 1'b0;
+        assign am_gen      = 1'b0;
+        assign am_req_v    = 1'b0;
+        assign am_req_strb = 4'b0000;
+        assign am_cdb1_claim = 1'b0;
+    end
+
+    // =================================================================
     // CDBs and completion ports
     // =================================================================
     // CDB0: the head CSR unit's rd (nothing else is in flight behind a
@@ -1614,9 +1901,11 @@ module gyrfalcon_core #(
     assign cdb_v[0]    = c_csr_wb || (m_out_v ? m_has_rd : g_alu[0].o_wen);
     assign cdb_tag[0]  = c_csr_wb ? h_pd : m_out_v ? m_pd : g_alu[0].r_x_pay.pd;
     assign cdb_data[0] = c_csr_wb ? hc_rdata : m_out_v ? m_data : g_alu[0].o_result;
-    assign cdb_v[1]    = g_alu[1].o_wen || cb_wen;
-    assign cdb_tag[1]  = cb_wen ? cb_pd : g_alu[1].r_x_pay.pd;
-    assign cdb_data[1] = cb_wen ? cb_data : g_alu[1].o_result;
+    // CDB1: the head A unit's rd in the cycle it claimed (A_EXT), else the
+    // load writeback, else ALU1.
+    assign cdb_v[1]    = c_amo_wb || g_alu[1].o_wen || cb_wen;
+    assign cdb_tag[1]  = c_amo_wb ? h_pd : cb_wen ? cb_pd : g_alu[1].r_x_pay.pd;
+    assign cdb_data[1] = c_amo_wb ? am_rd : cb_wen ? cb_data : g_alu[1].o_result;
 
     always_comb begin
         // port 0: an M result, else ALU0
@@ -1691,8 +1980,8 @@ module gyrfalcon_core #(
     logic [1:0][31:0] rx_rd_val, rx_rs1, rx_pc_wdata;
     assign rx_valid    = {c1_commit, c_retire};
     assign rx_commit   = {c1_commit, c_commit};
-    assign rx_rd_val   = {prf_rdata[8], (h_ser == SER_CSR) ? hc_rdata : prf_rdata[6]};
-    assign rx_rs1      = {hx_rs1[1], (h_ser == SER_CSR) ? prf_rdata[7] : h_rs1};
+    assign rx_rd_val   = {prf_rdata[8], (h_ser == SER_CSR) ? hc_rdata : h_amo ? am_rd : prf_rdata[6]};
+    assign rx_rs1      = {hx_rs1[1], (h_ser == SER_CSR) ? prf_rdata[7] : h_amo ? am_addr : h_rs1};
     assign rx_pc_wdata = {hx_next_pc[1], w_flush ? w_redirect_pc : h_next_pc};
     assign rx_mem      = rx_commit & (hx_is_load | hx_is_store);
 
@@ -1719,14 +2008,22 @@ module gyrfalcon_core #(
         assign rvfi_rs1_addr[k]   = hx_insn[k][19:15];
         assign rvfi_rs2_addr[k]   = hx_insn[k][24:20];
         assign rvfi_rs1_rdata[k]  = rx_rs1[k];
-        assign rvfi_rs2_rdata[k]  = hx_rs2[k];
+        assign rvfi_rs2_rdata[k]  = ((k == 0) && h_amo) ? am_rs2 : hx_rs2[k];
         assign rvfi_rd_addr[k]    = (rx_commit[k] && (hx_rd[k] != 5'd0)) ? hx_rd[k] : 5'd0;
         assign rvfi_rd_wdata[k]   = (rx_commit[k] && (hx_rd[k] != 5'd0)) ? rx_rd_val[k] : 32'd0;
-        assign rvfi_mem_addr[k]   = rx_mem[k] ? {hx_mem_addr[k][31:2], 2'b00} : 32'd0;
-        assign rvfi_mem_rmask[k]  = (rx_mem[k] && hx_is_load[k])  ? (w_size_mask << w_off) : 4'd0;
-        assign rvfi_mem_wmask[k]  = (rx_mem[k] && hx_is_store[k]) ? (w_size_mask << w_off) : 4'd0;
-        assign rvfi_mem_rdata[k]  = (rx_mem[k] && hx_is_load[k])  ? hx_mem_rdata[k] : 32'd0;
-        assign rvfi_mem_wdata[k]  = (rx_mem[k] && hx_is_store[k])
+        // An A op (slot 0 only): the word it read and the word it wrote.
+        logic w_am;
+        assign w_am = (k == 0) && c_amo_go;
+        assign rvfi_mem_addr[k]   = w_am ? ((am_read || am_wrote) ? {am_addr[31:2], 2'b00} : 32'd0) :
+                                    rx_mem[k] ? {hx_mem_addr[k][31:2], 2'b00} : 32'd0;
+        assign rvfi_mem_rmask[k]  = w_am ? {4{am_read}} :
+                                    (rx_mem[k] && hx_is_load[k])  ? (w_size_mask << w_off) : 4'd0;
+        assign rvfi_mem_wmask[k]  = w_am ? {4{am_wrote}} :
+                                    (rx_mem[k] && hx_is_store[k]) ? (w_size_mask << w_off) : 4'd0;
+        assign rvfi_mem_rdata[k]  = w_am ? (am_read ? am_rd : 32'd0) :
+                                    (rx_mem[k] && hx_is_load[k])  ? hx_mem_rdata[k] : 32'd0;
+        assign rvfi_mem_wdata[k]  = w_am ? (am_wrote ? am_wd : 32'd0) :
+                                    (rx_mem[k] && hx_is_store[k])
                                     ? ((hx_rs2[k] & w_data_mask) << {w_off, 3'b000}) : 32'd0;
         assign rvfi_bp_pred_taken[k]  = hx_ptaken[k];
         assign rvfi_bp_pred_target[k] = hx_ptaken[k] ? hx_pnpc[k] : 32'd0;

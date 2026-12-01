@@ -36,6 +36,9 @@ package gyrfalcon_pkg;
   // HALT_* set, as peregrine_pkg's EXC_IFAULT.
   localparam logic [3:0] EXC_IFAULT = 4'h6;   // instruction access fault
   localparam logic [3:0] EXC_LFAULT = 4'h7;   // load access fault
+  // gyrfalcon-A (stage 6): an SC or AMO is a store for trap purposes, so an
+  // AMO whose read fails is a store/AMO access fault (cause 7, as spike).
+  localparam logic [3:0] EXC_SFAULT = 4'h8;   // store/AMO access fault
 
   // RECOVERY_MODE (PRD §4.6, G8).
   localparam int FLUSH_RESTART = 0;

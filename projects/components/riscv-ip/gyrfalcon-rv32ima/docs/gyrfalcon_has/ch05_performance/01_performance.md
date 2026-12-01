@@ -140,3 +140,29 @@ Clock (G22, out of context, xc7a100t-1, 0.2 ns uncertainty):
 : G22 out-of-context timing and area, the core and the cached top
 
 The cached top is 6 ns slower than the core. Its worst path is new, and it is the per-port stall's: stage A's address add, the store-buffer search and the load's outcome, the move / hold decision (can B take it, can the port), the LS station's eligibility and oldest-first select, and the issue-sequence stamp in the ROB (`r_iss`, G19): 45 levels, 76% of the delay routing. Holding a load in stage A means the station must know this cycle whether A will be free next cycle, so A's whole classification sits in front of the LS select. A register between the station and stage A (the select into a holding slot, A taking from it) would cut it; that is a follow-up, not built. G22 reports: gyrfalcon_top runs at 31 MHz.
+
+## gyrfalcon-A (stage 6, measured)
+
+An A op costs what the head A unit takes, not a pipeline drain: it dispatches like any instruction and younger work dispatches and executes behind it (only a load behind it waits until it commits). At the head it waits for older stores to drain, then a read and (AMO, successful SC) a write on the data port, and a cycle to claim CDB1 for rd. Cacheless that is about six cycles of the A op at the head; cached it adds the D\$ latency of its line. Executing the A ops as serializing instructions instead (the CSR pattern, the first build) was measured on the same programs:
+
+| Cell (`SEED = 2026`, 40 A-op streams, full) | Serializing | Dispatching | Change |
+|--------------------------------------|----------:|----------:|------:|
+| Cacheless, `CKPT_RESTORE` | 311,927 | 279,030 (IPC 0.490) | -10.5% |
+| Cached | 436,138 | 398,482 (IPC 0.343) | -8.6% |
+| Cacheless, `FLUSH_RESTART` | 341,178 | 320,911 (IPC 0.426) | -5.9% |
+
+: A-op streams, serializing against dispatching
+
+These streams are A-heavy by design (about one instruction in twenty-five is an A op); a program that only takes the odd lock pays far less either way. The `A_EXT = 0` build's cycle counts are stage 5's exactly.
+
+Clock and area (G22, out of context, xc7a100t-1, 0.2 ns uncertainty; both builds from one snapshot):
+
+| `gyrfalcon_top` | WNS (ns) | MHz | LUTs | FFs | RAMB36 | DSP |
+|------------------|---------:|-----:|------:|------:|------:|----:|
+| `A_EXT = 0` | -19.890 | 30.1 | 57,677 | 19,424 | 9 | 4 |
+| `A_EXT = 1` | -17.782 | 32.1 | 58,211 | 19,671 | 9 | 4 |
+
+: G22, the baseline and gyrfalcon-A
+
+gyrfalcon-A costs 534 LUTs (0.9%) and 247 flip-flops. The worst path in both builds is stage 5's (stage A's address and buffer search into the LS select and `r_iss`); the A unit was kept off it deliberately (it is beside the CSR unit, not in the LSU), and the 2 ns between the two builds is routing on a 91%-full part, not logic.
+

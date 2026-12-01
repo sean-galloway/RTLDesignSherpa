@@ -46,6 +46,18 @@ place a dependence, a same-rd pair or two stores side by side, which
 lands inside a dispatch pair or a commit pair whenever the alignment
 allows (the generator does not align them: both alignments occur).
 
+gyrfalcon-A (``a_ext``, stage 6) adds LR / SC and the AMOs through x29,
+which holds an aligned word of the data area (set from x31, never from the
+pool): AMOs anywhere straight-line code goes (loop bodies, wrong-path
+filler), an LR and an ``sc.w x0`` of the value it read with only ALU work
+between, and a bare SC.  Spike's reservation is not the core's (spike keeps
+one across a trap and drops it every 5000 steps), so no stream lets an SC's
+outcome show: the paired SC writes back what its LR read into x0, and a
+bare SC never holds the reservation (every LR is paired, every SC clears
+it), so it fails on both sides.  The TB's reservation model checks the
+outcomes instead.  Without ``a_ext`` the generator draws exactly as before,
+so the baseline streams are unchanged.
+
 ``tohost`` takes 1 at the end; every run's outcome is spike's verdict, not
 the program's.
 """
@@ -56,6 +68,7 @@ from dataclasses import dataclass, field
 POOL = tuple(range(1, 27))
 LOOP_REG = 27
 JALR_REG = 28
+A_REG = 29            # gyrfalcon-A: an aligned data word's address
 HANDLER_REG = 30
 BASE_REG = 31
 DATA_BYTES = 1024
@@ -70,6 +83,9 @@ STORES = (("sb", 1), ("sh", 2), ("sw", 4))
 BRANCHES = ("beq", "bne", "blt", "bge", "bltu", "bgeu")
 CSRS = ("mtvec", "misa", "mie")
 EDGES = (0, 1, 2, MASK32, 0x8000_0000, 0x7FFF_FFFF, 0x8000_0001, 0xFFFF_FFFE)
+AMOS = ("amoadd.w", "amoswap.w", "amoxor.w", "amoand.w", "amoor.w", "amomin.w",
+        "amomax.w", "amominu.w", "amomaxu.w")
+AQRL = ("", "", "", ".aq", ".rl", ".aqrl")
 
 
 @dataclass
@@ -82,8 +98,9 @@ class Stream:
 
 
 class _Gen:
-    def __init__(self, rng: random.Random) -> None:
+    def __init__(self, rng: random.Random, a_ext: bool = False) -> None:
         self.rng = rng
+        self.a_ext = a_ext
         self.lines: list = []
         self.labels = 0
         self.insns = 0
@@ -169,9 +186,19 @@ class _Gen:
             off -= off % size
         self.emit(f"{op} x{rs}, {off}(x{BASE_REG})")
 
+    def i_amo(self, rd=None) -> int:
+        """An AMO on x29's word (gyrfalcon-A)."""
+        rd = self.rd() if rd is None else rd
+        self.emit(f"{self.rng.choice(AMOS)}{self.rng.choice(AQRL)} x{rd}, x{self.reg()}, "
+                  f"(x{A_REG})")
+        return rd
+
     def straight(self, exclude_rd=()) -> None:
         """One straight-line instruction (no control flow, no traps)."""
         rng = self.rng
+        if self.a_ext and rng.random() < 0.05:
+            self.i_amo(rd=self.rd(exclude_rd))
+            return
         pick = rng.random()
         if pick < 0.30:
             self.i_alu_rr(rd=self.rd(exclude_rd))
@@ -314,6 +341,45 @@ class _Gen:
             self.emit(f"li x{rd}, {self.rng.choice(EDGES):#x}")
             self.insns += 1
 
+    # -- gyrfalcon-A shapes -------------------------------------------------
+    def a_point(self) -> None:
+        """Point x29 at a word of the data area."""
+        self.emit(f"addi x{A_REG}, x{BASE_REG}, {self.rng.randrange(0, DATA_BYTES, 4)}")
+
+    def shape_amo(self):
+        rng = self.rng
+        self.a_point()
+        if rng.random() < 0.5:
+            # stores to the word right before: two can commit in one cycle,
+            # and the second is still draining when the AMO reaches the head
+            # (it waits there for sq_drained)
+            for _ in range(rng.randint(1, 2)):
+                self.emit(f"sw x{self.reg()}, 0(x{A_REG})")
+        rd = self.i_amo()
+        if rd and rng.random() < 0.5:
+            self.i_alu_rr(rs1=rd)
+        if rng.random() < 0.3:
+            op, size = rng.choice(LOADS)
+            self.emit(f"{op} x{self.rd()}, 0(x{A_REG})")
+
+    def shape_lrsc(self):
+        rng = self.rng
+        self.a_point()
+        if rng.random() < 0.25:
+            # a bare SC: no reservation is ever held here, it fails on both sides
+            self.emit(f"sc.w{rng.choice(AQRL)} x{self.rd()}, x{self.reg()}, (x{A_REG})")
+            return
+        val = self.reg()
+        self.emit(f"lr.w{rng.choice(AQRL)} x{val}, (x{A_REG})")
+        for _ in range(rng.randint(0, 2)):
+            if rng.random() < 0.6:
+                self.i_alu_rr(rd=self.reg(exclude=(val,)))
+            else:
+                self.i_alu_ri(rd=self.reg(exclude=(val,)))
+        self.emit(f"sc.w{rng.choice(AQRL)} x0, x{val}, (x{A_REG})")
+
+    SHAPES_A = (("amo", 6), ("lrsc", 5))
+
     SHAPES = (("straight", 22), ("dep_pair", 12), ("waw_pair", 6), ("store_pair", 8),
               ("store_load", 6), ("alu_burst", 8), ("branch", 10), ("jal", 4),
               ("jalr", 4), ("loop", 6), ("csr", 3), ("trap", 2), ("fence", 2),
@@ -326,10 +392,13 @@ class _Gen:
         self.emit(f"la x{HANDLER_REG}, trap_handler")
         self.emit(f"csrw mtvec, x{HANDLER_REG}")
         self.emit(f"la x{BASE_REG}, data")
+        if self.a_ext:
+            self.emit(f"addi x{A_REG}, x{BASE_REG}, 0")
         for r in POOL:
             self.emit(f"li x{r}, {self.rng.choice(EDGES + (self.rng.getrandbits(32),) * 4):#x}")
-        names = [n for n, _ in self.SHAPES]
-        weights = [w for _, w in self.SHAPES]
+        shapes = self.SHAPES + (self.SHAPES_A if self.a_ext else ())
+        names = [n for n, _ in shapes]
+        weights = [w for _, w in shapes]
         for _ in range(blocks):
             name = self.rng.choices(names, weights)[0]
             self.shapes[name] = self.shapes.get(name, 0) + 1
@@ -354,9 +423,9 @@ class _Gen:
         return out
 
 
-def generate(seed: int, blocks: int) -> Stream:
-    """A seeded stream of ``blocks`` shapes."""
-    gen = _Gen(random.Random(seed))
+def generate(seed: int, blocks: int, a_ext: bool = False) -> Stream:
+    """A seeded stream of ``blocks`` shapes (with A ops on gyrfalcon-A)."""
+    gen = _Gen(random.Random(seed), a_ext)
     lines = gen.build(blocks)
     return Stream(text="\n".join(lines) + "\n", seed=seed, insns=gen.insns,
                   shapes=dict(gen.shapes))

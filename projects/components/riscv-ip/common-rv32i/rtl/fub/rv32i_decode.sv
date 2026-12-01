@@ -19,7 +19,12 @@
 //     mret as a trap return (mret); halt_cause then means "exception
 //     cause" to a core that traps.  0 (default) keeps the kestrel CSR
 //     stub (csr_stub, zero writeback) and mret as a no-op.
-//   With both parameters 0 the new outputs are constant 0 and every other
+//   - A_EXT: 1 decodes Zalrsc + Zaamo, the word forms only (lr.w, sc.w and
+//     the nine word AMOs; riscv-ip/gyrfalcon-rv32ima PRD §3) onto a_op, with
+//     rd_wen; insn[31:27] selects the op and the core executes it.  LR with
+//     a nonzero rs2 field, any other funct5 and any width but word are
+//     illegal.  0 (default) leaves the AMO opcode illegal.
+//   With every parameter 0 the new outputs are constant 0 and every other
 //   output is exactly the pre-2026-11-23 decode (riscv-ip/peregrine-rv32im
 //   PRD P11: one decoder, parameterized, not a wrapper).
 //
@@ -33,7 +38,8 @@
 
 module rv32i_decode #(
     parameter bit M_EXT = 1'b0,
-    parameter bit ZICSR = 1'b0
+    parameter bit ZICSR = 1'b0,
+    parameter bit A_EXT = 1'b0
 ) (
     input  logic [31:0] insn,
     output rv32i_pkg::alu_op_e  alu_op,
@@ -51,7 +57,8 @@ module rv32i_decode #(
     output logic                  csr_stub,
     output logic                  m_op,     // M_EXT: funct3 selects the op
     output logic                  csr_op,   // ZICSR: funct3 selects the op
-    output logic                  mret
+    output logic                  mret,
+    output logic                  a_op      // A_EXT: insn[31:27] selects the op
 );
 
     import rv32i_pkg::*;
@@ -68,6 +75,7 @@ module rv32i_decode #(
     localparam logic [6:0] OPCODE_AUIPC    = 7'b0010111;
     localparam logic [6:0] OPCODE_SYSTEM   = 7'b1110011;
     localparam logic [6:0] OPCODE_FENCE    = 7'b0001111;
+    localparam logic [6:0] OPCODE_AMO      = 7'b0101111;
 
     // funct3 encodings
     localparam logic [2:0] F3_ADD  = 3'b000;
@@ -138,6 +146,7 @@ module rv32i_decode #(
         m_op          = 1'b0;
         csr_op        = 1'b0;
         mret          = 1'b0;
+        a_op          = 1'b0;
 
         unique casez ({opcode, funct3, funct7})
             // R-type arithmetic
@@ -239,6 +248,22 @@ module rv32i_decode #(
             // default below.
             {OPCODE_FENCE, F3_FENCE,  F7_DC}: begin /* no operation */ end
             {OPCODE_FENCE, F3_FENCEI, F7_DC}: begin /* no operation */ end
+
+            // A extension, word width (funct3 010): funct5 = insn[31:27].
+            // LR (00010) needs rs2 = 0; SC (00011) and the nine AMOs.
+            // Illegal unless A_EXT; every other AMO-opcode encoding falls to
+            // the illegal default below.
+            {OPCODE_AMO, F3_SLT, F7_DC}: begin
+                if (A_EXT && ((insn[31:27] == 5'b00010) ? (insn[24:20] == 5'd0)
+                                                        : (insn[31:27] inside {5'b00011, 5'b00001,
+                                                           5'b00000, 5'b00100, 5'b01100, 5'b01000,
+                                                           5'b10000, 5'b10100, 5'b11000, 5'b11100}))) begin
+                    a_op   = 1'b1;
+                    rd_wen = 1'b1;
+                end else begin
+                    halt_cause = HALT_ILL;
+                end
+            end
 
             // Anything else is an illegal instruction.
             default: begin

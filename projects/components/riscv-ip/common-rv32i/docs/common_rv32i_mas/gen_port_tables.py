@@ -149,6 +149,7 @@ PDESC = {
 }
 PDESC_MOD = {
     ("rv32i_decode", "M_EXT"): "1: decode the M extension onto m_op; 0: those encodings are illegal",
+    ("rv32i_decode", "A_EXT"): "1: decode LR / SC and the nine word AMOs onto a_op (gyrfalcon-A); 0: the AMO opcode is illegal",
     ("rv32i_decode", "ZICSR"): "1: CSR class as csr_op, mret as a trap return, WFI a no-op, priv rd/rs1 checked; 0: kestrel CSR stub",
     ("rv32_bpred", "BP_EN"): "1: BTB + BHT prediction; 0: always not taken, no storage",
     ("rv32_bpred", "BTB_ENTRIES"): "BTB entries, a power of two >= 2",

@@ -1,7 +1,7 @@
 # TASK-001: build gyrfalcon, the out-of-order RV32IM / RV32IMA core, in the PRD §7 stages
 
 **Priority:** P2
-**Status:** active (filed and started 2026-11-29; stages 1-5 of 6 done)
+**Status:** closed 2026-12-01 (filed and started 2026-11-29; all six stages done)
 **Owner:** Claude (owner, 2026-11-29: "start gyrfalcon with the PRD")
 
 ## What
@@ -367,7 +367,88 @@ common-rv32i's I$ chapter, parameter table and workbook (PC_FREE); PRD
 §3 / §4.7 / G15 / history; handbook note
 [[per-port-stalls-break-held-consumer-contracts]].
 
-### Stage 6 -- next
+### Stage 6, gyrfalcon-A -- done 2026-12-01
 
-gyrfalcon-A (`A_EXT = 1`): LR/SC and the AMOs at the ROB head; rv32ua,
-arch-test A, the A directed suite, the baseline trace unchanged.
+Owner: "push to main then continue" (2026-12-01).  Built to the plan (MAS
+4.11, G20, G21), in two steps.
+
+RTL:
+- common-rv32i `rv32i_decode` `A_EXT`: LR (rs2 = 0), SC and the nine word
+  AMOs onto `a_op`; every other AMO-opcode word illegal.  `A_EXT = 0`
+  proven equal to the previous decoder for every word in all four
+  `M_EXT` / `ZICSR` builds (yosys SAT miter; the `A_EXT = 1` control
+  fails on an `lr.w`).  kestrel, merlin, gatling and peregrine leave
+  `a_op` open on the `.mret` line (no line moves in their cores).
+- `rv32_csr` `A_EXT` from the core (`misa.A`); `gyrfalcon_pkg` `EXC_SFAULT`.
+- Core: the head A unit (`g_amo`, generate-gated): at the head with the
+  committed stores drained and the port idle, a read, the AMO's value, a
+  write, through the data port ahead of the LSU's request; the reservation
+  (one word; LR sets, any SC / trap / mret clears); no interrupt once
+  started; misaligned LR = cause 4, SC / AMO = 6; an LR's failed read =
+  5, an AMO's = 7; a write's error is the wrapper's interrupt 16.
+- Step 1 serialized the A ops (the CSR pattern).  Measured on the A
+  streams, an A op then held dispatch a third of the cycles (23% waiting
+  for an empty ROB, 10% at the head), so step 2 made them dispatch like
+  any instruction (no station, one in flight), younger work running
+  behind: on the same SEED = 2026 A streams 10.5% fewer cycles (`w2_a`, IPC 0.439 to 0.490), 8.6% cached, 5.9% under FLUSH_RESTART.  Two bugs, both fixed:
+  - the head unit's rd on CDB0 at commit collided with a younger ALU0 / M
+    result (the first run hung 18 of 70 A cells): it now claims CDB1 a
+    cycle ahead, as a load does;
+  - a load held behind an A op could be held again by a younger one: the
+    1-bit generation counted dispatches, and an A op killed on a wrong
+    path let it come round (stream seed 38697001, memory stalls; the
+    mutation baseline found it): a restore that kills the A op in flight
+    undoes the toggle.  `a_basic.s` test 13 builds the case.
+
+Verification:
+- rv32ua (10 images; amocas_w / amocas_d excluded: Zacas) and rv32ui /
+  rv32mi again on the A flavor; riscv-arch-test `rv32i_m/A` 9/9 (spike
+  and Sail agree); both builds, both recovery modes.
+- A directed suite (`test_gyrfalcon_directed.py`): `a_basic.s` (every AMO
+  at its edges, LR / SC success and failure, the reservation's lifetime,
+  aq / rl, the drain wait, a wrong-path AMO, the load hold, test 13;
+  spike lockstep), `a_align.s` (misaligned and illegal A encodings, spike
+  lockstep), `a_resv.s` (an SC after ecall / illegal / misaligned / mret
+  fails; not on spike, whose reservation survives a trap).
+- Cached build (`test_gyrfalcon_sys.py`): `a_buserr` (causes 5 and 7 from
+  amber and the uncached port, spike lockstep), `a_irq` (timer
+  interrupts aimed while the A unit is busy and right after an LR, on
+  cacheable and uncached words: counts exact, uncached reads one per
+  retired read, SCs fail behind an interrupt).
+- Streams: `stream_gen` `a_ext` (AMOs anywhere straight-line code goes,
+  an LR and an `sc.w x0` of its value, bare SCs); cells `w2_a`,
+  `w2_flush_a`, `w2_a_sys`.
+- Every run: `check_atomics`, the TB's reservation / AMO model, on the
+  RVFI memory fields (spike cannot check SC outcomes); events for the
+  drain wait, a wrong-path A op, the load hold, younger work completing
+  around an A op, the generation case.
+- Fixed on the way: `sb_pending` counted a held cycle's `sq_commit`
+  (latent since stage 1; a run that stops on a `mem_wait` cycle over-
+  counted by one).  Gate-level A streams require only that the A ops ran.
+- decoder unit test `cocotb_test_rv32i_decode_a` (every funct5 / funct3 /
+  aq / rl) and DEC-13.
+
+Gate results (2026-12-01):
+- FULL: 369/369, 0 reruns (123 tests x gate / func / full; the first run failed `w1` gate on `nested_older` at seed base 93630, a gate coverage floor now gate-optional for the scalar cell, 0 there and 33 / 235 at func / full).
+- SEED = 2026, `A_EXT = 0`: every stream cell and the predictor total
+  reproduce stage 5 exactly (268,843 / 280,167 / 309,335 / 305,216 /
+  315,621; `w2_sys` 382,707, `w2_flush_sys` 416,049; predictor 113,040,
+  `ckpt_sys` 113,896); seven digests identical.
+- A streams at full, four further seed bases: 480 streams pass.
+- Mutation (A cells, func, no reruns): M41-M65, 25 mutants, all caught. M42 (a trap keeps the reservation) and M53 (an AMO sets it) survived the first run: every handler returns by mret, which also clears it, and no SC targeted the old LR's word after an AMO; `a_resv.s` test 7 and `a_basic.s` test 14 catch them. The first chain's baseline found the generation deadlock (above).
+- G22 OOC: `gyrfalcon_top`, one snapshot: `A_EXT = 0` 57,677 LUTs, 19,424 FFs, WNS -19.890 ns (30.1 MHz); `A_EXT = 1` 58,211 LUTs (+534), 19,671 FFs (+247), WNS -17.782 ns (32.1 MHz); the worst path in both is stage 5's LS select to stage A (the A unit is not on it; the spread is routing at 91% LUTs). Reported, not chased.
+
+Docs: MAS 4.11 as built (both steps and both bugs), the core (head A
+unit), commit, memory, LSU, package, shared blocks, configuration, front
+matter; HAS ISA scope, machine state (the reservation), execution model,
+trap / interrupt and RVFI chapters, integration, system overview, build
+plan, verification, performance; port tables; workbooks (gyrfalcon
+D_amo, the commit table's A terms; common's A decode row); common-rv32i
+decoder and CSR pages; PRD; handbook [[unserializing-breaks-alone-at-the-head]],
+[[spike-reservation-is-not-the-reference]].
+
+### What follows (PRD §7, their own items)
+
+Targeted formal (§5, including SC failure and the reservation), the FPGA
+measurement (G22, and the stage-5 LS-station-to-stage-A register), the
+book, core_drills mode 4.

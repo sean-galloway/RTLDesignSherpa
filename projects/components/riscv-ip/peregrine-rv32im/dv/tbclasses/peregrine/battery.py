@@ -52,6 +52,7 @@ GATE_TESTS = {
     "rv32ui": ("simple", "add", "addi"),
     "rv32mi": ("csr", "scall", "illegal"),
     "rv32um": ("mul", "div", "remu"),
+    "rv32ua": ("amoadd_w", "amoswap_w", "lrsc"),   # gyrfalcon-A (peregrine has no A)
 }
 
 # Tests that need hardware peregrine does not have (PRD P6): they are
@@ -62,6 +63,12 @@ EXCLUDED = {
         "instret_overflow": "minstret (PRD P6: no counters)",
         "pmpaddr": "PMP (PRD non-goal)",
         "breakpoint": "debug trigger module (tselect/tdata1), not in P6",
+    },
+    # gyrfalcon-A's A is Zalrsc + Zaamo (gyrfalcon PRD §3); the vendored
+    # suite also carries the Zacas compare-and-swap tests.
+    "rv32ua": {
+        "amocas_w": "Zacas (gyrfalcon PRD §3: A = Zalrsc + Zaamo)",
+        "amocas_d": "Zacas (gyrfalcon PRD §3: A = Zalrsc + Zaamo)",
     },
 }
 
@@ -203,7 +210,10 @@ ACCESS_FAULTS = (1, 5, 7)
 
 
 def _imm(insn: int) -> int:
-    """The I- or S-type immediate of a load or store, sign-extended."""
+    """The I- or S-type immediate of a load or store, sign-extended; an A
+    op (LR / SC / AMO, gyrfalcon-A) has none: it addresses rs1."""
+    if (insn & 0x7F) == 0x2F:                         # AMO
+        return 0
     if (insn & 0x7F) == 0x23:                         # STORE
         imm = ((insn >> 25) << 5) | ((insn >> 7) & 0x1F)
     else:

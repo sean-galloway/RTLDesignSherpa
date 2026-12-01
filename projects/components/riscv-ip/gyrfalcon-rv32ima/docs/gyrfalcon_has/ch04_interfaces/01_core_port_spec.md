@@ -48,6 +48,7 @@
 | `BTB_ENTRIES` | parameter | `int` | `32` | Predictor BTB entries (P5: 32) |
 | `BHT_ENTRIES` | parameter | `int` | `256` | Predictor BHT counters (P5: 256) |
 | `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1: the cached build inside gyrfalcon_top (stage 5) |
+| `A_EXT` | parameter | `bit` | `1'b0` | 1: gyrfalcon-A (stage 6): LR / SC and the nine word AMOs, executed at the ROB head by the head A unit, misa.A = 1; 0: the baseline, the AMO opcode illegal and none of it built |
 | `UC_BASE` | parameter | `logic [31:0]` | `32'h1000_0000` | Uncached window base: an address is uncached when (addr & UC_MASK) == UC_BASE (peregrine P7, TASK-005) |
 | `UC_MASK` | parameter | `logic [31:0]` | `32'hF000_0000` | Uncached window mask (default 0x1000_0000 / 0xF000_0000: 0x1000_0000 - 0x1FFF_FFFF) |
 
@@ -141,12 +142,8 @@ Stage 5 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE` 0 or 1, `
 
 <!-- /GEN -->
 
-## Planned changes to the port list
-
-| Stage | Change |
-|-------|--------|
-| 6 | RVFI carries the `aq` / `rl` bits of A instructions (G21) |
+## Port changes by stage
 
 Stage 5 added the cached build's ports, not peregrine_core's (a held core's `dmem_req_pre` / `dmem_fault`) but a handshake for per-port stalls: `imem_addr_next`, `imem_stall` and `imem_fault` on the fetch side; `dmem_ready`, `dmem_rvalid` and `dmem_rerr` on the data side (one response per accepted request, any cycles later); `fencei_req` / `fencei_done`; and `irq_buserr`, `buserr_info`, `buserr_clear`. The cacheless build ties them off and keeps its contract (Chapter 4.2).
 
-: Planned port changes
+Stage 6 (gyrfalcon-A) adds no port. An A op's `aq` / `rl` bits reach RVFI in `rvfi_insn[26:25]` (G21: decoded and carried; nothing reads them), and its accesses in the existing `rvfi_mem_*` fields (Chapter 4.4). The A ops use the same data port as loads and stores.

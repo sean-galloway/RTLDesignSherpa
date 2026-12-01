@@ -10,7 +10,9 @@
 #          rv32mi (TASK-001 stage 1) and rv32um (stage 2, on both multiply
 #          builds).  Gate runs a smoke subset per suite; func and full run
 #          every image with spike lockstep.  Stage 5: every cell on both
-#          builds, the cacheless core and the cached gyrfalcon_top.
+#          builds, the cacheless core and the cached gyrfalcon_top.  Stage 6
+#          (gyrfalcon-A, A_EXT = 1): rv32ua, and rv32ui / rv32mi again on the
+#          A flavor (misa.A = 1, spike RV32IMA).
 #
 # Documentation: projects/components/riscv-ip/gyrfalcon-rv32ima/PRD.md
 # Subsystem: riscv-ip/gyrfalcon-rv32ima
@@ -18,7 +20,7 @@
 # Author: sean galloway
 # Created: 2026-11-29
 
-"""gyrfalcon riscv-tests batteries (TASK-001 stages 1-2: scalar OoO, the M unit)."""
+"""gyrfalcon riscv-tests batteries (TASK-001 stages 1-2, 5, 6)."""
 
 import os
 import sys
@@ -43,14 +45,12 @@ _battery_mod = load_peregrine("battery")
 Battery = _battery_mod.Battery
 LINK_BASE = _battery_mod.LINK_BASE
 
-# Suite -> spike ISA string.  The core builds M (misa.M = 1) from stage 2,
-# so spike runs RV32IM for every suite: an rv32mi test that reads misa must
-# see the same M bit on both sides of the lockstep.
-SUITES = {
-    "rv32ui": "rv32im_zicsr_zifencei",
-    "rv32mi": "rv32im_zicsr_zifencei",
-    "rv32um": "rv32im_zicsr_zifencei",
-}
+# Flavor -> spike ISA string.  The core builds M (misa.M = 1) from stage 2,
+# and A (misa.A = 1) in gyrfalcon-A, so spike runs the flavor's ISA for
+# every suite: an rv32mi test that reads misa must see the same bits on both
+# sides of the lockstep.
+def spike_isa(a_ext: int) -> str:
+    return "rv32ima_zicsr_zifencei" if a_ext else "rv32im_zicsr_zifencei"
 
 
 async def _battery(dut, suite):
@@ -59,13 +59,14 @@ async def _battery(dut, suite):
     dsp = os.environ.get("MUL_DSP", "1")
     rec = os.environ["RECOVERY"]
     build = os.environ["BUILD"]
-    # Per (build, recovery, MUL_DSP, level), so parallel cells never share
-    # spike logs.
+    a_ext = int(os.environ["A_EXT"])
+    # Per (build, recovery, MUL_DSP, flavor, level), so parallel cells never
+    # share spike logs.
     work_dir = os.path.join(os.path.dirname(os.environ.get("LOG_PATH", ".")),
-                            f"{suite}_battery_{build}_{rec}_dsp{dsp}_{level}")
+                            f"{suite}_battery_{build}_{rec}_dsp{dsp}_a{a_ext}_{level}")
     tb = tb_class(dut)(dut, reset_addr=LINK_BASE)
     await tb.ensure_clock()
-    await Battery(tb, repo_root, suite, SUITES[suite], level, work_dir).run()
+    await Battery(tb, repo_root, suite, spike_isa(a_ext), level, work_dir).run()
 
 
 @cocotb.test(timeout_time=4000, timeout_unit="ms")
@@ -86,12 +87,23 @@ async def cocotb_test_gyrfalcon_rv32um(dut):
     await _battery(dut, "rv32um")
 
 
-# (cocotb test, MUL_DSP).  rv32um runs on both multiply builds; the other
-# suites on the default (pipelined multiplier) build.
-CASES = [("cocotb_test_gyrfalcon_rv32ui", 1),
-         ("cocotb_test_gyrfalcon_rv32mi", 1),
-         ("cocotb_test_gyrfalcon_rv32um", 0),
-         ("cocotb_test_gyrfalcon_rv32um", 1)]
+@cocotb.test(timeout_time=4000, timeout_unit="ms")
+async def cocotb_test_gyrfalcon_rv32ua(dut):
+    """rv32ua-p-*: LR/SC and the word AMOs (gyrfalcon-A), spike lockstep at func."""
+    await _battery(dut, "rv32ua")
+
+
+# (cocotb test, MUL_DSP, A_EXT).  rv32um runs on both multiply builds; the
+# other suites on the default (pipelined multiplier) build.  gyrfalcon-A
+# (A_EXT = 1) runs rv32ua, and rv32ui / rv32mi again: the A flavor is the
+# baseline core plus the head A unit, and misa reads differently.
+CASES = [("cocotb_test_gyrfalcon_rv32ui", 1, 0),
+         ("cocotb_test_gyrfalcon_rv32mi", 1, 0),
+         ("cocotb_test_gyrfalcon_rv32um", 0, 0),
+         ("cocotb_test_gyrfalcon_rv32um", 1, 0),
+         ("cocotb_test_gyrfalcon_rv32ua", 1, 1),
+         ("cocotb_test_gyrfalcon_rv32ui", 1, 1),
+         ("cocotb_test_gyrfalcon_rv32mi", 1, 1)]
 
 
 # Recovery builds (stage 4, G8: identical batteries in both modes):
@@ -101,16 +113,16 @@ RECOVERY = {"ckpt": 1, "flush": 0}
 
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_battery {lvl}") for lvl in reg_level_grid()])
-@pytest.mark.parametrize("cocotb_testcase, mul_dsp", CASES,
-                         ids=[f"{c[0].rsplit('_', 1)[1]}_dsp{c[1]}" for c in CASES])
+@pytest.mark.parametrize("cocotb_testcase, mul_dsp, a_ext", CASES,
+                         ids=[f"{c[0].rsplit('_', 1)[1]}_dsp{c[1]}_a{c[2]}" for c in CASES])
 @pytest.mark.parametrize("recovery", list(RECOVERY))
 @pytest.mark.parametrize("build", list(BUILDS))
-def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, description, recovery,
-                           build):
-    """Pytest wrapper: one Verilator build per (build, suite, MUL_DSP, level) cell."""
+def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, a_ext, test_level, description,
+                           recovery, build):
+    """Pytest wrapper: one Verilator build per (build, suite, MUL_DSP, A_EXT, level) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     toplevel, filelist = BUILDS[build]
-    name = f"{cocotb_testcase}_{build}_dsp{mul_dsp}_{recovery}_{test_level}"
+    name = f"{cocotb_testcase}_{build}_dsp{mul_dsp}_a{a_ext}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -133,13 +145,14 @@ def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, descri
             "BUILD": build,
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
+            "A_EXT": str(a_ext),
             "RECOVERY": recovery,
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
         parameters={"RESET_ADDR": str(LINK_BASE), "MUL_DSP": str(mul_dsp),
-                    "RECOVERY_MODE": str(RECOVERY[recovery])},
+                    "A_EXT": str(a_ext), "RECOVERY_MODE": str(RECOVERY[recovery])},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",

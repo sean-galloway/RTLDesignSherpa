@@ -23,7 +23,7 @@
 
 # Configuration
 
-| Parameter | Default | Legal now (stage 5) | Planned |
+| Parameter | Default | Legal now (stage 6) | Planned |
 |-----------|---------|---------------------|---------|
 | `RESET_ADDR` | 0 | any word-aligned address | |
 | `DISPATCH_W` | 2 (stage 3) | 1 or 2 | |
@@ -40,7 +40,7 @@
 | `BTB_ENTRIES`, `BHT_ENTRIES` | 32, 256 (stage 4) | powers of two, BHT >= BTB | |
 | `CACHE_EN` | 0 (the core); 1 inside `gyrfalcon_top` (stage 5) | 0 or 1 | |
 | `UC_BASE`, `UC_MASK` | `0x1000_0000`, `0xF000_0000` (stage 5) | any; the CLINT decode wins | |
-| `A_EXT` | - | - | added at stage 6 |
+| `A_EXT` | 0 (the baseline); 1 builds gyrfalcon-A (stage 6) | 0 or 1 | also on `gyrfalcon_top` |
 | `NUM_CKPT` | 4 (stage 4) | a power of two >= 2 | |
 | `MUL_DSP` | 1 (stage 2) | 0 or 1 | |
 

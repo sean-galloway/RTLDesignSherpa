@@ -95,23 +95,27 @@ CITES = [
     (CPKG, 41, "localparam logic [30:0] MCAUSE_BUSERR  = 31'd16;"),
     (CPKG, 58, "localparam logic [11:0] CSR_MBUSERR    = 12'h7C0;"),
     # rv32i_decode
-    (DEC, 142, "unique casez ({opcode, funct3, funct7})"),
-    (DEC, 157, "{OPCODE_OP, F3_DC,   F7_MULDIV}: begin"),
-    (DEC, 158, "if (M_EXT) begin m_op = 1'b1; rd_wen = 1'b1; end"),
-    (DEC, 159, "else       halt_cause = HALT_ILL;"),
-    (DEC, 206, "{OPCODE_SYSTEM, F3_PRIV, F7_DC}: begin"),
-    (DEC, 207, "if (ZICSR && (insn[19:7] != 13'd0)) begin"),
-    (DEC, 208, "halt_cause = HALT_ILL;"),
-    (DEC, 210, "unique case (insn[31:20])"),
-    (DEC, 211, "SYS_ECALL:  halt_cause = HALT_ECALL;"),
-    (DEC, 212, "SYS_EBREAK: halt_cause = HALT_EBREAK;"),
-    (DEC, 213, "SYS_MRET:   mret = ZICSR;"),
-    (DEC, 214, "SYS_WFI:    if (!ZICSR) halt_cause = HALT_ILL;"),
-    (DEC, 215, "default:    halt_cause = HALT_ILL;"),
-    (DEC, 232, "csr_stub = ~ZICSR;"),
-    (DEC, 233, "csr_op   = ZICSR;"),
-    (DEC, 234, "rd_wen   = 1'b1;"),
-    (DEC, 245, "halt_cause = HALT_ILL;"),
+    (DEC, 151, "unique casez ({opcode, funct3, funct7})"),
+    (DEC, 166, "{OPCODE_OP, F3_DC,   F7_MULDIV}: begin"),
+    (DEC, 167, "if (M_EXT) begin m_op = 1'b1; rd_wen = 1'b1; end"),
+    (DEC, 168, "else       halt_cause = HALT_ILL;"),
+    (DEC, 42, "parameter bit A_EXT = 1'b0"),
+    (DEC, 256, "{OPCODE_AMO, F3_SLT, F7_DC}: begin"),
+    (DEC, 257, "if (A_EXT && ((insn[31:27] == 5'b00010) ? (insn[24:20] == 5'd0)"),
+    (DEC, 261, "a_op   = 1'b1;"),
+    (DEC, 215, "{OPCODE_SYSTEM, F3_PRIV, F7_DC}: begin"),
+    (DEC, 216, "if (ZICSR && (insn[19:7] != 13'd0)) begin"),
+    (DEC, 217, "halt_cause = HALT_ILL;"),
+    (DEC, 219, "unique case (insn[31:20])"),
+    (DEC, 220, "SYS_ECALL:  halt_cause = HALT_ECALL;"),
+    (DEC, 221, "SYS_EBREAK: halt_cause = HALT_EBREAK;"),
+    (DEC, 222, "SYS_MRET:   mret = ZICSR;"),
+    (DEC, 223, "SYS_WFI:    if (!ZICSR) halt_cause = HALT_ILL;"),
+    (DEC, 224, "default:    halt_cause = HALT_ILL;"),
+    (DEC, 241, "csr_stub = ~ZICSR;"),
+    (DEC, 242, "csr_op   = ZICSR;"),
+    (DEC, 243, "rd_wen   = 1'b1;"),
+    (DEC, 270, "halt_cause = HALT_ILL;"),
     # rv32i_imm_gen
     (IMM, 58, "unique case (insn[6:2])"),
     (IMM, 59, "OPC_STORE:          imm = imm_s;"),
@@ -246,10 +250,10 @@ CITES = [
     (ARB, 261, "s_axi_wready[i] = r_w_busy & m_axi_wready & (r_w_owner == MI_W'(i));"),
     (ARB, 273, "s_axi_bvalid[i] = m_axi_bvalid & (w_b_mi == MI_W'(i));"),
     # port lines quoted by the decision sheets
-    (DEC, 35, "parameter bit M_EXT = 1'b0,"),
-    (DEC, 36, "parameter bit ZICSR = 1'b0"),
-    (DEC, 186, "{OPCODE_BRANCH, F3_ADD,  F7_DC}: begin"),
-    (DEC, 194, "{OPCODE_JAL,  F3_DC, F7_DC}: begin"),
+    (DEC, 40, "parameter bit M_EXT = 1'b0,"),
+    (DEC, 41, "parameter bit ZICSR = 1'b0"),
+    (DEC, 195, "{OPCODE_BRANCH, F3_ADD,  F7_DC}: begin"),
+    (DEC, 203, "{OPCODE_JAL,  F3_DC, F7_DC}: begin"),
     (CSR, 59, "parameter bit BUSERR_EN = 1'b0"),
     (CSR, 68, "input  logic        wen,"),
     (CSR, 72, "input  logic        trap_take,"),
@@ -392,7 +396,7 @@ def build_pkg_contract(wb):
         ("rv32i_pkg", "imm_sel_e", "3", "-", "rv32i_pkg",
          "I, S, B, U, J = 0..4. Decode still drives it; rv32i_imm_gen does not "
          "read it (it selects by insn[6:2]), and every core leaves "
-         "rv32i_decode.imm_sel unconnected except gyrfalcon.",
+         "rv32i_decode.imm_sel unconnected.",
          "-", c(PKG, 38)),
         ("rv32i_pkg", "HALT_*", "4", "-", "rv32i_pkg",
          "NONE 0, ECALL 1, EBREAK 2, IALIGN 3, LALIGN 4, SALIGN 5, ILL F. Decode "
@@ -419,7 +423,7 @@ def build_decode_contract(wb):
         ("in", "insn", "32", "in", "core (ID)",
          "Instruction word. Decoded by {opcode, funct3, funct7} "
          "(unique casez); the output is a pure function of insn and the two "
-         "parameters.", "combinational: no clock, no state", c(DEC, 142)),
+         "parameters.", "combinational: no clock, no state", c(DEC, 151)),
         ("ctrl", "alu_op", "alu_op_e", "out", "rv32i_decode",
          "ALU operation; ADD for every non-ALU class (address, PC+imm, LUI as "
          "0+imm).", "one of the ten named codes", "-"),
@@ -432,7 +436,7 @@ def build_decode_contract(wb):
         ("ctrl", "rd_wen", "1", "out", "rv32i_decode",
          "Write rd: R/I ALU, loads, JAL/JALR, LUI/AUIPC, the CSR class, and an "
          "M op when M_EXT. Never set together with a nonzero halt_cause.",
-         "rd_wen -> halt_cause == HALT_NONE", c(DEC, 158)),
+         "rd_wen -> halt_cause == HALT_NONE", c(DEC, 167)),
         ("mem", "dmem_req / dmem_we / dmem_size", "1/1/2", "out", "rv32i_decode",
          "Load (req) or store (req & we); size 00 byte, 01 half, 10 word from "
          "funct3. Unsigned loads (LBU/LHU) are size 00/01; the core reads "
@@ -443,23 +447,28 @@ def build_decode_contract(wb):
         ("trap", "halt_cause", "4", "out", "rv32i_decode",
          "ECALL/EBREAK/ILL from decode; HALT_NONE otherwise. With ZICSR=1 it is "
          "the core's exception cause. See the decode decision sheet.",
-         "value in {0,1,2,F}", c(DEC, 206)),
+         "value in {0,1,2,F}", c(DEC, 215)),
         ("csr", "csr_stub", "1", "out", "rv32i_decode",
          "ZICSR=0: the CSR class retires through a zero write-back.",
-         "csr_stub == ~ZICSR & csr class", c(DEC, 232)),
+         "csr_stub == ~ZICSR & csr class", c(DEC, 241)),
         ("csr", "csr_op", "1", "out", "rv32i_decode",
          "ZICSR=1: a real CSR operation; the address check is the core's CSR "
-         "file (r_exists).", "csr_op == ZICSR & csr class", c(DEC, 233)),
+         "file (r_exists).", "csr_op == ZICSR & csr class", c(DEC, 242)),
         ("ext", "m_op", "1", "out", "rv32i_decode",
          "M_EXT=1: OP with funct7 0000001, any funct3; funct3 selects the op.",
-         "m_op -> M_EXT", c(DEC, 158)),
+         "m_op -> M_EXT", c(DEC, 167)),
         ("trap", "mret", "1", "out", "rv32i_decode",
          "ZICSR=1 and the exact mret encoding (imm12 302, rd=rs1=0).",
-         "mret -> ZICSR", c(DEC, 213)),
+         "mret -> ZICSR", c(DEC, 222)),
+        ("ext", "a_op", "1", "out", "rv32i_decode",
+         "A_EXT=1 (gyrfalcon-A): the AMO opcode, funct3 010, funct5 LR (rs2 = 0), "
+         "SC or one of the nine word AMOs, any aq / rl; insn[31:27] selects the op "
+         "and rd_wen is set. Every other AMO-opcode word is ILL.",
+         "a_op -> A_EXT", c(DEC, 261)),
     ]
     contract_sheet(wb, "C decode", "rv32i_decode: control bundle contract",
-                   f"{DEC}. Parameters M_EXT (default 0) and ZICSR (default 0). "
-                   "With both 0 the outputs m_op, csr_op, mret are constant 0.",
+                   f"{DEC}. Parameters M_EXT, ZICSR and A_EXT (default 0 each). "
+                   "With all three 0 the outputs m_op, csr_op, mret and a_op are constant 0.",
                    rows)
 
 
@@ -744,11 +753,11 @@ def build_decode_decisions(wb):
         return (HALT[cause], mret), note
 
     decision(
-        km, "SYSTEM funct3=000 cause selection", f"{DEC}:206-218",
-        [("ZICSR", (0, 1), "parameter bit ZICSR", c(DEC, 36)),
-         ("rd_rs1_nz", (0, 1), "insn[19:7] != 13'd0", c(DEC, 207)),
+        km, "SYSTEM funct3=000 cause selection", f"{DEC}:215-227",
+        [("ZICSR", (0, 1), "parameter bit ZICSR", c(DEC, 41)),
+         ("rd_rs1_nz", (0, 1), "insn[19:7] != 13'd0", c(DEC, 216)),
          ("imm12", ("ECALL", "EBREAK", "MRET", "WFI", "other"),
-          "insn[31:20]: 000 / 001 / 302 / 105 / anything else", c(DEC, 210))],
+          "insn[31:20]: 000 / 001 / 302 / 105 / anything else", c(DEC, 219))],
         [], ["halt_cause", "mret"], priv,
         note="ZICSR=0 is kestrel/merlin/gatling (mret a no-op, wfi illegal); "
              "ZICSR=1 is peregrine/gyrfalcon.",
@@ -764,11 +773,11 @@ def build_decode_decisions(wb):
         return (0, 1, "NONE", 1, 0), "csr_stub=~ZICSR, csr_op=ZICSR"
 
     decision(
-        km, "M-ext and CSR-class rows", f"{DEC}:155-160, :226-235",
-        [("M_EXT", (0, 1), "parameter bit M_EXT", c(DEC, 35)),
+        km, "M-ext and CSR-class rows", f"{DEC}:164-169, :226-235",
+        [("M_EXT", (0, 1), "parameter bit M_EXT", c(DEC, 40)),
          ("class", ("MULDIV", "CSR"),
           "{OPCODE_OP, F3_DC, F7_MULDIV} / SYSTEM funct3 in {1,2,3,5,6,7}",
-          c(DEC, 157))],
+          c(DEC, 166))],
         [], ["m_op", "rd_wen", "halt_cause", "csr (stub|op)", "mret"], mrow,
         note="The CSR class does not read M_EXT, hence `x`.",
         ordering="M_EXT, then the class.",
@@ -776,15 +785,52 @@ def build_decode_decisions(wb):
               "and does not write rd.")
 
     # computed K-map: m_op over the two inputs that decide it
-    km.kmap("m_op", c(DEC, 158),
+    km.kmap("m_op", c(DEC, 167),
             "{OPCODE_OP, F3_DC, F7_MULDIV}: if (M_EXT) begin m_op = 1'b1; ...",
-            [("M_EXT", "parameter bit M_EXT", c(DEC, 35)),
-             ("is_muldiv", "{opcode, funct7} == {OPCODE_OP, F7_MULDIV}", c(DEC, 157))],
+            [("M_EXT", "parameter bit M_EXT", c(DEC, 40)),
+             ("is_muldiv", "{opcode, funct7} == {OPCODE_OP, F7_MULDIV}", c(DEC, 166))],
             lambda m, d: b(m and d),
             "one 1-cell at M_EXT=1, is_muldiv=1.",
             depends_only_on="M_EXT and the MULDIV key; funct3 is a don't-care "
                             "in that row (F3_DC) and every other row sets m_op=0.",
             rtl_sop="M_EXT & is_muldiv")
+
+    # --- A extension (gyrfalcon-A) -----------------------------------------
+    def arow(a_ext, f3w, f5, rs2z):
+        legal = a_ext and f3w and (rs2z if f5 == "LR" else f5 in ("SC", "AMO9"))
+        if legal:
+            return (1, 1, "NONE"), ""
+        return (0, 0, "ILL"), ""
+
+    decision(
+        km, "A-ext row (the AMO opcode)", f"{DEC}:256-266",
+        [("A_EXT", (0, 1), "parameter bit A_EXT", c(DEC, 42)),
+         ("f3_word", (0, 1), "funct3 == 010 (the casez key F3_SLT)", c(DEC, 256)),
+         ("funct5", ("LR", "SC", "AMO9", "other"),
+          "insn[31:27]: 00010 / 00011 / one of the nine AMOs / any other "
+          "(Zacas 00101 among them)", c(DEC, 257)),
+         ("rs2_zero", (0, 1), "insn[24:20] == 5'd0 (read for LR only)", c(DEC, 257))],
+        [], ["a_op", "rd_wen", "halt_cause"], arow,
+        note="Only an LR reads rs2_zero (`x` elsewhere); aq / rl (insn[26:25]) are "
+             "read by nothing. A_EXT=0 makes the whole opcode ILL.",
+        ordering="A_EXT, the width, funct5, then rs2 for an LR.",
+        check="a_op=1 exactly on A_EXT=1, word width, and (SC, one of the nine AMOs, "
+              "or an LR with rs2 = 0); every other row is ILL with rd_wen=0.")
+
+    km.kmap("a_op", c(DEC, 261),
+            "{OPCODE_AMO, F3_SLT, F7_DC}: if (A_EXT && (lr ? rs2 == 0 : f5_ok)) a_op = 1",
+            [("A_EXT", "parameter bit A_EXT", c(DEC, 42)),
+             ("is_amo_w", "{opcode, funct3} == {OPCODE_AMO, 010}", c(DEC, 256)),
+             ("is_lr", "insn[31:27] == 5'b00010", c(DEC, 257)),
+             ("rs2_zero", "insn[24:20] == 5'd0", c(DEC, 257)),
+             ("f5_ok", "insn[31:27] is SC or one of the nine AMOs", c(DEC, 257))],
+            lambda a, w, l, z, f: None if (l and f) else b(a and w and (z if l else f)),
+            "X where is_lr and f5_ok are both 1 (one funct5 cannot be both). "
+            "1-cells: A_EXT, word width, and an LR with rs2 = 0 or a listed funct5.",
+            depends_only_on="these five; aq / rl and rd / rs1 are read by nothing.",
+            rtl_sop="A_EXT & is_amo_w & is_lr & rs2_zero | A_EXT & is_amo_w & f5_ok",
+            relations=[("is_lr and f5_ok are exclusive (f5_ok excludes 00010)",
+                        lambda a, w, l, z, f: not (l and f), c(DEC, 257))])
 
 
 def build_csr_decisions(wb):

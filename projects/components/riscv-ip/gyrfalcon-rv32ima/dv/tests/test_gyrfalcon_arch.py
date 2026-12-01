@@ -53,7 +53,8 @@ async def cocotb_test_gyrfalcon_arch(dut):
     dsp = os.environ.get("MUL_DSP", "1")
     ext = os.environ.get("ARCH_EXT", "M")
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
-        f"arch_test_{ext}_{os.environ['BUILD']}_{os.environ['RECOVERY']}_dsp{dsp}_{level}"
+        f"arch_test_{ext}_{os.environ['BUILD']}_{os.environ['RECOVERY']}_dsp{dsp}" \
+        f"_a{os.environ['A_EXT']}_{level}"
     # the cached build cleans the D$ after tohost: the signature is read
     # from the memory array
     tb = tb_class(dut, arch=True)(dut, reset_addr=LINK_BASE)
@@ -61,25 +62,26 @@ async def cocotb_test_gyrfalcon_arch(dut):
                      MEM_WORDS, MAX_CYCLES, ext=ext)
 
 
-# (extension, MUL_DSP)
-CELLS = [("M", 0), ("M", 1), ("Zifencei", 1)]
+# (extension, MUL_DSP, A_EXT).  A runs on gyrfalcon-A (stage 6).
+CELLS = [("M", 0, 0), ("M", 1, 0), ("Zifencei", 1, 0), ("A", 1, 1)]
 
 # Recovery builds (stage 4, G8: identical batteries in both modes):
 # name -> RECOVERY_MODE.
 RECOVERY = {"ckpt": 1, "flush": 0}
 
 
-@pytest.mark.parametrize("ext, mul_dsp", CELLS,
-                         ids=[f"{e.lower()}_dsp{d}" for e, d in CELLS])
+@pytest.mark.parametrize("ext, mul_dsp, a_ext", CELLS,
+                         ids=[f"{e.lower()}_dsp{d}_a{a}" for e, d, a in CELLS])
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_arch {lvl}") for lvl in reg_level_grid()])
 @pytest.mark.parametrize("recovery", list(RECOVERY))
 @pytest.mark.parametrize("build", list(BUILDS))
-def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp, recovery, build):
+def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp, a_ext, recovery, build):
     """Pytest wrapper: one Verilator build per (build, level, cell)."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     toplevel, filelist = BUILDS[build]
-    name = f"cocotb_test_gyrfalcon_arch_{ext.lower()}_{build}_dsp{mul_dsp}_{recovery}_{test_level}"
+    name = (f"cocotb_test_gyrfalcon_arch_{ext.lower()}_{build}_dsp{mul_dsp}_a{a_ext}_"
+            f"{recovery}_{test_level}")
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -101,6 +103,7 @@ def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp, recovery
             "BUILD": build,
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
+            "A_EXT": str(a_ext),
             "RECOVERY": recovery,
             "ARCH_EXT": ext,
             "COCOTB_LOG_LEVEL": "INFO",
@@ -108,7 +111,8 @@ def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp, recovery
             **level_env(test_level),
         },
         parameters={"RESET_ADDR": str(LINK_BASE), "MEM_WORDS": str(MEM_WORDS),
-                    "MUL_DSP": str(mul_dsp), "RECOVERY_MODE": str(RECOVERY[recovery])},
+                    "MUL_DSP": str(mul_dsp), "A_EXT": str(a_ext),
+                    "RECOVERY_MODE": str(RECOVERY[recovery])},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--timescale", "1ns/1ps",

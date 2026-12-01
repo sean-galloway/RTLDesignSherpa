@@ -25,7 +25,7 @@
 
 **Version:** 0.1
 **Date:** 2026-11-29
-**Purpose:** High-level hardware architecture specification for the gyrfalcon-rv32ima out-of-order RV32IM / RV32IMA core: the whole PRD machine as the plan, with each part marked built or planned
+**Purpose:** High-level hardware architecture specification for the gyrfalcon-rv32ima out-of-order RV32IM / RV32IMA core: the whole PRD machine, all six TASK-001 stages built (2026-12-01), each part marked with the stage that built it
 
 ---
 

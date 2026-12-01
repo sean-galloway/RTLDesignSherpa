@@ -27,7 +27,7 @@
 
 | Item | Values |
 |------|--------|
-| `EXC_*` | `EXC_NONE`, `EXC_ECALL`, `EXC_EBREAK`, `EXC_IALIGN`, `EXC_LALIGN`, `EXC_SALIGN`, `EXC_ILL`: the codes of `rv32i_pkg`'s `HALT_*`, carried in a ROB entry |
+| `EXC_*` | `EXC_NONE`, `EXC_ECALL`, `EXC_EBREAK`, `EXC_IALIGN`, `EXC_LALIGN`, `EXC_SALIGN`, `EXC_ILL`: the codes of `rv32i_pkg`'s `HALT_*`, carried in a ROB entry; the access faults outside that set: `EXC_IFAULT` (6) and `EXC_LFAULT` (7) from stage 5, `EXC_SFAULT` (8, a store/AMO access fault: an AMO whose read fails) from stage 6 |
 | `FLUSH_RESTART`, `CKPT_RESTORE` | 0, 1: `RECOVERY_MODE` |
 | `ser_e` | `SER_NONE`, `SER_CSR`, `SER_MRET`, `SER_FENCEI`: what the head executes |
 

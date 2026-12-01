@@ -36,7 +36,7 @@
 
 This Micro-Architecture Specification (MAS) describes how gyrfalcon is built: each block, its ports and parameters, the cycle-level behavior of every structure, and the reasoning behind the choices the PRD left to implementation.
 
-Like the HAS, it was written as the plan before stages 2-6 were coded (owner, 2026-11-29), and each stage rewrites its part as built. Every section is marked **Built (stage N)** (the RTL as committed; port and parameter tables are generated from it) or **Planned (stage N)** (design intent for review). Chapters 4.7 and 4.8 describe stages 2 and 3 as built; the planned chapters (4.9-4.11) say what each later stage changes in the built blocks, so the review can catch a plan that does not fit what is already built.
+Like the HAS, it was written as the plan before stages 2-6 were coded (owner, 2026-11-29), and each stage rewrites its part as built. Every section is marked **Built (stage N)** (the RTL as committed; port and parameter tables are generated from it) or **Planned (stage N)** (design intent for review). Chapters 4.7 to 4.11 describe stages 2 to 6 as built, each with the review decisions it was built to and what changed while building it (stage 6: the A ops first serialized, then dispatched normally, as the plan had them).
 
 **Companion Documents:**
 - GYRFALCON-RV32IMA Hardware Architecture Specification (HAS)

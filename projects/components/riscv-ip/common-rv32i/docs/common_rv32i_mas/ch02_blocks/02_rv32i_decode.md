@@ -27,7 +27,7 @@
 
 ## Purpose
 
-The RV32I decoder: one combinational truth table from `{opcode, funct3, funct7}` to the datapath control bundle every core consumes, plus the three halt causes decode can see (ecall, ebreak, illegal). Two parameters extend it in place rather than through a wrapper (peregrine PRD P11): `M_EXT` decodes the M extension and `ZICSR` turns the CSR class and `mret` into real operations. With both at 0 the extension outputs are constant 0 and every other output is the decoder kestrel, merlin and gatling were built on.
+The RV32I decoder: one combinational truth table from `{opcode, funct3, funct7}` to the datapath control bundle every core consumes, plus the three halt causes decode can see (ecall, ebreak, illegal). Three parameters extend it in place rather than through a wrapper (peregrine PRD P11): `M_EXT` decodes the M extension, `ZICSR` turns the CSR class and `mret` into real operations, and `A_EXT` (gyrfalcon-A, riscv-ip/gyrfalcon-rv32ima TASK-001 stage 6) decodes LR / SC and the nine word AMOs. With all three at 0 the extension outputs are constant 0 and every other output is the decoder kestrel, merlin and gatling were built on.
 
 ## Parameters
 
@@ -37,6 +37,7 @@ The RV32I decoder: one combinational truth table from `{opcode, funct3, funct7}`
 |----------------|----------|------------|--------------|--------------|------------------------------|
 | `M_EXT` | parameter | `bit` | `1'b0` | 0 or 1 | 1: decode the M extension onto m_op; 0: those encodings are illegal |
 | `ZICSR` | parameter | `bit` | `1'b0` | 0 or 1 | 1: CSR class as csr_op, mret as a trap return, WFI a no-op, priv rd/rs1 checked; 0: kestrel CSR stub |
+| `A_EXT` | parameter | `bit` | `1'b0` | 0 or 1 | 1: decode LR / SC and the nine word AMOs onto a_op (gyrfalcon-A); 0: the AMO opcode is illegal |
 
 : rv32i_decode parameters
 
@@ -65,6 +66,7 @@ The RV32I decoder: one combinational truth table from `{opcode, funct3, funct7}`
 | `m_op` | output | `1` | M_EXT: funct3 selects the op |
 | `csr_op` | output | `1` | ZICSR: funct3 selects the op |
 | `mret` | output | `1` | ZICSR=1: mret (a trap return); 0 when ZICSR=0 |
+| `a_op` | output | `1` | A_EXT: insn[31:27] selects the op |
 
 : rv32i_decode ports
 
@@ -82,6 +84,7 @@ The block is one `always_comb`: a default bundle (no operation: `alu_op = ADD`, 
 |-------|-----|----------------------------------|
 | R-type (10) | OP, funct3, funct7 = 0000000 (or 0100000 for SUB, SRA) | `alu_op`, `rd_wen` |
 | M extension (8) | OP, any funct3, funct7 = 0000001 | `M_EXT=1`: `m_op`, `rd_wen`. `M_EXT=0`: `halt_cause = HALT_ILL` |
+| A extension (11) | AMO (0101111), funct3 = 010; funct5 = `insn[31:27]` is LR (00010, rs2 = 0), SC (00011), or one of the nine AMOs (add, swap, xor, and, or, min, max, minu, maxu); any aq / rl | `A_EXT=1`: `a_op`, `rd_wen` (the core reads funct5). Otherwise, including `A_EXT=0`, an LR with rs2 != 0, any other funct5 (Zacas's 00101 among them) or width: `halt_cause = HALT_ILL` |
 | I-type ALU (9) | OP-IMM, funct3; SLLI / SRLI / SRAI also funct7 | `alu_op`, `alu_src_b_imm`, `rd_wen` |
 | Loads (5) | LOAD, funct3 in {000, 001, 010, 100, 101} | `alu_op = ADD`, `alu_src_b_imm`, `rd_wen`, `dmem_req`, `dmem_size` (00, 01, 10, 00, 01) |
 | Stores (3) | STORE, funct3 in {000, 001, 010} | `alu_op = ADD`, `imm_sel = S`, `alu_src_b_imm`, `dmem_req`, `dmem_we`, `dmem_size` |
@@ -131,19 +134,19 @@ Purely combinational: one `casez` over 17 key bits plus the 13-bit and 12-bit fi
 
 ## Consumers
 
-| Core | `M_EXT` | `ZICSR` | Outputs left open |
+| Core | `M_EXT` | `ZICSR` | Outputs left open (`A_EXT = 0` unless noted) |
 |------|---------|---------|-------------------|
-| kestrel | 0 | 0 | `imm_sel`, `dmem_size`, `m_op`, `csr_op`, `mret` |
-| merlin | 0 | 0 | `imm_sel`, `dmem_size`, `m_op`, `csr_op`, `mret` |
-| gatling | 0 | 0 | `imm_sel`, `dmem_size`, `m_op`, `csr_op`, `mret` |
-| peregrine | 1 | 1 | `imm_sel`, `dmem_size`, `csr_stub` |
-| gyrfalcon | core `M_EXT` (0 in stage 1) | 1 | `csr_stub`, `m_op` |
+| kestrel | 0 | 0 | `imm_sel`, `dmem_size`, `m_op`, `csr_op`, `mret`, `a_op` |
+| merlin | 0 | 0 | `imm_sel`, `dmem_size`, `m_op`, `csr_op`, `mret`, `a_op` |
+| gatling | 0 | 0 | `imm_sel`, `dmem_size`, `m_op`, `csr_op`, `mret`, `a_op` |
+| peregrine | 1 | 1 | `imm_sel`, `dmem_size`, `csr_stub`, `a_op` |
+| gyrfalcon | core `M_EXT` (1 from stage 2) | 1 | `imm_sel`, `dmem_size`, `csr_stub`; `A_EXT` = core (stage 6) |
 
 : rv32i_decode consumers
 
 ## Verification
 
-- `common-rv32i/dv/tests/test_rv32i_decode.py`, `cocotb_test_rv32i_decode`: the 48-encoding truth table at the default parameters, the reserved encodings illegal; `cocotb_test_rv32i_decode_ext`: the `M_EXT=1`, `ZICSR=1` build (M operations, CSR class, `mret`, `wfi`, the privileged rd/rs1 check). Testplan `dv/testplans/rv32i_decode_testplan.yaml`.
+- `common-rv32i/dv/tests/test_rv32i_decode.py`, `cocotb_test_rv32i_decode`: the 48-encoding truth table at the default parameters, the reserved encodings illegal; `cocotb_test_rv32i_decode_ext`: the `M_EXT=1`, `ZICSR=1` build (M operations, CSR class, `mret`, `wfi`, the privileged rd/rs1 check); `cocotb_test_rv32i_decode_a`: the `A_EXT=1` build, the AMO opcode swept over every funct5, funct3 and aq / rl (the default build checks every such word illegal). Testplan `dv/testplans/rv32i_decode_testplan.yaml`.
 - In context: every core's riscv-formal suite (`formal/kestrel`, `formal/merlin`, `formal/gatling`, `formal/peregrine/riscv-formal`) and the rv32ui / riscv-arch-test batteries (the verification chapter).
 - Decision tables in the contracts workbook: the SYSTEM privileged decode and the M-extension row.
 

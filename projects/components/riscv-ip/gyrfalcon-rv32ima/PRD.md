@@ -294,9 +294,15 @@ Generate-gated on `A_EXT` (spec):
   store buffer drains, as read-modify-writes through the memory pipe
   (G20). Executing them speculatively would put a reservation and a
   half-done RMW under rollback, which is the advanced version of this
-  lesson, not the honest first one.
-- **`aq`/`rl`.** With the A ops serialized at the head and the store
-  buffer drained, every `aq` and `rl` constraint holds by construction,
+  lesson, not the honest first one. **Built (stage 6, 2026-12-01):** a
+  head A unit beside the CSR unit performs them on the data port (the
+  LSU is untouched); the A op dispatches like any instruction (one in
+  flight), younger work runs behind it, and only a load dispatched behind
+  it waits until it commits. A serializing first build cost a third of an
+  A-heavy stream's cycles in held dispatch (MAS 4.11).
+- **`aq`/`rl`.** With the A ops executing alone at the head (older work
+  committed, the store buffer drained, no younger load issued), every
+  `aq` and `rl` constraint holds by construction,
   and on a single hart they are unobservable anyway: a hart always sees
   its own accesses in program order. The bits are decoded, carried and
   reported on RVFI; the book explains why they only bite with a second
@@ -367,7 +373,7 @@ Generate-gated on `A_EXT` (spec):
 | G17 | Serializing instructions | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** CSR ops, `mret`, `ecall`, `ebreak` and `fence.i` wait for an empty ROB, execute alone and restart the front end; `fence` only drains the store buffer; `wfi` stays peregrine's no-op | dispatch, CPI on CSR-heavy code |
 | G18 | Random stream source | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** a house generator in `dv/` (constrained-random RV32IM/IMA streams that always terminate, seeds logged), with riscv-dv as the alternative if the house generator's coverage stalls | DV effort |
 | G19 | RVFI extras | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** `NRET = COMMIT_W`; add per-slot ROB index, issue order and dispatch-to-commit latency for the TB and core_drills mode 4 | RVFI, drill |
-| G20 | A-extension execution | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** LR/SC/AMO non-speculative at the ROB head after the store buffer drains; reservation granularity one aligned word | LSU, gyrfalcon-A formal |
+| G20 | A-extension execution | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** LR/SC/AMO non-speculative at the ROB head after the store buffer drains; reservation granularity one aligned word. Built at stage 6 (2026-12-01): the head A unit on the data port, the A op dispatching normally (one in flight) with younger loads held behind it; the reservation cleared by any SC, trap or mret | LSU, gyrfalcon-A formal |
 | G21 | `aq`/`rl` | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** satisfied by construction under G20; decoded, carried, reported on RVFI; the book explains why one hart cannot observe them. The spec's "acquire at execute, release at commit" becomes real only with speculative A ops or a second observer | book, onyx N2 |
 | G22 | FPGA target | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** report, don't chase (spec non-goal); measure OOC on the Nexys A7 (xc7a100t-1) with the 0.2 ns uncertainty budget, against the 75 MHz floor the owner set for peregrine (P14, "the slowest clock I want is 75mhz"). Wakeup/select and the rename bypass are the expected critical paths. Measured at stage 4: 38 to 40 MHz (25.05 and 26.07 ns in two runs of the default), the worst path commit decode into wakeup and select (HAS Chapter 5) | timing, book |
 
@@ -453,3 +459,13 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   the cacheless ones; the mutation run found an interrupt landing on a
   completed uncached load (fixed). G22: `gyrfalcon_top` routes at 31 MHz
   (the stage-A hold feeds the LS select).
+- 2026-12-01: TASK-001 stage 6, gyrfalcon-A (§7 1.6, G20, G21): `rv32i_decode`
+  `A_EXT` (proven unchanged at 0), `misa.A`, and a head A unit beside the
+  CSR unit that performs LR / SC / the AMOs on the data port at the ROB
+  head. Built first serializing, then (measured: a third of an A-heavy
+  stream's cycles in held dispatch) dispatching normally with younger
+  loads held behind the A op: 10.5% fewer cycles on the same streams.
+  rv32ua 10/10, arch-test A 9/9, the A directed suite, A ops in the random
+  streams, a TB reservation model in place of spike's (which survives
+  traps); FULL 369/369; 25 planted bugs caught; the baseline unchanged to
+  the cycle. TASK-001 is complete; §7 items 2-6 follow.
