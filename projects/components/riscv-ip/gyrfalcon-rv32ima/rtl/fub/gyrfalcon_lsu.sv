@@ -45,15 +45,37 @@
 //     wait until the buffer drains an entry); none overlaps -> the data
 //     port.  A store writes its entry and completes in A.  A misaligned
 //     access completes in A with its exception and touches nothing.
-//   - Stage B: the load's word (forwarded, or the port's registered read),
+//   - Stage B: the load's word (forwarded, or the port's response),
 //     aligned and extended, onto CDB1.  While a load is in A the LSU
 //     reserves CDB1 for the next cycle (cdb1_claim); the core holds ALU1's
-//     select for it (LSU first, G11).
-//   - The data port: a load in A uses it; otherwise the committed head
-//     entry drains.  Port blocked by a load is decided off the A register
-//     (not the load's outcome), so the drain decision is early.
-//   - Stage 1: the data port has the cacheless build's contract (request
-//     this cycle, registered read data next cycle, mem_wait holds all).
+//     select for it (LSU first, G11).  A load whose response is late (a D$
+//     miss) waits in B and claims CDB1 again the cycle its data arrives or
+//     after; it writes back in a cycle it holds a claim.  An error
+//     response completes the load with EXC_LFAULT and no register write.
+//   - The data port (stage 5, per-port stalls): one access in flight
+//     (r_out, until its response) and a one-entry skid (r_req_v) holding
+//     a request the port did not accept, which it keeps presenting, so a
+//     request is never withdrawn.  A load in A issues when B is free next
+//     cycle and the port can take a request; otherwise A holds it (a_hold,
+//     the LS station does not select) while the ALUs, the other stations
+//     and commit continue.  Without a load in A the committed head entry
+//     drains; it leaves the buffer when it issues (one in flight orders it
+//     ahead of any later load).  Port blocked by a load is decided off the
+//     A register (not the load's outcome), so the drain decision is early.
+//     A drain's response is not read: a store bus error is the wrapper's
+//     (imprecise, platform interrupt 16).
+//   - The cacheless build ties dreq_ready high and answers every accepted
+//     request the next cycle (the registered-read contract); then nothing
+//     holds and the timing is stage 4's exactly.
+//   - Uncached window (CACHE_EN, G15): a load whose address is in it
+//     ((addr & UC_MASK) == UC_BASE, and not the CLINT, whose reads have no
+//     side effects) issues only as the ROB head with every committed store
+//     drained; before that it replays and waits (r_ucw) until it is the
+//     head.  It never forwards.  uc_busy marks an uncached load in A or B,
+//     or one that wrote back last cycle (r_uc_wb: done at the head, it
+//     commits this cycle), which the core does not interrupt: the read
+//     cannot be undone, and an interrupt taken on the done load would
+//     re-execute it (found by irq_uc.s, 2026-12-01).
 
 `timescale 1ns / 1ps
 
@@ -64,6 +86,9 @@ module gyrfalcon_lsu #(
     parameter int RS_ENTRIES = 6,
     parameter int PW         = 6,
     parameter int RW         = 5,
+    parameter bit          CACHE_EN = 1'b0,
+    parameter logic [31:0] UC_BASE  = 32'h1000_0000,
+    parameter logic [31:0] UC_MASK  = 32'hF000_0000,
     localparam int SW = $clog2(SB_ENTRIES),
     localparam int EW = (RS_ENTRIES > 1) ? $clog2(RS_ENTRIES) : 1
 ) (
@@ -106,6 +131,9 @@ module gyrfalcon_lsu #(
     input  logic                  a_in_has_rd,
     input  logic [RW-1:0]         a_in_rob,
     output logic                  cdb1_claim,     // B drives CDB1 next cycle
+    output logic                  a_hold,         // A keeps its load: no LS select
+    output logic                  uc_busy,        // an uncached load in A or B
+    output logic                  port_idle,      // nothing in flight or pending
     // Completion in A (stores; faulting loads)
     output logic                  ca_valid,
     output logic [RW-1:0]         ca_rob,
@@ -116,18 +144,22 @@ module gyrfalcon_lsu #(
     // Load writeback in B (CDB1 and ROB completion port 1)
     output logic                  cb_valid,
     output logic                  cb_wen,
+    output logic [3:0]            cb_exc,
     output logic [PW-1:0]         cb_pd,
     output logic [31:0]           cb_data,
     output logic [RW-1:0]         cb_rob,
     output logic [31:0]           cb_addr,
     output logic [31:0]           cb_word,
     output logic [31:0]           cb_rs1,
-    // Data port
-    output logic                  dmem_req,
-    output logic [31:0]           dmem_addr,
-    output logic [3:0]            dmem_wstrb,
-    output logic [31:0]           dmem_wdata,
-    input  logic [31:0]           dmem_rdata
+    // Data port: valid / ready request, one response per accepted request
+    output logic                  dreq_valid,
+    input  logic                  dreq_ready,
+    output logic [31:0]           dreq_addr,
+    output logic [3:0]            dreq_wstrb,
+    output logic [31:0]           dreq_wdata,
+    input  logic                  drsp_valid,
+    input  logic [31:0]           drsp_rdata,
+    input  logic                  drsp_err
 );
 
     import gyrfalcon_pkg::*;
@@ -160,6 +192,11 @@ module gyrfalcon_lsu #(
     // cleared when the buffer drains an entry (the overlap may be gone) or
     // when the entry leaves the station.
     logic [RS_ENTRIES-1:0] r_wait;
+    // Uncached wait bits (CACHE_EN): the entry is an uncached load that
+    // replayed before it was the head; it is eligible again as the head.
+    logic [RS_ENTRIES-1:0]         r_ucw;
+    logic [RS_ENTRIES-1:0][RW-1:0] r_ucw_rob;
+    logic                          w_a_hold;
 
     // ---- Eligibility: every older store has its address ------------------
     // w_addr_wait: the loads held by that rule this cycle (observation: the
@@ -174,7 +211,9 @@ module gyrfalcon_lsu #(
                 ds = {1'b0, SW'(s) - r_sq_head[SW-1:0]};
                 if ((ds < sq_dist(ls_ent_sq[e], r_sq_head)) && !r_sq_addr_v[s]) ok = 1'b0;
             end
-            ls_elig[e] = ls_ent_valid[e] && (ls_ent_store[e] || (ok && !r_wait[e]));
+            ls_elig[e] = ls_ent_valid[e] && !w_a_hold &&
+                         (ls_ent_store[e] || (ok && !r_wait[e] &&
+                          (!r_ucw[e] || ((r_ucw_rob[e] == rob_head) && sq_drained))));
             w_addr_wait[e] = ls_ent_valid[e] && !ls_ent_store[e] && !ok;
         end
     end
@@ -235,15 +274,60 @@ module gyrfalcon_lsu #(
         end
     end
 
-    logic w_a_load, w_ld_fault, w_ld_mem, w_ld_fwd, w_ld_replay;
+    // Uncached (CACHE_EN only): the window, less the CLINT (0x0200_xxxx,
+    // peregrine P7: its decode wins over the window).
+    logic w_uc, w_uc_ok;
+    assign w_uc    = CACHE_EN && ((w_addr & UC_MASK) == UC_BASE) && (w_addr[31:16] != 16'h0200);
+    assign w_uc_ok = (r_a_rob == rob_head) && sq_drained;
+
+    logic w_a_load, w_ld_fault, w_ld_mem, w_ld_fwd, w_ld_replay, w_uc_wait;
     assign w_a_load    = r_a_valid & ~r_a_store;
     assign w_ld_fault  = w_a_load & w_mis;
-    assign w_ld_fwd    = w_a_load & ~w_mis & w_hit &
+    assign w_uc_wait   = w_a_load & ~w_mis & w_uc & ~w_uc_ok;
+    assign w_ld_fwd    = w_a_load & ~w_mis & ~w_uc_wait & w_hit &
                          ((r_sq_strb[w_hit_slot] & w_strb) == w_strb);
-    assign w_ld_replay = w_a_load & ~w_mis & w_hit & ~w_ld_fwd;
-    assign w_ld_mem    = w_a_load & ~w_mis & ~w_hit;
+    assign w_ld_replay = w_a_load & ~w_mis & ~w_uc_wait & w_hit & ~w_ld_fwd;
+    assign w_ld_mem    = w_a_load & ~w_mis & ~w_uc_wait & ~w_hit;
 
-    assign cdb1_claim = w_a_load;
+    // ---- Data port state ------------------------------------------------------
+    logic          r_out;          // an accepted access awaits its response
+    logic          r_req_v;        // a presented request not yet accepted
+    logic [31:0]   r_req_addr;
+    logic [3:0]    r_req_strb;
+    logic [31:0]   r_req_data;
+    logic          w_can_issue;    // the port can take a new request now
+    assign w_can_issue = ~r_req_v & (~r_out | drsp_valid);
+
+    // ---- Stage B state (declared here: A's move depends on B) ----------------
+    logic          r_b_valid;
+    logic          r_b_mine;       // B's data comes from the port's response
+    logic          r_b_have;       // B's data is in r_b_data (forwarded or captured)
+    logic          r_b_claim;      // CDB1 is B's this cycle
+    logic          r_b_err;        // the captured response was an error
+    logic          r_b_uc;         // B's load is uncached
+    logic          r_uc_wb;        // an uncached load wrote back last cycle
+    logic [31:0]   r_b_data;
+    logic          w_b_rdy, w_b_wb, w_b_free;
+    assign w_b_rdy  = r_b_have | (r_b_mine & drsp_valid);
+    assign w_b_wb   = r_b_valid & r_b_claim & w_b_rdy;
+    assign w_b_free = ~r_b_valid | w_b_wb;
+
+    // A's load moves to B: forwarded, or issued to the port.
+    logic w_issue_ld, w_a_mv, w_claim_a, w_claim_b;
+    assign w_issue_ld = w_ld_mem & w_b_free & w_can_issue;
+    assign w_a_mv     = w_b_free & (w_ld_fwd | w_issue_ld);
+    assign w_a_hold   = (w_ld_fwd | w_ld_mem) & ~w_a_mv;
+    assign a_hold     = w_a_hold;
+
+    // CDB1 for next cycle: A's load (any load in A that is not held, as
+    // stage 4 claimed: the claim is decided off the A register), or B's
+    // load whose data is in or arriving and which is not writing now.
+    assign w_claim_a  = w_a_load & ~w_a_hold;
+    assign w_claim_b  = r_b_valid & ~w_b_wb & w_b_rdy;
+    assign cdb1_claim = w_claim_a | w_claim_b;
+
+    assign uc_busy   = (w_a_load & ~w_mis & w_uc & w_uc_ok) | (r_b_valid & r_b_uc) | r_uc_wb;
+    assign port_idle = ~r_out & ~r_req_v;
 
     // A's completion (stores, faulting loads) and its station verdict.
     assign ca_valid = r_a_valid & (r_a_store | w_mis) & ~flush;
@@ -253,24 +337,23 @@ module gyrfalcon_lsu #(
     assign ca_rs1   = r_a_base;
     assign ca_rs2   = r_a_store ? r_a_rs2 : 32'd0;
 
-    assign rs_dealloc_valid = r_a_valid & ~w_ld_replay;
+    assign rs_dealloc_valid = r_a_valid & ~w_ld_replay & ~w_uc_wait & ~w_a_hold;
     assign rs_dealloc_idx   = r_a_rsidx;
-    assign rs_replay_valid  = w_ld_replay;
+    assign rs_replay_valid  = w_ld_replay | w_uc_wait;
     assign rs_replay_idx    = r_a_rsidx;
 
     // ---- Stage B ------------------------------------------------------------
-    logic          r_b_valid;
     logic          r_b_has_rd;
     logic [PW-1:0] r_b_pd;
     logic [RW-1:0] r_b_rob;
     logic [2:0]    r_b_f3;
     logic [31:0]   r_b_addr;
-    logic          r_b_fwd;
-    logic [31:0]   r_b_fwd_word;
     logic [31:0]   r_b_base;
 
     logic [31:0] w_b_word, w_b_shift;
-    assign w_b_word  = r_b_fwd ? r_b_fwd_word : dmem_rdata;
+    logic        w_b_err;
+    assign w_b_word  = r_b_have ? r_b_data : drsp_rdata;
+    assign w_b_err   = r_b_have ? r_b_err  : drsp_err;
     assign w_b_shift = w_b_word >> {r_b_addr[1:0], 3'b000};
 
     always_comb begin
@@ -282,8 +365,9 @@ module gyrfalcon_lsu #(
             default: cb_data = w_b_word;                                 // LW
         endcase
     end
-    assign cb_valid = r_b_valid & ~flush;
-    assign cb_wen   = r_b_valid & r_b_has_rd;
+    assign cb_valid = w_b_wb & ~flush;
+    assign cb_wen   = w_b_wb & r_b_has_rd & ~w_b_err;
+    assign cb_exc   = w_b_err ? EXC_LFAULT : EXC_NONE;
     assign cb_pd    = r_b_pd;
     assign cb_rob   = r_b_rob;
     assign cb_addr  = r_b_addr;
@@ -291,24 +375,27 @@ module gyrfalcon_lsu #(
     assign cb_rs1   = r_b_base;
 
     // ---- Data port ------------------------------------------------------
+    // A drain issues when A holds no load and the port can take it.
     logic w_drain;
-    assign w_drain = ~w_a_load & (r_sq_head != r_sq_cmt);
+    assign w_drain = ~w_a_load & (r_sq_head != r_sq_cmt) & w_can_issue;
 
+    logic [31:0] w_new_addr, w_new_data;
+    logic [3:0]  w_new_strb;
     always_comb begin
-        dmem_req   = 1'b0;
-        dmem_addr  = '0;
-        dmem_wstrb = 4'b0000;
-        dmem_wdata = '0;
-        if (w_ld_mem) begin
-            dmem_req  = adv;
-            dmem_addr = {w_addr[31:2], 2'b00};
-        end else if (w_drain) begin
-            dmem_req   = adv;
-            dmem_addr  = {r_sq_addr[r_sq_head[SW-1:0]], 2'b00};
-            dmem_wstrb = r_sq_strb[r_sq_head[SW-1:0]];
-            dmem_wdata = r_sq_data[r_sq_head[SW-1:0]];
+        if (w_issue_ld) begin
+            w_new_addr = {w_addr[31:2], 2'b00};
+            w_new_strb = 4'b0000;
+            w_new_data = '0;
+        end else begin
+            w_new_addr = {r_sq_addr[r_sq_head[SW-1:0]], 2'b00};
+            w_new_strb = r_sq_strb[r_sq_head[SW-1:0]];
+            w_new_data = r_sq_data[r_sq_head[SW-1:0]];
         end
     end
+    assign dreq_valid = r_req_v | w_issue_ld | w_drain;
+    assign dreq_addr  = r_req_v ? r_req_addr : w_new_addr;
+    assign dreq_wstrb = r_req_v ? r_req_strb : w_new_strb;
+    assign dreq_wdata = r_req_v ? r_req_data : w_new_data;
 
     // ---- State -------------------------------------------------------------
     `ALWAYS_FF_RST(clk, rst_n,
@@ -320,7 +407,21 @@ module gyrfalcon_lsu #(
             r_wait      <= '0;
             r_a_valid   <= 1'b0;
             r_b_valid   <= 1'b0;
+            r_b_mine    <= 1'b0;
+            r_b_have    <= 1'b0;
+            r_b_claim   <= 1'b0;
+            r_b_err     <= 1'b0;
+            r_b_uc      <= 1'b0;
+            r_uc_wb     <= 1'b0;
+            r_ucw       <= '0;
+            r_out       <= 1'b0;
+            r_req_v     <= 1'b0;
         end else if (adv) begin
+            // the port: one access in flight, a skid for an unaccepted request
+            if (dreq_valid && dreq_ready) r_out <= 1'b1;
+            else if (drsp_valid)          r_out <= 1'b0;
+            if (!r_req_v && dreq_valid && !dreq_ready) r_req_v <= 1'b1;
+            else if (r_req_v && dreq_ready)            r_req_v <= 1'b0;
             // drain
             if (w_drain) r_sq_head <= r_sq_head + 1'b1;
             r_sq_cmt <= r_sq_cmt + (SW+1)'(sq_commit);
@@ -328,23 +429,56 @@ module gyrfalcon_lsu #(
             if (flush || w_drain || kill_valid) r_wait <= '0;
             else if (w_ld_replay) r_wait[r_a_rsidx] <= 1'b1;
             else if (rs_dealloc_valid) r_wait[r_a_rsidx] <= 1'b0;
+            if (flush || kill_valid) r_ucw <= '0;
+            else if (w_uc_wait) r_ucw[r_a_rsidx] <= 1'b1;
+            else if (rs_dealloc_valid) r_ucw[r_a_rsidx] <= 1'b0;
+            // B: the response to B's issued load is captured if B is not
+            // writing it back now; the claim for next cycle is cdb1_claim.
+            r_b_claim <= cdb1_claim;
+            r_uc_wb   <= w_b_wb & r_b_uc & ~flush;
+            if (!w_b_wb && r_b_mine && drsp_valid) begin
+                r_b_mine <= 1'b0;
+                r_b_have <= 1'b1;
+                r_b_err  <= drsp_err;
+            end
+            if (w_b_wb) begin
+                r_b_valid <= 1'b0;
+                r_b_mine  <= 1'b0;
+                r_b_have  <= 1'b0;
+            end
+            if (w_a_mv) begin
+                r_b_valid <= 1'b1;
+                r_b_mine  <= w_issue_ld;
+                r_b_have  <= w_ld_fwd;
+                r_b_err   <= 1'b0;
+                r_b_uc    <= w_uc;
+            end
             if (flush) begin
                 r_sq_tail <= r_sq_cmt + (SW+1)'(sq_commit);
                 r_a_valid <= 1'b0;
                 r_b_valid <= 1'b0;
+                r_b_mine  <= 1'b0;
             end else if (kill_valid) begin
                 r_sq_tail <= kill_sq_tail;
                 if (r_a_valid && r_a_store && !younger(r_a_rob)) r_sq_addr_v[r_a_sq[SW-1:0]] <= 1'b1;
-                r_a_valid <= a_in_valid && !younger(a_in_rob);
-                r_b_valid <= (w_ld_mem | w_ld_fwd) && !younger(r_a_rob);
+                if (w_a_hold)
+                    r_a_valid <= !younger(r_a_rob);
+                else
+                    r_a_valid <= a_in_valid && !younger(a_in_rob);
+                if (w_a_mv) begin
+                    r_b_valid <= !younger(r_a_rob);
+                    r_b_mine  <= w_issue_ld && !younger(r_a_rob);
+                end else if (r_b_valid && !w_b_wb && younger(r_b_rob)) begin
+                    r_b_valid <= 1'b0;
+                    r_b_mine  <= 1'b0;
+                end
             end else begin
                 if (sq_alloc) begin
                     r_sq_tail <= r_sq_tail + 1'b1;
                     r_sq_addr_v[r_sq_tail[SW-1:0]] <= 1'b0;
                 end
                 if (r_a_valid && r_a_store) r_sq_addr_v[r_a_sq[SW-1:0]] <= 1'b1;
-                r_a_valid <= a_in_valid;
-                r_b_valid <= w_ld_mem | w_ld_fwd;
+                if (!w_a_hold) r_a_valid <= a_in_valid;
             end
         end
     )
@@ -356,7 +490,13 @@ module gyrfalcon_lsu #(
                 r_sq_data[r_a_sq[SW-1:0]] <= r_a_rs2 << {w_off, 3'b000};
                 r_sq_strb[r_a_sq[SW-1:0]] <= w_mis ? 4'b0000 : w_strb;
             end
-            if (a_in_valid) begin
+            if (!r_req_v && dreq_valid && !dreq_ready) begin
+                r_req_addr <= dreq_addr;
+                r_req_strb <= dreq_wstrb;
+                r_req_data <= dreq_wdata;
+            end
+            if (w_uc_wait) r_ucw_rob[r_a_rsidx] <= r_a_rob;
+            if (a_in_valid && !w_a_hold) begin
                 r_a_rsidx  <= a_in_rsidx;
                 r_a_base   <= a_in_base;
                 r_a_rs2    <= a_in_rs2;
@@ -368,16 +508,18 @@ module gyrfalcon_lsu #(
                 r_a_has_rd <= a_in_has_rd;
                 r_a_rob    <= a_in_rob;
             end
-            if (w_ld_mem || w_ld_fwd) begin
+            if (w_a_mv) begin
                 r_b_has_rd   <= r_a_has_rd;
                 r_b_pd       <= r_a_pd;
                 r_b_rob      <= r_a_rob;
                 r_b_f3       <= r_a_f3;
                 r_b_addr     <= w_addr;
-                r_b_fwd      <= w_ld_fwd;
-                r_b_fwd_word <= r_sq_data[w_hit_slot];
                 r_b_base     <= r_a_base;
             end
+            if (w_a_mv && w_ld_fwd)
+                r_b_data <= r_sq_data[w_hit_slot];
+            else if (!w_b_wb && r_b_mine && drsp_valid)
+                r_b_data <= drsp_rdata;
         end
     end
 

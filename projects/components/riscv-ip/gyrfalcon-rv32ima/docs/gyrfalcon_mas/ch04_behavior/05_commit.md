@@ -29,9 +29,9 @@
 
 | Term | Definition |
 |------|------------|
-| `c_irq` | head valid and `rv32_csr`'s registered interrupt decision pending |
+| `c_irq` | head valid and `rv32_csr`'s registered interrupt decision pending; not while an uncached load is in the LSU (`lsu_uc_busy`) or `fence.i`'s cache sequence is up (`w_fi_req`, cached build, stage 5) |
 | `c_exc` | head valid, no interrupt, and (head done with an exception, or `hc_ill`: the head is a CSR op on a missing CSR or writing a read-only one) |
-| `c_ser_go` | head valid, no interrupt or exception, head serializing, and for `fence.i` the committed stores drained |
+| `c_ser_go` | head valid, no interrupt or exception, head serializing, and for `fence.i` the committed stores drained and, cached, `fencei_done` (the D\$ clean and I\$ invalidate, stage 5) |
 | `c_fence_go` | head done, a `fence`, no interrupt or exception, committed stores drained |
 | `c_normal` | head done, not a fence, not serializing, no interrupt or exception |
 | `c_trap` | `c_irq` or `c_exc` |

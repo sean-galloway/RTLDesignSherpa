@@ -11,7 +11,9 @@
 #          book compares (CELLS): the dual-issue core with the predictor
 #          under CKPT_RESTORE (the default, same-cycle restore), the
 #          registered-restore variant and FLUSH_RESTART, the scalar build, and the stage-3 machine (no
-#          predictor, FLUSH_RESTART) as the baseline.
+#          predictor, FLUSH_RESTART) as the baseline; and (stage 5) the
+#          default and FLUSH_RESTART on the cached build (gyrfalcon_top),
+#          whose digests must match the cacheless cells'.
 #
 # Documentation: projects/components/riscv-ip/gyrfalcon-rv32ima/PRD.md
 # Subsystem: riscv-ip/gyrfalcon-rv32ima
@@ -60,7 +62,8 @@ _DV_DIR = str(Path(__file__).resolve().parents[1])
 if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
-from tbclasses.gyrfalcon.gyrfalcon_tb import GyrfalconTB, load_peregrine, peregrine_package  # noqa: E402
+from tbclasses.gyrfalcon.builds import BUILDS                              # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import core_held, core_of, load_peregrine, peregrine_package, tb_class  # noqa: E402
 from tbclasses.gyrfalcon.stream_gen import generate                      # noqa: E402
 
 peregrine_package()
@@ -99,7 +102,12 @@ CELLS = {
     "w2_flush": (2, 0, 0, 1),   # FLUSH_RESTART with the predictor
     "w1": (1, 1, 0, 1),         # scalar A/B
     "w2_s3": (2, 0, 0, 0),      # the stage-3 machine: no predictor, flush
+    "w2_sys": (2, 1, 0, 1),     # stage 5: the default on the cached build
+    "w2_flush_sys": (2, 0, 0, 1),   # FLUSH_RESTART on the cached build
 }
+# The DV top per cell (tbclasses.gyrfalcon.builds); every other cell is the
+# cacheless core.
+CELL_BUILD = {"w2_sys": "sys", "w2_flush_sys": "sys"}
 ARCH_FIELDS = ("pc", "insn", "pc_wdata", "trap", "trap_cause", "rd_addr", "rd_wdata",
                "mem_addr", "mem_rmask", "mem_wmask")
 
@@ -160,12 +168,12 @@ class PairEvents:
             int(c.u_lsu.kill_sq_tail.value)
 
     async def run(self) -> None:
-        c = self.dut.u_gyrfalcon_core
+        c = core_of(self.dut)
         rn = c.u_rename
         while True:
             await FallingEdge(self.dut.clk)
             await ReadOnly()
-            if not self.enabled or int(self.dut.mem_wait.value) or not int(self.dut.rst_n.value):
+            if not self.enabled or core_held(self.dut) or not int(self.dut.rst_n.value):
                 continue
             fire = int(c.w_fire.value)
             both = fire == 3
@@ -195,7 +203,7 @@ async def cocotb_test_gyrfalcon_stream(dut):
     seeds, blocks = PLAN[level]
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"stream_{cell}_{level}"
 
-    tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
+    tb = tb_class(dut)(dut, reset_addr=LINK_BASE)
     await tb.ensure_clock()
     ev = PairEvents(dut)
     cocotb.start_soon(ev.run())
@@ -275,6 +283,7 @@ async def cocotb_test_gyrfalcon_stream(dut):
 def test_gyrfalcon_stream(request, test_level, description, cell):
     """Pytest wrapper: one Verilator build per (level, cell)."""
     width, mode, restore_reg, bp_en = CELLS[cell]
+    toplevel, filelist = BUILDS[CELL_BUILD.get(cell, "core")]
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     testcase = "cocotb_test_gyrfalcon_stream"
     name = f"{testcase}_{cell}_{test_level}"
@@ -284,18 +293,18 @@ def test_gyrfalcon_stream(request, test_level, description, cell):
     os.makedirs(log_dir, exist_ok=True)
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists/gyrfalcon_tb.f",
+        filelist_path=filelist,
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="gyrfalcon_tb_top",
+        toplevel=toplevel,
         module=module,
         testcase=testcase,
         sim_build=sim_build,
         extra_env={
-            "DUT": "gyrfalcon_tb_top",
+            "DUT": toplevel,
             "LOG_PATH": log_path,
             "CELL": cell,
             "COCOTB_LOG_LEVEL": "INFO",

@@ -23,6 +23,11 @@
 #      exactly when the ROB is full.  Then everything drains and the 31
 #      results are checked.  (The TB counts the cycles with the ROB full
 #      and the free list empty; this test is what must make them nonzero.)
+#      It runs twice (mscratch counts): on the cached build (stage 5) the
+#      first pass fetches through a cold I$, a line refill every 16
+#      instructions, so the filler loads arrive too slowly to keep the port
+#      busy and the store drains before the ROB fills; the second pass runs
+#      from warm caches, as the cacheless build always does.
 
         .section .text
         .globl _start
@@ -96,8 +101,11 @@ _start:
         li      a0, 900
         bne     t0, a0, fail
 
-# Test 5: free-list exhaustion
+# Test 5: free-list exhaustion (twice)
         li      gp, 5
+        li      t0, 2
+        csrw    mscratch, t0
+t5_pass:
         la      s0, data
         addi    s6, s0, 64       # a different line for the filler loads
         li      t0, 0x5a
@@ -155,6 +163,10 @@ _start:
         bne     ra, t2, fail
         li      t2, 0x1000 + 24
         bne     tp, t2, fail
+        csrr    t2, mscratch
+        addi    t2, t2, -1
+        csrw    mscratch, t2
+        bnez    t2, t5_pass
 
 pass:
         li      t0, 1

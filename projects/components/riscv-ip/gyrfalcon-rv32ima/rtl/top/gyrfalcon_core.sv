@@ -161,21 +161,42 @@ module gyrfalcon_core #(
     parameter bit          BP_EN          = 1'b1,
     parameter int          BTB_ENTRIES    = 32,
     parameter int          BHT_ENTRIES    = 256,
-    parameter bit          CACHE_EN       = 1'b0
+    parameter bit          CACHE_EN       = 1'b0,
+    parameter logic [31:0] UC_BASE        = 32'h1000_0000,
+    parameter logic [31:0] UC_MASK        = 32'hF000_0000
 ) (
     input  logic        clk,
     input  logic        rst_n,
     input  logic        mem_wait,
     output logic [31:0] imem_addr,
+    output logic [31:0] imem_addr_next, // r_pc after this edge (the I$ read address)
     input  logic [63:0] imem_rdata,     // the 8-byte-aligned pair holding imem_addr
+    input  logic        imem_stall,     // CACHE_EN: the pair is not there yet
+    input  logic        imem_fault,     // CACHE_EN: the pair's refill failed
+    // Data port.  dmem_req is a request presented (gated by mem_wait); in the
+    // cacheless build (CACHE_EN = 0) it is taken at once and answered with
+    // dmem_rdata the next cycle, and dmem_ready / dmem_rvalid / dmem_rerr are
+    // not read.  CACHE_EN = 1: valid / ready, one response per request.
     output logic        dmem_req,
+    input  logic        dmem_ready,
     output logic [31:0] dmem_addr,
     input  logic [31:0] dmem_rdata,
+    input  logic        dmem_rvalid,
+    input  logic        dmem_rerr,
     output logic [3:0]  dmem_wstrb,
     output logic [31:0] dmem_wdata,
+    // fence.i at the head (CACHE_EN): fencei_req while the wrapper cleans the
+    // D$ and invalidates the I$; fencei_done when both are done.
+    output logic        fencei_req,
+    input  logic        fencei_done,
     input  logic        irq_software,
     input  logic        irq_timer,
     input  logic        irq_external,
+    // Bus-error report (CACHE_EN, peregrine TASK-005): platform interrupt 16,
+    // mbuserr's value, and its clear.
+    input  logic        irq_buserr,
+    input  logic [31:0] buserr_info,
+    output logic        buserr_clear,
     // RVFI, NRET = COMMIT_W retirements a cycle; slot 0 is the older.
     output logic [COMMIT_W-1:0]        rvfi_valid,
     output logic [COMMIT_W-1:0][63:0]  rvfi_order,
@@ -243,8 +264,6 @@ module gyrfalcon_core #(
             $error("gyrfalcon_core: RECOVERY_MODE is FLUSH_RESTART (0) or CKPT_RESTORE (1)");
         if (NUM_CKPT < 2 || (NUM_CKPT & (NUM_CKPT - 1)) != 0)
             $error("gyrfalcon_core: NUM_CKPT must be a power of two >= 2");
-        if (CACHE_EN)
-            $error("gyrfalcon_core: CACHE_EN arrives in stage 5");
     end
 
     // Boundary reset synchronization.
@@ -282,6 +301,7 @@ module gyrfalcon_core #(
     logic [1:0][31:0] r_fb_pc;
     logic [1:0][31:0] r_fb_insn;
     logic [1:0]       r_fb_pt;      // the predictor's guess: taken
+    logic [1:0]       r_fb_flt;     // the fetch faulted (EXC_IFAULT at dispatch)
     logic [1:0][31:0] r_fb_npc;     // the next PC fetch followed
 
     logic [1:0]  w_fire;            // slot dispatches this cycle
@@ -321,7 +341,12 @@ module gyrfalcon_core #(
     // The fetched words: word 0 at r_pc, word 1 behind it (offset 0 only).
     logic        w_fp0_t, w_fp1_t, w_last_t;
     logic [31:0] w_fp0_npc, w_fp1_npc, w_last_tgt, w_pc_seq;
-    assign w_fp0_t   = r_pc[2] ? bp_taken[1] : bp_taken[0];
+    // The I$ (CACHE_EN): a stall delivers nothing; a faulted fetch
+    // delivers one word, not followed by a prediction.
+    logic w_f_stall, w_f_flt;
+    assign w_f_stall = CACHE_EN && imem_stall;
+    assign w_f_flt   = CACHE_EN && imem_fault;
+    assign w_fp0_t   = !w_f_flt && (r_pc[2] ? bp_taken[1] : bp_taken[0]);
     assign w_fp1_t   = bp_taken[1];
     assign w_fp0_npc = w_fp0_t ? (r_pc[2] ? bp_target[1] : bp_target[0]) : r_pc + 32'd4;
     assign w_fp1_npc = w_fp1_t ? bp_target[1] : r_pc + 32'd8;
@@ -334,10 +359,10 @@ module gyrfalcon_core #(
     assign w_fb_rem   = w_fb_cnt - (2'(w_fire[0]) + 2'(w_fire[1]));
     assign w_rem_pc   = w_fire[0] ? r_fb_pc[1]   : r_fb_pc[0];
     assign w_rem_insn = w_fire[0] ? r_fb_insn[1] : r_fb_insn[0];
-    assign w_f_avail  = (r_pc[2] || w_fp0_t) ? 2'd1 : 2'd2;
+    assign w_f_avail  = w_f_stall ? 2'd0 : (r_pc[2] || w_fp0_t || w_f_flt) ? 2'd1 : 2'd2;
     assign w_fb_take  = (w_fb_rem == 2'd2) ? 2'd0 :
-                        (w_fb_rem == 2'd1) ? 2'd1 : w_f_avail;
-    assign w_f_insn0  = r_pc[2] ? imem_rdata[63:32] : imem_rdata[31:0];
+                        (w_fb_rem == 2'd1) ? ((w_f_avail != 2'd0) ? 2'd1 : 2'd0) : w_f_avail;
+    assign w_f_insn0  = w_f_flt ? 32'd0 : r_pc[2] ? imem_rdata[63:32] : imem_rdata[31:0];
     assign w_f_insn1  = imem_rdata[63:32];
     // The last word taken decides the next fetch PC: its predicted target
     // when it is predicted taken, else the next sequential word.
@@ -346,22 +371,22 @@ module gyrfalcon_core #(
     assign w_pc_seq   = (w_fb_take != 2'd0 && w_last_t) ? w_last_tgt
                                                          : r_pc + {w_fb_take, 2'b00};
 
+    // The next fetch PC; also the I$'s read address (imem_addr_next).
+    logic [31:0] w_pc_d;
+    assign w_pc_d = w_flush        ? w_redirect_pc :
+                    w_rs_v         ? w_rs_tgt      :
+                    w_dec_redirect ? w_dec_target  : w_pc_seq;
+    assign imem_addr_next = w_pc_d;
+
     `ALWAYS_FF_RST(clk, w_aresetn,
         if (`RST_ASSERTED(w_aresetn)) begin
             r_pc   <= RESET_ADDR;
             r_fb_v <= 2'b00;
         end else if (adv) begin
-            if (w_flush) begin
-                r_pc   <= w_redirect_pc;
-                r_fb_v <= 2'b00;
-            end else if (w_rs_v) begin
-                r_pc   <= w_rs_tgt;
-                r_fb_v <= 2'b00;
-            end else if (w_dec_redirect) begin
-                r_pc   <= w_dec_target;
+            r_pc <= w_pc_d;
+            if (w_flush || w_rs_v || w_dec_redirect) begin
                 r_fb_v <= 2'b00;
             end else begin
-                r_pc   <= w_pc_seq;
                 r_fb_v <= (w_fb_rem + w_fb_take == 2'd2) ? 2'b11 :
                           (w_fb_rem + w_fb_take == 2'd1) ? 2'b01 : 2'b00;
             end
@@ -375,19 +400,23 @@ module gyrfalcon_core #(
                 r_fb_insn[0] <= w_rem_insn;
                 r_fb_pt[0]   <= w_fire[0] ? r_fb_pt[1]  : r_fb_pt[0];
                 r_fb_npc[0]  <= w_fire[0] ? r_fb_npc[1] : r_fb_npc[0];
+                r_fb_flt[0]  <= w_fire[0] ? r_fb_flt[1] : r_fb_flt[0];
                 r_fb_pc[1]   <= r_pc;
                 r_fb_insn[1] <= w_f_insn0;
                 r_fb_pt[1]   <= w_fp0_t;
                 r_fb_npc[1]  <= w_fp0_npc;
+                r_fb_flt[1]  <= w_f_flt;
             end else if (w_fb_rem == 2'd0) begin
                 r_fb_pc[0]   <= r_pc;
                 r_fb_insn[0] <= w_f_insn0;
                 r_fb_pt[0]   <= w_fp0_t;
                 r_fb_npc[0]  <= w_fp0_npc;
+                r_fb_flt[0]  <= w_f_flt;
                 r_fb_pc[1]   <= r_pc + 32'd4;
                 r_fb_insn[1] <= w_f_insn1;
                 r_fb_pt[1]   <= w_fp1_t;
                 r_fb_npc[1]  <= w_fp1_npc;
+                r_fb_flt[1]  <= 1'b0;
             end
         end
     end
@@ -415,6 +444,11 @@ module gyrfalcon_core #(
         assign w_insn = r_fb_insn[s];
         assign w_opc  = w_insn[6:0];
 
+        // A faulted fetch carries a zero word (decode calls it illegal) and
+        // completes at dispatch as an instruction access fault (mtval = pc).
+        logic [3:0] w_halt_dec;
+        assign d_halt[s] = r_fb_flt[s] ? EXC_IFAULT : w_halt_dec;
+
         rv32i_decode #(
             .M_EXT (M_EXT),
             .ZICSR (1'b1)
@@ -431,7 +465,7 @@ module gyrfalcon_core #(
             .branch        (d_branch[s]),
             .jump          (d_jump[s]),
             .jalr          (d_jalr[s]),
-            .halt_cause    (d_halt[s]),
+            .halt_cause    (w_halt_dec),
             .csr_stub      (),
             .m_op          (d_m[s]),
             .csr_op        (d_csr[s]),
@@ -1239,15 +1273,35 @@ module gyrfalcon_core #(
     logic [3:0]    ca_exc;
     logic [31:0]   ca_addr, ca_rs1, ca_rs2;
     logic          cb_valid, cb_wen;
+    logic [3:0]    cb_exc;
     logic [PW-1:0] cb_pd;
     logic [31:0]   cb_data, cb_addr, cb_word, cb_rs1;
     logic [RW-1:0] cb_rob;
+
+    // The data port.  CACHE_EN = 1: the wrapper's valid / ready and
+    // response.  CACHE_EN = 0: every request is taken (the TB memory reads
+    // it under the same adv) and answered the next cycle from the
+    // registered read, which r_dacc marks.
+    logic        lsu_dreq_v, lsu_dready, lsu_drsp_v, lsu_drsp_err;
+    logic        lsu_a_hold, lsu_uc_busy, lsu_port_idle;
+    logic        r_dacc;
+    assign lsu_dready   = CACHE_EN ? dmem_ready : 1'b1;
+    assign lsu_drsp_v   = CACHE_EN ? dmem_rvalid : r_dacc;
+    assign lsu_drsp_err = CACHE_EN && dmem_rerr;
+    assign dmem_req     = lsu_dreq_v && adv;
+    `ALWAYS_FF_RST(clk, w_aresetn,
+        if (`RST_ASSERTED(w_aresetn)) r_dacc <= 1'b0;
+        else if (adv)                 r_dacc <= lsu_dreq_v;
+    )
 
     gyrfalcon_lsu #(
         .SB_ENTRIES (SB_ENTRIES),
         .RS_ENTRIES (RS_LS_ENTRIES),
         .PW         (PW),
-        .RW         (RW)
+        .RW         (RW),
+        .CACHE_EN   (CACHE_EN),
+        .UC_BASE    (UC_BASE),
+        .UC_MASK    (UC_MASK)
     ) u_lsu (
         .clk              (clk),
         .rst_n            (w_aresetn),
@@ -1283,6 +1337,9 @@ module gyrfalcon_core #(
         .a_in_has_rd      (ls_sel_p.has_rd),
         .a_in_rob         (ls_sel_rob),
         .cdb1_claim       (lsu_cdb1_claim),
+        .a_hold           (lsu_a_hold),
+        .uc_busy          (lsu_uc_busy),
+        .port_idle        (lsu_port_idle),
         .ca_valid         (ca_valid),
         .ca_rob           (ca_rob),
         .ca_exc           (ca_exc),
@@ -1291,17 +1348,21 @@ module gyrfalcon_core #(
         .ca_rs2           (ca_rs2),
         .cb_valid         (cb_valid),
         .cb_wen           (cb_wen),
+        .cb_exc           (cb_exc),
         .cb_pd            (cb_pd),
         .cb_data          (cb_data),
         .cb_rob           (cb_rob),
         .cb_addr          (cb_addr),
         .cb_word          (cb_word),
         .cb_rs1           (cb_rs1),
-        .dmem_req         (dmem_req),
-        .dmem_addr        (dmem_addr),
-        .dmem_wstrb       (dmem_wstrb),
-        .dmem_wdata       (dmem_wdata),
-        .dmem_rdata       (dmem_rdata)
+        .dreq_valid       (lsu_dreq_v),
+        .dreq_ready       (lsu_dready),
+        .dreq_addr        (dmem_addr),
+        .dreq_wstrb       (dmem_wstrb),
+        .dreq_wdata       (dmem_wdata),
+        .drsp_valid       (lsu_drsp_v),
+        .drsp_rdata       (dmem_rdata),
+        .drsp_err         (lsu_drsp_err)
     );
 
     // =================================================================
@@ -1341,12 +1402,20 @@ module gyrfalcon_core #(
     logic c_mret, c_fencei, c_csr_wb;
     logic [3:0] c_exc_code;
 
-    assign c_irq      = h_valid && csr_irq_pending;
+    // fence.i's cache sequence (CACHE_EN): requested once every committed
+    // store is in memory (drained and answered); it commits on fencei_done.
+    logic w_fi_req;
+    assign w_fi_req   = CACHE_EN && h_valid && (h_ser == SER_FENCEI) && sq_drained && lsu_port_idle;
+    assign fencei_req = w_fi_req;
+
+    // Not interrupted: an uncached load in flight (it is the head, and its
+    // read cannot be undone), or fence.i once its sequence has started.
+    assign c_irq      = h_valid && csr_irq_pending && !lsu_uc_busy && !w_fi_req;
     assign c_exc_code = hc_ill ? EXC_ILL : h_exc;
     assign c_exc      = h_valid && !c_irq &&
                         ((h_done && (h_exc != EXC_NONE)) || hc_ill);
     assign c_ser_go   = h_valid && !c_irq && !c_exc && (h_ser != SER_NONE) &&
-                        ((h_ser != SER_FENCEI) || sq_drained);
+                        ((h_ser != SER_FENCEI) || (sq_drained && (!CACHE_EN || fencei_done)));
     assign c_fence_go = h_valid && !c_irq && !c_exc && h_done && h_fence && sq_drained;
     assign c_normal   = h_valid && !c_irq && !c_exc && h_done && !h_fence &&
                         (h_ser == SER_NONE);
@@ -1480,6 +1549,14 @@ module gyrfalcon_core #(
                     c_trap_cause = {1'b0, MCAUSE_SALIGN};
                     c_trap_tval  = h_mem_addr;
                 end
+                EXC_IFAULT: begin
+                    c_trap_cause = {1'b0, MCAUSE_IFAULT};
+                    c_trap_tval  = h_pc;
+                end
+                EXC_LFAULT: begin
+                    c_trap_cause = {1'b0, MCAUSE_LFAULT};
+                    c_trap_tval  = h_mem_addr;
+                end
                 default: begin
                     c_trap_cause = {1'b0, MCAUSE_ILL};
                     c_trap_tval  = h_insn;
@@ -1500,7 +1577,7 @@ module gyrfalcon_core #(
     rv32_csr #(
         .M_EXT     (M_EXT),
         .A_EXT     (1'b0),
-        .BUSERR_EN (1'b0)
+        .BUSERR_EN (CACHE_EN)
     ) u_csr (
         .clk          (clk),
         .rst_n        (w_aresetn),
@@ -1519,9 +1596,9 @@ module gyrfalcon_core #(
         .irq_software (irq_software),
         .irq_timer    (irq_timer),
         .irq_external (irq_external),
-        .irq_buserr   (1'b0),
-        .buserr_info  (32'd0),
-        .buserr_clear (),
+        .irq_buserr   (CACHE_EN && irq_buserr),
+        .buserr_info  (CACHE_EN ? buserr_info : 32'd0),
+        .buserr_clear (buserr_clear),
         .mtvec        (csr_mtvec),
         .mepc         (csr_mepc),
         .irq_pending  (csr_irq_pending),
@@ -1568,7 +1645,7 @@ module gyrfalcon_core #(
         if (cb_valid) begin
             cmp_valid[1]      = 1'b1;
             cmp_idx[1]        = cb_rob;
-            cmp_exc[1]        = EXC_NONE;
+            cmp_exc[1]        = cb_exc;
             cmp_set_npc[1]    = 1'b0;
             cmp_next_pc[1]    = '0;
             cmp_mispredict[1] = 1'b0;

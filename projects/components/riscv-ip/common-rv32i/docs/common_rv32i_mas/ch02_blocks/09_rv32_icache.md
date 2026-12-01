@@ -42,6 +42,7 @@ The instruction cache (peregrine PRD §4.5, P9): direct-mapped, read-only, block
 | `LINE_BYTES` | parameter | `int` | `64` | power of two >= AXI_DW/8 (\$error), <= 256 x AXI_DW/8 | Line size, a power of two >= AXI_DW/8 |
 | `AXI_DW` | parameter | `int` | `64` | 32 or 64 (\$error) | Fabric data width, 32 or 64 |
 | `AXI_IW` | parameter | `int` | `4` | >= 1 | AXI id width; the I\$ always issues id 0 |
+| `PC_FREE` | parameter | `bit` | `1'b0` | 0 or 1 | 0: the consumer holds while the cache stalls (peregrine); 1: its PC moves on (gyrfalcon), the read registers read at fetch_addr_next_nw every cycle |
 
 : rv32_icache parameters
 
@@ -142,6 +143,13 @@ The hit is a compare of two flops: the valid bit, and the tag read one edge earl
 
 The data, word-select and tag read registers read at `fetch_addr_next_nw`, the next PC as if the consumer were not held, with `~hold` as their enable. A held consumer keeps its PC and the registers keep the PC's word. The one exception is the replay cycle after a refill, which reads at `fetch_addr` unconditionally, because the refill wrote the RAM while the output was held. So `hold` reaches the RAMs only as an enable, never through the address. The tag is written with the last beat; its read happens only while the consumer is not held or in the replay cycle, after the write, never in the last beat's own cycle.
 
+`PC_FREE = 1` (gyrfalcon, its TASK-001 stage 5) is for a consumer that is not held while the cache stalls: its PC keeps `fetch_addr` when it takes nothing and moves on a redirect, so the PC after an edge is always `fetch_addr_next_nw`, and `hold` is its own core-wide hold (tied low in `gyrfalcon_top`). The read registers then read at `fetch_addr_next_nw` in every unheld cycle, the replay included:
+
+    w_rd_pc = hold ? fetch_addr : fetch_addr_next_nw
+    w_rd_en = 1
+
+If the PC moves during the replay, the next hit test is against the new PC's tag and data, not the refilled line's (with the replay re-reading `fetch_addr`, a PC that moved in that cycle would be compared against the wrong set's tag). A read in the last beat's cycle returns the old tag and is replaced by the replay's. `PC_FREE = 0`, the default, is the logic above, unchanged.
+
 `fetch_rdata` at `FETCH_W = 1` is the 32-bit lane `r_rd_wsel` of the registered beat, where `r_rd_wsel = w_rd_pc[2 +: WSEL_W]` is registered with it (no select at `AXI_DW = 32`). At `FETCH_W = 2` it is the whole 64-bit beat and PC bit 2 is not read.
 
 ## Refill Sequencer
@@ -171,11 +179,13 @@ In `S_FAULT`, any fetch from the failed line sees `fetch_fault = 1` and `stall =
 
 ## Consumers
 
-peregrine only (`peregrine_top`): `FETCH_W = 1`, `SIZE_BYTES = ICACHE_BYTES` (4096), `LINE_BYTES = ICACHE_LINE` (64), `AXI_DW` (64), `AXI_IW` (4); `fetch_addr` / `fetch_addr_next_nw` from the core's `imem_addr` / `imem_addr_next_nw`, `hold = mem_wait`; the AXI read master is `rv32_axi4_arb` port 0, and its write channels are tied off by the top. gyrfalcon's front end will use `FETCH_W = 2`; no core does today.
+- peregrine (`peregrine_top`): `FETCH_W = 1`, `PC_FREE = 0`, `SIZE_BYTES = ICACHE_BYTES` (4096), `LINE_BYTES = ICACHE_LINE` (64), `AXI_DW` (64), `AXI_IW` (4); `fetch_addr` / `fetch_addr_next_nw` from the core's `imem_addr` / `imem_addr_next_nw`, `hold = mem_wait`; the AXI read master is `rv32_axi4_arb` port 0, and its write channels are tied off by the top.
+- gyrfalcon (`gyrfalcon_top`, stage 5): `FETCH_W = 2`, `PC_FREE = 1`, the same geometry and fabric port; `fetch_addr_next_nw` is the core's `imem_addr_next` (the PC after the edge, redirects included), `hold` tied low.
 
 ## Verification
 
 - `peregrine-rv32im/dv/tests/test_rv32_icache.py` (4096 B, 64 B lines, `AXI_DW = 64`; `FETCH_W` 1 and 2): directed phases with an exact AR-burst count each (cold sweep, warm sweep, a conflict pair, invalidate, a miss on each line's last word, an invalidate during a refill, and the fetch-fault cases: a DECERR line, a failed refill over a valid line, one SLVERR beat, an invalidate while a faulted line is fetched), then a random phase over a 16 KiB working set with a slow memory and random invalidates, every fetched word checked against the memory model.
+- In context, `PC_FREE = 1`: every gyrfalcon suite on `gyrfalcon_sys_tb_top` (the batteries, riscv-arch-test, the directed programs, the random streams, the predictor streams and the cached-only programs), where restores and flushes move the PC while the I$ refills; the stage-5 mutation run includes the replay reading `fetch_addr` (gyrfalcon MAS Chapter 5).
 - In context: peregrine's system tests on `peregrine_sys_tb_top` (rv32ui, rv32um, rv32mi, the interrupt and `fence.i` programs), `test_peregrine_buserr` (instruction access faults), and `formal/peregrine/top_props`, whose `ap_i_fetch_word` proves that an instruction retiring from any address X is the word the fabric holds at X, against a fabric with free RRESP and valid timing (the I$ shrunk to 64 B with 16 B lines for the solver).
 - Contracts workbook: the stall / fault / invalidate / miss table and the `S_FILL` exit.
 

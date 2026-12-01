@@ -9,7 +9,8 @@
 #          battery runner (PRD §5: carried over unchanged): rv32ui and
 #          rv32mi (TASK-001 stage 1) and rv32um (stage 2, on both multiply
 #          builds).  Gate runs a smoke subset per suite; func and full run
-#          every image with spike lockstep.
+#          every image with spike lockstep.  Stage 5: every cell on both
+#          builds, the cacheless core and the cached gyrfalcon_top.
 #
 # Documentation: projects/components/riscv-ip/gyrfalcon-rv32ima/PRD.md
 # Subsystem: riscv-ip/gyrfalcon-rv32ima
@@ -35,7 +36,8 @@ _DV_DIR = str(Path(__file__).resolve().parents[1])
 if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
-from tbclasses.gyrfalcon.gyrfalcon_tb import GyrfalconTB, load_peregrine   # noqa: E402
+from tbclasses.gyrfalcon.builds import BUILDS                             # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import load_peregrine, tb_class      # noqa: E402
 
 _battery_mod = load_peregrine("battery")
 Battery = _battery_mod.Battery
@@ -56,10 +58,12 @@ async def _battery(dut, suite):
     level = os.environ.get("TEST_LEVEL", "func")
     dsp = os.environ.get("MUL_DSP", "1")
     rec = os.environ["RECOVERY"]
-    # Per (recovery, MUL_DSP, level), so parallel cells never share spike logs.
+    build = os.environ["BUILD"]
+    # Per (build, recovery, MUL_DSP, level), so parallel cells never share
+    # spike logs.
     work_dir = os.path.join(os.path.dirname(os.environ.get("LOG_PATH", ".")),
-                            f"{suite}_battery_{rec}_dsp{dsp}_{level}")
-    tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
+                            f"{suite}_battery_{build}_{rec}_dsp{dsp}_{level}")
+    tb = tb_class(dut)(dut, reset_addr=LINK_BASE)
     await tb.ensure_clock()
     await Battery(tb, repo_root, suite, SUITES[suite], level, work_dir).run()
 
@@ -100,10 +104,13 @@ RECOVERY = {"ckpt": 1, "flush": 0}
 @pytest.mark.parametrize("cocotb_testcase, mul_dsp", CASES,
                          ids=[f"{c[0].rsplit('_', 1)[1]}_dsp{c[1]}" for c in CASES])
 @pytest.mark.parametrize("recovery", list(RECOVERY))
-def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, description, recovery):
-    """Pytest wrapper: one Verilator build per (suite, MUL_DSP, level) cell."""
+@pytest.mark.parametrize("build", list(BUILDS))
+def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, description, recovery,
+                           build):
+    """Pytest wrapper: one Verilator build per (build, suite, MUL_DSP, level) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"{cocotb_testcase}_dsp{mul_dsp}_{recovery}_{test_level}"
+    toplevel, filelist = BUILDS[build]
+    name = f"{cocotb_testcase}_{build}_dsp{mul_dsp}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -111,18 +118,19 @@ def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, descri
 
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists/gyrfalcon_tb.f",
+        filelist_path=filelist,
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="gyrfalcon_tb_top",
+        toplevel=toplevel,
         module=module,
         testcase=cocotb_testcase,
         sim_build=sim_build,
         extra_env={
-            "DUT": "gyrfalcon_tb_top",
+            "DUT": toplevel,
+            "BUILD": build,
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
             "RECOVERY": recovery,

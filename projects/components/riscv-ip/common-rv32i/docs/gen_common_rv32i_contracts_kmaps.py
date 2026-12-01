@@ -187,22 +187,24 @@ CITES = [
     (BP, 213, "end else if (w_up_btb_kill) begin"),
     (PCORE, 721, "assign ex_taken  = id_ex_q.valid & (id_ex_q.jump | id_ex_q.jalr | branch_taken);"),
     # rv32_icache
-    (IC, 192, "assign w_hit      = (r_state == S_IDLE) & r_valid[w_idx] & (r_tag_q == w_tag);"),
-    (IC, 202, "assign w_fault_line = (r_state == S_FAULT) &"),
-    (IC, 204, "assign w_inv_take   = ((r_state == S_IDLE) | (r_state == S_FAULT)) & inv_req;"),
-    (IC, 205, "assign w_miss_start = (r_state == S_IDLE) & ~inv_req & ~w_hit;"),
-    (IC, 207, "assign stall       = ~(w_hit | w_fault_line) | w_inv_take;"),
-    (IC, 208, "assign fetch_fault = w_fault_line & ~w_inv_take;"),
-    (IC, 209, "assign inv_ack     = w_inv_take;"),
-    (IC, 219, "assign w_beat     = (r_state == S_FILL) & m_axi_rvalid;"),
-    (IC, 220, "assign w_fill_bad = r_fill_err | m_axi_rresp[1];"),
-    (IC, 227, "S_FILL:   if (w_beat && m_axi_rlast)        w_state_d = w_fill_bad ? S_FAULT"),
-    (IC, 231, "S_FAULT:  if (inv_req || !w_fault_line)     w_state_d = S_IDLE;"),
-    (IC, 251, "r_valid[r_fill_idx] <= ~w_fill_bad;"),
-    (IC, 269, "assign w_rd_pc    = w_replay ? fetch_addr : fetch_addr_next_nw;"),
-    (IC, 270, "assign w_rd_en    = ~hold | w_replay;"),
-    (IC, 332, "assign m_axi_arvalid = (r_state == S_AR);"),
-    (IC, 333, "assign m_axi_rready  = (r_state == S_FILL);"),
+    (IC, 206, "assign w_hit      = (r_state == S_IDLE) & r_valid[w_idx] & (r_tag_q == w_tag);"),
+    (IC, 216, "assign w_fault_line = (r_state == S_FAULT) &"),
+    (IC, 218, "assign w_inv_take   = ((r_state == S_IDLE) | (r_state == S_FAULT)) & inv_req;"),
+    (IC, 219, "assign w_miss_start = (r_state == S_IDLE) & ~inv_req & ~w_hit;"),
+    (IC, 221, "assign stall       = ~(w_hit | w_fault_line) | w_inv_take;"),
+    (IC, 222, "assign fetch_fault = w_fault_line & ~w_inv_take;"),
+    (IC, 223, "assign inv_ack     = w_inv_take;"),
+    (IC, 233, "assign w_beat     = (r_state == S_FILL) & m_axi_rvalid;"),
+    (IC, 234, "assign w_fill_bad = r_fill_err | m_axi_rresp[1];"),
+    (IC, 241, "S_FILL:   if (w_beat && m_axi_rlast)        w_state_d = w_fill_bad ? S_FAULT"),
+    (IC, 245, "S_FAULT:  if (inv_req || !w_fault_line)     w_state_d = S_IDLE;"),
+    (IC, 265, "r_valid[r_fill_idx] <= ~w_fill_bad;"),
+    (IC, 284, "assign w_rd_pc = hold ? fetch_addr : fetch_addr_next_nw;"),
+    (IC, 285, "assign w_rd_en = 1'b1;"),
+    (IC, 289, "assign w_rd_pc = w_replay ? fetch_addr : fetch_addr_next_nw;"),
+    (IC, 290, "assign w_rd_en = ~hold | w_replay;"),
+    (IC, 353, "assign m_axi_arvalid = (r_state == S_AR);"),
+    (IC, 354, "assign m_axi_rready  = (r_state == S_FILL);"),
     # rv32_clint
     (CL, 88, "assign w_off = {req_addr[15:2], 2'b00};"),
     (CL, 89, "assign w_wr  = req_valid & req_we;"),
@@ -601,27 +603,30 @@ def build_icache_contract(wb):
     rows = [
         ("fetch", "fetch_addr / fetch_addr_next_nw / hold", "32/32/1", "in",
          "core", "PC, next PC if not held, the core's mem_wait. RAM reads use "
-         "next_nw with ~hold as enable; replay reads fetch_addr.",
-         "hold reaches the RAM only as an enable", c(IC, 269) + ", " + c(IC, 270)),
+         "next_nw with ~hold as enable; replay reads fetch_addr. PC_FREE = 1 (gyrfalcon): the "
+         "consumer's PC moves while the cache stalls, so the read is at next_nw every unheld cycle, "
+         "the replay included.",
+         "hold reaches the RAM only as an enable (PC_FREE = 0)",
+         c(IC, 289) + ", " + c(IC, 290) + "; PC_FREE: " + c(IC, 284) + ", " + c(IC, 285)),
         ("fetch", "fetch_rdata", "FETCH_W x 32", "out", "rv32_icache",
          "The word (or 8-byte pair) at fetch_addr, valid when stall is low and "
          "fetch_fault is low.", "-", "-"),
         ("fetch", "stall", "1", "out", "rv32_icache",
          "~(hit | fault_line) | inv_take: high on miss, refill, replay, "
-         "invalidate, the first fetch outside a failed line.", "-", c(IC, 207)),
+         "invalidate, the first fetch outside a failed line.", "-", c(IC, 221)),
         ("fetch", "fetch_fault", "1", "out", "rv32_icache",
          "S_FAULT and the PC in the failed line, unless an invalidate is taken.",
-         "fetch_fault -> ~stall", c(IC, 208)),
+         "fetch_fault -> ~stall", c(IC, 222)),
         ("inv", "inv_req / inv_ack", "1/1", "in/out", "core / rv32_icache",
          "Level request; taken in S_IDLE or S_FAULT; ack pulses the cycle every "
-         "valid bit clears.", "inv_ack -> stall", c(IC, 204)),
+         "valid bit clears.", "inv_ack -> stall", c(IC, 218)),
         ("AXI AR", "m_axi_ar*", "-", "out", "rv32_icache",
          "One INCR burst per miss: line address, arlen=BEATS-1, arsize=beat, "
-         "id 0; arvalid = S_AR.", "arvalid held until arready", c(IC, 332)),
+         "id 0; arvalid = S_AR.", "arvalid held until arready", c(IC, 353)),
         ("AXI R", "m_axi_r*", "-", "in/out", "fabric / rv32_icache",
          "rready = S_FILL. Every beat written to the data RAM; rresp[1] on any "
          "beat fails the refill (set invalid, S_FAULT). rid and rresp[0] unread.",
-         "-", c(IC, 220) + ", " + c(IC, 251)),
+         "-", c(IC, 234) + ", " + c(IC, 265)),
     ]
     contract_sheet(wb, "C icache", "rv32_icache: fetch, invalidate and AXI contract",
                    f"{IC}. Parameters FETCH_W, SIZE_BYTES, LINE_BYTES, AXI_DW, "
@@ -1064,20 +1069,20 @@ def build_icache_decisions(wb):
         return (stall, ff, b(w_inv), miss), nt
 
     decision(
-        km, "stall / fetch_fault / inv_ack / miss_start", f"{IC}:192-209",
+        km, "stall / fetch_fault / inv_ack / miss_start", f"{IC}:206-223",
         [("r_state", ("IDLE", "FAULT", "AR|FILL|REPLAY"), "r_state",
-          c(IC, 192)),
+          c(IC, 206)),
          ("w_hit", (0, 1), "(r_state == S_IDLE) & r_valid[w_idx] & (r_tag_q == w_tag)",
-          c(IC, 192)),
+          c(IC, 206)),
          ("w_fault_line", (0, 1),
           "(r_state == S_FAULT) & (fetch_addr[31:OFF_W] == {r_fill_tag, r_fill_idx})",
-          c(IC, 202)),
-         ("inv_req", (0, 1), "port", c(IC, 204))],
+          c(IC, 216)),
+         ("inv_req", (0, 1), "port", c(IC, 218))],
         [("I1", "w_hit implies r_state == S_IDLE (its first factor)",
-          lambda s, h, f, i: not h or s == "IDLE", c(IC, 192),
+          lambda s, h, f, i: not h or s == "IDLE", c(IC, 206),
           "w_hit=1 outside IDLE is ILLEGAL"),
          ("I2", "w_fault_line implies r_state == S_FAULT (its first factor)",
-          lambda s, h, f, i: not f or s == "FAULT", c(IC, 202),
+          lambda s, h, f, i: not f or s == "FAULT", c(IC, 216),
           "w_fault_line=1 outside FAULT is ILLEGAL")],
         ["stall", "fetch_fault", "inv_ack", "w_miss_start"], fetch,
         note="In AR/FILL/REPLAY the outputs are stall=1 regardless of "
@@ -1094,11 +1099,11 @@ def build_icache_decisions(wb):
             "set invalid" if bad else "tag written, valid set"
 
     decision(
-        km, "S_FILL exit", f"{IC}:219-227, :251",
-        [("w_beat", (0, 1), "(r_state == S_FILL) & m_axi_rvalid", c(IC, 219)),
-         ("rlast", (0, 1), "m_axi_rlast", c(IC, 227)),
-         ("r_fill_err", (0, 1), "sticky rresp[1] of earlier beats", c(IC, 220)),
-         ("rresp[1]", (0, 1), "m_axi_rresp[1] of this beat", c(IC, 220))],
+        km, "S_FILL exit", f"{IC}:233-241, :251",
+        [("w_beat", (0, 1), "(r_state == S_FILL) & m_axi_rvalid", c(IC, 233)),
+         ("rlast", (0, 1), "m_axi_rlast", c(IC, 241)),
+         ("r_fill_err", (0, 1), "sticky rresp[1] of earlier beats", c(IC, 234)),
+         ("rresp[1]", (0, 1), "m_axi_rresp[1] of this beat", c(IC, 234))],
         [], ["w_state_d"], fill,
         note="The last beat's own rresp[1] counts (w_fill_bad = r_fill_err | "
              "m_axi_rresp[1]), so a single bad last beat faults.",

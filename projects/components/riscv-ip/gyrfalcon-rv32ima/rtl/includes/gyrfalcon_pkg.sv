@@ -32,6 +32,10 @@ package gyrfalcon_pkg;
   localparam logic [3:0] EXC_LALIGN = HALT_LALIGN;
   localparam logic [3:0] EXC_SALIGN = HALT_SALIGN;
   localparam logic [3:0] EXC_ILL    = HALT_ILL;
+  // Access faults (stage 5, the cached build): codes outside rv32i_pkg's
+  // HALT_* set, as peregrine_pkg's EXC_IFAULT.
+  localparam logic [3:0] EXC_IFAULT = 4'h6;   // instruction access fault
+  localparam logic [3:0] EXC_LFAULT = 4'h7;   // load access fault
 
   // RECOVERY_MODE (PRD §4.6, G8).
   localparam int FLUSH_RESTART = 0;

@@ -31,6 +31,12 @@ What differs on an out-of-order core:
   reads.  It must hold for writes: the store buffer writes memory only
   after a store commits.  ``check_mem_side_effects`` counts the write
   requests and requires exactly one per retired store.
+* The cached build (gyrfalcon_sys_tb_top, stage 5) has the same ports;
+  the core sits at ``u_top.u_core`` instead of ``u_gyrfalcon_core``
+  (``core_of``).  A store whose drain issued but was not yet accepted waits
+  in the LSU's request skid, and counts as pending.  ``GyrfalconSysTB``
+  adds the D$ clean hook and the request-stability monitor of peregrine's
+  system TB; ``GyrfalconArchSysTB`` cleans after the tohost store.
 * Each retire beat also carries ``rob_idx``, ``iss_seq`` and ``dsp_lat``
   (G19), and ``slot``: the core retires up to two a cycle (RVFI NRET = 2,
   stage 3), sampled here oldest first so the trace stays in program order.
@@ -41,7 +47,7 @@ import sys
 from pathlib import Path
 
 import cocotb
-from cocotb.triggers import FallingEdge, ReadOnly
+from cocotb.triggers import FallingEdge, ReadOnly, Timer
 
 _PEREGRINE_DV = Path(__file__).resolve().parents[4] / "peregrine-rv32im" / "dv" / "tbclasses" / "peregrine"
 
@@ -82,6 +88,28 @@ def peregrine_package():
 PeregrineTB = load_peregrine("peregrine_tb").PeregrineTB
 
 
+UC_BASE, UC_MASK = 0x1000_0000, 0xF000_0000     # gyrfalcon_top's defaults
+
+
+def is_uncached(addr: int) -> bool:
+    """The uncached window, less the CLINT (whose decode wins)."""
+    return (addr & UC_MASK) == UC_BASE and (addr >> 16) != 0x0200
+
+
+def core_held(dut) -> bool:
+    """The core holds this cycle: mem_wait on the cacheless top (it is the
+    core's hold there).  On the cached top mem_wait stalls the memory only
+    and the core runs, so event counters must count every cycle."""
+    return not hasattr(dut, "u_top") and bool(int(dut.mem_wait.value))
+
+
+def core_of(dut):
+    """gyrfalcon_core inside either TB top (cacheless or cached)."""
+    if hasattr(dut, "u_top"):
+        return dut.u_top.u_core
+    return dut.u_gyrfalcon_core
+
+
 class GyrfalconTB(PeregrineTB):
     """Drive gyrfalcon_tb_top and capture the core's RVFI retire trace."""
 
@@ -89,6 +117,7 @@ class GyrfalconTB(PeregrineTB):
         super().__init__(dut, reset_addr)
         self.mem_writes = 0
         self.sb_pending = 0
+        self.uc_reads = 0
         self._write_monitor = None
 
     async def ensure_clock(self) -> None:
@@ -106,21 +135,28 @@ class GyrfalconTB(PeregrineTB):
             await ReadOnly()
             if not int(dut.rst_n.value):
                 continue
-            write = int(dut.dmem_req.value) and int(dut.dmem_wstrb.value)
+            req = int(dut.dmem_req.value)
+            write = req and int(dut.dmem_wstrb.value)
             if write:
                 self.mem_writes += 1
+            elif req and is_uncached(int(dut.dmem_addr.value)):
+                self.uc_reads += 1
             # Committed stores not yet in memory once this cycle's edge
             # lands: the buffer's committed span, plus the stores
             # committing now (already in the trace this cycle), less the
             # one draining now (already counted above).
-            lsu = dut.u_gyrfalcon_core.u_lsu
+            lsu = core_of(dut).u_lsu
             span = 1 << len(lsu.r_sq_cmt)
             committed = (int(lsu.r_sq_cmt.value) - int(lsu.r_sq_head.value)) % span
-            self.sb_pending = committed + int(lsu.sq_commit.value) - (1 if write else 0)
+            # a drain issued earlier and still in the request skid (cached
+            # build): out of the buffer, not yet in memory
+            skid = 1 if (int(lsu.r_req_v.value) and int(lsu.r_req_strb.value)) else 0
+            self.sb_pending = committed + skid + int(lsu.sq_commit.value) - (1 if write else 0)
 
     async def run_to_tohost(self, tohost: int, **kwargs) -> int:
         self.mem_writes = 0
         self.sb_pending = 0
+        self.uc_reads = 0
         return await super().run_to_tohost(tohost, **kwargs)
 
     # RVFI fields and their per-slot widths (NRET slots packed, slot 0 in
@@ -175,3 +211,100 @@ class GyrfalconTB(PeregrineTB):
         assert self.mem_writes + self.sb_pending == stores, \
             (f"{self.mem_writes} data-memory writes + {self.sb_pending} committed in the "
              f"buffer, {stores} retired stores")
+
+
+class GyrfalconSysTB(GyrfalconTB):
+    """GyrfalconTB on gyrfalcon_sys_tb_top: the D$ clean hook, and the
+    D-side request contract (once presented and not taken, a request stays
+    presented with the same address, strobes and data until it is taken;
+    amber's port and the uncached port need it, and the LSU's skid exists
+    for it)."""
+
+    def __init__(self, dut, reset_addr: int = 0) -> None:
+        super().__init__(dut, reset_addr)
+        self.dport_violations: list = []
+        self.dport_waits = 0
+        self._dport_started = False
+        dut.tb_dc_clean_req.value = 0
+
+    async def ensure_clock(self) -> None:
+        await super().ensure_clock()
+        if not self._dport_started:
+            cocotb.start_soon(self._dport_monitor())
+            self._dport_started = True
+
+    async def dc_clean(self, max_cycles: int = 200_000) -> int:
+        """Clean amber through the hook; return the cycles it took."""
+        d = self.dut
+        d.tb_dc_clean_req.value = 1
+        for cycle in range(1, max_cycles + 1):
+            await FallingEdge(d.clk)
+            if int(d.tb_dc_clean_done.value):
+                d.tb_dc_clean_req.value = 0
+                await FallingEdge(d.clk)
+                return cycle
+        raise AssertionError(f"D$ clean not done after {max_cycles} cycles")
+
+    async def _dport_monitor(self) -> None:
+        top = self.dut.u_top
+        held = None
+        cycle = 0
+        while True:
+            await FallingEdge(self.dut.clk)
+            await Timer(1, unit="ps")
+            await ReadOnly()
+            cycle += 1
+            if not int(self.dut.rst_n.value):
+                held = None
+                continue
+            valid = int(top.w_dreq.value)
+            ready = int(top.w_dready.value)
+            req = (int(top.w_daddr.value), int(top.w_dwstrb.value), int(top.w_dwdata.value))
+            if held is not None:
+                if not valid:
+                    self.dport_violations.append(f"cycle {cycle}: request 0x{held[0]:x} "
+                                                 f"dropped before it was taken")
+                elif req != held:
+                    self.dport_violations.append(f"cycle {cycle}: request changed "
+                                                 f"while waiting ({held} -> {req})")
+            held = req if (valid and not ready) else None
+            if held is not None:
+                self.dport_waits += 1
+
+    def check_dport(self) -> None:
+        assert not self.dport_violations, \
+            f"{len(self.dport_violations)} D-side request violations: {self.dport_violations[:3]}"
+
+    def check_mem_side_effects(self) -> None:
+        super().check_mem_side_effects()
+        self.check_dport()
+        self.check_uc_reads()
+
+    def check_uc_reads(self) -> None:
+        """An uncached read has side effects, so it is never speculative
+        (G15): every read the uncached window took belongs to a retired load
+        or to a load access fault there (the fault is its response)."""
+        expected_tval = load_peregrine("battery").expected_tval
+        loads = sum(1 for b in self.trace if b["mem_rmask"] and is_uncached(b["mem_addr"]))
+        faults = sum(1 for b in self.trace if b["trap"] and b["trap_cause"] == 5
+                     and is_uncached(expected_tval(b)))
+        assert self.uc_reads == loads + faults, \
+            (f"{self.uc_reads} uncached reads, {loads} retired uncached loads + {faults} "
+             f"uncached load faults: a speculative or repeated uncached read")
+
+
+class GyrfalconArchSysTB(GyrfalconSysTB):
+    """For riscv-arch-test on the cached build: the signature is read from
+    the memory array after the tohost store, so clean the D$ first."""
+
+    async def run_to_tohost(self, tohost: int, **kwargs) -> int:
+        value = await super().run_to_tohost(tohost, **kwargs)
+        self.clean_cycles = await self.dc_clean()
+        return value
+
+
+def tb_class(dut, arch: bool = False):
+    """The TB class for whichever top this simulation built."""
+    if hasattr(dut, "u_top"):
+        return GyrfalconArchSysTB if arch else GyrfalconSysTB
+    return GyrfalconTB

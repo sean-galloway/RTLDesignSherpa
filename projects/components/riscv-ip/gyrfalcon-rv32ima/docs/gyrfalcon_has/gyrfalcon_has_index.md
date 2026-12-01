@@ -58,6 +58,7 @@
 - [Memory Contract](ch04_interfaces/02_memory_contract.md)
 - [Trap and Interrupt Behavior](ch04_interfaces/03_trap_and_interrupt_behavior.md)
 - [RVFI and Out-of-Order Observation](ch04_interfaces/04_rvfi.md)
+- [gyrfalcon_top Port Specification](ch04_interfaces/05_top_port_spec.md)
 
 ### Chapter 5: Performance
 

@@ -99,8 +99,9 @@ Two flavors, one core, one directory (spec, 2026-10-11, Sean):
   non-A program. The A machinery is generate-gated, so it is absent from
   the baseline build, not merely idle (amber/amber_ace precedent).
 - **Traps** are peregrine's set: illegal instruction, `ecall`, `ebreak`,
-  misaligned fetch / load / store, the access faults (causes 1, 5, 7), and
-  machine software, timer and external interrupts, plus platform
+  misaligned fetch / load / store, the access faults (causes 1, 5, 7; a
+  plain store's bus error is reported as interrupt 16 instead, §4.7),
+  and machine software, timer and external interrupts, plus platform
   interrupt 16 on the cached build (peregrine P6, TASK-005). gyrfalcon-A
   adds the AMO forms of the misaligned and access-fault causes (6 and 7:
   an AMO or SC is a store for trap purposes).
@@ -261,9 +262,13 @@ at the ROB head, where the committed map is the right state.
   alone, and let the front end restart behind them. `wfi` retires as a
   no-op, as in peregrine's shared decode. The CSR file is
   peregrine's, moved to common-rv32i (G16), written at commit.
-- **Bus errors** follow peregrine TASK-005: an access fault is precise
-  (it traps when its instruction reaches the head); amber's failed
-  write-back is platform interrupt 16 with `mbuserr`.
+- **Bus errors** follow peregrine TASK-005: a load's or a fetch's access
+  fault is precise (it traps when its instruction reaches the head);
+  amber's failed write-back is platform interrupt 16 with `mbuserr`. A
+  store's bus error arrives on its drain, after it committed, so it is
+  reported the same imprecise way (stage-5 review, 2026-11-29, option a:
+  probing each store's line at execute was rejected as a D$ access per
+  store).
 
 ### 4.8 RVFI / retire
 
@@ -357,7 +362,7 @@ Generate-gated on `A_EXT` (spec):
 | G12 | Fetch and predictor shape | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 8-byte-aligned fetch pair, BTB/BHT read for both slots, first predicted-taken slot ends the pair; peregrine's table sizes (P5); training moves to commit so wrong-path branches never train | front end, predictor area |
 | G13 | Checkpoints | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 4 (`NUM_CKPT`), dispatch stalls the next branch when all are live; JAL takes no checkpoint (its target is known at decode), JALR and conditional branches do | rename area, mispredict stalls |
 | G14 | Memory disambiguation and buffer | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** conservative (a load waits for every older store address), no dependence prediction or replay; store buffer 8 entries; partial overlap waits for the drain | LSU, CPI |
-| G15 | D$ and MMIO | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** amber as in peregrine (blocking, 1-cycle hit); uncached-window accesses execute only at the ROB head. A non-blocking D$ (jet) is out of scope for this PRD | memory path |
+| G15 | D$ and MMIO | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** amber as in peregrine (blocking, 1-cycle hit); uncached-window accesses execute only at the ROB head. A non-blocking D$ (jet) is out of scope for this PRD. Built at stage 5 (2026-12-01) with per-port stalls (the stage-5 review: an I$ refill stops fetch, a D$ miss the LSU, the rest runs); an uncached load reads only as the drained head and is not interruptible from its issue to its commit | memory path |
 | G16 | Reuse of peregrine RTL | **DECIDED 2026-11-29, revised (owner: "can the reused parts be stored in the common area?"):** the blocks gyrfalcon reuses move from peregrine to `common-rv32i`, renamed off the `peregrine_` prefix, and both cores instantiate them (the P11 precedent: one shared source behind parameters, not copies). Unchanged moves: `peregrine_mdu`, `peregrine_clint`, `peregrine_axi4_arb`, `peregrine_uc_axi`. `peregrine_csr` moves with its CSR and trap constants split out of `peregrine_pkg` into a common package and gains `A_EXT` for `misa.A`. **DECIDED 2026-11-29 (owner, "follow your recommendations"):** `peregrine_bpred` and `peregrine_icache` move too, behind a `FETCH_W` parameter (default 1, peregrine's logic unchanged; 2 delivers gyrfalcon's fetch pair, G12), rather than diverging gyrfalcon copies. Gate for the move: peregrine FULL, riscv-formal 52/52, core_props / top_props and the 75 MHz OOC check unchanged; `peregrine_top`'s interface unchanged, so hive is unaffected | common-rv32i, peregrine filelists / tests / formal / MAS |
 | G17 | Serializing instructions | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** CSR ops, `mret`, `ecall`, `ebreak` and `fence.i` wait for an empty ROB, execute alone and restart the front end; `fence` only drains the store buffer; `wfi` stays peregrine's no-op | dispatch, CPI on CSR-heavy code |
 | G18 | Random stream source | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** a house generator in `dv/` (constrained-random RV32IM/IMA streams that always terminate, seeds logged), with riscv-dv as the alternative if the house generator's coverage stalls | DV effort |
@@ -438,3 +443,13 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   default (`RESTORE_REG = 0`). FULL 108/108; fourteen planted bugs
   caught; IPC 0.447 (stage 3) to 0.525 on the same streams. G22 first
   measured: 38 to 40 MHz, reported against the 75 MHz floor.
+- 2026-12-01: TASK-001 stage 5, the caches, fabric and CLINT (§7 1.5,
+  G15, G16): `gyrfalcon_top` (I$ with `FETCH_W = 2`, amber, the CLINT,
+  the uncached port, the AXI arbiter; peregrine_top's interface), with
+  per-port stalls (the stage-5 review) and a store's bus error reported
+  as interrupt 16 (option a). `rv32_icache` gained `PC_FREE` for a core
+  whose PC moves while the I$ stalls; peregrine's logic is unchanged.
+  Every suite runs on both builds; FULL 264/264; the cached traces equal
+  the cacheless ones; the mutation run found an interrupt landing on a
+  completed uncached load (fixed). G22: `gyrfalcon_top` routes at 31 MHz
+  (the stage-A hold feeds the LS select).

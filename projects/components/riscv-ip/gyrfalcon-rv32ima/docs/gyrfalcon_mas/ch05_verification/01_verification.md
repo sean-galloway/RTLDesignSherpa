@@ -173,5 +173,52 @@ M24 removes the slot-1 wait in every build, and fails no same-cycle cell. In the
 
 An earlier run on the registered default had three flush cells fail spuriously: the ckpt and flush builds of a level shared a work directory. The work directories are now per build (the handbook's test-runner note records the failure).
 
+### The cached build (stage 5)
+
+| Item | Path |
+|------|------|
+| DV top | `dv/tb/gyrfalcon_sys_tb_top.sv`: `gyrfalcon_top` on peregrine's behavioral AXI4 memory (its bus-error windows by address bits 27:24, and `RSP_SCRAMBLE`), with `gyrfalcon_tb_top`'s ports; `mem_wait` stalls the memory, not the core |
+| Build axis | `dv/tbclasses/gyrfalcon/builds.py`: `core` (`gyrfalcon_tb_top`) and `sys`; the batteries, the directed programs, the M stress and latency test and arch-test run every cell on both; the stream cells `w2_sys` and `w2_flush_sys`; the predictor build `ckpt_sys` |
+| TB class | `GyrfalconSysTB` (`gyrfalcon_tb.py`): the D\$ clean hook; the D-side request contract (a request presented and not taken stays presented, unchanged); the uncached-read count (every read of the window belongs to a retired load or a load fault there); `core_of(dut)` finds the core under either top |
+| Cached-only programs | `dv/tests/test_gyrfalcon_sys.py`, both recovery modes, with and without random memory stalls: peregrine's `clint_basic`, `irq_basic` (unaimed interrupts), `irq_lock` (interrupts aimed at a waiting request), `smc_basic`, `io_basic`, `buserr_wb`; gyrfalcon's `buserr_sync_g` (spike lockstep), `buserr_store` and `irq_uc` (interrupts aimed at in-flight uncached loads); an rv32ui stall soak |
+
+: Stage-5 DV
+
+Three things the cached build changed in existing tests:
+- **`rename_basic.s` test 5 runs twice.** It fills the ROB behind a load pinned at the head by keeping the port busy with filler loads. Through a cold I\$ the fillers arrive one 16-instruction line at a time, the port goes idle between them, and the store the head waits on drains before the ROB fills: the cached cells never reached the full-ROB-empty-free-list state the program must reach. The second pass runs from warm caches.
+- **The event counters count every cycle on the cached build.** The directed, stream and M counters skipped cycles with `mem_wait` high, which on the cacheless top hold the core. On the cached top `mem_wait` stalls only the memory and the core keeps going, so an event in a stalled cycle went uncounted: the first FULL run missed `m_basic`'s one cancel of a busy divide at 25% stalls (two cells). `core_held` now skips only where `mem_wait` holds the core.
+- **`irq_basic` uses peregrine's unaimed source.** peregrine's cached test aims each timer interrupt at a request waiting on the memory, holding the raise back up to 400 cycles. Test 4's loop is all D\$ hits, and on gyrfalcon a request almost never waits on a hit, so too few interrupts landed in the loop (3 of the 4 it requires, seed 455122595 under stalls). Unaimed, 66 to 81 land per run; aiming is `irq_lock`'s case.
+
+### Mutation (stage 5)
+
+Each mutant ran the func regression of the cached cells (every cell whose build is `sys`: 100 cells, 104 once `irq_uc` was added) from a clean build, with no reruns; the baseline passed all of them.
+
+| Mutant | Cells failed | Caught by |
+|----------------------------------------------|------:|------------------------------------|
+| M25 Fetch takes a word with one slot free while the I\$ stalls | 80 | nearly everything (the stage-4 rule, the first cached run's failure) |
+| M26 `PC_FREE`: the replay reads at the PC, not where it goes | 4 | the `w2_sys` / `w2_flush_sys` stream cells, cached rv32mi |
+| M27 An uncached load issues before it is the drained head | 4 | `io_basic` (the uncached-read count) |
+| M28 An interrupt is taken on an uncached load in flight | 4 | `irq_uc` |
+| M29 The skid never holds a request the port did not take | 82 | nearly everything (a lost request hangs) |
+| M30 B never re-claims CDB1 after a late response | 72 | every program with a D\$ miss |
+| M31 The LS station selects while stage A holds | 38 | rv32ui, `mem_basic`, `rename_basic`, streams, the cached programs |
+| M32 fence.i commits before the clean and invalidate | 26 | arch-test Zifencei, rv32ui `fence_i`, `smc_basic`, `clint_basic`, `io_basic`, `buserr_wb`, the stall soak |
+| M33 fence.i's sequence starts with a drained store in flight | 14 | rv32ui `fence_i`, `smc_basic`, `buserr_wb`, the stall soak |
+| M34 A store's bus error is not recorded | 4 | `buserr_store` |
+| M35 A load's bus error completes it normally | 4 | `buserr_sync_g` |
+| M36 A faulted fetch dispatches as an illegal instruction | 4 | `buserr_sync_g` |
+| M37 A drain issues while the port is busy | 43 | arch-test, `mem_basic`, streams, the cached programs |
+| M38 The wrapper takes a core request while a clean is wanted | 0 | **survives** (below) |
+| M39 B loses a late response's word | 67 | every program with a D\$ miss |
+| M40 An interrupt is taken on an uncached load done at the head | 4 | `irq_uc` |
+
+: Stage-5 mutants
+
+**M28 found a bug.** In the first run it survived: nothing raised an interrupt while an uncached load was in flight. `irq_uc.s` was written for it (timer interrupts raised exactly while an uncached load is in the LSU, the window's reads counted against the loads that retire), and on the unmutated RTL it read the window twice per load. `uc_busy` covered the load in stages A and B but not the cycle after its writeback, when it is done at the head: an interrupt pending then wins over the commit, is taken on the done load, and re-executes it. `uc_busy` now holds one cycle more (`r_uc_wb`); `irq_uc` lands 128 interrupts a run on in-flight uncached loads, none of them taken on one, and M28 and M40 (which removes only the extra cycle) are both caught by it.
+
+**M38 survives, and is near-equivalent.** amber's ready is low while it cleans, so the only cycle the term matters is one in which a clean is wanted but not yet issued while the core presents a request. fence.i never presents one then (its sequence starts only with the port idle and nothing behind it, since it is serializing); only the TB clean hook racing a store could, and no test drives that race.
+
+M26 is caught narrowly, by the random streams and one battery image: the replay-cycle redirect it breaks needs a restore or flush in exactly the cycle a refill replays.
+
 ## Planned
 - **Targeted formal** (after stage 6): properties in an external `formal/gyrfalcon/` harness (no assertions in the RTL), each mutation-checked: in-order commit, precision, recovery correctness in both modes, free-list conservation (every physical register in exactly one of the free list, the committed map, or an in-flight old mapping), bounded liveness of the head, SC failure and reservation granularity.

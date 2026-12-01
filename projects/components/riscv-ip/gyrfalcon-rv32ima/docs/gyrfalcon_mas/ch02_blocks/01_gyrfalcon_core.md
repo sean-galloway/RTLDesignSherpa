@@ -47,7 +47,9 @@
 | `BP_EN` | parameter | `bit` | `1'b1` | Branch prediction: 1 (stage 4, rv32_bpred with FETCH_W = 2); 0 predicts not taken |
 | `BTB_ENTRIES` | parameter | `int` | `32` | Predictor BTB entries (P5: 32) |
 | `BHT_ENTRIES` | parameter | `int` | `256` | Predictor BHT counters (P5: 256) |
-| `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1 with stage 5 |
+| `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1: the cached build inside gyrfalcon_top (stage 5) |
+| `UC_BASE` | parameter | `logic [31:0]` | `32'h1000_0000` | Uncached window base: an address is uncached when (addr & UC_MASK) == UC_BASE (peregrine P7, TASK-005) |
+| `UC_MASK` | parameter | `logic [31:0]` | `32'hF000_0000` | Uncached window mask (default 0x1000_0000 / 0xF000_0000: 0x1000_0000 - 0x1FFF_FFFF) |
 
 : gyrfalcon_core parameters
 
@@ -72,13 +74,15 @@ See the HAS, Chapter 4.1 (the same generated tables).
 | `u_rs_ls` | `gyrfalcon_rs` | `KEEP = 1`, `RS_LS_ENTRIES` |
 | `u_lsu` | `gyrfalcon_lsu` | |
 | `u_prf` | `gyrfalcon_prf` | 9 read ports |
-| `u_csr` | `rv32_csr` | `A_EXT = 0`, `BUSERR_EN = 0` (stage 1) |
+| `u_csr` | `rv32_csr` | `A_EXT = 0`, `BUSERR_EN = CACHE_EN` (stage 5: interrupt 16 and `mbuserr` in the cached build) |
 
 : gyrfalcon_core instances
 
 ## Fetch
 
-`r_pc` drives `imem_addr`; the 8-byte-aligned pair holding it arrives the same cycle (`imem_rdata[63:0]`): two instructions from offset 0, one from offset 4 (G12). The two-slot fetch buffer (`r_fb_v`, `r_fb_pc`, `r_fb_insn`; slot 0 older) keeps what dispatch did not take this cycle (`w_fb_rem`; when one remains it moves to slot 0) and fills the rest from the pair (`w_fb_take`), and the PC moves on past what was taken (`w_pc_seq`). From stage 4 the predictor `u_bpred` looks up both words of the pair; a word predicted taken (`w_fp0_t`, `w_fp1_t`) is the last one taken, and `w_pc_seq` is then its target, else the next sequential word. Each buffer slot carries its guess (`r_fb_pt`, `r_fb_npc`). The PC update priority is: commit redirect (`w_flush`, to `w_redirect_pc`) > checkpoint restore (`w_rs_v`, to `w_rs_tgt`) > decode redirect at dispatch (`w_dec_redirect`, to `w_dec_target`) > `w_pc_seq` > hold. A redirect empties the buffer.
+`r_pc` drives `imem_addr`; the 8-byte-aligned pair holding it arrives the same cycle (`imem_rdata[63:0]`): two instructions from offset 0, one from offset 4 (G12). The two-slot fetch buffer (`r_fb_v`, `r_fb_pc`, `r_fb_insn`; slot 0 older) keeps what dispatch did not take this cycle (`w_fb_rem`; when one remains it moves to slot 0) and fills the rest from the pair (`w_fb_take`), and the PC moves on past what was taken (`w_pc_seq`). From stage 4 the predictor `u_bpred` looks up both words of the pair; a word predicted taken (`w_fp0_t`, `w_fp1_t`) is the last one taken, and `w_pc_seq` is then its target, else the next sequential word. Each buffer slot carries its guess (`r_fb_pt`, `r_fb_npc`). The PC update priority is: commit redirect (`w_flush`, to `w_redirect_pc`) > checkpoint restore (`w_rs_v`, to `w_rs_tgt`) > decode redirect at dispatch (`w_dec_redirect`, to `w_dec_target`) > `w_pc_seq` > hold; the result `w_pc_d` is also `imem_addr_next`, the I\$'s read address. A redirect empties the buffer.
+
+Stage 5 (`CACHE_EN`): `imem_rdata` is the I\$'s pair. While `imem_stall` is high fetch takes nothing (`w_f_avail = 0`) and the rest of the machine runs on what it holds; the PC still moves on a redirect. A fetch with `imem_fault` takes one word, zero, marked `r_fb_flt` and not followed by a prediction; dispatch completes it as `EXC_IFAULT`.
 
 ## Decode, rename and dispatch
 
@@ -120,7 +124,7 @@ The execute register (`r_x_valid`, `r_x_pay`, `r_x_rob`, `r_x_rs1`, `r_x_rs2`) i
 
 : Buses and ports
 
-CDB1 never sees ALU1 and a load together: ALU1's station does not select an ALU op in a cycle the LSU holds a load in its address stage (`lsu_cdb1_claim`, per-entry eligibility; an M op may still select). CDB0 never sees ALU0 and the CSR unit together: a serializing instruction is the only instruction in flight. ALU0 yields CDB0 to an M result: its execute register holds (`w_hold`) and its station selects nothing that cycle. The M unit itself is Section 4.7.
+CDB1 never sees ALU1 and a load together: ALU1's station does not select an ALU op in a cycle the LSU claims CDB1 for next cycle (`lsu_cdb1_claim`: a load moving from the address stage to B, or B's load whose late response is in; per-entry eligibility, an M op may still select). CDB0 never sees ALU0 and the CSR unit together: a serializing instruction is the only instruction in flight. ALU0 yields CDB0 to an M result: its execute register holds (`w_hold`) and its station selects nothing that cycle. The M unit itself is Section 4.7.
 
 ## Head CSR unit and commit
 

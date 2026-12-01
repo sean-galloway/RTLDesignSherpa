@@ -56,6 +56,8 @@ The word (forwarded, or `dmem_rdata` from the previous cycle's request) is shift
 
 In a cycle, the port carries either the load in stage A (when it reads memory) or the drain of the oldest committed entry. The drain goes whenever stage A holds no load, decided from the A register itself, not from the load's outcome, so the decision is early. A long run of back-to-back loads can postpone the drain; loads do not depend on it except a replayed one, which waits off the pipe, so the run ends and the drain proceeds.
 
+From stage 5 the port is a handshake (Chapter 4.10): a request is presented until it is taken, one access is in flight, and its response may come any number of cycles later. A load that cannot go to the port holds stage A (the LS station stops selecting), a load waiting on a miss waits in B, and the drain also waits for the port; nothing else in the core stops. The cacheless build answers every request the next cycle, which is the timing above.
+
 ## fence
 
 `fence` completes at dispatch and commits only when every committed store has drained (`sq_drained`: `r_sq_cmt == r_sq_head`). It must not wait for an empty buffer: a younger store may already hold an uncommitted entry behind the fence, and it cannot commit before the fence does. (Stage 1's first version waited for an empty buffer and deadlocked on exactly that; the memory suite found it.)

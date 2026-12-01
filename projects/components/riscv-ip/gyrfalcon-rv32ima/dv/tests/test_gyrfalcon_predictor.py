@@ -64,7 +64,8 @@ _DV_DIR = str(Path(__file__).resolve().parents[1])
 if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
-from tbclasses.gyrfalcon.gyrfalcon_tb import GyrfalconTB, load_peregrine, peregrine_package  # noqa: E402
+from tbclasses.gyrfalcon.builds import BUILDS as TOPS                    # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import load_peregrine, peregrine_package, tb_class  # noqa: E402
 
 peregrine_package()
 from tbclasses.gyrfalcon.bpred_check import check_commit_trained          # noqa: E402
@@ -89,7 +90,12 @@ BUILDS = {
     "ckpt_reg": (1, 1, 1),
     "flush": (0, 0, 1),
     "bp0": (0, 0, 0),
+    "ckpt_sys": (1, 0, 1),      # stage 5: the default on the cached build
 }
+# The DV top per build (tbclasses.gyrfalcon.builds); the rest are cacheless.
+# The cached build joins the trace equivalence and the table, not the
+# cycle comparisons against the cacheless bp0 (its memory is not the same).
+BUILD_TOP = {"ckpt_sys": "sys"}
 
 
 def build_elf(text: str, work_dir: Path, name: str) -> Path:
@@ -180,7 +186,7 @@ async def cocotb_test_gyrfalcon_predictor(dut):
     bp_en = BUILDS[build][2] == 1
     seed = int(os.environ.get("SEED", "1"))
     work_dir = Path(os.environ["PREDICTOR_WORK"]) / build
-    tb = GyrfalconTB(dut, reset_addr=bat.LINK_BASE)
+    tb = tb_class(dut)(dut, reset_addr=bat.LINK_BASE)
     await tb.ensure_clock()
     rng = random.Random(seed)
     results = []
@@ -255,11 +261,10 @@ def test_gyrfalcon_predictor(request, test_level, description):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     work = Path(log_dir) / f"predictor_{test_level}"
     work.mkdir(parents=True, exist_ok=True)
-    verilog_sources, includes = get_sources_from_filelist(
-        repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists/gyrfalcon_tb.f",
-    )
     for build, (mode, restore_reg, bp_en) in BUILDS.items():
+        toplevel, filelist = TOPS[BUILD_TOP.get(build, "core")]
+        verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root,
+                                                              filelist_path=filelist)
         testcase = "cocotb_test_gyrfalcon_predictor"
         name = f"{testcase}_{build}_{test_level}"
         sim_build = sim_build_path(tests_dir, name)
@@ -269,12 +274,12 @@ def test_gyrfalcon_predictor(request, test_level, description):
             python_search=[tests_dir],
             verilog_sources=verilog_sources,
             includes=includes,
-            toplevel="gyrfalcon_tb_top",
+            toplevel=toplevel,
             module=module,
             testcase=testcase,
             sim_build=sim_build,
             extra_env={
-                "DUT": "gyrfalcon_tb_top",
+                "DUT": toplevel,
                 "LOG_PATH": os.path.join(log_dir, f"{name}.log"),
                 "BUILD": build,
                 "PREDICTOR_WORK": str(work),

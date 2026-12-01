@@ -45,7 +45,7 @@ The block internals, the cycle-level behavior and the implementation rationale a
 
 **Target Audience:**
 - The owner, reviewing the plan before stages 2-6 are coded
-- Hardware engineers who will embed the core (or the planned cached `gyrfalcon_top`)
+- Hardware engineers who will embed the core or the cached `gyrfalcon_top`
 - Firmware engineers writing machine-mode software for it
 - Verification engineers planning the batteries, random streams and targeted formal
 
@@ -80,7 +80,7 @@ The block internals, the cycle-level behavior and the implementation rationale a
 | Architectural register | One of x0-x31, the registers a program names |
 | Busy bit | Per physical register: its producer has not written it yet |
 | CDB | Common data bus: a result broadcast (tag and value) that writes the PRF and wakes waiting instructions |
-| Checkpoint | A copy of the map table and free-list head taken at a branch (`CKPT_RESTORE`, planned) |
+| Checkpoint | A copy of the map table and free-list head taken at a branch (`CKPT_RESTORE`) |
 | Commit / retire | An instruction leaves the ROB head and its effects become architectural |
 | Completion | An execute unit reports an instruction done (out of program order) |
 | Dispatch | Rename plus entry into the ROB and a reservation station |

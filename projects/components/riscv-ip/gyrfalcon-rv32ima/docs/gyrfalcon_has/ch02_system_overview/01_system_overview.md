@@ -25,10 +25,10 @@
 
 ## The core in its system
 
-gyrfalcon ships, like peregrine, as a core and (planned) a cached top:
+gyrfalcon ships, like peregrine, as a core and a cached top:
 
 - **`gyrfalcon_core`** (built, stage 1): the out-of-order core with an instruction port and a data port of the cacheless contract (Chapter 4), a global hold `mem_wait`, three level interrupt inputs and the RVFI retire channel. The DV top `gyrfalcon_tb_top` puts a unified behavioral word memory behind both ports, the same memory as `peregrine_tb_top`.
-- **`gyrfalcon_top`** (planned, stage 5): the core with the shared I\$ (`rv32_icache`, `FETCH_W = 2`), amber as the D\$, the uncached port, the CLINT and the AXI4 arbiter, behind one AXI4 master, with peregrine_top's interface so the same system glue serves both cores.
+- **`gyrfalcon_top`** (built, stage 5): the core with the shared I\$ (`rv32_icache`, `FETCH_W = 2`), amber as the D\$, the uncached port, the CLINT and the AXI4 arbiter, behind one AXI4 master, with peregrine_top's interface so the same system glue serves both cores. Its stalls are per port: an I\$ refill stops fetch and a D\$ miss stops the LSU, while the rest of the machine runs. The DV top `gyrfalcon_sys_tb_top` puts peregrine's behavioral AXI4 memory behind it.
 
 ![gyrfalcon in context](../assets/graphviz/gyrfalcon_system_context.png)
 

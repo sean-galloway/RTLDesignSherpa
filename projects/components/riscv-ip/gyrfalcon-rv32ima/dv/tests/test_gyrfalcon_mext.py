@@ -63,7 +63,9 @@ _DV_DIR = str(Path(__file__).resolve().parents[1])
 if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
-from tbclasses.gyrfalcon.gyrfalcon_tb import GyrfalconTB, load_peregrine, peregrine_package  # noqa: E402
+from tbclasses.gyrfalcon.builds import BUILDS  # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import core_held, core_of, tb_class  # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import load_peregrine, peregrine_package  # noqa: E402
 
 peregrine_package()
 from tbclasses.peregrine.csr_shadow import TrapCsrShadow                 # noqa: E402
@@ -135,13 +137,13 @@ class MEvents:
         self.enabled = False
 
     async def run(self) -> None:
-        c = self.dut.u_gyrfalcon_core
+        c = core_of(self.dut)
         rw, n = 5, 32
         prev_m2 = 0
         while True:
             await FallingEdge(self.dut.clk)
             await ReadOnly()
-            if not self.enabled or int(self.dut.mem_wait.value) or not int(self.dut.rst_n.value):
+            if not self.enabled or core_held(self.dut) or not int(self.dut.rst_n.value):
                 prev_m2 = 0
                 continue
             busy = not int(c.mdu_idle.value) and not int(c.mdu_done.value)
@@ -183,7 +185,7 @@ async def cocotb_test_gyrfalcon_mext(dut):
     level = os.environ.get("TEST_LEVEL", "gate")
     mul_dsp = os.environ.get("MUL_DSP", "1")
     seed = int(os.environ.get("SEED", "1"))
-    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"mext_{os.environ['RECOVERY']}_dsp{mul_dsp}_{level}"
+    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"mext_{os.environ['BUILD']}_{os.environ['RECOVERY']}_dsp{mul_dsp}_{level}"
     program = generate(seed, BLOCKS[level])
     elf = build_elf(program.text, work_dir, "mext")
     entry, symbols = bat.read_elf32(elf)
@@ -193,7 +195,7 @@ async def cocotb_test_gyrfalcon_mext(dut):
                   f"{BLOCKS[level]} blocks, {program.m_count} M instructions, "
                   f"shapes {program.shapes}")
 
-    tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
+    tb = tb_class(dut)(dut, reset_addr=LINK_BASE)
     await tb.ensure_clock()
     ev = MEvents(dut)
     cocotb.start_soon(ev.run())
@@ -264,11 +266,11 @@ async def cocotb_test_gyrfalcon_mext_latency(dut):
     mul_dsp = os.environ.get("MUL_DSP", "1")
     seed = int(os.environ.get("SEED", "1"))
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
-        f"mext_lat_{os.environ['RECOVERY']}_dsp{mul_dsp}_{level}"
+        f"mext_lat_{os.environ['BUILD']}_{os.environ['RECOVERY']}_dsp{mul_dsp}_{level}"
     iters = LAT_ITERS[level]
     elf = build_elf(latency_program(LAT_K, iters), work_dir, "mext_lat")
     _, symbols = bat.read_elf32(elf)
-    tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
+    tb = tb_class(dut)(dut, reset_addr=LINK_BASE)
     await tb.ensure_clock()
     rng = random.Random(seed)
     source = TimerSource(symbols["irq_ack"], rng, delay=LAT_DELAY)
@@ -302,28 +304,30 @@ async def cocotb_test_gyrfalcon_mext_latency(dut):
 RECOVERY = {"ckpt": 1, "flush": 0}
 
 
-def _mext_run(test_level, mul_dsp, testcase, recovery):
-    """One Verilator build per (test, level, MUL_DSP) cell."""
+def _mext_run(test_level, mul_dsp, testcase, recovery, build):
+    """One Verilator build per (build, test, level, MUL_DSP) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"{testcase}_dsp{mul_dsp}_{recovery}_{test_level}"
+    toplevel, filelist = BUILDS[build]
+    name = f"{testcase}_{build}_dsp{mul_dsp}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists/gyrfalcon_tb.f",
+        filelist_path=filelist,
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="gyrfalcon_tb_top",
+        toplevel=toplevel,
         module=module,
         testcase=testcase,
         sim_build=sim_build,
         extra_env={
-            "DUT": "gyrfalcon_tb_top",
+            "DUT": toplevel,
+            "BUILD": build,
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
             "RECOVERY": recovery,
@@ -344,15 +348,17 @@ def _mext_run(test_level, mul_dsp, testcase, recovery):
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_mext_latency {lvl}") for lvl in reg_level_grid()])
 @pytest.mark.parametrize("recovery", list(RECOVERY))
-def test_gyrfalcon_mext_latency(request, test_level, description, mul_dsp, recovery):
+@pytest.mark.parametrize("build", list(BUILDS))
+def test_gyrfalcon_mext_latency(request, test_level, description, mul_dsp, recovery, build):
     """Pytest wrapper: the interrupt-latency test."""
-    _mext_run(test_level, mul_dsp, "cocotb_test_gyrfalcon_mext_latency", recovery)
+    _mext_run(test_level, mul_dsp, "cocotb_test_gyrfalcon_mext_latency", recovery, build)
 
 
 @pytest.mark.parametrize("mul_dsp", [0, 1])
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_mext {lvl}") for lvl in reg_level_grid()])
 @pytest.mark.parametrize("recovery", list(RECOVERY))
-def test_gyrfalcon_mext(request, test_level, description, mul_dsp, recovery):
-    """Pytest wrapper: one Verilator build per (level, MUL_DSP) cell."""
-    _mext_run(test_level, mul_dsp, "cocotb_test_gyrfalcon_mext", recovery)
+@pytest.mark.parametrize("build", list(BUILDS))
+def test_gyrfalcon_mext(request, test_level, description, mul_dsp, recovery, build):
+    """Pytest wrapper: one Verilator build per (build, level, MUL_DSP) cell."""
+    _mext_run(test_level, mul_dsp, "cocotb_test_gyrfalcon_mext", recovery, build)

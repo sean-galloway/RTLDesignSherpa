@@ -35,7 +35,7 @@ What follows is what an observer outside the core can rely on, and what it canno
 ## What is not guaranteed
 
 - **Execution order.** Independent instructions execute in any order. A load may read memory before an older independent instruction executes.
-- **Speculative reads.** A load on a wrong path may read memory and then be discarded. The cacheless and cached builds read only cacheable memory speculatively; the **uncached window** (stage 5, `UC_BASE` / `UC_MASK`) is accessed only by the instruction at the ROB head, because an MMIO read can have side effects that cannot be undone (G15).
+- **Speculative reads.** A load on a wrong path may read memory and then be discarded. The cacheless and cached builds read only cacheable memory speculatively; the **uncached window** (stage 5, `UC_BASE` / `UC_MASK`) is read only by the instruction at the ROB head, with every committed store drained and no interrupt allowed while the read is in flight, because an MMIO read can have side effects that cannot be undone (G15).
 - **Timing.** The number of cycles between two retirements depends on dependences, structural limits and recovery; it is reported, not specified (PRD §2).
 
 ## Memory disambiguation

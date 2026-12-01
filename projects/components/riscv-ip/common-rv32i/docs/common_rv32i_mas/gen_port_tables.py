@@ -155,6 +155,7 @@ PDESC_MOD = {
     ("rv32_bpred", "BHT_ENTRIES"): "BHT counters, a power of two >= BTB_ENTRIES",
     ("rv32_bpred", "FETCH_W"): "Lookup slots: 1, or 2 (the 8-byte-aligned pair holding lookup_pc)",
     ("rv32_icache", "FETCH_W"): "Words per fetch: 1, or 2 (the pair; requires AXI_DW = 64)",
+    ("rv32_icache", "PC_FREE"): "0: the consumer holds while the cache stalls (peregrine); 1: its PC moves on (gyrfalcon), the read registers read at fetch_addr_next_nw every cycle",
     ("rv32_axi4_arb", "FIW"): "Fabric id width, AXI_IW + MI_W (derived)",
     ("rv32_axi4_arb", "AXI_IW"): "Master-side id width",
     ("rv32_icache", "AXI_DW"): "Fabric data width, 32 or 64",

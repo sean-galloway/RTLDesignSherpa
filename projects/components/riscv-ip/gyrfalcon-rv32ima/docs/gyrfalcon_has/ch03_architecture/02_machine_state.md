@@ -34,11 +34,12 @@ Where the architectural registers live is an implementation matter the program c
 | mcause | Cause | Detected | mtval |
 |--------|-------|----------|-------|
 | 0 | Instruction address misaligned (a taken branch, JAL or JALR to a target with bit 1 set) | ALU execute | the target |
-| 1 | Instruction access fault | I\$ refill error (stage 5) | the PC |
+| 1 | Instruction access fault | I\$ refill error (cached build, stage 5) | the PC |
 | 2 | Illegal instruction (decode; or a CSR that does not exist, or a write to a read-only CSR) | decode / the head CSR unit | the instruction word |
 | 3 | Breakpoint (`ebreak`) | decode | the PC |
 | 4 / 6 | Load / store address misaligned | LSU address stage | the address |
-| 5 / 7 | Load / store access fault | D\$ / uncached port error (stage 5) | the address |
+| 5 | Load access fault | D\$ / uncached port error (cached build, stage 5) | the address |
+| 7 | Store access fault | never raised: a store's bus error arrives after it committed and is platform interrupt 16 (below) | - |
 | 11 | Environment call from M-mode (`ecall`) | decode | 0 |
 
 : Exceptions
@@ -47,4 +48,4 @@ Every exception is **precise at retire**: it is recorded in the instruction's RO
 
 ## Interrupts
 
-Machine software, timer and external interrupts (levels on `irq_software`, `irq_timer`, `irq_external`; stage 5 adds platform interrupt 16), with `rv32_csr`'s priority (16 > MEI > MSI > MTI). An interrupt is taken at the ROB head, between two retirements: the head instruction does not execute, `mepc` is its PC, and it reports as a trap beat. The instruction after an `mret` cannot be interrupted until it leaves the head (peregrine TASK-007's progress rule), so every interrupt return retires at least one instruction.
+Machine software, timer and external interrupts (levels on `irq_software`, `irq_timer`, `irq_external`; and, in the cached build, platform interrupt 16: a bus error with no instruction to trap, a store's or amber's write-back, reported in `mbuserr`), with `rv32_csr`'s priority (16 > MEI > MSI > MTI). An interrupt is taken at the ROB head, between two retirements: the head instruction does not execute, `mepc` is its PC, and it reports as a trap beat. The instruction after an `mret` cannot be interrupted until it leaves the head (peregrine TASK-007's progress rule), so every interrupt return retires at least one instruction.

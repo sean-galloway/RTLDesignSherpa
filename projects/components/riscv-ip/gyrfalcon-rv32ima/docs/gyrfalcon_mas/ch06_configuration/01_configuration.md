@@ -23,7 +23,7 @@
 
 # Configuration
 
-| Parameter | Default | Legal now (stage 3) | Planned |
+| Parameter | Default | Legal now (stage 5) | Planned |
 |-----------|---------|---------------------|---------|
 | `RESET_ADDR` | 0 | any word-aligned address | |
 | `DISPATCH_W` | 2 (stage 3) | 1 or 2 | |
@@ -38,7 +38,8 @@
 | `M_EXT` | 1 (stage 2) | 0 or 1 | |
 | `BP_EN` | 1 (stage 4) | 0 or 1 | |
 | `BTB_ENTRIES`, `BHT_ENTRIES` | 32, 256 (stage 4) | powers of two, BHT >= BTB | |
-| `CACHE_EN` | 0 | 0 | 1 at stage 5 (inside `gyrfalcon_top`) |
+| `CACHE_EN` | 0 (the core); 1 inside `gyrfalcon_top` (stage 5) | 0 or 1 | |
+| `UC_BASE`, `UC_MASK` | `0x1000_0000`, `0xF000_0000` (stage 5) | any; the CLINT decode wins | |
 | `A_EXT` | - | - | added at stage 6 |
 | `NUM_CKPT` | 4 (stage 4) | a power of two >= 2 | |
 | `MUL_DSP` | 1 (stage 2) | 0 or 1 | |
@@ -47,4 +48,6 @@
 
 A value outside the stage's legal set fails elaboration with an `$error` naming the stage that brings it (and `gyrfalcon_rename` checks the sizing invariant).
 
-The DV top `gyrfalcon_tb_top` exposes `ROB_ENTRIES` and `SB_ENTRIES` (with `NUM_PREGS` derived) so directed tests can shrink the structures.
+The DV top `gyrfalcon_tb_top` exposes `ROB_ENTRIES` and `SB_ENTRIES` (with `NUM_PREGS` derived) so directed tests can shrink the structures. `gyrfalcon_sys_tb_top` exposes the same, plus `MTIME_DIV` and `RSP_SCRAMBLE` (peregrine's amber response scrambler).
+
+`gyrfalcon_top` adds the cached build's parameters (stage 5): `ICACHE_BYTES` 4096 and `ICACHE_LINE` 64 (peregrine P9), `AXI_DW` 64 (required: the fetch pair is one I\$ beat), `AXI_IW` 4, `MTIME_DIV` 1, amber's `DC_SETS` / `DC_WAYS` / `DC_LINE` 128 / 4 / 64 (32 KiB), and `UC_BASE` / `UC_MASK`, passed to the core.

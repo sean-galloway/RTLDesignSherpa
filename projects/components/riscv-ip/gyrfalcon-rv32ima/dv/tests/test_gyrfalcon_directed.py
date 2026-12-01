@@ -48,7 +48,9 @@ _DV_DIR = str(Path(__file__).resolve().parents[1])
 if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
-from tbclasses.gyrfalcon.gyrfalcon_tb import GyrfalconTB, load_peregrine   # noqa: E402
+from tbclasses.gyrfalcon.builds import BUILDS  # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import core_held, core_of, tb_class  # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import load_peregrine                # noqa: E402
 
 bat = load_peregrine("battery")
 
@@ -94,7 +96,7 @@ class EventCounter:
 
     def __init__(self, dut) -> None:
         self.dut = dut
-        self.core = dut.u_gyrfalcon_core
+        self.core = core_of(dut)
         self.counts = {}
         self.enabled = False
 
@@ -115,7 +117,7 @@ class EventCounter:
         while True:
             await FallingEdge(self.dut.clk)
             await ReadOnly()
-            if not self.enabled or int(self.dut.mem_wait.value) or not int(self.dut.rst_n.value):
+            if not self.enabled or core_held(self.dut) or not int(self.dut.rst_n.value):
                 continue
             self._bump("rob_full_free_empty",
                        int(c.u_rob.free_cnt.value) == 0 and int(c.u_rename.free_cnt.value) == 0)
@@ -204,9 +206,9 @@ async def _directed(dut, name):
     level = os.environ.get("TEST_LEVEL", "func")
     dsp = os.environ.get("MUL_DSP", "1")
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
-        f"directed_{name}_{os.environ['RECOVERY']}_dsp{dsp}_{level}"
+        f"directed_{name}_{os.environ['BUILD']}_{os.environ['RECOVERY']}_dsp{dsp}_{level}"
     elf = build_elf(name, work_dir)
-    tb = GyrfalconTB(dut, reset_addr=bat.LINK_BASE)
+    tb = tb_class(dut)(dut, reset_addr=bat.LINK_BASE)
     await tb.ensure_clock()
     ev = EventCounter(dut)
     ev.reset()
@@ -248,10 +250,13 @@ RECOVERY = {"ckpt": 1, "flush": 0}
 @pytest.mark.parametrize("cocotb_testcase, mul_dsp", CASES,
                          ids=[f"{c[0].rsplit('_', 1)[1]}_dsp{c[1]}" for c in CASES])
 @pytest.mark.parametrize("recovery", list(RECOVERY))
-def test_gyrfalcon_directed(request, cocotb_testcase, mul_dsp, test_level, description, recovery):
-    """Pytest wrapper: one Verilator build per (program, MUL_DSP, level) cell."""
+@pytest.mark.parametrize("build", list(BUILDS))
+def test_gyrfalcon_directed(request, cocotb_testcase, mul_dsp, test_level, description, recovery,
+                            build):
+    """Pytest wrapper: one Verilator build per (build, program, MUL_DSP, level) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"{cocotb_testcase}_dsp{mul_dsp}_{recovery}_{test_level}"
+    toplevel, filelist = BUILDS[build]
+    name = f"{cocotb_testcase}_{build}_dsp{mul_dsp}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -259,18 +264,19 @@ def test_gyrfalcon_directed(request, cocotb_testcase, mul_dsp, test_level, descr
 
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists/gyrfalcon_tb.f",
+        filelist_path=filelist,
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="gyrfalcon_tb_top",
+        toplevel=toplevel,
         module=module,
         testcase=cocotb_testcase,
         sim_build=sim_build,
         extra_env={
-            "DUT": "gyrfalcon_tb_top",
+            "DUT": toplevel,
+            "BUILD": build,
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
             "RECOVERY": recovery,

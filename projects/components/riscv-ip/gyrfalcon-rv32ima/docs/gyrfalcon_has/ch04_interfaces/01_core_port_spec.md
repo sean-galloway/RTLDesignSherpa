@@ -47,13 +47,15 @@
 | `BP_EN` | parameter | `bit` | `1'b1` | Branch prediction: 1 (stage 4, rv32_bpred with FETCH_W = 2); 0 predicts not taken |
 | `BTB_ENTRIES` | parameter | `int` | `32` | Predictor BTB entries (P5: 32) |
 | `BHT_ENTRIES` | parameter | `int` | `256` | Predictor BHT counters (P5: 256) |
-| `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1 with stage 5 |
+| `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1: the cached build inside gyrfalcon_top (stage 5) |
+| `UC_BASE` | parameter | `logic [31:0]` | `32'h1000_0000` | Uncached window base: an address is uncached when (addr & UC_MASK) == UC_BASE (peregrine P7, TASK-005) |
+| `UC_MASK` | parameter | `logic [31:0]` | `32'hF000_0000` | Uncached window mask (default 0x1000_0000 / 0xF000_0000: 0x1000_0000 - 0x1FFF_FFFF) |
 
 : gyrfalcon_core parameters
 
 <!-- /GEN -->
 
-Stage 4 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE` 0 or 1, `NUM_CKPT` a power of two of at least 2, and `CACHE_EN = 0` (`M_EXT`, `MUL_DSP`, `BP_EN` and `RESTORE_REG` either value); any other value fails elaboration with an `$error`.
+Stage 5 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE` 0 or 1, `NUM_CKPT` a power of two of at least 2, and `CACHE_EN` either value (`CACHE_EN = 1` is the core inside `gyrfalcon_top`, Chapter 4.5; `M_EXT`, `MUL_DSP`, `BP_EN` and `RESTORE_REG` either value); any other value fails elaboration with an `$error`.
 
 ## Ports
 
@@ -70,17 +72,25 @@ Stage 4 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE` 0 or 1, `
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
 | `imem_addr` | output | `[31:0]` | Fetch address (the PC register) |
+| `imem_addr_next` | output | `[31:0]` | r_pc after this edge (the I\$ read address) |
 | `imem_rdata` | input | `[63:0]` | the 8-byte-aligned pair holding imem_addr |
+| `imem_stall` | input | `1` | CACHE_EN: the pair is not there yet |
+| `imem_fault` | input | `1` | CACHE_EN: the pair's refill failed |
 
 : gyrfalcon_core ports: Instruction fetch
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
-| `dmem_req` | output | `1` | Data request this cycle (a load in the LSU's address stage, or a store-buffer drain); gated by mem_wait |
+| `dmem_req` | output | `1` | Data request presented (a load in the LSU's address stage, a store-buffer drain, or the request in the LSU's skid); gated by mem_wait. Cacheless it is taken at once; CACHE_EN: held, unchanged, until dmem_ready |
+| `dmem_ready` | input | `1` | CACHE_EN: the request is taken this cycle (not read in the cacheless build) |
 | `dmem_addr` | output | `[31:0]` | Word address of the request |
-| `dmem_rdata` | input | `[31:0]` | Read data for the previous cycle's request (registered read) |
+| `dmem_rdata` | input | `[31:0]` | Read data: the previous cycle's request (cacheless, registered read); with dmem_rvalid (CACHE_EN) |
+| `dmem_rvalid` | input | `1` | CACHE_EN: the response to the access in flight (one per accepted request, any cycles later) |
+| `dmem_rerr` | input | `1` | CACHE_EN: the response is a bus error (a load: EXC_LFAULT; a store: the wrapper's) |
 | `dmem_wstrb` | output | `[3:0]` | Byte strobes; nonzero only on a drain (a committed store) |
 | `dmem_wdata` | output | `[31:0]` | Lane-aligned store data |
+| `fencei_req` | output | `1` | CACHE_EN: fence.i at the ROB head with every committed store in memory; clean the D\$, invalidate the I\$ |
+| `fencei_done` | input | `1` | CACHE_EN: both are done (fence.i commits) |
 
 : gyrfalcon_core ports: Data access
 
@@ -89,8 +99,11 @@ Stage 4 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE` 0 or 1, `
 | `irq_software` | input | `1` | Machine software interrupt (level) |
 | `irq_timer` | input | `1` | Machine timer interrupt (level) |
 | `irq_external` | input | `1` | Machine external interrupt (level) |
+| `irq_buserr` | input | `1` | CACHE_EN: platform interrupt 16, a bus error with no instruction to trap (amber's write-back, a store's drain) |
+| `buserr_info` | input | `[31:0]` | CACHE_EN: mbuserr's value {addr[31:2], overflow, valid} |
+| `buserr_clear` | output | `1` | CACHE_EN: a write to mbuserr (clears the report) |
 
-: gyrfalcon_core ports: Interrupts
+: gyrfalcon_core ports: Interrupts and bus errors
 
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
@@ -132,7 +145,8 @@ Stage 4 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE` 0 or 1, `
 
 | Stage | Change |
 |-------|--------|
-| 5 | peregrine_core's cached-build handshake and bus-error ports (`dmem_req_pre`, `fencei_req`, `imem_fault`, `dmem_fault`, `irq_buserr`, `buserr_info`, `buserr_clear`) and the pre-hold fetch address, for `gyrfalcon_top` |
 | 6 | RVFI carries the `aq` / `rl` bits of A instructions (G21) |
+
+Stage 5 added the cached build's ports, not peregrine_core's (a held core's `dmem_req_pre` / `dmem_fault`) but a handshake for per-port stalls: `imem_addr_next`, `imem_stall` and `imem_fault` on the fetch side; `dmem_ready`, `dmem_rvalid` and `dmem_rerr` on the data side (one response per accepted request, any cycles later); `fencei_req` / `fencei_done`; and `irq_buserr`, `buserr_info`, `buserr_clear`. The cacheless build ties them off and keeps its contract (Chapter 4.2).
 
 : Planned port changes

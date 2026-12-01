@@ -39,6 +39,17 @@
 //          word select goes.  Which slots are live is the fetch unit's
 //          business.
 //
+//          PC_FREE = 1 (gyrfalcon's per-port stalls, its TASK-001 stage 5):
+//          the core does not hold while the cache stalls.  Its PC keeps the
+//          fetch address when nothing is taken and moves on a redirect, so
+//          the PC after an edge is always fetch_addr_next_nw (hold is the
+//          core's own, mem_wait-style, hold).  The read registers then read
+//          at fetch_addr_next_nw every unheld cycle, the replay cycle
+//          included: if the PC moves during the replay, the next hit test is
+//          against the new PC's tag, not the refilled line's.  A read in the
+//          last beat's cycle returns the old tag and is replaced by the
+//          replay's.  PC_FREE = 0 is peregrine's contract, unchanged.
+//
 //          Miss: one INCR burst of the whole line from its first beat
 //          (LINE_BYTES / (AXI_DW/8) beats, no critical-word-first), each
 //          beat written to the data RAM; the last beat writes the tag and
@@ -76,6 +87,8 @@
 //   - LINE_BYTES: line size, a power of two, >= AXI_DW/8 (PRD P9: 64).
 //   - AXI_DW: fabric data width, 32 or 64.
 //   - AXI_IW: AXI id width; the I$ always uses id 0.
+//   - PC_FREE: 0 (default; peregrine, the core holds on stall) or 1 (the
+//     core's PC moves while the cache stalls; above).
 //
 // Notes:
 //   - The data and tag RAMs have no reset; the valid bits do, and a hit
@@ -100,7 +113,8 @@ module rv32_icache #(
     parameter int SIZE_BYTES = 4096,
     parameter int LINE_BYTES = 64,
     parameter int AXI_DW     = 64,
-    parameter int AXI_IW     = 4
+    parameter int AXI_IW     = 4,
+    parameter bit PC_FREE    = 1'b0
 ) (
     input  logic                clk,
     input  logic                rst_n,
@@ -266,8 +280,15 @@ module rv32_icache #(
     // Its read (with the data's, below) happens only while the core is not
     // held, or in the replay cycle, after the write: never in the last
     // beat's cycle, when the core is held for the refill.
-    assign w_rd_pc    = w_replay ? fetch_addr : fetch_addr_next_nw;
-    assign w_rd_en    = ~hold | w_replay;
+    if (PC_FREE) begin : g_pc_free
+        assign w_rd_pc = hold ? fetch_addr : fetch_addr_next_nw;
+        assign w_rd_en = 1'b1;
+        logic w_unused_free;
+        assign w_unused_free = &{1'b0, w_replay};   // read at the next PC regardless
+    end else begin : g_pc_held
+        assign w_rd_pc = w_replay ? fetch_addr : fetch_addr_next_nw;
+        assign w_rd_en = ~hold | w_replay;
+    end
     assign w_idx_next = w_rd_pc[OFF_W +: IDX_W];
 
     always_ff @(posedge clk) begin

@@ -113,3 +113,30 @@ The default was routed twice: with the slot-1 wait, then without it (above). Dro
 gyrfalcon runs at 38 to 40 MHz, about half the 75 MHz floor. G22 is "report, don't chase": this is the number. Every build fails on the same path family: 31 logic levels, 80% of the delay routing, from the ROB head through the head instruction's commit decode, the CDB tag, wakeup in the LS station, the LS and ALU select chains, into the issue-sequence stamp in the ROB (`r_iss`, the G19 observation field). The restore is not on it in either variant. Wakeup and select, the expected critical path, is the bulk; the commit decode ahead of it and the observation stamp behind it lengthen it.
 
 **The restore point, decided here.** The same-cycle restore saves a cycle per mispredict (4.0% fewer cycles on both the random streams and the predictor streams) and routes within placement noise of the registered one: 25.05 and 26.07 ns in two runs, against 25.42 ns. The decision rests on cycles: 4.2% more IPC, and between 1.6% and 5.8% more IPC times clock at the measured periods. It ships as the default (`RESTORE_REG = 0`); the registered restore stays a build option and a regression cell.
+
+## The cached build (stage 5, measured)
+
+The same 40 `SEED = 2026` streams and the same predictor programs on `gyrfalcon_top` over the behavioral AXI4 memory (`gyrfalcon_sys_tb_top`); the architectural traces equal the cacheless cells':
+
+| Build | Stream cycles | IPC | Predictor-stream cycles |
+|--------------------------------------|----------:|------:|----------:|
+| Cacheless, `CKPT_RESTORE` (stage 4) | 268,843 | 0.525 | 113,040 |
+| Cached, `CKPT_RESTORE` | 382,707 | 0.369 | 113,896 |
+| Cached, `FLUSH_RESTART` | 416,049 | 0.339 | - |
+
+: Cacheless and cached cycles
+
+Every stream starts from reset with cold caches, and a stream is a few thousand instructions, so the 42% more cycles are mostly cold I\$ refills (a 64-byte line per 16 instructions) and amber misses at the memory model's latency. The predictor programs, loops that warm both caches in their first pass, show the steady state: 0.8% more in total.
+
+Stalls are per port: a refill stops only fetch, a miss only the LSU. A build that held the whole core instead (peregrine's) was not built, so the cycles that choice saves are not measured here.
+
+Clock (G22, out of context, xc7a100t-1, 0.2 ns uncertainty):
+
+| Build | WNS (ns) | Period (ns) | MHz | LUTs | FFs | RAMB36 | DSP |
+|--------------------------|----------:|---------:|-------:|---------:|---------:|-------:|-----:|
+| `gyrfalcon_core` (cacheless, stage 4) | -12.738 | 26.07 | 38.4 | 55,274 | 17,646 | 0 | 4 |
+| `gyrfalcon_top` (cached, stage 5) | -18.900 | 32.23 | 31.0 | 57,674 | 19,437 | 9 | 4 |
+
+: G22 out-of-context timing and area, the core and the cached top
+
+The cached top is 6 ns slower than the core. Its worst path is new, and it is the per-port stall's: stage A's address add, the store-buffer search and the load's outcome, the move / hold decision (can B take it, can the port), the LS station's eligibility and oldest-first select, and the issue-sequence stamp in the ROB (`r_iss`, G19): 45 levels, 76% of the delay routing. Holding a load in stage A means the station must know this cycle whether A will be free next cycle, so A's whole classification sits in front of the LS select. A register between the station and stage A (the select into a holding slot, A taking from it) would cut it; that is a follow-up, not built. G22 reports: gyrfalcon_top runs at 31 MHz.

@@ -42,11 +42,22 @@ What the core puts on the data port:
 
 A store therefore writes memory some cycles after it retires (it waits in the buffer). Software cannot observe the delay on a single hart: a younger load forwards from the buffer. `fence` and `fence.i` commit only once every committed store has drained.
 
-## Stage 5: the cached build (planned)
+## Stage 5: the cached build (built)
 
-`gyrfalcon_top` will present peregrine_top's system interface: one AXI4 master (I\$ refills, D\$ fills and write-backs, uncached accesses) through the shared `rv32_axi4_arb`, the CLINT, and the D\$ clean hook. The core side becomes:
+`gyrfalcon_top` presents peregrine_top's system interface: one AXI4 master (I\$ refills, D\$ fills and write-backs, uncached accesses) through the shared `rv32_axi4_arb`, the CLINT, and the D\$ clean hook (Chapter 4.5). Stalls are per port (the stage-5 review): nothing holds the whole core.
 
-- **Instruction side**: `rv32_icache` with `FETCH_W = 2`, returning an 8-byte pair; a fetch PC at offset 4 delivers one instruction that cycle (G12).
-- **Data side**: amber, blocking, one D\$ access in flight; the store buffer drains into amber, and loads that miss the buffer read amber. A non-blocking D\$ is out of scope (G15).
-- **Uncached window**: an access whose address matches `UC_BASE` / `UC_MASK` executes only at the ROB head (G15).
-- **Bus errors**: peregrine TASK-005's model; an access fault is precise (taken at the head), amber's failed write-back is interrupt 16 with `mbuserr`.
+- **Instruction side.** `rv32_icache` with `FETCH_W = 2` and `PC_FREE = 1` returns the 8-byte pair at `imem_addr`, read at the previous cycle's `imem_addr_next`. While it refills (`imem_stall`), fetch takes nothing; dispatch, execute and commit continue, and a redirect still moves the PC. A refill error delivers the fetch with `imem_fault` (an instruction access fault).
+- **Data side.** The core presents a request (`dmem_req`, address, strobes, data) and keeps it presented, unchanged, until `dmem_ready`; one access is in flight, and its response (`dmem_rvalid` with `dmem_rdata`, `dmem_rerr` on a bus error) arrives any number of cycles later. A load waiting on a miss holds only the LSU: the ALUs and commit continue. amber is blocking (G15): one D\$ access at a time.
+- **Uncached window** (`UC_BASE` / `UC_MASK`, default `0x1000_0000`-`0x1FFF_FFFF`; the CLINT decode wins): a load there issues only as the ROB head with every committed store drained, so it is never speculative and never repeated (G15). A store there drains after it commits, like any store.
+- **Bus errors:** a load's or a fetch's is precise; a store's arrives after it committed and is imprecise, platform interrupt 16 with `mbuserr` (Chapter 4.3).
+
+What the core puts on the data port in the cached build:
+
+| Request | When | Speculative? |
+|---------|------|--------------|
+| Cacheable load | The load's address stage, when no older store overlaps it and the port can take it | Yes: a wrong-path load may read amber |
+| Uncached load | Only as the drained ROB head | No |
+| Store drain | The oldest committed entry, with no load in the address stage | No: only committed stores |
+| CLINT load | As a cacheable load (its reads have no side effects) | Yes |
+
+: Cached-build data requests

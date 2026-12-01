@@ -1,7 +1,7 @@
 # TASK-001: build gyrfalcon, the out-of-order RV32IM / RV32IMA core, in the PRD §7 stages
 
 **Priority:** P2
-**Status:** active (filed and started 2026-11-29; stages 1-4 of 6 done)
+**Status:** active (filed and started 2026-11-29; stages 1-5 of 6 done)
 **Owner:** Claude (owner, 2026-11-29: "start gyrfalcon with the PRD")
 
 ## What
@@ -280,7 +280,94 @@ Gate results (2026-11-30):
   ROB-head commit decode into wakeup and LS / ALU select (31 levels, 80%
   route) in all four builds.
 
-### Stage 5 -- next
+### Stage 5, caches, fabric and CLINT -- done 2026-12-01
 
-`CACHE_EN = 1`: the I$, amber as the D$, the AXI fabric, the CLINT, the
-uncached window at the ROB head, `fence.i` through the caches.
+Owner: "proceed on stage 5" (2026-11-30).  Built to the stage-5 review
+(MAS 4.10, 2026-11-29): per-port stalls, and a store's bus error as
+interrupt 16 (option a).
+
+RTL:
+- `gyrfalcon_top` (new): the core at `CACHE_EN = 1`, `rv32_icache`
+  (`FETCH_W = 2`, `PC_FREE = 1`), amber, `rv32_uc_axi`, `rv32_clint`,
+  `rv32_axi4_arb` on one AXI4 master; peregrine_top's interface and map.
+  No core hold: decode, route, one access in flight; the clean engine and
+  fence.i's clean-then-invalidate; a store-error sticky merged with
+  amber's write-back error into interrupt 16 / mbuserr.
+- Core: the I$ stall stops the fetch buffer only (the take is 0 with one
+  slot free too -- the stage-4 rule buffered an undelivered word, found
+  by the first cached rv32ui run); the PC moves on a redirect while the
+  I$ stalls (`imem_addr_next`); a fetch fault completes as EXC_IFAULT;
+  fence.i waits for `fencei_done`; no interrupt on an uncached load in
+  flight or a fence.i in its sequence; rv32_csr `BUSERR_EN = CACHE_EN`.
+- LSU: a valid / ready data port, one access in flight and a skid (a
+  request is never withdrawn); stage A holds a load that cannot move (the
+  LS station stops selecting), B waits on a late response and claims
+  CDB1 again; an error response is EXC_LFAULT; uncached loads only as the
+  drained head (`r_ucw`).  Cacheless (ready high, answer next cycle) the
+  timing is stage 4's: every SEED = 2026 stream cell and the predictor
+  total reproduced exactly.
+- `rv32_icache` `PC_FREE` (common-rv32i): 1 reads at the next PC every
+  cycle, the replay included; 0 is peregrine's logic unchanged.
+
+Verification:
+- `gyrfalcon_sys_tb_top` (peregrine's AXI4 memory, error windows and
+  response scrambler) and a `sys` build axis on every suite; stream cells
+  `w2_sys`, `w2_flush_sys`; predictor build `ckpt_sys`.
+- `test_gyrfalcon_sys.py`: peregrine's clint_basic, irq_basic (unaimed:
+  66-81 interrupts a run), irq_lock (76 / 87 aimed at waiting requests),
+  smc_basic, io_basic, buserr_wb; gyrfalcon's buserr_sync_g (spike
+  lockstep) and buserr_store; an rv32ui stall soak; both recovery modes.
+- New checks on every cached run: the D-side request contract and the
+  uncached-read count.
+- `rename_basic.s` test 5 runs twice (a cold I$ starved its filler loads);
+  irq_basic dropped peregrine's aimed source (3 interrupts landed in a
+  loop of hits, 4 required).
+
+- `irq_uc.s` (gyrfalcon): timer interrupts raised exactly while an
+  uncached load is in the LSU, the window's reads counted.
+
+Gate results (2026-12-01):
+- FULL `make clean-all && make run-all-full-parallel`: 264/264, 0 reruns
+  (88 tests x gate / func / full).  peregrine's I$ unit test and its
+  cached and bus-error suites at full: 36/36 (PC_FREE = 0 unchanged).
+- SEED = 2026 at full: the cacheless cells reproduce stage 4 exactly
+  (268,843 / 280,167 / 309,335 / 305,216 / 315,621; predictor total
+  113,040); cached `w2_sys` 382,707 cycles (IPC 0.369, cold caches every
+  seed), `w2_flush_sys` 416,049; all seven stream cells retire identical
+  traces; predictor `ckpt_sys` 113,896 (0.8% over cacheless).
+- Mutation (cached cells, func, no reruns): M25-M40, 16 mutants.  First
+  run: 14 caught; M28 (interrupt on an uncached load in flight) survived
+  because nothing aimed an interrupt there -- `irq_uc.s` then failed on
+  the unmutated RTL (each load read twice: an interrupt pending as the
+  load completed was taken on the done load, which re-executed).  Fix:
+  `uc_busy` holds one cycle past the writeback (`r_uc_wb`); M28 and M40
+  are caught by irq_uc.  M38 (the wrapper takes a core request while a
+  clean is wanted) survives, near-equivalent: amber's ready is low while
+  it cleans and fence.i presents nothing then; only the TB clean hook
+  racing a store could reach it.
+- The first FULL failed 2 cells (`m_basic` sys, 25% stalls): the event
+  counters skipped `mem_wait` cycles, which on the cached top stall only
+  the memory; `core_held` fixed it.
+- G22 OOC (xc7a100tcsg324-1, 13.333 ns, 0.2 ns uncertainty):
+  `gyrfalcon_top` WNS -18.900 ns (32.23 ns, 31.0 MHz), 57,674 LUTs,
+  19,437 FFs, 9 RAMB36, 4 DSP.  New worst path: stage A's address and
+  buffer search -> move / hold -> LS station select -> `r_iss` (45
+  levels, 76% route).  Reported, not chased; the fix would be a register
+  between the LS station and stage A.  The routed build predates the
+  one-flop `r_uc_wb` fix (not on that path).
+
+Docs: MAS 4.10 rewritten as built (with results), LSU / core / shared
+blocks / overview / configuration / commit / memory / verification
+(stage-5 DV and mutants); HAS ch04 memory contract, trap and interrupt
+behaviour (bus errors), the new `gyrfalcon_top` port spec, system
+overview, machine state, integration, performance (the cached build and
+its clock), verification, build plan; port tables regenerated (core, LSU,
+top); workbook 177 citations (new C_top / D_top, the LSU port tables);
+common-rv32i's I$ chapter, parameter table and workbook (PC_FREE); PRD
+§3 / §4.7 / G15 / history; handbook note
+[[per-port-stalls-break-held-consumer-contracts]].
+
+### Stage 6 -- next
+
+gyrfalcon-A (`A_EXT = 1`): LR/SC and the AMOs at the ROB head; rv32ua,
+arch-test A, the A directed suite, the baseline trace unchanged.

@@ -38,7 +38,8 @@ if _ARCH_DIR not in sys.path:
     sys.path.insert(0, _ARCH_DIR)
 
 from rv32_arch_test import LINK_BASE, run_tohost                    # noqa: E402
-from tbclasses.gyrfalcon.gyrfalcon_tb import GyrfalconTB           # noqa: E402
+from tbclasses.gyrfalcon.builds import BUILDS                      # noqa: E402
+from tbclasses.gyrfalcon.gyrfalcon_tb import tb_class              # noqa: E402
 
 MEM_WORDS = 1 << 19          # 2 MiB: jal-01 is a 1.7 MiB image
 MAX_CYCLES = 400_000
@@ -52,8 +53,10 @@ async def cocotb_test_gyrfalcon_arch(dut):
     dsp = os.environ.get("MUL_DSP", "1")
     ext = os.environ.get("ARCH_EXT", "M")
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
-        f"arch_test_{ext}_{os.environ['RECOVERY']}_dsp{dsp}_{level}"
-    tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
+        f"arch_test_{ext}_{os.environ['BUILD']}_{os.environ['RECOVERY']}_dsp{dsp}_{level}"
+    # the cached build cleans the D$ after tohost: the signature is read
+    # from the memory array
+    tb = tb_class(dut, arch=True)(dut, reset_addr=LINK_BASE)
     await run_tohost(dut, tb, f"gyrfalcon_dsp{dsp}", repo_root, level, work_dir,
                      MEM_WORDS, MAX_CYCLES, ext=ext)
 
@@ -71,28 +74,31 @@ RECOVERY = {"ckpt": 1, "flush": 0}
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_arch {lvl}") for lvl in reg_level_grid()])
 @pytest.mark.parametrize("recovery", list(RECOVERY))
-def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp, recovery):
-    """Pytest wrapper: one Verilator build per (level, cell)."""
+@pytest.mark.parametrize("build", list(BUILDS))
+def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp, recovery, build):
+    """Pytest wrapper: one Verilator build per (build, level, cell)."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"cocotb_test_gyrfalcon_arch_{ext.lower()}_dsp{mul_dsp}_{recovery}_{test_level}"
+    toplevel, filelist = BUILDS[build]
+    name = f"cocotb_test_gyrfalcon_arch_{ext.lower()}_{build}_dsp{mul_dsp}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path="projects/components/riscv-ip/gyrfalcon-rv32ima/dv/filelists/gyrfalcon_tb.f",
+        filelist_path=filelist,
     )
     run(
         python_search=[tests_dir],
         verilog_sources=verilog_sources,
         includes=includes,
-        toplevel="gyrfalcon_tb_top",
+        toplevel=toplevel,
         module=module,
         testcase="cocotb_test_gyrfalcon_arch",
         sim_build=sim_build,
         extra_env={
-            "DUT": "gyrfalcon_tb_top",
+            "DUT": toplevel,
+            "BUILD": build,
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
             "RECOVERY": recovery,

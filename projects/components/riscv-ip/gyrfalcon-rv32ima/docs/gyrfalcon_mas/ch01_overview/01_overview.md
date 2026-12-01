@@ -39,13 +39,14 @@ An instruction flows down the center column in program order (fetch, the two-slo
 | `gyrfalcon_rename` | `rtl/fub/gyrfalcon_rename.sv` | Speculative and committed maps, the free list, busy bits; two renames with the intra-pair bypass; branch checkpoints | Built (1, 3, 4) |
 | `gyrfalcon_rob` | `rtl/fub/gyrfalcon_rob.sv` | Reorder buffer; two allocations, two head views; prediction fields, tail restore | Built (1, 3, 4) |
 | `gyrfalcon_rs` | `rtl/fub/gyrfalcon_rs.sv` | Reservation station (three instances); two insert ports; younger-entry kill | Built (1, 3, 4) |
-| `gyrfalcon_lsu` | `rtl/fub/gyrfalcon_lsu.sv` | Store buffer, address stage, load writeback, drain; restore kill | Built (1, 4) |
+| `gyrfalcon_lsu` | `rtl/fub/gyrfalcon_lsu.sv` | Store buffer, address stage, load writeback, drain; restore kill; the data-port handshake and the uncached window | Built (1, 4, 5) |
 | `gyrfalcon_prf` | `rtl/fub/gyrfalcon_prf.sv` | Physical register file | Built (1) |
 | `gyrfalcon_pkg` | `rtl/includes/gyrfalcon_pkg.sv` | Exception codes, recovery modes, serializing kinds | Built (1) |
 | `rv32i_decode`, `rv32i_imm_gen`, `rv32i_alu`, `rv32_csr` | common-rv32i | Shared | Built (1) |
 | `rv32_mdu` | common-rv32i | M unit (divider) | Built (2) |
 | `rv32_bpred` | common-rv32i | Branch predictor, `FETCH_W = 2` | Built (4) |
-| `rv32_icache`, amber, `rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb`, `gyrfalcon_top` | common-rv32i / cache-ip / this area | Caches and fabric | Planned (5) |
+| `gyrfalcon_top` | `rtl/top/gyrfalcon_top.sv` | The cached build: the core, the caches, the CLINT, the uncached port and the fabric | Built (5) |
+| `rv32_icache` (`PC_FREE = 1`), amber, `rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb` | common-rv32i / cache-ip | Caches and fabric | Built (5) |
 
 : Blocks
 
