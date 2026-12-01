@@ -36,19 +36,22 @@ cover_ovt_t2
 #   prove_l2_mard    PASS, depth 60 (6369 s, rc=0)
 #   prove_l2_rplline STOPPED at depth 60: no failure through frame 45 (28 h, rc none)
 #     (bound 30 needs depth >= 32; the f3 / kcnt mutants fail it at step 39)
-#   prove_l3d G1+G2+count lemma: PROVEN, k-induction k=12 (516 s, rc=0)
-#   prove_l3d G3 (CD refused <= SIG), BMC boolector: STOPPED at depth 61: no failure through step 21 (28 h, rc none)
-#     G3 k-induction (k=16): UNKNOWN: induction fails on ap_l3d_cd, base case clean to 16 (467 s, rc=4)
-#     G3 abc pdr: STOPPED at depth 16: no verdict (18 h, rc none)
-#     G3 k-induction + strengthening lemmas (queued / outstanding snoop entries
-#       live and foreign, CRs owed = entries, occupancy, IO slot registers; scratch
-#       only, not in the wrapper): UNKNOWN: induction fails on ap_l3d_dir, base case clean to 16 (490 s, rc=4)
-#       -- remaining CTI: r_iow_slot_vld drops while the IO write slot still owes a
-#       CR; G3 is BMC-clean to the steps above, NOT proven
+#   prove_l3d G1 + G2 + G3 (CD refused <= SIG) + the count lemma + the P_L3D_LEM
+#     lemmas: PROVEN, k-induction k=16 (135 s, rc=0; 2026-12-01, onyx ISSUE-003).
+#     The lemmas (ap_l3d_dir) close the gap the earlier attempts left: the IO
+#     write slot register is live, undelivered (r_iow_done low) and implies
+#     r_iow_busy; an IO write on the write port implies r_iow_busy, and for
+#     the slot r_cr_left == 0 (it is selected only gathered).  So at most
+#     two IO-owned slots (read, write) are ungathered and SIG = 1 holds for
+#     the IO buffer.  The superseded attempts: G3 by BMC clean through
+#     step 34 / 21 / 20 (N=2/3/4, 28 h, stopped); plain k-induction rc=4;
+#     abc pdr no verdict in 18 h; lemmas without the three IO write-port
+#     facts rc=4 (CTI: r_iow_slot_vld dropping while the slot owed a CR).
 #   E=0 replay-overtake runs stopped (E=4 includes every E=0 behaviour: all
 #   fairness assumptions are wait < E).
 #   G3 writer-count cover (3 IO-owned slots owing CRs; 2 IO write slots; a CD
-#     refused 2 cycles): STOPPED at depth 40: no failure through step 19 (11 h, rc none)
+#     refused 2 cycles): STOPPED at depth 40: no failure through step 19 (11 h, rc none);
+#     superseded: the G3 proof shows the state unreachable
 #   ovt_abs_t1 (E=0) PASS, depth 80 (180 s, rc=0)
 #   ovt_abs_t2 (E=0) PASS, depth 110 (2621 s, rc=0)
 #   ovt_mar_t1 (E=0) PASS, depth 80 (109 s, rc=0)
@@ -95,8 +98,8 @@ prove_l4_1wr: mode bmc
 prove_l4_1wr: depth 55
 prove_l4rr: mode bmc
 prove_l4rr: depth 55
-prove_l3d: mode bmc
-prove_l3d: depth 61
+prove_l3d: mode prove
+prove_l3d: depth 16
 prove_l2_absrr: mode bmc
 prove_l2_absrr: depth 87
 prove_l2_rplline: mode bmc
@@ -150,7 +153,7 @@ prove_l1b: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L1B formal
 prove_l4: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L4 formal_onyx_ccu_live.sv
 prove_l4_1wr: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DA_ONE_WR -DP_L4 formal_onyx_ccu_live.sv
 prove_l4rr: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L4RR formal_onyx_ccu_live.sv
-prove_l3d: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L3D formal_onyx_ccu_live.sv
+prove_l3d: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L3D -DP_L3D_LEM formal_onyx_ccu_live.sv
 prove_l2_absrr: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L2ABSRR formal_onyx_ccu_live.sv
 prove_l2_rplline: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L2RPLLINE formal_onyx_ccu_live.sv
 prove_l2_mard: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L2MARD formal_onyx_ccu_live.sv
@@ -163,7 +166,7 @@ ovt_rpl_t2: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=4 -DLIVE_T=2 -DP_L2OVT -DP_
 cover_ovt_t1: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=4 -DLIVE_T=1 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 -DP_COVER_OVT formal_onyx_ccu_live.sv
 cover_ovt_t2: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=2 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 -DP_COVER_OVT formal_onyx_ccu_live.sv
 proc
-expose onyx_ccu/w:w_gathered onyx_ccu/w:r_dt onyx_ccu/w:r_pd onyx_ccu/w:r_abs_done onyx_ccu/w:r_iow onyx_ccu/w:w_cand_locked onyx_ccu/w:r_rr onyx_ccu/w:r_wstate onyx_ccu/w:r_aw_old onyx_ccu/w:w_wb_blocked onyx_ccu/w:r_iow_slot_vld onyx_ccu/w:r_iow_slot onyx_ccu/w:r_ar_taken onyx_ccu/w:r_nodata onyx_ccu/w:r_rpl_done onyx_ccu/w:r_mem_issued onyx_ccu/w:w_ac_all onyx_ccu/w:w_aw_younger onyx_ccu/w:r_rack onyx_ccu/w:r_ior_busy onyx_ccu/w:r_iow_busy onyx_ccu/w:r_dir* onyx_ccu/w:r_line* onyx_ccu/w:w_sni_head* onyx_ccu/w:w_cand_addr* onyx_ccu/w:r_snq_cnt* onyx_ccu/w:r_sni_cnt* onyx_ccu/w:w_absc_vld onyx_ccu/w:w_absc_slot onyx_ccu/w:r_abs_issued onyx_ccu/w:w_absc_elig onyx_ccu/w:r_w_sel onyx_ccu/w:r_w_slot onyx_ccu/w:r_wfly_line onyx_ccu/w:r_rpl_vld onyx_ccu/w:r_rpl_slot* onyx_ccu/w:r_mar_vld
+expose onyx_ccu/w:w_gathered onyx_ccu/w:r_dt onyx_ccu/w:r_pd onyx_ccu/w:r_abs_done onyx_ccu/w:r_iow onyx_ccu/w:w_cand_locked onyx_ccu/w:r_rr onyx_ccu/w:r_wstate onyx_ccu/w:r_aw_old onyx_ccu/w:w_wb_blocked onyx_ccu/w:r_iow_slot_vld onyx_ccu/w:r_iow_done onyx_ccu/w:r_ior_slot onyx_ccu/w:r_cr_left* onyx_ccu/w:r_iow_slot onyx_ccu/w:r_ar_taken onyx_ccu/w:r_nodata onyx_ccu/w:r_rpl_done onyx_ccu/w:r_mem_issued onyx_ccu/w:w_ac_all onyx_ccu/w:w_aw_younger onyx_ccu/w:r_rack onyx_ccu/w:r_ior_busy onyx_ccu/w:r_iow_busy onyx_ccu/w:r_dir* onyx_ccu/w:r_line* onyx_ccu/w:w_sni_head* onyx_ccu/w:w_cand_addr* onyx_ccu/w:r_snq* onyx_ccu/w:r_sni* onyx_ccu/w:w_absc_vld onyx_ccu/w:w_absc_slot onyx_ccu/w:r_abs_issued onyx_ccu/w:w_absc_elig onyx_ccu/w:r_w_sel onyx_ccu/w:r_w_slot onyx_ccu/w:r_wfly_line onyx_ccu/w:r_rpl_vld onyx_ccu/w:r_rpl_slot* onyx_ccu/w:r_mar_vld
 prep -top formal_onyx_ccu_live
 memory_map
 delete t:$print

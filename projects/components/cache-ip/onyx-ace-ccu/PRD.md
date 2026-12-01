@@ -261,10 +261,11 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
      stopped clean at frames 47 / 45 / 44.
    - **The gather, G1, G2 and the count lemma:** proven unbounded by
      k-induction (k = 12) at every N.
-   - **The gather, G3** (a CD beat is refused at most SIG cycles): no
-     failure through steps 34 / 21 / 20, but not proven. k-induction is
-     inconclusive and abc pdr gave no verdict in 18 h. This is open as
-     onyx ISSUE-003.
+   - **The gather, G3** (a CD beat is refused at most SIG cycles): proven
+     by k-induction on 2026-12-01 at N = 2 / 3 / 4 (44 / 135 / 367 s;
+     onyx ISSUE-003). It needed three lemmas on the IO write port's
+     bookkeeping. They show that at most two IO-owned slots are ever
+     ungathered, so at most two peers write the IO's buffer.
    - **The pick overtake bounds** were checked at T = 1 and 2 (not at the
      shipped 64) with N = 2 / 3 / 4:
      - The absorption and the memory AR pass at every T and N; the
@@ -279,8 +280,9 @@ Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
      cycles (E = 4).
    - **Depths are BMC bounds.** Each `.sby` header gives every depth
      with its time and exit code; a run marked stopped has no exit code.
-   - **Status:** criterion 3 is met, except that G3 is not proven
-     (ISSUE-003).
+   - **Status:** criterion 3 is met. Safety holds to the BMC depths above,
+     the gather is proven unbounded, and the liveness and overtake bounds
+     hold to the depths stated.
 4. **Observation.** Every D9 event class visible on MonBus in simulation
    and captured on at least one FPGA board. **Met 2026-11-27:** the
    seven classes (TXN_START, MEM_READ, GATHER_DONE, READ_WASTED, ABSORB,

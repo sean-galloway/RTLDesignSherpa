@@ -118,18 +118,17 @@
 //   L2.mard PASS N=3 / N=4 (depth 60); N=2 BMC-clean through frame 50 (stopped).
 //   L2.rplline BMC-clean through frames 47 / 45 / 44 of depth 60 (stopped;
 //           the bound needs 32, the f3 / kcnt mutants fail it at step 39).
-//   L3d     G1 + G2 + the count lemma PROVEN (k-induction, k=12) at N=2/3/4.
-//           G3 (CD refused <= SIG) BMC-clean through step 34 / 21 / 20 (N=2 /
-//           3 / 4, stopped).  NOT proven: k-induction (k=16) fails on an
-//           unreachable state (rc=4), and with strengthening lemmas tried in a
-//           scratch copy (snoop-queue entries live and foreign, CRs owed =
-//           entries, occupancy, IO slot registers; none kept here) the
-//           remaining counterexample to induction sits in the IO write slot's
-//           bookkeeping (r_iow_slot_vld drops while the slot still owes a CR).
-//           abc pdr gave no verdict in 18 h.  The open question G3 leaves:
-//           three IO-owned slots owing CRs at once would put three writers on
-//           the IO's buffer and break SIG = 1 at N = 3; a cover for it is
-//           unreached to step 19 at N = 3 (stopped), not ruled out.
+//   L3d     G1 + G2 + G3 (CD refused <= SIG) + the count lemma PROVEN by
+//           k-induction (k=16) at N=2/3/4 with the P_L3D_LEM lemmas
+//           (ap_l3d_dir): 44 / 135 / 367 s, rc=0 (2026-12-01, onyx ISSUE-003).
+//           The deciding lemmas are three facts about the IO write port: the
+//           IO write slot register names a live, undelivered IO write slot and
+//           implies r_iow_busy; an IO write on the write port implies
+//           r_iow_busy, and for the slot r_cr_left == 0.  Hence at most two
+//           IO-owned slots (read, write) are ungathered, two CD writers at
+//           most reach the IO's buffer, and SIG = 1 holds.  Earlier attempts
+//           (BMC 28 h, plain k-induction, pdr 18 h, lemmas without these
+//           three) are recorded in the .sby headers.
 //   Overtakes, parametric in T, checked at T = 1 and 2 only (the shipped
 //           T = 64 gives 195): ABS PASS all six (T, N) at E=0; MAR PASS all
 //           six at E=0 and E=4; RPL PASS T=1 N=2 E=4 (depth 80), the other
@@ -199,8 +198,8 @@
 //           candidate (per slot) is selected within the L4.rr bound: PASS
 //           N=2 (depth 79, 19 s).
 //   L3d     G1 + G2 + the count lemma PROVEN (k-induction, k=12, UNBOUNDED)
-//           at N=2 / 3 / 4 (7 / 10 / 14 s); G3 (CD refused <= SIG) by BMC,
-//           running; G4 / G5 are the safety units' ap_snq_count /
+//           at N=2 / 3 / 4 (7 / 10 / 14 s); G3 (CD refused <= SIG) since
+//           PROVEN with the P_L3D_LEM lemmas (see RESULTS above); G4 / G5 are the safety units' ap_snq_count /
 //           ap_peer_shadow (N=3 / 4 safety PASS, depth 20).  Mutants: AC
 //           shown only with no snoop out -> ap_l3d_acv step 5; CR accepted
 //           only with exactly one out -> ap_l3d_crr step 6; CD pointer
@@ -646,6 +645,7 @@ module formal_onyx_ccu_live #(
     logic [1:0]     obs_wstate;
     logic [NP-1:0]  obs_aw_old, obs_wb_blocked;
     logic           obs_iow_slot_vld;
+    logic [SLOTS-1:0] obs_iow_done;   // (G3 lemma only)
     logic [1:0]     obs_iow_slot;
     logic [NP*2-1:0] obs_sni_head_f;
     logic [SLOTS*LINE_W-1:0] obs_line_f;
@@ -655,6 +655,10 @@ module formal_onyx_ccu_live #(
     logic           obs_ior_busy, obs_iow_busy;
     logic [NP*3-1:0] obs_snq_cnt_f;   // per peer: slots queued for an AC (L3d)
     logic [NP*2-1:0] obs_sni_cnt_f;   // per peer: ACs accepted, not answered (L3d)
+    logic [NP*4*2-1:0] obs_snq_f;     // per peer: the AC queue's slots (G3 lemma only)
+    logic [NP*2*2-1:0] obs_sni_f;     // per peer: the outstanding snoops' slots (G3 lemma only)
+    logic [1:0] obs_ior_slot;         // the IO read's slot (G3 lemma only)
+    logic [SLOTS*RQW-1:0] obs_crl_f;  // per slot: CRs still owed (onyx r_cr_left, PC_W = RQW) (G3 lemma only)
     logic           obs_absc_vld;     // the absorption is a write-port candidate (L2.absrr)
     logic [1:0]     obs_absc_slot;    // ... for this slot (the lowest due one)
     logic [3:0]     obs_abs_issued;
@@ -783,6 +787,9 @@ module formal_onyx_ccu_live #(
         .r_iow(obs_iow), .w_cand_locked(obs_cand_locked), .r_rr(obs_rr), .r_wstate(obs_wstate),
         .r_aw_old(obs_aw_old), .w_wb_blocked(obs_wb_blocked),
         .r_iow_slot_vld(obs_iow_slot_vld), .r_iow_slot(obs_iow_slot),
+`ifdef P_L3D_LEM
+        .r_iow_done(obs_iow_done),
+`endif
         .r_ar_taken(obs_ar_taken), .r_nodata(obs_nodata), .r_rpl_done(obs_rpl_done),
         .r_mem_issued(obs_mem_issued), .w_ac_all(obs_ac_all), .w_aw_younger(obs_aw_younger),
         .r_rack(obs_rack), .r_ior_busy(obs_ior_busy), .r_iow_busy(obs_iow_busy),
@@ -809,6 +816,39 @@ module formal_onyx_ccu_live #(
         , .\w_sni_head[3] (obs_sni_head_f[6 +: 2]), .\w_cand_addr[4] (obs_cand_addr_f[4*AW +: AW])
         , .\r_snq_cnt[3] (obs_snq_cnt_f[9 +: 3]), .\r_sni_cnt[3] (obs_sni_cnt_f[6 +: 2])
         , .\r_rpl_slot[4] (obs_rpl_slot_f[8 +: 2])
+`endif
+`ifdef P_L3D_LEM
+        , .r_ior_slot(obs_ior_slot)
+        , .\r_cr_left[0] (obs_crl_f[0*RQW +: RQW]), .\r_cr_left[1] (obs_crl_f[1*RQW +: RQW])
+        , .\r_cr_left[2] (obs_crl_f[2*RQW +: RQW]), .\r_cr_left[3] (obs_crl_f[3*RQW +: RQW])
+        , .\r_snq[0] (obs_snq_f[0 +: 2])
+        , .\r_snq[1] (obs_snq_f[2 +: 2])
+        , .\r_snq[2] (obs_snq_f[4 +: 2])
+        , .\r_snq[3] (obs_snq_f[6 +: 2])
+        , .\r_sni[0] (obs_sni_f[0 +: 2])
+        , .\r_sni[1] (obs_sni_f[2 +: 2])
+        , .\r_snq[4] (obs_snq_f[8 +: 2])
+        , .\r_snq[5] (obs_snq_f[10 +: 2])
+        , .\r_snq[6] (obs_snq_f[12 +: 2])
+        , .\r_snq[7] (obs_snq_f[14 +: 2])
+        , .\r_sni[2] (obs_sni_f[4 +: 2])
+        , .\r_sni[3] (obs_sni_f[6 +: 2])
+`ifdef NP3UP
+        , .\r_snq[8] (obs_snq_f[16 +: 2])
+        , .\r_snq[9] (obs_snq_f[18 +: 2])
+        , .\r_snq[10] (obs_snq_f[20 +: 2])
+        , .\r_snq[11] (obs_snq_f[22 +: 2])
+        , .\r_sni[4] (obs_sni_f[8 +: 2])
+        , .\r_sni[5] (obs_sni_f[10 +: 2])
+`endif
+`ifdef NP4
+        , .\r_snq[12] (obs_snq_f[24 +: 2])
+        , .\r_snq[13] (obs_snq_f[26 +: 2])
+        , .\r_snq[14] (obs_snq_f[28 +: 2])
+        , .\r_snq[15] (obs_snq_f[30 +: 2])
+        , .\r_sni[6] (obs_sni_f[12 +: 2])
+        , .\r_sni[7] (obs_sni_f[14 +: 2])
+`endif
 `endif
     );
 
@@ -877,6 +917,78 @@ module formal_onyx_ccu_live #(
     wire f_live = rst_n && (f_past_valid >= 2);
 
     integer d, p, q, s, k, i;
+    reg f_dir_ok;
+    integer f_ent;
+    always @(*) begin
+        f_dir_ok = 1'b1;
+        for (s = 0; s < SLOTS; s = s + 1)
+            if (obs_dir_f[s*RQW +: RQW] > NP) f_dir_ok = 1'b0;
+        // a peer is never snooped for its own request: the slot at the head
+        // of peer p's outstanding-snoop queue belongs to another requester
+`ifdef P_L3D_LEM
+        // over every queued and outstanding entry (the inductive form): the
+        // slot is live and belongs to another requester
+        for (p = 0; p < NP; p = p + 1) begin
+            for (k = 0; k < 4; k = k + 1)
+                if ((k < obs_snq_cnt_f[p*3 +: 3])
+                    && (!dbg_slot_vld[obs_snq_f[(p*4+k)*2 +: 2]]
+                        || (obs_dir_f[obs_snq_f[(p*4+k)*2 +: 2]*RQW +: RQW] == p))) f_dir_ok = 1'b0;
+            for (k = 0; k < 2; k = k + 1)
+                if ((k < obs_sni_cnt_f[p*2 +: 2])
+                    && (!dbg_slot_vld[obs_sni_f[(p*2+k)*2 +: 2]]
+                        || (obs_dir_f[obs_sni_f[(p*2+k)*2 +: 2]*RQW +: RQW] == p))) f_dir_ok = 1'b0;
+        end
+        // the CRs a slot is owed are exactly its queued + outstanding entries
+        // (so a slot with an entry is not gathered, hence not freed)
+        for (s = 0; s < SLOTS; s = s + 1) begin
+            f_ent = 0;
+            for (p = 0; p < NP; p = p + 1) begin
+                for (k = 0; k < 4; k = k + 1)
+                    if ((k < obs_snq_cnt_f[p*3 +: 3]) && (obs_snq_f[(p*4+k)*2 +: 2] == s)) f_ent = f_ent + 1;
+                for (k = 0; k < 2; k = k + 1)
+                    if ((k < obs_sni_cnt_f[p*2 +: 2]) && (obs_sni_f[(p*2+k)*2 +: 2] == s)) f_ent = f_ent + 1;
+            end
+            if (dbg_slot_vld[s] && (f_ent != obs_crl_f[s*RQW +: RQW])) f_dir_ok = 1'b0;
+        end
+        // the IO's slots: its read slot is the one r_ior_slot names while
+        // r_ior_busy; a write slot still owed CRs is the one r_iow_slot names
+        for (s = 0; s < SLOTS; s = s + 1)
+            if (dbg_slot_vld[s] && (obs_dir_f[s*RQW +: RQW] == NP)) begin
+                if (obs_iow[s]) begin
+                    // (r_iow_slot_vld drops before the slot frees, after its gather)
+                    if ((obs_crl_f[s*RQW +: RQW] != 0) && (!obs_iow_slot_vld || (obs_iow_slot != s))) f_dir_ok = 1'b0;
+                end else begin
+                    if (!obs_ior_busy || (obs_ior_slot != s)) f_dir_ok = 1'b0;
+                end
+            end
+        // the IO write slot's register: it names a live IO write slot, only
+        // while the IO write port is busy, and the write port carries that
+        // slot's write only after its gather (r_cr_left never rises after the
+        // grant), so the drop at its BRESP leaves no CR owed
+        // an IO write on the write port holds the IO write port busy
+        if ((obs_wstate != 2'd0) && (obs_w_sel == NP + 1) && !obs_iow_busy) f_dir_ok = 1'b0;
+        if (obs_iow_slot_vld) begin
+            if (!obs_iow_busy) f_dir_ok = 1'b0;
+            if (obs_iow_done[obs_iow_slot]) f_dir_ok = 1'b0;
+            if (!dbg_slot_vld[obs_iow_slot] || (obs_dir_f[obs_iow_slot*RQW +: RQW] != NP)
+                || !obs_iow[obs_iow_slot]) f_dir_ok = 1'b0;
+            if ((obs_wstate != 2'd0) && (obs_w_sel == NP + 1)
+                && (obs_crl_f[obs_iow_slot*RQW +: RQW] != 0)) f_dir_ok = 1'b0;
+        end
+        // queue occupancy in range, and a slot at most once per peer
+        for (p = 0; p < NP; p = p + 1) begin
+            if ((obs_snq_cnt_f[p*3 +: 3] > 3'd4) || (obs_sni_cnt_f[p*2 +: 2] > 2'd2)) f_dir_ok = 1'b0;
+            for (s = 0; s < SLOTS; s = s + 1) begin
+                f_ent = 0;
+                for (k = 0; k < 4; k = k + 1)
+                    if ((k < obs_snq_cnt_f[p*3 +: 3]) && (obs_snq_f[(p*4+k)*2 +: 2] == s)) f_ent = f_ent + 1;
+                for (k = 0; k < 2; k = k + 1)
+                    if ((k < obs_sni_cnt_f[p*2 +: 2]) && (obs_sni_f[(p*2+k)*2 +: 2] == s)) f_ent = f_ent + 1;
+                if (f_ent > 1) f_dir_ok = 1'b0;
+            end
+        end
+`endif
+    end
 
     // ------------------------------------------------------------------
     // Cache model (A-req / A-ar / A-done; the safety set), per cache d
@@ -1852,6 +1964,17 @@ module formal_onyx_ccu_live #(
             ap_l3d_cnt:   assert (v_l3d_cnt == 0);
             // G3: a CD beat is refused at most SIG cycles in a row (= ap_l3_cd)
             ap_l3d_cd:    assert (v_l3cd == 0);
+`ifdef P_L3D_LEM
+            // lemmas (strengthen G3 for k-induction; no new claim): every
+            // slot's requester index names a real requester (< NP+1); every
+            // slot in a peer's AC or outstanding-snoop queue is live, belongs
+            // to another requester, and appears once; a slot's CRs owed equal
+            // its queue entries; the IO's read slot is r_ior_slot; the IO
+            // write slot register names a live, undelivered IO write slot
+            // while the IO write port is busy, and an IO write on the write
+            // port holds the port busy and, for that slot, follows its gather
+            ap_l3d_dir:   assert (f_dir_ok);
+`endif
 `endif
 `ifdef P_L2RPLLINE
             // L2.rpl decomposed: a loaded replay completes within D_L2RPLLINE
