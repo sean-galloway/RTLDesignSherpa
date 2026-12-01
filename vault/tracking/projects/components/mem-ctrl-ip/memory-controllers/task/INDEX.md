@@ -1,20 +1,21 @@
 # memory-controllers — task lane
 
-**Next ID: MC-033** — never recycle a number.
+**Next ID: MC-034** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 27 | done (kept for history) |
+| [closed/](closed/) | 28 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
 ## Open
 
-- **MC-032** -- pumice's FR-FCFS spends one cycle more than the floor
-  between an auto-precharge read and the next row's ACT (`col_major` read
-  353 vs granite 390). Out of MC-031. [open/MC-032.md](open/MC-032.md).
+- **MC-033** -- the FR-FCFS classify cone's two measured FPGA cuts: a
+  store-held per-entry row-hit bit (up to -1,264 LUT, +0.79 ns) and the
+  same-cycle pick feedback (-525 LUT, +0.65 ns). Out of MC-032.
+  [open/MC-033.md](open/MC-033.md).
 
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
@@ -50,6 +51,10 @@
 
 ## Closed
 
+- **MC-032** -- pumice's FR-FCFS read row turn behind an RDA at the JEDEC floor. CLOSED 2026-12-01:
+  `AP_NEXT_ROW_EARLY` (the early read ACT, gated on an empty column snapshot, and the new row's speculative
+  column exempt from the AP guard); board `col_major_bl8` read 353 -> 383 (granite 390). The classify fold
+  rides along: arbiter 6,705 -> 6,004 LUT, proven equal (`make equiv`). [closed/MC-032.md](closed/MC-032.md).
 - **MC-031** -- pumice took granite's two measured wins. CLOSED 2026-11-30: the 16-entry pool (the FR-FCFS select
   restructured to close 75 MHz: `PREPICK_AP_LAST` 0 on pumice, one-hot field select; +0.092 ns) and `TIMINGS_RP_AP`.
   Board: four threads 147 / 185 -> 212 / 237, the mixed window 188 / 230 -> 530 / 280, controller 9,508 -> 13,467 LUT.

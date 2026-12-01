@@ -21,24 +21,52 @@ COMB_STAR := sed -E '/(posedge|negedge)/!s/^([[:space:]]*)always @\(.*\) begin$$
 FLAT_POST       := $(COMB_STAR)
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: dual_cover prove prove_pal0 issue019 cover all clean
+.PHONY: dual_cover prove prove_pal0 prove_anre issue019 cover equiv equiv_pumice all clean
 # `issue019` was the held-red reproduction for pumice BUG-021 (the tRRD/tFAW
 # fire-stage gap). The gap is fixed -- w_out_safe re-checks the rank-global
 # windows live at the fire -- and the .sby now arms the ISSUE019 assertions for
 # every task, so `prove` (and the formal/mc_common area dispatch) guards the fix
 # directly. `make issue019` stays as a named entry point to the same armed
 # task.
-all: prove prove_pal0 cover
+all: prove prove_pal0 prove_anre cover equiv
 prove: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby prove
 # MC-031: the same proof with PREPICK_AP_LAST = 0 (pumice's build)
 prove_pal0: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby prove_pal0
+# MC-032: pumice's build (PAL 0, AP_NEXT_ROW_EARLY 1, the row lane)
+prove_anre: cmd_arb_frfcfs_flat.v
+	sby -f cmd_arb_frfcfs.sby prove_anre
 issue019: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby issue019
 
 cover: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby cover
+
+# The golden copy (mc_cmd_arb_frfcfs_gold.sv) flattened from its own filelist,
+# the same way as the DUT. It instantiates the DUT flat's mc_row_lane.
+GOLD_FLAT := cmd_arb_frfcfs_gold_flat.v
+$(GOLD_FLAT): mc_cmd_arb_frfcfs_gold.sv filelists/gold.f
+	@mkdir -p $(FLAT_BUILD)
+	$(FLATTEN) filelists/gold.f --absolute-paths --resolve-env | grep -vE '^[[:space:]]*(#|$$)' \
+		| grep -E '^\+incdir\+|\.(sv|v|svh|vh)$$' > $(FLAT_BUILD)/gold.f
+	$(SV2V) $$(grep '^+incdir+' $(FLAT_BUILD)/gold.f | sed 's/^+incdir+/-I/') \
+		$$(grep -v '^+incdir+' $(FLAT_BUILD)/gold.f) > $@.raw
+	$(COMB_STAR) $@.raw > $@.tmp
+	@rm -f $@.raw
+	@mv $@.tmp $@
+
+# The 2026-11-30 per-bank classify fold against the core before it, unbounded
+# (equiv.ys). equiv: the module defaults at 8 entries, ~10 min. equiv_pumice:
+# pumice's board build (16 entries, PAL 0, the row lane, AP_NEXT_ROW_EARLY),
+# ~90 min.
+EQUIV_RUN = yosys -q -l $(1).log -p "read_verilog $(FLAT); read_verilog $(GOLD_FLAT); \
+	chparam $(2) mc_cmd_arb_frfcfs mc_cmd_arb_frfcfs_gold; script equiv.ys"
+equiv: cmd_arb_frfcfs_flat.v $(GOLD_FLAT)
+	$(call EQUIV_RUN,equiv,-set NUM_ENTRIES 8)
+equiv_pumice: cmd_arb_frfcfs_flat.v $(GOLD_FLAT)
+	$(call EQUIV_RUN,equiv_pumice,-set NUM_ENTRIES 16 -set PREPICK_AP_LAST 0 -set DUAL_ISSUE 1 \
+		-set ROW_WIDTH 13 -set COL_WIDTH 10 -set RUNTIME_PICK_MODES 0 -set AP_NEXT_ROW_EARLY 1)
 
 # TASK-047 row lane (DUAL_ISSUE): bmc + cover with the lane built
 dual_cover: cmd_arb_frfcfs_flat.v
@@ -48,4 +76,4 @@ dual: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby dual dual_cover
 
 clean:
-	rm -rf *_flat.v cmd_arb_frfcfs_flat.v cmd_arb_frfcfs_prove cmd_arb_frfcfs_prove_pal0 cmd_arb_frfcfs_issue019 cmd_arb_frfcfs_cover
+	rm -rf *_flat.v .flat_build equiv.log equiv_pumice.log cmd_arb_frfcfs_flat.v cmd_arb_frfcfs_prove cmd_arb_frfcfs_prove_pal0 cmd_arb_frfcfs_prove_anre cmd_arb_frfcfs_issue019 cmd_arb_frfcfs_cover

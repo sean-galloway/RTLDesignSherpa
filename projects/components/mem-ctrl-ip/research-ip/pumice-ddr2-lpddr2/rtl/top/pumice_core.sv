@@ -100,6 +100,13 @@ module pumice_core
     // NUM_ENTRIES 16 (-1.49 ns at 75 MHz) and adds a close only when the page
     // policy disarms the bank in the two cycles before the fire.
     parameter bit PREPICK_AP_LAST = 1'b0,
+    // AP_NEXT_ROW_EARLY (memory-controllers MC-032): the FR-FCFS core's read
+    // row turn behind an RDA at the JEDEC floor (tRTP + tRP_AP + tRCD): the
+    // next row's ACT classifies from the RDA as it fires (while no column
+    // waits in the arbiter's snapshot), and the new row's speculative column
+    // skips the AP column guard (the fire stage checks the live row).
+    // col_major read 353 -> 381 MB/s on the proxy at 75 MHz.
+    parameter bit AP_NEXT_ROW_EARLY = 1'b1,
     // DUAL_ISSUE (TASK-047): build the scheduler's row lane -- a demand ACT /
     // PRE in the same DFI word as a column, on DFI_PHASE.row_phase. Runtime
     // enable SCHED_POLICY.dual_issue; the lane runs only on DDR2 with row_phase
@@ -811,6 +818,7 @@ module pumice_core
         .HAS_MODE_REGISTER (1'b0),
         .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
+        .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),
         .SCHED_CORE        (SCHED_CORE),

@@ -782,6 +782,14 @@ async def cocotb_test_pumice_perf(dut):
         if tr_init:
             drv.set_page_timeout_cfg(tr_init=int(tr_init, 0))
             out["tr_init"] = int(tr_init, 0)
+        # TEST_ADDR_SCHEME: the address map the board configs program
+        # (ddr2_char SCHEME_*; bank_interleave = SCHEME_BANK_INTERLEAVE). Unset
+        # = the build default. Same knob as the granite proxy (memory-
+        # controllers MC-032: the bank_interleave col_major_bl16 cell).
+        scheme = os.environ.get("TEST_ADDR_SCHEME", "")
+        if scheme:
+            drv.set_addr_map_scheme(int(scheme, 0))
+            out["addr_scheme"] = int(scheme, 0)
         # TEST_ACCESS_PREF: SCHED_POLICY.access_pref (0 default, 1 column_first,
         # 2 row_first, 3 precharge_first). FR-FCFS core only; BANK_PICK ignores it.
         access_pref = os.environ.get("TEST_ACCESS_PREF", "")

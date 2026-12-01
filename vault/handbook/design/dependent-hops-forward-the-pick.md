@@ -80,6 +80,21 @@ different row arms it, one reopened by the same row disarms it
 (`drain_close_ok_o`). A closing decision belongs to the policy that owns
 the evidence, not to the arbiter's view of its window.
 
+**An earlier hop that waits at the fire stage taxes every other bank
+(memory-controllers MC-032, 2026-11-30).** Classifying the next row's ACT
+from the RDA's own fire, one cycle ahead of `r_ap_closing`, brought pumice's
+one-bank row walk to the JEDEC floor (board `col_major_bl8` read 353 -> 383).
+Ungated, it cost the bank-interleaved BL16 stream 574 -> 542 on the board:
+the ACT reaches the fire stage before tRP is met and holds there, and the
+pick pipe is in order, so the other banks' ready columns wait behind it. The
+proxy reproduced the loss only with the board config's paging fields written
+(policy_mode and tr_init, not the legacy policy bit alone), then split it:
+the early ACT alone 571 -> 544, the speculative-column guard exemption alone
+neutral. The early term now fires only while the STAGE-1a snapshot holds no
+column (`w_col_pend`): 571 kept, 381 kept. A hop pulled earlier than its
+readiness is a bet that nothing else could use the slot; make the bet only
+when that is visibly true.
+
 ## Bank preparation: the row command rides inside the column's dead time (TASK-045)
 
 Column-first class priority is the textbook FR-FCFS order, and it is free

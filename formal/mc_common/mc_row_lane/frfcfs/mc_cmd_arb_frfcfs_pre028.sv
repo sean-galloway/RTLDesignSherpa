@@ -1234,7 +1234,11 @@ module mc_cmd_arb_frfcfs_pre028
                 r_rd_pop[i]  <= rd_pop[i];  r_wr_pop[i]  <= wr_pop[i];
                 r_rd_xpop[i] <= rd_xpop[i]; r_wr_xpop[i] <= wr_xpop[i];
             end
-            for (int b = 0; b < NUM_BANKS; b++) r_ap_snap[b] <= f_ap(BKW'(b));
+            // 2026-11-30: written as one vector instead of f_ap(BKW'(b)) per
+            // bank. Same logic; yosys folded the loop-constant call to undef
+            // (see vault/handbook/dv/formal.md), so this copy and the live
+            // core -- which made the same change -- stay modelled alike.
+            r_ap_snap  <= ap_mode_en_i ? ap_close_i : {NUM_BANKS{w_ap}};
         end
     )
 

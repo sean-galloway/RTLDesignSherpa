@@ -1,0 +1,15 @@
+# Equivalence of mc_cmd_arb_frfcfs against mc_cmd_arb_frfcfs_gold (memory-controllers
+# MC-032 classify fold). The Makefile reads both flats and applies the chparam set,
+# then runs this. equiv_make pairs the two designs' state and nets by name,
+# equiv_simple proves each pair from its fan-in cone, equiv_induct closes the rest by
+# induction over the paired registers: an unbounded proof, not a BMC depth.
+hierarchy -check
+proc
+flatten mc_cmd_arb_frfcfs mc_cmd_arb_frfcfs_gold
+async2sync
+opt_clean
+equiv_make mc_cmd_arb_frfcfs_gold mc_cmd_arb_frfcfs equiv
+hierarchy -top equiv
+equiv_simple -seq 2
+equiv_induct
+equiv_status -assert

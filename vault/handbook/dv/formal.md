@@ -855,3 +855,39 @@ at the earlier steps, so the other properties are lemmas, and isolating a
 property removes them. Keep the cheap properties IN the expensive task and
 re-prove them deeper in a task of their own (`prove_fast`), rather than
 splitting them out of it.
+
+## yosys folds a function call with constant arguments, ports and all (2026-11-30)
+
+`mc_cmd_arb_frfcfs` had `for (int b = 0; b < NUM_BANKS; b++) r_ap_snap[b] <= f_ap(BKW'(b));`
+with `f_ap` returning `ap_mode_en_i ? ap_close_i[b] : w_ap`. After loop
+unrolling every argument is a constant, so yosys evaluates the call as a
+constant function -- and a body that reads ports or nets folds to undef (it
+warns "Range select out of bounds" on the port). Vivado and Verilator inline
+it correctly, so synthesis and the suites never saw it; every SBY model of
+`r_ap_snap` since that line went in was wrong, and properties over it proved
+things about a different design. Five-line repro: a module with
+`function f(input [1:0] b); return sel ? a[b] : w;` and
+`y[b] = f(2'(b))` in a loop; `sat -prove y a -set sel 1` fails.
+
+**Rule:** in RTL that a formal flow reads, never call a function that reads
+module signals with only loop-constant arguments. Build the per-index value
+as a vector (`w_ap_bank = ap_mode_en_i ? ap_close_i : {NUM_BANKS{w_ap}}`)
+and index it. A function of its arguments alone is safe.
+
+How it surfaced is the second lesson. A restructure of the same core
+(memory-controllers MC-032, per-bank classify fold) added one more such call.
+The structural proof (`equiv_make` / `equiv_simple` / `equiv_induct`) left
+32 `pool_col_m` bits unproven, and a miter BMC (`miter -equiv` plus
+`sat -set-init-zero`) found outputs differing at step 9. Both were "right":
+the two designs really differed IN YOSYS. Unproven `$equiv` cells say only
+that the proof did not close, so get a trace: an `sby` BMC on a two-instance
+harness (`anyseq` inputs, `setundef -zero -init` so both copies start
+alike), then diff every internal wire of the two instances at the first
+failing step -- the first differing net (`bk_col_com`, all ones) named the
+term. Gold carried the same trap at `r_ap_snap`, so both copies needed the
+vector form before they could be compared at all. With both fixed, the
+structural proof closed unbounded in 5 min (8 entries) and 63 min (pumice's
+16-entry board build), and the BMC held to depth 14. That proof is
+`make equiv` / `make equiv_pumice` in `formal/mc_common/mc_cmd_arb_frfcfs`:
+a lighter gate than the lockstep harness above when the restructure keeps
+register names, because equiv_make pairs state by name and needs no harness.

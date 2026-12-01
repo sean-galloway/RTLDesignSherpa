@@ -177,12 +177,22 @@ is issuable when:
 
 plus three guards added with the 2026-09-08/09 bandwidth work:
 
-- **Auto-precharge stale-image guard** — `!(f_ap(b) && w_col_inflight_bank[b])
+- **Auto-precharge stale-image guard** — `!(w_ap_bank[b] && w_col_inflight_bank[b])
   && !r_ap_closing[b]`. A column to a bank with an auto-precharge column
   already in flight would be picked against a row image the AP is about to
-  invalidate. The mask is gated on `f_ap(b)` so it costs nothing when the
+  invalidate. The mask is gated on `w_ap_bank[b]` so it costs nothing when the
   access is not auto-precharging; an ungated version throttled same-bank
-  column streaming.
+  column streaming. With `AP_NEXT_ROW_EARLY` (pumice's build, memory-controllers
+  MC-032) the read side turns the row at the JEDEC floor (tRTP + tRP_AP +
+  tRCD): the next row's ACT classifies from the RDA in the cycle it fires,
+  a cycle ahead of `r_ap_closing`, when no column waits in the STAGE-1a
+  snapshot (`w_col_pend`; an early ACT holds at the fire stage until tRP is
+  met, and with other banks' columns ready that hold costs more than the
+  cycle), and that row's speculative column is not
+  held by the AP column guard, which protects the closing row; the fire
+  stage still requires the live row (`w_col_row_ok`). Writes keep the later
+  classify: an early write-side ACT holds behind tWR + tRP_AP and stalls the
+  pipe.
 - **Forward tCCD** — `w_tccd_fwd_ok` replaces the flopped global `tccd_ok` on
   the column masks. The counter reloads on column **selection** (not on fire)
   and compares `<= 1`, so the period is exactly tCCD. Stacking the old

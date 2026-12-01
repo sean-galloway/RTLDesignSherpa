@@ -145,6 +145,19 @@ fire stage decides close-on-drain alone) and the one-hot field select in
 STAGE 1b. The FR-FCFS arbiter is 6,705 LUT at 16 against 3,851 at 8. Before
 growing the pool again, re-time the select.
 
+**MC-032 (2026-12-01)** took the read row turn behind an RDA to the JEDEC
+floor: `AP_NEXT_ROW_EARLY = 1` in `pumice_core` (0, the old core, for every
+other user of `mc_cmd_arb_frfcfs`). Board `col_major_bl8` read 353 -> 383
+(granite 390). The early ACT is gated on an empty STAGE-1a column snapshot
+(`w_col_pend`); ungated it cost the bank-interleaved BL16 stream 574 -> 542.
+The same item folded the classify terms once per bank: the arbiter is 6,004
+LUT, the controller 12,714, and `make equiv` in
+`formal/mc_common/mc_cmd_arb_frfcfs` proves the fold against a golden copy.
+75 MHz closes at +0.030 ns with the 0.2 ns budget; the critical cone is the
+column classify (`r_rfc_cnt` -> `r_*_col_q`), MC-033. Never call a function
+that reads ports with loop-constant arguments in this core: yosys folds it
+to undef (that is what `f_ap` did to `r_ap_snap` in every SBY model).
+
 One plane-level trap both cores share: a signal that must mean "the command
 being granted" (the REFpb rotor mirror's `grant_was_pb_i`) has to come from
 the core's output in the grant cycle, not from the command FIFO head

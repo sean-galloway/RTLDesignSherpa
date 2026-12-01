@@ -93,6 +93,23 @@ module mc_cmd_arb_frfcfs
     // close only when drain_close_ok_i drops in the two cycles between 1b and
     // the fire. 1 = the hint (the arbiter before); 0 = the fire stage alone.
     parameter bit PREPICK_AP_LAST = 1'b1,
+    // AP_NEXT_ROW_EARLY (memory-controllers MC-032): the read-side row turn
+    // behind an auto-precharge, one cycle shorter. Two terms, both needed (each
+    // alone measured nothing: the cycle moves to the other):
+    //   * the next row's ACT classifies as closing from the RDA in the output
+    //     register as it fires (w_ap_fire_bank, reads only), one cycle before
+    //     r_ap_closing; the fire stage holds it for tRTP + tRP_AP as before.
+    //     Reads only: a write-side ACT this early waits out tWR + tRP_AP_WR
+    //     at the fire stage and freezes the pipe (MC-031, writes 326 -> 306).
+    //   * a speculative column for a row OTHER than the bank image's open row
+    //     (phit_spec && !phit: the new row, its ACT picked / in flight) is
+    //     exempt from the two-cycle AP column guard. The guard exists for the
+    //     closing row's stale image; a new-row column is checked at the fire
+    //     stage against the live row and held for tRCD.
+    // Proxy, col_major bl8 at 75 MHz: read 352.5 -> 381.1 MB/s, RD row gap
+    // 6 -> 5 (tRTP + tRP_AP + tRCD); writes and the other families unchanged.
+    // 0 = the arbiter before.
+    parameter bit AP_NEXT_ROW_EARLY = 1'b0,
     parameter int MAINT_EXTRA_WIDTH = 1, // width of maint_extra_i; pumice maps trn_cmd_mrr, andesite maps mpc[5:0]
     // DUAL_ISSUE (pumice TASK-047): a second, ROW-only output lane. While the
     // main lane carries a demand column, a ready demand ACT or PRE to a
@@ -299,9 +316,13 @@ module mc_cmd_arb_frfcfs
     logic w_ap;
     assign w_ap = (page_policy_i == PAGE_POLICY_CLOSE);
 
-    function automatic logic f_ap (input logic [BKW-1:0] b);
-        return ap_mode_en_i ? ap_close_i[b] : w_ap;
-    endfunction
+    // Per-bank auto-precharge choice, as one vector. This replaced a function
+    // f_ap(b) called with a loop-constant bank: yosys evaluates a call whose
+    // arguments are all constant as a constant function, and a body that
+    // reads ports then folds to undef, so every SBY model of r_ap_snap was
+    // wrong until 2026-11-30 (Vivado and Verilator inline it correctly).
+    logic [NUM_BANKS-1:0] w_ap_bank;
+    assign w_ap_bank = ap_mode_en_i ? ap_close_i : {NUM_BANKS{w_ap}};
 
     // Per-bank ACT/PRE re-issue GUARD.
     logic [NUM_BANKS-1:0] r_guard0, r_guard1;
@@ -726,7 +747,7 @@ module mc_cmd_arb_frfcfs
     // ---- auto-precharge column guard ---------------------------------------
     // AUTO-PRECHARGE same-bank serialization (CLOSE/AP): each RDA/WRA closes its
     // bank, so a same-bank column may not issue until the close lands and the row
-    // is re-ACTed. Two spans, column masks ONLY, gated by f_ap(b):
+    // is re-ACTed. Two spans, column masks ONLY, gated by w_ap_bank[b]:
     //   * w_col_inflight_bank: a column to b anywhere in the pick pipeline --
     //     reuses w_col_inflight_guard (selection + pre-pick; reads the REGISTERED
     //     STAGE-1a snapshot for the selection term, so NO comb loop) plus the
@@ -944,6 +965,62 @@ module mc_cmd_arb_frfcfs
     assign wr_act_m = pool_act_m[POOL-1:NUM_ENTRIES];
     assign wr_pre_m = pool_pre_m[POOL-1:NUM_ENTRIES];
     logic [NUM_BANKS-1:0] w_ref_col_block;
+
+    // Per-bank classify terms, combined ONCE per bank. Every x[pbank] read
+    // inside the pool loop below is its own NUM_BANKS:1 mux per entry, so
+    // folding a bank's predicates here first leaves one lookup per entry per
+    // mask instead of one per term (about -900 LUT at the pumice board
+    // config, 16-entry pool, and a shorter classify cone). Logic unchanged.
+    logic                 w_col_pend;    // a column in the STAGE-1a snapshot
+    logic [NUM_BANKS-1:0] w_bk_hit_ok;   // a row hit may classify as a column
+    logic [NUM_BANKS-1:0] w_bk_col_com;  // column terms common to hit and spec
+    logic [NUM_BANKS-1:0] w_bk_act_ok;   // a miss may classify as an ACT
+    logic [NUM_BANKS-1:0] w_bk_pre_ok;   // a conflict may classify as a PRE
+    always_comb begin
+        for (int b = 0; b < NUM_BANKS; b++) begin
+            // TASK-044 early ACT: the bank is closing (AP drain, demand PRE
+            // fired and not yet in the image, or the PRE is being picked /
+            // in the output register). The fire stage holds the ACT until the
+            // live bank is closed AND tRP / tRC are met. MC-032: with
+            // AP_NEXT_ROW_EARLY a read AP column firing this cycle already
+            // counts as closing, a cycle ahead of r_ap_closing -- but only
+            // while no column is waiting in the snapshot (w_col_pend). That
+            // ACT reaches the fire stage before tRP is met and holds there;
+            // with other banks' columns ready, the hold costs them more than
+            // the cycle it saves (bank_interleave col_major BL16 read 571 ->
+            // 544 on the proxy, 574 -> 542 on the board, ungated).
+            automatic logic bclosing = (CLOSE_ON_DRAIN && r_ap_closing[b])
+                                     || (AP_NEXT_ROW_EARLY && CLOSE_ON_DRAIN
+                                         && w_ap_fire_bank[b] && r_do_rd
+                                         && !w_col_pend)
+                                     || r_pre_closing[b] || w_pre_out[b]
+                                     || w_pre_pick[b]
+                                     || w2_pre_out[b] || w2_pre_pick[b];
+            w_bk_hit_ok[b]  = r_bank_rdwr_ready[RK0][b] && !r_ap_closing[b]
+                            && !w_pre_col_guard[b] && !w_preact_bank_guard[b]
+                            && !w_ap_col_guard[b];
+            w_bk_col_com[b] = !(w_ap_bank[b] && w_col_inflight_bank[b])
+                            && !w_ref_col_block[b];
+            // CLOSE_ON_DRAIN early-ACT: when this bank is closing via an
+            // auto-precharge (r_ap_closing holds from the AP column's fire
+            // until the row image drops), a pending next-row entry may
+            // classify as ACT immediately and pipeline through the pick
+            // stages DURING the AP drain, instead of waiting for the row
+            // image to drop and then walking the pipe. The fire stage is
+            // the JEDEC authority: bank_act_ready_i (live) still requires
+            // tRP/tRC, so an early ACT holds (w_out_hold) until truly safe.
+            // Guarded against ACTs only (w_act_guard): the column or PRE
+            // fire this ACT depends on must not block it (TASK-044). The
+            // lookahead readiness is waived while the bank is closing;
+            // the fire stage holds for tRP / tRC.
+            w_bk_act_ok[b]  = ((!r_bank_row_active[RK0][b] && r_bank_act_ready[RK0][b])
+                               || bclosing)
+                            && !w_act_guard[b];
+            w_bk_pre_ok[b]  = r_bank_row_active[RK0][b] && !w_guarded[b]
+                            && r_bank_pre_ready[RK0][b];
+        end
+    end
+
     always_comb begin
         pool_col_m = '0; pool_act_m = '0; pool_pre_m = '0;
         for (int e = 0; e < POOL; e++) begin
@@ -963,14 +1040,6 @@ module mc_cmd_arb_frfcfs
                                                 || (w2_act_pick[pbank] && (w2_row == prow))
                                                 || (w2_act_out[pbank] && (r2_row == prow))
                                                 || (r_actsh_vld[pbank] && (r_actsh_row[pbank] == prow));
-            // TASK-044 early ACT: the bank is closing (AP drain, demand PRE
-            // fired and not yet in the image, or the PRE is being picked /
-            // in the output register). The fire stage holds the ACT until the
-            // live bank is closed AND tRP / tRC are met.
-            automatic logic           pclosing = (CLOSE_ON_DRAIN && r_ap_closing[pbank])
-                                                || r_pre_closing[pbank] || w_pre_out[pbank]
-                                                || w_pre_pick[pbank]
-                                                || w2_pre_out[pbank] || w2_pre_pick[pbank];
             if (pool_valid[e]) begin
                 // COLUMN. The sink-FIFO gate is direction-specific and
                 // correctness-critical: an RD may only fire when the rd CAM's
@@ -987,38 +1056,24 @@ module mc_cmd_arb_frfcfs
                 // last 3 cycles (the registered row image is stale -- a column
                 // picked against it lands on the just-closed row and the
                 // AR-order drain wedges behind it forever: parked-victim pattern
-                // in test_pumice_core_sched_order).
-                pool_col_m[e] = ((phit && r_bank_rdwr_ready[RK0][pbank] && !r_ap_closing[pbank]
-                                  && !w_pre_col_guard[pbank] && !w_preact_bank_guard[pbank])
-                                 || phit_spec)
+                // in test_pumice_core_sched_order). MC-032: a speculative hit
+                // on a NEW row (phit_spec && !phit) skips the AP column guard
+                // under AP_NEXT_ROW_EARLY -- that guard protects the closing
+                // row, and the fire stage re-checks the live row anyway.
+                pool_col_m[e] = ((phit && w_bk_hit_ok[pbank])
+                                 || (phit_spec && (!w_ap_col_guard[pbank]
+                                                   || (AP_NEXT_ROW_EARLY && !phit))))
                               && w_tccd_fwd_ok
                               && (pdir ? trtw_ok_i : twtr_ok_i)
                               && (pdir ? wr_commit_ready_i : rd_issue_ready_i)
-                              && !(f_ap(pbank) && w_col_inflight_bank[pbank])
+                              && w_bk_col_com[pbank]
                               && !(pdir ? w_wr_col_inflight_ent[pslot] : w_rd_col_inflight_ent[pslot])
-                              && !w_ref_col_block[pbank]
                               && (pdir ? !w_wr_turn_block : !w_rd_turn_block)
-                              && !w_ap_col_guard[pbank]
                               && w_tccd_ls_ok;
-                // CLOSE_ON_DRAIN early-ACT: when this bank is closing via an
-                // auto-precharge (r_ap_closing holds from the AP column's fire
-                // until the row image drops), a pending next-row entry may
-                // classify as ACT immediately and pipeline through the pick
-                // stages DURING the AP drain, instead of waiting for the row
-                // image to drop and then walking the pipe. The fire stage is
-                // the JEDEC authority: bank_act_ready_i (live) still requires
-                // tRP/tRC, so an early ACT holds (w_out_hold) until truly safe.
-                // Guarded against ACTs only (w_act_guard): the column or PRE
-                // fire this ACT depends on must not block it (TASK-044). The
-                // lookahead readiness is waived while the bank is closing;
-                // the fire stage holds for tRP / tRC.
-                pool_act_m[e] = ((!r_bank_row_active[RK0][pbank] && r_bank_act_ready[RK0][pbank])
-                                 || pclosing)
-                              && !w_act_guard[pbank]
+                pool_act_m[e] = w_bk_act_ok[pbank]
                               && w_act_classify_gate
                               && !w_rfc_busy;
-                pool_pre_m[e] = r_bank_row_active[RK0][pbank] && !w_guarded[pbank] && !phit
-                              && r_bank_pre_ready[RK0][pbank];
+                pool_pre_m[e] = w_bk_pre_ok[pbank] && !phit;
             end
         end
     end
@@ -1265,9 +1320,10 @@ module mc_cmd_arb_frfcfs
                 r_rd_pop[i]  <= rd_pop[i];  r_wr_pop[i]  <= wr_pop[i];
                 r_rd_xpop[i] <= rd_xpop[i]; r_wr_xpop[i] <= wr_xpop[i];
             end
-            for (int b = 0; b < NUM_BANKS; b++) r_ap_snap[b] <= f_ap(BKW'(b));
+            r_ap_snap  <= w_ap_bank;
         end
     )
+    assign w_col_pend = (|r_rd_col_q) || (|r_wr_col_q);
 
     // ---- STAGE 1b ----------------------------------------------------------
     // Per-class selection (the deep argmax, now on registers). arg_sel/
@@ -1347,7 +1403,7 @@ module mc_cmd_arb_frfcfs
     //   * column candidates in a bank with an ACT or PRE in the pre-pick
     //     (w_preact_bank_guard's w_if_preact_sel), or with a column in the
     //     pre-pick when the bank is in auto-precharge (w_col_inflight_bank's
-    //     w_if_col_sel under f_ap, read from the same r_ap_snap);
+    //     w_if_col_sel under w_ap_bank, read from the same r_ap_snap);
     //   * every column while a column sits in the pre-pick and t_ccd > 1
     //     (the forward tCCD block, see w_tccd_1b_block).
     // The classify at t had already excluded sel(t-1) through the registered

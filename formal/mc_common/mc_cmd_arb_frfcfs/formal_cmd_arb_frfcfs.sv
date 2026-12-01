@@ -60,6 +60,12 @@ module formal_cmd_arb_frfcfs #(
     // PAL: the DUT's PREPICK_AP_LAST (memory-controllers MC-031). 1 = the
     // arbiter's default; the prove_pal0 task proves pumice's build (0).
     parameter int PAL      = 1,
+    // ANRE: the DUT's AP_NEXT_ROW_EARLY (memory-controllers MC-032). 0 = the
+    // arbiter's default; prove_anre proves pumice's build (PAL 0, ANRE 1, the
+    // row lane built). The change exempts a new-row speculative column from
+    // the AP column guard, so a_col_live_row (every task) is the property it
+    // leans on: a column fires only to an open bank, on its own row, ready.
+    parameter int ANRE     = 0,
     parameter int ISSUE019 = 0,
     // DUAL: build the arbiter's TASK-047 row lane, its runtime enable free.
     // The rank-global windows are then checked over BOTH lanes' ACTs, plus the
@@ -158,7 +164,8 @@ module formal_cmd_arb_frfcfs #(
         .NUM_RANKS(NR), .NUM_BANKS(NB), .ROW_WIDTH(RW), .COL_WIDTH(CW),
         .AXI_ID_WIDTH(IW), .NUM_ENTRIES(NE), .AGE_WIDTH(AGEW),
         .DUAL_ISSUE(DUAL != 0),
-        .PREPICK_AP_LAST(PAL != 0)
+        .PREPICK_AP_LAST(PAL != 0),
+        .AP_NEXT_ROW_EARLY(ANRE != 0)
     ) u_arb (
         .aclk(aclk), .aresetn(aresetn),
         .page_policy_i(page_policy_i), .dual_issue_en_i(dual_issue_en_i),
@@ -340,6 +347,15 @@ module formal_cmd_arb_frfcfs #(
         // age 1 < t_rfc.
         if (BUG033 != 0 && any_act)
             a_trfc_spacing: assert (!refresh_grant_o && (!seen_ref || age_ref >= t_rfc_i[AW-1:0]));
+
+        // a column fires only to a bank that is open on the LIVE image, on the
+        // column's own row, with its rdwr window met (MC-032: the new-row
+        // speculative column skips the classify-time AP guard; the fire stage
+        // is what keeps it off the closing row)
+        if (evt_rd_o || evt_wr_o)
+            a_col_live_row: assert (bank_row_active_i[evt_bank_o]
+                                    && bank_rdwr_ready_i[evt_bank_o]
+                                    && (bank_open_row_i[evt_bank_o*RW +: RW] == evt_row_o));
 
         // one DRAM command per cycle per lane
         a_single_issue: assert ($countones({evt_act_o, evt_rd_o, evt_wr_o, evt_pre_o}) <= 1);
