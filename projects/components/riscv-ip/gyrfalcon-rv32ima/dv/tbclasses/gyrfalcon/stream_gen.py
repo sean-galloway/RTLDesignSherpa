@@ -33,6 +33,13 @@ ones that keep a program legal and finite:
 * CSR reads only of registers spike and the core agree on (mtvec, misa,
   mie): no counters.
 
+Two shapes are there for the predictor and the checkpoints (stage 4): a
+loop whose body holds a JAL and a branch on the counter's parity, so the
+BTB sees the same control flow again (hits, a JAL followed to its target,
+an alternating branch that mispredicts), and a burst of four to six
+branches that all wait on one divide, so the checkpoints fill and several
+branches resolve in one cycle when the quotient arrives.
+
 Register pool x1..x26.  Draws come from a small hot set part of the time,
 so neighbouring instructions depend on each other often; the pair shapes
 place a dependence, a same-rd pair or two stores side by side, which
@@ -261,6 +268,34 @@ class _Gen:
         self.emit(f"addi x{LOOP_REG}, x{LOOP_REG}, -1")
         self.emit(f"bnez x{LOOP_REG}, {top}")
 
+    def shape_loop_ctl(self):
+        top = self.label()
+        par = self.reg()
+        self.emit(f"li x{LOOP_REG}, {self.rng.randint(3, 6)}")
+        self.place(top)
+        self.straight(exclude_rd=(LOOP_REG,))
+        skip = self.label()
+        self.emit(f"jal x{self.rd((LOOP_REG,))}, {skip}")
+        self.straight(exclude_rd=(LOOP_REG,))      # never executed
+        self.place(skip)
+        odd = self.label()
+        self.emit(f"andi x{par}, x{LOOP_REG}, 1")
+        self.emit(f"bnez x{par}, {odd}")           # alternates
+        self.straight(exclude_rd=(LOOP_REG,))
+        self.place(odd)
+        self.emit(f"addi x{LOOP_REG}, x{LOOP_REG}, -1")
+        self.emit(f"bnez x{LOOP_REG}, {top}")
+
+    def shape_branch_burst(self):
+        slow = self.reg()
+        self.emit(f"{self.rng.choice(('div', 'divu', 'rem', 'remu'))} x{slow}, "
+                  f"x{self.reg()}, x{self.reg()}")
+        for _ in range(self.rng.randint(4, 6)):
+            skip = self.label()
+            self.emit(f"{self.rng.choice(BRANCHES)} x{slow}, x{self.reg()}, {skip}")
+            self.straight(exclude_rd=(slow,))
+            self.place(skip)
+
     def shape_csr(self):
         self.emit(f"csrr x{self.rd()}, {self.rng.choice(CSRS)}")
 
@@ -282,7 +317,7 @@ class _Gen:
     SHAPES = (("straight", 22), ("dep_pair", 12), ("waw_pair", 6), ("store_pair", 8),
               ("store_load", 6), ("alu_burst", 8), ("branch", 10), ("jal", 4),
               ("jalr", 4), ("loop", 6), ("csr", 3), ("trap", 2), ("fence", 2),
-              ("reload", 3))
+              ("reload", 3), ("loop_ctl", 5), ("branch_burst", 4))
 
     # -- program ----------------------------------------------------------
     def build(self, blocks: int) -> list:

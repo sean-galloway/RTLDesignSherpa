@@ -30,13 +30,13 @@ gyrfalcon is built in six stages, each gated before the next (PRD §7, riscv-ip/
 | 1 (built) | Scalar out-of-order core: `DISPATCH_W = COMMIT_W = 1`, cacheless, predict-not-taken, `FLUSH_RESTART`; rename, ROB, ALU0 / ALU1 / LS stations, LSU and store buffer, traps, CSRs | rv32ui + rv32mi in spike lockstep; rename and memory directed suites | **Built** (2026-11-29, cef3e8593): FULL 12/12, rv32ui 42/42, rv32mi 12/12, both directed suites at 0/10/25% mem_wait, three planted bugs caught |
 | 2 (built) | The M unit issued from ALU1's station: a pipelined two-cycle multiplier (`MUL_DSP = 1`) and `rv32_mdu` as a non-pipelined divider with a busy bit, results on CDB0; independent work passes a busy divide | rv32um, riscv-arch-test M, the "work passes a busy divide" directed test | **Built** (2026-11-29, cd53f2b11): FULL 45/45, rv32um and arch-test M 8/8 on both multiply builds, four planted bugs caught |
 | 3 (built) | Dual issue and dual commit: `DISPATCH_W = COMMIT_W = 2`, the fetch pair, intra-pair rename bypass, a second insert port on the ALU stations, two commits a cycle (two stores), RVFI `NRET = 2` | Everything again at width 2, plus the house random-stream generator (G18) | **Built** (2026-11-30): FULL 51/51; random streams locked to spike on both widths (40 seeds at full); ten planted bugs caught; IPC 0.428 to 0.504 on the same streams |
-| 4 | The predictor (`rv32_bpred`, `FETCH_W = 2`, trained at commit) and `CKPT_RESTORE` recovery (4 checkpoints) | peregrine's predictor streams, recovery suites in both modes, retire-trace equivalence across modes | Planned |
+| 4 (built) | The predictor (`rv32_bpred`, `FETCH_W = 2`, trained at commit) and `CKPT_RESTORE` recovery (4 checkpoints, restored in the resolution cycle) | peregrine's predictor streams, recovery suites in both modes, retire-trace equivalence across modes | **Built** (2026-11-30): FULL 108/108; fourteen planted bugs caught; the same-cycle restore chosen over the registered one by OOC measurement (G22); IPC 0.447 to 0.525 on the same streams |
 | 5 | `CACHE_EN = 1`: the I\$ (`rv32_icache`, `FETCH_W = 2`), amber as the D\$, the AXI fabric, the CLINT, the uncached window at the ROB head, `fence.i` through the caches | Everything at `CACHE_EN = 1`, `fence.i`, the interrupt suite | Planned |
 | 6 | gyrfalcon-A (`A_EXT = 1`): LR/SC and the AMOs at the ROB head | rv32ua, arch-test A, the A directed suite; the baseline trace unchanged | Planned |
 
 : TASK-001 stages and their status
 
-After stage 6, as their own items (PRD §7): targeted formal (§5), the FPGA measurement on the Nexys A7 (G22), these books at their next revision, the book *Simplified RV32IMA: gyrfalcon - out-of-order execution*, and core_drills mode 4 (the rename / ROB viewer).
+After stage 6, as their own items (PRD §7): targeted formal (§5), the FPGA measurement on the Nexys A7 (G22; first taken at stage 4 to pick the restore point, about 40 MHz), these books at their next revision, the book *Simplified RV32IMA: gyrfalcon - out-of-order execution*, and core_drills mode 4 (the rename / ROB viewer).
 
 ## Structure by structure
 

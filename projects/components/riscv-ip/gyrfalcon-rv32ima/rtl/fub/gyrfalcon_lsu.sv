@@ -27,6 +27,13 @@
 //     order, is marked committed when it retires (r_sq_cmt), and drains
 //     from the head in order.  A flush drops the uncommitted entries
 //     (tail returns to r_sq_cmt); committed ones still drain.
+//   - Kill (a CKPT_RESTORE restore, stage 4): the tail returns to the
+//     branch's checkpoint (kill_sq_tail), dropping the stores younger than
+//     the branch; stage A and stage B drop an instruction younger than
+//     kill_rob (by ROB age from rob_head), and every replay wait clears (a
+//     load that waited on a dropped store would otherwise wait for a drain
+//     that never comes; a woken load that still overlaps just replays
+//     again).
 //   - Conservative disambiguation (G14): a load is eligible to issue only
 //     when every store older than it (the buffer entries before the tail
 //     it saw at dispatch) has its address.  ls_elig is that rule, for the
@@ -64,6 +71,10 @@ module gyrfalcon_lsu #(
     input  logic                  rst_n,
     input  logic                  adv,
     input  logic                  flush,
+    input  logic                  kill_valid,
+    input  logic [RW-1:0]         kill_rob,
+    input  logic [SW:0]           kill_sq_tail,
+    input  logic [RW-1:0]         rob_head,
     // Dispatch: a store takes the tail entry
     input  logic                  sq_alloc,
     output logic [SW:0]           sq_tail,
@@ -167,6 +178,11 @@ module gyrfalcon_lsu #(
             w_addr_wait[e] = ls_ent_valid[e] && !ls_ent_store[e] && !ok;
         end
     end
+
+    // ---- Kill: is an instruction younger than the restoring branch? -------
+    function automatic logic younger(input logic [RW-1:0] r);
+        return kill_valid && ((r - rob_head) > (kill_rob - rob_head));
+    endfunction
 
     // ---- Stage A ------------------------------------------------------------
     logic          r_a_valid;
@@ -309,13 +325,18 @@ module gyrfalcon_lsu #(
             if (w_drain) r_sq_head <= r_sq_head + 1'b1;
             r_sq_cmt <= r_sq_cmt + (SW+1)'(sq_commit);
             // replay waits
-            if (flush || w_drain) r_wait <= '0;
+            if (flush || w_drain || kill_valid) r_wait <= '0;
             else if (w_ld_replay) r_wait[r_a_rsidx] <= 1'b1;
             else if (rs_dealloc_valid) r_wait[r_a_rsidx] <= 1'b0;
             if (flush) begin
                 r_sq_tail <= r_sq_cmt + (SW+1)'(sq_commit);
                 r_a_valid <= 1'b0;
                 r_b_valid <= 1'b0;
+            end else if (kill_valid) begin
+                r_sq_tail <= kill_sq_tail;
+                if (r_a_valid && r_a_store && !younger(r_a_rob)) r_sq_addr_v[r_a_sq[SW-1:0]] <= 1'b1;
+                r_a_valid <= a_in_valid && !younger(a_in_rob);
+                r_b_valid <= (w_ld_mem | w_ld_fwd) && !younger(r_a_rob);
             end else begin
                 if (sq_alloc) begin
                     r_sq_tail <= r_sq_tail + 1'b1;

@@ -183,7 +183,7 @@ async def cocotb_test_gyrfalcon_mext(dut):
     level = os.environ.get("TEST_LEVEL", "gate")
     mul_dsp = os.environ.get("MUL_DSP", "1")
     seed = int(os.environ.get("SEED", "1"))
-    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"mext_dsp{mul_dsp}_{level}"
+    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"mext_{os.environ['RECOVERY']}_dsp{mul_dsp}_{level}"
     program = generate(seed, BLOCKS[level])
     elf = build_elf(program.text, work_dir, "mext")
     entry, symbols = bat.read_elf32(elf)
@@ -264,7 +264,7 @@ async def cocotb_test_gyrfalcon_mext_latency(dut):
     mul_dsp = os.environ.get("MUL_DSP", "1")
     seed = int(os.environ.get("SEED", "1"))
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
-        f"mext_lat_dsp{mul_dsp}_{level}"
+        f"mext_lat_{os.environ['RECOVERY']}_dsp{mul_dsp}_{level}"
     iters = LAT_ITERS[level]
     elf = build_elf(latency_program(LAT_K, iters), work_dir, "mext_lat")
     _, symbols = bat.read_elf32(elf)
@@ -297,10 +297,15 @@ async def cocotb_test_gyrfalcon_mext_latency(dut):
         f"latency: worst {max(lat)} cycles exceeds the bound {LAT_BOUND}"
 
 
-def _mext_run(test_level, mul_dsp, testcase):
+# Recovery builds (stage 4, G8: identical batteries in both modes):
+# name -> RECOVERY_MODE.
+RECOVERY = {"ckpt": 1, "flush": 0}
+
+
+def _mext_run(test_level, mul_dsp, testcase, recovery):
     """One Verilator build per (test, level, MUL_DSP) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"{testcase}_dsp{mul_dsp}_{test_level}"
+    name = f"{testcase}_dsp{mul_dsp}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -321,11 +326,13 @@ def _mext_run(test_level, mul_dsp, testcase):
             "DUT": "gyrfalcon_tb_top",
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
+            "RECOVERY": recovery,
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
-        parameters={"RESET_ADDR": str(LINK_BASE), "MUL_DSP": str(mul_dsp)},
+        parameters={"RESET_ADDR": str(LINK_BASE), "MUL_DSP": str(mul_dsp),
+                    "RECOVERY_MODE": str(RECOVERY[recovery])},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",
@@ -336,14 +343,16 @@ def _mext_run(test_level, mul_dsp, testcase):
 @pytest.mark.parametrize("mul_dsp", [0, 1])
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_mext_latency {lvl}") for lvl in reg_level_grid()])
-def test_gyrfalcon_mext_latency(request, test_level, description, mul_dsp):
+@pytest.mark.parametrize("recovery", list(RECOVERY))
+def test_gyrfalcon_mext_latency(request, test_level, description, mul_dsp, recovery):
     """Pytest wrapper: the interrupt-latency test."""
-    _mext_run(test_level, mul_dsp, "cocotb_test_gyrfalcon_mext_latency")
+    _mext_run(test_level, mul_dsp, "cocotb_test_gyrfalcon_mext_latency", recovery)
 
 
 @pytest.mark.parametrize("mul_dsp", [0, 1])
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_mext {lvl}") for lvl in reg_level_grid()])
-def test_gyrfalcon_mext(request, test_level, description, mul_dsp):
+@pytest.mark.parametrize("recovery", list(RECOVERY))
+def test_gyrfalcon_mext(request, test_level, description, mul_dsp, recovery):
     """Pytest wrapper: one Verilator build per (level, MUL_DSP) cell."""
-    _mext_run(test_level, mul_dsp, "cocotb_test_gyrfalcon_mext")
+    _mext_run(test_level, mul_dsp, "cocotb_test_gyrfalcon_mext", recovery)

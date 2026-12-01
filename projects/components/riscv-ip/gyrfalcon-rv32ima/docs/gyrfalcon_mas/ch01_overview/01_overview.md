@@ -27,7 +27,7 @@
 
 ![The gyrfalcon machine](../assets/graphviz/gyrfalcon_machine.png)
 
-**Source:** [gyrfalcon_machine.dot](../assets/graphviz/gyrfalcon_machine.dot). Solid boxes are built (stages 1-3); dashed boxes are planned, labelled with their stage.
+**Source:** [gyrfalcon_machine.dot](../assets/graphviz/gyrfalcon_machine.dot). Solid boxes are built (stages 1-4); dashed boxes are planned, labelled with their stage.
 
 An instruction flows down the center column in program order (fetch, the two-slot fetch buffer, decode / rename / dispatch two a cycle, the ROB), waits in a reservation station, executes out of order in ALU0, ALU1 or the LSU, broadcasts its result on a CDB into the PRF, and climbs back to the ROB as a completion. The head of the ROB commits in program order; a committed store drains to the data port from the store buffer.
 
@@ -35,17 +35,17 @@ An instruction flows down the center column in program order (fetch, the two-slo
 
 | Block | File | Role | Status |
 |-------|------|------|--------|
-| `gyrfalcon_core` | `rtl/top/gyrfalcon_core.sv` | Fetch pair and buffer, two-wide decode / rename / dispatch, the two ALU execute stages, the M unit, the CDB and completion muxes, the head CSR unit, dual commit, RVFI | Built (1-3) |
-| `gyrfalcon_rename` | `rtl/fub/gyrfalcon_rename.sv` | Speculative and committed maps, the free list, busy bits; two renames with the intra-pair bypass | Built (1, 3) |
-| `gyrfalcon_rob` | `rtl/fub/gyrfalcon_rob.sv` | Reorder buffer; two allocations, two head views | Built (1, 3) |
-| `gyrfalcon_rs` | `rtl/fub/gyrfalcon_rs.sv` | Reservation station (three instances); two insert ports | Built (1, 3) |
-| `gyrfalcon_lsu` | `rtl/fub/gyrfalcon_lsu.sv` | Store buffer, address stage, load writeback, drain | Built (1) |
+| `gyrfalcon_core` | `rtl/top/gyrfalcon_core.sv` | Fetch pair and buffer, two-wide decode / rename / dispatch, the two ALU execute stages, the M unit, the CDB and completion muxes, the head CSR unit, dual commit, RVFI; the predictor's fetch, the checkpoint ring and the restore | Built (1-4) |
+| `gyrfalcon_rename` | `rtl/fub/gyrfalcon_rename.sv` | Speculative and committed maps, the free list, busy bits; two renames with the intra-pair bypass; branch checkpoints | Built (1, 3, 4) |
+| `gyrfalcon_rob` | `rtl/fub/gyrfalcon_rob.sv` | Reorder buffer; two allocations, two head views; prediction fields, tail restore | Built (1, 3, 4) |
+| `gyrfalcon_rs` | `rtl/fub/gyrfalcon_rs.sv` | Reservation station (three instances); two insert ports; younger-entry kill | Built (1, 3, 4) |
+| `gyrfalcon_lsu` | `rtl/fub/gyrfalcon_lsu.sv` | Store buffer, address stage, load writeback, drain; restore kill | Built (1, 4) |
 | `gyrfalcon_prf` | `rtl/fub/gyrfalcon_prf.sv` | Physical register file | Built (1) |
 | `gyrfalcon_pkg` | `rtl/includes/gyrfalcon_pkg.sv` | Exception codes, recovery modes, serializing kinds | Built (1) |
 | `rv32i_decode`, `rv32i_imm_gen`, `rv32i_alu`, `rv32_csr` | common-rv32i | Shared | Built (1) |
 | `rv32_mdu` | common-rv32i | M unit (divider) | Built (2) |
-| checkpoint store | `gyrfalcon_rename` | `CKPT_RESTORE` | Planned (4) |
-| `rv32_bpred`, `rv32_icache`, amber, `rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb`, `gyrfalcon_top` | common-rv32i / cache-ip / this area | Caches and fabric | Planned (4, 5) |
+| `rv32_bpred` | common-rv32i | Branch predictor, `FETCH_W = 2` | Built (4) |
+| `rv32_icache`, amber, `rv32_clint`, `rv32_uc_axi`, `rv32_axi4_arb`, `gyrfalcon_top` | common-rv32i / cache-ip / this area | Caches and fabric | Planned (5) |
 
 : Blocks
 
@@ -60,7 +60,8 @@ An instruction flows down the center column in program order (fetch, the two-slo
 | LS station | 6 | `RS_LS_ENTRIES` | G11 |
 | Store buffer | 8 | `SB_ENTRIES` | G14 |
 | CDBs | 2 | fixed | G5 |
-| Checkpoints | 4 (stage 4) | `NUM_CKPT` | G13 |
+| Checkpoints | 4 | `NUM_CKPT` | G13 |
+| BTB / BHT | 32 / 256 | `BTB_ENTRIES`, `BHT_ENTRIES` | G12, P5 |
 
 : Structure sizes
 

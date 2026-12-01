@@ -33,12 +33,14 @@
 | `RS_ALU_ENTRIES` | 4 | >= 1 | |
 | `RS_LS_ENTRIES` | 6 | >= 1 | |
 | `SB_ENTRIES` | 8 | a power of two | |
-| `RECOVERY_MODE` | `FLUSH_RESTART` (0) | 0 | `CKPT_RESTORE` (1) at stage 4, the default then |
+| `RECOVERY_MODE` | `CKPT_RESTORE` (1, stage 4) | 0 or 1 | |
+| `RESTORE_REG` | 0 (stage 4, G22) | 0 or 1 | 1 builds the registered-restore variant |
 | `M_EXT` | 1 (stage 2) | 0 or 1 | |
-| `BP_EN` | 0 | 0 | 1 at stage 4 |
+| `BP_EN` | 1 (stage 4) | 0 or 1 | |
+| `BTB_ENTRIES`, `BHT_ENTRIES` | 32, 256 (stage 4) | powers of two, BHT >= BTB | |
 | `CACHE_EN` | 0 | 0 | 1 at stage 5 (inside `gyrfalcon_top`) |
 | `A_EXT` | - | - | added at stage 6 |
-| `NUM_CKPT` | - | - | 4, added at stage 4 |
+| `NUM_CKPT` | 4 (stage 4) | a power of two >= 2 | |
 | `MUL_DSP` | 1 (stage 2) | 0 or 1 | |
 
 : Parameters by stage

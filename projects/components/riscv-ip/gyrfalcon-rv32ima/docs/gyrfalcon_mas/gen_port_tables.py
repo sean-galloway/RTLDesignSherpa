@@ -60,7 +60,9 @@ RVFI = {
 C = "Clock"
 R = "Reset (asynchronous, active low)"
 ADV = "0: hold every register this cycle (the core's mem_wait)"
-FL = "Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head)"
+FL = "Recovery: empty the structure (a trap, mret, fence.i, or under FLUSH_RESTART a committed mispredict, at the ROB head)"
+KV = "A CKPT_RESTORE restore this cycle: drop what is younger than kill_rob"
+KR = "The restoring branch's ROB index"
 
 DESC = {
     "gyrfalcon_core": {
@@ -76,9 +78,9 @@ DESC = {
         "irq_external": "Machine external interrupt (level)",
         **RVFI,
         "rvfi_trap_cause": "mcause of the trap taken with this beat (valid with rvfi_trap)",
-        "rvfi_bp_pred_taken": "The fetch guess (always 0: predict not taken until stage 4)",
-        "rvfi_bp_pred_target": "The guessed target (0 until stage 4)",
-        "rvfi_bp_mispredict": "This committed branch / JALR redirected fetch (FLUSH_RESTART recovery)",
+        "rvfi_bp_pred_taken": "Fetch predicted this instruction taken (stage 4; 0 with BP_EN = 0)",
+        "rvfi_bp_pred_target": "The guessed target when predicted taken, else 0",
+        "rvfi_bp_mispredict": "This branch / JALR resolved to a next PC other than the one fetch followed (repaired by the flush at commit or the restore at resolution)",
         "rvfi_rob_idx": "ROB index of the retiring instruction (G19)",
         "rvfi_iss_seq": "Its issue sequence number: the order the stations selected in, ALU0 / ALU1 / LS within a cycle; a replayed load keeps its last (G19)",
         "rvfi_dsp_lat": "Its dispatch-to-commit latency in cycles, mod 2^16 (G19)",
@@ -99,11 +101,15 @@ DESC = {
         "commit_alloc": "Per commit slot: commits an instruction that allocated",
         "commit_rd": "Its architectural rd", "commit_pd": "Its physical rd (enters the committed map)",
         "commit_pd_old": "Its previous mapping (returns to the free list)",
+        "ckpt_save": "CKPT_EN: a branch or JALR dispatches; snapshot the map and r_head after its rename",
+        "ckpt_slot": "1: the checkpointing instruction is slot 1 (the snapshot includes slot 1's rename)",
+        "ckpt_id": "The checkpoint written", "restore": "CKPT_EN: restore a checkpoint this cycle (a flush wins)",
+        "restore_id": "The checkpoint restored",
     },
     "gyrfalcon_rob": {
         "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
         "alloc": "Per slot: dispatch allocates (slot 1 only with slot 0)", "alloc_pc": "PC", "alloc_insn": "Instruction word",
-        "alloc_next_pc": "Fall-through PC, or the JAL target decode redirected to",
+        "alloc_next_pc": "The next PC fetch followed: a JAL's target, a branch or JALR's guess, else the fall-through",
         "alloc_done": "Completes at dispatch (decode exception, fence)",
         "alloc_exc": "Exception detected at decode (EXC_NONE if none)",
         "alloc_rd": "Architectural rd (0: writes no register)",
@@ -112,6 +118,11 @@ DESC = {
         "alloc_is_load": "Load", "alloc_is_store": "Store", "alloc_fence": "fence",
         "alloc_ser": "Serializing kind executed at the head (CSR, mret, fence.i)",
         "alloc_stamp": "This cycle's count, kept for the dispatch-to-commit latency (G19)",
+        "alloc_pred_taken": "Per slot: fetch predicted it taken (stage 4)",
+        "alloc_pred_npc": "Per slot: the next PC fetch followed (the guess target when taken)",
+        "alloc_ckpt": "Per slot: it holds a checkpoint (CKPT_RESTORE)",
+        "restore_valid": "A CKPT_RESTORE restore: the tail returns to restore_idx + 1",
+        "restore_idx": "The mispredicted branch's index",
         "alloc_idx": "Per slot: the index it takes (the tail, the tail + 1)",
         "free_cnt": "Empty entries", "empty": "No entry in flight", "head_idx": "Index of the oldest entry",
         "iss_valid": "Per issue port (ALU0, ALU1, LS): a station selected an entry", "iss_idx": "Its ROB index",
@@ -131,10 +142,12 @@ DESC = {
         "head_mem_addr": "Head access address", "head_mem_rdata": "Head load word",
         "head_rs1": "Head rs1 value", "head_rs2": "Head rs2 value",
         "head_stamp": "Head dispatch cycle (G19)", "head_iss": "Head issue sequence number (G19)",
+        "head_pred_taken": "Per head slot: fetch's guess, taken", "head_pred_npc": "Per head slot: the next PC fetch followed",
+        "head_ckpt": "Per head slot: holds a checkpoint (its commit frees the oldest)",
         "retire_cnt": "Entries leaving from the head this cycle, 0..2 (commit or trap)",
     },
     "gyrfalcon_rs": {
-        "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
+        "clk": C, "rst_n": R, "adv": ADV, "flush": FL, "kill_valid": KV, "kill_rob": KR,
         "ins_valid": "Per insert port: dispatch inserts (port 0 the lowest free entry, port 1 the next)", "ins_ps1": "Physical source 1", "ins_ps2": "Physical source 2",
         "ins_rdy1": "Source 1 ready at insert", "ins_rdy2": "Source 2 ready at insert",
         "ins_rob": "ROB index (its age)", "ins_pay": "Unit payload (opaque to the station)",
@@ -152,7 +165,9 @@ DESC = {
         "ent_valid": "Per entry: occupied", "ent_pay": "Per entry: payload (for the unit's eligibility)",
     },
     "gyrfalcon_lsu": {
-        "clk": C, "rst_n": R, "adv": ADV, "flush": FL,
+        "clk": C, "rst_n": R, "adv": ADV, "flush": FL, "kill_valid": KV, "kill_rob": KR,
+        "kill_sq_tail": "The restoring branch's store-buffer tail (its checkpoint)",
+        "rob_head": "ROB head index, the reference for age",
         "sq_alloc": "Dispatch of a store takes the tail entry", "sq_tail": "Tail pointer (a store's own entry; a load's older-store boundary)",
         "sq_full": "No free entry", "sq_empty": "No entry",
         "sq_commit": "Stores committing this cycle, 0..2 (the commit pointer advances by it)",
@@ -188,10 +203,14 @@ PDESC = {
     "ROB_ENTRIES": "ROB depth, a power of two (G4: 32)",
     "RS_ALU_ENTRIES": "Entries per ALU station (G11: 4)", "RS_LS_ENTRIES": "LS station entries (G11: 6)",
     "SB_ENTRIES": "Store buffer entries, a power of two (G14: 8)",
-    "RECOVERY_MODE": "0 FLUSH_RESTART (stage 1); 1 CKPT_RESTORE arrives with stage 4 (G8)",
+    "RECOVERY_MODE": "1 CKPT_RESTORE (default, stage 4); 0 FLUSH_RESTART (G8)",
+    "NUM_CKPT": "Branch checkpoints, a power of two (G13: 4)",
+    "RESTORE_REG": "0: restore in the cycle the mispredict resolves (default, G22); 1: the variant that restores from the registered mispredict a cycle later",
+    "BTB_ENTRIES": "Predictor BTB entries (P5: 32)", "BHT_ENTRIES": "Predictor BHT counters (P5: 256)",
+    "CKPT_EN": "1: build the checkpoints (the core's CKPT_RESTORE)", "CKW": "Checkpoint index width (derived)",
     "M_EXT": "M extension: 1 (stage 2) builds the M unit; 0 leaves the M encodings illegal",
     "MUL_DSP": "1: multiplies in the pipelined two-cycle multiplier (default, G11 amended); 0: iterative, in rv32_mdu",
-    "BP_EN": "Branch prediction: 0 in stage 1 (predict not taken); 1 with stage 4",
+    "BP_EN": "Branch prediction: 1 (stage 4, rv32_bpred with FETCH_W = 2); 0 predicts not taken",
     "CACHE_EN": "0: the cacheless build (stage 1); 1 with stage 5",
     "PW": "Physical register tag width (derived)", "FW": "Free-list pointer width (derived)",
     "RW": "ROB index width (derived)", "EW": "Station entry index width (derived)",

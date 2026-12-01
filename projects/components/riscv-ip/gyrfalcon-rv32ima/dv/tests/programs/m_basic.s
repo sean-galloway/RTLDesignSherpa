@@ -16,8 +16,9 @@
 #      product reaches CDB0 in the cycle the divider's result is done;
 #      the multiplier wins, the divider's result waits a cycle.  Losing
 #      the divider's result there hangs the divide.
-#   4  a divide on a path that a mispredicted branch discards: the flush
-#      cancels the busy divider.
+#   4  a divide on a path that a mispredicted branch discards: the
+#      recovery (the flush under FLUSH_RESTART, the restore under
+#      CKPT_RESTORE) cancels the busy divider.
 #   5  M ops writing x0 and divide early-outs (by zero, overflow).
 
         .section .text
@@ -103,12 +104,25 @@ _start:
         collide 17, 0
         collide 17, 1
 
-# Test 4: a divide on a mispredicted path (predict not taken)
+# Test 4: a divide on a mispredicted path (first pass: the BTB misses, so
+# the branch is predicted not taken)
         li      gp, 4
         li      s3, 0
         li      a0, 1000003
         li      a1, 7
-        lw      t1, 4(s0)           # 1: the branch waits for the load
+        # A CSR read serializes (G17): everything older has left, so the
+        # divider is idle and the wrong-path divide starts at once.  The
+        # branch then waits on a load and an ALU chain, so it resolves
+        # (and, under CKPT_RESTORE, restores) while that divide is busy.
+        csrr    t2, mscratch
+        lw      t1, 4(s0)           # 1
+        addi    t1, t1, 1
+        addi    t1, t1, 1
+        addi    t1, t1, 1
+        addi    t1, t1, 1
+        addi    t1, t1, 1
+        addi    t1, t1, 1
+        addi    t1, t1, -6
         bnez    t1, 1f              # taken: the divide below is wrong path
         div     s3, a0, a1
         div     s3, s3, a1

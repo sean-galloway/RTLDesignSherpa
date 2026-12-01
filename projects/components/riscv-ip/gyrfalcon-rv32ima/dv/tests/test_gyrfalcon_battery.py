@@ -55,9 +55,10 @@ async def _battery(dut, suite):
     repo_root = os.environ.get("REPO_ROOT", str(Path(__file__).resolve().parents[6]))
     level = os.environ.get("TEST_LEVEL", "func")
     dsp = os.environ.get("MUL_DSP", "1")
-    # Per (MUL_DSP, level), so parallel cells never share spike logs.
+    rec = os.environ["RECOVERY"]
+    # Per (recovery, MUL_DSP, level), so parallel cells never share spike logs.
     work_dir = os.path.join(os.path.dirname(os.environ.get("LOG_PATH", ".")),
-                            f"{suite}_battery_dsp{dsp}_{level}")
+                            f"{suite}_battery_{rec}_dsp{dsp}_{level}")
     tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
     await tb.ensure_clock()
     await Battery(tb, repo_root, suite, SUITES[suite], level, work_dir).run()
@@ -89,14 +90,20 @@ CASES = [("cocotb_test_gyrfalcon_rv32ui", 1),
          ("cocotb_test_gyrfalcon_rv32um", 1)]
 
 
+# Recovery builds (stage 4, G8: identical batteries in both modes):
+# name -> RECOVERY_MODE.
+RECOVERY = {"ckpt": 1, "flush": 0}
+
+
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_battery {lvl}") for lvl in reg_level_grid()])
 @pytest.mark.parametrize("cocotb_testcase, mul_dsp", CASES,
                          ids=[f"{c[0].rsplit('_', 1)[1]}_dsp{c[1]}" for c in CASES])
-def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, description):
+@pytest.mark.parametrize("recovery", list(RECOVERY))
+def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, description, recovery):
     """Pytest wrapper: one Verilator build per (suite, MUL_DSP, level) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"{cocotb_testcase}_dsp{mul_dsp}_{test_level}"
+    name = f"{cocotb_testcase}_dsp{mul_dsp}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -118,11 +125,13 @@ def test_gyrfalcon_battery(request, cocotb_testcase, mul_dsp, test_level, descri
             "DUT": "gyrfalcon_tb_top",
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
+            "RECOVERY": recovery,
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
-        parameters={"RESET_ADDR": str(LINK_BASE), "MUL_DSP": str(mul_dsp)},
+        parameters={"RESET_ADDR": str(LINK_BASE), "MUL_DSP": str(mul_dsp),
+                    "RECOVERY_MODE": str(RECOVERY[recovery])},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",

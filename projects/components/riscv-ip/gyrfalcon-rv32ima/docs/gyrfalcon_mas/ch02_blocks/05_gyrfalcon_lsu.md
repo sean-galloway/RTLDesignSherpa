@@ -51,7 +51,11 @@
 | `clk` | input | `1` | Clock |
 | `rst_n` | input | `1` | Reset (asynchronous, active low) |
 | `adv` | input | `1` | 0: hold every register this cycle (the core's mem_wait) |
-| `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head) |
+| `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i, or under FLUSH_RESTART a committed mispredict, at the ROB head) |
+| `kill_valid` | input | `1` | A CKPT_RESTORE restore this cycle: drop what is younger than kill_rob |
+| `kill_rob` | input | `[RW-1:0]` | The restoring branch's ROB index |
+| `kill_sq_tail` | input | `[SW:0]` | The restoring branch's store-buffer tail (its checkpoint) |
+| `rob_head` | input | `[RW-1:0]` | ROB head index, the reference for age |
 | `sq_alloc` | input | `1` | Dispatch of a store takes the tail entry |
 | `sq_tail` | output | `[SW:0]` | Tail pointer (a store's own entry; a load's older-store boundary) |
 | `sq_full` | output | `1` | No free entry |
@@ -113,5 +117,7 @@
 | `r_b_*` | Load writeback stage B (one load) |
 
 : LSU state
+
+**Built (stage 4)**: `kill_valid` / `kill_rob` / `rob_head` (a `CKPT_RESTORE` restore): the store-buffer tail takes `kill_sq_tail`, stages A and B drop an instruction younger than the branch, and every replay-wait bit clears.
 
 **Planned (stage 5)**: the data port becomes amber's request / response port; a blocking D\$ access holds stage B (and A behind it) until amber answers; the uncached window executes only at the ROB head. **Planned (stage 6)**: LR / SC / AMO as read-modify-writes at the head after the buffer drains, and the reservation register.

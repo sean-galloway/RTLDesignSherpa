@@ -47,4 +47,4 @@ Both are serializing: they dispatch into an empty ROB and execute at the head. `
 
 ## Recovery from a mispredict
 
-Not a trap, but it uses the same machinery in stage 1 (`FLUSH_RESTART`): a branch or JALR whose resolved next PC is not the fetched path commits normally and then flushes everything younger, and fetch restarts at its resolved target. Planned (stage 4): `CKPT_RESTORE` repairs at resolution instead.
+Not a trap. Under `FLUSH_RESTART` it uses the same machinery: a branch or JALR whose resolved next PC is not the one fetch followed commits normally and then flushes everything younger, and fetch restarts at its resolved target. Under `CKPT_RESTORE` (the default from stage 4) the machine returns to the branch's dispatch-time checkpoint one cycle after it resolves, keeping everything older; the branch later commits normally. Traps, `mret` and `fence.i` flush at the head in both modes.

@@ -5,10 +5,13 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: test_gyrfalcon_stream
-# Purpose: The random-stream test (PRD G18, TASK-001 stage 3): seeded
+# Purpose: The random-stream test (PRD G18, TASK-001 stages 3-4): seeded
 #          constrained-random RV32IM streams locked against spike at retire,
-#          two retirements a cycle compared in order, on the dual-issue
-#          build and the scalar A/B build (DISPATCH_W = COMMIT_W = 1).
+#          two retirements a cycle compared in order, on every build the
+#          book compares (CELLS): the dual-issue core with the predictor
+#          under CKPT_RESTORE (the default, same-cycle restore), the
+#          registered-restore variant and FLUSH_RESTART, the scalar build, and the stage-3 machine (no
+#          predictor, FLUSH_RESTART) as the baseline.
 #
 # Documentation: projects/components/riscv-ip/gyrfalcon-rv32ima/PRD.md
 # Subsystem: riscv-ip/gyrfalcon-rv32ima
@@ -24,11 +27,19 @@ against spike up to the tohost store.  Seeds are logged with every result;
 ``SEED`` moves the base.  At func and full, every other seed runs with
 mem_wait asserted on a random 10% of cycles.
 
-On the two-wide build the cell must also reach the stage-3 cases, counted
-off internal signals on cycles that advance (``REQUIRED``), and it reports
-IPC against the stream's retire count.  The scalar build's IPC is the A/B
-figure for the book.
+On a two-wide build the cell must also reach the stage-3 cases, counted
+off internal signals on cycles that advance (``REQUIRED``); with the
+predictor it must reach the stage-4 cases too (``REQUIRED_BP``, and
+``REQUIRED_CKPT`` under CKPT_RESTORE).  Every cell reports IPC against the
+stream's retire count, which is the book's A/B.  Retire-trace equivalence
+between the recovery modes (G8) is the lockstep itself: every cell runs
+the same programs and every retirement of each is held to spike's, so two
+cells that pass retire the same architectural trace.  Each cell also writes
+a digest of its architectural trace per seed into its summary, so the
+equivalence can be read off directly.
 """
+
+import hashlib
 
 import os
 import random
@@ -65,9 +76,32 @@ PLAN = {"gate": (2, 150), "func": (8, 400), "full": (40, 600)}
 CYCLES_PER_BLOCK = 120
 MEM_WAIT_PERCENT = 10
 
-# Stage-3 cases the two-wide cell must reach (summed over its seeds).
+# Stage-3 cases a two-wide cell must reach (summed over its seeds).
 REQUIRED = ("dual_dispatch", "pair_bypass", "pair_waw", "dual_commit",
             "dual_store_commit", "alu_same_station", "fb_keep", "pair_mem_split")
+# Stage 4, with the predictor: a predicted-taken word ends what fetch
+# takes, a JAL the predictor followed to its target dispatches with no
+# decode redirect, a decode redirect, and a mispredict that commits.
+REQUIRED_BP = ("pred_taken_fetch", "jal_followed", "dec_redirect", "mispredict")
+# Under CKPT_RESTORE: a restore, one with the checkpoints full (dispatch
+# held on the next branch), two mispredicts resolving together, a younger
+# mispredict dropped behind an older restore (the registered variant only:
+# the same-cycle default has no restore pending to drop behind), an older
+# one resolving after a younger one restored (nested), and a restore that
+# kills a store-buffer entry.
+REQUIRED_CKPT = ("restore", "ckpt_full_stall", "dual_resolve", "drop_younger",
+                 "nested_older", "restore_sq_kill")
+
+# Cells: name -> (width, RECOVERY_MODE, RESTORE_REG, BP_EN).
+CELLS = {
+    "w2": (2, 1, 0, 1),         # the stage-4 default (same-cycle restore, G22)
+    "w2_reg": (2, 1, 1, 1),     # the registered-restore variant
+    "w2_flush": (2, 0, 0, 1),   # FLUSH_RESTART with the predictor
+    "w1": (1, 1, 0, 1),         # scalar A/B
+    "w2_s3": (2, 0, 0, 0),      # the stage-3 machine: no predictor, flush
+}
+ARCH_FIELDS = ("pc", "insn", "pc_wdata", "trap", "trap_cause", "rd_addr", "rd_wdata",
+               "mem_addr", "mem_rmask", "mem_wmask")
 
 
 def build_elf(source: str, work_dir: Path, name: str) -> Path:
@@ -83,12 +117,47 @@ def build_elf(source: str, work_dir: Path, name: str) -> Path:
 
 
 class PairEvents:
-    """Counts the stage-3 cases off internal signals, on cycles that advance."""
+    """Counts the stage-3 and stage-4 cases off internal signals, on cycles
+    that advance."""
 
     def __init__(self, dut) -> None:
         self.dut = dut
-        self.counts = {k: 0 for k in REQUIRED}
+        self.counts = {k: 0 for k in REQUIRED + REQUIRED_BP + REQUIRED_CKPT}
         self.enabled = False
+        self._last_rs = None        # ROB index of the last restore
+
+    def _stage4(self, c, fire: int) -> None:
+        n = 1 << int(c.RW.value)
+        head = int(c.rob_head_idx.value)
+        count = n - int(c.rob_free.value)
+
+        def age(i: int) -> int:
+            return (i - head) % n
+
+        self.counts["pred_taken_fetch"] += int(c.w_fb_take.value) != 0 and int(c.w_last_t.value)
+        jal_ok, redir = int(c.d_jal_ok.value), int(c.d_redir.value)
+        self.counts["jal_followed"] += bool(fire & jal_ok & ~redir)
+        self.counts["dec_redirect"] += int(c.w_dec_redirect.value)
+        mp = int(c.rvfi_bp_mispredict.value) & int(c.rvfi_valid.value)
+        self.counts["mispredict"] += bin(mp).count("1")
+        d_ckpt = int(c.d_ckpt.value)
+        self.counts["ckpt_full_stall"] += (int(c.r_fb_v.value) & 1) and (d_ckpt & 1) \
+            and int(c.ck_full.value)
+        self.counts["dual_resolve"] += int(c.g_alu[0].o_resolve.value) and \
+            int(c.g_alu[1].o_resolve.value)
+        rs = int(c.w_rs_v.value)
+        if not rs:
+            return
+        rob = int(c.w_rs_rob.value)
+        self.counts["restore"] += 1
+        if int(c.w_res_v.value) and age(int(c.w_res_rob.value)) > age(rob):
+            self.counts["drop_younger"] += 1
+        last = self._last_rs
+        if last is not None and age(last) < count and age(rob) < age(last):
+            self.counts["nested_older"] += 1
+        self._last_rs = rob
+        self.counts["restore_sq_kill"] += int(c.u_lsu.r_sq_tail.value) != \
+            int(c.u_lsu.kill_sq_tail.value)
 
     async def run(self) -> None:
         c = self.dut.u_gyrfalcon_core
@@ -113,22 +182,25 @@ class PairEvents:
             self.counts["pair_mem_split"] += fire == 1 and int(c.r_fb_v.value) == 3 and dmem == 3
             self.counts["dual_commit"] += int(c.c1_commit.value)
             self.counts["dual_store_commit"] += int(c.u_lsu.sq_commit.value) == 2
+            self._stage4(c, fire)
 
 
 @cocotb.test(timeout_time=6000, timeout_unit="ms")
 async def cocotb_test_gyrfalcon_stream(dut):
     """Random streams: trace checks, RVFI shadow, spike lockstep, stage-3 cases."""
     level = os.environ.get("TEST_LEVEL", "gate")
-    width = int(os.environ.get("WIDTH", "2"))
+    cell = os.environ.get("CELL", "w2")
+    width, mode, restore_reg, bp_en = CELLS[cell]
     base = int(os.environ.get("SEED", "1"))
     seeds, blocks = PLAN[level]
-    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"stream_w{width}_{level}"
+    work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / f"stream_{cell}_{level}"
 
     tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
     await tb.ensure_clock()
     ev = PairEvents(dut)
     cocotb.start_soon(ev.run())
     tot_retired = tot_cycles = 0
+    digests = []
 
     for n in range(seeds):
         seed = base * 1000 + n
@@ -138,7 +210,7 @@ async def cocotb_test_gyrfalcon_stream(dut):
         stalls = level != "gate" and n % 2 == 1
         rng = random.Random(seed)
         driver = (lambda _d, _c: rng.randrange(100) < MEM_WAIT_PERCENT) if stalls else None
-        tag = f"seed {seed} (width {width}, {level}{', mem_wait' if stalls else ''})"
+        tag = f"seed {seed} ({cell}, {level}{', mem_wait' if stalls else ''})"
 
         await tb.assert_reset()
         await tb.backdoor_load(bat.elf_image(elf))
@@ -169,6 +241,9 @@ async def cocotb_test_gyrfalcon_stream(dut):
         assert not errors, f"{tag}: lockstep: " + "; ".join(errors[:5])
 
         trace = tb.trace[:last + 1]
+        digest = hashlib.sha256(repr([tuple(b[f] for f in ARCH_FIELDS) for b in trace])
+                                .encode()).hexdigest()[:16]
+        digests.append(f"{seed}:{digest}")
         cycles = trace[-1]["cycle"] - trace[0]["cycle"] + 1
         pairs = sum(1 for i in range(1, len(trace)) if trace[i]["cycle"] == trace[i - 1]["cycle"])
         tot_retired += len(trace)
@@ -177,24 +252,32 @@ async def cocotb_test_gyrfalcon_stream(dut):
                       f"cycles, IPC {len(trace) / cycles:.3f}; {counts['operands']} operands "
                       f"checked; shapes {stream.shapes}")
 
-    summary = (f"stream width {width} {level} seeds {base * 1000}..{base * 1000 + seeds - 1}: "
+    summary = (f"stream {cell} {level} seeds {base * 1000}..{base * 1000 + seeds - 1}: "
                f"{tot_retired} retired in {tot_cycles} cycles, IPC {tot_retired / tot_cycles:.3f}; "
                f"events {ev.counts}")
     dut._log.info(summary)
-    (work_dir / "summary.txt").write_text(summary + "\n")
-    if width == 2:
-        missing = [k for k in REQUIRED if ev.counts[k] == 0]
-        assert not missing, f"never reached {missing} (counts {ev.counts})"
+    (work_dir / "summary.txt").write_text(summary + "\ndigests " + " ".join(digests) + "\n")
+    required = (REQUIRED if width == 2 else ()) + (REQUIRED_BP if bp_en else ()) + \
+        (REQUIRED_CKPT if mode == 1 else ())
+    if not restore_reg:
+        required = tuple(k for k in required if k != "drop_younger")
+    if width == 1:
+        # Two mispredicts resolving together are rare behind one dispatch a
+        # cycle; the scalar cell is the IPC A/B and still reports the count.
+        required = tuple(k for k in required if k != "dual_resolve")
+    missing = [k for k in required if ev.counts[k] == 0]
+    assert not missing, f"never reached {missing} (counts {ev.counts})"
 
 
-@pytest.mark.parametrize("width", [2, 1])
+@pytest.mark.parametrize("cell", list(CELLS))
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_stream {lvl}") for lvl in reg_level_grid()])
-def test_gyrfalcon_stream(request, test_level, description, width):
-    """Pytest wrapper: one Verilator build per (level, width) cell."""
+def test_gyrfalcon_stream(request, test_level, description, cell):
+    """Pytest wrapper: one Verilator build per (level, cell)."""
+    width, mode, restore_reg, bp_en = CELLS[cell]
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     testcase = "cocotb_test_gyrfalcon_stream"
-    name = f"{testcase}_w{width}_{test_level}"
+    name = f"{testcase}_{cell}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -214,13 +297,14 @@ def test_gyrfalcon_stream(request, test_level, description, width):
         extra_env={
             "DUT": "gyrfalcon_tb_top",
             "LOG_PATH": log_path,
-            "WIDTH": str(width),
+            "CELL": cell,
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
         parameters={"RESET_ADDR": str(LINK_BASE), "DISPATCH_W": str(width),
-                    "COMMIT_W": str(width)},
+                    "COMMIT_W": str(width), "RECOVERY_MODE": str(mode),
+                    "RESTORE_REG": str(restore_reg), "BP_EN": str(bp_en)},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",

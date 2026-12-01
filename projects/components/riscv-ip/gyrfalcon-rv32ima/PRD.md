@@ -364,7 +364,7 @@ Generate-gated on `A_EXT` (spec):
 | G19 | RVFI extras | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** `NRET = COMMIT_W`; add per-slot ROB index, issue order and dispatch-to-commit latency for the TB and core_drills mode 4 | RVFI, drill |
 | G20 | A-extension execution | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** LR/SC/AMO non-speculative at the ROB head after the store buffer drains; reservation granularity one aligned word | LSU, gyrfalcon-A formal |
 | G21 | `aq`/`rl` | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** satisfied by construction under G20; decoded, carried, reported on RVFI; the book explains why one hart cannot observe them. The spec's "acquire at execute, release at commit" becomes real only with speculative A ops or a second observer | book, onyx N2 |
-| G22 | FPGA target | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** report, don't chase (spec non-goal); measure OOC on the Nexys A7 (xc7a100t-1) with the 0.2 ns uncertainty budget, against the 75 MHz floor the owner set for peregrine (P14, "the slowest clock I want is 75mhz"). Wakeup/select and the rename bypass are the expected critical paths | timing, book |
+| G22 | FPGA target | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** report, don't chase (spec non-goal); measure OOC on the Nexys A7 (xc7a100t-1) with the 0.2 ns uncertainty budget, against the 75 MHz floor the owner set for peregrine (P14, "the slowest clock I want is 75mhz"). Wakeup/select and the rename bypass are the expected critical paths. Measured at stage 4: about 40 MHz (25.05 ns), the worst path commit decode into wakeup and select (HAS Chapter 5) | timing, book |
 
 ## 7. Deliverables & sequencing
 
@@ -429,3 +429,12 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   house random-stream generator locks constrained-random RV32IM streams
   to spike on both widths; FULL 51/51; IPC 0.428 to 0.504 on the same
   streams.
+- 2026-11-30: TASK-001 stage 4, the predictor and `CKPT_RESTORE` (§7 1.4,
+  G8, G12, G13, G22): `rv32_bpred` on the fetch pair, trained at commit,
+  a decode redirect for JALs and stale guesses, four rename checkpoints
+  restored at resolution. The restore point was measured, not assumed:
+  the same-cycle restore takes 4.0% fewer cycles than the registered one
+  and routed no slower OOC (25.05 ns against 25.42 ns), so it is the
+  default (`RESTORE_REG = 0`). FULL 108/108; fourteen planted bugs
+  caught; IPC 0.447 (stage 3) to 0.525 on the same streams. G22 first
+  measured: about 40 MHz, reported against the 75 MHz floor.

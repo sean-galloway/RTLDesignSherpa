@@ -185,6 +185,19 @@ Two strategies are in use, and the difference is deliberate:
 Prefer the STREAM form for new project areas. Collisions in a formatted
 identifier are silent and present as flaky parallel failures.
 
+**The same rule covers every scratch directory the cocotb side makes for
+itself**: an assembled ELF, a golden-model (spike) log, a per-seed trace. Those
+paths are built INSIDE the sim from environment variables, not from the
+wrapper's identifier, so a new parametrize axis on the wrapper does not reach
+them unless the wrapper also passes it through `extra_env` and the sim puts it
+in the path. Failure (gyrfalcon stage 4, 2026-11-30): the batteries, arch-test,
+directed and mext suites gained a `recovery` axis (ckpt / flush builds); the
+build dirs and logs took it, but the sim-side work dirs stayed
+`mext_dsp1_func` etc. The two builds of a level ran in parallel on the same
+ELF and spike log, and a mutation run showed three flush cells "catching" a
+mutant that cannot act under flush. When you add an axis, grep the cocotb
+functions for every path they build.
+
 It is also why `clean-all` matters so much - see [[running-regressions]]. A
 stale `local_sim_build/<name>/` is reused silently.
 

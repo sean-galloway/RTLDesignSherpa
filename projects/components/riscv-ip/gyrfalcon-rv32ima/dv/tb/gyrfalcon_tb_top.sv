@@ -47,7 +47,14 @@ module gyrfalcon_tb_top #(
     parameter bit          MUL_DSP     = 1'b1,
     // Widths (stage 3, G10): 2 = dual issue / dual commit, 1 = scalar A/B.
     parameter int          DISPATCH_W  = 2,
-    parameter int          COMMIT_W    = 2
+    parameter int          COMMIT_W    = 2,
+    // Stage 4: the predictor and recovery.  RECOVERY_MODE 1 = CKPT_RESTORE
+    // (RESTORE_REG 0 = same-cycle restore, the default; 1 = registered),
+    // 0 = FLUSH_RESTART.  BP_EN 0 predicts not taken.
+    parameter int          RECOVERY_MODE = 1,
+    parameter bit          RESTORE_REG   = 1'b0,
+    parameter int          NUM_CKPT      = 4,
+    parameter bit          BP_EN         = 1'b1
 ) (
     input  logic        clk,
     input  logic        rst_n,
@@ -160,7 +167,11 @@ module gyrfalcon_tb_top #(
         .M_EXT       (M_EXT),
         .MUL_DSP     (MUL_DSP),
         .DISPATCH_W  (DISPATCH_W),
-        .COMMIT_W    (COMMIT_W)
+        .COMMIT_W    (COMMIT_W),
+        .RECOVERY_MODE (RECOVERY_MODE),
+        .RESTORE_REG (RESTORE_REG),
+        .NUM_CKPT    (NUM_CKPT),
+        .BP_EN       (BP_EN)
     ) u_gyrfalcon_core (
         .clk            (clk),
         .rst_n          (rst_n),

@@ -39,17 +39,21 @@
 | `RS_ALU_ENTRIES` | parameter | `int` | `4` | Entries per ALU station (G11: 4) |
 | `RS_LS_ENTRIES` | parameter | `int` | `6` | LS station entries (G11: 6) |
 | `SB_ENTRIES` | parameter | `int` | `8` | Store buffer entries, a power of two (G14: 8) |
-| `RECOVERY_MODE` | parameter | `int` | `0` | 0 FLUSH_RESTART (stage 1); 1 CKPT_RESTORE arrives with stage 4 (G8) |
+| `RECOVERY_MODE` | parameter | `int` | `1` | 1 CKPT_RESTORE (default, stage 4); 0 FLUSH_RESTART (G8) |
+| `NUM_CKPT` | parameter | `int` | `4` | Branch checkpoints, a power of two (G13: 4) |
+| `RESTORE_REG` | parameter | `bit` | `1'b0` | 0: restore in the cycle the mispredict resolves (default, G22); 1: the variant that restores from the registered mispredict a cycle later |
 | `M_EXT` | parameter | `bit` | `1'b1` | M extension: 1 (stage 2) builds the M unit; 0 leaves the M encodings illegal |
 | `MUL_DSP` | parameter | `bit` | `1'b1` | 1: multiplies in the pipelined two-cycle multiplier (default, G11 amended); 0: iterative, in rv32_mdu |
-| `BP_EN` | parameter | `bit` | `1'b0` | Branch prediction: 0 in stage 1 (predict not taken); 1 with stage 4 |
+| `BP_EN` | parameter | `bit` | `1'b1` | Branch prediction: 1 (stage 4, rv32_bpred with FETCH_W = 2); 0 predicts not taken |
+| `BTB_ENTRIES` | parameter | `int` | `32` | Predictor BTB entries (P5: 32) |
+| `BHT_ENTRIES` | parameter | `int` | `256` | Predictor BHT counters (P5: 256) |
 | `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1 with stage 5 |
 
 : gyrfalcon_core parameters
 
 <!-- /GEN -->
 
-Stage 3 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE = FLUSH_RESTART` and `BP_EN = CACHE_EN = 0` (`M_EXT` and `MUL_DSP` either value); any other value fails elaboration with an `$error` naming the stage that brings it.
+Stage 4 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE` 0 or 1, `NUM_CKPT` a power of two of at least 2, and `CACHE_EN = 0` (`M_EXT`, `MUL_DSP`, `BP_EN` and `RESTORE_REG` either value); any other value fails elaboration with an `$error`.
 
 ## Ports
 
@@ -113,9 +117,9 @@ Stage 3 accepts `DISPATCH_W` and `COMMIT_W` of 1 or 2, `RECOVERY_MODE = FLUSH_RE
 | Port | Dir | Width | Description |
 |----------------------|----------|------------|----------------------------------|
 | `rvfi_trap_cause` | output | `[COMMIT_W-1:0][31:0]` | mcause of the trap taken with this beat (valid with rvfi_trap) |
-| `rvfi_bp_pred_taken` | output | `[COMMIT_W-1:0]` | The fetch guess (always 0: predict not taken until stage 4) |
-| `rvfi_bp_pred_target` | output | `[COMMIT_W-1:0][31:0]` | The guessed target (0 until stage 4) |
-| `rvfi_bp_mispredict` | output | `[COMMIT_W-1:0]` | This committed branch / JALR redirected fetch (FLUSH_RESTART recovery) |
+| `rvfi_bp_pred_taken` | output | `[COMMIT_W-1:0]` | Fetch predicted this instruction taken (stage 4; 0 with BP_EN = 0) |
+| `rvfi_bp_pred_target` | output | `[COMMIT_W-1:0][31:0]` | The guessed target when predicted taken, else 0 |
+| `rvfi_bp_mispredict` | output | `[COMMIT_W-1:0]` | This branch / JALR resolved to a next PC other than the one fetch followed (repaired by the flush at commit or the restore at resolution) |
 | `rvfi_rob_idx` | output | `[COMMIT_W-1:0][$clog2(ROB_ENTRIES)-1:0]` | ROB index of the retiring instruction (G19) |
 | `rvfi_iss_seq` | output | `[COMMIT_W-1:0][15:0]` | Its issue sequence number: the order the stations selected in, ALU0 / ALU1 / LS within a cycle; a replayed load keeps its last (G19) |
 | `rvfi_dsp_lat` | output | `[COMMIT_W-1:0][15:0]` | Its dispatch-to-commit latency in cycles, mod 2^16 (G19) |

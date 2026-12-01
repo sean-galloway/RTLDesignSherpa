@@ -62,7 +62,7 @@ REQUIRED = {
     "mem_basic": ("forward", "replay", "addr_wait", "sq_full", "mispredict", "ooo_complete"),
     # m_collide needs the pipelined multiplier; the iterative build checks
     # the rest (the sweep's multiplies then wait behind the divide).
-    "m_basic": ("div_overlap", "flush_div_busy", "alu0_hold", "ooo_complete"),
+    "m_basic": ("div_overlap", "cancel_div_busy", "alu0_hold", "ooo_complete"),
     "m_basic_dsp1": ("m_collide", "mul_b2b"),
 }
 
@@ -101,7 +101,7 @@ class EventCounter:
     def reset(self) -> None:
         self.counts = {k: 0 for k in ("rob_full_free_empty", "ooo_complete", "forward",
                                       "replay", "addr_wait", "sq_full", "mispredict",
-                                      "div_overlap", "flush_div_busy", "alu0_hold",
+                                      "div_overlap", "cancel_div_busy", "alu0_hold",
                                       "m_collide", "mul_b2b")}
         self._prev_m2 = 0
 
@@ -137,7 +137,9 @@ class EventCounter:
                     self.counts["ooo_complete"] += 1
                     break
             # The M unit (stage 2): younger work completing while the
-            # divider is busy; a flush while it is busy; ALU0 yielding CDB0;
+            # divider is busy; the divider cancelled while busy (a flush, or
+            # under CKPT_RESTORE the restore that kills a younger divide);
+            # ALU0 yielding CDB0;
             # the multiplier and the divider's result in the same cycle;
             # back-to-back products.
             n = 1 << rw
@@ -150,7 +152,7 @@ class EventCounter:
                     if (valid >> p) & 1 and (i - head) % n > age_div:
                         self.counts["div_overlap"] += 1
                         break
-                self._bump("flush_div_busy", bool(int(c.w_flush.value)))
+                self._bump("cancel_div_busy", bool(int(c.u_mdu.cancel.value)))
             self._bump("alu0_hold", bool(int(c.g_alu[0].w_hold.value)))
             self._bump("m_collide", bool(m2) and bool(int(c.mdu_done.value)))
             self._bump("mul_b2b", bool(m2) and bool(self._prev_m2))
@@ -202,7 +204,7 @@ async def _directed(dut, name):
     level = os.environ.get("TEST_LEVEL", "func")
     dsp = os.environ.get("MUL_DSP", "1")
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
-        f"directed_{name}_dsp{dsp}_{level}"
+        f"directed_{name}_{os.environ['RECOVERY']}_dsp{dsp}_{level}"
     elf = build_elf(name, work_dir)
     tb = GyrfalconTB(dut, reset_addr=bat.LINK_BASE)
     await tb.ensure_clock()
@@ -236,14 +238,20 @@ CASES = [("cocotb_test_gyrfalcon_rename", 1), ("cocotb_test_gyrfalcon_mem", 1),
          ("cocotb_test_gyrfalcon_m", 0), ("cocotb_test_gyrfalcon_m", 1)]
 
 
+# Recovery builds (stage 4, G8: identical batteries in both modes):
+# name -> RECOVERY_MODE.
+RECOVERY = {"ckpt": 1, "flush": 0}
+
+
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_directed {lvl}") for lvl in reg_level_grid()])
 @pytest.mark.parametrize("cocotb_testcase, mul_dsp", CASES,
                          ids=[f"{c[0].rsplit('_', 1)[1]}_dsp{c[1]}" for c in CASES])
-def test_gyrfalcon_directed(request, cocotb_testcase, mul_dsp, test_level, description):
+@pytest.mark.parametrize("recovery", list(RECOVERY))
+def test_gyrfalcon_directed(request, cocotb_testcase, mul_dsp, test_level, description, recovery):
     """Pytest wrapper: one Verilator build per (program, MUL_DSP, level) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"{cocotb_testcase}_dsp{mul_dsp}_{test_level}"
+    name = f"{cocotb_testcase}_dsp{mul_dsp}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -265,11 +273,13 @@ def test_gyrfalcon_directed(request, cocotb_testcase, mul_dsp, test_level, descr
             "DUT": "gyrfalcon_tb_top",
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
+            "RECOVERY": recovery,
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
-        parameters={"RESET_ADDR": str(bat.LINK_BASE), "MUL_DSP": str(mul_dsp)},
+        parameters={"RESET_ADDR": str(bat.LINK_BASE), "MUL_DSP": str(mul_dsp),
+                    "RECOVERY_MODE": str(RECOVERY[recovery])},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--trace", "--trace-structs", "--timescale", "1ns/1ps",

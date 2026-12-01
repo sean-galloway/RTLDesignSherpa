@@ -35,7 +35,9 @@
 //   - elig masks entries the unit cannot take now (the LS station's store-
 //     address rule); sel_en blocks the whole station for a cycle (ALU1 when
 //     CDB1 is reserved for a load).
-//   - Flush clears every entry.
+//   - Flush clears every entry.  Kill (a CKPT_RESTORE restore, stage 4)
+//     clears the entries younger than kill_rob, by ROB age from rob_head;
+//     older entries stay and may be selected that cycle.
 //   - Two insert ports (stage 3, G10, owner 2026-11-29): port 0 takes the
 //     lowest free entry, port 1 the next free one (the lowest, when port 0
 //     is idle).  Dispatch never inserts more than free_count entries.  The
@@ -57,6 +59,8 @@ module gyrfalcon_rs #(
     input  logic                  rst_n,
     input  logic                  adv,
     input  logic                  flush,
+    input  logic                  kill_valid,
+    input  logic [RW-1:0]         kill_rob,
     // Insert
     input  logic [1:0]                 ins_valid,
     input  logic [1:0][PW-1:0]         ins_ps1,
@@ -141,6 +145,18 @@ module gyrfalcon_rs #(
     assign sel_rob  = r_rob[sel_idx];
     assign sel_pay  = r_pay[sel_idx];
 
+    // ---- Kill: entries younger than the restoring branch ------------------
+    logic [ENTRIES-1:0] w_younger;
+    logic [RW-1:0]      w_kill_age;
+    assign w_kill_age = kill_rob - rob_head;
+    always_comb begin
+        for (int e = 0; e < ENTRIES; e++) begin
+            logic [RW-1:0] age;
+            age          = r_rob[e] - rob_head;
+            w_younger[e] = age > w_kill_age;
+        end
+    end
+
     // ---- Free entries for insert ------------------------------------------
     // w_ins_idx[0]: the lowest free entry; w_ins_idx[1]: port 1's entry, the
     // second-lowest free when port 0 inserts, else the lowest.
@@ -196,6 +212,14 @@ module gyrfalcon_rs #(
                         r_issued[w_ins_idx[k]] <= 1'b0;
                         r_rdy1[w_ins_idx[k]]   <= ins_rdy1[k];
                         r_rdy2[w_ins_idx[k]]   <= ins_rdy2[k];
+                    end
+                end
+                if (kill_valid) begin
+                    for (int e = 0; e < ENTRIES; e++) begin
+                        if (w_younger[e]) begin
+                            r_valid[e]  <= 1'b0;
+                            r_issued[e] <= 1'b0;
+                        end
                     end
                 end
             end

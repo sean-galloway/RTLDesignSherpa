@@ -23,7 +23,7 @@
 
 # Commit, Traps, Interrupts and Serialization
 
-**Built (stage 1).** The commit decision is combinational on the ROB head, one instruction a cycle.
+**Built (stage 1; two slots from stage 3, the predictor's training from stage 4).** The commit decision is combinational on the ROB head. Under `CKPT_RESTORE` a mispredicted branch commits as a normal instruction: its checkpoint restore already repaired the machine (Chapter 4.9).
 
 ## The decision
 
@@ -37,8 +37,10 @@
 | `c_trap` | `c_irq` or `c_exc` |
 | `c_commit` | `c_ser_go` or `c_fence_go` or `c_normal` |
 | `c_retire` | `c_trap` or `c_commit`: the head leaves |
-| `w_flush` | `c_trap`, or an `mret` / `fence.i` commit, or a normal commit with the mispredict bit |
+| `w_flush` | `c_trap`, or an `mret` / `fence.i` commit, or (`FLUSH_RESTART` only) a normal commit with the mispredict bit |
 | `w_redirect_pc` | trap: `mtvec`; `mret`: `mepc`; `fence.i`: PC + 4; mispredict: the resolved next PC |
+| `c_trains[k]` | slot k is a branch, JAL or JALR, or was predicted taken (stage 4): its commit writes the predictor |
+| `c1_commit` | slot 1 commits with slot 0 (stage 3); stage 4 adds: not when both slots train; under `CKPT_RESTORE` a slot-1 mispredict may commit |
 
 : Commit terms
 

@@ -37,6 +37,8 @@ x0 never renames: decode never allocates for rd = x0 (`d_has_rd` is 0), so the i
 
 The previous mapping of rd (`pd_old`, read at dispatch) is freed when the instruction commits, not earlier: until then an older instruction, or a flush back to the committed state, may still need it.
 
+Under `CKPT_RESTORE` (stage 4) a branch or JALR snapshots the speculative map and `r_head` at dispatch (after its own rename); a restore puts both back, which returns every register a younger instruction popped. The slots between the checkpoint's head and `r_head` are untouched in the meantime: commits push at `r_tail`, which only reaches slots popped by instructions older than the branch.
+
 ## Free-list exhaustion
 
 The free list is empty exactly when `ROB_ENTRIES` instructions that each allocated are in flight, which is a full ROB. The rename suite's test 5 builds that state (a head load waiting on a partial overlap, the buffer unable to drain while younger loads keep the data port busy) and counts the cycles with the ROB full and the free list empty (8 at stage 1).

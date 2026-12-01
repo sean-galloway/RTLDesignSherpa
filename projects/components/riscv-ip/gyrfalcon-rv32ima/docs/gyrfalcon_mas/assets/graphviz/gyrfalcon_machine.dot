@@ -6,24 +6,26 @@
 // (green): CDB0 / CDB1 into the PRF and the stations, completions into the
 // ROB. The in-order back end is the left column: the ROB head feeds commit,
 // which writes the committed map, the CSR file and the store buffer's
-// commit pointer, and redirects fetch (dashed sideband). Dashed boxes are
+// commit pointer, trains the predictor, and redirects fetch (dashed
+// sideband); a mispredict resolved in an ALU restores the rename checkpoint
+// and redirects fetch a cycle later (CKPT_RESTORE). Dashed boxes are
 // planned, labelled with the stage that builds them.
 // Source of truth: rtl/top/gyrfalcon_core.sv.
 digraph gyrfalcon_machine {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.5", ranksep="0.55", splines=ortho, newrank=true,
            labelloc=t, labeljust=c,
-           label=<<B>gyrfalcon_core - in-order front end, out-of-order execution, in-order commit (stages 1-3 solid, later stages dashed)</B>>];
+           label=<<B>gyrfalcon_core - in-order front end, out-of-order execution, in-order commit (stages 1-4 solid, later stages dashed)</B>>];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
     imem  [label="Instruction port\nimem_addr -> imem_rdata[63:0], the aligned pair\n(I$, FETCH_W = 2: stage 5)", style="rounded,filled", fillcolor="#E2EFDA"];
-    pc    [group=C, label="Fetch: PC register\nredirect > JAL > PC + 4 x taken", peripheries=2, fillcolor="#D6E4F0", width=3.2];
-    bp    [label="Predictor rv32_bpred\nFETCH_W = 2, trained at commit\n(stage 4)", shape=cylinder, fillcolor="#E8DFF5", style="filled,dashed"];
-    freg  [group=C, label="Fetch buffer, two slots\nr_fb_v, r_fb_pc, r_fb_insn\nkeeps what did not dispatch", peripheries=2, fillcolor="#D6E4F0", width=3.2];
-    dsp   [group=C, label="Decode / rename / dispatch, two slots\n2 x rv32i_decode, rv32i_imm_gen\nslot 1 with slot 0: no jump / serializing ahead,\none memory op per pair", width=3.2];
-    ren   [label="Rename: gyrfalcon_rename\ntwo a cycle, intra-pair bypass;\nmaps, free list, busy bits", shape=cylinder, fillcolor="#E8DFF5"];
+    pc    [group=C, label="Fetch: PC register\nflush > restore > decode redirect >\nguess target or next word", peripheries=2, fillcolor="#D6E4F0", width=3.2];
+    bp    [label="Predictor rv32_bpred\nFETCH_W = 2, BTB 32, BHT 256\ntrained at commit", shape=cylinder, fillcolor="#E8DFF5"];
+    freg  [group=C, label="Fetch buffer, two slots\nr_fb_v, r_fb_pc, r_fb_insn, the guess\nkeeps what did not dispatch", peripheries=2, fillcolor="#D6E4F0", width=3.2];
+    dsp   [group=C, label="Decode / rename / dispatch, two slots\n2 x rv32i_decode, rv32i_imm_gen\nslot 1 with slot 0: no redirect / serializing ahead,\none memory op per pair", width=3.2];
+    ren   [label="Rename: gyrfalcon_rename\ntwo a cycle, intra-pair bypass;\nmaps, free list, busy bits;\n4 checkpoints (map, free-list head)", shape=cylinder, fillcolor="#E8DFF5"];
     rob   [label="ROB: gyrfalcon_rob\n32 entries, two allocations,\ntwo head views", shape=cylinder, fillcolor="#E8DFF5"];
 
     rs0   [label="ALU0 station\n4 entries, 2 insert ports\nwakeup, oldest-ready select", shape=cylinder, fillcolor="#E8DFF5"];
@@ -39,7 +41,7 @@ digraph gyrfalcon_machine {
     prf   [label="PRF: gyrfalcon_prf\n64 x 32, p0 = 0\n9 reads, 2 writes", shape=cylinder, fillcolor="#E8DFF5"];
     cdb   [label="CDB0 = head CSR | M unit | ALU0\nCDB1 = LSU B | ALU1 (LSU first)", shape=trapezium, fillcolor="#FFE699"];
 
-    cmt   [label="Commit, two a cycle\nhead: interrupt > exception > commit,\nCSR unit, flush + redirect;\nslot 1: plain commits only", width=3.0];
+    cmt   [label="Commit, two a cycle\nhead: interrupt > exception > commit,\nCSR unit, flush + redirect;\nslot 1: plain commits only;\ntrains the predictor", width=3.0];
     csr   [label="CSR file\nrv32_csr - u_csr", peripheries=2, fillcolor="#D6E4F0"];
 
     bar   [label="Data port (cacheless contract):  dmem_req, dmem_addr, dmem_wstrb, dmem_wdata -> dmem_rdata next cycle   |   mem_wait in (holds every register)   |   amber D$: stage 5",
@@ -64,7 +66,9 @@ digraph gyrfalcon_machine {
     sb   -> bar  [xlabel="drain\n(committed)"];
     bar  -> lsu  [color="#1A7A1A", xlabel="load word"];
     prf  -> rs1  [xlabel="operand\nread"];
-    bp   -> pc   [style=dashed, xlabel="guess"];
+    bp   -> pc   [xlabel="guess"];
+    cmt  -> bp   [style=dashed, color="#777777", xlabel="train"];
+    alu0 -> ren  [style=dashed, color="#777777", xlabel="restore\n(registered\nmispredict)"];
 
     // ---- results climbing back ----
     alu0 -> cdb  [color="#1A7A1A"];
@@ -82,8 +86,9 @@ digraph gyrfalcon_machine {
     cmt  -> sb   [xlabel="commit\n0-2 stores"];
 
     // ---- redirects (sideband) ----
-    pc -> cmt [dir=back, style=dashed, color="#777777", xlabel="flush redirect\n(trap, mret, fence.i,\nmispredict)"];
-    pc -> dsp [dir=back, style=dashed, color="#777777", xlabel="JAL\nredirect"];
+    pc -> cmt [dir=back, style=dashed, color="#777777", xlabel="flush redirect\n(trap, mret, fence.i;\nmispredict: FLUSH_RESTART)"];
+    pc -> dsp [dir=back, style=dashed, color="#777777", xlabel="decode\nredirect"];
+    pc -> alu1 [dir=back, style=dashed, color="#777777", xlabel="restore\nredirect"];
 
     { rank=same; bp; pc; imem; }
     { rank=same; ren; dsp; rob; }

@@ -39,10 +39,14 @@
 | `RS_ALU_ENTRIES` | parameter | `int` | `4` | Entries per ALU station (G11: 4) |
 | `RS_LS_ENTRIES` | parameter | `int` | `6` | LS station entries (G11: 6) |
 | `SB_ENTRIES` | parameter | `int` | `8` | Store buffer entries, a power of two (G14: 8) |
-| `RECOVERY_MODE` | parameter | `int` | `0` | 0 FLUSH_RESTART (stage 1); 1 CKPT_RESTORE arrives with stage 4 (G8) |
+| `RECOVERY_MODE` | parameter | `int` | `1` | 1 CKPT_RESTORE (default, stage 4); 0 FLUSH_RESTART (G8) |
+| `NUM_CKPT` | parameter | `int` | `4` | Branch checkpoints, a power of two (G13: 4) |
+| `RESTORE_REG` | parameter | `bit` | `1'b0` | 0: restore in the cycle the mispredict resolves (default, G22); 1: the variant that restores from the registered mispredict a cycle later |
 | `M_EXT` | parameter | `bit` | `1'b1` | M extension: 1 (stage 2) builds the M unit; 0 leaves the M encodings illegal |
 | `MUL_DSP` | parameter | `bit` | `1'b1` | 1: multiplies in the pipelined two-cycle multiplier (default, G11 amended); 0: iterative, in rv32_mdu |
-| `BP_EN` | parameter | `bit` | `1'b0` | Branch prediction: 0 in stage 1 (predict not taken); 1 with stage 4 |
+| `BP_EN` | parameter | `bit` | `1'b1` | Branch prediction: 1 (stage 4, rv32_bpred with FETCH_W = 2); 0 predicts not taken |
+| `BTB_ENTRIES` | parameter | `int` | `32` | Predictor BTB entries (P5: 32) |
+| `BHT_ENTRIES` | parameter | `int` | `256` | Predictor BHT counters (P5: 256) |
 | `CACHE_EN` | parameter | `bit` | `1'b0` | 0: the cacheless build (stage 1); 1 with stage 5 |
 
 : gyrfalcon_core parameters
@@ -58,22 +62,23 @@ See the HAS, Chapter 4.1 (the same generated tables).
 | Instance | Module | Notes |
 |----------|--------|-------|
 | `u_reset_sync` | `reset_sync` | Three-stage reset synchronizer (`w_aresetn` drives every block) |
-| `u_decode` | `rv32i_decode` | `ZICSR = 1`, `M_EXT` = the core's |
-| `u_imm_gen` | `rv32i_imm_gen` | |
+| `g_dec[s].u_decode` | `rv32i_decode` | One per dispatch slot; `ZICSR = 1`, `M_EXT` = the core's |
+| `g_dec[s].u_imm_gen` | `rv32i_imm_gen` | One per dispatch slot |
+| `u_bpred` | `rv32_bpred` | `FETCH_W = 2`, `BP_EN`, `BTB_ENTRIES`, `BHT_ENTRIES` (stage 4) |
 | `u_rename` | `gyrfalcon_rename` | |
 | `u_rob` | `gyrfalcon_rob` | |
 | `g_alu[0].u_rs`, `g_alu[1].u_rs` | `gyrfalcon_rs` | `KEEP = 0`, `RS_ALU_ENTRIES` |
 | `g_alu[0].u_alu`, `g_alu[1].u_alu` | `rv32i_alu` | One per ALU execute stage |
 | `u_rs_ls` | `gyrfalcon_rs` | `KEEP = 1`, `RS_LS_ENTRIES` |
 | `u_lsu` | `gyrfalcon_lsu` | |
-| `u_prf` | `gyrfalcon_prf` | 8 read ports |
+| `u_prf` | `gyrfalcon_prf` | 9 read ports |
 | `u_csr` | `rv32_csr` | `A_EXT = 0`, `BUSERR_EN = 0` (stage 1) |
 
 : gyrfalcon_core instances
 
 ## Fetch
 
-`r_pc` drives `imem_addr`; the 8-byte-aligned pair holding it arrives the same cycle (`imem_rdata[63:0]`): two instructions from offset 0, one from offset 4 (G12). The two-slot fetch buffer (`r_fb_v`, `r_fb_pc`, `r_fb_insn`; slot 0 older) keeps what dispatch did not take this cycle (`w_fb_rem`; when one remains it moves to slot 0) and fills the rest from the pair (`w_fb_take`), and the PC advances by 4 per instruction taken. The PC update priority is: commit redirect (`w_flush`, to `w_redirect_pc`) > JAL redirect at dispatch (`w_jal_redirect`, to `w_jal_target`) > advance by `w_fb_take` > hold. A redirect empties the buffer.
+`r_pc` drives `imem_addr`; the 8-byte-aligned pair holding it arrives the same cycle (`imem_rdata[63:0]`): two instructions from offset 0, one from offset 4 (G12). The two-slot fetch buffer (`r_fb_v`, `r_fb_pc`, `r_fb_insn`; slot 0 older) keeps what dispatch did not take this cycle (`w_fb_rem`; when one remains it moves to slot 0) and fills the rest from the pair (`w_fb_take`), and the PC moves on past what was taken (`w_pc_seq`). From stage 4 the predictor `u_bpred` looks up both words of the pair; a word predicted taken (`w_fp0_t`, `w_fp1_t`) is the last one taken, and `w_pc_seq` is then its target, else the next sequential word. Each buffer slot carries its guess (`r_fb_pt`, `r_fb_npc`). The PC update priority is: commit redirect (`w_flush`, to `w_redirect_pc`) > checkpoint restore (`w_rs_v`, to `w_rs_tgt`) > decode redirect at dispatch (`w_dec_redirect`, to `w_dec_target`) > `w_pc_seq` > hold. A redirect empties the buffer.
 
 ## Decode, rename and dispatch
 
@@ -87,18 +92,21 @@ One stage from the fetch buffer, two slots (`g_dec[s]`: an `rv32i_decode` and an
 | `d_uses1`, `d_uses2` | the instruction reads rs1 / rs2 (an unused source renames to p0, ready, value 0) |
 | `d_has_rd` | writes an rd other than x0 (never for a decode exception) |
 | `d_to_alu` | goes to an ALU station (not an exception, serializing, memory or fence) |
+| `d_pnpc` | the next PC fetch followed: a JAL's target, a branch or JALR's guess, else the fall-through (stage 4) |
+| `d_redir`, `d_redir_tgt` | decode redirect: a JAL fetch did not follow to its target, or a non-control instruction fetched on a stale taken guess (to its fall-through) |
+| `d_ckpt` | a branch or JALR under `CKPT_RESTORE`: takes a checkpoint |
 
 : Dispatch classes
 
-Slot 0 stalls (`w_stall0`) on: no free ROB entry; an rd with no free register; an ALU op with no station room; a memory op with the LS station full; a store with the store buffer full; a serializing instruction with the ROB not empty; or a serializing instruction already in flight (`r_ser_busy`). `w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush`.
+Slot 0 stalls (`w_stall0`) on: no free ROB entry; an rd with no free register; an ALU op with no station room; a memory op with the LS station full; a store with the store buffer full; a serializing instruction with the ROB not empty; a branch or JALR with every checkpoint live (`ck_full`); or a serializing instruction already in flight (`r_ser_busy`). `w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush && !w_rs_v` (dispatch holds in a restore cycle).
 
-Slot 1 (`w_fire1`) needs `w_fire0`, `r_fb_v[1]`, `DISPATCH_W = 2` and none of `w_stall1`: fewer than two free ROB entries; too few free registers for both slots; no station room after slot 0's choice; a memory op beside another (one LS insert a cycle) or with the LS station full; a store with the buffer full; either slot serializing; slot 0 a JAL.
+Slot 1 (`w_fire1`) needs `w_fire0`, `r_fb_v[1]`, `DISPATCH_W = 2` and none of `w_stall1`: fewer than two free ROB entries; too few free registers for both slots; no station room after slot 0's choice; a memory op beside another (one LS insert a cycle) or with the LS station full; a store with the buffer full; either slot serializing; slot 0 redirecting (`d_redir[0]`) or a misaligned JAL; both slots needing a checkpoint, or slot 1 needing one with all live. A JAL the predictor followed dispatches with its target behind it.
 
 Steering: slot 0's ALU op goes to ALU0 when ALU0 has a free entry and at least as many free entries as ALU1 (or ALU1 is full), otherwise to ALU1; M ops only to ALU1. Slot 1 applies the same rule to the free counts left after slot 0's choice (`w_f0`, `w_f1`), so both may go to one station (its second insert port). The LS insert takes the pair's one memory operation from either slot (`w_ls_slot`).
 
 ## ALU execute (`g_alu[u]`)
 
-The execute register (`r_x_valid`, `r_x_pay`, `r_x_rob`, `r_x_rs1`, `r_x_rs2`) is written from the station's select with operands from the PRF or a CDB (`opnd`). Execute: operand a is the PC or rs1, b the immediate or rs2; `rv32i_alu` computes the result; the branch compare is on rs1 / rs2 directly; the target is PC + imm (JALR: (rs1 + imm) with bit 0 cleared); the next PC is the target when taken, else PC + 4; a taken target with bit 1 set is `EXC_IALIGN`. JAL and JALR write PC + 4. `o_mispredict` is "next PC differs from PC + 4", except for JAL, whose target was fetched at dispatch.
+The execute register (`r_x_valid`, `r_x_pay`, `r_x_rob`, `r_x_rs1`, `r_x_rs2`) is written from the station's select with operands from the PRF or a CDB (`opnd`). Execute: operand a is the PC or rs1, b the immediate or rs2; `rv32i_alu` computes the result; the branch compare is on rs1 / rs2 directly; the target is PC + imm (JALR: (rs1 + imm) with bit 0 cleared); the next PC is the target when taken, else PC + 4; a taken target with bit 1 set is `EXC_IALIGN`. JAL and JALR write PC + 4. `o_mispredict` is "next PC differs from the one fetch followed" (`r_x_pay.pnpc`), except for JAL, which decode saw to. `o_resolve` is a mispredicted branch or JALR completing this cycle with an aligned target: the input to the restore (Chapter 4.9).
 
 ## CDBs and completion ports
 

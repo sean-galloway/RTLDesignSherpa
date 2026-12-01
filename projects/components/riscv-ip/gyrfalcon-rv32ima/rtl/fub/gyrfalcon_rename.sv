@@ -19,6 +19,10 @@
 //   - NUM_PREGS: physical registers; must equal 32 + ROB_ENTRIES (the PRD
 //     §4.1 sizing invariant, checked at elaboration).
 //   - ROB_ENTRIES: the ROB depth; also the free list's depth.
+//   - CKPT_EN: 1 builds the branch checkpoints (CKPT_RESTORE, stage 4,
+//     G13); 0 (FLUSH_RESTART) builds none and ignores the ckpt / restore
+//     ports.
+//   - NUM_CKPT: checkpoints, a power of two (G13: 4).
 //
 // Notes:
 //   - x0 never renames: it maps to p0, which is never allocated, never
@@ -48,6 +52,18 @@
 //   - Two commits a cycle: committed-map writes in order (slot 1 wins on
 //     the same rd), pushes compacted at r_tail.  free_cnt is the number of
 //     free registers now; dispatch needs one per allocating slot.
+//   - Checkpoints (CKPT_RESTORE, stage 4): ckpt_save copies the speculative
+//     map and r_head as they stand after the checkpointing instruction's
+//     own rename (a JALR allocates its rd) into checkpoint ckpt_id: after
+//     slot 0, or after both slots when ckpt_slot names slot 1.  restore
+//     puts both back.  Every register a younger instruction popped returns
+//     to the free list with r_head (the slots between the checkpoint's
+//     head and r_head are untouched: commits push at r_tail, which only
+//     reaches slots popped by instructions older than the branch).  Busy
+//     bits need no restore: a register the restored map names is either
+//     written or has an older, surviving producer in flight, and a freed
+//     register is set busy again when it is next allocated.  A flush wins
+//     over a restore in the same cycle.
 
 `timescale 1ns / 1ps
 
@@ -56,8 +72,11 @@
 module gyrfalcon_rename #(
     parameter int NUM_PREGS   = 64,
     parameter int ROB_ENTRIES = 32,
-    localparam int PW = $clog2(NUM_PREGS),
-    localparam int FW = $clog2(ROB_ENTRIES)
+    parameter bit CKPT_EN     = 1'b0,
+    parameter int NUM_CKPT    = 4,
+    localparam int PW  = $clog2(NUM_PREGS),
+    localparam int FW  = $clog2(ROB_ENTRIES),
+    localparam int CKW = (NUM_CKPT > 1) ? $clog2(NUM_CKPT) : 1
 ) (
     input  logic                clk,
     input  logic                rst_n,
@@ -83,7 +102,13 @@ module gyrfalcon_rename #(
     input  logic [1:0]          commit_alloc,
     input  logic [1:0][4:0]     commit_rd,
     input  logic [1:0][PW-1:0]  commit_pd,
-    input  logic [1:0][PW-1:0]  commit_pd_old
+    input  logic [1:0][PW-1:0]  commit_pd_old,
+    // Checkpoints (CKPT_EN)
+    input  logic                ckpt_save,
+    input  logic                ckpt_slot,    // 1: the checkpoint is after slot 1
+    input  logic [CKW-1:0]      ckpt_id,
+    input  logic                restore,
+    input  logic [CKW-1:0]      restore_id
 );
 
     initial begin
@@ -97,6 +122,48 @@ module gyrfalcon_rename #(
     logic [PW-1:0] r_fl       [ROB_ENTRIES];
     logic [FW:0]   r_head, r_chead, r_tail;
     logic [NUM_PREGS-1:0] r_busy;
+
+    // ---- Checkpoints ------------------------------------------------------
+    logic          w_restore;
+    logic [PW-1:0] w_rs_map  [32];
+    logic [FW:0]   w_rs_head;
+
+    if (CKPT_EN) begin : g_ckpt
+        logic [PW-1:0] r_ck_map  [NUM_CKPT][32];
+        logic [FW:0]   r_ck_head [NUM_CKPT];
+        logic [PW-1:0] w_snap    [32];
+        logic [FW:0]   w_snap_head;
+
+        always_comb begin
+            for (int i = 0; i < 32; i++) begin
+                w_snap[i] = r_spec_map[i];
+                if (alloc[0] && (rd[0] == 5'(i)))              w_snap[i] = pd_new[0];
+                if (ckpt_slot && alloc[1] && (rd[1] == 5'(i))) w_snap[i] = pd_new[1];
+            end
+        end
+        assign w_snap_head = r_head + (FW+1)'(alloc[0]) + (FW+1)'(ckpt_slot && alloc[1]);
+
+        always_ff @(posedge clk) begin
+            if (adv && ckpt_save && !flush) begin
+                for (int i = 0; i < 32; i++) r_ck_map[ckpt_id][i] <= w_snap[i];
+                r_ck_head[ckpt_id] <= w_snap_head;
+            end
+        end
+
+        assign w_restore = restore && !flush;
+        always_comb begin
+            for (int i = 0; i < 32; i++) w_rs_map[i] = r_ck_map[restore_id][i];
+        end
+        assign w_rs_head = r_ck_head[restore_id];
+    end else begin : g_no_ckpt
+        assign w_restore = 1'b0;
+        always_comb begin
+            for (int i = 0; i < 32; i++) w_rs_map[i] = '0;
+        end
+        assign w_rs_head = '0;
+        logic w_unused_ck;
+        assign w_unused_ck = &{1'b0, ckpt_save, ckpt_slot, ckpt_id, restore, restore_id};
+    end
 
     // ---- Rename lookups -------------------------------------------------
     function automatic logic on_cdb(input logic [PW-1:0] p,
@@ -162,6 +229,8 @@ module gyrfalcon_rename #(
                     r_spec_map[i] <= com_next(i, r_com_map[i], commit_alloc, commit_rd,
                                               commit_pd);
                 end
+            end else if (w_restore) begin
+                for (int i = 0; i < 32; i++) r_spec_map[i] <= w_rs_map[i];
             end else begin
                 if (alloc[0]) r_spec_map[rd[0]] <= pd_new[0];
                 if (alloc[1]) r_spec_map[rd[1]] <= pd_new[1];
@@ -186,8 +255,9 @@ module gyrfalcon_rename #(
             if (commit_alloc[1]) r_fl[w_tail1[FW-1:0]] <= commit_pd_old[1];
             r_tail  <= r_tail + w_ncommit;
             r_chead <= w_chead_next;
-            if (flush) r_head <= w_chead_next;
-            else       r_head <= r_head + (FW+1)'(alloc[0]) + (FW+1)'(alloc[1]);
+            if (flush)          r_head <= w_chead_next;
+            else if (w_restore) r_head <= w_rs_head;
+            else                r_head <= r_head + (FW+1)'(alloc[0]) + (FW+1)'(alloc[1]);
         end
     )
 
@@ -199,7 +269,7 @@ module gyrfalcon_rename #(
             for (int c = 0; c < 2; c++) begin
                 if (cdb_valid[c]) r_busy[cdb_tag[c]] <= 1'b0;
             end
-            if (!flush) begin
+            if (!flush && !w_restore) begin
                 if (alloc[0]) r_busy[pd_new[0]] <= 1'b1;
                 if (alloc[1]) r_busy[pd_new[1]] <= 1'b1;
             end

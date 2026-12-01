@@ -25,7 +25,7 @@
 
 gyrfalcon has no performance target (PRD §2): CPI and clock are reported, not chased, and the book is expected to say, with numbers, that it is slower per clock than a well-tuned in-order core on many kernels.
 
-## Latencies (built, stages 1-3)
+## Latencies (built, stages 1-4)
 
 | Path | Cycles | Note |
 |------|--------|------|
@@ -35,8 +35,10 @@ gyrfalcon has no performance target (PRD §2): CPI and clock are reported, not c
 | Load | 2 after issue | Address stage, then the writeback stage (forwarded or from memory) |
 | Store | 1 after issue | Address and data into the buffer; drains after commit |
 | Commit | up to 2 a cycle | The head must be complete the cycle before; the second only behind a normal first (stage 3) |
+| Mispredict (`CKPT_RESTORE`, default) | 2 from the branch's execute cycle | The restore redirects fetch in the resolution cycle (1), dispatch (1); the registered variant (`RESTORE_REG = 1`) is one more |
 | Mispredict (`FLUSH_RESTART`) | the branch's wait to reach the head, plus 2 | Flush at commit, refetch, dispatch |
-| JAL | 1 bubble | Redirected at dispatch: the fall-through word fetched behind it is dropped (no wait for execute) |
+| JAL the predictor followed | 0 | Fetch went to the target; its word dispatches beside the JAL (stage 4) |
+| JAL not predicted, stale guess on a non-control word | 1 bubble | Redirected at decode: what was fetched behind it is dropped |
 | Serializing instruction | ROB drain plus 1 | Dispatch waits for an empty ROB |
 
 : Latencies
@@ -56,6 +58,54 @@ The G18 random streams, the same 40 seeds (2026000-2026039, 600 shapes each) on 
 
 Dual issue takes 15.1% of the cycles off. The streams are written to stress the machine, not to model a workload. Every taken branch and JALR mispredicts and pays `FLUSH_RESTART` at commit until the stage-4 predictor. Traps, fences, `fence.i` and divides are frequent. So the absolute IPC is low, and the gain is the floor of what width buys. On the two-wide build, 77,197 cycles dispatched a pair and 39,956 committed one; 8,202 pairs split because both slots were memory operations.
 
-## Clock (planned)
+### The predictor and recovery (stage 4)
 
-G22: measured out of context on the Nexys A7 (xc7a100t-1) with the 0.2 ns uncertainty budget, against the 75 MHz floor set for peregrine (P14). Wakeup / select and the rename bypass are the expected critical paths. Measured after stage 6.
+The same G18 generator, extended with two stage-4 shapes (a loop with control flow in its body, and a burst of branches behind a divide), so these streams are not the stage-3 ones. Seeds 2026000-2026039 at full, 141,175 instructions retired in every cell, with identical architectural traces in all five:
+
+| Build | Cycles | IPC |
+|-------|--------|-----|
+| Stage-3 machine: two-wide, no predictor, `FLUSH_RESTART` | 315,621 | 0.447 |
+| Scalar, predictor, `CKPT_RESTORE` | 305,216 | 0.463 |
+| Two-wide, predictor, `FLUSH_RESTART` | 309,335 | 0.456 |
+| Two-wide, predictor, `CKPT_RESTORE`, registered restore | 280,167 | 0.504 |
+| Two-wide, predictor, `CKPT_RESTORE`, same-cycle restore (default) | 268,872 | 0.525 |
+
+: Predictor and recovery A/B on the random streams
+
+The default takes 14.8% of the stage-3 machine's cycles off. Almost all of it is the recovery: the streams' branches are random, so the predictor removes few mispredicts (14,050 against 14,301), and with `FLUSH_RESTART` it saves only 2.0%. Restoring at resolution instead of at commit saves 9.4% more with the registered restore, and the same-cycle restore 4.0% more again. Every checkpointed branch paid for that in dispatch stalls: the four checkpoints were full on 43,623 cycles.
+
+Peregrine's predictor streams measure the predictor itself (`test_gyrfalcon_predictor.py`, full; cycles, with mispredicts in parentheses):
+
+| Program | `CKPT_RESTORE` (default) | registered restore | `FLUSH_RESTART` | no predictor |
+|---------|---------------:|-----------:|----------------:|-------------:|
+| loop_trip1 | 823 (3) | 826 (3) | 827 (3) | 1,609 (199) |
+| loop_trip4 | 2,829 (205) | 3,034 (205) | 3,034 (205) | 5,209 (799) |
+| btb_alias | 3,830 (803) | 4,633 (803) | 5,230 (803) | 6,411 (999) |
+| bht_alias | 2,036 (205) | 2,241 (205) | 2,439 (205) | 5,411 (799) |
+| jalr_targets | 5,380 (675) | 6,055 (675) | 6,055 (675) | 8,349 (1,133) |
+| interlock | 9,230 (803) | 9,833 (803) | 10,233 (803) | 12,211 (1,199) |
+| jalr_odd | 832 (5) | 837 (5) | 838 (5) | 3,412 (599) |
+| All 17 programs | 113,041 | 117,724 | 120,056 | 142,687 |
+
+: Predictor streams (selected; the run writes all 17)
+
+On loops the predictor halves the cycles or better. Where the mispredicted branch is the oldest instruction, the registered restore ties the flush: both repair one cycle after the branch could have. The same-cycle restore takes 4.0% fewer cycles than the registered one on both workloads, and routes no slower (below): it is the default.
+
+## Clock (stage 4, measured)
+
+G22: out of context on the Nexys A7 part (xc7a100tcsg324-1, speed grade -1), Vivado 2025.1, synthesis, placement and routing against the 75 MHz floor (13.333 ns) set for peregrine (P14), with the 0.2 ns clock uncertainty budgeted. The four builds the A/B compares:
+
+| Build | WNS (ns) | Period (ns) | MHz | LUTs | FFs | IPC | M instr / s |
+|--------------------------|----------:|---------:|-------:|---------:|---------:|---------:|---------:|
+| Stage-3 machine: no predictor, `FLUSH_RESTART` | -14.138 | 27.47 | 36.4 | 53,726 | 16,771 | 0.447 | 16.3 |
+| Predictor, `FLUSH_RESTART` | -12.287 | 25.62 | 39.0 | 53,808 | 16,826 | 0.456 | 17.8 |
+| Predictor, `CKPT_RESTORE`, registered restore | -12.089 | 25.42 | 39.3 | 55,542 | 17,711 | 0.504 | 19.8 |
+| Predictor, `CKPT_RESTORE`, same-cycle restore (default) | -11.715 | 25.05 | 39.9 | 55,297 | 17,625 | 0.525 | 21.0 |
+
+: G22 out-of-context timing and area (routed), two-wide builds
+
+The period is the target less the WNS; the IPC is the random-stream A/B above, and its product with the clock is millions of instructions a second. No block RAM: the register file, map tables and ROB are flops, with 128 LUTs as memory. The multiplier takes 4 DSPs. The core fills 87% of the part's LUTs on its own.
+
+gyrfalcon runs at about 40 MHz, half the 75 MHz floor. G22 is "report, don't chase": this is the number. Every build fails on the same path family: 31 logic levels, 80% of the delay routing, from the ROB head through the head instruction's commit decode, the CDB tag, wakeup in the LS station, the LS and ALU select chains, into the issue-sequence stamp in the ROB (`r_iss`, the G19 observation field). The restore is not on it in either variant. Wakeup and select, the expected critical path, is the bulk; the commit decode ahead of it and the observation stamp behind it lengthen it.
+
+**The restore point, decided here.** The same-cycle restore saves a cycle per mispredict (4.0% fewer cycles on both the random streams and the predictor streams) and routed no slower: 25.05 ns against 25.42 ns, a difference inside placement noise but not against it. It wins IPC times clock by 5.8% and ships as the default (`RESTORE_REG = 0`); the registered restore stays a build option and a regression cell.

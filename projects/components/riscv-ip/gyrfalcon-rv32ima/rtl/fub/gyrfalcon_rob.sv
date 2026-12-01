@@ -26,9 +26,19 @@
 //     writeback (they share CDB1 and never complete together), 2 = the
 //     LSU's address stage (a store, or a load / store that faults there).
 //     Each writes a different entry in a cycle.
-//   - next_pc is set at allocation to the fall-through (or the JAL target
-//     decode redirected to) and overwritten by an ALU completion, so every
-//     entry reports its RVFI pc_wdata from one field.
+//   - next_pc is set at allocation to the next PC the front end followed
+//     (the fall-through, a JAL's target, or a branch or JALR's predicted
+//     next PC, stage 4) and overwritten by an ALU completion, so every
+//     entry reports its RVFI pc_wdata from one field.  The prediction
+//     itself (pred_taken, pred_npc) stays for commit-time training and
+//     RVFI.
+//   - ckpt marks an entry that holds a branch checkpoint (CKPT_RESTORE):
+//     its commit frees the oldest checkpoint.
+//   - Restore (CKPT_RESTORE, stage 4): the tail returns to the entry after
+//     the mispredicted branch (restore_idx), emptying every younger entry
+//     in one cycle.  Completions of younger instructions in that cycle may
+//     still write their (now empty) entries; an allocation rewrites every
+//     field it reads, so nothing stale survives.  A flush wins.
 //   - Flush empties the buffer (FLUSH_RESTART and traps, both taken at the
 //     head, so nothing older than the flush point is left in it).
 //   - Two allocations a cycle (stage 3, G10): slot 0 at the tail, slot 1
@@ -72,6 +82,12 @@ module gyrfalcon_rob #(
     input  logic [1:0]            alloc_fence,
     input  gyrfalcon_pkg::ser_e [1:0] alloc_ser,
     input  logic [STW-1:0]        alloc_stamp,     // this cycle (G19)
+    input  logic [1:0]            alloc_pred_taken,
+    input  logic [1:0][31:0]      alloc_pred_npc,
+    input  logic [1:0]            alloc_ckpt,
+    // Restore (CKPT_RESTORE): the tail moves to restore_idx + 1
+    input  logic                  restore_valid,
+    input  logic [RW-1:0]         restore_idx,
     output logic [1:0][RW-1:0]    alloc_idx,
     output logic [RW:0]           free_cnt,
     output logic                  empty,
@@ -113,6 +129,9 @@ module gyrfalcon_rob #(
     output logic [1:0][31:0]      head_rs2,
     output logic [1:0][STW-1:0]   head_stamp,
     output logic [1:0][STW-1:0]   head_iss,
+    output logic [1:0]            head_pred_taken,
+    output logic [1:0][31:0]      head_pred_npc,
+    output logic [1:0]            head_ckpt,
     input  logic [1:0]            retire_cnt       // 0, 1 or 2 leave (commit or trap)
 );
 
@@ -140,6 +159,9 @@ module gyrfalcon_rob #(
     logic [31:0]   r_rs2       [ROB_ENTRIES];
     logic [STW-1:0] r_stamp    [ROB_ENTRIES];
     logic [STW-1:0] r_iss      [ROB_ENTRIES];
+    logic          r_ptaken    [ROB_ENTRIES];
+    logic [31:0]   r_pnpc      [ROB_ENTRIES];
+    logic          r_ckpt      [ROB_ENTRIES];
 
     logic [RW:0]   w_count;
     logic [1:0][RW-1:0] w_h;
@@ -154,6 +176,8 @@ module gyrfalcon_rob #(
 
     // ---- Pointers ---------------------------------------------------------
     logic [RW:0] w_head_next;
+    logic [RW-1:0] w_rs_dist;       // restore_idx's distance from the head
+    assign w_rs_dist = restore_idx - w_h[0];
     assign w_head_next = r_head + (RW+1)'(retire_cnt);
 
     `ALWAYS_FF_RST(clk, rst_n,
@@ -162,8 +186,9 @@ module gyrfalcon_rob #(
             r_tail <= '0;
         end else if (adv) begin
             r_head <= w_head_next;
-            if (flush) r_tail <= w_head_next;
-            else       r_tail <= r_tail + (RW+1)'(alloc[0]) + (RW+1)'(alloc[1]);
+            if (flush)              r_tail <= w_head_next;
+            else if (restore_valid) r_tail <= r_head + {1'b0, w_rs_dist} + 1'b1;
+            else                    r_tail <= r_tail + (RW+1)'(alloc[0]) + (RW+1)'(alloc[1]);
         end
     )
 
@@ -221,6 +246,9 @@ module gyrfalcon_rob #(
                     r_rs2[alloc_idx[k]]       <= '0;
                     r_stamp[alloc_idx[k]]     <= alloc_stamp;
                     r_iss[alloc_idx[k]]       <= '0;
+                    r_ptaken[alloc_idx[k]]    <= alloc_pred_taken[k];
+                    r_pnpc[alloc_idx[k]]      <= alloc_pred_npc[k];
+                    r_ckpt[alloc_idx[k]]      <= alloc_ckpt[k];
                 end
             end
         end
@@ -251,6 +279,9 @@ module gyrfalcon_rob #(
             head_rs2[k]        = r_rs2[w_h[k]];
             head_stamp[k]      = r_stamp[w_h[k]];
             head_iss[k]        = r_iss[w_h[k]];
+            head_pred_taken[k] = r_ptaken[w_h[k]];
+            head_pred_npc[k]   = r_pnpc[w_h[k]];
+            head_ckpt[k]       = r_ckpt[w_h[k]];
         end
     end
 

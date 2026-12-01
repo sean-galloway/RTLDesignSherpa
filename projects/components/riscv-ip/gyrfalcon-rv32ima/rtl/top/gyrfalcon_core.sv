@@ -21,7 +21,12 @@
 //          a two-slot fetch buffer, two decodes and two renames a cycle
 //          with the intra-pair bypass, two ROB allocations, a second
 //          insert port on each ALU station, and two commits a cycle
-//          (RVFI NRET = 2).
+//          (RVFI NRET = 2).  Stage 4 adds the predictor (BP_EN = 1,
+//          rv32_bpred looked up on the fetch pair, trained at commit, G12)
+//          and CKPT_RESTORE recovery (RECOVERY_MODE = 1, G8, G13): each
+//          branch and JALR takes one of NUM_CKPT rename checkpoints at
+//          dispatch, and a mispredict restores it from the ALU's resolution
+//          (same cycle, RESTORE_REG = 0, the G22 pick) instead of commit.
 //
 //          The machine, front to back:
 //          - Fetch.  r_pc addresses the instruction memory (combinational
@@ -31,10 +36,13 @@
 //            buffer r_fb_* (slot 0 older), as many as fit after this
 //            cycle's dispatch; the PC advances by what was taken, so a
 //            pair that dispatches only its first slot keeps the second
-//            rather than refetching it.  One redirect at dispatch: a JAL's
-//            target is known there (G13), so dispatching a JAL whose target
-//            is aligned refetches from the target and drops what was
-//            fetched behind it.
+//            rather than refetching it.  The predictor's guess for each slot
+//            steers the PC: a predicted-taken slot ends the take and fetch
+//            follows its target.  Decode repairs what fetch got wrong
+//            without a branch's resolution: a JAL whose followed next PC is
+//            not its target, and a non-control slot predicted taken (a
+//            stale entry), redirect at dispatch and drop what was fetched
+//            behind them.
 //          - Decode / rename / dispatch, one stage from the fetch buffer,
 //            two slots (DISPATCH_W = 2): rv32i_decode and rv32i_imm_gen per
 //            slot, the map-table reads with the intra-pair bypass, a free-
@@ -43,9 +51,11 @@
 //            slot 0's choice; or LS; a store also takes its store-buffer
 //            entry).  Slot 0 stalls on a full ROB, station or store buffer;
 //            slot 1 dispatches only with slot 0 and only when slot 0 is not
-//            a jump or serializing, it is not serializing itself, and the
-//            pair does not hold two memory operations (one LS insert a
-//            cycle).  A source the instruction does not use renames to p0
+//            a jump or serializing, it is not serializing itself, the pair
+//            does not hold two memory operations (one LS insert a cycle),
+//            slot 0 does not redirect, and the checkpoints have room for the
+//            pair's branches.  A branch or JALR also stalls on a full
+//            checkpoint ring (CKPT_RESTORE).  A source the instruction does not use renames to p0
 //            (always ready, reads zero), so LUI's operand a is zero without
 //            a special case.
 //          - Instructions that need no execute unit complete at dispatch: a
@@ -76,7 +86,8 @@
 //            first, then the divider's held result); ALU0's execute
 //            register holds for the cycle and its station does not select.
 //            Loads keep CDB1 to themselves and ALU1.  A flush cancels the
-//            divider and empties the multiplier (FLUSH_RESTART).
+//            divider and empties the multiplier; a restore cancels a divide
+//            or multiply younger than the branch.
 //          - Commit, up to two a cycle.  Slot 1 (the entry behind the
 //            head) commits with slot 0 only when slot 0 commits normally
 //            without a flush and slot 1 is a plain done instruction: no
@@ -86,12 +97,17 @@
 //            enabled) is taken on the head instruction instead of it; a
 //            done entry with an exception traps; a done entry commits (a
 //            store marks its buffer entry committed; fence and fence.i
-//            wait first until every committed store has drained).  A trap, an mret,
-//            a fence.i and a committed mispredict (a branch or JALR whose
-//            next PC is not the fall-through) flush: ROB, stations, units
-//            and the uncommitted store-buffer entries are emptied, the
-//            speculative map takes the committed map, and fetch restarts
-//            (FLUSH_RESTART, G8).  Precise by construction: nothing writes
+//            wait first until every committed store has drained).  A trap, an mret
+//            and a fence.i flush: ROB, stations, units and the uncommitted
+//            store-buffer entries are emptied, the speculative map takes the
+//            committed map, and fetch restarts.  A mispredict (a branch or
+//            JALR whose next PC is not the one fetch followed) flushes the
+//            same way at commit under FLUSH_RESTART (G8); under CKPT_RESTORE
+//            the oldest resolving mispredict restores its checkpoint in
+//            its resolution cycle: the map, free-list head, ROB tail,
+//            store-buffer tail and checkpoint ring cut back to the branch,
+//            younger station entries, execute registers and M-unit work are
+//            killed, and fetch restarts at the resolved next PC.  Precise by construction: nothing writes
 //            the committed map, the CSR file or memory before its
 //            instruction is at the head.
 //          - mem_wait holds every register in the core for the cycle
@@ -111,13 +127,18 @@
 //     ROB_ENTRIES is checked by gyrfalcon_rename).
 //   - RS_ALU_ENTRIES, RS_LS_ENTRIES: 4 and 6 (G11).
 //   - SB_ENTRIES: 8 (G14).
-//   - RECOVERY_MODE: FLUSH_RESTART only in stage 1 (CKPT_RESTORE is stage 4).
+//   - RECOVERY_MODE: 1 CKPT_RESTORE (default, stage 4); 0 FLUSH_RESTART.
+//   - NUM_CKPT: 4 branch checkpoints, a power of two of at least 2 (G13).
+//   - RESTORE_REG: 0 (default, G22) restores in the resolution cycle; 1
+//     the variant that restores from the registered mispredict a cycle later.
 //   - M_EXT: 1 builds the M unit (stage 2); 0 leaves the M encodings
 //     illegal.
 //   - MUL_DSP: 1 (default) multiplies in the pipelined two-cycle multiplier
 //     (a DSP product on the FPGA; owner 2026-11-29, best performance);
 //     0 multiplies iteratively in rv32_mdu beside the divide.
-//   - BP_EN, CACHE_EN: 0 in stage 1.
+//   - BP_EN: 1 (stage 4) builds rv32_bpred with FETCH_W = 2; 0 predicts
+//     not taken.  BTB_ENTRIES, BHT_ENTRIES: 32 and 256 (P5).
+//   - CACHE_EN: 0, the cacheless build (stage 5 adds the caches).
 
 `timescale 1ns / 1ps
 
@@ -132,10 +153,14 @@ module gyrfalcon_core #(
     parameter int          RS_ALU_ENTRIES = 4,
     parameter int          RS_LS_ENTRIES  = 6,
     parameter int          SB_ENTRIES     = 8,
-    parameter int          RECOVERY_MODE  = 0,
+    parameter int          RECOVERY_MODE  = 1,
+    parameter int          NUM_CKPT       = 4,
+    parameter bit          RESTORE_REG    = 1'b0,
     parameter bit          M_EXT          = 1'b1,
     parameter bit          MUL_DSP        = 1'b1,
-    parameter bit          BP_EN          = 1'b0,
+    parameter bit          BP_EN          = 1'b1,
+    parameter int          BTB_ENTRIES    = 32,
+    parameter int          BHT_ENTRIES    = 256,
     parameter bit          CACHE_EN       = 1'b0
 ) (
     input  logic        clk,
@@ -170,8 +195,8 @@ module gyrfalcon_core #(
     output logic [COMMIT_W-1:0][31:0]  rvfi_mem_rdata,
     output logic [COMMIT_W-1:0][31:0]  rvfi_mem_wdata,
     output logic [COMMIT_W-1:0][31:0]  rvfi_trap_cause,
-    // Predictor observation (peregrine's RVFI extras; no predictor before
-    // stage 4, so the guess is always not-taken).
+    // Predictor observation (peregrine's RVFI extras; with BP_EN = 0 the
+    // guess is always not-taken).
     output logic [COMMIT_W-1:0]        rvfi_bp_pred_taken,
     output logic [COMMIT_W-1:0][31:0]  rvfi_bp_pred_target,
     output logic [COMMIT_W-1:0]        rvfi_bp_mispredict,
@@ -194,6 +219,8 @@ module gyrfalcon_core #(
     localparam int AEW = (RS_ALU_ENTRIES > 1) ? $clog2(RS_ALU_ENTRIES) : 1;
     localparam int LEW = (RS_LS_ENTRIES > 1) ? $clog2(RS_LS_ENTRIES) : 1;
     localparam int STW = 16;    // G19 stamp width
+    localparam int CKW = $clog2(NUM_CKPT);
+    localparam bit CKPT = (RECOVERY_MODE == CKPT_RESTORE);
 
     localparam logic [6:0] OPC_OP     = 7'b0110011;
     localparam logic [6:0] OPC_OP_IMM = 7'b0010011;
@@ -201,6 +228,7 @@ module gyrfalcon_core #(
     localparam logic [6:0] OPC_STORE  = 7'b0100011;
     localparam logic [6:0] OPC_BRANCH = 7'b1100011;
     localparam logic [6:0] OPC_JALR   = 7'b1100111;
+    localparam logic [6:0] OPC_JAL    = 7'b1101111;
     localparam logic [6:0] OPC_SYSTEM = 7'b1110011;
     localparam logic [6:0] OPC_FENCE  = 7'b0001111;
 
@@ -211,10 +239,12 @@ module gyrfalcon_core #(
     initial begin
         if (DISPATCH_W < 1 || DISPATCH_W > 2 || COMMIT_W < 1 || COMMIT_W > 2)
             $error("gyrfalcon_core: DISPATCH_W and COMMIT_W are 1 or 2");
-        if (RECOVERY_MODE != FLUSH_RESTART)
-            $error("gyrfalcon_core: stage 3 builds RECOVERY_MODE = FLUSH_RESTART only");
-        if (BP_EN || CACHE_EN)
-            $error("gyrfalcon_core: BP_EN and CACHE_EN arrive in stages 4 and 5");
+        if (RECOVERY_MODE != FLUSH_RESTART && RECOVERY_MODE != CKPT_RESTORE)
+            $error("gyrfalcon_core: RECOVERY_MODE is FLUSH_RESTART (0) or CKPT_RESTORE (1)");
+        if (NUM_CKPT < 2 || (NUM_CKPT & (NUM_CKPT - 1)) != 0)
+            $error("gyrfalcon_core: NUM_CKPT must be a power of two >= 2");
+        if (CACHE_EN)
+            $error("gyrfalcon_core: CACHE_EN arrives in stage 5");
     end
 
     // Boundary reset synchronization.
@@ -238,6 +268,12 @@ module gyrfalcon_core #(
     logic        w_flush;
     logic [31:0] w_redirect_pc;
 
+    // CKPT_RESTORE restore this cycle (declared early for fetch and
+    // dispatch): the mispredicted branch's ROB index, checkpoint and
+    // resolved next PC.  Never valid in FLUSH_RESTART.
+    logic          w_rs_v;
+    logic [31:0]   w_rs_tgt;
+
     // =================================================================
     // Fetch: the pair, and the two-slot fetch buffer
     // =================================================================
@@ -245,12 +281,50 @@ module gyrfalcon_core #(
     logic [1:0]       r_fb_v;       // r_fb_v[1] implies r_fb_v[0]
     logic [1:0][31:0] r_fb_pc;
     logic [1:0][31:0] r_fb_insn;
+    logic [1:0]       r_fb_pt;      // the predictor's guess: taken
+    logic [1:0][31:0] r_fb_npc;     // the next PC fetch followed
 
     logic [1:0]  w_fire;            // slot dispatches this cycle
-    logic        w_jal_redirect;    // a dispatching JAL with an aligned target
-    logic [31:0] w_jal_target;
+    logic        w_dec_redirect;    // a dispatching slot fetch followed wrongly
+    logic [31:0] w_dec_target;
 
     assign imem_addr = r_pc;
+
+    // The predictor (stage 4, G12): both slots of the pair holding r_pc are
+    // looked up; the first predicted-taken word ends what fetch takes.
+    // Trained at commit (below), so a wrong-path branch never trains it.
+    logic [1:0]       bp_taken;
+    logic [1:0][31:0] bp_target;
+    logic             bp_upd_v, bp_upd_cond, bp_upd_uncond, bp_upd_taken, bp_upd_pt;
+    logic [31:0]      bp_upd_pc, bp_upd_target;
+
+    rv32_bpred #(
+        .FETCH_W     (2),
+        .BP_EN       (BP_EN),
+        .BTB_ENTRIES (BTB_ENTRIES),
+        .BHT_ENTRIES (BHT_ENTRIES)
+    ) u_bpred (
+        .clk            (clk),
+        .rst_n          (w_aresetn),
+        .lookup_pc      (r_pc),
+        .pred_taken     (bp_taken),
+        .pred_target    (bp_target),
+        .upd_valid      (bp_upd_v),
+        .upd_pc         (bp_upd_pc),
+        .upd_cond       (bp_upd_cond),
+        .upd_uncond     (bp_upd_uncond),
+        .upd_taken      (bp_upd_taken),
+        .upd_target     (bp_upd_target),
+        .upd_pred_taken (bp_upd_pt)
+    );
+
+    // The fetched words: word 0 at r_pc, word 1 behind it (offset 0 only).
+    logic        w_fp0_t, w_fp1_t, w_last_t;
+    logic [31:0] w_fp0_npc, w_fp1_npc, w_last_tgt, w_pc_seq;
+    assign w_fp0_t   = r_pc[2] ? bp_taken[1] : bp_taken[0];
+    assign w_fp1_t   = bp_taken[1];
+    assign w_fp0_npc = w_fp0_t ? (r_pc[2] ? bp_target[1] : bp_target[0]) : r_pc + 32'd4;
+    assign w_fp1_npc = w_fp1_t ? bp_target[1] : r_pc + 32'd8;
 
     // What the buffer keeps after this cycle's dispatch, and what fetch adds.
     logic [1:0]  w_fb_cnt, w_fb_rem, w_fb_take, w_f_avail;
@@ -260,11 +334,17 @@ module gyrfalcon_core #(
     assign w_fb_rem   = w_fb_cnt - (2'(w_fire[0]) + 2'(w_fire[1]));
     assign w_rem_pc   = w_fire[0] ? r_fb_pc[1]   : r_fb_pc[0];
     assign w_rem_insn = w_fire[0] ? r_fb_insn[1] : r_fb_insn[0];
-    assign w_f_avail  = r_pc[2] ? 2'd1 : 2'd2;
+    assign w_f_avail  = (r_pc[2] || w_fp0_t) ? 2'd1 : 2'd2;
     assign w_fb_take  = (w_fb_rem == 2'd2) ? 2'd0 :
                         (w_fb_rem == 2'd1) ? 2'd1 : w_f_avail;
     assign w_f_insn0  = r_pc[2] ? imem_rdata[63:32] : imem_rdata[31:0];
     assign w_f_insn1  = imem_rdata[63:32];
+    // The last word taken decides the next fetch PC: its predicted target
+    // when it is predicted taken, else the next sequential word.
+    assign w_last_t   = (w_fb_take == 2'd2) ? w_fp1_t : w_fp0_t;
+    assign w_last_tgt = (w_fb_take == 2'd2) ? bp_target[1] : w_fp0_npc;
+    assign w_pc_seq   = (w_fb_take != 2'd0 && w_last_t) ? w_last_tgt
+                                                         : r_pc + {w_fb_take, 2'b00};
 
     `ALWAYS_FF_RST(clk, w_aresetn,
         if (`RST_ASSERTED(w_aresetn)) begin
@@ -274,11 +354,14 @@ module gyrfalcon_core #(
             if (w_flush) begin
                 r_pc   <= w_redirect_pc;
                 r_fb_v <= 2'b00;
-            end else if (w_jal_redirect) begin
-                r_pc   <= w_jal_target;
+            end else if (w_rs_v) begin
+                r_pc   <= w_rs_tgt;
+                r_fb_v <= 2'b00;
+            end else if (w_dec_redirect) begin
+                r_pc   <= w_dec_target;
                 r_fb_v <= 2'b00;
             end else begin
-                r_pc   <= r_pc + {w_fb_take, 2'b00};
+                r_pc   <= w_pc_seq;
                 r_fb_v <= (w_fb_rem + w_fb_take == 2'd2) ? 2'b11 :
                           (w_fb_rem + w_fb_take == 2'd1) ? 2'b01 : 2'b00;
             end
@@ -290,13 +373,21 @@ module gyrfalcon_core #(
             if (w_fb_rem == 2'd1) begin
                 r_fb_pc[0]   <= w_rem_pc;
                 r_fb_insn[0] <= w_rem_insn;
+                r_fb_pt[0]   <= w_fire[0] ? r_fb_pt[1]  : r_fb_pt[0];
+                r_fb_npc[0]  <= w_fire[0] ? r_fb_npc[1] : r_fb_npc[0];
                 r_fb_pc[1]   <= r_pc;
                 r_fb_insn[1] <= w_f_insn0;
+                r_fb_pt[1]   <= w_fp0_t;
+                r_fb_npc[1]  <= w_fp0_npc;
             end else if (w_fb_rem == 2'd0) begin
                 r_fb_pc[0]   <= r_pc;
                 r_fb_insn[0] <= w_f_insn0;
+                r_fb_pt[0]   <= w_fp0_t;
+                r_fb_npc[0]  <= w_fp0_npc;
                 r_fb_pc[1]   <= r_pc + 32'd4;
                 r_fb_insn[1] <= w_f_insn1;
+                r_fb_pt[1]   <= w_fp1_t;
+                r_fb_npc[1]  <= w_fp1_npc;
             end
         end
     end
@@ -315,6 +406,8 @@ module gyrfalcon_core #(
     logic        [1:0] d_uses1, d_uses2, d_has_rd, d_to_alu, d_jal_ok;
     ser_e        [1:0] d_ser;
     logic [1:0][31:0]  d_jal_target;
+    logic        [1:0] d_ctl, d_ckpt, d_redir;
+    logic [1:0][31:0]  d_pnpc, d_redir_tgt;
 
     for (genvar s = 0; s < 2; s++) begin : g_dec
         logic [31:0] w_insn;
@@ -369,6 +462,20 @@ module gyrfalcon_core #(
         assign d_to_alu[s] = !d_exc[s] && !d_serial[s] && !d_mem[s] && !d_fence[s];
         assign d_jal_target[s] = r_fb_pc[s] + d_imm[s];
         assign d_jal_ok[s]     = d_jump[s] && !d_exc[s] && (d_jal_target[s][1:0] == 2'b00);
+        assign d_ctl[s]        = d_branch[s] || d_jump[s] || d_jalr[s];
+        // A branch or JALR takes a checkpoint (CKPT_RESTORE, G13); a JAL
+        // does not, its target is known here.
+        assign d_ckpt[s]       = CKPT && (d_branch[s] || d_jalr[s]) && !d_exc[s];
+        // The next PC the instruction was fetched to be followed by, which
+        // the ALU checks a branch or JALR against: a JAL's target, else
+        // the prediction for a branch or JALR, else the fall-through.
+        assign d_pnpc[s]       = d_jal_ok[s] ? d_jal_target[s] :
+                                 (d_branch[s] || d_jalr[s]) ? r_fb_npc[s] : r_fb_pc[s] + 32'd4;
+        // Decode redirect: a JAL fetch did not follow to its target, or a
+        // non-control instruction fetch followed a (stale) taken guess.
+        assign d_redir[s]      = d_jal_ok[s] ? (r_fb_npc[s] != d_jal_target[s])
+                                             : (r_fb_pt[s] && !d_ctl[s]);
+        assign d_redir_tgt[s]  = d_jal_ok[s] ? d_jal_target[s] : r_fb_pc[s] + 32'd4;
     end
 
     // =================================================================
@@ -397,6 +504,8 @@ module gyrfalcon_core #(
     logic [1:0][PW-1:0]  hx_pd, hx_pd_old, hx_ps1;
     ser_e [1:0]          hx_ser;
     logic [1:0][STW-1:0] hx_stamp, hx_iss;
+    logic [1:0]          hx_ptaken, hx_ckpt;
+    logic [1:0][31:0]    hx_pnpc;
 
     logic          h_valid, h_done, h_mispredict, h_is_load, h_is_store, h_fence;
     logic [31:0]   h_pc, h_insn, h_next_pc, h_mem_addr, h_mem_rdata, h_rs1, h_rs2;
@@ -444,6 +553,8 @@ module gyrfalcon_core #(
         logic        m_op;
         logic        has_rd;
         logic [PW-1:0] pd;
+        logic [31:0] pnpc;          // the next PC fetch followed (stage 4)
+        logic [CKW-1:0] ckpt;       // its checkpoint (branch / JALR)
     } alu_pay_t;
 
     typedef struct packed {
@@ -463,6 +574,8 @@ module gyrfalcon_core #(
     logic          sq_full, sq_empty, sq_drained;
     logic [SW:0]   sq_tail;
     logic          r_ser_busy;
+    logic          ck_full;
+    logic [CKW-1:0] ck_alloc_id;
 
     // ALU station steering.  Slot 0: ALU0 or ALU1 by free space (M ops to
     // ALU1 only, the M unit sits behind it).  Slot 1: the same rule on the
@@ -491,6 +604,7 @@ module gyrfalcon_core #(
                         (d_mem[0] && ls_full) ||
                         (d_mem[0] && d_we[0] && sq_full) ||
                         (d_serial[0] && !rob_empty) ||
+                        (d_ckpt[0] && ck_full) ||
                         r_ser_busy;
     assign w_stall1   = (rob_free < (RW+1)'(2)) ||
                         (d_has_rd[1] &&
@@ -498,15 +612,19 @@ module gyrfalcon_core #(
                         (d_to_alu[1] && !w_s1_alu0 && !w_s1_alu1) ||
                         (d_mem[1] && (d_mem[0] || ls_full)) ||
                         (d_mem[1] && d_we[1] && sq_full) ||
-                        d_serial[1] || d_serial[0] || d_jump[0];
-    assign w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush;
+                        (d_ckpt[1] && (d_ckpt[0] || ck_full)) ||
+                        d_serial[1] || d_serial[0] || d_redir[0] ||
+                        (d_jump[0] && !d_jal_ok[0]);
+    assign w_fire0 = r_fb_v[0] && !w_stall0 && !w_flush && !w_rs_v;
     assign w_fire1 = (DISPATCH_W == 2) && w_fire0 && r_fb_v[1] && !w_stall1;
     assign w_fire  = {w_fire1, w_fire0};
 
-    // A JAL redirects from whichever slot it dispatches in (slot 1 never
-    // dispatches behind a jump in slot 0).
-    assign w_jal_redirect = (w_fire0 && d_jal_ok[0]) || (w_fire1 && d_jal_ok[1]);
-    assign w_jal_target   = (w_fire0 && d_jal_ok[0]) ? d_jal_target[0] : d_jal_target[1];
+    // A decode redirect from whichever slot it dispatches in (slot 1 never
+    // dispatches behind a slot 0 that redirects).  A JAL the predictor
+    // followed to its target redirects nothing, and the slot behind it
+    // (its target) dispatches with it.
+    assign w_dec_redirect = (w_fire0 && d_redir[0]) || (w_fire1 && d_redir[1]);
+    assign w_dec_target   = (w_fire0 && d_redir[0]) ? d_redir_tgt[0] : d_redir_tgt[1];
 
     logic [1:0][PW-1:0] w_dsp_ps1, w_dsp_ps2;
     logic [1:0]         w_dsp_rdy1, w_dsp_rdy2;
@@ -521,7 +639,7 @@ module gyrfalcon_core #(
                                  src_a_pc: d_src_a_pc[s], src_b_imm: d_src_b_imm[s],
                                  branch: d_branch[s], jump: d_jump[s], jalr: d_jalr[s],
                                  funct3: d_f3[s], m_op: d_m[s], has_rd: d_has_rd[s],
-                                 pd: rn_pd_new[s]};
+                                 pd: rn_pd_new[s], pnpc: d_pnpc[s], ckpt: ck_alloc_id};
         assign w_ls_pay[s]   = '{imm: d_imm[s], funct3: d_f3[s], store: d_we[s], sq: sq_tail,
                                  has_rd: d_has_rd[s], pd: rn_pd_new[s]};
     end
@@ -542,6 +660,47 @@ module gyrfalcon_core #(
         end
     )
 
+    // ---- Checkpoints (CKPT_RESTORE, G13) ----------------------------------
+    // A ring in program order: allocated at the tail when a branch or JALR
+    // dispatches (one a cycle), freed at the head when it commits, and cut
+    // back to the restoring branch's own checkpoint (which stays until the
+    // branch commits) on a restore; a flush empties it.  The rename block
+    // holds each checkpoint's map and free-list head, the ring the store-
+    // buffer tail.  The ROB tail needs none: it returns to the branch's
+    // own index + 1.
+    logic [CKW:0]    r_ck_head, r_ck_tail;
+    logic [SW:0]     r_ck_sq [NUM_CKPT];
+    logic            w_ck_save, w_ck_slot;
+    logic [1:0]      w_ck_pop;
+    logic [CKW-1:0]  w_rs_ck;
+    logic [RW-1:0]   w_rs_rob;
+    logic [SW:0]     w_ck_sq_snap;
+    logic [CKW-1:0]  w_rs_ck_dist;
+
+    assign ck_full      = CKPT && ((r_ck_tail - r_ck_head) == (CKW+1)'(NUM_CKPT));
+    assign ck_alloc_id  = r_ck_tail[CKW-1:0];
+    assign w_ck_save    = (w_fire0 && d_ckpt[0]) || (w_fire1 && d_ckpt[1]);
+    assign w_ck_slot    = !(w_fire0 && d_ckpt[0]);
+    // The store-buffer tail after the checkpointing slot: a store in slot 0
+    // is older than a slot-1 branch (the pair has at most one).
+    assign w_ck_sq_snap = sq_tail + (SW+1)'(w_sq_alloc && (w_ls_slot == 1'b0));
+    assign w_rs_ck_dist = w_rs_ck - r_ck_head[CKW-1:0];
+
+    `ALWAYS_FF_RST(clk, w_aresetn,
+        if (`RST_ASSERTED(w_aresetn)) begin
+            r_ck_head <= '0;
+            r_ck_tail <= '0;
+        end else if (adv && CKPT) begin
+            r_ck_head <= r_ck_head + (CKW+1)'(w_ck_pop[0]) + (CKW+1)'(w_ck_pop[1]);
+            if (w_flush)     r_ck_tail <= r_ck_head + (CKW+1)'(w_ck_pop[0]) + (CKW+1)'(w_ck_pop[1]);
+            else if (w_rs_v) r_ck_tail <= r_ck_head + {1'b0, w_rs_ck_dist} + 1'b1;
+            else if (w_ck_save) r_ck_tail <= r_ck_tail + 1'b1;
+        end
+    )
+    always_ff @(posedge clk) begin
+        if (adv && w_ck_save && !w_flush) r_ck_sq[ck_alloc_id] <= w_ck_sq_snap;
+    end
+
     logic [1:0]          cm_alloc;
     logic [1:0][4:0]     cm_rd;
     assign cm_alloc = {c1_commit && (hx_rd[1] != 5'd0), c_commit && (hx_rd[0] != 5'd0)};
@@ -549,7 +708,9 @@ module gyrfalcon_core #(
 
     gyrfalcon_rename #(
         .NUM_PREGS   (NUM_PREGS),
-        .ROB_ENTRIES (ROB_ENTRIES)
+        .ROB_ENTRIES (ROB_ENTRIES),
+        .CKPT_EN     (CKPT),
+        .NUM_CKPT    (NUM_CKPT)
     ) u_rename (
         .clk           (clk),
         .rst_n         (w_aresetn),
@@ -572,7 +733,12 @@ module gyrfalcon_core #(
         .commit_alloc  (cm_alloc),
         .commit_rd     (cm_rd),
         .commit_pd     (hx_pd),
-        .commit_pd_old (hx_pd_old)
+        .commit_pd_old (hx_pd_old),
+        .ckpt_save     (w_ck_save),
+        .ckpt_slot     (w_ck_slot),
+        .ckpt_id       (ck_alloc_id),
+        .restore       (w_rs_v),
+        .restore_id    (w_rs_ck)
     );
 
     // =================================================================
@@ -601,7 +767,7 @@ module gyrfalcon_core #(
     logic [1:0][PW-1:0]    w_alloc_pd;
     logic [1:0]            w_alloc_done, w_alloc_ld, w_alloc_st;
     for (genvar s = 0; s < 2; s++) begin : g_alloc
-        assign w_alloc_npc[s]  = (d_jal_ok[s]) ? d_jal_target[s] : r_fb_pc[s] + 32'd4;
+        assign w_alloc_npc[s]  = d_pnpc[s];
         assign w_alloc_rd[s]   = d_has_rd[s] ? d_rd[s] : 5'd0;
         assign w_alloc_pd[s]   = d_has_rd[s] ? rn_pd_new[s] : '0;
         assign w_alloc_done[s] = d_exc[s] || d_fence[s];
@@ -633,6 +799,11 @@ module gyrfalcon_core #(
         .alloc_fence     (d_fence),
         .alloc_ser       (d_ser),
         .alloc_stamp     (r_cycle),
+        .alloc_pred_taken(r_fb_pt),
+        .alloc_pred_npc  (r_fb_npc),
+        .alloc_ckpt      (d_ckpt),
+        .restore_valid   (w_rs_v),
+        .restore_idx     (w_rs_rob),
         .alloc_idx       (rob_alloc_idx),
         .free_cnt        (rob_free),
         .empty           (rob_empty),
@@ -671,6 +842,9 @@ module gyrfalcon_core #(
         .head_rs2        (hx_rs2),
         .head_stamp      (hx_stamp),
         .head_iss        (hx_iss),
+        .head_pred_taken (hx_ptaken),
+        .head_pred_npc   (hx_pnpc),
+        .head_ckpt       (hx_ckpt),
         .retire_cnt      ({1'b0, c_retire} + {1'b0, c1_commit})
     );
 
@@ -699,6 +873,12 @@ module gyrfalcon_core #(
                                          input logic [31:0] prf,
                                          input logic [1:0][31:0] cdb);
         return byp[0] ? cdb[0] : byp[1] ? cdb[1] : prf;
+    endfunction
+
+    // An instruction younger than the restoring branch (by ROB age from the
+    // head): what a CKPT_RESTORE restore kills.
+    function automatic logic rs_kill(input logic [RW-1:0] r);
+        return w_rs_v && ((r - rob_head_idx) > (w_rs_rob - rob_head_idx));
     endfunction
 
     // ---- ALU stations and execute registers -----------------------------
@@ -736,6 +916,8 @@ module gyrfalcon_core #(
             .rst_n         (w_aresetn),
             .adv           (adv),
             .flush         (w_flush),
+            .kill_valid    (w_rs_v),
+            .kill_rob      (w_rs_rob),
             .ins_valid     (w_fire & ((u == 0) ? w_to_alu0 : w_to_alu1)),
             .ins_ps1       (w_dsp_ps1),
             .ins_ps2       (w_dsp_ps2),
@@ -793,7 +975,8 @@ module gyrfalcon_core #(
                 r_x_valid <= 1'b0;
             end else if (adv) begin
                 if (w_flush)      r_x_valid <= 1'b0;
-                else if (!w_hold) r_x_valid <= as_sel_v[u];
+                else if (!w_hold) r_x_valid <= as_sel_v[u] && !rs_kill(as_sel_rob[u]);
+                else              r_x_valid <= r_x_valid && !rs_kill(r_x_rob);
             end
         )
 
@@ -846,14 +1029,21 @@ module gyrfalcon_core #(
 
         // Exported for the CDB / completion muxes.
         logic [31:0] o_result, o_next_pc;
-        logic        o_mis, o_mispredict, o_wen;
+        logic        o_mis, o_mispredict, o_wen, o_resolve;
         assign o_result     = w_result;
         assign o_next_pc    = w_next_pc;
         assign o_mis        = w_misalign;
-        // A JAL was redirected at dispatch (its ROB next PC is the target);
-        // a misaligned JAL traps, so its next PC does not matter.
-        assign o_mispredict = !r_x_pay.jump && (w_next_pc != w_pc4);
+        // Checked against the next PC fetch followed: a branch or JALR's
+        // prediction, else the fall-through.  A JAL's was its target (the
+        // decode redirect saw to that); a misaligned JAL traps, so its next
+        // PC does not matter.
+        assign o_mispredict = !r_x_pay.jump && (w_next_pc != r_x_pay.pnpc);
         assign o_wen        = r_x_valid && r_x_pay.has_rd && !r_x_pay.m_op && !w_hold;
+        // A mispredicted branch or JALR completing this cycle (a misaligned
+        // target traps at the head instead).  ALU1's ALU op never shares a
+        // cycle with a load writeback (eligibility), so it always completes.
+        assign o_resolve    = CKPT && r_x_valid && !w_hold && !r_x_pay.m_op &&
+                              (r_x_pay.branch || r_x_pay.jalr) && o_mispredict && !w_misalign;
     end
 
     assign alu0_full = g_alu[0].w_full;
@@ -892,7 +1082,7 @@ module gyrfalcon_core #(
 
     `ALWAYS_FF_RST(clk, w_aresetn,
         if (`RST_ASSERTED(w_aresetn)) r_m2_valid <= 1'b0;
-        else if (adv)                 r_m2_valid <= x1_mul && !w_flush;
+        else if (adv)                 r_m2_valid <= x1_mul && !w_flush && !rs_kill(g_alu[1].r_x_rob);
     )
     always_ff @(posedge clk) begin
         if (adv && x1_mul) begin
@@ -922,8 +1112,8 @@ module gyrfalcon_core #(
     ) u_mdu (
         .clk     (clk),
         .rst_n   (w_aresetn),
-        .start   (adv && x1_mdu && !w_flush),
-        .cancel  (adv && w_flush),
+        .start   (adv && x1_mdu && !w_flush && !rs_kill(g_alu[1].r_x_rob)),
+        .cancel  (adv && (w_flush || (!mdu_idle && rs_kill(r_md_rob)))),
         .consume (adv && mdu_take),
         .funct3  (g_alu[1].r_x_pay.funct3),
         .a       (g_alu[1].r_x_rs1),
@@ -993,6 +1183,8 @@ module gyrfalcon_core #(
         .rst_n         (w_aresetn),
         .adv           (adv),
         .flush         (w_flush),
+        .kill_valid    (w_rs_v),
+        .kill_rob      (w_rs_rob),
         .ins_valid     ({1'b0, w_ls_ins}),
         .ins_ps1       ({PW'(0), w_dsp_ps1[w_ls_slot]}),
         .ins_ps2       ({PW'(0), w_dsp_ps2[w_ls_slot]}),
@@ -1061,6 +1253,10 @@ module gyrfalcon_core #(
         .rst_n            (w_aresetn),
         .adv              (adv),
         .flush            (w_flush),
+        .kill_valid       (w_rs_v),
+        .kill_rob         (w_rs_rob),
+        .kill_sq_tail     (r_ck_sq[w_rs_ck]),
+        .rob_head         (rob_head_idx),
         .sq_alloc         (w_sq_alloc),
         .sq_tail          (sq_tail),
         .sq_full          (sq_full),
@@ -1159,17 +1355,104 @@ module gyrfalcon_core #(
     assign c_commit = c_ser_go || c_fence_go || c_normal;
     assign c_retire = c_trap || c_commit;
 
-    // Slot 1: behind a normal slot-0 commit that does not flush, a plain
-    // done instruction (owner decision 2026-11-29: traps, serializing
-    // instructions, fences and mispredicts stay slot-0 only).
+    // Slot 1: behind a normal slot-0 commit that is not a mispredict, a
+    // plain done instruction (owner decision 2026-11-29: traps, serializing
+    // instructions and fences stay slot-0 only).  A mispredict in slot 1
+    // waits for the head under FLUSH_RESTART (it flushes there); under
+    // CKPT_RESTORE it was repaired when it resolved and commits like any
+    // other.  Behind a slot-0 mispredict, slot 1 waits a cycle: under
+    // CKPT_RESTORE it can be a wrong-path instruction in the cycle a
+    // registered restore (RESTORE_REG = 1) removes it.  The predictor trains one control-flow
+    // instruction a cycle, so slot 1 also waits behind one in slot 0.
+    logic [1:0] c_trains;
+    for (genvar k = 0; k < 2; k++) begin : g_trains
+        assign c_trains[k] = (hx_insn[k][6:0] == OPC_BRANCH) || (hx_insn[k][6:0] == OPC_JALR) ||
+                             (hx_insn[k][6:0] == OPC_JAL) || hx_ptaken[k];
+    end
     assign c1_commit = (COMMIT_W == 2) && c_normal && !h_mispredict &&
                        hx_valid[1] && hx_done[1] && (hx_exc[1] == EXC_NONE) &&
-                       !hx_fence[1] && (hx_ser[1] == SER_NONE) && !hx_mispredict[1];
+                       !hx_fence[1] && (hx_ser[1] == SER_NONE) &&
+                       (CKPT || !hx_mispredict[1]) && !(BP_EN && c_trains[0] && c_trains[1]);
     assign c_mret   = c_ser_go && (h_ser == SER_MRET);
     assign c_fencei = c_ser_go && (h_ser == SER_FENCEI);
     assign c_csr_wb = c_ser_go && (h_ser == SER_CSR) && (h_rd != 5'd0);
 
-    assign w_flush = c_trap || c_mret || c_fencei || (c_normal && h_mispredict);
+    assign w_flush = c_trap || c_mret || c_fencei || (!CKPT && c_normal && h_mispredict);
+
+    // ---- Predictor training at commit (G12) --------------------------------
+    // The first committing instruction that trains: a branch, JAL or JALR,
+    // or anything fetch predicted taken (a stale entry, which the update
+    // clears).  "Taken" is the committed next PC leaving the fall-through.
+    logic       bp_u1;
+    logic [6:0] bp_opc;
+    assign bp_u1         = !(c_normal && c_trains[0]);
+    assign bp_upd_v      = BP_EN && adv && ((c_normal && c_trains[0]) || (c1_commit && c_trains[1]));
+    assign bp_opc        = hx_insn[bp_u1][6:0];
+    assign bp_upd_pc     = hx_pc[bp_u1];
+    assign bp_upd_cond   = (bp_opc == OPC_BRANCH);
+    assign bp_upd_uncond = (bp_opc == OPC_JALR) || (bp_opc == OPC_JAL);
+    assign bp_upd_taken  = bp_upd_uncond || (hx_next_pc[bp_u1] != hx_pc[bp_u1] + 32'd4);
+    assign bp_upd_target = hx_next_pc[bp_u1];
+    assign bp_upd_pt     = hx_ptaken[bp_u1];
+
+    // ---- Checkpoint pops (a checkpointed branch commits) --------------------
+    assign w_ck_pop = {c1_commit && hx_ckpt[1], c_commit && hx_ckpt[0]};
+
+    // ---- The restore (CKPT_RESTORE) ----------------------------------------
+    // The older of the two ALUs' mispredicts this cycle.
+    logic          w_res_v;
+    logic [RW-1:0] w_res_rob;
+    logic [CKW-1:0] w_res_ck;
+    logic [31:0]   w_res_tgt;
+    logic          w_res_pick1;
+    assign w_res_pick1 = g_alu[1].o_resolve &&
+                         (!g_alu[0].o_resolve ||
+                          ((g_alu[1].r_x_rob - rob_head_idx) < (g_alu[0].r_x_rob - rob_head_idx)));
+    assign w_res_v   = g_alu[0].o_resolve || g_alu[1].o_resolve;
+    assign w_res_rob = w_res_pick1 ? g_alu[1].r_x_rob     : g_alu[0].r_x_rob;
+    assign w_res_ck  = w_res_pick1 ? g_alu[1].r_x_pay.ckpt : g_alu[0].r_x_pay.ckpt;
+    assign w_res_tgt = w_res_pick1 ? g_alu[1].o_next_pc   : g_alu[0].o_next_pc;
+
+    if (CKPT && RESTORE_REG) begin : g_rs_reg
+        // The variant: restore from a registered mispredict, one cycle
+        // after it resolves, off the ALU's resolve path (lost the G22
+        // A/B).  A mispredict younger than the one restoring this cycle is
+        // on its wrong path and is dropped; an older one restores next.
+        logic          r_mp_v;
+        logic [RW-1:0] r_mp_rob;
+        logic [CKW-1:0] r_mp_ck;
+        logic [31:0]   r_mp_tgt;
+        logic          w_take;
+        assign w_take = w_res_v && !rs_kill(w_res_rob);
+        `ALWAYS_FF_RST(clk, w_aresetn,
+            if (`RST_ASSERTED(w_aresetn)) r_mp_v <= 1'b0;
+            else if (adv)                 r_mp_v <= w_take && !w_flush;
+        )
+        always_ff @(posedge clk) begin
+            if (adv && w_take) begin
+                r_mp_rob <= w_res_rob;
+                r_mp_ck  <= w_res_ck;
+                r_mp_tgt <= w_res_tgt;
+            end
+        end
+        assign w_rs_v   = r_mp_v && !w_flush;
+        assign w_rs_rob = r_mp_rob;
+        assign w_rs_ck  = r_mp_ck;
+        assign w_rs_tgt = r_mp_tgt;
+    end else if (CKPT) begin : g_rs_same
+        // The default (G22): restore in the cycle the mispredict resolves.
+        assign w_rs_v   = w_res_v && !w_flush;
+        assign w_rs_rob = w_res_rob;
+        assign w_rs_ck  = w_res_ck;
+        assign w_rs_tgt = w_res_tgt;
+    end else begin : g_rs_none
+        assign w_rs_v   = 1'b0;
+        assign w_rs_rob = '0;
+        assign w_rs_ck  = '0;
+        assign w_rs_tgt = '0;
+        logic w_unused_rs;
+        assign w_unused_rs = &{1'b0, w_res_v, w_res_rob, w_res_ck, w_res_tgt};
+    end
     assign w_redirect_pc = c_trap ? csr_mtvec :
                            c_mret ? csr_mepc  :
                            c_fencei ? h_pc + 32'd4 : h_next_pc;
@@ -1368,9 +1651,9 @@ module gyrfalcon_core #(
         assign rvfi_mem_rdata[k]  = (rx_mem[k] && hx_is_load[k])  ? hx_mem_rdata[k] : 32'd0;
         assign rvfi_mem_wdata[k]  = (rx_mem[k] && hx_is_store[k])
                                     ? ((hx_rs2[k] & w_data_mask) << {w_off, 3'b000}) : 32'd0;
-        assign rvfi_bp_pred_taken[k]  = 1'b0;
-        assign rvfi_bp_pred_target[k] = 32'd0;
-        assign rvfi_bp_mispredict[k]  = (k == 0) && c_normal && h_mispredict;
+        assign rvfi_bp_pred_taken[k]  = hx_ptaken[k];
+        assign rvfi_bp_pred_target[k] = hx_ptaken[k] ? hx_pnpc[k] : 32'd0;
+        assign rvfi_bp_mispredict[k]  = ((k == 0) ? c_normal : c1_commit) && hx_mispredict[k];
         assign rvfi_rob_idx[k]        = rob_head_idx + RW'(k);
         assign rvfi_iss_seq[k]        = hx_iss[k];
         assign rvfi_dsp_lat[k]        = r_cycle - hx_stamp[k];

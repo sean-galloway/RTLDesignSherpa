@@ -49,11 +49,11 @@
 | `clk` | input | `1` | Clock |
 | `rst_n` | input | `1` | Reset (asynchronous, active low) |
 | `adv` | input | `1` | 0: hold every register this cycle (the core's mem_wait) |
-| `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head) |
+| `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i, or under FLUSH_RESTART a committed mispredict, at the ROB head) |
 | `alloc` | input | `[1:0]` | Per slot: dispatch allocates (slot 1 only with slot 0) |
 | `alloc_pc` | input | `[1:0][31:0]` | PC |
 | `alloc_insn` | input | `[1:0][31:0]` | Instruction word |
-| `alloc_next_pc` | input | `[1:0][31:0]` | Fall-through PC, or the JAL target decode redirected to |
+| `alloc_next_pc` | input | `[1:0][31:0]` | The next PC fetch followed: a JAL's target, a branch or JALR's guess, else the fall-through |
 | `alloc_done` | input | `[1:0]` | completes at dispatch (decode exception, fence) |
 | `alloc_exc` | input | `[1:0][3:0]` | Exception detected at decode (EXC_NONE if none) |
 | `alloc_rd` | input | `[1:0][4:0]` | 0 when the instruction writes no register |
@@ -65,6 +65,11 @@
 | `alloc_fence` | input | `[1:0]` | fence |
 | `alloc_ser` | input | `gyrfalcon_pkg::ser_e [1:0]` | Serializing kind executed at the head (CSR, mret, fence.i) |
 | `alloc_stamp` | input | `[STW-1:0]` | this cycle (G19) |
+| `alloc_pred_taken` | input | `[1:0]` | Per slot: fetch predicted it taken (stage 4) |
+| `alloc_pred_npc` | input | `[1:0][31:0]` | Per slot: the next PC fetch followed (the guess target when taken) |
+| `alloc_ckpt` | input | `[1:0]` | Per slot: it holds a checkpoint (CKPT_RESTORE) |
+| `restore_valid` | input | `1` | A CKPT_RESTORE restore: the tail returns to restore_idx + 1 |
+| `restore_idx` | input | `[RW-1:0]` | The mispredicted branch's index |
 | `alloc_idx` | output | `[1:0][RW-1:0]` | Per slot: the index it takes (the tail, the tail + 1) |
 | `free_cnt` | output | `[RW:0]` | Empty entries |
 | `empty` | output | `1` | No entry in flight |
@@ -103,6 +108,9 @@
 | `head_rs2` | output | `[1:0][31:0]` | Head rs2 value |
 | `head_stamp` | output | `[1:0][STW-1:0]` | Head dispatch cycle (G19) |
 | `head_iss` | output | `[1:0][STW-1:0]` | Head issue sequence number (G19) |
+| `head_pred_taken` | output | `[1:0]` | Per head slot: fetch's guess, taken |
+| `head_pred_npc` | output | `[1:0][31:0]` | Per head slot: the next PC fetch followed |
+| `head_ckpt` | output | `[1:0]` | Per head slot: holds a checkpoint (its commit frees the oldest) |
 | `retire_cnt` | input | `[1:0]` | 0, 1 or 2 leave (commit or trap) |
 
 : gyrfalcon_rob ports
@@ -129,4 +137,4 @@ No result value is stored (G9): a retiring instruction's rd value is read from t
 
 Head and tail pointers carry a wrap bit (`full` when the indices match and the wrap bits differ). Allocation writes the tail; completions set `done` and their fields; `retire` advances the head. Flush empties the buffer: head and tail both become head plus `retire`. The `done` bits reset to 0; payload fields have no reset (written at allocation before they are read).
 
-**Built (stage 3)**: two allocations a cycle (`alloc_idx[1]` = tail + 1, slot 1 only with slot 0); two head views (slot 1 the entry behind the head, valid when two are in flight); `retire_cnt` 0..2. Per entry, the G19 stamps: the dispatch cycle and the last issue sequence number, written by three issue ports. **Planned (stage 4)**: the age compare for `CKPT_RESTORE` invalidation (entries younger than a mispredicted branch), and the tail returning to the entry after the branch.
+**Built (stage 3)**: two allocations a cycle (`alloc_idx[1]` = tail + 1, slot 1 only with slot 0); two head views (slot 1 the entry behind the head, valid when two are in flight); `retire_cnt` 0..2. Per entry, the G19 stamps: the dispatch cycle and the last issue sequence number, written by three issue ports. **Built (stage 4)**: per entry, the guess fetch made (`pred_taken`, `pred_npc`, for commit-time training and RVFI) and the `ckpt` bit (its commit frees the oldest checkpoint); `next_pc` is written at allocation with the next PC fetch followed. `restore_valid` returns the tail to `restore_idx + 1`; completions of younger instructions in that cycle may still write their emptied entries, and the next allocation rewrites every field. The age compare that kills younger work lives in the stations, the LSU and the core.

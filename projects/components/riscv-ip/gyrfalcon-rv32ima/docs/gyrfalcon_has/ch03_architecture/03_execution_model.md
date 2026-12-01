@@ -53,7 +53,7 @@ A mispredicted branch or JALR is repaired, and the speculative state rolled back
 | Mode | When the repair happens | Stage |
 |------|-------------------------|-------|
 | `FLUSH_RESTART` | When the mispredicted branch reaches the ROB head: everything younger is discarded, the committed map becomes the speculative map, fetch restarts at the resolved target | **Built (1)** |
-| `CKPT_RESTORE` | When the branch resolves: the checkpoint taken at its dispatch is restored in one cycle, younger work is discarded by an age compare, fetch redirects | Planned (4) |
+| `CKPT_RESTORE` | In the cycle the branch resolves (a registered variant, a cycle later, lost the G22 A/B): the checkpoint taken at its dispatch is restored in one cycle, younger work is discarded by an age compare, fetch redirects | **Built (4), the default** |
 
 : Recovery modes
 

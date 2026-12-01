@@ -27,7 +27,7 @@
 
 ## The store buffer is the store queue
 
-A store takes the tail entry at dispatch, in program order, so the buffer orders every store in flight: `[r_sq_head, r_sq_cmt)` committed and not yet in memory, `[r_sq_cmt, r_sq_tail)` not yet committed. A store executes (stage A writes its address, lane-aligned data and strobes, and sets `addr_v`) whenever its operands are ready, marks its ROB entry done, and becomes committed when it retires. A flush drops the uncommitted part (`r_sq_tail` returns to `r_sq_cmt`); the committed part still drains.
+A store takes the tail entry at dispatch, in program order, so the buffer orders every store in flight: `[r_sq_head, r_sq_cmt)` committed and not yet in memory, `[r_sq_cmt, r_sq_tail)` not yet committed. A store executes (stage A writes its address, lane-aligned data and strobes, and sets `addr_v`) whenever its operands are ready, marks its ROB entry done, and becomes committed when it retires. A flush drops the uncommitted part (`r_sq_tail` returns to `r_sq_cmt`); the committed part still drains. A checkpoint restore (stage 4) drops only the stores younger than the branch: `r_sq_tail` returns to the branch's checkpoint.
 
 ## Disambiguation: conservative (G14)
 

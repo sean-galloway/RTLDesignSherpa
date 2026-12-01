@@ -52,7 +52,7 @@ async def cocotb_test_gyrfalcon_arch(dut):
     dsp = os.environ.get("MUL_DSP", "1")
     ext = os.environ.get("ARCH_EXT", "M")
     work_dir = Path(os.path.dirname(os.environ.get("LOG_PATH", "."))) / \
-        f"arch_test_{ext}_dsp{dsp}_{level}"
+        f"arch_test_{ext}_{os.environ['RECOVERY']}_dsp{dsp}_{level}"
     tb = GyrfalconTB(dut, reset_addr=LINK_BASE)
     await run_tohost(dut, tb, f"gyrfalcon_dsp{dsp}", repo_root, level, work_dir,
                      MEM_WORDS, MAX_CYCLES, ext=ext)
@@ -61,15 +61,20 @@ async def cocotb_test_gyrfalcon_arch(dut):
 # (extension, MUL_DSP)
 CELLS = [("M", 0), ("M", 1), ("Zifencei", 1)]
 
+# Recovery builds (stage 4, G8: identical batteries in both modes):
+# name -> RECOVERY_MODE.
+RECOVERY = {"ckpt": 1, "flush": 0}
+
 
 @pytest.mark.parametrize("ext, mul_dsp", CELLS,
                          ids=[f"{e.lower()}_dsp{d}" for e, d in CELLS])
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"gyrfalcon_arch {lvl}") for lvl in reg_level_grid()])
-def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp):
+@pytest.mark.parametrize("recovery", list(RECOVERY))
+def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp, recovery):
     """Pytest wrapper: one Verilator build per (level, cell)."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"cocotb_test_gyrfalcon_arch_{ext.lower()}_dsp{mul_dsp}_{test_level}"
+    name = f"cocotb_test_gyrfalcon_arch_{ext.lower()}_dsp{mul_dsp}_{recovery}_{test_level}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -90,13 +95,14 @@ def test_gyrfalcon_arch(request, test_level, description, ext, mul_dsp):
             "DUT": "gyrfalcon_tb_top",
             "LOG_PATH": log_path,
             "MUL_DSP": str(mul_dsp),
+            "RECOVERY": recovery,
             "ARCH_EXT": ext,
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
             **level_env(test_level),
         },
         parameters={"RESET_ADDR": str(LINK_BASE), "MEM_WORDS": str(MEM_WORDS),
-                    "MUL_DSP": str(mul_dsp)},
+                    "MUL_DSP": str(mul_dsp), "RECOVERY_MODE": str(RECOVERY[recovery])},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=["--timescale", "1ns/1ps",

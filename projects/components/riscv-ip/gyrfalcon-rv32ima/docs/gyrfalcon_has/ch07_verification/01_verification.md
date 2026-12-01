@@ -33,11 +33,12 @@ PRD §5. Directed tests reach the cases a person thinks of; an out-of-order core
 | rv32ua, arch-test A | gyrfalcon-A | 6 | Planned |
 | Rename directed | WAW, WAR, x0 as destination, chains, free-list exhaustion at the sizing invariant | 1 | **Built** (`rename_basic.s`); intra-pair dependence in the random streams' pair shapes (stage 3) |
 | Memory directed | Forwarding, youngest store wins, partial overlap, load behind an unknown store address, buffer full, fence, wrong-path store squash | 1 | **Built** (`mem_basic.s`); uncached window at stage 5 |
-| Recovery directed | A mispredict under every checkpoint count, during a busy M op, nested mispredicts; both modes | 2-4 | Planned |
+| Recovery directed | A mispredict under every checkpoint count, during a busy M op, nested mispredicts; both modes | 2-4 | **Built** (stage 4): the stream cells must reach a restore, a checkpoint-full stall, two mispredicts in one cycle, a younger mispredict dropped, a nested older restore and a store-buffer cut; `m_basic.s` cancels a busy divide by recovery in both modes |
+| Predictor streams | peregrine's stress streams and a generated program; every prediction held to the commit-trained model | 4 | **Built** (`test_gyrfalcon_predictor.py`) on `CKPT_RESTORE` (same-cycle restore), the registered variant, `FLUSH_RESTART` and no predictor |
 | Trap directed | Every cause with older and younger instructions in flight; interrupts during an M op, a D\$ miss, a wrong path | 2-5 | Interrupts during an M op **built** (stage 2, peregrine's timer source on the generated M programs); the rest planned |
 | gyrfalcon-A directed | LR/SC success, SC failure across a trap or interrupt, every AMO, `aq`/`rl` on RVFI | 6 | Planned |
-| Random streams | House generator in `dv/`, constrained-random, always terminating, seeds logged (G18) | 3 | **Built** (`stream_gen.py`, `test_gyrfalcon_stream.py`): spike lockstep on the two-wide and scalar builds, every stage-3 case reached |
-| `RECOVERY_MODE` equivalence | Identical retire traces in both modes on every battery and stream | 4 | Planned |
+| Random streams | House generator in `dv/`, constrained-random, always terminating, seeds logged (G18) | 3 | **Built** (`stream_gen.py`, `test_gyrfalcon_stream.py`): spike lockstep on five builds (stage 4: the default, the registered-restore variant, `FLUSH_RESTART`, the scalar build, the stage-3 machine), every stage-3 and stage-4 case reached |
+| `RECOVERY_MODE` equivalence | Identical retire traces in both modes on every battery and stream | 4 | **Built**: every battery runs in both modes and is locked to spike; the predictor test compares the builds' architectural trace digests program by program |
 | Targeted formal | In-order commit; precision; recovery correctness; free-list conservation; bounded liveness; SC failure and reservation granularity | after 6 | Planned |
 
 : Verification items
@@ -49,4 +50,4 @@ PRD §5. Directed tests reach the cases a person thinks of; an out-of-order core
 - **Coverage gates on the directed programs**: each must reach its machine states, counted off internal signals; a run that never got there fails. Stage 1 reached ROB-full-with-the-free-list-empty, store-to-load forwarding, partial-overlap replay, a load held by an unknown store address, a full store buffer, mispredicts and out-of-order completion.
 - **Memory stalls**: the directed programs run at 0, 10 and 25% random `mem_wait`.
 
-Mutation (stage 1): forwarding from the oldest instead of the youngest overlapping store, no map restore on flush, and loads ignoring the older-store-address rule are each caught. Stages 2 and 3 carry their own mutant lists (MAS Chapter 5).
+Mutation (stage 1): forwarding from the oldest instead of the youngest overlapping store, no map restore on flush, and loads ignoring the older-store-address rule are each caught. Stages 2, 3 and 4 carry their own mutant lists (MAS Chapter 5).

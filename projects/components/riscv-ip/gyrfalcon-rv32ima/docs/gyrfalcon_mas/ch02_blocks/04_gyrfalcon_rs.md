@@ -51,7 +51,9 @@
 | `clk` | input | `1` | Clock |
 | `rst_n` | input | `1` | Reset (asynchronous, active low) |
 | `adv` | input | `1` | 0: hold every register this cycle (the core's mem_wait) |
-| `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head) |
+| `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i, or under FLUSH_RESTART a committed mispredict, at the ROB head) |
+| `kill_valid` | input | `1` | A CKPT_RESTORE restore this cycle: drop what is younger than kill_rob |
+| `kill_rob` | input | `[RW-1:0]` | The restoring branch's ROB index |
 | `ins_valid` | input | `[1:0]` | Per insert port: dispatch inserts (port 0 the lowest free entry, port 1 the next) |
 | `ins_ps1` | input | `[1:0][PW-1:0]` | Physical source 1 |
 | `ins_ps2` | input | `[1:0][PW-1:0]` | Physical source 2 |
@@ -97,4 +99,4 @@
 
 The tag compare uses the CDB tags, which come from registers (the execute stage and the LSU's B stage), so the select path starts early in the cycle; the CDB data is late and goes only to the operand mux.
 
-**Built (stage 2)**: ALU1's station also holds M ops; `elig` is per entry: an ALU op while CDB1 is not claimed, a multiply always (`MUL_DSP = 1`), a divider op only while `rv32_mdu` is free. ALU0's station uses `sel_en` for the cycle an M result holds its execute register. **Built (stage 3)**: two insert ports. Port 0 takes the lowest free entry, port 1 the next free one (the lowest when port 0 is idle); dispatch never inserts more than `free_count`. The ALU stations use both, the LS station ties port 1 off.
+**Built (stage 2)**: ALU1's station also holds M ops; `elig` is per entry: an ALU op while CDB1 is not claimed, a multiply always (`MUL_DSP = 1`), a divider op only while `rv32_mdu` is free. ALU0's station uses `sel_en` for the cycle an M result holds its execute register. **Built (stage 3)**: two insert ports. Port 0 takes the lowest free entry, port 1 the next free one (the lowest when port 0 is idle); dispatch never inserts more than `free_count`. The ALU stations use both, the LS station ties port 1 off. **Built (stage 4)**: `kill_valid` / `kill_rob` (a `CKPT_RESTORE` restore) clear the entries younger than the branch by ROB age from `rob_head`; older entries stay and may be selected in that cycle.

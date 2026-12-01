@@ -33,8 +33,11 @@
 |----------------|----------|------------|--------------|------------------------------|
 | `NUM_PREGS` | parameter | `int` | `64` | Physical registers; must equal 32 + ROB_ENTRIES (sizing invariant) |
 | `ROB_ENTRIES` | parameter | `int` | `32` | ROB depth, a power of two (G4: 32) |
+| `CKPT_EN` | parameter | `bit` | `1'b0` | 1: build the checkpoints (the core's CKPT_RESTORE) |
+| `NUM_CKPT` | parameter | `int` | `4` | Branch checkpoints, a power of two (G13: 4) |
 | `PW` | localparam | `int` | `$clog2(NUM_PREGS)` | Physical register tag width (derived) |
 | `FW` | localparam | `int` | `$clog2(ROB_ENTRIES)` | Free-list pointer width (derived) |
+| `CKW` | localparam | `int` | `(NUM_CKPT > 1) ? $clog2(NUM_CKPT) : 1` | Checkpoint index width (derived) |
 
 : gyrfalcon_rename parameters
 
@@ -49,7 +52,7 @@
 | `clk` | input | `1` | Clock |
 | `rst_n` | input | `1` | Reset (asynchronous, active low) |
 | `adv` | input | `1` | 0: hold all state (mem_wait) |
-| `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i or a committed mispredict at the ROB head) |
+| `flush` | input | `1` | Recovery: empty the structure (a trap, mret, fence.i, or under FLUSH_RESTART a committed mispredict, at the ROB head) |
 | `rs1` | input | `[1:0][4:0]` | Per slot: architectural source 1 |
 | `rs2` | input | `[1:0][4:0]` | Per slot: architectural source 2 |
 | `rd` | input | `[1:0][4:0]` | Per slot: architectural destination |
@@ -68,6 +71,11 @@
 | `commit_rd` | input | `[1:0][4:0]` | Its architectural rd |
 | `commit_pd` | input | `[1:0][PW-1:0]` | Its physical rd (enters the committed map) |
 | `commit_pd_old` | input | `[1:0][PW-1:0]` | Its previous mapping (returns to the free list) |
+| `ckpt_save` | input | `1` | CKPT_EN: a branch or JALR dispatches; snapshot the map and r_head after its rename |
+| `ckpt_slot` | input | `1` | 1: the checkpoint is after slot 1 |
+| `ckpt_id` | input | `[CKW-1:0]` | The checkpoint written |
+| `restore` | input | `1` | CKPT_EN: restore a checkpoint this cycle (a flush wins) |
+| `restore_id` | input | `[CKW-1:0]` | The checkpoint restored |
 
 : gyrfalcon_rename ports
 
@@ -95,4 +103,4 @@
 
 The three-pointer free list is the reason a flush is one pointer copy: allocations and commits both happen in program order, so `[r_chead, r_head)` is exactly the set of registers held by in-flight instructions, in order, and returning them is moving `r_head` back. `[r_chead, r_tail)` always holds `ROB_ENTRIES` registers, so a commit's push at `r_tail` overwrites the slot `r_chead` leaves in the same cycle (the committing instruction's own allocation, now mapped).
 
-**Built (stage 3)**: two renames a cycle. Slot 1 pops the entry after slot 0's when slot 0 allocates (`r_head + has_rd[0]`). The intra-pair bypass (`w_byp1`, `w_byp2`, `w_bypd`): a slot-1 source equal to slot 0's rd takes slot 0's new register, not ready; a slot-1 rd equal to slot 0's takes it as its old mapping. Both map writes land, slot 1 last. Two commits a cycle write the committed map in order and push at `r_tail` and `r_tail + commit_alloc[0]`. **Planned (stage 4)**: `NUM_CKPT` checkpoints of `r_spec_map` and `r_head` (Chapter 4.9).
+**Built (stage 3)**: two renames a cycle. Slot 1 pops the entry after slot 0's when slot 0 allocates (`r_head + has_rd[0]`). The intra-pair bypass (`w_byp1`, `w_byp2`, `w_bypd`): a slot-1 source equal to slot 0's rd takes slot 0's new register, not ready; a slot-1 rd equal to slot 0's takes it as its old mapping. Both map writes land, slot 1 last. Two commits a cycle write the committed map in order and push at `r_tail` and `r_tail + commit_alloc[0]`. **Built (stage 4)**: with `CKPT_EN` (the core sets it under `CKPT_RESTORE`), `NUM_CKPT` checkpoints `r_ck_map` / `r_ck_head` of the speculative map and `r_head`, written by `ckpt_save` with the branch's own rename applied (`w_snap`: slot 0's allocation, and slot 1's when `ckpt_slot` names it). `restore` puts both back; a flush wins over a restore, and the busy bits are untouched (Chapter 4.9).

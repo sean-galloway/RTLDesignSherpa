@@ -25,9 +25,11 @@
 
 RVFI reports at commit, in program order (PRD §4.8). Field semantics follow riscv-formal's `rvfi.md` and peregrine's extras.
 
-**Built (stage 1)**: the peregrine fields (`rvfi_trap_cause`; `rvfi_bp_*`, which read not-taken until stage 4), and `rvfi_rob_idx`, the ROB index of the retiring instruction.
+**Built (stage 1)**: the peregrine fields (`rvfi_trap_cause`; `rvfi_bp_*`), and `rvfi_rob_idx`, the ROB index of the retiring instruction.
 
-**Built (stage 3, G19)**: `NRET = COMMIT_W = 2`. Every `rvfi_*` port is packed per slot, slot 0 in the low bits; slot 0 is the older, slot 1 retires only with slot 0, and its `rvfi_order` is slot 0's + 1. A trap and a mispredict are reported only in slot 0. Per slot, the ROB index, the **issue order** (`rvfi_iss_seq`: each station select takes the next number, ALU0 / ALU1 / LS within a cycle) and the **dispatch-to-commit latency** (`rvfi_dsp_lat`, cycles). Those let the TB and core_drills mode 4 show the out-of-order execution under the in-order retirement the golden model checks. `COMMIT_W = 1` gives one slot.
+**Built (stage 3, G19)**: `NRET = COMMIT_W = 2`. Every `rvfi_*` port is packed per slot, slot 0 in the low bits; slot 0 is the older, slot 1 retires only with slot 0, and its `rvfi_order` is slot 0's + 1. A trap is reported only in slot 0; a mispredict only in slot 0 until stage 4, in either slot under `CKPT_RESTORE`. Per slot, the ROB index, the **issue order** (`rvfi_iss_seq`: each station select takes the next number, ALU0 / ALU1 / LS within a cycle) and the **dispatch-to-commit latency** (`rvfi_dsp_lat`, cycles). Those let the TB and core_drills mode 4 show the out-of-order execution under the in-order retirement the golden model checks. `COMMIT_W = 1` gives one slot.
+
+**Built (stage 4)**: `rvfi_bp_pred_taken` and `rvfi_bp_pred_target` are the guess fetch made for the instruction (the target only when taken). `rvfi_bp_mispredict` is the ALU's verdict on a branch or JALR: its next PC differed from the one fetch followed. A JAL, or a non-control instruction fetched on a stale guess, is repaired at decode and never flags, which differs from peregrine, where those mispredict in EX.
 
 What RVFI reports for each kind of beat:
 

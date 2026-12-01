@@ -1,7 +1,7 @@
 # TASK-001: build gyrfalcon, the out-of-order RV32IM / RV32IMA core, in the PRD §7 stages
 
 **Priority:** P2
-**Status:** active (filed and started 2026-11-29; stages 1-3 of 6 done)
+**Status:** active (filed and started 2026-11-29; stages 1-4 of 6 done)
 **Owner:** Claude (owner, 2026-11-29: "start gyrfalcon with the PRD")
 
 ## What
@@ -218,8 +218,62 @@ Gate results (2026-11-30):
   217,618 (IPC 0.504) two-wide.  The streams are mispredict-heavy
   (FLUSH_RESTART, no predictor until stage 4).
 
-### Stage 4 -- next
+### Stage 4, the predictor and CKPT_RESTORE -- done 2026-11-30
 
-The predictor and `CKPT_RESTORE` (MAS 4.9, with the review decisions:
-restore from a registered mispredict; the same-cycle restore built as a
-variant and kept only if it wins IPC x clock at G22).
+RTL (`rtl/top/gyrfalcon_core.sv` and the fubs):
+- `rv32_bpred` (`FETCH_W = 2`, BTB 32, BHT 256) looked up on `r_pc`; the
+  first predicted-taken word ends the take; each buffer slot carries its
+  guess.  Training at commit, one update a cycle (slot 1 waits behind a
+  training slot 0).
+- Decode redirect: a JAL fetch did not follow, or a stale taken guess on
+  a non-control word.  A followed JAL costs nothing.
+- Four checkpoints in a ring (map, free-list head, store-buffer tail),
+  taken by a branch or JALR at dispatch, one per pair; dispatch stalls on
+  a full ring.  The restore cuts back the map, free list, ROB tail,
+  store-buffer tail and ring, and kills younger station, execute, LSU and
+  M-unit work; the older of two resolving mispredicts wins.
+- `RESTORE_REG`: the review chose the registered restore with the
+  same-cycle one as a variant, kept only if it won IPC x clock at G22.
+  It did, and is now the default (`RESTORE_REG = 0`):
+
+  | Restore | Stream cycles | Predictor cycles | OOC period |
+  |---------|--------------:|-----------------:|-----------:|
+  | registered | 280,167 | 117,724 | 25.42 ns |
+  | same cycle | 268,872 | 113,041 | 25.05 ns |
+
+Verification:
+- Every stage 1-3 suite runs in both recovery modes; the sim work
+  directories now carry the recovery axis (two builds sharing one dir
+  failed three flush cells in the first mutation run; handbook
+  test-runner note).
+- `bpred_check.py` (commit-trained model) and `test_gyrfalcon_predictor.py`
+  on four builds (`ckpt`, `ckpt_reg`, `flush`, `bp0`): retire-trace
+  equivalence, no more mispredicts than `bp0`, loops faster.
+- Stream cells `w2`, `w2_reg`, `w2_flush`, `w1`, `w2_s3`; ten stage-4
+  coverage events.
+- Fourteen mutants (M11-M24), all caught on the shipped default (MAS
+  Chapter 5).  M24 (slot 1 commits behind a mispredicted slot 0) fails
+  only the flush and registered cells: under the same-cycle default that
+  wait is unnecessary.  Relaxing it is a follow-up, not done.
+
+Docs: MAS 4.9 (results), recovery, configuration, verification; HAS
+build plan, execution model, port spec, performance (A/B tables and the
+G22 clock section), verification; port tables regenerated; workbook 135
+citations with the new D_recovery sheet.
+
+Gate results (2026-11-30):
+- FULL `make clean-all && make run-all-full-parallel`: 108/108, 0 reruns
+  (36 tests x gate / func / full), on the shipped default.
+- `SEED=2026` at full, 141,175 retired in every stream cell, identical
+  digests: stage-3 machine 315,621 cycles (IPC 0.447), scalar 305,216
+  (0.463), predictor + flush 309,335 (0.456), registered restore 280,167
+  (0.504), same-cycle default 268,872 (0.525).
+- G22 OOC (xc7a100tcsg324-1, 13.333 ns, 0.2 ns uncertainty): WNS
+  -11.715 ns, about 40 MHz, 55,297 LUTs / 17,625 FFs; the worst path is
+  ROB-head commit decode into wakeup and LS / ALU select (31 levels, 80%
+  route) in all four builds.
+
+### Stage 5 -- next
+
+`CACHE_EN = 1`: the I$, amber as the D$, the AXI fabric, the CLINT, the
+uncached window at the ROB head, `fence.i` through the caches.
