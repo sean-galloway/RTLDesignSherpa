@@ -456,7 +456,7 @@ components
 │   │           ├── amber_ace_top.sv
 │   │           ├── amber_pair_fabric.sv
 │   │           └── amber_top.sv
-│   ├── basalt-moesi-l2
+│   ├── basalt-wb-l2
 │   │   ├── PRD.md
 │   │   └── README.md
 │   ├── common-ip

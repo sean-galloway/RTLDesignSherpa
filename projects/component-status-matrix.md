@@ -51,7 +51,7 @@ design.
 
 | Component | Evidence | Notes |
 | --- | --- | --- |
-| cache-ip/basalt-moesi-l2 | README "pencil only"; PRD v0.1 all rows OPEN | Gated behind onyx v1 |
+| cache-ip/basalt-wb-l2 | PRD v0.4, D1-D12 decided 2026-12-01; HAS / MAS 0.1 | No RTL yet |
 | cache-ip/jet-mesi-l1 | README "Scaffolded 2026-10-04 — README + PRD only"; placeholder rtl/dv/docs | Waits for amber |
 | cache-ip/onyx-ace-ccu | README "Scaffolded 2026-10-05 — README + PRD only"; placeholder rtl/dv/docs | Waits for amber pair rig |
 | compute-eng-ip | Area README current (2026-10-18): hive, cell, tile + three alu-* definition dirs | Compute family: HIVE control plane, cell/tile engines, ALU definitions |

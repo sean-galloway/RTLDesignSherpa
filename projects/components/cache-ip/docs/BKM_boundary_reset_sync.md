@@ -118,7 +118,7 @@ bounded number of cycles after reset release.
 | `amber_ace_top` | Done (2026-10-14, `003773645`) | twin, identical pattern |
 | `jet-mesi-l1` top | Pending | apply at first RTL landing |
 | `onyx-ace-ccu` top | Pending | apply at first RTL landing |
-| `basalt-moesi-l2` top | Pending | apply at first RTL landing |
+| `basalt-wb-l2` top | Pending | apply at first RTL landing |
 
 ---
 

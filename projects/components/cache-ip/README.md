@@ -51,7 +51,7 @@ canonical anywhere a directory names one.
 | [`jet-mesi-l1/`](jet-mesi-l1/) | **jet** | Lockup-free (MSHR) MESI snoopy L1 — the non-blocking follow-on to amber | `jet_*` | [README](jet-mesi-l1/README.md) · [HAS](jet-mesi-l1/docs/jet_has/jet_has_index.md) |
 | [`jet-prime-mesi-l1/`](jet-prime-mesi-l1/) | **jet-prime** | jet forked whole (2026-11-12) to be made faster than OpenHW HPDcache: multiple outstanding fills, a per-line pipelined pair fabric; jet stays the frozen baseline | `jet_prime_*` | [README](jet-prime-mesi-l1/README.md) · [PRD](jet-prime-mesi-l1/PRD.md) |
 | [`onyx-ace-ccu/`](onyx-ace-ccu/) | **onyx** | Snoop-based ACE coherency unit — the coherence manager over the house AXI4 fabric | `onyx_*` | [README](onyx-ace-ccu/README.md) · [HAS](onyx-ace-ccu/docs/onyx_has/onyx_has_index.md) |
-| [`basalt-moesi-l2/`](basalt-moesi-l2/) | **basalt** | Shared L2 — write-back, non-inclusive, below the coherency point on onyx's memory side (PRD v0.3 with recommended rows, HAS and MAS 0.1; no RTL yet) | `basalt_*` | [README](basalt-moesi-l2/README.md) · [PRD](basalt-moesi-l2/PRD.md) · [HAS](basalt-moesi-l2/docs/basalt_has/basalt_has_index.md) |
+| [`basalt-wb-l2/`](basalt-wb-l2/) | **basalt** | Shared L2 — write-back, non-inclusive, below the coherency point on onyx's memory side (PRD v0.4, D1-D12 decided 2026-12-01; HAS and MAS 0.1; no RTL yet) | `basalt_*` | [README](basalt-wb-l2/README.md) · [PRD](basalt-wb-l2/PRD.md) · [HAS](basalt-wb-l2/docs/basalt_has/basalt_has_index.md) |
 
 The design intent: **amber** establishes the coherence protocol, snoop
 transport, storage arrays, and observation fabric with the simplest possible
@@ -67,8 +67,8 @@ unclaimed as a future codename until a concrete follow-on (for example, a
 victim cache) earns it.
 
 Past onyx, the family's capstone direction is a **shared L2** — codename
-**basalt** (directory `basalt-moesi-l2` when scoped, matching the
-`<codename>-<role>` convention and encoding the MOESI-at-L2 decision): the
+**basalt** (directory `basalt-wb-l2` when scoped, matching the
+`<codename>-<role>` convention; it was `basalt-moesi-l2` until PRD D2 renamed it): the
 shared last-level cache that plugs into onyx's
 memory side — onyx master → basalt front; basalt back-side → the house
 memory-controller line. It is where the family's threads converge: amber/jet's
@@ -78,8 +78,8 @@ boundary; Chinnakonda ch10 is its design manual and gem5 Ruby
 `MESI_Two_Level` its golden model. The amber→jet pattern says basalt starts
 as one IP — an inclusive blocking-to-decoupled baseline; a nonblocking
 follow-on earns its own codename when scoped, not before. Recorded
-2026-10-11. **Revised 2026-12-01 (basalt PRD v0.3, recommended, not yet
-ruled):** below the coherency point basalt cannot be inclusive (no path to
+2026-10-11. **Revised 2026-12-01 (basalt PRD v0.4, D rows decided by Sean the same
+day):** below the coherency point basalt cannot be inclusive (no path to
 invalidate an L1) and holds no MOESI state, so it is a write-back,
 non-inclusive L2 with Valid / Dirty lines; and it carries jet's MSHR file
 from the start rather than leaving non-blocking operation to a follow-on IP

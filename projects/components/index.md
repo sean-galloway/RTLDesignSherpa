@@ -59,7 +59,7 @@ This directory contains production-ready and in-development component projects f
 | **cell (CGRA compute engine)** | Scaffold — `cgra` array (TBD) + `axon` SERV/delta result router; data half of the compute family | [compute-eng-ip/cell/](compute-eng-ip/cell/) | [README](compute-eng-ip/cell/README.md) · [axon spec](compute-eng-ip/cell/docs/axon_spec.md) |
 | **amber (blocking MESI snoopy L1 cache)** | In progress — first of the [cache-ip/](cache-ip/) gemstone family; HAS/MAS v1.0, RTL landing | [cache-ip/amber-mesi-l1/](cache-ip/amber-mesi-l1/) | [README](cache-ip/amber-mesi-l1/README.md) · [PRD](cache-ip/amber-mesi-l1/PRD.md) |
 | **jet (lockup-free MESI snoopy L1)** | Planned — non-blocking (MSHR) follow-on to amber; [README](cache-ip/jet-mesi-l1/README.md) + [PRD](cache-ip/jet-mesi-l1/PRD.md) scaffolded | [cache-ip/jet-mesi-l1/](cache-ip/jet-mesi-l1/) | — |
-| **basalt (MOESI L2)** | Planned — pencil only, PRD v0.1 all rows OPEN; gated behind onyx v1 | [cache-ip/basalt-moesi-l2/](cache-ip/basalt-moesi-l2/) | [README](cache-ip/basalt-moesi-l2/README.md) |
+| **basalt (shared WB L2)** | Specified — PRD v0.4 D1-D12 decided 2026-12-01, HAS/MAS 0.1; no RTL yet | [cache-ip/basalt-wb-l2/](cache-ip/basalt-wb-l2/) | [README](cache-ip/basalt-wb-l2/README.md) |
 | **onyx (ACE coherence manager / CCU)** | Planned — README + PRD only; owns the ACE-shaped AC/CD/CR snoop port (D7 decided 2026-10-05) | [cache-ip/onyx-ace-ccu/](cache-ip/onyx-ace-ccu/) | [README](cache-ip/onyx-ace-ccu/README.md) |
 | **dfx-ip (house debug port)** | Scaffold 2026-10-11 — jtag-tap / jtag-axil-agent / riscv-debug dirs; no RTL | [dfx-ip/](dfx-ip/) | [HAS index](dfx-ip/docs/dfx_has/dfx_has_index.md) |
 
@@ -98,7 +98,7 @@ This directory contains production-ready and in-development component projects f
 
 **Cache coherence:**
 - [amber](cache-ip/amber-mesi-l1/) - blocking MESI snoopy L1, RTL landing
-- [jet / basalt / onyx](cache-ip/) - MSHR L1 · MOESI L2 · ACE CCU (planned)
+- [jet / basalt / onyx](cache-ip/) - MSHR L1 · shared WB L2 · ACE CCU
 
 **Debug and test:**
 - [dfx-ip](dfx-ip/) - house debug port: JTAG transport (jtag-tap), config poke agent (jtag-axil-agent), riscv override plane (riscv-debug); scaffolded 2026-10-11
