@@ -25,12 +25,12 @@
 
 `MSHR_COUNT` entries (1 to 16, default 8; PRD D6). Each entry holds the line, the reserved set and way, the waiting requester's ID and class, and its progress.
 
-- **Allocation.** An allocating miss takes a free entry and a way; a dirty victim takes a victim-buffer slot at the same moment (Chapter 3.4). If no entry is free, the allocating miss parks and everything else continues (jet J6), as long as the park list has room (Chapter 3.2).
+- **Allocation.** An allocating miss takes a free entry and a way; a dirty victim takes a victim-buffer slot at the same moment (Chapter 3.4). If no entry is free, the allocating miss waits and everything else continues (jet J6).
 - **Victim first.** A dirty victim is read out of the array before the fill is sent; an invalid or clean victim needs only the fence (Chinnakonda §9.10.2, §10.10.4: read the victim out before the miss goes out). The fill's beats then wait for nothing but the array's write port, so memory's R channel is never held by a fill.
 - **Fill.** One AXI4 read of the line from its base (beat 0 first, Chinnakonda §10.3.3), with `ARID` = the entry index (jet-prime JP3), so fills complete in any order and are demuxed by ID.
-- **Forward.** Each fill beat is written into the array and, when the forward buffer is free at the first beat, into the forward buffer too, from which it goes upstream. Otherwise the line is installed without forwarding and the read replays as a hit. Upstream R never holds memory's R channel (MAS 2.5).
-- **Retire.** After the last beat the entry installs the tag (Valid, clean for a read) through the lookup's retire slot, releases the way, and wakes its waiters. A fill that returned an error installs nothing; its read receives the error once, forwarded or from the reserved way, and is not re-fetched (Chinnakonda §8.1).
-- **Write allocation** uses an entry too, without a fill: the entry owns the line while the W beats land, then installs Valid + Dirty.
+- **Forward.** Each fill beat is written into the array and, in the same cycle, into the waiting read's own line buffer, from which it goes upstream: every fill is forwarded. Upstream R never holds memory's R channel (MAS 2.5).
+- **Retire.** The new tag was written, owned, at the allocation; after the last beat the entry simply releases the line and its way, which wakes its waiters. A fill that returned an error has sent its error upstream with the beats; the entry then invalidates the way and frees. The read is answered once and not re-fetched (Chinnakonda §8.1).
+- **Write allocation** needs no entry: the one upstream write in flight owns its line and way itself (the write slot, MAS 2.6).
 
 **Sizing.** Chinnakonda §10.10: entries x 64 B / loaded latency = bus bytes per cycle. At 8 B per cycle, 8 entries cover a loaded memory latency of 64 cycles. The rig's latency sweep (Chapter 6.2) measures where the default stops being enough, and `MSHR_COUNT` is swept 1 / 2 / 4 / 8 / 16 the way jet J7 swept its MSHRs, which also stands in for the book's 2-3 entries of margin (§9.10.4).
 

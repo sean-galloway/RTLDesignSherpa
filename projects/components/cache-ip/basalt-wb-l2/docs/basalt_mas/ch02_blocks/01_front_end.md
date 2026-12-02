@@ -21,41 +21,34 @@
 
 <!-- End Header -->
 
-# Front End: Skids, Line Pieces and the ID-Order Stall
+# Read Table, Classes and the ID-Order Stall
 
-**Unit:** `basalt_front`.
+**Unit:** `basalt_rtab` (the read side) and `basalt_ctrl` (the write slot).
 
-## Skids
+## Skids and the W line buffer
 
-AR and AW enter through `gaxi_skid_buffer` (depth 2), so `s_axi_arready` and `s_axi_awready` are registered. W enters the **W line buffer**, a `gaxi_fifo_sync` one line deep (`FILL_BEATS` = 8 entries of data + strobes).
+AR enters through `gaxi_skid_buffer` (depth 2). AW is taken directly into the write slot: `s_axi_awready` is high only while the slot is idle (one upstream write at a time). W enters the **W line buffer**, a `gaxi_fifo_sync` of 8 entries of data, strobes and `WLAST`; `s_axi_wready` is high only for the current write and only until its `WLAST`, so the buffer holds one write's beats.
 
-## Splitting into pieces
+## One lookup per burst
 
-A burst register holds the head burst's current address, beats left, size and burst type. Each cycle the splitter can emit one piece: the beats from the current address to the end of the line or the end of the burst, whichever is first (WRAP bursts wrap within their boundary, which for 8-byte beats of up to 8 beats lies inside a line; FIXED bursts emit one piece per beat). A piece carries `{line, first_beat, nbeats, size, id, class, attrs, last_piece}`.
-
-The pieces of one burst are released one at a time: piece n + 1 is offered to the lookup only after piece n's response has started (a read) or completed (a write). Only the IO port and standalone masters produce multi-piece bursts.
-
-**Non-modifiable bursts are not split on the master port** (AXI4: a non-modifiable transaction must not be split or merged). Their pieces are looked up one by one only to evict any line basalt holds (Chapter 2.2); the burst then goes to memory whole, as one pass-through, with its original fields.
+A burst is not split. A full-width INCR or WRAP burst that lies inside one line (INCR ending at or before the line's last beat; WRAP of 2, 4 or 8 beats) is **regular** and is looked up once. Every other burst is an **end-point** (EP) access: its lines are walked one lookup at a time to evict any held copy, and then the burst goes to memory whole, with its original fields (Chapter 2.2). AXI4 forbids splitting a non-modifiable burst, and the house caches issue only whole lines, so nothing measured passes through the walk; it exists so that every legal access is answered correctly.
 
 ## Classification
 
-From the piece's `AxCACHE` and, for a write, the W line buffer's strobes once the piece's beats are all in:
-
-| Class | `AxCACHE` | Shape | Lookup | Allocates |
-|---|---|---|---|---|
-| `RD_LINE` / `WR_LINE` | write-back with an allocate bit: `[1]` and `[0]` set, `[3:2]` not 0 | whole line (a write: every strobe set) | yes | yes |
-| `RD_PART` / `WR_PART` | as above | any other shape | yes | no |
-| `RD_NA` / `WR_NA` | modifiable but not write-back-allocate: Normal Non-cacheable, write-through, write-back no-allocate | any | yes | no |
-| `RD_DEV` / `WR_DEV` | non-modifiable (`[1]` clear): Device | any | yes, to evict | never |
+| Class | `AxCACHE` | Shape | Verdicts |
+|---|---|---|---|
+| `LINE` | write-back with an allocate bit: `[1]` and `[0]` set, `[3:2]` not 0 | a whole line (INCR from beat 0 or WRAP 8; a write: every strobe of every beat set) | `HIT`, `ALLOC` |
+| `PART` | modifiable (`[1]` set) | regular, not `LINE` | `HIT` (served from, or merged into, the held line), `PASS` |
+| `EP` | non-modifiable (Device), or any `AxCACHE` | not regular (narrow, FIXED, line-crossing), or Device | walk, then `PASS` of the whole burst |
 
 : Table 2.1: Classes by AxCACHE and shape
 
-The caches' fills and write-backs carry `4'b1111` and are `RD_LINE` / `WR_LINE`. onyx's absorptions carry `4'b0000` today, so they are `WR_DEV`; onyx BUG-009 changes them to the line's own attributes.
+A read is classified when it enters the read table. A write is classified once its last beat is in the W line buffer, because `LINE` needs every strobe; an EP write needs no data to start its walk and streams its beats to memory after it. The caches' fills and write-backs carry `4'b1111` and are `LINE`. onyx's absorptions carry `4'b0000` today, so they are `EP`; onyx BUG-009 changes them to the line's own attributes.
 
-## The ID-order stall (T3)
+## The read table
 
-An **ID table** of `RD_INFLIGHT = MSHR_COUNT + 4` entries holds the IDs of reads accepted and not yet finished on R. An AR whose ID is in the table waits in its skid. Reads on distinct IDs (all of onyx's) never wait here. Writes need no table: one upstream write is in flight at a time.
+`RD_INFLIGHT` entries (default `MSHR_COUNT + 4`), one per accepted read, holding its fields, class, line range, state and two line buffers (Chapter 2.3). The table is both the park list and the ID-order table:
 
-## Offering a read
-
-A read piece is offered to the pick only while one of the two **hit buffers** is free, and the pick reserves it with the offer; a piece that does not hit releases it at its verdict. A read that hits therefore always has a buffer to read the array into, so a hit never parks waiting on upstream R (Chapter 2.8).
+- **T3.** An AR leaves the skid only into a free entry and only when no live entry carries its ID. Reads on distinct IDs (all of onyx's) never wait here; a master that reuses an ID gets its reads one at a time, so per-ID order needs no reorder buffer.
+- **Waiting.** An entry whose verdict is `WAIT` keeps its wait vector and is offered to the pick again when one of its bits clears. Parked entries wait only on owners, never on upstream R.
+- **Freed** when its last beat enters the R skid.

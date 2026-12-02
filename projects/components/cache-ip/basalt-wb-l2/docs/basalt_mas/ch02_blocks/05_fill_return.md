@@ -23,15 +23,24 @@
 
 # Fills, Forwarding and the Upstream R Pick
 
+**Unit:** `basalt_rtab`.
+
+## The hit engine
+
+One hit job at a time on port A, round robin among entries with a job waiting: beat k's word presented at t, captured into the entry's hit buffer at t + 1, so a job takes `nbeats + 1` cycles and back-to-back jobs overlap by one.
+
 ## The R pick
 
-The **upstream R pick** drains the R line buffers (Chapter 2.3): a hit buffer, the forward buffer or the pass-through buffer, one piece at a time with no interleaving, round-robin among buffers with a piece ready. `s_axi_rvalid` leaves a registered skid. A buffer is ready to start when its first beat is in; the pick then streams the piece as its beats arrive.
+Each cycle the pick sends one beat into the R skid (`gaxi_skid_buffer`, depth 2, so `s_axi_rvalid` is registered):
+
+- it stays with the read it is sending while that read's next beat is in its buffer;
+- otherwise it moves to the first read, at or after its pointer, whose next beat is in.
+
+Reads on different IDs may therefore interleave (AXI4 allows it; onyx routes memory R by `RID`). They must: a pick that held one read until its last beat would wait on that read's fill beats, which could sit in memory's R channel behind a long pass-through read whose ring is full and is waiting for the pick. The first FUNC regression found exactly that hang; the interleaving pick removes the wait.
 
 ## What waits on upstream R
 
-Only the buffers' draining. Memory's R channel never waits on `s_axi_rready`: a fill's beats need only the write port, and a pass-through read's beats land in the pass-through buffer, which is free before the pass-through is issued. The array's read ports never wait on it either: hit jobs read into their buffers unconditionally.
-
-So when onyx holds a beat (`DEFER_AR = 0` holds `mem_rready` low for a slot whose gather is incomplete, onyx MAS 2.4), only that buffer's piece and the pieces queued behind it in the R pick wait; fills, victim copies, writes and memory traffic continue. A new read waits for a free hit buffer before it is offered (Chapter 2.1).
+Only the buffers' draining, and through them the freeing of read-table entries (new reads wait for a free entry). Memory's R channel does not, except for a pass-through read longer than 8 beats (Chapter 2.3). The array's ports do not: hit jobs read unconditionally into their own buffers. So when onyx holds a beat (`DEFER_AR = 0` holds `mem_rready` low for a slot whose gather is incomplete, onyx MAS 2.4), fills, victim copies, writes and memory traffic continue.
 
 ## The assumption about onyx
 

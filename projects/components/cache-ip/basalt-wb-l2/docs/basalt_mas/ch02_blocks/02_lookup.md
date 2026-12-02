@@ -27,35 +27,47 @@
 
 ## The pick
 
-Candidates each cycle:
+In each pick cycle (the cycle after a verdict, or any idle cycle):
 
-1. **Retire** (at most one per cycle): an MSHR's install, a victim entry's release, a pass-through register's release, the end of a write hit.
-2. **Replay**: parked pieces whose owner has retired. They wait in the **park list** (`PARK_DEPTH` entries, default `MSHR_COUNT + 2`); the choice among ready entries is onyx's `slot_pick` (lowest ready by default, the turn-holder from `r_park_ptr` once `r_park_ovt` reaches `SLOT_PICK_T`), so a ready waiter is passed at most `(SLOT_PICK_T + 1)(PARK_DEPTH - 1)` times (Chinnakonda §9.3 asks for oldest-first; this is the bounded form the family uses).
-3. **New piece**: the front end's AR or AW piece, alternating when both are offered.
-
-Retires are bounded in number (each retire is the end of an owner, and owners are bounded), so they cannot starve replays or new pieces indefinitely. A full park list stops new pieces; retires and replays continue and drain it. Parked pieces wait only on owners, never on upstream R, so the park list always drains.
+1. **An errored fill's invalidation** takes the cycle first: one tag write, no lookup (Chapter 2.4).
+2. Otherwise **round robin by class** among: the read table, the write slot (its first lookup, or a step of its walk), and the read slot's walk.
+3. **Within the read table**, onyx's `slot_pick`: the lowest eligible entry, or the turn-holder (first eligible at or after `r_rt_ptr`) once `r_rt_ovt` reaches `SLOT_PICK_T`, so an eligible entry is passed at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` times (Chinnakonda §9.3 asks for oldest-first; this is the bounded form the family uses).
 
 ## The verdict
 
 | Verdict | When | Action |
 |---|---|---|
-| `WAIT` | the line has an owner, or a set conflict | park (or squash and re-present for a set conflict) |
-| `HIT` | Valid tag match, class not Device | read piece: a hit job into the reserved hit buffer; write piece: the piece becomes the line's **write-hit owner** until its last array beat, then an array write and Dirty set |
-| `ALLOC` | `RD_LINE` / `WR_LINE`, miss, a free MSHR, and a victim slot if the victim is dirty | take the MSHR, reserve the way, invalidate its tag, start the victim job; a read issues its fill after the victim job (Chapter 2.4) |
-| `EVICT` | Device class, Valid tag match | the line leaves the array: invalidate the tag; a dirty line goes to the victim buffer and drains; the piece parks on that victim entry and replays as a miss |
-| `PASS` | non-allocating class and miss, and the pass-through register for its direction free | take the register (it owns the line) and forward the piece (a Device burst: after its last piece, the whole burst) |
-| `WAIT` (resource) | allocating miss with no MSHR or no victim slot; pass-through register busy | park; counted as `MSHR_FULL` / `VICT_FULL` |
+| `WAIT` | the line has an owner; or a resource is missing (see below) | record the wait vector |
+| `HIT` | Valid tag match, no owner, class `LINE` or `PART` | read: a hit job into the entry's hit buffer, `l1_repl` hit. Write: the write slot owns the way; Dirty set at the verdict; the beats are merged under their strobes (Chapter 2.6) |
+| `ALLOC` | `LINE`, miss, a free MSHR (reads only), a victim way, a free victim entry if the victim is dirty | the victim way takes the new tag at the verdict (Valid, Dirty for a write), owned by the MSHR or the write slot until its data is in; a dirty victim takes a victim entry; `l1_repl` update |
+| `PASS` | `PART` miss, the read slot free (a read) | the slot owns the line until memory answers |
+| `TAKE` | `EP`, the slot free, and no overlap with the other slot's range | the slot owns the burst's whole line range and starts its walk |
 
 : Table 2.2: Verdicts
 
-**Device accesses complete at the end point** (Chinnakonda §9.10.7, §7.14): a Device read is never served from the array and a Device write is never merged into it; a line basalt holds is evicted first, so memory holds the newest bytes when the Device access reaches it (T1 holds).
+**Resource waits.** An allocating read with no free MSHR waits on every MSHR bit (`MSHR_FULL`); a dirty victim with no free entry waits on every victim bit (`VICT_FULL`); a set whose ways are all reserved waits on the owners that reserve them; a `PASS` or `TAKE` with the slot busy waits on the slot.
 
-**Non-allocating, modifiable hits** (`RD_NA`, `WR_NA`, `RD_PART`, `WR_PART`) are served from, or merged into, the line basalt holds: the line is cacheable data aliased by a weaker attribute, and serving it keeps T1 (Chinnakonda §9.10.12: with mismatched attributes the result may be either, provided nothing hangs).
+**The victim way** is `l1_repl`'s choice, as amber's (no invalid-way preference, which keeps the cache_sim parity of PRD criterion 2), unless that way is **reserved**: held by an MSHR or the write slot, or still being copied out by a victim entry. Then the first unreserved way is taken and `cnt_repl_fallback` counts it.
 
-## Two pass-through registers
+**Allocation writes the tag early.** Writing the new tag at the verdict, owned, means the old line has left the array at once (its dirty copy in the victim entry, which owns it) and no install write is needed when the data is in: an owner's release touches no tag.
 
-One for reads, one for writes, so a pass-through read whose upstream R is slow never holds a write (Chapter 2.8). Each owns its piece's line (or a Device burst's lines) until memory's last beat (a read) or `BRESP` (a write). One of each in flight caps non-cacheable and Device throughput; that is a recorded v1 limit (HAS 1.2, Chinnakonda §10.9.2).
+## The walk (EP accesses)
+
+The slot that took an EP access looks up each line of its range in turn:
+
+| Line found | Action |
+|---|---|
+| owned by another owner | wait on it |
+| held clean | invalidate; next line |
+| held dirty | invalidate into a free victim entry, then wait on that entry until memory's `BRESP` (or wait for a free entry) |
+| not held | next line |
+
+: Table 2.3: Walk steps
+
+After the last line the burst goes to memory whole (a read through the read slot, a write through the master write side). Because the slot owns the whole range from its first lookup, no access can re-allocate a walked line before the burst completes, and a dirty line's drain completes before the burst is issued: memory holds the newest bytes when the Device access reaches it (T7, Chinnakonda §9.10.7, §7.14).
+
+**Non-allocating, modifiable hits** (`PART`) are served from, or merged into, the line basalt holds (Chinnakonda §9.10.12).
 
 ## Tag writes
 
-The tag array's one write port is shared by the init sweep, installs (retire), invalidations (allocation, eviction) and Dirty sets (write hits), all of which leave the act stage or the retire slot one per cycle.
+The one write port is shared by the reset sweep, an errored fill's invalidation (in a pick cycle) and the verdict (in its own cycle); they never coincide.

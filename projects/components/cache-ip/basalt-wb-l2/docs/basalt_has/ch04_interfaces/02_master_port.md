@@ -38,7 +38,7 @@ Fills complete in any order and are routed by `RID`; up to `MSHR_COUNT + 1` read
 
 ## Writes
 
-Bursts issue one at a time; up to `VICTIM_DEPTH` victim drains (`AWID = 0x80 | entry`) and one pass-through write (`AWID = 0xC0`) are outstanding, their W beats in AW order, their responses in any order. `BREADY` is always high.
+Bursts issue one at a time; up to `VICTIM_DEPTH` victim drains (`AWID` = the entry index) and one pass-through write (`AWID = VICTIM_DEPTH`) are outstanding, their W beats in AW order, their responses in any order. `BREADY` is always high.
 
 ## Attributes
 

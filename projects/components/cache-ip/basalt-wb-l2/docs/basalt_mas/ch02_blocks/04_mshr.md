@@ -23,36 +23,28 @@
 
 # Miss File
 
-**Unit:** `basalt_mshr`. `MSHR_COUNT` entries.
+**Unit:** `basalt_ctrl`. `MSHR_COUNT` entries, used by read allocations only; a write allocation is owned by the write slot.
 
 | Field | Meaning |
 |---|---|
-| `vld` | entry in use |
-| `line` | the line (CAM key) |
-| `set`, `way` | the reserved way |
-| `kind` | `FILL` (a read allocation) or `WRITE` (a write allocation, no fill) |
-| `vic_done` | the victim job has finished (copy or fence) |
-| `ar_sent` | the fill AR has been taken by memory |
-| `beats` | fill or write beats written into the array |
-| `req_id`, `fwd` | the waiting read's upstream ID; whether its beats go to the forward buffer |
-| `err` | the fill returned an error response |
+| `busy` | the entry owns its line (from the verdict to the last fill beat, or to an errored fill's invalidation) |
+| `line`, `set`, `way` | the line (CAM key) and its way |
+| `ent` | the waiting read's read-table entry |
+| `vh`, `vi` | a dirty victim, and its victim entry |
+| `vd` | `vic_done`: the victim is copied out (or there was none) and no hit job on the way is unfinished |
+| `ar` | the fill AR is loaded |
+| `beat`, `err` | fill beats written; an error response seen |
 
-: Table 2.5: MSHR entry
+: Table 2.6: MSHR entry
 
 ## Fill
 
-The fill AR (`ARID` = entry index, the line, `ARLEN` 7, full width, INCR from the line's base, so beat 0 first, Chinnakonda §10.3.3) is offered to `axi4_master_rd` **once `vic_done` is set**: immediately for an invalid or clean victim, after the copy for a dirty one (Chinnakonda §9.10.2, §10.10.4: read the victim out before the miss is sent). A fill beat then waits only for the data array's write port, which it takes first (Chapter 2.3), so memory's R channel is never held by a fill. Several fills are outstanding; their beats are routed by `RID`.
-
-## Forwarding
-
-At the fill's first beat, if the forward buffer is free, the fill takes it (`fwd` = 1) and every beat is written both into the array and into the buffer; the R pick sends the buffer upstream. If the buffer is busy the fill is installed without forwarding and its read replays as a hit after the install.
+The fill AR (`ARID` = entry index, the line base, `ARLEN` 7, full width, INCR, `ARCACHE` `1111`, `ARPROT` `000`) is offered **once `vd` is set** (Chinnakonda §9.10.2, §10.10.4: read the victim out before the miss is sent), round robin with the pass-through read. Each beat is routed by `RID`, written into the way (taking the write port, Chapter 2.3) and into the read's memory buffer in the same cycle: every fill is forwarded, so memory's R channel and the MSHR never wait for upstream R.
 
 ## Retire
 
-After the eighth beat, the entry requests the retire slot: install `{valid, dirty = (kind == WRITE), tag}`, update `l1_repl` for the way, release the reservation, wake parked pieces, free the entry.
+After the eighth beat the entry is free; its line's data is in and its tag was written at the verdict. **An errored fill** (any beat not `OKAY`) has already sent its error upstream with the beats; the entry stays busy and takes a pick cycle to invalidate its way, then frees. The read is answered once and never re-fetches (Chinnakonda §8.1).
 
-**A fill with an error response** installs nothing. If it was forwarded, the error has gone upstream with the beats. If not (`fwd` = 0), the entry keeps the way reserved and hands its waiting read a hit job on that way flagged `err`, so the read receives the beats with the error `RRESP`; then it invalidates the way and frees. The read is answered once, with the error, and never re-fetches (Chinnakonda §8.1: no retry loop that cannot progress).
+## Why second requests wait
 
-## Why second requests park
-
-onyx never has two reads of one line in flight, so a second piece to an MSHR's line is an IO access or a write. It parks and replays after the retire. No merge logic, no secondary-miss list.
+onyx never has two reads of one line in flight, so a second access to an MSHR's line is an IO access or a write. It waits on the MSHR and is looked up again after it frees. No merge logic, no secondary-miss list.

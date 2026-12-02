@@ -25,38 +25,35 @@
 
 ## Tag array
 
-`basalt_tag_array`: `SETS` x `WAYS` entries of `{valid, dirty, tag}` on `sdpram_core` with a registered read: one read port (the lookup's L0) and one write port (Chapter 2.2). At the default, 256 x 8 x (2 + 18) bits.
+`basalt_tag_array`: `SETS` entries of `{valid, dirty, tag}` per way, one block RAM per way, registered read, one write port with a per-way enable. No reset (house SRAM rule); the controller's reset sweep writes Valid = 0 into every set before the first lookup. At the default, 256 x 8 x (2 + 18) bits.
 
 ## Data array
 
-`l1_data_array` reused with `SYNC_READ = 1` (the block-RAM shape):
+`l1_data_array` reused with `SYNC_READ = 1` (the block-RAM shape; the way select rides the cycle after the address):
 
 | Port | Use |
 |---|---|
-| A (read) | hit jobs into a hit buffer |
-| B (read) | victim jobs into the victim buffer |
-| W (write, byte enables) | fill beats (full enables), allocating write beats, write-hit merges (the piece's strobes) |
+| A (read) | the hit engine: hit jobs into each read's hit buffer |
+| B (read) | the victim copy engine: dirty victims into the victim buffer |
+| W (write, byte enables) | fill beats (full enables); write-slot beats (the write's strobes) |
 
-: Table 2.3: Data array ports
+: Table 2.4: Data array ports
 
-**Write port.** Fill beats take it first (Chinnakonda §9.10.2: fills have the highest priority for the array), but a write piece waiting for it takes it after at most `FILL_BEATS` consecutive fill beats, so a write waits at most one fill burst at a time (Chinnakonda §8.3: no fixed priority without a bound).
+**Write port.** Fill beats take it first (Chinnakonda §9.10.2), but a write waiting for it takes it after 8 consecutive fill grants and keeps it for its burst (at most 8 beats), so a write waits at most one fill burst and memory's `RREADY` is held low at most 8 cycles at a time (Chinnakonda §8.3).
 
-## R line buffers
+## Read line buffers
 
-Every source of upstream R data lands in a line-deep buffer first, so the array and memory's R channel never wait on `s_axi_rready`:
+Every read-table entry owns two 8-beat buffers, in two distributed RAMs with one writer each:
 
-| Buffer | Count | Filled from | Freed when |
-|---|---|---|---|
-| Hit buffer | 2 | port A, one beat per cycle after its registered read | its piece's last beat leaves on R |
-| Forward buffer | 1 | a forwarded fill's beats, as memory delivers them | its piece's last beat leaves on R |
-| Pass-through buffer | 1 | the pass-through read's beats | its piece's last beat leaves on R |
+| Buffer | Written by | Order |
+|---|---|---|
+| hit buffer | the hit engine (port A), one beat per cycle | beat order |
+| memory buffer | memory R beats for this entry: a fill (always forwarded) or the pass-through read | a fill in line order (read out in the burst's beat order, each beat once its word is in); a pass-through read in beat order, as an 8-beat ring |
 
-: Table 2.4: R line buffers
+: Table 2.5: Read line buffers
 
-A hit job reads all its beats into its hit buffer in `nbeats + 1` cycles, whatever upstream R is doing.
+So port A never waits on `s_axi_rready`, and memory's R channel waits on it only for a pass-through read longer than 8 beats whose ring has filled (Device and odd-shape bursts only; a recorded v1 limit).
 
 ## The fence
 
-A hit job decided before an array write to the same `{set, way}` must read the old bytes. The **hit job queue** (`HJQ_DEPTH` = 2, one per hit buffer) is a small CAM: an array write to `{set, way}` waits while a hit job naming it has not finished reading port A. Because hit jobs read into their buffers unconditionally, the fence clears within `2 x (FILL_BEATS + 1)` cycles, independent of upstream R. A hit job decided after the write's verdict finds the line owned (an MSHR, a victim entry or the write-hit owner) and parks, so it never needs the old bytes.
-
-A victim job (port B) starts at the act stage of its allocation or eviction, behind the fence, and reads the victim before any write to its way.
+A hit job decided before an array write to the same `{set, way}` must read the old bytes. The array write waits while a read-table entry's hit job naming that `{set, way}` has not finished reading port A: a write hit checks before its first beat, and an allocation (a fill or a write) before its `vic_done`. Hit jobs read unconditionally into their own buffers, so the fence clears within the hit engine's backlog, independent of upstream R. A hit decided after the write's verdict finds the line owned and waits, so it never needs the old bytes.

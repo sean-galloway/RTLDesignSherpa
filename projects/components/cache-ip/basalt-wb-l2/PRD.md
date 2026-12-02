@@ -228,19 +228,17 @@ primitives only, filelists registered in `bin/filelists.toml`, resets on the
 
 | Unit | Name | Job |
 |---|---|---|
-| Front end | `basalt_front` | The AXI4 slave: skid-buffered AR / AW / W, splits bursts into line pieces (a Device burst goes to memory unsplit), classifies each piece by `AxCACHE` and shape, and holds it until the lookup accepts it. Keeps the per-ID response order (T3). |
-| Tag array | `basalt_tag_array` | Valid / Dirty / tag per way on `sdpram_core`; lookup port and update port. |
+| Read side | `basalt_rtab` | The AR skid and the read table (one entry per accepted read: the park list and the T3 ID-order table), each read's own line buffers, the hit engine on data-array port A, and the R pick, so nothing inside basalt waits on `s_axi_rready` (T6). |
+| Tag array | `basalt_tag_array` | Valid / Dirty / tag per way, one block RAM per way; lookup port and update port. |
 | Data array | `l1_data_array` (reused) | Per-way line storage at the bus width. |
-| Lookup and control | `basalt_ctrl` | Hit / miss decision, hazard checks against the miss file and victim buffer (T5), array read and write sequencing, `BRESP` timing (T4). |
-| Miss file | `basalt_mshr` | `MSHR_COUNT` entries, CAM by line, one back-side `ARID` per entry; fills complete out of order; the hybrid slot pick where entries compete. |
-| Victim buffer | `basalt_victim` | Dirty victims captured at miss start, drained oldest-first through the back-side write master. |
+| Lookup and control | `basalt_ctrl` | The pick, the lookup and its verdict, the owner compare (T5), the miss file (`MSHR_COUNT` entries, CAM by line, one back-side `ARID` per entry), the write slot (the one upstream write, its W line buffer and `BRESP` timing, T4), the read slot (pass-through and Device reads), memory AR and R routing, the array write port. |
+| Victim buffer | `basalt_victim` | Dirty victims reserved at their verdict, copied out through port B, drained oldest-first, several outstanding, with the pass-through write on the same master write sequencer. |
 | Replacement | `l1_repl` (reused) | LRU / tree-PLRU / FIFO / RANDOM by parameter. |
-| Back end | `basalt_mem` | The AXI4 master: fills, victim drains (several outstanding) and pass-throughs on `axi4_master_rd` / `axi4_master_wr`. |
-| R line buffers | in `basalt_ctrl` | Two hit buffers, a forward buffer and a pass-through buffer between the data sources and upstream R, so nothing inside basalt waits on `s_axi_rready` (T6). |
+| Back end | `axi4_master_rd` / `axi4_master_wr` (house) | The registered master skids. |
 | Observation | `basalt_monlite`, `basalt_counters` | The D9 taps and exact counters, behind `USE_MONITOR`. |
 | Top | `basalt_top` | The cache with its observer, standalone-testable with BFM masters. |
 
-: Table 7.1: basalt units
+: Table 7.1: basalt units (as built at TASK-001 step 1, 2026-12-02; the first draft named `basalt_front`, `basalt_mshr` and `basalt_mem`, whose work is spread over `basalt_rtab`, `basalt_ctrl` and `basalt_victim`, MAS 2.9)
 
 All of these are fubs of one IP. Nothing graduates to house IP: the generic
 movers basalt needs already exist, and the two reused common-ip blocks are

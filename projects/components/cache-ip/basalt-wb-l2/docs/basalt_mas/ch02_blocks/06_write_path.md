@@ -23,20 +23,20 @@
 
 # Write Path
 
-One upstream write burst at a time: `s_axi_awready` falls when an AW is taken and rises when its `BRESP` is sent.
+**Unit:** `basalt_ctrl`, the **write slot**. One upstream write at a time: `s_axi_awready` is high only while the slot is idle, and the slot returns to idle when its `BRESP` is taken.
 
-| Piece | Verdict | Sequence | `BRESP` |
+| Class | Verdict | Sequence | `BRESP` |
 |---|---|---|---|
-| `WR_LINE` | `HIT` | write-hit owner; fence; 8 beats from the W buffer into the way (full enables); Dirty set | after the last beat is written |
-| `WR_LINE` | `ALLOC` | MSHR (`WRITE`), way reserved and invalidated, victim job; after `vic_done`, 8 beats into the way; retire installs Valid + Dirty | after the last beat is written |
-| `WR_PART`, `WR_NA` | `HIT` | write-hit owner; fence; the piece's beats merged under their strobes; Dirty set | after the last beat is written |
-| `WR_PART`, `WR_NA` | `PASS` | write pass-through register; the piece's AW / W to the master write side | memory's `BRESP` |
-| `WR_DEV` | `EVICT`, then `PASS` | evict any held line (a dirty one drains); then the whole burst to memory unsplit | memory's `BRESP` |
+| `LINE` | `HIT` | the slot owns the way; Dirty set at the verdict; fence; 8 beats from the W line buffer into the way | after the last beat is written |
+| `LINE` | `ALLOC` | the victim way takes the new tag (Valid, Dirty) at the verdict; a dirty victim takes a victim entry; after the copy and the fence, 8 beats into the way | after the last beat is written |
+| `PART` | `HIT` | the slot owns the way; Dirty set; fence; the beats merged under their strobes | after the last beat is written |
+| `PART` | `PASS` | the slot owns the line; AW and W to the master write side | memory's `BRESP` |
+| `EP` | `TAKE` | the slot owns the burst's line range and walks it (Chapter 2.2); then AW and every W beat to memory, unsplit | memory's `BRESP` |
 
-: Table 2.6: Write pieces
+: Table 2.7: Writes
 
-A burst of several pieces returns one `BRESP` after its last piece, with the worst response of its pieces (`SLVERR` over `OKAY`).
+The write slot reserves its way while it writes, so no allocation chooses it; its line, or its range, is owned until the last array beat or memory's `BRESP`. A write needs no MSHR.
 
 **Why the early `BRESP` is safe (T4).** basalt is the point of coherency for its address range (HAS 2.3): every read of the line, by anyone, enters basalt and finds the line either in the array with the new bytes or owned, and waits. Memory is stale while basalt holds a dirty line, and nothing may read memory except through basalt.
 
-**What a write's `BRESP` depends on:** the W line buffer, the fence (bounded, Chapter 2.3), the write port (bounded), a victim slot and memory's W / B for an allocation or a pass-through. Never upstream R (Chinnakonda §7.7.1, §10.8.2: once accepted, a write must complete without depending on any other operation).
+**What a write's `BRESP` depends on:** the W line buffer, the fence (bounded, Chapter 2.3), the write port (at most one fill burst), a victim entry and the copy for an allocation, memory's W and B for a pass-through. Never upstream R (Chinnakonda §7.7.1, §10.8.2: once accepted, a write must complete without depending on any other operation), with the one exception of a write that waits on a pass-through read longer than 8 beats to the same line (Chapter 2.3).

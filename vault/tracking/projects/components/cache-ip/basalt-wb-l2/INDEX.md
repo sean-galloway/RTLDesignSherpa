@@ -1,6 +1,6 @@
 ---
 title: cache-ip/basalt-wb-l2 tasks
-summary: Task rollup for the basalt shared banked L2 (projects/components/cache-ip/basalt-wb-l2).
+summary: Task rollup for the basalt memory-side write-back L2 (projects/components/cache-ip/basalt-wb-l2).
 ---
 
 # projects/components/cache-ip/basalt-wb-l2 — task rollup
@@ -13,7 +13,7 @@ is `git mv`, so an item is in exactly one state by construction.
 
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
-| [task/](task/INDEX.md) | 0 | 0 | 0 | 0 | 0 |
+| [task/](task/INDEX.md) | 0 | 1 | 0 | 0 | 0 |
 | [bug/](bug/INDEX.md) | 0 | 0 | 0 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 0 | 0 | 0 | 0 | 0 |
 

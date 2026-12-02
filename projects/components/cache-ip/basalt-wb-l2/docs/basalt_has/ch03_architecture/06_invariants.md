@@ -32,7 +32,7 @@ These restate the PRD's invariants against the architecture above. Each is a for
 | T3 | Responses on one ID return in request order | an ID-order stall at the front end for reads; one write at a time |
 | T4 | `BRESP` only when a later read would return the written bytes | `BRESP` after the last array beat, or memory's `BRESP` for a pass-through or Device write |
 | T5 | At most one owner per line | the owner CAMs at lookup |
-| T6 | No wait forms a cycle; a write's `BRESP` and memory's R channel never wait on upstream R | victim slot reserved at miss start; fill sent after its victim; R line buffers; hit buffers reserved before a read is offered |
+| T6 | No wait forms a cycle; a write's `BRESP` and memory's R channel never wait on upstream R | victim slot reserved at miss start; fill sent after its victim; a line buffer per read, every fill forwarded |
 | T7 | A Device access completes at memory, never in the array | eviction before the pass-through |
 
 : Table 3.3: Invariants and what holds them

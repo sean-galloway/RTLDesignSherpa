@@ -27,22 +27,21 @@ The dependencies between the actions, and why they form no cycle (T6). Chinnakon
 
 | Waiter | Waits for | Bounded by |
 |---|---|---|
-| a parked piece | its line's owner to retire | the owner's completion (rows below) and the pick's overtake bound |
-| a fill AR | its victim job | port B and the fence (bounded) |
-| a fill's beats | the write port | first priority; bounded |
-| a victim copy | port B, the fence | the fence: two hit jobs' array reads |
-| a hit job's array read | port A | nothing else |
-| a write's array beats | the fence, the write port | the fence; at most one fill burst |
-| a victim drain or pass-through write | the master write side, memory W / B | memory |
-| a pass-through read | memory R | memory |
-| an upstream R piece | onyx accepting R | onyx (Chapter 2.5) |
+| a waiting request | a bit of its wait vector (an owner or a resource) to clear | the owner's completion (rows below) and the pick's overtake bound |
+| a fill AR | its victim copy and the fence | port B, the hit engine's backlog |
+| a fill's beats | the write port | at most one write burst |
+| a victim copy | port B | nothing else |
+| a hit job | port A | the other hit jobs ahead of it |
+| a write's array beats | the victim copy, the fence, the write port | the rows above; at most one fill burst |
+| a victim drain or pass-through write | the master write side, memory W / B | memory (and, for a pass-through write, the upstream W beats of that write) |
+| a pass-through read | memory R; a ring longer than 8 beats, upstream R | memory |
+| a read's beats upstream | onyx accepting R | onyx (Chapter 2.5) |
+| a new read | a free read-table entry | the last row |
 
-: Table 2.8: What waits on what
+: Table 2.9: What waits on what
 
-Nothing in the table waits on upstream R except the last row, and nothing waits on that row: hit buffers are reserved before a read is offered, so no parked piece waits for one. A write's `BRESP` therefore never depends on `s_axi_rready`, and memory's R channel never does either.
+Nothing in the table waits on upstream R except the last two rows and a pass-through read longer than 8 beats, and only new reads wait on those. A write's `BRESP` therefore never depends on `s_axi_rready`, and memory's R channel never does either, outside that recorded limit.
 
-**Resources are taken whole or not at all.** An allocation takes its MSHR and its victim slot at the act stage or parks; no structure holds data while waiting for a slot. A full park list stops new pieces and drains through retires.
+**Resources are taken whole or not at all.** An allocation takes its MSHR (reads), its victim entry and its way at the verdict or waits; no structure holds data while waiting for a slot.
 
 **No breakers by design.** basalt has no internal watchdog or hang-recovery path. Chinnakonda §8.0 recommends designing breakers liberally; the house rule puts hang detection in the AXI monitor on the ports instead (timeouts belong to the monitor), so basalt's job is the bounded waits above, which the formal harness states (Chapter 5.2).
-
-**Bounds the harness states,** with memory's response delay bounded by `E` cycles: an MSHR retires within its victim job, `E` and 8 beats; a victim drains within the write side's round-robin and `E`; a ready parked piece is passed at most `(SLOT_PICK_T + 1)(PARK_DEPTH - 1)` times; a write's `BRESP` follows its last W beat within a bound that assumes nothing about `s_axi_rready`.

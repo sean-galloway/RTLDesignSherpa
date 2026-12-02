@@ -46,10 +46,10 @@ The book's model is an inclusive cluster L2 that is itself the coherency point a
 | §10.10.3.1.1 | Reserve a victim buffer per fill; no reservation for a clean victim when no Evict is owed | Slot reserved at miss start for dirty victims only (Chapter 3.4) |
 | §10.10.1 | L2 writes are not posted: keep the address until `BRESP`; hold off same-address reads until then | Victim entries own their lines until `BRESP` (Chapter 3.4, T5) |
 | §10.12.1 | Make the read-after-write check in the L2, keep the bus interface shallow and posted | Owner CAMs in `basalt_ctrl`; posted master skids (Chapter 3.2) |
-| §10.10.2 | Unique write IDs for victims | `AWID = 0x80 \| entry` (Chapter 4.2) |
+| §10.10.2 | Unique write IDs for victims | `AWID` = the victim entry (Chapter 4.2) |
 | §7.7.1, §10.8.2 | An accepted write completes without depending on any other operation | A write's `BRESP` never waits on upstream R (Chapter 3.4, T6) |
 | §7.19, §10.12.3 | Never a read and a write to the same address in flight at once | One owner per line (T5) |
-| §8.2 item 4 | Reserve entries so no buffer fills with entries that cannot leave | Resources taken whole at the act stage; hit buffers reserved before a read is offered (MAS 2.2, 2.8) |
+| §8.2 item 4 | Reserve entries so no buffer fills with entries that cannot leave | Resources taken whole at the verdict; every read owns its line buffers from acceptance (MAS 2.2, 2.8) |
 | §8.3 | No fixed priority without a bound | Write port yields after one fill burst; bounded replay pick; round-robin R pick and write side (MAS 2.3, 2.5, 2.7) |
 | §8.1, §10.13.3 | No retry loop that cannot progress; asynchronous write errors are reportable | Errored fills answered once; drain errors counted and reported (Chapter 3.3, 3.4) |
 | §9.10.7, §7.14 | Device reads come from the end point; a device write completes with the end point's response | Device accesses evict and pass through (Chapter 3.1, T7) |

@@ -1,51 +1,47 @@
-// basalt lookup pipeline and the actions its verdict starts - AS PLANNED
-// (MAS 0.1, before the RTL). House style per
-// vault/handbook/authoring/block-diagrams.md. Classes as planned: the pick
-// is a pick; L0 / L1 / act are pipeline registers (Registered); the tag
-// array, park list, MSHRs, victim buffer and hit job queue are Storage.
+// basalt lookup and the actions its verdict starts - AS BUILT (basalt
+// TASK-001 step 1, 2026-12-02). House style per
+// vault/handbook/authoring/block-diagrams.md. Classes from the RTL: the read
+// table, tag array, MSHRs and victim buffer are Storage; the pick and the
+// verdict decode are picks; the write and read slots are Registered state;
+// the victim side's burst sequencer is the one FSM (not drawn here).
 digraph basalt_pipeline {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
-           nodesep="0.9", ranksep="0.7", splines=ortho,
-           label=<<B>basalt lookup pipeline - one piece per cycle; the verdict starts one action (as planned)</B>>,
+           nodesep="0.8", ranksep="0.7", splines=ortho,
+           label=<<B>basalt lookup - one request per two cycles; the verdict starts one action</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
-    newp  [label="New pieces\nbasalt_front: AR / AW,\nalternating", style="rounded,filled", fillcolor="#E2EFDA"];
-    park  [label="Park list\nPARK_DEPTH waiters,\nready when owner retires", shape=cylinder, fillcolor="#E8DFF5"];
-    ret   [label="Retires\nMSHR install, victim release,\npass-through release", peripheries=2, fillcolor="#D6E4F0"];
-    { rank=same; ret; park; newp; }
+    rtab  [label="Read table (basalt_rtab)\nRD_INFLIGHT reads, one per ID;\neligible when new or a wait bit clears", shape=cylinder, fillcolor="#E8DFF5"];
+    wslot [label="Write slot\nthe one upstream write\n(first lookup or walk step)", peripheries=2, fillcolor="#D6E4F0"];
+    rslot [label="Read slot\npass-through / Device read\n(walk step)", peripheries=2, fillcolor="#D6E4F0"];
+    inv   [label="Errored fill\ninvalidate its way\n(takes a pick cycle)", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; inv; rtab; wslot; rslot; }
 
-    pick  [label="Pick (cycle t): retire, else replay (hybrid slot pick), else new piece", shape=invtrapezium, fillcolor="#FFF2CC", width=6.5, height=0.5];
+    pick  [label="Pick (t): invalidation, else round robin over read table (hybrid slot pick) / write slot / read slot", shape=invtrapezium, fillcolor="#FFF2CC", width=7.5, height=0.5];
 
-    l0    [label="L0 (t): tag read issued (registered);\nline vs MSHR / victim / pass-through CAMs", peripheries=2, fillcolor="#D6E4F0"];
     tags  [label="Tag array\nbasalt_tag_array", shape=cylinder, fillcolor="#E8DFF5"];
-    { rank=same; tags; l0; }
-    tags -> l0 [style=invis];
+    verd  [label="Verdict (t+1): hit compare, owner compare,\nreserved ways, victim way (l1_repl);\ntag and l1_repl written at the edge", shape=invtrapezium, fillcolor="#FFF2CC", width=4.5, height=0.6];
+    { rank=same; tags; verd; }
 
-    l1    [label="L1 (t+1): way hit compare; victim way chosen;\nverdict registered (a set conflict with the\npiece ahead squashes it back to the pick)", peripheries=2, fillcolor="#D6E4F0"];
+    hit   [label="Hit engine\nport A into the read's\nhit buffer", fillcolor="white"];
+    mshr  [label="MSHRs\nfill AR after victim copy;\nbeats to array + read's buffer", shape=cylinder, fillcolor="#E8DFF5"];
+    vict  [label="Victim buffer\ncopy via port B,\ndrain, release at BRESP", shape=cylinder, fillcolor="#E8DFF5"];
+    own   [label="Slot becomes owner\nwrite: array beats or memory;\nread: memory, or walk first", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; hit; mshr; vict; own; }
+    hit -> mshr -> vict -> own [style=invis];
 
-    act   [label="Act (t+2): HIT / ALLOC / EVICT / PASS / WAIT", shape=invtrapezium, fillcolor="#FFF2CC", width=4.5, height=0.5];
-
-    hjq   [label="Hit jobs\nport A into 2 hit buffers;\nfence array writes", shape=cylinder, fillcolor="#E8DFF5"];
-    mshr  [label="MSHR + way reserved\nfill AR, victim job", shape=cylinder, fillcolor="#E8DFF5"];
-    vict  [label="Victim slot\ncopy via port B", shape=cylinder, fillcolor="#E8DFF5"];
-    pass  [label="Pass-through registers\n(one read, one write);\neach owns its line", peripheries=2, fillcolor="#D6E4F0"];
-    { rank=same; hjq; mshr; vict; pass; }
-    hjq -> mshr -> vict -> pass [style=invis];
-
-    ret  -> pick [xlabel="retire"];
-    park -> pick [xlabel="ready waiter"];
-    newp -> pick [xlabel="piece"];
-    pick -> l0   [penwidth=1.8, xlabel="one piece"];
-    tags -> l0 [dir=both, xlabel="set / ways"];
-    l0   -> l1   [penwidth=1.8, xlabel="piece +\nCAM hits"];
-    l1   -> act  [penwidth=1.8, xlabel="verdict"];
-    act  -> hjq  [xlabel="HIT (read)"];
-    act  -> mshr [xlabel="ALLOC"];
-    act  -> vict [xlabel="ALLOC or EVICT,\ndirty line"];
-    act  -> pass [xlabel="PASS"];
-    act  -> park [style=dashed, color="#777777", constraint=false, xlabel="WAIT"];
-    mshr -> ret  [style=dashed, color="#777777", constraint=false, xlabel="last beat"];
+    inv   -> pick [xlabel="way"];
+    rtab  -> pick [xlabel="read"];
+    wslot -> pick [xlabel="write"];
+    rslot -> pick [xlabel="walk line"];
+    pick  -> tags [xlabel="set"];
+    pick  -> verd [penwidth=1.8, xlabel="request"];
+    tags  -> verd [xlabel="ways"];
+    verd  -> hit  [xlabel="HIT (read)"];
+    verd  -> mshr [xlabel="ALLOC (read)"];
+    verd  -> vict [xlabel="dirty victim\nor walk eviction"];
+    verd  -> own  [xlabel="HIT / ALLOC (write),\nPASS, TAKE"];
+    verd  -> rtab [style=dashed, color="#777777", constraint=false, xlabel="WAIT: wait vector"];
 }

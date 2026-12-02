@@ -1,0 +1,1030 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 sean galloway
+//
+// RTL Design Sherpa - Industry-Standard RTL Design and Verification
+// https://github.com/sean-galloway/RTLDesignSherpa
+//
+// Module: basalt_ctrl
+// Purpose: basalt's lookup and its owners (MAS 2.2, 2.4, 2.6, 2.8, as
+//   built): the pick, the two-cycle lookup and its verdict, the miss file,
+//   the write slot (the one upstream write), the pass-through read slot,
+//   the memory AR mux, the routing of memory R beats, and the data
+//   array's write port.
+//
+// Documentation: projects/components/cache-ip/basalt-wb-l2/docs/basalt_mas/ch02_blocks/02_lookup.md
+// Subsystem: basalt (cache-ip)
+//
+// Author: sean galloway
+// Created: 2026-12-02
+//==============================================================================
+// Module: basalt_ctrl
+//==============================================================================
+// Description:
+//   Owners and the busy vector. Every line in flight has exactly one owner
+//   (T5): an MSHR (from its verdict to its last fill beat, or to the
+//   invalidation of an errored fill), a victim entry (reserve to memory's
+//   BRESP), the write slot (from its verdict to its last array beat or
+//   memory's BRESP; an end-point write owns its whole line range from the
+//   start of its walk), or the pass-through read slot (likewise, to
+//   memory's last beat). busy is one bit per owner:
+//     [M-1:0] MSHRs, [M+V-1:M] victim entries, [M+V] write slot,
+//     [M+V+1] read slot.
+//   A request that waits records a wait vector over busy and is offered
+//   again once one of those bits is clear: the line's owner (T5), any MSHR
+//   (MSHR full), any victim entry (victim full), the read slot, or the
+//   owners that reserve a way of the set (every way reserved).
+//
+//   The lookup. One request at a time, two cycles: in the pick cycle the
+//   set goes to the tag array (registered read); in the next the hit
+//   compare, the owner compare, the victim choice and the verdict, whose
+//   tag write lands at that edge, so the next pick reads it. One lookup
+//   per two cycles is four per line transfer, which the slave port cannot
+//   outrun; it removes the set-conflict squash. Candidates, round robin by
+//   class: the read table (onyx's hybrid slot pick, PRD D6), the write
+//   slot, the read slot's walk; an errored fill's invalidation takes a
+//   pick cycle ahead of all of them.
+//
+//   Verdicts (MAS Table 2.2): a valid tag match with no owner is a HIT;
+//   a LINE miss ALLOCs (the victim way gets the new tag at the verdict,
+//   owned by the MSHR or the write slot until the data is in, so no
+//   install write is needed later); a PART miss passes through; an EP
+//   access takes its slot and walks its lines, invalidating each held line
+//   (a dirty one through a victim entry, which the walk then waits on),
+//   before the burst goes to memory whole (T7). The victim way is
+//   l1_repl's choice, or the first unreserved way when another in-flight
+//   miss holds it (counted: the parity gap of PRD criterion 2).
+//
+//   Ordering of array traffic (MAS 2.3). Hit jobs read port A into their
+//   entries' buffers unconditionally. An array write to {set, way} waits
+//   while a hit job naming it has not finished reading (the fence): a
+//   write hit checks before its first beat, an allocation before its
+//   vic_done, and a fill's AR waits for vic_done. A dirty victim is
+//   copied out through port B before vic_done.
+//
+//   The write port. Fill beats take it first; a write waiting for it gets
+//   it after FILL_BEATS fill beats and keeps it for its piece, so a write
+//   waits at most one fill burst, and memory's RREADY is low at most
+//   FILL_BEATS cycles at a time (ap_mem_r_free).
+// Parameters:
+//   SETS, WAYS, M (MSHR_COUNT), V (VICTIM_DEPTH), NR (read-table entries),
+//   SLOT_PICK_T, and the AXI widths (DW = 64).
+//==============================================================================
+
+`include "reset_defs.svh"
+
+module basalt_ctrl
+    import basalt_pkg::*;
+#(
+    parameter int AW          = 32,
+    parameter int IW          = 8,
+    parameter int UW          = 1,
+    parameter int DW          = 64,
+    parameter int SETS        = 256,
+    parameter int WAYS        = 8,
+    parameter int M           = 8,
+    parameter int V           = 2,
+    parameter int NR          = 12,
+    parameter int SLOT_PICK_T = 64,
+    localparam int SET_W  = $clog2(SETS),
+    localparam int WAY_W  = $clog2(WAYS),
+    localparam int LINE_W = AW - BASALT_OFF_W,
+    localparam int TAG_W  = LINE_W - SET_W,
+    localparam int EW     = (NR > 1) ? $clog2(NR) : 1,
+    localparam int MW     = (M > 1) ? $clog2(M) : 1,
+    localparam int VW     = (V > 1) ? $clog2(V) : 1,
+    localparam int NB     = M + V + 2,
+    localparam int BW     = BASALT_BEAT_W,
+    localparam int SW     = DW / 8
+) (
+    input  logic                 clk,
+    input  logic                 rst_n,
+
+    // upstream AW / W / B
+    input  logic [IW-1:0]        s_axi_awid,
+    input  logic [AW-1:0]        s_axi_awaddr,
+    input  logic [7:0]           s_axi_awlen,
+    input  logic [2:0]           s_axi_awsize,
+    input  logic [1:0]           s_axi_awburst,
+    input  logic                 s_axi_awlock,
+    input  logic [3:0]           s_axi_awcache,
+    input  logic [2:0]           s_axi_awprot,
+    input  logic [3:0]           s_axi_awqos,
+    input  logic [3:0]           s_axi_awregion,
+    input  logic [UW-1:0]        s_axi_awuser,
+    input  logic                 s_axi_awvalid,
+    output logic                 s_axi_awready,
+    input  logic [DW-1:0]        s_axi_wdata,
+    input  logic [SW-1:0]        s_axi_wstrb,
+    input  logic                 s_axi_wlast,
+    input  logic [UW-1:0]        s_axi_wuser,
+    input  logic                 s_axi_wvalid,
+    output logic                 s_axi_wready,
+    output logic [IW-1:0]        s_axi_bid,
+    output logic [1:0]           s_axi_bresp,
+    output logic [UW-1:0]        s_axi_buser,
+    output logic                 s_axi_bvalid,
+    input  logic                 s_axi_bready,
+
+    // read table
+    output logic                 en_o,
+    output logic [NB-1:0]        busy_o,
+    input  logic [NR-1:0]        elig_i,
+    input  logic [AW-1:0]        e_addr_i   [NR],
+    input  logic [7:0]           e_len_i    [NR],
+    input  logic [2:0]           e_size_i   [NR],
+    input  logic [1:0]           e_burst_i  [NR],
+    input  logic [3:0]           e_cache_i  [NR],
+    input  logic [2:0]           e_prot_i   [NR],
+    input  logic [3:0]           e_qos_i    [NR],
+    input  logic [3:0]           e_region_i [NR],
+    input  logic [UW-1:0]        e_user_i   [NR],
+    input  basalt_cls_t          e_cls_i    [NR],
+    input  logic [LINE_W-1:0]    e_lo_i     [NR],
+    input  logic [LINE_W-1:0]    e_hi_i     [NR],
+    output logic                 vd_valid,
+    output logic [EW-1:0]        vd_entry,
+    output basalt_rv_t           vd_kind,
+    output logic [NB-1:0]        vd_wv,
+    output logic [SET_W-1:0]     vd_set,
+    output logic [WAY_W-1:0]     vd_way,
+    input  logic [NR-1:0]        hq_i,
+    input  logic [SET_W-1:0]     hset_i [NR],
+    input  logic [WAY_W-1:0]     hway_i [NR],
+    output logic                 mw_valid,
+    output logic [EW-1:0]        mw_entry,
+    output logic [DW-1:0]        mw_data,
+    output logic [1:0]           mw_resp,
+    input  logic [NR-1:0]        pass_space_i,
+
+    // tag array
+    output logic [SET_W-1:0]     tg_rd_set,
+    input  logic [WAYS-1:0]      tg_rd_valid,
+    input  logic [WAYS-1:0]      tg_rd_dirty,
+    input  logic [TAG_W-1:0]     tg_rd_tag [WAYS],
+    output logic [WAYS-1:0]      tg_wr_mask,
+    output logic [SET_W-1:0]     tg_wr_set,
+    output logic                 tg_wr_valid,
+    output logic                 tg_wr_dirty,
+    output logic [TAG_W-1:0]     tg_wr_tag,
+
+    // replacement (l1_repl)
+    output logic                 repl_req,
+    output logic [SET_W-1:0]     repl_set,
+    input  logic [WAY_W-1:0]     repl_victim_way,
+    output logic                 repl_hit,
+    output logic                 repl_update,
+    output logic [WAY_W-1:0]     repl_hit_way,
+
+    // data array write port
+    output logic                 da_wr_en,
+    output logic [WAYS-1:0]      da_wr_way_onehot,
+    output logic [SET_W+BW-1:0]  da_wr_addr,
+    output logic [DW-1:0]        da_wr_wdata,
+    output logic [SW-1:0]        da_wr_be,
+
+    // victim buffer
+    output logic                 rsv_valid,
+    output logic [VW-1:0]        rsv_idx,
+    output logic [LINE_W-1:0]    rsv_line,
+    output logic [SET_W-1:0]     rsv_set,
+    output logic [WAY_W-1:0]     rsv_way,
+    input  logic [V-1:0]         vic_busy_i,
+    input  logic [V-1:0]         vic_copied_i,
+    input  logic [LINE_W-1:0]    vic_line_i [V],
+    input  logic [SET_W-1:0]     vic_set_i  [V],
+    input  logic [WAY_W-1:0]     vic_way_i  [V],
+    output logic                 pw_valid,
+    output logic [AW-1:0]        pw_addr,
+    output logic [7:0]           pw_len,
+    output logic [2:0]           pw_size,
+    output logic [1:0]           pw_burst,
+    output logic [3:0]           pw_cache,
+    output logic [2:0]           pw_prot,
+    output logic [3:0]           pw_qos,
+    output logic [3:0]           pw_region,
+    output logic [UW-1:0]        pw_user,
+    input  logic                 pw_take,
+    output logic                 pw_wvalid,
+    output logic [DW-1:0]        pw_wdata,
+    output logic [SW-1:0]        pw_wstrb,
+    output logic                 pw_wlast,
+    input  logic                 pw_wready,
+    input  logic                 pw_bvalid,
+    input  logic [1:0]           pw_bresp,
+
+    // master read side (axi4_master_rd's fub port)
+    output logic [IW-1:0]        m_arid,
+    output logic [AW-1:0]        m_araddr,
+    output logic [7:0]           m_arlen,
+    output logic [2:0]           m_arsize,
+    output logic [1:0]           m_arburst,
+    output logic                 m_arlock,
+    output logic [3:0]           m_arcache,
+    output logic [2:0]           m_arprot,
+    output logic [3:0]           m_arqos,
+    output logic [3:0]           m_arregion,
+    output logic [UW-1:0]        m_aruser,
+    output logic                 m_arvalid,
+    input  logic                 m_arready,
+    input  logic [IW-1:0]        m_rid,
+    input  logic [DW-1:0]        m_rdata,
+    input  logic [1:0]           m_rresp,
+    input  logic                 m_rlast,
+    input  logic                 m_rvalid,
+    output logic                 m_rready,
+
+    // events (basalt_counters)
+    output logic                 ev_rd_hit_o,
+    output logic                 ev_rd_miss_o,
+    output logic                 ev_wr_alloc_o,
+    output logic                 ev_wr_hit_o,
+    output logic                 ev_wr_merge_o,
+    output logic                 ev_pass_rd_o,
+    output logic                 ev_pass_wr_o,
+    output logic                 ev_evict_o,
+    output logic                 ev_mshr_full_o,
+    output logic                 ev_vict_full_o,
+    output logic                 ev_fallback_o,
+    output logic                 ev_mem_rd_o,
+    output logic [M-1:0]         mshr_busy_o
+);
+
+    localparam int B_WS = M + V;
+    localparam int B_RS = M + V + 1;
+    localparam int OVTW = $clog2(SLOT_PICK_T + 1);
+
+    initial begin
+        if (AW != BASALT_AW)
+            $error("basalt_ctrl: ADDR_WIDTH is 32 (HAS Table 5.1)");
+        if ((SETS & (SETS - 1)) != 0 || SETS < 2)
+            $error("basalt_ctrl: SETS must be a power of two >= 2");
+        if (DW != 64)
+            $error("basalt_ctrl: the bus is the family's 64 bits");
+        if ((1 << IW) < M + 1 || (1 << IW) < V + 1)
+            $error("basalt_ctrl: AXI_ID_WIDTH must hold MSHR_COUNT + 1 and VICTIM_DEPTH + 1 IDs");
+        if (SLOT_PICK_T < 1)
+            $error("basalt_ctrl: SLOT_PICK_T must be >= 1");
+    end
+
+    function automatic logic f_overlap(input logic [LINE_W-1:0] alo, input logic [LINE_W-1:0] ahi,
+                                       input logic [LINE_W-1:0] blo, input logic [LINE_W-1:0] bhi);
+        return !((ahi < blo) || (bhi < alo));
+    endfunction
+
+    // ==================================================================
+    // Reset sweep: valid = 0 into every set, one per cycle
+    // ==================================================================
+    logic             r_init_done;
+    logic [SET_W-1:0] r_init_set;
+    assign en_o = r_init_done;
+
+    // ==================================================================
+    // State declarations
+    // ==================================================================
+    // MSHRs
+    logic [M-1:0]      r_m_busy, r_m_vh, r_m_vd, r_m_ar, r_m_err, r_m_inv;
+    logic [LINE_W-1:0] r_m_line [M];
+    logic [SET_W-1:0]  r_m_set  [M];
+    logic [WAY_W-1:0]  r_m_way  [M];
+    logic [EW-1:0]     r_m_ent  [M];
+    logic [VW-1:0]     r_m_vi   [M];
+    logic [BW-1:0]     r_m_beat [M];
+
+    // write slot
+    typedef enum logic [2:0] {
+        W_IDLE = 3'd0, W_LOOK = 3'd1, W_WALK = 3'd2, W_ARR = 3'd3,
+        W_ISSUE = 3'd4, W_MEMB = 3'd5, W_B = 3'd6
+    } ws_t;
+    ws_t               r_ws_st;
+    logic [IW-1:0]     r_ws_id;
+    logic [AW-1:0]     r_ws_addr;
+    logic [7:0]        r_ws_len;
+    logic [2:0]        r_ws_size;
+    logic [1:0]        r_ws_burst;
+    logic [3:0]        r_ws_cache, r_ws_qos, r_ws_region;
+    logic [2:0]        r_ws_prot;
+    logic [UW-1:0]     r_ws_user;
+    logic              r_ws_ep, r_ws_whole;
+    logic [LINE_W-1:0] r_ws_lo, r_ws_hi, r_ws_cur;
+    logic              r_ws_wt;
+    logic [NB-1:0]     r_ws_wv;
+    logic [SET_W-1:0]  r_ws_set;
+    logic [WAY_W-1:0]  r_ws_way;
+    logic              r_ws_vh, r_ws_go;
+    logic [VW-1:0]     r_ws_vi;
+    logic [BW-1:0]     r_ws_k;
+    logic [1:0]        r_ws_resp;
+    logic              r_w_lastin, r_w_allstrb;
+
+    // read slot
+    typedef enum logic [1:0] {R_IDLE = 2'd0, R_WALK = 2'd1, R_ISSUE = 2'd2, R_DATA = 2'd3} rs_t;
+    rs_t               r_rs_st;
+    logic [EW-1:0]     r_rs_ent;
+    logic [LINE_W-1:0] r_rs_lo, r_rs_hi, r_rs_cur;
+    logic              r_rs_wt;
+    logic [NB-1:0]     r_rs_wv;
+
+    // busy vector
+    wire w_ws_own = (r_ws_st == W_WALK) || (r_ws_st == W_ARR)
+                 || (r_ws_st == W_ISSUE) || (r_ws_st == W_MEMB);
+    wire w_rs_own = (r_rs_st != R_IDLE);
+    logic [NB-1:0] w_busy;
+    assign w_busy = {w_rs_own, w_ws_own, vic_busy_i, r_m_busy};
+    assign busy_o = w_busy;
+    assign mshr_busy_o = r_m_busy;
+
+    // ==================================================================
+    // The fence: a hit job on {set, way} that has not finished reading
+    // ==================================================================
+    function automatic logic f_fence(input logic [SET_W-1:0] s, input logic [WAY_W-1:0] w);
+        logic f;
+        f = 1'b0;
+        for (int e = 0; e < NR; e++)
+            if (hq_i[e] && (hset_i[e] == s) && (hway_i[e] == w))
+                f = 1'b1;
+        return f;
+    endfunction
+
+    // ==================================================================
+    // W line buffer (one upstream write at a time)
+    // ==================================================================
+    logic          w_wf_wready, w_wf_vld, w_wf_pop;
+    logic [DW-1:0] w_wf_data;
+    logic [SW-1:0] w_wf_strb;
+    logic          w_wf_last;
+    wire w_ws_takes_w = (r_ws_st != W_IDLE) && (r_ws_st != W_B) && !r_w_lastin;
+    assign s_axi_wready = w_wf_wready && w_ws_takes_w;
+    wire   w_w_hs       = s_axi_wvalid && s_axi_wready;
+
+    gaxi_fifo_sync #(.DATA_WIDTH(DW + SW + 1), .DEPTH(8)) u_wbuf (
+        .axi_aclk   (clk),
+        .axi_aresetn(rst_n),
+        .wr_valid   (s_axi_wvalid && w_ws_takes_w),
+        .wr_ready   (w_wf_wready),
+        .wr_data    ({s_axi_wdata, s_axi_wstrb, s_axi_wlast}),
+        .rd_ready   (w_wf_pop),
+        .count      (),
+        .rd_valid   (w_wf_vld),
+        .rd_data    ({w_wf_data, w_wf_strb, w_wf_last})
+    );
+
+    assign s_axi_awready = (r_ws_st == W_IDLE) && r_init_done;
+    wire   w_aw_hs       = s_axi_awvalid && s_axi_awready;
+
+    // the write's final class, once its beats are in
+    basalt_cls_t w_ws_cls;
+    always_comb begin
+        if (r_ws_ep)
+            w_ws_cls = BASALT_CL_EP;
+        else if (r_ws_whole && f_wb_alloc(r_ws_cache) && r_w_allstrb)
+            w_ws_cls = BASALT_CL_LINE;
+        else
+            w_ws_cls = BASALT_CL_PART;
+    end
+
+    // ==================================================================
+    // The pick
+    // ==================================================================
+    // read table: onyx's hybrid slot pick (lowest ready, or the
+    // turn-holder once SLOT_PICK_T others went ahead of it)
+    logic [EW-1:0]   r_rt_ptr;
+    logic [OVTW-1:0] r_rt_ovt;
+    logic            w_rt_vld, w_rt_th;
+    logic [EW-1:0]   w_rt_e;
+    always_comb begin
+        logic          lo_v, hi_v;
+        logic [EW-1:0] lo_i, hi_i, rr_i;
+        lo_v = 1'b0; hi_v = 1'b0; lo_i = '0; hi_i = '0;
+        for (int e = NR - 1; e >= 0; e--) begin
+            if (elig_i[e]) begin
+                lo_v = 1'b1; lo_i = EW'(e);
+                if (EW'(e) >= r_rt_ptr) begin
+                    hi_v = 1'b1; hi_i = EW'(e);
+                end
+            end
+        end
+        rr_i     = hi_v ? hi_i : lo_i;
+        w_rt_vld = lo_v;
+        w_rt_th  = (r_rt_ovt == OVTW'(SLOT_PICK_T)) || (lo_i == rr_i);
+        w_rt_e   = (r_rt_ovt == OVTW'(SLOT_PICK_T)) ? rr_i : lo_i;
+    end
+
+    wire w_ws_cand = (((r_ws_st == W_LOOK) && (r_ws_ep || r_w_lastin)) || (r_ws_st == W_WALK))
+                  && (!r_ws_wt || |(r_ws_wv & ~w_busy));
+    wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || |(r_rs_wv & ~w_busy));
+
+    // an errored fill's invalidation
+    logic          w_inv_vld;
+    logic [MW-1:0] w_inv_m;
+    always_comb begin
+        w_inv_vld = 1'b0;
+        w_inv_m   = '0;
+        for (int m = M - 1; m >= 0; m--)
+            if (r_m_inv[m]) begin
+                w_inv_vld = 1'b1;
+                w_inv_m   = MW'(m);
+            end
+    end
+
+    typedef enum logic [1:0] {K_RT = 2'd0, K_WS = 2'd1, K_RS = 2'd2} lk_t;
+    logic          r_lk_b;           // the lookup's second cycle
+    lk_t           r_lk_kind;
+    logic [EW-1:0] r_lk_e;
+    logic [LINE_W-1:0] r_lk_line;
+    logic [1:0]    r_lk_turn;
+
+    wire w_pick_slot = r_init_done && !r_lk_b;
+    wire w_do_inv    = w_pick_slot && w_inv_vld;
+    logic   w_pick;
+    lk_t    w_pick_kind;
+    always_comb begin
+        logic [2:0] c;
+        c = {w_rs_cand, w_ws_cand, w_rt_vld};
+        w_pick      = w_pick_slot && !w_inv_vld && (|c);
+        w_pick_kind = K_RT;
+        // round robin from r_lk_turn
+        for (int i = 2; i >= 0; i--) begin
+            int k;
+            k = (int'(r_lk_turn) + i) % 3;
+            if (c[k]) w_pick_kind = lk_t'(k);
+        end
+    end
+    logic [LINE_W-1:0] w_pick_line;
+    always_comb begin
+        case (w_pick_kind)
+            K_RT:    w_pick_line = e_lo_i[w_rt_e];
+            K_WS:    w_pick_line = (r_ws_st == W_WALK) ? r_ws_cur : r_ws_lo;
+            default: w_pick_line = r_rs_cur;
+        endcase
+    end
+    assign tg_rd_set = w_pick_line[SET_W-1:0];
+
+    // ==================================================================
+    // The lookup's second cycle: compares and the verdict
+    // ==================================================================
+    wire [SET_W-1:0] S = r_lk_line[SET_W-1:0];
+    wire [TAG_W-1:0] T = r_lk_line[LINE_W-1:SET_W];
+    assign repl_set = S;
+
+    logic [WAYS-1:0]  w_hv, w_res;
+    logic             w_hit;
+    logic [WAY_W-1:0] w_hway;
+    logic [NB-1:0]    w_own, w_resown;
+    logic             w_m_free, w_v_free;
+    logic [MW-1:0]    w_m_idx;
+    logic [VW-1:0]    w_v_idx;
+    logic             w_noway, w_fb;
+    logic [WAY_W-1:0] w_vw;
+    always_comb begin
+        w_hv = '0; w_hit = 1'b0; w_hway = '0;
+        for (int w = WAYS - 1; w >= 0; w--)
+            if (tg_rd_valid[w] && (tg_rd_tag[w] == T)) begin
+                w_hv[w] = 1'b1; w_hit = 1'b1; w_hway = WAY_W'(w);
+            end
+
+        w_own = '0; w_resown = '0; w_res = '0;
+        for (int m = 0; m < M; m++) begin
+            w_own[m] = r_m_busy[m] && (r_m_line[m] == r_lk_line);
+            if (r_m_busy[m] && (r_m_set[m] == S)) begin
+                w_resown[m]      = 1'b1;
+                w_res[r_m_way[m]] = 1'b1;
+            end
+        end
+        for (int v = 0; v < V; v++) begin
+            w_own[M + v] = vic_busy_i[v] && (vic_line_i[v] == r_lk_line);
+            // a way whose evicted line is not yet copied out stays reserved:
+            // an end-point walk's eviction leaves the way invalid and owned
+            // by no MSHR, and a fill into it must not overtake the copy
+            if (vic_busy_i[v] && !vic_copied_i[v] && (vic_set_i[v] == S)) begin
+                w_resown[M + v]     = 1'b1;
+                w_res[vic_way_i[v]] = 1'b1;
+            end
+        end
+        w_own[B_WS] = w_ws_own && (r_lk_line >= r_ws_lo) && (r_lk_line <= r_ws_hi);
+        w_own[B_RS] = w_rs_own && (r_lk_line >= r_rs_lo) && (r_lk_line <= r_rs_hi);
+        if (r_lk_kind == K_WS) w_own[B_WS] = 1'b0;
+        if (r_lk_kind == K_RS) w_own[B_RS] = 1'b0;
+        if ((r_ws_st == W_ARR) && (r_ws_set == S)) begin
+            w_resown[B_WS]   = 1'b1;
+            w_res[r_ws_way]  = 1'b1;
+        end
+
+        w_m_free = 1'b0; w_m_idx = '0;
+        for (int m = M - 1; m >= 0; m--)
+            if (!r_m_busy[m]) begin w_m_free = 1'b1; w_m_idx = MW'(m); end
+        w_v_free = 1'b0; w_v_idx = '0;
+        for (int v = V - 1; v >= 0; v--)
+            if (!vic_busy_i[v]) begin w_v_free = 1'b1; w_v_idx = VW'(v); end
+
+        w_noway = 1'b0; w_fb = 1'b0; w_vw = repl_victim_way;
+        if (w_res[repl_victim_way]) begin
+            w_noway = 1'b1;
+            for (int w = WAYS - 1; w >= 0; w--)
+                if (!w_res[w]) begin w_noway = 1'b0; w_fb = 1'b1; w_vw = WAY_W'(w); end
+        end
+    end
+    wire w_vdirty = tg_rd_valid[w_vw] && tg_rd_dirty[w_vw];
+    wire w_hdirty = tg_rd_dirty[w_hway];
+    wire [NB-1:0] W_MSHRS = NB'({M{1'b1}});
+    wire [NB-1:0] W_VICS  = NB'({V{1'b1}}) << M;
+    wire [NB-1:0] W_RSB   = NB'(1) << B_RS;
+    wire [NB-1:0] W_WSB   = NB'(1) << B_WS;
+
+    // the verdict's actions
+    typedef enum logic [3:0] {
+        A_NONE, A_WAIT, A_HIT, A_ALLOC, A_PASS, A_TAKE_EP,
+        A_WALK_CLEAN, A_WALK_DIRTY, A_WALK_NEXT
+    } act_t;
+    act_t          w_act;
+    logic [NB-1:0] w_wv;
+    basalt_cls_t   w_cls;
+    logic          w_why_mshr, w_why_vic;   // the wait is for a resource
+    always_comb begin
+        w_act = A_NONE;
+        w_wv  = '0;
+        w_why_mshr = 1'b0;
+        w_why_vic  = 1'b0;
+        w_cls = (r_lk_kind == K_RT) ? e_cls_i[r_lk_e] : w_ws_cls;
+        if (r_lk_b) begin
+            if (((r_lk_kind == K_WS) && (r_ws_st == W_WALK)) || (r_lk_kind == K_RS)) begin
+                // a walk step
+                if (|w_own) begin
+                    w_act = A_WAIT; w_wv = w_own;
+                end else if (w_hit && w_hdirty) begin
+                    if (w_v_free) begin
+                        w_act = A_WALK_DIRTY; w_wv = NB'(1) << (M + int'(w_v_idx));
+                    end else begin
+                        w_act = A_WAIT; w_wv = W_VICS; w_why_vic = 1'b1;
+                    end
+                end else if (w_hit) begin
+                    w_act = A_WALK_CLEAN;
+                end else begin
+                    w_act = A_WALK_NEXT;
+                end
+            end else if (w_cls == BASALT_CL_EP) begin
+                // take the slot for the end-point walk
+                if (r_lk_kind == K_RT) begin
+                    if (w_rs_own) begin
+                        w_act = A_WAIT; w_wv = W_RSB;
+                    end else if (w_ws_own && f_overlap(e_lo_i[r_lk_e], e_hi_i[r_lk_e], r_ws_lo, r_ws_hi)) begin
+                        w_act = A_WAIT; w_wv = W_WSB;
+                    end else begin
+                        w_act = A_TAKE_EP;
+                    end
+                end else begin
+                    if (w_rs_own && f_overlap(r_ws_lo, r_ws_hi, r_rs_lo, r_rs_hi)) begin
+                        w_act = A_WAIT; w_wv = W_RSB;
+                    end else begin
+                        w_act = A_TAKE_EP;
+                    end
+                end
+            end else if (|w_own) begin
+                w_act = A_WAIT; w_wv = w_own;
+            end else if (w_hit) begin
+                w_act = A_HIT;
+            end else if (w_cls == BASALT_CL_LINE) begin
+                if ((r_lk_kind == K_RT) && !w_m_free) begin
+                    w_act = A_WAIT; w_wv = W_MSHRS; w_why_mshr = 1'b1;
+                end else if (w_noway) begin
+                    w_act = A_WAIT; w_wv = w_resown;
+                end else if (w_vdirty && !w_v_free) begin
+                    w_act = A_WAIT; w_wv = W_VICS; w_why_vic = 1'b1;
+                end else begin
+                    w_act = A_ALLOC;
+                end
+            end else begin
+                if ((r_lk_kind == K_RT) && w_rs_own) begin
+                    w_act = A_WAIT; w_wv = W_RSB;
+                end else begin
+                    w_act = A_PASS;
+                end
+            end
+        end
+    end
+
+    wire w_rt_b = r_lk_b && (r_lk_kind == K_RT);
+    wire w_ws_b = r_lk_b && (r_lk_kind == K_WS);
+    wire w_rs_b = r_lk_b && (r_lk_kind == K_RS);
+    wire w_walk_adv = (w_act == A_WALK_CLEAN) || (w_act == A_WALK_NEXT);
+    wire w_rt_alloc = w_rt_b && (w_act == A_ALLOC);
+    wire w_ws_alloc = w_ws_b && (w_act == A_ALLOC);
+    wire w_rsv      = ((w_act == A_ALLOC) && w_vdirty) || (w_act == A_WALK_DIRTY);
+
+    // read-table verdict
+    assign vd_valid = w_rt_b && (w_act != A_NONE);
+    assign vd_entry = r_lk_e;
+    assign vd_wv    = w_wv;
+    assign vd_set   = S;
+    assign vd_way   = w_hway;
+    always_comb begin
+        case (w_act)
+            A_HIT:              vd_kind = BASALT_RV_HIT;
+            A_ALLOC:            vd_kind = BASALT_RV_FILL;
+            A_PASS, A_TAKE_EP:  vd_kind = BASALT_RV_PASS;
+            default:            vd_kind = BASALT_RV_WAIT;
+        endcase
+    end
+
+    // victim reservation
+    assign rsv_valid = w_rsv;
+    assign rsv_idx   = w_v_idx;
+    assign rsv_line  = (w_act == A_WALK_DIRTY) ? r_lk_line : {tg_rd_tag[w_vw], S};
+    assign rsv_set   = S;
+    assign rsv_way   = (w_act == A_WALK_DIRTY) ? w_hway : w_vw;
+
+    // tag write: the reset sweep, an errored fill's invalidation, a verdict
+    always_comb begin
+        tg_wr_mask  = '0;
+        tg_wr_set   = S;
+        tg_wr_valid = 1'b0;
+        tg_wr_dirty = 1'b0;
+        tg_wr_tag   = T;
+        if (!r_init_done) begin
+            tg_wr_mask = '1;
+            tg_wr_set  = r_init_set;
+        end else if (w_do_inv) begin
+            tg_wr_mask = WAYS'(1) << r_m_way[w_inv_m];
+            tg_wr_set  = r_m_set[w_inv_m];
+        end else begin
+            case (w_act)
+                A_HIT: if (w_ws_b) begin               // a write hit: Dirty
+                    tg_wr_mask  = WAYS'(1) << w_hway;
+                    tg_wr_valid = 1'b1;
+                    tg_wr_dirty = 1'b1;
+                end
+                A_ALLOC: begin                           // the new line, owned
+                    tg_wr_mask  = WAYS'(1) << w_vw;
+                    tg_wr_valid = 1'b1;
+                    tg_wr_dirty = w_ws_b;
+                end
+                A_WALK_CLEAN, A_WALK_DIRTY:              // evicted
+                    tg_wr_mask  = WAYS'(1) << w_hway;
+                default: ;
+            endcase
+        end
+    end
+
+    assign repl_req     = (w_act == A_ALLOC);
+    assign repl_update  = (w_act == A_ALLOC);
+    assign repl_hit     = (w_act == A_HIT);
+    assign repl_hit_way = (w_act == A_ALLOC) ? w_vw : w_hway;
+
+    // ==================================================================
+    // Memory AR: the fills whose victim job is done, and the read slot
+    // ==================================================================
+    logic          r_ar_vld, r_ar_pass;
+    logic [MW-1:0] r_ar_m;
+    logic [MW:0]   r_ar_ptr;           // round robin over M fills + the slot
+    logic          w_arc_vld, w_arc_pass;
+    logic [MW-1:0] w_arc_m;
+    always_comb begin
+        logic          lo_v, hi_v;
+        logic [MW:0]   lo_i, hi_i, sel;
+        lo_v = 1'b0; hi_v = 1'b0; lo_i = '0; hi_i = '0;
+        for (int c = M; c >= 0; c--) begin
+            logic el;
+            el = (c == M) ? (r_rs_st == R_ISSUE)
+                          : (r_m_busy[c] && r_m_vd[c] && !r_m_ar[c] && !r_m_inv[c]);
+            if (el) begin
+                lo_v = 1'b1; lo_i = (MW+1)'(c);
+                if ((MW+1)'(c) >= r_ar_ptr) begin
+                    hi_v = 1'b1; hi_i = (MW+1)'(c);
+                end
+            end
+        end
+        sel        = hi_v ? hi_i : lo_i;
+        w_arc_vld  = lo_v && !r_ar_vld;
+        w_arc_pass = (32'(sel) == M);
+        w_arc_m    = sel[MW-1:0];
+    end
+
+    // the pass-through read's fields come from its read-table entry
+    assign m_arvalid  = r_ar_vld;
+    assign m_arid     = r_ar_pass ? IW'(M) : IW'(r_ar_m);
+    assign m_araddr   = r_ar_pass ? e_addr_i[r_rs_ent] : {r_m_line[r_ar_m], BASALT_OFF_W'(0)};
+    assign m_arlen    = r_ar_pass ? e_len_i[r_rs_ent]   : 8'd7;
+    assign m_arsize   = r_ar_pass ? e_size_i[r_rs_ent]  : 3'd3;
+    assign m_arburst  = r_ar_pass ? e_burst_i[r_rs_ent] : BASALT_BURST_INCR;
+    assign m_arlock   = 1'b0;
+    assign m_arcache  = r_ar_pass ? e_cache_i[r_rs_ent] : 4'b1111;
+    assign m_arprot   = r_ar_pass ? e_prot_i[r_rs_ent]  : 3'b000;
+    assign m_arqos    = r_ar_pass ? e_qos_i[r_rs_ent]   : 4'b0000;
+    assign m_arregion = r_ar_pass ? e_region_i[r_rs_ent] : 4'b0000;
+    assign m_aruser   = r_ar_pass ? e_user_i[r_rs_ent]  : '0;
+    assign ev_mem_rd_o = m_arvalid && m_arready;
+
+    // ==================================================================
+    // Memory R and the data array's write port
+    // ==================================================================
+    wire           w_r_fill = m_rvalid && (32'(m_rid) < M);
+    wire           w_r_pass = m_rvalid && (32'(m_rid) == M);
+    wire [MW-1:0]  w_r_m    = m_rid[MW-1:0];
+    wire [1:0]     w_r_resp = (m_rresp == BASALT_RESP_EXOKAY) ? BASALT_RESP_OKAY : m_rresp;
+
+    logic          r_wp_prio;
+    logic [3:0]    r_wp_cnt;
+    wire           w_ws_wreq = (r_ws_st == W_ARR) && r_ws_go && w_wf_vld;
+    wire           w_gnt_ws  = w_ws_wreq && (r_wp_prio || !w_r_fill);
+    wire           w_gnt_fill = w_r_fill && !w_gnt_ws;
+    wire           w_ws_wlast = w_gnt_ws && (8'(r_ws_k) == r_ws_len);
+
+    assign m_rready = w_r_fill ? w_gnt_fill
+                    : w_r_pass ? pass_space_i[r_rs_ent]
+                    : 1'b1;
+    wire w_fill_hs = w_r_fill && w_gnt_fill;
+    wire w_pass_hs = w_r_pass && pass_space_i[r_rs_ent];
+
+    assign mw_valid = w_fill_hs || w_pass_hs;
+    assign mw_entry = w_fill_hs ? r_m_ent[w_r_m] : r_rs_ent;
+    assign mw_data  = m_rdata;
+    assign mw_resp  = w_r_resp;
+
+    assign da_wr_en         = w_gnt_ws || w_fill_hs;
+    assign da_wr_way_onehot = WAYS'(1) << (w_gnt_ws ? r_ws_way : r_m_way[w_r_m]);
+    assign da_wr_addr       = w_gnt_ws
+                            ? {r_ws_set, f_word(r_ws_addr[BASALT_OFF_W-1 -: BW],
+                                                f_mask(r_ws_len, r_ws_burst), r_ws_k)}
+                            : {r_m_set[w_r_m], r_m_beat[w_r_m]};
+    assign da_wr_wdata      = w_gnt_ws ? w_wf_data : m_rdata;
+    assign da_wr_be         = w_gnt_ws ? w_wf_strb : '1;
+
+    // ==================================================================
+    // The write slot's memory side and its BRESP
+    // ==================================================================
+    assign pw_valid  = (r_ws_st == W_ISSUE);
+    assign pw_addr   = r_ws_addr;
+    assign pw_len    = r_ws_len;
+    assign pw_size   = r_ws_size;
+    assign pw_burst  = r_ws_burst;
+    assign pw_cache  = r_ws_cache;
+    assign pw_prot   = r_ws_prot;
+    assign pw_qos    = r_ws_qos;
+    assign pw_region = r_ws_region;
+    assign pw_user   = r_ws_user;
+    assign pw_wvalid = (r_ws_st == W_MEMB) && w_wf_vld;
+    assign pw_wdata  = w_wf_data;
+    assign pw_wstrb  = w_wf_strb;
+    assign pw_wlast  = w_wf_last;
+    assign w_wf_pop  = w_gnt_ws || (pw_wvalid && pw_wready);
+
+    assign s_axi_bvalid = (r_ws_st == W_B);
+    assign s_axi_bid    = r_ws_id;
+    assign s_axi_bresp  = r_ws_resp;
+    assign s_axi_buser  = '0;
+
+    // events
+    assign ev_rd_hit_o    = w_rt_b && (w_act == A_HIT);
+    assign ev_rd_miss_o   = w_rt_alloc;
+    assign ev_wr_alloc_o  = w_ws_alloc;
+    assign ev_wr_hit_o    = w_ws_b && (w_act == A_HIT) && (w_cls == BASALT_CL_LINE);
+    assign ev_wr_merge_o  = w_ws_b && (w_act == A_HIT) && (w_cls != BASALT_CL_LINE);
+    assign ev_pass_rd_o   = w_rt_b && ((w_act == A_PASS) || (w_act == A_TAKE_EP));
+    assign ev_pass_wr_o   = w_ws_b && ((w_act == A_PASS) || (w_act == A_TAKE_EP));
+    assign ev_evict_o     = (w_act == A_WALK_CLEAN) || (w_act == A_WALK_DIRTY);
+    assign ev_mshr_full_o = w_why_mshr;
+    assign ev_vict_full_o = w_why_vic;
+    assign ev_fallback_o  = (w_act == A_ALLOC) && w_fb;
+
+    // the write slot's verdict (called inside the state block)
+    task automatic ws_verdict();
+        case (w_act)
+            A_WAIT, A_WALK_DIRTY: begin
+                r_ws_wt <= 1'b1;
+                r_ws_wv <= w_wv;
+            end
+            A_HIT, A_ALLOC: begin
+                r_ws_st  <= W_ARR;
+                r_ws_set <= S;
+                r_ws_way <= (w_act == A_HIT) ? w_hway : w_vw;
+                r_ws_vh  <= (w_act == A_ALLOC) && w_vdirty;
+                r_ws_vi  <= w_v_idx;
+                r_ws_go  <= 1'b0;
+                r_ws_k   <= '0;
+            end
+            A_PASS: r_ws_st <= W_ISSUE;
+            A_TAKE_EP: begin
+                r_ws_st  <= W_WALK;
+                r_ws_cur <= r_ws_lo;
+                r_ws_wt  <= 1'b0;
+            end
+            A_WALK_CLEAN, A_WALK_NEXT: begin
+                r_ws_wt <= 1'b0;
+                if (r_ws_cur == r_ws_hi) r_ws_st  <= W_ISSUE;
+                else                     r_ws_cur <= r_ws_cur + LINE_W'(1);
+            end
+            default: ;
+        endcase
+    endtask
+
+    // ==================================================================
+    // State
+    // ==================================================================
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
+            r_init_done <= 1'b0;
+            r_init_set  <= '0;
+            r_m_busy    <= '0;
+            r_m_vh      <= '0;
+            r_m_vd      <= '0;
+            r_m_ar      <= '0;
+            r_m_err     <= '0;
+            r_m_inv     <= '0;
+            for (int m = 0; m < M; m++) r_m_beat[m] <= '0;
+            r_ws_st     <= W_IDLE;
+            r_ws_wt     <= 1'b0;
+            r_ws_wv     <= '0;
+            r_ws_go     <= 1'b0;
+            r_ws_k      <= '0;
+            r_ws_resp   <= '0;
+            r_w_lastin  <= 1'b0;
+            r_w_allstrb <= 1'b1;
+            r_rs_st     <= R_IDLE;
+            r_rs_wt     <= 1'b0;
+            r_rs_wv     <= '0;
+            r_rt_ptr    <= '0;
+            r_rt_ovt    <= '0;
+            r_lk_b      <= 1'b0;
+            r_lk_kind   <= K_RT;
+            r_lk_e      <= '0;
+            r_lk_turn   <= '0;
+            r_ar_vld    <= 1'b0;
+            r_ar_pass   <= 1'b0;
+            r_ar_m      <= '0;
+            r_ar_ptr    <= '0;
+            r_wp_prio   <= 1'b0;
+            r_wp_cnt    <= '0;
+        end else begin
+            // reset sweep
+            if (!r_init_done) begin
+                r_init_set <= r_init_set + SET_W'(1);
+                if (r_init_set == SET_W'(SETS - 1)) r_init_done <= 1'b1;
+            end
+
+            // ----- the pick -----
+            r_lk_b <= w_pick;
+            if (w_pick) begin
+                r_lk_kind <= w_pick_kind;
+                r_lk_e    <= w_rt_e;
+                r_lk_turn <= (w_pick_kind == K_RS) ? 2'd0 : 2'(w_pick_kind) + 2'd1;
+                if (w_pick_kind == K_RT) begin
+                    if (w_rt_th) begin
+                        r_rt_ptr <= (32'(w_rt_e) == NR - 1) ? '0 : w_rt_e + EW'(1);
+                        r_rt_ovt <= '0;
+                    end else if (r_rt_ovt != OVTW'(SLOT_PICK_T)) begin
+                        r_rt_ovt <= r_rt_ovt + OVTW'(1);
+                    end
+                end
+            end
+            if (w_do_inv) begin
+                r_m_inv[w_inv_m]  <= 1'b0;
+                r_m_busy[w_inv_m] <= 1'b0;
+            end
+
+            // ----- MSHR allocation and vic_done -----
+            for (int m = 0; m < M; m++)
+                if (r_m_busy[m] && !r_m_vd[m]
+                        && (!r_m_vh[m] || vic_copied_i[r_m_vi[m]])
+                        && !f_fence(r_m_set[m], r_m_way[m]))
+                    r_m_vd[m] <= 1'b1;
+            if (w_rt_alloc) begin
+                r_m_busy[w_m_idx] <= 1'b1;
+                r_m_vh[w_m_idx]   <= w_vdirty;
+                r_m_vd[w_m_idx]   <= 1'b0;
+                r_m_ar[w_m_idx]   <= 1'b0;
+                r_m_err[w_m_idx]  <= 1'b0;
+                r_m_inv[w_m_idx]  <= 1'b0;
+                r_m_beat[w_m_idx] <= '0;
+            end
+
+            // ----- memory AR -----
+            if (r_ar_vld && m_arready)
+                r_ar_vld <= 1'b0;
+            if (w_arc_vld) begin
+                r_ar_vld  <= 1'b1;
+                r_ar_pass <= w_arc_pass;
+                r_ar_m    <= w_arc_m;
+                r_ar_ptr  <= w_arc_pass ? '0 : (MW+1)'(w_arc_m) + (MW+1)'(1);
+                if (w_arc_pass) r_rs_st <= R_DATA;
+                else            r_m_ar[w_arc_m] <= 1'b1;
+            end
+
+            // ----- fill beats -----
+            if (w_fill_hs) begin
+                r_m_beat[w_r_m] <= r_m_beat[w_r_m] + BW'(1);
+                if (m_rlast) begin
+                    if (r_m_err[w_r_m] || w_r_resp[1]) r_m_inv[w_r_m]  <= 1'b1;
+                    else                                r_m_busy[w_r_m] <= 1'b0;
+                end else if (w_r_resp[1]) begin
+                    r_m_err[w_r_m] <= 1'b1;
+                end
+            end
+
+            // ----- the write port's bound -----
+            if (w_ws_wlast) begin
+                r_wp_prio <= 1'b0;
+                r_wp_cnt  <= '0;
+            end else if (w_ws_wreq && w_gnt_fill) begin
+                if (32'(r_wp_cnt) == 7) r_wp_prio <= 1'b1;
+                else                    r_wp_cnt  <= r_wp_cnt + 4'd1;
+            end
+
+            // ----- the write slot -----
+            if (w_w_hs) begin
+                r_w_lastin  <= s_axi_wlast;
+                r_w_allstrb <= r_w_allstrb && (&s_axi_wstrb);
+            end
+            case (r_ws_st)
+                W_IDLE: if (w_aw_hs) begin
+                    r_ws_st     <= W_LOOK;
+                    r_ws_wt     <= 1'b0;
+                    r_w_lastin  <= 1'b0;
+                    r_w_allstrb <= 1'b1;
+                end
+                W_LOOK: if (w_ws_b) ws_verdict();
+                W_WALK: if (w_ws_b) ws_verdict();
+                W_ARR: begin
+                    if (!r_ws_go && (!r_ws_vh || vic_copied_i[r_ws_vi])
+                            && !f_fence(r_ws_set, r_ws_way))
+                        r_ws_go <= 1'b1;
+                    if (w_gnt_ws) begin
+                        r_ws_k <= r_ws_k + BW'(1);
+                        if (w_ws_wlast) begin
+                            r_ws_st   <= W_B;
+                            r_ws_resp <= BASALT_RESP_OKAY;
+                        end
+                    end
+                end
+                W_ISSUE: if (pw_take) r_ws_st <= W_MEMB;
+                W_MEMB: if (pw_bvalid) begin
+                    r_ws_st   <= W_B;
+                    r_ws_resp <= pw_bresp;
+                end
+                default: if (s_axi_bready) r_ws_st <= W_IDLE;   // W_B
+            endcase
+
+            // ----- the read slot -----
+            if (w_rt_b && ((w_act == A_PASS) || (w_act == A_TAKE_EP))) begin
+                r_rs_st  <= (w_act == A_PASS) ? R_ISSUE : R_WALK;
+                r_rs_ent <= r_lk_e;
+                r_rs_wt  <= 1'b0;
+                if (w_act == A_PASS) begin
+                    r_rs_lo  <= r_lk_line;
+                    r_rs_hi  <= r_lk_line;
+                end else begin
+                    r_rs_lo  <= e_lo_i[r_lk_e];
+                    r_rs_hi  <= e_hi_i[r_lk_e];
+                    r_rs_cur <= e_lo_i[r_lk_e];
+                end
+            end
+            if (w_rs_b) begin
+                if ((w_act == A_WAIT) || (w_act == A_WALK_DIRTY)) begin
+                    r_rs_wt <= 1'b1;
+                    r_rs_wv <= w_wv;
+                end else if (w_walk_adv) begin
+                    r_rs_wt <= 1'b0;
+                    if (r_rs_cur == r_rs_hi) r_rs_st  <= R_ISSUE;
+                    else                     r_rs_cur <= r_rs_cur + LINE_W'(1);
+                end
+            end
+            if (w_pass_hs && m_rlast)
+                r_rs_st <= R_IDLE;
+        end
+    )
+
+    // fields without reset: written before they are read
+    always_ff @(posedge clk) begin
+        if (w_pick)
+            r_lk_line <= w_pick_line;
+        if (w_rt_alloc) begin
+            r_m_line[w_m_idx] <= r_lk_line;
+            r_m_set[w_m_idx]  <= S;
+            r_m_way[w_m_idx]  <= w_vw;
+            r_m_ent[w_m_idx]  <= r_lk_e;
+            r_m_vi[w_m_idx]   <= w_v_idx;
+        end
+        if (w_aw_hs) begin
+            r_ws_id     <= s_axi_awid;
+            r_ws_addr   <= s_axi_awaddr;
+            r_ws_len    <= s_axi_awlen;
+            r_ws_size   <= s_axi_awsize;
+            r_ws_burst  <= s_axi_awburst;
+            r_ws_cache  <= s_axi_awcache;
+            r_ws_prot   <= s_axi_awprot;
+            r_ws_qos    <= s_axi_awqos;
+            r_ws_region <= s_axi_awregion;
+            r_ws_user   <= s_axi_awuser;
+            r_ws_ep     <= !(f_regular(s_axi_awaddr[BASALT_OFF_W-1:0], s_axi_awlen,
+                                       s_axi_awsize, s_axi_awburst) && s_axi_awcache[1]);
+            r_ws_whole  <= f_whole(s_axi_awaddr[BASALT_OFF_W-1:0], s_axi_awlen,
+                                   s_axi_awsize, s_axi_awburst);
+            {r_ws_lo, r_ws_hi} <= f_span(s_axi_awaddr, s_axi_awlen, s_axi_awsize, s_axi_awburst);
+        end
+    end
+
+
+    // AxLOCK is dropped (MAS 3.2); W USER is not carried
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire w_unused = s_axi_awlock ^ (|s_axi_wuser) ^ (|r_m_vh) ^ m_rlast;
+    /* verilator lint_on UNUSEDSIGNAL */
+
+endmodule : basalt_ctrl

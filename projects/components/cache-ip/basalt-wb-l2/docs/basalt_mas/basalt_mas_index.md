@@ -28,7 +28,7 @@
 **Purpose:** Micro-architecture specification for basalt, the cache-ip family's shared memory-side L2
 **Scope:** Cycle-level behaviour, per-block micro-architecture and signal contracts for `basalt_top` and the blocks under it. The binding architecture is the [basalt HAS](../basalt_has/basalt_has_index.md); the decisions are the [basalt PRD](../../PRD.md) v0.4 rows, decided 2026-12-01.
 
-**Status:** written before the RTL, as the jet MAS 0.1 was: a contract for an implementation not yet written. Signal names are proposals the RTL should keep; where the RTL, once written, has to differ, the RTL is right and this book is updated with it.
+**Status:** written before the RTL as its contract, then reconciled to the step-1 RTL of basalt TASK-001 (2026-12-02); the revision history in the front matter lists what changed. Where the RTL and this book differ, the RTL is right and this book is corrected.
 
 ## Document Organization
 
@@ -40,13 +40,13 @@
 
 ### Chapter 1: Overview
 
-- [Architecture and the Pipeline](ch01_overview/01_architecture.md)
+- [Architecture and the Lookup](ch01_overview/01_architecture.md)
 - [Top-Level Port List](ch01_overview/02_port_list.md)
 - [Clocks and Reset](ch01_overview/03_clocks_and_reset.md)
 
 ### Chapter 2: Functional Blocks
 
-- [Front End: Skids, Line Pieces and the ID-Order Stall](ch02_blocks/01_front_end.md)
+- [Read Table, Classes and the ID-Order Stall](ch02_blocks/01_front_end.md)
 - [Lookup and the Verdict](ch02_blocks/02_lookup.md)
 - [Arrays, Buffers and Their Ports](ch02_blocks/03_arrays.md)
 - [Miss File](ch02_blocks/04_mshr.md)
@@ -79,6 +79,6 @@
 
 | Figure | Source | Subject |
 |---|---|---|
-| 1.1 | `assets/graphviz/01_pipeline.dot` | the lookup pipeline and the actions it starts ([Chapter 1.1](ch01_overview/01_architecture.md)) |
+| 1.1 | `assets/graphviz/01_pipeline.dot` | the lookup and the actions it starts ([Chapter 1.1](ch01_overview/01_architecture.md)) |
 
 : Table 0.0: Figures and their sources

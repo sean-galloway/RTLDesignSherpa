@@ -25,7 +25,7 @@
 
 This document is the Micro-Architecture Specification (MAS) for `basalt`, the shared last-level cache on onyx's memory side: one AXI4 slave port, one AXI4 master port, a write-back set-associative array, a miss file and a victim buffer. The binding architecture lives in the [basalt HAS](../../basalt_has/basalt_has_index.md) (v0.1).
 
-**Written before the RTL.** This book is the contract the first RTL is written against. Cycle counts are design targets; each becomes a measured number, or a corrected one, when the RTL exists.
+**Reconciled to the RTL.** Written before the RTL as its contract, then updated to the step-1 RTL of basalt TASK-001 (2026-12-02), which kept every invariant and changed several mechanisms; the revision history lists them. Where the two differ, the RTL is right and this book is corrected.
 
 ## References
 
@@ -41,26 +41,25 @@ This document is the Micro-Architecture Specification (MAS) for `basalt`, the sh
 
 ## Terminology
 
-**Piece.** The beats of one burst that fall in one line (HAS 3.1).
+**Regular burst.** A full-width INCR or WRAP burst inside one line; it is looked up once (Chapter 2.1).
 
-**Verdict.** The lookup's decision for a piece: `HIT`, `ALLOC`, `PASS` or `WAIT`.
+**End-point (EP) access.** A Device access, or any burst that is not regular (narrow, FIXED, line-crossing). Its lines are walked to evict any held copy, then it goes to memory whole (Chapter 2.2).
 
-**Owner.** The one structure holding a line in flight: an MSHR, a victim entry, the write-hit owner, or a pass-through register (one for reads, one for writes) (HAS 3.2).
+**Verdict.** The lookup's decision: `HIT`, `ALLOC`, `PASS`, `TAKE` or `WAIT`.
 
-**Hit job.** A queued read of a line from the data array for the upstream R channel.
+**Owner.** The one structure holding a line in flight: an MSHR, a victim entry, the write slot or the read slot (a slot may own a range of lines) (HAS 3.2).
 
-**Victim job.** The copy of a dirty victim from the data array into the victim buffer, or for a clean victim a fence with no data.
+**Wait vector.** The owner and resource busy bits a waiting request is waiting on; it is offered again when one clears.
+
+**Hit job.** A read of a line from the data array into a read-table entry's hit buffer.
 
 **Fence.** The rule that no array write to a `{set, way}` starts while an older hit job still reads it (Chapter 2.3).
-
-**Device access.** A non-modifiable access (`AxCACHE[1]` clear). It completes at memory, never in basalt's array; a line basalt holds is evicted first (Chapter 2.2).
-
-**R line buffer.** A line-deep buffer between a data source and the upstream R pick, so the array and memory never wait on `s_axi_rready` (Chapter 2.3).
 
 ## Revision history
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-01 | First book, against PRD v0.3 and HAS 0.1. |
+| 0.1 | 2026-12-02 | Reconciled to the step-1 RTL (basalt TASK-001), at the same revision (unreleased book): bursts are not split (regular bursts looked up once, everything else walked and passed whole); one lookup per two cycles, no set-conflict squash; the read table replaces the ID table, the park list and the four shared R buffers, with two line buffers per entry and every fill forwarded; writes use the write slot, not an MSHR; an allocation writes its tag at the verdict; the victim way is `l1_repl`'s, no invalid-way preference; a way stays reserved while its victim is copied out; the R pick interleaves across IDs (a FUNC hang); master IDs are entry indices; the tag array is a plain block RAM per way (`sdpram_core` is an AXI slave). |
 
 : Revision history

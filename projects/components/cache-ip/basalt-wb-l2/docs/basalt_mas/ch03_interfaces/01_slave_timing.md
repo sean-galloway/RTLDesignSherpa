@@ -26,15 +26,15 @@
 | Signal | Source | Combinational path from an input? |
 |---|---|---|
 | `s_axi_arready` | AR skid | no |
-| `s_axi_awready` | AW skid, gated by the one-write flag (a flop) | no |
-| `s_axi_wready` | W line buffer not full | no |
-| `s_axi_rvalid`, `s_axi_r*` | R output skid | no |
-| `s_axi_bvalid`, `s_axi_b*` | B register | no |
+| `s_axi_awready` | the write slot is idle and the reset sweep done (flops) | no |
+| `s_axi_wready` | W line buffer not full, and the current write's `WLAST` not yet taken (flops) | no |
+| `s_axi_rvalid`, `s_axi_r*` | R skid | no |
+| `s_axi_bvalid`, `s_axi_b*` | the write slot's `BRESP` state | no |
 
 : Table 3.1: Slave port output sources
 
-**Read hit, first beat.** AR accepted at cycle 0 into the skid; the piece is picked at cycle 1 (L0), L1 at 2, act at 3, port A's registered read lands in the hit buffer at 4, the R pick takes the buffer at 5 and the R skid presents at 6. Beats follow one per cycle while `s_axi_rready` is high.
+**Read hit.** The AR is in the skid at cycle 0; it enters the read table at 1 and is picked at 2 at the earliest; the verdict is at 3; the hit engine presents beat 0 at 4 and captures it at 5; the R pick sends it into the R skid at 6, which presents it at 6 or 7. Beats follow one per cycle while `s_axi_rready` is high.
 
-**Allocating write.** AW at cycle 0; the eighth W beat enters the buffer at cycle 8 at the earliest; the piece is picked at 9, act at 11, the beats are written at 12 to 19 (if no fill holds the write port), and `BRESP` presents at 21.
+**Allocating write.** The AW is taken at cycle 0; with W beats back to back the eighth is in at 8; the write is picked at 9, decided at 10; with no victim and no fence the beats are written from 11 or 12 to 18 or 19 (if no fill holds the write port), and `BRESP` presents the cycle after the last.
 
-These are design targets for the first RTL (Chapter 1.1), not measurements.
+These are the RTL's paths at the default parameters, read from the design; the measured numbers are PRD criterion 5's.

@@ -125,6 +125,16 @@ rtl_roots = ["projects/components/cache-ip/onyx-ace-ccu/rtl"]
 filelist_dirs = ["projects/components/cache-ip/onyx-ace-ccu/rtl/filelists"]
 
 [[area]]
+name = "basalt"
+kind = "component"
+# cache-ip family. The basalt memory-side write-back L2 (basalt TASK-001,
+# 2026-12-02): an AXI4 slave below onyx's coherency point and an AXI4
+# master toward memory. Module prefix basalt_, root var BASALT_ROOT; the
+# shared common-ip slice (l1_data_array, l1_repl) is reached by -f include.
+rtl_roots = ["projects/components/cache-ip/basalt-wb-l2/rtl"]
+filelist_dirs = ["projects/components/cache-ip/basalt-wb-l2/rtl/filelists"]
+
+[[area]]
 name = "cache-common"
 kind = "library"
 # cache-ip family shared home, created 2026-10-11 (owner directive): the MESI

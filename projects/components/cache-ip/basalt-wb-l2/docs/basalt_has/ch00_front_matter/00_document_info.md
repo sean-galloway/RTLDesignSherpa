@@ -54,7 +54,7 @@
 
 **Victim buffer.** Holds dirty lines evicted by allocating misses until memory acknowledges their write (jet J5).
 
-**Owner of a line.** The one structure holding a line in flight: an MSHR, a victim-buffer entry, a write-hit owner, or a pass-through register (Chapter 3.2, T5).
+**Owner of a line.** The one structure holding a line in flight: an MSHR, a victim-buffer entry, the write slot, or the read slot (Chapter 3.2, T5).
 
 **NINE.** Non-inclusive, non-exclusive: a line may be in an L1, in basalt, in both or in neither, and nothing enforces either relation (PRD D3).
 

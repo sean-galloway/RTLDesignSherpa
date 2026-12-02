@@ -136,6 +136,7 @@ ROOT_VARS = {
     "JET_ROOT": "projects/components/cache-ip/jet-mesi-l1",
     "JET_PRIME_ROOT": "projects/components/cache-ip/jet-prime-mesi-l1",
     "ONYX_ROOT": "projects/components/cache-ip/onyx-ace-ccu",
+    "BASALT_ROOT": "projects/components/cache-ip/basalt-wb-l2",
     "CACHE_COMMON_ROOT": "projects/components/cache-ip/common-ip",
     "GATLING_ROOT": "projects/components/riscv-ip/gatling-rv32i",
     "RV32I_COMMON_ROOT": "projects/components/riscv-ip/common-rv32i",

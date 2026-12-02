@@ -37,12 +37,12 @@ The tag array is read in the lookup cycle; the owner CAMs compare in the same cy
 
 At any time a line has at most one owner among:
 
-- **an MSHR** (a fill or a write allocation in flight),
+- **an MSHR** (a fill in flight),
 - **a victim-buffer entry** (a dirty line on its way to memory, until memory's `BRESP`),
-- **a write-hit owner** (a write merging into a held line, until its last array beat),
-- **a pass-through register** (one for reads, one for writes, until memory's last beat or `BRESP`).
+- **the write slot** (the one upstream write in flight: a hit or allocation until its last array beat, a pass-through or Device write until memory's `BRESP`; a Device or odd-shaped write owns every line it touches),
+- **the read slot** (a pass-through or Device read, until memory's last beat; likewise over every line it touches).
 
-A request that finds its line owned is parked and replayed when the owner retires. No two structures can hold different versions of the same bytes, and no read can overtake a write to the same line in basalt. The read-after-write check against an outstanding write is made here, in the L2, not in the bus interface, which stays shallow and posted (Chinnakonda §10.12.1, §10.10.1).
+A request that finds its line owned waits and is looked up again when the owner releases it. No two structures can hold different versions of the same bytes, and no read can overtake a write to the same line in basalt. The read-after-write check against an outstanding write is made here, in the L2, not in the bus interface, which stays shallow and posted (Chinnakonda §10.12.1, §10.10.1).
 
 ## Way reservation
 
