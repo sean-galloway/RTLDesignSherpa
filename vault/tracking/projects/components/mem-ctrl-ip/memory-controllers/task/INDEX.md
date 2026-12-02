@@ -13,8 +13,8 @@
 ## Open
 
 - **MC-034** -- pumice's command CAMs split per bank: 8 CAMs a direction, each keyed `{row,col}`, a per-bank
-  nomination then a cross-bank pick over 16 candidates, keeping combining, snarf, QoS and same-id order. Admission
-  stays on the pool condition (shared slot pool). Out of MC-033. [open/MC-034.md](open/MC-034.md).
+  nomination then a cross-bank pick over 16 candidates, keeping combining, snarf and QoS. Owner 12-02: banks
+  4-6 deep, age order within a bank only, in `mc_storage_plane`. Out of MC-033. [open/MC-034.md](open/MC-034.md).
 
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
