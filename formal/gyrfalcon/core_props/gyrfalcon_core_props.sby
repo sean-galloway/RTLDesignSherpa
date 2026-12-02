@@ -1,0 +1,42 @@
+# gyrfalcon_core spliced properties (riscv-ip/gyrfalcon-rv32ima TASK-003).
+# prove_flush is FLUSH_RESTART (RECOVERY_MODE 0), prove_ckpt CKPT_RESTORE
+# (RECOVERY_MODE 1); cover runs CKPT_RESTORE.  BMC from reset with the
+# harness's REG4.  The depth is a budget, not a property of the design:
+# steps 0-13 pass in both modes (21 min FLUSH_RESTART, 30 min
+# CKPT_RESTORE); step 14 did not finish in 2 h (2026-12-01).  See TASK-003
+# for the mutation results.
+[tasks]
+prove_flush prove
+prove_ckpt prove
+cover
+
+[options]
+prove: mode bmc
+prove: depth 14
+cover: mode cover
+cover: depth 14
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal gyrfalcon_core_props_flat.v
+read -formal -sv formal_gyrfalcon_core.sv
+prove_flush: chparam -set RECOVERY_MODE 0 formal_gyrfalcon_core
+prove_ckpt:  chparam -set RECOVERY_MODE 1 formal_gyrfalcon_core
+cover:       chparam -set RECOVERY_MODE 1 formal_gyrfalcon_core
+hierarchy -top formal_gyrfalcon_core
+proc
+flatten
+# Free undriven nets BEFORE any opt pass.
+setundef -undriven -anyseq
+opt_expr
+opt_clean
+memory_map
+async2sync
+opt -full
+setundef -undriven -init -expose
+
+[files]
+formal_gyrfalcon_core.sv
+gyrfalcon_core_props_flat.v

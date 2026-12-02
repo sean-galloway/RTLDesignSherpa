@@ -276,5 +276,56 @@ Each mutant ran the func regression of the A cells (every cell built with `A_EXT
 
 **M42's first catch did not count.** Its one failed cell was a gate stream that drew no bare SC (a coverage floor, seed-dependent); gate streams now require only that an LR and a successful SC ran. The same audit made the rare stage-4 events (`nested_older`, `dual_resolve`) gate-optional on the A cells and `nested_older` on the scalar cell: the stage-6 FULL's first run failed `w1` gate on it at seed base 93630 (0 there, 33 at func, 235 at full).
 
-## Planned
-- **Targeted formal** (after stage 6): properties in an external `formal/gyrfalcon/` harness (no assertions in the RTL), each mutation-checked: in-order commit, precision, recovery correctness in both modes, free-list conservation (every physical register in exactly one of the free list, the committed map, or an in-flight old mapping), bounded liveness of the head, SC failure and reservation granularity.
+### Targeted formal (TASK-003, PRD §5)
+
+Four SymbiYosys units under `formal/gyrfalcon/`. The properties are spliced into the RTL module's flat before its `endmodule` (`FLAT_SPLICE`), so they read internal nets while the RTL itself carries no assertions. The harness drives every input free and keeps a shadow model of what the rest of the core would do. Each property was mutation-checked: a planted bug in the logic it covers must fail it. The mutants were built in a scratch copy of the RTL closure (`REPO_ROOT` pointed there), so no shared file was ever edited.
+
+| Unit | Proves | Method | Result |
+|---|---|---|---|
+| `rob_props` | In-order commit: the head and the entry behind it are the two oldest instructions in flight, with their own payload, done and completion state. Nothing retires twice, is skipped, or retires from an empty buffer. A restore or flush keeps exactly the survivors, and `head_idx` / `alloc_idx` are the shadow's. | k-induction (depth 2), every live entry's stored fields held to the shadow's | **Unbounded** at 4 entries (13 s) and 8 (117 s). At 32 the induction step did not finish in 25 minutes. |
+| `rename_props` | Recovery correctness: every cycle, the speculative map is the committed map with the in-flight renames applied in program order, after restores and flushes alike; both `RECOVERY_MODE`s. Free-list conservation: every physical register is in exactly one of {map, free list, in-flight old mapping}, in the speculative and the committed state. Also: dispatch lookups through the slot-0 bypass, ready never reported for a register still owed, a busy bit for every producer not yet written, and none for a mapped register no producer owes. Each live checkpoint holds the sequential map and free-list head up to its branch. | BMC from reset, REG4 | `FLUSH_RESTART` steps 0-13 (36 min); `CKPT_RESTORE` steps 0-11 (57 min) |
+| `core_props` | The core's side of the unit proofs: every completion names a live ROB entry that is not yet done. Every CDB write goes to the destination of the instruction completing with it. An ALU execute register holds the instruction allocated at its index (its pc). Precision: every retirement is at the PC the previous one left for (riscv-formal's `pc_fwd`), and every store-buffer write to memory is the oldest committed store not yet written, with its address, strobes and data. | BMC from reset, REG4, both modes | `FLUSH_RESTART` steps 0-13; `CKPT_RESTORE` steps 0-13 |
+| `core_deep` | Bounded liveness: with an instruction at the ROB head, the core retires within 10 advancing cycles. gyrfalcon-A: a committing SC succeeds exactly when the reservation model holds its aligned word (a committed LR sets it; any committed SC, any trap and `mret` clear it). The A unit writes only for the head A op, and only for an AMO or for an SC that holds the reservation. | BMC from reset, REG4, both modes; the same props file built with `GF_DEEP`, so only these properties' logic is in the model | `FLUSH_RESTART` steps 0-20; `CKPT_RESTORE` steps 0-19 |
+
+: Targeted formal units
+
+The harnesses are sized for the solver; the properties do not depend on the size.
+- **Rename and ROB units:** ROB 4 (36 physical registers), 2 checkpoints.
+- **Core:** the cacheless gyrfalcon-A core with `DISPATCH_W = COMMIT_W = 2`, ROB 4, two entries per station, a 2-entry store buffer and 2 checkpoints. There is no M unit and no predictor; predict-not-taken still mispredicts every taken branch.
+- **REG4:** every architectural register field names x0..x3, constrained only in the formats where the field is a register. Rename and the stations treat every register alike, so every aliasing case survives. A CSR address or an immediate stays free, so CSR writes and interrupt enables remain reachable.
+- **Covers:** each unit has one for every event its properties are about, all reached.
+  - Core: a restore at step 8; dual retire, a mispredict and a load writeback at 9; a store drain and an AMO write at 10; an interrupt at 11; a trap with the reservation held at 12; a successful SC at 17.
+  - The 10-cycle liveness bound was measured, not chosen. Covers reach head stalls of 4 to 9 cycles (9 first at step 20) and none of 10 or 11 within 24 steps.
+
+| Mutant | Unit | Killed by |
+|---|---|---|
+| B1 restore leaves the tail at the branch, not behind it | rob | `ro_valid0` |
+| B2 the second head view reads the head | rob | `ro_head_pc` |
+| B3 allocation does not clear done | rob | `hs_done` |
+| B4 a flush sets the tail to the head as it was before this cycle's retirements | rob | `ro_valid0` |
+| B5 slot 1 allocates behind the tail | rob | `ro_alloc_idx` |
+| B6 `head_valid[1]` with one entry | rob | `ro_valid1` |
+| R1 two commits to one rd: slot 0 wins in the committed map | rename | `rp_com_map` |
+| R2 a flush returns the free-list head without this cycle's commits | rename | `fp_head` |
+| R3 a commit frees its new register, not its old mapping | rename | `fp_com_part` |
+| R4 a slot-1 checkpoint saves the head before slot 1's allocation | rename | `hs_ck_head` |
+| R5 a restore reads the other checkpoint | rename | `rp_spec_map` |
+| R6 slot 1's old mapping misses slot 0's same rd | rename | `rp_lookup_old` |
+| R7 slot 1 reads slot 0's destination as ready | rename | `bp_rdy_byp1` |
+| R8 slot 1's new register is not marked busy | rename | `bp_busy` |
+| R9 a flush copies the committed map without this cycle's commits | rename | `rp_spec_map` |
+| C1 an op selected in a restore cycle enters execute anyway | core | `kp_cmp_live` |
+| C3 slot 1 commits behind a `FLUSH_RESTART` mispredict | core | `pp_pc_chain1` |
+| C4 the store buffer drains uncommitted stores | core | `pp_store_owed` |
+| C9 the A op's rd goes to the wrong tag | core | `kp_cdb_amo` |
+| C11 slot 1 commits an instruction with an exception | core | `pp_pc_chain0` |
+| C13 the stations keep entries younger than a restore | core | `kp_cmp_live` |
+| C5 the reservation ignores the address | deep | `ap_a_write` |
+| C6 a trap keeps the reservation | deep | `ap_a_write` |
+| C7 `fence` waits for an empty store buffer (a younger store never lets it) | deep | `lp_head` |
+| C15 a load at the head never commits | deep | `lp_head` |
+| C12 (control) a load writeback in a flush cycle completes its entry | core | survives, as it should: the entry is flushed in the same cycle, and the next allocation rewrites done |
+
+: Targeted-formal mutants
+
+**What this does not cover.** The M unit, the caches and the predictor are not in the core harness; their behaviour is covered by the suites, and peregrine's formal covers the shared blocks. The ROB proof does not reach 32 entries. The rename proof is bounded, not inductive. Its partition property ("each register exactly once") is a pigeonhole for the solver: with every helper invariant that induction asked for, the induction step sat over 25 minutes, and `abc pdr` timed out at frame 6. The core proofs are bounded from reset, so their statements hold for the first 13-20 cycles of any program, not for every cycle.

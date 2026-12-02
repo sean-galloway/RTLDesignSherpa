@@ -397,7 +397,7 @@ Generate-gated on `A_EXT` (spec):
       `CACHE_EN=1`, `fence.i`, the interrupt suite.
    6. **gyrfalcon-A.** Gate: rv32ua, arch-test A, the A directed suite;
       the baseline still identical.
-2. Targeted formal (§5).
+2. Targeted formal (§5). Built 2026-12-01 (TASK-003, `formal/gyrfalcon/`).
 3. FPGA measurement (G22).
 4. `gyrfalcon_has` and `gyrfalcon_mas` v0.1.
 5. Book: *Simplified RV32IMA: gyrfalcon — out-of-order execution*, with
@@ -469,3 +469,12 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   streams, a TB reservation model in place of spike's (which survives
   traps); FULL 369/369; 25 planted bugs caught; the baseline unchanged to
   the cycle. TASK-001 is complete; §7 items 2-6 follow.
+- 2026-12-01: targeted formal (§7 item 2, TASK-003): four SymbiYosys
+  units, the properties spliced into the RTL's flat (none in the RTL).
+  In-order commit proven unbounded on the ROB (k-induction, 4 and 8
+  entries); recovery correctness, free-list conservation and busy-bit
+  soundness on rename by BMC from reset (steps 0-13 `FLUSH_RESTART`,
+  0-11 `CKPT_RESTORE`); precision and the unit contracts on the core
+  (0-13 / 0-13); bounded liveness (10 advancing cycles, measured)
+  and the SC reservation (0-20 / 0-19). 25 mutants killed, each by
+  its own property; no RTL bug found.

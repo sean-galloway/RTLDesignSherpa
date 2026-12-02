@@ -40,7 +40,7 @@ PRD §5. Directed tests reach the cases a person thinks of; an out-of-order core
 | Random streams | House generator in `dv/`, constrained-random, always terminating, seeds logged (G18) | 3 | **Built** (`stream_gen.py`, `test_gyrfalcon_stream.py`): spike lockstep on five builds (stage 4: the default, the registered-restore variant, `FLUSH_RESTART`, the scalar build, the stage-3 machine), every stage-3 and stage-4 case reached |
 | `RECOVERY_MODE` equivalence | Identical retire traces in both modes on every battery and stream | 4 | **Built**: every battery runs in both modes and is locked to spike; the predictor test compares the builds' architectural trace digests program by program |
 | The cached build | Everything at `CACHE_EN = 1`; `fence.i` through the caches; self-modifying code; random memory stalls | 5 | **Built**: every suite has a `sys` axis on `gyrfalcon_sys_tb_top`; the stream and predictor cells' traces equal the cacheless cells'; peregrine's `smc_basic` and an rv32ui stall soak |
-| Targeted formal | In-order commit; precision; recovery correctness; free-list conservation; bounded liveness; SC failure and reservation granularity | after 6 | Planned |
+| Targeted formal | In-order commit; precision; recovery correctness; free-list conservation; bounded liveness; SC failure and reservation granularity | after 6 | **Built** (TASK-003, `formal/gyrfalcon/`): the ROB proven by k-induction (unbounded, ROB 4 and 8); rename to steps 13 / 11 and the core to 13 / 13 (safety) and 20 / 19 (liveness, A) by BMC from reset, both modes; 25 mutants killed (MAS Chapter 5) |
 
 : Verification items
 

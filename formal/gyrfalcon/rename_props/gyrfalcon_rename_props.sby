@@ -1,0 +1,46 @@
+# gyrfalcon_rename spliced properties (riscv-ip/gyrfalcon-rv32ima TASK-003):
+# recovery correctness, free-list conservation, rename lookups and busy-bit
+# soundness against a shadow ROB.  prove_flush is FLUSH_RESTART (CKPT_EN 0),
+# prove_ckpt CKPT_RESTORE (CKPT_EN 1); cover runs the CKPT_RESTORE build.
+# BMC from reset with the harness's REG4 (x0..x3).  The depths are budgets,
+# not properties of the design: steps 0-13 FLUSH_RESTART in 36 min, 0-11
+# CKPT_RESTORE in 57 min (2026-12-01).  k-induction does not close here: the
+# partition property is a pigeonhole for the solver (TASK-003, handbook
+# dv/formal.md).  See TASK-003 for the mutation results.
+[tasks]
+prove_flush prove
+prove_ckpt prove
+cover
+
+[options]
+prove: mode bmc
+prove_flush: depth 14
+prove_ckpt: depth 12
+cover: mode cover
+cover: depth 8
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal gyrfalcon_rename_props_flat.v
+read -formal -sv formal_gyrfalcon_rename.sv
+prove_flush: chparam -set CKPT_EN 0 formal_gyrfalcon_rename
+prove_ckpt:  chparam -set CKPT_EN 1 formal_gyrfalcon_rename
+cover:       chparam -set CKPT_EN 1 formal_gyrfalcon_rename
+hierarchy -top formal_gyrfalcon_rename
+proc
+flatten
+# Free undriven nets BEFORE any opt pass: the shadow's free choices
+# (f_fire, f_cks, f_ncom, f_cdbe) are undriven by design.
+setundef -undriven -anyseq
+opt_expr
+opt_clean
+memory_map
+async2sync
+opt -full
+setundef -undriven -init -expose
+
+[files]
+formal_gyrfalcon_rename.sv
+gyrfalcon_rename_props_flat.v

@@ -1,0 +1,45 @@
+# gyrfalcon_core deep properties (riscv-ip/gyrfalcon-rv32ima TASK-003): bounded
+# liveness and the gyrfalcon-A reservation (GF_DEEP).
+# prove_flush is FLUSH_RESTART (RECOVERY_MODE 0), prove_ckpt CKPT_RESTORE
+# (RECOVERY_MODE 1); cover runs CKPT_RESTORE.  BMC from reset with the
+# harness's REG4.  The depths are budgets, not properties of the design:
+# steps 0-20 FLUSH_RESTART in 2 h 17 min, 0-19 CKPT_RESTORE in 1 h 53 min
+# (2026-12-01).  A head stall of 9 advancing cycles is first reachable at
+# step 20 (cp_stall_max), so lp_head (bound 10) can fail from about step 17
+# on: the fence and load-never-commits mutants do.  See TASK-003.
+[tasks]
+prove_flush prove
+prove_ckpt prove
+cover
+
+[options]
+prove: mode bmc
+prove_flush: depth 21
+prove_ckpt: depth 20
+cover: mode cover
+cover: depth 22
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal gyrfalcon_core_deep_flat.v
+read -formal -sv formal_gyrfalcon_core.sv
+prove_flush: chparam -set RECOVERY_MODE 0 formal_gyrfalcon_core
+prove_ckpt:  chparam -set RECOVERY_MODE 1 formal_gyrfalcon_core
+cover:       chparam -set RECOVERY_MODE 1 formal_gyrfalcon_core
+hierarchy -top formal_gyrfalcon_core
+proc
+flatten
+# Free undriven nets BEFORE any opt pass.
+setundef -undriven -anyseq
+opt_expr
+opt_clean
+memory_map
+async2sync
+opt -full
+setundef -undriven -init -expose
+
+[files]
+../core_props/formal_gyrfalcon_core.sv
+gyrfalcon_core_deep_flat.v

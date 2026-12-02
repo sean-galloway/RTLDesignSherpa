@@ -891,3 +891,63 @@ structural proof closed unbounded in 5 min (8 entries) and 63 min (pumice's
 `make equiv` / `make equiv_pumice` in `formal/mc_common/mc_cmd_arb_frfcfs`:
 a lighter gate than the lockstep harness above when the restructure keeps
 register names, because equiv_make pairs state by name and needs no harness.
+
+## Shadow-model proofs of an out-of-order core: what made them tractable (2026-12-01)
+
+gyrfalcon's targeted formal (riscv-ip/gyrfalcon-rv32ima TASK-003,
+`formal/gyrfalcon/`) checks the rename unit and the ROB against a shadow
+ROB in the harness, and the core with ghost tables. Five things decided
+whether a run finished:
+
+- **State a property pointwise and it is inductive; state it as a
+  partition and it is a pigeonhole.** The ROB's set (each live entry's
+  stored fields equal the shadow's, pointer for pointer) closes by
+  k-induction in 12 s at 4 entries and 109 s at 8, unbounded. The rename
+  set includes "every physical register is in exactly one of {map, free
+  list, in-flight old mapping}". With every helper invariant that induction
+  asked for, the induction step still sat 25+ minutes at k = 1 and k = 2, and
+  `abc pdr` timed out at frame 6: proving a permutation is preserved is
+  pigeonhole-shaped, which SAT and SMT both prove badly. The rename proof is
+  BMC from reset. A pointwise form (a ghost "where is register p" per
+  register, checked against the slot it names) would avoid it, at the cost
+  of a second rename model.
+- **Count with a bitmap, not a counter.** The first partition check counted
+  occurrences (`n++` over 32 map entries and the free list, per register):
+  yosys's Verilog frontend alone ran over 90 s and was still going. Each
+  side holds exactly NUM_PREGS names, so "every register appears" is the
+  same claim, and a union bitmap (`cov[map[i]] = 1`, then `&cov`) parses in
+  seconds.
+- **The environment's freedom, not the design, sets the step cost.** With
+  every register field free, the rename BMC took 3 minutes for step 6 and
+  the core 20 minutes for step 13. Rename and the stations treat every
+  architectural register alike, so the harnesses restrict rd / rs1 / rs2
+  to x0..x3 (`REG4`): every aliasing case survives (x0, WAW, WAR, same-rd
+  pairs) and the core reached step 11 in 15 s instead of about 3 minutes.
+  Restrict a field only in the formats where it is a register. The first
+  core REG4 zeroed bits 24:22 of every word, and in a CSR instruction those
+  are the CSR address: `mie` (0x304) became unwritable and interrupts
+  unreachable. The proofs still passed; `cp_irq` going unreached is what
+  showed it. Keep a cover for every event class a property is about, and
+  re-run covers whenever an assumption changes.
+- **A smaller property set has a smaller cone and goes deeper.** Bounded
+  liveness and the A reservation need about 18 steps (reset and the first
+  fetch take 6, an SC success first appears at 17). Split from the safety
+  set by a define (`GF_DEEP`, one props file, two flats), they reached step
+  17 in under 4 minutes, while the full set took 20 minutes for step 13.
+- **Mutate in a scratch root, not the shared tree.** formal_flat.mk forces
+  every `*_ROOT` from `REPO_ROOT`. A scratch copy of the RTL closure, the
+  formal units, `bin/flatten_filelist.py` and `make/formal_flat.mk`
+  (7 MB), built with `REPO_ROOT=<copy>`, gives mutant flats that never
+  touch a shared file. That retires the "restore by absolute path" risk
+  above, and the real-RTL proofs can run beside the mutants.
+
+Two yosys name rules met on the way. A hierarchical name into a *child
+instance* (`u_rob.r_tail`) is not resolved: it becomes an implicitly
+declared free wire, so read only the spliced module's own nets and its
+children's ports. A *generate-scope* name in the same module (`g_alu[0].r_x_rob`)
+does resolve, even under a parameter-gated `if` generate once hierarchy
+derives the module; the "implicitly declared" warning at parse comes from
+the abstract module and is harmless there. Inside a labelled assert's
+block, though, yosys resolves it relative to the label and fails ("Failed
+to detect width for identifier \label.g_x.y"), so read generate-scope
+names into a local wire first.
