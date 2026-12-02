@@ -2,16 +2,16 @@
 <table>
 <tr>
 <td width="80">
-  <a href="https://github.com/seang-galloway/RTLDesignSherpa">
-    <img src="https://raw.githubusercontent.com/seang-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
+  <a href="https://github.com/sean-galloway/RTLDesignSherpa">
+    <img src="https://raw.githubusercontent.com/sean-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
   </a>
 </td>
 <td>
   <strong>RTL Design Sherpa</strong> · <em>Learning Hardware Design Through Practice</em><br>
   <sub>
-    <a href="https://github.com/seang-galloway/RTLDesignSherpa">GitHub</a> ·
-    <a href="https://github.com/seang-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
-    <a href="https://github.com/seang-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa">GitHub</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
   </sub>
 </td>
 </tr>
@@ -21,130 +21,243 @@
 
 <!-- End Header -->
 
-# basalt — Pencil PRD (v0.2 DRAFT)
+# basalt — Product Requirements (DRAFT)
 
-**Version:** 0.2 (pencil, 2026-10-30)
-**Status:** direction penciled at owner request — every row below is OPEN
-until it records a name and a date. **No RTL is gated until onyx v1
-exists**; this document exists so the unit breakdown and the open questions
-stop living only in conversation. When scoped for real work, this PRD is
-rewritten properly (v1.0 draft) and the README gains its full text.
-v0.2 (Sean, 2026-10-30): client-context note — basalt's terminating rig is
-the gyrfalcon-A / garuda multicore system (jet ×N → onyx → basalt →
+**Version:** 0.3 (draft, 2026-12-01)
+**Status:** every decision row carries a RECOMMENDED candidate and none is
+DECIDED. A row becomes DECIDED when it records a name and a date, the way
+the amber, jet and onyx PRDs do it. The recommendations are drawn from what
+the family's earlier members chose and measured (Section 2.2); each row says
+which precedent it follows or why it departs from one.
+
+v0.1 (2026-10-11): pencil, unit breakdown and OPEN rows.
+v0.2 (Sean, 2026-10-30): client context -- basalt's terminating rig is the
+gyrfalcon-A / garuda multicore system (jet x N -> onyx -> basalt ->
 mem-ctrl); see
 [gyrfalcon_coherent_rig](../../riscv-ip/docs/assets/graphviz/gyrfalcon_coherent_rig.png).
-Sitting below the coherency point, basalt sees plain AXI4 only: no ISA
-detail and no RV32A traffic reaches it (AMOs complete in the L1 per jet J8),
-so basalt stays ISA-neutral by construction and no decision row changes.
+Below the coherency point basalt sees plain AXI4 only, so it stays
+ISA-neutral by construction.
+v0.3 (2026-12-01): rewritten from the pencil now that onyx v1 exists (onyx
+TASK-001 closed 2026-11-30; ISSUE-003 closed 2026-12-01; onyx PRD criteria 1
+to 6 met). The rows are restated against what onyx actually presents on its
+memory side (Section 2.3), the reference rig's memory (Section 2.4), and the
+family's precedents. New rows: D11 (rig and memory back end) and D12 (shared
+blocks). Two pencil positions change, both recorded in their rows: the
+cache-ip README's "inclusive" L2 (D3: an L2 with no way to invalidate the
+L1s cannot be inclusive), and the tiering note's "nonblocking follow-on
+earns its own codename" (D6: the MSHR technique is already proven twice in
+the family, so basalt v1 carries it).
 
 ## 1. Purpose
 
-The family's capstone: a **shared, banked L2** that inserts into onyx's
-memory side — onyx master → basalt front; basalt back-side → the house
-memory-controller line. The research question is the family's usual one,
-one layer down: *what does a shared last-level cache buy on a small fabric —
-hit rate, DRAM-traffic reduction, latency adder, area — measured against the
-same trace suite as amber/jet/onyx?*
+A shared, write-back, set-associative last-level cache that sits on onyx's
+memory side: onyx's AXI4 master points at basalt's slave port, and basalt's
+AXI4 master points at the house memory path. The research question is the
+family's usual one, one layer down:
 
-Position in the stack (recorded 2026-10-11, see onyx HAS future hooks):
-basalt sits **below the coherency point**. From the coherence protocol's
-perspective it is memory; from onyx's perspective its single AXI4 master
-now terminates at basalt instead of raw DRAM. Nothing snoops basalt, so it
-has no AC/CD/CR port and the D2 subset / CRRESP adjudication / D7 snoop
-contract are untouched.
+*What does a shared last-level cache buy a small coherent system -- in hit
+rate, in DRAM traffic, in cycles per transaction at each depth, and in
+area -- measured on the same sweeps that measured amber, jet, jet-prime and
+onyx?*
 
-## 2. Units (penciled, names provisional)
+Target client: the gyrfalcon-A / garuda coherent rig (v0.2). Until that rig
+exists, the measured system is the cache-ip reference rig at onyx SEL 4
+(two jet-primes behind onyx), whose no-L2 sweeps are already on disk.
 
-House conventions apply: `basalt_` module prefix, fub/macro/top split,
-shared primitives only, MonBus observation per the D8 pattern, filelists
-registry. `git mv`-grade renames are cheap now and painful later — names
-below are chosen to survive scoping.
+## 2. Background
 
-| Unit | Provisional name | Job |
+### 2.1 What a memory-side L2 is
+
+basalt sits **below the coherency point**. Coherence is resolved in onyx
+before a transaction reaches basalt: by then a read is a plain AXI4 read of
+a line and a write is a plain AXI4 write. Nothing snoops basalt and basalt
+snoops nothing, so it has no AC/CR/CD port, holds no coherence state against
+the masters above it, and changes nothing in onyx's D2 subset, its CRRESP
+adjudication or the D7 snoop contract. To onyx, basalt is memory. Its one
+correctness obligation is therefore **transparency**: every read returns
+the bytes memory would have returned without it (invariant T1).
+
+### 2.2 What the family's progression taught
+
+| Member | What it established | What basalt takes from it |
 |---|---|---|
-| Front-end | `basalt_front` | AXI4 slave-facing request path from onyx: accept AR/AW, hash the address to a bank, attribute the source master from ARID/AWID (observability + optional sharer vector), per-bank request queues on house FIFOs. Wraps the house `axi4_slave_rd/wr`. |
-| Arrays | `basalt_tag_array`, `basalt_data_array` | Per-way arrays in the `sdpram_core` idiom (amber D11 precedent); lookup port plus fill/drain port. |
-| Bank | `basalt_bank` (×B, elaboration) | Distributed bank with its own arbiter and fill/victim buffers — the book's §10.2 distributed model; bank count ≥ attached master count (§10.1). |
-| Line FSM | `basalt_line_fsm` | Per-line state machine: V/D plus transients (ALLOCATE / FILL / VICTIM). Scope is an OPEN row (D2): topology A needs only V/D; MOESI cluster tracking belongs to the topology-B variant. |
-| Miss file | `basalt_mshr` | Miss-status holding registers, depth an elaboration parameter (bring-up 1, target 2–16); jet's J1–J7 machinery directly reused, sized by the book's §10.8 outstanding-access math. |
-| Back-end | `basalt_mem` | AXI4 master toward the mem-ctrl line: burst fill/drain sequencing, outstanding-transaction budget per §10.8, AWID policy per the onyx D5 book note. |
-| Victim | `basalt_victim` | Dirty-victim buffering and drain-to-DRAM; clean victims dropped. |
-| Replacement | `basalt_repl` | LRU baseline with a policy parameter; RRIP the recorded candidate (book §10.12 — L2 does not see L1 hits, so plain LRU is partially blind). |
-| Observation | `basalt_monlite` | MonBus taps: front rd/wr, hit/miss per bank, victim drains, DRAM stalls, MSHR occupancy. |
-| Directory (optional) | `basalt_dir` | L1ID sharer vector in the tag (book §10.4) — **elaboration parameter, default off**; useful only if the topology question (D1) ever moves it beside the snoop path. |
-| Top | `basalt_top` | Standalone-testable top with BFM masters (culsans-style decoupling) long before onyx exists. |
+| amber | Blocking MESI L1; geometry, write-back + write-allocate, `sdpram_core` arrays, `*_monlite` observation, cache_sim parity, formal at a tiny geometry | The array idiom (D12), the replacement set and cache_sim parity (D8, D10), the tiny formal geometry (D4), observation that never stalls the measured path (D9) |
+| jet | MSHRs as a CAM keyed by line (J1), hit-under-miss (J2), dirty victim captured at miss start and drained independently (J5), strict-stall congestion (J6), the experiment frozen before the RTL (J7) | The miss file and the victim buffer (D6, D7), the stall rules, and freezing the measured claim before RTL (criterion 5) |
+| jet-prime | One AXI ID per outstanding fill with R demuxed by ID (JP3); several fills in flight were what beat the reference cache; formal bounds derived from constants, not round numbers | The back-side ID policy (D10), and that a single outstanding miss cannot compete with a system that already issues several |
+| onyx | Per-line serialization in a transaction table; the hybrid slot pick (`SLOT_PICK_T`) for a bounded wait with lowest-first's combining; liveness as BMC with derived bounds; `USE_MONITOR` with exact counters; the board is cycle-deterministic, so "within noise" means "equal" | The pick rule wherever basalt chooses among waiting requests (D6), the liveness method (D10), the observation shape (D9), and how results are compared (criterion 5) |
 
-## Tiering note: why these are fubs, and what would graduate
+: Table 2.1: Precedents and what basalt inherits
 
-Everything in the table above is a **sub-block (fub) of the one basalt IP**,
-not a standalone IP — that is a deliberate choice, not an accident of
-penciling. The repo has three tiers, and basalt follows the amber precedent
-(fill/drain/victim/replacement are amber's own fubs, not IPs):
+Two process lessons apply as well. Formal runs are time-boxed when they
+launch and stopped when their depth stalls; when several changes land
+together the full formal suite runs once, at the end (owner, 2026-11-30 and
+2026-12-01). Board comparisons use the same sweep scale and the same
+injector launch (GO) as the baseline they compare against.
 
-1. **House IP** (`rtl/amba/`, `rtl/common/` — `axi4_master_rd/wr`,
-   `gaxi_fifo_sync`, `sdpram_core`): owned by no component, instantiated by
-   everyone. Graduation rule: two or more *unrelated* components must need
-   it. Nothing in the basalt list graduates — the generic movers it reuses
-   already exist at this tier.
-2. **Component IP** (amber, jet, onyx): a full product with its own
-   PRD/HAS/RTL/DV and a research question. A *function* graduates to this
-   tier only when it becomes a research artifact itself. The recorded case:
-   the **nonblocking follow-on** (the "jet of L2s" — MSHRs, hit-under-miss,
-   decoupled victims at L2 scale) earns its own codename at scoping time;
-   that is the "another whole IP for a major function" the family plans for,
-   and it is a rung, not a function.
-3. **Fubs inside an IP**: the units above. The family's measured-delta
-   philosophy depends on functions staying inside the product whose context
-   defines them — an MSHR-as-shared-IP between jet and basalt would blur
-   exactly the diffs the family exists to measure.
+### 2.3 What onyx presents on basalt's port
 
-**The one candidate that could stand alone.** `basalt_dir` (the L1ID
-sharer-vector directory) is the only penciled unit with a second customer:
-onyx's deferred D3 directory-lite question. A standalone snoop-filter IP
-could serve onyx without any L2. It is deliberately *not* penciled as an IP
-now — it would re-open onyx's scope before onyx v1 exists, and there is
-nothing to measure a filter against until onyx's broadcast baseline is real.
-If a directory IP ever makes sense, it makes sense after that baseline.
+From onyx's memory-side chapter (onyx HAS 4.2, MAS 2.4 and 2.6), at the
+reference rig's parameters (`AMBER_ADDR_WIDTH` 32, `AMBER_BUS_WIDTH` 64,
+`AMBER_LINE_BYTES` 64, 8-bit IDs, `SLOTS` 18):
 
-## 3. Decision rows (all OPEN)
+- **Reads.** At most one per allocated transaction: a full line, 8 beats of
+  64 bits, INCR, with `ARID` = the slot index, so up to `SLOTS` reads are
+  outstanding with distinct IDs. Under `DEFER_AR = 0` some of them are
+  reads whose line a peer then supplies; onyx drains and drops them (the
+  onyx counters measured 49 to 94 % of reads wasted on the shared sets).
+  The IO port's reads (ReadOnce, ReadNoSnoop) carry the IO's own length,
+  size and burst, so a read need not be a whole line.
+- **Writes.** One burst at a time, system-wide, from selection to `BRESP`:
+  cache write-backs (full lines, the cache's `AWID`), absorptions of
+  PassDirty data (full lines, `AWID` `0xA0 | port`), and IO writes (any
+  length, with strobes). onyx's write port is idle-blocked until each
+  `BRESP` returns.
+- **Ordering onyx already enforces.** No read to a line is presented while a
+  write to that line is in flight (onyx BUG-002 hold), and two write-backs
+  to a line leave in presentation order.
+
+### 2.4 The memory behind the reference rig
+
+The Genesys2 reference rig's memory is `sdpram_slave_axi4_axi4`: 512 KB of
+block RAM a few cycles away. An L2 in front of memory that fast adds its own
+lookup latency to every access and has nothing to save, so on that rig as
+built basalt can only cost cycles. The measured claim needs memory with
+DRAM-like latency behind it; D11 decides how the rig provides it.
+
+## 3. Decisions that pick the design
 
 | # | Decision | Candidates | What it drives |
 |---|---|---|---|
-| D1 | Topology position | memory-side, below the coherency point (**recorded default** — consistent with the committed onyx contract) vs book-style cluster-L2 beside the snoop path (would re-open the onyx boundary) | everything: ports, state scope, whether `basalt_dir` means anything |
-| D2 | Line-state scope | V/D + transients (topology A) vs MOESI cluster tracking (topology B, book §10.5) | `basalt_line_fsm`, and whether the directory infix in the component name survives scoping (else rename `basalt-wb-l2`) |
-| D3 | Inclusivity | non-inclusive / exclusive (LLC norm for topology A) vs inclusive (book §10.3 — argued for *its* topology where the L2 snoop-filters) | tag contents, eviction side effects |
-| D4 | Bank count | 2–8 as elaboration, default ≥ attached master count (§10.1) | array duplication, hash, throughput |
-| D5 | MSHR depth | 1 (blocking bring-up) → 2–16, §10.8 sizing math | `basalt_mshr`, formal surface |
-| D6 | Write policy | write-back, write-allocate baseline (near-certain default) vs write-through | `basalt_victim`, DRAM traffic |
-| D7 | Directory elaboration | off (default) / on — depends on D1 | `basalt_dir` |
-| D8 | Observation | monlite event classes per unit table, tallied by `monbus_tally_axil` | perf counters, the measured claim |
-| D9 | Verification | standalone BFM rig first; onyx-rig integration (amber ×2 + onyx + basalt + mem-ctrl) passing the pair-rig suite unchanged; golden model per family precedent (gem5 Ruby `MESI_Two_Level` lower level or a cache_sim extension) | DV structure, CI time |
-| D10 | Back-end profile | which house memory path (pumice/scoria/andesite) terminates `basalt_mem` | interface widths, burst behavior |
+| D1 | Topology position | **RECOMMENDED: memory-side, below the coherency point** -- the position the onyx HAS future-hooks chapter and the gyrfalcon rig figure already record. Rejected for v1: a cluster L2 beside the snoop path (Chinnakonda's topology, where the L2 holds MOESI state and filters snoops). That reopens onyx's committed contract, needs a snoop path into basalt, and turns onyx D3's broadcast into a directory question before onyx's broadcast baseline has been measured against anything. | ports, state scope, whether a sharer vector means anything |
+| D2 | Line state, and the directory name | **RECOMMENDED: Valid and Dirty per line; transient state lives in the miss file and victim buffer entries, not in the tag** (jet's pattern: an MSHR owns a line in flight). No MOESI state exists at a memory-side L2, so the `moesi` infix in `basalt-moesi-l2` describes the rejected D1 candidate. **Recommended with it: rename the directory `basalt-wb-l2`** (the pencil's own fallback) while no RTL, filelist or tracker path depends on it. | `basalt_tag_array`, the component directory |
+| D3 | Inclusion | **RECOMMENDED: non-inclusive, non-exclusive (NINE).** The alternatives are not available to basalt. Inclusive needs back-invalidation of the L1s when basalt evicts, and basalt has no snoop port and onyx no request to snoop on basalt's behalf. Exclusive needs clean L1 victims written into the L2 (WriteEvict), and the house caches issue Evict, which carries no data, while WriteEvict is outside onyx's D2 subset (onyx N5). Chinnakonda describes inclusion only for an L2 that tracks the L1s and filters their snoops (§10.4-10.5), and notes an exclusive L2 must send snoops to the CPUs (§10.5); it does not discuss an L2 that can do neither, so this conclusion is ours, not the book's. This corrects the cache-ip README, which calls basalt inclusive. | tag contents, eviction side effects |
+| D4 | Geometry | **RECOMMENDED: 128 KiB / 64 B lines / 8 ways (256 sets) as the default, fully elaboration-parameterised (32 to 512 KiB, 4 to 16 ways; the line fixed at the family's 64 B), plus amber's tiny 16-set / 2-way configuration for formal.** 128 KiB is four times one jet-prime and twice the pair, so the `r64k_*` rows thrash both L1s and fit in basalt and `r128k_we64` fits exactly: those are the rows where the claim is made or lost. The data array is 32 block RAMs of 36 Kb, which fits beside the pair on the Genesys2 rig and on the Nexys A7 (D11). | array dimensions, the DV matrix, which sweep rows show the effect |
+| D5 | Banking | **RECOMMENDED: one bank as the default, `BANKS` an elaboration parameter (1, 2, 4) interleaved on the low set-index bits.** Chinnakonda §10.2 sizes banks to at least the number of masters because several masters send accesses at once; basalt has one master port, onyx's, and that port delivers at most one line request per 8-beat burst on R. One pipelined bank accepting one lookup per cycle covers it. The parameter is kept so the claim can be checked rather than assumed. | array duplication, the index hash, throughput |
+| D6 | Miss handling | **RECOMMENDED: a miss file of `MSHR_COUNT` entries (1 to 16, default 8), a CAM keyed by line address exactly as jet J1, sized by Chinnakonda §10.10 (entries x 64 B / loaded memory latency = bus bytes per cycle: at 8 B per cycle, 8 entries cover a loaded latency of 64 cycles; the D11 latency sweep checks the choice); hits proceed under misses (J2); a request to a line with an MSHR waits for that entry to retire; MSHR full stalls new misses only (J6).** `MSHR_COUNT = 1` is the blocking bring-up and formal configuration. Departure from the pencil: the tiering note reserved non-blocking operation for a follow-on IP. That fit amber, whose blocking design existed to isolate a new coherence protocol. basalt has no protocol, the MSHR file is proven in jet and jet-prime, and a blocking L2 would serialize the 18 reads onyx already keeps in flight and lose to no L2 on every miss-heavy row. Where basalt must choose among waiting requests (several MSHRs ready to fill, replays after a retire), the choice uses onyx's hybrid slot pick for a bounded wait. | `basalt_mshr`, the formal surface, the measured claim |
+| D7 | Write policy and allocation | **RECOMMENDED: write-back. Full-line writes allocate without a fetch (the line is overwritten whole). A partial write that hits merges under its strobes; a partial write that misses passes through to memory without allocating. Full-line reads allocate; a read that is not a whole line is served from the array on a hit and passes through without allocating on a miss. An access with `AxCACHE[1]` (Modifiable) clear is looked up like any other but never allocates: on a hit it is served from, or merged into, the line basalt holds (bypassing a dirty line would return stale bytes and break T1); on a miss it passes through.** A dirty victim is captured into a victim buffer when its miss starts and drains to memory oldest-first, independently of the fill (jet J5), depth 1 to 4, default 2; victim buffer full stalls only misses that need a dirty victim. A pass-through that names a line with an MSHR or a victim-buffer entry waits for it (invariant T5), and a read of a line whose victim drain has not had memory's `BRESP` is held off in basalt, not in the bus interface (Chinnakonda §10.10.1). Reserving the victim slot when the miss starts avoids the back-end victimization deadlock of §10.10.3.1.1 (a fill holding its data with no victim buffer free). Write completion: an allocating write returns `BRESP` once its last beat is in the array; a pass-through write returns memory's `BRESP`. Early completion is safe because every later read of the line passes through basalt, which then holds the newest bytes; the book's rule that an L2's writes cannot be posted (§10.10.1) is about its downstream side and still holds for victim drains, whose address entry stays until memory's `BRESP`. The early `BRESP` matters to onyx, whose write port is held from selection to `BRESP`. | `basalt_victim`, the write path, DRAM traffic, onyx's write-port occupancy |
+| D8 | Replacement | **RECOMMENDED: amber D7's set {LRU, tree-PLRU, FIFO, RANDOM}, default LRU, by reusing `l1_repl` (D12).** LRU, FIFO and RANDOM match cache_sim exactly, which keeps parity possible (D10). Chinnakonda §10.14's caution is recorded: an L2 does not see L1 hits, so true or tree LRU is partly blind, and the book names RRIP as the starting point. RRIP-style insertion is the recorded candidate for a later row, once cache_sim can model it, not a v1 policy. | `basalt_repl`, cross-check fidelity |
+| D9 | Observation | **RECOMMENDED: `*_monlite` taps (amber D8) and an exact-count block (onyx's `onyx_counters` precedent), both behind `USE_MONITOR`, tallied by `monbus_tally_axil`.** Event classes: read hit, read miss, write allocate, partial merge, pass-through, fill issued, victim drained, MSHR-full stall, victim-full stall. Counters: the same classes plus MSHR occupancy and the memory-side read and write counts, so DRAM-traffic reduction is counted, not inferred. The observer never stalls a measured path; drops are counted. | perf counters, board capture, the claim's evidence |
+| D10 | Verification | **RECOMMENDED: Pattern-B cocotb at gate / func / full with the RDS-DV AXI4 master and memory-slave BFMs; a transparency scoreboard (a shadow memory checked on every read beat) as the oracle; cache_sim trace parity on hit and miss counts for a single request stream under LRU / FIFO / RANDOM; SymbiYosys at the tiny geometry with one symbolic tracked address (transparency, no lost dirty data, same-ID order), and liveness as BMC with bounds derived from the parameters (onyx's `*_live` method); then onyx's pair-rig grid run with basalt inserted.** The gem5 `MESI_Two_Level` golden model the pencil named is not needed: below the coherency point there is no protocol to model, and the oracle is memory itself. Every formal run states its time budget at launch. | DV structure, formal areas, CI time |
+| D11 | Rig and memory back end | **RECOMMENDED: two rigs, in order. (a) The Genesys2 reference rig, a new `REF_CACHE_SEL` with onyx SEL 4's configuration plus basalt, and a programmable read-latency stage between basalt (or onyx, for the baseline) and the block RAM, so the no-L2 baseline and basalt run on the same rig at the same memory latency and the latency can be swept. (b) The Nexys A7 with granite (DDR2, 75 MHz) behind basalt, for the real-DRAM number.** The latency stage is rig collateral, not basalt RTL, and no AXI latency stage exists in the house library today. DDR2 only (pumice / granite): the pencil's scoria and andesite are out (owner rule 2026-11-27). Rig (a) comes first because every family baseline lives there. | rig RTL, interface widths, what the claim is measured against |
+| D12 | Shared blocks | **RECOMMENDED: reuse `l1_repl` and `l1_data_array` from common-ip unchanged, by parameter (both are generic in sets, ways and line); write basalt's own tag array (Valid / Dirty, no MESI field); house skid buffers and `gaxi_fifo_sync` on every queue, `axi4_master_rd` / `axi4_master_wr` on the back side (amber D3).** Reuse by parameter changes no common-ip file; if a step needs a change in common-ip, that is a common-ip task with its own scope confirmation (jet-prime's rule). | which RTL is new, review surface |
 
-## 4. Success criteria (pencil)
+## 4. Design invariants (proposed)
 
-1. **Standalone first:** BFM-master rigs prove hit/miss/fill/victim/drain
-   behavior before any consumer exists.
-2. **Transparency:** the amber pair-rig + onyx suite passes unchanged with
-   basalt inserted on the memory path.
-3. **The measured claim:** hit rate, DRAM-traffic reduction vs the no-L2
-   baseline, and latency adder — all from MonBus capture, same trace suite
-   as the family.
+1. **T1 Transparency.** Every read beat basalt returns equals the bytes
+   memory would return had every write that received its `BRESP` before
+   the read's `AR` been applied to memory in its `BRESP` order.
+2. **T2 No lost dirty data.** A dirty line leaves basalt only as a
+   completed memory write of its full bytes; an eviction never drops one.
+3. **T3 Same-ID order.** Responses on one ID return in request order (AXI);
+   responses on different IDs may return in any order, so a hit may pass a
+   miss.
+4. **T4 Write completion.** `BRESP` is returned only when a later read of
+   any byte of the write would return the written value.
+5. **T5 One owner per line.** At most one of {an MSHR, a victim-buffer
+   entry, a pass-through} holds a line at a time; any other request to the
+   line waits.
+6. **T6 Forward progress.** A fill never waits on a victim drain that waits
+   on the fill: the victim slot is reserved when the miss starts (jet J5),
+   and a drain depends only on memory's write channel.
 
-## 5. Non-goals (v1 pencil)
+## 5. Success criteria
 
-AC/CD/CR snoop port (nothing snoops memory); coherence state *against
-masters* (basalt is below the coherency point); L3; cache-maintenance
-broadcast handling (the onyx D2 subset carries none); QoS; multi-basalt
-striping (that is the onyx D1 rejected candidate's territory, one layer
-down).
+1. **Standalone transparency.** The transparency scoreboard passes the full
+   gate / func / full grid -- geometry x policy x `MSHR_COUNT` x write mix,
+   including partial, non-line and non-modifiable accesses -- with 0
+   mismatches, from clean.
+2. **Golden-model parity.** For a single request stream at
+   `MSHR_COUNT = 1`, basalt's hit and miss counts equal cache_sim's on the
+   trace suite for LRU, FIFO and RANDOM. With more MSHRs, a miss whose
+   policy choice is a way reserved by another in-flight miss in the same
+   set takes the first free way instead (`l1_repl` has no way mask); those
+   fallbacks are counted, and the parity gap they cause is reported, not
+   hidden.
+3. **Proofs.** At the tiny geometry: T1, T2, T3 and T5 for a symbolic
+   tracked address; deadlock freedom and bounded waits (MSHR retire, victim
+   drain, the pick's overtake bound) with derived bounds. Each run's depth,
+   time and exit code recorded in its `.sby` header.
+4. **System transparency.** onyx's pair-rig grid passes unchanged with
+   basalt on onyx's memory port. On the reference rig, every sweep has 0
+   errors and 0 UNEXPECTED, and on the single-core sweep and the
+   `disjoint64k_we64` rows, where the read data does not depend on timing,
+   every response CRC equals the no-L2 run's.
+5. **The measured claim.** Frozen now, as jet J7 froze its: on rig (a) at
+   the same memory latency and the same sweeps (the dual and single sweeps
+   at depths 1 to 16 and the onyx hot set), cycles per transaction against
+   onyx SEL 4 without basalt, cell by cell; basalt's hit rate; memory reads
+   and writes with and without basalt (D9 counters); the hit latency added
+   at depth 1; and the memory latency at which basalt breaks even, from the
+   latency sweep. On rig (b), the same table against granite with no L2.
+6. **Cost.** Out of context and in each rig, LUT / FF / LUTRAM / block RAM
+   and WNS, with and without the observers, at 100 MHz on the Genesys2 and
+   75 MHz on the Nexys A7, with the house 0.2 ns clock-uncertainty budget.
 
-## 6. References (the stocked shelf)
+## 6. Non-goals
 
-Chinnakonda ch10 is the design manual (banking §10.1–10.2, inclusivity
-§10.3–10.4, MOESI-at-L2 §10.5, snoop-response progress §10.6, PoS §10.7,
-outstanding sizing §10.8, completion §10.11, replacement §10.12); H&P 6e ch2
-and Kroft ISCA'81 back the MSHR file; gem5 Ruby `MESI_Two_Level` is the
-golden-model candidate. Family precedents: amber (arrays, fill/drain,
-victim, monlite), jet (MSHRs, fairness), onyx D5/D3 (AWID policy, directory
-question). See the cache-ip README References section.
+A snoop port or any coherence state against the masters (D1); inclusion and
+back-invalidation (D3); a directory or snoop filter (it belongs beside
+onyx's snoop path if anywhere, onyx D3); prefetching; ECC on the arrays;
+QoS; more than one slave port or address striping across several basalts;
+cache-maintenance operations (onyx's D2 subset carries none); an L3. Each is
+a future IP or a future decision, not a basalt v1 requirement.
+
+## 7. Units
+
+House conventions apply: `basalt_` prefix, fub / top split, shared
+primitives only, filelists registered in `bin/filelists.toml`, resets on the
+`ALWAYS_FF_RST` macros, no assertions in RTL (properties live under
+`formal/`).
+
+| Unit | Name | Job |
+|---|---|---|
+| Front end | `basalt_front` | The AXI4 slave: skid-buffered AR / AW / W, classifies each request (allocating line read, non-line read, full-line write, partial write, non-modifiable), and holds it until the lookup accepts it. Keeps the per-ID response order (T3). |
+| Tag array | `basalt_tag_array` | Valid / Dirty / tag per way on `sdpram_core`; lookup port and update port. |
+| Data array | `l1_data_array` (reused) | Per-way line storage at the bus width. |
+| Lookup and control | `basalt_ctrl` | Hit / miss decision, hazard checks against the miss file and victim buffer (T5), array read and write sequencing, `BRESP` timing (T4). |
+| Miss file | `basalt_mshr` | `MSHR_COUNT` entries, CAM by line, one back-side `ARID` per entry; fills complete out of order; the hybrid slot pick where entries compete. |
+| Victim buffer | `basalt_victim` | Dirty victims captured at miss start, drained oldest-first through the back-side write master. |
+| Replacement | `l1_repl` (reused) | LRU / tree-PLRU / FIFO / RANDOM by parameter. |
+| Back end | `basalt_mem` | The AXI4 master: fills, victim drains and pass-throughs on `axi4_master_rd` / `axi4_master_wr`. |
+| Observation | `basalt_monlite`, `basalt_counters` | The D9 taps and exact counters, behind `USE_MONITOR`. |
+| Top | `basalt_top` | The cache with its observer, standalone-testable with BFM masters. |
+
+: Table 7.1: basalt units
+
+All of these are fubs of one IP. Nothing graduates to house IP: the generic
+movers basalt needs already exist, and the two reused common-ip blocks are
+used by parameter. The pencil's optional `basalt_dir` is dropped with D1 and
+D3; a sharer-vector directory, if it is ever built, sits beside onyx's snoop
+path, where onyx D3 left the question.
+
+## 8. Where the block sits
+
+On onyx's memory side: onyx's AXI4 master to `basalt_top`'s slave port, and
+`basalt_top`'s AXI4 master to the house memory path (the reference rig's
+memory through D11's latency stage, or granite on the Nexys A7). One clock
+and reset with onyx (`aclk`, `aresetn`). No CPU port and no register block
+beyond what observation needs (the D9 tallies live in `monbus_tally_axil`).
+Standalone-testable with BFM masters and a BFM memory before it is placed
+behind onyx.
+
+## 9. References
+
+1. Murali Chinnakonda, *Designing a Multiprocessor Cache Subsystem*, ch. 10
+   -- banking (§10.2-10.3), inclusion and L1 tracking (§10.4-10.5), point of
+   serialization in the bank (§10.9), outstanding-access sizing, write IDs
+   and victimization (§10.10), replacement (§10.14). Section numbers are the
+   book's own headings; the converted files carry a different prefix (the
+   onyx PRD and the v0.2 pencil cite the file prefixes, so their §10.1,
+   §10.8 and §10.12 are the book's §10.2, §10.10 and §10.14). Local Calibre
+   conversion, not mirrored in-tree.
+2. Hennessy and Patterson, 6th ed., ch. 2, and Kroft, ISCA 1981 -- the MSHR
+   file.
+3. Family precedents: [amber PRD](../amber-mesi-l1/PRD.md) (D1, D3, D5,
+   D7, D8, D9, D11), [jet PRD](../jet-mesi-l1/PRD.md) (J1, J2, J5, J6, J7),
+   [jet-prime PRD](../jet-prime-mesi-l1/PRD.md) (JP3), and
+   [onyx PRD](../onyx-ace-ccu/PRD.md) (D1, D3, D9, criteria 3 and 6) with
+   the onyx HAS memory-side chapter and the onyx MAS write-port chapter.
+4. The [cache simulator](../../../../bin/apps/cache_sim/) -- the parity
+   model for D8 and D10.
+5. The cache-ip [README](../README.md) References section, the family
+   shelf.

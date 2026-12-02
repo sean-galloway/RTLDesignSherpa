@@ -1,0 +1,40 @@
+<!-- RTL Design Sherpa Documentation Header -->
+<table>
+<tr>
+<td width="80">
+  <a href="https://github.com/sean-galloway/RTLDesignSherpa">
+    <img src="https://raw.githubusercontent.com/sean-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
+  </a>
+</td>
+<td>
+  <strong>RTL Design Sherpa</strong> · <em>Learning Hardware Design Through Practice</em><br>
+  <sub>
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa">GitHub</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
+  </sub>
+</td>
+</tr>
+</table>
+
+---
+
+<!-- End Header -->
+
+# Key Features
+
+| Feature | Detail | PRD row |
+|---|---|---|
+| Position | Below the coherency point; plain AXI4 on both sides | D1 |
+| Line state | Valid, Dirty; transients live in MSHR and victim entries | D2 |
+| Inclusion | Non-inclusive, non-exclusive | D3 |
+| Geometry | 128 KiB / 64 B / 8 ways default; 32 to 512 KiB, 4 to 16 ways; 16 sets / 2 ways for formal | D4 |
+| Banking | One bank default; `BANKS` 1, 2, 4 reserved | D5 |
+| Misses | `MSHR_COUNT` 1 to 16 (default 8), CAM by line, hits under misses, one back-side ID per MSHR | D6, D10 |
+| Writes | Write-back; full-line writes allocate without a fetch; partial writes merge on a hit and pass through on a miss | D7 |
+| Victims | Captured at miss start, drained oldest-first, `VICTIM_DEPTH` 1 to 4 (default 2) | D7 |
+| Completion | Allocating writes: `BRESP` at the last array beat; pass-through writes: memory's `BRESP` | D7 |
+| Replacement | LRU (default), tree-PLRU, FIFO, RANDOM via `l1_repl` | D8 |
+| Observation | `basalt_monlite` and `basalt_counters` behind `USE_MONITOR` | D9 |
+
+: Table 2.1: Key features

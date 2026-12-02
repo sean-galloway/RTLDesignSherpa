@@ -21,14 +21,20 @@
 
 <!-- End Header -->
 
-# basalt — Shared L2 (direction)
+# basalt — Shared L2
 
 Named for columnar basalt — the layered foundation everything above rests
-on. The cache-ip family's capstone direction: a shared, banked last-level
-cache inserting into onyx's memory side, below the coherency point.
+on. The cache-ip family's shared last-level cache: write-back,
+set-associative and non-inclusive, on onyx's memory side, below the
+coherency point.
 
-**Status: pencil only.** The unit breakdown and open decision rows live in
-[PRD.md](PRD.md) (v0.1, 2026-10-11); every row is OPEN and no RTL is gated
-until onyx v1 exists. See the family [README](../README.md) for the vision
-and the [onyx future-hooks chapter](../onyx-ace-ccu/docs/onyx_has/ch06_integration/03_future_hooks.md)
+**Status: specified, no RTL.** [PRD](PRD.md) v0.3 (2026-12-01) carries a
+recommended candidate on every decision row; none is DECIDED yet. The
+[HAS](docs/basalt_has/basalt_has_index.md) and the
+[MAS](docs/basalt_mas/basalt_mas_index.md) (both 0.1) are written against
+those recommendations. PRD D2 recommends renaming this directory
+`basalt-wb-l2` while nothing depends on its path.
+
+See the family [README](../README.md) for the vision and the
+[onyx future-hooks chapter](../onyx-ace-ccu/docs/onyx_has/ch06_integration/03_future_hooks.md)
 for how basalt attaches without touching the onyx contract.

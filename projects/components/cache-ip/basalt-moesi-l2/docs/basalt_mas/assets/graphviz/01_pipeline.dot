@@ -1,0 +1,51 @@
+// basalt lookup pipeline and the actions its verdict starts - AS PLANNED
+// (MAS 0.1, before the RTL). House style per
+// vault/handbook/authoring/block-diagrams.md. Classes as planned: the pick
+// is a pick; L0 / L1 / act are pipeline registers (Registered); the tag
+// array, park list, MSHRs, victim buffer and hit job queue are Storage.
+digraph basalt_pipeline {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.9", ranksep="0.7", splines=ortho,
+           label=<<B>basalt lookup pipeline - one piece per cycle; the verdict starts one action (as planned)</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    newp  [label="New pieces\nbasalt_front: AR / AW,\nalternating", style="rounded,filled", fillcolor="#E2EFDA"];
+    park  [label="Park list\nPARK_DEPTH waiters,\nready when owner retires", shape=cylinder, fillcolor="#E8DFF5"];
+    ret   [label="Retires\nMSHR install, victim release,\npass-through release", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; ret; park; newp; }
+
+    pick  [label="Pick (cycle t): retire, else replay (hybrid slot pick), else new piece", shape=invtrapezium, fillcolor="#FFF2CC", width=6.5, height=0.5];
+
+    l0    [label="L0 (t): tag read issued (registered);\nline vs MSHR / victim / pass-through CAMs", peripheries=2, fillcolor="#D6E4F0"];
+    tags  [label="Tag array\nbasalt_tag_array", shape=cylinder, fillcolor="#E8DFF5"];
+    { rank=same; l0; tags; }
+
+    l1    [label="L1 (t+1): way hit compare; set-conflict check\nagainst the piece ahead; verdict registered", peripheries=2, fillcolor="#D6E4F0"];
+
+    act   [label="Act (t+2): HIT / ALLOC / PASS / WAIT", shape=invtrapezium, fillcolor="#FFF2CC", width=4.5, height=0.5];
+
+    hjq   [label="Hit job queue\nHJQ_DEPTH 2, port A;\nfences array writes", shape=cylinder, fillcolor="#E8DFF5"];
+    mshr  [label="MSHR + way reserved\nfill AR, victim job", shape=cylinder, fillcolor="#E8DFF5"];
+    vict  [label="Victim slot\ncopy via port B", shape=cylinder, fillcolor="#E8DFF5"];
+    pass  [label="Pass-through register\nowns the line", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; hjq; mshr; vict; pass; }
+    hjq -> mshr -> vict -> pass [style=invis];
+
+    ret  -> pick [xlabel="retire"];
+    park -> pick [xlabel="ready waiter"];
+    newp -> pick [xlabel="piece"];
+    pick -> l0   [penwidth=1.8, xlabel="one piece"];
+    l0   -> tags [dir=both, xlabel="set / ways"];
+    l0   -> l1   [penwidth=1.8, xlabel="piece +\nCAM hits"];
+    l1   -> act  [penwidth=1.8, xlabel="verdict"];
+    l1   -> pick [style=dashed, color="#777777", constraint=false, xlabel="set conflict:\nsquash,\nre-present"];
+    act  -> hjq  [xlabel="HIT (read)"];
+    act  -> mshr [xlabel="ALLOC"];
+    act  -> vict [xlabel="ALLOC,\ndirty victim"];
+    act  -> pass [xlabel="PASS"];
+    act  -> park [style=dashed, color="#777777", constraint=false, xlabel="WAIT"];
+    mshr -> ret  [style=dashed, color="#777777", constraint=false, xlabel="last beat"];
+}
