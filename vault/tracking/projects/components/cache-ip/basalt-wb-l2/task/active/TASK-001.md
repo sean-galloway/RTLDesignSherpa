@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1 and 2 done
+**Status:** active (filed and started 2026-12-02); steps 1-3 done
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -30,7 +30,7 @@ reference rig with a latency stage, and the Nexys A7 with granite.
    MonBus class against a model count. Done 2026-12-02 (below).
 3. **Golden-model parity** (PRD criterion 2). `test_basalt_parity`: a
    single request stream at `MSHR_COUNT = 1` against cache_sim, under
-   LRU, FIFO and RANDOM.
+   LRU, FIFO and RANDOM. Done 2026-12-02 (below).
 4. **Formal** (criterion 3). `formal/basalt/basalt_top` at the tiny
    geometry, with the MAS 5.2 properties, each with a mutant. Every run is
    time-boxed, and the full suite runs once at the end.
@@ -191,3 +191,37 @@ sweeps measure it on real traffic.
   - The 15% cell: 215 dropped, 215 reported.
   - The 2% cell: 1,957 short, 255 reported (saturated, as designed).
 - `test_basalt_counters`: 807 and 808 checks, 0 mismatches.
+
+## Step 3 (2026-12-02)
+
+`test_basalt_parity` replays a committed cache_sim trace (common-ip
+`dv/traces/`, word addresses x 4) as one serial stream of whole-line
+write-back reads at `MSHR_COUNT = 1`. The pytest wrapper runs the JS
+golden through common-ip's `cache_sim_harness`, and the TB requires:
+
+- `cnt_rd_hit` and `cnt_rd_miss` exactly equal to cache_sim's hits and
+  misses;
+- zero replacement fallbacks and zero pass-throughs;
+- every read's bytes still matching the shadow.
+
+RANDOM uses the recorded LFSR extension, as amber and jet do.
+
+No RTL change was needed. The victim way is `l1_repl`'s with no
+invalid-way preference (step 1), which is what makes the counts line up.
+The three policies give different counts on walk_16k, so the cells
+discriminate between them. A mutant that drops the LRU update on hits
+(`repl_hit` = 0) is killed: walk_16k LRU gives 14,615 hits against
+cache_sim's 14,593.
+
+The parity gap with `MSHR_COUNT > 1` (PRD criterion 2: concurrent misses
+diverting from `l1_repl`'s choice) is counted by `cnt_repl_fallback` in
+the `test_basalt_top` grid, not measured against a trace.
+
+**Results:** area FULL from `make clean-all`, 165/165, 0 reruns, 0
+channel timeouts:
+
+- `test_basalt_parity`: 47 cells (FUNC 8, FULL 39), 920,544 trace
+  accesses. Every cell matched cache_sim exactly; the golden totals
+  were 587,176 hits and 333,368 misses.
+- `test_basalt_top`: 116 cells, 19,875,907 byte checks, 0 mismatches.
+- `test_basalt_counters`: both cells clean.

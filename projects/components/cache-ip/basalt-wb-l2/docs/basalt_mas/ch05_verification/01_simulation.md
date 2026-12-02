@@ -28,7 +28,7 @@ Pattern-B cocotb under `dv/`, at gate / func / full, through the area Makefile (
 | Test | Drives | Checks |
 |---|---|---|
 | `test_basalt_top` | RDS-DV AXI4 masters above (four readers on three IDs, two writers), AXI4 slave BFMs with a MemoryModel below (out of order, R interleaved, randomized ready and latency), a randomized MonBus ready | every read byte against the shadow plus the writes in flight with it; a final exact read-back of every touched line; every read and write given exactly one verdict (counter conservation); every MonBus class against its counter, net of the drop reports |
-| `test_basalt_parity` | a single request stream from the trace suite at `MSHR_COUNT = 1` | hit and miss counts equal the cache simulator's for LRU / FIFO / RANDOM |
+| `test_basalt_parity` | a committed cache_sim trace (common-ip `dv/traces/`) replayed as one serial stream of whole-line write-back reads at `MSHR_COUNT = 1` | `cnt_rd_hit` and `cnt_rd_miss` equal the cache_sim JS golden's hits and misses exactly, for LRU, FIFO and RANDOM (the recorded LFSR extension), with no replacement fallback; every read's data against the shadow |
 | `test_basalt_counters` | a directed sequence at the 16-set geometry, `USE_MONITOR` 1 and 0 | each step's exact counter deltas and MonBus packets: miss and fill, hit, write hit, merge, allocations with a clean and a dirty victim, a non-cacheable pass-through, Device read and write over held dirty lines, an errored fill (SLVERR once, the line re-fetched after), the perf mask, the address window |
 
 : Table 5.1: Tests
