@@ -1,16 +1,20 @@
 # memory-controllers — task lane
 
-**Next ID: MC-034** — never recycle a number.
+**Next ID: MC-035** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 29 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
 ## Open
+
+- **MC-034** -- pumice's command CAMs split per bank: 8 CAMs a direction, each keyed `{row,col}`, a per-bank
+  nomination then a cross-bank pick over 16 candidates, keeping combining, snarf, QoS and same-id order. Admission
+  stays on the pool condition (shared slot pool). Out of MC-033. [open/MC-034.md](open/MC-034.md).
 
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
