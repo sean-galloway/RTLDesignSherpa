@@ -1,0 +1,11 @@
+snapshot,part,target_period_ns,setup_uncertainty_ns,top,recovery_mode,a_ext,directives_place_physopt_route,routed,wns_ns,period_ns,mhz,worst_levels,worst_start,worst_end,slice_luts,slice_registers,ramb36,dsp,unrouted_signals,util_source
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_core,CKPT_RESTORE,1,Default/Default/Default,no,,,,,,,55296,17693,0,4,7093,synth
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_core,CKPT_RESTORE,1,ExtraTimingOpt/AggressiveExplore/AggressiveExplore,yes,-23.011,36.34,27.5,36,u_lsu/r_a_imm_reg[5]/C,u_rob/r_iss_reg[19][12]/D,56088,17855,0,4,,routed
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_core,CKPT_RESTORE,1,AltSpreadLogic_high/Default/Default,yes,-18.400,31.73,31.5,47,u_lsu/r_a_base_reg[0]/C,u_rob/r_iss_reg[19][13]/D,56089,17860,0,4,,routed
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_core,CKPT_RESTORE,0,Default/Default/Default,yes,-20.020,33.35,30.0,45,u_lsu/r_a_imm_reg[2]/C,u_rob/r_iss_reg[30][11]/D,55072,17672,0,4,,routed
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_core,FLUSH_RESTART,1,Default/Default/Default,yes,-17.716,31.05,32.2,40,u_lsu/r_a_base_reg[3]/C,u_rob/r_iss_reg[12][8]/D,54491,17041,0,4,,routed
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_core,FLUSH_RESTART,1,ExtraTimingOpt/AggressiveExplore/AggressiveExplore,yes,-23.452,36.79,27.2,40,u_lsu/r_a_imm_reg[0]/C,u_rob/r_iss_reg[31][10]/D,54526,17020,0,4,,routed
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_top,CKPT_RESTORE,1,Default/Default/Default,yes,-17.782,31.12,32.1,41,u_core/u_lsu/r_a_imm_reg[9]/C,u_core/u_rob/r_iss_reg[8][10]/D,58211,19671,9,4,,routed
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_top,CKPT_RESTORE,1,ExtraTimingOpt/AggressiveExplore/AggressiveExplore,no,,,,,,,57554,19452,9,4,4517,synth
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_top,FLUSH_RESTART,1,Default/Default/Default,yes,-17.958,31.29,32.0,41,u_core/u_lsu/r_a_base_reg[15]/C,u_core/u_rob/r_iss_reg[20][15]/D,57228,18859,9,4,,routed
+ab9b67a75,xc7a100tcsg324-1,13.333,0.2,gyrfalcon_top,FLUSH_RESTART,1,ExtraTimingOpt/AggressiveExplore/AggressiveExplore,yes,-26.589,39.92,25.0,41,u_core/u_lsu/r_a_base_reg[1]/C,u_core/u_rob/r_iss_reg[18][12]/D,57209,18814,9,4,,routed

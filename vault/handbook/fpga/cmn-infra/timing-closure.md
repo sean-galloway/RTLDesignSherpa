@@ -74,3 +74,32 @@ What this made of two of the night's results: pumice sys75 FPGA SKU at
 +0.083 .. +0.230 is at the edge of the budget, not comfortably closed;
 granite sys100 is not closed at all and its binding cone is the bank pick's
 hold / select loop (MC-010 row 15). Both are tracked in MC-011.
+
+## Far from closure on a nearly full part (2026-12-02)
+
+gyrfalcon's G22 sweep (riscv-ip/gyrfalcon-rv32ima TASK-004): an
+out-of-order core at 87 to 92% of the Nexys A7's LUTs, 18 ns past a
+13.333 ns target, ten routed OOC builds over three directive sets.
+
+- **Whether it routes at all is the placer's draw.** The default core
+  failed to route under Default directives (7,093 signals on congestion,
+  87% LUTs) while the bigger cached top (92%) routed. AltSpreadLogic_high
+  placement routed the same netlist. Above about 85% LUTs, report a build
+  that does not route as "no route under directive X", and try the
+  spreading placer before calling it unroutable.
+- **Timing-driven directives make it worse.** ExtraTimingOpt placement
+  with AggressiveExplore phys_opt and route cost 5 to 9 ns against
+  Default where they routed, and failed to route one build Default
+  routed. They trade congestion for slack the path cannot use when it is
+  2x the period long.
+- **So the directive spread can exceed every design difference.** Up to
+  9 ns across directive sets, while gyrfalcon-A on against off is 534
+  LUTs (0.9%) of logic off the worst path. A comparison between builds
+  holds the directive set fixed and says which.
+- **The same netlist and directives reproduce exactly** (the cached top
+  matched its previous run to the picosecond). A rerun measures nothing;
+  the band comes only from changing the directives, as above.
+- **Re-measure every top a change lands in.** Stage 5 put a new worst path
+  in the LSU, inside the core, but re-measured only the cached top; the
+  core's earlier 38 MHz stood in two books for two stages until the sweep
+  found it at 30 to 32 MHz.

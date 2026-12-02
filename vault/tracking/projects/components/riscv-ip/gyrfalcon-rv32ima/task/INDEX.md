@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/riscv-ip/gyrfalcon-rv32ima — tasks
 
-**Next ID: TASK-004** — never recycle a number, even when its item closed.
+**Next ID: TASK-005** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -14,7 +14,7 @@ by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 3 | done (kept for history) |
+| [closed/](closed/) | 4 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -30,3 +30,4 @@ by construction rather than by discipline.
 - **TASK-001** — build gyrfalcon in the PRD §7 stages (scalar OoO, M unit, dual issue, predictor + CKPT_RESTORE, caches, gyrfalcon-A); all six done 2026-11-29 to 2026-12-01
 - **TASK-002** — gyrfalcon HAS and MAS v0.1 (the whole PRD machine, stage 1 as built, stages 2-6 as plan with open questions) and the stage-1 workbook; for owner review before TASK-001 stage 2
 - **TASK-003** — targeted formal (PRD §5): ROB in-order commit by k-induction (unbounded, 4 and 8 entries); rename, precision, liveness and the SC reservation by BMC from reset, both modes; 25 mutants killed; closed 2026-12-01
+- **TASK-004** — FPGA measurement (G22): the finished design OOC on xc7a100t-1, 31 to 32 MHz core and cached top, both modes; the stage-5 LS path limits all; default core routes only with the spreading placer; closed 2026-12-02

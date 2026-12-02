@@ -166,3 +166,29 @@ Clock and area (G22, out of context, xc7a100t-1, 0.2 ns uncertainty; both builds
 
 gyrfalcon-A costs 534 LUTs (0.9%) and 247 flip-flops. The worst path in both builds is stage 5's (stage A's address and buffer search into the LS select and `r_iss`); the A unit was kept off it deliberately (it is beside the CSR unit, not in the LSU), and the 2 ns between the two builds is routing on a 91%-full part, not logic.
 
+
+## The finished design (G22, measured)
+
+Each stage above measured the build it changed. This is the finished design measured once: one snapshot of the pushed tree (no RTL change since stage 6), gyrfalcon-A on, the core and the cached top in both recovery modes, out of context on the Nexys A7 part (xc7a100tcsg324-1) against the 75 MHz floor with the 0.2 ns uncertainty budget (TASK-004; every run in `docs/csv/g22_ooc_2026-12-02.csv`). Directives are place / phys_opt / route: Default is Default for all three; Spread is AltSpreadLogic_high placement with Default for the other two; Timing is ExtraTimingOpt placement with AggressiveExplore phys_opt and route. LUTs and FFs come from the routed netlist, or from synthesis where the build did not route. Every core build uses four DSPs and no block RAM; every top build, four DSPs and nine RAMB36 (amber and the I\$).
+
+| Build (`A_EXT = 1`) | Directives | Period (ns) | MHz | Levels | LUTs | FFs |
+|--------------------|----------|---------:|------:|-------:|--------:|--------:|
+| `gyrfalcon_core`, `CKPT_RESTORE` | Default | no route | - | - | 55,296 | 17,693 |
+| `gyrfalcon_core`, `CKPT_RESTORE` | Spread | 31.73 | 31.5 | 47 | 56,089 | 17,860 |
+| `gyrfalcon_core`, `CKPT_RESTORE` | Timing | 36.34 | 27.5 | 36 | 56,088 | 17,855 |
+| `gyrfalcon_core`, `FLUSH_RESTART` | Default | 31.05 | 32.2 | 40 | 54,491 | 17,041 |
+| `gyrfalcon_core`, `FLUSH_RESTART` | Timing | 36.79 | 27.2 | 40 | 54,526 | 17,020 |
+| `gyrfalcon_top`, `CKPT_RESTORE` | Default | 31.12 | 32.1 | 41 | 58,211 | 19,671 |
+| `gyrfalcon_top`, `CKPT_RESTORE` | Timing | no route | - | - | 57,554 | 19,452 |
+| `gyrfalcon_top`, `FLUSH_RESTART` | Default | 31.29 | 32.0 | 41 | 57,228 | 18,859 |
+| `gyrfalcon_top`, `FLUSH_RESTART` | Timing | 39.92 | 25.0 | 41 | 57,209 | 18,814 |
+
+: G22, the finished design
+
+**gyrfalcon runs at 31 to 32 MHz**, core or cached top, either recovery mode: about 42% of the 75 MHz floor. G22 is "report, don't chase"; this is the number.
+
+- **One path family limits every build**, the stage-5 one: stage A's address add and store-buffer search, the move / hold decision, the LS station's eligibility and oldest-first select, into the issue-sequence stamp in the ROB (`r_iss`, G19). 40 to 47 logic levels, 74 to 78% of the delay routing. Stage 5 put the per-port stall in the LSU, which is in the core, so the cacheless core carries it too. The core was not re-measured at stage 5 and its 38 MHz stage-4 figure stood until this sweep; with gyrfalcon-A off at the same snapshot it routes at 30.0 MHz (33.35 ns, 45 levels), so the loss is stage 5's, not the A unit's.
+- **The default core does not route with the Default directives.** 7,093 signals failed on congestion at 87% of the part's LUTs, while the cached top, at 92%, routed. At this fill, whether a build routes is the placer's draw. With the Spread set it routes at 31.5 MHz, which is the core's G22 figure.
+- **The timing-driven directives are worse, not better.** The Timing set cost 5 to 9 ns where it routed, and failed to route the cached top. On a part this full they trade congestion for nothing. The spread between directive sets (up to 9 ns) is larger than any difference between builds, so a G22 comparison holds the directives fixed.
+- **Vivado is deterministic on unchanged input:** the cached top at the default build reproduced stage 6's run exactly (-17.782 ns WNS, the same path).
+- **Build log:** every build raises `[Netlist 29-72] Incorrect value '1'b0' specified for property 'KEEP'` at `gyrfalcon_core.sv` (the ALU stations' `gyrfalcon_rs` instance). The station's parameter is named `KEEP`, which Vivado also reads as its `keep` attribute when it links the hierarchical cell, and drops as a malformed attribute value; synthesis has already elaborated the parameter. It is a naming collision, reported, not changed here.

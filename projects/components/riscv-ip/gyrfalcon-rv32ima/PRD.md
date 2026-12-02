@@ -375,7 +375,7 @@ Generate-gated on `A_EXT` (spec):
 | G19 | RVFI extras | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** `NRET = COMMIT_W`; add per-slot ROB index, issue order and dispatch-to-commit latency for the TB and core_drills mode 4 | RVFI, drill |
 | G20 | A-extension execution | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** LR/SC/AMO non-speculative at the ROB head after the store buffer drains; reservation granularity one aligned word. Built at stage 6 (2026-12-01): the head A unit on the data port, the A op dispatching normally (one in flight) with younger loads held behind it; the reservation cleared by any SC, trap or mret | LSU, gyrfalcon-A formal |
 | G21 | `aq`/`rl` | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** satisfied by construction under G20; decoded, carried, reported on RVFI; the book explains why one hart cannot observe them. The spec's "acquire at execute, release at commit" becomes real only with speculative A ops or a second observer | book, onyx N2 |
-| G22 | FPGA target | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** report, don't chase (spec non-goal); measure OOC on the Nexys A7 (xc7a100t-1) with the 0.2 ns uncertainty budget, against the 75 MHz floor the owner set for peregrine (P14, "the slowest clock I want is 75mhz"). Wakeup/select and the rename bypass are the expected critical paths. Measured at stage 4: 38 to 40 MHz (25.05 and 26.07 ns in two runs of the default), the worst path commit decode into wakeup and select (HAS Chapter 5) | timing, book |
+| G22 | FPGA target | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** report, don't chase (spec non-goal); measure OOC on the Nexys A7 (xc7a100t-1) with the 0.2 ns uncertainty budget, against the 75 MHz floor the owner set for peregrine (P14, "the slowest clock I want is 75mhz"). Wakeup/select and the rename bypass are the expected critical paths. Measured at stage 4: 38 to 40 MHz (25.05 and 26.07 ns in two runs of the default), the worst path commit decode into wakeup and select (HAS Chapter 5). The finished design (2026-12-02, TASK-004): 31 to 32 MHz, core and cached top in both modes, the stage-5 stage-A-into-LS-select path; the default core routes only with the congestion-spreading placer | timing, book |
 
 ## 7. Deliverables & sequencing
 
@@ -398,7 +398,7 @@ Generate-gated on `A_EXT` (spec):
    6. **gyrfalcon-A.** Gate: rv32ua, arch-test A, the A directed suite;
       the baseline still identical.
 2. Targeted formal (§5). Built 2026-12-01 (TASK-003, `formal/gyrfalcon/`).
-3. FPGA measurement (G22).
+3. FPGA measurement (G22). Measured 2026-12-02 (TASK-004, HAS Chapter 5).
 4. `gyrfalcon_has` and `gyrfalcon_mas` v0.1.
 5. Book: *Simplified RV32IMA: gyrfalcon — out-of-order execution*, with
    the atomics chapter for gyrfalcon-A, the `RECOVERY_MODE` measurement,
@@ -478,3 +478,13 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   (0-13 / 0-13); bounded liveness (10 advancing cycles, measured)
   and the SC reservation (0-20 / 0-19). 25 mutants killed, each by
   its own property; no RTL bug found.
+- 2026-12-02: FPGA measurement (§7 item 3, G22, TASK-004): the finished
+  design on one snapshot, out of context on xc7a100t-1 with the 0.2 ns
+  budget. 31 to 32 MHz for the core and the cached top in both recovery
+  modes, against the 75 MHz floor; reported, not chased. One path limits
+  all of them: stage 5's stage-A hold into the LS select and `r_iss`,
+  which put the core itself at 30 to 32 MHz (its 38 MHz stage-4 figure had
+  not been re-measured). The default core fails to route with the Default
+  directives (congestion, 87% of the LUTs) and routes at 31.5 MHz with the
+  congestion-spreading placer; the timing-driven directives were 5 to 9 ns
+  worse.
