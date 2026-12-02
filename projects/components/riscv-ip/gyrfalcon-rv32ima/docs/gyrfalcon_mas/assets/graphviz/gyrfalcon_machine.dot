@@ -8,19 +8,20 @@
 // which writes the committed map, the CSR file and the store buffer's
 // commit pointer, trains the predictor, and redirects fetch (dashed
 // sideband); a mispredict resolved in an ALU restores the rename checkpoint
-// and redirects fetch a cycle later (CKPT_RESTORE). Dashed boxes are
-// planned, labelled with the stage that builds them.
+// and redirects fetch a cycle later (CKPT_RESTORE). With A_EXT = 1 the
+// head A unit beside the CSR file performs LR / SC / AMOs on the data port
+// at the ROB head and returns rd on a claimed CDB1 (stage 6).
 // Source of truth: rtl/top/gyrfalcon_core.sv.
 digraph gyrfalcon_machine {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.5", ranksep="0.55", splines=ortho, newrank=true,
            labelloc=t, labeljust=c,
-           label=<<B>gyrfalcon_core - in-order front end, out-of-order execution, in-order commit (stages 1-4 solid, later stages dashed)</B>>];
+           label=<<B>gyrfalcon_core - in-order front end, out-of-order execution, in-order commit (as built, stages 1-6)</B>>];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
-    imem  [label="Instruction port\nimem_addr -> imem_rdata[63:0], the aligned pair\n(I$, FETCH_W = 2: stage 5)", style="rounded,filled", fillcolor="#E2EFDA"];
+    imem  [label="Instruction port\nimem_addr -> imem_rdata[63:0], the aligned pair\n(cached build: the I$, FETCH_W = 2)", style="rounded,filled", fillcolor="#E2EFDA"];
     pc    [group=C, label="Fetch: PC register\nflush > restore > decode redirect >\nguess target or next word", peripheries=2, fillcolor="#D6E4F0", width=3.2];
     bp    [label="Predictor rv32_bpred\nFETCH_W = 2, BTB 32, BHT 256\ntrained at commit", shape=cylinder, fillcolor="#E8DFF5"];
     freg  [group=C, label="Fetch buffer, two slots\nr_fb_v, r_fb_pc, r_fb_insn, the guess\nkeeps what did not dispatch", peripheries=2, fillcolor="#D6E4F0", width=3.2];
@@ -39,12 +40,13 @@ digraph gyrfalcon_machine {
     sb    [label="Store buffer\n8 entries, in program order\ndrains after commit", shape=cylinder, fillcolor="#E8DFF5"];
 
     prf   [label="PRF: gyrfalcon_prf\n64 x 32, p0 = 0\n9 reads, 2 writes", shape=cylinder, fillcolor="#E8DFF5"];
-    cdb   [label="CDB0 = head CSR | M unit | ALU0\nCDB1 = LSU B | ALU1 (LSU first)", shape=trapezium, fillcolor="#FFE699"];
+    cdb   [label="CDB0 = head CSR | M unit | ALU0\nCDB1 = A unit (claimed) | LSU B | ALU1", shape=trapezium, fillcolor="#FFE699"];
 
     cmt   [label="Commit, two a cycle\nhead: interrupt > exception > commit,\nCSR unit, flush + redirect;\nslot 1: plain commits only;\ntrains the predictor", width=3.0];
     csr   [label="CSR file\nrv32_csr - u_csr", peripheries=2, fillcolor="#D6E4F0"];
+    amo   [label="Head A unit (A_EXT = 1)\nLR / SC / AMO at the ROB head;\nreservation word", peripheries=2, fillcolor="#D6E4F0"];
 
-    bar   [label="Data port (cacheless contract):  dmem_req, dmem_addr, dmem_wstrb, dmem_wdata -> dmem_rdata next cycle   |   mem_wait in (holds every register)   |   amber D$: stage 5",
+    bar   [label="Data port (cacheless contract):  dmem_req, dmem_addr, dmem_wstrb, dmem_wdata -> dmem_rdata next cycle   |   mem_wait in (holds every register)   |   cached build: amber D$ over AXI4",
            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11.0, height=0.5, fontsize=11];
 
     // ---- the instruction, top-down ----
@@ -84,6 +86,9 @@ digraph gyrfalcon_machine {
     cmt  -> ren  [xlabel="commit map,\nfree old pd"];
     cmt  -> csr  [xlabel="read / write,\ntrap, mret"];
     cmt  -> sb   [xlabel="commit\n0-2 stores"];
+    cmt  -> amo  [xlabel="head A op"];
+    amo  -> bar  [xlabel="read,\nwrite"];
+    amo  -> cdb  [color="#1A7A1A", xlabel="rd"];
 
     // ---- redirects (sideband) ----
     pc -> cmt [dir=back, style=dashed, color="#777777", xlabel="flush redirect\n(trap, mret, fence.i;\nmispredict: FLUSH_RESTART)"];
@@ -94,11 +99,11 @@ digraph gyrfalcon_machine {
     { rank=same; ren; dsp; rob; }
     { rank=same; rs0; rs1; rsl; }
     { rank=same; alu0; alu1; mdu; lsu; }
-    { rank=same; cmt; csr; cdb; prf; sb; }
+    { rank=same; cmt; csr; amo; cdb; prf; sb; }
     // left-to-right order within the ranks
     bp -> pc -> imem [style=invis];
     ren -> dsp -> rob [style=invis];
     rs0 -> rs1 -> rsl [style=invis];
     alu0 -> alu1 -> mdu -> lsu [style=invis];
-    cmt -> csr -> cdb -> prf -> sb [style=invis];
+    cmt -> csr -> amo -> cdb -> prf -> sb [style=invis];
 }

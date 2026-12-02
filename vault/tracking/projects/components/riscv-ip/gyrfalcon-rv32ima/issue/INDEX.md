@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/riscv-ip/gyrfalcon-rv32ima — issues
 
-**Next ID: ISSUE-001** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-002** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed: it resolves INTO a bug, a task, or a recorded no-action.
 
@@ -12,15 +12,14 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 0 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
-
-(none)
+- **ISSUE-001** — `fence` lets younger cached loads issue before older stores drain; PRD §4.5 says it does not (invisible on one hart; decide: amend PRD or hold loads)
 
 ## Active
 

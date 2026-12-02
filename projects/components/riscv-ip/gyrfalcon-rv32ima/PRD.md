@@ -65,7 +65,13 @@ What depends on gyrfalcon:
 - **No performance target.** gyrfalcon is a teaching core. CPI and clock
   are reported, not chased (spec non-goal). It will be slower per clock
   than a well-tuned in-order core on many kernels, and the book should say
-  so with numbers.
+  so with numbers. *Measured 2026-12-02 (TASK-005): not per clock;
+  per second, yes.* Against peregrine on the same images, gyrfalcon takes
+  0.52 to 0.73 of the cycles on all eight C kernels, with the same
+  mispredicts. It takes more cycles only on trap-heavy and BTB-thrash
+  stress streams (up to 1.24). At 31.5 / 32.1 MHz against 75 MHz it takes
+  1.41 to 1.47 times as long on the kernels without the multiply one
+  (book Chapter 10, `docs/csv/vs_peregrine.csv`).
 - **No F, C or D extension.** F is garuda's.
 - **No supervisor or user mode, no MMU and no PMP** (peregrine's
   machine-mode-only scope).
@@ -403,7 +409,8 @@ Generate-gated on `A_EXT` (spec):
 5. Book: *Simplified RV32IMA: gyrfalcon — out-of-order execution*, with
    the atomics chapter for gyrfalcon-A, the `RECOVERY_MODE` measurement,
    S&L ch6 (PowerPC 620) as the case study and ch7 (P6) as the contrast
-   (alignment R3), and the H&P §3.7 divergence stated.
+   (alignment R3), and the H&P §3.7 divergence stated. Written 2026-12-02 (TASK-005,
+   `docs/simplified_rv32ima/`, 0.1).
 6. core_drills mode 4, the rename/ROB viewer, held to the RTL by a
    generated fixture as modes 1–3 are.
 
@@ -488,3 +495,13 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   directives (congestion, 87% of the LUTs) and routes at 31.5 MHz with the
   congestion-spreading placer; the timing-driven directives were 5 to 9 ns
   worse.
+- 2026-12-02: the book (§7 item 5, TASK-005): *Simplified RV32IMA:
+  gyrfalcon* 0.1, ten chapters, the 620 as the case study and the P6 as
+  the contrast, the H&P §3.7 departure stated, the `RECOVERY_MODE` and
+  A-op measurements. For its last chapter a head-to-head against
+  peregrine on the same images (`test_gyrfalcon_vs_peregrine.py`, eight C
+  kernels, the predictor streams, `m_basic`): §2's "slower per clock"
+  did not hold (0.52-0.73 of peregrine's cycles on every kernel); per
+  second it did, at 31-32 MHz against 75. Found while writing: ISSUE-001
+  (`fence` does not hold younger loads; §4.5 says it does), and the
+  riscv-arch-test I and privilege suites listed in §5 were never run.

@@ -902,7 +902,7 @@ whether a run finished:
 - **State a property pointwise and it is inductive; state it as a
   partition and it is a pigeonhole.** The ROB's set (each live entry's
   stored fields equal the shadow's, pointer for pointer) closes by
-  k-induction in 12 s at 4 entries and 109 s at 8, unbounded. The rename
+  k-induction in 13 s at 4 entries and 117 s at 8, unbounded. The rename
   set includes "every physical register is in exactly one of {map, free
   list, in-flight old mapping}". With every helper invariant that induction
   asked for, the induction step still sat 25+ minutes at k = 1 and k = 2, and

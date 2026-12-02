@@ -25,6 +25,8 @@
 
 gyrfalcon has no performance target (PRD §2): CPI and clock are reported, not chased, and the book is expected to say, with numbers, that it is slower per clock than a well-tuned in-order core on many kernels.
 
+**Against peregrine, measured (TASK-005).** The expectation held per second and not per clock. The test ran the same images on both cores (`test_gyrfalcon_vs_peregrine.py`, every cell checked against spike, all builds retiring the same trace; `docs/csv/vs_peregrine.csv`). On the eight C kernels gyrfalcon took 180,392 cycles against peregrine's 294,544 with `MUL_DSP = 1` (0.61; 0.52 to 0.73 per kernel), IPC 1.43 against 0.87, with the same 2,108 mispredicts. It takes more cycles only on stress streams: `trap_shadow` 1.24, `btb_alias` 1.06, `interlock` 1.05, `jalr_targets` 1.03. At the measured clocks (below, and peregrine's 75 MHz) it takes 1.41 to 1.47 times as long on the kernels without `matmul`. The book's Chapter 10 has the tables.
+
 ## Latencies (built, stages 1-4)
 
 | Path | Cycles | Note |

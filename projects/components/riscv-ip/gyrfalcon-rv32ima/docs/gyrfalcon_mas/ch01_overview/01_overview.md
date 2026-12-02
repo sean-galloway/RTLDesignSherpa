@@ -27,7 +27,7 @@
 
 ![The gyrfalcon machine](../assets/graphviz/gyrfalcon_machine.png)
 
-**Source:** [gyrfalcon_machine.dot](../assets/graphviz/gyrfalcon_machine.dot). Solid boxes are built (stages 1-4); dashed boxes are planned, labelled with their stage.
+**Source:** [gyrfalcon_machine.dot](../assets/graphviz/gyrfalcon_machine.dot). Every box is built (stages 1-6); the head A unit exists only with `A_EXT = 1`, and the I\$ and amber stand behind the two ports in the cached build (`gyrfalcon_top`).
 
 An instruction flows down the center column in program order (fetch, the two-slot fetch buffer, decode / rename / dispatch two a cycle, the ROB), waits in a reservation station, executes out of order in ALU0, ALU1 or the LSU, broadcasts its result on a CDB into the PRF, and climbs back to the ROB as a completion. The head of the ROB commits in program order; a committed store drains to the data port from the store buffer.
 

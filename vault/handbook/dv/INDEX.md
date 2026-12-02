@@ -15,6 +15,7 @@ summary: Verification practice - frameworks, determinism, coverage, formal.
 - [[randomization]] - the 19 FlexConfigGen profiles; random traffic does NOT prove fairness; choices drawn from one linear hash with XOR keys are correlated
 - [[arbiter-compliance-model]] - it advances during REPLAY, not live; the three
   defects that made a correct arbiter look broken; never quiet it by name
+- [[core-head-to-head]] - comparing two cores per clock: same images, one RVFI cycle definition, trace equality across builds, every differing unit default run both ways (the multiplier decided the default comparison), per-second as stated arithmetic (gyrfalcon vs peregrine, 2026-12-02)
 - [[measure-over-the-window]] - phase assertions read that phase's deltas; a
   cumulative metric scores whatever ran before it
 - [[dram-cycle-model]] - Ramulator 2 + this repo's DDR2 class replays the board's
