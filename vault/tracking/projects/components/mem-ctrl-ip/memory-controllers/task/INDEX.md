@@ -4,18 +4,13 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 28 | done (kept for history) |
+| [closed/](closed/) | 29 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
 ## Open
-
-- **MC-033** -- the FR-FCFS classify cone's two measured FPGA cuts: a
-  store-held per-entry row-hit bit (up to -1,264 LUT, +0.79 ns) and the
-  same-cycle pick feedback (-525 LUT, +0.65 ns). Out of MC-032.
-  [open/MC-033.md](open/MC-033.md).
 
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
@@ -51,6 +46,11 @@
 
 ## Closed
 
+- **MC-033** -- the FR-FCFS classify cone's two FPGA cuts. CLOSED 2026-12-02: cut 1, the store-held row-hit bit
+  (`mc_row_hit_track`, `ROW_HIT_HELD`), taken: controller -1,330 LUT, WNS +0.030 -> +0.292, proven equal. Cut 2,
+  the same-cycle pick feedback, not taken: the filed cut cost `col_major` 7-12 % on the proxy, and the page-mode
+  variant was a board net loss (open-page `col_major` -5 to -7 %, defaults `mixed_bl8` 531 -> 417 write).
+  [closed/MC-033.md](closed/MC-033.md).
 - **MC-032** -- pumice's FR-FCFS read row turn behind an RDA at the JEDEC floor. CLOSED 2026-12-01:
   `AP_NEXT_ROW_EARLY` (the early read ACT, gated on an empty column snapshot, and the new row's speculative
   column exempt from the AP guard); board `col_major_bl8` read 353 -> 383 (granite 390). The classify fold
