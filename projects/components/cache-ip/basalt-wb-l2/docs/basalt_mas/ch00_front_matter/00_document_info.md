@@ -61,5 +61,6 @@ This document is the Micro-Architecture Specification (MAS) for `basalt`, the sh
 |---|---|---|
 | 0.1 | 2026-12-01 | First book, against PRD v0.3 and HAS 0.1. |
 | 0.1 | 2026-12-02 | Reconciled to the step-1 RTL (basalt TASK-001), at the same revision (unreleased book): bursts are not split (regular bursts looked up once, everything else walked and passed whole); one lookup per two cycles, no set-conflict squash; the read table replaces the ID table, the park list and the four shared R buffers, with two line buffers per entry and every fill forwarded; writes use the write slot, not an MSHR; an allocation writes its tag at the verdict; the victim way is `l1_repl`'s, no invalid-way preference; a way stays reserved while its victim is copied out; the R pick interleaves across IDs (a FUNC hang); master IDs are entry indices; the tag array is a plain block RAM per way (`sdpram_core` is an AXI slave). |
+| 0.1 | 2026-12-02 | The observer as built (TASK-001 step 2): codes `0x30`-`0x3A`, agent `0x00A4`; `RD_HIT` carries the read-table entry (not the ID), `WR_MERGE` the beats and a whole-line flag (not a strobe count), `EVICT` the slot; `WR_MERGE` covers every write hit; the class-to-counter identities (Chapter 4.1); the port list's MonBus and configuration ports. |
 
 : Revision history

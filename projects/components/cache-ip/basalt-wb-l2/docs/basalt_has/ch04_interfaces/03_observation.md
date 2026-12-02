@@ -28,16 +28,16 @@ Behind `USE_MONITOR` (PRD D9), in `basalt_top`: `basalt_monlite` turns event tap
 | Event class | When |
 |---|---|
 | `RD_HIT` | a read's lookup hits |
-| `RD_MISS` | a `RD_LINE` allocates |
-| `WR_ALLOC` | a `WR_LINE` installs |
-| `WR_MERGE` | a partial write merges into a held line |
-| `PASS` | a line piece passes through |
-| `EVICT` | a Device access evicts a held line |
+| `RD_MISS` | a whole-line read allocates |
+| `WR_ALLOC` | a whole-line write allocates |
+| `WR_MERGE` | a write hits a held line (whole or partial) |
+| `PASS` | an access passes through, or a Device or odd-shaped access starts its walk |
+| `EVICT` | a Device or odd-shaped access's walk evicts a held line |
 | `FILL` | a fill issues on the master port |
 | `VICTIM` | a victim drain completes |
 | `VICT_ERR` | a victim drain is answered with an error |
-| `MSHR_FULL` | an allocating miss stalls for an entry |
-| `VICT_FULL` | an allocating miss stalls for a victim slot |
+| `MSHR_FULL` | an allocating read waits for an entry |
+| `VICT_FULL` | an allocation or a walk waits for a victim entry |
 
 : Table 4.2: MonBus event classes
 

@@ -27,10 +27,10 @@ Pattern-B cocotb under `dv/`, at gate / func / full, through the area Makefile (
 
 | Test | Drives | Checks |
 |---|---|---|
-| `test_basalt_top` | RDS-DV AXI4 master BFM above, AXI4 memory-slave BFM below with randomized ready and latency | the shadow-memory scoreboard on every read beat; `BRESP` only after the write is observable; per-ID order |
+| `test_basalt_top` | RDS-DV AXI4 masters above (four readers on three IDs, two writers), AXI4 slave BFMs with a MemoryModel below (out of order, R interleaved, randomized ready and latency), a randomized MonBus ready | every read byte against the shadow plus the writes in flight with it; a final exact read-back of every touched line; every read and write given exactly one verdict (counter conservation); every MonBus class against its counter, net of the drop reports |
 | `test_basalt_parity` | a single request stream from the trace suite at `MSHR_COUNT = 1` | hit and miss counts equal the cache simulator's for LRU / FIFO / RANDOM |
-| `test_basalt_counters` | directed sequences | every counter and MonBus class against a model count |
+| `test_basalt_counters` | a directed sequence at the 16-set geometry, `USE_MONITOR` 1 and 0 | each step's exact counter deltas and MonBus packets: miss and fill, hit, write hit, merge, allocations with a clean and a dirty victim, a non-cacheable pass-through, Device read and write over held dirty lines, an errored fill (SLVERR once, the line re-fetched after), the perf mask, the address window |
 
 : Table 5.1: Tests
 
-The grid crosses `CACHE_KB` / `WAYS` (including the 16-set / 2-way formal geometry) x `REPL_POLICY` x `MSHR_COUNT` (1, 2, 8, 16) x `VICTIM_DEPTH` (1, 2, 4) x traffic (line reads and writes; partial, multi-line, WRAP and FIXED bursts; non-modifiable accesses; reused and distinct IDs). The FULL level runs the largest seeds per cell. Then onyx's pair-rig grid runs with `basalt_top` on onyx's memory port, unchanged.
+The `test_basalt_top` FULL grid crosses `CACHE_KB` / `WAYS` {2 KB / 2 (the 16-set formal geometry), 32 KB / 4, 128 KB / 8} x `REPL_POLICY` {LRU, FIFO, RANDOM} x `MSHR_COUNT` {1, 2, 8, 16} x `VICTIM_DEPTH` {1, 2, 4}, 6000 accesses a cell; FUNC adds two cells with a starved MonBus (15% ready: drops reported exactly; 2%: drops past the 8-bit count's ceiling). The memory BFM cannot answer a write with an error, so the drain-error path (`VICT_ERR`) is proven in formal (Chapter 5.2), not simulated. Then onyx's pair-rig grid runs with `basalt_top` on onyx's memory port, unchanged.

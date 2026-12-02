@@ -246,6 +246,16 @@ module basalt_ctrl
     output logic                 ev_vict_full_o,
     output logic                 ev_fallback_o,
     output logic                 ev_mem_rd_o,
+    // the observer's payloads (basalt_monlite)
+    output logic [LINE_W-1:0]    ev_line_o,
+    output logic [7:0]           ev_aux_o,
+    output logic                 ev_whole_o,
+    output logic                 ev_write_o,
+    output logic                 ev_ep_o,
+    output logic                 ev_dirty_o,
+    output logic                 ev_fill_o,
+    output logic [LINE_W-1:0]    ev_fill_line_o,
+    output logic [7:0]           ev_fill_id_o,
     output logic [M-1:0]         mshr_busy_o
 );
 
@@ -784,6 +794,16 @@ module basalt_ctrl
     assign ev_mshr_full_o = w_why_mshr;
     assign ev_vict_full_o = w_why_vic;
     assign ev_fallback_o  = (w_act == A_ALLOC) && w_fb;
+    assign ev_line_o      = r_lk_line;
+    assign ev_aux_o       = (w_act == A_ALLOC) ? 8'(w_m_idx)
+                          : w_ws_b ? (r_ws_len + 8'd1) : 8'(r_lk_e);
+    assign ev_whole_o     = (w_cls == BASALT_CL_LINE);
+    assign ev_write_o     = w_ws_b;
+    assign ev_ep_o        = (w_act == A_TAKE_EP);
+    assign ev_dirty_o     = (w_act == A_WALK_DIRTY);
+    assign ev_fill_o      = m_arvalid && m_arready && !r_ar_pass;
+    assign ev_fill_line_o = r_m_line[r_ar_m];
+    assign ev_fill_id_o   = 8'(r_ar_m);
 
     // the write slot's verdict (called inside the state block)
     task automatic ws_verdict();

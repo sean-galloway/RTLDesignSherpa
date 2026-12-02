@@ -3,11 +3,14 @@
 """basalt_top standalone transparency test (basalt TASK-001 step 1, MAS 5.1).
 
 Shadow-memory scoreboard on every read beat, final read-back of every
-touched line, counter conservation (basalt_top_tb.py).
+touched line, counter conservation, and every MonBus event class against
+its counter, net of the drop reports (basalt_top_tb.py).
 
 GATE:  default geometry (128 KB / 8 ways), MSHR 8, VICTIM 2, LRU, normal
 FUNC:  + the formal geometry (2 KB / 2 ways: 16 sets) at MSHR {1, 2} x
-         VICTIM {1, 2}, FIFO and RANDOM, stress and fast profiles
+         VICTIM {1, 2}, FIFO and RANDOM, stress and fast profiles, and one
+         cell each whose MonBus takes 15% and 2% of cycles (drops reported
+         exactly; drops past the drop counter's saturating ceiling)
 FULL:  geometry {2 KB/2, 32 KB/4, 128 KB/8} x MSHR {1, 2, 8, 16} x
          VICTIM {1, 2, 4} x policy {LRU, FIFO, RANDOM} at the stress profile
 """
@@ -45,35 +48,41 @@ async def cocotb_test_basalt_top(dut):
                 f"first: {tb.errors[:3]}")
 
 
-# (cache_kb, ways, mshr, victim, policy, profile, test_level)
+# (cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready);
+# mon_ready '' is the profile's MonBus ready probability
 def generate_params():
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
-    gate = [(128, 8, 8, 2, 'lru', 'normal', 'gate')]
+    gate = [(128, 8, 8, 2, 'lru', 'normal', 'gate', '')]
     if reg_level == 'GATE':
         return gate
-    func = gate + [(2, 2, 1, 1, 'lru', 'stress', 'func'),
-                   (2, 2, 2, 1, 'fifo', 'stress', 'func'),
-                   (2, 2, 2, 2, 'random', 'normal', 'func'),
-                   (32, 4, 8, 2, 'lru', 'stress', 'func'),
-                   (128, 8, 16, 4, 'lru', 'fast', 'func')]
+    func = gate + [(2, 2, 1, 1, 'lru', 'stress', 'func', ''),
+                   (2, 2, 2, 1, 'fifo', 'stress', 'func', ''),
+                   (2, 2, 2, 2, 'random', 'normal', 'func', ''),
+                   (32, 4, 8, 2, 'lru', 'stress', 'func', ''),
+                   (128, 8, 16, 4, 'lru', 'fast', 'func', ''),
+                   # a starved MonBus: drops reported exactly (0.15), and
+                   # drops past the 8-bit counter's ceiling (0.02)
+                   (2, 2, 8, 2, 'lru', 'fast', 'func', '0.15'),
+                   (2, 2, 8, 2, 'lru', 'fast', 'func', '0.02')]
     if reg_level == 'FUNC':
         return func
-    full = [(kb, w, m, v, p, 'stress', 'full')
+    full = [(kb, w, m, v, p, 'stress', 'full', '')
             for (kb, w), m, v, p in product(((2, 2), (32, 4), (128, 8)), (1, 2, 8, 16),
                                             (1, 2, 4), ('lru', 'fifo', 'random'))]
     return func + full
 
 
-@pytest.mark.parametrize("cache_kb, ways, mshr, victim, policy, profile, test_level",
+@pytest.mark.parametrize("cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready",
                          generate_params())
-def test_basalt_top(request, cache_kb, ways, mshr, victim, policy, profile, test_level):
+def test_basalt_top(request, cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready):
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
     module, repo_root, tests_dir, log_dir, _rtl_dict = get_paths({})
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=FILELIST)
 
     reg_level = os.environ.get("REG_LEVEL", "FUNC").upper()
+    mon_tag = f"_mr{mon_ready.replace('.', 'p')}" if mon_ready else ''
     name = (f"test_basalt_top_k{cache_kb:03d}w{ways}_m{mshr:02d}v{victim}_{policy}_{profile}"
-            f"_{test_level}_{reg_level}")
+            f"{mon_tag}_{test_level}_{reg_level}")
     os.makedirs(log_dir, exist_ok=True)
     log_path = os.path.join(log_dir, f'{name}.log')
     sim_build = sim_build_path(tests_dir, name)
@@ -95,6 +104,7 @@ def test_basalt_top(request, cache_kb, ways, mshr, victim, policy, profile, test
         'TEST_PROFILE': profile,
         'TEST_CACHE_KB': str(cache_kb),
         'TEST_WAYS': str(ways),
+        'TEST_MON_READY': mon_ready,
     }
     compile_args = ["-Wall", "-Wno-SYNCASYNCNET", "-DUSE_ASYNC_RESET", "-Wno-UNUSED",
                     "-Wno-DECLFILENAME", "-Wno-PINCONNECTEMPTY"]

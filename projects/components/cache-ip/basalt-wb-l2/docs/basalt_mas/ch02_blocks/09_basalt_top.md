@@ -23,7 +23,7 @@
 
 # basalt_top
 
-`basalt_top` instantiates `basalt_rtab`, `basalt_ctrl`, `basalt_tag_array`, `l1_data_array`, `l1_repl`, `basalt_victim`, `basalt_counters`, and the house `axi4_master_rd` / `axi4_master_wr` skids on the memory side.
+`basalt_top` instantiates `basalt_rtab`, `basalt_ctrl`, `basalt_tag_array`, `l1_data_array`, `l1_repl`, `basalt_victim`, `basalt_counters`, `basalt_monlite`, and the house `axi4_master_rd` / `axi4_master_wr` skids on the memory side.
 
 | Unit | Job |
 |---|---|
@@ -32,9 +32,10 @@
 | `basalt_tag_array` | Valid / Dirty / tag, one block RAM per way |
 | `basalt_victim` | victim buffer, copy engine on port B, master write sequencer |
 | `basalt_counters` | exact counters (Chapter 4.2) |
+| `basalt_monlite` | the D9 MonBus observer (Chapter 4.1) |
 
 : Table 2.10: basalt_top units (as built)
 
-The MonBus observer (`basalt_monlite`, PRD D9) is TASK-001 step 2; `USE_MONITOR` is reserved for it, and the counters are built regardless (as `onyx_top`'s are).
+With `USE_MONITOR = 0` the observer is tied off and drives nothing back into the cache; the counters are built regardless (as `onyx_top`'s are), so the area can be read with and without the observer.
 
 Filelists: `rtl/filelists/basalt_top.f` and one per unit, the area registered in `bin/filelists.toml` as `basalt` with root variable `BASALT_ROOT`; the common-ip blocks are included through common-ip's own filelists, never hand-listed.

@@ -36,8 +36,11 @@
 | `s_axi_b*` | out / in | AXI4 B | `s_axi_bvalid` registered |
 | `m_axi_ar*`, `m_axi_r*` | out / in | AXI4 AR / R | `axi4_master_rd` |
 | `m_axi_aw*`, `m_axi_w*`, `m_axi_b*` | out / in | AXI4 AW / W / B | `axi4_master_wr` |
-| `monbus_pkt_*` | out | MonBus | `basalt_monlite`, present when `USE_MONITOR = 1` |
-| `cnt_*` | out | 32 each | `basalt_counters` (Chapter 4.2) |
+| `i_mon_time` | in | MonBus timestamp | the observer's timestamp |
+| `mon_valid`, `mon_ready`, `mon_packet`, `mon_timestamp` | out / in | MonBus | `basalt_monlite`; quiet when `USE_MONITOR = 0` |
+| `mon_dropped` | out | 8 | the observer's pending drop count |
+| `mon_cfg_*` | in | | the observer's enables, masks and address window (Chapter 4.1) |
+| `cnt_clear`, `cnt_*` | in, out | 1, 32 each | `basalt_counters` (Chapter 4.2) |
 
 : Table 1.2: basalt_top ports
 

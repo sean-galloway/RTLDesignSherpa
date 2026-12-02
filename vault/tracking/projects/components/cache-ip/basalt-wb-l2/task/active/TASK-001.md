@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); step 1 done
+**Status:** active (filed and started 2026-12-02); steps 1 and 2 done
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -27,7 +27,7 @@ reference rig with a latency stage, and the Nexys A7 with granite.
    details below.
 2. **The D9 observer.** `basalt_monlite` behind `USE_MONITOR`, tallied by
    `monbus_tally_axil`; `test_basalt_counters` checks every counter and
-   MonBus class against a model count.
+   MonBus class against a model count. Done 2026-12-02 (below).
 3. **Golden-model parity** (PRD criterion 2). `test_basalt_parity`: a
    single request stream at `MSHR_COUNT = 1` against cache_sim, under
    LRU, FIFO and RANDOM.
@@ -135,3 +135,59 @@ its revision row lists the changes:
 - A write to such a read's line waits for it.
 - A pass-through write holds the master write side for its upstream W
   beats.
+
+## Step 2 (2026-12-02)
+
+`basalt_monlite` is onyx_monlite's idiom: registered taps, two-deep
+holders per class, round-robin drain, a 16-deep output queue, and
+drop-and-count with the amber drop report. It has 11 classes, codes
+0x30-0x3A, agent 0x00A4, the ocelus enable and mask layers, and an
+address window on the event's line. `basalt_top` gains the MonBus and
+`mon_cfg_*` ports. With `USE_MONITOR = 0` the observer is tied off and
+the counters stay.
+
+**Checks:**
+
+- `test_basalt_top` now drives the MonBus with a random ready (30% at
+  stress). Every class must equal its counter, net of the drop reports;
+  MAS 4.1 gives the identities. Two FUNC cells starve the MonBus:
+  - At 15% ready, the observer drops packets and reports exactly that
+    many (162 on the probe seed).
+  - At 2% ready, drops pass the 8-bit count's saturating ceiling, so the
+    check is that the shortfall is at least the reported total.
+- `test_basalt_counters` runs a directed 14-step sequence at the 16-set
+  geometry, `USE_MONITOR` 1 and 0, and checks every counter delta and
+  MonBus packet per step. It includes an errored fill: SLVERR is
+  returned to the read once, the line is not installed, and the next
+  read re-fetches the line with the right bytes. That is the first
+  simulation of the error path.
+- Two mutants are killed: swapping the LINE / PART write-hit taps, and
+  dropping the errored fill's invalidation.
+
+**Not simulated:** the drain-error path (`VICT_ERR`). The RDS-DV write
+slave cannot answer a write with an error (its `resp_override` is
+read-only), so this is left to step 4's formal proof.
+
+**Found by the area FULL: a testbench limit, not a hang in basalt.** The
+GAXI channel drivers give up on ready after 1000 cycles. On timeout they
+drop the beat or the AW and carry on. Under the stress profile basalt
+legitimately held AWREADY low for more than 1000 cycles: one upstream
+write is accepted at a time, and the previous write was waiting on an
+owner. The BFM then paired a burst's W beats with the wrong AW. A new
+W-stream checker caught it: WLAST arrived on beat 7 of an 8-beat burst.
+The fix sets the channel timeouts to the transactions' 400k cycles.
+
+**Open question:** a single upstream write can wait more than 1000
+cycles under that profile, behind slow upstream R with long Device
+reads. Step 4's write-response bound has to state it, and the rig
+sweeps measure it on real traffic.
+
+**Results** (area FULL from `make clean-all`):
+
+- 118/118, 0 reruns, 0 channel timeouts.
+- `test_basalt_top`: 116 cells, 19,902,889 byte checks, 0 mismatches.
+- MonBus checks:
+  - 114 cells exact with no drops.
+  - The 15% cell: 215 dropped, 215 reported.
+  - The 2% cell: 1,957 short, 255 reported (saturated, as designed).
+- `test_basalt_counters`: 807 and 808 checks, 0 mismatches.

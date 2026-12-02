@@ -8,6 +8,7 @@
 -f $BASALT_ROOT/rtl/filelists/basalt_tag_array.f
 -f $BASALT_ROOT/rtl/filelists/basalt_victim.f
 -f $BASALT_ROOT/rtl/filelists/basalt_counters.f
+-f $BASALT_ROOT/rtl/filelists/basalt_monlite.f
 -f $CACHE_COMMON_ROOT/rtl/filelists/l1_data_array.f
 -f $CACHE_COMMON_ROOT/rtl/filelists/l1_repl.f
 -f $REPO_ROOT/rtl/amba/filelists/axi4_master_rd.f

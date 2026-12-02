@@ -49,6 +49,31 @@ package basalt_pkg;
         BASALT_RV_PASS = 2'd3    // the pass-through read slot serves it
     } basalt_rv_t;
 
+    // ------------------------------------------------------------------
+    // MonBus event classes (PktTypePerf, PROTOCOL_CORE) -- PRD D9, MAS 4.1.
+    // Codes 0x30 and up: amber's l1_monlite uses 0x00-0x09, jet's monlite
+    // 0x10-0x16 and onyx 0x20-0x27, so one tally profile holds all four.
+    // cfg_perf_mask indexes code[3:0].
+    // ------------------------------------------------------------------
+    typedef enum logic [7:0] {
+        BASALT_EV_RD_HIT    = 8'h30,   // read HIT:      [25:0] line | [39:32] read-table entry
+        BASALT_EV_RD_MISS   = 8'h31,   // read ALLOC:    line | [39:32] MSHR
+        BASALT_EV_WR_ALLOC  = 8'h32,   // write ALLOC:   line
+        BASALT_EV_WR_MERGE  = 8'h33,   // write HIT:     line | [39:32] beats | [40] whole line (LINE)
+        BASALT_EV_PASS      = 8'h34,   // PASS or TAKE:  line | [32] write | [33] end point (walked)
+        BASALT_EV_EVICT     = 8'h35,   // walk eviction: line | [32] dirty | [33] by the write slot
+        BASALT_EV_FILL      = 8'h36,   // fill AR taken: line | [39:32] ARID
+        BASALT_EV_VICTIM    = 8'h37,   // drain BRESP:   line
+        BASALT_EV_VICT_ERR  = 8'h38,   // ... not OKAY:  line | [33:32] BRESP
+        BASALT_EV_MSHR_FULL = 8'h39,   // wait, no MSHR: line
+        BASALT_EV_VICT_FULL = 8'h3A    // wait, no victim entry: line
+    } basalt_event_t;
+
+    // house monitor ids: amber 0x00A0, the transport observers 0x00A1,
+    // jet 0x00A2, onyx 0x00A3; basalt is 0x00A4
+    localparam logic [15:0] BASALT_AGENT_ID = 16'h00A4;
+    localparam logic [7:0]  BASALT_UNIT_ID  = 8'h01;
+
     localparam logic [1:0] BASALT_BURST_FIXED = 2'b00;
     localparam logic [1:0] BASALT_BURST_INCR  = 2'b01;
     localparam logic [1:0] BASALT_BURST_WRAP  = 2'b10;

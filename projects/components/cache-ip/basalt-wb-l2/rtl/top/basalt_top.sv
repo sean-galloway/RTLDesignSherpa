@@ -37,12 +37,14 @@
 //   REPL_POLICY    -- l1_pkg amber_repl_t encoding (PRD D8)
 //   SLOT_PICK_T    -- the read table's overtake limit (onyx's hybrid pick)
 //   RD_INFLIGHT    -- read-table entries, default MSHR_COUNT + 4
-//   USE_MONITOR    -- reserved for the D9 MonBus observer (TASK-001 step 2);
-//                     the counters are always built
+//   USE_MONITOR    -- build the D9 MonBus observer (basalt_monlite); the
+//                     counters are always built
+//   MON_OUT_DEPTH  -- the observer's output queue depth
 //==============================================================================
 
 module basalt_top
     import l1_pkg::*;
+    import ocelus_common_pkg::*;
 #(
     parameter int ADDR_WIDTH     = 32,
     parameter int BUS_WIDTH      = 64,
@@ -58,6 +60,7 @@ module basalt_top
     parameter int SLOT_PICK_T    = 64,
     parameter int RD_INFLIGHT    = MSHR_COUNT + 4,
     parameter int USE_MONITOR    = 1,
+    parameter int MON_OUT_DEPTH  = 16,
     localparam int AW     = ADDR_WIDTH,
     localparam int DW     = BUS_WIDTH,
     localparam int IW     = AXI_ID_WIDTH,
@@ -169,6 +172,23 @@ module basalt_top
     input  logic [UW-1:0]   m_axi_buser,
     input  logic            m_axi_bvalid,
     output logic            m_axi_bready,
+
+    // MonBus observer (PRD D9, MAS 4.1): enables 1 = on, masks bit set = drop
+    input  monbus_timestamp_t i_mon_time,
+    output logic            mon_valid,
+    input  logic            mon_ready,
+    output monitor_packet_t mon_packet,
+    output monbus_timestamp_t mon_timestamp,
+    output logic [7:0]      mon_dropped,
+    input  logic            mon_cfg_enable,
+    input  logic            mon_cfg_perf_enable,
+    input  logic            mon_cfg_error_enable,
+    input  logic [15:0]     mon_cfg_pkt_mask,
+    input  logic [15:0]     mon_cfg_perf_mask,
+    input  logic [15:0]     mon_cfg_error_mask,
+    input  logic            mon_cfg_addr_win_enable,
+    input  logic [AW-1:0]   mon_cfg_addr_win_low,
+    input  logic [AW-1:0]   mon_cfg_addr_win_high,
 
     // counters (MAS 4.2)
     input  logic            cnt_clear,
@@ -293,7 +313,10 @@ module basalt_top
     logic ev_rd_hit, ev_rd_miss, ev_wr_alloc, ev_wr_hit, ev_wr_merge, ev_pass_rd,
           ev_pass_wr, ev_evict, ev_mshr_full, ev_vict_full, ev_fallback, ev_mem_rd,
           ev_mem_wr, ev_vict_err, ev_drain, ev_r_last;
-    logic [LINE_W-1:0] ev_vic_line;
+    logic [LINE_W-1:0] ev_vic_line, ev_line, ev_fill_line;
+    logic [7:0]        ev_aux, ev_fill_id;
+    logic              ev_whole, ev_write, ev_ep, ev_dirty, ev_fill;
+    logic [1:0]        ev_vic_bresp;
     logic [M-1:0]      mshr_busy;
 
     // ------------------------------------------------------------------
@@ -357,7 +380,10 @@ module basalt_top
         .ev_wr_hit_o(ev_wr_hit), .ev_wr_merge_o(ev_wr_merge), .ev_pass_rd_o(ev_pass_rd),
         .ev_pass_wr_o(ev_pass_wr), .ev_evict_o(ev_evict), .ev_mshr_full_o(ev_mshr_full),
         .ev_vict_full_o(ev_vict_full), .ev_fallback_o(ev_fallback),
-        .ev_mem_rd_o(ev_mem_rd), .mshr_busy_o(mshr_busy)
+        .ev_mem_rd_o(ev_mem_rd), .mshr_busy_o(mshr_busy),
+        .ev_line_o(ev_line), .ev_aux_o(ev_aux), .ev_whole_o(ev_whole), .ev_write_o(ev_write),
+        .ev_ep_o(ev_ep), .ev_dirty_o(ev_dirty), .ev_fill_o(ev_fill),
+        .ev_fill_line_o(ev_fill_line), .ev_fill_id_o(ev_fill_id)
     );
 
     basalt_tag_array #(.SETS(SETS), .WAYS(WAYS), .TAG_W(TAG_W)) u_tags (
@@ -403,6 +429,7 @@ module basalt_top
         .m_wvalid(f_wvalid), .m_wready(f_wready),
         .m_bid(f_bid), .m_bresp(f_bresp), .m_bvalid(f_bvalid), .m_bready(f_bready),
         .ev_drain_o(ev_drain), .ev_vict_err_o(ev_vict_err), .ev_line_o(ev_vic_line),
+        .ev_bresp_o(ev_vic_bresp),
         .ev_aw_o(ev_mem_wr)
     );
 
@@ -461,9 +488,31 @@ module basalt_top
         .cnt_mshr_occ_sum, .cnt_mshr_occ_max
     );
 
-    // the observer's taps (step 2) and the unused USER returns
+    basalt_monlite #(
+        .ADDR_WIDTH(AW), .USE_MONITOR(USE_MONITOR != 0), .OUT_DEPTH(MON_OUT_DEPTH)
+    ) u_mon (
+        .clk(aclk), .rst_n(aresetn),
+        .evt_rd_hit_i(ev_rd_hit), .evt_rd_miss_i(ev_rd_miss), .evt_wr_alloc_i(ev_wr_alloc),
+        .evt_wr_hit_i(ev_wr_hit | ev_wr_merge), .evt_pass_i(ev_pass_rd | ev_pass_wr),
+        .evt_evict_i(ev_evict), .evt_mshr_full_i(ev_mshr_full), .evt_vict_full_i(ev_vict_full),
+        .evt_line_i(ev_line), .evt_aux_i(ev_aux), .evt_whole_i(ev_whole),
+        .evt_write_i(ev_write), .evt_ep_i(ev_ep), .evt_dirty_i(ev_dirty),
+        .evt_fill_i(ev_fill), .evt_fill_line_i(ev_fill_line), .evt_fill_id_i(ev_fill_id),
+        .evt_drain_i(ev_drain), .evt_vict_err_i(ev_vict_err),
+        .evt_vic_line_i(ev_vic_line), .evt_vic_bresp_i(ev_vic_bresp),
+        .cfg_mon_enable(mon_cfg_enable), .cfg_perf_enable(mon_cfg_perf_enable),
+        .cfg_error_enable(mon_cfg_error_enable), .cfg_pkt_mask(mon_cfg_pkt_mask),
+        .cfg_perf_mask(mon_cfg_perf_mask), .cfg_error_mask(mon_cfg_error_mask),
+        .cfg_addr_win_enable(mon_cfg_addr_win_enable), .cfg_addr_win_low(mon_cfg_addr_win_low),
+        .cfg_addr_win_high(mon_cfg_addr_win_high),
+        .i_mon_time(i_mon_time),
+        .monbus_valid(mon_valid), .monbus_ready(mon_ready),
+        .monbus_packet(mon_packet), .monbus_timestamp(mon_timestamp),
+        .dropped_count(mon_dropped)
+    );
+
     /* verilator lint_off UNUSEDSIGNAL */
-    wire w_unused = ev_drain ^ ev_r_last ^ (|ev_vic_line) ^ (USE_MONITOR != 0);
+    wire w_unused = ev_r_last;
     /* verilator lint_on UNUSEDSIGNAL */
 
 endmodule : basalt_top

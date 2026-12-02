@@ -125,6 +125,7 @@ module basalt_victim
     output logic                 ev_drain_o,     // a drain's BRESP
     output logic                 ev_vict_err_o,  // ... not OKAY
     output logic [LINE_W-1:0]    ev_line_o,
+    output logic [1:0]           ev_bresp_o,
     output logic                 ev_aw_o         // an AW handshake (memory write burst)
 );
 
@@ -218,6 +219,7 @@ module basalt_victim
     assign ev_drain_o    = w_b_vic;
     assign ev_vict_err_o = w_b_vic && (m_bresp != BASALT_RESP_OKAY);
     assign ev_line_o     = r_line[m_bid[VW-1:0]];
+    assign ev_bresp_o    = m_bresp;
     assign ev_aw_o       = m_awvalid && m_awready;
 
     `ALWAYS_FF_RST(clk, rst_n,

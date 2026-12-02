@@ -24,7 +24,8 @@ read takes exactly one of HIT / ALLOC / PASS, every write one of HIT /
 MERGE / ALLOC / PASS.
 
 Environment (set by the runner): SEED, TEST_LEVEL, TEST_PROFILE, TEST_MIX,
-TEST_CACHE_KB, TEST_WAYS, TEST_OPS, TEST_READERS, TEST_IDS, TEST_SPAN_KB.
+TEST_CACHE_KB, TEST_WAYS, TEST_OPS, TEST_READERS, TEST_IDS, TEST_SPAN_KB,
+TEST_MON_READY (the MonBus ready probability; default the profile's).
 """
 import os
 import random
@@ -34,6 +35,7 @@ import cocotb
 from cocotb.triggers import RisingEdge
 
 from TBClasses.shared.tbbase import TBBase
+from TBClasses.monbus import parse as monbus_parse
 from CocoTBFramework.components.shared.memory_model import MemoryModel
 from CocoTBFramework.components.shared.flex_randomizer import FlexRandomizer
 from CocoTBFramework.components.axi4.axi4_interfaces import (
@@ -46,6 +48,13 @@ INCR, WRAP, FIXED = 1, 2, 0
 CACHE_WB = 0xF
 CACHE_MOD = [0x2, 0x3, 0x6, 0x7, 0xA, 0xB, 0xE, 0xF]
 CACHE_DEV = [0x0, 0x1]
+
+# MonBus event classes (basalt_pkg, MAS 4.1)
+EV = {0x30: 'RD_HIT', 0x31: 'RD_MISS', 0x32: 'WR_ALLOC', 0x33: 'WR_MERGE', 0x34: 'PASS',
+      0x35: 'EVICT', 0x36: 'FILL', 0x37: 'VICTIM', 0x38: 'VICT_ERR', 0x39: 'MSHR_FULL',
+      0x3A: 'VICT_FULL'}
+AGENT_ID = 0x00A4
+PKT_PERF, PKT_ERROR = 4, 0
 
 
 def beat_addrs(addr: int, length: int, size: int, burst: int) -> List[int]:
@@ -81,12 +90,12 @@ class BasaltTopTB(TBBase):
 
     PROFILES = {
         'fast':   {'valid': ([(0, 0)], [1]), 'ready': ([(0, 0)], [1]),
-                   'mem_delay': 1},
+                   'mem_delay': 1, 'mon_ready': 1.0},
         'normal': {'valid': ([(0, 0), (1, 3)], [4, 1]), 'ready': ([(0, 0), (1, 3)], [4, 1]),
-                   'mem_delay': 4},
+                   'mem_delay': 4, 'mon_ready': 0.9},
         'stress': {'valid': ([(0, 0), (1, 4), (5, 20)], [5, 3, 1]),
                    'ready': ([(0, 0), (1, 4), (5, 40)], [4, 3, 1]),
-                   'mem_delay': 12},
+                   'mem_delay': 12, 'mon_ready': 0.3},
     }
     OPS = {'gate': 400, 'func': 1500, 'full': 6000}
 
@@ -127,6 +136,11 @@ class BasaltTopTB(TBBase):
         # in-flight bookkeeping for the acceptable-value sets
         self.open_reads: List[Dict] = []
         self.open_writes: List[Dict[int, int]] = []
+        # the observer: packets per class, drop reports and their counts
+        self.mon = {name: 0 for name in EV.values()}
+        self.mon_lost = 0
+        self.mon_sat = False      # a drop report at the counter's 0xFF ceiling
+        self.mon_bad = 0
 
     # ------------------------------------------------------------------
     # setup
@@ -136,6 +150,17 @@ class BasaltTopTB(TBBase):
         await self.start_clock('aclk', freq=10, units='ns')
         dut.aresetn.value = 0
         dut.cnt_clear.value = 0
+        dut.i_mon_time.value = 0
+        dut.mon_ready.value = 1
+        dut.mon_cfg_enable.value = 1
+        dut.mon_cfg_perf_enable.value = 1
+        dut.mon_cfg_error_enable.value = 1
+        dut.mon_cfg_pkt_mask.value = 0
+        dut.mon_cfg_perf_mask.value = 0
+        dut.mon_cfg_error_mask.value = 0
+        dut.mon_cfg_addr_win_enable.value = 0
+        dut.mon_cfg_addr_win_low.value = 0
+        dut.mon_cfg_addr_win_high.value = 0
         prof = self.PROFILES[self.profile]
         kw = dict(data_width=64, addr_width=32, id_width=8, user_width=1)
         ooo = self.profile != 'fast'
@@ -161,7 +186,21 @@ class BasaltTopTB(TBBase):
         self.m_wr.aw_channel.set_randomizer(FlexRandomizer({'ready_delay': prof['ready']}))
         self.m_wr.w_channel.set_randomizer(FlexRandomizer({'ready_delay': prof['ready']}))
         self.m_wr.b_channel.set_randomizer(FlexRandomizer({'valid_delay': prof['valid']}))
+        # Channel ready timeouts to match the transactions': basalt may hold
+        # AWREADY / WREADY / ARREADY low for thousands of cycles under the
+        # stress profile (one upstream write at a time, waiting on an owner),
+        # and the GAXI channel default of 1000 cycles then DROPS the beat and
+        # carries on -- the FULL run's first 'hang' was the BFM pairing a
+        # burst's W beats with the wrong AW after such a drop.
+        for ch in (self.s_rd.ar_channel, self.s_rd.r_channel, self.s_wr.aw_channel,
+                   self.s_wr.w_channel, self.s_wr.b_channel, self.m_rd.ar_channel,
+                   self.m_rd.r_channel, self.m_wr.aw_channel, self.m_wr.w_channel,
+                   self.m_wr.b_channel):
+            ch.timeout_cycles = 400000
         cocotb.start_soon(self._ticker())
+        cocotb.start_soon(self._watch_w())
+        mon_ready = float(os.environ.get('TEST_MON_READY', '') or prof['mon_ready'])
+        cocotb.start_soon(self._watch_mon(mon_ready))
         await self.wait_clocks('aclk', 10)
         dut.aresetn.value = 1
         await self.wait_clocks('aclk', 5)
@@ -170,6 +209,49 @@ class BasaltTopTB(TBBase):
         while True:
             await RisingEdge(self.dut.aclk)
             self.now += 1
+            self.dut.i_mon_time.value = self.now
+
+    async def _watch_w(self):
+        """The slave port's W stream against its AWs: every burst's WLAST on
+        its AWLEN + 1-th beat (AXI A3.4.1), logged with the cycle when not."""
+        d = self.dut
+        lens, n = [], 0
+        while True:
+            await RisingEdge(d.aclk)
+            if int(d.s_axi_awvalid.value) and int(d.s_axi_awready.value):
+                lens.append((int(d.s_axi_awlen.value), int(d.s_axi_awaddr.value)))
+            if int(d.s_axi_wvalid.value) and int(d.s_axi_wready.value):
+                n += 1
+                last = int(d.s_axi_wlast.value)
+                if not lens:
+                    self._fail(f"cycle {self.now}: W beat before any AW")
+                    continue
+                exp_len, addr = lens[0]
+                if last != (n == exp_len + 1):
+                    self._fail(f"cycle {self.now}: W beat {n} of the burst at 0x{addr:x} "
+                               f"(AWLEN {exp_len}) has WLAST {last}")
+                if last:
+                    lens.pop(0)
+                    n = 0
+
+    async def _watch_mon(self, p_ready: float):
+        """Take MonBus packets under a random ready; count them by class."""
+        d = self.dut
+        mrng = random.Random(self.seed ^ 0x5A5A)
+        while True:
+            await RisingEdge(d.aclk)
+            if int(d.mon_valid.value) and int(d.mon_ready.value):
+                pkt = monbus_parse(int(d.mon_packet.value))
+                if pkt.agent_id != AGENT_ID:
+                    self.mon_bad += 1
+                elif pkt.packet_type == PKT_ERROR:
+                    self.mon_lost += pkt.event_data & 0xFF
+                    self.mon_sat |= (pkt.event_data & 0xFF) == 0xFF
+                elif pkt.packet_type == PKT_PERF and pkt.event_code in EV:
+                    self.mon[EV[pkt.event_code]] += 1
+                else:
+                    self.mon_bad += 1
+            d.mon_ready.value = 1 if mrng.random() < p_ready else 0
 
     # ------------------------------------------------------------------
     # traffic
@@ -274,9 +356,10 @@ class BasaltTopTB(TBBase):
     # ------------------------------------------------------------------
     # one write
     # ------------------------------------------------------------------
-    async def _write(self, wid: int, shape=None):
+    async def _write(self, wid: int, shape=None, strb=None):
         r = self.rng
         kind, addr, ln, size, burst, cache = shape or self._shape(True)
+        strb_fixed = strb
         words = [r.getrandbits(64) for _ in range(ln + 1)]
         kwargs = dict(id=wid, size=size, burst_type=burst, cache=cache)
         effect: Dict[int, int] = {}
@@ -287,6 +370,8 @@ class BasaltTopTB(TBBase):
                 strb = r.randrange(1, 256)
             if kind in ('line', 'wrap8') and r.random() < 0.15:
                 strb = r.randrange(1, 255)          # a whole line short of strobes: PART
+            if strb_fixed is not None:
+                strb = strb_fixed
             kwargs['strb'] = strb
             for i, ba in enumerate(baddrs):
                 for b in beat_bytes(ba, 3):
@@ -328,8 +413,36 @@ class BasaltTopTB(TBBase):
                 del lst[i]
                 return
 
+    def _dump_state(self):
+        """On the first failure, the owners' state (debug aid; needs the
+        simulator's public internals, so it is best effort)."""
+        if getattr(self, '_dumped', False):
+            return
+        self._dumped = True
+        names = ['u_ctrl.r_ws_k', 'u_ctrl.r_ws_len', 'u_ctrl.r_ws_addr', 'u_ctrl.r_ws_burst', 'u_ctrl.r_ws_size', 'u_ctrl.r_ws_cache', 'u_ctrl.w_wf_vld', 'u_ctrl.w_gnt_ws', 'u_ctrl.u_wbuf.count', 'u_ctrl.r_ws_st', 'u_ctrl.r_ws_wt', 'u_ctrl.r_ws_wv', 'u_ctrl.r_ws_go',
+                 'u_ctrl.r_ws_vh', 'u_ctrl.r_ws_vi', 'u_ctrl.r_ws_set', 'u_ctrl.r_ws_way',
+                 'u_ctrl.r_ws_lo', 'u_ctrl.r_ws_hi', 'u_ctrl.r_ws_cur', 'u_ctrl.r_ws_ep',
+                 'u_ctrl.r_w_lastin', 'u_ctrl.r_rs_st', 'u_ctrl.r_rs_wt', 'u_ctrl.r_rs_wv',
+                 'u_ctrl.r_rs_lo', 'u_ctrl.r_rs_hi', 'u_ctrl.r_rs_cur',
+                 'u_ctrl.r_m_busy', 'u_ctrl.r_m_vd', 'u_ctrl.r_m_ar', 'u_ctrl.r_m_inv',
+                 'u_ctrl.r_ar_vld', 'u_ctrl.r_lk_b', 'u_ctrl.r_wp_prio',
+                 'u_victim.r_busy', 'u_victim.r_copied', 'u_victim.r_sq', 'u_victim.r_sq_pass',
+                 'u_victim.r_wr', 'u_victim.r_cp', 'u_victim.r_dr',
+                 'u_rtab.r_vld', 'u_rtab.r_act', 'u_rtab.r_wt', 'u_rtab.r_hq']
+        out = []
+        for n in names:
+            h = self.dut
+            try:
+                for part in n.split('.'):
+                    h = getattr(h, part)
+                out.append(f"{n}={h.value}")
+            except Exception as e:  # internals not visible in this build
+                out.append(f"{n}=?({type(e).__name__})")
+        self.log.error("state at first failure (cycle %d): %s", self.now, ' '.join(out))
+
     def _fail(self, msg: str):
         self.mismatches += 1
+        self._dump_state()
         if len(self.errors) < 20:
             self.errors.append(msg)
             self.log.error(msg)
@@ -365,6 +478,7 @@ class BasaltTopTB(TBBase):
             return False
         await self._readback()
         self._check_counters()
+        await self._check_mon()
         return self.mismatches == 0
 
     async def _readback(self):
@@ -392,6 +506,39 @@ class BasaltTopTB(TBBase):
             self._fail(f"write verdicts {wr} != writes issued {self.n_writes}")
         if c['vict_err']:
             self._fail(f"cnt_vict_err {c['vict_err']} with an error-free memory")
+        self.counters = c
+
+    async def _check_mon(self):
+        """Every MonBus class against its counter: exact when nothing was
+        dropped; otherwise no class over its count and the shortfall equal
+        to the drop reports' total (at least it, when a report hit the
+        8-bit counter's saturating ceiling)."""
+        d = self.dut
+        await self.wait_clocks('aclk', 300)
+        while int(d.mon_valid.value) or int(d.mon_dropped.value):
+            await self.wait_clocks('aclk', 50)
+        await self.wait_clocks('aclk', 20)
+        c = self.counters
+        exp = {'RD_HIT': c['rd_hit'], 'RD_MISS': c['rd_miss'], 'WR_ALLOC': c['wr_alloc'],
+               'WR_MERGE': c['wr_hit'] + c['wr_merge'], 'PASS': c['pass_rd'] + c['pass_wr'],
+               'EVICT': c['evict_dev'], 'FILL': c['rd_miss'],
+               'VICTIM': c['mem_wr'] - c['pass_wr'], 'VICT_ERR': c['vict_err'],
+               'MSHR_FULL': c['mshr_full'], 'VICT_FULL': c['vict_full']}
+        self.log.info(f"monbus: {self.mon} lost {self.mon_lost} bad {self.mon_bad}")
+        self.checks += len(exp) + 2
+        if self.mon_bad:
+            self._fail(f"{self.mon_bad} MonBus packets with a wrong agent, type or code")
+        short = 0
+        for k, v in exp.items():
+            got = self.mon[k]
+            if got > v or (self.mon_lost == 0 and got != v):
+                self._fail(f"MonBus {k}: {got} packets, counter says {v} (lost {self.mon_lost})")
+            short += v - got
+        if (short != self.mon_lost) and not (self.mon_sat and short >= self.mon_lost):
+            self._fail(f"MonBus shortfall {short} vs drop reports' total {self.mon_lost} "
+                       f"(saturated: {self.mon_sat})")
+        self.log.info(f"monbus shortfall {short}, reported lost {self.mon_lost}, "
+                      f"saturated {self.mon_sat}")
 
     def get_test_report(self) -> dict:
         return {'checks': self.checks, 'mismatches': self.mismatches,
