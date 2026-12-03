@@ -1,0 +1,87 @@
+LiteDRAM DDR3 board proof re-run -- Digilent Genesys 2, 2026-12-03, before the first gabbro silicon run.
+Bitstream: scoria/build-litedram/fpga/bitstream/litedram_ddr3.bit (2026-09-30 build), /dev/ttyUSB3 (FT232R AU05X8RM) @115200, 'reboot' at the prompt.
+Reference values for host/gabbro_leveling.py (LiteDRAM's BIOS at 100 MHz / 800 MT/s).
+======
+litex> 
+ BIOS CRC passed (aade3824)
+ LiteX git sha1: 8c01073
+--================ SoC =================--
+CPU:		VexRiscv @ 100MHz
+BUS:		wishbone 32-bit data/32-bit addr
+CSR:		32-bit data big ordering
+ROM:		48.0KiB
+SRAM:		8.0KiB
+L2:		64B
+SDRAM:		1.0GiB 32-bit @ 800MT/s (CL-6 CWL-5)
+MAIN RAM:	16.0MiB
+--=========== Initialization ===========--
+Initializing SDRAM @0x40000000...
+Switching SDRAM to software control.
+Write leveling:
+  tCK equivalent taps: 32
+  Cmd/Clk scan (0-16)
+  |1111111000000001| best: 15
+  Setting Cmd/Clk delay to 15 taps.
+  Data scan:
+  m0: |111111111110000000000000| delay: 00
+  m1: |111111111111000000000000| delay: 00
+  m2: |111111111000000000000000| delay: 00
+  m3: |111111111000000000000000| delay: 00
+Write latency calibration:
+m0:6 m1:6 m2:6 m3:6 
+Write DQ-DQS training:
+m0: |111111111000000000000000000000000| delays: 03+-03
+m1: |111111111000000000000000000000000| delays: 03+-03
+m2: |111111110000000000000000000000000| delays: 03+-03
+m3: |111111110000000000000000000000000| delays: 03+-03
+Read leveling:
+  m0, b00: |00000000000000000000000000000000| delays: -
+  m0, b01: |10000000000000000000000000000000| delays: -
+  m0, b02: |00111111111111110000000000000000| delays: 08+-06
+  m0, b03: |00000000000000000001111111111110| delays: 24+-05
+  m0, b04: |00000000000000000000000000000000| delays: -
+  m0, b05: |00000000000000000000000000000000| delays: -
+  m0, b06: |00000000000000000000000000000000| delays: -
+  m0, b07: |00000000000000000000000000000000| delays: -
+  best: m0, b02 delays: 08+-06
+  m1, b00: |00000000000000000000000000000000| delays: -
+  m1, b01: |11000000000000000000000000000000| delays: 00+-00
+  m1, b02: |00011111111111111000000000000000| delays: 09+-06
+  m1, b03: |00000000000000000001111111111111| delays: 25+-06
+  m1, b04: |00000000000000000000000000000000| delays: -
+  m1, b05: |00000000000000000000000000000000| delays: -
+  m1, b06: |00000000000000000000000000000000| delays: -
+  m1, b07: |00000000000000000000000000000000| delays: -
+  best: m1, b02 delays: 09+-06
+  m2, b00: |00000000000000000000000000000000| delays: -
+  m2, b01: |11100000000000000000000000000000| delays: 01+-01
+  m2, b02: |00001111111111111100000000000000| delays: 11+-06
+  m2, b03: |00000000000000000000111111111111| delays: 26+-05
+  m2, b04: |00000000000000000000000000000000| delays: -
+  m2, b05: |00000000000000000000000000000000| delays: -
+  m2, b06: |00000000000000000000000000000000| delays: -
+  m2, b07: |00000000000000000000000000000000| delays: -
+  best: m2, b02 delays: 11+-06
+  m3, b00: |00000000000000000000000000000000| delays: -
+  m3, b01: |11110000000000000000000000000000| delays: 01+-01
+  m3, b02: |00000111111111111110000000000000| delays: 11+-06
+  m3, b03: |00000000000000000000011111111111| delays: 26+-05
+  m3, b04: |00000000000000000000000000000000| delays: -
+  m3, b05: |00000000000000000000000000000000| delays: -
+  m3, b06: |00000000000000000000000000000000| delays: -
+  m3, b07: |00000000000000000000000000000000| delays: -
+  best: m3, b02 delays: 11+-06
+Switching SDRAM to hardware control.
+Memtest at 0x40000000 (2.0MiB)...
+Memtest OK
+Memspeed at 0x40000000 (Sequential, 2.0MiB)...
+  Write speed: 61.5MiB/s
+   Read speed: 62.3MiB/s
+--================ Boot ================--
+Booting from serial...
+Press Q or ESC to abort boot completely.
+sL5DdSMmkekro
+Timeout
+No boot medium found
+--============== Console ===============--
+litex> 

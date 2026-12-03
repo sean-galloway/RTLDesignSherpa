@@ -144,3 +144,17 @@ Open (board side):
 - scoria's Genesys2 host and build were never exercised (REG.field register
   names, an unadapted LiteDRAM tcl, a soft reset that drops its own write);
   gabbro overrides what it uses, scoria untouched.
+
+- 2026-12-03 phase 4b, FIRST SILICON on the Genesys2 (board lock taken for
+  every hardware step). LiteDRAM reference re-proven first (BIOS memtest OK,
+  same calibration as 2026-09-30). New host k7ddrphy leveling
+  (`host/gabbro_leveling.py`, `host_level.py`; handbook
+  [[litedram-phy-leveling]]): cdly 25, write bitslip 6, read bitslip 2 on all
+  four lanes, read taps 16 / 17 / 19 / 19 (eyes 8..24 .. 11..28), wdly_dq 4;
+  verify 2048 beats clean. gabbro: init_done, MR decode CL6 / CWL5 / BL8,
+  smoke 64 / 64, rows 8 x 2048 beats across the whole 1 GiB, 0 mismatched,
+  0 error flags. First bandwidth (4 generators, sequential, one GO): 1209 /
+  1209.6 MB/s write / read at 64-beat bursts (94.5 % of the 128-bit port at
+  80 MHz), 1048.8 / 1065.4 at 16 -- lower bounds (the harness timer is tied
+  off; measured over the bus-meter window incl. ~1-2 ms of UART). Bitstream
+  committed as `gabbro_ddr3_2026-12-03.bit`.

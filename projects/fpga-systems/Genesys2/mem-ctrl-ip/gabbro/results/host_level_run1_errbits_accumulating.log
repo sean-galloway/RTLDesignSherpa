@@ -1,0 +1,189 @@
+Connected to /dev/ttyUSB3 at 115200 baud
+[uart] low-latency mode on
+===== cdly 25 =====
+[level] init after 1 polls, MR decode {'cl': 6, 'cwl': 5, 'bl': 8}, PHY {'half_sys8x_taps': 10, 'rdphase': 2, 'wrphase': 3}
+[joint   16/512] wb0 rb0: |0000000000000000| min err_bits 4481
+[joint   32/512] wb0 rb1: |0000000000000000| min err_bits 74316
+[joint   48/512] wb0 rb2: |0000000000000000| min err_bits 137726
+[joint   64/512] wb0 rb3: |0000000000000000| min err_bits 206096
+[joint   80/512] wb0 rb4: |0000000000000000| min err_bits 273765
+[joint   96/512] wb0 rb5: |0000000000000000| min err_bits 340856
+[joint  112/512] wb0 rb6: |0000000000000000| min err_bits 406071
+[joint  128/512] wb0 rb7: |0000000000000000| min err_bits 474056
+[joint  144/512] wb2 rb0: |0000000000000000| min err_bits 544504
+[joint  160/512] wb2 rb1: |0000000000000000| min err_bits 611134
+[joint  176/512] wb2 rb2: |0000000000000000| min err_bits 675746
+[joint  192/512] wb2 rb3: |0000000000000000| min err_bits 742575
+[joint  208/512] wb2 rb4: |0000000000000000| min err_bits 809293
+[joint  224/512] wb2 rb5: |0000000000000000| min err_bits 875354
+[joint  240/512] wb2 rb6: |0000000000000000| min err_bits 932199
+[joint  256/512] wb2 rb7: |0000000000000000| min err_bits 967262
+[joint  272/512] wb4 rb0: |0000000000000000| min err_bits 1029946
+[joint  288/512] wb4 rb1: |0000000000000000| min err_bits 1097291
+[joint  304/512] wb4 rb2: |0000000000000000| min err_bits 1165041
+[joint  320/512] wb4 rb3: |0000000000000000| min err_bits 1230925
+[joint  336/512] wb4 rb4: |0000000000000000| min err_bits 1285840
+[joint  352/512] wb4 rb5: |0000000000000000| min err_bits 1315791
+[joint  368/512] wb4 rb6: |0000000000000000| min err_bits 1377491
+[joint  384/512] wb4 rb7: |0000000000000000| min err_bits 1444496
+[joint  400/512] wb6 rb0: |0000000000000000| min err_bits 1512217
+[joint  416/512] wb6 rb1: |0000000000000000| min err_bits 1575677
+[joint  432/512] wb6 rb2: |0000000000000000| min err_bits 1628383
+[joint  448/512] wb6 rb3: |0000000000000000| min err_bits 1653237
+[joint  464/512] wb6 rb4: |0000000000000000| min err_bits 1714769
+[joint  480/512] wb6 rb5: |0000000000000000| min err_bits 1782155
+[joint  496/512] wb6 rb6: |0000000000000000| min err_bits 1849267
+[joint  512/512] wb6 rb7: |0000000000000000| min err_bits 1916012
+[joint] best wb0 rb0 tap 0: 64/64 beats, 4481 bits
+===== cdly 15 =====
+[level] init after 1 polls, MR decode {'cl': 6, 'cwl': 5, 'bl': 8}, PHY {'half_sys8x_taps': 10, 'rdphase': 2, 'wrphase': 3}
+[joint   16/512] wb0 rb0: |0000000000000000| min err_bits 4483
+[joint   32/512] wb0 rb1: |0000000000000000| min err_bits 74958
+[joint   48/512] wb0 rb2: |0000000000000000| min err_bits 143621
+[joint   64/512] wb0 rb3: |0000000000000000| min err_bits 211691
+[joint   80/512] wb0 rb4: |0000000000000000| min err_bits 279460
+[joint   96/512] wb0 rb5: |0000000000000000| min err_bits 345090
+[joint  112/512] wb0 rb6: |0000000000000000| min err_bits 410966
+[joint  128/512] wb0 rb7: |0000000000000000| min err_bits 480677
+[joint  144/512] wb2 rb0: |0000000000000000| min err_bits 551010
+[joint  160/512] wb2 rb1: |0000000000000000| min err_bits 618378
+[joint  176/512] wb2 rb2: |0000000000000000| min err_bits 683943
+[joint  192/512] wb2 rb3: |0000000000000000| min err_bits 750480
+[joint  208/512] wb2 rb4: |0000000000000000| min err_bits 818284
+[joint  224/512] wb2 rb5: |0000000000000000| min err_bits 884486
+[joint  240/512] wb2 rb6: |0000000000000000| min err_bits 924980
+[joint  256/512] wb2 rb7: |0000000000000000| min err_bits 971829
+[joint  272/512] wb4 rb0: |0000000000000000| min err_bits 1038265
+[joint  288/512] wb4 rb1: |0000000000000000| min err_bits 1104288
+[joint  304/512] wb4 rb2: |0000000000000000| min err_bits 1172907
+[joint  320/512] wb4 rb3: |0000000000000000| min err_bits 1238608
+[joint  336/512] wb4 rb4: |0000000000000000| min err_bits 1274828
+[joint  352/512] wb4 rb5: |0000000000000000| min err_bits 1317842
+[joint  368/512] wb4 rb6: |0000000000000000| min err_bits 1384442
+[joint  384/512] wb4 rb7: |0000000000000000| min err_bits 1451621
+[joint  400/512] wb6 rb0: |0000000000000000| min err_bits 1519731
+[joint  416/512] wb6 rb1: |0000000000000000| min err_bits 1585103
+[joint  432/512] wb6 rb2: |0000000000000000| min err_bits 1616679
+[joint  448/512] wb6 rb3: |0000000000000000| min err_bits 1656533
+[joint  464/512] wb6 rb4: |0000000000000000| min err_bits 1723802
+[joint  480/512] wb6 rb5: |0000000000000000| min err_bits 1791200
+[joint  496/512] wb6 rb6: |0000000000000000| min err_bits 1858607
+[joint  512/512] wb6 rb7: |0000000000000000| min err_bits 1923767
+[joint] best wb0 rb0 tap 0: 64/64 beats, 4483 bits
+===== cdly 5 =====
+[level] init after 1 polls, MR decode {'cl': 6, 'cwl': 5, 'bl': 8}, PHY {'half_sys8x_taps': 10, 'rdphase': 2, 'wrphase': 3}
+[joint   16/512] wb0 rb0: |0000000000000000| min err_bits 4338
+[joint   32/512] wb0 rb1: |0000000000000000| min err_bits 74086
+[joint   48/512] wb0 rb2: |0000000000000000| min err_bits 104705
+[joint   64/512] wb0 rb3: |0000000000000000| min err_bits 166203
+[joint   80/512] wb0 rb4: |0000000000000000| min err_bits 233438
+[joint   96/512] wb0 rb5: |0000000000000000| min err_bits 299296
+[joint  112/512] wb0 rb6: |0000000000000000| min err_bits 361208
+[joint  128/512] wb0 rb7: |0000000000000000| min err_bits 425297
+[joint  144/512] wb2 rb0: |0000000000000000| min err_bits 492942
+[joint  160/512] wb2 rb1: |0000000000000000| min err_bits 555481
+[joint  176/512] wb2 rb2: |0000000000000000| min err_bits 623867
+[joint  192/512] wb2 rb3: |0000000000000000| min err_bits 689740
+[joint  208/512] wb2 rb4: |0000000000000000| min err_bits 755807
+[joint  224/512] wb2 rb5: |0000000000000000| min err_bits 822865
+[joint  240/512] wb2 rb6: |0000000000000000| min err_bits 888095
+[joint  256/512] wb2 rb7: |0000000000000000| min err_bits 948317
+[joint  272/512] wb4 rb0: |0000000000000000| min err_bits 992107
+[joint  288/512] wb4 rb1: |0000000000000000| min err_bits 1060779
+[joint  304/512] wb4 rb2: |0000000000000000| min err_bits 1126017
+[joint  320/512] wb4 rb3: |0000000000000000| min err_bits 1193179
+[joint  336/512] wb4 rb4: |0000000000000000| min err_bits 1259540
+[joint  352/512] wb4 rb5: |0000000000000000| min err_bits 1318531
+[joint  368/512] wb4 rb6: |0000000000000000| min err_bits 1359322
+[joint  384/512] wb4 rb7: |0000000000000000| min err_bits 1422084
+[joint  400/512] wb6 rb0: |0000000000000000| min err_bits 1488608
+[joint  416/512] wb6 rb1: |0000000000000000| min err_bits 1552951
+[joint  432/512] wb6 rb2: |0000000000000000| min err_bits 1619015
+[joint  448/512] wb6 rb3: |0000000000000000| min err_bits 1676071
+[joint  464/512] wb6 rb4: |0000000000000000| min err_bits 1711363
+[joint  480/512] wb6 rb5: |0000000000000000| min err_bits 1773379
+[joint  496/512] wb6 rb6: |0000000000000000| min err_bits 1840897
+[joint  512/512] wb6 rb7: |0000000000000000| min err_bits 1908152
+[joint] best wb0 rb0 tap 0: 64/64 beats, 4338 bits
+{
+  "ok": false,
+  "clk_hz": 80000000,
+  "half_sys8x_taps": 10,
+  "cdly": 5,
+  "lanes": [
+    {
+      "wr_bitslip": -1,
+      "rd_bitslip": -1,
+      "rd_tap": -1,
+      "rd_window": [
+        -1,
+        -1
+      ],
+      "wdly_dq": 0,
+      "wdly_dq_window": [
+        -1,
+        -1
+      ]
+    },
+    {
+      "wr_bitslip": -1,
+      "rd_bitslip": -1,
+      "rd_tap": -1,
+      "rd_window": [
+        -1,
+        -1
+      ],
+      "wdly_dq": 0,
+      "wdly_dq_window": [
+        -1,
+        -1
+      ]
+    },
+    {
+      "wr_bitslip": -1,
+      "rd_bitslip": -1,
+      "rd_tap": -1,
+      "rd_window": [
+        -1,
+        -1
+      ],
+      "wdly_dq": 0,
+      "wdly_dq_window": [
+        -1,
+        -1
+      ]
+    },
+    {
+      "wr_bitslip": -1,
+      "rd_bitslip": -1,
+      "rd_tap": -1,
+      "rd_window": [
+        -1,
+        -1
+      ],
+      "wdly_dq": 0,
+      "wdly_dq_window": [
+        -1,
+        -1
+      ]
+    }
+  ],
+  "joint": {
+    "clean_points": 0,
+    "best": {
+      "wr_bitslip": 0,
+      "rd_bitslip": 0,
+      "rd_tap": 0,
+      "beats_mismatched": 64,
+      "err_bits": 4338
+    }
+  },
+  "verify": {},
+  "notes": [
+    "no joint point reads clean at this cdly",
+    "scan: /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/k7_leveling_scan_cdly5.csv"
+  ],
+  "probes": 512,
+  "seconds": 11.6
+}
+FAIL -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/k7_leveling.json

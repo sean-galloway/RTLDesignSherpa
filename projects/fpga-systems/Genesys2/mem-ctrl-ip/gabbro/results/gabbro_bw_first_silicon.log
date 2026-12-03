@@ -1,0 +1,9 @@
+Connected to /dev/ttyUSB3 at 115200 baud
+[uart] low-latency mode on
+[level] applied K7PhyState(cdly=25, rd_bitslip=[2, 2, 2, 2], rd_tap=[16, 17, 19, 19], wr_bitslip=[6, 6, 6, 6], wdly_dq=[4, 4, 4, 4], wdly_dqs=[0, 0, 0, 0])
+[bw] wr burst 64 x 65535 txns x 4 gens: 1209.4 MB/s (util 0.945, 268431360 B in 17755764 cycles, wall 0.2189 s), errors (0, 0)
+[bw] rd burst 64 x 65535 txns x 4 gens: 1209.6 MB/s (util 0.945, 268431360 B in 17754009 cycles, wall 0.2189 s), beats mismatched 0, errors (0, 0)
+[bw] wr burst 16 x 65535 txns x 4 gens: 1048.8 MB/s (util 0.819, 67107840 B in 5118707 cycles, wall 0.061 s), errors (0, 0)
+[bw] rd burst 16 x 65535 txns x 4 gens: 1065.4 MB/s (util 0.832, 67107840 B in 5038947 cycles, wall 0.0599 s), beats mismatched 0, errors (0, 0)
+-> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/gabbro_bw_first_silicon.csv
+DATA CLEAN
