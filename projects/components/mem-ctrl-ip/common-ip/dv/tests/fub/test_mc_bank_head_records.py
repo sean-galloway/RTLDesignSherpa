@@ -30,6 +30,11 @@ age, miscounting behind_empty, ignoring pending entries in behind_same_row,
 a hit that ignores row_active or the open row, dropping head2, or removing
 the output register (the check is against the PREVIOUS cycle's vectors).
 
+HIT_FIRST cell (memory-controllers MC-034): a bank's candidates rank row hit
+first, then insert order, and by insert order alone while any of them carries
+the aging flag. Fails on: hit ignored, age-exceeded fallback missing, or the
+hit class ranked after the miss class.
+
 Levels: TEST_LEVEL gate = 300 cycles, func = 2000, full = 8000.
 """
 import os
@@ -48,6 +53,7 @@ _FILELIST = ("projects/components/mem-ctrl-ip/common-ip/dv/filelists/"
              "mc_bank_head_records_fub.f")
 
 NUM_ENTRIES = 8
+HIT_FIRST = int(os.environ.get("HIT_FIRST", "0"))   # the DUT parameter, set by the runner
 NUM_BANKS = 8
 ROW_WIDTH = 14
 COL_WIDTH = 10
@@ -130,9 +136,14 @@ class _Model:
     def expected(self):
         out = {}
         for b in range(NUM_BANKS):
-            cands = sorted((i for i, e in enumerate(self.slots)
-                            if e is not None and e["bank"] == b and not e["pend"]),
-                           key=lambda i: self.slots[i]["order"])
+            cl = [i for i, e in enumerate(self.slots)
+                  if e is not None and e["bank"] == b and not e["pend"]]
+            # HIT_FIRST (MC-034): hits rank ahead of misses, insert order
+            # inside each class; a bank holding an age-exceeded candidate
+            # ranks by insert order alone
+            hf_on = HIT_FIRST and not any(self.slots[i]["age"] for i in cl)
+            cands = sorted(cl, key=lambda i: ((0 if (hf_on and self.hit(i)) else 1),
+                                              self.slots[i]["order"]))
             n = len(cands)
             recs = []
             for k in range(2):
@@ -273,7 +284,8 @@ async def cocotb_test_bank_head_records(dut):
     dut._log.info("bank head records: %d cycles checked at level %s", checked, level)
 
 
-def test_mc_bank_head_records(request):
+@pytest.mark.parametrize("hit_first", [0, 1])
+def test_mc_bank_head_records(request, hit_first):
     from cocotb_test.simulator import run
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "mc_bank_head_records_tb_top"
@@ -284,12 +296,14 @@ def test_mc_bank_head_records(request):
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     params = {"NUM_ENTRIES": str(NUM_ENTRIES), "NUM_BANKS": str(NUM_BANKS),
-              "ROW_WIDTH": str(ROW_WIDTH), "COL_WIDTH": str(COL_WIDTH)}
+              "ROW_WIDTH": str(ROW_WIDTH), "COL_WIDTH": str(COL_WIDTH),
+              "HIT_FIRST": str(hit_first)}
     extra_env = {"DUT": dut_name,
                  "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
                  "TEST_LEVEL": os.environ.get("TEST_LEVEL", "gate"),
-                 "SEED": os.environ.get("SEED", "7")}
+                 "SEED": os.environ.get("SEED", "7"),
+                 "HIT_FIRST": str(hit_first)}
     run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,
         toplevel=dut_name, module=module, testcase="cocotb_test_bank_head_records",
         sim_build=sim_build, simulator="verilator", extra_env=extra_env, parameters=params,

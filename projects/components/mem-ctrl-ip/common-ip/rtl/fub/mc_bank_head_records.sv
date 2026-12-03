@@ -57,6 +57,12 @@ module mc_bank_head_records
     parameter int NUM_BANKS   = 8,
     parameter int ROW_WIDTH   = 14,
     parameter int COL_WIDTH   = 10,
+    // HIT_FIRST (memory-controllers MC-034): rank a bank's candidates by
+    // (row hit, then age) instead of age alone -- FR-FCFS inside the bank, so
+    // the pick core sees the oldest row hit of each bank as its head. A bank
+    // that holds an age-exceeded candidate ranks by age alone (the FR-FCFS
+    // starvation bound). 0 = the oldest-first records, bit-identical.
+    parameter bit HIT_FIRST   = 1'b0,
     // Derived
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1
@@ -127,18 +133,28 @@ module mc_bank_head_records
             automatic logic [NUM_ENTRIES-1:0] cand;
             automatic logic [CNTW-1:0]        n_cand;
             automatic mc_head_rec_t           h, h2;
+            automatic logic                   any_exc;
+            automatic logic [NUM_ENTRIES-1:0] hf;     // effective hit for the rank (HIT_FIRST)
             h  = '0;
             h2 = '0;
             n_cand = '0;
+            any_exc = 1'b0;
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 cand[i] = sch_valid_i[i] && (sch_bank_i[i*BKW +: BKW] == BKW'(b));
                 n_cand  = n_cand + (cand[i] ? CNTW'(1) : CNTW'(0));
+                if (cand[i] && sch_age_exceed_i[i]) any_exc = 1'b1;
             end
+            for (int i = 0; i < NUM_ENTRIES; i++)
+                hf[i] = HIT_FIRST && !any_exc && w_hit[i];
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 automatic logic [CNTW-1:0] n_older;
                 n_older = '0;
+                // n_older = candidates ranked ahead of i: a hit ahead of a
+                // miss, otherwise insert order (hf is all-0 without HIT_FIRST)
                 for (int j = 0; j < NUM_ENTRIES; j++) begin
-                    if ((j != i) && cand[j] && sch_older_i[j*NUM_ENTRIES + i])
+                    if ((j != i) && cand[j]
+                        && ((hf[j] && !hf[i])
+                            || ((hf[j] == hf[i]) && sch_older_i[j*NUM_ENTRIES + i])))
                         n_older = n_older + CNTW'(1);
                 end
                 if (cand[i] && (n_older == '0)) begin

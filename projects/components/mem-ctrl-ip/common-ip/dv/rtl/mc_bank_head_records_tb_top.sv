@@ -15,6 +15,7 @@ module mc_bank_head_records_tb_top
     parameter int NUM_BANKS   = 8,
     parameter int ROW_WIDTH   = 14,
     parameter int COL_WIDTH   = 10,
+    parameter bit HIT_FIRST   = 1'b0,
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1
 ) (
@@ -54,7 +55,8 @@ module mc_bank_head_records_tb_top
         .NUM_ENTRIES (NUM_ENTRIES),
         .NUM_BANKS   (NUM_BANKS),
         .ROW_WIDTH   (ROW_WIDTH),
-        .COL_WIDTH   (COL_WIDTH)
+        .COL_WIDTH   (COL_WIDTH),
+        .HIT_FIRST   (HIT_FIRST)
     ) u_dut (
         .clk              (clk),
         .rst_n            (rst_n),

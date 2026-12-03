@@ -4,17 +4,13 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 1 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 29 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
 ## Open
-
-- **MC-034** -- pumice's command CAMs split per bank: 8 CAMs a direction, each keyed `{row,col}`, a per-bank
-  nomination then a cross-bank pick over 16 candidates, keeping combining, snarf and QoS. Owner 12-02: banks
-  4-6 deep, age order within a bank only, in `mc_storage_plane`. Out of MC-033. [open/MC-034.md](open/MC-034.md).
 
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
@@ -22,6 +18,10 @@
   Characterization option; DDR2 out of scope.
 
 ## Active
+
+- **MC-034** -- pumice's command CAMs split per bank: 8 CAMs a direction, each keyed `{row,col}`, a per-bank
+  nomination then a cross-bank pick over 16 candidates, keeping combining, snarf and QoS. Owner 12-02: banks
+  4-6 deep, age order within a bank only, in `mc_storage_plane`. Out of MC-033. [active/MC-034.md](active/MC-034.md).
 
 ## Deferred
 

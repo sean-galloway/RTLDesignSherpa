@@ -38,6 +38,7 @@ module mc_storage_plane #(
     parameter bit WR_MERGE_EN     = 1'b0,  // mc_wr_data_cam MERGE_EN: write combining (pumice TASK-060)
     parameter bit RD_MERGE_EN     = 1'b0,  // mc_rd_cmd_cam MERGE_EN: read combining through the return ring (pumice TASK-060)
     parameter bit WR_B_AW_ORDER   = 1'b0,  // mc_wr_data_cam B_AW_ORDER: write Bs released in AW order (pumice BUG-034); 0 = commit order
+    parameter bit HEAD_HIT_FIRST  = 1'b0,  // mc_bank_head_records HIT_FIRST: per-bank head = oldest row hit (memory-controllers MC-034); 0 = oldest
 
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
@@ -344,7 +345,8 @@ module mc_storage_plane #(
         .NUM_ENTRIES (NUM_ENTRIES),
         .NUM_BANKS   (NUM_BANKS),
         .ROW_WIDTH   (ROW_WIDTH),
-        .COL_WIDTH   (COL_WIDTH)
+        .COL_WIDTH   (COL_WIDTH),
+        .HIT_FIRST   (HEAD_HIT_FIRST)
     ) u_wr_heads (
         .clk              (aclk),
         .rst_n            (aresetn),
@@ -365,7 +367,8 @@ module mc_storage_plane #(
         .NUM_ENTRIES (NUM_ENTRIES),
         .NUM_BANKS   (NUM_BANKS),
         .ROW_WIDTH   (ROW_WIDTH),
-        .COL_WIDTH   (COL_WIDTH)
+        .COL_WIDTH   (COL_WIDTH),
+        .HIT_FIRST   (HEAD_HIT_FIRST)
     ) u_rd_heads (
         .clk              (aclk),
         .rst_n            (aresetn),

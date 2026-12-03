@@ -73,6 +73,12 @@ module pumice_core
     // CAM). The FR-FCFS pick commits across banks with no id term, so commit
     // order breaks AXI same-id B order. 0 = the old commit-order B.
     parameter bit WR_B_AW_ORDER = 1'b1,
+    // memory-controllers MC-034: the per-bank head records rank row hits
+    // first (FR-FCFS inside a bank) for the BANK_PICK core; 0 = oldest first.
+    parameter bit HEAD_HIT_FIRST = 1'b0,
+    // memory-controllers MC-034: BANK_PICK auto-precharges on the armed
+    // drain close under the runtime page policy, as the FR-FCFS core does.
+    parameter bit BANK_AP_DRAIN_ARMED = 1'b0,
     parameter bit WR_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // write combining in the wr CAM: two partial writes to one DRAM burst commit once (pumice TASK-060)
     // FPGA SKU knobs (memory-controllers MC-006, ISSUE-001 rows 3, 9, 12): the
     // snarf read-your-write forward and the narrow-transfer pack are AXI4
@@ -676,6 +682,7 @@ module pumice_core
         .RD_RET_DEPTH  (RD_RET_DEPTH),
         .WR_MERGE_EN   (WR_MERGE_EN),
         .WR_B_AW_ORDER (WR_B_AW_ORDER),
+        .HEAD_HIT_FIRST(HEAD_HIT_FIRST),
         .RD_MERGE_EN   (RD_MERGE_EN)
     ) u_store_plane (
         .aclk               (aclk),
@@ -829,6 +836,7 @@ module pumice_core
         .HAS_INIT_SEQUENCER(1'b0),
         .HAS_MODE_REGISTER (1'b0),
         .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED(BANK_AP_DRAIN_ARMED),
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
         .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),

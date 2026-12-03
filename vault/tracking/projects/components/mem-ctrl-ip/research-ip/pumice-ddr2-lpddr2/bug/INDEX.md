@@ -2,7 +2,7 @@
 
 # pumice — bugs
 
-**Next ID: BUG-035** — never recycle a number, even when its item closed.
+**Next ID: BUG-036** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,7 +12,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 31 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
@@ -20,7 +20,10 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
-None.
+- **BUG-035** -- the DFI DRAM model's auto-precharge tRP check is MC-granular: it reports tRP on pumice's
+  phase-exact `tRP_AP_RD = 1` (MC-020), which is legal at CK resolution (ACT at CK 5 after an RDA). Seen as
+  251-678 reports on BANK_PICK close-page proxy cells; `tRP_AP_RD=2` clears them. Fix is in the DV repo's
+  `dram_state.py`. [open/BUG-035.md](open/BUG-035.md).
 
 ## Active
 

@@ -127,6 +127,15 @@ module mc_cmd_arb_bank
     parameter int NUM_ENTRIES = 8,
     parameter bit HAS_ZQ      = 1'b0,
     parameter bit CLOSE_ON_DRAIN = 1'b1,
+    // AP_DRAIN_ARMED (memory-controllers MC-034): under the runtime page
+    // policy (ap_mode_en_i) a column ALSO auto-precharges where the policy's
+    // predictor has armed its bank (drain_close_ok_i) and no same-row entry
+    // is live behind it in either direction -- the FR-FCFS core's close on
+    // the last visible column (pumice CLAUDE.md, TASK-044). Own direction:
+    // the record's behind_same_row; other direction: its head's hit (exact
+    // with HIT_FIRST records, where a bank's head is a hit whenever any of
+    // its entries is). 0 = the policy's ap_close_i alone, bit-identical.
+    parameter bit AP_DRAIN_ARMED = 1'b0,
     parameter int MAINT_EXTRA_WIDTH = 1,
     // Pipeline depth decode -> fire; the bank timers' BANK_LA must equal it.
     parameter int LA          = 2,
@@ -1041,7 +1050,10 @@ module mc_cmd_arb_bank
         w_win_bempty    = w_sel_cand.behind_empty;
         w_win_hit       = w_sel_cand.hit;
         w_other_req     = |(w_req_ok & ~(NPAIR'(1) << w_win_pair));
-        w_win_ap_policy = ap_mode_en_i ? ap_close_i[BKW'(w_win_pair >> 1)]
+        w_win_ap_policy = ap_mode_en_i ? (ap_close_i[BKW'(w_win_pair >> 1)]
+                                          || (AP_DRAIN_ARMED && CLOSE_ON_DRAIN
+                                              && drain_close_ok_i[BKW'(w_win_pair >> 1)]
+                                              && !w_win_bsr && !w_hit[w_win_pair ^ 1]))
                         : ((page_policy_i == PAGE_POLICY_CLOSE)
                            || (CLOSE_ON_DRAIN && !w_win_bsr
                                && !(ap_conflict_only_i && w_win_bempty
@@ -1472,7 +1484,11 @@ module mc_cmd_arb_bank
     // open / close / fixed_open); otherwise the build policy, or the exact
     // close-on-drain term.
     logic w_sel_ap;
-    assign w_sel_ap = ap_mode_en_i ? ap_close_i[w_sel_bank]
+    assign w_sel_ap = ap_mode_en_i ? (ap_close_i[w_sel_bank]
+                                      || (AP_DRAIN_ARMED && CLOSE_ON_DRAIN
+                                          && drain_close_ok_i[w_sel_bank]
+                                          && !w_sel_cand.behind_same_row
+                                          && !w_hit[w_win_pair ^ 1]))
                     : ((page_policy_i == PAGE_POLICY_CLOSE)
                        || (CLOSE_ON_DRAIN && !w_sel_cand.behind_same_row
                            && !(ap_conflict_only_i && w_sel_cand.behind_empty
