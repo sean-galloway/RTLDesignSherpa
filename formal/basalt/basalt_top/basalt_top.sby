@@ -17,28 +17,41 @@ init
 
 [options]
 # --- final suite results (begin) ---
-# One sby invocation of all 15 tasks, 2026-12-02 13:36..16:36, shared host
-# (48 cores, other basalt mutant runs alongside). RTL as committed in
-# cc7577653; flat md5 7327bd56, harness md5 0d8b5308. BMC to a depth is NOT
-# a proof beyond it; a TIMEOUT task is clean through the step before the one
-# it was checking when its 3 h budget ran out. No assertion failed anywhere.
-#   init        PASS  depth 22               13 s     rc=0
-#   p_memr      PASS  depth 40              1006 s    rc=0
-#   p_park      PASS  depth 40              1135 s    rc=0
-#   p_t5        PASS  depth 40              5416 s    rc=0
-#   p_verr      PASS  depth 52              2513 s    rc=0
-#   p_t2        TIMEOUT clean through 34   10801 s    rc=8
-#   p_t1_deep   TIMEOUT clean through 27   10801 s    rc=8
-#   p_fence     TIMEOUT clean through 27   10801 s    rc=8
-#   p_proto     TIMEOUT clean through 26   10801 s    rc=8
-#   p_t3        TIMEOUT clean through 26   10801 s    rc=8
-#   p_dev       TIMEOUT clean through 24   10801 s    rc=8
-#   p_t1        TIMEOUT clean through 21   10801 s    rc=8
-#   prove_cold  TIMEOUT clean through 35   10801 s    rc=8  (16 steps past the sweep)
-#   cover       PASS  23/23 covers, deepest step 44 (cp_vict_err)   2475 s  rc=0
-#   cover_cold  FAIL  19/23 within depth 40; unreached: cp_walk_dirty,
-#               cp_fill_stall, cp_ovt_max, cp_vict_err (warm steps 25-44
-#               plus the 19-step sweep)                1301 s  rc=2
+# Full environment (every 4 KB line, AxLEN <= 15), 2026-12-02. One sby
+# invocation of all 15 tasks 16:45..19:58, shared host. RTL as committed in
+# cc7577653; flat md5 7327bd56. BMC to a depth is NOT a proof beyond it; a
+# TIMEOUT task is clean through the step before the one it was checking when
+# its 3 h budget ran out.
+#   init        PASS  depth 22                 12 s    rc=0
+#   p_park      PASS  depth 40               1337 s    rc=0
+#   p_t5        PASS  depth 40               3954 s    rc=0
+#   p_verr      PASS  depth 52               5065 s    rc=0
+#   p_t2        TIMEOUT clean through 32    10800 s    rc=8
+#   p_fence     TIMEOUT clean through 28    10800 s    rc=8
+#   p_t1_deep   TIMEOUT clean through 25    10800 s    rc=8
+#   p_t3        TIMEOUT clean through 25    10800 s    rc=8
+#   p_proto     TIMEOUT clean through 24    10800 s    rc=8
+#   p_dev       TIMEOUT clean through 24    10800 s    rc=8
+#   p_t1        TIMEOUT clean through 21    10800 s    rc=8
+#   prove_cold  TIMEOUT clean through 35    10800 s    rc=8  (16 past the sweep)
+#   cover       PASS  24/24, deepest step 44 (cp_vict_err)   4314 s  rc=0
+#   cover_cold  FAIL  19/24 within depth 40; unreached the five deepest
+#               (walk dirty, fill stall, long-pass hold, overtake max,
+#               drain error: warm steps 25-44 plus the 19-step sweep)  2014 s  rc=2
+#   p_memr      FAIL  ap_mem_r_free at step 36: a fill behind the tail of a
+#               16-beat pass read held in the R skid by a stalled upstream
+#               -- the recorded v1 limit, which the harness's long-pass
+#               window ended too early for (at memory's last beat). The
+#               window now runs to the read's last beat leaving the skid
+#               (harness md5 below); p_memr and cover were rerun on it:
+#   p_memr      PASS  depth 40               1476 s    rc=0   (harness md5 d87d1855)
+#   cover       TIMEOUT 22/24 in its 90 min box, cp_long_pass_hold at 36;
+#               cp_ovt_max (37) and cp_vict_err (44) out of budget -- both
+#               reached at those steps by the run above, whose harness
+#               differed only in the long-pass window
+# An earlier run held every burst to two sets and AxLEN <= 7 to save solver
+# time; it reached the same depths (+-2 steps) and could not show the
+# long-pass hold, so the environment is the full space.
 # --- final suite results (end) ---
 # Run results are recorded here at the end of a set of changes (task, depth,
 # wall time, exit code). BMC to a depth is NOT a proof beyond that depth.
@@ -78,7 +91,7 @@ hierarchy -top basalt_top
 proc
 flatten
 # plain wires are exposed straight after flatten: a register a mutant leaves dead would be swept by the memory passes
-expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_ws_st basalt_top/u_ctrl.r_ws_lo basalt_top/u_ctrl.r_ws_hi basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line
+expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_ws_st basalt_top/u_ctrl.r_ws_lo basalt_top/u_ctrl.r_ws_hi basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line
 # Small register arrays become flops (the smt2 backend sees a false logic
 # loop through a $mem cell whose read feeds its own write enable); the data
 # array, the line buffers, the victim RAM and the W FIFO stay SMT arrays.

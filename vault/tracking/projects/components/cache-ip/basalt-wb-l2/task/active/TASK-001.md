@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-4 done
+**Status:** active (filed and started 2026-12-02); steps 1-5 done
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -36,7 +36,7 @@ reference rig with a latency stage, and the Nexys A7 with granite.
    time-boxed, and the full suite runs once at the end. Done 2026-12-02
    (below); the time bounds are open as ISSUE-001.
 5. **System transparency** (criterion 4). onyx's pair-rig grid with
-   basalt on onyx's memory port, unchanged.
+   basalt on onyx's memory port, unchanged. Done 2026-12-02 (below).
 6. **Rig (a)** (criteria 4 and 5). The Genesys2 reference rig: an AXI
    latency stage (rig collateral), a new `REF_CACHE_SEL` with onyx SEL 4
    plus basalt, and the sweeps against SEL 4 without basalt at the same
@@ -312,3 +312,83 @@ they bound is longer than BMC reaches here. Step 4 proves the overtake
 bound and the memory-R side of T6, and leaves those three open.
 
 Handbook: [[formal]] gained the lessons for a cache-sized DUT.
+
+## Step 4 addendum: the full environment (2026-12-02)
+
+The first run held every burst to two sets and `AxLEN` to 7. The owner
+asked why, since we control the environment. The narrowing was a
+solver-time guess that was never measured. The rerun on the full space
+(all 4 KB, `AxLEN` up to 15, 16-beat WRAP) reached the same depths within
+two steps:
+
+| Task | Clean through |
+|---|---|
+| `p_t2` | 32 |
+| `p_fence` | 28 |
+| `p_t1_deep` | 25 |
+| `p_t3` | 25 |
+| `p_proto` | 24 |
+| `p_dev` | 24 |
+| `p_t1` | 21 |
+| `prove_cold` | 35 |
+
+`init`, `p_park`, `p_t5` and `p_verr` passed again at full depth, and the
+cover reached 24/24.
+
+It also found what the window hid. `ap_mem_r_free` failed at step 36: a
+fill beat waited behind the tail of a 16-beat pass read held in the R
+skid by a stalled upstream. That is the recorded v1 limit; the harness's
+window for it ended at memory's last beat, not when the read's last beat
+leaves the skid. With the window fixed, `p_memr` passes to depth 40, and
+`cp_long_pass_hold` shows the limit. The mutants were not rerun: each was
+killed in the window environment, a sound sub-environment of the full one.
+
+## Step 5 (2026-12-02)
+
+`dv/tests/test_basalt_onyx_rig.py` builds onyx's pair rig with basalt on
+onyx's memory port and runs OnyxPairRigTB's scenarios and soak through a
+small subclass, `dv/tbclasses/basalt_onyx_rig_tb.py`.
+
+**What changed outside basalt:**
+- **onyx's rig harness** (`onyx-ace-ccu/dv/tb/onyx_pair_rig_tb.sv`) gained
+  `L2_SEL` and the basalt knobs. With `L2_SEL = 0` (every onyx cell) a
+  generate block joins onyx's port straight to the sdpram.
+- **The jet-prime pair-rig TB's memory backdoor** now goes through
+  `_mem_peek_line` / `_mem_poke_line`. Initial content, each drain's
+  payload, scenario (a)'s poisoned line and the quiescent audit all read
+  the sdpram directly, which assumes the sdpram is memory's point of
+  coherence. With basalt below onyx it isn't: a written line can sit
+  dirty in basalt's array or victim entry. `BasaltOnyxRigTB` overrides the
+  two methods to read through basalt's tags, data array and victim entry.
+  Every scoreboard runs unchanged, so "unchanged" in the plan holds for
+  the checks, not the backdoor.
+- **onyx's TB, `_io_settle`.** It waited a fixed 16 cycles after an IO
+  transaction before counting it. Onyx frees an IO read's slot only after
+  its dropped memory read finishes, and with basalt below that read can
+  be a miss behind evictions. Replaying the failing seed showed the slot
+  free 22 cycles after the IO's last beat. `_io_settle` now waits, bounded
+  and scored, for the IO transaction to leave onyx's table.
+
+**Found: jet-prime BUG-006, a coherence bug.** Cell
+`s016w2_l1m16v4r2_tiny_full`, seed 47307, had 17 mismatches. A stale
+claimed tag of a line in a lower way hid the line's live copy from a
+snoop, so the cache kept it in S beside a peer's unique copy.
+- It needs the line's re-miss to fill before the miss that evicted it.
+  basalt completes fills out of order; the sdpram never did.
+- The same seed without basalt passes.
+- Fixed in `jet_prime_control.sv`: both hit decodes skip claimed ways.
+  The fix also goes into the control's formal harness and jet-prime
+  delta 06.
+- The same latent rule is in jet, filed as jet-mesi-l1 BUG-009.
+
+**Seen: onyx ISSUE-004.** onyx sends its PassDirty absorptions to memory
+as Device (AWCACHE 0000). basalt therefore evicts its copy and passes
+each one through: correct, but a cost to the measured claim (step 6).
+
+**Results**, area FULL from `make clean-all` after the fix:
+
+| Area | Result |
+|---|---|
+| basalt | 199/199, 0 reruns. The 34 rig cells: 11,546,194 checks, 0 mismatches; basalt served 30,120 read hits and 135,721 misses across them |
+| onyx | 75/75 |
+| jet-prime | 155/155 |

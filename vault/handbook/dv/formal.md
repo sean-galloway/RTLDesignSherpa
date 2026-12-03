@@ -983,6 +983,13 @@ property from reset reached step 19 in about 8 minutes and then took over
   step 44, so `ap_vict_err` checked to depth 40 had never fired, and its
   mutant survived. Read the cover steps before you trust a depth, and give
   a late property its own deeper task.
+- **Do not narrow the environment on a guess.** The first basalt run
+  held every burst to two sets and `AxLEN` to 7 to save solver time. The
+  full space reached the same depths within two steps, and it found the
+  one case the window hid (a 16-beat pass read holding memory R, a
+  recorded limit the harness had stated too narrowly). Measure one task
+  both ways before narrowing; an under-approximation buys depth only if
+  the run shows it does.
 - **Mutants that need a long setup can be killed in a narrower
   environment.** A kill only has to show that the property catches the
   fault, so a sound sub-environment is enough (one ID, full-width beats,

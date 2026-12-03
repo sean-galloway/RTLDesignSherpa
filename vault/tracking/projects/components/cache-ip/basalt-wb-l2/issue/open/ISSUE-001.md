@@ -28,8 +28,9 @@ property checked below its bound proves nothing.
 `s_axi_rready` unconstrained is only safe for pass reads of at most 8
 beats (MAS 2.8, "What waits on what"): a longer pass read with upstream R
 stalled holds memory R, so a fill behind it and a write to its line wait
-without bound. The harness's environment has `AxLEN <= 7`, so it cannot
-show that case; the bound properties must state the same limit.
+without bound. The harness shows it (`cp_long_pass_hold`, and
+`ap_mem_r_free` carries the limit explicitly); the bound properties must
+state the same limit.
 
 ## Ways forward
 

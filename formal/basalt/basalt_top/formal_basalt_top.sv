@@ -23,11 +23,10 @@
 //
 // Environment (assumptions):
 //   reset low for the first two cycles;
-//   upstream master: legal AXI4, addresses below 4 KB, every burst inside a
-//     window of two sets (A's and the next; 8 lines on tags 0..3) -- an
-//     under-approximation that keeps BMC depth affordable; conflicts,
-//     eviction, line-crossing bursts and walks all stay reachable --
-//     AxLEN <= 7, AxSIZE <= 3, no reserved burst, WRAP length 2/4/8 and
+//   upstream master: legal AXI4, addresses below 4 KB (16 sets on tags 0..3,
+//     so three lines can compete for a 2-way set), AxLEN <= 15 (the AXI4
+//     limit for WRAP and FIXED; INCR is held to it as well), AxSIZE <= 3,
+//     no reserved burst, WRAP length 2/4/8/16 and
 //     aligned, INCR inside the 4 KB page; W beats only for an accepted AW,
 //     WLAST on the AW's last beat, strobes only inside the beat's lanes;
 //     valid sticky and payload stable until ready; RREADY and BREADY free;
@@ -131,7 +130,7 @@ module formal_basalt_top (
     logic [25:0] x_rs_lo, x_rs_hi;
     logic       x_gnt_ws;
     logic [25:0] x_lk_line;
-    logic       x_f_rvalid, x_f_rready;
+    logic       x_f_rvalid, x_f_rready, x_f_rlast;
     logic       x_pick;
     logic [1:0] x_pick_kind, x_rt_e;
     logic [2:0] x_elig, x_rt_vld;
@@ -209,7 +208,7 @@ module formal_basalt_top (
         .\u_ctrl.r_ws_st (x_ws_st), .\u_ctrl.r_ws_lo (x_ws_lo), .\u_ctrl.r_ws_hi (x_ws_hi),
         .\u_ctrl.r_rs_st (x_rs_st), .\u_ctrl.r_rs_lo (x_rs_lo), .\u_ctrl.r_rs_hi (x_rs_hi),
         .\u_ctrl.w_gnt_ws (x_gnt_ws), .\u_ctrl.r_lk_line (x_lk_line),
-        .f_rvalid(x_f_rvalid), .f_rready(x_f_rready), .f_rid(x_f_rid),
+        .f_rvalid(x_f_rvalid), .f_rready(x_f_rready), .f_rid(x_f_rid), .f_rlast(x_f_rlast),
         .\u_ctrl.w_pick (x_pick), .\u_ctrl.w_pick_kind (x_pick_kind), .\u_ctrl.w_rt_e (x_rt_e),
         .elig(x_elig), .\u_rtab.r_vld (x_rt_vld), .ev_fallback(x_fallback),
         .rsv_valid(x_rsv_valid), .rsv_line(x_rsv_line)
@@ -288,23 +287,9 @@ module formal_basalt_top (
         f_touch_a = ((A >> 6) >= (lo >> 6))
                  && ((A >> 6) <= f_line_hi(lo, (bu == 2'd0) ? 8'd0 : len, sz));
     endfunction
-    // the environment's line window: A's set and the next one (8 lines on 4
-    // tags). A burst's first and last line both sit in it.
-    function automatic logic f_in_win(input logic [AW-1:0] a, input logic [7:0] len,
-                                      input logic [2:0] sz, input logic [1:0] bu);
-        logic [AW-1:0] cont, lo;
-        logic [AW-7:0] l0, l1;
-        cont = AW'(len + 1) << sz;
-        lo   = (bu == 2'd2) ? (a & ~(cont - 1)) : a;
-        l0   = lo >> 6;
-        l1   = f_line_hi(lo, (bu == 2'd0) ? 8'd0 : len, sz);
-        f_in_win = ((l0[3:0] == A[9:6]) && (l1 - l0 <= 1))
-                || ((l0[3:0] == A[9:6] + 4'd1) && (l1 == l0));
-    endfunction
     function automatic logic f_legal(input logic [AW-1:0] a, input logic [7:0] len,
                                      input logic [2:0] sz, input logic [1:0] bu);
-        f_legal = (a[31:12] == 20'd0) && (len <= 8'd7) && (sz <= 3'd3) && (bu != 2'd3)
-               && f_in_win(a, len, sz, bu)
+        f_legal = (a[31:12] == 20'd0) && (len <= 8'd15) && (sz <= 3'd3) && (bu != 2'd3)
                && ((bu != 2'd2) || (((len == 8'd1) || (len == 8'd3) || (len == 8'd7)
                                      || (len == 8'd15)) && (a == f_al(a, sz))))
                && ((bu != 2'd1) || ((f_al(a, sz) + (AW'(len + 1) << sz)) <= AW'(4096)));
@@ -658,12 +643,30 @@ module formal_basalt_top (
     always_ff @(posedge clk)
         if (!aresetn) r_verr <= '0;
         else if (m_b_hs && (m_bid == 2'd0) && (m_bresp != 2'b00)) r_verr <= r_verr + 32'd1;
+    // a pass read longer than 8 beats holds memory R from its AR until its
+    // last beat leaves the R skid (its tail can sit there behind a stalled
+    // upstream): the recorded v1 limit (MAS 2.8)
+    logic r_long_pass;
+    always_ff @(posedge clk)
+        if (!aresetn) r_long_pass <= 1'b0;
+        else if (m_ar_hs && (m_arid == 2'd2) && (m_arlen > 8'd7)) r_long_pass <= 1'b1;
+        else if (x_f_rvalid && x_f_rready && (x_f_rid == 2'd2) && x_f_rlast) r_long_pass <= 1'b0;
+    wire w_long_pass = r_long_pass;
     // consecutive cycles a fill beat waits on the array write port
     logic [4:0] r_fstall;
     always_ff @(posedge clk)
         if (!aresetn) r_fstall <= '0;
+        else if (w_long_pass) r_fstall <= '0;
         else if (m_rvalid && (m_rid < 2'd2) && !m_rready) r_fstall <= r_fstall + 5'd1;
         else r_fstall <= '0;
+    // a fill beat behind a pass-through read longer than 8 beats can wait on
+    // upstream R (the recorded v1 limit, MAS 2.8); cp_long_pass_hold shows it
+    logic [5:0] r_lstall;
+    always_ff @(posedge clk)
+        if (!aresetn) r_lstall <= '0;
+        else if (w_long_pass && m_rvalid && (m_rid < 2'd2) && !m_rready && (r_lstall != 6'h3f))
+            r_lstall <= r_lstall + 6'd1;
+        else r_lstall <= '0;
 
     // ==================================================================
     // properties
@@ -729,7 +732,8 @@ module formal_basalt_top (
             ap_fill_ar_after_vic: assert(!x_vic_busy || x_vic_copied);
         // memory R: behind the house R skid, a fill beat waits only on the
         // write slot's array write; at the port (the skid's ready lags its
-        // drain by a cycle) a fill beat waits at most FILL_BEATS cycles
+        // drain by a cycle) a fill beat waits at most FILL_BEATS cycles,
+        // except behind a pass read longer than 8 beats (the v1 limit)
         if (x_f_rvalid && (x_f_rid < 2'd2) && !x_f_rready) ap_mem_r_why: assert(x_gnt_ws);
         ap_mem_r_free: assert(r_fstall <= 5'd8);
         // the read table's hybrid pick: an eligible entry is passed at most
@@ -777,6 +781,7 @@ module formal_basalt_top (
         cp_m_b:        cover(m_b_hs);
         cp_vpend:      cover(g_vpend);
         cp_rt_full:    cover(x_rt_vld == 3'b111);
+        cp_long_pass_hold: cover(r_lstall == 6'd9);
         cp_fallback:   cover(x_fallback);
         cp_ovt_max:    cover(r_ovt[0] == 4'(OVT_MAX) || r_ovt[1] == 4'(OVT_MAX) || r_ovt[2] == 4'(OVT_MAX));
         cp_dev_a:      cover(m_ar_hs && (m_arid == 2'd2) && f_touch_a(m_araddr, m_arlen, m_arsize, m_arburst));

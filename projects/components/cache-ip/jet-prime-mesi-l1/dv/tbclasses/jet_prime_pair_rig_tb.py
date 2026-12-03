@@ -356,6 +356,27 @@ class JetPairRigTB(TBBase):
     def _mem_line(self, line):
         return bytes(self.mem[line])
 
+    # ------------------------------------------------------------------
+    # the memory below the fabric, behind the bus: one line at a time.
+    # The sdpram is the point of coherence here; a rig that puts a cache
+    # below the fabric (basalt) overrides these two so every backdoor read
+    # and write sees memory as the bus would.
+    # ------------------------------------------------------------------
+    def _mem_peek_line(self, line):
+        mem_words = self.dut.u_mem.u_core.r_mem
+        base_word = (self._base_of(line) >> (self.STRB_W.bit_length() - 1))
+        got = bytearray()
+        for b in range(self.FILL_BEATS):
+            got += int(mem_words[base_word + b].value).to_bytes(
+                self.STRB_W, 'little')
+        return bytes(got)
+
+    def _mem_poke_line(self, line, data):
+        mem_words = self.dut.u_mem.u_core.r_mem
+        base_word = (self._base_of(line) >> (self.STRB_W.bit_length() - 1))
+        for b in range(self.FILL_BEATS):
+            mem_words[base_word + b].value = self._beat_of_line(data, b)
+
     def _beat_of_line(self, line_data, beat):
         lo = beat * self.STRB_W
         return int.from_bytes(bytes(line_data[lo:lo + self.STRB_W]), 'little')
@@ -515,12 +536,8 @@ class JetPairRigTB(TBBase):
         # memory model + sdpram backdoor share the same initial content
         for line in range(self.SPAN):
             self.mem[line] = self._default_line(line)
-        mem_words = self.dut.u_mem.u_core.r_mem
         for line in range(self.SPAN):
-            base_word = (self._base_of(line) >> (self.STRB_W.bit_length() - 1))
-            for b in range(self.FILL_BEATS):
-                mem_words[base_word + b].value = self._beat_of_line(
-                    self.mem[line], b)
+            self._mem_poke_line(line, self.mem[line])
 
         d.mon0_ready.value = 1
         d.mon1_ready.value = 1
@@ -1244,12 +1261,7 @@ class JetPairRigTB(TBBase):
         # the W beats landed in the sdpram before the BRESP that produced
         # this drain_done: the writeback payload round-trips through the
         # real write path
-        mem_words = self.dut.u_mem.u_core.r_mem
-        base_word = (self._base_of(line) >> (self.STRB_W.bit_length() - 1))
-        got = bytearray()
-        for b in range(self.FILL_BEATS):
-            got += int(mem_words[base_word + b].value).to_bytes(
-                self.STRB_W, 'little')
+        got = self._mem_peek_line(line)
         self._dbg(line, f"drain done c{c} mem={bytes(got).hex()}")
         self._score(f"drain{c} payload line={line:#x}", bytes(got),
                     bytes(side.wb[line]))
@@ -1669,10 +1681,7 @@ class JetPairRigTB(TBBase):
         # poison the shared memory for this line (byte-distinct stale data)
         stale = bytearray(((0xC3 + i) & 0xFF) for i in range(self.LINE_BYTES))
         self.mem[line] = bytearray(stale)
-        mem_words = self.dut.u_mem.u_core.r_mem
-        base_word = (self._base_of(line) >> (self.STRB_W.bit_length() - 1))
-        for b in range(self.FILL_BEATS):
-            mem_words[base_word + b].value = self._beat_of_line(stale, b)
+        self._mem_poke_line(line, stale)
 
         # cache0 read miss: fill MUST come from cache1's CD, not memory
         # (the memory read issued alongside the snoop is dropped, or never
@@ -2100,16 +2109,9 @@ class JetPairRigTB(TBBase):
     # audits / cross-checks
     # ------------------------------------------------------------------
     async def _memory_audit(self):
-        """Every touched line: sdpram content == memory model."""
-        mem_words = self.dut.u_mem.u_core.r_mem
-        word_shift = self.STRB_W.bit_length() - 1
+        """Every touched line: memory's content == memory model."""
         for line in range(self.SPAN):
-            base_word = self._base_of(line) >> word_shift
-            got = bytearray()
-            for b in range(self.FILL_BEATS):
-                got += int(mem_words[base_word + b].value).to_bytes(
-                    self.STRB_W, 'little')
-            self._score(f"mem audit line {line:#x}", bytes(got),
+            self._score(f"mem audit line {line:#x}", self._mem_peek_line(line),
                         bytes(self.mem[line]))
 
     def _check_fabric_stats(self):

@@ -141,7 +141,7 @@ class OnyxPairRigTB(JetPairRigTB):
         # the IO port as the fabric model's third requester
         self.ft_queue = [[] for _ in range(N_REQ)]
         self.stats['grants'] = [0] * N_REQ
-        self.io_stats = {'reads': 0, 'reads_sh': 0, 'rd_dt': 0, 'rd_pd': 0,
+        self.io_stats = {'drain_wait_max': 0, 'reads': 0, 'reads_sh': 0, 'rd_dt': 0, 'rd_pd': 0,
                          'writes': 0, 'writes_sh': 0, 'wr_dt': 0, 'beats_scored': 0,
                          'nosnoop_grants': 0}   # ReadNoSnoop slots: no peers, hence no GATHER_DONE
         self.IO_LINES = self.SETS                      # the IO's own region: the span's top tag row
@@ -1026,7 +1026,22 @@ class OnyxPairRigTB(JetPairRigTB):
         self._score(f"io{ctx['cyc']}: write response OKAY", res.get('success'), True)
         return res
 
+    # cycles an IO transaction may stay in onyx's table after the IO's last
+    # beat or BRESP: its dropped memory read must still finish, and memory's
+    # latency is the rig's (an L2 below onyx adds a miss and its evictions)
+    IO_DRAIN_MAX = 4000
+
     async def _io_settle(self, n=16):
+        """Wait for the IO's transaction to leave onyx's table, then n cycles."""
+        waited = 0
+        while any(k[0] == IO for k in self.ft_live):
+            if waited == self.IO_DRAIN_MAX:
+                self._score("io: transaction left onyx's table within IO_DRAIN_MAX cycles",
+                            sorted(k for k in self.ft_live if k[0] == IO), [])
+                break
+            await self._negedge_settled()
+            waited += 1
+        self.io_stats['drain_wait_max'] = max(self.io_stats['drain_wait_max'], waited)
         for _ in range(n):
             await self._negedge_settled()
 

@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/onyx-ace-ccu — issues
 
-**Next ID: ISSUE-004** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-005** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed: it resolves INTO a bug, a task, or a recorded no-action.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-(none)
+- **ISSUE-004** ([page](open/ISSUE-004.md)) — onyx's absorption writes go to memory as Device (AWCACHE 0000), so an L2 below onyx (basalt) evicts its copy and passes each one through; correct, but a cost to basalt's measured claim. Filed 2026-12-02 from basalt TASK-001 step 5
 
 ## Active
 

@@ -48,6 +48,10 @@
 //                    |  m_axi_* (single AXI4 master pair)
 //               u_mem (sdpram_slave_axi4_axi4)
 //
+//   L2_SEL = 1 (basalt TASK-001 step 5) puts basalt_top (u_l2, in g_l2)
+//   between onyx's memory port and u_mem; L2_SEL = 0, every onyx cell,
+//   joins them straight through (g_no_l2).
+//
 //   Each jet_prime_top carries its own D-7 monbus_arbiter; the two merged
 //   MonBus output pairs (mon0_*, mon1_*) are observation-only top ports.
 //   The D-8 coherence and retire sidebands feed the fabric; the fabric
@@ -95,6 +99,14 @@ module onyx_pair_rig_tb
     parameter bit DEFER_AR       = 1'b0,
     parameter bit SERIAL_MODE    = 1'b0,
     parameter int MEM_DEPTH      = 16384,
+    // basalt below onyx's memory port (basalt TASK-001 step 5): 0 = none,
+    // memory straight on onyx's port (every onyx cell); 1 = basalt_top
+    parameter int L2_SEL         = 0,
+    parameter int L2_CACHE_KB    = 2,
+    parameter int L2_WAYS        = 2,
+    parameter int L2_MSHR        = 2,
+    parameter int L2_VICTIM      = 1,
+    parameter int L2_REPL        = int'(AMBER_REPL_LRU),
     localparam int STRB_W       = BUS_WIDTH / 8,
     localparam int IW           = AXI_ID_WIDTH,
     localparam int UW           = AXI_USER_WIDTH,
@@ -866,6 +878,149 @@ module onyx_pair_rig_tb
     );
 
     // ------------------------------------------------------------------
+    // onyx's memory port to the shared memory: straight through, or
+    // through basalt (basalt TASK-001 step 5)
+    // ------------------------------------------------------------------
+    logic [IW-1:0]        sm_arid;
+    logic [ADDR_WIDTH-1:0] sm_araddr;
+    logic [7:0]           sm_arlen;
+    logic [2:0]           sm_arsize;
+    logic [1:0]           sm_arburst;
+    logic                     sm_arlock;
+    logic [3:0]               sm_arcache;
+    logic [2:0]               sm_arprot;
+    logic [3:0]               sm_arqos;
+    logic [3:0]               sm_arregion;
+    logic [UW-1:0]            sm_aruser;
+    logic                     sm_arvalid, sm_arready;
+    logic [IW-1:0]            sm_rid;
+    logic [BUS_WIDTH-1:0]     sm_rdata;
+    logic [1:0]               sm_rresp;
+    logic                     sm_rlast;
+    logic [UW-1:0]            sm_ruser;
+    logic                     sm_rvalid, sm_rready;
+    logic [IW-1:0]        sm_awid;
+    logic [ADDR_WIDTH-1:0] sm_awaddr;
+    logic [7:0]           sm_awlen;
+    logic [2:0]           sm_awsize;
+    logic [1:0]           sm_awburst;
+    logic                     sm_awlock;
+    logic [3:0]               sm_awcache;
+    logic [2:0]               sm_awprot;
+    logic [3:0]               sm_awqos;
+    logic [3:0]               sm_awregion;
+    logic [UW-1:0]            sm_awuser;
+    logic                     sm_awvalid, sm_awready;
+    logic [BUS_WIDTH-1:0]     sm_wdata;
+    logic [STRB_W-1:0]        sm_wstrb;
+    logic                     sm_wlast;
+    logic [UW-1:0]            sm_wuser;
+    logic                     sm_wvalid, sm_wready;
+    logic [IW-1:0]            sm_bid;
+    logic [1:0]               sm_bresp;
+    logic [UW-1:0]            sm_buser;
+    logic                     sm_bvalid, sm_bready;
+
+    generate
+    if (L2_SEL == 1) begin : g_l2
+        basalt_top #(
+            .ADDR_WIDTH(ADDR_WIDTH), .BUS_WIDTH(BUS_WIDTH), .LINE_BYTES(LINE_BYTES),
+            .AXI_ID_WIDTH(IW), .AXI_USER_WIDTH(UW), .CACHE_KB(L2_CACHE_KB),
+            .WAYS(L2_WAYS), .MSHR_COUNT(L2_MSHR), .VICTIM_DEPTH(L2_VICTIM),
+            .REPL_POLICY(L2_REPL), .USE_MONITOR(0)
+        ) u_l2 (
+            .aclk(clk), .aresetn(rst_n),
+            .s_axi_arid(mem_arid), .s_axi_araddr(mem_araddr), .s_axi_arlen(mem_arlen),
+            .s_axi_arsize(mem_arsize), .s_axi_arburst(mem_arburst), .s_axi_arlock(mem_arlock),
+            .s_axi_arcache(mem_arcache), .s_axi_arprot(mem_arprot), .s_axi_arqos(mem_arqos),
+            .s_axi_arregion(mem_arregion), .s_axi_aruser(mem_aruser),
+            .s_axi_arvalid(mem_arvalid), .s_axi_arready(mem_arready), .s_axi_rid(mem_rid),
+            .s_axi_rdata(mem_rdata), .s_axi_rresp(mem_rresp), .s_axi_rlast(mem_rlast),
+            .s_axi_ruser(mem_ruser), .s_axi_rvalid(mem_rvalid), .s_axi_rready(mem_rready),
+            .s_axi_awid(mem_awid), .s_axi_awaddr(mem_awaddr), .s_axi_awlen(mem_awlen),
+            .s_axi_awsize(mem_awsize), .s_axi_awburst(mem_awburst), .s_axi_awlock(mem_awlock),
+            .s_axi_awcache(mem_awcache), .s_axi_awprot(mem_awprot), .s_axi_awqos(mem_awqos),
+            .s_axi_awregion(mem_awregion), .s_axi_awuser(mem_awuser),
+            .s_axi_awvalid(mem_awvalid), .s_axi_awready(mem_awready), .s_axi_wdata(mem_wdata),
+            .s_axi_wstrb(mem_wstrb), .s_axi_wlast(mem_wlast), .s_axi_wuser(mem_wuser),
+            .s_axi_wvalid(mem_wvalid), .s_axi_wready(mem_wready), .s_axi_bid(mem_bid),
+            .s_axi_bresp(mem_bresp), .s_axi_buser(mem_buser), .s_axi_bvalid(mem_bvalid),
+            .s_axi_bready(mem_bready),
+            .m_axi_arid(sm_arid), .m_axi_araddr(sm_araddr), .m_axi_arlen(sm_arlen),
+            .m_axi_arsize(sm_arsize), .m_axi_arburst(sm_arburst), .m_axi_arlock(sm_arlock),
+            .m_axi_arcache(sm_arcache), .m_axi_arprot(sm_arprot), .m_axi_arqos(sm_arqos),
+            .m_axi_arregion(sm_arregion), .m_axi_aruser(sm_aruser), .m_axi_arvalid(sm_arvalid),
+            .m_axi_arready(sm_arready), .m_axi_rid(sm_rid), .m_axi_rdata(sm_rdata),
+            .m_axi_rresp(sm_rresp), .m_axi_rlast(sm_rlast), .m_axi_ruser(sm_ruser),
+            .m_axi_rvalid(sm_rvalid), .m_axi_rready(sm_rready), .m_axi_awid(sm_awid),
+            .m_axi_awaddr(sm_awaddr), .m_axi_awlen(sm_awlen), .m_axi_awsize(sm_awsize),
+            .m_axi_awburst(sm_awburst), .m_axi_awlock(sm_awlock), .m_axi_awcache(sm_awcache),
+            .m_axi_awprot(sm_awprot), .m_axi_awqos(sm_awqos), .m_axi_awregion(sm_awregion),
+            .m_axi_awuser(sm_awuser), .m_axi_awvalid(sm_awvalid), .m_axi_awready(sm_awready),
+            .m_axi_wdata(sm_wdata), .m_axi_wstrb(sm_wstrb), .m_axi_wlast(sm_wlast),
+            .m_axi_wuser(sm_wuser), .m_axi_wvalid(sm_wvalid), .m_axi_wready(sm_wready),
+            .m_axi_bid(sm_bid), .m_axi_bresp(sm_bresp), .m_axi_buser(sm_buser),
+            .m_axi_bvalid(sm_bvalid), .m_axi_bready(sm_bready),
+            .i_mon_time('0), .mon_valid(), .mon_ready(1'b1), .mon_packet(),
+            .mon_timestamp(), .mon_dropped(), .mon_cfg_enable(1'b0),
+            .mon_cfg_perf_enable(1'b0), .mon_cfg_error_enable(1'b0),
+            .mon_cfg_pkt_mask('0), .mon_cfg_perf_mask('0), .mon_cfg_error_mask('0),
+            .mon_cfg_addr_win_enable(1'b0), .mon_cfg_addr_win_low('0),
+            .mon_cfg_addr_win_high('0), .cnt_clear(1'b0),
+            .cnt_rd_hit(), .cnt_rd_miss(), .cnt_wr_alloc(), .cnt_wr_hit(), .cnt_wr_merge(),
+            .cnt_pass_rd(), .cnt_pass_wr(), .cnt_evict_dev(), .cnt_mem_rd(), .cnt_mem_wr(),
+            .cnt_mshr_full(), .cnt_vict_full(), .cnt_repl_fallback(), .cnt_vict_err(),
+            .cnt_mshr_occ_sum(), .cnt_mshr_occ_max()
+        );
+    end else begin : g_no_l2
+        assign sm_arid = mem_arid;
+        assign sm_araddr = mem_araddr;
+        assign sm_arlen = mem_arlen;
+        assign sm_arsize = mem_arsize;
+        assign sm_arburst = mem_arburst;
+        assign sm_arlock = mem_arlock;
+        assign sm_arcache = mem_arcache;
+        assign sm_arprot = mem_arprot;
+        assign sm_arqos = mem_arqos;
+        assign sm_arregion = mem_arregion;
+        assign sm_aruser = mem_aruser;
+        assign sm_arvalid = mem_arvalid;
+        assign sm_awid = mem_awid;
+        assign sm_awaddr = mem_awaddr;
+        assign sm_awlen = mem_awlen;
+        assign sm_awsize = mem_awsize;
+        assign sm_awburst = mem_awburst;
+        assign sm_awlock = mem_awlock;
+        assign sm_awcache = mem_awcache;
+        assign sm_awprot = mem_awprot;
+        assign sm_awqos = mem_awqos;
+        assign sm_awregion = mem_awregion;
+        assign sm_awuser = mem_awuser;
+        assign sm_awvalid = mem_awvalid;
+        assign sm_wdata = mem_wdata;
+        assign sm_wstrb = mem_wstrb;
+        assign sm_wlast = mem_wlast;
+        assign sm_wuser = mem_wuser;
+        assign sm_wvalid = mem_wvalid;
+        assign sm_rready = mem_rready;
+        assign sm_bready = mem_bready;
+        assign mem_arready = sm_arready;
+        assign mem_rid = sm_rid;
+        assign mem_rdata = sm_rdata;
+        assign mem_rresp = sm_rresp;
+        assign mem_rlast = sm_rlast;
+        assign mem_ruser = sm_ruser;
+        assign mem_rvalid = sm_rvalid;
+        assign mem_awready = sm_awready;
+        assign mem_wready = sm_wready;
+        assign mem_bid = sm_bid;
+        assign mem_bresp = sm_bresp;
+        assign mem_buser = sm_buser;
+        assign mem_bvalid = sm_bvalid;
+    end
+    endgenerate
+
+    // ------------------------------------------------------------------
     // The shared memory (the D11 ruling's genuine sdpram_core consumer)
     // ------------------------------------------------------------------
     sdpram_slave_axi4_axi4 #(
@@ -877,50 +1032,50 @@ module onyx_pair_rig_tb
     ) u_mem (
         .aclk             (clk),
         .aresetn          (rst_n),
-        .s_axi_awid       (mem_awid),
-        .s_axi_awaddr     (mem_awaddr),
-        .s_axi_awlen      (mem_awlen),
-        .s_axi_awsize     (mem_awsize),
-        .s_axi_awburst    (mem_awburst),
-        .s_axi_awlock     (mem_awlock),
-        .s_axi_awcache    (mem_awcache),
-        .s_axi_awprot     (mem_awprot),
-        .s_axi_awqos      (mem_awqos),
-        .s_axi_awregion   (mem_awregion),
-        .s_axi_awuser     (mem_awuser),
-        .s_axi_awvalid    (mem_awvalid),
-        .s_axi_awready    (mem_awready),
-        .s_axi_wdata      (mem_wdata),
-        .s_axi_wstrb      (mem_wstrb),
-        .s_axi_wlast      (mem_wlast),
-        .s_axi_wuser      (mem_wuser),
-        .s_axi_wvalid     (mem_wvalid),
-        .s_axi_wready     (mem_wready),
-        .s_axi_bid        (mem_bid),
-        .s_axi_bresp      (mem_bresp),
-        .s_axi_buser      (mem_buser),
-        .s_axi_bvalid     (mem_bvalid),
-        .s_axi_bready     (mem_bready),
-        .s_axi_arid       (mem_arid),
-        .s_axi_araddr     (mem_araddr),
-        .s_axi_arlen      (mem_arlen),
-        .s_axi_arsize     (mem_arsize),
-        .s_axi_arburst    (mem_arburst),
-        .s_axi_arlock     (mem_arlock),
-        .s_axi_arcache    (mem_arcache),
-        .s_axi_arprot     (mem_arprot),
-        .s_axi_arqos      (mem_arqos),
-        .s_axi_arregion   (mem_arregion),
-        .s_axi_aruser     (mem_aruser),
-        .s_axi_arvalid    (mem_arvalid),
-        .s_axi_arready    (mem_arready),
-        .s_axi_rid        (mem_rid),
-        .s_axi_rdata      (mem_rdata),
-        .s_axi_rresp      (mem_rresp),
-        .s_axi_rlast      (mem_rlast),
-        .s_axi_ruser      (mem_ruser),
-        .s_axi_rvalid     (mem_rvalid),
-        .s_axi_rready     (mem_rready),
+        .s_axi_awid       (sm_awid),
+        .s_axi_awaddr     (sm_awaddr),
+        .s_axi_awlen      (sm_awlen),
+        .s_axi_awsize     (sm_awsize),
+        .s_axi_awburst    (sm_awburst),
+        .s_axi_awlock     (sm_awlock),
+        .s_axi_awcache    (sm_awcache),
+        .s_axi_awprot     (sm_awprot),
+        .s_axi_awqos      (sm_awqos),
+        .s_axi_awregion   (sm_awregion),
+        .s_axi_awuser     (sm_awuser),
+        .s_axi_awvalid    (sm_awvalid),
+        .s_axi_awready    (sm_awready),
+        .s_axi_wdata      (sm_wdata),
+        .s_axi_wstrb      (sm_wstrb),
+        .s_axi_wlast      (sm_wlast),
+        .s_axi_wuser      (sm_wuser),
+        .s_axi_wvalid     (sm_wvalid),
+        .s_axi_wready     (sm_wready),
+        .s_axi_bid        (sm_bid),
+        .s_axi_bresp      (sm_bresp),
+        .s_axi_buser      (sm_buser),
+        .s_axi_bvalid     (sm_bvalid),
+        .s_axi_bready     (sm_bready),
+        .s_axi_arid       (sm_arid),
+        .s_axi_araddr     (sm_araddr),
+        .s_axi_arlen      (sm_arlen),
+        .s_axi_arsize     (sm_arsize),
+        .s_axi_arburst    (sm_arburst),
+        .s_axi_arlock     (sm_arlock),
+        .s_axi_arcache    (sm_arcache),
+        .s_axi_arprot     (sm_arprot),
+        .s_axi_arqos      (sm_arqos),
+        .s_axi_arregion   (sm_arregion),
+        .s_axi_aruser     (sm_aruser),
+        .s_axi_arvalid    (sm_arvalid),
+        .s_axi_arready    (sm_arready),
+        .s_axi_rid        (sm_rid),
+        .s_axi_rdata      (sm_rdata),
+        .s_axi_rresp      (sm_rresp),
+        .s_axi_rlast      (sm_rlast),
+        .s_axi_ruser      (sm_ruser),
+        .s_axi_rvalid     (sm_rvalid),
+        .s_axi_rready     (sm_rready),
         .i_cfg_start_clear(1'b0),
         .o_cfg_done_clear (),
         .o_dbg_vr         (),
