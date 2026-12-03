@@ -26,3 +26,8 @@ Task-4 directed hazard suite (`hazard_*.hex`):
 - `hazard_raw_field.hex` — a load followed by `addi`/`lui`/`jal`/`auipc` whose raw rs1/rs2 field bits equal the load rd but are immediate bits: no stall (merlin-rv32i ISSUE-001); one real consumer keeps its bubble. Assembled with the core_drills assembler.
 
 Source (kestrel programs): `projects/components/riscv-ip/kestrel-rv32i/dv/tests/programs/`
+
+Halt-hold programs (merlin-rv32i BUG-001):
+
+- `halt_drain_ecall_zero.hex` — `ecall` followed by a zero word (illegal): `halt_cause` must hold 0x1 while halted.
+- `halt_drain_ecall_ebreak.hex` — `ecall` followed by `ebreak`: `halt_cause` must hold 0x1, and `rvfi_trap` must not pulse again.

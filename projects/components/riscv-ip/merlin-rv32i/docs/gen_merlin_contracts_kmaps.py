@@ -137,28 +137,29 @@ CITES = [
     (MC, 670, "assign wb_rd_wdata = (mem_wb_q.csr_stub || (wb_rd_addr == 5'd0)) ? 32'd0 :"),
     (MC, 671, "(mem_wb_q.wb_sel == WB_LOAD) ? wb_load_data       :"),
     (MC, 672, "mem_wb_q.alu_y;"),
-    (MC, 677, "assign halt_now     = mem_wb_q.valid & (mem_wb_q.halt_cause != HALT_NONE) & ~mem_wait;"),
-    (MC, 684, "if (halt_now) begin"),
-    (MC, 686, "halt_cause_q <= mem_wb_q.halt_cause;"),
-    (MC, 691, "assign halt       = halt_q | halt_now;"),
-    (MC, 692, "assign halt_cause = halt_q ? halt_cause_q : (halt_now ? mem_wb_q.halt_cause : HALT_NONE);"),
-    (MC, 696, "assign wb_rd_addr     = w_aresetn ? mem_wb_q.rd_addr : 5'd0;"),
-    (MC, 697, "assign wb_rd_wen_eff  = (~w_aresetn) |"),
-    (MC, 698, "(w_aresetn & mem_wb_q.rd_wen & mem_wb_q.valid &"),
-    (MC, 699, "~mem_wait & ~halt);"),
-    (MC, 719, "assign rd_wb          = mem_wb_q.rd_wen & (mem_wb_q.rd_addr != 5'd0) & ~halt;"),
-    (MC, 720, "assign rvfi_valid     = w_aresetn & mem_wb_q.valid & ~halt_q & ~mem_wait;"),
-    (MC, 721, "assign rvfi_order     = retire_count;"),
-    (MC, 723, "assign rvfi_pc_wdata  = mem_wb_q.next_pc;"),
-    (MC, 725, "assign rvfi_trap      = halt_now;"),
-    (MC, 735, "assign rvfi_rs1_addr  = wb_rs1_used ? mem_wb_q.insn[19:15] : 5'd0;"),
-    (MC, 737, "assign rvfi_rs1_rdata = wb_rs1_used ? mem_wb_q.rs1_rdata   : 32'd0;"),
-    (MC, 739, "assign rvfi_rd_addr   = rd_wb ? mem_wb_q.rd_addr : 5'd0;"),
-    (MC, 740, "assign rvfi_rd_wdata  = rd_wb ? wb_rd_wdata      : 32'd0;"),
-    (MC, 759, "assign rvfi_mem_active = mem_wb_q.valid & (mem_wb_q.halt_cause == HALT_NONE) &"),
-    (MC, 763, "assign rvfi_mem_addr  = rvfi_mem_active ? {mem_wb_q.alu_y[31:2], 2'b00} : 32'd0;"),
-    (MC, 768, "assign rvfi_mem_rdata = (rvfi_mem_active & (mem_wb_q.insn[6:0] == OPCODE_LOAD))"),
-    (MC, 771, "? ((mem_wb_q.rs2_rdata & rvfi_ls_data_mask) << {rvfi_ls_offset, 3'b000})"),
+    (MC, 680, "assign halt_now     = mem_wb_q.valid & (mem_wb_q.halt_cause != HALT_NONE) &"),
+    (MC, 681, "~mem_wait & ~halt_q;"),
+    (MC, 688, "if (halt_now) begin"),
+    (MC, 690, "halt_cause_q <= mem_wb_q.halt_cause;"),
+    (MC, 695, "assign halt       = halt_q | halt_now;"),
+    (MC, 696, "assign halt_cause = halt_q ? halt_cause_q : (halt_now ? mem_wb_q.halt_cause : HALT_NONE);"),
+    (MC, 700, "assign wb_rd_addr     = w_aresetn ? mem_wb_q.rd_addr : 5'd0;"),
+    (MC, 701, "assign wb_rd_wen_eff  = (~w_aresetn) |"),
+    (MC, 702, "(w_aresetn & mem_wb_q.rd_wen & mem_wb_q.valid &"),
+    (MC, 703, "~mem_wait & ~halt);"),
+    (MC, 723, "assign rd_wb          = mem_wb_q.rd_wen & (mem_wb_q.rd_addr != 5'd0) & ~halt;"),
+    (MC, 724, "assign rvfi_valid     = w_aresetn & mem_wb_q.valid & ~halt_q & ~mem_wait;"),
+    (MC, 725, "assign rvfi_order     = retire_count;"),
+    (MC, 727, "assign rvfi_pc_wdata  = mem_wb_q.next_pc;"),
+    (MC, 729, "assign rvfi_trap      = halt_now;"),
+    (MC, 739, "assign rvfi_rs1_addr  = wb_rs1_used ? mem_wb_q.insn[19:15] : 5'd0;"),
+    (MC, 741, "assign rvfi_rs1_rdata = wb_rs1_used ? mem_wb_q.rs1_rdata   : 32'd0;"),
+    (MC, 743, "assign rvfi_rd_addr   = rd_wb ? mem_wb_q.rd_addr : 5'd0;"),
+    (MC, 744, "assign rvfi_rd_wdata  = rd_wb ? wb_rd_wdata      : 32'd0;"),
+    (MC, 763, "assign rvfi_mem_active = mem_wb_q.valid & (mem_wb_q.halt_cause == HALT_NONE) &"),
+    (MC, 767, "assign rvfi_mem_addr  = rvfi_mem_active ? {mem_wb_q.alu_y[31:2], 2'b00} : 32'd0;"),
+    (MC, 772, "assign rvfi_mem_rdata = (rvfi_mem_active & (mem_wb_q.insn[6:0] == OPCODE_LOAD))"),
+    (MC, 775, "? ((mem_wb_q.rs2_rdata & rvfi_ls_data_mask) << {rvfi_ls_offset, 3'b000})"),
     # helper functions
     (MC, 103, "return (opcode == OPCODE_OP)    || (opcode == OPCODE_OP_IMM) ||"),
     (MC, 109, "return (opcode == OPCODE_OP) || (opcode == OPCODE_STORE) ||"),
@@ -184,7 +185,7 @@ CITES = [
     (EXMEM, 79, "end else if (flush) begin"),
     (MEMWB, 73, "end else if (flush) begin"),
     # decode one-hot facts used as invariants
-    (DEC, 232, "csr_stub = ~ZICSR;"),
+    (DEC, 241, "csr_stub = ~ZICSR;"),
     # TB memory model (contract evidence)
     (TBT, 112, "if (dmem_req && (|dmem_wstrb)) begin"),
     (TBT, 124, "if (dmem_req) begin"),
@@ -343,7 +344,7 @@ def build_clock_reset_contract(wb) -> None:
          "riscv-formal checks.cfg depth comments assume this 7-cycle latency"),
         ("Reset", "x0 initialisation", "-", "-", "merlin_core",
          f"While w_aresetn is low the WB write port writes 0 to x0 every "
-         f"cycle ({c(MC, 696)}, {c(MC, 697)}); kestrel_regfile has no reset. "
+         f"cycle ({c(MC, 700)}, {c(MC, 701)}); kestrel_regfile has no reset. "
          f"After reset x0 stays 0 because wb_rd_wdata is forced to 0 when "
          f"wb_rd_addr == 0 ({c(MC, 670)}).",
          "x0 reads 0 in every cycle after reset; x1..x31 are X until written",
@@ -435,7 +436,7 @@ def build_dmem_contract(wb) -> None:
          f"({c(MC, 195)}, {c(MC, 315)}, {c(MC, 400)}), every flush is "
          f"suppressed ({c(MC, 414)}-{c(MC, 418)}), dmem_req is low, the "
          f"register write and rvfi_valid are low, and halt_now cannot fire "
-         f"({c(MC, 677)}).",
+         f"({c(MC, 680)}).",
          "no architectural state changes in a cycle with mem_wait = 1",
          "combinational input: it reaches pc_d and imem_addr_next in the "
          "same cycle"),
@@ -448,7 +449,7 @@ def build_dmem_contract(wb) -> None:
 def build_halt_contract(wb) -> None:
     rows = [
         ("Halt", "halt", "1", "out", "merlin_core (WB)",
-         f"halt_q | halt_now ({c(MC, 691)}): high from the cycle the halting "
+         f"halt_q | halt_now ({c(MC, 695)}): high from the cycle the halting "
          f"instruction is in WB (combinational, halt_now) and forever after "
          f"(halt_q) until reset. While high the PC is frozen, nothing younger "
          f"writes a register or memory, and no further RVFI beat is "
@@ -457,67 +458,63 @@ def build_halt_contract(wb) -> None:
          "falls",
          ""),
         ("Halt", "halt_cause", "4", "out", "merlin_core (WB)",
-         f"HALT_* code of the halting instruction ({c(MC, 692)}): "
+         f"HALT_* code of the halting instruction ({c(MC, 696)}): "
          f"ECALL 1, EBREAK 2, IALIGN 3, LALIGN 4, SALIGN 5, ILL 0xF. A "
          f"cause raised in EX (IALIGN, LALIGN, SALIGN) is ORed into the "
          f"decode cause ({c(MC, 565)}); one instruction carries at most one "
          f"nonzero cause in practice.",
-         "halt_cause is constant while halt is high (EXPECTED; see the next "
-         "column)",
-         f"SUSPECTED DEFECT (found by this workbook, reproduced in "
-         f"simulation 2026-11-29): MEM/WB is never flushed ({c(MC, 635)}) "
-         f"and halt_now is not gated by halt_q ({c(MC, 677)}), so the "
-         f"instruction that was in MEM when the halt was taken reaches WB "
-         f"with valid = 1 one cycle later; if it has its own halt cause "
-         f"(an ebreak, or the all-zero word that decodes illegal) halt_now "
-         f"fires again and halt_cause_q is reloaded ({c(MC, 684)}, "
-         f"{c(MC, 686)}). Program ecall; ebreak: halt_cause reads 1 for two "
-         f"cycles, then 2. rvfi_trap also pulses with rvfi_valid = 0."),
+         "halt_cause is constant while halt is high",
+         f"MEM/WB is never flushed ({c(MC, 635)}), so the instruction that "
+         f"was in MEM when the halt was taken reaches WB with valid = 1 one "
+         f"cycle later; halt_now is gated by ~halt_q ({c(MC, 681)}), so "
+         f"its own cause (an ebreak, or the all-zero word that decodes "
+         f"illegal) neither reloads halt_cause_q nor pulses rvfi_trap "
+         f"(merlin-rv32i BUG-001, fixed 2026-12-02)."),
     ]
     contract_sheet(wb, "Halt", "merlin_core halt outputs",
-                   f"Source: {MC}:674-692. The halt contract is kestrel's.",
+                   f"Source: {MC}:674-696. The halt contract is kestrel's.",
                    rows)
 
 
 def build_rvfi_contract(wb) -> None:
     rows = [
         ("Retire", "rvfi_valid", "1", "out", "WB",
-         f"w_aresetn & mem_wb_q.valid & ~halt_q & ~mem_wait ({c(MC, 720)}). "
+         f"w_aresetn & mem_wb_q.valid & ~halt_q & ~mem_wait ({c(MC, 724)}). "
          f"At most one beat per cycle, in program order. The halting "
          f"instruction's own beat is valid (halt_q is still 0 that cycle).",
          "rvfi_valid -> !mem_wait", ""),
         ("Retire", "rvfi_order", "64", "out", "retire_count",
-         f"Index of the beat ({c(MC, 721)}); increments after each valid "
+         f"Index of the beat ({c(MC, 725)}); increments after each valid "
          f"beat.", "orders are 0,1,2,... with no gaps", ""),
         ("Retire", "rvfi_pc_rdata / rvfi_pc_wdata / rvfi_insn", "32", "out",
          "MEM/WB payload",
          f"PC, next PC (ex_next_pc: target if taken else pc + 4) and the "
-         f"instruction word ({c(MC, 723)}).",
+         f"instruction word ({c(MC, 727)}).",
          "pc_rdata of beat n+1 == pc_wdata of beat n", ""),
         ("Retire", "rvfi_trap", "1", "out", "halt_now",
-         f"halt_now ({c(MC, 725)}): the halting instruction's beat.",
+         f"halt_now ({c(MC, 729)}): the halting instruction's beat.",
          "rvfi_trap -> rvfi_valid (EXPECTED)",
          "violated for one cycle after a halt when the next instruction also "
          "carries a halt cause (see the Halt sheet)"),
         ("Sources", "rvfi_rs1/rs2_addr, _rdata", "5/32", "out", "WB",
          f"The field and the forwarded operand value if the format reads that "
-         f"register, else 0 and 0 ({c(MC, 735)}, {c(MC, 737)}).",
+         f"register, else 0 and 0 ({c(MC, 739)}, {c(MC, 741)}).",
          "an unread field reports addr 0, data 0",
          "merlin-rv32i ISSUE-001: the operand carried for an unread field "
          "can be a stale forward"),
         ("Dest", "rvfi_rd_addr / rvfi_rd_wdata", "5/32", "out", "WB",
          f"rd and the written value when rd_wen, rd != 0 and not halting, "
-         f"else 0 ({c(MC, 719)}, {c(MC, 739)}).",
+         f"else 0 ({c(MC, 723)}, {c(MC, 743)}).",
          "a trap beat reports rd 0", ""),
         ("Memory", "rvfi_mem_addr/rmask/wmask/rdata/wdata", "32/4/4/32/32",
          "out", "WB",
          f"RISCV_FORMAL_ALIGNED_MEM convention: word address, lane masks and "
          f"lane-positioned data, only for an aligned load or store with no "
-         f"halt cause ({c(MC, 759)}, {c(MC, 763)}, {c(MC, 768)}).",
+         f"halt cause ({c(MC, 763)}, {c(MC, 767)}, {c(MC, 772)}).",
          "a misaligned access reports no memory operation", ""),
     ]
     contract_sheet(wb, "RVFI", "merlin_core RVFI retire channel",
-                   f"Source: {MC}:712-772; field semantics: vendor/"
+                   f"Source: {MC}:716-776; field semantics: vendor/"
                    "riscv-formal/docs/rvfi.md.", rows)
 
 
@@ -683,12 +680,12 @@ def build_flush(wb) -> None:
     terms = [
         ("ex_flush", "ex_taken = id_ex_q.valid & (jump | jalr | branch_taken); flush_ifid = flush_idex = ex_flush", f"{c(MC, 508)}, {c(HZ, 115)}"),
         ("stall_ifid", "stall_lu | stall_ldbr", c(MC, 390)),
-        ("halt_now", "mem_wb_q.valid & (halt_cause != HALT_NONE) & ~mem_wait", c(MC, 677)),
+        ("halt_now", "mem_wb_q.valid & (halt_cause != HALT_NONE) & ~mem_wait & ~halt_q", c(MC, "680-681")),
         ("mem_wait", "port", c(MC, 53)),
     ]
     inv = [
         ("I1", "halt_now -> !mem_wait (halt_now carries ~mem_wait)",
-         c(MC, 677), "halt_now = mem_wait = 1 is ILLEGAL",
+         c(MC, 681), "halt_now = mem_wait = 1 is ILLEGAL",
          lambda f, s, h, w: not (h and w)),
     ]
 
@@ -722,7 +719,7 @@ def build_flush(wb) -> None:
 
 def build_pc_mux(wb) -> None:
     terms = [
-        ("halt", "halt_q | halt_now", c(MC, 691)),
+        ("halt", "halt_q | halt_now", c(MC, 695)),
         ("mem_wait", "port", c(MC, 164)),
         ("ex_flush", "ex_taken", c(MC, 509)),
         ("stall_ifid", "stall_lu | stall_ldbr", c(MC, 390)),
@@ -751,38 +748,35 @@ def build_pc_mux(wb) -> None:
 
 def build_halt(wb) -> None:
     terms = [
-        ("halt_q", "the holding bit (set by halt_now, cleared only by reset)", c(MC, 684)),
-        ("mw_valid", "mem_wb_q.valid", c(MC, 677)),
-        ("mw_cause", "mem_wb_q.halt_cause != HALT_NONE", c(MC, 677)),
-        ("mem_wait", "port", c(MC, 677)),
+        ("halt_q", "the holding bit (set by halt_now, cleared only by reset)", c(MC, 688)),
+        ("mw_valid", "mem_wb_q.valid", c(MC, 680)),
+        ("mw_cause", "mem_wb_q.halt_cause != HALT_NONE", c(MC, 680)),
+        ("mem_wait", "port", c(MC, 681)),
     ]
 
     def fn(q, v, cz, w):
-        hn = int(v and cz and not w)
-        reload = "reload from MEM/WB" if hn else ("hold" if q else "-")
+        hn = int(v and cz and not w and not q)
+        reload = "load from MEM/WB" if hn else ("hold" if q else "-")
         cause = ("halt_cause_q" if q else ("mem_wb_q.halt_cause" if hn else "HALT_NONE"))
         valid = int(v and not q and not w)
-        verdict = "DEFECT" if (q and hn) else "ok"
-        return (hn, int(q or hn), cause, reload, valid, verdict)
+        return (hn, int(q or hn), cause, reload, valid)
     decision(
         wb, "D halt", "Halt detection, cause register and retire gate",
-        c(MC, "677-692, 720, 725"),
-        ["halt_now = mem_wb_q.valid & (halt_cause != NONE) & ~mem_wait; "
-         "halt = halt_q | halt_now; rvfi_trap = halt_now; rvfi_valid = "
-         "w_aresetn & mem_wb_q.valid & ~halt_q & ~mem_wait.",
-         "halt_q is the axis a correct halt_now would consult. Rows with "
-         "halt_q = 1, mw_valid = 1 ARE reachable: MEM/WB is never flushed "
-         "(merlin_core.sv:635), so the instruction that was in MEM when the "
-         "halt was taken arrives in WB valid one cycle later.",
+        c(MC, "680-696, 724, 729"),
+        ["halt_now = mem_wb_q.valid & (halt_cause != NONE) & ~mem_wait & "
+         "~halt_q; halt = halt_q | halt_now; rvfi_trap = halt_now; "
+         "rvfi_valid = w_aresetn & mem_wb_q.valid & ~halt_q & ~mem_wait.",
+         "Rows with halt_q = 1, mw_valid = 1 ARE reachable: MEM/WB is never "
+         "flushed (merlin_core.sv:635), so the instruction that was in MEM "
+         "when the halt was taken arrives in WB valid one cycle later.",
          "No invariant excludes any row: all sixteen combinations occur."],
         terms, [], ["halt_now", "halt", "halt_cause src", "halt_cause_q",
-                    "rvfi_valid", "verdict"], fn,
-        "rows marked DEFECT (halt_q = 1, mw_valid = 1, mw_cause = 1, "
-        "mem_wait = 0) reload halt_cause_q from a younger instruction and "
-        "raise rvfi_trap with rvfi_valid = 0. Reproduced: ecall; ebreak "
-        "reads halt_cause 1, then 2. Expected fix: gate halt_now (or the "
-        "halt_cause_q load) with ~halt_q, or flush MEM/WB on halt_now.",
-        rtl_sops={"halt_now": "mw_valid & mw_cause & !mem_wait"})
+                    "rvfi_valid"], fn,
+        "with halt_q = 1 every row holds halt_cause_q and keeps halt_now "
+        "low, whatever drains into WB behind the halt: the cause is held "
+        "and rvfi_trap does not pulse again (merlin-rv32i BUG-001, fixed "
+        "2026-12-02 by the ~halt_q term).",
+        rtl_sops={"halt_now": "!halt_q & mw_valid & mw_cause & !mem_wait"})
 
 
 def build_wb_select(wb) -> None:
@@ -794,7 +788,7 @@ def build_wb_select(wb) -> None:
     inv = [
         ("I1", "csr_stub -> wb_sel != WB_LOAD: csr_stub is set only for the "
                "SYSTEM CSR class, WB_LOAD only for OPCODE_LOAD",
-         f"{c(DEC, 232)}, {c(MC, 296)}", "csr_stub = is_load = 1 is ILLEGAL",
+         f"{c(DEC, 241)}, {c(MC, 296)}", "csr_stub = is_load = 1 is ILLEGAL",
          lambda s, z, ld: not (s and ld)),
     ]
 
@@ -818,11 +812,11 @@ def build_wb_select(wb) -> None:
 
 def build_rd_wen(wb) -> None:
     terms = [
-        ("rst", "~w_aresetn (in reset)", c(MC, 697)),
-        ("rd_wen", "mem_wb_q.rd_wen", c(MC, 698)),
-        ("valid", "mem_wb_q.valid", c(MC, 698)),
-        ("mem_wait", "port", c(MC, 699)),
-        ("halt", "halt_q | halt_now", c(MC, 699)),
+        ("rst", "~w_aresetn (in reset)", c(MC, 701)),
+        ("rd_wen", "mem_wb_q.rd_wen", c(MC, 702)),
+        ("valid", "mem_wb_q.valid", c(MC, 702)),
+        ("mem_wait", "port", c(MC, 703)),
+        ("halt", "halt_q | halt_now", c(MC, 703)),
     ]
     inv = [
         ("I1", "in reset the MEM/WB control fields are 0 (async reset "
@@ -835,7 +829,7 @@ def build_rd_wen(wb) -> None:
         return (int(r or (w and v and not m and not h)),)
     decision(
         wb, "D rd write", "Register-file write enable wb_rd_wen_eff",
-        c(MC, "696-699"),
+        c(MC, "700-703"),
         ["In reset the write port writes 0 to x0 every cycle (the regfile "
          "has no reset). Out of reset a valid record with rd_wen writes "
          "unless held or halted; the halting instruction itself does not "

@@ -50,7 +50,7 @@ merlin predicts not taken: it fetches PC + 4 until EX says otherwise (PRD M2). I
 | ID | Decode, immediate, register read with the WB bypass, forwarding selects, both interlocks | `id_ex_d`, `id_fwd_a/b`, `stall_lu`, `stall_ldbr` | `merlin_core.sv:201-404` |
 | EX | Operand forwarding, ALU, branch compare, redirect, misalign checks | `ex_rs1_fwd`, `br_rs1`, `alu_y`, `ex_flush`, `ex_target` | `merlin_core.sv:420-583` |
 | MEM | Data request, store lane shift and strobes | `dmem_req`, `dmem_addr`, `dmem_wstrb`, `dmem_wdata` | `merlin_core.sv:585-638` |
-| WB | Load align and extend, writeback select, register write, halt, RVFI | `wb_rd_wdata`, `halt_now`, `rvfi_*` | `merlin_core.sv:640-772` |
+| WB | Load align and extend, writeback select, register write, halt, RVFI | `wb_rd_wdata`, `halt_now`, `rvfi_*` | `merlin_core.sv:640-776` |
 
 : The five stages
 

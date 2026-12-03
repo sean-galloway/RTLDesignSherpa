@@ -47,6 +47,12 @@ CASES = {
         ("focus.hex", 0x0000_0000),
     "cocotb_test_merlin_core_ops":
         ("rv32ui_ops.hex", 0x0000_0000),
+    # merlin-rv32i BUG-001: the word behind the halting ecall carries a
+    # halt cause of its own (illegal, ebreak); halt_cause must hold 0x1.
+    "cocotb_test_merlin_core_halt_drain_illegal":
+        ("halt_drain_ecall_zero.hex", 0x0000_0000),
+    "cocotb_test_merlin_core_halt_drain_ebreak":
+        ("halt_drain_ecall_ebreak.hex", 0x0000_0000),
 }
 
 
@@ -84,6 +90,20 @@ async def cocotb_test_merlin_core_ops(dut):
     x0_beats = [b for b in tb.trace
                 if b["insn"] in (0x00500013, 0x00208033)]
     assert len(x0_beats) == 2, "x0-discard vectors missing from the trace"
+
+
+@cocotb.test(timeout_time=1, timeout_unit="ms")
+async def cocotb_test_merlin_core_halt_drain_illegal(dut):
+    """ecall then a zero word: the cause stays 0x1 while halted."""
+    tb = await _run_case(dut, "halt_drain_ecall_zero.hex", 0x0000_0000)
+    assert tb.halt_cause == 0x1, f"halt_cause {tb.halt_cause:#x}, not ecall"
+
+
+@cocotb.test(timeout_time=1, timeout_unit="ms")
+async def cocotb_test_merlin_core_halt_drain_ebreak(dut):
+    """ecall then ebreak: the cause stays 0x1 while halted."""
+    tb = await _run_case(dut, "halt_drain_ecall_ebreak.hex", 0x0000_0000)
+    assert tb.halt_cause == 0x1, f"halt_cause {tb.halt_cause:#x}, not ecall"
 
 
 @cocotb.test(timeout_time=1, timeout_unit="ms")

@@ -94,7 +94,7 @@ The four blocks merlin shares with kestrel, gatling and peregrine (`rv32i_pkg`, 
 
 | Version | Date | Author | Description |
 |---------|------|--------|-------------|
-| 0.1 | 2026-11-29 | seang | First full MAS (merlin-rv32i TASK-005), written against the RTL after TASK-003, TASK-004 and ISSUE-001/002: blocks, the shared-block references to the common-rv32i MAS, package records, pipeline cycle, forwarding, interlocks, branch and flush, memory and `mem_wait`, halt (with the halt-cause reload defect found while writing it), RVFI, verification and configuration. Block diagrams in graphviz; cycle grids and waveforms generated from simulation; a signal-contracts workbook beside the book. Replaces the 2026-11-01 skeleton. |
+| 0.1 | 2026-11-29 | seang | First full MAS (merlin-rv32i TASK-005), written against the RTL after TASK-003, TASK-004 and ISSUE-001/002: blocks, the shared-block references to the common-rv32i MAS, package records, pipeline cycle, forwarding, interlocks, branch and flush, memory and `mem_wait`, halt (with the halt-cause reload defect found while writing it; fixed 2026-12-02, merlin-rv32i BUG-001), RVFI, verification and configuration. Block diagrams in graphviz; cycle grids and waveforms generated from simulation; a signal-contracts workbook beside the book. Replaces the 2026-11-01 skeleton. |
 
 : Document Revision History
 

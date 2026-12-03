@@ -91,7 +91,7 @@ PROGRAMS: dict[str, dict] = {
         "wait_at": 7,
         "wait_len": 2,
     },
-    "halt_defect": {
+    "halt_hold": {
         "asm": ["addi x1, x0, 1", "ecall", "ebreak", "addi x2, x0, 2"],
         "cycles": 14,
     },
@@ -426,17 +426,18 @@ def emit(traces: dict[str, list[dict]]) -> None:
                    "addi; ecall: the trap beat and the frozen PC",
                    sig, "halt rises with the trap beat; halt_q holds it")
 
-    # Waveform: the halt-cause reload (suspected RTL defect)
-    tr = traces["halt_defect"]
+    # Waveform: halt_cause held while a younger cause drains into WB
+    # (merlin-rv32i BUG-001)
+    tr = traces["halt_hold"]
     f0 = first_cycle(tr)
     f1 = last_cycle(tr, extra=4)
     sig = wave_from(tr, f0 + 2, f1, [
         ("rvfi_valid", "rvfi_valid", "bit"), ("rvfi_trap", "rvfi_trap", "bit"),
         ("rvfi_pc_rdata", "rvfi_pc", "bus"), ("halt", "halt", "bit"),
         ("halt_cause", "halt_cause", "bus")])
-    write_wave(MAS / "wavedrom" / "wvf_halt_cause_reload.json",
-               "ecall; ebreak: halt_cause reloaded after the halt",
-               sig, "the ebreak reaches WB and rewrites halt_cause")
+    write_wave(MAS / "wavedrom" / "wvf_halt_cause_hold.json",
+               "ecall; ebreak: halt_cause held after the halt",
+               sig, "the ebreak drains into WB; halt_cause stays 1")
 
 
 if __name__ == "__main__":

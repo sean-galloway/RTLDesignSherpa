@@ -132,9 +132,9 @@ The field-by-field construction is in "RVFI Aggregation".
 | `ex_fwd_a`, `ex_fwd_b` | EX | The same, registered beside ID/EX | `:393-404` |
 | `ex_flush` | EX | Taken branch, JAL or JALR in EX (`ex_taken`) | `:508-509` |
 | `if_id_flush_eff`, `id_ex_flush_eff`, `ex_mem_flush_eff` | - | Effective flushes | `:414-418` |
-| `halt_now` | WB | A valid record with a halt cause is in WB, not held | `:677` |
-| `halt_q`, `halt_cause_q` | WB | The halt holding bit and cause | `:679-689` |
-| `wb_rd_wdata`, `wb_rd_wen_eff`, `wb_rd_addr` | WB | Register write port (also the bypass and forward source) | `:670-699` |
+| `halt_now` | WB | A valid record with a halt cause is in WB, not held by `mem_wait`, and no halt is held yet | `:680-681` |
+| `halt_q`, `halt_cause_q` | WB | The halt holding bit and cause | `:683-693` |
+| `wb_rd_wdata`, `wb_rd_wen_eff`, `wb_rd_addr` | WB | Register write port (also the bypass and forward source) | `:670-703` |
 
 : Internal control signals
 

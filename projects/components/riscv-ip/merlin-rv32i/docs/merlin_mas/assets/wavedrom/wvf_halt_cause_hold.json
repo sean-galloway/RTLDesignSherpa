@@ -10,7 +10,7 @@
     },
     {
       "name": "rvfi_trap",
-      "wave": "0..1.0.."
+      "wave": "0..10..."
     },
     {
       "name": "rvfi_pc_rdata",
@@ -30,19 +30,18 @@
     },
     {
       "name": "halt_cause",
-      "wave": "=..=.=..",
+      "wave": "=..=....",
       "data": [
         "0",
-        "1",
-        "2"
+        "1"
       ]
     }
   ],
   "head": {
-    "text": "ecall; ebreak: halt_cause reloaded after the halt"
+    "text": "ecall; ebreak: halt_cause held after the halt"
   },
   "foot": {
-    "text": "the ebreak reaches WB and rewrites halt_cause"
+    "text": "the ebreak drains into WB; halt_cause stays 1"
   },
   "config": {
     "hscale": 1

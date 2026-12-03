@@ -55,7 +55,7 @@
 
 ## x0 and the Bypass
 
-merlin keeps x0 at zero from the outside. While `w_aresetn` is low, `wb_rd_addr` is 0 and `wb_rd_wen_eff` is 1, so every reset cycle writes 0 to x0 (`merlin_core.sv:696-699`); after reset, `wb_rd_wdata` is forced to 0 whenever `wb_rd_addr == 0` (`:670`). x1..x31 are undefined until written.
+merlin keeps x0 at zero from the outside. While `w_aresetn` is low, `wb_rd_addr` is 0 and `wb_rd_wen_eff` is 1, so every reset cycle writes 0 to x0 (`merlin_core.sv:700-703`); after reset, `wb_rd_wdata` is forced to 0 whenever `wb_rd_addr == 0` (`:670`). x1..x31 are undefined until written.
 
 The array is read before the synchronous write updates it, so an instruction in ID whose producer is in WB in the same cycle would read the old value. The WB-to-ID bypass in `merlin_core` covers it: if `wb_rd_addr` equals the source field, the field is not x0 and `wb_rd_wen_eff` is set, ID takes `wb_rd_wdata` instead (`:262-268`). This is PRD M7's "write first, read second" split, built as a bypass mux rather than a half-cycle write.
 

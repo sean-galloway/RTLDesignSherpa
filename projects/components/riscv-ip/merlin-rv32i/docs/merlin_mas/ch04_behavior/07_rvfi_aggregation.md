@@ -26,7 +26,7 @@
 
 ## Retire Point
 
-merlin retires in WB, in program order, at most one instruction per cycle (PRD §4.4). Every RVFI field is built from the MEM/WB record and the WB signals in the same cycle (`merlin_core.sv:701-772`); there is no RVFI-only pipeline.
+merlin retires in WB, in program order, at most one instruction per cycle (PRD §4.4). Every RVFI field is built from the MEM/WB record and the WB signals in the same cycle (`merlin_core.sv:705-776`); there is no RVFI-only pipeline.
 
 | Field | Definition |
 |-------|------------|
@@ -55,7 +55,7 @@ The source values are the operands EX actually used (`ex_rs1_fwd`, `ex_rs2_fwd`)
 
 ## Memory Fields
 
-merlin follows `RISCV_FORMAL_ALIGNED_MEM` (`merlin_core.sv:742-772`): the address is the word address, the masks are byte lanes, and the data sits in its lanes.
+merlin follows `RISCV_FORMAL_ALIGNED_MEM` (`merlin_core.sv:746-776`): the address is the word address, the masks are byte lanes, and the data sits in its lanes.
 
 | Field | Definition |
 |-------|------------|
@@ -72,7 +72,7 @@ The size for the masks comes from `insn[13:12]`. A misaligned access halts and r
 
 ## Trap Beat
 
-The halting instruction's beat has `rvfi_valid = 1` and `rvfi_trap = 1` and no rd or memory fields. No valid beat follows it. Because of the halt-cause reload ("Halt"), `rvfi_trap` can pulse once more one cycle later with `rvfi_valid = 0`; a monitor that qualifies every field with `rvfi_valid`, as riscv-formal does, is not affected.
+The halting instruction's beat has `rvfi_valid = 1` and `rvfi_trap = 1` and no rd or memory fields. No valid beat follows it, and `rvfi_trap` does not pulse again: `halt_now` is gated by `halt_q` ("Halt").
 
 ---
 

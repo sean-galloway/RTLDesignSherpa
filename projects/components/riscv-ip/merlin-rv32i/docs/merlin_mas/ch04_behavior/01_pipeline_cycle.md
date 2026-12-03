@@ -32,7 +32,7 @@
 | n+1 | ID | Decode, immediate, register read with the WB-to-ID bypass; the forwarding selects are computed against the two older instructions; both interlocks are evaluated; ID/EX and the select register capture | `:201-404` |
 | n+2 | EX | Forwarded operands; ALU; branch compare and target; `ex_flush` on a taken transfer; IALIGN / LALIGN / SALIGN detected; a jump's `pc + 4` replaces `alu_y`; EX/MEM captures | `:420-583` |
 | n+3 | MEM | `dmem_req`, `dmem_addr`, store lanes and strobes; MEM/WB captures | `:585-638` |
-| n+4 | WB | Load data aligned and extended from `dmem_rdata`; writeback value selected; register written; forwarded to EX and bypassed to ID; halt decided; RVFI beat | `:640-772` |
+| n+4 | WB | Load data aligned and extended from `dmem_rdata`; writeback value selected; register written; forwarded to EX and bypassed to ID; halt decided; RVFI beat | `:640-776` |
 
 : Stage timeline
 

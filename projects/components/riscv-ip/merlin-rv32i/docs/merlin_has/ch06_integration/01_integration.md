@@ -86,7 +86,7 @@ merlin_core #(
 
 ## Ending a Run
 
-Watch `halt`. Sample `halt_cause` in the cycle `halt` rises (see the known defect in Halt and Trap Behavior). The riscv-tests convention used by the DV suite reads the test number from `gp` (x3) at the ECALL.
+Watch `halt`. `halt_cause` is valid from the cycle `halt` rises and holds until reset. The riscv-tests convention used by the DV suite reads the test number from `gp` (x3) at the ECALL.
 
 ## RVFI Monitor
 

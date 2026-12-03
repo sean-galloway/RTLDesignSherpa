@@ -15,8 +15,8 @@ digraph merlin_halt {
     dec   [label="Decode causes (ID)\nrv32i_decode - u_decode\nECALL 1, EBREAK 2, ILL F"];
     exc   [label="EX causes (merlin_core)\nIALIGN 3: taken target[1:0] != 0\nLALIGN 4 / SALIGN 5: ls_misalign"];
     carry [label="halt_cause rides the record\nID/EX -> EX/MEM -> MEM/WB control field\nEX ORs its causes in", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.0];
-    res   [label="Resolve in WB\nhalt_now = mem_wb_q.valid & cause != 0 & ~mem_wait\nhalt = halt_q | halt_now", width=4.0];
-    hq    [label="Holding bit\nhalt_q, halt_cause_q\nset by halt_now, cleared by reset only\n(loads again on any later halt_now)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    res   [label="Resolve in WB\nhalt_now = mem_wb_q.valid & cause != 0 & ~mem_wait & ~halt_q\nhalt = halt_q | halt_now", width=4.0];
+    hq    [label="Holding bit\nhalt_q, halt_cause_q\nset by halt_now, cleared by reset only\n(loads once: halt_now needs ~halt_q)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
 
     bar   [label="Gated:  PC frozen  |  IF/ID, ID/EX, EX/MEM flushed by halt_now  |  no register write, no dmem_req  |  trap beat (rvfi_trap), then rvfi_valid low  |  halt, halt_cause out",
            style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.5, fontsize=11];

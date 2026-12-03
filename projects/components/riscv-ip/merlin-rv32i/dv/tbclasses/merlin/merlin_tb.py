@@ -208,10 +208,18 @@ class MerlinTB:
                 f"no halt after {max_cycles} cycles (last pc=0x{last_pc:x})")
 
         post_halt_imem_addr = int(dut.imem_addr.value)
-        for _ in range(post_halt_cycles):
+        for n in range(post_halt_cycles):
             await FallingEdge(dut.clk)
             dut.mem_wait.value = 0
             assert int(dut.halt.value) == 1, "halt deasserted after halt"
+            # The cause is held while halted, and the trap beat is not
+            # repeated by the instruction that drains into WB behind the
+            # halt (merlin-rv32i BUG-001).
+            assert int(dut.halt_cause.value) == self.halt_cause, \
+                (f"halt_cause changed {n + 1} cycle(s) after the halt: "
+                 f"{self.halt_cause:#x} -> {int(dut.halt_cause.value):#x}")
+            assert int(dut.rvfi_trap.value) == 0, \
+                f"rvfi_trap pulsed {n + 1} cycle(s) after the halt"
             assert int(dut.rvfi_valid.value) == 0, \
                 "rvfi_valid high during halt"
             assert int(dut.imem_addr.value) == post_halt_imem_addr, \

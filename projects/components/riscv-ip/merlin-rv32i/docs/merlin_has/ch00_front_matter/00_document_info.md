@@ -90,7 +90,7 @@ Every statement is checked against the RTL as it stands (`projects/components/ri
 
 | Version | Date | Author | Description |
 |---------|------|--------|-------------|
-| 0.1 | 2026-11-29 | seang | First full HAS (merlin-rv32i TASK-005), written against the RTL after TASK-003, TASK-004 and ISSUE-001/002: scope, system context, ISA and machine state, port specification, memory contract with `mem_wait`, halt (with the halt-cause reload defect), cycle costs and FPGA results, integration, verification. Replaces the 2026-11-01 skeleton. |
+| 0.1 | 2026-11-29 | seang | First full HAS (merlin-rv32i TASK-005), written against the RTL after TASK-003, TASK-004 and ISSUE-001/002: scope, system context, ISA and machine state, port specification, memory contract with `mem_wait`, halt (with the halt-cause reload defect; fixed 2026-12-02, merlin-rv32i BUG-001), cycle costs and FPGA results, integration, verification. Replaces the 2026-11-01 skeleton. |
 
 : Document Revision History
 

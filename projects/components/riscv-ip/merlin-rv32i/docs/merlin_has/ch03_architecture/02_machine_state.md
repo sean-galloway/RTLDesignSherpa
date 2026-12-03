@@ -55,7 +55,7 @@ Byte addressed, little endian, 32-bit addresses. The core has separate instructi
 
 : Halt outputs
 
-Once halted, the core fetches nothing new, writes no register or memory, and retires nothing. Only reset restarts it. See Halt and Trap Behavior for the known defect in `halt_cause` after the halt cycle.
+Once halted, the core fetches nothing new, writes no register or memory, and retires nothing. Only reset restarts it. `halt_cause` holds the halting instruction's cause until reset.
 
 ---
 

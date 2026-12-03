@@ -55,14 +55,10 @@ The halt is decided when the halting instruction reaches WB, the last stage, so 
 
 The branch or jump that raises IALIGN still redirects: the core fetches from the misaligned target for a few cycles, and those instructions are discarded by the halt. The misaligned load or store raises its cause instead of accessing memory.
 
-## Known Defect: halt_cause May Change After the Halt
+## halt_cause Is Held After the Halt
 
-**Suspected RTL defect** (found 2026-11-29 while writing this book; reproduced in simulation): one cycle after the halt, the instruction that was one behind the halting instruction reaches the last stage still marked valid. If it carries a halt cause of its own, `halt_cause` is overwritten with that cause. `halt` itself stays correct and no state is written.
-
-The common case triggers it: a program whose ECALL is followed by a zero word (decoded as illegal) shows `halt_cause = 0x1` for two cycles and then `0xF` permanently; `ecall; ebreak` shows 1, then 2. A host that reads `halt_cause` in the first `halt` cycle (as the DV testbench does) sees the right cause; one that reads it later does not. Also, `rvfi_trap` pulses once more with `rvfi_valid = 0`, which a monitor that qualifies fields with `rvfi_valid` ignores. Detail and the reproduction: MAS, Halt.
-
-Until it is fixed, read `halt_cause` on the rising edge of `halt`, or end programs with ECALL followed by an instruction that carries no cause (for example `nop`).
+`halt_cause` holds the halting instruction's cause for as long as `halt` is high, even when the instruction right behind it carries a cause of its own (for example `ecall` followed by a zero word, or `ecall; ebreak`), and `rvfi_trap` pulses only once. Before merlin-rv32i BUG-001 was fixed (2026-12-02), that younger cause overwrote `halt_cause` one cycle after the halt. Detail: MAS, Halt.
 
 ---
 
-**Last Updated:** 2026-11-29
+**Last Updated:** 2026-12-02

@@ -52,7 +52,7 @@ The golden-trace checks (`MerlinTB.check_trace`) compare every RVFI beat with `R
 
 | Gap | Consequence | Suggested check |
 |-----|-------------|-----------------|
-| `halt_cause` after the first halt cycle | The halt-cause reload ("Halt") passes every test | Hold `halt_cause` constant over `post_halt_cycles` in `MerlinTB.run_to_halt` |
+| `halt_cause` after the first halt cycle | Checked: `MerlinTB.run_to_halt` holds `halt_cause` constant and `rvfi_trap` low over `post_halt_cycles` (merlin-rv32i BUG-001) | -- |
 | `dmem_wstrb` while `dmem_req` is low | A memory that wrote on strobes alone would corrupt memory under `mem_wait`; the TB memory gates on `dmem_req` | A protocol check that the memory model, not the core, is responsible for, or gate the strobes |
 | A registered-read instruction memory | `merlin_tb_top` reads `imem_addr` combinationally; `imem_addr_next` is unconnected in every bench | One bench on a registered instruction memory addressed by `imem_addr_next` |
 
@@ -83,7 +83,7 @@ The golden-trace checks (`MerlinTB.check_trace`) compare every RVFI beat with `R
 | D load-to-branch | Decision | `stall_ldbr` over six terms; cover identical |
 | D flush | Decision | The three effective flushes; covers smaller than the RTL by a redundant `~mem_wait` |
 | D pc mux | Decision | `pc_d` priority |
-| D halt | Decision | `halt_now`, `halt`, the cause source, `halt_cause_q`, `rvfi_valid`; the reload row marked DEFECT |
+| D halt | Decision | `halt_now`, `halt`, the cause source, `halt_cause_q`, `rvfi_valid`; with `halt_q = 1` every row holds the cause |
 | D wb select | Decision | `wb_rd_wdata` |
 | D rd write | Decision | `wb_rd_wen_eff`; cover identical |
 | D store strobes | Decision | Every legal `dmem_wstrb` pattern |

@@ -43,7 +43,7 @@ The suite runs through the area Makefile at three levels (`make clean-all && mak
 
 ## Known Gaps
 
-- `halt_cause` is checked only in the first `halt` cycle, which is why the halt-cause reload (Halt and Trap Behavior) is not caught.
+- `halt_cause` is checked to hold, and `rvfi_trap` to stay low, for several cycles after the halt; two directed programs put a halt cause directly behind the `ecall` (merlin-rv32i BUG-001).
 - No bench uses a registered-read instruction memory on `imem_addr_next`; every bench reads `imem_addr` combinationally.
 - `dmem_wstrb` while `dmem_req` is low is not checked; the bench memory gates writes on `dmem_req`.
 

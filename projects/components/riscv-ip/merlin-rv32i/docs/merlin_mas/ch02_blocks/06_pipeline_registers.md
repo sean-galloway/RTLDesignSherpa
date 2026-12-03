@@ -59,7 +59,7 @@ Inside, the record is split in two (`merlin_if_id.sv:52-74`, the others alike):
 
 ID/EX is never stalled by an interlock: when ID must wait, `stall_ifid` holds IF/ID and the PC, and flushes ID/EX so the consumer is not latched twice (`id_ex_flush_eff` includes `stall_ifid`, `merlin_core.sv:415-417`). The forwarding-select register `ex_fwd_a` / `ex_fwd_b` beside ID/EX follows the same rule: reset and flush to `FWD_IDEX`, hold on `mem_wait` (`:393-404`).
 
-MEM/WB is never flushed. A halting instruction in WB flushes the three younger registers, but the instruction in MEM at that moment still moves into WB with `valid = 1` on the next edge; its writes are blocked by `halt`, which is where the halt-cause reload described in "Halt" comes from.
+MEM/WB is never flushed. A halting instruction in WB flushes the three younger registers, but the instruction in MEM at that moment still moves into WB with `valid = 1` on the next edge; its writes are blocked by `halt`, and `halt_now` ignores it because `halt_q` is already set ("Halt").
 
 The struct fields are listed in "Package Types and Top-Level Wiring".
 

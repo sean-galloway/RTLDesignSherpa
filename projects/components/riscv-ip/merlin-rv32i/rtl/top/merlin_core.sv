@@ -674,7 +674,11 @@ module merlin_core #(
     // Halt becomes architecturally visible in WB.  It is masked by mem_wait
     // so that a wait cycle does not prematurely latch halt; the same halting
     // instruction remains in WB and retires one cycle after the wait ends.
-    assign halt_now     = mem_wb_q.valid & (mem_wb_q.halt_cause != HALT_NONE) & ~mem_wait;
+    // It is also masked by halt_q: MEM/WB is not flushed, so the instruction
+    // that was in MEM drains into WB one cycle after the halt and must not
+    // reload halt_cause_q or pulse rvfi_trap again (merlin-rv32i BUG-001).
+    assign halt_now     = mem_wb_q.valid & (mem_wb_q.halt_cause != HALT_NONE) &
+                          ~mem_wait & ~halt_q;
 
     `ALWAYS_FF_RST(clk, w_aresetn,
         if (`RST_ASSERTED(w_aresetn)) begin
