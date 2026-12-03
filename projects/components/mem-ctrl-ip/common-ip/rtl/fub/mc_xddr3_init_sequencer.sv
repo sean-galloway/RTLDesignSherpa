@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2024-2026 sean galloway
 //
-// Module: init_sequencer
-// Purpose: Post-reset DRAM bring-up sequencer — full JEDEC DDR2 init.
+// Module: mc_xddr3_init_sequencer
+// Purpose: Post-reset DRAM bring-up sequencer -- full JEDEC DDR3 init, with
+//          the RESET# and CKE pins.
+//
+//          cke_o added for gabbro TASK-001 (scoria leaves it open).
 //
 //          DDR3 sequence -- JESD79-3F "Power-up Initialization", verbatim
 //          in the spec's order, because the order is not ours to choose:
 //            1.  Power ramp (board-level, not this module).
-//            2.  RESET# de-asserted, then wait 500 us before CKE goes active.
+//            2.  RESET# de-asserted, then wait 500 us before CKE goes active
+//                (cke_o: low through reset and this wait, high from step 5).
 //            3.  Clocks stable >= 10 ns or 5 tCK before CKE; a NOP/Deselect
 //                registered before CKE high. CKE must then stay continuously
 //                high until tDLLK AND tZQinit have expired.
@@ -81,6 +85,13 @@ module mc_xddr3_init_sequencer
 
     // DDR3: RESET# is a device PIN the sequencer owns (JESD79-3F step 2).
     output logic        dram_reset_n_o,
+    // DDR3: CKE is a device PIN the sequencer owns too (JESD79-3F steps 2-3).
+    // LOW from reset, through the RESET#-low window and the post-RESET# wait
+    // (CKE must stay low >= 500 us after RESET# rises), then HIGH from the
+    // start of tXPR -- so it is high tXPR before the first MRS -- and held
+    // high from then on. LPDDR3 reads high throughout (its CKE power-up rule
+    // is not modelled here; LPDDR3 is not a gabbro target).
+    output logic        cke_o,
 
     // ----- JEDEC init-sequence waits (CSR-backed, MC cycles) -----
     input  logic [15:0] t_init_wait_i,   // CKE / tINIT settle
@@ -192,8 +203,8 @@ module mc_xddr3_init_sequencer
         S_DFI_INIT = 5'd1,   // wait PHY init complete
         // ----- DDR3 chain (JESD79-3F power-up) -----
         S_D3_RSTN  = 5'd2,   // RESET# asserted
-        S_D3_CKE   = 5'd3,   // RESET# released; 500 us before CKE active
-        S_D3_XPR   = 5'd4,   // CKE high; tXPR before the first MRS
+        S_D3_CKE   = 5'd3,   // RESET# released; W_INIT (500 us) with CKE still low
+        S_D3_XPR   = 5'd4,   // CKE high; W_XPR (tXPR) before the first MRS
         S_D3_MR2   = 5'd5,
         S_D3_MR3   = 5'd6,
         S_D3_MR1   = 5'd7,   // DLL enable
@@ -213,6 +224,7 @@ module mc_xddr3_init_sequencer
     state_e             r_state;
     state_e             r_next;    // state to resume after S_WAIT
     logic               r_rstn_released;  // DDR3 RESET# has been let go
+    logic               r_cke_on;         // DDR3 CKE has been raised
     logic [15:0]        r_wait;    // countdown
     logic               w_is_ddr3;
     assign w_is_ddr3 = (memtype_i == MEMTYPE_DDR3);
@@ -235,6 +247,7 @@ module mc_xddr3_init_sequencer
             r_state <= S_RESET;
 r_next  <= S_RESET;
             r_rstn_released <= 1'b0;
+            r_cke_on        <= 1'b0;
             r_wait  <= 16'd0;
         end else if (w_restart_pulse) begin
             // Force re-init (CTRL.init_force_restart): replay the MRS chain with
@@ -243,6 +256,7 @@ r_next  <= S_RESET;
             r_state <= S_RESET;
 r_next  <= S_RESET;
             r_rstn_released <= 1'b0;
+            r_cke_on        <= 1'b0;
             r_wait  <= 16'd0;
         end else begin
             unique case (r_state)
@@ -259,13 +273,26 @@ r_next  <= S_RESET;
                 S_D3_RSTN:  begin r_wait <= W_INIT; r_next <= S_D3_CKE;  r_state <= S_WAIT; end
                 S_D3_CKE:   begin
                                 // Reaching CKE is the release point: RESET#
-                                // high, then CKE low for the 500 us window,
-                                // then tXPR. Latched, so nothing downstream
-                                // can re-assert the pin.
+                                // high, then CKE LOW for the post-RESET#
+                                // window (W_INIT, the 500 us CSR), then CKE
+                                // high and tXPR. Latched, so nothing
+                                // downstream can re-assert the pin.
+                                //
+                                // This wait was W_XPR, with S_D3_XPR then
+                                // waiting W_MRD: there was no CKE pin, and no
+                                // window after RESET# rose. The 500 us now
+                                // sits here, and tXPR moved to S_D3_XPR where
+                                // CKE goes high, which is where JESD79-3F
+                                // measures it from.
                                 r_rstn_released <= 1'b1;
-                                r_wait <= W_XPR; r_next <= S_D3_XPR; r_state <= S_WAIT;
+                                r_wait <= W_INIT; r_next <= S_D3_XPR; r_state <= S_WAIT;
                             end
-                S_D3_XPR:   begin r_wait <= W_MRD;  r_next <= S_D3_MR2;  r_state <= S_WAIT; end
+                S_D3_XPR:   begin
+                                // CKE high (latched, like RESET#), then tXPR
+                                // before the first MRS (MR2).
+                                r_cke_on <= 1'b1;
+                                r_wait <= W_XPR;  r_next <= S_D3_MR2;  r_state <= S_WAIT;
+                            end
                 // MR order is the spec's: MR2, MR3, MR1, MR0. Not sorted --
                 // MR1 carries DLL enable and MR0 carries DLL reset, so the
                 // order encodes a dependency. pumice got its DDR2 equivalent
@@ -337,6 +364,10 @@ r_next  <= S_RESET;
         // sequence reaches CKE, then released and never re-asserted without a
         // restart. LPDDR3 has no RESET# pin, so it reads high throughout.
         dram_reset_n_o   = !w_is_ddr3 || r_rstn_released;
+        // CKE follows the same latch discipline: low until the sequence
+        // reaches S_D3_XPR (after RESET# rose AND the W_INIT wait behind it),
+        // high from then on, low again only on a restart.
+        cke_o            = !w_is_ddr3 || r_cke_on;
 
         unique case (r_state)
             // ---- DDR3: four MRS loads in the spec's order, then ZQCL ----

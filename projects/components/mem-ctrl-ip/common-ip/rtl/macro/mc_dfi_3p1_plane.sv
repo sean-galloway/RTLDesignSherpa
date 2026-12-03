@@ -68,6 +68,9 @@ module mc_dfi_3p1_plane
     // Gray by default -- Johnson is opt-in.
     parameter int USE_JOHNSON    = 0,
     parameter bit DFI_CDC_EN     = 1'b1, // 0 = ctl_clk and dfi_clk are one clock: synchronous FIFOs in mc_dfi_cdc, no crossing
+    // mc_dfi_cdc CMD_FALLTHRU (same-clock form only): a command that finds the
+    // cmd FIFO empty skips it (as mc_dfi_2p1_plane). 0 = bit-identical.
+    parameter bit CMD_FALLTHRU   = 1'b0,
 
     // ---- derived DFI geometry ----
     parameter int DFI_DATA_WIDTH = DRAM_BEAT_WIDTH * DFI_RATE,
@@ -137,6 +140,11 @@ module mc_dfi_3p1_plane
     // init handshake (controller side)
     input  logic                       init_start_i,
     output logic                       init_complete_o,
+    // read-return busy to the scheduler (FAST_RD_RELEASE), and the aligner's
+    // lost-beat pulse on ctl_clk (mc_monlite MC_EV_RD_BEAT_LOST) -- as
+    // mc_dfi_2p1_plane (gabbro TASK-001)
+    output logic                       rd_ret_busy_o,
+    output logic                       rd_beat_lost_o,
 
     //=========================================================================
     // PHY DFI domain (dfi_clk)
@@ -261,7 +269,8 @@ module mc_dfi_3p1_plane
         .RD_DEPTH    (RD_FIFO_DEPTH),
         .N_FLOP_CROSS(N_FLOP_CROSS),
         .USE_JOHNSON (USE_JOHNSON),
-        .DFI_CDC_EN  (DFI_CDC_EN)
+        .DFI_CDC_EN  (DFI_CDC_EN),
+        .CMD_FALLTHRU(CMD_FALLTHRU)
     ) u_cdc (
         .ctl_clk         (ctl_clk),
         .ctl_rstn        (ctl_rstn),
@@ -372,6 +381,7 @@ module mc_dfi_3p1_plane
     // ======================================================================
     // Read aligner (dfi_clk): dfi_rddata -> rddata FIFO at t_rddata_en
     // ======================================================================
+    logic w_rd_beat_lost;
     mc_dfi_rd_aligner #(
         .DFI_DATA_WIDTH (DFI_DATA_WIDTH),
         .DFI_RATE       (DFI_RATE),
@@ -393,9 +403,7 @@ module mc_dfi_3p1_plane
         .rd_valid_o        (prd_valid),
         .rd_ready_i        (prd_ready),
         .rd_data_o         (w_rd_data),
-        // Exported by mc_dfi_2p1_plane to the core's read-return window (e95df1694);
-        // this plane does not carry that window yet, so the pin is tied off here.
-        .rd_ret_busy_o     (),
+        .rd_ret_busy_o     (rd_ret_busy_o),
         .rd_resp_o         (w_rd_resp),
         .rd_last_o         (w_rd_last),
         .rd_dbi_en_i       (1'b0),
@@ -404,8 +412,22 @@ module mc_dfi_3p1_plane
         .cal_expect_i      (1'b0),
         .cal_data_o        (),
         .cal_valid_o       (),
-        .err_beat_lost_o     ()
+        .err_beat_lost_o     (w_rd_beat_lost)
     );
+
+    // the aligner runs on dfi_clk: carry its loss pulse to ctl_clk
+    generate if (DFI_CDC_EN) begin : g_lost_sync
+        sync_pulse u_lost_sync (
+            .i_src_clk   (dfi_clk),
+            .i_src_rst_n (dfi_rstn),
+            .i_pulse     (w_rd_beat_lost),
+            .i_dst_clk   (ctl_clk),
+            .i_dst_rst_n (ctl_rstn),
+            .o_pulse     (rd_beat_lost_o)
+        );
+    end else begin : g_lost_same
+        assign rd_beat_lost_o = w_rd_beat_lost;
+    end endgenerate
 
     wire unused = &{1'b0, w_fire_rank, 1'b0};
 

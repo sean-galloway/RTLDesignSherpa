@@ -492,6 +492,11 @@ module mc_cmd_arb_bank
     logic        w_rfc_busy, w_zq_busy;
     assign w_rfc_busy = (r_rfc_cnt  != '0);
     assign w_zq_busy  = (r_zqcs_cnt != '0);
+    // tZQCS blocks every command, like tRFC (JESD79-3F 5.5; the FRFCFS core's
+    // scoria BUG-002 fix, carried here for gabbro TASK-001, the first BANK_PICK
+    // build with HAS_ZQ). Constant 0 without HAS_ZQ: the counter never loads.
+    logic        w_rank_busy;
+    assign w_rank_busy = w_rfc_busy || w_zq_busy;
 
     // Refresh-episode demand block: while a refresh is requested or draining,
     // no demand op to the affected bank(s) may fire (REFab = all banks,
@@ -532,8 +537,9 @@ module mc_cmd_arb_bank
     logic [NUM_BANKS-1:0] w_rfc_dmd_block;
     always_comb begin
         for (int b = 0; b < NUM_BANKS; b++)
-            w_rfc_dmd_block[b] = w_rfc_busy
-                              && (r_rfc_ab || (BKW'(b) == r_rfc_bank));
+            w_rfc_dmd_block[b] = (w_rfc_busy
+                                  && (r_rfc_ab || (BKW'(b) == r_rfc_bank)))
+                              || w_zq_busy;
     end
     generate if (HAS_ZQ) begin : g_zq
         `ALWAYS_FF_RST(aclk, aresetn,
@@ -593,7 +599,7 @@ module mc_cmd_arb_bank
                                 || (DIR_OWNS_ROWS && (p[0] == r_dir) && !r_batch_done))) begin
                             req = 1'b1; cls = CL_PRE;
                         end else if (bank_act_ready_la_i[RK0][pb]
-                                     && !w_rfc_busy && !maint_busy_i) begin
+                                     && !w_rank_busy && !maint_busy_i) begin
                             // an AUTO-PRECHARGING row: it still reads open
                             // and takes no PRE, but the timer's LA_AP term
                             // already says its self-close + tRP lands within
@@ -611,7 +617,7 @@ module mc_cmd_arb_bank
                         // blocks the fire stage drops on are checked here
                         // too, so a blocked ACT is not re-requested every
                         // cycle and dropped every cycle.
-                        if (bank_act_ready_la_i[RK0][pb] && !w_rfc_busy && !maint_busy_i) begin
+                        if (bank_act_ready_la_i[RK0][pb] && !w_rank_busy && !maint_busy_i) begin
                             req = 1'b1; cls = CL_ACT;
                         end
                     end
@@ -1219,8 +1225,8 @@ module mc_cmd_arb_bank
     assign w_rdret_gate    = REF_WAIT_RD_RETURN && w_rdret_busy;
     logic w_ref_safe, w_refpb_safe, w_maint_safe;
     assign w_ref_safe   = w_all_act_ready && !r_actfire0
-                       && !w_rfc_busy && !w_rdret_gate;
-    assign w_refpb_safe = bank_act_ready_i[RK0][refresh_bank_i] && !w_rfc_busy && !w_rdret_gate
+                       && !w_rank_busy && !w_rdret_gate;
+    assign w_refpb_safe = bank_act_ready_i[RK0][refresh_bank_i] && !w_rank_busy && !w_rdret_gate
                        && !(r_actfire0 && (r_actfire0_bank == refresh_bank_i));
     assign w_maint_safe = w_all_act_ready && !w_rfc_busy && !w_zq_busy && !maint_busy_i;
 
@@ -1327,7 +1333,7 @@ module mc_cmd_arb_bank
                       && (w_sel_is_wr ? (trtw_ok_i && !r_rdfire0)
                                       : (twtr_ok_i && !r_wrfire0));
         end else if (w_fis_act) begin
-            w_class_ok = w_sel_cand.vld && !w_sel_row_act && !w_rfc_busy && !maint_busy_i;
+            w_class_ok = w_sel_cand.vld && !w_sel_row_act && !w_rank_busy && !maint_busy_i;
             w_timer_ok = bank_act_ready_i[RK0][w_sel_bank] && tfaw_ok_i[RK0] && trrd_ok_i[RK0];
         end else if (w_fis_pre) begin
             w_class_ok = w_sel_cand.vld && w_sel_row_act && !w_sel_hit;
@@ -1435,7 +1441,7 @@ module mc_cmd_arb_bank
             .closing_i           ('0),
             .tfaw_ok_i           (tfaw_ok_i[RK0]),
             .trrd_ok_i           (trrd_ok_i[RK0]),
-            .rfc_busy_i          (w_rfc_busy),
+            .rfc_busy_i          (w_rank_busy),
             .core_ok_i           (w2_core_ok),
             .core_fire_i         (w_col_fire_now),
             .ride_any_o          (w2_ride),

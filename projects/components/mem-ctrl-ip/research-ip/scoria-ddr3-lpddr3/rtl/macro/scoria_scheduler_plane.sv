@@ -222,6 +222,7 @@ module scoria_scheduler_plane
         .t_xpr_wait_i       (t_xpr_wait_i),
         .t_zqinit_wait_i    (t_zqinit_wait_i),
         .dram_reset_n_o     (dram_reset_n_o),
+        .cke_o              (),   // scoria's PHY path carries no CKE (gabbro TASK-001 added the pin)
         .mr0_i              (mr0_i),
         .mr1_i              (mr1_i),
         .mr2_i              (mr2_i),

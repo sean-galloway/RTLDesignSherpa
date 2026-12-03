@@ -3,6 +3,9 @@
 
 """Unit test for `mc_xddr3_init_sequencer` -- the JEDEC DDR3 power-up sequence.
 
+The CKE check covers `cke_o`, added for gabbro TASK-001 (JESD79-3 power-up:
+CKE low for the reset wait after RESET# rises, high tXPR before the first MRS).
+
 pumice's equivalent exists but checks the DDR2 sequence, which this does not
 share: scoria drops seven DDR2 states (no PREA, no double REF, no OCD pair, no
 second MR0 -- DDR3's DLL-reset bit is self-clearing per JESD79-3F 3.4.2.4) and
@@ -15,6 +18,11 @@ must show:
   RESET_n held low across reset, DFI init and the RSTN state, released after.
   It is a real DRAM pin, and getting it wrong does not degrade init -- it
   prevents the device from ever initialising.
+
+  CKE low while RESET_n is low AND for the post-RESET_n wait (t_init_wait,
+  the JESD79-3F 500 us), then high at least tXPR before the first MRS, and
+  never low again. No DDR3 block drove CKE before this check existed; the
+  Genesys2 macro tied it high, which breaks the CKE-low window.
 
   MR2, MR3, MR1, MR0 in that order. DDR3's order is not DDR2's, and an MRS
   chain in the wrong order can leave CWL or ODT applied after the register
@@ -94,6 +102,7 @@ class InitTB(TBBase):
                 self.dut.dfi_init_complete_i.value = 1
             trace.append({
                 'rstn': int(self.dut.dram_reset_n_o.value),
+                'cke': int(self.dut.cke_o.value),
                 'start': int(self.dut.dfi_init_start_o.value),
                 'busy': int(self.dut.init_busy_o.value),
                 'done': int(self.dut.init_done_o.value),
@@ -159,6 +168,35 @@ async def cocotb_test_mc_xddr3_init_sequencer(dut):
                 "dram_reset_n went LOW again after being released")
             chk(not any(c['cyc'] < rel for c in cmds),
                 "a command was issued while dram_reset_n was still asserted")
+
+    elif tt == "cke_pin":
+        # init > xpr + 2 and xpr > mrd + 1, so a wait that used the wrong CSR
+        # fails a bound (checked by mutation: the pre-CKE timing -- W_XPR after
+        # RESET_n, W_MRD before MR2 -- fails both).
+        init, xpr = 9, 6
+        await tb.setup(MEMTYPE_DDR3, init=init, xpr=xpr)
+        cmds, trace = await tb.run_init()
+        chk(trace and trace[-1]['done'] == 1, "init never completed")
+        chk(trace[0]['cke'] == 0, "CKE high at the very start")
+        chk(all(t['cke'] == 0 for t in trace if t['rstn'] == 0),
+            "CKE high while RESET_n is still asserted")
+        rel = next((i for i, t in enumerate(trace) if t['rstn']), None)
+        ck = next((i for i, t in enumerate(trace) if t['cke']), None)
+        chk(rel is not None and ck is not None, "RESET_n or CKE never released")
+        if rel is not None and ck is not None:
+            chk(ck - rel >= init,
+                f"CKE rose {ck - rel} cycles after RESET_n, before the "
+                f"post-RESET_n wait ({init}) completed")
+            chk(all(t['cke'] for t in trace[ck:]),
+                "CKE went LOW again after being raised")
+            mrs = [c for c in cmds if c['we']]
+            chk(bool(mrs), "no MRS issued")
+            if mrs:
+                chk(mrs[0]['cyc'] - ck >= xpr,
+                    f"first MRS {mrs[0]['cyc'] - ck} cycles after CKE rose, "
+                    f"under tXPR ({xpr})")
+            chk(not any(c['cyc'] < ck for c in cmds),
+                "a command was issued while CKE was still low")
 
     elif tt == "mr0_dll_reset_bit":
         # The COMMAND carries A8; the SHADOW must not.
@@ -228,6 +266,8 @@ async def cocotb_test_mc_xddr3_init_sequencer(dut):
             f"init via MRW(MR10), not a ZQCL command")
         chk(all(int(t['rstn']) == 1 for t in trace),
             "dram_reset_n driven low on LPDDR3 -- it has no RESET_n pin")
+        chk(all(int(t['cke']) == 1 for t in trace),
+            "CKE driven low on LPDDR3 -- the DDR3 CKE window must not apply")
 
     elif tt == "random_timings":
         rng = random.Random(int(os.environ.get('SEED', '5')))
@@ -250,7 +290,7 @@ async def cocotb_test_mc_xddr3_init_sequencer(dut):
     assert not fails, f"{len(fails)} check(s) failed:\n  " + "\n  ".join(fails)
 
 
-_GATE = ["ddr3_sequence", "reset_n_pin", "mr0_dll_reset_bit"]
+_GATE = ["ddr3_sequence", "reset_n_pin", "cke_pin", "mr0_dll_reset_bit"]
 _FUNC = _GATE + ["zqcl_wait_takes_the_longer", "done_is_terminal",
                  "restart_reruns", "lpddr3_path_differs", "random_timings"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")

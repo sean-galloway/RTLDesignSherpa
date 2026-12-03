@@ -4,6 +4,8 @@ equiv_n4
 cover
 dual
 dual_mc034
+zq
+zq_cover
 dual_cover
 rdprio
 rdprio_cover
@@ -32,6 +34,11 @@ dual_mc034: mode prove
 dual_mc034: depth 8
 dual_cover: mode cover
 dual_cover: depth 24
+# gabbro TASK-001: the BANK_PICK ZQ branch, no command inside tZQCS
+zq: mode bmc
+zq: depth 16
+zq_cover: mode cover
+zq_cover: depth 16
 # the read-priority direction register (memory-controllers MC-024), mode on,
 # the DUT alone against a reference starvation counter kept from its ports:
 # bounded from reset (the reference and the core's counter start together),
@@ -49,6 +56,8 @@ cover: smtbmc bitwuzla
 dual: smtbmc bitwuzla
 dual_mc034: smtbmc bitwuzla
 dual_cover: smtbmc bitwuzla
+zq: smtbmc bitwuzla
+zq_cover: smtbmc bitwuzla
 rdprio: smtbmc bitwuzla
 rdprio_cover: smtbmc bitwuzla
 
@@ -61,6 +70,10 @@ cover: read -formal -sv formal_cmd_arb_bank_equiv.sv
 dual: read -formal -sv formal_cmd_arb_bank_dual.sv
 dual_mc034: read -formal -sv formal_cmd_arb_bank_dual.sv
 dual_cover: read -formal -sv formal_cmd_arb_bank_dual.sv
+zq: read -formal -sv formal_cmd_arb_bank_dual.sv
+zq_cover: read -formal -sv formal_cmd_arb_bank_dual.sv
+zq: chparam -set HAS_ZQ 1 formal_cmd_arb_bank_dual
+zq_cover: chparam -set HAS_ZQ 1 formal_cmd_arb_bank_dual
 rdprio: read -formal -sv formal_cmd_arb_bank_rdprio.sv
 rdprio_cover: read -formal -sv formal_cmd_arb_bank_rdprio.sv
 equiv_n4: chparam -set NUM_BANKS 4 -set NUM_ENTRIES 4 -set DIR_OWNS_ROWS 0 -set DIR_HOLD_IDLE 0 formal_cmd_arb_bank_equiv
@@ -71,6 +84,8 @@ dual_mc034: chparam -set AP_DRAIN_ARMED 1 -set AP_SIBLING_HOLD 1 -set ROW_FIRE_S
 dual: prep -top formal_cmd_arb_bank_dual
 dual_mc034: prep -top formal_cmd_arb_bank_dual
 dual_cover: prep -top formal_cmd_arb_bank_dual
+zq: prep -top formal_cmd_arb_bank_dual
+zq_cover: prep -top formal_cmd_arb_bank_dual
 rdprio: prep -top formal_cmd_arb_bank_rdprio
 rdprio_cover: prep -top formal_cmd_arb_bank_rdprio
 

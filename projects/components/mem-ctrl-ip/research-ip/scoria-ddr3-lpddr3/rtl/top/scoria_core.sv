@@ -963,6 +963,8 @@ module scoria_core
         .rd_data_o          ({w_ret_last, w_ret_resp, w_ret_data}),
         .init_start_i       (w_init_start),
         .init_complete_o    (w_init_complete),
+        .rd_ret_busy_o      (),   // scoria builds no FAST_RD_RELEASE
+        .rd_beat_lost_o     (),
         .dfi_clk            (dfi_clk),
         .dfi_rstn           (w_aresetn_dfi),
         .memtype_i          (memtype_i),

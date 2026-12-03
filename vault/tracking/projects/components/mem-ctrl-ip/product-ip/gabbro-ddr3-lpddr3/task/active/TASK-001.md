@@ -66,3 +66,37 @@ Phase 4 -- Genesys2: LiteDRAM PHY re-proof, a gabbro char target (CKE wired,
 read alignment), A/B against LiteDRAM.
 
 Later, not in this task: the DDR3 row lane, read leveling, dynamic ODT.
+
+## Progress
+
+- 2026-12-03 phase 1a (8aaf54ac1): scoria's DDR3 blocks promoted to
+  common-ip as `mc_xddr3_*` (dfi_cmd_formatter, init_sequencer,
+  mode_register, zq_ctrl, wrlvl_ifc, refresh_ctrl, training_plane);
+  `scoria_cmd_history_checker` was a duplicate of `mc_cmd_history_checker`
+  and is gone. scoria fub / macro fail the same 10 / 7 tests as HEAD before
+  the move (pre-existing: bank_timer x9, cmd_arbiter column_pick_smoke,
+  scheduler_plane x7).
+- 2026-12-03 phase 2 (gabbro_core): `gabbro_pkg`, `gabbro_core`, filelists,
+  `bin/filelists.toml` area. `mc_xddr3_init_sequencer` gains `cke_o` (CKE low
+  for the reset wait after RESET# rises, high tXPR before MR2; scoria's init
+  is ~500 us longer on the board, its sims unchanged); `mc_dfi_3p1_plane`
+  gains `rd_ret_busy_o` / `rd_beat_lost_o` (as 2p1) and `CMD_FALLTHRU`.
+  Review fixes: the BANK_PICK core (`mc_cmd_arb_bank`) never blocked
+  commands inside tZQCS -- the FRFCFS core's scoria BUG-002 fix was never
+  carried over, and gabbro is the first BANK_PICK build with `HAS_ZQ`; now
+  every demand ACT, refresh and the row lane wait it out (`w_rank_busy`),
+  proven by the new `zq` task in `formal/mc_common/mc_cmd_arb_bank`
+  (mutation-checked). The read-enable window is one read's DQ occupancy in
+  DFI cycles, ceil(BL_PUMICE / DFI_RATE) = 1 at the Genesys2 geometry (64 b
+  per phase on 32-bit DQ); scoria's ceil(DRAM_BL / DFI_RATE) = 2 there would
+  capture the empty second cycle as the next read's data.
+
+Open, found by the review, not yet fixed:
+- `init_restart_i` re-runs RESET#, which closes every bank, but DDR3 init
+  sends no PREA, so the bank timers keep their open-row image and the first
+  demand after re-init can be a column to a closed bank; demand is also not
+  held off while `!init_done` outside an init command's cycle (shared with
+  granite at power-up). Needed before any runtime re-init (e.g. the write-
+  leveling MR1 flow) is used.
+- scoria's own Genesys2 build (`scoria_char_harness`, 64 b per phase) has the
+  2-cycle read window; not touched here (scoria).

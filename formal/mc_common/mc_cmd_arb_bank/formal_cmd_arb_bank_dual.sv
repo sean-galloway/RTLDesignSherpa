@@ -27,7 +27,10 @@ module formal_cmd_arb_bank_dual #(
     // memory-controllers MC-034 knobs, passed through (the dual_mc034 task sets them)
     parameter bit AP_DRAIN_ARMED  = 1'b0,
     parameter bit AP_SIBLING_HOLD = 1'b0,
-    parameter bit ROW_FIRE_STALE  = 1'b0
+    parameter bit ROW_FIRE_STALE  = 1'b0,
+    // gabbro TASK-001: the ZQ branch built (the zq task): no command, either
+    // lane, inside tZQCS after a ZQCS (JESD79-3F 5.5)
+    parameter bit HAS_ZQ          = 1'b0
 ) (
     input logic clk,
     input logic rst_n
@@ -70,6 +73,7 @@ module formal_cmd_arb_bank_dual #(
     wire [COL_WIDTH-1:0] cmd_col;
     wire [MEW-1:0]       cmd_extra;
     wire                 row2_act, row2_pre;
+    wire                 zq_grant;
     wire                 evt_act, evt_rd, evt_wr, evt_pre, evt_ap;
     wire [RKW-1:0]       evt_rank;
     wire [BKW-1:0]       evt_bank;
@@ -78,7 +82,7 @@ module formal_cmd_arb_bank_dual #(
     mc_cmd_arb_bank #(.NUM_RANKS(1), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
                    .NUM_ENTRIES(NUM_ENTRIES), .LA(LA), .DUAL_ISSUE(1'b1),
                    .AP_DRAIN_ARMED(AP_DRAIN_ARMED), .AP_SIBLING_HOLD(AP_SIBLING_HOLD),
-                   .ROW_FIRE_STALE(ROW_FIRE_STALE)) dut (
+                   .ROW_FIRE_STALE(ROW_FIRE_STALE), .HAS_ZQ(HAS_ZQ)) dut (
         .aclk(clk), .aresetn(rst_n), .page_policy_i(page_policy), .dual_issue_en_i(dual_issue_en),
         .ap_mode_en_i(ap_mode_en), .ap_close_i(ap_close), .ap_conflict_only_i(ap_conflict_only),
         .drain_close_ok_i(drain_close_ok), .timeout_pre_req_i(timeout_pre_req), .timeout_pre_bank_i(timeout_pre_bank),
@@ -91,7 +95,7 @@ module formal_cmd_arb_bank_dual #(
         .init_cmd_bank_i(init_cmd_bank), .init_cmd_row_i(init_cmd_row),
         .refresh_req_i(refresh_req), .refresh_drain_i(refresh_drain), .refresh_kind_i(refresh_kind), .refresh_bank_i(refresh_bank),
         .refresh_grant_o(), .t_rfc_i(t_rfc), .t_rfc_pb_i(t_rfc_pb), .rd_ret_busy_i(rd_ret_busy),
-        .zq_req_i(zq_req), .zq_grant_o(), .t_zqcs_i(t_zqcs),
+        .zq_req_i(zq_req), .zq_grant_o(zq_grant), .t_zqcs_i(t_zqcs),
         .maint_req_i(maint_req), .maint_grant_o(), .maint_op_i(maint_op), .maint_bank_i(maint_bank), .maint_row_i(maint_row),
         .maint_col_i(maint_col), .maint_extra_i(maint_extra), .maint_busy_i(maint_busy),
         .bank_act_ready_i(act_rdy), .bank_rdwr_ready_i(rdwr_rdy), .bank_pre_ready_i(pre_rdy),
@@ -135,6 +139,38 @@ module formal_cmd_arb_bank_dual #(
         // the main lane's own column / row rules are untouched by the lane
         a_main_act_gate: assert (!evt_act || (act_rdy[evt_bank] && tfaw_ok && trrd_ok));
     end
+
+    // ---- tZQCS (HAS_ZQ): a reference window kept from the ports ----------
+    // runtime ZQCS only: init done from reset (the init sequencer owns its
+    // own ZQCL spacing, tZQinit), t_zqcs constant and small
+    generate if (HAS_ZQ) begin : g_zq_prop
+        reg [3:0] f_zq_left;   // cycles of the window still to run
+        always @(*) if (rst_n) assume (init_done);
+        always @(posedge clk) if (f_past_valid >= 1) assume (t_zqcs == $past(t_zqcs));
+        always @(*) assume (t_zqcs >= 16'd2 && t_zqcs <= 16'd6);
+        // the bank timer's image is consistent: an ACT-ready bank is closed
+        // (mc_bank_timer safe_act needs !r_row_valid)
+        always @(*) assume ((act_rdy & row_active) == '0);
+        // ... and a bank opens only the cycle after an ACT to it (either lane)
+        reg [NUM_BANKS-1:0] f_act_last, f_row_q;
+        always @(posedge clk) begin
+            f_row_q    <= row_active;
+            f_act_last <= (evt_act  ? (NUM_BANKS'(1) << evt_bank)  : '0)
+                        | (row2_act ? (NUM_BANKS'(1) << row2_bank) : '0);
+        end
+        always @(posedge clk) if (f_past_valid >= 1)
+            assume ((row_active & ~f_row_q & ~f_act_last) == '0);
+        always @(posedge clk) begin
+            if (!rst_n)        f_zq_left <= 4'd0;
+            else if (zq_grant) f_zq_left <= 4'(t_zqcs) - 4'd1;
+            else if (f_zq_left != 4'd0) f_zq_left <= f_zq_left - 4'd1;
+        end
+        always @(posedge clk) if (rst_n && f_past_valid >= 3) begin
+            a_zq_quiet: assert (f_zq_left == 4'd0 || !((cmd_valid && cmd_ready) || lane_fire));
+            c_zq:       cover (zq_grant);
+            c_zq_then_cmd: cover ($past(zq_grant, 7) && cmd_valid && cmd_ready);
+        end
+    end endgenerate
 
     // the lane does fire, both classes, beside a read and beside a write
     always @(posedge clk) if (rst_n) begin

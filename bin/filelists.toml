@@ -333,6 +333,22 @@ filelist_dirs = [
 ]
 
 [[area]]
+name = "gabbro"
+kind = "component"
+# DDR3 PRODUCT (v3): granite's composition on the DDR3 stack (common-ip
+# mc_xddr3_* + mc_dfi_3p1_plane). Same shape as granite: rtl/ holds the SKU
+# package (includes/gabbro_pkg.sv), the plane-selection filelist
+# (top/gabbro.f - common-ip filelists only, no research-ip dependency) and
+# gabbro_core. Registered 2026-12-03 (gabbro TASK-001); the CSR block, the
+# geared top and the Genesys2 board target are the next steps.
+rtl_roots = ["projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl"]
+filelist_dirs = [
+    "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl/filelists",
+    # DV wrapper list (gabbro_core_tb), registered as scoria's is.
+    "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/dv/filelists",
+]
+
+[[area]]
 name = "riscv-ip/common-rv32i"
 kind = "component"
 # The RV32I blocks kestrel and gatling share: rv32i_pkg (ISA vocabulary) and

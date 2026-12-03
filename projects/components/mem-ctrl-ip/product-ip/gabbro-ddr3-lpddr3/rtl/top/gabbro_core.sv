@@ -1,0 +1,1467 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 sean galloway
+//
+// RTL Design Sherpa - Industry-Standard RTL Design and Verification
+// https://github.com/sean-galloway/RTLDesignSherpa
+//
+// Module: gabbro_core
+// Purpose: gabbro (DDR3 v3 product) controller core. granite_core's
+//          composition moved onto the DDR3 stack (the reference wiring for
+//          every DDR3 piece is scoria_scheduler_plane / scoria_core):
+//            1. mc_axi4_plane            (host AXI; intakes + return ring)   = granite
+//            2. mc_bank_fifo_store       (per-bank FIFO store; STORE_BACKEND = 1)
+//               or mc_xddr2_entry_store + mc_bank_head_records (0)        = granite
+//            3. mc_xddr3_init_sequencer (JESD79-3 power-up: RESET#, CKE,
+//               + mc_xddr3_mode_register  tXPR, MR2/3/1/0, ZQCL, tDLLK/tZQinit;
+//                                         MR shadow)
+//            4. mc_xddr3_refresh_ctrl    (elastic DDR3 refresh, outside the
+//                                         scheduler plane, as scoria wires it)
+//            5. mc_scheduler_plane       (BANK_PICK core, external init and
+//                                         refresh, HAS_ZQ = 1)                = granite knobs
+//            6. mc_xddr3_training_plane  (ZQCS scheduling + write leveling)
+//            7. mc_dfi_3p1_plane         (DFI 3.1 datapath + write-leveling CDC)
+//            8. mc_ocelus_plane          (Ocelus port monitors + events)     = granite
+//          No mc_storage_plane, no mc_ras_plane. DDR3 only (no memtype port),
+//          single issue (no DUAL_ISSUE row lane: 3p1 has no second command
+//          path). CSR/timer ports are simple inputs; the product CSR block and
+//          the geared top are the next step.
+//
+// Parameters (defaults = the Genesys2 board, gabbro_pkg):
+//   - AXI_ID_WIDTH / AXI_ADDR_WIDTH: host AXI id / address widths (8 / 32)
+//   - NUM_RANKS 1, NUM_CS = NUM_RANKS, NUM_BANKS 8, ROW_WIDTH 15, COL_WIDTH 10
+//   - DFI_RATE 4 (must equal the PHY's nphases), DRAM_BEAT_WIDTH 64 (DFI data
+//     per phase), DRAM_DEVICE_WIDTH 32 (the DQ bus), DRAM_BL 8
+//   - SCHED_CORE / STORE_BACKEND / store, scheduler, DFI and Ocelus knobs: as
+//     granite_core, values in gabbro_pkg
+//   - FIXED_TIMINGS + T_*: compile-time JEDEC timings in mc_clk cycles
+// Notes:
+//   - dfi_reset_n_o and dfi_cke_o are aclk-domain levels (the init
+//     sequencer's latches), presented on the DFI command interface like
+//     scoria_core's dfi_reset_n_o. They move only during init. On the board
+//     aclk and dfi_clk are one net; a split-clock integration must treat them
+//     as quasi-static levels.
+//   - aresetn / dfi_rstn are used as given (granite_core's convention); the
+//     top synchronizes them.
+//
+// Documentation: product-ip/gabbro-ddr3-lpddr3/config/product_config.md
+`timescale 1ns / 1ps
+
+`include "reset_defs.svh"
+
+module gabbro_core
+    import mc_common_pkg::*;
+    import gabbro_pkg::*;
+#(
+    parameter int AXI_ID_WIDTH   = 8,
+    parameter int AXI_ADDR_WIDTH = 32,
+    parameter int NUM_RANKS      = GABBRO_NUM_RANKS,
+    // One CS_n per rank; its own parameter because the DFI v3.1 leveling
+    // handshake is per CS (scoria_core).
+    parameter int NUM_CS         = NUM_RANKS,
+    parameter int NUM_BANKS      = GABBRO_NUM_BANKS,
+    parameter int ROW_WIDTH      = GABBRO_ROW_WIDTH,
+    parameter int COL_WIDTH      = GABBRO_COL_WIDTH,
+    parameter int DFI_RATE       = GABBRO_DFI_RATE,
+    parameter int DRAM_BEAT_WIDTH   = GABBRO_DRAM_BEAT_WIDTH,
+    parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH,
+    parameter int DRAM_BL           = GABBRO_DRAM_BL,
+    parameter int NUM_ENTRIES    = GABBRO_SEAM_N,
+    parameter int RD_RET_DEPTH   = 32,
+    parameter int CMD_DELAY      = 0,
+    parameter int AGE_WIDTH      = 16,
+    // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK, as granite.
+    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
+    // Storage backend, as granite: 1 = mc_bank_fifo_store (BANK_PICK only),
+    // 0 = mc_xddr2_entry_store + mc_bank_head_records. (The entry store's
+    // "xddr2" name is historical; nothing in it is DDR2-specific.)
+    parameter int STORE_BACKEND  = 1,
+    // FIFO store queue depth per (direction, bank); 0 = NUM_ENTRIES
+    parameter int BANK_FIFO_DEPTH = 0,
+    parameter bit HEAD2_EN        = 1'b1,// FIFO store: 0 = one head record per bank
+    // 0 = aclk and dfi_clk are one clock (the Genesys2 board): no DFI crossing, synchronous FIFOs
+    parameter bit DFI_CDC_EN     = 1'b1,
+    // AXI-plane lean knobs, granite defaults:
+    parameter bit HAS_SNARF        = 1'b0,
+    parameter int INTAKE_FIFO_DEPTH = 0,
+    parameter int AXI_SKID_DEPTH   = 2,
+    parameter bit SHARED_ADDR_MAP  = 1'b0,
+    // Scheduler / DFI knobs, granite defaults:
+    parameter bit HAS_PAGE_POLICY   = 1'b1,
+    parameter int BANK_CAP_MIXED    = 6,
+    parameter bit HAS_AGE           = 1'b0,
+    parameter bit PP_TIMEOUT_CLOSE  = 1'b1,
+    // pick core tRFC / tZQCS recovery counter width (DDR3 4 Gb tRFC 260 ns = 22 cycles at 80 MHz;
+    // tZQCS 64 CK = 16)
+    parameter int RFC_W             = 8,
+    // per-bank timer width: 5 covers the DDR3 T_* below (tRC 5, tWR 5 at 80 MHz)
+    parameter int BANK_TW           = 5,
+    parameter bit BANK_EVT_REG      = 1'b1,
+    parameter bit STORE_MERGE_EN    = 1'b0, // the FPGA SKU value (granite)
+    parameter bit NARROW_EN         = 1'b0, // the FPGA SKU value (granite)
+    // Ocelus observability (mc_ocelus_plane)
+    parameter bit HAS_MON           = 1'b0,
+    parameter int MON_ACLK_MHZ      = GABBRO_ACLK_MHZ,
+    parameter logic [7:0]  MON_UNIT_ID   = 8'h20,
+    parameter logic [15:0] MON_AGENT_RD  = 16'h0010,
+    parameter logic [15:0] MON_AGENT_WR  = 16'h0011,
+    parameter logic [15:0] MON_AGENT_CORE = 16'h0012,
+    parameter int DFI_CMD_FIFO_DEPTH = 4,   // as granite (crossing builds raise it to 32 below)
+    // as granite (crossing builds raise it to the lead + a burst below)
+    parameter int DFI_WD_FIFO_DEPTH  = 16,
+    // same-clock builds only; with the crossing on it is RD_RET_DEPTH x BURST_WORDS
+    parameter int DFI_RD_FIFO_DEPTH  = 4,
+    // Compile-time JEDEC timings (granite's FIXED_TIMINGS mux). 1 = the
+    // scheduler compares against the T_* constants and the TIMINGS CSRs are
+    // ignored; 0 = the CSR inputs (default). The T_* defaults are the
+    // Genesys2 part (MT41J256M16, DDR3-1600 bin run at DDR3-640) at the
+    // 80 MHz board clock, 4 CK per mc cycle, every ns minimum rounded up with
+    // the (1 - 1/4) mc-cycle phase margin pumice_device.ddr2_timings_mc_cycles
+    // uses; command-to-command for tWR / tWTR (WL 5 + BL/2 4 + the JEDEC term).
+    // T_RTW is the PHY read window floor (t_rddata_en 6 + RD_EN_CYC 1, +1
+    // margin, on the scoria board point's t_rddata_en). T_FAW: 50 ns (2 KB
+    // page, DDR3-800 bin, which applies at DDR3-640) -> 5. NOT board-validated: FIXED_TIMINGS stays 0 until
+    // the gabbro board point derives and measures them.
+    parameter bit FIXED_TIMINGS  = 1'b0,
+    parameter int T_RCD  = 2,   parameter int T_RP  = 2,  parameter int T_RAS = 4,
+    parameter int T_RC   = 5,   parameter int T_WR  = 5,  parameter int T_RTP = 2,
+    parameter int T_FAW  = 5,   parameter int T_RRD = 2,  parameter int T_WTR = 4,
+    parameter int T_RTW  = 8,   parameter int T_CCD = 1,
+    parameter int T_REFI = 624, parameter int T_RFC = 22,
+
+    parameter int BYTE_OFFSET_WIDTH = $clog2(DRAM_DEVICE_WIDTH / 8),
+    parameter int BL_SHIFT   = (DRAM_BEAT_WIDTH > DRAM_DEVICE_WIDTH)
+                             ? $clog2(DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH) : 0,
+    parameter int BL_PUMICE  = DRAM_BL >> BL_SHIFT,
+
+    parameter int BURST_WORDS = (BL_PUMICE >= DFI_RATE) ? (BL_PUMICE / DFI_RATE) : 1,
+    parameter int N_SUBCMD    = (DFI_RATE > BL_PUMICE) ? (DFI_RATE / BL_PUMICE) : 1,
+    parameter int SUB_COL_STRIDE = DRAM_BL,
+    parameter int SUB_PHASE_STRIDE = (N_SUBCMD > 1) ? (DFI_RATE / N_SUBCMD) : 1,
+    // Read-enable window in DFI cycles = one read's DQ occupancy: the burst
+    // in DFI-phase beats (BL_PUMICE: a phase carries DRAM_BEAT_WIDTH, i.e.
+    // DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH device beats) over the phases per
+    // cycle. On the Genesys2 k7ddrphy (64 b per phase on a 32-bit DQ, 1:4) a
+    // BL8 is 4 phases, ONE cycle. scoria_core's ceil(DRAM_BL / DFI_RATE)
+    // equals this only when a phase carries one device beat (scoria's sim
+    // geometry); here it gives 2, and the second, empty, cycle's rddata_valid
+    // would be captured as the next read's data (mc_dfi_rd_aligner mints a
+    // capture credit per enabled cycle). Set explicitly, as scoria TASK-004.
+    parameter int RD_EN_CYC_CORE = (BL_PUMICE + DFI_RATE - 1) / DFI_RATE,
+
+    parameter int DFI_DATA_WIDTH = DRAM_BEAT_WIDTH * DFI_RATE,
+    parameter int DW  = DFI_DATA_WIDTH,
+    parameter int SW  = DW / 8,
+    parameter int IW  = AXI_ID_WIDTH,
+    parameter int AW  = AXI_ADDR_WIDTH,
+    parameter int UW  = 1,
+    parameter int RKW = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
+    parameter int BKW = $clog2(NUM_BANKS),
+    parameter int PHW = (DFI_RATE > 1) ? $clog2(DFI_RATE) : 1,
+    parameter int N_LU = NUM_BANKS,
+    parameter int DFI_STRB_WIDTH = DW / 8,
+    parameter int DFI_EN_WIDTH   = DFI_RATE,
+    parameter int DFI_VALID_WIDTH = DFI_RATE,
+    parameter int DFI_ADDR_BUS_W = ROW_WIDTH * DFI_RATE,
+    parameter int DFI_BANK_BUS_W = BKW * DFI_RATE,
+    parameter int DFI_CTRL_BUS_W = 1 * DFI_RATE,
+    parameter int DFI_CS_BUS_W   = NUM_RANKS * DFI_RATE
+) (
+    input  logic                       aclk,
+    input  logic                       aresetn,
+    input  logic                       dfi_clk,
+    input  logic                       dfi_rstn,
+
+    // ---- scheduler / page policy config (ports; CSR block is the next step) ----
+    input  page_policy_e               page_policy_i,
+    input  logic [2:0]                 page_mode_i,
+    input  logic [7:0]                 page_tr_init_i,
+    input  logic [1:0]                 sched_order_mode_i,
+    input  logic [1:0]                 sched_row_sel_i,
+    input  logic [1:0]                 sched_col_sel_i,
+    input  logic [1:0]                 sched_access_pref_i,
+    input  logic [7:0]                 sched_wr_high_wm_i,
+    input  logic [7:0]                 sched_wr_batch_max_i,
+    input  logic [7:0]                 sched_wr_low_wm_i,
+    input  logic                       sched_rd_prio_en_i,  // SCHED_POLICY.dir_mode (MC-024)
+    input  logic [11:0]                sched_wr_starve_i,   // SCHED_DIR_RP.wr_starve
+    input  logic [7:0]                 sched_wr_burst_i,    // SCHED_DIR_RP.wr_burst
+    input  logic [1:0]                 sched_prio_sub_i,
+    input  logic                       sched_qos_en_i,
+    input  logic [7:0]                 sched_age_thresh_i,
+
+    // ---- address map ----
+    input  logic [4:0]                 bank_lsb_i,
+    input  logic                       hash_en_i,
+    input  logic [7:0]                 hash_seed_i,
+
+    // ---- JEDEC timings (mc_clk cycles; FIXED_TIMINGS overrides) ----
+    input  logic [7:0]                 t_rcd_i, t_rp_i, t_ras_i, t_rc_i, t_wr_i, t_rtp_i,
+    // the self-close's tRP per path (TIMINGS_RP_AP, MC-020)
+    input  logic [7:0]                 t_rp_ap_rd_i, t_rp_ap_wr_i,
+    input  logic [7:0]                 t_faw_i, t_rrd_i, t_wtr_i, t_rtw_i, t_ccd_i,
+
+    // ---- refresh: mc_xddr3_refresh_ctrl (elastic, outside the scheduler) ----
+    input  logic [15:0]                t_refi_i,
+    input  logic                       refi_reload_i,
+    input  logic [15:0]                t_rfc_i,
+    input  logic [3:0]                 refresh_burst_i,
+    input  logic [3:0]                 ref_postpone_i,      // postpone credit limit (0 = strict)
+    input  logic [3:0]                 ref_pullin_i,        // pull-in credit limit (0 = off)
+    input  logic                       ref_elastic_en_i,    // Mode A: demand-aware elastic refresh
+    input  logic [7:0]                 ref_pullin_idle_streak_i,
+    input  logic [6:0]                 ref_postpone_demand_streak_i,
+    input  logic                       ref_tcr_en_i,        // Mode B: tREFI derate
+    input  logic [1:0]                 ref_trefi_derate_i,
+    output logic [3:0]                 ref_pending_o,
+    output logic [15:0]                obs_ref_refi_cnt_o,
+    output logic [3:0]                 obs_ref_drain_remaining_o,
+    output logic [15:0]                obs_ref_grants_total_o,
+    output logic [3:0]                 obs_ref_pullin_credit_o,
+    output logic [15:0]                obs_ref_postpone_events_o,
+    output logic [15:0]                obs_ref_pullin_events_o,
+
+    // ---- init: mc_xddr3_init_sequencer + mc_xddr3_mode_register ----
+    // RESET#-low and post-RESET# (CKE-low) windows, 500 us
+    input  logic [15:0]                t_init_wait_i,
+    input  logic [15:0]                t_dll_wait_i,        // tDLLK
+    input  logic [7:0]                 t_mrd_wait_i,        // MRS spacing: max(tMRD, tMOD) -- MR0 to ZQCL is tMOD (12 nCK / 15 ns)
+    input  logic [15:0]                t_xpr_wait_i,        // tXPR, CKE high -> first MRS
+    input  logic [15:0]                t_zqinit_wait_i,     // tZQinit
+    input  logic [15:0]                mr0_i, mr1_i, mr2_i, mr3_i,
+    input  logic                       init_restart_i,
+    output logic [3:0]                 cl_o, cwl_o, bl_o,
+    output logic [4:0]                 mr_wr_o,             // write recovery, MR0[11:9]
+    output logic                       wrlvl_en_o,          // MR1[7]
+    output logic                       init_done_o,
+
+    // ---- DFI framing / PHY alignment ----
+    input  logic [PHW-1:0]             rd_phase_i, wr_phase_i,
+    input  logic [7:0]                 t_phy_wrlat_i, t_rddata_en_i,
+    input  logic [1:0]                 gear_i,
+    input  logic [3:0]                 bl_i,
+
+    // ---- ZQ calibration: mc_xddr3_training_plane -> scheduler ZQ port ----
+    input  logic                       zq_en_i,
+    input  logic [31:0]                zq_interval_i,
+    input  logic [15:0]                t_zqcs_i,
+    input  logic [1:0]                 zq_placement_i,
+    input  logic [12:0]                zq_overdue_max_i,
+    output logic                       zq_busy_o,
+    output logic [15:0]                zq_total_o,
+    output logic [31:0]                zq_interval_cnt_o,
+    output logic                       zq_overdue_o,
+
+    // ---- write leveling: mc_xddr3_training_plane ----
+    input  logic                       wrlvl_strobe_i,
+    input  logic [3:0]                 wrlvl_cs_sel_i,
+    input  logic [15:0]                t_wldqsen_i,
+    input  logic [15:0]                t_wlmrd_i,
+    input  logic [15:0]                t_wlmrd_max_i,
+    input  logic [15:0]                t_wlo_i,
+    input  logic [15:0]                t_wloe_i,
+    output logic                       wrlvl_result_valid_o,
+    output logic                       wrlvl_result_o,
+    output logic [15:0]                wrlvl_attempts_o,
+    output logic [15:0]                wrlvl_flips_o,
+    output logic                       wrlvl_timeout_o,
+    output logic                       wrlvl_ever_done_o,
+    output logic [2:0]                 wrlvl_state_o,
+
+    // ---- store combining telemetry (STORE_MERGE_EN; constant 0 otherwise) ----
+    output logic [31:0]                stat_wr_merge_o,
+    output logic [31:0]                stat_rd_merge_o,
+
+    // ---- Ocelus observability (HAS_MON) ----
+    input  mc_mon_cfg_t    mon_cfg_i,
+    output mc_mon_stat_t   mon_stat_o,
+    output logic           mon_irq_o,          // one pulse per error record landed
+    output logic           m_axil_mon_awvalid,
+    input  logic           m_axil_mon_awready,
+    output logic [31:0]    m_axil_mon_awaddr,
+    output logic [2:0]     m_axil_mon_awprot,
+    output logic           m_axil_mon_wvalid,
+    input  logic           m_axil_mon_wready,
+    output logic [63:0]    m_axil_mon_wdata,
+    output logic [7:0]     m_axil_mon_wstrb,
+    input  logic           m_axil_mon_bvalid,
+    output logic           m_axil_mon_bready,
+    input  logic [1:0]     m_axil_mon_bresp,
+
+    // ---- host AXI4 (data width = the DFI word) ----
+    input  logic [IW-1:0]  s_axi_awid,   input logic [AW-1:0] s_axi_awaddr,
+    input  logic [7:0]     s_axi_awlen,  input logic [2:0]    s_axi_awsize,
+    input  logic [1:0]     s_axi_awburst,input logic          s_axi_awlock,
+    input  logic [3:0]     s_axi_awcache,input logic [2:0]    s_axi_awprot,
+    input  logic [3:0]     s_axi_awqos,  input logic [3:0]    s_axi_awregion,
+    input  logic [UW-1:0]  s_axi_awuser, input logic          s_axi_awvalid,
+    output logic           s_axi_awready,
+    input  logic [DW-1:0]  s_axi_wdata,  input logic [SW-1:0] s_axi_wstrb,
+    input  logic           s_axi_wlast,  input logic [UW-1:0] s_axi_wuser,
+    input  logic           s_axi_wvalid, output logic         s_axi_wready,
+    output logic [IW-1:0]  s_axi_bid,    output logic [1:0]   s_axi_bresp,
+    output logic [UW-1:0]  s_axi_buser,  output logic         s_axi_bvalid,
+    input  logic           s_axi_bready,
+    input  logic [IW-1:0]  s_axi_arid,   input logic [AW-1:0] s_axi_araddr,
+    input  logic [7:0]     s_axi_arlen,  input logic [2:0]    s_axi_arsize,
+    input  logic [1:0]     s_axi_arburst,input logic          s_axi_arlock,
+    input  logic [3:0]     s_axi_arcache,input logic [2:0]    s_axi_arprot,
+    input  logic [3:0]     s_axi_arqos,  input logic [3:0]    s_axi_arregion,
+    input  logic [UW-1:0]  s_axi_aruser, input logic          s_axi_arvalid,
+    output logic           s_axi_arready,
+    output logic [IW-1:0]  s_axi_rid,    output logic [DW-1:0] s_axi_rdata,
+    output logic [1:0]     s_axi_rresp,  output logic          s_axi_rlast,
+    output logic [UW-1:0]  s_axi_ruser,  output logic          s_axi_rvalid,
+    input  logic           s_axi_rready,
+
+    // ---- DFI 3.1 pin bus ----
+    output logic [DFI_ADDR_BUS_W-1:0]  dfi_address_o,
+    output logic [DFI_BANK_BUS_W-1:0]  dfi_bank_o,
+    output logic [DFI_CTRL_BUS_W-1:0]  dfi_cas_n_o,
+    output logic [DFI_CTRL_BUS_W-1:0]  dfi_ras_n_o,
+    output logic [DFI_CTRL_BUS_W-1:0]  dfi_we_n_o,
+    output logic [DFI_CS_BUS_W-1:0]    dfi_cs_n_o,
+    output logic [DFI_CS_BUS_W-1:0]    dfi_odt_o,
+    // per rank per phase; the init sequencer's CKE
+    output logic [DFI_CS_BUS_W-1:0]    dfi_cke_o,
+    output logic                       dfi_reset_n_o,   // DDR3 RESET#, on the DFI command interface
+    output logic [DFI_DATA_WIDTH-1:0]  dfi_wrdata_o,
+    output logic [DFI_EN_WIDTH-1:0]    dfi_wrdata_en_o,
+    output logic [DFI_STRB_WIDTH-1:0]  dfi_wrdata_mask_o,
+    output logic [DFI_EN_WIDTH-1:0]    dfi_rddata_en_o,
+    // DFI v3.1 data-phase chip selects (one rank: rank 0, constant; see scoria_core)
+    output logic [DFI_CS_BUS_W-1:0]    dfi_wrdata_cs_n_o,
+    output logic [DFI_CS_BUS_W-1:0]    dfi_rddata_cs_n_o,
+    input  logic [DFI_DATA_WIDTH-1:0]  dfi_rddata_i,
+    input  logic [DFI_VALID_WIDTH-1:0] dfi_rddata_valid_i,
+    output logic                       dfi_init_start_o,
+    input  logic                       dfi_init_complete_i,
+    // DFI v3.1 write-leveling handshake (per CS; crosses inside mc_dfi_3p1_plane)
+    output logic [NUM_CS-1:0]          dfi_phylvl_req_cs_n_o,
+    input  logic [NUM_CS-1:0]          dfi_phylvl_ack_cs_n_i,
+    output logic [NUM_CS-1:0]          dfi_phy_wrlvl_cs_n_o,
+    output logic                       dfi_wrlvl_strobe_o,
+    input  logic                       dfi_prime_dq_i      // dfi_clk domain
+);
+
+    // DDR3 only: the memtype every block below sees (no LPDDR3 on gabbro).
+    localparam memtype_e MEMTYPE = MEMTYPE_DDR3;
+
+    localparam int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1;
+    // mc_dfi_3p1_plane command word: no MRR bit, no row lane
+    localparam int CMD_DW = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1;
+
+    localparam int SUBW_MAX = $clog2(N_SUBCMD + 1);
+    localparam int CMD_DELAY_EFF = (CMD_DELAY == 0) ? (5 + 2 * BURST_WORDS) : CMD_DELAY;
+
+    // JEDEC timings as the scheduler plane sees them: the CSR inputs, or the
+    // T_* constants under FIXED_TIMINGS (granite_core's mux).
+    logic [7:0]  w_t_rcd, w_t_rp, w_t_ras, w_t_rc, w_t_wr, w_t_rtp, w_t_faw;
+    logic [7:0]  w_t_rp_ap_rd, w_t_rp_ap_wr;
+    logic [7:0]  w_t_rrd, w_t_wtr, w_t_rtw, w_t_ccd_raw;
+    logic [15:0] w_t_refi, w_t_rfc;
+    assign w_t_rcd     = FIXED_TIMINGS ? 8'(T_RCD)   : t_rcd_i;
+    assign w_t_rp      = FIXED_TIMINGS ? 8'(T_RP)    : t_rp_i;
+    assign w_t_rp_ap_rd = FIXED_TIMINGS ? 8'(T_RP)   : t_rp_ap_rd_i;   // fixed: the shared tRP
+    assign w_t_rp_ap_wr = FIXED_TIMINGS ? 8'(T_RP)   : t_rp_ap_wr_i;
+    assign w_t_ras     = FIXED_TIMINGS ? 8'(T_RAS)   : t_ras_i;
+    assign w_t_rc      = FIXED_TIMINGS ? 8'(T_RC)    : t_rc_i;
+    assign w_t_wr      = FIXED_TIMINGS ? 8'(T_WR)    : t_wr_i;
+    assign w_t_rtp     = FIXED_TIMINGS ? 8'(T_RTP)   : t_rtp_i;
+    assign w_t_faw     = FIXED_TIMINGS ? 8'(T_FAW)   : t_faw_i;
+    assign w_t_rrd     = FIXED_TIMINGS ? 8'(T_RRD)   : t_rrd_i;
+    assign w_t_wtr     = FIXED_TIMINGS ? 8'(T_WTR)   : t_wtr_i;
+    assign w_t_rtw     = FIXED_TIMINGS ? 8'(T_RTW)   : t_rtw_i;
+    assign w_t_ccd_raw = FIXED_TIMINGS ? 8'(T_CCD)   : t_ccd_i;
+    assign w_t_refi    = FIXED_TIMINGS ? 16'(T_REFI) : t_refi_i;
+    assign w_t_rfc     = FIXED_TIMINGS ? 16'(T_RFC)  : t_rfc_i;
+
+    // tCCD never below a column's DQ occupancy (load-bearing: mc_dfi_3p1_cmd_path
+    // does not pace columns; see scoria_core)
+    logic [7:0] w_t_ccd_eff;
+    assign w_t_ccd_eff = (w_t_ccd_raw < 8'(BURST_WORDS)) ? 8'(BURST_WORDS) : w_t_ccd_raw;
+
+    logic [3:0]          w_bl_pumice;
+    logic [4:0]          w_active_rate;
+    logic [SUBW_MAX-1:0] w_n_subcmd;
+    logic [COL_WIDTH-1:0] w_sub_col_stride;
+    logic [PHW-1:0]      w_sub_phase_stride;
+    always_comb begin
+        w_bl_pumice   = bl_i >> BL_SHIFT;
+        w_active_rate = 5'(1) << gear_i;
+        if ((w_bl_pumice != '0) && (w_active_rate > 5'(w_bl_pumice)))
+            w_n_subcmd = SUBW_MAX'(w_active_rate / 5'(w_bl_pumice));
+        else
+            w_n_subcmd = SUBW_MAX'(1);
+        w_sub_col_stride = COL_WIDTH'(bl_i);
+        w_sub_phase_stride = PHW'(w_bl_pumice);
+    end
+
+    // ---- scheduler <-> entry store per-entry vectors ----
+    logic [NUM_ENTRIES-1:0]             w_wr_sch_v,     w_rd_sch_v;
+    logic [NUM_ENTRIES*BKW-1:0]         w_wr_sch_bank,  w_rd_sch_bank;
+    logic [NUM_ENTRIES*ROW_WIDTH-1:0]   w_wr_sch_row,   w_rd_sch_row;
+    logic [NUM_ENTRIES*COL_WIDTH-1:0]   w_wr_sch_col,   w_rd_sch_col;
+    logic [NUM_ENTRIES*NUM_ENTRIES-1:0] w_wr_sch_older, w_rd_sch_older;
+    logic [NUM_ENTRIES-1:0]             w_wr_sch_agex,  w_rd_sch_agex;
+    logic [NUM_ENTRIES*4-1:0]           w_wr_sch_qos,   w_rd_sch_qos;
+    logic [15:0]                        w_wr_sch_hrel,  w_rd_sch_hrel;
+    logic [NUM_ENTRIES-1:0]             w_wr_sch_pend;
+    mc_head_rec_t [NUM_BANKS-1:0]       w_wr_head, w_wr_head2, w_rd_head, w_rd_head2;
+    logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                w_bank_row_active;
+    logic [NUM_RANKS-1:0][NUM_BANKS-1:0][ROW_WIDTH-1:0] w_bank_open_row;
+    logic                      w_wr_commit_v, w_wr_commit_rdy;
+    logic w_wr_commit_rdy_now;
+    logic [PTRW-1:0]           w_wr_commit_slot;
+    logic                      w_rd_issue_v, w_rd_issue_rdy;
+    logic [PTRW-1:0]           w_rd_issue_slot;
+    logic                      w_wr_cmt_cand, w_rd_iss_cand;
+    logic [$clog2(NUM_BANKS)-1:0] w_cand_bank;
+    logic                      w_cand_second;
+
+    // ---- entry store wr commit-data -> DFI wrdata ----
+    logic                      w_cm_v, w_cm_rdy, w_cm_last;
+    logic [DW-1:0]             w_cm_data;
+    logic [SW-1:0]             w_cm_strb;
+
+    // ---- DFI rddata -> AXI4 return ring ----
+    logic                      w_ret_v, w_ret_rdy, w_ret_last;
+    logic [DW-1:0]             w_ret_data;
+    logic [1:0]                w_ret_resp;
+    logic                      w_rd_ret_busy;    // mc_dfi_3p1_plane read aligner busy
+
+    // ---- scheduler cmd stream -> DFI cmd ----
+    logic                      w_cmd_v, w_cmd_rdy;
+    dram_op_e                  w_cmd_op;
+    logic [RKW-1:0]            w_cmd_rank;
+    logic [BKW-1:0]            w_cmd_bank;
+    logic [ROW_WIDTH-1:0]      w_cmd_row;
+    logic [COL_WIDTH-1:0]      w_cmd_col;
+    logic                      w_cmd_ap;
+    logic [CMD_DW-1:0]         w_cmd_data;
+    assign w_cmd_data = {w_cmd_ap, w_cmd_col, w_cmd_row, w_cmd_bank, w_cmd_rank, w_cmd_op};
+
+    // ---- init sequencer <-> mode register / scheduler / DFI ----
+    logic                      w_init_start, w_init_complete;
+    logic                      w_init_cmd_v;
+    dram_op_e                  w_init_cmd_op;
+    logic [BKW-1:0]            w_init_cmd_bank;
+    logic [ROW_WIDTH-1:0]      w_init_cmd_row;
+    logic                      w_mr_seq_we;
+    logic [4:0]                w_mr_seq_index;
+    logic [15:0]               w_mr_seq_data;
+    logic                      w_cke;
+    logic                      w_wrlvl_en;
+    assign wrlvl_en_o = w_wrlvl_en;
+    assign dfi_cke_o  = {DFI_CS_BUS_W{w_cke}};
+
+    // ---- refresh ctrl <-> scheduler ----
+    logic                      w_ref_req, w_ref_drain, w_ref_kind, w_ref_grant;
+    logic [BKW-1:0]            w_ref_bank;
+    logic [3:0]                w_ref_pending;
+    logic                      w_demand;
+    assign ref_pending_o = w_ref_pending;
+
+    // ---- training plane <-> scheduler ZQ port / DFI write-leveling CDC ----
+    logic                      w_zq_req, w_zq_grant;
+    logic [NUM_CS-1:0]         w_wl_req_cs_n, w_wl_ack_cs_n, w_wl_mode_cs_n;
+    logic                      w_wl_strobe, w_wl_prime_dq;
+
+    // ---- internal-event taps for mc_ocelus_plane (pruned at HAS_MON 0) ----
+    logic                      w_ev_aw_ragged, w_ev_ret_orphan, w_ev_rd_beat_lost;
+    logic                      w_ev_accept, w_ev_to_pre;
+    dram_op_e                  w_ev_accept_op;
+    logic                      w_ev_dir_flip, w_ev_dir;
+    logic [1:0]                w_ev_dir_cause;
+    logic [7:0]                w_ev_dir_batch;
+
+    // ---- AXI4 plane <-> entry store inter-plane nets ----
+    logic                aw_push_valid, aw_push_ready;
+    logic [BKW-1:0]      aw_push_bank;  logic [ROW_WIDTH-1:0] aw_push_row;
+    logic [COL_WIDTH-1:0] aw_push_col;  logic [IW-1:0]        aw_push_id;
+    logic                aw_push_agg,   aw_push_last;
+    logic                wd_valid, wd_ready, wd_last;
+    logic [DW-1:0]       wd_data;       logic [SW-1:0]        wd_strb;
+    logic                wr_done_valid; logic [IW-1:0]        wr_done_id;
+    logic                wr_done_ready;
+
+    logic                snarf_probe_valid;
+    logic [BKW-1:0]      snarf_bank;    logic [ROW_WIDTH-1:0] snarf_row;
+    logic [COL_WIDTH-1:0] snarf_col;
+    logic [IW-1:0]       snarf_id;      logic [7:0]           snarf_len;
+    logic                snarf_hit,     snarf_accept;
+    logic                snarf_rd_valid, snarf_rd_ready, snarf_rd_last;
+    logic [DW-1:0]       snarf_rd_data;
+    logic                ar_push_valid, ar_push_ready;
+    logic                rt_alloc_ready, rd_cam_ins_ready, rt_alloc_merge;
+    logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_src;
+    logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_ticket, rd_iss_ticket;
+    logic                rd_iss_valid, rd_iss_ready;
+    logic [BKW-1:0]      ar_push_bank;  logic [ROW_WIDTH-1:0] ar_push_row;
+    logic [COL_WIDTH-1:0] ar_push_col;  logic [IW-1:0]        ar_push_id;
+    logic [3:0]          ar_push_qos;   logic [3:0]           aw_push_qos;
+
+    // ======================================================================
+    // Plane 1: AXI4 interface
+    // ======================================================================
+    mc_axi4_plane #(
+        .AXI_ID_WIDTH  (IW),
+        .AXI_ADDR_WIDTH(AW),
+        .AXI_DATA_WIDTH(DW),
+        .AXI_USER_WIDTH(UW),
+        .DRAM_BEAT_WIDTH  (DW),
+        .NUM_RANKS        (NUM_RANKS),
+        .NUM_BANKS        (NUM_BANKS),
+        .ROW_WIDTH        (ROW_WIDTH),
+        .COL_WIDTH        (COL_WIDTH),
+        .BYTE_OFFSET_WIDTH(BYTE_OFFSET_WIDTH),
+        .AXI_BEATS_PER_BURST   (BURST_WORDS),
+        .NUM_ENTRIES      (NUM_ENTRIES),
+        .N_SRAM_SLOTS     (NUM_ENTRIES),
+        .RD_RET_DEPTH     (RD_RET_DEPTH),
+        .N_SCHED_LU       (N_LU),
+        .AGE_WIDTH        (AGE_WIDTH),
+        .HAS_SNARF        (HAS_SNARF),
+        .NARROW_EN        (NARROW_EN),
+        // own knobs, not derived from STORE_MERGE_EN (gabbro_pkg)
+        .RD_AR_STAGE_REG  (GABBRO_RD_AR_STAGE_REG),
+        .RD_MERGE_MARK_REG(GABBRO_RD_MERGE_MARK_REG),
+        .RD_RET_BYPASS    (GABBRO_RD_RET_BYPASS),
+        .RD_RET_FALLTHRU  (GABBRO_RD_RET_FALLTHRU),
+        .RD_FIFO_DEPTH    (INTAKE_FIFO_DEPTH),
+        .WDATA_FIFO_DEPTH (INTAKE_FIFO_DEPTH),
+        .SKID_DEPTH_R     (AXI_SKID_DEPTH),
+        .SKID_DEPTH_W     (AXI_SKID_DEPTH),
+        .SHARED_ADDR_MAP  (SHARED_ADDR_MAP)
+    ) u_axi_plane (
+        .aclk          (aclk),
+        .aresetn       (aresetn),
+        .bank_lsb_i    (bank_lsb_i),
+        .hash_en_i     (hash_en_i),
+        .hash_seed_i   (hash_seed_i),
+        .s_axi_awid    (s_axi_awid),
+        .s_axi_awaddr  (s_axi_awaddr),
+        .s_axi_awlen   (s_axi_awlen),
+        .s_axi_awsize  (s_axi_awsize),
+        .s_axi_awburst (s_axi_awburst),
+        .s_axi_awlock  (s_axi_awlock),
+        .s_axi_awcache (s_axi_awcache),
+        .s_axi_awprot  (s_axi_awprot),
+        .s_axi_awqos   (s_axi_awqos),
+        .s_axi_awregion(s_axi_awregion),
+        .s_axi_awuser  (s_axi_awuser),
+        .s_axi_awvalid (s_axi_awvalid),
+        .s_axi_awready (s_axi_awready),
+        .s_axi_wdata   (s_axi_wdata),
+        .s_axi_wstrb   (s_axi_wstrb),
+        .s_axi_wlast   (s_axi_wlast),
+        .s_axi_wuser   (s_axi_wuser),
+        .s_axi_wvalid  (s_axi_wvalid),
+        .s_axi_wready  (s_axi_wready),
+        .s_axi_bid     (s_axi_bid),
+        .s_axi_bresp   (s_axi_bresp),
+        .s_axi_buser   (s_axi_buser),
+        .s_axi_bvalid  (s_axi_bvalid),
+        .s_axi_bready  (s_axi_bready),
+        .s_axi_arid    (s_axi_arid),
+        .s_axi_araddr  (s_axi_araddr),
+        .s_axi_arlen   (s_axi_arlen),
+        .s_axi_arsize  (s_axi_arsize),
+        .s_axi_arburst (s_axi_arburst),
+        .s_axi_arlock  (s_axi_arlock),
+        .s_axi_arcache (s_axi_arcache),
+        .s_axi_arprot  (s_axi_arprot),
+        .s_axi_arqos   (s_axi_arqos),
+        .s_axi_arregion(s_axi_arregion),
+        .s_axi_aruser  (s_axi_aruser),
+        .s_axi_arvalid (s_axi_arvalid),
+        .s_axi_arready (s_axi_arready),
+        .s_axi_rid     (s_axi_rid),
+        .s_axi_rdata   (s_axi_rdata),
+        .s_axi_rresp   (s_axi_rresp),
+        .s_axi_rlast   (s_axi_rlast),
+        .s_axi_ruser   (s_axi_ruser),
+        .s_axi_rvalid  (s_axi_rvalid),
+        .s_axi_rready  (s_axi_rready),
+        .aw_push_valid_o    (aw_push_valid),
+        .aw_push_ready_i    (aw_push_ready),
+        .aw_push_bank_o     (aw_push_bank),
+        .aw_push_row_o      (aw_push_row),
+        .aw_push_col_o      (aw_push_col),
+        .aw_push_id_o       (aw_push_id),
+        .aw_push_qos_o      (aw_push_qos),
+        .aw_push_agg_o      (aw_push_agg),
+        .aw_push_last_o     (aw_push_last),
+        .wd_valid_o         (wd_valid),
+        .wd_ready_i         (wd_ready),
+        .wd_data_o          (wd_data),
+        .wd_strb_o          (wd_strb),
+        .wd_last_o          (wd_last),
+        .wr_done_valid_i    (wr_done_valid),
+        .wr_done_ready_o    (wr_done_ready),
+        .wr_done_id_i       (wr_done_id),
+        .snarf_probe_valid_o(snarf_probe_valid),
+        .snarf_probe_bank_o (snarf_bank),
+        .snarf_probe_row_o  (snarf_row),
+        .snarf_probe_col_o  (snarf_col),
+        .snarf_probe_id_o   (snarf_id),
+        .snarf_probe_len_o  (snarf_len),
+        .snarf_hit_i        (snarf_hit),
+        .snarf_accept_o     (snarf_accept),
+        .snarf_rd_valid_i   (snarf_rd_valid),
+        .snarf_rd_ready_o   (snarf_rd_ready),
+        .snarf_rd_data_i    (snarf_rd_data),
+        .snarf_rd_last_i    (snarf_rd_last),
+        .ar_push_valid_o    (ar_push_valid),
+        .ar_push_ready_i    (ar_push_ready),
+        .ar_push_bank_o     (ar_push_bank),
+        .ar_push_row_o      (ar_push_row),
+        .ar_push_col_o      (ar_push_col),
+        .ar_push_id_o       (ar_push_id),
+        .ar_push_qos_o      (ar_push_qos),
+        .rt_alloc_ready_o   (rt_alloc_ready),
+        .rt_alloc_ticket_o  (rt_alloc_ticket),
+        .rd_iss_ready_o     (rd_iss_ready),
+        .rd_iss_valid_i     (rd_iss_valid),
+        .rd_iss_ticket_i    (rd_iss_ticket),
+        .rd_cam_ins_ready_i (rd_cam_ins_ready),
+        // the FIFO store's shadow alloc (STORE_MERGE_EN); 0 on the entry store
+        .rt_alloc_merge_i   (rt_alloc_merge),
+        .rt_alloc_src_i     (rt_alloc_src),
+        .rd_dfi_ret_valid_i (w_ret_v),
+        .rd_dfi_ret_ready_o (w_ret_rdy),
+        .rd_dfi_ret_data_i  (w_ret_data),
+        .rd_dfi_ret_resp_i  (w_ret_resp),
+        .rd_dfi_ret_last_i  (w_ret_last),
+        .busy_o             (),
+        .dbg_aw_ragged_o    (w_ev_aw_ragged),
+        .dbg_ret_orphan_o   (w_ev_ret_orphan)
+    );
+
+    // ======================================================================
+    // Plane 1b: storage backend. STORE_BACKEND selects the per-bank FIFO store
+    // (default) or the entry store + records; both present the plane contract.
+    // ======================================================================
+    generate if (STORE_BACKEND != 0) begin : g_fifo_store
+        if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
+            $error({"gabbro_core: STORE_BACKEND=1 (mc_bank_fifo_store) produces head records ",
+                    "only -- SCHED_CORE must be BANK_PICK"});
+        end
+        mc_bank_fifo_store #(
+            .NUM_ENTRIES        (NUM_ENTRIES),
+            .BANK_FIFO_DEPTH    (BANK_FIFO_DEPTH),
+            .HEAD2_EN           (HEAD2_EN),
+            .BANK_CAP_MIXED     (BANK_CAP_MIXED),
+            .HAS_AGE            (HAS_AGE),
+            .MERGE_EN           (STORE_MERGE_EN),
+            .AXI_ID_WIDTH       (IW),
+            .AXI_DATA_WIDTH     (DW),
+            .NUM_RANKS          (NUM_RANKS),
+            .NUM_BANKS          (NUM_BANKS),
+            .ROW_WIDTH          (ROW_WIDTH),
+            .COL_WIDTH          (COL_WIDTH),
+            .AXI_BEATS_PER_BURST(BURST_WORDS),
+            .RD_RET_DEPTH       (RD_RET_DEPTH),
+            .WR_DATA_BUF_WORDS  (GABBRO_WR_DATA_BUF_WORDS),
+            .HEAD_BYPASS        (GABBRO_STORE_HEAD_BYPASS),
+            .AR_DIRECT          (GABBRO_STORE_AR_DIRECT),
+            .POP_REG            (GABBRO_STORE_POP_REG)
+        ) u_fifo_store (
+            .aclk               (aclk),
+            .aresetn            (aresetn),
+            .aw_push_valid_i    (aw_push_valid),
+            .aw_push_ready_o    (aw_push_ready),
+            .aw_push_bank_i     (aw_push_bank),
+            .aw_push_row_i      (aw_push_row),
+            .aw_push_col_i      (aw_push_col),
+            .aw_push_id_i       (aw_push_id),
+            .aw_push_qos_i      (aw_push_qos),
+            .aw_push_agg_i      (aw_push_agg),
+            .aw_push_last_i     (aw_push_last),
+            .wd_valid_i         (wd_valid),
+            .wd_ready_o         (wd_ready),
+            .wd_data_i          (wd_data),
+            .wd_strb_i          (wd_strb),
+            .wd_last_i          (wd_last),
+            .wr_done_valid_o    (wr_done_valid),
+            .wr_done_ready_i    (wr_done_ready),
+            .wr_done_id_o       (wr_done_id),
+            .snarf_probe_valid_i(snarf_probe_valid),
+            .snarf_probe_bank_i (snarf_bank),
+            .snarf_probe_row_i  (snarf_row),
+            .snarf_probe_col_i  (snarf_col),
+            .snarf_probe_id_i   (snarf_id),
+            .snarf_probe_len_i  (snarf_len),
+            .snarf_hit_o        (snarf_hit),
+            .snarf_accept_i     (snarf_accept),
+            .snarf_rd_valid_o   (snarf_rd_valid),
+            .snarf_rd_ready_i   (snarf_rd_ready),
+            .snarf_rd_data_o    (snarf_rd_data),
+            .snarf_rd_last_o    (snarf_rd_last),
+            .ar_push_valid_i    (ar_push_valid),
+            .ar_push_ready_o    (ar_push_ready),
+            .ar_push_bank_i     (ar_push_bank),
+            .ar_push_row_i      (ar_push_row),
+            .ar_push_col_i      (ar_push_col),
+            .ar_push_id_i       (ar_push_id),
+            .ar_push_qos_i      (ar_push_qos),
+            .rt_alloc_ready_i   (rt_alloc_ready),
+            .rt_alloc_ticket_i  (rt_alloc_ticket),
+            .rd_iss_ready_i     (rd_iss_ready),
+            .rd_iss_valid_o     (rd_iss_valid),
+            .rd_iss_ticket_o    (rd_iss_ticket),
+            .rd_cam_ins_ready_o (rd_cam_ins_ready),
+            .sched_age_thresh_i (sched_age_thresh_i),
+            .wr_commit_valid_i  (w_wr_commit_v),
+            .wr_commit_ready_o  (w_wr_commit_rdy),
+            .wr_commit_ready_now_o (w_wr_commit_rdy_now),
+            .wr_commit_slot_i   (w_wr_commit_slot),
+            .rd_issue_valid_i   (w_rd_issue_v),
+            .rd_issue_ready_o   (w_rd_issue_rdy),
+            .rd_issue_slot_i    (w_rd_issue_slot),
+            .wr_commit_cand_i   (w_wr_cmt_cand),
+            .rd_issue_cand_i    (w_rd_iss_cand),
+            .cand_bank_i        (w_cand_bank),
+            .cand_second_i      (w_cand_second),
+            .bank_row_active_i  (w_bank_row_active[0]),
+            .bank_open_row_i    (w_bank_open_row[0]),
+            .wr_head_o          (w_wr_head),
+            .wr_head2_o         (w_wr_head2),
+            .rd_head_o          (w_rd_head),
+            .rd_head2_o         (w_rd_head2),
+            .wr_sch_row_o       (w_wr_sch_row),
+            .wr_sch_col_o       (w_wr_sch_col),
+            .rd_sch_row_o       (w_rd_sch_row),
+            .rd_sch_col_o       (w_rd_sch_col),
+            .wr_cm_rd_valid_o   (w_cm_v),
+            .wr_cm_rd_ready_i   (w_cm_rdy),
+            .wr_cm_rd_data_o    (w_cm_data),
+            .wr_cm_rd_strb_o    (w_cm_strb),
+            .wr_cm_rd_last_o    (w_cm_last),
+            .busy_o             (),
+            .ar_merge_o         (rt_alloc_merge),
+            .ar_merge_ticket_o  (rt_alloc_src),
+            .stat_wr_merge_o    (stat_wr_merge_o),
+            .stat_rd_merge_o    (stat_rd_merge_o)
+        );
+        // The FR-FCFS core's N-wide vectors do not exist on this backend; the
+        // scheduler plane's BANK_PICK branch sinks them.
+        assign w_wr_sch_v     = '0;
+        assign w_wr_sch_pend  = '0;
+        assign w_wr_sch_bank  = '0;
+        assign w_wr_sch_older = '0;
+        assign w_wr_sch_agex  = '0;
+        assign w_wr_sch_qos   = '0;
+        assign w_wr_sch_hrel  = '0;
+        assign w_rd_sch_v     = '0;
+        assign w_rd_sch_bank  = '0;
+        assign w_rd_sch_older = '0;
+        assign w_rd_sch_agex  = '0;
+        assign w_rd_sch_qos   = '0;
+        assign w_rd_sch_hrel  = '0;
+    end else begin : g_entry_store
+        // mc_xddr2_entry_store has no combiner: the shadow alloc is the FIFO
+        // store's (STORE_MERGE_EN) and pumice's (mc_storage_plane)
+        assign rt_alloc_merge  = 1'b0;
+        assign rt_alloc_src    = '0;
+        assign stat_wr_merge_o = '0;
+        assign stat_rd_merge_o = '0;
+        // ======================================================================
+        // Plane 1b: storage-lite entry store (N=1 in-order seam)
+        // ======================================================================
+        mc_xddr2_entry_store #(
+            .NUM_ENTRIES        (NUM_ENTRIES),
+            .AXI_ID_WIDTH       (IW),
+            .AXI_DATA_WIDTH     (DW),
+            .NUM_RANKS          (NUM_RANKS),
+            .NUM_BANKS          (NUM_BANKS),
+            .ROW_WIDTH          (ROW_WIDTH),
+            .COL_WIDTH          (COL_WIDTH),
+            .AXI_BEATS_PER_BURST(BURST_WORDS),
+            .RD_RET_DEPTH       (RD_RET_DEPTH),
+            .WR_DATA_BUF_WORDS  (GABBRO_WR_DATA_BUF_WORDS)
+        ) u_entry_store (
+            .aclk               (aclk),
+            .aresetn            (aresetn),
+            .aw_push_valid_i    (aw_push_valid),
+            .aw_push_ready_o    (aw_push_ready),
+            .aw_push_bank_i     (aw_push_bank),
+            .aw_push_row_i      (aw_push_row),
+            .aw_push_col_i      (aw_push_col),
+            .aw_push_id_i       (aw_push_id),
+            .aw_push_qos_i      (aw_push_qos),
+            .aw_push_agg_i      (aw_push_agg),
+            .aw_push_last_i     (aw_push_last),
+            .wd_valid_i         (wd_valid),
+            .wd_ready_o         (wd_ready),
+            .wd_data_i          (wd_data),
+            .wd_strb_i          (wd_strb),
+            .wd_last_i          (wd_last),
+            .wr_done_valid_o    (wr_done_valid),
+            .wr_done_ready_i    (wr_done_ready),
+            .wr_done_id_o       (wr_done_id),
+            .snarf_probe_valid_i(snarf_probe_valid),
+            .snarf_probe_bank_i (snarf_bank),
+            .snarf_probe_row_i  (snarf_row),
+            .snarf_probe_col_i  (snarf_col),
+            .snarf_probe_id_i   (snarf_id),
+            .snarf_probe_len_i  (snarf_len),
+            .snarf_hit_o        (snarf_hit),
+            .snarf_accept_i     (snarf_accept),
+            .snarf_rd_valid_o   (snarf_rd_valid),
+            .snarf_rd_ready_i   (snarf_rd_ready),
+            .snarf_rd_data_o    (snarf_rd_data),
+            .snarf_rd_last_o    (snarf_rd_last),
+            .ar_push_valid_i    (ar_push_valid),
+            .ar_push_ready_o    (ar_push_ready),
+            .ar_push_bank_i     (ar_push_bank),
+            .ar_push_row_i      (ar_push_row),
+            .ar_push_col_i      (ar_push_col),
+            .ar_push_id_i       (ar_push_id),
+            .ar_push_qos_i      (ar_push_qos),
+            .rt_alloc_ready_i   (rt_alloc_ready),
+            .rt_alloc_ticket_i  (rt_alloc_ticket),
+            .rd_iss_ready_i     (rd_iss_ready),
+            .rd_iss_valid_o     (rd_iss_valid),
+            .rd_iss_ticket_o    (rd_iss_ticket),
+            .rd_cam_ins_ready_o (rd_cam_ins_ready),
+            .sched_age_thresh_i (sched_age_thresh_i),
+            .wr_commit_valid_i  (w_wr_commit_v),
+            .wr_commit_ready_o  (w_wr_commit_rdy),
+            .wr_commit_ready_now_o  (w_wr_commit_rdy_now),
+            .wr_commit_slot_i   (w_wr_commit_slot),
+            .rd_issue_valid_i   (w_rd_issue_v),
+            .rd_issue_ready_o   (w_rd_issue_rdy),
+            .rd_issue_slot_i    (w_rd_issue_slot),
+            .wr_sch_valid_o     (w_wr_sch_v),
+            .wr_sch_pend_o      (w_wr_sch_pend),
+            .wr_sch_bank_o      (w_wr_sch_bank),
+            .wr_sch_row_o       (w_wr_sch_row),
+            .wr_sch_col_o       (w_wr_sch_col),
+            .wr_sch_older_o     (w_wr_sch_older),
+            .wr_sch_age_exceed_o(w_wr_sch_agex),
+            .wr_sch_qos_o       (w_wr_sch_qos),
+            .wr_sch_head_rel_o  (w_wr_sch_hrel),
+            .rd_sch_valid_o     (w_rd_sch_v),
+            .rd_sch_bank_o      (w_rd_sch_bank),
+            .rd_sch_row_o       (w_rd_sch_row),
+            .rd_sch_col_o       (w_rd_sch_col),
+            .rd_sch_older_o     (w_rd_sch_older),
+            .rd_sch_age_exceed_o(w_rd_sch_agex),
+            .rd_sch_qos_o       (w_rd_sch_qos),
+            .rd_sch_head_rel_o  (w_rd_sch_hrel),
+            .wr_cm_rd_valid_o   (w_cm_v),
+            .wr_cm_rd_ready_i   (w_cm_rdy),
+            .wr_cm_rd_data_o    (w_cm_data),
+            .wr_cm_rd_strb_o    (w_cm_strb),
+            .wr_cm_rd_last_o    (w_cm_last),
+            .busy_o             ()
+        );
+
+        // ---- per-bank head records, registered at the storage edge ----
+        mc_bank_head_records #(
+            .NUM_ENTRIES (NUM_ENTRIES),
+            .NUM_BANKS   (NUM_BANKS),
+            .ROW_WIDTH   (ROW_WIDTH),
+            .COL_WIDTH   (COL_WIDTH)
+        ) u_wr_heads (
+            .clk              (aclk),
+            .rst_n            (aresetn),
+            .bank_row_active_i(w_bank_row_active[0]),
+            .bank_open_row_i  (w_bank_open_row[0]),
+            .sch_valid_i      (w_wr_sch_v),
+            .sch_pend_i       (w_wr_sch_pend),
+            .sch_bank_i       (w_wr_sch_bank),
+            .sch_row_i        (w_wr_sch_row),
+            .sch_col_i        (w_wr_sch_col),
+            .sch_older_i      (w_wr_sch_older),
+            .sch_age_exceed_i (w_wr_sch_agex),
+            .head_o           (w_wr_head),
+            .head2_o          (w_wr_head2)
+        );
+
+        mc_bank_head_records #(
+            .NUM_ENTRIES (NUM_ENTRIES),
+            .NUM_BANKS   (NUM_BANKS),
+            .ROW_WIDTH   (ROW_WIDTH),
+            .COL_WIDTH   (COL_WIDTH)
+        ) u_rd_heads (
+            .clk              (aclk),
+            .rst_n            (aresetn),
+            .bank_row_active_i(w_bank_row_active[0]),
+            .bank_open_row_i  (w_bank_open_row[0]),
+            .sch_valid_i      (w_rd_sch_v),
+            .sch_pend_i       ('0),
+            .sch_bank_i       (w_rd_sch_bank),
+            .sch_row_i        (w_rd_sch_row),
+            .sch_col_i        (w_rd_sch_col),
+            .sch_older_i      (w_rd_sch_older),
+            .sch_age_exceed_i (w_rd_sch_agex),
+            .head_o           (w_rd_head),
+            .head2_o          (w_rd_head2)
+        );
+    end endgenerate
+
+    // ======================================================================
+    // Plane 2a: DDR3 init (JESD79-3 power-up) + MR shadow, wired as
+    // scoria_scheduler_plane wires them. The sequencer owns RESET# and CKE;
+    // its commands inject through the scheduler plane's external-init port.
+    // ======================================================================
+    mc_xddr3_init_sequencer #(
+        .NUM_BANKS(NUM_BANKS),
+        .ROW_WIDTH(ROW_WIDTH)
+    ) u_init (
+        .mc_clk             (aclk),
+        .mc_rst_n           (aresetn),
+        .memtype_i          (MEMTYPE),
+        .dram_reset_n_o     (dfi_reset_n_o),
+        .cke_o              (w_cke),
+        .t_init_wait_i      (t_init_wait_i),
+        .t_dll_wait_i       (t_dll_wait_i),
+        .t_xpr_wait_i       (t_xpr_wait_i),
+        .t_zqinit_wait_i    (t_zqinit_wait_i),
+        .t_mrd_wait_i       (t_mrd_wait_i),
+        .t_rp_wait_i        (8'd0),    // DDR2-only wait: no init precharge on DDR3
+        .t_rfc_wait_i       (8'd0),    // DDR2-only wait: no init refresh on DDR3
+        .mr0_i              (mr0_i),
+        .mr1_i              (mr1_i),
+        .mr2_i              (mr2_i),
+        .mr3_i              (mr3_i),
+        .init_restart_i     (init_restart_i),
+        .dfi_init_start_o   (w_init_start),
+        .dfi_init_complete_i(w_init_complete),
+        .mr_seq_we_o        (w_mr_seq_we),
+        .mr_seq_index_o     (w_mr_seq_index),
+        .mr_seq_data_o      (w_mr_seq_data),
+        .init_cmd_valid_o   (w_init_cmd_v),
+        .init_cmd_op_o      (w_init_cmd_op),
+        .init_cmd_bank_o    (w_init_cmd_bank),
+        .init_cmd_row_o     (w_init_cmd_row),
+        .zqcl_req_o         (),        // legacy handshake; the ZQCL is an init command
+        .zqcl_grant_i       (1'b0),
+        .init_busy_o        (),
+        .init_done_o        (init_done_o)
+    );
+
+    mc_xddr3_mode_register #(
+        .NUM_RANKS(NUM_RANKS)
+    ) u_mode_reg (
+        .mc_clk        (aclk),
+        .mc_rst_n      (aresetn),
+        .memtype_i     (MEMTYPE),
+        .mr_we_i       (w_mr_seq_we),
+        .mr_index_i    (w_mr_seq_index),
+        .mr_data_i     (w_mr_seq_data),
+        .mr_rank_i     ('0),
+        .mr_req_o      (),
+        .mr_grant_i    (1'b0),
+        .mr_req_index_o(),
+        .mr_req_data_o (),
+        .mr_req_rank_o (),
+        .cl_o          (cl_o),
+        .cwl_o         (cwl_o),
+        .bl_o          (bl_o),
+        .al_o          (),
+        .drv_strength_o(),
+        .odt_o         (),
+        .wr_o          (mr_wr_o),
+        .wrlvl_en_o    (w_wrlvl_en)
+    );
+
+    // ======================================================================
+    // Plane 2b: elastic DDR3 refresh, outside the scheduler plane
+    // (HAS_REFRESH_CTRL = 0 below), as scoria_scheduler_plane wires it.
+    // ======================================================================
+    // Demand = any queued head in either direction. Both storage backends
+    // publish per-bank head records (the FIFO store directly, the entry store
+    // through mc_bank_head_records); the entry store's N-wide valid vectors
+    // are ORed in as well (they are 0 on the FIFO store), so the term is the
+    // scheduler plane's own w_demand on either backend.
+    always_comb begin
+        w_demand = (|w_wr_sch_v) || (|w_rd_sch_v);
+        for (int b = 0; b < NUM_BANKS; b++) begin
+            if (w_wr_head[b].vld || w_rd_head[b].vld) w_demand = 1'b1;
+        end
+    end
+
+    mc_xddr3_refresh_ctrl #(
+        .NUM_BANKS(NUM_BANKS)
+    ) u_refresh (
+        .mc_clk          (aclk),
+        .mc_rst_n        (aresetn),
+        .t_refi_i        (w_t_refi),
+        .trefi_pb_i      (16'd0),      // REFpb interval: LPDDR3 only
+        .refresh_burst_i (refresh_burst_i),
+        .refpb_mode_i    (1'b0),       // DDR3 is all-bank refresh
+        .refi_reload_i   (refi_reload_i),
+        .enable_i        (init_done_o),
+        .postpone_limit_i(ref_postpone_i),
+        .pullin_limit_i  (ref_pullin_i),
+        .demand_i        (w_demand),
+        .elastic_en_i            (ref_elastic_en_i),
+        .pullin_idle_streak_i    (ref_pullin_idle_streak_i),
+        .postpone_demand_streak_i(ref_postpone_demand_streak_i),
+        .tcr_en_i                (ref_tcr_en_i),
+        .trefi_derate_i          (ref_trefi_derate_i),
+        .refresh_req_o   (w_ref_req),
+        .refresh_grant_i (w_ref_grant),
+        // REFpb never issues on DDR3 (refpb_mode_i = 0), so the rotor mirror
+        // has nothing to count. (Were it live, this must be the PUSH-side op
+        // of the grant cycle, not the FIFO head -- mc_scheduler_plane's
+        // internal refresh note.)
+        .grant_was_pb_i        (1'b0),
+        .pending_refreshes_o   (w_ref_pending),
+        .refresh_drain_active_o(w_ref_drain),
+        .refresh_kind_o        (w_ref_kind),
+        .refresh_bank_o        (w_ref_bank),
+        .obs_refi_cnt_o        (obs_ref_refi_cnt_o),
+        .obs_drain_remaining_o (obs_ref_drain_remaining_o),
+        .obs_bank_rotor_o      (),     // REFpb rotor: LPDDR3 only
+        .obs_grants_total_o    (obs_ref_grants_total_o),
+        .obs_pullin_credit_o   (obs_ref_pullin_credit_o),
+        .obs_postpone_events_o (obs_ref_postpone_events_o),
+        .obs_pullin_events_o   (obs_ref_pullin_events_o)
+    );
+
+    // ======================================================================
+    // Plane 2: command scheduler (external init and refresh; ZQ port on)
+    // ======================================================================
+    mc_scheduler_plane #(
+        .HAS_PAGE_POLICY    (HAS_PAGE_POLICY),
+        .PP_TIMEOUT_CLOSE   (PP_TIMEOUT_CLOSE),
+        .PP_TELEMETRY       (1'b0),   // no *_STATS CSRs yet (the stat_* outputs below are open)
+        .BANK_TW            (BANK_TW),
+        .BANK_EVT_REG       (BANK_EVT_REG),
+        .HAS_STALL_STATS    (1'b0),   // no STALL_* CSRs yet (the outputs below are open)
+        .RFC_W              (RFC_W),
+        .NUM_RANKS     (NUM_RANKS),
+        .NUM_BANKS     (NUM_BANKS),
+        .ROW_WIDTH     (ROW_WIDTH),
+        .COL_WIDTH     (COL_WIDTH),
+        .AXI_ID_WIDTH  (IW),
+        .NUM_ENTRIES   (NUM_ENTRIES),
+        .AGE_WIDTH     (AGE_WIDTH),
+        .CMD_DELAY     (CMD_DELAY_EFF),
+        .FAST_RD_RELEASE(GABBRO_FAST_RD_RELEASE),
+        .DIR_OWNS_ROWS (GABBRO_SCHED_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE (GABBRO_SCHED_DIR_HOLD_IDLE),
+        .HAS_RD_PRIO   (GABBRO_SCHED_RD_PRIO),
+        .HAS_ZQ        (1'b1),        // ZQCS from mc_xddr3_training_plane
+        .HAS_INIT_SEQUENCER(1'b0),    // u_init / u_mode_reg above
+        .HAS_MODE_REGISTER (1'b0),
+        .HAS_REFRESH_CTRL  (1'b0),    // u_refresh above
+        .MAINT_EXTRA_WIDTH(1),
+        .CLOSE_ON_DRAIN(1'b1),
+        .DUAL_ISSUE    (1'b0),        // mc_dfi_3p1_plane has no second-command path
+        .SCHED_CORE    (SCHED_CORE),
+        .HAS_CMD_HISTORY(1'b0)
+    ) u_sched_plane (
+        .aclk               (aclk),
+        .aresetn            (aresetn),
+        .page_policy_i      (page_policy_i),
+        .dual_issue_en_i    (1'b0),
+        // FAST_RD_RELEASE always on when built (GABBRO_FAST_RD_RELEASE)
+        .fast_rd_en_i       (1'b1),
+        .memtype_i          (MEMTYPE),
+        .page_mode_i        (page_mode_i),
+        .page_tr_init_i     (page_tr_init_i),
+        .stall_bp_o         (),
+        .stall_refresh_o    (),
+        .stall_turnaround_o (),
+        .stall_tccd_o       (),
+        .stall_actlimit_o   (),
+        .stall_banktimer_o  (),
+        .stall_noreq_o      (),
+        .stall_zq_o         (),
+        .stat_page_hit_o    (),
+        .stat_row_hit_o     (),
+        .stat_page_miss_o   (),
+        .stat_page_empty_o  (),
+        .stat_act_o         (),
+        .stat_pre_o         (),
+        .stat_ref_o         (),
+        .stat_ref_busy_o    (),
+        .t_rcd_i            (w_t_rcd),
+        .t_rp_i             (w_t_rp),
+        .t_rp_ap_rd_i       (w_t_rp_ap_rd),
+        .t_rp_ap_wr_i       (w_t_rp_ap_wr),
+        .t_ras_i            (w_t_ras),
+        .t_rc_i             (w_t_rc),
+        .t_wr_i             (w_t_wr),
+        .t_rtp_i            (w_t_rtp),
+        .t_faw_i            (w_t_faw),
+        .t_rrd_i            (w_t_rrd),
+        .t_wtr_i            (w_t_wtr),
+        .t_rtw_i            (w_t_rtw),
+        .t_ccd_i            (w_t_ccd_eff),
+        .t_ccd_l_i          (8'd0),
+        .t_ccd_s_i          (8'd0),
+        .t_rrd_l_i          (8'd0),
+        .t_rrd_s_i          (8'd0),
+        // refresh CSRs: consumed by u_refresh; the plane's own copies are
+        // sunk in its HAS_REFRESH_CTRL = 0 branch except tRFC (REF recovery)
+        .t_refi_i           (w_t_refi),
+        .refi_reload_i      (refi_reload_i),
+        .t_rfc_i            (w_t_rfc),
+        .refresh_burst_i    (refresh_burst_i),
+        .ref_postpone_i     (4'd0),
+        .ref_pullin_i       (4'd0),
+        .ref_mode_i         (2'd0),
+        .ref_trefi_pb_i     (16'd0),
+        .ref_trfc_pb_i      (8'd0),           // REFpb recovery: LPDDR3 only
+        // init CSRs: unused in external-init mode
+        .t_init_wait_i      (t_init_wait_i),
+        .t_dll_wait_i       (t_dll_wait_i),
+        .t_mrd_wait_i       (t_mrd_wait_i),
+        .t_rp_wait_i        (8'd0),
+        .t_rfc_wait_i       (8'd0),
+        .mr0_i              (mr0_i),
+        .mr1_i              (mr1_i),
+        .mr2_i              (mr2_i),
+        .mr3_i              (mr3_i),
+        .init_restart_i     (init_restart_i),
+        .dfi_init_start_o   (),
+        .dfi_init_complete_i(1'b0),
+        .init_done_o        (),
+        .cl_o               (),
+        .cwl_o              (),
+        .bl_o               (),
+        .init_done_i        (init_done_o),
+        .init_cmd_valid_i   (w_init_cmd_v),
+        .init_cmd_op_i      (w_init_cmd_op),
+        .init_cmd_bank_i    (w_init_cmd_bank),
+        .init_cmd_row_i     (w_init_cmd_row),
+        .refresh_req_i      (w_ref_req),
+        .refresh_drain_i    (w_ref_drain),
+        .refresh_kind_i     (w_ref_kind),
+        .refresh_bank_i     (w_ref_bank),
+        .refresh_grant_o    (w_ref_grant),
+        .ap_mode_en_i       (1'b0),
+        .ap_close_i         ('0),
+        .timeout_pre_req_i  (1'b0),
+        .timeout_pre_bank_i ('0),
+        .wr_sch_valid_i     (w_wr_sch_v),
+        .wr_sch_bank_i      (w_wr_sch_bank),
+        .wr_sch_row_i       (w_wr_sch_row),
+        .wr_sch_col_i       (w_wr_sch_col),
+        .wr_sch_older_i     (w_wr_sch_older),
+        .wr_sch_pend_i      (w_wr_sch_pend),
+        .rd_sch_pend_i      ('0),
+        .wr_sch_age_exceed_i(w_wr_sch_agex),
+        .wr_sch_qos_i       (w_wr_sch_qos),
+        .wr_sch_head_rel_i  (w_wr_sch_hrel),
+        .wr_head_i          (w_wr_head),
+        .wr_head2_i         (w_wr_head2),
+        .wr_commit_ready_i  (w_wr_commit_rdy),
+        .wr_commit_ready_now_i  (w_wr_commit_rdy_now),
+        .wr_commit_valid_o  (w_wr_commit_v),
+        .wr_commit_slot_o   (w_wr_commit_slot),
+        .rd_sch_valid_i     (w_rd_sch_v),
+        .rd_sch_bank_i      (w_rd_sch_bank),
+        .rd_sch_row_i       (w_rd_sch_row),
+        .rd_sch_col_i       (w_rd_sch_col),
+        .rd_sch_older_i     (w_rd_sch_older),
+        .rd_sch_age_exceed_i(w_rd_sch_agex),
+        .rd_sch_qos_i       (w_rd_sch_qos),
+        .rd_sch_head_rel_i  (w_rd_sch_hrel),
+        .rd_head_i          (w_rd_head),
+        .rd_head2_i         (w_rd_head2),
+        .rd_issue_ready_i   (w_rd_issue_rdy),
+        .rd_issue_valid_o   (w_rd_issue_v),
+        .rd_issue_slot_o    (w_rd_issue_slot),
+        .wr_commit_cand_o   (w_wr_cmt_cand),
+        .rd_issue_cand_o    (w_rd_iss_cand),
+        .cand_bank_o        (w_cand_bank),
+        .cand_second_o      (w_cand_second),
+        .rd_ret_busy_i      (w_rd_ret_busy),
+        .sched_order_mode_i (sched_order_mode_i),
+        .sched_row_sel_i    (sched_row_sel_i),
+        .sched_col_sel_i    (sched_col_sel_i),
+        .sched_access_pref_i(sched_access_pref_i),
+        .sched_wr_high_wm_i (sched_wr_high_wm_i),
+        .sched_wr_batch_max_i(sched_wr_batch_max_i),
+        .sched_wr_low_wm_i  (sched_wr_low_wm_i),
+        .sched_rd_prio_en_i (sched_rd_prio_en_i),
+        .sched_wr_starve_i  (sched_wr_starve_i),
+        .sched_wr_burst_i   (sched_wr_burst_i),
+        .sched_prio_sub_i   (sched_prio_sub_i),
+        .sched_qos_en_i     (sched_qos_en_i),
+        .cmd_valid_o        (w_cmd_v),
+        .cmd_ready_i        (w_cmd_rdy),
+        .cmd_op_o           (w_cmd_op),
+        .cmd_rank_o         (w_cmd_rank),
+        .cmd_bank_o         (w_cmd_bank),
+        .cmd_row_o          (w_cmd_row),
+        .cmd_col_o          (w_cmd_col),
+        .cmd_ap_o           (w_cmd_ap),
+        .cmd_extra_o        (),               // MRR flag: LPDDR2 only, not in the 3p1 command word
+        .cmd2_act_o         (),               // DUAL_ISSUE = 0: the row lane is not built
+        .cmd2_pre_o         (),
+        .cmd2_bank_o        (),
+        .cmd2_row_o         (),
+        // LPDDR2 maintenance / calibration path: absent on DDR3 (ZQ uses zq_*)
+        .maint_req_i        (1'b0),
+        .maint_grant_o      (),
+        .maint_op_i         (OP_NOP),
+        .maint_bank_i       ('0),
+        .maint_row_i        ('0),
+        .maint_col_i        ('0),
+        .maint_extra_i      ('0),
+        .maint_busy_i       (1'b0),
+        .bank_row_active_o  (w_bank_row_active),
+        .bank_open_row_o    (w_bank_open_row),
+        .busy_o             (),
+        .cmd_accept_o       (w_ev_accept),
+        .cmd_accept_op_o    (w_ev_accept_op),
+        .dbg_dir_flip_o     (w_ev_dir_flip),
+        .dbg_dir_o          (w_ev_dir),
+        .dbg_dir_cause_o    (w_ev_dir_cause),
+        .dbg_dir_batch_o    (w_ev_dir_batch),
+        // 0 with HAS_REFRESH_CTRL = 0; the backlog is u_refresh's
+        .dbg_ref_pending_o  (),
+        .dbg_accept_to_pre_o(w_ev_to_pre),
+        .cmd_bg_o           (),
+        .zq_req_i           (w_zq_req),
+        .zq_grant_o         (w_zq_grant),
+        .t_zqcs_i           (t_zqcs_i)
+    );
+
+    // ======================================================================
+    // Plane 2c: DDR3 training (ZQCS scheduling + write leveling)
+    // ======================================================================
+    mc_xddr3_training_plane #(
+        .NUM_CS(NUM_CS),
+        .CSW   ((NUM_CS > 1) ? $clog2(NUM_CS) : 1)
+    ) u_train_plane (
+        .mc_clk             (aclk),
+        .mc_rst_n           (aresetn),
+        .init_done_i        (init_done_o),
+        .memtype_i          (MEMTYPE),
+        .zq_enable_i        (zq_en_i),
+        .zq_interval_i      (zq_interval_i),
+        .t_zqcs_i           (t_zqcs_i),
+        .zq_placement_i     (zq_placement_i),
+        .zq_overdue_max_i   (zq_overdue_max_i),
+        .zq_req_o           (w_zq_req),
+        .zq_grant_i         (w_zq_grant),
+        .zq_busy_o          (zq_busy_o),
+        .zq_total_o         (zq_total_o),
+        .zq_interval_cnt_o  (zq_interval_cnt_o),
+        .zq_overdue_o       (zq_overdue_o),
+        .wrlvl_en_i         (w_wrlvl_en),
+        .wrlvl_strobe_i     (wrlvl_strobe_i),
+        .wrlvl_cs_sel_i     (wrlvl_cs_sel_i),
+        .t_wldqsen_i        (t_wldqsen_i),
+        .t_wlmrd_i          (t_wlmrd_i),
+        .t_wlmrd_max_i      (t_wlmrd_max_i),
+        .t_wlo_i            (t_wlo_i),
+        .t_wloe_i           (t_wloe_i),
+        .dfi_phylvl_req_cs_n_o (w_wl_req_cs_n),
+        .dfi_phylvl_ack_cs_n_i (w_wl_ack_cs_n),
+        .dfi_phy_wrlvl_cs_n_o  (w_wl_mode_cs_n),
+        .dfi_wrlvl_strobe_o    (w_wl_strobe),
+        .wrlvl_prime_dq_i      (w_wl_prime_dq),
+        .wrlvl_result_valid_o  (wrlvl_result_valid_o),
+        .wrlvl_result_o        (wrlvl_result_o),
+        .wrlvl_attempts_o      (wrlvl_attempts_o),
+        .wrlvl_flips_o         (wrlvl_flips_o),
+        .wrlvl_timeout_o       (wrlvl_timeout_o),
+        .wrlvl_ever_done_o     (wrlvl_ever_done_o),
+        .wrlvl_state_o         (wrlvl_state_o)
+    );
+
+    // ======================================================================
+    // Plane 3: DFI 3.1 plane
+    // ======================================================================
+    // FIFO depths: granite_core's derivations, unchanged (see granite_core
+    // for the measurements behind each).
+    localparam int DFI_RD_FIFO_EFF = ((DFI_RD_FIFO_DEPTH > 0) && !DFI_CDC_EN)
+                                   ? DFI_RD_FIFO_DEPTH : (RD_RET_DEPTH * BURST_WORDS);
+    localparam int DFI_WD_FIFO_NEED = CMD_DELAY_EFF + 1 + BURST_WORDS;
+    localparam int DFI_WD_FIFO_EFF  = (!DFI_CDC_EN || (DFI_WD_FIFO_DEPTH >= DFI_WD_FIFO_NEED))
+                                    ? DFI_WD_FIFO_DEPTH : (1 << $clog2(DFI_WD_FIFO_NEED));
+    localparam int DFI_CMD_FIFO_EFF = (!DFI_CDC_EN || (DFI_CMD_FIFO_DEPTH >= 32))
+                                    ? DFI_CMD_FIFO_DEPTH : 32;
+
+    // DFI v3.1 data-phase chip selects: one rank, so rank 0 (scoria_core).
+    assign dfi_wrdata_cs_n_o = '0;
+    assign dfi_rddata_cs_n_o = '0;
+
+    mc_dfi_3p1_plane #(
+        .NUM_RANKS       (NUM_RANKS),
+        .NUM_CS          (NUM_CS),
+        .NUM_BANKS       (NUM_BANKS),
+        .ROW_WIDTH       (ROW_WIDTH),
+        .COL_WIDTH       (COL_WIDTH),
+        .DFI_RATE        (DFI_RATE),
+        .DRAM_BEAT_WIDTH (DRAM_BEAT_WIDTH),
+        .DFI_BEATS_PER_BURST  (BL_PUMICE),
+        .N_SUBCMD        (N_SUBCMD),
+        .SUB_COL_STRIDE  (SUB_COL_STRIDE),
+        .SUB_PHASE_STRIDE(SUB_PHASE_STRIDE),
+        .SUBW_MAX        (SUBW_MAX),
+        .BURST_WORDS     (BURST_WORDS),
+        .RD_EN_CYC       (RD_EN_CYC_CORE),
+        .RD_MAX_OUTSTANDING(RD_RET_DEPTH),
+        .RD_FIFO_DEPTH   (DFI_RD_FIFO_EFF),
+        .WD_FIFO_DEPTH   (DFI_WD_FIFO_EFF),
+        .CMD_FIFO_DEPTH  (DFI_CMD_FIFO_EFF),
+        .DFI_CDC_EN      (DFI_CDC_EN),
+        .CMD_FALLTHRU    (GABBRO_DFI_CMD_FALLTHRU),
+        .CMD_HISTORY_EN  (0),
+        .HIST_T_RFC      (0),
+        .HIST_T_RTW      (0),
+        .HIST_T_WTR      (0)
+    ) u_dfi_plane (
+        .ctl_clk            (aclk),
+        .ctl_rstn           (aresetn),
+        .cmd_valid_i        (w_cmd_v),
+        .cmd_ready_o        (w_cmd_rdy),
+        .cmd_data_i         (w_cmd_data),
+        .wd_valid_i         (w_cm_v),
+        .wd_ready_o         (w_cm_rdy),
+        .wd_data_i          ({w_cm_last, w_cm_strb, w_cm_data}),
+        .rd_valid_o         (w_ret_v),
+        .rd_ready_i         (w_ret_rdy),
+        .rd_data_o          ({w_ret_last, w_ret_resp, w_ret_data}),
+        .init_start_i       (w_init_start),
+        .init_complete_o    (w_init_complete),
+        .rd_ret_busy_o      (w_rd_ret_busy),
+        .rd_beat_lost_o     (w_ev_rd_beat_lost),
+        .dfi_clk            (dfi_clk),
+        .dfi_rstn           (dfi_rstn),
+        .memtype_i          (MEMTYPE),
+        .rd_phase_i         (rd_phase_i),
+        .wr_phase_i         (wr_phase_i),
+        .t_phy_wrlat_i      (t_phy_wrlat_i),
+        .t_rddata_en_i      (t_rddata_en_i),
+        .gear_i             (gear_i),
+        .n_subcmd_i         (w_n_subcmd),
+        .sub_col_stride_i   (w_sub_col_stride),
+        .sub_phase_stride_i (w_sub_phase_stride),
+        .dfi_address_o      (dfi_address_o),
+        .dfi_bank_o         (dfi_bank_o),
+        .dfi_cas_n_o        (dfi_cas_n_o),
+        .dfi_ras_n_o        (dfi_ras_n_o),
+        .dfi_we_n_o         (dfi_we_n_o),
+        .dfi_cs_n_o         (dfi_cs_n_o),
+        .dfi_odt_o          (dfi_odt_o),
+        .dfi_wrdata_o       (dfi_wrdata_o),
+        .dfi_wrdata_en_o    (dfi_wrdata_en_o),
+        .dfi_wrdata_mask_o  (dfi_wrdata_mask_o),
+        .dfi_rddata_en_o    (dfi_rddata_en_o),
+        .dfi_rddata_i       (dfi_rddata_i),
+        .dfi_rddata_valid_i (dfi_rddata_valid_i),
+        .dfi_init_start_o   (dfi_init_start_o),
+        .dfi_init_complete_i(dfi_init_complete_i),
+        // write leveling: ctl_clk side from the training plane, dfi_clk side to the pins
+        .wl_req_cs_n_i      (w_wl_req_cs_n),
+        .wl_wrlvl_cs_n_i    (w_wl_mode_cs_n),
+        .wl_strobe_i        (w_wl_strobe),
+        .wl_ack_cs_n_o      (w_wl_ack_cs_n),
+        .wl_prime_dq_o      (w_wl_prime_dq),
+        .dfi_phylvl_req_cs_n_o (dfi_phylvl_req_cs_n_o),
+        .dfi_phylvl_ack_cs_n_i (dfi_phylvl_ack_cs_n_i),
+        .dfi_phy_wrlvl_cs_n_o  (dfi_phy_wrlvl_cs_n_o),
+        .dfi_wrlvl_strobe_o    (dfi_wrlvl_strobe_o),
+        .dfi_prime_dq_i        (dfi_prime_dq_i)
+    );
+
+    // ======================================================================
+    // Ocelus observability plane (HAS_MON): port monitors on s_axi_*, the
+    // internal events above, everything out on m_axil_mon_*
+    // ======================================================================
+    mc_ocelus_plane #(
+        .HAS_MON         (HAS_MON),
+        .AXI_ID_WIDTH    (IW),
+        .AXI_ADDR_WIDTH  (AW),
+        .MON_ADDR_WIDTH  (32),
+        .ACLK_MHZ        (MON_ACLK_MHZ),
+        .UNIT_ID         (MON_UNIT_ID),
+        .AGENT_RD        (MON_AGENT_RD),
+        .AGENT_WR        (MON_AGENT_WR),
+        .AGENT_CORE      (MON_AGENT_CORE)
+    ) u_ocelus_plane (
+        .aclk                    (aclk),
+        .aresetn                 (aresetn),
+        .tap_arid                (s_axi_arid),
+        .tap_araddr              (s_axi_araddr),
+        .tap_arlen               (s_axi_arlen),
+        .tap_arvalid             (s_axi_arvalid),
+        .tap_arready             (s_axi_arready),
+        .tap_rid                 (s_axi_rid),
+        .tap_rresp               (s_axi_rresp),
+        .tap_rlast               (s_axi_rlast),
+        .tap_rvalid              (s_axi_rvalid),
+        .tap_rready              (s_axi_rready),
+        .tap_awid                (s_axi_awid),
+        .tap_awaddr              (s_axi_awaddr),
+        .tap_awlen               (s_axi_awlen),
+        .tap_awvalid             (s_axi_awvalid),
+        .tap_awready             (s_axi_awready),
+        .tap_wlast               (s_axi_wlast),
+        .tap_wvalid              (s_axi_wvalid),
+        .tap_wready              (s_axi_wready),
+        .tap_bid                 (s_axi_bid),
+        .tap_bresp               (s_axi_bresp),
+        .tap_bvalid              (s_axi_bvalid),
+        .tap_bready              (s_axi_bready),
+        .ev_cal_err_i            (1'b0),               // no LPDDR2 DQ calibration on DDR3
+        .ev_zq_overdue_i         (zq_overdue_o),
+        .ev_ref_pending_i        (w_ref_pending),         // mc_xddr3_refresh_ctrl backlog
+        .ev_aw_ragged_i          (w_ev_aw_ragged),
+        .ev_rd_beat_lost_i       (w_ev_rd_beat_lost),
+        .ev_ret_orphan_i         (w_ev_ret_orphan),
+        .ev_init_done_i          (init_done_o),
+        .ev_init_state_i         (5'd0),               // the DDR3 init sequencer exports no state
+        .ev_dir_flip_i           (w_ev_dir_flip),
+        .ev_dir_i                (w_ev_dir),
+        .ev_dir_cause_i          (w_ev_dir_cause),
+        .ev_dir_batch_i          (w_ev_dir_batch),
+        .ev_cmd_accept_i         (w_ev_accept),
+        .ev_cmd_accept_op_i      (w_ev_accept_op),
+        .ev_accept_to_pre_i      (w_ev_to_pre),
+        .ev_store_wr_full_i      (aw_push_valid && !aw_push_ready),
+        .ev_store_rd_full_i      (ar_push_valid && !ar_push_ready),
+        .ev_ring_full_i          (!rt_alloc_ready),
+        .cfg_rd_enable           (mon_cfg_i.rd_enable),
+        .cfg_wr_enable           (mon_cfg_i.wr_enable),
+        .cfg_core_enable         (mon_cfg_i.core_enable),
+        .cfg_error_enable        (mon_cfg_i.error_enable),
+        .cfg_compl_enable        (mon_cfg_i.compl_enable),
+        .cfg_timeout_enable      (mon_cfg_i.timeout_enable),
+        .cfg_threshold_enable    (mon_cfg_i.threshold_enable),
+        .cfg_timeout_us          (mon_cfg_i.timeout_us),
+        .cfg_freq_sel            (mon_cfg_i.freq_sel),
+        .cfg_active_threshold    (mon_cfg_i.active_threshold),
+        .cfg_latency_threshold   (mon_cfg_i.latency_threshold),
+        .cfg_axi_pkt_mask        (mon_cfg_i.axi_pkt_mask),
+        .cfg_core_ev_en          (mon_cfg_i.core_ev_en),
+        .cfg_err_select          (mon_cfg_i.err_select),
+        .cfg_base_addr           (mon_cfg_i.base_addr),
+        .cfg_limit_addr          (mon_cfg_i.limit_addr),
+        .cfg_flush_watermark     (mon_cfg_i.flush_watermark),
+        .cfg_err_base_addr       (mon_cfg_i.err_base_addr),
+        .cfg_err_limit_addr      (mon_cfg_i.err_limit_addr),
+        .cfg_err_flush_watermark (mon_cfg_i.err_flush_watermark),
+        .m_axil_awvalid          (m_axil_mon_awvalid),
+        .m_axil_awready          (m_axil_mon_awready),
+        .m_axil_awaddr           (m_axil_mon_awaddr),
+        .m_axil_awprot           (m_axil_mon_awprot),
+        .m_axil_wvalid           (m_axil_mon_wvalid),
+        .m_axil_wready           (m_axil_mon_wready),
+        .m_axil_wdata            (m_axil_mon_wdata),
+        .m_axil_wstrb            (m_axil_mon_wstrb),
+        .m_axil_bvalid           (m_axil_mon_bvalid),
+        .m_axil_bready           (m_axil_mon_bready),
+        .m_axil_bresp            (m_axil_mon_bresp),
+        .irq_o                   (mon_irq_o),
+        .err_rec_count           (mon_stat_o.err_rec_count),
+        .rd_error_count          (mon_stat_o.rd_error_count),
+        .wr_error_count          (mon_stat_o.wr_error_count),
+        .rd_compl_count          (mon_stat_o.rd_compl_count),
+        .wr_compl_count          (mon_stat_o.wr_compl_count),
+        .core_error_count        (mon_stat_o.core_error_count),
+        .dropped_count           (mon_stat_o.dropped_count)
+    );
+
+endmodule : gabbro_core
