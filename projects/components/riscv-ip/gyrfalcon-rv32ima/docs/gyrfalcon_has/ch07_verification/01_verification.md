@@ -29,7 +29,7 @@ PRD §5. Directed tests reach the cases a person thinks of; an out-of-order core
 |------|------|-------|--------|
 | rv32ui, rv32mi | riscv-tests, peregrine's runner by path, spike lockstep at func and full | 1 | **Built**: 42/42, 12/12 (peregrine's four rv32mi exclusions) |
 | rv32um, arch-test M | | 2 | **Built**: rv32um, arch-test M 8/8, on both multiply builds |
-| arch-test I, Zifencei, privilege | The 3.10.0 pin, common-rv32i's shared harness | 2-5 | **Built**: Zifencei (stage 2); I and privilege planned |
+| arch-test I, Zifencei, privilege | The 3.10.0 pin, common-rv32i's shared harness | 2-5 | **Built**: Zifencei (stage 2); I (39) and privilege (15) 2026-12-02, on both builds and both recovery modes |
 | rv32ua, arch-test A | gyrfalcon-A | 6 | **Built**: rv32ua 10/10 (amocas_w / amocas_d excluded: Zacas, not in gyrfalcon-A), arch-test `rv32i_m/A` 9/9 (spike and Sail agree), rv32ui / rv32mi again on the A flavor; both builds, both modes |
 | Rename directed | WAW, WAR, x0 as destination, chains, free-list exhaustion at the sizing invariant | 1 | **Built** (`rename_basic.s`); intra-pair dependence in the random streams' pair shapes (stage 3) |
 | Memory directed | Forwarding, youngest store wins, partial overlap, load behind an unknown store address, buffer full, fence, wrong-path store squash; the uncached window | 1, 5 | **Built** (`mem_basic.s`; the uncached window in peregrine's `io_basic.s` on the cached build) |

@@ -40,6 +40,7 @@ The instruction cache is a common-rv32i block since common-rv32i TASK-004: direc
 | `LINE_BYTES` | `64` | `ICACHE_LINE` |
 | `AXI_DW` | `64` | `AXI_DW` |
 | `AXI_IW` | `4` | `AXI_IW` |
+| `PC_FREE` | `1'b0` | the default |
 
 : u_icache (rv32_icache) parameters in peregrine_top
 

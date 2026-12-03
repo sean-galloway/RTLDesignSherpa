@@ -1,7 +1,7 @@
 # ISSUE-001: `fence` lets younger cached loads issue before older stores drain; PRD §4.5 says it does not
 
 **Priority:** P3
-**Status:** open
+**Status:** closed (2026-12-02)
 **Owner:** owner decision (filed by Claude 2026-12-02, found while writing the TASK-005 book)
 
 ## What
@@ -36,3 +36,12 @@ stores are still in the buffer. The MAS memory page describes the RTL.
 
 The book (TASK-005, Chapter 7) teaches the RTL as built and uses this as
 the example of an ordering one hart cannot observe.
+
+## Resolution (2026-12-02, owner)
+
+Owner: "amend the PRD to match the RTL, or add the load hold before any
+second agent exists." Read as both halves: PRD §4.5 and G17 now describe
+the RTL (a fence commits on an empty store buffer; younger cached loads
+are not held), and the load hold is written into §4.5 and §4.9 as a
+precondition of the coherent-rig hook, to be built before any second
+agent observes memory. No RTL change.

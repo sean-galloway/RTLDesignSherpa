@@ -36,7 +36,7 @@ gyrfalcon is built in six stages, each gated before the next (PRD §7, riscv-ip/
 
 : TASK-001 stages and their status
 
-After stage 6, as their own items (PRD §7): targeted formal (§5; built 2026-12-01, TASK-003), the FPGA measurement on the Nexys A7 (G22; first taken at stage 4 to pick the restore point, 38 to 40 MHz; the finished design 31 to 32 MHz, measured 2026-12-02, TASK-004), these books at their next revision, the book *Simplified RV32IMA: gyrfalcon - out-of-order execution* (written 2026-12-02, TASK-005), and core_drills mode 4 (the rename / ROB viewer).
+After stage 6, as their own items (PRD §7): targeted formal (§5; built 2026-12-01, TASK-003), the FPGA measurement on the Nexys A7 (G22; first taken at stage 4 to pick the restore point, 38 to 40 MHz; the finished design 31 to 32 MHz, measured 2026-12-02, TASK-004), these books at their next revision, the book *Simplified RV32IMA: gyrfalcon - out-of-order execution* (written 2026-12-02, TASK-005), and core_drills mode 4 (the rename / ROB viewer; built 2026-12-02, TASK-006, replaying the RTL from a fixture this regression keeps).
 
 ## Structure by structure
 

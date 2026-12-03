@@ -32,13 +32,20 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
     name: 'packs: schema, programs, look cycles, streams, citations',
     run: function (t) {
       var packs = CORED.listPacks();
-      t.deepEq(packs.map(function (p) { return p.id; }), ['merlin', 'peregrine'], 'two packs');
+      t.deepEq(packs.map(function (p) { return p.id; }), ['merlin', 'peregrine', 'gyrfalcon'], 'three packs');
       var MF = G.CORED_FIXTURES.merlin_pipe;
       var BF = G.CORED_FIXTURES.bpred_streams;
       packs.forEach(function (pack) {
         var v = CORED.validatePack(pack);
         t.ok(v.ok, pack.id + ' validates' + (v.ok ? '' : ': ' + v.errors.join('; ')));
         t.ok(pack.cite.rtl.length > 0 && pack.cite.prd, pack.id + ' cites its PRD and RTL');
+        // A GNU-assembled pack (gyrfalcon: M and A code) has no app-side
+        // assembly or merlin run; test_rob holds its programs to the RTL fixture.
+        if (pack.assembler === 'gnu') {
+          t.ok(pack.programs.every(function (p) { return p.cite && p.look.length > 0; }),
+               pack.id + ': every program has a citation and look notes');
+          return;
+        }
         pack.programs.forEach(function (p) {
           var tag = pack.id + '/' + p.id;
           var a = CORED.assemble(p.asm);

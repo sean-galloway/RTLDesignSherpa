@@ -59,7 +59,7 @@ var LAUNCHER_APPS = [
     id: 'core_drills',
     name: 'RISC-V Core Drills',
     href: 'core_drills/',
-    blurb: 'Pipeline stage viewer, hazard quiz and branch-predictor drill for the merlin and peregrine cores'
+    blurb: 'Pipeline stage viewer, hazard quiz, branch-predictor drill and rename / ROB viewer for the merlin, peregrine and gyrfalcon cores'
   },
   {
     id: 'articles',

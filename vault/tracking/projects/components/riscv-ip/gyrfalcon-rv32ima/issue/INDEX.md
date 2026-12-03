@@ -12,19 +12,19 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 0 | done (kept for history) |
+| [closed/](closed/) | 1 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
-- **ISSUE-001** — `fence` lets younger cached loads issue before older stores drain; PRD §4.5 says it does not (invisible on one hart; decide: amend PRD or hold loads)
+
+(none)
 
 ## Active
 
 (none)
 
 ## Closed
-
-(none)
+- **ISSUE-001** — `fence` lets younger cached loads issue before older stores drain. Closed 2026-12-02: PRD §4.5 amended to the RTL; the load hold is a precondition of the §4.9 coherent-rig hook

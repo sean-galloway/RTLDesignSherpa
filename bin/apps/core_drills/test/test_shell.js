@@ -26,7 +26,7 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
   var ORDER = require(path.join(__dirname, 'load_order.js'));
   var appRoot = path.join(__dirname, '..');
   var MODE_IDS = CORED.MODES.slice();
-  var USED = ['stage', 'hazard', 'bpred'];
+  var USED = ['stage', 'hazard', 'bpred', 'rob'];
 
   function makeEl(tag) {
     var el = { tagName: tag, children: [], listeners: {}, className: '', textContent: '',
@@ -120,7 +120,7 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
       t.eq(mounts.stage, 1, 'boot mounts the first pack\'s first mode (stage)');
       t.eq(fakeWindow.location.hash, '#/stage/merlin', 'boot writes the hash');
       t.eq(tab('bpred').disabled, true, 'bpred tab disabled for merlin');
-      t.eq(tab('rob').disabled, true, 'rob tab reserved (disabled)');
+      t.eq(tab('rob').disabled, true, 'rob tab disabled for merlin');
       t.eq(tab('fpsched').disabled, true, 'fpsched tab reserved (disabled)');
       click('hazard');
       t.eq(mounts.hazard, 1, 'hazard mounts on first visit');
@@ -146,6 +146,12 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
       t.eq(mounts.stage, 2, 'the same item again re-mounts nothing');
       nav('#/bpred/merlin');
       t.eq(fakeWindow.location.hash, '#/bpred/peregrine', 'a mode the pack lacks falls to a pack that has it');
+      byId['pack-picker'].value = 'gyrfalcon';
+      byId['pack-picker'].fire('change');
+      t.eq(mounts.rob, 1, 'switching to gyrfalcon mounts the ROB viewer');
+      t.eq(fakeWindow.location.hash, '#/rob/gyrfalcon', 'hash follows to the rob mode');
+      nav('#/rob/gyrfalcon/mispredict');
+      t.eq(items.rob, 'mispredict', 'a rob deep link passes the program');
     } finally {
       USED.forEach(function (m) { delete CORED[m + 'Mode']; });
       delete globalThis.window;

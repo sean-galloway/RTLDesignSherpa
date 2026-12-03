@@ -549,3 +549,10 @@ the worked version, with measured miss rates replacing the assumed ones.
   that name peregrine are answered in place: G2 (§4.2), G3 (§4.8), G4
   (§3), G6 (§2) and G7 (§4.5). G8, the naming divergence between machine
   mode and supervisor mode, is the book's.
+- 2026-12-02: §5's arch-test `I` and `privilege` were listed but never
+  run (found by gyrfalcon's TASK-005). Both added to
+  `test_peregrine_arch.py` on the cacheless and cached builds: I 39/39,
+  privilege 15/15. The shared runner gained the privilege suite's
+  trap-handler define and machine-mode-only references (spike
+  `--priv=m`, a Sail override down to `rv32i_zicsr`). Full regression
+  119/119 from clean-all.

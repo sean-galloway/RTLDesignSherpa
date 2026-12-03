@@ -32,7 +32,7 @@ The suite lives in `peregrine-rv32im/dv/tests` (Pattern B cocotb tests, Verilato
 | Test | Device under test | What it checks |
 |------|-------------------|----------------|
 | `test_peregrine_battery` | cacheless core | rv32ui, rv32mi, rv32um from `vendor/riscv-tests`, in spike lockstep (pc, insn, every trap's kind and epc); both `MUL_DSP` builds |
-| `test_peregrine_arch` | both builds | riscv-arch-test 3.10.0 `rv32i_m/M` and `Zifencei`, signatures equal to spike's and Sail's |
+| `test_peregrine_arch` | both builds | riscv-arch-test 3.10.0 `rv32i_m/I`, `M`, `Zifencei` and `privilege`, signatures equal to spike's and Sail's |
 | `test_peregrine_irq` | cacheless core | Self-checking interrupt program with a seeded random re-raise delay |
 | `test_peregrine_mext` | cacheless core | Generated programs of 15 hazard shapes around M instructions; register compare, RVFI shadow regfile, spike lockstep; interrupt and `mem_wait` variants, with interrupts taken on running M instructions and every `mepc` read held to the shadow trap-CSR model; a latency test of back-to-back divides under the timer, bounded at 40 cycles (measured 38) |
 | `test_peregrine_predictor` | cacheless core | The PRD §5 predictor streams on both `BP_EN` builds, every retired prediction held to a model; the A/B comparison |
@@ -57,6 +57,8 @@ The suite lives in `peregrine-rv32im/dv/tests` (Pattern B cocotb tests, Verilato
 | rv32um | 8/8 | Both `MUL_DSP` builds |
 | riscv-arch-test `rv32i_m/M` | 8/8 | Cacheless on both `MUL_DSP` settings, and cached |
 | riscv-arch-test `Zifencei` | 1/1 | Cached and cacheless |
+| riscv-arch-test `rv32i_m/I` | 39/39 | Cached and cacheless (2026-12-02) |
+| riscv-arch-test `privilege` | 15/15 | Cached and cacheless (2026-12-02); references configured machine-mode-only |
 
 : ISA battery results
 

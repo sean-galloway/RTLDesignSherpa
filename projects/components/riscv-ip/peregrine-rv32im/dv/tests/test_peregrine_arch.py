@@ -5,7 +5,7 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: test_peregrine_arch
-# Purpose: riscv-arch-test 3.10.0 rv32i_m/M and rv32i_m/Zifencei on
+# Purpose: riscv-arch-test 3.10.0 rv32i_m/I, M, Zifencei and privilege on
 #          peregrine: each test's signature region, read from the TB memory
 #          after the tohost store, against the RISCOF reference signature
 #          (spike and Sail agree).  The cacheless core (peregrine_tb_top, both
@@ -30,7 +30,8 @@ remu-01; func and full run all eight rv32i_m/M tests.  Zifencei: Fencei
 (self-modifying code across fence.i) at every level.
 
 Cells: cacheless M on MUL_DSP 0 and 1, cacheless Zifencei, and the cached
-build (CACHE_EN=1) on M and Zifencei.  On the cached build a store sits in
+build (CACHE_EN=1) on M and Zifencei; I and privilege (ecall, ebreak and
+the misaligned load / store / jump traps, PRD §5) on both builds.  On the cached build a store sits in
 amber until written back, so the TB cleans amber after the tohost store
 (ArchSysTB) before it reads the signature from memory.
 """
@@ -89,7 +90,8 @@ async def cocotb_test_peregrine_arch(dut):
 # instructions already in the pipeline behind it ran stale and Fencei failed
 # 2 of 6 signature words (measured 2026-11-24).
 CELLS = [(0, "M", 0), (0, "M", 1), (0, "Zifencei", 0),
-         (1, "M", 0), (1, "Zifencei", 0)]
+         (1, "M", 0), (1, "Zifencei", 0),
+         (0, "I", 0), (0, "privilege", 0), (1, "I", 0), (1, "privilege", 0)]
 
 
 def _cell_name(cache_en, ext, mul_dsp):

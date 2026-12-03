@@ -287,7 +287,29 @@ def param_table(mod):
     return "\n".join(rows) + f"\n\n: {mod} parameters\n"
 
 
-RE_CONN = re.compile(r"^\s*\.(\w+)\s*\((.*)\)\s*,?\s*$")
+RE_CONN_HEAD = re.compile(r"\s*,?\s*\.(\w+)\s*\(")
+
+
+def split_conns(line):
+    """Every `.name (expr)` on one line, as [(name, expr)], or None when the
+    line is not a list of named connections.  Parentheses inside expr are
+    balanced, so `.a (f(x)), .b ()` gives [('a', 'f(x)'), ('b', '')]."""
+    out, i = [], 0
+    while i < len(line):
+        if not line[i:].strip(" \t,"):
+            break
+        m = RE_CONN_HEAD.match(line, i)
+        if not m:
+            return None
+        depth, j = 1, m.end()
+        while j < len(line) and depth:
+            depth += {"(": 1, ")": -1}.get(line[j], 0)
+            j += 1
+        if depth:
+            return None
+        out.append((m.group(1), line[m.end():j - 1]))
+        i = j
+    return out or None
 
 
 def find_instance(parent, inst):
@@ -308,14 +330,14 @@ def find_instance(parent, inst):
             line = line.split("//", 1)[0].rstrip()
             if not line.strip():
                 continue
-            cm = RE_CONN.match(line)
-            if not cm:
+            found = split_conns(line)
+            if not found:
                 raise SystemExit(f"{parent}.{inst}: cannot parse '{line.strip()}'")
-            name, expr = cm.group(1), cm.group(2).strip()
-            if dest == "p":
-                params[name] = expr
-            else:
-                conns.append((name, expr))
+            for name, expr in found:
+                if dest == "p":
+                    params[name] = expr.strip()
+                else:
+                    conns.append((name, expr.strip()))
     return m.group(1), params, conns
 
 

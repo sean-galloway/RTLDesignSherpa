@@ -162,8 +162,9 @@ library's `math_ieee754_2008_fp32_*` blocks end-to-end.
   gate.
 - **Drill app** — `bin/apps/core_drills` (ddr_drills architecture):
   pipeline stage-viewer with forwarding arrows, hazard quiz,
-  branch-predictor drill, and a rename/ROB viewer. App design gets its
-  own doc once merlin's RTL is fixed.
+  branch-predictor drill, and a rename/ROB viewer, each held to the RTL
+  by a fixture the core's regression keeps. Mechanics:
+  `vault/handbook/tools/apps/core-drills.md`.
 
 ## References and layout
 

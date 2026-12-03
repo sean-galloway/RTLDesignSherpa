@@ -25,8 +25,10 @@ references and requires them to agree.
   command when the tree is missing. 3.10.0 is the last 3.x release; 4.x is
   a different framework, not a version bump.
 - **Scope:** `rv32i_m/I`, 39 tests, on kestrel, merlin and gatling;
-  `rv32i_m/M`, 8 tests, on peregrine (2026-11-23). The A and F rungs add
-  their directories when they land.
+  `rv32i_m/M`, 8 tests, on peregrine (2026-11-23). The cores with traps
+  (peregrine, gyrfalcon) also run `I`, `Zifencei` and `privilege` (15
+  tests: ecall, ebreak, the misaligned load / store / branch / jump
+  traps; 2026-12-02), and gyrfalcon-A runs `A`.
   - The extension is a parameter of the runner (`ext="I"` default,
     `ext="M"`). It picks the source directory, `-march` (`rv32i` or
     `rv32im`) and spike's `--isa`, and the gate subset (M: mul-01,
@@ -77,6 +79,31 @@ references and requires them to agree.
   pair diffs with any tool.
 
 ## Traps
+
+- **Each test's `RVTEST_CASE` line carries its build defines.** RISCOF
+  reads them; this harness does not parse them, so a suite that needs one
+  gets it from `EXT_DEFS`. Every privilege test declares
+  `rvtest_mtrap_routine=True`. Without it the suite's trap handler is not
+  assembled, the first `ecall` jumps to an `mtvec` of 0, and spike
+  instruction-faults in a loop until the 120 s timeout: 15 of 15 "hung"
+  (2026-12-02). `TEST_CASE_1` picks case 1, which is the trapping,
+  Zicsr, no-C variant the falcon cores implement.
+- **A trap-taking suite needs references that model the core.** The
+  privilege handler reads `misa` and branches on it (bit 7, H), and the
+  misaligned tests' results depend on whether misaligned data traps and
+  whether C makes a 2-byte target legal. Sail's default RV32 config is
+  `rv32imafdcbvh` plus about 70 Z and S extensions, with misaligned
+  loads and stores allowed; against spike `rv32i_zicsr` it disagreed on
+  15 of 15. The harness now runs spike with `--priv=m` and Sail with an
+  override generated from `--print-default-config` (`SAIL_KEEP`): every
+  extension off but Zicsr, V `Disabled`, misaligned data an alignment
+  exception. Sail validates the merged config and refuses an inconsistent
+  one, so the override also sets FS / VS read-only zero, 32-bit physical
+  addresses and 32-bit `mhpmevent`. It then reports `rv32i_zicsr`, and
+  the two agree on 15 of 15. The suites that take no traps keep the
+  default references. The DUT runs the same handler, so its `misa` has to
+  match too: the cores report I (+M, +A), and the handler tests none of
+  those bits.
 
 - **Build with `-mno-relax`.** `arch_test.h`'s fixed-length `LA()` pads
   with `.option rvc` alignment. With linker relaxation on, the linker

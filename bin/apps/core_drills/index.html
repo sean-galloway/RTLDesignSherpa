@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RISC-V Core Drills</title>
-<link rel="stylesheet" href="style.css?v=20261128">
+<link rel="stylesheet" href="style.css?v=20261202">
 </head>
 <body>
 
@@ -12,7 +12,7 @@
   <a class="all-apps" href="../">All apps</a>
   <h1>RISC-V Core Drills</h1>
   <p class="tagline">The cores as built: a merlin stage viewer and hazard quiz,
-     and a peregrine branch-predictor drill.</p>
+     a peregrine branch-predictor drill, and a gyrfalcon rename / ROB viewer.</p>
   <div class="pack-bar">
     <label for="pack-picker">Core</label>
     <select id="pack-picker" aria-label="Core pack"></select>
@@ -31,7 +31,7 @@
   <section id="mode-stage" class="mode-container" aria-label="Stage viewer"></section>
   <section id="mode-hazard" class="mode-container" aria-label="Hazard quiz"></section>
   <section id="mode-bpred" class="mode-container" aria-label="Predictor drill"></section>
-  <section id="mode-rob" class="mode-container" aria-label="Reorder buffer (reserved)"></section>
+  <section id="mode-rob" class="mode-container" aria-label="ROB viewer"></section>
   <section id="mode-fpsched" class="mode-container" aria-label="FP scheduler (reserved)"></section>
 </main>
 
@@ -55,12 +55,16 @@
 <script src="js/pipe_mutants.js?v=20261128"></script>
 <script src="js/quizgen.js?v=20261128"></script>
 <script src="js/bpred.js?v=20261128"></script>
+<script src="js/rob.js?v=20261202"></script>
 <script src="packs/merlin.js?v=20261128"></script>
 <script src="packs/peregrine.js?v=20261128"></script>
+<script src="packs/gyrfalcon.js?v=20261202"></script>
 <script src="test/fixtures/bpred_streams.js?v=20261128"></script>
+<script src="test/fixtures/gyrfalcon_rob.js?v=20261202"></script>
 <script src="js/stageview.js?v=20261128"></script>
 <script src="js/hazardquiz.js?v=20261128"></script>
 <script src="js/bpreddrill.js?v=20261128"></script>
+<script src="js/robview.js?v=20261202"></script>
 <script src="js/app.js?v=20261128"></script>
 
 </body>

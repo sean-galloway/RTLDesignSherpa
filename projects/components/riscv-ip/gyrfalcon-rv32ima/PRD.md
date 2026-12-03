@@ -229,8 +229,14 @@ breaks the invariant fails elaboration.
 - **Non-speculative accesses.** An access to the uncached window
   (`UC_BASE`/`UC_MASK`, peregrine P7) executes only at the ROB head, since
   an MMIO read can have side effects that cannot be undone (G15).
-- **`fence`** drains the store buffer before younger memory operations
-  issue. **`fence.i`** is peregrine's P10 sequence (D$ clean-all, I$
+- **`fence`** commits only when the store buffer has drained. **AMENDED
+  2026-12-02 (owner, ISSUE-001): younger cached loads are not held behind
+  it.** On one hart nothing can observe the difference: a younger load to
+  a buffered address forwards or waits (G14), and an uncached access runs
+  at the ROB head, after the fence. Before any second agent observes
+  memory (the coherent rig of §4.9, DMA), younger loads must wait behind
+  an uncommitted fence; that hold is a precondition of the §4.9 hook.
+  **`fence.i`** is peregrine's P10 sequence (D$ clean-all, I$
   invalidate, flush), issued from the ROB head.
 
 ### 4.6 Recovery: `RECOVERY_MODE`
@@ -244,11 +250,15 @@ a measured book result (spec, ruled 2026-10-11; alignment memo R2):
   one cycle, younger ROB/RS/LSQ entries are invalidated by an age compare,
   and fetch redirects. Dispatch stalls when every checkpoint is in use
   (G13).
-- **`FLUSH_RESTART`** (book-canonical; S&L §5.1.4, H&P §3.7). A
+- **`FLUSH_RESTART`** (book-canonical; H&P §3.7). A
   mispredicted branch is marked; when it reaches the ROB head, everything
   is flushed, the committed map is copied over the speculative map, and
   fetch restarts. Simpler, and slower by the time the branch waits to
-  reach the head.
+  reach the head. **AMENDED 2026-12-02 (owner, "follow the book"):** this
+  row cited S&L §5.1.4 beside H&P, but S&L removes the wrong path by
+  speculation tags when the branch resolves, which is the early recovery
+  `CKPT_RESTORE` performs with an age compare; the book (Chapter 5) has
+  the comparison.
 
 A **trap** recovers the `FLUSH_RESTART` way in both modes: traps are taken
 at the ROB head, where the committed map is the right state.
@@ -295,7 +305,8 @@ Generate-gated on `A_EXT` (spec):
   it. Uniprocessor-first: nothing else clears it until a coherent rig
   exists, and that hook is explicit — a snoop touching the reserved line
   must clear it, which is the onyx N2 activation (onyx PRD N2, OPEN until
-  that rig is designed).
+  that rig is designed). The same rig needs `fence` to hold younger
+  loads first (§4.5, ISSUE-001).
 - **LR/SC and AMOs execute non-speculatively at the ROB head**, after the
   store buffer drains, as read-modify-writes through the memory pipe
   (G20). Executing them speculatively would put a reservation and a
@@ -376,7 +387,7 @@ Generate-gated on `A_EXT` (spec):
 | G14 | Memory disambiguation and buffer | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** conservative (a load waits for every older store address), no dependence prediction or replay; store buffer 8 entries; partial overlap waits for the drain | LSU, CPI |
 | G15 | D$ and MMIO | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** amber as in peregrine (blocking, 1-cycle hit); uncached-window accesses execute only at the ROB head. A non-blocking D$ (jet) is out of scope for this PRD. Built at stage 5 (2026-12-01) with per-port stalls (the stage-5 review: an I$ refill stops fetch, a D$ miss the LSU, the rest runs); an uncached load reads only as the drained head and is not interruptible from its issue to its commit | memory path |
 | G16 | Reuse of peregrine RTL | **DECIDED 2026-11-29, revised (owner: "can the reused parts be stored in the common area?"):** the blocks gyrfalcon reuses move from peregrine to `common-rv32i`, renamed off the `peregrine_` prefix, and both cores instantiate them (the P11 precedent: one shared source behind parameters, not copies). Unchanged moves: `peregrine_mdu`, `peregrine_clint`, `peregrine_axi4_arb`, `peregrine_uc_axi`. `peregrine_csr` moves with its CSR and trap constants split out of `peregrine_pkg` into a common package and gains `A_EXT` for `misa.A`. **DECIDED 2026-11-29 (owner, "follow your recommendations"):** `peregrine_bpred` and `peregrine_icache` move too, behind a `FETCH_W` parameter (default 1, peregrine's logic unchanged; 2 delivers gyrfalcon's fetch pair, G12), rather than diverging gyrfalcon copies. Gate for the move: peregrine FULL, riscv-formal 52/52, core_props / top_props and the 75 MHz OOC check unchanged; `peregrine_top`'s interface unchanged, so hive is unaffected | common-rv32i, peregrine filelists / tests / formal / MAS |
-| G17 | Serializing instructions | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** CSR ops, `mret`, `ecall`, `ebreak` and `fence.i` wait for an empty ROB, execute alone and restart the front end; `fence` only drains the store buffer; `wfi` stays peregrine's no-op | dispatch, CPI on CSR-heavy code |
+| G17 | Serializing instructions | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** CSR ops, `mret`, `ecall`, `ebreak` and `fence.i` wait for an empty ROB, execute alone and restart the front end; `fence` only drains the store buffer (younger cached loads are not held; §4.5 amended 2026-12-02, ISSUE-001); `wfi` stays peregrine's no-op | dispatch, CPI on CSR-heavy code |
 | G18 | Random stream source | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** a house generator in `dv/` (constrained-random RV32IM/IMA streams that always terminate, seeds logged), with riscv-dv as the alternative if the house generator's coverage stalls | DV effort |
 | G19 | RVFI extras | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** `NRET = COMMIT_W`; add per-slot ROB index, issue order and dispatch-to-commit latency for the TB and core_drills mode 4 | RVFI, drill |
 | G20 | A-extension execution | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** LR/SC/AMO non-speculative at the ROB head after the store buffer drains; reservation granularity one aligned word. Built at stage 6 (2026-12-01): the head A unit on the data port, the A op dispatching normally (one in flight) with younger loads held behind it; the reservation cleared by any SC, trap or mret | LSU, gyrfalcon-A formal |
@@ -412,7 +423,10 @@ Generate-gated on `A_EXT` (spec):
    (alignment R3), and the H&P §3.7 divergence stated. Written 2026-12-02 (TASK-005,
    `docs/simplified_rv32ima/`, 0.1).
 6. core_drills mode 4, the rename/ROB viewer, held to the RTL by a
-   generated fixture as modes 1–3 are.
+   generated fixture as modes 1–3 are. Built 2026-12-02 (TASK-006;
+   design `docs/superpowers/specs/2026-12-02-core-drills-rob-viewer-design.md`,
+   six owner decisions): five programs replayed from the RTL under both
+   recovery modes, `test_gyrfalcon_drill_fixture.py` in this regression.
 
 Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
 
@@ -505,3 +519,15 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   second it did, at 31-32 MHz against 75. Found while writing: ISSUE-001
   (`fence` does not hold younger loads; §4.5 says it does), and the
   riscv-arch-test I and privilege suites listed in §5 were never run.
+- 2026-12-02: owner rulings. ISSUE-001: §4.5 and G17 amended to the RTL,
+  and the load hold made a precondition of the §4.9 hook (closed). §4.6:
+  the S&L §5.1.4 citation moved off `FLUSH_RESTART` ("follow the book").
+  §5: arch-test `I` (39) and `privilege` (15) added to
+  `test_gyrfalcon_arch.py` on both builds and both recovery modes; the
+  shared runner gained the privilege suite's trap-handler define and
+  references that model a machine-mode-only core (spike `--priv=m`, a
+  Sail override down to `rv32i_zicsr`). Full regression 396/396 from
+  clean-all.
+- 2026-12-02: §7 item 6 built (TASK-006): core_drills mode 4, the ROB
+  Viewer, all six design decisions as recommended (owner, "accept all
+  six"). Every PRD §7 item is now done.

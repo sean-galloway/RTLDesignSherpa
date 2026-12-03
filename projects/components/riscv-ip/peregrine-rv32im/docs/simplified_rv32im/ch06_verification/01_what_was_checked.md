@@ -7,7 +7,7 @@ of peregrine's verification is which check covers which blind spot.
 |-------|--------------|----------------|--------------------|
 | riscv-tests batteries | rv32ui 42/42, rv32um 8/8, rv32mi 12/16 (four need hardware P6 leaves out) | The ISA, self-checked by each test | Timing; anything a test does not exercise |
 | spike lockstep | Every battery image, instruction by instruction | Retired PC, instruction and every trap's kind and `mepc` match the reference | Prediction; anything spike cannot model |
-| riscv-arch-test | `rv32i_m/M` 8/8 and `Zifencei`, signatures equal to spike's and Sail's | Architectural results | Same as above |
+| riscv-arch-test | `rv32i_m/I` 39/39, `M` 8/8, `Zifencei` and `privilege` 15/15, signatures equal to spike's and Sail's | Architectural results | Same as above |
 | RVFI shadow checks | A shadow register file and CSR model on every retire | Every operand read and every result, on every beat | Prediction (it is not architectural) |
 | Predictor retire-stream check | Every retired guess against the model (Section 2.4) | Prediction and the mispredict flag | Beats where the allowed states disagree |
 | riscv-formal | 52 checks on the cacheless build, both multiplier builds | Every instruction, PC flow, register file, liveness, with the predictor and traps live | Interrupts (tied off); CSR checks (no `rvfi_csr_*` ports) |

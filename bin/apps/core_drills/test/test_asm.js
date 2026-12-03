@@ -76,7 +76,7 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
       // Golden: GNU as words, from the merlin fixture.
       var F = G.CORED_FIXTURES && G.CORED_FIXTURES.merlin_pipe;
       t.ok(!!F, 'merlin fixture loaded');
-      CORED.listPacks().forEach(function (pack) {
+      CORED.listPacks().filter(function (pk) { return pk.assembler !== 'gnu'; }).forEach(function (pack) {
         pack.programs.forEach(function (p) {
           var key = pack.id + '/' + p.id;
           var fx = F && F.programs[key];

@@ -95,7 +95,7 @@ var SUITES = (typeof window !== 'undefined' ? window : globalThis).CORED_TEST_SU
            'unread_fields: addi, lui and jal do not stall on a field they do not read; the real consumer does');
 
       // Every instruction retires once, in program order, at most one per cycle.
-      CORED.listPacks().forEach(function (pack) {
+      CORED.listPacks().filter(function (pk) { return pk.assembler !== 'gnu'; }).forEach(function (pack) {
         pack.programs.forEach(function (p) {
           var w = CORED.assemble(p.asm).words;
           var res = PM.simulate(w);

@@ -49,6 +49,7 @@ how to fetch it when it is missing.  Sail is the pinned release binary in
 ``vendor/sail-riscv``; ``ensure_sail`` checks the version the same way.
 """
 
+import json
 import os
 import struct
 import subprocess
@@ -66,17 +67,38 @@ DUT_ENV = Path(__file__).resolve().parent / "dut_model"
 # multiply, one signed divide, one unsigned remainder; Zifencei has one test.
 GATE_TESTS = ("add-01", "lw-align-01", "sw-align-01")
 GATE_TESTS_BY_EXT = {"I": GATE_TESTS, "M": ("mul-01", "div-01", "remu-01"),
-                     "Zifencei": ("Fencei",), "A": ("amoadd.w-01", "amoswap.w-01")}
+                     "Zifencei": ("Fencei",), "A": ("amoadd.w-01", "amoswap.w-01"),
+                     "privilege": ("ecall", "ebreak", "misalign-lw-01")}
 
 # Extension -> (-march, spike --isa).  M adds the multiply/divide opcodes the
 # M tests are built from; I stays rv32i, so an RV32I core's build is unchanged.
 # Zifencei (Fencei.S, self-modifying code) adds fence.i (peregrine TASK-001
 # stage 4, whose split I$ / write-back D$ it exercises).  A (the nine word
 # AMOs at this pin; gyrfalcon-A, riscv-ip/gyrfalcon-rv32ima TASK-001 stage 6)
-# adds the A opcodes.
+# adds the A opcodes.  privilege (ecall, ebreak and the misaligned
+# load / store / jump traps) needs a core with machine-mode traps
+# (peregrine, gyrfalcon); Zicsr for the tests' own CSR reads.
 EXT_ISA = {"I": ("rv32i", "rv32i"), "M": ("rv32im", "rv32im"),
            "Zifencei": ("rv32i_zifencei", "rv32i_zifencei"),
-           "A": ("rv32ia", "rv32ia")}
+           "A": ("rv32ia", "rv32ia"),
+           "privilege": ("rv32i_zicsr", "rv32i_zicsr")}
+
+# Per-extension defines.  RISCOF takes these from each test's RVTEST_CASE
+# line; the privilege tests declare rvtest_mtrap_routine, without which the
+# suite's trap handler is not assembled and the first ecall jumps to an
+# mtvec of 0.  TEST_CASE_1 (in _CFLAGS) selects each test's case 1: Zicsr,
+# no C, and misaligned data accesses that trap -- what peregrine and
+# gyrfalcon implement.
+EXT_DEFS = {"privilege": ("-Drvtest_mtrap_routine=True",)}
+
+# The privilege tests read misa in the trap handler and take traps, so both
+# references must model the cores: machine mode only, misaligned data
+# accesses trap, no C.  Spike gets --priv=m; Sail gets an override that
+# turns off every extension but Zicsr (its default RV32 config is
+# rv32imafdcbvh plus ~70 Z/S extensions, with misaligned loads and stores
+# allowed).  The suites that take no traps keep the default references.
+EXT_SPIKE_ARGS = {"privilege": ("--priv=m",)}
+SAIL_KEEP = {"privilege": frozenset({"Zicsr"})}
 
 
 def suite_rel(ext="I"):
@@ -133,11 +155,62 @@ def ensure_sail(repo_root):
     return exe
 
 
-def _sail_signature(repo_root, name, ref_elf, sig):
-    """Run the reference ELF on Sail (default RV32 config) and return its
-    signature words."""
+def _ext_off(exts, keep):
+    """Every entry of a Sail ``extensions`` tree with a ``supported`` flag,
+    turned off unless named in ``keep`` (nested groups such as Stateen
+    recurse)."""
+    out = {}
+    for key, val in exts.items():
+        if not isinstance(val, dict):
+            continue
+        if "supported" in val:
+            if key not in keep:
+                out[key] = {**val, "supported": False}
+        else:
+            sub = _ext_off(val, keep)
+            if sub:
+                out[key] = sub
+    return out
+
+
+def _sail_override(exe, keep, path):
+    """Write a Sail config override that leaves only ``keep`` among the
+    default RV32 config's extensions, machine mode only, and misaligned data
+    accesses raising an alignment exception; return its path.  Sail checks
+    the merged config for consistency, which is what the ``base`` and
+    ``memory`` entries satisfy (FS / VS read-only zero without F, V or S;
+    32-bit physical addresses without Sv32; 32-bit mhpmevent without
+    Sscofpmf).  The result reports rv32i_zicsr (measured, Sail 0.16)."""
+    proc = subprocess.run([str(exe), "--rv32", "--print-default-config"],
+                          capture_output=True, text=True, check=True)
+    # The default config is JSON with whole-line // comments.
+    text = "\n".join(line for line in proc.stdout.splitlines()
+                     if not line.lstrip().startswith("//"))
+    exts = _ext_off(json.loads(text)["extensions"], keep)
+    exts["V"] = {"support_level": "Disabled"}
+    trap = {"Some": "AlignmentException"}
+    path.write_text(json.dumps({
+        "extensions": exts,
+        "base": {"mstatus": {"fs_legal_states": "ExtContext_Off",
+                             "vs_legal_states": "ExtContext_Off"},
+                 "hpmevent_width_bits": 32},
+        "memory": {"physaddr_bits": 32,
+                   "misaligned": {"exceptions": {"load_store": trap, "amo": trap}}},
+    }, indent=1))
+    return path
+
+
+def _sail_signature(repo_root, name, ref_elf, sig, ext="I"):
+    """Run the reference ELF on Sail and return its signature words: the
+    default RV32 config, or for an extension in SAIL_KEEP the override that
+    models the cores (machine mode, trapping misaligned data, no C)."""
+    exe = ensure_sail(repo_root)
+    cfg = []
+    if ext in SAIL_KEEP:
+        cfg = ["--config-override",
+               str(_sail_override(exe, SAIL_KEEP[ext], sig.parent / "sail_override.json"))]
     proc = subprocess.run(
-        [str(ensure_sail(repo_root)), "--rv32", "--test-signature", str(sig),
+        [str(exe), "--rv32", *cfg, "--test-signature", str(sig),
          str(ref_elf)], capture_output=True, text=True, timeout=600, check=False)
     if proc.returncode != 0 or not sig.exists():
         (sig.parent / "sail.log").write_text(proc.stdout + proc.stderr)
@@ -280,7 +353,7 @@ def _run(cmd, log):
 def _compile(repo_root, src, env_dir, out, ext="I"):
     vendor = ensure_vendor(repo_root)
     gcc = toolchain() / "riscv-none-elf-gcc"
-    _run([gcc, f"-march={EXT_ISA[ext][0]}", *_CFLAGS, "-T", vendor / REF_ENV_REL / "link.ld",
+    _run([gcc, f"-march={EXT_ISA[ext][0]}", *_CFLAGS, *EXT_DEFS.get(ext, ()), "-T", vendor / REF_ENV_REL / "link.ld",
           "-I", env_dir, "-I", vendor / "riscv-test-suite" / "env",
           src, "-o", out], out.with_suffix(".cc.log"))
 
@@ -310,14 +383,15 @@ def build(repo_root, name, work_dir, ext="I", halt="ecall"):
 
     ref_sig = work / "Reference-spike.signature"
     proc = subprocess.run(
-        [spike(), f"--isa={EXT_ISA[ext][1]}", f"+signature={ref_sig}", "+signature-granularity=4",
+        [spike(), f"--isa={EXT_ISA[ext][1]}", *EXT_SPIKE_ARGS.get(ext, ()),
+         f"+signature={ref_sig}", "+signature-granularity=4",
          str(ref_elf)], capture_output=True, text=True, timeout=120, check=False)
     if proc.returncode != 0 or not ref_sig.exists():
         raise RuntimeError(f"{name}: spike reference failed (rc {proc.returncode}): "
                            f"{proc.stderr.strip()[:200]}")
     ref_words = [int(line, 16) for line in ref_sig.read_text().split()]
     sail_words = _sail_signature(repo_root, name, ref_elf,
-                                 work / "Reference-sail.signature")
+                                 work / "Reference-sail.signature", ext)
     if sail_words != ref_words:
         bad = [i for i, (a, b) in enumerate(zip(ref_words, sail_words)) if a != b]
         where = (f"first at word {bad[0]}: spike {ref_words[bad[0]]:08x} "

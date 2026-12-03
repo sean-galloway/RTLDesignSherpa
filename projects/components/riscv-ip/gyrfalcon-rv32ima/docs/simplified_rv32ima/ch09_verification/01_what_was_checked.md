@@ -32,9 +32,12 @@ trap, which gyrfalcon's does not. Hence `check_atomics`.
 The batteries are peregrine's, run by peregrine's runner, unchanged:
 rv32ui 42/42, rv32mi 12 (peregrine's four exclusions), rv32um on both
 multiply builds, and rv32ua 10 (`amocas_w` / `amocas_d` need Zacas).
-riscv-arch-test `rv32i_m/M` 8/8, `Zifencei` and `rv32i_m/A` 9/9 pass
-against the reference signature. The PRD also lists arch-test `I` and
-`privilege`; those were not run.
+riscv-arch-test `rv32i_m/I` 39/39, `M` 8/8, `Zifencei`, `rv32i_m/A`
+9/9 and `privilege` 15/15 (ecall, ebreak and the misaligned load, store,
+branch and jump traps) pass against the reference signature. The
+privilege tests take traps and read `misa`, so their references, spike
+and Sail, are configured as a machine-mode-only RV32I with Zicsr, as
+gyrfalcon is.
 
 Directed suites cover rename, memory, the M unit, recovery, interrupts
 and bus errors, and the A extension. Each must reach its machine states

@@ -49,6 +49,7 @@ peregrine reuses these blocks unchanged. Their documentation is with their owner
 |----------------|--------------|------------------------------|
 | `M_EXT` | `1'b0` | `1'b1` |
 | `ZICSR` | `1'b0` | `1'b1` |
+| `A_EXT` | `1'b0` | the default |
 
 : u_decode (rv32i_decode) parameters in peregrine_core
 
@@ -71,6 +72,7 @@ peregrine reuses these blocks unchanged. Their documentation is with their owner
 | `m_op` | output | `1` | `id_m_op` |
 | `csr_op` | output | `1` | `id_csr_op` |
 | `mret` | output | `1` | `id_mret` |
+| `a_op` | output | `1` | open |
 
 : u_decode (rv32i_decode) connections in peregrine_core
 

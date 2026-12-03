@@ -5,10 +5,11 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: test_gyrfalcon_arch
-# Purpose: riscv-arch-test rv32i_m/M (both multiply builds) and
-#          rv32i_m/Zifencei on gyrfalcon_core through the shared
-#          common-rv32i runner (TASK-001 stage 2): each test passes on
-#          tohost == 1 and a signature equal to the reference's.
+# Purpose: riscv-arch-test rv32i_m/M (both multiply builds),
+#          rv32i_m/Zifencei, rv32i_m/A (gyrfalcon-A), rv32i_m/I and
+#          rv32i_m/privilege (PRD §5) through the shared common-rv32i
+#          runner: each test passes on tohost == 1 and a signature equal
+#          to the reference's.
 #
 # Documentation: projects/components/riscv-ip/gyrfalcon-rv32ima/PRD.md
 # Subsystem: riscv-ip/gyrfalcon-rv32ima
@@ -16,7 +17,8 @@
 # Author: sean galloway
 # Created: 2026-11-29
 
-"""gyrfalcon riscv-arch-test cells: M on MUL_DSP 0 and 1, Zifencei."""
+"""gyrfalcon riscv-arch-test cells: M on MUL_DSP 0 and 1, Zifencei, A, I
+and privilege."""
 
 import os
 import sys
@@ -63,7 +65,8 @@ async def cocotb_test_gyrfalcon_arch(dut):
 
 
 # (extension, MUL_DSP, A_EXT).  A runs on gyrfalcon-A (stage 6).
-CELLS = [("M", 0, 0), ("M", 1, 0), ("Zifencei", 1, 0), ("A", 1, 1)]
+CELLS = [("M", 0, 0), ("M", 1, 0), ("Zifencei", 1, 0), ("A", 1, 1),
+         ("I", 1, 0), ("privilege", 1, 0)]
 
 # Recovery builds (stage 4, G8: identical batteries in both modes):
 # name -> RECOVERY_MODE.
