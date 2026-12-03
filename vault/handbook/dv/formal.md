@@ -951,3 +951,61 @@ the abstract module and is harmless there. Inside a labelled assert's
 block, though, yosys resolves it relative to the label and fails ("Failed
 to detect width for identifier \label.g_x.y"), so read generate-scope
 names into a local wire first.
+
+## A cache-sized DUT: what made basalt's BMC reach depth (2026-12-02)
+
+basalt (cache-ip, memory-side L2) is the first unit with a real data array
+in formal: 16 sets x 2 ways x 64 B, a read table with two line buffers per
+entry, a victim RAM, and the house AXI skids on both sides. One BMC of every
+property from reset reached step 19 in about 8 minutes and then took over
+10 minutes for that one step, roughly doubling per step. What moved it:
+
+- **Keep the big arrays as SMT arrays.** After `flatten`, `memory -nomap`
+  leaves the data array, line buffers, victim RAM and W FIFO as `$mem`
+  cells, which smtbmc encodes as arrays. `-mem2reg` would have made 16 Kbit
+  of the data array into flops. The small register arrays still need
+  `memory_map`: the smt2 backend reported a false logic loop through a
+  `$mem` whose read feeds its own write enable (`u_rtab.r_addr`).
+- **Warm start, justified by a short proof.** The tag array's reset sweep
+  costs 16 BMC steps before anything happens. The proof tasks rewrite the
+  sweep's done flop to reset to 1 (`setparam -set ARST_VALUE 1'1` on the
+  `$adff` found from its Q wire) and zero-init the mapped tag flops
+  (`setundef -zero -init`); an `init` task proves on the unmodified reset
+  that the sweep leaves exactly that state, and a `_cold` task still runs
+  the real reset.
+- **One property group per task.** `chformal -assert -remove ... %d` keeps
+  one group per task, with `select -assert-count N ... r:FLAVOR=assert` so
+  that a bad selection cannot leave zero asserts and pass. The T5 group
+  alone reached depth 40 in under an hour, where the full set was at step
+  19.
+- **Depth is not the same for every property.** The cover run said where
+  each event first happens. The first victim drain to get memory's B is at
+  step 44, so `ap_vict_err` checked to depth 40 had never fired, and its
+  mutant survived. Read the cover steps before you trust a depth, and give
+  a late property its own deeper task.
+- **Mutants that need a long setup can be killed in a narrower
+  environment.** A kill only has to show that the property catches the
+  fault, so a sound sub-environment is enough (one ID, full-width beats,
+  OKAY only). The full-environment BMC is still the proof of the property.
+
+Traps met on the way:
+
+- `expose` after `opt_clean` loses a register that a mutant leaves dead (a
+  missing `u_ctrl.r_m_vh` port error). Expose plain wires right after
+  `flatten`, and memory-mapped flops right after `memory_map`.
+- sv2v writes an explicit sensitivity list for a combinational block that
+  calls a function reading module-scope arrays; yosys rejects a whole
+  unpacked array there ("Insufficient number of array indices"). A
+  `FLAT_POST` sed turns every non-edge list back into `@(*)`.
+- Duplicate assertion labels inside a `for` loop are an elaboration error.
+  Reduce to one flag in an `always_comb`, then assert it once.
+- Eight separate invocations of one `.sby` lost the status-database race
+  at start (six of eight with `rc=1`). One invocation naming all tasks runs
+  them in parallel, with per-task budgets set by the `timeout` option.
+- Editing a shell script while copies of it are running corrupts them:
+  bash reads the script as it goes. Four mutant wrappers re-ran garbage
+  lines and launched stray proofs. Copy a runner before changing it.
+- `pkill -f <pattern>` matched the shell running it (the rule above);
+  stop jobs by PID.
+
+Case: basalt TASK-001 step 4 (`formal/basalt/basalt_top`).

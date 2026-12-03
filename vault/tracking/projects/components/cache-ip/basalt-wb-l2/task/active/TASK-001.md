@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-3 done
+**Status:** active (filed and started 2026-12-02); steps 1-4 done
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -33,7 +33,8 @@ reference rig with a latency stage, and the Nexys A7 with granite.
    LRU, FIFO and RANDOM. Done 2026-12-02 (below).
 4. **Formal** (criterion 3). `formal/basalt/basalt_top` at the tiny
    geometry, with the MAS 5.2 properties, each with a mutant. Every run is
-   time-boxed, and the full suite runs once at the end.
+   time-boxed, and the full suite runs once at the end. Done 2026-12-02
+   (below); the time bounds are open as ISSUE-001.
 5. **System transparency** (criterion 4). onyx's pair-rig grid with
    basalt on onyx's memory port, unchanged.
 6. **Rig (a)** (criteria 4 and 5). The Genesys2 reference rig: an AXI
@@ -225,3 +226,89 @@ channel timeouts:
   were 587,176 hits and 333,368 misses.
 - `test_basalt_top`: 116 cells, 19,875,907 byte checks, 0 mismatches.
 - `test_basalt_counters`: both cells clean.
+
+## Step 4 (2026-12-02)
+
+`formal/basalt/basalt_top`: SymbiYosys over the house sv2v flat of
+`basalt_top.f` at `CACHE_KB 2` / `WAYS 2` (16 sets), `MSHR_COUNT 2`,
+`VICTIM_DEPTH 1`, `RD_INFLIGHT 3`, `SLOT_PICK_T 2`, `AXI_ID_WIDTH 2`,
+`USE_MONITOR 0`. No RTL changed. MAS Chapter 5.2 has the environment, the
+31 properties, the results and the mutants; this is the record.
+
+**Harness.**
+- One symbolic tracked byte `A`, with three shadows of it: memory's byte,
+  the byte an upstream read must return, and a ghost of `A`'s line in the
+  tag array built from the tag write port.
+- Legal AXI4 on both sides, every burst inside A's set and the next one
+  (8 lines), `AxLEN <= 7`. Errors are allowed on memory R and B.
+- Internals are reached through yosys `expose` after a `flatten`.
+- The proof tasks start warm: the tag sweep is done and the tags are
+  invalid. An `init` task proves the real sweep leaves exactly that, and
+  `prove_cold` / `cover_cold` run the real reset.
+
+**Found while bringing it up**, none a basalt defect. Each was traced
+before the property was restated:
+- **T5 as "one owner of any kind" is false by design.** A TAKE_EP range is
+  a claim taken before the walk, and an MSHR can sit inside it; the walk
+  then waits on it. Restated as exclusivity among MSHRs and the victim
+  entry, the two slots' ranges never overlapping, and an allocation
+  starting only with no owner. `ap_dev_endpoint` holds the memory end.
+- **A harness bug.** The line range of a FIXED burst counted every beat,
+  not one beat's bytes.
+- **`m_axi_rready` is the R skid's, not the controller's.** The skid
+  releases a cycle after the write slot does, so `ap_mem_r_why` is stated
+  behind the skid, and the port keeps the 8-cycle bound.
+- **The first drain answered by memory is at step 44** (cover), so a
+  40-deep check of `ap_vict_err` never fired, and its mutant survived. It
+  now has its own task at depth 52.
+
+**Depth.** One BMC of everything reached step 19 in 8 minutes, then needed
+11 minutes for the next step. A task per property group, each holding its
+asserts to an exact count, gets much further; the cover steps above say
+how deep each property has to go.
+
+**Results.** One sby invocation of all 15 tasks, 3-hour budget each, and
+no assertion failed:
+
+| Task | Result |
+|---|---|
+| `init` | PASS, depth 22 |
+| `p_memr`, `p_park`, `p_t5` | PASS, depth 40 |
+| `p_verr` | PASS, depth 52 |
+| `p_t2` | clean through step 34 |
+| `p_t1_deep` | clean through step 27 |
+| `p_fence` | clean through step 27 |
+| `p_proto` | clean through step 26 |
+| `p_t3` | clean through step 26 |
+| `p_dev` | clean through step 24 |
+| `p_t1` | clean through step 21 |
+| `prove_cold` | clean through step 35, 16 steps past the sweep |
+| `cover` | 23/23 covers |
+| `cover_cold` | 19/23 (the four deepest are past depth 40 with the sweep) |
+
+The `.sby` header records each task's time and exit code.
+
+**Mutants.** Each mutant edits a scratch copy of the flat, never the RTL
+tree, and keeps only its target property. All 31 properties have a killed
+mutant (MAS Table 5.4):
+- Most die in the full environment, between steps 4 and 46.
+- Three long-setup mutants were killed in `p_t1_deep`'s narrower
+  environment:
+  - the fence ignored (`ap_fence`, step 28);
+  - the victim freed at copy (`ap_t2_dirty`, step 35);
+  - a walk passing a dirty line (`ap_dev_endpoint`, step 30).
+- Not killed in budget, though each property has another mutant that was
+  killed:
+  - an array merge ignoring strobes (`ap_t1_read`; it needs a fill, a
+    partial write hit and a read, and reached step 26 in 90 minutes);
+  - the write port's priority counter removed (`ap_mem_r_free`). This one
+    is equivalent: one write piece is at most 8 beats, which the bound
+    already allows.
+
+**Open: ISSUE-001.** PRD criterion 3 also asks for the MSHR, victim and
+write-response time bounds. They need fairness on memory and on upstream W
+(a pass write holds the victim sequencer for its W beats), and the path
+they bound is longer than BMC reaches here. Step 4 proves the overtake
+bound and the memory-R side of T6, and leaves those three open.
+
+Handbook: [[formal]] gained the lessons for a cache-sized DUT.

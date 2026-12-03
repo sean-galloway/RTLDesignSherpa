@@ -23,25 +23,110 @@
 
 # Formal Properties
 
-`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16, `WAYS` 2, `MSHR_COUNT` 2, `VICTIM_DEPTH` 1. Properties live in the harness, never in the RTL. The environment: a symbolic tracked address `A` with a shadow of its line; masters and memory constrained to legal AXI4; memory's response delay bounded by `E`; `s_axi_rready` unconstrained (it may stay low for any time).
+`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every result is bounded model checking (BMC) to a stated depth, not an unbounded proof.
+
+## Environment
+
+- **Data model.** A symbolic tracked byte address `A` (anyconst) and three one-byte shadows of it. `mem_a` is memory's byte, overwritten by a memory W beat that strobes `A`. `up_a` is what an upstream read of `A` must return: memory's initial byte at start (the cache starts empty), then the strobed byte of each upstream write to `A` once its `BRESP` is OKAY. An erroring write to `A` makes `up_a` unknown until the next OKAY write that strobes it. A read beat is checked only when no upstream write to `A`'s line was in flight between the read's AR and the beat, since AXI does not order a read against a write it overlaps.
+- **Upstream master.** Legal AXI4: `AxLEN` at most 7, `AxSIZE` at most 3, no reserved burst, WRAP of 2, 4 or 8 beats and aligned, INCR inside the 4 KB page. W beats only for an accepted AW, with WLAST on the AW's last beat and strobes only inside the beat's lanes. Valid is sticky and payload stable. `s_axi_rready` and `s_axi_bready` are free.
+- **Line window.** Every burst sits in two adjacent sets, `A`'s and the next, on tags 0 to 3: 8 lines. This is an under-approximation that keeps the BMC depth affordable. Conflicts, eviction, line-crossing bursts and walks all stay reachable (the covers below witness each).
+- **Memory.** Legal AXI4 slave: R only for an outstanding ARID, RLAST on the burst's last beat; WREADY only once the beat's AW is accepted (a legal slave choice); B only after the AW's last W beat; no EXOKAY; `A`'s byte returned from `mem_a` whenever no memory write of `A`'s line is in flight. All ready signals are free, and SLVERR / DECERR are allowed on R and B.
+- **Warm start.** The `p_*` and `cover` tasks start with the reset sweep done: `r_init_done` resets to 1 and every tag entry starts invalid. The `init` task proves on the unmodified reset that the sweep leaves exactly that tag state (BMC, depth 22, covering the sweep's 19 cycles), and `prove_cold` / `cover_cold` run the unmodified reset, where requests can also arrive during the sweep.
+
+## Properties
 
 | Property | States |
 |---|---|
-| `ap_t1_read` | a read beat of `A` equals the shadow (the shadow updates at each `BRESP` of a write to `A`) |
-| `ap_t2_dirty` | when `A`'s line leaves the array dirty, a victim entry holds it until a memory write of it gets `BRESP` (`OKAY`, or counted as `VICT_ERR`) |
-| `ap_t3_order` | two reads with one ID return in order |
-| `ap_t4_bresp` | after `BRESP` of a write to `A`, the array or an owner holds the written bytes |
-| `ap_t5_owner` | at most one of {MSHR, victim entry, write slot, read slot} holds `A`'s line |
-| `ap_dev_endpoint` | a Device access to `A` reaches memory only when basalt holds no copy of `A`'s line |
+| `ap_t1_read` | a read beat of `A` (OKAY) equals `up_a` |
+| `ap_t2_dirty` | while a dirty copy of `A`'s line that left the array is not yet written back, the victim entry holds the line |
+| `ap_t2_rsv` | a dirty copy of `A`'s line leaves the array only with a victim reservation of that line in the same cycle |
+| `ap_vict_err` | a drain answered with an error is counted once (`VICT_ERR`), an OKAY drain never |
+| `ap_t3_order` | the beats of a read return in order and whole behind the same-ID reads ahead of it (RLAST on its last beat) |
+| `ap_t5_mm`, `ap_t5_mv` | two MSHRs never hold `A`'s line together, nor an MSHR and the victim entry |
+| `ap_t5_wsrs` | the write slot's and the read slot's ranges never both cover `A`'s line |
+| `ap_t5_alloc` | an allocation of `A`'s line starts only when no MSHR, victim entry, read-slot range or (other) write-slot range holds it |
+| `ap_dev_endpoint` | a pass access (ARID `MSHR_COUNT` or AWID `VICTIM_DEPTH`) touching `A`'s line reaches memory only when no way, MSHR or victim entry holds the line |
 | `ap_fence` | no array write to a `{set, way}` while a hit job naming it has not finished its array read |
-| `ap_fill_after_vic` | a fill AR is never issued before its victim job is done |
-| `ap_mem_r_free` | `m_axi_rready` low only while a write piece holds the data array's write port, at most `FILL_BEATS` cycles |
-| `ap_mshr_bound` | an MSHR retires within its derived bound |
-| `ap_vict_bound` | a victim entry releases within its derived bound |
-| `ap_wr_bound` | a write's `BRESP` follows its last W beat within a derived bound, with `s_axi_rready` unconstrained |
-| `ap_park_ovt` | an eligible read-table entry is passed at most `(T + 1)(RD_INFLIGHT - 1)` times |
-| `ap_no_exokay` | no response is `EXOKAY` |
+| `ap_fill_after_vic` | a fill never writes a way whose victim has not been copied out |
+| `ap_fill_ar_after_vic` | a fill AR is never issued before its victim is copied |
+| `ap_mem_r_why` | behind the R skid, a fill beat waits only while the write slot holds the array write port |
+| `ap_mem_r_free` | at the port, a fill beat waits at most `FILL_BEATS` (8) consecutive cycles |
+| `ap_park_ovt` | an eligible read-table entry is passed by other read-table picks at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` = 6 times |
+| protocol | memory ARIDs and AWIDs in range and one outstanding per ID; one upstream write at a time; B only after the write's last W beat, with its AWID; R only for an outstanding ID; no EXOKAY on R or B; R, B, memory AR, AW and W payloads stable until taken |
 
 : Table 5.2: Formal properties
 
-Covers for every verdict, an errored fill, a drain error, a full read table, a walk over a held dirty line, a fallback victim choice, and a Device burst over a held dirty line. Each property gets a mutant that must fail. Every run states its time budget at launch and is stopped if its depth stops growing; the full suite runs once at the end of a set of changes, and the `.sby` header records each task's depth, time and exit code.
+T4 (after `BRESP`, the array or an owner holds the written bytes) is checked through what it guarantees: `ap_t1_read` fails if a written byte is lost anywhere before a later read of it, and `ap_t2_*` hold a dirty line from the array to memory. T5 is narrower than "one owner of any kind": a slot's range is a claim taken at TAKE_EP before its walk, an MSHR or victim entry can sit inside it, and the walk waits on each; `ap_t5_alloc` and `ap_dev_endpoint` hold the two ends of that.
+
+Not proven: the MSHR, victim and write-response time bounds (`ap_mshr_bound`, `ap_vict_bound`, `ap_wr_bound` in the plan). Each needs fairness on memory and on upstream W (a pass write holds the sequencer for its upstream W beats), and the shortest victim lifetime under that fairness (copy, a pass write's beats, AW, 8 W beats, B) is past the depth BMC reaches here. Recorded as cache-ip/basalt-wb-l2 ISSUE-001.
+
+## Tasks and results
+
+All tasks ran in one sby invocation with a 3-hour budget per proof task (2026-12-02, RTL as committed in cc7577653). "Clean through N" means BMC found no failure up to step N before the budget ran out; no task found a failure.
+
+| Task | Properties | Environment | Result |
+|---|---|---|---|
+| `init` | `ap_init_invalid` | cold | PASS, depth 22 |
+| `p_proto` | protocol (14) | warm | clean through step 26 |
+| `p_t1` | `ap_t1_read` | warm | clean through step 21 |
+| `p_t1_deep` | `ap_t1_read` | warm, narrow | clean through step 27 |
+| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | clean through step 34 |
+| `p_verr` | `ap_vict_err` | warm | PASS, depth 52 |
+| `p_t3` | `ap_t3_order` | warm | clean through step 26 |
+| `p_t5` | `ap_t5_*` (4) | warm | PASS, depth 40 |
+| `p_dev` | `ap_dev_endpoint` | warm | clean through step 24 |
+| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic` | warm | clean through step 27 |
+| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PASS, depth 40 |
+| `p_park` | `ap_park_ovt` | warm | PASS, depth 40 |
+| `prove_cold` | all | cold | clean through step 35 (16 steps past the sweep) |
+| `cover` | 23 covers | warm | all reached; the deepest, a drain error, at step 44 |
+| `cover_cold` | 23 covers | cold | 19 reached within depth 40 |
+
+: Table 5.3: Formal results
+
+What the depths reach, from the cover steps: a read miss's first beat of `A` at 14, a read hit and a write hit at 21, a dirty line in the victim entry at 24, a walk over a dirty line at 25, and the first drain answered by memory at 44. So `p_t1` checks misses and the first hits in the full environment, and `p_t1_deep` checks further into hits; `ap_vict_err` has its own task because nothing before step 44 exercises it.
+
+Covers: every verdict on both slots (HIT, ALLOC, PASS, TAKE_EP, WAIT, walk clean, walk dirty, walk next), a tracked read beat of `A`, both B channels, an errored fill, a drain error, a fill stalled by the write port, a dirty copy of `A`'s line in the victim entry, a Device access to `A`'s line, a full read table, a fallback victim choice, and an entry passed the full `ap_park_ovt` bound.
+
+## Mutants
+
+Every property was checked against a mutant of the flat (the RTL tree is never edited), with every other assertion removed so the kill is the target's own. All are killed:
+
+| Property | Mutant | Environment | Fails at step |
+|---|---|---|---|
+| `ap_t1_read` | fill data forwarded to the read table with bit 0 flipped | full | 14 |
+| `ap_t2_dirty` | the victim entry freed when its copy completes, not at memory's B | narrow | 35 |
+| `ap_t2_rsv` | no victim reservation for an allocation that evicts a dirty line | full | 23 |
+| `ap_vict_err` | every drain counted as an error | full, depth 52 | 46 |
+| `ap_t3_order` | a second read on a busy ID admitted to the read table | full | 17 |
+| `ap_t5_mm` | MSHRs dropped from the lookup's owner check | full | 18 |
+| `ap_t5_alloc` | MSHRs dropped from the lookup's owner check | full | 17 |
+| `ap_t5_mv` | the victim entry dropped from the owner check | full | 30 |
+| `ap_t5_wsrs` | a read end point no longer waits on an overlapping write slot | full | 8 |
+| `ap_dev_endpoint` | the read slot skips its walk (TAKE_EP straight to issue) | full | 13 |
+| `ap_dev_endpoint` | a walk passes a dirty line without evicting it | narrow | 30 |
+| `ap_fence` | the write slot's array write ignores the fence | narrow | 28 |
+| `ap_fill_after_vic` | a fill AR issued without waiting for its victim | full | 28 |
+| `ap_fill_ar_after_vic` | a fill AR issued without waiting for its victim | full | 26 |
+| `ap_mem_r_why` | a fill beat held during every lookup's second cycle | full | 13 |
+| `ap_mem_r_free` | fill beats held for the whole time the write slot is in W_ARR | full | 26 |
+| `ap_park_ovt` | the read-table pick always takes the lowest entry | full | 30 |
+| `ap_init_invalid` | the reset sweep stops one set early | cold (init) | 18 |
+| `ap_mem_arid` | the pass read issued on ARID 3 | full | 10 |
+| `ap_mem_ar_one` | an MSHR's fill AR reissued while it is outstanding | full | 13 |
+| `ap_mem_awid` | the pass write issued on AWID 2 | full | 9 |
+| `ap_mem_aw_one` | the sequencer holds AWVALID through its W beats | full | 10 |
+| `ap_one_write` | AWREADY also high while the B is waiting | full | 13 |
+| `ap_b_after_w` | BVALID also high in W_LOOK | full | 4 |
+| `ap_bid` | BID with bit 0 flipped | full | 13 |
+| `ap_rid_out` | RID with bit 0 flipped | full | 14 |
+| `ap_no_exokay` | BRESP with bit 0 forced | full | 13 |
+| `ap_r_stable` | skid payload bit 0 flips when a beat arrives behind a waiting head | full | 15 |
+| `ap_b_stable` | BRESP bit 0 follows the lookup cycle | full | 14 |
+| `ap_mar_stable` | skid payload flips when the skid holds two entries | full | 13 |
+| `ap_maw_stable` | skid payload flips when the skid holds two entries | full | 35 |
+| `ap_mw_stable` | skid payload flips when the skid holds two entries | full | 12 |
+
+: Table 5.4: Mutants
+
+"narrow" is `p_t1_deep`'s environment (one upstream ID, full-width beats, OKAY only): a kill there shows the property catches the fault, while the full-environment task remains its proof. Two mutants were not killed within their budget, and each property has another mutant that is: a write's array merge ignoring its strobes (`ap_t1_read`; it needs a fill, a partial write hit and then a read, past step 26 in 90 minutes), and the write port's fill-priority counter removed (`ap_mem_r_free`; equivalent there, since a write piece is at most one line, 8 beats, which the bound already allows).

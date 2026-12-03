@@ -37,7 +37,7 @@ Pattern-B cocotb at gate / func / full under `projects/components/cache-ip/basal
 
 SymbiYosys at the tiny geometry (16 sets, 2 ways) under `formal/basalt/`, with properties outside the RTL (house rule: no assertions in RTL):
 
-- **Safety** with one symbolic tracked address and a shadow of its bytes: T1, T2, T3, T5.
-- **Liveness as BMC** with bounds derived from the parameters, the onyx `*_live` method: an MSHR retires within a bound of memory's response; a victim drains within a bound of memory's B; a replay waiter is passed at most `(T + 1)(W - 1)` times.
+- **Safety** with one symbolic tracked byte and shadows of it in memory and upstream: T1, T2, T3, T5 and T7, by BMC to a stated depth (MAS Chapter 5.2).
+- **Bounded waits:** the read table's overtake bound (`(T + 1)(RD_INFLIGHT - 1)` passes) and memory R's (a fill beat waits only on the write slot's array write, at most 8 cycles). The MSHR, victim and write-response time bounds need fairness on memory and upstream W and lie past the depth BMC reaches; they are open (cache-ip/basalt-wb-l2 ISSUE-001).
 - **Mutants** for each property, failing at the reported step.
 - Every run states its time budget at launch and is stopped when its depth stalls; when several changes land together, the full suite runs once, at the end.

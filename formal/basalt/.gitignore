@@ -1,0 +1,7 @@
+# sby run directories: basalt_top.sby's tasks are named p_*, init and
+# cover_cold, which formal/.gitignore's *_prove*/ and *_cover*/ globs miss;
+# basalt_top/ holds sby's status database
+basalt_top/basalt_top_*/
+basalt_top/basalt_top/
+# run logs (the .sby header records each task's depth, time and exit code)
+*_run.out

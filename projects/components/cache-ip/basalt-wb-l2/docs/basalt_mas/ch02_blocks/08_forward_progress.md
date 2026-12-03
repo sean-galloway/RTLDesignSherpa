@@ -44,4 +44,4 @@ Nothing in the table waits on upstream R except the last two rows and a pass-thr
 
 **Resources are taken whole or not at all.** An allocation takes its MSHR (reads), its victim entry and its way at the verdict or waits; no structure holds data while waiting for a slot.
 
-**No breakers by design.** basalt has no internal watchdog or hang-recovery path. Chinnakonda §8.0 recommends designing breakers liberally; the house rule puts hang detection in the AXI monitor on the ports instead (timeouts belong to the monitor), so basalt's job is the bounded waits above, which the formal harness states (Chapter 5.2).
+**No breakers by design.** basalt has no internal watchdog or hang-recovery path. Chinnakonda §8.0 recommends designing breakers liberally; the house rule puts hang detection in the AXI monitor on the ports instead (timeouts belong to the monitor), so basalt's job is the bounded waits above. The formal harness holds the memory-R side of them (`ap_mem_r_why`, `ap_mem_r_free`) and the read table's overtake bound (`ap_park_ovt`); the MSHR, victim and write-response time bounds are not yet proven (Chapter 5.2, cache-ip/basalt-wb-l2 ISSUE-001).
