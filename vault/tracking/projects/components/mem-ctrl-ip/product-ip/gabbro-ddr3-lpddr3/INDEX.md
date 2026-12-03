@@ -5,7 +5,7 @@ summary: Task rollup for the gabbro-ddr3-lpddr3 product (projects/components/mem
 
 # gabbro-ddr3-lpddr3 — task rollup
 
-**Next ID: TASK-001** — never recycle a number, even when its task closed.
+**Next ID: TASK-002** — never recycle a number, even when its task closed.
 
 **Every item is its own file**, `<ID>.md`, filed under the directory for its
 state (`open/`, `active/`, `closed/`, `dropped/`, `deferred/`). Moving an
@@ -16,9 +16,9 @@ construction.
 
 | Lane | For | Next ID |
 |---|---|---|
-| [task/](task/INDEX.md) | planned work we decided to do | `TASK-001` |
+| [task/](task/INDEX.md) | planned work we decided to do | `TASK-002` |
 
 ## Open shortlist
 
-None — the product is scaffold-only (no build yet). The lane opens when
-the product config starts being filled or the first build is scheduled.
+- TASK-001 (active, 2026-12-03): gabbro on Genesys2 -- DDR3 blocks to
+  common-ip, gabbro core / CSRs / DV, then board.

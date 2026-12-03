@@ -2,7 +2,7 @@
 
 # gabbro-ddr3-lpddr3 — tasks
 
-**Next ID: TASK-001** — never recycle a number, even when its item closed.
+**Next ID: TASK-002** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a
 cleanup. It starts from intent, not from a failure.
@@ -14,7 +14,7 @@ state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 0 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
@@ -22,3 +22,9 @@ state by construction rather than by discipline.
 ## Open
 
 None yet.
+
+## Active
+
+- **TASK-001** -- gabbro, the DDR3 product: granite's composition on the DDR3
+  stack, Genesys2 board; scoria's DDR3 blocks promoted to common-ip.
+  [active/TASK-001.md](active/TASK-001.md).
