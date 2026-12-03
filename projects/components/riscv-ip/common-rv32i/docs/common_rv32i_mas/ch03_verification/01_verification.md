@@ -64,22 +64,21 @@ The peregrine Makefile runs the `test_rv32_*` unit tests together with the core-
 
 ## Contracts Workbook
 
-`docs/gen_common_rv32i_contracts_kmaps.py` emits `docs/common_rv32i_signal_contracts.xlsx`: a contract sheet per block interface and decision tables for the key decisions (decode's SYSTEM-privileged cause selection and M-extension row; the CSR file's interrupt-pending, cause priority and update priority; the M unit's control next state and operation decode; the predictor's `pred_taken`, counter update and BTB write / kill; the I\$ stall / fault / invalidate / miss decision and fill exit; the arbiter's AW / W gating and W-ownership register; the CLINT's write-versus-tick priority; the uncached port's next state). Every expression is quoted verbatim from the RTL with its file and line, and the generator fails if a quote no longer matches. Method: `vault/handbook/design/signal-contracts-and-kmaps.md`.
+`docs/gen_common_rv32i_contracts_kmaps.py` emits `docs/common_rv32i_signal_contracts.xlsx`: a contract sheet per block interface and decision tables for the key decisions (decode's SYSTEM-privileged cause selection and M-extension row; the CSR file's interrupt-pending, cause priority and update priority; the M unit's control next state and operation decode; the predictor's `pred_taken`, counter update and BTB write / kill; the I\$ stall / fault / invalidate / miss decision and fill exit; the arbiter's AW / W gating, done flags and ack; the CLINT's write-versus-tick priority; the uncached port's next state). Every expression is quoted verbatim from the RTL with its file and line, and the generator fails if a quote no longer matches. Method: `vault/handbook/design/signal-contracts-and-kmaps.md`.
 
     source env_python
     python3 projects/components/riscv-ip/common-rv32i/docs/gen_common_rv32i_contracts_kmaps.py
 
 ## Open Findings
 
-Found while writing this book and the workbook against the RTL (2026-11-29). Neither is a measured failure; both are recorded here so a consumer does not assume the opposite.
+Found while writing this book and the workbook against the RTL (2026-11-29). The finding below is not a measured failure; it is recorded here so a consumer does not assume the opposite. A second, `rv32_axi4_arb` holding `WVALID` until the AW handshake (a deadlock against a slave that waits for `WVALID` before `AWREADY`, AXI4 §A3.3.1), was reproduced and fixed on 2026-12-02 (common-rv32i BUG-001; see the arbiter's chapter).
 
 | Block | Finding | Where | Consequence |
 |-------|---------|-------|-------------|
-| `rv32_axi4_arb` | `m_axi_wvalid` cannot rise until the AW handshake has completed (`r_w_busy`). AXI4 §A3.3.1 forbids a master from waiting for `AWREADY` before asserting `WVALID` and lets a slave wait for `WVALID` before `AWREADY`. | `rv32_axi4_arb.sv`, the `m_axi_awvalid`, `r_w_busy` and `m_axi_wvalid` assignments | A fabric slave that waits for W before accepting AW deadlocks. Not exercised: the unit test's slave BFM, the formal harness ("W after AW") and peregrine's fabric memory all accept AW first. A slave BFM that holds `AWREADY` until `WVALID` would settle it. |
 | `rv32_clint` | A write to either half of `mtime` suppresses the whole increment that cycle, not only the half written; the source comment says "for the half it writes". | `rv32_clint.sv`, the `mtime` update | `mtime` loses one tick per write that coincides with a tick (every write at `MTIME_DIV = 1`). Harmless to the RV32 update sequence; the comment overstates the behavior. |
 
 : Open findings against the shared RTL
 
 ---
 
-**Last Updated:** 2026-11-29
+**Last Updated:** 2026-12-02

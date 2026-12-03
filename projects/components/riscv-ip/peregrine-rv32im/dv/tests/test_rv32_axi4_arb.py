@@ -49,7 +49,8 @@ OPS = {"gate": 40, "func": 300, "full": 1500}
 async def cocotb_test_rv32_axi4_arb(dut):
     level = os.environ.get("TEST_LEVEL", "gate")
     seed = int(os.environ.get("RDS_SEED_BASE", "1"))
-    tb = Axi4ArbTB(dut, seed=seed)
+    w_first = os.environ.get("ARB_W_FIRST", "0") == "1"
+    tb = Axi4ArbTB(dut, seed=seed, w_first=w_first)
     if level != "gate":
         tb.set_slow()
         tb.srd["interface"].enable_ooo = True
@@ -61,21 +62,27 @@ async def cocotb_test_rv32_axi4_arb(dut):
         checked += await j
     for _ in range(20):
         await RisingEdge(dut.clk)
-    dut._log.info(f"seed {seed}: {checked} read beats checked; per master "
+    dut._log.info(f"seed {seed} w_first {int(w_first)}: {checked} read beats checked; "
+                  f"{tb.pairs} AW/W pairs, W ahead of AW up to {tb.w_ahead_max}; per master "
                   f"AR {tb.counts['ar']} R {tb.counts['r']} AW {tb.counts['aw']} "
                   f"B {tb.counts['b']}")
     assert tb.counts["ar"] == tb.counts["r"], "a read burst never completed"
     assert tb.counts["aw"] == tb.counts["b"], "a write never got its B"
-    assert not tb.w_owner, f"W owed at the end: {tb.w_owner}"
+    assert not tb.aw_q and not tb.wb_q and tb.w_cur is None, \
+        f"unpaired at the end: AW {tb.aw_q} W {tb.wb_q} in progress {tb.w_cur}"
+    assert tb.pairs == sum(tb.counts["aw"])
+    if w_first:
+        assert tb.w_ahead_max > 0, "the W-first slave never took a W burst ahead of its AW"
     assert all(c > 0 for c in tb.counts["ar"] + tb.counts["aw"]), "a master never got through"
     assert checked > 0
 
 
-@pytest.mark.parametrize("test_level, description",
-                         [(lvl, f"rv32_axi4_arb {lvl}") for lvl in reg_level_grid()])
-def test_rv32_axi4_arb(request, test_level, description):
+@pytest.mark.parametrize("test_level, w_first, description",
+                         [(lvl, wf, f"rv32_axi4_arb {lvl} {'w_first' if wf else 'aw_first'}")
+                          for lvl in reg_level_grid() for wf in (0, 1)])
+def test_rv32_axi4_arb(request, test_level, w_first, description):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    name = f"cocotb_test_rv32_axi4_arb_{test_level}"
+    name = f"cocotb_test_rv32_axi4_arb_{test_level}_wf{w_first}"
     log_path = os.path.join(log_dir, f"{name}.log")
     sim_build = sim_build_path(tests_dir, name)
     os.makedirs(sim_build, exist_ok=True)
@@ -97,6 +104,7 @@ def test_rv32_axi4_arb(request, test_level, description):
             "LOG_PATH": log_path,
             "COCOTB_LOG_LEVEL": "INFO",
             "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{name}.xml"),
+            "ARB_W_FIRST": str(w_first),
             **level_env(test_level),
         },
         parameters={"AXI_DW": "64", "AXI_IW": "4"},

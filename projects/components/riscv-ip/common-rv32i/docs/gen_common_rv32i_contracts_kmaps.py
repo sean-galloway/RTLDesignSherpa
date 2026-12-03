@@ -233,22 +233,25 @@ CITES = [
     (UC, 200, "assign m_axi_wvalid  = (r_state == S_WR) & ~r_w_done;"),
     (UC, 202, "assign m_axi_bready  = (r_state == S_WR);"),
     # rv32_axi4_arb
-    (ARB, 167, "assign m_axi_arvalid  = w_ar_gvalid & s_axi_arvalid[w_ar_gid];"),
-    (ARB, 168, "assign m_axi_arid     = {w_ar_gid, s_axi_arid[w_ar_gid * AXI_IW +: AXI_IW]};"),
-    (ARB, 178, "assign s_axi_arready  = (w_ar_gvalid & m_axi_arready) ? w_ar_grant : '0;"),
-    (ARB, 183, "assign w_r_mi = m_axi_rid[FIW-1 -: MI_W];"),
-    (ARB, 191, "s_axi_rvalid[i] = m_axi_rvalid & (w_r_mi == MI_W'(i));"),
-    (ARB, 194, "assign m_axi_rready = s_axi_rready[w_r_mi];"),
-    (ARB, 214, ".block_arb   (r_w_busy),"),
-    (ARB, 223, "assign m_axi_awvalid  = w_aw_gvalid & ~r_w_busy & s_axi_awvalid[w_aw_gid];"),
-    (ARB, 234, "assign w_aw_hs        = m_axi_awvalid & m_axi_awready;"),
-    (ARB, 235, "assign s_axi_awready  = w_aw_hs ? w_aw_grant : '0;"),
-    (ARB, 238, "assign w_w_last_hs = m_axi_wvalid & m_axi_wready & m_axi_wlast;"),
-    (ARB, 245, "if (w_aw_hs) begin"),
-    (ARB, 248, "end else if (w_w_last_hs) begin"),
-    (ARB, 255, "assign m_axi_wvalid = r_w_busy & s_axi_wvalid[r_w_owner];"),
-    (ARB, 261, "s_axi_wready[i] = r_w_busy & m_axi_wready & (r_w_owner == MI_W'(i));"),
-    (ARB, 273, "s_axi_bvalid[i] = m_axi_bvalid & (w_b_mi == MI_W'(i));"),
+    (ARB, 171, "assign m_axi_arvalid  = w_ar_gvalid & s_axi_arvalid[w_ar_gid];"),
+    (ARB, 172, "assign m_axi_arid     = {w_ar_gid, s_axi_arid[w_ar_gid * AXI_IW +: AXI_IW]};"),
+    (ARB, 182, "assign s_axi_arready  = (w_ar_gvalid & m_axi_arready) ? w_ar_grant : '0;"),
+    (ARB, 187, "assign w_r_mi = m_axi_rid[FIW-1 -: MI_W];"),
+    (ARB, 195, "s_axi_rvalid[i] = m_axi_rvalid & (w_r_mi == MI_W'(i));"),
+    (ARB, 198, "assign m_axi_rready = s_axi_rready[w_r_mi];"),
+    (ARB, 223, ".block_arb   (1'b0),"),
+    (ARB, 232, "assign m_axi_awvalid  = w_aw_gvalid & ~r_aw_done & s_axi_awvalid[w_aw_gid];"),
+    (ARB, 243, "assign w_aw_hs        = m_axi_awvalid & m_axi_awready;"),
+    (ARB, 244, "assign s_axi_awready  = w_aw_hs ? w_aw_grant : '0;"),
+    (ARB, 246, "assign w_w_last_hs = m_axi_wvalid & m_axi_wready & m_axi_wlast;"),
+    (ARB, 250, "assign w_wr_done = w_aw_gvalid & (r_aw_done | w_aw_hs) & (r_w_done | w_w_last_hs);"),
+    (ARB, 251, "assign w_aw_ack  = w_wr_done ? w_aw_grant : '0;"),
+    (ARB, 257, "end else if (w_wr_done) begin"),
+    (ARB, 261, "if (w_aw_hs)     r_aw_done <= 1'b1;"),
+    (ARB, 262, "if (w_w_last_hs) r_w_done  <= 1'b1;"),
+    (ARB, 267, "assign m_axi_wvalid = w_aw_gvalid & ~r_w_done & s_axi_wvalid[w_aw_gid];"),
+    (ARB, 273, "s_axi_wready[i] = w_aw_gvalid & ~r_w_done & m_axi_wready & (w_aw_gid == MI_W'(i));"),
+    (ARB, 285, "s_axi_bvalid[i] = m_axi_bvalid & (w_b_mi == MI_W'(i));"),
     # port lines quoted by the decision sheets
     (DEC, 40, "parameter bit M_EXT = 1'b0,"),
     (DEC, 41, "parameter bit ZICSR = 1'b0"),
@@ -691,24 +694,26 @@ def build_arb_contract(wb):
          "masters / rv32_axi4_arb",
          "Round-robin, ACK mode: the grant is registered and held until the "
          "granted AR handshake; arready only to the granted master.",
-         "grant stable while waiting", c(ARB, 178)),
+         "grant stable while waiting", c(ARB, 182)),
         ("master R", "s_axi_r*", "NM x", "out/in", "rv32_axi4_arb",
          "Broadcast data; rvalid to the master named by rid[FIW-1 -: MI_W]; "
-         "rready from that master.", "-", c(ARB, 191) + ", " + c(ARB, 194)),
+         "rready from that master.", "-", c(ARB, 195) + ", " + c(ARB, 198)),
         ("master AW", "s_axi_aw* / s_axi_awready", "NM x", "in/out",
          "masters / rv32_axi4_arb",
-         "Same arbiter, block_arb = r_w_busy: no AW while a W burst is owed.",
-         "-", c(ARB, 214) + ", " + c(ARB, 223)),
+         "Same arbiter; one grant per write, held (ack withheld) until both "
+         "its AW handshake and its last W beat are done, in either order.",
+         "-", c(ARB, 250) + ", " + c(ARB, 251)),
         ("master W", "s_axi_w* / s_axi_wready", "NM x", "in/out",
          "masters / rv32_axi4_arb",
-         "Only the W owner's beats pass, and only after its AW handshake.",
-         "wready -> r_w_busy & owner", c(ARB, 255) + ", " + c(ARB, 261)),
+         "Only the granted master's beats pass, from the grant on (before, "
+         "with or after its AW), until its last beat.",
+         "wready -> grant & ~r_w_done & owner", c(ARB, 267) + ", " + c(ARB, 273)),
         ("master B", "s_axi_b*", "NM x", "out/in", "rv32_axi4_arb",
-         "Routed by bid's master field.", "-", c(ARB, 273)),
+         "Routed by bid's master field.", "-", c(ARB, 285)),
         ("fabric", "m_axi_*", "-", "out/in", "rv32_axi4_arb",
          "id = {master index, master id}; AxLOCK/CACHE/PROT/QOS/REGION driven 0.",
-         "WVALID waits for the AW handshake: see the arbiter decision sheet",
-         c(ARB, 168)),
+         "WVALID does not wait for AWREADY (A3.3.1): see the arbiter decision sheet",
+         c(ARB, 172)),
     ]
     contract_sheet(wb, "C axi4_arb", "rv32_axi4_arb: master and fabric contract",
                    f"{ARB}. Parameters NM (>=2), AXI_DW, AXI_IW; FIW = AXI_IW + "
@@ -1160,85 +1165,105 @@ def build_icache_decisions(wb):
 def build_arb_decisions(wb):
     km = new_kmap_sheet(wb, "D axi4_arb")
     km.sheet_intro(f"rv32_axi4_arb: AW / W gating ({ARB})", [
-        "Carries the OMITTED AXIS slave_waits_w: a fabric slave that holds "
-        "AWREADY low until it sees WVALID (permitted, AXI4 A3.3.1 dependency "
-        "rules: the slave may wait for AWVALID and WVALID before AWREADY)."])
+        "Carries the axis slave_waits_w: a fabric slave that holds AWREADY "
+        "low until it sees WVALID (permitted, AXI4 A3.3.1 dependency rules: "
+        "the slave may wait for AWVALID and WVALID before AWREADY). Before "
+        "common-rv32i BUG-001 was fixed WVALID waited for the AW handshake "
+        "and every such row deadlocked; now WVALID depends only on the grant "
+        "and r_w_done, and no row does."])
 
-    def aw(gv, busy, s_aw, s_w, swait):
-        awv = b(gv and not busy and s_aw)                            # :223
-        wv = b(busy and s_w)                                         # :255
+    def aw(gv, awd, wd, s_aw, s_w, swait):
+        awv = b(gv and not awd and s_aw)                             # :232
+        wv = b(gv and not wd and s_w)                                # :267
         if awv:
             if swait and not wv:
-                nt = "DEADLOCK: slave waits for WVALID, WVALID waits for AW handshake"
-                prog = "none"
+                prog = "AW waits for the master's WVALID" if not wd else "AW handshake possible"
             else:
                 prog = "AW handshake possible"
-                nt = ""
+            if wv:
+                prog += "; W beat possible"
         elif wv:
-            prog, nt = "W beat possible", ""
+            prog = "W beat possible"
         else:
-            prog, nt = "idle", ""
-        return (awv, wv, prog), nt
+            prog = "idle" if not gv else "waiting on the granted master"
+        return (awv, wv, prog), ""
 
+    inv_d = ("I1", "r_aw_done or r_w_done implies w_aw_gvalid (set only under a "
+             "grant, cleared by the ack that releases it)",
+             lambda gv, awd, wd, *_: gv or not (awd or wd), c(ARB, 257),
+             "gvalid=0 with a done flag is ILLEGAL")
+    inv_b = ("I2", "r_aw_done and r_w_done are never both 1 (the cycle the "
+             "second lands is w_wr_done, which clears both)",
+             lambda gv, awd, wd, *_: not (awd and wd), c(ARB, 250),
+             "both done flags 1 is ILLEGAL")
     decision(
-        km, "m_axi_awvalid / m_axi_wvalid", f"{ARB}:223, :255",
+        km, "m_axi_awvalid / m_axi_wvalid", f"{ARB}:232, :267",
         [("w_aw_gvalid", (0, 1), "u_aw_arb.grant_valid (registered, ACK mode)",
-          c(ARB, 223)),
-         ("r_w_busy", (0, 1), "W burst owed (set on AW handshake)", c(ARB, 245)),
-         ("s_awvalid[g]", (0, 1), "s_axi_awvalid[w_aw_gid]", c(ARB, 223)),
-         ("s_wvalid[own]", (0, 1),
-          "s_axi_wvalid of the granted master (= owner once busy)", c(ARB, 255)),
+          c(ARB, 232)),
+         ("r_aw_done", (0, 1), "this grant's AW handshake happened", c(ARB, 261)),
+         ("r_w_done", (0, 1), "this grant's last W beat passed", c(ARB, 262)),
+         ("s_awvalid[g]", (0, 1), "s_axi_awvalid[w_aw_gid]", c(ARB, 232)),
+         ("s_wvalid[g]", (0, 1), "s_axi_wvalid[w_aw_gid]", c(ARB, 267)),
          ("slave_waits_w", (0, 1),
-          "OMITTED AXIS: fabric AWREADY depends on WVALID", "AXI4 A3.3.1")],
-        [],
+          "fabric AWREADY depends on WVALID", "AXI4 A3.3.1")],
+        [inv_d, inv_b],
         ["m_axi_awvalid", "m_axi_wvalid", "progress"], aw,
-        note="NOT ESTABLISHED: no fabric used today (the TB memories and the "
-             "board interconnect) waits for WVALID before AWREADY, so the "
-             "deadlock row is a latent spec deviation, not an observed hang. "
-             "A3.3.1: 'the master must not wait for the slave to assert AWREADY "
-             "or WREADY before asserting AWVALID or WVALID' -- this arbiter, as "
-             "a fabric master, withholds WVALID until its AW handshake. A test "
-             "that settles it: an AXI4 slave BFM configured to assert AWREADY "
-             "only after WVALID.",
-        ordering="grant, busy, then the master's valids, then the slave axis.",
-        check="every row with m_axi_awvalid=1, slave_waits_w=1 is DEADLOCK "
-              "because m_axi_wvalid is 0 whenever r_w_busy is 0.")
+        note="A3.3.1: 'the master must not wait for the slave to assert AWREADY "
+             "or WREADY before asserting AWVALID or WVALID'. m_axi_wvalid has "
+             "no AW term, so a slave that waits for WVALID is served once the "
+             "granted master raises it. Tested: test_rv32_axi4_arb w_first "
+             "cells (an AXI4 slave BFM whose AW ready policy stalls until "
+             "WVALID; it deadlocked the pre-fix RTL).",
+        ordering="grant, the two done flags, the master's valids, then the slave axis.",
+        check="no row is DEADLOCK: whenever m_axi_awvalid=1 and slave_waits_w=1, "
+              "m_axi_wvalid follows the granted master's WVALID.")
 
-    def wbusy(busy, awhs, wlhs):
-        if awhs:                                                     # :245
-            return (1,), "AW accepted: owner = w_aw_gid"
-        if wlhs:                                                     # :248
-            return (0,), "WLAST accepted"
-        return (busy,), "hold"
+    def done(awd, wd, awhs, wlhs):
+        fin = (awd or awhs) and (wd or wlhs)                         # :250
+        if fin:
+            return (0, 0, 1), "write done: ack, grant released"
+        return (b(awd or awhs), b(wd or wlhs), 0), "hold / set"
 
-    inv1 = ("I1", "w_aw_hs implies r_w_busy=0 (m_axi_awvalid has ~r_w_busy)",
-            lambda bz, a, w: not (a and bz), c(ARB, 223),
-            "busy=1, aw_hs=1 is ILLEGAL")
-    inv2 = ("I2", "w_w_last_hs implies r_w_busy=1 (m_axi_wvalid has r_w_busy)",
-            lambda bz, a, w: not (w and not bz), c(ARB, 255),
-            "busy=0, wlast_hs=1 is ILLEGAL")
+    inv3 = ("I3", "w_aw_hs implies r_aw_done=0 (m_axi_awvalid has ~r_aw_done)",
+            lambda awd, wd, a, w: not (a and awd), c(ARB, 232),
+            "r_aw_done=1, aw_hs=1 is ILLEGAL")
+    inv4 = ("I4", "w_w_last_hs implies r_w_done=0 (m_axi_wvalid has ~r_w_done)",
+            lambda awd, wd, a, w: not (w and wd), c(ARB, 267),
+            "r_w_done=1, wlast_hs=1 is ILLEGAL")
+    inv5 = ("I2", "r_aw_done and r_w_done are never both 1",
+            lambda awd, wd, a, w: not (awd and wd), c(ARB, 250),
+            "both done flags 1 is ILLEGAL")
     decision(
-        km, "r_w_busy next state", f"{ARB}:240-252",
-        [("r_w_busy", (0, 1), "flop", c(ARB, 245)),
-         ("w_aw_hs", (0, 1), "m_axi_awvalid & m_axi_awready", c(ARB, 234)),
+        km, "done flags and the ack (under a grant)", f"{ARB}:250-264",
+        [("r_aw_done", (0, 1), "flop", c(ARB, 261)),
+         ("r_w_done", (0, 1), "flop", c(ARB, 262)),
+         ("w_aw_hs", (0, 1), "m_axi_awvalid & m_axi_awready", c(ARB, 243)),
          ("w_w_last_hs", (0, 1), "m_axi_wvalid & m_axi_wready & m_axi_wlast",
-          c(ARB, 238))],
-        [inv1, inv2], ["r_w_busy'"], wbusy,
-        note="AW and the last W beat can never share a cycle (I1 + I2), so the "
-             "else-if order never decides anything; one write is in flight.",
-        ordering="r_w_busy, then the two handshakes.",
-        check="two legal transitions (0->1 on aw_hs, 1->0 on wlast_hs) plus holds.")
+          c(ARB, 246))],
+        [inv3, inv4, inv5], ["r_aw_done'", "r_w_done'", "w_wr_done"], done,
+        note="AW and the last W beat may land in either order or in the same "
+             "cycle; the ack (w_wr_done) fires in the cycle the later one lands "
+             "and clears both flags. One write is in flight.",
+        ordering="the two flags, then the two handshakes.",
+        check="w_wr_done exactly when both halves are done (flag or handshake).")
 
-    km.kmap("r_w_busy'", f"{ARB}:245-250",
-            "if (w_aw_hs) r_w_busy <= 1; else if (w_w_last_hs) r_w_busy <= 0;",
-            [("r_w_busy", "flop", c(ARB, 245)),
-             ("w_aw_hs", "m_axi_awvalid & m_axi_awready", c(ARB, 234)),
-             ("w_w_last_hs", "m_axi_wvalid & m_axi_wready & m_axi_wlast", c(ARB, 238))],
-            lambda bz, a, w: b(a or (bz and not w)),
-            "1 on aw_hs or on busy without wlast_hs; illegal cells X.",
-            depends_only_on="these three.",
-            relations=[(inv1[1], inv1[2], inv1[3]), (inv2[1], inv2[2], inv2[3])],
-            rtl_sop="w_aw_hs  |  r_w_busy & !w_w_last_hs")
+    km.kmap("w_wr_done", f"{ARB}:250",
+            "w_aw_gvalid & (r_aw_done | w_aw_hs) & (r_w_done | w_w_last_hs)",
+            [("r_aw_done", "flop", c(ARB, 261)),
+             ("r_w_done", "flop", c(ARB, 262)),
+             ("w_aw_hs", "m_axi_awvalid & m_axi_awready", c(ARB, 243)),
+             ("w_w_last_hs", "m_axi_wvalid & m_axi_wready & m_axi_wlast", c(ARB, 246))],
+            lambda awd, wd, a, w: b((awd or a) and (wd or w)),
+            "under a grant: 1 when both halves are done; illegal cells X. "
+            "DIFFERS is reconciled: the RTL's extra product "
+            "r_aw_done & r_w_done covers only I2-illegal cells (both flags "
+            "set never survives a cycle); the factored form is kept because it "
+            "reads as 'AW half done AND W half done'.",
+            depends_only_on="these four (w_aw_gvalid=1 assumed).",
+            relations=[(inv3[1], inv3[2], inv3[3]), (inv4[1], inv4[2], inv4[3]),
+                       (inv5[1], inv5[2], inv5[3])],
+            rtl_sop="r_aw_done & r_w_done  |  r_aw_done & w_w_last_hs  |  "
+                    "w_aw_hs & r_w_done  |  w_aw_hs & w_w_last_hs")
 
 
 def build_clint_uc_decisions(wb):
@@ -1334,9 +1359,9 @@ def build_readme(wb):
         "under a quote.",
         "",
         "Findings carried in the sheets:",
-        "  D axi4_arb: WVALID is withheld until the AW handshake (latent AXI4 "
-        "A3.3.1 deviation; deadlock against a slave that waits for WVALID "
-        "before AWREADY; not observed with any fabric used today).",
+        "  D axi4_arb: WVALID no longer waits for the AW handshake "
+        "(common-rv32i BUG-001, fixed 2026-12-02): a slave that waits for "
+        "WVALID before AWREADY is served; tested by the w_first cells.",
         "  D clint uc_axi: a write to either half of mtime drops the whole "
         "tick, not only the written half's (comment at rv32_clint.sv:119 "
         "overstates).",

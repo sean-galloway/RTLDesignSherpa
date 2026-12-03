@@ -32,7 +32,9 @@
 //            cycle reads noise.  Its AXI master is idle.  amber itself is
 //            proved in cache-ip; here only its CPU-port contract matters;
 //          - the fabric slave takes one read and one write at a time
-//            (AxREADY only when idle, W after AW), returns INCR bursts with
+//            (ARREADY only when idle; AW and W each once per write, in
+//            either order, AWREADY free -- so it may wait for WVALID, as
+//            AXI4 A3.3.1 allows: common-rv32i BUG-001), returns INCR bursts with
 //            correct RID / RLAST, a FREE RRESP / BRESP on every beat
 //            (TASK-005: any I$ refill or uncached access may fail), and
 //            free valid timing;
@@ -218,28 +220,31 @@ module formal_peregrine_top (
     end
 
     // -----------------------------------------------------------------
-    // Fabric slave: one write at a time, W after AW, then B
+    // Fabric slave: one write at a time; AW and W in either order (W may
+    // lead, and a free f_awready may hold AWREADY until WVALID), then B
     // -----------------------------------------------------------------
-    logic           r_wr_busy;
+    logic           r_aw_got;
     logic           r_w_done;
     logic [FIW-1:0] r_bid;
 
-    assign awready = f_awready & ~r_wr_busy;
-    assign wready  = f_wready & r_wr_busy & ~r_w_done;
-    assign bvalid  = f_bvalid & r_wr_busy & r_w_done;
+    assign awready = f_awready & ~r_aw_got;
+    assign wready  = f_wready & ~r_w_done;
+    assign bvalid  = f_bvalid & r_aw_got & r_w_done;
     assign bid     = r_bid;
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
-            r_wr_busy <= 1'b0;
-            r_w_done  <= 1'b0;
-        end else if (awvalid && awready) begin
-            r_wr_busy <= 1'b1;
-            r_w_done  <= 1'b0;
-            r_bid     <= awid;
+            r_aw_got <= 1'b0;
+            r_w_done <= 1'b0;
+        end else if (bvalid && bready) begin
+            r_aw_got <= 1'b0;
+            r_w_done <= 1'b0;
         end else begin
-            if (wvalid && wready && wlast) r_w_done  <= 1'b1;
-            if (bvalid && bready)          r_wr_busy <= 1'b0;
+            if (awvalid && awready) begin
+                r_aw_got <= 1'b1;
+                r_bid    <= awid;
+            end
+            if (wvalid && wready && wlast) r_w_done <= 1'b1;
         end
     end
 
@@ -266,6 +271,8 @@ module formal_peregrine_top (
             cp_i_retire_x:      cover (rvfi_valid && (rvfi_pc_rdata == f_x));
             cp_i_retire_x_hi:   cover (rvfi_valid && (rvfi_pc_rdata == f_x) && f_x[2]);
             cp_i_fetch_fault:   cover (rvfi_valid && rvfi_trap && (rvfi_trap_cause == 32'd1));
+            // common-rv32i BUG-001: the arbiter passes a W beat ahead of its AW
+            cp_w_before_aw:     cover (wvalid && wready && !r_aw_got && !(awvalid && awready));
         end
     end
 

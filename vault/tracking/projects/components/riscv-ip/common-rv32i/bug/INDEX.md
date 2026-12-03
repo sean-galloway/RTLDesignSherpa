@@ -12,15 +12,15 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 0 | done (kept for history) |
+| [closed/](closed/) | 1 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-001** — rv32_axi4_arb holds WVALID until the AW handshake: deadlocks a slave that waits for WVALID before AWREADY
+(none)
 
 ## Active
 
@@ -28,4 +28,4 @@ by construction rather than by discipline.
 
 ## Closed
 
-(none)
+- **BUG-001** — rv32_axi4_arb holds WVALID until the AW handshake: deadlocks a slave that waits for WVALID before AWREADY (fixed 2026-12-02)

@@ -27,7 +27,7 @@
 
 ## Purpose
 
-The house AXI4 arbiter (peregrine PRD P7): `NM` masters merged onto one fabric port. No N:1 AXI4 merge existed in `rtl/amba`, so this one is built on `arbiter_round_robin` from `rtl/common`. AR and AW are arbitrated independently; responses are routed back by id; W follows the AW grant.
+The house AXI4 arbiter (peregrine PRD P7): `NM` masters merged onto one fabric port. No N:1 AXI4 merge existed in `rtl/amba`, so this one is built on `arbiter_round_robin` from `rtl/common`. AR and AW are arbitrated independently; responses are routed back by id; a write's AW and W both belong to one AW grant, in either order.
 
 ## Parameters
 
@@ -175,15 +175,17 @@ The response is routed by the id's master field: `w_r_mi = m_axi_rid[FIW-1 -: MI
 
 ### AW and W
 
-`u_aw_arb` is a second `arbiter_round_robin` in ACK mode, with `block_arb = r_w_busy`. An AW handshake sets `r_w_busy` and records the master in `r_w_owner`; the W beat with `wlast` clears it:
+`u_aw_arb` is a second `arbiter_round_robin` in ACK mode (`block_arb = 0`). One grant covers one whole write: the granted master owns both the AW and the W channel, and the ack that releases the grant is withheld until both halves are done. Two flags record them, `r_aw_done` (set by the AW handshake) and `r_w_done` (set by the W beat with `wlast`):
 
-    m_axi_awvalid = w_aw_gvalid & ~r_w_busy & s_axi_awvalid[w_aw_gid]
-    m_axi_wvalid  = r_w_busy & s_axi_wvalid[r_w_owner]
-    s_axi_wready[i] = r_w_busy & m_axi_wready & (r_w_owner == i)
+    m_axi_awvalid   = w_aw_gvalid & ~r_aw_done & s_axi_awvalid[w_aw_gid]
+    m_axi_wvalid    = w_aw_gvalid & ~r_w_done  & s_axi_wvalid[w_aw_gid]
+    s_axi_wready[i] = w_aw_gvalid & ~r_w_done & m_axi_wready & (w_aw_gid == i)
+    w_wr_done       = w_aw_gvalid & (r_aw_done | w_aw_hs) & (r_w_done | w_w_last_hs)
+    w_aw_ack        = w_wr_done ? w_aw_grant : 0
 
-So no other AW is granted while a W burst is owed, writes are serialized, and W needs no reorder FIFO: every master in peregrine has at most one write in flight (the D\$ write-back, the uncached store). A grant made in the AW handshake cycle (before `r_w_busy` rises) is held, masked by `~r_w_busy`, until the owed W burst ends.
+The ack fires in the cycle the later of the two handshakes lands, whichever it is, and clears both flags. The grant (and so the W owner) is registered and cannot move while the write is open, so W needs no reorder FIFO and writes are serialized: every master in peregrine and gyrfalcon has at most one write in flight (the D\$ write-back, the uncached store).
 
-**W waits for the AW handshake.** `m_axi_wvalid` cannot rise before the AW handshake has completed (`r_w_busy` is set by it, a cycle later), and the first W beat passes at the earliest in the cycle after the AW handshake. AXI4 (ARM IHI 0022, §A3.3.1, dependencies between channel handshakes) forbids a master from waiting for `AWREADY` before asserting `WVALID`, and lets a slave wait for `WVALID` before asserting `AWREADY`. A fabric slave that does so would deadlock against this arbiter. The slaves peregrine meets today (its fabric memory, the formal harness's slave, which takes "W after AW") accept AW without W, so this has not been observed; it is a latent deviation from the specification, not a measured hang. See "Open findings" in the verification chapter.
+**W does not wait for AW.** `m_axi_wvalid` has no AW term: the granted master's W beats pass from the grant on, before, with or after its AW handshake. AXI4 (ARM IHI 0022, §A3.3.1, dependencies between channel handshakes) forbids a master from waiting for `AWREADY` before asserting `WVALID`, and lets a slave wait for `WVALID` before asserting `AWREADY`; such a slave is served as soon as the granted master raises `WVALID`. Until 2026-12-02 the arbiter held W until the cycle after the AW handshake, which deadlocked against that slave (common-rv32i BUG-001, reproduced by the unit test's `w_first` cells before the fix). A grant is still made only on `AWVALID`, so a master that raises `WVALID` without `AWVALID` waits until it raises both.
 
 ## Timing
 
@@ -193,14 +195,14 @@ So no other AW is granted while a W burst is owed, writes are serialized, and W 
 
 ## Consumers
 
-peregrine only (`peregrine_top`): `NM = 3` with port 0 the I\$ refill (read only; its write channels tied off), port 1 the D\$ (amber), port 2 the uncached port; `AXI_DW` (64), `AXI_IW` (4), so the fabric id is 6 bits. Also `peregrine-rv32im/dv/tb/peregrine_axi4_arb_th.sv`, the unit-test harness (`NM = 3`).
+peregrine (`peregrine_top`) and gyrfalcon (`gyrfalcon_top`, which presents peregrine_top's system interface): `NM = 3` with port 0 the I\$ refill (read only; its write channels tied off), port 1 the D\$ (amber), port 2 the uncached port; `AXI_DW` (64), `AXI_IW` (4), so the fabric id is 6 bits. In both, port 1 is amber. Also `peregrine-rv32im/dv/tb/peregrine_axi4_arb_th.sv`, the unit-test harness (`NM = 3`).
 
 ## Verification
 
-- `peregrine-rv32im/dv/tests/test_rv32_axi4_arb.py` (`AXI_DW = 64`, `AXI_IW = 4`, three masters): gate 40 random bursts per master on a zero-delay fabric; func 300 and full 1500 per master on a slow fabric with random ready and valid delays and out-of-order, beat-interleaved R across ids. Every read burst is checked against the issuing master's model; a monitor checks R and B routing by id and that W follows the AW grant order. The fabric model accepts AW without waiting for W, so the dependency above is not exercised.
-- In context: peregrine's system tests and `formal/peregrine/top_props`.
-- Contracts workbook: the AW / W gating table (with the slave-waits-for-W term the RTL does not read) and the `r_w_busy` next state.
+- `peregrine-rv32im/dv/tests/test_rv32_axi4_arb.py` (`AXI_DW = 64`, `AXI_IW = 4`, three masters): gate 40 random bursts per master on a zero-delay fabric; func 300 and full 1500 per master on a slow fabric with random ready and valid delays and out-of-order, beat-interleaved R across ids. Every level runs twice: against a fabric slave that accepts AW first, and against one that holds `AWREADY` until it sees `WVALID` (the AXI4 slave BFM's AW ready policy held at `stall` until then; the masters are then pipelined, so they raise `WVALID` without waiting for `AWREADY`). Every read burst is checked against the issuing master's model; a monitor checks R and B routing by id, that every fabric W beat comes from one master and a W burst never changes master, and pairs the k-th W burst with the k-th AW (same master, `AWLEN + 1` beats). A 500-cycle no-handshake watchdog turns a deadlock into a failure.
+- In context: peregrine's and gyrfalcon's system tests, and `formal/peregrine/top_props`, whose fabric slave takes AW and W in either order with a free `AWREADY`.
+- Contracts workbook: the AW / W gating table over the slave-waits-for-W axis (no row deadlocks), the done-flag and ack table, and the `w_wr_done` K-map.
 
 ---
 
-**Last Updated:** 2026-11-29
+**Last Updated:** 2026-12-02

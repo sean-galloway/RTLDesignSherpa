@@ -39,7 +39,7 @@ The suite lives in `peregrine-rv32im/dv/tests` (Pattern B cocotb tests, Verilato
 | `test_rv32_mdu` | `rv32_mdu` | All eight operations against a spec model: edge cross product plus seeded random; exact stall counts, cancel at every step |
 | `test_rv32_bpred` | `rv32_bpred` (common-rv32i) | Against an exact model, cycle by cycle, with randomized initial memory contents; `FETCH_W` 1 and 2 |
 | `test_rv32_icache` | `rv32_icache` (common-rv32i) | Exact refill counts (cold, warm, conflict, invalidate, last-beat miss), random streams, every word against the memory model; `FETCH_W` 1 and 2 |
-| `test_rv32_axi4_arb` | `rv32_axi4_arb` | Three masters, a slow out-of-order fabric; R/B routing by id, W order |
+| `test_rv32_axi4_arb` | `rv32_axi4_arb` | Three masters, a slow out-of-order fabric; R/B routing by id, each W burst paired with its AW; every level also against a slave that holds AWREADY until WVALID (common-rv32i BUG-001) |
 | `test_rv32_clint` | `rv32_clint` | Against a cycle model, `MTIME_DIV` 1 and 3 |
 | `test_peregrine_sys` | `peregrine_top` | rv32ui (with `fence_i`), rv32um, rv32mi in spike lockstep on the cached build; a memory-stall soak; interrupts through the CLINT and the pins; self-modifying code through dirty D\$ lines; the uncached window; the interrupt lock |
 | `test_peregrine_buserr` | `peregrine_top` | Bus errors (TASK-005): every synchronous source (uncached load and store, amber load and store fills, I\$ fills) as a precise access fault, and the failed write-back as interrupt 16 with `mbuserr`; program checks, trace rules, the shadow trap-CSR model and (synchronous program) spike lockstep; with and without random memory stalls |

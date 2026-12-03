@@ -16,11 +16,15 @@
 //            {master index, master id}, so R and B return to the master
 //            that issued them, and reads from different masters may be in
 //            flight together.
-//          - W follows AW: an AW grant makes its master the W owner until
-//            the W beat with wlast, and no other AW is granted meanwhile.
-//            Writes are therefore serialized; every master here has at
-//            most one write in flight (the D$ write-back, the uncached
-//            store), so this costs nothing and needs no W-order FIFO.
+//          - One grant per write: an AW grant makes its master the owner of
+//            both AW and W, and is held (the arbiter's ack withheld) until
+//            the AW handshake and the W beat with wlast have both happened,
+//            in either order.  W passes from the grant on, so a slave that
+//            waits for WVALID before AWREADY (AXI4 A3.3.1) is served
+//            (common-rv32i BUG-001).  Writes are serialized; every master
+//            here has at most one write in flight (the D$ write-back, the
+//            uncached store), so this costs nothing and needs no W-order
+//            FIFO.
 //
 // Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
 // Subsystem: riscv-ip/common-rv32i
@@ -194,16 +198,21 @@ module rv32_axi4_arb #(
     assign m_axi_rready = s_axi_rready[w_r_mi];
 
     // -----------------------------------------------------------------
-    // AW: same arbiter, blocked while a W burst is owed
+    // AW + W: one grant per write, held until both its AW handshake and
+    // its last W beat are done.  W is not made to wait for AW: AXI4
+    // (A3.3.1) lets a slave hold AWREADY until it sees WVALID, so the
+    // granted master's W passes from the grant on, before, with or after
+    // its AW (common-rv32i BUG-001).
     // -----------------------------------------------------------------
     logic            w_aw_gvalid;
     logic [NM-1:0]   w_aw_grant;
     logic [MI_W-1:0] w_aw_gid;
     logic [NM-1:0]   w_aw_ack;
-    logic            r_w_busy;
-    logic [MI_W-1:0] r_w_owner;
+    logic            r_aw_done;     // this grant's AW handshake has happened
+    logic            r_w_done;      // this grant's last W beat has passed
     logic            w_aw_hs;
     logic            w_w_last_hs;
+    logic            w_wr_done;
 
     arbiter_round_robin #(
         .CLIENTS      (NM),
@@ -211,7 +220,7 @@ module rv32_axi4_arb #(
     ) u_aw_arb (
         .clk         (clk),
         .rst_n       (rst_n),
-        .block_arb   (r_w_busy),
+        .block_arb   (1'b0),
         .request     (s_axi_awvalid),
         .grant_ack   (w_aw_ack),
         .grant_valid (w_aw_gvalid),
@@ -220,7 +229,7 @@ module rv32_axi4_arb #(
         .last_grant  ()
     );
 
-    assign m_axi_awvalid  = w_aw_gvalid & ~r_w_busy & s_axi_awvalid[w_aw_gid];
+    assign m_axi_awvalid  = w_aw_gvalid & ~r_aw_done & s_axi_awvalid[w_aw_gid];
     assign m_axi_awid     = {w_aw_gid, s_axi_awid[w_aw_gid * AXI_IW +: AXI_IW]};
     assign m_axi_awaddr   = s_axi_awaddr[w_aw_gid * 32 +: 32];
     assign m_axi_awlen    = s_axi_awlen[w_aw_gid * 8 +: 8];
@@ -233,32 +242,35 @@ module rv32_axi4_arb #(
     assign m_axi_awregion = 4'd0;
     assign w_aw_hs        = m_axi_awvalid & m_axi_awready;
     assign s_axi_awready  = w_aw_hs ? w_aw_grant : '0;
-    assign w_aw_ack       = w_aw_hs ? w_aw_grant : '0;
 
     assign w_w_last_hs = m_axi_wvalid & m_axi_wready & m_axi_wlast;
 
+    // The write is done, and the grant released, in the cycle the later
+    // of the two handshakes lands.
+    assign w_wr_done = w_aw_gvalid & (r_aw_done | w_aw_hs) & (r_w_done | w_w_last_hs);
+    assign w_aw_ack  = w_wr_done ? w_aw_grant : '0;
+
     `ALWAYS_FF_RST(clk, rst_n,
         if (`RST_ASSERTED(rst_n)) begin
-            r_w_busy  <= 1'b0;
-            r_w_owner <= '0;
+            r_aw_done <= 1'b0;
+            r_w_done  <= 1'b0;
+        end else if (w_wr_done) begin
+            r_aw_done <= 1'b0;
+            r_w_done  <= 1'b0;
         end else begin
-            if (w_aw_hs) begin
-                r_w_busy  <= 1'b1;
-                r_w_owner <= w_aw_gid;
-            end else if (w_w_last_hs) begin
-                r_w_busy  <= 1'b0;
-            end
+            if (w_aw_hs)     r_aw_done <= 1'b1;
+            if (w_w_last_hs) r_w_done  <= 1'b1;
         end
     )
 
-    // W: only the owner's beats pass, and only once its AW is accepted.
-    assign m_axi_wvalid = r_w_busy & s_axi_wvalid[r_w_owner];
-    assign m_axi_wdata  = s_axi_wdata[r_w_owner * AXI_DW +: AXI_DW];
-    assign m_axi_wstrb  = s_axi_wstrb[r_w_owner * STRBW +: STRBW];
-    assign m_axi_wlast  = s_axi_wlast[r_w_owner];
+    // W: only the granted master's beats pass, until its last beat.
+    assign m_axi_wvalid = w_aw_gvalid & ~r_w_done & s_axi_wvalid[w_aw_gid];
+    assign m_axi_wdata  = s_axi_wdata[w_aw_gid * AXI_DW +: AXI_DW];
+    assign m_axi_wstrb  = s_axi_wstrb[w_aw_gid * STRBW +: STRBW];
+    assign m_axi_wlast  = s_axi_wlast[w_aw_gid];
     always_comb begin
         for (int i = 0; i < NM; i++) begin
-            s_axi_wready[i] = r_w_busy & m_axi_wready & (r_w_owner == MI_W'(i));
+            s_axi_wready[i] = w_aw_gvalid & ~r_w_done & m_axi_wready & (w_aw_gid == MI_W'(i));
         end
     end
 
