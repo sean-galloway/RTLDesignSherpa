@@ -27,7 +27,13 @@ TBD at build: frequencies, burst profile, pool depths, timer CSRs
 
 ## CSR baseline
 
-TBD.
+`regs/gabbro_csr.rdl` (generated into `regs/generated/` by
+`bin/peakrdl_generate.py ... -o regs/generated --no-html`; register reference
+`regs/generated/docs/gabbro_csr.md`). granite's map narrowed to gabbro_core's
+ports plus scoria's DDR3 registers (`INIT_TIMING2`, `ZQ_*`, `WRLVL_*`,
+`REF_CTRL` elastic fields, refresh counters); resets are the Genesys2 point
+(80 MHz, MT41J256M16, DDR3-640). The rdl header lists every register dropped
+and the addressing rule. Consumed by `rtl/top/gabbro_top_geared.sv`.
 
 ## Board
 

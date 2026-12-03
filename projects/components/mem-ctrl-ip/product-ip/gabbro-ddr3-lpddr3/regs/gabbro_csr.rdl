@@ -1,0 +1,661 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 sean galloway
+//
+// gabbro DDR3 Product CSR Register Map (PeakRDL source)
+//
+// gabbro is granite's composition on the DDR3 stack (gabbro TASK-001), so this
+// map is granite_csr.rdl narrowed to what gabbro_core has a port for, plus the
+// DDR3 registers taken from scoria_csr.rdl (research-ip/scoria-ddr3-lpddr3).
+//
+// ADDRESSING RULE. A register carried from granite keeps granite's address; a
+// register carried from scoria keeps scoria's address; the one gabbro-only
+// register (REF_STATUS) takes a fresh address that is a hole in BOTH parents
+// (0x198). No carried register collides with a live register of the other
+// parent at the address it brings: scoria's INIT_TUNING (0x050, which would
+// have hit granite's TIMINGS_RP_AP) is not carried -- gabbro_core has no
+// zq_retries / init_timeout port. The host reads the map BY NAME through the
+// generated regmap; offsets are not a contract.
+//
+// NOT CARRIED from granite (gabbro_core has no port for them):
+//   CTRL.init_start / pwr_req_* / soft_reset, STATUS.init_error / power_state
+//   / pasr_active / init_step_dbg / version_match, TIMINGS_CL_CWL_WR.tRFCpb,
+//   DFI_PHASE.row_phase, SCHED_POLICY.dual_issue (no row lane on DFI 3.1),
+//   INIT_TIMING1.t_rp_wait / t_rfc_wait (DDR2-only init waits), the LPDDR2
+//   calibration block CAL_* (0x0A0-0x0F0), LP_MR1..3_OP (0x180-0x188).
+// NOT CARRIED from scoria: STATUS_HISTORY, PASR_*, TEMP_DERATE_*, SCHED_TUNING,
+//   INIT_TUNING, REF_CTRL.mode / perbank_supported, REF_TIMING_PB (REFpb is
+//   LPDDR3), OBS_ROW_HIT, PAGE_STATS_*, SCHED_STATS_*, STALL_*,
+//   REF_STATS_REF_BUSY (gabbro_core exports none of them).
+//
+// RESET VALUES are the Genesys2 board point: 80 MHz controller clock, 320 MHz
+// DRAM CK (DDR3-640, 4 CK per MC cycle), 2 x MT41J256M16. Every timing is the
+// gabbro_core T_* default (each ns minimum rounded up with the (1 - 1/4)
+// MC-cycle phase margin, see gabbro_core.sv). The mode registers are LiteDRAM's
+// board-proven Genesys2 DDR3 init (build-litedram sdram_phy.h: MR2 0x200, MR3
+// 0x0, MR1 0x6, MR0 CL6/BL8) with MR0's WR re-derived for 80 MHz.
+//
+// Address Space: 4 KB (12-bit address), 32-bit registers, little-endian.
+
+addrmap gabbro_csr {
+    name = "DDR3 Memory Controller CSR (gabbro SKU)";
+    desc = "Configuration and observation registers for the gabbro DDR3 product SKU. granite's map narrowed to gabbro_core's ports, plus scoria's DDR3 registers.";
+
+    default regwidth = 32;
+    default accesswidth = 32;
+    default alignment = 4;
+
+    //=========================================================================
+    // Control and Status (0x000 - 0x00F)
+    //=========================================================================
+
+    reg {
+        name = "Control Register";
+        desc = "Init restart. Init starts by itself when the PHY raises
+                dfi_init_complete; program every init-time register (INIT_*,
+                MR0..MR3) before that, or restart init after changing them.";
+
+        field { sw = r; hw = na; desc = "Reserved (granite init_start: gabbro init starts on dfi_init_complete)"; } RSVD_0[0:0] = 1'b0;
+
+        field {
+            desc = "Write 1 to restart the JESD79-3F init sequence from RESET#
+                    with the current INIT_* and MR0..MR3 values (single pulse,
+                    reads 0). The data path is held while init runs.";
+            sw = rw; hw = r; singlepulse;
+        } init_force_restart[1:1] = 1'b0;
+
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_2[31:2] = 30'h0;
+
+    } CTRL @ 0x000;
+
+    reg {
+        name = "Status Register";
+        desc = "Init status";
+
+        field { sw = r; hw = w; desc = "Init complete"; } init_done[0:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_1[31:1] = 31'h0;
+
+    } STATUS @ 0x004;
+
+    //=========================================================================
+    // JEDEC timings (MC cycles of command spacing, enforced as exactly N)
+    //=========================================================================
+
+    reg {
+        name = "Timings: tRC / tRCD / tRP / tRAS";
+        desc = "Packed core per-bank JEDEC windows, in MC (controller) cycles.
+                EVERY JEDEC timing field in this map is a count of MC cycles of
+                COMMAND SPACING: a window programmed to N is enforced as exactly
+                N cycles between the two commands. Program the JEDEC value from
+                the part datasheet (the host's phase margin included). Resets are
+                the gabbro_core T_* defaults (MT41J256M16 at 80 MHz).";
+
+        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N (48.75 ns -> 5)";   } tRC[7:0]    = 8'd5;
+        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N (13.75 ns -> 2)"; } tRCD[15:8]  = 8'd2;
+        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N (13.75 ns -> 2)";  } tRP[23:16]  = 8'd2;
+        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N (35 ns -> 4)";    } tRAS[31:24] = 8'd4;
+
+    } TIMINGS_RC_RCD_RP_RAS @ 0x010;
+
+    reg {
+        name = "Timings: tRFC / tREFI";
+        desc = "All-bank refresh recovery and interval, MC cycles. The elastic
+                refresh options are REF_CTRL.";
+
+        field { sw = rw; hw = r; desc = "tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -> 22)"; } tRFC[15:0]  = 16'd22;
+        field { sw = rw; hw = r; desc = "tREFI -- average refresh interval (7.8 us -> 624)";      } tREFI[31:16] = 16'd624;
+
+    } TIMINGS_RFC_REFI @ 0x014;
+
+    reg {
+        name = "Timings: tRRD / tFAW / tWTR / tCCD";
+        desc = "Inter-bank + bus turn-around, MC cycles.";
+
+        field { sw = rw; hw = r; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd2;
+        field { sw = rw; hw = r; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window (50 ns -> 5)"; } tFAW[15:8]   = 8'd5;
+        field { sw = rw; hw = r; desc = "tWTR -- WR to RD, command to command (WL + BL/2 + tWTR)"; } tWTR[23:16]  = 8'd4;
+        field { sw = rw; hw = r; desc = "tCCD -- MC cycles; the core floors it at one burst's DQ occupancy"; } tCCD[31:24]  = 8'd1;
+
+    } TIMINGS_RRD_FAW_WTR_CCD @ 0x018;
+
+    reg {
+        name = "Timings: CL / CWL (decoded) / tWR";
+        desc = "CL and CWL are READ-ONLY on gabbro: DDR3 latencies are what
+                MR0 / MR2 program, and these fields read the mode-register
+                shadow's decode of the values the init sequence wrote (a
+                cross-check of MR0..MR3.VAL). bl_dec is the same decode of
+                MR0's burst-length field. tWR stays a programmable spacing.";
+
+        field { sw = r;  hw = w; desc = "CAS latency, decoded from MR0 (mode-register shadow)";       } CL[7:0];
+        field { sw = r;  hw = w; desc = "CAS write latency, decoded from MR2 (mode-register shadow)"; } CWL[15:8];
+        field { sw = rw; hw = r; desc = "tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16]     = 8'd5;
+        field { sw = r;  hw = w; desc = "Burst length in device beats, decoded from MR0"; } bl_dec[27:24];
+        field { sw = r;  hw = na; desc = "Reserved (granite tRFCpb: no per-bank refresh on DDR3)"; } RSVD[31:28] = 4'h0;
+
+    } TIMINGS_CL_CWL_WR @ 0x01C;
+
+    reg {
+        name = "Timings: auto-precharge tRP per column path";
+        desc = "The tRP the bank timer's auto-precharge self-close reloads, in
+                MC cycles, per column path (memory-controllers MC-020). The
+                self-close fires when its later counter (tRAS from the ACT, or
+                the column's tRTP / tWR) reaches zero; the field is the exact
+                hop from that fire to the next ACT, enforced as exactly N.
+                Reset = tRP's reset, i.e. the shared tRP.";
+
+        field { sw = rw; hw = r; desc = "tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N"; } tRP_AP_RD[7:0]  = 8'd2;
+        field { sw = rw; hw = r; desc = "tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N";  } tRP_AP_WR[15:8] = 8'd2;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } TIMINGS_RP_AP @ 0x050;
+
+    reg {
+        name = "Timings: tRTP / tRTW";
+        desc = "Read-to-precharge and read-to-write turn-around, MC cycles.
+                gabbro_top_geared floors tRTW at the PHY read window
+                (t_rddata_en + read-enable cycles - t_phy_wrlat), so a value
+                below that is raised, never enforced short.";
+
+        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N"; } tRTP[7:0]  = 8'd2;
+        field { sw = rw; hw = r; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N (floored at the PHY read window)"; } tRTW[15:8] = 8'd8;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } TIMINGS_RTP_RTW @ 0x054;
+
+    //=========================================================================
+    // DFI framing / PHY alignment
+    //=========================================================================
+
+    reg {
+        name = "DFI Command Phase Placement";
+        desc = "Which DFI sub-phase carries the READ vs WRITE command, to match
+                the PHY's rdphase/wrphase contract; sliced to clog2(DFI_RATE)
+                bits downstream. gear_ratio is read-only: the gear is the
+                build's DFI_RATE (Genesys2 k7ddrphy nphases 4 -> 2). bl is the
+                JEDEC burst length the controller frames DFI words with; it
+                must equal MR0's (8 on DDR3).";
+
+        field { sw = rw; hw = r; desc = "READ command DFI sub-phase";  } rd_phase[2:0]   = 3'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_3[3:3] = 1'b0;
+        field { sw = rw; hw = r; desc = "WRITE command DFI sub-phase"; } wr_phase[6:4]   = 3'd0;
+        field { sw = r;  hw = na; desc = "gear_ratio = log2(DFI_RATE). Read-only at log2(GABBRO_DFI_MHZ/GABBRO_ACLK_MHZ) = log2(320/80) = 2."; } gear_ratio[8:7] = 2'd2;
+        field { sw = rw; hw = r; desc = "JEDEC burst length (MR0 device beats): 8 on DDR3"; } bl[12:9] = 4'd8;
+        field { sw = r;  hw = na; desc = "Reserved (granite row_phase: no row lane on gabbro)"; } RSVD[31:13] = 19'h0;
+
+    } DFI_PHASE @ 0x060;
+
+    reg {
+        name = "PHY / DFI data timing";
+        desc = "t_phy_wrlat: WRITE command -> dfi_wrdata_en. t_rddata_en: RD
+                command -> dfi_rddata_en window. Resets are the scoria board
+                point's (1 / 6) that gabbro_core's T_RTW is derived from.
+                memtype is a read-only constant: gabbro is DDR3-only, and the
+                field reads 0 in scoria's encoding (0 = DDR3) so software that
+                reads it by name identifies the part. refresh_burst: 1..8 REFs
+                drained per refresh request.";
+
+        field { sw = rw; hw = r; desc = "t_phy_wrlat (WR cmd -> wrdata_en)"; } t_phy_wrlat[7:0]   = 8'd1;
+        field { sw = rw; hw = r; desc = "t_rddata_en (RD cmd -> rddata_en)";  } t_rddata_en[15:8]  = 8'd6;
+        field { sw = r;  hw = na; desc = "0 = DDR3 (read-only: gabbro is DDR3-only)"; } memtype[16:16] = 1'b0;
+        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD0[19:17]      = 3'h0;
+        field { sw = rw; hw = r; desc = "REFs drained per request (1..8)";     } refresh_burst[23:20] = 4'd1;
+        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD1[31:24]      = 8'h0;
+
+    } PHY_TIMING @ 0x064;
+
+    //=========================================================================
+    // Mode registers (0x020 - 0x02F)
+    //=========================================================================
+
+    reg {
+        name = "Mode Register 0";
+        desc = "MR0 loaded by the init MRS chain (MR2, MR3, MR1, MR0, then
+                ZQCL). The init sequencer ORs in A8 (DLL reset), so the wire
+                carries VAL | 0x100. Reset 0x0220 = BL8 fixed (A1:A0 00), CL 6
+                (A6:A4 010, A2 0), WR 5 (A11:A9 001: tWR 15 ns at 3.125 ns CK =
+                4.8 -> 5 CK). LiteDRAM's Genesys2 init writes CL 6 / BL8 at its
+                100 MHz point with WR 8; the WR field is re-derived for 80 MHz.";
+
+        field { sw = rw; hw = r; desc = "MR0 value (DDR3 CL6 / BL8 / WR5)"; } VAL[15:0] = 16'h0220;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } MR0 @ 0x020;
+
+    reg {
+        name = "Mode Register 1";
+        desc = "MR1 loaded during init. Reset 0x0006 = LiteDRAM's Genesys2 MR1:
+                DLL enabled (A0 0), ODS RZQ/7 (A5,A1 = 01), RTT_nom RZQ/4 (A9,A6,A2
+                = 001), write leveling off (A7 0), AL 0.";
+
+        field { sw = rw; hw = r; desc = "MR1 value"; } VAL[15:0] = 16'h0006;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } MR1 @ 0x024;
+
+    reg {
+        name = "Mode Register 2";
+        desc = "MR2 loaded during init. Reset 0x0200 = LiteDRAM's Genesys2 MR2:
+                CWL 5 (A5:A3 000), RTT_WR RZQ/4 (A10:A9 01), no ASR / SRT.";
+
+        field { sw = rw; hw = r; desc = "MR2 value"; } VAL[15:0] = 16'h0200;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } MR2 @ 0x028;
+
+    reg {
+        name = "Mode Register 3";
+        desc = "MR3 loaded during init. Reset 0x0000 (MPR off), as LiteDRAM.";
+
+        field { sw = rw; hw = r; desc = "MR3 value"; } VAL[15:0] = 16'h0000;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } MR3 @ 0x02C;
+
+    //=========================================================================
+    // Page policy override / address map
+    //=========================================================================
+
+    reg {
+        name = "Refresh Tuning";
+        desc = "Page-policy override (granite's register, address kept).";
+
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_1_0[1:0] = 2'h0;
+        field {
+            sw = rw; hw = r;
+            desc = "00=build-time, 01=OPEN, 10=CLOSE, 11=reserved (maps to build default)";
+        } page_policy_or[3:2] = 2'h0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_4[31:4] = 28'h0;
+
+    } REFRESH_TUNING @ 0x048;
+
+    reg {
+        name = "Address Map";
+        desc = "AXI-address -> {rank,row,bank,col} mapping. bank_lsb is where the
+                bank field sits in the device-word address; the column fills
+                below (col_lo) and above (col_hi) it. Constraint: log2(DRAM_BL)
+                <= bank_lsb <= COL_WIDTH (RTL clamps). Reset 10 = COL_WIDTH =
+                ROW_MAJOR.";
+
+        field { sw = rw; hw = r; desc = "Bank field LSB in the word address (=COL_WIDTH -> ROW_MAJOR)"; } bank_lsb[4:0] = 5'd10;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_7_5[7:5] = 3'h0;
+        field { sw = rw; hw = r; desc = "Enable bank XOR-hash: bank ^= fold(row) ^ hash_seed"; } hash_en[8:8] = 1'b0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_9[15:9] = 7'h0;
+        field { sw = rw; hw = r; desc = "XOR-hash seed (bank ^= fold(row) ^ seed[BW-1:0])"; } hash_seed[23:16] = 8'h00;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
+
+    } ADDR_MAP @ 0x04C;
+
+    //=========================================================================
+    // Init timings (MC cycles)
+    //=========================================================================
+
+    reg {
+        name = "Init Timing 0: tINIT / tDLLK";
+        desc = "JESD79-3F power-up waits. t_init_wait is used TWICE: RESET# held
+                low, then CKE held low after RESET# rises (500 us at 80 MHz =
+                40000). t_dll_wait is tDLLK (512 nCK = 128), waited together with
+                INIT_TIMING2.t_zqinit_wait after the ZQCL.";
+
+        field { sw = rw; hw = r; desc = "RESET#-low and CKE-low windows (500 us -> 40000)"; } t_init_wait[15:0]  = 16'd40000;
+        field { sw = rw; hw = r; desc = "tDLLK (512 nCK -> 128)"; } t_dll_wait[31:16]  = 16'd128;
+
+    } INIT_TIMING0 @ 0x058;
+
+    reg {
+        name = "Init Timing 1: MRS spacing";
+        desc = "Spacing after each init MRS, MC cycles. DOCUMENTED AS
+                max(tMRD, tMOD): MRS -> MRS needs tMRD (4 nCK), but MR0 -> ZQCL
+                (and any MRS -> non-MRS command) needs tMOD = max(12 nCK, 15 ns),
+                and the sequencer uses this one value for every gap, so it must
+                cover the larger. 12 nCK = 3 MC cycles + the phase margin -> 4.";
+
+        field { sw = rw; hw = r; desc = "max(tMRD, tMOD) after each init MRS"; } t_mrd_wait[7:0]  = 8'd4;
+        field { sw = r;  hw = na; desc = "Reserved (granite t_rp_wait / t_rfc_wait: DDR2 init only)"; } RSVD[31:8] = 24'h0;
+
+    } INIT_TIMING1 @ 0x05C;
+
+    reg {
+        name = "Init Timings 2 (DDR3)";
+        desc = "The two init waits DDR3 adds (scoria's register, address kept).";
+        field { sw = rw; hw = r; desc = "tXPR = max(5 nCK, tRFC + 10 ns) = 270 ns -> 22; CKE high -> first MRS"; } t_xpr_wait[15:0]    = 16'd22;
+        field { sw = rw; hw = r; desc = "tZQinit (512 nCK -> 128); waited with tDLLK"; } t_zqinit_wait[31:16] = 16'd128;
+    } INIT_TIMING2 @ 0x0C0;
+
+    //=========================================================================
+    // ZQ calibration (scoria's registers, addresses kept)
+    //=========================================================================
+
+    reg {
+        name = "ZQ Calibration Config";
+        desc = "Periodic ZQCS through the scheduler's ZQ port. Maintenance traffic:
+                requests the bus, never preempts. Off at reset, as scoria; the
+                init ZQCL runs regardless.";
+        field { sw = rw; hw = r; desc = "1 = issue periodic ZQCS";                                   } zq_enable[0:0]    = 1'b0;
+        field { sw = rw; hw = r; desc = "0 = request on expiry (baseline); 1 = defer under demand"; } placement[2:1]    = 2'h0;
+        field { sw = rw; hw = r; desc = "deferral cap in MC cycles; 0 = uncapped";                   } overdue_max[15:3] = 13'd0;
+        field { sw = rw; hw = r; desc = "tZQCS, held after a grant (64 nCK -> 16)";                  } t_zqcs[31:16]     = 16'd16;
+    } ZQ_CFG @ 0x0C4;
+
+    reg {
+        name = "ZQ Calibration Interval";
+        desc = "MC cycles between calibrations. 0 = disabled.";
+        field { sw = rw; hw = r; desc = "ZQCS interval"; } zq_interval[31:0] = 32'd0;
+    } ZQ_INTERVAL @ 0x0C8;
+
+    reg {
+        name = "ZQ Calibration Status";
+        desc = "Makes the interval confirmable from the host rather than assumed.";
+        field { sw = r; hw = w; desc = "ZQCS issued since reset";            } zqcs_total[15:0];
+        field { sw = r; hw = w; desc = "in the post-grant tZQCS window";     } zq_busy[16:16];
+        field { sw = r; hw = w; desc = "interval expired, still no grant";   } zq_overdue[17:17];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:18] = 14'h0;
+    } ZQ_STATUS @ 0x0CC;
+
+    reg {
+        name = "ZQ Calibration Interval Observation";
+        desc = "Live countdown to the next ZQCS, MC cycles. Read twice and
+                subtract to confirm the interval is running.";
+        field { sw = r; hw = w; desc = "cycles to the next ZQCS"; } zq_interval_cnt[31:0];
+    } ZQ_OBS_INTERVAL @ 0x0E8;
+
+    //=========================================================================
+    // Write leveling (scoria's registers, addresses kept). Timings in MC cycles
+    // at 80 MHz, ns/nCK minimums rounded up with the phase margin.
+    //=========================================================================
+
+    reg {
+        name = "Write Leveling Config";
+        desc = "Enable-plus-strobe. The SEARCH runs in host software; this is the
+                interface. wrlvl_strobe is singlepulse: a level left high would
+                emit a strobe train instead of ONE DQS edge.";
+        field { sw = w;  hw = r; singlepulse; desc = "pulse: emit ONE DQS edge"; } wrlvl_strobe[0:0] = 1'b0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_3_1[3:1] = 3'h0;
+        field { sw = rw; hw = r; desc = "chip select under leveling"; } wrlvl_cs_sel[7:4] = 4'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_31_8[31:8] = 24'h0;
+    } WRLVL_CFG @ 0x0D0;
+
+    reg {
+        name = "Write Leveling Timings 0";
+        desc = "JESD79-3F minimums: tWLDQSEN 25 nCK (-> 7), tWLMRD 40 nCK (-> 11).";
+        field { sw = rw; hw = r; desc = "tWLDQSEN, 25 nCK min"; } t_wldqsen[15:0]  = 16'd7;
+        field { sw = rw; hw = r; desc = "tWLMRD, 40 nCK min";   } t_wlmrd[31:16]   = 16'd11;
+    } WRLVL_TIMING0 @ 0x0D4;
+
+    reg {
+        name = "Write Leveling Timings 1";
+        desc = "t_wlmrd_max is OURS: JESD79-3F leaves tWLMRD's maximum to the
+                controller, so it is a timeout here. 0 disables it. tWLO 7.5 ns
+                max (DDR3-800 bin) -> 2.";
+        field { sw = rw; hw = r; desc = "tWLMRD max -- our timeout"; } t_wlmrd_max[15:0] = 16'd4096;
+        field { sw = rw; hw = r; desc = "tWLO, result-return delay"; } t_wlo[31:16]      = 16'd2;
+    } WRLVL_TIMING1 @ 0x0D8;
+
+    reg {
+        name = "Write Leveling Timings 2";
+        desc = "tWLOE is INERT: the prime DQ bit only is sampled. Present so a
+                wider implementation needs no map change.";
+        field { sw = rw; hw = r; desc = "tWLOE (unused: prime bit only)"; } t_wloe[15:0] = 16'd1;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } WRLVL_TIMING2 @ 0x0DC;
+
+    reg {
+        name = "Write Leveling Status";
+        desc = "Four outcomes must be distinguishable: never attempted, converged,
+                timed out, swept with no flip.";
+        field { sw = r; hw = w; desc = "strobes emitted";         } wrlvl_attempts[15:0];
+        field { sw = r; hw = w; desc = "result transitions seen"; } wrlvl_flips[31:16];
+    } WRLVL_STATUS0 @ 0x0E0;
+
+    reg {
+        name = "Write Leveling Status 1";
+        desc = "Sampled result, the outcome bits, and the mode-register shadow's
+                MR0 WR / MR1 write-leveling decode.";
+        field { sw = r; hw = w; desc = "sampled prime DQ";          } wrlvl_result[0:0];
+        field { sw = r; hw = w; desc = "result is valid";           } wrlvl_result_valid[1:1];
+        field { sw = r; hw = w; desc = "tWLMRD max expired";        } wrlvl_timeout[2:2];
+        field { sw = r; hw = w; desc = "a pass has completed";      } wrlvl_ever_done[3:3];
+        field { sw = r; hw = w; desc = "interface state";           } wrlvl_state[6:4];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_7[7:7] = 1'b0;
+        field { sw = r; hw = w; desc = "write recovery, MR0[11:9]"; } mr_wr[12:8];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_13[15:13] = 3'h0;
+        field { sw = r; hw = w; desc = "MR1[7]: in leveling mode";  } wrlvl_en[16:16];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_17[31:17] = 15'h0;
+    } WRLVL_STATUS1 @ 0x0E4;
+
+    //=========================================================================
+    // Scheduler / page policy (granite's registers, addresses kept)
+    //=========================================================================
+
+    reg {
+        name = "Scheduler Policy";
+        desc = "Axis 1 (Rixner FR-FCFS variants). All fields 0 = build default.";
+
+        field { sw = rw; hw = r; desc = "0=build default, 1=in_order, 2=fr_fcfs, 3=age_threshold"; } order_mode[1:0] = 2'h0;
+        field { sw = rw; hw = r; desc = "Priority sub-policy: 0=default, 1=none, 2=load_over_store, 3=age_boost"; } prio_sub[3:2] = 2'h0;
+        field { sw = rw; hw = r; desc = "Row-arbiter select: 0=default(oldest), 1=most_pending, 2=fewest_pending"; } row_sel[5:4] = 2'h0;
+        field { sw = rw; hw = r; desc = "Column-arbiter select: 0=default(oldest), 1=most_pending, 2=fewest_pending"; } col_sel[7:6] = 2'h0;
+        field { sw = rw; hw = r; desc = "Address-arbiter class preference: 0=default, 1=column_first, 2=row_first, 3=precharge_first"; } access_pref[9:8] = 2'h0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_10[10:10] = 1'b0;
+        field { sw = rw; hw = r; desc = "1 = factor AxQOS into the pick (highest ready first, age tie-break)"; } qos_en[11:11] = 1'b0;
+        field { sw = r; hw = na; desc = "Reserved (granite dual_issue: no row lane on gabbro's DFI 3.1 plane)"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = rw; hw = r; desc = "age_threshold mode: age (MC cycles/16) above which a reference is boosted. INERT at HAS_AGE = 0 (the SKU)."; } age_thresh[23:16] = 8'h0;
+        field { sw = rw; hw = r; desc = "Direction register mode (MC-024). 0 = symmetric (reset), 1 = read priority (SCHED_DIR_RP). Change only while idle."; } dir_mode[24:24] = 1'b0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_25[31:25] = 7'h0;
+
+    } SCHED_POLICY @ 0x068;
+
+    reg {
+        name = "Scheduler Write Watermarks";
+        desc = "wr_high_wm / wr_low_wm are read only by the FRFCFS research
+                arbiter; gabbro builds BANK_PICK, so both are INERT (as on
+                granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.";
+
+        field { sw = rw; hw = r; desc = "Write-drain start watermark. INERT on BANK_PICK."; } wr_high_wm[7:0] = 8'h2;
+        field { sw = rw; hw = r; desc = "Write-drain stop watermark. INERT on BANK_PICK."; } wr_low_wm[15:8] = 8'h1;
+        field { sw = r; hw = na; desc = "Direction batch cap (columns per direction before the bus turns to a waiting other direction). Read-only at GABBRO_DIR_BATCH_MAX = 255."; } wr_batch_max[23:16] = 8'hFF;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:24] = 8'h0;
+
+    } SCHED_WR_WM @ 0x06C;
+
+    reg {
+        name = "Page Policy Config";
+        desc = "Axis 2 mode select. Reset 4 (hybrid), granite's measured default
+                (on DDR2; not re-measured on DDR3).";
+
+        field { sw = rw; hw = r; desc = "0=build default, 1=static_open, 2=static_close, 3=fixed_open, 4=hybrid (reset). 5..7 retired: fall through to the build default."; } policy_mode[2:0] = 3'h4;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:3] = 29'h0;
+
+    } PAGE_POLICY_CFG @ 0x070;
+
+    reg {
+        name = "Page Timeout Config";
+        desc = "fixed_open / hybrid idle timeout (MC cycles).";
+
+        field { sw = rw; hw = r; desc = "TR init: idle MC cycles a row is held open before the background precharge. 0 DISABLES the timeout. Reset 2 (granite)."; } tr_init[7:0]  = 8'h2;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:8] = 24'h0;
+
+    } PAGE_TIMEOUT_CFG @ 0x074;
+
+    reg {
+        name = "Refresh Mode Control";
+        desc = "DDR3 elastic refresh (mc_xddr3_refresh_ctrl), scoria's register
+                and bit positions. tREFI / tRFC live in TIMINGS_RFC_REFI. Every
+                field at 0 keeps strict refresh; the resets are scoria's
+                baselines. REF_CTRL.mode and perbank_supported are not carried
+                (REFpb is LPDDR3; gabbro is DDR3-only).";
+
+        field { sw = r; hw = na; desc = "Reserved (scoria mode: REFpb is LPDDR3)"; } RSVD_3_0[3:0] = 4'h0;
+        field { sw = rw; hw = r; desc = "Max refreshes postponed under demand (0..8; 0 = strict)"; } postpone_limit[7:4] = 4'h0;
+        field { sw = rw; hw = r; desc = "Max refreshes pulled in on idle (0..8; 0 = strict)";      } pullin_limit[11:8] = 4'h0;
+        field { sw = r; hw = na; desc = "Reserved (scoria perbank_supported)"; } RSVD_12[12:12] = 1'b0;
+        field { sw = rw; hw = r; desc = "1 = demand-aware elastic refresh (Mode A)";               } elastic_en[13:13] = 1'b0;
+        field { sw = rw; hw = r; desc = "1 = temperature-compensated refresh (Mode B)";           } tcr_en[14:14] = 1'b0;
+        field { sw = rw; hw = r; desc = "refresh-rate derate: 0=1x, 1=2x, 2=4x (3 clamps to 4x)"; } trefi_derate[16:15] = 2'h0;
+        field { sw = rw; hw = r; desc = "idle streak (MC cycles) before pull-in; reset 16 = baseline"; } pullin_idle_streak[24:17] = 8'd16;
+        field { sw = rw; hw = r; desc = "demand streak before postpone engages; reset 1 = baseline";   } postpone_demand_streak[31:25] = 7'd1;
+
+    } REF_CTRL @ 0x140;
+
+    reg {
+        name = "Refresh Stats: Refreshes";
+        desc = "REF commands granted since reset (16-bit, wraps). Free-running;
+                read as a delta around a run.";
+        field { sw = r; hw = w; desc = "REF grants since reset"; } VAL[15:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } REF_STATS_REF @ 0x15C;
+
+    reg {
+        name = "Refresh Stats: Postpone Events";
+        desc = "Mode A telemetry: tREFI expiries withheld by the sustained-demand
+                postpone (16-bit, wraps).";
+        field { sw = r; hw = w; desc = "refi-expiry events withheld by postpone"; } VAL[15:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } REF_STATS_POSTPONE @ 0x184;
+
+    reg {
+        name = "Refresh Stats: Pull-In Events";
+        desc = "Mode A telemetry: early grants taken under pull-in credit (16-bit,
+                wraps).";
+        field { sw = r; hw = w; desc = "early grants under pull-in credit"; } VAL[15:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } REF_STATS_PULLIN @ 0x188;
+
+    //=========================================================================
+    // Store combining telemetry (granite's registers, addresses kept)
+    //=========================================================================
+    reg {
+        name = "Store Stats: Write Merges";
+        desc = "Writes merged into a live write entry of the same {bank,row,col}.
+                Free-running. 0 when STORE_MERGE_EN = 0 (the SKU).";
+        field { sw = r; hw = w; desc = "write merges performed"; } VAL[31:0];
+    } STORE_STATS_MERGE @ 0x18C;
+
+    reg {
+        name = "Store Stats: Read Merges";
+        desc = "Reads combined into a live read entry of the same {bank,row,col}.
+                Free-running. 0 when STORE_MERGE_EN = 0 (the SKU).";
+        field { sw = r; hw = w; desc = "read merges performed"; } VAL[31:0];
+    } STORE_STATS_RD_MERGE @ 0x190;
+
+    reg {
+        name = "Scheduler Read-Priority Direction Register";
+        desc = "Read only when SCHED_POLICY.dir_mode = 1 (MC-024). Static
+                configuration: change only while the controller is idle.";
+
+        field { sw = rw; hw = r; desc = "Write-starvation bound, MC cycles (0 = never). Reset 512."; } wr_starve[11:0] = 12'd512;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = rw; hw = r; desc = "Write hold cap, columns (0 = no cap). Reset 128."; } wr_burst[23:16] = 8'd128;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
+
+    } SCHED_DIR_RP @ 0x194;
+
+    reg {
+        name = "Refresh Status";
+        desc = "gabbro-only (0x198 is a hole in both granite and scoria). Live
+                state of mc_xddr3_refresh_ctrl: REFs owed, the burst drain in
+                progress, the pull-in credit held, and the tREFI countdown.";
+        field { sw = r; hw = w; desc = "refreshes pending (owed)";            } ref_pending[3:0];
+        field { sw = r; hw = w; desc = "REFs left in the current drain";      } drain_remaining[7:4];
+        field { sw = r; hw = w; desc = "pull-in credit held";                 } pullin_credit[11:8];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = r; hw = w; desc = "tREFI countdown, MC cycles";          } refi_cnt[31:16];
+    } REF_STATUS @ 0x198;
+
+    //=========================================================================
+    // Ocelus observability (granite's block, same addresses). Inert at HAS_MON = 0.
+    //=========================================================================
+    reg {
+        name = "Ocelus: Control";
+        desc = "Source enables, the port monitors' packet classes, and their no-progress timeout.";
+        field { sw = rw; hw = r; desc = "read-port monitor enable (0 also clears its table)"; } RD_EN[0:0] = 1'b0;
+        field { sw = rw; hw = r; desc = "write-port monitor enable (0 also clears its table)"; } WR_EN[1:1] = 1'b0;
+        field { sw = rw; hw = r; desc = "internal-event monitor (mc_monlite) enable"; } CORE_EN[2:2] = 1'b0;
+        field { sw = rw; hw = r; desc = "port monitors: error packets"; } ERROR_EN[3:3] = 1'b1;
+        field { sw = rw; hw = r; desc = "port monitors: completion packets with latency"; } COMPL_EN[4:4] = 1'b0;
+        field { sw = rw; hw = r; desc = "port monitors: timeout packets"; } TIMEOUT_EN[5:5] = 1'b1;
+        field { sw = rw; hw = r; desc = "port monitors: threshold packets"; } THRESH_EN[6:6] = 1'b0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_7[7:7] = 1'b0;
+        field { sw = rw; hw = r; desc = "counter_freq_invariant table index for the microsecond tick"; } FREQ_SEL[11:8] = 4'h0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = rw; hw = r; desc = "no-progress timeout in microseconds; 0 = never"; } TIMEOUT_US[31:16] = 16'd1000;
+    } MON_CTRL @ 0x200;
+
+    reg {
+        name = "Ocelus: Latency Threshold";
+        desc = "A completion slower than this many cycles raises a Threshold packet (THRESH_EN).";
+        field { sw = rw; hw = r; desc = "cycles"; } VAL[31:0] = 32'd4096;
+    } MON_LATENCY_THRESH @ 0x204;
+
+    reg {
+        name = "Ocelus: Packet Routing";
+        desc = "Bit [packet type]: PKT_MASK drops that type at the port monitors;
+                ERR_SELECT sends it to the error window. Default: Error (0) and
+                Timeout (3) to the error window.";
+        field { sw = rw; hw = r; desc = "port monitors: 1 drops the packet type"; } PKT_MASK[15:0] = 16'h0000;
+        field { sw = rw; hw = r; desc = "1 routes the packet type to the error window"; } ERR_SELECT[31:16] = 16'h0009;
+    } MON_ROUTE @ 0x208;
+
+    reg {
+        name = "Ocelus: Internal Events";
+        desc = "mc_monlite event enables, bit [mc_event_e]; the port monitors'
+                outstanding-transaction threshold.";
+        field { sw = rw; hw = r; desc = "event enables, bit = event code"; } EV_EN[15:0] = 16'h007F;
+        field { sw = rw; hw = r; desc = "port monitors: outstanding transactions above this -> Threshold"; } ACTIVE_THRESH[31:16] = 16'd8;
+    } MON_CORE_EV @ 0x20C;
+
+    reg { name = "Ocelus: Trace Window Base";  desc = "First byte of the trace window (non-error packets)."; field { sw = rw; hw = r; } VAL[31:0] = 32'h0; } MON_BASE_ADDR @ 0x210;
+    reg { name = "Ocelus: Trace Window Limit"; desc = "Last byte of the trace window; the writer wraps to BASE."; field { sw = rw; hw = r; } VAL[31:0] = 32'h0; } MON_LIMIT_ADDR @ 0x214;
+    reg { name = "Ocelus: Error Window Base";  desc = "First byte of the error window (3-beat records)."; field { sw = rw; hw = r; } VAL[31:0] = 32'h0; } MON_ERR_BASE_ADDR @ 0x218;
+    reg { name = "Ocelus: Error Window Limit"; desc = "Last byte of the error window."; field { sw = rw; hw = r; } VAL[31:0] = 32'h0; } MON_ERR_LIMIT_ADDR @ 0x21C;
+
+    reg {
+        name = "Ocelus: Flush Watermarks";
+        desc = "Beats buffered before the group writes them out (it also flushes on a timeout).";
+        field { sw = rw; hw = r; desc = "trace window, beats"; } FLUSH[15:0] = 16'd8;
+        field { sw = rw; hw = r; desc = "error window, beats (3 = every record)"; } ERR_FLUSH[31:16] = 16'd3;
+    } MON_WATERMARK @ 0x220;
+
+    reg {
+        name = "Ocelus: Error Records";
+        desc = "Whole error records landed, and events lost to a busy monitor bus.";
+        field { sw = r; hw = w; desc = "error records landed (wraps)"; } REC_COUNT[15:0];
+        field { sw = r; hw = w; desc = "events lost at the sources (saturating sum)"; } DROPPED[31:16];
+    } MON_ERR_STATUS @ 0x224;
+
+    reg {
+        name = "Ocelus: Read Monitor Stats";
+        field { sw = r; hw = w; desc = "error + timeout packets emitted"; } ERRORS[15:0];
+        field { sw = r; hw = w; desc = "completion packets emitted"; } COMPLETIONS[31:16];
+    } MON_RD_STATS @ 0x228;
+
+    reg {
+        name = "Ocelus: Write Monitor Stats";
+        field { sw = r; hw = w; desc = "error + timeout packets emitted"; } ERRORS[15:0];
+        field { sw = r; hw = w; desc = "completion packets emitted"; } COMPLETIONS[31:16];
+    } MON_WR_STATS @ 0x22C;
+
+    reg {
+        name = "Ocelus: Internal Event Stats";
+        field { sw = r; hw = w; desc = "mc_monlite error packets emitted"; } ERRORS[15:0];
+        field { sw = r; hw = na; desc = "reserved"; } RSVD[31:16] = 16'h0;
+    } MON_CORE_STATS @ 0x230;
+
+    //=========================================================================
+    // Module Identification (0xFF0 - 0xFFC)
+    //=========================================================================
+
+    reg {
+        name = "Module ID";
+
+        field { sw = r; hw = na; desc = "Build version";                     } version[7:0]    = 8'h01;
+        field { sw = r; hw = na; desc = "0 = DDR3 (scoria encoding)";        } memtype[15:8]   = 8'h00;
+        field { sw = r; hw = na; desc = "DFI phases (gear ratio 1:4)";       } n_phases[23:16] = 8'h04;
+        field { sw = r; hw = na; desc = "Fixed 0xD3 (gabbro; granite 0xD2)"; } module_id[31:24] = 8'hD3;
+
+    } ID @ 0xFF0;
+
+    reg {
+        name = "Build Hash";
+        field { sw = r; hw = na; desc = "Build hash word"; } VAL[31:0] = 32'h0;
+    } BUILD @ 0xFF4;
+
+};

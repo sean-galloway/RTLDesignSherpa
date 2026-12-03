@@ -339,8 +339,8 @@ kind = "component"
 # mc_xddr3_* + mc_dfi_3p1_plane). Same shape as granite: rtl/ holds the SKU
 # package (includes/gabbro_pkg.sv), the plane-selection filelist
 # (top/gabbro.f - common-ip filelists only, no research-ip dependency) and
-# gabbro_core. Registered 2026-12-03 (gabbro TASK-001); the CSR block, the
-# geared top and the Genesys2 board target are the next steps.
+# gabbro_core, plus top/gabbro_top_geared (gabbro_csr, host width converters).
+# Registered 2026-12-03 (gabbro TASK-001); the Genesys2 board target is next.
 rtl_roots = ["projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl"]
 filelist_dirs = [
     "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl/filelists",

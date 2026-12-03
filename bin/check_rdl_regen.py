@@ -59,6 +59,9 @@ PUMICE_SOURCES = [f"{PUMICE}/rtl/macro/pumice_csr.rdl"]
 GRANITE = "projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2"
 GRANITE_SOURCES = [f"{GRANITE}/regs/granite_csr.rdl"]
 
+GABBRO = "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3"
+GABBRO_SOURCES = [f"{GABBRO}/regs/gabbro_csr.rdl"]
+
 # DELIBERATELY NOT GATED (checked 2026-09-24) -- these .rdl files exist but
 # produce NO tracked artifact, so there is nothing to compare against:
 #   misc/rdl/dma_address_gen/dma_address_gen.rdl      a register DEFINITION for descriptor
@@ -193,6 +196,19 @@ MANIFEST = [
             (f"{GRANITE}/regs/generated/rtl/granite_csr_pkg.sv", "rtl/granite_csr_pkg.sv"),
             (f"{GRANITE}/regs/generated/granite_csr_regmap.py", "granite_csr_regmap.py"),
             (f"{GRANITE}/regs/generated/docs/granite_csr.md", "docs/granite_csr.md"),
+        ],
+    },
+    {
+        "name": "gabbro_csr (regblock + docs + regmap)",
+        "rdl": f"{GABBRO}/regs/gabbro_csr.rdl",
+        "sources": GABBRO_SOURCES,
+        "flags": ["--no-html"],
+        "regmap_output": None,
+        "compare": [
+            (f"{GABBRO}/regs/generated/rtl/gabbro_csr.sv", "rtl/gabbro_csr.sv"),
+            (f"{GABBRO}/regs/generated/rtl/gabbro_csr_pkg.sv", "rtl/gabbro_csr_pkg.sv"),
+            (f"{GABBRO}/regs/generated/gabbro_csr_regmap.py", "gabbro_csr_regmap.py"),
+            (f"{GABBRO}/regs/generated/docs/gabbro_csr.md", "docs/gabbro_csr.md"),
         ],
     },
     {

@@ -23,8 +23,8 @@
 //            8. mc_ocelus_plane          (Ocelus port monitors + events)     = granite
 //          No mc_storage_plane, no mc_ras_plane. DDR3 only (no memtype port),
 //          single issue (no DUAL_ISSUE row lane: 3p1 has no second command
-//          path). CSR/timer ports are simple inputs; the product CSR block and
-//          the geared top are the next step.
+//          path). CSR/timer ports are simple inputs, driven by gabbro_csr in
+//          gabbro_top_geared.
 //
 // Parameters (defaults = the Genesys2 board, gabbro_pkg):
 //   - AXI_ID_WIDTH / AXI_ADDR_WIDTH: host AXI id / address widths (8 / 32)
@@ -171,7 +171,7 @@ module gabbro_core
     input  logic                       dfi_clk,
     input  logic                       dfi_rstn,
 
-    // ---- scheduler / page policy config (ports; CSR block is the next step) ----
+    // ---- scheduler / page policy config (ports; gabbro_csr drives them in gabbro_top_geared) ----
     input  page_policy_e               page_policy_i,
     input  logic [2:0]                 page_mode_i,
     input  logic [7:0]                 page_tr_init_i,
