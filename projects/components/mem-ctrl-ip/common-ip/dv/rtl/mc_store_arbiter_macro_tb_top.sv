@@ -54,6 +54,11 @@ module mc_store_arbiter_macro_tb_top
     parameter bit STORE_POP_REG       = 1'b0,   // mc_bank_fifo_store POP_REG (STORE_BACKEND 1)
     parameter bit PICK_DIR_OWNS_ROWS  = 1'b0,   // mc_cmd_arb_bank DIR_OWNS_ROWS
     parameter int PICK_DIR_HOLD_IDLE  = 0,      // mc_cmd_arb_bank DIR_HOLD_IDLE
+    // memory-controllers MC-034 knobs (each 0 = bit-identical)
+    parameter bit PICK_HIT_FIRST      = 1'b0,   // mc_bank_head_records HIT_FIRST (entry store)
+    parameter bit PICK_AP_DRAIN_ARMED = 1'b0,   // mc_cmd_arb_bank AP_DRAIN_ARMED
+    parameter bit PICK_AP_SIBLING_HOLD = 1'b0,  // mc_cmd_arb_bank AP_SIBLING_HOLD
+    parameter bit PICK_ROW_FIRE_STALE = 1'b0,   // mc_cmd_arb_bank ROW_FIRE_STALE
     // The pick core's close-on-drain is exact (AP on the last same-row entry);
     // off here so the stub bank model's AP close cannot manufacture bubbles in
     // the streaming cells. The FRFCFS core keeps its own default.
@@ -390,7 +395,7 @@ module mc_store_arbiter_macro_tb_top
         if (STORE_BACKEND != 1) begin : g_rec
         mc_bank_head_records #(
             .NUM_ENTRIES(NUM_ENTRIES), .NUM_BANKS(NUM_BANKS),
-            .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH)
+            .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH), .HIT_FIRST(PICK_HIT_FIRST)
         ) u_wr_heads (
             .clk(aclk), .rst_n(aresetn),
             .bank_row_active_i(stub_row_active[0]), .bank_open_row_i('0),
@@ -401,7 +406,7 @@ module mc_store_arbiter_macro_tb_top
         );
         mc_bank_head_records #(
             .NUM_ENTRIES(NUM_ENTRIES), .NUM_BANKS(NUM_BANKS),
-            .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH)
+            .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH), .HIT_FIRST(PICK_HIT_FIRST)
         ) u_rd_heads (
             .clk(aclk), .rst_n(aresetn),
             .bank_row_active_i(stub_row_active[0]), .bank_open_row_i('0),
@@ -421,6 +426,9 @@ module mc_store_arbiter_macro_tb_top
             .CLOSE_ON_DRAIN(PICK_CLOSE_ON_DRAIN),
             .DIR_OWNS_ROWS(PICK_DIR_OWNS_ROWS),
             .DIR_HOLD_IDLE(PICK_DIR_HOLD_IDLE),
+            .AP_DRAIN_ARMED(PICK_AP_DRAIN_ARMED),
+            .AP_SIBLING_HOLD(PICK_AP_SIBLING_HOLD),
+            .ROW_FIRE_STALE(PICK_ROW_FIRE_STALE),
             .LA         (0)              // the TB's la twins ARE the live gates
         ) u_pick (
             .aclk               (aclk),

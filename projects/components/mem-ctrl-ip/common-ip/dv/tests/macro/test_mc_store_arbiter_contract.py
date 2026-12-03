@@ -608,17 +608,21 @@ FRFCFS_XFAIL = {
     "cocotb_test_post_pop_winner": "no speculative post-pop winner: the cycle after a pop is a bubble",
     "cocotb_test_override_preempts_speculation": "a held column fires before the init override",
 }
-CORES = {"bank_pick": "1", "bank_pick_dh": "1", "frfcfs": "0"}     # mc_common_pkg MC_SCHED_*
+CORES = {"bank_pick": "1", "bank_pick_dh": "1", "bank_pick_mc034": "1", "frfcfs": "0"}     # mc_common_pkg MC_SCHED_*
 STORES = {"entry": "0", "fifo": "1", "fifo_pr": "1"}                 # granite_core STORE_BACKEND
 # the per-core / per-store parameter on top: bank_pick_dh = DIR_OWNS_ROWS +
-# DIR_HOLD_IDLE 8 (the bus direction owns the banks),
+# DIR_HOLD_IDLE 8 (the bus direction owns the banks), bank_pick_mc034 = the
+# memory-controllers MC-034 knobs together (hit-first records, the armed and
+# sibling-held auto-precharge, the row-fire stale mask),
 # fifo_pr = the FIFO store's registered pop (POP_REG); each must keep every
 # contract the plain form keeps
-CORE_EXTRA = {"bank_pick_dh": {"PICK_DIR_OWNS_ROWS": "1", "PICK_DIR_HOLD_IDLE": "8"}}
+CORE_EXTRA = {"bank_pick_dh": {"PICK_DIR_OWNS_ROWS": "1", "PICK_DIR_HOLD_IDLE": "8"},
+              "bank_pick_mc034": {"PICK_HIT_FIRST": "1", "PICK_AP_DRAIN_ARMED": "1",
+                                  "PICK_AP_SIBLING_HOLD": "1", "PICK_ROW_FIRE_STALE": "1"}}
 STORE_EXTRA = {"fifo_pr": {"STORE_POP_REG": "1"}}
 # the FIFO store presents head records only, so it pairs with the per-bank core
 STORES_FOR_CORE = {"bank_pick": ("entry", "fifo", "fifo_pr"), "bank_pick_dh": ("fifo", "fifo_pr"),
-                   "frfcfs": ("entry",)}
+                   "bank_pick_mc034": ("entry", "fifo"), "frfcfs": ("entry",)}
 
 
 def _cells():

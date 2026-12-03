@@ -136,6 +136,23 @@ module mc_cmd_arb_bank
     // with HIT_FIRST records, where a bank's head is a hit whenever any of
     // its entries is). 0 = the policy's ap_close_i alone, bit-identical.
     parameter bit AP_DRAIN_ARMED = 1'b0,
+    // AP_SIBLING_HOLD (memory-controllers MC-034): a close-page auto-precharge
+    // (the runtime policy's ap_close_i, or the build PAGE_POLICY_CLOSE) is
+    // withheld while a same-row entry is live behind the column in either
+    // direction (the same two terms as AP_DRAIN_ARMED). The FR-FCFS core's
+    // close carries the same !sibling term (w_ap_sibling); without it a
+    // close-page col_major stream here paid an ACT + AP per column (2048 ACTs
+    // for 2048 AxLEN-4 columns against FR-FCFS's 519). 0 = bit-identical.
+    parameter bit AP_SIBLING_HOLD = 1'b0,
+    // ROW_FIRE_STALE (memory-controllers MC-034): a main-lane row command (ACT /
+    // PRE) marks its pair stale for the next cycle too. The pair's registered
+    // request still shows the row command the cycle after the fire (the bank
+    // state and the decode lag it by one more cycle than the pick-time mask
+    // covers), and the row lane loaded it there, failed it the cycle after and
+    // re-picked: on an ACT-per-column stream (bank_interleave, AxLEN 8) the
+    // lane fired every other cycle and the main lane spent one column slot in
+    // four on an ACT -- 0.75 of the FR-FCFS core. 0 = bit-identical.
+    parameter bit ROW_FIRE_STALE = 1'b0,
     parameter int MAINT_EXTRA_WIDTH = 1,
     // Pipeline depth decode -> fire; the bank timers' BANK_LA must equal it.
     parameter int LA          = 2,
@@ -1050,11 +1067,13 @@ module mc_cmd_arb_bank
         w_win_bempty    = w_sel_cand.behind_empty;
         w_win_hit       = w_sel_cand.hit;
         w_other_req     = |(w_req_ok & ~(NPAIR'(1) << w_win_pair));
-        w_win_ap_policy = ap_mode_en_i ? (ap_close_i[BKW'(w_win_pair >> 1)]
+        w_win_ap_policy = ap_mode_en_i ? ((ap_close_i[BKW'(w_win_pair >> 1)]
+                                           && !(AP_SIBLING_HOLD && (w_win_bsr || w_hit[w_win_pair ^ 1])))
                                           || (AP_DRAIN_ARMED && CLOSE_ON_DRAIN
                                               && drain_close_ok_i[BKW'(w_win_pair >> 1)]
                                               && !w_win_bsr && !w_hit[w_win_pair ^ 1]))
-                        : ((page_policy_i == PAGE_POLICY_CLOSE)
+                        : (((page_policy_i == PAGE_POLICY_CLOSE)
+                            && !(AP_SIBLING_HOLD && (w_win_bsr || w_hit[w_win_pair ^ 1])))
                            || (CLOSE_ON_DRAIN && !w_win_bsr
                                && !(ap_conflict_only_i && w_win_bempty
                                     && !drain_close_ok_i[BKW'(w_win_pair >> 1)])));
@@ -1484,12 +1503,16 @@ module mc_cmd_arb_bank
     // open / close / fixed_open); otherwise the build policy, or the exact
     // close-on-drain term.
     logic w_sel_ap;
-    assign w_sel_ap = ap_mode_en_i ? (ap_close_i[w_sel_bank]
+    // the column's same-row siblings: its own direction behind it, the other
+    // direction's head (AP_DRAIN_ARMED / AP_SIBLING_HOLD)
+    logic w_sel_sib;
+    assign w_sel_sib = w_sel_cand.behind_same_row || w_hit[w_win_pair ^ 1];
+    assign w_sel_ap = ap_mode_en_i ? ((ap_close_i[w_sel_bank] && !(AP_SIBLING_HOLD && w_sel_sib))
                                       || (AP_DRAIN_ARMED && CLOSE_ON_DRAIN
                                           && drain_close_ok_i[w_sel_bank]
                                           && !w_sel_cand.behind_same_row
                                           && !w_hit[w_win_pair ^ 1]))
-                    : ((page_policy_i == PAGE_POLICY_CLOSE)
+                    : (((page_policy_i == PAGE_POLICY_CLOSE) && !(AP_SIBLING_HOLD && w_sel_sib))
                        || (CLOSE_ON_DRAIN && !w_sel_cand.behind_same_row
                            && !(ap_conflict_only_i && w_sel_cand.behind_empty
                                 && !drain_close_ok_i[w_sel_bank])));
@@ -1759,6 +1782,8 @@ module mc_cmd_arb_bank
                           // could ride (memory-controllers MC-021 step 4, 2026-11-19: the
                           // four-bank close-page rotation ran 2.17 cycles per beat for 2.0)
                           | ((w_col_fire_now && (w_sel_cand.behind_empty || w_sel_ap)) ? (NPAIR'(1) << w_win_pair) : '0)
+                          // ... or that fired a main-lane row command (ROW_FIRE_STALE)
+                          | ((ROW_FIRE_STALE && w_dmd_fire && !w_fis_col) ? (NPAIR'(1) << w_win_pair) : '0)
                           | w2_stale_nxt;
             if (w_dmd_fire) r_last_was_row <= !w_fis_col;
             // rotor: past the fired pair; unchanged while the winner waits

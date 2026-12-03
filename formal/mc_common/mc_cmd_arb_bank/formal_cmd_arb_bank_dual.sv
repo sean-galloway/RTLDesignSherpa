@@ -23,7 +23,11 @@ module formal_cmd_arb_bank_dual #(
     parameter int ROW_WIDTH   = 14,
     parameter int COL_WIDTH   = 10,
     parameter int NUM_ENTRIES = 8,
-    parameter int LA          = 2
+    parameter int LA          = 2,
+    // memory-controllers MC-034 knobs, passed through (the dual_mc034 task sets them)
+    parameter bit AP_DRAIN_ARMED  = 1'b0,
+    parameter bit AP_SIBLING_HOLD = 1'b0,
+    parameter bit ROW_FIRE_STALE  = 1'b0
 ) (
     input logic clk,
     input logic rst_n
@@ -72,7 +76,9 @@ module formal_cmd_arb_bank_dual #(
     wire [ROW_WIDTH-1:0] evt_row;
 
     mc_cmd_arb_bank #(.NUM_RANKS(1), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
-                   .NUM_ENTRIES(NUM_ENTRIES), .LA(LA), .DUAL_ISSUE(1'b1)) dut (
+                   .NUM_ENTRIES(NUM_ENTRIES), .LA(LA), .DUAL_ISSUE(1'b1),
+                   .AP_DRAIN_ARMED(AP_DRAIN_ARMED), .AP_SIBLING_HOLD(AP_SIBLING_HOLD),
+                   .ROW_FIRE_STALE(ROW_FIRE_STALE)) dut (
         .aclk(clk), .aresetn(rst_n), .page_policy_i(page_policy), .dual_issue_en_i(dual_issue_en),
         .ap_mode_en_i(ap_mode_en), .ap_close_i(ap_close), .ap_conflict_only_i(ap_conflict_only),
         .drain_close_ok_i(drain_close_ok), .timeout_pre_req_i(timeout_pre_req), .timeout_pre_bank_i(timeout_pre_bank),

@@ -2339,7 +2339,7 @@ def _echo_seed(tag):
     return sd
 
 
-def _run(request, testcase, params_over=None, enhanced=False):
+def _run(request, testcase, params_over=None, enhanced=False, tag_sfx=""):
     # enhanced=True builds the arbiter with +define+PUMICE_ENHANCED so the
     # in_order / age_threshold order-mode overlays are present. Basic pumice
     # (the board build + every FR-FCFS test) leaves them compiled out, which is
@@ -2352,7 +2352,7 @@ def _run(request, testcase, params_over=None, enhanced=False):
     # give them separate build trees so they cannot race (a shared tree
     # produced a g++ segfault when both compiled at once, 2026-09-09).
     dual = os.environ.get("PUMICE_DUAL", "0") == "1"
-    sfx = ("" if enhanced else "_base") + ("_dual" if dual else "")
+    sfx = ("" if enhanced else "_base") + ("_dual" if dual else "") + tag_sfx
     sim_build = sim_build_path(tests_dir, testcase + sfx)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
@@ -2416,6 +2416,27 @@ def test_pumice_core_refresh_credit(request):
 # the product, carries BANK_PICK), so the pin below is redundant but kept: it
 # states the dependency where the cell is, and survives a default flip.
 _FRFCFS = {"SCHED_CORE": "0"}
+
+
+# BANK_PICK cells (memory-controllers MC-034): the per-bank core with the row
+# lane and every MC-034 knob on (hit-first records, the armed and sibling-held
+# auto-precharge, the row-fire stale mask, read priority), the command-history
+# scoreboard armed. pumice's default core is FR-FCFS, so without these its
+# regression never built BANK_PICK; the perf proxy was the only cover.
+# Not fixed_open: its arm A runs under the build policy, where BANK_PICK's
+# exact close-on-drain auto-precharges the test row, and arm B reopens that
+# same row -- so the page policy marks the bank keep-open ("we closed a row
+# we needed", mc_page_policy r_keep_open) and correctly never times it out.
+# The cell is written around FR-FCFS, which does not close in arm A; plain
+# BANK_PICK fails it the same way, without any MC-034 knob.
+_BANK_MC034 = {"SCHED_CORE": "1", "DUAL_ISSUE": "1", "BANK_MC034": "1", "CMD_HISTORY_EN": "1"}
+
+
+@pytest.mark.parametrize("testcase", ["cocotb_test_pumice_core_dfi", "cocotb_test_pumice_core_close",
+                                      "cocotb_test_pumice_core_waw", "cocotb_test_pumice_core_b2b",
+                                      "cocotb_test_pumice_core_refresh_collide"])
+def test_pumice_core_bank_mc034(request, testcase):
+    _run(request, testcase, params_over=_BANK_MC034, tag_sfx="_bank_mc034")
 
 
 def test_pumice_core_sched_order(request):

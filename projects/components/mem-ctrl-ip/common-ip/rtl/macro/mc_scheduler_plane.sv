@@ -54,6 +54,8 @@ module mc_scheduler_plane
     parameter int MAINT_EXTRA_WIDTH = 1,
     parameter bit CLOSE_ON_DRAIN = 1'b1,
     parameter bit BANK_AP_DRAIN_ARMED = 1'b0,  // mc_cmd_arb_bank AP_DRAIN_ARMED (memory-controllers MC-034)
+    parameter bit BANK_AP_SIBLING_HOLD = 1'b0, // mc_cmd_arb_bank AP_SIBLING_HOLD (memory-controllers MC-034)
+    parameter bit BANK_ROW_FIRE_STALE = 1'b0,  // mc_cmd_arb_bank ROW_FIRE_STALE (memory-controllers MC-034)
     parameter bit PREPICK_AP_LAST = 1'b1,  // FR-FCFS: the pre-pick close-on-drain hint (MC-031; 0 = the fire stage's live check alone)
     parameter bit AP_NEXT_ROW_EARLY = 1'b0, // FR-FCFS: the read-side row turn behind an auto-precharge one cycle shorter (MC-032; 0 = the arbiter before)
     parameter bit ROW_HIT_HELD = 1'b0,      // FR-FCFS: the row hit held per store slot (mc_row_hit_track, MC-033 cut 1); needs rd/wr_push_* and a store with WR_MERGE_EN = 0. 0 = the per-entry compares
@@ -841,6 +843,8 @@ module mc_scheduler_plane
             .NUM_ENTRIES (NUM_ENTRIES),
             .HAS_ZQ      (HAS_ZQ),
             .AP_DRAIN_ARMED(BANK_AP_DRAIN_ARMED),
+            .AP_SIBLING_HOLD(BANK_AP_SIBLING_HOLD),
+            .ROW_FIRE_STALE(BANK_ROW_FIRE_STALE),
             .CLOSE_ON_DRAIN(CLOSE_ON_DRAIN),
             .MAINT_EXTRA_WIDTH(MAINT_EXTRA_WIDTH),
             .LA          (BANK_LA_EFF),

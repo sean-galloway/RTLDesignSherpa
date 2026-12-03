@@ -79,6 +79,27 @@ module pumice_core
     // memory-controllers MC-034: BANK_PICK auto-precharges on the armed
     // drain close under the runtime page policy, as the FR-FCFS core does.
     parameter bit BANK_AP_DRAIN_ARMED = 1'b0,
+    // memory-controllers MC-034: BANK_PICK direction ownership (mc_cmd_arb_bank
+    // DIR_OWNS_ROWS / DIR_HOLD_IDLE, granite's 1 / 8): the direction holding
+    // the bus may close the other direction's row and keeps the bus while it
+    // has a queued head for up to N idle cycles. 0 / 0 = off. FR-FCFS ignores both.
+    parameter bit BANK_DIR_OWNS_ROWS = 1'b0,
+    parameter int BANK_DIR_HOLD_IDLE = 0,
+    // memory-controllers MC-034: BANK_PICK withholds a close-page auto-precharge
+    // while a same-row entry is live behind the column (FR-FCFS's !sibling).
+    parameter bit BANK_AP_SIBLING_HOLD = 1'b0,
+    // memory-controllers MC-034: a main-lane row command masks its pair one
+    // more cycle, so the row lane does not load a pair just activated.
+    parameter bit BANK_ROW_FIRE_STALE = 1'b0,
+    // memory-controllers MC-034: BANK_PICK's read-priority direction register
+    // (mc_cmd_arb_bank HAS_RD_PRIO, MC-024): reads run uncapped, a write hold
+    // is capped at BANK_WR_BURST columns (0 = no cap), and the bus leaves the
+    // reads after a write head waits BANK_WR_STARVE cycles (0 = never).
+    // Constants here: pumice has no SCHED_POLICY.dir_mode / SCHED_DIR_RP CSRs
+    // (granite carries both). 0 = the symmetric register, bit-identical.
+    parameter bit BANK_RD_PRIO   = 1'b0,
+    parameter int BANK_WR_STARVE = 512,
+    parameter int BANK_WR_BURST  = 128,
     parameter bit WR_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // write combining in the wr CAM: two partial writes to one DRAM burst commit once (pumice TASK-060)
     // FPGA SKU knobs (memory-controllers MC-006, ISSUE-001 rows 3, 9, 12): the
     // snarf read-your-write forward and the narrow-transfer pack are AXI4
@@ -837,6 +858,11 @@ module pumice_core
         .HAS_MODE_REGISTER (1'b0),
         .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
         .BANK_AP_DRAIN_ARMED(BANK_AP_DRAIN_ARMED),
+        .BANK_AP_SIBLING_HOLD(BANK_AP_SIBLING_HOLD),
+        .BANK_ROW_FIRE_STALE(BANK_ROW_FIRE_STALE),
+        .HAS_RD_PRIO       (BANK_RD_PRIO),
+        .DIR_OWNS_ROWS     (BANK_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE     (BANK_DIR_HOLD_IDLE),
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
         .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
@@ -972,9 +998,9 @@ module pumice_core
         .sched_wr_high_wm_i (sched_wr_high_wm_i),
         .sched_wr_batch_max_i(sched_wr_batch_max_i),
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
-        .sched_rd_prio_en_i (1'b0),          // no read-priority register here (memory-controllers MC-024)
-        .sched_wr_starve_i  (12'd0),
-        .sched_wr_burst_i   (8'd0),
+        .sched_rd_prio_en_i (BANK_RD_PRIO),  // a build constant here (memory-controllers MC-034)
+        .sched_wr_starve_i  (12'(BANK_WR_STARVE)),
+        .sched_wr_burst_i   (8'(BANK_WR_BURST)),
         .sched_prio_sub_i   (sched_prio_sub_i),
         .sched_qos_en_i     (sched_qos_en_i),
         // command stream out

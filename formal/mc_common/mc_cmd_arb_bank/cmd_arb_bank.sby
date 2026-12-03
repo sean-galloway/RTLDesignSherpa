@@ -3,6 +3,7 @@ equiv
 equiv_n4
 cover
 dual
+dual_mc034
 dual_cover
 rdprio
 rdprio_cover
@@ -25,6 +26,10 @@ cover: depth 20
 # signals, so k-induction closes it at the register depth
 dual: mode prove
 dual: depth 8
+# the same invariants with the memory-controllers MC-034 knobs on (the armed
+# and sibling-held auto-precharge, the row-fire stale mask)
+dual_mc034: mode prove
+dual_mc034: depth 8
 dual_cover: mode cover
 dual_cover: depth 24
 # the read-priority direction register (memory-controllers MC-024), mode on,
@@ -42,6 +47,7 @@ equiv: smtbmc bitwuzla
 equiv_n4: smtbmc bitwuzla
 cover: smtbmc bitwuzla
 dual: smtbmc bitwuzla
+dual_mc034: smtbmc bitwuzla
 dual_cover: smtbmc bitwuzla
 rdprio: smtbmc bitwuzla
 rdprio_cover: smtbmc bitwuzla
@@ -53,6 +59,7 @@ equiv: read -formal -sv formal_cmd_arb_bank_equiv.sv
 equiv_n4: read -formal -sv formal_cmd_arb_bank_equiv.sv
 cover: read -formal -sv formal_cmd_arb_bank_equiv.sv
 dual: read -formal -sv formal_cmd_arb_bank_dual.sv
+dual_mc034: read -formal -sv formal_cmd_arb_bank_dual.sv
 dual_cover: read -formal -sv formal_cmd_arb_bank_dual.sv
 rdprio: read -formal -sv formal_cmd_arb_bank_rdprio.sv
 rdprio_cover: read -formal -sv formal_cmd_arb_bank_rdprio.sv
@@ -60,7 +67,9 @@ equiv_n4: chparam -set NUM_BANKS 4 -set NUM_ENTRIES 4 -set DIR_OWNS_ROWS 0 -set 
 equiv: prep -top formal_cmd_arb_bank_equiv
 equiv_n4: prep -top formal_cmd_arb_bank_equiv
 cover: prep -top formal_cmd_arb_bank_equiv
+dual_mc034: chparam -set AP_DRAIN_ARMED 1 -set AP_SIBLING_HOLD 1 -set ROW_FIRE_STALE 1 formal_cmd_arb_bank_dual
 dual: prep -top formal_cmd_arb_bank_dual
+dual_mc034: prep -top formal_cmd_arb_bank_dual
 dual_cover: prep -top formal_cmd_arb_bank_dual
 rdprio: prep -top formal_cmd_arb_bank_rdprio
 rdprio_cover: prep -top formal_cmd_arb_bank_rdprio

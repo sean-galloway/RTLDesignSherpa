@@ -19,8 +19,8 @@ $(GOLD_FLAT): mc_cmd_arb_bank_gold.sv filelists/gold.f
 		$$(grep -v '^+incdir+' $(FLAT_BUILD)/gold.f) > $@.tmp
 	@mv $@.tmp $@
 
-.PHONY: equiv equiv_n4 cover dual dual_cover rdprio rdprio_cover all clean
-all: equiv equiv_n4 cover dual dual_cover rdprio rdprio_cover
+.PHONY: equiv equiv_n4 cover dual dual_mc034 dual_cover rdprio rdprio_cover all clean
+all: equiv equiv_n4 cover dual dual_mc034 dual_cover rdprio rdprio_cover
 equiv: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby equiv
 equiv_n4: $(FLAT) $(GOLD_FLAT)
@@ -30,6 +30,8 @@ cover: $(FLAT) $(GOLD_FLAT)
 # the DUAL_ISSUE row lane's word invariants (MC-014), DUT alone at DUAL_ISSUE = 1
 dual: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby dual
+dual_mc034: $(FLAT) $(GOLD_FLAT)
+	sby -f cmd_arb_bank.sby dual_mc034
 dual_cover: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby dual_cover
 # the read-priority direction register (MC-024), DUT alone, mode on
@@ -38,4 +40,4 @@ rdprio: $(FLAT) $(GOLD_FLAT)
 rdprio_cover: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby rdprio_cover
 clean:
-	rm -rf *_flat.v .flat_build cmd_arb_bank_equiv cmd_arb_bank_equiv_n4 cmd_arb_bank_cover cmd_arb_bank_dual cmd_arb_bank_dual_cover cmd_arb_bank_rdprio cmd_arb_bank_rdprio_cover
+	rm -rf *_flat.v .flat_build cmd_arb_bank_equiv cmd_arb_bank_equiv_n4 cmd_arb_bank_cover cmd_arb_bank_dual cmd_arb_bank_dual_mc034 cmd_arb_bank_dual_cover cmd_arb_bank_rdprio cmd_arb_bank_rdprio_cover
