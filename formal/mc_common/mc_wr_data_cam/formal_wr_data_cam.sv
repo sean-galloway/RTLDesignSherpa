@@ -167,6 +167,9 @@
 //   m1_invert_drain_data      cm_rd_data_o = ~w_hd_data[DW-1:0]   prove_f1 a_cm_data         F1
 //   m2_tie_last_high          cm_rd_last_o = 1'b1                 prove_f2 a_burst_len       F2
 //   m3_force_ins_ready        ins_ready_o  = 1'b1                 prove_f2 a_ins_ready_implies_free F2
+//   mut_f3_bao0 (sby task)    B_AW_ORDER = 0 (commit-order B)     mut_f3   a_b_after_drain   F3
+//     -- pumice BUG-034 itself; the B-order family's own mutant, run by
+//     `make mut_f3_bao0`, which passes only when the sby task FAILS
 //
 // Driver: /tmp/wr_data_cam_mut/run_mutations.py. All three FAIL as required.
 //
@@ -191,7 +194,9 @@ module formal_wr_data_cam #(
     parameter int PTRW  = 1,   // $clog2(NE)
     parameter int BCW   = 1,   // $clog2(BEATS)
     parameter bit FAMILY1 = 1'b1,  // commit data integrity (a_cm_data)
-    parameter bit FAMILY2 = 1'b1   // burst framing + slot lifecycle
+    parameter bit FAMILY2 = 1'b1,  // burst framing + slot lifecycle
+    parameter bit FAMILY3 = 1'b0,  // B release order (pumice BUG-034)
+    parameter int BAO     = 0      // the DUT's B_AW_ORDER
 ) (
     input logic aclk,
     input logic aresetn
@@ -235,6 +240,7 @@ module formal_wr_data_cam #(
     (* anyseq *) reg [NLU*RW-1:0]  sched_lu_row_i;
     (* anyseq *) reg [7:0]      age_thresh_i;
     (* anyseq *) reg            commit_valid_i, cm_rd_ready_i;
+    (* anyseq *) reg            commit_done_ready_i;   // the intake's B room
     (* anyseq *) reg [PTRW-1:0] commit_slot_i;
 
     // The write-data stream carries exactly BEATS beats per burst, so `last`
@@ -258,7 +264,8 @@ module formal_wr_data_cam #(
     mc_wr_data_cam #(
         .NUM_ENTRIES(NE), .N_SCHED_LU(NLU), .NUM_BANKS(NB), .ROW_WIDTH(RW),
         .COL_WIDTH(CW), .AXI_ID_WIDTH(IW), .AXI_DATA_WIDTH(DW),
-        .AXI_BEATS_PER_BURST(BEATS), .AGE_WIDTH(AGEW), .N_SRAM_SLOTS(NE)
+        .AXI_BEATS_PER_BURST(BEATS), .AGE_WIDTH(AGEW), .N_SRAM_SLOTS(NE),
+        .B_AW_ORDER(BAO != 0)
     ) dut (
         .aclk(aclk), .aresetn(aresetn),
         .ins_valid_i(ins_valid_i), .ins_ready_o(ins_ready_o), .ins_bank_i(ins_bank_i),
@@ -287,7 +294,8 @@ module formal_wr_data_cam #(
         .commit_slot_i(commit_slot_i), .cm_rd_valid_o(cm_rd_valid_o),
         .cm_rd_ready_i(cm_rd_ready_i), .cm_rd_data_o(cm_rd_data_o),
         .cm_rd_strb_o(cm_rd_strb_o), .cm_rd_last_o(cm_rd_last_o),
-        .commit_done_valid_o(commit_done_valid_o), .commit_done_id_o(commit_done_id_o),
+        .commit_done_valid_o(commit_done_valid_o), .commit_done_ready_i(commit_done_ready_i),
+        .commit_done_id_o(commit_done_id_o),
         .busy_o(busy_o)
     );
 
@@ -646,6 +654,73 @@ module formal_wr_data_cam #(
     end
 
     // =====================================================================
+    // FAMILY 3 -- B RELEASE ORDER (pumice BUG-034)
+    // =====================================================================
+    // AXI A5.3: Bs of one id return in AW order. With B_AW_ORDER the CAM
+    // releases EVERY B in AW order, and a B only once its own write has
+    // drained. Aggregation and merging are off here, so every insert owes
+    // exactly one B, fills land in insert order, and the k-th landing is the
+    // k-th insert. The model numbers inserts, carries the number with the
+    // landed slot into the drain-queue model at the accept, and marks it
+    // drained at the burst's last consumed beat. At the k-th B:
+    //   a_b_aw_order: it carries the k-th insert's id;
+    //   a_b_after_drain: the k-th insert has drained.
+    // Mutation: BAO = 0 (Bs in commit order, the bug) must fail a_b_aw_order
+    // or a_b_after_drain -- the solver commits slot 1 before slot 0.
+    localparam int SQW = 4;
+    reg [SQW-1:0] f_ins_seq, f_land_seq, f_b_seq;
+    reg [IW-1:0]  f_seq_id [16];
+    reg [15:0]    f_seq_drained;
+    reg [SQW-1:0] f_slot_seq [NE];
+    reg [SQW-1:0] f_q0_seq, f_q1_seq, f_q2_seq, f_q3_seq;
+    reg [SQW-1:0] f_head_seq;
+    always @(*) begin
+        case (f_cq_h)
+            2'd0: f_head_seq = f_q0_seq;
+            2'd1: f_head_seq = f_q1_seq;
+            2'd2: f_head_seq = f_q2_seq;
+            default: f_head_seq = f_q3_seq;
+        endcase
+    end
+    wire w_bpop = commit_done_valid_o && commit_done_ready_i;
+    always @(*) if (aresetn && FAMILY3) assume (f_ins_seq != {SQW{1'b1}});  // no wrap in the bound
+    integer k;
+    always @(posedge aclk) begin
+        if (!aresetn) begin
+            f_ins_seq <= 0; f_land_seq <= 0; f_b_seq <= 0; f_seq_drained <= 0;
+            f_q0_seq <= 0; f_q1_seq <= 0; f_q2_seq <= 0; f_q3_seq <= 0;
+            for (k = 0; k < NE; k = k + 1) f_slot_seq[k] <= 0;
+            for (k = 0; k < 16; k = k + 1) f_seq_id[k] <= 0;
+        end else begin
+            if (w_ins) begin
+                f_seq_id[f_ins_seq] <= ins_id_i;
+                f_ins_seq <= f_ins_seq + 1'b1;
+            end
+            if (f_pend_full)
+                for (k = 0; k < NE; k = k + 1)
+                    if (sch_valid_o[k] && !f_sch_d[k]) begin
+                        f_slot_seq[k] <= f_land_seq;
+                        f_land_seq <= f_land_seq + 1'b1;
+                    end
+            if (w_accept)
+                case (f_cq_t)
+                    2'd0: f_q0_seq <= f_slot_seq[commit_slot_i];
+                    2'd1: f_q1_seq <= f_slot_seq[commit_slot_i];
+                    2'd2: f_q2_seq <= f_slot_seq[commit_slot_i];
+                    default: f_q3_seq <= f_slot_seq[commit_slot_i];
+                endcase
+            if (w_cm && cm_rd_last_o) f_seq_drained[f_head_seq] <= 1'b1;
+            if (w_bpop) f_b_seq <= f_b_seq + 1'b1;
+        end
+    end
+    always @(posedge aclk) if (aresetn && f_past_valid > 3) begin
+        if (FAMILY3 && w_bpop) begin
+            a_b_aw_order:    assert (commit_done_id_o == f_seq_id[f_b_seq]);
+            a_b_after_drain: assert (f_seq_drained[f_b_seq]);
+        end
+    end
+
+    // =====================================================================
     // COVER
     // =====================================================================
     always @(posedge aclk) if (aresetn) begin
@@ -663,6 +738,9 @@ module formal_wr_data_cam #(
         // same boundary from the completed side
         c_reuse_live:        cover (w_accept && f_inflight[commit_slot_i]);
         c_reuse_after_drain: cover (w_accept && f_drained[commit_slot_i]);
+        // B order: a B released while a YOUNGER write had already drained --
+        // the inversion the release queue exists to hold back
+        c_b_held_inverted:   cover (FAMILY3 && w_bpop && f_seq_drained[f_b_seq + 1'b1]);
     end
 
 endmodule

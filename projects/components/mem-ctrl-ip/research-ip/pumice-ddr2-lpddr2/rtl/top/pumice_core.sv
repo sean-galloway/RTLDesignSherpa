@@ -69,6 +69,10 @@ module pumice_core
     // branches tie the LPDDR2 machinery off (231 LUT / 518 FF on the board,
     // mem-ctrl recovery Phase 3 report 5.10).
     parameter bit HAS_LPDDR2 = 1'b1,
+    // pumice BUG-034: write Bs leave in AW order (a release queue in the wr
+    // CAM). The FR-FCFS pick commits across banks with no id term, so commit
+    // order breaks AXI same-id B order. 0 = the old commit-order B.
+    parameter bit WR_B_AW_ORDER = 1'b1,
     parameter bit WR_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // write combining in the wr CAM: two partial writes to one DRAM burst commit once (pumice TASK-060)
     // FPGA SKU knobs (memory-controllers MC-006, ISSUE-001 rows 3, 9, 12): the
     // snarf read-your-write forward and the narrow-transfer pack are AXI4
@@ -671,6 +675,7 @@ module pumice_core
         .AGE_WIDTH     (AGE_WIDTH),
         .RD_RET_DEPTH  (RD_RET_DEPTH),
         .WR_MERGE_EN   (WR_MERGE_EN),
+        .WR_B_AW_ORDER (WR_B_AW_ORDER),
         .RD_MERGE_EN   (RD_MERGE_EN)
     ) u_store_plane (
         .aclk               (aclk),

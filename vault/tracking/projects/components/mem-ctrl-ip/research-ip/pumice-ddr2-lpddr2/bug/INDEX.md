@@ -12,24 +12,28 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 30 | done (kept for history) |
+| [closed/](closed/) | 31 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-034** -- same-id write Bs can leave out of AXI order across banks: `mc_wr_data_cam` releases Bs in
-  commit order and the FR-FCFS pick has no id term (granite BUG-001's shape). Found reading the RTL
-  2026-12-02; reproduce by porting granite's `b_order` test, fix with an AW-order B release queue.
-  [open/BUG-034.md](open/BUG-034.md).
+None.
 
 ## Active
 
 None.
 ## Closed
 
+- **BUG-034** — CLOSED 2026-12-02: same-id write Bs left in commit order,
+  and the FR-FCFS pick commits across banks out of AW order (granite
+  BUG-001's shape). Reproduced 12 / 12 with JEDEC timings. Fixed by an
+  AW-order B release queue in `mc_wr_data_cam` (`B_AW_ORDER`, on via
+  `pumice_core`'s `WR_B_AW_ORDER`); `prove_f3` BMC d22 with a killed mutant;
+  75 MHz WNS +0.023; board 141 cells within 0.7 % of cut 1.
+  [closed/BUG-034.md](closed/BUG-034.md).
 - **BUG-033** — CLOSED 2026-11-07: board reads corrupted ~1 run in 3 with
   `FAST_RD_RELEASE` on. Root cause `e91fb524e`: the scheduler plane's
   fast-release token accounting ORed two token sources that can mature in

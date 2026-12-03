@@ -166,6 +166,13 @@ never carried), so `pumice_core` builds it only then. Never call a function
 that reads ports with loop-constant arguments in this core: yosys folds it
 to undef (that is what `f_ap` did to `r_ap_snap` in every SBY model).
 
+**Write B order is AW order per id** ([[BUG-034]], 2026-12-02):
+`WR_B_AW_ORDER = 1` in `pumice_core` releases Bs from an AW-order queue in
+`mc_wr_data_cam`; commit order is not AXI order, because the FR-FCFS pick
+commits across banks with no id term. Reproducing it needs the JEDEC
+timings (`test_pumice_core_b_order.py` drives them from the CSR resets):
+with the core suite's idle timings of 2 a bank turns too fast to invert.
+
 One plane-level trap both cores share: a signal that must mean "the command
 being granted" (the REFpb rotor mirror's `grant_was_pb_i`) has to come from
 the core's output in the grant cycle, not from the command FIFO head

@@ -1,6 +1,8 @@
 [tasks]
 prove_f1
 prove_f2
+prove_f3
+mut_f3_bao0
 cover
 
 [options]
@@ -11,12 +13,21 @@ prove_f1: mode bmc
 prove_f1: depth 20
 prove_f2: mode bmc
 prove_f2: depth 20
+# pumice BUG-034: B release order with B_AW_ORDER (depth 22: step 23 alone
+# runs past 15 minutes; the mutant fails at step 14). mut_f3_bao0 is the same
+# property on the commit-order B and must FAIL (the bug)
+prove_f3: mode bmc
+prove_f3: depth 22
+mut_f3_bao0: mode bmc
+mut_f3_bao0: depth 22
 cover: mode cover
 cover: depth 26
 
 [engines]
 prove_f1: smtbmc bitwuzla
 prove_f2: smtbmc bitwuzla
+prove_f3: smtbmc bitwuzla
+mut_f3_bao0: smtbmc bitwuzla
 cover: smtbmc bitwuzla
 
 [script]
@@ -24,9 +35,13 @@ read_verilog -formal wr_flat.v
 read -formal -sv formal_wr_data_cam.sv
 prove_f1: chparam -set FAMILY1 1 -set FAMILY2 0 formal_wr_data_cam
 prove_f2: chparam -set FAMILY1 0 -set FAMILY2 1 formal_wr_data_cam
-cover:    chparam -set FAMILY1 1 -set FAMILY2 1 formal_wr_data_cam
+prove_f3: chparam -set FAMILY1 0 -set FAMILY2 0 -set FAMILY3 1 -set BAO 1 formal_wr_data_cam
+mut_f3_bao0: chparam -set FAMILY1 0 -set FAMILY2 0 -set FAMILY3 1 -set BAO 0 formal_wr_data_cam
+cover:    chparam -set FAMILY1 1 -set FAMILY2 1 -set FAMILY3 1 -set BAO 1 formal_wr_data_cam
 prove_f1: prep -top formal_wr_data_cam
 prove_f2: prep -top formal_wr_data_cam
+prove_f3: prep -top formal_wr_data_cam
+mut_f3_bao0: prep -top formal_wr_data_cam
 cover:    prep -top formal_wr_data_cam
 
 [files]

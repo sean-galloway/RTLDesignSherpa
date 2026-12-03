@@ -174,6 +174,11 @@ and `commit_done_valid_o` / `commit_done_id_o` strobe, which drives the
 `mc_wr_intake` B response. Decoupling the scheduled-mark from the
 drain is what allows one-command-per-clock scheduling.
 
+pumice builds the CAM with `B_AW_ORDER = 1` (pumice BUG-034): the strobe on
+the last beat marks the write's entry in an AW-order release queue, and Bs
+leave from that queue's head. The FR-FCFS pick commits out of AW order across
+banks, so a commit-order B would break AXI's same-id B order.
+
 ---
 
 ## `mc_dfi_wr_serializer` — the DFI-domain endpoint

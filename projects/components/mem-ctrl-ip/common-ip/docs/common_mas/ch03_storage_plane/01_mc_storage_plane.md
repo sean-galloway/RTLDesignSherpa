@@ -115,7 +115,7 @@ The storage plane holds the family’s schedulable-entry pools: the write-data C
 | `sch_valid_o`, `sch_bank_o`, `sch_row_o`, `sch_col_o`, `sch_older_o`, `age_thresh_i`, `sch_age_exceed_o`, `sch_qos_o`, `sch_head_rel_o` | out / out / out / out / out / in / out / out / out | `NUM_ENTRIES`, `NUM_ENTRIES*BKW`, `NUM_ENTRIES*ROW_WIDTH`, `NUM_ENTRIES*COL_WIDTH`, `NUM_ENTRIES*NUM_ENTRIES`, 8, `NUM_ENTRIES`, `NUM_ENTRIES*4`, `AGE_WIDTH` | Per-entry scheduling image |
 | `commit_valid_i`, `commit_ready_o`, `commit_slot_i` | in / out / in | 1, 1, `PTRW` | Commit handshake |
 | `cm_rd_valid_o`, `cm_rd_ready_i`, `cm_rd_data_o`, `cm_rd_strb_o`, `cm_rd_last_o` | out / in / out / out / out | 1, 1, `DW`, `SW`, 1 | Commit data stream |
-| `commit_done_valid_o`, `commit_done_id_o` | output | 1, `IW` | B-response strobe |
+| `commit_done_valid_o`, `commit_done_ready_i`, `commit_done_id_o` | out / in / out | 1, 1, `IW` | B response: commit order, or AW order with `B_AW_ORDER` (the plane's `WR_B_AW_ORDER`, pumice BUG-034) |
 | `busy_o` | output | 1 | CAM busy |
 
 *Port block:* `fub/mc_wr_data_cam.sv:47-153`.

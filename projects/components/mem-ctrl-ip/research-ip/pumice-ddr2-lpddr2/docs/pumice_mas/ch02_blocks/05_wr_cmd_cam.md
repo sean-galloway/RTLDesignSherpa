@@ -152,6 +152,20 @@ the write intake's B-response path, and the entry is evicted:
 separate `b_pending`/`b_complete` window and no `xbank_timers` completion driver —
 completion is simply "the committed burst finished streaming to DFI."
 
+**B release order (`B_AW_ORDER`, pumice BUG-034; pumice builds it on).** AXI
+requires the Bs of one id in AW order, and the FR-FCFS pick commits across
+banks with no id term, so a page hit to another bank commits, and once
+answered, ahead of an older same-id row miss. With `B_AW_ORDER = 1` every
+B-owing host burst (the last chunk of a chopped burst; a merge takes its own)
+takes a release-queue entry holding its id at AW admit. The slot records the
+entry's position (`r_pos`, and `r_mgpos` for a merge). The drain's
+host-burst-last beat marks the entry done, and `commit_done_*` presents the
+queue head while it is done. Bs then leave in AW order for every id, which is
+stronger than AXI asks and needs no id compare. The pick and the drain are
+untouched, and the drain no longer waits on the done queue. The queue is
+`4 * NUM_ENTRIES` deep, the outstanding-B bound, so it never fills.
+`B_AW_ORDER = 0` is the old commit-order B.
+
 ### Write combining (`MERGE_EN`, pumice TASK-060)
 
 With `MERGE_EN = 1` an insert whose `{bank,row,col}` matches a live entry that

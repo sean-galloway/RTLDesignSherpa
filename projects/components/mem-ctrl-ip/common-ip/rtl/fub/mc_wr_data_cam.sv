@@ -45,6 +45,14 @@ module mc_wr_data_cam #(
     // write's AXI id (same-id B order) or any snarf stream is in flight. 0 = today's
     // behaviour, bit for bit.
     parameter bit MERGE_EN        = 1'b0,
+    // B release order (pumice BUG-034). 1 = every B-owing host burst takes a
+    // release-queue entry at AW admit and Bs leave from its head in AW order,
+    // whatever order the writes commit (AXI A5.3 asks only same-id order; AW
+    // order for all ids needs no id compare). 0 = Bs in commit order, which
+    // breaks same-id order whenever the pick commits a younger same-id write
+    // first (the FR-FCFS core does, across banks). Same fix as granite
+    // BUG-001 on mc_bank_fifo_store.
+    parameter bit B_AW_ORDER      = 1'b0,
 
     // Derived
     parameter int IW    = AXI_ID_WIDTH,
@@ -270,6 +278,8 @@ module mc_wr_data_cam #(
     logic            r_sk_agg   [SKID_DEPTH]; // r_agg of the entry (B consolidation)
     logic            r_sk_slast [SKID_DEPTH]; // r_last of the entry (final sub-cmd)
     logic [IW-1:0]   r_sk_id    [SKID_DEPTH]; // r_id  of the entry (B id)
+    logic [RQW-1:0]  r_sk_pos   [SKID_DEPTH]; // release position of its B (B_AW_ORDER)
+    logic [RQW-1:0]  r_sk_mgpos [SKID_DEPTH]; // ... and of the merged write's B
     logic            r_sk_rd;                 // head pointer (1 bit; DEPTH=2)
     logic            r_sk_wr;                 // tail pointer
     logic [1:0]      r_sk_cnt;                // occupancy 0..2
@@ -298,6 +308,8 @@ module mc_wr_data_cam #(
     logic [SW-1:0]   r_if_strb;
     logic            r_if_mgv;
     logic [IW-1:0]   r_if_mgid;
+    logic [RQW-1:0]  r_if_pos;
+    logic [RQW-1:0]  r_if_mgpos;
 
     // ---- free-slot allocation ----------------------------------------------
     logic            w_have_free;
@@ -312,11 +324,24 @@ module mc_wr_data_cam #(
             end
     end
 
+    // ---- B release queue (B_AW_ORDER, pumice BUG-034) -------------------------
+    // Sized to the outstanding-B bound below (DONE_Q_DEPTH), so it never fills.
+    localparam int DONE_Q_DEPTH = 4 * NUM_ENTRIES;
+    localparam int RQW = (DONE_Q_DEPTH > 1) ? $clog2(DONE_Q_DEPTH) : 1;
+    logic [RQW-1:0]  r_rq_wr, r_rq_rd;            // alloc (AW order) / release pointers
+    logic [DONE_Q_DEPTH-1:0] r_rq_done;           // the entry's write has drained
+    logic [IW-1:0]   r_rq_id   [DONE_Q_DEPTH];    // reset-free: written at alloc
+    logic [RQW-1:0]  r_pos     [NUM_ENTRIES];     // slot -> its B's queue position
+    logic [RQW-1:0]  r_mgpos   [NUM_ENTRIES];     // ... and the merged write's
+    function automatic logic [RQW-1:0] f_rq_inc(input logic [RQW-1:0] p);
+        f_rq_inc = (p == RQW'(DONE_Q_DEPTH-1)) ? '0 : p + 1'b1;
+    endfunction
+
     // ---- fill FIFO (slots pending data) ------------------------------------
     // Record = {merge, bank, row, col, id, qos, slot}. A merge record allocated no
     // entry at insert; it carries the write's key so the fill engine can find its
     // target (or allocate afresh if the target is gone) when the data arrives.
-    localparam int FQW = 1 + BKW + ROW_WIDTH + COL_WIDTH + IW + 4 + PTRW;
+    localparam int FQW = 1 + BKW + ROW_WIDTH + COL_WIDTH + IW + 4 + PTRW + RQW;
     logic             w_fq_wr_valid, w_fq_wr_ready, w_fq_rd_valid, w_fq_rd_ready;
     logic [PTRW-1:0]  w_fq_rd_slot;
     logic [FQW-1:0]   w_fq_wr_data,  w_fq_rd_data;
@@ -326,6 +351,7 @@ module mc_wr_data_cam #(
     logic [COL_WIDTH-1:0] w_fq_col;
     logic [IW-1:0]    w_fq_id;
     logic [3:0]       w_fq_qos;
+    logic [RQW-1:0]   w_fq_pos;      // release-queue position of this write's B
     // declared here (used by the fill-time merge decision below, assigned in the
     // commit section): the arbiter's commit accept this cycle
     logic w_commit_fire, w_dq_pop;
@@ -366,7 +392,6 @@ module mc_wr_data_cam #(
     // data, and the PRE/ACT behind it then collapse their JEDEC spacing at the
     // DRAM (tRP violation under a stalled BREADY, 2026-11-06). With the done
     // queue sized to the bound it can never fill, so the drain never waits.
-    localparam int DONE_Q_DEPTH = 4 * NUM_ENTRIES;
     localparam int BOW = $clog2(DONE_Q_DEPTH + 1);
     logic [BOW-1:0] r_b_outst;
     logic           w_b_room, w_b_owed, w_b_pop;
@@ -374,7 +399,7 @@ module mc_wr_data_cam #(
     assign ins_ready_o = (w_have_free || w_mg_hit) && w_fq_wr_ready && !w_fb_alloc && w_b_room;
     assign w_fq_wr_valid = ins_valid_i && ins_ready_o;
     assign w_fq_wr_data  = {w_mg_hit, ins_bank_i, ins_row_i, ins_col_i, ins_id_i, ins_qos_i,
-                            (w_mg_hit ? PTRW'(0) : w_free_slot)};
+                            (w_mg_hit ? PTRW'(0) : w_free_slot), r_rq_wr};
     gaxi_fifo_sync #(.DATA_WIDTH(FQW), .DEPTH(NUM_ENTRIES)) u_fill_q (
         .axi_aclk   (aclk),
         .axi_aresetn(aresetn),
@@ -386,7 +411,8 @@ module mc_wr_data_cam #(
         .rd_valid   (w_fq_rd_valid),
         .rd_data    (w_fq_rd_data)
     );
-    assign {w_fq_merge, w_fq_bank, w_fq_row, w_fq_col, w_fq_id, w_fq_qos, w_fq_rd_slot} = w_fq_rd_data;
+    assign {w_fq_merge, w_fq_bank, w_fq_row, w_fq_col, w_fq_id, w_fq_qos, w_fq_rd_slot,
+            w_fq_pos} = w_fq_rd_data;
     logic w_ins_fire, w_ins_alloc;
     assign w_ins_fire  = ins_valid_i && ins_ready_o;
     assign w_ins_alloc = w_ins_fire && !w_mg_hit;          // allocates an entry
@@ -735,6 +761,9 @@ module mc_wr_data_cam #(
     logic [SW-1:0]   w_hd_strb;
     logic [SRW-1:0]  w_hd_data;
     logic [IW-1:0]   w_hd_id;
+    logic [RQW-1:0]  w_hd_pos, w_hd_mgpos;
+    assign w_hd_pos   = r_sk_pos  [r_sk_rd];
+    assign w_hd_mgpos = r_sk_mgpos[r_sk_rd];
     assign w_hd_vld   = (r_sk_cnt != 2'd0);
     assign w_hd_data  = r_sk_data [r_sk_rd];
     assign w_hd_iscm  = r_sk_iscm [r_sk_rd];
@@ -759,7 +788,8 @@ module mc_wr_data_cam #(
     // fire takes it), so valid never drops once asserted.
     logic w_dn_would_push, w_dn_wr_ready;
     assign w_dn_would_push  = w_hd_blast && (!w_hd_agg || w_hd_slast);
-    assign cm_rd_valid_o    = w_hd_vld &&  w_hd_iscm && (!w_dn_would_push || w_dn_wr_ready);
+    assign cm_rd_valid_o    = w_hd_vld &&  w_hd_iscm
+                              && (B_AW_ORDER || !w_dn_would_push || w_dn_wr_ready);
     assign snarf_rd_valid_o = w_hd_vld && !w_hd_iscm;
     assign cm_rd_data_o     = w_hd_data[DW-1:0];
     assign cm_rd_strb_o     = w_hd_strb;
@@ -799,7 +829,7 @@ module mc_wr_data_cam #(
     logic           w_dn_push, w_dn_rd_valid, w_dn_mgv;
     logic [IW-1:0]  w_dn_id, w_dn_mgid;
     logic           r_dn_second;
-    assign w_dn_push = w_cm_fire && w_dn_would_push;
+    assign w_dn_push = !B_AW_ORDER && w_cm_fire && w_dn_would_push;
     gaxi_fifo_sync #(.DATA_WIDTH(1 + 2*IW), .DEPTH(DONE_Q_DEPTH)) u_done_q (
         .axi_aclk   (aclk),
         .axi_aresetn(aresetn),
@@ -811,8 +841,12 @@ module mc_wr_data_cam #(
         .rd_valid   (w_dn_rd_valid),
         .rd_data    ({w_dn_mgv, w_dn_mgid, w_dn_id})
     );
-    assign commit_done_valid_o = w_dn_rd_valid;
-    assign commit_done_id_o    = r_dn_second ? w_dn_mgid : w_dn_id;
+    // B_AW_ORDER: the release-queue head, once its write has drained. The queue
+    // holds exactly the r_b_outst owed Bs (alloc on w_b_owed, pop on w_b_pop).
+    assign commit_done_valid_o = B_AW_ORDER ? ((r_b_outst != '0) && r_rq_done[r_rq_rd])
+                                            : w_dn_rd_valid;
+    assign commit_done_id_o    = B_AW_ORDER ? r_rq_id[r_rq_rd]
+                                            : (r_dn_second ? w_dn_mgid : w_dn_id);
     // one B owed per admitted HOST burst (a chopped burst's subs share one)
     assign w_b_owed = w_ins_fire && (!ins_agg_i || ins_last_i);
     assign w_b_pop  = commit_done_valid_o && commit_done_ready_i;
@@ -840,7 +874,11 @@ module mc_wr_data_cam #(
             r_age  [w_free_slot] <= r_age_ctr;
             r_agg  [w_free_slot] <= w_fb_alloc ? 1'b0 : ins_agg_i;
             r_last [w_free_slot] <= w_fb_alloc ? 1'b1 : ins_last_i;
+            // the B's release position: taken at admit (a fallback allocation
+            // carries its merge record's); a non-last chunk's value is unused
+            r_pos  [w_free_slot] <= w_fb_alloc ? w_fq_pos : r_rq_wr;
         end
+        if (w_b_owed) r_rq_id[r_rq_wr] <= ins_id_i;
     end
 
     always_ff @(posedge aclk) begin
@@ -848,8 +886,10 @@ module mc_wr_data_cam #(
         if (w_wd_fire && w_fill_first && !w_fill_merge_now)
             r_ptr[w_fill_eslot] <= w_slot_free;
         // last beat of a merge fill: the entry records the merged write's id
-        if (w_wd_fire && wd_last_i && w_fill_merge)
-            r_mgid[w_fill_eslot] <= w_fq_id;
+        if (w_wd_fire && wd_last_i && w_fill_merge) begin
+            r_mgid [w_fill_eslot] <= w_fq_id;
+            r_mgpos[w_fill_eslot] <= w_fq_pos;
+        end
     end
 
     always_ff @(posedge aclk) begin
@@ -862,6 +902,8 @@ module mc_wr_data_cam #(
             r_sk_agg  [r_sk_wr] <= r_if_agg;
             r_sk_slast[r_sk_wr] <= r_if_slast;
             r_sk_id   [r_sk_wr] <= r_if_id;
+            r_sk_pos  [r_sk_wr] <= r_if_pos;
+            r_sk_mgpos[r_sk_wr] <= r_if_mgpos;
             r_sk_mgv  [r_sk_wr] <= r_if_mgv;
             r_sk_mgid [r_sk_wr] <= r_if_mgid;
             r_sk_strb [r_sk_wr] <= r_if_strb;
@@ -884,6 +926,9 @@ module mc_wr_data_cam #(
             r_sn_wait   <= 5'd0;
             r_dn_second <= 1'b0;
             r_b_outst   <= '0;
+            r_rq_wr     <= '0;
+            r_rq_rd     <= '0;
+            r_rq_done   <= '0;
             r_fill_merge <= 1'b0;
             r_fill_eslot <= '0;
             stat_merge_o <= 32'h0;
@@ -956,6 +1001,22 @@ module mc_wr_data_cam #(
             if (w_b_pop)
                 r_dn_second <= w_dn_mgv && !r_dn_second;
             r_b_outst <= r_b_outst + (w_b_owed ? BOW'(1) : BOW'(0)) - (w_b_pop ? BOW'(1) : BOW'(0));
+            // B release queue (B_AW_ORDER): alloc at admit clears the entry's
+            // done bit, the drain's host-burst-last beat sets it (and the
+            // merge's), the head leaves in AW order. An entry is set only after
+            // its alloc and reallocated only after its pop, so the three never
+            // touch one index in one cycle.
+            if (B_AW_ORDER) begin
+                if (w_b_owed) begin
+                    r_rq_done[r_rq_wr] <= 1'b0;
+                    r_rq_wr <= f_rq_inc(r_rq_wr);
+                end
+                if (w_cm_fire && w_dn_would_push) begin
+                    r_rq_done[w_hd_pos] <= 1'b1;
+                    if (w_hd_mgv) r_rq_done[w_hd_mgpos] <= 1'b1;
+                end
+                if (w_b_pop) r_rq_rd <= f_rq_inc(r_rq_rd);
+            end
 
             // ---- 2-deep prefetch skid pipeline --------------------------------
             // Stage 1 (issue): pick a beat, issue the BRAM read, latch its tag as
@@ -973,6 +1034,8 @@ module mc_wr_data_cam #(
                 r_if_id    <= w_cm_fetch ? r_id  [w_dq_rd_slot] : r_id[w_sq_rd_slot];
                 r_if_mgv   <= w_cm_fetch ? r_mgv [w_dq_rd_slot] : 1'b0;
                 r_if_mgid  <= r_mgid[w_dq_rd_slot];
+                r_if_pos   <= r_pos  [w_dq_rd_slot];
+                r_if_mgpos <= r_mgpos[w_dq_rd_slot];
                 r_if_strb  <= r_strb[w_rd_idx];
             end
 
