@@ -60,7 +60,7 @@ from cocotb_test.simulator import run
 
 from TBClasses.shared.utilities import get_paths, sim_build_path
 from TBClasses.shared.filelist_utils import get_sources_from_filelist
-from CocoTBFramework.components.dfi.dram_state import DramStateModel, ViolationPolicy
+from CocoTBFramework.components.dfi.dram_state import CkGrid, DramStateModel, ViolationPolicy
 from CocoTBFramework.components.dfi.jedec_timings import timings_from_params
 
 _REPO = os.environ["REPO_ROOT"]
@@ -127,39 +127,58 @@ def _sched_plane(dut):
 
 async def _pick_probe(dut, start, n):
     """PERF_PICK_TRACE=1: log the BANK_PICK core's per-cycle state for cycles
-    [start, start+n) of the run (PERF_PICK_TRACE_START / _N), the same row
-    the core suite's PICK_TRACE prints: effective winner, fire / gates,
-    request bits, shadow, override, sink and refresh state. Silent on the
-    FRFCFS core."""
+    [start, start+n) of the run (PERF_PICK_TRACE_START / _N), on the SAME cycle
+    counter as PERF_CMD_TRACE: effective winner, fire / gates, request bits,
+    shadow, override, sink, direction and refresh state, and the row lane
+    (DUAL_ISSUE: held row command, its fire / hold, its request masks, the
+    bank ACT gate). A signal the build does not carry prints -1 rather than
+    killing the row (the old probe read r_hold, retired with the lane rework,
+    and logged nothing but errors). Rows also go to <PERF_DUMP>.pick.txt.
+    Silent on the FRFCFS core."""
     try:
         sp = _sched_plane(dut)
         pk = sp.g_bank_pick.u_bank_pick
     except AttributeError as e:
         dut._log.info("PERF_PICK_TRACE: pick core absent (%r)", e)
         return
+
+    def v(name, node=None):
+        try:
+            return int(getattr(node if node is not None else pk, name).value)
+        except Exception:  # noqa: BLE001
+            return -1
+
+    dump = os.environ.get("PERF_DUMP", "")
+    fh = open(dump + ".pick.txt", "w") if dump else None
     cyc = 0
     while True:
         await RisingEdge(dut.aclk)
         await ReadOnly()
         cyc += 1
         if start <= cyc < start + n:
-            try:
-                dut._log.info(
-                    "PK c%d win=(%d,%d,%d) ok=%d fire=%d spec=%d cls_ok=%d tmr_ok=%d hit=%d "
-                    "req=%04x reqok=%04x hint=%d(%d,%d) sh=%04x hold=%d ovr=%d(%d) wcr=%d rdr=%d "
-                    "dir=%d batch=%d rotor=%d tccd=%d refreq=%d rfc=%d topre=%d treq=%d tbank=%d prerdy=%d",
-                    cyc, int(pk.w_win_vld.value), int(pk.w_win_pair.value), int(pk.w_win_cls.value),
-                    int(pk.w_dmd_ok.value), int(pk.w_fire.value), int(pk.w_spec_vld.value),
-                    int(pk.w_class_ok.value), int(pk.w_timer_ok.value), int(pk.w_sel_hit.value),
-                    int(pk.r_req.value), int(pk.w_req_ok.value), int(pk.r_hint_vld.value),
-                    int(pk.r_hint_pair.value), int(pk.r_hint_cls.value), int(pk.r_shadow.value),
-                    int(pk.r_hold.value), int(pk.w_ovr_vld.value), int(pk.w_ovr_op.value),
-                    int(pk.wr_commit_ready_now_i.value), int(pk.rd_issue_ready_i.value),
-                    int(pk.r_dir.value), int(pk.r_dir_batch.value), int(pk.r_rotor.value),
-                    int(pk.r_tccd_fwd.value), int(sp.refresh_req.value), int(pk.w_rfc_busy.value), int(pk.w_to_pre.value), int(pk.timeout_pre_req_i.value), int(pk.timeout_pre_bank_i.value), int(pk.bank_pre_ready_i.value))
-            except Exception as e:  # noqa: BLE001
-                dut._log.info("PK c%d probe error %r", cyc, e)
+            row = (
+                "PK c%d win=(%d,%d,%d) ok=%d fire=%d colnow=%d spec=%d cls_ok=%d tmr_ok=%d hit=%d "
+                "req=%04x reqok=%04x rcol=%04x rrow=%04x hint=%d(%d,%d) sh=%04x ovr=%d(%d) wcr=%d rdr=%d "
+                "dir=%d batch=%d rotor=%d tccd=%d | lane2 v=%d p=%d fire=%d hold=%d act=%d ride=%d "
+                "rowreq=%04x actreq=%04x | actrdy=%02x rdwrrdy=%02x prerdy=%02x | "
+                "refreq=%d rfc=%d topre=%d"
+            ) % (
+                cyc, v("w_win_vld"), v("w_win_pair"), v("w_win_cls"), v("w_dmd_ok"), v("w_fire"),
+                v("w_col_fire_now"), v("w_spec_vld"), v("w_class_ok"), v("w_timer_ok"), v("w_sel_hit"),
+                v("r_req"), v("w_req_ok"), v("w_req_col"), v("w_req_row"), v("r_hint_vld"),
+                v("r_hint_pair"), v("r_hint_cls"), v("r_shadow"), v("w_ovr_vld"), v("w_ovr_op"),
+                v("wr_commit_ready_now_i"), v("rd_issue_ready_i"), v("r_dir"), v("r_dir_batch"),
+                v("r_rotor"), v("r_tccd_fwd"),
+                v("r2_vld"), v("r2_pair"), v("w2_fire"), v("w2_hold"), v("w2_act_fire"), v("w2_ride"),
+                v("w2_row_req"), v("w2_act_req"),
+                v("bank_act_ready_i"), v("bank_rdwr_ready_i"), v("bank_pre_ready_i"),
+                v("refresh_req", sp), v("w_rfc_busy"), v("w_to_pre"))
+            dut._log.info("%s", row)
+            if fh:
+                fh.write(row + "\n")
         if cyc >= start + n:
+            if fh:
+                fh.close()
             return
 
 
@@ -489,8 +508,8 @@ class _McAnchoredDram(DramStateModel):
     """
     wr_to_pre_cycles = None
 
-    def on_write(self, bank_idx: int) -> None:
-        super().on_write(bank_idx)
+    def on_write(self, bank_idx: int, phase: int = 0) -> None:
+        super().on_write(bank_idx, phase=phase)
         if self.wr_to_pre_cycles is not None:
             self._bank(bank_idx).last_wr_data_cycle = (
                 self.cycle + int(self.wr_to_pre_cycles) - int(self.timings.tWR_cycles))
@@ -509,14 +528,26 @@ def _calibrated_checker(dut, slave):
     cycle before the aligner's enable window; the aligner credit-blocked it,
     and the whole stream shifted one ticket (2026-10-21, 127/128 beats
     mismatched, read engine never done). Only the JEDEC windows are rescaled.
+
+    The precharge-to-ACT window (tRP, after a PRE or an auto-precharge) is
+    checked in CK on a grid built from the same part values at the CK period,
+    the board MR0 (CL, WR) and the build BL: the host's phase-exact derivation
+    (tRP_AP_RD = 1 at 75 MHz) places the ACT on the later phase of the first
+    legal cycle, which a whole-cycle count reports as a tRP (pumice BUG-035).
     """
     base_t = slave.dram.timings
     t = timings_from_params(tCK_ns=CLK_PERIOD_NS, CL=int(base_t.CL),
                             CWL=int(base_t.CWL), BL=int(base_t.BL),
                             **_PART_NS)
+    mr0 = int(pm.BOARD_MR0)
+    grid = CkGrid.ddr2(ck_per_cycle=DFI_RATE, tck_ns=CLK_PERIOD_NS / DFI_RATE,
+                       tRP_ns=_PART_NS["tRP_ns"], tRAS_ns=_PART_NS["tRAS_min_ns"],
+                       tRTP_ns=_PART_NS["tRTP_ns"], tWR_ns=_PART_NS["tWR_ns"],
+                       cl=(mr0 >> 4) & 0x7, bl=DRAM_BL,
+                       wr_ck=((mr0 >> 9) & 0x7) + 1)
     model = _McAnchoredDram(timings=t, num_banks=NUM_BANKS,
                             policy=ViolationPolicy(hard=frozenset()),
-                            log=dut._log)
+                            log=dut._log, ck_grid=grid)
     slave.dram = model
     return model
 

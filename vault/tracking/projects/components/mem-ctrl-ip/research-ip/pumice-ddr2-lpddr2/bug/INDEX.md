@@ -12,24 +12,27 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 31 | done (kept for history) |
+| [closed/](closed/) | 32 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-035** -- the DFI DRAM model's auto-precharge tRP check is MC-granular: it reports tRP on pumice's
-  phase-exact `tRP_AP_RD = 1` (MC-020), which is legal at CK resolution (ACT at CK 5 after an RDA). Seen as
-  251-678 reports on BANK_PICK close-page proxy cells; `tRP_AP_RD=2` clears them. Fix is in the DV repo's
-  `dram_state.py`. [open/BUG-035.md](open/BUG-035.md).
+None.
 
 ## Active
 
 None.
+
 ## Closed
 
+- **BUG-035** — CLOSED 2026-12-03: the DFI DRAM model checked tRP after an
+  auto-precharge in whole MC cycles and reported pumice's phase-exact
+  `tRP_AP_RD = 1`; the model now checks tRP in CK on a `CkGrid` (DV repo), the
+  perf proxy installs it, and the three cells run clean.
+  [closed/BUG-035.md](closed/BUG-035.md).
 - **BUG-034** — CLOSED 2026-12-02: same-id write Bs left in commit order,
   and the FR-FCFS pick commits across banks out of AW order (granite
   BUG-001's shape). Reproduced 12 / 12 with JEDEC timings. Fixed by an
