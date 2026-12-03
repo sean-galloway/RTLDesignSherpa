@@ -93,6 +93,17 @@ HCSR_IO_CTRL = 0x4C             # [0] go (W1) [1] write [2] shareable [15:8] wst
 HCSR_IO_STATUS = 0x50           # [0] busy [1] done [3:2] resp [31] absent
 HCSR_IO_RDATA_LO = 0x54
 HCSR_IO_RDATA_HI = 0x58
+# basalt TASK-001 step 6: the memory read latency (SEL 4 to 6; [31] reads 1
+# where the stage is built), the memory port's AR / AW handshake counts, and
+# basalt's sixteen counters through a select (SEL 6; [31] reads 1 there)
+HCSR_MEM_LAT = 0x68
+HCSR_MEM_CNT_RD = 0x6C
+HCSR_MEM_CNT_WR = 0x70
+HCSR_L2_CNT_SEL = 0x74
+HCSR_L2_CNT = 0x78
+L2_CNT_NAMES = ("rd_hit", "rd_miss", "wr_alloc", "wr_hit", "wr_merge", "pass_rd", "pass_wr",
+                "evict_dev", "mem_rd", "mem_wr", "mshr_full", "vict_full", "repl_fallback",
+                "vict_err", "mshr_occ_sum", "mshr_occ_max")
 ONYX_MON_CTRL_RESET = 0x007D_0007   # everything enabled, the six per-transaction classes masked, LOCK_WAIT open
 ONYX_MON_BIN = {"TXN_START": 11, "MEM_READ": 12, "GATHER_DONE": 13, "READ_WASTED": 14,
                 "ABSORB": 15, "WRITEBACK": 16, "DROP": 17}   # the ref-onyx profile's bins
@@ -401,7 +412,7 @@ async def smoke_test(dut):
     else:
         assert cu_dt <= supplied, f"cu_dt {cu_dt} > supplied {supplied}: a CU-with-data is a supplied line"
         assert txn > 0 and mem_read > 0, f"onyx counted no transactions: {onyx}"
-        if sel == 4:
+        if sel in (4, 6):
             # the read alongside the snoop: every supplied line is a wasted read
             assert read_wasted == supplied, f"SEL 4: wasted {read_wasted} != supplied {supplied}"
         else:
@@ -803,7 +814,7 @@ async def onyx_hot_set_test(dut):
                        "wb": wb, "cu_dt": cu_dt, "old_wb": old_wb, "run_cycles": run_cycles}, fh)
     assert wb > 0 and supplied > 0, f"hot set: no write-backs or no supplied lines: {onyx}"
     assert cu_dt <= supplied, f"hot set: cu_dt {cu_dt} > supplied {supplied}"
-    if sel == 4:
+    if sel in (4, 6):
         # the read alongside the snoop: a supplied line wastes its read
         # unless it is a CleanUnique's (no read) or the answer beat the
         # read's issue (at depth 1, 51 of 12,380 at 20,000 a side)
@@ -1046,7 +1057,101 @@ async def injector_pipeline_test(dut):
                 f"{name} depth 8: no throughput gain ({s8['run_cycles']} vs {base['run_cycles']} cycles)"
 
 
-REF_CACHES = {"hpd": 0, "cva6": 1, "jetp": 2, "jetpp": 3, "onyx": 4, "onyxd": 5}   # REF_CACHE_SEL: HPDcache, CVA6 write-back dcache, jet-prime direct, jet-prime pair, onyx (read alongside the snoop), onyx (read deferred)
+async def _l2_counters(tb) -> dict:
+    out = {}
+    for i, name in enumerate(L2_CNT_NAMES):
+        await tb.write32(ADDR_HARNESS_CSR + HCSR_L2_CNT_SEL, i)
+        out[name] = await tb.read32(ADDR_HARNESS_CSR + HCSR_L2_CNT)
+    return out
+
+
+async def _single_pass(tb, *, count: int, mask: int, lat: int, max_polls: int = 500_000) -> dict:
+    """One single-core read-only pass (injector 1 idle) at memory latency
+    `lat`, from cleared counters: the injector's CRC and cycles, the memory
+    port's counts, and (SEL 6) basalt's counters."""
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_MEM_LAT, lat)
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x1)       # clear the tally and every counter
+    ctrl = (1 << 16) | (0 << 8)                               # depth 1, we_mix 0
+    for ci_base, n in [(ADDR_CYCLE_INJECTOR0, count), (ADDR_CYCLE_INJECTOR1, 0)]:
+        await tb.write32(ci_base + CI_SEED, 0x0BAD_CAFE)
+        await tb.write32(ci_base + CI_ADDR_BASE, 0)
+        await tb.write32(ci_base + CI_ADDR_MASK, mask)
+        await tb.write32(ci_base + CI_TRANS_COUNT, n)
+        await tb.write32(ci_base + CI_CTRL, ctrl)
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_GO, 0x3)
+    for _ in range(max_polls):
+        if ((await tb.read32(ADDR_HARNESS_CSR + HCSR_STATUS)) & 0x3) == 0x3:
+            break
+    else:
+        raise AssertionError(f"single pass at MEM_LAT {lat} did not finish")
+    snap = await _ci_snapshot(tb, ADDR_CYCLE_INJECTOR0)
+    assert snap["err"] == 0 and snap["rsp"] == count, f"MEM_LAT {lat}: {snap}"
+    return {"lat": lat, "crc": snap["rsp_crc"], "cycles": snap["run_cycles"],
+            "mem_rd": await tb.read32(ADDR_HARNESS_CSR + HCSR_MEM_CNT_RD),
+            "mem_wr": await tb.read32(ADDR_HARNESS_CSR + HCSR_MEM_CNT_WR),
+            "onyx_mem_read": await tb.read32(ADDR_HARNESS_CSR + HCSR_ONYX_CNT0 + 8),
+            "l2": await _l2_counters(tb)}
+
+
+@cocotb.test(timeout_time=20000, timeout_unit="ms")
+async def mem_lat_test(dut):
+    """The memory read latency and the L2 counters (basalt TASK-001 step 6).
+
+    MEM_LAT and L2_CNT_SEL report where their blocks are built.  With the
+    stage (SEL 4 to 6): a read-only single-core stream over 64 KB (twice the
+    L1, half of basalt) returns the same CRC at every latency, and a higher
+    latency costs SEL 4 / 5 cycles.  The memory port counts every read and
+    write; in SEL 6 those counts equal basalt's own (cnt_mem_rd / cnt_mem_wr),
+    the second pass hits in basalt, and nothing is lost on the drain."""
+    clk_task = cocotb.start_soon(_manual_clock(dut))
+    tb = RefHarnessAXILTest(dut, clk_task)
+    await tb.reset()
+    sel = int(os.environ.get('REF_CACHE_SEL', '0'))
+    lat_reg = await tb.read32(ADDR_HARNESS_CSR + HCSR_MEM_LAT)
+    sel_reg = await tb.read32(ADDR_HARNESS_CSR + HCSR_L2_CNT_SEL)
+    assert (lat_reg >> 31) == (1 if sel >= 4 else 0), f"MEM_LAT present bit: 0x{lat_reg:08x}"
+    assert lat_reg & 0xFFF == 0, f"MEM_LAT reset 0x{lat_reg:08x}"
+    assert (sel_reg >> 31) == (1 if sel == 6 else 0), f"L2_CNT_SEL present bit: 0x{sel_reg:08x}"
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_MEM_LAT, 0xABC)
+    assert (await tb.read32(ADDR_HARNESS_CSR + HCSR_MEM_LAT)) & 0xFFF == 0xABC
+    if sel < 4:
+        dut._log.info(f"mem_lat_test: SEL {sel} has no latency stage; register checks only")
+        return
+
+    level = os.environ.get('TEST_LEVEL', 'gate')
+    count = {'gate': 1500, 'func': 3000, 'full': 6000}.get(level, 1500)
+    hi_lat = 80
+    passes = []
+    for lat in (0, 0, hi_lat):
+        p = await _single_pass(tb, count=count, mask=0x0_FFFF, lat=lat)
+        dut._log.info(f"SEL {sel} MEM_LAT {lat}: crc=0x{p['crc']:016x} cycles={p['cycles']} "
+                      f"mem_rd={p['mem_rd']} mem_wr={p['mem_wr']} onyx_mem_read={p['onyx_mem_read']}"
+                      + (f" l2={p['l2']}" if sel == 6 else ""))
+        passes.append(p)
+    log_path = os.environ.get('LOG_PATH')
+    if log_path:
+        with open(os.path.splitext(log_path)[0] + "_mem_lat.json", "w") as fh:
+            json.dump({"sel": sel, "count": count, "passes": passes}, fh, indent=1)
+    crcs = {p["crc"] for p in passes}
+    assert len(crcs) == 1, f"the read CRC moved with the memory latency: {[hex(c) for c in crcs]}"
+    for p in passes:
+        assert p["mem_rd"] > 0 or sel == 6, f"no memory read at MEM_LAT {p['lat']}"
+        if sel == 6:
+            l2 = p["l2"]
+            assert (p["mem_rd"], p["mem_wr"]) == (l2["mem_rd"], l2["mem_wr"]), \
+                f"memory port {p['mem_rd']}/{p['mem_wr']} != basalt {l2['mem_rd']}/{l2['mem_wr']}"
+            assert l2["vict_err"] == 0, f"basalt drain errors: {l2}"
+        else:
+            assert all(v == 0 for v in p["l2"].values()), f"L2_CNT without basalt: {p['l2']}"
+    if sel == 6:
+        assert passes[1]["l2"]["rd_hit"] > 0, f"second pass never hit in basalt: {passes[1]['l2']}"
+    else:
+        assert passes[2]["cycles"] > passes[1]["cycles"], \
+            f"MEM_LAT {hi_lat} cost no cycles: {passes[2]['cycles']} vs {passes[1]['cycles']}"
+
+
+REF_CACHES = {"hpd": 0, "cva6": 1, "jetp": 2, "jetpp": 3, "onyx": 4, "onyxd": 5,
+              "onyxl2": 6}   # REF_CACHE_SEL: HPDcache, CVA6 write-back dcache, jet-prime direct, jet-prime pair, onyx (read alongside the snoop), onyx (read deferred), onyx + basalt
 
 
 @pytest.mark.parametrize("ref_cache", list(REF_CACHES), ids=list(REF_CACHES))

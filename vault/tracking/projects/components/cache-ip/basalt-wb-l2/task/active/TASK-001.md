@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-5 done
+**Status:** active (filed and started 2026-12-02); steps 1-5 done, step 6 in progress
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -392,3 +392,67 @@ each one through: correct, but a cost to the measured claim (step 6).
 | basalt | 199/199, 0 reruns. The 34 rig cells: 11,546,194 checks, 0 mismatches; basalt served 30,120 read hits and 135,721 misses across them |
 | onyx | 75/75 |
 | jet-prime | 155/155 |
+
+## Step 6, first run (2026-12-03)
+
+**Rig (a) collateral** (`projects/fpga-systems/Genesys2/cache-ip/ref`):
+- `rtl/ref_mem_lat.sv`, the programmable read latency (D11): an AR delay
+  line in front of the block RAM, built in SEL 4 to 6. Each read waits
+  `max(MEM_LAT, 1)` cycles, pipelined, so the latency costs no read
+  bandwidth. R, AW, W and B are not delayed.
+- `REF_CACHE_SEL 6`: SEL 4 with `basalt_top` (128 KiB, 8 ways, MSHR 8,
+  VICTIM 2, `USE_MONITOR 0`) between onyx's memory port and the latency
+  stage. Flow `ref_onyxl2_bringup`.
+- Harness CSRs: `MEM_LAT` (0x068), `MEM_CNT_RD` / `MEM_CNT_WR` (0x06C /
+  0x070, AR and AW handshakes at the memory in every selection),
+  `L2_CNT_SEL` / `L2_CNT` (0x074 / 0x078, basalt's sixteen counters).
+- Host: `jet_perf_sweep.py --mem-lat`; each `ref-onyx` row records the
+  latency, the memory counts and basalt's counters. `bin/l2_compare.py`
+  prints the criterion 4 and 5 tables.
+- `test_ref_harness_axil.py`: `mem_lat_test`, and SEL 6 as cell `onyxl2`.
+  It checks the CRC at three latencies, the memory counts against basalt's
+  own, and a warm pass hitting in basalt. Rig FULL from `make clean-all`:
+  30/30, 0 reruns.
+
+**Build:**
+
+| Selection | LUTs | FFs | BRAM tiles | WNS at 100 MHz |
+|---|---|---|---|---|
+| SEL 6 | 37,682 | 31,282 | 228 | +0.141 ns |
+
+**Board, build `l2a`** (`results/perf_sweep_{onyx,onyxl2}_l2a_*`): SEL 4
+and SEL 6 at `MEM_LAT` 0, 16, 32, 64 and 128. Each build ran the same
+sequence: init and smoke, the single-core sweep at every latency, the dual
+sweep at every latency, the hot set at every latency, then io. All 36 steps
+returned rc 0.
+- **Criterion 4.**
+  - Every row of both builds has 0 errors and 0 UNEXPECTED.
+  - All 275 single-core rows have the same response CRC with and without
+    basalt.
+  - On the dual `disjoint64k_we64` rows, ci1's CRC is identical across
+    every latency and both builds. ci0's CRC differs, but it already
+    differs within SEL 4 from one latency or depth to the next: ci0's
+    region (0-64 KB) was last written by both cores in the earlier shared
+    rows and the smoke, so its content depends on timing.
+  - A comparable ci0 needs the row run straight after init. That is
+    queued for the next run.
+- **Single core.** basalt wins wherever the working set misses the L1.
+  - Ratio of cycles per transaction, SEL 6 / SEL 4, at depth 1 on
+    r64k_we64: 1.105 at latency 0; 0.675 at 16; 0.482 at 32; 0.307 at
+    64; 0.177 at 128.
+  - Break-even is 3 to 9 cycles of memory latency.
+  - Resident rows are unchanged (1.000).
+  - basalt's read hit rate is 92-100%.
+  - At depth 1 there are no memory writes and almost no memory reads,
+    against 10,000-15,000 reads without basalt.
+- **Dual and the hot set.** basalt loses on the write-heavy shared rows:
+  r64k_we255 1.8 to 2.2 at latency 0, still 1.5 to 3.3 at 128; hot16_we179
+  1.5 to 2.2 at latency 0.
+- **The cause is onyx BUG-009, not basalt.** In every SEL 6 row, basalt's
+  `pass_wr` and `evict_dev` equal onyx's `absorb` count. Each absorption
+  is a Device write: basalt evicts its copy and passes the write through,
+  and the next read of the line misses basalt. On r4k_we255 at depth 1,
+  read misses (18,684) roughly equal absorptions (18,733).
+- onyx ISSUE-004 (filed in step 5) duplicates BUG-009. BUG-009's own fix
+  direction says to land it with the first rig that observes it, which
+  is this one.

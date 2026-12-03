@@ -6,7 +6,8 @@
 # injector and ref_axil_stub on the tally apertures. Same bridge, injector,
 # memory, UART and clocking as the jet rig. Env: REPO_ROOT, REF_FRAMEWORK_ROOT,
 # JET_FRAMEWORK_ROOT (the shared bridge), AMBER_FRAMEWORK_ROOT (the injector),
-# CACHE_COMMON_ROOT, CONVERTERS_ROOT, MISC_ROOT (see build-bringup/Makefile).
+# CACHE_COMMON_ROOT, CONVERTERS_ROOT, MISC_ROOT, BASALT_ROOT (see
+# build-bringup/Makefile).
 #==============================================================================
 
 +incdir+$REPO_ROOT/rtl/amba/includes
@@ -30,6 +31,13 @@
 # the onyx coherency unit in the pair fabric's place (REF_CACHE_SEL 4 / 5; onyx TASK-001)
 -f $ONYX_ROOT/rtl/filelists/onyx_top.f
 -f $REF_FRAMEWORK_ROOT/rtl/filelists/ref_io_master.f
+
+# basalt on onyx's memory port (REF_CACHE_SEL 6; basalt TASK-001 step 6),
+# and the programmable memory read latency in front of the block RAM
+# (SEL 4 to 6)
+-f $BASALT_ROOT/rtl/filelists/basalt_pkg.f
+-f $BASALT_ROOT/rtl/filelists/basalt_top.f
+-f $REF_FRAMEWORK_ROOT/rtl/filelists/ref_mem_lat.f
 
 # the MonBus chain of the pair block (SEL 3 to 5): arbiter, group, tally
 -f $REPO_ROOT/rtl/amba/filelists/monbus_arbiter.f

@@ -11,6 +11,7 @@ RDS_ROOT  := $(if $(REPO_ROOT),$(REPO_ROOT),$(shell git rev-parse --show-topleve
 export JET_ROOT          ?= $(RDS_ROOT)/projects/components/cache-ip/jet-mesi-l1
 export JET_PRIME_ROOT    ?= $(RDS_ROOT)/projects/components/cache-ip/jet-prime-mesi-l1
 export ONYX_ROOT         ?= $(RDS_ROOT)/projects/components/cache-ip/onyx-ace-ccu
+export BASALT_ROOT       ?= $(RDS_ROOT)/projects/components/cache-ip/basalt-wb-l2
 export AMBER_ROOT        ?= $(RDS_ROOT)/projects/components/cache-ip/amber-mesi-l1
 export CACHE_COMMON_ROOT ?= $(RDS_ROOT)/projects/components/cache-ip/common-ip
 export CONVERTERS_ROOT   ?= $(RDS_ROOT)/projects/components/utility-ip/converters
@@ -34,8 +35,10 @@ export FPGA_CONSTRAINTS_DIR := $(FRAMEWORK_ROOT)/fpga/constraints
 # jet_prime_pair_fabric (flow ref_jetpp_bringup; step 3), 4 = the same pair
 # behind onyx_ccu with the memory read alongside the snoop (flow
 # ref_onyx_bringup; onyx TASK-001 step 6), 5 = onyx with DEFER_AR (flow
-# ref_onyxd_bringup). The flow name keeps the bitstreams and report sets
-# apart.
+# ref_onyxd_bringup), 6 = SEL 4 with basalt on onyx's memory port (flow
+# ref_onyxl2_bringup; basalt TASK-001 step 6). SEL 4 to 6 carry the memory
+# read latency (CSR MEM_LAT). The flow name keeps the bitstreams and report
+# sets apart.
 REF_CACHE_SEL ?= 0
 export REF_CACHE_SEL
 flow_sel_0 := hpd
@@ -44,6 +47,7 @@ flow_sel_2 := jetp
 flow_sel_3 := jetpp
 flow_sel_4 := onyx
 flow_sel_5 := onyxd
+flow_sel_6 := onyxl2
 FLOW      := ref_$(flow_sel_$(REF_CACHE_SEL))_bringup
 BOARD     ?= genesys2
 export BOARD

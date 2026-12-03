@@ -19,7 +19,11 @@
 //   apertures land on ref_axil_stub (no tally, reads return 0). The same bridge, injector, memory, UART and
 //   clocking as the jet rig, so a number measured here is like-for-like
 //   with jet's and amber's ci0; the SEL 2 row against the jet rig's row
-//   isolates what the pair fabric costs a single core.
+//   isolates what the pair fabric costs a single core.  SEL 6 is SEL 4
+//   with basalt_top (the write-back L2, basalt TASK-001 step 6) between
+//   onyx's memory port and the memory.  In SEL 4 to 6 the memory's AR
+//   passes through ref_mem_lat, a read latency the host sets (MEM_LAT), so
+//   SEL 4 and SEL 6 compare at the same, DRAM-like, memory latency.
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
@@ -61,8 +65,14 @@ module ref_harness
     // which reference sits in the cache slot: 0 = HPDcache (non-blocking,
     // jet's peer), 1 = CVA6 write-back std_nbdcache (blocking, amber's peer)
     parameter int REF_CACHE_SEL     = 0,     // 0 HPDcache, 1 CVA6 WB, 2 jet-prime direct, 3 jet-prime pair (pair fabric),
-                                             // 4 jet-prime pair behind onyx_ccu (AR alongside the snoop), 5 the same with DEFER_AR
+                                             // 4 jet-prime pair behind onyx_ccu (AR alongside the snoop), 5 the same with DEFER_AR,
+                                             // 6 SEL 4 with basalt on onyx's memory port (basalt TASK-001 step 6)
     parameter int REF_JETP_MSHR_COUNT = 8,   // SEL 2: J1 MSHR count (the jet rig's bin 17 value)
+    // SEL 6: basalt's configuration, the PRD default (D4, D6)
+    parameter int REF_L2_CACHE_KB = 128,
+    parameter int REF_L2_WAYS     = 8,
+    parameter int REF_L2_MSHR     = 8,
+    parameter int REF_L2_VICTIM   = 2,
 
     // When 1, expose the bridge's AXIL host interface directly on the
     // port list and bypass the uart_axil_bridge. This lets cocotb/house
@@ -452,6 +462,15 @@ module ref_harness
     logic        io_busy, io_done, io_absent;
     logic [1:0]  io_resp;
     logic [63:0] io_rdata;
+    // the memory read latency (CSR 0x068, SEL 4 to 6), the memory-port
+    // transaction counters (0x06C / 0x070) and basalt's counters read
+    // through a select (0x074 / 0x078, SEL 6)
+    localparam bit MEM_LAT_PRESENT = (REF_CACHE_SEL >= 4);
+    localparam bit L2_PRESENT      = (REF_CACHE_SEL == 6);
+    logic [11:0] mem_lat;
+    logic [31:0] r_mem_cnt_rd, r_mem_cnt_wr;
+    logic [3:0]  l2_cnt_sel;
+    logic [31:0] l2_cnt [16];
     /* verilator lint_off UNUSEDSIGNAL */
     logic unused_onyx_mon_cfg;   // the selections without onyx, and the bits the two-port build leaves
     assign unused_onyx_mon_cfg = &{1'b0, onyx_mon_ctrl, onyx_mon_mask, onyx_mon_win_low, onyx_mon_win_high,
@@ -520,7 +539,14 @@ module ref_harness
         .i_io_done     (io_done),
         .i_io_resp     (io_resp),
         .i_io_rdata    (io_rdata),
-        .i_io_absent   (io_absent)
+        .i_io_absent   (io_absent),
+        .o_mem_lat     (mem_lat),
+        .i_mem_cnt_rd  (r_mem_cnt_rd),
+        .i_mem_cnt_wr  (r_mem_cnt_wr),
+        .i_mem_lat_present (MEM_LAT_PRESENT),
+        .i_l2_present  (L2_PRESENT),
+        .o_l2_cnt_sel  (l2_cnt_sel),
+        .i_l2_cnt      (l2_cnt[l2_cnt_sel])
     );
 
     // ------------------------------------------------------------------
@@ -1916,6 +1942,180 @@ module ref_harness
         end
     endgenerate
 
+    // ------------------------------------------------------------------
+    // Between the memory master and the memory (basalt TASK-001 step 6).
+    // mem_*: the master's side (onyx in SEL 4 to 6, the cache in 0 to 3);
+    // lm_*:  basalt's master side in SEL 6, mem_* itself otherwise;
+    // pm_ar*: the memory's AR, through the read latency in SEL 4 to 6.
+    // ------------------------------------------------------------------
+    logic [IW-1:0]        lm_arid, lm_awid, lm_rid, lm_bid, pm_arid;
+    logic [ADDR_WIDTH-1:0] lm_araddr, lm_awaddr, pm_araddr;
+    logic [7:0]           lm_arlen, lm_awlen, pm_arlen;
+    logic [2:0]           lm_arsize, lm_awsize, pm_arsize;
+    logic [1:0]           lm_arburst, lm_awburst, pm_arburst;
+    logic                 lm_arlock, lm_awlock, pm_arlock;
+    logic [3:0]           lm_arcache, lm_awcache, pm_arcache;
+    logic [2:0]           lm_arprot, lm_awprot, pm_arprot;
+    logic [3:0]           lm_arqos, lm_awqos, pm_arqos;
+    logic [3:0]           lm_arregion, lm_awregion, pm_arregion;
+    logic [UW-1:0]        lm_aruser, lm_awuser, lm_wuser, lm_ruser, lm_buser, pm_aruser;
+    logic                 lm_arvalid, lm_arready, pm_arvalid, pm_arready;
+    logic [BUS_WIDTH-1:0] lm_rdata, lm_wdata;
+    logic [1:0]           lm_rresp, lm_bresp;
+    logic                 lm_rlast, lm_rvalid, lm_rready;
+    logic                 lm_awvalid, lm_awready;
+    logic [STRB_W-1:0]    lm_wstrb;
+    logic                 lm_wlast, lm_wvalid, lm_wready;
+    logic                 lm_bvalid, lm_bready;
+
+    generate
+        if (L2_PRESENT) begin : gen_l2
+            // basalt v1 at the PRD default; USE_MONITOR 0 in the rig (the
+            // exact counters stay and are read through L2_CNT_SEL / L2_CNT;
+            // the observer's cost is the OOC row, TASK-001 step 8)
+            logic [31:0] l2c [16];
+            basalt_top #(
+                .ADDR_WIDTH     (ADDR_WIDTH),
+                .BUS_WIDTH      (BUS_WIDTH),
+                .LINE_BYTES     (LINE_BYTES),
+                .AXI_ID_WIDTH   (AXI_ID_WIDTH),
+                .AXI_USER_WIDTH (AXI_USER_WIDTH),
+                .CACHE_KB       (REF_L2_CACHE_KB),
+                .WAYS           (REF_L2_WAYS),
+                .MSHR_COUNT     (REF_L2_MSHR),
+                .VICTIM_DEPTH   (REF_L2_VICTIM),
+                .USE_MONITOR    (0)
+            ) u_l2 (
+                .aclk(aclk), .aresetn(aresetn),
+                .s_axi_arid(mem_arid), .s_axi_araddr(mem_araddr), .s_axi_arlen(mem_arlen), .s_axi_arsize(mem_arsize),
+                .s_axi_arburst(mem_arburst), .s_axi_arlock(mem_arlock), .s_axi_arcache(mem_arcache), .s_axi_arprot(mem_arprot),
+                .s_axi_arqos(mem_arqos), .s_axi_arregion(mem_arregion), .s_axi_aruser(mem_aruser), .s_axi_arvalid(mem_arvalid),
+                .s_axi_arready(mem_arready), .s_axi_rid(mem_rid), .s_axi_rdata(mem_rdata), .s_axi_rresp(mem_rresp),
+                .s_axi_rlast(mem_rlast), .s_axi_ruser(mem_ruser), .s_axi_rvalid(mem_rvalid), .s_axi_rready(mem_rready),
+                .s_axi_awid(mem_awid), .s_axi_awaddr(mem_awaddr), .s_axi_awlen(mem_awlen), .s_axi_awsize(mem_awsize),
+                .s_axi_awburst(mem_awburst), .s_axi_awlock(mem_awlock), .s_axi_awcache(mem_awcache), .s_axi_awprot(mem_awprot),
+                .s_axi_awqos(mem_awqos), .s_axi_awregion(mem_awregion), .s_axi_awuser(mem_awuser), .s_axi_awvalid(mem_awvalid),
+                .s_axi_awready(mem_awready), .s_axi_wdata(mem_wdata), .s_axi_wstrb(mem_wstrb), .s_axi_wlast(mem_wlast),
+                .s_axi_wuser(mem_wuser), .s_axi_wvalid(mem_wvalid), .s_axi_wready(mem_wready), .s_axi_bid(mem_bid),
+                .s_axi_bresp(mem_bresp), .s_axi_buser(mem_buser), .s_axi_bvalid(mem_bvalid), .s_axi_bready(mem_bready),
+                .m_axi_arid(lm_arid), .m_axi_araddr(lm_araddr), .m_axi_arlen(lm_arlen), .m_axi_arsize(lm_arsize),
+                .m_axi_arburst(lm_arburst), .m_axi_arlock(lm_arlock), .m_axi_arcache(lm_arcache), .m_axi_arprot(lm_arprot),
+                .m_axi_arqos(lm_arqos), .m_axi_arregion(lm_arregion), .m_axi_aruser(lm_aruser), .m_axi_arvalid(lm_arvalid),
+                .m_axi_arready(lm_arready), .m_axi_rid(lm_rid), .m_axi_rdata(lm_rdata), .m_axi_rresp(lm_rresp),
+                .m_axi_rlast(lm_rlast), .m_axi_ruser(lm_ruser), .m_axi_rvalid(lm_rvalid), .m_axi_rready(lm_rready),
+                .m_axi_awid(lm_awid), .m_axi_awaddr(lm_awaddr), .m_axi_awlen(lm_awlen), .m_axi_awsize(lm_awsize),
+                .m_axi_awburst(lm_awburst), .m_axi_awlock(lm_awlock), .m_axi_awcache(lm_awcache), .m_axi_awprot(lm_awprot),
+                .m_axi_awqos(lm_awqos), .m_axi_awregion(lm_awregion), .m_axi_awuser(lm_awuser), .m_axi_awvalid(lm_awvalid),
+                .m_axi_awready(lm_awready), .m_axi_wdata(lm_wdata), .m_axi_wstrb(lm_wstrb), .m_axi_wlast(lm_wlast),
+                .m_axi_wuser(lm_wuser), .m_axi_wvalid(lm_wvalid), .m_axi_wready(lm_wready), .m_axi_bid(lm_bid),
+                .m_axi_bresp(lm_bresp), .m_axi_buser(lm_buser), .m_axi_bvalid(lm_bvalid), .m_axi_bready(lm_bready),
+                .i_mon_time(r_cycle_ctr), .mon_valid(), .mon_ready(1'b1), .mon_packet(),
+                .mon_timestamp(), .mon_dropped(),
+                .mon_cfg_enable(1'b0), .mon_cfg_perf_enable(1'b0), .mon_cfg_error_enable(1'b0),
+                .mon_cfg_pkt_mask(16'h0), .mon_cfg_perf_mask(16'h0), .mon_cfg_error_mask(16'h0),
+                .mon_cfg_addr_win_enable(1'b0), .mon_cfg_addr_win_low('0), .mon_cfg_addr_win_high('0),
+                .cnt_clear(hcsr_ctrl[0]),
+                .cnt_rd_hit(l2c[0]), .cnt_rd_miss(l2c[1]), .cnt_wr_alloc(l2c[2]), .cnt_wr_hit(l2c[3]),
+                .cnt_wr_merge(l2c[4]), .cnt_pass_rd(l2c[5]), .cnt_pass_wr(l2c[6]), .cnt_evict_dev(l2c[7]),
+                .cnt_mem_rd(l2c[8]), .cnt_mem_wr(l2c[9]), .cnt_mshr_full(l2c[10]), .cnt_vict_full(l2c[11]),
+                .cnt_repl_fallback(l2c[12]), .cnt_vict_err(l2c[13]), .cnt_mshr_occ_sum(l2c[14]),
+                .cnt_mshr_occ_max(l2c[15])
+            );
+            assign l2_cnt = l2c;
+        end else begin : gen_no_l2
+            assign lm_arid = mem_arid;
+            assign lm_araddr = mem_araddr;
+            assign lm_arlen = mem_arlen;
+            assign lm_arsize = mem_arsize;
+            assign lm_arburst = mem_arburst;
+            assign lm_arlock = mem_arlock;
+            assign lm_arcache = mem_arcache;
+            assign lm_arprot = mem_arprot;
+            assign lm_arqos = mem_arqos;
+            assign lm_arregion = mem_arregion;
+            assign lm_aruser = mem_aruser;
+            assign lm_arvalid = mem_arvalid;
+            assign lm_rready = mem_rready;
+            assign lm_awid = mem_awid;
+            assign lm_awaddr = mem_awaddr;
+            assign lm_awlen = mem_awlen;
+            assign lm_awsize = mem_awsize;
+            assign lm_awburst = mem_awburst;
+            assign lm_awlock = mem_awlock;
+            assign lm_awcache = mem_awcache;
+            assign lm_awprot = mem_awprot;
+            assign lm_awqos = mem_awqos;
+            assign lm_awregion = mem_awregion;
+            assign lm_awuser = mem_awuser;
+            assign lm_awvalid = mem_awvalid;
+            assign lm_wdata = mem_wdata;
+            assign lm_wstrb = mem_wstrb;
+            assign lm_wlast = mem_wlast;
+            assign lm_wuser = mem_wuser;
+            assign lm_wvalid = mem_wvalid;
+            assign lm_bready = mem_bready;
+            assign mem_arready = lm_arready;
+            assign mem_rid = lm_rid;
+            assign mem_rdata = lm_rdata;
+            assign mem_rresp = lm_rresp;
+            assign mem_rlast = lm_rlast;
+            assign mem_ruser = lm_ruser;
+            assign mem_rvalid = lm_rvalid;
+            assign mem_awready = lm_awready;
+            assign mem_wready = lm_wready;
+            assign mem_bid = lm_bid;
+            assign mem_bresp = lm_bresp;
+            assign mem_buser = lm_buser;
+            assign mem_bvalid = lm_bvalid;
+            for (genvar k = 0; k < 16; k++) begin : g_l2z
+                assign l2_cnt[k] = '0;
+            end
+        end
+
+        if (MEM_LAT_PRESENT) begin : gen_lat
+            localparam int AR_W = IW + ADDR_WIDTH + 8 + 3 + 2 + 1 + 4 + 3 + 4 + 4 + UW;
+            ref_mem_lat #(
+                .AR_W  (AR_W),
+                .DEPTH (32),
+                .LAT_W (12)
+            ) u_mem_lat (
+                .aclk      (aclk),
+                .aresetn   (aresetn),
+                .i_lat     (mem_lat),
+                .s_arvalid (lm_arvalid),
+                .s_arready (lm_arready),
+                .s_ar      ({lm_arid, lm_araddr, lm_arlen, lm_arsize, lm_arburst, lm_arlock,
+                             lm_arcache, lm_arprot, lm_arqos, lm_arregion, lm_aruser}),
+                .m_arvalid (pm_arvalid),
+                .m_arready (pm_arready),
+                .m_ar      ({pm_arid, pm_araddr, pm_arlen, pm_arsize, pm_arburst, pm_arlock,
+                             pm_arcache, pm_arprot, pm_arqos, pm_arregion, pm_aruser})
+            );
+        end else begin : gen_no_lat
+            assign {pm_arid, pm_araddr, pm_arlen, pm_arsize, pm_arburst, pm_arlock,
+                    pm_arcache, pm_arprot, pm_arqos, pm_arregion, pm_aruser, pm_arvalid} =
+                   {lm_arid, lm_araddr, lm_arlen, lm_arsize, lm_arburst, lm_arlock,
+                    lm_arcache, lm_arprot, lm_arqos, lm_arregion, lm_aruser, lm_arvalid};
+            assign lm_arready = pm_arready;
+        end
+    endgenerate
+
+    // the memory port's transactions, the same in every selection: reads
+    // (AR handshakes at the memory) and writes (AW handshakes); cleared by
+    // CTRL[0], held by CTRL[1], like the tally and onyx's counters
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_mem_cnt_rd <= '0;
+            r_mem_cnt_wr <= '0;
+        end else if (hcsr_ctrl[0]) begin
+            r_mem_cnt_rd <= '0;
+            r_mem_cnt_wr <= '0;
+        end else if (!hcsr_ctrl[1]) begin
+            r_mem_cnt_rd <= r_mem_cnt_rd + 32'(pm_arvalid & pm_arready);
+            r_mem_cnt_wr <= r_mem_cnt_wr + 32'(lm_awvalid & lm_awready);
+        end
+    )
+
     // Shared memory (the pair rig's: 512 KB block RAM behind AXI4)
     sdpram_slave_axi4_axi4 #(
         .AXI_ID_WIDTH  (AXI_ID_WIDTH),
@@ -1929,50 +2129,50 @@ module ref_harness
     ) u_mem (
         .aclk             (aclk),
         .aresetn          (aresetn),
-        .s_axi_awid       (mem_awid),
-        .s_axi_awaddr     (mem_awaddr),
-        .s_axi_awlen      (mem_awlen),
-        .s_axi_awsize     (mem_awsize),
-        .s_axi_awburst    (mem_awburst),
-        .s_axi_awlock     (mem_awlock),
-        .s_axi_awcache    (mem_awcache),
-        .s_axi_awprot     (mem_awprot),
-        .s_axi_awqos      (mem_awqos),
-        .s_axi_awregion   (mem_awregion),
-        .s_axi_awuser     (mem_awuser),
-        .s_axi_awvalid    (mem_awvalid),
-        .s_axi_awready    (mem_awready),
-        .s_axi_wdata      (mem_wdata),
-        .s_axi_wstrb      (mem_wstrb),
-        .s_axi_wlast      (mem_wlast),
-        .s_axi_wuser      (mem_wuser),
-        .s_axi_wvalid     (mem_wvalid),
-        .s_axi_wready     (mem_wready),
-        .s_axi_bid        (mem_bid),
-        .s_axi_bresp      (mem_bresp),
-        .s_axi_buser      (mem_buser),
-        .s_axi_bvalid     (mem_bvalid),
-        .s_axi_bready     (mem_bready),
-        .s_axi_arid       (mem_arid),
-        .s_axi_araddr     (mem_araddr),
-        .s_axi_arlen      (mem_arlen),
-        .s_axi_arsize     (mem_arsize),
-        .s_axi_arburst    (mem_arburst),
-        .s_axi_arlock     (mem_arlock),
-        .s_axi_arcache    (mem_arcache),
-        .s_axi_arprot     (mem_arprot),
-        .s_axi_arqos      (mem_arqos),
-        .s_axi_arregion   (mem_arregion),
-        .s_axi_aruser     (mem_aruser),
-        .s_axi_arvalid    (mem_arvalid),
-        .s_axi_arready    (mem_arready),
-        .s_axi_rid        (mem_rid),
-        .s_axi_rdata      (mem_rdata),
-        .s_axi_rresp      (mem_rresp),
-        .s_axi_rlast      (mem_rlast),
-        .s_axi_ruser      (mem_ruser),
-        .s_axi_rvalid     (mem_rvalid),
-        .s_axi_rready     (mem_rready),
+        .s_axi_awid       (lm_awid),
+        .s_axi_awaddr     (lm_awaddr),
+        .s_axi_awlen      (lm_awlen),
+        .s_axi_awsize     (lm_awsize),
+        .s_axi_awburst    (lm_awburst),
+        .s_axi_awlock     (lm_awlock),
+        .s_axi_awcache    (lm_awcache),
+        .s_axi_awprot     (lm_awprot),
+        .s_axi_awqos      (lm_awqos),
+        .s_axi_awregion   (lm_awregion),
+        .s_axi_awuser     (lm_awuser),
+        .s_axi_awvalid    (lm_awvalid),
+        .s_axi_awready    (lm_awready),
+        .s_axi_wdata      (lm_wdata),
+        .s_axi_wstrb      (lm_wstrb),
+        .s_axi_wlast      (lm_wlast),
+        .s_axi_wuser      (lm_wuser),
+        .s_axi_wvalid     (lm_wvalid),
+        .s_axi_wready     (lm_wready),
+        .s_axi_bid        (lm_bid),
+        .s_axi_bresp      (lm_bresp),
+        .s_axi_buser      (lm_buser),
+        .s_axi_bvalid     (lm_bvalid),
+        .s_axi_bready     (lm_bready),
+        .s_axi_arid       (pm_arid),
+        .s_axi_araddr     (pm_araddr),
+        .s_axi_arlen      (pm_arlen),
+        .s_axi_arsize     (pm_arsize),
+        .s_axi_arburst    (pm_arburst),
+        .s_axi_arlock     (pm_arlock),
+        .s_axi_arcache    (pm_arcache),
+        .s_axi_arprot     (pm_arprot),
+        .s_axi_arqos      (pm_arqos),
+        .s_axi_arregion   (pm_arregion),
+        .s_axi_aruser     (pm_aruser),
+        .s_axi_arvalid    (pm_arvalid),
+        .s_axi_arready    (pm_arready),
+        .s_axi_rid        (lm_rid),
+        .s_axi_rdata      (lm_rdata),
+        .s_axi_rresp      (lm_rresp),
+        .s_axi_rlast      (lm_rlast),
+        .s_axi_ruser      (lm_ruser),
+        .s_axi_rvalid     (lm_rvalid),
+        .s_axi_rready     (lm_rready),
         .i_cfg_start_clear(1'b0),
         .o_cfg_done_clear (),
         .o_dbg_vr         (),
@@ -2126,7 +2326,16 @@ module ref_harness_csr (
     input  logic        i_io_done,        // IO_STATUS[1]
     input  logic [1:0]  i_io_resp,        // IO_STATUS[3:2]
     input  logic [63:0] i_io_rdata,       // IO_RDATA_LO / HI
-    input  logic        i_io_absent       // IO_STATUS[31]: no IO port in this selection
+    input  logic        i_io_absent,      // IO_STATUS[31]: no IO port in this selection
+    // 0x068 .. 0x078 (basalt TASK-001 step 6): the memory read latency,
+    // the memory-port counters, and basalt's counters through a select
+    output logic [11:0] o_mem_lat,        // MEM_LAT[11:0], cycles added to every memory read
+    input  logic [31:0] i_mem_cnt_rd,     // MEM_CNT_RD: AR handshakes at the memory
+    input  logic [31:0] i_mem_cnt_wr,     // MEM_CNT_WR: AW handshakes at the memory
+    input  logic        i_mem_lat_present,// MEM_LAT[31]: the latency stage is built (SEL 4 to 6)
+    input  logic        i_l2_present,     // L2_CNT_SEL[31]: basalt is built (SEL 6)
+    output logic [3:0]  o_l2_cnt_sel,     // L2_CNT_SEL[3:0]
+    input  logic [31:0] i_l2_cnt          // L2_CNT: basalt's counter L2_CNT_SEL names
 );
 
     // the word index is addr[6:2]: 0x00 .. 0x7C (the first sixteen words
@@ -2169,6 +2378,20 @@ module ref_harness_csr (
     // gathers
     localparam logic [4:0] HCSR_ONYX_CNT_CU_DT  = 5'h17;
     localparam logic [4:0] HCSR_ONYX_CNT_OLD_WB = 5'h18;
+    // 0x068 .. 0x078 (basalt TASK-001 step 6).  MEM_LAT [11:0] is the read
+    // latency ref_mem_lat adds (reset 0; write it while the rig is idle),
+    // [31] reads 1 where the stage is built.  MEM_CNT_RD / MEM_CNT_WR count
+    // the memory's AR and AW handshakes (cleared by CTRL[0], held by
+    // CTRL[1]).  L2_CNT_SEL [3:0] picks one of basalt's sixteen counters
+    // (basalt MAS 4.2 order: rd_hit, rd_miss, wr_alloc, wr_hit, wr_merge,
+    // pass_rd, pass_wr, evict_dev, mem_rd, mem_wr, mshr_full, vict_full,
+    // repl_fallback, vict_err, mshr_occ_sum, mshr_occ_max), [31] reads 1
+    // where basalt is built; L2_CNT reads it (0 without basalt).
+    localparam logic [4:0] HCSR_MEM_LAT     = 5'h1A;
+    localparam logic [4:0] HCSR_MEM_CNT_RD  = 5'h1B;
+    localparam logic [4:0] HCSR_MEM_CNT_WR  = 5'h1C;
+    localparam logic [4:0] HCSR_L2_CNT_SEL  = 5'h1D;
+    localparam logic [4:0] HCSR_L2_CNT      = 5'h1E;
 
     logic [31:0] r_ctrl;
     assign o_ctrl = r_ctrl;
@@ -2186,6 +2409,10 @@ module ref_harness_csr (
     assign o_io_strb  = r_io_ctrl[15:8];
     assign o_io_addr  = r_io_addr;
     assign o_io_wdata = {r_io_wdata_hi, r_io_wdata_lo};
+    logic [11:0] r_mem_lat;
+    logic [3:0]  r_l2_cnt_sel;
+    assign o_mem_lat    = r_mem_lat;
+    assign o_l2_cnt_sel = r_l2_cnt_sel;
 
     // Write path: accept AW and W independently per AXI4-Lite spec.
     logic        r_bvalid;
@@ -2215,6 +2442,8 @@ module ref_harness_csr (
             r_io_wdata_lo <= '0;
             r_io_wdata_hi <= '0;
             r_io_ctrl     <= '0;
+            r_mem_lat     <= '0;
+            r_l2_cnt_sel  <= '0;
         end else begin
             // CTRL[0] (tally_clear) is write-1-pulse: a write with bit 0 set
             // raises o_ctrl[0] for exactly one cycle, then it self-clears.
@@ -2237,6 +2466,12 @@ module ref_harness_csr (
                 r_w_done  <= 1'b0;
                 if (r_wstrb[0] && (r_awaddr[6:2] == HCSR_GO))
                     r_go <= r_wdata[1:0];
+                if (r_awaddr[6:2] == HCSR_MEM_LAT) begin
+                    if (r_wstrb[0]) r_mem_lat[7:0]  <= r_wdata[7:0];
+                    if (r_wstrb[1]) r_mem_lat[11:8] <= r_wdata[11:8];
+                end
+                if (r_wstrb[0] && (r_awaddr[6:2] == HCSR_L2_CNT_SEL))
+                    r_l2_cnt_sel <= r_wdata[3:0];
                 for (int b = 0; b < 4; b++) begin
                     if (r_wstrb[b] && (r_awaddr[6:2] == HCSR_CTRL)) begin
                         r_ctrl[8*b +: 8] <= r_wdata[8*b +: 8];
@@ -2304,6 +2539,11 @@ module ref_harness_csr (
             HCSR_IO_STATUS:   r_rdata = {i_io_absent, 27'b0, i_io_resp, i_io_done, i_io_busy};
             HCSR_IO_RDATA_LO: r_rdata = i_io_rdata[31:0];
             HCSR_IO_RDATA_HI: r_rdata = i_io_rdata[63:32];
+            HCSR_MEM_LAT:     r_rdata = {i_mem_lat_present, 19'b0, r_mem_lat};
+            HCSR_MEM_CNT_RD:  r_rdata = i_mem_cnt_rd;
+            HCSR_MEM_CNT_WR:  r_rdata = i_mem_cnt_wr;
+            HCSR_L2_CNT_SEL:  r_rdata = {i_l2_present, 27'b0, r_l2_cnt_sel};
+            HCSR_L2_CNT:      r_rdata = i_l2_cnt;
             default:         r_rdata = 32'hDEAD_BEEF;
         endcase
     end

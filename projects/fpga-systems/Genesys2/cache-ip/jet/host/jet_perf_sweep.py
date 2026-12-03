@@ -131,6 +131,21 @@ ONYX_MON_CLASSES = {"TXN_START": 0x20, "GATHER_DONE": 0x22, "MEM_READ": 0x23,
                     "LOCK_WAIT": 0x27}
 
 
+# basalt's counters (basalt MAS 4.2 order), read through the reference rig's
+# L2_CNT_SEL / L2_CNT (REF_CACHE_SEL 6; basalt TASK-001 step 6)
+L2_CNT_NAMES = ("rd_hit", "rd_miss", "wr_alloc", "wr_hit", "wr_merge", "pass_rd", "pass_wr",
+                "evict_dev", "mem_rd", "mem_wr", "mshr_full", "vict_full", "repl_fallback",
+                "vict_err", "mshr_occ_sum", "mshr_occ_max")
+
+
+def read_l2_counters(hc):
+    out = {}
+    for i, name in enumerate(L2_CNT_NAMES):
+        hc.write("L2_CNT_SEL", sel=i)
+        out[name] = hc.read("L2_CNT")
+    return out
+
+
 def onyx_perf_mask(classes):
     """The perf_mask that transmits exactly `classes` ('all' opens every
     class, 'none' closes them all): a set bit drops the class."""
@@ -143,7 +158,7 @@ def onyx_perf_mask(classes):
 
 def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
               outstanding=(1,), ci1_idle=False, profile="jet",
-              onyx_classes=None, onyx_port_mask=0, onyx_window=None):
+              onyx_classes=None, onyx_port_mask=0, onyx_window=None, mem_lat=None):
     """Walk CONFIGS at each injector depth in `outstanding` (TASK-002).
 
     The issued sequence is depth-invariant, so every config's CRCs must be
@@ -152,7 +167,21 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
     names = set(configs) if configs else None
     driver.clear_and_load_profile(PROFILES[profile]())
     onyx_mon = None
+    mem = None
     if profile == "ref-onyx":
+        # the reference rig's memory read latency (SEL 4 to 6) and whether
+        # basalt is built (SEL 6): set once, recorded with every row
+        hc = driver.bus["harness"]
+        if mem_lat is not None:
+            hc.write("MEM_LAT", cycles=mem_lat)
+        lat_word = hc.read("MEM_LAT")
+        l2_word = hc.read("L2_CNT_SEL")
+        mem = {"lat_present": lat_word >> 31, "lat": lat_word & 0xFFF,
+               "l2_present": l2_word >> 31}
+        if mem_lat is not None and not mem["lat_present"]:
+            raise SystemExit("[sweep] --mem-lat given but this bitstream has no latency stage")
+        say(f"[sweep] memory: latency stage {'built' if mem['lat_present'] else 'absent'}, "
+            f"MEM_LAT={mem['lat']}, basalt {'built' if mem['l2_present'] else 'absent'}")
         # the observer's masks (the ocelus layers): the MonBus is a
         # low-bandwidth event channel and the reset transmits only
         # LOCK_WAIT; the sweep opens the classes asked for ('all' by
@@ -230,6 +259,10 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
                         ("txn", "supplied", "mem_read", "read_wasted", "absorb", "wb",
                          "cu_dt", "old_wb")}
                 onyx["mon"] = onyx_mon
+                # the memory port's reads and writes, and basalt's counters
+                memc = {**mem, "rd": hc.read("MEM_CNT_RD"), "wr": hc.read("MEM_CNT_WR")}
+                if mem["l2_present"]:
+                    memc["l2"] = read_l2_counters(hc)
 
             driver.tally_clear()
             driver.tally_freeze(False)
@@ -246,6 +279,7 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
                 rec["latch"] = latch
             if onyx is not None:
                 rec["onyx"] = onyx
+                rec["mem"] = memc
             results.append(rec)
 
             hits, misses, snoops, evicts, drops = delta[0], delta[1], delta[2], \
@@ -275,7 +309,13 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
                 + (f" onyx txn={onyx['txn']} supplied={onyx['supplied']} "
                    f"mem_rd={onyx['mem_read']} wasted={onyx['read_wasted']} "
                    f"absorb={onyx['absorb']} wb={onyx['wb']} "
-                   f"cu_dt={onyx['cu_dt']} old_wb={onyx['old_wb']}" if onyx else ""))
+                   f"cu_dt={onyx['cu_dt']} old_wb={onyx['old_wb']} "
+                   f"mem_lat={memc['lat']} mem_rd={memc['rd']} mem_wr={memc['wr']}" if onyx else "")
+                + (f" l2 hit={memc['l2']['rd_hit']} miss={memc['l2']['rd_miss']} "
+                   f"wr_hit={memc['l2']['wr_hit']} wr_alloc={memc['l2']['wr_alloc']} "
+                   f"pass_rd={memc['l2']['pass_rd']} pass_wr={memc['l2']['pass_wr']} "
+                   f"evict_dev={memc['l2']['evict_dev']} vict_err={memc['l2']['vict_err']}"
+                   if onyx and "l2" in memc else ""))
             if unc != 0 or st0["err_flag"] or st1["err_flag"] or not ok:
                 say(f"[sweep] WARNING {name}: unexpected/err/timeout flag set")
 
@@ -316,6 +356,10 @@ def main(argv=None):
                          "(ONYX_MON_WIN_LOW/HIGH, CTRL.addr_win_enable): transmit only the "
                          "events of the transactions inside it -- the content filter that "
                          "makes a per-transaction class a low-bandwidth watch")
+    ap.add_argument("--mem-lat", type=int, default=None,
+                    help="(--profile ref-onyx) the reference rig's memory read latency in "
+                         "cycles (MEM_LAT, REF_CACHE_SEL 4 to 6), set before the sweep; "
+                         "default: leave the register as it is")
     args = ap.parse_args(argv)
 
     link = open_jet_link(args.port, board_name=args.board,
@@ -329,7 +373,8 @@ def main(argv=None):
                             ci1_idle=args.ci1_idle, profile=args.profile,
                             onyx_classes=args.onyx_mon_classes,
                             onyx_port_mask=args.onyx_port_mask,
-                            onyx_window=args.onyx_mon_window)
+                            onyx_window=args.onyx_mon_window,
+                            mem_lat=args.mem_lat)
     finally:
         bridge.close()
 
@@ -342,7 +387,8 @@ def main(argv=None):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w") as fh:
         json.dump({"count": args.count, "outstanding": args.outstanding,
-                   "profile": args.profile, "results": results}, fh, indent=2)
+                   "profile": args.profile, "mem_lat": args.mem_lat,
+                   "results": results}, fh, indent=2)
     print(f"[sweep] results written to {out}")
     return 0
 

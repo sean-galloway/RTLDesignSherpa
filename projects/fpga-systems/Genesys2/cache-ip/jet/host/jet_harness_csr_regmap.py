@@ -281,4 +281,40 @@ top_block = {
         'ci0': {'default': '0x0', 'offset': '0', 'sw': 'w', 'type': 'field'},
         'ci1': {'default': '0x0', 'offset': '1', 'sw': 'w', 'type': 'field'},
     },
+    'MEM_LAT': {
+        # basalt TASK-001 step 6 (reference rig REF_CACHE_SEL 4 to 6): the read
+        # latency ref_mem_lat adds in front of the block RAM, in cycles (an AR
+        # waits max(cycles, 1)); write it while the rig is idle. present reads
+        # 1 where the stage is built.
+        'address': '0x068', 'default': '0x00000000', 'name': 'MEM_LAT', 'offset': '0x068',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'cycles': {'default': '0x0', 'offset': '11:0', 'sw': 'rw', 'type': 'field'},
+        'present': {'default': '0x0', 'offset': '31', 'sw': 'r', 'type': 'field'},
+    },
+    'MEM_CNT_RD': {
+        # AR handshakes at the memory (every selection); cleared by CTRL[0], held by CTRL[1]
+        'address': '0x06C', 'default': '0x00000000', 'name': 'MEM_CNT_RD', 'offset': '0x06C',
+        'size': 4, 'sw': 'r', 'type': 'reg',
+        'value': {'default': '0x00000000', 'offset': '31:0', 'sw': 'r', 'type': 'field'},
+    },
+    'MEM_CNT_WR': {
+        # AW handshakes at the memory (every selection); cleared by CTRL[0], held by CTRL[1]
+        'address': '0x070', 'default': '0x00000000', 'name': 'MEM_CNT_WR', 'offset': '0x070',
+        'size': 4, 'sw': 'r', 'type': 'reg',
+        'value': {'default': '0x00000000', 'offset': '31:0', 'sw': 'r', 'type': 'field'},
+    },
+    'L2_CNT_SEL': {
+        # basalt's counter L2_CNT reads (MAS 4.2 order, L2_CNT_NAMES in
+        # jet_perf_sweep.py); present reads 1 where basalt is built (SEL 6)
+        'address': '0x074', 'default': '0x00000000', 'name': 'L2_CNT_SEL', 'offset': '0x074',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'sel': {'default': '0x0', 'offset': '3:0', 'sw': 'rw', 'type': 'field'},
+        'present': {'default': '0x0', 'offset': '31', 'sw': 'r', 'type': 'field'},
+    },
+    'L2_CNT': {
+        # the basalt counter L2_CNT_SEL names (0 without basalt); cleared by CTRL[0]
+        'address': '0x078', 'default': '0x00000000', 'name': 'L2_CNT', 'offset': '0x078',
+        'size': 4, 'sw': 'r', 'type': 'reg',
+        'value': {'default': '0x00000000', 'offset': '31:0', 'sw': 'r', 'type': 'field'},
+    },
 }
