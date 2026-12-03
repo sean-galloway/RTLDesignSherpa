@@ -76,9 +76,8 @@ The V&V cross-reference is six testplans: in `dv/testplans/`, `kestrel_core` (19
 4. **Misaligned data accesses halt** (causes `0x4`/`0x5`); software that relies on misaligned loads and stores (`rv32ui-p-ma_data`) stops. RVWMO is satisfied vacuously, not by ordering hardware.
 5. **No store-to-fetch coherence in the core.** Self-modifying code requires a memory system that unifies the ports (the testbench and the loader both do, by construction).
 6. **Loader image window.** Core-visible image data is limited to 16 KB per region (word-indexed slots of a 64 KB array), the byte map aliases every `0x4000`, and the module header's `addr[15:2]` wording describes intent — the implemented index slice is `addr[13:0]` on every port, which is the convention this specification documents.
-7. **`halt_cause` does not hold causes 4 and 5** after the detection cycle (Chapter 4, halt timing); `kestrel_mem_bram` latches the cause in STATUS.
-8. **Loader regions are exactly 64 KB + 64 KB.** Images larger than the window, or linked so their active range exceeds the low-18-bit window, will not load correctly.
-9. **Power-up memory content is undefined in hardware** (the simulation zero-initializes for determinism); always load an image before run.
+7. **Loader regions are exactly 64 KB + 64 KB.** Images larger than the window, or linked so their active range exceeds the low-18-bit window, will not load correctly.
+8. **Power-up memory content is undefined in hardware** (the simulation zero-initializes for determinism); always load an image before run.
 
 ---
 

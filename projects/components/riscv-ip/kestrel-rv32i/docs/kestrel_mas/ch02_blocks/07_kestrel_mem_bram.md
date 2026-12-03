@@ -103,7 +103,7 @@ request or address, so it arrives one LUT after the RAM instead of after the
 address add. A misaligned load waits too; the core then halts without
 writing (Ch. 4.2).
 
-**Known defect, first instruction a load.** `mem_wait` sees `run_q`, not the core's internal reset. After a `run` write the core is still in reset for three cycles (its `reset_sync`), but if the word at `RESET_ADDR` is a load, `mem_wait` and `load_phase_q` already toggle during those cycles (port A has been presenting that word since load mode). With N = 3 the phase bit is 1 in the core's first execute cycle, so the load is not held and takes `dmem_rdata` from a port-B read the core never issued (`kestrel_mem_bram.sv:178`; `kestrel_core.sv:127`). The riscv-tests images start with a jump, so nothing in the battery reaches it.
+**First instruction a load.** After a `run` write the core is still in reset for three cycles (its `reset_sync`), and port A has presented the word at `RESET_ADDR` since load mode, so if that word is a load `mem_wait` is already high. The phase bit therefore advances only on a cycle the core really requests (`load_phase_q <= mem_wait && dmem_req`, and `dmem_req` is low in the core's reset): `mem_wait` stays high and the phase clear until the core's first execute cycle, which is the load's wait cycle. Before kestrel BUG-002 was fixed (2026-12-02) the phase bit toggled through the synchronizer cycles and with N = 3 was 1 on the first execute cycle, so the load took a stale port-B word. The riscv-tests images start with a jump; `cocotb_test_kestrel_mem_bram_first_load` covers it. Once the core halts it stops requesting, so after a halt on a load `mem_wait` stays high; the core holds `halt_cause` regardless (Ch. 4.3).
 
 A store and a fetch of the same word on the same edge collide on port A. The
 fetch may see either value, which RISC-V allows when no `FENCE.I` separates
@@ -131,7 +131,7 @@ port B.
 
 : kestrel_mem_bram registers
 
-Setting `run` from 0 clears halted, cause and the counters. A CTRL write needs `wstrb[0]`; other register offsets are read-only. `cause_q` is latched once, on the first cycle `halt && !mem_wait` with `halted_q` clear, so STATUS keeps causes 4 and 5 even though the core drops them from `halt_cause` after the detection cycle (Ch. 4.3).
+Setting `run` from 0 clears halted, cause and the counters. A CTRL write needs `wstrb[0]`; other register offsets are read-only. `cause_q` is latched once, on the first cycle `halt && !mem_wait` with `halted_q` clear, so STATUS holds the cause until the next run.
 
 ## Parameters and Ports
 

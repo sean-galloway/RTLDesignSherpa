@@ -89,7 +89,7 @@ Accesses are naturally aligned; a misaligned one halts (cause 4 load, 5 store, C
 - **Store rotation:** `dmem_wdata = rs2_data << (8*o)`, `dmem_wstrb = ls_size_mask << o` (zero when misaligned or not a store).
 - **Load rotation and size/sign select:** `ls_rdata_shifted = dmem_rdata >> (8*o)`; LB sign-extends from bit 7, LBU zero-extends, LH/LHU from bit 15, LW passes `dmem_rdata` through.
 
-`dmem_req` is decode's request qualified by the internal reset and by `halt_q` (`dmem_req = dec_dmem_req & w_aresetn & ~halt_q`), so a frozen halting instruction never repeats an access. The core has no `dmem_we` port: decode's `dmem_we` stays internal, and a store is visible to the memory only as `dmem_wstrb != 0`. Because `ls_active` is `dmem_req`, `ls_misalign` falls to zero once `halt_q` is set, which is why causes 4 and 5 are visible on `halt_cause` only on the detection cycle (Ch. 4.3).
+`dmem_req` is decode's request qualified by the internal reset and by `halt_q` (`dmem_req = dec_dmem_req & w_aresetn & ~halt_q`), so a frozen halting instruction never repeats an access. The core has no `dmem_we` port: decode's `dmem_we` stays internal, and a store is visible to the memory only as `dmem_wstrb != 0`. `ls_misalign` reads decode's request before the `halt_q` gate (`dec_dmem_req & w_aresetn`), so causes 4 and 5 stay on `halt_cause` while halted like every other cause (Ch. 4.3; kestrel BUG-001, fixed 2026-12-02).
 
 ### Halt and PC Registers
 

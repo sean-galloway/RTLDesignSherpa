@@ -11,10 +11,10 @@ digraph kestrel_halt_timing_grid {
 <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7">
   <TR><TD BGCOLOR="#E2EFDA"><B>signal \ cycle</B></TD>
       <TD BGCOLOR="#E2EFDA"><B>n-1: last running</B></TD><TD BGCOLOR="#E2EFDA"><B>n: halting (detection)</B></TD><TD BGCOLOR="#E2EFDA"><B>n+1</B></TD><TD BGCOLOR="#E2EFDA"><B>n+2 ...</B></TD></TR>
-  <TR><TD ALIGN="LEFT">halt_now (combinational)</TD><TD>0</TD><TD BGCOLOR="#D6E4F0">1</TD><TD BGCOLOR="#D6E4F0">1 (causes 1/2/3/F)<BR/>0 (causes 4/5)</TD><TD BGCOLOR="#D6E4F0">as n+1</TD></TR>
+  <TR><TD ALIGN="LEFT">halt_now (combinational)</TD><TD>0</TD><TD BGCOLOR="#D6E4F0">1</TD><TD BGCOLOR="#D6E4F0">1 (every cause)</TD><TD BGCOLOR="#D6E4F0">as n+1</TD></TR>
   <TR><TD ALIGN="LEFT">halt_q (holding flop)</TD><TD>0</TD><TD>0</TD><TD BGCOLOR="#D6E4F0">1</TD><TD BGCOLOR="#D6E4F0">1</TD></TR>
   <TR><TD ALIGN="LEFT"><B>halt</B> = halt_q | halt_now (port)</TD><TD>0</TD><TD BGCOLOR="#D6E4F0">1</TD><TD BGCOLOR="#D6E4F0">1</TD><TD BGCOLOR="#D6E4F0">1</TD></TR>
-  <TR><TD ALIGN="LEFT"><B>halt_cause</B> (port)</TD><TD>0</TD><TD BGCOLOR="#D6E4F0">cause</TD><TD BGCOLOR="#D6E4F0">cause (1/2/3/F held)<BR/>0 (causes 4/5)</TD><TD BGCOLOR="#D6E4F0">as n+1</TD></TR>
+  <TR><TD ALIGN="LEFT"><B>halt_cause</B> (port)</TD><TD>0</TD><TD BGCOLOR="#D6E4F0">cause</TD><TD BGCOLOR="#D6E4F0">cause (held)</TD><TD BGCOLOR="#D6E4F0">as n+1</TD></TR>
   <TR><TD ALIGN="LEFT"><B>rvfi_valid</B></TD><TD BGCOLOR="#D6E4F0">1</TD><TD BGCOLOR="#D6E4F0">1</TD><TD>0</TD><TD>0</TD></TR>
   <TR><TD ALIGN="LEFT"><B>rvfi_trap</B> = halt_now</TD><TD>0</TD><TD BGCOLOR="#D6E4F0">1 (the trap beat)</TD><TD>= halt_now<BR/>(ignored: rvfi_valid = 0)</TD><TD>as n+1</TD></TR>
   <TR><TD ALIGN="LEFT">rvfi_rd_addr / rd_wdata, mem fields</TD><TD>as retired</TD><TD>0 (no rd write, no access)</TD><TD>0</TD><TD>0</TD></TR>
@@ -22,7 +22,7 @@ digraph kestrel_halt_timing_grid {
   <TR><TD ALIGN="LEFT">rvfi_pc_wdata on the trap beat</TD><TD>next_pc</TD><TD>next_pc (the misaligned target on cause 3)</TD><TD>-</TD><TD>-</TD></TR>
   <TR><TD COLSPAN="5" ALIGN="LEFT" BALIGN="LEFT">The first halting cycle is visible on <B>halt</B> without waiting for the latch; the halting instruction retires on that cycle as the one trap beat,<BR/>
 then halt_q holds rvfi_valid low and the PC frozen until reset. A cycle with mem_wait high masks halt_now, so the trap beat lands on the cycle the<BR/>
-instruction completes. The frozen instruction keeps raising causes 1, 2, 3 and F; causes 4 and 5 drop after detection, because dmem_req is<BR/>
-gated by halt_q. Verification samples at least four post-halt cycles to pin the hold (testplan scenario CORE-12).</TD></TR>
+instruction completes. The frozen instruction keeps raising its cause, 4 and 5 included (the alignment test reads the request before<BR/>
+the halt_q gate). Verification samples at least four post-halt cycles to pin the hold (testplan scenario CORE-12).</TD></TR>
 </TABLE>>];
 }

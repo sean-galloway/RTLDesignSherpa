@@ -262,7 +262,9 @@ functional_scenarios:
                   the three fence beats must retire with no rd/mem side
                   effects and pc+4; ecall/ebreak must halt with cause 1/2,
                   retire the rvfi_trap beat (no rd write, no mem fields),
-                  then hold halt with rvfi_valid low and PC frozen."
+                  then hold halt with rvfi_valid low, PC frozen and
+                  halt_cause unchanged (every halting test checks the
+                  cause hold; kestrel BUG-001)."
     test_function: "cocotb_test_kestrel_rv32ui_system"
     test_level: func
     priority: high

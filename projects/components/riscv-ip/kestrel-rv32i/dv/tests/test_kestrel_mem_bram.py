@@ -9,7 +9,8 @@
 #          (a) the rv32ui battery through the AXIL port with the golden
 #          interpreter diff + spike lockstep, every image at func level;
 #          (b) the wrapper's registers -- status, counters, the gp verdict,
-#          stop/reload/rerun; (c) AXIL backpressure on the 2-stage read.
+#          stop/reload/rerun; (c) AXIL backpressure on the 2-stage read;
+#          (d) a load as the first instruction at RESET_ADDR (BUG-002).
 #
 # Documentation: projects/components/riscv-ip/README.md
 # Subsystem: riscv-ip/kestrel-rv32i
@@ -108,6 +109,42 @@ async def _golden(dut):
     await battery.run()
 
 
+# kestrel BUG-002: the first instruction at RESET_ADDR is a load.  The load
+# wait must start with the core's first execute cycle, not with CTRL.run
+# (the core leaves reset three clocks after run through its synchronizer).
+FIRST_LOAD_DATA = 0xCAFE_F00D
+FIRST_LOAD_WORDS = {
+    0: 0x1000_2283,               # lw   x5, 0x100(x0)
+    1: 0x1040_2303,               # lw   x6, 0x104(x0)
+    2: 0x0000_0073,               # ecall
+    0x40: FIRST_LOAD_DATA,        # 0x100
+    0x41: 0x1234_5678,            # 0x104
+}
+
+
+async def _first_load(dut):
+    """A load as the very first instruction is held for its read and
+    retires the loaded word (golden diff), on two runs."""
+    golden = RV32IInterpreter(FIRST_LOAD_WORDS, reset_addr=0)
+    golden.run()
+    assert golden.trace[0]["rd_wdata"] == FIRST_LOAD_DATA, golden.trace[0]
+    tb = KestrelBramTB(dut, reset_addr=0x0000_0000)
+    await tb.ensure_clock()
+    await tb.assert_reset()
+    for attempt in range(2):
+        await tb.backdoor_load(FIRST_LOAD_WORDS)
+        await tb.release_reset()
+        await tb.run_to_halt()
+        tb.check_halt(expected_cause=golden.halt_cause, expected_halt_pc=golden.halt_pc)
+        tb.check_first_pc()
+        assert tb.trace[0]["rd_wdata"] == FIRST_LOAD_DATA, \
+            f"run {attempt}: first load returned {tb.trace[0]['rd_wdata']:#x}"
+        tb.check_trace(golden.trace)
+        await tb.stop()
+        await RisingEdge(dut.clk)
+    dut._log.info("kestrel_mem_bram first-instruction load PASSED")
+
+
 async def _backpressure(dut):
     """rready held low across a block-RAM read: rvalid/rdata hold, nothing
     lost or duplicated."""
@@ -145,6 +182,11 @@ async def cocotb_test_kestrel_mem_bram_backpressure(dut):
     await _backpressure(dut)
 
 
+@cocotb.test(timeout_time=2000, timeout_unit="ms")
+async def cocotb_test_kestrel_mem_bram_first_load(dut):
+    await _first_load(dut)
+
+
 # (RESET_ADDR, MEM_WORDS).  The registers case borrows the loader test's
 # program, whose data sits at 0x10000 (the old loader's split map), so it
 # builds a 128 KB array; the others run the 16 KB default.
@@ -152,6 +194,7 @@ CASES = {
     "cocotb_test_kestrel_mem_bram_registers": (0x0000_0000, 32768),
     "cocotb_test_kestrel_mem_bram_golden": (LINK_BASE, 4096),
     "cocotb_test_kestrel_mem_bram_backpressure": (0x0000_0000, 4096),
+    "cocotb_test_kestrel_mem_bram_first_load": (0x0000_0000, 4096),
 }
 
 

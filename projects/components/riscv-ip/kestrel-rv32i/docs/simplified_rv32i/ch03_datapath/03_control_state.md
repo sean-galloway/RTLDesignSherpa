@@ -40,11 +40,10 @@ visible immediately. Once latched:
 
 A holding register rather than a pulse matters for verification: an
 external observer sampling any time after the halt sees a stable,
-unambiguous stopped state. The cause stays on the port for causes 1, 2,
-3 and `F`; for the misaligned-access causes 4 and 5 it is on the port only
-during the halting cycle, because the access is no longer requested once
-the halt is held (the block-RAM memory system latches it in its STATUS
-register).
+unambiguous stopped state, with the cause still on the port. That holds
+for the misaligned-access causes 4 and 5 too: the alignment test reads the
+instruction's request before the halt gate, so the frozen instruction keeps
+raising its cause even though its access is no longer sent to memory.
 
 ## No retry bit, no merge register
 

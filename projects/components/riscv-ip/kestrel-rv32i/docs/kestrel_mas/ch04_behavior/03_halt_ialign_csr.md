@@ -29,7 +29,7 @@
 
 ![kestrel_core halt: the three cause sources, halt resolve, the holding register, and the PC, register-write and retire gates](../assets/graphviz/kestrel_halt.png)
 
-Three cause sources enter at the top (decode's causes, the target-alignment test, the access-alignment test from Figure 4.1); the resolve block ORs them, masks the result with `mem_wait`, and feeds the one-bit holding register whose output climbs back into it. Below are the three things a halt gates: the PC load, the register-file write enable and the retire beat. The register-write gate is drawn with its own inputs on purpose: it names the two halts an rd-writing instruction can raise and leaves the branch comparator off that path.
+Three cause sources enter at the top (decode's causes, the target-alignment test, the access-alignment test from Figure 4.1); the resolve block ORs them, masks the result with `mem_wait` (before the halt only), and feeds the one-bit holding register whose output climbs back into it. Below are the three things a halt gates: the PC load, the register-file write enable and the retire beat. The register-write gate is drawn with its own inputs on purpose: it names the two halts an rd-writing instruction can raise and leaves the branch comparator off that path.
 
 `halt_q` is a one-bit flop that latches any nonzero `halt_cause_eff`:
 
@@ -48,9 +48,9 @@ Decode raises `HALT_ECALL (1)`, `HALT_EBREAK (2)`, and `HALT_ILL (F)`; the core 
 - Writeback is suppressed (`rd_wen_eff` gates on `halt_q` and the two halts an rd-writing instruction can raise; the RVFI `rd_wb` gate uses `halt`).
 - Retirement stops: `rvfi_valid = w_aresetn & ~halt_q & ~mem_wait`, and since `halt_q` latches on the halting cycle, the halting instruction itself is the last beat — a trap beat with `rvfi_trap = halt_now`.
 
-**What stays on the ports after the halt.** The PC and the register file are frozen, so the halting instruction stays at `imem_rdata` and its decode, target and comparator terms re-evaluate to the same values every cycle. For causes 1, 2, 3 and `F` that keeps `halt_now` high, so `halt_cause` holds the cause and `rvfi_trap` stays high (with `rvfi_valid` low, which makes `rvfi_trap` meaningless to an RVFI consumer). Causes 4 and 5 differ: `ls_misalign` is qualified by `dmem_req`, which `halt_q` forces low, so from the cycle after detection `halt_now`, `rvfi_trap` and `halt_cause` all fall to 0 while `halt` stays 1. A host that needs the cause of a misaligned-access halt must capture it on the detection cycle, as `kestrel_mem_bram`'s STATUS register does. (This is reported as a suspected RTL defect: the HAS halt contract promises the cause held.)
+**What stays on the ports after the halt.** The PC and the register file are frozen, so the halting instruction stays at `imem_rdata` and its decode, target and comparator terms re-evaluate to the same values every cycle. That keeps `halt_now` high and `halt_cause` holding the cause for every cause, 1, 2, 3, 4, 5 and `F`, and `rvfi_trap` stays high (with `rvfi_valid` low, which makes `rvfi_trap` meaningless to an RVFI consumer). Two details make causes 4 and 5 hold: `ls_misalign` is computed from decode's request qualified by the internal reset only (`dec_dmem_req & w_aresetn`), not from `dmem_req`, which `halt_q` forces low; and the port is `halt_cause = (mem_wait & ~halt_q) ? 0 : halt_cause_eff`, so a memory system that keeps `mem_wait` high after a halt on a load (as `kestrel_mem_bram` does) cannot mask it. Before kestrel BUG-001 was fixed (2026-12-02) both terms read the gated request, and causes 4 and 5 fell to 0 the cycle after detection.
 
-A holding register rather than a pulse matters for verification: an external observer sampling any time after the halt sees a stable, unambiguous stopped state with the cause still on the port. The testbench samples four post-halt cycles pinning `halt` raised, `rvfi_valid` low, `rvfi_pc_rdata` frozen.
+A holding register rather than a pulse matters for verification: an external observer sampling any time after the halt sees a stable, unambiguous stopped state with the cause still on the port. The testbench samples four post-halt cycles pinning `halt` raised, `rvfi_valid` low, `rvfi_pc_rdata` frozen and `halt_cause` unchanged.
 
 ## The IALIGN Halt (Cause 3)
 
@@ -102,7 +102,7 @@ The ADDI at P retires normally in cycle n-1. The ECALL at P+4 raises `halt_now` 
 |-------|--------|--------------|-------------|----|-------|
 | Last running cycle | 0 | 1 | 0 | advances | normal retirement |
 | Halting cycle | 1 (immediate) | 1 | 1 | frozen from this edge | trap beat; cause on `halt_cause`; no rd/mem fields |
-| All later cycles | 1 | 0 | follows `halt_now`: 1 for causes 1/2/3/F, 0 for 4/5 | frozen | `halt_q` holds; cause held for 1/2/3/F, 0 for 4/5 |
+| All later cycles | 1 | 0 | follows `halt_now`: 1 | frozen | `halt_q` holds; cause held |
 
 : Halt timing at the boundary
 

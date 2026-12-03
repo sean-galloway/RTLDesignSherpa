@@ -27,7 +27,7 @@ digraph kestrel_halt {
 
     pcg   [label="PC Gate (combinational)\npc_d = (halt | mem_wait) ? pc : next_pc\nfrozen from the halting edge", group=L, style="filled", fillcolor="white"];
     rfg   [label="Register-Write Gate (combinational)\nrd_wen_eff = rd_wen & ~halt_q & ~mem_wait\n& ~misalign_link & ~ls_misalign\n(names only the halts an rd-writing row can raise:\nthe branch comparator stays off this path)", group=C, style="filled", fillcolor="white"];
-    rvg   [label="Retire Gate (combinational)\nrvfi_valid = w_aresetn & ~halt_q & ~mem_wait\nrvfi_trap = halt_now (the one trap beat)\nrd fields zero when halt; halt_cause = 0 while mem_wait", group=R, style="filled", fillcolor="white"];
+    rvg   [label="Retire Gate (combinational)\nrvfi_valid = w_aresetn & ~halt_q & ~mem_wait\nrvfi_trap = halt_now (the one trap beat)\nrd fields zero when halt; halt_cause = 0 while mem_wait & ~halt_q", group=R, style="filled", fillcolor="white"];
 
     bar   [label="Gated State and Halt Outputs\npc register load   |   kestrel_regfile write enable   |   rvfi_valid, rvfi_trap, rvfi_rd_*   |   halt, halt_cause",
            width=11.5, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2];
@@ -43,7 +43,7 @@ digraph kestrel_halt {
     pcg -> bar [xlabel="pc holds"];
     rfg -> bar [xlabel="rd_wen_eff"];
     rvg -> bar [xlabel="trap beat, then silence"];
-    hq  -> bar [style=dashed, color="#777777", xlabel="halt, halt_cause\n(cause held for 1/2/3/F;\n4/5 on the detection cycle only)"];
+    hq  -> bar [style=dashed, color="#777777", xlabel="halt, halt_cause\n(cause held\nwhile halted)"];
 
     { rank=same; dec; tgt; lsm; mw; }
     { rank=same; res; }

@@ -12,16 +12,15 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 0 | done (kept for history) |
+| [closed/](closed/) | 2 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-001** — halt_cause drops a misaligned load / store cause (4, 5) to 0 the cycle after the halt
-- **BUG-002** — kestrel_mem_bram: a load as the first instruction at RESET_ADDR is not held for its read
+(none)
 
 ## Active
 
@@ -29,4 +28,5 @@ by construction rather than by discipline.
 
 ## Closed
 
-(none)
+- **BUG-001** — halt_cause drops a misaligned load / store cause (4, 5) to 0 the cycle after the halt
+- **BUG-002** — kestrel_mem_bram: a load as the first instruction at RESET_ADDR is not held for its read

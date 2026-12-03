@@ -176,6 +176,10 @@ class KestrelTB:
                 "rvfi_valid high during halt"
             assert int(dut.rvfi_pc_rdata.value) == self.halt_pc, \
                 "pc moved during halt (halt must hold the fetch address)"
+            # kestrel BUG-001: the cause is held for as long as halt is high
+            assert int(dut.halt_cause.value) == self.halt_cause, \
+                f"halt_cause moved during halt: {int(dut.halt_cause.value):#x} " \
+                f"after {self.halt_cause:#x}"
 
     def _sample_beat(self):
         d = self.dut

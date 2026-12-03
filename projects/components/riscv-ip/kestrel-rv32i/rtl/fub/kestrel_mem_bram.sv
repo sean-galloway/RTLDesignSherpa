@@ -170,7 +170,12 @@ module kestrel_mem_bram #(
     // A load holds the core for one cycle: the address goes to port B at the
     // end of the first, the word is on the RAM output in the second.  The
     // wait is decoded from the opcode alone (a misaligned load also waits;
-    // the core then halts without writing).
+    // the core then halts without writing).  The phase bit advances only on
+    // a cycle the core really requests (dmem_req): while the core still sits
+    // in its reset synchronizer with a load at RESET_ADDR on the RAM output,
+    // mem_wait stays high and the phase stays clear, so the first execute
+    // cycle is the wait cycle (kestrel BUG-002).  Once halted the core stops
+    // requesting and mem_wait stays high; the core holds halt_cause anyway.
     logic core_b, is_load_op, load_phase_q;
 
     assign core_b     = run_q && dmem_req;
@@ -180,7 +185,7 @@ module kestrel_mem_bram #(
 
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) load_phase_q <= 1'b0;
-        else                        load_phase_q <= mem_wait;
+        else                        load_phase_q <= mem_wait && dmem_req;
     )
 
     // =========================================================================

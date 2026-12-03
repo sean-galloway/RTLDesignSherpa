@@ -64,7 +64,7 @@
 | Port | Direction | Width | Description |
 |------|-----------|-------|-------------|
 | `halt` | Output | 1 | High on the halting cycle and held high forever after (latched); freezes the PC and stops retirement |
-| `halt_cause` | Output | 4 | Cause encoding for the halt (`4'h1`, `4'h2`, `4'h3`, `4'h4`, `4'h5`, `4'hF`; see the machine-state chapter); 0 while `mem_wait` is high. Causes 1, 2, 3 and `F` stay on the port while halted; causes 4 and 5 are present on the detection cycle only (Chapter 4, halt timing) |
+| `halt_cause` | Output | 4 | Cause encoding for the halt (`4'h1`, `4'h2`, `4'h3`, `4'h4`, `4'h5`, `4'hF`; see the machine-state chapter); 0 while `mem_wait` is high before the halt. Every cause stays on the port for as long as `halt` is high (Chapter 4, halt timing) |
 
 : Halt outputs
 

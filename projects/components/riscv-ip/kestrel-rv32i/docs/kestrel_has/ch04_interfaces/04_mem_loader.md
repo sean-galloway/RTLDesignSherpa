@@ -143,7 +143,7 @@ Address-map properties an integrator must know:
 
 : The two memory systems at the integration boundary
 
-AXIL reads take two registered stages and are refused while the core's load/store or a loader write owns the array's second port. The status cause is latched on the halting cycle, so it is valid for causes 4 and 5 too. The microarchitecture, including a known defect when the instruction at `RESET_ADDR` is itself a load, is in the MAS (`kestrel_mem_bram` chapter).
+AXIL reads take two registered stages and are refused while the core's load/store or a loader write owns the array's second port. The status cause is latched on the halting cycle. A load as the first instruction at `RESET_ADDR` waits for its read like any other load. The microarchitecture is in the MAS (`kestrel_mem_bram` chapter).
 
 ---
 

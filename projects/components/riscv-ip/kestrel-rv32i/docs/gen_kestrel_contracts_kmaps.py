@@ -89,7 +89,7 @@ JAL, JALR, LUI, AUIPC, SYSTEM, FENCE = 0b1101111, 0b1100111, 0b0110111, 0b001011
 
 
 def decode_mirror(opcode, f3, f7, imm12=0):
-    """Mirror of rv32i_decode.sv:126-247 at M_EXT = ZICSR = 0.
+    """Mirror of rv32i_decode.sv:134-255 at M_EXT = ZICSR = 0.
 
     Returns the control fields kestrel connects (halt is the cause value).
     """
@@ -215,7 +215,7 @@ def s32(x):
 
 
 def cmp_lt_mirror(rs1, rs2, f3):
-    """kestrel_core.sv:342-345 -- one 33-bit signed compare."""
+    """kestrel_core.sv:347-350 -- one 33-bit signed compare."""
     cmp_signed = (~f3 >> 1) & 1
     a = ((cmp_signed & (rs1 >> 31)) << 32) | rs1
     b = ((cmp_signed & (rs2 >> 31)) << 32) | rs2
@@ -337,7 +337,7 @@ def build_contracts(wb):
          + ", " + c(CORE, 216, "assign rf_wen   = rd_wen_eff | ~w_aresetn;") + "), imem_addr_next = "
          "RESET_ADDR, dmem_req = 0, rvfi_valid = 0.", "~w_aresetn |-> rf_wen && rf_waddr == 0 "
          "&& rd_wdata == 0", "halt_now is NOT gated by w_aresetn ("
-         + c(CORE, 406, "assign halt_now        = (|halt_cause_eff) & ~mem_wait;")
+         + c(CORE, 411, "assign halt_now        = (|halt_cause_eff) & ~mem_wait;")
          + "): during reset `halt` can follow the word at imem_rdata. Benign "
          "(halt_q holds 0 in reset) but visible on the port."),
         ("Wait", "mem_wait", "1", "in", "memory system (kestrel_mem_bram) or tie 0",
@@ -353,7 +353,7 @@ def build_contracts(wb):
          "edge; holds while halt or mem_wait.", "imem_addr[1:0] == 0 in operation "
          "(IALIGN halt keeps targets aligned)", ""),
         ("Fetch", "imem_addr_next", "32", "out", "pc_d mux",
-         "= w_aresetn ? pc_d : RESET_ADDR (" + c(CORE, 423, "assign imem_addr_next = w_aresetn ? pc_d : RESET_ADDR;")
+         "= w_aresetn ? pc_d : RESET_ADDR (" + c(CORE, 430, "assign imem_addr_next = w_aresetn ? pc_d : RESET_ADDR;")
          + "); equals the value pc takes at the coming edge.", "pc(t+1) == imem_addr_next(t)",
          "Leave open with a combinational memory."),
         ("Fetch", "imem_rdata", "32", "in", "memory",
@@ -365,62 +365,62 @@ def build_contracts(wb):
         ("Data", "dmem_req", "1", "out", "decode & gates",
          "= dec_dmem_req & w_aresetn & ~halt_q (" + c(CORE, 274, "assign dmem_req   = dec_dmem_req & w_aresetn & ~halt_q;")
          + "). High through both cycles of a block-RAM load (not gated by mem_wait).",
-         "dmem_req |-> !halt_q", "Gating by halt_q is what drops causes 4/5 from "
-         "halt_cause after detection (sheet D7)."),
+         "dmem_req |-> !halt_q", "ls_misalign reads dec_dmem_req & w_aresetn, before "
+         "this halt_q gate, so causes 4/5 hold on halt_cause (sheet D7; BUG-001 fixed)."),
         ("Data", "dmem_addr", "32", "out", "u_alu",
-         "= {alu_y[31:2], 2'b00} (" + c(CORE, 293, "assign dmem_addr  = {alu_y[31:2], 2'b00};")
+         "= {alu_y[31:2], 2'b00} (" + c(CORE, 298, "assign dmem_addr  = {alu_y[31:2], 2'b00};")
          + "): word address of rs1 + imm.", "dmem_addr[1:0] == 0", "Driven every cycle; "
          "qualified by dmem_req."),
         ("Data", "dmem_wstrb", "4", "out", "L/S lanes",
          "(ls_store & ~ls_misalign) ? (ls_size_mask << ls_offset) : 0 ("
-         + c(CORE, 295, "assign dmem_wstrb = (ls_store & ~ls_misalign) ? (ls_size_mask << ls_offset) : 4'b0000;")
+         + c(CORE, 300, "assign dmem_wstrb = (ls_store & ~ls_misalign) ? (ls_size_mask << ls_offset) : 4'b0000;")
          + ").", "wstrb in {0000, 0001,0010,0100,1000, 0011,1100, 1111}; zero on a load "
          "and on a misaligned store", "Sheet D3 enumerates every lane."),
         ("Data", "dmem_wdata", "32", "out", "L/S lanes",
-         "rs2_data << 8*ls_offset (" + c(CORE, 294, "assign dmem_wdata = rs2_data << {ls_offset, 3'b000};")
+         "rs2_data << 8*ls_offset (" + c(CORE, 299, "assign dmem_wdata = rs2_data << {ls_offset, 3'b000};")
          + "). Bytes outside wstrb are don't-care to the memory.", "only strobed bytes "
          "are architecturally written", ""),
         ("Data", "dmem_rdata", "32", "in", "memory",
          "Word at dmem_addr; rotated by ls_offset and size/sign-extended ("
-         + c(CORE, 297, "assign ls_rdata_shifted = dmem_rdata >> {ls_offset, 3'b000};") + ").",
+         + c(CORE, 302, "assign ls_rdata_shifted = dmem_rdata >> {ls_offset, 3'b000};") + ").",
          "valid in the cycle mem_wait is low", ""),
     ])
     contract_sheet(wb, "C Core halt", "kestrel_core: halt outputs",
         "Causes from rv32i_pkg; decode raises 1/2/F, the core 3/4/5.", [
         ("Halt", "halt", "1", "out", "halt_q | halt_now",
-         c(CORE, 416, "assign halt       = halt_q | halt_now;") + ". High on the detection "
+         c(CORE, 421, "assign halt       = halt_q | halt_now;") + ". High on the detection "
          "cycle, then held by halt_q until reset.", "$rose(halt) |=> halt until reset",
          "Not reset-gated combinationally (halt_now, see C Core clk-rst-wait)."),
         ("Halt", "halt_cause", "4", "out", "halt_cause_eff",
-         "mem_wait ? 0 : halt_cause_eff (" + c(CORE, 417, "assign halt_cause = mem_wait ? 4'd0 : halt_cause_eff;")
-         + ").", "on the detection cycle, cause in {1,2,3,4,5,F}",
-         "SUSPECTED RTL DEFECT: causes 4/5 are NOT held after detection (sheet D7); "
-         "causes 1/2/3/F are held because the frozen instruction re-raises them."),
+         "(mem_wait & ~halt_q) ? 0 : halt_cause_eff (" + c(CORE, 424, "assign halt_cause = (mem_wait & ~halt_q) ? 4'd0 : halt_cause_eff;")
+         + ").", "$rose(halt) |=> $stable(halt_cause) until reset; cause in {1,2,3,4,5,F}",
+         "Every cause is held: the frozen instruction re-raises it, and mem_wait no "
+         "longer masks it once halt_q is set (sheet D7; kestrel BUG-001 fixed 2026-12-02)."),
     ])
     rv = [
-        ("rvfi_valid", "1", c(CORE, 463, "assign rvfi_valid     = w_aresetn & ~halt_q & ~mem_wait;"),
+        ("rvfi_valid", "1", c(CORE, 470, "assign rvfi_valid     = w_aresetn & ~halt_q & ~mem_wait;"),
          "One beat per retired instruction, plus the trap beat; never in reset, while "
          "waiting, or after the halt."),
-        ("rvfi_order", "64", c(CORE, 464, "assign rvfi_order     = retire_count;"),
-         "0, 1, 2, ... counting rvfi_valid beats (" + c(CORE, 438, "if (rvfi_valid) begin") + ")."),
-        ("rvfi_pc_rdata", "32", c(CORE, 465, "assign rvfi_pc_rdata  = pc;"), "PC of the beat."),
-        ("rvfi_pc_wdata", "32", c(CORE, 466, "assign rvfi_pc_wdata  = next_pc;"),
+        ("rvfi_order", "64", c(CORE, 471, "assign rvfi_order     = retire_count;"),
+         "0, 1, 2, ... counting rvfi_valid beats (" + c(CORE, 445, "if (rvfi_valid) begin") + ")."),
+        ("rvfi_pc_rdata", "32", c(CORE, 472, "assign rvfi_pc_rdata  = pc;"), "PC of the beat."),
+        ("rvfi_pc_wdata", "32", c(CORE, 473, "assign rvfi_pc_wdata  = next_pc;"),
          "next_pc; the misaligned target on a cause-3 trap beat."),
-        ("rvfi_insn", "32", c(CORE, 467, "assign rvfi_insn      = insn;"), "The word."),
-        ("rvfi_trap", "1", c(CORE, 468, "assign rvfi_trap      = halt_now;"),
+        ("rvfi_insn", "32", c(CORE, 474, "assign rvfi_insn      = insn;"), "The word."),
+        ("rvfi_trap", "1", c(CORE, 475, "assign rvfi_trap      = halt_now;"),
          "High on the trap beat. Not gated by rvfi_valid: stays high after a 1/2/3/F "
          "halt (meaningless without valid)."),
-        ("rvfi_rs1_addr/rs2_addr", "5+5", c(CORE, 469, "assign rvfi_rs1_addr  = insn[19:15];"),
+        ("rvfi_rs1_addr/rs2_addr", "5+5", c(CORE, 476, "assign rvfi_rs1_addr  = insn[19:15];"),
          "Read-port addresses, always reported."),
-        ("rvfi_rs1_rdata/rs2_rdata", "32+32", c(CORE, 471, "assign rvfi_rs1_rdata = rs1_data;"),
+        ("rvfi_rs1_rdata/rs2_rdata", "32+32", c(CORE, 478, "assign rvfi_rs1_rdata = rs1_data;"),
          "Read data; x0 reads 0 because entry 0 only ever stores 0."),
-        ("rvfi_rd_addr/rd_wdata", "5+32", c(CORE, 462, "assign rd_wb          = rd_wen & (insn[11:7] != 5'd0) & ~halt;"),
+        ("rvfi_rd_addr/rd_wdata", "5+32", c(CORE, 469, "assign rd_wb          = rd_wen & (insn[11:7] != 5'd0) & ~halt;"),
          "Zero unless rd_wb: no x0, no halt (riscv-formal: rd_addr == 0 -> rd_wdata == 0)."),
-        ("rvfi_mem_addr", "32", c(CORE, 475, "assign rvfi_mem_addr  = ls_ok ? dmem_addr : 32'd0;"),
+        ("rvfi_mem_addr", "32", c(CORE, 482, "assign rvfi_mem_addr  = ls_ok ? dmem_addr : 32'd0;"),
          "Word address (RISCV_FORMAL_ALIGNED_MEM); 0 unless an aligned access."),
-        ("rvfi_mem_rmask/wmask", "4+4", c(CORE, 476, "assign rvfi_mem_rmask = (ls_ok & ~dmem_we) ? (ls_size_mask << ls_offset) : 4'd0;"),
+        ("rvfi_mem_rmask/wmask", "4+4", c(CORE, 483, "assign rvfi_mem_rmask = (ls_ok & ~dmem_we) ? (ls_size_mask << ls_offset) : 4'd0;"),
          "Lane mask of the access, the same lanes as the store strobes."),
-        ("rvfi_mem_rdata/wdata", "32+32", c(CORE, 479, "assign rvfi_mem_wdata = (ls_ok &  dmem_we) ? ((rs2_data & ls_data_mask) << {ls_offset, 3'b000})"),
+        ("rvfi_mem_rdata/wdata", "32+32", c(CORE, 486, "assign rvfi_mem_wdata = (ls_ok &  dmem_we) ? ((rs2_data & ls_data_mask) << {ls_offset, 3'b000})"),
          "Raw word read / size-truncated store data in its lanes."),
     ]
     contract_sheet(wb, "C Core RVFI", "kestrel_core: RVFI retire channel (NRET = 1)",
@@ -467,25 +467,25 @@ def build_contracts(wb):
          "imem_rdata is the word at the core's pc", "Store/fetch to the same word on one "
          "edge: either value (no FENCE.I between them)."),
         ("Core", "mem_wait", "1", "out", "load wait",
-         c(BRAM, 178, "assign mem_wait   = run_q && is_load_op && !load_phase_q;")
-         + "; " + c(BRAM, 183, "else                        load_phase_q <= mem_wait;"),
+         c(BRAM, 183, "assign mem_wait   = run_q && is_load_op && !load_phase_q;")
+         + "; " + c(BRAM, 188, "else                        load_phase_q <= mem_wait && dmem_req;"),
          "a load executes over exactly two core cycles",
-         "SUSPECTED RTL DEFECT: run_q, not the core's internal reset; a load at "
-         "RESET_ADDR misses its wait (sheet D11)."),
+         "The phase advances only with dmem_req, which is low in the core's reset, so a "
+         "load at RESET_ADDR gets its wait (sheet D11; kestrel BUG-002 fixed 2026-12-02)."),
         ("Core", "dmem_* / port B", "-", "in/out", "port B owner",
-         c(BRAM, 176, "assign core_b     = run_q && dmem_req;") + " always wins port B.",
+         c(BRAM, 181, "assign core_b     = run_q && dmem_req;") + " always wins port B.",
          "core_b |-> !ar_fire && !ld_wr", "Sheet D12."),
         ("Core", "core_rst_n / o_run / o_halted", "1", "out", "run/status",
          c(BRAM, 156, "assign core_rst_n = run_q;"), "core held while !run_q", ""),
         ("AXIL W", "memory / CTRL write", "-", "-", "write holding",
-         c(BRAM, 244, "assign ld_wr  = w_fire && !wr_addr_q[REG_BIT] && !run_q;") + "; "
-         + c(BRAM, 245, "assign reg_wr = w_fire &&  wr_addr_q[REG_BIT] && (wr_addr_q[4:2] == 3'd0) && fub_wstrb[0];"),
+         c(BRAM, 249, "assign ld_wr  = w_fire && !wr_addr_q[REG_BIT] && !run_q;") + "; "
+         + c(BRAM, 250, "assign reg_wr = w_fire &&  wr_addr_q[REG_BIT] && (wr_addr_q[4:2] == 3'd0) && fub_wstrb[0];"),
          "memory writes only in load mode; only offset 0 is writable", "B always OKAY."),
         ("AXIL R", "AR accept", "1", "out", "read stages",
-         c(BRAM, 272, "assign fub_arready = !rd_wait_q && !rd_full_q && !ld_wr && !core_b;"),
+         c(BRAM, 277, "assign fub_arready = !rd_wait_q && !rd_full_q && !ld_wr && !core_b;"),
          "one read in flight; never while port B is owned", "Two registered stages."),
         ("Status", "halted / cause", "1/4", "-", "run/status",
-         "Latched once on " + c(BRAM, 352, "if (halt && !mem_wait) begin") + " while run & !halted.",
+         "Latched once on " + c(BRAM, 357, "if (halt && !mem_wait) begin") + " while run & !halted.",
          "cause_q holds the detection-cycle cause (valid for 4/5)", "Sheet D13."),
     ])
     rows = [("Decode", n, "-", "int", "rv32i_decode mirror",
@@ -494,8 +494,8 @@ def build_contracts(wb):
             for n, cnt in PROOFS]
     rows.insert(0, ("Decode", "parameters", "-", "-", "kestrel_core u_decode",
                     "M_EXT = ZICSR = 0 (defaults; kestrel overrides neither): "
-                    + c(DECODE, 35, "parameter bit M_EXT = 1'b0,") + ", "
-                    + c(DECODE, 36, "parameter bit ZICSR = 1'b0"),
+                    + c(DECODE, 40, "parameter bit M_EXT = 1'b0,") + ", "
+                    + c(DECODE, 41, "parameter bit ZICSR = 1'b0"),
                     "m_op = csr_op = mret = 0", "The mirror in this generator models "
                     "exactly this configuration."))
     contract_sheet(wb, "C Decode use", "rv32i_decode -> kestrel_core: what kestrel relies on",
@@ -508,12 +508,12 @@ def build_contracts(wb):
 # DECISION sheets -- kestrel_core
 # ---------------------------------------------------------------------------
 def build_next_pc(wb):
-    terms = [term("jump", CORE, 364, "if (jump || jalr) begin"),
-             term("jalr", CORE, 365, "next_pc = jalr ? ((rs1_data + imm) & JALR_ALIGN_MASK) : (pc + imm);"),
-             term("branch", CORE, 359, "assign branch_taken = branch & branch_cond;"),
-             term("branch_cond", CORE, 347, "always_comb begin")]
+    terms = [term("jump", CORE, 369, "if (jump || jalr) begin"),
+             term("jalr", CORE, 370, "next_pc = jalr ? ((rs1_data + imm) & JALR_ALIGN_MASK) : (pc + imm);"),
+             term("branch", CORE, 364, "assign branch_taken = branch & branch_cond;"),
+             term("branch_cond", CORE, 352, "always_comb begin")]
     inv = [("I1", "at most one of jump / jalr / branch (decode mirror, proven)",
-            c(DECODE, 194, "{OPCODE_JAL,  F3_DC, F7_DC}"),
+            c(DECODE, 203, "{OPCODE_JAL,  F3_DC, F7_DC}"),
             lambda r: r["jump"] + r["jalr"] + r["branch"] <= 1)]
 
     def fn(r):
@@ -525,9 +525,9 @@ def build_next_pc(wb):
             src = "pc + 4"
         note = "branch_cond is a don't-care here" if not r["branch"] and r["branch_cond"] else ""
         return {"next_pc": src, "note": note}
-    decision(wb, "D1 next-PC", "next_pc mux (" + c(CORE, 367, "next_pc = pc + imm;") + ")",
+    decision(wb, "D1 next-PC", "next_pc mux (" + c(CORE, 372, "next_pc = pc + imm;") + ")",
              ["The targets are the mux's own adds; alu_y is not a next-PC source.",
-              "pc_d = (halt || mem_wait) ? pc : next_pc (" + c(CORE, 422, "assign pc_d           = (halt || mem_wait) ? pc : next_pc;")
+              "pc_d = (halt || mem_wait) ? pc : next_pc (" + c(CORE, 429, "assign pc_d           = (halt || mem_wait) ? pc : next_pc;")
               + ") is mapped on D10."], terms, inv, ["next_pc"], fn,
              "rows with two of jump/jalr/branch set must all be ILLEGAL(I1); a legal one "
              "means a decode row started setting two transfer bits.")
@@ -536,16 +536,16 @@ def build_next_pc(wb):
 def build_branch_cond(wb):
     terms = [term("funct3", CORE, 156, "assign funct3    = insn[14:12];",
                   [bits(v, 3) for v in range(8)]),
-             term("cmp_eq", CORE, 343, "assign cmp_eq     = (rs1_data == rs2_data);"),
-             term("cmp_lt", CORE, 344, "assign cmp_lt     = ($signed({cmp_signed & rs1_data[31], rs1_data})")]
-    c(CORE, 345, "< $signed({cmp_signed & rs2_data[31], rs2_data}));")
-    c(CORE, 342, "assign cmp_signed = ~funct3[1];")
+             term("cmp_eq", CORE, 348, "assign cmp_eq     = (rs1_data == rs2_data);"),
+             term("cmp_lt", CORE, 349, "assign cmp_lt     = ($signed({cmp_signed & rs1_data[31], rs1_data})")]
+    c(CORE, 350, "< $signed({cmp_signed & rs2_data[31], rs2_data}));")
+    c(CORE, 347, "assign cmp_signed = ~funct3[1];")
     inv = [("I1", "cmp_eq implies !cmp_lt (equal operands are not less-than, signed or unsigned)",
-            c(CORE, 343, "assign cmp_eq     = (rs1_data == rs2_data);"),
+            c(CORE, 348, "assign cmp_eq     = (rs1_data == rs2_data);"),
             lambda r: not (r["cmp_eq"] and r["cmp_lt"])),
            ("I2", "branch = 1 implies funct3 not in {010, 011} (decode mirror, proven): those "
             "rows are reachable for branch_cond but never become branch_taken",
-            c(DECODE, 186, "{OPCODE_BRANCH, F3_ADD,  F7_DC}"), None)]
+            c(DECODE, 195, "{OPCODE_BRANCH, F3_ADD,  F7_DC}"), None)]
     table = {"000": ("eq", "BEQ"), "001": ("~eq", "BNE"), "100": ("lt", "BLT"),
              "101": ("~lt", "BGE"), "110": ("lt", "BLTU"), "111": ("~lt", "BGEU")}
 
@@ -559,7 +559,7 @@ def build_branch_cond(wb):
         sgn = "signed" if f[1] == "0" else "unsigned"
         return {"branch_cond": v, "insn": nm,
                 "note": f"cmp_lt is {sgn} here (cmp_signed = ~funct3[1])"}
-    decision(wb, "D2 branch cond", "branch_cond (" + c(CORE, 348, "unique case (funct3)") + ")",
+    decision(wb, "D2 branch cond", "branch_cond (" + c(CORE, 353, "unique case (funct3)") + ")",
              [f"MIRROR CHECK: the single 33-bit comparator (cmp_signed extension) equals "
               f"signed/unsigned less-than on {N_CMP} (operand, funct3) vectors "
               "(edge values plus a fixed-seed random set).",
@@ -580,10 +580,10 @@ def build_ls_lanes(wb):
              term("ls_offset", CORE, 278, "assign ls_offset  = rs1_data[1:0] + imm[1:0];",
                   ["00", "01", "10", "11"]),
              term("store", CORE, 277, "assign ls_store   = dmem_req & dmem_we;")]
-    c(CORE, 288, "assign ls_misalign = ls_active & ((funct3[1:0] == 2'b01) ? ls_offset[0]")
-    c(CORE, 289, ": (funct3[1:0] == 2'b10) ? (ls_offset != 2'b00)")
+    c(CORE, 292, "assign ls_misalign = (dec_dmem_req & w_aresetn)")
+    c(CORE, 294, ": (funct3[1:0] == 2'b10) ? (ls_offset != 2'b00)")
     inv = [("I1", "an access (dmem_req) never has funct3[1:0] = 11 (decode mirror, proven)",
-            c(DECODE, 176, "{OPCODE_LOAD, F3_SLT, F7_DC}"),
+            c(DECODE, 185, "{OPCODE_LOAD, F3_SLT, F7_DC}"),
             lambda r: r["size=funct3[1:0]"] != "11")]
 
     def fn(r):
@@ -604,8 +604,8 @@ def build_ls_lanes(wb):
                 "note": "SPILL past lane 3 would be a defect" if spill else ""}
     decision(wb, "D3 LS lanes", "load/store lanes and the misaligned halt",
              ["dmem_wstrb = (ls_store & ~ls_misalign) ? (ls_size_mask << ls_offset) : 0 ("
-              + c(CORE, 295, "assign dmem_wstrb = (ls_store & ~ls_misalign) ? (ls_size_mask << ls_offset) : 4'b0000;") + ").",
-              "rvfi masks: " + c(CORE, 477, "assign rvfi_mem_wmask = (ls_ok &  dmem_we) ? (ls_size_mask << ls_offset) : 4'd0;"),
+              + c(CORE, 300, "assign dmem_wstrb = (ls_store & ~ls_misalign) ? (ls_size_mask << ls_offset) : 4'b0000;") + ").",
+              "rvfi masks: " + c(CORE, 484, "assign rvfi_mem_wmask = (ls_ok &  dmem_we) ? (ls_size_mask << ls_offset) : 4'd0;"),
               "Every row assumes dmem_req = 1 (otherwise ls_active = 0: no strobe, no halt)."],
              terms, inv, ["ls_misalign", "dmem_wstrb", "rvfi_mask", "halt_cause"], fn,
              "every legal aligned row keeps its mask inside lanes 3..0 (no SPILL note); "
@@ -614,15 +614,15 @@ def build_ls_lanes(wb):
 
 
 def build_load_extend(wb):
-    terms = [term("funct3", CORE, 300, "unique case (funct3)", [bits(v, 3) for v in range(8)])]
+    terms = [term("funct3", CORE, 305, "unique case (funct3)", [bits(v, 3) for v in range(8)])]
     inv = [("I1", "a load has funct3 in {000,001,010,100,101} (decode mirror, proven)",
-            c(DECODE, 178, "{OPCODE_LOAD, F3_SR,  F7_DC}"),
+            c(DECODE, 187, "{OPCODE_LOAD, F3_SR,  F7_DC}"),
             lambda r: r["funct3"] in ("000", "001", "010", "100", "101"))]
-    m = {"000": ("LB", "sext byte", c(CORE, 301, "3'b000:  ls_load_data = {{24{ls_rdata_shifted[7]}},  ls_rdata_shifted[7:0]};")),
-         "100": ("LBU", "zext byte", c(CORE, 302, "3'b100:  ls_load_data = {24'b0,                      ls_rdata_shifted[7:0]};")),
-         "001": ("LH", "sext half", c(CORE, 303, "3'b001:  ls_load_data = {{16{ls_rdata_shifted[15]}}, ls_rdata_shifted[15:0]};")),
-         "101": ("LHU", "zext half", c(CORE, 304, "3'b101:  ls_load_data = {16'b0,                      ls_rdata_shifted[15:0]};")),
-         "010": ("LW", "dmem_rdata raw", c(CORE, 305, "default: ls_load_data = dmem_rdata;"))}
+    m = {"000": ("LB", "sext byte", c(CORE, 306, "3'b000:  ls_load_data = {{24{ls_rdata_shifted[7]}},  ls_rdata_shifted[7:0]};")),
+         "100": ("LBU", "zext byte", c(CORE, 307, "3'b100:  ls_load_data = {24'b0,                      ls_rdata_shifted[7:0]};")),
+         "001": ("LH", "sext half", c(CORE, 308, "3'b001:  ls_load_data = {{16{ls_rdata_shifted[15]}}, ls_rdata_shifted[15:0]};")),
+         "101": ("LHU", "zext half", c(CORE, 309, "3'b101:  ls_load_data = {16'b0,                      ls_rdata_shifted[15:0]};")),
+         "010": ("LW", "dmem_rdata raw", c(CORE, 310, "default: ls_load_data = dmem_rdata;"))}
 
     def fn(r):
         nm, ex, ct = m[r["funct3"]]
@@ -635,13 +635,13 @@ def build_load_extend(wb):
 
 
 def build_ialign(wb):
-    terms = [term("jump", CORE, 399, "assign misalign_link   = (jump & (tgt_lo_pc != 2'b00)) | (jalr & (tgt_lo_jalr != 2'b00));"),
-             ("jalr", "(same line)", "kestrel_core.sv:399", (0, 1)),
-             term("branch_taken", CORE, 400, "assign misalign_branch = branch_taken & (tgt_lo_pc != 2'b00);"),
-             term("lo_pc!=0", CORE, 397, "assign tgt_lo_pc       = pc[1:0] + imm[1:0];"),
-             term("lo_jalr!=0", CORE, 398, "assign tgt_lo_jalr     = (rs1_data[1:0] + imm[1:0]) & 2'b10;")]
+    terms = [term("jump", CORE, 404, "assign misalign_link   = (jump & (tgt_lo_pc != 2'b00)) | (jalr & (tgt_lo_jalr != 2'b00));"),
+             ("jalr", "(same line)", "kestrel_core.sv:404", (0, 1)),
+             term("branch_taken", CORE, 405, "assign misalign_branch = branch_taken & (tgt_lo_pc != 2'b00);"),
+             term("lo_pc!=0", CORE, 402, "assign tgt_lo_pc       = pc[1:0] + imm[1:0];"),
+             term("lo_jalr!=0", CORE, 403, "assign tgt_lo_jalr     = (rs1_data[1:0] + imm[1:0]) & 2'b10;")]
     inv = [("I1", "at most one of jump / jalr / branch_taken (decode mirror, proven)",
-            c(DECODE, 195, "{OPCODE_JALR, F3_ADD, F7_DC}"),
+            c(DECODE, 204, "{OPCODE_JALR, F3_ADD, F7_DC}"),
             lambda r: r["jump"] + r["jalr"] + r["branch_taken"] <= 1)]
 
     def fn(r):
@@ -657,30 +657,30 @@ def build_ialign(wb):
     decision(wb, "D5 IALIGN", "instruction-address-misaligned halt (cause 3)",
              [f"MIRROR CHECK: tgt_lo_pc and tgt_lo_jalr equal the low bits of the 32-bit "
               f"targets pc + imm and (rs1 + imm) & ~1 on {N_TGT} random (pc, rs1, imm).",
-              "misalign_target = " + c(CORE, 401, "assign misalign_target = misalign_link | misalign_branch;")],
+              "misalign_target = " + c(CORE, 406, "assign misalign_target = misalign_link | misalign_branch;")],
              terms, inv, ["misalign_link", "misalign_branch", "misalign_target"], fn,
              "with no transfer bit set every row is 0; JALR rows ignore lo_pc, JAL and "
              "branch rows ignore lo_jalr.")
 
 
 def build_halt_cause(wb):
-    terms = [term("dec_halt_cause", CORE, 402, "assign halt_cause_eff  = dec_halt_cause",
+    terms = [term("dec_halt_cause", CORE, 407, "assign halt_cause_eff  = dec_halt_cause",
                   ["0", "1", "2", "F"]),
-             term("misalign_target", CORE, 403, "| (misalign_target ? HALT_IALIGN : HALT_NONE)"),
-             term("ls_misalign", CORE, 404, "| (ls_misalign ? (dmem_we ? HALT_SALIGN : HALT_LALIGN)"),
-             ("dmem_we", "decode output (internal)", "kestrel_core.sv:404", (0, 1)),
-             term("mem_wait", CORE, 417, "assign halt_cause = mem_wait ? 4'd0 : halt_cause_eff;")]
+             term("misalign_target", CORE, 408, "| (misalign_target ? HALT_IALIGN : HALT_NONE)"),
+             term("ls_misalign", CORE, 409, "| (ls_misalign ? (dmem_we ? HALT_SALIGN : HALT_LALIGN)"),
+             ("dmem_we", "decode output (internal)", "kestrel_core.sv:409", (0, 1)),
+             term("mem_wait", CORE, 424, "assign halt_cause = (mem_wait & ~halt_q) ? 4'd0 : halt_cause_eff;")]
     inv = [("I1", "a decode halt row has no jump/jalr/branch, so misalign_target = 0",
-            c(DECODE, 245, "halt_cause = HALT_ILL;"),
+            c(DECODE, 264, "halt_cause = HALT_ILL;"),
             lambda r: r["dec_halt_cause"] == "0" or not r["misalign_target"]),
            ("I2", "a decode halt row has no dmem_req, so ls_misalign = 0",
             c(CORE, 275, "assign ls_active  = dmem_req;"),
             lambda r: r["dec_halt_cause"] == "0" or not r["ls_misalign"]),
            ("I3", "an access row has no transfer bit: misalign_target and ls_misalign exclusive",
-            c(CORE, 288, "assign ls_misalign = ls_active & ((funct3[1:0] == 2'b01) ? ls_offset[0]"),
+            c(CORE, 292, "assign ls_misalign = (dec_dmem_req & w_aresetn)"),
             lambda r: not (r["misalign_target"] and r["ls_misalign"])),
            ("I4", "dmem_we = 1 only on store rows, which raise no decode halt",
-            c(DECODE, 181, "{OPCODE_STORE, F3_ADD, F7_DC}"),
+            c(DECODE, 190, "{OPCODE_STORE, F3_ADD, F7_DC}"),
             lambda r: not r["dmem_we"] or r["dec_halt_cause"] == "0")]
 
     def fn(r):
@@ -695,7 +695,7 @@ def build_halt_cause(wb):
                 "halt_cause": format(port, "X"),
                 "note": "masked: retires on the cycle the wait drops" if v and r["mem_wait"] else ""}
     decision(wb, "D6 halt cause", "halt_cause_eff, halt_now and the halt_cause port",
-             ["halt_now = " + c(CORE, 406, "assign halt_now        = (|halt_cause_eff) & ~mem_wait;"),
+             ["halt_now = " + c(CORE, 411, "assign halt_now        = (|halt_cause_eff) & ~mem_wait;"),
               "The OR is safe only because I1-I3 make the sources exclusive: an OR of two "
               "nonzero causes would be a third, wrong, cause."],
              terms, inv, ["halt_cause_eff", "halt_now", "halt_cause"], fn,
@@ -704,50 +704,45 @@ def build_halt_cause(wb):
 
 
 def build_cause_hold(wb):
-    terms = [term("halt_q", CORE, 412, "halt_q <= halt_q | halt_now;   // halt_now is masked by mem_wait"),
-             ("source", "class of the halting instruction", "kestrel_core.sv:402-405",
+    terms = [term("halt_q", CORE, 417, "halt_q <= halt_q | halt_now;   // halt_now is masked by mem_wait"),
+             ("source", "class of the halting instruction", "kestrel_core.sv:407-410",
               ("decode 1/2/F", "IALIGN 3", "L/S align 4/5")),
-             term("[omitted] dmem_req", CORE, 274, "assign dmem_req   = dec_dmem_req & w_aresetn & ~halt_q;")]
-    inv = [("I1", "dmem_req = 0 whenever halt_q = 1 (dmem_req is gated by ~halt_q)",
-            c(CORE, 274, "assign dmem_req   = dec_dmem_req & w_aresetn & ~halt_q;"),
-            lambda r: not (r["halt_q"] and r["[omitted] dmem_req"])),
-           ("I2", "only an access row has dmem_req = 1; a decode or IALIGN halt row has none",
-            c(DECODE, 245, "halt_cause = HALT_ILL;"),
-            lambda r: r["source"] == "L/S align 4/5" or not r["[omitted] dmem_req"]),
-           ("I3", "an L/S-align source on the detection cycle needs dmem_req = 1",
-            c(CORE, 275, "assign ls_active  = dmem_req;"),
-            lambda r: r["source"] != "L/S align 4/5" or r["halt_q"] or r["[omitted] dmem_req"])]
+             term("ls_req", CORE, 292, "assign ls_misalign = (dec_dmem_req & w_aresetn)")]
+    inv = [("I1", "only an access row has ls_req = 1; a decode or IALIGN halt row has none",
+            c(DECODE, 264, "halt_cause = HALT_ILL;"),
+            lambda r: r["source"] == "L/S align 4/5" or not r["ls_req"]),
+           ("I2", "an L/S-align source needs ls_req = 1, before AND after the halt: ls_req "
+            "is not gated by halt_q, and the frozen instruction keeps requesting",
+            c(CORE, 292, "assign ls_misalign = (dec_dmem_req & w_aresetn)"),
+            lambda r: r["source"] != "L/S align 4/5" or r["ls_req"])]
 
     def fn(r):
         if not r["halt_q"]:
             return {"halt": 1, "halt_cause": "cause", "rvfi_trap": 1,
                     "note": "detection cycle (mem_wait = 0)"}
-        if r["source"] == "L/S align 4/5":
-            return {"halt": 1, "halt_cause": "0", "rvfi_trap": 0,
-                    "note": "HAZARD: cause lost after detection (SUSPECTED RTL DEFECT)"}
         return {"halt": 1, "halt_cause": "cause (held)", "rvfi_trap": 1,
                 "note": "frozen instruction re-raises the cause; rvfi_valid = 0"}
-    decision(wb, "D7 cause hold", "is halt_cause held after the halt? (the omitted-axis map)",
-             ["Carries dmem_req as an axis because the HOLD depends on it while the cause "
-              "logic does not mention halt_q at all: ls_active = dmem_req, and dmem_req is "
-              "gated by ~halt_q.",
-              "The HAS promised 'cause held on halt_cause until reset'. Not established: "
-              "whether any consumer other than kestrel_mem_bram (which latches cause_q on "
-              "the detection cycle) reads halt_cause after the halt; a directed test that "
-              "samples halt_cause two cycles after a misaligned lh would settle it."],
+    decision(wb, "D7 cause hold", "is halt_cause held after the halt?",
+             ["ls_req = dec_dmem_req & w_aresetn is the access-alignment test's request: it "
+              "is read BEFORE the ~halt_q gate on dmem_req, so causes 4/5 re-raise while "
+              "halted like 1/2/3/F.",
+              "The port masks with mem_wait only before the halt: " + c(CORE, 424, "assign halt_cause = (mem_wait & ~halt_q) ? 4'd0 : halt_cause_eff;")
+              + ". kestrel_mem_bram keeps mem_wait high after a halt on a load.",
+              ("kestrel BUG-001 (fixed 2026-12-02): ls_misalign read dmem_req (gated by "
+               "~halt_q), so the L/S-align row with halt_q = 1 was a HAZARD, cause 0. The "
+               "testbench now checks halt_cause stable for four post-halt cycles.")],
              terms, inv, ["halt", "halt_cause", "rvfi_trap"], fn,
-             "exactly one legal row is a HAZARD: halt_q = 1 with an L/S-align source. If a "
-             "fix holds the cause (e.g. a cause register), that row turns to 'held'.")
+             "every legal row holds the cause; no HAZARD row.")
 
 
 def build_writeback(wb):
-    terms = [term("csr_stub", CORE, 322, "assign rd_wdata   = (csr_stub || (rf_waddr == 5'd0)) ? 32'd0 :"),
-             ("waddr0", "rf_waddr == 5'd0", "kestrel_core.sv:322", (0, 1)),
-             term("lui", CORE, 323, "(opcode == OPCODE_LUI) ? imm          :"),
-             term("ls_load", CORE, 324, "ls_load                ? ls_load_data :"),
-             term("link", CORE, 325, "(jump || jalr)         ? (pc + PC_INCR) : alu_y;")]
+    terms = [term("csr_stub", CORE, 327, "assign rd_wdata   = (csr_stub || (rf_waddr == 5'd0)) ? 32'd0 :"),
+             ("waddr0", "rf_waddr == 5'd0", "kestrel_core.sv:327", (0, 1)),
+             term("lui", CORE, 328, "(opcode == OPCODE_LUI) ? imm          :"),
+             term("ls_load", CORE, 329, "ls_load                ? ls_load_data :"),
+             term("link", CORE, 330, "(jump || jalr)         ? (pc + PC_INCR) : alu_y;")]
     inv = [("I1", "csr_stub, LUI, load and jump/jalr are mutually exclusive (decode mirror, proven)",
-            c(DECODE, 232, "csr_stub = ~ZICSR;"),
+            c(DECODE, 241, "csr_stub = ~ZICSR;"),
             lambda r: r["csr_stub"] + r["lui"] + r["ls_load"] + r["link"] <= 1)]
 
     def fn(r):
@@ -778,14 +773,14 @@ def build_kmaps(wb):
         "Carries dec_halt (the decode halt) as an axis the RTL does NOT read: the gate is "
         "claimed equivalent to gating with `halt`, which is true only if no decode halt "
         "row sets rd_wen.  The map shows independence from dec_halt."])
-    km.kmap("rd_wen_eff", c(CORE, 321, "assign rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign;"),
+    km.kmap("rd_wen_eff", c(CORE, 326, "assign rd_wen_eff = rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign;"),
             "rd_wen & ~halt_q & ~mem_wait & ~misalign_link & ~ls_misalign",
             [("rd_wen", "decode rd_wen", "rv32i_decode.sv"),
-             ("halt_q", "halt holding flop", c(CORE, 412, "halt_q <= halt_q | halt_now;   // halt_now is masked by mem_wait")),
+             ("halt_q", "halt holding flop", c(CORE, 417, "halt_q <= halt_q | halt_now;   // halt_now is masked by mem_wait")),
              ("mem_wait", "port", "kestrel_core.sv:76"),
-             ("misalign_link", "JAL/JALR target misaligned", "kestrel_core.sv:399"),
+             ("misalign_link", "JAL/JALR target misaligned", "kestrel_core.sv:404"),
              ("ls_misalign", "access misaligned", "kestrel_core.sv:288"),
-             ("dec_halt", "|dec_halt_cause (omitted axis)", "kestrel_core.sv:402")],
+             ("dec_halt", "|dec_halt_cause (omitted axis)", "kestrel_core.sv:407")],
             lambda rw, hq, mw, ml, lm, dh: rw and not hq and not mw and not ml and not lm,
             "the map is identical on the dec_halt=0 and dec_halt=1 pages wherever rd_wen=1 "
             "is reachable; dec_halt=1 & rd_wen=1 is X by R1.",
@@ -793,9 +788,9 @@ def build_kmaps(wb):
             "written; dec_halt and misalign_branch are excluded because no halt row and no "
             "branch row sets rd_wen (C Decode use, proven).",
             relations=[("R1: dec_halt implies !rd_wen (decode mirror)",
-                        lambda rw, hq, mw, ml, lm, dh: not (dh and rw), "rv32i_decode.sv:245"),
+                        lambda rw, hq, mw, ml, lm, dh: not (dh and rw), "rv32i_decode.sv:264"),
                        ("R2: misalign_link implies rd_wen (JAL/JALR set rd_wen)",
-                        lambda rw, hq, mw, ml, lm, dh: not ml or rw, "rv32i_decode.sv:194"),
+                        lambda rw, hq, mw, ml, lm, dh: not ml or rw, "rv32i_decode.sv:203"),
                        ("R3: halt_q implies !ls_misalign (dmem_req gated by ~halt_q)",
                         lambda rw, hq, mw, ml, lm, dh: not (hq and lm), "kestrel_core.sv:274")],
             rtl_sop="rd_wen & !halt_q & !mem_wait & !misalign_link & !ls_misalign")
@@ -804,36 +799,36 @@ def build_kmaps(wb):
     km.sheet_intro("Small core gates: pc hold, rvfi_valid, dmem_req", [
         "dmem_req carries mem_wait as an omitted axis: it is NOT gated by the wait, by "
         "design -- kestrel_mem_bram needs the request on both cycles of a load."])
-    km.kmap("pc hold", c(CORE, 422, "assign pc_d           = (halt || mem_wait) ? pc : next_pc;"),
+    km.kmap("pc hold", c(CORE, 429, "assign pc_d           = (halt || mem_wait) ? pc : next_pc;"),
             "hold = halt | mem_wait",
-            [("halt", "halt_q | halt_now", "kestrel_core.sv:416"),
+            [("halt", "halt_q | halt_now", "kestrel_core.sv:421"),
              ("mem_wait", "port", "kestrel_core.sv:76")],
             lambda h, w: h or w, "only (0,0) advances the PC.",
             depends_only_on="halt and mem_wait; reset is the flop's own reset.",
             rtl_sop="halt | mem_wait")
-    km.kmap("rvfi_valid", c(CORE, 463, "assign rvfi_valid     = w_aresetn & ~halt_q & ~mem_wait;"),
+    km.kmap("rvfi_valid", c(CORE, 470, "assign rvfi_valid     = w_aresetn & ~halt_q & ~mem_wait;"),
             "w_aresetn & ~halt_q & ~mem_wait",
             [("w_aresetn", "synchronized reset", c(CORE, 136, ".sync_rst_n (w_aresetn)")),
-             ("halt_q", "halt holding flop", "kestrel_core.sv:412"),
+             ("halt_q", "halt holding flop", "kestrel_core.sv:417"),
              ("mem_wait", "port", "kestrel_core.sv:76"),
-             ("halt_now", "trap condition (omitted axis)", "kestrel_core.sv:406")],
+             ("halt_now", "trap condition (omitted axis)", "kestrel_core.sv:411")],
             lambda r, hq, mw, hn: r and not hq and not mw,
             "halt_now is absent by design: the trap beat must be VALID; the map is flat in it.",
             depends_only_on="the three terms written; halt_now enters only rvfi_trap.",
             relations=[("R1: mem_wait implies !halt_now (halt_now is masked by mem_wait)",
-                        lambda r, hq, mw, hn: not (mw and hn), "kestrel_core.sv:406")],
+                        lambda r, hq, mw, hn: not (mw and hn), "kestrel_core.sv:411")],
             rtl_sop="w_aresetn & !halt_q & !mem_wait")
     km.kmap("dmem_req", c(CORE, 274, "assign dmem_req   = dec_dmem_req & w_aresetn & ~halt_q;"),
             "dec_dmem_req & w_aresetn & ~halt_q",
             [("dec_dmem_req", "decode dmem_req", "kestrel_core.sv:178"),
              ("w_aresetn", "synchronized reset", "kestrel_core.sv:136"),
-             ("halt_q", "halt holding flop", "kestrel_core.sv:412"),
+             ("halt_q", "halt holding flop", "kestrel_core.sv:417"),
              ("mem_wait", "port (omitted axis)", "kestrel_core.sv:76")],
             lambda d, r, hq, mw: d and r and not hq,
             "the two mem_wait columns are identical: the request is held through a wait.",
             depends_only_on="dec_dmem_req, w_aresetn, halt_q.",
             relations=[("mem_wait is independent of the request terms (examined, unconstrained)",
-                        None, "kestrel_mem_bram.sv:178")],
+                        None, "kestrel_mem_bram.sv:183")],
             rtl_sop="dec_dmem_req & w_aresetn & !halt_q")
 
 
@@ -841,47 +836,49 @@ def build_kmaps(wb):
 # DECISION sheets -- memory systems
 # ---------------------------------------------------------------------------
 def build_bram_wait(wb):
-    terms = [term("run_q", BRAM, 178, "assign mem_wait   = run_q && is_load_op && !load_phase_q;"),
-             term("is_load_op", BRAM, 177, "assign is_load_op = (imem_rdata[6:0] == OPCODE_LOAD);"),
-             term("load_phase_q", BRAM, 183, "else                        load_phase_q <= mem_wait;"),
-             ("[omitted] core_in_reset", "kestrel_core w_aresetn == 0 (3 edges after run rises)",
+    terms = [term("run_q", BRAM, 183, "assign mem_wait   = run_q && is_load_op && !load_phase_q;"),
+             term("is_load_op", BRAM, 182, "assign is_load_op = (imem_rdata[6:0] == OPCODE_LOAD);"),
+             term("load_phase_q", BRAM, 188, "else                        load_phase_q <= mem_wait && dmem_req;"),
+             ("core_in_reset", "kestrel_core w_aresetn == 0 (3 edges after run rises); dmem_req = 0",
               c(CORE, 128, ".N             (3),"), (0, 1))]
     inv = [("I1", "run_q = 0 implies the core is in reset (core_rst_n = run_q)",
             c(BRAM, 156, "assign core_rst_n = run_q;"),
-            lambda r: r["run_q"] or r["[omitted] core_in_reset"])]
+            lambda r: r["run_q"] or r["core_in_reset"])]
 
     def fn(r):
         mw = int(r["run_q"] and r["is_load_op"] and not r["load_phase_q"])
-        if r["[omitted] core_in_reset"]:
-            note = ("HAZARD: wait phase advances while the core cannot use it" if
-                    r["run_q"] and r["is_load_op"] else "core in reset: mem_wait unused")
+        nxt = int(mw and not r["core_in_reset"])     # dmem_req: a load, core out of reset
+        if r["core_in_reset"]:
+            note = ("core in reset: wait held, phase stays clear" if mw else
+                    "core in reset: mem_wait unused")
         elif r["is_load_op"]:
             note = ("first cycle of the load: core holds" if mw else
                     "second cycle: port-B word valid, load retires")
         else:
             note = "not a load: no wait"
-        return {"mem_wait": mw, "note": note}
+        return {"mem_wait": mw, "load_phase_q next": nxt, "note": note}
     decision(wb, "D11 BRAM wait", "kestrel_mem_bram load wait", [
-        "Carries the core's internal reset as an axis the RTL does not read.",
-        "Sequence (N = 3, load at RESET_ADDR): run rises; three reset cycles see "
-        "mem_wait = 1,0,1 and load_phase_q = 0,1,0; the first execute cycle has "
-        "load_phase_q = 1, so mem_wait = 0 and the load retires with a port-B word "
-        "the core never requested (dmem_req is 0 in reset). SUSPECTED RTL DEFECT; a "
-        "test whose first instruction is a load would settle it.",
-        "The phase bit itself: " + c(BRAM, 183, "else                        load_phase_q <= mem_wait;")],
-        terms, inv, ["mem_wait"], fn,
-        "core_in_reset = 0 rows behave as specified; the two HAZARD rows are the finding.")
+        "core_in_reset enters through dmem_req, which the core holds low in its reset.",
+        ("Sequence (N = 3, load at RESET_ADDR): run rises; the three reset cycles see "
+         "mem_wait = 1 and load_phase_q = 0 (dmem_req = 0); the first execute cycle is the "
+         "load's wait cycle, the second retires the port-B word."),
+        ("kestrel BUG-002 (fixed 2026-12-02): the phase bit was load_phase_q <= mem_wait, "
+         "toggling through the reset cycles, so a first-instruction load took a stale "
+         "port-B word. Test: cocotb_test_kestrel_mem_bram_first_load."),
+        "The phase bit itself: " + c(BRAM, 188, "else                        load_phase_q <= mem_wait && dmem_req;")],
+        terms, inv, ["mem_wait", "load_phase_q next"], fn,
+        "no HAZARD row: in reset the phase never advances.")
 
 
 def build_bram_portb(wb):
-    terms = [term("core_b", BRAM, 176, "assign core_b     = run_q && dmem_req;"),
-             term("ld_wr", BRAM, 244, "assign ld_wr  = w_fire && !wr_addr_q[REG_BIT] && !run_q;"),
-             term("ar_fire", BRAM, 273, "assign ar_fire     = fub_arvalid && fub_arready;")]
+    terms = [term("core_b", BRAM, 181, "assign core_b     = run_q && dmem_req;"),
+             term("ld_wr", BRAM, 249, "assign ld_wr  = w_fire && !wr_addr_q[REG_BIT] && !run_q;"),
+             term("ar_fire", BRAM, 278, "assign ar_fire     = fub_arvalid && fub_arready;")]
     inv = [("I1", "core_b needs run_q, ld_wr needs !run_q: never both",
-            c(BRAM, 244, "assign ld_wr  = w_fire && !wr_addr_q[REG_BIT] && !run_q;"),
+            c(BRAM, 249, "assign ld_wr  = w_fire && !wr_addr_q[REG_BIT] && !run_q;"),
             lambda r: not (r["core_b"] and r["ld_wr"])),
            ("I2", "ar_fire needs !ld_wr && !core_b",
-            c(BRAM, 272, "assign fub_arready = !rd_wait_q && !rd_full_q && !ld_wr && !core_b;"),
+            c(BRAM, 277, "assign fub_arready = !rd_wait_q && !rd_full_q && !ld_wr && !core_b;"),
             lambda r: not (r["ar_fire"] and (r["ld_wr"] or r["core_b"])))]
 
     def fn(r):
@@ -892,21 +889,21 @@ def build_bram_portb(wb):
         if r["ar_fire"]:
             return {"owner": "AXIL read", "b_en": 1, "b_we": "0000", "b_idx": "fub_araddr"}
         return {"owner": "idle", "b_en": 0, "b_we": "0000", "b_idx": "fub_araddr (unused)"}
-    decision(wb, "D12 BRAM port B", "kestrel_mem_bram port-B owner (" + c(BRAM, 312, "if (core_b) begin") + ")",
-             ["b_en/b_we/b_idx else-branch: " + c(BRAM, 318, "b_en  = ld_wr || ar_fire;") + ", "
-              + c(BRAM, 319, "b_we  = ld_wr ? fub_wstrb : 4'b0000;") + ", "
-              + c(BRAM, 321, "b_idx = ld_wr ? wr_addr_q[IDX_W+1:2] : fub_araddr[IDX_W+1:2];")],
+    decision(wb, "D12 BRAM port B", "kestrel_mem_bram port-B owner (" + c(BRAM, 317, "if (core_b) begin") + ")",
+             ["b_en/b_we/b_idx else-branch: " + c(BRAM, 323, "b_en  = ld_wr || ar_fire;") + ", "
+              + c(BRAM, 324, "b_we  = ld_wr ? fub_wstrb : 4'b0000;") + ", "
+              + c(BRAM, 326, "b_idx = ld_wr ? wr_addr_q[IDX_W+1:2] : fub_araddr[IDX_W+1:2];")],
              terms, inv, ["owner", "b_en", "b_we", "b_idx"], fn,
              "exactly four legal rows, one per owner; any other is ILLEGAL. A legal row with "
              "two owners would mean an AXIL read could steal the core's port.")
 
 
 def build_bram_status(wb):
-    terms = [term("reg_wr", BRAM, 337, "if (reg_wr) begin"),
-             term("wdata0", BRAM, 338, "run_q <= fub_wdata[0];"),
-             term("run_q", BRAM, 339, "if (fub_wdata[0] && !run_q) begin"),
-             term("halted_q", BRAM, 346, "end else if (run_q && !halted_q) begin"),
-             term("halt_ok", BRAM, 352, "if (halt && !mem_wait) begin")]
+    terms = [term("reg_wr", BRAM, 342, "if (reg_wr) begin"),
+             term("wdata0", BRAM, 343, "run_q <= fub_wdata[0];"),
+             term("run_q", BRAM, 344, "if (fub_wdata[0] && !run_q) begin"),
+             term("halted_q", BRAM, 351, "end else if (run_q && !halted_q) begin"),
+             term("halt_ok", BRAM, 357, "if (halt && !mem_wait) begin")]
     inv = [("I1", "halt_ok needs a running core: run_q = 0 holds the core in reset, so "
             "halt_q = 0 and halt follows only the reset-time halt_now (see C Core clk-rst-wait); "
             "treated as unreachable for status",
@@ -926,7 +923,7 @@ def build_bram_status(wb):
         return {"run_q next": r["run_q"], "status": "frozen"}
     decision(wb, "D13 BRAM status", "kestrel_mem_bram run/status update priority",
              ["A CTRL write in the same cycle as the halt wins: that cycle's halt is not "
-              "latched and CYCLES does not count (if/else-if, " + c(BRAM, 346, "end else if (run_q && !halted_q) begin") + ")."],
+              "latched and CYCLES does not count (if/else-if, " + c(BRAM, 351, "end else if (run_q && !halted_q) begin") + ")."],
              terms, inv, ["run_q next", "status"], fn,
              "reg_wr rows never touch the counters except to clear on a 0->1 run; "
              "halted_q = 1 rows freeze everything.")

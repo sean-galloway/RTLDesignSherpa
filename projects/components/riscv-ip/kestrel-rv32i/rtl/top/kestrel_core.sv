@@ -285,9 +285,14 @@ module kestrel_core #(
         endcase
     end
 
-    assign ls_misalign = ls_active & ((funct3[1:0] == 2'b01) ? ls_offset[0]
-                                    : (funct3[1:0] == 2'b10) ? (ls_offset != 2'b00)
-                                    : 1'b0);
+    // The misalignment term reads the request BEFORE the halt gate: it feeds
+    // halt_cause, which must hold cause 4/5 while halted (kestrel BUG-001).
+    // Writes are still blocked once halted (dmem_wstrb via ls_store,
+    // rd_wen_eff via ~halt_q).
+    assign ls_misalign = (dec_dmem_req & w_aresetn)
+                       & ((funct3[1:0] == 2'b01) ? ls_offset[0]
+                        : (funct3[1:0] == 2'b10) ? (ls_offset != 2'b00)
+                        : 1'b0);
     assign ls_ok       = ls_active & ~ls_misalign;
 
     assign dmem_addr  = {alu_y[31:2], 2'b00};
@@ -414,7 +419,9 @@ module kestrel_core #(
     )
 
     assign halt       = halt_q | halt_now;
-    assign halt_cause = mem_wait ? 4'd0 : halt_cause_eff;
+    // mem_wait masks the cause only before the halt; once halted the frozen
+    // instruction's cause is held whatever the memories do (BUG-001).
+    assign halt_cause = (mem_wait & ~halt_q) ? 4'd0 : halt_cause_eff;
 
     // PC register: hold on halt or while the memories wait.  pc_d is also
     // the registered-read fetch address (RESET_ADDR while in reset, so the
