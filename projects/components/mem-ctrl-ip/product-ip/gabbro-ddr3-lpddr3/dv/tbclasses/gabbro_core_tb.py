@@ -63,7 +63,7 @@ from CocoTBFramework.components.dfi.dfi_signals import (  # noqa: E402
 )
 from CocoTBFramework.components.dfi.dfi_slave_phy import DFISlavePHY  # noqa: E402
 from CocoTBFramework.components.dfi.dram_state import (  # noqa: E402
-    AddressMapping, DramStateModel, ViolationPolicy,
+    AddressMapping, BankState, DramStateModel, ViolationPolicy,
 )
 from CocoTBFramework.components.dfi.dfi_packet import DRAMCommand  # noqa: E402
 from CocoTBFramework.components.dfi.jedec_timings import (  # noqa: E402
@@ -187,10 +187,17 @@ class GabbroCoreTB:
                   addr_width=self.axi_addr_width, log=self.log)
         self.axi_wr = AXI4MasterWrite(d, d.aclk, prefix="s_axi", **kw)
         self.axi_rd = AXI4MasterRead(d, d.aclk, prefix="s_axi", **kw)
+        # rd_strict_lat (a knob): the PHY returns read data `rd_strict_lat`
+        # cycles after dfi_rddata_en rather than CL after the command, so a
+        # cell may program a long t_rddata_en (the tRTW-floor cell) and still
+        # read back. Absent = the command-anchored default every cell used.
+        rd_lat = self.knobs.get("rd_strict_lat")
         self.dfi_slave = DFISlavePHY(
             d, d.dfi_clk, base=self.dfi_base, memory=self.memory,
             dfi_phase_bytes=self.dram_beat_bytes,
-            jedec_timings=self.jedec, log=self.log)
+            jedec_timings=self.jedec,
+            strict_read_timing=rd_lat is not None,
+            read_latency=int(rd_lat or 0), log=self.log)
         # The slave's own DramStateModel counts its violations in CK units on a
         # whole-cycle tick, which is not the unit the controller is spaced in:
         # demote it to soft (as scoria does) so a case fails on the wire audit
@@ -316,6 +323,118 @@ class GabbroCoreTB:
                     await RisingEdge(self.dut.aclk)   # let the watcher log it
                 return True
         return False
+
+    # ---- runtime init restart (the `restart` cell) --------------------------
+    # The framework's DFI slave has no RESET# pin: it decodes commands while
+    # CKE is high and keeps every bank's open row across a reset. A DDR3 device
+    # does neither -- RESET# low aborts whatever is in flight and leaves every
+    # bank closed -- so a controller that lets RESET# fall with rows open, or
+    # with reads / writes still on the bus, would pass against the bare model.
+    # This watcher is the missing pin: at the RESET# falling edge it records
+    # what the device still had open or in flight (the cell requires none),
+    # then applies the reset to the model -- banks closed, pending bursts
+    # dropped -- so a later column to a row the controller still believes open
+    # is a no_act_before_rd/wr in the model, and a read dropped by the reset
+    # never returns (the aligner hang the review predicted).
+    def start_restart_watch(self, core):
+        """Arm the restart observers. `core` is the gabbro_core instance
+        (its scheduler-plane accept strobe is the demand-side check)."""
+        self.rst = {
+            "reset_falls": [], "cke_falls": [], "low_cmds": [],
+            "open_at_fall": [], "pending_at_fall": [], "counts_at_fall": [],
+            "init_done_falls": [], "init_done_rises": [], "counts_at_rise": [],
+            "dmd_while_init": [], "soft_at_rise": [],
+        }
+        cocotb.start_soon(self._restart_pins(self.rst))
+        cocotb.start_soon(self._restart_sched(self.rst, core))
+
+    async def _restart_pins(self, rec):
+        d, slave = self.dut, self.dfi_slave
+        cs_idle = (1 << len(d.phy_dfi_cs_n)) - 1
+        prev_r = prev_c = prev_done = 1
+        while True:
+            await FallingEdge(d.dfi_clk)
+            r = int(d.phy_dfi_reset_n.value)
+            c = int(d.phy_dfi_cke.value) & 1
+            done = int(d.init_done_o.value)
+            cyc = slave.dram.cycle
+            if prev_r == 1 and r == 0:
+                banks = slave.dram.banks
+                rec["reset_falls"].append(cyc)
+                rec["open_at_fall"].append(
+                    [i for i, b in enumerate(banks) if b.row is not None])
+                rec["pending_at_fall"].append(
+                    (len(slave._pending_reads), len(slave._pending_writes)))
+                rec["counts_at_fall"].append(self.counts())
+                # the device reset itself
+                for b in banks:
+                    b.state, b.row = BankState.IDLE, None
+                slave._pending_reads.clear()
+                slave._pending_writes.clear()
+            if prev_c == 1 and c == 0:
+                rec["cke_falls"].append(cyc)
+            if (r == 0 or c == 0) and int(d.phy_dfi_cs_n.value) != cs_idle:
+                rec["low_cmds"].append(cyc)
+            if prev_done == 1 and done == 0:
+                rec["init_done_falls"].append(cyc)
+            if prev_done == 0 and done == 1:
+                rec["init_done_rises"].append(cyc)
+                rec["counts_at_rise"].append(self.counts())
+                rec["soft_at_rise"].append(self.soft_counts())
+            prev_r, prev_c, prev_done = r, c, done
+
+    async def _restart_sched(self, rec, core):
+        """A demand command (ACT / RD / RDA / WR / WRA, mc_common_pkg op
+        codes 1..5) accepted by the scheduler plane while init_done is low."""
+        d = self.dut
+        while True:
+            await RisingEdge(d.aclk)
+            if (int(core.w_ev_accept.value)
+                    and 1 <= int(core.w_ev_accept_op.value) <= 5
+                    and not int(d.init_done_o.value)):
+                rec["dmd_while_init"].append(
+                    (self.dfi_slave.dram.cycle, int(core.w_ev_accept_op.value)))
+
+    # ---- an independent wire trace -----------------------------------------
+    # (ras_n, cas_n, we_n) -> command, JESD79-3F Table 67 (ZQ: A10 not decoded)
+    _DECODE = {(0, 1, 1): "ACT", (1, 0, 1): "RD", (1, 0, 0): "WR",
+               (0, 1, 0): "PRE", (0, 0, 1): "REF", (0, 0, 0): "MRS",
+               (1, 1, 0): "ZQ"}
+
+    def start_wire_trace(self):
+        """Record every selected DFI phase as (cycle, phase, cmd, bank, a10),
+        in the DFI slave's cycle base. The slave counts commands; the restart
+        and tRTW-floor cells need their ORDER (the first command to a bank
+        after re-init, the RD -> WR gap), so they decode the bus themselves."""
+        self.wire: List[tuple] = []
+        cocotb.start_soon(self._wire_trace())
+
+    async def _wire_trace(self):
+        d, slave = self.dut, self.dfi_slave
+        n = self.dfi_rate
+        bw = len(d.phy_dfi_bank) // n
+        aw = len(d.phy_dfi_address) // n
+        while True:
+            await FallingEdge(d.dfi_clk)
+            cs = int(d.phy_dfi_cs_n.value)
+            if cs == (1 << n) - 1:
+                continue
+            ras, cas, we = (int(d.phy_dfi_ras_n.value), int(d.phy_dfi_cas_n.value),
+                            int(d.phy_dfi_we_n.value))
+            bank, addr = int(d.phy_dfi_bank.value), int(d.phy_dfi_address.value)
+            for p in range(n):
+                if (cs >> p) & 1:
+                    continue
+                key = ((ras >> p) & 1, (cas >> p) & 1, (we >> p) & 1)
+                name = self._DECODE.get(key)
+                if name is None:
+                    continue
+                self.wire.append((slave.dram.cycle, p, name,
+                                  (bank >> (p * bw)) & ((1 << bw) - 1),
+                                  ((addr >> (p * aw)) >> 10) & 1))
+
+    def soft_counts(self) -> Dict[str, int]:
+        return dict(self.dfi_slave.dram.policy.soft_violation_counts)
 
     # ---- address model ----------------------------------------------------
     def decode(self, byte_addr: int):

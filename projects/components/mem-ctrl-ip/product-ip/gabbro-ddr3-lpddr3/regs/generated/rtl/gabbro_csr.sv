@@ -338,11 +338,11 @@ module gabbro_csr (
         } INIT_TIMING1;
         struct {
             struct {
-                logic [2:0] next;
+                logic [1:0] next;
                 logic load_next;
             } rd_phase;
             struct {
-                logic [2:0] next;
+                logic [1:0] next;
                 logic load_next;
             } wr_phase;
             struct {
@@ -745,10 +745,10 @@ module gabbro_csr (
         } INIT_TIMING1;
         struct {
             struct {
-                logic [2:0] value;
+                logic [1:0] value;
             } rd_phase;
             struct {
-                logic [2:0] value;
+                logic [1:0] value;
             } wr_phase;
             struct {
                 logic [3:0] value;
@@ -1603,12 +1603,12 @@ module gabbro_csr (
     assign hwif_out.INIT_TIMING1.t_mrd_wait.value = field_storage.INIT_TIMING1.t_mrd_wait.value;
     // Field: gabbro_csr.DFI_PHASE.rd_phase
     always_comb begin
-        automatic logic [2:0] next_c;
+        automatic logic [1:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.DFI_PHASE.rd_phase.value;
         load_next_c = '0;
         if(decoded_reg_strb.DFI_PHASE && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.DFI_PHASE.rd_phase.value & ~decoded_wr_biten[2:0]) | (decoded_wr_data[2:0] & decoded_wr_biten[2:0]);
+            next_c = (field_storage.DFI_PHASE.rd_phase.value & ~decoded_wr_biten[1:0]) | (decoded_wr_data[1:0] & decoded_wr_biten[1:0]);
             load_next_c = '1;
         end
         field_combo.DFI_PHASE.rd_phase.next = next_c;
@@ -1616,7 +1616,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.DFI_PHASE.rd_phase.value <= 3'h0;
+            field_storage.DFI_PHASE.rd_phase.value <= 2'h0;
         end else begin
             if(field_combo.DFI_PHASE.rd_phase.load_next) begin
                 field_storage.DFI_PHASE.rd_phase.value <= field_combo.DFI_PHASE.rd_phase.next;
@@ -1626,12 +1626,12 @@ module gabbro_csr (
     assign hwif_out.DFI_PHASE.rd_phase.value = field_storage.DFI_PHASE.rd_phase.value;
     // Field: gabbro_csr.DFI_PHASE.wr_phase
     always_comb begin
-        automatic logic [2:0] next_c;
+        automatic logic [1:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.DFI_PHASE.wr_phase.value;
         load_next_c = '0;
         if(decoded_reg_strb.DFI_PHASE && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.DFI_PHASE.wr_phase.value & ~decoded_wr_biten[6:4]) | (decoded_wr_data[6:4] & decoded_wr_biten[6:4]);
+            next_c = (field_storage.DFI_PHASE.wr_phase.value & ~decoded_wr_biten[5:4]) | (decoded_wr_data[5:4] & decoded_wr_biten[5:4]);
             load_next_c = '1;
         end
         field_combo.DFI_PHASE.wr_phase.next = next_c;
@@ -1639,7 +1639,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.DFI_PHASE.wr_phase.value <= 3'h0;
+            field_storage.DFI_PHASE.wr_phase.value <= 2'h0;
         end else begin
             if(field_combo.DFI_PHASE.wr_phase.load_next) begin
                 field_storage.DFI_PHASE.wr_phase.value <= field_combo.DFI_PHASE.wr_phase.next;
@@ -3072,9 +3072,10 @@ module gabbro_csr (
     assign readback_array[14][31:16] = (decoded_reg_strb.INIT_TIMING0 && !decoded_req_is_wr) ? field_storage.INIT_TIMING0.t_dll_wait.value : '0;
     assign readback_array[15][7:0] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? field_storage.INIT_TIMING1.t_mrd_wait.value : '0;
     assign readback_array[15][31:8] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? 24'h0 : '0;
-    assign readback_array[16][2:0] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.rd_phase.value : '0;
-    assign readback_array[16][3:3] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 1'h0 : '0;
-    assign readback_array[16][6:4] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.wr_phase.value : '0;
+    assign readback_array[16][1:0] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.rd_phase.value : '0;
+    assign readback_array[16][3:2] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 2'h0 : '0;
+    assign readback_array[16][5:4] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.wr_phase.value : '0;
+    assign readback_array[16][6:6] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 1'h0 : '0;
     assign readback_array[16][8:7] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 2'h2 : '0;
     assign readback_array[16][12:9] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.bl.value : '0;
     assign readback_array[16][31:13] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 19'h0 : '0;

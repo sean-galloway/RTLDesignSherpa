@@ -7,6 +7,29 @@
 //
 //          cke_o added for gabbro TASK-001 (scoria leaves it open).
 //
+//          RUNTIME RESTART (init_restart_i rising edge), two behaviours:
+//            RESTART_QUIESCE = 0 (scoria; the default): the FSM restarts at
+//              S_RESET on the edge, RESET# and CKE drop in that cycle. Whatever
+//              the controller has in flight -- open rows, reads waiting for
+//              data, writes waiting to be written -- is cut off by the device
+//              reset, and the controller's bank image still says the rows are
+//              open (DDR3 init sends no PREA). Safe only from an idle,
+//              precharged controller.
+//            RESTART_QUIESCE = 1 (gabbro TASK-001): on the edge init_done_o
+//              drops (the next cycle; demand stops there in a core built with
+//              mc_cmd_arb_bank RESTART_QUIESCE), and RESET# / CKE STAY HIGH.
+//              After QSETTLE cycles (the last demand command fired
+//              before init_done fell reaches the bank image) the FSM waits in
+//              S_QUIESCE for quiesce_done_i: the core's all-banks-closed and
+//              no-read-outstanding condition (the scheduler closes every open
+//              bank through its normal PRE path while init_done is low, so the
+//              bank timers and the device agree). Then S_RESET -> S_DFI_INIT,
+//              whose t_init_wait passes with RESET# STILL HIGH -- the
+//              command / write-data path drains to the wire in it -- and
+//              RESET# and CKE drop at S_D3_RSTN; the JEDEC sequence follows
+//              as at power-up. Power-up is the same in both modes (RESET# and
+//              CKE are already low there; nothing is open and nothing waits).
+//
 //          DDR3 sequence -- JESD79-3F "Power-up Initialization", verbatim
 //          in the spec's order, because the order is not ours to choose:
 //            1.  Power ramp (board-level, not this module).
@@ -76,6 +99,9 @@ module mc_xddr3_init_sequencer
 #(
     parameter int ROW_WIDTH = 14,
     parameter int NUM_BANKS = 8,
+    // Runtime-restart quiesce (see the header). 0 = the restart cuts RESET#
+    // on the edge, bit-identical to the sequencer before the parameter.
+    parameter bit RESTART_QUIESCE = 1'b0,
     parameter int BKW       = $clog2(NUM_BANKS)
 )(
     input  logic        mc_clk,
@@ -121,6 +147,9 @@ module mc_xddr3_init_sequencer
     // MR values — the only way to apply a freshly-written MRx.VAL, since a
     // soft_reset would wipe the CSRs before init could read them.
     input  logic        init_restart_i,
+    // RESTART_QUIESCE only: the core has stopped (every bank closed, no read
+    // outstanding). Sampled in S_QUIESCE; unused (tie 1) when the mode is off.
+    input  logic        quiesce_done_i,
 
     // ----- DFI status -----
     output logic        dfi_init_start_o,
@@ -211,6 +240,7 @@ module mc_xddr3_init_sequencer
         S_D3_MR0   = 5'd8,   // DLL reset (self-clearing)
         S_D3_ZQCL  = 5'd9,
         S_D3_LOCK  = 5'd10,  // wait tDLLK AND tZQinit
+        S_QUIESCE  = 5'd11,  // RESTART_QUIESCE: wait quiesce_done_i, RESET# high
         S_WAIT     = 5'd13,  // inter-command delay, then -> r_next
         S_DONE     = 5'd14,
         // ----- LPDDR3 MRW chain; inherited from LPDDR2, same MR encoding -----
@@ -226,6 +256,12 @@ module mc_xddr3_init_sequencer
     logic               r_rstn_released;  // DDR3 RESET# has been let go
     logic               r_cke_on;         // DDR3 CKE has been raised
     logic [15:0]        r_wait;    // countdown
+    // Cycles from the restart edge to the first quiesce_done_i sample: the
+    // last demand command can fire in the edge cycle (init_done_o is still 1
+    // there) and the bank image takes it on the live strobe one cycle later;
+    // a sample before then could see "all closed" with an ACT on its way.
+    // 1 would do; 8 is margin, not a derived bound.
+    localparam logic [15:0] QSETTLE = 16'd8;
     logic               w_is_ddr3;
     assign w_is_ddr3 = (memtype_i == MEMTYPE_DDR3);
 
@@ -249,6 +285,11 @@ r_next  <= S_RESET;
             r_rstn_released <= 1'b0;
             r_cke_on        <= 1'b0;
             r_wait  <= 16'd0;
+        end else if (w_restart_pulse && RESTART_QUIESCE) begin
+            // Quiescing restart: RESET# / CKE held; settle, then S_QUIESCE.
+            r_state <= S_WAIT;
+            r_next  <= S_QUIESCE;
+            r_wait  <= QSETTLE;
         end else if (w_restart_pulse) begin
             // Force re-init (CTRL.init_force_restart): replay the MRS chain with
             // the current CSR MR values. S_DFI_INIT re-checks dfi_init_complete
@@ -270,7 +311,17 @@ r_next  <= S_RESET;
                 // before the first MRS. W_INIT carries the 500 us (a CSR, so
                 // it can be shortened in simulation -- 50,000 cycles at
                 // 100 MHz is real time nobody wants in a testbench).
-                S_D3_RSTN:  begin r_wait <= W_INIT; r_next <= S_D3_CKE;  r_state <= S_WAIT; end
+                // RESET# and CKE go low HERE: a no-op at power-up and after a
+                // RESTART_QUIESCE = 0 restart (both latches are already clear),
+                // and the point a quiescing restart drops them -- after the
+                // S_DFI_INIT wait has drained the command path with RESET#
+                // still high (JESD79-3F reset at stable power: CKE low no
+                // later than RESET#, RESET# low >= 100 ns; W_INIT covers it).
+                S_D3_RSTN:  begin
+                                r_rstn_released <= 1'b0;
+                                r_cke_on        <= 1'b0;
+                                r_wait <= W_INIT; r_next <= S_D3_CKE;  r_state <= S_WAIT;
+                            end
                 S_D3_CKE:   begin
                                 // Reaching CKE is the release point: RESET#
                                 // high, then CKE LOW for the post-RESET#
@@ -309,6 +360,7 @@ r_next  <= S_RESET;
                                 r_state <= S_WAIT;
                             end
                 S_D3_LOCK:  r_state <= S_DONE;
+                S_QUIESCE:  if (quiesce_done_i) r_state <= S_RESET;
 
                 // ---- LPDDR3: MRW(MR63) reset, ZQ init, then MR1/2/3 ----
                 // These arms were MISSING. The states existed and their
@@ -473,7 +525,11 @@ r_next  <= S_RESET;
             dfi_init_start_o <= (r_state != S_RESET);
             zqcl_req_o       <= 1'b0;   // DDR2 has no ZQCL
             init_busy_o      <= (r_state != S_DONE);
-            init_done_o      <= (r_state == S_DONE);
+            // A quiescing restart drops init_done in the cycle after the edge
+            // (the next state, not the current one), so demand stops one
+            // cycle sooner.
+            init_done_o      <= (r_state == S_DONE)
+                             && !(RESTART_QUIESCE && w_restart_pulse);
         end
     end)
 

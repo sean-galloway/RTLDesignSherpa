@@ -420,11 +420,11 @@ package gabbro_csr_pkg;
     } gabbro_csr__INIT_TIMING1__out_t;
 
     typedef struct {
-        logic [2:0] value;
+        logic [1:0] value;
     } gabbro_csr__DFI_PHASE__rd_phase__out_t;
 
     typedef struct {
-        logic [2:0] value;
+        logic [1:0] value;
     } gabbro_csr__DFI_PHASE__wr_phase__out_t;
 
     typedef struct {

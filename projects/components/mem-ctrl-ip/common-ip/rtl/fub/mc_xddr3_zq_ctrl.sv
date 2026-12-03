@@ -97,6 +97,7 @@ module mc_xddr3_zq_ctrl
     logic [15:0] r_total;
     logic        r_overdue;
     logic [12:0] r_defer_cnt;   // Mode C: cycles spent in ZQ_DEFER
+    logic        r_seeded;      // r_interval loaded from the input since reset
 
     // An interval of 0 would otherwise reload to 0 and request every cycle.
     // Treat it as "disabled" rather than "as fast as possible".
@@ -124,15 +125,23 @@ module mc_xddr3_zq_ctrl
             // overdue_needs_demand_and_expiry, which holds enable high through
             // reset -- a configuration the CSRs cannot currently produce and
             // a unit test can.
-            r_interval   <= t_zqcs_interval_i;
+            //
+            // The seed is taken on the first cycle out of reset (r_seeded),
+            // not in this branch: loading a non-constant into an async-reset
+            // flop makes Vivado build it as 32 LDCE latches (gabbro TASK-001,
+            // Genesys2 build, TIMING-20 / LUTAR-1).
+            r_interval   <= 32'd0;
+            r_seeded     <= 1'b0;
             r_hold       <= 16'd0;
             r_total      <= 16'd0;
             r_overdue    <= 1'b0;
             r_defer_cnt  <= 13'd0;
-        end else if (!w_run) begin
-            // Disabled: park, and reload so enabling does not fire instantly.
+        end else if (!w_run || !r_seeded) begin
+            // Disabled, or the first cycle out of reset: park, and reload so
+            // enabling (or leaving reset enabled) does not fire instantly.
             r_state     <= ZQ_IDLE;
             r_interval  <= t_zqcs_interval_i;
+            r_seeded    <= 1'b1;
             r_overdue   <= 1'b0;
             r_defer_cnt <= 13'd0;
         end else begin

@@ -113,6 +113,21 @@
 //     * DUAL_ISSUE = 0 is bit-identical to the single-issue core (the
 //       equivalence proof in formal/mc_common/mc_cmd_arb_bank); dual_issue_en_i
 //       is the runtime enable on a DUAL_ISSUE build.
+//
+//   RESTART_QUIESCE (gabbro TASK-001). A runtime init restart drops
+//   init_done_i with the controller live: rows open, columns queued. With the
+//   knob on, while init_done_i is low
+//     * no demand command fires (ACT / column / demand PRE, the timeout PRE,
+//       and so the row lane, which rides only beside a column) -- the
+//       override path was always gated on init_done, the demand path was not;
+//     * when the init sequencer has no command this cycle, the override closes
+//       every open bank with a PRE through the normal path (the refresh
+//       drain's close, one bank per cycle, at its tRAS / tRTP / tWR), so the
+//       bank timers clear their row image with the device: DDR3 init sends no
+//       PREA, and RESET# closes every bank behind the timers' back.
+//   At power-up nothing is open and nothing is queued, so both are no-ops
+//   there. The init sequencer (mc_xddr3_init_sequencer RESTART_QUIESCE) holds
+//   RESET# until every bank is closed. 0 = bit-identical (formal equiv).
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
@@ -211,6 +226,8 @@ module mc_cmd_arb_bank
     parameter bit HAS_RD_PRIO = 1'b0,
     // The row lane (see the header). 0 = single issue, bit-identical.
     parameter bit DUAL_ISSUE = 1'b0,
+    // Runtime-restart quiesce (see the header). 0 = the core before the knob.
+    parameter bit RESTART_QUIESCE = 1'b0,
 
     parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -1247,6 +1264,13 @@ module mc_cmd_arb_bank
                 w_ovr_op   = init_cmd_op_i;
                 w_ovr_bank = init_cmd_bank_i;
                 w_ovr_row  = init_cmd_row_i;
+            end else if (RESTART_QUIESCE && w_rfsh_pre_found && !w_rank_busy) begin
+                // restart quiesce: close the open banks (the refresh drain's
+                // pick: an open bank whose registered pre-ready is up; the
+                // fire re-checks the live one, w_ovr_safe)
+                w_ovr_vld  = 1'b1;
+                w_ovr_op   = OP_PRE;
+                w_ovr_bank = w_rfsh_pre_bank;
             end
         end else if (refresh_req_i || refresh_drain_i) begin
             if (refresh_kind_i) begin
@@ -1318,6 +1342,9 @@ module mc_cmd_arb_bank
     // simply re-arbitrated next cycle (no hold: the winner register loads
     // every cycle, so no fire-cone term sits on its load path)
     logic w_class_ok, w_timer_ok, w_blocked, w_dmd_ok;
+    // demand may fire: always, or (RESTART_QUIESCE) only once init is done
+    logic w_dmd_en;
+    assign w_dmd_en = !RESTART_QUIESCE || init_done_i;
     always_comb begin
         w_class_ok = 1'b0;
         w_timer_ok = 1'b0;
@@ -1339,7 +1366,7 @@ module mc_cmd_arb_bank
             w_class_ok = w_sel_cand.vld && w_sel_row_act && !w_sel_hit;
             w_timer_ok = bank_pre_ready_i[RK0][w_sel_bank];
         end
-        w_dmd_ok   = w_win_vld && w_class_ok && !w_blocked && w_timer_ok;
+        w_dmd_ok   = w_win_vld && w_class_ok && !w_blocked && w_timer_ok && w_dmd_en;
     end
     // The winner's bank timer, as the lookahead sees it (registers only):
     // bounds the hold to a timer that opens within the pipe depth. A bank
@@ -1383,7 +1410,7 @@ module mc_cmd_arb_bank
     // winner does, against the live row image and pre gate, never on the
     // bank the held winner is about to use.
     logic w_to_pre;
-    assign w_to_pre = timeout_pre_req_i && !w_ovr_vld && !w_dmd_ok
+    assign w_to_pre = timeout_pre_req_i && w_dmd_en && !w_ovr_vld && !w_dmd_ok
                    && bank_row_active_i[RK0][timeout_pre_bank_i]
                    && bank_pre_ready_i[RK0][timeout_pre_bank_i]
                    && !w_ref_dmd_block[timeout_pre_bank_i] && !w_rfc_dmd_block[timeout_pre_bank_i]

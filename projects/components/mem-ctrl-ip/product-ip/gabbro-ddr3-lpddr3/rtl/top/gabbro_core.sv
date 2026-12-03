@@ -902,13 +902,53 @@ module gabbro_core
     end endgenerate
 
     // ======================================================================
+    // Runtime init restart: the quiesce condition (gabbro TASK-001)
+    // ======================================================================
+    // CTRL.init_force_restart re-runs the JEDEC sequence from RESET# with the
+    // controller live. RESTART_QUIESCE (sequencer + scheduler) makes it safe:
+    // init_done drops, demand stops, the scheduler closes every open bank
+    // through its normal PRE path, and RESET# waits for this condition --
+    //   * no bank open in the timers' image (the PREs have fired; an auto-
+    //     precharge counts as open until its self-close), and
+    //   * nothing a column started is still on its way: every read issued has
+    //     returned its last DFI word to the AXI plane (r_rd_infl), and every
+    //     write committed has handed its data to the DFI plane (r_wr_infl).
+    // A read that is out on the wire when RESET# falls never returns
+    // (dfi_rddata_valid stops) and the aligner waits for it forever, hence the
+    // count to the RETURN, not to the issue. What is left in the command /
+    // write-data FIFOs drains in the sequencer's S_DFI_INIT wait, which a
+    // quiescing restart spends with RESET# still high.
+    // wide enough for every read ticket / every store entry plus one, so a
+    // full count can never wrap to 0 and fake a quiesce
+    localparam int INFLW = $clog2(((RD_RET_DEPTH > NUM_ENTRIES) ? RD_RET_DEPTH : NUM_ENTRIES) + 1) + 1;
+    logic [INFLW-1:0] r_rd_infl, r_wr_infl;
+    logic             w_quiesce_done;
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_rd_infl <= '0;
+            r_wr_infl <= '0;
+        end else begin
+            r_rd_infl <= r_rd_infl + INFLW'(w_rd_issue_v)
+                                   - INFLW'(w_ret_v && w_ret_rdy && w_ret_last);
+            r_wr_infl <= r_wr_infl + INFLW'(w_wr_commit_v && w_wr_commit_rdy)
+                                   - INFLW'(w_cm_v && w_cm_rdy && w_cm_last);
+        end
+    )
+    // No rd_ret_busy term: it is the aligner's dfi_clk count, unsynchronised
+    // here, and r_rd_infl (decremented only after a read's data has crossed
+    // back to aclk) already covers it.
+    assign w_quiesce_done = !(|w_bank_row_active[0]) && (r_rd_infl == '0)
+                         && (r_wr_infl == '0);
+
+    // ======================================================================
     // Plane 2a: DDR3 init (JESD79-3 power-up) + MR shadow, wired as
     // scoria_scheduler_plane wires them. The sequencer owns RESET# and CKE;
     // its commands inject through the scheduler plane's external-init port.
     // ======================================================================
     mc_xddr3_init_sequencer #(
         .NUM_BANKS(NUM_BANKS),
-        .ROW_WIDTH(ROW_WIDTH)
+        .ROW_WIDTH(ROW_WIDTH),
+        .RESTART_QUIESCE(1'b1)        // a runtime restart quiesces first (above)
     ) u_init (
         .mc_clk             (aclk),
         .mc_rst_n           (aresetn),
@@ -927,6 +967,7 @@ module gabbro_core
         .mr2_i              (mr2_i),
         .mr3_i              (mr3_i),
         .init_restart_i     (init_restart_i),
+        .quiesce_done_i     (w_quiesce_done),
         .dfi_init_start_o   (w_init_start),
         .dfi_init_complete_i(w_init_complete),
         .mr_seq_we_o        (w_mr_seq_we),
@@ -1045,6 +1086,7 @@ module gabbro_core
         .DIR_OWNS_ROWS (GABBRO_SCHED_DIR_OWNS_ROWS),
         .DIR_HOLD_IDLE (GABBRO_SCHED_DIR_HOLD_IDLE),
         .HAS_RD_PRIO   (GABBRO_SCHED_RD_PRIO),
+        .RESTART_QUIESCE(1'b1),       // no demand while init_done is low; close every open bank
         .HAS_ZQ        (1'b1),        // ZQCS from mc_xddr3_training_plane
         .HAS_INIT_SEQUENCER(1'b0),    // u_init / u_mode_reg above
         .HAS_MODE_REGISTER (1'b0),

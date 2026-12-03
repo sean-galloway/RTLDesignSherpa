@@ -185,11 +185,26 @@ class GabbroCsr:
 class GabbroTopTB(GabbroCoreTB):
     """GabbroCoreTB with the host AXI at `host_width` and config via the CSR."""
 
+    # Read-enable window in DFI cycles at the Genesys2 geometry:
+    # ceil(BL_PUMICE / DFI_RATE) = 1 (gabbro_top_geared RD_EN_CYC_TOP).
+    RD_EN_CYC = 1
+
     def __init__(self, dut, *, host_width: int, **kw):
         super().__init__(dut, **kw)
         self.axi_data_width = host_width
         self.bytes_per_beat = host_width // 8
         self.csr: Optional[GabbroCsr] = None
+        # PHY latencies the cell programs (PHY_TIMING): the BFM's point is
+        # 0 / 0 unless a cell moves t_rddata_en (with rd_strict_lat so reads
+        # still land in the window).
+        self.t_phy_wrlat = int(self.knobs.get("t_phy_wrlat", 0))
+        self.t_rddata_en = int(self.knobs.get("t_rddata_en", 0))
+        # The tRTW the WIRE must show: gabbro_top_geared floors TIMINGS_RTP_RTW
+        # .tRTW at the PHY read window, so with a long t_rddata_en the floor,
+        # not the CSR, is the spacing the audit holds the controller to.
+        self.trtw_floor = max(0, self.t_rddata_en + self.RD_EN_CYC
+                              - self.t_phy_wrlat)
+        self.jedec["tRTW"] = max(self.t["T_RTW"], self.trtw_floor)
 
     def make_addresses(self, rng, n: int, rows_per_bank: int = 4):
         """Every DFI word touched is touched by ALL of its host beats.
@@ -243,11 +258,14 @@ class GabbroTopTB(GabbroCoreTB):
         await c.write("INIT_TIMING1", t_mrd_wait=w["t_mrd"])
         await c.write("INIT_TIMING2", t_xpr_wait=w["t_xpr"], t_zqinit_wait=w["t_zqinit"])
         # The DFI slave BFM's latency point (gabbro_core_tb drives 0 / 0).
-        await c.write("PHY_TIMING", t_phy_wrlat=0, t_rddata_en=0, refresh_burst=1)
+        await c.write("PHY_TIMING", t_phy_wrlat=self.t_phy_wrlat,
+                      t_rddata_en=self.t_rddata_en, refresh_burst=1)
         # Scheduler / page policy / address map stay at their resets: the
         # product's defaults (hybrid paging, ROW_MAJOR bank_lsb = COL_WIDTH).
         if "t_refi" in k:
             await c.write("TIMINGS_RFC_REFI", tRFC=self.t["T_RFC"], tREFI=int(k["t_refi"]))
+        if "page_mode" in k:
+            await c.write("PAGE_POLICY_CFG", policy_mode=int(k["page_mode"]))
         if k.get("zq_en"):
             await c.write("ZQ_INTERVAL", zq_interval=int(k.get("zq_interval", 0)))
             await c.write("ZQ_CFG", zq_enable=1, t_zqcs=self.t_zqcs)

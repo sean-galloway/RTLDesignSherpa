@@ -93,9 +93,26 @@ MR0..MR3) before that, or restart init after changing them.</p>
 
 #### init_force_restart field
 
-<p>Write 1 to restart the JESD79-3F init sequence from RESET#
-with the current INIT_* and MR0..MR3 values (single pulse,
-reads 0). The data path is held while init runs.</p>
+<p>Write 1 to re-run the JESD79-3F init sequence with the
+current INIT_* and MR0..MR3 values (single pulse, reads 0).
+STATUS.init_done drops the next cycle and no new ACT / RD /
+WR is issued until it is set again; host requests keep
+being accepted and wait in the queues. Before RESET# falls
+the controller quiesces: commands already issued complete,
+every read already issued returns its data, and every open
+bank is closed by a PRE through the normal command path (so
+the bank state and the device agree; DDR3 init sends no
+PREA). Then the INIT_TIMING0.t_init_wait window runs with
+RESET# still high (the command and write-data path drains
+to the pins -- so t_init_wait must cover that drain, at
+least 64 cycles; the 40000 reset value does), RESET# and
+CKE go low, and the power-up
+sequence follows (RESET# low t_init_wait, CKE low
+t_init_wait, tXPR, MR2 / MR3 / MR1 / MR0, ZQCL, tDLLK /
+tZQinit). Queued requests are served after init_done. The same hold
+applies before the first init_done at power-up.
+JESD79-3F does not promise array contents across RESET#:
+software must not rely on data written before the restart.</p>
 
 #### RSVD_31_2 field
 
@@ -133,7 +150,13 @@ EVERY JEDEC timing field in this map is a count of MC cycles of
 COMMAND SPACING: a window programmed to N is enforced as exactly
 N cycles between the two commands. Program the JEDEC value from
 the part datasheet (the host's phase margin included). Resets are
-the gabbro_core T_* defaults (MT41J256M16 at 80 MHz).</p>
+the gabbro_core T_* defaults (MT41J256M16 at 80 MHz).
+CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS here, tWR,
+tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank timers
+(gabbro_core BANK_TW = 5): a value above 31 is enforced as 31,
+i.e. SHORTER than programmed. Every DDR3 bank window at the
+80 MHz board clock is far below it (tRC 5); a build at a faster
+clock or a slower part must raise BANK_TW.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -144,19 +167,19 @@ the gabbro_core T_* defaults (MT41J256M16 at 80 MHz).</p>
 
 #### tRC field
 
-<p>tRC -- MC cycles of command spacing, enforced as exactly N (48.75 ns -&gt; 5)</p>
+<p>tRC -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (48.75 ns -&gt; 5)</p>
 
 #### tRCD field
 
-<p>tRCD -- MC cycles of command spacing, enforced as exactly N (13.75 ns -&gt; 2)</p>
+<p>tRCD -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -&gt; 2)</p>
 
 #### tRP field
 
-<p>tRP -- MC cycles of command spacing, enforced as exactly N (13.75 ns -&gt; 2)</p>
+<p>tRP -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -&gt; 2)</p>
 
 #### tRAS field
 
-<p>tRAS -- MC cycles of command spacing, enforced as exactly N (35 ns -&gt; 4)</p>
+<p>tRAS -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (35 ns -&gt; 4)</p>
 
 ### TIMINGS_RFC_REFI register
 
@@ -174,7 +197,7 @@ refresh options are REF_CTRL.</p>
 
 #### tRFC field
 
-<p>tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -&gt; 22)</p>
+<p>tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -&gt; 22). The recovery counter is 8 bits (gabbro_core RFC_W): above 255 it is enforced as 255</p>
 
 #### tREFI field
 
@@ -241,7 +264,7 @@ MR0's burst-length field. tWR stays a programmable spacing.</p>
 
 #### tWR field
 
-<p>tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N</p>
+<p>tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31</p>
 
 #### bl_dec field
 
@@ -435,11 +458,11 @@ Reset = tRP's reset, i.e. the shared tRP.</p>
 
 #### tRP_AP_RD field
 
-<p>tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
+<p>tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N up to the per-bank timer ceiling of 31</p>
 
 #### tRP_AP_WR field
 
-<p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
+<p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N up to the per-bank timer ceiling of 31</p>
 
 #### RSVD field
 
@@ -464,7 +487,7 @@ below that is raised, never enforced short.</p>
 
 #### tRTP field
 
-<p>Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N</p>
+<p>Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31</p>
 
 #### tRTW field
 
@@ -480,9 +503,14 @@ below that is raised, never enforced short.</p>
 - Base Offset: 0x58
 - Size: 0x4
 
-<p>JESD79-3F power-up waits. t_init_wait is used TWICE: RESET# held
-low, then CKE held low after RESET# rises (500 us at 80 MHz =
-40000). t_dll_wait is tDLLK (512 nCK = 128), waited together with
+<p>JESD79-3F power-up waits. t_init_wait is used THREE times by the
+init sequencer, back to back: (1) after the PHY reports
+dfi_init_complete, before RESET# is driven low (at power-up
+RESET# is already low, so this adds to the RESET# window; on a
+runtime restart RESET# is still HIGH in it and the command path
+drains); (2) RESET# held low; (3) CKE held low after RESET#
+rises. 500 us at 80 MHz = 40000, so power-up spends ~1.5 ms
+here. t_dll_wait is tDLLK (512 nCK = 128), waited together with
 INIT_TIMING2.t_zqinit_wait after the ZQCL.</p>
 
 | Bits| Identifier|Access| Reset|Name|
@@ -492,7 +520,7 @@ INIT_TIMING2.t_zqinit_wait after the ZQCL.</p>
 
 #### t_init_wait field
 
-<p>RESET#-low and CKE-low windows (500 us -&gt; 40000)</p>
+<p>PHY-ready wait, RESET#-low and CKE-low windows, each (500 us -&gt; 40000)</p>
 
 #### t_dll_wait field
 
@@ -530,32 +558,42 @@ cover the larger. 12 nCK = 3 MC cycles + the phase margin -&gt; 4.</p>
 - Size: 0x4
 
 <p>Which DFI sub-phase carries the READ vs WRITE command, to match
-the PHY's rdphase/wrphase contract; sliced to clog2(DFI_RATE)
-bits downstream. gear_ratio is read-only: the gear is the
+the PHY's rdphase/wrphase contract. The fields are 2 bits, one
+per phase of the 4-phase gear this map describes; a build at
+another DFI_RATE clamps a value past its last phase to the last
+phase (never wraps). The reset 0 / 0 is a placeholder carried
+from scoria (its DDR2 a7ddrphy board point), not derived for
+the Genesys2 k7ddrphy at CL 6 / CWL 5: board measurement
+pending (gabbro TASK-001 phase 4). gear_ratio is read-only: the gear is the
 build's DFI_RATE (Genesys2 k7ddrphy nphases 4 -&gt; 2). bl is the
 JEDEC burst length the controller frames DFI words with; it
 must equal MR0's (8 on DDR3).</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 2:0 | rd_phase |  rw  | 0x0 |  — |
-|  3  |  RSVD_3  |   r  | 0x0 |  — |
-| 6:4 | wr_phase |  rw  | 0x0 |  — |
+| 1:0 | rd_phase |  rw  | 0x0 |  — |
+| 3:2 | RSVD_3_2 |   r  | 0x0 |  — |
+| 5:4 | wr_phase |  rw  | 0x0 |  — |
+|  6  |  RSVD_6  |   r  | 0x0 |  — |
 | 8:7 |gear_ratio|   r  | 0x2 |  — |
 | 12:9|    bl    |  rw  | 0x8 |  — |
 |31:13|   RSVD   |   r  | 0x0 |  — |
 
 #### rd_phase field
 
-<p>READ command DFI sub-phase</p>
+<p>READ command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending</p>
 
-#### RSVD_3 field
+#### RSVD_3_2 field
 
 <p>Reserved</p>
 
 #### wr_phase field
 
-<p>WRITE command DFI sub-phase</p>
+<p>WRITE command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending</p>
+
+#### RSVD_6 field
+
+<p>Reserved</p>
 
 #### gear_ratio field
 
@@ -576,8 +614,11 @@ must equal MR0's (8 on DDR3).</p>
 - Size: 0x4
 
 <p>t_phy_wrlat: WRITE command -&gt; dfi_wrdata_en. t_rddata_en: RD
-command -&gt; dfi_rddata_en window. Resets are the scoria board
-point's (1 / 6) that gabbro_core's T_RTW is derived from.
+command -&gt; dfi_rddata_en window. The resets (1 / 6) are
+PLACEHOLDERS carried from scoria's DDR2 a7ddrphy board point,
+not derived for the Genesys2 k7ddrphy at CL 6 / CWL 5; they are
+what gabbro_core's T_RTW default is derived from. Board
+measurement pending (gabbro TASK-001 phase 4).
 memtype is a read-only constant: gabbro is DDR3-only, and the
 field reads 0 in scoria's encoding (0 = DDR3) so software that
 reads it by name identifies the part. refresh_burst: 1..8 REFs
@@ -594,11 +635,11 @@ drained per refresh request.</p>
 
 #### t_phy_wrlat field
 
-<p>t_phy_wrlat (WR cmd -&gt; wrdata_en)</p>
+<p>t_phy_wrlat (WR cmd -&gt; wrdata_en). Reset is a scoria a7ddrphy placeholder, not k7ddrphy CWL 5-derived: board-measure pending</p>
 
 #### t_rddata_en field
 
-<p>t_rddata_en (RD cmd -&gt; rddata_en)</p>
+<p>t_rddata_en (RD cmd -&gt; rddata_en). Reset is a scoria a7ddrphy placeholder, not k7ddrphy CL 6-derived: board-measure pending</p>
 
 #### memtype field
 
@@ -810,7 +851,7 @@ init ZQCL runs regardless.</p>
 
 #### t_zqcs field
 
-<p>tZQCS, held after a grant (64 nCK -&gt; 16)</p>
+<p>tZQCS, held after a grant (64 nCK -&gt; 16); the recovery counter is 8 bits (RFC_W), above 255 enforced as 255</p>
 
 ### ZQ_INTERVAL register
 

@@ -574,17 +574,37 @@ module gabbro_top_geared
     // ---- tRTW FLOOR (granite / scoria BUG-014): a read's data must leave the
     // DQ bus before the write's arrives, so tRTW is never below
     //   t_rddata_en + RD_EN_CYC_TOP - t_phy_wrlat
-    // computed one bit wider and clamped at 0 (granite's 8-bit form wraps to
-    // ~255 when t_phy_wrlat exceeds the read window).
+    // computed one bit wider and clamped to [0, 255] at both ends: at 0 when
+    // t_phy_wrlat exceeds the read window (granite's 8-bit form wraps to ~255
+    // there), and at 255 when the window exceeds the 8-bit tRTW field
+    // (t_rddata_en 255, t_phy_wrlat 0 is 256, which an 8-bit cast wrapped to
+    // a floor of 0 -- no floor at all at the largest read window).
     always_comb begin
         w_t_rtw_floor_raw = 9'(hwif_out.PHY_TIMING.t_rddata_en.value) + 9'(RD_EN_CYC_TOP);
-        if (w_t_rtw_floor_raw > 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value))
-            w_t_rtw_floor = 8'(w_t_rtw_floor_raw - 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value));
-        else
+        if (w_t_rtw_floor_raw <= 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value))
             w_t_rtw_floor = 8'd0;
+        else if ((w_t_rtw_floor_raw - 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value)) > 9'd255)
+            w_t_rtw_floor = 8'd255;
+        else
+            w_t_rtw_floor = 8'(w_t_rtw_floor_raw - 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value));
         w_t_rtw_eff = (hwif_out.TIMINGS_RTP_RTW.tRTW.value > w_t_rtw_floor)
                     ? hwif_out.TIMINGS_RTP_RTW.tRTW.value
                     : w_t_rtw_floor;
+    end
+
+    // ---- DFI_PHASE.rd_phase / wr_phase -> the core's PHW-bit phase ----
+    // The fields are 2 bits, log2 of the 4 phases the map describes
+    // (DFI_PHASE.gear_ratio reads 2). A build at another DFI_RATE takes the
+    // value CLAMPED to its last phase, never wrapped: the slice this replaced
+    // took a 3-bit field's low bits, so phase 4 ran on phase 0.
+    localparam logic [2:0] PHMAX = 3'(DFI_RATE - 1);
+    logic [2:0]     w_rd_phase_x, w_wr_phase_x;
+    logic [PHW-1:0] w_rd_phase, w_wr_phase;
+    always_comb begin
+        w_rd_phase_x = 3'(hwif_out.DFI_PHASE.rd_phase.value);
+        w_wr_phase_x = 3'(hwif_out.DFI_PHASE.wr_phase.value);
+        w_rd_phase   = PHW'((w_rd_phase_x > PHMAX) ? PHMAX : w_rd_phase_x);
+        w_wr_phase   = PHW'((w_wr_phase_x > PHMAX) ? PHMAX : w_wr_phase_x);
     end
 
     // ===================================================================
@@ -715,8 +735,8 @@ module gabbro_top_geared
         .wrlvl_en_o                  (w_wrlvl_en),
         .init_done_o                 (init_done_o),
         // DFI framing
-        .rd_phase_i                  (hwif_out.DFI_PHASE.rd_phase.value[PHW-1:0]),
-        .wr_phase_i                  (hwif_out.DFI_PHASE.wr_phase.value[PHW-1:0]),
+        .rd_phase_i                  (w_rd_phase),
+        .wr_phase_i                  (w_wr_phase),
         .t_phy_wrlat_i               (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i               (hwif_out.PHY_TIMING.t_rddata_en.value),
         .gear_i                      (2'(GEAR_RATIO)),

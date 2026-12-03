@@ -9,6 +9,8 @@ zq_cover
 dual_cover
 rdprio
 rdprio_cover
+restart
+restart_cover
 
 [options]
 # Lockstep equivalence of the MC-011 resolved winner / stale-mask registers
@@ -48,6 +50,14 @@ rdprio: mode bmc
 rdprio: depth 24
 rdprio_cover: mode cover
 rdprio_cover: depth 30
+# gabbro TASK-001: the runtime-restart quiesce (RESTART_QUIESCE = 1, the row
+# lane built): while init_done is low no demand command and nothing but the
+# init command or a close PRE to a pre-ready bank; current-cycle assertions,
+# so k-induction closes at the register depth
+restart: mode prove
+restart: depth 8
+restart_cover: mode cover
+restart_cover: depth 16
 
 [engines]
 equiv: smtbmc bitwuzla
@@ -60,6 +70,8 @@ zq: smtbmc bitwuzla
 zq_cover: smtbmc bitwuzla
 rdprio: smtbmc bitwuzla
 rdprio_cover: smtbmc bitwuzla
+restart: smtbmc bitwuzla
+restart_cover: smtbmc bitwuzla
 
 [script]
 read_verilog -formal cmd_arb_bank_flat.v
@@ -74,6 +86,10 @@ zq: read -formal -sv formal_cmd_arb_bank_dual.sv
 zq_cover: read -formal -sv formal_cmd_arb_bank_dual.sv
 zq: chparam -set HAS_ZQ 1 formal_cmd_arb_bank_dual
 zq_cover: chparam -set HAS_ZQ 1 formal_cmd_arb_bank_dual
+restart: read -formal -sv formal_cmd_arb_bank_dual.sv
+restart_cover: read -formal -sv formal_cmd_arb_bank_dual.sv
+restart: chparam -set RESTART_QUIESCE 1 formal_cmd_arb_bank_dual
+restart_cover: chparam -set RESTART_QUIESCE 1 formal_cmd_arb_bank_dual
 rdprio: read -formal -sv formal_cmd_arb_bank_rdprio.sv
 rdprio_cover: read -formal -sv formal_cmd_arb_bank_rdprio.sv
 equiv_n4: chparam -set NUM_BANKS 4 -set NUM_ENTRIES 4 -set DIR_OWNS_ROWS 0 -set DIR_HOLD_IDLE 0 formal_cmd_arb_bank_equiv
@@ -88,6 +104,8 @@ zq: prep -top formal_cmd_arb_bank_dual
 zq_cover: prep -top formal_cmd_arb_bank_dual
 rdprio: prep -top formal_cmd_arb_bank_rdprio
 rdprio_cover: prep -top formal_cmd_arb_bank_rdprio
+restart: prep -top formal_cmd_arb_bank_dual
+restart_cover: prep -top formal_cmd_arb_bank_dual
 
 [files]
 formal_cmd_arb_bank_equiv.sv

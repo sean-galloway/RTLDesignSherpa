@@ -57,9 +57,26 @@ addrmap gabbro_csr {
         field { sw = r; hw = na; desc = "Reserved (granite init_start: gabbro init starts on dfi_init_complete)"; } RSVD_0[0:0] = 1'b0;
 
         field {
-            desc = "Write 1 to restart the JESD79-3F init sequence from RESET#
-                    with the current INIT_* and MR0..MR3 values (single pulse,
-                    reads 0). The data path is held while init runs.";
+            desc = "Write 1 to re-run the JESD79-3F init sequence with the
+                    current INIT_* and MR0..MR3 values (single pulse, reads 0).
+                    STATUS.init_done drops the next cycle and no new ACT / RD /
+                    WR is issued until it is set again; host requests keep
+                    being accepted and wait in the queues. Before RESET# falls
+                    the controller quiesces: commands already issued complete,
+                    every read already issued returns its data, and every open
+                    bank is closed by a PRE through the normal command path (so
+                    the bank state and the device agree; DDR3 init sends no
+                    PREA). Then the INIT_TIMING0.t_init_wait window runs with
+                    RESET# still high (the command and write-data path drains
+                    to the pins -- so t_init_wait must cover that drain, at
+                    least 64 cycles; the 40000 reset value does), RESET# and
+                    CKE go low, and the power-up
+                    sequence follows (RESET# low t_init_wait, CKE low
+                    t_init_wait, tXPR, MR2 / MR3 / MR1 / MR0, ZQCL, tDLLK /
+                    tZQinit). Queued requests are served after init_done. The same hold
+                    applies before the first init_done at power-up.
+                    JESD79-3F does not promise array contents across RESET#:
+                    software must not rely on data written before the restart.";
             sw = rw; hw = r; singlepulse;
         } init_force_restart[1:1] = 1'b0;
 
@@ -87,12 +104,18 @@ addrmap gabbro_csr {
                 COMMAND SPACING: a window programmed to N is enforced as exactly
                 N cycles between the two commands. Program the JEDEC value from
                 the part datasheet (the host's phase margin included). Resets are
-                the gabbro_core T_* defaults (MT41J256M16 at 80 MHz).";
+                the gabbro_core T_* defaults (MT41J256M16 at 80 MHz).
+                CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS here, tWR,
+                tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank timers
+                (gabbro_core BANK_TW = 5): a value above 31 is enforced as 31,
+                i.e. SHORTER than programmed. Every DDR3 bank window at the
+                80 MHz board clock is far below it (tRC 5); a build at a faster
+                clock or a slower part must raise BANK_TW.";
 
-        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N (48.75 ns -> 5)";   } tRC[7:0]    = 8'd5;
-        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N (13.75 ns -> 2)"; } tRCD[15:8]  = 8'd2;
-        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N (13.75 ns -> 2)";  } tRP[23:16]  = 8'd2;
-        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N (35 ns -> 4)";    } tRAS[31:24] = 8'd4;
+        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (48.75 ns -> 5)";   } tRC[7:0]    = 8'd5;
+        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -> 2)"; } tRCD[15:8]  = 8'd2;
+        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -> 2)";  } tRP[23:16]  = 8'd2;
+        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (35 ns -> 4)";    } tRAS[31:24] = 8'd4;
 
     } TIMINGS_RC_RCD_RP_RAS @ 0x010;
 
@@ -101,7 +124,7 @@ addrmap gabbro_csr {
         desc = "All-bank refresh recovery and interval, MC cycles. The elastic
                 refresh options are REF_CTRL.";
 
-        field { sw = rw; hw = r; desc = "tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -> 22)"; } tRFC[15:0]  = 16'd22;
+        field { sw = rw; hw = r; desc = "tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -> 22). The recovery counter is 8 bits (gabbro_core RFC_W): above 255 it is enforced as 255"; } tRFC[15:0]  = 16'd22;
         field { sw = rw; hw = r; desc = "tREFI -- average refresh interval (7.8 us -> 624)";      } tREFI[31:16] = 16'd624;
 
     } TIMINGS_RFC_REFI @ 0x014;
@@ -127,7 +150,7 @@ addrmap gabbro_csr {
 
         field { sw = r;  hw = w; desc = "CAS latency, decoded from MR0 (mode-register shadow)";       } CL[7:0];
         field { sw = r;  hw = w; desc = "CAS write latency, decoded from MR2 (mode-register shadow)"; } CWL[15:8];
-        field { sw = rw; hw = r; desc = "tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16]     = 8'd5;
+        field { sw = rw; hw = r; desc = "tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31"; } tWR[23:16]     = 8'd5;
         field { sw = r;  hw = w; desc = "Burst length in device beats, decoded from MR0"; } bl_dec[27:24];
         field { sw = r;  hw = na; desc = "Reserved (granite tRFCpb: no per-bank refresh on DDR3)"; } RSVD[31:28] = 4'h0;
 
@@ -142,8 +165,8 @@ addrmap gabbro_csr {
                 hop from that fire to the next ACT, enforced as exactly N.
                 Reset = tRP's reset, i.e. the shared tRP.";
 
-        field { sw = rw; hw = r; desc = "tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N"; } tRP_AP_RD[7:0]  = 8'd2;
-        field { sw = rw; hw = r; desc = "tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N";  } tRP_AP_WR[15:8] = 8'd2;
+        field { sw = rw; hw = r; desc = "tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N up to the per-bank timer ceiling of 31"; } tRP_AP_RD[7:0]  = 8'd2;
+        field { sw = rw; hw = r; desc = "tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N up to the per-bank timer ceiling of 31";  } tRP_AP_WR[15:8] = 8'd2;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
     } TIMINGS_RP_AP @ 0x050;
@@ -155,7 +178,7 @@ addrmap gabbro_csr {
                 (t_rddata_en + read-enable cycles - t_phy_wrlat), so a value
                 below that is raised, never enforced short.";
 
-        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N"; } tRTP[7:0]  = 8'd2;
+        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31"; } tRTP[7:0]  = 8'd2;
         field { sw = rw; hw = r; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N (floored at the PHY read window)"; } tRTW[15:8] = 8'd8;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
@@ -168,15 +191,21 @@ addrmap gabbro_csr {
     reg {
         name = "DFI Command Phase Placement";
         desc = "Which DFI sub-phase carries the READ vs WRITE command, to match
-                the PHY's rdphase/wrphase contract; sliced to clog2(DFI_RATE)
-                bits downstream. gear_ratio is read-only: the gear is the
+                the PHY's rdphase/wrphase contract. The fields are 2 bits, one
+                per phase of the 4-phase gear this map describes; a build at
+                another DFI_RATE clamps a value past its last phase to the last
+                phase (never wraps). The reset 0 / 0 is a placeholder carried
+                from scoria (its DDR2 a7ddrphy board point), not derived for
+                the Genesys2 k7ddrphy at CL 6 / CWL 5: board measurement
+                pending (gabbro TASK-001 phase 4). gear_ratio is read-only: the gear is the
                 build's DFI_RATE (Genesys2 k7ddrphy nphases 4 -> 2). bl is the
                 JEDEC burst length the controller frames DFI words with; it
                 must equal MR0's (8 on DDR3).";
 
-        field { sw = rw; hw = r; desc = "READ command DFI sub-phase";  } rd_phase[2:0]   = 3'd0;
-        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_3[3:3] = 1'b0;
-        field { sw = rw; hw = r; desc = "WRITE command DFI sub-phase"; } wr_phase[6:4]   = 3'd0;
+        field { sw = rw; hw = r; desc = "READ command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending";  } rd_phase[1:0]   = 2'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_3_2[3:2] = 2'b0;
+        field { sw = rw; hw = r; desc = "WRITE command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending"; } wr_phase[5:4]   = 2'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_6[6:6] = 1'b0;
         field { sw = r;  hw = na; desc = "gear_ratio = log2(DFI_RATE). Read-only at log2(GABBRO_DFI_MHZ/GABBRO_ACLK_MHZ) = log2(320/80) = 2."; } gear_ratio[8:7] = 2'd2;
         field { sw = rw; hw = r; desc = "JEDEC burst length (MR0 device beats): 8 on DDR3"; } bl[12:9] = 4'd8;
         field { sw = r;  hw = na; desc = "Reserved (granite row_phase: no row lane on gabbro)"; } RSVD[31:13] = 19'h0;
@@ -186,15 +215,18 @@ addrmap gabbro_csr {
     reg {
         name = "PHY / DFI data timing";
         desc = "t_phy_wrlat: WRITE command -> dfi_wrdata_en. t_rddata_en: RD
-                command -> dfi_rddata_en window. Resets are the scoria board
-                point's (1 / 6) that gabbro_core's T_RTW is derived from.
+                command -> dfi_rddata_en window. The resets (1 / 6) are
+                PLACEHOLDERS carried from scoria's DDR2 a7ddrphy board point,
+                not derived for the Genesys2 k7ddrphy at CL 6 / CWL 5; they are
+                what gabbro_core's T_RTW default is derived from. Board
+                measurement pending (gabbro TASK-001 phase 4).
                 memtype is a read-only constant: gabbro is DDR3-only, and the
                 field reads 0 in scoria's encoding (0 = DDR3) so software that
                 reads it by name identifies the part. refresh_burst: 1..8 REFs
                 drained per refresh request.";
 
-        field { sw = rw; hw = r; desc = "t_phy_wrlat (WR cmd -> wrdata_en)"; } t_phy_wrlat[7:0]   = 8'd1;
-        field { sw = rw; hw = r; desc = "t_rddata_en (RD cmd -> rddata_en)";  } t_rddata_en[15:8]  = 8'd6;
+        field { sw = rw; hw = r; desc = "t_phy_wrlat (WR cmd -> wrdata_en). Reset is a scoria a7ddrphy placeholder, not k7ddrphy CWL 5-derived: board-measure pending"; } t_phy_wrlat[7:0]   = 8'd1;
+        field { sw = rw; hw = r; desc = "t_rddata_en (RD cmd -> rddata_en). Reset is a scoria a7ddrphy placeholder, not k7ddrphy CL 6-derived: board-measure pending";  } t_rddata_en[15:8]  = 8'd6;
         field { sw = r;  hw = na; desc = "0 = DDR3 (read-only: gabbro is DDR3-only)"; } memtype[16:16] = 1'b0;
         field { sw = r;  hw = na; desc = "Reserved";                           } RSVD0[19:17]      = 3'h0;
         field { sw = rw; hw = r; desc = "REFs drained per request (1..8)";     } refresh_burst[23:20] = 4'd1;
@@ -290,12 +322,17 @@ addrmap gabbro_csr {
 
     reg {
         name = "Init Timing 0: tINIT / tDLLK";
-        desc = "JESD79-3F power-up waits. t_init_wait is used TWICE: RESET# held
-                low, then CKE held low after RESET# rises (500 us at 80 MHz =
-                40000). t_dll_wait is tDLLK (512 nCK = 128), waited together with
+        desc = "JESD79-3F power-up waits. t_init_wait is used THREE times by the
+                init sequencer, back to back: (1) after the PHY reports
+                dfi_init_complete, before RESET# is driven low (at power-up
+                RESET# is already low, so this adds to the RESET# window; on a
+                runtime restart RESET# is still HIGH in it and the command path
+                drains); (2) RESET# held low; (3) CKE held low after RESET#
+                rises. 500 us at 80 MHz = 40000, so power-up spends ~1.5 ms
+                here. t_dll_wait is tDLLK (512 nCK = 128), waited together with
                 INIT_TIMING2.t_zqinit_wait after the ZQCL.";
 
-        field { sw = rw; hw = r; desc = "RESET#-low and CKE-low windows (500 us -> 40000)"; } t_init_wait[15:0]  = 16'd40000;
+        field { sw = rw; hw = r; desc = "PHY-ready wait, RESET#-low and CKE-low windows, each (500 us -> 40000)"; } t_init_wait[15:0]  = 16'd40000;
         field { sw = rw; hw = r; desc = "tDLLK (512 nCK -> 128)"; } t_dll_wait[31:16]  = 16'd128;
 
     } INIT_TIMING0 @ 0x058;
@@ -332,7 +369,7 @@ addrmap gabbro_csr {
         field { sw = rw; hw = r; desc = "1 = issue periodic ZQCS";                                   } zq_enable[0:0]    = 1'b0;
         field { sw = rw; hw = r; desc = "0 = request on expiry (baseline); 1 = defer under demand"; } placement[2:1]    = 2'h0;
         field { sw = rw; hw = r; desc = "deferral cap in MC cycles; 0 = uncapped";                   } overdue_max[15:3] = 13'd0;
-        field { sw = rw; hw = r; desc = "tZQCS, held after a grant (64 nCK -> 16)";                  } t_zqcs[31:16]     = 16'd16;
+        field { sw = rw; hw = r; desc = "tZQCS, held after a grant (64 nCK -> 16); the recovery counter is 8 bits (RFC_W), above 255 enforced as 255"; } t_zqcs[31:16]     = 16'd16;
     } ZQ_CFG @ 0x0C4;
 
     reg {

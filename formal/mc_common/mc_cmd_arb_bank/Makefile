@@ -19,8 +19,8 @@ $(GOLD_FLAT): mc_cmd_arb_bank_gold.sv filelists/gold.f
 		$$(grep -v '^+incdir+' $(FLAT_BUILD)/gold.f) > $@.tmp
 	@mv $@.tmp $@
 
-.PHONY: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover all clean
-all: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover
+.PHONY: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart all clean
+all: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart
 equiv: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby equiv
 equiv_n4: $(FLAT) $(GOLD_FLAT)
@@ -42,5 +42,8 @@ rdprio: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby rdprio
 rdprio_cover: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby rdprio_cover
+# gabbro TASK-001: the runtime-restart quiesce, no demand while init_done is low, + cover
+restart: $(FLAT) $(GOLD_FLAT)
+	sby -f cmd_arb_bank.sby restart restart_cover
 clean:
-	rm -rf *_flat.v .flat_build cmd_arb_bank_equiv cmd_arb_bank_equiv_n4 cmd_arb_bank_cover cmd_arb_bank_dual cmd_arb_bank_dual_mc034 cmd_arb_bank_zq cmd_arb_bank_zq_cover cmd_arb_bank_dual_cover cmd_arb_bank_rdprio cmd_arb_bank_rdprio_cover
+	rm -rf *_flat.v .flat_build cmd_arb_bank_equiv cmd_arb_bank_equiv_n4 cmd_arb_bank_cover cmd_arb_bank_dual cmd_arb_bank_dual_mc034 cmd_arb_bank_zq cmd_arb_bank_zq_cover cmd_arb_bank_dual_cover cmd_arb_bank_rdprio cmd_arb_bank_rdprio_cover cmd_arb_bank_restart cmd_arb_bank_restart_cover

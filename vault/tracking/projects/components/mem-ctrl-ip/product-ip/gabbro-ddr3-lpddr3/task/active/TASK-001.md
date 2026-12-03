@@ -91,12 +91,56 @@ Later, not in this task: the DDR3 row lane, read leveling, dynamic ODT.
   per phase on 32-bit DQ); scoria's ceil(DRAM_BL / DFI_RATE) = 2 there would
   capture the empty second cycle as the next read's data.
 
+- 2026-12-03 runtime init restart made safe (the review's open item;
+  uncommitted). `init_restart_i` re-ran RESET# with the controller live: open
+  rows stayed open in the bank timers (DDR3 init sends no PREA), demand kept
+  firing through the re-init (`mc_cmd_arb_bank`'s demand path had no
+  init_done term), and reads on the wire at RESET# never returned (aligner
+  hang). New knob `RESTART_QUIESCE`, default 0 (bit-identical: granite,
+  pumice, scoria, `make equiv equiv_n4` pass), on in gabbro_core:
+  `mc_cmd_arb_bank` fires no demand while init_done is low and closes every
+  open bank with a PRE through the override path (the refresh drain's close);
+  `mc_xddr3_init_sequencer` drops init_done on the edge but holds RESET# / CKE
+  high, waits for gabbro_core's quiesce condition (no bank open, every issued
+  read returned, every committed write's data handed to the DFI plane), runs
+  the S_DFI_INIT t_init_wait with RESET# still high (the command path drains),
+  and drops RESET# / CKE at S_D3_RSTN. Power-up unchanged. Proven by the
+  `restart` / `restart_1clk` cells in dv/tests/top (`restart` fails 9 checks on the old RTL, RESET# fell
+  with all 8 banks open and 40 read bursts in flight) and the `restart` formal
+  task (no demand while !init_done, mutation-checked). Same pass: the review's
+  smaller items (tRTW floor clamps at 255, DFI_PHASE phases 2 bits + clamp,
+  CSR text: PHY placeholders, t_init_wait used three times, timer ceilings)
+  and cells data_h256 / rtw_floor / zq. ISSUE-010 (memory-controllers) filed:
+  a CSR above a narrow timer's range is enforced shorter than programmed.
+
 Open, found by the review, not yet fixed:
-- `init_restart_i` re-runs RESET#, which closes every bank, but DDR3 init
-  sends no PREA, so the bank timers keep their open-row image and the first
-  demand after re-init can be a column to a closed bank; demand is also not
-  held off while `!init_done` outside an init command's cycle (shared with
-  granite at power-up). Needed before any runtime re-init (e.g. the write-
-  leveling MR1 flow) is used.
 - scoria's own Genesys2 build (`scoria_char_harness`, 64 b per phase) has the
   2-cycle read window; not touched here (scoria).
+
+- 2026-12-03 phase 4a, Genesys2 target (no board touched):
+  `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/` (char top / harness /
+  macro on gabbro_top_geared; scoria's k7ddrphy, pin XDC, DFI adapter and
+  bridge by reference; host `gabbro_device.py` / `gabbro_char.py` subclass
+  scoria's). k7ddrphy alignment derived at CL6 / CWL5, 80 MHz, nphases 4:
+  rd_phase 2, wr_phase 3, t_rddata_en 0, t_phy_wrlat 0 plus a one-cycle
+  wrdata register in the harness. Sim gate (host program over the cocotb
+  UART): smoke 64 beats and rows 512 beats, 0 mismatched; three alignment
+  mutants killed. Bitstream at 80 MHz: sys WNS +1.978 ns with 0.200 ns
+  uncertainty; gabbro_top_geared 16,087 LUT / 17,026 FF / 8 BRAM36.
+  `mc_xddr3_zq_ctrl` inferred 32 latches (a CSR input loaded in the async
+  reset branch) -- fixed, seeded on the first cycle out of reset.
+
+Open (board side):
+- PHY leveling (IDELAY taps, read bitslip, write leveling) has no host flow
+  for k7ddrphy yet; reads on silicon mean nothing until it exists (LiteDRAM's
+  BIOS does it at every boot).
+- ODT is never driven by the controller (the DDR3 formatter holds it 0,
+  mc_xddr3_mode_register's odt_o is unused); the harness forces static ODT
+  high after init_done, as LiteDRAM runs. Belongs in gabbro's RTL.
+- The DFI write path has no write-data offset knob; the k7ddrphy wants data
+  one cycle after wrdata_en, met by a harness register.
+- memory-controllers ISSUE-011: the char framework's read CRC reports a match
+  while beats mismatch.
+- scoria's Genesys2 host and build were never exercised (REG.field register
+  names, an unadapted LiteDRAM tcl, a soft reset that drops its own write);
+  gabbro overrides what it uses, scoria untouched.

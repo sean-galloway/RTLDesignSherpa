@@ -91,6 +91,12 @@ module mc_scheduler_plane
     parameter bit DIR_OWNS_ROWS      = 1'b0, // mc_cmd_arb_bank: the bus direction may close the other direction's row
     parameter int DIR_HOLD_IDLE      = 0,    // mc_cmd_arb_bank: hold the direction on a queued head, N idle cycles (0 = off)
     parameter bit HAS_RD_PRIO        = 1'b0, // mc_cmd_arb_bank: build the read-priority direction register (memory-controllers MC-024)
+    // mc_cmd_arb_bank (BANK_PICK only): no demand, close every open bank
+    // while init_done is low (gabbro TASK-001 runtime restart). Needs the
+    // BANK_PICK core and an external, quiescing init sequencer
+    // (HAS_INIT_SEQUENCER 0); the plane refuses to elaborate otherwise.
+    // Single rank: the close and the quiesce look at rank 0 only.
+    parameter bit RESTART_QUIESCE    = 1'b0,
     parameter bit HAS_CMD_HISTORY    = 1'b0,
     // refresh feature reduction (passed to mc_xddr2_refresh_ctrl)
     parameter bit REF_HAS_POSTPONE    = 1'b1,
@@ -332,6 +338,12 @@ module mc_scheduler_plane
     output logic [3:0]                dbg_ref_pending_o,   // refresh backlog (HAS_REFRESH_CTRL; else 0)
     output logic                      dbg_accept_to_pre_o  // the accepted command is a page-timeout PRE
 );
+
+    generate if (RESTART_QUIESCE && ((SCHED_CORE != MC_SCHED_BANK_PICK) || HAS_INIT_SEQUENCER
+                                     || (NUM_RANKS != 1))) begin : g_bad_restart_quiesce
+        $error({"mc_scheduler_plane: RESTART_QUIESCE needs SCHED_CORE = BANK_PICK, ",
+                "HAS_INIT_SEQUENCER = 0 (an external quiescing sequencer) and one rank"});
+    end endgenerate
 
     // ---- internal nets ----
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                 w_bank_act_ready_la;
@@ -854,7 +866,8 @@ module mc_scheduler_plane
             .DIR_OWNS_ROWS(DIR_OWNS_ROWS),
             .DIR_HOLD_IDLE(DIR_HOLD_IDLE),
             .HAS_RD_PRIO (HAS_RD_PRIO),
-            .DUAL_ISSUE  (DUAL_ISSUE)
+            .DUAL_ISSUE  (DUAL_ISSUE),
+            .RESTART_QUIESCE(RESTART_QUIESCE)
         ) u_bank_pick (
             .aclk               (aclk),
             .aresetn            (aresetn),

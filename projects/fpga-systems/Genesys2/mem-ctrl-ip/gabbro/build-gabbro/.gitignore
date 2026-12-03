@@ -1,0 +1,10 @@
+# Vivado output. The bitstream is NOT committed until it has run on the board
+# (feedback: commit board-run bitstreams with their CSVs, git add -f).
+fpga/build/
+fpga/bitstream/
+fpga/reports/
+.flat_filelist.f
+.vivado-build.lock
+vivado*.jou
+vivado*.log
+*.backup.*

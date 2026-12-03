@@ -30,6 +30,28 @@ data cells program a different MR1 so a write is seen to reach the wire.
              DRAM model, 0 wire JEDEC violations, REF on the wire ==
              REF_STATS_REF.VAL.
   data_h64   host AXI 64 (a quarter), DFI_CDC_EN 0 (the board's single clock).
+  data_h256  host AXI 256 == the DFI word: the converters are bypassed (the
+             top's width-equal generate branch), full-strobe beats.
+  rtw_floor  PHY_TIMING.t_rddata_en 12 (the PHY returns data 2 cycles after
+             dfi_rddata_en), so the top's tRTW floor (12 + 1 - 0 = 13) binds
+             over TIMINGS_RTP_RTW.tRTW (8): the wire audit holds RD -> WR to 13,
+             and the cell's own wire trace reports the minimum RD -> WR gap and
+             how many turnarounds it measured.
+  zq         ZQ_CFG.zq_enable + ZQ_INTERVAL programmed BY NAME: ZQCS on the
+             wire, 0 tZQCS / ZQ_bank_open violations, ZQ_STATUS.zqcs_total ==
+             the wire count.
+  restart    CTRL.init_force_restart at runtime, with a NEW MR0 (the WR field
+             moved), static open-page policy so every bank holds a row, and
+             reads outstanding at the restart. On the wire: a PRE to every
+             open bank before RESET# falls and nothing open or in flight in the
+             device when it does (the TB applies the reset to the DFI model:
+             banks closed, pending bursts dropped); no demand command accepted
+             by the scheduler while init_done is low, nothing on the bus while
+             RESET# / CKE is low; MR2, MR3, MR1, MR0 again with the new MR0
+             (and its WR decode read back through WRLVL_STATUS1.mr_wr); every
+             previously open bank's first command after init_done is an ACT;
+             every byte intact, 0 JEDEC violations, no hang. restart_1clk is
+             the same cell at DFI_CDC_EN 0 (the board's single clock).
 
 Pattern B: cocotb_test_* functions, pytest wrappers launch them.
 """
@@ -67,9 +89,20 @@ _PIPE_SLACK = 16
 _MR1_ALT = 0x0044
 
 _CELLS = {
-    "init":     {"n": 0,  "host": 128, "cdc": 1, "mr1": None,     "knobs": {}},
-    "data":     {"n": 96, "host": 128, "cdc": 1, "mr1": _MR1_ALT, "knobs": {}},
-    "data_h64": {"n": 96, "host": 64,  "cdc": 0, "mr1": _MR1_ALT, "knobs": {}},
+    "init":      {"n": 0,  "host": 128, "cdc": 1, "mr1": None,     "knobs": {}},
+    "data":      {"n": 96, "host": 128, "cdc": 1, "mr1": _MR1_ALT, "knobs": {}},
+    "data_h64":  {"n": 96, "host": 64,  "cdc": 0, "mr1": _MR1_ALT, "knobs": {}},
+    "data_h256": {"n": 96, "host": 256, "cdc": 1, "mr1": _MR1_ALT, "knobs": {}},
+    "rtw_floor": {"n": 96, "host": 128, "cdc": 1, "mr1": _MR1_ALT,
+                  "knobs": {"t_rddata_en": 12, "rd_strict_lat": 2}},
+    "zq":        {"n": 96, "host": 128, "cdc": 1, "mr1": _MR1_ALT,
+                  "knobs": {"zq_en": 1, "zq_interval": 150}},
+    # page_mode 1 = PAGE_POLICY_CFG static_open: no auto-precharge, no timeout
+    "restart":   {"n": -1, "host": 128, "cdc": 1, "mr1": _MR1_ALT,
+                  "knobs": {"page_mode": 1}},
+    # the same at the board's single clock (DFI_CDC_EN 0)
+    "restart_1clk": {"n": -1, "host": 128, "cdc": 0, "mr1": _MR1_ALT,
+                     "knobs": {"page_mode": 1}},
 }
 
 
@@ -173,7 +206,9 @@ async def cocotb_test_gabbro_top_geared(dut):
                 f"ZQCL {zqcl}, reset_n rise {rr}, cke rise {cr}, init_done "
                 f"{idone}; CSR decode CL {cl} CWL {cwl} BL {bl} WR {wr}")
 
-    if cell["n"] == 0:
+    if cell["n"] < 0:
+        await _restart_cell(tb, csr, chk, mr, seed)
+    elif cell["n"] == 0:
         c0 = ev.get("counts_at_init_done", {})
         chk(not any(c0.get(_cmd(k), 0) for k in ("ACT", "RD", "WR", "PRE", "REF")),
             f"data-path commands before init_done: {c0}")
@@ -184,6 +219,8 @@ async def cocotb_test_gabbro_top_geared(dut):
             f"idle controller issued data commands: {cnt}")
     else:
         n = cell["n"]
+        if tt == "rtw_floor":
+            tb.start_wire_trace()
         ref0 = await csr.read_field("REF_STATS_REF", "VAL")
         t0 = slave.dram.cycle
         fl, st = await tb.run_traffic(n, seed)
@@ -213,6 +250,29 @@ async def cocotb_test_gabbro_top_geared(dut):
         chk(cnt["REF"] > 0, "no refresh during a data cell: tREFI never expired")
         chk(abs(ref_csr - cnt["REF"]) <= 1,
             f"REF_STATS_REF.VAL {ref_csr} vs {cnt['REF']} REF on the wire")
+        if tt == "rtw_floor":
+            gaps = _rd_wr_gaps(tb.wire)
+            tb.log.info(f"RTW CHECK: floor {tb.trtw_floor} (t_rddata_en "
+                        f"{tb.t_rddata_en}), CSR tRTW {tb.t['T_RTW']}, audit "
+                        f"tRTW {tb.jedec['tRTW']}; {len(gaps)} RD->WR "
+                        f"turnarounds, min gap {min(gaps) if gaps else None}")
+            chk(tb.trtw_floor > tb.t["T_RTW"],
+                f"the floor {tb.trtw_floor} does not bind over tRTW {tb.t['T_RTW']}")
+            chk(len(gaps) >= 8, f"only {len(gaps)} RD -> WR turnarounds measured")
+            chk(gaps and min(gaps) >= tb.trtw_floor,
+                f"RD -> WR {min(gaps) if gaps else None} cycles on the wire, "
+                f"floor {tb.trtw_floor}")
+        if tt == "zq":
+            zqcs = cnt["ZQCS"]
+            total = await csr.read_field("ZQ_STATUS", "zqcs_total")
+            zq_now = tb.counts()["ZQCS"]
+            tb.log.info(f"ZQ CHECK: {zqcs} ZQCS on the wire in traffic, "
+                        f"{zq_now} at the ZQ_STATUS read, zqcs_total {total}")
+            chk(zqcs >= 3, f"only {zqcs} ZQCS on the wire")
+            chk(abs(total - zq_now) <= 1,
+                f"ZQ_STATUS.zqcs_total {total} vs {zq_now} ZQCS on the wire")
+            chk(not tb.violations("tZQCS") and not tb.violations("ZQ_bank_open"),
+                "ZQ violations on the wire")
 
     tb.log.info(f"CSR accesses: {csr.accesses}")
     for _ in range(20):
@@ -220,8 +280,223 @@ async def cocotb_test_gabbro_top_geared(dut):
     assert not fails, f"{len(fails)} check(s) failed:\n  " + "\n  ".join(fails[:12])
 
 
+def _rd_wr_gaps(wire):
+    """Cycles from each WR back to the latest RD before it, for every WR whose
+    previous column was a RD (a bus turnaround)."""
+    gaps, last_rd, last_col = [], None, None
+    for cyc, _p, cmd, _b, _a10 in wire:
+        if cmd in ("RD", "WR"):
+            if cmd == "WR" and last_col == "RD":
+                gaps.append(cyc - last_rd)
+            if cmd == "RD":
+                last_rd = cyc
+            last_col = cmd
+    return gaps
+
+
+async def _safe(coro):
+    """A transfer that may never complete on a broken design: the BFM raises
+    its own timeout, which must become a recorded failure, not a crashed
+    test (an un-awaited task's exception ends the cocotb test)."""
+    try:
+        return True, await coro
+    except Exception as e:      # noqa: BLE001 -- reported by the caller
+        return False, repr(e)
+
+
+async def _restart_cell(tb, csr, chk, mr, seed):
+    """CTRL.init_force_restart with rows open and reads outstanding."""
+    dut, slave = tb.dut, tb.dfi_slave
+    rng = random.Random(seed)
+    tb.start_wire_trace()
+    tb.start_restart_watch(dut.u_top.u_core)
+    rec = tb.rst
+    nb = tb.num_banks
+    host = tb.bytes_per_beat
+    ratio = (tb.dram_beat_bytes * tb.dfi_rate) // host
+    word_cols = (tb.dram_beat_bytes * tb.dfi_rate) // tb.dram_device_bytes
+    bank_bits = (nb - 1).bit_length()
+    rows = {b: rng.randrange(1 << tb.row_width) for b in range(nb)}
+    cols = {b: rng.sample(range(0, 1 << tb.col_width, word_cols), 8)
+            for b in range(nb)}
+
+    def beats(b, col):
+        base = ((((rows[b] << bank_bits) | b) << tb.col_width) | col) \
+            * tb.dram_device_bytes
+        return [base + i * host for i in range(ratio)]
+
+    # A: written before the restart (four DFI words per bank, one row each);
+    # B: written by traffic that arrives while the re-init runs
+    addr_a = [a for b in range(nb) for c in cols[b][:4] for a in beats(b, c)]
+    addr_b = [a for b in range(nb) for c in cols[b][4:6] for a in beats(b, c)]
+    rnd = lambda: int.from_bytes(rng.randbytes(host), "little")
+    model = {}
+    for i in range(0, len(addr_a), 8):
+        grp = addr_a[i:i + 8]
+        vals = [rnd() for _ in grp]
+        await tb._batch([tb._write(j, a, v) for j, (a, v)
+                         in enumerate(zip(grp, vals))], "write")
+        model.update(zip(grp, vals))
+
+    open_before = [i for i, b in enumerate(slave.dram.banks) if b.row is not None]
+    chk(len(open_before) == nb,
+        f"static open page: expected all {nb} banks open before the restart, "
+        f"device model has {open_before}")
+
+    # a NEW MR0: the write-recovery field moved (CL / BL untouched, so the
+    # BFM's latencies still hold); its decode is read back after re-init
+    wr_f = (mr[0] >> 9) & 7
+    new_wr_f = 3 if wr_f != 3 else 4
+    new_mr0 = (mr[0] & ~(7 << 9)) | (new_wr_f << 9)
+    await csr.write("MR0", VAL=new_mr0)
+
+    soft0 = tb.soft_counts()
+    rd0 = tb.counts()["RD"] + tb.counts()["RDA"]
+    rd_tasks = [cocotb.start_soon(_safe(tb._read(j % 8, a)))
+                for j, a in enumerate(addr_a)]
+    for _ in range(4000):
+        await RisingEdge(dut.aclk)
+        if tb.counts()["RD"] + tb.counts()["RDA"] >= rd0 + 4:
+            break
+    t_restart = slave.dram.cycle
+    open_at_restart = [i for i, b in enumerate(slave.dram.banks)
+                       if b.row is not None]
+    rd_on_wire = tb.counts()["RD"] + tb.counts()["RDA"] - rd0
+    tb.log.info(f"RESTART at wire cycle {t_restart}: {rd_on_wire} of "
+                f"{len(addr_a)} reads on the wire, banks open {open_at_restart}")
+    chk(rd_on_wire < len(addr_a), "every read finished before the restart; "
+                                  "none was outstanding")
+    await csr.write("CTRL", init_force_restart=1)
+    vals_b = [rnd() for _ in addr_b]
+    wr_tasks = [cocotb.start_soon(_safe(tb._write(8 + (j % 8), a, v)))
+                for j, (a, v) in enumerate(zip(addr_b, vals_b))]
+
+    for _ in range(40000):
+        await RisingEdge(dut.aclk)
+        if rec["init_done_rises"]:
+            break
+    chk(bool(rec["init_done_rises"]), "init_done never rose after the restart")
+
+    # reads in flight across the restart, then the writes that arrived during
+    # it (each settles: data, or the BFM's own timeout)
+    got, hung = [], []
+    for a, t in zip(addr_a, rd_tasks):
+        ok, v = await t
+        if ok:
+            got.append((a, v))
+        else:
+            hung.append(a)
+            if len(hung) == 1:
+                tb.log.error(f"read 0x{a:08X} across the restart: {v}")
+    chk(not hung, f"{len(hung)} of {len(addr_a)} reads across the restart "
+                  f"never returned (hang), first 0x{hung[0] if hung else 0:08X}")
+    for a, v in got:
+        chk(v == model[a], f"read across the restart 0x{a:08X}: want "
+                           f"0x{model[a]:032X} got 0x{v:032X}")
+    for (a, v), t in zip(zip(addr_b, vals_b), wr_tasks):
+        ok, e = await t
+        if ok:
+            model[a] = v
+        else:
+            chk(False, f"write 0x{a:08X} issued during re-init never "
+                       f"completed: {e}")
+
+    # ---- the restart, as the wire and the scheduler saw it ----
+    falls = rec["reset_falls"]
+    tb.log.info(f"RESTART RECORD: RESET# falls {falls}, CKE falls "
+                f"{rec['cke_falls']}, init_done falls {rec['init_done_falls']} "
+                f"rises {rec['init_done_rises']}, open at fall "
+                f"{rec['open_at_fall']}, pending (rd, wr) at fall "
+                f"{rec['pending_at_fall']}, cmds while RESET#/CKE low "
+                f"{rec['low_cmds'][:4]}, demand while !init_done "
+                f"{rec['dmd_while_init'][:4]}")
+    chk(len(falls) == 1, f"RESET# fell {len(falls)} times after the first init")
+    t_fall = falls[0] if falls else None
+    if falls:
+        chk(rec["open_at_fall"][0] == [],
+            f"banks {rec['open_at_fall'][0]} still open in the device when "
+            f"RESET# fell (cycle {t_fall}): no precharge before the reset")
+        chk(rec["pending_at_fall"][0] == (0, 0),
+            f"(reads, writes) still in flight in the device when RESET# fell "
+            f"(cycle {t_fall}): {rec['pending_at_fall'][0]}")
+        pre_banks = {b for c, _p, cmd, b, _a in tb.wire
+                     if cmd == "PRE" and t_restart <= c < t_fall}
+        chk(set(open_at_restart) <= pre_banks,
+            f"banks open at the restart {open_at_restart}, precharged before "
+            f"RESET# fell {sorted(pre_banks)}")
+    chk(not rec["low_cmds"],
+        f"{len(rec['low_cmds'])} command cycles on the bus while RESET# or CKE "
+        f"was low, first at {rec['low_cmds'][:3]}")
+    chk(not rec["dmd_while_init"],
+        f"{len(rec['dmd_while_init'])} demand commands accepted while "
+        f"init_done was low, first (cycle, op) {rec['dmd_while_init'][:3]}")
+    if falls and rec["init_done_rises"]:
+        t_rise = rec["init_done_rises"][0]
+        dmd = [w for w in tb.wire if t_fall <= w[0] < t_rise
+               and w[2] in ("ACT", "RD", "WR", "PRE", "REF")]
+        chk(not dmd, f"{len(dmd)} ACT/RD/WR/PRE/REF on the wire between "
+                     f"RESET# fall {t_fall} and init_done {t_rise}: {dmd[:3]}")
+        mrs = [m for m in slave.mrs_log if m[0] >= t_fall]
+        chk([b for _, b, _ in mrs] == list(MRS_ORDER),
+            f"re-init MRS order {[b for _, b, _ in mrs]} != {list(MRS_ORDER)}")
+        mr0_w = [a for _, b, a in mrs if b == 0]
+        chk(mr0_w == [new_mr0 | DDR3_DLL_RESET],
+            f"re-init MR0 on the wire {[hex(x) for x in mr0_w]}, expected "
+            f"0x{new_mr0 | DDR3_DLL_RESET:04X} (the new MR0 | DLL reset)")
+        zqcl = [w for w in tb.wire if t_fall <= w[0] < t_rise and w[2] == "ZQ"]
+        chk(len(zqcl) == 1, f"{len(zqcl)} ZQCL in the re-init")
+        # the first command to every previously open bank after init_done
+        first = {}
+        for c, _p, cmd, b, _a in tb.wire:
+            if c >= t_rise and cmd in ("ACT", "RD", "WR", "PRE") and b not in first:
+                first[b] = (c, cmd)
+        bad = {b: v for b, v in first.items()
+               if b in open_at_restart and v[1] != "ACT"}
+        chk(len(set(open_at_restart) & set(first)) >= 4,
+            f"only banks {sorted(first)} saw traffic after the re-init")
+        chk(not bad, f"first command after re-init to a previously open bank "
+                     f"is not an ACT: {bad}")
+        soft = tb.soft_counts()
+        for k in ("no_act_before_rd", "no_act_before_wr", "act_on_active_bank"):
+            chk(soft.get(k, 0) == soft0.get(k, 0),
+                f"DFI model {k}: {soft0.get(k, 0)} -> {soft.get(k, 0)}")
+    exp_wr = {1: 5, 2: 6, 3: 7, 4: 8, 5: 10, 6: 12, 7: 14, 0: 16}[new_wr_f]
+    mr_wr = await csr.read_field("WRLVL_STATUS1", "mr_wr")
+    chk(mr_wr == exp_wr, f"WRLVL_STATUS1.mr_wr {mr_wr} after re-init, the new "
+                         f"MR0 encodes {exp_wr}")
+    chk(await csr.read_field("STATUS", "init_done") == 1,
+        "STATUS.init_done not 1 after the re-init")
+
+    # ---- every byte, after the restart ----
+    every = list(model)
+    mism, lost = 0, 0
+    for i in range(0, len(every), 8):
+        grp = every[i:i + 8]
+        res = [await t for t in [cocotb.start_soon(_safe(tb._read(j, a)))
+                                 for j, a in enumerate(grp)]]
+        for a, (ok, v) in zip(grp, res):
+            if not ok:
+                lost += 1
+            elif v != model[a]:
+                mism += 1
+                if mism <= 4:
+                    chk(False, f"read-back 0x{a:08X}: want 0x{model[a]:032X} "
+                               f"got 0x{v:032X}")
+        if lost:
+            break
+    chk(lost == 0, f"read-back after the restart hung ({lost} reads lost)")
+    chk(mism == 0, f"{mism} of {len(every)} host beats wrong after the restart")
+    viol = slave.jedec_violations
+    tb.log.info(f"RESTART CHECK: {len(every)} beats read back, {mism} wrong; "
+                f"commands {tb.counts()}; jedec_checks {slave.jedec_checks}, "
+                f"violations {len(viol)}; wire PREs to banks before RESET# "
+                f"ok; new MR0 0x{new_mr0:04X} WR {exp_wr}")
+    chk(not viol, f"{len(viol)} JEDEC violations; first {viol[:3]}")
+
+
 _GATE = ["init", "data"]
-_FUNC = _GATE + ["data_h64"]
+_FUNC = _GATE + ["data_h64", "data_h256", "rtw_floor", "zq", "restart",
+                 "restart_1clk"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)

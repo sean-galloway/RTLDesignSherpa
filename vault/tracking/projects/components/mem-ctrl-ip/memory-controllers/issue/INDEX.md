@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-010** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-012** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 3 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 8 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -29,6 +29,14 @@ exactly one state by construction rather than by discipline.
   `TEST_REF_ALIGN` does not pin them; the controllers were proven
   cycle-identical. Filed 2026-12-01 from MC-033.
   [open/ISSUE-009.md](open/ISSUE-009.md).
+- **ISSUE-011** -- the char framework's read CRC reports "match" while 30-64 of
+  64 beats mismatch (three gabbro alignment mutants); only beats_mismatched
+  caught them. [open/ISSUE-011.md](open/ISSUE-011.md).
+- **ISSUE-010** -- a timing CSR above a narrow timer's range (`TW`, `RFC_W`)
+  saturates to the maximum, i.e. is enforced SHORTER than programmed; the
+  parameter notes call it "conservative, never unsafe". No shipped clock
+  reaches the ceiling. Filed 2026-12-03 from gabbro TASK-001.
+  [open/ISSUE-010.md](open/ISSUE-010.md).
 
 ## Closed
 

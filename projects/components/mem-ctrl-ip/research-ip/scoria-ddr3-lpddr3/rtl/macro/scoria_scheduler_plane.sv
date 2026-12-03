@@ -228,6 +228,7 @@ module scoria_scheduler_plane
         .mr2_i              (mr2_i),
         .mr3_i              (mr3_i),
         .init_restart_i     (init_restart_i),
+        .quiesce_done_i     (1'b1),         // RESTART_QUIESCE off (default): unused
         .dfi_init_start_o   (dfi_init_start_o),
         .dfi_init_complete_i(dfi_init_complete_i),
         .mr_seq_we_o        (mr_seq_we),

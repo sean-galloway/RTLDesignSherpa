@@ -30,7 +30,11 @@ module formal_cmd_arb_bank_dual #(
     parameter bit ROW_FIRE_STALE  = 1'b0,
     // gabbro TASK-001: the ZQ branch built (the zq task): no command, either
     // lane, inside tZQCS after a ZQCS (JESD79-3F 5.5)
-    parameter bit HAS_ZQ          = 1'b0
+    parameter bit HAS_ZQ          = 1'b0,
+    // gabbro TASK-001: the runtime-restart quiesce (the restart task): while
+    // init_done is low nothing fires but the init sequencer's command or a
+    // close PRE to a bank whose live pre-ready gate is open
+    parameter bit RESTART_QUIESCE = 1'b0
 ) (
     input logic clk,
     input logic rst_n
@@ -82,7 +86,8 @@ module formal_cmd_arb_bank_dual #(
     mc_cmd_arb_bank #(.NUM_RANKS(1), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
                    .NUM_ENTRIES(NUM_ENTRIES), .LA(LA), .DUAL_ISSUE(1'b1),
                    .AP_DRAIN_ARMED(AP_DRAIN_ARMED), .AP_SIBLING_HOLD(AP_SIBLING_HOLD),
-                   .ROW_FIRE_STALE(ROW_FIRE_STALE), .HAS_ZQ(HAS_ZQ)) dut (
+                   .ROW_FIRE_STALE(ROW_FIRE_STALE), .HAS_ZQ(HAS_ZQ),
+                   .RESTART_QUIESCE(RESTART_QUIESCE)) dut (
         .aclk(clk), .aresetn(rst_n), .page_policy_i(page_policy), .dual_issue_en_i(dual_issue_en),
         .ap_mode_en_i(ap_mode_en), .ap_close_i(ap_close), .ap_conflict_only_i(ap_conflict_only),
         .drain_close_ok_i(drain_close_ok), .timeout_pre_req_i(timeout_pre_req), .timeout_pre_bank_i(timeout_pre_bank),
@@ -169,6 +174,27 @@ module formal_cmd_arb_bank_dual #(
             a_zq_quiet: assert (f_zq_left == 4'd0 || !((cmd_valid && cmd_ready) || lane_fire));
             c_zq:       cover (zq_grant);
             c_zq_then_cmd: cover ($past(zq_grant, 7) && cmd_valid && cmd_ready);
+        end
+    end endgenerate
+
+    // ---- RESTART_QUIESCE: no demand while init_done is low ---------------
+    // Free inputs throughout: init_done drops and rises at will, the head
+    // records and timers are anything. Every assertion is on the current
+    // cycle's signals (k-induction closes at the register depth).
+    localparam [4:0] OP_PRE = 5'h06;
+    generate if (RESTART_QUIESCE) begin : g_restart_prop
+        always @(posedge clk) if (rst_n && !init_done) begin
+            // no demand command: no ACT / column event, no timeout PRE, no
+            // row-lane command
+            a_rq_no_dmd:  assert (!(evt_act || evt_rd || evt_wr || evt_ap
+                                    || cmd_timeout_pre || lane_fire));
+            // what fires is the init sequencer's command, or a PRE into a
+            // bank whose LIVE pre-ready gate is open (tRAS / tRTP / tWR met)
+            a_rq_only:    assert (!cmd_valid || init_cmd_valid
+                                  || ((cmd_op == OP_PRE) && pre_rdy[cmd_bank]));
+            // the close does happen, and an init command still passes
+            c_rq_close:   cover  (cmd_valid && !init_cmd_valid && (cmd_op == OP_PRE));
+            c_rq_init:    cover  (cmd_valid && init_cmd_valid);
         end
     end endgenerate
 
