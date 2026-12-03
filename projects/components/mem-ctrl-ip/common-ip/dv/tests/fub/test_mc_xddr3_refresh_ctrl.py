@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2024-2026 sean galloway
 
-"""Unit test for `scoria_refresh_ctrl` -- tREFI, postpone/pullin, REFpb rotor.
+"""Unit test for `mc_xddr3_refresh_ctrl` -- tREFI, postpone/pullin, REFpb rotor.
 
 Ported in shape from pumice's test_refresh_ctrl, but the REFpb rotor gets
 cases pumice's does not, because the rotor is a MIRROR of state inside the
@@ -164,7 +164,7 @@ class RefTB(TBBase):
 
 
 @cocotb.test(timeout_time=30, timeout_unit="ms")
-async def cocotb_test_scoria_refresh_ctrl(dut):
+async def cocotb_test_mc_xddr3_refresh_ctrl(dut):
     tt = os.environ.get("TEST_TYPE", "smoke")
     tb = RefTB(dut)
     fails = []
@@ -512,19 +512,19 @@ _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
 
 
 @pytest.mark.parametrize("test_type", _PARAMS)
-def test_scoria_refresh_ctrl(request, test_type):
+def test_mc_xddr3_refresh_ctrl(request, test_type):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    dut_name = "scoria_refresh_ctrl"
-    test_name = f"test_scoria_refresh_ctrl_{test_type}"
+    dut_name = "mc_xddr3_refresh_ctrl"
+    test_name = f"test_mc_xddr3_refresh_ctrl_{test_type}"
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path=("projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/"
-                       "rtl/filelists/fub/scoria_refresh_ctrl.f"))
+        filelist_path=("projects/components/mem-ctrl-ip/common-ip/"
+                       "rtl/filelists/fub/mc_xddr3_refresh_ctrl.f"))
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True); os.makedirs(log_dir, exist_ok=True)
     run(python_search=[tests_dir], verilog_sources=verilog_sources,
         includes=includes, toplevel=dut_name, module=module,
-        testcase="cocotb_test_scoria_refresh_ctrl",
+        testcase="cocotb_test_mc_xddr3_refresh_ctrl",
         sim_build=sim_build, simulator="verilator",
         parameters={"NUM_BANKS": str(NUM_BANKS)},
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,

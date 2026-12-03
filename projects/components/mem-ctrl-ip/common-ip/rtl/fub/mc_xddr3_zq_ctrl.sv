@@ -4,7 +4,7 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: scoria_zq_ctrl
+// Module: mc_xddr3_zq_ctrl
 // Purpose: Periodic ZQ calibration (ZQCS) as MAINTENANCE TRAFFIC.
 //
 //          NEW in scoria -- DDR2 has no ZQ calibration, so pumice has no
@@ -48,8 +48,8 @@
 
 `include "reset_defs.svh"
 
-module scoria_zq_ctrl
-    import scoria_pkg::*;
+module mc_xddr3_zq_ctrl
+    import mc_common_pkg::*;
 (
     input  logic        mc_clk,
     input  logic        mc_rst_n,
@@ -120,7 +120,7 @@ module scoria_zq_ctrl
             // below reloads from the input before anything can fire. But that
             // makes this module's correctness depend on two other modules'
             // reset values, which is the kind of coupling that breaks quietly
-            // when one of them changes. Found by test_scoria_zq_ctrl's
+            // when one of them changes. Found by test_mc_xddr3_zq_ctrl's
             // overdue_needs_demand_and_expiry, which holds enable high through
             // reset -- a configuration the CSRs cannot currently produce and
             // a unit test can.
@@ -219,4 +219,4 @@ module scoria_zq_ctrl
         end
     end)
 
-endmodule : scoria_zq_ctrl
+endmodule : mc_xddr3_zq_ctrl

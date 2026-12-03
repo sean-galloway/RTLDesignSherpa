@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2024-2026 sean galloway
 
-"""Unit test for `scoria_cmd_history_checker` -- auditing the auditor.
+"""Unit test for `mc_cmd_history_checker` -- auditing the auditor.
 
 Every integration test that reports "no JEDEC violations" is reporting what
 THIS block says, so a check that cannot fire makes all of them vacuous. Two
@@ -105,7 +105,7 @@ class HistTB(TBBase):
 
 
 @cocotb.test(timeout_time=30, timeout_unit="ms")
-async def cocotb_test_scoria_cmd_history_checker(dut):
+async def cocotb_test_mc_cmd_history_checker(dut):
     tt = os.environ.get("TEST_TYPE", "legal_at_the_minimum")
     tb = HistTB(dut)
     await tb.setup()
@@ -251,15 +251,15 @@ _PARAMS = ([c for c in _CASES if c[0] in _GATE_NAMES]
 
 
 @pytest.mark.parametrize("test_type, windows, fatal_text", _PARAMS)
-def test_scoria_cmd_history_checker(request, test_type, windows, fatal_text,
+def test_mc_cmd_history_checker(request, test_type, windows, fatal_text,
                                     capfd, caplog):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    dut_name = "scoria_cmd_history_checker"
-    test_name = f"test_scoria_cmd_history_checker_{test_type}"
+    dut_name = "mc_cmd_history_checker"
+    test_name = f"test_mc_cmd_history_checker_{test_type}"
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path=("projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/"
-                       "rtl/filelists/fub/scoria_cmd_history_checker.f"))
+        filelist_path=("projects/components/mem-ctrl-ip/common-ip/"
+                       "rtl/filelists/fub/mc_cmd_history_checker.f"))
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True); os.makedirs(log_dir, exist_ok=True)
     params = {"NUM_BANKS": "8", "DEPTH": str(DEPTH)}
@@ -267,7 +267,7 @@ def test_scoria_cmd_history_checker(request, test_type, windows, fatal_text,
     kwargs = dict(
         python_search=[tests_dir], verilog_sources=verilog_sources,
         includes=includes, toplevel=dut_name, module=module,
-        testcase="cocotb_test_scoria_cmd_history_checker",
+        testcase="cocotb_test_mc_cmd_history_checker",
         sim_build=sim_build, simulator="verilator", parameters=params,
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,
                    "TEST_LEVEL": _TEST_LEVEL, "COCOTB_LOG_LEVEL": "INFO",

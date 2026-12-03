@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2024-2026 sean galloway
 
-"""Unit test for `scoria_mode_register` -- MR storage plus the DDR3 live decode.
+"""Unit test for `mc_xddr3_mode_register` -- MR storage plus the DDR3 live decode.
 
 Adapted from pumice's test_mode_register, but the DDR3 decodes are NOT the DDR2
 ones and three of them are where this module is most likely to be wrong:
@@ -118,7 +118,7 @@ class MrTB(TBBase):
 
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")
-async def cocotb_test_scoria_mode_register(dut):
+async def cocotb_test_mc_xddr3_mode_register(dut):
     test_type = os.environ.get("TEST_TYPE", "smoke_ddr3")
     tb = MrTB(dut)
     fails = []
@@ -264,13 +264,13 @@ _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FULL}.get(_TEST_LEVEL, _FUNC)
 
 @pytest.mark.parametrize("test_type,num_ranks", _PARAMS,
                          ids=[f"{t[0]}-nr{t[1]}" for t in _PARAMS])
-def test_scoria_mode_register(request, test_type, num_ranks):
+def test_mc_xddr3_mode_register(request, test_type, num_ranks):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    dut_name = "scoria_mode_register"
-    test_name = f"test_scoria_mode_register_{test_type}_nr{num_ranks}"
+    dut_name = "mc_xddr3_mode_register"
+    test_name = f"test_mc_xddr3_mode_register_{test_type}_nr{num_ranks}"
 
-    filelist_path = ("projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/"
-                     "rtl/filelists/fub/scoria_mode_register.f")
+    filelist_path = ("projects/components/mem-ctrl-ip/common-ip/"
+                     "rtl/filelists/fub/mc_xddr3_mode_register.f")
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root, filelist_path=filelist_path)
 
@@ -292,7 +292,7 @@ def test_scoria_mode_register(request, test_type, num_ranks):
     run(python_search=[tests_dir],
         verilog_sources=verilog_sources, includes=includes,
         toplevel=dut_name, module=module,
-        testcase="cocotb_test_scoria_mode_register",
+        testcase="cocotb_test_mc_xddr3_mode_register",
         sim_build=sim_build, simulator="verilator",
         extra_env=extra_env, parameters=parameters,
         compile_args=["+define+USE_ASYNC_RESET"],

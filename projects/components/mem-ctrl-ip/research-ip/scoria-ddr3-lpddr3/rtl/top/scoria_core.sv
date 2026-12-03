@@ -320,7 +320,7 @@ module scoria_core
     //      rank, so 0 (rank 0 selected) is the only legal value.
     //   2. the CS-UNDER-TRAINING indicator during write leveling / read
     //      training. scoria HAS a write-leveling interface
-    //      (scoria_wrlvl_ifc, dfi_phy_wrlvl_cs_n_o), so this role is live --
+    //      (mc_xddr3_wrlvl_ifc, dfi_phy_wrlvl_cs_n_o), so this role is live --
     //      it is just degenerate at one rank, where the CS under training is
     //      always CS0. A multi-rank scoria must drive these from the granted
     //      command's rank AND from the rank being levelled.
@@ -866,7 +866,7 @@ module scoria_core
     // ======================================================================
     // Plane 2b: training wrapper (ZQ + write-leveling)
     // ======================================================================
-    scoria_training_plane #(
+    mc_xddr3_training_plane #(
         .NUM_CS(NUM_CS),
         .CSW   ((NUM_CS > 1) ? $clog2(NUM_CS) : 1)
     ) u_train_plane (

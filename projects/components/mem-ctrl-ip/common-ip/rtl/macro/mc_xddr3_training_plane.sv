@@ -4,9 +4,9 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: scoria_training_plane
+// Module: mc_xddr3_training_plane
 // Purpose: Scoria-specific wrapper around the common mc_training_plane shell.
-//          Owns the rock-side training FUBs (scoria_zq_ctrl, scoria_wrlvl_ifc).
+//          Owns the rock-side training FUBs (mc_xddr3_zq_ctrl, mc_xddr3_wrlvl_ifc).
 //          ZQ calibration is the only command-channel source, so it occupies
 //          slot 0 of the shell; slot 1 is tied off. Write-leveling owns the
 //          DFI training pins directly and does not use the command channel.
@@ -21,8 +21,7 @@
 
 `include "reset_defs.svh"
 
-module scoria_training_plane
-    import scoria_pkg::*;
+module mc_xddr3_training_plane
     import mc_common_pkg::*;   // Vivado: pkg export of the family symbols is not honored; import explicitly
 #(
     parameter int NUM_CS = 1,
@@ -96,13 +95,13 @@ module scoria_training_plane
     logic w_zq_run;
     assign w_zq_run = zq_enable_i && init_done_i && (memtype_i == MEMTYPE_DDR3);
 
-    scoria_zq_ctrl u_zq (
+    mc_xddr3_zq_ctrl u_zq (
         .mc_clk             (mc_clk),
         .mc_rst_n           (mc_rst_n),
         .enable_i           (w_zq_run),
         .t_zqcs_interval_i  (zq_interval_i),
         .t_zqcs_i           (t_zqcs_i),
-        .demand_i           (1'b0),          // scoria_zq_ctrl does not use demand
+        .demand_i           (1'b0),          // mc_xddr3_zq_ctrl does not use demand
         .placement_i        (zq_placement_i),
         .overdue_max_i      (zq_overdue_max_i),
         .zq_req_o           (w_zq_req),
@@ -113,7 +112,7 @@ module scoria_training_plane
         .obs_overdue_o      (zq_overdue_o)
     );
 
-    scoria_wrlvl_ifc #(
+    mc_xddr3_wrlvl_ifc #(
         .NUM_CS(NUM_CS),
         .CSW   (CSW)
     ) u_wrlvl (
@@ -187,4 +186,4 @@ module scoria_training_plane
         .cal_valid_o     ()
     );
 
-endmodule : scoria_training_plane
+endmodule : mc_xddr3_training_plane

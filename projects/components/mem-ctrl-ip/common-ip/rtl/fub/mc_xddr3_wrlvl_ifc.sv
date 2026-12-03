@@ -4,7 +4,7 @@
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
-// Module: scoria_wrlvl_ifc
+// Module: mc_xddr3_wrlvl_ifc
 // Purpose: The DDR3 write-leveling INTERFACE. Not the search.
 //
 //          NEW in scoria -- DDR2 has no write leveling, so pumice has no
@@ -57,8 +57,8 @@
 
 `include "reset_defs.svh"
 
-module scoria_wrlvl_ifc
-    import scoria_pkg::*;
+module mc_xddr3_wrlvl_ifc
+    import mc_common_pkg::*;
 #(
     parameter int NUM_CS = 1,
     parameter int CSW    = (NUM_CS > 1) ? $clog2(NUM_CS) : 1
@@ -67,7 +67,7 @@ module scoria_wrlvl_ifc
     input  logic             mc_rst_n,
 
     // ----- mode: the DRAM is in write-leveling mode iff MR1[7] is set.
-    //       Driven from scoria_mode_register.wrlvl_en_o, which is the
+    //       Driven from mc_xddr3_mode_register.wrlvl_en_o, which is the
     //       authority: JESD79-3F says the DRAM enters leveling mode when A7
     //       in MR1 is high and exits when it is low.
     input  logic             wrlvl_en_i,
@@ -181,7 +181,7 @@ module scoria_wrlvl_ifc
                         // t_wlmrd_max part-way through and gets WL_TIMEOUT with
                         // obs_timeout set -- which reads as "leveling failed"
                         // on a pass that was working. Caught by
-                        // test_scoria_wrlvl_ifc's sweep_does_not_spuriously_
+                        // test_mc_xddr3_wrlvl_ifc's sweep_does_not_spuriously_
                         // timeout at strobe 8 of 8, attempts 7.
                         r_since_mrd <= 16'd0;
                     end else if (w_max_armed && (r_since_mrd >= t_wlmrd_max_i)) begin
@@ -268,4 +268,4 @@ module scoria_wrlvl_ifc
         end
     end)
 
-endmodule : scoria_wrlvl_ifc
+endmodule : mc_xddr3_wrlvl_ifc

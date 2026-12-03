@@ -113,11 +113,11 @@ async def cocotb_test_scoria_cmd_arbiter(dut):
         j = await wait_for(tb, lambda: is_op(OP_ZQCS))
         chk(j is not None,
             f"with every bank idle and zq_req high, no ZQCS issued (saw "
-            f"{tb.op_name()}) -- scoria_zq_ctrl holds the request until it is "
+            f"{tb.op_name()}) -- mc_xddr3_zq_ctrl holds the request until it is "
             f"granted, so the calibration would never happen")
         if j is not None:
             chk(tb.strobes()['zq_grant'] == 1,
-                "ZQCS issued without zq_grant_o -- scoria_zq_ctrl never learns "
+                "ZQCS issued without zq_grant_o -- mc_xddr3_zq_ctrl never learns "
                 "its request was taken and re-requests forever")
 
     elif tt == "zq_window_blocks_all_commands":
@@ -335,7 +335,7 @@ async def cocotb_test_scoria_cmd_arbiter(dut):
             f"the arm issued {tb.op_name()} while it could not close bank 2")
 
     elif tt == "zq_grant_pulses_once":
-        # scoria_zq_ctrl counts grants. A grant held for two cycles counts two
+        # mc_xddr3_zq_ctrl counts grants. A grant held for two cycles counts two
         # calibrations and moves the next interval; one missed leaves the
         # request asserted forever.
         tb.all_banks_ready(True)
@@ -356,7 +356,7 @@ async def cocotb_test_scoria_cmd_arbiter(dut):
             await tb.step()
         chk(hi == 0,
             f"zq_grant was still high for {hi} further cycles after the ZQCS "
-            f"fired -- scoria_zq_ctrl would count {hi + 1} calibrations for "
+            f"fired -- mc_xddr3_zq_ctrl would count {hi + 1} calibrations for "
             f"one command")
 
     elif tt == "column_pick_smoke":
@@ -415,7 +415,7 @@ async def cocotb_test_scoria_cmd_arbiter(dut):
         # the same cycle, so a suite that never stalls the sink cannot tell
         # them apart -- and under backpressure they are not the same at all.
         # The ungated version asserts the grant for EVERY stalled cycle, so
-        # scoria_zq_ctrl counts calibrations that never reached the DRAM and
+        # mc_xddr3_zq_ctrl counts calibrations that never reached the DRAM and
         # moves its interval on each one. refresh_grant_o has the identical
         # shape and the identical consequence for the refresh credit.
         tb.all_banks_ready(True)
@@ -434,7 +434,7 @@ async def cocotb_test_scoria_cmd_arbiter(dut):
         chk(held == 0,
             f"zq_grant asserted on {held} of 10 cycles while the command sink "
             f"refused the ZQCS. The grant must follow the ACCEPTED fire: "
-            f"scoria_zq_ctrl treats each one as a completed calibration.")
+            f"mc_xddr3_zq_ctrl treats each one as a completed calibration.")
         tb.set_cmd_ready(True)
         j = await wait_for(tb, lambda: tb.strobes()['zq_grant'] == 1, limit=20)
         chk(j is not None, "zq_grant never came after the sink resumed")
@@ -455,7 +455,7 @@ async def cocotb_test_scoria_cmd_arbiter(dut):
             await tb.step()
         chk(held == 0,
             f"refresh_grant asserted on {held} of 10 stalled cycles -- "
-            f"scoria_refresh_ctrl would retire a refresh the DRAM never got")
+            f"mc_xddr3_refresh_ctrl would retire a refresh the DRAM never got")
         tb.set_cmd_ready(True)
         j = await wait_for(tb, lambda: tb.strobes()['grant'] == 1, limit=20)
         chk(j is not None, "refresh_grant never came after the sink resumed")

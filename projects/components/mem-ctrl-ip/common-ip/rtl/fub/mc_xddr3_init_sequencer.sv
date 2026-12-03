@@ -67,8 +67,7 @@
 
 `include "reset_defs.svh"
 
-module scoria_init_sequencer
-    import scoria_pkg::*;
+module mc_xddr3_init_sequencer
     import mc_common_pkg::*;   // Vivado: pkg export of the family symbols is not honored; import explicitly
 #(
     parameter int ROW_WIDTH = 14,
@@ -291,7 +290,7 @@ r_next  <= S_RESET;
                 // S_RESET -> S_DFI_INIT -> S_L_RESET -> S_RESET forever and
                 // init never completed. Dropped when this sequencer was ported
                 // from pumice, which has the equivalent LPDDR2 chain wired.
-                // Found by test_scoria_init_sequencer's lpddr3_path_differs.
+                // Found by test_mc_xddr3_init_sequencer's lpddr3_path_differs.
                 S_L_RESET:  begin r_wait <= W_INIT; r_next <= S_L_ZQ;  r_state <= S_WAIT; end
                 S_L_ZQ:     begin r_wait <= W_DLL;  r_next <= S_L_MR1; r_state <= S_WAIT; end
                 S_L_MR1:    begin r_wait <= W_MRD;  r_next <= S_L_MR2; r_state <= S_WAIT; end
@@ -449,4 +448,4 @@ r_next  <= S_RESET;
 
     wire _unused = &{1'b0, zqcl_grant_i};
 
-endmodule : scoria_init_sequencer
+endmodule : mc_xddr3_init_sequencer

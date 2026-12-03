@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2024-2026 sean galloway
 
-"""Unit test for `scoria_wrlvl_ifc` -- DDR3 write leveling, host-driven.
+"""Unit test for `mc_xddr3_wrlvl_ifc` -- DDR3 write leveling, host-driven.
 
 No pumice equivalent: DDR2 has no write leveling, so this module has never
 executed. Written from its contract.
@@ -116,7 +116,7 @@ class WlTB(TBBase):
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-async def cocotb_test_scoria_wrlvl_ifc(dut):
+async def cocotb_test_mc_xddr3_wrlvl_ifc(dut):
     tt = os.environ.get("TEST_TYPE", "smoke")
     tb = WlTB(dut)
     fails = []
@@ -295,19 +295,19 @@ _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
 
 
 @pytest.mark.parametrize("test_type", _PARAMS)
-def test_scoria_wrlvl_ifc(request, test_type):
+def test_mc_xddr3_wrlvl_ifc(request, test_type):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    dut_name = "scoria_wrlvl_ifc"
-    test_name = f"test_scoria_wrlvl_ifc_{test_type}"
+    dut_name = "mc_xddr3_wrlvl_ifc"
+    test_name = f"test_mc_xddr3_wrlvl_ifc_{test_type}"
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path=("projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/"
-                       "rtl/filelists/fub/scoria_wrlvl_ifc.f"))
+        filelist_path=("projects/components/mem-ctrl-ip/common-ip/"
+                       "rtl/filelists/fub/mc_xddr3_wrlvl_ifc.f"))
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True); os.makedirs(log_dir, exist_ok=True)
     run(python_search=[tests_dir], verilog_sources=verilog_sources,
         includes=includes, toplevel=dut_name, module=module,
-        testcase="cocotb_test_scoria_wrlvl_ifc",
+        testcase="cocotb_test_mc_xddr3_wrlvl_ifc",
         sim_build=sim_build, simulator="verilator",
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,
                    "TEST_LEVEL": _TEST_LEVEL, "COCOTB_LOG_LEVEL": "INFO",

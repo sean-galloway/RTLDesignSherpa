@@ -115,7 +115,7 @@ class CmdPathTB(TBBase):
     async def drive(self, word):
         """Present one command and step to the cycle its wire appears on.
 
-        scoria_dfi_cmd_formatter (rock-local formatter) has STRICT-FLOP outputs, so the DFI buses show
+        mc_xddr3_dfi_cmd_formatter (rock-local formatter) has STRICT-FLOP outputs, so the DFI buses show
         the command one cycle after it is presented. Reading them in the
         presenting cycle sees the PREVIOUS command -- which, from reset, is an
         idle bus, and every phase check then reads "nothing was driven" no

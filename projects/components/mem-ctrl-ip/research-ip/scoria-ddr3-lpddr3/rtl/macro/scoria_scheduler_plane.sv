@@ -207,7 +207,7 @@ module scoria_scheduler_plane
     // =======================================================================
     // Rock-specific children.
     // =======================================================================
-    scoria_init_sequencer #(
+    mc_xddr3_init_sequencer #(
         .NUM_BANKS(NUM_BANKS),
         .ROW_WIDTH(ROW_WIDTH)
     ) u_init (
@@ -242,7 +242,7 @@ module scoria_scheduler_plane
         .init_done_o        (init_done)
     );
 
-    scoria_mode_register #(
+    mc_xddr3_mode_register #(
         .NUM_RANKS(NUM_RANKS)
     ) u_mode_reg (
         .mc_clk        (aclk),
@@ -267,7 +267,7 @@ module scoria_scheduler_plane
         .wrlvl_en_o    (wrlvl_en_o)
     );
 
-    scoria_refresh_ctrl #(
+    mc_xddr3_refresh_ctrl #(
         .NUM_BANKS(NUM_BANKS)
     ) u_refresh (
         .mc_clk          (aclk),
@@ -525,7 +525,7 @@ module scoria_scheduler_plane
 
     // ---- optional command-history scoreboard -------------------------------
     generate if (CMD_HISTORY_EN != 0) begin : g_cmd_history
-        scoria_cmd_history_checker #(
+        mc_cmd_history_checker #(
             .NUM_RANKS(NUM_RANKS),
             .NUM_BANKS(NUM_BANKS),
             .DEPTH    (32),

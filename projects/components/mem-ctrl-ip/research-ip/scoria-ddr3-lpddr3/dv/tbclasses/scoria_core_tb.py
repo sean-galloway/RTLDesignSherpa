@@ -273,7 +273,7 @@ class ScoriaCoreTB:
         d.t_zqinit_wait_i.value = 4
         d.init_restart_i.value = 0
         # MR0 CL field = CL-4 in {A6,A5,A4} with A2 the +8 bit (JESD79-3F
-        # Figure 9, measured in test_scoria_mode_register.py); MR2 CWL = value
+        # Figure 9, measured in test_mc_xddr3_mode_register.py); MR2 CWL = value
         # + 5. These must agree with the cl/cwl handed to the DFI slave or the
         # model and the controller describe different parts.
         d.mr0_i.value = ((self.cl - 4) & 0x7) << 4

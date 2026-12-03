@@ -19,9 +19,9 @@ neighbour. Here nobody models them.
 Two things make every case in this file carry more than its own assertions:
 
   * `CMD_HISTORY_EN=1` with the DDR3 windows, so
-    `scoria_cmd_history_checker` audits the real issued stream and `$fatal`s on
+    `mc_cmd_history_checker` audits the real issued stream and `$fatal`s on
     any same-bank or cross-bank JEDEC violation. That checker was proved ARMED
-    in dv/tests/fub/test_scoria_cmd_history_checker.py -- nine mutations, each
+    in dv/tests/fub/test_mc_cmd_history_checker.py -- nine mutations, each
     required to kill the simulation -- so a clean run here is evidence rather
     than silence. `--assert` is in the compile args for the same reason: without
     it verilator discards every immediate assertion and the checker is inert.
@@ -204,7 +204,7 @@ async def cocotb_test_scoria_scheduler_plane(dut):
     elif tt == "mixed_traffic_audited_by_the_checker":
         # The point of this case is the BOUND CHECKER, not its own assertions:
         # mixed read/write traffic across banks, with the DDR3 windows live, so
-        # scoria_cmd_history_checker re-derives JEDEC spacing from what is
+        # mc_cmd_history_checker re-derives JEDEC spacing from what is
         # actually issued. It $fatal's on a violation, so survival is the
         # result -- and it is only meaningful because the checker is proved
         # armed by its own FUB suite.

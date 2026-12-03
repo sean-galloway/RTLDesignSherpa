@@ -144,7 +144,7 @@ class ScoriaMemCmdSchedulerTB(TBBase):
         d.ref_trfc_pb_i.value = p['tRFC']
         # tZQCS is still a scheduler input because the arbiter enforces the
         # post-ZQCS quiet window, even though the ZQ request now comes from the
-        # external scoria_training_plane.
+        # external mc_xddr3_training_plane.
         d.t_zqcs_i.value = 16
         # ---- Mode A/B/C CSR fields (TASK-001): baseline defaults -----------
         d.ref_elastic_en_i.value = 0

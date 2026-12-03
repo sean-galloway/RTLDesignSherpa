@@ -184,7 +184,7 @@ module mc_dfi_3p1_plane
 
     // ---- DDR3 write-leveling handshake (DFI v3.1, per CS) ----
     // It crosses HERE, with the command path, because this module owns the one
-    // ctl_clk/dfi_clk boundary in the design. scoria_wrlvl_ifc runs on ctl_clk
+    // ctl_clk/dfi_clk boundary in the design. mc_xddr3_wrlvl_ifc runs on ctl_clk
     // and the PHY samples these pins on dfi_clk; wiring them from the scheduler
     // straight to the top's pin bus would have been an UNSYNCHRONIZED crossing,
     // and no lint pass reports that -- it reports nothing at all.
@@ -463,7 +463,7 @@ module mc_dfi_3p1_plane
 
     // The strobe: ONE ctl_clk pulse in, ONE dfi_clk pulse out. sync_pulse
     // crosses a toggle and edge-detects on the far side, which is what makes
-    // the count survive the ratio. scoria_wrlvl_ifc then waits tWLO before
+    // the count survive the ratio. mc_xddr3_wrlvl_ifc then waits tWLO before
     // sampling, and tWLO is orders of magnitude longer than this crossing, so
     // the synchronizer latency does not eat into the result window.
     sync_pulse #(.SYNC_STAGES(3)) u_wl_strobe_sync (

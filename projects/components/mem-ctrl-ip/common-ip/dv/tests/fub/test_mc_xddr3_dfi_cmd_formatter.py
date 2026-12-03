@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2024-2026 sean galloway
 
-"""Unit test for `scoria_dfi_cmd_formatter` -- the DDR3 command truth table.
+"""Unit test for `mc_xddr3_dfi_cmd_formatter` -- the DDR3 command truth table.
 
 The encodings in this module were originally checked BY INSPECTION against
 JESD79-3F Table 6 and reported as twelve matches with zero mismatches. That
@@ -147,7 +147,7 @@ class FmtTB(TBBase):
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-async def cocotb_test_scoria_dfi_cmd_formatter(dut):
+async def cocotb_test_mc_xddr3_dfi_cmd_formatter(dut):
     tt = os.environ.get("TEST_TYPE", "truth_table")
     tb = FmtTB(dut)
     fails = []
@@ -285,19 +285,19 @@ _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
 
 
 @pytest.mark.parametrize("test_type", _PARAMS)
-def test_scoria_dfi_cmd_formatter(request, test_type):
+def test_mc_xddr3_dfi_cmd_formatter(request, test_type):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
-    dut_name = "scoria_dfi_cmd_formatter"
-    test_name = f"test_scoria_dfi_cmd_formatter_{test_type}"
+    dut_name = "mc_xddr3_dfi_cmd_formatter"
+    test_name = f"test_mc_xddr3_dfi_cmd_formatter_{test_type}"
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
-        filelist_path=("projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/"
-                       "rtl/filelists/fub/scoria_dfi_cmd_formatter.f"))
+        filelist_path=("projects/components/mem-ctrl-ip/common-ip/"
+                       "rtl/filelists/fub/mc_xddr3_dfi_cmd_formatter.f"))
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True); os.makedirs(log_dir, exist_ok=True)
     run(python_search=[tests_dir], verilog_sources=verilog_sources,
         includes=includes, toplevel=dut_name, module=module,
-        testcase="cocotb_test_scoria_dfi_cmd_formatter",
+        testcase="cocotb_test_mc_xddr3_dfi_cmd_formatter",
         sim_build=sim_build, simulator="verilator",
         parameters={"DFI_RATE": "4", "DFI_ADDR_WIDTH": "14"},
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,

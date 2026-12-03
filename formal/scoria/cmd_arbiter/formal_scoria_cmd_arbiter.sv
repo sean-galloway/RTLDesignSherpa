@@ -35,13 +35,13 @@
 //   * tRRD: no two ACTs closer than t_rrd_i, ANY banks -- measured on
 //     evt_act_o by a counter this wrapper keeps, not by anything either DUT
 //     exposes. This is the one scoria_bank_timer cannot see (it is per-bank)
-//     and scoria_cmd_history_checker is blind to (it is same-bank by design).
+//     and mc_cmd_history_checker is blind to (it is same-bank by design).
 //   * tFAW: never five ACTs inside a t_faw_i window.
 //   * one DRAM command per cycle: the DFI carries one slot.
 //   * tZQCS: scoria-only. JESD79-3F 3.10 forbids EVERY command during the
 //     ZQCS window, so a grant must be followed by silence -- a stronger
 //     obligation than any per-bank timer expresses, and the arbiter owns it
-//     alone because scoria_zq_ctrl does not.
+//     alone because mc_xddr3_zq_ctrl does not.
 //
 // The arbiter is self-contained (it instantiates nothing), so its CAM-side
 // inputs are free: the scheduling vectors, bank readiness, init, refresh and
@@ -299,7 +299,7 @@ module formal_scoria_cmd_arbiter #(
     always @(posedge aclk) if (aresetn && f_past_valid > 2) begin
         // tRRD: no two ACTs closer than t_rrd, ANY banks. THE BUG-001
         // property: per-bank bank_timer cannot see it and
-        // scoria_cmd_history_checker is same-bank by design, so before the
+        // mc_cmd_history_checker is same-bank by design, so before the
         // `w_out_safe` fix this is the assertion that fires.
         if (BUG001 != 0 && evt_act_o && seen_act)
             a_trrd_spacing: assert (age_act >= {2'b0, t_rrd});
@@ -314,7 +314,7 @@ module formal_scoria_cmd_arbiter #(
 
         // tZQCS, scoria-only: JESD79-3F 3.10 forbids EVERY command during the
         // window, so nothing may issue until it closes. The arbiter owns this
-        // alone -- scoria_zq_ctrl does not hold the window.
+        // alone -- mc_xddr3_zq_ctrl does not hold the window.
         if (seen_zq && age_zq <= {6'b0, t_zqcs[3:0]})
             a_zqcs_quiet: assert (!(evt_act_o || evt_rd_o || evt_wr_o || evt_pre_o));
     end

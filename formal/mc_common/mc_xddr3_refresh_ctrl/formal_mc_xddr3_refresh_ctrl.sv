@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 sean galloway
 //
 //
-// PORTED FROM formal/pumice/refresh_ctrl, 2026-10-01. scoria's scoria_refresh_ctrl has a
+// PORTED FROM formal/pumice/refresh_ctrl, 2026-10-01. scoria's mc_xddr3_refresh_ctrl has a
 // port list IDENTICAL to pumice's counterpart (measured, all 8 ported blocks)
 // and dv/tests/fub/test_scoria_pumice_logic_parity.py gates the logic
 // equivalence, so the properties carry over unchanged -- and this proof was
@@ -14,7 +14,7 @@
 // they are not stale text. Claims about pumice FILES have been corrected to
 // scoria's where they differ.
 //
-// Formal wrapper for scoria_refresh_ctrl -- the tREFI/backlog engine.
+// Formal wrapper for mc_xddr3_refresh_ctrl -- the tREFI/backlog engine.
 //
 // WHY THIS BLOCK. It is the second of pumice's two device-safety blocks: the
 // first (bank_timer) stops the controller violating a DRAM timing, and this one
@@ -72,7 +72,7 @@
 
 `timescale 1ns / 1ps
 
-module formal_scoria_refresh_ctrl #(
+module formal_mc_xddr3_refresh_ctrl #(
     parameter int NUM_BANKS = 8,
     parameter int BA_W      = 3
 ) (
@@ -133,7 +133,7 @@ module formal_scoria_refresh_ctrl #(
     wire [15:0] obs_postpone_events_o, obs_pullin_events_o;
     wire [3:0]  obs_drain_remaining_o, obs_pullin_credit_o;
 
-    scoria_refresh_ctrl #(.NUM_BANKS(NUM_BANKS)) dut (
+    mc_xddr3_refresh_ctrl #(.NUM_BANKS(NUM_BANKS)) dut (
         .mc_clk(mc_clk), .mc_rst_n(mc_rst_n),
         .t_refi_i(t_refi_i), .trefi_pb_i(trefi_pb_i),
         .refresh_burst_i(refresh_burst_i), .refpb_mode_i(refpb_mode_i),

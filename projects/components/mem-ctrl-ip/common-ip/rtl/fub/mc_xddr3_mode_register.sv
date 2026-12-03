@@ -31,8 +31,7 @@
 
 `include "reset_defs.svh"
 
-module scoria_mode_register
-    import scoria_pkg::*;
+module mc_xddr3_mode_register
     import mc_common_pkg::*;   // Vivado: pkg export of the family symbols is not honored; import explicitly
 #(
     parameter int NUM_RANKS  = 1,
@@ -181,7 +180,7 @@ module scoria_mode_register
             // two counts and cost CL 12 entirely: 000 with A2=0 is RESERVED in
             // the table, not 5 (001 is 5), and 000 with A2=1 is 12 -- which the
             // special case shadowed, so CL 12 was unreachable and decoded as 5.
-            // Found by test_scoria_mode_register's CL sweep once it was
+            // Found by test_mc_xddr3_mode_register's CL sweep once it was
             // extended past 11; a 5..11 sweep cannot see it, because A2 is
             // never driven below 12.
             //
@@ -240,7 +239,7 @@ module scoria_mode_register
 
     // Write leveling enable -- MR1[7], DDR3 only. JESD79-3F: the DRAM enters
     // write-leveling mode when A7 in MR1 is high and exits when it is low.
-    // This is the signal scoria_wrlvl_ifc gates its handshake on.
+    // This is the signal mc_xddr3_wrlvl_ifc gates its handshake on.
     assign w_wrlvl_en = (memtype_i == MEMTYPE_DDR3) && w_mr1[7];
 
     // Drive strength + ODT -- informational. DDR3 spreads Rtt_Nom across
@@ -294,4 +293,4 @@ module scoria_mode_register
     wire unused_v1 = |{ mr_grant_i, w_mr0[15:7], w_mr1[15:7],
                         w_mr2[15:8] };
 
-endmodule : scoria_mode_register
+endmodule : mc_xddr3_mode_register

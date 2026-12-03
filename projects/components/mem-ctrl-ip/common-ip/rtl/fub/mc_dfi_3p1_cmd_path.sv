@@ -8,13 +8,13 @@
 // Purpose: Common DFI 3.1 command path. Pops the abstract command stream (from
 //          the CDC cmd FIFO), unpacks {op,rank,bank,row,col,ap}, and drives the
 //          multi-phase DFI command bus via the silicon-proven
-//          scoria_dfi_cmd_formatter (DDR3 command encodings). Emits
+//          mc_xddr3_dfi_cmd_formatter (DDR3 command encodings). Emits
 //          wr_fire/rd_fire strobes (+ op) so the write serializer / read
 //          aligner can schedule their data phases relative to the command.
 //
 //          Extracted from scoria_dfi_cmd_path during Phase 2 common-plane
 //          reorg (2026-10-10). The CMD_HISTORY_EN scoreboard remains the
-//          scoria-specific scoria_cmd_history_checker for backwards
+//          scoria-specific mc_cmd_history_checker for backwards
 //          compatibility; it is gated off by default.
 //
 // Runs entirely on dfi_clk (the CDC is the only crossing). One command per DFI
@@ -200,7 +200,7 @@ module mc_dfi_3p1_cmd_path
     // A column command that packs n_subcmd_i JEDEC bursts into one DFI word is
     // driven as n_subcmd_i sub-column-commands issued in ONE DFI cycle, each on
     // its own DFI phase (base + s*sub_phase_stride) at col + s*sub_col_stride.
-    // One DDR3 command formatter (scoria_dfi_cmd_formatter) per sub places its
+    // One DDR3 command formatter (mc_xddr3_dfi_cmd_formatter) per sub places its
     // command on its phase; the buses MERGE (cs/ctrl AND, addr/bank/odt OR) into
     // a single multi-phase word, since
     // each active sub owns a DISTINCT phase and inactive subs/other phases are
@@ -252,7 +252,7 @@ module mc_dfi_3p1_cmd_path
             // Drive this sub's command on sub_phase via rd_phase_i/wr_phase_i.
             // For a column op the base_phase IS rd/wr_phase, so passing sub_phase
             // as BOTH places the command correctly regardless of RD vs WR.
-            scoria_dfi_cmd_formatter #(
+            mc_xddr3_dfi_cmd_formatter #(
                 .NUM_RANKS      (NUM_RANKS),
                 .NUM_BANKS      (NUM_BANKS),
                 .ROW_WIDTH      (ROW_WIDTH),
@@ -331,7 +331,7 @@ module mc_dfi_3p1_cmd_path
     // spacing the DRAM sees (the formatter below adds a constant register
     // delay, which shifts every command equally and cannot hide a violation).
     generate if (CMD_HISTORY_EN != 0) begin : g_dfi_cmd_history
-        scoria_cmd_history_checker #(
+        mc_cmd_history_checker #(
             .NUM_RANKS(NUM_RANKS),
             .NUM_BANKS(NUM_BANKS),
             .DEPTH    (32),

@@ -17,9 +17,9 @@ cover: smtbmc bitwuzla
 
 [script]
 read_verilog -formal refresh_ctrl_flat.v
-read -formal -sv formal_scoria_refresh_ctrl.sv
-prep -top formal_scoria_refresh_ctrl
+read -formal -sv formal_mc_xddr3_refresh_ctrl.sv
+prep -top formal_mc_xddr3_refresh_ctrl
 
 [files]
-formal_scoria_refresh_ctrl.sv
+formal_mc_xddr3_refresh_ctrl.sv
 refresh_ctrl_flat.v

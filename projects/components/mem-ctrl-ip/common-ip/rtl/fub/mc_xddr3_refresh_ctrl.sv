@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2024-2026 sean galloway
 //
-// Module: scoria_refresh_ctrl
+// Module: mc_xddr3_refresh_ctrl
 // Purpose: Track tREFI between mandatory refresh commands. When the
 //          interval expires, raise `refresh_req_o` to the scheduler.
 //          The scheduler arbitrates and pulses `refresh_grant_i` once
@@ -12,7 +12,7 @@
 //          decrements by 1. `refresh_req_o` stays high while the
 //          accumulator is non-zero.
 //
-//          `enable_i` is driven by scoria_init_sequencer: refresh is gated
+//          `enable_i` is driven by mc_xddr3_init_sequencer: refresh is gated
 //          off until init completes.
 //
 // v2 (D): drain mode + REFpb framework
@@ -25,7 +25,7 @@
 //     mode, refresh_bank_o rotates 0..NUM_BANKS-1 across grants; in
 //     REFab mode it stays 0.
 //   * refresh_kind_o is the registered REFab/REFpb selector for the
-//     scheduler / scoria_dfi_cmd_formatter.
+//     scheduler / mc_xddr3_dfi_cmd_formatter.
 //   * obs_* outputs harvest internal state for future CSR readout.
 //
 // v3 (TASK-001 Axis 3): JEDEC +-8 credits (REF_CTRL.postpone/pullin).
@@ -58,8 +58,7 @@
 
 `include "reset_defs.svh"
 
-module scoria_refresh_ctrl
-    import scoria_pkg::*;
+module mc_xddr3_refresh_ctrl
     import mc_common_pkg::*;   // Vivado: pkg export of the family symbols is not honored; import explicitly
 #(
     parameter int NUM_BANKS = 8,
@@ -406,4 +405,4 @@ module scoria_refresh_ctrl
         end
     end)
 
-endmodule : scoria_refresh_ctrl
+endmodule : mc_xddr3_refresh_ctrl
