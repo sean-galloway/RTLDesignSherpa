@@ -73,7 +73,9 @@ pipelined fabric, with the DV and formal to carry them.
   [05 write-back ownership](docs/delta/05_wb_ownership.md) (BUG-002: a
   victim a snoop has passed on is not written back, a draining one answers
   no further snoop, and the fabric forwards two write-backs to one line in
-  presentation order).
+  presentation order) and [06 the claimed-way decode](docs/delta/06_claimed_way_decode.md)
+  (BUG-006: both tag hit decodes skip claimed ways, so a live copy beside
+  a stale claimed tag of the same line is found).
 - Board measurement: the reference rig,
   `projects/fpga-systems/Genesys2/cache-ip/ref`, with `REF_CACHE_SEL=2`
   (one jet-prime straight onto memory, snoop port tied off) or

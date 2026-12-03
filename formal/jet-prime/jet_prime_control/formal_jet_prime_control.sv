@@ -874,22 +874,26 @@ module formal_jet_prime_control (
     wire [21:0] f_sn_tag = sn_addr[31:10];
     wire [24:0] f_ts0    = tag_model[f_sn_set];
     wire [24:0] f_ts1    = tag_model[16 + f_sn_set];
-    wire f_h0 = (f_ts0[24:3] == f_sn_tag)
+    // a way claimed by a live entry of the snoop set holds a doomed
+    // victim's stale tag: it never answers, and a live copy of the same
+    // line in the other way does (jet-prime BUG-006)
+    wire f_c0 = (sh_vld[0] && (sh_cset[0] == f_sn_set) && (sh_cway[0] == 1'b0))
+                || (sh_vld[1] && (sh_cset[1] == f_sn_set) && (sh_cway[1] == 1'b0));
+    wire f_c1 = (sh_vld[0] && (sh_cset[0] == f_sn_set) && (sh_cway[0] == 1'b1))
+                || (sh_vld[1] && (sh_cset[1] == f_sn_set) && (sh_cway[1] == 1'b1));
+    wire f_h0 = !f_c0 && (f_ts0[24:3] == f_sn_tag)
                 && ((f_ts0[2:0] == ST_S) || (f_ts0[2:0] == ST_E)
                     || (f_ts0[2:0] == ST_M));
-    wire f_h1 = (f_ts1[24:3] == f_sn_tag)
+    wire f_h1 = !f_c1 && (f_ts1[24:3] == f_sn_tag)
                 && ((f_ts1[2:0] == ST_S) || (f_ts1[2:0] == ST_E)
                     || (f_ts1[2:0] == ST_M));
     wire       f_thit   = f_h0 | f_h1;
     wire       f_tway   = f_h0 ? 1'b0 : 1'b1;   // way0 first, like the RTL loop
     wire [2:0] f_tstate = f_h0 ? f_ts0[2:0] : f_ts1[2:0];
-    wire f_tclaimed =
-        (sh_vld[0] && (sh_cset[0] == f_sn_set) && (sh_cway[0] == f_tway))
-        || (sh_vld[1] && (sh_cset[1] == f_sn_set) && (sh_cway[1] == f_tway));
 
     wire f_xsrc_wb    = wb_sn_hit & ~wb_sn_passed;
     wire f_xsrc_mshr  = ~f_xsrc_wb & mshr_sn_match & ~obs_mshr_pre_ar;
-    wire f_xsrc_array = ~f_xsrc_wb & ~f_xsrc_mshr & f_thit & ~f_tclaimed
+    wire f_xsrc_array = ~f_xsrc_wb & ~f_xsrc_mshr & f_thit
                         & ~obs_mshr_pre_ar;
     wire [2:0] f_xref = f_xsrc_wb    ? ST_M
                         : f_xsrc_mshr  ? (mshr_sn_install ? ST_M : ST_S)

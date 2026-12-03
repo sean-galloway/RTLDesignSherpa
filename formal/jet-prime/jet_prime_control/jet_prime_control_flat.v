@@ -996,19 +996,19 @@ module jet_prime_control (
 	output wire ctrl_error_o;
 	initial begin
 		if ((16 & (16 - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:504:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 16 must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:506:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 16 must be a power of two");
 		if ((64 & (64 - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:506:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 64 must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:508:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 64 must be a power of two");
 		if ((FILL_BEATS & (FILL_BEATS - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:508:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 64 / 64*8 must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:510:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 64 / 64*8 must be a power of two");
 		if ((64 % 8) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:510:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 64 must be a multiple of 8");
+			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:512:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 64 must be a multiple of 8");
 		if (2 < 2)
-			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:512:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 2 must be >= 2");
+			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:514:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 2 must be >= 2");
 		if ((2 < 2) || (2 > 16))
-			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:514:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 2 must be in 2..16 (J1)");
+			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:516:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 2 must be in 2..16 (J1)");
 		if ((2 < 1) || (2 > 4))
-			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:516:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 2 must be in 1..4 (J5)");
+			$display("Error [%0t] .flat_build/prep/jet_prime_control.sv:518:13 - jet_prime_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_prime_control: 2 must be in 1..4 (J5)");
 	end
 	localparam [2:0] STALL_NONE = 3'd0;
 	localparam [2:0] STALL_MSHR_FULL = 3'd1;
@@ -1141,7 +1141,18 @@ module jet_prime_control (
 	reg [WAY_W - 1:0] w_hit_way;
 	reg [2:0] w_hit_state;
 	reg [2 - 1:0] w_hit_way_onehot;
-	reg w_hit_claimed;
+	reg [2 - 1:0] w_req_claimed;
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		w_req_claimed = 1'sb0;
+		begin : sv2v_autoblock_1
+			reg signed [31:0] e;
+			for (e = 0; e < 2; e = e + 1)
+				if (r_claim_vld[e] && (r_claim_set[e] == w_req_set))
+					w_req_claimed[r_claim_way[e]] = 1'b1;
+		end
+	end
 	function automatic signed [WAY_W - 1:0] sv2v_cast_19C97_signed;
 		input reg signed [WAY_W - 1:0] inp;
 		sv2v_cast_19C97_signed = inp;
@@ -1152,10 +1163,10 @@ module jet_prime_control (
 		w_hit = 1'b0;
 		w_hit_way = 1'sb0;
 		w_hit_state = 3'b000;
-		begin : sv2v_autoblock_1
+		begin : sv2v_autoblock_2
 			reg signed [31:0] w;
 			for (w = 0; w < 2; w = w + 1)
-				if ((!w_hit && (r_lk_tagstate[(w * TSW) + (TSW - 1)-:TAG_W] == w_req_tag)) && (((r_lk_tagstate[(w * TSW) + 2-:3] == 3'b001) || (r_lk_tagstate[(w * TSW) + 2-:3] == 3'b010)) || (r_lk_tagstate[(w * TSW) + 2-:3] == 3'b011))) begin
+				if (((!w_hit && !w_req_claimed[w]) && (r_lk_tagstate[(w * TSW) + (TSW - 1)-:TAG_W] == w_req_tag)) && (((r_lk_tagstate[(w * TSW) + 2-:3] == 3'b001) || (r_lk_tagstate[(w * TSW) + 2-:3] == 3'b010)) || (r_lk_tagstate[(w * TSW) + 2-:3] == 3'b011))) begin
 					w_hit = 1'b1;
 					w_hit_way = sv2v_cast_19C97_signed(w);
 					w_hit_state = r_lk_tagstate[(w * TSW) + 2-:3];
@@ -1165,21 +1176,10 @@ module jet_prime_control (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_2
+		begin : sv2v_autoblock_3
 			reg signed [31:0] w;
 			for (w = 0; w < 2; w = w + 1)
 				w_hit_way_onehot[w] = w_hit_way == sv2v_cast_19C97_signed(w);
-		end
-	end
-	always @(*) begin
-		if (_sv2v_0)
-			;
-		w_hit_claimed = 1'b0;
-		begin : sv2v_autoblock_3
-			reg signed [31:0] e;
-			for (e = 0; e < 2; e = e + 1)
-				if ((r_claim_vld[e] && (r_claim_set[e] == w_req_set)) && (r_claim_way[e] == w_hit_way))
-					w_hit_claimed = 1'b1;
 		end
 	end
 	wire w_serve_hit;
@@ -1196,7 +1196,7 @@ module jet_prime_control (
 	wire w_wb_block;
 	wire w_upgr_victim_block;
 	wire w_upgr_line_stall;
-	assign w_serve_hit = w_hit & ~w_hit_claimed;
+	assign w_serve_hit = w_hit;
 	assign w_hit_rd = w_serve_hit & ~r_lk_we;
 	assign w_hit_wr = (w_serve_hit & r_lk_we) & (w_hit_state != 3'b001);
 	assign w_hit_upgr = (w_serve_hit & r_lk_we) & (w_hit_state == 3'b001);
@@ -1246,7 +1246,6 @@ module jet_prime_control (
 	reg w_sn_thit;
 	reg [WAY_W - 1:0] w_sn_tway;
 	reg [2:0] w_sn_tstate;
-	reg w_sn_tclaimed;
 	wire w_src_wb;
 	wire w_sn_wb_live;
 	wire w_src_mshr;
@@ -1274,31 +1273,32 @@ module jet_prime_control (
 	assign tag_b_set_o = w_sn_set;
 	assign wb_sn_line_o = (sn_req_i ? w_sn_line : (r_sn_state != SN_IDLE ? r_sn_line : w_req_line));
 	assign mshr_sn_line_o = (sn_req_i ? w_sn_line : r_sn_line);
+	reg [2 - 1:0] w_sn_claimed;
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		w_sn_claimed = 1'sb0;
+		begin : sv2v_autoblock_5
+			reg signed [31:0] e;
+			for (e = 0; e < 2; e = e + 1)
+				if (r_claim_vld[e] && (r_claim_set[e] == w_sn_set))
+					w_sn_claimed[r_claim_way[e]] = 1'b1;
+		end
+	end
 	always @(*) begin
 		if (_sv2v_0)
 			;
 		w_sn_thit = 1'b0;
 		w_sn_tway = 1'sb0;
 		w_sn_tstate = 3'b000;
-		begin : sv2v_autoblock_5
+		begin : sv2v_autoblock_6
 			reg signed [31:0] w;
 			for (w = 0; w < 2; w = w + 1)
-				if ((!w_sn_thit && (tag_b_tag_state_i[(w * TSW) + (TSW - 1)-:TAG_W] == w_sn_tag)) && (((tag_b_tag_state_i[(w * TSW) + 2-:3] == 3'b001) || (tag_b_tag_state_i[(w * TSW) + 2-:3] == 3'b010)) || (tag_b_tag_state_i[(w * TSW) + 2-:3] == 3'b011))) begin
+				if (((!w_sn_thit && !w_sn_claimed[w]) && (tag_b_tag_state_i[(w * TSW) + (TSW - 1)-:TAG_W] == w_sn_tag)) && (((tag_b_tag_state_i[(w * TSW) + 2-:3] == 3'b001) || (tag_b_tag_state_i[(w * TSW) + 2-:3] == 3'b010)) || (tag_b_tag_state_i[(w * TSW) + 2-:3] == 3'b011))) begin
 					w_sn_thit = 1'b1;
 					w_sn_tway = sv2v_cast_19C97_signed(w);
 					w_sn_tstate = tag_b_tag_state_i[(w * TSW) + 2-:3];
 				end
-		end
-	end
-	always @(*) begin
-		if (_sv2v_0)
-			;
-		w_sn_tclaimed = 1'b0;
-		begin : sv2v_autoblock_6
-			reg signed [31:0] e;
-			for (e = 0; e < 2; e = e + 1)
-				if ((r_claim_vld[e] && (r_claim_set[e] == w_sn_set)) && (r_claim_way[e] == w_sn_tway))
-					w_sn_tclaimed = 1'b1;
 		end
 	end
 	assign w_src_wb = wb_sn_hit_i & ~wb_sn_passed_i;
@@ -1307,7 +1307,7 @@ module jet_prime_control (
 	assign w_launch_idx = (r_fill_pend ? r_fill_idx : mshr_alloc_idx_i);
 	assign w_mshr_pre_ar = mshr_sn_match_i & ~r_ar_done[mshr_sn_match_idx_i];
 	assign w_src_mshr = (~w_src_wb & mshr_sn_match_i) & ~w_mshr_pre_ar;
-	assign w_src_array = (((~w_src_wb & ~w_src_mshr) & ~w_mshr_pre_ar) & w_sn_thit) & ~w_sn_tclaimed;
+	assign w_src_array = ((~w_src_wb & ~w_src_mshr) & ~w_mshr_pre_ar) & w_sn_thit;
 	assign w_sn_src = (w_src_wb ? SRC_WB : (w_src_mshr ? SRC_MSHR : (w_src_array ? SRC_ARRAY : SRC_NONE)));
 	assign w_sn_ref = (w_src_wb ? 3'b011 : (w_src_mshr ? (mshr_sn_install_i ? 3'b011 : 3'b001) : (w_src_array ? w_sn_tstate : 3'b000)));
 	wire [2:0] w_sn_eff_ref;

@@ -3,6 +3,19 @@ prove
 cover
 
 [options]
+# --- BUG-006 rerun (2026-12-02) ---
+# jet_prime_control's hit decodes now skip claimed ways (jet-prime BUG-006),
+# and this harness's independent answer-source model skips them too. Rerun
+# on the regenerated flat, S1 only (ap_src_wb, ap_src_mshr, ap_src_array,
+# ap_ref, ap_deliver; chformal in a scratch copy), depth 64, 2 h box:
+#   fixed RTL    TIMEOUT clean through step 54   7200 s  rc=8
+#   pre-fix RTL  TIMEOUT clean through step 41   7200 s  rc=8  (the mutant
+#                is NOT killed in budget: this environment does not reach a
+#                stale claimed tag beside a live copy by that depth; the
+#                bug's evidence is the pair-rig seed replay)
+# The full prove / prove-live / cover below predate BUG-006 and were not
+# rerun (the prove took 58 h).
+# --- BUG-006 rerun (end) ---
 # Safety BMC depth 64: the deepest safety violation path is the
 # claim-vs-upgrade / dup-claim family (an S line must be installed by a
 # real RNSD fill before an upgrade accept can collide with a claim):

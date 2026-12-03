@@ -49,11 +49,12 @@
 //        stalls cross_class_wait until the upgrade's CU commit lands: the
 //        write's data merge happens only at that commit, so a read
 //        overtaking it would return stale data (request-order violation).
-//     1. HIT -- line resident (S/E/M) and its way is not claimed by an
+//     1. HIT -- line resident (S/E/M) in a way not claimed by an
 //        outstanding MSHR entry (the pending-fill hazard: a doomed
 //        victim's tag is still installed until the fill's commit, but its
-//        data is being captured/overwritten, so the hit is suppressed and
-//        the request falls through to the miss path).  Read hits serve
+//        data is being captured/overwritten, so the decode skips claimed
+//        ways; with no live copy elsewhere the request falls through to
+//        the miss path).  Read hits serve
 //        from port A and deposit in the classify cycle when the port
 //        holds their set's words (the capture-cycle lead, TASK-002) and
 //        the completion port is free; otherwise the serve record fires a
@@ -196,9 +197,10 @@
 //   no-effect answer is what keeps the fabric's same-line kill from
 //   dropping a write fill's merge at the commit.  An array hit answers
 //   at the installed state with the downgrade/invalidate on the tag write
-//   port at the end of the service; a tag hit on a claimed way is the
-//   doomed victim's stale tag (amber's stale-victim rule: the Invalid
-//   row, no effect).  Snoops
+//   port at the end of the service; a way claimed by a live MSHR entry
+//   holds the doomed victim's stale tag and is skipped by the decode
+//   (amber's stale-victim rule), so a live copy of the line in another
+//   way still answers.  Snoops
 //   arbitrate ahead of new CPU accepts: the lookup stage holds through
 //   the grant and the service, AND a pending-but-not-yet-safe snoop
 //   (sn_want_i) throttles new accepts so the safe window always opens --
@@ -751,14 +753,27 @@ module jet_prime_control
     logic [WAY_W-1:0]    w_hit_way;
     logic [2:0]          w_hit_state;
     logic [WAYS-1:0]     w_hit_way_onehot;
-    logic                w_hit_claimed;
+
+    // Ways claimed by a live MSHR entry of the request's set: each holds a
+    // doomed victim's stale tag until that entry's fill commits, so no hit
+    // decode may match one. The same line can also sit LIVE in another way
+    // of the set (evicted by the claiming miss, then refetched by a later
+    // one whose fill landed first -- memory completes fills out of order),
+    // and that copy is the one a lookup must find.
+    logic [WAYS-1:0] w_req_claimed;
+    always_comb begin
+        w_req_claimed = '0;
+        for (int e = 0; e < MSHR_COUNT; e++)
+            if (r_claim_vld[e] && (r_claim_set[e] == w_req_set))
+                w_req_claimed[r_claim_way[e]] = 1'b1;
+    end
 
     always_comb begin
         w_hit       = 1'b0;
         w_hit_way   = '0;
         w_hit_state = AMBER_STATE_I;
         for (int w = 0; w < WAYS; w++) begin
-            if (!w_hit
+            if (!w_hit && !w_req_claimed[w]
                 && (r_lk_tagstate[w][TSW-1 -: TAG_W] == w_req_tag)
                 && (r_lk_tagstate[w][2:0] == AMBER_STATE_S
                     || r_lk_tagstate[w][2:0] == AMBER_STATE_E
@@ -776,18 +791,6 @@ module jet_prime_control
         end
     end
 
-    // Pending-fill hazard: the hit way is claimed by an outstanding MSHR
-    // entry of this set -- the tag is the doomed victim's and the data is
-    // being captured/overwritten, so the hit is illusory.
-    always_comb begin
-        w_hit_claimed = 1'b0;
-        for (int e = 0; e < MSHR_COUNT; e++) begin
-            if (r_claim_vld[e] && (r_claim_set[e] == w_req_set)
-                && (r_claim_way[e] == w_hit_way)) begin
-                w_hit_claimed = 1'b1;
-            end
-        end
-    end
 
     // ------------------------------------------------------------------
     // Classify inputs
@@ -807,7 +810,7 @@ module jet_prime_control
     logic           w_upgr_victim_block;
     logic           w_upgr_line_stall;
 
-    assign w_serve_hit = w_hit & ~w_hit_claimed;
+    assign w_serve_hit = w_hit;
     assign w_hit_rd    = w_serve_hit & ~r_lk_we;
     assign w_hit_wr    = w_serve_hit & r_lk_we
                          & (w_hit_state != AMBER_STATE_S);
@@ -937,7 +940,6 @@ module jet_prime_control
     logic               w_sn_thit;
     logic [WAY_W-1:0]   w_sn_tway;
     logic [2:0]         w_sn_tstate;
-    logic               w_sn_tclaimed;
     logic               w_src_wb;
     logic               w_sn_wb_live;   // a WB-sourced snoop granted / in service
     logic               w_src_mshr;
@@ -972,13 +974,24 @@ module jet_prime_control
                             : w_req_line;
     assign mshr_sn_line_o = sn_req_i ? w_sn_line : r_sn_line;
 
-    // port-B tag hit decode (the amber LOOKUP compare on the snoop set)
+    // port-B tag hit decode (the amber LOOKUP compare on the snoop set),
+    // skipping claimed ways exactly as the request decode does: a claimed
+    // way's tag is a doomed victim's (amber's stale-victim rule), and a
+    // live copy of the same line in another way must answer the snoop
+    logic [WAYS-1:0] w_sn_claimed;
+    always_comb begin
+        w_sn_claimed = '0;
+        for (int e = 0; e < MSHR_COUNT; e++)
+            if (r_claim_vld[e] && (r_claim_set[e] == w_sn_set))
+                w_sn_claimed[r_claim_way[e]] = 1'b1;
+    end
+
     always_comb begin
         w_sn_thit   = 1'b0;
         w_sn_tway   = '0;
         w_sn_tstate = AMBER_STATE_I;
         for (int w = 0; w < WAYS; w++) begin
-            if (!w_sn_thit
+            if (!w_sn_thit && !w_sn_claimed[w]
                 && (tag_b_tag_state_i[w][TSW-1 -: TAG_W] == w_sn_tag)
                 && (tag_b_tag_state_i[w][2:0] == AMBER_STATE_S
                     || tag_b_tag_state_i[w][2:0] == AMBER_STATE_E
@@ -990,21 +1003,6 @@ module jet_prime_control
         end
     end
 
-    // claimed-way suppression (amber's stale-victim rule): a tag hit on a
-    // way claimed by a live MSHR entry of the set is the doomed victim's
-    // stale tag -- the line is dead (a dirty victim matched the WB first;
-    // a clean one is current in memory), so the answer is the Invalid row
-    // with no effect.  The upgrade's way is NOT here: its line is
-    // legitimately resident S until the CU commit.
-    always_comb begin
-        w_sn_tclaimed = 1'b0;
-        for (int e = 0; e < MSHR_COUNT; e++) begin
-            if (r_claim_vld[e] && (r_claim_set[e] == w_sn_set)
-                && (r_claim_way[e] == w_sn_tway)) begin
-                w_sn_tclaimed = 1'b1;
-            end
-        end
-    end
 
     // the match order: the WB buffer owns a draining line (SINK_WB_ACK --
     // that data exists NOW), then the pending fill (the post-fill state --
@@ -1034,7 +1032,7 @@ module jet_prime_control
     // match order would fall through to SRC_ARRAY and answer from the
     // stale tag (Issue-001 v3 find).
     assign w_src_array = ~w_src_wb & ~w_src_mshr & ~w_mshr_pre_ar
-                         & w_sn_thit & ~w_sn_tclaimed;
+                         & w_sn_thit;
     assign w_sn_src    = w_src_wb    ? SRC_WB
                          : w_src_mshr  ? SRC_MSHR
                          : w_src_array ? SRC_ARRAY
