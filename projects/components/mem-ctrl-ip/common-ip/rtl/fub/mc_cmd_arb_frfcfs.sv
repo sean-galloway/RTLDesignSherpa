@@ -118,6 +118,19 @@ module mc_cmd_arb_frfcfs
     // formal/mc_common/mc_row_hit_track), so the pick is unchanged; the
     // classify cone loses 2N row compares and bank muxes. 0 = the compare.
     parameter bit ROW_HIT_HELD = 1'b0,
+    // AP_GUARD_SAME_ROW (memory-controllers BUG-007): under an auto-precharge
+    // page mode (static close, or ap_close_i) the AP column guard -- the
+    // classify term in w_bk_col_com and the pre-pick exclusion in w_*_x_col
+    // -- refuses every column to a bank while another column to it is in the
+    // pick pipeline, as though that column will close the row. It cannot
+    // while a same-row entry is live: the fire stage drops the AP on a
+    // sibling (w_ap_sibling), and the candidate IS that sibling. So a row's
+    // columns went out one per pipeline transit, not one per tCCD: 4 cycles
+    // apart on close_page col_major (123 / 136 MB/s against a 240 / 300
+    // floor). With this set the guard applies only to a candidate on a
+    // different row from a column in flight on its bank (pre-pick either
+    // direction, output register). 0 = the guard before.
+    parameter bit AP_GUARD_SAME_ROW = 1'b0,
     parameter int MAINT_EXTRA_WIDTH = 1, // width of maint_extra_i; pumice maps trn_cmd_mrr, andesite maps mpc[5:0]
     // DUAL_ISSUE (pumice TASK-047): a second, ROW-only output lane. While the
     // main lane carries a demand column, a ready demand ACT or PRE to a
@@ -988,6 +1001,7 @@ module mc_cmd_arb_frfcfs
     logic                 w_col_pend;    // a column in the STAGE-1a snapshot
     logic [NUM_BANKS-1:0] w_bk_hit_ok;   // a row hit may classify as a column
     logic [NUM_BANKS-1:0] w_bk_col_com;  // column terms common to hit and spec
+    logic [NUM_BANKS-1:0] w_bk_col_hitx; // AP_GUARD_SAME_ROW: the in-flight guard's other terms
     logic [NUM_BANKS-1:0] w_bk_act_ok;   // a miss may classify as an ACT
     logic [NUM_BANKS-1:0] w_bk_pre_ok;   // a conflict may classify as a PRE
     always_comb begin
@@ -1015,6 +1029,7 @@ module mc_cmd_arb_frfcfs
                             && !w_ap_col_guard[b];
             w_bk_col_com[b] = !(w_ap_bank[b] && w_col_inflight_bank[b])
                             && !w_ref_col_block[b];
+            w_bk_col_hitx[b] = AP_GUARD_SAME_ROW && !w_ref_col_block[b];
             // CLOSE_ON_DRAIN early-ACT: when this bank is closing via an
             // auto-precharge (r_ap_closing holds from the AP column's fire
             // until the row image drops), a pending next-row entry may
@@ -1055,6 +1070,13 @@ module mc_cmd_arb_frfcfs
                                                 || (w2_act_pick[pbank] && (w2_row == prow))
                                                 || (w2_act_out[pbank] && (r2_row == prow))
                                                 || (r_actsh_vld[pbank] && (r_actsh_row[pbank] == prow));
+            // AP_GUARD_SAME_ROW: every column in flight on this entry's bank
+            // (pre-pick either direction, output register) is to this
+            // entry's row, so none of them can auto-precharge (the entry is
+            // their live sibling) and the AP in-flight guard does not apply.
+            automatic logic           psame = !(rd_col_f && (rd_col_bank == pbank) && (rd_col_row != prow))
+                                           && !(wr_col_f && (wr_col_bank == pbank) && (wr_col_row != prow))
+                                           && !(w_inflight_col && (r_bank == pbank) && (r_row != prow));
             if (pool_valid[e]) begin
                 // COLUMN. The sink-FIFO gate is direction-specific and
                 // correctness-critical: an RD may only fire when the rd CAM's
@@ -1081,7 +1103,7 @@ module mc_cmd_arb_frfcfs
                               && w_tccd_fwd_ok
                               && (pdir ? trtw_ok_i : twtr_ok_i)
                               && (pdir ? wr_commit_ready_i : rd_issue_ready_i)
-                              && w_bk_col_com[pbank]
+                              && (w_bk_col_com[pbank] || (psame && w_bk_col_hitx[pbank]))
                               && !(pdir ? w_wr_col_inflight_ent[pslot] : w_rd_col_inflight_ent[pslot])
                               && (pdir ? !w_wr_turn_block : !w_rd_turn_block)
                               && w_tccd_ls_ok;
@@ -1440,13 +1462,21 @@ module mc_cmd_arb_frfcfs
             automatic logic wr_act_b = (rd_act_f && (wb == rd_act_bank)) || (wr_act_f && (wb == wr_act_bank));
             automatic logic wr_pre_b = (rd_pre_f && (wb == rd_pre_bank)) || (wr_pre_f && (wb == wr_pre_bank));
             automatic logic wr_col_b = (rd_col_f && (wb == rd_col_bank)) || (wr_col_f && (wb == wr_col_bank));
+            // AP_GUARD_SAME_ROW: the AP exclusion only for a pre-pick column
+            // to a DIFFERENT row; a same-row one keeps its AP off (sibling)
+            automatic logic [ROW_WIDTH-1:0] rr = f_row(rd_sch_row_i, PTRW'(j));
+            automatic logic [ROW_WIDTH-1:0] wr = f_row(wr_sch_row_i, PTRW'(j));
+            automatic logic rd_col_bx = (rd_col_f && (rb == rd_col_bank) && !(AP_GUARD_SAME_ROW && (rr == rd_col_row)))
+                                     || (wr_col_f && (rb == wr_col_bank) && !(AP_GUARD_SAME_ROW && (rr == wr_col_row)));
+            automatic logic wr_col_bx = (rd_col_f && (wb == rd_col_bank) && !(AP_GUARD_SAME_ROW && (wr == rd_col_row)))
+                                     || (wr_col_f && (wb == wr_col_bank) && !(AP_GUARD_SAME_ROW && (wr == wr_col_row)));
             w_rd_x_act[j] = rd_act_b;
             w_wr_x_act[j] = wr_act_b;
             w_rd_x_pre[j] = rd_act_b || rd_pre_b || rd_col_b;
             w_wr_x_pre[j] = wr_act_b || wr_pre_b || wr_col_b;
-            w_rd_x_col[j] = rd_act_b || rd_pre_b || (rd_col_b && r_ap_snap[rb]) || w_tccd_1b_block
+            w_rd_x_col[j] = rd_act_b || rd_pre_b || (rd_col_bx && r_ap_snap[rb]) || w_tccd_1b_block
                           || (rd_col_f && (rd_col_s == PTRW'(j)));
-            w_wr_x_col[j] = wr_act_b || wr_pre_b || (wr_col_b && r_ap_snap[wb]) || w_tccd_1b_block
+            w_wr_x_col[j] = wr_act_b || wr_pre_b || (wr_col_bx && r_ap_snap[wb]) || w_tccd_1b_block
                           || (wr_col_f && (wr_col_s == PTRW'(j)));
         end
     end

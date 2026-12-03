@@ -3,6 +3,8 @@ prove
 prove_pal0
 prove_anre
 prove_rhh
+prove_agsr
+cover_agsr
 issue019
 cover
 dual
@@ -20,6 +22,10 @@ prove_anre: mode bmc
 prove_anre: depth 30
 prove_rhh: mode bmc
 prove_rhh: depth 30
+prove_agsr: mode bmc
+prove_agsr: depth 30
+cover_agsr: mode cover
+cover_agsr: depth 30
 issue019: mode bmc
 issue019: depth 30
 cover: mode cover
@@ -34,6 +40,8 @@ prove:    smtbmc bitwuzla
 prove_pal0: smtbmc bitwuzla
 prove_anre: smtbmc bitwuzla
 prove_rhh: smtbmc bitwuzla
+prove_agsr: smtbmc bitwuzla
+cover_agsr: smtbmc bitwuzla
 issue019: smtbmc bitwuzla
 cover: smtbmc bitwuzla
 dual: smtbmc bitwuzla
@@ -63,6 +71,16 @@ prove_rhh: chparam -set PAL 0 formal_cmd_arb_frfcfs
 prove_rhh: chparam -set ANRE 1 formal_cmd_arb_frfcfs
 prove_rhh: chparam -set DUAL 1 formal_cmd_arb_frfcfs
 prove_rhh: chparam -set RHH 1 formal_cmd_arb_frfcfs
+# memory-controllers BUG-007: pumice's build with the same-row AP guard
+prove_agsr: chparam -set PAL 0 formal_cmd_arb_frfcfs
+prove_agsr: chparam -set ANRE 1 formal_cmd_arb_frfcfs
+prove_agsr: chparam -set DUAL 1 formal_cmd_arb_frfcfs
+prove_agsr: chparam -set RHH 1 formal_cmd_arb_frfcfs
+prove_agsr: chparam -set AGSR 1 formal_cmd_arb_frfcfs
+cover_agsr: chparam -set PAL 0 formal_cmd_arb_frfcfs
+cover_agsr: chparam -set ANRE 1 formal_cmd_arb_frfcfs
+cover_agsr: chparam -set RHH 1 formal_cmd_arb_frfcfs
+cover_agsr: chparam -set AGSR 1 formal_cmd_arb_frfcfs
 prep -top formal_cmd_arb_frfcfs
 
 [files]

@@ -138,6 +138,13 @@ module pumice_core
     // skips the AP column guard (the fire stage checks the live row).
     // col_major read 353 -> 381 MB/s on the proxy at 75 MHz.
     parameter bit AP_NEXT_ROW_EARLY = 1'b1,
+    // AP_GUARD_SAME_ROW (memory-controllers BUG-007): under an auto-precharge
+    // page mode the FR-FCFS core spaced a row's columns one pick-pipeline
+    // transit apart (4 cycles), guarding against an AP that the fire stage
+    // drops anyway while a same-row entry is live. With it, the guard holds
+    // only against a column on a different row: close_page col_major AxLEN 4
+    // 123 / 136 -> 232 / 286 MB/s on the proxy (floor 240 / 300).
+    parameter bit AP_GUARD_SAME_ROW = 1'b1,
     // ROW_HIT_HELD (memory-controllers MC-033 cut 1): the FR-FCFS classify
     // reads a row-hit bit held per CAM slot (mc_row_hit_track) instead of
     // comparing every entry's row against its bank's open row. Same pick,
@@ -865,6 +872,7 @@ module pumice_core
         .DIR_HOLD_IDLE     (BANK_DIR_HOLD_IDLE),
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
+        .AP_GUARD_SAME_ROW (AP_GUARD_SAME_ROW),
         .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),

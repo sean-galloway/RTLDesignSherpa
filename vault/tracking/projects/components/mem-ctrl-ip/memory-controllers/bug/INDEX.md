@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-007** — never recycle a number, even when its item closed.
+**Next ID: BUG-008** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started (the BUG-000 template is not counted) |
-| [active/](active/) | 0 | in progress right now |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 6 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
@@ -26,7 +26,12 @@ None.
 
 ## Active
 
-None.
+- **BUG-007** -- FR-FCFS spaced a row's columns one pick-pipeline transit
+  apart (4 cycles) under an auto-precharge page mode: the AP column guard
+  refused a same-row candidate the fire stage would have kept the AP off for.
+  close_page `col_major` ran at half its floor (123 / 136 MB/s, BANK_PICK
+  233 / 287). Fixed 2026-12-03 behind `AP_GUARD_SAME_ROW` (pumice on):
+  232 / 286, the floor. Board run pending. [active/BUG-007.md](active/BUG-007.md).
 
 ## Closed
 

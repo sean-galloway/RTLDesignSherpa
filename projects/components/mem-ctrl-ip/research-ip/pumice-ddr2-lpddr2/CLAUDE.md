@@ -166,6 +166,20 @@ never carried), so `pumice_core` builds it only then. Never call a function
 that reads ports with loop-constant arguments in this core: yosys folds it
 to undef (that is what `f_ap` did to `r_ap_snap` in every SBY model).
 
+**Auto-precharge columns go back to back** (memory-controllers BUG-007,
+2026-12-03): `AP_GUARD_SAME_ROW = 1` in `pumice_core`. The FR-FCFS AP
+column guard refused a column while another column to its bank was in the
+pick pipeline, so under static close a row's columns went 4 cycles apart
+(close_page `col_major` at half its floor). It now applies only to a
+different-row candidate; a same-row one is the in-flight column's live
+sibling, so that column cannot auto-precharge. The guard was never the
+correctness mechanism: `mc_bank_timer` drops `safe_rd_o` under
+`r_ap_pending` and the fire stage needs it. Trap for any A/B in page mode 0
+(`TEST_PAGE_POLICY` without `TEST_PAGE_MODE`): BANK_PICK's build
+close-on-drain auto-precharges there and FR-FCFS's (armed by
+`drain_close_ok_i`) does not, so "open_page" compares an AP close with a
+demand PRE.
+
 **Write B order is AW order per id** ([[BUG-034]], 2026-12-02):
 `WR_B_AW_ORDER = 1` in `pumice_core` releases Bs from an AW-order queue in
 `mc_wr_data_cam`; commit order is not AXI order, because the FR-FCFS pick

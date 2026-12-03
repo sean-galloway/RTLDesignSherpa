@@ -71,6 +71,12 @@ module formal_cmd_arb_frfcfs #(
     // registered bank image -- exactly what formal/mc_common/mc_row_hit_track
     // proves mc_row_hit_track delivers. prove_rhh is pumice's build with it.
     parameter int RHH      = 0,
+    // AGSR: the DUT's AP_GUARD_SAME_ROW (memory-controllers BUG-007): the
+    // AP column guard waived for a candidate on the same row as every
+    // column in flight on its bank. prove_agsr is pumice's build with it;
+    // a_no_col_after_ap (every task) checks no column reaches a bank its
+    // auto-precharge has closed.
+    parameter int AGSR     = 0,
     parameter int ISSUE019 = 0,
     // DUAL: build the arbiter's TASK-047 row lane, its runtime enable free.
     // The rank-global windows are then checked over BOTH lanes' ACTs, plus the
@@ -186,7 +192,8 @@ module formal_cmd_arb_frfcfs #(
         .DUAL_ISSUE(DUAL != 0),
         .PREPICK_AP_LAST(PAL != 0),
         .AP_NEXT_ROW_EARLY(ANRE != 0),
-        .ROW_HIT_HELD(RHH != 0)
+        .ROW_HIT_HELD(RHH != 0),
+        .AP_GUARD_SAME_ROW(AGSR != 0)
     ) u_arb (
         .aclk(aclk), .aresetn(aresetn),
         .page_policy_i(page_policy_i), .dual_issue_en_i(dual_issue_en_i),
@@ -299,6 +306,7 @@ module formal_cmd_arb_frfcfs #(
     end
 
     reg [7:0] f_past_valid = 0;
+    reg [NB-1:0] f_ap_closed;   // BUG-007: banks closed by a fired AP column (see a_no_col_after_ap)
     always @(posedge aclk)
         f_past_valid <= f_past_valid + (f_past_valid < 8'hFF);
     initial assume (!aresetn);
@@ -392,7 +400,46 @@ module formal_cmd_arb_frfcfs #(
                                   && (row2_bank_o == evt_bank_o)));
         if (DUAL == 0)
             a_row2_off: assert (!row2_act_o && !row2_pre_o);
+
+        // memory-controllers BUG-007: once a column fires with auto-precharge
+        // its bank is closed until an ACT to it fires (either lane); no
+        // column may fire to it in between, whatever the bank image says.
+        if (evt_rd_o || evt_wr_o)
+            a_no_col_after_ap: assert (!f_ap_closed[evt_bank_o]);
     end
+
+    // BUG-007 tracker: banks closed by a fired AP column, reopened by an ACT
+    always @(posedge aclk) begin
+        if (!aresetn) f_ap_closed <= '0;
+        else begin
+            if ((evt_rd_o || evt_wr_o) && evt_ap_o) f_ap_closed[evt_bank_o] <= 1'b1;
+            if (evt_act_o)  f_ap_closed[evt_bank_o]  <= 1'b0;
+            if (row2_act_o) f_ap_closed[row2_bank_o] <= 1'b0;
+        end
+    end
+    // The bank timer's contract, assumed: mc_bank_timer drops safe_rd_o (the
+    // arbiter's bank_rdwr_ready_i) from the edge after an auto-precharge
+    // column until the bank's next ACT (r_ap_pending). That -- with the fire
+    // stage's rdwr check -- is what keeps a column off a closing bank; the
+    // arbiter's AP column guard (and AP_GUARD_SAME_ROW's waiver of it) only
+    // decides which candidates are worth picking. Without this the free image
+    // re-offers the closed row and every build fails a_no_col_after_ap.
+    integer fb;
+    always @(*) if (aresetn) begin
+        for (fb = 0; fb < NB; fb = fb + 1)
+            if (f_ap_closed[fb]) assume (!bank_rdwr_ready_i[fb]);
+    end
+    // non-vacuity cover: two columns to one bank on consecutive cycles under
+    // the static close policy. Reachable with AGSR 0 as well in this free
+    // environment; the guard's cost is measured on the perf proxy.
+    reg f_prev_col; reg [BKW-1:0] f_prev_bank;
+    always @(posedge aclk) begin
+        f_prev_col  <= aresetn && (evt_rd_o || evt_wr_o);
+        f_prev_bank <= evt_bank_o;
+    end
+    always @(*) if (aresetn)
+        c_close_b2b: cover ((evt_rd_o || evt_wr_o) && f_prev_col && (f_prev_bank == evt_bank_o)
+                            && (page_policy_i == 2'h1) && !ap_mode_en_i);
 
     // =====================================================================
     // DOUBLE ISSUE (memory-controllers MC-009, 2026-11-07). The scheduling
