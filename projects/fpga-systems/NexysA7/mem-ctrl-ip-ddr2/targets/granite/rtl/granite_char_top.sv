@@ -260,8 +260,273 @@ module granite_char_top #(
     logic [31:0] w_phy_csr_dat_w;
     logic [31:0] w_phy_csr_dat_r;
 
+    // ------------------------------------------------------------------
+    // Client hook (default off). GRANITE_EXT_CLIENT builds a module named
+    // granite_ext_client, supplied by the client's own filelist, in the path
+    // between granite's engines and its controller (the harness's EXT_AXI
+    // insertion point), with the bridge's spare obs_apb window (0x0009_0000)
+    // for its registers. basalt TASK-001 rig (b) is the client: basalt, with
+    // a bypass, in front of granite (projects/fpga-systems/NexysA7/cache-ip/
+    // basalt-granite). Without the define the harness connects the engines to
+    // the controller itself and these nets are tied off.
+    // ------------------------------------------------------------------
+    localparam int IW = 8;      // the harness's AXI_ID_WIDTH default
+    localparam int UW = 8;      // the harness's AXI_USER_WIDTH default
+    logic [IW-1:0] w_eng_awid;
+    logic [32-1:0] w_eng_awaddr;
+    logic [8-1:0] w_eng_awlen;
+    logic [3-1:0] w_eng_awsize;
+    logic [2-1:0] w_eng_awburst;
+    logic w_eng_awlock;
+    logic [4-1:0] w_eng_awcache;
+    logic [3-1:0] w_eng_awprot;
+    logic [4-1:0] w_eng_awqos;
+    logic [4-1:0] w_eng_awregion;
+    logic [UW-1:0] w_eng_awuser;
+    logic w_eng_awvalid;
+    logic w_eng_awready;
+    logic [AXI_DATA_WIDTH-1:0] w_eng_wdata;
+    logic [AXI_DATA_WIDTH/8-1:0] w_eng_wstrb;
+    logic w_eng_wlast;
+    logic [UW-1:0] w_eng_wuser;
+    logic w_eng_wvalid;
+    logic w_eng_wready;
+    logic [IW-1:0] w_eng_bid;
+    logic [2-1:0] w_eng_bresp;
+    logic [UW-1:0] w_eng_buser;
+    logic w_eng_bvalid;
+    logic w_eng_bready;
+    logic [IW-1:0] w_eng_arid;
+    logic [32-1:0] w_eng_araddr;
+    logic [8-1:0] w_eng_arlen;
+    logic [3-1:0] w_eng_arsize;
+    logic [2-1:0] w_eng_arburst;
+    logic w_eng_arlock;
+    logic [4-1:0] w_eng_arcache;
+    logic [3-1:0] w_eng_arprot;
+    logic [4-1:0] w_eng_arqos;
+    logic [4-1:0] w_eng_arregion;
+    logic [UW-1:0] w_eng_aruser;
+    logic w_eng_arvalid;
+    logic w_eng_arready;
+    logic [IW-1:0] w_eng_rid;
+    logic [AXI_DATA_WIDTH-1:0] w_eng_rdata;
+    logic [2-1:0] w_eng_rresp;
+    logic w_eng_rlast;
+    logic [UW-1:0] w_eng_ruser;
+    logic w_eng_rvalid;
+    logic w_eng_rready;
+    logic [IW-1:0] w_ext_awid;
+    logic [32-1:0] w_ext_awaddr;
+    logic [8-1:0] w_ext_awlen;
+    logic [3-1:0] w_ext_awsize;
+    logic [2-1:0] w_ext_awburst;
+    logic w_ext_awlock;
+    logic [4-1:0] w_ext_awcache;
+    logic [3-1:0] w_ext_awprot;
+    logic [4-1:0] w_ext_awqos;
+    logic [4-1:0] w_ext_awregion;
+    logic [UW-1:0] w_ext_awuser;
+    logic w_ext_awvalid;
+    logic w_ext_awready;
+    logic [AXI_DATA_WIDTH-1:0] w_ext_wdata;
+    logic [AXI_DATA_WIDTH/8-1:0] w_ext_wstrb;
+    logic w_ext_wlast;
+    logic [UW-1:0] w_ext_wuser;
+    logic w_ext_wvalid;
+    logic w_ext_wready;
+    logic [IW-1:0] w_ext_bid;
+    logic [2-1:0] w_ext_bresp;
+    logic [UW-1:0] w_ext_buser;
+    logic w_ext_bvalid;
+    logic w_ext_bready;
+    logic [IW-1:0] w_ext_arid;
+    logic [32-1:0] w_ext_araddr;
+    logic [8-1:0] w_ext_arlen;
+    logic [3-1:0] w_ext_arsize;
+    logic [2-1:0] w_ext_arburst;
+    logic w_ext_arlock;
+    logic [4-1:0] w_ext_arcache;
+    logic [3-1:0] w_ext_arprot;
+    logic [4-1:0] w_ext_arqos;
+    logic [4-1:0] w_ext_arregion;
+    logic [UW-1:0] w_ext_aruser;
+    logic w_ext_arvalid;
+    logic w_ext_arready;
+    logic [IW-1:0] w_ext_rid;
+    logic [AXI_DATA_WIDTH-1:0] w_ext_rdata;
+    logic [2-1:0] w_ext_rresp;
+    logic w_ext_rlast;
+    logic [UW-1:0] w_ext_ruser;
+    logic w_ext_rvalid;
+    logic w_ext_rready;
+    logic        w_obs_psel, w_obs_penable, w_obs_pwrite, w_obs_pready, w_obs_pslverr;
+    logic [31:0] w_obs_paddr, w_obs_pwdata, w_obs_prdata;
+    logic [3:0]  w_obs_pstrb;
+    logic [2:0]  w_obs_pprot;
+
+`ifdef GRANITE_EXT_CLIENT
+    localparam bit EXT_CLIENT = 1'b1;
+    granite_ext_client #(
+        .AXI_DATA_WIDTH (AXI_DATA_WIDTH),
+        .AXI_ID_WIDTH   (IW),
+        .AXI_USER_WIDTH (UW)
+    ) u_client (
+        .aclk     (aclk),
+        .aresetn  (aresetn),
+        .s_eng_axi_awid      (w_eng_awid),
+        .s_eng_axi_awaddr    (w_eng_awaddr),
+        .s_eng_axi_awlen     (w_eng_awlen),
+        .s_eng_axi_awsize    (w_eng_awsize),
+        .s_eng_axi_awburst   (w_eng_awburst),
+        .s_eng_axi_awlock    (w_eng_awlock),
+        .s_eng_axi_awcache   (w_eng_awcache),
+        .s_eng_axi_awprot    (w_eng_awprot),
+        .s_eng_axi_awqos     (w_eng_awqos),
+        .s_eng_axi_awregion  (w_eng_awregion),
+        .s_eng_axi_awuser    (w_eng_awuser),
+        .s_eng_axi_awvalid   (w_eng_awvalid),
+        .s_eng_axi_awready   (w_eng_awready),
+        .s_eng_axi_wdata    (w_eng_wdata),
+        .s_eng_axi_wstrb    (w_eng_wstrb),
+        .s_eng_axi_wlast    (w_eng_wlast),
+        .s_eng_axi_wuser    (w_eng_wuser),
+        .s_eng_axi_wvalid   (w_eng_wvalid),
+        .s_eng_axi_wready   (w_eng_wready),
+        .s_eng_axi_bid      (w_eng_bid),
+        .s_eng_axi_bresp    (w_eng_bresp),
+        .s_eng_axi_buser    (w_eng_buser),
+        .s_eng_axi_bvalid   (w_eng_bvalid),
+        .s_eng_axi_bready   (w_eng_bready),
+        .s_eng_axi_arid      (w_eng_arid),
+        .s_eng_axi_araddr    (w_eng_araddr),
+        .s_eng_axi_arlen     (w_eng_arlen),
+        .s_eng_axi_arsize    (w_eng_arsize),
+        .s_eng_axi_arburst   (w_eng_arburst),
+        .s_eng_axi_arlock    (w_eng_arlock),
+        .s_eng_axi_arcache   (w_eng_arcache),
+        .s_eng_axi_arprot    (w_eng_arprot),
+        .s_eng_axi_arqos     (w_eng_arqos),
+        .s_eng_axi_arregion  (w_eng_arregion),
+        .s_eng_axi_aruser    (w_eng_aruser),
+        .s_eng_axi_arvalid   (w_eng_arvalid),
+        .s_eng_axi_arready   (w_eng_arready),
+        .s_eng_axi_rid      (w_eng_rid),
+        .s_eng_axi_rdata    (w_eng_rdata),
+        .s_eng_axi_rresp    (w_eng_rresp),
+        .s_eng_axi_rlast    (w_eng_rlast),
+        .s_eng_axi_ruser    (w_eng_ruser),
+        .s_eng_axi_rvalid   (w_eng_rvalid),
+        .s_eng_axi_rready   (w_eng_rready),
+        .m_ctl_axi_awid      (w_ext_awid),
+        .m_ctl_axi_awaddr    (w_ext_awaddr),
+        .m_ctl_axi_awlen     (w_ext_awlen),
+        .m_ctl_axi_awsize    (w_ext_awsize),
+        .m_ctl_axi_awburst   (w_ext_awburst),
+        .m_ctl_axi_awlock    (w_ext_awlock),
+        .m_ctl_axi_awcache   (w_ext_awcache),
+        .m_ctl_axi_awprot    (w_ext_awprot),
+        .m_ctl_axi_awqos     (w_ext_awqos),
+        .m_ctl_axi_awregion  (w_ext_awregion),
+        .m_ctl_axi_awuser    (w_ext_awuser),
+        .m_ctl_axi_awvalid   (w_ext_awvalid),
+        .m_ctl_axi_awready   (w_ext_awready),
+        .m_ctl_axi_wdata    (w_ext_wdata),
+        .m_ctl_axi_wstrb    (w_ext_wstrb),
+        .m_ctl_axi_wlast    (w_ext_wlast),
+        .m_ctl_axi_wuser    (w_ext_wuser),
+        .m_ctl_axi_wvalid   (w_ext_wvalid),
+        .m_ctl_axi_wready   (w_ext_wready),
+        .m_ctl_axi_bid      (w_ext_bid),
+        .m_ctl_axi_bresp    (w_ext_bresp),
+        .m_ctl_axi_buser    (w_ext_buser),
+        .m_ctl_axi_bvalid   (w_ext_bvalid),
+        .m_ctl_axi_bready   (w_ext_bready),
+        .m_ctl_axi_arid      (w_ext_arid),
+        .m_ctl_axi_araddr    (w_ext_araddr),
+        .m_ctl_axi_arlen     (w_ext_arlen),
+        .m_ctl_axi_arsize    (w_ext_arsize),
+        .m_ctl_axi_arburst   (w_ext_arburst),
+        .m_ctl_axi_arlock    (w_ext_arlock),
+        .m_ctl_axi_arcache   (w_ext_arcache),
+        .m_ctl_axi_arprot    (w_ext_arprot),
+        .m_ctl_axi_arqos     (w_ext_arqos),
+        .m_ctl_axi_arregion  (w_ext_arregion),
+        .m_ctl_axi_aruser    (w_ext_aruser),
+        .m_ctl_axi_arvalid   (w_ext_arvalid),
+        .m_ctl_axi_arready   (w_ext_arready),
+        .m_ctl_axi_rid      (w_ext_rid),
+        .m_ctl_axi_rdata    (w_ext_rdata),
+        .m_ctl_axi_rresp    (w_ext_rresp),
+        .m_ctl_axi_rlast    (w_ext_rlast),
+        .m_ctl_axi_ruser    (w_ext_ruser),
+        .m_ctl_axi_rvalid   (w_ext_rvalid),
+        .m_ctl_axi_rready   (w_ext_rready),
+        .s_apb_psel     (w_obs_psel),
+        .s_apb_penable  (w_obs_penable),
+        .s_apb_paddr    (w_obs_paddr),
+        .s_apb_pwrite   (w_obs_pwrite),
+        .s_apb_pwdata   (w_obs_pwdata),
+        .s_apb_pstrb    (w_obs_pstrb),
+        .s_apb_pprot    (w_obs_pprot),
+        .s_apb_prdata   (w_obs_prdata),
+        .s_apb_pready   (w_obs_pready),
+        .s_apb_pslverr  (w_obs_pslverr)
+    );
+`else
+    localparam bit EXT_CLIENT = 1'b0;
+    assign w_ext_awid = '0;
+    assign w_ext_awaddr = '0;
+    assign w_ext_awlen = '0;
+    assign w_ext_awsize = '0;
+    assign w_ext_awburst = '0;
+    assign w_ext_awlock = '0;
+    assign w_ext_awcache = '0;
+    assign w_ext_awprot = '0;
+    assign w_ext_awqos = '0;
+    assign w_ext_awregion = '0;
+    assign w_ext_awuser = '0;
+    assign w_ext_awvalid = '0;
+    assign w_eng_awready = '0;
+    assign w_ext_wdata = '0;
+    assign w_ext_wstrb = '0;
+    assign w_ext_wlast = '0;
+    assign w_ext_wuser = '0;
+    assign w_ext_wvalid = '0;
+    assign w_eng_wready = '0;
+    assign w_eng_bid = '0;
+    assign w_eng_bresp = '0;
+    assign w_eng_buser = '0;
+    assign w_eng_bvalid = '0;
+    assign w_ext_bready = '0;
+    assign w_ext_arid = '0;
+    assign w_ext_araddr = '0;
+    assign w_ext_arlen = '0;
+    assign w_ext_arsize = '0;
+    assign w_ext_arburst = '0;
+    assign w_ext_arlock = '0;
+    assign w_ext_arcache = '0;
+    assign w_ext_arprot = '0;
+    assign w_ext_arqos = '0;
+    assign w_ext_arregion = '0;
+    assign w_ext_aruser = '0;
+    assign w_ext_arvalid = '0;
+    assign w_eng_arready = '0;
+    assign w_eng_rid = '0;
+    assign w_eng_rdata = '0;
+    assign w_eng_rresp = '0;
+    assign w_eng_rlast = '0;
+    assign w_eng_ruser = '0;
+    assign w_eng_rvalid = '0;
+    assign w_ext_rready = '0;
+    assign w_obs_prdata  = '0;
+    assign w_obs_pready  = 1'b1;
+    assign w_obs_pslverr = 1'b0;
+`endif
+
     // Harness
     granite_char_harness #(
+        .EXT_AXI            (EXT_CLIENT),
         .AXI_DATA_WIDTH     (AXI_DATA_WIDTH),
         .DRAM_BEAT_WIDTH    (DRAM_BEAT_WIDTH),
         .DRAM_DEVICE_WIDTH  (DRAM_DEVICE_WIDTH),
@@ -405,7 +670,106 @@ module granite_char_top #(
         .o_phy_csr_adr          (w_phy_csr_adr),
         .o_phy_csr_we           (w_phy_csr_we),
         .o_phy_csr_dat_w        (w_phy_csr_dat_w),
-        .i_phy_csr_dat_r        (w_phy_csr_dat_r)
+        .i_phy_csr_dat_r        (w_phy_csr_dat_r),
+
+        .m_eng_axi_awid      (w_eng_awid),
+        .m_eng_axi_awaddr    (w_eng_awaddr),
+        .m_eng_axi_awlen     (w_eng_awlen),
+        .m_eng_axi_awsize    (w_eng_awsize),
+        .m_eng_axi_awburst   (w_eng_awburst),
+        .m_eng_axi_awlock    (w_eng_awlock),
+        .m_eng_axi_awcache   (w_eng_awcache),
+        .m_eng_axi_awprot    (w_eng_awprot),
+        .m_eng_axi_awqos     (w_eng_awqos),
+        .m_eng_axi_awregion  (w_eng_awregion),
+        .m_eng_axi_awuser    (w_eng_awuser),
+        .m_eng_axi_awvalid   (w_eng_awvalid),
+        .m_eng_axi_awready   (w_eng_awready),
+        .m_eng_axi_wdata    (w_eng_wdata),
+        .m_eng_axi_wstrb    (w_eng_wstrb),
+        .m_eng_axi_wlast    (w_eng_wlast),
+        .m_eng_axi_wuser    (w_eng_wuser),
+        .m_eng_axi_wvalid   (w_eng_wvalid),
+        .m_eng_axi_wready   (w_eng_wready),
+        .m_eng_axi_bid      (w_eng_bid),
+        .m_eng_axi_bresp    (w_eng_bresp),
+        .m_eng_axi_buser    (w_eng_buser),
+        .m_eng_axi_bvalid   (w_eng_bvalid),
+        .m_eng_axi_bready   (w_eng_bready),
+        .m_eng_axi_arid      (w_eng_arid),
+        .m_eng_axi_araddr    (w_eng_araddr),
+        .m_eng_axi_arlen     (w_eng_arlen),
+        .m_eng_axi_arsize    (w_eng_arsize),
+        .m_eng_axi_arburst   (w_eng_arburst),
+        .m_eng_axi_arlock    (w_eng_arlock),
+        .m_eng_axi_arcache   (w_eng_arcache),
+        .m_eng_axi_arprot    (w_eng_arprot),
+        .m_eng_axi_arqos     (w_eng_arqos),
+        .m_eng_axi_arregion  (w_eng_arregion),
+        .m_eng_axi_aruser    (w_eng_aruser),
+        .m_eng_axi_arvalid   (w_eng_arvalid),
+        .m_eng_axi_arready   (w_eng_arready),
+        .m_eng_axi_rid      (w_eng_rid),
+        .m_eng_axi_rdata    (w_eng_rdata),
+        .m_eng_axi_rresp    (w_eng_rresp),
+        .m_eng_axi_rlast    (w_eng_rlast),
+        .m_eng_axi_ruser    (w_eng_ruser),
+        .m_eng_axi_rvalid   (w_eng_rvalid),
+        .m_eng_axi_rready   (w_eng_rready),
+        .s_ext_axi_awid      (w_ext_awid),
+        .s_ext_axi_awaddr    (w_ext_awaddr),
+        .s_ext_axi_awlen     (w_ext_awlen),
+        .s_ext_axi_awsize    (w_ext_awsize),
+        .s_ext_axi_awburst   (w_ext_awburst),
+        .s_ext_axi_awlock    (w_ext_awlock),
+        .s_ext_axi_awcache   (w_ext_awcache),
+        .s_ext_axi_awprot    (w_ext_awprot),
+        .s_ext_axi_awqos     (w_ext_awqos),
+        .s_ext_axi_awregion  (w_ext_awregion),
+        .s_ext_axi_awuser    (w_ext_awuser),
+        .s_ext_axi_awvalid   (w_ext_awvalid),
+        .s_ext_axi_awready   (w_ext_awready),
+        .s_ext_axi_wdata    (w_ext_wdata),
+        .s_ext_axi_wstrb    (w_ext_wstrb),
+        .s_ext_axi_wlast    (w_ext_wlast),
+        .s_ext_axi_wuser    (w_ext_wuser),
+        .s_ext_axi_wvalid   (w_ext_wvalid),
+        .s_ext_axi_wready   (w_ext_wready),
+        .s_ext_axi_bid      (w_ext_bid),
+        .s_ext_axi_bresp    (w_ext_bresp),
+        .s_ext_axi_buser    (w_ext_buser),
+        .s_ext_axi_bvalid   (w_ext_bvalid),
+        .s_ext_axi_bready   (w_ext_bready),
+        .s_ext_axi_arid      (w_ext_arid),
+        .s_ext_axi_araddr    (w_ext_araddr),
+        .s_ext_axi_arlen     (w_ext_arlen),
+        .s_ext_axi_arsize    (w_ext_arsize),
+        .s_ext_axi_arburst   (w_ext_arburst),
+        .s_ext_axi_arlock    (w_ext_arlock),
+        .s_ext_axi_arcache   (w_ext_arcache),
+        .s_ext_axi_arprot    (w_ext_arprot),
+        .s_ext_axi_arqos     (w_ext_arqos),
+        .s_ext_axi_arregion  (w_ext_arregion),
+        .s_ext_axi_aruser    (w_ext_aruser),
+        .s_ext_axi_arvalid   (w_ext_arvalid),
+        .s_ext_axi_arready   (w_ext_arready),
+        .s_ext_axi_rid      (w_ext_rid),
+        .s_ext_axi_rdata    (w_ext_rdata),
+        .s_ext_axi_rresp    (w_ext_rresp),
+        .s_ext_axi_rlast    (w_ext_rlast),
+        .s_ext_axi_ruser    (w_ext_ruser),
+        .s_ext_axi_rvalid   (w_ext_rvalid),
+        .s_ext_axi_rready   (w_ext_rready),
+        .o_obs_apb_psel    (w_obs_psel),
+        .o_obs_apb_penable (w_obs_penable),
+        .o_obs_apb_paddr   (w_obs_paddr),
+        .o_obs_apb_pwrite  (w_obs_pwrite),
+        .o_obs_apb_pwdata  (w_obs_pwdata),
+        .o_obs_apb_pstrb   (w_obs_pstrb),
+        .o_obs_apb_pprot   (w_obs_pprot),
+        .i_obs_apb_prdata  (w_obs_prdata),
+        .i_obs_apb_pready  (w_obs_pready),
+        .i_obs_apb_pslverr (w_obs_pslverr)
     );
 
     // Flat DFI -> per-phase DFI (into a7ddrphy). 4 phases (p0..p3).

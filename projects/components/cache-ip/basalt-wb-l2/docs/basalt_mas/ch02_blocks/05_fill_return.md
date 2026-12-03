@@ -31,10 +31,12 @@ One hit job at a time on port A, round robin among entries with a job waiting: b
 
 ## The R pick
 
-Each cycle the pick sends one beat into the R skid (`gaxi_skid_buffer`, depth 2, so `s_axi_rvalid` is registered):
+Each cycle the pick names one beat, and the next cycle a read stage reads that beat's buffer into the R skid (`gaxi_skid_buffer`, depth 2, so `s_axi_rvalid` is registered). The pick:
 
 - it stays with the read it is sending while that read's next beat is in its buffer;
 - otherwise it moves to the first read, at or after its pointer, whose next beat is in.
+
+The two stages are ISSUE-003's response-table fix. With the pick and the buffer read in one cycle, the per-entry readiness compares and the priority pick reached the buffer address and the skid's data in 13-14 levels, which missed 75 MHz on the Artix-7 -1. The pick registers the entry, the word and the beat's source, and the read stage reads from that registered address. A beat in the read stage has left the entry's count of beats sent, so the pass-through ring's space check counts it too; otherwise memory could refill the slot it is still reading.
 
 Reads on different IDs may therefore interleave (AXI4 allows it; onyx routes memory R by `RID`). They must: a pick that held one read until its last beat would wait on that read's fill beats, which could sit in memory's R channel behind a long pass-through read whose ring is full and is waiting for the pick. The first FUNC regression found exactly that hang; the interleaving pick removes the wait.
 

@@ -7,7 +7,7 @@
 digraph basalt_pipeline {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.8", ranksep="0.7", splines=ortho,
-           label=<<B>basalt lookup - one request per two cycles; the verdict starts one action</B>>,
+           label=<<B>basalt lookup - one request per three cycles; the verdict starts one action</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
@@ -22,7 +22,8 @@ digraph basalt_pipeline {
     pick  [label="Pick (t): invalidation, else round robin over read table (hybrid slot pick) / write slot / read slot", shape=invtrapezium, fillcolor="#FFF2CC", width=7.5, height=0.5];
 
     tags  [label="Tag array\nbasalt_tag_array", shape=cylinder, fillcolor="#E8DFF5"];
-    verd  [label="Verdict (t+1): hit compare, owner compare,\nreserved ways, victim way (l1_repl);\ntag and l1_repl written at the edge", shape=invtrapezium, fillcolor="#FFF2CC", width=4.5, height=0.6];
+    cmp   [label="Compare (t+1), registered:\nhit and hit way, l1_repl victim way,\neach way's valid / dirty / tag,\nclass (ISSUE-003)", peripheries=2, fillcolor="#D6E4F0"];
+    verd  [label="Verdict (t+2): owner compare, reserved ways,\nvictim way, free MSHR / victim entry (live);\ntag, l1_repl and miss file written at the edge", shape=invtrapezium, fillcolor="#FFF2CC", width=4.5, height=0.6];
     { rank=same; tags; verd; }
 
     hit   [label="Hit engine\nport A into the read's\nhit buffer", fillcolor="white"];
@@ -37,8 +38,9 @@ digraph basalt_pipeline {
     wslot -> pick [xlabel="write"];
     rslot -> pick [xlabel="walk line"];
     pick  -> tags [xlabel="set"];
-    pick  -> verd [penwidth=1.8, xlabel="request"];
-    tags  -> verd [xlabel="ways"];
+    pick  -> cmp  [penwidth=1.8, xlabel="request"];
+    tags  -> cmp  [xlabel="ways"];
+    cmp   -> verd [penwidth=1.8, xlabel="registered\nhit, tags, victim"];
     verd  -> hit  [xlabel="HIT (read)"];
     verd  -> mshr [xlabel="ALLOC (read)"];
     verd  -> vict [xlabel="dirty victim\nor walk eviction"];

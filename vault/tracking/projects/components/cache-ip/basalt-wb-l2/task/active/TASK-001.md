@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-6 done
+**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 rig (b) measured on the board (ISSUE-003's RTL fix closes 75 MHz); rig (a)'s re-sweep and step 8 open
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -527,3 +527,164 @@ at `MEM_LAT` 0 / 16 / 32 / 64 / 128 (`ref/bin/l2_compare.py --bin l2b`):
 
 Results: `ref/results/perf_sweep_{onyx,onyxl2}_l2b_*`, and dated
 bitstreams `ref_{onyx,onyxl2}_l2b_2026-12-03.bit`.
+
+## Step 7, rig (b): built, blocked on ISSUE-003 (2026-12-03)
+
+**The shape changed from the plan.** The plan was the onyx pair on granite, but
+the reference harness and granite together synthesize at 75,724 LUTs. The
+XC7A100T has 63,400; even with granite's engines cut to one generator per
+direction it was 67,488. The owner chose granite's own characterization
+engines as the traffic instead:
+
+- basalt sits between the engines and granite's controller;
+- the bypass is in the same bitstream (client `CTRL.l2_en`), so both sides of
+  the comparison run on one placement;
+- criterion 5's rig (b) table is therefore over granite's engine rows, not the
+  onyx sweep rows;
+- no Ocelus: basalt keeps its exact counters, and Ocelus comes only if needed,
+  in its own build tested the stream way (owner).
+
+**Where it lives.** The area is `projects/fpga-systems/NexysA7/cache-ip/basalt`,
+in the house layout. In granite's area there are default-off hooks (owner's
+choice):
+
+- `EXT_AXI`, an insertion point in `granite_char_macro` and
+  `granite_char_harness`;
+- `GRANITE_EXT_CLIENT` in `granite_char_top`, which builds `granite_ext_client`
+  and gives it the bridge's spare `obs_apb` window;
+- `-quiet` false paths for the client's configuration fields in granite's XDC.
+
+The default granite top lints clean, and granite's framework gate regression
+is unchanged: 223 passed, 2 skipped, 2 xfailed, exit 0.
+
+**Host.** The runner `bin/run_basalt_ab.py` runs granite's sequences and this
+area's:
+
+- `basalt_regs`: the house register walk over a hand-authored regmap, first;
+- `basalt_ab`, which requires `init`. Each row goes through basalt (write,
+  read twice, flush with a Device read pass whose CRC checks the drained data),
+  then through the bypass.
+
+**Results so far:**
+
+- **Lint.** `make lint` in `build-granite`: 0 warnings, 0 errors (WIDTH and
+  MULTIDRIVEN not waived).
+- **Sim.** `test_basalt_granite` runs the board's sequences over the sim UART.
+  Gate passes from clean, 0 reruns, on the 16 KB rows at depths 1 and 8:
+  - writes allocate (256);
+  - both read passes hit (512, 0 memory reads);
+  - the flush evicts 256 dirty lines and its CRC matches.
+
+  One deviation, with its reason in the test: granite's bring-up there is its
+  UART cosim's, not its board `init`. That `init` programs a JEDEC set the DFI
+  model does not run (a "stray data beat"); granite has no sequence cosim of
+  its own.
+- **Build.** The first build fits: 45,240 LUTs, 70 BRAM tiles. It misses timing
+  by 2.185 ns under the 0.2 ns budget. 1,949 of 1,955 failing endpoints are
+  basalt's single-cycle lookup verdict with its LRU update, and the response
+  table's ordering: 14-20 levels, about 75% routing. Filed as ISSUE-003 (P1:
+  criterion 6 and rig (b) wait on it). Evidence:
+  `NexysA7/cache-ip/basalt/build-granite/results/timing_2026-12-03_first_build/`.
+- **Board.** Nothing has run on the board: a bitstream that misses timing does
+  not measure anything.
+
+## Step 7, rig (b): ISSUE-003 fixed, measured on the board (2026-12-03)
+
+**The RTL fix (ISSUE-003).** It is three changes, and the result is a
+three-cycle lookup plus a two-stage R path:
+
+- **The compare cycle.** The lookup's compare cycle registers only values that
+  cannot change before the verdict: hit, hit way and dirty, the per-way
+  valid/dirty/tag vectors, the LRU victim, the class, and lo/hi. Owners,
+  reservations and free resources stay live in the verdict cycle. A
+  registered owner view was tried and rejected: it is stale-conservative and
+  made worse decisions (seed 42150: 43 fallbacks against 18, mshr_full 541
+  against 452), and it hung past the 1000-cycle bounds.
+- **The LRU update.** It is registered and applied a cycle after the verdict.
+- **The R path.** The pick and the buffer read are now two stages. The pick
+  registers the entry and word; the next cycle reads the buffer into the R
+  skid. An entry frees when its last beat leaves that read stage, and the
+  pass ring's space check counts a beat that is still in it.
+
+**Two bugs found on the way, neither in basalt:**
+
+- **The RDS-DV GAXIMaster dropped VALID after 1000 cycles without READY**
+  (seed 51179). onyx had already granted the slot and waited forever. The
+  master now holds VALID and logs once (RDS-DV repo, owner's choice).
+- **The onyx pair rig's quiescence check was too narrow** (seed 52335). It
+  now also waits for onyx's debug, IO and response-queue state.
+
+**Rig (b) needed a client change.** With an AXI ID per burst, a flush's Device
+reads return before the victim drains they started get their BRESP. The
+client's switch to the bypass then cut a drain off. The selection is now a
+request, applied when both ports are quiet, and `STATUS.l2_active` shows
+it. The host's pass checks are now BRESP for writes and the CRC for reads.
+The read engines' per-beat check assumes in-order data, and basalt may
+return different IDs out of order, as AXI allows; those beats are recorded,
+not judged (29,080 and 50,880 on the two over-capacity depth-16 counter
+rows, with every CRC exact).
+
+**Verification:**
+
+| Check | Result |
+|---|---|
+| basalt FULL, from clean | 199/199, 0 reruns |
+| onyx FULL (testbench widened) | 75/75, 0 reruns |
+| rig (b) gate sim, both ID modes | 1/1, 0 reruns |
+| rig (b) `make lint` (declaration order included) | 0 errors |
+| formal, the touched properties (flat md5 c0f33364), 90 min box | p_memr, p_t5 PASS depth 40; p_proto clean through 24, p_t1 through 22, p_t3 through 26 (the recorded 3 h suite: 24, 21, 25); the full suite is running |
+
+: Step 7 verification
+
+**Timing**, three placements of the final RTL under the 0.2 ns uncertainty
+(`results/budget_2026-12-03_s2/`):
+
+| Placement | WNS | Failing endpoints | LUTs |
+|---|---|---|---|
+| AltSpreadLogic_high (the flow default; the board bitstream) | +0.240 ns | 0 | 45,060 |
+| ExtraTimingOpt | +0.340 ns | 0 | 45,060 |
+| Explore | +0.102 ns | 0 | 45,053 |
+
+: Rig (b) timing band, final RTL
+
+That is a band of +0.10 to +0.34 ns. The worst path is the lookup's pick into
+the tag RAM address. Before the R stage, the same three placements gave +0.005
+to +0.052 ns, and one rebuild missed by 0.066 ns in the response table's read
+cone. That cone is what the R stage removed.
+
+**Board** (`basalt_granite_2026-12-03b.bit`, md5 d12c9cee). The smoke passed:
+the walk, `init` at 75.00 MHz (wrlat 1, rddata_en 6, rddata_delay 7, the same
+tuple), `write_read`, and a 128 MB memtest. The A/B
+(`results/basalt_ab_20261203_144448.json`) passed all 30 rows, each with its
+CRC and victim checks. Each row is 64 B lines; the cycles are the second
+read pass, basalt against the bypass:
+
+| Region | Depth | Counter IDs | Fixed ID | Hit latency (basalt / bypass) |
+|---|---|---|---|---|
+| 16 KB - 128 KB (fit) | 1 | 0.57x | 0.57x | 11.0 / 26.6 |
+| 16 KB - 128 KB (fit) | 4 | 0.85x | 1.57-1.59x | 22.0 / 27.2 (counter) |
+| 16 KB - 128 KB (fit) | 16 | 0.95-0.96x | 1.77-1.80x | |
+| 256 KB, 1 MB (over) | 1 | 1.33x | 1.33x | 38.8 / 26.6 |
+| 256 KB, 1 MB (over) | 4 | 1.30x | 4.54-4.55x | |
+| 256 KB, 1 MB (over) | 16 | 1.06x | 5.14-5.15x | |
+
+: Rig (b) board A/B, cycles basalt / bypass
+
+What it shows:
+
+- **Fitting regions.** basalt halves the read time at depth 1 (a hit is 11.0
+  cycles against DRAM's 26.6). With an ID per burst it stays ahead at depth 4
+  and level at depth 16, where both sides run at about 8 cycles a line.
+- **One fixed ID.** basalt takes 1.6-1.8x as long. Its read table holds one
+  read per ID (T3), so one ID allows one read in flight. granite's engines
+  are not bound by that.
+- **Over capacity.** Every read misses, and a miss costs more than the bypass
+  (38.8 cycles against 26.6 at depth 1).
+- **The R stage's cost.** It is one cycle on a hit: 11.0 here against 10.0 on
+  the first board run (`results/basalt_ab_20261203_113932.json`, fixed ID
+  only, the bitstream before the R stage, `basalt_granite_2026-12-03.bit`),
+  and the same step in simulation.
+
+**Open in step 7:** rig (a)'s re-sweep on the Genesys2, to price the two added
+cycles on the onyx pair.
+

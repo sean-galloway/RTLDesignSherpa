@@ -27,7 +27,7 @@
 //     sweep writes valid = 0 into every set before the first lookup.
 //   - Read-before-write: a read of the set written at the same edge
 //     returns the OLD entry. The controller never looks up in the cycle a
-//     verdict writes (one lookup per two cycles), so it never sees one.
+//     verdict writes (one lookup per three cycles), so it never sees one.
 //==============================================================================
 
 module basalt_tag_array #(

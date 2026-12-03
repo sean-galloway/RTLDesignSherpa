@@ -1,0 +1,106 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec  3 06:57:11 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -from [get_cells -hier -filter {NAME =~ *u_l2/u_rtab/r_addr_reg*}] -to [get_cells -hier -filter {NAME =~ *u_l2/u_rtab/r_kout_reg*}] -max_paths 1 -path_type full -file /tmp/claude-1000/-mnt-data-github-RTLDesignSherpa/49948397-4128-4951-aa78-879a73dfc68c/scratchpad/path_rtab_kout.txt
+| Design       : granite_char_top
+| Device       : 7a100t-csg324
+| Speed File   : -1  PRODUCTION 1.23 2018-06-13
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (VIOLATED) :        -2.575ns  (required time - arrival time)
+  Source:                 u_client/u_l2/u_rtab/r_addr_reg[6][3]/C
+                            (rising edge-triggered cell FDRE clocked by w_sys_i  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_client/u_l2/u_rtab/r_kout_reg[1][2]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.333ns  (w_sys_i rise@13.333ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        15.481ns  (logic 4.515ns (29.166%)  route 10.966ns (70.834%))
+  Logic Levels:           20  (CARRY4=4 LUT2=2 LUT3=1 LUT4=3 LUT5=3 LUT6=7)
+  Clock Path Skew:        -0.129ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    4.930ns = ( 18.263 - 13.333 ) 
+    Source Clock Delay      (SCD):    5.238ns
+    Clock Pessimism Removal (CPR):    0.179ns
+  Clock Uncertainty:      0.286ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.158ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+                         clock source latency         1.490     1.490    
+                         propagated clock network latency
+                                                      3.748     5.238    
+    SLICE_X49Y98         FDRE                         0.000     5.238 r  u_client/u_l2/u_rtab/r_addr_reg[6][3]/C
+    SLICE_X49Y98         FDRE (Prop_fdre_C_Q)         0.456     5.694 r  u_client/u_l2/u_rtab/r_addr_reg[6][3]/Q
+                         net (fo=9, routed)           1.216     6.910    u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_235_0[0]
+    SLICE_X45Y101        LUT6 (Prop_lut6_I1_O)        0.124     7.034 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_334/O
+                         net (fo=1, routed)           0.811     7.845    u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_334_n_0
+    SLICE_X51Y104        LUT5 (Prop_lut5_I2_O)        0.124     7.969 f  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_218/O
+                         net (fo=2, routed)           0.161     8.130    u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_218_n_0
+    SLICE_X51Y104        LUT2 (Prop_lut2_I1_O)        0.124     8.254 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_217/O
+                         net (fo=2, routed)           0.805     9.060    u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_217_n_0
+    SLICE_X50Y103        LUT6 (Prop_lut6_I2_O)        0.124     9.184 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_213/O
+                         net (fo=1, routed)           0.162     9.346    u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_213_n_0
+    SLICE_X50Y103        LUT6 (Prop_lut6_I5_O)        0.124     9.470 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_113/O
+                         net (fo=2, routed)           0.591    10.061    u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_113_n_0
+    SLICE_X50Y104        LUT3 (Prop_lut3_I1_O)        0.124    10.185 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_70/O
+                         net (fo=1, routed)           0.000    10.185    u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_70_n_0
+    SLICE_X50Y104        CARRY4 (Prop_carry4_S[1]_CO[3])
+                                                      0.533    10.718 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e_reg[3]_i_34/CO[3]
+                         net (fo=1, routed)           0.000    10.718    u_client/u_l2/u_rtab/u_r_skid/r_rp_e_reg[3]_i_34_n_0
+    SLICE_X50Y105        CARRY4 (Prop_carry4_CI_CO[0])
+                                                      0.254    10.972 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e_reg[3]_i_13/CO[0]
+                         net (fo=1, routed)           0.461    11.433    u_client/u_l2/u_rtab/u_r_skid/r_rp_e_reg[3]_i_13_n_3
+    SLICE_X43Y105        LUT6 (Prop_lut6_I5_O)        0.367    11.800 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_4/O
+                         net (fo=7, routed)           0.691    12.491    u_client/u_l2/u_rtab/u_r_skid/r_rp_act_reg
+    SLICE_X43Y105        LUT6 (Prop_lut6_I1_O)        0.124    12.615 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[1]_i_2/O
+                         net (fo=415, routed)         0.847    13.462    u_client/u_l2/u_rtab/u_r_skid/r_rp_e_reg[1]
+    SLICE_X43Y104        LUT6 (Prop_lut6_I2_O)        0.124    13.586 r  u_client/u_l2/u_rtab/u_r_skid/r_kout[1][0]_i_3/O
+                         net (fo=6, routed)           1.028    14.615    u_client/u_l2/u_rtab/u_r_skid/r_kout[1][0]_i_3_n_0
+    SLICE_X45Y100        LUT5 (Prop_lut5_I1_O)        0.124    14.739 r  u_client/u_l2/u_rtab/u_r_skid/r_kout[0][4]_i_4/O
+                         net (fo=65, routed)          0.746    15.485    u_client/u_l2/u_rtab/u_r_skid/r_kout_reg[4][0]
+    SLICE_X41Y101        LUT4 (Prop_lut4_I2_O)        0.124    15.609 r  u_client/u_l2/u_rtab/u_r_skid/mram_reg_0_63_0_2_i_21/O
+                         net (fo=4, routed)           0.668    16.277    u_client/u_l2/u_rtab/u_r_skid/g_skid.g_slot[1].g_norst.r_data[1][0]_i_13_0
+    SLICE_X40Y101        LUT4 (Prop_lut4_I2_O)        0.124    16.401 r  u_client/u_l2/u_rtab/u_r_skid/g_skid.r_data_count[3]_i_36/O
+                         net (fo=1, routed)           0.000    16.401    u_client/u_l2/u_rtab/u_r_skid/g_skid.r_data_count[3]_i_36_n_0
+    SLICE_X40Y101        CARRY4 (Prop_carry4_S[0]_CO[3])
+                                                      0.532    16.933 r  u_client/u_l2/u_rtab/u_r_skid/g_skid.r_data_count_reg[3]_i_13/CO[3]
+                         net (fo=1, routed)           0.000    16.933    u_client/u_l2/u_rtab/u_r_skid/g_skid.r_data_count_reg[3]_i_13_n_0
+    SLICE_X40Y102        CARRY4 (Prop_carry4_CI_O[1])
+                                                      0.334    17.267 f  u_client/u_l2/u_rtab/u_r_skid/g_skid.r_data_count_reg[3]_i_7/O[1]
+                         net (fo=1, routed)           0.411    17.678    u_client/u_l2/u_rtab/u_r_skid/g_skid.r_data_count_reg[3]_i_7_n_6
+    SLICE_X41Y103        LUT6 (Prop_lut6_I2_O)        0.303    17.981 f  u_client/u_l2/u_rtab/u_r_skid/g_skid.r_data_count[3]_i_5/O
+                         net (fo=8, routed)           0.362    18.344    u_client/u_l2/u_rtab/u_r_skid/g_skid.r_data_count[3]_i_5_n_0
+    SLICE_X40Y104        LUT2 (Prop_lut2_I0_O)        0.124    18.468 r  u_client/u_l2/u_rtab/u_r_skid/r_rp_e[3]_i_3/O
+                         net (fo=25, routed)          0.549    19.017    u_client/u_l2/u_rtab/u_r_skid/p_136_in
+    SLICE_X39Y106        LUT5 (Prop_lut5_I2_O)        0.124    19.141 f  u_client/u_l2/u_rtab/u_r_skid/r_kout[1][8]_i_3/O
+                         net (fo=12, routed)          0.835    19.975    u_client/u_l2/u_rtab/u_r_skid/r_rp_e_reg[3]_1
+    SLICE_X32Y107        LUT4 (Prop_lut4_I3_O)        0.124    20.099 r  u_client/u_l2/u_rtab/u_r_skid/r_kout[1][2]_i_1/O
+                         net (fo=1, routed)           0.619    20.718    u_client/u_l2/u_rtab/u_r_skid_n_198
+    SLICE_X34Y107        FDCE                                         r  u_client/u_l2/u_rtab/r_kout_reg[1][2]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   13.333    13.333 r  
+                         clock source latency         1.411    14.744    
+                         propagated clock network latency
+                                                      3.519    18.263    
+                         clock pessimism              0.179    18.442    
+                         clock uncertainty           -0.286    18.156    
+    SLICE_X34Y107        FDCE (Setup_fdce_C_D)       -0.013    18.143    u_client/u_l2/u_rtab/r_kout_reg[1][2]
+  -------------------------------------------------------------------
+                         required time                         18.143    
+                         arrival time                         -20.718    
+  -------------------------------------------------------------------
+                         slack                                 -2.575    
+
+
+
+

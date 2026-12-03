@@ -1,0 +1,94 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec  3 06:57:11 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -from [get_cells -hier -filter {NAME =~ *u_l2/u_tags/*mem_reg*}] -to [get_cells -hier -filter {NAME =~ *u_l2/u_repl/*}] -max_paths 1 -path_type full -file /tmp/claude-1000/-mnt-data-github-RTLDesignSherpa/49948397-4128-4951-aa78-879a73dfc68c/scratchpad/path_tags_repl.txt
+| Design       : granite_char_top
+| Device       : 7a100t-csg324
+| Speed File   : -1  PRODUCTION 1.23 2018-06-13
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (VIOLATED) :        -1.720ns  (required time - arrival time)
+  Source:                 u_client/u_l2/u_tags/gen_way[2].mem_reg/CLKARDCLK
+                            (rising edge-triggered cell RAMB18E1 clocked by w_sys_i  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_client/u_l2/u_repl/gen_lru.rank_mem_reg_0_255_23_23/RAMS64E_A/I
+                            (rising edge-triggered cell RAMS64E clocked by w_sys_i  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.333ns  (w_sys_i rise@13.333ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        13.961ns  (logic 5.435ns (38.930%)  route 8.526ns (61.070%))
+  Logic Levels:           14  (CARRY4=2 LUT3=1 LUT5=2 LUT6=7 MUXF7=2)
+  Clock Path Skew:        -0.080ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    4.909ns = ( 18.242 - 13.333 ) 
+    Source Clock Delay      (SCD):    5.247ns
+    Clock Pessimism Removal (CPR):    0.257ns
+  Clock Uncertainty:      0.286ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.158ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+                         clock source latency         1.490     1.490    
+                         propagated clock network latency
+                                                      3.757     5.247    
+    RAMB18_X1Y48         RAMB18E1                     0.000     5.247 r  u_client/u_l2/u_tags/gen_way[2].mem_reg/CLKARDCLK
+    RAMB18_X1Y48         RAMB18E1 (Prop_ramb18e1_CLKARDCLK_DOADO[5])
+                                                      2.454     7.701 r  u_client/u_l2/u_tags/gen_way[2].mem_reg/DOADO[5]
+                         net (fo=2, routed)           1.329     9.029    u_client/u_l2/u_ctrl/rd_tag[2][5]
+    SLICE_X62Y125        LUT6 (Prop_lut6_I2_O)        0.124     9.153 r  u_client/u_l2/u_ctrl/r_hway[0][2]_i_52/O
+                         net (fo=1, routed)           0.000     9.153    u_client/u_l2/u_ctrl/r_hway[0][2]_i_52_n_0
+    SLICE_X62Y125        CARRY4 (Prop_carry4_S[1]_CO[3])
+                                                      0.533     9.686 r  u_client/u_l2/u_ctrl/r_hway_reg[0][2]_i_31/CO[3]
+                         net (fo=1, routed)           0.000     9.686    u_client/u_l2/u_ctrl/r_hway_reg[0][2]_i_31_n_0
+    SLICE_X62Y126        CARRY4 (Prop_carry4_CI_CO[1])
+                                                      0.157     9.843 f  u_client/u_l2/u_ctrl/r_hway_reg[0][2]_i_14/CO[1]
+                         net (fo=3, routed)           0.743    10.586    u_client/u_l2/u_tags/r_wv[0][11]_i_5_1[0]
+    SLICE_X63Y130        LUT6 (Prop_lut6_I1_O)        0.332    10.918 r  u_client/u_l2/u_tags/r_hway[0][0]_i_8/O
+                         net (fo=1, routed)           0.626    11.544    u_client/u_l2/u_tags/r_hway[0][0]_i_8_n_0
+    SLICE_X61Y131        LUT5 (Prop_lut5_I4_O)        0.124    11.668 f  u_client/u_l2/u_tags/r_hway[0][0]_i_3/O
+                         net (fo=5, routed)           0.326    11.994    u_client/u_l2/u_tags/r_hway[0][0]_i_3_n_0
+    SLICE_X61Y130        LUT3 (Prop_lut3_I2_O)        0.124    12.118 r  u_client/u_l2/u_tags/r_hway[0][0]_i_1/O
+                         net (fo=28, routed)          0.380    12.498    u_client/u_l2/u_tags/vd_way[0]
+    SLICE_X61Y129        LUT6 (Prop_lut6_I4_O)        0.124    12.622 r  u_client/u_l2/u_tags/r_m_ent_reg_0_7_0_3_i_11/O
+                         net (fo=1, routed)           0.000    12.622    u_client/u_l2/u_tags/r_m_ent_reg_0_7_0_3_i_11_n_0
+    SLICE_X61Y129        MUXF7 (Prop_muxf7_I1_O)      0.217    12.839 r  u_client/u_l2/u_tags/r_m_ent_reg_0_7_0_3_i_9/O
+                         net (fo=3, routed)           0.565    13.404    u_client/u_l2/u_victim/FSM_sequential_r_ws_st[0]_i_3
+    SLICE_X58Y123        LUT6 (Prop_lut6_I2_O)        0.299    13.703 r  u_client/u_l2/u_victim/FSM_sequential_r_ws_st[0]_i_4/O
+                         net (fo=5, routed)           1.168    14.871    u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[0]_2
+    SLICE_X57Y122        LUT6 (Prop_lut6_I1_O)        0.124    14.995 r  u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st[0]_i_2/O
+                         net (fo=45, routed)          0.663    15.658    u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st[0]_i_2_n_0
+    SLICE_X59Y122        LUT5 (Prop_lut5_I3_O)        0.124    15.782 r  u_client/u_l2/u_ctrl/gen_lru.rank_mem_reg_0_255_9_9_i_8/O
+                         net (fo=11, routed)          0.601    16.382    u_client/u_l2/u_ctrl/repl_hit_way[2]
+    SLICE_X57Y119        MUXF7 (Prop_muxf7_S_O)       0.276    16.658 f  u_client/u_l2/u_ctrl/gen_lru.rank_mem_reg_0_255_0_0_i_9/O
+                         net (fo=9, routed)           0.831    17.489    u_client/u_l2/u_ctrl/u_repl/gen_lru.old_rank[2]
+    SLICE_X59Y120        LUT6 (Prop_lut6_I0_O)        0.299    17.788 f  u_client/u_l2/u_ctrl/gen_lru.rank_mem_reg_0_255_21_21_i_3/O
+                         net (fo=4, routed)           0.577    18.365    u_client/u_l2/u_repl/gen_lru.rank_mem_reg_0_255_22_22_0
+    SLICE_X59Y121        LUT6 (Prop_lut6_I0_O)        0.124    18.489 r  u_client/u_l2/u_repl/gen_lru.rank_mem_reg_0_255_23_23_i_1/O
+                         net (fo=4, routed)           0.719    19.208    u_client/u_l2/u_repl/gen_lru.rank_mem_reg_0_255_23_23/D
+    SLICE_X58Y121        RAMS64E                                      r  u_client/u_l2/u_repl/gen_lru.rank_mem_reg_0_255_23_23/RAMS64E_A/I
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   13.333    13.333 r  
+                         clock source latency         1.411    14.744    
+                         propagated clock network latency
+                                                      3.498    18.242    
+                         clock pessimism              0.257    18.500    
+                         clock uncertainty           -0.286    18.213    
+    SLICE_X58Y121        RAMS64E (Setup_rams64e_CLK_I)
+                                                     -0.725    17.488    u_client/u_l2/u_repl/gen_lru.rank_mem_reg_0_255_23_23/RAMS64E_A
+  -------------------------------------------------------------------
+                         required time                         17.488    
+                         arrival time                         -19.208    
+  -------------------------------------------------------------------
+                         slack                                 -1.720    
+
+
+
+

@@ -922,12 +922,28 @@ class OnyxPairRigTB(JetPairRigTB):
         sampled and finished correctly after).  Wait for both caches' WB
         buffers to empty and the write port to go idle, bounded, then run
         the base's checks: a drain still running at the bound fails them
-        as stuck."""
+        as stuck.
+
+        The read side too (basalt TASK-001 step 7, seed 52335, s128 m02v4
+        full): with a memory behind onyx that is slower than the block RAM
+        (basalt's three-cycle lookup, its victim drains and re-offers), a
+        read still in a slot -- the fabric busy, a request pending, an IO
+        in flight -- can outlast the base's 40 cycles, and the base then
+        reported "fabric idle: got 1" and audited memory with writes in
+        flight. So the bounded wait also covers what the base then checks
+        -- the fabric's busy flag and pending queue, the IO slots, and each
+        cache's live entries and responses; a transaction still running at
+        the bound still fails those checks as stuck."""
         f = self.dut.u_fabric
         waited = 0
         while waited < self.QUIESCE_BOUND:
             if (all(not side.wb and side.draining is None for side in self.sides)
-                    and int(f.r_wstate.value) == 0):
+                    and int(f.r_wstate.value) == 0
+                    and int(f.dbg_busy.value) == 0
+                    and int(f.dbg_pend_vld.value) == 0
+                    and int(f.r_ior_busy.value) == 0
+                    and int(f.r_iow_busy.value) == 0
+                    and all(not side.entries and not side.rspq for side in self.sides)):
                 break
             await self._negedge_settled()
             waited += 1

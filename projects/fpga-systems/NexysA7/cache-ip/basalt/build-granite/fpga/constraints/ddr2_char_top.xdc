@@ -1,0 +1,1 @@
+../../../../../mem-ctrl-ip-ddr2/targets/granite/fpga/constraints/ddr2_char_top.xdc

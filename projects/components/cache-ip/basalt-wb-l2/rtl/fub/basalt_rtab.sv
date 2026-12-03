@@ -38,8 +38,12 @@
 //   bursts only.
 //   The R pick stays with one read while its next beat is in, and
 //   otherwise moves to any read whose next beat is in (AXI4 read
-//   interleaving across IDs), so no read waits on another's beats; it frees
-//   the entry with its last beat.
+//   interleaving across IDs), so no read waits on another's beats. The pick
+//   and the buffer read are two stages (ISSUE-003): the pick registers the
+//   entry and word, and the next cycle reads the buffer into the R skid, so
+//   the pick's readiness compares never reach the buffer's address. The
+//   entry is freed when its last beat leaves that second stage, so a beat
+//   still waiting there on a stalled R skid keeps its buffer.
 // Parameters:
 //   NR      -- read-table entries (RD_INFLIGHT), >= 2
 //   NB      -- width of the owner / resource busy vector (basalt_ctrl)
@@ -174,6 +178,12 @@ module basalt_rtab
     // Entries
     // ------------------------------------------------------------------
     logic [NR-1:0]     r_vld, r_act, r_wt, r_src_hit, r_pass, r_hq, r_hs;
+    logic [NR-1:0]     r_done;          // last beat picked; freed when it leaves the read stage
+    // the read stage (pick + 1): the beat picked last cycle, reading its buffer
+    logic              r_s2_v;
+    logic [EW-1:0]     r_s2_e;
+    logic [BW-1:0]     r_s2_slot;
+    logic              r_s2_hit, r_s2_last;
     logic [NB-1:0]     r_wv    [NR];
     logic [IW-1:0]     r_id    [NR];
     logic [AW-1:0]     r_addr  [NR];
@@ -193,6 +203,14 @@ module basalt_rtab
     logic [3:0]        r_hcnt  [NR];    // beats in the hit buffer
     logic [8:0]        r_mcnt  [NR];    // beats in the memory buffer
     logic [8:0]        r_kout  [NR];    // beats sent upstream
+    // the line word of the next beat upstream, kept in step with r_kout:
+    // r_wd[e] == f_word(start, mask, r_kout[e]) always (the start word at
+    // accept, where r_kout is 0; stepped by the entry's own next-word
+    // logic on each push). The readiness test and the R data address read
+    // it instead of doing the wrap arithmetic after the pick mux, which was
+    // on the response table's worst paths at 75 MHz (basalt ISSUE-003).
+    logic [BW-1:0]     r_wd    [NR];
+    logic [BW-1:0]     w_wd_nxt[NR];
 
     // the class and the lines touched, from the AR fields
     function automatic basalt_cls_t f_rd_cls(input logic [AW-1:0] addr, input logic [7:0] len,
@@ -244,7 +262,10 @@ module basalt_rtab
         assign e_hi_o[e]     = r_hi[e];
         assign hset_o[e]     = r_hset[e];
         assign hway_o[e]     = r_hway[e];
-        assign pass_space_o[e] = ((r_mcnt[e] - r_kout[e]) < 9'd8);
+        // a beat picked but still in the read stage has left r_kout and not
+        // yet its ring slot: count it, or memory could refill that slot
+        assign pass_space_o[e] = ((r_mcnt[e] - r_kout[e]
+                                   + 9'(r_s2_v && (r_s2_e == EW'(e)))) < 9'd8);
     end
     assign hq_o = r_hq;
 
@@ -317,15 +338,21 @@ module basalt_rtab
     logic [EW-1:0] r_rp_e;
     logic [EW-1:0] r_rp_ptr;
 
+    // ready: the entry's next beat (k = r_kout[e], word r_wd[e]) is in
     function automatic logic f_beat_rdy(input int e, input logic [8:0] k);
-        logic [BW-1:0] wd;
-        wd = f_word(r_addr[e][BASALT_OFF_W-1 -: BW], f_mask(r_len[e], r_burst[e]), k[BW-1:0]);
         if (r_src_hit[e])
             return (9'(r_hcnt[e]) > k);
         if (r_pass[e])
             return (r_mcnt[e] > k);
-        return (r_mcnt[e] > 9'(wd));
+        return (r_mcnt[e] > 9'(r_wd[e]));
     endfunction
+
+    // each entry's word after its next push, from its own registers
+    always_comb begin
+        for (int e = 0; e < NR; e++)
+            w_wd_nxt[e] = f_word(r_addr[e][BASALT_OFF_W-1 -: BW], f_mask(r_len[e], r_burst[e]),
+                                 r_kout[e][BW-1:0] + BW'(1));
+    end
 
     // the pick: stay with the current read while its next beat is in;
     // otherwise the first read at or after the pointer whose next beat is
@@ -340,7 +367,7 @@ module basalt_rtab
         logic [EW-1:0] lo_i, hi_i;
         lo_v = 1'b0; hi_v = 1'b0; lo_i = '0; hi_i = '0;
         for (int e = NR - 1; e >= 0; e--) begin
-            if (r_vld[e] && r_act[e] && f_beat_rdy(e, r_kout[e])) begin
+            if (r_vld[e] && r_act[e] && !r_done[e] && f_beat_rdy(e, r_kout[e])) begin
                 lo_v = 1'b1; lo_i = EW'(e);
                 if (EW'(e) >= r_rp_ptr) begin
                     hi_v = 1'b1; hi_i = EW'(e);
@@ -359,36 +386,45 @@ module basalt_rtab
     localparam int RW = IW + DW + 2 + 1;
     logic          w_rs_ready;
     logic [8:0]    w_k;
-    logic          w_beat_ok, w_push, w_last;
+    logic          w_s2_rdy, w_push, w_last, w_s2_out;
     logic [BW-1:0] w_slot;
     logic [DW-1:0] w_rdata;
     logic [1:0]    w_rresp;
+    // pick stage: the pick only names an entry whose next beat is in
+    // (f_beat_rdy on that entry's r_kout, both branches above), so it
+    // advances whenever the read stage has room
+    assign w_s2_rdy = !r_s2_v || w_rs_ready;
+    assign w_s2_out = r_s2_v && w_rs_ready;
     always_comb begin
-        w_k       = r_kout[w_rp_e];
-        w_beat_ok = w_rp_vld && f_beat_rdy(int'(w_rp_e), w_k);
-        w_push    = w_beat_ok && w_rs_ready;
-        w_last    = (w_k == 9'(r_len[w_rp_e]));
+        w_k    = r_kout[w_rp_e];
+        w_push = w_rp_vld && w_s2_rdy;
+        w_last = (w_k == 9'(r_len[w_rp_e]));
         if (r_src_hit[w_rp_e] || r_pass[w_rp_e])
             w_slot = w_k[BW-1:0];
         else
-            w_slot = f_word(r_addr[w_rp_e][BASALT_OFF_W-1 -: BW],
-                            f_mask(r_len[w_rp_e], r_burst[w_rp_e]), w_k[BW-1:0]);
-        if (r_src_hit[w_rp_e]) begin
-            w_rdata = hram[{w_rp_e, w_slot}];
+            w_slot = r_wd[w_rp_e];
+    end
+    // read stage: registered address into the buffers, straight into the
+    // R skid. This split is the response table's half of ISSUE-003: the
+    // pick's readiness compares (CARRY4) and priority encode reached the
+    // buffer address and the skid data in 13-14 levels at 75 MHz.
+    always_comb begin
+        if (r_s2_hit) begin
+            w_rdata = hram[{r_s2_e, r_s2_slot}];
             w_rresp = BASALT_RESP_OKAY;
         end else begin
-            {w_rresp, w_rdata} = mram[{w_rp_e, w_slot}];
+            {w_rresp, w_rdata} = mram[{r_s2_e, r_s2_slot}];
         end
     end
-    assign ev_r_last_o = w_push && w_last;
+    assign ev_r_last_o = w_s2_out && r_s2_last;
 
     logic [RW-1:0] w_r_q;
     gaxi_skid_buffer #(.DATA_WIDTH(RW), .DEPTH(2)) u_r_skid (
         .axi_aclk   (clk),
         .axi_aresetn(rst_n),
-        .wr_valid   (w_beat_ok),
+        .wr_valid   (r_s2_v),
         .wr_ready   (w_rs_ready),
-        .wr_data    ({r_id[w_rp_e], w_rdata, w_rresp, w_last}),
+        .wr_data    ({r_id[r_s2_e], w_rdata, w_rresp, r_s2_last}),
         .count      (),
         .rd_valid   (s_axi_rvalid),
         .rd_ready   (s_axi_rready),
@@ -405,6 +441,12 @@ module basalt_rtab
         if (`RST_ASSERTED(rst_n)) begin
             r_vld         <= '0;
             r_act         <= '0;
+            r_done        <= '0;
+            r_s2_v        <= 1'b0;
+            r_s2_e        <= '0;
+            r_s2_slot     <= '0;
+            r_s2_hit      <= 1'b0;
+            r_s2_last     <= 1'b0;
             r_wt          <= '0;
             r_src_hit     <= '0;
             r_pass        <= '0;
@@ -426,12 +468,14 @@ module basalt_rtab
                 r_hcnt[e] <= '0;
                 r_mcnt[e] <= '0;
                 r_kout[e] <= '0;
+                r_wd[e]   <= '0;
             end
         end else begin
             // accept
             if (w_ar_pop) begin
                 r_vld[w_free_idx]     <= 1'b1;
                 r_act[w_free_idx]     <= 1'b0;
+                r_done[w_free_idx]    <= 1'b0;
                 r_wt[w_free_idx]      <= 1'b0;
                 r_src_hit[w_free_idx] <= 1'b0;
                 r_pass[w_free_idx]    <= 1'b0;
@@ -440,6 +484,7 @@ module basalt_rtab
                 r_hcnt[w_free_idx]    <= '0;
                 r_mcnt[w_free_idx]    <= '0;
                 r_kout[w_free_idx]    <= '0;
+                r_wd[w_free_idx]      <= q_addr[BASALT_OFF_W-1 -: BW];   // f_word(start, mask, 0)
             end
 
             // verdict
@@ -491,12 +536,29 @@ module basalt_rtab
                 r_mcnt[mw_entry] <= r_mcnt[mw_entry] + 9'd1;
 
             // R pick
+            for (int e = 0; e < NR; e++)
+                if (w_push && (w_rp_e == EW'(e)))
+                    r_wd[e] <= w_wd_nxt[e];
+            // read stage: the last beat leaving it frees its entry (before
+            // the pick below, which can only name an entry not yet done)
+            if (w_s2_out && r_s2_last) begin
+                r_vld[r_s2_e]  <= 1'b0;
+                r_act[r_s2_e]  <= 1'b0;
+                r_done[r_s2_e] <= 1'b0;
+            end
+            if (w_s2_rdy)
+                r_s2_v <= w_rp_vld;
+            if (w_push) begin
+                r_s2_e    <= w_rp_e;
+                r_s2_slot <= w_slot;
+                r_s2_hit  <= r_src_hit[w_rp_e];
+                r_s2_last <= w_last;
+            end
             if (w_push) begin
                 r_kout[w_rp_e] <= w_k + 9'd1;
                 if (w_last) begin
                     r_rp_act       <= 1'b0;
-                    r_vld[w_rp_e]  <= 1'b0;
-                    r_act[w_rp_e]  <= 1'b0;
+                    r_done[w_rp_e] <= 1'b1;
                     r_rp_ptr       <= (32'(w_rp_e) == NR - 1) ? '0 : w_rp_e + EW'(1);
                 end else begin
                     r_rp_act <= 1'b1;

@@ -10,6 +10,11 @@
 //          Mirrors ddr2_char_macro.sv (pumice) with the controller swapped
 //          for granite_top_geared. Command-history scoreboard parameters
 //          are absent because Granite's lite SKU core does not export them.
+//          EXT_AXI = 1 (default 0) is an insertion point between the engines
+//          and the controller: the engines' AXI4 master leaves on
+//          m_eng_axi_* and the controller's slave is fed from s_ext_axi_*,
+//          so a client can sit in the path (basalt TASK-001 rig (b): basalt,
+//          with its own bypass). EXT_AXI = 0 connects them directly.
 //
 // Documentation: projects/fpga-systems/NexysA7/shared/README.md
 
@@ -104,6 +109,9 @@ module granite_char_macro
 
     // ---- Reader-engine debug FIFO depth (0 = elide) ----
     parameter int RD_DBG_FIFO_DEPTH = 0,
+
+    // ---- Insertion point (0 = the engines drive the controller directly) ----
+    parameter bit EXT_AXI           = 1'b0,
 
     // ---- Aliases ----
     parameter int IW = AXI_ID_WIDTH,
@@ -206,7 +214,98 @@ module granite_char_macro
     output logic [31:0]                perf_wr_hist_count,
     output logic [31:0]                perf_wr_hist_total,
     output logic [31:0]                perf_rd_hist_count,
-    output logic [31:0]                perf_rd_hist_total
+    output logic [31:0]                perf_rd_hist_total,
+
+    // Insertion point (EXT_AXI = 1): the engines' master out, the
+    // controller's slave in. Outputs low and inputs ignored when 0.
+    output logic [IW-1:0]   m_eng_axi_awid,
+    output logic [AW-1:0]   m_eng_axi_awaddr,
+    output logic [8-1:0]    m_eng_axi_awlen,
+    output logic [3-1:0]    m_eng_axi_awsize,
+    output logic [2-1:0]    m_eng_axi_awburst,
+    output logic            m_eng_axi_awlock,
+    output logic [4-1:0]    m_eng_axi_awcache,
+    output logic [3-1:0]    m_eng_axi_awprot,
+    output logic [4-1:0]    m_eng_axi_awqos,
+    output logic [4-1:0]    m_eng_axi_awregion,
+    output logic [UW-1:0]   m_eng_axi_awuser,
+    output logic            m_eng_axi_awvalid,
+    input  logic            m_eng_axi_awready,
+    output logic [DW-1:0]   m_eng_axi_wdata,
+    output logic [SW-1:0]   m_eng_axi_wstrb,
+    output logic            m_eng_axi_wlast,
+    output logic [UW-1:0]   m_eng_axi_wuser,
+    output logic            m_eng_axi_wvalid,
+    input  logic            m_eng_axi_wready,
+    input  logic [IW-1:0]   m_eng_axi_bid,
+    input  logic [2-1:0]    m_eng_axi_bresp,
+    input  logic [UW-1:0]   m_eng_axi_buser,
+    input  logic            m_eng_axi_bvalid,
+    output logic            m_eng_axi_bready,
+    output logic [IW-1:0]   m_eng_axi_arid,
+    output logic [AW-1:0]   m_eng_axi_araddr,
+    output logic [8-1:0]    m_eng_axi_arlen,
+    output logic [3-1:0]    m_eng_axi_arsize,
+    output logic [2-1:0]    m_eng_axi_arburst,
+    output logic            m_eng_axi_arlock,
+    output logic [4-1:0]    m_eng_axi_arcache,
+    output logic [3-1:0]    m_eng_axi_arprot,
+    output logic [4-1:0]    m_eng_axi_arqos,
+    output logic [4-1:0]    m_eng_axi_arregion,
+    output logic [UW-1:0]   m_eng_axi_aruser,
+    output logic            m_eng_axi_arvalid,
+    input  logic            m_eng_axi_arready,
+    input  logic [IW-1:0]   m_eng_axi_rid,
+    input  logic [DW-1:0]   m_eng_axi_rdata,
+    input  logic [2-1:0]    m_eng_axi_rresp,
+    input  logic            m_eng_axi_rlast,
+    input  logic [UW-1:0]   m_eng_axi_ruser,
+    input  logic            m_eng_axi_rvalid,
+    output logic            m_eng_axi_rready,
+    input  logic [IW-1:0]   s_ext_axi_awid,
+    input  logic [AW-1:0]   s_ext_axi_awaddr,
+    input  logic [8-1:0]    s_ext_axi_awlen,
+    input  logic [3-1:0]    s_ext_axi_awsize,
+    input  logic [2-1:0]    s_ext_axi_awburst,
+    input  logic            s_ext_axi_awlock,
+    input  logic [4-1:0]    s_ext_axi_awcache,
+    input  logic [3-1:0]    s_ext_axi_awprot,
+    input  logic [4-1:0]    s_ext_axi_awqos,
+    input  logic [4-1:0]    s_ext_axi_awregion,
+    input  logic [UW-1:0]   s_ext_axi_awuser,
+    input  logic            s_ext_axi_awvalid,
+    output logic            s_ext_axi_awready,
+    input  logic [DW-1:0]   s_ext_axi_wdata,
+    input  logic [SW-1:0]   s_ext_axi_wstrb,
+    input  logic            s_ext_axi_wlast,
+    input  logic [UW-1:0]   s_ext_axi_wuser,
+    input  logic            s_ext_axi_wvalid,
+    output logic            s_ext_axi_wready,
+    output logic [IW-1:0]   s_ext_axi_bid,
+    output logic [2-1:0]    s_ext_axi_bresp,
+    output logic [UW-1:0]   s_ext_axi_buser,
+    output logic            s_ext_axi_bvalid,
+    input  logic            s_ext_axi_bready,
+    input  logic [IW-1:0]   s_ext_axi_arid,
+    input  logic [AW-1:0]   s_ext_axi_araddr,
+    input  logic [8-1:0]    s_ext_axi_arlen,
+    input  logic [3-1:0]    s_ext_axi_arsize,
+    input  logic [2-1:0]    s_ext_axi_arburst,
+    input  logic            s_ext_axi_arlock,
+    input  logic [4-1:0]    s_ext_axi_arcache,
+    input  logic [3-1:0]    s_ext_axi_arprot,
+    input  logic [4-1:0]    s_ext_axi_arqos,
+    input  logic [4-1:0]    s_ext_axi_arregion,
+    input  logic [UW-1:0]   s_ext_axi_aruser,
+    input  logic            s_ext_axi_arvalid,
+    output logic            s_ext_axi_arready,
+    output logic [IW-1:0]   s_ext_axi_rid,
+    output logic [DW-1:0]   s_ext_axi_rdata,
+    output logic [2-1:0]    s_ext_axi_rresp,
+    output logic            s_ext_axi_rlast,
+    output logic [UW-1:0]   s_ext_axi_ruser,
+    output logic            s_ext_axi_rvalid,
+    input  logic            s_ext_axi_rready
 );
 
     // Engines, generator config and perf -- the DUT-agnostic half.
@@ -324,6 +423,210 @@ module granite_char_macro
         .m_axi_ruser  (rd_ruser),  .m_axi_rvalid (rd_rvalid),
         .m_axi_rready (rd_rready)
     );
+
+    // The controller's AXI4 slave port (c_*): the engines (wr_* / rd_*)
+    // directly, or, with EXT_AXI, whatever the client returns on s_ext_axi_*
+    // while the engines leave on m_eng_axi_*.
+    logic [PIW-1:0] c_awid;   logic [AW-1:0] c_awaddr;
+    logic [7:0]    c_awlen;   logic [2:0]    c_awsize;
+    logic [1:0]    c_awburst; logic          c_awlock;
+    logic [3:0]    c_awcache, c_awqos, c_awregion;
+    logic [2:0]    c_awprot;  logic [UW-1:0] c_awuser, c_wuser;
+    logic          c_awvalid, c_awready;
+    logic [DW-1:0] c_wdata;   logic [SW-1:0] c_wstrb;
+    logic          c_wlast, c_wvalid, c_wready;
+    logic [PIW-1:0] c_bid;     logic [1:0]    c_bresp;
+    logic [UW-1:0] c_buser;   logic          c_bvalid, c_bready;
+    logic [PIW-1:0] c_arid;   logic [AW-1:0] c_araddr;
+    logic [7:0]    c_arlen;   logic [2:0]    c_arsize;
+    logic [1:0]    c_arburst; logic          c_arlock;
+    logic [3:0]    c_arcache, c_arqos, c_arregion;
+    logic [2:0]    c_arprot;  logic [UW-1:0] c_aruser, c_ruser;
+    logic          c_arvalid, c_arready;
+    logic [PIW-1:0] c_rid;     logic [DW-1:0] c_rdata;
+    logic [1:0]    c_rresp;   logic          c_rlast, c_rvalid, c_rready;
+
+    generate
+        if (EXT_AXI) begin : gen_ext_axi
+            assign m_eng_axi_awid = wr_awid;
+            assign c_awid = s_ext_axi_awid;
+            assign m_eng_axi_awaddr = wr_awaddr;
+            assign c_awaddr = s_ext_axi_awaddr;
+            assign m_eng_axi_awlen = wr_awlen;
+            assign c_awlen = s_ext_axi_awlen;
+            assign m_eng_axi_awsize = wr_awsize;
+            assign c_awsize = s_ext_axi_awsize;
+            assign m_eng_axi_awburst = wr_awburst;
+            assign c_awburst = s_ext_axi_awburst;
+            assign m_eng_axi_awlock = wr_awlock;
+            assign c_awlock = s_ext_axi_awlock;
+            assign m_eng_axi_awcache = wr_awcache;
+            assign c_awcache = s_ext_axi_awcache;
+            assign m_eng_axi_awprot = wr_awprot;
+            assign c_awprot = s_ext_axi_awprot;
+            assign m_eng_axi_awqos = wr_awqos;
+            assign c_awqos = s_ext_axi_awqos;
+            assign m_eng_axi_awregion = wr_awregion;
+            assign c_awregion = s_ext_axi_awregion;
+            assign m_eng_axi_awuser = wr_awuser;
+            assign c_awuser = s_ext_axi_awuser;
+            assign m_eng_axi_awvalid = wr_awvalid;
+            assign c_awvalid = s_ext_axi_awvalid;
+            assign wr_awready = m_eng_axi_awready;
+            assign s_ext_axi_awready = c_awready;
+            assign m_eng_axi_wdata = wr_wdata;
+            assign c_wdata = s_ext_axi_wdata;
+            assign m_eng_axi_wstrb = wr_wstrb;
+            assign c_wstrb = s_ext_axi_wstrb;
+            assign m_eng_axi_wlast = wr_wlast;
+            assign c_wlast = s_ext_axi_wlast;
+            assign m_eng_axi_wuser = wr_wuser;
+            assign c_wuser = s_ext_axi_wuser;
+            assign m_eng_axi_wvalid = wr_wvalid;
+            assign c_wvalid = s_ext_axi_wvalid;
+            assign wr_wready = m_eng_axi_wready;
+            assign s_ext_axi_wready = c_wready;
+            assign wr_bid = m_eng_axi_bid;
+            assign s_ext_axi_bid = c_bid;
+            assign wr_bresp = m_eng_axi_bresp;
+            assign s_ext_axi_bresp = c_bresp;
+            assign wr_buser = m_eng_axi_buser;
+            assign s_ext_axi_buser = c_buser;
+            assign wr_bvalid = m_eng_axi_bvalid;
+            assign s_ext_axi_bvalid = c_bvalid;
+            assign m_eng_axi_bready = wr_bready;
+            assign c_bready = s_ext_axi_bready;
+            assign m_eng_axi_arid = rd_arid;
+            assign c_arid = s_ext_axi_arid;
+            assign m_eng_axi_araddr = rd_araddr;
+            assign c_araddr = s_ext_axi_araddr;
+            assign m_eng_axi_arlen = rd_arlen;
+            assign c_arlen = s_ext_axi_arlen;
+            assign m_eng_axi_arsize = rd_arsize;
+            assign c_arsize = s_ext_axi_arsize;
+            assign m_eng_axi_arburst = rd_arburst;
+            assign c_arburst = s_ext_axi_arburst;
+            assign m_eng_axi_arlock = rd_arlock;
+            assign c_arlock = s_ext_axi_arlock;
+            assign m_eng_axi_arcache = rd_arcache;
+            assign c_arcache = s_ext_axi_arcache;
+            assign m_eng_axi_arprot = rd_arprot;
+            assign c_arprot = s_ext_axi_arprot;
+            assign m_eng_axi_arqos = rd_arqos;
+            assign c_arqos = s_ext_axi_arqos;
+            assign m_eng_axi_arregion = rd_arregion;
+            assign c_arregion = s_ext_axi_arregion;
+            assign m_eng_axi_aruser = rd_aruser;
+            assign c_aruser = s_ext_axi_aruser;
+            assign m_eng_axi_arvalid = rd_arvalid;
+            assign c_arvalid = s_ext_axi_arvalid;
+            assign rd_arready = m_eng_axi_arready;
+            assign s_ext_axi_arready = c_arready;
+            assign rd_rid = m_eng_axi_rid;
+            assign s_ext_axi_rid = c_rid;
+            assign rd_rdata = m_eng_axi_rdata;
+            assign s_ext_axi_rdata = c_rdata;
+            assign rd_rresp = m_eng_axi_rresp;
+            assign s_ext_axi_rresp = c_rresp;
+            assign rd_rlast = m_eng_axi_rlast;
+            assign s_ext_axi_rlast = c_rlast;
+            assign rd_ruser = m_eng_axi_ruser;
+            assign s_ext_axi_ruser = c_ruser;
+            assign rd_rvalid = m_eng_axi_rvalid;
+            assign s_ext_axi_rvalid = c_rvalid;
+            assign m_eng_axi_rready = rd_rready;
+            assign c_rready = s_ext_axi_rready;
+        end else begin : gen_direct
+            assign c_awid = wr_awid;
+            assign m_eng_axi_awid = '0;
+            assign c_awaddr = wr_awaddr;
+            assign m_eng_axi_awaddr = '0;
+            assign c_awlen = wr_awlen;
+            assign m_eng_axi_awlen = '0;
+            assign c_awsize = wr_awsize;
+            assign m_eng_axi_awsize = '0;
+            assign c_awburst = wr_awburst;
+            assign m_eng_axi_awburst = '0;
+            assign c_awlock = wr_awlock;
+            assign m_eng_axi_awlock = '0;
+            assign c_awcache = wr_awcache;
+            assign m_eng_axi_awcache = '0;
+            assign c_awprot = wr_awprot;
+            assign m_eng_axi_awprot = '0;
+            assign c_awqos = wr_awqos;
+            assign m_eng_axi_awqos = '0;
+            assign c_awregion = wr_awregion;
+            assign m_eng_axi_awregion = '0;
+            assign c_awuser = wr_awuser;
+            assign m_eng_axi_awuser = '0;
+            assign c_awvalid = wr_awvalid;
+            assign m_eng_axi_awvalid = '0;
+            assign wr_awready = c_awready;
+            assign s_ext_axi_awready = '0;
+            assign c_wdata = wr_wdata;
+            assign m_eng_axi_wdata = '0;
+            assign c_wstrb = wr_wstrb;
+            assign m_eng_axi_wstrb = '0;
+            assign c_wlast = wr_wlast;
+            assign m_eng_axi_wlast = '0;
+            assign c_wuser = wr_wuser;
+            assign m_eng_axi_wuser = '0;
+            assign c_wvalid = wr_wvalid;
+            assign m_eng_axi_wvalid = '0;
+            assign wr_wready = c_wready;
+            assign s_ext_axi_wready = '0;
+            assign wr_bid = c_bid;
+            assign s_ext_axi_bid = '0;
+            assign wr_bresp = c_bresp;
+            assign s_ext_axi_bresp = '0;
+            assign wr_buser = c_buser;
+            assign s_ext_axi_buser = '0;
+            assign wr_bvalid = c_bvalid;
+            assign s_ext_axi_bvalid = '0;
+            assign c_bready = wr_bready;
+            assign m_eng_axi_bready = '0;
+            assign c_arid = rd_arid;
+            assign m_eng_axi_arid = '0;
+            assign c_araddr = rd_araddr;
+            assign m_eng_axi_araddr = '0;
+            assign c_arlen = rd_arlen;
+            assign m_eng_axi_arlen = '0;
+            assign c_arsize = rd_arsize;
+            assign m_eng_axi_arsize = '0;
+            assign c_arburst = rd_arburst;
+            assign m_eng_axi_arburst = '0;
+            assign c_arlock = rd_arlock;
+            assign m_eng_axi_arlock = '0;
+            assign c_arcache = rd_arcache;
+            assign m_eng_axi_arcache = '0;
+            assign c_arprot = rd_arprot;
+            assign m_eng_axi_arprot = '0;
+            assign c_arqos = rd_arqos;
+            assign m_eng_axi_arqos = '0;
+            assign c_arregion = rd_arregion;
+            assign m_eng_axi_arregion = '0;
+            assign c_aruser = rd_aruser;
+            assign m_eng_axi_aruser = '0;
+            assign c_arvalid = rd_arvalid;
+            assign m_eng_axi_arvalid = '0;
+            assign rd_arready = c_arready;
+            assign s_ext_axi_arready = '0;
+            assign rd_rid = c_rid;
+            assign s_ext_axi_rid = '0;
+            assign rd_rdata = c_rdata;
+            assign s_ext_axi_rdata = '0;
+            assign rd_rresp = c_rresp;
+            assign s_ext_axi_rresp = '0;
+            assign rd_rlast = c_rlast;
+            assign s_ext_axi_rlast = '0;
+            assign rd_ruser = c_ruser;
+            assign s_ext_axi_ruser = '0;
+            assign rd_rvalid = c_rvalid;
+            assign s_ext_axi_rvalid = '0;
+            assign c_rready = rd_rready;
+            assign m_eng_axi_rready = '0;
+        end
+    endgenerate
 
     // Config path: APB CSR -> PeakRDL cpuif shim.
     logic                        ctrl_cpuif_req, ctrl_cpuif_req_is_wr;
@@ -472,50 +775,50 @@ module granite_char_macro
         .m_axil_mon_bvalid  (r_mon_bvalid),
         .m_axil_mon_bready  (w_mon_bready),
         .m_axil_mon_bresp   (2'b00),
-        .s_axi_awid            (wr_awid),
-        .s_axi_awaddr          (wr_awaddr),
-        .s_axi_awlen           (wr_awlen),
-        .s_axi_awsize          (wr_awsize),
-        .s_axi_awburst         (wr_awburst),
-        .s_axi_awlock          (wr_awlock),
-        .s_axi_awcache         (wr_awcache),
-        .s_axi_awprot          (wr_awprot),
-        .s_axi_awqos           (wr_awqos),
-        .s_axi_awregion        (wr_awregion),
-        .s_axi_awuser          (wr_awuser),
-        .s_axi_awvalid         (wr_awvalid),
-        .s_axi_awready         (wr_awready),
-        .s_axi_wdata           (wr_wdata),
-        .s_axi_wstrb           (wr_wstrb),
-        .s_axi_wlast           (wr_wlast),
-        .s_axi_wuser           (wr_wuser),
-        .s_axi_wvalid          (wr_wvalid),
-        .s_axi_wready          (wr_wready),
-        .s_axi_bid             (wr_bid),
-        .s_axi_bresp           (wr_bresp),
-        .s_axi_buser           (wr_buser),
-        .s_axi_bvalid          (wr_bvalid),
-        .s_axi_bready          (wr_bready),
-        .s_axi_arid            (rd_arid),
-        .s_axi_araddr          (rd_araddr),
-        .s_axi_arlen           (rd_arlen),
-        .s_axi_arsize          (rd_arsize),
-        .s_axi_arburst         (rd_arburst),
-        .s_axi_arlock          (rd_arlock),
-        .s_axi_arcache         (rd_arcache),
-        .s_axi_arprot          (rd_arprot),
-        .s_axi_arqos           (rd_arqos),
-        .s_axi_arregion        (rd_arregion),
-        .s_axi_aruser          (rd_aruser),
-        .s_axi_arvalid         (rd_arvalid),
-        .s_axi_arready         (rd_arready),
-        .s_axi_rid             (rd_rid),
-        .s_axi_rdata           (rd_rdata),
-        .s_axi_rresp           (rd_rresp),
-        .s_axi_rlast           (rd_rlast),
-        .s_axi_ruser           (rd_ruser),
-        .s_axi_rvalid          (rd_rvalid),
-        .s_axi_rready          (rd_rready),
+        .s_axi_awid            (c_awid),
+        .s_axi_awaddr          (c_awaddr),
+        .s_axi_awlen           (c_awlen),
+        .s_axi_awsize          (c_awsize),
+        .s_axi_awburst         (c_awburst),
+        .s_axi_awlock          (c_awlock),
+        .s_axi_awcache         (c_awcache),
+        .s_axi_awprot          (c_awprot),
+        .s_axi_awqos           (c_awqos),
+        .s_axi_awregion        (c_awregion),
+        .s_axi_awuser          (c_awuser),
+        .s_axi_awvalid         (c_awvalid),
+        .s_axi_awready         (c_awready),
+        .s_axi_wdata           (c_wdata),
+        .s_axi_wstrb           (c_wstrb),
+        .s_axi_wlast           (c_wlast),
+        .s_axi_wuser           (c_wuser),
+        .s_axi_wvalid          (c_wvalid),
+        .s_axi_wready          (c_wready),
+        .s_axi_bid             (c_bid),
+        .s_axi_bresp           (c_bresp),
+        .s_axi_buser           (c_buser),
+        .s_axi_bvalid          (c_bvalid),
+        .s_axi_bready          (c_bready),
+        .s_axi_arid            (c_arid),
+        .s_axi_araddr          (c_araddr),
+        .s_axi_arlen           (c_arlen),
+        .s_axi_arsize          (c_arsize),
+        .s_axi_arburst         (c_arburst),
+        .s_axi_arlock          (c_arlock),
+        .s_axi_arcache         (c_arcache),
+        .s_axi_arprot          (c_arprot),
+        .s_axi_arqos           (c_arqos),
+        .s_axi_arregion        (c_arregion),
+        .s_axi_aruser          (c_aruser),
+        .s_axi_arvalid         (c_arvalid),
+        .s_axi_arready         (c_arready),
+        .s_axi_rid             (c_rid),
+        .s_axi_rdata           (c_rdata),
+        .s_axi_rresp           (c_rresp),
+        .s_axi_rlast           (c_rlast),
+        .s_axi_ruser           (c_ruser),
+        .s_axi_rvalid          (c_rvalid),
+        .s_axi_rready          (c_rready),
         .dfi_address_o         (dfi_address_o),
         .dfi_bank_o            (dfi_bank_o),
         .dfi_cas_n_o           (dfi_cas_n_o),

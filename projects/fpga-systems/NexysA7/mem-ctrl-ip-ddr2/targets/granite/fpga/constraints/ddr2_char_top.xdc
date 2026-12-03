@@ -283,6 +283,17 @@ set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *field_storage_reg
 ## of the ExtraTimingOpt placement (24 of 25 endpoints, 10 levels, 77 % route).
 set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_sched_plane/u_bank_timers/r_*_reg*}]
 
+## The client hook's configuration (GRANITE_EXT_CLIENT builds only: basalt
+## TASK-001 rig (b), projects/fpga-systems/NexysA7/cache-ip/basalt). Its CTRL
+## fields l2_en (basalt or the bypass) and cache_ovr_en / cache_ovr (the
+## AxCACHE basalt sees) steer the whole engine <-> controller path, and the host
+## changes them only with the engines idle and basalt flushed -- the same idle-
+## write contract as the registers above. -quiet: no such cells on any other
+## granite build. The counter select and the counters stay timed.
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_l2_en_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_cache_ovr_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_cache_ovr_en_reg*}]
+
 ##==============================================================================
 ## Configuration / Bitstream
 ##==============================================================================

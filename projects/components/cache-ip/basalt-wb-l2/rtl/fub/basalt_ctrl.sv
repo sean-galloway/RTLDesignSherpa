@@ -6,7 +6,7 @@
 //
 // Module: basalt_ctrl
 // Purpose: basalt's lookup and its owners (MAS 2.2, 2.4, 2.6, 2.8, as
-//   built): the pick, the two-cycle lookup and its verdict, the miss file,
+//   built): the pick, the three-cycle lookup and its verdict, the miss file,
 //   the write slot (the one upstream write), the pass-through read slot,
 //   the memory AR mux, the routing of memory R beats, and the data
 //   array's write port.
@@ -34,12 +34,15 @@
 //   (MSHR full), any victim entry (victim full), the read slot, or the
 //   owners that reserve a way of the set (every way reserved).
 //
-//   The lookup. One request at a time, two cycles: in the pick cycle the
-//   set goes to the tag array (registered read); in the next the hit
-//   compare, the owner compare, the victim choice and the verdict, whose
-//   tag write lands at that edge, so the next pick reads it. One lookup
-//   per two cycles is four per line transfer, which the slave port cannot
-//   outrun; it removes the set-conflict squash. Candidates, round robin by
+//   The lookup. One request at a time, three cycles: in the pick cycle the
+//   set goes to the tag array (registered read); in the second the hit
+//   compare and the LRU's victim choice, registered with the tag bits; in
+//   the third the owner compares, the reserved ways, the final victim way
+//   and the verdict, whose tag write lands at that edge, so the next pick
+//   reads it (the split is basalt ISSUE-003: in one cycle all of it missed
+//   75 MHz on the Artix-7). One
+//   lookup per three cycles is 8/3 per line transfer, which the slave port
+//   cannot outrun; it removes the set-conflict squash. Candidates, round robin by
 //   class: the read table (onyx's hybrid slot pick, PRD D6), the write
 //   slot, the read slot's walk; an errored fill's invalidation takes a
 //   pick cycle ahead of all of them.
@@ -437,13 +440,14 @@ module basalt_ctrl
     end
 
     typedef enum logic [1:0] {K_RT = 2'd0, K_WS = 2'd1, K_RS = 2'd2} lk_t;
-    logic          r_lk_b;           // the lookup's second cycle
+    logic          r_lk_b;           // the lookup's second cycle: the compares
+    logic          r_lk_c;           // its third: the verdict (ISSUE-003)
     lk_t           r_lk_kind;
     logic [EW-1:0] r_lk_e;
     logic [LINE_W-1:0] r_lk_line;
     logic [1:0]    r_lk_turn;
 
-    wire w_pick_slot = r_init_done && !r_lk_b;
+    wire w_pick_slot = r_init_done && !r_lk_b && !r_lk_c;
     wire w_do_inv    = w_pick_slot && w_inv_vld;
     logic   w_pick;
     lk_t    w_pick_kind;
@@ -470,71 +474,145 @@ module basalt_ctrl
     assign tg_rd_set = w_pick_line[SET_W-1:0];
 
     // ==================================================================
-    // The lookup's second cycle: compares and the verdict
+    // The compares. The tag part (hit, hit way) is taken in the lookup's
+    // second cycle and registered below; the owner part (owners, reserved
+    // ways, free MSHR / victim entry, the final victim way) is read live in
+    // the third, the verdict cycle
     // ==================================================================
     wire [SET_W-1:0] S = r_lk_line[SET_W-1:0];
     wire [TAG_W-1:0] T = r_lk_line[LINE_W-1:SET_W];
-    assign repl_set = S;
+    // l1_repl has one set port for the victim read (the compare cycle) and
+    // the rank update; the update is registered and applied in the cycle
+    // after the verdict (below), which is never a compare cycle
+    logic             r_ru_req, r_ru_upd, r_ru_hit;
+    logic [WAY_W-1:0] r_ru_way;
+    logic [SET_W-1:0] r_ru_set;
+    assign repl_set = (r_ru_upd || r_ru_hit) ? r_ru_set : S;
 
-    logic [WAYS-1:0]  w_hv, w_res;
-    logic             w_hit;
-    logic [WAY_W-1:0] w_hway;
-    logic [NB-1:0]    w_own, w_resown;
-    logic             w_m_free, w_v_free;
-    logic [MW-1:0]    w_m_idx;
-    logic [VW-1:0]    w_v_idx;
-    logic             w_noway, w_fb;
-    logic [WAY_W-1:0] w_vw;
+    logic [WAY_W-1:0] r_c_rvw;      // the LRU's victim way, registered in the compare cycle (below)
+    logic [WAYS-1:0]  b_hv, b_res;
+    logic             b_hit;
+    logic [WAY_W-1:0] b_hway;
+    logic [NB-1:0]    b_own, b_resown;
+    logic             b_m_free, b_v_free;
+    logic [MW-1:0]    b_m_idx;
+    logic [VW-1:0]    b_v_idx;
+    logic             b_noway, b_fb;
+    logic [WAY_W-1:0] b_vw;
     always_comb begin
-        w_hv = '0; w_hit = 1'b0; w_hway = '0;
+        b_hv = '0; b_hit = 1'b0; b_hway = '0;
         for (int w = WAYS - 1; w >= 0; w--)
             if (tg_rd_valid[w] && (tg_rd_tag[w] == T)) begin
-                w_hv[w] = 1'b1; w_hit = 1'b1; w_hway = WAY_W'(w);
+                b_hv[w] = 1'b1; b_hit = 1'b1; b_hway = WAY_W'(w);
             end
 
-        w_own = '0; w_resown = '0; w_res = '0;
+        b_own = '0; b_resown = '0; b_res = '0;
         for (int m = 0; m < M; m++) begin
-            w_own[m] = r_m_busy[m] && (r_m_line[m] == r_lk_line);
+            b_own[m] = r_m_busy[m] && (r_m_line[m] == r_lk_line);
             if (r_m_busy[m] && (r_m_set[m] == S)) begin
-                w_resown[m]      = 1'b1;
-                w_res[r_m_way[m]] = 1'b1;
+                b_resown[m]      = 1'b1;
+                b_res[r_m_way[m]] = 1'b1;
             end
         end
         for (int v = 0; v < V; v++) begin
-            w_own[M + v] = vic_busy_i[v] && (vic_line_i[v] == r_lk_line);
+            b_own[M + v] = vic_busy_i[v] && (vic_line_i[v] == r_lk_line);
             // a way whose evicted line is not yet copied out stays reserved:
             // an end-point walk's eviction leaves the way invalid and owned
             // by no MSHR, and a fill into it must not overtake the copy
             if (vic_busy_i[v] && !vic_copied_i[v] && (vic_set_i[v] == S)) begin
-                w_resown[M + v]     = 1'b1;
-                w_res[vic_way_i[v]] = 1'b1;
+                b_resown[M + v]     = 1'b1;
+                b_res[vic_way_i[v]] = 1'b1;
             end
         end
-        w_own[B_WS] = w_ws_own && (r_lk_line >= r_ws_lo) && (r_lk_line <= r_ws_hi);
-        w_own[B_RS] = w_rs_own && (r_lk_line >= r_rs_lo) && (r_lk_line <= r_rs_hi);
-        if (r_lk_kind == K_WS) w_own[B_WS] = 1'b0;
-        if (r_lk_kind == K_RS) w_own[B_RS] = 1'b0;
+        b_own[B_WS] = w_ws_own && (r_lk_line >= r_ws_lo) && (r_lk_line <= r_ws_hi);
+        b_own[B_RS] = w_rs_own && (r_lk_line >= r_rs_lo) && (r_lk_line <= r_rs_hi);
+        if (r_lk_kind == K_WS) b_own[B_WS] = 1'b0;
+        if (r_lk_kind == K_RS) b_own[B_RS] = 1'b0;
         if ((r_ws_st == W_ARR) && (r_ws_set == S)) begin
-            w_resown[B_WS]   = 1'b1;
-            w_res[r_ws_way]  = 1'b1;
+            b_resown[B_WS]   = 1'b1;
+            b_res[r_ws_way]  = 1'b1;
         end
 
-        w_m_free = 1'b0; w_m_idx = '0;
+        b_m_free = 1'b0; b_m_idx = '0;
         for (int m = M - 1; m >= 0; m--)
-            if (!r_m_busy[m]) begin w_m_free = 1'b1; w_m_idx = MW'(m); end
-        w_v_free = 1'b0; w_v_idx = '0;
+            if (!r_m_busy[m]) begin b_m_free = 1'b1; b_m_idx = MW'(m); end
+        b_v_free = 1'b0; b_v_idx = '0;
         for (int v = V - 1; v >= 0; v--)
-            if (!vic_busy_i[v]) begin w_v_free = 1'b1; w_v_idx = VW'(v); end
+            if (!vic_busy_i[v]) begin b_v_free = 1'b1; b_v_idx = VW'(v); end
 
-        w_noway = 1'b0; w_fb = 1'b0; w_vw = repl_victim_way;
-        if (w_res[repl_victim_way]) begin
-            w_noway = 1'b1;
+        b_noway = 1'b0; b_fb = 1'b0; b_vw = r_c_rvw;    // the LRU's choice, registered in the compare cycle
+        if (b_res[r_c_rvw]) begin
+            b_noway = 1'b1;
             for (int w = WAYS - 1; w >= 0; w--)
-                if (!w_res[w]) begin w_noway = 1'b0; w_fb = 1'b1; w_vw = WAY_W'(w); end
+                if (!b_res[w]) begin b_noway = 1'b0; b_fb = 1'b1; b_vw = WAY_W'(w); end
         end
     end
-    wire w_vdirty = tg_rd_valid[w_vw] && tg_rd_dirty[w_vw];
-    wire w_hdirty = tg_rd_dirty[w_hway];
+    wire b_hdirty = tg_rd_dirty[b_hway];
+    // The compare cycle (r_lk_b) registers what cannot change before the
+    // verdict (r_lk_c): everything taken from the tag array (hit, hit way,
+    // and each way's valid, dirty and tag bits), the LRU's victim way, and
+    // the request's class and span. The tag array is written only by
+    // verdicts, invalidations (in a pick cycle) and the reset sweep, and
+    // l1_repl only by verdicts, so none of these move in between. That
+    // takes the LRU read and the tag compare out of the verdict cycle
+    // (basalt ISSUE-003: in one cycle, 17 levels, 2.2 ns over 75 MHz on
+    // the Artix-7 -1). Ownership, reservations and the free MSHR / victim
+    // entry are compared live in the verdict cycle, as before: registering
+    // those too was correct but conservative-stale -- a release in that
+    // cycle showed as busy -- and measurably worse (on the onyx pair rig,
+    // seed 42150: 2.4x the replacement fallbacks, 20% more MSHR-full waits;
+    // on two seeds onyx's read waited past its 1000-cycle bound behind a
+    // write-heavy hot set).
+    logic             r_c_hit, r_c_hdirty;
+    logic [WAY_W-1:0] r_c_hway;
+    logic [WAYS-1:0]  r_c_tv, r_c_td;
+    logic [TAG_W-1:0] r_c_tags [WAYS];
+    // the request's class and (a read-table end-point access) its line span,
+    // static while it is in the lookup: registered so the verdict does not
+    // go through the read table's entry mux
+    basalt_cls_t       r_c_cls;
+    logic [LINE_W-1:0] r_c_lo, r_c_hi;
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
+            r_c_hit    <= 1'b0;
+            r_c_hdirty <= 1'b0;
+            r_c_hway   <= '0;
+            r_c_rvw    <= '0;
+            r_c_tv     <= '0;
+            r_c_td     <= '0;
+            r_c_cls    <= BASALT_CL_LINE;
+            r_c_lo     <= '0;
+            r_c_hi     <= '0;
+        end else if (r_lk_b) begin
+            r_c_hit    <= b_hit;
+            r_c_hdirty <= b_hdirty;
+            r_c_hway   <= b_hway;
+            r_c_rvw    <= repl_victim_way;
+            r_c_tv     <= tg_rd_valid;
+            r_c_td     <= tg_rd_dirty;
+            r_c_cls    <= (r_lk_kind == K_RT) ? e_cls_i[r_lk_e] : w_ws_cls;
+            r_c_lo     <= e_lo_i[r_lk_e];
+            r_c_hi     <= e_hi_i[r_lk_e];
+        end
+    )
+    always_ff @(posedge clk)          // data only, read in the verdict cycle
+        if (r_lk_b) r_c_tags <= tg_rd_tag;
+    wire             w_hit    = r_c_hit;
+    wire             w_hdirty = r_c_hdirty;
+    wire [WAY_W-1:0] w_hway   = r_c_hway;
+    // live in the verdict cycle (the owner part of the compare block above,
+    // whose victim choice reads r_c_rvw)
+    wire             w_m_free = b_m_free;
+    wire             w_v_free = b_v_free;
+    wire             w_noway  = b_noway;
+    wire             w_fb     = b_fb;
+    wire [WAY_W-1:0] w_vw     = b_vw;
+    wire             w_vdirty = r_c_tv[b_vw] && r_c_td[b_vw];
+    wire [NB-1:0]    w_own    = b_own;
+    wire [NB-1:0]    w_resown = b_resown;
+    wire [MW-1:0]    w_m_idx  = b_m_idx;
+    wire [VW-1:0]    w_v_idx  = b_v_idx;
+
     wire [NB-1:0] W_MSHRS = NB'({M{1'b1}});
     wire [NB-1:0] W_VICS  = NB'({V{1'b1}}) << M;
     wire [NB-1:0] W_RSB   = NB'(1) << B_RS;
@@ -554,8 +632,8 @@ module basalt_ctrl
         w_wv  = '0;
         w_why_mshr = 1'b0;
         w_why_vic  = 1'b0;
-        w_cls = (r_lk_kind == K_RT) ? e_cls_i[r_lk_e] : w_ws_cls;
-        if (r_lk_b) begin
+        w_cls = r_c_cls;
+        if (r_lk_c) begin
             if (((r_lk_kind == K_WS) && (r_ws_st == W_WALK)) || (r_lk_kind == K_RS)) begin
                 // a walk step
                 if (|w_own) begin
@@ -576,7 +654,7 @@ module basalt_ctrl
                 if (r_lk_kind == K_RT) begin
                     if (w_rs_own) begin
                         w_act = A_WAIT; w_wv = W_RSB;
-                    end else if (w_ws_own && f_overlap(e_lo_i[r_lk_e], e_hi_i[r_lk_e], r_ws_lo, r_ws_hi)) begin
+                    end else if (w_ws_own && f_overlap(r_c_lo, r_c_hi, r_ws_lo, r_ws_hi)) begin
                         w_act = A_WAIT; w_wv = W_WSB;
                     end else begin
                         w_act = A_TAKE_EP;
@@ -612,9 +690,9 @@ module basalt_ctrl
         end
     end
 
-    wire w_rt_b = r_lk_b && (r_lk_kind == K_RT);
-    wire w_ws_b = r_lk_b && (r_lk_kind == K_WS);
-    wire w_rs_b = r_lk_b && (r_lk_kind == K_RS);
+    wire w_rt_b = r_lk_c && (r_lk_kind == K_RT);
+    wire w_ws_b = r_lk_c && (r_lk_kind == K_WS);
+    wire w_rs_b = r_lk_c && (r_lk_kind == K_RS);
     wire w_walk_adv = (w_act == A_WALK_CLEAN) || (w_act == A_WALK_NEXT);
     wire w_rt_alloc = w_rt_b && (w_act == A_ALLOC);
     wire w_ws_alloc = w_ws_b && (w_act == A_ALLOC);
@@ -638,7 +716,7 @@ module basalt_ctrl
     // victim reservation
     assign rsv_valid = w_rsv;
     assign rsv_idx   = w_v_idx;
-    assign rsv_line  = (w_act == A_WALK_DIRTY) ? r_lk_line : {tg_rd_tag[w_vw], S};
+    assign rsv_line  = (w_act == A_WALK_DIRTY) ? r_lk_line : {r_c_tags[w_vw], S};
     assign rsv_set   = S;
     assign rsv_way   = (w_act == A_WALK_DIRTY) ? w_hway : w_vw;
 
@@ -674,10 +752,29 @@ module basalt_ctrl
         end
     end
 
-    assign repl_req     = (w_act == A_ALLOC);
-    assign repl_update  = (w_act == A_ALLOC);
-    assign repl_hit     = (w_act == A_HIT);
-    assign repl_hit_way = (w_act == A_ALLOC) ? w_vw : w_hway;
+    // The replacement update, one cycle after its verdict (basalt ISSUE-003:
+    // verdict -> rank read-modify-write in the same cycle ended the worst
+    // path at 75 MHz). Safe: the next lookup's pick is that cycle and its
+    // victim read is the cycle after, so it reads the updated ranks.
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
+            r_ru_req <= 1'b0;
+            r_ru_upd <= 1'b0;
+            r_ru_hit <= 1'b0;
+            r_ru_way <= '0;
+            r_ru_set <= '0;
+        end else begin
+            r_ru_req <= (w_act == A_ALLOC);
+            r_ru_upd <= (w_act == A_ALLOC);
+            r_ru_hit <= (w_act == A_HIT);
+            r_ru_way <= (w_act == A_ALLOC) ? w_vw : w_hway;
+            r_ru_set <= S;
+        end
+    )
+    assign repl_req     = r_ru_req;
+    assign repl_update  = r_ru_upd;
+    assign repl_hit     = r_ru_hit;
+    assign repl_hit_way = r_ru_way;
 
     // ==================================================================
     // Memory AR: the fills whose victim job is done, and the read slot
@@ -864,6 +961,7 @@ module basalt_ctrl
             r_rt_ptr    <= '0;
             r_rt_ovt    <= '0;
             r_lk_b      <= 1'b0;
+            r_lk_c      <= 1'b0;
             r_lk_kind   <= K_RT;
             r_lk_e      <= '0;
             r_lk_turn   <= '0;
@@ -882,6 +980,7 @@ module basalt_ctrl
 
             // ----- the pick -----
             r_lk_b <= w_pick;
+            r_lk_c <= r_lk_b;
             if (w_pick) begin
                 r_lk_kind <= w_pick_kind;
                 r_lk_e    <= w_rt_e;

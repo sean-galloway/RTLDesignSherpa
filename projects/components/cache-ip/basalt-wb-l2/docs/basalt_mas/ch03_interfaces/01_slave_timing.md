@@ -33,8 +33,8 @@
 
 : Table 3.1: Slave port output sources
 
-**Read hit.** The AR is in the skid at cycle 0; it enters the read table at 1 and is picked at 2 at the earliest; the verdict is at 3; the hit engine presents beat 0 at 4 and captures it at 5; the R pick sends it into the R skid at 6, which presents it at 6 or 7. Beats follow one per cycle while `s_axi_rready` is high.
+**Read hit.** The AR is in the skid at cycle 0; it enters the read table at 1 and is picked at 2 at the earliest; its tags are compared at 3 and the verdict is at 4; the hit engine presents beat 0 at 5 and captures it at 6; the R pick names it at 7 and the read stage writes it into the R skid at 8, which presents it at 8 or 9. Beats follow one per cycle while `s_axi_rready` is high.
 
-**Allocating write.** The AW is taken at cycle 0; with W beats back to back the eighth is in at 8; the write is picked at 9, decided at 10; with no victim and no fence the beats are written from 11 or 12 to 18 or 19 (if no fill holds the write port), and `BRESP` presents the cycle after the last.
+**Allocating write.** The AW is taken at cycle 0; with W beats back to back the eighth is in at 8; the write is picked at 9, compared at 10 and decided at 11; with no victim and no fence the beats are written from 12 or 13 to 19 or 20 (if no fill holds the write port), and `BRESP` presents the cycle after the last.
 
 These are the RTL's paths at the default parameters, read from the design; the measured numbers are PRD criterion 5's.

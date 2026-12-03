@@ -509,6 +509,19 @@ filelist_dirs = [
     "projects/fpga-systems/Genesys2/cache-ip/ref/dv/filelists",
 ]
 
+# basalt TASK-001 rig (b): basalt between granite's characterization engines
+# and granite (DDR2, 75 MHz) on the Nexys A7, with a bypass. Its rtl/ holds
+# granite_ext_client, which granite_char_top builds under GRANITE_EXT_CLIENT;
+# the board build (build-granite) is granite's own.
+[[area]]
+name = "nexysa7_basalt"
+kind = "board"
+rtl_roots = ["projects/fpga-systems/NexysA7/cache-ip/basalt/rtl"]
+filelist_dirs = [
+    "projects/fpga-systems/NexysA7/cache-ip/basalt/rtl/filelists",
+    "projects/fpga-systems/NexysA7/cache-ip/basalt/dv/filelists",
+]
+
 # Genesys 2 fabric benchmark (PRD: projects/fpga-systems/Genesys2/fabric-benchmark/PRD.md).
 # The Leg A data fabric is bridge-GENERATED; regen.sh regenerates it and the
 # per-leg fb_data_fabric wrappers from the one TOML. The leg filelists name the

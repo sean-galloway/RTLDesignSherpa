@@ -51,4 +51,4 @@ A read is classified when it enters the read table. A write is classified once i
 
 - **T3.** An AR leaves the skid only into a free entry and only when no live entry carries its ID. Reads on distinct IDs (all of onyx's) never wait here; a master that reuses an ID gets its reads one at a time, so per-ID order needs no reorder buffer.
 - **Waiting.** An entry whose verdict is `WAIT` keeps its wait vector and is offered to the pick again when one of its bits clears. Parked entries wait only on owners, never on upstream R.
-- **Freed** when its last beat enters the R skid.
+- **Freed** when its last beat leaves the read stage into the R skid. Its last pick only marks it done, so a beat waiting in the read stage behind a stalled R skid keeps its buffer.
