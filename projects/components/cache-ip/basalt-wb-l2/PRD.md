@@ -117,9 +117,10 @@ reference rig's parameters (`AMBER_ADDR_WIDTH` 32, `AMBER_BUS_WIDTH` 64,
   cache write-backs (full lines, the cache's `AWID`), absorptions of
   PassDirty data (full lines, `AWID` `0xA0 | port`), and IO writes (any
   length, with strobes). onyx's write port is idle-blocked until each
-  `BRESP` returns. The caches' write-backs carry `AWCACHE = 4'b1111`;
-  absorptions carry `4'b0000` (Device), which onyx BUG-009 corrects, since
-  a cache below onyx must not allocate a Device write.
+  `BRESP` returns. The caches' write-backs and, since onyx BUG-009
+  (closed 2026-12-03, basalt TASK-001 step 6), the absorptions carry
+  `AWCACHE = 4'b1111`. Absorptions were `4'b0000` (Device) before it, which
+  a cache below onyx must not allocate.
 - **Ordering onyx already enforces.** No read to a line is presented while a
   write to that line is in flight (onyx BUG-002 hold), and two write-backs
   to a line leave in presentation order.

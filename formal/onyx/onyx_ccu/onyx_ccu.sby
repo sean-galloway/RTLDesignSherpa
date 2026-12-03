@@ -13,6 +13,14 @@ cover
 #   prove       PASS, depth 24 (49571 s, rc=0)
 #   prove_book  PASS, depth 16 (10644 s, rc=0)
 # --- hybrid-pick re-proof results (end) ---
+# onyx BUG-009 (2026-12-03, basalt TASK-001 step 6): an absorption's AW now
+# carries AWCACHE 4'b1111 and the slot's r_arprot. onyx_ccu.sv md5 5567772d, flat
+# md5 f35250fc. The regenerated flats (all six onyx dirs) differ from the
+# hybrid-pick flats in exactly the two assignments mem_awcache / mem_awprot
+# (and the l1_pkg constant the first now names),
+# and no property in any onyx harness reads either output, so no property's
+# cone of influence changed and the results above carry over.  Rerun as a
+# check: cover PASS, 32 covers reached (281 s, rc=0).
 # Two safety tasks (see the harness header; the pair fabric's split, onyx's
 # proof at the same geometry).  prove: the 27 "local"
 # properties, BMC depth 24 -- the longest single-transaction path at four

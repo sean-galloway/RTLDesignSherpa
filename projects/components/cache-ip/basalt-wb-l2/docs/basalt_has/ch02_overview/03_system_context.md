@@ -55,7 +55,7 @@ What onyx guarantees on basalt's port, and what basalt may rely on only as a per
 | No read to a line while a write to it is in flight | basalt still orders same-line read after write itself (T5) |
 | Per-line serialization: no two reads of one line in flight | an MSHR hit by a second read is rare; it waits rather than merges (Chapter 3.3) |
 | Caches' fills and write-backs carry `AxCACHE = 4'b1111` | they allocate (Chapter 3.1) |
-| Absorptions carry `AWCACHE = 4'b0000` (Device) | they evict and pass through until onyx BUG-009 gives them the line's attributes |
+| Absorptions carry `AWCACHE = 4'b1111` (onyx BUG-009; `4'b0000` before it) | they allocate like the caches' write-backs; as Device they evicted and passed through |
 
 : Table 2.2: onyx guarantees and how basalt treats them
 

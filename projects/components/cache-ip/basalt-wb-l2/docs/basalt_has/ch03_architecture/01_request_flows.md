@@ -44,7 +44,7 @@ The outer attributes govern a last-level cache (Chinnakonda §14.2): only write-
 
 : Table 3.1: Request classes
 
-The caches' fills and write-backs are `RD_LINE` / `WR_LINE`. onyx's absorptions are `WR_DEV` until onyx BUG-009 is fixed.
+The caches' fills and write-backs are `RD_LINE` / `WR_LINE`. onyx's absorptions are `WR_LINE` as well since onyx BUG-009 (they were `WR_DEV` before it).
 
 A modifiable non-allocating hit is served from, or merged into, the line basalt holds: the line is cacheable data aliased by a weaker attribute, and serving it keeps T1 (Chinnakonda §9.10.12 allows either result with mismatched attributes, provided nothing hangs). A Device access never completes in the array: device loads come from the end point and a device write completes only with the end point's response (Chinnakonda §9.10.7, §7.14), so the held line is evicted first and memory is current when the Device access reaches it.
 

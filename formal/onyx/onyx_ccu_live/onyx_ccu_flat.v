@@ -1321,8 +1321,9 @@ module onyx_ccu (
 	assign mem_awsize = (w_cur_abs ? sv2v_cast_3_signed(BYTE_W) : (w_cur_io ? io_awsize : c_awsize[((2 - 1) - w_cur_dir) * 3+:3]));
 	assign mem_awburst = (w_cur_abs ? 2'b01 : (w_cur_io ? io_awburst : c_awburst[((2 - 1) - w_cur_dir) * 2+:2]));
 	assign mem_awlock = (w_cur_abs ? 1'b0 : (w_cur_io ? io_awlock : c_awlock[w_cur_dir]));
-	assign mem_awcache = (w_cur_abs ? 4'b0000 : (w_cur_io ? io_awcache : c_awcache[((2 - 1) - w_cur_dir) * 4+:4]));
-	assign mem_awprot = (w_cur_abs ? 3'b000 : (w_cur_io ? io_awprot : c_awprot[((2 - 1) - w_cur_dir) * 3+:3]));
+	localparam [3:0] l1_pkg_AMBER_ACE_AX_CACHE = 4'b1111;
+	assign mem_awcache = (w_cur_abs ? l1_pkg_AMBER_ACE_AX_CACHE : (w_cur_io ? io_awcache : c_awcache[((2 - 1) - w_cur_dir) * 4+:4]));
+	assign mem_awprot = (w_cur_abs ? r_arprot[r_w_slot] : (w_cur_io ? io_awprot : c_awprot[((2 - 1) - w_cur_dir) * 3+:3]));
 	assign mem_awqos = (w_cur_abs ? 4'b0000 : (w_cur_io ? io_awqos : c_awqos[((2 - 1) - w_cur_dir) * 4+:4]));
 	assign mem_awregion = (w_cur_abs ? 4'b0000 : (w_cur_io ? io_awregion : c_awregion[((2 - 1) - w_cur_dir) * 4+:4]));
 	assign mem_awuser = (w_cur_abs ? {UW {1'sb0}} : (w_cur_io ? io_awuser : c_awuser[((2 - 1) - w_cur_dir) * UW+:UW]));

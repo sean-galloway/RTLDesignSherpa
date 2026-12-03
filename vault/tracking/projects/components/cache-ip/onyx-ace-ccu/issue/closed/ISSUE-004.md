@@ -1,7 +1,7 @@
 # ISSUE-004: onyx's absorption writes go to memory as Device (AWCACHE 0000), so an L2 below onyx treats each one as a Device write
 
 **Priority:** P3
-**Status:** open
+**Status:** closed 2026-12-03 -- duplicate of onyx BUG-009, fixed the same day
 **Owner:** TBD
 
 Filed 2026-12-02 from cache-ip/basalt-wb-l2 TASK-001 step 5 (basalt on
@@ -35,3 +35,9 @@ point, nothing below onyx distinguishes the two; with an L2 below, the
 attribute chooses between allocating the line and evicting it. A change
 is an onyx RTL change (`onyx_ccu.sv`, the `w_cur_abs` term) and reruns
 onyx's suites and formal.
+
+## Closed (2026-12-03)
+
+A duplicate of onyx BUG-009 (filed 2026-12-01), which already named the fix:
+`AWCACHE = 4'b1111` and the requester's AWPROT. It landed with basalt
+TASK-001 step 6; the board evidence is in BUG-009.

@@ -9,7 +9,8 @@ basalt) taken at each memory latency (MEM_LAT) and prints, as Markdown:
 - criterion 4: errors and UNEXPECTED in every row of both builds, and the
   response CRCs of SEL 6 against SEL 4 on the single-core sweep and the
   disjoint64k_we64 rows (the rows whose read data does not depend on
-  timing);
+  timing; the row also runs straight after init as kind "dfirst", where
+  nothing timing-dependent has written either injector's region);
 - criterion 5: cycles per transaction cell by cell (SEL 6 / SEL 4), basalt's
   read hit rate, memory reads and writes with and without basalt, the cycles
   basalt adds per L1 miss at depth 1, and per cell the memory latency at
@@ -32,6 +33,8 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.normpath(os.path.join(HERE, "..", "results"))
 KINDS = ("single", "dual", "hot")
+# dfirst: the disjoint row run straight after init (criterion 4 only)
+CRC_KINDS = ("single", "dfirst")
 CRC_ROWS = ("disjoint64k_we64",)
 
 
@@ -42,7 +45,7 @@ def load(tag: str, bin_tag: str) -> dict:
     rx = re.compile(rf"perf_sweep_{re.escape(tag)}_{re.escape(bin_tag)}_(\w+?)_lat(\d+)_(\d{{8}}T\d{{6}}Z)\.json$")
     for path in sorted(glob.glob(pat)):
         m = rx.search(os.path.basename(path))
-        if not m or m.group(1) not in KINDS:
+        if not m or m.group(1) not in KINDS + CRC_KINDS:
             continue
         with open(path) as fh:
             out[(m.group(1), int(m.group(2)))] = json.load(fh)["results"]
@@ -91,7 +94,7 @@ def criterion4(base: dict, l2: dict, say) -> None:
         cmp_n, mism = "-", "-"
         if b and s:
             bm = {cell_key(r): r for r in b}
-            rows = [r for r in s if kind == "single" or r["config"] in CRC_ROWS]
+            rows = [r for r in s if kind in CRC_KINDS or r["config"] in CRC_ROWS]
             cmp_n = 0
             mism_l = []
             for r in rows:
@@ -131,7 +134,7 @@ def criterion5(base: dict, l2: dict, say) -> None:
         say("")
         say(f"### Criterion 5, {kind}: basalt hit rate and memory traffic, depth 1\n")
         say("| Config | MEM_LAT | L2 read hit % | mem rd SEL 4 | mem rd SEL 6 | mem wr SEL 4 | mem wr SEL 6 |"
-            " cycles added per L1 miss |")
+            " cycles added per onyx txn |")
         say("|---|---|---|---|---|---|---|---|")
         for lat in lats:
             b = {cell_key(r): r for r in base.get((kind, lat)) or []}
@@ -144,7 +147,9 @@ def criterion5(base: dict, l2: dict, say) -> None:
                 hit = f"{100.0 * l2c['rd_hit'] / acc:.1f}" if acc else "-"
                 added = "-"
                 if o:
-                    l1_miss = r["bins"][1]
+                    # onyx's exact transaction count: every request that left
+                    # an L1 (the MonBus bins are lossy with every class open)
+                    l1_miss = o["onyx"]["txn"]
                     if l1_miss:
                         d = (r["ci0"]["lat_sum"] + r["ci1"]["lat_sum"]) - (o["ci0"]["lat_sum"] + o["ci1"]["lat_sum"])
                         added = f"{d / l1_miss:+.1f}"

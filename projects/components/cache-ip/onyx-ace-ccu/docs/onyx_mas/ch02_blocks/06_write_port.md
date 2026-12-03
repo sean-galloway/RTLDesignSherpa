@@ -67,8 +67,12 @@ A burst therefore costs at least one IDLE cycle, one AW, one cycle per W
 beat and one B. The pass-through is combinational: `mem_aw*`, `mem_w*` are
 the selected writer's inputs, and its `AWREADY`, `WREADY`, `BVALID` are the
 memory's, gated by the state and the selection (`onyx_ccu.sv:1503-1544`).
-`mem_wuser` is 0 and an absorption's `AWCACHE`, `AWPROT`, `AWQOS`,
-`AWREGION`, `AWUSER` are 0.
+`mem_wuser` is 0. An absorption writes back a line a cache held as Normal
+write-back memory, so it carries the caches' write-back `AWCACHE`
+(`AMBER_ACE_AX_CACHE`, `4'b1111`) and the requester's `AWPROT` (the slot's
+`r_arprot`); its `AWQOS`, `AWREGION` and `AWUSER` are 0. Until onyx BUG-009
+it carried `AWCACHE = 4'b0000` (Device), which a memory-side cache must evict
+and pass through.
 
 ## Eligibility: the holds
 

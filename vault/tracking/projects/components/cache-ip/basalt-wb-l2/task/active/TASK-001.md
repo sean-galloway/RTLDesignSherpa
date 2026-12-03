@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-5 done, step 6 in progress
+**Status:** active (filed and started 2026-12-02); steps 1-6 done
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -456,3 +456,74 @@ returned rc 0.
 - onyx ISSUE-004 (filed in step 5) duplicates BUG-009. BUG-009's own fix
   direction says to land it with the first rig that observes it, which
   is this one.
+
+## Step 6, second run: done (2026-12-03)
+
+**onyx BUG-009 fixed.** An absorption now carries `AWCACHE 4'b1111` and
+the requester's AWPROT. onyx ISSUE-004 closed as its duplicate.
+- **Regressions**, FULL from `make clean-all`: onyx 75/75, basalt 199/199,
+  rig 30/30, 0 reruns.
+- **Formal.** The six onyx flats differ only in the two output
+  assignments, which no property reads, so the earlier results carry over.
+  Cover rerun as a check: PASS, 32/32.
+
+**Board, build `l2b`.** Both bitstreams were rebuilt and the same sequence
+run, with one addition: right after programming, `init` alone and then the
+disjoint row at latency 0 and 128 (sweep kind `dfirst`). All 42 steps
+returned rc 0.
+
+| Selection | LUTs | FFs | BRAM tiles | WNS at 100 MHz |
+|---|---|---|---|---|
+| SEL 4 | 31,330 | 27,379 | 160 | +0.721 ns |
+| SEL 6 | 37,630 | 31,285 | 228 | +0.201 ns |
+
+These are rig totals, with basalt's observer off. The cost criterion
+(with and without observers, OOC, with the 0.2 ns budget) is step 8.
+
+**Criterion 4 holds.**
+- Every row of both builds has 0 errors and 0 UNEXPECTED: 575 rows each,
+  plus the 10 dfirst rows.
+- All 275 single-core rows have equal response CRCs with and without
+  basalt.
+- The `disjoint64k_we64` row run straight after init matches on both
+  injectors at both latencies.
+- In the full dual sweep, ci0's half of the row reads a region the shared
+  rows wrote in timing order, which is why l2a differed. SEL 4 alone
+  differs there between latencies.
+
+**Criterion 5, measured.** Values are cycles per transaction, SEL 6 / SEL 4,
+at `MEM_LAT` 0 / 16 / 32 / 64 / 128 (`ref/bin/l2_compare.py --bin l2b`):
+
+| Row | Depth | 0 | 16 | 32 | 64 | 128 | Break-even |
+|---|---|---|---|---|---|---|---|
+| single r64k_we64 | 1 | 1.081 | 0.675 | 0.482 | 0.307 | 0.177 | 3 |
+| single r128k_we64 | 1 | 1.118 | 0.659 | 0.464 | 0.291 | 0.167 | 4 |
+| single r64k_we64 | 16 | 1.062 | 0.933 | 0.820 | 0.632 | 0.389 | 8 |
+| single r64k_we255 | 16 | 1.514 | 1.498 | 1.460 | 1.307 | 0.895 | 112 |
+| dual r64k_we64 | 1 | 1.054 | 0.737 | 0.551 | 0.366 | 0.218 | 3 |
+| dual r64k_we255 | 1 | 1.370 | 1.164 | 0.978 | 0.743 | 0.497 | 30 |
+| dual r64k_we255 | 16 | 1.669 | 1.675 | 1.680 | 1.670 | 1.613 | > 128 |
+| dual r4k_we255 | 16 | 0.745 | 0.736 | 0.751 | 0.747 | 0.690 | <= 0 |
+| hot16_we179 | 1 | 1.167 | 0.976 | 0.802 | 0.575 | 0.360 | 14 |
+| hot16_we179 | 16 | 1.576 | 1.571 | 1.526 | 1.290 | 0.829 | 104 |
+
+- **Rows that fit in the L1:** 1.000 at every latency.
+- **basalt's read hit rate:** 93-100% on the rows that leave the L1. On
+  the hot set it is 100%, and memory sees 0 reads and 0 writes, against
+  about 25,000 and 20,000 without basalt.
+- **Hit latency added at depth 1:** +2.0 cycles per onyx transaction at
+  latency 0, against the block RAM (single sweep; sim also gives 2.0). At
+  latency L basalt saves about L - 3 cycles per transaction.
+- **Break-even** (the memory latency where SEL 6 matches SEL 4):
+  - 2 to 8 cycles for single-core and dual read-dominated rows;
+  - 14 to 30 for the hot set and r64k_we255 at depth 1;
+  - above 128 for write-heavy rows at depths 4 to 16, which is
+    basalt ISSUE-002.
+- **The write-hit cost.** With memory close, the write-heavy rows cost up
+  to 1.67x although basalt serves them without memory traffic.
+  - The likely cause is basalt's write-hit turnaround, behind onyx's
+    one-write-at-a-time port. It is not measured yet.
+  - Filed as basalt ISSUE-002, with the next measurement named there.
+
+Results: `ref/results/perf_sweep_{onyx,onyxl2}_l2b_*`, and dated
+bitstreams `ref_{onyx,onyxl2}_l2b_2026-12-03.bit`.

@@ -1509,8 +1509,12 @@ module onyx_ccu
     assign mem_awsize   = w_cur_abs ? 3'(BYTE_W)         : w_cur_io ? io_awsize   : c_awsize[w_cur_dir];
     assign mem_awburst  = w_cur_abs ? 2'b01              : w_cur_io ? io_awburst  : c_awburst[w_cur_dir];
     assign mem_awlock   = w_cur_abs ? 1'b0               : w_cur_io ? io_awlock   : c_awlock[w_cur_dir];
-    assign mem_awcache  = w_cur_abs ? 4'b0000            : w_cur_io ? io_awcache  : c_awcache[w_cur_dir];
-    assign mem_awprot   = w_cur_abs ? 3'b000             : w_cur_io ? io_awprot   : c_awprot[w_cur_dir];
+    // an absorption writes back a line a cache held as Normal write-back
+    // memory, so it carries the caches' own write-back attributes and the
+    // requester's AxPROT (onyx BUG-009: it was Device, 4'b0000, which a
+    // memory-side cache must evict and pass through)
+    assign mem_awcache  = w_cur_abs ? AMBER_ACE_AX_CACHE : w_cur_io ? io_awcache  : c_awcache[w_cur_dir];
+    assign mem_awprot   = w_cur_abs ? r_arprot[r_w_slot] : w_cur_io ? io_awprot   : c_awprot[w_cur_dir];
     assign mem_awqos    = w_cur_abs ? 4'b0000            : w_cur_io ? io_awqos    : c_awqos[w_cur_dir];
     assign mem_awregion = w_cur_abs ? 4'b0000            : w_cur_io ? io_awregion : c_awregion[w_cur_dir];
     assign mem_awuser   = w_cur_abs ? '0                 : w_cur_io ? io_awuser   : c_awuser[w_cur_dir];
