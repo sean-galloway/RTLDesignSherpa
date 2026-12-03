@@ -2,7 +2,7 @@
 
 # pumice — bugs
 
-**Next ID: BUG-034** — never recycle a number, even when its item closed.
+**Next ID: BUG-035** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,7 +12,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 30 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
@@ -20,7 +20,10 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
-None.
+- **BUG-034** -- same-id write Bs can leave out of AXI order across banks: `mc_wr_data_cam` releases Bs in
+  commit order and the FR-FCFS pick has no id term (granite BUG-001's shape). Found reading the RTL
+  2026-12-02; reproduce by porting granite's `b_order` test, fix with an AW-order B release queue.
+  [open/BUG-034.md](open/BUG-034.md).
 
 ## Active
 
