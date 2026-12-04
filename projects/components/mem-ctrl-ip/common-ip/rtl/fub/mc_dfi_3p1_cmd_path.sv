@@ -38,6 +38,33 @@
 //   CSRs). At the board/default config the runtime values equal the MAX =>
 //   bit-identical. MAX==1 => legacy single-command path (one formatter, phase 0).
 //
+// DUAL_ISSUE ROW LANE (gabbro TASK-001; the DDR3 port of mc_dfi_cmd_path's
+// g_row2, pumice TASK-047 / memory-controllers MC-014):
+//   The command word carries, above the main command, the scheduler's row
+//   lane {act, pre, bank, row} and the ROW PHASE it and every non-column main
+//   command ride: cmd_data_i = {row_phase, act, pre, bank, row, <main>}. The
+//   phase travels WITH the command (through the CDC FIFO), so this module and
+//   mc_dfi_3p1_plane keep the port list scoria_core instantiates.
+//   mc_xddr3_dfi_cmd_formatter has no row-phase input (it places every
+//   non-column op on phase 0), so the placement is a rotation of its
+//   registered output: out phase p = formatter phase (p - row_phase) mod
+//   DFI_RATE, i.e. phase 0 lands on row_phase. Applied to
+//     * the lane's own formatter (an ACT or PRE, always), and
+//     * sub 0 when the main op is a non-column DDR3 op (ACT/PRE/PREA/REF/MRS/
+//       ZQ), so every row command shares one phase -- the host's JEDEC
+//       derivation (phase-exact, "every row command on row_phase") and
+//       granite's DFI_PHASE.row_phase both assume that.
+//   A column op is never rotated (it already sits on rd/wr_phase), nor is an
+//   LPDDR3 word (its CA word spans the phases on dfi_address). The lane is
+//   DDR3-only, as mc_dfi_cmd_path's is DDR2-only. row_phase 0 = the
+//   DUAL_ISSUE=0 placement exactly.
+//   The lane must not share a phase with the main column: the core gates the
+//   lane enable on row_phase != rd_phase/wr_phase and one sub-command per word
+//   (an ACT AND-merged onto a WR phase decodes as MRS). The scheduler never
+//   aims the lane at the main command's bank, and fires it only beside a
+//   column; tRRD/tFAW/tRFC/tZQCS are its gates, not this module's.
+//   DUAL_ISSUE=0: no lane, no rotation, CMD_DW and every output as before.
+//
 // Documentation: docs/uarch/PUMICE_DFI_PLANE_UARCH.md
 `timescale 1ns / 1ps
 
@@ -72,6 +99,10 @@ module mc_dfi_3p1_cmd_path
     parameter int HIST_T_RFC     = 0,
     parameter int HIST_T_WTR     = 0,
     parameter int HIST_T_RTW     = 0,
+    // DUAL_ISSUE row lane (see the header): the command word carries
+    // {row_phase, act, pre, bank, row} above the main command. 0 = single
+    // issue, bit-identical to the pre-lane module.
+    parameter bit DUAL_ISSUE     = 1'b0,
     // Sub-DFI-word burst packing (task #146). N_SUBCMD sub-column-commands of one
     // scheduled column command are issued in ONE DFI cycle at command phases
     // {base, base+SUB_PHASE_STRIDE, ...} and columns {col, col+SUB_COL_STRIDE,
@@ -97,8 +128,10 @@ module mc_dfi_3p1_cmd_path
     parameter int BKW = $clog2(NUM_BANKS),
     parameter int PHW = (DFI_RATE > 1) ? $clog2(DFI_RATE) : 1,
     // Packed command word: {ap, col, row, bank, rank, op}  (matches the
-    // scheduler's cmd FIFO packing).
-    parameter int CMD_DW = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1,
+    // scheduler's cmd FIFO packing); DUAL_ISSUE adds {row_phase, act, pre,
+    // bank, row} above it.
+    parameter int CMD_DW1 = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1,
+    parameter int CMD_DW = CMD_DW1 + (DUAL_ISSUE ? (PHW + 2 + BKW + ROW_WIDTH) : 0),
     // Sub-command COUNT width: holds the value N_SUBCMD (1..N_SUBCMD), so it
     // needs clog2(N_SUBCMD+1) bits (clog2(N) alone cannot represent N).
     parameter int SUBW_MAX = $clog2(N_SUBCMD + 1)
@@ -155,7 +188,18 @@ module mc_dfi_3p1_cmd_path
     logic [BKW-1:0]       w_bank;
     logic [RKW-1:0]       w_rank;
     dram_op_e             w_op;
-    assign {w_ap, w_col, w_row, w_bank, w_rank, w_op} = cmd_data_i;
+    assign {w_ap, w_col, w_row, w_bank, w_rank, w_op} = cmd_data_i[CMD_DW1-1:0];
+
+    // DUAL_ISSUE: the row lane and its phase, above the main command
+    logic                 w2_act, w2_pre;
+    logic [BKW-1:0]       w2_bank;
+    logic [ROW_WIDTH-1:0] w2_row;
+    logic [PHW-1:0]       w_row_phase;
+    generate if (DUAL_ISSUE) begin : g_unpack_row2
+        assign {w_row_phase, w2_act, w2_pre, w2_bank, w2_row} = cmd_data_i[CMD_DW-1:CMD_DW1];
+    end else begin : g_unpack_no_row2
+        assign {w_row_phase, w2_act, w2_pre, w2_bank, w2_row} = '0;
+    end endgenerate
 
     // ---- command accept gate (NO TIMING HERE) ------------------------------
     // ALL JEDEC delays come from the scheduler. This plane is a constant-latency
@@ -240,8 +284,15 @@ module mc_dfi_3p1_cmd_path
             logic                sub_active;
             logic [PHW-1:0]      sub_phase;
             logic [COL_WIDTH-1:0] sub_col;
+            // DUAL_ISSUE only (the DUAL_ISSUE=0 terms are unchanged): a
+            // non-column op on a gs>0 sub lands on phase 0 un-rotated -- a
+            // duplicate beside sub 0's rotated copy -- so only a column fans
+            // out; and a main op of OP_NOP beside the lane drives nothing
+            // (mc_dfi_cmd_path's rule; no pick core produces one since MC-028).
             assign sub_active = cmd_valid_i && w_gate
-                              && (SUBW_MAX'(gs) < w_n_sub);
+                              && (SUBW_MAX'(gs) < w_n_sub)
+                              && (!DUAL_ISSUE || (gs == 0) || w_is_rd || w_is_wr)
+                              && !(DUAL_ISSUE && (w_op == OP_NOP));
             // Phase / column for this sub. Only column ops fan out; ACT/PRE/REF/
             // MRS keep sub 0 on the base phase (their gs>0 subs are inactive).
             assign sub_phase  = w_base_phase
@@ -295,15 +346,162 @@ module mc_dfi_3p1_cmd_path
     //     own phase wins; NOP all-ones elsewhere leaves the merge at NOP.
     //   * addr/bank/odt : OR across subs — the placed value on a sub's phase
     //     survives; 0 elsewhere.
+    // ---- DUAL_ISSUE: row-phase placement + the row lane ---------------------
+    // Sub 0's bus after the row-phase rotation (DUAL_ISSUE=0: sub 0 as is),
+    // and the lane's placed bus (DUAL_ISSUE=0: all NOP). Merged below.
+    logic [DFI_ADDR_BUS_W-1:0] w_s0_address, w_r2_address;
+    logic [DFI_BANK_BUS_W-1:0] w_s0_bank,    w_r2_bank;
+    logic [DFI_CTRL_BUS_W-1:0] w_s0_cas_n,   w_r2_cas_n;
+    logic [DFI_CTRL_BUS_W-1:0] w_s0_ras_n,   w_r2_ras_n;
+    logic [DFI_CTRL_BUS_W-1:0] w_s0_we_n,    w_r2_we_n;
+    logic [DFI_CS_BUS_W-1:0]   w_s0_cs_n,    w_r2_cs_n;
+    logic [DFI_CS_BUS_W-1:0]   w_s0_odt,     w_r2_odt;
+    generate if (DUAL_ISSUE && (DFI_RATE > 1)) begin : g_row2
+        logic                      w_ddr3;
+        logic [DFI_ADDR_BUS_W-1:0] w_f2_address;
+        logic [DFI_BANK_BUS_W-1:0] w_f2_bank;
+        logic [DFI_CTRL_BUS_W-1:0] w_f2_cas_n, w_f2_ras_n, w_f2_we_n;
+        logic [DFI_CS_BUS_W-1:0]   w_f2_cs_n, w_f2_odt;
+        logic                      w_f2_ready;   // constant 1 after reset (as sub 0's)
+        // Rotation amounts, registered beside the formatters' output flops so
+        // they describe the command those flops hold. Main: row_phase for a
+        // non-column DDR3 op, else 0 (a column sits on rd/wr_phase already;
+        // an LPDDR3 CA word spans the phases and must not move). Lane: always
+        // row_phase.
+        logic [PHW-1:0]            r_rot_main, r_rot_lane;
+        assign w_ddr3 = (memtype_i == MEMTYPE_DDR3);
+        `ALWAYS_FF_RST(dfi_clk, dfi_rstn,
+            if (`RST_ASSERTED(dfi_rstn)) begin
+                r_rot_main <= '0;
+                r_rot_lane <= '0;
+            end else begin
+                r_rot_main <= (w_ddr3 && !w_is_rd && !w_is_wr) ? w_row_phase : '0;
+                r_rot_lane <= w_row_phase;
+            end
+        )
+
+        // The lane's own formatter: an ACT or PRE (ACT wins; the scheduler
+        // never sets both), single rank, placed on phase 0 by the formatter
+        // and rotated to row_phase below. Its ODT is the formatter's constant
+        // 0 and it has no CKE/RESET#: nothing of those is duplicated. DDR3
+        // only: an LPDDR3 command would OR a second CA word into dfi_address.
+        mc_xddr3_dfi_cmd_formatter #(
+            .NUM_RANKS      (NUM_RANKS),
+            .NUM_BANKS      (NUM_BANKS),
+            .ROW_WIDTH      (ROW_WIDTH),
+            .COL_WIDTH      (COL_WIDTH),
+            .BURST_LEN_WIDTH(BURST_LEN_WIDTH),
+            .DFI_RATE       (DFI_RATE),
+            .DFI_ADDR_WIDTH (DFI_ADDR_WIDTH),
+            .DFI_BANK_WIDTH (DFI_BANK_WIDTH),
+            .DFI_CTRL_WIDTH (DFI_CTRL_WIDTH),
+            .DFI_CS_WIDTH   (DFI_CS_WIDTH)
+        ) u_fmt_row2 (
+            .mc_clk       (dfi_clk),
+            .mc_rst_n     (dfi_rstn),
+            .memtype_i    (memtype_i),
+            .cmd_valid_i  (cmd_valid_i && w_gate && w_ddr3 && (w2_act || w2_pre)),
+            .cmd_ready_o  (w_f2_ready),
+            .cmd_op_i     (w2_act ? OP_ACT : OP_PRE),
+            .cmd_rank_i   (RKW'(0)),
+            .cmd_bank_i   (w2_bank),
+            .cmd_row_i    (w2_row),
+            .cmd_col_i    ('0),
+            .cmd_len_i    ('0),
+            .rd_phase_i   ('0),
+            .wr_phase_i   ('0),
+            .dfi_address_o(w_f2_address),
+            .dfi_bank_o   (w_f2_bank),
+            .dfi_cas_n_o  (w_f2_cas_n),
+            .dfi_ras_n_o  (w_f2_ras_n),
+            .dfi_we_n_o   (w_f2_we_n),
+            .dfi_cs_n_o   (w_f2_cs_n),
+            .dfi_odt_o    (w_f2_odt)
+        );
+
+        // DDR3 only, on the OUTPUT too: under LPDDR3 the formatter drives its
+        // CA word on dfi_address whether or not the command is valid, and it
+        // would OR into the main command's CA word (found by this module's
+        // lpddr3_no_lane_no_rotation cell). mc_dfi_cmd_path masks the same way.
+        logic [DFI_ADDR_BUS_W-1:0] w_m2_address;
+        logic [DFI_BANK_BUS_W-1:0] w_m2_bank;
+        logic [DFI_CTRL_BUS_W-1:0] w_m2_cas_n, w_m2_ras_n, w_m2_we_n;
+        logic [DFI_CS_BUS_W-1:0]   w_m2_cs_n, w_m2_odt;
+        assign w_m2_address = w_ddr3 ? w_f2_address : '0;
+        assign w_m2_bank    = w_ddr3 ? w_f2_bank    : '0;
+        assign w_m2_cas_n   = w_ddr3 ? w_f2_cas_n   : '1;
+        assign w_m2_ras_n   = w_ddr3 ? w_f2_ras_n   : '1;
+        assign w_m2_we_n    = w_ddr3 ? w_f2_we_n    : '1;
+        assign w_m2_cs_n    = w_ddr3 ? w_f2_cs_n    : '1;
+        assign w_m2_odt     = w_ddr3 ? w_f2_odt     : '0;
+
+        // Rotation toward higher phases by r_rot_*: out phase p takes the
+        // formatter's phase (p - rot) mod DFI_RATE, so formatter phase 0 lands
+        // on phase rot (rot 1, DFI_RATE 4: out 1 <- in 0, out 0 <- in 3). The
+        // PHW-bit subtraction wraps mod 2**PHW == DFI_RATE (power of two,
+        // asserted below). rot 0 is the identity.
+        always_comb begin
+            for (int p = 0; p < DFI_RATE; p++) begin
+                // main, sub 0
+                w_s0_address[p*DFI_ADDR_WIDTH +: DFI_ADDR_WIDTH] =
+                    w_sub_address[0][PHW'(PHW'(p) - r_rot_main)*DFI_ADDR_WIDTH +: DFI_ADDR_WIDTH];
+                w_s0_bank[p*DFI_BANK_WIDTH +: DFI_BANK_WIDTH] =
+                    w_sub_bank[0][PHW'(PHW'(p) - r_rot_main)*DFI_BANK_WIDTH +: DFI_BANK_WIDTH];
+                w_s0_cas_n[p*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH] =
+                    w_sub_cas_n[0][PHW'(PHW'(p) - r_rot_main)*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH];
+                w_s0_ras_n[p*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH] =
+                    w_sub_ras_n[0][PHW'(PHW'(p) - r_rot_main)*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH];
+                w_s0_we_n[p*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH] =
+                    w_sub_we_n[0][PHW'(PHW'(p) - r_rot_main)*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH];
+                w_s0_cs_n[p*DFI_CS_WIDTH +: DFI_CS_WIDTH] =
+                    w_sub_cs_n[0][PHW'(PHW'(p) - r_rot_main)*DFI_CS_WIDTH +: DFI_CS_WIDTH];
+                w_s0_odt[p*DFI_CS_WIDTH +: DFI_CS_WIDTH] =
+                    w_sub_odt[0][PHW'(PHW'(p) - r_rot_main)*DFI_CS_WIDTH +: DFI_CS_WIDTH];
+                // the lane
+                w_r2_address[p*DFI_ADDR_WIDTH +: DFI_ADDR_WIDTH] =
+                    w_m2_address[PHW'(PHW'(p) - r_rot_lane)*DFI_ADDR_WIDTH +: DFI_ADDR_WIDTH];
+                w_r2_bank[p*DFI_BANK_WIDTH +: DFI_BANK_WIDTH] =
+                    w_m2_bank[PHW'(PHW'(p) - r_rot_lane)*DFI_BANK_WIDTH +: DFI_BANK_WIDTH];
+                w_r2_cas_n[p*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH] =
+                    w_m2_cas_n[PHW'(PHW'(p) - r_rot_lane)*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH];
+                w_r2_ras_n[p*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH] =
+                    w_m2_ras_n[PHW'(PHW'(p) - r_rot_lane)*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH];
+                w_r2_we_n[p*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH] =
+                    w_m2_we_n[PHW'(PHW'(p) - r_rot_lane)*DFI_CTRL_WIDTH +: DFI_CTRL_WIDTH];
+                w_r2_cs_n[p*DFI_CS_WIDTH +: DFI_CS_WIDTH] =
+                    w_m2_cs_n[PHW'(PHW'(p) - r_rot_lane)*DFI_CS_WIDTH +: DFI_CS_WIDTH];
+                w_r2_odt[p*DFI_CS_WIDTH +: DFI_CS_WIDTH] =
+                    w_m2_odt[PHW'(PHW'(p) - r_rot_lane)*DFI_CS_WIDTH +: DFI_CS_WIDTH];
+            end
+        end
+        wire _unused_f2 = &{1'b0, w_f2_ready};
+    end else begin : g_no_row2
+        // DUAL_ISSUE=0 (or a 1-phase bus, which has no second phase to use)
+        assign w_s0_address = w_sub_address[0];
+        assign w_s0_bank    = w_sub_bank[0];
+        assign w_s0_cas_n   = w_sub_cas_n[0];
+        assign w_s0_ras_n   = w_sub_ras_n[0];
+        assign w_s0_we_n    = w_sub_we_n[0];
+        assign w_s0_cs_n    = w_sub_cs_n[0];
+        assign w_s0_odt     = w_sub_odt[0];
+        assign w_r2_address = '0;
+        assign w_r2_bank    = '0;
+        assign {w_r2_cas_n, w_r2_ras_n, w_r2_we_n} = '1;
+        assign w_r2_cs_n    = '1;
+        assign w_r2_odt     = '0;
+        wire _unused_row2 = &{1'b0, w2_act, w2_pre, w2_bank, w2_row, w_row_phase};
+    end endgenerate
+
     always_comb begin
-        dfi_address_o = '0;
-        dfi_bank_o    = '0;
-        dfi_odt_o     = '0;
-        dfi_cas_n_o   = '1;
-        dfi_ras_n_o   = '1;
-        dfi_we_n_o    = '1;
-        dfi_cs_n_o    = '1;
-        for (int s = 0; s < N_SUBCMD; s++) begin
+        // sub 0 (row-phase rotated) and the DUAL_ISSUE row lane, then subs 1..
+        dfi_address_o = w_s0_address | w_r2_address;
+        dfi_bank_o    = w_s0_bank    | w_r2_bank;
+        dfi_odt_o     = w_s0_odt     | w_r2_odt;
+        dfi_cas_n_o   = w_s0_cas_n   & w_r2_cas_n;
+        dfi_ras_n_o   = w_s0_ras_n   & w_r2_ras_n;
+        dfi_we_n_o    = w_s0_we_n    & w_r2_we_n;
+        dfi_cs_n_o    = w_s0_cs_n    & w_r2_cs_n;
+        for (int s = 1; s < N_SUBCMD; s++) begin
             dfi_address_o |= w_sub_address[s];
             dfi_bank_o    |= w_sub_bank[s];
             dfi_odt_o     |= w_sub_odt[s];
@@ -409,6 +607,9 @@ module mc_dfi_3p1_cmd_path
     initial begin
         assert ((DFI_RATE > 0) && ((DFI_RATE & (DFI_RATE - 1)) == 0))
             else $fatal(1, "mc_dfi_3p1_cmd_path: DFI_RATE(%0d) must be power-of-two (RTL mirror of dfi_timing.bl_anchored_slot_mask nphases rule)", DFI_RATE);
+        // the row lane needs a phase of its own beside the column
+        assert (!DUAL_ISSUE || (DFI_RATE > 1))
+            else $fatal(1, "mc_dfi_3p1_cmd_path: DUAL_ISSUE needs DFI_RATE > 1");
         if (N_SUBCMD > 1) begin
             assert (N_SUBCMD * SUB_PHASE_STRIDE == DFI_RATE)
                 else $fatal(1, "mc_dfi_3p1_cmd_path: N_SUBCMD(%0d)*SUB_PHASE_STRIDE(%0d) != DFI_RATE(%0d) - sub-word anchors do not tile the DFI cycle (RTL mirror of the anchored-slot-mask contract)", N_SUBCMD, SUB_PHASE_STRIDE, DFI_RATE);

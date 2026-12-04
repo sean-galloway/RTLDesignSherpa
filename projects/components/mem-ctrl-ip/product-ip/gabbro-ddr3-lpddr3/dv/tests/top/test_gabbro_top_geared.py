@@ -103,6 +103,12 @@ _CELLS = {
     # the same at the board's single clock (DFI_CDC_EN 0)
     "restart_1clk": {"n": -1, "host": 128, "cdc": 0, "mr1": _MR1_ALT,
                      "knobs": {"page_mode": 1}},
+    # the row lane through the CSRs (gabbro TASK-001), at the board's point:
+    # 256-bit host, single clock, k7ddrphy rd 2 / wr 3, row commands on 0,
+    # SCHED_POLICY.dual_issue = 1, the product's paging resets
+    "lane":      {"n": 128, "host": 256, "cdc": 0, "mr1": _MR1_ALT,
+                  "knobs": {"dual_issue": 1, "rd_phase": 2, "wr_phase": 3,
+                            "row_phase": 0}},
 }
 
 
@@ -219,8 +225,7 @@ async def cocotb_test_gabbro_top_geared(dut):
             f"idle controller issued data commands: {cnt}")
     else:
         n = cell["n"]
-        if tt == "rtw_floor":
-            tb.start_wire_trace()
+        tb.start_wire_trace()       # rtw_floor's gaps, CkAudit, the lane count
         ref0 = await csr.read_field("REF_STATS_REF", "VAL")
         t0 = slave.dram.cycle
         fl, st = await tb.run_traffic(n, seed)
@@ -262,6 +267,26 @@ async def cocotb_test_gabbro_top_geared(dut):
             chk(gaps and min(gaps) >= tb.trtw_floor,
                 f"RD -> WR {min(gaps) if gaps else None} cycles on the wire, "
                 f"floor {tb.trtw_floor}")
+        # the DRAM's view in CK (gabbro_core_tb.CkAudit), every traffic cell
+        aud = tb.ck_audit()
+        arules = sorted({v["rule"] for v in aud.violations})
+        lane = tb.dual_words()
+        tb.log.info(f"CK AUDIT: {aud.checked} commands, {len(aud.acts)} ACT, "
+                    f"{len(aud.violations)} violations {arules}; LANE {lane}")
+        chk(not aud.violations, f"{len(aud.violations)} CK-level JEDEC violations "
+                                f"{arules}; first {aud.violations[:4]}")
+        if tt == "lane":
+            got = (await csr.read_field("SCHED_POLICY", "dual_issue"),
+                   await csr.read_field("DFI_PHASE", "row_phase"))
+            chk(got == (1, 0), f"SCHED_POLICY.dual_issue / DFI_PHASE.row_phase read "
+                               f"back {got}, programmed (1, 0)")
+            chk(lane["words"] >= 8, f"the row lane rode only {lane['words']} words")
+            off = sorted({(p, nm) for _c, p, nm, _b, _a in tb.wire
+                          if nm not in ("RD", "WR") and p != 0})
+            chk(not off, f"row commands off row_phase 0: {off[:6]}")
+        else:
+            chk(lane["words"] == 0, f"{lane['words']} two-command words with "
+                                    f"SCHED_POLICY.dual_issue at reset: {lane}")
         if tt == "zq":
             zqcs = cnt["ZQCS"]
             total = await csr.read_field("ZQ_STATUS", "zqcs_total")
@@ -495,7 +520,7 @@ async def _restart_cell(tb, csr, chk, mr, seed):
 
 
 _GATE = ["init", "data"]
-_FUNC = _GATE + ["data_h64", "data_h256", "rtw_floor", "zq", "restart",
+_FUNC = _GATE + ["lane", "data_h64", "data_h256", "rtw_floor", "zq", "restart",
                  "restart_1clk"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()

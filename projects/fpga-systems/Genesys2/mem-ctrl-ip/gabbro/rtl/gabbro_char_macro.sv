@@ -19,6 +19,9 @@
 //     read side holds one burst per ID in flight.
 //   - NARROW_EN: mc_axi4_narrow_pack behind the host edge (narrow INCR
 //     bursts, e.g. the 16-byte half-burst char families on the 32-byte port).
+//   - DUAL_ISSUE: the controller's row lane (gabbro TASK-001), built by
+//     default; the host turns it on (SCHED_POLICY.dual_issue,
+//     DFI_PHASE.row_phase off the k7ddrphy's rd 2 / wr 3).
 //   - geometry (NUM_BANKS, ROW_WIDTH, COL_WIDTH, DFI_RATE, DRAM_*): the
 //     Genesys2 board, 2 x MT41J256M16 on a 32-bit DQ, k7ddrphy nphases 4.
 //   - NUM_GEN, GEN_MAX_OUTSTANDING: generator array shape (chargen_regs).
@@ -74,6 +77,9 @@ module gabbro_char_macro
     parameter bit HAS_MON          = 1'b0,
     parameter bit FIXED_TIMINGS    = 1'b0,
     parameter bit NARROW_EN        = 1'b1,
+    // the pick core's row lane (gabbro TASK-001); 1 = the FPGA SKU. Runtime
+    // enable SCHED_POLICY.dual_issue + DFI_PHASE.row_phase (the host's).
+    parameter bit DUAL_ISSUE       = 1'b1,
     // ---- engines ----
     parameter int BURST_LEN_MULTIPLE = 1,
     parameter int NUM_GEN          = 4,
@@ -363,6 +369,7 @@ module gabbro_char_macro
         .HAS_MON             (HAS_MON),
         .FIXED_TIMINGS       (FIXED_TIMINGS),
         .NARROW_EN           (NARROW_EN),
+        .DUAL_ISSUE          (DUAL_ISSUE),
         .CSR_ADDR_W          (APB_ADDR_WIDTH)
     ) u_ctrl (
         .aclk                  (mc_clk),

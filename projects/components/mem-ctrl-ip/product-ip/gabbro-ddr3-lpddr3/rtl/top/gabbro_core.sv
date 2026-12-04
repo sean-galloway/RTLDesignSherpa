@@ -21,10 +21,11 @@
 //            6. mc_xddr3_training_plane  (ZQCS scheduling + write leveling)
 //            7. mc_dfi_3p1_plane         (DFI 3.1 datapath + write-leveling CDC)
 //            8. mc_ocelus_plane          (Ocelus port monitors + events)     = granite
-//          No mc_storage_plane, no mc_ras_plane. DDR3 only (no memtype port),
-//          single issue (no DUAL_ISSUE row lane: 3p1 has no second command
-//          path). CSR/timer ports are simple inputs, driven by gabbro_csr in
-//          gabbro_top_geared.
+//          No mc_storage_plane, no mc_ras_plane. DDR3 only (no memtype port).
+//          DUAL_ISSUE builds the pick core's row lane (granite's): a demand
+//          ACT / PRE to another bank in the same DFI word as a column, driven
+//          by mc_dfi_3p1_plane's second formatter on row_phase_i. CSR/timer
+//          ports are simple inputs, driven by gabbro_csr in gabbro_top_geared.
 //
 // Parameters (defaults = the Genesys2 board, gabbro_pkg):
 //   - AXI_ID_WIDTH / AXI_ADDR_WIDTH: host AXI id / address widths (8 / 32)
@@ -71,6 +72,14 @@ module gabbro_core
     parameter int AGE_WIDTH      = 16,
     // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK, as granite.
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
+    // DUAL_ISSUE (gabbro TASK-001; granite's MC-014 lane on DDR3): the pick
+    // core's row lane -- a demand ACT / PRE to another bank in the same DFI
+    // word as a column, on DFI_PHASE.row_phase. Runtime enable
+    // SCHED_POLICY.dual_issue; the lane runs only with row_phase off both
+    // column phases and one column command per DFI word (granite's gate; no
+    // memtype term, gabbro is DDR3 only). 0 = single issue, bit-identical
+    // to the pre-lane core. 1 = the FPGA SKU, as granite.
+    parameter bit DUAL_ISSUE     = 1'b1,
     // Storage backend, as granite: 1 = mc_bank_fifo_store (BANK_PICK only),
     // 0 = mc_xddr2_entry_store + mc_bank_head_records. (The entry store's
     // "xddr2" name is historical; nothing in it is DDR2-specific.)
@@ -238,6 +247,9 @@ module gabbro_core
 
     // ---- DFI framing / PHY alignment ----
     input  logic [PHW-1:0]             rd_phase_i, wr_phase_i,
+    // DFI_PHASE.row_phase: every non-column command (the row lane rides it)
+    input  logic [PHW-1:0]             row_phase_i,
+    input  logic                       dual_issue_en_i, // SCHED_POLICY.dual_issue
     input  logic [7:0]                 t_phy_wrlat_i, t_rddata_en_i,
     // DFI 3.1 tphy_wrdata: dfi_wrdata / dfi_wrdata_mask trail dfi_wrdata_en by
     // this many DFI cycles (0..3). 0 = the
@@ -357,8 +369,11 @@ module gabbro_core
     localparam memtype_e MEMTYPE = MEMTYPE_DDR3;
 
     localparam int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1;
-    // mc_dfi_3p1_plane command word: no MRR bit, no row lane
-    localparam int CMD_DW = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1;
+    // mc_dfi_3p1_plane command word: no MRR bit; DUAL_ISSUE adds {row_phase,
+    // act, pre, bank, row} above it (the lane and the phase every row command
+    // rides, carried with the command through the DFI crossing)
+    localparam int CMD_DW = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1
+                          + (DUAL_ISSUE ? (PHW + 2 + BKW + ROW_WIDTH) : 0);
 
     localparam int SUBW_MAX = $clog2(N_SUBCMD + 1);
     localparam int CMD_DELAY_EFF = (CMD_DELAY == 0) ? (5 + 2 * BURST_WORDS) : CMD_DELAY;
@@ -448,7 +463,27 @@ module gabbro_core
     logic [COL_WIDTH-1:0]      w_cmd_col;
     logic                      w_cmd_ap;
     logic [CMD_DW-1:0]         w_cmd_data;
-    assign w_cmd_data = {w_cmd_ap, w_cmd_col, w_cmd_row, w_cmd_bank, w_cmd_rank, w_cmd_op};
+    // DUAL_ISSUE row lane, valid with w_cmd_v (the word's top bits)
+    logic                      w_cmd2_act, w_cmd2_pre;
+    logic [BKW-1:0]            w_cmd2_bank;
+    logic [ROW_WIDTH-1:0]      w_cmd2_row;
+    generate if (DUAL_ISSUE) begin : g_cmd2_word
+        assign w_cmd_data = {row_phase_i, w_cmd2_act, w_cmd2_pre, w_cmd2_bank, w_cmd2_row,
+                             w_cmd_ap, w_cmd_col, w_cmd_row, w_cmd_bank, w_cmd_rank, w_cmd_op};
+    end else begin : g_cmd1_word
+        assign w_cmd_data = {w_cmd_ap, w_cmd_col, w_cmd_row, w_cmd_bank, w_cmd_rank, w_cmd_op};
+        wire _unused_cmd2 = &{1'b0, w_cmd2_act, w_cmd2_pre, w_cmd2_bank, w_cmd2_row,
+                              row_phase_i, dual_issue_en_i};
+    end endgenerate
+    // DUAL_ISSUE effective enable (granite_core's gate, less the memtype term:
+    // gabbro is DDR3 only): the row phase clear of both column phases -- an
+    // ACT AND-merged onto a WR phase decodes as MRS -- and one column command
+    // per DFI word (a packed sub-command could land on the row phase). Static
+    // CSRs. Never a combinational term of anything faster than configuration.
+    logic w_dual_en;
+    assign w_dual_en = DUAL_ISSUE && dual_issue_en_i
+                    && (row_phase_i != rd_phase_i) && (row_phase_i != wr_phase_i)
+                    && (w_n_subcmd == SUBW_MAX'(1));
 
     // ---- init sequencer <-> mode register / scheduler / DFI ----
     logic                      w_init_start, w_init_complete;
@@ -1103,14 +1138,14 @@ module gabbro_core
         .HAS_REFRESH_CTRL  (1'b0),    // u_refresh above
         .MAINT_EXTRA_WIDTH(1),
         .CLOSE_ON_DRAIN(1'b1),
-        .DUAL_ISSUE    (1'b0),        // mc_dfi_3p1_plane has no second-command path
+        .DUAL_ISSUE    (DUAL_ISSUE),  // the row lane (mc_dfi_3p1_plane's second formatter)
         .SCHED_CORE    (SCHED_CORE),
         .HAS_CMD_HISTORY(1'b0)
     ) u_sched_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
-        .dual_issue_en_i    (1'b0),
+        .dual_issue_en_i    (w_dual_en),      // the pick core's row lane (granite MC-014)
         // FAST_RD_RELEASE always on when built (GABBRO_FAST_RD_RELEASE)
         .fast_rd_en_i       (1'b1),
         .memtype_i          (MEMTYPE),
@@ -1246,10 +1281,10 @@ module gabbro_core
         .cmd_col_o          (w_cmd_col),
         .cmd_ap_o           (w_cmd_ap),
         .cmd_extra_o        (),               // MRR flag: LPDDR2 only, not in the 3p1 command word
-        .cmd2_act_o         (),               // DUAL_ISSUE = 0: the row lane is not built
-        .cmd2_pre_o         (),
-        .cmd2_bank_o        (),
-        .cmd2_row_o         (),
+        .cmd2_act_o         (w_cmd2_act),
+        .cmd2_pre_o         (w_cmd2_pre),
+        .cmd2_bank_o        (w_cmd2_bank),
+        .cmd2_row_o         (w_cmd2_row),
         // LPDDR2 maintenance / calibration path: absent on DDR3 (ZQ uses zq_*)
         .maint_req_i        (1'b0),
         .maint_grant_o      (),
@@ -1365,6 +1400,7 @@ module gabbro_core
         .CMD_FIFO_DEPTH  (DFI_CMD_FIFO_EFF),
         .DFI_CDC_EN      (DFI_CDC_EN),
         .CMD_FALLTHRU    (GABBRO_DFI_CMD_FALLTHRU),
+        .DUAL_ISSUE      (DUAL_ISSUE),
         .CMD_HISTORY_EN  (0),
         .HIST_T_RFC      (0),
         .HIST_T_RTW      (0),

@@ -36,6 +36,7 @@ module gabbro_top_geared_tb
     parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH,
     parameter int DRAM_BL        = GABBRO_DRAM_BL,
     parameter bit DFI_CDC_EN     = 1'b1,
+    parameter bit DUAL_ISSUE     = 1'b1,   // gabbro_top_geared's default (the FPGA SKU)
     parameter int CSR_ADDR_W     = 12,
     // Derived, mirroring gabbro_top_geared.
     parameter int HSW  = HOST_AXI_DATA_WIDTH / 8,
@@ -199,6 +200,7 @@ module gabbro_top_geared_tb
         .DRAM_DEVICE_WIDTH  (DRAM_DEVICE_WIDTH),
         .DRAM_BL            (DRAM_BL),
         .DFI_CDC_EN         (DFI_CDC_EN),
+        .DUAL_ISSUE         (DUAL_ISSUE),
         .CSR_ADDR_W         (CSR_ADDR_W)
     ) u_top (
         .aclk                 (aclk),

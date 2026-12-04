@@ -31,8 +31,16 @@ translates, and says so in the log once per run:
     written for the 64-bit DDR2 port) -> the same bytes in full beats of the
     port the bitstream was built with (BUILD_DATA_CFG.axi_data_width: 32 B on
     the 256-bit board build, 16 B on a 128-bit one).
-DDR2-only knobs (the TEST_* a7ddrphy / row-lane environment, a refresh mode,
-the row lane) raise, never silently skip.
+  * the row lane (gabbro TASK-001): pumice_char's ControllerConfig only turns
+    it on by default for "granite" / "pumice", so for gabbro the driver
+    supplies the SKU itself -- dual_issue None (no TEST_DUAL_ISSUE) programs
+    SCHED_POLICY.dual_issue = 1, TEST_DUAL_ISSUE=0/1 wins. The row phase is
+    gabbro's, not pumice_char's DDR2 default of 1: GABBRO_ROW_PHASE (0, every
+    row command on phase 0 as the single-issue build places them, off the
+    k7ddrphy's rd 2 / wr 3) unless TEST_ROW_PHASE names one. The JEDEC
+    derivation is phase-exact on the row phase actually programmed.
+DDR2-only knobs (the TEST_* a7ddrphy environment, a refresh mode) raise, never
+silently skip.
 """
 from __future__ import annotations
 
@@ -55,10 +63,18 @@ from ddr2_char import DDR2CharDriver  # noqa: E402
 
 #: ControllerConfig environment knobs that tune the DDR2 board's a7ddrphy
 #: alignment or a granite / pumice-only field. gabbro derives its alignment
-#: from the k7ddrphy, has no row lane and no fast_rd_release field, so a run
-#: that sets one of these is asking for something gabbro cannot do.
+#: from the k7ddrphy and has no fast_rd_release field, so a run that sets one
+#: of these is asking for something gabbro cannot do. (TEST_DUAL_ISSUE and
+#: TEST_ROW_PHASE are gabbro's too since the row lane, gabbro TASK-001.)
 _DDR2_ONLY_ENV = ("TEST_T_PHY_WRLAT", "TEST_T_RDDATA_EN", "TEST_RDDATA_DELAY",
-                  "TEST_CMD_DELAY", "TEST_DUAL_ISSUE", "TEST_ROW_PHASE")
+                  "TEST_CMD_DELAY")
+
+#: The row lane's SKU defaults on the Genesys2 (gabbro TASK-001): ON, with every
+#: row command on DFI phase 0 -- the phase the single-issue build already used
+#: (so the JEDEC derivation and the board-proven command placement are
+#: unchanged), clear of the k7ddrphy's rd_phase 2 / wr_phase 3.
+GABBRO_DUAL_ISSUE = True
+GABBRO_ROW_PHASE = 0
 
 #: Polls, not seconds: in simulation the clock only advances while a UART
 #: transaction is in flight, so a wall-clock deadline measures the host's
@@ -79,8 +95,9 @@ class GabbroCharDriver(DDR3CharDriver):
     #: k7ddrphy leveling is host_level.py's (results/k7_leveling.json), applied
     #: before a run; pumice_char's a7ddrphy leveling must never touch this PHY.
     phy_leveling = False
-    #: pumice_char reads this to pick the controller's SKU defaults (granite /
-    #: pumice turn the row lane on; gabbro has none).
+    #: pumice_char reads this to pick the controller's SKU defaults. Its row-lane
+    #: default only knows granite / pumice; gabbro's (on) is applied here, in
+    #: set_dfi_phase / set_sched_policy (GABBRO_DUAL_ISSUE / GABBRO_ROW_PHASE).
     controller = "gabbro"
     #: pumice_char.measure_half_burst reads burst_len_multiple as 8-byte
     #: beats per DRAM burst: BL8 x 32-bit = 32 B = 4, so a half-burst transfer
@@ -121,7 +138,10 @@ class GabbroCharDriver(DDR3CharDriver):
 
     def __init__(self, port: str = "/dev/ttyUSB0", baudrate: int = 115200,
                  timeout: float = 1.0, bridge=None,
-                 board: Optional[str] = "genesys2"):
+                 board: Optional[str] = "genesys2",
+                 env: Optional[Dict[str, str]] = None):
+        """`env`: the TEST_* / JEDEC_* knobs this driver reads (default the
+        process environment); a test hands its cell's knobs in explicitly."""
         super().__init__(port=port, baudrate=baudrate, timeout=timeout,
                          bridge=bridge, board=board)
         self.ctrl = Gabbro(self.bridge, "gabbro", regs_base=SCORIA_APB_BASE,
@@ -135,7 +155,11 @@ class GabbroCharDriver(DDR3CharDriver):
         #: The PHY alignment the char flow programs; None = derive it from
         #: BUILD_CLK_HZ on first use (k7ddrphy_alignment).
         self.alignment: Optional[PhyAlignment] = None
+        #: DFI_PHASE.row_phase as last programmed by set_dfi_phase (the reset 0
+        #: until then): the JEDEC derivation is phase-exact on it.
+        self.row_phase: int = GABBRO_ROW_PHASE
         self._said: set = set()
+        self.env: Dict[str, str] = os.environ if env is None else env
 
     def _say_once(self, key: str, msg: str) -> None:
         if key not in self._said:
@@ -180,6 +204,7 @@ class GabbroCharDriver(DDR3CharDriver):
         register name and fails before the bus is touched."""
         self.regs.write("CTRL", soft_reset=1)
         self.ctrl.invalidate_shadow()
+        self.row_phase = self.ctrl.field_default("DFI_PHASE", "row_phase")
 
     def sync_gen_config(self) -> Dict[str, int]:
         """The generator array as BUILT (ddr3_char's version reads
@@ -287,13 +312,13 @@ class GabbroCharDriver(DDR3CharDriver):
 
     # ----- pumice_char's a7ddrphy calls, translated -------------------------
     def _refuse_ddr2_env(self) -> None:
-        bad = [k for k in _DDR2_ONLY_ENV if k in os.environ]
-        if os.environ.get("TEST_FAST_RD", "1") == "0":
+        bad = [k for k in _DDR2_ONLY_ENV if k in self.env]
+        if self.env.get("TEST_FAST_RD", "1") == "0":
             bad.append("TEST_FAST_RD=0")
         if bad:
             raise ValueError(f"{bad} tune the DDR2 a7ddrphy / granite-only fields; "
                              f"gabbro derives its k7ddrphy alignment from BUILD_CLK_HZ "
-                             f"and has no row lane or fast_rd_release field. Unset them.")
+                             f"and has no fast_rd_release field. Unset them.")
 
     def set_controller_cfg(self, memtype: int = 0, t_phy_wrlat: int = 0,
                            t_rddata_en: int = 0, rd_in_order: bool = False,
@@ -311,12 +336,40 @@ class GabbroCharDriver(DDR3CharDriver):
                        f"MHz: {Gabbro.describe(a)}")
         self.program_alignment(a)
 
+    def gabbro_row_phase(self) -> int:
+        """The row phase this run programs: TEST_ROW_PHASE if set, else the
+        SKU's GABBRO_ROW_PHASE. pumice_char's own default (1) is the DDR2
+        a7ddrphy board's, where the columns sit on phase 0; it is not used."""
+        if "TEST_ROW_PHASE" in self.env:
+            return int(self.env["TEST_ROW_PHASE"], 0)
+        return GABBRO_ROW_PHASE
+
+    def set_row_phase(self, row_phase: int) -> None:
+        """DFI_PHASE.row_phase (shadowed, by name): every non-column command
+        and the row lane. Refused on a column phase of the alignment: the RTL
+        gate would keep the lane off, and the derivation would be wrong."""
+        a = self.board_alignment()
+        n = int(self.build()["dfi_rate"])
+        if not 0 <= row_phase < n:
+            raise ValueError(f"row_phase {row_phase} outside the {n} DFI phases")
+        if row_phase in (a.rd_phase, a.wr_phase):
+            raise ValueError(f"row_phase {row_phase} is a column phase (k7ddrphy "
+                             f"rd_phase {a.rd_phase}, wr_phase {a.wr_phase}): the "
+                             f"row lane needs a phase of its own")
+        self.ctrl._wr("DFI_PHASE", row_phase=row_phase)
+        self.row_phase = row_phase
+
     def set_dfi_phase(self, rd_phase: int, wr_phase: int = 0, gear_ratio=None,
                       bl=None, row_phase=None) -> None:
-        """The DFI phases are the alignment's (set_controller_cfg wrote them);
-        gabbro has no row lane, so a row phase is refused."""
-        if row_phase is not None:
-            raise ValueError("gabbro has no row lane (DFI_PHASE.row_phase)")
+        """rd / wr are the alignment's (set_controller_cfg wrote them). The row
+        phase is gabbro's (gabbro_row_phase), programmed every config whatever
+        pumice_char passes: its value is the DDR2 board's."""
+        rp = self.gabbro_row_phase()
+        if row_phase is not None and row_phase != rp:
+            self._say_once("row_phase", f"row phase {row_phase} (pumice_char's DDR2 "
+                           f"default) replaced by gabbro's {rp}; TEST_ROW_PHASE "
+                           f"overrides it")
+        self.set_row_phase(rp)
 
     def set_dfi_cmd_delay(self, cmd_delay: int) -> None:
         """The harness cmd_delay is the alignment's (0 on the k7ddrphy; a
@@ -333,11 +386,11 @@ class GabbroCharDriver(DDR3CharDriver):
         t = dict(ddr3_timings_mc_cycles(
             mc_clk_hz, cl=a.cl, cwl=a.cwl, bl=int(self.build()["dram_bl"]),
             ck_per_mc=int(self.build()["dfi_rate"]),
-            rd_phase=a.rd_phase, wr_phase=a.wr_phase, row_phase=0,
+            rd_phase=a.rd_phase, wr_phase=a.wr_phase, row_phase=self.row_phase,
             wr_ap_ck=self.ctrl.mr0_write_recovery_ck(),
             rtw_floor=k7ddrphy_rtw_floor(a),
-            phase_exact=os.environ.get("JEDEC_PHASE_EXACT", "1") != "0"))
-        for kv in filter(None, os.environ.get("JEDEC_OVERRIDE", "").split(",")):
+            phase_exact=self.env.get("JEDEC_PHASE_EXACT", "1") != "0"))
+        for kv in filter(None, self.env.get("JEDEC_OVERRIDE", "").split(",")):
             k, v = kv.split("=", 1)
             if k.strip() not in t:
                 raise ValueError(f"JEDEC_OVERRIDE: unknown timing {k.strip()!r}; have {sorted(t)}")
@@ -391,10 +444,20 @@ class GabbroCharDriver(DDR3CharDriver):
         self.ctrl.set_sched_wr_wm(high_wm, low_wm)      # inert on BANK_PICK, as granite
 
     def set_sched_policy(self, **kw) -> None:
-        if kw.get("dual_issue"):
-            raise ValueError("gabbro has no row lane (SCHED_POLICY.dual_issue)")
-        kw.pop("dual_issue", None)
-        self.ctrl.set_sched_policy(**kw)
+        """SCHED_POLICY by name. dual_issue None (pumice_char's "not asked" --
+        its SKU table has no gabbro) = gabbro's SKU, the row lane ON; an
+        explicit True / False (TEST_DUAL_ISSUE) wins. Inert on a bitstream
+        built with DUAL_ISSUE = 0."""
+        lane = kw.pop("dual_issue", None)
+        if lane is None:
+            lane = GABBRO_DUAL_ISSUE
+        if lane and self.row_phase in (self.board_alignment().rd_phase,
+                                       self.board_alignment().wr_phase):
+            raise ValueError(f"row lane on with DFI_PHASE.row_phase {self.row_phase} "
+                             f"on a column phase; set_dfi_phase first")
+        self._say_once("lane", f"row lane {'ON' if lane else 'OFF'} (SCHED_POLICY."
+                       f"dual_issue), row commands on DFI phase {self.row_phase}")
+        self.ctrl.set_sched_policy(dual_issue=bool(lane), **kw)
 
     def set_dir_mode(self, **kw) -> None:
         self.ctrl.set_dir_mode(**kw)

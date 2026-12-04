@@ -127,9 +127,9 @@ class _Bus:
         return True
 
 
-def _drv(beat=32):
+def _drv(beat=32, env=None):
     from gabbro_char import GabbroCharDriver
-    d = GabbroCharDriver(bridge=_Bus(), board=None)
+    d = GabbroCharDriver(bridge=_Bus(), board=None, env=dict(env or {}))
     d.num_gen = 4
     d._beat_bytes_cache = beat     # BUILD_DATA_CFG.axi_data_width / 8 of the bitstream
     return d
@@ -167,9 +167,73 @@ def test_driver_issues_8_byte_programs_as_full_beats():
 def test_driver_refuses_ddr2_only_knobs():
     d = _drv()
     with pytest.raises(ValueError):
-        d.set_dfi_phase(0, 0, row_phase=1)
-    with pytest.raises(ValueError):
         d.set_refresh(mode=2)
+
+
+def _lane_drv(env=None):
+    """A driver whose bitstream facts (BUILD_CLK_HZ, dfi_rate) are fixed, not
+    read over a bus: the board's 100 MHz / nphases 4. `env` = the run's
+    TEST_* knobs, handed in explicitly."""
+    d = _drv(env=env)
+    d.alignment = k7ddrphy_alignment(100e6)
+    d._build_cache = {"dfi_rate": 4, "dram_bl": 8}
+    return d
+
+
+def test_row_lane_fields_exist_where_granite_has_them():
+    c = _ctrl()
+    # granite's names; dual_issue at granite's bit, row_phase at granite's bit 13
+    assert c.field_default("SCHED_POLICY", "dual_issue") == 0
+    assert c.field_default("DFI_PHASE", "row_phase") == 0
+    rm = c.regs
+    assert tuple(rm._field_lo_width("SCHED_POLICY", "dual_issue"))[:2] == (12, 1)
+    assert tuple(rm._field_lo_width("DFI_PHASE", "row_phase"))[:2] == (13, 2)
+
+
+def test_row_lane_is_the_gabbro_sku():
+    """pumice_char's ControllerConfig.apply with no TEST_DUAL_ISSUE /
+    TEST_ROW_PHASE: it passes row_phase None and dual_issue None for a
+    controller its SKU table does not know; gabbro programs the lane ON with
+    every row command on phase 0, clear of the k7ddrphy's rd 2 / wr 3."""
+    d = _lane_drv()                        # no TEST_* knobs
+    d.set_dfi_phase(0, 0, row_phase=None)
+    d.set_sched_policy(order_mode=0, dual_issue=None, fast_rd_release=True)
+    f = d.ctrl.regs.field
+    assert (f("SCHED_POLICY", "dual_issue"), f("DFI_PHASE", "row_phase")) == (1, 0)
+    # pumice_char's DDR2 default row phase (1) is not gabbro's
+    d.set_dfi_phase(0, 0, row_phase=1)
+    assert f("DFI_PHASE", "row_phase") == 0
+    # the k7ddrphy alignment written by set_controller_cfg survives the row write
+    d.ctrl.set_phy_alignment(d.alignment)
+    d.set_dfi_phase(0, 0, row_phase=None)
+    assert (f("DFI_PHASE", "rd_phase"), f("DFI_PHASE", "wr_phase"),
+            f("DFI_PHASE", "row_phase")) == (2, 3, 0)
+    # TEST_DUAL_ISSUE=0 arrives as an explicit False
+    d.set_sched_policy(dual_issue=False)
+    assert f("SCHED_POLICY", "dual_issue") == 0
+
+
+def test_row_phase_override_and_refusals():
+    d = _lane_drv(env={"TEST_ROW_PHASE": "1"})
+    d.set_dfi_phase(0, 0, row_phase=None)
+    assert d.ctrl.regs.field("DFI_PHASE", "row_phase") == 1 and d.row_phase == 1
+    # the derivation is phase-exact on the programmed row phase
+    t1 = d.jedec_timings_for(100e6)
+    assert t1 == ddr3_timings_mc_cycles(100e6, cl=6, cwl=5, rd_phase=2, wr_phase=3,
+                                        row_phase=1, wr_ap_ck=d.ctrl.mr0_write_recovery_ck(),
+                                        rtw_floor=k7ddrphy_rtw_floor(d.alignment))
+    d.set_row_phase(0)
+    t0 = d.jedec_timings_for(100e6)
+    assert t0 == ddr3_timings_mc_cycles(100e6, cl=6, cwl=5, rd_phase=2, wr_phase=3,
+                                        row_phase=0, wr_ap_ck=d.ctrl.mr0_write_recovery_ck(),
+                                        rtw_floor=k7ddrphy_rtw_floor(d.alignment))
+    for bad in (2, 3):                        # the k7ddrphy column phases
+        with pytest.raises(ValueError):
+            _lane_drv(env={"TEST_ROW_PHASE": str(bad)}).set_dfi_phase(0, 0)
+    with pytest.raises(ValueError):
+        d.set_row_phase(4)                    # four phases on the board
+    # a lane on a column phase is refused (the RTL gate would hold it off)
+    d.row_phase = 2
     with pytest.raises(ValueError):
         d.set_sched_policy(dual_issue=True)
 

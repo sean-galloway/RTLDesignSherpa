@@ -65,7 +65,8 @@ integrity; BANK_PICK + `HAS_ZQ` covered in common-ip.
 Phase 4 -- Genesys2: LiteDRAM PHY re-proof, a gabbro char target (CKE wired,
 read alignment), A/B against LiteDRAM.
 
-Later, not in this task: the DDR3 row lane, read leveling, dynamic ODT.
+Later, not in this task: read leveling, dynamic ODT. (The DDR3 row lane,
+first deferred here, was built as phase 5 on 2026-12-04 -- see Progress.)
 
 ## Progress
 
@@ -296,3 +297,83 @@ Open (host side, for the board run):
     stream needs ACT + CAS per beat (~0.25 of port measured); granite's row
     lane issues the ACT beside the column command and its DDR2 burst spans two
     8-byte beats. The DDR3 row lane is the lever for these cells.
+
+- 2026-12-04 phase 5, the DDR3 row lane (DUAL_ISSUE) -- RTL + DV + host,
+  sim only, NOT built or board-run. Uncommitted in the worktree.
+  - `mc_dfi_3p1_cmd_path` / `mc_dfi_3p1_plane`: new `DUAL_ISSUE` (default 0).
+    The command word carries `{row_phase, act, pre, bank, row}` above the main
+    command, so the phase crosses WITH the command and neither port list
+    changes (scoria_core instantiates the plane by name). A second
+    `mc_xddr3_dfi_cmd_formatter` formats the lane's ACT / PRE; that formatter
+    has no row-phase input (non-column ops on phase 0), so its registered
+    output is ROTATED to row_phase, and a non-column main op is rotated the
+    same way -- every row command on one phase, which is what the host's
+    phase-exact derivation and granite's DFI_PHASE.row_phase assume. Columns
+    and LPDDR3 words never rotate. Ported from mc_dfi_cmd_path: non-column
+    ops only on sub 0, a NOP main op drives nothing. Found by the new fub
+    cell: under LPDDR3 the DDR3 formatter drives its CA word whether or not
+    the command is valid, so the lane output is masked to DDR3 (as the DDR2
+    path's is). The formatter's ODT is constant 0 and it has no CKE / RESET#:
+    nothing duplicated. DUAL_ISSUE=0: lint warning set identical to HEAD,
+    scoria's 10 test_scoria_dfi_cmd_path cells pass, scoria top 4 / 4.
+  - gabbro_core: `DUAL_ISSUE` (default 1, the SKU), ports `row_phase_i`,
+    `dual_issue_en_i`; granite's gate less the memtype term
+    (`row_phase != rd_phase && != wr_phase && n_subcmd == 1`); scheduler
+    `DUAL_ISSUE` + `cmd2_*` wired. gabbro_top_geared `DUAL_ISSUE` 1;
+    board macro / harness pass it (default 1).
+  - CSR (regenerated, delete-then-`peakrdl_generate.py -o regs/generated`,
+    `check_rdl_regen` clean): `SCHED_POLICY.dual_issue[12]` reset 0 and
+    `DFI_PHASE.row_phase[14:13]` reset 0 (granite's names and bit positions;
+    2 bits like gabbro's other phase fields). Row phase 0 is lane-legal on the
+    board (rd 2, wr 3) and is exactly the single-issue placement.
+  - Host (`gabbro_char.py`): pumice_char only turns the lane on for granite /
+    pumice, so the driver supplies gabbro's SKU: `dual_issue` None -> ON,
+    TEST_DUAL_ISSUE wins; row phase = GABBRO_ROW_PHASE 0 unless
+    TEST_ROW_PHASE (pumice_char's default 1 is the DDR2 board's and is
+    ignored); a column-phase row phase raises; the JEDEC derivation is
+    phase-exact on the programmed row phase. TEST_DUAL_ISSUE / TEST_ROW_PHASE
+    are no longer refused. Driver takes an explicit `env` (tests hand knobs
+    in, no env patching).
+  - DV: CkAudit in gabbro_core_tb (the wire in CK: tRRD, tFAW, ACT to an open
+    bank, tRP / tRC / tRCD / tRAS / tRTP / tWR / tRFC incl. the RDA / WRA
+    self-close, columns to closed banks, REF / MRS / ZQ with a row open), run
+    on every traffic cell of both gabbro tests. Cells: core `lane` (rd/wr 0,
+    row 1; 98 two-command words of 460 ACT), `lane_board` (2 / 3 / 0, single
+    clock; 91), `lane_clash` (row == wr phase: gate holds, 0 words); top
+    `lane` through the CSRs (256-bit host, 1 clock, board phases; 86 words,
+    79 ACT + 7 PRE). New common-ip `test_mc_dfi_3p1_cmd_path.py` (7 cells,
+    DUAL_ISSUE=1).
+  - Mutations (each restored): core gate without the wr_phase term ->
+    lane_clash fails (ACT merged onto WR decodes as 14 MRS; CkAudit 46,
+    while the DFI slave's own audit reported 0); lane aimed at the main bank
+    -> 276 CkAudit violations incl. ACT_open_bank; tRRD + tFAW forced to 1
+    -> 6 tFAW (data still correct: only CkAudit sees it); rotation the wrong
+    way -> 4 of 7 fub cells fail.
+  - Regressions, clean-all first: gabbro product 17 / 17 (13 + 4 lane cells);
+    Genesys2 `make sim` 21 passed (18 + 3 host tests); common-ip fub 133
+    (126 + 7), macro 46 + 3 xfail; scoria top 4. scoria fub (run for the 3p1
+    cells): 116 passed, 10 failed = mc_bank_timer TB still driving `t_rcd_i`
+    (9) and scoria_cmd_arbiter column_pick_smoke (1), neither closure
+    contains a changed file (the stale-TB classes 95d211822 records).
+  - Board next: build with DUAL_ISSUE 1 (the default now), A/B the granite
+    profiles TEST_DUAL_ISSUE=0 vs default; close_page / bank_interleave /
+    windows-defaults are the cells to watch. Command FIFO word +22 bits.
+
+- 2026-12-04 phase 5b, board (row lane ON):
+  - Bitstream `build-gabbro/fpga/bitstream/gabbro_ddr3_100mhz_lane_2026-12-04.bit`
+    (DUAL_ISSUE 1, row phase 0): WNS +0.494 / WHS +0.012 with the 0.2 ns
+    uncertainty; gabbro_top_geared 9,768 LUT / 8,007 FF / 8 BRAM36
+    (+757 LUT over single issue).
+  - Same leveling file (results/k7_leveling_100mhz.json); 1 GiB smoke 0
+    mismatched (results/host_smoke_100mhz_lane.log).
+  - granite's 8 profiles, --txn-scale 4000, tag sku100lane: ALL CELLS CLEAN,
+    log "row lane ON ... DFI phase 0". Report
+    results/compare_gabbro_sku100lane_vs_granite_sku100head_2026-12-04.md.
+  - Against granite: geomean write 3.54x, read 3.69x (was 3.30 / 3.34); every
+    cell >= 1.30x absolute. Lane vs single issue on gabbro (geomean per
+    group): bank_interleave 1.95x, windows defaults 1.57x, half_burst8
+    close_page 1.41x, half_threads close_page 1.26x, everything else
+    0.99-1.08x. Efficiency vs granite: bank_interleave 0.34-0.68 -> 0.62-1.06,
+    close_page 0.36-1.03 -> 0.69-1.03.
+  - Remaining gap: windows mixed_bl8 read (0.23-0.30 of port vs granite
+    0.70-0.73), not a row-lane cell -- read/write mix, the next lever.

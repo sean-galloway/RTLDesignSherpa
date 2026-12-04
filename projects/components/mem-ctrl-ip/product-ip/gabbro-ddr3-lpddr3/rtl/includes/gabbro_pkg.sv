@@ -93,8 +93,12 @@ package gabbro_pkg;
     // Not configurable on gabbro (expressed here so the reasons have a home):
     //   - memtype: DDR3 only (mc_common_pkg MEMTYPE_DDR3). LPDDR3 is out of
     //     scope; gabbro_core has no memtype port.
-    //   - DUAL_ISSUE: fixed 0. mc_dfi_3p1_plane has no second-command path,
-    //     so the pick core's row lane is not built.
+    //   - DUAL_ISSUE is a gabbro_core / gabbro_top_geared PARAMETER (1 = the
+    //     FPGA SKU, as granite), not a package value: the pick core's row lane
+    //     rides mc_dfi_3p1_plane's second formatter (gabbro TASK-001). Runtime
+    //     enable SCHED_POLICY.dual_issue; DFI_PHASE.row_phase places it and
+    //     every other row command, and must be off rd_phase and wr_phase
+    //     (board: rd 2, wr 3 -> row 0 or 1; 0 = the single-issue placement).
     //   - RAS plane: ABSENT (expressed as omission, as on granite).
     //   - LPDDR2 maintenance / DQ calibration: ABSENT. DDR3 training is ZQ
     //     (ZQCS through the scheduler's ZQ port) + write leveling

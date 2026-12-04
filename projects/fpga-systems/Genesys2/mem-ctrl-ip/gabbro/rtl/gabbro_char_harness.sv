@@ -76,6 +76,7 @@ module gabbro_char_harness
     // single narrow (AxSIZE 4) beats. Full-width traffic passes through it
     // combinationally.
     parameter bit NARROW_EN      = 1'b1,
+    parameter bit DUAL_ISSUE     = 1'b1,   // the row lane (gabbro TASK-001), the FPGA SKU
     parameter int AXI_ID_WIDTH   = 8,
     parameter int CLK_HZ         = 100_000_000,
     parameter int NUM_GEN        = 4,
@@ -388,6 +389,7 @@ module gabbro_char_harness
         .DRAM_BL           (DRAM_BL),
         .FIXED_TIMINGS     (FIXED_TIMINGS),
         .NARROW_EN         (NARROW_EN),
+        .DUAL_ISSUE        (DUAL_ISSUE),
         .NUM_GEN           (NUM_GEN)
     ) u_macro (
         .mc_clk   (aclk),

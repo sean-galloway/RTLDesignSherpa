@@ -196,8 +196,8 @@ def ddr3_timings_mc_cycles(mc_clk_hz: float, *, cl: int, cwl: int, bl: int = 8,
 
     phase_exact (granite's host default since memory-controllers MC-020): RD on
     rd_phase, WR on wr_phase, every row command (ACT / PRE / REF) on row_phase
-    (gabbro's formatter: phase 0), so a hop from phase a to phase b of a later
-    cycle owes ceil((n_ck - (b - a)) / ck_per_mc) MC cycles.
+    (DFI_PHASE.row_phase, which carries the row lane too; reset 0), so a hop
+    from phase a to phase b of a later cycle owes ceil((n_ck - (b - a)) / ck_per_mc) MC cycles.
     Otherwise (or a phase unknown) every ns minimum carries the (1 - 1/rate)
     MC-cycle phase margin -- the rule gabbro's RDL resets were derived with,
     which this reproduces exactly at 80 and at 100 MHz (test_gabbro_char_host).
@@ -305,8 +305,9 @@ class Gabbro(Scoria, Pumice):
     stale copy.
 
     Not inherited usefully: Scoria.stall_reasons() (gabbro exports no STALL_*
-    counters) and Pumice.set_dfi_phase's row_phase (gabbro has no row lane) --
-    each raises on the first missing name, by design.
+    counters; it raises on the first missing name, by design). The row lane's
+    DFI_PHASE.row_phase goes through GabbroCharDriver.set_row_phase, not
+    Pumice.set_dfi_phase (which would rewrite the k7ddrphy's rd / wr phases).
     """
 
     # Scoria's init_done / init_restart pass "REG.field" to the register map,

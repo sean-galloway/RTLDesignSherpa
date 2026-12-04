@@ -19,7 +19,6 @@
 // NOT CARRIED from granite (gabbro_core has no port for them):
 //   CTRL.init_start / pwr_req_* / soft_reset, STATUS.init_error / power_state
 //   / pasr_active / init_step_dbg / version_match, TIMINGS_CL_CWL_WR.tRFCpb,
-//   DFI_PHASE.row_phase, SCHED_POLICY.dual_issue (no row lane on DFI 3.1),
 //   INIT_TIMING1.t_rp_wait / t_rfc_wait (DDR2-only init waits), the LPDDR2
 //   calibration block CAL_* (0x0A0-0x0F0), LP_MR1..3_OP (0x180-0x188).
 // NOT CARRIED from scoria: STATUS_HISTORY, PASR_*, TEMP_DERATE_*, SCHED_TUNING,
@@ -206,7 +205,8 @@ addrmap gabbro_csr {
                 pending (gabbro TASK-001 phase 4). gear_ratio is read-only: the gear is the
                 build's DFI_RATE (Genesys2 k7ddrphy nphases 4 -> 2). bl is the
                 JEDEC burst length the controller frames DFI words with; it
-                must equal MR0's (8 on DDR3).";
+                must equal MR0's (8 on DDR3). row_phase places every
+                non-column command and the DUAL_ISSUE row lane.";
 
         field { sw = rw; hw = r; desc = "READ command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending";  } rd_phase[1:0]   = 2'd0;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD_3_2[3:2] = 2'b0;
@@ -214,7 +214,15 @@ addrmap gabbro_csr {
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD_6[6:6] = 1'b0;
         field { sw = r;  hw = na; desc = "gear_ratio = log2(DFI_RATE). Read-only at log2(GABBRO_DFI_MHZ/GABBRO_ACLK_MHZ) = log2(400/100) = 2."; } gear_ratio[8:7] = 2'd2;
         field { sw = rw; hw = r; desc = "JEDEC burst length (MR0 device beats): 8 on DDR3"; } bl[12:9] = 4'd8;
-        field { sw = r;  hw = na; desc = "Reserved (granite row_phase: no row lane on gabbro)"; } RSVD[31:13] = 19'h0;
+        // granite's DFI_PHASE.row_phase at granite's bit 13 (2 bits here, as
+        // gabbro's other phase fields: a 4-phase gear). The DUAL_ISSUE row
+        // lane rides it beside a column (SCHED_POLICY.dual_issue), and so does
+        // every other non-column command, so all row commands share one phase
+        // (the host's phase-exact JEDEC derivation assumes that). Reset 0 is
+        // the single-issue placement (every row command on phase 0) and is
+        // lane-legal on the board (rd_phase 2, wr_phase 3).
+        field { sw = rw; hw = r; desc = "Non-column (row) command DFI sub-phase (0..3): every ACT / PRE / REF / MRS / ZQ, and the DUAL_ISSUE row lane. The lane runs only with this off rd_phase and wr_phase. Static: change only while idle."; } row_phase[14:13] = 2'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:15] = 17'h0;
 
     } DFI_PHASE @ 0x060;
 
@@ -492,7 +500,11 @@ addrmap gabbro_csr {
         field { sw = rw; hw = r; desc = "Address-arbiter class preference: 0=default, 1=column_first, 2=row_first, 3=precharge_first"; } access_pref[9:8] = 2'h0;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_10[10:10] = 1'b0;
         field { sw = rw; hw = r; desc = "1 = factor AxQOS into the pick (highest ready first, age tie-break)"; } qos_en[11:11] = 1'b0;
-        field { sw = r; hw = na; desc = "Reserved (granite dual_issue: no row lane on gabbro's DFI 3.1 plane)"; } RSVD_15_12[15:12] = 4'h0;
+        field {
+            sw = rw; hw = r;
+            desc = "Dual issue (granite's MC-014 row lane, on gabbro's DFI 3.1 plane, gabbro TASK-001): a ready demand ACT or PRE to another bank rides the same DFI word as a column, on DFI_PHASE.row_phase, instead of taking a command slot of its own. Takes effect only on a DUAL_ISSUE build (the FPGA SKU), with row_phase different from rd_phase and wr_phase and one column command per DFI word. The lever for the patterns that need an ACT per 32-byte beat (close_page, bank interleave). Reset 0, as granite: the host turns it on. Static: change only while idle.";
+        } dual_issue[12:12] = 1'b0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_13[15:13] = 3'h0;
         field { sw = rw; hw = r; desc = "age_threshold mode: age (MC cycles/16) above which a reference is boosted. INERT at HAS_AGE = 0 (the SKU)."; } age_thresh[23:16] = 8'h0;
         field { sw = rw; hw = r; desc = "Direction register mode (MC-024). 0 = symmetric (reset), 1 = read priority (SCHED_DIR_RP). Change only while idle."; } dir_mode[24:24] = 1'b0;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_25[31:25] = 7'h0;

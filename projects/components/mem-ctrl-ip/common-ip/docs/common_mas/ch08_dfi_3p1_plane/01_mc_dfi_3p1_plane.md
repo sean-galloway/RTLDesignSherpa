@@ -54,6 +54,7 @@ The 3.1 plane instantiates `fub/mc_dfi_3p1_cmd_path.sv` (`macro/mc_dfi_3p1_plane
 - Formats commands through the silicon-proven `scoria_dfi_cmd_formatter` (`fub/mc_dfi_3p1_cmd_path.sv:255`).
 - Supports sub-DFI-word burst packing via `N_SUBCMD`, `SUB_COL_STRIDE`, and `SUB_PHASE_STRIDE`: when `N_SUBCMD > 1`, one scheduled column command fans out into `N_SUBCMD` sub-commands placed on distinct DFI phases of the same cycle, and the per-sub buses merge by AND for control/CS and OR for address/bank/ODT (`fub/mc_dfi_3p1_cmd_path.sv:199-215`, `fub/mc_dfi_3p1_cmd_path.sv:291-315`).
 - Uses the `scoria_cmd_history_checker` when `CMD_HISTORY_EN` is set (`fub/mc_dfi_3p1_cmd_path.sv:333-352`).
+- With `DUAL_ISSUE = 1` (gabbro TASK-001) drives the scheduler's row lane: the command word carries `{row_phase, act, pre, bank, row}` above the main command, so the phase travels with the command through the crossing and the port list is unchanged. A second `mc_xddr3_dfi_cmd_formatter` formats the lane's ACT or PRE; because that formatter places every non-column command on phase 0, its registered output is rotated to `row_phase` (output phase p takes formatter phase (p - row_phase) mod `DFI_RATE`), and a non-column main command is rotated the same way, so every row command shares one phase. Columns and LPDDR3 words are never rotated, and the lane is masked off under LPDDR3 (the formatter drives its CA word whether or not the command is valid). The lane merges like one more sub-command. Keeping it off the column phases is the consumer's gate (gabbro_core: `row_phase` differs from `rd_phase` and `wr_phase`, one sub-command per word). `DUAL_ISSUE = 0` is the single-issue module unchanged.
 
 Clause-level DFI 3.1 pin semantics and the per-PHY integration contract are owned by the scoria book (`../../../research-ip/scoria-ddr3-lpddr3/docs/scoria_mas/ch03_interfaces/02_dfi_v31_pins.md`); this chapter does not restate them.
 
@@ -99,6 +100,7 @@ The 2.1 plane exposes `cal_expect_i`, `cal_data_o`, and `cal_valid_o` on the `df
 | `BL_WORDS` | `BURST_WORDS` | Alias exposed to the read aligner. |
 | `RD_MAX_OUTSTANDING` | 16 | Read aligner outstanding-read tracking depth. |
 | `RD_EN_CYC` | `BL_WORDS` | `dfi_rddata_en` window width. The default is wrong when `DRAM_BEAT_WIDTH > DRAM_DEVICE_WIDTH`; scoria overrides explicitly (`macro/mc_dfi_3p1_plane.sv:104-112`). |
+| `DUAL_ISSUE` | 0 | The row lane: the command word grows by `PHW + 2 + BKW + ROW_WIDTH` bits `{row_phase, act, pre, bank, row}`. 1 on gabbro; 0 on scoria. |
 
 : Table 8.1: `mc_dfi_3p1_plane` parameters
 
@@ -114,7 +116,7 @@ Derived geometry parameters (`DFI_DATA_WIDTH`, `DFI_STRB_WIDTH`, `DFI_EN_WIDTH`,
 | `ctl_rstn` | in | 1 | Controller reset, active-low. |
 | `cmd_valid_i` | in | 1 | Command valid from scheduler. |
 | `cmd_ready_o` | out | 1 | Command ready to scheduler. |
-| `cmd_data_i` | in | `CMD_DW` | Packed command `{ap, col, row, bank, rank, op}`. |
+| `cmd_data_i` | in | `CMD_DW` | Packed command `{ap, col, row, bank, rank, op}`; with `DUAL_ISSUE`, `{row_phase, act, pre, bank, row}` above it. |
 | `wd_valid_i` | in | 1 | Write-data valid. |
 | `wd_ready_o` | out | 1 | Write-data ready. |
 | `wd_data_i` | in | `WD_DW` | Write data `{last, strb, data}`. |

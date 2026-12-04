@@ -65,6 +65,10 @@ module gabbro_top_geared
     parameter int CMD_DELAY       = 0,
     parameter int AGE_WIDTH       = 16,
     parameter int STORE_BACKEND   = 1,    // 1 = per-bank FIFO store, 0 = entry store
+    // the pick core's row lane (gabbro_core; granite's MC-014 on DDR3, gabbro
+    // TASK-001); 1 = the FPGA SKU, as granite. Runtime: SCHED_POLICY.dual_issue
+    // with DFI_PHASE.row_phase off rd_phase / wr_phase.
+    parameter bit DUAL_ISSUE      = 1'b1,
     parameter int BANK_FIFO_DEPTH = 0,    // 0 = NUM_ENTRIES (pool-only admission)
     parameter bit HEAD2_EN        = 1'b1, // 0 = one head record per bank (FIFO store)
     parameter bit DFI_CDC_EN      = 1'b1, // 0 = aclk and dfi_clk are one clock (the board)
@@ -597,14 +601,17 @@ module gabbro_top_geared
     // (DFI_PHASE.gear_ratio reads 2). A build at another DFI_RATE takes the
     // value CLAMPED to its last phase, never wrapped: the slice this replaced
     // took a 3-bit field's low bits, so phase 4 ran on phase 0.
+    // DFI_PHASE.row_phase (2 bits, the same rule).
     localparam logic [2:0] PHMAX = 3'(DFI_RATE - 1);
-    logic [2:0]     w_rd_phase_x, w_wr_phase_x;
-    logic [PHW-1:0] w_rd_phase, w_wr_phase;
+    logic [2:0]     w_rd_phase_x, w_wr_phase_x, w_row_phase_x;
+    logic [PHW-1:0] w_rd_phase, w_wr_phase, w_row_phase;
     always_comb begin
-        w_rd_phase_x = 3'(hwif_out.DFI_PHASE.rd_phase.value);
-        w_wr_phase_x = 3'(hwif_out.DFI_PHASE.wr_phase.value);
-        w_rd_phase   = PHW'((w_rd_phase_x > PHMAX) ? PHMAX : w_rd_phase_x);
-        w_wr_phase   = PHW'((w_wr_phase_x > PHMAX) ? PHMAX : w_wr_phase_x);
+        w_rd_phase_x  = 3'(hwif_out.DFI_PHASE.rd_phase.value);
+        w_wr_phase_x  = 3'(hwif_out.DFI_PHASE.wr_phase.value);
+        w_row_phase_x = 3'(hwif_out.DFI_PHASE.row_phase.value);
+        w_rd_phase    = PHW'((w_rd_phase_x > PHMAX) ? PHMAX : w_rd_phase_x);
+        w_wr_phase    = PHW'((w_wr_phase_x > PHMAX) ? PHMAX : w_wr_phase_x);
+        w_row_phase   = PHW'((w_row_phase_x > PHMAX) ? PHMAX : w_row_phase_x);
     end
 
     // ===================================================================
@@ -628,6 +635,7 @@ module gabbro_top_geared
         .CMD_DELAY         (CMD_DELAY),
         .AGE_WIDTH         (AGE_WIDTH),
         .STORE_BACKEND     (STORE_BACKEND),
+        .DUAL_ISSUE        (DUAL_ISSUE),
         .BANK_FIFO_DEPTH   (BANK_FIFO_DEPTH),
         .HEAD2_EN          (HEAD2_EN),
         .DFI_CDC_EN        (DFI_CDC_EN),
@@ -737,6 +745,8 @@ module gabbro_top_geared
         // DFI framing
         .rd_phase_i                  (w_rd_phase),
         .wr_phase_i                  (w_wr_phase),
+        .row_phase_i                 (w_row_phase),
+        .dual_issue_en_i             (hwif_out.SCHED_POLICY.dual_issue.value),
         .t_phy_wrlat_i               (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i               (hwif_out.PHY_TIMING.t_rddata_en.value),
         .t_phy_wrdata_i              (hwif_out.PHY_TIMING.t_phy_wrdata.value),

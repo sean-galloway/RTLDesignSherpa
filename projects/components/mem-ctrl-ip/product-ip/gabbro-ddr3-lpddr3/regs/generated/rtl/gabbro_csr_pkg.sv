@@ -432,9 +432,14 @@ package gabbro_csr_pkg;
     } gabbro_csr__DFI_PHASE__bl__out_t;
 
     typedef struct {
+        logic [1:0] value;
+    } gabbro_csr__DFI_PHASE__row_phase__out_t;
+
+    typedef struct {
         gabbro_csr__DFI_PHASE__rd_phase__out_t rd_phase;
         gabbro_csr__DFI_PHASE__wr_phase__out_t wr_phase;
         gabbro_csr__DFI_PHASE__bl__out_t bl;
+        gabbro_csr__DFI_PHASE__row_phase__out_t row_phase;
     } gabbro_csr__DFI_PHASE__out_t;
 
     typedef struct {
@@ -490,6 +495,10 @@ package gabbro_csr_pkg;
     } gabbro_csr__SCHED_POLICY__qos_en__out_t;
 
     typedef struct {
+        logic value;
+    } gabbro_csr__SCHED_POLICY__dual_issue__out_t;
+
+    typedef struct {
         logic [7:0] value;
     } gabbro_csr__SCHED_POLICY__age_thresh__out_t;
 
@@ -504,6 +513,7 @@ package gabbro_csr_pkg;
         gabbro_csr__SCHED_POLICY__col_sel__out_t col_sel;
         gabbro_csr__SCHED_POLICY__access_pref__out_t access_pref;
         gabbro_csr__SCHED_POLICY__qos_en__out_t qos_en;
+        gabbro_csr__SCHED_POLICY__dual_issue__out_t dual_issue;
         gabbro_csr__SCHED_POLICY__age_thresh__out_t age_thresh;
         gabbro_csr__SCHED_POLICY__dir_mode__out_t dir_mode;
     } gabbro_csr__SCHED_POLICY__out_t;

@@ -114,8 +114,14 @@ module mc_dfi_3p1_plane
     // the wider DRAM beat and halves. Do not rely on the default -- that is
     // what TASK-004 was.
     parameter int RD_EN_CYC = BL_WORDS,
+    // DUAL_ISSUE (gabbro TASK-001): the command word carries the scheduler's
+    // row lane and the row phase, {row_phase, act, pre, bank, row}, above the
+    // main command; mc_dfi_3p1_cmd_path drives the lane and places every row
+    // command on that phase. 0 = single issue, bit-identical (scoria_core).
+    parameter bit DUAL_ISSUE = 1'b0,
     // FIFO payloads
-    parameter int CMD_DW = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1,
+    parameter int CMD_DW = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1
+                         + (DUAL_ISSUE ? (PHW + 2 + BKW + ROW_WIDTH) : 0),
     parameter int WD_DW  = 1 + DFI_STRB_WIDTH + DFI_DATA_WIDTH,   // {last,strb,data}
     parameter int RD_DW  = 1 + 2 + DFI_DATA_WIDTH                 // {last,resp,data}
 ) (
@@ -327,7 +333,8 @@ module mc_dfi_3p1_plane
         .HIST_T_RAS      (HIST_T_RAS),
         .HIST_T_RFC      (HIST_T_RFC),
         .HIST_T_WTR      (HIST_T_WTR),
-        .HIST_T_RTW      (HIST_T_RTW)
+        .HIST_T_RTW      (HIST_T_RTW),
+        .DUAL_ISSUE      (DUAL_ISSUE)
     ) u_cmd (
         .dfi_clk           (dfi_clk),
         .dfi_rstn          (dfi_rstn),

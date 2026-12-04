@@ -97,6 +97,106 @@ def core_default_timings() -> Dict[str, int]:
     return out
 
 
+class CkAudit:
+    """The DRAM's view of the wire in CK, one command per (cycle, phase):
+    t = cycle * DFI_RATE + phase. Independent of the controller's TIMINGS (mc
+    cycles) and of the DFI slave's own audit (mc cycles, no tRRD / tFAW, no
+    bank-state rules): JESD79-3F minima for the Genesys2 part at DDR3-800
+    (2.5 ns CK; MT41J256M16, 2 KB page), checked between every pair the
+    standard constrains.
+
+    The rules a row lane can break, and why each is here:
+      ACT_open_bank   an ACT to a bank whose row is open -- the lane aimed at
+                      the bank its riding column (or any in-flight CAS) uses
+      tRRD / tFAW     ACT-to-ACT across banks: the lane adds ACTs the main
+                      lane's spacing never saw
+      tRP / tRC / tRCD / tRAS / tRTP / tWR / tRFC  per-bank, incl. the
+                      auto-precharge close of RDA / WRA (MR0 WR)
+      col_closed_bank a column to a bank with no open row (a lost ACT)
+      *_bank_open     REF / MRS / ZQ with a row open
+      phase_clash     two commands at one CK (cannot be seen after the AND
+                      merge, but an ACT merged onto a WR decodes as MRS and
+                      trips MRS_bank_open)
+    """
+    CK = dict(tRCD=6, tRP=6, tRAS=14, tRC=20, tRRD=4, tFAW=20, tRTP=4,
+              tWR=6, tRFC=104, tCCD=4, CL=6, CWL=5, BL2=4)
+
+    @staticmethod
+    def mr0_wr_ck(mr0: int) -> int:
+        """MR0 A11:A9 write recovery in CK (JESD79-3F Table 3)."""
+        return {1: 5, 2: 6, 3: 7, 4: 8, 5: 10, 6: 12, 7: 14, 0: 16}[(mr0 >> 9) & 7]
+
+    def __init__(self, dfi_rate: int, num_banks: int, wr_ck: int):
+        self.rate, self.wr_ck = dfi_rate, wr_ck
+        self.open = [False] * num_banks
+        self.act = [None] * num_banks       # CK of the bank's last ACT
+        self.closed_at = [None] * num_banks  # CK its precharge (explicit or AP) begins
+        self.last_rd = [None] * num_banks
+        self.last_wr = [None] * num_banks
+        self.acts: List[int] = []            # every ACT, for tRRD / tFAW
+        self.last_ref = None
+        self.last_t = None
+        self.violations: List[dict] = []
+        self.checked = 0
+
+    def _v(self, rule, t, bank, gap=None, need=None):
+        self.violations.append(dict(rule=rule, ck=t, bank=bank, gap=gap, need=need))
+
+    def _min(self, rule, t, prev, need, bank):
+        if prev is not None and t - prev < need:
+            self._v(rule, t, bank, t - prev, need)
+
+    def step(self, cyc: int, phase: int, name: str, bank: int, a10: int) -> None:
+        c = self.CK
+        t = cyc * self.rate + phase
+        if self.last_t is not None and t == self.last_t:
+            self._v("phase_clash", t, bank)
+        self.last_t = t
+        self.checked += 1
+        if name == "ACT":
+            if self.open[bank]:
+                self._v("ACT_open_bank", t, bank)
+            self._min("tRP", t, self.closed_at[bank], c["tRP"], bank)
+            self._min("tRC", t, self.act[bank], c["tRC"], bank)
+            self._min("tRRD", t, self.acts[-1] if self.acts else None, c["tRRD"], bank)
+            self._min("tFAW", t, self.acts[-4] if len(self.acts) >= 4 else None,
+                      c["tFAW"], bank)
+            self._min("tRFC", t, self.last_ref, c["tRFC"], bank)
+            self.open[bank], self.act[bank] = True, t
+            self.acts.append(t)
+        elif name in ("RD", "WR"):
+            if not self.open[bank]:
+                self._v("col_closed_bank", t, bank)
+            self._min("tRCD", t, self.act[bank], c["tRCD"], bank)
+            if name == "RD":
+                self.last_rd[bank] = t
+            else:
+                self.last_wr[bank] = t
+            if a10:                          # RDA / WRA: the bank closes itself
+                if name == "RD":
+                    close = max(t + c["tRTP"], (self.act[bank] or t) + c["tRAS"])
+                else:
+                    close = max(t + c["CWL"] + c["BL2"] + self.wr_ck,
+                                (self.act[bank] or t) + c["tRAS"])
+                self.open[bank], self.closed_at[bank] = False, close
+        elif name == "PRE":
+            for b in (range(len(self.open)) if a10 else (bank,)):
+                if not self.open[b]:
+                    continue                 # a PRE to a closed bank is a NOP
+                self._min("tRAS", t, self.act[b], c["tRAS"], b)
+                self._min("tRTP", t, self.last_rd[b], c["tRTP"], b)
+                self._min("tWR", t, self.last_wr[b],
+                          c["CWL"] + c["BL2"] + c["tWR"], b)
+                self.open[b], self.closed_at[b] = False, t
+        elif name in ("REF", "MRS", "ZQ"):
+            if any(self.open):
+                self._v(f"{name}_bank_open", t, bank)
+            for b in range(len(self.open)):
+                self._min(f"tRP_{name}", t, self.closed_at[b], c["tRP"], b)
+            if name == "REF":
+                self.last_ref = t
+
+
 class GabbroCoreTB:
     def __init__(self, dut, *, row_width=15, col_width=10, num_banks=8,
                  axi_id_width=8, axi_addr_width=32, dram_beat_width=64,
@@ -269,8 +369,11 @@ class GabbroCoreTB:
         d.mr2_i.value = self.mr[2]
         d.mr3_i.value = self.mr[3]
         d.init_restart_i.value = 0
-        d.rd_phase_i.value = 0
-        d.wr_phase_i.value = 0
+        d.rd_phase_i.value = int(k.get("rd_phase", 0))
+        d.wr_phase_i.value = int(k.get("wr_phase", 0))
+        # the DUAL_ISSUE row lane (gabbro TASK-001): off unless the cell asks
+        d.row_phase_i.value = int(k.get("row_phase", 0))
+        d.dual_issue_en_i.value = int(k.get("dual_issue", 0))
         d.t_phy_wrlat_i.value = 0
         d.t_rddata_en_i.value = 0
         d.t_phy_wrdata_i.value = 0              # data with its enable (the BFM's point)
@@ -434,6 +537,28 @@ class GabbroCoreTB:
                 self.wire.append((slave.dram.cycle, p, name,
                                   (bank >> (p * bw)) & ((1 << bw) - 1),
                                   ((addr >> (p * aw)) >> 10) & 1))
+
+    # ---- the row lane: words that carry two commands, and a CK-exact audit --
+    def dual_words(self) -> Dict[str, int]:
+        """DFI cycles whose word carried a row command (ACT / PRE) beside a
+        column: the lane riding. A lane cell that sees none proves nothing."""
+        by_cyc: Dict[int, List[str]] = {}
+        for cyc, _p, name, _b, _a in self.wire:
+            by_cyc.setdefault(cyc, []).append(name)
+        out = {"words": 0, "act": 0, "pre": 0}
+        for names in by_cyc.values():
+            if len(names) > 1 and any(n in ("RD", "WR") for n in names):
+                out["words"] += 1
+                out["act"] += names.count("ACT")
+                out["pre"] += names.count("PRE")
+        return out
+
+    def ck_audit(self) -> "CkAudit":
+        """Replay the wire trace through CkAudit (JESD79-3F, DDR3-800, in CK)."""
+        a = CkAudit(self.dfi_rate, self.num_banks, wr_ck=CkAudit.mr0_wr_ck(self.mr[0]))
+        for ev in self.wire:
+            a.step(*ev)
+        return a
 
     def soft_counts(self) -> Dict[str, int]:
         return dict(self.dfi_slave.dram.policy.soft_violation_counts)

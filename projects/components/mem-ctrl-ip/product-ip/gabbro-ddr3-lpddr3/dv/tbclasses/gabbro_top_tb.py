@@ -269,6 +269,14 @@ class GabbroTopTB(GabbroCoreTB):
         if k.get("zq_en"):
             await c.write("ZQ_INTERVAL", zq_interval=int(k.get("zq_interval", 0)))
             await c.write("ZQ_CFG", zq_enable=1, t_zqcs=self.t_zqcs)
+        # The row lane (gabbro TASK-001): DFI_PHASE.row_phase beside the
+        # column phases, then SCHED_POLICY.dual_issue -- what the host does.
+        if any(x in k for x in ("rd_phase", "wr_phase", "row_phase")):
+            await c.write("DFI_PHASE", rd_phase=int(k.get("rd_phase", 0)),
+                          wr_phase=int(k.get("wr_phase", 0)),
+                          row_phase=int(k.get("row_phase", 0)))
+        if k.get("dual_issue"):
+            await c.write("SCHED_POLICY", dual_issue=1)
         for i in range(4):
             await c.write(f"MR{i}", VAL=mr[i])
         self.mr = dict(mr)

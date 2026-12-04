@@ -569,7 +569,8 @@ the Genesys2 k7ddrphy at CL 6 / CWL 5: board measurement
 pending (gabbro TASK-001 phase 4). gear_ratio is read-only: the gear is the
 build's DFI_RATE (Genesys2 k7ddrphy nphases 4 -&gt; 2). bl is the
 JEDEC burst length the controller frames DFI words with; it
-must equal MR0's (8 on DDR3).</p>
+must equal MR0's (8 on DDR3). row_phase places every
+non-column command and the DUAL_ISSUE row lane.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -579,7 +580,8 @@ must equal MR0's (8 on DDR3).</p>
 |  6  |  RSVD_6  |   r  | 0x0 |  — |
 | 8:7 |gear_ratio|   r  | 0x2 |  — |
 | 12:9|    bl    |  rw  | 0x8 |  — |
-|31:13|   RSVD   |   r  | 0x0 |  — |
+|14:13| row_phase|  rw  | 0x0 |  — |
+|31:15|   RSVD   |   r  | 0x0 |  — |
 
 #### rd_phase field
 
@@ -605,9 +607,13 @@ must equal MR0's (8 on DDR3).</p>
 
 <p>JEDEC burst length (MR0 device beats): 8 on DDR3</p>
 
+#### row_phase field
+
+<p>Non-column (row) command DFI sub-phase (0..3): every ACT / PRE / REF / MRS / ZQ, and the DUAL_ISSUE row lane. The lane runs only with this off rd_phase and wr_phase. Static: change only while idle.</p>
+
 #### RSVD field
 
-<p>Reserved (granite row_phase: no row lane on gabbro)</p>
+<p>Reserved</p>
 
 ### PHY_TIMING register
 
@@ -699,7 +705,8 @@ act.</p>
 | 9:8 |access_pref|  rw  | 0x0 |  — |
 |  10 |  RSVD_10  |   r  | 0x0 |  — |
 |  11 |   qos_en  |  rw  | 0x0 |  — |
-|15:12| RSVD_15_12|   r  | 0x0 |  — |
+|  12 | dual_issue|  rw  | 0x0 |  — |
+|15:13| RSVD_15_13|   r  | 0x0 |  — |
 |23:16| age_thresh|  rw  | 0x0 |  — |
 |  24 |  dir_mode |  rw  | 0x0 |  — |
 |31:25| RSVD_31_25|   r  | 0x0 |  — |
@@ -732,9 +739,13 @@ act.</p>
 
 <p>1 = factor AxQOS into the pick (highest ready first, age tie-break)</p>
 
-#### RSVD_15_12 field
+#### dual_issue field
 
-<p>Reserved (granite dual_issue: no row lane on gabbro's DFI 3.1 plane)</p>
+<p>Dual issue (granite's MC-014 row lane, on gabbro's DFI 3.1 plane, gabbro TASK-001): a ready demand ACT or PRE to another bank rides the same DFI word as a column, on DFI_PHASE.row_phase, instead of taking a command slot of its own. Takes effect only on a DUAL_ISSUE build (the FPGA SKU), with row_phase different from rd_phase and wr_phase and one column command per DFI word. The lever for the patterns that need an ACT per 32-byte beat (close_page, bank interleave). Reset 0, as granite: the host turns it on. Static: change only while idle.</p>
+
+#### RSVD_15_13 field
+
+<p>Reserved</p>
 
 #### age_thresh field
 

@@ -19,6 +19,22 @@ Four cells, each of which must CHECK something and say how many events it saw
            ZQ_bank_open violations (regression for the BANK_PICK tZQCS block).
 
 The DFI_CDC_EN=0 variant of `data` is the board's single-clock build.
+
+The DUAL_ISSUE row lane (gabbro TASK-001) -- the core is built with it (the
+SKU) in every cell; the cells below turn it on at runtime:
+
+  lane        rd/wr_phase 0, row_phase 1: every row command on phase 1, the
+              lane's ACT / PRE beside a column in one DFI word
+  lane_board  the k7ddrphy phases (rd 2, wr 3, row 0) on the single clock
+  lane_clash  the lane enabled with row_phase == wr_phase: the core's gate must
+              keep it off (an ACT AND-merged onto a WR decodes as MRS)
+
+Every traffic cell also replays the wire through CkAudit (gabbro_core_tb), the
+DRAM's view in CK: tRRD / tFAW across banks, ACT to an open bank (the lane
+aimed at a bank with a CAS in flight), the per-bank windows incl. the
+auto-precharge close, columns to closed banks, REF / MRS / ZQ with a row open.
+A lane cell must also SEE the lane: words carrying a row command beside a
+column, counted on the wire.
 Pattern B: cocotb_test_* functions, pytest wrappers launch them.
 """
 
@@ -61,11 +77,20 @@ _CELLS = {
     "data_1clk": {"n": 96, "cdc": 0, "knobs": {}},
     "refresh": {"n": 96,  "cdc": 1, "knobs": {"t_refi": 100}},
     "zq":      {"n": 96,  "cdc": 1, "knobs": {"zq_en": 1, "zq_interval": 150}},
+    "lane":    {"n": 160, "cdc": 1,
+                "knobs": {"dual_issue": 1, "rd_phase": 0, "wr_phase": 0, "row_phase": 1}},
+    "lane_board": {"n": 160, "cdc": 0,
+                   "knobs": {"dual_issue": 1, "rd_phase": 2, "wr_phase": 3, "row_phase": 0}},
+    "lane_clash": {"n": 96, "cdc": 1,
+                   "knobs": {"dual_issue": 1, "rd_phase": 2, "wr_phase": 3, "row_phase": 3}},
 }
+
+#: lane cells whose lane must ride (vs lane_clash, where the gate must hold it)
+_LANE_RIDES = ("lane", "lane_board")
 
 
 def _cell_kind(tt):
-    return "data" if tt == "data_1clk" else tt
+    return "data" if tt in ("data_1clk", "lane", "lane_board", "lane_clash") else tt
 
 
 @cocotb.test(timeout_time=60, timeout_unit="sec")
@@ -88,6 +113,7 @@ async def cocotb_test_gabbro_core(dut):
 
     tb.log.info(f"cell {tt} seed {seed} n {n}")
     await tb.start()
+    tb.start_wire_trace()       # every phase, for CkAudit and the lane count
     ok = await tb.complete_init()
     chk(ok, "init_done never rose; nothing below it can be measured")
     assert ok, "init never completed"
@@ -200,6 +226,30 @@ async def cocotb_test_gabbro_core(dut):
         if kind == "data":
             chk(cnt["REF"] > 0, "no refresh during a data cell: tREFI never expired")
 
+        # the DRAM's view in CK (every traffic cell, lane or not)
+        aud = tb.ck_audit()
+        arules = sorted({v["rule"] for v in aud.violations})
+        tb.log.info(f"CK AUDIT: {aud.checked} commands, {len(aud.acts)} ACT, "
+                    f"{len(aud.violations)} violations {arules}")
+        chk(aud.checked >= cnt["ACT"] + cnt["RD"] + cnt["WR"] and len(aud.acts) > 0,
+            f"CK audit saw {aud.checked} commands / {len(aud.acts)} ACT for wire {cnt}")
+        chk(not aud.violations, f"{len(aud.violations)} CK-level JEDEC violations "
+                                f"{arules}; first {aud.violations[:4]}")
+        lane = tb.dual_words()
+        tb.log.info(f"LANE: {lane} (two-command words: a row command beside a "
+                    f"column) dual_issue {tb.knobs.get('dual_issue', 0)} row_phase "
+                    f"{tb.knobs.get('row_phase', 0)}")
+        if tt in _LANE_RIDES:
+            chk(lane["words"] >= 8, f"the row lane rode only {lane['words']} words "
+                                    f"({lane}); the cell did not exercise it")
+            rp = tb.knobs["row_phase"]
+            off = sorted({(p, name) for _c, p, name, _b, _a in tb.wire
+                          if name not in ("RD", "WR") and p != rp})
+            chk(not off, f"row commands off row_phase {rp}: {off[:6]}")
+        elif tt == "lane_clash" or not tb.knobs.get("dual_issue"):
+            chk(lane["words"] == 0, f"{lane['words']} two-command words with the "
+                                    f"lane gated off ({tt}): {lane}")
+
     for _ in range(20):
         await RisingEdge(dut.aclk)
     assert not fails, f"{len(fails)} check(s) failed:\n  " + "\n  ".join(fails[:12])
@@ -210,8 +260,8 @@ def _cmd(name):
     return getattr(DRAMCommand, name)
 
 
-_GATE = ["init", "data"]
-_FUNC = _GATE + ["refresh", "zq", "data_1clk"]
+_GATE = ["init", "data", "lane"]
+_FUNC = _GATE + ["refresh", "zq", "data_1clk", "lane_board", "lane_clash"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
