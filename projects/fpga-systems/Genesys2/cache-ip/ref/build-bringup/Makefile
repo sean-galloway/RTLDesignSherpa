@@ -81,13 +81,15 @@ include $(RDS_ROOT)/make/fpga_flow.mk
 LINT_GENERICS += -GREF_CACHE_SEL=$(REF_CACHE_SEL)
 
 # ---- cache-only area / Fmax (TASK-003 comparison) ----------------------------
-# make ooc CACHE=hpd|cva6|jet|jetp|jetp5|jetp6|amber|{jet,jetp6,amber}_nomon|jetp_fabric|onyx2|onyx_top{,_nomon} [PERIOD=10.0]: out-of-context synth+route
+# make ooc CACHE=hpd|cva6|jet|jetp|jetp5|jetp6|amber|{jet,jetp6,amber}_nomon|jetp_fabric|onyx2|onyx_top{,_nomon}|basalt{,_a7}{,_nomon} [PERIOD=10.0; 13.333 for basalt_a7*]: out-of-context synth+route
 # of one cache module via fpga/tcl/ooc_cache.tcl; reports under
 # ../results/ooc/<cache>/<period>ns/ (summary.txt has lut/ff/ramb/wns; outside
 # fpga/, which `make clean` wipes -- the first run lost three rows that way).
 CACHE  ?= hpd
 PERIOD ?= 10.0
-OOC_OUT := $(FRAMEWORK_ROOT)/results/ooc/$(CACHE)/$(PERIOD)ns
+# PLACE=<directive> runs the board flow's implementation with that placement
+# (see ooc_cache.tcl) and reports under <period>ns_<directive>.
+OOC_OUT := $(FRAMEWORK_ROOT)/results/ooc/$(CACHE)/$(PERIOD)ns$(if $(PLACE),_$(PLACE))
 ooc_top_hpd    := ref_hpdcache_top
 ooc_top_cva6   := ref_cva6_dcache_top
 ooc_top_jet    := jet_top
@@ -138,10 +140,33 @@ ooc_gen_onyx_top       := N_PORTS=2 SLOTS=18 SNOOP_INFLIGHT=2
 ooc_gen_onyx_top_nomon := N_PORTS=2 SLOTS=18 SNOOP_INFLIGHT=2 USE_MONITOR=1'b0
 ooc_clk_onyx_top       := clk
 ooc_clk_onyx_top_nomon := clk
+# basalt_top (basalt PRD criterion 6, TASK-001 step 8) at the PRD default,
+# with its D9 observer and with USE_MONITOR=0, on both rigs' parts and
+# clocks: the Genesys 2 at 100 MHz and the Nexys A7 (Artix-7 -1) at 75 MHz,
+# each under the house 0.2 ns clock-uncertainty budget.
+ooc_top_basalt          := basalt_top
+ooc_top_basalt_nomon    := basalt_top
+ooc_top_basalt_a7       := basalt_top
+ooc_top_basalt_a7_nomon := basalt_top
+ooc_fl_basalt           := $(FRAMEWORK_ROOT)/rtl/filelists/ooc_basalt_top.f
+ooc_fl_basalt_nomon     := $(ooc_fl_basalt)
+ooc_fl_basalt_a7        := $(ooc_fl_basalt)
+ooc_fl_basalt_a7_nomon  := $(ooc_fl_basalt)
+ooc_gen_basalt_nomon    := USE_MONITOR=0
+ooc_gen_basalt_a7_nomon := USE_MONITOR=0
+ooc_part_basalt_a7       := xc7a100tcsg324-1
+ooc_part_basalt_a7_nomon := xc7a100tcsg324-1
+ooc_unc_basalt           := 0.2
+ooc_unc_basalt_nomon     := 0.2
+ooc_unc_basalt_a7        := 0.2
+ooc_unc_basalt_a7_nomon  := 0.2
 .PHONY: ooc
 ooc:
 	mkdir -p $(OOC_OUT)
 	cd $(OOC_OUT) && REPO_ROOT=$(RDS_ROOT) OOC_TOP=$(ooc_top_$(CACHE)) OOC_FILELIST=$(ooc_fl_$(CACHE)) \
 	    OOC_OUT=$(OOC_OUT) OOC_PERIOD_NS=$(PERIOD) OOC_GENERICS="$(or $(OOC_GENERICS),$(ooc_gen_$(CACHE)))" \
 	    OOC_CLK="$(or $(ooc_clk_$(CACHE)),aclk)" \
+	    $(if $(ooc_part_$(CACHE)),OOC_PART=$(ooc_part_$(CACHE))) \
+	    $(if $(ooc_unc_$(CACHE)),OOC_UNCERTAINTY_NS=$(ooc_unc_$(CACHE))) \
+	    $(if $(PLACE),OOC_PLACE_DIRECTIVE=$(PLACE)) \
 	    $(VIVADO) -mode batch -log ooc.log -nojournal -source $(TCL_DIR)/ooc_cache.tcl

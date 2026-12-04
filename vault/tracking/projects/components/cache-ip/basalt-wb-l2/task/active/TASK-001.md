@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 open
+**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 done 2026-12-03 (cost; ISSUE-004 filed); open: ISSUE-001, ISSUE-002, ISSUE-004
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -727,3 +727,55 @@ writes the tables to `ref/results/l2_compare_l2c_vs_l2b.md`.
 
 Step 7 is done.
 
+
+## Step 8, cost (2026-12-03)
+
+PRD criterion 6. Every row is under the house 0.2 ns clock-uncertainty
+budget. LUTs are Vivado's Slice LUTs (logic plus LUT as memory).
+
+**Out of context.** `make ooc CACHE=basalt{,_nomon}` and
+`CACHE=basalt_a7{,_nomon} PERIOD=13.333 [PLACE=<directive>]` in
+`Genesys2/cache-ip/ref/build-bringup`. The flow gained the uncertainty and
+the board flow's directives as options; rows that don't set them are
+unchanged. Reports are under `ref/results/ooc/basalt*/`.
+
+| Part, clock | Flow | Observer | LUTs | LUTRAM | FFs | RAMB36 + RAMB18 | WNS |
+|---|---|---|---|---|---|---|---|
+| Kintex-7 -2, 100 MHz | default | with | 7,689 | 626 | 5,947 | 64 + 8 | +1.007 ns |
+| Kintex-7 -2, 100 MHz | default | without | 6,808 | 546 | 5,148 | 64 + 8 | +0.714 ns |
+| Artix-7 -1, 75 MHz | default | with | 7,789 | 626 | 5,955 | 64 + 8 | -0.172 ns |
+| Artix-7 -1, 75 MHz | default | without | 6,873 | 546 | 5,148 | 64 + 8 | -0.136 ns |
+| Artix-7 -1, 75 MHz | board, three placements | with | 7,793-7,874 | 626 | 5,947-5,955 | 64 + 8 | +0.051 / +0.124 / +0.147 ns |
+| Artix-7 -1, 75 MHz | board, three placements | without | 6,873-6,921 | 546 | 5,148-5,158 | 64 + 8 | +0.204 / +0.054 / +0.121 ns |
+
+: basalt_top out of context, PRD default geometry (128 KB, 8 ways, 8 MSHRs)
+
+The D9 observer costs about 900 LUTs, 80 LUTRAM and 800 FFs, and no block
+RAM. The Artix-7 point meets only under the board flow (AltSpreadLogic_high
+/ ExtraTimingOpt / Explore, with phys_opt AggressiveExplore and route
+Explore), with 0 failing endpoints. Under the default directives it misses
+by 0.14-0.17 ns in the response table's R pick. Filed as ISSUE-004.
+
+**In each rig.** basalt's hierarchy in the routed board builds. Both rigs
+build basalt with `USE_MONITOR` 0 (the rig source says so; the observer's cost is
+the out-of-context row above). `basalt_cells.tcl` and the reports are under
+`Genesys2/cache-ip/ref/results/basalt_cost_2026-12-03/` and
+`NexysA7/cache-ip/basalt/build-granite/results/basalt_cost_2026-12-03/`.
+
+| Rig | basalt LUTs | LUTRAM | FFs | RAMB36 + RAMB18 | Share of the rig's LUTs | Rig WNS | Worst path through basalt |
+|---|---|---|---|---|---|---|---|
+| (a) Genesys2 SEL 6, 100 MHz (l2c, the board bitstream) | 6,250 | 542 | 4,182 | 64 + 8 | 16.6% of 37,670 | +0.542 ns | +0.555 ns (victim buffer) |
+| (b) Nexys A7, 75 MHz (Explore placement) | 6,915 | 402 | 4,614 | 64 + 8 | 15.3% of 45,053 | +0.102 ns | +0.102 ns (ctrl pick to the tag RAM address) |
+
+: basalt in the rigs
+
+Rig (b)'s checkpoint is the Explore placement, the last of the three
+ISSUE-003 placements. The board ran AltSpreadLogic_high with the same
+netlist; its rig total is 7 LUTs higher (45,060). In rig (b) basalt holds
+the rig's worst path; in rig (a) the worst path is elsewhere. Both rigs
+give basalt 68 block RAM tiles: 128 KB of data in 64 RAMB36, and the tags
+in 8 RAMB18.
+
+Step 8 is done. Open against "done when PRD criteria 1-6 hold":
+ISSUE-001 (the time bounds, criterion 3), ISSUE-002 (the dual write-heavy
+rows) and ISSUE-004 (the Artix-7 margin under the default flow).

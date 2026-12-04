@@ -8,7 +8,11 @@
 # style, see make/tcl/filelist_utils.tcl), OOC_OUT (report dir),
 # OOC_PERIOD_NS (default 10.0), OOC_CLK (clock port, default aclk),
 # OOC_GENERICS (optional, "NAME=value NAME=value"), OOC_PART (default the
-# Genesys 2 part).
+# Genesys 2 part), OOC_UNCERTAINTY_NS (optional: the house clock-uncertainty
+# budget, set_clock_uncertainty -setup; unset leaves the older rows as they
+# were measured), OOC_PLACE_DIRECTIVE (optional: when set, the board flow's
+# implementation -- place with it, phys_opt AggressiveExplore, route Explore,
+# post-route phys_opt AggressiveExplore -- instead of the default directives).
 set rds_root [expr {[info exists ::env(REPO_ROOT)] ? $::env(REPO_ROOT) \
                     : [string trim [exec git rev-parse --show-toplevel]]}]
 source "$rds_root/make/tcl/filelist_utils.tcl"
@@ -36,14 +40,24 @@ if {[info exists ::env(OOC_GENERICS)] && $::env(OOC_GENERICS) ne ""} {
 set xdc "$out/ooc_clock.xdc"
 set fh [open $xdc w]
 puts $fh "create_clock -name $clk -period $period \[get_ports $clk\]"
+set unc [expr {[info exists ::env(OOC_UNCERTAINTY_NS)] ? $::env(OOC_UNCERTAINTY_NS) : ""}]
+if {$unc ne ""} { puts $fh "set_clock_uncertainty -setup $unc \[get_clocks $clk\]" }
 close $fh
 read_xdc -mode out_of_context $xdc
 synth_design -top $top -part $part -mode out_of_context
 report_utilization -file "$out/utilization_synth.txt"
+set pdir [expr {[info exists ::env(OOC_PLACE_DIRECTIVE)] ? $::env(OOC_PLACE_DIRECTIVE) : ""}]
 opt_design
-place_design
-phys_opt_design
-route_design
+if {$pdir ne ""} {
+    place_design -directive $pdir
+    phys_opt_design -directive AggressiveExplore
+    route_design -directive Explore
+    phys_opt_design -directive AggressiveExplore
+} else {
+    place_design
+    phys_opt_design
+    route_design
+}
 report_utilization                -file "$out/utilization.txt"
 report_utilization -hierarchical  -file "$out/utilization_hier.txt"
 report_timing_summary -max_paths 10 -file "$out/timing_summary.txt"
@@ -54,6 +68,8 @@ set fh [open "$out/summary.txt" w]
 puts $fh "top $top"
 puts $fh "part $part"
 puts $fh "period_ns $period"
+puts $fh "place_directive [expr {$pdir ne "" ? $pdir : "default"}]"
+puts $fh "uncertainty_ns [expr {$unc ne "" ? $unc : 0}]"
 puts $fh "wns_ns $wns"
 puts $fh "worst_levels [get_property LOGIC_LEVELS $path]"
 puts $fh "worst_start [get_property STARTPOINT_PIN $path]"

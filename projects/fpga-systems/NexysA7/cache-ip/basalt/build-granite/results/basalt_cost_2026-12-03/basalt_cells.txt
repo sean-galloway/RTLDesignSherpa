@@ -1,0 +1,9 @@
+inst u_client/u_l2
+lut 7583
+ff 4614
+ramb36 64
+ramb18 8
+lutram 558
+worst_slack_through 0.102
+worst_start u_client/u_l2/u_ctrl/r_rs_st_reg[1]/C
+worst_end u_client/u_l2/u_tags/gen_way[1].mem_reg/ADDRARDADDR[7]

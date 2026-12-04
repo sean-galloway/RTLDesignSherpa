@@ -1,0 +1,9 @@
+inst u_harness/gen_l2.u_l2
+lut 6587
+ff 4182
+ramb36 64
+ramb18 8
+lutram 777
+worst_slack_through 0.555
+worst_start u_harness/gen_l2.u_l2/u_victim/r_ce_cap_e_reg[0]/C
+worst_end u_harness/gen_l2.u_l2/u_victim/vram_reg_0_15_12_17/RAMA_D1/I

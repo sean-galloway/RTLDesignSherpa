@@ -1,0 +1,55 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec  3 18:43:00 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_utilization -hierarchical -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/ref/results/ooc/basalt/10.0ns/utilization_hier.txt
+| Design       : basalt_top
+| Device       : xc7k325tffg900-2
+| Speed File   : -2
+| Design State : Routed
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++-------------------------+----------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+|         Instance        |              Module              | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++-------------------------+----------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+| basalt_top              |                            (top) |       7689 |       7063 |     626 |    0 | 5947 |     64 |      8 |          0 |
+|   (basalt_top)          |                            (top) |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
+|   u_cnt                 |                  basalt_counters |        477 |        477 |       0 |    0 |  484 |      0 |      0 |          0 |
+|   u_ctrl                |                      basalt_ctrl |       1891 |       1837 |      54 |    0 |  914 |      0 |      0 |          0 |
+|     (u_ctrl)            |                      basalt_ctrl |       1659 |       1655 |       4 |    0 |  904 |      0 |      0 |          0 |
+|     u_wbuf              |                   gaxi_fifo_sync |        232 |        182 |      50 |    0 |   10 |      0 |      0 |          0 |
+|       (u_wbuf)          |                   gaxi_fifo_sync |         50 |          0 |      50 |    0 |    0 |      0 |      0 |          0 |
+|       fifo_control_inst |                     fifo_control |        177 |        177 |       0 |    0 |    2 |      0 |      0 |          0 |
+|   u_data                |                    l1_data_array |        290 |        290 |       0 |    0 |    0 |     64 |      0 |          0 |
+|   u_mon                 |                   basalt_monlite |        859 |        779 |      80 |    0 |  797 |      0 |      0 |          0 |
+|     (u_mon)             |                   basalt_monlite |        110 |        110 |       0 |    0 |  785 |      0 |      0 |          0 |
+|     u_out_q             |   gaxi_fifo_sync__parameterized0 |        749 |        669 |      80 |    0 |   12 |      0 |      0 |          0 |
+|       (u_out_q)         |   gaxi_fifo_sync__parameterized0 |        235 |        155 |      80 |    0 |    0 |      0 |      0 |          0 |
+|       fifo_control_inst |     fifo_control__parameterized0 |        509 |        509 |       0 |    0 |    2 |      0 |      0 |          0 |
+|   u_mrd                 |                   axi4_master_rd |        357 |        357 |       0 |    0 |  442 |      0 |      0 |          0 |
+|     ar_channel          |               gaxi_skid_buffer_1 |         77 |         77 |       0 |    0 |  136 |      0 |      0 |          0 |
+|     r_channel           | gaxi_skid_buffer__parameterized1 |        280 |        280 |       0 |    0 |  306 |      0 |      0 |          0 |
+|   u_mwr                 |                   axi4_master_wr |        331 |        331 |       0 |    0 |  456 |      0 |      0 |          0 |
+|     aw_channel          |               gaxi_skid_buffer_0 |         76 |         76 |       0 |    0 |  132 |      0 |      0 |          0 |
+|     w_channel           | gaxi_skid_buffer__parameterized2 |        231 |        231 |       0 |    0 |  298 |      0 |      0 |          0 |
+|   u_repl                |                          l1_repl |        190 |         94 |      96 |    0 |  256 |      0 |      0 |          0 |
+|   u_rtab                |                      basalt_rtab |       3035 |       2687 |     348 |    0 | 2497 |      0 |      0 |          0 |
+|     (u_rtab)            |                      basalt_rtab |       2471 |       2123 |     348 |    0 | 2197 |      0 |      0 |          0 |
+|     u_ar_skid           |                 gaxi_skid_buffer |        314 |        314 |       0 |    0 |  144 |      0 |      0 |          0 |
+|     u_r_skid            | gaxi_skid_buffer__parameterized0 |        254 |        254 |       0 |    0 |  156 |      0 |      0 |          0 |
+|   u_tags                |                 basalt_tag_array |         65 |         65 |       0 |    0 |    0 |      0 |      8 |          0 |
+|   u_victim              |                    basalt_victim |        200 |        152 |      48 |    0 |  101 |      0 |      0 |          0 |
++-------------------------+----------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+
