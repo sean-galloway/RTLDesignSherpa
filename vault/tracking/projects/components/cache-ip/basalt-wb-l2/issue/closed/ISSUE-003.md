@@ -1,7 +1,7 @@
 # ISSUE-003: basalt misses 75 MHz on the Nexys A7 (Artix-7 -1) by 2.2 ns: the lookup verdict and the LRU update in one cycle, the response table's ordering in one
 
 **Priority:** P1
-**Status:** open
+**Status:** closed 2026-12-03 (fixed by the RTL in d9fbb3cb5; formal suite in)
 **Owner:** TBD
 
 Filed 2026-12-03 from basalt TASK-001 step 7 (rig (b)). PRD criterion 6
@@ -96,7 +96,7 @@ The rerun list, against "What would settle it":
 |---|---|
 | FULL regression from clean | 199/199, 0 reruns (parity test included) |
 | formal, the touched properties | p_memr and p_t5 PASS to depth 40; p_proto, p_t1 and p_t3 clean to at least the recorded suite's depths in a 90 min box |
-| formal, the suite once | running |
+| formal, the suite once (flat c0f33364, 3 h per task) | every task at or past the 2026-12-02 depths: init, p_park, p_memr, p_t5 (40), p_verr (52) PASS; the eight time-boxed tasks clean 1-4 steps deeper; cover 24/24; cover_cold 18/24, cp_vpend now past the cold depth (see `basalt_top.sby`) |
 | three placements of rig (b) | +0.240, +0.340 and +0.102 ns under the 0.2 ns budget; 0 failing endpoints |
 | rig (a)'s sweep (build l2c) | done: 21/21 steps rc 0, criterion 4 holds; SEL 6 WNS +0.542 ns at 100 MHz |
 
@@ -112,5 +112,12 @@ against 10.0 on rig (b)), plus the compare cycle the first rig (b) board run
 already included. Rig (a)'s re-sweep prices both on the onyx pair (TASK-001 step 7): L1-missing
 single-core cells pay 7.4% at depth 1, falling to 1.9% at depth 16; the hot
 set pays 4-5%; break-even moves from 2-4 to 5-7 cycles of memory latency.
-This closes when the formal suite is in.
+## Resolution (2026-12-03)
+
+The formal suite is in (recorded in `formal/basalt/basalt_top/basalt_top.sby`).
+No property failed. Each time-boxed task got 1-4 steps deeper than the
+2026-12-02 run on the old flat. The added stages make the deep covers 1-7 steps
+deeper, which puts one more cover (cp_vpend, warm step 25) past cover_cold's
+depth of 40. The warm cover task reaches all 24. Closed: PRD criterion 6 holds
+on rig (b).
 

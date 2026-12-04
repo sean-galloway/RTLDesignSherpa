@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat running; step 8 open
+**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 open
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -632,7 +632,8 @@ rows, with every CRC exact).
 | onyx FULL (testbench widened) | 75/75, 0 reruns |
 | rig (b) gate sim, both ID modes | 1/1, 0 reruns |
 | rig (b) `make lint` (declaration order included) | 0 errors |
-| formal, the touched properties (flat md5 c0f33364), 90 min box | p_memr, p_t5 PASS depth 40; p_proto clean through 24, p_t1 through 22, p_t3 through 26 (the recorded 3 h suite: 24, 21, 25); the full suite is running |
+| formal, the touched properties (flat md5 c0f33364), 90 min box | p_memr, p_t5 PASS depth 40; p_proto clean through 24, p_t1 through 22, p_t3 through 26 (the recorded 3 h suite: 24, 21, 25) |
+| formal, the full suite once (flat c0f33364, 3 h per task) | no property failed; init, p_park, p_memr, p_t5 PASS 40, p_verr PASS 52; p_t2 clean through 34, p_fence 29, p_t1_deep 28, p_t3 27, p_proto 25, p_dev 28, p_t1 23, prove_cold 38 (each 1-4 deeper than 2026-12-02); cover 24/24 (deepest cp_vict_err 45); cover_cold 18/24, cp_vpend now past the cold depth |
 
 : Step 7 verification
 
