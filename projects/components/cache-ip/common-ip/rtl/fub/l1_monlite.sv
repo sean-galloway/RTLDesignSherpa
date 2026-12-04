@@ -500,6 +500,10 @@ module l1_monlite
     wire        w_take2    = w_fire2 && w_room2 && !r_pend_q;
     wire [3:0]  w_lost     = w_fire_n - 4'(w_take1) - 4'(w_take2);
     logic [7:0] r_dropped;
+    // the count plus this cycle's losses in 9 bits: a cycle can lose more
+    // than two events (every class that fires at once), so the carry, not
+    // a compare near the top, is what saturates (common-ip BUG-002)
+    wire  [8:0] w_drop_sum = 9'(r_dropped) + 9'(w_lost);
 
     wire w_drop_rpt = (r_dropped != 8'd0)
                       && (w_lost == 4'd0) && !w_fire1 && w_q_empty
@@ -513,10 +517,8 @@ module l1_monlite
             // 0xFF and the overflow is visible in the report
             if (w_drop_rpt) begin
                 r_dropped <= 8'd0;
-            end else if (r_dropped >= 8'hFE) begin
-                r_dropped <= (w_lost != 4'd0) ? 8'hFF : r_dropped;
             end else begin
-                r_dropped <= r_dropped + 8'(w_lost);
+                r_dropped <= w_drop_sum[8] ? 8'hFF : w_drop_sum[7:0];
             end
         end
     )

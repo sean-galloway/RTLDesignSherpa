@@ -517,13 +517,16 @@ module onyx_monlite
     assign w_take = w_pick_vld && fifo_wr_ready;
 
     logic [7:0] r_dropped;
+    // the count plus this cycle's losses in 9 bits: a cycle can lose up to
+    // every holder at once, so the carry, not a compare near the top, is
+    // what saturates (common-ip BUG-002)
+    wire  [8:0] w_drop_sum = 9'(r_dropped) + 9'(w_lost);
     wire w_drop_rpt = w_err_on && (r_dropped != 8'd0) && (w_lost == 4'd0) && !w_pick_vld && w_q_empty
                       && fifo_wr_ready && !`RST_ASSERTED(rst_n);
     `ALWAYS_FF_RST(clk, rst_n,
         if (`RST_ASSERTED(rst_n)) r_dropped <= 8'd0;
         else if (w_drop_rpt) r_dropped <= 8'd0;
-        else if (r_dropped >= 8'hFE) r_dropped <= (w_lost != 4'd0) ? 8'hFF : r_dropped;
-        else r_dropped <= r_dropped + 8'(w_lost);
+        else r_dropped <= w_drop_sum[8] ? 8'hFF : w_drop_sum[7:0];
     )
 
     monitor_packet_t w_out_pkt;
