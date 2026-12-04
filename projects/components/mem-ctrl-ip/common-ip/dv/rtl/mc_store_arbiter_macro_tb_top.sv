@@ -63,6 +63,9 @@ module mc_store_arbiter_macro_tb_top
     // off here so the stub bank model's AP close cannot manufacture bubbles in
     // the streaming cells. The FRFCFS core keeps its own default.
     parameter bit PICK_CLOSE_ON_DRAIN = 1'b0,
+    // memory-controllers BUG-007 FR-FCFS knobs together (PRE_EARLY,
+    // AP_ON_CONFLICT, RD_PRIO, REF_EARLY; MC_SCHED_FRFCFS only; 0 = bit-identical)
+    parameter bit FR_BUG007           = 1'b0,
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
     parameter int DW   = AXI_DATA_WIDTH,
@@ -553,7 +556,11 @@ module mc_store_arbiter_macro_tb_top
             .ROW_WIDTH  (ROW_WIDTH),
             .COL_WIDTH  (COL_WIDTH),
             .AXI_ID_WIDTH(IW),
-            .NUM_ENTRIES(NUM_ENTRIES)
+            .NUM_ENTRIES(NUM_ENTRIES),
+            .PRE_EARLY  (FR_BUG007),
+            .AP_ON_CONFLICT(FR_BUG007),
+            .RD_PRIO    (FR_BUG007),
+            .REF_EARLY  (FR_BUG007)
         ) u_arb (
             .aclk               (aclk),
             .aresetn            (aresetn),

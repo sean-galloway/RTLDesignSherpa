@@ -285,3 +285,39 @@ output, or from a late input the main select also waits on, puts that cone in
 series with the lane. The formal `dual` task now asserts the lane fires beside
 a column only (`a_beside_col`), which is what lets the plane drop it from the
 valid.
+
+## The PRE hop and the refresh turn (memory-controllers BUG-007, 2026-12-04)
+
+The ACT behind a PRE got its forward path in TASK-044; the PRE behind a
+bank's last column never did. FR-FCFS classified a demand PRE only after
+every column to the bank had left the pick pipeline and the fired-column
+guard had run out, then walked the three stages: RD -> PRE 6 cycles against
+tRTP 1 on open-page `col_major`. The forward path is the same shape as the
+ACT's: classify the PRE while the column is still in the pipe, guarded only
+against ROW commands in flight and against the open row's demand outside the
+pipe, keep it out of the pre-pick while a same-bank column sits there (so it
+can never overtake that column), and hold it at the fire stage for tRTP /
+tWR (`PRE_EARLY`). The refresh turn had both hops cold: the drain PRE waited
+out the fired-column guard, and the ACT behind the REF classified only once
+tRFC had cleared, so a refresh cost four cycles more than BANK_PICK's.
+Graded gates (classify at three cycles to go, STAGE-1b at two, the pick at
+one) plus a fire-stage tRFC hold put it on the counter (`REF_EARLY`); a
+formal mutation that loosens all three gates is caught by `a_trfc_spacing`
+only when the fire-stage check is also removed -- the hold is the backstop.
+
+The cheapest close is still no PRE at all: an auto-precharge on the column
+whose bank already has another row's demand queued (`AP_ON_CONFLICT`). Read
+that conflict from the live pool at the fire stage, beside the sibling scan,
+not from the registered bank image: the image is closed for two cycles after
+the ACT, so the first column of a new row -- often the row's only column --
+missed every close the image-based version should have made.
+
+Close-on-drain under open page is the trap. It won on every proxy window cell
+it touched (`random` +22 MB/s, `col_ilv` +4 / +6) and failed eight
+`pumice_core` cells: a page-hit read stream whose window runs dry behind a
+long read latency closes its own row between arrivals (0.91 -> 0.80 of the
+stream), the write-ceiling and paging-sweep W runs chop, and `mc_page_policy`
+records a mode-0 auto-precharge as a predicted close and vetoes the mode-3
+timeout. *A close rule needs a stream whose window runs dry in its A/B, not
+only windows that are always full* -- the char proxy's presets never let the
+window run dry, the core suite's latency cells do.

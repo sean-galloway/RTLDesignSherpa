@@ -77,6 +77,25 @@ module formal_cmd_arb_frfcfs #(
     // a_no_col_after_ap (every task) checks no column reaches a bank its
     // auto-precharge has closed.
     parameter int AGSR     = 0,
+    // memory-controllers BUG-007 gaps 1, 2 and 4 (2026-12-04), each the DUT
+    // parameter of the same name: PE = PRE_EARLY (the demand PRE classifies
+    // behind its bank's last column and holds at the fire stage), AOC =
+    // AP_ON_CONFLICT (a column auto-precharges on a queued other-row demand),
+    // RDP = RD_PRIO (the read-priority direction register; its thresholds are
+    // shrunk to RDP_STARVE / RDP_BURST / RDP_IDLE so a turn both ways fits the
+    // bmc depth). ANL = ANRE_LANE, REFE = REF_EARLY, ADO = AP_DRAIN_OPEN
+    // (the same item's bank-interleave, refresh-turn and open-page close
+    // terms). prove_fr36 / cover_fr36 are pumice's build with all six.
+    // a_pre_live and a_ap_no_sibling (every task) are the properties they lean on.
+    parameter int ADO      = 0,    // AP_DRAIN_OPEN
+    parameter int ANL      = 0,    // ANRE_LANE (needs ANRE)
+    parameter int REFE     = 0,    // REF_EARLY
+    parameter int PE       = 0,
+    parameter int AOC      = 0,
+    parameter int RDP      = 0,
+    parameter int RDP_STARVE = 4,
+    parameter int RDP_BURST  = 2,
+    parameter int RDP_IDLE   = 3,
     parameter int ISSUE019 = 0,
     // DUAL: build the arbiter's TASK-047 row lane, its runtime enable free.
     // The rank-global windows are then checked over BOTH lanes' ACTs, plus the
@@ -193,7 +212,16 @@ module formal_cmd_arb_frfcfs #(
         .PREPICK_AP_LAST(PAL != 0),
         .AP_NEXT_ROW_EARLY(ANRE != 0),
         .ROW_HIT_HELD(RHH != 0),
-        .AP_GUARD_SAME_ROW(AGSR != 0)
+        .AP_GUARD_SAME_ROW(AGSR != 0),
+        .PRE_EARLY(PE != 0),
+        .ANRE_LANE(ANL != 0),
+        .AP_DRAIN_OPEN(ADO != 0),
+        .REF_EARLY(REFE != 0),
+        .AP_ON_CONFLICT(AOC != 0),
+        .RD_PRIO(RDP != 0),
+        .RD_PRIO_WR_STARVE(RDP_STARVE),
+        .RD_PRIO_WR_BURST(RDP_BURST),
+        .RD_PRIO_IDLE(RDP_IDLE)
     ) u_arb (
         .aclk(aclk), .aresetn(aresetn),
         .page_policy_i(page_policy_i), .dual_issue_en_i(dual_issue_en_i),
@@ -356,6 +384,26 @@ module formal_cmd_arb_frfcfs #(
         end
     end
 
+    // a live entry on the firing column's (bank, row), other than the slot
+    // firing (its sch_valid drops only after the fire)
+    reg f_sibling;
+    integer si;
+    always @(*) begin
+        f_sibling = 1'b0;
+        for (si = 0; si < NE; si = si + 1) begin
+            if ((rd_sch_valid_i[si] || rd_sch_pend_i[si])
+                && !(evt_rd_o && (rd_issue_slot_o == si[PTRW-1:0]))
+                && (rd_sch_bank_i[si*BKW +: BKW] == evt_bank_o)
+                && (rd_sch_row_i[si*RW +: RW] == evt_row_o))
+                f_sibling = 1'b1;
+            if ((wr_sch_valid_i[si] || wr_sch_pend_i[si])
+                && !(evt_wr_o && (wr_commit_slot_o == si[PTRW-1:0]))
+                && (wr_sch_bank_i[si*BKW +: BKW] == evt_bank_o)
+                && (wr_sch_row_i[si*RW +: RW] == evt_row_o))
+                f_sibling = 1'b1;
+        end
+    end
+
     // =====================================================================
     // THE ISSUE-019 PROPERTIES
     // =====================================================================
@@ -406,6 +454,32 @@ module formal_cmd_arb_frfcfs #(
         // column may fire to it in between, whatever the bank image says.
         if (evt_rd_o || evt_wr_o)
             a_no_col_after_ap: assert (!f_ap_closed[evt_bank_o]);
+
+        // BUG-007 gap 1 (PRE_EARLY holds a PRE at the fire stage): a main-lane
+        // PRE fires only with its bank's LIVE readiness (tRAS / tRTP / tWR
+        // met, no auto-precharge pending) -- the hold waits, it never fires
+        // early. (Readiness, not row_active: this environment drives the two
+        // independently; mc_bank_timer's safe_pre_o implies the row is open.)
+        if (evt_pre_o)
+            a_pre_live: assert (bank_pre_ready_i[evt_bank_o]);
+
+        // BUG-007 gap 3 and the refresh turn (ANRE_LANE waives the fired-ACT
+        // guard for the AP's next-row ACT; REF_EARLY classifies the ACT
+        // behind a REF early): every ACT, either lane, fires only to a bank
+        // whose LIVE readiness says closed with tRP / tRC met -- the early
+        // classify is held at the fire stage, never let through. (tRFC is
+        // a_trfc_spacing.)
+        if (evt_act_o)
+            a_act_live: assert (bank_act_ready_i[evt_bank_o]);
+        if (row2_act_o)
+            a_act2_live: assert (bank_act_ready_i[row2_bank_o]);
+
+        // BUG-007 gap 2 (AP_ON_CONFLICT adds a reason to close): whatever
+        // armed it, an auto-precharge column never fires while another entry
+        // to its (bank, row) is live in either direction, valid or pending --
+        // closing under a sibling re-opens the row and can swap write data.
+        if ((evt_rd_o || evt_wr_o) && evt_ap_o)
+            a_ap_no_sibling: assert (!f_sibling);
     end
 
     // BUG-007 tracker: banks closed by a fired AP column, reopened by an ACT
@@ -440,6 +514,53 @@ module formal_cmd_arb_frfcfs #(
     always @(*) if (aresetn)
         c_close_b2b: cover ((evt_rd_o || evt_wr_o) && f_prev_col && (f_prev_bank == evt_bank_o)
                             && (page_policy_i == 2'h1) && !ap_mode_en_i);
+    // BUG-007 non-vacuity (cover_fr36). PE: a PRE two cycles after a column
+    // to its bank (the earliest the pipeline allows: the PRE enters the
+    // pre-pick only once the column has left it). NOT a discriminator: this
+    // environment's CAM fields are free, so an entry can change bank between
+    // classify and STAGE-1b, and the build without PRE_EARLY reaches it too
+    // (checked 2026-12-04); PRE_EARLY's gain is measured on the perf proxy,
+    // its safety is a_pre_live.
+    // AOC: an auto-precharge under open page with the drain close unarmed,
+    // i.e. one only the conflict could have asked for. RDP: both turns.
+    reg f_seen_rd, f_seen_wr;
+    reg f_prev2_col; reg [BKW-1:0] f_prev2_bank;
+    // open page, no runtime policy, for the last four cycles: the column's
+    // static AP bit (pre-pick r_ap_snap) was sampled inside that span
+    // open page with no runtime policy every cycle since reset (sticky): a
+    // held pipe can carry a column's static AP bit (r_ap_snap) from
+    // arbitrarily far back
+    reg f_open_always;
+    always @(posedge aclk)
+        if (!aresetn) f_open_always <= 1'b1;
+        else if (!((page_policy_i == 2'h0) && !ap_mode_en_i)) f_open_always <= 1'b0;
+    always @(posedge aclk) begin
+        f_prev2_col  <= f_prev_col;
+        f_prev2_bank <= f_prev_bank;
+    end
+    always @(posedge aclk) begin
+        if (!aresetn) begin f_seen_rd <= 1'b0; f_seen_wr <= 1'b0; end
+        else begin
+            if (evt_rd_o) f_seen_rd <= 1'b1;
+            if (evt_wr_o) f_seen_wr <= 1'b1;
+        end
+    end
+    always @(*) if (aresetn) begin
+        c_pre_after_col: cover (evt_pre_o && f_prev2_col && (f_prev2_bank == evt_bank_o));
+        // (only where something can arm it: unreachable by design otherwise)
+        if (AOC != 0 || ADO != 0)
+            c_ap_conflict: cover ((evt_rd_o || evt_wr_o) && evt_ap_o && f_open_always
+                                  && (page_policy_i == 2'h0) && !ap_mode_en_i
+                                  && !drain_close_ok_i[evt_bank_o]);
+        c_turn_to_wr:    cover (evt_wr_o && f_seen_rd);
+        c_turn_to_rd:    cover (evt_rd_o && f_seen_wr);
+        // REFE: the first ACT behind a REF the cycle the recovery counter
+        // clears (it loads the cycle after the REF fires, so that is age
+        // tRFC + 1). Without REF_EARLY the classify waits for the clear and
+        // the pipe adds its three stages.
+        if (REFE != 0)
+            c_act_on_trfc: cover (evt_act_o && seen_ref && (age_ref == t_rfc_i[AW-1:0] + 10'd1));
+    end
 
     // =====================================================================
     // DOUBLE ISSUE (memory-controllers MC-009, 2026-11-07). The scheduling

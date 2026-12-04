@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-012** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-013** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 3 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 4 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 8 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -23,6 +23,10 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **ISSUE-012** -- FR-FCFS writes 10 % behind BANK_PICK on bank_interleave
+  `col_major` AxLEN 16 (487 vs 543 MB/s; reads level): about 1,500 explicit
+  PREs where the static close should auto-precharge every column, BANK_PICK
+  about 40. Filed 2026-12-04 from BUG-007. [open/ISSUE-012.md](open/ISSUE-012.md).
 - **ISSUE-009** -- three pumice board cells (`col_major_bl4` write,
   `multigen` `col_major_interleaved_bl8`, close-page `mixed_bl8`) take one of
   two levels per board programming, whatever the bitstream, and

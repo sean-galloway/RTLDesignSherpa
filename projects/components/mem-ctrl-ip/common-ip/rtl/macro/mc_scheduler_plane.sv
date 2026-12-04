@@ -59,6 +59,32 @@ module mc_scheduler_plane
     parameter bit PREPICK_AP_LAST = 1'b1,  // FR-FCFS: the pre-pick close-on-drain hint (MC-031; 0 = the fire stage's live check alone)
     parameter bit AP_NEXT_ROW_EARLY = 1'b0, // FR-FCFS: the read-side row turn behind an auto-precharge one cycle shorter (MC-032; 0 = the arbiter before)
     parameter bit AP_GUARD_SAME_ROW = 1'b0, // FR-FCFS: the AP column guard only for a candidate on a different row from a column in flight on its bank (memory-controllers BUG-007; 0 = the guard before)
+    // FR-FCFS core knobs, memory-controllers BUG-007 (each 0 = the arbiter
+    // before; see mc_cmd_arb_frfcfs for the mechanism and the measurements):
+    //   PRE_EARLY        the demand PRE classifies with its bank's last column
+    //                    still in the pipe, held at the fire stage (gap 1)
+    //   AP_ON_CONFLICT   a column with no live same-row entry auto-precharges
+    //                    when another row's demand is queued on its bank (gap 2)
+    //   FR_AP_DRAIN_OPEN close on drain under legacy open page, no runtime
+    //                    policy, as BANK_PICK's build (gap 2; measured, not taken)
+    //   FR_ANRE_LANE     AP_NEXT_ROW_EARLY's ACT also beside pending columns when
+    //                    the row lane runs, fired-ACT guard waived (gap 3)
+    //   FR_REF_EARLY     the refresh drain PRE and the ACT behind a REF classify
+    //                    early and hold at the fire stage (the refresh turn)
+    //   FR_RD_PRIO       read-priority direction register in place of the
+    //                    write-drain watermarks (gap 4); FR_WR_STARVE cycles a
+    //                    write may wait, FR_WR_BURST write columns per hold
+    //                    (0 = no cap), FR_DIR_IDLE cycles without an owner
+    //                    column before the other side takes the bus
+    parameter bit PRE_EARLY         = 1'b0,
+    parameter bit AP_ON_CONFLICT    = 1'b0,
+    parameter bit FR_AP_DRAIN_OPEN  = 1'b0,
+    parameter bit FR_ANRE_LANE      = 1'b0,
+    parameter bit FR_REF_EARLY      = 1'b0,
+    parameter bit FR_RD_PRIO        = 1'b0,
+    parameter int FR_WR_STARVE      = 512,
+    parameter int FR_WR_BURST       = 128,
+    parameter int FR_DIR_IDLE       = 32,
     parameter bit ROW_HIT_HELD = 1'b0,      // FR-FCFS: the row hit held per store slot (mc_row_hit_track, MC-033 cut 1); needs rd/wr_push_* and a store with WR_MERGE_EN = 0. 0 = the per-entry compares
     // DUAL_ISSUE: the pick core's row lane (pumice TASK-047 on the FR-FCFS
     // arbiter; memory-controllers MC-014 on mc_cmd_arb_bank). A demand ACT / PRE
@@ -1011,6 +1037,15 @@ module mc_scheduler_plane
         .PREPICK_AP_LAST(PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY(AP_NEXT_ROW_EARLY),
         .AP_GUARD_SAME_ROW(AP_GUARD_SAME_ROW),
+        .PRE_EARLY   (PRE_EARLY),
+        .AP_ON_CONFLICT(AP_ON_CONFLICT),
+        .AP_DRAIN_OPEN(FR_AP_DRAIN_OPEN),
+        .ANRE_LANE   (FR_ANRE_LANE),
+        .REF_EARLY   (FR_REF_EARLY),
+        .RD_PRIO     (FR_RD_PRIO),
+        .RD_PRIO_WR_STARVE(FR_WR_STARVE),
+        .RD_PRIO_WR_BURST (FR_WR_BURST),
+        .RD_PRIO_IDLE     (FR_DIR_IDLE),
         .ROW_HIT_HELD(ROW_HIT_HELD_EFF),
         .DUAL_ISSUE  (DUAL_ISSUE),
         .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES)

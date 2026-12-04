@@ -145,6 +145,46 @@ module pumice_core
     // only against a column on a different row: close_page col_major AxLEN 4
     // 123 / 136 -> 232 / 286 MB/s on the proxy (floor 240 / 300).
     parameter bit AP_GUARD_SAME_ROW = 1'b1,
+    // PRE_EARLY (memory-controllers BUG-007 gap 1): the FR-FCFS demand PRE
+    // classifies while its bank's last column is still in the pick pipeline
+    // and holds at the fire stage for tRTP / tWR, instead of waiting for the
+    // column to clear the pipe and walking the three pick stages behind it.
+    parameter bit PRE_EARLY = 1'b1,
+    // AP_ON_CONFLICT (memory-controllers BUG-007 gap 2): an FR-FCFS column
+    // auto-precharges when no same-row entry is live and another row's demand
+    // is queued on its bank, in every page mode (page mode 0 never arms the
+    // drain close, so it paid a demand PRE per row).
+    parameter bit AP_ON_CONFLICT = 1'b1,
+    // FR_AP_DRAIN_OPEN (memory-controllers BUG-007 gap 2): under page mode 0
+    // with the legacy policy OPEN (the board's open_page preset) an FR-FCFS
+    // column would auto-precharge whenever no same-row entry is live, as
+    // BANK_PICK's build close-on-drain does there. Measured and NOT taken:
+    // +22 MB/s on open_page random and +4 / +6 on col_ilv in the char proxy,
+    // but it chops page-hit streams whose window runs dry and breaks the
+    // fixed_open mode switch (eight pumice_core cells; BUG-007).
+    parameter bit FR_AP_DRAIN_OPEN = 1'b0,
+    // FR_RD_PRIO (memory-controllers BUG-007 gap 4): the FR-FCFS core's
+    // read-priority direction register in place of the SCHED_WR_WM watermark
+    // drain: reads own the column bus uncapped, the writes take it after
+    // FR_WR_STARVE cycles of waiting, when the reads run dry or stall
+    // FR_DIR_IDLE cycles, and hold it for at most FR_WR_BURST columns. The
+    // other direction's row commands only prepare banks the owner is not
+    // using. Constants (BANK_PICK's MC-024 values); the watermark CSRs are
+    // inert with it on.
+    parameter bit FR_RD_PRIO   = 1'b1,
+    // FR_REF_EARLY (memory-controllers BUG-007): the FR-FCFS refresh turn on
+    // the floor -- the drain PRE held at the fire stage for tWR instead of
+    // re-guarded behind the last column, the ACT behind the REF classified
+    // while tRFC counts and held for the rest.
+    parameter bit FR_REF_EARLY = 1'b1,
+    // FR_ANRE_LANE (memory-controllers BUG-007 gap 3): with the row lane on,
+    // the read auto-precharge's next-row ACT classifies in the RDA's fire
+    // cycle even beside other banks' pending columns (it rides lane 2), so
+    // bank_interleave col_major AxLEN 4 reads each bank at tRC, not tRC + 1.
+    parameter bit FR_ANRE_LANE = 1'b1,
+    parameter int FR_WR_STARVE = 512,
+    parameter int FR_WR_BURST  = 128,
+    parameter int FR_DIR_IDLE  = 32,
     // ROW_HIT_HELD (memory-controllers MC-033 cut 1): the FR-FCFS classify
     // reads a row-hit bit held per CAM slot (mc_row_hit_track) instead of
     // comparing every entry's row against its bank's open row. Same pick,
@@ -873,6 +913,15 @@ module pumice_core
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
         .AP_GUARD_SAME_ROW (AP_GUARD_SAME_ROW),
+        .PRE_EARLY         (PRE_EARLY),
+        .AP_ON_CONFLICT    (AP_ON_CONFLICT),
+        .FR_RD_PRIO        (FR_RD_PRIO),
+        .FR_REF_EARLY      (FR_REF_EARLY),
+        .FR_ANRE_LANE      (FR_ANRE_LANE),
+        .FR_AP_DRAIN_OPEN  (FR_AP_DRAIN_OPEN),
+        .FR_WR_STARVE      (FR_WR_STARVE),
+        .FR_WR_BURST       (FR_WR_BURST),
+        .FR_DIR_IDLE       (FR_DIR_IDLE),
         .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),

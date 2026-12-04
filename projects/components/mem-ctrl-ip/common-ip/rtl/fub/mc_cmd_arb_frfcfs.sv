@@ -131,6 +131,95 @@ module mc_cmd_arb_frfcfs
     // different row from a column in flight on its bank (pre-pick either
     // direction, output register). 0 = the guard before.
     parameter bit AP_GUARD_SAME_ROW = 1'b0,
+    // PRE_EARLY (memory-controllers BUG-007 gap 1): the demand PRE classifies
+    // while its bank's last column is still in the pick pipeline. A PRE used
+    // to wait until every column to the bank had left the pipe and the
+    // fired-command guards (r_guard0/1) had run out, then walk the three pick
+    // stages: RD -> PRE 6 cycles against tRTP 1 (open_page col_major). With
+    // this set a row-miss entry classifies as a PRE once no live entry still
+    // hits the bank's open row outside the pipeline (w_bk_open_dmd), no row
+    // command to the bank is in flight or just fired, and the bank is not
+    // auto-precharging; the column guards are waived for it. STAGE-1b still
+    // keeps it out of the pre-pick while a column to the bank sits there, so
+    // it can never overtake that column. The fire stage HOLDS a PRE whose
+    // bank is open and whose tRTP / tWR / tRAS is still counting within the
+    // lookahead (w_pre_hold) instead of dropping it. 0 = the arbiter before.
+    parameter bit PRE_EARLY = 1'b0,
+    // AP_ON_CONFLICT (memory-controllers BUG-007 gap 2): a column also
+    // auto-precharges when no same-row entry is live in either direction
+    // (w_ap_sibling, as for every AP) and another row's demand is queued on
+    // its bank (w_ap_conflict: a live entry, valid or pending, on the bank and
+    // another row -- the sibling scan's other half). That close is due
+    // anyway -- the queued miss needs a PRE
+    // -- and the AP takes it for free at tRTP / tWR + tRP_AP instead of a
+    // demand PRE through the pick. Independent of the page mode: page mode 0
+    // (legacy open page) never arms drain_close_ok_i, so FR-FCFS paid a
+    // demand PRE per row there where BANK_PICK's build close-on-drain
+    // auto-precharged. Only a known conflict closes; a drained queue still
+    // leaves the row open (the open-page promise to a late same-row access).
+    // 0 = the arbiter before.
+    parameter bit AP_ON_CONFLICT = 1'b0,
+    // RD_PRIO (memory-controllers BUG-007 gap 4): a direction register owns
+    // the column bus, in place of the write-drain watermarks. FR-FCFS had no
+    // direction state: outside a write drain a read column was preferred, but
+    // a read whose row was closed needed a PRE on a bank the writers kept
+    // hitting, row hits beat it every cycle, and the reads waited out the
+    // whole write stream (four-generator mixed: read latency max 2,960
+    // cycles). With this set:
+    //   * only the owning direction's columns are picked (STAGE-1b drops the
+    //     other's, the pick comb gates them); the other direction's ACT / PRE
+    //     only on banks where the owner has no live entry (r_bk_*_dmd), so it
+    //     prepares idle banks and never closes the owner's rows;
+    //   * reads own by default and run uncapped; the register turns to the
+    //     writes when a write has waited RD_PRIO_WR_STARVE cycles with no
+    //     write column fired, when the reads run dry, or when the owner has
+    //     fired no column for RD_PRIO_IDLE cycles with the other side queued;
+    //   * a write hold ends after RD_PRIO_WR_BURST columns (0 = none) with
+    //     reads queued, or when the writes run dry (valid or pending).
+    // The same policy as BANK_PICK's HAS_RD_PRIO register (MC-024), on the
+    // FR-FCFS pick. 0 = the watermark drain, bit-identical.
+    // ANRE_LANE (memory-controllers BUG-007 gap 3): AP_NEXT_ROW_EARLY's
+    // RDA-fire-cycle ACT classify, also with other banks' columns pending
+    // when the row lane is running (it rides lane 2 and holds there), and
+    // with the fired-ACT guard waived for it. bank_interleave col_major
+    // AxLEN 4: each bank's next ACT one cycle after tRC, 378 MB/s reads
+    // against BANK_PICK's 448. Needs AP_NEXT_ROW_EARLY. 0 = the arbiter before.
+    parameter bit ANRE_LANE         = 1'b0,
+    // REF_EARLY (memory-controllers BUG-007, the refresh turn): a refresh
+    // cost FR-FCFS four cycles more than BANK_PICK on a streaming row (proxy
+    // row_major: last WR -> drain PRE 4 against tWR 3, PRE -> first ACT 18
+    // against 15). Two terms: the refresh drain PRE is guarded only against
+    // row commands in flight or just fired (not the fired-column guard; the
+    // fire stage holds it for tWR / tRTP, as PRE_EARLY's hold), and the ACT
+    // behind a REF classifies while tRFC is still counting -- the classify at
+    // three cycles to go, STAGE-1b at two, the pick at one -- and the fire
+    // stage, which now checks tRFC itself, HOLDS it for the rest. 0 = the
+    // arbiter before. Needs PRE_EARLY for the PRE hold.
+    parameter bit REF_EARLY         = 1'b0,
+    // AP_DRAIN_OPEN (memory-controllers BUG-007 gap 2, the decision): under
+    // the legacy page policy OPEN with no runtime policy (ap_mode_en_i 0:
+    // page mode 0, the board's open_page preset) a column auto-precharges
+    // whenever no same-row entry is live in either direction (w_ap_sibling)
+    // -- the close-on-drain BANK_PICK's build applies there, which page mode
+    // 0 never armed for FR-FCFS (drain_close_ok_i stays 0). Measured before
+    // taking it, against AP_ON_CONFLICT alone on the open_page preset (proxy,
+    // MB/s write / read): random 524 / 552 -> 536 / 562, col_ilv 573 / 565
+    // -> 577 / 571, incremental and row_major unchanged or up, col_major and
+    // mixed unchanged. NOT TAKEN for pumice (pumice_core 0): it fails eight
+    // pumice_core cells on the two geometries -- a page-hit read stream under
+    // a 200-cycle read latency closes its row whenever the window runs dry
+    // (window throughput 0.91 -> 0.80, board geometry 0.30 -> 0.23), the
+    // write-ceiling / refresh-bubble / paging-sweep W runs chop, and
+    // fixed_open's mode switch fails because mc_page_policy records a mode-0
+    // auto-precharge as a predicted close and then vetoes the mode-3 timeout
+    // (BANK_PICK's build close fails that cell the same way, MC-034). Page
+    // mode 4 (hybrid) also runs with ap_mode_en_i 0, so with this set its
+    // drained-queue close would not be history-gated. 0 = the arbiter before.
+    parameter bit AP_DRAIN_OPEN     = 1'b0,
+    parameter bit RD_PRIO           = 1'b0,
+    parameter int RD_PRIO_WR_STARVE = 512,
+    parameter int RD_PRIO_WR_BURST  = 128,
+    parameter int RD_PRIO_IDLE      = 32,
     parameter int MAINT_EXTRA_WIDTH = 1, // width of maint_extra_i; pumice maps trn_cmd_mrr, andesite maps mpc[5:0]
     // DUAL_ISSUE (pumice TASK-047): a second, ROW-only output lane. While the
     // main lane carries a demand column, a ready demand ACT or PRE to a
@@ -467,6 +556,25 @@ module mc_cmd_arb_frfcfs
     assign w_col_row_ok = bank_row_active_i[RK0][r_bank]
                         && (bank_open_row_i[RK0][r_bank] == r_row);
 
+    // ---- REF recovery (tRFC) -----------------------------------------------
+    logic [15:0] r_rfc_cnt;
+    logic        w_rfc_busy;
+    assign w_rfc_busy = (r_rfc_cnt != 16'd0);
+    // REF_EARLY: the ACT gates by stage -- classify, STAGE-1b, pick -- each
+    // open once tRFC ends within the stages left to the fire (3 / 2 / 1);
+    // the fire stage holds the ACT for what remains (w_act_hold). Off, all
+    // three are w_rfc_busy.
+    // The three thresholds are flops loaded from the counter's NEXT value
+    // (handbook registered-status-outputs), cycle-exact to the compares on
+    // r_rfc_cnt: a 16-bit magnitude compare at the head of the ACT gate sat
+    // on the arbiter's worst path with REF_EARLY on (the gate -> the lane-2
+    // pick -> the speculative-hit compare -> classify; OOC 2026-12-04, 18
+    // levels, 0.16 ns against 1.3 registered). Off, they are unused.
+    logic        r_rfc_gt1, r_rfc_gt2, r_rfc_gt3;
+    logic        w_rfc_cls_blk, w_rfc_1b_blk, w_rfc_pick_blk;
+    assign w_rfc_cls_blk  = REF_EARLY ? r_rfc_gt3 : w_rfc_busy;
+    assign w_rfc_1b_blk   = REF_EARLY ? r_rfc_gt2 : w_rfc_busy;
+    assign w_rfc_pick_blk = REF_EARLY ? r_rfc_gt1 : w_rfc_busy;
     logic w_out_safe, w_out_reject, w_out_hold;
     always_comb begin
         w_out_safe = 1'b1;
@@ -474,7 +582,8 @@ module mc_cmd_arb_frfcfs
                                                   && bank_act_ready_i [RK0][r_bank]
                                                   && tfaw_ok_i[RK0] && trrd_ok_i[RK0]
                                                   && w_trrd_ls_ok
-                                                  && !w_zq_busy;
+                                                  && !w_zq_busy
+                                                  && !(REF_EARLY && w_rfc_busy);
         else if (r_do_rd || r_do_wr)  w_out_safe = !maint_busy_i && bank_rdwr_ready_i[RK0][r_bank]
                                                   && w_col_row_ok
                                                   && w_tccd_ls_ok
@@ -508,19 +617,30 @@ module mc_cmd_arb_frfcfs
     // tRCD, and bank_rdwr_ready_la_i confirms the wait is within the
     // lookahead depth -- a column that is not within reach (an AP pending on
     // the bank, say) is dropped.
-    logic w_act_hold, w_col_hold;
+    //
+    // PRE_EARLY: HOLD a PRE whose bank is open on the live image and whose
+    // tRAS / tRTP / tWR is still counting within the lookahead (the early PRE
+    // behind its bank's last column): bounded by the timer, like the column
+    // hold. A PRE whose bank is not open, or is auto-precharging (the
+    // lookahead reads not-safe then), is dropped as before.
+    logic w_act_hold, w_col_hold, w_pre_hold;
+    assign w_pre_hold   = PRE_EARLY && r_do_pre
+                          && bank_row_active_i[RK0][r_bank]
+                          && !bank_pre_ready_i[RK0][r_bank]
+                          && bank_pre_ready_la_i[RK0][r_bank];
     assign w_act_hold   = r_do_act
                           && ((bank_act_ready_i[RK0][r_bank]
                                && !(tfaw_ok_i[RK0] && trrd_ok_i[RK0]))
                               || (!bank_row_active_i[RK0][r_bank]
                                   && !bank_act_ready_i[RK0][r_bank])
                               || (CLOSE_ON_DRAIN && r_ap_closing[r_bank]
-                                  && !bank_act_ready_i[RK0][r_bank]));
+                                  && !bank_act_ready_i[RK0][r_bank])
+                              || (REF_EARLY && w_rfc_busy));
     assign w_col_hold   = (r_do_rd || r_do_wr) && w_col_row_ok
                           && !bank_rdwr_ready_i[RK0][r_bank]
                           && bank_rdwr_ready_la_i[RK0][r_bank];
     assign w_out_hold   = r_pick_valid && !maint_busy_i && !w_zq_busy
-                          && (w_act_hold || w_col_hold);
+                          && (w_act_hold || w_col_hold || w_pre_hold);
     assign w_out_reject = r_pick_valid && !w_out_safe && !w_out_hold;
     assign w_out_ready  = !r_pick_valid || (cmd_ready_i && !w_out_hold) || w_out_reject;
     assign w_fire_out   = r_pick_valid && cmd_ready_i && w_out_safe;
@@ -618,6 +738,9 @@ module mc_cmd_arb_frfcfs
     // per-entry inflight masks and the forward tCCD flag.
     assign w_act_guard = w_if_act_pre | w_act_out | w_act_pick | r_actg0 | r_actg1
                        | w2_act_out | w2_act_pick;
+    // ANRE_LANE: the same guard without the fired-ACT history
+    logic [NUM_BANKS-1:0] w_act_guard_nf;
+    assign w_act_guard_nf = w_if_act_pre | w_act_out | w_act_pick | w2_act_out | w2_act_pick;
 
     logic [NUM_BANKS-1:0] w_col_inflight_guard;
     assign w_col_inflight_guard = w_if_col_pre;          // registered shadow only (MC-009)
@@ -803,10 +926,20 @@ module mc_cmd_arb_frfcfs
     logic [NUM_BANKS-1:0] w_pre_col_guard;
     assign w_pre_col_guard = r_preguard0 | r_preguard1 | r_preguard2;
 
-    // ---- REF recovery (tRFC) -----------------------------------------------
-    logic [15:0] r_rfc_cnt;
-    logic        w_rfc_busy;
-    assign w_rfc_busy = (r_rfc_cnt != 16'd0);
+    // REF_EARLY: the refresh drain PRE's guard without the column terms (the
+    // fired-column r_guard0/1, a column in the pre-pick or the output
+    // register). The refresh branch outranks every demand column in the pick,
+    // so a column in the pre-pick cannot fire ahead of the drain anyway (and
+    // meets a closed row at the fire stage if it comes later); a column in
+    // the output register leaves before the PRE can enter it; the fire stage
+    // holds the PRE for tWR / tRTP (w_pre_hold). What stays: a row command
+    // to the bank in flight or fired within the image lag, and a bank
+    // closing on its own (auto-precharge).
+    logic [NUM_BANKS-1:0] w_guarded_drain_rf;
+    assign w_guarded_drain_rf = r_actg0 | r_actg1 | w_pre_col_guard | r_pre_closing
+                              | r_ap_closing | w_ap_col_guard
+                              | w_if_act_pre | w_if_preact_out;
+
     // A granted REF / REFpb sitting in the output register (pumice BUG-033,
     // 2026-11-07). It fires this cycle at the earliest and r_rfc_cnt loads the
     // cycle AFTER the fire, so w_rfc_busy is still 0 in the fire cycle. The
@@ -908,25 +1041,35 @@ module mc_cmd_arb_frfcfs
     // policy has armed the bank (drain_close_ok_i) it closes on it. Same
     // predicate as the candidate (CLOSE_ON_DRAIN, the arming), evaluated once
     // on the live pool instead of on an age-order proxy.
+    // AP_ON_CONFLICT: the same scan's other half -- a live entry on the
+    // column's bank and a DIFFERENT row (w_ap_conflict). From the live pool
+    // against the column's own row, so it is exact the cycle a row opens
+    // (a registered bank image would miss the first column after an ACT).
+    logic w_ap_conflict;
     always_comb begin
-        w_ap_sibling = 1'b0;
+        w_ap_sibling  = 1'b0;
+        w_ap_conflict = 1'b0;
         if (r_pick_valid && (r_do_rd || r_do_wr)) begin
             for (int j = 0; j < NUM_ENTRIES; j++) begin
                 if ((rd_sch_valid_i[j] || rd_sch_pend_i[j])
                     && !(r_do_rd && (j == int'(r_issue_slot)))
-                    && (f_bank(rd_sch_bank_i, PTRW'(j)) == r_bank)
-                    && (f_row (rd_sch_row_i,  PTRW'(j)) == r_row))
-                    w_ap_sibling = 1'b1;
+                    && (f_bank(rd_sch_bank_i, PTRW'(j)) == r_bank)) begin
+                    if (f_row(rd_sch_row_i, PTRW'(j)) == r_row) w_ap_sibling  = 1'b1;
+                    else                                        w_ap_conflict = 1'b1;
+                end
                 if ((wr_sch_valid_i[j] || wr_sch_pend_i[j])
                     && !(r_do_wr && (j == int'(r_commit_slot)))
-                    && (f_bank(wr_sch_bank_i, PTRW'(j)) == r_bank)
-                    && (f_row (wr_sch_row_i,  PTRW'(j)) == r_row))
-                    w_ap_sibling = 1'b1;
+                    && (f_bank(wr_sch_bank_i, PTRW'(j)) == r_bank)) begin
+                    if (f_row(wr_sch_row_i, PTRW'(j)) == r_row) w_ap_sibling  = 1'b1;
+                    else                                        w_ap_conflict = 1'b1;
+                end
             end
         end
     end
     logic w_ap_last;
-    assign w_ap_last = CLOSE_ON_DRAIN && drain_close_ok_i[r_bank];
+    assign w_ap_last = (CLOSE_ON_DRAIN && drain_close_ok_i[r_bank])
+                     || (AP_ON_CONFLICT && w_ap_conflict)
+                     || (AP_DRAIN_OPEN && !ap_mode_en_i && (page_policy_i == PAGE_POLICY_OPEN));
     assign w_ap_fire = r_pick_valid && (r_do_rd || r_do_wr)
                      && (r_ap_out || w_ap_last) && !w_ap_sibling;
 
@@ -1004,6 +1147,64 @@ module mc_cmd_arb_frfcfs
     logic [NUM_BANKS-1:0] w_bk_col_hitx; // AP_GUARD_SAME_ROW: the in-flight guard's other terms
     logic [NUM_BANKS-1:0] w_bk_act_ok;   // a miss may classify as an ACT
     logic [NUM_BANKS-1:0] w_bk_pre_ok;   // a conflict may classify as a PRE
+    logic [NUM_BANKS-1:0] w_bk_pre_early; // PRE_EARLY: ... with its last column still in the pipe
+
+    // Per-entry row hit against the registered bank image (the held bit, or
+    // the compare), shared by the classify and the per-bank demand scans.
+    logic [POOL-1:0] w_pool_phit;
+    always_comb begin
+        for (int e = 0; e < POOL; e++) begin
+            automatic logic [BKW-1:0]       hbank = f_pool_bank(PTXW'(e));
+            automatic logic [ROW_WIDTH-1:0] hrow  = f_pool_row(PTXW'(e));
+            w_pool_phit[e] = ROW_HIT_HELD ? pool_hit[e]
+                                          : (r_bank_row_active[RK0][hbank]
+                                             && (hrow == r_bank_open_row[RK0][hbank]));
+        end
+    end
+
+    // Per-bank demand on the open row (PRE_EARLY), over the live pool (valid
+    // or pending, either direction), leaving out the columns already in the
+    // pick pipeline (pre-pick, output register): those leave before the PRE
+    // can.
+    // RD_PRIO: under the direction register only the OWNER's open-row demand
+    // holds the early PRE back -- the other direction's columns cannot fire.
+    // r_bk_rd_dmd / r_bk_wr_dmd: a live entry of that direction on the bank
+    // (registered), for the non-owner row-command exclusion at STAGE-1b.
+    logic                 r_dir_w;   // RD_PRIO: 1 = the writes own the column bus
+    logic [NUM_BANKS-1:0] w_bk_open_dmd;
+    logic [NUM_BANKS-1:0] w_bk_open_rd, w_bk_open_wr, w_bk_rd_dmd, w_bk_wr_dmd;
+    logic [NUM_BANKS-1:0] r_bk_rd_dmd, r_bk_wr_dmd;
+    always_comb begin
+        w_bk_open_rd = '0; w_bk_open_wr = '0;
+        w_bk_rd_dmd  = '0; w_bk_wr_dmd  = '0;
+        for (int e = 0; e < POOL; e++) begin
+            automatic logic           mdir  = (e >= NUM_ENTRIES);
+            automatic logic [PTRW-1:0] mslot = PTRW'(mdir ? (e - NUM_ENTRIES) : e);
+            automatic logic [BKW-1:0] mbank = f_pool_bank(PTXW'(e));
+            automatic logic           minfl = mdir ? w_wr_col_inflight_ent[mslot]
+                                                   : w_rd_col_inflight_ent[mslot];
+            if (pool_live[e] && w_pool_phit[e] && !minfl) begin
+                if (mdir) w_bk_open_wr[mbank] = 1'b1;
+                else      w_bk_open_rd[mbank] = 1'b1;
+            end
+            if (pool_live[e]) begin
+                if (mdir) w_bk_wr_dmd[mbank] = 1'b1;
+                else      w_bk_rd_dmd[mbank] = 1'b1;
+            end
+        end
+        w_bk_open_dmd = !PRE_EARLY ? '0
+                      : !RD_PRIO   ? (w_bk_open_rd | w_bk_open_wr)
+                      : r_dir_w    ? w_bk_open_wr : w_bk_open_rd;
+    end
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_bk_rd_dmd <= '0; r_bk_wr_dmd <= '0;
+        end else begin
+            r_bk_rd_dmd   <= RD_PRIO ? w_bk_rd_dmd : '0;
+            r_bk_wr_dmd   <= RD_PRIO ? w_bk_wr_dmd : '0;
+        end
+    )
+
     always_comb begin
         for (int b = 0; b < NUM_BANKS; b++) begin
             // TASK-044 early ACT: the bank is closing (AP drain, demand PRE
@@ -1017,10 +1218,18 @@ module mc_cmd_arb_frfcfs
             // with other banks' columns ready, the hold costs them more than
             // the cycle it saves (bank_interleave col_major BL16 read 571 ->
             // 544 on the proxy, 574 -> 542 on the board, ungated).
+            // ANRE_LANE: with the row lane running, the read AP's next-row ACT
+            // classifies in the RDA's fire cycle even with other banks'
+            // columns pending -- it rides lane 2 beside them and holds there,
+            // not in the main lane -- and the fired-ACT guard (r_actg0/1, the
+            // stale image after the ACT that opened the closing row) is
+            // waived for it: the bank is closing, so a new ACT is the next
+            // row's, held at the fire stage for tRTP + tRP_AP and tRC.
+            automatic logic bap_now = AP_NEXT_ROW_EARLY && CLOSE_ON_DRAIN
+                                    && w_ap_fire_bank[b] && r_do_rd
+                                    && (!w_col_pend || (ANRE_LANE && w_dual));
             automatic logic bclosing = (CLOSE_ON_DRAIN && r_ap_closing[b])
-                                     || (AP_NEXT_ROW_EARLY && CLOSE_ON_DRAIN
-                                         && w_ap_fire_bank[b] && r_do_rd
-                                         && !w_col_pend)
+                                     || bap_now
                                      || r_pre_closing[b] || w_pre_out[b]
                                      || w_pre_pick[b]
                                      || w2_pre_out[b] || w2_pre_pick[b];
@@ -1044,9 +1253,24 @@ module mc_cmd_arb_frfcfs
             // the fire stage holds for tRP / tRC.
             w_bk_act_ok[b]  = ((!r_bank_row_active[RK0][b] && r_bank_act_ready[RK0][b])
                                || bclosing)
-                            && !w_act_guard[b];
+                            && !((ANRE_LANE && bap_now) ? w_act_guard_nf[b] : w_act_guard[b]);
             w_bk_pre_ok[b]  = r_bank_row_active[RK0][b] && !w_guarded[b]
                             && r_bank_pre_ready[RK0][b];
+            // PRE_EARLY: the column guards (fired-column r_guard0/1, a
+            // column in the pre-pick or the output register) are waived;
+            // what stays is every row-command guard -- an ACT or PRE to the
+            // bank in flight, being picked, or fired within the image lag
+            // (w_act_guard, r_pre_closing, r_preguard*) -- the auto-precharge
+            // terms (static AP: the column in flight closes the row; a
+            // closing bank), and the open row's demand outside the pipe.
+            w_bk_pre_early[b] = PRE_EARLY && r_bank_row_active[RK0][b]
+                              && r_bank_pre_ready[RK0][b]
+                              && !w_bk_open_dmd[b]
+                              && !w_ap_bank[b] && !r_ap_closing[b] && !w_ap_col_guard[b]
+                              && !w_act_guard[b]
+                              && !w_if_preact_pre[b] && !w_if_preact_out[b]
+                              && !w_pre_pick[b] && !w2_pre_pick[b]
+                              && !r_pre_closing[b] && !w_pre_col_guard[b];
         end
     end
 
@@ -1057,9 +1281,7 @@ module mc_cmd_arb_frfcfs
             automatic int             pslot = pdir ? (e - NUM_ENTRIES) : e;
             automatic logic [BKW-1:0] pbank = f_pool_bank(PTXW'(e));
             automatic logic [ROW_WIDTH-1:0] prow = f_pool_row(PTXW'(e));
-            automatic logic           phit = ROW_HIT_HELD ? pool_hit[e]
-                                             : (r_bank_row_active[RK0][pbank]
-                                                && (prow == r_bank_open_row[RK0][pbank]));
+            automatic logic           phit = w_pool_phit[e];
             // TASK-044 speculative hit: the ACT for this row is being picked
             // this cycle, is in the output register, or fired last cycle. The
             // fire stage re-reads the live row (w_col_row_ok) and holds for
@@ -1109,8 +1331,8 @@ module mc_cmd_arb_frfcfs
                               && w_tccd_ls_ok;
                 pool_act_m[e] = w_bk_act_ok[pbank]
                               && w_act_classify_gate
-                              && !w_rfc_busy;
-                pool_pre_m[e] = w_bk_pre_ok[pbank] && !phit;
+                              && !w_rfc_cls_blk;
+                pool_pre_m[e] = (w_bk_pre_ok[pbank] || w_bk_pre_early[pbank]) && !phit;
             end
         end
     end
@@ -1412,8 +1634,12 @@ module mc_cmd_arb_frfcfs
     // "firing now" and "fired, recorded". w_fire_out is r_pick_valid &&
     // cmd_ready_i -- registers and an input, never the combinational pick, so
     // this cannot form a loop.
-    logic w_act_gate_live;
-    assign w_act_gate_live = !w_rfc_busy && !w_ref_inflight && tfaw_ok_i[RK0] && trrd_ok_i[RK0] && w_trrd_ls_ok;
+    logic w_act_gate_live, w_act_gate_1b;
+    assign w_act_gate_live = !w_rfc_pick_blk && !w_ref_inflight
+                           && tfaw_ok_i[RK0] && trrd_ok_i[RK0] && w_trrd_ls_ok;
+    // REF_EARLY: STAGE-1b lets an ACT through one cycle further from the end of tRFC
+    assign w_act_gate_1b   = !w_rfc_1b_blk && !w_ref_inflight
+                           && tfaw_ok_i[RK0] && trrd_ok_i[RK0] && w_trrd_ls_ok;
 
     logic w_rd_turn_live, w_wr_turn_live;
     assign w_rd_turn_live = twtr_ok_i && !w_rd_turn_block
@@ -1470,14 +1696,18 @@ module mc_cmd_arb_frfcfs
                                      || (wr_col_f && (rb == wr_col_bank) && !(AP_GUARD_SAME_ROW && (rr == wr_col_row)));
             automatic logic wr_col_bx = (rd_col_f && (wb == rd_col_bank) && !(AP_GUARD_SAME_ROW && (wr == rd_col_row)))
                                      || (wr_col_f && (wb == wr_col_bank) && !(AP_GUARD_SAME_ROW && (wr == wr_col_row)));
-            w_rd_x_act[j] = rd_act_b;
-            w_wr_x_act[j] = wr_act_b;
-            w_rd_x_pre[j] = rd_act_b || rd_pre_b || rd_col_b;
-            w_wr_x_pre[j] = wr_act_b || wr_pre_b || wr_col_b;
+            // RD_PRIO: the non-owner's columns never enter the pre-pick, and
+            // its row commands only on a bank the owner has no live entry on
+            automatic logic rd_xdir_row = RD_PRIO && r_dir_w  && r_bk_wr_dmd[rb];
+            automatic logic wr_xdir_row = RD_PRIO && !r_dir_w && r_bk_rd_dmd[wb];
+            w_rd_x_act[j] = rd_act_b || rd_xdir_row;
+            w_wr_x_act[j] = wr_act_b || wr_xdir_row;
+            w_rd_x_pre[j] = rd_act_b || rd_pre_b || rd_col_b || rd_xdir_row;
+            w_wr_x_pre[j] = wr_act_b || wr_pre_b || wr_col_b || wr_xdir_row;
             w_rd_x_col[j] = rd_act_b || rd_pre_b || (rd_col_bx && r_ap_snap[rb]) || w_tccd_1b_block
-                          || (rd_col_f && (rd_col_s == PTRW'(j)));
+                          || (rd_col_f && (rd_col_s == PTRW'(j))) || (RD_PRIO && r_dir_w);
             w_wr_x_col[j] = wr_act_b || wr_pre_b || (wr_col_bx && r_ap_snap[wb]) || w_tccd_1b_block
-                          || (wr_col_f && (wr_col_s == PTRW'(j)));
+                          || (wr_col_f && (wr_col_s == PTRW'(j))) || (RD_PRIO && !r_dir_w);
         end
     end
 
@@ -1497,7 +1727,7 @@ module mc_cmd_arb_frfcfs
         w_sel_wr_act_f = |w_oh_wr_act; w_sel_wr_act_s = f_enc(w_oh_wr_act);
         w_sel_rd_pre_f = |w_oh_rd_pre; w_sel_rd_pre_s = f_enc(w_oh_rd_pre);
         w_sel_wr_pre_f = |w_oh_wr_pre; w_sel_wr_pre_s = f_enc(w_oh_wr_pre);
-        if (!w_act_gate_live) begin
+        if (!w_act_gate_1b) begin
             w_sel_rd_act_f = 1'b0;
             w_sel_wr_act_f = 1'b0;
         end
@@ -1653,6 +1883,64 @@ module mc_cmd_arb_frfcfs
         end
     )
 
+    // ---- RD_PRIO direction register (BUG-007 gap 4) -------------------------
+    // r_dir_w: 1 = the writes own the column bus. Reads own by default and
+    // keep it until a write starves (a write live RD_PRIO_WR_STARVE cycles
+    // with no write column fired), the reads run dry, or the owner stalls
+    // (no column of its own for RD_PRIO_IDLE cycles) with writes live. The
+    // writes keep it until RD_PRIO_WR_BURST of their columns have fired with
+    // reads queued, they run dry, or they stall the same way. Every term is a
+    // register or a fire strobe; the counters' compares are registered, so
+    // the next-state logic reads flops.
+    localparam int RPW = 12;
+    logic           r_wr_starved, r_own_stalled, r_burst_done;
+    logic           w_rd_live_any, w_wr_live_any, w_dir_nxt;
+    assign w_rd_live_any = |(rd_sch_valid_i | rd_sch_pend_i);
+    assign w_wr_live_any = |(wr_sch_valid_i | wr_sch_pend_i);
+    always_comb begin
+        w_dir_nxt = r_dir_w;
+        if (!r_dir_w) begin
+            if (w_wr_live_any && (r_wr_starved || !w_rd_live_any || r_own_stalled))
+                w_dir_nxt = 1'b1;
+        end else begin
+            if (w_rd_live_any && (r_burst_done || !w_wr_live_any || r_own_stalled))
+                w_dir_nxt = 1'b0;
+        end
+    end
+    generate if (RD_PRIO) begin : g_rd_prio
+        logic [RPW-1:0] r_wr_wait, r_own_idle;
+        logic [7:0]     r_dir_cols;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_dir_w <= 1'b0; r_wr_wait <= '0; r_own_idle <= '0; r_dir_cols <= '0;
+                r_wr_starved <= 1'b0; r_own_stalled <= 1'b0; r_burst_done <= 1'b0;
+            end else begin
+                r_dir_w <= w_dir_nxt;
+                // write starvation: a write live with no write column fired
+                if (w_wr_col_fire || !w_wr_live_any)      r_wr_wait <= '0;
+                else if (r_wr_wait != {RPW{1'b1}})        r_wr_wait <= r_wr_wait + 1'b1;
+                r_wr_starved <= (RD_PRIO_WR_STARVE != 0) && (r_wr_wait >= RPW'(RD_PRIO_WR_STARVE));
+                // owner progress: cycles since the owner's last column
+                if ((w_dir_nxt != r_dir_w) || (r_dir_w ? w_wr_col_fire : w_rd_col_fire))
+                                                          r_own_idle <= '0;
+                else if (r_own_idle != {RPW{1'b1}})       r_own_idle <= r_own_idle + 1'b1;
+                r_own_stalled <= (RD_PRIO_IDLE != 0) && (r_own_idle >= RPW'(RD_PRIO_IDLE));
+                // the write hold's column count
+                if (w_dir_nxt != r_dir_w)                 r_dir_cols <= '0;
+                else if (r_dir_w && w_wr_col_fire && (r_dir_cols != 8'hFF))
+                                                          r_dir_cols <= r_dir_cols + 8'd1;
+                r_burst_done <= (RD_PRIO_WR_BURST != 0) && (w_dir_nxt == r_dir_w) && r_dir_w
+                              && ((r_dir_cols
+                                   + ((w_wr_col_fire && (r_dir_cols != 8'hFF)) ? 8'd1 : 8'd0))
+                                  >= 8'(RD_PRIO_WR_BURST));
+            end
+        )
+    end else begin : g_no_rd_prio
+        assign r_dir_w = 1'b0;
+        assign r_wr_starved = 1'b0; assign r_own_stalled = 1'b0; assign r_burst_done = 1'b0;
+        wire _unused_rp = &{1'b0, w_dir_nxt};
+    end endgenerate
+
     // ---- stall-cause attribution (TASK-006) --------------------------------
     logic w_any_pending, w_stalled;
     assign w_any_pending = (|rd_sch_valid_i) || (|wr_sch_valid_i);
@@ -1711,6 +1999,10 @@ module mc_cmd_arb_frfcfs
                   || ((w_prio_sub == 2'd3)
                       && wr_sch_age_exceed_i[wr_pre_s]
                       && !rd_sch_age_exceed_i[rd_pre_s]);
+        // RD_PRIO: the direction register decides every class
+        if (RD_PRIO) begin
+            w_col_wrf = r_dir_w; w_act_wrf = r_dir_w; w_pre_wrf = r_dir_w;
+        end
     end
 
     // ---- DUAL_ISSUE row lane: candidates ------------------------------------
@@ -1768,6 +2060,15 @@ module mc_cmd_arb_frfcfs
     // is what row_first (2) gets wrong ("one slot in five", TASK-002).
     // 2 = row_first, 3 = precharge_first: fixed orders, characterized (TASK-002).
     logic r_last_was_col;   // the output register last accepted a column pick
+    // RD_PRIO: only the owner's column may fire (the pre-pick can still hold
+    // the other's for the one cycle after a turn; STAGE-1b keeps it out
+    // otherwise). Gated at the column branches of the pick, NOT in the class
+    // priority below: there it sat on the lane-2 load and the speculative-hit
+    // path back into the classify, -0.42 ns OOC (2026-12-04); left out, the
+    // turn cycle's class may name a column that cannot fire, one idle slot.
+    logic w_rd_dir_ok, w_wr_dir_ok;
+    assign w_rd_dir_ok = !RD_PRIO || !r_dir_w;
+    assign w_wr_dir_ok = !RD_PRIO ||  r_dir_w;
     logic w_c_col, w_c_act, w_c_pre;
     pick_class_e w_pick_class;
     always_comb begin
@@ -1806,7 +2107,8 @@ module mc_cmd_arb_frfcfs
         w_rfsh_pre_found = 1'b0;
         w_rfsh_pre_bank  = '0;
         for (int j = NUM_BANKS-1; j >= 0; j--)
-            if (r_bank_row_active[RK0][j] && r_bank_pre_ready[RK0][j] && !w_guarded_drain[j]) begin
+            if (r_bank_row_active[RK0][j] && r_bank_pre_ready[RK0][j]
+                && !(REF_EARLY ? w_guarded_drain_rf[j] : w_guarded_drain[j])) begin
                 w_rfsh_pre_found = 1'b1;
                 w_rfsh_pre_bank  = BKW'(j);
             end
@@ -1941,14 +2243,14 @@ module mc_cmd_arb_frfcfs
             w_bank = maint_bank_i; w_row = maint_row_i; w_col = maint_col_i;
             w_maint_grant = 1'b1;
         end else if (w_pick_class == CL_COL && rd_col_f && rd_issue_ready_i
-                     && w_rd_turn_live
+                     && w_rd_turn_live && w_rd_dir_ok
                      && !(w_col_wrf && wr_col_f && wr_commit_ready_i
                           && w_wr_turn_live)) begin
             w_bank = rd_col_bank; w_col = rd_col_col; w_row = rd_col_row;
             w_valid = 1'b1; w_op = rd_col_ap ? OP_RDA : OP_RD;
             w_ap_out = rd_col_ap; w_do_rd = 1'b1; w_rd_issue = 1'b1; w_issue_slot = rd_col_s;
         end else if (w_pick_class == CL_COL && wr_col_f && wr_commit_ready_i
-                     && w_wr_turn_live) begin
+                     && w_wr_turn_live && w_wr_dir_ok) begin
             w_bank = wr_col_bank; w_col = wr_col_col; w_row = wr_col_row;
             w_valid = 1'b1; w_op = wr_col_ap ? OP_WRA : OP_WR;
             w_ap_out = wr_col_ap; w_do_wr = 1'b1; w_wr_commit = 1'b1; w_commit_slot = wr_col_s;
@@ -2276,6 +2578,25 @@ module mc_cmd_arb_frfcfs
             r_rfc_cnt <= r_rfc_cnt - 16'd1;
         end
     )
+    // REF_EARLY thresholds, registered from the counter's next value
+    generate if (REF_EARLY) begin : g_rfc_thr
+        logic [15:0] w_rfc_nxt;
+        assign w_rfc_nxt = (w_fire_out && r_grant)
+                         ? ((r_op == OP_REFPB && t_rfc_pb_i != 8'd0) ? {8'h0, t_rfc_pb_i}
+                                                                       : t_rfc_i)
+                         : w_rfc_busy ? (r_rfc_cnt - 16'd1) : r_rfc_cnt;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_rfc_gt1 <= 1'b0; r_rfc_gt2 <= 1'b0; r_rfc_gt3 <= 1'b0;
+            end else begin
+                r_rfc_gt1 <= (w_rfc_nxt > 16'd1);
+                r_rfc_gt2 <= (w_rfc_nxt > 16'd2);
+                r_rfc_gt3 <= (w_rfc_nxt > 16'd3);
+            end
+        )
+    end else begin : g_no_rfc_thr
+        assign r_rfc_gt1 = 1'b0; assign r_rfc_gt2 = 1'b0; assign r_rfc_gt3 = 1'b0;
+    end endgenerate
 
     // ---- tZQCS block counter ------------------------------------------------
     // Load on a FIRED ZQCS, count down to 0. Keyed on r_zq_grant, not r_grant,
