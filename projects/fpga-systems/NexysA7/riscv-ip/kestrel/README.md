@@ -44,13 +44,18 @@ make host-kestrel         # smoke, then the full rv32ui battery
 LEDs: 0 run, 1 halted, 2 halted on ecall, 3 MMCM locked, 5/6 UART activity,
 7 heartbeat.
 
-## Board result (2026-11-21)
+## Board result (2026-12-03)
 
 `make host-kestrel` on the Nexys A7-100T (serial 210292BFA3EE), current
 design at **80 MHz**: smoke PASS, rv32ui **42/42 PASS** (`ma_data` is the
 expected misaligned-load halt, cause 4), mean CPI **1.039** (1.00 plus the
 load fraction; `ld_st` 1.20): **77.0 MIPS**. The 75 MHz point (2026-10-20,
 72.2 MIPS) is in the table.
+
+This is the rebuild with kestrel BUG-001 (cause 4/5 held while halted) and
+BUG-002 (a first-instruction load gets its wait cycle) fixed: met with the
+budget at +0.020 ns, 1,671 LUTs, 4 block RAM; same CPI and battery result
+as the 2026-11-21 build (the last row of the table).
 
 The build carries the owner's 0.2 ns placement-spread budget as setup
 uncertainty on the harness clock through routing
@@ -81,7 +86,8 @@ the other three; at 80 MHz, +0.048 and +0.013 / +0.028 / +0.048
 | same, DSP ALU (removed) | 75 MHz | +0.142 ns | 1.039 | 72.2 MIPS | -- | 4 |
 | + common-rv32i ALU: one adder, one shifter (ISSUE-001 row 1) | 83.3 MHz | +0.009 ns (noise, not closure) | 1.039 | 80.2 MIPS | 1,630 | 4 |
 | same | 81.8 MHz | +0.118 ns; other placer directives down to +0.007 | 1.039 | 78.7 MIPS | 1,614 | 4 |
-| same, 0.2 ns setup uncertainty through route (XDC) | **80 MHz** | **+0.012 ns with the budget (+0.212 real); 3 more directives +0.000 to +0.012** | **1.039** | **77.0 MIPS** | **1,613** | **4** |
+| same, 0.2 ns setup uncertainty through route (XDC) | 80 MHz | +0.012 ns with the budget (+0.212 real); 3 more directives +0.000 to +0.012 | 1.039 | 77.0 MIPS | 1,613 | 4 |
+| + BUG-001/002 fixes (2026-12-03) | **80 MHz** | **+0.020 ns with the budget** | **1.039** | **77.0 MIPS** | **1,671** | **4** |
 
 : kestrel on the Nexys A7, before and after the timing rework
 
