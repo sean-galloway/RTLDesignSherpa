@@ -12,6 +12,7 @@ runs granite's bring-up set through this file unchanged:
     ./run_basalt_ab.py                                   # basalt_regs init write_read basalt_ab
     ./run_basalt_ab.py --sequences basalt_regs init write_read memtest
     ./run_basalt_ab.py --regions 16k,64k --depths 1,16
+    ./run_basalt_ab.py --mon-classes rd_hit,rd_miss,evict   # basalt observer classes
     ./run_basalt_ab.py --list
 
 basalt_ab's rows are written to build-granite/results/basalt_ab_<tag>_<time>.json
@@ -31,7 +32,9 @@ import basalt_env  # noqa: F401  (import side effect: sys.path setup)
 from boards import get_board
 from sequence import SequenceContext, SequenceError, SequenceRunner
 from ddr2_char import DDR2CharDriver, harness_probe
-from seq_basalt_ab import DEFAULT_REGIONS, DEFAULT_DEPTHS, DEFAULT_ID_MODES, DEFAULT_SEED
+from seq_basalt_ab import (DEFAULT_REGIONS, DEFAULT_DEPTHS, DEFAULT_ID_MODES, DEFAULT_SEED,
+                           DEFAULT_MON_CLASSES)
+from basalt_mon import CLASSES as MON_CLASSES, SELECTIONS as MON_SELECTIONS, parse_classes
 
 DEFAULT_ORDER = ["basalt_regs", "init", "write_read", "basalt_ab"]
 RESULTS_DIR = os.path.normpath(os.path.join(basalt_env.area_bin(), "..",
@@ -69,6 +72,10 @@ def main(argv=None) -> int:
                     help="basalt_ab read depths (the engine's max outstanding)")
     ap.add_argument("--id-modes", default=",".join(DEFAULT_ID_MODES),
                     help="basalt_ab AXI ID modes: counter (each burst its own ID), fixed (one ID)")
+    ap.add_argument("--mon-classes", default=DEFAULT_MON_CLASSES,
+                    help="basalt observer perf classes open for basalt_ab: "
+                         + ", ".join(MON_SELECTIONS) + " (reset = the reset masks), "
+                         "or a comma list of " + ",".join(MON_CLASSES))
     ap.add_argument("--tag", default="")
     args = ap.parse_args(argv)
 
@@ -89,6 +96,12 @@ def main(argv=None) -> int:
         print(f"error: unknown region(s) {unknown}; have {list(known)}", file=sys.stderr)
         return 2
 
+    try:
+        parse_classes(args.mon_classes)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
     board = get_board(args.board)
     port = board.find_uart_port(probe=harness_probe(), want=args.port,
                                 label="granite DDR2 char harness (basalt rig (b))")
@@ -104,6 +117,7 @@ def main(argv=None) -> int:
         "regions": [(r, known[r]) for r in want],
         "depths": [int(d) for d in args.depths.split(",") if d],
         "id_modes": [m for m in args.id_modes.split(",") if m],
+        "mon_classes": args.mon_classes,
         "seed": DEFAULT_SEED, "sink": rows,
     }
     started = _dt.datetime.now()
@@ -119,6 +133,7 @@ def main(argv=None) -> int:
         with open(path, "w") as fh:
             json.dump({"board": args.board, "started": started.isoformat(timespec="seconds"),
                        "sequences": args.sequences, "ok": report.ok,
+                       "mon_classes": args.mon_classes,
                        "init": runner.ctx.results.get("init") and str(runner.ctx.results.get("init")),
                        "rows": rows}, fh, indent=1, default=str)
         print(f"[result] {path}")

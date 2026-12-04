@@ -294,6 +294,20 @@ set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_l2_en_
 set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_cache_ovr_reg*}]
 set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_cache_ovr_en_reg*}]
 
+## basalt's MonBus observer configuration on the same client (basalt_top
+## mon_cfg_*: enables, perf / packet / error masks, the address window). Static
+## between runs: the host sets them before a pass starts. The tally's
+## clear / freeze and its count / config ports stay timed.
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_enable_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_perf_enable_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_error_enable_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_win_enable_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_perf_mask_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_pkt_mask_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_error_mask_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_win_lo_reg*}]
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_client/r_mon_win_hi_reg*}]
+
 ##==============================================================================
 ## Configuration / Bitstream
 ##==============================================================================

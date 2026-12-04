@@ -101,6 +101,15 @@ HCSR_MEM_CNT_RD = 0x6C
 HCSR_MEM_CNT_WR = 0x70
 HCSR_L2_CNT_SEL = 0x74
 HCSR_L2_CNT = 0x78
+HCSR_L2_MON_CTRL = 0x1C   # basalt's observer: [0] enable [1] error [2] perf [3] window [31:16] class mask
+HCSR_L2_MON_MASK = 0x7C   # [15:0] packet-type mask, [31:16] error-code mask
+L2_MON_CTRL_RESET = 0x00FF_0007   # enabled, the eight per-transaction classes masked, 8-10 open
+# basalt's observer classes (agent 0x00A4, codes 0x30-0x3A) and the ref-l2
+# profile's bins: 26 + code[3:0]; the drop report is bin 37
+L2_MON_CLASSES = ("RD_HIT", "RD_MISS", "WR_ALLOC", "WR_MERGE", "PASS", "EVICT", "FILL",
+                  "VICTIM", "VICT_ERR", "MSHR_FULL", "VICT_FULL")
+L2_MON_BIN0 = 26
+L2_MON_DROP_BIN = 37
 L2_CNT_NAMES = ("rd_hit", "rd_miss", "wr_alloc", "wr_hit", "wr_merge", "pass_rd", "pass_wr",
                 "evict_dev", "mem_rd", "mem_wr", "mshr_full", "vict_full", "repl_fallback",
                 "vict_err", "mshr_occ_sum", "mshr_occ_max")
@@ -139,7 +148,7 @@ CI_MAX_OUTSTANDING = 16     # the RTL's MAX_OUTSTANDING (CTRL clamp)
 # in flight (jet: yes; amber is blocking and may hold at one or two).
 INJECTOR_EXPECT_PIPELINED = True
 TALLY_NUM_LATCH = 16
-TALLY_UNEXPECTED_BIN = 32   # the catch-all bin (N_PROFILE): jet_tally_cnt_regmap UNEXPECTED at 0x100
+TALLY_UNEXPECTED_BIN = 48   # the catch-all bin (N_PROFILE 48 in this rig): jet_tally_cnt48_regmap UNEXPECTED at 0x180
 
 
 def _key(agent: int, protocol: int, pkt_type: int, event: int) -> int:
@@ -612,6 +621,15 @@ def _onyx_profile():
     ] + j7
 
 
+def _l2_profile():
+    """The reference rig's ref-l2 profile (jet_board.build_ref_l2_profile):
+    ref-onyx's bins 0-25 and basalt's observer (agent 0x00A4) in 26-37,
+    class code 0x30 + i in bin 26 + i, the drop report in 37."""
+    return _onyx_profile() + [
+        (_key(0x00A4, 4, 4, 0x30 + i), L2_MON_BIN0 + i) for i in range(len(L2_MON_CLASSES))
+    ] + [(_key(0x00A4, 4, 0, 0x09), L2_MON_DROP_BIN)]
+
+
 async def _io_access(tb, *, write: bool, shareable: bool, addr: int, wdata: int = 0,
                      wstrb: int = 0xFF, max_polls: int = 20000) -> dict:
     """One IO doorbell access: program, go, poll done, read back."""
@@ -637,6 +655,13 @@ async def _io_access(tb, *, write: bool, shareable: bool, addr: int, wdata: int 
 async def _load_onyx_profile(tb):
     await tb.write32(ADDR_TALLY_CFGW + TALLY_CAM_CLEAR, 0)
     for key, idx in _onyx_profile():
+        await tb.write32(ADDR_TALLY_CFGW + TALLY_CAM_KEY, key)
+        await tb.write32(ADDR_TALLY_CFGW + TALLY_CAM_LOAD, (1 << 31) | (idx & 0xFF))
+
+
+async def _load_l2_profile(tb):
+    await tb.write32(ADDR_TALLY_CFGW + TALLY_CAM_CLEAR, 0)
+    for key, idx in _l2_profile():
         await tb.write32(ADDR_TALLY_CFGW + TALLY_CAM_KEY, key)
         await tb.write32(ADDR_TALLY_CFGW + TALLY_CAM_LOAD, (1 << 31) | (idx & 0xFF))
 
@@ -861,7 +886,12 @@ async def onyx_profile_unbinned_test(dut):
     mask = int(os.environ.get('PROBE_MASK', '0xFFF'), 0)
     we_mix = int(os.environ.get('PROBE_WE_MIX', '64'), 0)
     outstanding = int(os.environ.get('PROBE_OUTSTANDING', '1'))
-    await _load_onyx_profile(tb)
+    if sel == 6:
+        # the ref-l2 sweep: onyx's and basalt's observers, every class open
+        await _load_l2_profile(tb)
+        await tb.write32(ADDR_HARNESS_CSR + HCSR_L2_MON_CTRL, 0x7)
+    else:
+        await _load_onyx_profile(tb)
     # jet_perf_sweep.run_sweep's ONYX_MON_CTRL: enable, error, perf; no
     # window, no port mask, perf_mask 0 (every class)
     await tb.write32(ADDR_HARNESS_CSR + HCSR_ONYX_MON_CTRL, 0x7)
@@ -885,7 +915,7 @@ async def onyx_profile_unbinned_test(dut):
     for _ in range(256):
         await tb.read32(ADDR_HARNESS_CSR + HCSR_STATUS)            # let the chain drain
     await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x2)          # freeze
-    bins = await _read_bins(tb, 26)
+    bins = await _read_bins(tb, 38 if sel == 6 else 26)
     unexpected = await tb.read64(ADDR_TALLY_CNT + TALLY_UNEXPECTED_BIN * 8)
     watcher.cancel()
     named = {f"agent 0x{k >> 16:04x} proto {(k >> 12) & 0xF} type {(k >> 8) & 0xF} "
@@ -901,6 +931,12 @@ async def onyx_profile_unbinned_test(dut):
     assert unexpected == sum(hist.values()), \
         f"UNEXPECTED {unexpected} != the {sum(hist.values())} misses the probe saw"
     assert unexpected == 0, f"the ref-onyx profile leaves keys unbinned: {named}"
+    if sel == 6:
+        # basalt's observer reaches the tally: with every class open the
+        # injectors' misses and fills show (drops are allowed and counted)
+        l2b = {c: bins[L2_MON_BIN0 + i] for i, c in enumerate(L2_MON_CLASSES)}
+        dut._log.info(f"basalt observer bins: {l2b} drop reports {bins[L2_MON_DROP_BIN]}")
+        assert l2b["RD_MISS"] > 0 and l2b["FILL"] > 0, f"basalt's observer reached no bin: {l2b}"
 
 
 @cocotb.test(timeout_time=5000, timeout_unit="ms")
@@ -1114,6 +1150,20 @@ async def mem_lat_test(dut):
     assert (sel_reg >> 31) == (1 if sel == 6 else 0), f"L2_CNT_SEL present bit: 0x{sel_reg:08x}"
     await tb.write32(ADDR_HARNESS_CSR + HCSR_MEM_LAT, 0xABC)
     assert (await tb.read32(ADDR_HARNESS_CSR + HCSR_MEM_LAT)) & 0xFFF == 0xABC
+    # basalt's observer registers exist in every selection (they drive
+    # nothing outside SEL 6): reset values, then a write / read-back
+    l2_ctrl = await tb.read32(ADDR_HARNESS_CSR + HCSR_L2_MON_CTRL)
+    l2_mask = await tb.read32(ADDR_HARNESS_CSR + HCSR_L2_MON_MASK)
+    assert l2_ctrl == L2_MON_CTRL_RESET, f"L2_MON_CTRL reset 0x{l2_ctrl:08x} != 0x{L2_MON_CTRL_RESET:08x}"
+    assert l2_mask == 0, f"L2_MON_MASK reset 0x{l2_mask:08x} != 0"
+    for off, val in ((HCSR_L2_MON_CTRL, 0xA5C3_0005), (HCSR_L2_MON_MASK, 0x5A3C_00F0)):
+        await tb.write32(ADDR_HARNESS_CSR + off, val)
+        got = await tb.read32(ADDR_HARNESS_CSR + off)
+        assert got == val, f"CSR 0x{off:02x} wrote 0x{val:08x} read 0x{got:08x}"
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_L2_MON_CTRL, L2_MON_CTRL_RESET)
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_L2_MON_MASK, 0)
+    if sel == 6:
+        await _load_l2_profile(tb)
     if sel < 4:
         dut._log.info(f"mem_lat_test: SEL {sel} has no latency stage; register checks only")
         return
@@ -1145,6 +1195,14 @@ async def mem_lat_test(dut):
             assert all(v == 0 for v in p["l2"].values()), f"L2_CNT without basalt: {p['l2']}"
     if sel == 6:
         assert passes[1]["l2"]["rd_hit"] > 0, f"second pass never hit in basalt: {passes[1]['l2']}"
+        # the reset masks: basalt's eight per-transaction classes reach no
+        # bin while its exact counters count them (the last pass's window)
+        await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x2)    # freeze
+        bins = await _read_bins(tb, 38)
+        per_txn = bins[L2_MON_BIN0:L2_MON_BIN0 + 8]
+        assert sum(per_txn) == 0, f"masked basalt classes reached the tally: {per_txn}"
+        assert passes[2]["l2"]["rd_hit"] + passes[2]["l2"]["rd_miss"] > 0, passes[2]["l2"]
+        await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x0)
     else:
         assert passes[2]["cycles"] > passes[1]["cycles"], \
             f"MEM_LAT {hi_lat} cost no cycles: {passes[2]['cycles']} vs {passes[1]['cycles']}"

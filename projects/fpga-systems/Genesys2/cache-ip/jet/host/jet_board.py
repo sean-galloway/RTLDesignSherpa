@@ -54,6 +54,10 @@ def _regmap_path(name: str) -> str:
 HARNESS_CSR_REGMAP = _regmap_path("jet_harness_csr_regmap.py")
 CYCLE_INJECTOR_REGMAP = _regmap_path("jet_cycle_injector_regmap.py")
 TALLY_CNT_REGMAP = _regmap_path("jet_tally_cnt_regmap.py")
+# the count regmap per built N_PROFILE (the tally's SIZING word): 32 on the
+# pair rigs, 48 on the cache-ip reference rig (basalt's observer, ref-l2)
+TALLY_CNT_REGMAPS = {32: TALLY_CNT_REGMAP, 48: _regmap_path("jet_tally_cnt48_regmap.py")}
+TALLY_ID_REGMAP = _regmap_path("jet_tally_id_regmap.py")
 TALLY_CFGW_REGMAP = _regmap_path(
     os.path.join("..", "..", "..", "..", "..", "components",
                  "utility-ip", "misc", "rtl", "regs", "generated",
@@ -162,12 +166,22 @@ class JetDriver:
                 regmap_file=CYCLE_INJECTOR_REGMAP, cls=CycleInjector)
         bus.add("ci1", base=CYCLE_INJECTOR1_BASE,
                 regmap_file=CYCLE_INJECTOR_REGMAP, cls=CycleInjector)
-        bus.add("tally_cnt", base=TALLY_CNT_BASE,
-                regmap_file=TALLY_CNT_REGMAP)
         bus.add("tally_cfgw", base=TALLY_CFGW_BASE,
                 regmap_file=TALLY_CFGW_REGMAP)
         bus.add("tally_cfgr", base=TALLY_CFGR_BASE,
                 regmap_file=TALLY_CFGW_REGMAP)
+        # the count aperture's map follows the built N_PROFILE: UNEXPECTED
+        # is bin N_PROFILE, so a 32-bin map on a 48-bin tally reads a legal
+        # (empty) bin as UNEXPECTED.  A stubbed tally reads 0: the 32-bin map.
+        bus.add("tally_id", base=TALLY_CFGR_BASE, regmap_file=TALLY_ID_REGMAP)
+        n_profile = bus["tally_id"].field("SIZING", "n_profile",
+                                          bus["tally_id"].read("SIZING"))
+        if n_profile and n_profile not in TALLY_CNT_REGMAPS:
+            raise RuntimeError(f"tally N_PROFILE {n_profile}: no count regmap for it "
+                               f"(known: {sorted(TALLY_CNT_REGMAPS)})")
+        self.tally_bins = n_profile or 32
+        bus.add("tally_cnt", base=TALLY_CNT_BASE,
+                regmap_file=TALLY_CNT_REGMAPS[self.tally_bins])
         return bus
 
     # ------------------------------------------------------------------
@@ -392,12 +406,34 @@ def build_ref_onyx_profile() -> List[Tuple[int, int]]:
     ]
 
 
+def build_ref_l2_profile() -> List[Tuple[int, int]]:
+    """Profile for the cache-ip reference rig with onyx and basalt
+    (REF_CACHE_SEL 6, basalt TASK-001; a 48-bin tally).
+
+    Bins 0-25 are ref-onyx's, unchanged.  Bins 26-36 are basalt's observer
+    (agent 0x00A4, basalt_pkg codes 0x30-0x3A, bin 26 + code[3:0]): RD_HIT,
+    RD_MISS, WR_ALLOC, WR_MERGE, PASS, EVICT, FILL, VICTIM, VICT_ERR,
+    MSHR_FULL, VICT_FULL.  Bin 37 is basalt's drop report.  Every key the
+    rig emits has a bin (the sim's onyx_profile_unbinned_test at SEL 6).
+    """
+    return build_ref_onyx_profile() + [
+        (_key(0x00A4, 4, 4, 0x30 + i), 26 + i) for i in range(len(L2_MON_CLASSES))
+    ] + [(_key(0x00A4, 4, 0, 0x09), 37)]
+
+
+# basalt's observer classes in code order (basalt_pkg 0x30 + index; the
+# index is the class's bit in L2_MON_CTRL.perf_mask)
+L2_MON_CLASSES = ("RD_HIT", "RD_MISS", "WR_ALLOC", "WR_MERGE", "PASS", "EVICT", "FILL",
+                  "VICTIM", "VICT_ERR", "MSHR_FULL", "VICT_FULL")
+
+
 def profile_bin_count(profile: str) -> int:
     """How many bins `profile` fills: one past its highest index."""
     return 1 + max(idx for _, idx in PROFILES[profile]())
 
 
-PROFILES = {"jet": build_default_profile, "ref-onyx": build_ref_onyx_profile}
+PROFILES = {"jet": build_default_profile, "ref-onyx": build_ref_onyx_profile,
+            "ref-l2": build_ref_l2_profile}
 
 
 def smoke(driver: JetDriver, *, count: int = 20000, blind: bool = False,

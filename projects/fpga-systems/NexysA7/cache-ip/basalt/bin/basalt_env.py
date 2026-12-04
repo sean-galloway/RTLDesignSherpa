@@ -25,6 +25,9 @@ FPGA_BIN_MARKER = "uart_link.py"
 
 # granite_ext_client's registers: the ddr2-char bridge's obs_apb slave
 CLIENT_BASE = 0x0009_0000
+# the MonBus tally's apertures inside that window (rtl/granite_ext_client.sv)
+TALLY_CNT_BASE = CLIENT_BASE + 0x400    # the bins (count port)
+TALLY_CFG_BASE = CLIENT_BASE + 0x800    # writes: cfgw port; reads: cfgr port
 
 
 def _is_shared_layer(path: str) -> bool:
@@ -71,6 +74,16 @@ def area_host() -> str:
 
 def client_regmap() -> str:
     return os.path.join(area_host(), "basalt_client_regmap.py")
+
+
+def tally_cnt_regmap() -> str:
+    return os.path.join(area_host(), "basalt_tally_cnt_regmap.py")
+
+
+def tally_cfg_regmap() -> str:
+    """The tally's generated control regmap (tally_regs.rdl)."""
+    return os.path.join(repo_root(), "projects", "components", "utility-ip", "misc",
+                        "rtl", "regs", "generated", "tally_regs_top_regmap.py")
 
 
 def _setup() -> None:

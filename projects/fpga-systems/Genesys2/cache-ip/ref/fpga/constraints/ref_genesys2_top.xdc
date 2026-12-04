@@ -67,3 +67,10 @@ set_false_path -from [get_pins -hier -filter {NAME =~ r_rst_sync_reg/C}]
 set_property CONFIG_VOLTAGE 3.3 [current_design]
 set_property CFGBVS VCCO [current_design]
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+
+## basalt's observer configuration (harness CSR L2_MON_CTRL / L2_MON_MASK,
+## and the address window ONYX_MON_WIN_LOW / HIGH it shares with onyx),
+## written by the host while the rig is idle: config registers are false
+## paths, never registered around in RTL. L2_MON_* drive logic in SEL 6
+## only (elsewhere the cells are trimmed and the -quiet query is empty).
+set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *u_harness_csr/r_l2_mon_ctrl_reg* || NAME =~ *u_harness_csr/r_l2_mon_mask_reg* || NAME =~ *u_harness_csr/r_onyx_mon_win_lo_reg* || NAME =~ *u_harness_csr/r_onyx_mon_win_hi_reg*}]

@@ -27,7 +27,11 @@ close_design
 
 # ---- Implementation + bitstream ----
 puts "\n--- Implementation ---"
-set_property STEPS.PLACE_DESIGN.DIRECTIVE               ExtraTimingOpt    [get_runs impl_1]
+# PLACE_DIRECTIVE overrides the placer directive (the three-placement timing
+# band: AltSpreadLogic_high, ExtraTimingOpt, Explore); default ExtraTimingOpt
+set _place [expr {[info exists ::env(PLACE_DIRECTIVE)] ? $::env(PLACE_DIRECTIVE) : "ExtraTimingOpt"}]
+puts "PLACE_DESIGN $_place"
+set_property STEPS.PLACE_DESIGN.DIRECTIVE               $_place           [get_runs impl_1]
 set_property STEPS.PHYS_OPT_DESIGN.IS_ENABLED           true              [get_runs impl_1]
 set_property STEPS.PHYS_OPT_DESIGN.DIRECTIVE            AggressiveExplore [get_runs impl_1]
 set_property STEPS.ROUTE_DESIGN.DIRECTIVE               Explore           [get_runs impl_1]

@@ -32,6 +32,13 @@ granite's harness timer), the exact mean / min / max read latency (AR to first
 R, the read histogram), and the controller port's AR / AW counts. basalt's
 side adds its sixteen counters, snapshotted after rd2 and after the flush.
 
+basalt's MonBus observer (USE_MONITOR=1) runs on basalt's side: when a
+BasaltMon is passed, the tally window opens with basalt's counters (after the
+side's selection) and closes, frozen, beside each counter snapshot -- after
+rd2 and after the flush -- as "l2_mon": the bins per class, the drop report,
+UNEXPECTED, the observer's drop count and the classes that were open. A row
+fails if UNEXPECTED is not 0 (a key the profile does not bin).
+
 Runs unchanged against the board and the cocotb sim (any bridge underneath).
 """
 
@@ -42,6 +49,7 @@ from typing import Dict, Optional
 import ddr2_char as dc
 import pumice_master as pm
 from basalt_client import BasaltClient, CACHE_DEVICE, CACHE_WB_ALLOC
+from basalt_mon import BasaltMon
 
 LINE = 64
 
@@ -77,11 +85,14 @@ def _pass(drv, kind: str, *, base: int, lines: int, seed: int, depth: int,
 
 def run_side(drv, client: BasaltClient, *, l2: bool, base: int, lines: int,
              seed: int, depth: int, timeout_s: float = 120.0,
-             id_mode: int = dc.ID_MODE_FIXED) -> Dict[str, object]:
+             id_mode: int = dc.ID_MODE_FIXED,
+             mon: Optional[BasaltMon] = None) -> Dict[str, object]:
     side: Dict[str, object] = {"l2": l2}
     client.set_cache(CACHE_WB_ALLOC)
     client.set_l2(l2)
     client.clear()
+    if l2 and mon is not None:
+        mon.start_window()
     for name, kind in (("wr", "wr"), ("rd1", "rd"), ("rd2", "rd")):
         before = client.mem_counts()
         p = _pass(drv, kind, base=base, lines=lines, seed=seed, depth=depth,
@@ -92,11 +103,15 @@ def run_side(drv, client: BasaltClient, *, l2: bool, base: int, lines: int,
         side[name] = p
     if l2:
         side["l2_counters"] = client.counters()
+        if mon is not None:
+            side["l2_mon"] = mon.snapshot()
         client.clear()
         client.set_cache(CACHE_DEVICE)
         flush = _pass(drv, "rd", base=base, lines=lines, seed=seed, depth=depth,
                       timeout_s=timeout_s, id_mode=id_mode)
         flush["l2_counters"] = client.counters()
+        if mon is not None:
+            flush["l2_mon"] = mon.snapshot()
         side["flush"] = flush
         client.set_cache(CACHE_WB_ALLOC)
         client.set_l2(False)
@@ -105,14 +120,17 @@ def run_side(drv, client: BasaltClient, *, l2: bool, base: int, lines: int,
 
 def run_row(drv, client: BasaltClient, *, name: str, base: int, lines: int,
             seed: int, depth: int, timeout_s: float = 120.0,
-            id_mode: str = "fixed", order=("l2", "bypass")) -> Dict[str, object]:
+            id_mode: str = "fixed", order=("l2", "bypass"),
+            mon: Optional[BasaltMon] = None) -> Dict[str, object]:
     row: Dict[str, object] = {"row": name, "base": f"0x{base:08X}", "lines": lines,
                               "bytes": lines * LINE, "depth": depth, "id_mode": id_mode,
                               "seed": f"0x{seed:08X}"}
     for side in order:
         row[side] = run_side(drv, client, l2=(side == "l2"), base=base, lines=lines,
                              seed=seed, depth=depth, timeout_s=timeout_s,
-                             id_mode=ID_MODES[id_mode])
+                             id_mode=ID_MODES[id_mode], mon=mon)
+    if mon is not None:
+        row["mon_classes"] = mon.classes_open()
     return row
 
 
@@ -134,4 +152,8 @@ def row_failures(row: Dict[str, object]) -> list:
                 bad.append(f"{side} vict_err {s[snap]['vict_err']}")
         if "flush" in s and s["flush"]["l2_counters"]["vict_err"]:
             bad.append(f"{side} flush vict_err")
+        for where, snap in (("rd2", s.get("l2_mon")),
+                            ("flush", s.get("flush", {}).get("l2_mon"))):
+            if snap and snap["bins"]["unexpected"]:
+                bad.append(f"{side}.{where} tally UNEXPECTED {snap['bins']['unexpected']}")
     return bad

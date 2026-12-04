@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 import jet_env  # noqa: F401  (path setup before shared-layer imports)
 sys.path.insert(0, os.path.join(jet_env.repo_root(), "bin"))
 
-from jet_board import (JetDriver, build_jet_bridge,
+from jet_board import (JetDriver, build_jet_bridge, L2_MON_CLASSES,
                          build_default_profile, PROFILES, profile_bin_count, harness_probe,
                          open_jet_link, TALLY_CFGR_BASE, TALLY_CFGW_BASE)
 
@@ -68,8 +68,8 @@ def _decode_packet(words, ts):
 
 
 def _read_bins(driver, profile="jet"):
-    """Every bin the profile fills (18 for jet, 26 for ref-onyx), then
-    UNEXPECTED."""
+    """Every bin the profile fills (18 for jet, 26 for ref-onyx, 38 for
+    ref-l2), then UNEXPECTED (bin N_PROFILE, by the driver's count regmap)."""
     tally = driver.bus["tally_cnt"]
     bins = [tally.read(f"COUNT{i}") for i in range(profile_bin_count(profile))]
     return bins, tally.read("UNEXPECTED")
@@ -146,6 +146,21 @@ def read_l2_counters(hc):
     return out
 
 
+# the reference rig's profiles (REF_CACHE_SEL 4 to 6): onyx's observer, the
+# memory latency stage and basalt's counters; ref-l2 adds basalt's observer
+REF_PROFILES = ("ref-onyx", "ref-l2")
+
+
+def l2_perf_mask(classes):
+    """basalt's L2_MON_CTRL.perf_mask transmitting exactly `classes` ('all'
+    opens every class, 'none' closes them all): a set bit drops the class."""
+    if classes is None or "all" in classes:
+        return 0x0000
+    open_bits = 0 if "none" in classes else sum(
+        1 << L2_MON_CLASSES.index(c) for c in classes)
+    return 0xFFFF & ~open_bits
+
+
 def onyx_perf_mask(classes):
     """The perf_mask that transmits exactly `classes` ('all' opens every
     class, 'none' closes them all): a set bit drops the class."""
@@ -158,7 +173,8 @@ def onyx_perf_mask(classes):
 
 def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
               outstanding=(1,), ci1_idle=False, profile="jet",
-              onyx_classes=None, onyx_port_mask=0, onyx_window=None, mem_lat=None):
+              onyx_classes=None, onyx_port_mask=0, onyx_window=None, mem_lat=None,
+              l2_classes=None):
     """Walk CONFIGS at each injector depth in `outstanding` (TASK-002).
 
     The issued sequence is depth-invariant, so every config's CRCs must be
@@ -168,7 +184,8 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
     driver.clear_and_load_profile(PROFILES[profile]())
     onyx_mon = None
     mem = None
-    if profile == "ref-onyx":
+    l2_mon = None
+    if profile in REF_PROFILES:
         # the reference rig's memory read latency (SEL 4 to 6) and whether
         # basalt is built (SEL 6): set once, recorded with every row
         hc = driver.bus["harness"]
@@ -204,6 +221,25 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
         say(f"[sweep] onyx observer: classes {onyx_mon['classes']} "
             f"perf_mask=0x{perf_mask:04x} port_mask=0x{onyx_mon['port_mask']:x} "
             f"window={onyx_mon['window']} ONYX_MON_CTRL=0x{onyx_mon['ctrl']:08x}")
+        if profile == "ref-l2":
+            # basalt's observer (D9): the same mask layers; the window is
+            # ONYX_MON_WIN_LOW / HIGH, shared with onyx's
+            if not mem["l2_present"]:
+                raise SystemExit("[sweep] --profile ref-l2 but this bitstream has no basalt")
+            if driver.tally_bins < profile_bin_count(profile):
+                raise SystemExit(f"[sweep] --profile ref-l2 needs {profile_bin_count(profile)} "
+                                 f"tally bins; this bitstream's tally has {driver.tally_bins}")
+            l2_mask = l2_perf_mask(l2_classes)
+            hc.write("L2_MON_CTRL", mon_enable=1, error_enable=1, perf_enable=1,
+                     addr_win_enable=1 if onyx_window else 0, perf_mask=l2_mask)
+            hc.write("L2_MON_MASK", pkt_mask=0, error_mask=0)
+            l2_mon = {"classes": sorted(l2_classes) if l2_classes else ["all"],
+                      "perf_mask": l2_mask,
+                      "window": list(onyx_window) if onyx_window else None,
+                      "ctrl": hc.read("L2_MON_CTRL")}
+            say(f"[sweep] basalt observer: classes {l2_mon['classes']} "
+                f"perf_mask=0x{l2_mask:04x} window={l2_mon['window']} "
+                f"L2_MON_CTRL=0x{l2_mon['ctrl']:08x}")
     driver.tally_clear()  # start from zeroed bins; each run below re-clears
     results = []
     for depth in outstanding:
@@ -251,7 +287,7 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
             if do_latch:
                 latch = _latch_capture(driver)
             onyx = None
-            if profile == "ref-onyx":
+            if profile in REF_PROFILES:
                 # onyx's exact counters: cleared with the tally (CTRL[0]) and
                 # frozen with it (CTRL[1]), read in the same frozen window
                 hc = driver.bus["harness"]
@@ -263,6 +299,11 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
                 memc = {**mem, "rd": hc.read("MEM_CNT_RD"), "wr": hc.read("MEM_CNT_WR")}
                 if mem["l2_present"]:
                     memc["l2"] = read_l2_counters(hc)
+                if l2_mon is not None:
+                    # basalt's observer bins, by class, with the drop reports
+                    memc["l2_mon"] = {**l2_mon,
+                                      "bins": {c: bins[26 + i] for i, c in enumerate(L2_MON_CLASSES)},
+                                      "drop_reports": bins[37]}
 
             driver.tally_clear()
             driver.tally_freeze(False)
@@ -339,8 +380,9 @@ def main(argv=None):
     ap.add_argument("--out", default=None,
                     help="JSON results path (default: results/perf_sweep_*.json")
     ap.add_argument("--profile", default="jet", choices=sorted(PROFILES),
-                    help="tally bin profile: 'jet' (the pair rig's) or 'ref-onyx' "
-                         "(the reference rig with onyx in the manager slot)")
+                    help="tally bin profile: 'jet' (the pair rig's), 'ref-onyx' "
+                         "(the reference rig with onyx in the manager slot) or 'ref-l2' "
+                         "(ref-onyx plus basalt's observer, REF_CACHE_SEL 6)")
     ap.add_argument("--onyx-mon-classes", nargs="+", default=None,
                     choices=sorted(ONYX_MON_CLASSES) + ["all", "none"],
                     help="(--profile ref-onyx) the onyx observer classes to transmit "
@@ -356,6 +398,12 @@ def main(argv=None):
                          "(ONYX_MON_WIN_LOW/HIGH, CTRL.addr_win_enable): transmit only the "
                          "events of the transactions inside it -- the content filter that "
                          "makes a per-transaction class a low-bandwidth watch")
+    ap.add_argument("--l2-mon-classes", nargs="+", default=None,
+                    choices=list(L2_MON_CLASSES) + ["all", "none"],
+                    help="(--profile ref-l2) basalt's observer classes to transmit "
+                         "(L2_MON_CTRL.perf_mask); default 'all'. Lossy under load like "
+                         "onyx's: with every class open the bins are lower bounds; the "
+                         "exact counts are basalt's counters (mem.l2)")
     ap.add_argument("--mem-lat", type=int, default=None,
                     help="(--profile ref-onyx) the reference rig's memory read latency in "
                          "cycles (MEM_LAT, REF_CACHE_SEL 4 to 6), set before the sweep; "
@@ -374,7 +422,8 @@ def main(argv=None):
                             onyx_classes=args.onyx_mon_classes,
                             onyx_port_mask=args.onyx_port_mask,
                             onyx_window=args.onyx_mon_window,
-                            mem_lat=args.mem_lat)
+                            mem_lat=args.mem_lat,
+                            l2_classes=args.l2_mon_classes)
     finally:
         bridge.close()
 

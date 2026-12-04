@@ -62,4 +62,55 @@ top_block = {
         'size': 4, 'sw': 'w', 'type': 'reg',
         'clear': {'default': '0x0', 'offset': '0', 'sw': 'w', 'type': 'field'},
     },
+    'MON_CTRL': {
+        # basalt's MonBus observer (basalt_top mon_cfg_*): enable, the perf and
+        # error layers, the address window. Reset: on, on, on, window off.
+        'address': '0x020', 'default': '0x00000007', 'name': 'MON_CTRL', 'offset': '0x020',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'enable': {'default': '0x1', 'offset': '0', 'sw': 'rw', 'type': 'field'},
+        'perf_enable': {'default': '0x1', 'offset': '1', 'sw': 'rw', 'type': 'field'},
+        'error_enable': {'default': '0x1', 'offset': '2', 'sw': 'rw', 'type': 'field'},
+        'win_enable': {'default': '0x0', 'offset': '3', 'sw': 'rw', 'type': 'field'},
+    },
+    'MON_PERF_MASK': {
+        # bit set = that class (code 0x30 + bit) dropped. Reset 0x00FF: the
+        # per-transaction classes 0-7 masked, VICT_ERR / MSHR_FULL / VICT_FULL open
+        'address': '0x024', 'default': '0x000000FF', 'name': 'MON_PERF_MASK', 'offset': '0x024',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'mask': {'default': '0x00FF', 'offset': '15:0', 'sw': 'rw', 'type': 'field'},
+    },
+    'MON_PKT_MASK': {
+        'address': '0x028', 'default': '0x00000000', 'name': 'MON_PKT_MASK', 'offset': '0x028',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'mask': {'default': '0x0000', 'offset': '15:0', 'sw': 'rw', 'type': 'field'},
+    },
+    'MON_ERR_MASK': {
+        'address': '0x02C', 'default': '0x00000000', 'name': 'MON_ERR_MASK', 'offset': '0x02C',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'mask': {'default': '0x0000', 'offset': '15:0', 'sw': 'rw', 'type': 'field'},
+    },
+    'MON_WIN_LO': {
+        'address': '0x030', 'default': '0x00000000', 'name': 'MON_WIN_LO', 'offset': '0x030',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'value': {'default': '0x00000000', 'offset': '31:0', 'sw': 'rw', 'type': 'field'},
+    },
+    'MON_WIN_HI': {
+        'address': '0x034', 'default': '0x00000000', 'name': 'MON_WIN_HI', 'offset': '0x034',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'value': {'default': '0x00000000', 'offset': '31:0', 'sw': 'rw', 'type': 'field'},
+    },
+    'MON_STATUS': {
+        # the observer's saturating drop count (basalt_top mon_dropped)
+        'address': '0x038', 'default': '0x00000000', 'name': 'MON_STATUS', 'offset': '0x038',
+        'size': 4, 'sw': 'r', 'type': 'reg',
+        'dropped': {'default': '0x00', 'offset': '7:0', 'sw': 'r', 'type': 'field'},
+    },
+    'TALLY_CTRL': {
+        # the tally window: clear (write 1, a pulse, reads 0) and freeze (a
+        # level). Protocol: settle, freeze, read the bins, clear, unfreeze.
+        'address': '0x03C', 'default': '0x00000000', 'name': 'TALLY_CTRL', 'offset': '0x03C',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'clear': {'default': '0x0', 'offset': '0', 'sw': 'w', 'type': 'field'},
+        'freeze': {'default': '0x0', 'offset': '1', 'sw': 'rw', 'type': 'field'},
+    },
 }

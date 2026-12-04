@@ -846,3 +846,61 @@ md5 da0f2218; `results/budget_2026-12-03_s3/`):
   writes all allocate, and its reads were not on the changed paths.
 - Its write pass, 2.6-3.6x the bypass at depth 4 and 16, is filed as
   ISSUE-005.
+
+## basalt's observer on in both rigs (2026-12-04)
+
+The owner: "skip ocelus" left out the ocelus bus monitors only; each block's
+own observer belongs in every board build. Both rigs had built basalt with
+`USE_MONITOR 0`. Both now build it with `USE_MONITOR 1`, its MonBus stream
+tallied and read by the host, after ISSUE-005's two write slots.
+
+**Rig (a), Genesys2** (`ref_harness.sv`):
+- basalt is arbiter client 3 (`monbus_arbiter` -> `monbus_axil4_group_1wr`
+  -> `monbus_tally_axil`); the tally grows to `N_PROFILE` 48 (UNEXPECTED is
+  bin 48) and the host reads the size from the tally's SIZING word.
+- New harness CSRs `L2_MON_CTRL` (0x01C, reset 0x00FF_0007: on, the eight
+  per-transaction classes masked) and `L2_MON_MASK` (0x07C); both, and the
+  onyx window registers, are false paths in the XDC.
+- Host profile `ref-l2`: ref-onyx plus basalt's 11 classes in bins 26-36 and
+  its drop report in bin 37; `jet_perf_sweep.py --l2-mon-classes`.
+- Sim from `make clean-all`: gate 10/10, FULL 30/30, 0 reruns. Mutants
+  (observer off; class mask unwired) each fail only the SEL 6 cell.
+- Build `l2f` (`ref_onyxl2_l2f_2026-12-04.bit`, ExtraTimingOpt, sha256
+  be6b451f3fec4b89): three placements +0.489 / +0.661 / +0.180 ns, 0 failing
+  endpoints, 39,604 LUTs (l2e 38,541). Explore's worst path is the rig's
+  test memory, not the observer.
+- Board, all 21 steps rc 0, UNEXPECTED 0, 0 errors. Every SEL 6 cell's
+  cycles per transaction equals l2e's (`results/l2_compare_l2f_vs_l2e.md`):
+  the observer does not move the measured path. Totals across the sweeps:
+  RD_HIT 2,391,186, RD_MISS 31,283, WR_ALLOC 1,321, WR_MERGE 1,830,189,
+  FILL 31,164, VICTIM 14,587, MSHR_FULL 411, VICT_FULL 1,085; PASS, EVICT
+  and VICT_ERR 0; 365 drop reports.
+
+**Rig (b), Nexys A7** (`granite_ext_client.sv`):
+- basalt -> `monbus_axil4_group_1wr` -> a 16-bin `monbus_tally_axil` (one
+  source, no arbiter), read through the existing `obs_apb` window: CSRs
+  0x20-0x3C (`MON_CTRL`, masks, window, `MON_STATUS`, `TALLY_CTRL`), the
+  bins at 0x400 and the tally's config at 0x800. No bridge change. The
+  config registers are false paths; `TALLY_CTRL` and the tally ports stay
+  timed.
+- Host: `host/basalt_mon.py`, `basalt_tally_cnt_regmap.py`;
+  `run_basalt_ab.py --mon-classes`; every A/B row records the bins in the
+  rd2 and flush windows and fails on UNEXPECTED.
+- The test wrapper had read only `TEST_LEVEL`, so func and full had only
+  ever run the gate cell; `REG_LEVEL` now selects the cells. From
+  `make clean-all`: gate 1/1, func 2/2, full 3/3, exit 0 each; 0 UNEXPECTED and 0
+  observer drops in every row, and in the fit rows the bins equal basalt's
+  own counters.
+- Build (`basalt_granite_2026-12-04b.bit`, Explore, md5 81f64595;
+  `results/budget_obs_2026-12-04/`): three placements +0.063 / +0.178 /
+  +0.254 ns with the 0.2 ns uncertainty, 0 failing endpoints, about 50,600
+  LUTs at synthesis (+4,000 over the ISSUE-005 build). Worst paths: the
+  data RAM address, the read table, the observer's holder enable.
+- Board: smoke passed; the A/B with every class open
+  (`results/basalt_ab_20261204_131140.json`) passed 30/30, 0 UNEXPECTED.
+  basalt's cycles in every phase are within 0.2% of the run without the
+  observer. The bins equal basalt's counters in 146 of 150 compares; the
+  four that differ (RD_MISS, MSHR_FULL) are in the two depth-16
+  counter-ID rows at 256 KB and 1 MB, the only rows with drop reports (2
+  and 6): the observer dropped events under that load and reported them,
+  as it is built to.

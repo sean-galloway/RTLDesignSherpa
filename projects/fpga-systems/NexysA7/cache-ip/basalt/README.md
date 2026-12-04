@@ -19,10 +19,10 @@ Method lives in the handbook, not here:
 
 | Path | What |
 |---|---|
-| `rtl/granite_ext_client.sv` | basalt (`basalt_top` defaults, `USE_MONITOR` 0) and its bypass; the client's registers |
+| `rtl/granite_ext_client.sv` | basalt (`basalt_top` defaults, `USE_MONITOR` 1) and its bypass; the client's registers; basalt's MonBus group and tally |
 | `rtl/filelists/` | `granite_ext_client.f`; `basalt_granite.f` (the board build: `GRANITE_EXT_CLIENT` + granite's harness) |
 | `bin/` | `run_basalt_ab.py` (runner), `seq_basalt_regs.py`, `seq_basalt_ab.py`, `basalt_env.py` |
-| `host/` | `basalt_client_regmap.py` (the client's regmap), `basalt_client.py`, `basalt_ab.py` (libraries) |
+| `host/` | `basalt_client_regmap.py` (the client's regmap), `basalt_tally_cnt_regmap.py` (the tally bins), `basalt_client.py`, `basalt_mon.py`, `basalt_ab.py` (libraries) |
 | `dv/` | `basalt_granite_tb_top` and `test_basalt_granite.py`: the board's sequences over the sim UART |
 | `build-granite/` | the bitstream: variables-only Makefile, the XDC (a symlink to granite's), `results/` |
 
@@ -37,8 +37,17 @@ generated a7ddrphy. `GRANITE_EXT_CLIENT` makes two changes:
   `0x0009_0000` carries the client's registers.
 
 `EXT_AXI` is 0 on every granite build. The client's `CTRL` configuration fields
-are false paths in granite's XDC, with `-quiet`, so a build without the client
-is unaffected.
+and basalt's observer configuration (`MON_CTRL` .. `MON_WIN_HI`) are false
+paths in granite's XDC, with `-quiet`, so a build without the client is
+unaffected.
+
+basalt's own MonBus observer is on (`USE_MONITOR` 1): block observers stay on
+in board builds; only the ocelus AXI bus monitors are left out. It is
+drop-and-count and never backpressures basalt, so it does not change the
+measured path. Its stream goes through `monbus_axil4_group_1wr` into
+`monbus_tally_axil` (the ref rig's chain, one source, no arbiter), all inside
+the client, and the host reads the bins through apertures of the same window:
+no bridge change.
 
 ## Client registers (`0x0009_0000`, `host/basalt_client_regmap.py`)
 
@@ -51,6 +60,14 @@ is unaffected.
 | `0x10` / `0x14` | MEM_RD / MEM_WR | RO | AR / AW handshakes at the controller, on either path |
 | `0x18` | CNT_CLEAR | WO | Write 1 to clear every counter |
 | `0x1C` | STATUS | RO | `[0] l2_active`, the selection in effect; `[15:8]` / `[23:16]`, transactions in flight at the engine / controller port |
+| `0x20` | MON_CTRL | RW | basalt observer `[0] enable`, `[1] perf_enable`, `[2] error_enable` (reset 1), `[3] win_enable` (reset 0) |
+| `0x24` | MON_PERF_MASK | RW | `[15:0]`, bit set = class dropped; reset `0x00FF` (classes 0-7 masked, 8-10 open) |
+| `0x28` / `0x2C` | MON_PKT_MASK / MON_ERR_MASK | RW | `[15:0]` packet-type / error-code masks (reset 0) |
+| `0x30` / `0x34` | MON_WIN_LO / MON_WIN_HI | RW | the inclusive line-base window (with `win_enable`) |
+| `0x38` | MON_STATUS | RO | `[7:0]` the observer's saturating drop count |
+| `0x3C` | TALLY_CTRL | RW | `[0] clear` (write 1, a pulse, reads 0), `[1] freeze` (a level) |
+| `0x400` | TALLY_CNT | RO | the tally bins, 8 B apart: bins 0-15, UNEXPECTED at `0x480` (`host/basalt_tally_cnt_regmap.py`) |
+| `0x800` | TALLY_CFG | RW | writes go to the tally's config-write port, reads to its config-read port, at the tally's own offsets (`tally_regs_top_regmap.py`) |
 
 : granite_ext_client registers
 
@@ -69,6 +86,12 @@ The `CTRL` fields:
 
 Request a change with the engines idle and basalt flushed.
 
+The tally's profile (`host/basalt_mon.py`) bins every key basalt emits: the
+eleven perf classes, codes `0x30`-`0x3A` (RD_HIT, RD_MISS, WR_ALLOC, WR_MERGE,
+PASS, EVICT, FILL, VICTIM, VICT_ERR, MSHR_FULL, VICT_FULL) in bins 0-10, and
+the drop report (PktTypeError, code `0x09`) in bin 11. UNEXPECTED reads 0 on a
+healthy run. A tally access holds PREADY low until the tally answers.
+
 ## Running it
 
 Sim, then build:
@@ -85,6 +108,10 @@ make smoke            # program; basalt_regs, init, write_read, memtest
 make run-basalt_ab    # basalt_regs, init, write_read, basalt_ab -> results/*.json
 ```
 
+`run_basalt_ab.py --mon-classes` chooses the observer's open classes for the
+rows: `all` (the default), `reset` (the reset masks), `none`, or a comma list
+(`rd_hit,rd_miss,evict`).
+
 A `basalt_ab` row is a region of 64 B lines in 8-beat bursts, a read depth (the
 engine's max outstanding) and a seed. Each side writes the region and reads it
 twice. basalt's side then flushes it, and its CRC checks the data basalt
@@ -97,5 +124,6 @@ The measurements and their sources:
 | Cycles | granite's harness timer, first to last beat |
 | Read latency | granite's exact histogram statistics |
 | Traffic | the client's controller-port counters and basalt's counters |
+| Events | basalt's observer: the tally bins, the drop count, the open classes (`l2_mon`, beside each counter snapshot) |
 
 : What a basalt_ab row records

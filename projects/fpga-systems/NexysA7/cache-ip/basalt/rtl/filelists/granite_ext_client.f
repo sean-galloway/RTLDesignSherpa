@@ -13,4 +13,8 @@
 -f $CACHE_COMMON_ROOT/rtl/filelists/l1_pkg.f
 -f $BASALT_ROOT/rtl/filelists/basalt_pkg.f
 -f $BASALT_ROOT/rtl/filelists/basalt_top.f
+# basalt's MonBus observer -> group -> tally (the ref rig's chain)
+-f $REPO_ROOT/rtl/amba/filelists/monitor_pkgs.f
+-f $REPO_ROOT/rtl/amba/filelists/monbus_axil4_group_1wr.f
+-f $REPO_ROOT/projects/components/utility-ip/misc/rtl/filelists/monbus_tally_axil.f
 $REPO_ROOT/projects/fpga-systems/NexysA7/cache-ip/basalt/rtl/granite_ext_client.sv

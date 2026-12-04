@@ -22,8 +22,12 @@
 //     (64 / 8 / 8 on the 75 MHz build); basalt is built at the same widths.
 //   - basalt's geometry is basalt_top's own defaults (the PRD default, 128 KiB
 //     / 8 ways / MSHR 8 / victim 2, as rig (a) builds it); nothing here restates
-//     it. USE_MONITOR is 0: the exact counters are kept, the MonBus observer is
-//     not built (Ocelus only if needed, in its own build).
+//     it. USE_MONITOR is 1: block observers stay on in board builds (only the
+//     ocelus AXI bus monitors are left out). basalt's observer is
+//     drop-and-count -- it never backpressures basalt -- so it does not change
+//     the measured path. Its stream goes monbus_axil4_group_1wr ->
+//     monbus_tally_axil (the ref rig's chain, one source so no arbiter), and
+//     the host reads the bins through the tally apertures below.
 //
 // Registers (APB, PADDR[11:0]; reads of an unlisted offset return 0):
 //   0x00 ID       RO  0x4241_5331 ("BAS1")
@@ -56,7 +60,28 @@
 //                     engine port's transactions in flight (AW .. B, AR ..
 //                     RLAST, saturating), [23:16] the controller port's
 //                     (basalt's own victim drains included)
-// The host's regmap: host/basalt_client_regmap.py (by name; keep it in step).
+//   0x20 MON_CTRL RW  basalt's observer: [0] enable (reset 1), [1] perf_enable
+//                     (1), [2] error_enable (1), [3] addr_win_enable (0)
+//   0x24 MON_PERF_MASK RW [15:0] bit set = class (code[3:0]) dropped; reset
+//                     0x00FF: the per-transaction classes 0-7 (RD_HIT ..
+//                     VICTIM) masked, 8-10 (VICT_ERR, MSHR_FULL, VICT_FULL)
+//                     open. The host opens what it wants per run.
+//   0x28 MON_PKT_MASK RW  [15:0] by packet type (reset 0)
+//   0x2C MON_ERR_MASK RW  [15:0] error codes (reset 0)
+//   0x30 MON_WIN_LO RW / 0x34 MON_WIN_HI RW  the inclusive line-base window
+//                     (reset 0 / 0; used only with addr_win_enable)
+//   0x38 MON_STATUS RO [7:0] the observer's saturating drop count
+//   0x3C TALLY_CTRL RW [0] clear: write 1, a one-cycle pulse (reads 0);
+//                     [1] freeze, a level (reset 0)
+//   0x400-0x7FF TALLY_CNT  RO  monbus_tally_axil count port: bin n at
+//                     0x400 + 8n (N_PROFILE 16), UNEXPECTED at 0x480
+//   0x800-0xBFF TALLY_CFG  writes -> the tally's cfgw port, reads -> its cfgr
+//                     port, at the tally's own offsets (tally_regs_top regmap:
+//                     CAM_CLEAR 0x100, CAM_KEY 0x108, CAM_LOAD 0x110, ...)
+//   The tally accesses hold PREADY low until the tally's R / B returns.
+// The host's regmaps: host/basalt_client_regmap.py (the client),
+// host/basalt_tally_cnt_regmap.py (the bins) and the tally's generated
+// tally_regs_top_regmap.py (by name; keep them in step).
 
 `timescale 1ns / 1ps
 
@@ -177,6 +202,13 @@ module granite_ext_client #(
 
     localparam logic [31:0] ID_VALUE = 32'h4241_5331;
 
+    // basalt observer config reset values (the host opens what it wants)
+    localparam logic [15:0] MON_PERF_MASK_RST = 16'h00FF;  // classes 0-7 masked, 8-10 open
+    // the tally: one bin per basalt key (11 perf classes + the drop report),
+    // room to spare; UNEXPECTED is bin N_PROFILE
+    localparam int MON_N_PROFILE       = 16;
+    localparam int MON_TALLY_ADDR_BITS = $clog2(MON_N_PROFILE + 1);
+
     // ---------------------------------------------------------------------
     // Registers
     // ---------------------------------------------------------------------
@@ -186,11 +218,24 @@ module granite_ext_client #(
     logic [31:0] r_mem_rd, r_mem_wr;
     logic [31:0] w_cnt [16];
     logic        w_wr;
+    logic        w_acc;
     logic [11:0] w_off;
+    logic [31:0] w_reg_rdata;
+    // basalt observer config and the tally window control
+    logic        r_mon_enable, r_mon_perf_enable, r_mon_error_enable, r_mon_win_enable;
+    logic [15:0] r_mon_perf_mask, r_mon_pkt_mask, r_mon_error_mask;
+    logic [31:0] r_mon_win_lo, r_mon_win_hi;
+    logic        r_tally_clear, r_tally_freeze;
+    logic [7:0]  w_mon_dropped;
+    // the tally apertures (APB access phase -> the tally's AXIL ports)
+    logic        w_tal_cnt, w_tal_cfg, w_cnt_rd, w_cfgr_rd, w_cfgw_wr, w_tal_done;
+    logic        r_tal_ar_done, r_tal_aw_done, r_tal_w_done;
+    logic        w_reg_pready;
 
     assign w_off   = s_apb_paddr[11:0];
-    assign w_wr    = s_apb_psel && s_apb_penable && s_apb_pwrite;
-    assign s_apb_pready  = 1'b1;
+    assign w_acc   = s_apb_psel && s_apb_penable;
+    // register writes: the client's own window (0x000-0x3FF) only
+    assign w_wr    = w_acc && s_apb_pwrite && (w_off[11:10] == 2'b00);
     assign s_apb_pslverr = 1'b0;
 
     `ALWAYS_FF_RST(aclk, aresetn,
@@ -216,16 +261,59 @@ module granite_ext_client #(
         end
     )
 
+    // basalt's observer configuration and the tally's clear / freeze
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_mon_enable       <= 1'b1;
+            r_mon_perf_enable  <= 1'b1;
+            r_mon_error_enable <= 1'b1;
+            r_mon_win_enable   <= 1'b0;
+            r_mon_perf_mask    <= MON_PERF_MASK_RST;
+            r_mon_pkt_mask     <= '0;
+            r_mon_error_mask   <= '0;
+            r_mon_win_lo       <= '0;
+            r_mon_win_hi       <= '0;
+            r_tally_clear      <= 1'b0;
+            r_tally_freeze     <= 1'b0;
+        end else begin
+            r_tally_clear <= 1'b0;
+            if (w_wr && (w_off == 12'h020) && s_apb_pstrb[0]) begin
+                r_mon_enable       <= s_apb_pwdata[0];
+                r_mon_perf_enable  <= s_apb_pwdata[1];
+                r_mon_error_enable <= s_apb_pwdata[2];
+                r_mon_win_enable   <= s_apb_pwdata[3];
+            end
+            if (w_wr && (w_off == 12'h024)) r_mon_perf_mask  <= s_apb_pwdata[15:0];
+            if (w_wr && (w_off == 12'h028)) r_mon_pkt_mask   <= s_apb_pwdata[15:0];
+            if (w_wr && (w_off == 12'h02C)) r_mon_error_mask <= s_apb_pwdata[15:0];
+            if (w_wr && (w_off == 12'h030)) r_mon_win_lo     <= s_apb_pwdata;
+            if (w_wr && (w_off == 12'h034)) r_mon_win_hi     <= s_apb_pwdata;
+            if (w_wr && (w_off == 12'h03C) && s_apb_pstrb[0]) begin
+                r_tally_clear  <= s_apb_pwdata[0];
+                r_tally_freeze <= s_apb_pwdata[1];
+            end
+        end
+    )
+
     always_comb begin
         case (w_off)
-            12'h000: s_apb_prdata = ID_VALUE;
-            12'h004: s_apb_prdata = {20'b0, r_cache_ovr, 3'b0, r_cache_ovr_en, 3'b0, r_l2_req};
-            12'h01C: s_apb_prdata = {8'b0, w_ctl_out_q, w_eng_out_q, 7'b0, r_l2_en};
-            12'h008: s_apb_prdata = {28'b0, r_cnt_sel};
-            12'h00C: s_apb_prdata = w_cnt[r_cnt_sel];
-            12'h010: s_apb_prdata = r_mem_rd;
-            12'h014: s_apb_prdata = r_mem_wr;
-            default: s_apb_prdata = 32'h0;
+            12'h000: w_reg_rdata = ID_VALUE;
+            12'h004: w_reg_rdata = {20'b0, r_cache_ovr, 3'b0, r_cache_ovr_en, 3'b0, r_l2_req};
+            12'h01C: w_reg_rdata = {8'b0, w_ctl_out_q, w_eng_out_q, 7'b0, r_l2_en};
+            12'h008: w_reg_rdata = {28'b0, r_cnt_sel};
+            12'h00C: w_reg_rdata = w_cnt[r_cnt_sel];
+            12'h010: w_reg_rdata = r_mem_rd;
+            12'h014: w_reg_rdata = r_mem_wr;
+            12'h020: w_reg_rdata = {28'b0, r_mon_win_enable, r_mon_error_enable,
+                                    r_mon_perf_enable, r_mon_enable};
+            12'h024: w_reg_rdata = {16'b0, r_mon_perf_mask};
+            12'h028: w_reg_rdata = {16'b0, r_mon_pkt_mask};
+            12'h02C: w_reg_rdata = {16'b0, r_mon_error_mask};
+            12'h030: w_reg_rdata = r_mon_win_lo;
+            12'h034: w_reg_rdata = r_mon_win_hi;
+            12'h038: w_reg_rdata = {24'b0, w_mon_dropped};
+            12'h03C: w_reg_rdata = {30'b0, r_tally_freeze, 1'b0};
+            default: w_reg_rdata = 32'h0;
         endcase
     end
 
@@ -418,13 +506,25 @@ module granite_ext_client #(
     assign bs_rready = r_l2_en && s_eng_axi_rready;
     assign m_ctl_axi_rready = r_l2_en ? bm_rready : s_eng_axi_rready;
 
+    // ---------------------------------------------------------------------
+    // basalt's MonBus observer: its stream and a free-running timestamp
+    // ---------------------------------------------------------------------
+    logic                                 w_mon_valid, w_mon_ready;
+    ocelus_common_pkg::monitor_packet_t   w_mon_packet;
+    ocelus_common_pkg::monbus_timestamp_t w_mon_timestamp;
+    ocelus_common_pkg::monbus_timestamp_t r_mon_time;
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) r_mon_time <= '0;
+        else                        r_mon_time <= r_mon_time + 1'b1;
+    )
+
     basalt_top #(
         .ADDR_WIDTH     (32),
         .BUS_WIDTH      (DW),
         .LINE_BYTES     (64),
         .AXI_ID_WIDTH   (IW),
         .AXI_USER_WIDTH (UW),
-        .USE_MONITOR    (0)
+        .USE_MONITOR    (1)
     ) u_l2 (
         .aclk(aclk), .aresetn(aresetn),
         .s_axi_awid(bs_awid), .s_axi_awaddr(bs_awaddr), .s_axi_awlen(bs_awlen), .s_axi_awsize(bs_awsize),
@@ -449,17 +549,220 @@ module granite_ext_client #(
         .m_axi_arqos(bm_arqos), .m_axi_arregion(bm_arregion), .m_axi_aruser(bm_aruser), .m_axi_arvalid(bm_arvalid),
         .m_axi_arready(bm_arready), .m_axi_rid(bm_rid), .m_axi_rdata(bm_rdata), .m_axi_rresp(bm_rresp),
         .m_axi_rlast(bm_rlast), .m_axi_ruser(bm_ruser), .m_axi_rvalid(bm_rvalid), .m_axi_rready(bm_rready),
-        .i_mon_time('0), .mon_valid(), .mon_ready(1'b1), .mon_packet(),
-        .mon_timestamp(), .mon_dropped(),
-        .mon_cfg_enable(1'b0), .mon_cfg_perf_enable(1'b0), .mon_cfg_error_enable(1'b0),
-        .mon_cfg_pkt_mask(16'h0), .mon_cfg_perf_mask(16'h0), .mon_cfg_error_mask(16'h0),
-        .mon_cfg_addr_win_enable(1'b0), .mon_cfg_addr_win_low('0), .mon_cfg_addr_win_high('0),
+        .i_mon_time(r_mon_time), .mon_valid(w_mon_valid), .mon_ready(w_mon_ready),
+        .mon_packet(w_mon_packet), .mon_timestamp(w_mon_timestamp), .mon_dropped(w_mon_dropped),
+        .mon_cfg_enable(r_mon_enable), .mon_cfg_perf_enable(r_mon_perf_enable),
+        .mon_cfg_error_enable(r_mon_error_enable),
+        .mon_cfg_pkt_mask(r_mon_pkt_mask), .mon_cfg_perf_mask(r_mon_perf_mask),
+        .mon_cfg_error_mask(r_mon_error_mask),
+        .mon_cfg_addr_win_enable(r_mon_win_enable), .mon_cfg_addr_win_low(r_mon_win_lo),
+        .mon_cfg_addr_win_high(r_mon_win_hi),
         .cnt_clear(r_cnt_clear),
         .cnt_rd_hit(w_cnt[0]), .cnt_rd_miss(w_cnt[1]), .cnt_wr_alloc(w_cnt[2]), .cnt_wr_hit(w_cnt[3]),
         .cnt_wr_merge(w_cnt[4]), .cnt_pass_rd(w_cnt[5]), .cnt_pass_wr(w_cnt[6]), .cnt_evict_dev(w_cnt[7]),
         .cnt_mem_rd(w_cnt[8]), .cnt_mem_wr(w_cnt[9]), .cnt_mshr_full(w_cnt[10]), .cnt_vict_full(w_cnt[11]),
         .cnt_repl_fallback(w_cnt[12]), .cnt_vict_err(w_cnt[13]), .cnt_mshr_occ_sum(w_cnt[14]),
         .cnt_mshr_occ_max(w_cnt[15])
+    );
+
+    // ---------------------------------------------------------------------
+    // MonBus: basalt -> group -> tally, the ref rig's chain with one source
+    // (no arbiter). The group's AXIL writes are the tally's record ingest;
+    // the host reads the bins through the tally apertures of this window,
+    // with TALLY_CTRL's clear and freeze.
+    // ---------------------------------------------------------------------
+    logic [31:0] w_grp_awaddr;
+    logic [2:0]  w_grp_awprot;
+    logic        w_grp_awvalid, w_grp_awready;
+    logic [63:0] w_grp_wdata;
+    logic [7:0]  w_grp_wstrb;
+    logic        w_grp_wvalid, w_grp_wready;
+    logic [1:0]  w_grp_bresp;
+    logic        w_grp_bvalid, w_grp_bready;
+    monbus_axil4_group_1wr #(
+        .ADDR_WIDTH        (32),
+        .USE_COMPRESSION   (0),
+        .HALF_BEAT_EN      (0)
+    ) u_mon_group (
+        .axi_aclk     (aclk),
+        .axi_aresetn  (aresetn),
+        .cam_clear    (1'b0),
+        .monbus_valid (w_mon_valid),
+        .monbus_ready (w_mon_ready),
+        .monbus_packet(w_mon_packet),
+        .monbus_timestamp(w_mon_timestamp),
+        .mon_time_out (),
+        .m_axil_awvalid(w_grp_awvalid),
+        .m_axil_awready(w_grp_awready),
+        .m_axil_awaddr (w_grp_awaddr),
+        .m_axil_awprot (w_grp_awprot),
+        .m_axil_wvalid (w_grp_wvalid),
+        .m_axil_wready (w_grp_wready),
+        .m_axil_wdata  (w_grp_wdata),
+        .m_axil_wstrb  (w_grp_wstrb),
+        .m_axil_bvalid (w_grp_bvalid),
+        .m_axil_bready (w_grp_bready),
+        .m_axil_bresp  (w_grp_bresp),
+        .irq_out       (),
+        .err_rec_count (),
+        .cfg_base_addr (32'h0000_0000),
+        .cfg_limit_addr(32'hFFFF_FFFF),
+        // flush early and often (the jet rig's BUG-004 finding)
+        .cfg_flush_watermark(16'd48),
+        .cfg_err_base_addr (32'h0000_0000),
+        .cfg_err_limit_addr(32'h0000_0000),
+        .cfg_err_flush_watermark(16'd3),
+        .cfg_compress_en(1'b0),
+        .cfg_axi_pkt_mask   (16'h0000),
+        .cfg_axi_err_select (16'h0000),
+        .cfg_axi_error_mask (16'h0000),
+        .cfg_axi_timeout_mask(16'h0000),
+        .cfg_axi_compl_mask (16'h0000),
+        .cfg_axi_thresh_mask(16'h0000),
+        .cfg_axi_perf_mask  (16'h0000),
+        .cfg_axi_addr_mask  (16'h0000),
+        .cfg_axi_debug_mask (16'h0000),
+        .cfg_axis_pkt_mask   (16'h0000),
+        .cfg_axis_err_select (16'h0000),
+        .cfg_axis_error_mask (16'h0000),
+        .cfg_axis_timeout_mask(16'h0000),
+        .cfg_axis_compl_mask (16'h0000),
+        .cfg_axis_credit_mask(16'h0000),
+        .cfg_axis_channel_mask(16'h0000),
+        .cfg_axis_stream_mask(16'h0000),
+        .cfg_core_pkt_mask   (16'h0000),
+        .cfg_core_err_select (16'h0000),
+        .cfg_core_error_mask (16'h0000),
+        .cfg_core_timeout_mask(16'h0000),
+        .cfg_core_compl_mask (16'h0000),
+        .cfg_core_thresh_mask(16'h0000),
+        .cfg_core_perf_mask  (16'h0000),
+        .cfg_core_debug_mask (16'h0000),
+        .err_fifo_full  (),
+        .write_fifo_full(),
+        .err_fifo_count (),
+        .write_fifo_count(),
+        .mon_compressor_stat_tier1_a(),
+        .mon_compressor_stat_tier1_b(),
+        .mon_compressor_stat_tier1_c(),
+        .mon_compressor_stat_tier0(),
+        .mon_compressor_stat_cam_miss(),
+        .mon_compressor_stat_delta_ts_ovf(),
+        .mon_compressor_stat_event_data_ovf(),
+        .mon_compressor_stat_ed_delta_ovf()
+    );
+
+    // ---------------------------------------------------------------------
+    // The tally apertures. An APB access in 0x400-0x7FF reads a bin (the
+    // count port); in 0x800-0xBFF a write goes to the config-write port and
+    // a read to the config-read port, at the tally's own offsets. Each
+    // request is issued once in the access phase (r_tal_*_done) and PREADY
+    // follows the tally's R / B. Writes to the count aperture and anything
+    // in 0xC00-0xFFF complete at once and do nothing (reads return 0).
+    // ---------------------------------------------------------------------
+    logic [31:0] w_cnt_araddr, w_cfg_addr;
+    logic        w_cnt_arvalid, w_cnt_arready, w_cnt_rvalid;
+    logic [63:0] w_cnt_rdata, w_cfgr_rdata;
+    logic [1:0]  w_cnt_rresp, w_cfgr_rresp, w_cfgw_bresp;
+    logic        w_cfgr_arvalid, w_cfgr_arready, w_cfgr_rvalid;
+    logic        w_cfgw_awvalid, w_cfgw_awready, w_cfgw_wvalid, w_cfgw_wready, w_cfgw_bvalid;
+
+    assign w_tal_cnt  = w_acc && (w_off[11:10] == 2'b01);
+    assign w_tal_cfg  = w_acc && (w_off[11:10] == 2'b10);
+    assign w_cnt_rd   = w_tal_cnt && !s_apb_pwrite;
+    assign w_cfgr_rd  = w_tal_cfg && !s_apb_pwrite;
+    assign w_cfgw_wr  = w_tal_cfg && s_apb_pwrite;
+    assign w_cnt_araddr = {22'b0, w_off[9:0]};
+    assign w_cfg_addr   = {22'b0, w_off[9:0]};
+
+    assign w_cnt_arvalid  = w_cnt_rd  && !r_tal_ar_done;
+    assign w_cfgr_arvalid = w_cfgr_rd && !r_tal_ar_done;
+    assign w_cfgw_awvalid = w_cfgw_wr && !r_tal_aw_done;
+    assign w_cfgw_wvalid  = w_cfgw_wr && !r_tal_w_done;
+
+    always_comb begin
+        if (w_cnt_rd)       w_reg_pready = w_cnt_rvalid;
+        else if (w_cfgr_rd) w_reg_pready = w_cfgr_rvalid;
+        else if (w_cfgw_wr) w_reg_pready = w_cfgw_bvalid;
+        else                w_reg_pready = 1'b1;
+    end
+    assign s_apb_pready = w_reg_pready;
+    assign w_tal_done   = (w_tal_cnt || w_tal_cfg) && w_reg_pready;
+
+    always_comb begin
+        if (w_off[11:10] == 2'b01)      s_apb_prdata = w_cnt_rdata[31:0];
+        else if (w_off[11:10] == 2'b10) s_apb_prdata = w_cfgr_rdata[31:0];
+        else if (w_off[11:10] == 2'b00) s_apb_prdata = w_reg_rdata;
+        else                            s_apb_prdata = 32'h0;
+    end
+
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_tal_ar_done <= 1'b0;
+            r_tal_aw_done <= 1'b0;
+            r_tal_w_done  <= 1'b0;
+        end else if (w_tal_done) begin
+            r_tal_ar_done <= 1'b0;
+            r_tal_aw_done <= 1'b0;
+            r_tal_w_done  <= 1'b0;
+        end else begin
+            if ((w_cnt_arvalid && w_cnt_arready) || (w_cfgr_arvalid && w_cfgr_arready))
+                r_tal_ar_done <= 1'b1;
+            if (w_cfgw_awvalid && w_cfgw_awready) r_tal_aw_done <= 1'b1;
+            if (w_cfgw_wvalid && w_cfgw_wready)   r_tal_w_done  <= 1'b1;
+        end
+    )
+
+    monbus_tally_axil #(
+        .ADDR_WIDTH      (32),
+        .DATA_WIDTH      (64),
+        .TALLY_ADDR_BITS (MON_TALLY_ADDR_BITS),
+        .N_PROFILE       (MON_N_PROFILE)
+    ) u_tally (
+        .aclk        (aclk),
+        .aresetn     (aresetn),
+        .rec_awaddr  (w_grp_awaddr),
+        .rec_awprot  (w_grp_awprot),
+        .rec_awvalid (w_grp_awvalid),
+        .rec_awready (w_grp_awready),
+        .rec_wdata   (w_grp_wdata),
+        .rec_wstrb   (w_grp_wstrb),
+        .rec_wvalid  (w_grp_wvalid),
+        .rec_wready  (w_grp_wready),
+        .rec_bresp   (w_grp_bresp),
+        .rec_bvalid  (w_grp_bvalid),
+        .rec_bready  (w_grp_bready),
+        .cnt_araddr  (w_cnt_araddr),
+        .cnt_arprot  (3'b000),
+        .cnt_arvalid (w_cnt_arvalid),
+        .cnt_arready (w_cnt_arready),
+        .cnt_rdata   (w_cnt_rdata),
+        .cnt_rresp   (w_cnt_rresp),
+        .cnt_rvalid  (w_cnt_rvalid),
+        .cnt_rready  (1'b1),
+        .cfgw_awaddr (w_cfg_addr),
+        .cfgw_awprot (3'b000),
+        .cfgw_awvalid(w_cfgw_awvalid),
+        .cfgw_awready(w_cfgw_awready),
+        .cfgw_wdata  ({32'b0, s_apb_pwdata}),
+        .cfgw_wstrb  (8'h0F),
+        .cfgw_wvalid (w_cfgw_wvalid),
+        .cfgw_wready (w_cfgw_wready),
+        .cfgw_bresp  (w_cfgw_bresp),
+        .cfgw_bvalid (w_cfgw_bvalid),
+        .cfgw_bready (1'b1),
+        .cfgr_araddr (w_cfg_addr),
+        .cfgr_arprot (3'b000),
+        .cfgr_arvalid(w_cfgr_arvalid),
+        .cfgr_arready(w_cfgr_arready),
+        .cfgr_rdata  (w_cfgr_rdata),
+        .cfgr_rresp  (w_cfgr_rresp),
+        .cfgr_rvalid (w_cfgr_rvalid),
+        .cfgr_rready (1'b1),
+        .tally_freeze(r_tally_freeze),
+        .tally_flush (1'b0),
+        .tally_flush_busy(),
+        .tally_clear (r_tally_clear)
     );
 
 endmodule : granite_ext_client

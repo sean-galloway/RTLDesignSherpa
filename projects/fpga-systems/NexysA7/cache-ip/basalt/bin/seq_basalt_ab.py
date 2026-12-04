@@ -9,9 +9,15 @@ state. Rows are appended to ctx.param("sink") as they finish, so the runner
 keeps every row that ran even when a later one fails; a row whose CRC or
 victim checks fail fails the step after the last row.
 
+basalt's MonBus observer: the tally's profile (every key basalt emits) is
+loaded once, and mon_classes picks the perf classes open for the run
+(host/basalt_mon.py: "all", "reset" -- VICT_ERR / MSHR_FULL / VICT_FULL, the
+reset masks -- "none", or a comma list of class names). Each row records the
+tally bins read in the frozen window beside basalt's counters.
+
 Params: regions ([(name, lines)], 64 B lines), depths ([read max outstanding]),
 id_modes (["counter", "fixed"]: each burst its own AXI ID, or one ID),
-seed, timeout_s, sink (a list).
+mon_classes, seed, timeout_s, sink (a list).
 """
 
 from __future__ import annotations
@@ -22,11 +28,13 @@ from sequence import Sequence
 
 from basalt_client import BasaltClient
 from basalt_ab import run_row, row_failures
+from basalt_mon import BasaltMon, parse_classes
 
 DEFAULT_REGIONS = [("16k", 256), ("64k", 1024), ("128k", 2048), ("256k", 4096), ("1m", 16384)]
 DEFAULT_DEPTHS = [1, 4, 16]
 DEFAULT_ID_MODES = ["counter", "fixed"]
 DEFAULT_SEED = 0x5EED_0001
+DEFAULT_MON_CLASSES = "all"
 
 
 class BasaltAB(Sequence):
@@ -46,13 +54,17 @@ class BasaltAB(Sequence):
         seed = ctx.param("seed", DEFAULT_SEED)
         timeout_s = ctx.param("timeout_s", 120.0)
         sink = ctx.param("sink")
+        mon = BasaltMon(client)
+        mon.load_profile()
+        mon.open_classes(parse_classes(ctx.param("mon_classes", DEFAULT_MON_CLASSES)))
         rows = sink if sink is not None else []
         for id_mode in id_modes:
           for rname, lines in regions:
             for depth in depths:
                 name = f"{rname}_d{depth}_{id_mode}"
                 row = run_row(ctx.bus, client, name=name, base=0, lines=lines,
-                              seed=seed, depth=depth, timeout_s=timeout_s, id_mode=id_mode)
+                              seed=seed, depth=depth, timeout_s=timeout_s, id_mode=id_mode,
+                              mon=mon)
                 row["failures"] = row_failures(row) + list(ctx.param("row_checks", lambda r: [])(row))
                 rows.append(row)
                 l2, by = row["l2"], row["bypass"]

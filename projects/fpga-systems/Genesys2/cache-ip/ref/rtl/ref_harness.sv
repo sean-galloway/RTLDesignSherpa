@@ -471,9 +471,16 @@ module ref_harness
     logic [31:0] r_mem_cnt_rd, r_mem_cnt_wr;
     logic [3:0]  l2_cnt_sel;
     logic [31:0] l2_cnt [16];
+    // basalt's observer (SEL 6, D9): its config (CSR 0x01C / 0x07C) and its
+    // MonBus stream, the arbiter's fourth client (idle without basalt)
+    logic [31:0] l2_mon_ctrl, l2_mon_mask;
+    logic        w_l2_mon_valid, w_l2_mon_ready;
+    ocelus_common_pkg::monitor_packet_t   w_l2_mon_packet;
+    ocelus_common_pkg::monbus_timestamp_t w_l2_mon_timestamp;
     /* verilator lint_off UNUSEDSIGNAL */
     logic unused_onyx_mon_cfg;   // the selections without onyx, and the bits the two-port build leaves
     assign unused_onyx_mon_cfg = &{1'b0, onyx_mon_ctrl, onyx_mon_mask, onyx_mon_win_low, onyx_mon_win_high,
+                                   l2_mon_ctrl, l2_mon_mask,
                                    io_go, io_write, io_sh, io_addr, io_wdata, io_strb};
     /* verilator lint_on UNUSEDSIGNAL */
 
@@ -546,7 +553,9 @@ module ref_harness
         .i_mem_lat_present (MEM_LAT_PRESENT),
         .i_l2_present  (L2_PRESENT),
         .o_l2_cnt_sel  (l2_cnt_sel),
-        .i_l2_cnt      (l2_cnt[l2_cnt_sel])
+        .i_l2_cnt      (l2_cnt[l2_cnt_sel]),
+        .o_l2_mon_ctrl (l2_mon_ctrl),
+        .o_l2_mon_mask (l2_mon_mask)
     );
 
     // ------------------------------------------------------------------
@@ -1678,16 +1687,17 @@ module ref_harness
         end
 
         // ------------------------------------------------------------------
-        // MonBus: {cache 0, cache 1, onyx} -> arbiter -> group -> tally, the
-        // jet pair rig's chain (onyx TASK-001 step 6b, D9): the host reads
-        // the bins through the shared bridge's tally apertures (s3/s4/s5)
-        // with the harness CSR's CTRL[0] clear and CTRL[1] freeze.  SEL 3
-        // gets the two caches' streams (onyx's client idle).
+        // MonBus: {cache 0, cache 1, onyx, basalt} -> arbiter -> group ->
+        // tally, the jet pair rig's chain (onyx TASK-001 step 6b, D9): the
+        // host reads the bins through the shared bridge's tally apertures
+        // (s3/s4/s5) with the harness CSR's CTRL[0] clear and CTRL[1]
+        // freeze.  SEL 3 gets the two caches' streams (onyx's client idle);
+        // basalt's client (3) carries traffic in SEL 6 only.
         // ------------------------------------------------------------------
-        logic                                 arb_vld [3];
-        logic                                 arb_rdy [3];
-        ocelus_common_pkg::monitor_packet_t   arb_pkt [3];
-        ocelus_common_pkg::monbus_timestamp_t arb_ts  [3];
+        logic                                 arb_vld [4];
+        logic                                 arb_rdy [4];
+        ocelus_common_pkg::monitor_packet_t   arb_pkt [4];
+        ocelus_common_pkg::monbus_timestamp_t arb_ts  [4];
         assign arb_vld[0] = jpp_mon_valid[0];   assign arb_vld[1] = jpp_mon_valid[1];
         assign arb_pkt[0] = jpp_mon_packet[0];  assign arb_pkt[1] = jpp_mon_packet[1];
         assign arb_ts[0]  = jpp_mon_timestamp[0]; assign arb_ts[1] = jpp_mon_timestamp[1];
@@ -1695,13 +1705,17 @@ module ref_harness
         assign arb_pkt[2] = onyx_mon_packet;
         assign arb_ts[2]  = onyx_mon_timestamp;
         assign onyx_mon_ready = arb_rdy[2];
+        assign arb_vld[3] = w_l2_mon_valid;
+        assign arb_pkt[3] = w_l2_mon_packet;
+        assign arb_ts[3]  = w_l2_mon_timestamp;
+        assign w_l2_mon_ready = arb_rdy[3];
         assign jpp_mon_ready  = {arb_rdy[1], arb_rdy[0]};
 
         logic         merged_valid, merged_ready;
         logic [127:0] merged_packet;
         logic [63:0]  merged_timestamp;
         monbus_arbiter #(
-            .CLIENTS            (3),
+            .CLIENTS            (4),
             .INPUT_SKID_ENABLE  (1),
             .OUTPUT_SKID_ENABLE (1),
             .INPUT_SKID_DEPTH   (2),
@@ -1806,7 +1820,9 @@ module ref_harness
             .mon_compressor_stat_ed_delta_ovf()
         );
 
-        localparam int MON_N_PROFILE       = 32;
+        // 48 bins: the ref-l2 profile's 38 (the caches', onyx's and
+        // basalt's keys) with room; UNEXPECTED is bin 48 (0x180)
+        localparam int MON_N_PROFILE       = 48;
         localparam int MON_TALLY_ADDR_BITS = $clog2(MON_N_PROFILE + 1);
         monbus_tally_axil #(
             .ADDR_WIDTH      (32),
@@ -1970,9 +1986,10 @@ module ref_harness
 
     generate
         if (L2_PRESENT) begin : gen_l2
-            // basalt v1 at the PRD default; USE_MONITOR 0 in the rig (the
-            // exact counters stay and are read through L2_CNT_SEL / L2_CNT;
-            // the observer's cost is the OOC row, TASK-001 step 8)
+            // basalt v1 at the PRD default with its D9 observer on: the
+            // exact counters are read through L2_CNT_SEL / L2_CNT, the
+            // observer's events go to the MonBus arbiter's client 3 and
+            // the tally (configured through L2_MON_CTRL / L2_MON_MASK)
             logic [31:0] l2c [16];
             basalt_top #(
                 .ADDR_WIDTH     (ADDR_WIDTH),
@@ -1984,7 +2001,7 @@ module ref_harness
                 .WAYS           (REF_L2_WAYS),
                 .MSHR_COUNT     (REF_L2_MSHR),
                 .VICTIM_DEPTH   (REF_L2_VICTIM),
-                .USE_MONITOR    (0)
+                .USE_MONITOR    (1)
             ) u_l2 (
                 .aclk(aclk), .aresetn(aresetn),
                 .s_axi_arid(mem_arid), .s_axi_araddr(mem_araddr), .s_axi_arlen(mem_arlen), .s_axi_arsize(mem_arsize),
@@ -2009,11 +2026,14 @@ module ref_harness
                 .m_axi_awready(lm_awready), .m_axi_wdata(lm_wdata), .m_axi_wstrb(lm_wstrb), .m_axi_wlast(lm_wlast),
                 .m_axi_wuser(lm_wuser), .m_axi_wvalid(lm_wvalid), .m_axi_wready(lm_wready), .m_axi_bid(lm_bid),
                 .m_axi_bresp(lm_bresp), .m_axi_buser(lm_buser), .m_axi_bvalid(lm_bvalid), .m_axi_bready(lm_bready),
-                .i_mon_time(r_cycle_ctr), .mon_valid(), .mon_ready(1'b1), .mon_packet(),
-                .mon_timestamp(), .mon_dropped(),
-                .mon_cfg_enable(1'b0), .mon_cfg_perf_enable(1'b0), .mon_cfg_error_enable(1'b0),
-                .mon_cfg_pkt_mask(16'h0), .mon_cfg_perf_mask(16'h0), .mon_cfg_error_mask(16'h0),
-                .mon_cfg_addr_win_enable(1'b0), .mon_cfg_addr_win_low('0), .mon_cfg_addr_win_high('0),
+                .i_mon_time(r_cycle_ctr), .mon_valid(w_l2_mon_valid), .mon_ready(w_l2_mon_ready),
+                .mon_packet(w_l2_mon_packet), .mon_timestamp(w_l2_mon_timestamp), .mon_dropped(),
+                .mon_cfg_enable(l2_mon_ctrl[0]), .mon_cfg_error_enable(l2_mon_ctrl[1]),
+                .mon_cfg_perf_enable(l2_mon_ctrl[2]), .mon_cfg_addr_win_enable(l2_mon_ctrl[3]),
+                .mon_cfg_perf_mask(l2_mon_ctrl[31:16]), .mon_cfg_pkt_mask(l2_mon_mask[15:0]),
+                .mon_cfg_error_mask(l2_mon_mask[31:16]),
+                .mon_cfg_addr_win_low(ADDR_WIDTH'(onyx_mon_win_low)),
+                .mon_cfg_addr_win_high(ADDR_WIDTH'(onyx_mon_win_high)),
                 .cnt_clear(hcsr_ctrl[0]),
                 .cnt_rd_hit(l2c[0]), .cnt_rd_miss(l2c[1]), .cnt_wr_alloc(l2c[2]), .cnt_wr_hit(l2c[3]),
                 .cnt_wr_merge(l2c[4]), .cnt_pass_rd(l2c[5]), .cnt_pass_wr(l2c[6]), .cnt_evict_dev(l2c[7]),
@@ -2023,6 +2043,10 @@ module ref_harness
             );
             assign l2_cnt = l2c;
         end else begin : gen_no_l2
+            // no basalt: its MonBus client stays idle
+            assign w_l2_mon_valid     = 1'b0;
+            assign w_l2_mon_packet    = '0;
+            assign w_l2_mon_timestamp = '0;
             assign lm_arid = mem_arid;
             assign lm_araddr = mem_araddr;
             assign lm_arlen = mem_arlen;
@@ -2190,6 +2214,7 @@ module ref_harness
     // real tally above.
     // ------------------------------------------------------------------
     generate if (REF_CACHE_SEL < 3) begin : gen_tally_stubs
+        assign w_l2_mon_ready = 1'b1;   // no MonBus chain here (basalt is SEL 6 only)
     ref_axil_stub #(.ADDR_WIDTH(32), .DATA_WIDTH(64)) u_tally_stub_cnt (
         .aclk          (aclk),
         .aresetn       (aresetn),
@@ -2335,7 +2360,11 @@ module ref_harness_csr (
     input  logic        i_mem_lat_present,// MEM_LAT[31]: the latency stage is built (SEL 4 to 6)
     input  logic        i_l2_present,     // L2_CNT_SEL[31]: basalt is built (SEL 6)
     output logic [3:0]  o_l2_cnt_sel,     // L2_CNT_SEL[3:0]
-    input  logic [31:0] i_l2_cnt          // L2_CNT: basalt's counter L2_CNT_SEL names
+    input  logic [31:0] i_l2_cnt,         // L2_CNT: basalt's counter L2_CNT_SEL names
+    // 0x01C / 0x07C: basalt's observer (D9, basalt_monlite's ocelus layers;
+    // the address window is ONYX_MON_WIN_LOW / HIGH, shared)
+    output logic [31:0] o_l2_mon_ctrl,    // L2_MON_CTRL: [0] enable [1] error [2] perf [3] window [31:16] class mask
+    output logic [31:0] o_l2_mon_mask     // L2_MON_MASK: [15:0] packet-type mask, [31:16] error-code mask
 );
 
     // the word index is addr[6:2]: 0x00 .. 0x7C (the first sixteen words
@@ -2392,6 +2421,16 @@ module ref_harness_csr (
     localparam logic [4:0] HCSR_MEM_CNT_WR  = 5'h1C;
     localparam logic [4:0] HCSR_L2_CNT_SEL  = 5'h1D;
     localparam logic [4:0] HCSR_L2_CNT      = 5'h1E;
+    // 0x01C / 0x07C: basalt's observer.  L2_MON_CTRL [0] mon_enable [1]
+    // error_enable [2] perf_enable [3] addr_win_enable (the window is
+    // ONYX_MON_WIN_LOW / HIGH) [31:16] perf_mask (bit = class code[3:0],
+    // set = drop).  Reset 0x00FF_0007: enabled, the eight per-transaction
+    // classes (RD_HIT .. VICTIM) masked, VICT_ERR / MSHR_FULL / VICT_FULL
+    // open; the host opens what it wants per run.  L2_MON_MASK [15:0]
+    // pkt_mask, [31:16] error_mask (reset 0).  Config registers: false paths.
+    localparam logic [4:0] HCSR_L2_MON_CTRL = 5'h07;
+    localparam logic [4:0] HCSR_L2_MON_MASK = 5'h1F;
+    localparam logic [31:0] L2_MON_CTRL_RESET = 32'h00FF_0007;
 
     logic [31:0] r_ctrl;
     assign o_ctrl = r_ctrl;
@@ -2413,6 +2452,9 @@ module ref_harness_csr (
     logic [3:0]  r_l2_cnt_sel;
     assign o_mem_lat    = r_mem_lat;
     assign o_l2_cnt_sel = r_l2_cnt_sel;
+    logic [31:0] r_l2_mon_ctrl, r_l2_mon_mask;
+    assign o_l2_mon_ctrl = r_l2_mon_ctrl;
+    assign o_l2_mon_mask = r_l2_mon_mask;
 
     // Write path: accept AW and W independently per AXI4-Lite spec.
     logic        r_bvalid;
@@ -2444,6 +2486,8 @@ module ref_harness_csr (
             r_io_ctrl     <= '0;
             r_mem_lat     <= '0;
             r_l2_cnt_sel  <= '0;
+            r_l2_mon_ctrl <= L2_MON_CTRL_RESET;
+            r_l2_mon_mask <= '0;
         end else begin
             // CTRL[0] (tally_clear) is write-1-pulse: a write with bit 0 set
             // raises o_ctrl[0] for exactly one cycle, then it self-clears.
@@ -2500,6 +2544,12 @@ module ref_harness_csr (
                     if (r_wstrb[b] && (r_awaddr[6:2] == HCSR_IO_CTRL)) begin
                         r_io_ctrl[8*b +: 8] <= r_wdata[8*b +: 8];
                     end
+                    if (r_wstrb[b] && (r_awaddr[6:2] == HCSR_L2_MON_CTRL)) begin
+                        r_l2_mon_ctrl[8*b +: 8] <= r_wdata[8*b +: 8];
+                    end
+                    if (r_wstrb[b] && (r_awaddr[6:2] == HCSR_L2_MON_MASK)) begin
+                        r_l2_mon_mask[8*b +: 8] <= r_wdata[8*b +: 8];
+                    end
                 end
             end else if (s_axil_bvalid && s_axil_bready) begin
                 r_bvalid <= 1'b0;
@@ -2544,6 +2594,8 @@ module ref_harness_csr (
             HCSR_MEM_CNT_WR:  r_rdata = i_mem_cnt_wr;
             HCSR_L2_CNT_SEL:  r_rdata = {i_l2_present, 27'b0, r_l2_cnt_sel};
             HCSR_L2_CNT:      r_rdata = i_l2_cnt;
+            HCSR_L2_MON_CTRL: r_rdata = r_l2_mon_ctrl;
+            HCSR_L2_MON_MASK: r_rdata = r_l2_mon_mask;
             default:         r_rdata = 32'hDEAD_BEEF;
         endcase
     end

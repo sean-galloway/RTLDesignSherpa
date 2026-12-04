@@ -1,0 +1,200 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Fri Dec  4 13:04:30 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/NexysA7/cache-ip/basalt/build-granite/fpga/reports/timing_worst.txt
+| Design       : granite_char_top
+| Device       : 7a100t-csg324
+| Speed File   : -1  PRODUCTION 1.23 2018-06-13
+| Design State : Physopt postRoute
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][0]/CE
+                                                              0.254         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][11]/CE
+                                                              0.254         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][4]/CE
+                                                              0.254         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][5]/CE
+                                                              0.254         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][15]/CE
+                                                              0.299         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][16]/CE
+                                                              0.299         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][24]/CE
+                                                              0.299         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][8]/CE
+                                                              0.299         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][9]/CE
+                                                              0.299         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][13]/CE
+                                                              0.317         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][17]/CE
+                                                              0.317         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][18]/CE
+                                                              0.317         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][1]/CE
+                                                              0.317         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][21]/CE
+                                                              0.317         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][22]/CE
+                                                              0.317         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][6]/CE
+                                                              0.317         
+u_client/u_l2/u_mon/r_pick_rr_reg[0]/C
+                               u_client/u_l2/u_mon/h_d0_reg[5][7]/CE
+                                                              0.317         
+u_client/u_l2/u_rtab/r_hq_reg[2]/C
+                               u_client/u_l2/u_data/g_way[0].mem_reg_1_0/ADDRBWRADDR[6]
+                                                              0.345         
+u_client/u_l2/u_rtab/r_hq_reg[2]/C
+                               u_client/u_l2/u_data/g_way[0].mem_reg_1_1/ADDRBWRADDR[6]
+                                                              0.357         
+u_client/u_l2/u_ctrl/r_m_busy_reg[3]/C
+                               u_client/u_l2/u_tags/gen_way[2].mem_reg/ADDRARDADDR[11]
+                                                              0.365         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_gap_left_reg[10]/CLR
+                                                              1.023         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_gap_left_reg[4]/CLR
+                                                              1.023         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_gap_left_reg[7]/CLR
+                                                              1.023         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_gap_left_reg[8]/CLR
+                                                              1.023         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_crc/crc_reg[15]/CLR
+                                                              1.100         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_crc/crc_reg[16]/CLR
+                                                              1.100         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_crc/crc_reg[22]/CLR
+                                                              1.100         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_crc/crc_reg[23]/CLR
+                                                              1.100         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[3].u_rd_engine/r_beat_xor_reg[3]/CLR
+                                                              1.100         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[1].u_rd_engine/r_gap_left_reg[0]/CLR
+                                                              1.102         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[1].u_rd_engine/r_gap_left_reg[4]/CLR
+                                                              1.102         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[1].u_rd_engine/r_gap_left_reg[5]/CLR
+                                                              1.102         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_rd_gap_reg[1]/CLR
+                                                              1.127         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_rd_gap_reg[2]/CLR
+                                                              1.127         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_rd_gap_reg[3]/CLR
+                                                              1.127         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_rd_gap_reg[7]/CLR
+                                                              1.127         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_rd_gap_reg[8]/CLR
+                                                              1.127         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_crc/r_crc_value_reg[31]/PRE
+                                                              1.136         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[0].u_rd_engine/r_beat_err_bits_reg[4]/CLR
+                                                              1.142         
+u_harness/r_soft_rst_cnt_reg[3]/C
+                               u_harness/u_dut/u_engines/u_gen_unit/g_rd_engine[0].u_rd_engine/r_beat_err_bits_reg[5]/CLR
+                                                              1.142         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[2]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[2]/D
+                                                              3.160         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[10]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[10]/D
+                                                              3.239         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[7]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[7]/D
+                                                              3.582         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[1]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[1]/D
+                                                              3.744         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[8]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[8]/D
+                                                              3.825         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[6]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[6]/D
+                                                              4.013         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[3]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[3]/D
+                                                              4.017         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[0]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[0]/D
+                                                              4.102         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[4]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[4]/D
+                                                              4.105         
+u_harness/u_led_status_driver/u_hs/r_req_tog_reg/C
+                               u_harness/u_led_status_driver/u_hs/r_req_sync_reg[0]/D
+                                                              4.139         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[5]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[5]/D
+                                                              4.161         
+u_harness/u_led_status_driver/u_hs/r_src_data_hold_reg[9]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[9]/D
+                                                              4.288         
+r_rst_meta_reg/C               r_rst_sync_reg/D               9.262         
+u_harness/u_led_status_driver/u_hs/r_req_sync_reg[2]/C
+                               u_harness/u_led_status_driver/u_hs/dst_valid_reg/D
+                                                              13333332.000  
+u_harness/u_led_status_driver/u_hs/r_req_sync_d_reg/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[11]/D
+                                                              13333332.000  
+u_harness/u_led_status_driver/u_hs/r_req_sync_reg[2]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[12]/D
+                                                              13333332.000  
+u_harness/u_led_status_driver/u_hs/r_req_sync_reg[2]/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[13]/D
+                                                              13333332.000  
+u_harness/u_led_status_driver/u_hs/r_req_sync_d_reg/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[14]/D
+                                                              13333332.000  
+u_harness/u_led_status_driver/u_hs/r_req_sync_d_reg/C
+                               u_harness/u_led_status_driver/u_hs/r_dst_data_reg[15]/D
+                                                              13333332.000  
+u_harness/u_led_status_driver/u_hs/dst_valid_reg/C
+                               u_harness/u_led_status_driver/r_led_reg[0]/CE
+                                                              13333333.000  
+u_harness/u_led_status_driver/u_hs/r_dst_data_reg[0]/C
+                               u_harness/u_led_status_driver/r_led_reg[0]/D
+                                                              13333333.000  
+
+
+

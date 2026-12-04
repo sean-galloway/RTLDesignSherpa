@@ -317,4 +317,28 @@ top_block = {
         'size': 4, 'sw': 'r', 'type': 'reg',
         'value': {'default': '0x00000000', 'offset': '31:0', 'sw': 'r', 'type': 'field'},
     },
+    'L2_MON_CTRL': {
+        # basalt's observer, the ocelus mask layers (reference rig; the CSR
+        # exists in every selection, drives basalt in SEL 6).  Enables 1 =
+        # on, masks bit set = drop.  perf_mask bit = class code[3:0]: 0
+        # RD_HIT, 1 RD_MISS, 2 WR_ALLOC, 3 WR_MERGE, 4 PASS, 5 EVICT, 6 FILL,
+        # 7 VICTIM, 8 VICT_ERR, 9 MSHR_FULL, 10 VICT_FULL.  Reset 0x00FF0007:
+        # everything enabled, the eight per-transaction classes masked.
+        # addr_win_enable filters on ONYX_MON_WIN_LOW..HIGH (shared window).
+        'address': '0x01C', 'default': '0x00FF0007', 'name': 'L2_MON_CTRL', 'offset': '0x01C',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'mon_enable': {'default': '0x1', 'offset': '0', 'sw': 'rw', 'type': 'field'},
+        'error_enable': {'default': '0x1', 'offset': '1', 'sw': 'rw', 'type': 'field'},
+        'perf_enable': {'default': '0x1', 'offset': '2', 'sw': 'rw', 'type': 'field'},
+        'addr_win_enable': {'default': '0x0', 'offset': '3', 'sw': 'rw', 'type': 'field'},
+        'perf_mask': {'default': '0x00FF', 'offset': '31:16', 'sw': 'rw', 'type': 'field'},
+    },
+    'L2_MON_MASK': {
+        # pkt_mask bit = packet type (4 Perf, 0 Error); error_mask bit = error
+        # code[3:0] (9 = the drop report).  Reset 0.
+        'address': '0x07C', 'default': '0x00000000', 'name': 'L2_MON_MASK', 'offset': '0x07C',
+        'size': 4, 'sw': 'rw', 'type': 'reg',
+        'pkt_mask': {'default': '0x0000', 'offset': '15:0', 'sw': 'rw', 'type': 'field'},
+        'error_mask': {'default': '0x0000', 'offset': '31:16', 'sw': 'rw', 'type': 'field'},
+    },
 }
