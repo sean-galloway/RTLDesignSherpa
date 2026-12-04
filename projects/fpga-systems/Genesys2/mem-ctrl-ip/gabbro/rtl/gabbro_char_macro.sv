@@ -12,9 +12,13 @@
 //          is comparable with scoria's, pumice's and granite's.
 //
 // Parameters:
-//   - AXI_DATA_WIDTH: engine / host AXI width; gabbro_top_geared gears it to
-//     the 256-bit DFI word (DRAM_BEAT_WIDTH * DFI_RATE). 128 = the product's
-//     default host width (half a DFI word, a 2:1 gear).
+//   - AXI_DATA_WIDTH: engine / host AXI width. 256 = the DFI word
+//     (DRAM_BEAT_WIDTH * DFI_RATE): gabbro_top_geared bypasses its width
+//     converters (the board build, as granite's 64-bit board). Any other
+//     power-of-two ratio is geared by axi4_dwidth_converter_wr / _rd, whose
+//     read side holds one burst per ID in flight.
+//   - NARROW_EN: mc_axi4_narrow_pack behind the host edge (narrow INCR
+//     bursts, e.g. the 16-byte half-burst char families on the 32-byte port).
 //   - geometry (NUM_BANKS, ROW_WIDTH, COL_WIDTH, DFI_RATE, DRAM_*): the
 //     Genesys2 board, 2 x MT41J256M16 on a 32-bit DQ, k7ddrphy nphases 4.
 //   - NUM_GEN, GEN_MAX_OUTSTANDING: generator array shape (chargen_regs).
@@ -47,7 +51,7 @@ module gabbro_char_macro
 #(
     // ---- host AXI (engines -> controller) ----
     parameter int AXI_ADDR_WIDTH   = 32,
-    parameter int AXI_DATA_WIDTH   = 128,
+    parameter int AXI_DATA_WIDTH   = 256,
     parameter int AXI_ID_WIDTH     = 8,
     parameter int AXI_USER_WIDTH   = 8,
     parameter int AXI_STRB_WIDTH   = AXI_DATA_WIDTH / 8,
@@ -69,6 +73,7 @@ module gabbro_char_macro
     // ---- controller build knobs (gabbro_top_geared's defaults) ----
     parameter bit HAS_MON          = 1'b0,
     parameter bit FIXED_TIMINGS    = 1'b0,
+    parameter bit NARROW_EN        = 1'b1,
     // ---- engines ----
     parameter int BURST_LEN_MULTIPLE = 1,
     parameter int NUM_GEN          = 4,
@@ -338,7 +343,7 @@ module gabbro_char_macro
 
     // =====================================================================
     // The controller. dfi_clk = mc_clk: the board has one controller clock
-    // (sys 80 MHz) and the k7ddrphy takes its DFI on that clock, so the DFI
+    // (sys, 100 MHz at the board point) and the k7ddrphy takes its DFI on that clock, so the DFI
     // crossing is compiled out (DFI_CDC_EN = 0).
     // =====================================================================
     gabbro_top_geared #(
@@ -357,6 +362,7 @@ module gabbro_char_macro
         .DFI_CDC_EN          (1'b0),
         .HAS_MON             (HAS_MON),
         .FIXED_TIMINGS       (FIXED_TIMINGS),
+        .NARROW_EN           (NARROW_EN),
         .CSR_ADDR_W          (APB_ADDR_WIDTH)
     ) u_ctrl (
         .aclk                  (mc_clk),

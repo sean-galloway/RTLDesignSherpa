@@ -64,6 +64,12 @@ foreach src [get_files -of_objects $src_fs -filter {FILE_TYPE == "Verilog"}] {
 set_property include_dirs $incdirs $src_fs
 if {[llength $defines] > 0} { set_property verilog_define $defines $src_fs }
 set_property top $top_name $src_fs
+# The controller clock (build Makefile SYS_CLK_HZ) as gabbro_char_top's CLK_HZ
+# generic: the MMCM dividers, the UART divisor and BUILD_CLK_HZ follow it.
+if {[info exists ::env(SYS_CLK_HZ)]} {
+    set_property generic "CLK_HZ=$::env(SYS_CLK_HZ)" $src_fs
+    puts "  generic CLK_HZ=$::env(SYS_CLK_HZ)"
+}
 update_compile_order -fileset sources_1
 
 # ---- constraints --------------------------------------------------------------

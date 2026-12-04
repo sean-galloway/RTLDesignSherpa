@@ -5,9 +5,11 @@
 # create_generated_clock beside the derived one is how this family produced a
 # phantom -23.5 ns WNS (project_ddr2_char_wsysi_invalid_genclock). They are
 # referenced by pin below.
-#   CLKOUT0  320 MHz  sys4x (DDR3 CK, the PHY's serialisers)
-#   CLKOUT1   80 MHz  sys   (controller, harness, PHY sys_clk)
+#   CLKOUT0  400 MHz  sys4x (DDR3 CK, the PHY's serialisers; 320 at 80 MHz)
+#   CLKOUT1  100 MHz  sys   (controller, harness, PHY sys_clk; SYS_CLK_HZ)
 #   CLKOUT2  200 MHz  IDELAYCTRL reference
+# Nothing below names a frequency: the derived clocks follow gabbro_char_top's
+# CLK_HZ generic, and the 0.2 ns budget applies at either point.
 
 # ---- asynchronous board I/O ------------------------------------------------
 set_false_path -from [get_ports uart_rx]

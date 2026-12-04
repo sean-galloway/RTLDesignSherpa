@@ -19,32 +19,26 @@
 // generated copy that would have to be kept in step.
 //
 // Parameters:
-//   - CLKS_PER_BIT: UART divisor (80 MHz / 115200 = 695 on the board; the sim
-//     TB runs 4).
-//   - WRDATA_LAG: cycles dfi_wrdata / dfi_wrdata_mask trail dfi_wrdata_en at the
-//     PHY. 1 for the LiteDRAM k7ddrphy (see THE WRITE-DATA LAG below).
-//   - STATIC_ODT: 1 = hold DRAM ODT high once init is done, as LiteDRAM does.
+//   - CLKS_PER_BIT: UART divisor (CLK_HZ / 115200: 868 at the 100 MHz board
+//     point, 695 at 80 MHz; the sim TB runs 4).
 //   - geometry: the Genesys2 board (gabbro_pkg).
 // Notes:
-//   THE WRITE-DATA LAG. The k7ddrphy's write contract is LiteDRAM's: the
+//   THE WRITE-DATA OFFSET. The k7ddrphy's write contract is LiteDRAM's: the
 //   controller asserts dfi_wrdata_en in the WRITE command's DFI cycle and
 //   presents dfi_wrdata ONE cycle later (LiteDRAM settings.write_latency =
 //   cwl_sys_latency - 1 = 1; the PHY's DQ/DQS output enable is wrdata_en
 //   delayed cwl_sys_latency taps while the data path carries one bitslip
-//   register, so data must trail the enable by exactly write_latency).
-//   gabbro's mc_dfi_wr_serializer drives wrdata_en and wrdata in the SAME
-//   cycle (t_phy_wrlat after the command) -- it has no tphy_wrdata knob. With
-//   t_phy_wrlat = 0 and this one-cycle register on the data and mask only, the
-//   PHY sees exactly what LiteDRAM's controller drives. dfi_cmd_delay delays
-//   the commands but not the write path, so a non-zero cmd_delay must be
-//   matched by t_phy_wrlat = cmd_delay.
+//   register, so data must trail the enable by exactly write_latency). That is
+//   DFI 3.1 tphy_wrdata, and gabbro has it as a CSR: the host programs
+//   gabbro_csr PHY_TIMING.t_phy_wrdata = 1 with PHY_TIMING.t_phy_wrlat = 0
+//   (this harness carried it as a one-cycle register, WRDATA_LAG, until
+//   2026-12-03). dfi_cmd_delay delays the commands but not the write path, so a
+//   non-zero cmd_delay must be matched by t_phy_wrlat = cmd_delay.
 //
-//   STATIC ODT. gabbro_core drives dfi_odt constant 0 (mc_xddr3_dfi_cmd_formatter
-//   never sets it; the init sequencer has no ODT output), while MR1 / MR2 reset
-//   to LiteDRAM's RTT_nom RZQ/4 and RTT_WR RZQ/4, which only act with ODT high.
-//   LiteDRAM's board-proven config holds ODT high after init (DFII_CONTROL_ODT).
-//   STATIC_ODT reproduces that, gated by init_done so ODT stays low through the
-//   JEDEC power-up and MRS sequence.
+//   ODT is gabbro's (PHY_TIMING.odt_static, reset 1: DFI ODT high on every
+//   rank once init is done, LiteDRAM's DFII_CONTROL_ODT), which is what lets
+//   MR1 RTT_nom / MR2 RTT_WR act. The harness only delays it with the command
+//   (dfi_cmd_delay); it no longer forces it (STATIC_ODT, retired 2026-12-03).
 //
 //   No in-harness init: gabbro's mc_xddr3_init_sequencer runs JESD79-3F from
 //   reset release (dfi_init_complete tied high -- the k7ddrphy has no
@@ -60,7 +54,7 @@ module gabbro_char_harness
     import gabbro_pkg::*;
 #(
     // ---- host ------------------------------------------------------------
-    parameter int CLKS_PER_BIT   = 695,     // 80 MHz / 115200 baud
+    parameter int CLKS_PER_BIT   = 868,     // 100 MHz / 115200 baud
     // ---- geometry: 2 x MT41J256M16 on the Genesys 2 ----------------------
     parameter int NUM_RANKS      = GABBRO_NUM_RANKS,
     parameter int NUM_BANKS      = GABBRO_NUM_BANKS,
@@ -71,14 +65,21 @@ module gabbro_char_harness
     parameter int DRAM_BEAT_WIDTH   = GABBRO_DRAM_BEAT_WIDTH,   // DFI data per phase (2 x DQ)
     parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH, // the DQ bus
     parameter int AXI_ADDR_WIDTH = 32,
-    parameter int AXI_DATA_WIDTH = 128,     // engines -> gabbro host AXI (2:1 to the DFI word)
+    // engines -> gabbro host AXI. 256 = the DFI word (DRAM_BEAT_WIDTH *
+    // DFI_RATE): gabbro_top_geared's width converters are generate-bypassed, as
+    // on granite's board (64 = its DFI word), so same-ID reads are not
+    // serialized by axi4_dwidth_converter_rd (one burst per ID in flight).
+    // One beat = one DFI word = one BL8 burst on the 32-bit DQ.
+    parameter int AXI_DATA_WIDTH = 256,
+    // mc_axi4_narrow_pack at the controller's host edge. On: at 256 bits the
+    // half-burst char families move 16-byte halves of the 32-byte burst as
+    // single narrow (AxSIZE 4) beats. Full-width traffic passes through it
+    // combinationally.
+    parameter bit NARROW_EN      = 1'b1,
     parameter int AXI_ID_WIDTH   = 8,
-    parameter int CLK_HZ         = 80_000_000,
+    parameter int CLK_HZ         = 100_000_000,
     parameter int NUM_GEN        = 4,
     parameter bit FIXED_TIMINGS  = 1'b0,
-    // ---- board-side DFI alignment ----------------------------------------
-    parameter int WRDATA_LAG     = 1,
-    parameter bit STATIC_ODT     = 1'b1,
     // ---- tuning ranges (as scoria / pumice: 8 keeps the clamp live) -------
     parameter int CMD_MAX_DELAY  = 8,
     parameter int RDDATA_MAX_DELAY = 8,
@@ -266,6 +267,11 @@ module gabbro_char_harness
     logic [AXI_DATA_WIDTH-1:0] w_rd_dbg_actual, w_rd_dbg_expected;
     logic        w_clear_stats_pulse, w_freeze_trace;
     logic        w_init_done;
+    logic        w_timer_clear_pulse;
+    logic        w_timer_done, w_timer_running, w_timer_pass;
+    logic [63:0] w_timer_cycles;
+    logic [63:0] w_timer_r_first, w_timer_r_last;
+    logic [63:0] w_timer_w_first, w_timer_w_last;
 
     harness_csr #(
         .AW                (32),
@@ -311,16 +317,18 @@ module gabbro_char_harness
         .i_dbg_clear_busy    (1'b0),
         .i_crc_match         (w_gen_crc_match),
 
-        .o_timer_clear_pulse    (),
+        // The characterization timer (below): the per-direction windows the
+        // host's char profiles divide bytes by, as granite's harness has them.
+        .o_timer_clear_pulse    (w_timer_clear_pulse),
         .o_timer_expected_beats (),
-        .i_timer_done    (1'b0),
-        .i_timer_running (1'b0),
-        .i_timer_pass    (1'b0),
-        .i_timer_cycles  (64'h0),
-        .i_timer_r_first (64'h0),
-        .i_timer_r_last  (64'h0),
-        .i_timer_w_first (64'h0),
-        .i_timer_w_last  (64'h0),
+        .i_timer_done    (w_timer_done),
+        .i_timer_running (w_timer_running),
+        .i_timer_pass    (w_timer_pass),
+        .i_timer_cycles  (w_timer_cycles),
+        .i_timer_r_first (w_timer_r_first),
+        .i_timer_r_last  (w_timer_r_last),
+        .i_timer_w_first (w_timer_w_first),
+        .i_timer_w_last  (w_timer_w_last),
 
         .o_rd_resp_delay_cyc (),
         .o_wr_resp_delay_cyc (),
@@ -364,8 +372,6 @@ module gabbro_char_harness
     logic [DFI_CTRL_BUS_W-1:0]  w_c_dfi_cas_n, w_c_dfi_ras_n, w_c_dfi_we_n;
     logic [DFI_CS_BUS_W-1:0]    w_c_dfi_cs_n, w_c_dfi_cke, w_c_dfi_odt;
     logic [DFI_EN_WIDTH-1:0]    w_c_dfi_rddata_en;
-    logic [DFI_DATA_WIDTH-1:0]  w_c_dfi_wrdata;
-    logic [DFI_STRB_WIDTH-1:0]  w_c_dfi_wrdata_mask;
     logic [DFI_DATA_WIDTH-1:0]  w_dfi_rddata_dly;
 
     gabbro_char_macro #(
@@ -381,6 +387,7 @@ module gabbro_char_harness
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
         .DRAM_BL           (DRAM_BL),
         .FIXED_TIMINGS     (FIXED_TIMINGS),
+        .NARROW_EN         (NARROW_EN),
         .NUM_GEN           (NUM_GEN)
     ) u_macro (
         .mc_clk   (aclk),
@@ -428,9 +435,9 @@ module gabbro_char_harness
         .dfi_cke_o         (w_c_dfi_cke),
         .dfi_odt_o         (w_c_dfi_odt),
         .dfi_reset_n_o     (o_dfi_reset_n),
-        .dfi_wrdata_o      (w_c_dfi_wrdata),
+        .dfi_wrdata_o      (o_dfi_wrdata),
         .dfi_wrdata_en_o   (o_dfi_wrdata_en),
-        .dfi_wrdata_mask_o (w_c_dfi_wrdata_mask),
+        .dfi_wrdata_mask_o (o_dfi_wrdata_mask),
         .dfi_rddata_en_o   (w_c_dfi_rddata_en),
         .dfi_rddata_i      (w_dfi_rddata_dly),
         .dfi_rddata_valid_i(i_dfi_rddata_valid),
@@ -460,16 +467,9 @@ module gabbro_char_harness
     );
 
     // =====================================================================
-    // Static ODT after init (see the header). OR'd into the controller's own
-    // ODT so a later gabbro that drives ODT keeps control of it.
-    // =====================================================================
-    logic [DFI_CS_BUS_W-1:0] w_odt;
-    assign w_odt = w_c_dfi_odt | {DFI_CS_BUS_W{STATIC_ODT & w_init_done}};
-
-    // =====================================================================
     // Command-side tuning delay. sel=0 is a passthrough. Carries the command,
     // CKE, ODT and rddata_en together; NOT the write path (wrdata_en /
-    // wrdata), whose placement is t_phy_wrlat's job.
+    // wrdata), whose placement is t_phy_wrlat's and t_phy_wrdata's job.
     // =====================================================================
     dfi_cmd_delay #(
         .DFI_ADDR_BUS_W (DFI_ADDR_BUS_W),
@@ -489,7 +489,7 @@ module gabbro_char_harness
         .i_we_n      (w_c_dfi_we_n),
         .i_cs_n      (w_c_dfi_cs_n),
         .i_cke       (w_c_dfi_cke),
-        .i_odt       (w_odt),
+        .i_odt       (w_c_dfi_odt),
         .i_rddata_en (w_c_dfi_rddata_en),
         .o_address   (o_dfi_address),
         .o_bank      (o_dfi_bank),
@@ -501,31 +501,6 @@ module gabbro_char_harness
         .o_odt       (o_dfi_odt),
         .o_rddata_en (o_dfi_rddata_en)
     );
-
-    // =====================================================================
-    // The write-data lag (see the header): data and mask trail wrdata_en by
-    // WRDATA_LAG cycles. Data-path flops, no reset: only the cycles wrdata_en
-    // marks are consumed, and the enable itself is not delayed.
-    // =====================================================================
-    generate
-        if (WRDATA_LAG == 0) begin : g_wrdata_nolag
-            assign o_dfi_wrdata      = w_c_dfi_wrdata;
-            assign o_dfi_wrdata_mask = w_c_dfi_wrdata_mask;
-        end else begin : g_wrdata_lag
-            logic [DFI_DATA_WIDTH-1:0] r_wrdata [WRDATA_LAG];
-            logic [DFI_STRB_WIDTH-1:0] r_wrmask [WRDATA_LAG];
-            always_ff @(posedge aclk) begin
-                r_wrdata[0] <= w_c_dfi_wrdata;
-                r_wrmask[0] <= w_c_dfi_wrdata_mask;
-                for (int i = 1; i < WRDATA_LAG; i++) begin
-                    r_wrdata[i] <= r_wrdata[i-1];
-                    r_wrmask[i] <= r_wrmask[i-1];
-                end
-            end
-            assign o_dfi_wrdata      = r_wrdata[WRDATA_LAG-1];
-            assign o_dfi_wrdata_mask = r_wrmask[WRDATA_LAG-1];
-        end
-    endgenerate
 
     // =====================================================================
     // Read-data tuning delay (sel=0 passthrough). On the k7ddrphy with
@@ -544,6 +519,95 @@ module gabbro_char_harness
         .i_rddata (i_dfi_rddata),
         .o_rddata (w_dfi_rddata_dly)
     );
+
+    // =====================================================================
+    // Characterization timer -- granite_char_harness's block, unchanged, so
+    // a gabbro window and a granite window are the same measurement. Free-
+    // running cycle count from the first GO after TIMER_CTRL.clear until
+    // every kicked direction is done; each direction stamps its own GO
+    // (w/r_first) and DONE (w/r_last), and the host takes last - first per
+    // direction (pumice_char.measure*). Without it the only window is the
+    // bus meters', which includes the UART GO write and the last DONE poll.
+    // =====================================================================
+    logic [63:0] r_cycles;
+    logic        r_running, r_done;
+    logic [63:0] r_w_first, r_w_last, r_r_first, r_r_last;
+    logic        r_w_first_valid, r_r_first_valid;
+    logic        r_w_last_valid, r_r_last_valid;
+    logic        r_wr_kicked, r_rd_kicked;
+
+    logic w_run_start;
+    assign w_run_start = w_gen_wr_started | w_gen_rd_started;
+
+    logic w_all_kicked_done;
+    assign w_all_kicked_done = (r_wr_kicked | r_rd_kicked)
+                             & (~r_wr_kicked | w_gen_wr_done)
+                             & (~r_rd_kicked | w_gen_rd_done);
+
+    `ALWAYS_FF_RST(aclk, unit_aresetn,
+        if (`RST_ASSERTED(unit_aresetn)) begin
+            r_cycles        <= '0;
+            r_running       <= 1'b0;
+            r_done          <= 1'b0;
+            r_w_first       <= '0; r_w_last <= '0;
+            r_r_first       <= '0; r_r_last <= '0;
+            r_w_first_valid <= 1'b0;
+            r_r_first_valid <= 1'b0;
+            r_w_last_valid  <= 1'b0;
+            r_r_last_valid  <= 1'b0;
+            r_wr_kicked     <= 1'b0;
+            r_rd_kicked     <= 1'b0;
+        end else if (w_timer_clear_pulse) begin
+            r_cycles        <= '0;
+            r_running       <= 1'b0;
+            r_done          <= 1'b0;
+            r_w_first       <= '0; r_w_last <= '0;
+            r_r_first       <= '0; r_r_last <= '0;
+            r_w_first_valid <= 1'b0;
+            r_r_first_valid <= 1'b0;
+            r_w_last_valid  <= 1'b0;
+            r_r_last_valid  <= 1'b0;
+            r_wr_kicked     <= 1'b0;
+            r_rd_kicked     <= 1'b0;
+        end else begin
+            if (w_gen_wr_started) r_wr_kicked <= 1'b1;
+            if (w_gen_rd_started) r_rd_kicked <= 1'b1;
+            if (w_run_start && !r_running) r_running <= 1'b1;
+            if (w_gen_wr_started && !r_w_first_valid) begin
+                r_w_first       <= r_cycles;
+                r_w_first_valid <= 1'b1;
+            end
+            if (w_gen_rd_started && !r_r_first_valid) begin
+                r_r_first       <= r_cycles;
+                r_r_first_valid <= 1'b1;
+            end
+            if (r_running) begin
+                r_cycles <= r_cycles + 64'd1;
+                if (w_gen_wr_done && !r_w_last_valid) begin
+                    r_w_last       <= r_cycles;
+                    r_w_last_valid <= 1'b1;
+                end
+                if (w_gen_rd_done && !r_r_last_valid) begin
+                    r_r_last       <= r_cycles;
+                    r_r_last_valid <= 1'b1;
+                end
+                if (w_all_kicked_done) begin
+                    r_running <= 1'b0;
+                    r_done    <= 1'b1;
+                end
+            end
+        end
+    )
+
+    assign w_timer_cycles  = r_cycles;
+    assign w_timer_running = r_running;
+    assign w_timer_done    = r_done;
+    assign w_timer_pass    = r_done & ~w_gen_any_error & ~w_rd_dbg_mismatch
+                           & w_gen_crc_match;
+    assign w_timer_w_first = r_w_first;
+    assign w_timer_w_last  = r_w_last;
+    assign w_timer_r_first = r_r_first;
+    assign w_timer_r_last  = r_r_last;
 
     // =====================================================================
     // Board status: 8 LEDs, read from across the room during bring-up.

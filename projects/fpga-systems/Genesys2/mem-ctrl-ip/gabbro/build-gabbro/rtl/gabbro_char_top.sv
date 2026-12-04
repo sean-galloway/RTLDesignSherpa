@@ -8,22 +8,31 @@
 //          path and the board-side DFI alignment -- is gabbro_char_harness,
 //          which the cocotb sim gate wraps unchanged.
 //
-// scoria_char_top with the harness swapped; the clock plan, the PHY, the pins
-// and the IDELAY grouping are identical (same board, same PHY, same 80 MHz
-// point), and build-litedram is the board proof for all three.
+// scoria_char_top with the harness swapped; the PHY, the pins and the IDELAY
+// grouping are identical (same board, same PHY generator), and build-litedram
+// is the board proof for all three. The clock plan follows CLK_HZ.
 //
 // Parameters:
-//   - CLKS_PER_BIT: UART divisor, 80 MHz / 115200.
+//   - CLK_HZ: the controller / PHY sys clock. 100 MHz is the board point
+//     (CK 400 MHz, DDR3-800); 80 MHz (CK 320 MHz) is the first-silicon point,
+//     still built with SYS_CLK_HZ=80000000. Any value must divide the 800 MHz
+//     VCO with sys4x = 4 x CLK_HZ on CLKOUT0's 0.125 grid. The build Makefile
+//     passes SYS_CLK_HZ here as a generic and checks the generated PHY was
+//     made for the same clock.
+//   - CLKS_PER_BIT: UART divisor, CLK_HZ / 115200 rounded (868 at 100 MHz).
 //   - geometry: the Genesys 2 (2 x MT41J256M16, 32-bit DQ, k7ddrphy nphases 4).
-//   - AXI_DATA_WIDTH: engine / host AXI width into gabbro_top_geared (128).
+//   - AXI_DATA_WIDTH: engine / host AXI width into gabbro_top_geared (256 =
+//     the DFI word; the width converters are bypassed).
 // Notes:
 //   CLOCKING. 200 MHz differential in, MMCME2_BASE VCO 800 MHz:
-//     CLKOUT0 /2.5 -> 320 MHz sys4x (DDR3 CK; the fractional divider is
-//                     CLKOUT0's only), CLKOUT1 /10 -> 80 MHz sys (controller,
-//                     harness, PHY sys_clk), CLKOUT2 /4 -> 200 MHz IDELAYCTRL
-//                     reference.
-//   80 MHz keeps DDR3 in spec (tCK 3.125 ns < 3.3 ns tCK(AVG) max) and is the
-//   point gabbro's CSR resets and the generated PHY (CL6 / CWL5) are built for.
+//     CLKOUT0 /(200e6/CLK_HZ) -> sys4x (DDR3 CK; /2 = 400 MHz at the board
+//                     point, /2.5 = 320 MHz at 80 -- the fractional divider is
+//                     CLKOUT0's only), CLKOUT1 /(800e6/CLK_HZ) -> sys
+//                     (controller, harness, PHY sys_clk: /8 = 100 MHz),
+//                     CLKOUT2 /4 -> 200 MHz IDELAYCTRL reference.
+//   Both points keep DDR3 in spec (tCK 2.5 / 3.125 ns, inside 3.3 ns tCK(AVG)
+//   max) and both run CL6 / CWL5 (LiteDRAM's DDR3-800 row: tCK >= 2.5 ns);
+//   gabbro's CSR resets are derived at 100 MHz and also safe at 80.
 //   The k7ddrphy has no IDELAYCTRL; it lives here, and the IODELAY_GROUP the
 //   migen conversion drops is set in fpga/constraints/idelay_group.xdc.
 //   Resets are held until the MMCM locks and the IDELAYCTRL is ready.
@@ -33,9 +42,10 @@
 `timescale 1ns / 1ps
 
 module gabbro_char_top #(
-    // 80 MHz / 115200 baud, rounded. The UART is the only host path, so a
+    parameter int CLK_HZ       = 100_000_000,
+    // CLK_HZ / 115200 baud, rounded. The UART is the only host path, so a
     // wrong value here looks like dead hardware.
-    parameter int CLKS_PER_BIT = 695,
+    parameter int CLKS_PER_BIT = (CLK_HZ + 57_600) / 115_200,
     parameter int ROW_WIDTH    = 15,
     parameter int NUM_BANKS    = 8,
     parameter int COL_WIDTH    = 10,
@@ -43,8 +53,7 @@ module gabbro_char_top #(
     parameter int DRAM_BL      = 8,
     parameter int DRAM_BEAT_WIDTH   = 64,   // DFI data per phase (2 x DQ)
     parameter int DRAM_DEVICE_WIDTH = 32,   // the DQ bus
-    parameter int CLK_HZ       = 80_000_000,
-    parameter int AXI_DATA_WIDTH = 128
+    parameter int AXI_DATA_WIDTH = 256
 ) (
     // ---- board ------------------------------------------------------------
     input  wire        clk200_p,
@@ -84,6 +93,17 @@ module gabbro_char_top #(
     // =====================================================================
     // Clocking
     // =====================================================================
+    localparam int  VCO_HZ        = 800_000_000;
+    localparam int  SYS_DIVIDE    = VCO_HZ / CLK_HZ;                      // CLKOUT1
+    localparam real SYS4X_DIVIDE  = real'(VCO_HZ) / (4.0 * real'(CLK_HZ)); // CLKOUT0
+    initial begin
+        if (VCO_HZ % CLK_HZ != 0)
+            $error("CLK_HZ=%0d does not divide the 800 MHz VCO (CLKOUT1)", CLK_HZ);
+        if ((VCO_HZ % (CLK_HZ / 2)) != 0)
+            $error("CLK_HZ=%0d: sys4x divider %0f is off CLKOUT0's 0.125 grid",
+                   CLK_HZ, SYS4X_DIVIDE);
+    end
+
     wire w_clk200;
     IBUFDS u_ibufds_clk200 (.I(clk200_p), .IB(clk200_n), .O(w_clk200));
 
@@ -95,8 +115,8 @@ module gabbro_char_top #(
         .CLKIN1_PERIOD    (5.000),        // 200 MHz
         .DIVCLK_DIVIDE    (1),
         .CLKFBOUT_MULT_F  (4.000),        // VCO = 800 MHz
-        .CLKOUT0_DIVIDE_F (2.500),        // 320 MHz sys4x  (fractional)
-        .CLKOUT1_DIVIDE   (10),           //  80 MHz sys
+        .CLKOUT0_DIVIDE_F (SYS4X_DIVIDE), // sys4x = 4 x CLK_HZ (2.0 -> 400 MHz)
+        .CLKOUT1_DIVIDE   (SYS_DIVIDE),   // sys = CLK_HZ (8 -> 100 MHz)
         .CLKOUT2_DIVIDE   (4),            // 200 MHz idelay ref
         .CLKOUT0_PHASE    (0.000),
         .CLKOUT1_PHASE    (0.000),

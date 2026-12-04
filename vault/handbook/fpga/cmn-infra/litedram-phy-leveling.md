@@ -45,5 +45,15 @@ at 100 MHz; eyes are wider at the lower clock).
   load the json, after every `make program`.
 - If nothing passes anywhere, it is not leveling -- go to the ILA (digital
   path: rate adapter, aligner, read window).
+- **A leveled point belongs to one sys clock.** The generated k7ddrphy is a
+  function of the clock: gabbro's 100 MHz PHY resets `half_sys8x_taps` (the
+  quarter-CK ODELAY) to 8 where the 80 MHz one has 10, and every tap is a
+  fraction of a different tCK. A json leveled at 80 MHz is not a starting
+  point at 100 MHz (gabbro TASK-001, 2026-12-03).
+- **Generating a k7ddrphy needs `litex_boards`** (the Genesys 2 pads), which
+  the `/mnt/data/tools/litex-venv` venv does not carry. Install it beside the
+  venv, not into it: `pip install --no-deps --target <dir> litex-boards` and
+  `make phy LITEX_PYTHONPATH=<dir>` (gabbro's build-gabbro). 2023.12
+  regenerated scoria's 80 MHz PHY byte for byte.
 
 Related: [[uart-harness]], [[host-stack]], [[board-vs-rtl]].

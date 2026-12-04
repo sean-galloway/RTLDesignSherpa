@@ -20,12 +20,12 @@ violations" is only meaningful beside that.
 
 Timing contract. The CSR values driven and the spacings audited both come from
 the T_* defaults in gabbro_core.sv's header (parsed from the source, so they
-cannot drift from it): the part is the Genesys2 MT41J256M16 at 80 MHz, 4 CK per
-mc cycle, DDR3-640. The audit requires exactly the programmed number of mc
+cannot drift from it): the part is the Genesys2 MT41J256M16 at 100 MHz, 4 CK per
+mc cycle, DDR3-800. The audit requires exactly the programmed number of mc
 cycles between commands, i.e. the controller must deliver what its own
 documented defaults promise on the wire.
 
-Init waits are scaled down (tINIT 500 us would be 40,000 idle cycles): the
+Init waits are scaled down (tINIT 500 us would be 50,000 idle cycles): the
 RESET# / CKE windows are short, but tDLLK and tZQinit are kept at their real
 512 CK = 128 mc cycles, because the cell checks that init_done is held for them.
 The ORDER is what the init cell checks.
@@ -75,8 +75,8 @@ _CORE_SV = os.path.join(
     _repo_root, "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/"
                 "rtl/top/gabbro_core.sv")
 
-MC_NS = 12.5      # 80 MHz: GABBRO_ACLK_MHZ in gabbro_pkg
-CK_NS = 3.125     # DDR3-640: 320 MHz DRAM CK, 4 CK per mc cycle
+MC_NS = 10.0      # 100 MHz: GABBRO_ACLK_MHZ in gabbro_pkg (the board point)
+CK_NS = 2.5       # DDR3-800: 400 MHz DRAM CK, 4 CK per mc cycle
 CL, CWL = 6, 5    # as scoria's TB: the BFM's read/write latency, MR0/MR2 below match
 MRS_ORDER = (2, 3, 1, 0)           # JESD79-3F: MR2, MR3, MR1, MR0
 DDR3_DLL_RESET = 0x100             # MR0 A8, forced high on the wire by the init sequencer
@@ -273,6 +273,8 @@ class GabbroCoreTB:
         d.wr_phase_i.value = 0
         d.t_phy_wrlat_i.value = 0
         d.t_rddata_en_i.value = 0
+        d.t_phy_wrdata_i.value = 0              # data with its enable (the BFM's point)
+        d.odt_static_i.value = 1                # gabbro_csr PHY_TIMING.odt_static reset
         d.gear_i.value = 2                      # log2(DFI_RATE)
         d.bl_i.value = self.dram_bl
         d.zq_en_i.value = int(k.get("zq_en", 0))

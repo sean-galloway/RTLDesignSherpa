@@ -94,11 +94,11 @@ module gabbro_top_geared
     parameter int DFI_RD_FIFO_DEPTH  = 4,
     parameter int DIR_BATCH_MAX   = GABBRO_DIR_BATCH_MAX,
     parameter bit FIXED_TIMINGS   = 1'b0,  // 1 = T_* constants replace the TIMINGS CSRs
-    parameter int T_RCD  = 2,   parameter int T_RP  = 2,  parameter int T_RAS = 4,
-    parameter int T_RC   = 5,   parameter int T_WR  = 5,  parameter int T_RTP = 2,
-    parameter int T_FAW  = 5,   parameter int T_RRD = 2,  parameter int T_WTR = 4,
+    parameter int T_RCD  = 3,   parameter int T_RP  = 3,  parameter int T_RAS = 5,
+    parameter int T_RC   = 6,   parameter int T_WR  = 5,  parameter int T_RTP = 2,
+    parameter int T_FAW  = 6,   parameter int T_RRD = 2,  parameter int T_WTR = 4,
     parameter int T_RTW  = 8,   parameter int T_CCD = 1,
-    parameter int T_REFI = 624, parameter int T_RFC = 22,
+    parameter int T_REFI = 624, parameter int T_RFC = 27,
 
     // ---- derived ----
     parameter int DW   = DRAM_BEAT_WIDTH * DFI_RATE,
@@ -739,6 +739,8 @@ module gabbro_top_geared
         .wr_phase_i                  (w_wr_phase),
         .t_phy_wrlat_i               (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i               (hwif_out.PHY_TIMING.t_rddata_en.value),
+        .t_phy_wrdata_i              (hwif_out.PHY_TIMING.t_phy_wrdata.value),
+        .odt_static_i                (hwif_out.PHY_TIMING.odt_static.value),
         .gear_i                      (2'(GEAR_RATIO)),
         .bl_i                        (hwif_out.DFI_PHASE.bl.value),
         // ZQ calibration

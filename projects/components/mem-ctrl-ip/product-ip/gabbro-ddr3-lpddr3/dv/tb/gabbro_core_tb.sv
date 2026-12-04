@@ -124,6 +124,8 @@ module gabbro_core_tb
     input logic [PHW-1:0] wr_phase_i,
     input logic [7:0] t_phy_wrlat_i,
     input logic [7:0] t_rddata_en_i,
+    input logic [1:0] t_phy_wrdata_i,
+    input logic       odt_static_i,
     input logic [1:0] gear_i,
     input logic [3:0] bl_i,
     input logic zq_en_i,

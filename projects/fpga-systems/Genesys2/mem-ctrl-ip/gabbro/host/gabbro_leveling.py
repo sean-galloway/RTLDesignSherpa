@@ -671,8 +671,20 @@ def longest_run_step(vals: Sequence[int]) -> Tuple[int, int]:
     return best
 
 
-def apply_result(drv: GabbroCharDriver, res: K7LevelingResult) -> K7PhyState:
-    """Program a saved leveling result into the PHY (reset-then-set)."""
+def apply_result(drv: GabbroCharDriver, res: K7LevelingResult,
+                 any_clock: bool = False) -> K7PhyState:
+    """Program a saved leveling result into the PHY (reset-then-set).
+
+    Refused when the result was levelled at another sys clock than the
+    bitstream's BUILD_CLK_HZ (an 80 MHz result on a 100 MHz build): taps and
+    bitslips are delays measured in that clock's periods and do not carry over.
+    Re-level (host_level.py) or pass any_clock=True to force it. A result
+    without a recorded clock (clk_hz 0) is applied as before."""
+    hz = drv.clk_hz()
+    if res.clk_hz and res.clk_hz != hz and not any_clock:
+        raise RuntimeError(
+            f"leveling result is for {res.clk_hz / 1e6:.2f} MHz, the bitstream "
+            f"runs {hz / 1e6:.2f} MHz: re-level with host_level.py")
     phy = K7Phy(drv)
     st = res.state()
     phy.apply(st)

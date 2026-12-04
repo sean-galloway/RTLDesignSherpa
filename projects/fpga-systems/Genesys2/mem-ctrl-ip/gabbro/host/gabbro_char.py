@@ -8,12 +8,31 @@ UART channel (UARTAxiBridge(channel=...)). Every register is reached BY NAME
 through a generated regmap: harness_csr and chargen_regs (shared framework) and
 gabbro_csr (the controller).
 
-The driver is scoria's DDR3CharDriver with the controller device swapped -- the
-harness, the bridge address map and the chargen block are the same blocks, so
-this subclasses rather than adds the third copy ddr3_char.py's header warns
-against. The few result readers below (crc, beats_mismatched, the bounded
-polls) are by-name one-liners that ddr3_char.py does not have yet; they belong
-in the MemCharDriver extraction that header names.
+The driver is scoria's DDR3CharDriver (board lock, UART bridge, DDR3
+delegations) with the controller swapped for gabbro's. The harness_csr /
+chargen_regs half that pumice_char's char profiles drive -- engine programs,
+the characterization timer, bus meters, latency histograms, status -- is
+BORROWED BY REFERENCE from ddr2_char.DDR2CharDriver, imported unmodified: those
+methods touch only the two shared mem_char_framework blocks, whose register
+names are identical on both harnesses, so granite and gabbro run the same code
+for every measurement. ddr3_char's by-name readers that pass "REG.field" as a
+register name (sync_gen_config, status, soft_reset) are overridden here;
+scoria's file is not touched.
+
+THE CHAR PROFILES (gabbro_char_profiles.py) run pumice_char's run_profile /
+ControllerConfig unmodified. Where pumice_char speaks DDR2 the driver
+translates, and says so in the log once per run:
+  * set_controller_cfg / set_dfi_phase / set_dfi_cmd_delay (the a7ddrphy
+    tuple) -> the k7ddrphy alignment derived from BUILD_CLK_HZ, including
+    gabbro's PHY_TIMING.t_phy_wrdata = 1 and odt_static = 1;
+  * set_jedec_timings(<DDR2 alignment kwargs>) -> the DDR3 TIMINGS_* derived
+    from BUILD_CLK_HZ (gabbro_device.ddr3_timings_mc_cycles);
+  * an engine program with 8-byte beats (the window families' builders are
+    written for the 64-bit DDR2 port) -> the same bytes in full beats of the
+    port the bitstream was built with (BUILD_DATA_CFG.axi_data_width: 32 B on
+    the 256-bit board build, 16 B on a 128-bit one).
+DDR2-only knobs (the TEST_* a7ddrphy / row-lane environment, a refresh mode,
+the row lane) raise, never silently skip.
 """
 from __future__ import annotations
 
@@ -27,9 +46,19 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from gabbro_device import (  # noqa: E402  (sets up the scoria host path)
-    GABBRO_REGMAP, Gabbro, PhyAlignment, k7ddrphy_alignment)
+    GABBRO_REGMAP, Gabbro, PhyAlignment, ddr3_aux_timings,
+    ddr3_timings_mc_cycles, k7ddrphy_alignment, k7ddrphy_rtw_floor)
 from ddr3_char import (  # noqa: E402  (scoria/host, shared DDR3 harness driver)
     AXI_BURST_INCR, DDR3CharDriver, SCORIA_APB_BASE)
+import ddr2_char as dc  # noqa: E402  (granite's host, imported unmodified)
+from ddr2_char import DDR2CharDriver  # noqa: E402
+
+#: ControllerConfig environment knobs that tune the DDR2 board's a7ddrphy
+#: alignment or a granite / pumice-only field. gabbro derives its alignment
+#: from the k7ddrphy, has no row lane and no fast_rd_release field, so a run
+#: that sets one of these is asking for something gabbro cannot do.
+_DDR2_ONLY_ENV = ("TEST_T_PHY_WRLAT", "TEST_T_RDDATA_EN", "TEST_RDDATA_DELAY",
+                  "TEST_CMD_DELAY", "TEST_DUAL_ISSUE", "TEST_ROW_PHASE")
 
 #: Polls, not seconds: in simulation the clock only advances while a UART
 #: transaction is in flight, so a wall-clock deadline measures the host's
@@ -38,8 +67,57 @@ INIT_POLLS = 4000
 ENGINE_POLLS = 4000
 
 
+#: 8-byte (AxSIZE 3) programs: the beat the window families' builders
+#: (perf_mixed_family) hard-code for the 64-bit DDR2 port.
+_AXI_SIZE_DDR2_BEAT = dc.AXI_SIZE_8
+
+
 class GabbroCharDriver(DDR3CharDriver):
-    """DDR3CharDriver driving a gabbro controller (`self.ctrl`)."""
+    """DDR3CharDriver driving a gabbro controller (`self.ctrl`), with the
+    shared-block surface pumice_char's char profiles use (see module doc)."""
+
+    #: k7ddrphy leveling is host_level.py's (results/k7_leveling.json), applied
+    #: before a run; pumice_char's a7ddrphy leveling must never touch this PHY.
+    phy_leveling = False
+    #: pumice_char reads this to pick the controller's SKU defaults (granite /
+    #: pumice turn the row lane on; gabbro has none).
+    controller = "gabbro"
+    #: pumice_char.measure_half_burst reads burst_len_multiple as 8-byte
+    #: beats per DRAM burst: BL8 x 32-bit = 32 B = 4, so a half-burst transfer
+    #: is 16 B -- a single narrow (AxSIZE 4) beat on the 256-bit board port,
+    #: which the board build packs with mc_axi4_narrow_pack (NARROW_EN = 1);
+    #: one full beat on a 128-bit build. gabbro's own engine guard does not
+    #: use it (one beat is legal). Set in __init__, after DDR3CharDriver's,
+    #: which writes 1.
+    DDR2_BEATS_PER_DRAM_BURST = 4
+
+    # ----- the shared-block surface, borrowed from DDR2CharDriver ----------
+    # Each touches only harness_csr / chargen_regs (identical names on both
+    # harnesses) through self.regs / self.chargen; borrowing the function
+    # objects runs granite's exact code, no copy and no edit of ddr2_char.
+    _rd64 = DDR2CharDriver._rd64
+    build_info = DDR2CharDriver.build_info
+    _clk_mhz_cache = None
+    _clk_mhz_read = False
+    clk_mhz = DDR2CharDriver.clk_mhz
+    describe_build = DDR2CharDriver.describe_build
+    freeze_trace = DDR2CharDriver.freeze_trace
+    timer_clear = DDR2CharDriver.timer_clear
+    timer = DDR2CharDriver.timer
+    perf_meters = DDR2CharDriver.perf_meters
+    _write_hist_sel = DDR2CharDriver._write_hist_sel
+    perf_hist_stats = DDR2CharDriver.perf_hist_stats
+    perf_hist_bin = DDR2CharDriver.perf_hist_bin
+    perf_hist_dump = DDR2CharDriver.perf_hist_dump
+    crc = DDR2CharDriver.crc
+    beats_mismatched = DDR2CharDriver.beats_mismatched
+    stray_beats = DDR2CharDriver.stray_beats
+    gen_config = DDR2CharDriver.gen_config
+    status = DDR2CharDriver.status          # harness STATUS (wait_engine reads it)
+    set_ref_align = DDR2CharDriver.set_ref_align
+    start_wr = DDR2CharDriver.start_wr
+    start_both = DDR2CharDriver.start_both
+    scratch = DDR2CharDriver.scratch
 
     def __init__(self, port: str = "/dev/ttyUSB0", baudrate: int = 115200,
                  timeout: float = 1.0, bridge=None,
@@ -48,21 +126,53 @@ class GabbroCharDriver(DDR3CharDriver):
                          bridge=bridge, board=board)
         self.ctrl = Gabbro(self.bridge, "gabbro", regs_base=SCORIA_APB_BASE,
                            regmap_file=GABBRO_REGMAP)
-        # The inherited delegations (init_done, set_zq, wrlvl_*, ...) target
-        # self.scoria; point it at the controller actually built.
+        # ONE controller device under every name the shared host code uses:
+        # ddr3_char's delegations (init_done, set_zq, wrlvl_*) target
+        # self.scoria, pumice_char's config / telemetry target self.pumice.
         self.scoria = self.ctrl
+        self.pumice = self.ctrl
+        self.burst_len_multiple = self.DDR2_BEATS_PER_DRAM_BURST
+        #: The PHY alignment the char flow programs; None = derive it from
+        #: BUILD_CLK_HZ on first use (k7ddrphy_alignment).
+        self.alignment: Optional[PhyAlignment] = None
+        self._said: set = set()
+
+    def _say_once(self, key: str, msg: str) -> None:
+        if key not in self._said:
+            self._said.add(key)
+            print(f"[gabbro] {msg}", file=sys.stderr, flush=True)
 
     # ----- build facts, read from the bitstream ----------------------------
     def clk_hz(self) -> int:
         return self.regs.read("BUILD_CLK_HZ")
 
     def axi_beat_bytes(self) -> int:
-        return self.regs.field("BUILD_DATA_CFG", "axi_data_width") // 8
+        """The host AXI beat of this bitstream (BUILD_DATA_CFG.axi_data_width
+        / 8), read once per connection: an elaboration-time constant."""
+        if getattr(self, "_beat_bytes_cache", None) is None:
+            self._beat_bytes_cache = self.regs.field("BUILD_DATA_CFG", "axi_data_width") // 8
+        return self._beat_bytes_cache
 
-    def scratch(self, val: int) -> int:
-        self.regs.write_word("SCRATCH", val)
-        return self.regs.read("SCRATCH")
+    def build(self) -> Dict[str, int]:
+        """build_info(), read once per connection: elaboration-time constants
+        of the bitstream (a soft reset cannot change them)."""
+        if getattr(self, "_build_cache", None) is None:
+            self._build_cache = self.build_info()
+        return self._build_cache
 
+    def geometry_fields(self) -> Dict[str, int]:
+        """This bitstream's DRAM / port shape: rows / banks / data widths / BL
+        from harness BUILD_*, the column width from gabbro's own ADDR_MAP.bank_lsb
+        reset (= COL_WIDTH, the ROW_MAJOR map)."""
+        b = self.build()
+        dev_bytes = b["dram_device_width"] // 8
+        return dict(col_width=self.ctrl.field_default("ADDR_MAP", "bank_lsb"),
+                    bank_width=b["bank_width"], row_width=b["row_width"],
+                    byte_offset=dev_bytes.bit_length() - 1,
+                    axi_beat_bytes=b["axi_data_width"] // 8,
+                    dram_burst_bytes=b["dram_bl"] * dev_bytes)
+
+    # ----- ddr3_char readers that are wrong, corrected here ----------------
     def soft_reset(self) -> None:
         """harness CTRL.soft_reset (controller + engines + bridge; the UART and
         harness_csr survive), then drop the controller's write shadow, which
@@ -74,15 +184,87 @@ class GabbroCharDriver(DDR3CharDriver):
     def sync_gen_config(self) -> Dict[str, int]:
         """The generator array as BUILT (ddr3_char's version reads
         "GEN_CONFIG.num_wr_gen" as a register name, which the map rejects)."""
-        v = self.chargen.read("GEN_CONFIG")
-        f = self.chargen.field
-        cfg = {k: f("GEN_CONFIG", k, v)
-               for k in ("num_wr_gen", "num_rd_gen", "num_banks")}
+        cfg = self.gen_config()
         self.num_gen = min(cfg["num_wr_gen"], cfg["num_rd_gen"]) or 1
         cfg["num_gen"] = self.num_gen
         return cfg
 
+    # ----- engines: DDR2CharDriver's field set, gabbro's port --------------
+    def _program_engine(self, pfx: str, *, start_addr, burst_len, txn_count,
+                        stride_0=0, stride_1=0, wrap_mask_0=0, wrap_mask_1=0,
+                        gap=0, axi_id=0, id_mode=dc.ID_MODE_FIXED,
+                        axi_size=None, axi_burst=AXI_BURST_INCR,
+                        data_mode=False, lfsr_seed=0xDEADBEEF, hash_seed0=0,
+                        hash_seed1=0, hash_seed2=0, max_outstanding=0,
+                        idx1_shift=0, addr_lfsr=False, idx1_bit=False,
+                        gap_sweep=False, gen=0) -> None:
+        """Stage one generator by name, every AXI_ATTR field DDR2CharDriver
+        programs (the window / half-burst walks need idx1_* / addr_lfsr /
+        gap_sweep; ddr3_char's engine has none of them).
+
+        axi_size None = the full beat of this bitstream's port.
+
+        An 8-byte-beat program (AxSIZE 3 -- what perf_mixed_family builds for
+        the 64-bit DDR2 port) is issued as the SAME BYTES in full beats of
+        the port (B = axi_beat_bytes(): 32 on the 256-bit board build):
+        burst_len divides by B / 8, every address and stride stays. A burst
+        of k * B / 8 eight-byte beats from a B-aligned address is exactly k
+        full beats; anything that is not (ragged length, misaligned) is
+        refused rather than run as a narrow multi-beat burst."""
+        if not 0 <= gen < self.num_gen:
+            raise IndexError(f"generator {gen} out of range 0..{self.num_gen - 1}; "
+                             f"call sync_gen_config() first")
+        beat = self.axi_beat_bytes()
+        full_size = beat.bit_length() - 1
+        if axi_size is None:
+            axi_size = full_size
+        if axi_size == _AXI_SIZE_DDR2_BEAT and full_size > _AXI_SIZE_DDR2_BEAT:
+            k = beat // 8
+            aligned = all(v % beat == 0 for v in (start_addr, stride_0, stride_1))
+            if burst_len % k or not aligned:
+                raise ValueError(
+                    f"{pfx} gen {gen}: an 8-byte-beat program (burst_len {burst_len}, "
+                    f"start 0x{start_addr:X}, strides {stride_0}/{stride_1}) does not "
+                    f"map onto gabbro's {beat}-byte beats")
+            self._say_once("coalesce", f"8-byte-beat engine programs (the DDR2 window "
+                           f"builders) are issued as the same bytes in {beat}-byte beats")
+            burst_len, axi_size = burst_len // k, full_size
+        if axi_size > full_size:
+            raise ValueError(f"{pfx} gen {gen}: AxSIZE {axi_size} ({1 << axi_size} B) is "
+                             f"wider than this bitstream's {beat}-byte port")
+        r, n = self.chargen, f"{pfx}_GEN{gen}"
+        r.write_word(f"{n}_START_ADDR", start_addr)
+        r.write_word(f"{n}_STRIDE_0", stride_0 & 0xFFFFFF)
+        r.write_word(f"{n}_STRIDE_1", stride_1 & 0xFFFFFF)
+        r.write_word(f"{n}_WRAP_MASK_0", wrap_mask_0)
+        r.write_word(f"{n}_WRAP_MASK_1", wrap_mask_1)
+        r.write(f"{n}_BLEN_TXN", burst_len=burst_len, txn_count=txn_count, gap=gap)
+        r.write(f"{n}_AXI_ATTR", axi_id=axi_id, id_mode=id_mode,
+                axi_size=axi_size, axi_burst=axi_burst,
+                data_mode=1 if data_mode else 0,
+                max_outstanding=max_outstanding & 0x3F,
+                idx1_shift=idx1_shift & 0xF, addr_lfsr=1 if addr_lfsr else 0,
+                idx1_bit=1 if idx1_bit else 0, gap_sweep=1 if gap_sweep else 0)
+        r.write_word(f"{n}_LFSR_SEED", lfsr_seed)
+        r.write_word(f"{n}_HASH_SEED0", hash_seed0)
+        r.write_word(f"{n}_HASH_SEED1", hash_seed1)
+        r.write_word(f"{n}_HASH_SEED2", hash_seed2)
+
+    def program_wr_engine(self, **kw) -> None:
+        self._program_engine("WR", **kw)
+
+    def program_rd_engine(self, **kw) -> None:
+        self._program_engine("RD", **kw)
+
+    def start_rd(self, mask: int = 0x01) -> None:
+        self.go(rd_mask=mask)
+
     # ----- alignment --------------------------------------------------------
+    def board_alignment(self) -> PhyAlignment:
+        if self.alignment is None:
+            self.alignment = k7ddrphy_alignment(self.clk_hz())
+        return self.alignment
+
     def set_dfi_tuning(self, cmd_delay: int, rddata_delay: int) -> None:
         self.regs.write("DFI_TUNING", cmd_delay=cmd_delay,
                         rddata_delay=rddata_delay)
@@ -98,6 +280,138 @@ class GabbroCharDriver(DDR3CharDriver):
             raise RuntimeError(f"alignment readback {rb} != programmed {want}")
         return rb
 
+    def read_path_expected_offset(self) -> int:
+        """rddata_delay - t_rddata_en: 0. The k7ddrphy places read data itself
+        (valid is rddata_en through its own delay line)."""
+        return 0
+
+    # ----- pumice_char's a7ddrphy calls, translated -------------------------
+    def _refuse_ddr2_env(self) -> None:
+        bad = [k for k in _DDR2_ONLY_ENV if k in os.environ]
+        if os.environ.get("TEST_FAST_RD", "1") == "0":
+            bad.append("TEST_FAST_RD=0")
+        if bad:
+            raise ValueError(f"{bad} tune the DDR2 a7ddrphy / granite-only fields; "
+                             f"gabbro derives its k7ddrphy alignment from BUILD_CLK_HZ "
+                             f"and has no row lane or fast_rd_release field. Unset them.")
+
+    def set_controller_cfg(self, memtype: int = 0, t_phy_wrlat: int = 0,
+                           t_rddata_en: int = 0, rd_in_order: bool = False,
+                           rddata_delay: Optional[int] = None) -> None:
+        """pumice_char sends the DDR2 board's a7ddrphy tuple (memtype DDR2,
+        t_phy_wrlat / t_rddata_en / rddata_delay). gabbro is DDR3-only
+        (PHY_TIMING.memtype is read-only 0 = DDR3) and its alignment is the
+        k7ddrphy's, derived from BUILD_CLK_HZ: that is what gets programmed,
+        every config, with PHY_TIMING.t_phy_wrdata / odt_static."""
+        self._refuse_ddr2_env()
+        a = self.board_alignment()
+        self._say_once("align", f"DDR2 PHY tuple (memtype {memtype}, wrlat "
+                       f"{t_phy_wrlat}, rden {t_rddata_en}, rddata_delay {rddata_delay}) "
+                       f"replaced by the k7ddrphy alignment at {self.clk_hz() / 1e6:.2f} "
+                       f"MHz: {Gabbro.describe(a)}")
+        self.program_alignment(a)
+
+    def set_dfi_phase(self, rd_phase: int, wr_phase: int = 0, gear_ratio=None,
+                      bl=None, row_phase=None) -> None:
+        """The DFI phases are the alignment's (set_controller_cfg wrote them);
+        gabbro has no row lane, so a row phase is refused."""
+        if row_phase is not None:
+            raise ValueError("gabbro has no row lane (DFI_PHASE.row_phase)")
+
+    def set_dfi_cmd_delay(self, cmd_delay: int) -> None:
+        """The harness cmd_delay is the alignment's (0 on the k7ddrphy; a
+        non-zero one would need t_phy_wrlat to match): already programmed."""
+
+    def jedec_timings_for(self, mc_clk_hz: float) -> Dict[str, int]:
+        """gabbro's TIMINGS_* (MC cycles) for `mc_clk_hz`: the DDR3 derivation,
+        phase-exact on the alignment's DFI phases as granite's host is
+        (JEDEC_PHASE_EXACT=0 keeps the margin), CK per MC cycle from
+        BUILD_CONFIG.dfi_rate, MR0's write recovery for the WRA close, tRTW
+        floored at the k7ddrphy's read window. JEDEC_OVERRIDE="tRTW=3,..." pins
+        fields, as on granite."""
+        a = self.board_alignment()
+        t = dict(ddr3_timings_mc_cycles(
+            mc_clk_hz, cl=a.cl, cwl=a.cwl, bl=int(self.build()["dram_bl"]),
+            ck_per_mc=int(self.build()["dfi_rate"]),
+            rd_phase=a.rd_phase, wr_phase=a.wr_phase, row_phase=0,
+            wr_ap_ck=self.ctrl.mr0_write_recovery_ck(),
+            rtw_floor=k7ddrphy_rtw_floor(a),
+            phase_exact=os.environ.get("JEDEC_PHASE_EXACT", "1") != "0"))
+        for kv in filter(None, os.environ.get("JEDEC_OVERRIDE", "").split(",")):
+            k, v = kv.split("=", 1)
+            if k.strip() not in t:
+                raise ValueError(f"JEDEC_OVERRIDE: unknown timing {k.strip()!r}; have {sorted(t)}")
+            t[k.strip()] = int(v, 0)
+        return t
+
+    def set_jedec_timings(self, mc_clk_hz: float, **ddr2_align) -> Dict[str, int]:
+        """pumice_char passes the DDR2 read-path alignment for its tRTW; gabbro
+        derives every timing, tRTW included, from the clock and the k7ddrphy
+        alignment instead, and says so."""
+        t = self.jedec_timings_for(mc_clk_hz)
+        self._say_once("jedec", f"DDR3 JEDEC timings derived for {mc_clk_hz / 1e6:.2f} "
+                       f"MHz (MT41J256M16), the DDR2 alignment kwargs {ddr2_align} not "
+                       f"used: {t}")
+        return self.ctrl.set_jedec_timings(t)
+
+    def program_init_timings(self, mc_clk_hz: Optional[float] = None,
+                             restart: bool = True) -> Dict[str, object]:
+        """Program the DDR3 init waits and tZQCS derived for the bitstream's
+        clock (ddr3_aux_timings). An init wait only acts on the next init, so
+        if any changed from what the controller holds and `restart`, re-run
+        init (CTRL.init_force_restart, quiesced in RTL) and wait for it.
+        Returns the changed fields."""
+        hz = mc_clk_hz or self.clk_hz()
+        changed = self.ctrl.set_init_timings(ddr3_aux_timings(
+            hz, ck_per_mc=int(self.build()["dfi_rate"])))
+        if restart and any(k != "t_zqcs" for k in changed):
+            self.ctrl.init_restart()
+            self.wait_init()
+        return changed
+
+    # ----- controller knobs pumice_char's ControllerConfig drives ----------
+    def set_addr_map_scheme(self, scheme: int) -> None:
+        """ROW_MAJOR: bank above the column (bank_lsb = COL_WIDTH);
+        BANK_INTERLEAVE: bank at the lowest legal LSB, one BL8 burst of
+        column units (log2 8 = 3)."""
+        self.ctrl.set_addr_map_scheme(
+            scheme, col_width=self.ctrl.field_default("ADDR_MAP", "bank_lsb"),
+            burst_cols=int(self.build()["dram_bl"]))
+
+    def set_page_policy(self, policy: int) -> None:
+        self.ctrl.set_page_policy(policy)
+
+    def set_page_mode(self, mode: int, tr_init: Optional[int] = None) -> None:
+        self.ctrl.set_page_mode(mode, tr_init=tr_init)
+
+    def set_page_timeout_cfg(self, **kw: int) -> None:
+        self.ctrl.set_page_timeout_cfg(**kw)
+
+    def set_sched_wr_wm(self, high_wm: int, low_wm: int) -> None:
+        self.ctrl.set_sched_wr_wm(high_wm, low_wm)      # inert on BANK_PICK, as granite
+
+    def set_sched_policy(self, **kw) -> None:
+        if kw.get("dual_issue"):
+            raise ValueError("gabbro has no row lane (SCHED_POLICY.dual_issue)")
+        kw.pop("dual_issue", None)
+        self.ctrl.set_sched_policy(**kw)
+
+    def set_dir_mode(self, **kw) -> None:
+        self.ctrl.set_dir_mode(**kw)
+
+    def set_refresh_interval(self, t_refi: int) -> None:
+        self.ctrl.set_refresh_interval(t_refi)
+
+    def set_refresh(self, mode: Optional[int] = None, postpone: Optional[int] = None,
+                    pullin: Optional[int] = None) -> None:
+        """REF_CTRL postpone / pull-in limits (mc_xddr3_refresh_ctrl; they act
+        without elastic_en, which only retunes the streaks). gabbro has no
+        refresh MODE (REFpb is LPDDR3): anything but 0 raises."""
+        if mode not in (None, 0):
+            raise ValueError(f"refresh mode {mode}: gabbro's REF_CTRL has no mode "
+                             f"field (REFab only; REFpb is LPDDR3)")
+        self.ctrl.set_refresh(postpone=postpone, pullin=pullin)
+
     # ----- bounded polls ----------------------------------------------------
     def wait_init(self, polls: int = INIT_POLLS) -> int:
         for n in range(1, polls + 1):
@@ -112,17 +426,6 @@ class GabbroCharDriver(DDR3CharDriver):
             if (self.gen_done()[idx] & mask) == mask:
                 return n
         raise TimeoutError(f"{which} generators 0x{mask:X} not done after {polls} polls")
-
-    # ----- results ----------------------------------------------------------
-    def crc(self, gen: int = 0) -> Tuple[int, int, bool, bool]:
-        exp = self.chargen.read(f"WR_GEN{gen}_EXPECTED_CRC")
-        act = self.chargen.read(f"RD_GEN{gen}_ACTUAL_CRC")
-        valid = bool(self.chargen.field(f"WR_GEN{gen}_STATUS", "crc_valid")
-                     and self.chargen.field(f"RD_GEN{gen}_STATUS", "crc_valid"))
-        return exp, act, (exp == act and valid), valid
-
-    def beats_mismatched(self, gen: int = 0) -> int:
-        return self.chargen.read(f"RD_GEN{gen}_BEATS_MISM")
 
 
 @dataclass

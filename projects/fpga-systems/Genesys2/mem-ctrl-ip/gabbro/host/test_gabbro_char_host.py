@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 sean galloway
+"""Board-less checks of the gabbro char host: the DDR3 timing derivation, the
+k7ddrphy alignment at the board clocks, the geometry pumice_char's profiles
+run on, and the gabbro-vs-granite comparison. No simulator, no board.
+
+The derivation is held to gabbro's own RDL resets: the margin rule
+(phase_exact=False) must reproduce every TIMINGS_* / init-wait reset that the
+RDL derives for the clock it names, so the host and the RTL cannot drift.
+"""
+from __future__ import annotations
+
+import csv
+import os
+import sys
+
+import pytest
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
+
+from gabbro_device import (  # noqa: E402
+    GABBRO_REGMAP, Gabbro, ddr3_aux_timings, ddr3_timings_mc_cycles,
+    k7ddrphy_alignment, k7ddrphy_rtw_floor)
+import gabbro_char_profiles as gcp  # noqa: E402
+import half_burst_family as hbf  # noqa: E402  (pumice_char's, on the path via gcp)
+
+pc = gcp.pc
+_RESULTS = os.path.join(os.path.dirname(_HERE), "results")
+sys.path.insert(0, _RESULTS)
+import compare_gabbro_granite as cgg  # noqa: E402
+
+#: gabbro's geometry as gabbro_char_profiles.gabbro_geometry builds it from the
+#: bitstream (beat_bytes = the 32-byte DRAM burst: see that module's doc)
+GEOM = pc.Geometry(col_width=10, bank_width=3, row_width=15, byte_offset=2,
+                   beat_bytes=32)
+
+
+def _ctrl() -> Gabbro:
+    return Gabbro(None, "gabbro", regs_base=0, regmap_file=GABBRO_REGMAP)
+
+
+def _derive(hz, exact):
+    a = k7ddrphy_alignment(hz)
+    return a, ddr3_timings_mc_cycles(hz, cl=a.cl, cwl=a.cwl, rd_phase=a.rd_phase,
+                                     wr_phase=a.wr_phase, phase_exact=exact,
+                                     rtw_floor=k7ddrphy_rtw_floor(a))
+
+
+def test_margin_rule_reproduces_the_rdl_resets_at_the_rdl_clock():
+    c = _ctrl()
+    hz = 100_000_000 if c.field_default("INIT_TIMING0", "t_init_wait") == 50000 else 80_000_000
+    _, t = _derive(hz, exact=False)
+    regs = {"TIMINGS_RC_RCD_RP_RAS": ("tRC", "tRCD", "tRP", "tRAS"),
+            "TIMINGS_RFC_REFI": ("tRFC",),
+            "TIMINGS_RRD_FAW_WTR_CCD": ("tRRD", "tFAW", "tWTR", "tCCD"),
+            "TIMINGS_CL_CWL_WR": ("tWR",), "TIMINGS_RTP_RTW": ("tRTP",),
+            "TIMINGS_RP_AP": ("tRP_AP_RD", "tRP_AP_WR")}
+    got = {k: t[k] for ks in regs.values() for k in ks}
+    want = {k: c.field_default(r, k) for r, ks in regs.items() for k in ks}
+    assert got == want, f"at {hz / 1e6} MHz"
+    aux = ddr3_aux_timings(hz)
+    for reg, f in (("INIT_TIMING0", "t_init_wait"), ("INIT_TIMING0", "t_dll_wait"),
+                   ("INIT_TIMING1", "t_mrd_wait"), ("INIT_TIMING2", "t_xpr_wait"),
+                   ("INIT_TIMING2", "t_zqinit_wait"), ("ZQ_CFG", "t_zqcs")):
+        assert aux[f] == c.field_default(reg, f), f
+
+
+def test_phase_exact_at_100mhz_is_the_jedec_ck_count():
+    a, t = _derive(100e6, exact=True)
+    assert (a.cl, a.cwl, a.rd_phase, a.wr_phase) == (6, 5, 2, 3)
+    assert t == dict(tRCD=1, tRP=2, tRAS=4, tRC=5, tWR=5, tRP_AP_RD=1, tRP_AP_WR=1,
+                     tRTP=2, tRRD=1, tFAW=5, tRFC=26, tREFI=780, tCCD=1, tWTR=4,
+                     tRTW=7)
+    # ACT (phase 0) -> RD (phase 2) one cycle on is 6 CK >= tRCD 13.75 ns
+    assert 4 * t["tRCD"] + 2 >= 13.75 / 2.5
+    # WR (phase 3) -> RD (phase 2): CWL 5 + BL/2 4 + tWTR 4 CK = 13
+    assert 4 * t["tWTR"] - 1 >= 13
+
+
+def test_k7ddrphy_alignment_carries_the_controller_side_knobs():
+    for hz in (80e6, 100e6):
+        a = k7ddrphy_alignment(hz)
+        assert (a.phy_read_latency, a.phy_write_latency) == (8, 1)
+        assert (a.t_phy_wrdata, a.odt_static) == (1, 1)
+        assert (a.t_rddata_en, a.t_phy_wrlat, a.cmd_delay, a.rddata_delay) == (0, 0, 0, 0)
+
+
+def _scenarios(profile, beat=32):
+    """The scenarios gabbro_run_profile hands run_matrix for a profile on a
+    `beat`-byte port (32 = the 256-bit board build)."""
+    from dataclasses import replace
+    p = pc.RUN_PROFILES[profile]
+    over = gcp.gabbro_sc_over(profile, dict(p.get("sc_over") or {}), beat, 32)
+    return [replace(sc, **over) for sc in pc.build_suite(p["level"], families=p["families"])]
+
+
+def test_profiles_run_full_32_byte_beats_on_the_256_bit_board():
+    every = _scenarios("every")
+    assert {s.axi_size for s in every} == {5}                    # one beat = one DFI word
+    assert {s.burst_len for s in every} == {4, 8, 16}            # granite's burst lengths
+    half = _scenarios("half_burst")
+    assert {(s.axi_size, s.burst_len) for s in half} == {(4, 1)}  # a narrow 16 B half of 32 B
+    win = _scenarios("windows")
+    # 8-byte-beat builders: 8 full beats in 8 B beats, the driver issues 8 x 32 B
+    assert {(s.axi_size, s.burst_len, s.threads) for s in win} == {(3, 32, 4)}
+    assert [s.name for s in win] == ["mixed_bl8", "row_thrash_bl8", "random_bl8"]
+
+
+def test_profiles_on_a_128_bit_build():
+    assert {s.axi_size for s in _scenarios("every", 16)} == {4}
+    assert {(s.axi_size, s.burst_len) for s in _scenarios("half_burst", 16)} == {(4, 1)}
+    assert {s.burst_len for s in _scenarios("windows", 16)} == {16}
+    with pytest.raises(ValueError):        # half a 32 B burst does not fit an 8 B port
+        _scenarios("half_burst", 8)
+
+
+class _Bus:
+    def __init__(self):
+        self.mem = {}
+
+    def read(self, a):
+        return self.mem.get(a, 0)
+
+    def write(self, a, v):
+        self.mem[a] = v
+        return True
+
+
+def _drv(beat=32):
+    from gabbro_char import GabbroCharDriver
+    d = GabbroCharDriver(bridge=_Bus(), board=None)
+    d.num_gen = 4
+    d._beat_bytes_cache = beat     # BUILD_DATA_CFG.axi_data_width / 8 of the bitstream
+    return d
+
+
+def test_driver_issues_8_byte_programs_as_full_beats():
+    d = _drv()
+    # what pumice_char.measure_half_burst reads: one DRAM burst = 4 x 8 B = 32 B
+    assert d.burst_len_multiple * 8 == 32
+    d.program_wr_engine(start_addr=0x1000, burst_len=32, txn_count=5, stride_0=256,
+                        axi_size=pc.dc.AXI_SIZE_8, data_mode=True, gen=1)
+    f = d.chargen.field
+    assert f("WR_GEN1_BLEN_TXN", "burst_len") == 8
+    assert f("WR_GEN1_AXI_ATTR", "axi_size") == 5
+    assert d.chargen.read("WR_GEN1_STRIDE_0") == 256
+    with pytest.raises(ValueError):          # ragged: not whole 32-byte beats
+        d.program_rd_engine(start_addr=0, burst_len=6, txn_count=1, axi_size=3, gen=0)
+    with pytest.raises(ValueError):          # misaligned to the 32-byte beat
+        d.program_rd_engine(start_addr=0x10, burst_len=8, txn_count=1, axi_size=3, gen=0)
+    with pytest.raises(ValueError):          # wider than the port
+        d.program_rd_engine(start_addr=0, burst_len=1, txn_count=1, axi_size=6, gen=0)
+    d.program_rd_engine(start_addr=0, burst_len=4, txn_count=1, gen=2)   # default: full beat
+    assert f("RD_GEN2_AXI_ATTR", "axi_size") == 5
+    d16 = _drv(16)                           # a 128-bit build: halves, 16-byte beats
+    d16.program_wr_engine(start_addr=0x1000, burst_len=16, txn_count=5, stride_0=128,
+                          axi_size=pc.dc.AXI_SIZE_8, gen=1)
+    assert (d16.chargen.field("WR_GEN1_BLEN_TXN", "burst_len"),
+            d16.chargen.field("WR_GEN1_AXI_ATTR", "axi_size")) == (8, 4)
+    d.program_rd_engine(start_addr=0, burst_len=1, txn_count=1, axi_size=4,
+                        idx1_bit=True, idx1_shift=3, gap_sweep=True, gen=0)
+    assert (f("RD_GEN0_BLEN_TXN", "burst_len"), f("RD_GEN0_AXI_ATTR", "idx1_shift"),
+            f("RD_GEN0_AXI_ATTR", "idx1_bit"), f("RD_GEN0_AXI_ATTR", "gap_sweep")) == (1, 3, 1, 1)
+
+
+def test_driver_refuses_ddr2_only_knobs():
+    d = _drv()
+    with pytest.raises(ValueError):
+        d.set_dfi_phase(0, 0, row_phase=1)
+    with pytest.raises(ValueError):
+        d.set_refresh(mode=2)
+    with pytest.raises(ValueError):
+        d.set_sched_policy(dual_issue=True)
+
+
+def test_geometry_and_strides():
+    assert GEOM.device_bytes == 1 << 30 and GEOM.page_bytes == 4096
+    assert GEOM.row_stride_same_bank == 32768
+    sc = pc.Scenario(name="x", family=pc.FAM_INCREMENTAL, burst_len=8, axi_size=4)
+    assert pc.strides_for(sc, GEOM) == (128, 0)
+
+
+def test_half_burst_programs_cover_every_byte_once():
+    prog = hbf.programs(hbf.FAM_HALF_PAIR, 8, GEOM, pc.dc, burst_bytes=32, threads=1)
+    p = prog[0]
+    assert (p["stride_0"], p["stride_1"], p["axi_size"], p["burst_len"]) == (32, 16, 4, 1)
+    addrs = sorted(p["start_addr"] + (i >> 1) * 32 + (i & 1) * 16
+                   for i in range(p["txn_count"]))
+    assert addrs == list(range(0, 8 * 32, 16))
+
+
+def _write(path, rows):
+    cols = ["config", "scenario", "family", "burst_len", "txn_count", "gap", "id_mode",
+            "ok", "mismatched", "bytes_moved", "clk_mhz", "wr_cycles", "wr_util",
+            "wr_bw_mb_s", "rd_cycles", "rd_util", "rd_bw_mb_s"]
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=cols, restval="0")
+        w.writeheader()
+        for r in rows:
+            w.writerow(r)
+
+
+def test_compare_ratios_and_fraction_of_peak(tmp_path):
+    g, b = tmp_path / "g", tmp_path / "b"
+    g.mkdir()
+    b.mkdir()
+    base = dict(ok=1, mismatched=0, clk_mhz=100.0)
+    _write(g / "char_granite_t_every_d.csv",
+           [dict(base, config="defaults", scenario="s1", wr_bw_mb_s=400, rd_bw_mb_s=800),
+            dict(base, config="defaults", scenario="s2", wr_bw_mb_s=200, rd_bw_mb_s=400),
+            dict(base, config="open_page", scenario="s1", wr_bw_mb_s=1, rd_bw_mb_s=1)])
+    _write(b / "char_gabbro_u_every_d.csv",
+           [dict(base, config="defaults", scenario="s1", wr_bw_mb_s=800, rd_bw_mb_s=1600),
+            dict(base, config="defaults", scenario="s2", wr_bw_mb_s=800, rd_bw_mb_s=400,
+                 mismatched=3, ok=0)])
+    out = tmp_path / "c.md"
+    cgg.main(["--gabbro-tag", "u", "--gabbro-date", "d", "--granite-tag", "t",
+              "--granite-date", "d", "--profiles", "every", "--gabbro-dir", str(b),
+              "--granite-dir", str(g), "--out", str(out), "--gabbro-beat", "16"])
+    text = out.read_text()
+    # wr ratios 2 and 4 -> geomean 2.83; rd 2 and 1 -> 1.41; granite s1 wr 400/800 = 0.5,
+    # gabbro s1 rd 1600/1600 = 1.0; the gabbro integrity counts reach the summary
+    assert "| every | 2 | 2.83 | 1.41 |" in text
+    assert "| defaults | s1 | 400.0 | 800.0 | 0.500 | 1.000 | 800.0 | 1600.0 | 0.500 | 1.000 | 2.00 | 2.00 |" in text
+    assert "| 0 / 0 | 3 / 1 |" in text
+    assert "open_page" not in text.split("## Summary")[1].split("### every")[1]
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q"]))

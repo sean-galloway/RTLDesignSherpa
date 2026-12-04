@@ -41,14 +41,16 @@ package gabbro_pkg;
     parameter int GABBRO_DRAM_BL           = 8;    // JEDEC MR0 BL8; one BL per controller instance
 
     // ------------------------------------------------------------------
-    // Frequency plan (the Genesys2 scoria board): 80 MHz sys (mc_clk = the
+    // Frequency plan (the Genesys2 board): 100 MHz sys (mc_clk = the
     // controller clock, and the DFI clock -- the board drives aclk and
-    // dfi_clk from one net) / 320 MHz sys4x (DRAM CK), DDR3-640. Every timer
+    // dfi_clk from one net) / 400 MHz sys4x (DRAM CK), DDR3-800. Every timer
     // CSR is an mc_clk cycle count derived from these; a frequency change
-    // invalidates the whole CSR set (common HAS frequency warning).
+    // invalidates the whole CSR set (common HAS frequency warning). The
+    // 80 MHz board build (320 MHz CK) runs on the same resets: each is also
+    // safe there (gabbro_csr.rdl header).
     // ------------------------------------------------------------------
-    parameter int GABBRO_ACLK_MHZ = 80;
-    parameter int GABBRO_DFI_MHZ  = 320;   // DRAM CK (sys4x); 640 MT/s on DQ
+    parameter int GABBRO_ACLK_MHZ = 100;
+    parameter int GABBRO_DFI_MHZ  = 400;   // DRAM CK (sys4x); 800 MT/s on DQ
 
     // ------------------------------------------------------------------
     // Storage: per-bank FIFO store seam, carried from granite (granite_pkg

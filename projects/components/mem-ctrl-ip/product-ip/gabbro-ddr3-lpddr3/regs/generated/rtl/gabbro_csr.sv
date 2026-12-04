@@ -363,6 +363,14 @@ module gabbro_csr (
                 logic [3:0] next;
                 logic load_next;
             } refresh_burst;
+            struct {
+                logic [1:0] next;
+                logic load_next;
+            } t_phy_wrdata;
+            struct {
+                logic next;
+                logic load_next;
+            } odt_static;
         } PHY_TIMING;
         struct {
             struct {
@@ -764,6 +772,12 @@ module gabbro_csr (
             struct {
                 logic [3:0] value;
             } refresh_burst;
+            struct {
+                logic [1:0] value;
+            } t_phy_wrdata;
+            struct {
+                logic value;
+            } odt_static;
         } PHY_TIMING;
         struct {
             struct {
@@ -1018,7 +1032,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RC_RCD_RP_RAS.tRC.value <= 8'h5;
+            field_storage.TIMINGS_RC_RCD_RP_RAS.tRC.value <= 8'h6;
         end else begin
             if(field_combo.TIMINGS_RC_RCD_RP_RAS.tRC.load_next) begin
                 field_storage.TIMINGS_RC_RCD_RP_RAS.tRC.value <= field_combo.TIMINGS_RC_RCD_RP_RAS.tRC.next;
@@ -1041,7 +1055,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RC_RCD_RP_RAS.tRCD.value <= 8'h2;
+            field_storage.TIMINGS_RC_RCD_RP_RAS.tRCD.value <= 8'h3;
         end else begin
             if(field_combo.TIMINGS_RC_RCD_RP_RAS.tRCD.load_next) begin
                 field_storage.TIMINGS_RC_RCD_RP_RAS.tRCD.value <= field_combo.TIMINGS_RC_RCD_RP_RAS.tRCD.next;
@@ -1064,7 +1078,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RC_RCD_RP_RAS.tRP.value <= 8'h2;
+            field_storage.TIMINGS_RC_RCD_RP_RAS.tRP.value <= 8'h3;
         end else begin
             if(field_combo.TIMINGS_RC_RCD_RP_RAS.tRP.load_next) begin
                 field_storage.TIMINGS_RC_RCD_RP_RAS.tRP.value <= field_combo.TIMINGS_RC_RCD_RP_RAS.tRP.next;
@@ -1087,7 +1101,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RC_RCD_RP_RAS.tRAS.value <= 8'h4;
+            field_storage.TIMINGS_RC_RCD_RP_RAS.tRAS.value <= 8'h5;
         end else begin
             if(field_combo.TIMINGS_RC_RCD_RP_RAS.tRAS.load_next) begin
                 field_storage.TIMINGS_RC_RCD_RP_RAS.tRAS.value <= field_combo.TIMINGS_RC_RCD_RP_RAS.tRAS.next;
@@ -1110,7 +1124,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RFC_REFI.tRFC.value <= 16'h16;
+            field_storage.TIMINGS_RFC_REFI.tRFC.value <= 16'h1b;
         end else begin
             if(field_combo.TIMINGS_RFC_REFI.tRFC.load_next) begin
                 field_storage.TIMINGS_RFC_REFI.tRFC.value <= field_combo.TIMINGS_RFC_REFI.tRFC.next;
@@ -1179,7 +1193,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RRD_FAW_WTR_CCD.tFAW.value <= 8'h5;
+            field_storage.TIMINGS_RRD_FAW_WTR_CCD.tFAW.value <= 8'h6;
         end else begin
             if(field_combo.TIMINGS_RRD_FAW_WTR_CCD.tFAW.load_next) begin
                 field_storage.TIMINGS_RRD_FAW_WTR_CCD.tFAW.value <= field_combo.TIMINGS_RRD_FAW_WTR_CCD.tFAW.next;
@@ -1271,7 +1285,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.MR0.VAL.value <= 16'h220;
+            field_storage.MR0.VAL.value <= 16'h420;
         end else begin
             if(field_combo.MR0.VAL.load_next) begin
                 field_storage.MR0.VAL.value <= field_combo.MR0.VAL.next;
@@ -1455,7 +1469,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RP_AP.tRP_AP_RD.value <= 8'h2;
+            field_storage.TIMINGS_RP_AP.tRP_AP_RD.value <= 8'h3;
         end else begin
             if(field_combo.TIMINGS_RP_AP.tRP_AP_RD.load_next) begin
                 field_storage.TIMINGS_RP_AP.tRP_AP_RD.value <= field_combo.TIMINGS_RP_AP.tRP_AP_RD.next;
@@ -1478,7 +1492,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RP_AP.tRP_AP_WR.value <= 8'h2;
+            field_storage.TIMINGS_RP_AP.tRP_AP_WR.value <= 8'h3;
         end else begin
             if(field_combo.TIMINGS_RP_AP.tRP_AP_WR.load_next) begin
                 field_storage.TIMINGS_RP_AP.tRP_AP_WR.value <= field_combo.TIMINGS_RP_AP.tRP_AP_WR.next;
@@ -1547,7 +1561,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.INIT_TIMING0.t_init_wait.value <= 16'h9c40;
+            field_storage.INIT_TIMING0.t_init_wait.value <= 16'hc350;
         end else begin
             if(field_combo.INIT_TIMING0.t_init_wait.load_next) begin
                 field_storage.INIT_TIMING0.t_init_wait.value <= field_combo.INIT_TIMING0.t_init_wait.next;
@@ -1739,6 +1753,52 @@ module gabbro_csr (
         end
     end
     assign hwif_out.PHY_TIMING.refresh_burst.value = field_storage.PHY_TIMING.refresh_burst.value;
+    // Field: gabbro_csr.PHY_TIMING.t_phy_wrdata
+    always_comb begin
+        automatic logic [1:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PHY_TIMING.t_phy_wrdata.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PHY_TIMING && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PHY_TIMING.t_phy_wrdata.value & ~decoded_wr_biten[25:24]) | (decoded_wr_data[25:24] & decoded_wr_biten[25:24]);
+            load_next_c = '1;
+        end
+        field_combo.PHY_TIMING.t_phy_wrdata.next = next_c;
+        field_combo.PHY_TIMING.t_phy_wrdata.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PHY_TIMING.t_phy_wrdata.value <= 2'h0;
+        end else begin
+            if(field_combo.PHY_TIMING.t_phy_wrdata.load_next) begin
+                field_storage.PHY_TIMING.t_phy_wrdata.value <= field_combo.PHY_TIMING.t_phy_wrdata.next;
+            end
+        end
+    end
+    assign hwif_out.PHY_TIMING.t_phy_wrdata.value = field_storage.PHY_TIMING.t_phy_wrdata.value;
+    // Field: gabbro_csr.PHY_TIMING.odt_static
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PHY_TIMING.odt_static.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PHY_TIMING && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PHY_TIMING.odt_static.value & ~decoded_wr_biten[28:28]) | (decoded_wr_data[28:28] & decoded_wr_biten[28:28]);
+            load_next_c = '1;
+        end
+        field_combo.PHY_TIMING.odt_static.next = next_c;
+        field_combo.PHY_TIMING.odt_static.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PHY_TIMING.odt_static.value <= 1'h1;
+        end else begin
+            if(field_combo.PHY_TIMING.odt_static.load_next) begin
+                field_storage.PHY_TIMING.odt_static.value <= field_combo.PHY_TIMING.odt_static.next;
+            end
+        end
+    end
+    assign hwif_out.PHY_TIMING.odt_static.value = field_storage.PHY_TIMING.odt_static.value;
     // Field: gabbro_csr.SCHED_POLICY.order_mode
     always_comb begin
         automatic logic [1:0] next_c;
@@ -2030,7 +2090,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.INIT_TIMING2.t_xpr_wait.value <= 16'h16;
+            field_storage.INIT_TIMING2.t_xpr_wait.value <= 16'h1c;
         end else begin
             if(field_combo.INIT_TIMING2.t_xpr_wait.load_next) begin
                 field_storage.INIT_TIMING2.t_xpr_wait.value <= field_combo.INIT_TIMING2.t_xpr_wait.next;
@@ -3084,7 +3144,10 @@ module gabbro_csr (
     assign readback_array[17][16:16] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 1'h0 : '0;
     assign readback_array[17][19:17] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 3'h0 : '0;
     assign readback_array[17][23:20] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.refresh_burst.value : '0;
-    assign readback_array[17][31:24] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[17][25:24] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.t_phy_wrdata.value : '0;
+    assign readback_array[17][27:26] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 2'h0 : '0;
+    assign readback_array[17][28:28] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.odt_static.value : '0;
+    assign readback_array[17][31:29] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 3'h0 : '0;
     assign readback_array[18][1:0] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.order_mode.value : '0;
     assign readback_array[18][3:2] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.prio_sub.value : '0;
     assign readback_array[18][5:4] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.row_sel.value : '0;

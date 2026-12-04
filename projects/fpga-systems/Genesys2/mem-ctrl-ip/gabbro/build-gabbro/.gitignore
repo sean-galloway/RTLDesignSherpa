@@ -8,3 +8,5 @@ fpga/reports/
 vivado*.jou
 vivado*.log
 *.backup.*
+# gabbro's generated k7ddrphy, one directory per clock (`make phy`).
+rtl/generated/

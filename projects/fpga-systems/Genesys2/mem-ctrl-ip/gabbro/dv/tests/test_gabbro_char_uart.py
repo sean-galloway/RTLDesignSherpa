@@ -7,7 +7,8 @@ runs on the board) drives the FULL gabbro_char_harness through a cocotb UART:
 the real uart_axil_bridge, config bridge, harness_csr, char engines, gabbro
 DDR3 controller and the board-side DFI alignment stages. The PHY is the
 framework DFISlavePHY + MemoryModel, configured with the LiteDRAM k7ddrphy's
-DFI contract at 80 MHz (host/gabbro_device.py has the derivation):
+DFI contract at the 100 MHz board point (host/gabbro_device.py has the
+derivation; CL 6 / CWL 5 and the latencies are the same at 80 MHz):
 
   read : data anchored to the READ command, valid = rddata_en + 8 (the PHY's
          read_latency), free-running -- a controller whose rddata_en is not in
@@ -15,12 +16,24 @@ DFI contract at 80 MHz (host/gabbro_device.py has the derivation):
   write: data SAMPLED off the wire at WRITE command + 1 (write_latency),
          whatever wrdata_en says; and wrdata_en must be high IN the command's
          cycle (the PHY derives DQ/DQS output enable from it) -- checked here
-         on every WRITE on the PHY-side bus.
+         on every WRITE on the PHY-side bus. The one-cycle data offset is
+         gabbro's own (gabbro_csr PHY_TIMING.t_phy_wrdata = 1, DFI 3.1
+         tphy_wrdata); the data check is what proves it lands on the cycle the
+         PHY samples.
+  ODT:   gabbro drives it (PHY_TIMING.odt_static, reset 1). Low on every
+         phase of every MRS / ZQCL the init sequence sends, high on every
+         phase of every READ / WRITE (all of which follow init) -- checked
+         here on the PHY-side bus.
 
 Pass: init completes, the alignment and the MR decode read back, the engines
 write then read N bursts, CRC matches, zero beats mismatched, zero misplaced
-data enables. Config replicates the board build (80 MHz, AXI 128, the CSR
-reset init timings); only the UART divisor and the transfer count shrink.
+data enables, zero ODT faults. Config replicates the board build (100 MHz, AXI
+256, the CSR reset init timings); only the UART divisor and the transfer count
+shrink.
+
+Mutations (each must be KILLED by the check named, or the gate is not
+checking what it claims): t_phy_wrdata 0 (data), t_rddata_en 1 (data),
+t_phy_wrlat 1 (data), odt_static 0 (the ODT check).
 
 Pattern B: cocotb_test_* function, pytest wrapper launches it.
 """
@@ -59,34 +72,69 @@ for _p in (os.path.join(_AREA, "host"),
         sys.path.insert(0, _p)
 
 from gabbro_char import GabbroCharDriver, result_dict, smoke   # noqa: E402
-from gabbro_device import k7ddrphy_alignment                   # noqa: E402
+from gabbro_device import PhyAlignment, k7ddrphy_alignment     # noqa: E402
 
 # ---- the board build (gabbro_char_top / gabbro_char_harness) ----
-CLK_HZ = 80_000_000
-MC_NS = 12.5
-CK_NS = 3.125
+CLK_HZ = 100_000_000
+MC_NS = 10.0
+CK_NS = 2.5
 CLKS_PER_BIT = int(os.environ.get("TEST_CLKS_PER_BIT", "4"))   # sim UART only
-AXI_DATA_WIDTH = 128
+AXI_DATA_WIDTH = 256   # = the DFI word: gabbro_top_geared bypasses its converters
 ROW_W, COL_W, NUM_BANKS = 15, 10, 8
 DFI_RATE, DRAM_BL = 4, 8
 DRAM_BEAT_BYTES, DRAM_DEVICE_BYTES = 8, 4
 
 PHY = k7ddrphy_alignment(CLK_HZ)   # CL 6 / CWL 5, read_latency 8, write_latency 1
 
+# gabbro's two controller-side PHY knobs at the k7ddrphy board point
+# (gabbro_csr PHY_TIMING): the write-data offset IS the PHY's write_latency,
+# and static ODT is on.
+BOARD_KNOBS = {"t_phy_wrdata": PHY.phy_write_latency, "odt_static": 1}
+
 _CELLS = {
     # name: (txns, burst_len, start_addr)
     "smoke": (16, 4, 0x0000_0000),
     "rows":  (64, 8, 0x0123_4000),   # crosses rows and banks
     # MUTATIONS: the gate must FAIL each of these, or it is not checking the
-    # alignment it claims to. Same traffic as smoke, one knob off by a cycle.
-    "mut_wrlag0":  (16, 4, 0x0000_0000),   # harness WRDATA_LAG = 0
+    # alignment it claims to. Same traffic as smoke, one knob off.
+    "mut_wrdata0": (16, 4, 0x0000_0000),   # PHY_TIMING.t_phy_wrdata = 0
     "mut_rden1":   (16, 4, 0x0000_0000),   # PHY_TIMING.t_rddata_en = 1
     "mut_wrlat1":  (16, 4, 0x0000_0000),   # PHY_TIMING.t_phy_wrlat = 1
+    "mut_odt0":    (16, 4, 0x0000_0000),   # PHY_TIMING.odt_static = 0
 }
-# Per-cell overrides, passed explicitly (RTL parameter / host alignment).
-_RTL_OVERRIDES = {"mut_wrlag0": {"WRDATA_LAG": "0"}}
+# Per-cell overrides, passed explicitly (host alignment / gabbro PHY knobs).
 _ALIGN_OVERRIDES = {"mut_rden1": {"t_rddata_en": 1},
                     "mut_wrlat1": {"t_phy_wrlat": 1}}
+_KNOB_OVERRIDES = {"mut_wrdata0": {"t_phy_wrdata": 0},
+                   "mut_odt0": {"odt_static": 0}}
+# Which check must kill each mutant: "data" = the engines' CRC / per-beat
+# compare, "odt" = the PHY-bus ODT check.
+_MUT_KILLED_BY = {"mut_wrdata0": "data", "mut_rden1": "data",
+                  "mut_wrlat1": "data", "mut_odt0": "odt"}
+
+
+class GateCharDriver(GabbroCharDriver):
+    """GabbroCharDriver that also programs gabbro's PHY_TIMING.t_phy_wrdata /
+    .odt_static right after the host's alignment (smoke() soft-resets the
+    controller first, so they must follow it), with the values passed in.
+    The host's PhyAlignment predates the two fields; once it carries them
+    this write repeats the host's for the board point and still overrides
+    for a mutant."""
+
+    def __init__(self, *, knobs, **kw):
+        super().__init__(**kw)
+        self.knobs = dict(knobs)
+        self.knob_readback = {}
+
+    def program_alignment(self, a: PhyAlignment):
+        rb = super().program_alignment(a)
+        self.ctrl._wr("PHY_TIMING", **self.knobs)
+        self.knob_readback = {k: self.ctrl.regs.field("PHY_TIMING", k)
+                              for k in self.knobs}
+        if self.knob_readback != self.knobs:
+            raise RuntimeError(f"PHY_TIMING readback {self.knob_readback} != "
+                               f"programmed {self.knobs}")
+        return rb
 
 
 def _k7ddrphy_bfm(dut, log):
@@ -121,7 +169,11 @@ def _k7ddrphy_bfm(dut, log):
 
 async def _enable_contract(dut, stats):
     """Every WRITE / READ on the PHY-side bus must carry its data enable in
-    the same DFI cycle (the k7ddrphy's contract: see gabbro_device.py)."""
+    the same DFI cycle (the k7ddrphy's contract: see gabbro_device.py), and
+    ODT: high on every phase of a READ / WRITE's cycle (static ODT, init is
+    done), low on every phase of the init sequence's MRS / ZQCL cycles (those
+    before the first READ / WRITE)."""
+    odt_all = (1 << DFI_RATE) - 1
     while True:
         await RisingEdge(dut.aclk)
         await ReadOnly()
@@ -129,16 +181,30 @@ async def _enable_contract(dut, stats):
             cs, ras = int(dut.phy_dfi_cs_n.value), int(dut.phy_dfi_ras_n.value)
             cas, we = int(dut.phy_dfi_cas_n.value), int(dut.phy_dfi_we_n.value)
             wen, ren = int(dut.phy_dfi_wrdata_en.value), int(dut.phy_dfi_rddata_en.value)
+            odt = int(dut.phy_dfi_odt.value)
         except ValueError:
             continue
         for p in range(DFI_RATE):
-            if (cs >> p) & 1 or (ras >> p) & 1 == 0 or (cas >> p) & 1:
+            if (cs >> p) & 1:
                 continue
-            if (we >> p) & 1 == 0:          # WRITE
+            r, c, w = (ras >> p) & 1, (cas >> p) & 1, (we >> p) & 1
+            in_init = stats["wr_cmds"] + stats["rd_cmds"] == 0
+            if (r, c, w) == (0, 0, 0):           # MRS
+                stats["mrs_cmds"] += 1
+                stats["odt_high_at_init_cmd"] += int(in_init and odt != 0)
+                continue
+            if (r, c, w) == (1, 1, 0):           # ZQCL (init) / ZQCS
+                stats["zq_cmds"] += 1
+                stats["odt_high_at_init_cmd"] += int(in_init and odt != 0)
+                continue
+            if r == 0 or c == 1:
+                continue
+            stats["odt_low_at_rw"] += int(odt != odt_all)
+            if w == 0:                           # WRITE
                 stats["wr_cmds"] += 1
                 stats["wr_phases"].add(p)
                 stats["wr_en_misplaced"] += int(wen == 0)
-            else:                           # READ
+            else:                                # READ
                 stats["rd_cmds"] += 1
                 stats["rd_phases"].add(p)
                 stats["rd_en_misplaced"] += int(ren == 0)
@@ -157,9 +223,12 @@ async def cocotb_test_gabbro_char_uart(dut):
     chan = await h.start()
     slave, _mem = _k7ddrphy_bfm(dut, dut._log)
     stats = {"wr_cmds": 0, "rd_cmds": 0, "wr_en_misplaced": 0,
-             "rd_en_misplaced": 0, "wr_phases": set(), "rd_phases": set()}
+             "rd_en_misplaced": 0, "wr_phases": set(), "rd_phases": set(),
+             "mrs_cmds": 0, "zq_cmds": 0, "odt_high_at_init_cmd": 0,
+             "odt_low_at_rw": 0}
     cocotb.start_soon(_enable_contract(dut, stats))
-    drv = GabbroCharDriver(bridge=h.make_bridge(), board=None)
+    knobs = {**BOARD_KNOBS, **_KNOB_OVERRIDES.get(cell, {})}
+    drv = GateCharDriver(bridge=h.make_bridge(), board=None, knobs=knobs)
     mutant = cell.startswith("mut_")
     align = dataclasses.replace(PHY, **_ALIGN_OVERRIDES.get(cell, {}))
 
@@ -175,10 +244,14 @@ async def cocotb_test_gabbro_char_uart(dut):
 
     r = await bridge(prog)()
     if mutant:
-        killed = r is None or (not r.passed and (r.beats_mismatched > 0 or not r.crc[2]))
+        if _MUT_KILLED_BY[cell] == "odt":
+            killed = stats["odt_low_at_rw"] > 0
+        else:
+            killed = r is None or (not r.passed and (r.beats_mismatched > 0 or not r.crc[2]))
         dut._log.info(f"MUTANT {cell}: {'KILLED' if killed else 'SURVIVED'} "
+                      f"by {_MUT_KILLED_BY[cell]}; PHY bus {stats}; "
                       f"{result_dict(r) if r is not None else 'timeout'}")
-        assert killed, f"mutation {cell} was not detected: {result_dict(r)}"
+        assert killed, f"mutation {cell} was not detected: {stats} {result_dict(r) if r else ''}"
         return
     res = result_dict(r)
     dut._log.info(f"SMOKE {cell}: {res}")
@@ -187,10 +260,13 @@ async def cocotb_test_gabbro_char_uart(dut):
     fails = []
     if not r.passed:
         fails.append(f"smoke failed: {res}")
-    if r.alignment != {"rd_phase": PHY.rd_phase, "wr_phase": PHY.wr_phase,
-                       "t_phy_wrlat": PHY.t_phy_wrlat, "t_rddata_en": PHY.t_rddata_en,
-                       "cmd_delay": PHY.cmd_delay, "rddata_delay": PHY.rddata_delay}:
+    want_align = {"rd_phase": PHY.rd_phase, "wr_phase": PHY.wr_phase,
+                  "t_phy_wrlat": PHY.t_phy_wrlat, "t_rddata_en": PHY.t_rddata_en,
+                  "cmd_delay": PHY.cmd_delay, "rddata_delay": PHY.rddata_delay}
+    if {k: r.alignment.get(k) for k in want_align} != want_align:
         fails.append(f"alignment readback {r.alignment}")
+    if drv.knob_readback != BOARD_KNOBS:
+        fails.append(f"PHY_TIMING knob readback {drv.knob_readback} != {BOARD_KNOBS}")
     if len(slave.mrs_log) < 4:
         fails.append(f"only {len(slave.mrs_log)} MRS on the wire")
     nbursts = txns * blen * (AXI_DATA_WIDTH // 8) // (DRAM_BEAT_BYTES * DFI_RATE)
@@ -198,6 +274,11 @@ async def cocotb_test_gabbro_char_uart(dut):
         fails.append(f"expected >= {nbursts} WR and RD on the PHY bus: {stats}")
     if stats["wr_en_misplaced"] or stats["rd_en_misplaced"]:
         fails.append(f"data enable not in the command cycle: {stats}")
+    if stats["mrs_cmds"] < 4 or stats["zq_cmds"] < 1:
+        fails.append(f"init MRS / ZQCL not seen on the PHY bus: {stats}")
+    if stats["odt_high_at_init_cmd"] or stats["odt_low_at_rw"]:
+        fails.append(f"ODT wrong (high at an init command / low at a READ or "
+                     f"WRITE): {stats}")
     if stats["wr_phases"] != {PHY.wr_phase} or stats["rd_phases"] != {PHY.rd_phase}:
         fails.append(f"commands on phases wr {stats['wr_phases']} rd "
                      f"{stats['rd_phases']}, want {PHY.wr_phase} / {PHY.rd_phase}")
@@ -208,7 +289,7 @@ async def cocotb_test_gabbro_char_uart(dut):
 
 
 _GATE = ["smoke"]
-_FUNC = _GATE + ["rows", "mut_wrlag0", "mut_rden1", "mut_wrlat1"]
+_FUNC = _GATE + ["rows", "mut_wrdata0", "mut_rden1", "mut_wrlat1", "mut_odt0"]
 _LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL") or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_LEVEL, _FUNC)
 
@@ -230,8 +311,7 @@ def test_gabbro_char_uart(request, cell):
         testcase="cocotb_test_gabbro_char_uart",
         sim_build=sim_build, simulator="verilator",
         parameters={"CLKS_PER_BIT": str(CLKS_PER_BIT), "CLK_HZ": str(CLK_HZ),
-                    "AXI_DATA_WIDTH": str(AXI_DATA_WIDTH),
-                    **_RTL_OVERRIDES.get(cell, {})},
+                    "AXI_DATA_WIDTH": str(AXI_DATA_WIDTH)},
         extra_env={"DUT": dut_name, "TEST_CELL": cell, "TEST_LEVEL": _LEVEL,
                    "COCOTB_LOG_LEVEL": "INFO",
                    "SEED": os.environ.get("SEED", str(random.randint(0, 99999))),

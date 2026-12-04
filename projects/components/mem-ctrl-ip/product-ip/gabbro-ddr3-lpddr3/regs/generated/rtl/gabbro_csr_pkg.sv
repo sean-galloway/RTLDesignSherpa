@@ -450,9 +450,19 @@ package gabbro_csr_pkg;
     } gabbro_csr__PHY_TIMING__refresh_burst__out_t;
 
     typedef struct {
+        logic [1:0] value;
+    } gabbro_csr__PHY_TIMING__t_phy_wrdata__out_t;
+
+    typedef struct {
+        logic value;
+    } gabbro_csr__PHY_TIMING__odt_static__out_t;
+
+    typedef struct {
         gabbro_csr__PHY_TIMING__t_phy_wrlat__out_t t_phy_wrlat;
         gabbro_csr__PHY_TIMING__t_rddata_en__out_t t_rddata_en;
         gabbro_csr__PHY_TIMING__refresh_burst__out_t refresh_burst;
+        gabbro_csr__PHY_TIMING__t_phy_wrdata__out_t t_phy_wrdata;
+        gabbro_csr__PHY_TIMING__odt_static__out_t odt_static;
     } gabbro_csr__PHY_TIMING__out_t;
 
     typedef struct {

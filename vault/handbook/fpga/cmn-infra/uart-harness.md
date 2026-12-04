@@ -176,3 +176,11 @@ The general form: a value the host needs that is a property of the BITSTREAM
 (its clock, its DFI rate, its beat width) is read from the bitstream's own
 registers, never carried in the environment of the shell that happens to run
 it. The beat-width rule two sections up is the same rule.
+
+### Port the characterization timer with the harness (gabbro TASK-001, 2026-12-03)
+
+A harness that wires no characterization timer (gabbro's first one tied
+`i_timer_*` to 0) cannot be compared with one that does: the only window
+left is the bus meters', which includes the UART GO write and the last DONE
+poll, a millisecond or two against a few-millisecond run. Port the timer
+block with the harness, not after the first numbers.

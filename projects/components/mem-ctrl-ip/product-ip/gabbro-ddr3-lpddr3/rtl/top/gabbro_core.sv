@@ -93,7 +93,7 @@ module gabbro_core
     // pick core tRFC / tZQCS recovery counter width (DDR3 4 Gb tRFC 260 ns = 22 cycles at 80 MHz;
     // tZQCS 64 CK = 16)
     parameter int RFC_W             = 8,
-    // per-bank timer width: 5 covers the DDR3 T_* below (tRC 5, tWR 5 at 80 MHz)
+    // per-bank timer width: 5 covers the DDR3 T_* below (tRC 6, tWR 5 at 100 MHz)
     parameter int BANK_TW           = 5,
     parameter bit BANK_EVT_REG      = 1'b1,
     parameter bit STORE_MERGE_EN    = 1'b0, // the FPGA SKU value (granite)
@@ -113,20 +113,22 @@ module gabbro_core
     // Compile-time JEDEC timings (granite's FIXED_TIMINGS mux). 1 = the
     // scheduler compares against the T_* constants and the TIMINGS CSRs are
     // ignored; 0 = the CSR inputs (default). The T_* defaults are the
-    // Genesys2 part (MT41J256M16, DDR3-1600 bin run at DDR3-640) at the
-    // 80 MHz board clock, 4 CK per mc cycle, every ns minimum rounded up with
+    // Genesys2 part (MT41J256M16, DDR3-1600 bin run at DDR3-800) at the
+    // 100 MHz board clock, 4 CK per mc cycle, every ns minimum rounded up with
     // the (1 - 1/4) mc-cycle phase margin pumice_device.ddr2_timings_mc_cycles
     // uses; command-to-command for tWR / tWTR (WL 5 + BL/2 4 + the JEDEC term).
+    // Each is also safe on the 80 MHz build (a count derived at 10 ns is
+    // longer at 12.5 ns); T_REFI, a maximum, is the 80 MHz count (624).
     // T_RTW is the PHY read window floor (t_rddata_en 6 + RD_EN_CYC 1, +1
     // margin, on the scoria board point's t_rddata_en). T_FAW: 50 ns (2 KB
-    // page, DDR3-800 bin, which applies at DDR3-640) -> 5. NOT board-validated: FIXED_TIMINGS stays 0 until
+    // page, DDR3-800 bin) -> 6. NOT board-validated: FIXED_TIMINGS stays 0 until
     // the gabbro board point derives and measures them.
     parameter bit FIXED_TIMINGS  = 1'b0,
-    parameter int T_RCD  = 2,   parameter int T_RP  = 2,  parameter int T_RAS = 4,
-    parameter int T_RC   = 5,   parameter int T_WR  = 5,  parameter int T_RTP = 2,
-    parameter int T_FAW  = 5,   parameter int T_RRD = 2,  parameter int T_WTR = 4,
+    parameter int T_RCD  = 3,   parameter int T_RP  = 3,  parameter int T_RAS = 5,
+    parameter int T_RC   = 6,   parameter int T_WR  = 5,  parameter int T_RTP = 2,
+    parameter int T_FAW  = 6,   parameter int T_RRD = 2,  parameter int T_WTR = 4,
     parameter int T_RTW  = 8,   parameter int T_CCD = 1,
-    parameter int T_REFI = 624, parameter int T_RFC = 22,
+    parameter int T_REFI = 624, parameter int T_RFC = 27,
 
     parameter int BYTE_OFFSET_WIDTH = $clog2(DRAM_DEVICE_WIDTH / 8),
     parameter int BL_SHIFT   = (DRAM_BEAT_WIDTH > DRAM_DEVICE_WIDTH)
@@ -237,6 +239,14 @@ module gabbro_core
     // ---- DFI framing / PHY alignment ----
     input  logic [PHW-1:0]             rd_phase_i, wr_phase_i,
     input  logic [7:0]                 t_phy_wrlat_i, t_rddata_en_i,
+    // DFI 3.1 tphy_wrdata: dfi_wrdata / dfi_wrdata_mask trail dfi_wrdata_en by
+    // this many DFI cycles (0..3). 0 = the
+    // DFI 2.1 contract (data with its enable). The LiteDRAM k7ddrphy wants 1.
+    input  logic [1:0]                 t_phy_wrdata_i,
+    // 1 = drive DFI ODT high on every rank and phase once init is done (and
+    // low again from the moment a restart drops init_done): LiteDRAM's static
+    // ODT, which is what makes MR1 RTT_nom / MR2 RTT_WR act. 0 = ODT held low.
+    input  logic                       odt_static_i,
     input  logic [1:0]                 gear_i,
     input  logic [3:0]                 bl_i,
 
@@ -1328,6 +1338,12 @@ module gabbro_core
     assign dfi_wrdata_cs_n_o = '0;
     assign dfi_rddata_cs_n_o = '0;
 
+    // The plane's ODT (the DDR3 formatter's, constant 0) and its write data,
+    // before the two gabbro DFI-side stages below.
+    logic [DFI_CS_BUS_W-1:0]   w_plane_dfi_odt;
+    logic [DFI_DATA_WIDTH-1:0] w_plane_dfi_wrdata;
+    logic [DFI_STRB_WIDTH-1:0] w_plane_dfi_wrdata_mask;
+
     mc_dfi_3p1_plane #(
         .NUM_RANKS       (NUM_RANKS),
         .NUM_CS          (NUM_CS),
@@ -1386,10 +1402,10 @@ module gabbro_core
         .dfi_ras_n_o        (dfi_ras_n_o),
         .dfi_we_n_o         (dfi_we_n_o),
         .dfi_cs_n_o         (dfi_cs_n_o),
-        .dfi_odt_o          (dfi_odt_o),
-        .dfi_wrdata_o       (dfi_wrdata_o),
+        .dfi_odt_o          (w_plane_dfi_odt),
+        .dfi_wrdata_o       (w_plane_dfi_wrdata),
         .dfi_wrdata_en_o    (dfi_wrdata_en_o),
-        .dfi_wrdata_mask_o  (dfi_wrdata_mask_o),
+        .dfi_wrdata_mask_o  (w_plane_dfi_wrdata_mask),
         .dfi_rddata_en_o    (dfi_rddata_en_o),
         .dfi_rddata_i       (dfi_rddata_i),
         .dfi_rddata_valid_i (dfi_rddata_valid_i),
@@ -1407,6 +1423,64 @@ module gabbro_core
         .dfi_wrlvl_strobe_o    (dfi_wrlvl_strobe_o),
         .dfi_prime_dq_i        (dfi_prime_dq_i)
     );
+
+    // ======================================================================
+    // DFI-side stages (dfi_clk): static ODT and the write-data offset
+    // ======================================================================
+    // STATIC ODT. odt_static_i gated by init_done: low through the JESD79-3
+    // power-up and every init MRS / ZQCL (init_done is still low), high from
+    // init done, low again the cycle a runtime restart drops init_done, i.e.
+    // well before the restart's quiesce and RESET#. init_done is an aclk
+    // level; on a crossing build it is synchronized like the plane's other
+    // ctl_clk levels, on a one-clock build one register. ORed with the
+    // plane's ODT so a later per-command (dynamic) ODT keeps control.
+    logic w_odt_on_src, w_odt_on;
+    assign w_odt_on_src = odt_static_i & init_done_o;
+    generate if (DFI_CDC_EN) begin : g_odt_sync
+        cdc_synchronizer #(.WIDTH(1), .FLOP_COUNT(3)) u_odt_sync (
+            .clk      (dfi_clk),
+            .rst_n    (dfi_rstn),
+            .async_in (w_odt_on_src),
+            .sync_out (w_odt_on)
+        );
+    end else begin : g_odt_reg
+        logic r_odt_on;
+        `ALWAYS_FF_RST(dfi_clk, dfi_rstn,
+            if (`RST_ASSERTED(dfi_rstn)) r_odt_on <= 1'b0;
+            else                         r_odt_on <= w_odt_on_src;
+        )
+        assign w_odt_on = r_odt_on;
+    end endgenerate
+    assign dfi_odt_o = w_plane_dfi_odt | {DFI_CS_BUS_W{w_odt_on}};
+
+    // WRITE-DATA OFFSET (DFI 3.1 tphy_wrdata). The serializer drives the
+    // enable and the data in the same cycle; dfi_wrdata / dfi_wrdata_mask are
+    // taken from a T_PHY_WRDATA_MAX-deep delay line, tap t_phy_wrdata_i
+    // (0..3, the field's whole range). The enable is not delayed, so a burst's data lands exactly
+    // t_phy_wrdata cycles after each of its enable cycles. The taps are
+    // data-path flops with no reset: only cycles an enable marked are consumed
+    // by the PHY. Tap 0 is the plane's output unregistered (the DFI 2.1
+    // contract, every existing gabbro cell). Quasi-static, as t_phy_wrlat_i.
+    localparam int T_PHY_WRDATA_MAX = 3;
+    logic [DFI_DATA_WIDTH-1:0] r_wrdata_dly [T_PHY_WRDATA_MAX];
+    logic [DFI_STRB_WIDTH-1:0] r_wrmask_dly [T_PHY_WRDATA_MAX];
+    always_ff @(posedge dfi_clk) begin
+        r_wrdata_dly[0] <= w_plane_dfi_wrdata;
+        r_wrmask_dly[0] <= w_plane_dfi_wrdata_mask;
+        for (int i = 1; i < T_PHY_WRDATA_MAX; i++) begin
+            r_wrdata_dly[i] <= r_wrdata_dly[i-1];
+            r_wrmask_dly[i] <= r_wrmask_dly[i-1];
+        end
+    end
+    always_comb begin
+        if (t_phy_wrdata_i == 2'd0) begin
+            dfi_wrdata_o      = w_plane_dfi_wrdata;
+            dfi_wrdata_mask_o = w_plane_dfi_wrdata_mask;
+        end else begin
+            dfi_wrdata_o      = r_wrdata_dly[int'(t_phy_wrdata_i) - 1];
+            dfi_wrdata_mask_o = r_wrmask_dly[int'(t_phy_wrdata_i) - 1];
+        end
+    end
 
     // ======================================================================
     // Ocelus observability plane (HAS_MON): port monitors on s_axi_*, the

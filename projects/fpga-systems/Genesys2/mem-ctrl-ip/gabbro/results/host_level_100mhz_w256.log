@@ -1,0 +1,150 @@
+Connected to /dev/ttyUSB3 at 115200 baud
+[uart] low-latency mode on
+[level] 100.00 MHz build, cdly order [15, 0, 4, 8, 12, 16, 20, 24, 28]
+===== cdly 15 =====
+[level] init after 1 polls, MR decode {'cl': 6, 'cwl': 5, 'bl': 8}, PHY {'half_sys8x_taps': 8, 'rdphase': 2, 'wrphase': 3}
+[joint   16/512] wb0 rb0: |0000000000000000| min err_bits 8575
+[joint   32/512] wb0 rb1: |0000000000000000| min err_bits 32
+[joint   48/512] wb0 rb2: |0000000000000000| min err_bits 8341
+[joint   64/512] wb0 rb3: |0000000000000000| min err_bits 8346
+[joint   80/512] wb0 rb4: |0000000000000000| min err_bits 7923
+[joint   96/512] wb0 rb5: |0000000000000000| min err_bits 7906
+[joint  112/512] wb0 rb6: |0000000000000000| min err_bits 7854
+[joint  128/512] wb0 rb7: |0000000000000000| min err_bits 8382
+[joint  144/512] wb2 rb0: |0000000000000000| min err_bits 8332
+[joint  160/512] wb2 rb1: |0000000000000000| min err_bits 7907
+[joint  176/512] wb2 rb2: |0000000000000000| min err_bits 7849
+[joint  192/512] wb2 rb3: |0000000000000000| min err_bits 8378
+[joint  208/512] wb2 rb4: |0000000000000000| min err_bits 8295
+[joint  224/512] wb2 rb5: |0000000000000000| min err_bits 68
+[joint  240/512] wb2 rb6: |0000000000000000| min err_bits 67
+[joint  256/512] wb2 rb7: |0000000000000000| min err_bits 68
+[joint  272/512] wb4 rb0: |0000000000000000| min err_bits 7918
+[joint  288/512] wb4 rb1: |0000000000000000| min err_bits 8384
+[joint  304/512] wb4 rb2: |0000000000000000| min err_bits 8319
+[joint  320/512] wb4 rb3: |0000000000000000| min err_bits 35
+[joint  336/512] wb4 rb4: |0000000000000000| min err_bits 35
+[joint  352/512] wb4 rb5: |0000000000000000| min err_bits 35
+[joint  368/512] wb4 rb6: |0000000000000000| min err_bits 8366
+[joint  384/512] wb4 rb7: |0000000000000000| min err_bits 8295
+[joint  400/512] wb6 rb0: |0000000000000000| min err_bits 7912
+[joint  416/512] wb6 rb1: |1000000000000000| min err_bits 0
+[joint  432/512] wb6 rb2: |0001111100000000| min err_bits 0
+[joint  448/512] wb6 rb3: |0000000000011111| min err_bits 0
+[joint  464/512] wb6 rb4: |0000000000000000| min err_bits 8356
+[joint  480/512] wb6 rb5: |0000000000000000| min err_bits 8252
+[joint  496/512] wb6 rb6: |0000000000000000| min err_bits 7920
+[joint  512/512] wb6 rb7: |0000000000000000| min err_bits 7885
+[joint] best wb6 rb1 tap 0: 0/64 beats, 0 bits
+[joint] pick wb6 rb2 tap 10 (11 clean points)
+[rd m0] b02: taps 3..15 (width 13, 13 passing)
+[rd m0] b03: taps 19..30 (width 12, 12 passing)
+[rd m1] b02: taps 3..16 (width 14, 14 passing)
+[rd m1] b03: taps 20..31 (width 12, 12 passing)
+[rd m2] b02: taps 5..17 (width 13, 13 passing)
+[rd m2] b03: taps 21..31 (width 11, 11 passing)
+[rd m3] b02: taps 5..18 (width 14, 14 passing)
+[rd m3] b03: taps 22..31 (width 10, 10 passing)
+[wr m0] wdly_dq window 0..7 -> 3
+[wr m1] wdly_dq window 0..7 -> 3
+[wr m2] wdly_dq window 0..6 -> 3
+[wr m3] wdly_dq window 0..6 -> 3
+[verify] 256 txns x 8 beats: 0 beats mismatched, 0 bits, errors data/rresp/stray 0/0/0 -> CLEAN
+{
+  "ok": true,
+  "clk_hz": 100000000,
+  "half_sys8x_taps": 8,
+  "cdly": 15,
+  "lanes": [
+    {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 9,
+      "rd_window": [
+        3,
+        15
+      ],
+      "wdly_dq": 3,
+      "wdly_dq_window": [
+        0,
+        7
+      ]
+    },
+    {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 9,
+      "rd_window": [
+        3,
+        16
+      ],
+      "wdly_dq": 3,
+      "wdly_dq_window": [
+        0,
+        7
+      ]
+    },
+    {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 11,
+      "rd_window": [
+        5,
+        17
+      ],
+      "wdly_dq": 3,
+      "wdly_dq_window": [
+        0,
+        6
+      ]
+    },
+    {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 11,
+      "rd_window": [
+        5,
+        18
+      ],
+      "wdly_dq": 3,
+      "wdly_dq_window": [
+        0,
+        6
+      ]
+    }
+  ],
+  "joint": {
+    "clean_points": 11,
+    "best": {
+      "wr_bitslip": 6,
+      "rd_bitslip": 1,
+      "rd_tap": 0,
+      "beats_mismatched": 0,
+      "err_bits": 0
+    },
+    "pick": {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 10
+    }
+  },
+  "verify": {
+    "txns": 256,
+    "beats": 2048,
+    "write_done": true,
+    "done": true,
+    "beats_mismatched": 0,
+    "err_bits": 0,
+    "data_error": false,
+    "rresp_error": false,
+    "stray_beat_error": false,
+    "clean": true
+  },
+  "notes": [
+    "scan: /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/k7_leveling_scan_cdly15.csv"
+  ],
+  "probes": 896,
+  "seconds": 26.4
+}
+PASS -> results/k7_leveling_100mhz.json
+EXIT 0

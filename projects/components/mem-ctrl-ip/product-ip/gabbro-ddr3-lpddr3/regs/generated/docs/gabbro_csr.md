@@ -150,36 +150,37 @@ EVERY JEDEC timing field in this map is a count of MC cycles of
 COMMAND SPACING: a window programmed to N is enforced as exactly
 N cycles between the two commands. Program the JEDEC value from
 the part datasheet (the host's phase margin included). Resets are
-the gabbro_core T_* defaults (MT41J256M16 at 80 MHz).
+the gabbro_core T_* defaults (MT41J256M16 at 100 MHz, also safe
+at 80 MHz).
 CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS here, tWR,
 tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank timers
 (gabbro_core BANK_TW = 5): a value above 31 is enforced as 31,
 i.e. SHORTER than programmed. Every DDR3 bank window at the
-80 MHz board clock is far below it (tRC 5); a build at a faster
+100 MHz board clock is far below it (tRC 6); a build at a faster
 clock or a slower part must raise BANK_TW.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 7:0 |    tRC   |  rw  | 0x5 |  — |
-| 15:8|   tRCD   |  rw  | 0x2 |  — |
-|23:16|    tRP   |  rw  | 0x2 |  — |
-|31:24|   tRAS   |  rw  | 0x4 |  — |
+| 7:0 |    tRC   |  rw  | 0x6 |  — |
+| 15:8|   tRCD   |  rw  | 0x3 |  — |
+|23:16|    tRP   |  rw  | 0x3 |  — |
+|31:24|   tRAS   |  rw  | 0x5 |  — |
 
 #### tRC field
 
-<p>tRC -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (48.75 ns -&gt; 5)</p>
+<p>tRC -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (48.75 ns -&gt; 6)</p>
 
 #### tRCD field
 
-<p>tRCD -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -&gt; 2)</p>
+<p>tRCD -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -&gt; 3)</p>
 
 #### tRP field
 
-<p>tRP -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -&gt; 2)</p>
+<p>tRP -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -&gt; 3)</p>
 
 #### tRAS field
 
-<p>tRAS -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (35 ns -&gt; 4)</p>
+<p>tRAS -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (35 ns -&gt; 5)</p>
 
 ### TIMINGS_RFC_REFI register
 
@@ -192,16 +193,16 @@ refresh options are REF_CTRL.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 15:0|   tRFC   |  rw  | 0x16|  — |
+| 15:0|   tRFC   |  rw  | 0x1B|  — |
 |31:16|   tREFI  |  rw  |0x270|  — |
 
 #### tRFC field
 
-<p>tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -&gt; 22). The recovery counter is 8 bits (gabbro_core RFC_W): above 255 it is enforced as 255</p>
+<p>tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -&gt; 27). The recovery counter is 8 bits (gabbro_core RFC_W): above 255 it is enforced as 255</p>
 
 #### tREFI field
 
-<p>tREFI -- average refresh interval (7.8 us -&gt; 624)</p>
+<p>tREFI -- average refresh interval (7.8 us: 624 is the 80 MHz count, safe at both board clocks; 780 at 100 MHz)</p>
 
 ### TIMINGS_RRD_FAW_WTR_CCD register
 
@@ -214,7 +215,7 @@ refresh options are REF_CTRL.</p>
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
 | 7:0 |   tRRD   |  rw  | 0x2 |  — |
-| 15:8|   tFAW   |  rw  | 0x5 |  — |
+| 15:8|   tFAW   |  rw  | 0x6 |  — |
 |23:16|   tWTR   |  rw  | 0x4 |  — |
 |31:24|   tCCD   |  rw  | 0x1 |  — |
 
@@ -224,7 +225,7 @@ refresh options are REF_CTRL.</p>
 
 #### tFAW field
 
-<p>tFAW -- MC cycles; at most 4 ACTs per rank in the window (50 ns -&gt; 5)</p>
+<p>tFAW -- MC cycles; at most 4 ACTs per rank in the window (50 ns -&gt; 6)</p>
 
 #### tWTR field
 
@@ -283,18 +284,19 @@ MR0's burst-length field. tWR stays a programmable spacing.</p>
 <p>MR0 loaded by the init MRS chain (MR2, MR3, MR1, MR0, then
 ZQCL). The init sequencer ORs in A8 (DLL reset), so the wire
 carries VAL | 0x100. Reset 0x0220 = BL8 fixed (A1:A0 00), CL 6
-(A6:A4 010, A2 0), WR 5 (A11:A9 001: tWR 15 ns at 3.125 ns CK =
-4.8 -&gt; 5 CK). LiteDRAM's Genesys2 init writes CL 6 / BL8 at its
-100 MHz point with WR 8; the WR field is re-derived for 80 MHz.</p>
+(A6:A4 010, A2 0), WR 6 (A11:A9 010: tWR 15 ns at 2.5 ns CK =
+6 CK; at the 80 MHz build's 3.125 ns, 4.8 -&gt; 5, so 6 covers
+both). LiteDRAM's Genesys2 init writes CL 6 / BL8 at its
+100 MHz point with WR 8; the WR field is derived from tWR.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 15:0|    VAL   |  rw  |0x220|  — |
+| 15:0|    VAL   |  rw  |0x420|  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
 
 #### VAL field
 
-<p>MR0 value (DDR3 CL6 / BL8 / WR5)</p>
+<p>MR0 value (DDR3 CL6 / BL8 / WR6)</p>
 
 #### RSVD field
 
@@ -452,8 +454,8 @@ Reset = tRP's reset, i.e. the shared tRP.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 7:0 | tRP_AP_RD|  rw  | 0x2 |  — |
-| 15:8| tRP_AP_WR|  rw  | 0x2 |  — |
+| 7:0 | tRP_AP_RD|  rw  | 0x3 |  — |
+| 15:8| tRP_AP_WR|  rw  | 0x3 |  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
 
 #### tRP_AP_RD field
@@ -509,18 +511,18 @@ dfi_init_complete, before RESET# is driven low (at power-up
 RESET# is already low, so this adds to the RESET# window; on a
 runtime restart RESET# is still HIGH in it and the command path
 drains); (2) RESET# held low; (3) CKE held low after RESET#
-rises. 500 us at 80 MHz = 40000, so power-up spends ~1.5 ms
-here. t_dll_wait is tDLLK (512 nCK = 128), waited together with
+rises. 500 us at 100 MHz = 50000 (625 us on the 80 MHz build),
+so power-up spends ~1.5 ms here. t_dll_wait is tDLLK (512 nCK = 128), waited together with
 INIT_TIMING2.t_zqinit_wait after the ZQCL.</p>
 
 | Bits| Identifier|Access| Reset|Name|
 |-----|-----------|------|------|----|
-| 15:0|t_init_wait|  rw  |0x9C40|  — |
+| 15:0|t_init_wait|  rw  |0xC350|  — |
 |31:16| t_dll_wait|  rw  | 0x80 |  — |
 
 #### t_init_wait field
 
-<p>PHY-ready wait, RESET#-low and CKE-low windows, each (500 us -&gt; 40000)</p>
+<p>PHY-ready wait, RESET#-low and CKE-low windows, each (500 us -&gt; 50000)</p>
 
 #### t_dll_wait field
 
@@ -597,7 +599,7 @@ must equal MR0's (8 on DDR3).</p>
 
 #### gear_ratio field
 
-<p>gear_ratio = log2(DFI_RATE). Read-only at log2(GABBRO_DFI_MHZ/GABBRO_ACLK_MHZ) = log2(320/80) = 2.</p>
+<p>gear_ratio = log2(DFI_RATE). Read-only at log2(GABBRO_DFI_MHZ/GABBRO_ACLK_MHZ) = log2(400/100) = 2.</p>
 
 #### bl field
 
@@ -622,7 +624,15 @@ measurement pending (gabbro TASK-001 phase 4).
 memtype is a read-only constant: gabbro is DDR3-only, and the
 field reads 0 in scoria's encoding (0 = DDR3) so software that
 reads it by name identifies the part. refresh_burst: 1..8 REFs
-drained per refresh request.</p>
+drained per refresh request.
+t_phy_wrdata: DFI 3.1 tphy_wrdata, the DFI cycles dfi_wrdata /
+dfi_wrdata_mask trail dfi_wrdata_en (0 = data with its enable,
+the DFI 2.1 contract; the LiteDRAM k7ddrphy wants 1, its
+write_latency). odt_static: drive DFI ODT high on every rank
+once init is done (low through power-up, the init MRS chain
+and from the moment a restart drops init_done) -- LiteDRAM's
+static ODT, without which MR1 RTT_nom / MR2 RTT_WR never
+act.</p>
 
 | Bits|  Identifier |Access|Reset|Name|
 |-----|-------------|------|-----|----|
@@ -631,7 +641,10 @@ drained per refresh request.</p>
 |  16 |   memtype   |   r  | 0x0 |  — |
 |19:17|    RSVD0    |   r  | 0x0 |  — |
 |23:20|refresh_burst|  rw  | 0x1 |  — |
-|31:24|    RSVD1    |   r  | 0x0 |  — |
+|25:24| t_phy_wrdata|  rw  | 0x0 |  — |
+|27:26|    RSVD1    |   r  | 0x0 |  — |
+|  28 |  odt_static |  rw  | 0x1 |  — |
+|31:29|    RSVD2    |   r  | 0x0 |  — |
 
 #### t_phy_wrlat field
 
@@ -653,7 +666,19 @@ drained per refresh request.</p>
 
 <p>REFs drained per request (1..8)</p>
 
+#### t_phy_wrdata field
+
+<p>t_phy_wrdata (DFI 3.1 tphy_wrdata): wrdata_en -&gt; wrdata, DFI cycles (0..3). 1 for the k7ddrphy</p>
+
 #### RSVD1 field
+
+<p>Reserved</p>
+
+#### odt_static field
+
+<p>1 = static ODT: DFI ODT high on every rank once init is done</p>
+
+#### RSVD2 field
 
 <p>Reserved</p>
 
@@ -809,12 +834,12 @@ granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.</p>
 
 | Bits|  Identifier |Access|Reset|Name|
 |-----|-------------|------|-----|----|
-| 15:0|  t_xpr_wait |  rw  | 0x16|  — |
+| 15:0|  t_xpr_wait |  rw  | 0x1C|  — |
 |31:16|t_zqinit_wait|  rw  | 0x80|  — |
 
 #### t_xpr_wait field
 
-<p>tXPR = max(5 nCK, tRFC + 10 ns) = 270 ns -&gt; 22; CKE high -&gt; first MRS</p>
+<p>tXPR = max(5 nCK, tRFC + 10 ns) = 270 ns -&gt; 28; CKE high -&gt; first MRS</p>
 
 #### t_zqinit_wait field
 

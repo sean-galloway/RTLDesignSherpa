@@ -158,3 +158,141 @@ Open (board side):
   80 MHz), 1048.8 / 1065.4 at 16 -- lower bounds (the harness timer is tied
   off; measured over the bus-meter window incl. ~1-2 ms of UART). Bitstream
   committed as `gabbro_ddr3_2026-12-03.bit`.
+
+- 2026-12-03 phase 4c, 100 MHz board point + ODT / write offset in RTL (no
+  board touched; uncommitted).
+  - ODT is gabbro's: new `gabbro_csr` field `PHY_TIMING.odt_static` [28],
+    reset 1 -- gabbro_core drives DFI ODT high on every rank / phase once
+    init_done is high (one dfi_clk register, a 3-flop synchronizer on a
+    crossing build), low through power-up, the init MRS / ZQCL chain and from
+    the cycle a restart drops init_done; ORed with the plane's (formatter) ODT
+    so a later dynamic ODT keeps control. Harness `STATIC_ODT` removed.
+  - Write-data offset is gabbro's: `PHY_TIMING.t_phy_wrdata` [25:24] (DFI 3.1
+    tphy_wrdata), reset 0 -- dfi_wrdata / mask trail wrdata_en by 0..3 DFI
+    cycles (a 3-deep no-reset delay line after mc_dfi_3p1_plane, inside
+    gabbro_core; 0 is the plane output unregistered). The k7ddrphy wants 1;
+    the host programs it. Harness `WRDATA_LAG` removed. No shared RTL changed
+    (mc_dfi_3p1_plane / mc_dfi_wr_serializer untouched), so granite, pumice
+    and scoria are bit-identical by construction.
+  - gabbro_csr resets re-derived at 100 MHz (tRCD / tRP / tRP_AP 3, tRAS 5,
+    tRC 6, tFAW 6, tRFC 27, tXPR 28, t_init_wait 50000, MR0 0x0420 = WR 6);
+    each is also safe at 80 MHz; tREFI stays 624 (the 80 MHz count, safe at
+    both, ~0.8 % bandwidth at 100 MHz; 780 if the host derives it).
+    gabbro_core / gabbro_top_geared T_* defaults and gabbro_pkg (100 / 400
+    MHz) follow; the top suite now runs at 10 ns / tCK 2.5 ns, so its JEDEC
+    audit checks the new resets at the board point.
+  - Build: `SYS_CLK_HZ ?= 100000000` reaches gabbro_char_top as the CLK_HZ
+    generic (MMCM /2 sys4x, /8 sys, UART divisor 868, BUILD_CLK_HZ);
+    `SYS_CLK_HZ=80000000` builds the first-silicon point. The k7ddrphy is
+    gabbro's own, generated per clock into
+    `build-gabbro/rtl/generated/k7ddrphy_<MHz>mhz/` ($GABBRO_PHY_DIR);
+    scoria's 80 MHz PHY is no longer read (gabbro's 80 MHz regeneration is
+    byte-identical to it). The 100 MHz PHY differs only in half_sys8x_taps
+    (8, was 10): the 80 MHz leveling json does not carry over.
+  - Timing at 100 MHz, 0.2 ns uncertainty: AltSpreadLogic_high WNS +0.911 /
+    WHS +0.048 (worst: chargen shim `r_cmd_pwdata` -> chargen_regs field
+    storage, 1 LUT, 8.07 ns route -- shared engines, no change needed at this
+    margin); ExtraTimingOpt WNS +0.527 / WHS +0.032 (worst: u_hist_rd reset
+    synchronizer -> r_hist CLR, recovery). Band +0.53 .. +0.91 over two
+    directives. Worst path inside gabbro_top_geared: +1.564 (rd width
+    converter AR skid -> rd_intake AR side FIFO rd_empty, 11 levels).
+    gabbro_top_geared 15,995 LUT / 17,847 FF / 8 BRAM36. 0 latches in synth
+    (mc_xddr3_zq_ctrl fix in). Methodology: 25 TIMING-17 (led_status_driver's
+    divided clock) and the LUTAR / DPIR warnings, all pre-existing.
+    Bitstream `gabbro_ddr3_100mhz_2026-12-03.bit` (not board-run). The
+    80 MHz override (`SYS_CLK_HZ=80000000`) still builds: WNS +1.627 / WHS
+    +0.043 under the same budget, gabbro_top_geared 15,965 LUT / 17,829 FF.
+  - Verification (clean-all first): gabbro top 13 / 13; Genesys2 sim gate
+    6 / 6 at 100 MHz (smoke, rows, and four mutants each killed by its
+    named check: t_phy_wrdata 0 / t_rddata_en 1 / t_phy_wrlat 1 by data,
+    odt_static 0 by the new PHY-bus ODT check -- ODT low at every init MRS /
+    ZQCL, high at every READ / WRITE); common-ip fub 126, macro 46 + 3
+    xfail; granite top 25 + 5 skip + 1 xfail; pumice top 227 + 4 skip at
+    both geometries; scoria top 4; check_rdl_regen clean; board-top lint
+    clean at both clocks.
+
+Open (host side, for the board run):
+- The host must program `PHY_TIMING.t_phy_wrdata = 1` (PhyAlignment /
+  set_phy_alignment) and re-level at 100 MHz; deriving the JEDEC timings
+  from BUILD_CLK_HZ (as granite's host does since 7fa9034b6) would buy back
+  tREFI 780.
+
+- 2026-12-03 granite's char profiles on gabbro (host + sim, no board, uncommitted):
+  `host/gabbro_char_profiles.py` runs pumice_char's RUN_PROFILES (imported
+  unmodified; no DDR2 file touched) against `GabbroCharDriver`, which borrows
+  DDR2CharDriver's harness_csr / chargen methods by reference, programs
+  `PHY_TIMING.t_phy_wrdata = 1` / `odt_static = 1` with the k7ddrphy
+  alignment, and derives every DDR3 timing (TIMINGS_*, tREFI 780 at 100 MHz,
+  init waits, tZQCS) from BUILD_CLK_HZ; 16-byte beats at granite's burst
+  lengths. The harness gained granite's characterization timer (rebuild
+  needed: earlier bitstreams have none, and the host refuses their windows).
+  Sim gate: `make sim` 17 passed incl. cells char_every (36) and char_paths
+  (11), 0 mismatched. Compare: `results/compare_gabbro_granite.py`.
+  Board: re-level at 100 MHz (`host_level.py`; the 80 MHz json is refused),
+  then `--profile granite --txn-scale 4000`.
+
+- 2026-12-03 evening, Genesys2 board host port 128 -> 256 bits (no board
+  touched; uncommitted). Why: in sim, single-ID reads reached only 17-44 % of
+  the 128-bit port (incremental bl4 / 8 / 16: 265 / 454 / 697 MB/s) against
+  ~1300 multi-ID -- `axi4_dwidth_converter_rd` (the 2:1 gear in front of the
+  256-bit DFI word) holds one burst per ID in flight. granite's Nexys board
+  runs its host at the DFI word (64), converters bypassed.
+  - RTL (gabbro board dirs only): `gabbro_char_harness` / `gabbro_char_macro`
+    / `gabbro_char_top` / the sim TB default `AXI_DATA_WIDTH = 256` = DW, so
+    `gabbro_top_geared`'s `g_direct` generate removes both converters. One AXI
+    beat = one DFI word = one BL8 burst on the 32-bit DQ (granite's shape).
+    New harness / macro parameter `NARROW_EN`, board default 1
+    (`mc_axi4_narrow_pack`): granite's half-burst profiles move 16-byte
+    halves of the 32-byte burst, now narrow AxSIZE 4 beats. The shared
+    engines / CRC checkers / harness_csr / config bridge elaborate and pass at
+    256 at their own parameters (BUILD_DATA_CFG.axi_data_width reads 256); no
+    shared file edited.
+  - Host: the beat comes from `BUILD_DATA_CFG.axi_data_width`.
+    `gabbro_sc_over` gives full-beat AxSIZE, half-burst families
+    log2(DRAM burst / 2), window families burst_len 8 x (beat / 8) in 8-byte
+    beats; `_program_engine` coalesces 8-byte programs into full beats of any
+    width (ragged / misaligned / wider-than-port raise). compare script peak
+    32 B (`--gabbro-beat 16` for 128-bit CSVs).
+  - Sim (clean-all first): `make sim` 18 passed (17 cells + 1 new host unit
+    test), char_every 36 / char_paths 11 records, 0 mismatched; gabbro top
+    13 / 13. Single-ID reads, defaults config, MB/s and fraction of port
+    (before /1600, after /3200): incremental bl4 265 0.17 -> 2825 0.88, bl8
+    454 0.28 -> 2744 0.86, bl16 697 0.44 -> 2944 0.92; row_major 268 / 450 /
+    708 -> 2874 / 2844 / 2918 (0.90 / 0.89 / 0.91); col_major 238 / 406 / 658
+    -> 1290 / 1839 / 2279 (0.40 / 0.57 / 0.71). Single-ID now equals
+    multi-ID (incremental_bl8_multiid 2931, row_major 3028). bank_interleave
+    sits at ~760 MB/s both directions at either width (a map property, not
+    the port). half_burst 914 / 839, windows (bl8 = 32 x 8 B) 932..2433.
+  - Bitstream 100 MHz, AltSpreadLogic_high: WNS +0.704 / WHS +0.050 with the
+    0.2 ns uncertainty; worst path chargen shim `r_cmd_pwdata` ->
+    chargen_regs field storage (1 LUT, 8.2 ns route), the top 20 all chargen
+    config paths. Whole design 44,455 LUT / 41,629 FF / 8 BRAM36 / 32 DSP
+    (was 46,821 / 47,798); gabbro_top_geared 9,011 LUT / 7,954 FF / 8 BRAM36
+    (was 15,995 / 17,847: the two converters), char_engine_block 29,229 /
+    25,711 (was 24,810 / 22,322: 256-bit engines). Saved as
+    `gabbro_ddr3_100mhz_w256_2026-12-03.bit` = `gabbro_ddr3.bit`. Not
+    board-run.
+  - Board next: re-level at 100 MHz, `--profile granite --txn-scale 4000`.
+
+- 2026-12-03 phase 4e, BOARD at 100 MHz / 256-bit (Genesys2, board lock per
+  step, `gabbro_ddr3_100mhz_w256_2026-12-03.bit`). Leveled at 100 MHz
+  (`results/k7_leveling_100mhz.json`): cdly 15, write bitslip 6, read bitslip
+  2, read taps 9 / 9 / 11 / 10 (eyes ~13 taps), wdly_dq 3; verify 2048 beats
+  clean. Smoke + rows 8 x 2048 beats across 1 GiB, 0 mismatched. granite's
+  eight profiles at `--txn-scale 4000` (`results/csv/char_gabbro_sku100w256_*`):
+  193 cells, all ok, 0 mismatched; the 189 cells granite also ran
+  (`char_granite_sku100head_*_2026-11-29`) move the same transaction counts.
+  `results/compare_gabbro_sku100w256_vs_granite_sku100head_2026-12-03.md`:
+  - Absolute: gabbro >= 1.33x granite on all 378 cell-directions; geomean of
+    the per-profile geomeans write 3.30x, read 3.34x. Sequential 2996-3056
+    MB/s (0.94-0.96 of the 3200 MB/s port; granite 0.97 of 800).
+  - Fraction of port relative to granite's (gabbro frac / granite frac,
+    geomean): defaults / open_page every 0.90, half_* 0.95-0.99, concurrent
+    0.97, multigen 0.92-0.94; close_page 0.55-0.87; bank_interleave 0.41
+    (~780-830 MB/s flat); windows defaults 0.45, open / close 0.67-0.69.
+  - Why the close-page / bank-interleaved cells trail: gabbro issues one DRAM
+    command per cycle (no DDR3 row lane, DUAL_ISSUE 0 -- deferred above) and
+    one 32-byte beat is a whole BL8 burst, so a close-page or bank-interleaved
+    stream needs ACT + CAS per beat (~0.25 of port measured); granite's row
+    lane issues the ACT beside the column command and its DDR2 burst spans two
+    8-byte beats. The DDR3 row lane is the lever for these cells.

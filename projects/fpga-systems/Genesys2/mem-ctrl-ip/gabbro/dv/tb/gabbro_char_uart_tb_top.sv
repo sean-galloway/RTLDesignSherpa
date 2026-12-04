@@ -11,7 +11,8 @@
 //          board gate (dv/tests/test_gabbro_char_uart.py).
 //
 // The DFI seen here is what the k7ddrphy sees on the board: after
-// dfi_cmd_delay, the static-ODT OR and the write-data lag. Only the PHY itself
+// dfi_cmd_delay, with gabbro's own ODT and write-data offset (gabbro_csr
+// PHY_TIMING.odt_static / t_phy_wrdata). Only the PHY itself
 // and the pads are absent; the BFM models the k7ddrphy's DFI contract
 // (see the test).
 //
@@ -23,8 +24,8 @@ module gabbro_char_uart_tb_top
     import gabbro_pkg::*;
 #(
     parameter int CLKS_PER_BIT      = 4,
-    parameter int CLK_HZ            = 80_000_000,
-    parameter int AXI_DATA_WIDTH    = 128,
+    parameter int CLK_HZ            = 100_000_000,
+    parameter int AXI_DATA_WIDTH    = 256,
     parameter int NUM_GEN           = 4,
     parameter int NUM_RANKS         = GABBRO_NUM_RANKS,
     parameter int NUM_BANKS         = GABBRO_NUM_BANKS,
@@ -34,8 +35,6 @@ module gabbro_char_uart_tb_top
     parameter int DRAM_BL           = GABBRO_DRAM_BL,
     parameter int DRAM_BEAT_WIDTH   = GABBRO_DRAM_BEAT_WIDTH,
     parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH,
-    parameter int WRDATA_LAG        = 1,
-    parameter bit STATIC_ODT        = 1'b1,
     parameter int DFI_DATA_WIDTH    = DRAM_BEAT_WIDTH * DFI_RATE,
     parameter int DFI_STRB_WIDTH    = DFI_DATA_WIDTH / 8,
     parameter int DFI_ADDR_BUS_W    = ROW_WIDTH * DFI_RATE,
@@ -98,9 +97,7 @@ module gabbro_char_uart_tb_top
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
         .AXI_DATA_WIDTH    (AXI_DATA_WIDTH),
         .CLK_HZ            (CLK_HZ),
-        .NUM_GEN           (NUM_GEN),
-        .WRDATA_LAG        (WRDATA_LAG),
-        .STATIC_ODT        (STATIC_ODT)
+        .NUM_GEN           (NUM_GEN)
     ) u_dut (
         .aclk              (aclk),
         .aresetn           (aresetn),

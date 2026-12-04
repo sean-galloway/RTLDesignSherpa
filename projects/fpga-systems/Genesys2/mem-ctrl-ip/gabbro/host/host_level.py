@@ -6,11 +6,13 @@
     python3 host_level.py --port /dev/ttyUSBn [--cdly 25 [16 ...]]
 
 Each --cdly (CK/command ODELAY, taps) is tried in order until one levels clean.
-The default 25 is LiteDRAM's BIOS result carried to 80 MHz: at 100 MHz it set
-cdly 15 and found DQS ~5 taps after CK with no extra DQS delay, which puts the
-board's DQS-vs-CK skew at about -0.32 ns; with the PHY's DQS launched a
-quarter tCK before CK, 80 MHz aligns them at cdly ~25 (one tCK early, which
-the write bitslip absorbs as LiteDRAM's b06 did).
+Without --cdly the list follows the bitstream's BUILD_CLK_HZ: the known point
+for that clock first (KNOWN_CDLY), then a coarse sweep of the rest. 100 MHz:
+15, LiteDRAM's BIOS result on this board (DQS ~5 taps after CK with no extra
+DQS delay, a DQS-vs-CK skew of about -0.32 ns). 80 MHz: 25, the same skew
+carried to 80 MHz with the PHY's DQS launched a quarter tCK before CK (one tCK
+early, which the write bitslip absorbs as LiteDRAM's b06 did); measured clean
+on 2026-12-03.
 
 Writes results/k7_leveling.json (host_smoke.py --level-json applies it) and the
 probe-by-probe scan to results/csv/. Takes the shared board lock (through the
@@ -43,11 +45,23 @@ def low_latency(drv: GabbroCharDriver) -> None:
         print(f"[uart] low-latency mode unavailable ({e}); 16 ms per transaction")
 
 
+#: sys clock (Hz) -> the cdly known to level there (see the module doc).
+KNOWN_CDLY = {80_000_000: 25, 100_000_000: 15}
+SWEEP_CDLY = tuple(range(0, 32, 4))
+
+
+def default_cdlys(clk_hz: int) -> list:
+    """The known point for this clock (if any), then the coarse sweep."""
+    first = [KNOWN_CDLY[clk_hz]] if clk_hz in KNOWN_CDLY else []
+    return first + [c for c in SWEEP_CDLY if c not in first]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", required=True)
     ap.add_argument("--baud", type=int, default=115200)
-    ap.add_argument("--cdly", type=int, nargs="+", default=[25])
+    ap.add_argument("--cdly", type=int, nargs="+", default=None,
+                    help="cdly taps to try in order (default: by BUILD_CLK_HZ)")
     ap.add_argument("--wr-bitslips", type=int, nargs="+", default=[0, 2, 4, 6])
     ap.add_argument("--coarse-step", type=int, default=2)
     ap.add_argument("--no-write-refine", action="store_true")
@@ -57,7 +71,9 @@ def main() -> int:
     res = None
     with GabbroCharDriver(port=args.port, baudrate=args.baud) as drv:
         low_latency(drv)
-        for cdly in args.cdly:
+        cdlys = args.cdly or default_cdlys(drv.clk_hz())
+        print(f"[level] {drv.clk_hz() / 1e6:.2f} MHz build, cdly order {cdlys}")
+        for cdly in cdlys:
             print(f"===== cdly {cdly} =====", flush=True)
             lv = K7Leveling(drv, cdly=cdly, wr_bitslips=args.wr_bitslips,
                             coarse_step=args.coarse_step,
