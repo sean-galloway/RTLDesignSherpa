@@ -9,6 +9,11 @@ all: prove cover
 prove:
 	sby -f uart_rx.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc:
+	sby -f uart_rx.sby prove_bmc
+
 cover:
 	sby -f uart_rx.sby cover
 

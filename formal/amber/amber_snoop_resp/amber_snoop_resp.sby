@@ -1,10 +1,12 @@
 [tasks]
 prove
+prove_bmc
 cover
 
 [options]
-prove: mode bmc
-prove: depth 80
+prove: mode prove
+prove_bmc: mode bmc
+prove_bmc: depth 80
 cover: mode cover
 cover: depth 60
 
@@ -14,7 +16,8 @@ cover: depth 60
 # the full depth in seconds. Everything else follows the gaxi_fifo_sync house
 # pattern. (Task 13 report, Toolchain findings.)
 [engines]
-prove: smtbmc boolector
+prove: abc pdr
+prove_bmc: smtbmc boolector
 cover: smtbmc boolector
 
 [script]

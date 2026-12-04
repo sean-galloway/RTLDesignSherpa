@@ -27,6 +27,11 @@ all: prove cover
 prove: fifo_sync_flat.v
 	sby -f fifo_sync.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: fifo_sync_flat.v
+	sby -f fifo_sync.sby prove_bmc
+
 cover: fifo_sync_flat.v
 	sby -f fifo_sync.sby cover
 

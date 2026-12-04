@@ -35,6 +35,14 @@ cover: cdc_4_phase_handshake_flat.v
 prove_timeout: cdc_4_phase_handshake_flat.v
 	sby -f cdc_4_phase_handshake.sby prove_timeout
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc prove_timeout_bmc
+prove_bmc: cdc_4_phase_handshake_flat.v
+	sby -f cdc_4_phase_handshake.sby prove_bmc
+
+prove_timeout_bmc: cdc_4_phase_handshake_flat.v
+	sby -f cdc_4_phase_handshake.sby prove_timeout_bmc
+
 cover_timeout: cdc_4_phase_handshake_flat.v
 	sby -f cdc_4_phase_handshake.sby cover_timeout
 

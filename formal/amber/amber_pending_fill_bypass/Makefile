@@ -27,6 +27,11 @@ all: prove cover
 prove: amber_pending_fill_bypass_flat.v
 	sby -f amber_pending_fill_bypass.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: amber_pending_fill_bypass_flat.v
+	sby -f amber_pending_fill_bypass.sby prove_bmc
+
 cover: amber_pending_fill_bypass_flat.v
 	sby -f amber_pending_fill_bypass.sby cover
 

@@ -22,8 +22,13 @@ include $(REPO_ROOT)/make/formal_flat.mk
 prove: datapath_wr_test_flat.v
 	sby -f datapath_wr_test.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: datapath_wr_test_flat.v
+	sby -f datapath_wr_test.sby prove_bmc
+
 cover: datapath_wr_test_flat.v
 	sby -f datapath_wr_test.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover $(FLAT_BUILD)
+	rm -rf *_flat.v *_prove *_bmc *_cover $(FLAT_BUILD)

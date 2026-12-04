@@ -29,8 +29,13 @@ cover: wb4_slave_flat.v
 prove_classic: wb4_slave_flat.v
 	sby -f wb4_slave.sby prove_classic
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_classic_bmc
+prove_classic_bmc: wb4_slave_flat.v
+	sby -f wb4_slave.sby prove_classic_bmc
+
 cover_classic: wb4_slave_flat.v
 	sby -f wb4_slave.sby cover_classic
 
 clean:
-	rm -rf *_flat.v *_prove *_cover *_prove_classic *_cover_classic
+	rm -rf *_flat.v *_prove *_bmc *_cover *_prove_classic *_cover_classic

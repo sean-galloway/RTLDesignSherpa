@@ -25,6 +25,11 @@ all: prove cover
 prove: axi_split_combi_flat.v
 	sby -f axi_split_combi.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: axi_split_combi_flat.v
+	sby -f axi_split_combi.sby prove_bmc
+
 cover: axi_split_combi_flat.v
 	sby -f axi_split_combi.sby cover
 

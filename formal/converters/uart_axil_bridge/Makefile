@@ -13,15 +13,18 @@ FLAT            := uart_axil_bridge_flat.v
 FLAT_FILELIST   := $(REPO_ROOT)/projects/components/utility-ip/converters/rtl/filelists/uart_axil_bridge.f
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove cover all clean
+.PHONY: prove prove_bmc cover all clean
 
-all: prove cover
+all: prove prove_bmc cover
 
 prove: uart_axil_bridge_flat.v
 	sby -f uart_axil_bridge.sby prove
+
+prove_bmc: uart_axil_bridge_flat.v
+	sby -f uart_axil_bridge.sby prove_bmc
 
 cover: uart_axil_bridge_flat.v
 	sby -f uart_axil_bridge.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover
+	rm -rf *_flat.v *_prove *_bmc *_cover

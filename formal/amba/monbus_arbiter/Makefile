@@ -25,6 +25,11 @@ all: prove cover
 prove: monbus_arbiter_flat.v
 	sby -f monbus_arbiter.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: monbus_arbiter_flat.v
+	sby -f monbus_arbiter.sby prove_bmc
+
 cover: monbus_arbiter_flat.v
 	sby -f monbus_arbiter.sby cover
 

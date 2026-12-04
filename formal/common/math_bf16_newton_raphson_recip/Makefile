@@ -28,6 +28,11 @@ all: prove cover
 prove: math_bf16_newton_raphson_recip_flat.v
 	sby -f math_bf16_newton_raphson_recip.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: math_bf16_newton_raphson_recip_flat.v
+	sby -f math_bf16_newton_raphson_recip.sby prove_bmc
+
 cover: math_bf16_newton_raphson_recip_flat.v
 	sby -f math_bf16_newton_raphson_recip.sby cover
 

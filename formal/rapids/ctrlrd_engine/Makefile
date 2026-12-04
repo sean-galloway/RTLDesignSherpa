@@ -16,7 +16,12 @@ include $(REPO_ROOT)/make/formal_flat.mk
 .PHONY: prove cover clean
 prove: ctrlrd_engine_flat.v
 	sby -f ctrlrd_engine.sby prove
+
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: ctrlrd_engine_flat.v
+	sby -f ctrlrd_engine.sby prove_bmc
 cover: ctrlrd_engine_flat.v
 	sby -f ctrlrd_engine.sby cover
 clean:
-	rm -rf *_flat.v *_prove *_cover
+	rm -rf *_flat.v *_prove *_bmc *_cover

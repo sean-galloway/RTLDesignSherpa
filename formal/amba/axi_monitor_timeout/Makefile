@@ -23,8 +23,13 @@ include $(REPO_ROOT)/make/formal_flat.mk
 prove: axi_monitor_timeout_flat.v
 	sby -f axi_monitor_timeout.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: axi_monitor_timeout_flat.v
+	sby -f axi_monitor_timeout.sby prove_bmc
+
 cover: axi_monitor_timeout_flat.v
 	sby -f axi_monitor_timeout.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover
+	rm -rf *_flat.v *_prove *_bmc *_cover

@@ -18,6 +18,11 @@ include $(REPO_ROOT)/make/formal_flat.mk
 all: prove cover
 prove: cam_flat.v
 	sby -f rd_cmd_cam.sby prove
+
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: cam_flat.v
+	sby -f rd_cmd_cam.sby prove_bmc
 cover: cam_flat.v
 	sby -f rd_cmd_cam.sby cover
 clean:

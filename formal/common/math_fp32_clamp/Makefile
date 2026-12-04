@@ -27,6 +27,11 @@ all: prove cover
 prove: math_fp32_clamp_flat.v
 	sby -f math_fp32_clamp.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: math_fp32_clamp_flat.v
+	sby -f math_fp32_clamp.sby prove_bmc
+
 cover: math_fp32_clamp_flat.v
 	sby -f math_fp32_clamp.sby cover
 

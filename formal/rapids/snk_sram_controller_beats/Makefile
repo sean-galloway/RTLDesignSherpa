@@ -23,8 +23,13 @@ include $(REPO_ROOT)/make/formal_flat.mk
 prove: snk_sram_controller_beats_flat.v
 	sby -f snk_sram_controller_beats.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: snk_sram_controller_beats_flat.v
+	sby -f snk_sram_controller_beats.sby prove_bmc
+
 cover: snk_sram_controller_beats_flat.v
 	sby -f snk_sram_controller_beats.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover
+	rm -rf *_flat.v *_prove *_bmc *_cover

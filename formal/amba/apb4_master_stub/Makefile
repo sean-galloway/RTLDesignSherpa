@@ -28,6 +28,11 @@ all: prove cover
 prove: apb4_master_stub_flat.v
 	sby -f apb4_master_stub.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: apb4_master_stub_flat.v
+	sby -f apb4_master_stub.sby prove_bmc
+
 cover: apb4_master_stub_flat.v
 	sby -f apb4_master_stub.sby cover
 

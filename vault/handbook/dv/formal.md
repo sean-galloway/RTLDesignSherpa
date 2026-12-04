@@ -1016,3 +1016,70 @@ Traps met on the way:
   stop jobs by PID.
 
 Case: basalt TASK-001 step 4 (`formal/basalt/basalt_top`).
+
+## `prove` is unbounded where pdr converges; `<task>_bmc` keeps the bound (2026-12-04)
+
+A sweep reran every `mode bmc` task in the tree (514) as `mode prove` with
+`abc pdr`, 120 s each. 331 proved unbounded, most in under a second (median
+0.7 s, all 331 together 23 min). Those that also passed a mutation check
+are now converted. Run the shape below for any new proof first:
+
+```
+[tasks]
+prove
+prove_bmc
+cover
+
+[options]
+prove: mode prove
+prove_bmc: mode bmc
+prove_bmc: depth 20
+
+[engines]
+prove: abc pdr
+prove_bmc: smtbmc z3
+```
+
+`prove_bmc` is the old bounded task, unchanged. It is the fallback when an
+RTL edit makes pdr stop converging, and it gives a readable trace: an
+`abc pdr` FAIL on an sv2v flat ends in ERROR at witness replay ("signal not
+found"). Read `Status returned by engine: FAIL` and the failing output, then
+run `prove_bmc` at that depth. A dir with a Makefile needs the `prove_bmc`
+target too ([[#An sby task with no Makefile target is invisible (2026-09-16)]]).
+Where pdr did not converge in 120 s (166 tasks: onyx, basalt, peregrine and
+most of mc_common among them), the task stays BMC.
+
+**What the unbounded run found that the bound hid.** Two harnesses passed
+BMC and were wrong:
+
+- `formal/cdc/sync_pulse`: two 8-bit ghost counters (pulses in, pulses out)
+  wrapped after 256 pulses, about step 514. pdr found it at frame ~611; BMC
+  depth 20 never could. Fix: count the outstanding difference, a few bits
+  wide, which cannot wrap. **Any free-running ghost counter is a bounded
+  argument in disguise.**
+- `formal/converters/uart_axil_bridge`: the prove task was BMC depth 30, but
+  no AXI handshake is reachable before step 71 (a UART command has to arrive
+  first). Every AXI property was vacuous for its whole life. The cover depth
+  had been raised to 80 for exactly that reason; the prove depth was not.
+  Run unbounded, three "mutex" properties failed: they were stricter than
+  AXI (BREADY/RREADY may be high early). **Compare the prove depth to the
+  cover steps; a prove shallower than the first interesting cover checks
+  nothing.**
+
+**Mutation check for an engine switch.** A pass under a new engine needs a
+kill under that same engine. The sweep used yosys `mutate -list` on the
+design after `prep` and appended one `mutate ...` line to the `[script]` of a
+copy. "Killed" means pdr FAILs. 305 of 331 were killed within 26 mutants.
+On the other 25, smtbmc BMC also passed every mutant tried: the harness is
+weak, not the engine. Those stay on BMC until their properties are
+strengthened.
+
+**A different flow can be vacuous where sby is not.** `asiclib` (Yosys ->
+pono IC3 -> Lean re-check) reads without `-formal` and applies an
+`initial assume (!rst_n)` on every cycle, so the 204 harnesses using that
+idiom prove vacuously there (shown by mutation: a planted bug still
+"proved"). Use a clocked first-cycle assume for that flow; sby's `abc pdr`
+handles the existing idiom and was faster on the same harness.
+
+Case: the 2026-12-04 pdr sweep (riscv-ip session); the sync_pulse and
+uart_axil_bridge fixes are in the same commit.

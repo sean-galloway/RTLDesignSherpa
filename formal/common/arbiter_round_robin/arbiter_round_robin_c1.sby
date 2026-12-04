@@ -2,13 +2,16 @@
 # Separate file: this sby version has no per-task script sections.
 [tasks]
 prove
+prove_bmc
 
 [options]
-prove: mode bmc
-prove: depth 10
+prove: mode prove
+prove_bmc: mode bmc
+prove_bmc: depth 10
 
 [engines]
-prove: smtbmc z3
+prove: abc pdr
+prove_bmc: smtbmc z3
 
 [script]
 read -formal -sv -Iincludes arbiter_priority_encoder.sv

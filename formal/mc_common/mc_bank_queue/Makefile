@@ -14,6 +14,14 @@ peek3: bank_queue_flat.v
 	sby -f bank_queue.sby peek3
 small: bank_queue_flat.v
 	sby -f bank_queue.sby small
+
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: peek3_bmc small_bmc
+peek3_bmc: bank_queue_flat.v
+	sby -f bank_queue.sby peek3_bmc
+
+small_bmc: bank_queue_flat.v
+	sby -f bank_queue.sby small_bmc
 cover: bank_queue_flat.v
 	sby -f bank_queue.sby cover
 clean:

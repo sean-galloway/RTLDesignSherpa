@@ -31,8 +31,13 @@ include $(REPO_ROOT)/make/formal_flat.mk
 prove: scheduler_group_array_flat.v
 	sby -f scheduler_group_array.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: scheduler_group_array_flat.v
+	sby -f scheduler_group_array.sby prove_bmc
+
 cover: scheduler_group_array_flat.v
 	sby -f scheduler_group_array.sby cover
 
 clean:
-	rm -rf *_flat.v *.raw *_prove *_cover
+	rm -rf *_flat.v *.raw *_prove *_bmc *_cover

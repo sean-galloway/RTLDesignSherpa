@@ -27,6 +27,11 @@ all: prove cover
 prove: gaxi_fifo_async_flat.v
 	sby -f gaxi_fifo_async.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: gaxi_fifo_async_flat.v
+	sby -f gaxi_fifo_async.sby prove_bmc
+
 cover: gaxi_fifo_async_flat.v
 	sby -f gaxi_fifo_async.sby cover
 

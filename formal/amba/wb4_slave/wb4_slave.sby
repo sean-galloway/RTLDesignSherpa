@@ -2,6 +2,7 @@
 prove
 cover
 prove_classic
+prove_classic_bmc
 cover_classic
 
 [options]
@@ -9,21 +10,24 @@ prove: mode bmc
 prove: depth 20
 cover: mode cover
 cover: depth 24
-prove_classic: mode bmc
-prove_classic: depth 20
+prove_classic: mode prove
+prove_classic_bmc: mode bmc
+prove_classic_bmc: depth 20
 cover_classic: mode cover
 cover_classic: depth 24
 
 [engines]
 prove: smtbmc z3
 cover: smtbmc z3
-prove_classic: smtbmc z3
+prove_classic: abc pdr
+prove_classic_bmc: smtbmc z3
 cover_classic: smtbmc z3
 
 [script]
 read_verilog -formal wb4_slave_flat.v
 read -formal -sv formal_wb4_slave.sv
 prove_classic: chparam -set CLASSIC 1 formal_wb4_slave
+prove_classic_bmc: chparam -set CLASSIC 1 formal_wb4_slave
 cover_classic: chparam -set CLASSIC 1 formal_wb4_slave
 hierarchy -top formal_wb4_slave
 proc

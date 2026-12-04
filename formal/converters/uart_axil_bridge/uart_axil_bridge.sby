@@ -1,19 +1,24 @@
 [tasks]
 prove
+prove_bmc
 cover
 
 [options]
-prove: mode bmc
-prove: depth 30
+# prove is unbounded (abc pdr). It used to be BMC depth 30, but a UART
+# command must arrive before any AXI handshake -- AR / AW are first reachable
+# at step 71 and W at 72 (measured 2026-10-19) -- so no AXI property had ever
+# been checked. The prove_bmc task runs past that depth for a readable trace.
+prove: mode prove
+prove_bmc: mode bmc
+prove_bmc: depth 80
+# 50 -> 80: depth 50 could never reach the AXI handshakes. Margin over 72.
 cover: mode cover
-# 50 -> 80: a UART command must arrive before any AXI handshake; AR / AW
-# are first reachable at step 71 and W at 72 (measured 2026-10-19), so
-# depth 50 could never reach them. Margin over 72.
 cover: depth 80
 
 [engines]
-prove: smtbmc z3
-cover: smtbmc z3
+prove: abc pdr
+prove_bmc: smtbmc bitwuzla
+cover: smtbmc bitwuzla
 
 [script]
 read_verilog -formal uart_axil_bridge_flat.v

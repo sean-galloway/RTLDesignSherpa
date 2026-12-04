@@ -28,6 +28,11 @@ all: prove cover
 prove: math_bf16_log2_flat.v
 	sby -f math_bf16_log2.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: math_bf16_log2_flat.v
+	sby -f math_bf16_log2.sby prove_bmc
+
 cover: math_bf16_log2_flat.v
 	sby -f math_bf16_log2.sby cover
 

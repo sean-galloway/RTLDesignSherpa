@@ -31,6 +31,11 @@ all: prove cover
 prove: amber_snoop_resp_flat.v
 	sby -f amber_snoop_resp.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: amber_snoop_resp_flat.v
+	sby -f amber_snoop_resp.sby prove_bmc
+
 cover: amber_snoop_resp_flat.v
 	sby -f amber_snoop_resp.sby cover
 

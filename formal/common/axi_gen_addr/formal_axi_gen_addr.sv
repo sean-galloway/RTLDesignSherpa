@@ -61,20 +61,27 @@ module formal_axi_gen_addr #(
             ap_fixed: assert (next_addr == curr_addr);
     end
 
-    // INCR burst (2'b01): next_addr == curr_addr + increment
-    // When DW == ODW, increment is simply (1 << size)
+    // INCR burst (2'b01): the next beat is the size-aligned current address
+    // plus one step. AXI A3.4.1: only the first beat of a burst may be
+    // unaligned, so an unaligned start steps to the next aligned boundary,
+    // not to curr_addr + step (bridge BUG-019, RTL change 96f543559).
+    // Stated as align-then-add, independently of the RTL's add-then-align.
+    // When DW == ODW the step is simply (1 << size).
     always @(posedge clk) begin
         if (burst == 2'b01 && DW == ODW)
-            ap_incr: assert (next_addr == curr_addr + w_increment);
+            ap_incr: assert (next_addr ==
+                             (curr_addr & ~(w_increment - 1)) + w_increment);
     end
 
-    // INCR burst with different data widths: increment capped at ODWBYTES
+    // INCR burst with different data widths: step capped at ODWBYTES
     always @(posedge clk) begin
         if (burst == 2'b01 && DW != ODW) begin
             if (w_increment > AW'(ODWBYTES))
-                ap_incr_capped: assert (next_addr == curr_addr + AW'(ODWBYTES));
+                ap_incr_capped: assert (next_addr ==
+                    (curr_addr & ~(AW'(ODWBYTES) - 1)) + AW'(ODWBYTES));
             else
-                ap_incr_narrow: assert (next_addr == curr_addr + w_increment);
+                ap_incr_narrow: assert (next_addr ==
+                    (curr_addr & ~(w_increment - 1)) + w_increment);
         end
     end
 

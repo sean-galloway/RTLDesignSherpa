@@ -20,6 +20,11 @@ all: prove cover
 prove: addr_mapper_flat.v
 	sby -f scoria_addr_mapper.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: addr_mapper_flat.v
+	sby -f scoria_addr_mapper.sby prove_bmc
+
 cover: addr_mapper_flat.v
 	sby -f scoria_addr_mapper.sby cover
 

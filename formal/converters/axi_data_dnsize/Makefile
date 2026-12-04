@@ -19,8 +19,13 @@ all: prove cover
 prove: axi_data_dnsize_flat.v
 	sby -f axi_data_dnsize.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: axi_data_dnsize_flat.v
+	sby -f axi_data_dnsize.sby prove_bmc
+
 cover: axi_data_dnsize_flat.v
 	sby -f axi_data_dnsize.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover
+	rm -rf *_flat.v *_prove *_bmc *_cover

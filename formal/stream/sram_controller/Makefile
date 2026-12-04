@@ -17,8 +17,13 @@ include $(REPO_ROOT)/make/formal_flat.mk
 prove: sram_controller_flat.v
 	sby -f sram_controller.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: sram_controller_flat.v
+	sby -f sram_controller.sby prove_bmc
+
 cover: sram_controller_flat.v
 	sby -f sram_controller.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover
+	rm -rf *_flat.v *_prove *_bmc *_cover

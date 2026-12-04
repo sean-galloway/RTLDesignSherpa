@@ -37,6 +37,17 @@ equiv: bank_timer_flat.v $(GOLD_FLAT)
 equiv_live: bank_timer_flat.v $(GOLD_FLAT)
 	sby -f bank_timer.sby equiv_live
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc equiv_bmc equiv_live_bmc
+prove_bmc: bank_timer_flat.v $(GOLD_FLAT)
+	sby -f bank_timer.sby prove_bmc
+
+equiv_bmc: bank_timer_flat.v $(GOLD_FLAT)
+	sby -f bank_timer.sby equiv_bmc
+
+equiv_live_bmc: bank_timer_flat.v $(GOLD_FLAT)
+	sby -f bank_timer.sby equiv_live_bmc
+
 # bank_timer.sby lists the golden flat under [files] for every task, so prove
 # and cover need it built too (a clean tree ran them before equiv and failed
 # on the missing file, 2026-11-22).
@@ -47,4 +58,4 @@ cover: bank_timer_flat.v $(GOLD_FLAT)
 	sby -f bank_timer.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover *_equiv *_equiv_live
+	rm -rf *_flat.v *_prove *_bmc *_cover *_equiv *_equiv_live

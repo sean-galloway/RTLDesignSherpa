@@ -25,6 +25,11 @@ all: prove cover
 prove: axi_master_wr_splitter_flat.v
 	sby -f axi_master_wr_splitter.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: axi_master_wr_splitter_flat.v
+	sby -f axi_master_wr_splitter.sby prove_bmc
+
 cover: axi_master_wr_splitter_flat.v
 	sby -f axi_master_wr_splitter.sby cover
 

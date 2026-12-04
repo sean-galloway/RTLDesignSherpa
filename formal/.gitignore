@@ -3,6 +3,8 @@
 *_prove_*/
 *_cover/
 *_cover_*/
+# <sby>_<task>_bmc: the bounded fallback beside an unbounded (abc pdr) task
+*_bmc/
 # sby names a run directory <sby>_<task>; these tasks are neither prove nor
 # cover, so the two globs above miss them (one was committed 2026-10-19).
 bridge_id_remap_bmc/

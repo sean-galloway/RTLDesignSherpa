@@ -116,16 +116,61 @@ module formal_uart_axil_bridge (
     always @(posedge aclk) if (f_past_valid >= 2) assume (aresetn);
 
     // =========================================================================
-    // AXI-Lite protocol constraints on slave side (free inputs)
-    // bvalid stability: once asserted, stays until bready
-    // rvalid stability: once asserted, stays until rready
+    // Transaction bookkeeping (ghost). Each counts handshakes on one request
+    // channel minus completed responses, so it stays small and cannot wrap
+    // (a free-running count would, and pdr finds the wrap -- see
+    // formal/cdc/sync_pulse). The asserted bounds below keep them <= 1.
+    // =========================================================================
+    wire f_aw_hs = m_axil_awvalid_o && m_axil_awready;
+    wire f_w_hs  = m_axil_wvalid_o  && m_axil_wready;
+    wire f_b_hs  = m_axil_bvalid    && m_axil_bready_o;
+    wire f_ar_hs = m_axil_arvalid_o && m_axil_arready;
+    wire f_r_hs  = m_axil_rvalid    && m_axil_rready_o;
+
+    reg [1:0] f_aw_out;   // AW accepted, B not yet received
+    reg [1:0] f_w_out;    // W  accepted, B not yet received
+    reg [1:0] f_ar_out;   // AR accepted, R not yet received
+
+    always @(posedge aclk) begin
+        if (!aresetn) begin
+            f_aw_out <= 2'd0;
+            f_w_out  <= 2'd0;
+            f_ar_out <= 2'd0;
+        end else begin
+            f_aw_out <= f_aw_out + {1'b0, f_aw_hs} - {1'b0, f_b_hs};
+            f_w_out  <= f_w_out  + {1'b0, f_w_hs}  - {1'b0, f_b_hs};
+            f_ar_out <= f_ar_out + {1'b0, f_ar_hs} - {1'b0, f_r_hs};
+        end
+    end
+
+    // =========================================================================
+    // AXI4-Lite slave constraints on the free inputs
+    //  - a response only for a transaction the bridge actually issued
+    //    (B after both AW and W, IHI 0022 A3.3.1; R after AR)
+    //  - VALID held until READY, payload stable while held (A3.2.1)
+    // Without the first pair the environment can push a B or R the bridge
+    // never asked for; m_axil_bready/rready are skid-buffer space (high
+    // whenever the B/R skid has room) so such a response is accepted and
+    // later handed to the FSM as the answer to the NEXT command.
     // =========================================================================
     always @(posedge aclk) begin
+        if (aresetn) begin
+            assume (!m_axil_bvalid || (f_aw_out != 0 && f_w_out != 0));
+            assume (!m_axil_rvalid || (f_ar_out != 0));
+        end
+    end
+
+    always @(posedge aclk) begin
         if (f_past_valid > 0 && aresetn && $past(aresetn)) begin
-            if ($past(m_axil_bvalid) && !$past(m_axil_bready_o))
+            if ($past(m_axil_bvalid) && !$past(m_axil_bready_o)) begin
                 assume (m_axil_bvalid);
-            if ($past(m_axil_rvalid) && !$past(m_axil_rready_o))
+                assume (m_axil_bresp == $past(m_axil_bresp));
+            end
+            if ($past(m_axil_rvalid) && !$past(m_axil_rready_o)) begin
                 assume (m_axil_rvalid);
+                assume (m_axil_rdata == $past(m_axil_rdata));
+                assume (m_axil_rresp == $past(m_axil_rresp));
+            end
         end
     end
 
@@ -172,32 +217,68 @@ module formal_uart_axil_bridge (
     end
 
     // =========================================================================
-    // P6: bready only when FSM expects write response
-    //     bready should not be asserted unless the bridge issued a write.
-    //     awvalid and bready are in different FSM states, so they should not
-    //     both be high simultaneously.
+    // (Removed 2026-12-04) P6 ap_aw_bready_mutex !(awvalid && bready),
+    // P7 ap_ar_rready_mutex !(arvalid && rready) and P8 ap_aw_w_mutex
+    // !(awvalid && wvalid). None is an AXI rule and none is this design's
+    // contract: the AXI side is driven by axil4_master_wr/rd skid buffers,
+    // so bready/rready are "B/R skid has room" (high while idle, by design)
+    // and AW and W drain from separate skids at the slave's pace -- AW can
+    // still be waiting on awready when W is presented. A master may raise
+    // BREADY/RREADY before or with AWVALID/ARVALID (IHI 0022 A3.3.1). The
+    // proof never reached them (BMC depth 30 < first AR/AW at step 71); BMC
+    // 80 refutes each at its first reachable step on unmodified RTL (bready
+    // and rready at 71, AW/W overlap at 72). Replaced by P6-P8 below, which
+    // are what the bridge must actually guarantee.
+    // =========================================================================
+
+    // =========================================================================
+    // P6: Request channels hold VALID until READY, payload stable meanwhile
+    //     (IHI 0022 A3.2.1) -- the master-side obligation on AW, W and AR.
     // =========================================================================
     always @(posedge aclk) begin
-        if (aresetn)
-            ap_aw_bready_mutex: assert (!(m_axil_awvalid_o && m_axil_bready_o));
+        if (f_past_valid > 0 && aresetn && $past(aresetn)) begin
+            if ($past(m_axil_awvalid_o) && !$past(m_axil_awready))
+                ap_aw_stable: assert (m_axil_awvalid_o &&
+                                      m_axil_awaddr_o == $past(m_axil_awaddr_o) &&
+                                      m_axil_awprot_o == $past(m_axil_awprot_o));
+            if ($past(m_axil_wvalid_o) && !$past(m_axil_wready))
+                ap_w_stable: assert (m_axil_wvalid_o &&
+                                     m_axil_wdata_o == $past(m_axil_wdata_o) &&
+                                     m_axil_wstrb_o == $past(m_axil_wstrb_o));
+            if ($past(m_axil_arvalid_o) && !$past(m_axil_arready))
+                ap_ar_stable: assert (m_axil_arvalid_o &&
+                                      m_axil_araddr_o == $past(m_axil_araddr_o) &&
+                                      m_axil_arprot_o == $past(m_axil_arprot_o));
+        end
     end
 
     // =========================================================================
-    // P7: rready only when FSM expects read data
-    //     arvalid and rready are in different FSM states.
+    // P7: One command at a time. The parser waits for B (write) or R (read)
+    //     before taking the next UART command, so on the bus there is never
+    //     more than one AW, one W or one AR outstanding, and none is
+    //     presented again until its response has come back.
     // =========================================================================
     always @(posedge aclk) begin
-        if (aresetn)
-            ap_ar_rready_mutex: assert (!(m_axil_arvalid_o && m_axil_rready_o));
+        if (aresetn) begin
+            ap_one_aw: assert (f_aw_out <= 1);
+            ap_one_w:  assert (f_w_out  <= 1);
+            ap_one_ar: assert (f_ar_out <= 1);
+            if (f_aw_out != 0) ap_no_aw_while_out: assert (!m_axil_awvalid_o);
+            if (f_w_out  != 0) ap_no_w_while_out:  assert (!m_axil_wvalid_o);
+            if (f_ar_out != 0) ap_no_ar_while_out: assert (!m_axil_arvalid_o);
+        end
     end
 
     // =========================================================================
-    // P8: AXI-Lite wvalid and awvalid never high simultaneously
-    //     CMD_AXIL_WRITE_ADDR -> CMD_AXIL_WRITE_DATA are sequential states
+    // P8: Reads and writes never overlap: while any part of a write is
+    //     pending (AW/W presented or B outstanding) no read is presented or
+    //     outstanding, and vice versa. Stronger than P5.
     // =========================================================================
+    wire f_wr_busy = m_axil_awvalid_o || m_axil_wvalid_o || f_aw_out != 0 || f_w_out != 0;
+    wire f_rd_busy = m_axil_arvalid_o || f_ar_out != 0;
     always @(posedge aclk) begin
         if (aresetn)
-            ap_aw_w_mutex: assert (!(m_axil_awvalid_o && m_axil_wvalid_o));
+            ap_rd_wr_exclusive: assert (!(f_wr_busy && f_rd_busy));
     end
 
     // =========================================================================
@@ -234,6 +315,10 @@ module formal_uart_axil_bridge (
     always @(posedge aclk) begin
         cp_w_handshake: cover (m_axil_wvalid_o && m_axil_wready);
     end
+
+    // C3-C5 need a real transaction: the slave constraints above allow a
+    // B / R only for an issued AW+W / AR (before 2026-12-04 the free inputs
+    // reached cp_b/cp_r at step 6 with no transaction at all).
 
     // C3: AXI-Lite write response handshake
     always @(posedge aclk) begin

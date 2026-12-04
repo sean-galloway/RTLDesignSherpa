@@ -26,8 +26,13 @@ all: prove cover
 prove: wb4_master_cg_flat.v
 	sby -f wb4_master_cg.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: wb4_master_cg_flat.v
+	sby -f wb4_master_cg.sby prove_bmc
+
 cover: wb4_master_cg_flat.v
 	sby -f wb4_master_cg.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover
+	rm -rf *_flat.v *_prove *_bmc *_cover

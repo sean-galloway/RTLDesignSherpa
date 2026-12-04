@@ -29,6 +29,11 @@ all: prove cover
 prove: apb5_slave_cdc_flat.v
 	sby -f apb5_slave_cdc.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: apb5_slave_cdc_flat.v
+	sby -f apb5_slave_cdc.sby prove_bmc
+
 cover: apb5_slave_cdc_flat.v
 	sby -f apb5_slave_cdc.sby cover
 

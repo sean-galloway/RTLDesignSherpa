@@ -211,6 +211,16 @@ module formal_apbx_xbar_2to2_mixed #(
     // holds without depending on any internal name or on grant timing.
     // (The thin core's harness reached the same formulation for the same
     // reason before it was deleted.)
+    //
+    // QUALIFIED BY THE APB VALIDITY RULES (IHI 0024E Appendix A.1): PAUSER
+    // must be valid only while PSEL is asserted, PWUSER only while PSEL is
+    // asserted on a write. The first form asserted both pins unconditionally,
+    // and it held only while gaxi_skid_buffer reset its storage to zero. Since
+    // 429ccc5cf (MC-004, DATA_RST=0 default) the boundary apb5_master's command
+    // slot is reset-free, so with s0 idle (PSEL=0, rd_valid=0) PAUSER/PWUSER
+    // show the slot's power-up value -- legal, A.1 only RECOMMENDS zero there.
+    // That refuted the old form at step 2 with nothing ever selected. What the
+    // gate has to guarantee is the value a completer may actually sample.
     // -------------------------------------------------------------------------
     logic m1_ever_selected;
     always @(posedge clk) begin
@@ -220,8 +230,10 @@ module formal_apbx_xbar_2to2_mixed #(
 
     always @(posedge clk) begin
         if (rst_n && !m1_ever_selected && !m1_apb_PSEL) begin
-            ap_gate_no_inject_pauser: assert (s0_apb_PAUSER == 1'b0);
-            ap_gate_no_inject_pwuser: assert (s0_apb_PWUSER == 1'b0);
+            if (s0_apb_PSEL)
+                ap_gate_no_inject_pauser: assert (s0_apb_PAUSER == 1'b0);
+            if (s0_apb_PSEL && s0_apb_PWRITE)
+                ap_gate_no_inject_pwuser: assert (s0_apb_PWUSER == 1'b0);
         end
     end
 
@@ -313,6 +325,10 @@ module formal_apbx_xbar_2to2_mixed #(
             // The APB4 master really does reach the APB5 slave (property 5 is
             // about a state that occurs).
             cp_m0_to_s0:       cover (dut.s0_arb_grant[0]);
+            // Property 5's antecedents occur: m0's read and write reach s0
+            // with m1 never having selected.
+            cp_gate_pauser_live: cover (s0_apb_PSEL && !m1_ever_selected && !m1_apb_PSEL);
+            cp_gate_pwuser_live: cover (s0_apb_PSEL && s0_apb_PWRITE && !m1_ever_selected && !m1_apb_PSEL);
             // The APB5 master really does reach the APB4 slave.
             cp_m1_to_s1:       cover (dut.s1_arb_grant[1]);
             // Property 7 is about states that occur: the APB4 master's

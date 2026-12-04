@@ -18,15 +18,18 @@ FLAT_FILELIST   := $(REPO_ROOT)/rtl/cdc/filelists/sync_pulse.f
 FLAT_SV2V_FLAGS := --define=FORMAL
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove cover all clean
+.PHONY: prove prove_bmc cover all clean
 
-all: prove cover
+all: prove prove_bmc cover
 
 prove: sync_pulse_flat.v
 	sby -f sync_pulse.sby prove
+
+prove_bmc: sync_pulse_flat.v
+	sby -f sync_pulse.sby prove_bmc
 
 cover: sync_pulse_flat.v
 	sby -f sync_pulse.sby cover
 
 clean:
-	rm -rf sync_pulse_prove sync_pulse_cover
+	rm -rf sync_pulse_prove sync_pulse_prove_bmc sync_pulse_cover

@@ -27,6 +27,11 @@ all: prove cover
 prove: cdc_synchronizer_flat.v
 	sby -f cdc_synchronizer.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: cdc_synchronizer_flat.v
+	sby -f cdc_synchronizer.sby prove_bmc
+
 cover: cdc_synchronizer_flat.v
 	sby -f cdc_synchronizer.sby cover
 

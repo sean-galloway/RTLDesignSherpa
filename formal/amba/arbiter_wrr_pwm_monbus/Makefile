@@ -35,6 +35,11 @@ all: prove cover
 prove: arbiter_wrr_pwm_monbus_flat.v
 	sby -f arbiter_wrr_pwm_monbus.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: arbiter_wrr_pwm_monbus_flat.v
+	sby -f arbiter_wrr_pwm_monbus.sby prove_bmc
+
 cover: arbiter_wrr_pwm_monbus_flat.v
 	sby -f arbiter_wrr_pwm_monbus.sby cover
 

@@ -1,15 +1,18 @@
 [tasks]
 prove
+prove_bmc
 cover
 
 [options]
-prove: mode bmc
-prove: depth 30
+prove: mode prove
+prove_bmc: mode bmc
+prove_bmc: depth 30
 cover: mode cover
 cover: depth 45
 
 [engines]
-prove: smtbmc bitwuzla
+prove: abc pdr
+prove_bmc: smtbmc bitwuzla
 cover: smtbmc bitwuzla
 
 [script]

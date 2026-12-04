@@ -31,8 +31,16 @@ cover: wb4_retry_flat.v
 prove_deep: wb4_retry_flat.v
 	sby -f wb4_retry.sby prove_deep
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc prove_deep_bmc
+prove_bmc: wb4_retry_flat.v
+	sby -f wb4_retry.sby prove_bmc
+
+prove_deep_bmc: wb4_retry_flat.v
+	sby -f wb4_retry.sby prove_deep_bmc
+
 cover_deep: wb4_retry_flat.v
 	sby -f wb4_retry.sby cover_deep
 
 clean:
-	rm -rf *_flat.v *_prove *_cover *_prove_deep *_cover_deep
+	rm -rf *_flat.v *_prove *_bmc *_cover *_prove_deep *_cover_deep

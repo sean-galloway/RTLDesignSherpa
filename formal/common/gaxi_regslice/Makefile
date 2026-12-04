@@ -27,6 +27,11 @@ all: prove cover
 prove: gaxi_regslice_flat.v
 	sby -f gaxi_regslice.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: gaxi_regslice_flat.v
+	sby -f gaxi_regslice.sby prove_bmc
+
 cover: gaxi_regslice_flat.v
 	sby -f gaxi_regslice.sby cover
 

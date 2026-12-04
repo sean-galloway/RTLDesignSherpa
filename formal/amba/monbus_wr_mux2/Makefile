@@ -15,6 +15,11 @@ include $(REPO_ROOT)/make/formal_flat.mk
 all: prove cover
 prove: monbus_wr_mux2_flat.v
 	sby -f monbus_wr_mux2.sby prove
+
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: monbus_wr_mux2_flat.v
+	sby -f monbus_wr_mux2.sby prove_bmc
 cover: monbus_wr_mux2_flat.v
 	sby -f monbus_wr_mux2.sby cover
 clean:

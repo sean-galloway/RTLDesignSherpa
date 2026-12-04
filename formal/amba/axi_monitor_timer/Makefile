@@ -28,6 +28,11 @@ all: prove cover
 prove: axi_monitor_timer_flat.v
 	sby -f axi_monitor_timer.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: axi_monitor_timer_flat.v
+	sby -f axi_monitor_timer.sby prove_bmc
+
 cover: axi_monitor_timer_flat.v
 	sby -f axi_monitor_timer.sby cover
 

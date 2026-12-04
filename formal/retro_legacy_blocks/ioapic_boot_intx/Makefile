@@ -24,8 +24,13 @@ all: prove cover
 prove: ioapic_boot_intx_flat.v
 	sby -f ioapic_boot_intx.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: ioapic_boot_intx_flat.v
+	sby -f ioapic_boot_intx.sby prove_bmc
+
 cover: ioapic_boot_intx_flat.v
 	sby -f ioapic_boot_intx.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover ioapic_boot_intx/
+	rm -rf *_flat.v *_prove *_bmc *_cover ioapic_boot_intx/

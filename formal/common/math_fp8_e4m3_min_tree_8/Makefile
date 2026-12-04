@@ -27,6 +27,11 @@ all: prove cover
 prove: math_fp8_e4m3_min_tree_8_flat.v
 	sby -f math_fp8_e4m3_min_tree_8.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: math_fp8_e4m3_min_tree_8_flat.v
+	sby -f math_fp8_e4m3_min_tree_8.sby prove_bmc
+
 cover: math_fp8_e4m3_min_tree_8_flat.v
 	sby -f math_fp8_e4m3_min_tree_8.sby cover
 

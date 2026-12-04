@@ -28,6 +28,11 @@ all: prove cover
 prove: math_bf16_fast_reciprocal_flat.v
 	sby -f math_bf16_fast_reciprocal.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: math_bf16_fast_reciprocal_flat.v
+	sby -f math_bf16_fast_reciprocal.sby prove_bmc
+
 cover: math_bf16_fast_reciprocal_flat.v
 	sby -f math_bf16_fast_reciprocal.sby cover
 

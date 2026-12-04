@@ -17,10 +17,15 @@ all: prove cover
 prove: axi4_to_apb4_shim_flat.v
 	sby -f axi4_to_apb4_shim.sby prove
 
+# Bounded fallback for the unbounded (abc pdr) task of the same name.
+.PHONY: prove_bmc
+prove_bmc: axi4_to_apb4_shim_flat.v
+	sby -f axi4_to_apb4_shim.sby prove_bmc
+
 cover: axi4_to_apb4_shim_flat.v
 	sby -f axi4_to_apb4_shim.sby cover
 
 clean:
-	rm -rf *_flat.v *_prove *_cover
+	rm -rf *_flat.v *_prove *_bmc *_cover
 
 .PHONY: prove cover clean
