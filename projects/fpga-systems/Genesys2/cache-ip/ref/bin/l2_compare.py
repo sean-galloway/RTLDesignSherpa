@@ -19,8 +19,13 @@ basalt) taken at each memory latency (MEM_LAT) and prints, as Markdown:
 The sweeps are found by name: perf_sweep_<tag>_<kind>_lat<N>_*.json under
 ref/results, tag onyx or onyxl2, kind single / dual / hot; --bin narrows to
 one build's set (e.g. --bin b1 matches perf_sweep_onyx_b1_single_lat32_*).
+--sel6-vs TAG adds basalt against basalt: SEL 6 cycles per transaction in
+--bin over the same cell in TAG, per sweep, latency and depth (the price of
+an RTL change to basalt, e.g. --bin l2c --sel6-vs l2b).
+--base-bin takes the no-L2 side from another build when only basalt's
+selection was rebuilt (e.g. --bin l2c --base-bin l2b); the heading names both.
 A missing sweep prints as "pending", never as a number.
-Usage: l2_compare.py --bin TAG [--out FILE]
+Usage: l2_compare.py --bin TAG [--base-bin TAG] [--sel6-vs TAG] [--out FILE]
 """
 from __future__ import annotations
 
@@ -158,6 +163,32 @@ def criterion5(base: dict, l2: dict, say) -> None:
         say("")
 
 
+def sel6_vs(old: dict, new: dict, old_tag: str, new_tag: str, say) -> None:
+    """SEL 6 in new_tag over SEL 6 in old_tag, per (sweep, latency, depth):
+    min / median / max over the cells, and the median over the cells that
+    moved (a resident cell, which never reaches basalt, stays at 1.000)."""
+    say(f"### basalt {new_tag} / basalt {old_tag}: SEL 6 cycles per transaction\n")
+    say("| Sweep | MEM_LAT | Depth | Cells | Min | Median | Max | Median, cells that moved |")
+    say("|---|---|---|---|---|---|---|---|")
+    for key in sorted(old):
+        if key not in new:
+            say(f"| {key[0]} | {key[1]} | | pending | | | | |")
+            continue
+        ro = {cell_key(r): r for r in old[key]}
+        by_depth: dict = {}
+        for r in new[key]:
+            k = cell_key(r)
+            if k in ro:
+                by_depth.setdefault(k[-1], []).append(cpt(r) / cpt(ro[k]))
+        for d in sorted(by_depth):
+            xs = sorted(by_depth[d])
+            moved = [x for x in xs if abs(x - 1.0) > 0.0005]
+            mm = f"{moved[len(moved) // 2]:.3f} ({len(moved)})" if moved else "-"
+            say(f"| {key[0]} | {key[1]} | {d} | {len(xs)} | {xs[0]:.3f} | "
+                f"{xs[len(xs) // 2]:.3f} | {xs[-1]:.3f} | {mm} |")
+    say("")
+
+
 def break_even(lats: list, ratios: list) -> str:
     """The lowest swept latency where SEL 6 is no slower, interpolated from
     the point before it; '<= first' / '> last' at the ends."""
@@ -175,14 +206,24 @@ def break_even(lats: list, ratios: list) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument("--bin", required=True, help="the build tag in the sweep file names")
+    ap.add_argument("--base-bin", default=None,
+                    help="the build tag for the no-L2 (onyx) side; default --bin")
+    ap.add_argument("--sel6-vs", default=None,
+                    help="also compare SEL 6 in --bin against SEL 6 in this build")
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
+    base_bin = args.base_bin or args.bin
     lines = []
     say = lines.append
-    base, l2 = load("onyx", args.bin), load("onyxl2", args.bin)
-    say(f"## basalt on the reference rig, build {args.bin}\n")
+    base, l2 = load("onyx", base_bin), load("onyxl2", args.bin)
+    if base_bin == args.bin:
+        say(f"## basalt on the reference rig, build {args.bin}\n")
+    else:
+        say(f"## basalt on the reference rig, basalt build {args.bin}, no-L2 build {base_bin}\n")
     criterion4(base, l2, say)
     criterion5(base, l2, say)
+    if args.sel6_vs:
+        sel6_vs(load("onyxl2", args.sel6_vs), l2, args.sel6_vs, args.bin, say)
     text = "\n".join(lines) + "\n"
     if args.out:
         with open(args.out, "w") as fh:

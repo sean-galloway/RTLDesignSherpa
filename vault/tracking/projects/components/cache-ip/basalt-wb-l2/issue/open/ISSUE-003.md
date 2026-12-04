@@ -98,7 +98,7 @@ The rerun list, against "What would settle it":
 | formal, the touched properties | p_memr and p_t5 PASS to depth 40; p_proto, p_t1 and p_t3 clean to at least the recorded suite's depths in a 90 min box |
 | formal, the suite once | running |
 | three placements of rig (b) | +0.240, +0.340 and +0.102 ns under the 0.2 ns budget; 0 failing endpoints |
-| rig (a)'s sweep | open |
+| rig (a)'s sweep (build l2c) | done: 21/21 steps rc 0, criterion 4 holds; SEL 6 WNS +0.542 ns at 100 MHz |
 
 : ISSUE-003 rerun results
 
@@ -109,6 +109,8 @@ is now the lookup's pick into the tag RAM address.
 
 The cost on the board is one cycle per read hit for the R stage (11.0 cycles
 against 10.0 on rig (b)), plus the compare cycle the first rig (b) board run
-already included. Rig (a)'s re-sweep prices both on the onyx pair; this
-closes when that and the formal suite are in.
+already included. Rig (a)'s re-sweep prices both on the onyx pair (TASK-001 step 7): L1-missing
+single-core cells pay 7.4% at depth 1, falling to 1.9% at depth 16; the hot
+set pays 4-5%; break-even moves from 2-4 to 5-7 cycles of memory latency.
+This closes when the formal suite is in.
 

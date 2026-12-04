@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 rig (b) measured on the board (ISSUE-003's RTL fix closes 75 MHz); rig (a)'s re-sweep and step 8 open
+**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat running; step 8 open
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -685,6 +685,44 @@ What it shows:
   only, the bitstream before the R stage, `basalt_granite_2026-12-03.bit`),
   and the same step in simulation.
 
-**Open in step 7:** rig (a)'s re-sweep on the Genesys2, to price the two added
-cycles on the onyx pair.
+**Rig (a) re-swept, build `l2c`.** SEL 6 rebuilt with the final RTL; SEL 4 has
+no basalt and is l2b's. Rig FULL from `make clean-all` passed 30/30, 0 reruns.
+
+| Selection | LUTs | FFs | BRAM tiles | WNS at 100 MHz |
+|---|---|---|---|---|
+| SEL 6, l2c | 37,670 | 31,584 | 228 | +0.542 ns |
+| SEL 6, l2b (before) | 37,630 | 31,285 | 228 | +0.201 ns |
+
+: Rig (a) SEL 6 build, l2c against l2b
+
+The l2b sequence ran on SEL 6 (`ref_onyxl2_l2c_2026-12-03.bit`): init, dfirst,
+smoke, then single, dual and hot at every latency, then io. All 21 steps
+returned rc 0. `ref/bin/l2_compare.py --bin l2c --base-bin l2b --sel6-vs l2b`
+writes the tables to `ref/results/l2_compare_l2c_vs_l2b.md`.
+
+- **Criterion 4 holds.**
+  - Every row has 0 errors and 0 UNEXPECTED.
+  - All 275 single-core CRCs equal SEL 4's.
+  - The dfirst rows match.
+  - Dual `disjoint64k_we64` ci0 differs across builds, as at l2b: that region
+    is written in timing order.
+- **The price of the two added cycles** (basalt l2c over basalt l2b, the same
+  cell; the same at every latency):
+
+  | Sweep | Depth 1 | 2 | 4 | 8 | 16 |
+  |---|---|---|---|---|---|
+  | single, cells that reach basalt | 1.074 | 1.070 | 1.039 | 1.023 | 1.019 |
+  | dual, median | 1.039 | 1.031 | 1.015 | 1.011 | 1.002 |
+  | hot16_we179 | 1.041 | 1.046 | 1.049 | 1.043 | 1.046 |
+
+  : basalt l2c / basalt l2b, cycles per transaction (medians)
+
+  Resident cells are unchanged (1.000).
+- **Against no L2.** basalt still wins wherever the working set misses the L1.
+  At depth 1 on r64k_we64 the ratio is 1.161 at latency 0, 0.725 at 16, 0.518
+  at 32, 0.329 at 64 and 0.191 at 128; l2b had 1.081 / 0.675 / 0.482 /
+  0.307 / 0.177. Break-even on the L1-missing depth-1 cells moves from 2-4
+  cycles of memory latency to 5-7.
+
+Step 7 is done.
 
