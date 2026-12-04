@@ -1,0 +1,238 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec  3 21:13:29 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_utilization -hierarchical -hierarchical_depth 6 -file /tmp/claude-1000/-mnt-data-github-RTLDesignSherpa/49948397-4128-4951-aa78-879a73dfc68c/scratchpad/hier_a2/utilization_hier.txt
+| Design       : ref_genesys2_top
+| Device       : xc7k325tffg900-2
+| Speed File   : -2
+| Design State : Physopt postRoute
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++-----------------------------------------------------------------+-----------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+|                             Instance                            |                  Module                 | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs  | RAMB36 | RAMB18 | DSP Blocks |
++-----------------------------------------------------------------+-----------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+| ref_genesys2_top                                                |                                   (top) |      37976 |      33312 |    4664 |    0 | 31619 |    224 |      8 |          6 |
+|   (ref_genesys2_top)                                            |                                   (top) |         34 |         34 |       0 |    0 |    29 |      0 |      0 |          0 |
+|   u_harness                                                     |                             ref_harness |      37942 |      33278 |    4664 |    0 | 31590 |    224 |      8 |          6 |
+|     (u_harness)                                                 |                             ref_harness |          5 |          5 |       0 |    0 |   128 |      0 |      0 |          0 |
+|     gen_l2.u_l2                                                 |                              basalt_top |       6554 |       6012 |     542 |    0 |  4221 |     64 |      8 |          0 |
+|       u_cnt                                                     |                         basalt_counters |        606 |        606 |       0 |    0 |   497 |      0 |      0 |          0 |
+|       u_ctrl                                                    |                             basalt_ctrl |       1607 |       1553 |      54 |    0 |   844 |      0 |      0 |          0 |
+|         (u_ctrl)                                                |                             basalt_ctrl |       1402 |       1398 |       4 |    0 |   834 |      0 |      0 |          0 |
+|         u_wbuf                                                  |          gaxi_fifo_sync__parameterized6 |        205 |        155 |      50 |    0 |    10 |      0 |      0 |          0 |
+|           (u_wbuf)                                              |          gaxi_fifo_sync__parameterized6 |         50 |          0 |      50 |    0 |     0 |      0 |      0 |          0 |
+|           fifo_control_inst                                     |            fifo_control__parameterized4 |        149 |        149 |       0 |    0 |     2 |      0 |      0 |          0 |
+|       u_data                                                    |           l1_data_array__parameterized0 |        256 |        256 |       0 |    0 |     0 |     64 |      0 |          0 |
+|       u_mrd                                                     |                      axi4_master_rd_139 |        311 |        311 |       0 |    0 |   376 |      0 |      0 |          0 |
+|         ar_channel                                              |    gaxi_skid_buffer__parameterized7_145 |         52 |         52 |       0 |    0 |    90 |      0 |      0 |          0 |
+|         r_channel                                               |    gaxi_skid_buffer__parameterized8_146 |        259 |        259 |       0 |    0 |   286 |      0 |      0 |          0 |
+|       u_mwr                                                     |                      axi4_master_wr_140 |         37 |         37 |       0 |    0 |   340 |      0 |      0 |          0 |
+|         aw_channel                                              |    gaxi_skid_buffer__parameterized7_142 |         10 |         10 |       0 |    0 |    64 |      0 |      0 |          0 |
+|         w_channel                                               |    gaxi_skid_buffer__parameterized9_144 |         12 |         12 |       0 |    0 |   262 |      0 |      0 |          0 |
+|       u_repl                                                    |                 l1_repl__parameterized0 |        190 |         94 |      96 |    0 |   256 |      0 |      0 |          0 |
+|       u_rtab                                                    |                             basalt_rtab |       3102 |       2758 |     344 |    0 |  1823 |      0 |      0 |          0 |
+|         (u_rtab)                                                |                             basalt_rtab |       2630 |       2286 |     344 |    0 |  1585 |      0 |      0 |          0 |
+|         u_ar_skid                                               |    gaxi_skid_buffer__parameterized7_141 |        224 |        224 |       0 |    0 |    92 |      0 |      0 |          0 |
+|         u_r_skid                                                |       gaxi_skid_buffer__parameterized13 |        248 |        248 |       0 |    0 |   146 |      0 |      0 |          0 |
+|       u_tags                                                    |                        basalt_tag_array |         63 |         63 |       0 |    0 |     0 |      0 |      8 |          0 |
+|       u_victim                                                  |                           basalt_victim |        404 |        356 |      48 |    0 |    85 |      0 |      0 |          0 |
+|     gen_lat.u_mem_lat                                           |                             ref_mem_lat |        100 |         52 |      48 |    0 |    34 |      0 |      0 |          0 |
+|       u_q                                                       |          gaxi_fifo_sync__parameterized7 |         87 |         39 |      48 |    0 |    14 |      0 |      0 |          0 |
+|         (u_q)                                                   |          gaxi_fifo_sync__parameterized7 |         64 |         16 |      48 |    0 |     0 |      0 |      0 |          0 |
+|     gen_ref_jetpp.gen_onyx.u_io_master                          |                           ref_io_master |        382 |        382 |       0 |    0 |   178 |      0 |      0 |          0 |
+|     gen_ref_jetpp.gen_onyx.u_onyx                               |                                onyx_top |       8178 |       6554 |    1624 |    0 |  3363 |      0 |      0 |          0 |
+|       u_ccu                                                     |                                onyx_ccu |       6562 |       5014 |    1548 |    0 |  1790 |      0 |      0 |          0 |
+|       u_cnt                                                     |                           onyx_counters |        703 |        703 |       0 |    0 |   762 |      0 |      0 |          0 |
+|       u_mon                                                     |                            onyx_monlite |        914 |        838 |      76 |    0 |   811 |      0 |      0 |          0 |
+|         (u_mon)                                                 |                            onyx_monlite |        506 |        506 |       0 |    0 |   799 |      0 |      0 |          0 |
+|         u_out_q                                                 |                          gaxi_fifo_sync |        410 |        334 |      76 |    0 |    12 |      0 |      0 |          0 |
+|           (u_out_q)                                             |                          gaxi_fifo_sync |        160 |         84 |      76 |    0 |     0 |      0 |      0 |          0 |
+|           fifo_control_inst                                     |                        fifo_control_135 |        243 |        243 |       0 |    0 |     2 |      0 |      0 |          0 |
+|     gen_ref_jetpp.u_group                                       |                  monbus_axil4_group_1wr |       1457 |       1285 |     172 |    0 |   764 |      0 |      0 |          0 |
+|       u_axil_wr                                                 |         axil4_master_wr__parameterized0 |         85 |         85 |       0 |    0 |   146 |      0 |      0 |          0 |
+|         w_channel                                               |       gaxi_skid_buffer__parameterized12 |         72 |         72 |       0 |    0 |   134 |      0 |      0 |          0 |
+|       u_core                                                    |                   monbus_group_core_1wr |       1373 |       1201 |     172 |    0 |   618 |      0 |      0 |          0 |
+|         u_err_fifo                                              |          gaxi_fifo_sync__parameterized4 |         52 |         52 |       0 |    0 |    20 |      0 |      0 |          0 |
+|         u_err_writer                                            |                     monbus_burst_writer |        463 |        463 |       0 |    0 |   207 |      0 |      0 |          0 |
+|         u_trace_expander                                        |              monbus_record_expander_130 |         73 |         73 |       0 |    0 |    87 |      0 |      0 |          0 |
+|         u_trace_writer                                          |     monbus_burst_writer__parameterized0 |        462 |        462 |       0 |    0 |   245 |      0 |      0 |          0 |
+|         u_wr_mux                                                |                          monbus_wr_mux2 |         50 |         50 |       0 |    0 |    38 |      0 |      0 |          0 |
+|         u_write_fifo                                            |          gaxi_fifo_sync__parameterized5 |        273 |        101 |     172 |    0 |    18 |      0 |      0 |          0 |
+|           (u_write_fifo)                                        |          gaxi_fifo_sync__parameterized5 |        172 |          0 |     172 |    0 |     0 |      0 |      0 |          0 |
+|           read_pointer_inst                                     |             counter_bin__parameterized3 |         88 |         88 |       0 |    0 |     8 |      0 |      0 |          0 |
+|     gen_ref_jetpp.u_monbus_arbiter                              |          monbus_arbiter__parameterized0 |        743 |        743 |       0 |    0 |  1113 |      0 |      0 |          0 |
+|       gen_input_skid[0].gen_input_skid_enabled.u_input_skid     |   gaxi_skid_buffer__parameterized11_125 |        152 |        152 |       0 |    0 |   290 |      0 |      0 |          0 |
+|       gen_input_skid[1].gen_input_skid_enabled.u_input_skid     |   gaxi_skid_buffer__parameterized11_126 |        152 |        152 |       0 |    0 |   290 |      0 |      0 |          0 |
+|       gen_input_skid[2].gen_input_skid_enabled.u_input_skid     |   gaxi_skid_buffer__parameterized11_127 |        121 |        121 |       0 |    0 |   226 |      0 |      0 |          0 |
+|       gen_output_skid_enabled.u_output_skid                     |   gaxi_skid_buffer__parameterized11_128 |         42 |         42 |       0 |    0 |   294 |      0 |      0 |          0 |
+|       u_arbiter                                                 | arbiter_round_robin__parameterized0_129 |        278 |        278 |       0 |    0 |    13 |      0 |      0 |          0 |
+|     gen_ref_jetpp.u_ref0                                        |                           jet_prime_top |       6492 |       5408 |    1084 |    0 |  4995 |     16 |      0 |          0 |
+|       u_monbus_arbiter                                          |       monbus_arbiter__parameterized0_62 |        534 |        534 |       0 |    0 |   972 |      0 |      0 |          0 |
+|         gen_input_skid[0].gen_input_skid_enabled.u_input_skid   |    gaxi_skid_buffer__parameterized11_64 |         71 |         71 |       0 |    0 |   250 |      0 |      0 |          0 |
+|         gen_input_skid[1].gen_input_skid_enabled.u_input_skid   |    gaxi_skid_buffer__parameterized11_65 |         41 |         41 |       0 |    0 |   130 |      0 |      0 |          0 |
+|         gen_input_skid[2].gen_input_skid_enabled.u_input_skid   |    gaxi_skid_buffer__parameterized11_66 |         81 |         81 |       0 |    0 |   290 |      0 |      0 |          0 |
+|         gen_output_skid_enabled.u_output_skid                   |    gaxi_skid_buffer__parameterized11_67 |        124 |        124 |       0 |    0 |   290 |      0 |      0 |          0 |
+|         u_arbiter                                               |  arbiter_round_robin__parameterized0_68 |        218 |        218 |       0 |    0 |    12 |      0 |      0 |          0 |
+|       u_coh                                                     |                   jet_prime_coh_core_59 |       4276 |       3330 |     946 |    0 |  2576 |     16 |      0 |          0 |
+|         (u_coh)                                                 |                   jet_prime_coh_core_59 |          9 |          9 |       0 |    0 |   269 |      0 |      0 |          0 |
+|         u_control                                               |                   jet_prime_control_106 |       1511 |       1363 |     148 |    0 |   698 |      0 |      0 |          0 |
+|         u_data                                                  |                       l1_data_array_107 |        128 |        128 |       0 |    0 |     0 |     16 |      0 |          0 |
+|         u_fill                                                  |                      jet_prime_fill_109 |        436 |        436 |       0 |    0 |   418 |      0 |      0 |          0 |
+|           (u_fill)                                              |                      jet_prime_fill_109 |         10 |         10 |       0 |    0 |   136 |      0 |      0 |          0 |
+|           u_stage                                               |    gaxi_skid_buffer__parameterized3_124 |        426 |        426 |       0 |    0 |   282 |      0 |      0 |          0 |
+|         u_jet_prime_monlite                                     |                   jet_prime_monlite_110 |        590 |        428 |     162 |    0 |   172 |      0 |      0 |          0 |
+|           (u_jet_prime_monlite)                                 |                   jet_prime_monlite_110 |        228 |        164 |      64 |    0 |   164 |      0 |      0 |          0 |
+|           u_out_q                                               |      gaxi_fifo_sync__parameterized2_120 |        364 |        266 |      98 |    0 |     8 |      0 |      0 |          0 |
+|             (u_out_q)                                           |      gaxi_fifo_sync__parameterized2_120 |        344 |        246 |      98 |    0 |     0 |      0 |      0 |          0 |
+|         u_monlite                                               |                          l1_monlite_111 |        408 |        324 |      84 |    0 |   194 |      0 |      0 |          0 |
+|           (u_monlite)                                           |                          l1_monlite_111 |        137 |        137 |       0 |    0 |   186 |      0 |      0 |          0 |
+|           u_out_q                                               |      gaxi_fifo_sync__parameterized2_116 |        276 |        192 |      84 |    0 |     8 |      0 |      0 |          0 |
+|             (u_out_q)                                           |      gaxi_fifo_sync__parameterized2_116 |        252 |        168 |      84 |    0 |     0 |      0 |      0 |          0 |
+|         u_mshr                                                  |                      jet_prime_mshr_112 |        436 |        436 |       0 |    0 |   592 |      0 |      0 |          0 |
+|         u_repl                                                  |                             l1_repl_113 |         68 |         52 |      16 |    0 |   128 |      0 |      0 |          0 |
+|         u_tag                                                   |                        l1_tag_array_114 |        499 |         51 |     448 |    0 |     0 |      0 |      0 |          0 |
+|         u_wb                                                    |                 jet_prime_wb_buffer_115 |        198 |        110 |      88 |    0 |    71 |      0 |      0 |          0 |
+|       u_cpu                                                     |                  jet_prime_cpu_plane_60 |        357 |        219 |     138 |    0 |    34 |      0 |      0 |          0 |
+|         u_frontend                                              |                      l1_cpu_frontend_96 |        165 |        121 |      44 |    0 |     6 |      0 |      0 |          0 |
+|           u_rsp_stage                                           |      gaxi_fifo_sync__parameterized1_102 |        165 |        121 |      44 |    0 |     6 |      0 |      0 |          0 |
+|             (u_rsp_stage)                                       |      gaxi_fifo_sync__parameterized1_102 |        157 |        113 |      44 |    0 |     0 |      0 |      0 |          0 |
+|         u_req_skid                                              |       gaxi_fifo_sync__parameterized0_97 |         94 |         44 |      50 |    0 |     6 |      0 |      0 |          0 |
+|           (u_req_skid)                                          |       gaxi_fifo_sync__parameterized0_97 |         50 |          0 |      50 |    0 |     0 |      0 |      0 |          0 |
+|         u_rsp                                                   |                    jet_prime_rsp_seq_98 |         98 |         54 |      44 |    0 |    22 |      0 |      0 |          0 |
+|       u_fab                                                     |                        l1_axi4_plane_61 |       1326 |       1326 |       0 |    0 |  1409 |      0 |      0 |          0 |
+|         u_wr_monlite                                            |               axi4_master_wr_monlite_72 |        415 |        415 |       0 |    0 |   336 |      0 |      0 |          0 |
+|           u_core                                                |                       axi4_master_wr_74 |        411 |        411 |       0 |    0 |   330 |      0 |      0 |          0 |
+|             aw_channel                                          |     gaxi_skid_buffer__parameterized7_75 |        199 |        199 |       0 |    0 |    58 |      0 |      0 |          0 |
+|             w_channel                                           |     gaxi_skid_buffer__parameterized9_77 |        205 |        205 |       0 |    0 |   266 |      0 |      0 |          0 |
+|         u_monbus_arbiter                                        |                       monbus_arbiter_69 |        219 |        219 |       0 |    0 |   389 |      0 |      0 |          0 |
+|           gen_input_skid[0].gen_input_skid_enabled.u_input_skid |    gaxi_skid_buffer__parameterized11_92 |         39 |         39 |       0 |    0 |   126 |      0 |      0 |          0 |
+|           gen_input_skid[1].gen_input_skid_enabled.u_input_skid |    gaxi_skid_buffer__parameterized11_93 |         39 |         39 |       0 |    0 |   126 |      0 |      0 |          0 |
+|           gen_output_skid_enabled.u_output_skid                 |    gaxi_skid_buffer__parameterized11_94 |         72 |         72 |       0 |    0 |   130 |      0 |      0 |          0 |
+|           u_arbiter                                             |                  arbiter_round_robin_95 |         69 |         69 |       0 |    0 |     7 |      0 |      0 |          0 |
+|         u_rd_monlite                                            |               axi4_master_rd_monlite_70 |        245 |        245 |       0 |    0 |   302 |      0 |      0 |          0 |
+|           u_core                                                |                       axi4_master_rd_86 |        241 |        241 |       0 |    0 |   296 |      0 |      0 |          0 |
+|             r_channel                                           |     gaxi_skid_buffer__parameterized8_88 |        219 |        219 |       0 |    0 |   282 |      0 |      0 |          0 |
+|         u_snoop                                                 |                        l1_snoop_resp_71 |        447 |        447 |       0 |    0 |   380 |      0 |      0 |          0 |
+|           u_transport                                           |                  axi4ace_snoop_slave_81 |        447 |        447 |       0 |    0 |   346 |      0 |      0 |          0 |
+|             ac_channel                                          |     gaxi_skid_buffer__parameterized4_82 |        209 |        209 |       0 |    0 |    66 |      0 |      0 |          0 |
+|             cd_channel                                          |     gaxi_skid_buffer__parameterized6_83 |        208 |        208 |       0 |    0 |   266 |      0 |      0 |          0 |
+|     gen_ref_jetpp.u_ref1                                        |                         jet_prime_top_0 |       6529 |       5445 |    1084 |    0 |  4996 |     16 |      0 |          0 |
+|       u_monbus_arbiter                                          |       monbus_arbiter__parameterized0_34 |        535 |        535 |       0 |    0 |   972 |      0 |      0 |          0 |
+|         gen_input_skid[0].gen_input_skid_enabled.u_input_skid   |       gaxi_skid_buffer__parameterized11 |         71 |         71 |       0 |    0 |   250 |      0 |      0 |          0 |
+|         gen_input_skid[1].gen_input_skid_enabled.u_input_skid   |    gaxi_skid_buffer__parameterized11_35 |         41 |         41 |       0 |    0 |   130 |      0 |      0 |          0 |
+|         gen_input_skid[2].gen_input_skid_enabled.u_input_skid   |    gaxi_skid_buffer__parameterized11_36 |         81 |         81 |       0 |    0 |   290 |      0 |      0 |          0 |
+|         gen_output_skid_enabled.u_output_skid                   |    gaxi_skid_buffer__parameterized11_37 |        124 |        124 |       0 |    0 |   290 |      0 |      0 |          0 |
+|         u_arbiter                                               |     arbiter_round_robin__parameterized0 |        219 |        219 |       0 |    0 |    12 |      0 |      0 |          0 |
+|       u_coh                                                     |                      jet_prime_coh_core |       4194 |       3248 |     946 |    0 |  2577 |     16 |      0 |          0 |
+|         (u_coh)                                                 |                      jet_prime_coh_core |         39 |         39 |       0 |    0 |   269 |      0 |      0 |          0 |
+|         u_control                                               |                       jet_prime_control |       1510 |       1362 |     148 |    0 |   699 |      0 |      0 |          0 |
+|         u_data                                                  |                           l1_data_array |        128 |        128 |       0 |    0 |     0 |     16 |      0 |          0 |
+|         u_fill                                                  |                          jet_prime_fill |        323 |        323 |       0 |    0 |   418 |      0 |      0 |          0 |
+|           (u_fill)                                              |                          jet_prime_fill |         10 |         10 |       0 |    0 |   136 |      0 |      0 |          0 |
+|           u_stage                                               |        gaxi_skid_buffer__parameterized3 |        313 |        313 |       0 |    0 |   282 |      0 |      0 |          0 |
+|         u_jet_prime_monlite                                     |                       jet_prime_monlite |        591 |        429 |     162 |    0 |   172 |      0 |      0 |          0 |
+|           (u_jet_prime_monlite)                                 |                       jet_prime_monlite |        228 |        164 |      64 |    0 |   164 |      0 |      0 |          0 |
+|           u_out_q                                               |       gaxi_fifo_sync__parameterized2_55 |        365 |        267 |      98 |    0 |     8 |      0 |      0 |          0 |
+|             (u_out_q)                                           |       gaxi_fifo_sync__parameterized2_55 |        345 |        247 |      98 |    0 |     0 |      0 |      0 |          0 |
+|         u_monlite                                               |                              l1_monlite |        408 |        324 |      84 |    0 |   194 |      0 |      0 |          0 |
+|           (u_monlite)                                           |                              l1_monlite |        137 |        137 |       0 |    0 |   186 |      0 |      0 |          0 |
+|           u_out_q                                               |          gaxi_fifo_sync__parameterized2 |        276 |        192 |      84 |    0 |     8 |      0 |      0 |          0 |
+|             (u_out_q)                                           |          gaxi_fifo_sync__parameterized2 |        252 |        168 |      84 |    0 |     0 |      0 |      0 |          0 |
+|         u_mshr                                                  |                          jet_prime_mshr |        440 |        440 |       0 |    0 |   592 |      0 |      0 |          0 |
+|         u_repl                                                  |                                 l1_repl |         68 |         52 |      16 |    0 |   128 |      0 |      0 |          0 |
+|         u_tag                                                   |                            l1_tag_array |        499 |         51 |     448 |    0 |     0 |      0 |      0 |          0 |
+|         u_wb                                                    |                     jet_prime_wb_buffer |        199 |        111 |      88 |    0 |    71 |      0 |      0 |          0 |
+|       u_cpu                                                     |                     jet_prime_cpu_plane |        364 |        226 |     138 |    0 |    34 |      0 |      0 |          0 |
+|         u_frontend                                              |                         l1_cpu_frontend |        165 |        121 |      44 |    0 |     6 |      0 |      0 |          0 |
+|           u_rsp_stage                                           |          gaxi_fifo_sync__parameterized1 |        165 |        121 |      44 |    0 |     6 |      0 |      0 |          0 |
+|             (u_rsp_stage)                                       |          gaxi_fifo_sync__parameterized1 |        157 |        113 |      44 |    0 |     0 |      0 |      0 |          0 |
+|         u_req_skid                                              |          gaxi_fifo_sync__parameterized0 |         94 |         44 |      50 |    0 |     6 |      0 |      0 |          0 |
+|           (u_req_skid)                                          |          gaxi_fifo_sync__parameterized0 |         50 |          0 |      50 |    0 |     0 |      0 |      0 |          0 |
+|         u_rsp                                                   |                       jet_prime_rsp_seq |        105 |         61 |      44 |    0 |    22 |      0 |      0 |          0 |
+|       u_fab                                                     |                           l1_axi4_plane |       1437 |       1437 |       0 |    0 |  1409 |      0 |      0 |          0 |
+|         u_wr_monlite                                            |                  axi4_master_wr_monlite |        417 |        417 |       0 |    0 |   336 |      0 |      0 |          0 |
+|           u_core                                                |                          axi4_master_wr |        413 |        413 |       0 |    0 |   330 |      0 |      0 |          0 |
+|             aw_channel                                          |     gaxi_skid_buffer__parameterized7_38 |        201 |        201 |       0 |    0 |    58 |      0 |      0 |          0 |
+|             w_channel                                           |        gaxi_skid_buffer__parameterized9 |        205 |        205 |       0 |    0 |   266 |      0 |      0 |          0 |
+|         u_monbus_arbiter                                        |                          monbus_arbiter |        219 |        219 |       0 |    0 |   389 |      0 |      0 |          0 |
+|           gen_input_skid[0].gen_input_skid_enabled.u_input_skid |    gaxi_skid_buffer__parameterized11_45 |         39 |         39 |       0 |    0 |   126 |      0 |      0 |          0 |
+|           gen_input_skid[1].gen_input_skid_enabled.u_input_skid |    gaxi_skid_buffer__parameterized11_46 |         39 |         39 |       0 |    0 |   126 |      0 |      0 |          0 |
+|           gen_output_skid_enabled.u_output_skid                 |    gaxi_skid_buffer__parameterized11_47 |         72 |         72 |       0 |    0 |   130 |      0 |      0 |          0 |
+|           u_arbiter                                             |                     arbiter_round_robin |         69 |         69 |       0 |    0 |     7 |      0 |      0 |          0 |
+|         u_rd_monlite                                            |                  axi4_master_rd_monlite |        244 |        244 |       0 |    0 |   302 |      0 |      0 |          0 |
+|           u_core                                                |                          axi4_master_rd |        240 |        240 |       0 |    0 |   296 |      0 |      0 |          0 |
+|             r_channel                                           |     gaxi_skid_buffer__parameterized8_41 |        219 |        219 |       0 |    0 |   282 |      0 |      0 |          0 |
+|         u_snoop                                                 |                           l1_snoop_resp |        557 |        557 |       0 |    0 |   380 |      0 |      0 |          0 |
+|           u_transport                                           |                     axi4ace_snoop_slave |        557 |        557 |       0 |    0 |   346 |      0 |      0 |          0 |
+|             ac_channel                                          |        gaxi_skid_buffer__parameterized4 |        225 |        225 |       0 |    0 |    66 |      0 |      0 |          0 |
+|             cd_channel                                          |        gaxi_skid_buffer__parameterized6 |        307 |        307 |       0 |    0 |   266 |      0 |      0 |          0 |
+|     gen_ref_jetpp.u_tally                                       |                       monbus_tally_axil |       2118 |       2118 |       0 |    0 |  6501 |      0 |      0 |          0 |
+|       (gen_ref_jetpp.u_tally)                                   |                       monbus_tally_axil |         13 |         13 |       0 |    0 |   195 |      0 |      0 |          0 |
+|       u_tally                                                   |                        monbus_pkt_tally |       2012 |       2012 |       0 |    0 |  6230 |      0 |      0 |          0 |
+|         (u_tally)                                               |                        monbus_pkt_tally |        928 |        928 |       0 |    0 |  5174 |      0 |      0 |          0 |
+|         u_legal_cam                                             |                        monbus_legal_cam |       1085 |       1085 |       0 |    0 |  1056 |      0 |      0 |          0 |
+|       u_tally_regs                                              |                          tally_regs_top |         94 |         94 |       0 |    0 |    76 |      0 |      0 |          0 |
+|     gen_uart_bridge.u_uart                                      |                        uart_axil_bridge |        399 |        399 |       0 |    0 |   616 |      0 |      0 |          0 |
+|       (gen_uart_bridge.u_uart)                                  |                        uart_axil_bridge |         55 |         55 |       0 |    0 |   153 |      0 |      0 |          0 |
+|       u_axil_rd_timing                                          |                         axil4_master_rd |        127 |        127 |       0 |    0 |   198 |      0 |      0 |          0 |
+|         ar_channel                                              |                     gaxi_skid_buffer_33 |         24 |         24 |       0 |    0 |    60 |      0 |      0 |          0 |
+|         r_channel                                               |        gaxi_skid_buffer__parameterized2 |        103 |        103 |       0 |    0 |   138 |      0 |      0 |          0 |
+|       u_axil_wr_timing                                          |                         axil4_master_wr |        105 |        105 |       0 |    0 |   212 |      0 |      0 |          0 |
+|         aw_channel                                              |                        gaxi_skid_buffer |         26 |         26 |       0 |    0 |    70 |      0 |      0 |          0 |
+|         w_channel                                               |        gaxi_skid_buffer__parameterized0 |         63 |         63 |       0 |    0 |   134 |      0 |      0 |          0 |
+|       u_uart_rx                                                 |                                 uart_rx |         65 |         65 |       0 |    0 |    27 |      0 |      0 |          0 |
+|     u_bridge                                                    |                         bridge_jet_axil |        994 |        984 |      10 |    0 |   965 |      0 |      0 |          0 |
+|       u_cycle_injector0_adapter                                 | bridge_jet_axil_cycle_injector0_adapter |         59 |         59 |       0 |    0 |    58 |      0 |      0 |          0 |
+|       u_cycle_injector1_adapter                                 | bridge_jet_axil_cycle_injector1_adapter |         59 |         59 |       0 |    0 |    58 |      0 |      0 |          0 |
+|       u_harness_csr_adapter                                     |     bridge_jet_axil_harness_csr_adapter |         67 |         67 |       0 |    0 |    57 |      0 |      0 |          0 |
+|       u_host_adapter                                            |            bridge_jet_axil_host_adapter |        431 |        425 |       6 |    0 |   565 |      0 |      0 |          0 |
+|         (u_host_adapter)                                        |            bridge_jet_axil_host_adapter |         15 |          9 |       6 |    0 |    56 |      0 |      0 |          0 |
+|         u_rd_conv_64b                                           |              axil_to_axi4_wide_align_rd |         76 |         76 |       0 |    0 |    93 |      0 |      0 |          0 |
+|           (u_rd_conv_64b)                                       |              axil_to_axi4_wide_align_rd |         76 |         76 |       0 |    0 |    90 |      0 |      0 |          0 |
+|         u_timing_wrapper_rd                                     |                           axi4_slave_rd |        119 |        119 |       0 |    0 |   132 |      0 |      0 |          0 |
+|           i_ar_channel                                          |    gaxi_skid_buffer__parameterized14_26 |         88 |         88 |       0 |    0 |    60 |      0 |      0 |          0 |
+|           i_r_channel                                           |       gaxi_skid_buffer__parameterized17 |         31 |         31 |       0 |    0 |    72 |      0 |      0 |          0 |
+|         u_timing_wrapper_wr                                     |                           axi4_slave_wr |        145 |        145 |       0 |    0 |   148 |      0 |      0 |          0 |
+|           i_aw_channel                                          |    gaxi_skid_buffer__parameterized14_24 |         96 |         96 |       0 |    0 |    70 |      0 |      0 |          0 |
+|           i_w_channel                                           |       gaxi_skid_buffer__parameterized15 |         37 |         37 |       0 |    0 |    70 |      0 |      0 |          0 |
+|         u_wr_conv_64b                                           |              axil_to_axi4_wide_align_wr |         79 |         79 |       0 |    0 |   136 |      0 |      0 |          0 |
+|           (u_wr_conv_64b)                                       |              axil_to_axi4_wide_align_wr |         79 |         79 |       0 |    0 |   133 |      0 |      0 |          0 |
+|       u_tally_cfgw_adapter                                      |      bridge_jet_axil_tally_cfgw_adapter |         50 |         50 |       0 |    0 |    49 |      0 |      0 |          0 |
+|       u_xbar                                                    |                    bridge_jet_axil_xbar |        183 |        179 |       4 |    0 |    40 |      0 |      0 |          0 |
+|     u_ci0                                                       |                    amber_cycle_injector |       1485 |       1463 |      22 |    0 |  1254 |      0 |      0 |          3 |
+|       (u_ci0)                                                   |                    amber_cycle_injector |       1180 |       1158 |      22 |    0 |   932 |      0 |      0 |          0 |
+|       u_addr_gen                                                |                      dma_address_gen_13 |        132 |        132 |       0 |    0 |   162 |      0 |      0 |          3 |
+|       u_crc_rsp                                                 |                          dataint_crc_14 |         54 |         54 |       0 |    0 |    64 |      0 |      0 |          0 |
+|       u_crc_wdata                                               |                          dataint_crc_15 |        108 |        108 |       0 |    0 |    64 |      0 |      0 |          0 |
+|     u_ci1                                                       |                  amber_cycle_injector_1 |       1484 |       1462 |      22 |    0 |  1254 |      0 |      0 |          3 |
+|       (u_ci1)                                                   |                  amber_cycle_injector_1 |       1179 |       1157 |      22 |    0 |   932 |      0 |      0 |          0 |
+|       u_addr_gen                                                |                         dma_address_gen |        132 |        132 |       0 |    0 |   162 |      0 |      0 |          3 |
+|       u_crc_rsp                                                 |                             dataint_crc |         55 |         55 |       0 |    0 |    64 |      0 |      0 |          0 |
+|       u_crc_wdata                                               |                          dataint_crc_12 |        108 |        108 |       0 |    0 |    64 |      0 |      0 |          0 |
+|     u_harness_csr                                               |                         ref_harness_csr |        530 |        530 |       0 |    0 |   355 |      0 |      0 |          0 |
+|     u_mem                                                       |                  sdpram_slave_axi4_axi4 |        704 |        648 |      56 |    0 |   853 |    128 |      0 |          0 |
+|       u_axi4_rd                                                 |           axi4_slave_rd__parameterized0 |        147 |        147 |       0 |    0 |   370 |      0 |      0 |          0 |
+|         i_ar_channel                                            |     gaxi_skid_buffer__parameterized7_11 |         28 |         28 |       0 |    0 |    84 |      0 |      0 |          0 |
+|         i_r_channel                                             |        gaxi_skid_buffer__parameterized8 |        119 |        119 |       0 |    0 |   286 |      0 |      0 |          0 |
+|       u_axi4_wr                                                 |           axi4_slave_wr__parameterized0 |         76 |         76 |       0 |    0 |   212 |      0 |      0 |          0 |
+|         i_aw_channel                                            |        gaxi_skid_buffer__parameterized7 |         24 |         24 |       0 |    0 |    64 |      0 |      0 |          0 |
+|         i_w_channel                                             |       gaxi_skid_buffer__parameterized18 |         40 |         40 |       0 |    0 |   134 |      0 |      0 |          0 |
+|       u_core                                                    |                             sdpram_core |        481 |        425 |      56 |    0 |   268 |    128 |      0 |          0 |
+|         (u_core)                                                |                             sdpram_core |        270 |        270 |       0 |    0 |   250 |    128 |      0 |          0 |
+|         u_arq                                                   |          gaxi_fifo_sync__parameterized8 |         55 |         27 |      28 |    0 |     6 |      0 |      0 |          0 |
+|         u_bq                                                    |          gaxi_fifo_sync__parameterized9 |         51 |         47 |       4 |    0 |     6 |      0 |      0 |          0 |
++-----------------------------------------------------------------+-----------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

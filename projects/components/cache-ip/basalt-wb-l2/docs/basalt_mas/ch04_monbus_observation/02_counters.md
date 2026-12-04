@@ -23,7 +23,7 @@
 
 # basalt_counters
 
-Exact 32-bit counters, kept whether or not the observer is built (the `onyx_counters` precedent), so the D9 claim is a count, not an estimate. `cnt_clear` zeroes them in one cycle.
+Exact 32-bit counters, kept whether or not the observer is built (the `onyx_counters` precedent), so the D9 claim is a count, not an estimate. `cnt_clear` zeroes them in one cycle. The event strobes are registered before they count (ISSUE-004), so a count lands one cycle after its event.
 
 | Counter | Counts |
 |---|---|

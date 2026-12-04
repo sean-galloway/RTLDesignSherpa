@@ -292,14 +292,28 @@ module basalt_monlite
 
     assign w_take = w_pick_vld && fifo_wr_ready;
 
+    // The cycle's losses are registered (r_lost) and added a cycle later
+    // (basalt ISSUE-004: the pick, the per-class lost test and their sum
+    // reached the drop count's enable at 75 MHz on the Artix-7 -1). A report
+    // waits until no loss is in flight in r_lost; a loss in the report's own
+    // cycle lands in r_lost and starts the next count, so none is missed.
+    // The count saturates at 0xFF from any value (the sum is taken in 9
+    // bits: from 0xF5..0xFD a cycle losing up to 11 events used to wrap).
     logic [7:0] r_dropped;
-    wire w_drop_rpt = w_err_on && (r_dropped != 8'd0) && (w_lost == 4'd0) && !w_pick_vld && w_q_empty
+    logic [3:0] r_lost;
+    wire  [8:0] w_drop_sum = 9'(r_dropped) + 9'(r_lost);
+    wire w_drop_rpt = w_err_on && (r_dropped != 8'd0) && (r_lost == 4'd0) && !w_pick_vld && w_q_empty
                       && fifo_wr_ready;
     `ALWAYS_FF_RST(clk, rst_n,
-        if (`RST_ASSERTED(rst_n)) r_dropped <= 8'd0;
-        else if (w_drop_rpt) r_dropped <= 8'd0;
-        else if (r_dropped >= 8'hFE) r_dropped <= (w_lost != 4'd0) ? 8'hFF : r_dropped;
-        else r_dropped <= r_dropped + 8'(w_lost);
+        if (`RST_ASSERTED(rst_n)) begin
+            r_dropped <= 8'd0;
+            r_lost    <= 4'd0;
+        end else begin
+            r_lost <= w_lost;
+            if (w_drop_rpt)          r_dropped <= 8'd0;
+            else if (w_drop_sum[8])  r_dropped <= 8'hFF;
+            else                     r_dropped <= w_drop_sum[7:0];
+        end
     )
 
     monitor_packet_t w_out_pkt;

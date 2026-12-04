@@ -1,0 +1,9 @@
+inst u_client/u_l2
+lut 8033
+ff 4651
+ramb36 64
+ramb18 8
+lutram 777
+worst_slack_through 0.465
+worst_start u_client/u_l2/u_rtab/r_s2_e_reg[2]/C
+worst_end u_client/u_l2/u_rtab/r_brdy_reg[7]/D

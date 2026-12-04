@@ -35,6 +35,21 @@
 
 **Read hit.** The AR is in the skid at cycle 0; it enters the read table at 1 and is picked at 2 at the earliest; its tags are compared at 3 and the verdict is at 4; the hit engine presents beat 0 at 5 and captures it at 6; the R pick names it at 7 and the read stage writes it into the R skid at 8, which presents it at 8 or 9. Beats follow one per cycle while `s_axi_rready` is high.
 
+**Write hit (ISSUE-002).** The AW is taken at cycle 0; the write is picked at 1 at the earliest, compared at 2 and decided (hit) at 3, while its W beats arrive from 1 to 8; each beat is written into the way the cycle after it is in; the hit's event goes out after `WLAST`, and `BRESP` follows the last array beat.
+
 **Allocating write.** The AW is taken at cycle 0; with W beats back to back the eighth is in at 8; the write is picked at 9, compared at 10 and decided at 11; with no victim and no fence the beats are written from 12 or 13 to 19 or 20 (if no fill holds the write port), and `BRESP` presents the cycle after the last.
 
-These are the RTL's paths at the default parameters, read from the design; the measured numbers are PRD criterion 5's.
+These are the RTL's paths at the default parameters, read from the design. `test_basalt_latency` measures them one transaction at a time with every BFM delay at 0 and memory's response delay at 1, and holds each to its count:
+
+| Transaction | Handshakes | Cycles |
+|---|---|---|
+| whole-line write hit | AW to B / last W to B | 13 / 5 (21 / 13 before ISSUE-002) |
+| one-beat partial write hit | AW to B / last W to B | 6 / 5 (7 / 6 before) |
+| whole-line write that allocates | AW to B / last W to B | 21 / 13 |
+| Device write (walked, then passed through) | AW to B; memory's own AW to B | 21; 10 |
+| whole-line read hit | AR to the last R | 16 |
+| whole-line read miss | AR to the last R | 21 |
+
+: Table 3.2: Measured latency, one transaction at a time
+
+The measured numbers on the rigs are PRD criterion 5's.

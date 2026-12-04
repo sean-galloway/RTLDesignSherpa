@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 done 2026-12-03 (cost; ISSUE-004 filed); open: ISSUE-001, ISSUE-002, ISSUE-004
+**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 done 2026-12-03 (cost; ISSUE-004 filed); ISSUE-002 and ISSUE-004 closed 2026-12-03 (the early write lookup; four timing cuts; both rigs rebuilt and re-run; formal suite in); open: ISSUE-001, ISSUE-005
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -779,3 +779,70 @@ in 8 RAMB18.
 Step 8 is done. Open against "done when PRD criteria 1-6 hold":
 ISSUE-001 (the time bounds, criterion 3), ISSUE-002 (the dual write-heavy
 rows) and ISSUE-004 (the Artix-7 margin under the default flow).
+
+## ISSUE-002 and ISSUE-004 fixed; both rigs rebuilt and re-run (2026-12-03)
+
+The owner asked for ISSUE-002 and ISSUE-004 next; ISSUE-001 (formal) last.
+The issues hold the detail:
+
+- **ISSUE-002** (closed): writes are looked up from the AW, and a hit
+  writes its beats as they arrive. A whole-line write hit goes from 21 to 13
+  cycles from AW to B (memory's own: 10).
+- **ISSUE-004:** four structural cuts, after which every out-of-context
+  Artix-7 run meets 75 MHz with margin, the default flow included:
+  - the R pick's readiness flop;
+  - the owner compares registered in the compare cycle;
+  - the registered tag write;
+  - the registered event strobes into the counters and the drop count.
+
+New test: `test_basalt_latency` holds each path's cycle count (MAS Table 3.2).
+
+**Verification**, all from `make clean-all`:
+
+| Check | Result |
+|---|---|
+| basalt FULL | 200/200, 0 reruns (199 + `test_basalt_latency`) |
+| rig (a) FULL (`Genesys2/cache-ip/ref/dv/tests`) | 30/30, 0 reruns |
+| rig (b) gate (both ID modes) | 1/1 |
+| rig (b) `make lint` | 0 errors, 0 warnings |
+| formal init on the new flat (md5 2192771f), the moved `ap_init_invalid` | PASS; its mutant (the sweep ending a set early) fails it at step 7 |
+| formal, the full suite once (flat 2192771f, 20:37..23:37) | init, p_park, p_memr, p_t5, p_verr, cover (24/24, deepest 45) PASS; p_fence, p_t1_deep, p_t3, p_proto, p_dev, p_t1, prove_cold clean through 31/27/28/25/28/24/38 at the 3 h box; cover_cold 18/24 (the six deepest, as before). p_t2 failed `ap_t2_rsv` at step 25: the harness checked the reservation in the cycle of the tag write, which is now registered one cycle after the verdict. The harness now checks the previous cycle (`r_rsv_a`); p_t2 rerun clean through 37 in 90 min, and the ALLOC-dirty-reservation mutant fails it at step 25. Results in the `basalt_top.sby` header |
+
+: ISSUE-002 / ISSUE-004 verification
+
+**Step 8's rows, after the change** (out of context, PRD default, 0.2 ns
+uncertainty; `ref/results/ooc/basalt*/`):
+
+| Part, clock | Flow | Observer | LUTs | LUTRAM | FFs | RAMB36 + RAMB18 | WNS |
+|---|---|---|---|---|---|---|---|
+| Kintex-7 -2, 100 MHz | default | with | 8,010 | 626 | 5,989 | 64 + 8 | +1.182 ns |
+| Kintex-7 -2, 100 MHz | default | without | 7,152 | 546 | 5,188 | 64 + 8 | +0.954 ns |
+| Artix-7 -1, 75 MHz | default | with | 8,051 | 626 | 5,989 | 64 + 8 | +0.373 ns |
+| Artix-7 -1, 75 MHz | default | without | 7,177 | 546 | 5,188 | 64 + 8 | +0.314 ns |
+| Artix-7 -1, 75 MHz | board, three placements | with | 8,058-8,104 | 626 | 5,989 | 64 + 8 | +0.252 / +0.252 / +0.226 ns |
+| Artix-7 -1, 75 MHz | board, three placements | without | 7,179-7,217 | 546 | 5,188 | 64 + 8 | +0.142 / +0.520 / +0.425 ns |
+
+: basalt_top out of context after ISSUE-002 and ISSUE-004
+
+In the rigs (`results/basalt_cost_2026-12-03b/`): basalt is 6,554 LUTs /
+4,221 FFs in rig (a) (worst path through it +0.639 ns), and 7,335 / 4,651 in
+rig (b) (+0.465 ns, Explore placement). The cuts cost about 300-420 LUTs.
+
+**Rig (a), build `l2d`** (SEL 6 rebuilt, `ref_onyxl2_l2d_2026-12-03.bit`, md5 4e53a879; WNS
++0.100 ns at 100 MHz, worst path in the jet-prime L1). The l2c sequence: all
+21 steps rc 0. Criterion 4 holds: every row 0 errors and 0 UNEXPECTED, and all
+275 single-core CRCs and the dfirst rows equal SEL 4's. The dual disjoint
+row differs as before (written in timing order).
+`ref/bin/l2_compare.py --bin l2d --base-bin l2b --sel6-vs l2c` writes
+`ref/results/l2_compare_l2d_vs_l2c.md`. ISSUE-002 has the rows that moved.
+
+**Rig (b), build s3** (`basalt_granite_2026-12-03c.bit`, AltSpreadLogic_high,
+md5 da0f2218; `results/budget_2026-12-03_s3/`):
+- Three placements: +0.357 / +0.170 / +0.465 ns, 0 failing endpoints,
+  45,337 LUTs.
+- The smoke passed (walk, init, write_read, memtest 128 MB).
+- The A/B (`results/basalt_ab_20261203_211845.json`) passed 30/30.
+- Every read and write ratio is within 0.02 of the previous run's. Its
+  writes all allocate, and its reads were not on the changed paths.
+- Its write pass, 2.6-3.6x the bypass at depth 4 and 16, is filed as
+  ISSUE-005.

@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/basalt-wb-l2 — issues
 
-**Next ID: ISSUE-005** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-006** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed: it resolves INTO a bug, a task, or a recorded no-action.
 
@@ -12,17 +12,16 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 3 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 1 | done (kept for history) |
+| [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
 - **ISSUE-001** ([page](open/ISSUE-001.md)) — the MSHR, victim and write-response time bounds (PRD criterion 3, T6) are not yet proven by BMC at the formal geometry; k-induction (onyx ISSUE-003's route) or the rig latency tails. Filed 2026-12-02 from TASK-001 step 4
-- **ISSUE-002** ([page](open/ISSUE-002.md)) — with memory close, basalt costs the dual write-heavy rows up to 1.67x though it serves them without memory traffic; where a write hit's cycles go is not yet measured. Filed 2026-12-03 from TASK-001 step 6
-- **ISSUE-004** ([page](open/ISSUE-004.md)) — basalt's Artix-7 timing margin at 75 MHz depends on the implementation flow: out of context it meets by +0.05..+0.20 ns under the board flow (three placements) and misses by 0.14-0.17 ns under the default directives; the response table's R pick is 17-18 levels. Filed 2026-12-03 from TASK-001 step 8
+- **ISSUE-005** ([page](open/ISSUE-005.md)) — a pass of allocating writes takes 2.6-3.6x the bypass's time at depth 4 and 16 on rig (b): one upstream write at a time, and an allocating write still looked up after WLAST. Filed 2026-12-03 from ISSUE-002's close-out
 
 ## Active
 
@@ -30,4 +29,6 @@ by construction rather than by discipline.
 
 ## Closed
 
+- **ISSUE-002** ([page](closed/ISSUE-002.md)) — with memory close, basalt cost the dual write-heavy rows up to 1.67x; fixed 2026-12-03 by the early write lookup (a write hit takes its way from the cycle after AW and streams beats in): rig (a) l2d dual worst at latency 0 1.748 -> 1.190, a line write hit 21 -> 13 cycles AW to B. Allocating writes split out as ISSUE-005. Closed 2026-12-03
+- **ISSUE-004** ([page](closed/ISSUE-004.md)) — basalt's Artix-7 margin at 75 MHz depended on the implementation flow; fixed 2026-12-03 with four structural cuts (the R pick readiness flop, registered owner compares, the registered tag write, registered counter strobes): out of context +0.373 ns default flow, +0.226..+0.252 ns over three board-flow placements; rig (b) +0.170..+0.465 ns. Formal suite in. Closed 2026-12-03
 - **ISSUE-003** ([page](closed/ISSUE-003.md)) — basalt missed 75 MHz on the Nexys A7 by 2.2 ns; fixed 2026-12-03 (d9fbb3cb5): the lookup compare cycle, the registered LRU update, the response table's two-stage R path. Three placements +0.102..+0.340 ns under the 0.2 ns budget; formal suite in. Closed 2026-12-03

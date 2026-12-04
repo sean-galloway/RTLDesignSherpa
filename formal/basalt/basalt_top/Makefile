@@ -24,7 +24,7 @@ FLAT_PREP       := /pragma translate_off/,/pragma translate_on/d
 # parameter declarations, so the harness's instance is the one module the
 # script flattens and exposes internals of (yosys expose needs a fixed module).
 # sv2v writes an explicit sensitivity list for a combinational block that
-# calls a function reading module-scope arrays (basalt_rtab's f_beat_rdy);
+# calls a function reading module-scope arrays (basalt_ctrl's f_fence, for one);
 # yosys rejects a whole unpacked array in a sensitivity list, so the post
 # filter turns every non-edge list back into @(*), its meaning in the RTL
 # (always_comb).

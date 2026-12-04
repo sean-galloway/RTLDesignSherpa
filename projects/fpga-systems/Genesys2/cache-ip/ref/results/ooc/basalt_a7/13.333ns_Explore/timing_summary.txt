@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
-| Date         : Thu Dec  3 18:48:05 2026
+| Date         : Thu Dec  3 20:20:54 2026
 | Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
 | Command      : report_timing_summary -max_paths 10 -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/ref/results/ooc/basalt_a7/13.333ns_Explore/timing_summary.txt
 | Design       : basalt_top
@@ -138,7 +138,7 @@ Table of Contents
 
     WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
     -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-      0.147        0.000                      0                19588        0.028        0.000                      0                19588        5.416        0.000                       0                  6901  
+      0.226        0.000                      0                19546        0.040        0.000                      0                19546        5.416        0.000                       0                  6935  
 
 
 All user specified timing constraints are met.
@@ -161,7 +161,7 @@ aclk   {0.000 6.667}      13.333          75.002
 
 Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
 -----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-aclk                0.147        0.000                      0                19588        0.028        0.000                      0                19588        5.416        0.000                       0                  6901  
+aclk                0.226        0.000                      0                19546        0.040        0.000                      0                19546        5.416        0.000                       0                  6935  
 
 
 ------------------------------------------------------------------------------------------------
@@ -192,24 +192,24 @@ Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing 
 From Clock:  aclk
   To Clock:  aclk
 
-Setup :            0  Failing Endpoints,  Worst Slack        0.147ns,  Total Violation        0.000ns
-Hold  :            0  Failing Endpoints,  Worst Slack        0.028ns,  Total Violation        0.000ns
+Setup :            0  Failing Endpoints,  Worst Slack        0.226ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.040ns,  Total Violation        0.000ns
 PW    :            0  Failing Endpoints,  Worst Slack        5.416ns,  Total Violation        0.000ns
 ---------------------------------------------------------------------------------------------------
 
 
 Max Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             0.147ns  (required time - arrival time)
-  Source:                 u_rtab/r_mcnt_reg[8][3]/C
+Slack (MET) :             0.226ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/r_rp_ptr_reg[1]/CE
+  Destination:            u_rtab/r_hq_reg[2]/D
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Setup (Max at Slow Process Corner)
   Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.697ns  (logic 4.180ns (32.920%)  route 8.517ns (67.080%))
-  Logic Levels:           17  (CARRY4=3 LUT2=3 LUT3=2 LUT5=1 LUT6=8)
+  Data Path Delay:        12.855ns  (logic 2.814ns (21.891%)  route 10.041ns (78.109%))
+  Logic Levels:           15  (LUT2=1 LUT4=1 LUT5=2 LUT6=10 MUXF7=1)
   Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
     Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
     Source Clock Delay      (SCD):    0.973ns
@@ -225,74 +225,143 @@ Slack (MET) :             0.147ns  (required time - arrival time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_rtab/aclk
-    SLICE_X30Y19         FDCE                                         r  u_rtab/r_mcnt_reg[8][3]/C
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X30Y19         FDCE (Prop_fdce_C_Q)         0.478     1.451 f  u_rtab/r_mcnt_reg[8][3]/Q
-                         net (fo=9, routed)           0.876     2.327    u_rtab/r_mcnt_reg[8]_32[3]
-    SLICE_X29Y20         LUT3 (Prop_lut3_I0_O)        0.295     2.622 r  u_rtab/r_s2_e[3]_i_323/O
-                         net (fo=1, routed)           0.000     2.622    u_rtab/r_s2_e[3]_i_323_n_0
-    SLICE_X29Y20         CARRY4 (Prop_carry4_S[1]_CO[3])
-                                                      0.550     3.172 r  u_rtab/r_s2_e_reg[3]_i_215/CO[3]
-                         net (fo=1, routed)           0.000     3.172    u_rtab/r_s2_e_reg[3]_i_215_n_0
-    SLICE_X29Y21         CARRY4 (Prop_carry4_CI_CO[0])
-                                                      0.271     3.443 r  u_rtab/r_s2_e_reg[3]_i_112/CO[0]
-                         net (fo=1, routed)           0.717     4.160    u_rtab/r_s2_e_reg[3]_i_112_n_3
-    SLICE_X29Y23         LUT6 (Prop_lut6_I1_O)        0.373     4.533 f  u_rtab/r_s2_e[3]_i_72/O
-                         net (fo=1, routed)           0.636     5.168    u_rtab/r_s2_e[3]_i_72_n_0
-    SLICE_X27Y27         LUT3 (Prop_lut3_I2_O)        0.124     5.292 f  u_rtab/r_s2_e[3]_i_35/O
-                         net (fo=4, routed)           0.577     5.870    u_rtab/r_s2_e[3]_i_35_n_0
-    SLICE_X27Y30         LUT6 (Prop_lut6_I5_O)        0.124     5.994 r  u_rtab/r_s2_e[3]_i_41/O
-                         net (fo=2, routed)           0.408     6.401    u_rtab/r_s2_e[3]_i_41_n_0
-    SLICE_X25Y30         LUT2 (Prop_lut2_I0_O)        0.124     6.525 r  u_rtab/r_s2_e[3]_i_19/O
-                         net (fo=2, routed)           0.565     7.091    u_rtab/r_s2_e[3]_i_19_n_0
-    SLICE_X25Y28         LUT2 (Prop_lut2_I0_O)        0.124     7.215 r  u_rtab/r_s2_e[0]_i_3/O
-                         net (fo=4, routed)           0.186     7.401    u_rtab/r_s2_e[0]_i_3_n_0
-    SLICE_X25Y28         LUT6 (Prop_lut6_I5_O)        0.124     7.525 f  u_rtab/r_s2_e[0]_i_13/O
-                         net (fo=2, routed)           0.591     8.116    u_rtab/r_s2_e[0]_i_13_n_0
-    SLICE_X22Y28         LUT6 (Prop_lut6_I0_O)        0.124     8.240 f  u_rtab/r_s2_e[0]_i_5/O
-                         net (fo=1, routed)           0.161     8.401    u_rtab/r_s2_e[0]_i_5_n_0
-    SLICE_X22Y28         LUT6 (Prop_lut6_I5_O)        0.124     8.525 r  u_rtab/r_s2_e[0]_i_1/O
-                         net (fo=86, routed)          0.965     9.489    u_rtab/r_s2_e[0]_i_1_n_0
-    SLICE_X21Y27         LUT6 (Prop_lut6_I4_O)        0.124     9.613 r  u_rtab/r_kout[0][4]_i_16/O
-                         net (fo=1, routed)           0.562    10.175    u_rtab/r_kout[0][4]_i_16_n_0
-    SLICE_X20Y29         LUT5 (Prop_lut5_I4_O)        0.124    10.299 r  u_rtab/r_kout[0][4]_i_5/O
-                         net (fo=41, routed)          0.876    11.175    u_rtab/r_kout[0][4]_i_5_n_0
-    SLICE_X21Y28         LUT6 (Prop_lut6_I0_O)        0.124    11.299 f  u_rtab/r_s2_last_i_14/O
-                         net (fo=1, routed)           0.423    11.722    u_rtab/r_s2_last_i_14_n_0
-    SLICE_X22Y27         LUT6 (Prop_lut6_I4_O)        0.124    11.846 r  u_rtab/r_s2_last_i_4/O
-                         net (fo=1, routed)           0.000    11.846    u_rtab/r_s2_last_i_4_n_0
-    SLICE_X22Y27         CARRY4 (Prop_carry4_S[0]_CO[2])
-                                                      0.536    12.382 r  u_rtab/r_s2_last_reg_i_1/CO[2]
-                         net (fo=16, routed)          0.382    12.764    u_rtab/u_r_skid/CO[0]
-    SLICE_X22Y26         LUT2 (Prop_lut2_I1_O)        0.313    13.077 r  u_rtab/u_r_skid/r_rp_ptr[3]_i_1/O
-                         net (fo=4, routed)           0.593    13.670    u_rtab/u_r_skid_n_160
-    SLICE_X23Y26         FDCE                                         r  u_rtab/r_rp_ptr_reg[1]/CE
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         0.876    11.344    u_ctrl/w_act[1]
+    SLICE_X41Y27         LUT4 (Prop_lut4_I1_O)        0.124    11.468 r  u_ctrl/r_pass[11]_i_4/O
+                         net (fo=24, routed)          0.825    12.293    u_ctrl/vd_kind[0]
+    SLICE_X41Y32         LUT6 (Prop_lut6_I1_O)        0.124    12.417 r  u_ctrl/r_hset[2][7]_i_1/O
+                         net (fo=13, routed)          1.287    13.704    u_rtab/u_ar_skid/r_hq17_in[2]
+    SLICE_X33Y57         LUT5 (Prop_lut5_I0_O)        0.124    13.828 r  u_rtab/u_ar_skid/r_hq[2]_i_1/O
+                         net (fo=1, routed)           0.000    13.828    u_rtab/u_ar_skid_n_209
+    SLICE_X33Y57         FDCE                                         r  u_rtab/r_hq_reg[2]/D
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)      13.333    13.333 r  
                                                       0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_rtab/aclk
-    SLICE_X23Y26         FDCE                                         r  u_rtab/r_rp_ptr_reg[1]/C
+                         net (fo=6934, unset)         0.924    14.257    u_rtab/aclk
+    SLICE_X33Y57         FDCE                                         r  u_rtab/r_hq_reg[2]/C
                          clock pessimism              0.000    14.257    
                          clock uncertainty           -0.235    14.022    
-    SLICE_X23Y26         FDCE (Setup_fdce_C_CE)      -0.205    13.817    u_rtab/r_rp_ptr_reg[1]
+    SLICE_X33Y57         FDCE (Setup_fdce_C_D)        0.032    14.054    u_rtab/r_hq_reg[2]
   -------------------------------------------------------------------
-                         required time                         13.817    
-                         arrival time                         -13.670    
+                         required time                         14.054    
+                         arrival time                         -13.828    
   -------------------------------------------------------------------
-                         slack                                  0.147    
+                         slack                                  0.226    
 
-Slack (MET) :             0.267ns  (required time - arrival time)
-  Source:                 u_ctrl/FSM_sequential_r_ws_st_reg[1]/C
+Slack (MET) :             0.282ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_ctrl/r_lk_line_reg[21]_replica/D
+  Destination:            u_rtab/r_hq_reg[7]/D
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             aclk
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
+  Data Path Delay:        12.798ns  (logic 2.814ns (21.988%)  route 9.984ns (78.012%))
+  Logic Levels:           15  (LUT2=1 LUT4=1 LUT5=2 LUT6=10 MUXF7=1)
+  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
+    Source Clock Delay      (SCD):    0.973ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         0.876    11.344    u_ctrl/w_act[1]
+    SLICE_X41Y27         LUT4 (Prop_lut4_I1_O)        0.124    11.468 r  u_ctrl/r_pass[11]_i_4/O
+                         net (fo=24, routed)          0.793    12.261    u_ctrl/vd_kind[0]
+    SLICE_X41Y31         LUT6 (Prop_lut6_I1_O)        0.124    12.385 r  u_ctrl/r_hset[7][7]_i_1/O
+                         net (fo=13, routed)          1.262    13.647    u_rtab/u_ar_skid/r_hq17_in[7]
+    SLICE_X33Y52         LUT5 (Prop_lut5_I0_O)        0.124    13.771 r  u_rtab/u_ar_skid/r_hq[7]_i_1/O
+                         net (fo=1, routed)           0.000    13.771    u_rtab/u_ar_skid_n_204
+    SLICE_X33Y52         FDCE                                         r  u_rtab/r_hq_reg[7]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock aclk rise edge)      13.333    13.333 r  
+                                                      0.000    13.333 r  aclk (IN)
+                         net (fo=6934, unset)         0.924    14.257    u_rtab/aclk
+    SLICE_X33Y52         FDCE                                         r  u_rtab/r_hq_reg[7]/C
+                         clock pessimism              0.000    14.257    
+                         clock uncertainty           -0.235    14.022    
+    SLICE_X33Y52         FDCE (Setup_fdce_C_D)        0.031    14.053    u_rtab/r_hq_reg[7]
+  -------------------------------------------------------------------
+                         required time                         14.053    
+                         arrival time                         -13.771    
+  -------------------------------------------------------------------
+                         slack                                  0.282    
+
+Slack (MET) :             0.375ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_ctrl/r_ws_set_reg[2]/CE
                             (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Setup (Max at Slow Process Corner)
   Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.701ns  (logic 2.316ns (18.235%)  route 10.385ns (81.765%))
-  Logic Levels:           15  (LUT3=2 LUT5=5 LUT6=8)
+  Data Path Delay:        12.469ns  (logic 2.893ns (23.201%)  route 9.576ns (76.799%))
+  Logic Levels:           14  (LUT2=2 LUT5=1 LUT6=10 MUXF7=1)
   Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
     Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
     Source Clock Delay      (SCD):    0.973ns
@@ -308,541 +377,65 @@ Slack (MET) :             0.267ns  (required time - arrival time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_ctrl/aclk
-    SLICE_X59Y24         FDCE                                         r  u_ctrl/FSM_sequential_r_ws_st_reg[1]/C
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X59Y24         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/FSM_sequential_r_ws_st_reg[1]/Q
-                         net (fo=66, routed)          0.690     2.119    u_ctrl/r_ws_st__0[1]
-    SLICE_X58Y23         LUT3 (Prop_lut3_I0_O)        0.124     2.243 f  u_ctrl/r_rs_wv[10]_i_6/O
-                         net (fo=9, routed)           0.731     2.975    u_ctrl/FSM_sequential_r_ws_st_reg[1]_0[0]
-    SLICE_X56Y24         LUT6 (Prop_lut6_I5_O)        0.124     3.099 r  u_ctrl/r_lk_e[3]_i_76/O
-                         net (fo=1, routed)           0.581     3.680    u_rtab/r_lk_e[0]_i_13
-    SLICE_X55Y24         LUT5 (Prop_lut5_I0_O)        0.124     3.804 r  u_rtab/r_lk_e[3]_i_40/O
-                         net (fo=4, routed)           0.712     4.516    u_ctrl/elig[11]
-    SLICE_X55Y20         LUT6 (Prop_lut6_I0_O)        0.124     4.640 r  u_ctrl/r_lk_e[1]_i_19/O
-                         net (fo=2, routed)           0.424     5.064    u_ctrl/r_lk_e[1]_i_19_n_0
-    SLICE_X55Y19         LUT5 (Prop_lut5_I4_O)        0.124     5.188 r  u_ctrl/r_lk_e[1]_i_18/O
-                         net (fo=1, routed)           0.425     5.613    u_ctrl/r_lk_e[1]_i_18_n_0
-    SLICE_X53Y19         LUT6 (Prop_lut6_I5_O)        0.124     5.737 r  u_ctrl/r_lk_e[1]_i_16/O
-                         net (fo=2, routed)           0.461     6.197    u_ctrl/r_lk_e[1]_i_16_n_0
-    SLICE_X56Y19         LUT3 (Prop_lut3_I2_O)        0.124     6.321 r  u_ctrl/r_lk_e[1]_i_14/O
-                         net (fo=1, routed)           0.496     6.818    u_ctrl/r_lk_e[1]_i_14_n_0
-    SLICE_X56Y19         LUT6 (Prop_lut6_I5_O)        0.124     6.942 r  u_ctrl/r_lk_e[1]_i_12/O
-                         net (fo=1, routed)           0.492     7.434    u_ctrl/r_lk_e[1]_i_12_n_0
-    SLICE_X56Y19         LUT5 (Prop_lut5_I4_O)        0.124     7.558 r  u_ctrl/r_lk_e[1]_i_10/O
-                         net (fo=1, routed)           0.162     7.719    u_ctrl/r_lk_e[1]_i_10_n_0
-    SLICE_X56Y19         LUT6 (Prop_lut6_I5_O)        0.124     7.843 r  u_ctrl/r_lk_e[1]_i_6/O
-                         net (fo=1, routed)           0.495     8.339    u_ctrl/r_lk_e[1]_i_6_n_0
-    SLICE_X56Y18         LUT6 (Prop_lut6_I5_O)        0.124     8.463 r  u_ctrl/r_lk_e[1]_i_3/O
-                         net (fo=3, routed)           0.594     9.057    u_ctrl/r_lk_e[1]_i_3_n_0
-    SLICE_X54Y16         LUT6 (Prop_lut6_I3_O)        0.124     9.181 r  u_ctrl/r_lk_e[1]_i_1/O
-                         net (fo=83, routed)          1.554    10.735    u_rtab/r_lk_line[0]_i_3_0
-    SLICE_X76Y17         LUT6 (Prop_lut6_I2_O)        0.124    10.859 r  u_rtab/r_lk_line[21]_i_4/O
-                         net (fo=1, routed)           0.655    11.514    u_rtab/r_lk_line[21]_i_4_n_0
-    SLICE_X77Y17         LUT5 (Prop_lut5_I0_O)        0.124    11.638 r  u_rtab/r_lk_line[21]_i_3/O
-                         net (fo=1, routed)           0.497    12.135    u_ctrl/e_lo_i[21]
-    SLICE_X72Y20         LUT5 (Prop_lut5_I4_O)        0.124    12.259 r  u_ctrl/r_lk_line[21]_i_1/O
-                         net (fo=5, routed)           1.415    13.674    u_ctrl/r_lk_line[21]_i_1_n_0
-    SLICE_X52Y25         FDRE                                         r  u_ctrl/r_lk_line_reg[21]_replica/D
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         0.720    11.188    u_ctrl/w_act[1]
+    SLICE_X51Y22         LUT2 (Prop_lut2_I0_O)        0.119    11.307 r  u_ctrl/r_ws_way[2]_i_3/O
+                         net (fo=11, routed)          0.798    12.105    u_ctrl/r_ws_way[2]_i_3_n_0
+    SLICE_X53Y26         LUT6 (Prop_lut6_I1_O)        0.332    12.437 r  u_ctrl/r_ws_way[2]_i_1/O
+                         net (fo=11, routed)          1.006    13.442    u_ctrl/r_ws_way[2]_i_1_n_0
+    SLICE_X53Y38         FDRE                                         r  u_ctrl/r_ws_set_reg[2]/CE
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)      13.333    13.333 r  
                                                       0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_ctrl/aclk
-    SLICE_X52Y25         FDRE                                         r  u_ctrl/r_lk_line_reg[21]_replica/C
+                         net (fo=6934, unset)         0.924    14.257    u_ctrl/aclk
+    SLICE_X53Y38         FDRE                                         r  u_ctrl/r_ws_set_reg[2]/C
                          clock pessimism              0.000    14.257    
                          clock uncertainty           -0.235    14.022    
-    SLICE_X52Y25         FDRE (Setup_fdre_C_D)       -0.081    13.941    u_ctrl/r_lk_line_reg[21]_replica
-  -------------------------------------------------------------------
-                         required time                         13.941    
-                         arrival time                         -13.674    
-  -------------------------------------------------------------------
-                         slack                                  0.267    
-
-Slack (MET) :             0.331ns  (required time - arrival time)
-  Source:                 u_ctrl/FSM_sequential_r_ws_st_reg[1]/C
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_tags/gen_way[1].mem_reg/ADDRARDADDR[7]
-                            (rising edge-triggered cell RAMB18E1 clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Path Group:             aclk
-  Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.152ns  (logic 2.316ns (19.059%)  route 9.836ns (80.941%))
-  Logic Levels:           15  (LUT3=2 LUT5=5 LUT6=8)
-  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
-    Source Clock Delay      (SCD):    0.973ns
-    Clock Pessimism Removal (CPR):    0.000ns
-  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
-    Total System Jitter     (TSJ):    0.071ns
-    Total Input Jitter      (TIJ):    0.000ns
-    Discrete Jitter          (DJ):    0.000ns
-    Phase Error              (PE):    0.000ns
-    User Uncertainty         (UU):    0.200ns
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_ctrl/aclk
-    SLICE_X59Y24         FDCE                                         r  u_ctrl/FSM_sequential_r_ws_st_reg[1]/C
-  -------------------------------------------------------------------    -------------------
-    SLICE_X59Y24         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/FSM_sequential_r_ws_st_reg[1]/Q
-                         net (fo=66, routed)          0.690     2.119    u_ctrl/r_ws_st__0[1]
-    SLICE_X58Y23         LUT3 (Prop_lut3_I0_O)        0.124     2.243 f  u_ctrl/r_rs_wv[10]_i_6/O
-                         net (fo=9, routed)           0.731     2.975    u_ctrl/FSM_sequential_r_ws_st_reg[1]_0[0]
-    SLICE_X56Y24         LUT6 (Prop_lut6_I5_O)        0.124     3.099 r  u_ctrl/r_lk_e[3]_i_76/O
-                         net (fo=1, routed)           0.581     3.680    u_rtab/r_lk_e[0]_i_13
-    SLICE_X55Y24         LUT5 (Prop_lut5_I0_O)        0.124     3.804 r  u_rtab/r_lk_e[3]_i_40/O
-                         net (fo=4, routed)           0.712     4.516    u_ctrl/elig[11]
-    SLICE_X55Y20         LUT6 (Prop_lut6_I0_O)        0.124     4.640 r  u_ctrl/r_lk_e[1]_i_19/O
-                         net (fo=2, routed)           0.424     5.064    u_ctrl/r_lk_e[1]_i_19_n_0
-    SLICE_X55Y19         LUT5 (Prop_lut5_I4_O)        0.124     5.188 r  u_ctrl/r_lk_e[1]_i_18/O
-                         net (fo=1, routed)           0.425     5.613    u_ctrl/r_lk_e[1]_i_18_n_0
-    SLICE_X53Y19         LUT6 (Prop_lut6_I5_O)        0.124     5.737 r  u_ctrl/r_lk_e[1]_i_16/O
-                         net (fo=2, routed)           0.461     6.197    u_ctrl/r_lk_e[1]_i_16_n_0
-    SLICE_X56Y19         LUT3 (Prop_lut3_I2_O)        0.124     6.321 r  u_ctrl/r_lk_e[1]_i_14/O
-                         net (fo=1, routed)           0.496     6.818    u_ctrl/r_lk_e[1]_i_14_n_0
-    SLICE_X56Y19         LUT6 (Prop_lut6_I5_O)        0.124     6.942 r  u_ctrl/r_lk_e[1]_i_12/O
-                         net (fo=1, routed)           0.492     7.434    u_ctrl/r_lk_e[1]_i_12_n_0
-    SLICE_X56Y19         LUT5 (Prop_lut5_I4_O)        0.124     7.558 r  u_ctrl/r_lk_e[1]_i_10/O
-                         net (fo=1, routed)           0.162     7.719    u_ctrl/r_lk_e[1]_i_10_n_0
-    SLICE_X56Y19         LUT6 (Prop_lut6_I5_O)        0.124     7.843 r  u_ctrl/r_lk_e[1]_i_6/O
-                         net (fo=1, routed)           0.495     8.339    u_ctrl/r_lk_e[1]_i_6_n_0
-    SLICE_X56Y18         LUT6 (Prop_lut6_I5_O)        0.124     8.463 r  u_ctrl/r_lk_e[1]_i_3/O
-                         net (fo=3, routed)           0.594     9.057    u_ctrl/r_lk_e[1]_i_3_n_0
-    SLICE_X54Y16         LUT6 (Prop_lut6_I3_O)        0.124     9.181 r  u_ctrl/r_lk_e[1]_i_1/O
-                         net (fo=83, routed)          0.855    10.036    u_rtab/r_lk_line[0]_i_3_0
-    SLICE_X51Y16         LUT6 (Prop_lut6_I2_O)        0.124    10.160 r  u_rtab/r_lk_line[2]_i_4/O
-                         net (fo=1, routed)           0.960    11.120    u_rtab/r_lk_line[2]_i_4_n_0
-    SLICE_X56Y16         LUT5 (Prop_lut5_I0_O)        0.124    11.244 r  u_rtab/r_lk_line[2]_i_3/O
-                         net (fo=1, routed)           0.688    11.932    u_ctrl/e_lo_i[2]
-    SLICE_X63Y17         LUT5 (Prop_lut5_I4_O)        0.124    12.056 r  u_ctrl/r_lk_line[2]_i_1/O
-                         net (fo=9, routed)           1.069    13.125    u_tags/rd_set[2]
-    RAMB18_X2Y9          RAMB18E1                                     r  u_tags/gen_way[1].mem_reg/ADDRARDADDR[7]
-  -------------------------------------------------------------------    -------------------
-
-                         (clock aclk rise edge)      13.333    13.333 r  
-                                                      0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_tags/aclk
-    RAMB18_X2Y9          RAMB18E1                                     r  u_tags/gen_way[1].mem_reg/CLKARDCLK
-                         clock pessimism              0.000    14.257    
-                         clock uncertainty           -0.235    14.022    
-    RAMB18_X2Y9          RAMB18E1 (Setup_ramb18e1_CLKARDCLK_ADDRARDADDR[7])
-                                                     -0.566    13.456    u_tags/gen_way[1].mem_reg
-  -------------------------------------------------------------------
-                         required time                         13.456    
-                         arrival time                         -13.125    
-  -------------------------------------------------------------------
-                         slack                                  0.331    
-
-Slack (MET) :             0.331ns  (required time - arrival time)
-  Source:                 u_ctrl/FSM_sequential_r_ws_st_reg[1]/C
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_tags/gen_way[3].mem_reg/ADDRARDADDR[7]
-                            (rising edge-triggered cell RAMB18E1 clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Path Group:             aclk
-  Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.152ns  (logic 2.316ns (19.059%)  route 9.836ns (80.941%))
-  Logic Levels:           15  (LUT3=2 LUT5=5 LUT6=8)
-  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
-    Source Clock Delay      (SCD):    0.973ns
-    Clock Pessimism Removal (CPR):    0.000ns
-  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
-    Total System Jitter     (TSJ):    0.071ns
-    Total Input Jitter      (TIJ):    0.000ns
-    Discrete Jitter          (DJ):    0.000ns
-    Phase Error              (PE):    0.000ns
-    User Uncertainty         (UU):    0.200ns
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_ctrl/aclk
-    SLICE_X59Y24         FDCE                                         r  u_ctrl/FSM_sequential_r_ws_st_reg[1]/C
-  -------------------------------------------------------------------    -------------------
-    SLICE_X59Y24         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/FSM_sequential_r_ws_st_reg[1]/Q
-                         net (fo=66, routed)          0.690     2.119    u_ctrl/r_ws_st__0[1]
-    SLICE_X58Y23         LUT3 (Prop_lut3_I0_O)        0.124     2.243 f  u_ctrl/r_rs_wv[10]_i_6/O
-                         net (fo=9, routed)           0.731     2.975    u_ctrl/FSM_sequential_r_ws_st_reg[1]_0[0]
-    SLICE_X56Y24         LUT6 (Prop_lut6_I5_O)        0.124     3.099 r  u_ctrl/r_lk_e[3]_i_76/O
-                         net (fo=1, routed)           0.581     3.680    u_rtab/r_lk_e[0]_i_13
-    SLICE_X55Y24         LUT5 (Prop_lut5_I0_O)        0.124     3.804 r  u_rtab/r_lk_e[3]_i_40/O
-                         net (fo=4, routed)           0.712     4.516    u_ctrl/elig[11]
-    SLICE_X55Y20         LUT6 (Prop_lut6_I0_O)        0.124     4.640 r  u_ctrl/r_lk_e[1]_i_19/O
-                         net (fo=2, routed)           0.424     5.064    u_ctrl/r_lk_e[1]_i_19_n_0
-    SLICE_X55Y19         LUT5 (Prop_lut5_I4_O)        0.124     5.188 r  u_ctrl/r_lk_e[1]_i_18/O
-                         net (fo=1, routed)           0.425     5.613    u_ctrl/r_lk_e[1]_i_18_n_0
-    SLICE_X53Y19         LUT6 (Prop_lut6_I5_O)        0.124     5.737 r  u_ctrl/r_lk_e[1]_i_16/O
-                         net (fo=2, routed)           0.461     6.197    u_ctrl/r_lk_e[1]_i_16_n_0
-    SLICE_X56Y19         LUT3 (Prop_lut3_I2_O)        0.124     6.321 r  u_ctrl/r_lk_e[1]_i_14/O
-                         net (fo=1, routed)           0.496     6.818    u_ctrl/r_lk_e[1]_i_14_n_0
-    SLICE_X56Y19         LUT6 (Prop_lut6_I5_O)        0.124     6.942 r  u_ctrl/r_lk_e[1]_i_12/O
-                         net (fo=1, routed)           0.492     7.434    u_ctrl/r_lk_e[1]_i_12_n_0
-    SLICE_X56Y19         LUT5 (Prop_lut5_I4_O)        0.124     7.558 r  u_ctrl/r_lk_e[1]_i_10/O
-                         net (fo=1, routed)           0.162     7.719    u_ctrl/r_lk_e[1]_i_10_n_0
-    SLICE_X56Y19         LUT6 (Prop_lut6_I5_O)        0.124     7.843 r  u_ctrl/r_lk_e[1]_i_6/O
-                         net (fo=1, routed)           0.495     8.339    u_ctrl/r_lk_e[1]_i_6_n_0
-    SLICE_X56Y18         LUT6 (Prop_lut6_I5_O)        0.124     8.463 r  u_ctrl/r_lk_e[1]_i_3/O
-                         net (fo=3, routed)           0.594     9.057    u_ctrl/r_lk_e[1]_i_3_n_0
-    SLICE_X54Y16         LUT6 (Prop_lut6_I3_O)        0.124     9.181 r  u_ctrl/r_lk_e[1]_i_1/O
-                         net (fo=83, routed)          0.855    10.036    u_rtab/r_lk_line[0]_i_3_0
-    SLICE_X51Y16         LUT6 (Prop_lut6_I2_O)        0.124    10.160 r  u_rtab/r_lk_line[2]_i_4/O
-                         net (fo=1, routed)           0.960    11.120    u_rtab/r_lk_line[2]_i_4_n_0
-    SLICE_X56Y16         LUT5 (Prop_lut5_I0_O)        0.124    11.244 r  u_rtab/r_lk_line[2]_i_3/O
-                         net (fo=1, routed)           0.688    11.932    u_ctrl/e_lo_i[2]
-    SLICE_X63Y17         LUT5 (Prop_lut5_I4_O)        0.124    12.056 r  u_ctrl/r_lk_line[2]_i_1/O
-                         net (fo=9, routed)           1.069    13.125    u_tags/rd_set[2]
-    RAMB18_X2Y8          RAMB18E1                                     r  u_tags/gen_way[3].mem_reg/ADDRARDADDR[7]
-  -------------------------------------------------------------------    -------------------
-
-                         (clock aclk rise edge)      13.333    13.333 r  
-                                                      0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_tags/aclk
-    RAMB18_X2Y8          RAMB18E1                                     r  u_tags/gen_way[3].mem_reg/CLKARDCLK
-                         clock pessimism              0.000    14.257    
-                         clock uncertainty           -0.235    14.022    
-    RAMB18_X2Y8          RAMB18E1 (Setup_ramb18e1_CLKARDCLK_ADDRARDADDR[7])
-                                                     -0.566    13.456    u_tags/gen_way[3].mem_reg
-  -------------------------------------------------------------------
-                         required time                         13.456    
-                         arrival time                         -13.125    
-  -------------------------------------------------------------------
-                         slack                                  0.331    
-
-Slack (MET) :             0.356ns  (required time - arrival time)
-  Source:                 u_ctrl/r_lk_line_reg[1]/C
-                            (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_tags/gen_way[3].mem_reg/WEBWE[1]
-                            (rising edge-triggered cell RAMB18E1 clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Path Group:             aclk
-  Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.161ns  (logic 2.760ns (22.695%)  route 9.401ns (77.305%))
-  Logic Levels:           16  (LUT5=5 LUT6=10 MUXF7=1)
-  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
-    Source Clock Delay      (SCD):    0.973ns
-    Clock Pessimism Removal (CPR):    0.000ns
-  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
-    Total System Jitter     (TSJ):    0.071ns
-    Total Input Jitter      (TIJ):    0.000ns
-    Discrete Jitter          (DJ):    0.000ns
-    Phase Error              (PE):    0.000ns
-    User Uncertainty         (UU):    0.200ns
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_ctrl/aclk
-    SLICE_X54Y30         FDRE                                         r  u_ctrl/r_lk_line_reg[1]/C
-  -------------------------------------------------------------------    -------------------
-    SLICE_X54Y30         FDRE (Prop_fdre_C_Q)         0.518     1.491 r  u_ctrl/r_lk_line_reg[1]/Q
-                         net (fo=60, routed)          0.960     2.451    u_ctrl/r_lk_line_reg[25]_0[1]
-    SLICE_X53Y29         LUT6 (Prop_lut6_I4_O)        0.124     2.575 r  u_ctrl/r_wv[0][2]_i_8/O
-                         net (fo=1, routed)           0.604     3.179    u_ctrl/r_wv[0][2]_i_8_n_0
-    SLICE_X50Y29         LUT6 (Prop_lut6_I0_O)        0.124     3.303 r  u_ctrl/r_wv[0][2]_i_5/O
-                         net (fo=9, routed)           0.827     4.130    u_ctrl/b_res1429_out
-    SLICE_X53Y29         LUT6 (Prop_lut6_I1_O)        0.124     4.254 r  u_ctrl/r_m_way[1][2]_i_48/O
-                         net (fo=1, routed)           0.572     4.826    u_ctrl/b_res17_in[3]
-    SLICE_X54Y31         LUT5 (Prop_lut5_I4_O)        0.124     4.950 r  u_ctrl/r_m_way[1][2]_i_36/O
-                         net (fo=1, routed)           0.306     5.256    u_ctrl/b_res11_in[3]
-    SLICE_X56Y31         LUT5 (Prop_lut5_I4_O)        0.124     5.380 r  u_ctrl/r_m_way[1][2]_i_24/O
-                         net (fo=1, routed)           0.311     5.691    u_ctrl/b_res5_in[3]
-    SLICE_X59Y31         LUT5 (Prop_lut5_I4_O)        0.124     5.815 r  u_ctrl/r_m_way[1][2]_i_12/O
-                         net (fo=1, routed)           0.149     5.964    u_ctrl/b_res[3]
-    SLICE_X59Y31         LUT5 (Prop_lut5_I4_O)        0.124     6.088 r  u_ctrl/r_m_way[1][2]_i_6/O
-                         net (fo=6, routed)           0.843     6.931    u_ctrl/p_4_in_3
-    SLICE_X58Y30         LUT6 (Prop_lut6_I0_O)        0.124     7.055 r  u_ctrl/r_cnt[12][31]_i_13/O
-                         net (fo=1, routed)           0.000     7.055    u_ctrl/r_cnt[12][31]_i_13_n_0
-    SLICE_X58Y30         MUXF7 (Prop_muxf7_I0_O)      0.209     7.264 r  u_ctrl/r_cnt_reg[12][31]_i_5/O
-                         net (fo=5, routed)           0.590     7.854    u_ctrl/b_noway1
-    SLICE_X60Y28         LUT6 (Prop_lut6_I5_O)        0.297     8.151 r  u_ctrl/r_m_way[1][0]_i_1/O
-                         net (fo=59, routed)          0.392     8.543    u_ctrl/w_vw[0]
-    SLICE_X59Y28         LUT6 (Prop_lut6_I4_O)        0.124     8.667 f  u_ctrl/r_m_vh[7]_i_6/O
-                         net (fo=2, routed)           0.653     9.320    u_ctrl/r_m_vh[7]_i_6_n_0
-    SLICE_X60Y29         LUT5 (Prop_lut5_I2_O)        0.124     9.444 f  u_ctrl/r_m_vh[7]_i_2/O
-                         net (fo=14, routed)          0.367     9.812    u_ctrl/p_513_in
-    SLICE_X60Y27         LUT6 (Prop_lut6_I2_O)        0.124     9.936 r  u_ctrl/r_cnt[2][31]_i_12/O
-                         net (fo=1, routed)           0.472    10.408    u_ctrl/r_cnt[2][31]_i_12_n_0
-    SLICE_X59Y24         LUT6 (Prop_lut6_I2_O)        0.124    10.532 r  u_ctrl/r_cnt[2][31]_i_4/O
-                         net (fo=98, routed)          1.377    11.909    u_ctrl/w_act[1]
-    SLICE_X72Y25         LUT6 (Prop_lut6_I3_O)        0.124    12.033 r  u_ctrl/gen_way[3].mem_reg_i_2/O
-                         net (fo=1, routed)           0.162    12.195    u_ctrl/tg_wr_mask_1[3]
-    SLICE_X72Y25         LUT6 (Prop_lut6_I1_O)        0.124    12.319 r  u_ctrl/gen_way[3].mem_reg_i_1/O
-                         net (fo=4, routed)           0.816    13.134    u_tags/tg_wr_mask[3]
-    RAMB18_X2Y8          RAMB18E1                                     r  u_tags/gen_way[3].mem_reg/WEBWE[1]
-  -------------------------------------------------------------------    -------------------
-
-                         (clock aclk rise edge)      13.333    13.333 r  
-                                                      0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_tags/aclk
-    RAMB18_X2Y8          RAMB18E1                                     r  u_tags/gen_way[3].mem_reg/CLKBWRCLK
-                         clock pessimism              0.000    14.257    
-                         clock uncertainty           -0.235    14.022    
-    RAMB18_X2Y8          RAMB18E1 (Setup_ramb18e1_CLKBWRCLK_WEBWE[1])
-                                                     -0.532    13.490    u_tags/gen_way[3].mem_reg
-  -------------------------------------------------------------------
-                         required time                         13.490    
-                         arrival time                         -13.134    
-  -------------------------------------------------------------------
-                         slack                                  0.356    
-
-Slack (MET) :             0.364ns  (required time - arrival time)
-  Source:                 u_ctrl/r_lk_line_reg[1]/C
-                            (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_tags/gen_way[0].mem_reg/WEBWE[1]
-                            (rising edge-triggered cell RAMB18E1 clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Path Group:             aclk
-  Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.153ns  (logic 2.760ns (22.710%)  route 9.393ns (77.290%))
-  Logic Levels:           16  (LUT5=5 LUT6=10 MUXF7=1)
-  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
-    Source Clock Delay      (SCD):    0.973ns
-    Clock Pessimism Removal (CPR):    0.000ns
-  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
-    Total System Jitter     (TSJ):    0.071ns
-    Total Input Jitter      (TIJ):    0.000ns
-    Discrete Jitter          (DJ):    0.000ns
-    Phase Error              (PE):    0.000ns
-    User Uncertainty         (UU):    0.200ns
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_ctrl/aclk
-    SLICE_X54Y30         FDRE                                         r  u_ctrl/r_lk_line_reg[1]/C
-  -------------------------------------------------------------------    -------------------
-    SLICE_X54Y30         FDRE (Prop_fdre_C_Q)         0.518     1.491 r  u_ctrl/r_lk_line_reg[1]/Q
-                         net (fo=60, routed)          0.960     2.451    u_ctrl/r_lk_line_reg[25]_0[1]
-    SLICE_X53Y29         LUT6 (Prop_lut6_I4_O)        0.124     2.575 r  u_ctrl/r_wv[0][2]_i_8/O
-                         net (fo=1, routed)           0.604     3.179    u_ctrl/r_wv[0][2]_i_8_n_0
-    SLICE_X50Y29         LUT6 (Prop_lut6_I0_O)        0.124     3.303 r  u_ctrl/r_wv[0][2]_i_5/O
-                         net (fo=9, routed)           0.827     4.130    u_ctrl/b_res1429_out
-    SLICE_X53Y29         LUT6 (Prop_lut6_I1_O)        0.124     4.254 r  u_ctrl/r_m_way[1][2]_i_48/O
-                         net (fo=1, routed)           0.572     4.826    u_ctrl/b_res17_in[3]
-    SLICE_X54Y31         LUT5 (Prop_lut5_I4_O)        0.124     4.950 r  u_ctrl/r_m_way[1][2]_i_36/O
-                         net (fo=1, routed)           0.306     5.256    u_ctrl/b_res11_in[3]
-    SLICE_X56Y31         LUT5 (Prop_lut5_I4_O)        0.124     5.380 r  u_ctrl/r_m_way[1][2]_i_24/O
-                         net (fo=1, routed)           0.311     5.691    u_ctrl/b_res5_in[3]
-    SLICE_X59Y31         LUT5 (Prop_lut5_I4_O)        0.124     5.815 r  u_ctrl/r_m_way[1][2]_i_12/O
-                         net (fo=1, routed)           0.149     5.964    u_ctrl/b_res[3]
-    SLICE_X59Y31         LUT5 (Prop_lut5_I4_O)        0.124     6.088 r  u_ctrl/r_m_way[1][2]_i_6/O
-                         net (fo=6, routed)           0.843     6.931    u_ctrl/p_4_in_3
-    SLICE_X58Y30         LUT6 (Prop_lut6_I0_O)        0.124     7.055 r  u_ctrl/r_cnt[12][31]_i_13/O
-                         net (fo=1, routed)           0.000     7.055    u_ctrl/r_cnt[12][31]_i_13_n_0
-    SLICE_X58Y30         MUXF7 (Prop_muxf7_I0_O)      0.209     7.264 r  u_ctrl/r_cnt_reg[12][31]_i_5/O
-                         net (fo=5, routed)           0.590     7.854    u_ctrl/b_noway1
-    SLICE_X60Y28         LUT6 (Prop_lut6_I5_O)        0.297     8.151 r  u_ctrl/r_m_way[1][0]_i_1/O
-                         net (fo=59, routed)          0.392     8.543    u_ctrl/w_vw[0]
-    SLICE_X59Y28         LUT6 (Prop_lut6_I4_O)        0.124     8.667 f  u_ctrl/r_m_vh[7]_i_6/O
-                         net (fo=2, routed)           0.653     9.320    u_ctrl/r_m_vh[7]_i_6_n_0
-    SLICE_X60Y29         LUT5 (Prop_lut5_I2_O)        0.124     9.444 f  u_ctrl/r_m_vh[7]_i_2/O
-                         net (fo=14, routed)          0.367     9.812    u_ctrl/p_513_in
-    SLICE_X60Y27         LUT6 (Prop_lut6_I2_O)        0.124     9.936 r  u_ctrl/r_cnt[2][31]_i_12/O
-                         net (fo=1, routed)           0.472    10.408    u_ctrl/r_cnt[2][31]_i_12_n_0
-    SLICE_X59Y24         LUT6 (Prop_lut6_I2_O)        0.124    10.532 r  u_ctrl/r_cnt[2][31]_i_4/O
-                         net (fo=98, routed)          0.970    11.502    u_ctrl/w_act[1]
-    SLICE_X67Y25         LUT6 (Prop_lut6_I3_O)        0.124    11.626 r  u_ctrl/gen_way[0].mem_reg_i_22/O
-                         net (fo=1, routed)           0.299    11.924    u_ctrl/tg_wr_mask_1[0]
-    SLICE_X71Y25         LUT6 (Prop_lut6_I1_O)        0.124    12.048 r  u_ctrl/gen_way[0].mem_reg_i_11/O
-                         net (fo=4, routed)           1.078    13.126    u_tags/tg_wr_mask[0]
-    RAMB18_X2Y6          RAMB18E1                                     r  u_tags/gen_way[0].mem_reg/WEBWE[1]
-  -------------------------------------------------------------------    -------------------
-
-                         (clock aclk rise edge)      13.333    13.333 r  
-                                                      0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_tags/aclk
-    RAMB18_X2Y6          RAMB18E1                                     r  u_tags/gen_way[0].mem_reg/CLKBWRCLK
-                         clock pessimism              0.000    14.257    
-                         clock uncertainty           -0.235    14.022    
-    RAMB18_X2Y6          RAMB18E1 (Setup_ramb18e1_CLKBWRCLK_WEBWE[1])
-                                                     -0.532    13.490    u_tags/gen_way[0].mem_reg
-  -------------------------------------------------------------------
-                         required time                         13.490    
-                         arrival time                         -13.126    
-  -------------------------------------------------------------------
-                         slack                                  0.364    
-
-Slack (MET) :             0.383ns  (required time - arrival time)
-  Source:                 u_ctrl/r_lk_line_reg[1]/C
-                            (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_tags/gen_way[1].mem_reg/WEBWE[3]
-                            (rising edge-triggered cell RAMB18E1 clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Path Group:             aclk
-  Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.134ns  (logic 2.760ns (22.745%)  route 9.374ns (77.255%))
-  Logic Levels:           16  (LUT5=5 LUT6=10 MUXF7=1)
-  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
-    Source Clock Delay      (SCD):    0.973ns
-    Clock Pessimism Removal (CPR):    0.000ns
-  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
-    Total System Jitter     (TSJ):    0.071ns
-    Total Input Jitter      (TIJ):    0.000ns
-    Discrete Jitter          (DJ):    0.000ns
-    Phase Error              (PE):    0.000ns
-    User Uncertainty         (UU):    0.200ns
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_ctrl/aclk
-    SLICE_X54Y30         FDRE                                         r  u_ctrl/r_lk_line_reg[1]/C
-  -------------------------------------------------------------------    -------------------
-    SLICE_X54Y30         FDRE (Prop_fdre_C_Q)         0.518     1.491 r  u_ctrl/r_lk_line_reg[1]/Q
-                         net (fo=60, routed)          0.960     2.451    u_ctrl/r_lk_line_reg[25]_0[1]
-    SLICE_X53Y29         LUT6 (Prop_lut6_I4_O)        0.124     2.575 r  u_ctrl/r_wv[0][2]_i_8/O
-                         net (fo=1, routed)           0.604     3.179    u_ctrl/r_wv[0][2]_i_8_n_0
-    SLICE_X50Y29         LUT6 (Prop_lut6_I0_O)        0.124     3.303 r  u_ctrl/r_wv[0][2]_i_5/O
-                         net (fo=9, routed)           0.827     4.130    u_ctrl/b_res1429_out
-    SLICE_X53Y29         LUT6 (Prop_lut6_I1_O)        0.124     4.254 r  u_ctrl/r_m_way[1][2]_i_48/O
-                         net (fo=1, routed)           0.572     4.826    u_ctrl/b_res17_in[3]
-    SLICE_X54Y31         LUT5 (Prop_lut5_I4_O)        0.124     4.950 r  u_ctrl/r_m_way[1][2]_i_36/O
-                         net (fo=1, routed)           0.306     5.256    u_ctrl/b_res11_in[3]
-    SLICE_X56Y31         LUT5 (Prop_lut5_I4_O)        0.124     5.380 r  u_ctrl/r_m_way[1][2]_i_24/O
-                         net (fo=1, routed)           0.311     5.691    u_ctrl/b_res5_in[3]
-    SLICE_X59Y31         LUT5 (Prop_lut5_I4_O)        0.124     5.815 r  u_ctrl/r_m_way[1][2]_i_12/O
-                         net (fo=1, routed)           0.149     5.964    u_ctrl/b_res[3]
-    SLICE_X59Y31         LUT5 (Prop_lut5_I4_O)        0.124     6.088 r  u_ctrl/r_m_way[1][2]_i_6/O
-                         net (fo=6, routed)           0.843     6.931    u_ctrl/p_4_in_3
-    SLICE_X58Y30         LUT6 (Prop_lut6_I0_O)        0.124     7.055 r  u_ctrl/r_cnt[12][31]_i_13/O
-                         net (fo=1, routed)           0.000     7.055    u_ctrl/r_cnt[12][31]_i_13_n_0
-    SLICE_X58Y30         MUXF7 (Prop_muxf7_I0_O)      0.209     7.264 r  u_ctrl/r_cnt_reg[12][31]_i_5/O
-                         net (fo=5, routed)           0.590     7.854    u_ctrl/b_noway1
-    SLICE_X60Y28         LUT6 (Prop_lut6_I5_O)        0.297     8.151 r  u_ctrl/r_m_way[1][0]_i_1/O
-                         net (fo=59, routed)          0.392     8.543    u_ctrl/w_vw[0]
-    SLICE_X59Y28         LUT6 (Prop_lut6_I4_O)        0.124     8.667 f  u_ctrl/r_m_vh[7]_i_6/O
-                         net (fo=2, routed)           0.653     9.320    u_ctrl/r_m_vh[7]_i_6_n_0
-    SLICE_X60Y29         LUT5 (Prop_lut5_I2_O)        0.124     9.444 f  u_ctrl/r_m_vh[7]_i_2/O
-                         net (fo=14, routed)          0.367     9.812    u_ctrl/p_513_in
-    SLICE_X60Y27         LUT6 (Prop_lut6_I2_O)        0.124     9.936 r  u_ctrl/r_cnt[2][31]_i_12/O
-                         net (fo=1, routed)           0.472    10.408    u_ctrl/r_cnt[2][31]_i_12_n_0
-    SLICE_X59Y24         LUT6 (Prop_lut6_I2_O)        0.124    10.532 r  u_ctrl/r_cnt[2][31]_i_4/O
-                         net (fo=98, routed)          1.269    11.801    u_ctrl/w_act[1]
-    SLICE_X70Y26         LUT6 (Prop_lut6_I3_O)        0.124    11.925 r  u_ctrl/gen_way[1].mem_reg_i_2/O
-                         net (fo=1, routed)           0.290    12.215    u_ctrl/tg_wr_mask_1[1]
-    SLICE_X71Y25         LUT6 (Prop_lut6_I1_O)        0.124    12.339 r  u_ctrl/gen_way[1].mem_reg_i_1/O
-                         net (fo=4, routed)           0.769    13.107    u_tags/tg_wr_mask[1]
-    RAMB18_X2Y9          RAMB18E1                                     r  u_tags/gen_way[1].mem_reg/WEBWE[3]
-  -------------------------------------------------------------------    -------------------
-
-                         (clock aclk rise edge)      13.333    13.333 r  
-                                                      0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_tags/aclk
-    RAMB18_X2Y9          RAMB18E1                                     r  u_tags/gen_way[1].mem_reg/CLKBWRCLK
-                         clock pessimism              0.000    14.257    
-                         clock uncertainty           -0.235    14.022    
-    RAMB18_X2Y9          RAMB18E1 (Setup_ramb18e1_CLKBWRCLK_WEBWE[3])
-                                                     -0.532    13.490    u_tags/gen_way[1].mem_reg
-  -------------------------------------------------------------------
-                         required time                         13.490    
-                         arrival time                         -13.107    
-  -------------------------------------------------------------------
-                         slack                                  0.383    
-
-Slack (MET) :             0.383ns  (required time - arrival time)
-  Source:                 u_rtab/r_mcnt_reg[8][3]/C
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/r_rp_ptr_reg[2]/CE
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Path Group:             aclk
-  Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.461ns  (logic 4.180ns (33.545%)  route 8.281ns (66.455%))
-  Logic Levels:           17  (CARRY4=3 LUT2=3 LUT3=2 LUT5=1 LUT6=8)
-  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
-    Source Clock Delay      (SCD):    0.973ns
-    Clock Pessimism Removal (CPR):    0.000ns
-  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
-    Total System Jitter     (TSJ):    0.071ns
-    Total Input Jitter      (TIJ):    0.000ns
-    Discrete Jitter          (DJ):    0.000ns
-    Phase Error              (PE):    0.000ns
-    User Uncertainty         (UU):    0.200ns
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_rtab/aclk
-    SLICE_X30Y19         FDCE                                         r  u_rtab/r_mcnt_reg[8][3]/C
-  -------------------------------------------------------------------    -------------------
-    SLICE_X30Y19         FDCE (Prop_fdce_C_Q)         0.478     1.451 f  u_rtab/r_mcnt_reg[8][3]/Q
-                         net (fo=9, routed)           0.876     2.327    u_rtab/r_mcnt_reg[8]_32[3]
-    SLICE_X29Y20         LUT3 (Prop_lut3_I0_O)        0.295     2.622 r  u_rtab/r_s2_e[3]_i_323/O
-                         net (fo=1, routed)           0.000     2.622    u_rtab/r_s2_e[3]_i_323_n_0
-    SLICE_X29Y20         CARRY4 (Prop_carry4_S[1]_CO[3])
-                                                      0.550     3.172 r  u_rtab/r_s2_e_reg[3]_i_215/CO[3]
-                         net (fo=1, routed)           0.000     3.172    u_rtab/r_s2_e_reg[3]_i_215_n_0
-    SLICE_X29Y21         CARRY4 (Prop_carry4_CI_CO[0])
-                                                      0.271     3.443 r  u_rtab/r_s2_e_reg[3]_i_112/CO[0]
-                         net (fo=1, routed)           0.717     4.160    u_rtab/r_s2_e_reg[3]_i_112_n_3
-    SLICE_X29Y23         LUT6 (Prop_lut6_I1_O)        0.373     4.533 f  u_rtab/r_s2_e[3]_i_72/O
-                         net (fo=1, routed)           0.636     5.168    u_rtab/r_s2_e[3]_i_72_n_0
-    SLICE_X27Y27         LUT3 (Prop_lut3_I2_O)        0.124     5.292 f  u_rtab/r_s2_e[3]_i_35/O
-                         net (fo=4, routed)           0.577     5.870    u_rtab/r_s2_e[3]_i_35_n_0
-    SLICE_X27Y30         LUT6 (Prop_lut6_I5_O)        0.124     5.994 r  u_rtab/r_s2_e[3]_i_41/O
-                         net (fo=2, routed)           0.408     6.401    u_rtab/r_s2_e[3]_i_41_n_0
-    SLICE_X25Y30         LUT2 (Prop_lut2_I0_O)        0.124     6.525 r  u_rtab/r_s2_e[3]_i_19/O
-                         net (fo=2, routed)           0.565     7.091    u_rtab/r_s2_e[3]_i_19_n_0
-    SLICE_X25Y28         LUT2 (Prop_lut2_I0_O)        0.124     7.215 r  u_rtab/r_s2_e[0]_i_3/O
-                         net (fo=4, routed)           0.186     7.401    u_rtab/r_s2_e[0]_i_3_n_0
-    SLICE_X25Y28         LUT6 (Prop_lut6_I5_O)        0.124     7.525 f  u_rtab/r_s2_e[0]_i_13/O
-                         net (fo=2, routed)           0.591     8.116    u_rtab/r_s2_e[0]_i_13_n_0
-    SLICE_X22Y28         LUT6 (Prop_lut6_I0_O)        0.124     8.240 f  u_rtab/r_s2_e[0]_i_5/O
-                         net (fo=1, routed)           0.161     8.401    u_rtab/r_s2_e[0]_i_5_n_0
-    SLICE_X22Y28         LUT6 (Prop_lut6_I5_O)        0.124     8.525 r  u_rtab/r_s2_e[0]_i_1/O
-                         net (fo=86, routed)          0.965     9.489    u_rtab/r_s2_e[0]_i_1_n_0
-    SLICE_X21Y27         LUT6 (Prop_lut6_I4_O)        0.124     9.613 r  u_rtab/r_kout[0][4]_i_16/O
-                         net (fo=1, routed)           0.562    10.175    u_rtab/r_kout[0][4]_i_16_n_0
-    SLICE_X20Y29         LUT5 (Prop_lut5_I4_O)        0.124    10.299 r  u_rtab/r_kout[0][4]_i_5/O
-                         net (fo=41, routed)          0.876    11.175    u_rtab/r_kout[0][4]_i_5_n_0
-    SLICE_X21Y28         LUT6 (Prop_lut6_I0_O)        0.124    11.299 f  u_rtab/r_s2_last_i_14/O
-                         net (fo=1, routed)           0.423    11.722    u_rtab/r_s2_last_i_14_n_0
-    SLICE_X22Y27         LUT6 (Prop_lut6_I4_O)        0.124    11.846 r  u_rtab/r_s2_last_i_4/O
-                         net (fo=1, routed)           0.000    11.846    u_rtab/r_s2_last_i_4_n_0
-    SLICE_X22Y27         CARRY4 (Prop_carry4_S[0]_CO[2])
-                                                      0.536    12.382 r  u_rtab/r_s2_last_reg_i_1/CO[2]
-                         net (fo=16, routed)          0.382    12.764    u_rtab/u_r_skid/CO[0]
-    SLICE_X22Y26         LUT2 (Prop_lut2_I1_O)        0.313    13.077 r  u_rtab/u_r_skid/r_rp_ptr[3]_i_1/O
-                         net (fo=4, routed)           0.357    13.434    u_rtab/u_r_skid_n_160
-    SLICE_X22Y28         FDCE                                         r  u_rtab/r_rp_ptr_reg[2]/CE
-  -------------------------------------------------------------------    -------------------
-
-                         (clock aclk rise edge)      13.333    13.333 r  
-                                                      0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_rtab/aclk
-    SLICE_X22Y28         FDCE                                         r  u_rtab/r_rp_ptr_reg[2]/C
-                         clock pessimism              0.000    14.257    
-                         clock uncertainty           -0.235    14.022    
-    SLICE_X22Y28         FDCE (Setup_fdce_C_CE)      -0.205    13.817    u_rtab/r_rp_ptr_reg[2]
+    SLICE_X53Y38         FDRE (Setup_fdre_C_CE)      -0.205    13.817    u_ctrl/r_ws_set_reg[2]
   -------------------------------------------------------------------
                          required time                         13.817    
-                         arrival time                         -13.434    
+                         arrival time                         -13.442    
   -------------------------------------------------------------------
-                         slack                                  0.383    
+                         slack                                  0.375    
 
-Slack (MET) :             0.383ns  (required time - arrival time)
-  Source:                 u_rtab/r_mcnt_reg[8][3]/C
+Slack (MET) :             0.375ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/r_rp_ptr_reg[3]/CE
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_ctrl/r_ws_set_reg[4]/CE
+                            (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Setup (Max at Slow Process Corner)
   Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.461ns  (logic 4.180ns (33.545%)  route 8.281ns (66.455%))
-  Logic Levels:           17  (CARRY4=3 LUT2=3 LUT3=2 LUT5=1 LUT6=8)
+  Data Path Delay:        12.469ns  (logic 2.893ns (23.201%)  route 9.576ns (76.799%))
+  Logic Levels:           14  (LUT2=2 LUT5=1 LUT6=10 MUXF7=1)
   Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
     Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
     Source Clock Delay      (SCD):    0.973ns
@@ -858,74 +451,65 @@ Slack (MET) :             0.383ns  (required time - arrival time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_rtab/aclk
-    SLICE_X30Y19         FDCE                                         r  u_rtab/r_mcnt_reg[8][3]/C
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X30Y19         FDCE (Prop_fdce_C_Q)         0.478     1.451 f  u_rtab/r_mcnt_reg[8][3]/Q
-                         net (fo=9, routed)           0.876     2.327    u_rtab/r_mcnt_reg[8]_32[3]
-    SLICE_X29Y20         LUT3 (Prop_lut3_I0_O)        0.295     2.622 r  u_rtab/r_s2_e[3]_i_323/O
-                         net (fo=1, routed)           0.000     2.622    u_rtab/r_s2_e[3]_i_323_n_0
-    SLICE_X29Y20         CARRY4 (Prop_carry4_S[1]_CO[3])
-                                                      0.550     3.172 r  u_rtab/r_s2_e_reg[3]_i_215/CO[3]
-                         net (fo=1, routed)           0.000     3.172    u_rtab/r_s2_e_reg[3]_i_215_n_0
-    SLICE_X29Y21         CARRY4 (Prop_carry4_CI_CO[0])
-                                                      0.271     3.443 r  u_rtab/r_s2_e_reg[3]_i_112/CO[0]
-                         net (fo=1, routed)           0.717     4.160    u_rtab/r_s2_e_reg[3]_i_112_n_3
-    SLICE_X29Y23         LUT6 (Prop_lut6_I1_O)        0.373     4.533 f  u_rtab/r_s2_e[3]_i_72/O
-                         net (fo=1, routed)           0.636     5.168    u_rtab/r_s2_e[3]_i_72_n_0
-    SLICE_X27Y27         LUT3 (Prop_lut3_I2_O)        0.124     5.292 f  u_rtab/r_s2_e[3]_i_35/O
-                         net (fo=4, routed)           0.577     5.870    u_rtab/r_s2_e[3]_i_35_n_0
-    SLICE_X27Y30         LUT6 (Prop_lut6_I5_O)        0.124     5.994 r  u_rtab/r_s2_e[3]_i_41/O
-                         net (fo=2, routed)           0.408     6.401    u_rtab/r_s2_e[3]_i_41_n_0
-    SLICE_X25Y30         LUT2 (Prop_lut2_I0_O)        0.124     6.525 r  u_rtab/r_s2_e[3]_i_19/O
-                         net (fo=2, routed)           0.565     7.091    u_rtab/r_s2_e[3]_i_19_n_0
-    SLICE_X25Y28         LUT2 (Prop_lut2_I0_O)        0.124     7.215 r  u_rtab/r_s2_e[0]_i_3/O
-                         net (fo=4, routed)           0.186     7.401    u_rtab/r_s2_e[0]_i_3_n_0
-    SLICE_X25Y28         LUT6 (Prop_lut6_I5_O)        0.124     7.525 f  u_rtab/r_s2_e[0]_i_13/O
-                         net (fo=2, routed)           0.591     8.116    u_rtab/r_s2_e[0]_i_13_n_0
-    SLICE_X22Y28         LUT6 (Prop_lut6_I0_O)        0.124     8.240 f  u_rtab/r_s2_e[0]_i_5/O
-                         net (fo=1, routed)           0.161     8.401    u_rtab/r_s2_e[0]_i_5_n_0
-    SLICE_X22Y28         LUT6 (Prop_lut6_I5_O)        0.124     8.525 r  u_rtab/r_s2_e[0]_i_1/O
-                         net (fo=86, routed)          0.965     9.489    u_rtab/r_s2_e[0]_i_1_n_0
-    SLICE_X21Y27         LUT6 (Prop_lut6_I4_O)        0.124     9.613 r  u_rtab/r_kout[0][4]_i_16/O
-                         net (fo=1, routed)           0.562    10.175    u_rtab/r_kout[0][4]_i_16_n_0
-    SLICE_X20Y29         LUT5 (Prop_lut5_I4_O)        0.124    10.299 r  u_rtab/r_kout[0][4]_i_5/O
-                         net (fo=41, routed)          0.876    11.175    u_rtab/r_kout[0][4]_i_5_n_0
-    SLICE_X21Y28         LUT6 (Prop_lut6_I0_O)        0.124    11.299 f  u_rtab/r_s2_last_i_14/O
-                         net (fo=1, routed)           0.423    11.722    u_rtab/r_s2_last_i_14_n_0
-    SLICE_X22Y27         LUT6 (Prop_lut6_I4_O)        0.124    11.846 r  u_rtab/r_s2_last_i_4/O
-                         net (fo=1, routed)           0.000    11.846    u_rtab/r_s2_last_i_4_n_0
-    SLICE_X22Y27         CARRY4 (Prop_carry4_S[0]_CO[2])
-                                                      0.536    12.382 r  u_rtab/r_s2_last_reg_i_1/CO[2]
-                         net (fo=16, routed)          0.382    12.764    u_rtab/u_r_skid/CO[0]
-    SLICE_X22Y26         LUT2 (Prop_lut2_I1_O)        0.313    13.077 r  u_rtab/u_r_skid/r_rp_ptr[3]_i_1/O
-                         net (fo=4, routed)           0.357    13.434    u_rtab/u_r_skid_n_160
-    SLICE_X22Y28         FDCE                                         r  u_rtab/r_rp_ptr_reg[3]/CE
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         0.720    11.188    u_ctrl/w_act[1]
+    SLICE_X51Y22         LUT2 (Prop_lut2_I0_O)        0.119    11.307 r  u_ctrl/r_ws_way[2]_i_3/O
+                         net (fo=11, routed)          0.798    12.105    u_ctrl/r_ws_way[2]_i_3_n_0
+    SLICE_X53Y26         LUT6 (Prop_lut6_I1_O)        0.332    12.437 r  u_ctrl/r_ws_way[2]_i_1/O
+                         net (fo=11, routed)          1.006    13.442    u_ctrl/r_ws_way[2]_i_1_n_0
+    SLICE_X53Y38         FDRE                                         r  u_ctrl/r_ws_set_reg[4]/CE
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)      13.333    13.333 r  
                                                       0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_rtab/aclk
-    SLICE_X22Y28         FDCE                                         r  u_rtab/r_rp_ptr_reg[3]/C
+                         net (fo=6934, unset)         0.924    14.257    u_ctrl/aclk
+    SLICE_X53Y38         FDRE                                         r  u_ctrl/r_ws_set_reg[4]/C
                          clock pessimism              0.000    14.257    
                          clock uncertainty           -0.235    14.022    
-    SLICE_X22Y28         FDCE (Setup_fdce_C_CE)      -0.205    13.817    u_rtab/r_rp_ptr_reg[3]
+    SLICE_X53Y38         FDRE (Setup_fdre_C_CE)      -0.205    13.817    u_ctrl/r_ws_set_reg[4]
   -------------------------------------------------------------------
                          required time                         13.817    
-                         arrival time                         -13.434    
+                         arrival time                         -13.442    
   -------------------------------------------------------------------
-                         slack                                  0.383    
+                         slack                                  0.375    
 
-Slack (MET) :             0.385ns  (required time - arrival time)
-  Source:                 u_rtab/r_mcnt_reg[8][3]/C
+Slack (MET) :             0.375ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/r_rp_ptr_reg[0]/CE
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_ctrl/r_ws_set_reg[5]/CE
+                            (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Setup (Max at Slow Process Corner)
   Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
-  Data Path Delay:        12.459ns  (logic 4.180ns (33.551%)  route 8.279ns (66.449%))
-  Logic Levels:           17  (CARRY4=3 LUT2=3 LUT3=2 LUT5=1 LUT6=8)
+  Data Path Delay:        12.469ns  (logic 2.893ns (23.201%)  route 9.576ns (76.799%))
+  Logic Levels:           14  (LUT2=2 LUT5=1 LUT6=10 MUXF7=1)
   Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
     Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
     Source Clock Delay      (SCD):    0.973ns
@@ -941,63 +525,428 @@ Slack (MET) :             0.385ns  (required time - arrival time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.973     0.973    u_rtab/aclk
-    SLICE_X30Y19         FDCE                                         r  u_rtab/r_mcnt_reg[8][3]/C
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X30Y19         FDCE (Prop_fdce_C_Q)         0.478     1.451 f  u_rtab/r_mcnt_reg[8][3]/Q
-                         net (fo=9, routed)           0.876     2.327    u_rtab/r_mcnt_reg[8]_32[3]
-    SLICE_X29Y20         LUT3 (Prop_lut3_I0_O)        0.295     2.622 r  u_rtab/r_s2_e[3]_i_323/O
-                         net (fo=1, routed)           0.000     2.622    u_rtab/r_s2_e[3]_i_323_n_0
-    SLICE_X29Y20         CARRY4 (Prop_carry4_S[1]_CO[3])
-                                                      0.550     3.172 r  u_rtab/r_s2_e_reg[3]_i_215/CO[3]
-                         net (fo=1, routed)           0.000     3.172    u_rtab/r_s2_e_reg[3]_i_215_n_0
-    SLICE_X29Y21         CARRY4 (Prop_carry4_CI_CO[0])
-                                                      0.271     3.443 r  u_rtab/r_s2_e_reg[3]_i_112/CO[0]
-                         net (fo=1, routed)           0.717     4.160    u_rtab/r_s2_e_reg[3]_i_112_n_3
-    SLICE_X29Y23         LUT6 (Prop_lut6_I1_O)        0.373     4.533 f  u_rtab/r_s2_e[3]_i_72/O
-                         net (fo=1, routed)           0.636     5.168    u_rtab/r_s2_e[3]_i_72_n_0
-    SLICE_X27Y27         LUT3 (Prop_lut3_I2_O)        0.124     5.292 f  u_rtab/r_s2_e[3]_i_35/O
-                         net (fo=4, routed)           0.577     5.870    u_rtab/r_s2_e[3]_i_35_n_0
-    SLICE_X27Y30         LUT6 (Prop_lut6_I5_O)        0.124     5.994 r  u_rtab/r_s2_e[3]_i_41/O
-                         net (fo=2, routed)           0.408     6.401    u_rtab/r_s2_e[3]_i_41_n_0
-    SLICE_X25Y30         LUT2 (Prop_lut2_I0_O)        0.124     6.525 r  u_rtab/r_s2_e[3]_i_19/O
-                         net (fo=2, routed)           0.565     7.091    u_rtab/r_s2_e[3]_i_19_n_0
-    SLICE_X25Y28         LUT2 (Prop_lut2_I0_O)        0.124     7.215 r  u_rtab/r_s2_e[0]_i_3/O
-                         net (fo=4, routed)           0.186     7.401    u_rtab/r_s2_e[0]_i_3_n_0
-    SLICE_X25Y28         LUT6 (Prop_lut6_I5_O)        0.124     7.525 f  u_rtab/r_s2_e[0]_i_13/O
-                         net (fo=2, routed)           0.591     8.116    u_rtab/r_s2_e[0]_i_13_n_0
-    SLICE_X22Y28         LUT6 (Prop_lut6_I0_O)        0.124     8.240 f  u_rtab/r_s2_e[0]_i_5/O
-                         net (fo=1, routed)           0.161     8.401    u_rtab/r_s2_e[0]_i_5_n_0
-    SLICE_X22Y28         LUT6 (Prop_lut6_I5_O)        0.124     8.525 r  u_rtab/r_s2_e[0]_i_1/O
-                         net (fo=86, routed)          0.965     9.489    u_rtab/r_s2_e[0]_i_1_n_0
-    SLICE_X21Y27         LUT6 (Prop_lut6_I4_O)        0.124     9.613 r  u_rtab/r_kout[0][4]_i_16/O
-                         net (fo=1, routed)           0.562    10.175    u_rtab/r_kout[0][4]_i_16_n_0
-    SLICE_X20Y29         LUT5 (Prop_lut5_I4_O)        0.124    10.299 r  u_rtab/r_kout[0][4]_i_5/O
-                         net (fo=41, routed)          0.876    11.175    u_rtab/r_kout[0][4]_i_5_n_0
-    SLICE_X21Y28         LUT6 (Prop_lut6_I0_O)        0.124    11.299 f  u_rtab/r_s2_last_i_14/O
-                         net (fo=1, routed)           0.423    11.722    u_rtab/r_s2_last_i_14_n_0
-    SLICE_X22Y27         LUT6 (Prop_lut6_I4_O)        0.124    11.846 r  u_rtab/r_s2_last_i_4/O
-                         net (fo=1, routed)           0.000    11.846    u_rtab/r_s2_last_i_4_n_0
-    SLICE_X22Y27         CARRY4 (Prop_carry4_S[0]_CO[2])
-                                                      0.536    12.382 r  u_rtab/r_s2_last_reg_i_1/CO[2]
-                         net (fo=16, routed)          0.382    12.764    u_rtab/u_r_skid/CO[0]
-    SLICE_X22Y26         LUT2 (Prop_lut2_I1_O)        0.313    13.077 r  u_rtab/u_r_skid/r_rp_ptr[3]_i_1/O
-                         net (fo=4, routed)           0.355    13.432    u_rtab/u_r_skid_n_160
-    SLICE_X22Y25         FDCE                                         r  u_rtab/r_rp_ptr_reg[0]/CE
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         0.720    11.188    u_ctrl/w_act[1]
+    SLICE_X51Y22         LUT2 (Prop_lut2_I0_O)        0.119    11.307 r  u_ctrl/r_ws_way[2]_i_3/O
+                         net (fo=11, routed)          0.798    12.105    u_ctrl/r_ws_way[2]_i_3_n_0
+    SLICE_X53Y26         LUT6 (Prop_lut6_I1_O)        0.332    12.437 r  u_ctrl/r_ws_way[2]_i_1/O
+                         net (fo=11, routed)          1.006    13.442    u_ctrl/r_ws_way[2]_i_1_n_0
+    SLICE_X53Y38         FDRE                                         r  u_ctrl/r_ws_set_reg[5]/CE
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)      13.333    13.333 r  
                                                       0.000    13.333 r  aclk (IN)
-                         net (fo=6900, unset)         0.924    14.257    u_rtab/aclk
-    SLICE_X22Y25         FDCE                                         r  u_rtab/r_rp_ptr_reg[0]/C
+                         net (fo=6934, unset)         0.924    14.257    u_ctrl/aclk
+    SLICE_X53Y38         FDRE                                         r  u_ctrl/r_ws_set_reg[5]/C
                          clock pessimism              0.000    14.257    
                          clock uncertainty           -0.235    14.022    
-    SLICE_X22Y25         FDCE (Setup_fdce_C_CE)      -0.205    13.817    u_rtab/r_rp_ptr_reg[0]
+    SLICE_X53Y38         FDRE (Setup_fdre_C_CE)      -0.205    13.817    u_ctrl/r_ws_set_reg[5]
   -------------------------------------------------------------------
                          required time                         13.817    
-                         arrival time                         -13.432    
+                         arrival time                         -13.442    
   -------------------------------------------------------------------
-                         slack                                  0.385    
+                         slack                                  0.375    
+
+Slack (MET) :             0.375ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_ctrl/r_ws_set_reg[7]/CE
+                            (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             aclk
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
+  Data Path Delay:        12.469ns  (logic 2.893ns (23.201%)  route 9.576ns (76.799%))
+  Logic Levels:           14  (LUT2=2 LUT5=1 LUT6=10 MUXF7=1)
+  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
+    Source Clock Delay      (SCD):    0.973ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         0.720    11.188    u_ctrl/w_act[1]
+    SLICE_X51Y22         LUT2 (Prop_lut2_I0_O)        0.119    11.307 r  u_ctrl/r_ws_way[2]_i_3/O
+                         net (fo=11, routed)          0.798    12.105    u_ctrl/r_ws_way[2]_i_3_n_0
+    SLICE_X53Y26         LUT6 (Prop_lut6_I1_O)        0.332    12.437 r  u_ctrl/r_ws_way[2]_i_1/O
+                         net (fo=11, routed)          1.006    13.442    u_ctrl/r_ws_way[2]_i_1_n_0
+    SLICE_X53Y38         FDRE                                         r  u_ctrl/r_ws_set_reg[7]/CE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock aclk rise edge)      13.333    13.333 r  
+                                                      0.000    13.333 r  aclk (IN)
+                         net (fo=6934, unset)         0.924    14.257    u_ctrl/aclk
+    SLICE_X53Y38         FDRE                                         r  u_ctrl/r_ws_set_reg[7]/C
+                         clock pessimism              0.000    14.257    
+                         clock uncertainty           -0.235    14.022    
+    SLICE_X53Y38         FDRE (Setup_fdre_C_CE)      -0.205    13.817    u_ctrl/r_ws_set_reg[7]
+  -------------------------------------------------------------------
+                         required time                         13.817    
+                         arrival time                         -13.442    
+  -------------------------------------------------------------------
+                         slack                                  0.375    
+
+Slack (MET) :             0.382ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_rtab/r_hq_reg[4]/D
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             aclk
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
+  Data Path Delay:        12.696ns  (logic 2.814ns (22.165%)  route 9.882ns (77.835%))
+  Logic Levels:           15  (LUT2=1 LUT4=1 LUT5=2 LUT6=10 MUXF7=1)
+  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
+    Source Clock Delay      (SCD):    0.973ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         0.876    11.344    u_ctrl/w_act[1]
+    SLICE_X41Y27         LUT4 (Prop_lut4_I1_O)        0.124    11.468 r  u_ctrl/r_pass[11]_i_4/O
+                         net (fo=24, routed)          0.764    12.232    u_ctrl/vd_kind[0]
+    SLICE_X41Y32         LUT6 (Prop_lut6_I1_O)        0.124    12.356 r  u_ctrl/r_hset[4][7]_i_1/O
+                         net (fo=13, routed)          1.189    13.545    u_rtab/u_ar_skid/r_hq17_in[4]
+    SLICE_X35Y56         LUT5 (Prop_lut5_I0_O)        0.124    13.669 r  u_rtab/u_ar_skid/r_hq[4]_i_1/O
+                         net (fo=1, routed)           0.000    13.669    u_rtab/u_ar_skid_n_207
+    SLICE_X35Y56         FDCE                                         r  u_rtab/r_hq_reg[4]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock aclk rise edge)      13.333    13.333 r  
+                                                      0.000    13.333 r  aclk (IN)
+                         net (fo=6934, unset)         0.924    14.257    u_rtab/aclk
+    SLICE_X35Y56         FDCE                                         r  u_rtab/r_hq_reg[4]/C
+                         clock pessimism              0.000    14.257    
+                         clock uncertainty           -0.235    14.022    
+    SLICE_X35Y56         FDCE (Setup_fdce_C_D)        0.029    14.051    u_rtab/r_hq_reg[4]
+  -------------------------------------------------------------------
+                         required time                         14.051    
+                         arrival time                         -13.669    
+  -------------------------------------------------------------------
+                         slack                                  0.382    
+
+Slack (MET) :             0.391ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_rtab/r_hq_reg[11]/D
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             aclk
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
+  Data Path Delay:        12.689ns  (logic 2.814ns (22.177%)  route 9.875ns (77.823%))
+  Logic Levels:           15  (LUT2=1 LUT5=2 LUT6=11 MUXF7=1)
+  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
+    Source Clock Delay      (SCD):    0.973ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         1.083    11.551    u_ctrl/w_act[1]
+    SLICE_X41Y30         LUT6 (Prop_lut6_I4_O)        0.124    11.675 r  u_ctrl/r_hset[0][7]_i_2/O
+                         net (fo=12, routed)          0.638    12.313    u_ctrl/r_hset[0][7]_i_2_n_0
+    SLICE_X40Y32         LUT6 (Prop_lut6_I0_O)        0.124    12.437 r  u_ctrl/r_hset[11][7]_i_1/O
+                         net (fo=13, routed)          1.101    13.538    u_rtab/u_ar_skid/r_hq17_in[11]
+    SLICE_X36Y52         LUT5 (Prop_lut5_I0_O)        0.124    13.662 r  u_rtab/u_ar_skid/r_hq[11]_i_1/O
+                         net (fo=1, routed)           0.000    13.662    u_rtab/u_ar_skid_n_200
+    SLICE_X36Y52         FDCE                                         r  u_rtab/r_hq_reg[11]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock aclk rise edge)      13.333    13.333 r  
+                                                      0.000    13.333 r  aclk (IN)
+                         net (fo=6934, unset)         0.924    14.257    u_rtab/aclk
+    SLICE_X36Y52         FDCE                                         r  u_rtab/r_hq_reg[11]/C
+                         clock pessimism              0.000    14.257    
+                         clock uncertainty           -0.235    14.022    
+    SLICE_X36Y52         FDCE (Setup_fdce_C_D)        0.031    14.053    u_rtab/r_hq_reg[11]
+  -------------------------------------------------------------------
+                         required time                         14.053    
+                         arrival time                         -13.662    
+  -------------------------------------------------------------------
+                         slack                                  0.391    
+
+Slack (MET) :             0.409ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_rtab/r_wv_reg[3][2]/CE
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             aclk
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
+  Data Path Delay:        12.211ns  (logic 2.683ns (21.972%)  route 9.528ns (78.028%))
+  Logic Levels:           14  (LUT2=1 LUT5=2 LUT6=10 MUXF7=1)
+  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
+    Source Clock Delay      (SCD):    0.973ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         1.126    11.594    u_ctrl/w_act[1]
+    SLICE_X34Y26         LUT6 (Prop_lut6_I1_O)        0.124    11.718 r  u_ctrl/r_wv[0][11]_i_3/O
+                         net (fo=12, routed)          0.634    12.353    u_ctrl/r_wv[0][11]_i_3_n_0
+    SLICE_X30Y26         LUT5 (Prop_lut5_I0_O)        0.117    12.470 r  u_ctrl/r_wv[3][11]_i_1/O
+                         net (fo=13, routed)          0.714    13.184    u_rtab/r_wv_reg[3][11]_1[0]
+    SLICE_X29Y25         FDCE                                         r  u_rtab/r_wv_reg[3][2]/CE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock aclk rise edge)      13.333    13.333 r  
+                                                      0.000    13.333 r  aclk (IN)
+                         net (fo=6934, unset)         0.924    14.257    u_rtab/aclk
+    SLICE_X29Y25         FDCE                                         r  u_rtab/r_wv_reg[3][2]/C
+                         clock pessimism              0.000    14.257    
+                         clock uncertainty           -0.235    14.022    
+    SLICE_X29Y25         FDCE (Setup_fdce_C_CE)      -0.429    13.593    u_rtab/r_wv_reg[3][2]
+  -------------------------------------------------------------------
+                         required time                         13.593    
+                         arrival time                         -13.184    
+  -------------------------------------------------------------------
+                         slack                                  0.409    
+
+Slack (MET) :             0.409ns  (required time - arrival time)
+  Source:                 u_ctrl/r_m_busy_reg[4]/C
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_rtab/r_wv_reg[3][3]/CE
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             aclk
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            13.333ns  (aclk rise@13.333ns - aclk rise@0.000ns)
+  Data Path Delay:        12.211ns  (logic 2.683ns (21.972%)  route 9.528ns (78.028%))
+  Logic Levels:           14  (LUT2=1 LUT5=2 LUT6=10 MUXF7=1)
+  Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    0.924ns = ( 14.257 - 13.333 ) 
+    Source Clock Delay      (SCD):    0.973ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.235ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.973     0.973    u_ctrl/aclk
+    SLICE_X40Y28         FDCE                                         r  u_ctrl/r_m_busy_reg[4]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X40Y28         FDCE (Prop_fdce_C_Q)         0.456     1.429 r  u_ctrl/r_m_busy_reg[4]/Q
+                         net (fo=27, routed)          1.172     2.601    u_ctrl/mshr_busy[4]
+    SLICE_X50Y27         LUT2 (Prop_lut2_I1_O)        0.150     2.751 r  u_ctrl/r_wv[0][4]_i_4/O
+                         net (fo=9, routed)           1.123     3.874    u_ctrl/b_res1438_out
+    SLICE_X51Y27         LUT6 (Prop_lut6_I1_O)        0.328     4.202 r  u_ctrl/r_m_way[1][2]_i_68/O
+                         net (fo=1, routed)           0.404     4.606    u_ctrl/b_res11_in[7]
+    SLICE_X51Y26         LUT6 (Prop_lut6_I5_O)        0.124     4.730 r  u_ctrl/r_m_way[1][2]_i_50/O
+                         net (fo=1, routed)           0.446     5.176    u_ctrl/b_res5_in[7]
+    SLICE_X52Y25         LUT6 (Prop_lut6_I5_O)        0.124     5.300 r  u_ctrl/r_m_way[1][2]_i_32/O
+                         net (fo=1, routed)           0.317     5.617    u_ctrl/b_res[7]
+    SLICE_X53Y24         LUT5 (Prop_lut5_I4_O)        0.124     5.741 r  u_ctrl/r_m_way[1][2]_i_12/O
+                         net (fo=6, routed)           0.810     6.551    u_ctrl/r_m_way[1][2]_i_12_n_0
+    SLICE_X55Y23         LUT6 (Prop_lut6_I0_O)        0.124     6.675 r  u_ctrl/r_m_way[1][2]_i_14/O
+                         net (fo=1, routed)           0.000     6.675    u_ctrl/r_m_way[1][2]_i_14_n_0
+    SLICE_X55Y23         MUXF7 (Prop_muxf7_I1_O)      0.217     6.892 r  u_ctrl/r_m_way_reg[1][2]_i_6/O
+                         net (fo=5, routed)           0.983     7.875    u_ctrl/b_noway1
+    SLICE_X56Y23         LUT6 (Prop_lut6_I5_O)        0.299     8.174 r  u_ctrl/r_m_way[1][0]_i_1/O
+                         net (fo=59, routed)          0.401     8.575    u_ctrl/w_vw[0]
+    SLICE_X56Y22         LUT6 (Prop_lut6_I4_O)        0.124     8.699 f  u_ctrl/r_m_vh[7]_i_7/O
+                         net (fo=2, routed)           0.786     9.485    u_ctrl/r_m_vh[7]_i_7_n_0
+    SLICE_X53Y22         LUT6 (Prop_lut6_I0_O)        0.124     9.609 f  u_ctrl/r_ws_wt_i_11/O
+                         net (fo=1, routed)           0.309     9.918    u_ctrl/w_act1528_out
+    SLICE_X51Y22         LUT6 (Prop_lut6_I4_O)        0.124    10.042 r  u_ctrl/r_ws_wt_i_6/O
+                         net (fo=1, routed)           0.302    10.344    u_ctrl/r_ws_wt_i_6_n_0
+    SLICE_X50Y23         LUT6 (Prop_lut6_I2_O)        0.124    10.468 r  u_ctrl/r_ws_wt_i_2/O
+                         net (fo=115, routed)         1.126    11.594    u_ctrl/w_act[1]
+    SLICE_X34Y26         LUT6 (Prop_lut6_I1_O)        0.124    11.718 r  u_ctrl/r_wv[0][11]_i_3/O
+                         net (fo=12, routed)          0.634    12.353    u_ctrl/r_wv[0][11]_i_3_n_0
+    SLICE_X30Y26         LUT5 (Prop_lut5_I0_O)        0.117    12.470 r  u_ctrl/r_wv[3][11]_i_1/O
+                         net (fo=13, routed)          0.714    13.184    u_rtab/r_wv_reg[3][11]_1[0]
+    SLICE_X29Y25         FDCE                                         r  u_rtab/r_wv_reg[3][3]/CE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock aclk rise edge)      13.333    13.333 r  
+                                                      0.000    13.333 r  aclk (IN)
+                         net (fo=6934, unset)         0.924    14.257    u_rtab/aclk
+    SLICE_X29Y25         FDCE                                         r  u_rtab/r_wv_reg[3][3]/C
+                         clock pessimism              0.000    14.257    
+                         clock uncertainty           -0.235    14.022    
+    SLICE_X29Y25         FDCE (Setup_fdce_C_CE)      -0.429    13.593    u_rtab/r_wv_reg[3][3]
+  -------------------------------------------------------------------
+                         required time                         13.593    
+                         arrival time                         -13.184    
+  -------------------------------------------------------------------
+                         slack                                  0.409    
 
 
 
@@ -1005,15 +954,15 @@ Slack (MET) :             0.385ns  (required time - arrival time)
 
 Min Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             0.028ns  (arrival time - required time)
-  Source:                 u_rtab/r_he_cap_k_reg[0]/C
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/hram_reg_64_127_27_29/RAMA/WADR0
+Slack (MET) :             0.040ns  (arrival time - required time)
+  Source:                 u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][67]/C
+                            (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_rtab/mram_reg_0_63_63_65/RAMA/I
                             (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.359ns  (logic 0.141ns (39.228%)  route 0.218ns (60.772%))
+  Data Path Delay:        0.209ns  (logic 0.141ns (67.454%)  route 0.068ns (32.546%))
   Logic Levels:           0  
   Clock Path Skew:        0.022ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    0.432ns
@@ -1024,36 +973,36 @@ Slack (MET) :             0.028ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_rtab/aclk
-    SLICE_X31Y32         FDCE                                         r  u_rtab/r_he_cap_k_reg[0]/C
+                         net (fo=6934, unset)         0.410     0.410    u_mrd/r_channel/aclk
+    SLICE_X43Y50         FDRE                                         r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][67]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X31Y32         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[0]/Q
-                         net (fo=216, routed)         0.218     0.770    u_rtab/hram_reg_64_127_27_29/ADDRD0
-    SLICE_X30Y32         RAMD64E                                      r  u_rtab/hram_reg_64_127_27_29/RAMA/WADR0
+    SLICE_X43Y50         FDRE (Prop_fdre_C_Q)         0.141     0.551 r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][67]/Q
+                         net (fo=3, routed)           0.068     0.619    u_rtab/mram_reg_0_63_63_65/DIA
+    SLICE_X42Y50         RAMD64E                                      r  u_rtab/mram_reg_0_63_63_65/RAMA/I
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/hram_reg_64_127_27_29/WCLK
-    SLICE_X30Y32         RAMD64E                                      r  u_rtab/hram_reg_64_127_27_29/RAMA/CLK
+                         net (fo=6934, unset)         0.432     0.432    u_rtab/mram_reg_0_63_63_65/WCLK
+    SLICE_X42Y50         RAMD64E                                      r  u_rtab/mram_reg_0_63_63_65/RAMA/CLK
                          clock pessimism              0.000     0.432    
-    SLICE_X30Y32         RAMD64E (Hold_ramd64e_CLK_WADR0)
-                                                      0.310     0.742    u_rtab/hram_reg_64_127_27_29/RAMA
+    SLICE_X42Y50         RAMD64E (Hold_ramd64e_CLK_I)
+                                                      0.147     0.579    u_rtab/mram_reg_0_63_63_65/RAMA
   -------------------------------------------------------------------
-                         required time                         -0.742    
-                         arrival time                           0.770    
+                         required time                         -0.579    
+                         arrival time                           0.619    
   -------------------------------------------------------------------
-                         slack                                  0.028    
+                         slack                                  0.040    
 
-Slack (MET) :             0.028ns  (arrival time - required time)
-  Source:                 u_rtab/r_he_cap_k_reg[0]/C
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/hram_reg_64_127_27_29/RAMB/WADR0
+Slack (MET) :             0.040ns  (arrival time - required time)
+  Source:                 u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][37]/C
+                            (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_rtab/mram_reg_64_127_33_35/RAMA/I
                             (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.359ns  (logic 0.141ns (39.228%)  route 0.218ns (60.772%))
+  Data Path Delay:        0.209ns  (logic 0.141ns (67.454%)  route 0.068ns (32.546%))
   Logic Levels:           0  
   Clock Path Skew:        0.022ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    0.432ns
@@ -1064,111 +1013,31 @@ Slack (MET) :             0.028ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_rtab/aclk
-    SLICE_X31Y32         FDCE                                         r  u_rtab/r_he_cap_k_reg[0]/C
+                         net (fo=6934, unset)         0.410     0.410    u_mrd/r_channel/aclk
+    SLICE_X55Y52         FDRE                                         r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][37]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X31Y32         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[0]/Q
-                         net (fo=216, routed)         0.218     0.770    u_rtab/hram_reg_64_127_27_29/ADDRD0
-    SLICE_X30Y32         RAMD64E                                      r  u_rtab/hram_reg_64_127_27_29/RAMB/WADR0
+    SLICE_X55Y52         FDRE (Prop_fdre_C_Q)         0.141     0.551 r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][37]/Q
+                         net (fo=3, routed)           0.068     0.619    u_rtab/mram_reg_64_127_33_35/DIA
+    SLICE_X54Y52         RAMD64E                                      r  u_rtab/mram_reg_64_127_33_35/RAMA/I
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/hram_reg_64_127_27_29/WCLK
-    SLICE_X30Y32         RAMD64E                                      r  u_rtab/hram_reg_64_127_27_29/RAMB/CLK
+                         net (fo=6934, unset)         0.432     0.432    u_rtab/mram_reg_64_127_33_35/WCLK
+    SLICE_X54Y52         RAMD64E                                      r  u_rtab/mram_reg_64_127_33_35/RAMA/CLK
                          clock pessimism              0.000     0.432    
-    SLICE_X30Y32         RAMD64E (Hold_ramd64e_CLK_WADR0)
-                                                      0.310     0.742    u_rtab/hram_reg_64_127_27_29/RAMB
+    SLICE_X54Y52         RAMD64E (Hold_ramd64e_CLK_I)
+                                                      0.147     0.579    u_rtab/mram_reg_64_127_33_35/RAMA
   -------------------------------------------------------------------
-                         required time                         -0.742    
-                         arrival time                           0.770    
+                         required time                         -0.579    
+                         arrival time                           0.619    
   -------------------------------------------------------------------
-                         slack                                  0.028    
-
-Slack (MET) :             0.028ns  (arrival time - required time)
-  Source:                 u_rtab/r_he_cap_k_reg[0]/C
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/hram_reg_64_127_27_29/RAMC/WADR0
-                            (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Path Group:             aclk
-  Path Type:              Hold (Min at Fast Process Corner)
-  Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.359ns  (logic 0.141ns (39.228%)  route 0.218ns (60.772%))
-  Logic Levels:           0  
-  Clock Path Skew:        0.022ns (DCD - SCD - CPR)
-    Destination Clock Delay (DCD):    0.432ns
-    Source Clock Delay      (SCD):    0.410ns
-    Clock Pessimism Removal (CPR):    -0.000ns
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_rtab/aclk
-    SLICE_X31Y32         FDCE                                         r  u_rtab/r_he_cap_k_reg[0]/C
-  -------------------------------------------------------------------    -------------------
-    SLICE_X31Y32         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[0]/Q
-                         net (fo=216, routed)         0.218     0.770    u_rtab/hram_reg_64_127_27_29/ADDRD0
-    SLICE_X30Y32         RAMD64E                                      r  u_rtab/hram_reg_64_127_27_29/RAMC/WADR0
-  -------------------------------------------------------------------    -------------------
-
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/hram_reg_64_127_27_29/WCLK
-    SLICE_X30Y32         RAMD64E                                      r  u_rtab/hram_reg_64_127_27_29/RAMC/CLK
-                         clock pessimism              0.000     0.432    
-    SLICE_X30Y32         RAMD64E (Hold_ramd64e_CLK_WADR0)
-                                                      0.310     0.742    u_rtab/hram_reg_64_127_27_29/RAMC
-  -------------------------------------------------------------------
-                         required time                         -0.742    
-                         arrival time                           0.770    
-  -------------------------------------------------------------------
-                         slack                                  0.028    
-
-Slack (MET) :             0.028ns  (arrival time - required time)
-  Source:                 u_rtab/r_he_cap_k_reg[0]/C
-                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/hram_reg_64_127_27_29/RAMD/WADR0
-                            (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Path Group:             aclk
-  Path Type:              Hold (Min at Fast Process Corner)
-  Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.359ns  (logic 0.141ns (39.228%)  route 0.218ns (60.772%))
-  Logic Levels:           0  
-  Clock Path Skew:        0.022ns (DCD - SCD - CPR)
-    Destination Clock Delay (DCD):    0.432ns
-    Source Clock Delay      (SCD):    0.410ns
-    Clock Pessimism Removal (CPR):    -0.000ns
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_rtab/aclk
-    SLICE_X31Y32         FDCE                                         r  u_rtab/r_he_cap_k_reg[0]/C
-  -------------------------------------------------------------------    -------------------
-    SLICE_X31Y32         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[0]/Q
-                         net (fo=216, routed)         0.218     0.770    u_rtab/hram_reg_64_127_27_29/ADDRD0
-    SLICE_X30Y32         RAMD64E                                      r  u_rtab/hram_reg_64_127_27_29/RAMD/WADR0
-  -------------------------------------------------------------------    -------------------
-
-                         (clock aclk rise edge)       0.000     0.000 r  
-                                                      0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/hram_reg_64_127_27_29/WCLK
-    SLICE_X30Y32         RAMD64E                                      r  u_rtab/hram_reg_64_127_27_29/RAMD/CLK
-                         clock pessimism              0.000     0.432    
-    SLICE_X30Y32         RAMD64E (Hold_ramd64e_CLK_WADR0)
-                                                      0.310     0.742    u_rtab/hram_reg_64_127_27_29/RAMD
-  -------------------------------------------------------------------
-                         required time                         -0.742    
-                         arrival time                           0.770    
-  -------------------------------------------------------------------
-                         slack                                  0.028    
+                         slack                                  0.040    
 
 Slack (MET) :             0.053ns  (arrival time - required time)
-  Source:                 u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][22]/C
+  Source:                 u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][16]/C
                             (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/mram_reg_0_63_18_20/RAMA/I
+  Destination:            u_rtab/mram_reg_64_127_12_14/RAMA/I
                             (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Hold (Min at Fast Process Corner)
@@ -1184,36 +1053,36 @@ Slack (MET) :             0.053ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_mrd/r_channel/aclk
-    SLICE_X31Y43         FDRE                                         r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][22]/C
+                         net (fo=6934, unset)         0.410     0.410    u_mrd/r_channel/aclk
+    SLICE_X35Y46         FDRE                                         r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][16]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X31Y43         FDRE (Prop_fdre_C_Q)         0.141     0.551 r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][22]/Q
-                         net (fo=3, routed)           0.080     0.631    u_rtab/mram_reg_0_63_18_20/DIA
-    SLICE_X30Y43         RAMD64E                                      r  u_rtab/mram_reg_0_63_18_20/RAMA/I
+    SLICE_X35Y46         FDRE (Prop_fdre_C_Q)         0.141     0.551 r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][16]/Q
+                         net (fo=3, routed)           0.080     0.631    u_rtab/mram_reg_64_127_12_14/DIA
+    SLICE_X34Y46         RAMD64E                                      r  u_rtab/mram_reg_64_127_12_14/RAMA/I
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/mram_reg_0_63_18_20/WCLK
-    SLICE_X30Y43         RAMD64E                                      r  u_rtab/mram_reg_0_63_18_20/RAMA/CLK
+                         net (fo=6934, unset)         0.432     0.432    u_rtab/mram_reg_64_127_12_14/WCLK
+    SLICE_X34Y46         RAMD64E                                      r  u_rtab/mram_reg_64_127_12_14/RAMA/CLK
                          clock pessimism              0.000     0.432    
-    SLICE_X30Y43         RAMD64E (Hold_ramd64e_CLK_I)
-                                                      0.147     0.579    u_rtab/mram_reg_0_63_18_20/RAMA
+    SLICE_X34Y46         RAMD64E (Hold_ramd64e_CLK_I)
+                                                      0.147     0.579    u_rtab/mram_reg_64_127_12_14/RAMA
   -------------------------------------------------------------------
                          required time                         -0.579    
                          arrival time                           0.631    
   -------------------------------------------------------------------
                          slack                                  0.053    
 
-Slack (MET) :             0.055ns  (arrival time - required time)
-  Source:                 u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][4]/C
+Slack (MET) :             0.053ns  (arrival time - required time)
+  Source:                 u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][7]/C
                             (rising edge-triggered cell FDRE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/mram_reg_0_63_0_2/RAMA/I
+  Destination:            u_rtab/mram_reg_0_63_3_5/RAMA/I
                             (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.223ns  (logic 0.141ns (63.116%)  route 0.082ns (36.884%))
+  Data Path Delay:        0.221ns  (logic 0.141ns (63.716%)  route 0.080ns (36.284%))
   Logic Levels:           0  
   Clock Path Skew:        0.022ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    0.432ns
@@ -1224,36 +1093,36 @@ Slack (MET) :             0.055ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_mrd/r_channel/aclk
-    SLICE_X47Y55         FDRE                                         r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][4]/C
+                         net (fo=6934, unset)         0.410     0.410    u_mrd/r_channel/aclk
+    SLICE_X39Y46         FDRE                                         r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][7]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X47Y55         FDRE (Prop_fdre_C_Q)         0.141     0.551 r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][4]/Q
-                         net (fo=3, routed)           0.082     0.634    u_rtab/mram_reg_0_63_0_2/DIA
-    SLICE_X46Y55         RAMD64E                                      r  u_rtab/mram_reg_0_63_0_2/RAMA/I
+    SLICE_X39Y46         FDRE (Prop_fdre_C_Q)         0.141     0.551 r  u_mrd/r_channel/g_skid.g_slot[0].g_norst.r_data_reg[0][7]/Q
+                         net (fo=3, routed)           0.080     0.631    u_rtab/mram_reg_0_63_3_5/DIA
+    SLICE_X38Y46         RAMD64E                                      r  u_rtab/mram_reg_0_63_3_5/RAMA/I
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/mram_reg_0_63_0_2/WCLK
-    SLICE_X46Y55         RAMD64E                                      r  u_rtab/mram_reg_0_63_0_2/RAMA/CLK
+                         net (fo=6934, unset)         0.432     0.432    u_rtab/mram_reg_0_63_3_5/WCLK
+    SLICE_X38Y46         RAMD64E                                      r  u_rtab/mram_reg_0_63_3_5/RAMA/CLK
                          clock pessimism              0.000     0.432    
-    SLICE_X46Y55         RAMD64E (Hold_ramd64e_CLK_I)
-                                                      0.147     0.579    u_rtab/mram_reg_0_63_0_2/RAMA
+    SLICE_X38Y46         RAMD64E (Hold_ramd64e_CLK_I)
+                                                      0.147     0.579    u_rtab/mram_reg_0_63_3_5/RAMA
   -------------------------------------------------------------------
                          required time                         -0.579    
-                         arrival time                           0.634    
+                         arrival time                           0.631    
   -------------------------------------------------------------------
-                         slack                                  0.055    
+                         slack                                  0.053    
 
-Slack (MET) :             0.093ns  (arrival time - required time)
-  Source:                 u_rtab/r_he_cap_k_reg[0]/C
+Slack (MET) :             0.079ns  (arrival time - required time)
+  Source:                 u_rtab/r_he_cap_k_reg[1]/C
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/hram_reg_0_63_27_29/RAMA/WADR0
+  Destination:            u_rtab/hram_reg_0_63_60_62/RAMA/WADR1
                             (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.424ns  (logic 0.141ns (33.223%)  route 0.283ns (66.777%))
+  Data Path Delay:        0.409ns  (logic 0.141ns (34.437%)  route 0.268ns (65.563%))
   Logic Levels:           0  
   Clock Path Skew:        0.022ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    0.432ns
@@ -1264,36 +1133,36 @@ Slack (MET) :             0.093ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_rtab/aclk
-    SLICE_X31Y32         FDCE                                         r  u_rtab/r_he_cap_k_reg[0]/C
+                         net (fo=6934, unset)         0.410     0.410    u_rtab/aclk
+    SLICE_X31Y57         FDCE                                         r  u_rtab/r_he_cap_k_reg[1]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X31Y32         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[0]/Q
-                         net (fo=216, routed)         0.283     0.835    u_rtab/hram_reg_0_63_27_29/ADDRD0
-    SLICE_X30Y33         RAMD64E                                      r  u_rtab/hram_reg_0_63_27_29/RAMA/WADR0
+    SLICE_X31Y57         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[1]/Q
+                         net (fo=216, routed)         0.268     0.820    u_rtab/hram_reg_0_63_60_62/ADDRD1
+    SLICE_X30Y57         RAMD64E                                      r  u_rtab/hram_reg_0_63_60_62/RAMA/WADR1
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/hram_reg_0_63_27_29/WCLK
-    SLICE_X30Y33         RAMD64E                                      r  u_rtab/hram_reg_0_63_27_29/RAMA/CLK
+                         net (fo=6934, unset)         0.432     0.432    u_rtab/hram_reg_0_63_60_62/WCLK
+    SLICE_X30Y57         RAMD64E                                      r  u_rtab/hram_reg_0_63_60_62/RAMA/CLK
                          clock pessimism              0.000     0.432    
-    SLICE_X30Y33         RAMD64E (Hold_ramd64e_CLK_WADR0)
-                                                      0.310     0.742    u_rtab/hram_reg_0_63_27_29/RAMA
+    SLICE_X30Y57         RAMD64E (Hold_ramd64e_CLK_WADR1)
+                                                      0.309     0.741    u_rtab/hram_reg_0_63_60_62/RAMA
   -------------------------------------------------------------------
-                         required time                         -0.742    
-                         arrival time                           0.835    
+                         required time                         -0.741    
+                         arrival time                           0.820    
   -------------------------------------------------------------------
-                         slack                                  0.093    
+                         slack                                  0.079    
 
-Slack (MET) :             0.093ns  (arrival time - required time)
-  Source:                 u_rtab/r_he_cap_k_reg[0]/C
+Slack (MET) :             0.079ns  (arrival time - required time)
+  Source:                 u_rtab/r_he_cap_k_reg[1]/C
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/hram_reg_0_63_27_29/RAMB/WADR0
+  Destination:            u_rtab/hram_reg_0_63_60_62/RAMB/WADR1
                             (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.424ns  (logic 0.141ns (33.223%)  route 0.283ns (66.777%))
+  Data Path Delay:        0.409ns  (logic 0.141ns (34.437%)  route 0.268ns (65.563%))
   Logic Levels:           0  
   Clock Path Skew:        0.022ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    0.432ns
@@ -1304,36 +1173,36 @@ Slack (MET) :             0.093ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_rtab/aclk
-    SLICE_X31Y32         FDCE                                         r  u_rtab/r_he_cap_k_reg[0]/C
+                         net (fo=6934, unset)         0.410     0.410    u_rtab/aclk
+    SLICE_X31Y57         FDCE                                         r  u_rtab/r_he_cap_k_reg[1]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X31Y32         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[0]/Q
-                         net (fo=216, routed)         0.283     0.835    u_rtab/hram_reg_0_63_27_29/ADDRD0
-    SLICE_X30Y33         RAMD64E                                      r  u_rtab/hram_reg_0_63_27_29/RAMB/WADR0
+    SLICE_X31Y57         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[1]/Q
+                         net (fo=216, routed)         0.268     0.820    u_rtab/hram_reg_0_63_60_62/ADDRD1
+    SLICE_X30Y57         RAMD64E                                      r  u_rtab/hram_reg_0_63_60_62/RAMB/WADR1
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/hram_reg_0_63_27_29/WCLK
-    SLICE_X30Y33         RAMD64E                                      r  u_rtab/hram_reg_0_63_27_29/RAMB/CLK
+                         net (fo=6934, unset)         0.432     0.432    u_rtab/hram_reg_0_63_60_62/WCLK
+    SLICE_X30Y57         RAMD64E                                      r  u_rtab/hram_reg_0_63_60_62/RAMB/CLK
                          clock pessimism              0.000     0.432    
-    SLICE_X30Y33         RAMD64E (Hold_ramd64e_CLK_WADR0)
-                                                      0.310     0.742    u_rtab/hram_reg_0_63_27_29/RAMB
+    SLICE_X30Y57         RAMD64E (Hold_ramd64e_CLK_WADR1)
+                                                      0.309     0.741    u_rtab/hram_reg_0_63_60_62/RAMB
   -------------------------------------------------------------------
-                         required time                         -0.742    
-                         arrival time                           0.835    
+                         required time                         -0.741    
+                         arrival time                           0.820    
   -------------------------------------------------------------------
-                         slack                                  0.093    
+                         slack                                  0.079    
 
-Slack (MET) :             0.093ns  (arrival time - required time)
-  Source:                 u_rtab/r_he_cap_k_reg[0]/C
+Slack (MET) :             0.079ns  (arrival time - required time)
+  Source:                 u_rtab/r_he_cap_k_reg[1]/C
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/hram_reg_0_63_27_29/RAMC/WADR0
+  Destination:            u_rtab/hram_reg_0_63_60_62/RAMC/WADR1
                             (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.424ns  (logic 0.141ns (33.223%)  route 0.283ns (66.777%))
+  Data Path Delay:        0.409ns  (logic 0.141ns (34.437%)  route 0.268ns (65.563%))
   Logic Levels:           0  
   Clock Path Skew:        0.022ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    0.432ns
@@ -1344,36 +1213,36 @@ Slack (MET) :             0.093ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_rtab/aclk
-    SLICE_X31Y32         FDCE                                         r  u_rtab/r_he_cap_k_reg[0]/C
+                         net (fo=6934, unset)         0.410     0.410    u_rtab/aclk
+    SLICE_X31Y57         FDCE                                         r  u_rtab/r_he_cap_k_reg[1]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X31Y32         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[0]/Q
-                         net (fo=216, routed)         0.283     0.835    u_rtab/hram_reg_0_63_27_29/ADDRD0
-    SLICE_X30Y33         RAMD64E                                      r  u_rtab/hram_reg_0_63_27_29/RAMC/WADR0
+    SLICE_X31Y57         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[1]/Q
+                         net (fo=216, routed)         0.268     0.820    u_rtab/hram_reg_0_63_60_62/ADDRD1
+    SLICE_X30Y57         RAMD64E                                      r  u_rtab/hram_reg_0_63_60_62/RAMC/WADR1
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/hram_reg_0_63_27_29/WCLK
-    SLICE_X30Y33         RAMD64E                                      r  u_rtab/hram_reg_0_63_27_29/RAMC/CLK
+                         net (fo=6934, unset)         0.432     0.432    u_rtab/hram_reg_0_63_60_62/WCLK
+    SLICE_X30Y57         RAMD64E                                      r  u_rtab/hram_reg_0_63_60_62/RAMC/CLK
                          clock pessimism              0.000     0.432    
-    SLICE_X30Y33         RAMD64E (Hold_ramd64e_CLK_WADR0)
-                                                      0.310     0.742    u_rtab/hram_reg_0_63_27_29/RAMC
+    SLICE_X30Y57         RAMD64E (Hold_ramd64e_CLK_WADR1)
+                                                      0.309     0.741    u_rtab/hram_reg_0_63_60_62/RAMC
   -------------------------------------------------------------------
-                         required time                         -0.742    
-                         arrival time                           0.835    
+                         required time                         -0.741    
+                         arrival time                           0.820    
   -------------------------------------------------------------------
-                         slack                                  0.093    
+                         slack                                  0.079    
 
-Slack (MET) :             0.093ns  (arrival time - required time)
-  Source:                 u_rtab/r_he_cap_k_reg[0]/C
+Slack (MET) :             0.079ns  (arrival time - required time)
+  Source:                 u_rtab/r_he_cap_k_reg[1]/C
                             (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
-  Destination:            u_rtab/hram_reg_0_63_27_29/RAMD/WADR0
+  Destination:            u_rtab/hram_reg_0_63_60_62/RAMD/WADR1
                             (rising edge-triggered cell RAMD64E clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
   Path Group:             aclk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
-  Data Path Delay:        0.424ns  (logic 0.141ns (33.223%)  route 0.283ns (66.777%))
+  Data Path Delay:        0.409ns  (logic 0.141ns (34.437%)  route 0.268ns (65.563%))
   Logic Levels:           0  
   Clock Path Skew:        0.022ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    0.432ns
@@ -1384,26 +1253,106 @@ Slack (MET) :             0.093ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.410     0.410    u_rtab/aclk
-    SLICE_X31Y32         FDCE                                         r  u_rtab/r_he_cap_k_reg[0]/C
+                         net (fo=6934, unset)         0.410     0.410    u_rtab/aclk
+    SLICE_X31Y57         FDCE                                         r  u_rtab/r_he_cap_k_reg[1]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X31Y32         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[0]/Q
-                         net (fo=216, routed)         0.283     0.835    u_rtab/hram_reg_0_63_27_29/ADDRD0
-    SLICE_X30Y33         RAMD64E                                      r  u_rtab/hram_reg_0_63_27_29/RAMD/WADR0
+    SLICE_X31Y57         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_rtab/r_he_cap_k_reg[1]/Q
+                         net (fo=216, routed)         0.268     0.820    u_rtab/hram_reg_0_63_60_62/ADDRD1
+    SLICE_X30Y57         RAMD64E                                      r  u_rtab/hram_reg_0_63_60_62/RAMD/WADR1
   -------------------------------------------------------------------    -------------------
 
                          (clock aclk rise edge)       0.000     0.000 r  
                                                       0.000     0.000 r  aclk (IN)
-                         net (fo=6900, unset)         0.432     0.432    u_rtab/hram_reg_0_63_27_29/WCLK
-    SLICE_X30Y33         RAMD64E                                      r  u_rtab/hram_reg_0_63_27_29/RAMD/CLK
+                         net (fo=6934, unset)         0.432     0.432    u_rtab/hram_reg_0_63_60_62/WCLK
+    SLICE_X30Y57         RAMD64E                                      r  u_rtab/hram_reg_0_63_60_62/RAMD/CLK
                          clock pessimism              0.000     0.432    
-    SLICE_X30Y33         RAMD64E (Hold_ramd64e_CLK_WADR0)
-                                                      0.310     0.742    u_rtab/hram_reg_0_63_27_29/RAMD
+    SLICE_X30Y57         RAMD64E (Hold_ramd64e_CLK_WADR1)
+                                                      0.309     0.741    u_rtab/hram_reg_0_63_60_62/RAMD
+  -------------------------------------------------------------------
+                         required time                         -0.741    
+                         arrival time                           0.820    
+  -------------------------------------------------------------------
+                         slack                                  0.079    
+
+Slack (MET) :             0.083ns  (arrival time - required time)
+  Source:                 u_victim/r_wr_reg[0]/C
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_victim/r_ring_reg_r1_0_1_0_0/DP/WADR0
+                            (rising edge-triggered cell RAMD32 clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             aclk
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
+  Data Path Delay:        0.415ns  (logic 0.141ns (34.016%)  route 0.274ns (65.984%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.022ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    0.432ns
+    Source Clock Delay      (SCD):    0.410ns
+    Clock Pessimism Removal (CPR):    -0.000ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.410     0.410    u_victim/aclk
+    SLICE_X59Y31         FDCE                                         r  u_victim/r_wr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X59Y31         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_victim/r_wr_reg[0]/Q
+                         net (fo=9, routed)           0.274     0.825    u_victim/r_ring_reg_r1_0_1_0_0/A0
+    SLICE_X60Y31         RAMD32                                       r  u_victim/r_ring_reg_r1_0_1_0_0/DP/WADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.432     0.432    u_victim/r_ring_reg_r1_0_1_0_0/WCLK
+    SLICE_X60Y31         RAMD32                                       r  u_victim/r_ring_reg_r1_0_1_0_0/DP/CLK
+                         clock pessimism              0.000     0.432    
+    SLICE_X60Y31         RAMD32 (Hold_ramd32_CLK_WADR0)
+                                                      0.310     0.742    u_victim/r_ring_reg_r1_0_1_0_0/DP
   -------------------------------------------------------------------
                          required time                         -0.742    
-                         arrival time                           0.835    
+                         arrival time                           0.825    
   -------------------------------------------------------------------
-                         slack                                  0.093    
+                         slack                                  0.083    
+
+Slack (MET) :             0.083ns  (arrival time - required time)
+  Source:                 u_victim/r_wr_reg[0]/C
+                            (rising edge-triggered cell FDCE clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Destination:            u_victim/r_ring_reg_r1_0_1_0_0/SP/WADR0
+                            (rising edge-triggered cell RAMD32 clocked by aclk  {rise@0.000ns fall@6.667ns period=13.333ns})
+  Path Group:             aclk
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (aclk rise@0.000ns - aclk rise@0.000ns)
+  Data Path Delay:        0.415ns  (logic 0.141ns (34.016%)  route 0.274ns (65.984%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.022ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    0.432ns
+    Source Clock Delay      (SCD):    0.410ns
+    Clock Pessimism Removal (CPR):    -0.000ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.410     0.410    u_victim/aclk
+    SLICE_X59Y31         FDCE                                         r  u_victim/r_wr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X59Y31         FDCE (Prop_fdce_C_Q)         0.141     0.551 r  u_victim/r_wr_reg[0]/Q
+                         net (fo=9, routed)           0.274     0.825    u_victim/r_ring_reg_r1_0_1_0_0/A0
+    SLICE_X60Y31         RAMD32                                       r  u_victim/r_ring_reg_r1_0_1_0_0/SP/WADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock aclk rise edge)       0.000     0.000 r  
+                                                      0.000     0.000 r  aclk (IN)
+                         net (fo=6934, unset)         0.432     0.432    u_victim/r_ring_reg_r1_0_1_0_0/WCLK
+    SLICE_X60Y31         RAMD32                                       r  u_victim/r_ring_reg_r1_0_1_0_0/SP/CLK
+                         clock pessimism              0.000     0.432    
+    SLICE_X60Y31         RAMD32 (Hold_ramd32_CLK_WADR0)
+                                                      0.310     0.742    u_victim/r_ring_reg_r1_0_1_0_0/SP
+  -------------------------------------------------------------------
+                         required time                         -0.742    
+                         arrival time                           0.825    
+  -------------------------------------------------------------------
+                         slack                                  0.083    
 
 
 
@@ -1417,36 +1366,36 @@ Period(ns):         13.333
 Sources:            { aclk }
 
 Check Type        Corner  Lib Pin             Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location      Pin
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X1Y13  u_data/g_way[0].mem_reg_1_0/CLKARDCLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y12  u_data/g_way[0].mem_reg_1_0/CLKARDCLK
 Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y8   u_data/g_way[0].mem_reg_1_1/CLKARDCLK
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X2Y2   u_data/g_way[0].mem_reg_1_2/CLKARDCLK
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X2Y9   u_data/g_way[0].mem_reg_1_3/CLKARDCLK
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y24  u_data/g_way[0].mem_reg_2_0/CLKARDCLK
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y10  u_data/g_way[0].mem_reg_2_1/CLKARDCLK
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y18  u_data/g_way[0].mem_reg_2_2/CLKARDCLK
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X3Y13  u_data/g_way[0].mem_reg_2_3/CLKARDCLK
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X2Y15  u_data/g_way[1].mem_reg_1_0/CLKARDCLK
-Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y7   u_data/g_way[1].mem_reg_1_1/CLKARDCLK
-Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/CLK
-Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/CLK
-Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA_D1/CLK
-Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA_D1/CLK
-Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB/CLK
-Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB/CLK
-Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB_D1/CLK
-Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB_D1/CLK
-Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMC/CLK
-Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMC/CLK
-High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/CLK
-High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/CLK
-High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA_D1/CLK
-High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA_D1/CLK
-High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB/CLK
-High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB/CLK
-High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB_D1/CLK
-High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB_D1/CLK
-High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMC/CLK
-High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y31  u_ctrl/r_m_ent_reg_0_7_0_3/RAMC/CLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X1Y14  u_data/g_way[0].mem_reg_1_2/CLKARDCLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X1Y19  u_data/g_way[0].mem_reg_1_3/CLKARDCLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y2   u_data/g_way[0].mem_reg_2_0/CLKARDCLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X2Y5   u_data/g_way[0].mem_reg_2_1/CLKARDCLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X2Y18  u_data/g_way[0].mem_reg_2_2/CLKARDCLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y28  u_data/g_way[0].mem_reg_2_3/CLKARDCLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X0Y13  u_data/g_way[1].mem_reg_1_0/CLKARDCLK
+Min Period        n/a     RAMB36E1/CLKARDCLK  n/a            2.944         13.333      10.389     RAMB36_X1Y9   u_data/g_way[1].mem_reg_1_1/CLKARDCLK
+Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/CLK
+Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/CLK
+Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA_D1/CLK
+Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA_D1/CLK
+Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB/CLK
+Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB/CLK
+Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB_D1/CLK
+Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB_D1/CLK
+Low Pulse Width   Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMC/CLK
+Low Pulse Width   Fast    RAMD32/CLK          n/a            1.250         6.666       5.416      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMC/CLK
+High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/CLK
+High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/CLK
+High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA_D1/CLK
+High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMA_D1/CLK
+High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB/CLK
+High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB/CLK
+High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB_D1/CLK
+High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMB_D1/CLK
+High Pulse Width  Slow    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMC/CLK
+High Pulse Width  Fast    RAMD32/CLK          n/a            1.250         6.667       5.417      SLICE_X42Y35  u_ctrl/r_m_ent_reg_0_7_0_3/RAMC/CLK
 
 
 

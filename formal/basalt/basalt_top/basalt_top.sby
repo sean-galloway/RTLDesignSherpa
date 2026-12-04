@@ -18,33 +18,41 @@ init
 [options]
 # --- final suite results (begin) ---
 # Full environment (every 4 KB line, AxLEN <= 15), 2026-12-03. One sby
-# invocation of all 15 tasks 15:37..18:37, shared host. RTL as committed in
-# d9fbb3cb5 (ISSUE-003: the rtab R read stage and the ctrl compare stage);
-# flat md5 c0f33364, harness md5 d87d1855. BMC to a depth is NOT a proof
+# invocation of all 15 tasks 20:37..23:37, shared host. RTL with basalt
+# ISSUE-002 (the early write lookup) and ISSUE-004 (the registered owner
+# compares, the registered tag write, the rtab next-cycle readiness, the
+# counters' event register); flat md5 2192771f. BMC to a depth is NOT a proof
 # beyond it; a TIMEOUT task is clean through the step before the one it was
-# checking when its 3 h budget ran out. In brackets, the 2026-12-02 run on
-# cc7577653 (flat 7327bd56).
-#   init        PASS  depth 22                 12 s    rc=0
-#   p_park      PASS  depth 40               1103 s    rc=0
-#   p_memr      PASS  depth 40               1892 s    rc=0
-#   p_t5        PASS  depth 40               3632 s    rc=0
-#   p_verr      PASS  depth 52               4534 s    rc=0
-#   p_t2        TIMEOUT clean through 34    10800 s    rc=8   [32]
-#   p_fence     TIMEOUT clean through 29    10800 s    rc=8   [28]
-#   p_t1_deep   TIMEOUT clean through 28    10800 s    rc=8   [25]
-#   p_t3        TIMEOUT clean through 27    10800 s    rc=8   [25]
-#   p_proto     TIMEOUT clean through 25    10800 s    rc=8   [24]
-#   p_dev       TIMEOUT clean through 28    10800 s    rc=8   [24]
-#   p_t1        TIMEOUT clean through 23    10800 s    rc=8   [21]
-#   prove_cold  TIMEOUT clean through 38    10800 s    rc=8   [35]
-#   cover       PASS  24/24, deepest step 45 (cp_vict_err)   5371 s  rc=0
-#               [deepest 44]; the two added stages move the deep covers:
-#               cp_vpend 25, cp_walk_dirty 27, cp_fill_stall 29,
-#               cp_long_pass_hold 38, cp_ovt_max 44, cp_vict_err 45
-#   cover_cold  FAIL  18/24 within depth 40       770 s    rc=2   [19/24]
-#               unreached the six deepest: the five above plus cp_vpend,
-#               whose warm step 25 plus the 19-step sweep is 44, past the
-#               cold depth. Every cover is reached by the warm task.
+# checking when its 3 h budget ran out. In brackets, the run on d9fbb3cb5
+# (flat c0f33364).
+#   init        PASS  depth 22                 17 s    rc=0
+#   p_park      PASS  depth 40                827 s    rc=0
+#   p_memr      PASS  depth 40               1470 s    rc=0
+#   p_t5        PASS  depth 40               2914 s    rc=0
+#   p_verr      PASS  depth 52               2926 s    rc=0
+#   p_t2        TIMEOUT clean through 37     5400 s    rc=124 [34]
+#               (rerun alone on harness md5 fbc3f940, 90 min box; see below)
+#   p_fence     TIMEOUT clean through 31    10800 s    rc=8   [29]
+#   p_t1_deep   TIMEOUT clean through 27    10800 s    rc=8   [28]
+#   p_t3        TIMEOUT clean through 28    10800 s    rc=8   [27]
+#   p_proto     TIMEOUT clean through 25    10800 s    rc=8   [25]
+#   p_dev       TIMEOUT clean through 28    10800 s    rc=8   [28]
+#   p_t1        TIMEOUT clean through 24    10800 s    rc=8   [23]
+#   prove_cold  TIMEOUT clean through 38    10800 s    rc=8   [38]
+#   cover       PASS  24/24, deepest step 45 (cp_vict_err)   4980 s  rc=0
+#               [deepest 45]: cp_vpend 26, cp_walk_dirty 27, cp_fill_stall
+#               29, cp_long_pass_hold 38, cp_ovt_max 44, cp_vict_err 45
+#   cover_cold  FAIL  18/24 within depth 40       412 s    rc=2   [18/24]
+#               unreached the same six deepest covers, past the cold depth.
+#               Every cover is reached by the warm task.
+# The suite ran on harness md5 bd19556a. Its p_t2 failed ap_t2_rsv at step
+# 25: the eviction's tag write is registered now and lands the cycle after
+# the verdict that reserved the victim entry, so the assertion checks the
+# previous cycle's reservation (r_rsv_a). That is the only change to
+# fbc3f940; p_t2 was rerun on it (above), and a mutant with the ALLOC-dirty
+# reservation removed fails ap_t2_rsv at step 25 (341 s). Every other task
+# leaves ap_t2_rsv out except prove_cold, which did not reach the old
+# form's failing depth (warm step 25 plus the 19-step sweep).
 # An earlier run held every burst to two sets and AxLEN <= 7 to save solver
 # time; it reached the same depths (+-2 steps) and could not show the
 # long-pass hold, so the environment is the full space.

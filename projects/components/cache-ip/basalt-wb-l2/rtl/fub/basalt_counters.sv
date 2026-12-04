@@ -68,10 +68,18 @@ module basalt_counters #(
 );
 
     localparam int NE = 14;
-    logic [NE-1:0] w_ev;
+    // the events, registered before they count (basalt ISSUE-004: the
+    // verdict's strobes reached the counters' enables at 75 MHz on the
+    // Artix-7 -1); a count lands one cycle after its event
+    logic [NE-1:0] w_ev, r_ev;
     assign w_ev = {ev_vict_err_i, ev_fallback_i, ev_vict_full_i, ev_mshr_full_i,
                    ev_mem_wr_i, ev_mem_rd_i, ev_evict_i, ev_pass_wr_i, ev_pass_rd_i,
                    ev_wr_merge_i, ev_wr_hit_i, ev_wr_alloc_i, ev_rd_miss_i, ev_rd_hit_i};
+
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) r_ev <= '0;
+        else                      r_ev <= clear_i ? '0 : w_ev;
+    )
 
     logic [31:0] r_cnt [NE];
     logic [31:0] r_occ_sum, r_occ_max;
@@ -94,7 +102,7 @@ module basalt_counters #(
             r_occ_max <= '0;
         end else begin
             for (int i = 0; i < NE; i++)
-                if (w_ev[i]) r_cnt[i] <= r_cnt[i] + 32'd1;
+                if (r_ev[i]) r_cnt[i] <= r_cnt[i] + 32'd1;
             r_occ_sum <= r_occ_sum + w_occ;
             if (w_occ > r_occ_max) r_occ_max <= w_occ;
         end

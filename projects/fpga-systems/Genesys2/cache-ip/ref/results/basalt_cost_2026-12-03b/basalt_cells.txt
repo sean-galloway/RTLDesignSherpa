@@ -1,0 +1,9 @@
+inst u_harness/gen_l2.u_l2
+lut 7031
+ff 4221
+ramb36 64
+ramb18 8
+lutram 777
+worst_slack_through 0.639
+worst_start u_harness/gen_l2.u_l2/u_ctrl/r_m_busy_reg[2]/C
+worst_end u_harness/gen_l2.u_l2/u_ctrl/r_m_ent_reg_0_7_0_3/RAMA/WE

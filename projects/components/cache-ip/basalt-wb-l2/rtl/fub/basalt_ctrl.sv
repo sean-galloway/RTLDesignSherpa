@@ -37,12 +37,14 @@
 //   The lookup. One request at a time, three cycles: in the pick cycle the
 //   set goes to the tag array (registered read); in the second the hit
 //   compare and the LRU's victim choice, registered with the tag bits; in
-//   the third the owner compares, the reserved ways, the final victim way
-//   and the verdict, whose tag write lands at that edge, so the next pick
-//   reads it (the split is basalt ISSUE-003: in one cycle all of it missed
-//   75 MHz on the Artix-7). One
-//   lookup per three cycles is 8/3 per line transfer, which the slave port
-//   cannot outrun; it removes the set-conflict squash. Candidates, round robin by
+//   the third the owners' busy bits against the compares registered in the
+//   second, the reserved ways, the final victim way and the verdict (the
+//   split is basalt ISSUE-003 and ISSUE-004: in one cycle all of it missed
+//   75 MHz on the Artix-7). The verdict's tag write is registered and
+//   lands the cycle after; no pick is taken in that cycle, so the next
+//   lookup reads it. One lookup per three cycles, or four after a tag
+//   write, is at least 2 per line transfer, which the slave port cannot
+//   outrun; it removes the set-conflict squash. Candidates, round robin by
 //   class: the read table (onyx's hybrid slot pick, PRD D6), the write
 //   slot, the read slot's walk; an errored fill's invalidation takes a
 //   pick cycle ahead of all of them.
@@ -328,6 +330,13 @@ module basalt_ctrl
     logic [BW-1:0]     r_ws_k;
     logic [1:0]        r_ws_resp;
     logic              r_w_lastin, r_w_allstrb;
+    // early lookup (basalt ISSUE-002): a write is looked up as soon as its
+    // AW is in. A hit takes the way then and writes the beats as they
+    // arrive; its hit / merge event waits for WLAST, which settles the
+    // class (r_ws_hev). A miss before WLAST is deferred (r_ws_try) and
+    // looked up again once the beats are in, since alloc against pass
+    // depends on the strobes.
+    logic              r_ws_try, r_ws_hev;
 
     // read slot
     typedef enum logic [1:0] {R_IDLE = 2'd0, R_WALK = 2'd1, R_ISSUE = 2'd2, R_DATA = 2'd3} rs_t;
@@ -422,7 +431,7 @@ module basalt_ctrl
         w_rt_e   = (r_rt_ovt == OVTW'(SLOT_PICK_T)) ? rr_i : lo_i;
     end
 
-    wire w_ws_cand = (((r_ws_st == W_LOOK) && (r_ws_ep || r_w_lastin)) || (r_ws_st == W_WALK))
+    wire w_ws_cand = (((r_ws_st == W_LOOK) && (r_ws_ep || r_w_lastin || !r_ws_try)) || (r_ws_st == W_WALK))
                   && (!r_ws_wt || |(r_ws_wv & ~w_busy));
     wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || |(r_rs_wv & ~w_busy));
 
@@ -447,7 +456,9 @@ module basalt_ctrl
     logic [LINE_W-1:0] r_lk_line;
     logic [1:0]    r_lk_turn;
 
-    wire w_pick_slot = r_init_done && !r_lk_b && !r_lk_c;
+    // a registered tag write lands this cycle: no pick (see the tag write)
+    wire w_tw_pend   = |tg_wr_mask;
+    wire w_pick_slot = r_init_done && !r_lk_b && !r_lk_c && !w_tw_pend;
     wire w_do_inv    = w_pick_slot && w_inv_vld;
     logic   w_pick;
     lk_t    w_pick_kind;
@@ -490,6 +501,11 @@ module basalt_ctrl
     assign repl_set = (r_ru_upd || r_ru_hit) ? r_ru_set : S;
 
     logic [WAY_W-1:0] r_c_rvw;      // the LRU's victim way, registered in the compare cycle (below)
+    // the owners' line and set compares, registered in the compare cycle
+    // (basalt ISSUE-004; below)
+    logic [M-1:0]     r_c_meq, r_c_mset;
+    logic [V-1:0]     r_c_veq, r_c_vset;
+    logic             r_c_inws, r_c_inrs, r_c_wsset, r_c_ovws_rt, r_c_ovws_rs;
     logic [WAYS-1:0]  b_hv, b_res;
     logic             b_hit;
     logic [WAY_W-1:0] b_hway;
@@ -508,27 +524,27 @@ module basalt_ctrl
 
         b_own = '0; b_resown = '0; b_res = '0;
         for (int m = 0; m < M; m++) begin
-            b_own[m] = r_m_busy[m] && (r_m_line[m] == r_lk_line);
-            if (r_m_busy[m] && (r_m_set[m] == S)) begin
+            b_own[m] = r_m_busy[m] && r_c_meq[m];
+            if (r_m_busy[m] && r_c_mset[m]) begin
                 b_resown[m]      = 1'b1;
                 b_res[r_m_way[m]] = 1'b1;
             end
         end
         for (int v = 0; v < V; v++) begin
-            b_own[M + v] = vic_busy_i[v] && (vic_line_i[v] == r_lk_line);
+            b_own[M + v] = vic_busy_i[v] && r_c_veq[v];
             // a way whose evicted line is not yet copied out stays reserved:
             // an end-point walk's eviction leaves the way invalid and owned
             // by no MSHR, and a fill into it must not overtake the copy
-            if (vic_busy_i[v] && !vic_copied_i[v] && (vic_set_i[v] == S)) begin
+            if (vic_busy_i[v] && !vic_copied_i[v] && r_c_vset[v]) begin
                 b_resown[M + v]     = 1'b1;
                 b_res[vic_way_i[v]] = 1'b1;
             end
         end
-        b_own[B_WS] = w_ws_own && (r_lk_line >= r_ws_lo) && (r_lk_line <= r_ws_hi);
-        b_own[B_RS] = w_rs_own && (r_lk_line >= r_rs_lo) && (r_lk_line <= r_rs_hi);
+        b_own[B_WS] = w_ws_own && r_c_inws;
+        b_own[B_RS] = w_rs_own && r_c_inrs;
         if (r_lk_kind == K_WS) b_own[B_WS] = 1'b0;
         if (r_lk_kind == K_RS) b_own[B_RS] = 1'b0;
-        if ((r_ws_st == W_ARR) && (r_ws_set == S)) begin
+        if ((r_ws_st == W_ARR) && r_c_wsset) begin
             b_resown[B_WS]   = 1'b1;
             b_res[r_ws_way]  = 1'b1;
         end
@@ -572,6 +588,7 @@ module basalt_ctrl
     // go through the read table's entry mux
     basalt_cls_t       r_c_cls;
     logic [LINE_W-1:0] r_c_lo, r_c_hi;
+    logic              r_c_lastin;     // a write's beats were all in at the compare (ISSUE-002)
     `ALWAYS_FF_RST(clk, rst_n,
         if (`RST_ASSERTED(rst_n)) begin
             r_c_hit    <= 1'b0;
@@ -583,6 +600,16 @@ module basalt_ctrl
             r_c_cls    <= BASALT_CL_LINE;
             r_c_lo     <= '0;
             r_c_hi     <= '0;
+            r_c_lastin <= 1'b0;
+            r_c_meq    <= '0;
+            r_c_mset   <= '0;
+            r_c_veq    <= '0;
+            r_c_vset   <= '0;
+            r_c_inws   <= 1'b0;
+            r_c_inrs   <= 1'b0;
+            r_c_wsset  <= 1'b0;
+            r_c_ovws_rt <= 1'b0;
+            r_c_ovws_rs <= 1'b0;
         end else if (r_lk_b) begin
             r_c_hit    <= b_hit;
             r_c_hdirty <= b_hdirty;
@@ -593,6 +620,27 @@ module basalt_ctrl
             r_c_cls    <= (r_lk_kind == K_RT) ? e_cls_i[r_lk_e] : w_ws_cls;
             r_c_lo     <= e_lo_i[r_lk_e];
             r_c_hi     <= e_hi_i[r_lk_e];
+            r_c_lastin <= r_w_lastin;
+            // Exact, not early: every operand is written only by a verdict
+            // (an MSHR's line and set, a victim entry's, the read slot's
+            // range, the write slot's set), seen from the next pick on, and
+            // no verdict falls between this lookup's pick and its own; or
+            // at an AW (the write slot's range), which needs the slot idle,
+            // so the slot cannot own anything at this lookup's verdict.
+            // The owners' busy and state bits stay live (see above).
+            for (int m = 0; m < M; m++) begin
+                r_c_meq[m]  <= (r_m_line[m] == r_lk_line);
+                r_c_mset[m] <= (r_m_set[m] == S);
+            end
+            for (int v = 0; v < V; v++) begin
+                r_c_veq[v]  <= (vic_line_i[v] == r_lk_line);
+                r_c_vset[v] <= (vic_set_i[v] == S);
+            end
+            r_c_inws    <= (r_lk_line >= r_ws_lo) && (r_lk_line <= r_ws_hi);
+            r_c_inrs    <= (r_lk_line >= r_rs_lo) && (r_lk_line <= r_rs_hi);
+            r_c_wsset   <= (r_ws_set == S);
+            r_c_ovws_rt <= f_overlap(e_lo_i[r_lk_e], e_hi_i[r_lk_e], r_ws_lo, r_ws_hi);
+            r_c_ovws_rs <= f_overlap(r_ws_lo, r_ws_hi, r_rs_lo, r_rs_hi);
         end
     )
     always_ff @(posedge clk)          // data only, read in the verdict cycle
@@ -621,7 +669,7 @@ module basalt_ctrl
     // the verdict's actions
     typedef enum logic [3:0] {
         A_NONE, A_WAIT, A_HIT, A_ALLOC, A_PASS, A_TAKE_EP,
-        A_WALK_CLEAN, A_WALK_DIRTY, A_WALK_NEXT
+        A_WALK_CLEAN, A_WALK_DIRTY, A_WALK_NEXT, A_DEFER
     } act_t;
     act_t          w_act;
     logic [NB-1:0] w_wv;
@@ -654,13 +702,13 @@ module basalt_ctrl
                 if (r_lk_kind == K_RT) begin
                     if (w_rs_own) begin
                         w_act = A_WAIT; w_wv = W_RSB;
-                    end else if (w_ws_own && f_overlap(r_c_lo, r_c_hi, r_ws_lo, r_ws_hi)) begin
+                    end else if (w_ws_own && r_c_ovws_rt) begin
                         w_act = A_WAIT; w_wv = W_WSB;
                     end else begin
                         w_act = A_TAKE_EP;
                     end
                 end else begin
-                    if (w_rs_own && f_overlap(r_ws_lo, r_ws_hi, r_rs_lo, r_rs_hi)) begin
+                    if (w_rs_own && r_c_ovws_rs) begin
                         w_act = A_WAIT; w_wv = W_RSB;
                     end else begin
                         w_act = A_TAKE_EP;
@@ -670,6 +718,9 @@ module basalt_ctrl
                 w_act = A_WAIT; w_wv = w_own;
             end else if (w_hit) begin
                 w_act = A_HIT;
+            end else if ((r_lk_kind == K_WS) && !r_c_lastin) begin
+                // an early lookup that missed: alloc or pass waits for the strobes
+                w_act = A_DEFER;
             end else if (w_cls == BASALT_CL_LINE) begin
                 if ((r_lk_kind == K_RT) && !w_m_free) begin
                     w_act = A_WAIT; w_wv = W_MSHRS; w_why_mshr = 1'b1;
@@ -720,37 +771,60 @@ module basalt_ctrl
     assign rsv_set   = S;
     assign rsv_way   = (w_act == A_WALK_DIRTY) ? w_hway : w_vw;
 
-    // tag write: the reset sweep, an errored fill's invalidation, a verdict
+    // tag write: the reset sweep, an errored fill's invalidation, a verdict.
+    // Registered (basalt ISSUE-004): the verdict's write enables reached the
+    // eight tag RAMs' WE in 15 levels, 80% route, and missed 75 MHz on the
+    // Artix-7 -1 by up to 0.34 ns under the default flow. The write lands
+    // the cycle after its verdict; no pick is taken in that cycle (w_tw_pend
+    // in w_pick_slot), because the tag RAM reads the old entry when a read
+    // and a write of the same set meet. Nothing else reads the tags.
+    logic [WAYS-1:0]  w_tw_mask;
+    logic [SET_W-1:0] w_tw_set;
+    logic             w_tw_valid, w_tw_dirty;
     always_comb begin
-        tg_wr_mask  = '0;
-        tg_wr_set   = S;
-        tg_wr_valid = 1'b0;
-        tg_wr_dirty = 1'b0;
-        tg_wr_tag   = T;
+        w_tw_mask  = '0;
+        w_tw_set   = S;
+        w_tw_valid = 1'b0;
+        w_tw_dirty = 1'b0;
         if (!r_init_done) begin
-            tg_wr_mask = '1;
-            tg_wr_set  = r_init_set;
+            w_tw_mask = '1;
+            w_tw_set  = r_init_set;
         end else if (w_do_inv) begin
-            tg_wr_mask = WAYS'(1) << r_m_way[w_inv_m];
-            tg_wr_set  = r_m_set[w_inv_m];
+            w_tw_mask = WAYS'(1) << r_m_way[w_inv_m];
+            w_tw_set  = r_m_set[w_inv_m];
         end else begin
             case (w_act)
                 A_HIT: if (w_ws_b) begin               // a write hit: Dirty
-                    tg_wr_mask  = WAYS'(1) << w_hway;
-                    tg_wr_valid = 1'b1;
-                    tg_wr_dirty = 1'b1;
+                    w_tw_mask  = WAYS'(1) << w_hway;
+                    w_tw_valid = 1'b1;
+                    w_tw_dirty = 1'b1;
                 end
                 A_ALLOC: begin                           // the new line, owned
-                    tg_wr_mask  = WAYS'(1) << w_vw;
-                    tg_wr_valid = 1'b1;
-                    tg_wr_dirty = w_ws_b;
+                    w_tw_mask  = WAYS'(1) << w_vw;
+                    w_tw_valid = 1'b1;
+                    w_tw_dirty = w_ws_b;
                 end
                 A_WALK_CLEAN, A_WALK_DIRTY:              // evicted
-                    tg_wr_mask  = WAYS'(1) << w_hway;
+                    w_tw_mask  = WAYS'(1) << w_hway;
                 default: ;
             endcase
         end
     end
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
+            tg_wr_mask  <= '0;
+            tg_wr_set   <= '0;
+            tg_wr_valid <= 1'b0;
+            tg_wr_dirty <= 1'b0;
+            tg_wr_tag   <= '0;
+        end else begin
+            tg_wr_mask  <= w_tw_mask;
+            tg_wr_set   <= w_tw_set;
+            tg_wr_valid <= w_tw_valid;
+            tg_wr_dirty <= w_tw_dirty;
+            tg_wr_tag   <= T;
+        end
+    )
 
     // The replacement update, one cycle after its verdict (basalt ISSUE-003:
     // verdict -> rank read-modify-write in the same cycle ended the worst
@@ -874,7 +948,7 @@ module basalt_ctrl
     assign pw_wlast  = w_wf_last;
     assign w_wf_pop  = w_gnt_ws || (pw_wvalid && pw_wready);
 
-    assign s_axi_bvalid = (r_ws_st == W_B);
+    assign s_axi_bvalid = (r_ws_st == W_B) && !r_ws_hev;    // after the write's event
     assign s_axi_bid    = r_ws_id;
     assign s_axi_bresp  = r_ws_resp;
     assign s_axi_buser  = '0;
@@ -883,19 +957,25 @@ module basalt_ctrl
     assign ev_rd_hit_o    = w_rt_b && (w_act == A_HIT);
     assign ev_rd_miss_o   = w_rt_alloc;
     assign ev_wr_alloc_o  = w_ws_alloc;
-    assign ev_wr_hit_o    = w_ws_b && (w_act == A_HIT) && (w_cls == BASALT_CL_LINE);
-    assign ev_wr_merge_o  = w_ws_b && (w_act == A_HIT) && (w_cls != BASALT_CL_LINE);
+    // a write hit's event: at the verdict when the beats were all in, else
+    // held (r_ws_hev) until WLAST and sent in a cycle with no verdict, so it
+    // never shares ev_line / ev_aux with a lookup's event
+    wire w_ws_hit_now = w_ws_b && (w_act == A_HIT) && r_c_lastin;
+    wire w_hev_fire   = r_ws_hev && r_w_lastin && !r_lk_c;
+    wire w_hev_line   = (w_ws_cls == BASALT_CL_LINE);
+    assign ev_wr_hit_o    = (w_ws_hit_now && (w_cls == BASALT_CL_LINE)) || (w_hev_fire && w_hev_line);
+    assign ev_wr_merge_o  = (w_ws_hit_now && (w_cls != BASALT_CL_LINE)) || (w_hev_fire && !w_hev_line);
     assign ev_pass_rd_o   = w_rt_b && ((w_act == A_PASS) || (w_act == A_TAKE_EP));
     assign ev_pass_wr_o   = w_ws_b && ((w_act == A_PASS) || (w_act == A_TAKE_EP));
     assign ev_evict_o     = (w_act == A_WALK_CLEAN) || (w_act == A_WALK_DIRTY);
     assign ev_mshr_full_o = w_why_mshr;
     assign ev_vict_full_o = w_why_vic;
     assign ev_fallback_o  = (w_act == A_ALLOC) && w_fb;
-    assign ev_line_o      = r_lk_line;
+    assign ev_line_o      = w_hev_fire ? r_ws_lo : r_lk_line;
     assign ev_aux_o       = (w_act == A_ALLOC) ? 8'(w_m_idx)
-                          : w_ws_b ? (r_ws_len + 8'd1) : 8'(r_lk_e);
-    assign ev_whole_o     = (w_cls == BASALT_CL_LINE);
-    assign ev_write_o     = w_ws_b;
+                          : (w_ws_b || w_hev_fire) ? (r_ws_len + 8'd1) : 8'(r_lk_e);
+    assign ev_whole_o     = w_hev_fire ? w_hev_line : (w_cls == BASALT_CL_LINE);
+    assign ev_write_o     = w_ws_b || w_hev_fire;
     assign ev_ep_o        = (w_act == A_TAKE_EP);
     assign ev_dirty_o     = (w_act == A_WALK_DIRTY);
     assign ev_fill_o      = m_arvalid && m_arready && !r_ar_pass;
@@ -909,8 +989,10 @@ module basalt_ctrl
                 r_ws_wt <= 1'b1;
                 r_ws_wv <= w_wv;
             end
+            A_DEFER: r_ws_try <= 1'b1;
             A_HIT, A_ALLOC: begin
                 r_ws_st  <= W_ARR;
+                r_ws_hev <= !r_c_lastin;
                 r_ws_set <= S;
                 r_ws_way <= (w_act == A_HIT) ? w_hway : w_vw;
                 r_ws_vh  <= (w_act == A_ALLOC) && w_vdirty;
@@ -955,6 +1037,8 @@ module basalt_ctrl
             r_ws_resp   <= '0;
             r_w_lastin  <= 1'b0;
             r_w_allstrb <= 1'b1;
+            r_ws_try    <= 1'b0;
+            r_ws_hev    <= 1'b0;
             r_rs_st     <= R_IDLE;
             r_rs_wt     <= 1'b0;
             r_rs_wv     <= '0;
@@ -1048,6 +1132,7 @@ module basalt_ctrl
             end
 
             // ----- the write slot -----
+            if (w_hev_fire) r_ws_hev <= 1'b0;
             if (w_w_hs) begin
                 r_w_lastin  <= s_axi_wlast;
                 r_w_allstrb <= r_w_allstrb && (&s_axi_wstrb);
@@ -1056,6 +1141,7 @@ module basalt_ctrl
                 W_IDLE: if (w_aw_hs) begin
                     r_ws_st     <= W_LOOK;
                     r_ws_wt     <= 1'b0;
+                    r_ws_try    <= 1'b0;
                     r_w_lastin  <= 1'b0;
                     r_w_allstrb <= 1'b1;
                 end
@@ -1078,7 +1164,7 @@ module basalt_ctrl
                     r_ws_st   <= W_B;
                     r_ws_resp <= pw_bresp;
                 end
-                default: if (s_axi_bready) r_ws_st <= W_IDLE;   // W_B
+                default: if (s_axi_bvalid && s_axi_bready) r_ws_st <= W_IDLE;   // W_B
             endcase
 
             // ----- the read slot -----

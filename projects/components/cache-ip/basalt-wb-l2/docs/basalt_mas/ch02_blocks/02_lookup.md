@@ -30,7 +30,7 @@
 In each pick cycle (the cycle after a verdict, or any idle cycle):
 
 1. **An errored fill's invalidation** takes the cycle first: one tag write, no lookup (Chapter 2.4).
-2. Otherwise **round robin by class** among: the read table, the write slot (its first lookup, or a step of its walk), and the read slot's walk.
+2. Otherwise **round robin by class** among: the read table, the write slot (its first lookup, from the cycle after its AW; a deferred lookup once its WLAST is in; or a step of its walk), and the read slot's walk.
 3. **Within the read table**, onyx's `slot_pick`: the lowest eligible entry, or the turn-holder (first eligible at or after `r_rt_ptr`) once `r_rt_ovt` reaches `SLOT_PICK_T`, so an eligible entry is passed at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` times (Chinnakonda §9.3 asks for oldest-first; this is the bounded form the family uses).
 
 ## The verdict
@@ -70,4 +70,6 @@ After the last line the burst goes to memory whole (a read through the read slot
 
 ## Tag writes
 
-The one write port is shared by the reset sweep, an errored fill's invalidation (in a pick cycle) and the verdict (in its own cycle); they never coincide.
+The one write port is shared by the reset sweep, an errored fill's invalidation (in a pick cycle) and the verdict (in its own cycle); they never coincide. The write is registered and lands the cycle after (ISSUE-004: the verdict's write enables to the tag RAMs were the Artix-7's worst path once the owner compares were registered). The pick waits out that cycle, since a tag RAM read of the set being written returns the old entry.
+
+**The owner compares are registered in the compare cycle** (ISSUE-004): each MSHR's and victim entry's line and set against the request's, and the write and read slots' ranges. The verdict cycle combines them with the owners' live busy and state bits. This is exact. Every compared field is written only by a verdict, which lands before the next pick, or by an AW, which needs the write slot idle, so a write slot that took an AW during the lookup owns nothing at its verdict. ISSUE-003 had registered the busy bits as well, and that was stale: a release in that cycle looked busy, and the onyx pair rig measured more replacement fallbacks and MSHR-full waits.

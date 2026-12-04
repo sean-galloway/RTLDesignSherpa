@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 sean galloway
+"""basalt_top latency probe (basalt ISSUE-002; MAS Chapter 3.1).
+
+One transaction at a time, the BFMs at zero delay (the 'fast' profile), so
+every number is basalt's own path and repeats exactly. Each transaction is
+timed at basalt's pins on the cycle edges where the handshakes happen:
+
+- a write: AW handshake to B handshake at the slave port, with the last W
+  handshake in between (so `B - WLAST` is what basalt adds after the data is
+  in);
+- a read: AR handshake to the last R handshake;
+- a write basalt passes to memory: the same at the master port, which is
+  memory's own AW-to-B (the no-L2 reference for the same burst).
+
+The kinds, in order on a cold cache: a whole-line write that allocates, the
+same line written again (a hit), a one-beat partial write to it (a partial
+hit), a read of it (a read hit), a Device write elsewhere (passed through),
+and a read of a cold line (a miss). Each kind runs on several lines; the
+data is checked by the shadow as in the transparency test.
+
+Each sample is the cycle count between the two handshake edges. The test
+compares every kind's value against the expectation in LATENCY (exact: the
+profile has no randomness), so a change to a path shows up as a changed
+number here before it shows up on a rig.
+"""
+import cocotb
+from cocotb.triggers import RisingEdge
+
+from .basalt_top_tb import BasaltTopTB, LINE, INCR, CACHE_WB
+
+# Cycles between handshake edges (MAS Chapter 3.1, the default parameters,
+# the 'fast' profile: memory's BFM answers after response_delay 1).
+#   aw_b    AW handshake to B handshake
+#   wl_b    last W handshake to B handshake
+#   ar_rl   AR handshake to the last R handshake
+#   mem_aw_b  memory's own AW to B at the master port (pass-through only)
+# Before ISSUE-002's early lookup a whole-line write hit took 21 / 13
+# (lookup after WLAST, then the copy) and a one-beat partial hit 7 / 6.
+LATENCY = {
+    'wr_line_alloc': {'aw_b': 21, 'wl_b': 13},
+    'wr_line_hit':   {'aw_b': 13, 'wl_b': 5},
+    'wr_part_hit':   {'aw_b': 6,  'wl_b': 5},
+    'rd_line_hit':   {'ar_rl': 16},
+    'wr_dev_pass':   {'aw_b': 21, 'wl_b': 13, 'mem_aw_b': 10},
+    'rd_line_miss':  {'ar_rl': 21},
+}
+
+
+class BasaltLatencyTB(BasaltTopTB):
+
+    LINES = 4
+
+    def __init__(self, dut):
+        super().__init__(dut)
+        self.ev = {}           # name -> list of cycle numbers, in order
+        self.samples = {}      # kind -> list of dicts
+
+    async def setup_clocks_and_reset(self):
+        await super().setup_clocks_and_reset()
+        cocotb.start_soon(self._probe())
+
+    async def _probe(self):
+        d = self.dut
+        pairs = {
+            'aw': (d.s_axi_awvalid, d.s_axi_awready, None),
+            'wl': (d.s_axi_wvalid, d.s_axi_wready, d.s_axi_wlast),
+            'b': (d.s_axi_bvalid, d.s_axi_bready, None),
+            'ar': (d.s_axi_arvalid, d.s_axi_arready, None),
+            'rl': (d.s_axi_rvalid, d.s_axi_rready, d.s_axi_rlast),
+            'm_aw': (d.m_axi_awvalid, d.m_axi_awready, None),
+            'm_b': (d.m_axi_bvalid, d.m_axi_bready, None),
+        }
+        for k in pairs:
+            self.ev[k] = []
+        while True:
+            await RisingEdge(d.aclk)
+            for k, (v, r, q) in pairs.items():
+                if int(v.value) and int(r.value) and (q is None or int(q.value)):
+                    self.ev[k].append(self.now)
+
+    def _mark(self):
+        return {k: len(v) for k, v in self.ev.items()}
+
+    def _since(self, mark, k):
+        return self.ev[k][mark[k]:]
+
+    def _record(self, kind, mark, write, mem=False):
+        s = {}
+        if write:
+            aw, wl, b = self._since(mark, 'aw'), self._since(mark, 'wl'), self._since(mark, 'b')
+            if len(aw) != 1 or len(wl) != 1 or len(b) != 1:
+                self._fail(f"{kind}: expected one AW/WLAST/B, saw {len(aw)}/{len(wl)}/{len(b)}")
+                return
+            s['aw_b'] = b[0] - aw[0]
+            s['wl_b'] = b[0] - wl[0]
+            if mem:
+                maw, mb = self._since(mark, 'm_aw'), self._since(mark, 'm_b')
+                if len(maw) != 1 or len(mb) != 1:
+                    self._fail(f"{kind}: expected one memory AW/B, saw {len(maw)}/{len(mb)}")
+                    return
+                s['mem_aw_b'] = mb[0] - maw[0]
+        else:
+            ar, rl = self._since(mark, 'ar'), self._since(mark, 'rl')
+            if len(ar) != 1 or len(rl) != 1:
+                self._fail(f"{kind}: expected one AR/RLAST, saw {len(ar)}/{len(rl)}")
+                return
+            s['ar_rl'] = rl[0] - ar[0]
+        self.samples.setdefault(kind, []).append(s)
+
+    async def _settle(self):
+        await self.wait_clocks('aclk', 40)
+
+    async def _one(self, kind, shape, write, strb=None, mem=False):
+        await self._settle()
+        mark = self._mark()
+        if write:
+            await self._write(1, shape=shape, strb=strb)
+        else:
+            await self._read(1, shape=shape)
+        await self._settle()
+        self._record(kind, mark, write, mem)
+
+    async def run(self) -> bool:
+        sets = self.cache_kb * 1024 // (LINE * self.ways)
+        # lines in distinct sets, so no allocation evicts another probe line
+        lines = [(7 + 5 * k) % sets * LINE for k in range(self.LINES)]
+        far = [(3 + 5 * k) % sets * LINE + sets * LINE for k in range(self.LINES)]
+        cold = [(11 + 5 * k) % sets * LINE + 2 * sets * LINE for k in range(self.LINES)]
+        for k in range(self.LINES):
+            x = lines[k]
+            await self._one('wr_line_alloc', ('line', x, 7, 3, INCR, CACHE_WB), True, strb=0xFF)
+            await self._one('wr_line_hit', ('line', x, 7, 3, INCR, CACHE_WB), True, strb=0xFF)
+            await self._one('wr_part_hit', ('part', x + 8, 0, 3, INCR, CACHE_WB), True, strb=0x0F)
+            await self._one('rd_line_hit', ('line', x, 7, 3, INCR, CACHE_WB), False)
+            await self._one('wr_dev_pass', ('dev', far[k], 7, 3, INCR, 0x0), True, strb=0xFF, mem=True)
+            await self._one('rd_line_miss', ('line', cold[k], 7, 3, INCR, CACHE_WB), False)
+        await self._readback()
+        return not self.errors and self.mismatches == 0
+
+    def table(self):
+        rows = []
+        for kind, ss in self.samples.items():
+            keys = sorted({k for s in ss for k in s})
+            vals = {k: sorted(s[k] for s in ss) for k in keys}
+            rows.append((kind, {k: (v[0], v[-1]) for k, v in vals.items()}))
+        return rows

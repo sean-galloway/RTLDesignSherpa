@@ -32,13 +32,15 @@ The dependencies between the actions, and why they form no cycle (T6). Chinnakon
 | a fill's beats | the write port | at most one write burst |
 | a victim copy | port B | nothing else |
 | a hit job | port A | the other hit jobs ahead of it |
-| a write's array beats | the victim copy, the fence, the write port | the rows above; at most one fill burst |
+| a write's array beats | the victim copy, the fence, the write port; for a hit looked up before its `WLAST`, its own upstream W beats | the rows above; at most one fill burst; the upstream W of that write |
 | a victim drain or pass-through write | the master write side, memory W / B | memory (and, for a pass-through write, the upstream W beats of that write) |
 | a pass-through read | memory R; a ring longer than 8 beats, upstream R | memory |
 | a read's beats upstream | onyx accepting R | onyx (Chapter 2.5) |
 | a new read | a free read-table entry | the last row |
 
 : Table 2.9: What waits on what
+
+A request that waits on the write slot as its line's owner can therefore wait on that write's upstream W, as it already could behind a pass-through write. That is a wait on the write's own beats. AXI's dependency rules only forbid a master from waiting on `AWREADY` or `WREADY` before it sends W; they do not forbid it holding W on a read of its own. A master that gives basalt a write's AW and then holds that write's W until a read of the same line returns would deadlock with basalt. Neither onyx nor the rigs' engines do that.
 
 Nothing in the table waits on upstream R except the last two rows and a pass-through read longer than 8 beats, and only new reads wait on those. A write's `BRESP` therefore never depends on `s_axi_rready`, and memory's R channel never does either, outside that recorded limit.
 

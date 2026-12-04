@@ -32,7 +32,7 @@ Codes start at `0x30` (amber uses `0x00`-`0x09`, jet `0x10`-`0x16`, onyx `0x20`-
 | `0x30` | `RD_HIT` | read verdict `HIT` | `[39:32]` read-table entry |
 | `0x31` | `RD_MISS` | read verdict `ALLOC` | `[39:32]` MSHR |
 | `0x32` | `WR_ALLOC` | write verdict `ALLOC` | none |
-| `0x33` | `WR_MERGE` | write verdict `HIT` | `[39:32]` beats, `[40]` a whole-line write |
+| `0x33` | `WR_MERGE` | write verdict `HIT`; a hit looked up before its `WLAST`: the first cycle after `WLAST` with no verdict (Chapter 2.6) | `[39:32]` beats, `[40]` a whole-line write |
 | `0x34` | `PASS` | verdict `PASS` or `TAKE` | `[32]` write, `[33]` end point (walked) |
 | `0x35` | `EVICT` | a walk step invalidates a held line | `[32]` dirty, `[33]` by the write slot |
 | `0x36` | `FILL` | fill AR handshake on the master port | `[39:32]` `ARID` |
@@ -43,7 +43,7 @@ Codes start at `0x30` (amber uses `0x00`-`0x09`, jet `0x10`-`0x16`, onyx `0x20`-
 
 : Table 4.1: MonBus event classes
 
-The verdict classes are exclusive (one verdict a cycle); `FILL` and the drain classes can land in the same cycle as a verdict, which the holders absorb.
+The verdict classes are exclusive (one verdict a cycle, and an early write hit's held event goes out in a cycle with none); `FILL` and the drain classes can land in the same cycle as a verdict, which the holders absorb.
 
 **Masks** (the ocelus layers; enables 1 = on, masks bit set = drop): `mon_cfg_enable`, `mon_cfg_perf_enable`, `mon_cfg_error_enable`, `mon_cfg_pkt_mask[type]`, `mon_cfg_perf_mask[code[3:0]]`, `mon_cfg_error_mask[code[3:0]]`, and the content filter, an inclusive address window (`mon_cfg_addr_win_*`) on the event's line base. A masked or filtered event enters no holder and is not counted as lost; the drop report is never windowed. `USE_MONITOR = 0` ties the observer off; the counters stay.
 

@@ -597,6 +597,9 @@ module formal_basalt_top (
                                 && !(x_tg_valid && (x_tg_tag == A[31:10]) && x_tg_dirty);
     end endgenerate
     wire w_vic_b_a = m_b_hs && (m_bid == 2'd0) && (r_mw_addr[0][31:6] == LA);
+    // the victim entry was reserved for A's line in the previous cycle
+    logic r_rsv_a = 1'b0;
+    always_ff @(posedge clk) r_rsv_a <= aresetn && x_rsv_valid && (x_rsv_line == LA);
     always_ff @(posedge clk) begin
         if (!aresetn) begin
             g_held <= 2'b00; g_dirty <= 2'b00; g_vpend <= 1'b0;
@@ -710,9 +713,11 @@ module formal_basalt_top (
             ap_t5_alloc: assert(!w_own_m0 && !w_own_m1 && !w_own_v && !w_own_rs
                                 && !(w_own_ws && (x_lk_kind != 2'd1)));
         // T2: a dirty copy of A's line that leaves the array is held by the
-        // victim entry until its memory write is answered
+        // victim entry until its memory write is answered. The eviction's tag
+        // write is registered (basalt ISSUE-004) and lands the cycle after
+        // its verdict, which is where the victim entry was reserved.
         if (g_vpend) ap_t2_dirty: assert(w_own_v);
-        if (|w_evict_dirty) ap_t2_rsv: assert(x_rsv_valid && (x_rsv_line == LA));
+        if (|w_evict_dirty) ap_t2_rsv: assert(r_rsv_a);
         // a drain answered with an error is counted once (VICT_ERR), an
         // OKAY drain never; the count trails the port by the B skid
         ap_vict_err: assert((x_cnt_vict_err <= r_verr) && (r_verr - x_cnt_vict_err <= 32'd2));
@@ -792,14 +797,20 @@ module formal_basalt_top (
 `endif
 `ifdef INIT_TASK
     // the reset sweep leaves every tag entry invalid when the controller
-    // first looks up (the warm-start tasks begin from that state)
+    // first looks up (the warm-start tasks begin from that state). The tag
+    // write is registered (basalt ISSUE-004), so the last set's write lands
+    // the cycle after r_init_done rises, and that cycle takes no pick: the
+    // first lookup is the cycle after the rise, which is where this checks.
     logic w_init_bad;
     always_comb begin
         w_init_bad = 1'b0;
         for (int st = 0; st < 16; st++)
             if (x_tag0[st][23] || x_tag1[st][23]) w_init_bad = 1'b1;
     end
-    always_ff @(posedge clk) if (f_past_valid && aresetn && x_init_done && !$past(x_init_done))
+    logic r_init_rose = 1'b0;
+    always_ff @(posedge clk)
+        r_init_rose <= aresetn && x_init_done && f_past_valid && !$past(x_init_done);
+    always_ff @(posedge clk) if (aresetn && r_init_rose)
         ap_init_invalid: assert(!w_init_bad);
     always_ff @(posedge clk) if (aresetn) cp_init_rise: cover(x_init_done && !$past(x_init_done));
 `endif

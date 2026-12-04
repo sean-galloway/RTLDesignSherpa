@@ -339,13 +339,26 @@ module basalt_rtab
     logic [EW-1:0] r_rp_ptr;
 
     // ready: the entry's next beat (k = r_kout[e], word r_wd[e]) is in
-    function automatic logic f_beat_rdy(input int e, input logic [8:0] k);
-        if (r_src_hit[e])
-            return (9'(r_hcnt[e]) > k);
-        if (r_pass[e])
-            return (r_mcnt[e] > k);
-        return (r_mcnt[e] > 9'(r_wd[e]));
+    function automatic logic f_rdy(input logic src_hit, input logic pass,
+                                   input logic [8:0] hcnt, input logic [8:0] mcnt,
+                                   input logic [8:0] k, input logic [BW-1:0] wd);
+        if (src_hit)
+            return (hcnt > k);
+        if (pass)
+            return (mcnt > k);
+        return (mcnt > 9'(wd));
     endfunction
+
+    // r_brdy[e] is f_rdy on the entry's registers, held a cycle ahead
+    // (basalt ISSUE-004): the next cycle's value is computed from each
+    // counter's next value, for both outcomes of this cycle's push, so the
+    // pick starts from a flop instead of twelve 9-bit compares (the
+    // compares, the priority encode and the push enables were 17-18 levels
+    // at 75 MHz on the Artix-7 -1). Only the push select is after the pick.
+    // The source bits are this cycle's: a verdict sets them while every
+    // count of the entry is 0 and r_kout is 0, so the readiness is 0 under
+    // either source; an accept clears the entry.
+    logic [NR-1:0] r_brdy, w_brdy_n;
 
     // each entry's word after its next push, from its own registers
     always_comb begin
@@ -367,14 +380,14 @@ module basalt_rtab
         logic [EW-1:0] lo_i, hi_i;
         lo_v = 1'b0; hi_v = 1'b0; lo_i = '0; hi_i = '0;
         for (int e = NR - 1; e >= 0; e--) begin
-            if (r_vld[e] && r_act[e] && !r_done[e] && f_beat_rdy(e, r_kout[e])) begin
+            if (r_vld[e] && r_act[e] && !r_done[e] && r_brdy[e]) begin
                 lo_v = 1'b1; lo_i = EW'(e);
                 if (EW'(e) >= r_rp_ptr) begin
                     hi_v = 1'b1; hi_i = EW'(e);
                 end
             end
         end
-        if (r_rp_act && f_beat_rdy(int'(r_rp_e), r_kout[r_rp_e])) begin
+        if (r_rp_act && r_brdy[r_rp_e]) begin
             w_rp_vld = 1'b1;
             w_rp_e   = r_rp_e;
         end else begin
@@ -391,7 +404,7 @@ module basalt_rtab
     logic [DW-1:0] w_rdata;
     logic [1:0]    w_rresp;
     // pick stage: the pick only names an entry whose next beat is in
-    // (f_beat_rdy on that entry's r_kout, both branches above), so it
+    // (r_brdy, both branches above), so it
     // advances whenever the read stage has room
     assign w_s2_rdy = !r_s2_v || w_rs_ready;
     assign w_s2_out = r_s2_v && w_rs_ready;
@@ -417,6 +430,24 @@ module basalt_rtab
         end
     end
     assign ev_r_last_o = w_s2_out && r_s2_last;
+
+    always_comb begin
+        for (int e = 0; e < NR; e++) begin
+            logic       pe;
+            logic [8:0] hc_n, mc_n;
+            pe   = w_push && (w_rp_e == EW'(e));
+            hc_n = 9'(r_hcnt[e]) + 9'(r_he_cap && (r_he_cap_e == EW'(e)));
+            mc_n = r_mcnt[e] + 9'(mw_valid && (mw_entry == EW'(e)));
+            if (w_ar_pop && (w_free_idx == EW'(e)))
+                w_brdy_n[e] = 1'b0;
+            else if (pe)
+                w_brdy_n[e] = f_rdy(r_src_hit[e], r_pass[e], hc_n, mc_n,
+                                    r_kout[e] + 9'd1, w_wd_nxt[e]);
+            else
+                w_brdy_n[e] = f_rdy(r_src_hit[e], r_pass[e], hc_n, mc_n,
+                                    r_kout[e], r_wd[e]);
+        end
+    end
 
     logic [RW-1:0] w_r_q;
     gaxi_skid_buffer #(.DATA_WIDTH(RW), .DEPTH(2)) u_r_skid (
@@ -463,6 +494,7 @@ module basalt_rtab
             r_rp_act      <= 1'b0;
             r_rp_e        <= '0;
             r_rp_ptr      <= '0;
+            r_brdy        <= '0;
             for (int e = 0; e < NR; e++) begin
                 r_wv[e]   <= '0;
                 r_hcnt[e] <= '0;
@@ -530,6 +562,8 @@ module basalt_rtab
                     r_hs[r_he_cap_e] <= 1'b0;
                 end
             end
+
+            r_brdy <= w_brdy_n;
 
             // memory beats
             if (mw_valid)

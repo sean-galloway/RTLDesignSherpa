@@ -26,8 +26,8 @@
 //   - No reset on the array (house SRAM rule); the controller's reset
 //     sweep writes valid = 0 into every set before the first lookup.
 //   - Read-before-write: a read of the set written at the same edge
-//     returns the OLD entry. The controller never looks up in the cycle a
-//     verdict writes (one lookup per three cycles), so it never sees one.
+//     returns the OLD entry. The controller takes no pick in the cycle a
+//     registered tag write lands (basalt ISSUE-004), so it never sees one.
 //==============================================================================
 
 module basalt_tag_array #(
