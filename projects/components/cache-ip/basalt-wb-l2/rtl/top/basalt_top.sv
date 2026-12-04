@@ -76,7 +76,7 @@ module basalt_top
     localparam int V      = VICTIM_DEPTH,
     localparam int EW     = (NR > 1) ? $clog2(NR) : 1,
     localparam int VW     = (V > 1) ? $clog2(V) : 1,
-    localparam int NB     = M + V + 2
+    localparam int NB     = M + V + 3
 ) (
     input  logic            aclk,
     input  logic            aresetn,

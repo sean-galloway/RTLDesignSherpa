@@ -232,7 +232,7 @@ primitives only, filelists registered in `bin/filelists.toml`, resets on the
 | Read side | `basalt_rtab` | The AR skid and the read table (one entry per accepted read: the park list and the T3 ID-order table), each read's own line buffers, the hit engine on data-array port A, and the R pick, so nothing inside basalt waits on `s_axi_rready` (T6). |
 | Tag array | `basalt_tag_array` | Valid / Dirty / tag per way, one block RAM per way; lookup port and update port. |
 | Data array | `l1_data_array` (reused) | Per-way line storage at the bus width. |
-| Lookup and control | `basalt_ctrl` | The pick, the lookup and its verdict, the owner compare (T5), the miss file (`MSHR_COUNT` entries, CAM by line, one back-side `ARID` per entry), the write slot (the one upstream write, its W line buffer and `BRESP` timing, T4), the read slot (pass-through and Device reads), memory AR and R routing, the array write port. |
+| Lookup and control | `basalt_ctrl` | The pick, the lookup and its verdict, the owner compare (T5), the miss file (`MSHR_COUNT` entries, CAM by line, one back-side `ARID` per entry), the two write slots (two upstream writes in AW order, the W line buffer and `BRESP` timing, T4; ISSUE-005), the read slot (pass-through and Device reads), memory AR and R routing, the array write port. |
 | Victim buffer | `basalt_victim` | Dirty victims reserved at their verdict, copied out through port B, drained oldest-first, several outstanding, with the pass-through write on the same master write sequencer. |
 | Replacement | `l1_repl` (reused) | LRU / tree-PLRU / FIFO / RANDOM by parameter. |
 | Back end | `axi4_master_rd` / `axi4_master_wr` (house) | The registered master skids. |

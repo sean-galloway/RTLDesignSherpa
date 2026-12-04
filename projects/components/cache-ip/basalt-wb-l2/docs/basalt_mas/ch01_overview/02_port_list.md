@@ -31,7 +31,7 @@
 | `aresetn` | in | 1 | active low, asynchronous assert, through the `ALWAYS_FF_RST` macros |
 | `s_axi_ar*` | in / out | AXI4 AR | from onyx's `mem_ar*`; `s_axi_arready` from a skid |
 | `s_axi_r*` | out / in | AXI4 R | `s_axi_rvalid` registered |
-| `s_axi_aw*` | in / out | AXI4 AW | `s_axi_awready` low from an AW's take to its `BRESP` |
+| `s_axi_aw*` | in / out | AXI4 AW | `s_axi_awready` low while both write slots hold a write (an AW's take to its `BRESP`) |
 | `s_axi_w*` | in / out | AXI4 W | `s_axi_wready` from the W line buffer |
 | `s_axi_b*` | out / in | AXI4 B | `s_axi_bvalid` registered |
 | `m_axi_ar*`, `m_axi_r*` | out / in | AXI4 AR / R | `axi4_master_rd` |

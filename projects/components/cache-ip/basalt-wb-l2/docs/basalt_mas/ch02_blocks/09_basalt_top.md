@@ -28,7 +28,7 @@
 | Unit | Job |
 |---|---|
 | `basalt_rtab` | AR skid, read table (park list and ID-order table), per-entry line buffers, hit engine on port A, R pick and R skid |
-| `basalt_ctrl` | pick, lookup and verdict, MSHRs, write slot (AW, W line buffer, `BRESP`), read slot, memory AR mux, memory R routing, the data array's write port |
+| `basalt_ctrl` | pick, lookup and verdict, MSHRs, the two write slots (AW, W line buffer, `BRESP`), read slot, memory AR mux, memory R routing, the data array's write port |
 | `basalt_tag_array` | Valid / Dirty / tag, one block RAM per way |
 | `basalt_victim` | victim buffer, copy engine on port B, master write sequencer |
 | `basalt_counters` | exact counters (Chapter 4.2) |

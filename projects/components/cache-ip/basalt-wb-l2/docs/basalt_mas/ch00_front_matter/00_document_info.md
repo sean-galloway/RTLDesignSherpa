@@ -47,7 +47,7 @@ This document is the Micro-Architecture Specification (MAS) for `basalt`, the sh
 
 **Verdict.** The lookup's decision: `HIT`, `ALLOC`, `PASS`, `TAKE` or `WAIT`.
 
-**Owner.** The one structure holding a line in flight: an MSHR, a victim entry, the write slot or the read slot (a slot may own a range of lines) (HAS 3.2).
+**Owner.** The one structure holding a line in flight: an MSHR, a victim entry, a write slot or the read slot (a slot may own a range of lines) (HAS 3.2).
 
 **Wait vector.** The owner and resource busy bits a waiting request is waiting on; it is offered again when one clears.
 

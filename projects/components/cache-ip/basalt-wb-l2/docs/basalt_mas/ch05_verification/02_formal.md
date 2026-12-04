@@ -43,8 +43,9 @@
 | `ap_vict_err` | a drain answered with an error is counted once (`VICT_ERR`), an OKAY drain never |
 | `ap_t3_order` | the beats of a read return in order and whole behind the same-ID reads ahead of it (RLAST on its last beat) |
 | `ap_t5_mm`, `ap_t5_mv` | two MSHRs never hold `A`'s line together, nor an MSHR and the victim entry |
-| `ap_t5_wsrs` | the write slot's and the read slot's ranges never both cover `A`'s line |
-| `ap_t5_alloc` | an allocation of `A`'s line starts only when no MSHR, victim entry, read-slot range or (other) write-slot range holds it |
+| `ap_t5_wsrs` | a write slot's and the read slot's ranges never both cover `A`'s line |
+| `ap_t5_ww` | the two write slots' ranges never both cover `A`'s line (ISSUE-005) |
+| `ap_t5_alloc` | an allocation of `A`'s line starts only when no MSHR, victim entry, read-slot range or write-slot range (other than the allocating slot's own) holds it |
 | `ap_dev_endpoint` | a pass access (ARID `MSHR_COUNT` or AWID `VICTIM_DEPTH`) touching `A`'s line reaches memory only when no way, MSHR or victim entry holds the line |
 | `ap_fence` | no array write to a `{set, way}` while a hit job naming it has not finished its array read |
 | `ap_fill_after_vic` | a fill never writes a way whose victim has not been copied out |
@@ -52,7 +53,7 @@
 | `ap_mem_r_why` | behind the R skid, a fill beat waits only while the write slot holds the array write port |
 | `ap_mem_r_free` | at the port, a fill beat waits at most `FILL_BEATS` (8) consecutive cycles, except while a pass read longer than 8 beats holds memory R: from its AR until its last beat leaves the R skid (the recorded v1 limit, MAS 2.8; `cp_long_pass_hold` shows it) |
 | `ap_park_ovt` | an eligible read-table entry is passed by other read-table picks at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` = 6 times |
-| protocol | memory ARIDs and AWIDs in range and one outstanding per ID; one upstream write at a time; B only after the write's last W beat, with its AWID; R only for an outstanding ID; no EXOKAY on R or B; R, B, memory AR, AW and W payloads stable until taken |
+| protocol | memory ARIDs and AWIDs in range and one outstanding per ID; at most two upstream writes at a time (`ap_one_write` keeps its name); B in AW order, only after the write's last W beat, with its AWID; R only for an outstanding ID; no EXOKAY on R or B; R, B, memory AR, AW and W payloads stable until taken |
 
 : Table 5.2: Formal properties
 
@@ -105,6 +106,8 @@ Every property was checked against a mutant of the flat (the RTL tree is never e
 | `ap_t5_alloc` | MSHRs dropped from the lookup's owner check | window | 17 |
 | `ap_t5_mv` | the victim entry dropped from the owner check | window | 30 |
 | `ap_t5_wsrs` | a read end point no longer waits on an overlapping write slot | window | 8 |
+| `ap_t5_ww` | the write slots dropped from the lookup's owner check (ISSUE-005) | window | 10 |
+| `ap_t5_alloc` | the write slots dropped from the lookup's owner check (ISSUE-005) | window | 9 |
 | `ap_dev_endpoint` | the read slot skips its walk (TAKE_EP straight to issue) | window | 13 |
 | `ap_dev_endpoint` | a walk passes a dirty line without evicting it | window, narrow | 30 |
 | `ap_fence` | the write slot's array write ignores the fence | window, narrow | 28 |
@@ -118,9 +121,9 @@ Every property was checked against a mutant of the flat (the RTL tree is never e
 | `ap_mem_ar_one` | an MSHR's fill AR reissued while it is outstanding | window | 13 |
 | `ap_mem_awid` | the pass write issued on AWID 2 | window | 9 |
 | `ap_mem_aw_one` | the sequencer holds AWVALID through its W beats | window | 10 |
-| `ap_one_write` | AWREADY also high while the B is waiting | window | 13 |
-| `ap_b_after_w` | BVALID also high in W_LOOK | window | 4 |
-| `ap_bid` | BID with bit 0 flipped | window | 13 |
+| `ap_one_write` | AWREADY high whatever the next slot's state (ISSUE-005) | window | 5 |
+| `ap_b_after_w` | BVALID also high in the oldest slot's W_LOOK (ISSUE-005) | window | 4 |
+| `ap_bid` | BID taken from the younger slot (ISSUE-005) | window | 13 |
 | `ap_rid_out` | RID with bit 0 flipped | window | 14 |
 | `ap_no_exokay` | BRESP with bit 0 forced | window | 13 |
 | `ap_r_stable` | skid payload bit 0 flips when a beat arrives behind a waiting head | window | 15 |

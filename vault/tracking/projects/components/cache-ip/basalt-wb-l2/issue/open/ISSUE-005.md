@@ -48,3 +48,85 @@ growing size:
   strobes turn out partial, it falls back to a fill-and-merge.
 - A second write slot (two W line buffers), so a write can be taken while
   the previous one is copied.
+
+## Result (2026-12-04)
+
+**What dominated.** Per line in the rig (b) write pass (the 2026-12-03 A/B
+run): basalt 22.0 cycles at depth 4 and at depth 16 alike, the bypass 8.3,
+which is the 8 W beats of a line. 22 is one allocating write's AW-to-B time,
+21 cycles at zero delay (`test_basalt_latency`). So basalt was running one
+write at a time. The lookup after `WLAST` was only part of each write's
+time. The owner chose the second write slot (2026-12-04).
+
+**The change** (`basalt_ctrl`, MAS 2.6): two write slots.
+- Three one-bit pointers alternate between the slots: AW, W (until
+  `WLAST`), and B (the oldest write). Writes are taken, fed and answered
+  in AW order.
+- The W line buffer holds two lines (16 beats). Only the slot whose beats
+  are at its head (`r_wd`) copies them or sends them to memory.
+- The younger write is looked up only once the older one has its verdict.
+  From then the older owns its line, so a younger write to the same line
+  waits on the older's busy bit and cannot overtake it.
+- Each slot has its own busy bit (`NB` = M + V + 3; `basalt_rtab`'s
+  default 13). A read waiting on one write is offered again when that write
+  is done, not when both slots are idle.
+- A pass-through or end-point write goes to memory only while the other
+  slot has none waiting for memory's BRESP (one write per ID on the master
+  port).
+
+The first version deadlocked with both slots in W_ISSUE: the memory port
+was also held back for a younger slot in W_ISSUE, which holds nothing.
+Fixed before any result below.
+
+**Simulation.** `test_basalt_latency` adds a stream: 16 allocating
+whole-line writes from four writers at once. From the first AW to the last
+B: **351 cycles with one slot** (the committed RTL, run on the same test),
+**183 with two**. Of that, 128 is the 16 x 8 W beats. Every single-transaction
+latency in MAS Table 3.2 is unchanged.
+
+**Rig (b), Nexys A7** (`basalt_granite_2026-12-04.bit`, AltSpreadLogic_high,
+md5 dbea0a7c; `results/budget_2026-12-04/`):
+- Three placements: +0.548 / +0.503 / +0.073 ns, 0 failing endpoints, 45,862
+  LUTs. The thinnest is Explore's, in the read table's R pick (`r_brdy` to
+  `r_rp_ptr`), which this change did not touch.
+- The smoke passed (walk, init, write_read, memtest 128 MB).
+- The A/B (`results/basalt_ab_20261204_070956.json`) passed 30/30.
+
+| Region | Write pass before (basalt / bypass) | After | Cycles per line after (bypass 8.3) |
+|---|---|---|---|
+| 16 KB - 128 KB (fit), depth 4 and 16 | 2.61-2.64 | 1.31-1.32 | 11.0 |
+| 256 KB, depth 4 and 16 | 3.18 | 1.81 | 15.0 |
+| 1 MB, depth 4 and 16 | 3.59 | 2.17 | 18.0 |
+| any region, depth 1 | 0.98-1.27 | unchanged | |
+
+: Rig (b) write pass, counter and fixed ID alike
+
+Every read ratio is within 0.02 of the previous run's. In the fit rows
+basalt is now 2.7 cycles a line over the bypass; where those cycles go has
+not been measured. Over capacity, the victims' drains add memory writes to
+the same pass (the same as before).
+
+**Rig (a), Genesys2 SEL 6** (`ref_onyxl2_l2e_2026-12-04.bit`, sha256
+64f881acca921716; WNS +0.376 ns at 100 MHz, worst path in the jet-prime
+L1). All 21 steps rc 0.
+
+- Criterion 4 holds: every row has 0 errors, and all single-core and
+  dfirst CRCs equal SEL 4's. The dual disjoint row differs as on every
+  build, because its writes land in timing order.
+- Against l2d, every SEL 6 cell is within 0.7%
+  (`results/l2_compare_l2e_vs_l2d.md`). onyx's write port carries one write
+  at a time (onyx MAS 2.6), so on rig (a) basalt never holds two.
+
+**Cost**, out of context at the PRD default (0.2 ns uncertainty):
+
+| Part, clock | Observer | LUTs | LUTRAM | FFs | WNS |
+|---|---|---|---|---|---|
+| Artix-7 -1, 75 MHz | with | 8,770 (8,051) | 688 (626) | 6,055 (5,989) | +0.284 ns (+0.373) |
+| Artix-7 -1, 75 MHz | without | 7,853 (7,177) | 596 (546) | 5,252 (5,188) | +0.651 ns (+0.314) |
+| Kintex-7 -2, 100 MHz | with | 8,740 (8,010) | 688 (626) | 6,055 (5,989) | +1.586 ns (+1.182) |
+| Kintex-7 -2, 100 MHz | without | 7,842 (7,152) | 596 (546) | 5,252 (5,188) | +0.972 ns (+0.954) |
+
+: basalt_top after ISSUE-005 (in brackets, after ISSUE-004)
+
+About +700 LUTs, mostly `basalt_ctrl` (+625: the second slot's state and
+its muxes) and the read table's wider busy vector (+155).

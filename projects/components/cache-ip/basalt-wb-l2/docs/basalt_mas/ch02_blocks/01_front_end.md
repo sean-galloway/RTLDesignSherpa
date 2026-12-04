@@ -27,7 +27,7 @@
 
 ## Skids and the W line buffer
 
-AR enters through `gaxi_skid_buffer` (depth 2). AW is taken directly into the write slot: `s_axi_awready` is high only while the slot is idle (one upstream write at a time). W enters the **W line buffer**, a `gaxi_fifo_sync` of 8 entries of data, strobes and `WLAST`; `s_axi_wready` is high only for the current write and only until its `WLAST`, so the buffer holds one write's beats.
+AR enters through `gaxi_skid_buffer` (depth 2). AW is taken directly into a write slot: `s_axi_awready` is high while the slot the next AW goes to is idle (two upstream writes at a time, Chapter 2.6). W enters the **W line buffer**, a `gaxi_fifo_sync` of 8 entries of data, strobes and `WLAST`; `s_axi_wready` is high only for the current write and only until its `WLAST`, so the buffer holds one write's beats.
 
 ## One lookup per burst
 

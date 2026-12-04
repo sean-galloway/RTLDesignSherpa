@@ -95,14 +95,14 @@ hierarchy -top basalt_top
 proc
 flatten
 # plain wires are exposed straight after flatten: a register a mutant leaves dead would be swept by the memory passes
-expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_ws_st basalt_top/u_ctrl.r_ws_lo basalt_top/u_ctrl.r_ws_hi basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line
+expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_lk_ws basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line
 # Small register arrays become flops (the smt2 backend sees a false logic
 # loop through a $mem cell whose read feeds its own write enable); the data
 # array, the line buffers, the victim RAM and the W FIFO stay SMT arrays.
 memory -nomap
-memory_map basalt_top/u_rtab.r_* basalt_top/u_ctrl.r_m_* basalt_top/u_victim.r_* basalt_top/u_repl.* basalt_top/u_tags.*
+memory_map basalt_top/u_rtab.r_* basalt_top/u_ctrl.r_m_* basalt_top/u_ctrl.r_ws_* basalt_top/u_victim.r_* basalt_top/u_repl.* basalt_top/u_tags.*
 # memory-mapped flops are exposed once mapped, before the first opt_clean
-expose basalt_top/u_rtab.r_hset[*] basalt_top/u_rtab.r_hway[*] basalt_top/u_ctrl.r_m_line[*] basalt_top/u_ctrl.r_m_set[*] basalt_top/u_ctrl.r_m_way[*] basalt_top/u_victim.r_line[*] basalt_top/u_victim.r_set[*] basalt_top/u_victim.r_way[*]
+expose basalt_top/u_rtab.r_hset[*] basalt_top/u_rtab.r_hway[*] basalt_top/u_ctrl.r_m_line[*] basalt_top/u_ctrl.r_m_set[*] basalt_top/u_ctrl.r_m_way[*] basalt_top/u_victim.r_line[*] basalt_top/u_victim.r_set[*] basalt_top/u_victim.r_way[*] basalt_top/u_ctrl.r_ws_st[*] basalt_top/u_ctrl.r_ws_lo[*] basalt_top/u_ctrl.r_ws_hi[*]
 opt_clean
 warm: setparam -set ARST_VALUE 1'1 basalt_top/w:u_ctrl.r_init_done %ci1:+$adff[Q] t:$adff %i
 warm: setundef -zero -init basalt_top/w:u_tags.gen_way*
@@ -123,8 +123,8 @@ p_t1: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t
 p_t1: select -assert-count 1 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_t3: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t3_order %d
 p_t3: select -assert-count 1 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_t5: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t5_mm formal_basalt_top/c:ap_t5_mv %u formal_basalt_top/c:ap_t5_wsrs %u formal_basalt_top/c:ap_t5_alloc %u %d
-p_t5: select -assert-count 4 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_t5: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t5_mm formal_basalt_top/c:ap_t5_mv %u formal_basalt_top/c:ap_t5_wsrs %u formal_basalt_top/c:ap_t5_ww %u formal_basalt_top/c:ap_t5_alloc %u %d
+p_t5: select -assert-count 5 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_t2: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t2_dirty formal_basalt_top/c:ap_t2_rsv %u %d
 p_t2: select -assert-count 2 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_dev: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_dev_endpoint %d

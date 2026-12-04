@@ -19,6 +19,13 @@ hit), a read of it (a read hit), a Device write elsewhere (passed through),
 and a read of a cold line (a miss). Each kind runs on several lines; the
 data is checked by the shadow as in the transparency test.
 
+Then a stream (basalt ISSUE-005): STREAM_N whole-line writes to cold lines
+from STREAM_Q writers at once, so up to STREAM_Q writes are outstanding;
+the sample is the cycles from the first AW handshake to the last B
+handshake. With one write slot each allocating write ran to its B before
+the next AW was taken; with two, the next write's beats come in and its
+lookup runs while the previous one copies.
+
 Each sample is the cycle count between the two handshake edges. The test
 compares every kind's value against the expectation in LATENCY (exact: the
 profile has no randomness), so a change to a path shows up as a changed
@@ -44,7 +51,13 @@ LATENCY = {
     'rd_line_hit':   {'ar_rl': 16},
     'wr_dev_pass':   {'aw_b': 21, 'wl_b': 13, 'mem_aw_b': 10},
     'rd_line_miss':  {'ar_rl': 21},
+    # 16 allocating line writes, 4 writers: 351 with one write slot (each
+    # write to its B before the next AW), 183 with two (ISSUE-005); 128 of
+    # it is the 16 x 8 W beats themselves
+    'wr_alloc_stream': {'aw_b_total': 183},
 }
+STREAM_N = 16
+STREAM_Q = 4
 
 
 class BasaltLatencyTB(BasaltTopTB):
@@ -135,8 +148,31 @@ class BasaltLatencyTB(BasaltTopTB):
             await self._one('rd_line_hit', ('line', x, 7, 3, INCR, CACHE_WB), False)
             await self._one('wr_dev_pass', ('dev', far[k], 7, 3, INCR, 0x0), True, strb=0xFF, mem=True)
             await self._one('rd_line_miss', ('line', cold[k], 7, 3, INCR, CACHE_WB), False)
+        await self._stream(sets)
         await self._readback()
         return not self.errors and self.mismatches == 0
+
+    async def _stream(self, sets):
+        """STREAM_N allocating whole-line writes, STREAM_Q writers at once."""
+        await self._settle()
+        mark = self._mark()
+        base = 3 * sets * LINE
+        lines = [base + ((13 + 3 * k) % sets) * LINE + (k // sets) * sets * LINE
+                 for k in range(STREAM_N)]
+
+        async def writer(q):
+            for k in range(q, STREAM_N, STREAM_Q):
+                await self._write(1, shape=('line', lines[k], 7, 3, INCR, CACHE_WB), strb=0xFF)
+
+        tasks = [cocotb.start_soon(writer(q)) for q in range(STREAM_Q)]
+        for t in tasks:
+            await t
+        await self._settle()
+        aw, b = self._since(mark, 'aw'), self._since(mark, 'b')
+        if len(aw) != STREAM_N or len(b) != STREAM_N:
+            self._fail(f"wr_alloc_stream: expected {STREAM_N} AW / B, saw {len(aw)}/{len(b)}")
+            return
+        self.samples.setdefault('wr_alloc_stream', []).append({'aw_b_total': b[-1] - aw[0]})
 
     def table(self):
         rows = []

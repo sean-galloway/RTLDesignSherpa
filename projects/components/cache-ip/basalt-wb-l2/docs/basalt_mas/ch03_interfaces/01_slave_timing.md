@@ -26,10 +26,10 @@
 | Signal | Source | Combinational path from an input? |
 |---|---|---|
 | `s_axi_arready` | AR skid | no |
-| `s_axi_awready` | the write slot is idle and the reset sweep done (flops) | no |
+| `s_axi_awready` | the next AW's write slot is idle and the reset sweep done (flops) | no |
 | `s_axi_wready` | W line buffer not full, and the current write's `WLAST` not yet taken (flops) | no |
 | `s_axi_rvalid`, `s_axi_r*` | R skid | no |
-| `s_axi_bvalid`, `s_axi_b*` | the write slot's `BRESP` state | no |
+| `s_axi_bvalid`, `s_axi_b*` | the oldest write slot's `BRESP` state | no |
 
 : Table 3.1: Slave port output sources
 
@@ -51,5 +51,7 @@ These are the RTL's paths at the default parameters, read from the design. `test
 | whole-line read miss | AR to the last R | 21 |
 
 : Table 3.2: Measured latency, one transaction at a time
+
+**Writes back to back (ISSUE-005).** The same test then sends 16 whole-line writes to cold lines from four writers at once. From the first AW to the last `BRESP` takes 183 cycles, about 11.4 a line, of which 8 a line are the W beats themselves. With one write slot it took 351 (about 22 a line), since each allocating write ran to its `BRESP` before the next AW was taken. With two (Chapter 2.6), the next write's beats come in and its lookup runs while the previous one is copied.
 
 The measured numbers on the rigs are PRD criterion 5's.

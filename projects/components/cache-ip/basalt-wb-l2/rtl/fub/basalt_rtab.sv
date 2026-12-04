@@ -57,7 +57,7 @@ module basalt_rtab
     import basalt_pkg::*;
 #(
     parameter int NR    = 12,
-    parameter int NB    = 12,
+    parameter int NB    = 13,
     parameter int AW    = 32,
     parameter int IW    = 8,
     parameter int UW    = 1,

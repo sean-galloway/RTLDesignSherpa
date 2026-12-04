@@ -105,6 +105,7 @@ module formal_basalt_top (
     logic [3:0] x_act;
     logic       x_lk_b;
     logic [1:0] x_lk_kind;
+    logic       x_lk_ws;
     logic       x_init_done;
     logic [1:0] x_tg_mask;
     logic [3:0] x_tg_set;
@@ -124,8 +125,9 @@ module formal_basalt_top (
     logic [25:0] x_vic_line;
     logic [3:0] x_vic_set;
     logic       x_vic_way;
-    logic [2:0] x_ws_st;
-    logic [25:0] x_ws_lo, x_ws_hi;
+    logic [2:0] x_ws_st [2];
+    logic [25:0] x_ws_lo [2];
+    logic [25:0] x_ws_hi [2];
     logic [1:0] x_rs_st;
     logic [25:0] x_rs_lo, x_rs_hi;
     logic       x_gnt_ws;
@@ -190,7 +192,7 @@ module formal_basalt_top (
         .cnt_mshr_occ_sum(), .cnt_mshr_occ_max(),
         .\u_ctrl.w_act (x_act),
         .\u_ctrl.r_lk_b (x_lk_b),
-        .\u_ctrl.r_lk_kind (x_lk_kind),
+        .\u_ctrl.r_lk_kind (x_lk_kind), .\u_ctrl.r_lk_ws (x_lk_ws),
         .\u_ctrl.r_init_done (x_init_done),
         .tg_wr_mask(x_tg_mask), .tg_wr_set(x_tg_set), .tg_wr_valid(x_tg_valid),
         .tg_wr_dirty(x_tg_dirty), .tg_wr_tag(x_tg_tag),
@@ -205,7 +207,9 @@ module formal_basalt_top (
         .vic_busy(x_vic_busy), .vic_copied(x_vic_copied),
         .\u_victim.r_line[0] (x_vic_line), .\u_victim.r_set[0] (x_vic_set),
         .\u_victim.r_way[0] (x_vic_way),
-        .\u_ctrl.r_ws_st (x_ws_st), .\u_ctrl.r_ws_lo (x_ws_lo), .\u_ctrl.r_ws_hi (x_ws_hi),
+        .\u_ctrl.r_ws_st[0] (x_ws_st[0]), .\u_ctrl.r_ws_st[1] (x_ws_st[1]),
+        .\u_ctrl.r_ws_lo[0] (x_ws_lo[0]), .\u_ctrl.r_ws_lo[1] (x_ws_lo[1]),
+        .\u_ctrl.r_ws_hi[0] (x_ws_hi[0]), .\u_ctrl.r_ws_hi[1] (x_ws_hi[1]),
         .\u_ctrl.r_rs_st (x_rs_st), .\u_ctrl.r_rs_lo (x_rs_lo), .\u_ctrl.r_rs_hi (x_rs_hi),
         .\u_ctrl.w_gnt_ws (x_gnt_ws), .\u_ctrl.r_lk_line (x_lk_line),
         .f_rvalid(x_f_rvalid), .f_rready(x_f_rready), .f_rid(x_f_rid), .f_rlast(x_f_rlast),
@@ -339,20 +343,26 @@ module formal_basalt_top (
     end
 `endif
 
-    // the accepted write (one at a time: ap_one_write)
-    logic          r_uw_open, r_uw_wdone, r_uw_a;
-    logic [IW-1:0] r_uw_id;
-    logic [AW-1:0] r_uw_addr;
-    logic [7:0]    r_uw_len, r_uw_k;
-    logic [2:0]    r_uw_size;
-    logic [1:0]    r_uw_burst;
-    logic          r_uw_pend;      // a W beat strobed A
-    logic [7:0]    r_uw_byte;
-    wire [AW-1:0]  w_uw_beat = f_beat(r_uw_addr, r_uw_len, r_uw_size, r_uw_burst, r_uw_k);
+    // the accepted writes: basalt takes two at a time (ISSUE-005; two write
+    // slots), and AXI gives W in AW order; B is asserted in AW order
+    // (ap_bid). h_wa / h_ww / h_wb: the tracker the next AW, the W beats and
+    // the next B belong to, alternating.
+    logic          h_wa, h_ww, h_wb;
+    logic [1:0]    r_uw_open, r_uw_wdone, r_uw_a;
+    logic [IW-1:0] r_uw_id    [2];
+    logic [AW-1:0] r_uw_addr  [2];
+    logic [7:0]    r_uw_len   [2];
+    logic [7:0]    r_uw_k     [2];
+    logic [2:0]    r_uw_size  [2];
+    logic [1:0]    r_uw_burst [2];
+    logic [1:0]    r_uw_pend;      // a W beat strobed A
+    logic [7:0]    r_uw_byte  [2];
+    wire [AW-1:0]  w_uw_beat = f_beat(r_uw_addr[h_ww], r_uw_len[h_ww], r_uw_size[h_ww],
+                                      r_uw_burst[h_ww], r_uw_k[h_ww]);
     wire [SW-1:0]  w_uw_lanes;
     genvar gl;
     generate for (gl = 0; gl < SW; gl++) begin : g_lanes
-        assign w_uw_lanes[gl] = f_has_lane(w_uw_beat, r_uw_size, 3'(gl));
+        assign w_uw_lanes[gl] = f_has_lane(w_uw_beat, r_uw_size[h_ww], 3'(gl));
     end endgenerate
     function automatic logic f_has_lane(input logic [AW-1:0] ba, input logic [2:0] sz,
                                         input logic [2:0] ln);
@@ -363,55 +373,63 @@ module formal_basalt_top (
 
     always_comb begin
         if (s_wvalid) begin
-            assume(r_uw_open && !r_uw_wdone);
-            assume(s_wlast == (r_uw_k == r_uw_len));
+            assume(r_uw_open[h_ww] && !r_uw_wdone[h_ww]);
+            assume(s_wlast == (r_uw_k[h_ww] == r_uw_len[h_ww]));
             assume((s_wstrb & ~w_uw_lanes) == '0);
         end
     end
 
     always_ff @(posedge clk) begin
         if (!aresetn) begin
-            r_uw_open <= 1'b0; r_uw_wdone <= 1'b0; r_uw_k <= '0; r_uw_pend <= 1'b0;
-            r_uw_a <= 1'b0;
+            r_uw_open <= '0; r_uw_wdone <= '0; r_uw_pend <= '0; r_uw_a <= '0;
+            r_uw_k[0] <= '0; r_uw_k[1] <= '0;
+            h_wa <= 1'b0; h_ww <= 1'b0; h_wb <= 1'b0;
         end else begin
             if (s_aw_hs) begin
-                r_uw_open  <= 1'b1;
-                r_uw_wdone <= 1'b0;
-                r_uw_id    <= s_awid;
-                r_uw_addr  <= s_awaddr;
-                r_uw_len   <= s_awlen;
-                r_uw_size  <= s_awsize;
-                r_uw_burst <= s_awburst;
-                r_uw_k     <= '0;
-                r_uw_pend  <= 1'b0;
-                r_uw_a     <= f_touch_a(s_awaddr, s_awlen, s_awsize, s_awburst);
+                h_wa               <= !h_wa;
+                r_uw_open[h_wa]    <= 1'b1;
+                r_uw_wdone[h_wa]   <= 1'b0;
+                r_uw_id[h_wa]      <= s_awid;
+                r_uw_addr[h_wa]    <= s_awaddr;
+                r_uw_len[h_wa]     <= s_awlen;
+                r_uw_size[h_wa]    <= s_awsize;
+                r_uw_burst[h_wa]   <= s_awburst;
+                r_uw_k[h_wa]       <= '0;
+                r_uw_pend[h_wa]    <= 1'b0;
+                r_uw_a[h_wa]       <= f_touch_a(s_awaddr, s_awlen, s_awsize, s_awburst);
             end
             if (s_w_hs) begin
-                r_uw_k <= r_uw_k + 8'd1;
-                if (s_wlast) r_uw_wdone <= 1'b1;
-                if (f_has(w_uw_beat, r_uw_size) && s_wstrb[A[2:0]]) begin
-                    r_uw_pend <= 1'b1;
-                    r_uw_byte <= s_wdata[8*A[2:0] +: 8];
+                r_uw_k[h_ww] <= r_uw_k[h_ww] + 8'd1;
+                if (s_wlast) begin
+                    r_uw_wdone[h_ww] <= 1'b1;
+                    h_ww             <= !h_ww;
+                end
+                if (f_has(w_uw_beat, r_uw_size[h_ww]) && s_wstrb[A[2:0]]) begin
+                    r_uw_pend[h_ww] <= 1'b1;
+                    r_uw_byte[h_ww] <= s_wdata[8*A[2:0] +: 8];
                 end
             end
-            if (s_b_hs) r_uw_open <= 1'b0;
+            if (s_b_hs) begin
+                r_uw_open[h_wb] <= 1'b0;
+                h_wb            <= !h_wb;
+            end
         end
     end
 
-    // the upstream shadow of A
+    // the upstream shadow of A (B in AW order, so the later write lands last)
     logic       r_up_x;
     logic [7:0] r_up_a;
     always_ff @(posedge clk) begin
         if (!aresetn) begin
             r_up_x <= 1'b0;
             r_up_a <= mem_a0;
-        end else if (s_b_hs && r_uw_pend) begin
+        end else if (s_b_hs && r_uw_pend[h_wb]) begin
             r_up_x <= (s_bresp != 2'b00);
-            r_up_a <= r_uw_byte;
+            r_up_a <= r_uw_byte[h_wb];
         end
     end
     // a write that may touch A's line is in flight (AW accepted .. B taken)
-    wire w_up_wr_a = r_uw_open && r_uw_a;
+    wire w_up_wr_a = |(r_uw_open & r_uw_a);
 
     // per-ID outstanding upstream reads
     logic [2:0] r_ur_out [4];
@@ -613,12 +631,18 @@ module formal_basalt_top (
             else if (w_vic_b_a) g_vpend <= 1'b0;
         end
     end
-    wire w_ws_own = (x_ws_st == 3'd2) || (x_ws_st == 3'd3) || (x_ws_st == 3'd4) || (x_ws_st == 3'd5);
+    logic [1:0] w_wsq_own, w_own_wsq;
+    always_comb
+        for (int q = 0; q < 2; q++) begin
+            w_wsq_own[q] = (x_ws_st[q] == 3'd2) || (x_ws_st[q] == 3'd3)
+                        || (x_ws_st[q] == 3'd4) || (x_ws_st[q] == 3'd5);
+            w_own_wsq[q] = w_wsq_own[q] && (x_ws_lo[q] <= LA) && (LA <= x_ws_hi[q]);
+        end
     wire w_rs_own = (x_rs_st != 2'd0);
     wire w_own_m0 = x_m_busy[0] && (x_m_line[0] == LA);
     wire w_own_m1 = x_m_busy[1] && (x_m_line[1] == LA);
     wire w_own_v  = x_vic_busy && (x_vic_line == LA);
-    wire w_own_ws = w_ws_own && (x_ws_lo <= LA) && (LA <= x_ws_hi);
+    wire w_own_ws = |w_own_wsq;
     wire w_own_rs = w_rs_own && (x_rs_lo <= LA) && (LA <= x_rs_hi);
     logic w_fence_bad;
     always_comb begin
@@ -686,10 +710,12 @@ module formal_basalt_top (
             ap_mem_aw_one: assert(!r_mw_act[m_awid[0]]);
         end
         // upstream protocol
-        if (s_awready) ap_one_write: assert(!r_uw_open);
+        // two writes at most (ap_one_write keeps its name): AW is taken
+        // only into a free tracker; B answers the oldest, in AW order
+        if (s_awready) ap_one_write: assert(!r_uw_open[h_wa]);
         if (s_bvalid) begin
-            ap_b_after_w: assert(r_uw_open && r_uw_wdone);
-            ap_bid:       assert(s_bid == r_uw_id);
+            ap_b_after_w: assert(r_uw_open[h_wb] && r_uw_wdone[h_wb]);
+            ap_bid:       assert(s_bid == r_uw_id[h_wb]);
         end
         if (s_rvalid) ap_rid_out: assert(r_ur_out[s_rid] != 3'd0);
         ap_no_exokay: assert(!(s_rvalid && s_rresp == 2'b01) && !(s_bvalid && s_bresp == 2'b01));
@@ -709,9 +735,12 @@ module formal_basalt_top (
         ap_t5_mm:   assert(!(w_own_m0 && w_own_m1));
         ap_t5_mv:   assert(!((w_own_m0 || w_own_m1) && w_own_v));
         ap_t5_wsrs: assert(!(w_own_ws && w_own_rs));
+        // the two write slots never both own A's line (ISSUE-005)
+        ap_t5_ww:   assert(!(w_own_wsq[0] && w_own_wsq[1]));
         if ((x_act == 4'd3) && (x_lk_line == LA))
             ap_t5_alloc: assert(!w_own_m0 && !w_own_m1 && !w_own_v && !w_own_rs
-                                && !(w_own_ws && (x_lk_kind != 2'd1)));
+                                && !(w_own_wsq[0] && !((x_lk_kind == 2'd1) && !x_lk_ws))
+                                && !(w_own_wsq[1] && !((x_lk_kind == 2'd1) &&  x_lk_ws)));
         // T2: a dirty copy of A's line that leaves the array is held by the
         // victim entry until its memory write is answered. The eviction's tag
         // write is registered (basalt ISSUE-004) and lands the cycle after
@@ -776,6 +805,8 @@ module formal_basalt_top (
         cp_ws_hit:     cover(x_act == 4'd2 && x_lk_kind == 2'd1);
         cp_rt_pass:    cover(x_act == 4'd4 && x_lk_kind == 2'd0);
         cp_ws_pass:    cover(x_act == 4'd4 && x_lk_kind == 2'd1);
+        // both write slots hold a write (ISSUE-005)
+        cp_ws_two:     cover((x_ws_st[0] != 3'd0) && (x_ws_st[1] != 3'd0));
         cp_take_ep:    cover(x_act == 4'd5);
         cp_wait:       cover(x_act == 4'd1);
         cp_walk_clean: cover(x_act == 4'd6);

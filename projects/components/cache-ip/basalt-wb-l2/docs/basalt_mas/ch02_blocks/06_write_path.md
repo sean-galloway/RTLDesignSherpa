@@ -23,7 +23,7 @@
 
 # Write Path
 
-**Unit:** `basalt_ctrl`, the **write slot**. One upstream write at a time: `s_axi_awready` is high only while the slot is idle, and the slot returns to idle when its `BRESP` is taken.
+**Unit:** `basalt_ctrl`, the **two write slots**. Two upstream writes at a time (ISSUE-005): `s_axi_awready` is high while the slot the next AW goes to is idle, and a slot returns to idle when its `BRESP` is taken. Each slot runs the sequences below for its write.
 
 | Class | Verdict | Sequence | `BRESP` |
 |---|---|---|---|
@@ -37,7 +37,17 @@
 
 **The early lookup (ISSUE-002).** A write is looked up from the cycle after its AW, while its W beats are still arriving. A hit does not depend on the strobes: a whole-line hit and a merge both write each beat under its strobes. So a hit takes the way at that verdict, and the array takes each beat the cycle after it enters the W line buffer. A miss does depend on them, since `ALLOC` needs a whole line and every strobe. A miss whose beats are not all in at the compare is therefore deferred (`DEFER`, no state change but a flag), and the slot is looked up again once `WLAST` is in. The class, and with it whether the hit counts as `cnt_wr_hit` or `cnt_wr_merge`, is known only at `WLAST`. So an early hit's event is held until then and sent in the next cycle with no verdict (Chapter 4.1); its `BRESP` waits for that event. A whole-line write hit with the beats back to back gives `BRESP` 13 cycles after the AW, against 21 before (Chapter 3.1). onyx's write port carries one write from selection to `BRESP` (onyx MAS 2.6), so every cycle cut here is serial across the masters.
 
-The write slot reserves its way while it writes, so no allocation chooses it; its line, or its range, is owned until the last array beat or memory's `BRESP`. A write needs no MSHR.
+A write slot reserves its way while it writes, so no allocation chooses it; its line, or its range, is owned until the last array beat or memory's `BRESP`. A write needs no MSHR.
+
+**Two write slots (ISSUE-005).** With one slot, an allocating write held the port from its AW to its `BRESP`: the beats came in, the lookup ran after `WLAST` (a miss waits for the strobes), the 8 beats were copied, and only then was the next AW taken. On the Nexys A7 rig that was 22 cycles per line against the bypass's 8.3, at any queue depth from 4 up. The second slot takes the next write while the first finishes, so its beats come in and its lookup runs during the first one's copy. Three one-bit pointers, each alternating between the slots, keep the order:
+
+- AW goes to slot `r_wa`, and W beats to slot `r_ww` until its `WLAST` (AXI gives W in AW order);
+- the W line buffer holds two lines, and only slot `r_wd`, whose beats are at its head, copies them into the array or sends them to memory;
+- `BRESP` comes from slot `r_wb`, the oldest write, so B is in AW order.
+
+The younger write is a lookup candidate only once the older one has its verdict. From that verdict the older owns its line (or range), so a younger write to the same line waits on the older's busy bit and cannot overtake it. Each slot has its own busy bit (the busy vector is `M + V + 3` wide), so a read waiting on one write is offered again when that write is done, not when both slots are idle. A pass-through or end-point write goes to memory only while the other slot has none waiting for memory's `BRESP`: the master port takes one write per ID at a time.
+
+Measured: on the Nexys A7 rig the write pass of a cold region that fits went from 22.0 to 11.0 cycles per line (the bypass 8.3), from 2.6x the bypass to 1.3x; over capacity from 3.2-3.6x to 1.8-2.2x. In simulation 16 allocating writes from four writers take 183 cycles from the first AW to the last `BRESP`, against 351 with one slot (Chapter 3.1). On the Genesys2 rig nothing moved: onyx's write port carries one write at a time, so basalt never holds two there.
 
 **Why the early `BRESP` is safe (T4).** basalt is the point of coherency for its address range (HAS 2.3): every read of the line, by anyone, enters basalt and finds the line either in the array with the new bytes or owned, and waits. Memory is stale while basalt holds a dirty line, and nothing may read memory except through basalt.
 
