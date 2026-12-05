@@ -1,6 +1,6 @@
 ---
 title: Memory-controller store names
-summary: Name a mem-ctrl storage backend by its shape, never "the store" -- per-bank CAM store (pumice from MC-034 on), per-bank age-FIFO store (granite, gabbro), pooled CAM store (pumice before MC-034), entry store (granite's retired backend). Owner, 2026-12-04.
+summary: Name a mem-ctrl storage backend by its shape, never "the store" -- per-bank CAM store (pumice from MC-034 on), per-bank FIFO store (granite, gabbro), pooled CAM store (pumice before MC-034), entry store (granite's retired backend). Owner, 2026-12-04.
 ---
 
 # Memory-controller store names
@@ -13,13 +13,16 @@ when you mean a whole backend.
 | Name | Shape | RTL | Used by |
 |---|---|---|---|
 | **per-bank CAM store** | one command CAM per bank and direction. The scheduler can pick any entry in a bank, not only the head. | memory-controllers MC-034 (in progress) | pumice from MC-034 on; any later controller that adopts it |
-| **per-bank age-FIFO store** | a pool of slots, with one arrival-ordered FIFO of slots per (direction, bank). The scheduler sees each bank's head records. | `mc_bank_fifo_store` over `gaxi_age_fifo_sync`, or `mc_bank_queue` when `HAS_AGE = 0` (the board) | granite (`STORE_BACKEND = 1`), gabbro |
+| **per-bank FIFO store** | a pool of slots, with one arrival-ordered FIFO of slots per (direction, bank). The scheduler sees each bank's head records. | `mc_bank_fifo_store` over `gaxi_age_fifo_sync`, or `mc_bank_queue` when `HAS_AGE = 0` (the board) | granite (`STORE_BACKEND = 1`), gabbro |
 | **pooled CAM store** | two shared CAMs, read and write, of 16 entries each, holding every bank's commands | `mc_storage_plane` (`mc_rd_cmd_cam`, `mc_wr_data_cam`) | pumice before MC-034 |
 | **entry store** | a flat entry store with an N x N age matrix | `mc_xddr2_entry_store` | granite `STORE_BACKEND = 0`; not on the board |
 
-With `HAS_AGE = 0`, granite's per-bank queues have no age column. They are
-still age-ordered, because a FIFO holds its entries in arrival order. The
-name describes the ordering, not the column.
+The name says FIFO, not age-FIFO (owner, 2026-12-05; it was "per-bank
+age-FIFO store" from 12-04). Age is an option of the queue, not its shape:
+with `HAS_AGE = 0`, which is the board build, granite's per-bank queues are
+`mc_bank_queue` and carry no age column at all. Either way each queue holds
+its entries in arrival order, which is what "FIFO" names. Older tracker items
+say "age-FIFO store" for the same backend.
 
 ## Why
 
@@ -36,7 +39,7 @@ difference can come from either:
 
 - **The scheduler.** FR-FCFS and BANK_PICK on the same pooled CAM store
   isolates the pick.
-- **The store.** Granite's per-bank age-FIFO store and pumice's pooled CAM
+- **The store.** Granite's per-bank FIFO store and pumice's pooled CAM
   store differ in window depth. MC-035 found the 16-entry pooled window, not
   the scheduler, limits pumice's multi-generator col_major cells.
 

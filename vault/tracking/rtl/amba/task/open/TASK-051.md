@@ -11,7 +11,7 @@ as peek like we currently have."
 
 `rtl/amba/gaxi/gaxi_age_fifo_sync.sv` pops only the head (`rd_ready`). With
 `PEEK > 0` it shows the entries behind the head (`pk_valid`, `pk_data`,
-`pk_age_thresh`), but they are read-only. Granite's per-bank age-FIFO store
+`pk_age_thresh`), but they are read-only. Granite's per-bank FIFO store
 (`mc_bank_fifo_store`, one queue per direction and bank, `PEEK = 2`) can
 therefore only issue a bank's head. A row hit sitting one place behind a
 row-miss head has to wait for the head.

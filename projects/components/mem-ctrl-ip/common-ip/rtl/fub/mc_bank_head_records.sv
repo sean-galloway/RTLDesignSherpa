@@ -68,7 +68,7 @@ module mc_bank_head_records
     // i / BANK_CAM_DEPTH, and its age matrix holds only same-group bits. The
     // records then scan each bank's own BANK_CAM_DEPTH slots: no bank compare, a
     // D x D rank per bank instead of N x N. 0 = the pooled CAM store (or the
-    // per-bank age-FIFO store's vectors): any entry in any bank, as before.
+    // per-bank FIFO store's vectors): any entry in any bank, as before.
     parameter int BANK_CAM_DEPTH  = 0,
     // Derived
     parameter int BKW  = $clog2(NUM_BANKS),
