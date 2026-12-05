@@ -6,7 +6,7 @@
 on these cells that neither bitstream causes; MC-032 recorded one as an
 "unexplained loss". Until the mechanism is named, a board A/B on pumice has
 to compare these cells within one programming, or not at all.
-**Status:** open 2026-12-01
+**Status:** CLOSED 2026-12-05, no action (owner)
 **Owner:** TBD
 
 ## The observation
@@ -45,3 +45,10 @@ chosen outside the scheduler's logic, once per programming.
 The mechanism is named; either it is removed (a deterministic phase at
 bring-up) or the harness records the mode per pass so an A/B can be matched
 mode for mode; and MC-032 / MC-033's board tables are re-stated against it.
+
+## Closed 2026-12-05, no action
+
+Owner: close it out. The two levels are a property of the board programming,
+not of either bitstream (the controllers were proven cycle-identical), so no
+RTL change follows. Standing rule kept: compare these three cells within one
+programming, or not at all, in any pumice board A/B.

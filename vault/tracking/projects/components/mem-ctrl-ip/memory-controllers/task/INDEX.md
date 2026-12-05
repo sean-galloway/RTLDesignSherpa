@@ -5,8 +5,8 @@
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
-| [closed/](closed/) | 29 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 31 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
@@ -19,16 +19,7 @@
 
 ## Active
 
-- **MC-035** -- pumice FR-FCFS on the multi-generator profiles (concurrent / multigen at 1.08x granite per
-  cycle) and page mode 0's close-on-drain done properly. Streaming cells are at the bus (0.90-0.94 columns /
-  cycle); the cut-1 row_major edge is the turn count; `mc_page_policy` `OPEN_DRAIN_ARM` (pumice on).
-  [active/MC-035.md](active/MC-035.md).
-- **MC-034** -- pumice's command CAMs split per bank: 8 CAMs a direction, each keyed `{row,col}`, a per-bank
-  nomination then a cross-bank pick over 16 candidates, keeping combining, snarf and QoS. Owner 12-02: banks
-  4-6 deep, age order within a bank only, in `mc_storage_plane`. Out of MC-033. 12-04 step 2: the per-bank CAM
-  store built (`BANK_CAM_DEPTH`, BANK_PICK, off by default, pooled CAM store bit-identical); proxy: depth 4 / 6
-  lose up to 50 / 30 %, depth 8-16 level with the pooled CAM store, and a deeper window buys FR-FCFS nothing
-  (pooled 32: 0.97-1.00); not taken, so no board build of it. [active/MC-034.md](active/MC-034.md).
+None.
 
 ## Deferred
 
@@ -56,6 +47,13 @@
   Dropped: no timing gain, 277 LUT against a measured loss.
 
 ## Closed
+
+- **MC-034** -- pumice's per-bank CAM store (`BANK_CAM_DEPTH`, BANK_PICK). CLOSED 2026-12-05, built and
+  not taken (default 0, identical to the pooled CAM store): depth 4 / 6 lose, 8-16 level; the cells left are
+  row-switch / DRAM bound. [closed/MC-034.md](closed/MC-034.md).
+
+- **MC-035** -- pumice page mode 0 closes on drain (`OPEN_DRAIN_ARM`, pumice on). CLOSED 2026-12-05:
+  board fr37 1.47x granite at 75 MHz, 1.001x fr36. [closed/MC-035.md](closed/MC-035.md).
 
 - **MC-033** -- the FR-FCFS classify cone's two FPGA cuts. CLOSED 2026-12-02: cut 1, the store-held row-hit bit
   (`mc_row_hit_track`, `ROW_HIT_HELD`), taken: controller -1,330 LUT, WNS +0.030 -> +0.292, proven equal. Cut 2,

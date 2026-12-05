@@ -4,7 +4,7 @@
 > per-bank timer ceiling in gabbro_csr.rdl).
 
 **Priority:** P3
-**Status:** open
+**Status:** active 2026-12-05 (owner: fix)
 **Owner:** TBD
 **Where:** `projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_bank_timers.sv`
 (`sat_tw`, the `TW` parameter note) and `mc_cmd_arb_bank.sv` (`sat_rfc`, the

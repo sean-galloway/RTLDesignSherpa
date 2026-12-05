@@ -15,34 +15,35 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 4 | accepted, not started (the ISSUE-000 template is not counted) |
-| [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 8 | done (kept for history) |
+| [open/](open/) | 0 | accepted, not started (the ISSUE-000 template is not counted) |
+| [active/](active/) | 3 | in progress right now |
+| [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
+None.
+
+## Active
+
 - **ISSUE-012** -- FR-FCFS writes 10 % behind BANK_PICK on bank_interleave
   `col_major` AxLEN 16 (487 vs 543 MB/s; reads level): about 1,500 explicit
   PREs where the static close should auto-precharge every column, BANK_PICK
-  about 40. Filed 2026-12-04 from BUG-007. [open/ISSUE-012.md](open/ISSUE-012.md).
-- **ISSUE-009** -- three pumice board cells (`col_major_bl4` write,
-  `multigen` `col_major_interleaved_bl8`, close-page `mixed_bl8`) take one of
-  two levels per board programming, whatever the bitstream, and
-  `TEST_REF_ALIGN` does not pin them; the controllers were proven
-  cycle-identical. Filed 2026-12-01 from MC-033.
-  [open/ISSUE-009.md](open/ISSUE-009.md).
+  about 40. Filed 2026-12-04 from BUG-007. Active 2026-12-05 (owner: fix). [active/ISSUE-012.md](active/ISSUE-012.md).
 - **ISSUE-011** -- the char framework's read CRC reports "match" while 30-64 of
   64 beats mismatch (three gabbro alignment mutants); only beats_mismatched
-  caught them. [open/ISSUE-011.md](open/ISSUE-011.md).
+  caught them. Active 2026-12-05 (owner: fix). [active/ISSUE-011.md](active/ISSUE-011.md).
 - **ISSUE-010** -- a timing CSR above a narrow timer's range (`TW`, `RFC_W`)
   saturates to the maximum, i.e. is enforced SHORTER than programmed; the
   parameter notes call it "conservative, never unsafe". No shipped clock
   reaches the ceiling. Filed 2026-12-03 from gabbro TASK-001.
-  [open/ISSUE-010.md](open/ISSUE-010.md).
+  Active 2026-12-05 (owner: fix). [active/ISSUE-010.md](active/ISSUE-010.md).
 
 ## Closed
+
+- **ISSUE-009** -- three pumice board cells bimodal per programming. CLOSED 2026-12-05, no action
+  (owner): compare them within one programming. [closed/ISSUE-009.md](closed/ISSUE-009.md).
 
 - **ISSUE-008** -- a rare one-cycle draw survives refresh alignment: one
   board row in 263 differed by a cycle at the same `REF_ALIGN` offset

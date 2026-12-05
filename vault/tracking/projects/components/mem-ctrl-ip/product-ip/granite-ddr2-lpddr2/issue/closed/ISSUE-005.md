@@ -6,7 +6,7 @@
 cannot measure any change to granite; every A/B that includes
 `bank_interleave` `row_major` is unreadable until this is explained, and a
 30 % mode switch is behaviour to understand, not noise to average.
-**Status:** open 2026-12-01
+**Status:** CLOSED 2026-12-05, no action (owner)
 **Owner:** TBD
 
 ## The observation
@@ -46,3 +46,9 @@ run sizes, MC-032): so 570 is what the traffic allows, and granite's steady
 The mechanism is named and either fixed in the RTL or pinned by the harness
 (e.g. a documented state reset between cells), and three passes of `every`
 on one bitstream repeat these cells within a few MB/s.
+
+## Closed 2026-12-05, no action
+
+Owner: close it out. No mechanism named; the cell stays bimodal. Standing rule:
+an A/B that includes granite `bank_interleave` `row_major` reads compares mode
+for mode (436 vs ~570), or leaves the cell out.

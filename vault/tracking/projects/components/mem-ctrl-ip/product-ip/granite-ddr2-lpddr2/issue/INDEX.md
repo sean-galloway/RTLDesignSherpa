@@ -12,17 +12,13 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 3 | done (kept for history) |
+| [closed/](closed/) | 4 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
-
-- **ISSUE-005** -- `bank_interleave` `row_major` reads are bimodal on one
-  bitstream: 436 or about 570 MB/s from pass to pass, writes steady at 436.
-  Filed 2026-12-01 from the depth 8 / 16 characterization.
 
 - **ISSUE-004** -- the granite perf proxy does not reproduce the board on
   multi-thread half-burst: 67 / 94 MB/s in sim against 282-290 on the board
@@ -34,6 +30,9 @@ exactly one state by construction rather than by discipline.
 None.
 
 ## Closed
+
+- **ISSUE-005** -- `bank_interleave` `row_major` reads bimodal (436 / ~570). CLOSED 2026-12-05, no action
+  (owner): compare mode for mode. [closed/ISSUE-005.md](closed/ISSUE-005.md).
 
 - **ISSUE-003** -- the perf proxy was not run-to-run deterministic (cycle counts up
   to 0.4 percent apart between identical runs). Closed 2026-11-20: `wait_engine`'s

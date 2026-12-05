@@ -6,7 +6,7 @@
 > RD_GEN ACTUAL_CRC equalled the expected CRC.
 
 **Priority:** P2 -- any board result that leans on the CRC alone is unproven.
-**Status:** open
+**Status:** active 2026-12-05 (owner: fix)
 **Owner:** TBD
 **Where:** the chargen read-generator CRC in the shared characterization
 engines (the char framework the pumice, granite and gabbro harnesses build),

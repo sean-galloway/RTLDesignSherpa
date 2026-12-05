@@ -1,7 +1,7 @@
 # ISSUE-012: FR-FCFS writes 10 % behind BANK_PICK on bank_interleave col_major AxLEN 16 -- explicit PREs where every column should auto-precharge
 
 **Priority:** P2
-**Status:** open (filed 2026-12-04 from memory-controllers BUG-007)
+**Status:** active 2026-12-05 (owner: fix)
 **Owner:** TBD
 
 ## Observation

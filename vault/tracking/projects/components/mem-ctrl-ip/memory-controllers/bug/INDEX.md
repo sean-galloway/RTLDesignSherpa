@@ -15,8 +15,8 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started (the BUG-000 template is not counted) |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 6 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -26,20 +26,14 @@ None.
 
 ## Active
 
-- **BUG-007** -- FR-FCFS spaced a row's columns one pick-pipeline transit
-  apart (4 cycles) under an auto-precharge page mode: the AP column guard
-  refused a same-row candidate the fire stage would have kept the AP off for.
-  close_page `col_major` ran at half its floor (123 / 136 MB/s, BANK_PICK
-  233 / 287). Fixed 2026-12-03 behind `AP_GUARD_SAME_ROW` (pumice on):
-  232 / 286, the floor. 2026-12-04: the remaining gaps (demand-PRE hop,
-  page-mode-0 close, bank-interleave AxLEN 4 reads, `mixed` read starvation,
-  the refresh turn) behind `PRE_EARLY`, `AP_ON_CONFLICT`, `ANRE_LANE`,
-  `RD_PRIO`, `REF_EARLY` (pumice on); FR-FCFS level with or ahead of
-  BANK_PICK on every preset cell but open_page `random`, `mixed` read latency
-  max ~250 cycles. Close-on-drain under page mode 0 measured and not taken.
-  Board run pending. [active/BUG-007.md](active/BUG-007.md).
+None.
 
 ## Closed
+
+- **BUG-007** -- FR-FCFS spaced a row's columns one pick-pipeline transit apart under auto-precharge;
+  close_page `col_major` at half its floor. Fixed behind `AP_GUARD_SAME_ROW` plus `PRE_EARLY`,
+  `AP_ON_CONFLICT`, `ANRE_LANE`, `RD_PRIO`, `REF_EARLY` (pumice on). CLOSED 2026-12-05: board fr36 1.21x
+  over cut 1, fr37 1.47x granite at 75 MHz. [closed/BUG-007.md](closed/BUG-007.md).
 
 - **BUG-006** -- pumice's row lane held a command through a refresh and the
   scheduler stopped for good (board `half_threads` at four threads, MC-028
