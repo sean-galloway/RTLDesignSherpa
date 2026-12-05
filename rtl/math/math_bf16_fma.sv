@@ -281,12 +281,14 @@ always_comb begin
         ow_result = {w_sign_c, 8'hFF, 23'h0};  // Addend infinity
     end else if ((w_a_eff_zero | w_b_eff_zero) & w_c_eff_zero) begin
         // Exact zero product + zero addend: IEEE 754 zero-sign rule.
-        // (Product underflow is NOT exact zero; it is handled below so the
-        // rounded signed-zero result keeps the product sign.)
+        // (Product underflow is NOT exact zero: it takes the pass-through
+        // below, which returns the addend -- the contract alu-infer models.)
         ow_result = {w_prod_sign & w_sign_c, 8'h00, 23'h0};
     end else if (w_prod_is_zero) begin
-        // 0 * X + C = C (pass-through addend when product is zero)
-        ow_result = i_c;
+        // 0 * X + C = C (pass-through addend when product is zero or
+        // underflowed). The addend is FTZ'd like every other input: a
+        // subnormal C is returned as its signed zero, never raw.
+        ow_result = w_c_eff_zero ? {w_sign_c, 31'h0} : i_c;
     end else if (w_c_eff_zero) begin
         // A * B + 0 = A * B (product only, extend to FP32)
         // Must check product overflow/underflow here since the normal
