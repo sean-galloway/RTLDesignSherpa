@@ -1,7 +1,23 @@
 # onyx_monlite: the lost-event count saturates at 0xFF from any value
-# (cache-ip common-ip BUG-002). Properties: monlite_drop_props.svh, spliced
-# into the flat. The contract is one cycle deep and the initial state is
-# free, so k-induction closes it at a short depth.
+# (cache-ip common-ip BUG-002), and the per-class queues' stored fields
+# rebuild each class's payload exactly (ap_pay_roundtrip). Properties:
+# monlite_drop_props.svh and onyx_monlite_pay_props.svh, spliced into the
+# flat. Both contracts are at most one cycle deep and the initial state is
+# free, so k-induction closes them at a short depth.
+#
+# The event stamp the class queues carry is checked from reset in
+# formal/onyx/onyx_monlite_ts and _ts_l3 (it needs a reset start and a
+# cycle-counter time, which would weaken these free-initial-state proofs).
+#
+# Results 2026-12-05 (per-class queues, HOLD_DEPTH 32, LOCK_WAIT a class per
+# requester, event stamps): prove PASS (k-induction, depth 4), cover PASS; a
+# fifth payload mutant (LOCK_WAIT's rebuilt requester taken as 0) FAILS
+# ap_pay_roundtrip.
+#
+# Results 2026-12-05 (per-class queues, HOLD_DEPTH 32): prove PASS
+# (k-induction, depth 4), cover PASS (cp_drop_carry at step 1). Four
+# payload-mapping mutants (listed in onyx_monlite_pay_props.svh) each FAIL
+# ap_pay_roundtrip at the base case.
 #
 # Results 2026-12-04: prove PASS (k-induction, depth 4), cover PASS
 # (cp_drop_carry at step 1). On the RTL before the fix, prove FAILS at

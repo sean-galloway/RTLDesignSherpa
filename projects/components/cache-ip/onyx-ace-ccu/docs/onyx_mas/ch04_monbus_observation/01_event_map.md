@@ -23,7 +23,7 @@
 
 # Event Classes and Payloads
 
-**RTL:** `onyx_pkg.sv:20-50` (codes, ids), `onyx_monlite.sv:351-412`
+**RTL:** `onyx_pkg.sv:20-50` (codes, ids), `onyx_monlite.sv:395-491`
 (classes and payloads).
 
 Every packet is a 128-bit house MonBus packet built by
@@ -66,22 +66,29 @@ port for the per-port events:
 ```
 instances 0 .. N_PORTS-1            GATHER_DONE, answering port p
 instances N_PORTS .. 2*N_PORTS-1    READ_WASTED, answering port p
-2*N_PORTS + 0..4                    MEM_READ, TXN_START, ABSORB, WRITEBACK, LOCK_WAIT
+2*N_PORTS + 0..3                    MEM_READ, TXN_START, ABSORB, WRITEBACK
+2*N_PORTS + 4 + d, d < N_REQ        LOCK_WAIT, requester d
 ```
 
-`N_CL = 2 * N_PORTS + 5` instances (9 at two ports, 13 at four),
-`onyx_monlite.sv:358-360`.
+`N_CL = 3 * N_PORTS + 5` instances (11 at two ports, 17 at four),
+`onyx_monlite.sv:220-226`.
 
 ## Supporting state in the observer
 
 - **Grant time per slot** (`r_grant_cyc[SLOTS]`): `i_mon_time` at each
   grant, for `GATHER_DONE`'s latency.
-- **Lock-wait episodes per requester** (`onyx_monlite.sv:286-349`): an
+- **Lock-wait episodes per requester** (`onyx_monlite.sv:361-393`): an
   episode starts the first cycle `evt_lock_wait[d]` is high (duration 1,
   the window bit latched from the waiting address), counts while it stays
-  high, and is released the first cycle it is low. One release is emitted
-  a cycle, lowest requester first; a release not emitted parks in
-  `r_lw_pend[d]` with its duration and emits in a later cycle.
+  high, and is released the first cycle it is low. Each requester's
+  release is its own class instance, so every release enters its queue in
+  the cycle it happens, however many requesters release together. The first
+  cut emitted one release a cycle and parked the rest in `r_lw_pend[d]`.
+  Two problems followed: a parked release still waiting when its requester
+  released again was overwritten without being counted, and the parked
+  releases left the class queue out of time order, which the event stamps
+  (ch04/02) cannot allow. The formal BMC of the stamp found both
+  (2026-12-05).
 
 ## What the counts mean
 

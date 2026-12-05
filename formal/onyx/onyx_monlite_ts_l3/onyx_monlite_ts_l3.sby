@@ -1,0 +1,44 @@
+# onyx_monlite's event stamp, end to end, from reset (the props of
+# formal/onyx/onyx_monlite_ts), with TS_LO_W forced to 3 in the prep copy:
+# the low bits wrap every 8 cycles and a head ages out at 7, so depth 18
+# carries entries past the age the stamp could not represent. Same reduced
+# configuration as onyx_monlite_ts (HOLD_DEPTH 2, OUT_DEPTH 2, SLOTS 2,
+# ADDR_WIDTH 8).
+#
+# Results 2026-12-05 (final RTL: LOCK_WAIT a class per requester): bmc PASS
+# depth 18 (143 s); cover PASS (wrapped take and a same-cycle lock-wait pair
+# at step 3, an age-out at step 9). Mutants, each FAILING ap_ts_exact at
+# step 10: age-out disabled; age-out at stored == now; age-out at
+# stored == now - 1. On the RTL before LOCK_WAIT was split per requester the
+# unmutated bmc FAILED at step 10: two parked releases shared one stamp, out
+# of order, and the second aliased past the age-out.
+[tasks]
+bmc
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 18
+cover: mode cover
+cover: depth 18
+
+[engines]
+bmc: smtbmc boolector
+cover: smtbmc boolector
+
+[script]
+read_verilog -formal -sv onyx_monlite_flat.v
+chparam -set HOLD_DEPTH 2 -set OUT_DEPTH 2 -set SLOTS 2 -set ADDR_WIDTH 8 onyx_monlite
+hierarchy -top onyx_monlite
+proc
+flatten
+setundef -undriven -anyseq
+opt_expr
+opt_clean
+memory_map
+async2sync
+opt -full
+delete t:$print
+
+[files]
+onyx_monlite_flat.v

@@ -76,6 +76,16 @@
 //     find no room are dropped and counted, never stalled (Review Focus
 //     5).
 //
+//   GROUP_QUEUE=1 replaces that queue with l1_mon_group_queue: one entry
+//     per busy cycle holding every class that fired (GROUP_DEPTH entries),
+//     serialized one packet a cycle in the same priority order. Nothing is
+//     lost while the queue has room, however many classes co-fire; a
+//     cycle that fires into a full queue loses all its events. jet-prime
+//     builds this (its delta 07: 904 events lost a run in this observer
+//     on the reference rig, 0 after); amber and jet keep the default, and
+//     the default build is sequentially equivalent to the module before
+//     the parameter existed (yosys equiv_induct, 2026-12-05).
+//
 //   Drop-and-count (MAS ch04/02, the STREAM monitor-lite idiom): an 8-bit
 //   saturating counter accumulates the drops; when it is non-zero, no
 //   candidate fires this cycle and the queue has drained, the count is
@@ -110,12 +120,23 @@
 //     Type: bit
 //   OUT_DEPTH:
 //     Description: monbus output queue depth, a power of two >= 2
+//       (the two-intake queue, GROUP_QUEUE=0)
+//     Type: int
+//   GROUP_QUEUE:
+//     Description: 0 = the two-intake packet queue (default, amber and
+//       jet); 1 = the cycle-group queue (l1_mon_group_queue, jet-prime)
+//     Type: bit
+//   GROUP_DEPTH:
+//     Description: cycle-group queue depth in busy cycles, a power of two
+//       >= 2 (GROUP_QUEUE=1 only); default 32
 //     Type: int
 //
 //------------------------------------------------------------------------------
 // Related Modules:
-//   - Instantiated by: l1_core (test harness: dv/tb/amber_monlite_th.sv)
-//   - Queue: gaxi_fifo_sync u_out_q (house shared storage primitive, D11)
+//   - Instantiated by: l1_core (test harness: dv/tb/amber_monlite_th.sv),
+//     jet_coh_core, jet_prime_coh_core (GROUP_QUEUE=1)
+//   - Queue: gaxi_fifo_sync u_out_q (house shared storage primitive, D11);
+//     GROUP_QUEUE=1: l1_mon_group_queue gen_group_queue.u_grp
 //   - Package: ocelus_common_pkg (packet layout), l1_pkg (event codes,
 //     ctrl_state_t, cache_state_t)
 //
@@ -140,6 +161,12 @@ module l1_monlite
     parameter logic [7:0]  DROP_CODE    = 8'(AMBER_EV_DROPPED),
     parameter bit          USE_MONITOR  = 1'b1,
     parameter int          OUT_DEPTH    = 4,
+    // 0 = the two-intake packet queue (amber, jet; the default and the
+    // behaviour before the parameter existed); 1 = the cycle-group queue
+    // (l1_mon_group_queue, jet-prime): every co-firing class in one write
+    parameter bit          GROUP_QUEUE  = 1'b0,
+    // group-queue depth in busy cycles (GROUP_QUEUE=1 only)
+    parameter int          GROUP_DEPTH  = 32,
     localparam int SET_INDEX_WIDTH   = $clog2(SETS),
     localparam int LINE_OFFSET_WIDTH = $clog2(LINE_BYTES),
     localparam int TAG_WIDTH         = ADDR_WIDTH - SET_INDEX_WIDTH
@@ -215,6 +242,11 @@ module l1_monlite
             $error("l1_monlite: SETS must be a power of two");
         if ((OUT_DEPTH & (OUT_DEPTH - 1)) != 0 || OUT_DEPTH < 2)
             $error("l1_monlite: OUT_DEPTH must be a power of two >= 2");
+        // the group queue stores each class at its field width: the line
+        // address must fit EVICT's [63:21], set and way their 16/4 bits
+        if (GROUP_QUEUE && (LINE_ADDR_WIDTH > 43 || SET_INDEX_WIDTH > 16
+                            || WAY_INDEX_WIDTH > 4))
+            $error("l1_monlite: GROUP_QUEUE needs line address <= 43, set <= 16, way <= 4 bits");
     end
 
     // ------------------------------------------------------------------
@@ -308,6 +340,16 @@ module l1_monlite
     logic        c_fire    [10];
 
     localparam int N_CAND = 10;
+    // Each class's packet type and event code, class 0 in the low bits:
+    // the ONE table both engines read (the candidate table below takes its
+    // c_ptype / c_code from it, and GROUP_QUEUE=1 hands it to the queue as
+    // parameters, so a drained entry's packet is the class's by construction)
+    localparam logic [4*N_CAND-1:0] CLASS_PTYPE = {N_CAND{4'(PktTypePerf)}};
+    localparam logic [8*N_CAND-1:0] CLASS_CODE = {
+        8'(AMBER_EV_TRANSITION), 8'(AMBER_EV_DRAIN_END),
+        8'(AMBER_EV_FILL_END), 8'(AMBER_EV_DRAIN_START),
+        8'(AMBER_EV_FILL_START), 8'(AMBER_EV_MISS), 8'(AMBER_EV_HIT),
+        8'(AMBER_EV_HIT), 8'(AMBER_EV_SNOOP), 8'(AMBER_EV_EVICT)};
     // priority index: 0 EVICT, 1 SNOOP, 2 HIT_RD, 3 HIT_WR, 4 MISS,
     //                 5 FILL_START, 6 DRAIN_START, 7 FILL_END,
     //                 8 DRAIN_END, 9 TRANSITION
@@ -350,47 +392,37 @@ module l1_monlite
 
     always_comb begin
         for (int i = 0; i < N_CAND; i++) begin
-            c_ptype[i] = PktTypePerf;
-            c_code[i]  = 8'h00;
+            c_ptype[i] = CLASS_PTYPE[4*i +: 4];
+            c_code[i]  = CLASS_CODE[8*i +: 8];
             c_data[i]  = '0;
             c_fire[i]  = 1'b0;
         end
         // 0: EVICT
-        c_code[0]  = 8'(AMBER_EV_EVICT);
         c_data[0]  = w_evict_data;
         c_fire[0]  = tap_victim_load;
         // 1: SNOOP
-        c_code[1]  = 8'(AMBER_EV_SNOOP);
         c_data[1]  = w_snoop_data;
         c_fire[1]  = tap_snoop_fire;
         // 2/3: HIT_RD / HIT_WR
-        c_code[2]  = 8'(AMBER_EV_HIT);
         c_data[2]  = w_hit_data;
         c_fire[2]  = w_hit_rd_fire;
-        c_code[3]  = 8'(AMBER_EV_HIT);
         c_data[3]  = w_hit_data;
         c_fire[3]  = w_hit_wr_fire;
         // 4: MISS
-        c_code[4]  = 8'(AMBER_EV_MISS);
         c_data[4]  = w_miss_data;
         c_fire[4]  = w_miss_fire;
         // 5/6/7/8: fill / drain start+end (starts sample the taps at their
         // own fire cycle; ends use the address captured at the start)
-        c_code[5]  = 8'(AMBER_EV_FILL_START);
         c_data[5]  = 64'(LINE_ADDR_WIDTH'(tap_fill_addr >> LINE_OFFSET_WIDTH));
         c_fire[5]  = w_fill_start_fire;
-        c_code[6]  = 8'(AMBER_EV_DRAIN_START);
         c_data[6]  = 64'(LINE_ADDR_WIDTH'(tap_victim_addr
                                           >> LINE_OFFSET_WIDTH));
         c_fire[6]  = w_drain_start_fire;
-        c_code[7]  = 8'(AMBER_EV_FILL_END);
         c_data[7]  = 64'(r_fill_line_q);
         c_fire[7]  = w_fill_end_fire;
-        c_code[8]  = 8'(AMBER_EV_DRAIN_END);
         c_data[8]  = 64'(r_drain_line_q);
         c_fire[8]  = tap_drain_done;
         // 9: TRANSITION
-        c_code[9]  = 8'(AMBER_EV_TRANSITION);
         c_data[9]  = w_trans_data;
         c_fire[9]  = w_trans_fire;
     end
@@ -399,6 +431,31 @@ module l1_monlite
           4'(c_fire[0]) + 4'(c_fire[1]) + 4'(c_fire[2]) + 4'(c_fire[3])
         + 4'(c_fire[4]) + 4'(c_fire[5]) + 4'(c_fire[6]) + 4'(c_fire[7])
         + 4'(c_fire[8]) + 4'(c_fire[9]));
+
+    // ------------------------------------------------------------------
+    // GROUP_QUEUE=1: the cycle-group engine (l1_mon_group_queue) takes the
+    // candidate table whole -- one queue entry per busy cycle, serialized
+    // one packet a cycle in the priority order above -- and replaces the
+    // two-intake queue below, whose logic then drives nothing (pruned).
+    // Payload widths per class, class 0 in the low byte: EVICT 21+line,
+    // SNOOP 4+CRRESP, HIT_RD/HIT_WR 27, MISS 23, FILL_/DRAIN_ start/end the
+    // line address, TRANSITION 30 (the packing table in the header).
+    // The drop counter and its report stay here (the shared formal names
+    // r_dropped / w_lost / w_drop_rpt); the report rides the group queue.
+    // ------------------------------------------------------------------
+    localparam logic [8*N_CAND-1:0] GQ_EV_W = {
+        8'd30, 8'(LINE_ADDR_WIDTH), 8'(LINE_ADDR_WIDTH),
+        8'(LINE_ADDR_WIDTH), 8'(LINE_ADDR_WIDTH), 8'd23, 8'd27, 8'd27,
+        8'(4 + AMBER_CRRESP_WIDTH), 8'(21 + LINE_ADDR_WIDTH)};
+
+    logic [3:0]         w_gq_lost;
+    logic               w_gq_drained;
+    logic               w_gq_valid;
+    monitor_packet_t    w_gq_packet;
+    monbus_timestamp_t  w_gq_timestamp;
+    logic               w_gq_ready;
+    logic               w_gq_rpt;
+    logic [7:0]         w_gq_rpt_count;
 
     // ------------------------------------------------------------------
     // Output queue: the house gaxi_fifo_sync (DECISION D11 shared storage
@@ -498,7 +555,8 @@ module l1_monlite
 
     wire        w_take1    = w_fire1 && w_room1;
     wire        w_take2    = w_fire2 && w_room2 && !r_pend_q;
-    wire [3:0]  w_lost     = w_fire_n - 4'(w_take1) - 4'(w_take2);
+    wire [3:0]  w_lost     = GROUP_QUEUE ? w_gq_lost
+                                         : (w_fire_n - 4'(w_take1) - 4'(w_take2));
     logic [7:0] r_dropped;
     // the count plus this cycle's losses in 9 bits: a cycle can lose more
     // than two events (every class that fires at once), so the carry, not
@@ -506,7 +564,8 @@ module l1_monlite
     wire  [8:0] w_drop_sum = 9'(r_dropped) + 9'(w_lost);
 
     wire w_drop_rpt = (r_dropped != 8'd0)
-                      && (w_lost == 4'd0) && !w_fire1 && w_q_empty
+                      && (w_lost == 4'd0) && !w_fire1
+                      && (GROUP_QUEUE ? w_gq_drained : w_q_empty)
                       && !`RST_ASSERTED(rst_n);
 
     `ALWAYS_FF_RST(clk, rst_n,
@@ -598,17 +657,70 @@ module l1_monlite
     assign unused_fifo = &{1'b0, fifo_wr_ready, fifo_count};
     /* verilator lint_on UNUSEDSIGNAL */
 
+    assign w_gq_rpt       = w_drop_rpt;
+    assign w_gq_rpt_count = r_dropped;
+
+    if (GROUP_QUEUE) begin : gen_group_queue
+        logic [N_CAND-1:0] w_gq_fire;
+        always_comb begin
+            for (int i = 0; i < N_CAND; i++) begin
+                w_gq_fire[i] = c_fire[i];
+            end
+        end
+
+        l1_mon_group_queue #(
+            .N_CAND    (N_CAND),
+            .EV_W      (GQ_EV_W),
+            .EV_PTYPE  (CLASS_PTYPE),
+            .EV_CODE   (CLASS_CODE),
+            .DEPTH     (GROUP_DEPTH),
+            .AGENT_ID  (AGENT_ID),
+            .UNIT_ID   (UNIT_ID),
+            .DROP_CODE (DROP_CODE),
+            .PROTOCOL  (PROTOCOL_CORE)
+        ) u_grp (
+            .clk              (clk),
+            .rst_n            (rst_n),
+            .ev_fire          (w_gq_fire),
+            .ev_data          (c_data),
+            .i_mon_time       (i_mon_time),
+            .rpt_push         (w_gq_rpt),
+            .rpt_count        (w_gq_rpt_count),
+            .lost_n           (w_gq_lost),
+            .drained          (w_gq_drained),
+            .monbus_valid     (w_gq_valid),
+            .monbus_ready     (w_gq_ready),
+            .monbus_packet    (w_gq_packet),
+            .monbus_timestamp (w_gq_timestamp)
+        );
+    end else begin : gen_two_intake
+        assign w_gq_lost      = 4'd0;
+        assign w_gq_drained   = 1'b0;
+        assign w_gq_valid     = 1'b0;
+        assign w_gq_packet    = '0;
+        assign w_gq_timestamp = '0;
+    end
+
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic unused_gq;
+    assign unused_gq = &{1'b0, w_gq_rpt, w_gq_rpt_count, w_gq_ready};
+    /* verilator lint_on UNUSEDSIGNAL */
+
     if (USE_MONITOR) begin : gen_monitor
-        assign monbus_valid     = fifo_rd_valid;
-        assign monbus_packet    = fifo_rdata[MONBUS_PKT_WIDTH-1:0];
-        assign monbus_timestamp = fifo_rdata[QW-1:MONBUS_PKT_WIDTH];
-        assign fifo_rd_ready    = monbus_ready;
+        assign monbus_valid     = GROUP_QUEUE ? w_gq_valid : fifo_rd_valid;
+        assign monbus_packet    = GROUP_QUEUE ? w_gq_packet
+                                              : fifo_rdata[MONBUS_PKT_WIDTH-1:0];
+        assign monbus_timestamp = GROUP_QUEUE ? w_gq_timestamp
+                                              : fifo_rdata[QW-1:MONBUS_PKT_WIDTH];
+        assign fifo_rd_ready    = GROUP_QUEUE ? 1'b0 : monbus_ready;
+        assign w_gq_ready       = monbus_ready;
         assign dropped_count    = r_dropped;
     end else begin : gen_no_monitor
         assign monbus_valid     = 1'b0;
         assign monbus_packet    = '0;
         assign monbus_timestamp = '0;
         assign fifo_rd_ready    = 1'b0;
+        assign w_gq_ready       = 1'b0;
         assign dropped_count    = 8'd0;
     end
 

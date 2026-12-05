@@ -52,7 +52,8 @@
 //   between onyx's memory port and u_mem; L2_SEL = 0, every onyx cell,
 //   joins them straight through (g_no_l2).
 //
-//   Each jet_prime_top carries its own D-7 monbus_arbiter; the two merged
+//   Each jet_prime_top merges its own MonBus clients (D-7,
+//   jet_prime_mon_merge: round-robin, one packet a cycle); the two merged
 //   MonBus output pairs (mon0_*, mon1_*) are observation-only top ports.
 //   The D-8 coherence and retire sidebands feed the fabric; the fabric
 //   drives the ACE AC channel of the peer.  The shared memory's AXIL surfaces are left

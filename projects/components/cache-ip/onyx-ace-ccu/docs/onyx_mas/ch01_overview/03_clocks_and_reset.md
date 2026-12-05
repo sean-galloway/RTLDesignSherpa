@@ -51,8 +51,9 @@ crosses outside onyx.
   handbook `design/sram-and-memories.md`).
 - In `onyx_counters` the per-slot line mirror `r_sl_line` carries no reset
   (it is read only under `r_sl_gath`); every counter and flag resets to
-  zero. In `onyx_monlite` the holders, the grant-cycle store, the watch bits
-  and the drop count reset.
+  zero. In `onyx_monlite` the class queues' and output queue's pointers, the
+  grant-cycle store, the watch bits and the drop count reset; the queues'
+  arrays carry no reset (distributed RAM).
 - After reset the table is empty, every queue is empty, the grant and
   write-port round-robin pointers point at requester 0, and the write port
   is idle.

@@ -38,6 +38,7 @@ module onyx_top
     parameter int RPL_PRIO_BURSTS = 4,             // onyx_ccu: bursts a waiting replay yields before priority
     parameter bit USE_MONITOR    = 1'b1,
     parameter int MON_OUT_DEPTH  = 16,
+    parameter int MON_HOLD_DEPTH = 32,             // onyx_monlite: per-class event queue depth
     localparam int STRB_W = BUS_WIDTH / 8,
     localparam int IW     = AXI_ID_WIDTH,
     localparam int UW     = AXI_USER_WIDTH,
@@ -351,7 +352,8 @@ module onyx_top
     // write as requester N_PORTS; the window matches the write on its AW
     // address and the absorption on its slot
     onyx_monlite #(
-        .N_PORTS(N_PORTS), .SLOTS(SLOTS), .ADDR_WIDTH(ADDR_WIDTH), .USE_MONITOR(USE_MONITOR), .OUT_DEPTH(MON_OUT_DEPTH)
+        .N_PORTS(N_PORTS), .SLOTS(SLOTS), .ADDR_WIDTH(ADDR_WIDTH), .USE_MONITOR(USE_MONITOR),
+        .OUT_DEPTH(MON_OUT_DEPTH), .HOLD_DEPTH(MON_HOLD_DEPTH)
     ) u_mon (
         .clk(clk), .rst_n(rst_n),
         .evt_grant_i(evt_grant), .evt_grant_port_i(dbg_grant_dir), .evt_grant_slot_i(dbg_grant_slot),

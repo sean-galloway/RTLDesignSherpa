@@ -36,8 +36,9 @@
 : Table 2.12: `onyx_top` instances
 
 All `onyx_ccu` parameters pass through. `onyx_top` adds `USE_MONITOR`
-(default 1) and `MON_OUT_DEPTH` (default 16, the observer's output queue
-depth, a power of two of at least 2).
+(default 1), `MON_OUT_DEPTH` (default 16, the observer's output queue
+depth, a power of two of at least 2) and `MON_HOLD_DEPTH` (default 32, the
+depth of each event class's queue, a power of two of at least 2; ch04/02).
 
 ## The wiring choices
 

@@ -13,7 +13,7 @@
 //   common-ip slice + the integration glue) + l1_ace_plane (the ACE
 //   snoop responder, the shared l1_ace_issue Table 2.8.1 mapping block,
 //   and the house axi4ace_master_rd/wr_monlite transports, DECISION D3),
-//   plus the D-7 monbus_arbiter and the boundary reset_sync.  The
+//   plus the D-7 MonBus merge (jet_prime_mon_merge) and the boundary reset_sync.  The
 //   m_axi_* memory side is the monlite-wrapped (measured) ACE path with
 //   ARSNOOP/AWSNOOP on the address payloads, the shareability-domain and
 //   barrier fields, the 4-bit ACE RRESP (PassDirty live: an RNSD fill
@@ -79,7 +79,7 @@
 //   - Instantiated by: the onyx rig (Task 9 deliverable; DV coverage via
 //     the pair-rig twin jet_prime_top + the jet_prime_ace_top.f elaboration)
 //   - Instantiated: jet_prime_cpu_plane, jet_prime_coh_core, l1_ace_plane,
-//     monbus_arbiter, reset_sync
+//     jet_prime_mon_merge, reset_sync
 //   - Package: jet_prime_pkg, l1_pkg, ocelus_common_pkg
 //
 //------------------------------------------------------------------------------
@@ -664,10 +664,13 @@ module jet_prime_ace_top
     );
 
     // ------------------------------------------------------------------
-    // D-7 MonBus arbiter: {l1_monlite, fabric-plane observers, J7
-    // jet_prime_monlite} -> the one MonBus port pair. The fabric plane
-    // internally merges the rd/wr transport observers before exporting
-    // them here.
+    // D-7 MonBus merge: {l1_monlite, fabric-plane observers, J7
+    // jet_prime_monlite} -> the one MonBus port pair, round-robin at one
+    // packet a cycle (jet_prime_mon_merge; jet-prime delta 07 -- the
+    // house monbus_arbiter's grant-acknowledge mode idles a cycle after a
+    // lone client's grant, which held the busier observer to one packet in
+    // two).  The fabric plane internally merges the rd/wr transport
+    // observers before exporting them here.
     // ------------------------------------------------------------------
     logic                    arb_vld [3];
     logic                    arb_rdy [3];
@@ -687,28 +690,19 @@ module jet_prime_ace_top
     assign arb_ts[1]  = fab_mon_timestamp;
     assign arb_ts[2]  = j7_mon_timestamp;
 
-    monbus_arbiter #(
-        .CLIENTS            (3),
-        .INPUT_SKID_ENABLE  (1),
-        .OUTPUT_SKID_ENABLE (1),
-        .INPUT_SKID_DEPTH   (2),
-        .OUTPUT_SKID_DEPTH  (2)
-    ) u_monbus_arbiter (
-        .axi_aclk            (aclk),
-        .axi_aresetn         (w_aresetn),
-        .block_arb           (1'b0),
-        .monbus_valid_in     (arb_vld),
-        .monbus_ready_in     (arb_rdy),
-        .monbus_packet_in    (arb_pkt),
-        .monbus_timestamp_in (arb_ts),
-        .monbus_valid        (mon_valid),
-        .monbus_ready        (mon_ready),
-        .monbus_packet       (mon_packet),
-        .monbus_timestamp    (mon_timestamp),
-        .grant_valid         (),
-        .grant               (),
-        .grant_id            (),
-        .last_grant          ()
+    jet_prime_mon_merge #(
+        .CLIENTS (3)
+    ) u_mon_merge (
+        .aclk          (aclk),
+        .aresetn       (w_aresetn),
+        .in_valid      (arb_vld),
+        .in_ready      (arb_rdy),
+        .in_packet     (arb_pkt),
+        .in_timestamp  (arb_ts),
+        .mon_valid     (mon_valid),
+        .mon_ready     (mon_ready),
+        .mon_packet    (mon_packet),
+        .mon_timestamp (mon_timestamp)
     );
 
     // ------------------------------------------------------------------

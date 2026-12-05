@@ -71,4 +71,4 @@
 
 ## Not parameters in v1
 
-The ACE-Lite IO port (D1) is always present and has no parameter; a rig that does not use it ties `io_arvalid` / `io_awvalid` low. The observer (D9) is in `onyx_top`, which adds `USE_MONITOR` (default 1; 0 ties the MonBus outputs off) and `MON_OUT_DEPTH` (default 16, a power of two of at least 2) (`onyx_top.sv:38-39`). A directory-lite snoop filter (D3) is a future elaboration parameter and is not present.
+The ACE-Lite IO port (D1) is always present and has no parameter; a rig that does not use it ties `io_arvalid` / `io_awvalid` low. The observer (D9) is in `onyx_top`, which adds `USE_MONITOR` (default 1; 0 ties the MonBus outputs off), `MON_OUT_DEPTH` (default 16, a power of two of at least 2; the output queue) and `MON_HOLD_DEPTH` (default 32, a power of two of at least 2; each event class's queue, sized in ch04/04) (`onyx_top.sv:39-41`). A directory-lite snoop filter (D3) is a future elaboration parameter and is not present.

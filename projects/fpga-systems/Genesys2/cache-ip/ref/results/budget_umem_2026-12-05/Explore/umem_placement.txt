@@ -1,0 +1,9 @@
+u_mem RAMB36 cells: 128
+columns: 3 4 5 6  rows: 0..39
+pblock IS_SOFT=0 ranges=RAMB18_X3Y0:RAMB18_X4Y79 RAMB18_X5Y70:RAMB18_X5Y79 RAMB18_X5Y0:RAMB18_X6Y59 RAMB36_X3Y0:RAMB36_X4Y39 RAMB36_X5Y35:RAMB36_X5Y39 RAMB36_X5Y0:RAMB36_X6Y29 SLICE_X100Y0:SLICE_X153Y149 SLICE_X100Y150:SLICE_X125Y174 SLICE_X132Y150:SLICE_X145Y174 SLICE_X100Y175:SLICE_X145Y199
+u_mem worst (any endpoint in u_mem) slack 3.004 u_harness/u_mem/u_core/r_wr_beats_left_reg[0]/C -> u_harness/u_mem/u_core/g_fullword.r_mem_reg_1_51/ENARDEN
+ADDRARDADDR worst slack 3.870 from u_harness/u_mem/u_core/r_wr_addr_reg[11]/C to u_harness/u_mem/u_core/g_fullword.r_mem_reg_1_1/ADDRARDADDR[8]
+ADDRBWRADDR worst slack 3.653 from u_harness/u_mem/u_core/r_rd_addr_reg[12]/C to u_harness/u_mem/u_core/g_fullword.r_mem_reg_1_1/ADDRBWRADDR[9]
+ENARDEN worst slack 3.004 from u_harness/u_mem/u_core/r_wr_beats_left_reg[0]/C to u_harness/u_mem/u_core/g_fullword.r_mem_reg_1_51/ENARDEN
+ENBWREN worst slack 3.237 from u_harness/u_mem/u_core/r_inflight_reg/C to u_harness/u_mem/u_core/g_fullword.r_mem_reg_0_0/ENBWREN
+WEA worst slack 3.268 from u_harness/u_mem/u_core/r_wr_beats_left_reg[0]/C to u_harness/u_mem/u_core/g_fullword.r_mem_reg_0_53/WEA[0]

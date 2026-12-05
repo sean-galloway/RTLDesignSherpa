@@ -12,7 +12,7 @@
 //   (jet_prime_control/jet_prime_mshr/jet_prime_wb_buffer + the UNCHANGED common-ip slice
 //   and the integration glue) + l1_axi4_plane (the ACE snoop responder
 //   and the house AXI4 rd/wr monlite transports the core deliberately
-//   does not contain, DECISION D3), plus the D-7 monbus_arbiter and the
+//   does not contain, DECISION D3), plus the D-7 MonBus merge (jet_prime_mon_merge) and the
 //   boundary reset_sync.  The D-8 coherence sideband passes through the
 //   fabric plane to the top-level pair-rig fabric pins; the fabric
 //   plane's sn_want_o AC-pending throttle feeds the coherence core.
@@ -22,7 +22,7 @@
 //
 // Author: sean galloway
 // Created: 2026-10-29
-// Updated: 2026-11-01
+// Updated: 2026-12-05
 
 `timescale 1ns / 1ps
 
@@ -38,6 +38,15 @@
 //   sideband, the rig-level mon_time source, init_busy/ctrl_state status.
 //   Plus the jet `busy` roll-up (MAS ch01/02: ctrl non-idle OR MSHR/WB
 //   non-empty OR an engine in flight).
+//
+//   MonBus (jet-prime delta 07): the core observer (l1_monlite), the
+//   fabric plane's transport observers and the J7 observer
+//   (jet_prime_monlite) merge onto the one port through
+//   jet_prime_mon_merge, round-robin at one packet a cycle; both cache
+//   observers run cycle-group queues (GROUP_QUEUE=1 in
+//   jet_prime_coh_core). The port, its width and every packet's content
+//   are as before; on the reference rig the two observers no longer lose
+//   events (5,646 a run on cache 0 at FULL r128k_we64 before, 0 after).
 //
 //   All integration glue lives in the planes (jet_prime_coh_core carries the
 //   fill-launch adapter, the data-array W-port mux, the coh_req
@@ -71,7 +80,7 @@
 //   - Instantiated by: dv/tb/jet_prime_core_th.sv (Task 8 core TB),
 //     dv/tb/jet_prime_pair_rig_tb.sv (the Task 9 pair rig)
 //   - Instantiated: jet_prime_cpu_plane, jet_prime_coh_core, l1_axi4_plane,
-//     monbus_arbiter, reset_sync
+//     jet_prime_mon_merge, reset_sync
 //   - Package: jet_prime_pkg, l1_pkg, ocelus_common_pkg
 //
 //------------------------------------------------------------------------------
@@ -651,10 +660,13 @@ module jet_prime_top
     );
 
     // ------------------------------------------------------------------
-    // D-7 MonBus arbiter: {l1_monlite, fabric-plane observers, J7
-    // jet_prime_monlite} -> the one MonBus port pair. The fabric plane
-    // internally merges the rd/wr transport observers before exporting
-    // them here.
+    // D-7 MonBus merge: {l1_monlite, fabric-plane observers, J7
+    // jet_prime_monlite} -> the one MonBus port pair, round-robin at one
+    // packet a cycle (jet_prime_mon_merge; jet-prime delta 07 -- the
+    // house monbus_arbiter's grant-acknowledge mode idles a cycle after a
+    // lone client's grant, which held the busier observer to one packet in
+    // two).  The fabric plane internally merges the rd/wr transport
+    // observers before exporting them here.
     // ------------------------------------------------------------------
     logic                    arb_vld [3];
     logic                    arb_rdy [3];
@@ -674,28 +686,19 @@ module jet_prime_top
     assign arb_ts[1]  = fab_mon_timestamp;
     assign arb_ts[2]  = j7_mon_timestamp;
 
-    monbus_arbiter #(
-        .CLIENTS            (3),
-        .INPUT_SKID_ENABLE  (1),
-        .OUTPUT_SKID_ENABLE (1),
-        .INPUT_SKID_DEPTH   (2),
-        .OUTPUT_SKID_DEPTH  (2)
-    ) u_monbus_arbiter (
-        .axi_aclk            (aclk),
-        .axi_aresetn         (w_aresetn),
-        .block_arb           (1'b0),
-        .monbus_valid_in     (arb_vld),
-        .monbus_ready_in     (arb_rdy),
-        .monbus_packet_in    (arb_pkt),
-        .monbus_timestamp_in (arb_ts),
-        .monbus_valid        (mon_valid),
-        .monbus_ready        (mon_ready),
-        .monbus_packet       (mon_packet),
-        .monbus_timestamp    (mon_timestamp),
-        .grant_valid         (),
-        .grant               (),
-        .grant_id            (),
-        .last_grant          ()
+    jet_prime_mon_merge #(
+        .CLIENTS (3)
+    ) u_mon_merge (
+        .aclk          (aclk),
+        .aresetn       (w_aresetn),
+        .in_valid      (arb_vld),
+        .in_ready      (arb_rdy),
+        .in_packet     (arb_pkt),
+        .in_timestamp  (arb_ts),
+        .mon_valid     (mon_valid),
+        .mon_ready     (mon_ready),
+        .mon_packet    (mon_packet),
+        .mon_timestamp (mon_timestamp)
     );
 
     // ------------------------------------------------------------------

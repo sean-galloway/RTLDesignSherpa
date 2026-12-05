@@ -27,6 +27,9 @@ module jet_prime_monlite_th
     parameter int SETS        = AMBER_SETS,
     parameter int WAYS        = AMBER_WAYS,
     parameter bit USE_MONITOR = 1'b1,
+    // the observer's output engine (0 two-intake, 1 cycle-group queue)
+    parameter bit GROUP_QUEUE = 1'b0,
+    parameter int GROUP_DEPTH = 32,
     localparam int SET_W      = $clog2(SETS),
     localparam int WAY_W      = $clog2(WAYS),
     localparam int MW         = $clog2(MSHR_COUNT),
@@ -72,7 +75,9 @@ module jet_prime_monlite_th
         .MSHR_COUNT  (MSHR_COUNT),
         .SETS        (SETS),
         .WAYS        (WAYS),
-        .USE_MONITOR (USE_MONITOR)
+        .USE_MONITOR (USE_MONITOR),
+        .GROUP_QUEUE (GROUP_QUEUE),
+        .GROUP_DEPTH (GROUP_DEPTH)
     ) u_monlite (
         .clk                 (clk),
         .rst_n               (rst_n),

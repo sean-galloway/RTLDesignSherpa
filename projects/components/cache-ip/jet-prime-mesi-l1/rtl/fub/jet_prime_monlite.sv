@@ -51,6 +51,18 @@
 //   cycle; a one-entry deferral register serializes the second write into
 //   the next cycle, preserving stream order.
 //
+//   GROUP_QUEUE=1 (what jet_prime_coh_core builds, jet-prime delta 07)
+//   replaces that queue with l1_mon_group_queue: one entry per busy cycle
+//   holding every class that fired, serialized one packet a cycle in the
+//   same priority order; nothing is lost while the queue has room. On the
+//   reference rig this observer lost 4,742 events a run (FULL r128k_we64,
+//   cache 0): 3,026 at the two-write intake with the queue not full (the
+//   second slot's deferral register busy, or a third class in the cycle;
+//   MSHR_OCCUPANCY alone 3,953 of them) and 1,716 into a full queue behind
+//   jet_prime_top's arbiter. 0 after. The default keeps the two-intake
+//   queue (the unit harness holds it to its model) and is sequentially
+//   equivalent to the module before the parameter existed.
+//
 //   USE_MONITOR=0 ties the observer off (house gen_no_monitor idiom): the
 //   "absent" half of the present-vs-absent measurement-integrity pin.
 //
@@ -72,12 +84,22 @@
 //     Type: bit
 //   OUT_DEPTH:
 //     Description: monbus output queue depth, a power of two >= 2
+//       (the two-intake queue, GROUP_QUEUE=0)
+//     Type: int
+//   GROUP_QUEUE:
+//     Description: 0 = the two-intake packet queue (default); 1 = the
+//       cycle-group queue (l1_mon_group_queue; jet_prime_coh_core)
+//     Type: bit
+//   GROUP_DEPTH:
+//     Description: cycle-group queue depth in busy cycles (GROUP_QUEUE=1)
 //     Type: int
 //
 //------------------------------------------------------------------------------
 // Related Modules:
-//   - Instantiated by: jet_prime_top (MonBus arbiter client 3)
-//   - Queue: gaxi_fifo_sync (house shared storage primitive)
+//   - Instantiated by: jet_prime_coh_core (jet_prime_top's MonBus merge,
+//     client 2)
+//   - Queue: gaxi_fifo_sync (house shared storage primitive);
+//     GROUP_QUEUE=1: l1_mon_group_queue gen_group_queue.u_grp
 //   - Package: ocelus_common_pkg, jet_prime_pkg, l1_pkg
 //
 //------------------------------------------------------------------------------
@@ -101,6 +123,13 @@ module jet_prime_monlite
     parameter logic [7:0]  DROP_CODE  = 8'(AMBER_EV_DROPPED),
     parameter bit          USE_MONITOR = 1'b1,
     parameter int          OUT_DEPTH   = 4,
+    // 0 = the two-intake packet queue (the default; the unit harness
+    // holds it to its model); 1 = the cycle-group queue
+    // (l1_mon_group_queue): every co-firing class in one write --
+    // jet_prime_coh_core builds this one
+    parameter bit          GROUP_QUEUE = 1'b0,
+    // group-queue depth in busy cycles (GROUP_QUEUE=1 only)
+    parameter int          GROUP_DEPTH = 32,
     localparam int SET_W      = $clog2(SETS),
     localparam int WAY_W      = $clog2(WAYS),
     localparam int MW         = $clog2(MSHR_COUNT),
@@ -150,6 +179,9 @@ module jet_prime_monlite
             $error("jet_prime_monlite: SETS must be a power of two");
         if ((OUT_DEPTH & (OUT_DEPTH - 1)) != 0 || OUT_DEPTH < 2)
             $error("jet_prime_monlite: OUT_DEPTH must be a power of two >= 2");
+        // the group queue stores ALLOC at [17+OCC_W:0]: the set in 16 bits
+        if (GROUP_QUEUE && SET_W > 16)
+            $error("jet_prime_monlite: GROUP_QUEUE needs a set index <= 16 bits");
     end
 
     // ------------------------------------------------------------------
@@ -232,6 +264,15 @@ module jet_prime_monlite
     // Priority: RETIRE > MERGE > ALLOC > STALL > MSHR_OCC > WB_OCC.
     // ------------------------------------------------------------------
     localparam int N_CAND = 6;
+    // Each class's packet type and event code, class 0 in the low bits:
+    // the ONE table both engines read (the candidate table below takes its
+    // c_ptype / c_code from it, and GROUP_QUEUE=1 hands it to the queue as
+    // parameters, so a drained entry's packet is the class's by construction)
+    localparam logic [4*N_CAND-1:0] CLASS_PTYPE = {N_CAND{4'(PktTypePerf)}};
+    localparam logic [8*N_CAND-1:0] CLASS_CODE = {
+        8'(JET_EV_WB_OCCUPANCY), 8'(JET_EV_MSHR_OCCUPANCY),
+        8'(JET_EV_STALL_TAG_FULL), 8'(JET_EV_MSHR_ALLOC),
+        8'(JET_EV_MSHR_MERGE), 8'(JET_EV_MSHR_RETIRE)};
     // priority index: 0 RETIRE, 1 MERGE, 2 ALLOC, 3 STALL, 4 MSHR_OCC, 5 WB_OCC
 
     logic [3:0]  c_ptype   [N_CAND];
@@ -269,33 +310,27 @@ module jet_prime_monlite
 
     always_comb begin
         for (int i = 0; i < N_CAND; i++) begin
-            c_ptype[i] = PktTypePerf;
-            c_code[i]  = 8'h00;
+            c_ptype[i] = CLASS_PTYPE[4*i +: 4];
+            c_code[i]  = CLASS_CODE[8*i +: 8];
             c_data[i]  = '0;
             c_fire[i]  = 1'b0;
         end
         // 0: RETIRE
-        c_code[0] = 8'(JET_EV_MSHR_RETIRE);
         c_data[0] = w_retire_data;
         c_fire[0] = mshr_retire_i;
         // 1: MERGE
-        c_code[1] = 8'(JET_EV_MSHR_MERGE);
         c_data[1] = w_merge_data;
         c_fire[1] = mshr_merge_i;
         // 2: ALLOC
-        c_code[2] = 8'(JET_EV_MSHR_ALLOC);
         c_data[2] = w_alloc_data;
         c_fire[2] = mshr_alloc_i;
         // 3: STALL release
-        c_code[3] = 8'(JET_EV_STALL_TAG_FULL);
         c_data[3] = w_stall_data;
         c_fire[3] = w_stall_release;
         // 4: MSHR occupancy gauge
-        c_code[4] = 8'(JET_EV_MSHR_OCCUPANCY);
         c_data[4] = w_mshr_occ_data;
         c_fire[4] = w_mshr_occ_fire;
         // 5: WB occupancy gauge
-        c_code[5] = 8'(JET_EV_WB_OCCUPANCY);
         c_data[5] = w_wb_occ_data;
         c_fire[5] = w_wb_occ_fire;
     end
@@ -303,6 +338,29 @@ module jet_prime_monlite
     wire [3:0] w_fire_n = 4'(
           4'(c_fire[0]) + 4'(c_fire[1]) + 4'(c_fire[2])
         + 4'(c_fire[3]) + 4'(c_fire[4]) + 4'(c_fire[5]));
+
+    // ------------------------------------------------------------------
+    // GROUP_QUEUE=1: the cycle-group engine (l1_mon_group_queue) takes the
+    // candidate table whole -- one queue entry per busy cycle, serialized
+    // one packet a cycle in the priority order above -- and replaces the
+    // two-intake queue below, whose logic then drives nothing (pruned).
+    // Payload widths per class, class 0 in the low byte: RETIRE 64 and
+    // MERGE 64 (the latency and age fields run to bit 63), ALLOC
+    // 18+OCC_W, STALL 16, MSHR_OCC OCC_W, WB_OCC WBOCC_W.  The drop
+    // counter and its report stay here (the shared formal names
+    // r_dropped / w_lost / w_drop_rpt); the report rides the group queue.
+    // ------------------------------------------------------------------
+    localparam logic [8*N_CAND-1:0] GQ_EV_W = {
+        8'(WBOCC_W), 8'(OCC_W), 8'd16, 8'(18 + OCC_W), 8'd64, 8'd64};
+
+    logic [3:0]         w_gq_lost;
+    logic               w_gq_drained;
+    logic               w_gq_valid;
+    monitor_packet_t    w_gq_packet;
+    monbus_timestamp_t  w_gq_timestamp;
+    logic               w_gq_ready;
+    logic               w_gq_rpt;
+    logic [7:0]         w_gq_rpt_count;
 
     // ------------------------------------------------------------------
     // Output queue (gaxi_fifo_sync, same idiom as l1_monlite)
@@ -380,7 +438,8 @@ module jet_prime_monlite
 
     wire        w_take1    = w_fire1 && w_room1;
     wire        w_take2    = w_fire2 && w_room2 && !r_pend_q;
-    wire [3:0]  w_lost     = w_fire_n - 4'(w_take1) - 4'(w_take2);
+    wire [3:0]  w_lost     = GROUP_QUEUE ? w_gq_lost
+                                         : (w_fire_n - 4'(w_take1) - 4'(w_take2));
     logic [7:0] r_dropped;
     // the count plus this cycle's losses in 9 bits: a cycle can lose more
     // than two events (every class that fires at once), so the carry, not
@@ -388,7 +447,8 @@ module jet_prime_monlite
     wire  [8:0] w_drop_sum = 9'(r_dropped) + 9'(w_lost);
 
     wire w_drop_rpt = (r_dropped != 8'd0)
-                      && (w_lost == 4'd0) && !w_fire1 && w_q_empty
+                      && (w_lost == 4'd0) && !w_fire1
+                      && (GROUP_QUEUE ? w_gq_drained : w_q_empty)
                       && !`RST_ASSERTED(rst_n);
 
     `ALWAYS_FF_RST(clk, rst_n,
@@ -463,17 +523,70 @@ module jet_prime_monlite
     assign unused_fifo = &{1'b0, fifo_wr_ready, fifo_count};
     /* verilator lint_on UNUSEDSIGNAL */
 
+    assign w_gq_rpt       = w_drop_rpt;
+    assign w_gq_rpt_count = r_dropped;
+
+    if (GROUP_QUEUE) begin : gen_group_queue
+        logic [N_CAND-1:0] w_gq_fire;
+        always_comb begin
+            for (int i = 0; i < N_CAND; i++) begin
+                w_gq_fire[i] = c_fire[i];
+            end
+        end
+
+        l1_mon_group_queue #(
+            .N_CAND    (N_CAND),
+            .EV_W      (GQ_EV_W),
+            .EV_PTYPE  (CLASS_PTYPE),
+            .EV_CODE   (CLASS_CODE),
+            .DEPTH     (GROUP_DEPTH),
+            .AGENT_ID  (AGENT_ID),
+            .UNIT_ID   (UNIT_ID),
+            .DROP_CODE (DROP_CODE),
+            .PROTOCOL  (PROTOCOL_CORE)
+        ) u_grp (
+            .clk              (clk),
+            .rst_n            (rst_n),
+            .ev_fire          (w_gq_fire),
+            .ev_data          (c_data),
+            .i_mon_time       (i_mon_time),
+            .rpt_push         (w_gq_rpt),
+            .rpt_count        (w_gq_rpt_count),
+            .lost_n           (w_gq_lost),
+            .drained          (w_gq_drained),
+            .monbus_valid     (w_gq_valid),
+            .monbus_ready     (w_gq_ready),
+            .monbus_packet    (w_gq_packet),
+            .monbus_timestamp (w_gq_timestamp)
+        );
+    end else begin : gen_two_intake
+        assign w_gq_lost      = 4'd0;
+        assign w_gq_drained   = 1'b0;
+        assign w_gq_valid     = 1'b0;
+        assign w_gq_packet    = '0;
+        assign w_gq_timestamp = '0;
+    end
+
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic unused_gq;
+    assign unused_gq = &{1'b0, w_gq_rpt, w_gq_rpt_count, w_gq_ready};
+    /* verilator lint_on UNUSEDSIGNAL */
+
     if (USE_MONITOR) begin : gen_monitor
-        assign monbus_valid     = fifo_rd_valid;
-        assign monbus_packet    = fifo_rdata[MONBUS_PKT_WIDTH-1:0];
-        assign monbus_timestamp = fifo_rdata[QW-1:MONBUS_PKT_WIDTH];
-        assign fifo_rd_ready    = monbus_ready;
+        assign monbus_valid     = GROUP_QUEUE ? w_gq_valid : fifo_rd_valid;
+        assign monbus_packet    = GROUP_QUEUE ? w_gq_packet
+                                              : fifo_rdata[MONBUS_PKT_WIDTH-1:0];
+        assign monbus_timestamp = GROUP_QUEUE ? w_gq_timestamp
+                                              : fifo_rdata[QW-1:MONBUS_PKT_WIDTH];
+        assign fifo_rd_ready    = GROUP_QUEUE ? 1'b0 : monbus_ready;
+        assign w_gq_ready       = monbus_ready;
         assign dropped_count    = r_dropped;
     end else begin : gen_no_monitor
         assign monbus_valid     = 1'b0;
         assign monbus_packet    = '0;
         assign monbus_timestamp = '0;
         assign fifo_rd_ready    = 1'b0;
+        assign w_gq_ready       = 1'b0;
         assign dropped_count    = 8'd0;
     end
 

@@ -67,6 +67,8 @@ import cocotb
 from cocotb.triggers import RisingEdge, FallingEdge, Timer
 
 from TBClasses.shared.tbbase import TBBase
+from projects.components.cache_ip.common_ip.dv.tbclasses.mon_group_queue_model import (
+    replay_group_queue)
 
 from projects.components.cache_ip.common_ip.dv.golden.l1_fsm_oracle import (
     SNOOP_CODES,
@@ -161,6 +163,10 @@ class L1MonliteTB(L1CpuFrontendTB):
     def __init__(self, dut, **kwargs):
         super().__init__(dut, **kwargs)
         self.MON_CFG = os.environ.get('MON_CFG', 'tap')
+        # gq / gq32: the GROUP_QUEUE=1 engine (l1_mon_group_queue) at
+        # GROUP_DEPTH MON_GQ_DEPTH; tap/notap keep the two-intake engine
+        self.GQ = self.MON_CFG in ('gq', 'gq32')
+        self.GQ_DEPTH = int(os.environ.get('MON_GQ_DEPTH', '4'))
         random.seed(self.SEED)
 
         # observer model state
@@ -282,7 +288,16 @@ class L1MonliteTB(L1CpuFrontendTB):
                 ti += 1
         # 3. queue replay (entries: model event or drop-report marker);
         # the firing index advances on EVERY firing -- dropped ones are
-        # skipped for the queue but still consume the truth/model zip
+        # skipped for the queue but still consume the truth/model zip.
+        # GROUP_QUEUE=1: the cycle-group engine's own model, which also
+        # predicts monbus_valid row by row
+        if self.GQ:
+            expect, dropped, vmis = replay_group_queue(
+                (r[:4] for r in self.q_trace[trace_base:]), events,
+                self.GQ_DEPTH)
+            self._score(f"{label} group queue: monbus_valid as modelled",
+                        vmis, 0)
+            return self._score_stream(label, expect, dropped, pkt_base)
         q = deque()           # (model_event|None, fire_cyc|None, report_cnt)
         dropped = 0
         r_dropped = 0
@@ -305,7 +320,11 @@ class L1MonliteTB(L1CpuFrontendTB):
             if valid and ready and q:
                 ev, fcyc, rcnt = q.popleft()
                 expect.append((ev, fcyc, cyc, rcnt))
-        # 4. strict comparison against the observed packets
+        return self._score_stream(label, expect, dropped, pkt_base)
+
+    def _score_stream(self, label, expect, dropped, pkt_base):
+        """4. strict comparison of a predicted stream against the observed
+        packets (class, payload, timestamp, acceptance cycle, reports)."""
         obs = self.pkt_log[pkt_base:]
         self._score(f"{label} predicted stream length", len(expect),
                     len(obs))
@@ -331,7 +350,7 @@ class L1MonliteTB(L1CpuFrontendTB):
                     f"{[(pp['event_code'], t, c) for c, pp, t, _ in obs[:12]]}")
                 self.log.info(
                     f"{label} qrows: "
-                    f"{[r for r in self.q_trace[trace_base:] if fcyc - 15 <= r[0] <= pcyc]}")
+                    f"{[r for r in self.q_trace if fcyc - 15 <= r[0] <= pcyc]}")
             self._score_packet_format(ocyc, op, ots, ohead)
             if rcnt is not None:
                 self._score(f"{label} report count", op['event_code'],
@@ -769,6 +788,40 @@ class L1MonliteTB(L1CpuFrontendTB):
         self._score('silent: drop count tied zero',
                     int(d.monbus_dropped.value), 0)
 
+    async def _s_burst_no_loss(self):
+        """GROUP_QUEUE=1 at depth 32 (gq32): back-to-back random
+        transactions and snoops with the bus free -- co-firing classes
+        (TRANSITION beside HIT_WR / FILL_END, the drain and snoop taps)
+        every few cycles. Nothing may be lost, nothing reported, and the
+        received stream must equal the model packet for packet."""
+        self._scenario('BurstNoLoss')
+        self.mon_mode = 'free'
+        pkt0 = len(self.pkt_log)
+        exp0 = len(self.exp_events)
+        trace0 = len(self.q_trace)
+        n = {'gate': 150, 'func': 600}.get(self.TEST_LEVEL, 2000)
+        for i in range(n):
+            set_idx = random.randrange(min(self.SETS, 4))
+            # a few tags over four sets: hits, misses, evictions, drains
+            addr = self._compose_addr(random.randrange(1, 8), set_idx,
+                                      random.randrange(self.FILL_BEATS))
+            await self._txn(addr, random.random() < 0.5, label=f'burst{i}')
+            if random.random() < 0.15:
+                await self._ml_snoop(random.randrange(6), addr,
+                                     label=f'burst_s{i}')
+        for _ in range(100):
+            await self._negedge_settled()
+        dropped = self._strict_stream_match('burst', pkt0, exp0, trace0)
+        fired = sum(len(r[1]) for r in self.q_trace[trace0:])
+        cofire = sum(1 for r in self.q_trace[trace0:] if len(r[1]) >= 2)
+        self._score('burst: no event lost', dropped, 0)
+        self._score('burst: drop count zero', int(self.dut.monbus_dropped.value), 0)
+        self._score('burst: every fired event received',
+                    len(self.pkt_log) - pkt0, fired)
+        self._score('burst: co-firing exercised', cofire > 0, True)
+        self.log.info(f"burst: {fired} events, {cofire} co-firing cycles, "
+                      f"{len(self.pkt_log) - pkt0} packets")
+
     async def _s_full_soak(self):
         """Randomized soak with randomized monbus backpressure; the strict
         stream matcher predicts the received packets packet-for-packet
@@ -823,6 +876,16 @@ class L1MonliteTB(L1CpuFrontendTB):
 
         await self._s_init_ready()
         await self._s_event_class_matrix()
+        if self.MON_CFG == 'gq32':
+            # the shipped jet-prime depth: bursts with the bus free lose
+            # nothing, every fired event arrives exactly
+            await self._s_burst_no_loss()
+            if self.TEST_LEVEL == 'full':
+                await self._s_full_soak()
+            n_acc = len([1 for _, k, _ in self.events if k == 'accept'])
+            self._score('global: responses == accepts', len(self.rsp_log),
+                        n_acc)
+            return self.mismatches == 0
         if self.TEST_LEVEL == 'gate':
             await self._s_present_vs_absent()
         elif self.TEST_LEVEL == 'func':

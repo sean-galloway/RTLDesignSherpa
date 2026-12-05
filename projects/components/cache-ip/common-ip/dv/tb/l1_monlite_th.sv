@@ -42,7 +42,8 @@
 //       from u_frontend_th.u_control -- read-only, never driven.
 //
 //------------------------------------------------------------------------------
-// Parameters: closure geometry + USE_MONITOR.
+// Parameters: closure geometry + USE_MONITOR + the observer engine
+//   (GROUP_QUEUE / GROUP_DEPTH, passed through to l1_monlite).
 //------------------------------------------------------------------------------
 //
 // Notes:
@@ -61,6 +62,9 @@ module l1_monlite_th
     parameter int LINE_BYTES  = AMBER_LINE_BYTES,
     parameter int BUS_WIDTH   = AMBER_BUS_WIDTH,
     parameter bit USE_MONITOR = 1'b1,
+    // the observer's output engine (0 two-intake, 1 cycle-group queue)
+    parameter bit GROUP_QUEUE = 1'b0,
+    parameter int GROUP_DEPTH = 32,
     localparam int SET_INDEX_WIDTH   = $clog2(SETS),
     localparam int LINE_OFFSET_WIDTH = $clog2(LINE_BYTES),
     localparam int TAG_WIDTH         = ADDR_WIDTH - SET_INDEX_WIDTH - LINE_OFFSET_WIDTH,
@@ -270,7 +274,9 @@ module l1_monlite_th
         .WAYS        (WAYS),
         .LINE_BYTES  (LINE_BYTES),
         .BUS_WIDTH   (BUS_WIDTH),
-        .USE_MONITOR (USE_MONITOR)
+        .USE_MONITOR (USE_MONITOR),
+        .GROUP_QUEUE (GROUP_QUEUE),
+        .GROUP_DEPTH (GROUP_DEPTH)
     ) u_monlite (
         .clk                 (clk),
         .rst_n               (rst_n),

@@ -6,21 +6,36 @@
 # Results 2026-12-04: prove PASS (k-induction, depth 4), cover PASS
 # (cp_drop_carry at step 1). On the RTL before the fix, prove FAILS at
 # step 1: a count of 250-251 that loses 6 events in one cycle wraps to 0-1.
+#
+# Results 2026-12-05, after GROUP_QUEUE (jet-prime delta 07; flat
+# regenerated): prove PASS (k-induction, depth 4) and cover PASS on the
+# default build; prove_gq PASS and cover_gq PASS with GROUP_QUEUE=1 (the
+# cycle-group engine, whose lost-event count feeds the same counter).
 [tasks]
 prove
 cover
+prove_gq
+cover_gq
 
 [options]
 prove: mode prove
 prove: depth 4
 cover: mode cover
 cover: depth 6
+prove_gq: mode prove
+prove_gq: depth 4
+cover_gq: mode cover
+cover_gq: depth 6
 
 [engines]
 smtbmc boolector
 
 [script]
 read_verilog -formal -sv jet_prime_monlite_flat.v
+# the GROUP_QUEUE=1 engine (l1_mon_group_queue; jet-prime delta 07): the
+# drop counter and its report stay in the observer, so the same contract
+prove_gq: chparam -set GROUP_QUEUE 1 jet_prime_monlite
+cover_gq: chparam -set GROUP_QUEUE 1 jet_prime_monlite
 hierarchy -top jet_prime_monlite
 proc
 flatten

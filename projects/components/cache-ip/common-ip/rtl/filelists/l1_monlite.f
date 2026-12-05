@@ -20,4 +20,8 @@
 # MonBus output queue (DECISION D11 shared storage primitive)
 -f $REPO_ROOT/rtl/amba/filelists/gaxi_fifo_sync.f
 
+# GROUP_QUEUE=1 output engine (generate-gated: listed so the non-default
+# configuration elaborates from this closure)
+-f $CACHE_COMMON_ROOT/rtl/filelists/l1_mon_group_queue.f
+
 $CACHE_COMMON_ROOT/rtl/fub/l1_monlite.sv

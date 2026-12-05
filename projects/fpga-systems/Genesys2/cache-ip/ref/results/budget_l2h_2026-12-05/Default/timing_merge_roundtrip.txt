@@ -1,0 +1,20 @@
+Review-flagged round trip: observer output register -> jet_prime_mon_merge round-robin pick (in_ready, flattened) -> l1_mon_group_queue / jet_prime_monlite
+Method: paths -through the merge's combinational cells (u_mon_merge/*, non-sequential primitives) -to sequential cells under u_coh/u_monlite and u_coh/u_jet_prime_monlite.
+
+== u_ref0: merge comb cells 479, observer seq cells 514
+paths observer -> merge -> observer: 0
+  to *r_done*: 48 pins, no path through the merge
+  to *r_out_pkt*: 363 pins, no path through the merge
+  to *r_out_valid*: 6 pins, no path through the merge
+  to *read_pointer*: 36 pins, no path through the merge
+  to *counter_bin*: 72 pins, no path through the merge
+  to *rd_empty*: 6 pins, no path through the merge
+
+== u_ref1: merge comb cells 479, observer seq cells 514
+paths observer -> merge -> observer: 0
+  to *r_done*: 48 pins, no path through the merge
+  to *r_out_pkt*: 363 pins, no path through the merge
+  to *r_out_valid*: 6 pins, no path through the merge
+  to *read_pointer*: 36 pins, no path through the merge
+  to *counter_bin*: 72 pins, no path through the merge
+  to *rd_empty*: 6 pins, no path through the merge

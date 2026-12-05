@@ -1,0 +1,40 @@
+Review-flagged round trip: observer output register -> jet_prime_mon_merge round-robin pick (in_ready, flattened) -> l1_mon_group_queue / jet_prime_monlite
+Method: paths -through the merge's combinational cells (u_mon_merge/*, non-sequential primitives) -to sequential cells under u_coh/u_monlite and u_coh/u_jet_prime_monlite.
+
+== u_ref0: merge comb cells 280, observer seq cells 514
+paths observer -> merge -> observer: 10
+  slack 4.805 levels 7 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D
+  slack 4.819 levels 7 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/wr_full_reg/D
+  slack 4.827 levels 6 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D
+  slack 4.841 levels 6 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/wr_full_reg/D
+  slack 5.191 levels 3 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[23]/R
+  slack 5.191 levels 3 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[24]/R
+  slack 5.191 levels 3 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[25]/R
+  slack 5.231 levels 2 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_ts_reg[20]/CE
+  slack 5.231 levels 2 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_ts_reg[21]/CE
+  slack 5.231 levels 2 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_ts_reg[22]/CE
+  to *r_done*: slack 5.489 levels 2 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_done_reg[1]/CE
+  to *r_out_pkt*: slack 5.191 levels 3 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[23]/R
+  to *r_out_valid*: slack 6.610 levels 3 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/D
+  to *read_pointer*: slack 5.506 levels 4 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/read_pointer_inst/counter_bin_curr_reg[3]/D
+  to *counter_bin*: slack 5.506 levels 4 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/read_pointer_inst/counter_bin_curr_reg[3]/D
+  to *rd_empty*: slack 4.805 levels 7 u_harness/gen_ref_jetpp.u_ref0/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D
+
+== u_ref1: merge comb cells 280, observer seq cells 514
+paths observer -> merge -> observer: 10
+  slack 3.949 levels 6 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D
+  slack 3.964 levels 6 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/wr_full_reg/D
+  slack 4.024 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[18]/R
+  slack 4.024 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[19]/R
+  slack 4.024 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[20]/R
+  slack 4.100 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[23]/R
+  slack 4.212 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[17]/R
+  slack 4.212 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[25]/R
+  slack 4.214 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[16]/R
+  slack 4.226 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[21]/R
+  to *r_done*: slack 5.126 levels 2 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_done_reg[2]/CE
+  to *r_out_pkt*: slack 4.024 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_pkt_reg[18]/R
+  to *r_out_valid*: slack 5.445 levels 3 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/D
+  to *read_pointer*: slack 4.433 levels 4 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/read_pointer_inst/counter_bin_curr_reg[3]/D
+  to *counter_bin*: slack 4.433 levels 4 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/read_pointer_inst/counter_bin_curr_reg[3]/D
+  to *rd_empty*: slack 3.949 levels 6 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/r_out_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D

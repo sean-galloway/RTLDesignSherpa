@@ -4,7 +4,10 @@ jet_prime_monlite test runner
 Unit test for the J7 MonBus observer (Task 10).  The harness
 jet_prime_monlite_th exposes every observer tap and a functional-side counter
 that increments on alloc pulses.  The grid exercises the observer live
-(MON_CFG=tap) and tied off (MON_CFG=notap) at the J1 default geometry.
+(MON_CFG=tap) and tied off (MON_CFG=notap) at the J1 default geometry, and
+the GROUP_QUEUE=1 engine jet_prime_coh_core builds: gq (depth 4, the tap
+scenarios with forced-full drops) and gq32 (depth 32, co-firing bursts with
+no loss).
 
 Author: RTL Design Sherpa
 Created: 2026-10-29
@@ -44,9 +47,15 @@ async def cocotb_test_jet_prime_monlite(dut):
     assert ok, f"jet_prime_monlite: {report['mismatches']} mismatches in {report['checks']} checks"
 
 
+# gq: GROUP_QUEUE=1 at GROUP_DEPTH 4 through the tap scenarios (forced-full
+# drops counted and reported); gq32: GROUP_QUEUE=1 at the depth
+# jet_prime_coh_core builds, with the drained co-firing bursts (no loss)
+GQ_DEPTH = {'gq': 4, 'gq32': 32}
+
+
 @pytest.mark.parametrize("test_level", reg_level_grid())
 @pytest.mark.parametrize("sets,ways", GEOMS)
-@pytest.mark.parametrize("mon_cfg", ['tap', 'notap'])
+@pytest.mark.parametrize("mon_cfg", ['tap', 'notap', 'gq', 'gq32'])
 def test_jet_prime_monlite(request, sets, ways, test_level, mon_cfg):
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
     module, repo_root, tests_dir, log_dir, rtl_dict = get_paths({})
@@ -74,9 +83,13 @@ def test_jet_prime_monlite(request, sets, ways, test_level, mon_cfg):
     rtl_parameters = {'SETS': str(sets), 'WAYS': str(ways)}
     if mon_cfg == 'notap':
         rtl_parameters['USE_MONITOR'] = '0'
+    if mon_cfg in GQ_DEPTH:
+        rtl_parameters['GROUP_QUEUE'] = '1'
+        rtl_parameters['GROUP_DEPTH'] = str(GQ_DEPTH[mon_cfg])
     extra_env = level_env(test_level, SETS=sets, WAYS=ways,
                           DUT=dut_name, LOG_PATH=log_path,
                           MON_CFG=mon_cfg,
+                          MON_GQ_DEPTH=GQ_DEPTH.get(mon_cfg, 4),
                           COCOTB_LOG_LEVEL='INFO')
 
     compile_args = ["--trace-fst", "--trace-structs", "--trace-depth", "99"] if enable_waves else []

@@ -1,0 +1,38 @@
+== onyx_monlite: 1 instance(s), 1257 sequential cells
+   inst u_harness/gen_ref_jetpp.gen_onyx.u_onyx/u_mon
+   worst INTO onyx_monlite: slack 1.901 levels 10 u_harness/gen_ref_jetpp.gen_onyx.u_onyx/u_mon/r_ev_gather_slot_reg[1][1]/C -> u_harness/gen_ref_jetpp.gen_onyx.u_onyx/u_mon/u_out_q/gen_auto.mem_reg_0_15_156_161/RAMA/WE
+   worst FROM onyx_monlite: slack 1.901 levels 10 u_harness/gen_ref_jetpp.gen_onyx.u_onyx/u_mon/r_ev_gather_slot_reg[1][1]/C -> u_harness/gen_ref_jetpp.gen_onyx.u_onyx/u_mon/u_out_q/gen_auto.mem_reg_0_15_156_161/RAMA/WE
+== l1_monlite: 2 instance(s), 412 sequential cells
+   inst u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite
+   inst u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite
+   worst INTO l1_monlite: slack 2.850 levels 1 u_harness/gen_ref_jetpp.u_ref0/u_mon_merge/gen_in[0].u_in/g_skid.wr_ready_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_ts_reg[10]/CE
+   worst FROM l1_monlite: slack 3.241 levels 13 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/read_pointer_inst/counter_bin_curr_reg[1]/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D
+== l1_mon_group_queue: 4 instance(s), 590 sequential cells
+   inst u_harness/gen_ref_jetpp.u_ref0/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp
+   inst u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp
+   inst u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp
+   inst u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp
+   worst INTO l1_mon_group_queue: slack 2.850 levels 1 u_harness/gen_ref_jetpp.u_ref0/u_mon_merge/gen_in[0].u_in/g_skid.wr_ready_reg/C -> u_harness/gen_ref_jetpp.u_ref0/u_coh/u_monlite/gen_group_queue.u_grp/r_out_ts_reg[10]/CE
+   worst FROM l1_mon_group_queue: slack 3.241 levels 13 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/read_pointer_inst/counter_bin_curr_reg[1]/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D
+== jet_prime_monlite: 2 instance(s), 616 sequential cells
+   inst u_harness/gen_ref_jetpp.u_ref0/u_coh/u_jet_prime_monlite
+   inst u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite
+   worst INTO jet_prime_monlite: slack 3.655 levels 5 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/u_grp_q/read_pointer_inst/counter_bin_curr_reg[0]/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D
+   worst FROM jet_prime_monlite: slack 3.655 levels 5 u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/u_grp_q/read_pointer_inst/counter_bin_curr_reg[0]/C -> u_harness/gen_ref_jetpp.u_ref1/u_coh/u_jet_prime_monlite/gen_group_queue.u_grp/u_grp_q/fifo_control_inst/rd_empty_reg/D
+== jet_prime_mon_merge: 2 instance(s), 1580 sequential cells
+   inst u_harness/gen_ref_jetpp.u_ref0/u_mon_merge
+   inst u_harness/gen_ref_jetpp.u_ref1/u_mon_merge
+   worst INTO jet_prime_mon_merge: slack 2.539 levels 4 u_harness/gen_ref_jetpp.u_ref1/u_mon_merge/gen_in[1].u_in/g_skid.rd_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_mon_merge/gen_in[2].u_in/g_skid.g_slot[0].g_norst.r_data_reg[0][134]/CE
+   worst FROM jet_prime_mon_merge: slack 2.539 levels 4 u_harness/gen_ref_jetpp.u_ref1/u_mon_merge/gen_in[1].u_in/g_skid.rd_valid_reg/C -> u_harness/gen_ref_jetpp.u_ref1/u_mon_merge/gen_in[2].u_in/g_skid.g_slot[0].g_norst.r_data_reg[0][134]/CE
+== monbus_tally_lanes_axil: 1 instance(s), 12453 sequential cells
+   inst u_harness/gen_ref_jetpp.u_tally
+   worst INTO monbus_tally_lanes_axil: slack 0.961 levels 13 u_harness/gen_ref_jetpp.g_mon_lane[0].u_skid/g_skid.g_slot[0].g_norst.r_data_reg[0][97]/C -> u_harness/gen_ref_jetpp.u_tally/gen_lane[0].u_tally/r_sram_rdata_reg[13]/D
+   worst FROM monbus_tally_lanes_axil: slack 1.707 levels 10 u_harness/gen_ref_jetpp.u_tally/gen_lane[1].u_tally/r_latch_fill_reg[2]/C -> u_harness/u_bridge/u_host_adapter/u_rd_conv_64b/r_wide_rdata_reg[29]/D
+== monbus_pkt_tally: 4 instance(s), 12328 sequential cells
+   inst u_harness/gen_ref_jetpp.u_tally/gen_lane[0].u_tally
+   inst u_harness/gen_ref_jetpp.u_tally/gen_lane[1].u_tally
+   inst u_harness/gen_ref_jetpp.u_tally/gen_lane[2].u_tally
+   inst u_harness/gen_ref_jetpp.u_tally/gen_lane[3].u_tally
+   worst INTO monbus_pkt_tally: slack 0.961 levels 13 u_harness/gen_ref_jetpp.g_mon_lane[0].u_skid/g_skid.g_slot[0].g_norst.r_data_reg[0][97]/C -> u_harness/gen_ref_jetpp.u_tally/gen_lane[0].u_tally/r_sram_rdata_reg[13]/D
+   worst FROM monbus_pkt_tally: slack 1.707 levels 10 u_harness/gen_ref_jetpp.u_tally/gen_lane[1].u_tally/r_latch_fill_reg[2]/C -> u_harness/u_bridge/u_host_adapter/u_rd_conv_64b/r_wide_rdata_reg[29]/D
+== ALL observer endpoints worst slack 0.961 u_harness/gen_ref_jetpp.g_mon_lane[0].u_skid/g_skid.g_slot[0].g_norst.r_data_reg[0][97]/C -> u_harness/gen_ref_jetpp.u_tally/gen_lane[0].u_tally/r_sram_rdata_reg[13]/D

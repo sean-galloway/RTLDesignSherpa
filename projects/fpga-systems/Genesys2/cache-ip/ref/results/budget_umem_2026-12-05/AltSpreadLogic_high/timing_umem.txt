@@ -1,0 +1,867 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Sat Dec  5 06:32:24 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -max_paths 10 -nworst 1 -sort_by slack -to [get_pins -of_objects [get_cells -hier -filter {NAME =~ u_harness/u_mem/* && IS_PRIMITIVE && IS_SEQUENTIAL}] -filter {DIRECTION == IN && IS_CLOCK == 0}] -file /tmp/claude-1000/-mnt-data-github-RTLDesignSherpa/49948397-4128-4951-aa78-879a73dfc68c/scratchpad/umem/results/budget_umem_2026-12-05/AltSpreadLogic_high/timing_umem.txt
+| Design       : ref_genesys2_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (MET) :             1.347ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][43]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        8.090ns  (logic 1.110ns (13.720%)  route 6.980ns (86.280%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.597ns = ( 8.403 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          1.055     5.988                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][43]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.285     8.403                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][43]/C
+                         clock pessimism             -0.607     7.797                           
+                         clock uncertainty           -0.261     7.536                           
+    SLICE_X119Y106       FDRE (Setup_fdre_C_CE)      -0.201     7.335    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][43]
+  -------------------------------------------------------------------
+                         required time                          7.335                           
+                         arrival time                          -5.988                           
+  -------------------------------------------------------------------
+                         slack                                  1.347                           
+
+Slack (MET) :             1.347ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][44]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        8.090ns  (logic 1.110ns (13.720%)  route 6.980ns (86.280%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.597ns = ( 8.403 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          1.055     5.988                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][44]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.285     8.403                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][44]/C
+                         clock pessimism             -0.607     7.797                           
+                         clock uncertainty           -0.261     7.536                           
+    SLICE_X119Y106       FDRE (Setup_fdre_C_CE)      -0.201     7.335    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][44]
+  -------------------------------------------------------------------
+                         required time                          7.335                           
+                         arrival time                          -5.988                           
+  -------------------------------------------------------------------
+                         slack                                  1.347                           
+
+Slack (MET) :             1.347ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][45]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        8.090ns  (logic 1.110ns (13.720%)  route 6.980ns (86.280%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.597ns = ( 8.403 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          1.055     5.988                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][45]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.285     8.403                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][45]/C
+                         clock pessimism             -0.607     7.797                           
+                         clock uncertainty           -0.261     7.536                           
+    SLICE_X119Y106       FDRE (Setup_fdre_C_CE)      -0.201     7.335    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][45]
+  -------------------------------------------------------------------
+                         required time                          7.335                           
+                         arrival time                          -5.988                           
+  -------------------------------------------------------------------
+                         slack                                  1.347                           
+
+Slack (MET) :             1.347ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][46]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        8.090ns  (logic 1.110ns (13.720%)  route 6.980ns (86.280%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.597ns = ( 8.403 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          1.055     5.988                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][46]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.285     8.403                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][46]/C
+                         clock pessimism             -0.607     7.797                           
+                         clock uncertainty           -0.261     7.536                           
+    SLICE_X119Y106       FDRE (Setup_fdre_C_CE)      -0.201     7.335    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][46]
+  -------------------------------------------------------------------
+                         required time                          7.335                           
+                         arrival time                          -5.988                           
+  -------------------------------------------------------------------
+                         slack                                  1.347                           
+
+Slack (MET) :             1.347ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][49]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        8.090ns  (logic 1.110ns (13.720%)  route 6.980ns (86.280%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.597ns = ( 8.403 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          1.055     5.988                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][49]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.285     8.403                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][49]/C
+                         clock pessimism             -0.607     7.797                           
+                         clock uncertainty           -0.261     7.536                           
+    SLICE_X119Y106       FDRE (Setup_fdre_C_CE)      -0.201     7.335    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][49]
+  -------------------------------------------------------------------
+                         required time                          7.335                           
+                         arrival time                          -5.988                           
+  -------------------------------------------------------------------
+                         slack                                  1.347                           
+
+Slack (MET) :             1.347ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][50]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        8.090ns  (logic 1.110ns (13.720%)  route 6.980ns (86.280%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.597ns = ( 8.403 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          1.055     5.988                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][50]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.285     8.403                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X119Y106       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][50]/C
+                         clock pessimism             -0.607     7.797                           
+                         clock uncertainty           -0.261     7.536                           
+    SLICE_X119Y106       FDRE (Setup_fdre_C_CE)      -0.201     7.335    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][50]
+  -------------------------------------------------------------------
+                         required time                          7.335                           
+                         arrival time                          -5.988                           
+  -------------------------------------------------------------------
+                         slack                                  1.347                           
+
+Slack (MET) :             1.435ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][41]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        8.025ns  (logic 1.110ns (13.832%)  route 6.915ns (86.168%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.597ns = ( 8.403 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          0.989     5.923                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X118Y107       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][41]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.285     8.403                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X118Y107       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][41]/C
+                         clock pessimism             -0.607     7.797                           
+                         clock uncertainty           -0.261     7.536                           
+    SLICE_X118Y107       FDRE (Setup_fdre_C_CE)      -0.178     7.358    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][41]
+  -------------------------------------------------------------------
+                         required time                          7.358                           
+                         arrival time                          -5.923                           
+  -------------------------------------------------------------------
+                         slack                                  1.435                           
+
+Slack (MET) :             1.435ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][42]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        8.025ns  (logic 1.110ns (13.832%)  route 6.915ns (86.168%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.597ns = ( 8.403 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          0.989     5.923                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X118Y107       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][42]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.285     8.403                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X118Y107       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][42]/C
+                         clock pessimism             -0.607     7.797                           
+                         clock uncertainty           -0.261     7.536                           
+    SLICE_X118Y107       FDRE (Setup_fdre_C_CE)      -0.178     7.358    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][42]
+  -------------------------------------------------------------------
+                         required time                          7.358                           
+                         arrival time                          -5.923                           
+  -------------------------------------------------------------------
+                         slack                                  1.435                           
+
+Slack (MET) :             1.444ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][48]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        7.994ns  (logic 1.110ns (13.885%)  route 6.884ns (86.115%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.100ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.596ns = ( 8.404 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          0.959     5.892                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X121Y104       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][48]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.286     8.404                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X121Y104       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][48]/C
+                         clock pessimism             -0.607     7.798                           
+                         clock uncertainty           -0.261     7.537                           
+    SLICE_X121Y104       FDRE (Setup_fdre_C_CE)      -0.201     7.336    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][48]
+  -------------------------------------------------------------------
+                         required time                          7.336                           
+                         arrival time                          -5.892                           
+  -------------------------------------------------------------------
+                         slack                                  1.444                           
+
+Slack (MET) :             1.444ns  (required time - arrival time)
+  Source:                 u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+                            (rising edge-triggered cell FDCE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][51]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_unbuf  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             clk_unbuf
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (clk_unbuf rise@10.000ns - clk_unbuf rise@0.000ns)
+  Data Path Delay:        7.994ns  (logic 1.110ns (13.885%)  route 6.884ns (86.115%))
+  Logic Levels:           9  (CARRY4=5 LUT2=1 LUT3=1 LUT6=1 RAMD32=1)
+  Clock Path Skew:        -0.100ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.596ns = ( 8.404 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.102ns
+    Clock Pessimism Removal (CPR):    -0.607ns
+  Clock Uncertainty:      0.261ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.100ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk_unbuf rise edge)
+                                                      0.000     0.000 r                       
+    AD12                                              0.000     0.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000     0.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r                       u_ibufds/O
+                         net (fo=1, routed)           1.081     1.987                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -7.786    -5.799 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.130    -3.669                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.474    -2.102                         u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/aclk
+    SLICE_X136Y107       FDCE                                         r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X136Y107       FDCE (Prop_fdce_C_Q)         0.259    -1.843 r                       u_harness/gen_lat.u_mem_lat/u_q/read_pointer_inst/counter_bin_curr_reg[2]/Q
+                         net (fo=77, routed)          2.258     0.415                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/ADDRA2
+    SLICE_X98Y117        RAMD32 (Prop_ramd32_RADR2_O)
+                                                      0.051     0.466 r                       u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77/RAMA/O
+                         net (fo=1, routed)           0.402     0.868                         u_harness/gen_lat.u_mem_lat/u_q/gen_auto.mem_reg_0_31_72_77_n_1
+    SLICE_X97Y115        LUT2 (Prop_lut2_I1_O)        0.134     1.002 r                       u_harness/gen_lat.u_mem_lat/u_q/w_q_wait_carry_i_2/O
+                         net (fo=1, routed)           0.000     1.002                         u_harness/gen_lat.u_mem_lat/u_q_n_21
+    SLICE_X97Y115        CARRY4 (Prop_carry4_S[2]_CO[3])
+                                                      0.195     1.197 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry/CO[3]
+                         net (fo=1, routed)           0.000     1.197                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry_n_0
+    SLICE_X97Y116        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.250 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     1.250                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__0_n_0
+    SLICE_X97Y117        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.303 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     1.303                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__1_n_0
+    SLICE_X97Y118        CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.053     1.356 r                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2/CO[3]
+                         net (fo=1, routed)           0.000     1.356                         u_harness/gen_lat.u_mem_lat/w_q_wait_carry__2_n_0
+    SLICE_X97Y119        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.149     1.505 f                       u_harness/gen_lat.u_mem_lat/w_q_wait_carry__3/O[3]
+                         net (fo=14, routed)          1.650     3.154                         u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/O[0]
+    SLICE_X136Y107       LUT3 (Prop_lut3_I1_O)        0.120     3.274 r                       u_harness/gen_lat.u_mem_lat/u_q/fifo_control_inst/g_skid.r_data_count[3]_i_3__14/O
+                         net (fo=8, routed)           1.616     4.890                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][17]_0
+    SLICE_X104Y118       LUT6 (Prop_lut6_I5_O)        0.043     4.933 r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data[1][65]_i_1__2/O
+                         net (fo=39, routed)          0.959     5.892                         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1]0
+    SLICE_X121Y104       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][51]/CE
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk_unbuf rise edge)
+                                                     10.000    10.000 r                       
+    AD12                                              0.000    10.000 r                       sysclk_p (IN)
+                         net (fo=0)                   0.000    10.000                         sysclk_p
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r                       u_ibufds/O
+                         net (fo=1, routed)           0.986    11.789                         sysclk_ib
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
+                                                     -6.759     5.030 r                       u_mmcm/CLKOUT0
+                         net (fo=1, routed)           2.005     7.035                         clk_unbuf
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r                       u_bufg_c0/O
+                         net (fo=44517, routed)       1.286     8.404                         u_harness/u_mem/u_axi4_rd/i_ar_channel/aclk
+    SLICE_X121Y104       FDRE                                         r  pblock_u_mem         u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][51]/C
+                         clock pessimism             -0.607     7.798                           
+                         clock uncertainty           -0.261     7.537                           
+    SLICE_X121Y104       FDRE (Setup_fdre_C_CE)      -0.201     7.336    pblock_u_mem           u_harness/u_mem/u_axi4_rd/i_ar_channel/g_skid.g_slot[1].g_norst.r_data_reg[1][51]
+  -------------------------------------------------------------------
+                         required time                          7.336                           
+                         arrival time                          -5.892                           
+  -------------------------------------------------------------------
+                         slack                                  1.444                           
+
+
+
+

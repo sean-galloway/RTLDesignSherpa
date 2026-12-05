@@ -75,7 +75,10 @@ pipelined fabric, with the DV and formal to carry them.
   no further snoop, and the fabric forwards two write-backs to one line in
   presentation order) and [06 the claimed-way decode](docs/delta/06_claimed_way_decode.md)
   (BUG-006: both tag hit decodes skip claimed ways, so a live copy beside
-  a stale claimed tag of the same line is found).
+  a stale claimed tag of the same line is found) and [07 the observer
+  path](docs/delta/07_observer_path.md) (both observers on cycle-group
+  queues, `jet_prime_mon_merge` in place of the house arbiter: the
+  reference rig's caches lose no MonBus event).
 - Board measurement: the reference rig,
   `projects/fpga-systems/Genesys2/cache-ip/ref`, with `REF_CACHE_SEL=2`
   (one jet-prime straight onto memory, snoop port tied off) or

@@ -38,7 +38,7 @@ Neither needs an `onyx_ccu` port. The counter block keeps a per-slot mirror from
 
 ## The observer
 
-`onyx_ccu` exposes one-cycle event taps driven from its own handshakes (nothing on them feeds back); `onyx_monlite` turns them into 128-bit house MonBus packets (`PktTypePerf`, `PROTOCOL_CORE`, agent `0x00A3`, unit `0x01`) in the drop-and-count idiom of the caches' observers, with per-class holders in front of a sixteen-deep output queue because onyx's events cluster where the caches' do not. A lost event is counted and the count re-emitted as a `PktTypeError` / `AMBER_EV_DROPPED` packet when nothing is waiting. `USE_MONITOR = 0` ties the observer off, the same present-versus-absent pin the caches carry.
+`onyx_ccu` exposes one-cycle event taps driven from its own handshakes (nothing on them feeds back); `onyx_monlite` turns them into 128-bit house MonBus packets (`PktTypePerf`, `PROTOCOL_CORE`, agent `0x00A3`, unit `0x01`) in the drop-and-count idiom of the caches' observers, with a 32-deep queue per event class (`MON_HOLD_DEPTH`) in front of a sixteen-deep output queue because onyx's events cluster where the caches' do not. A lost event is counted and the count re-emitted as a `PktTypeError` / `AMBER_EV_DROPPED` packet when nothing is waiting. `USE_MONITOR = 0` ties the observer off, the same present-versus-absent pin the caches carry.
 
 ## Event classes
 
@@ -54,7 +54,9 @@ Neither needs an `onyx_ccu` port. The counter block keeps a per-slot mirror from
 
 : Table 4.1: onyx MonBus event classes (`onyx_pkg`)
 
-The two per-port events are a class per port: two peers can each complete a different slot's gather in the same cycle, and the first cut's single `evt_gather` bit merged them, an event lost that nothing counted (the pair rig does it once a run). Each class has a two-deep holder; the drain takes one class a cycle, round-robin from the class after the last one taken. A class firing a third time while its two entries wait loses that event, and the loss is counted and reported: in the pair rig's gate cells the observer carries about 250 packets and reports 9 lost, all `TXN_START` and `GATHER_DONE` bursts. The AC handshake count was a class in the first cut and was retired as redundant: it is `TXN_START` times the peer count.
+The two per-port events are a class per port: two peers can each complete a different slot's gather in the same cycle, and the first cut's single `evt_gather` bit merged them, an event lost that nothing counted (the pair rig does it once a run). `LOCK_WAIT` is a class per requester for the same reason: the first cut emitted one release a cycle and held the others in a register, where a held release could be overwritten by its requester's next one without being counted. Each class has its own queue, `MON_HOLD_DEPTH` deep (32 by default); the drain takes one class a cycle, round-robin from the class after the last one taken, and the MonBus takes one packet a cycle. A class firing into its full queue loses that event, and the loss is counted and reported.
+
+**Why 32 deep.** The first cut held two events per class, and once the reference rig's drain took a packet every cycle those holders were the observer's whole loss: on the heaviest sweep cell (FULL `r128k_we64`, 127,129 cycles) it lost 1,052 events, 518 `MEM_READ`, 395 `TXN_START` and 139 `GATHER_DONE`, while its output queue never held more than one packet. A grant and a memory AR each fire every cycle for up to 16 cycles running, with the gathers behind them, about 2.5 events a cycle into a drain of one. Round-robin needs 11 entries per class to carry that cell without loss; 32 costs the same distributed RAM as 16 and carries the same traffic with every burst stretched to twice its length (peak 20 of 32). With 32 the three FULL cells lose nothing and the observer's bins equal onyx's exact counters. A class packet's timestamp is the cycle its event happened, not the cycle it left its queue (up to 33 cycles later on that cell), so stamps order events across classes. Each queue entry keeps the low 9 bits of that time, and the head rebuilds the rest. A head that the MonBus holds off for 511 cycles is dropped and counted rather than given a wrong time. The time input must be a free-running cycle counter. The AC handshake count was a class in the first cut and was retired as redundant: it is `TXN_START` times the peer count.
 
 ## What the counts mean
 
@@ -64,7 +66,7 @@ The two per-port events are a class per port: two peers can each complete a diff
 
 ## The mask layers
 
-The house MonBus is a low-bandwidth event channel: it carries rare, meaningful events, and every per-transaction class the observer can emit floods it under sustained traffic (the handbook's `monbus-is-a-low-bandwidth-channel` note). The observer therefore carries the ocelus monitors' layers of masks, so the integrator picks what to transmit, and a masked event is dropped at the source: it enters no holder, counts as nothing lost, and the drop report says only what the channel itself lost. Enables are 1 for on; masks drop the bits that are set, the `cfg_*_pkt_mask` convention.
+The house MonBus is a low-bandwidth event channel: it carries rare, meaningful events, and every per-transaction class the observer can emit floods it under sustained traffic (the handbook's `monbus-is-a-low-bandwidth-channel` note). The observer therefore carries the ocelus monitors' layers of masks, so the integrator picks what to transmit, and a masked event is dropped at the source: it enters no queue, counts as nothing lost, and the drop report says only what the channel itself lost. Enables are 1 for on; masks drop the bits that are set, the `cfg_*_pkt_mask` convention.
 
 | layer | port | what it selects |
 |---|---|---|

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
-# Formal: onyx_monlite's lost-event count (cache-ip common-ip BUG-002).
+# Formal: onyx_monlite's lost-event count (cache-ip common-ip BUG-002) and
+# its per-class queues' payload mapping.
 # sv2v flattens the real RTL from its own filelist; the property file
 # formal/common-ip/l1_monlite/monlite_drop_props.svh (shared by the four
 # cache-ip monlites) is spliced in before endmodule, so the RTL carries no
@@ -12,7 +13,10 @@ REPO_ROOT ?= $(shell git rev-parse --show-toplevel)
 FLAT             := onyx_monlite_flat.v
 FLAT_FILELIST    := $(REPO_ROOT)/projects/components/cache-ip/onyx-ace-ccu/rtl/filelists/onyx_monlite.f
 FLAT_SV2V_FLAGS  := --define=FORMAL --exclude=Assert
-FLAT_SPLICE      := $(REPO_ROOT)/formal/common-ip/l1_monlite/monlite_drop_props.svh
+# the shared drop-count contract, then onyx's own: the per-class queues'
+# stored fields rebuild each class's payload (onyx_monlite_pay_props.svh)
+FLAT_SPLICE      := $(REPO_ROOT)/formal/common-ip/l1_monlite/monlite_drop_props.svh \
+                    $(CURDIR)/onyx_monlite_pay_props.svh
 FLAT_SPLICE_INTO := onyx_monlite.sv
 # sv2v writes each always_comb as an explicit sensitivity list, and onyx's
 # lists name an unpacked array (c_in_win) whole, which this yosys cannot

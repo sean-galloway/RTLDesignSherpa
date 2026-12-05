@@ -1,0 +1,41 @@
+# jet_prime_mon_merge: one packet a cycle, round-robin, nothing lost or
+# reordered (jet-prime delta 07). Properties: mon_merge_props.svh (spliced
+# into the flat). From reset, BMC.
+#
+# Results 2026-12-05, per-client intake skids (review L1): cover PASS
+# (cp_skip2 / cp_lone / cp_backlog step 4-5, cp_tagged step 5); prove BMC
+# clean through step 17, time-boxed at 50 min (the skids' state slows the
+# solver; the first cut, picking straight from the clients, passed depth
+# 23). k-induction (mode prove, depth 12) was tried: the base case passes,
+# the induction step fails on ap_tagged from an unreachable state; closing
+# it needs invariants on the skids' internal counts, which properties
+# spliced into this module cannot name. Mutations, each caught at BMC
+# depth 12: r_last never updated (ap_tagged, step 4), offset scan reversed
+# (ap_rr_bound, step 6), heads taken ignoring the output's room (ap_count,
+# step 6), index wrap removed and an idle cycle after each grant (both
+# ap_lone_rate, steps 4 and 5).
+[tasks]
+prove
+cover
+
+[options]
+prove: mode bmc
+prove: depth 18
+cover: mode cover
+cover: depth 16
+
+[engines]
+smtbmc boolector
+
+[script]
+read_verilog -formal -sv jet_prime_mon_merge_flat.v
+hierarchy -top jet_prime_mon_merge
+proc
+flatten
+memory_map
+async2sync
+opt -full
+delete t:$print
+
+[files]
+jet_prime_mon_merge_flat.v

@@ -336,6 +336,7 @@ module onyx_monlite (
 	parameter [7:0] DROP_CODE = 8'h09;
 	parameter [0:0] USE_MONITOR = 1'b1;
 	parameter signed [31:0] OUT_DEPTH = 16;
+	parameter signed [31:0] HOLD_DEPTH = 32;
 	localparam signed [31:0] SLOT_W = (SLOTS > 1 ? $clog2(SLOTS) : 1);
 	localparam signed [31:0] PORT_W = (N_PORTS > 1 ? $clog2(N_PORTS) : 1);
 	localparam signed [31:0] N_REQ = N_PORTS + 1;
@@ -380,6 +381,17 @@ module onyx_monlite (
 	output wire [127:0] monbus_packet;
 	output wire [63:0] monbus_timestamp;
 	output wire [7:0] dropped_count;
+	localparam signed [31:0] N_CL = (3 * N_PORTS) + 5;
+	localparam signed [31:0] CL_MEM = 2 * N_PORTS;
+	localparam signed [31:0] CL_TXN = CL_MEM + 1;
+	localparam signed [31:0] CL_ABS = CL_MEM + 2;
+	localparam signed [31:0] CL_WB = CL_MEM + 3;
+	localparam signed [31:0] CL_LW = CL_MEM + 4;
+	localparam signed [31:0] CL_W = $clog2(N_CL);
+	localparam signed [31:0] LOST_W = $clog2((2 * N_CL) + 1);
+	localparam signed [31:0] TS_AGE_BOUND = (HOLD_DEPTH * N_CL) + 1;
+	localparam signed [31:0] TS_LO_W = $clog2(TS_AGE_BOUND + 2);
+	localparam signed [31:0] TS_HI_W = ocelus_common_pkg_MONBUS_TS_WIDTH - TS_LO_W;
 	reg r_ev_grant;
 	reg [RQ_W - 1:0] r_ev_grant_port;
 	reg [SLOT_W - 1:0] r_ev_grant_slot;
@@ -421,7 +433,9 @@ module onyx_monlite (
 			r_ev_wb <= evt_wb_i;
 			r_ev_lock_wait <= evt_lock_wait_i;
 		end
+	reg [TS_LO_W - 1:0] r_ev_time_lo;
 	always @(posedge clk) begin
+		r_ev_time_lo <= i_mon_time[TS_LO_W - 1:0];
 		r_ev_grant_port <= evt_grant_port_i;
 		r_ev_grant_slot <= evt_grant_slot_i;
 		r_ev_grant_addr <= evt_grant_addr_i;
@@ -435,8 +449,18 @@ module onyx_monlite (
 		r_ev_wb_addr <= evt_wb_addr_i;
 		r_ev_lock_wait_addr <= evt_lock_wait_addr_i;
 	end
-	initial if (((OUT_DEPTH & (OUT_DEPTH - 1)) != 0) || (OUT_DEPTH < 2))
-		$display("Error [%0t] .flat_build/prep/onyx_monlite.sv:253:13 - onyx_monlite.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_monlite: OUT_DEPTH must be a power of two >= 2");
+	initial begin
+		if (((OUT_DEPTH & (OUT_DEPTH - 1)) != 0) || (OUT_DEPTH < 2))
+			$display("Error [%0t] .flat_build/prep/onyx_monlite.sv:317:13 - onyx_monlite.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_monlite: OUT_DEPTH must be a power of two >= 2");
+		if (((HOLD_DEPTH & (HOLD_DEPTH - 1)) != 0) || (HOLD_DEPTH < 2))
+			$display("Error [%0t] .flat_build/prep/onyx_monlite.sv:319:13 - onyx_monlite.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_monlite: HOLD_DEPTH must be a power of two >= 2");
+		if (RQ_W > 5)
+			$display("Error [%0t] .flat_build/prep/onyx_monlite.sv:324:13 - onyx_monlite.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_monlite: N_PORTS + 1 requesters must fit 5 bits (RQ_W <= 5)");
+		if (SLOT_W > 8)
+			$display("Error [%0t] .flat_build/prep/onyx_monlite.sv:326:13 - onyx_monlite.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_monlite: SLOTS must fit 8 bits (SLOT_W <= 8)");
+		if (LOST_W > 8)
+			$display("Error [%0t] .flat_build/prep/onyx_monlite.sv:328:13 - onyx_monlite.<unnamed_block>.<unnamed_block>\n msg: ", $time, "onyx_monlite: 2 * N_CL losses a cycle must fit the 9-bit drop sum");
+	end
 	reg [63:0] r_grant_cyc [0:SLOTS - 1];
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n) begin : sv2v_autoblock_1
@@ -464,84 +488,51 @@ module onyx_monlite (
 	reg [N_REQ - 1:0] r_lw_active;
 	reg [15:0] r_lw_dur [0:N_REQ - 1];
 	reg [N_REQ - 1:0] r_lw_win;
-	reg [N_REQ - 1:0] r_lw_pend;
-	reg [15:0] r_lw_pend_dur [0:N_REQ - 1];
-	reg [N_REQ - 1:0] r_lw_pend_win;
-	reg [N_REQ - 1:0] w_lw_release;
-	reg w_lw_fire;
-	reg w_lw_win_out;
-	reg [RQ_W - 1:0] w_lw_port;
-	reg [15:0] w_lw_dur_out;
-	function automatic signed [RQ_W - 1:0] sv2v_cast_6B2BA_signed;
-		input reg signed [RQ_W - 1:0] inp;
-		sv2v_cast_6B2BA_signed = inp;
-	endfunction
-	always @(*) begin
-		if (_sv2v_0)
-			;
-		w_lw_release = r_lw_active & ~r_ev_lock_wait;
-		w_lw_fire = 1'b0;
-		w_lw_win_out = 1'b0;
-		w_lw_port = 1'sb0;
-		w_lw_dur_out = 1'sb0;
-		begin : sv2v_autoblock_2
-			reg signed [31:0] d;
-			for (d = N_REQ - 1; d >= 0; d = d - 1)
-				if (r_lw_pend[d] || w_lw_release[d]) begin
-					w_lw_fire = 1'b1;
-					w_lw_port = sv2v_cast_6B2BA_signed(d);
-					w_lw_dur_out = (r_lw_pend[d] ? r_lw_pend_dur[d] : r_lw_dur[d]);
-					w_lw_win_out = (r_lw_pend[d] ? r_lw_pend_win[d] : r_lw_win[d]);
-				end
-		end
-	end
+	wire [N_REQ - 1:0] w_lw_release;
+	assign w_lw_release = r_lw_active & ~r_ev_lock_wait;
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n) begin
 			r_lw_active <= 1'sb0;
 			r_lw_win <= 1'sb0;
-			r_lw_pend <= 1'sb0;
-			r_lw_pend_win <= 1'sb0;
-			begin : sv2v_autoblock_3
+			begin : sv2v_autoblock_2
 				reg signed [31:0] d;
 				for (d = 0; d < N_REQ; d = d + 1)
-					begin
-						r_lw_dur[d] <= 1'sb0;
-						r_lw_pend_dur[d] <= 1'sb0;
-					end
+					r_lw_dur[d] <= 1'sb0;
 			end
 		end
-		else begin : sv2v_autoblock_4
+		else begin : sv2v_autoblock_3
 			reg signed [31:0] d;
 			for (d = 0; d < N_REQ; d = d + 1)
-				begin
-					if (r_ev_lock_wait[d]) begin
-						r_lw_active[d] <= 1'b1;
-						if (!r_lw_active[d]) begin
-							r_lw_dur[d] <= 16'd1;
-							r_lw_win[d] <= in_win(r_ev_lock_wait_addr[((N_REQ - 1) - d) * ADDR_WIDTH+:ADDR_WIDTH]);
-						end
-						else if (r_lw_dur[d] != 16'hffff)
-							r_lw_dur[d] <= r_lw_dur[d] + 16'd1;
+				if (r_ev_lock_wait[d]) begin
+					r_lw_active[d] <= 1'b1;
+					if (!r_lw_active[d]) begin
+						r_lw_dur[d] <= 16'd1;
+						r_lw_win[d] <= in_win(r_ev_lock_wait_addr[((N_REQ - 1) - d) * ADDR_WIDTH+:ADDR_WIDTH]);
 					end
-					else
-						r_lw_active[d] <= 1'b0;
-					if (w_lw_release[d] && !(w_lw_fire && (w_lw_port == sv2v_cast_6B2BA_signed(d)))) begin
-						r_lw_pend[d] <= 1'b1;
-						r_lw_pend_dur[d] <= r_lw_dur[d];
-						r_lw_pend_win[d] <= r_lw_win[d];
-					end
-					else if (w_lw_fire && (w_lw_port == sv2v_cast_6B2BA_signed(d)))
-						r_lw_pend[d] <= 1'b0;
+					else if (r_lw_dur[d] != 16'hffff)
+						r_lw_dur[d] <= r_lw_dur[d] + 16'd1;
 				end
+				else
+					r_lw_active[d] <= 1'b0;
 		end
-	localparam signed [31:0] N_CL = (2 * N_PORTS) + 5;
-	localparam signed [31:0] CL_MEM = 2 * N_PORTS;
-	localparam signed [31:0] CL_TXN = CL_MEM + 1;
-	localparam signed [31:0] CL_ABS = CL_MEM + 2;
-	localparam signed [31:0] CL_WB = CL_MEM + 3;
-	localparam signed [31:0] CL_LW = CL_MEM + 4;
+	function automatic signed [31:0] cls_pay_w;
+		input reg signed [31:0] c;
+		if (c < N_PORTS)
+			cls_pay_w = SLOT_W + 18;
+		else if (c < (2 * N_PORTS))
+			cls_pay_w = 1;
+		else if (c == CL_TXN)
+			cls_pay_w = (SLOT_W + 3) + RQ_W;
+		else if (c == CL_WB)
+			cls_pay_w = RQ_W;
+		else if (c >= CL_LW)
+			cls_pay_w = 16;
+		else
+			cls_pay_w = SLOT_W;
+	endfunction
+	localparam signed [31:0] PAY_W = SLOT_W + 18;
 	reg [7:0] c_code [0:N_CL - 1];
-	reg [63:0] c_data [0:N_CL - 1];
+	reg [PAY_W - 1:0] c_pay [0:N_CL - 1];
 	reg c_raw [0:N_CL - 1];
 	reg c_port_masked [0:N_CL - 1];
 	reg c_in_win [0:N_CL - 1];
@@ -550,74 +541,80 @@ module onyx_monlite (
 	wire w_perf_on = (cfg_mon_enable && cfg_perf_enable) && !cfg_pkt_mask[ocelus_common_pkg_PktTypePerf];
 	localparam [3:0] ocelus_common_pkg_PktTypeError = 4'h0;
 	wire w_err_on = ((cfg_mon_enable && cfg_error_enable) && !cfg_pkt_mask[ocelus_common_pkg_PktTypeError]) && !cfg_error_mask[DROP_CODE[3:0]];
-	function automatic [63:0] sv2v_cast_64;
-		input reg [63:0] inp;
-		sv2v_cast_64 = inp;
+	function automatic [PAY_W - 1:0] sv2v_cast_800E0;
+		input reg [PAY_W - 1:0] inp;
+		sv2v_cast_800E0 = inp;
 	endfunction
-	wire [63:0] w_grant_data = (sv2v_cast_64(r_ev_grant_port) | (sv2v_cast_64(r_ev_grant_cls) << 5)) | (sv2v_cast_64(r_ev_grant_slot) << 8);
-	wire [63:0] w_lw_data = sv2v_cast_64(w_lw_port) | (sv2v_cast_64(w_lw_dur_out) << 8);
-	function automatic signed [63:0] sv2v_cast_64_signed;
-		input reg signed [63:0] inp;
-		sv2v_cast_64_signed = inp;
-	endfunction
+	wire [PAY_W - 1:0] w_grant_pay = (sv2v_cast_800E0(r_ev_grant_port) | (sv2v_cast_800E0(r_ev_grant_cls) << RQ_W)) | (sv2v_cast_800E0(r_ev_grant_slot) << (RQ_W + 3));
 	function automatic [15:0] sv2v_cast_16;
 		input reg [15:0] inp;
 		sv2v_cast_16 = inp;
 	endfunction
+	function automatic signed [RQ_W - 1:0] sv2v_cast_6B2BA_signed;
+		input reg signed [RQ_W - 1:0] inp;
+		sv2v_cast_6B2BA_signed = inp;
+	endfunction
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_5
+		begin : sv2v_autoblock_4
 			reg signed [31:0] p;
 			for (p = 0; p < N_PORTS; p = p + 1)
 				begin
 					c_code[p] = 8'h22;
-					c_data[p] = (((sv2v_cast_64(r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]) | (sv2v_cast_64(r_ev_gather_dt[p]) << 8)) | (sv2v_cast_64(r_ev_gather_pd[p]) << 9)) | (sv2v_cast_64_signed(p) << 12)) | (sv2v_cast_64(sv2v_cast_16(i_mon_time - r_grant_cyc[r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]])) << 16);
+					c_pay[p] = ((sv2v_cast_800E0(r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]) | (sv2v_cast_800E0(r_ev_gather_dt[p]) << SLOT_W)) | (sv2v_cast_800E0(r_ev_gather_pd[p]) << (SLOT_W + 1))) | (sv2v_cast_800E0(sv2v_cast_16(i_mon_time - r_grant_cyc[r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]])) << (SLOT_W + 2));
 					c_raw[p] = r_ev_gather[p];
 					c_port_masked[p] = cfg_port_mask[p];
 					c_in_win[p] = slot_watch(r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]);
 					c_code[N_PORTS + p] = 8'h24;
-					c_data[N_PORTS + p] = sv2v_cast_64_signed(p) << 12;
+					c_pay[N_PORTS + p] = 1'sb0;
 					c_raw[N_PORTS + p] = r_ev_read_wasted[p];
 					c_port_masked[N_PORTS + p] = cfg_port_mask[p];
 					c_in_win[N_PORTS + p] = slot_watch(r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]);
 				end
 		end
 		c_code[CL_MEM] = 8'h23;
-		c_data[CL_MEM] = sv2v_cast_64(r_ev_mem_ar_slot);
-		c_raw[CL_MEM] = r_ev_mem_ar;
 		c_code[CL_TXN] = 8'h20;
-		c_data[CL_TXN] = w_grant_data;
-		c_raw[CL_TXN] = r_ev_grant;
 		c_code[CL_ABS] = 8'h25;
-		c_data[CL_ABS] = sv2v_cast_64(r_ev_absorb_slot);
-		c_raw[CL_ABS] = r_ev_absorb;
 		c_code[CL_WB] = 8'h26;
-		c_data[CL_WB] = sv2v_cast_64(r_ev_wb_port);
+		c_pay[CL_MEM] = sv2v_cast_800E0(r_ev_mem_ar_slot);
+		c_pay[CL_TXN] = w_grant_pay;
+		c_pay[CL_ABS] = sv2v_cast_800E0(r_ev_absorb_slot);
+		c_pay[CL_WB] = sv2v_cast_800E0(r_ev_wb_port);
+		c_raw[CL_MEM] = r_ev_mem_ar;
+		c_raw[CL_TXN] = r_ev_grant;
+		c_raw[CL_ABS] = r_ev_absorb;
 		c_raw[CL_WB] = r_ev_wb;
-		c_code[CL_LW] = 8'h27;
-		c_data[CL_LW] = w_lw_data;
-		c_raw[CL_LW] = w_lw_fire;
 		c_port_masked[CL_MEM] = 1'b0;
 		c_port_masked[CL_TXN] = cfg_port_mask[r_ev_grant_port];
 		c_port_masked[CL_ABS] = 1'b0;
 		c_port_masked[CL_WB] = (r_ev_wb_port == sv2v_cast_6B2BA_signed(N_PORTS) ? cfg_port_mask[N_PORTS] : 1'b0);
-		c_port_masked[CL_LW] = cfg_port_mask[w_lw_port];
 		c_in_win[CL_MEM] = slot_watch(r_ev_mem_ar_slot);
 		c_in_win[CL_TXN] = w_grant_in_win;
 		c_in_win[CL_ABS] = slot_watch(r_ev_absorb_slot);
 		c_in_win[CL_WB] = in_win(r_ev_wb_addr);
-		c_in_win[CL_LW] = w_lw_win_out;
+		begin : sv2v_autoblock_5
+			reg signed [31:0] d;
+			for (d = 0; d < N_REQ; d = d + 1)
+				begin
+					c_code[CL_LW + d] = 8'h27;
+					c_pay[CL_LW + d] = sv2v_cast_800E0(r_lw_dur[d]);
+					c_raw[CL_LW + d] = w_lw_release[d];
+					c_port_masked[CL_LW + d] = cfg_port_mask[d];
+					c_in_win[CL_LW + d] = r_lw_win[d];
+				end
+		end
 		begin : sv2v_autoblock_6
 			reg signed [31:0] c;
 			for (c = 0; c < N_CL; c = c + 1)
 				c_fire[c] = (((c_raw[c] && w_perf_on) && !cfg_perf_mask[c_code[c][3:0]]) && !c_port_masked[c]) && c_in_win[c];
 		end
 	end
-	localparam signed [31:0] CL_W = $clog2(N_CL);
-	reg [1:0] h_cnt [0:N_CL - 1];
-	reg [63:0] h_d0 [0:N_CL - 1];
-	reg [63:0] h_d1 [0:N_CL - 1];
+	wire [N_CL - 1:0] w_hd_vld;
+	wire [N_CL - 1:0] w_hd_wr_rdy;
+	wire [PAY_W - 1:0] w_hd_pay [0:N_CL - 1];
+	wire [TS_LO_W - 1:0] w_hd_tlo [0:N_CL - 1];
+	reg [63:0] w_head_data [0:N_CL - 1];
 	reg [CL_W - 1:0] r_pick_rr;
 	reg w_pick_vld;
 	reg [CL_W - 1:0] w_pick;
@@ -625,9 +622,9 @@ module onyx_monlite (
 		input reg [31:0] inp;
 		sv2v_cast_32 = inp;
 	endfunction
-	function automatic signed [CL_W - 1:0] sv2v_cast_16046_signed;
-		input reg signed [CL_W - 1:0] inp;
-		sv2v_cast_16046_signed = inp;
+	function automatic [CL_W - 1:0] sv2v_cast_16046;
+		input reg [CL_W - 1:0] inp;
+		sv2v_cast_16046 = inp;
 	endfunction
 	always @(*) begin
 		if (_sv2v_0)
@@ -638,72 +635,142 @@ module onyx_monlite (
 			reg signed [31:0] k;
 			for (k = N_CL - 1; k >= 0; k = k - 1)
 				begin : sv2v_autoblock_8
-					reg signed [31:0] c;
-					c = (sv2v_cast_32(r_pick_rr) + k) % N_CL;
-					if (h_cnt[c] != 2'd0) begin
+					reg [CL_W - 1:0] rc;
+					rc = sv2v_cast_16046((sv2v_cast_32(r_pick_rr) + k) % N_CL);
+					if (w_hd_vld[rc]) begin
 						w_pick_vld = 1'b1;
-						w_pick = sv2v_cast_16046_signed(c);
+						w_pick = rc;
 					end
 				end
 		end
 	end
 	wire w_take;
-	reg [3:0] w_lost;
+	wire [TS_LO_W - 1:0] w_now_lo = i_mon_time[TS_LO_W - 1:0];
+	function automatic signed [TS_LO_W - 1:0] sv2v_cast_E4B61_signed;
+		input reg signed [TS_LO_W - 1:0] inp;
+		sv2v_cast_E4B61_signed = inp;
+	endfunction
+	wire [TS_LO_W - 1:0] w_now_lo_p1 = w_now_lo + sv2v_cast_E4B61_signed(1);
+	reg [N_CL - 1:0] w_age_out;
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		w_lost = 1'sb0;
 		begin : sv2v_autoblock_9
 			reg signed [31:0] c;
 			for (c = 0; c < N_CL; c = c + 1)
-				if ((c_fire[c] && (h_cnt[c] == 2'd2)) && !(w_take && (w_pick == sv2v_cast_16046_signed(c))))
-					w_lost = w_lost + 4'd1;
+				w_age_out[c] = w_hd_vld[c] && (w_hd_tlo[c] == w_now_lo_p1);
 		end
 	end
-	function automatic [1:0] sv2v_cast_2;
-		input reg [1:0] inp;
-		sv2v_cast_2 = inp;
+	genvar _gv_gc_1;
+	function automatic signed [CL_W - 1:0] sv2v_cast_16046_signed;
+		input reg signed [CL_W - 1:0] inp;
+		sv2v_cast_16046_signed = inp;
 	endfunction
-	function automatic [CL_W - 1:0] sv2v_cast_16046;
-		input reg [CL_W - 1:0] inp;
-		sv2v_cast_16046 = inp;
+	generate
+		for (_gv_gc_1 = 0; _gv_gc_1 < N_CL; _gv_gc_1 = _gv_gc_1 + 1) begin : g_cls
+			localparam gc = _gv_gc_1;
+			localparam signed [31:0] W = cls_pay_w(gc);
+			wire [(TS_LO_W + W) - 1:0] w_rd;
+			gaxi_fifo_sync #(
+				.DATA_WIDTH(TS_LO_W + W),
+				.DEPTH(HOLD_DEPTH)
+			) u_hold(
+				.axi_aclk(clk),
+				.axi_aresetn(rst_n),
+				.wr_valid(c_fire[gc]),
+				.wr_ready(w_hd_wr_rdy[gc]),
+				.wr_data({r_ev_time_lo, c_pay[gc][W - 1:0]}),
+				.rd_ready((w_take && (w_pick == sv2v_cast_16046_signed(gc))) || w_age_out[gc]),
+				.count(),
+				.rd_valid(w_hd_vld[gc]),
+				.rd_data(w_rd)
+			);
+			assign w_hd_pay[gc] = sv2v_cast_800E0(w_rd[W - 1:0]);
+			assign w_hd_tlo[gc] = w_rd[(TS_LO_W + W) - 1:W];
+		end
+	endgenerate
+	function automatic [63:0] sv2v_cast_64;
+		input reg [63:0] inp;
+		sv2v_cast_64 = inp;
 	endfunction
+	function automatic signed [63:0] sv2v_cast_64_signed;
+		input reg signed [63:0] inp;
+		sv2v_cast_64_signed = inp;
+	endfunction
+	function automatic [63:0] unpack_pay;
+		input reg signed [31:0] c;
+		input reg [PAY_W - 1:0] pay;
+		if (c < N_PORTS)
+			unpack_pay = (((sv2v_cast_64(pay[SLOT_W - 1:0]) | (sv2v_cast_64(pay[SLOT_W]) << 8)) | (sv2v_cast_64(pay[SLOT_W + 1]) << 9)) | (sv2v_cast_64_signed(c) << 12)) | (sv2v_cast_64(pay[SLOT_W + 2+:16]) << 16);
+		else if (c < (2 * N_PORTS))
+			unpack_pay = sv2v_cast_64_signed(c - N_PORTS) << 12;
+		else if (c == CL_TXN)
+			unpack_pay = (sv2v_cast_64(pay[RQ_W - 1:0]) | (sv2v_cast_64(pay[RQ_W+:3]) << 5)) | (sv2v_cast_64(pay[RQ_W + 3+:SLOT_W]) << 8);
+		else if (c == CL_WB)
+			unpack_pay = sv2v_cast_64(pay[RQ_W - 1:0]);
+		else if (c >= CL_LW)
+			unpack_pay = sv2v_cast_64_signed(c - CL_LW) | (sv2v_cast_64(pay[15:0]) << 8);
+		else
+			unpack_pay = sv2v_cast_64(pay[SLOT_W - 1:0]);
+	endfunction
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		begin : sv2v_autoblock_10
+			reg signed [31:0] c;
+			for (c = 0; c < N_CL; c = c + 1)
+				w_head_data[c] = unpack_pay(c, w_hd_pay[c]);
+		end
+	end
+	reg [LOST_W - 1:0] w_lost_in;
+	reg [LOST_W - 1:0] w_lost;
+	function automatic signed [LOST_W - 1:0] sv2v_cast_7AE5F_signed;
+		input reg signed [LOST_W - 1:0] inp;
+		sv2v_cast_7AE5F_signed = inp;
+	endfunction
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		w_lost_in = 1'sb0;
+		begin : sv2v_autoblock_11
+			reg signed [31:0] c;
+			for (c = 0; c < N_CL; c = c + 1)
+				if (c_fire[c] && !w_hd_wr_rdy[c])
+					w_lost_in = w_lost_in + sv2v_cast_7AE5F_signed(1);
+		end
+		w_lost = w_lost_in;
+		begin : sv2v_autoblock_12
+			reg signed [31:0] c;
+			for (c = 0; c < N_CL; c = c + 1)
+				if (w_age_out[c] && !(w_take && (w_pick == sv2v_cast_16046_signed(c))))
+					w_lost = w_lost + sv2v_cast_7AE5F_signed(1);
+		end
+	end
+	reg [TS_HI_W - 1:0] r_ts_hi_prev;
+	wire [TS_HI_W - 1:0] w_now_hi = i_mon_time[63:TS_LO_W];
 	always @(posedge clk or negedge rst_n)
-		if (!rst_n) begin
+		if (!rst_n)
+			r_ts_hi_prev <= 1'sb0;
+		else if (&w_now_lo)
+			r_ts_hi_prev <= w_now_hi;
+	reg [N_CL - 1:0] w_hd_wrapped;
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		begin : sv2v_autoblock_13
+			reg signed [31:0] c;
+			for (c = 0; c < N_CL; c = c + 1)
+				w_hd_wrapped[c] = w_hd_tlo[c] > w_now_lo;
+		end
+	end
+	wire w_ts_prev_epoch = w_pick_vld && w_hd_wrapped[w_pick];
+	wire [63:0] w_out_ts;
+	assign w_out_ts = {(w_ts_prev_epoch ? r_ts_hi_prev : w_now_hi), (w_pick_vld ? w_hd_tlo[w_pick] : w_now_lo)};
+	always @(posedge clk or negedge rst_n)
+		if (!rst_n)
 			r_pick_rr <= 1'sb0;
-			begin : sv2v_autoblock_10
-				reg signed [31:0] c;
-				for (c = 0; c < N_CL; c = c + 1)
-					begin
-						h_cnt[c] <= 1'sb0;
-						h_d0[c] <= 1'sb0;
-						h_d1[c] <= 1'sb0;
-					end
-			end
-		end
-		else begin
-			begin : sv2v_autoblock_11
-				reg signed [31:0] c;
-				for (c = 0; c < N_CL; c = c + 1)
-					begin : sv2v_autoblock_12
-						reg pop;
-						reg push;
-						pop = w_take && (w_pick == sv2v_cast_16046_signed(c));
-						push = c_fire[c] && ((h_cnt[c] != 2'd2) || pop);
-						if (pop)
-							h_d0[c] <= h_d1[c];
-						if (push) begin
-							if ((h_cnt[c] - sv2v_cast_2(pop)) == 2'd0)
-								h_d0[c] <= c_data[c];
-							else
-								h_d1[c] <= c_data[c];
-						end
-						h_cnt[c] <= (h_cnt[c] + sv2v_cast_2(push)) - sv2v_cast_2(pop);
-					end
-			end
-			if (w_take)
-				r_pick_rr <= sv2v_cast_16046((sv2v_cast_32(w_pick) + 1) % N_CL);
-		end
+		else if (w_take)
+			r_pick_rr <= sv2v_cast_16046((sv2v_cast_32(w_pick) + 1) % N_CL);
 	localparam signed [31:0] QW = ocelus_common_pkg_MONBUS_PKT_WIDTH + ocelus_common_pkg_MONBUS_TS_WIDTH;
 	localparam signed [31:0] OQW = (OUT_DEPTH > 1 ? $clog2(OUT_DEPTH) : 1);
 	wire [QW - 1:0] fifo_wdata;
@@ -745,7 +812,7 @@ module onyx_monlite (
 		sv2v_cast_9 = inp;
 	endfunction
 	wire [8:0] w_drop_sum = sv2v_cast_9(r_dropped) + sv2v_cast_9(w_lost);
-	wire w_drop_rpt = (((((w_err_on && (r_dropped != 8'd0)) && (w_lost == 4'd0)) && !w_pick_vld) && w_q_empty) && fifo_wr_ready) && !(!rst_n);
+	wire w_drop_rpt = (((((w_err_on && (r_dropped != 8'd0)) && (w_lost_in == {LOST_W {1'sb0}})) && !w_pick_vld) && w_q_empty) && fifo_wr_ready) && !(!rst_n);
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n)
 			r_dropped <= 8'd0;
@@ -764,9 +831,9 @@ module onyx_monlite (
 		input reg [63:0] event_data;
 		ocelus_common_pkg_create_monitor_packet = {packet_type, 15'h0000, protocol, event_code, channel_id, agent_id, unit_id, event_data};
 	endfunction
-	assign w_out_pkt = (w_pick_vld ? ocelus_common_pkg_create_monitor_packet(ocelus_common_pkg_PktTypePerf, 4'h4, c_code[w_pick], 9'd0, UNIT_ID, AGENT_ID, h_d0[w_pick]) : ocelus_common_pkg_create_monitor_packet(ocelus_common_pkg_PktTypeError, 4'h4, DROP_CODE, 9'd0, UNIT_ID, AGENT_ID, sv2v_cast_64(r_dropped)));
+	assign w_out_pkt = (w_pick_vld ? ocelus_common_pkg_create_monitor_packet(ocelus_common_pkg_PktTypePerf, 4'h4, c_code[w_pick], 9'd0, UNIT_ID, AGENT_ID, w_head_data[w_pick]) : ocelus_common_pkg_create_monitor_packet(ocelus_common_pkg_PktTypeError, 4'h4, DROP_CODE, 9'd0, UNIT_ID, AGENT_ID, sv2v_cast_64(r_dropped)));
 	assign fifo_wr_valid = w_take || w_drop_rpt;
-	assign fifo_wdata = {i_mon_time, w_out_pkt};
+	assign fifo_wdata = {w_out_ts, w_out_pkt};
 	wire unused_fifo;
 	assign unused_fifo = &{1'b0, fifo_count, r_ev_ac};
 	generate
@@ -808,5 +875,53 @@ module onyx_monlite (
 			cover ((f_chk && f_sum[8]) && (f_prev <= 8'hfd));
 		end
 	end
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		begin : sv2v_autoblock_14
+			reg signed [31:0] p;
+			for (p = 0; p < N_PORTS; p = p + 1)
+				begin : am_gather_slot
+					assume (sv2v_cast_32(r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]) < SLOTS) ;
+				end
+		end
+	end
+	reg [63:0] f_ref [0:N_CL - 1];
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		begin : sv2v_autoblock_15
+			reg signed [31:0] p;
+			for (p = 0; p < N_PORTS; p = p + 1)
+				begin
+					f_ref[p] = (((sv2v_cast_64(r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]) | (sv2v_cast_64(r_ev_gather_dt[p]) << 8)) | (sv2v_cast_64(r_ev_gather_pd[p]) << 9)) | (sv2v_cast_64_signed(p) << 12)) | (sv2v_cast_64(sv2v_cast_16(i_mon_time - r_grant_cyc[r_ev_gather_slot[((N_PORTS - 1) - p) * SLOT_W+:SLOT_W]])) << 16);
+					f_ref[N_PORTS + p] = sv2v_cast_64_signed(p) << 12;
+				end
+		end
+		f_ref[CL_MEM] = sv2v_cast_64(r_ev_mem_ar_slot);
+		f_ref[CL_TXN] = (sv2v_cast_64(r_ev_grant_port) | (sv2v_cast_64(r_ev_grant_cls) << 5)) | (sv2v_cast_64(r_ev_grant_slot) << 8);
+		f_ref[CL_ABS] = sv2v_cast_64(r_ev_absorb_slot);
+		f_ref[CL_WB] = sv2v_cast_64(r_ev_wb_port);
+		begin : sv2v_autoblock_16
+			reg signed [31:0] d;
+			for (d = 0; d < N_REQ; d = d + 1)
+				f_ref[CL_LW + d] = sv2v_cast_64_signed(d) | (sv2v_cast_64(r_lw_dur[d]) << 8);
+		end
+	end
+	genvar _gv_fc_1;
+	generate
+		for (_gv_fc_1 = 0; _gv_fc_1 < N_CL; _gv_fc_1 = _gv_fc_1 + 1) begin : g_f_pay
+			localparam fc = _gv_fc_1;
+			localparam signed [31:0] FW = cls_pay_w(fc);
+			wire [PAY_W - 1:0] f_stored = sv2v_cast_800E0(c_pay[fc][FW - 1:0]);
+			always @(*) begin
+				if (_sv2v_0)
+					;
+				begin : ap_pay_roundtrip
+					assert (unpack_pay(fc, f_stored) == f_ref[fc]) ;
+				end
+			end
+		end
+	endgenerate
 	initial _sv2v_0 = 0;
 endmodule

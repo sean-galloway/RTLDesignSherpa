@@ -1,0 +1,38 @@
+# l1_mon_group_queue: the cycle-group engine's contract (jet-prime delta 07).
+# Properties: group_queue_props.svh (spliced into the flat). From reset, BMC.
+# Configuration: three classes of widths 8 / 4 / 8, a two-entry queue -- a
+# full queue, a group of all three classes and a drop report all fit in a
+# short trace.
+#
+# Results 2026-12-05, type and code as parameters (review M2): cover PASS
+# (cp_report and cp_loss step 3, cp_tagged_last step 5); prove PASS, BMC
+# depth 18 (~6 min). Mutations, each caught at BMC depth 12: priority
+# reversed, r_done never cleared, payload read one bit off, every class
+# given class 0's code (all ap_tagged, steps 3-4); class 0 dropped with
+# room (ap_drained, step 2).
+[tasks]
+prove
+cover
+
+[options]
+prove: mode bmc
+prove: depth 18
+cover: mode cover
+cover: depth 20
+
+[engines]
+smtbmc boolector
+
+[script]
+read_verilog -formal -sv l1_mon_group_queue_flat.v
+chparam -set N_CAND 3 -set EV_W 24'h080408 -set EV_PTYPE 12'h5A4 -set EV_CODE 24'h3C2B1A -set DEPTH 2 l1_mon_group_queue
+hierarchy -top l1_mon_group_queue
+proc
+flatten
+memory_map
+async2sync
+opt -full
+delete t:$print
+
+[files]
+l1_mon_group_queue_flat.v

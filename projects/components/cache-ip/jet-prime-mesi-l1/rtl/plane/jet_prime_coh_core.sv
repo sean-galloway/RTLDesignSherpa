@@ -46,7 +46,9 @@
 //     |-- u_fill         jet_prime_fill   multi-ID AXI4 read fills -> fub_axi_*
 //     |-- u_drain        l1_drain         AXI4 write sequencing -> fub_axi_*
 //     |-- u_monlite      l1_monlite       drop-and-count MonBus observer
+//     |                                    (GROUP_QUEUE=1, delta 07)
 //     `-- u_jet_prime_monlite  jet_prime_monlite      J7 MSHR/occupancy observer
+//                                          (GROUP_QUEUE=1, delta 07)
 //
 //   Integration glue that is NOT pure wiring (all of it the launch level,
 //   none of it touching common-ip), moved verbatim from the jet tops:
@@ -106,6 +108,10 @@
 //     as jet_prime_top (geometry per l1_pkg defaults)
 //   MSHR_COUNT / VICTIM_DEPTH:
 //     J1 / J5 geometry (jet_prime_pkg defaults)
+//   MON_GROUP_DEPTH:
+//     depth (busy cycles) of both observers' cycle-group queues; the
+//     observers run GROUP_QUEUE=1 here (jet-prime delta 07), amber and jet
+//     keep l1_monlite's two-intake default
 //
 //------------------------------------------------------------------------------
 // Notes:
@@ -150,6 +156,12 @@ module jet_prime_coh_core
     // jet_prime_control) -- the FPGA default; 0 keeps the combinational LUTRAM
     // read for a comparison build.
     parameter bit DATA_SYNC_READ = 1'b1,
+    // The two observers' cycle-group queues (GROUP_QUEUE=1, delta 07):
+    // depth in busy cycles.  32 holds the reference rig's heaviest cells
+    // with room: peak 4 entries in l1_monlite, 9 in jet_prime_monlite
+    // (FULL r128k_we64 / disjoint64k_we64 / hot16_we179, depth 16).  The
+    // storage is distributed RAM, 32 deep for the price of 16.
+    parameter int MON_GROUP_DEPTH = 32,
     localparam int SET_W       = $clog2(SETS),
     localparam int OFF_W       = $clog2(LINE_BYTES),
     localparam int TAG_W       = ADDR_WIDTH - SET_W - OFF_W,
@@ -1250,7 +1262,9 @@ module jet_prime_coh_core
         .WAYS        (WAYS),
         .LINE_BYTES  (LINE_BYTES),
         .BUS_WIDTH   (BUS_WIDTH),
-        .USE_MONITOR (USE_MONITOR)
+        .USE_MONITOR (USE_MONITOR),
+        .GROUP_QUEUE (1'b1),
+        .GROUP_DEPTH (MON_GROUP_DEPTH)
     ) u_monlite (
         .clk                 (aclk),
         .rst_n               (aresetn),
@@ -1299,7 +1313,9 @@ module jet_prime_coh_core
         .VICTIM_DEPTH (VICTIM_DEPTH),
         .SETS        (SETS),
         .WAYS        (WAYS),
-        .USE_MONITOR (USE_MONITOR)
+        .USE_MONITOR (USE_MONITOR),
+        .GROUP_QUEUE (1'b1),
+        .GROUP_DEPTH (MON_GROUP_DEPTH)
     ) u_jet_prime_monlite (
         .clk                 (aclk),
         .rst_n               (aresetn),

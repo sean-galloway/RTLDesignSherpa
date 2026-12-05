@@ -16,9 +16,9 @@ FLAT_SPLICE      := $(REPO_ROOT)/formal/common-ip/l1_monlite/monlite_drop_props.
 FLAT_SPLICE_INTO := jet_prime_monlite.sv
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove cover all clean
+.PHONY: prove cover prove-gq cover-gq all clean
 
-all: prove cover
+all: prove cover prove-gq cover-gq
 
 prove: $(FLAT)
 	sby -f jet_prime_monlite.sby prove
@@ -26,5 +26,12 @@ prove: $(FLAT)
 cover: $(FLAT)
 	sby -f jet_prime_monlite.sby cover
 
+# the same contract with GROUP_QUEUE=1 (jet-prime delta 07)
+prove-gq: $(FLAT)
+	sby -f jet_prime_monlite.sby prove_gq
+
+cover-gq: $(FLAT)
+	sby -f jet_prime_monlite.sby cover_gq
+
 clean:
-	rm -rf jet_prime_monlite_prove jet_prime_monlite_cover
+	rm -rf jet_prime_monlite_prove jet_prime_monlite_cover jet_prime_monlite_prove_gq jet_prime_monlite_cover_gq

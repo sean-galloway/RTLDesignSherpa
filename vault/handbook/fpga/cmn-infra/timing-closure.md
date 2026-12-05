@@ -103,3 +103,29 @@ out-of-order core at 87 to 92% of the Nexys A7's LUTs, 18 ns past a
   in the LSU, inside the core, but re-measured only the cached top; the
   core's earlier 38 MHz stood in two books for two stages until the sweep
   found it at 30 to 32 MHz.
+
+## A wide BRAM fan-out is a floorplan problem, not a replication problem (2026-12-05)
+
+The reference rig's 512 KB test memory (`u_mem`, 128 RAMB36 as 32K x 1
+cascade pairs) was the Genesys2 rig's worst path in every placement: one
+address register to `ADDR*` pins, 0 logic levels, 8.3 to 8.4 ns of route,
++0.050 .. +0.398 ns across four directives (build l2g), with Vivado's own
+replicas (`_rep__2`, fo 22) still crossing the die. Every address bit, ENB
+and WEA goes to all 128 BRAMs, so a BRAM anywhere inside the nets' bounding
+box costs the placer nothing: it scattered them over BRAM columns X1..X6,
+rows 0..44. Replication cannot fix that, because the replicas' loads are
+just as scattered.
+
+A hard pblock (`ref_genesys2_top.xdc`, BRAM columns X3..X6 rows 0..39, 148
+sites for 128) fixed the span: address +3.6 .. +4.1, any BRAM pin +2.1 ..
++3.0, anything into `u_mem` +1.35 .. +3.0 ns across the same four
+directives, with no RTL change and no added cycle.
+
+- **Check that the pblock held.** The first box (133 usable sites for 128)
+  came back `IS_SOFT=1` and the placer left 8 of the 128 outside it, with
+  no warning in the log. Set `IS_SOFT FALSE`, leave sites to spare, and read
+  `report_utilization -pblocks` and the RAMB LOCs after the build.
+- **Then the box edge is the next path.** With the memory pinned, its worst
+  input path became the upstream latency queue's compare into the AR skid
+  (+1.35 ns), outside the box. Read the worst path INTO the block, not only
+  the paths inside it.

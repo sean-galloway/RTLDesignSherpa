@@ -49,7 +49,8 @@ Fixed localparams: `PEND_DEPTH = 4` (pending queue per cache).
 | Parameter | Default | Range | Effect |
 |---|---|---|---|
 | `USE_MONITOR` | 1 | 0 / 1 | 0 ties the MonBus outputs off; the counters stay |
-| `MON_OUT_DEPTH` | 16 | power of two, at least 2 (`onyx_monlite.sv:252`) | the observer's output queue depth |
+| `MON_OUT_DEPTH` | 16 | power of two, at least 2 (`onyx_monlite.sv:317`) | the observer's output queue depth |
+| `MON_HOLD_DEPTH` | 32 | power of two, at least 2 (`onyx_monlite.sv:319`) | each event class's queue depth (distributed RAM; 11 is the least that carries the reference rig's heaviest cell without loss, ch04/02) |
 
 : Table 6.2: `onyx_top` parameters
 

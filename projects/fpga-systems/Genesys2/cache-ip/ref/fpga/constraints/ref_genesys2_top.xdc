@@ -28,6 +28,41 @@ create_clock -period 5.000 -name sysclk_200 -waveform {0.000 2.500} [get_ports s
 set_clock_uncertainty -setup 0.200 [get_clocks -of_objects [get_pins u_mmcm/CLKOUT0]]
 
 ##==============================================================================
+## Shared test memory u_mem (sdpram_slave_axi4_axi4, 512 KB, 128 RAMB36 as
+## 32K x 1 cascade pairs) held in one compact BRAM block.
+##
+## Every address bit, ENB (read_issue) and WEA fans out to all 128 RAMB36.
+## Unconstrained, the placer scatters them: one net already spans the whole
+## array's bounding box, so a BRAM anywhere inside it costs no wirelength.
+## Measured 2026-12-04 (l2g): RAMB36 columns X1..X6, rows 0..44; the address
+## nets were 0 logic levels and 8.3-8.4 ns of route, worst slack +0.050
+## (Explore) to +0.398 (ExtraTimingOpt), with Vivado's own replicas
+## (r_*_addr_reg[*]_rep__2, fo 22) still crossing the die. The ENB and WEA
+## nets were the same shape at +0.86 / +1.42 ns.
+##
+## This box takes the four right-half BRAM columns X3..X6 (grid X 149..217;
+## X6 exists only in rows 0..29, X5 has gaps), rows 0..39: 148 RAMB36 sites
+## for 128, so the span the fan-out has to cross is fixed by the constraint
+## rather than by the placer's seed. Zero RTL change, zero added latency,
+## and the memory's other users (amber/jet/onyx pair-rig TBs, the ECC loop
+## harnesses) are untouched. The slice range is the same columns so the
+## core's address registers, queues and AXI skids sit inside the box beside
+## their loads. Not EXCLUDE_PLACEMENT: other logic may still use the free
+## slices and sites.
+##
+## IS_SOFT is set FALSE explicitly: rows 0..35 (133 usable sites) came back
+## IS_SOFT=1 and the placer left 8 of the 128 outside the box (rows up to
+## 44). Check `report_utilization -pblocks pblock_u_mem` after a build: 128
+## RAMB36 Parent, none placed outside.
+##==============================================================================
+create_pblock pblock_u_mem
+add_cells_to_pblock [get_pblocks pblock_u_mem] [get_cells -quiet u_harness/u_mem]
+resize_pblock [get_pblocks pblock_u_mem] -add {RAMB36_X3Y0:RAMB36_X6Y39}
+resize_pblock [get_pblocks pblock_u_mem] -add {RAMB18_X3Y0:RAMB18_X6Y79}
+resize_pblock [get_pblocks pblock_u_mem] -add {SLICE_X100Y0:SLICE_X153Y199}
+set_property IS_SOFT FALSE [get_pblocks pblock_u_mem]
+
+##==============================================================================
 ## CPU reset button (R19, active-low) — asynchronous
 ##==============================================================================
 set_property -dict {PACKAGE_PIN R19 IOSTANDARD LVCMOS33} [get_ports cpu_resetn]

@@ -20,6 +20,8 @@ import cocotb
 from cocotb.triggers import RisingEdge, FallingEdge, Timer
 
 from TBClasses.shared.tbbase import TBBase
+from projects.components.cache_ip.common_ip.dv.tbclasses.mon_group_queue_model import (
+    replay_group_queue)
 
 # jet_prime_pkg encodings (TB-side independent copy)
 JET_CLS_RNSD, JET_CLS_RU, JET_CLS_CU = 0, 1, 2
@@ -68,6 +70,10 @@ class JetMonliteTB(TBBase):
         self.SEED = self.convert_to_int(os.environ.get('SEED', '12345'))
         self.TEST_LEVEL = os.environ.get('TEST_LEVEL', 'gate').lower()
         self.MON_CFG = os.environ.get('MON_CFG', 'tap')
+        # gq / gq32: the GROUP_QUEUE=1 engine (l1_mon_group_queue) at
+        # GROUP_DEPTH MON_GQ_DEPTH; tap/notap keep the two-intake engine
+        self.GQ = self.MON_CFG in ('gq', 'gq32')
+        self.GQ_DEPTH = self.convert_to_int(os.environ.get('MON_GQ_DEPTH', '4'))
         random.seed(self.SEED)
 
         self.MSHR_COUNT = self.convert_to_int(
@@ -198,13 +204,19 @@ class JetMonliteTB(TBBase):
             if not int(self.dut.rst_n.value):
                 continue
             fired = []
+            fired_data = []
             for i in range(6):
                 if int(d.c_fire[i].value):
                     fired.append(int(d.c_code[i].value))
+                    fired_data.append(int(d.c_data[i].value))
+            # row[4]: the fired classes' event_data (the burst scenario's
+            # transport check takes its expectations from the DUT's own
+            # candidate table)
             self.q_trace.append(
                 (self.cyc, tuple(fired),
                  int(self.dut.monbus_valid.value),
-                 int(self.dut.monbus_ready.value)))
+                 int(self.dut.monbus_ready.value),
+                 tuple(fired_data)))
 
     async def _monbus_monitor(self):
         """Record every accepted MonBus packet."""
@@ -287,6 +299,16 @@ class JetMonliteTB(TBBase):
                     events.append((model[ti], row[0]))
                 ti += 1
 
+        if self.GQ:
+            # GROUP_QUEUE=1: the cycle-group engine's own model, which
+            # also predicts monbus_valid row by row
+            expect, dropped, vmis = replay_group_queue(
+                (r[:4] for r in self.q_trace[trace_base:]), events,
+                self.GQ_DEPTH)
+            self._score(f"{label} group queue: monbus_valid as modelled",
+                        vmis, 0)
+            return self._score_stream(label, expect, dropped, pkt_base)
+
         q = deque()
         dropped = 0
         r_dropped = 0
@@ -309,7 +331,11 @@ class JetMonliteTB(TBBase):
             if valid and ready and q:
                 ev, fcyc, rcnt = q.popleft()
                 expect.append((ev, fcyc, cyc, rcnt))
+        return self._score_stream(label, expect, dropped, pkt_base)
 
+    def _score_stream(self, label, expect, dropped, pkt_base):
+        """Strict comparison of a predicted stream against the observed
+        packets (class, payload, timestamp, acceptance cycle, reports)."""
         obs = self.pkt_log[pkt_base:]
         self._score(f"{label} predicted stream length", len(expect), len(obs))
         for k, ((ev, fcyc, pcyc, rcnt), (ocyc, op, ots, ohead)) in enumerate(
@@ -470,7 +496,7 @@ class JetMonliteTB(TBBase):
         for ev in (EV_MSHR_MERGE, EV_MSHR_RETIRE):
             self._score(f'reuse: {EV_NAMES[ev]} delivered after backpressure',
                         sum(p['event_code'] == ev for _, p, _, _ in second), 1)
-        stalled = any(valid and not ready for _, _, valid, ready in self.q_trace[trace1:])
+        stalled = any(valid and not ready for _, _, valid, ready, *_ in self.q_trace[trace1:])
         self._score('reuse: backpressure exercised', stalled, True)
 
     async def _s_alloc_retire_occ_payloads(self):
@@ -574,13 +600,16 @@ class JetMonliteTB(TBBase):
         idle_cycles = 0
         for _ in range(200):
             await self._negedge_settled()
-            q_count = int(d.u_monlite.u_out_q.count.value)
+            if self.GQ:
+                q_empty = int(d.u_monlite.gen_group_queue.u_grp.drained.value)
+            else:
+                q_empty = int(d.u_monlite.u_out_q.count.value) == 0
             valid = int(d.monbus_valid.value)
             if not valid:
                 idle_cycles += 1
             else:
                 idle_cycles = 0
-            if idle_cycles >= 5 and q_count == 0:
+            if idle_cycles >= 5 and q_empty:
                 break
         self._strict_stream_match('stall', n_pkt0, n_exp0, trace0)
         seen = {p['event_code'] for _, p, _, _ in self.pkt_log[n_pkt0:]}
@@ -671,7 +700,7 @@ class JetMonliteTB(TBBase):
         """The observer is read-only: a free run and a backpressured run of
         the same stimulus produce identical functional_count."""
         self._scenario('ObserverTransparency')
-        if self.MON_CFG != 'tap':
+        if self.MON_CFG not in ('tap', 'gq'):
             return
         d = self.dut
 
@@ -710,8 +739,103 @@ class JetMonliteTB(TBBase):
         self._score('trans: functional_count identical under backpressure',
                     stalled_count, free_count)
         self._strict_stream_match('trans stalled', pkt1, ev1, trace1)
+        # event packets only: the drop report itself is a packet, and the
+        # group engine (output register + 4 entries) keeps 5 of the 6
+        # allocs, so 5 events + 1 report would tie the free run's 6
+        stalled_events = sum(1 for _, p, _, _ in self.pkt_log[pkt1:]
+                             if p['event_code'] != 0x09)
         self._score('trans: backpressured run dropped packets',
-                    len(self.pkt_log) - pkt1 < free_pkts, True)
+                    stalled_events < free_pkts, True)
+
+    async def _s_gq_burst(self):
+        """GROUP_QUEUE=1 at depth 32 (gq32): every tap driven at random each
+        cycle -- alloc, merge and retire pulses, occupancy and WB gauge
+        changes, tag-full stalls -- so up to six classes fire in one cycle,
+        with the bus free. Nothing may be lost or reported; the received
+        stream must equal the fired events in order, payload (the DUT's own
+        candidate data at the firing cycle), timestamp and acceptance
+        cycle. This is the queue's transport contract; the scenarios above
+        hold each class's payload to its definition. Each burst (1..28
+        busy cycles) runs until the engine drains, so it is a burst and not
+        a sustained overload the one-packet-a-cycle drain cannot carry."""
+        self._scenario('GqBurst')
+        d = self.dut
+        self.mon_mode = 'free'
+        pkt0 = len(self.pkt_log)
+        exp0 = len(self.exp_events)
+        trace0 = len(self.q_trace)
+        # bursts of 1..28 busy cycles (every class at random each cycle,
+        # 2-3 events a cycle on average against a drain of one), each run
+        # until the engine has drained: up to 28 of the 32 entries queued
+        n = {'gate': 12, 'func': 60}.get(self.TEST_LEVEL, 240)
+        grp = d.u_monlite.gen_group_queue.u_grp
+        occ = int(d.mshr_occupancy_i.value)
+        wbo = int(d.wb_occupancy_i.value)
+        peak = 0
+        cyc_total = 0
+        for b in range(n):
+            blen = random.randint(1, 28)
+            for _ in range(blen):
+                await self._negedge_settled()
+                cyc_total += 1
+                d.mshr_alloc_i.value = int(random.random() < 0.6)
+                d.mshr_alloc_set_i.value = random.randrange(self.SETS)
+                d.mshr_alloc_cls_i.value = random.randrange(3)
+                d.mshr_alloc_idx_i.value = random.randrange(self.MSHR_COUNT)
+                d.mshr_merge_i.value = int(random.random() < 0.4)
+                d.mshr_merge_idx_i.value = random.randrange(self.MSHR_COUNT)
+                d.mshr_merge_depth_i.value = random.randrange(self.MSHR_COUNT)
+                d.mshr_retire_i.value = int(random.random() < 0.6)
+                d.mshr_retire_idx_i.value = random.randrange(self.MSHR_COUNT)
+                if random.random() < 0.6:
+                    occ = random.randrange(min(self.MSHR_COUNT + 1,
+                                               1 << len(d.mshr_occupancy_i)))
+                if random.random() < 0.4:
+                    wbo = random.randrange(1 << len(d.wb_occupancy_i))
+                d.mshr_occupancy_i.value = occ
+                d.wb_occupancy_i.value = wbo
+                st = random.random() < 0.4
+                d.ctrl_stall_i.value = int(st)
+                d.ctrl_stall_reason_i.value = 5 if st else 0
+                peak = max(peak, int(grp.w_q_count.value))
+            await self._negedge_settled()
+            for sig in (d.mshr_alloc_i, d.mshr_merge_i, d.mshr_retire_i,
+                        d.ctrl_stall_i, d.ctrl_stall_reason_i):
+                sig.value = 0
+            for _ in range(400):
+                peak = max(peak, int(grp.w_q_count.value))
+                if int(grp.drained.value):
+                    break
+                await self._negedge_settled()
+            for _ in range(random.randint(0, 3)):
+                await self._negedge_settled()
+            if b % 50 == 0:
+                self.log.info(f"gq burst {b}/{n}")
+        await self._negedge_settled()
+        self._drive_idle()
+        d.mshr_occupancy_i.value = occ
+        d.wb_occupancy_i.value = wbo
+        for _ in range(400):
+            await self._negedge_settled()
+        # expectations: the fired classes with the DUT's candidate data
+        for r in self.q_trace[trace0:]:
+            for code, data in zip(r[1], r[4]):
+                self.exp_events.append({'event': code, 'data': data})
+        self.last_mshr_occ = occ
+        self.last_wb_occ = wbo
+        dropped = self._strict_stream_match('gq burst', pkt0, exp0, trace0)
+        fired = sum(len(r[1]) for r in self.q_trace[trace0:])
+        most = max((len(r[1]) for r in self.q_trace[trace0:]), default=0)
+        self._score('gq burst: no event lost', dropped, 0)
+        self._score('gq burst: drop count zero', int(d.monbus_dropped.value), 0)
+        self._score('gq burst: every fired event received',
+                    len(self.pkt_log) - pkt0, fired)
+        self._score('gq burst: four or more classes in one cycle', most >= 4,
+                    True)
+        self.log.info(f"gq burst: {fired} events in {n} bursts ({cyc_total} "
+                      f"busy cycles), at most {most} in one cycle, peak "
+                      f"{peak} of {self.GQ_DEPTH} entries, "
+                      f"{len(self.pkt_log) - pkt0} packets")
 
     async def _s_observer_silent(self):
         """USE_MONITOR=0: no packets, dropped_count tied zero, functional
@@ -746,6 +870,11 @@ class JetMonliteTB(TBBase):
         await self._s_occupancy_gauge_tracks()
         await self._s_stall_duration()
         await self._s_alloc_retire_occ_payloads()
+        if self.MON_CFG == 'gq32':
+            # the depth jet_prime_coh_core builds: dense co-firing bursts
+            # with the bus free lose nothing
+            await self._s_gq_burst()
+            return self.mismatches == 0
         if self.TEST_LEVEL in ('func', 'full'):
             await self._s_drop_and_count()
             await self._s_observer_transparency()

@@ -68,6 +68,24 @@ Event-specific payload:
 | drain_start / drain_end | `line_addr` |
 | dropped | `dropped_count` |
 
+## Output Engine
+
+`l1_monlite` is drop-and-count: an event the queue cannot take is lost,
+counted, and reported later as one `AMBER_EV_DROPPED` packet. Two output
+engines sit behind the same event table, selected by `GROUP_QUEUE`:
+
+| `GROUP_QUEUE` | Engine | Loses an event when | Built by |
+|---|---|---|---|
+| 0 (default) | two-intake packet queue, `OUT_DEPTH` packets: two events a cycle at most, the second through a one-entry deferral | the queue is full, the deferral is busy, or a third class fires in the cycle | amber, jet |
+| 1 | `l1_mon_group_queue`, `GROUP_DEPTH` busy cycles: one entry holds every class that fired in a cycle, serialized one packet a cycle | the queue is full (the whole cycle is lost) | jet-prime ([delta 07](../../../../jet-prime-mesi-l1/docs/delta/07_observer_path.md)) |
+
+: Table 4.1.2: l1_monlite output engines
+
+Packet content, order within a cycle (the priority order EVICT, SNOOP,
+HIT, MISS, FILL_START, DRAIN_START, FILL_END, DRAIN_END, TRANSITION) and
+timestamps are the same in both. The default build is sequentially
+equivalent to `l1_monlite` before the parameter existed.
+
 ## Miss-Class Encoding
 
 Miss classes follow the `cache_sim` computation:
@@ -82,4 +100,4 @@ The golden model supplies the class; the RTL records what it is told. When the m
 
 ---
 
-**Last Updated:** 2026-10-06
+**Last Updated:** 2026-12-05

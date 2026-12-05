@@ -112,6 +112,13 @@ L2_MON_CLASSES = ("RD_HIT", "RD_MISS", "WR_ALLOC", "WR_MERGE", "PASS", "EVICT", 
                   "VICTIM", "VICT_ERR", "MSHR_FULL", "VICT_FULL")
 L2_MON_BIN0 = 26
 L2_MON_DROP_BIN = 37
+# the jet-prime caches' bins in the ref-onyx / ref-l2 profiles (both caches
+# share the agent ids): core l1_monlite 0-3, 5-9 (bin 4 is the transport
+# observers' drop report), its drop report 10; J7 19-24, its drop report 25
+CACHE_CORE_BINS = (0, 1, 2, 3, 5, 6, 7, 8, 9)
+CACHE_CORE_DROP_BIN = 10
+CACHE_J7_BINS = (19, 20, 21, 22, 23, 24)
+CACHE_J7_DROP_BIN = 25
 L2_CNT_NAMES = ("rd_hit", "rd_miss", "wr_alloc", "wr_hit", "wr_merge", "pass_rd", "pass_wr",
                 "evict_dev", "mem_rd", "mem_wr", "mshr_full", "vict_full", "repl_fallback",
                 "vict_err", "mshr_occ_sum", "mshr_occ_max")
@@ -1239,6 +1246,10 @@ def _obs_handles(dut):
         "lost": {"l1_0": caches[0].u_monlite.w_lost, "j7_0": caches[0].u_jet_prime_monlite.w_lost,
                  "l1_1": caches[1].u_monlite.w_lost, "j7_1": caches[1].u_jet_prime_monlite.w_lost,
                  "onyx": g.gen_onyx.u_onyx.u_mon.w_lost, "basalt": h.gen_l2.u_l2.u_mon.w_lost},
+        # the caches' events offered to their observers this cycle (every
+        # class that fired, taken or lost)
+        "fired": {"l1_0": caches[0].u_monlite.w_fire_n, "j7_0": caches[0].u_jet_prime_monlite.w_fire_n,
+                  "l1_1": caches[1].u_monlite.w_fire_n, "j7_1": caches[1].u_jet_prime_monlite.w_fire_n},
     }
 
 
@@ -1268,11 +1279,135 @@ async def _obs_stage_monitor(dut, st):
             st["tally"] += int(t.w_accept.value)
         for k, sig in hd["lost"].items():
             st["lost"][k] += int(sig.value)
+        for k, sig in hd["fired"].items():
+            st["fired"][k] += int(sig.value)
+
+
+L1_MON_CLASSES = ("EVICT", "SNOOP", "HIT_RD", "HIT_WR", "MISS", "FILL_START",
+                  "DRAIN_START", "FILL_END", "DRAIN_END", "TRANSITION")
+J7_MON_CLASSES = ("RETIRE", "MERGE", "ALLOC", "STALL", "MSHR_OCC", "WB_OCC")
+
+
+def _diag_new():
+    obs = {}
+    for c in range(2):
+        for name, classes in (("l1", L1_MON_CLASSES), ("j7", J7_MON_CLASSES)):
+            obs[f"{name}_{c}"] = {
+                "fired": {k: 0 for k in classes}, "lost": {k: 0 for k in classes},
+                "lost_room": 0, "lost_pend": 0, "lost_excess": 0,
+                "fire_hist": {}, "run": 0, "max_run": 0, "max_occ": 0,
+                "win64_max": 0, "_win": [], "full_cycles": 0, "out": 0}
+    arb = {c: {"vld": [0, 0, 0], "hs": [0, 0, 0], "wait": [0, 0, 0], "out": 0,
+               "out_idle_with_req": 0} for c in range(2)}
+    return {"obs": obs, "arb": arb}
+
+
+async def _obs_diag_monitor(dut, st, diag):
+    """OBS_DIAG=1: per cycle, every cache observer's fired / lost classes,
+    why each loss happened (no queue room, the deferral register busy, or
+    more than two events in the cycle), burst runs, peak occupancy, and each
+    jet_prime_top's internal MonBus arbiter: per client offered (valid at
+    its input), handshakes and wait cycles; output beats."""
+    g = dut.u_dut.gen_ref_jetpp
+    tops = [g.u_ref0, g.u_ref1]
+    mons = []
+    for c, top in enumerate(tops):
+        for key, m, classes in ((f"l1_{c}", top.u_coh.u_monlite, L1_MON_CLASSES),
+                                (f"j7_{c}", top.u_coh.u_jet_prime_monlite, J7_MON_CLASSES)):
+            try:
+                grp = m.gen_group_queue.u_grp      # GROUP_QUEUE=1 (jet-prime delta 07)
+            except AttributeError:
+                grp = None
+            mons.append((key, m, classes, grp))
+    while True:
+        await cocotb.triggers.RisingEdge(dut.aclk)
+        if not st["on"]:
+            continue
+        for key, m, classes, grp in mons:
+            d = diag["obs"][key]
+            n = int(m.w_fire_n.value)
+            if grp is not None:
+                occ = int(grp.w_q_count.value)
+                d["out"] += int(m.monbus_valid.value) & int(m.monbus_ready.value)
+            else:
+                occ = int(m.r_eff_q.value) + int(m.r_pend_q.value)
+                d["out"] += int(m.fifo_rd_valid.value) & int(m.fifo_rd_ready.value)
+            d["max_occ"] = max(d["max_occ"], occ)
+            d["_win"].append(n)
+            if len(d["_win"]) > 64:
+                d["_win"].pop(0)
+            if n:
+                d["win64_max"] = max(d["win64_max"], sum(d["_win"]))
+                d["run"] += 1
+                d["max_run"] = max(d["max_run"], d["run"])
+            else:
+                d["run"] = 0
+            d["fire_hist"][n] = d["fire_hist"].get(n, 0) + 1
+            if grp is not None:
+                if not int(grp.w_q_wr_ready.value):
+                    d["full_cycles"] += 1
+            elif not int(m.w_room1.value):
+                d["full_cycles"] += 1
+            if n == 0:
+                continue
+            fired = [i for i in range(len(classes)) if int(m.c_fire[i].value)]
+            if "_trace" in diag:
+                diag["_trace"].setdefault(key, {})[st["cycles"]] = sum(1 << i for i in fired)
+            for i in fired:
+                d["fired"][classes[i]] += 1
+            if grp is not None:
+                # a group is written whole or lost whole (queue full)
+                if int(m.w_lost.value):
+                    d["lost_room"] += n
+                    for i in fired:
+                        d["lost"][classes[i]] += 1
+                continue
+            take1, take2 = int(m.w_take1.value), int(m.w_take2.value)
+            fire2 = int(m.w_fire2.value)
+            taken = set()
+            if take1:
+                taken.add(int(m.w_p1_idx.value))
+            else:
+                d["lost_room"] += 1
+            if take2:
+                taken.add(int(m.w_p2_idx.value))
+            elif fire2:
+                if int(m.r_pend_q.value):
+                    d["lost_pend"] += 1
+                else:
+                    d["lost_room"] += 1
+            d["lost_excess"] += max(0, n - 2)
+            for i in fired:
+                if i not in taken:
+                    d["lost"][classes[i]] += 1
+        for c, top in enumerate(tops):
+            a = diag["arb"][c]
+            vl = (int(top.core_mon_valid.value), int(top.fab_mon_valid.value), int(top.j7_mon_valid.value))
+            rd = (int(top.core_mon_ready.value), int(top.fab_mon_ready.value), int(top.j7_mon_ready.value))
+            for i in range(3):
+                a["vld"][i] += vl[i]
+                a["hs"][i] += vl[i] & rd[i]
+                a["wait"][i] += vl[i] & (1 - rd[i])
+            a["out"] += int(top.mon_valid.value) & int(top.mon_ready.value)
+            # a client offering while no client is taken: the merge idled
+            if any(vl) and not any(v & r for v, r in zip(vl, rd)):
+                a["out_idle_with_req"] += 1
+
+
+def _diag_report(diag, cycles):
+    out = {"obs": {}, "arb": diag["arb"]}
+    for k, d in diag["obs"].items():
+        out["obs"][k] = {kk: vv for kk, vv in d.items() if not kk.startswith("_")}
+        out["obs"][k]["fired_total"] = sum(d["fired"].values())
+        out["obs"][k]["lost_total"] = sum(d["lost"].values())
+        out["obs"][k]["rate"] = round(sum(d["fired"].values()) / max(1, cycles), 4)
+    return out
 
 
 def _obs_stats():
     return {"on": False, "cycles": 0, "client": [0, 0, 0, 0], "stall": [0, 0, 0, 0], "tally": 0,
-            "lost": {k: 0 for k in ("l1_0", "j7_0", "l1_1", "j7_1", "onyx", "basalt")}}
+            "lost": {k: 0 for k in ("l1_0", "j7_0", "l1_1", "j7_1", "onyx", "basalt")},
+            "fired": {k: 0 for k in ("l1_0", "j7_0", "l1_1", "j7_1")}}
 
 
 def _l2_expected_bins(l2: dict) -> dict:
@@ -1306,6 +1441,7 @@ async def _obs_run(dut, tb, st, *, shape: str, count: int, depth: int) -> dict:
     st["client"] = [0, 0, 0, 0]
     st["stall"] = [0, 0, 0, 0]
     st["lost"] = {k: 0 for k in st["lost"]}
+    st["fired"] = {k: 0 for k in st["fired"]}
     st["on"] = True
     await tb.write32(ADDR_HARNESS_CSR + HCSR_GO, 0x3)
     for _ in range(4_000_000):
@@ -1351,12 +1487,18 @@ async def observer_exact_test(dut):
     at its intake, its lost-event count (L2_CNT_SEL 16) reads 0 and no drop
     report of its reaches the tally.  For every client: the drain never
     refuses a packet (no cycle with valid and not ready on any lane) and
-    the tally takes every packet handed over.  The caches' and onyx's
-    observers lose events at their own intakes (more events in a burst than
-    their holders and queues take, with the drain ready every cycle); those
-    losses are logged, and onyx's lost-event count (L2_CNT_SEL 17) must
-    equal the losses its intake made, event for event.  The stage counts are
-    written beside the cell log."""
+    the tally takes every packet handed over.  The jet-prime caches'
+    observers (l1_monlite and jet_prime_monlite, cycle-group queues behind
+    jet_prime_top's one-packet-a-cycle merge since jet-prime delta 07) lose
+    no event on either cache, no drop report of theirs reaches the tally,
+    and their bins hold every event they were offered (summed over both
+    caches: the core bins 0-3 and 5-9, the J7 bins 19-24).  onyx's observer
+    loses events at its own intake (more events in a burst than its holders
+    take, with the drain ready every cycle); those losses are logged, and
+    onyx's lost-event count (L2_CNT_SEL 17) must equal the losses its
+    intake made, event for event.  The stage counts are written beside the
+    cell log; OBS_DIAG=1 adds the per-class breakdown of every cache
+    observer and its merge (OBS_DIAG_TRACE=<prefix> the per-cycle classes)."""
     sel = int(os.environ.get('REF_CACHE_SEL', '0'))
     if sel != 6:
         dut._log.info(f"observer_exact_test: SEL {sel} has no basalt, skipped")
@@ -1376,9 +1518,20 @@ async def observer_exact_test(dut):
     await tb.write32(ADDR_HARNESS_CSR + HCSR_L2_MON_CTRL, 0x7)     # every basalt class open
     st = _obs_stats()
     mon = cocotb.start_soon(_obs_stage_monitor(dut, st))
+    want_diag = os.environ.get('OBS_DIAG', '0') == '1'
     runs = []
     for shape in shapes:
+        diag = _diag_new()
+        if os.environ.get('OBS_DIAG_TRACE'):
+            diag["_trace"] = {}
+        dmon = cocotb.start_soon(_obs_diag_monitor(dut, st, diag)) if want_diag else None
         r = await _obs_run(dut, tb, st, shape=shape, count=count, depth=depth)
+        if dmon is not None:
+            dmon.cancel()
+            r["diag"] = _diag_report(diag, r["stage"]["cycles"])
+            if "_trace" in diag:
+                with open(f"{os.environ['OBS_DIAG_TRACE']}_{shape}.json", "w") as fh:
+                    json.dump({"cycles": r["stage"]["cycles"], "trace": diag["_trace"]}, fh)
         s = r["stage"]
         cyc = max(1, s["cycles"])
         offered = sum(s["client"]) + sum(s["lost"].values())
@@ -1387,7 +1540,8 @@ async def observer_exact_test(dut):
             f"client handshakes {s['client']} = {sum(s['client']) / cyc:.4f}/cycle "
             f"({', '.join(f'{v / cyc:.4f}' for v in s['client'])}), "
             f"tally ingest {s['tally'] / cyc:.4f}/cycle, cycles a client waited on its lane {s['stall']}; "
-            f"lost at the observers {s['lost']}; offered {offered / cyc:.4f}/cycle; "
+            f"lost at the observers {s['lost']}; cache events offered {s['fired']}; "
+            f"offered {offered / cyc:.4f}/cycle; "
             f"basalt lost (L2_CNT_SEL 16) {r['mon_lost'][0]}, onyx (17) {r['mon_lost'][1]}")
         runs.append(r)
     mon.cancel()
@@ -1414,6 +1568,29 @@ async def observer_exact_test(dut):
         assert r["stage"]["tally"] == sum(r["stage"]["client"]), \
             f"{tag}: the tally took {r['stage']['tally']} of {sum(r['stage']['client'])} packets"
         assert r["mon_lost"][0] == 0, f"{tag}: basalt's lost-event count {r['mon_lost'][0]}"
+        cache_lost = {k: lost[k] for k in ("l1_0", "j7_0", "l1_1", "j7_1")}
+        assert all(v == 0 for v in cache_lost.values()), \
+            f"{tag}: the caches' observers lost events at intake {cache_lost}"
+        assert r["bins"][CACHE_CORE_DROP_BIN] == 0 and r["bins"][CACHE_J7_DROP_BIN] == 0, \
+            f"{tag}: cache drop reports core {r['bins'][CACHE_CORE_DROP_BIN]} J7 {r['bins'][CACHE_J7_DROP_BIN]}"
+        fired = r["stage"]["fired"]
+        core_got = sum(r["bins"][b] for b in CACHE_CORE_BINS)
+        j7_got = sum(r["bins"][b] for b in CACHE_J7_BINS)
+        assert core_got == fired["l1_0"] + fired["l1_1"], \
+            f"{tag}: core bins {core_got} != events offered {fired['l1_0'] + fired['l1_1']}"
+        assert j7_got == fired["j7_0"] + fired["j7_1"], \
+            f"{tag}: J7 bins {j7_got} != events offered {fired['j7_0'] + fired['j7_1']}"
+        # onyx's observer (per-class 32-deep queues, 12-05): no intake loss,
+        # no drop report, and every class with an exact counter equal to it
+        # (GATHER_DONE has none: 'supplied' counts only its DataTransfer subset).
+        assert lost["onyx"] == 0, f"{tag}: onyx's observer lost {lost['onyx']} events at intake"
+        assert r["bins"][ONYX_MON_BIN["DROP"]] == 0, \
+            f"{tag}: onyx drop reports {r['bins'][ONYX_MON_BIN['DROP']]}"
+        onyx_pairs = {"TXN_START": "txn", "MEM_READ": "mem_read", "READ_WASTED": "read_wasted",
+                      "ABSORB": "absorb", "WRITEBACK": "wb"}
+        onyx_diff = {c: (r["bins"][ONYX_MON_BIN[c]], r["onyx"][k]) for c, k in onyx_pairs.items()
+                     if r["bins"][ONYX_MON_BIN[c]] != r["onyx"][k]}
+        assert not onyx_diff, f"{tag}: onyx's bins != its counters (bin, counter): {onyx_diff}"
 
 
 REF_CACHES = {"hpd": 0, "cva6": 1, "jetp": 2, "jetpp": 3, "onyx": 4, "onyxd": 5,

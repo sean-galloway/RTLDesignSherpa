@@ -13,6 +13,13 @@ this suite scores the packet stream against an independent event model).
 A second dimension, mon_mode, selects the observer configuration:
   tap   -- USE_MONITOR=1 (the observer live; drop-and-count exercised)
   notap -- USE_MONITOR=0 (house gen_no_monitor tie-off; asserted silent)
+  gq    -- GROUP_QUEUE=1 at GROUP_DEPTH 4: the cycle-group engine run
+           through the tap scenarios (forced-full drops counted and
+           reported, stream exact against tbclasses/mon_group_queue_model)
+  gq32  -- GROUP_QUEUE=1 at GROUP_DEPTH 32 (what jet-prime builds): bursts
+           with co-firing classes and the bus free lose nothing and every
+           fired event arrives exactly (+ the random-backpressure soak at
+           full)
 
 Levels: gate = Table 4.1.1 EventClassMatrix + per-packet format +
 present-vs-absent; func = + directed DropAndCount; full = + randomized
@@ -53,7 +60,9 @@ GEOMS = [
 ]
 
 # observer configuration: tap (USE_MONITOR=1) / notap (USE_MONITOR=0)
-MON_MODES = ['tap', 'notap']
+MON_MODES = ['tap', 'notap', 'gq', 'gq32']
+# GROUP_DEPTH per group-queue mode
+GQ_DEPTH = {'gq': 4, 'gq32': 32}
 
 DUT_TOP = 'l1_monlite_th'
 TEST_PREFIX = 'l1_monlite'
@@ -92,7 +101,7 @@ def _run_cell(request, addr_width, data_width, line_bytes, test_level, mon_mode)
     verilog_sources = verilog_sources + [os.path.join(repo_root, HARNESS_CORE),
                                          os.path.join(repo_root, HARNESS)]
 
-    use_monitor = '1' if mon_mode == 'tap' else '0'
+    use_monitor = '0' if mon_mode == 'notap' else '1'
     test_name_plus_params = f"test_{TEST_PREFIX}_{mon_mode}_b{data_width}_{test_level}"
     os.makedirs(log_dir, exist_ok=True)
     log_path = os.path.join(log_dir, f'{test_name_plus_params}.log')
@@ -101,8 +110,12 @@ def _run_cell(request, addr_width, data_width, line_bytes, test_level, mon_mode)
 
     rtl_parameters = {'ADDR_WIDTH': str(addr_width), 'BUS_WIDTH': str(data_width),
                       'LINE_BYTES': str(line_bytes), 'USE_MONITOR': use_monitor}
+    if mon_mode in GQ_DEPTH:
+        rtl_parameters['GROUP_QUEUE'] = '1'
+        rtl_parameters['GROUP_DEPTH'] = str(GQ_DEPTH[mon_mode])
     extra_env = level_env(test_level, ADDR_WIDTH=addr_width, DATA_WIDTH=data_width,
                           LINE_BYTES=line_bytes, MON_CFG=mon_mode,
+                          MON_GQ_DEPTH=GQ_DEPTH.get(mon_mode, 4),
                           DUT=TEST_PREFIX, LOG_PATH=log_path,
                           COCOTB_LOG_LEVEL='INFO')
 

@@ -41,7 +41,8 @@
 //                    |  m_axi_* (single AXI4 master pair)
 //               u_mem (sdpram_slave_axi4_axi4)
 //
-//   Each jet_prime_top carries its own D-7 monbus_arbiter; the two merged
+//   Each jet_prime_top merges its observers through its own D-7
+//   jet_prime_mon_merge (jet-prime delta 07); the two merged
 //   MonBus output pairs (mon0_*, mon1_*) are observation-only top ports.
 //   The D-8 coherence and retire sidebands feed the fabric; the fabric
 //   drives the ACE AC channel of the peer.  The shared memory's AXIL surfaces are left
