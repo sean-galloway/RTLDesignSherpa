@@ -81,14 +81,15 @@ def test_math_adder_full(request, test_level):
         module='math_adder_full'
     )
 
-    # Define test parameters
-    parameters = {'N': 1}
+    # math_adder_full has no parameters (N was dropped in b3203c715); passing
+    # -GN to Verilator is a hard error
+    parameters = {}
 
     # Get REG_LEVEL before creating test name
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()  # GATE, FUNC, or FULL
 
     # Create human-readable test identifier
-    test_name_plus_params = f"test_{dut_name}_N{parameters['N']}_{reg_level}"
+    test_name_plus_params = f"test_{dut_name}_{reg_level}"
 
     # Add worker ID for pytest-xdist parallel execution
     worker_id = os.environ.get('PYTEST_XDIST_WORKER', '')
