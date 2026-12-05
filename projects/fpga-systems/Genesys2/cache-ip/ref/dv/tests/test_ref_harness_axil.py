@@ -101,6 +101,8 @@ HCSR_MEM_CNT_RD = 0x6C
 HCSR_MEM_CNT_WR = 0x70
 HCSR_L2_CNT_SEL = 0x74
 HCSR_L2_CNT = 0x78
+L2_CNT_SEL_L2_MON_LOST = 16     # L2_CNT_SEL 16 / 17: the observers' lost-event counts (basalt, onyx)
+L2_CNT_SEL_ONYX_MON_LOST = 17
 HCSR_L2_MON_CTRL = 0x1C   # basalt's observer: [0] enable [1] error [2] perf [3] window [31:16] class mask
 HCSR_L2_MON_MASK = 0x7C   # [15:0] packet-type mask, [31:16] error-code mask
 L2_MON_CTRL_RESET = 0x00FF_0007   # enabled, the eight per-transaction classes masked, 8-10 open
@@ -851,18 +853,21 @@ async def onyx_hot_set_test(dut):
     assert cu_dt > 0, "hot set: no CleanUnique slot ended with data"
 
 
-def _tally_core(dut):
-    """The monbus_pkt_tally inside the reference rig's tally block."""
-    return dut.u_dut.gen_ref_jetpp.u_tally.u_tally
+def _tally_lanes(dut):
+    """The monbus_pkt_tally of each MonBus client's lane in the reference
+    rig's tally block (one lane per client since the observer drain fix)."""
+    t = dut.u_dut.gen_ref_jetpp.u_tally
+    return [t.gen_lane[i].u_tally for i in range(4)]
 
 
-async def _watch_unbinned(dut, tally, hist):
-    """Count, per CAM key, every packet the tally accepts into UNEXPECTED."""
+async def _watch_unbinned(dut, lanes, hist):
+    """Count, per CAM key, every packet a lane accepts into UNEXPECTED."""
     while True:
         await cocotb.triggers.RisingEdge(dut.aclk)
-        if int(tally.w_accept.value) and int(tally.w_prof_miss.value):
-            k = int(tally.w_in_key.value)
-            hist[k] = hist.get(k, 0) + 1
+        for tally in lanes:
+            if int(tally.w_accept.value) and int(tally.w_prof_miss.value):
+                k = int(tally.w_in_key.value)
+                hist[k] = hist.get(k, 0) + 1
 
 
 @cocotb.test(timeout_time=5000, timeout_unit="ms")
@@ -897,7 +902,7 @@ async def onyx_profile_unbinned_test(dut):
     await tb.write32(ADDR_HARNESS_CSR + HCSR_ONYX_MON_CTRL, 0x7)
     await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x1)          # clear tally + counters
     hist = {}
-    watcher = cocotb.start_soon(_watch_unbinned(dut, _tally_core(dut), hist))
+    watcher = cocotb.start_soon(_watch_unbinned(dut, _tally_lanes(dut), hist))
     ctrl = (outstanding << 16) | (we_mix << 8)
     for ci_base, seed in [(ADDR_CYCLE_INJECTOR0, 0x1234_5678),
                           (ADDR_CYCLE_INJECTOR1, 0xDEAD_BEEF)]:
@@ -1206,6 +1211,209 @@ async def mem_lat_test(dut):
     else:
         assert passes[2]["cycles"] > passes[1]["cycles"], \
             f"MEM_LAT {hi_lat} cost no cycles: {passes[2]['cycles']} vs {passes[1]['cycles']}"
+
+
+# ---------------------------------------------------------------------------
+# The observers' drain (basalt TASK-001, "basalt's observer on in both rigs"):
+# every packet the four MonBus clients offer must reach a bin.  The stage
+# monitor below counts handshakes at each stage of the drain and every event
+# each observer loses at its own intake, so a run reports the offered rate,
+# the delivered rate and where the packets went.
+# ---------------------------------------------------------------------------
+# the board sweep's heaviest cells (jet_perf_sweep CONFIGS): name ->
+# (mask, base1, we_mix); the l2f board run lost most at r128k_we64 and
+# disjoint64k_we64 (0.16 basalt events / cycle)
+OBS_SHAPES = {"r128k_we64": (0x01FFFF, 0x00000, 64),
+              "disjoint64k_we64": (0x00FFFF, 0x40000, 64),
+              "hot16_we179": (0x00E07F, 0x00000, 179),
+              "smoke4k_we64": (0x000FFF, 0x00000, 64)}
+
+
+def _obs_handles(dut):
+    """The drain's stage nets and each observer's per-cycle loss."""
+    h = dut.u_dut
+    g = h.gen_ref_jetpp
+    caches = [g.u_ref0.u_coh, g.u_ref1.u_coh]
+    return {
+        "h": h, "g": g,
+        "lost": {"l1_0": caches[0].u_monlite.w_lost, "j7_0": caches[0].u_jet_prime_monlite.w_lost,
+                 "l1_1": caches[1].u_monlite.w_lost, "j7_1": caches[1].u_jet_prime_monlite.w_lost,
+                 "onyx": g.gen_onyx.u_onyx.u_mon.w_lost, "basalt": h.gen_l2.u_l2.u_mon.w_lost},
+    }
+
+
+async def _obs_stage_monitor(dut, st):
+    """Per cycle: each client's handshakes into its tally lane, the lanes'
+    tally ingest, and the observers' losses (all read-only).
+
+    Before the lanes (arbiter -> monbus_axil4_group_1wr -> monbus_tally_axil,
+    build l2f), this monitor measured r128k_we64 at depth 16, 1,500 a side:
+    1.71 packets / cycle offered (cache 0 0.55, cache 1 0.55, onyx 0.38,
+    basalt 0.23), 0.216 / cycle out of the arbiter and into the tally, and
+    every observer losing about three packets in four."""
+    hd = _obs_handles(dut)
+    g = hd["g"]
+    lanes = _tally_lanes(dut)
+    while True:
+        await cocotb.triggers.RisingEdge(dut.aclk)
+        if not st["on"]:
+            continue
+        st["cycles"] += 1
+        vld = int(g.cl_vld.value)
+        rdy = int(g.cl_rdy.value)
+        for c in range(4):
+            st["client"][c] += (vld & rdy) >> c & 1
+            st["stall"][c] += (vld & ~rdy) >> c & 1
+        for t in lanes:
+            st["tally"] += int(t.w_accept.value)
+        for k, sig in hd["lost"].items():
+            st["lost"][k] += int(sig.value)
+
+
+def _obs_stats():
+    return {"on": False, "cycles": 0, "client": [0, 0, 0, 0], "stall": [0, 0, 0, 0], "tally": 0,
+            "lost": {k: 0 for k in ("l1_0", "j7_0", "l1_1", "j7_1", "onyx", "basalt")}}
+
+
+def _l2_expected_bins(l2: dict) -> dict:
+    """basalt's counters paired to its observer's classes (basalt_top wires
+    evt_wr_hit = wr_hit | wr_merge and evt_pass = pass_rd | pass_wr; FILL is
+    an AR that is not a pass read, VICTIM a drain B that is not a pass
+    write)."""
+    return {"RD_HIT": l2["rd_hit"], "RD_MISS": l2["rd_miss"], "WR_ALLOC": l2["wr_alloc"],
+            "WR_MERGE": l2["wr_hit"] + l2["wr_merge"], "PASS": l2["pass_rd"] + l2["pass_wr"],
+            "EVICT": l2["evict_dev"], "FILL": l2["mem_rd"] - l2["pass_rd"],
+            "VICTIM": l2["mem_wr"] - l2["pass_wr"], "VICT_ERR": l2["vict_err"],
+            "MSHR_FULL": l2["mshr_full"], "VICT_FULL": l2["vict_full"]}
+
+
+async def _obs_run(dut, tb, st, *, shape: str, count: int, depth: int) -> dict:
+    """One sweep cell from cleared counters with every class of onyx's and
+    basalt's observers open (the board sweep's 'all'), drained, frozen and
+    read: the bins, basalt's counters, onyx's and the stage counts."""
+    mask, base1, we_mix = OBS_SHAPES[shape]
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x1)          # clear tally + counters
+    ctrl = (depth << 16) | (we_mix << 8)
+    for ci_base, seed, base in [(ADDR_CYCLE_INJECTOR0, 0x1234_5678, 0),
+                                (ADDR_CYCLE_INJECTOR1, 0xDEAD_BEEF, base1)]:
+        await tb.write32(ci_base + CI_SEED, seed)
+        await tb.write32(ci_base + CI_ADDR_BASE, base)
+        await tb.write32(ci_base + CI_ADDR_MASK, mask)
+        await tb.write32(ci_base + CI_TRANS_COUNT, count)
+        await tb.write32(ci_base + CI_CTRL, ctrl)
+    for k in ("cycles", "tally"):
+        st[k] = 0
+    st["client"] = [0, 0, 0, 0]
+    st["stall"] = [0, 0, 0, 0]
+    st["lost"] = {k: 0 for k in st["lost"]}
+    st["on"] = True
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_GO, 0x3)
+    for _ in range(4_000_000):
+        if ((await tb.read32(ADDR_HARNESS_CSR + HCSR_STATUS)) & 0x03) == 0x03:
+            break
+    else:
+        raise AssertionError(f"observer run {shape}: cycle injectors did not finish")
+    run_cycles = st["cycles"]
+    # drain: the observers' queues, the arbiter and the tally go quiet
+    g = dut.u_dut.gen_ref_jetpp
+    quiet = 0
+    for _ in range(200_000):
+        await cocotb.triggers.RisingEdge(dut.aclk)
+        busy = int(g.cl_vld.value) | int(g.lane_vld.value)
+        quiet = 0 if busy else quiet + 1
+        if quiet >= 64:
+            break
+    st["on"] = False
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x2)          # freeze
+    bins = await _read_bins(tb, 38)
+    unexpected = await tb.read64(ADDR_TALLY_CNT + TALLY_UNEXPECTED_BIN * 8)
+    l2 = await _l2_counters(tb)
+    mon_lost = []
+    for sel in (L2_CNT_SEL_L2_MON_LOST, L2_CNT_SEL_ONYX_MON_LOST):
+        await tb.write32(ADDR_HARNESS_CSR + HCSR_L2_CNT_SEL, sel)
+        mon_lost.append(await tb.read32(ADDR_HARNESS_CSR + HCSR_L2_CNT))
+    onyx = [await tb.read32(ADDR_HARNESS_CSR + HCSR_ONYX_CNT0 + 4 * i) for i in range(6)]
+    ci = [await _ci_snapshot(tb, b) for b in (ADDR_CYCLE_INJECTOR0, ADDR_CYCLE_INJECTOR1)]
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x0)          # unfreeze
+    return {"shape": shape, "count": count, "depth": depth, "run_cycles": run_cycles,
+            "bins": bins, "unexpected": unexpected, "l2": l2, "mon_lost": mon_lost,
+            "onyx": dict(zip(("txn", "supplied", "mem_read", "read_wasted", "absorb", "wb"), onyx)),
+            "ci_err": [c["err"] for c in ci], "ci_rsp": [c["rsp"] for c in ci],
+            "stage": {k: (list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v)
+                      for k, v in st.items() if k != "on"}}
+
+
+@cocotb.test(timeout_time=60000, timeout_unit="ms")
+async def observer_exact_test(dut):
+    """basalt's observer is exact under the heaviest sweep traffic (SEL 6):
+    every class open, both injectors at depth 16 on the board sweep's
+    heaviest cells.  basalt's bins equal its own counters, it loses no event
+    at its intake, its lost-event count (L2_CNT_SEL 16) reads 0 and no drop
+    report of its reaches the tally.  For every client: the drain never
+    refuses a packet (no cycle with valid and not ready on any lane) and
+    the tally takes every packet handed over.  The caches' and onyx's
+    observers lose events at their own intakes (more events in a burst than
+    their holders and queues take, with the drain ready every cycle); those
+    losses are logged, and onyx's lost-event count (L2_CNT_SEL 17) must
+    equal the losses its intake made, event for event.  The stage counts are
+    written beside the cell log."""
+    sel = int(os.environ.get('REF_CACHE_SEL', '0'))
+    if sel != 6:
+        dut._log.info(f"observer_exact_test: SEL {sel} has no basalt, skipped")
+        return
+    clk_task = cocotb.start_soon(_manual_clock(dut))
+    tb = RefHarnessAXILTest(dut, clk_task)
+    await tb.reset()
+    level = os.environ.get('TEST_LEVEL', 'gate')
+    count = int(os.environ.get('OBS_COUNT', {'gate': 1500, 'func': 4000, 'full': 10000}.get(level, 1500)))
+    depth = int(os.environ.get('OBS_DEPTH', '16'))
+    shapes = os.environ.get('OBS_SHAPES', {'gate': 'r128k_we64',
+                                           'func': 'r128k_we64,disjoint64k_we64',
+                                           'full': 'r128k_we64,disjoint64k_we64,hot16_we179'}
+                            .get(level, 'r128k_we64')).split(',')
+    await _load_l2_profile(tb)
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_ONYX_MON_CTRL, 0x7)   # every onyx class open
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_L2_MON_CTRL, 0x7)     # every basalt class open
+    st = _obs_stats()
+    mon = cocotb.start_soon(_obs_stage_monitor(dut, st))
+    runs = []
+    for shape in shapes:
+        r = await _obs_run(dut, tb, st, shape=shape, count=count, depth=depth)
+        s = r["stage"]
+        cyc = max(1, s["cycles"])
+        offered = sum(s["client"]) + sum(s["lost"].values())
+        dut._log.info(
+            f"observer run {shape} depth {depth} count {count}: {cyc} cycles (run {r['run_cycles']}); "
+            f"client handshakes {s['client']} = {sum(s['client']) / cyc:.4f}/cycle "
+            f"({', '.join(f'{v / cyc:.4f}' for v in s['client'])}), "
+            f"tally ingest {s['tally'] / cyc:.4f}/cycle, cycles a client waited on its lane {s['stall']}; "
+            f"lost at the observers {s['lost']}; offered {offered / cyc:.4f}/cycle; "
+            f"basalt lost (L2_CNT_SEL 16) {r['mon_lost'][0]}, onyx (17) {r['mon_lost'][1]}")
+        runs.append(r)
+    mon.cancel()
+    log_path = os.environ.get('LOG_PATH')
+    if log_path:
+        with open(os.path.splitext(log_path)[0] + "_observer_exact.json", "w") as fh:
+            json.dump(runs, fh, indent=1)
+    for r in runs:
+        tag = f"{r['shape']} depth {r['depth']}"
+        assert r["ci_err"] == [0, 0] and r["ci_rsp"] == [r["count"]] * 2, f"{tag}: injectors {r}"
+        assert r["unexpected"] == 0, f"{tag}: UNEXPECTED {r['unexpected']}"
+        got = {c: r["bins"][L2_MON_BIN0 + i] for i, c in enumerate(L2_MON_CLASSES)}
+        exp = _l2_expected_bins(r["l2"])
+        assert sum(exp.values()) > 0, f"{tag}: basalt saw no traffic: {r['l2']}"
+        assert got == exp, f"{tag}: basalt's bins != its counters: " + \
+            str({c: (got[c], exp[c]) for c in exp if got[c] != exp[c]})
+        lost = r["stage"]["lost"]
+        assert lost["basalt"] == 0, f"{tag}: basalt's observer lost {lost['basalt']} events at intake"
+        assert r["bins"][L2_MON_DROP_BIN] == 0, f"{tag}: basalt drop reports {r['bins'][L2_MON_DROP_BIN]}"
+        assert r["stage"]["stall"] == [0, 0, 0, 0], \
+            f"{tag}: the drain refused packets (cycles waiting per client) {r['stage']['stall']}"
+        assert r["mon_lost"][1] == lost["onyx"], \
+            f"{tag}: onyx's lost-event count {r['mon_lost'][1]} != its intake's losses {lost['onyx']}"
+        assert r["stage"]["tally"] == sum(r["stage"]["client"]), \
+            f"{tag}: the tally took {r['stage']['tally']} of {sum(r['stage']['client'])} packets"
+        assert r["mon_lost"][0] == 0, f"{tag}: basalt's lost-event count {r['mon_lost'][0]}"
 
 
 REF_CACHES = {"hpd": 0, "cva6": 1, "jetp": 2, "jetpp": 3, "onyx": 4, "onyxd": 5,

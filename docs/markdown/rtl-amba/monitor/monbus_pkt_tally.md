@@ -52,6 +52,7 @@ The intended home is the Genesys 2 monitor board-validation build; see `vault/ha
 | `NUM_LATCH` | 4 | First-event capture slots | ≥ 1 |
 | `ADDR_BITS` | 7 | Bin address width | `≥ clog2(N_PROFILE+1)` — sizes the dense count SRAM |
 | `N_PROFILE` | 64 | Legal-set entries (dense bins) | Dense bins `0..N-1`; `N` = `UNEXPECTED` |
+| `ONE_PER_CYCLE` | 0 | 1: accept a packet every cycle (overlapped RMW, forward register); 0: every other cycle | bit |
 | `SRAM_DEPTH` | `1<<ADDR_BITS` | Derived count-SRAM depth | Do not override |
 | `PROF_KEY_W` | int | `32` | {agent[15:0],proto[3:0],type[3:0],event[7:0]} |
 
@@ -122,15 +123,19 @@ module monbus_pkt_tally #(
 
 An accepted packet's key `{agent, protocol, pkt_type, event_code}` is looked up
 in the host-loaded legal set (`monbus_legal_cam`); a hit gives the dense bin, a
-miss the `UNEXPECTED` bin. The count SRAM is single-port: the bin is read in
-`ST_RUN`, and the saturating increment of that old count climbs the right edge
-back into the port select and is written in `ST_WR`. When the controller is
-idle the same port serves host readback at `rd_addr`. The first-event latch
+miss the `UNEXPECTED` bin. The count SRAM has a read port and a write port:
+the bin is read in the accept cycle and the saturating increment of that old
+count is written the next cycle (`r_wr_v`). With `ONE_PER_CYCLE = 0`,
+`in_ready` drops in that write cycle (the original two-cycle timing); with
+`ONE_PER_CYCLE = 1` the next packet's read overlaps the write, and a packet
+on the bin written in its own read cycle (which reads the old count) takes
+the just-written value from a one-entry forward register instead. When no
+packet is accepted the read port serves host readback at `rd_addr`. The first-event latch
 bank captures `{packet, ts}` when armed and the `pkt_type` is in the watch
 mask **or** the key missed the legal set, so the first unexpected packets are
 kept for inspection.
 
-A tiny FSM runs the accept: `ST_RUN` reads the CAM-resolved bin, `ST_WR` writes the saturating-incremented count back; a walk-counter (`ST_CLEAR`) zeroes the SRAM on clear. `i_flush` is accepted for interface compatibility but is a **no-op** — there is no cache to drain.
+A tiny FSM runs the accept: `ST_RUN` reads the CAM-resolved bin and the write-pending flag `r_wr_v` writes the saturating-incremented count back the next cycle; a walk-counter (`ST_CLEAR`) zeroes the SRAM on clear, after any pending increment. `i_flush` is accepted for interface compatibility but is a **no-op** — there is no cache to drain.
 
 ### Data Model
 
@@ -173,7 +178,7 @@ The host reads a coherent coverage snapshot over the CSR/AXIL window as follows:
 ---
 
 ## Timing Characteristics
-- **Accept path:** a combinational legal-set CAM lookup resolves the bin, then a 2-cycle read-then-saturating-write (`ST_RUN` → `ST_WR`) commits it. `in_ready` is `(r_st == ST_RUN) && !i_freeze && !i_clear && !r_clear_pend` -- so a clear pulse also drops it, and it stays low until the SRAM clear walk finishes. The documented protocol freezes before clearing, which masks this, but a checker written from the "running and unfrozen" summary alone will false-flag a clear that arrives unfrozen. The clear terms are required for valid/ready correctness, not tidiness.
+- **Accept path:** a combinational legal-set CAM lookup resolves the bin, then a read-then-saturating-write over two cycles commits it: one packet every other cycle with `ONE_PER_CYCLE = 0`, every cycle with 1 (the cache-ip reference rig's one-lane-per-client tally, `monbus_tally_lanes_axil`). `in_ready` is `(r_st == ST_RUN) && !i_freeze && !i_clear && !r_clear_pend && (ONE_PER_CYCLE || !r_wr_v)` -- so a clear pulse also drops it, and it stays low until the SRAM clear walk finishes. The documented protocol freezes before clearing, which masks this, but a checker written from the "running and unfrozen" summary alone will false-flag a clear that arrives unfrozen. The clear terms are required for valid/ready correctness, not tidiness.
 - **Read:** `rd_count` is a registered read of `SRAM[rd_addr]`, always live.
 - **Clear:** walks `SRAM_DEPTH` entries writing zero (`ST_CLEAR`).
 - **Flush:** no-op (no cache).

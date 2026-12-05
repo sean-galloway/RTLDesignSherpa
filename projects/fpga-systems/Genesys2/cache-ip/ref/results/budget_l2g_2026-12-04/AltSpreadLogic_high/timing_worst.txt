@@ -1,0 +1,139 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Fri Dec  4 21:27:15 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/ref/build-l2g-AltSpreadLogic_high/fpga/reports/timing_worst.txt
+| Design       : ref_genesys2_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Physopt postRoute
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_harness/u_mem/u_core/r_rd_addr_reg[18]/C
+                               u_harness/u_mem/u_core/g_fullword.r_mem_reg_0_9/ADDRBWRADDR[15]
+                                                              0.398         
+u_harness/u_mem/u_core/r_wr_addr_reg[18]/C
+                               u_harness/u_mem/u_core/g_fullword.r_mem_reg_0_9/ADDRARDADDR[15]
+                                                              0.438         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_36_41/RAMA/WE
+                                                              0.453         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_36_41/RAMA_D1/WE
+                                                              0.453         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_36_41/RAMB/WE
+                                                              0.453         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_36_41/RAMB_D1/WE
+                                                              0.453         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_36_41/RAMC/WE
+                                                              0.453         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_36_41/RAMC_D1/WE
+                                                              0.453         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_36_41/RAMD/WE
+                                                              0.453         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_36_41/RAMD_D1/WE
+                                                              0.453         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_coh/u_fill/r_slot_set_reg[8][3]/CE
+                                                              0.455         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_coh/u_fill/r_slot_set_reg[8][4]/CE
+                                                              0.455         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_coh/u_fill/r_slot_set_reg[8][5]/CE
+                                                              0.455         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_coh/u_fill/r_slot_set_reg[8][6]/CE
+                                                              0.455         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_fq_cnt_reg[2]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_sn_state_reg[1]/D
+                                                              0.545         
+u_harness/u_mem/u_core/r_wr_addr_reg[11]/C
+                               u_harness/u_mem/u_core/g_fullword.r_mem_reg_0_9/ADDRARDADDR[8]
+                                                              0.554         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_18_23/RAMA/WE
+                                                              0.555         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_18_23/RAMA_D1/WE
+                                                              0.555         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_18_23/RAMB/WE
+                                                              0.555         
+u_harness/gen_ref_jetpp.u_ref0/u_coh/u_control/r_lk_addr_reg[9]/C
+                               u_harness/gen_ref_jetpp.u_ref0/u_cpu/u_frontend/u_rsp_stage/gen_auto.mem_reg_0_1_18_23/RAMB_D1/WE
+                                                              0.555         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_rd_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[0]/CLR
+                                                              1.756         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_rd_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[1]/CLR
+                                                              1.756         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_rd_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[2]/CLR
+                                                              1.756         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_rd_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[3]/CLR
+                                                              1.756         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_rd_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[4]/CLR
+                                                              1.756         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_wr_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[2]/CLR
+                                                              1.967         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_wr_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[4]/CLR
+                                                              1.967         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_wr_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/fifo_control_inst/rd_empty_reg/PRE
+                                                              1.976         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_wr_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[0]/CLR
+                                                              2.000         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_wr_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[1]/CLR
+                                                              2.000         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_wr_monlite/gen_monitor_lite.axi_monitor_lite_inst/u_out_q/read_pointer_inst/counter_bin_curr_reg[3]/CLR
+                                                              2.000         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_monbus_arbiter/gen_input_skid[1].gen_input_skid_enabled.u_input_skid/g_skid.rd_valid_reg/CLR
+                                                              2.031         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_monbus_arbiter/gen_input_skid[1].gen_input_skid_enabled.u_input_skid/g_skid.wr_ready_reg/CLR
+                                                              2.031         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_monbus_arbiter/u_arbiter/gen_multi_client.r_pending_ack_reg/CLR
+                                                              2.178         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_monbus_arbiter/u_arbiter/gen_multi_client.r_pending_client_reg[0]/CLR
+                                                              2.178         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_snoop/u_transport/cr_channel/g_skid.rd_valid_reg/CLR
+                                                              2.181         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_monbus_arbiter/gen_input_skid[0].gen_input_skid_enabled.u_input_skid/g_skid.rd_valid_reg/CLR
+                                                              2.195         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_monbus_arbiter/gen_input_skid[0].gen_input_skid_enabled.u_input_skid/g_skid.wr_ready_reg/CLR
+                                                              2.195         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_monbus_arbiter/gen_input_skid[1].gen_input_skid_enabled.u_input_skid/g_skid.r_data_count_reg[1]/CLR
+                                                              2.210         
+u_harness/gen_ref_jetpp.u_ref1/u_reset_sync/g_rep_out.g_async.r_out_reg/C
+                               u_harness/gen_ref_jetpp.u_ref1/u_fab/u_monbus_arbiter/gen_input_skid[1].gen_input_skid_enabled.u_input_skid/g_skid.r_data_count_reg[2]/CLR
+                                                              2.210         
+
+
+

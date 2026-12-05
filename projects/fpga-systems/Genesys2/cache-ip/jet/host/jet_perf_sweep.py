@@ -146,6 +146,21 @@ def read_l2_counters(hc):
     return out
 
 
+# L2_CNT_SEL 16 / 17 (the reference rig since the observer drain moved to one
+# tally lane per MonBus client): basalt's and onyx's observers' lost-event
+# counts, every event dropped at the observer's intake since CTRL[0].  The
+# drop-report bins count reports, not events; these count events.
+MON_LOST_SEL = {"l2": 16, "onyx": 17}
+
+
+def read_mon_lost(hc):
+    out = {}
+    for name, sel in MON_LOST_SEL.items():
+        hc.write("L2_CNT_SEL", sel=sel)
+        out[name] = hc.read("L2_CNT")
+    return out
+
+
 # the reference rig's profiles (REF_CACHE_SEL 4 to 6): onyx's observer, the
 # memory latency stage and basalt's counters; ref-l2 adds basalt's observer
 REF_PROFILES = ("ref-onyx", "ref-l2")
@@ -299,11 +314,13 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
                 memc = {**mem, "rd": hc.read("MEM_CNT_RD"), "wr": hc.read("MEM_CNT_WR")}
                 if mem["l2_present"]:
                     memc["l2"] = read_l2_counters(hc)
+                    memc["mon_lost"] = read_mon_lost(hc)
                 if l2_mon is not None:
                     # basalt's observer bins, by class, with the drop reports
                     memc["l2_mon"] = {**l2_mon,
                                       "bins": {c: bins[26 + i] for i, c in enumerate(L2_MON_CLASSES)},
-                                      "drop_reports": bins[37]}
+                                      "drop_reports": bins[37],
+                                      "lost": memc.get("mon_lost", {}).get("l2")}
 
             driver.tally_clear()
             driver.tally_freeze(False)
@@ -355,7 +372,8 @@ def run_sweep(driver, *, count, configs=None, settle=0.25, say=print,
                 + (f" l2 hit={memc['l2']['rd_hit']} miss={memc['l2']['rd_miss']} "
                    f"wr_hit={memc['l2']['wr_hit']} wr_alloc={memc['l2']['wr_alloc']} "
                    f"pass_rd={memc['l2']['pass_rd']} pass_wr={memc['l2']['pass_wr']} "
-                   f"evict_dev={memc['l2']['evict_dev']} vict_err={memc['l2']['vict_err']}"
+                   f"evict_dev={memc['l2']['evict_dev']} vict_err={memc['l2']['vict_err']} "
+                   f"lost l2={memc['mon_lost']['l2']} onyx={memc['mon_lost']['onyx']}"
                    if onyx and "l2" in memc else ""))
             if unc != 0 or st0["err_flag"] or st1["err_flag"] or not ok:
                 say(f"[sweep] WARNING {name}: unexpected/err/timeout flag set")

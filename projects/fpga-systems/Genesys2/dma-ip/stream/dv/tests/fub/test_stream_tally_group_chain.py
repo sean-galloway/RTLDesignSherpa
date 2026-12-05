@@ -378,6 +378,7 @@ endmodule
             "rtl/amba/includes/ocelus_common_pkg.sv",
             "projects/components/utility-ip/misc/rtl/regs/generated/rtl/tally_regs_top_pkg.sv",
             "projects/components/utility-ip/misc/rtl/regs/generated/rtl/tally_regs_top.sv",
+            "projects/components/utility-ip/misc/rtl/monbus_tally_lanes_axil.sv",
             "projects/components/utility-ip/misc/rtl/monbus_tally_axil.sv",
         )]
     seen = set(verilog_sources)

@@ -875,6 +875,47 @@ tallied and read by the host, after ISSUE-005's two write slots.
   RD_HIT 2,391,186, RD_MISS 31,283, WR_ALLOC 1,321, WR_MERGE 1,830,189,
   FILL 31,164, VICTIM 14,587, MSHR_FULL 411, VICT_FULL 1,085; PASS, EVICT
   and VICT_ERR 0; 365 drop reports.
+- **Those bins undercount (found 2026-12-04, after the commit).** Compared
+  cell by cell with basalt's own counters (pairing: rd_hit/RD_HIT,
+  rd_miss/RD_MISS, wr_alloc/WR_ALLOC, wr_hit/WR_MERGE -- the observer's
+  WR_MERGE fires on any write hit -- mshr_full, vict_full, vict_err), 225
+  of 585 cells are exact. The captured rate tops out near 0.05 basalt
+  events a cycle; the heaviest cells (0.155 events a cycle, dual r128k
+  depth 8-16) keep 33%. Each lossy cell shows one drop report, because
+  the observer's lost-event count is 8 bits, saturating, and re-emitted
+  only when nothing waits. The ceiling is the rig's drain path (four
+  observers -> one arbiter -> `monbus_axil4_group_1wr`, three AXI-lite
+  beats a packet -> `monbus_tally_axil`), not basalt. The totals above are
+  what reached the tally, not what basalt did.
+- **Fixed in build l2g (2026-12-04/05), Genesys2.** Measured in sim on the
+  l2f drain: the four observers offer 1.71 packets a cycle; the group and
+  its 3-beat AXI-lite record path carry 0.216, a quarter (0.054) per
+  client -- the board's ceiling. The arbiter, group and single tally are
+  replaced by one tally lane per client (`monbus_tally_lanes_axil`: a skid
+  and a `monbus_pkt_tally` with `ONE_PER_CYCLE`, behind the unchanged
+  count and config ports; a bin reads as the sum of the lanes).
+  `L2_CNT_SEL` 16/17 read basalt's and onyx's cumulative lost-event counts
+  (the rises of each observer's `mon_dropped`). No basalt RTL change.
+  - Sim from `make clean-all`: gate 10/10, func 20/20, full 30/30, 0
+    reruns; new `observer_exact_test` (heaviest shapes, depth 16) holds bins
+    equal to counters and 0 lost; three mutants (2-cycle lanes, basalt's
+    lane throttled, the tally's forward register removed) each fail it.
+  - Timing (`results/budget_l2g_2026-12-04/`, 0.2 ns uncertainty
+    included): AltSpreadLogic_high and ExtraTimingOpt +0.398 (the same
+    placement), Explore +0.050, Default +0.082 ns; 0 failing endpoints;
+    42,443 LUTs. The worst path in every placement is the rig's test
+    memory (`u_mem` address fan-out), thinner than l2f's +0.180; the
+    drain's worst is +0.797 or more.
+  - Board (`ref_onyxl2_l2g_2026-12-04.bit`, ExtraTimingOpt, md5 79c59cfa),
+    all 21 steps rc 0: **585 of 585 cells exact** for all 11 basalt
+    classes, 0 drop reports, 0 lost, 0 UNEXPECTED, 0 errors; every cell's
+    run cycles on both injectors equal l2f's
+    (`results/l2_compare_l2g_vs_l2f.md`). The heaviest cell (dual r128k
+    depth 16) ran 0.160 basalt events a cycle and binned all of them.
+  - Still lossy, at their own intakes and not the drain: onyx (243 of 585
+    cells, 96,194 events, now counted exactly by `L2_CNT_SEL` 17) and the
+    jet-prime L1 observers (drop reports in 391 cells). Fixing those needs
+    onyx / jet-prime RTL changes; not started.
 
 **Rig (b), Nexys A7** (`granite_ext_client.sv`):
 - basalt -> `monbus_axil4_group_1wr` -> a 16-bin `monbus_tally_axil` (one

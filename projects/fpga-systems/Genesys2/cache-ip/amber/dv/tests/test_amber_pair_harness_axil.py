@@ -493,7 +493,8 @@ async def _record_watched_accepts(dut, out: list, n: int) -> None:
     """Append in_ts of each packet monbus_pkt_tally accepts while the watch
     matches, until n are recorded.  Sampled on the falling edge so the
     combinational accept/match terms are settled for the coming capture."""
-    t = dut.u_dut.u_tally.u_tally
+    # monbus_tally_axil holds its tally in a one-lane monbus_tally_lanes_axil
+    t = dut.u_dut.u_tally.u_lanes.gen_lane[0].u_tally
     while len(out) < n:
         await cocotb.triggers.FallingEdge(dut.aclk)
         if int(t.w_accept.value) and int(t.w_watch_match.value):

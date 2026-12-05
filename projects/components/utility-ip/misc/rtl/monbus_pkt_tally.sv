@@ -32,6 +32,17 @@
 // this 2-cycle RMW (accept+read, then write); bursts simply backpressure via
 // in_ready. All counts saturate (a pegged bin never wraps).
 //
+// ONE_PER_CYCLE = 1 overlaps the two phases: a packet is accepted (its bin
+// read) in the same cycle the previous packet's increment is written, so the
+// tally takes one packet every cycle. The count SRAM then needs a read port
+// and a write port (simple dual port), and a packet that lands on the bin
+// written in its own read cycle reads the old count (read-old), so the
+// increment takes the just-written value from a one-entry forward register
+// instead. The default (0) keeps the original timing exactly: in_ready drops
+// in the write cycle and the forward is never selected. The cache-ip
+// reference rig needs 1: one lane per MonBus client offered up to 0.55
+// packets a cycle (basalt TASK-001, the observer drain).
+//
 // Window protocol (host, over CSR/AXIL):
 //   1. i_freeze = 1           stop counting (coherent read boundary)
 //   2. read rd_addr -> rd_count  sweep every bin (valid while idle/frozen)
@@ -69,6 +80,7 @@ module monbus_pkt_tally #(
     // ADDR_BITS must be >= clog2(N_PROFILE+1).
     parameter int ADDR_BITS   = 7,
     parameter int N_PROFILE    = 64,       // legal-set entries (dense bins 0..N-1)
+    parameter bit ONE_PER_CYCLE = 1'b0,    // 1: accept a packet every cycle (see header)
     // Derived
     parameter int SRAM_DEPTH  = (1 << ADDR_BITS),
     parameter int PROF_IDX_W  = (N_PROFILE > 1) ? $clog2(N_PROFILE) : 1,
@@ -169,22 +181,30 @@ module monbus_pkt_tally #(
 
     // ------------------------------------------------------------------------
     // Controller state (deliberately tiny).
-    //   ST_RUN   : accept a packet -> read its bin (one cycle).
-    //   ST_WR    : write the saturating-incremented count back (one cycle).
+    //   ST_RUN   : accept a packet -> read its bin (one cycle); the increment
+    //              is written the NEXT cycle (r_wr_v), whatever the state.
     //   ST_CLEAR : walk the SRAM writing 0 (host i_clear).
-    // The single-port count SRAM has exactly one writer (ST_WR / ST_CLEAR).
+    // The count SRAM has one write port, used by the increment (r_wr_v) or the
+    // clear walk -- never both: no packet is accepted while a clear is
+    // requested or pending, so r_wr_v is low by the time the walk starts.
+    // (The original ST_WR state is r_wr_v: with ONE_PER_CYCLE = 0, in_ready
+    // drops while it is set, exactly as it dropped in ST_WR.)
     // ------------------------------------------------------------------------
-    localparam logic [1:0] ST_RUN = 2'd0, ST_WR = 2'd1, ST_CLEAR = 2'd2;
+    localparam logic [1:0] ST_RUN = 2'd0, ST_CLEAR = 2'd2;
     localparam int CIDX_W = ADDR_BITS + 1;             // holds 0..SRAM_DEPTH
 
     logic [1:0]              r_st;
-    logic [ADDR_BITS-1:0]    r_wr_bin;                 // bin being RMW'd
+    logic                    r_wr_v;                   // an increment is written this cycle
+    logic [ADDR_BITS-1:0]    r_wr_bin;                 // ... into this bin
+    logic                    r_fw_v;                   // last cycle wrote an increment
+    logic [ADDR_BITS-1:0]    r_fw_bin;                 // ... into this bin
+    logic [COUNT_WIDTH-1:0]  r_fw_data;                // ... this value
     logic [CIDX_W-1:0]       r_clear_idx;              // 0..SRAM_DEPTH (extra for done)
     logic                    r_clear_pend;             // sticky clear request
 
     // i_clear is a ONE-CYCLE pulse from the host CSR block, but only ST_RUN
     // looks at it. Counting a packet is a two-cycle RMW, so under sustained
-    // traffic the controller sits in ST_WR every other cycle and roughly half
+    // traffic the original controller sat in its write state every other cycle and roughly half
     // of all clear pulses would be dropped -- leaving the host to sweep stale
     // counts it believes are zeroed. Latch the request instead of sampling it.
     // A pulse arriving DURING the clear walk is intentionally discarded: that
@@ -198,7 +218,8 @@ module monbus_pkt_tally #(
 
     // ------------------------------------------------------------------------
     // Accept path: consume a packet in ST_RUN when not frozen AND no clear is
-    // requested or pending.
+    // requested or pending (and, with ONE_PER_CYCLE = 0, no increment is being
+    // written this cycle).
     //
     // The clear terms are REQUIRED for valid/ready correctness, not just
     // tidiness. The ST_RUN branch below prioritises the clear over the accept
@@ -216,37 +237,38 @@ module monbus_pkt_tally #(
     // re-asserts after the sweep completes.
     // ------------------------------------------------------------------------
     logic w_accept;
-    assign in_ready = (r_st == ST_RUN) && !i_freeze && !i_clear && !r_clear_pend;
+    assign in_ready = (r_st == ST_RUN) && !i_freeze && !i_clear && !r_clear_pend
+                      && (ONE_PER_CYCLE || !r_wr_v);
     assign w_accept = in_valid && in_ready;
 
     // ------------------------------------------------------------------------
-    // Count SRAM (single-port, synchronous read + write).
-    //   ST_RUN accept : read w_bin_addr  (RMW read phase)
-    //   ST_WR         : write sat_inc(old) back to r_wr_bin
-    //   ST_CLEAR      : write 0 to r_clear_idx
-    //   idle          : serve host readback at rd_addr
+    // Count SRAM (synchronous read; one write port).
+    //   read  : the accepted packet's bin (RMW read phase), else host rd_addr
+    //   write : r_wr_bin <- sat_inc(count) (RMW write phase), or 0 in the walk
+    // A bin written in the same cycle it is read returns the old count, which
+    // only happens with ONE_PER_CYCLE = 1 (back-to-back packets on one bin):
+    // the next increment then starts from r_fw_data, the value just written.
     // ------------------------------------------------------------------------
     logic [COUNT_WIDTH-1:0] r_sram [SRAM_DEPTH];
-    logic [ADDR_BITS-1:0]   w_sram_addr;
+    logic [ADDR_BITS-1:0]   w_rd_addr;
+    logic [ADDR_BITS-1:0]   w_wr_addr;
     logic                   w_sram_we;
+    logic                   w_inc_we;
+    logic [COUNT_WIDTH-1:0] w_inc_base;
     logic [COUNT_WIDTH-1:0] w_sram_wdata;
     logic [COUNT_WIDTH-1:0] r_sram_rdata;
 
+    assign w_rd_addr  = w_accept ? w_bin_addr : rd_addr;
+    assign w_inc_we   = r_wr_v && (r_st != ST_CLEAR);
+    assign w_inc_base = (r_fw_v && (r_fw_bin == r_wr_bin)) ? r_fw_data : r_sram_rdata;
     always_comb begin
-        // Default: serve host readback.
-        w_sram_addr  = rd_addr;
-        w_sram_we    = 1'b0;
-        w_sram_wdata = '0;
+        w_wr_addr    = r_wr_bin;
+        w_sram_we    = w_inc_we;
+        w_sram_wdata = sat_inc(w_inc_base);
         if (r_st == ST_CLEAR) begin
-            w_sram_addr  = r_clear_idx[ADDR_BITS-1:0];
+            w_wr_addr    = r_clear_idx[ADDR_BITS-1:0];
             w_sram_we    = (r_clear_idx < CIDX_W'(SRAM_DEPTH));  // no write on done cycle
             w_sram_wdata = '0;
-        end else if (r_st == ST_WR) begin
-            w_sram_addr  = r_wr_bin;                 // commit the increment
-            w_sram_we    = 1'b1;
-            w_sram_wdata = sat_inc(r_sram_rdata);
-        end else if (w_accept) begin
-            w_sram_addr  = w_bin_addr;               // read the bin to increment
         end
     end
 
@@ -254,12 +276,31 @@ module monbus_pkt_tally #(
         if (`RST_ASSERTED(rst_n)) begin
             r_sram_rdata <= '0;
         end else begin
-            if (w_sram_we) r_sram[w_sram_addr] <= w_sram_wdata;
-            r_sram_rdata <= r_sram[w_sram_addr];    // read-old on same-addr r/w
+            if (w_sram_we) r_sram[w_wr_addr] <= w_sram_wdata;
+            r_sram_rdata <= r_sram[w_rd_addr];      // read-old on same-addr r/w
         end
     )
 
     assign rd_count = r_sram_rdata;
+
+    // The write pending next cycle and the forward of this cycle's write.
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
+            r_wr_v    <= 1'b0;
+            r_wr_bin  <= '0;
+            r_fw_v    <= 1'b0;
+            r_fw_bin  <= '0;
+            r_fw_data <= '0;
+        end else begin
+            r_wr_v <= w_accept;
+            if (w_accept) r_wr_bin <= w_bin_addr;        // read issued this cycle
+            r_fw_v <= w_inc_we;
+            if (w_inc_we) begin
+                r_fw_bin  <= r_wr_bin;
+                r_fw_data <= w_sram_wdata;
+            end
+        end
+    )
 
     // ------------------------------------------------------------------------
     // First-event latch bank.
@@ -289,18 +330,17 @@ module monbus_pkt_tally #(
     `ALWAYS_FF_RST(clk, rst_n,
         if (`RST_ASSERTED(rst_n)) begin
             r_st         <= ST_RUN;
-            r_wr_bin     <= '0;
             r_clear_idx  <= '0;
             r_latch_fill <= '0;
         end else begin
             case (r_st)
                 ST_RUN: begin
                     if (i_clear || r_clear_pend) begin
+                        // a pending increment (r_wr_v) is written this
+                        // cycle; the walk starts after it
                         r_st        <= ST_CLEAR;
                         r_clear_idx <= '0;
                     end else if (w_accept) begin
-                        r_wr_bin <= w_bin_addr;      // read issued this cycle
-                        r_st     <= ST_WR;
                         // First-event capture on the accepted packet.
                         if (w_watch_match && (r_latch_fill < LFILL_WIDTH'(NUM_LATCH))) begin
                             r_latch_pkt[r_latch_fill[LSEL_WIDTH-1:0]] <= in_packet;
@@ -308,10 +348,6 @@ module monbus_pkt_tally #(
                             r_latch_fill <= r_latch_fill + 1'b1;
                         end
                     end
-                end
-
-                ST_WR: begin
-                    r_st <= ST_RUN;                  // increment committed this cycle
                 end
 
                 ST_CLEAR: begin

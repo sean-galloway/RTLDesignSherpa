@@ -82,6 +82,7 @@ class PktTallyTB(TBBase):
         self.COUNT_WIDTH = int(os.environ['PARAM_COUNT_WIDTH'])
         self.NUM_LATCH   = int(os.environ['PARAM_NUM_LATCH'])
         self.N_PROFILE   = int(os.environ['PARAM_N_PROFILE'])
+        self.ONE_PER_CYCLE = int(os.environ.get('PARAM_ONE_PER_CYCLE', '0'))
         self.UNEXPECTED  = self.N_PROFILE
         self.COUNT_MAX   = (1 << self.COUNT_WIDTH) - 1
         # Golden bin -> saturating count.
@@ -219,7 +220,10 @@ async def tally_ingest_rate_test(dut):
     Each accepted packet costs the bin SRAM a read-modify-write; the header
     claims 'at most 1 packet / 2 cycles'. The board's full record chain
     measured ~1 packet / 15 cycles under campaign load -- this test isolates
-    the tally's contribution so the slow stage can be named. Floor 0.4.
+    the tally's contribution so the slow stage can be named. Floor 0.4; with
+    ONE_PER_CYCLE = 1 (overlapped RMW, the cache-ip reference rig's lanes)
+    every cycle takes a packet, all on ONE bin, so every increment rides the
+    forward register -- the bin must still read exactly the accept count.
     """
     tb = PktTallyTB(dut)
     await tb.setup_clocks_and_reset()
@@ -242,6 +246,15 @@ async def tally_ingest_rate_test(dut):
     assert rate >= 0.4, (
         f"tally ingest rate {rate:.3f} packets/cycle is below the 1-per-2.5-cycles "
         f"floor the monitor reporters are designed against (amba BUG-039)")
+    if tb.ONE_PER_CYCLE:
+        assert accepted == cycles, f"ONE_PER_CYCLE: {accepted} accepts in {cycles} cycles"
+    for _ in range(2):
+        await RisingEdge(dut.clk)
+    await tb.freeze()
+    got = await tb.read_bin(0)
+    expect = min(accepted, tb.COUNT_MAX)
+    assert got == expect, f"back-to-back on one bin: count {got}, accepted {accepted}"
+    await tb.unfreeze()
     await tb.do_clear()   # leave the bins zeroed for the next test in this build
 
 
@@ -419,17 +432,20 @@ async def tally_test(dut):
 # ----------------------------------------------------------------------------
 def get_params():
     return [
-        # (addr_bits, count_width, num_latch, n_profile)
+        # (addr_bits, count_width, num_latch, n_profile, one_per_cycle)
         # ADDR_BITS must be >= clog2(N_PROFILE+1): dense bins 0..N-1 + UNEXPECTED.
-        (7, 16, 4, 64),    # N=64 -> 65 bins, 128-deep SRAM
-        (7,  8, 4, 64),    # 8-bit count -> fast saturation
-        (8, 16, 4, 100),   # N=100 -> 101 bins, 256-deep SRAM
+        (7, 16, 4, 64, 0),    # N=64 -> 65 bins, 128-deep SRAM
+        (7,  8, 4, 64, 0),    # 8-bit count -> fast saturation
+        (8, 16, 4, 100, 0),   # N=100 -> 101 bins, 256-deep SRAM
+        # the overlapped RMW (a packet every cycle, the forward register)
+        (7, 16, 4, 64, 1),
+        (7,  8, 4, 64, 1),    # saturation through the forward
     ]
 
 
 @pytest.mark.parametrize(
-    "addr_bits, count_width, num_latch, n_profile", get_params())
-def test_monbus_pkt_tally(request, addr_bits, count_width, num_latch, n_profile):
+    "addr_bits, count_width, num_latch, n_profile, one_per_cycle", get_params())
+def test_monbus_pkt_tally(request, addr_bits, count_width, num_latch, n_profile, one_per_cycle):
     module, repo_root, tests_dir, log_dir, rtl_dict = get_paths({
         'rtl_shared':   'rtl/amba/shared',
         'rtl_monitor':  'rtl/amba/ocelus',
@@ -443,7 +459,7 @@ def test_monbus_pkt_tally(request, addr_bits, count_width, num_latch, n_profile)
     cw = TBBase.format_dec(count_width, 2)
     npf = TBBase.format_dec(n_profile, 3)
     worker_id = os.environ.get('PYTEST_XDIST_WORKER', 'gw0')
-    test_name = f"test_{worker_id}_{dut_name}_a{ab}_c{cw}_n{npf}_{reg_level}"
+    test_name = f"test_{worker_id}_{dut_name}_a{ab}_c{cw}_n{npf}_p{one_per_cycle}_{reg_level}"
     log_path  = os.path.join(log_dir, f'{test_name}.log')
     sim_build = sim_build_path(tests_dir, test_name)
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
@@ -462,6 +478,7 @@ def test_monbus_pkt_tally(request, addr_bits, count_width, num_latch, n_profile)
         'COUNT_WIDTH': str(count_width),
         'NUM_LATCH':   str(num_latch),
         'N_PROFILE':   str(n_profile),
+        'ONE_PER_CYCLE': str(one_per_cycle),
     }
 
     extra_env = {
@@ -474,6 +491,7 @@ def test_monbus_pkt_tally(request, addr_bits, count_width, num_latch, n_profile)
         'PARAM_COUNT_WIDTH':   str(count_width),
         'PARAM_NUM_LATCH':     str(num_latch),
         'PARAM_N_PROFILE':     str(n_profile),
+        'PARAM_ONE_PER_CYCLE': str(one_per_cycle),
     }
 
     compile_args = [

@@ -305,14 +305,17 @@ top_block = {
     },
     'L2_CNT_SEL': {
         # basalt's counter L2_CNT reads (MAS 4.2 order, L2_CNT_NAMES in
-        # jet_perf_sweep.py); present reads 1 where basalt is built (SEL 6)
+        # jet_perf_sweep.py); present reads 1 where basalt is built (SEL 6).
+        # sel 16 / 17 (reference rig, the observer drain fix): basalt's and
+        # onyx's observers' lost-event counts, cumulative since CTRL[0]
         'address': '0x074', 'default': '0x00000000', 'name': 'L2_CNT_SEL', 'offset': '0x074',
         'size': 4, 'sw': 'rw', 'type': 'reg',
-        'sel': {'default': '0x0', 'offset': '3:0', 'sw': 'rw', 'type': 'field'},
+        'sel': {'default': '0x00', 'offset': '4:0', 'sw': 'rw', 'type': 'field'},
         'present': {'default': '0x0', 'offset': '31', 'sw': 'r', 'type': 'field'},
     },
     'L2_CNT': {
-        # the basalt counter L2_CNT_SEL names (0 without basalt); cleared by CTRL[0]
+        # the basalt counter (or lost count) L2_CNT_SEL names (0 without
+        # basalt); cleared by CTRL[0]
         'address': '0x078', 'default': '0x00000000', 'name': 'L2_CNT', 'offset': '0x078',
         'size': 4, 'sw': 'r', 'type': 'reg',
         'value': {'default': '0x00000000', 'offset': '31:0', 'sw': 'r', 'type': 'field'},
