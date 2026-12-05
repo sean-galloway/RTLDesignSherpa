@@ -76,6 +76,14 @@ module pumice_core
     // memory-controllers MC-034: the per-bank head records rank row hits
     // first (FR-FCFS inside a bank) for the BANK_PICK core; 0 = oldest first.
     parameter bit HEAD_HIT_FIRST = 1'b0,
+    // memory-controllers MC-034 step 2: the per-bank CAM store. N > 0 splits
+    // each direction's CAM into NUM_BANKS CAMs of N entries (NUM_BANKS x N per
+    // direction, NUM_ENTRIES then unused): admission per bank, age order per
+    // bank, the head records scanning one bank's CAM. Needs SCHED_CORE =
+    // BANK_PICK. BANK_CAM_WR_POOL = the write-data SRAM slots shared by the bank
+    // CAMs (0 = one per entry). 0 = the pooled CAM store, as before.
+    parameter int BANK_CAM_DEPTH = 0,
+    parameter int BANK_CAM_WR_POOL    = 0,
     // memory-controllers MC-034: BANK_PICK auto-precharges on the armed
     // drain close under the runtime page policy, as the FR-FCFS core does.
     parameter bit BANK_AP_DRAIN_ARMED = 1'b0,
@@ -182,6 +190,12 @@ module pumice_core
     // cycle even beside other banks' pending columns (it rides lane 2), so
     // bank_interleave col_major AxLEN 4 reads each bank at tRC, not tRC + 1.
     parameter bit FR_ANRE_LANE = 1'b1,
+    // PP_OPEN_DRAIN_ARM (memory-controllers MC-035): page mode 0 (the board's
+    // open_page preset) closes a bank on drain where the page policy's
+    // predictor has armed it (short rows followed by another row), as
+    // fixed_open does; streams keep their rows. The predictor's history
+    // restarts on every page-mode change.
+    parameter bit PP_OPEN_DRAIN_ARM = 1'b1,
     parameter int FR_WR_STARVE = 512,
     parameter int FR_WR_BURST  = 128,
     parameter int FR_DIR_IDLE  = 32,
@@ -433,7 +447,17 @@ module pumice_core
     input  logic                       dfi_init_complete_i
 );
 
-    localparam int PTRW = $clog2(NUM_ENTRIES);
+    // memory-controllers MC-034 step 2: with BANK_CAM_DEPTH > 0 each direction
+    // holds NUM_BANKS x BANK_CAM_DEPTH entries (the per-bank CAM store) and the
+    // write data pool is BANK_CAM_WR_POOL SRAM slots; otherwise the pooled CAM
+    // store's NUM_ENTRIES per direction.
+    localparam int CAM_N      = (BANK_CAM_DEPTH > 0) ? (NUM_BANKS * BANK_CAM_DEPTH) : NUM_ENTRIES;
+    localparam int CAM_SRAM_N = (BANK_CAM_DEPTH > 0) ? ((BANK_CAM_WR_POOL > 0) ? BANK_CAM_WR_POOL : CAM_N)
+                                                     : N_SRAM_SLOTS;
+    localparam int PTRW = $clog2(CAM_N);
+    generate if ((BANK_CAM_DEPTH > 0) && (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK)) begin : g_bad_cam_core
+        $error("pumice_core: BANK_CAM_DEPTH > 0 (the per-bank CAM store) needs SCHED_CORE = BANK_PICK: the CAMs keep age order per bank only");
+    end endgenerate
     localparam int CMD_DW = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1 + 1
                           + (DUAL_ISSUE ? (2 + BKW + ROW_WIDTH) : 0);
     localparam int WD_DW  = 1 + DFI_STRB_WIDTH + DFI_DATA_WIDTH;
@@ -489,14 +513,14 @@ module pumice_core
                     && (w_n_subcmd == SUBW_MAX'(1));
 
     // ---- scheduler <-> IFC CAM per-entry vectors ----
-    logic [NUM_ENTRIES-1:0]             w_wr_sch_v,     w_rd_sch_v;
-    logic [NUM_ENTRIES*BKW-1:0]         w_wr_sch_bank,  w_rd_sch_bank;
-    logic [NUM_ENTRIES*ROW_WIDTH-1:0]   w_wr_sch_row,   w_rd_sch_row;
-    logic [NUM_ENTRIES*COL_WIDTH-1:0]   w_wr_sch_col,   w_rd_sch_col;
-    logic [NUM_ENTRIES*NUM_ENTRIES-1:0] w_wr_sch_older, w_rd_sch_older;
-    logic [NUM_ENTRIES-1:0]             w_wr_sch_pend;   // allocated, data not landed
-    logic [NUM_ENTRIES-1:0]             w_wr_sch_agex,  w_rd_sch_agex;
-    logic [NUM_ENTRIES*4-1:0]           w_wr_sch_qos,   w_rd_sch_qos;
+    logic [CAM_N-1:0]             w_wr_sch_v,     w_rd_sch_v;
+    logic [CAM_N*BKW-1:0]         w_wr_sch_bank,  w_rd_sch_bank;
+    logic [CAM_N*ROW_WIDTH-1:0]   w_wr_sch_row,   w_rd_sch_row;
+    logic [CAM_N*COL_WIDTH-1:0]   w_wr_sch_col,   w_rd_sch_col;
+    logic [CAM_N*CAM_N-1:0] w_wr_sch_older, w_rd_sch_older;
+    logic [CAM_N-1:0]             w_wr_sch_pend;   // allocated, data not landed
+    logic [CAM_N-1:0]             w_wr_sch_agex,  w_rd_sch_agex;
+    logic [CAM_N*4-1:0]           w_wr_sch_qos,   w_rd_sch_qos;
     logic [15:0]                        w_wr_sch_hrel,  w_rd_sch_hrel;
     logic                      w_wr_commit_v, w_wr_commit_rdy;
     logic w_wr_commit_rdy_now;
@@ -609,8 +633,8 @@ module pumice_core
         .COL_WIDTH        (COL_WIDTH),
         .BYTE_OFFSET_WIDTH(BYTE_OFFSET_WIDTH),
         .AXI_BEATS_PER_BURST   (BURST_WORDS),
-        .NUM_ENTRIES      (NUM_ENTRIES),
-        .N_SRAM_SLOTS     (N_SRAM_SLOTS),
+        .NUM_ENTRIES      (CAM_N),
+        .N_SRAM_SLOTS     (CAM_SRAM_N),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
         .N_SCHED_LU       (N_LU),
         .AGE_WIDTH        (AGE_WIDTH),
@@ -743,14 +767,15 @@ module pumice_core
         .ROW_WIDTH     (ROW_WIDTH),
         .COL_WIDTH     (COL_WIDTH),
         .AXI_BEATS_PER_BURST   (BURST_WORDS),
-        .NUM_ENTRIES   (NUM_ENTRIES),
-        .N_SRAM_SLOTS  (N_SRAM_SLOTS),
+        .NUM_ENTRIES   (CAM_N),
+        .N_SRAM_SLOTS  (CAM_SRAM_N),
         .N_SCHED_LU    (N_LU),
         .AGE_WIDTH     (AGE_WIDTH),
         .RD_RET_DEPTH  (RD_RET_DEPTH),
         .WR_MERGE_EN   (WR_MERGE_EN),
         .WR_B_AW_ORDER (WR_B_AW_ORDER),
         .HEAD_HIT_FIRST(HEAD_HIT_FIRST),
+        .BANK_CAM_DEPTH    (BANK_CAM_DEPTH),
         .RD_MERGE_EN   (RD_MERGE_EN)
     ) u_store_plane (
         .aclk               (aclk),
@@ -895,7 +920,7 @@ module pumice_core
         .ROW_WIDTH     (ROW_WIDTH),
         .COL_WIDTH     (COL_WIDTH),
         .AXI_ID_WIDTH  (IW),
-        .NUM_ENTRIES   (NUM_ENTRIES),
+        .NUM_ENTRIES   (CAM_N),
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .CMD_DELAY     (CMD_DELAY_EFF),
@@ -918,6 +943,7 @@ module pumice_core
         .FR_RD_PRIO        (FR_RD_PRIO),
         .FR_REF_EARLY      (FR_REF_EARLY),
         .FR_ANRE_LANE      (FR_ANRE_LANE),
+        .PP_OPEN_DRAIN_ARM (PP_OPEN_DRAIN_ARM),
         .FR_AP_DRAIN_OPEN  (FR_AP_DRAIN_OPEN),
         .FR_WR_STARVE      (FR_WR_STARVE),
         .FR_WR_BURST       (FR_WR_BURST),

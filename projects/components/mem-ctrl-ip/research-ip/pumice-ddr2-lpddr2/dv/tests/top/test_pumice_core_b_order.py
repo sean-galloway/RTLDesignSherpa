@@ -276,12 +276,25 @@ async def cocotb_test_pumice_core_b_order(dut):
                   vac_inv, vac_total)
 
 
+# store: the pooled CAM store (pumice's FR-FCFS default), or the per-bank CAM
+# store (memory-controllers MC-034 step 2: BANK_PICK with its MC-034 knobs on
+# per-bank CAMs of 4 slots). The same-id B order is a cross-bank invariant the
+# per-bank CAM store inherits from BUG-034's release queue; this is its check.
+_STORE_PARAMS = {
+    "pooled": {},
+    "bank_cam": {"SCHED_CORE": "1", "BANK_CAM_DEPTH": "4", "HEAD_HIT_FIRST": "1",
+                 "BANK_AP_DRAIN_ARMED": "1", "BANK_AP_SIBLING_HOLD": "1",
+                 "BANK_ROW_FIRE_STALE": "1", "BANK_RD_PRIO": "1"},
+}
+
+
+@pytest.mark.parametrize("store", ["pooled", "bank_cam"])
 @pytest.mark.parametrize("aw_profile", ["backtoback", "constrained"])
-def test_pumice_core_b_order(request, aw_profile):
+def test_pumice_core_b_order(request, aw_profile, store):
     """pumice BUG-034: same-id write Bs in AW order across banks (FUNC level)."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "pumice_core"
-    test_name = f"cocotb_test_pumice_core_b_order_{aw_profile}"
+    test_name = f"cocotb_test_pumice_core_b_order_{aw_profile}" + ("" if store == "pooled" else f"_{store}")
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=_FILELIST)
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True)
@@ -289,7 +302,8 @@ def test_pumice_core_b_order(request, aw_profile):
     # the board build: pumice_core's own parameter defaults (16 entries a direction)
     params = {"AXI_ID_WIDTH": "8", "AXI_ADDR_WIDTH": "32", "NUM_RANKS": "1",
               "NUM_BANKS": "8", "ROW_WIDTH": "14", "COL_WIDTH": "10",
-              "DFI_RATE": str(DFI_RATE), "DRAM_BEAT_WIDTH": str(DRAM_BEAT), "DRAM_BL": str(BL)}
+              "DFI_RATE": str(DFI_RATE), "DRAM_BEAT_WIDTH": str(DRAM_BEAT), "DRAM_BL": str(BL),
+              **_STORE_PARAMS[store]}
     # WR_B_AW_ORDER=0 builds the old commit-order B (the RED reference for BUG-034)
     if os.environ.get("WR_B_AW_ORDER") is not None:
         params["WR_B_AW_ORDER"] = os.environ["WR_B_AW_ORDER"]

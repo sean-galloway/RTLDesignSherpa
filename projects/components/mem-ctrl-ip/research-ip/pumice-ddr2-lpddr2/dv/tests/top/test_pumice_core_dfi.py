@@ -382,8 +382,8 @@ async def _read(dut, addr, rid=0):
     return await _BFM['b'].read(addr, rid)
 
 
-async def _write_many(dut, reqs):
-    await _BFM['b'].write_many(reqs)
+async def _write_many(dut, reqs, axid_fn=lambda k: k & 0xF):
+    await _BFM['b'].write_many(reqs, axid_fn)
 
 
 async def _read_many(dut, addrs, axid_fn=lambda k: k & 0xF):
@@ -705,10 +705,12 @@ async def cocotb_test_pumice_core_refresh_credit(dut):
     def _refs():
         return slave.cmd_counts.get(_DC.REF, 0)
 
-    async def _demand_n(n, tag):
+    async def _demand_n(n, tag, id_base=0):
         """`n` back-to-back writes as ONE pipelined BFM sequence, so the CAM
         stays occupied for the whole window -- that occupancy IS the
-        `demand_i` the credit logic keys off."""
+        `demand_i` the credit logic keys off. `id_base` picks the batch's AXI
+        id half (ids id_base..id_base+7): two overlapped batches never share
+        an id, so each one's B accounting sees only its own responses."""
         reqs = []
         for k in range(n):
             addr = _mkaddr((tag + k) % NUM_BANKS, (tag * 7 + k) & 0x3F,
@@ -716,7 +718,7 @@ async def cocotb_test_pumice_core_refresh_credit(dut):
             data = [rng.randrange(1 << DW) for _ in range(BL_WORDS)]
             written[addr] = data
             reqs.append((addr, data))
-        await _write_many(dut, reqs)
+        await _write_many(dut, reqs, axid_fn=lambda k: id_base | (k & 0x7))
 
     # Every arm below asserts over a TIMED window -- arm B's whole claim is
     # that nothing refreshes inside a stretch SHORTER than the postpone
@@ -735,8 +737,26 @@ async def cocotb_test_pumice_core_refresh_credit(dut):
     # calibrated batches until the window has actually elapsed, refining the
     # rate as we go. Batches are capped so the overshoot past `cycles` stays
     # well inside the postpone budget.
+    #
+    # The batches OVERLAP (pumice ISSUE-028): the next batch is issued as soon
+    # as the previous one's AW / W beats have left the master, while its B
+    # responses are still outstanding. Waiting for every B before the next
+    # batch emptied the CAM for longer than the refresh controller's 16-cycle
+    # idle confirmation once per batch, so the "continuous" stretch was really
+    # batches with confirmed-idle gaps -- and a refresh granted in such a gap
+    # is legal. It passed only while open rows made that refresh wait for
+    # drain PREs past the gap. At most two batches are in flight, on disjoint
+    # AXI id halves (0-7, 8-15).
     _rate = [8.0]                       # cycles/burst, refined per batch
     _BATCH_MAX = 16
+    _wr_bfm = _BFM['b'].wr
+
+    async def _aw_w_drained():
+        """Until this batch's AW and W beats have all left the master."""
+        await RisingEdge(dut.aclk)
+        while (_wr_bfm.aw_channel.transmit_coroutine is not None
+               or _wr_bfm.w_channel.transmit_coroutine is not None):
+            await RisingEdge(dut.aclk)
 
     def _elapsed(t0):
         # ns -> MC CYCLES using the ACTUAL clock period. This was `/ 10.0`, a
@@ -750,13 +770,21 @@ async def cocotb_test_pumice_core_refresh_credit(dut):
         """Sustained demand for at least `cycles` cycles of real sim time."""
         t0, r0 = get_sim_time('ns'), _refs()
         k = 0
+        prev = None
         while _elapsed(t0) < cycles:
             want = cycles - _elapsed(t0)
             n = max(2, min(_BATCH_MAX, int(want / _rate[0])))
             b0 = get_sim_time('ns')
-            await _demand_n(n, tag + k * _BATCH_MAX)
+            task = cocotb.start_soon(_demand_n(n, tag + k * _BATCH_MAX,
+                                               id_base=(k & 1) << 3))
+            await _aw_w_drained()
+            if prev is not None:
+                await prev              # its Bs: frees that id half for batch k+1
+            prev = task
             _rate[0] = max(1.0, (get_sim_time('ns') - b0) / _ACLK_NS / n)
             k += 1
+        if prev is not None:
+            await prev
         el = _elapsed(t0)
         dut._log.info("demand(want=%d tag=%d): actual=%.0f cyc (%.1f tREFI "
                       "ticks) in %d batches @%.1f cyc/burst, REFs=%d",
@@ -787,10 +815,44 @@ async def cocotb_test_pumice_core_refresh_credit(dut):
     await ClockCycles(dut.aclk, 24)
     dut.ref_postpone_i.value = 7
     b = _refs()
+    # The stimulus's own claim, checked (pumice ISSUE-028): the refresh
+    # controller never confirms idle inside the stretch. A confirmation here
+    # means the demand had a gap, and a REF granted in it would be legal.
+    #
+    # The stretch starts from confirmed idle, and the controller sees demand
+    # only once the first write is schedulable (several cycles after its AW).
+    # A tREFI tick landing in those first cycles is granted, legally, before
+    # the demand exists (the per-bank CAM store's timing put one there,
+    # memory-controllers MC-034). Such onset grants are counted and taken out
+    # of the zero-REF check: it covers every REF granted once the controller
+    # has seen the demand, which is the postpone gate's whole domain.
+    u_ref = dut.u_core.u_sched_plane.g_refresh.u_refresh
+    idle_seen = [0, True, 0]                     # confirmations, watching, onset grants
+    async def _idle_watch():
+        was = int(u_ref.r_idle_cnt.value) >= 16
+        onset = True                             # still in the opening idle
+        while idle_seen[1]:
+            await RisingEdge(dut.aclk)
+            now = int(u_ref.r_idle_cnt.value) >= 16
+            if onset and int(u_ref.refresh_grant_i.value):
+                idle_seen[2] += 1
+            if not now:
+                onset = False
+            if now and not was:
+                idle_seen[0] += 1
+            was = now
+    cocotb.start_soon(_idle_watch())
     await _demand(480, 9)                        # ~5 ticks, under the limit
-    refs_b1 = _refs() - b
+    idle_seen[1] = False
+    refs_b1 = _refs() - b - idle_seen[2]
+    assert idle_seen[0] == 0, (
+        f"postpone arm stimulus: the refresh controller confirmed idle "
+        f"{idle_seen[0]} times inside the demand stretch -- the demand is "
+        f"not continuous, so the zero-REF check below would not test the "
+        f"postpone gate")
     assert refs_b1 == 0, (f"postpone=7 leaked {refs_b1} REFs into a demand "
-                          f"stretch of ~5 ticks (backlog below the limit)")
+                          f"stretch of ~5 ticks (backlog below the limit; "
+                          f"{idle_seen[2]} onset grant(s) before the demand was seen excluded)")
     await _demand(640, 17)                       # backlog passes the limit
     refs_b2 = _refs() - b
     assert refs_b2 >= 1, ("postpone: retention ceiling never forced a REF "
@@ -2437,6 +2499,22 @@ _BANK_MC034 = {"SCHED_CORE": "1", "DUAL_ISSUE": "1", "BANK_MC034": "1", "CMD_HIS
                                       "cocotb_test_pumice_core_refresh_collide"])
 def test_pumice_core_bank_mc034(request, testcase):
     _run(request, testcase, params_over=_BANK_MC034, tag_sfx="_bank_mc034")
+
+
+# The per-bank CAM store (memory-controllers MC-034 step 2): BANK_PICK with the
+# MC-034 knobs on per-bank CAMs of 4 slots, the command-history scoreboard
+# armed. Depth 4 is the shallow end the owner asked to measure: an 8-beat
+# burst then fills its bank's CAM half way, so per-bank admission holds the
+# AW / AR channel on every such burst -- the case the depth costs.
+_BANK_CAM = {**_BANK_MC034, "BANK_CAM_DEPTH": "4"}
+
+
+@pytest.mark.parametrize("testcase", ["cocotb_test_pumice_core_dfi", "cocotb_test_pumice_core_close",
+                                      "cocotb_test_pumice_core_waw", "cocotb_test_pumice_core_b2b",
+                                      "cocotb_test_pumice_core_refresh_collide",
+                                      "cocotb_test_pumice_core_refresh_credit"])
+def test_pumice_core_bank_cam(request, testcase):
+    _run(request, testcase, params_over=_BANK_CAM, tag_sfx="_bank_cam")
 
 
 def test_pumice_core_sched_order(request):

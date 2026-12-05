@@ -56,6 +56,16 @@ module mc_rd_cmd_cam #(
     // {bank,row,col} and AXI id takes no entry and rides that entry's DRAM burst through
     // the return ring (ins_merge_o). 0 = every read is its own burst.
     parameter bit MERGE_EN        = 1'b0,
+    // Per-bank CAM store (memory-controllers MC-034). 0 = the pooled CAM
+    // store: one CAM shared by every bank, as before, bit for bit. N > 0 =
+    // this CAM's half of the per-bank CAM store: NUM_ENTRIES is NUM_BANKS
+    // groups of N slots, slot i belonging to bank i / N: an insert takes a
+    // free slot of ITS bank's group (ins_ready_o names the request's bank),
+    // the bank field is the slot's constant, and the age-order matrix is kept
+    // only inside a group (cross-group bits are constant 0). Consumers must
+    // read the matrix per bank: mc_bank_head_records with the same
+    // BANK_CAM_DEPTH; the FR-FCFS core's pool-wide oldest does not apply.
+    parameter int BANK_CAM_DEPTH      = 0,
 
     parameter int IW    = AXI_ID_WIDTH,
     parameter int BKW   = $clog2(NUM_BANKS),
@@ -150,6 +160,11 @@ module mc_rd_cmd_cam #(
 
     import mc_common_pkg::*;
 
+    localparam bit BANKED = (BANK_CAM_DEPTH > 0);
+    generate if (BANKED && (NUM_ENTRIES != NUM_BANKS * BANK_CAM_DEPTH)) begin : g_bad_depth
+        $error("mc_rd_cmd_cam: BANK_CAM_DEPTH > 0 needs NUM_ENTRIES == NUM_BANKS * BANK_CAM_DEPTH");
+    end endgenerate
+
     // ---- entry state -------------------------------------------------------
     logic                 r_valid  [NUM_ENTRIES];
     logic [BKW-1:0]       r_bank   [NUM_ENTRIES];
@@ -172,14 +187,23 @@ module mc_rd_cmd_cam #(
         for (int i = 0; i < NUM_ENTRIES; i++)
             w_rel[i] = r_age_ctr - r_age[i];
 
+    // The bank of a slot: stored (flat), or the slot's group (BANKED), where
+    // it is a constant and every compare against it folds.
+    logic [BKW-1:0] w_bank [NUM_ENTRIES];
+    always_comb
+        for (int i = 0; i < NUM_ENTRIES; i++)
+            w_bank[i] = BANKED ? BKW'(i / (BANKED ? BANK_CAM_DEPTH : 1)) : r_bank[i];
+
     // ---- free-slot allocation ----------------------------------------------
+    // BANKED: the lowest free slot of the request's bank group, so admission
+    // names the request's bank (a full bank holds the AR channel).
     logic            w_have_free;
     logic [PTRW-1:0] w_free_slot;
     always_comb begin
         w_have_free = 1'b0;
         w_free_slot = '0;
         for (int i = NUM_ENTRIES-1; i >= 0; i--)
-            if (!r_valid[i]) begin
+            if (!r_valid[i] && (!BANKED || (w_bank[i] == ins_bank_i))) begin
                 w_have_free = 1'b1;
                 w_free_slot = PTRW'(i);
             end
@@ -202,7 +226,7 @@ module mc_rd_cmd_cam #(
         w_mg_hit  = 1'b0;
         w_mg_slot = '0;
         for (int i = NUM_ENTRIES-1; i >= 0; i--)
-            if (MERGE_EN && r_valid[i] && (r_bank[i] == ins_bank_i)
+            if (MERGE_EN && r_valid[i] && (w_bank[i] == ins_bank_i)
                 && (r_row[i] == ins_row_i) && (r_col[i] == ins_col_i)
                 && (r_id[i] == ins_id_i)) begin
                 w_mg_hit  = 1'b1;
@@ -238,7 +262,7 @@ module mc_rd_cmd_cam #(
     end
     assign oldest_valid_o = w_old_found;
     assign oldest_slot_o  = w_old_slot;
-    assign oldest_bank_o  = r_bank[w_old_slot];
+    assign oldest_bank_o  = w_bank[w_old_slot];
     assign oldest_row_o   = r_row[w_old_slot];
     assign oldest_col_o   = r_col[w_old_slot];
     assign oldest_id_o    = r_id[w_old_slot];
@@ -255,7 +279,7 @@ module mc_rd_cmd_cam #(
             qbank = sched_lu_bank_i[j*BKW +: BKW];
             qrow  = sched_lu_row_i [j*ROW_WIDTH +: ROW_WIDTH];
             for (int i = 0; i < NUM_ENTRIES; i++)
-                if (r_valid[i] && r_bank[i] == qbank && r_row[i] == qrow)
+                if (r_valid[i] && w_bank[i] == qbank && r_row[i] == qrow)
                     if (!found || w_rel[i] > best) begin
                         found = 1'b1; best = w_rel[i]; slot = PTRW'(i);
                     end
@@ -295,7 +319,7 @@ module mc_rd_cmd_cam #(
     always_comb begin
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             sch_valid_o[i]                        = r_valid[i];
-            sch_bank_o [i*BKW       +: BKW]       = r_bank[i];
+            sch_bank_o [i*BKW       +: BKW]       = w_bank[i];
             sch_row_o  [i*ROW_WIDTH +: ROW_WIDTH] = r_row[i];
             sch_col_o  [i*COL_WIDTH +: COL_WIDTH] = r_col[i];
             sch_older_o[i*NUM_ENTRIES +: NUM_ENTRIES] = r_older[i];
@@ -358,10 +382,12 @@ module mc_rd_cmd_cam #(
             if (w_ins_alloc) begin
                 r_valid [w_free_slot] <= 1'b1;
                 // age matrix: new slot is YOUNGEST -> older than nobody, and
-                // every other slot is older than it.
+                // every other slot is older than it (BANKED: every other slot
+                // of its bank group; cross-group bits never leave reset 0).
                 for (int j = 0; j < NUM_ENTRIES; j++) begin
                     r_older[w_free_slot][j] <= 1'b0;
-                    if (j != int'(w_free_slot)) r_older[j][w_free_slot] <= 1'b1;
+                    if ((j != int'(w_free_slot)) && (!BANKED || (w_bank[j] == ins_bank_i)))
+                        r_older[j][w_free_slot] <= 1'b1;
                 end
             end
 

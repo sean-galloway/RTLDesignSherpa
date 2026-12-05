@@ -25,5 +25,12 @@ prove_bmc: cam_flat.v
 	sby -f rd_cmd_cam.sby prove_bmc
 cover: cam_flat.v
 	sby -f rd_cmd_cam.sby cover
+
+# The per-bank CAM store (BANK_CAM_DEPTH, memory-controllers MC-034).
+.PHONY: prove_bank cover_bank
+prove_bank: cam_flat.v
+	sby -f rd_cmd_cam.sby prove_bank
+cover_bank: cam_flat.v
+	sby -f rd_cmd_cam.sby cover_bank
 clean:
-	rm -rf *_flat.v cam_flat.v rd_cmd_cam_prove rd_cmd_cam_cover
+	rm -rf *_flat.v cam_flat.v rd_cmd_cam_prove rd_cmd_cam_cover rd_cmd_cam_prove_bank rd_cmd_cam_cover_bank

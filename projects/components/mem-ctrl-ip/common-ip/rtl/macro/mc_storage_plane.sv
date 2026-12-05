@@ -39,6 +39,14 @@ module mc_storage_plane #(
     parameter bit RD_MERGE_EN     = 1'b0,  // mc_rd_cmd_cam MERGE_EN: read combining through the return ring (pumice TASK-060)
     parameter bit WR_B_AW_ORDER   = 1'b0,  // mc_wr_data_cam B_AW_ORDER: write Bs released in AW order (pumice BUG-034); 0 = commit order
     parameter bit HEAD_HIT_FIRST  = 1'b0,  // mc_bank_head_records HIT_FIRST: per-bank head = oldest row hit (memory-controllers MC-034); 0 = oldest
+    // The per-bank CAM store (memory-controllers MC-034 step 2): both CAMs
+    // split into NUM_BANKS groups of BANK_CAM_DEPTH slots (NUM_ENTRIES must equal
+    // NUM_BANKS * BANK_CAM_DEPTH), admission per bank, age order per bank; the
+    // head records scan each bank's own group. The per-entry *_sch_older_o
+    // matrices then hold same-bank bits only, so the pick must be the
+    // per-bank records' core (BANK_PICK). 0 = the pooled CAM store (two
+    // shared CAMs), bit for bit.
+    parameter int BANK_CAM_DEPTH      = 0,
 
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
@@ -204,7 +212,8 @@ module mc_storage_plane #(
         .AGE_WIDTH     (AGE_WIDTH),
         .N_SRAM_SLOTS  (N_SRAM_SLOTS),
         .MERGE_EN      (WR_MERGE_EN),
-        .B_AW_ORDER    (WR_B_AW_ORDER)
+        .B_AW_ORDER    (WR_B_AW_ORDER),
+        .BANK_CAM_DEPTH    (BANK_CAM_DEPTH)
     ) u_wr_cam (
         .aclk               (aclk),
         .aresetn            (aresetn),
@@ -292,7 +301,8 @@ module mc_storage_plane #(
         .AXI_ID_WIDTH  (IW),
         .AGE_WIDTH     (AGE_WIDTH),
         .RD_RET_DEPTH  (RD_RET_DEPTH),
-        .MERGE_EN      (RD_MERGE_EN)
+        .MERGE_EN      (RD_MERGE_EN),
+        .BANK_CAM_DEPTH    (BANK_CAM_DEPTH)
     ) u_rd_cam (
         .aclk       (aclk),
         .aresetn    (aresetn),
@@ -346,7 +356,8 @@ module mc_storage_plane #(
         .NUM_BANKS   (NUM_BANKS),
         .ROW_WIDTH   (ROW_WIDTH),
         .COL_WIDTH   (COL_WIDTH),
-        .HIT_FIRST   (HEAD_HIT_FIRST)
+        .HIT_FIRST   (HEAD_HIT_FIRST),
+        .BANK_CAM_DEPTH  (BANK_CAM_DEPTH)
     ) u_wr_heads (
         .clk              (aclk),
         .rst_n            (aresetn),
@@ -368,7 +379,8 @@ module mc_storage_plane #(
         .NUM_BANKS   (NUM_BANKS),
         .ROW_WIDTH   (ROW_WIDTH),
         .COL_WIDTH   (COL_WIDTH),
-        .HIT_FIRST   (HEAD_HIT_FIRST)
+        .HIT_FIRST   (HEAD_HIT_FIRST),
+        .BANK_CAM_DEPTH  (BANK_CAM_DEPTH)
     ) u_rd_heads (
         .clk              (aclk),
         .rst_n            (aresetn),

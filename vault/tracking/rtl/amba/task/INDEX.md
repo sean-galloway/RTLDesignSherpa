@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 2 | in progress right now |
 | [closed/](closed/) | 45 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
@@ -20,6 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
+- **TASK-051** — gaxi_age_fifo_sync: pop head-1 (the entry behind the head) as well as peek it; for granite's per-bank age-FIFO store (owner 2026-12-04)
 - **TASK-042** — dedicated val/amba tests for monitor/monbus child modules without test roots (31 modules)
 
 

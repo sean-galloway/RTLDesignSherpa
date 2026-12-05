@@ -196,7 +196,11 @@ module formal_wr_data_cam #(
     parameter bit FAMILY1 = 1'b1,  // commit data integrity (a_cm_data)
     parameter bit FAMILY2 = 1'b1,  // burst framing + slot lifecycle
     parameter bit FAMILY3 = 1'b0,  // B release order (pumice BUG-034)
-    parameter int BAO     = 0      // the DUT's B_AW_ORDER
+    parameter int BAO     = 0,     // the DUT's B_AW_ORDER
+    // BANK_CAM_DEPTH: 0 = the pooled CAM store's CAM; N > 0 = this CAM as half
+    // of the per-bank CAM store (memory-controllers MC-034), NE == NB * N.
+    // The prove_bank_* tasks run every family at N = 1 (two banks, a slot each).
+    parameter int BCD     = 0
 ) (
     input logic aclk,
     input logic aresetn
@@ -255,7 +259,7 @@ module formal_wr_data_cam #(
     wire [NLU-1:0] sched_lu_hit_o; wire [NLU*PTRW-1:0] sched_lu_slot_o;
     wire [NLU*CW-1:0] sched_lu_col_o; wire [NLU*IW-1:0] sched_lu_id_o;
     wire [NLU*AGEW-1:0] sched_lu_age_o;
-    wire [NE-1:0] sch_valid_o, sch_age_exceed_o;
+    wire [NE-1:0] sch_valid_o, sch_age_exceed_o, sch_pend_o;
     wire [NE*BKW-1:0] sch_bank_o; wire [NE*RW-1:0] sch_row_o; wire [NE*CW-1:0] sch_col_o;
     wire [NE*NE-1:0] sch_older_o; wire [NE*4-1:0] sch_qos_o; wire [AGEW-1:0] sch_head_rel_o;
     wire commit_ready_o, cm_rd_valid_o, cm_rd_last_o, commit_done_valid_o, busy_o;
@@ -265,7 +269,7 @@ module formal_wr_data_cam #(
         .NUM_ENTRIES(NE), .N_SCHED_LU(NLU), .NUM_BANKS(NB), .ROW_WIDTH(RW),
         .COL_WIDTH(CW), .AXI_ID_WIDTH(IW), .AXI_DATA_WIDTH(DW),
         .AXI_BEATS_PER_BURST(BEATS), .AGE_WIDTH(AGEW), .N_SRAM_SLOTS(NE),
-        .B_AW_ORDER(BAO != 0)
+        .B_AW_ORDER(BAO != 0), .BANK_CAM_DEPTH(BCD)
     ) dut (
         .aclk(aclk), .aresetn(aresetn),
         .ins_valid_i(ins_valid_i), .ins_ready_o(ins_ready_o), .ins_bank_i(ins_bank_i),
@@ -286,7 +290,7 @@ module formal_wr_data_cam #(
         .sched_lu_row_i(sched_lu_row_i), .sched_lu_hit_o(sched_lu_hit_o),
         .sched_lu_slot_o(sched_lu_slot_o), .sched_lu_col_o(sched_lu_col_o),
         .sched_lu_id_o(sched_lu_id_o), .sched_lu_age_o(sched_lu_age_o),
-        .sch_valid_o(sch_valid_o), .sch_bank_o(sch_bank_o), .sch_row_o(sch_row_o),
+        .sch_valid_o(sch_valid_o), .sch_pend_o(sch_pend_o), .sch_bank_o(sch_bank_o), .sch_row_o(sch_row_o),
         .sch_col_o(sch_col_o), .sch_older_o(sch_older_o), .age_thresh_i(age_thresh_i),
         .sch_age_exceed_o(sch_age_exceed_o), .sch_qos_o(sch_qos_o),
         .sch_head_rel_o(sch_head_rel_o),
@@ -651,6 +655,32 @@ module formal_wr_data_cam #(
         // hardware. What must hold is the safe direction: the CAM never accepts
         // an insert when every slot is already occupied.
         if (FAMILY2 && ins_ready_o) a_ins_ready_implies_free: assert (sch_valid_o != {NE{1'b1}});
+        // per-bank CAM store: a slot's bank is its group, and no age order
+        // crosses groups (the records rank each bank alone)
+        if (BCD > 0) begin
+            a_bank_is_slot_group:  assert (f_bank_const);
+            a_no_cross_bank_order: assert (f_no_xgrp);
+            // an admit names the request's bank: the CAM never accepts while
+            // every slot of that bank's group is schedulable or filling (the
+            // safe direction, as a_ins_ready_implies_free)
+            if (ins_ready_o) a_admit_has_bank_room: assert (!f_grp_busy[ins_bank_i]);
+        end
+    end
+    reg f_bank_const, f_no_xgrp;
+    reg [NB-1:0] f_grp_busy;
+    integer fb_i, fb_j;
+    always @(*) begin
+        f_bank_const = 1'b1; f_no_xgrp = 1'b1;
+        for (fb_i = 0; fb_i < NB; fb_i = fb_i + 1) f_grp_busy[fb_i] = 1'b1;
+        for (fb_i = 0; fb_i < NE; fb_i = fb_i + 1) begin
+            if (BCD > 0) begin
+                // schedulable or still filling: either way the slot is taken
+                if (!(sch_valid_o[fb_i] || sch_pend_o[fb_i])) f_grp_busy[fb_i / BCD] = 1'b0;
+                if (sch_bank_o[fb_i*BKW +: BKW] != BKW'(fb_i / BCD)) f_bank_const = 1'b0;
+                for (fb_j = 0; fb_j < NE; fb_j = fb_j + 1)
+                    if ((fb_i / BCD) != (fb_j / BCD) && sch_older_o[fb_i*NE + fb_j]) f_no_xgrp = 1'b0;
+            end
+        end
     end
 
     // =====================================================================

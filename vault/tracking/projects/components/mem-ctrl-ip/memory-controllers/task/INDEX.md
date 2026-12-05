@@ -1,11 +1,11 @@
 # memory-controllers — task lane
 
-**Next ID: MC-035** — never recycle a number.
+**Next ID: MC-036** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
+| [active/](active/) | 2 | in progress right now |
 | [closed/](closed/) | 29 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
@@ -19,9 +19,16 @@
 
 ## Active
 
+- **MC-035** -- pumice FR-FCFS on the multi-generator profiles (concurrent / multigen at 1.08x granite per
+  cycle) and page mode 0's close-on-drain done properly. Streaming cells are at the bus (0.90-0.94 columns /
+  cycle); the cut-1 row_major edge is the turn count; `mc_page_policy` `OPEN_DRAIN_ARM` (pumice on).
+  [active/MC-035.md](active/MC-035.md).
 - **MC-034** -- pumice's command CAMs split per bank: 8 CAMs a direction, each keyed `{row,col}`, a per-bank
   nomination then a cross-bank pick over 16 candidates, keeping combining, snarf and QoS. Owner 12-02: banks
-  4-6 deep, age order within a bank only, in `mc_storage_plane`. Out of MC-033. [active/MC-034.md](active/MC-034.md).
+  4-6 deep, age order within a bank only, in `mc_storage_plane`. Out of MC-033. 12-04 step 2: the per-bank CAM
+  store built (`BANK_CAM_DEPTH`, BANK_PICK, off by default, pooled CAM store bit-identical); proxy: depth 4 / 6
+  lose up to 50 / 30 %, depth 8-16 level with the pooled CAM store, and a deeper window buys FR-FCFS nothing
+  (pooled 32: 0.97-1.00); not taken, so no board build of it. [active/MC-034.md](active/MC-034.md).
 
 ## Deferred
 

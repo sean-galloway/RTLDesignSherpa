@@ -55,7 +55,11 @@ module formal_rd_cmd_cam #(
     parameter int RRD  = 8,    // RD_RET_DEPTH
     parameter int BKW  = 2,    // $clog2(NB)
     parameter int PTRW = 2,    // $clog2(NE)
-    parameter int TW   = 3     // $clog2(RRD)
+    parameter int TW   = 3,    // $clog2(RRD)
+    // BANK_CAM_DEPTH: 0 = the pooled CAM store's CAM; N > 0 = this CAM as half
+    // of the per-bank CAM store (memory-controllers MC-034), NE == NB * N.
+    // The `prove_bank` task sets NB 2, BCD 2, BKW 1.
+    parameter int BCD  = 0
 ) (
     input logic aclk,
     input logic aresetn
@@ -99,7 +103,8 @@ module formal_rd_cmd_cam #(
 
     mc_rd_cmd_cam #(
         .NUM_ENTRIES(NE), .N_SCHED_LU(NLU), .NUM_BANKS(NB), .ROW_WIDTH(RW),
-        .COL_WIDTH(CW), .AXI_ID_WIDTH(IW), .AGE_WIDTH(AGEW), .RD_RET_DEPTH(RRD)
+        .COL_WIDTH(CW), .AXI_ID_WIDTH(IW), .AGE_WIDTH(AGEW), .RD_RET_DEPTH(RRD),
+        .BANK_CAM_DEPTH(BCD)
     ) dut (
         .aclk(aclk), .aresetn(aresetn),
         .ins_valid_i(ins_valid_i), .ins_ready_o(ins_ready_o),
@@ -188,15 +193,30 @@ module formal_rd_cmd_cam #(
     // Loop-computed predicates, asserted ONCE each. A labelled assertion inside
     // a generate/for creates one cell per iteration with the same name, which
     // yosys rejects -- and an unlabelled one gives a failure you cannot name.
-    reg ok_irrefl, ok_antisym, ok_trans;
+    // Per-bank CAM store (BCD > 0): slot s belongs to bank s / BCD; the order
+    // is strict within a bank and absent across banks.
+    function automatic integer f_grp(input integer x);
+        f_grp = (BCD > 0) ? (x / BCD) : 0;
+    endfunction
+    reg ok_irrefl, ok_antisym, ok_trans, ok_xgrp, ok_bank_const;
+    reg [NB-1:0] f_grp_full;
     always @(*) begin
-        ok_irrefl = 1'b1; ok_antisym = 1'b1; ok_trans = 1'b1;
+        ok_irrefl = 1'b1; ok_antisym = 1'b1; ok_trans = 1'b1; ok_xgrp = 1'b1;
+        ok_bank_const = 1'b1;
+        for (i = 0; i < NB; i = i + 1) f_grp_full[i] = 1'b1;
         for (i = 0; i < NE; i = i + 1) begin
             if (sch_older_o[i*NE + i]) ok_irrefl = 1'b0;
+            if (BCD > 0) begin
+                if (!sch_valid_o[i]) f_grp_full[f_grp(i)] = 1'b0;
+                if (sch_bank_o[i*BKW +: BKW] != f_grp(i)) ok_bank_const = 1'b0;
+            end
             for (j = 0; j < NE; j = j + 1) begin
                 if (i != j && sch_valid_o[i] && sch_valid_o[j]
+                    && (f_grp(i) == f_grp(j))
                     && (sch_older_o[i*NE + j] == sch_older_o[j*NE + i]))
                     ok_antisym = 1'b0;
+                if ((f_grp(i) != f_grp(j)) && sch_older_o[i*NE + j])
+                    ok_xgrp = 1'b0;
                 for (k = 0; k < NE; k = k + 1)
                     if (sch_valid_o[i] && sch_valid_o[j] && sch_valid_o[k]
                         && sch_older_o[i*NE + j] && sch_older_o[j*NE + k]
@@ -206,10 +226,35 @@ module formal_rd_cmd_cam #(
         end
     end
 
+    // An insert lands in its own bank's group (BCD > 0): the slot that turns
+    // valid the cycle after an insert belongs to the inserted bank. A slot in
+    // another group would schedule the read against the wrong bank's records.
+    reg [BKW-1:0] f_pend_bank;
+    reg           f_pend_any;
+    always @(posedge aclk) begin
+        f_pend_any  <= aresetn && w_ins;
+        f_pend_bank <= ins_bank_i;
+    end
+    reg ok_landed;
+    always @(*) begin
+        ok_landed = 1'b1;
+        if (BCD > 0 && f_pend_any)
+            for (i = 0; i < NE; i = i + 1)
+                if (sch_valid_o[i] && !f_sch_valid_d[i] && (f_grp(i) != f_pend_bank))
+                    ok_landed = 1'b0;
+    end
+
     always @(posedge aclk) if (aresetn && f_past_valid > 2) begin
         // ins_ready_o is exactly "a slot is free": one early overwrites a live
         // read, one late stalls the intake for no reason.
-        a_ins_ready_is_free: assert (ins_ready_o == (sch_valid_o != {NE{1'b1}}));
+        if (BCD == 0)
+            a_ins_ready_is_free: assert (ins_ready_o == (sch_valid_o != {NE{1'b1}}));
+        // per-bank CAM store: exactly "the request's bank has a free slot"
+        if (BCD > 0)
+            a_ins_ready_is_bank_free: assert (ins_ready_o == !f_grp_full[ins_bank_i]);
+        a_no_cross_bank_order: assert (ok_xgrp);
+        a_bank_is_slot_group:  assert (ok_bank_const);
+        a_insert_lands_in_bank: assert (ok_landed);
 
         // FAMILY 2 -- the age-order matrix is a STRICT ORDER over valid
         // entries. sch_older_o replaces a 16-bit age compare on the arbiter's
@@ -241,5 +286,11 @@ module formal_rd_cmd_cam #(
         c_two_valid:   cover (sch_valid_o[0] && sch_valid_o[1]);
         c_lu_hit:      cover (|sched_lu_hit_o);
     end
+    // per-bank CAM store only: one bank full while another has room, with a
+    // request waiting (the admission the per-bank CAM store adds)
+    generate if (BCD > 0) begin : g_cover_bank
+        always @(posedge aclk) if (aresetn)
+            c_bank_full: cover (f_grp_full[0] && !f_grp_full[NB-1] && ins_valid_i);
+    end endgenerate
 
 endmodule

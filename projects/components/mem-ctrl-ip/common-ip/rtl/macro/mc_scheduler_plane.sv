@@ -81,6 +81,10 @@ module mc_scheduler_plane
     parameter bit FR_AP_DRAIN_OPEN  = 1'b0,
     parameter bit FR_ANRE_LANE      = 1'b0,
     parameter bit FR_REF_EARLY      = 1'b0,
+    // mc_page_policy OPEN_DRAIN_ARM (memory-controllers MC-035): the drain-close
+    // predictor also arms in page mode 0, and its history clears on a mode
+    // change. 0 = timer modes only, as before.
+    parameter bit PP_OPEN_DRAIN_ARM = 1'b0,
     parameter bit FR_RD_PRIO        = 1'b0,
     parameter int FR_WR_STARVE      = 512,
     parameter int FR_WR_BURST       = 128,
@@ -671,6 +675,7 @@ module mc_scheduler_plane
                 .ROW_WIDTH(ROW_WIDTH),
                 .HAS_TIMEOUT_CLOSE(PP_TIMEOUT_CLOSE),
                 .HAS_TELEMETRY    (PP_TELEMETRY),
+                .OPEN_DRAIN_ARM   (PP_OPEN_DRAIN_ARM),
                 // the bank-pick core's command row is a slot lookup at the end
                 // of its fire cone: the predictor reads it a cycle late (the
                 // parameter's note); the FR-FCFS core is unchanged

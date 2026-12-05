@@ -851,6 +851,36 @@ async def cocotb_test_pumice_perf(dut):
         drv.set_refresh_interval(t_refi)
         # One DRAM column command moves DRAM_BL device words.
         out["floors"] = _floors(timings, blen, DRAM_BL * DRAM_DEVICE_BYTES, clk_mhz)
+        # PERF_PROFILE=<name>: run a BOARD profile (pumice_char.RUN_PROFILES,
+        # e.g. multigen / concurrent / windows) through the board host's own
+        # run_profile, unmodified, at PERF_TXN_SCALE (the board runs 4000):
+        # the multi-generator profiles have no family form here. CHAR_CONFIGS /
+        # CHAR_FAMILIES narrow it exactly as on the board. Each record lands
+        # in families["<config>/<scenario>"] with the board CSV's cycle fields
+        # (memory-controllers MC-035, 2026-12-04).
+        prof = os.environ.get("PERF_PROFILE", "")
+        if prof:
+            recs = pc.run_profile(drv, prof,
+                                  txn_scale=int(os.environ.get("PERF_TXN_SCALE", "32"), 0),
+                                  clk_mhz=clk_mhz, do_leveling=False, timeout_s=600.0)
+            fam_names.clear()
+            for rec in recs:
+                key = f"{rec.config}/{rec.scenario.name}"
+                fam_names.append(key)
+                out["families"][key] = {
+                    "family": rec.scenario.family, "burst_len": rec.scenario.burst_len,
+                    "txn": rec.scenario.txn_count, "bytes_moved": int(rec.bytes_moved),
+                    "wr_ok": bool(rec.ok), "rd_ok": bool(rec.ok),
+                    "mismatched": int(rec.mismatched),
+                    "wr_cycles": int(rec.wr_cycles), "rd_cycles": int(rec.rd_cycles),
+                    "wr_util": 0.0, "rd_util": 0.0,
+                    "wr_bw_mb_s": round(rec.wr_bw_mb_s, 1), "rd_bw_mb_s": round(rec.rd_bw_mb_s, 1),
+                    "wr_lat_cyc": 0.0, "rd_lat_cyc": 0.0,
+                    "rd_lat_max": (rec.rd_lat.max if rec.rd_lat is not None else 0),
+                    "notes": list(rec.notes),
+                }
+            out["host_diag"] = diag
+            return out
         for fam_key in fam_names:
             out["families"][fam_key] = measure_family(fam_key)
         out["host_diag"] = diag
@@ -1068,6 +1098,14 @@ def _run_pumice_perf(request, over=None):
         "TEST_TXN": os.environ.get("TEST_TXN", "256"),
         "TEST_GAP": os.environ.get("TEST_GAP", "0"),
         "TEST_BURST_LEN": os.environ.get("TEST_BURST_LEN", "8"),
+        "PERF_PROFILE": os.environ.get("PERF_PROFILE", ""),
+        "PERF_TXN_SCALE": os.environ.get("PERF_TXN_SCALE", "32"),
+        "CHAR_CONFIGS": os.environ.get("CHAR_CONFIGS", ""),
+        "CHAR_FAMILIES": os.environ.get("CHAR_FAMILIES", ""),
+        # the profile path's ControllerConfig re-programs the read-path pair
+        # and the JEDEC derivation from these: pin them to the proxy's tuple
+        "TEST_RDDATA_DELAY": os.environ.get("TEST_RDDATA_DELAY", "0"),
+        "PUMICE_MC_CLK_HZ": os.environ.get("PUMICE_MC_CLK_HZ", str(FPGA_CLK_HZ)),
         "TEST_FAMILIES": os.environ.get("TEST_FAMILIES",
                                         "incremental,row_major,col_ilv,col_major"),
         "TEST_NUM_GEN": os.environ.get("TEST_NUM_GEN", "1"),

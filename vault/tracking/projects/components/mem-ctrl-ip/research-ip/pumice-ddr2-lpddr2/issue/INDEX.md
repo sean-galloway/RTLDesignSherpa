@@ -2,7 +2,7 @@
 
 # pumice — issues
 
-**Next ID: ISSUE-028** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-029** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed. It RESOLVES INTO a bug, a task, or a recorded no-action.
 
@@ -14,15 +14,17 @@ exactly one state by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 24 | done (kept for history) |
+| [closed/](closed/) | 25 | done (kept for history) |
 | [dropped/](dropped/) | 3 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-None.
+(none)
 
 ## Closed
+
+- **ISSUE-028** — CLOSED 2026-12-04 (test fixed): `test_pumice_core_refresh_credit` arm B's demand batches now overlap (next batch issued before the previous one's Bs return, disjoint id halves), and the arm fails if the refresh controller confirms idle inside the stretch; the zero-REF assertion is kept. Passes with `PP_OPEN_DRAIN_ARM` at both geometries; a removed postpone gate fails it at both. [closed/ISSUE-028.md](closed/ISSUE-028.md).
 
 - **ISSUE-027** — CLOSED 2026-11-03: HEAD missed the 50 MHz shipping point by 2.84 ns. The arbiter's QoS max was a 16-stage serial ripple at the end of the classify cone; a balanced tree (SAT-proven equal) closes 50 MHz at +0.057 ns, +0.134 with the TASK-047 lane; ASAP7 arbiter 3.27 -> 1.83 ns.
 

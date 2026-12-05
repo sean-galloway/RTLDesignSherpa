@@ -36,6 +36,7 @@ module pumice_core_tb_top
     parameter bit CLOSE_ON_DRAIN = 1'b1, // -G from DV: pumice close-on-drain A/B (TASK-044)
     parameter bit DUAL_ISSUE     = 1'b0, // -G from DV: build the row lane (TASK-047)
     parameter bit BANK_MC034     = 1'b0, // -G from DV: BANK_PICK with the memory-controllers MC-034 knobs on
+    parameter int BANK_CAM_DEPTH = 0,    // -G from DV: the per-bank CAM store, N slots per bank (memory-controllers MC-034); 0 = the pooled CAM store
     // -G from DV (PUMICE_FPGA_SKU=1): the board SKU's build knobs, all off there (memory-controllers MC-006)
     parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
@@ -195,6 +196,7 @@ module pumice_core_tb_top
         .HEAD_HIT_FIRST(BANK_MC034), .BANK_AP_DRAIN_ARMED(BANK_MC034),
         .BANK_AP_SIBLING_HOLD(BANK_MC034), .BANK_ROW_FIRE_STALE(BANK_MC034),
         .BANK_RD_PRIO(BANK_MC034),
+        .BANK_CAM_DEPTH(BANK_CAM_DEPTH),
         .WR_MERGE_EN   (WR_MERGE_EN),
         .RD_MERGE_EN   (RD_MERGE_EN),
         .HAS_SNARF     (HAS_SNARF),

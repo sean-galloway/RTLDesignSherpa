@@ -53,6 +53,17 @@ module mc_wr_data_cam #(
     // first (the FR-FCFS core does, across banks). Same fix as granite
     // BUG-001 on mc_bank_fifo_store.
     parameter bit B_AW_ORDER      = 1'b0,
+    // Per-bank CAM store (memory-controllers MC-034). 0 = the pooled CAM
+    // store: one CAM shared by every bank, as before, bit for bit. N > 0 =
+    // this CAM's half of the per-bank CAM store: NUM_ENTRIES is NUM_BANKS
+    // groups of N slots, slot i belonging to bank i / N: an admit takes a free
+    // slot of ITS bank's group (ins_ready_o names the request's bank), the
+    // bank field is the slot's constant, and the age-order matrix is kept only
+    // inside a group (cross-group bits constant 0). Snarf and merge match the
+    // full address, so their youngest-match stays inside one group; the merge
+    // id-clash scan still covers every slot. Write data stays in the shared
+    // N_SRAM_SLOTS pool (the entry indirects to its SRAM slot).
+    parameter int BANK_CAM_DEPTH      = 0,
 
     // Derived
     parameter int IW    = AXI_ID_WIDTH,
@@ -181,6 +192,11 @@ module mc_wr_data_cam #(
 );
 
     import mc_common_pkg::*;
+
+    localparam bit BANKED = (BANK_CAM_DEPTH > 0);
+    generate if (BANKED && (NUM_ENTRIES != NUM_BANKS * BANK_CAM_DEPTH)) begin : g_bad_depth
+        $error("mc_wr_data_cam: BANK_CAM_DEPTH > 0 needs NUM_ENTRIES == NUM_BANKS * BANK_CAM_DEPTH");
+    end endgenerate
 
     // ---- entry state -------------------------------------------------------
     logic                    r_valid [NUM_ENTRIES];
@@ -311,18 +327,51 @@ module mc_wr_data_cam #(
     logic [RQW-1:0]  r_if_pos;
     logic [RQW-1:0]  r_if_mgpos;
 
+    // The bank of a slot: stored (flat), or the slot's group (BANKED), where
+    // it is a constant and every compare against it folds.
+    logic [BKW-1:0] w_bank [NUM_ENTRIES];
+    always_comb
+        for (int i = 0; i < NUM_ENTRIES; i++)
+            w_bank[i] = BANKED ? BKW'(i / (BANKED ? BANK_CAM_DEPTH : 1)) : r_bank[i];
+
     // ---- free-slot allocation ----------------------------------------------
+    // w_*_free: for the admit (the request's bank group when BANKED).
+    // w_fb_*  : for a merge record's fill-time fallback, whose bank is the
+    //           fill head's (w_fq_bank); the same search when flat.
+    // w_alloc_slot: the slot either allocation writes this cycle (the two are
+    //           never in one cycle: ins_ready_o is held off under w_fb_alloc).
     logic            w_have_free;
     logic [PTRW-1:0] w_free_slot;
+    logic            w_fb_have_free;
+    logic [PTRW-1:0] w_fb_free_slot;
+    logic [PTRW-1:0] w_alloc_slot;
+    logic [BKW-1:0]  w_fq_bank;      // the fill head's bank (assigned from the fill FIFO below)
+    logic            w_fb_alloc;     // fill-time fallback allocation this cycle (merge section)
     always_comb begin
         w_have_free = 1'b0;
         w_free_slot = '0;
         for (int i = NUM_ENTRIES-1; i >= 0; i--)
-            if (!r_valid[i]) begin
+            if (!r_valid[i] && (!BANKED || (w_bank[i] == ins_bank_i))) begin
                 w_have_free = 1'b1;
                 w_free_slot = PTRW'(i);
             end
     end
+    generate if (BANKED) begin : g_fb_free
+        always_comb begin
+            w_fb_have_free = 1'b0;
+            w_fb_free_slot = '0;
+            for (int i = NUM_ENTRIES-1; i >= 0; i--)
+                if (!r_valid[i] && (w_bank[i] == w_fq_bank)) begin
+                    w_fb_have_free = 1'b1;
+                    w_fb_free_slot = PTRW'(i);
+                end
+        end
+        assign w_alloc_slot = w_fb_alloc ? w_fb_free_slot : w_free_slot;
+    end else begin : g_fb_flat
+        assign w_fb_have_free = w_have_free;
+        assign w_fb_free_slot = w_free_slot;
+        assign w_alloc_slot   = w_free_slot;
+    end endgenerate
 
     // ---- B release queue (B_AW_ORDER, pumice BUG-034) -------------------------
     // Sized to the outstanding-B bound below (DONE_Q_DEPTH), so it never fills.
@@ -346,7 +395,6 @@ module mc_wr_data_cam #(
     logic [PTRW-1:0]  w_fq_rd_slot;
     logic [FQW-1:0]   w_fq_wr_data,  w_fq_rd_data;
     logic             w_fq_merge;
-    logic [BKW-1:0]   w_fq_bank;
     logic [ROW_WIDTH-1:0] w_fq_row;
     logic [COL_WIDTH-1:0] w_fq_col;
     logic [IW-1:0]    w_fq_id;
@@ -363,13 +411,12 @@ module mc_wr_data_cam #(
     // entry can still be committed after we chose it -- the fill side handles it).
     logic [NUM_ENTRIES-1:0] w_mg_match;
     logic                   w_mg_found, w_mg_idclash, w_sn_idle, w_mg_hit;
-    logic                   w_fb_alloc;   // fill-time fallback allocation this cycle
     always_comb begin
         automatic logic [NUM_ENTRIES-1:0] yg;
         for (int i = 0; i < NUM_ENTRIES; i++)
             w_mg_match[i] = MERGE_EN && r_valid[i] && !r_sched[i] && !r_mgv[i] && !r_mgfill[i]
                             && !r_agg[i] && !ins_agg_i
-                            && (r_bank[i] == ins_bank_i) && (r_row[i] == ins_row_i)
+                            && (w_bank[i] == ins_bank_i) && (r_row[i] == ins_row_i)
                             && (r_col[i] == ins_col_i) && (r_id[i] == ins_id_i);
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             automatic logic y = 1'b1;
@@ -433,7 +480,7 @@ module mc_wr_data_cam #(
             w_mgt_match[i] = MERGE_EN && r_valid[i] && !r_sched[i] && !r_mgv[i] && !r_mgfill[i]
                              && !r_agg[i] && r_fdone[i]
                              && !(w_commit_fire && (commit_slot_i == PTRW'(i)))
-                             && (r_bank[i] == w_fq_bank) && (r_row[i] == w_fq_row)
+                             && (w_bank[i] == w_fq_bank) && (r_row[i] == w_fq_row)
                              && (r_col[i] == w_fq_col) && (r_id[i] == w_fq_id);
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             automatic logic y = 1'b1;
@@ -458,15 +505,15 @@ module mc_wr_data_cam #(
     assign w_fill_merge_now = w_fq_merge && w_mgt_found && !w_mgt_idclash && w_sn_idle;
     assign w_fill_merge     = w_fill_first ? w_fill_merge_now : r_fill_merge;
     assign w_fill_eslot     = w_fill_first ? (w_fill_merge_now ? w_mgt_slot
-                                             : (w_fq_merge ? w_free_slot : w_fq_rd_slot))
+                                             : (w_fq_merge ? w_fb_free_slot : w_fq_rd_slot))
                                            : r_fill_eslot;
     // a merge record whose target is gone allocates its own entry on its first beat
     assign w_fb_alloc = w_fq_rd_valid && w_fill_first && w_fq_merge && !w_fill_merge_now
-                        && wd_valid_i && w_have_free && w_slot_free_found;
+                        && wd_valid_i && w_fb_have_free && w_slot_free_found;
     assign wd_ready_o = w_fq_rd_valid
                         && (!w_fill_first
                             || (w_fill_merge_now ? 1'b1
-                                : (w_slot_free_found && (!w_fq_merge || w_have_free))));
+                                : (w_slot_free_found && (!w_fq_merge || w_fb_have_free))));
     logic w_wd_fire;
     assign w_wd_fire = wd_valid_i && wd_ready_o;
     assign w_fq_rd_ready = w_wd_fire && wd_last_i;
@@ -509,7 +556,7 @@ module mc_wr_data_cam #(
         for (int i = 0; i < NUM_ENTRIES; i++)
             w_sn_match[i] = r_valid[i] && r_fdone[i] && !r_sched[i]
                             && (r_id[i]   == r_sp_id)
-                            && (r_bank[i] == r_sp_bank)
+                            && (w_bank[i] == r_sp_bank)
                             && (r_row[i]  == r_sp_row)
                             && (r_col[i]  == r_sp_col);
         for (int i = 0; i < NUM_ENTRIES; i++) begin
@@ -545,7 +592,7 @@ module mc_wr_data_cam #(
     end
     assign oldest_valid_o = w_old_found;
     assign oldest_slot_o  = w_old_slot;
-    assign oldest_bank_o  = r_bank[w_old_slot];
+    assign oldest_bank_o  = w_bank[w_old_slot];
     assign oldest_row_o   = r_row[w_old_slot];
     assign oldest_col_o   = r_col[w_old_slot];
     assign oldest_id_o    = r_id[w_old_slot];
@@ -562,7 +609,7 @@ module mc_wr_data_cam #(
             qbank = sched_lu_bank_i[j*BKW +: BKW];
             qrow  = sched_lu_row_i [j*ROW_WIDTH +: ROW_WIDTH];
             for (int i = 0; i < NUM_ENTRIES; i++) begin
-                if (r_valid[i] && r_fdone[i] && !r_sched[i] && r_bank[i] == qbank && r_row[i] == qrow) begin
+                if (r_valid[i] && r_fdone[i] && !r_sched[i] && w_bank[i] == qbank && r_row[i] == qrow) begin
                     if (!found || w_rel[i] > best) begin
                         found = 1'b1; best = w_rel[i]; slot = PTRW'(i);
                     end
@@ -615,7 +662,7 @@ module mc_wr_data_cam #(
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             sch_valid_o[i]                       = r_valid[i] && r_fdone[i] && !r_sched[i];
             sch_pend_o [i]                       = r_valid[i] && !r_fdone[i];
-            sch_bank_o [i*BKW       +: BKW]      = r_bank[i];
+            sch_bank_o [i*BKW       +: BKW]      = w_bank[i];
             sch_row_o  [i*ROW_WIDTH +: ROW_WIDTH] = r_row[i];
             sch_col_o  [i*COL_WIDTH +: COL_WIDTH] = r_col[i];
             sch_older_o[i*NUM_ENTRIES +: NUM_ENTRIES] = r_older[i];
@@ -636,7 +683,7 @@ module mc_wr_data_cam #(
             for (int i = 0; i < NUM_ENTRIES; i++)
                 r_age_exceed[i] <= r_valid[i] && (age_thresh_i != 8'd0)
                                 && (w_rel[i] >= AGE_WIDTH'({age_thresh_i, 4'h0}));
-            if (w_ins_alloc || w_fb_alloc) r_age_exceed[w_free_slot] <= 1'b0;
+            if (w_ins_alloc || w_fb_alloc) r_age_exceed[w_alloc_slot] <= 1'b0;
         end
     )
 
@@ -866,17 +913,17 @@ module mc_wr_data_cam #(
     // -------------------------------------------------------------------------
     always_ff @(posedge aclk) begin
         if (w_ins_alloc || w_fb_alloc) begin
-            r_bank [w_free_slot] <= w_fb_alloc ? w_fq_bank : ins_bank_i;
-            r_row  [w_free_slot] <= w_fb_alloc ? w_fq_row  : ins_row_i;
-            r_col  [w_free_slot] <= w_fb_alloc ? w_fq_col  : ins_col_i;
-            r_id   [w_free_slot] <= w_fb_alloc ? w_fq_id   : ins_id_i;
-            r_qos  [w_free_slot] <= w_fb_alloc ? w_fq_qos  : ins_qos_i;
-            r_age  [w_free_slot] <= r_age_ctr;
-            r_agg  [w_free_slot] <= w_fb_alloc ? 1'b0 : ins_agg_i;
-            r_last [w_free_slot] <= w_fb_alloc ? 1'b1 : ins_last_i;
+            r_bank [w_alloc_slot] <= w_fb_alloc ? w_fq_bank : ins_bank_i;
+            r_row  [w_alloc_slot] <= w_fb_alloc ? w_fq_row  : ins_row_i;
+            r_col  [w_alloc_slot] <= w_fb_alloc ? w_fq_col  : ins_col_i;
+            r_id   [w_alloc_slot] <= w_fb_alloc ? w_fq_id   : ins_id_i;
+            r_qos  [w_alloc_slot] <= w_fb_alloc ? w_fq_qos  : ins_qos_i;
+            r_age  [w_alloc_slot] <= r_age_ctr;
+            r_agg  [w_alloc_slot] <= w_fb_alloc ? 1'b0 : ins_agg_i;
+            r_last [w_alloc_slot] <= w_fb_alloc ? 1'b1 : ins_last_i;
             // the B's release position: taken at admit (a fallback allocation
             // carries its merge record's); a non-last chunk's value is unused
-            r_pos  [w_free_slot] <= w_fb_alloc ? w_fq_pos : r_rq_wr;
+            r_pos  [w_alloc_slot] <= w_fb_alloc ? w_fq_pos : r_rq_wr;
         end
         if (w_b_owed) r_rq_id[r_rq_wr] <= ins_id_i;
     end
@@ -957,15 +1004,19 @@ module mc_wr_data_cam #(
                 // a normal insert, or a merge record whose target is gone allocating
                 // its own entry at its first data beat (never both in one cycle:
                 // ins_ready_o is held off while w_fb_alloc)
-                r_valid[w_free_slot] <= 1'b1;
-                r_fdone[w_free_slot] <= 1'b0;
-                r_mgv  [w_free_slot] <= 1'b0;
-                r_mgfill[w_free_slot] <= 1'b0;
+                r_valid[w_alloc_slot] <= 1'b1;
+                r_fdone[w_alloc_slot] <= 1'b0;
+                r_mgv  [w_alloc_slot] <= 1'b0;
+                r_mgfill[w_alloc_slot] <= 1'b0;
                 // age matrix: the new slot is the YOUNGEST -> older than nobody,
                 // and every other slot is older than it.
                 for (int j = 0; j < NUM_ENTRIES; j++) begin
-                    r_older[w_free_slot][j] <= 1'b0;
-                    if (j != int'(w_free_slot)) r_older[j][w_free_slot] <= 1'b1;
+                    r_older[w_alloc_slot][j] <= 1'b0;
+                    // BANKED: only the slots of its bank group; cross-group
+                    // bits never leave reset 0
+                    if ((j != int'(w_alloc_slot))
+                        && (!BANKED || (w_bank[j] == (w_fb_alloc ? w_fq_bank : ins_bank_i))))
+                        r_older[j][w_alloc_slot] <= 1'b1;
                 end
             end
 

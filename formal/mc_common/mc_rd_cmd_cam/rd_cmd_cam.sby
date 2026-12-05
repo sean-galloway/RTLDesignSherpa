@@ -2,11 +2,16 @@
 prove
 prove_bmc
 cover
+prove_bank
+cover_bank
 
 [options]
 # 4 entries: filling the window, ordering it and issuing takes ~12 cycles.
 # 24 leaves room for the tracked slot to be inserted, aged and issued.
 prove: mode prove
+prove_bank: mode prove
+cover_bank: mode cover
+cover_bank: depth 24
 prove_bmc: mode bmc
 prove_bmc: depth 24
 cover: mode cover
@@ -14,12 +19,17 @@ cover: depth 24
 
 [engines]
 prove: abc pdr
+prove_bank: abc pdr
+cover_bank: smtbmc bitwuzla
 prove_bmc: smtbmc bitwuzla
 cover: smtbmc bitwuzla
 
 [script]
 read_verilog -formal cam_flat.v
 read -formal -sv formal_rd_cmd_cam.sv
+# the per-bank CAM store (memory-controllers MC-034): 2 banks x 2 slots
+prove_bank: chparam -set NB 2 -set BKW 1 -set BCD 2 formal_rd_cmd_cam
+cover_bank: chparam -set NB 2 -set BKW 1 -set BCD 2 formal_rd_cmd_cam
 prep -top formal_rd_cmd_cam
 
 [files]

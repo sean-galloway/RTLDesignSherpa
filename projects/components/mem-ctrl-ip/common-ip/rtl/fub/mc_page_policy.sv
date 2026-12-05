@@ -78,6 +78,20 @@ module mc_page_policy
     // when it fires and a cycle later). The telemetry counts the same events a
     // cycle later. Default 0: the FR-FCFS core and pumice are unchanged.
     parameter bit PRED_CMD_REG       = 1'b0,
+    // OPEN_DRAIN_ARM (memory-controllers MC-035): the predictor also runs in
+    // page mode 0 (the legacy policy field; the board's open_page preset),
+    // and drain_close_ok_o arms there exactly as in fixed_open -- a bank
+    // whose rows are short-lived and followed by a different row closes on
+    // its last visible column; a stream's long rows stay open. No idle
+    // timeout in mode 0 (timeout_pre_req_o stays fixed_open / drain_timeout
+    // only). The predictor's history is also cleared on every policy_mode
+    // change, so a mode never inherits another's evidence: mode-0
+    // auto-precharges no longer read as predicted closes once fixed_open is
+    // selected (the keep-open veto that failed pumice_core fixed_open under
+    // the arbiter's ungated mode-0 close, BUG-007's AP_DRAIN_OPEN). Before
+    // this the FR-FCFS core paid a demand PRE for every row in mode 0. 0 =
+    // the predictor gathers and arms in the timer modes only, as before.
+    parameter bit OPEN_DRAIN_ARM     = 1'b0,
     parameter int BKW = $clog2(NUM_BANKS),
     parameter int RKW = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1
 ) (
@@ -254,6 +268,17 @@ module mc_page_policy
                        || (policy_mode_i == MODE_FIXED_OPEN);
     assign w_timeout_on = (policy_mode_i == MODE_FIXED_OPEN)
                        || (policy_mode_i == MODE_DRAIN_TIMEOUT);
+
+    // The predictor's on switch (OPEN_DRAIN_ARM adds page mode 0) and the
+    // mode-change strobe that clears its history (OPEN_DRAIN_ARM only).
+    logic       w_arm_on, w_mode_chg;
+    logic [2:0] r_mode_q;
+    assign w_arm_on   = w_timeout_on || (OPEN_DRAIN_ARM && (policy_mode_i == MODE_DEFAULT));
+    assign w_mode_chg = OPEN_DRAIN_ARM && (policy_mode_i != r_mode_q);
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) r_mode_q <= '0;
+        else                        r_mode_q <= policy_mode_i;
+    )
 
     // ---- auto-precharge decision -------------------------------------------
     // ONE producer now: static_close. The predictor path (mode 5) and its
@@ -443,7 +468,7 @@ module mc_page_policy
                 // that says nothing about this mode's traffic (the board-
                 // geometry paging sweep lost 17 % of its 8-bank window to one
                 // auto-precharge per bank, 2026-10-23).
-                if (!w_timeout_on) begin
+                if (!w_arm_on) begin
                     r_last_vld[b]  <= 1'b0;
                     r_drain_arm[b] <= 1'b0;
                     r_row_cols[b]  <= '0;
@@ -497,7 +522,16 @@ module mc_page_policy
                 end else if (w_is_col && (int'(w_pc_bank) == b)
                              && (r_row_cols[b] != {COLCW{1'b1}}))
                     r_row_cols[b]  <= r_row_cols[b] + COLCW'(1);
-                if (!w_timeout_on) r_keep_open[b] <= 1'b0;
+                if (!w_arm_on) r_keep_open[b] <= 1'b0;
+                // OPEN_DRAIN_ARM: a mode change starts the evidence afresh
+                if (w_mode_chg) begin
+                    r_last_vld[b]  <= 1'b0;
+                    r_drain_arm[b] <= 1'b0;
+                    r_row_cols[b]  <= '0;
+                    r_keep_open[b] <= 1'b0;
+                    r_to_closed[b] <= 1'b0;
+                    r_ap_closed[b] <= 1'b0;
+                end
             end
         end
     end)
@@ -506,7 +540,7 @@ module mc_page_policy
     // a flop (it muxes this by the selected column's bank)
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) drain_close_ok_o <= '0;
-        else                        drain_close_ok_o <= {NUM_BANKS{w_timeout_on}} & r_drain_arm & ~r_keep_open;
+        else                        drain_close_ok_o <= {NUM_BANKS{w_arm_on}} & r_drain_arm & ~r_keep_open;
     )
 
     generate if (HAS_TIMEOUT_CLOSE) begin : g_timeout

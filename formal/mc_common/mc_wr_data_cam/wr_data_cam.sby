@@ -4,6 +4,9 @@ prove_f2
 prove_f3
 mut_f3_bao0
 cover
+prove_bank_f1
+prove_bank_f2
+prove_bank_f3
 
 [options]
 # Small geometry (NE=2, BEATS=2): a complete fill/land/commit/drain cycle is
@@ -20,6 +23,12 @@ prove_f3: mode bmc
 prove_f3: depth 22
 mut_f3_bao0: mode bmc
 mut_f3_bao0: depth 22
+prove_bank_f1: mode bmc
+prove_bank_f1: depth 20
+prove_bank_f2: mode bmc
+prove_bank_f2: depth 20
+prove_bank_f3: mode bmc
+prove_bank_f3: depth 22
 cover: mode cover
 cover: depth 26
 
@@ -29,6 +38,9 @@ prove_f2: smtbmc bitwuzla
 prove_f3: smtbmc bitwuzla
 mut_f3_bao0: smtbmc bitwuzla
 cover: smtbmc bitwuzla
+prove_bank_f1: smtbmc bitwuzla
+prove_bank_f2: smtbmc bitwuzla
+prove_bank_f3: smtbmc bitwuzla
 
 [script]
 read_verilog -formal wr_flat.v
@@ -43,6 +55,13 @@ prove_f2: prep -top formal_wr_data_cam
 prove_f3: prep -top formal_wr_data_cam
 mut_f3_bao0: prep -top formal_wr_data_cam
 cover:    prep -top formal_wr_data_cam
+# the per-bank CAM store (memory-controllers MC-034): 2 banks x 1 slot
+prove_bank_f1: chparam -set FAMILY1 1 -set FAMILY2 0 -set BCD 1 formal_wr_data_cam
+prove_bank_f2: chparam -set FAMILY1 0 -set FAMILY2 1 -set BCD 1 formal_wr_data_cam
+prove_bank_f3: chparam -set FAMILY1 0 -set FAMILY2 0 -set FAMILY3 1 -set BAO 1 -set BCD 1 formal_wr_data_cam
+prove_bank_f1: prep -top formal_wr_data_cam
+prove_bank_f2: prep -top formal_wr_data_cam
+prove_bank_f3: prep -top formal_wr_data_cam
 
 [files]
 formal_wr_data_cam.sv

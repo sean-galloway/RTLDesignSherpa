@@ -63,6 +63,13 @@ module mc_bank_head_records
     // that holds an age-exceeded candidate ranks by age alone (the FR-FCFS
     // starvation bound). 0 = the oldest-first records, bit-identical.
     parameter bit HIT_FIRST   = 1'b0,
+    // BANK_CAM_DEPTH (memory-controllers MC-034): the backend is the per-bank
+    // CAM store (mc_rd_cmd_cam / mc_wr_data_cam BANK_CAM_DEPTH), slot i in bank
+    // i / BANK_CAM_DEPTH, and its age matrix holds only same-group bits. The
+    // records then scan each bank's own BANK_CAM_DEPTH slots: no bank compare, a
+    // D x D rank per bank instead of N x N. 0 = the pooled CAM store (or the
+    // per-bank age-FIFO store's vectors): any entry in any bank, as before.
+    parameter int BANK_CAM_DEPTH  = 0,
     // Derived
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1
@@ -91,97 +98,172 @@ module mc_bank_head_records
 
     localparam int CNTW = $clog2(NUM_ENTRIES + 1);
 
-    // ---- per-entry "a younger same-bank same-row entry exists behind me" --
-    // Bank- and row-equality over entry pairs, independent of which bank is
-    // being scanned, so it is computed once per entry (N*(N-1) compares) and
-    // picked up by the per-bank mux below like any other entry field.
-    logic [NUM_ENTRIES-1:0] w_bsr;
-    always_comb begin
-        for (int i = 0; i < NUM_ENTRIES; i++) begin
-            w_bsr[i] = 1'b0;
-            for (int j = 0; j < NUM_ENTRIES; j++) begin
-                if ((j != i) && (sch_valid_i[j] || sch_pend_i[j])
-                    && sch_older_i[i*NUM_ENTRIES + j]                       // i older than j
-                    && (sch_bank_i[j*BKW +: BKW] == sch_bank_i[i*BKW +: BKW])
-                    && (sch_row_i[j*ROW_WIDTH +: ROW_WIDTH] == sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]))
-                    w_bsr[i] = 1'b1;
-            end
-        end
-    end
-
-    // ---- per-entry row hit against the scheduler's registered row image ----
-    // One compare per entry (N of them), picked up by the per-bank mux like
-    // any other field; registered with the record it describes.
-    logic [NUM_ENTRIES-1:0] w_hit;
-    always_comb begin
-        for (int i = 0; i < NUM_ENTRIES; i++) begin
-            automatic logic [BKW-1:0] bk = sch_bank_i[i*BKW +: BKW];
-            w_hit[i] = bank_row_active_i[bk]
-                    && (sch_row_i[i*ROW_WIDTH +: ROW_WIDTH] == bank_open_row_i[bk*ROW_WIDTH +: ROW_WIDTH]);
-        end
-    end
-
-    // ---- per-bank candidate masks and per-entry "older candidates" counts --
-    // n_older[b][i] = number of candidates of bank b inserted before entry i.
-    // head  = candidate with n_older == 0; head2 = candidate with n_older == 1.
-    // NUM_ENTRIES-wide popcounts, one per (bank, entry): shallow, and the
-    // result is registered, so the cone never leaves this module.
     mc_head_rec_t [NUM_BANKS-1:0] w_head, w_head2;
 
-    always_comb begin
-        for (int b = 0; b < NUM_BANKS; b++) begin
-            automatic logic [NUM_ENTRIES-1:0] cand;
-            automatic logic [CNTW-1:0]        n_cand;
-            automatic mc_head_rec_t           h, h2;
-            automatic logic                   any_exc;
-            automatic logic [NUM_ENTRIES-1:0] hf;     // effective hit for the rank (HIT_FIRST)
-            h  = '0;
-            h2 = '0;
-            n_cand = '0;
-            any_exc = 1'b0;
-            for (int i = 0; i < NUM_ENTRIES; i++) begin
-                cand[i] = sch_valid_i[i] && (sch_bank_i[i*BKW +: BKW] == BKW'(b));
-                n_cand  = n_cand + (cand[i] ? CNTW'(1) : CNTW'(0));
-                if (cand[i] && sch_age_exceed_i[i]) any_exc = 1'b1;
-            end
-            for (int i = 0; i < NUM_ENTRIES; i++)
-                hf[i] = HIT_FIRST && !any_exc && w_hit[i];
-            for (int i = 0; i < NUM_ENTRIES; i++) begin
-                automatic logic [CNTW-1:0] n_older;
-                n_older = '0;
-                // n_older = candidates ranked ahead of i: a hit ahead of a
-                // miss, otherwise insert order (hf is all-0 without HIT_FIRST)
-                for (int j = 0; j < NUM_ENTRIES; j++) begin
-                    if ((j != i) && cand[j]
-                        && ((hf[j] && !hf[i])
-                            || ((hf[j] == hf[i]) && sch_older_i[j*NUM_ENTRIES + i])))
-                        n_older = n_older + CNTW'(1);
-                end
-                if (cand[i] && (n_older == '0)) begin
-                    h.vld             = 1'b1;
-                    h.row             = MC_HEAD_ROW_W'(sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]);
-                    h.col             = MC_HEAD_COL_W'(sch_col_i[i*COL_WIDTH +: COL_WIDTH]);
-                    h.slot            = MC_HEAD_SLOT_W'(i);
-                    h.behind_same_row = w_bsr[i];
-                    h.age_exceed      = sch_age_exceed_i[i];
-                    h.hit             = w_hit[i];
-                end
-                if (cand[i] && (n_older == CNTW'(1))) begin
-                    h2.vld             = 1'b1;
-                    h2.row             = MC_HEAD_ROW_W'(sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]);
-                    h2.col             = MC_HEAD_COL_W'(sch_col_i[i*COL_WIDTH +: COL_WIDTH]);
-                    h2.slot            = MC_HEAD_SLOT_W'(i);
-                    h2.behind_same_row = w_bsr[i];
-                    h2.age_exceed      = sch_age_exceed_i[i];
-                    h2.hit             = w_hit[i];
-                end
-            end
-            h.behind_empty  = h.vld  && (n_cand == CNTW'(1));
-            h2.behind_empty = h2.vld && (n_cand == CNTW'(2));
-            w_head [b] = h;
-            w_head2[b] = h2;
+    // ---- BANKED: each bank's group of BANK_CAM_DEPTH slots, ranked alone ------
+    localparam int GD   = (BANK_CAM_DEPTH > 0) ? BANK_CAM_DEPTH : 1;
+    localparam int GCNTW = $clog2(GD + 1);
+    generate if (BANK_CAM_DEPTH > 0) begin : g_banked
+        if (NUM_ENTRIES != NUM_BANKS * BANK_CAM_DEPTH) begin : g_bad_depth
+            $error("mc_bank_head_records: BANK_CAM_DEPTH > 0 needs NUM_ENTRIES == NUM_BANKS * BANK_CAM_DEPTH");
         end
-    end
+        always_comb begin
+            for (int b = 0; b < NUM_BANKS; b++) begin
+                automatic logic [GD-1:0]    cand, hit, bsr, hf;
+                automatic logic [GCNTW-1:0] n_cand;
+                automatic logic             any_exc;
+                automatic mc_head_rec_t     h, h2;
+                h  = '0;
+                h2 = '0;
+                n_cand  = '0;
+                any_exc = 1'b0;
+                for (int k = 0; k < GD; k++) begin
+                    automatic int i = b * GD + k;
+                    cand[k] = sch_valid_i[i];
+                    n_cand  = n_cand + (cand[k] ? GCNTW'(1) : GCNTW'(0));
+                    if (cand[k] && sch_age_exceed_i[i]) any_exc = 1'b1;
+                    hit[k]  = bank_row_active_i[b]
+                           && (sch_row_i[i*ROW_WIDTH +: ROW_WIDTH] == bank_open_row_i[b*ROW_WIDTH +: ROW_WIDTH]);
+                    bsr[k]  = 1'b0;
+                    for (int m = 0; m < GD; m++) begin
+                        automatic int j = b * GD + m;
+                        if ((m != k) && (sch_valid_i[j] || sch_pend_i[j])
+                            && sch_older_i[i*NUM_ENTRIES + j]
+                            && (sch_row_i[j*ROW_WIDTH +: ROW_WIDTH] == sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]))
+                            bsr[k] = 1'b1;
+                    end
+                end
+                for (int k = 0; k < GD; k++)
+                    hf[k] = HIT_FIRST && !any_exc && hit[k];
+                for (int k = 0; k < GD; k++) begin
+                    automatic int i = b * GD + k;
+                    automatic logic [GCNTW-1:0] n_older;
+                    n_older = '0;
+                    for (int m = 0; m < GD; m++) begin
+                        automatic int j = b * GD + m;
+                        if ((m != k) && cand[m]
+                            && ((hf[m] && !hf[k])
+                                || ((hf[m] == hf[k]) && sch_older_i[j*NUM_ENTRIES + i])))
+                            n_older = n_older + GCNTW'(1);
+                    end
+                    if (cand[k] && (n_older == '0)) begin
+                        h.vld             = 1'b1;
+                        h.row             = MC_HEAD_ROW_W'(sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]);
+                        h.col             = MC_HEAD_COL_W'(sch_col_i[i*COL_WIDTH +: COL_WIDTH]);
+                        h.slot            = MC_HEAD_SLOT_W'(i);
+                        h.behind_same_row = bsr[k];
+                        h.age_exceed      = sch_age_exceed_i[i];
+                        h.hit             = hit[k];
+                    end
+                    if (cand[k] && (n_older == GCNTW'(1))) begin
+                        h2.vld             = 1'b1;
+                        h2.row             = MC_HEAD_ROW_W'(sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]);
+                        h2.col             = MC_HEAD_COL_W'(sch_col_i[i*COL_WIDTH +: COL_WIDTH]);
+                        h2.slot            = MC_HEAD_SLOT_W'(i);
+                        h2.behind_same_row = bsr[k];
+                        h2.age_exceed      = sch_age_exceed_i[i];
+                        h2.hit             = hit[k];
+                    end
+                end
+                h.behind_empty  = h.vld  && (n_cand == GCNTW'(1));
+                h2.behind_empty = h2.vld && (n_cand == GCNTW'(2));
+                w_head [b] = h;
+                w_head2[b] = h2;
+            end
+        end
+        wire _unused_bank = &{1'b0, sch_bank_i};
+    end else begin : g_flat
+        // ---- per-entry "a younger same-bank same-row entry exists behind me" --
+        // Bank- and row-equality over entry pairs, independent of which bank is
+        // being scanned, so it is computed once per entry (N*(N-1) compares) and
+        // picked up by the per-bank mux below like any other entry field.
+        logic [NUM_ENTRIES-1:0] w_bsr;
+        always_comb begin
+            for (int i = 0; i < NUM_ENTRIES; i++) begin
+                w_bsr[i] = 1'b0;
+                for (int j = 0; j < NUM_ENTRIES; j++) begin
+                    if ((j != i) && (sch_valid_i[j] || sch_pend_i[j])
+                        && sch_older_i[i*NUM_ENTRIES + j]                       // i older than j
+                        && (sch_bank_i[j*BKW +: BKW] == sch_bank_i[i*BKW +: BKW])
+                        && (sch_row_i[j*ROW_WIDTH +: ROW_WIDTH] == sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]))
+                        w_bsr[i] = 1'b1;
+                end
+            end
+        end
+
+        // ---- per-entry row hit against the scheduler's registered row image ----
+        // One compare per entry (N of them), picked up by the per-bank mux like
+        // any other field; registered with the record it describes.
+        logic [NUM_ENTRIES-1:0] w_hit;
+        always_comb begin
+            for (int i = 0; i < NUM_ENTRIES; i++) begin
+                automatic logic [BKW-1:0] bk = sch_bank_i[i*BKW +: BKW];
+                w_hit[i] = bank_row_active_i[bk]
+                        && (sch_row_i[i*ROW_WIDTH +: ROW_WIDTH] == bank_open_row_i[bk*ROW_WIDTH +: ROW_WIDTH]);
+            end
+        end
+
+        // ---- per-bank candidate masks and per-entry "older candidates" counts --
+        // n_older[b][i] = number of candidates of bank b inserted before entry i.
+        // head  = candidate with n_older == 0; head2 = candidate with n_older == 1.
+        // NUM_ENTRIES-wide popcounts, one per (bank, entry): shallow, and the
+        // result is registered, so the cone never leaves this module.
+
+        always_comb begin
+            for (int b = 0; b < NUM_BANKS; b++) begin
+                automatic logic [NUM_ENTRIES-1:0] cand;
+                automatic logic [CNTW-1:0]        n_cand;
+                automatic mc_head_rec_t           h, h2;
+                automatic logic                   any_exc;
+                automatic logic [NUM_ENTRIES-1:0] hf;     // effective hit for the rank (HIT_FIRST)
+                h  = '0;
+                h2 = '0;
+                n_cand = '0;
+                any_exc = 1'b0;
+                for (int i = 0; i < NUM_ENTRIES; i++) begin
+                    cand[i] = sch_valid_i[i] && (sch_bank_i[i*BKW +: BKW] == BKW'(b));
+                    n_cand  = n_cand + (cand[i] ? CNTW'(1) : CNTW'(0));
+                    if (cand[i] && sch_age_exceed_i[i]) any_exc = 1'b1;
+                end
+                for (int i = 0; i < NUM_ENTRIES; i++)
+                    hf[i] = HIT_FIRST && !any_exc && w_hit[i];
+                for (int i = 0; i < NUM_ENTRIES; i++) begin
+                    automatic logic [CNTW-1:0] n_older;
+                    n_older = '0;
+                    // n_older = candidates ranked ahead of i: a hit ahead of a
+                    // miss, otherwise insert order (hf is all-0 without HIT_FIRST)
+                    for (int j = 0; j < NUM_ENTRIES; j++) begin
+                        if ((j != i) && cand[j]
+                            && ((hf[j] && !hf[i])
+                                || ((hf[j] == hf[i]) && sch_older_i[j*NUM_ENTRIES + i])))
+                            n_older = n_older + CNTW'(1);
+                    end
+                    if (cand[i] && (n_older == '0)) begin
+                        h.vld             = 1'b1;
+                        h.row             = MC_HEAD_ROW_W'(sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]);
+                        h.col             = MC_HEAD_COL_W'(sch_col_i[i*COL_WIDTH +: COL_WIDTH]);
+                        h.slot            = MC_HEAD_SLOT_W'(i);
+                        h.behind_same_row = w_bsr[i];
+                        h.age_exceed      = sch_age_exceed_i[i];
+                        h.hit             = w_hit[i];
+                    end
+                    if (cand[i] && (n_older == CNTW'(1))) begin
+                        h2.vld             = 1'b1;
+                        h2.row             = MC_HEAD_ROW_W'(sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]);
+                        h2.col             = MC_HEAD_COL_W'(sch_col_i[i*COL_WIDTH +: COL_WIDTH]);
+                        h2.slot            = MC_HEAD_SLOT_W'(i);
+                        h2.behind_same_row = w_bsr[i];
+                        h2.age_exceed      = sch_age_exceed_i[i];
+                        h2.hit             = w_hit[i];
+                    end
+                end
+                h.behind_empty  = h.vld  && (n_cand == CNTW'(1));
+                h2.behind_empty = h2.vld && (n_cand == CNTW'(2));
+                w_head [b] = h;
+                w_head2[b] = h2;
+            end
+        end
+    end endgenerate
 
     // ---- the registered edge --------------------------------------------
     `ALWAYS_FF_RST(clk, rst_n,
