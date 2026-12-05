@@ -1,0 +1,5 @@
+config,scenario,family,burst_len,txn_count,gap,id_mode,ok,mismatched,bytes_moved,clk_mhz,wr_cycles,wr_util,wr_bw_mb_s,rd_cycles,rd_util,rd_bw_mb_s,rd_avg_latency_cyc,rd_hist_total,rd_hist_gap,threads,notes,rd_lat_mean,rd_lat_min,rd_lat_max
+litedram,incremental_bl8,incremental,8,32000,0,0,1,0,4096000,75.0,1649234,0.0085,93.13,1649234,0.0171,186.27,91.54,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x200000",,,
+litedram,row_major_bl8,row_major,8,32000,0,0,1,0,4096000,75.0,1455818,0.0093,105.51,1455818,0.0186,211.02,81.63,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x800",,,
+litedram,col_major_bl8,col_major,8,32000,0,0,1,0,4096000,75.0,1638542,0.0085,93.74,1638542,0.0170,187.48,122.20,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x2000000",,,
+litedram,col_major_interleaved_bl8,col_major_interleaved,8,32000,0,0,1,0,4096000,75.0,1869484,0.0085,82.16,1869484,0.0171,164.32,121.65,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x2000000",,,

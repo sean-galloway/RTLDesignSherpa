@@ -114,7 +114,7 @@ re-measured 2026-10-03, `build-perf/reports/char_postfix_2026-10-03.csv`;
 600 MB/s pin rate under a page-friendly pattern at a burst length long enough to
 amortize the activate. (That is pumice, measured 2026-10-03. For the current
 figures of all three controllers -- LiteDRAM, granite and pumice -- see
-`char_results/compare_three_way_2026-11-30.md`.)
+`char_results/compare_three_way_2026-12-05.md`.)
 
 ---
 

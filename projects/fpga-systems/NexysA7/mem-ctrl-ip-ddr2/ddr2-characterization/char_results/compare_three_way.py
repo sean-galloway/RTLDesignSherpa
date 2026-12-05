@@ -33,6 +33,26 @@ MCS = ("granite", "pumice")
 
 Cell = tuple[float, float]          # (write MB/s, read MB/s)
 
+# Re-runs that replace one profile of a controller's set: (controller, tag,
+# profile) -> (tag, date). memory-controllers ISSUE-013 (2026-12-05): before
+# then the host checked only reader 0 of a multi-reader cell, and the 1w+2r
+# multigen cells placed reader 1 over the writer's region, so each set's
+# multigen was re-run on its own bitstream with the fixed host.
+RETAKES: dict[tuple[str, str, str], tuple[str, str]] = {
+    ("litedram", "sweep75", "multigen"): ("sweep75r13", "2026-12-05"),
+    ("litedram", "hx100", "multigen"): ("hx100r13", "2026-12-05"),
+    ("granite", "sku75head", "multigen"): ("sku75headr13", "2026-12-05"),
+    ("granite", "sku100head", "multigen"): ("sku100headr13", "2026-12-05"),
+}
+
+
+def csv_path(name: str, tag: str, prof: str, date: str) -> Path:
+    """The CSV for one controller's profile, honouring RETAKES (a retake whose
+    CSV is absent falls back to the original set)."""
+    rtag, rdate = RETAKES.get((name, tag, prof), (tag, date))
+    path = CSV / f"char_{name}_{rtag}_{prof}_{rdate}.csv"
+    return path if path.exists() else CSV / f"char_{name}_{tag}_{prof}_{date}.csv"
+
 
 def read(path: Path) -> list[dict[str, str]]:
     with open(path, newline="") as f:
@@ -49,7 +69,7 @@ def load(prof: str, ltag: str, ldate: str, gtag: str, gdate: str, ptag: str, pda
     LiteDRAM's scenario order; plus the profile's integrity counts over every cell
     of every preset (mismatched beats, cells not ok). None if LiteDRAM's CSV is
     missing. A controller whose tag is "-" or whose CSV is missing is absent."""
-    lpath = CSV / f"char_litedram_{ltag}_{prof}_{ldate}.csv"
+    lpath = csv_path("litedram", ltag, prof, ldate)
     if not lpath.exists():
         return None
     out: dict[str, dict[str, Cell]] = {}
@@ -61,7 +81,7 @@ def load(prof: str, ltag: str, ldate: str, gtag: str, gdate: str, ptag: str, pda
     for name, tag, date in (("granite", gtag, gdate), ("pumice", ptag, pdate)):
         if tag == "-":
             continue
-        path = CSV / f"char_{name}_{tag}_{prof}_{date}.csv"
+        path = csv_path(name, tag, prof, date)
         if not path.exists():
             continue
         for r in read(path):

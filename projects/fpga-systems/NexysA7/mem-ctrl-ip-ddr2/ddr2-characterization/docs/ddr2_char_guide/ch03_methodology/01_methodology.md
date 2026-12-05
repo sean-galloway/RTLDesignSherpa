@@ -53,9 +53,15 @@ operational short list.
 
 - `STATUS.any_error` is **sticky** — clear it with `clear_stats` between phases or
   every later run looks wedged.
-- **The mismatch counter is PER READER.** `beats_mismatched()` with no argument
-  checks reader 0 only; on a 4+4 run that leaves three readers unverified and
-  reports them clean. Sum across the active engines.
+- **The mismatch counter is PER READER.** Until 2026-12-05,
+  `beats_mismatched()` with no argument checked reader 0 only. On a 4+4 run
+  that left three readers unverified and reported them clean, and the char
+  profiles' multi-reader cells relied on it (memory-controllers ISSUE-013).
+  - It now sums over every reader the last read GO launched.
+  - `read_integrity()` gives each reader's count and its data, rresp and
+    stray flags.
+  - A cell is ok only if every reader is clean. Pass `gen=` to read a single
+    reader.
 - **Sweep points are not independent unless you re-fill.** A point that leaves
   wrong data in cells is inherited by every later point that reads the region,
   and the inherited damage is reported as the later point's own result. This

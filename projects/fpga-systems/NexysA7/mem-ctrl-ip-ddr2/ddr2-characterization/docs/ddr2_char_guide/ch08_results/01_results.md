@@ -2,37 +2,43 @@
 
 Every number in this chapter is from the Nexys A7, not simulation. The first
 section is the current comparison of the three controllers the harness drives
-(2026-11-29, pumice re-measured 2026-11-30). Sections 8.1-8.6 are the September 2026 characterization of
+(2026-11-29; pumice re-measured 2026-11-30 and again 2026-12-05). Sections 8.1-8.6 are the September 2026 characterization of
 pumice alone and stay as the record of what the instrument showed and how.
 
-## Current comparison: LiteDRAM, granite and pumice (2026-11-30)
+## Current comparison: LiteDRAM, granite and pumice (2026-12-05)
 
 All three controllers on the board through the same harness (4 writers + 4
 readers) and the same host program, DDR2-300 x16, BL4, DFI 1:2, every
-profile, 0 mismatched beats on all three. Granite and pumice run their shipped
-`defaults` (the FPGA SKUs, granite built 2026-11-29 and pumice 2026-11-30,
-timing met under the 0.2 ns budget); LiteDRAM has one configuration. The full record, with every
-profile's per-scenario table and the per-plane area breakdown, is
-`char_results/compare_three_way_2026-11-30.md`, and as a PDF
-`docs/LiteDRAM_granite_pumice_Comparison_2026-11-30.pdf`.
+profile at `--txn-scale 4000`. There were 0 mismatched beats on all three.
+Pumice's cells and every `multigen` cell were checked on every reader.
+LiteDRAM's and granite's other multi-reader profiles were checked on reader 0
+only (memory-controllers ISSUE-013).
+
+Granite and pumice run their shipped `defaults`: the FPGA SKUs, granite
+built 2026-11-29 and pumice fr38 built 2026-12-05, both meeting timing
+under the 0.2 ns budget. LiteDRAM has one configuration.
+
+The full record, with every profile's per-scenario table and the per-plane
+area breakdown, is `char_results/compare_three_way_2026-12-05.md`, and as a
+PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-05.pdf`.
 
 | | LiteDRAM | granite | pumice |
 |---|---|---|---|
-| LUT (of which LUTRAM) | about 2,260 (235) | 7,206 (414) | 13,467 (526) |
-| FF | about 1,580 | 5,561 | 6,848 |
+| LUT (of which LUTRAM) | about 2,260 (235) | 7,206 (414) | 13,300 (532) |
+| FF | about 1,580 | 5,561 | 6,989 |
 | RAMB36 / RAMB18 | 3 at most / 1 | 2 / 0 | 2 / 0 |
-| LUT vs LiteDRAM | 1.0x | 3.2x | 6.0x |
+| LUT vs LiteDRAM | 1.0x | 3.2x | 5.9x |
 
 : Controller-only area at 75 MHz (routed checkpoints; LiteDRAM is an upper bound, its SoC glue included)
 
 | workload (write / read MB/s, peak 600) | LiteDRAM | granite | pumice |
 |---|---|---|---|
-| incremental, 8-beat | 554 / 564 | 580 / 580 | 576 / 576 |
-| col-major interleaved, 8-beat | 277 / 280 | 574 / 574 | 576 / 576 |
-| random window, 8-beat | 286 / 298 | 545 / 563 | 535 / 555 |
-| mixed window, 8-beat | 119 / 119 | 201 / 201 | 530 / 280 |
-| half_pair, 4 threads | 70 / 71 | 287 / 287 | 212 / 237 |
-| concurrent, incremental | 124 / 124 | 276 / 276 | 286 / 286 |
+| incremental, 8-beat | 554 / 564 | 580 / 580 | 580 / 581 |
+| col-major interleaved, 8-beat | 277 / 280 | 574 / 574 | 580 / 581 |
+| random window, 8-beat | 286 / 298 | 545 / 563 | 552 / 574 |
+| mixed window, 8-beat | 119 / 119 | 201 / 201 | 282 / 440 |
+| half_pair, 4 threads | 70 / 71 | 287 / 287 | 289 / 289 |
+| concurrent, incremental | 124 / 124 | 276 / 276 | 282 / 282 |
 
 : Headline cells at 75 MHz, shipped defaults: each cell is write MB/s / read MB/s
 
@@ -45,13 +51,13 @@ profile and charts these multiples.
 
 | profile | granite write | granite read | pumice write | pumice read |
 |--------------------|--------------|--------------|--------------|--------------|
-| every | 1.24x | 1.20x | 1.23x | 1.17x |
-| windows | 1.90x | 1.87x | 2.61x | 2.09x |
-| half_threads | 3.52x | 3.40x | 2.71x | 2.87x |
-| half_burst8 | 3.59x | 3.88x | 3.01x | 3.36x |
-| concurrent | 1.80x | 1.80x | 1.76x | 1.76x |
-| multigen | 1.57x | 1.57x | 1.58x | 1.58x |
-| half_burst | 1.09x | 1.01x | 1.09x | 1.00x |
+| every | 1.24x | 1.20x | 1.24x | 1.21x |
+| windows | 1.90x | 1.87x | 2.14x | 2.46x |
+| half_threads | 3.52x | 3.40x | 3.54x | 3.42x |
+| half_burst8 | 3.59x | 3.88x | 3.61x | 3.86x |
+| concurrent | 1.80x | 1.80x | 1.94x | 1.94x |
+| multigen | 1.57x | 1.57x | 1.70x | 1.70x |
+| half_burst | 1.09x | 1.01x | 1.09x | 1.01x |
 | half_gap | 1.02x | 1.00x | 1.02x | 1.00x |
 
 : Shipped defaults as a multiple of LiteDRAM, per profile and direction, 75 MHz
@@ -63,14 +69,24 @@ profile and charts these multiples.
   controllers earn their area**: LiteDRAM's per-bank machines serve the
   interleaved walk at under half of peak and four threads at 71 MB/s.
 - **Per LUT, LiteDRAM wins every single-stream workload** (streaming read
-  per 1,000 controller LUT: 250 / 80 / 43); on four threads granite leads
-  per LUT as well (31 / 40 / 18).
-- **Granite against pumice.** Granite is about half pumice's size and leads
-  on the half-burst thread profiles (287 against 212 / 237 at four threads).
-  Pumice leads on the mixed window (530 / 280 against 201 / 201); elsewhere
-  the two are within a few percent. Pumice's 16-entry pool (memory-controllers
-  MC-031, 2026-11-30) is most of its 4,000-LUT difference from the 8-entry
-  build of 11-29, and lifted its four-thread figures from 147 / 185.
+  per 1,000 controller LUT: 250 / 81 / 44); on four threads granite leads
+  per LUT as well (31 / 40 / 22).
+- **Granite against pumice.** Granite is about half pumice's size, and the
+  two are within 2 % almost everywhere, four threads included (287 against
+  289).
+  - Pumice leads on the mixed window (282 / 440 against 201 / 201).
+  - It also leads with one writer and one or two readers on the
+    banks-in-turn walk.
+  - The 11-30 edition showed granite well ahead at four threads (287 against
+    212 / 237). That came from pumice's smaller run (`--txn-scale 1000`): the
+    same build at 4000 held 287 / 287.
+  - Pumice fr38 carries memory-controllers MC-032, MC-033, BUG-007, MC-035
+    and ISSUE-012 over the 11-30 build.
+- **Every reader is checked.** Before 2026-12-05 the host judged a
+  multi-reader cell on reader 0 alone (memory-controllers ISSUE-013).
+  - Pumice's profiles were all run with the fixed host.
+  - LiteDRAM's and granite's `multigen` was re-run on the same bitstreams,
+    within 0.1 % of the first runs on all but one cell (0.7 %).
 - **At 100 MHz** (granite 7,399 LUT and LiteDRAM; pumice's board point is
   75 MHz) the multiples hold. Granite reads 1.20x LiteDRAM on `every`, 2.41x on
   `windows`, 3.39x on `half_threads` and 1.78x on `concurrent`.

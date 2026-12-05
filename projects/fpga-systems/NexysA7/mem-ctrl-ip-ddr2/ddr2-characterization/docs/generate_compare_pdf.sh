@@ -9,7 +9,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel)"
 DOC="compare_three_way"
-OUTPUT_BASENAME="LiteDRAM_granite_pumice_Comparison_2026-11-30"
+OUTPUT_BASENAME="LiteDRAM_granite_pumice_Comparison_2026-12-05"
 
 cd "${SCRIPT_DIR}"
 echo "Generating ${OUTPUT_BASENAME}.pdf from ${DOC}/${DOC}_index.md"

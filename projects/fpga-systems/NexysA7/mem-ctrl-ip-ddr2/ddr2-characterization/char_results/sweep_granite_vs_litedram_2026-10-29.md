@@ -1,6 +1,6 @@
 # granite vs LiteDRAM, the full sweep (owner's request, 2026-10-29)
 
-> **Current figures: `compare_three_way_2026-11-30.md` beside this file** --
+> **Current figures: `compare_three_way_2026-12-05.md` beside this file** --
 > LiteDRAM, granite and pumice on the board at one clock, every profile, with
 > controller-only LUT / LUTRAM / FF / block RAM from the routed checkpoints.
 > This page is the dated record of the 10-29 sweep and the 11-09 SKU update.

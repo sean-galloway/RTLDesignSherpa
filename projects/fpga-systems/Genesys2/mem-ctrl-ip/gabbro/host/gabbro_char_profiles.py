@@ -81,7 +81,7 @@ AREA = os.path.dirname(_HERE)
 RESULTS = os.path.join(AREA, "results")
 DEFAULT_LEVEL_JSON = os.path.join(RESULTS, "k7_leveling.json")
 
-#: granite's eight board profiles (compare_three_way_2026-11-30.md).
+#: granite's eight board profiles (compare_three_way_2026-12-05.md).
 GRANITE_PROFILES = ("every", "windows", "half_threads", "half_burst",
                     "half_burst8", "half_gap", "concurrent", "multigen")
 

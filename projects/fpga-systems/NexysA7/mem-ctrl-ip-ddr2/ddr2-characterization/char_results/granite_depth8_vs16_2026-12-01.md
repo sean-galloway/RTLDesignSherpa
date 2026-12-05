@@ -35,7 +35,7 @@ depth effect.
 ## Area
 
 Vivado `report_utilization -hierarchical`, routed checkpoint, controller only
-(`granite_top_geared`), the same measure as `compare_three_way_2026-11-30.md`.
+(`granite_top_geared`), the same measure as `compare_three_way_2026-12-05.md`.
 
 | | depth 16 | depth 8 | change |
 |---|---|---|---|
