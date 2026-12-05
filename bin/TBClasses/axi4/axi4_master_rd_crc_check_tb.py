@@ -105,6 +105,16 @@ class RdCrcCheckTB(TBBase):
         self.return_lfsr_data: bool = True   # True: preload LFSR; False: preload garbage
         self.garbage_word: int = 0xBADCAFE_DEADBEEF
         self.lfsr_seed: int = self.LFSR_DEFAULT_SEED
+        # LFSR-mode data faults (memory-controllers ISSUE-011). phase_shift
+        # deposits LFSR word (k + shift) at beat k -- the shape a write/read
+        # alignment error leaves (data correct, one beat late/early).
+        # corrupt_beats maps a beat index (arrival order) to an XOR mask
+        # applied to that beat's full-width word.
+        self.lfsr_phase_shift: int = 0
+        self.corrupt_beats: dict = {}
+        # rdata of every R beat accepted at the DUT pins since the last
+        # pulse_start(), in arrival order (see _r_beat_recorder).
+        self._rx_beats: List[int] = []
 
         # Hash-mode mirror state (set by program()). When data_mode=1 the
         # preload uses hash_beat_data instead of LFSR_advance.
@@ -178,6 +188,23 @@ class RdCrcCheckTB(TBBase):
             ))
 
         self.slave.ar_channel.add_callback(_ar_cb)
+        cocotb.start_soon(self._r_beat_recorder())
+
+    async def _r_beat_recorder(self) -> None:
+        """Record every R beat the DUT accepts at its pins, in arrival order.
+        The received-data CRC reference is computed from this list, so it is
+        right whatever order the slave returns bursts in (distinct-ID modes)
+        and whatever data it returns (rresp overrides, faults). Sampled at
+        the edge itself (the values the DUT's flops capture), not in
+        ReadOnly: the slave BFM retires an accepted beat in the same time
+        step, so a ReadOnly sample misses it."""
+        while True:
+            await RisingEdge(self.dut.aclk)
+            try:
+                if int(self.dut.m_axi_rvalid.value) and int(self.dut.m_axi_rready.value):
+                    self._rx_beats.append(int(self.dut.m_axi_rdata.value))
+            except ValueError:
+                continue
 
     def _drive_idle_cfg(self) -> None:
         self.dut.cfg_start_addr.value       = 0
@@ -293,16 +320,24 @@ class RdCrcCheckTB(TBBase):
                                           data, bpp))
         else:
             # LFSR mode: phases 0..total_beats-1 starting from seed.
+            shift = self.lfsr_phase_shift
             lfsr_seq = _shared_lfsr(
                 seed=self.lfsr_seed,
                 taps=self.LFSR_TAPS,
-                cycles=total_beats - 1,
+                cycles=total_beats - 1 + max(shift, 0),
                 width=self.LFSR_WIDTH,
                 include_seed=True,
             )
-            payload = [self._replicate(w) if self.return_lfsr_data
-                       else (self.garbage_word & self.MASK_DATA)
-                       for w in lfsr_seq]
+            payload = []
+            for i in range(total_beats):
+                j = i + shift
+                if not self.return_lfsr_data:
+                    word = self.garbage_word & self.MASK_DATA
+                elif 0 <= j < len(lfsr_seq):
+                    word = self._replicate(lfsr_seq[j])
+                else:
+                    word = 0        # shifted before the stream start
+                payload.append((word ^ self.corrupt_beats.get(i, 0)) & self.MASK_DATA)
             idx = 0
             for bi in range(self._preload_txn_count):
                 for k in range(self._preload_burst_len):
@@ -383,6 +418,7 @@ class RdCrcCheckTB(TBBase):
         # the fly via an LFSR mirror; the BFM pulls from MemoryModel,
         # so the same data has to live there ahead of time.
         self._preload_memory()
+        self._rx_beats = []
         self.dut.cfg_start.value = 1
         await RisingEdge(self.dut.aclk)
         await Timer(_NBA_SETTLE_PS, units="ps")
@@ -407,23 +443,44 @@ class RdCrcCheckTB(TBBase):
         return _shared_lfsr(seed=seed, taps=self.LFSR_TAPS,
                             cycles=count - 1, width=32, include_seed=True)
 
-    def expected_crc32(self, count: int, seed=None) -> int:
-        """Standard CRC-32 (reflected) over the first `count` regenerated LFSR words
-        (little-end byte first), matching the block's dataint_crc config.
-        The reader accumulates over the REGENERATED stream, not rdata, so
-        this reference holds for garbage-data scenarios too. Pre-fix RTL
-        tied the strobe off and emitted a constant 0x00000000."""
+    @staticmethod
+    def _crc32_words(words) -> int:
+        """Standard CRC-32 (reflected) over 32-bit words, little-end byte
+        first -- the block's dataint_crc config (CRC_REFIN/REFOUT=1, matching
+        the slave-side blocks so the family's CRCs interchange)."""
         from crc import Calculator, Configuration
-        # Standard CRC-32 (reflected): the masters now default
-        # CRC_REFIN/CRC_REFOUT=1, matching the slave-side blocks so the
-        # family's CRCs interchange.
         cfg = Configuration(width=32, polynomial=0x04C11DB7,
                             init_value=0xFFFFFFFF, final_xor_value=0xFFFFFFFF,
                             reverse_input=True, reverse_output=True)
         data = bytearray()
-        for w in self.expected_lfsr_words(count, seed=seed):
-            data += int(w).to_bytes(4, 'little')
+        for w in words:
+            data += (int(w) & 0xFFFFFFFF).to_bytes(4, 'little')
         return Calculator(cfg).checksum(bytes(data))
+
+    def expected_crc32(self, count: int, seed=None) -> int:
+        """The WRITER's CRC: CRC-32 over the first `count` LFSR words. This
+        is what o_actual_crc must equal on a clean wire, and must NOT equal
+        when the read data is wrong (memory-controllers ISSUE-011: the
+        reader used to hash its regenerated stream, so it matched always)."""
+        return self._crc32_words(self.expected_lfsr_words(count, seed=seed))
+
+    def received_crc32(self) -> int:
+        """Reference for o_actual_crc computed from the R beats the DUT
+        accepted this run (recorded at its pins, in arrival order): CRC-32
+        over lane 0 of every beat, inverted if any beat's 32-bit lanes
+        disagree. Independent of the DUT's internals."""
+        rep = (self.AXI_DATA_WIDTH + 31) // 32
+        lane0s, split = [], False
+        for beat in self._rx_beats:
+            l0 = beat & 0xFFFFFFFF
+            lane0s.append(l0)
+            want = 0
+            for s in range(rep):
+                want |= l0 << (32 * s)
+            if beat != (want & self.MASK_DATA):
+                split = True
+        crc = self._crc32_words(lane0s)
+        return crc ^ 0xFFFFFFFF if split else crc
 
     def check_actual_crc(self) -> None:
         if getattr(self, 'data_mode', 1) != 0:
@@ -431,8 +488,10 @@ class RdCrcCheckTB(TBBase):
         assert int(self.dut.o_actual_crc_valid.value) == 1, \
             "o_actual_crc_valid not asserted after cfg_done (LFSR mode)"
         count = self._preload_txn_count * self._preload_burst_len
+        assert len(self._rx_beats) == count, (
+            f"R beat recorder saw {len(self._rx_beats)} beats, want {count}")
         got = int(self.dut.o_actual_crc.value)
-        want = self.expected_crc32(count, seed=self.lfsr_seed)
+        want = self.received_crc32()
         assert got == want, (
             f"o_actual_crc mismatch: got 0x{got:08X}, want 0x{want:08X} "
-            f"over {count} LFSR beats")
+            f"(CRC of the {count} received beats)")

@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-013** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-014** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -16,8 +16,8 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started (the ISSUE-000 template is not counted) |
-| [active/](active/) | 3 | in progress right now |
-| [closed/](closed/) | 9 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 13 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -27,21 +27,23 @@ None.
 
 ## Active
 
-- **ISSUE-012** -- FR-FCFS writes 10 % behind BANK_PICK on bank_interleave
-  `col_major` AxLEN 16 (487 vs 543 MB/s; reads level): about 1,500 explicit
-  PREs where the static close should auto-precharge every column, BANK_PICK
-  about 40. Filed 2026-12-04 from BUG-007. Active 2026-12-05 (owner: fix). [active/ISSUE-012.md](active/ISSUE-012.md).
-- **ISSUE-011** -- the char framework's read CRC reports "match" while 30-64 of
-  64 beats mismatch (three gabbro alignment mutants); only beats_mismatched
-  caught them. Active 2026-12-05 (owner: fix). [active/ISSUE-011.md](active/ISSUE-011.md).
-- **ISSUE-010** -- a timing CSR above a narrow timer's range (`TW`, `RFC_W`)
-  saturates to the maximum, i.e. is enforced SHORTER than programmed; the
-  parameter notes call it "conservative, never unsafe". No shipped clock
-  reaches the ceiling. Filed 2026-12-03 from gabbro TASK-001.
-  Active 2026-12-05 (owner: fix). [active/ISSUE-010.md](active/ISSUE-010.md).
+None.
 
 ## Closed
 
+- **ISSUE-013** -- multi-generator char cells checked only reader 0 (4,186 board rows), and 1w+2r regions
+  overlapped the writer (220 rows). CLOSED 2026-12-05: the host checks every launched reader and keeps regions
+  inside the device; pumice fr38 is clean across every reader; owner waived the granite and gabbro re-runs (DDR3
+  focus). [closed/ISSUE-013.md](closed/ISSUE-013.md).
+- **ISSUE-012** -- FR-FCFS writes 10 % behind BANK_PICK on bank_interleave col_major AxLEN 16. CLOSED
+  2026-12-05: `PRE_HOLD_HIT` (a demand PRE no longer closes a row with a live same-row sibling); board
+  fr38 write 475.9 -> 577.1 MB/s on the cell, no cell below fr37. [closed/ISSUE-012.md](closed/ISSUE-012.md).
+- **ISSUE-011** -- the char read CRC was blind to the data and ERR_BITS never cleared. CLOSED 2026-12-05:
+  CRC over received rdata, counters clear on start; no board pass rested on the CRC alone.
+  [closed/ISSUE-011.md](closed/ISSUE-011.md).
+- **ISSUE-010** -- a timing CSR above a narrow timer's range was enforced shorter. CLOSED 2026-12-05:
+  out-of-range guard holds banks for 2x the largest CSR, tRFC/tZQCS full 16-bit, granite tRC/tRAS reset
+  values 31. [closed/ISSUE-010.md](closed/ISSUE-010.md).
 - **ISSUE-009** -- three pumice board cells bimodal per programming. CLOSED 2026-12-05, no action
   (owner): compare them within one programming. [closed/ISSUE-009.md](closed/ISSUE-009.md).
 

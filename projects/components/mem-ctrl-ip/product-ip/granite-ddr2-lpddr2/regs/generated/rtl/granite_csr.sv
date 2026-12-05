@@ -1190,7 +1190,7 @@ module granite_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RC_RCD_RP_RAS.tRC.value <= 8'h3c;
+            field_storage.TIMINGS_RC_RCD_RP_RAS.tRC.value <= 8'h1f;
         end else begin
             if(field_combo.TIMINGS_RC_RCD_RP_RAS.tRC.load_next) begin
                 field_storage.TIMINGS_RC_RCD_RP_RAS.tRC.value <= field_combo.TIMINGS_RC_RCD_RP_RAS.tRC.next;
@@ -1259,7 +1259,7 @@ module granite_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RC_RCD_RP_RAS.tRAS.value <= 8'h28;
+            field_storage.TIMINGS_RC_RCD_RP_RAS.tRAS.value <= 8'h1f;
         end else begin
             if(field_combo.TIMINGS_RC_RCD_RP_RAS.tRAS.load_next) begin
                 field_storage.TIMINGS_RC_RCD_RP_RAS.tRAS.value <= field_combo.TIMINGS_RC_RCD_RP_RAS.tRAS.next;

@@ -203,12 +203,17 @@ class GabbroCoreTB:
                  dram_device_width=32, dfi_rate=4, dram_bl=8,
                  overrides: Optional[Dict[str, int]] = None):
         """`overrides` is the cell's knob set (t_refi, zq_en, zq_interval,
-        t_zqcs ...), passed explicitly by the test; nothing is patched."""
+        t_zqcs ...), passed explicitly by the test; nothing is patched. A
+        `T_*` key replaces that timing (core_default_timings' names) on the
+        CSR ports AND in the wire audit, which then checks the programmed
+        window (memory-controllers ISSUE-010: values above the narrow
+        timers' range)."""
         self.dut = dut
         self.log = logging.getLogger("gabbro_core_tb")
         self.log.setLevel(logging.INFO)
-        self.t = core_default_timings()
         self.knobs = dict(overrides or {})
+        self.t = {**core_default_timings(),
+                  **{k: int(v) for k, v in self.knobs.items() if k.startswith("T_")}}
 
         self.num_banks, self.row_width, self.col_width = (
             num_banks, row_width, col_width)

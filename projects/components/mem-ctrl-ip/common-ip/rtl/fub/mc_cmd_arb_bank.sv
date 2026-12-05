@@ -181,10 +181,11 @@ module mc_cmd_arb_bank
     // 0 = no stall-cause counters (the eight 32-bit stall_*_o outputs read 0). They feed the
     //     STALL_* CSRs; an integration without those registers leaves them unconnected.
     parameter bit HAS_STALL_STATS = 1'b1,
-    // tRFC / tZQCS recovery counter width. The CSR fields are 16 bits; a value above
-    // the counter's range saturates to its maximum (conservative). DDR2 tRFC at
-    // <= 100 MHz is 35 cycles: 8 bits is ample.
-    parameter int RFC_W = 16,
+    // (The tRFC / tZQCS recovery counters are the CSR width, 16 bits: every
+    // programmed value is enforced in full. The RFC_W knob that narrowed them
+    // saturated a value above its range to the maximum, i.e. enforced the
+    // window SHORTER than programmed, and was retired with memory-controllers
+    // ISSUE-010; the width cost 8 flops per counter.)
     // Direction ownership of the banks (granite TASK-003, 2026-11-01). Both
     // directions share banks with conflicting rows in a mixed load, and the
     // char proxy's mixed window locked into one bank per direction run: at
@@ -458,7 +459,9 @@ module mc_cmd_arb_bank
     // tRFC / tZQCS recovery counters and the refresh demand blocks
     // (lifted from mc_bank_sched; see that history in MC-003)
     // ======================================================================
-    logic [RFC_W-1:0] r_rfc_cnt, r_zqcs_cnt;
+    // Full CSR width (16): a narrower counter can only hold a long tRFC /
+    // tZQCS by enforcing it short (memory-controllers ISSUE-010).
+    logic [15:0] r_rfc_cnt, r_zqcs_cnt;
     // The round-robin pick of one request set as a one-hot: the age
     // tie-break, then the lowest bit at or above the rotor, else the lowest.
     //
@@ -501,14 +504,13 @@ module mc_cmd_arb_bank
         if (|sa) return (|sau) ? lsb_onehot(sau) : lsb_onehot(sa);
         else     return (|su)  ? lsb_onehot(su)  : lsb_onehot(s);
     endfunction
-    function automatic logic [RFC_W-1:0] sat_rfc(input logic [15:0] t);
-        if (RFC_W >= 16)      return RFC_W'(t);
-        else if (|(t >> RFC_W)) return {RFC_W{1'b1}};
-        else                  return RFC_W'(t);
-    endfunction
+    // "busy" = count != 0, kept as a register beside each counter (r_*_nz,
+    // loaded from the next value) so the full 16-bit width adds no zero-detect
+    // to the refresh / demand-block cone: each reader sees one flop.
     logic        w_rfc_busy, w_zq_busy;
-    assign w_rfc_busy = (r_rfc_cnt  != '0);
-    assign w_zq_busy  = (r_zqcs_cnt != '0);
+    logic        r_rfc_nz, r_zq_nz;
+    assign w_rfc_busy = r_rfc_nz;
+    assign w_zq_busy  = r_zq_nz;
     // tZQCS blocks every command, like tRFC (JESD79-3F 5.5; the FRFCFS core's
     // scoria BUG-002 fix, carried here for gabbro TASK-001, the first BANK_PICK
     // build with HAS_ZQ). Constant 0 without HAS_ZQ: the counter never loads.
@@ -528,12 +530,20 @@ module mc_cmd_arb_bank
                               && (!refresh_kind_i || (BKW'(b) == refresh_bank_i));
     end
 
+    logic [15:0] w_rfc_ld;
+    assign w_rfc_ld = (cmd_op_o == OP_REFPB && t_rfc_pb_i != 8'd0)
+                    ? {8'h0, t_rfc_pb_i} : t_rfc_i;
     `ALWAYS_FF_RST(aclk, aresetn,
-        if (`RST_ASSERTED(aresetn))      r_rfc_cnt <= '0;
-        else if (refresh_grant_o)
-            r_rfc_cnt <= sat_rfc((cmd_op_o == OP_REFPB && t_rfc_pb_i != 8'd0)
-                                 ? {8'h0, t_rfc_pb_i} : t_rfc_i);
-        else if (w_rfc_busy)             r_rfc_cnt <= r_rfc_cnt - 1'b1;
+        if (`RST_ASSERTED(aresetn)) begin
+            r_rfc_cnt <= '0;
+            r_rfc_nz  <= 1'b0;
+        end else if (refresh_grant_o) begin
+            r_rfc_cnt <= w_rfc_ld;
+            r_rfc_nz  <= (w_rfc_ld != '0);
+        end else if (w_rfc_busy) begin
+            r_rfc_cnt <= r_rfc_cnt - 1'b1;
+            r_rfc_nz  <= (r_rfc_cnt != 16'd1);
+        end
     )
 
     // tRFC window demand block: the granted refresh closes the bank(s) at the
@@ -560,13 +570,23 @@ module mc_cmd_arb_bank
     end
     generate if (HAS_ZQ) begin : g_zq
         `ALWAYS_FF_RST(aclk, aresetn,
-            if (`RST_ASSERTED(aresetn))  r_zqcs_cnt <= '0;
-            else if (zq_grant_o)         r_zqcs_cnt <= sat_rfc(t_zqcs_i);
-            else if (w_zq_busy)          r_zqcs_cnt <= r_zqcs_cnt - 1'b1;
+            if (`RST_ASSERTED(aresetn)) begin
+                r_zqcs_cnt <= '0;
+                r_zq_nz    <= 1'b0;
+            end else if (zq_grant_o) begin
+                r_zqcs_cnt <= t_zqcs_i;
+                r_zq_nz    <= (t_zqcs_i != '0);
+            end else if (w_zq_busy) begin
+                r_zqcs_cnt <= r_zqcs_cnt - 1'b1;
+                r_zq_nz    <= (r_zqcs_cnt != 16'd1);
+            end
         )
     end else begin : g_no_zq
         `ALWAYS_FF_RST(aclk, aresetn,
-            if (`RST_ASSERTED(aresetn))  r_zqcs_cnt <= '0;
+            if (`RST_ASSERTED(aresetn)) begin
+                r_zqcs_cnt <= '0;
+                r_zq_nz    <= 1'b0;
+            end
         )
     end endgenerate
 

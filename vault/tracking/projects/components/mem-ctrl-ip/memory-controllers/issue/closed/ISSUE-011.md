@@ -6,7 +6,7 @@
 > RD_GEN ACTUAL_CRC equalled the expected CRC.
 
 **Priority:** P2 -- any board result that leans on the CRC alone is unproven.
-**Status:** active 2026-12-05 (owner: fix)
+**Status:** closed 2026-12-05 (fixed)
 **Owner:** TBD
 **Where:** the chargen read-generator CRC in the shared characterization
 engines (the char framework the pumice, granite and gabbro harnesses build),
@@ -27,3 +27,35 @@ branches (~:923, :1014), so the count only grows (~4.4k bits per run in
 gabbro's leveling takes the delta per run. On silicon, unleveled gabbro read
 64 / 64 beats wrong with the CRC reporting a match -- the first board
 confirmation of the CRC finding.
+
+## Resolution (2026-12-05): both defects fixed
+
+- **CRC blind to the data.** `axi4_master_rd_crc_check` now CRCs lane 0 of
+  the received `rdata`, with a sticky lane-disagree flag.
+  - Guarded for `DW >= 32`.
+  - Expected and actual CRCs now differ whenever the beats do: all three
+    gabbro alignment mutants fail.
+- **ERR_BITS never cleared.** `ERR_BITS` and the other counters now clear on
+  start.
+  - The stray-beat flags also clear on a re-arm from `S_DONE`, found during
+    ISSUE-013.
+  - The gabbro leveling host reads `ERR_BITS` directly. A
+    `--errbits-accumulate` option keeps old bitstreams usable.
+- **Audit.** No committed board pass rested on the CRC alone; every one also
+  had `beats_mismatched`. The audit did find ISSUE-013: other readers were
+  never checked.
+
+### Tests
+
+- New `val/amba` scenarios fail on the old RTL (4/4).
+  - `axi4_master_rd_crc_check`: 182/182.
+  - `pat_crc_pair`: 12/12.
+- `ddr2_char_framework`: 228 passed + 2 xfail.
+- Genesys2 gabbro FUNC: 8/8, with all four leveling mutants killed.
+- fb_harness 6/6; rowhammer 17/17.
+
+### Bitstreams
+
+The fix lives in the char harness, so a bitstream carries it only once
+rebuilt. Pumice fr38 (`ddr2_char_pumice_sku75_fr38_2026-12-05.bit`) carries
+it. The granite and gabbro bitstreams pick it up on their next rebuild.

@@ -54,6 +54,8 @@ async def cocotb_test_axi4_master_rd_crc_check(dut):
         "stray_beat_drained":  _stray_beat_drained,
         "rready_never_throttles": _rready_never_throttles,
         "outstanding_dial":    _outstanding_dial,
+        "crc_sees_rdata":      _crc_sees_rdata,
+        "err_bits_clear_on_restart": _err_bits_clear_on_restart,
     }
     if test_type not in scenarios:
         raise ValueError(f"Unknown TEST_TYPE: {test_type}")
@@ -663,6 +665,104 @@ async def _stray_beat_drained(tb: RdCrcCheckTB):
     await tb.wait_done()
     assert int(tb.dut.o_data_error.value) == 0, \
         "stray beat poisoned the following run's compare"
+    # The re-arm from S_DONE clears the stray pair (memory-controllers
+    # ISSUE-013): before, the previous run's stray stuck to this one.
+    assert int(tb.dut.o_stray_beat_error.value) == 0, \
+        "previous run's stray flag survived the re-arm"
+    assert int(tb.dut.o_stray_beats.value) == 0, \
+        f"stray count {int(tb.dut.o_stray_beats.value)} survived the re-arm"
+
+
+async def _crc_sees_rdata(tb: RdCrcCheckTB):
+    """o_actual_crc is computed over the RECEIVED data (memory-controllers
+    ISSUE-011). The reader used to hash its own regenerated expected stream,
+    so its CRC equalled the writer's on any completed run: three gabbro
+    alignment mutants put 30..64 of 64 beats wrong with the CRC "matching".
+
+    Four runs, LFSR mode, 16 x 4 beats each; every run's CRC is also checked
+    against the TB's received-data reference by wait_done():
+      1. clean           -> CRC == writer CRC, 0 mismatches
+      2. one-beat shift  -> every beat wrong, CRC != writer CRC (the mutant)
+      3. one lane-0 bit  -> 1 beat wrong,    CRC != writer CRC
+      4. upper lane only -> 1 beat wrong,    CRC != writer CRC (lane split)
+    Pre-fix RTL fails runs 2-4 (CRC equals the writer's).
+    """
+    BURST, N = 4, 16
+    BPP = tb.BYTES_PER_BEAT
+    total = BURST * N
+
+    async def run(base, *, shift=0, corrupt=None):
+        tb.lfsr_phase_shift = shift
+        tb.corrupt_beats = dict(corrupt or {})
+        await tb.program(start_addr=base, stride_0=BURST * BPP,
+                         burst_len=BURST, txn_count=N, lfsr_seed=0x1234_5678)
+        await tb.pulse_start()
+        await tb.wait_done()
+        return (int(tb.dut.o_actual_crc.value),
+                int(tb.dut.o_beats_mismatched.value))
+
+    writer_crc = tb.expected_crc32(total, seed=0x1234_5678)
+
+    crc, mism = await run(0x0000)
+    assert mism == 0 and crc == writer_crc, (
+        f"clean run: crc 0x{crc:08X} want writer 0x{writer_crc:08X}, mism {mism}")
+
+    cases = [
+        ("one-beat shift", dict(shift=1), total),
+        ("lane-0 bit flip", dict(corrupt={37: 1 << 5}), 1),
+    ]
+    if tb.AXI_DATA_WIDTH > 32:
+        cases.append(("upper lane only",
+                      dict(corrupt={10: 1 << (tb.AXI_DATA_WIDTH - 1)}), 1))
+    for i, (name, kw, want_mism) in enumerate(cases):
+        crc, mism = await run(0x4000 * (i + 1), **kw)
+        assert mism == want_mism, f"{name}: beats_mismatched {mism}, want {want_mism}"
+        assert crc != writer_crc, (
+            f"{name}: {mism} of {total} beats wrong but o_actual_crc "
+            f"0x{crc:08X} still equals the writer's CRC -- the CRC is blind "
+            f"to the read data (memory-controllers ISSUE-011)")
+    tb.lfsr_phase_shift = 0
+    tb.corrupt_beats = {}
+
+
+async def _err_bits_clear_on_restart(tb: RdCrcCheckTB):
+    """A start clears o_err_bits (memory-controllers ISSUE-011). The
+    accumulate used to be the last assignment in the block and overrode the
+    cfg_start clear, so RD_GENn_ERR_BITS only ever grew across runs (gabbro
+    leveling had to difference it).
+
+    Run 1: FILL mode, garbage data -> err_bits = per-run count B > 0.
+    Run 2: the same again          -> err_bits == B again (not 2B).
+    Run 3: clean                   -> err_bits == 0, beats_mismatched == 0,
+                                      data_error == 0.
+    Pre-fix RTL reads 2B after run 2 and B after run 3.
+    """
+    BURST, N = 2, 3
+    PAT = 0x0F0F_0F0F
+    BPP = tb.BYTES_PER_BEAT
+
+    async def run(base, garbage):
+        tb.return_lfsr_data = not garbage
+        await tb.program(start_addr=base, stride_0=BURST * BPP,
+                         burst_len=BURST, txn_count=N, data_mode=2,
+                         fill_pattern=PAT)
+        await tb.pulse_start()
+        await tb.wait_done()
+        return int(tb.dut.o_err_bits.value)
+
+    b1 = await run(0x100, True)
+    want = bin((tb.garbage_word & tb.MASK_DATA)
+               ^ WrInjectorTB.expected_fill_beat_data(tb, PAT)).count('1') * BURST * N
+    assert b1 == want, f"run 1 err_bits {b1}, want {want}"
+    b2 = await run(0x400, True)
+    assert b2 == b1, (
+        f"run 2 err_bits {b2}, want {b1}: the count carried over from run 1 "
+        f"-- a start does not clear o_err_bits")
+    b3 = await run(0x800, False)
+    assert b3 == 0, f"clean run 3 err_bits {b3}, want 0 (stale count survived the restart)"
+    assert int(tb.dut.o_beats_mismatched.value) == 0
+    assert int(tb.dut.o_data_error.value) == 0
+    tb.return_lfsr_data = True
 
 
 # ---------------------------------------------------------------------------
@@ -677,8 +777,10 @@ _ALL_TYPES = ["smoke_match", "multi_burst_match", "address_walk",
               "fill_mismatch_err_bits", "arvalid_no_drop",
               "id_mode_counter", "id_mode_lfsr",
               "kb4", "kb32", "stray_beat_drained", "rready_never_throttles",
-              "outstanding_dial", "idx1_bit_order", "gap_sweep", "wide_gap"]
-_GATE = ["smoke_match", "multi_burst_match", "data_mismatch_sticky"]
+              "outstanding_dial", "idx1_bit_order", "gap_sweep", "wide_gap",
+              "crc_sees_rdata", "err_bits_clear_on_restart"]
+_GATE = ["smoke_match", "multi_burst_match", "data_mismatch_sticky",
+         "crc_sees_rdata", "err_bits_clear_on_restart"]
 _FUNC = list(_ALL_TYPES)
 _FULL = list(_ALL_TYPES)
 

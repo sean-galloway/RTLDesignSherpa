@@ -31,9 +31,9 @@
 
 ## Overview
 
-`axi4_master_rd_crc_check` is a CSR-programmed AXI4 read *master* and integrity checker for memory-controller characterization. It walks the *same* algorithmic address mix (via `dma_address_gen`) and the *same* LFSR / hash schedule as `axi4_master_wr_injector`, so each returned R beat can be compared bit-for-bit against a locally regenerated pattern. It also accumulates a CRC-32 over the regenerated stream, so the harness can compare `o_actual_crc` against the writer's `o_expected_crc`.
+`axi4_master_rd_crc_check` is a CSR-programmed AXI4 read *master* and integrity checker for memory-controller characterization. It walks the *same* algorithmic address mix (via `dma_address_gen`) and the *same* LFSR / hash schedule as `axi4_master_wr_injector`, so each returned R beat can be compared bit-for-bit against a locally regenerated pattern. It also accumulates a CRC-32 over the *received* data, so the harness can compare `o_actual_crc` against the writer's `o_expected_crc`.
 
-The read half of a memory-controller integrity loop has to know what it *should* receive. This block regenerates the writer's exact data locally — either from the same LFSR phase counter or from the same address hash — and compares every returned R beat against it, latching any mismatch. It also rolls the regenerated data into a CRC-32 that should equal the writer's expected CRC when the wire is clean. Together those give you both a per-beat pinpoint (which beat disagreed) and a whole-run summary (the CRC compare).
+The read half of a memory-controller integrity loop has to know what it *should* receive. This block regenerates the writer's exact data locally — either from the same LFSR phase counter or from the same address hash — and compares every returned R beat against it, latching any mismatch. It also rolls the received data into a CRC-32 that equals the writer's expected CRC when, and only when, the memory returned what was written. Together those give you both a per-beat pinpoint (which beat disagreed) and a whole-run summary (the CRC compare).
 
 **Use cases:**
 - Reading back a DDR / memory controller and verifying the data written by `axi4_master_wr_injector`
@@ -51,7 +51,8 @@ The read half of a memory-controller integrity loop has to know what it *should*
 - Compare on the R handshake itself: the hash is wiring, the beat address comes from a register, and only the bit-flip popcount is a cycle behind
 - Three AR-ID generation modes: FIXED, COUNTER, LFSR
 - Sticky `o_data_error` on any per-beat data mismatch, mismatch counter, and sticky `o_rresp_error` on non-OKAY R beats
-- CRC-32 over the regenerated LFSR stream (`o_actual_crc`) comparable to the writer's expected CRC
+- CRC-32 over the received data (`o_actual_crc`) comparable to the writer's expected CRC
+- Every run-scoped result (`o_err_bits`, `o_beats_mismatched`, `o_data_error`, `o_rresp_error`, the CRC) cleared by an accepted `cfg_start`
 - Optional debug FIFO capturing `(actual, expected, mismatch)` per R beat for ground-truth disagreement logging
 
 ---
@@ -128,11 +129,12 @@ The read half of a memory-controller integrity loop has to know what it *should*
 
 | Port | Direction | Width | Description |
 |------|-----------|-------|-------------|
-| o_actual_crc | output | CRC_WIDTH | Running CRC-32 over the regenerated LFSR stream |
+| o_actual_crc | output | CRC_WIDTH | CRC-32 over lane 0 of every received R beat, inverted if any beat's 32-bit lanes disagree (see CRC Accumulation) |
 | o_actual_crc_valid | output | 1 | High with `cfg_done` (LFSR mode) |
 | o_data_error | output | 1 | Sticky on any per-beat data mismatch |
 | o_rresp_error | output | 1 | Sticky on any non-OKAY R beat |
-| o_beats_mismatched | output | TXN_COUNT_WIDTH | Count of mismatching R beats |
+| o_beats_mismatched | output | TXN_COUNT_WIDTH | Count of mismatching R beats; cleared by an accepted `cfg_start` |
+| o_err_bits | output | 32 | Popcount of mismatching bits summed over the run, saturating at all-ones; lands two cycles after the beat; cleared by an accepted `cfg_start` (before 2026-12-05 it was not, see below) |
 | o_stray_beat_error | output | 1 | Sticky: an R beat arrived outside any expected transaction (drained and counted, never wedges the engine). Detection rides the FUB side of the internal skid -- the pre-2026-08-13 pin-side detect counted the stray but PARKED it in the skid, poisoning the next run's first compare |
 | o_stray_beats | output | TXN_COUNT_WIDTH | Count of stray beats drained |
 
@@ -170,9 +172,9 @@ outstanding cap, the inter-burst gap and the ID mode before
 checker. A second address generator walks the same descriptor in lockstep so
 the expected-data source (LFSR phase, address hash or fill pattern) produces
 each beat's expected word. Each beat is compared, mismatches are counted and
-optionally captured, and `dataint_crc` rolls up the expected stream.
-`o_actual_crc` therefore matches the writer's `o_expected_crc` when the
-memory returned what was written.
+optionally captured, and `dataint_crc` rolls up the received data.
+`o_actual_crc` therefore matches the writer's `o_expected_crc` only when
+the memory returned what was written.
 
 ### Workload FSM
 
@@ -200,7 +202,11 @@ Two registers keep the cone short at 100 MHz. The beat's byte address is not rec
 
 ### CRC Accumulation
 
-A `dataint_crc` accumulates over the regenerated LFSR stream (not the returned `rdata`) — matching the writer's accounting so `o_actual_crc` equals the writer's `o_expected_crc` on a clean wire. `o_actual_crc_valid` sets with `cfg_done` in LFSR mode; hash mode relies on the per-beat compare (`o_data_error`).
+A `dataint_crc` accumulates over the **received** `rdata`: the CRC word is lane 0 (bits `[31:0]`) of every accepted R beat. In LFSR mode the writer replicates one 32-bit LFSR word across every lane and hashes that word once per beat, so lane 0 of a clean beat is the writer's CRC word and a clean run reproduces `o_expected_crc` exactly; the writer, and the writer-vs-slave interchange, are unchanged. A wrong lane-0 word changes the CRC with CRC-32 strength. The upper lanes are checked against lane 0 (the replication contract): if any beat's lanes disagree, a sticky `r_lane_split` inverts the reported CRC, so an error confined to the upper lanes still breaks the match. Inverting the result, rather than feeding another word into the CRC, keeps a clean run's value identical to the writer's. `o_actual_crc_valid` sets with `cfg_done` in LFSR mode only; hash and fill modes rely on the per-beat compare (`o_data_error`, `o_beats_mismatched`, `o_err_bits`).
+
+**History (memory-controllers ISSUE-011, fixed 2026-12-05).** Until then the CRC hashed the regenerated *expected* stream, not `rdata`. Its value was a pure function of the seed and the beat count, so it equalled the writer's CRC on every completed run whatever came back: three gabbro write/read alignment mutants (30, 46 and 64 of 64 beats wrong) and unleveled gabbro silicon (64 of 64 wrong) all reported a CRC match. Only `o_beats_mismatched`, `o_data_error` and `o_err_bits` saw the data. The same fix made a start clear `o_err_bits`: its accumulate was the last assignment in the block and overrode the `cfg_start` clear, so `RD_GENn_ERR_BITS` grew run over run. Results read from a bitstream built before the fix should be judged on `beats_mismatched`, not the CRC, and differenced across a run for `err_bits`.
+
+**Restart contract.** An accepted `cfg_start` (in `S_IDLE` or `S_DONE`) clears the CRC, the lane-split flag, `o_err_bits`, `o_beats_mismatched`, `o_data_error`, `o_rresp_error` and the stray-beat pair (`o_stray_beat_error`, `o_stray_beats`); the per-beat updates stand aside on that cycle so the clear wins. A stray that arrives after `cfg_done` stays visible until the next start. (Until 2026-12-05 a re-arm from `S_DONE` kept the stray pair, so one stray stuck to every later run: memory-controllers ISSUE-013.)
 
 ### AR-ID Generation
 
@@ -293,8 +299,9 @@ axi4_master_rd_crc_check #(
     .dbg_actual(), .dbg_expected(), .dbg_mismatch()
 );
 
-// Clean-wire check: CRCs agree and no per-beat mismatch.
-assign integrity_ok = (rd_actual_crc == wr_expected_crc) && !rd_data_error;
+// Clean-wire check: per-beat compare clean and CRCs agree (the CRC is
+// over the received data, so it is a real second check, not a formality).
+assign integrity_ok = !rd_data_error && (rd_actual_crc == wr_expected_crc);
 ```
 
 ---

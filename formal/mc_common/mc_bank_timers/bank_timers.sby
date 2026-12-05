@@ -1,0 +1,51 @@
+[tasks]
+bound_bmc
+bound_live_bmc
+inrange
+cover
+bound
+
+[options]
+# memory-controllers ISSUE-010. The narrow build is never ready before the
+# CSR-width (TW 8) reference, for any CSR value and any strobe sequence.
+#   bound_bmc       TW 3, EVT_REG 1 (the pick core's plane), bounded: the
+#                   guard is the same logic at any TW, and at TW 3 the pre-fix
+#                   saturation (a CSR of 8 read ready at 7) is a dozen cycles
+#                   deep, inside the depth; the pre-fix RTL fails it
+#   bound_live_bmc  the same with EVT_REG 0
+#   inrange         TW 5, every CSR fits: the two builds identical on every
+#                   output, live and lookahead; unbounded (abc pdr), ~1 min
+#   cover           TW 3: the guard releases after a legal ACT (column path)
+#                   and after a legal RDA (self-close path), out-of-range CSR
+#   bound           TW 5, unbounded (abc pdr). NOT in `make all`: it did not
+#                   converge in 25 min (2026-12-05, frame 13); kept for a
+#                   strengthening invariant, not as a gate
+bound_bmc: mode bmc
+bound_bmc: depth 24
+bound_live_bmc: mode bmc
+bound_live_bmc: depth 24
+inrange: mode prove
+cover: mode cover
+cover: depth 56
+bound: mode prove
+
+[engines]
+bound_bmc: smtbmc bitwuzla
+bound_live_bmc: smtbmc bitwuzla
+inrange: abc pdr
+cover: smtbmc bitwuzla
+bound: abc pdr
+
+[script]
+read_verilog -formal bank_timers_flat.v
+read -formal -sv formal_bank_timers_bound.sv
+bound_bmc: chparam -set TW 3 formal_bank_timers_bound
+bound_live_bmc: chparam -set TW 3 formal_bank_timers_bound
+bound_live_bmc: chparam -set EVT_REG 0 formal_bank_timers_bound
+cover: chparam -set TW 3 formal_bank_timers_bound
+inrange: chparam -set INRANGE 1 formal_bank_timers_bound
+prep -top formal_bank_timers_bound
+
+[files]
+formal_bank_timers_bound.sv
+bank_timers_flat.v

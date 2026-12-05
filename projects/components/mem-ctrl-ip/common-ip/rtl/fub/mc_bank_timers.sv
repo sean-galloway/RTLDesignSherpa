@@ -19,6 +19,12 @@
 //          ANDed by the arbiter. Auto-precharge (RDA/WRA) is handled inside
 //          mc_bank_timer via a single r_ap_pending bit.
 //
+//          Timer width and the out-of-range guard: see the TW parameter and
+//          g_ovf_guard (memory-controllers ISSUE-010). A timing CSR above the
+//          narrow timers' range is never enforced shorter than programmed; it
+//          costs throughput (every bank waits out the longest window after
+//          every command), never a JEDEC window.
+//
 // Documentation: docs/uarch/PUMICE_AXI4_IFC_UARCH.md (scheduler plane)
 `timescale 1ns / 1ps
 
@@ -33,9 +39,15 @@ module mc_bank_timers
     parameter int RKW = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW = $clog2(NUM_BANKS),
     parameter int BANK_LA = 0,  // advisory lookahead depth handed to mc_bank_timer
-    // Per-bank timer width. The timing CSRs are 8 bits; a narrower timer saturates a
-    // value above its range to the maximum it can hold (conservative, never unsafe).
-    // DDR2 bank timings at <= 100 MHz fit in 5 bits (tRC 60 ns = 6 cycles).
+    // Per-bank timer width. The timing CSRs are 8 bits. TW = 8 holds every
+    // CSR value. A narrower TW (granite and gabbro build 5: DDR2/DDR3 bank
+    // windows at <= 100 MHz fit, tRC 60 ns = 6 cycles) is SAFE FOR EVERY CSR
+    // VALUE, not only the ones that fit: a value above 2^TW - 1 arms the
+    // out-of-range guard (g_ovf_guard), which holds every bank not-ready long
+    // enough to cover any window (memory-controllers ISSUE-010). Before the
+    // guard a narrow timer saturated the value, so a programmed 40 was
+    // enforced as 31: the window SHORTER than asked, unsafe at the DRAM. In
+    // range the guard never arms and the block is cycle-identical to TW = 8.
     parameter int TW      = 8,
     parameter bit BANK_LA_AP = 1'b0, // extrapolate the AP self-close into safe_act_la (mc_bank_timer LA_AP)
     // 1 = each bank's counters load one register after the evt_* strobe
@@ -95,7 +107,8 @@ module mc_bank_timers
     output logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                 obs_ap_pending_o
 );
 
-    // 8-bit CSR timings -> TW-bit timer loads, saturating (TW < 8 only)
+    // 8-bit CSR timings -> TW-bit timer loads, saturating (TW < 8 only). A
+    // saturated load is NOT the enforced window: g_ovf_guard below covers it.
     logic [TW-1:0] w_t_rcd, w_t_rp, w_t_ras, w_t_rc, w_t_wr, w_t_rtp, w_t_rp_ap_rd, w_t_rp_ap_wr;
     function automatic logic [TW-1:0] sat_tw(input logic [7:0] t);
         if (TW >= 8)        return TW'(t);
@@ -158,6 +171,11 @@ module mc_bank_timers
         end
     )
 
+    // per-bank readiness as the timers compute it; the outputs are these,
+    // gated by the out-of-range guard when TW < 8
+    logic [NUM_RANKS-1:0][NUM_BANKS-1:0] w_act_rdy, w_rdwr_rdy, w_pre_rdy;
+    logic [NUM_RANKS-1:0][NUM_BANKS-1:0] w_act_rdy_la, w_rdwr_rdy_la, w_pre_rdy_la;
+
     for (genvar k = 0; k < NUM_RANKS; k++) begin : g_rank
         for (genvar b = 0; b < NUM_BANKS; b++) begin : g_bank
             // route the scheduler's command event to THIS bank only
@@ -196,13 +214,13 @@ module mc_bank_timers
                 .set_pre_i       ((evt_pre_i && w_sel) || (evt2_pre_i && w_sel2)),
                 .set_ap_i        (evt_ap_i),
                 .row_i           ((evt2_act_i && w_sel2) ? evt2_row_i : evt_row_i),
-                .safe_act_o      (bank_act_ready_o [k][b]),
-                .safe_rd_o       (bank_rdwr_ready_o[k][b]),
+                .safe_act_o      (w_act_rdy [k][b]),
+                .safe_rd_o       (w_rdwr_rdy[k][b]),
                 .safe_wr_o       (/* == safe_rd */),
-                .safe_pre_o      (bank_pre_ready_o [k][b]),
-                .safe_act_la_o   (bank_act_ready_la_o [k][b]),
-                .safe_rdwr_la_o  (bank_rdwr_ready_la_o[k][b]),
-                .safe_pre_la_o   (bank_pre_ready_la_o [k][b]),
+                .safe_pre_o      (w_pre_rdy [k][b]),
+                .safe_act_la_o   (w_act_rdy_la [k][b]),
+                .safe_rdwr_la_o  (w_rdwr_rdy_la[k][b]),
+                .safe_pre_la_o   (w_pre_rdy_la [k][b]),
                 .row_valid_o     (bank_row_active_o[k][b]),
                 .open_row_o      (bank_open_row_o  [k][b]),
                 .state_o         (bank_state_o     [k][b]),
@@ -212,6 +230,108 @@ module mc_bank_timers
                 .obs_ap_pending_o(obs_ap_pending_o[k][b])
             );
         end
+    end
+
+    // ======================================================================
+    // Out-of-range guard (memory-controllers ISSUE-010), TW < 8 only.
+    // ======================================================================
+    // The per-bank counters hold TW bits. When any timing CSR exceeds
+    // 2^TW - 1 (r_ovf), every command arms ONE shared guard counter, and
+    // while it runs every bank reads not-ready (live and lookahead). The
+    // guard covers the longest window any command can start:
+    //   - an explicit window (tRCD, tRAS, tRC, tRP, tRTP, tWR) <= max(t);
+    //   - the auto-precharge chain RDA/WRA -> ACT, max(recovery, the rest
+    //     of tRAS) + tRP_AP <= 2 x max(t).
+    // With G = 2 x max(t), the next command to ANY bank is sampled at least
+    // G + 1 edges after the last one, which is >= every window that command
+    // (or any earlier one) started. The per-bank timers keep running
+    // (saturated); the guard only ever withholds readiness, so nothing is
+    // enforced SHORTER than programmed. In range r_ovf is 0, the guard never
+    // loads, and the outputs are the timers' own: cycle-identical to TW = 8.
+    //
+    // The cost is throughput, by design: an out-of-range configuration
+    // serialises the controller (one command per ~2 x max(t) cycles). It is
+    // the safe answer for a slow part or a fast clock beyond what the build
+    // was sized for; the answer for performance there is a wider TW.
+    //
+    // Timing: the guard loads from a REGISTERED any-event bit (r_evt_q, one
+    // endpoint on the scheduler's fire cone, like EVT_REG's lag), and the
+    // block is two flops ORed into each readiness output. These flops sit in
+    // this generate scope, NOT directly in u_bank_timers: the board XDCs
+    // false-path u_bank_timers/r_*_reg (the static CSR derivatives above),
+    // and r_evt_q / r_guard / r_blk* are live state that must stay timed.
+    if (TW < 8) begin : g_ovf_guard
+        localparam int GW = 9;                  // G <= 2 x 255 = 510
+        logic [7:0] w_tmax;                     // max over the eight CSRs
+        always_comb begin
+            w_tmax = t_rcd_i;
+            if (t_rp_i       > w_tmax) w_tmax = t_rp_i;
+            if (t_ras_i      > w_tmax) w_tmax = t_ras_i;
+            if (t_rc_i       > w_tmax) w_tmax = t_rc_i;
+            if (t_wr_i       > w_tmax) w_tmax = t_wr_i;
+            if (t_rtp_i      > w_tmax) w_tmax = t_rtp_i;
+            if (t_rp_ap_rd_i > w_tmax) w_tmax = t_rp_ap_rd_i;
+            if (t_rp_ap_wr_i > w_tmax) w_tmax = t_rp_ap_wr_i;
+        end
+        logic w_evt_any;
+        assign w_evt_any = evt_act_i || evt_rd_i || evt_wr_i || evt_pre_i
+                        || evt2_act_i || evt2_pre_i;
+
+        // r_ovf / r_ovf_ld: the CSR side, registered once (static in traffic).
+        // r_evt_q: a command was sampled at the last edge E (armed only).
+        // r_guard: loads G - 1 at E + 1 and counts down, so the hold covers
+        //          the cycles after edges E .. E + G - 1 (next command E + G + 1
+        //          at the earliest; readiness reads 1 after edge E + G).
+        // r_blk / r_blk_la: registered from the NEXT guard value, so each
+        //          output stays one LUT from flops (live: guard != 0;
+        //          lookahead: guard > BANK_LA, not zero within BANK_LA cycles).
+        logic          r_ovf, r_evt_q, r_blk, r_blk_la;
+        logic [GW-1:0] r_ovf_ld, r_guard, w_guard_nxt;
+        assign w_guard_nxt = r_evt_q         ? r_ovf_ld
+                           : (r_guard != '0) ? (r_guard - 1'b1)
+                           :                   '0;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_ovf    <= 1'b0;
+                r_ovf_ld <= '0;
+                r_evt_q  <= 1'b0;
+                r_guard  <= '0;
+                r_blk    <= 1'b0;
+                r_blk_la <= 1'b0;
+            end else begin
+                r_ovf    <= (w_tmax > 8'((1 << TW) - 1));
+                r_ovf_ld <= {1'b0, w_tmax} + {1'b0, w_tmax} - GW'(1);   // G - 1
+                r_evt_q  <= r_ovf && w_evt_any;
+                r_guard  <= w_guard_nxt;
+                r_blk    <= (w_guard_nxt != '0);
+                r_blk_la <= (w_guard_nxt > GW'(BANK_LA));
+            end
+        )
+        // r_evt_q covers the cycle after the command itself (the guard loads
+        // one edge later); G - 1 >= 63 > BANK_LA whenever r_ovf is set, so it
+        // holds the lookahead there, where it is needed: without it every
+        // OTHER bank's _la would read ready for one cycle under a fresh guard.
+        // In the live hold it is redundant -- the commanded bank's own timer
+        // already holds that cycle and older windows are under the previous
+        // load (formal/mc_common/mc_bank_timers: the mutation dropping it
+        // passes bound_bmc) -- and is kept so both holds are one shape.
+        logic w_hold, w_hold_la;
+        assign w_hold    = r_evt_q || r_blk;
+        assign w_hold_la = r_evt_q || r_blk_la;
+        assign bank_act_ready_o     = w_act_rdy     & {(NUM_RANKS*NUM_BANKS){!w_hold}};
+        assign bank_rdwr_ready_o    = w_rdwr_rdy    & {(NUM_RANKS*NUM_BANKS){!w_hold}};
+        assign bank_pre_ready_o     = w_pre_rdy     & {(NUM_RANKS*NUM_BANKS){!w_hold}};
+        assign bank_act_ready_la_o  = w_act_rdy_la  & {(NUM_RANKS*NUM_BANKS){!w_hold_la}};
+        assign bank_rdwr_ready_la_o = w_rdwr_rdy_la & {(NUM_RANKS*NUM_BANKS){!w_hold_la}};
+        assign bank_pre_ready_la_o  = w_pre_rdy_la  & {(NUM_RANKS*NUM_BANKS){!w_hold_la}};
+    end else begin : g_no_guard
+        // TW >= 8 holds every CSR value: the timers' readiness is the output.
+        assign bank_act_ready_o     = w_act_rdy;
+        assign bank_rdwr_ready_o    = w_rdwr_rdy;
+        assign bank_pre_ready_o     = w_pre_rdy;
+        assign bank_act_ready_la_o  = w_act_rdy_la;
+        assign bank_rdwr_ready_la_o = w_rdwr_rdy_la;
+        assign bank_pre_ready_la_o  = w_pre_rdy_la;
     end
 
 endmodule : mc_bank_timers

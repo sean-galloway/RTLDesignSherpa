@@ -7,6 +7,8 @@ prove_agsr
 cover_agsr
 prove_fr36
 cover_fr36
+prove_fr38
+cover_fr38
 issue019
 cover
 dual
@@ -32,6 +34,10 @@ prove_fr36: mode bmc
 prove_fr36: depth 30
 cover_fr36: mode cover
 cover_fr36: depth 30
+prove_fr38: mode bmc
+prove_fr38: depth 30
+cover_fr38: mode cover
+cover_fr38: depth 30
 issue019: mode bmc
 issue019: depth 30
 cover: mode cover
@@ -50,6 +56,8 @@ prove_agsr: smtbmc bitwuzla
 cover_agsr: smtbmc bitwuzla
 prove_fr36: smtbmc bitwuzla
 cover_fr36: smtbmc bitwuzla
+prove_fr38: smtbmc bitwuzla
+cover_fr38: smtbmc bitwuzla
 issue019: smtbmc bitwuzla
 cover: smtbmc bitwuzla
 dual: smtbmc bitwuzla
@@ -114,6 +122,32 @@ cover_fr36: chparam -set RDP 1 formal_cmd_arb_frfcfs
 cover_fr36: chparam -set ANL 1 formal_cmd_arb_frfcfs
 cover_fr36: chparam -set REFE 1 formal_cmd_arb_frfcfs
 cover_fr36: chparam -set ADO 1 formal_cmd_arb_frfcfs
+# memory-controllers ISSUE-012: pumice's build (fr36's knobs, AP_DRAIN_OPEN as
+# there) plus PRE_HOLD_HIT
+prove_fr38: chparam -set PAL 0 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set ANRE 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set DUAL 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set RHH 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set AGSR 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set PE 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set AOC 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set RDP 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set ANL 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set REFE 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set ADO 1 formal_cmd_arb_frfcfs
+prove_fr38: chparam -set PHH 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set PAL 0 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set ANRE 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set DUAL 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set RHH 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set AGSR 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set PE 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set AOC 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set RDP 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set ANL 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set REFE 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set ADO 1 formal_cmd_arb_frfcfs
+cover_fr38: chparam -set PHH 1 formal_cmd_arb_frfcfs
 prep -top formal_cmd_arb_frfcfs
 
 [files]

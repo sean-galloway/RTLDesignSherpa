@@ -196,6 +196,23 @@ module mc_cmd_arb_frfcfs
     // stage, which now checks tRFC itself, HOLDS it for the rest. 0 = the
     // arbiter before. Needs PRE_EARLY for the PRE hold.
     parameter bit REF_EARLY         = 1'b0,
+    // PRE_HOLD_HIT (memory-controllers ISSUE-012): a demand PRE does not
+    // classify on a bank while a live entry (valid or pending) still hits its
+    // open row outside the pick pipeline -- under RD_PRIO, an entry of the
+    // owning direction (the same per-bank scan as PRE_EARLY's w_bk_open_dmd).
+    // The fire stage demotes a column's auto-precharge while a same-row
+    // sibling is live (w_ap_sibling), and the row stays open for it; but the
+    // plain PRE classify (w_bk_pre_ok) checked only the column guards, so a
+    // younger row-miss on the bank took a PRE -- usually on the row lane,
+    // beside another bank's column -- while the sibling waited its turn in
+    // age order, and the sibling then re-opened the SAME row. Proxy,
+    // bank_interleave col_major AxLEN 16 (8 banks, two columns per bank per
+    // burst): 568 write-phase and 760 read-phase PREs each followed by an ACT
+    // to the row it closed, two cycles later. A per-bank in-order core
+    // (BANK_PICK) cannot do this: the miss queues behind the row's entries.
+    // Refresh / ZQ drain PREs are not held (w_guarded_drain path).
+    // 0 = the arbiter before.
+    parameter bit PRE_HOLD_HIT      = 1'b0,
     // AP_DRAIN_OPEN (memory-controllers BUG-007 gap 2, the decision): under
     // the legacy page policy OPEN with no runtime policy (ap_mode_en_i 0:
     // page mode 0, the board's open_page preset) a column auto-precharges
@@ -1171,7 +1188,7 @@ module mc_cmd_arb_frfcfs
     // r_bk_rd_dmd / r_bk_wr_dmd: a live entry of that direction on the bank
     // (registered), for the non-owner row-command exclusion at STAGE-1b.
     logic                 r_dir_w;   // RD_PRIO: 1 = the writes own the column bus
-    logic [NUM_BANKS-1:0] w_bk_open_dmd;
+    logic [NUM_BANKS-1:0] w_bk_open_dmd, w_bk_open_own;
     logic [NUM_BANKS-1:0] w_bk_open_rd, w_bk_open_wr, w_bk_rd_dmd, w_bk_wr_dmd;
     logic [NUM_BANKS-1:0] r_bk_rd_dmd, r_bk_wr_dmd;
     always_comb begin
@@ -1192,9 +1209,9 @@ module mc_cmd_arb_frfcfs
                 else      w_bk_rd_dmd[mbank] = 1'b1;
             end
         end
-        w_bk_open_dmd = !PRE_EARLY ? '0
-                      : !RD_PRIO   ? (w_bk_open_rd | w_bk_open_wr)
-                      : r_dir_w    ? w_bk_open_wr : w_bk_open_rd;
+        w_bk_open_own = !RD_PRIO ? (w_bk_open_rd | w_bk_open_wr)
+                      : r_dir_w  ? w_bk_open_wr : w_bk_open_rd;
+        w_bk_open_dmd = !PRE_EARLY ? '0 : w_bk_open_own;
     end
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
@@ -1254,8 +1271,11 @@ module mc_cmd_arb_frfcfs
             w_bk_act_ok[b]  = ((!r_bank_row_active[RK0][b] && r_bank_act_ready[RK0][b])
                                || bclosing)
                             && !((ANRE_LANE && bap_now) ? w_act_guard_nf[b] : w_act_guard[b]);
+            // PRE_HOLD_HIT: not while the open row still has live demand
+            // outside the pipe (ISSUE-012; PRE_EARLY's path already has it)
             w_bk_pre_ok[b]  = r_bank_row_active[RK0][b] && !w_guarded[b]
-                            && r_bank_pre_ready[RK0][b];
+                            && r_bank_pre_ready[RK0][b]
+                            && !(PRE_HOLD_HIT && w_bk_open_own[b]);
             // PRE_EARLY: the column guards (fired-column r_guard0/1, a
             // column in the pre-pick or the output register) are waived;
             // what stays is every row-command guard -- an ACT or PRE to the

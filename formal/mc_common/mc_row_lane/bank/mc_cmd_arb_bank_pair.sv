@@ -20,7 +20,7 @@ module mc_cmd_arb_bank_pair
     parameter int LA          = 2,
     parameter bit REF_WAIT_RD_RETURN = 1'b0,
     parameter bit HAS_STALL_STATS = 1'b1,
-    parameter int RFC_W = 16,
+    parameter int RFC_W = 16,  // the pre028 gold copy only: the live core has no RFC_W since memory-controllers ISSUE-010 (16-bit counters)
     parameter bit DIR_OWNS_ROWS = 1'b0,
     parameter int DIR_HOLD_IDLE = 0,
     parameter bit HAS_RD_PRIO = 1'b0,
@@ -147,7 +147,7 @@ module mc_cmd_arb_bank_pair
     logic n_dbg_dir_o, g_dbg_dir_o;
     logic [1:0] n_dbg_dir_cause_o, g_dbg_dir_cause_o;
     logic [7:0] n_dbg_dir_batch_o, g_dbg_dir_batch_o;
-    mc_cmd_arb_bank #(.NUM_RANKS(NUM_RANKS), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH), .NUM_ENTRIES(NUM_ENTRIES), .HAS_ZQ(HAS_ZQ), .CLOSE_ON_DRAIN(CLOSE_ON_DRAIN), .MAINT_EXTRA_WIDTH(MAINT_EXTRA_WIDTH), .LA(LA), .REF_WAIT_RD_RETURN(REF_WAIT_RD_RETURN), .HAS_STALL_STATS(HAS_STALL_STATS), .RFC_W(RFC_W), .DIR_OWNS_ROWS(DIR_OWNS_ROWS), .DIR_HOLD_IDLE(DIR_HOLD_IDLE), .HAS_RD_PRIO(HAS_RD_PRIO), .DUAL_ISSUE(DUAL_ISSUE), .RKW(RKW), .BKW(BKW), .PTRW(PTRW)) u_new (
+    mc_cmd_arb_bank #(.NUM_RANKS(NUM_RANKS), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH), .NUM_ENTRIES(NUM_ENTRIES), .HAS_ZQ(HAS_ZQ), .CLOSE_ON_DRAIN(CLOSE_ON_DRAIN), .MAINT_EXTRA_WIDTH(MAINT_EXTRA_WIDTH), .LA(LA), .REF_WAIT_RD_RETURN(REF_WAIT_RD_RETURN), .HAS_STALL_STATS(HAS_STALL_STATS), .DIR_OWNS_ROWS(DIR_OWNS_ROWS), .DIR_HOLD_IDLE(DIR_HOLD_IDLE), .HAS_RD_PRIO(HAS_RD_PRIO), .DUAL_ISSUE(DUAL_ISSUE), .RKW(RKW), .BKW(BKW), .PTRW(PTRW)) u_new (
         .aclk(aclk),
         .aresetn(aresetn),
         .page_policy_i(w_in.page_policy_i),

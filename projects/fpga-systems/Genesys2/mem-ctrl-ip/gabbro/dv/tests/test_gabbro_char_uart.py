@@ -252,6 +252,16 @@ async def cocotb_test_gabbro_char_uart(dut):
                       f"by {_MUT_KILLED_BY[cell]}; PHY bus {stats}; "
                       f"{result_dict(r) if r is not None else 'timeout'}")
         assert killed, f"mutation {cell} was not detected: {stats} {result_dict(r) if r else ''}"
+        # memory-controllers ISSUE-011: a mutant that corrupts the data must
+        # also break the read CRC. Before the fix the reader hashed its own
+        # expected stream, so all three data mutants reported a CRC "match"
+        # with 30..64 of 64 beats wrong; this pins the CRC to the read data.
+        if (_MUT_KILLED_BY[cell] == "data" and r is not None
+                and r.beats_mismatched > 0 and r.crc[3]):
+            assert not r.crc[2], (
+                f"mutation {cell}: {r.beats_mismatched} beats mismatched but the "
+                f"read CRC still matches (exp 0x{r.crc[0]:08X} act "
+                f"0x{r.crc[1]:08X}) -- the CRC is blind to the read data")
         return
     res = result_dict(r)
     dut._log.info(f"SMOKE {cell}: {res}")

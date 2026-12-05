@@ -90,6 +90,11 @@ module formal_cmd_arb_frfcfs #(
     parameter int ADO      = 0,    // AP_DRAIN_OPEN
     parameter int ANL      = 0,    // ANRE_LANE (needs ANRE)
     parameter int REFE     = 0,    // REF_EARLY
+    // memory-controllers ISSUE-012: PHH = PRE_HOLD_HIT (no demand PRE on a
+    // bank whose open row still has live demand outside the pick pipe). It
+    // only removes PRE candidates; prove_fr38 / cover_fr38 are pumice's build
+    // (fr36's knobs plus this) against every assertion and cover here.
+    parameter int PHH      = 0,
     parameter int PE       = 0,
     parameter int AOC      = 0,
     parameter int RDP      = 0,
@@ -217,6 +222,7 @@ module formal_cmd_arb_frfcfs #(
         .ANRE_LANE(ANL != 0),
         .AP_DRAIN_OPEN(ADO != 0),
         .REF_EARLY(REFE != 0),
+        .PRE_HOLD_HIT(PHH != 0),
         .AP_ON_CONFLICT(AOC != 0),
         .RD_PRIO(RDP != 0),
         .RD_PRIO_WR_STARVE(RDP_STARVE),

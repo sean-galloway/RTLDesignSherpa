@@ -171,12 +171,30 @@ addrmap granite_csr {
                 memory-controllers BUG-004 (2026-11-18). Pinned by proof in
                 formal/mc_common/{mc_bank_timer,mc_global_timers}. Program the
                 JEDEC value from the part datasheet (the host's phase margin
-                included); do not add or subtract a cycle for the block.";
+                included); do not add or subtract a cycle for the block.
+                PERFORMANCE CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS
+                here, tWR, tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank
+                timers (granite_core BANK_TW = 5). Every value 0..255 is still
+                enforced in full: a value above 31 arms the bank timers'
+                out-of-range guard (memory-controllers ISSUE-010), which holds
+                every bank for 2 x the largest of these fields after each
+                command, so no window is ever SHORTER than programmed -- but the
+                controller then issues one command per guard window, a large
+                throughput loss. DDR2 bank windows at <= 100 MHz fit (tRC 7
+                worst case, pumice_device.ddr2_timings_mc_cycles).
+                RESETS: every bank-window reset is <= 31, so an unprogrammed
+                controller never arms the guard. tRC and tRAS reset to 31 (they
+                were 60 and 40, which the pre-guard RTL saturated and enforced
+                as 31: the same windows, now stated as programmed). 31 MC
+                cycles is 310 ns at granite's fastest clock (100 MHz), against
+                the part's tRC 60 ns / tRAS 45 ns (MT47H64M16): JEDEC-safe at
+                any MC clock up to ~500 MHz. The host still programs the
+                derived timings before traffic (the board host does).";
 
-        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N";  } tRC[7:0]    = 8'd60;
+        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N. Reset 31 (310 ns at 100 MHz >= 60 ns)";  } tRC[7:0]    = 8'd31;
         field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N"; } tRCD[15:8]  = 8'd15;
         field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N";  } tRP[23:16]  = 8'd15;
-        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N"; } tRAS[31:24] = 8'd40;
+        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N. Reset 31 (310 ns at 100 MHz >= 45 ns)"; } tRAS[31:24] = 8'd31;
 
     } TIMINGS_RC_RCD_RP_RAS @ 0x010;
 
@@ -187,7 +205,7 @@ addrmap granite_csr {
         // Mission-mode REF->ACT/REF recovery, MC cycles (consumed by the
         // arbiter's r_rfc_cnt; init-time refreshes use INIT_TIMING1.t_rfc_wait).
         // 16 covers DDR2 127.5ns up to ~125MHz MC clock.
-        field { sw = rw; hw = r; desc = "tRFC (or tRFCab)"; } tRFC[15:0]  = 16'd16;
+        field { sw = rw; hw = r; desc = "tRFC (or tRFCab); the recovery counter is the full 16 bits, enforced as exactly N over the whole field (ISSUE-010)"; } tRFC[15:0]  = 16'd16;
         field { sw = rw; hw = r; desc = "tREFI";            } tREFI[31:16] = 16'd1950;
 
     } TIMINGS_RFC_REFI @ 0x014;

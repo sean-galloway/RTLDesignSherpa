@@ -148,14 +148,16 @@ def measure(drv, dc, pm, pc, geom, *, d, n_gen, burst_bytes, clk_mhz, hist_mean,
         rd_util = drv.perf_meters()["rd"].prod / max(rd_cycles, 1)
         rd_hist, rd_tot = drv.perf_hist_dump(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
         rd_lx = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
-    mism = drv.beats_mismatched()
+    # every launched reader, not reader 0 (memory-controllers ISSUE-013)
+    ri = drv.read_integrity()
+    mism = ri.mismatched
 
     rec = {
         "family": f"half_rot{d}", "distance": d, "burst_bytes": bb, "half_bytes": half,
         "seed": seed, "gen_seeds": [p["lfsr_seed"] for p in prog],
         "txn": txn_dir, "burst_len": 1, "num_gen": n_gen, "threads": t_act,
         "bytes_moved": bytes_dir,
-        "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism),
+        "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism), "rd_clean": bool(ri.ok), "integrity_notes": ri.notes(),
         "wr_cycles": int(wr_cycles), "rd_cycles": int(rd_cycles),
         "wr_util": round(float(wr_util), 4), "rd_util": round(float(rd_util), 4),
         "wr_bw_mb_s": round(bytes_dir / wr_cycles * clk_mhz, 1) if wr_cycles else 0.0,

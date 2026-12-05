@@ -66,6 +66,10 @@ def main() -> int:
     ap.add_argument("--coarse-step", type=int, default=2)
     ap.add_argument("--no-write-refine", action="store_true")
     ap.add_argument("--out", default=DEFAULT_JSON)
+    ap.add_argument("--errbits-accumulate", action="store_true",
+                    help="bitstream predates the memory-controllers ISSUE-011 "
+                         "fix (RD_GEN0_ERR_BITS not cleared by a start): "
+                         "score each read by the delta across it")
     args = ap.parse_args()
 
     res = None
@@ -78,7 +82,8 @@ def main() -> int:
             lv = K7Leveling(drv, cdly=cdly, wr_bitslips=args.wr_bitslips,
                             coarse_step=args.coarse_step,
                             csv_dir=os.path.join(RESULTS, "csv"),
-                            log=lambda m: print(m, flush=True))
+                            log=lambda m: print(m, flush=True),
+                            errbits_accumulate=args.errbits_accumulate)
             try:
                 res = lv.run(refine_write=not args.no_write_refine)
             except RuntimeError as e:

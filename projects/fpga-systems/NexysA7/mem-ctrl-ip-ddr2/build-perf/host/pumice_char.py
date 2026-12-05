@@ -1463,6 +1463,20 @@ def _delta_stalls(before: Optional[StallStats],
     return d if d.counted else None
 
 
+def read_verdict(drv: DDR2CharDriver, notes: List[str]) -> Tuple[int, bool]:
+    """(beats mismatched, read-side clean) over EVERY reader the cell's read
+    launch started, appending failure notes (memory-controllers ISSUE-013).
+
+    The `mismatched` CSV column is the SUM over those readers; `clean` also
+    requires no data / rresp / stray error flag on any of them. Every measure
+    function uses this so a multi-generator cell can no longer be judged on
+    reader 0 alone, which is how 4,186 committed board rows were.
+    """
+    ri = drv.read_integrity()
+    notes.extend(ri.notes())
+    return ri.mismatched, ri.ok
+
+
 def _read_meter(drv: DDR2CharDriver, which: str) -> Meter:
     m = drv.perf_meters()[which]
     return Meter(prod=m.prod, bp=m.bp, starv=m.starv, idle=m.idle)
@@ -1552,18 +1566,16 @@ def measure(drv: DDR2CharDriver, sc: Scenario, *,
     rd_lat = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
     drv.freeze_trace(False)                 # leave running for the next scenario
 
-    mism = drv.beats_mismatched()
+    mism, rd_clean = read_verdict(drv, notes)
     # 1:1 accounting: the histogram must see EXACTLY txn_count read
     # transactions — too many (stray/duplicate returns) is as much an error
     # as too few.
-    ok = wr_ok and rd_ok and mism == 0
+    ok = wr_ok and rd_ok and rd_clean
     rd_hist_gap = sc.txn_count - rd_total
     if not wr_ok:
         notes.append("write engine did not complete")
     if not rd_ok:
         notes.append("read engine did not complete")
-    if mism:
-        notes.append(f"{mism} beats mismatched")
     if rd_total != sc.txn_count:
         notes.append(f"1:1 VIOLATION: hist total {rd_total} != txn_count "
                      f"{sc.txn_count} ({'EXTRA' if rd_total > sc.txn_count else 'MISSING'} returns)")
@@ -1624,11 +1636,10 @@ def measure_window(drv: DDR2CharDriver, sc: Scenario, *,
             notes.append("write engines did not complete")
         if not r["rd_ok"]:
             notes.append("read engines did not complete")
-        if r["mismatched"]:
-            notes.append(f"{r['mismatched']} beats mismatched")
+        notes.extend(r["integrity_notes"])
         per_dir = r["bytes_moved"] // 2
         return CharRecord(scenario=sc, config=cfg.name,
-                          ok=bool(r["wr_ok"] and r["rd_ok"] and r["mismatched"] == 0),
+                          ok=bool(r["wr_ok"] and r["rd_ok"] and r["rd_clean"]),
                           mismatched=int(r["mismatched"]),
                           wr_cycles=int(r["wr_cycles"]), wr_meter=_read_meter(drv, "wr"),
                           rd_cycles=int(r["rd_cycles"]), rd_meter=_read_meter(drv, "rd"),
@@ -1678,14 +1689,12 @@ def measure_window(drv: DDR2CharDriver, sc: Scenario, *,
     rd_lat = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
     drv.freeze_trace(False)
 
-    mism = drv.beats_mismatched()
-    ok = wr_ok and rd_ok and mism == 0
+    mism, rd_clean = read_verdict(drv, notes)
+    ok = wr_ok and rd_ok and rd_clean
     if not wr_ok:
         notes.append("write engines did not complete")
     if not rd_ok:
         notes.append("read engines did not complete")
-    if mism:
-        notes.append(f"{mism} beats mismatched")
     notes.append(f"{sc.family}: {n_gen} injector(s), " +
                  ("one bank, two rows alternating per burst" if sc.family == FAM_ROW_THRASH
                   else f"LFSR walk in a {pmf.RANDOM_ROWS}-row region per injector"))
@@ -1786,15 +1795,13 @@ def measure_half_burst(drv: DDR2CharDriver, sc: Scenario, *,
     rd_lat = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
     drv.freeze_trace(False)
 
-    mism = drv.beats_mismatched()
-    ok = wr_ok and rd_ok and mism == 0
+    mism, rd_clean = read_verdict(drv, notes)
+    ok = wr_ok and rd_ok and rd_clean
     rd_hist_gap = txn_total - rd_total
     if not wr_ok:
         notes.append("write engine did not complete")
     if not rd_ok:
         notes.append("read engine did not complete")
-    if mism:
-        notes.append(f"{mism} beats mismatched")
     if rd_total != txn_total:
         notes.append(f"1:1 VIOLATION: hist total {rd_total} != host reads {txn_total}")
     agg = hbf.aggregation(wr_stats.merges if wr_stats else None,
@@ -1991,8 +1998,17 @@ def measure_concurrent(drv: DDR2CharDriver, sc: Scenario, *,
     if span * n_reg <= geom.device_bytes:
         region, wrap = span, fam_wrap
     else:
+        # The n_reg regions must FIT: region * n_reg <= device. The old test,
+        # device // (region // 2) <= n_reg, only bounded region below
+        # 2 * device / n_reg -- exact for a power-of-two count, but at 3 (one
+        # writer + two readers, the multigen profile) it chose device/2, so
+        # the last reader's region started AT the end of the device and
+        # aliased onto writer 0's. Reader 1 then read writer 0's data: 8064 of
+        # 8192 beats wrong on the granite mg_col_ilv proxy, invisible until
+        # every reader was checked (memory-controllers ISSUE-013). Power-of-two
+        # counts give the same region as before.
         region = geom.device_bytes
-        while (geom.device_bytes // (region // 2)) <= n_reg and region > geom.page_bytes:
+        while region * n_reg > geom.device_bytes and region > geom.page_bytes:
             region //= 2
         wrap = (fam_wrap & (region - 1)) if fam_wrap else (region - 1)
     seed = _stable_seed(sc.name)
@@ -2224,16 +2240,14 @@ def measure_concurrent(drv: DDR2CharDriver, sc: Scenario, *,
     rd_lat = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
     drv.freeze_trace(False)
 
-    mism = drv.beats_mismatched()
+    mism, rd_clean = read_verdict(drv, notes)
     expect_rd_txn = sc.txn_count * n_rd
-    ok = wr_ok and rd_ok and mism == 0
+    ok = wr_ok and rd_ok and rd_clean
     rd_hist_gap = expect_rd_txn - rd_total
     if not wr_ok:
         notes.append("write engines did not complete")
     if not rd_ok:
         notes.append("read engines did not complete")
-    if mism:
-        notes.append(f"{mism} beats mismatched")
     if rd_total != expect_rd_txn:
         notes.append(f"1:1 VIOLATION: hist total {rd_total} != {expect_rd_txn}")
     notes.append(f"concurrent {n_wr}w+{n_rd}r of {hw['num_wr_gen']}w+"

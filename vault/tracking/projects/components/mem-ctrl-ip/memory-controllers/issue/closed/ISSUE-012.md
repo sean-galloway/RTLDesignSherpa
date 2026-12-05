@@ -1,7 +1,7 @@
 # ISSUE-012: FR-FCFS writes 10 % behind BANK_PICK on bank_interleave col_major AxLEN 16 -- explicit PREs where every column should auto-precharge
 
 **Priority:** P2
-**Status:** active 2026-12-05 (owner: fix)
+**Status:** closed 2026-12-05 (fixed)
 **Owner:** TBD
 
 ## Observation
@@ -45,3 +45,44 @@ other direction's head, not the pending pool.
 Trace one bank's row in the write phase (arbiter probe, `PERF_ARB_TRACE`)
 and count demoted APs against rows that later took a demand PRE. Files
 under BUG-007's knobs; `mc_cmd_arb_frfcfs` only.
+
+## Resolution (2026-12-05): fixed (`PRE_HOLD_HIT`), board-confirmed
+
+**Mechanism (fire-trace probe).** A demand PRE for another row closed a row
+that still had a live same-row sibling, and the row was re-ACTed 2 cycles
+later. There were 568 such write cases in the cell; after the fix, 0.
+
+**Fix.**
+
+- `mc_cmd_arb_frfcfs`: `PRE_HOLD_HIT`. `w_bk_pre_ok` also requires
+  `!w_bk_open_own[b]`, the open-row live-demand scan, now computed without
+  the `PRE_EARLY` gate.
+  - `w_bk_open_dmd = PRE_EARLY ? w_bk_open_own : 0`.
+  - Refresh / ZQ drain PREs are not held.
+- The knob is `FR_PRE_HOLD_HIT` in `mc_scheduler_plane`. It defaults to 0, and
+  pumice_core turns it on.
+- **Formal.**
+  - Knob = 0 is proven equivalent to HEAD (3,126/3,126 and 3,650/3,650
+    cells).
+  - `prove_fr38` passes at depth 30; `cover_fr38` 20/20.
+
+**Proxy.** The cell's write/read goes from 486.9 / 568.4 to 575.0 / 573.0
+MB/s, level with BANK_PICK. No other cell drops by more than 0.2 MB/s, and
+there are 0 violations and 0 mismatches in all 25 cells.
+
+**Board.** fr38, 75 MHz, `--txn-scale 4000`, 2026-12-05, against fr37
+(2026-12-04):
+
+| Cell | fr37 write / read | fr38 write / read |
+|---|---|---|
+| `every` bank_interleave `col_major_bl16` | 475.9 / 570.7 | **577.1 / 576.4** (+21 % write) |
+
+- Across all 141 cells: no cell is below fr37 and the geomean is 1.002x.
+- Gains on the bank_interleave col_major and col_major_interleaved cells and
+  on the windows random cells: +2 % to +10 % on the cell total.
+- Pumice against granite sku75head: 1.47x geomean.
+- 0 not-ok and 0 mismatched across every reader (the ISSUE-013 host).
+- Timing: WNS +0.037 ns with the 0.2 ns uncertainty, WHS +0.018. The worst
+  path is the open-row demand scan.
+
+CSVs: `char_pumice_sku75fr38s4k_*_2026-12-05.csv`.

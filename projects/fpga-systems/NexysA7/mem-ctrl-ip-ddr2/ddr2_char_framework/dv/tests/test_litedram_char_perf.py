@@ -270,13 +270,15 @@ async def cocotb_test_litedram_perf(dut):
         rd_util = drv.perf_meters()["rd"].prod / max(rd_cycles, 1)
         rd_lx = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
 
-        mism = drv.beats_mismatched()
+        # every launched reader, not reader 0 (memory-controllers ISSUE-013)
+        ri = drv.read_integrity()
+        mism = ri.mismatched
         return {
             "family": fam_key, "stride": stride, "wrap": wrap,
             "seed": pmf.PERF_SEED, "gen_seeds": [prog_for(g)["lfsr_seed"] for g in range(n_gen)],
             "txn": txn, "burst_len": blen, "num_gen": n_gen,
             "bytes_moved": bytes_moved,
-            "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism),
+            "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism), "rd_clean": bool(ri.ok), "integrity_notes": ri.notes(),
             "wr_cycles": int(wr_cycles), "rd_cycles": int(rd_cycles),
             "wr_util": round(float(wr_util), 4), "rd_util": round(float(rd_util), 4),
             "wr_bw_mb_s": round(bytes_moved / wr_cycles * clk_mhz, 1) if wr_cycles else 0.0,
@@ -364,7 +366,10 @@ async def cocotb_test_litedram_perf(dut):
         f = fams[fk]
         assert f["wr_ok"], f"{fk}: write engine did not complete"
         assert f["rd_ok"], f"{fk}: read engine did not complete"
-        assert f["mismatched"] == 0, f"{fk}: {f['mismatched']} beats mismatched"
+        assert f["mismatched"] == 0, (f"{fk}: {f['mismatched']} beats mismatched "
+                                     f"{f.get('integrity_notes') or f.get('notes')}")
+        # every launched reader clean: no data / rresp / stray flag (ISSUE-013)
+        assert f.get("rd_clean", True), f"{fk}: read integrity {f.get('integrity_notes')}"
         assert f["rd_cycles"] > 0 and f["wr_cycles"] > 0, f"{fk}: no cycles counted"
 
 

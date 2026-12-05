@@ -10,8 +10,10 @@
 //          (via dma_address_gen) and the SAME LFSR seed schedule as
 //          axi4_master_wr_injector, so the returned R beats can be
 //          compared bit-for-bit against the locally-regenerated pattern.
-//          Accumulates a CRC-32 over the returned data so the harness can
-//          also compare actual_crc against the writer's expected_crc.
+//          Accumulates a CRC-32 over the RECEIVED data (lane 0 of each beat,
+//          inverted if any beat's lanes disagree) so the harness can also
+//          compare actual_crc against the writer's expected_crc. A start
+//          clears every run-scoped result, o_err_bits included.
 //
 // Documentation: projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/README.md
 // Subsystem: amba (shared characterization harness blocks)
@@ -39,9 +41,18 @@
 //        dma_address_gen, issuing one AR per index. For each AR it
 //        consumes cfg_burst_len R beats and compares each to the locally-
 //        regenerated LFSR pattern. A mismatch latches o_data_error.
-//     4. dataint_crc accumulates over the LFSR stream (NOT the returned
-//        rdata — same as the writer side, so o_actual_crc matches the
-//        writer's o_expected_crc when the wire is clean).
+//     4. dataint_crc accumulates over the RECEIVED rdata: lane 0 of each
+//        beat, which on a clean wire is the writer's LFSR word, so
+//        o_actual_crc equals the writer's o_expected_crc exactly when the
+//        data is right. Any beat whose 32-bit lanes disagree (the writer
+//        replicates one word across the bus) inverts the reported CRC, so
+//        an upper-lane-only error still breaks the match. Before
+//        memory-controllers ISSUE-011 (2026-12-05) the CRC hashed the
+//        regenerated EXPECTED stream instead and "matched" on any data.
+//        o_err_bits, o_beats_mismatched, o_data_error, o_rresp_error and
+//        the stray-beat pair clear on an accepted cfg_start, from S_IDLE
+//        or S_DONE (o_err_bits used not to: ISSUE-011; the stray pair
+//        cleared only from S_IDLE: ISSUE-013).
 //     5. When all cfg_txn_count bursts have completed (rlast received on
 //        the last burst), cfg_done asserts.
 //
@@ -566,29 +577,6 @@ module axi4_master_rd_crc_check #(
                      : (w_gap_sum[GSW-1] ? {GAP_WIDTH{1'b1}} : w_gap_sum[GAP_WIDTH-1:0]);
 
     //==========================================================================
-    // CRC — over the LFSR stream (NOT rdata). Matches writer-side accounting.
-    //==========================================================================
-    localparam int W_CRC_CHUNKS = CRC_DATA_WIDTH / 8;
-
-    dataint_crc #(
-        .DATA_WIDTH(CRC_DATA_WIDTH),
-        .CRC_WIDTH (CRC_WIDTH),
-        .REFIN     (CRC_REFIN),
-        .REFOUT    (CRC_REFOUT)
-    ) u_crc (
-        .POLY              (CRC_POLY),
-        .POLY_INIT         (CRC_POLY_INIT),
-        .XOROUT            (CRC_XOROUT),
-        .clk               (aclk),
-        .rst_n             (aresetn),
-        .load_crc_start    (w_lfsr_load),
-        .load_from_cascade (w_r_beat),  // accumulate pre-advance LFSR word on every accepted R beat
-        .cascade_sel       ({W_CRC_CHUNKS{1'b1}}),
-        .data              (w_lfsr_out),
-        .crc               (o_actual_crc)
-    );
-
-    //==========================================================================
     // FUB-side AXI handshakes — driven from FSM
     //==========================================================================
     logic                         fub_arvalid;
@@ -787,6 +775,79 @@ module axi4_master_rd_crc_check #(
     assign w_cp_mismatch = w_r_beat && ((r_data_mode == 2'd1)
                                         ? (((fub_rdata ^ w_cp_expected) & w_lane_mask) != '0)
                                         : (fub_rdata != w_cp_expected));
+
+    //==========================================================================
+    // CRC -- over the RECEIVED data (memory-controllers ISSUE-011)
+    //==========================================================================
+    // Until 2026-12-05 this CRC hashed w_lfsr_out, the locally regenerated
+    // EXPECTED word, on every accepted beat. Its value was therefore a pure
+    // function of the seed and the beat count: it equalled the writer's
+    // o_expected_crc whenever the run completed, whatever came back on R.
+    // Three gabbro alignment mutants put 30, 46 and 64 of 64 beats wrong and
+    // the CRC still "matched"; so did unleveled gabbro silicon, 64 of 64.
+    //
+    // Now the CRC word is lane 0 of the received beat. In LFSR mode (the only
+    // mode that reports a CRC) the writer replicates one 32-bit LFSR word
+    // across every lane and hashes that word once per beat, so lane 0 of a
+    // clean beat IS the writer's CRC word and a clean run still reproduces
+    // o_expected_crc exactly -- no writer change, and the writer-vs-slave
+    // interchange is untouched. A wrong lane-0 word changes the CRC with
+    // CRC-32 strength. The other lanes are checked against lane 0 (the
+    // replication contract): any beat whose lanes disagree sets r_lane_split,
+    // which inverts the reported CRC, so an error confined to the upper lanes
+    // cannot leave the summary intact either. Inverting the result rather
+    // than feeding another word into the CRC keeps the lane-0 stream, and so
+    // a clean run's value, identical to the writer's.
+    logic [REPLICATION_FACTOR*32-1:0] w_rdata_pad;
+    logic [REPLICATION_FACTOR*32-1:0] w_lane0_rep;
+    logic [CRC_DATA_WIDTH-1:0]        w_crc_word;
+    logic                             w_lane_split;
+    logic                             r_lane_split;
+    logic [CRC_WIDTH-1:0]             w_crc_acc;
+    assign w_rdata_pad  = (REPLICATION_FACTOR*32)'(fub_rdata);
+    assign w_lane0_rep  = {REPLICATION_FACTOR{w_rdata_pad[31:0]}};
+    assign w_crc_word   = CRC_DATA_WIDTH'(w_rdata_pad[31:0]);
+    assign w_lane_split = (fub_rdata != w_lane0_rep[DW-1:0]);
+
+    // The writer hashes the full 32-bit LFSR word but can only put DW bits
+    // of it on a narrower bus, so below 32 bits a clean read cannot rebuild
+    // the writer's CRC word. No instance is that narrow; refuse to build one.
+    if (DW < 32) begin : g_dw_guard
+        $error("axi4_master_rd_crc_check: AXI_DATA_WIDTH=%0d < 32 -- the received-data CRC cannot match the writer's", DW);
+    end
+
+    localparam int W_CRC_CHUNKS = CRC_DATA_WIDTH / 8;
+
+    dataint_crc #(
+        .DATA_WIDTH(CRC_DATA_WIDTH),
+        .CRC_WIDTH (CRC_WIDTH),
+        .REFIN     (CRC_REFIN),
+        .REFOUT    (CRC_REFOUT)
+    ) u_crc (
+        .POLY              (CRC_POLY),
+        .POLY_INIT         (CRC_POLY_INIT),
+        .XOROUT            (CRC_XOROUT),
+        .clk               (aclk),
+        .rst_n             (aresetn),
+        .load_crc_start    (w_lfsr_load),
+        .load_from_cascade (w_r_beat),  // received lane-0 word, every accepted R beat
+        .cascade_sel       ({W_CRC_CHUNKS{1'b1}}),
+        .data              (w_crc_word),
+        .crc               (w_crc_acc)
+    );
+
+    // Sticky over the run, cleared by an accepted start together with the
+    // CRC. Lands one cycle after the beat, as the CRC register does; cfg_done
+    // rises two cycles late, so a trailing split is always in the reported
+    // value.
+    `ALWAYS_FF_RST(aclk, aresetn, begin
+        if (`RST_ASSERTED(aresetn))  r_lane_split <= 1'b0;
+        else if (w_lfsr_load)        r_lane_split <= 1'b0;
+        else if (w_r_beat && (r_data_mode == 2'd0) && w_lane_split)
+                                     r_lane_split <= 1'b1;
+    end)
+
+    assign o_actual_crc = w_crc_acc ^ {CRC_WIDTH{r_lane_split}};
 
     // Per-beat bit-flip popcount, accumulated over the run and saturated
     // at all-ones. This quantifies rowhammer-induced bit flips without
@@ -1012,6 +1073,11 @@ module axi4_master_rd_crc_check #(
                         o_rresp_error      <= 1'b0;
                         o_beats_mismatched <= '0;
                         o_err_bits         <= '0;
+                        // the stray pair too, as in S_IDLE (until 2026-12-05
+                        // a re-arm kept them, so one stray stuck to every
+                        // later run -- memory-controllers ISSUE-013)
+                        o_stray_beat_error <= 1'b0;
+                        o_stray_beats      <= '0;
                         r_state            <= (cfg_txn_count == '0) ? S_DONE : S_RUN;
                     end
                 end
@@ -1020,20 +1086,29 @@ module axi4_master_rd_crc_check #(
             endcase
 
             // Per-beat data mismatch and rresp are both checked at the R beat.
-            if (w_cp_mismatch) begin
-                o_data_error       <= 1'b1;
-                o_beats_mismatched <= o_beats_mismatched + 1'b1;
-            end
-            // Accumulate the REGISTERED per-beat popcount (see r_beat_err_bits
-            // above): the trailing beat lands one cycle after its handshake, 0
-            // on every other cycle.
-            begin
-                logic [32:0] w_err_sum;
-                w_err_sum = {1'b0, o_err_bits} + {1'b0, r_beat_err_bits};
-                o_err_bits <= w_err_sum[32] ? '1 : w_err_sum[31:0];
-            end
-            if (w_r_beat && fub_rresp != 2'b00) begin
-                o_rresp_error <= 1'b1;
+            // These run-scoped accumulators sit AFTER the case, so on the
+            // cycle an accepted cfg_start clears them (w_lfsr_load: a start
+            // taken in S_IDLE / S_DONE) they must stand aside, or their
+            // last-assignment-wins update replaces the clear. Until 2026-12-05
+            // o_err_bits did exactly that -- its accumulate was unconditional,
+            // so RD_GENn_ERR_BITS never cleared on a restart and only grew run
+            // over run (memory-controllers ISSUE-011).
+            if (!w_lfsr_load) begin
+                if (w_cp_mismatch) begin
+                    o_data_error       <= 1'b1;
+                    o_beats_mismatched <= o_beats_mismatched + 1'b1;
+                end
+                // Accumulate the REGISTERED per-beat popcount (see
+                // r_beat_err_bits above): the trailing beat lands two cycles
+                // after its handshake, 0 on every other cycle.
+                begin
+                    logic [32:0] w_err_sum;
+                    w_err_sum = {1'b0, o_err_bits} + {1'b0, r_beat_err_bits};
+                    o_err_bits <= w_err_sum[32] ? '1 : w_err_sum[31:0];
+                end
+                if (w_r_beat && fub_rresp != 2'b00) begin
+                    o_rresp_error <= 1'b1;
+                end
             end
         end
     end)

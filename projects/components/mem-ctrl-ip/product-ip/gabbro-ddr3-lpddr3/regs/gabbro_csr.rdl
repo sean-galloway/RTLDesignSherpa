@@ -110,17 +110,22 @@ addrmap gabbro_csr {
                 the part datasheet (the host's phase margin included). Resets are
                 the gabbro_core T_* defaults (MT41J256M16 at 100 MHz, also safe
                 at 80 MHz).
-                CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS here, tWR,
-                tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank timers
-                (gabbro_core BANK_TW = 5): a value above 31 is enforced as 31,
-                i.e. SHORTER than programmed. Every DDR3 bank window at the
-                100 MHz board clock is far below it (tRC 6); a build at a faster
-                clock or a slower part must raise BANK_TW.";
+                PERFORMANCE CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS
+                here, tWR, tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank
+                timers (gabbro_core BANK_TW = 5). Every value 0..255 is still
+                enforced in full: a value above 31 arms the bank timers'
+                out-of-range guard (memory-controllers ISSUE-010), which holds
+                every bank for 2 x the largest of these fields after each
+                command, so no window is ever SHORTER than programmed -- but the
+                controller then issues one command per guard window, a large
+                throughput loss. Every DDR3 bank window at the 100 MHz board
+                clock is far below 31 (tRC 6); a build for a faster clock or a
+                slower part should raise BANK_TW for performance.";
 
-        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (48.75 ns -> 6)";   } tRC[7:0]    = 8'd6;
-        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -> 3)"; } tRCD[15:8]  = 8'd3;
-        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -> 3)";  } tRP[23:16]  = 8'd3;
-        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (35 ns -> 5)";    } tRAS[31:24] = 8'd5;
+        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (48.75 ns -> 6)";   } tRC[7:0]    = 8'd6;
+        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (13.75 ns -> 3)"; } tRCD[15:8]  = 8'd3;
+        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (13.75 ns -> 3)";  } tRP[23:16]  = 8'd3;
+        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (35 ns -> 5)";    } tRAS[31:24] = 8'd5;
 
     } TIMINGS_RC_RCD_RP_RAS @ 0x010;
 
@@ -129,7 +134,7 @@ addrmap gabbro_csr {
         desc = "All-bank refresh recovery and interval, MC cycles. The elastic
                 refresh options are REF_CTRL.";
 
-        field { sw = rw; hw = r; desc = "tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -> 27). The recovery counter is 8 bits (gabbro_core RFC_W): above 255 it is enforced as 255"; } tRFC[15:0]  = 16'd27;
+        field { sw = rw; hw = r; desc = "tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -> 27). The recovery counter is the full 16 bits: enforced as exactly N over the whole field (ISSUE-010)"; } tRFC[15:0]  = 16'd27;
         field { sw = rw; hw = r; desc = "tREFI -- average refresh interval (7.8 us: 624 is the 80 MHz count, safe at both board clocks; 780 at 100 MHz)";      } tREFI[31:16] = 16'd624;
 
     } TIMINGS_RFC_REFI @ 0x014;
@@ -155,7 +160,7 @@ addrmap gabbro_csr {
 
         field { sw = r;  hw = w; desc = "CAS latency, decoded from MR0 (mode-register shadow)";       } CL[7:0];
         field { sw = r;  hw = w; desc = "CAS write latency, decoded from MR2 (mode-register shadow)"; } CWL[15:8];
-        field { sw = rw; hw = r; desc = "tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31"; } tWR[23:16]     = 8'd5;
+        field { sw = rw; hw = r; desc = "tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)"; } tWR[23:16]     = 8'd5;
         field { sw = r;  hw = w; desc = "Burst length in device beats, decoded from MR0"; } bl_dec[27:24];
         field { sw = r;  hw = na; desc = "Reserved (granite tRFCpb: no per-bank refresh on DDR3)"; } RSVD[31:28] = 4'h0;
 
@@ -170,8 +175,8 @@ addrmap gabbro_csr {
                 hop from that fire to the next ACT, enforced as exactly N.
                 Reset = tRP's reset, i.e. the shared tRP.";
 
-        field { sw = rw; hw = r; desc = "tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N up to the per-bank timer ceiling of 31"; } tRP_AP_RD[7:0]  = 8'd3;
-        field { sw = rw; hw = r; desc = "tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N up to the per-bank timer ceiling of 31";  } tRP_AP_WR[15:8] = 8'd3;
+        field { sw = rw; hw = r; desc = "tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)"; } tRP_AP_RD[7:0]  = 8'd3;
+        field { sw = rw; hw = r; desc = "tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)";  } tRP_AP_WR[15:8] = 8'd3;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
     } TIMINGS_RP_AP @ 0x050;
@@ -183,7 +188,7 @@ addrmap gabbro_csr {
                 (t_rddata_en + read-enable cycles - t_phy_wrlat), so a value
                 below that is raised, never enforced short.";
 
-        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31"; } tRTP[7:0]  = 8'd2;
+        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)"; } tRTP[7:0]  = 8'd2;
         field { sw = rw; hw = r; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N (floored at the PHY read window)"; } tRTW[15:8] = 8'd8;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
@@ -395,7 +400,7 @@ addrmap gabbro_csr {
         field { sw = rw; hw = r; desc = "1 = issue periodic ZQCS";                                   } zq_enable[0:0]    = 1'b0;
         field { sw = rw; hw = r; desc = "0 = request on expiry (baseline); 1 = defer under demand"; } placement[2:1]    = 2'h0;
         field { sw = rw; hw = r; desc = "deferral cap in MC cycles; 0 = uncapped";                   } overdue_max[15:3] = 13'd0;
-        field { sw = rw; hw = r; desc = "tZQCS, held after a grant (64 nCK -> 16); the recovery counter is 8 bits (RFC_W), above 255 enforced as 255"; } t_zqcs[31:16]     = 16'd16;
+        field { sw = rw; hw = r; desc = "tZQCS, held after a grant (64 nCK -> 16); the recovery counter is the full 16 bits, enforced as exactly N over the whole field"; } t_zqcs[31:16]     = 16'd16;
     } ZQ_CFG @ 0x0C4;
 
     reg {

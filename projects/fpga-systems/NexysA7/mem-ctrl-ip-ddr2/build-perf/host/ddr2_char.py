@@ -248,6 +248,50 @@ def lat_fields(prefix: str, st: Optional[LatStats]) -> Dict[str, object]:
             f"{prefix}_lat_max": st.max}
 
 
+@dataclass(frozen=True)
+class ReadIntegrity:
+    """Read-side integrity of one run, over EVERY reader it launched.
+
+    memory-controllers ISSUE-013: the char hosts used to read
+    RD_GEN0_BEATS_MISM only, so in a multi-generator cell readers 1..N-1 were
+    never checked -- 4,186 committed board rows had their integrity judged on
+    reader 0 alone. Build one with DDR2CharDriver.read_integrity(); `ok` is
+    the verdict a cell should AND into its own.
+    """
+    mask: int                               # readers checked (bit per generator)
+    per_gen: Tuple[Tuple[int, int], ...]    # (gen, beats mismatched)
+    data_error_mask: int
+    rresp_error_mask: int
+    stray_error_mask: int
+
+    @property
+    def mismatched(self) -> int:
+        return sum(m for _, m in self.per_gen)
+
+    @property
+    def error_mask(self) -> int:
+        return self.data_error_mask | self.rresp_error_mask | self.stray_error_mask
+
+    @property
+    def ok(self) -> bool:
+        return self.mismatched == 0 and self.error_mask == 0
+
+    def notes(self) -> List[str]:
+        """Human-readable failure notes (empty when ok)."""
+        out = []
+        bad = [f"gen{g}:{m}" for g, m in self.per_gen if m]
+        if bad:
+            out.append(f"{self.mismatched} beats mismatched ({', '.join(bad)})")
+        if self.rresp_error_mask:
+            out.append(f"rresp error on readers mask 0x{self.rresp_error_mask:X}")
+        if self.stray_error_mask:
+            out.append(f"stray R beats on readers mask 0x{self.stray_error_mask:X}")
+        if self.data_error_mask and not bad:
+            out.append(f"data_error on readers mask 0x{self.data_error_mask:X} "
+                       f"with no mismatched beat counted")
+        return out
+
+
 @dataclass
 class MeterCounts:
     prod:   int
@@ -996,6 +1040,12 @@ class DDR2CharDriver:
         # singlepulse must be one bit wide, not because they are separate
         # events.
         self.chargen.write("GO", **fields)
+        if rd_mask:
+            # The readers this run's integrity is judged over (ISSUE-013).
+            # Every char cell launches its readers in ONE GO and then reads
+            # the counters, so the last read launch is exactly the cell's
+            # reader set -- no per-cell reset for a caller to forget.
+            self.last_rd_mask = rd_mask
 
     def set_ref_align(self, offset: Optional[int]) -> None:
         """Refresh alignment (memory-controllers MC-025, chargen REF_ALIGN).
@@ -1143,9 +1193,44 @@ class DDR2CharDriver:
         m = self.regs.read("CRC_MATCH")
         return bool(self.regs.field("CRC_MATCH", "match", m))
 
-    def beats_mismatched(self, gen: int = 0) -> int:
-        """Mismatching R beats counted by reader `gen`."""
-        return self.chargen.read(f"RD_GEN{gen}_BEATS_MISM")
+    #: Readers launched by the most recent GO that launched any (see go()).
+    #: A class default so drivers that borrow these methods without running
+    #: this __init__ (gabbro) start from "none launched".
+    last_rd_mask: int = 0
+
+    def launched_readers(self, mask: Optional[int] = None) -> List[int]:
+        """Generator indices to judge a read over: `mask` if given, else the
+        last read launch. Nothing launched through go() (a bring-up script
+        poking GO itself) falls back to reader 0, the old behaviour."""
+        m = self.last_rd_mask if mask is None else mask
+        if not m:
+            m = 0x1
+        return [g for g in range(m.bit_length()) if m >> g & 1]
+
+    def beats_mismatched(self, gen: Optional[int] = None) -> int:
+        """Mismatching R beats: reader `gen`, or -- the default -- the SUM over
+        every reader the last read launch started (memory-controllers
+        ISSUE-013; this used to default to reader 0 alone)."""
+        if gen is not None:
+            return self.chargen.read(f"RD_GEN{gen}_BEATS_MISM")
+        return sum(self.chargen.read(f"RD_GEN{g}_BEATS_MISM")
+                   for g in self.launched_readers())
+
+    def read_integrity(self, mask: Optional[int] = None) -> ReadIntegrity:
+        """Per-reader mismatch counts and error flags over every launched
+        reader (or `mask`). Two reads per reader: BEATS_MISM and STATUS."""
+        per_gen, data_m, rresp_m, stray_m = [], 0, 0, 0
+        for g in self.launched_readers(mask):
+            per_gen.append((g, self.chargen.read(f"RD_GEN{g}_BEATS_MISM")))
+            name = f"RD_GEN{g}_STATUS"
+            st = self.chargen.read(name)
+            f = self.chargen.field
+            data_m |= (1 << g) if f(name, "data_error", st) else 0
+            rresp_m |= (1 << g) if f(name, "rresp_error", st) else 0
+            stray_m |= (1 << g) if f(name, "stray_beat_error", st) else 0
+        m = sum(1 << g for g, _ in per_gen)
+        return ReadIntegrity(mask=m, per_gen=tuple(per_gen), data_error_mask=data_m,
+                             rresp_error_mask=rresp_m, stray_error_mask=stray_m)
 
     def stray_beats(self, gen: int = 0) -> int:
         """Extra R beats (no outstanding AR) counted by reader `gen`."""

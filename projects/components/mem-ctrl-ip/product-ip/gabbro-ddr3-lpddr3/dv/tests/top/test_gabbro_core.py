@@ -17,6 +17,13 @@ Four cells, each of which must CHECK something and say how many events it saw
            wire, against the refresh counter, 0 tRFC violations.
   zq       zq_en with a short interval: ZQCS on the wire, 0 tZQCS and 0
            ZQ_bank_open violations (regression for the BANK_PICK tZQCS block).
+  timing_ceiling
+           memory-controllers ISSUE-010: tRCD / tRP / tRAS above the
+           per-bank timers' 5-bit range (31) and tRFC above the old 8-bit
+           recovery counter (255), with refreshes during traffic. The wire
+           audit checks the PROGRAMMED windows: 0 tRCD / tRP / tRAS / tRFC
+           violations, data intact. On the saturating RTL every one of those
+           windows went out at the ceiling (31 / 255) and the audit failed.
 
 The DFI_CDC_EN=0 variant of `data` is the board's single-clock build.
 
@@ -77,6 +84,11 @@ _CELLS = {
     "data_1clk": {"n": 96, "cdc": 0, "knobs": {}},
     "refresh": {"n": 96,  "cdc": 1, "knobs": {"t_refi": 100}},
     "zq":      {"n": 96,  "cdc": 1, "knobs": {"zq_en": 1, "zq_interval": 150}},
+    # ISSUE-010: every bank window above BANK_TW 5's 31, tRFC above 255 (the
+    # out-of-range guard serialises the controller; a short run is enough)
+    "timing_ceiling": {"n": 48, "cdc": 1,
+                       "knobs": {"T_RCD": 40, "T_RP": 36, "T_RAS": 48,
+                                 "T_RFC": 300, "t_refi": 1200}},
     "lane":    {"n": 160, "cdc": 1,
                 "knobs": {"dual_issue": 1, "rd_phase": 0, "wr_phase": 0, "row_phase": 1}},
     "lane_board": {"n": 160, "cdc": 0,
@@ -225,6 +237,17 @@ async def cocotb_test_gabbro_core(dut):
             chk(not tb.violations("ZQ_bank_open"), "ZQ_bank_open violations")
         if kind == "data":
             chk(cnt["REF"] > 0, "no refresh during a data cell: tREFI never expired")
+        if kind == "timing_ceiling":
+            # the audit must have had something to check at the programmed
+            # values: REFs with traffic after them, and every rule clean
+            refs = cnt["REF"]
+            tb.log.info(f"CEILING CHECK: T_* {tb.t} REF {refs}, violations by rule "
+                        f"{ {r: len(tb.violations(r)) for r in ('tRCD', 'tRP', 'tRAS', 'tRFC')} }")
+            chk(refs >= 1, f"only {refs} REF on the wire: tRFC {tb.t['T_RFC']} not exercised")
+            for r in ("tRCD", "tRP", "tRAS", "tRFC"):
+                chk(not tb.violations(r),
+                    f"{len(tb.violations(r))} {r} violations at the programmed "
+                    f"{r} (above the narrow timer's range): {tb.violations(r)[:2]}")
 
         # the DRAM's view in CK (every traffic cell, lane or not)
         aud = tb.ck_audit()
@@ -261,7 +284,8 @@ def _cmd(name):
 
 
 _GATE = ["init", "data", "lane"]
-_FUNC = _GATE + ["refresh", "zq", "data_1clk", "lane_board", "lane_clash"]
+_FUNC = _GATE + ["refresh", "zq", "data_1clk", "lane_board", "lane_clash",
+         "timing_ceiling"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)

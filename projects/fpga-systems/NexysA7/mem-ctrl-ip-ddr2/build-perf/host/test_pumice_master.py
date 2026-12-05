@@ -188,6 +188,34 @@ def _mk_driver(dev: MockDevice) -> DDR2CharDriver:
 # --------------------------------------------------------------------------
 # Tests
 # --------------------------------------------------------------------------
+def test_read_integrity_covers_every_launched_reader():
+    """memory-controllers ISSUE-013: a run is judged over EVERY reader its
+    read launch started. The driver used to read RD_GEN0_BEATS_MISM only, so
+    reader 2 here (5 beats wrong, rresp error) left the run "clean"."""
+    drv = _mk_driver(MockDevice())
+    drv.num_gen = 4
+    drv.go(rd_mask=0b0110)                        # readers 1 and 2
+    r = drv.bridge.regs
+    r["RD_GEN0_BEATS_MISM"] = 9                   # NOT launched: a stale count
+    r["RD_GEN1_BEATS_MISM"], r["RD_GEN1_STATUS"] = 0, 0b011
+    r["RD_GEN2_BEATS_MISM"], r["RD_GEN2_STATUS"] = 5, 0b1111   # data + rresp
+    assert drv.launched_readers() == [1, 2]
+    assert drv.beats_mismatched() == 5            # the sum over 1 and 2, not reader 0
+    assert drv.beats_mismatched(0) == 9           # an explicit reader still works
+    ri = drv.read_integrity()
+    assert ri.mask == 0b0110 and ri.mismatched == 5 and not ri.ok
+    assert ri.rresp_error_mask == 0b0100 and ri.data_error_mask == 0b0100
+    assert any("gen2:5" in n for n in ri.notes())
+    # A clean set of launched readers is ok, whatever the unlaunched one holds.
+    r["RD_GEN2_BEATS_MISM"], r["RD_GEN2_STATUS"] = 0, 0b011
+    assert drv.read_integrity().ok
+    # A later single-reader launch narrows the set again (the mock's GO
+    # model rewrites reader 0's count when it launches).
+    drv.go(rd_mask=0b0001)
+    assert drv.launched_readers() == [0]
+    assert drv.beats_mismatched() == r["RD_GEN0_BEATS_MISM"]
+
+
 def test_build_id_reads_back():
     drv = _mk_driver(MockDevice())
     assert drv.build_id() == 0x4444_5232

@@ -224,7 +224,11 @@ def measure_dict(drv, dc, pm, pc, geom, *, fam: str, n_bursts: int, n_gen: int,
         rd_util = drv.perf_meters()["rd"].prod / max(rd_cycles, 1)
         rd_hist, rd_tot = drv.perf_hist_dump(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
         rd_lx = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
-    mism = drv.beats_mismatched()
+    # Every launched reader, not reader 0 (memory-controllers ISSUE-013). A
+    # write-only cell launched no reader this cell: it has nothing to judge,
+    # and the counters would be some earlier cell's.
+    ri = drv.read_integrity() if reads else None
+    mism = ri.mismatched if ri is not None else 0
     k, sweep = spec(fam)
     rec = {
         "family": fam, "k": k, "gap_sweep": sweep, "burst_bytes": burst_bytes, "half_bytes": half,
@@ -232,6 +236,8 @@ def measure_dict(drv, dc, pm, pc, geom, *, fam: str, n_bursts: int, n_gen: int,
         "txn": txn_dir, "burst_len": 1, "num_gen": n_gen, "threads": t_act,
         "bytes_moved": bytes_dir,
         "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism),
+        "rd_clean": ri.ok if ri is not None else True,
+        "integrity_notes": ri.notes() if ri is not None else [],
         "wr_cycles": int(wr_cycles), "rd_cycles": int(rd_cycles),
         "wr_util": round(float(wr_util), 4), "rd_util": round(float(rd_util), 4),
         "wr_bw_mb_s": round(bytes_dir / wr_cycles * clk_mhz, 1) if wr_cycles else 0.0,

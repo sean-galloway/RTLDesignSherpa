@@ -305,8 +305,12 @@ class PatternEngine:
 
     def __init__(self, drv: GabbroCharDriver, *, base: int = 0x0,
                  burst_len: int = 8, txns: int = 8, seed: int = LEVEL_SEED,
-                 polls: int = 200):
+                 polls: int = 200, errbits_accumulate: bool = False):
         self.drv = drv
+        # True only for a bitstream built before memory-controllers ISSUE-011
+        # was fixed (2026-12-05), whose RD_GENn_ERR_BITS never cleared on a
+        # restart; see read().
+        self.errbits_accumulate = errbits_accumulate
         self.base = base
         self.blen = burst_len
         self.txns = txns
@@ -335,12 +339,15 @@ class PatternEngine:
 
     def read(self) -> ReadScore:
         c = self.drv.chargen
-        # ERR_BITS is NOT cleared by a re-start (axi4_master_rd_crc_check: the
-        # unconditional accumulate is the last assignment and overrides the
-        # cfg_start clear), so a run's bit count is the delta across it. A
-        # register already saturated cannot be differenced: report it as
+        # A start clears ERR_BITS, so after the run it IS the run's bit count
+        # (memory-controllers ISSUE-011 fix, 2026-12-05). A bitstream built
+        # before that fix never cleared it (the unconditional accumulate
+        # overrode the cfg_start clear; results/host_level_run1_errbits_
+        # accumulating.log): pass errbits_accumulate=True (host_level.py
+        # --errbits-accumulate) and the run's count is the delta across it.
+        # A register already saturated cannot be differenced: report it as
         # all-bad unless the beat count says the run was clean.
-        before = c.read("RD_GEN0_ERR_BITS")
+        before = c.read("RD_GEN0_ERR_BITS") if self.errbits_accumulate else 0
         self.drv.go(rd_mask=0x1)
         self.reads += 1
         done = self._wait(1)
@@ -432,8 +439,10 @@ class K7Leveling:
                  wr_bitslips: Sequence[int] = (0, 2, 4, 6),
                  coarse_step: int = 2, burst_len: int = 8, txns: int = 8,
                  csv_dir: Optional[str] = None,
-                 log: Callable[[str], None] = print):
+                 log: Callable[[str], None] = print,
+                 errbits_accumulate: bool = False):
         self.drv = drv
+        self.errbits_accumulate = errbits_accumulate   # see PatternEngine
         self.phy = K7Phy(drv)
         self.cdly = cdly
         self.wr_bitslips = list(wr_bitslips)
@@ -574,7 +583,8 @@ class K7Leveling:
                  f"{up['mode_decode']}, PHY {up['phy']}")
         self.phy.reset_all()
         self.phy.set_cdly(self.cdly)
-        self.eng = PatternEngine(self.drv, burst_len=self.blen, txns=self.txns)
+        self.eng = PatternEngine(self.drv, burst_len=self.blen, txns=self.txns,
+                                 errbits_accumulate=self.errbits_accumulate)
 
         clean = self.joint_search()
         res.joint = {"clean_points": len(clean),
@@ -629,7 +639,8 @@ class K7Leveling:
     def verify(self, txns: int) -> Dict[str, object]:
         eng = PatternEngine(self.drv, base=0x10_0000, burst_len=self.blen,
                             txns=txns, seed=LEVEL_SEED ^ 0xA5A5_5A5A,
-                            polls=2000)
+                            polls=2000,
+                            errbits_accumulate=self.errbits_accumulate)
         wrote = eng.write()
         s = eng.read()
         self.drv.program_rd_engine(**self.eng.common)   # restore the probe

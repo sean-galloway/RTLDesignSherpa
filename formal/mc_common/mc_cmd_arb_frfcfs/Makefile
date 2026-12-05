@@ -21,14 +21,14 @@ COMB_STAR := sed -E '/(posedge|negedge)/!s/^([[:space:]]*)always @\(.*\) begin$$
 FLAT_POST       := $(COMB_STAR)
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: dual_cover prove prove_pal0 prove_anre prove_rhh prove_agsr prove_fr36 issue019 cover equiv equiv_pumice all clean
+.PHONY: dual_cover prove prove_pal0 prove_anre prove_rhh prove_agsr prove_fr36 prove_fr38 issue019 cover equiv equiv_pumice all clean
 # `issue019` was the held-red reproduction for pumice BUG-021 (the tRRD/tFAW
 # fire-stage gap). The gap is fixed -- w_out_safe re-checks the rank-global
 # windows live at the fire -- and the .sby now arms the ISSUE019 assertions for
 # every task, so `prove` (and the formal/mc_common area dispatch) guards the fix
 # directly. `make issue019` stays as a named entry point to the same armed
 # task.
-all: prove prove_pal0 prove_anre prove_rhh prove_agsr prove_fr36 cover equiv
+all: prove prove_pal0 prove_anre prove_rhh prove_agsr prove_fr36 prove_fr38 cover equiv
 prove: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby prove
 # MC-031: the same proof with PREPICK_AP_LAST = 0 (pumice's build)
@@ -50,6 +50,11 @@ prove_agsr: cmd_arb_frfcfs_flat.v
 prove_fr36: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby prove_fr36
 	sby -f cmd_arb_frfcfs.sby cover_fr36
+# memory-controllers ISSUE-012: pumice's build plus PRE_HOLD_HIT. Run one
+# task at a time (the status db is shared).
+prove_fr38: cmd_arb_frfcfs_flat.v
+	sby -f cmd_arb_frfcfs.sby prove_fr38
+	sby -f cmd_arb_frfcfs.sby cover_fr38
 issue019: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby issue019
 
@@ -89,4 +94,4 @@ dual: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby dual dual_cover
 
 clean:
-	rm -rf *_flat.v .flat_build equiv.log equiv_pumice.log cmd_arb_frfcfs_flat.v cmd_arb_frfcfs_prove cmd_arb_frfcfs_prove_pal0 cmd_arb_frfcfs_prove_anre cmd_arb_frfcfs_prove_rhh cmd_arb_frfcfs_prove_agsr cmd_arb_frfcfs_cover_agsr cmd_arb_frfcfs_prove_fr36 cmd_arb_frfcfs_cover_fr36 cmd_arb_frfcfs_issue019 cmd_arb_frfcfs_cover
+	rm -rf *_flat.v .flat_build equiv.log equiv_pumice.log cmd_arb_frfcfs_flat.v cmd_arb_frfcfs_prove cmd_arb_frfcfs_prove_pal0 cmd_arb_frfcfs_prove_anre cmd_arb_frfcfs_prove_rhh cmd_arb_frfcfs_prove_agsr cmd_arb_frfcfs_cover_agsr cmd_arb_frfcfs_prove_fr36 cmd_arb_frfcfs_cover_fr36 cmd_arb_frfcfs_prove_fr38 cmd_arb_frfcfs_cover_fr38 cmd_arb_frfcfs_issue019 cmd_arb_frfcfs_cover

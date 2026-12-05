@@ -2,7 +2,7 @@
 
 # amba — tasks
 
-**Next ID: TASK-051** — never recycle a number, even when its item closed.
+**Next ID: TASK-052** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 

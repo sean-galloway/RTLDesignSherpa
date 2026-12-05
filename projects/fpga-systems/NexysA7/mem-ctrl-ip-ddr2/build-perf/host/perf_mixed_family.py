@@ -190,7 +190,9 @@ def measure(drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
     wr_hist, wr_tot = drv.perf_hist_dump(dc.HIST_BUS_WR, dc.HIST_METRIC_0)
     rd_hist, rd_tot = drv.perf_hist_dump(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
     rd_lx = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
-    mism = drv.beats_mismatched()
+    # every launched reader, not reader 0 (memory-controllers ISSUE-013)
+    ri = drv.read_integrity()
+    mism = ri.mismatched
     return {
         "family": "mixed", "stride": wr_prog[0]["stride_0"], "wrap": wr_prog[0]["wrap_mask_0"],
         "seed": seed, "wr_seeds": [p["lfsr_seed"] for p in wr_prog],
@@ -199,7 +201,7 @@ def measure(drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
         "bytes_moved": 2 * bytes_dir,
         "layout": layout(n_gen, geom), "region_rows": REGION_ROWS,
         "prepass_ok": bool(pre_ok),
-        "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism),
+        "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism), "rd_clean": bool(ri.ok), "integrity_notes": ri.notes(),
         "wr_cycles": int(wr_cycles), "rd_cycles": int(rd_cycles),
         "mixed_cycles": int(mixed_cycles),
         "wr_util": round(float(wr_util), 4), "rd_util": round(float(rd_util), 4),
@@ -295,14 +297,16 @@ def measure_conc(fam, drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
     wr_hist, wr_tot = drv.perf_hist_dump(dc.HIST_BUS_WR, dc.HIST_METRIC_0)
     rd_hist, rd_tot = drv.perf_hist_dump(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
     rd_lx = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
-    mism = drv.beats_mismatched()
+    # every launched reader, not reader 0 (memory-controllers ISSUE-013)
+    ri = drv.read_integrity()
+    mism = ri.mismatched
     return {
         "family": fam, "stride": wr_prog["stride_0"], "wrap": wr_prog["wrap_mask_0"],
         "wr_start": wr_prog["start_addr"], "rd_start": rd_prog["start_addr"],
         "seed": seed, "wr_seeds": [wr_prog["lfsr_seed"]], "rd_seeds": [rd_prog["lfsr_seed"]],
         "txn": txn, "burst_len": blen, "num_gen": 2,
         "bytes_moved": 2 * bytes_dir, "prepass_ok": bool(pre_ok),
-        "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism),
+        "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism), "rd_clean": bool(ri.ok), "integrity_notes": ri.notes(),
         "wr_cycles": int(wr_cycles), "rd_cycles": int(rd_cycles),
         "mixed_cycles": int(mixed_cycles),
         "wr_util": round(float(wr_util), 4), "rd_util": round(float(rd_util), 4),

@@ -152,12 +152,17 @@ N cycles between the two commands. Program the JEDEC value from
 the part datasheet (the host's phase margin included). Resets are
 the gabbro_core T_* defaults (MT41J256M16 at 100 MHz, also safe
 at 80 MHz).
-CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS here, tWR,
-tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank timers
-(gabbro_core BANK_TW = 5): a value above 31 is enforced as 31,
-i.e. SHORTER than programmed. Every DDR3 bank window at the
-100 MHz board clock is far below it (tRC 6); a build at a faster
-clock or a slower part must raise BANK_TW.</p>
+PERFORMANCE CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS
+here, tWR, tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank
+timers (gabbro_core BANK_TW = 5). Every value 0..255 is still
+enforced in full: a value above 31 arms the bank timers'
+out-of-range guard (memory-controllers ISSUE-010), which holds
+every bank for 2 x the largest of these fields after each
+command, so no window is ever SHORTER than programmed -- but the
+controller then issues one command per guard window, a large
+throughput loss. Every DDR3 bank window at the 100 MHz board
+clock is far below 31 (tRC 6); a build for a faster clock or a
+slower part should raise BANK_TW for performance.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -168,19 +173,19 @@ clock or a slower part must raise BANK_TW.</p>
 
 #### tRC field
 
-<p>tRC -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (48.75 ns -&gt; 6)</p>
+<p>tRC -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (48.75 ns -&gt; 6)</p>
 
 #### tRCD field
 
-<p>tRCD -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -&gt; 3)</p>
+<p>tRCD -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (13.75 ns -&gt; 3)</p>
 
 #### tRP field
 
-<p>tRP -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (13.75 ns -&gt; 3)</p>
+<p>tRP -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (13.75 ns -&gt; 3)</p>
 
 #### tRAS field
 
-<p>tRAS -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31 (35 ns -&gt; 5)</p>
+<p>tRAS -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (35 ns -&gt; 5)</p>
 
 ### TIMINGS_RFC_REFI register
 
@@ -198,7 +203,7 @@ refresh options are REF_CTRL.</p>
 
 #### tRFC field
 
-<p>tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -&gt; 27). The recovery counter is 8 bits (gabbro_core RFC_W): above 255 it is enforced as 255</p>
+<p>tRFC -- REF to the next ACT/REF (4 Gb: 260 ns -&gt; 27). The recovery counter is the full 16 bits: enforced as exactly N over the whole field (ISSUE-010)</p>
 
 #### tREFI field
 
@@ -265,7 +270,7 @@ MR0's burst-length field. tWR stays a programmable spacing.</p>
 
 #### tWR field
 
-<p>tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31</p>
+<p>tWR -- WR to PRE, command to command (WL + BL/2 + tWR) -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)</p>
 
 #### bl_dec field
 
@@ -460,11 +465,11 @@ Reset = tRP's reset, i.e. the shared tRP.</p>
 
 #### tRP_AP_RD field
 
-<p>tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N up to the per-bank timer ceiling of 31</p>
+<p>tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)</p>
 
 #### tRP_AP_WR field
 
-<p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N up to the per-bank timer ceiling of 31</p>
+<p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)</p>
 
 #### RSVD field
 
@@ -489,7 +494,7 @@ below that is raised, never enforced short.</p>
 
 #### tRTP field
 
-<p>Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N up to the per-bank timer ceiling of 31</p>
+<p>Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)</p>
 
 #### tRTW field
 
@@ -887,7 +892,7 @@ init ZQCL runs regardless.</p>
 
 #### t_zqcs field
 
-<p>tZQCS, held after a grant (64 nCK -&gt; 16); the recovery counter is 8 bits (RFC_W), above 255 enforced as 255</p>
+<p>tZQCS, held after a grant (64 nCK -&gt; 16); the recovery counter is the full 16 bits, enforced as exactly N over the whole field</p>
 
 ### ZQ_INTERVAL register
 

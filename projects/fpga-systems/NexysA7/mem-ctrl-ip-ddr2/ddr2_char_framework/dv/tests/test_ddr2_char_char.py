@@ -383,9 +383,11 @@ async def _dfi_port_trace(dut, max_lines: int):
             n += 1
 
 
-async def _bringup(dut, *, init_complete_delay: int = 20):
+async def _bringup(dut, *, init_complete_delay: int = 20, driver_cls=None):
     """Common transport bringup via the shared UartSimHarness; only the
-    DFI backend BFM + init_complete are DDR2-specific and stay here."""
+    DFI backend BFM + init_complete are DDR2-specific and stay here.
+    `driver_cls` (default dc.DDR2CharDriver) lets a cell use a driver
+    subclass that changes what it programs -- a mutant, passed explicitly."""
     h = UartSimHarness(dut, clks_per_bit=CLKS_PER_BIT,
                        clk_period_ns=CLK_PERIOD_NS,
                        idle_inputs={"phy_dfi_init_complete": 0,
@@ -403,8 +405,78 @@ async def _bringup(dut, *, init_complete_delay: int = 20):
         dut.phy_dfi_init_complete.value = 1
     cocotb.start_soon(_assert_init_complete())
 
-    drv = dc.DDR2CharDriver(bridge=h.make_bridge())
+    drv = (driver_cls or dc.DDR2CharDriver)(bridge=h.make_bridge())
     return drv, chan, dfi_slave, memory
+
+
+class _CorruptReaderDriver(dc.DDR2CharDriver):
+    """Programs ONE reader (gen `corrupt_gen`) with a wrong hash seed, so that
+    reader -- and only that reader -- reads data it does not expect. From the
+    reader's side that is exactly corrupted read data on generator > 0."""
+
+    corrupt_gen = None          # set per cell; None = honest driver
+
+    def program_rd_engine(self, gen: int = 0, **kw):
+        if gen == self.corrupt_gen:
+            kw = dict(kw, hash_seed0=kw.get("hash_seed0", 0) ^ 0x1)
+        return super().program_rd_engine(gen=gen, **kw)
+
+
+@cocotb.test(timeout_time=3000, timeout_unit="ms")
+async def cocotb_test_char_multi_reader_integrity(dut):
+    """memory-controllers ISSUE-013: a multi-generator cell must judge EVERY
+    launched reader. The char hosts read RD_GEN0_BEATS_MISM only, so a cell
+    whose reader 1 read wrong data reported ok=1 / mismatched=0 -- 4,186
+    committed board rows (multigen, concurrent, mixed, windows, half_*) were
+    judged on reader 0 alone.
+
+    One writer + two readers through pumice_char.measure_concurrent, the same
+    host code the board runs. Control: honest driver, must be clean (and
+    moved bytes, so the check is not vacuous). Mutant: reader 1 programmed
+    with a wrong hash seed -- must report ok=False with reader 1's beats in
+    `mismatched`. The pre-fix host reports the mutant clean.
+    """
+    drv, chan, _dfi, _mem = await _bringup(dut, driver_cls=_CorruptReaderDriver)
+    txn = int(os.environ.get("TEST_TXN", "16"))
+
+    def prog():
+        drv.soft_reset()
+        drv.set_dfi_cmd_delay(int(os.environ.get("TEST_CMD_DELAY", "0")))
+        drv.set_dfi_phase(rd_phase=int(os.environ.get("TEST_RD_PHASE", "0")),
+                          wr_phase=int(os.environ.get("TEST_WR_PHASE", "0")),
+                          gear_ratio=DFI_RATE.bit_length() - 1,
+                          bl=DRAM_BL)
+        out = {}
+        for label, corrupt in (("control", None), ("reader1_corrupt", 1)):
+            drv.corrupt_gen = corrupt
+            sc = pc.Scenario(name=f"multi_reader_{label}",
+                             family=pc.FAM_INCREMENTAL,
+                             burst_len=8, txn_count=txn, gap=0)
+            out[label] = pc.measure_concurrent(drv, sc, cfg=pc.CONFIGS["open_page"],
+                                               n_wr=1, n_rd=2, timeout_s=120.0)
+        drv.corrupt_gen = None
+        return out
+
+    recs = await bridge(prog)()
+    for label, r in recs.items():
+        dut._log.info("%s: ok=%s mismatched=%s n_rd=%s notes=%s",
+                      label, r.ok, r.mismatched, r.n_rd_gen, r.notes)
+
+    ctl, mut = recs["control"], recs["reader1_corrupt"]
+    assert ctl.n_rd_gen == 2 and mut.n_rd_gen == 2, (
+        f"cell did not run two readers (control {ctl.n_rd_gen}, mutant "
+        f"{mut.n_rd_gen}) -- the build has fewer read generators")
+    assert ctl.bytes_moved > 0, "control moved no bytes -- vacuous check"
+    assert ctl.ok and ctl.mismatched == 0, (
+        f"control cell not clean: ok={ctl.ok} mismatched={ctl.mismatched} "
+        f"notes={ctl.notes}")
+    assert mut.mismatched > 0, (
+        f"reader 1 read wrong data but the cell reports mismatched="
+        f"{mut.mismatched}: only reader 0 was checked (ISSUE-013). "
+        f"notes={mut.notes}")
+    assert not mut.ok, f"reader-1-corrupt cell reported ok: {mut.notes}"
+    assert any("gen1:" in n for n in mut.notes), (
+        f"failure not attributed to reader 1: {mut.notes}")
 
 
 @cocotb.test(timeout_time=3000, timeout_unit="ms")
@@ -791,6 +863,12 @@ async def cocotb_test_char_concurrent_gap(dut):
     assert not bad, ("concurrent gap defect reproduced: "
                      + "; ".join(f"gap{g}: {m} beats mismatched {n}"
                                  for g, m, n in bad))
+
+
+def test_ddr2_char_char_multi_reader_integrity(request):
+    """memory-controllers ISSUE-013 lock: reader 1 corrupt -> ok=0. Board
+    geometry (the _run defaults)."""
+    _run(request, "cocotb_test_char_multi_reader_integrity")
 
 
 def test_ddr2_char_char_families(request):

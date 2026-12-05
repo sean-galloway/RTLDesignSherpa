@@ -71,6 +71,8 @@ module mc_scheduler_plane
     //                    the row lane runs, fired-ACT guard waived (gap 3)
     //   FR_REF_EARLY     the refresh drain PRE and the ACT behind a REF classify
     //                    early and hold at the fire stage (the refresh turn)
+    //   FR_PRE_HOLD_HIT  no demand PRE on a bank whose open row still has live
+    //                    demand outside the pipe (memory-controllers ISSUE-012)
     //   FR_RD_PRIO       read-priority direction register in place of the
     //                    write-drain watermarks (gap 4); FR_WR_STARVE cycles a
     //                    write may wait, FR_WR_BURST write columns per hold
@@ -81,6 +83,7 @@ module mc_scheduler_plane
     parameter bit FR_AP_DRAIN_OPEN  = 1'b0,
     parameter bit FR_ANRE_LANE      = 1'b0,
     parameter bit FR_REF_EARLY      = 1'b0,
+    parameter bit FR_PRE_HOLD_HIT   = 1'b0,
     // mc_page_policy OPEN_DRAIN_ARM (memory-controllers MC-035): the drain-close
     // predictor also arms in page mode 0, and its history clears on a mode
     // change. 0 = timer modes only, as before.
@@ -109,7 +112,7 @@ module mc_scheduler_plane
     parameter bit HAS_PAGE_POLICY    = 1'b1,
     parameter bit PP_TIMEOUT_CLOSE   = 1'b1, // mc_page_policy HAS_TIMEOUT_CLOSE (pumice TASK-059)
     parameter bit PP_TELEMETRY       = 1'b1, // mc_page_policy HAS_TELEMETRY
-    parameter int BANK_TW            = 8,    // per-bank timer width (mc_bank_timers TW); 8 = the CSR field width
+    parameter int BANK_TW            = 8,    // per-bank timer width (mc_bank_timers TW); 8 = the CSR field width; < 8 is safe for every CSR value (out-of-range guard, ISSUE-010)
     // mc_bank_timers EVT_REG: the per-bank counters load one register after
     // the core's fire strobe (readiness stays exact; mc_bank_timer SET_LAG).
     // On for the pick core, whose fire cone the counters were the widest set
@@ -117,7 +120,6 @@ module mc_scheduler_plane
     // research core and pumice are unchanged.
     parameter bit BANK_EVT_REG       = (SCHED_CORE == MC_SCHED_BANK_PICK),
     parameter bit HAS_STALL_STATS    = 1'b1, // 0 = the stall_*_o counters read 0 (mc_cmd_arb_bank)
-    parameter int RFC_W              = 16,   // mc_cmd_arb_bank tRFC / tZQCS recovery counter width (saturating load)
     parameter bit DIR_OWNS_ROWS      = 1'b0, // mc_cmd_arb_bank: the bus direction may close the other direction's row
     parameter int DIR_HOLD_IDLE      = 0,    // mc_cmd_arb_bank: hold the direction on a queued head, N idle cycles (0 = off)
     parameter bit HAS_RD_PRIO        = 1'b0, // mc_cmd_arb_bank: build the read-priority direction register (memory-controllers MC-024)
@@ -893,7 +895,6 @@ module mc_scheduler_plane
             .MAINT_EXTRA_WIDTH(MAINT_EXTRA_WIDTH),
             .LA          (BANK_LA_EFF),
             .HAS_STALL_STATS(HAS_STALL_STATS),
-            .RFC_W       (RFC_W),
             .DIR_OWNS_ROWS(DIR_OWNS_ROWS),
             .DIR_HOLD_IDLE(DIR_HOLD_IDLE),
             .HAS_RD_PRIO (HAS_RD_PRIO),
@@ -1047,6 +1048,7 @@ module mc_scheduler_plane
         .AP_DRAIN_OPEN(FR_AP_DRAIN_OPEN),
         .ANRE_LANE   (FR_ANRE_LANE),
         .REF_EARLY   (FR_REF_EARLY),
+        .PRE_HOLD_HIT(FR_PRE_HOLD_HIT),
         .RD_PRIO     (FR_RD_PRIO),
         .RD_PRIO_WR_STARVE(FR_WR_STARVE),
         .RD_PRIO_WR_BURST (FR_WR_BURST),

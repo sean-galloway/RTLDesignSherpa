@@ -99,10 +99,8 @@ module gabbro_core
     parameter int BANK_CAP_MIXED    = 6,
     parameter bit HAS_AGE           = 1'b0,
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1,
-    // pick core tRFC / tZQCS recovery counter width (DDR3 4 Gb tRFC 260 ns = 22 cycles at 80 MHz;
-    // tZQCS 64 CK = 16)
-    parameter int RFC_W             = 8,
-    // per-bank timer width: 5 covers the DDR3 T_* below (tRC 6, tWR 5 at 100 MHz)
+    // per-bank timer width: 5 covers the DDR3 T_* below (tRC 6, tWR 5 at 100 MHz); a CSR
+    // value above 31 arms mc_bank_timers' out-of-range guard (never enforced short, ISSUE-010)
     parameter int BANK_TW           = 5,
     parameter bit BANK_EVT_REG      = 1'b1,
     parameter bit STORE_MERGE_EN    = 1'b0, // the FPGA SKU value (granite)
@@ -1118,7 +1116,6 @@ module gabbro_core
         .BANK_TW            (BANK_TW),
         .BANK_EVT_REG       (BANK_EVT_REG),
         .HAS_STALL_STATS    (1'b0),   // no STALL_* CSRs yet (the outputs below are open)
-        .RFC_W              (RFC_W),
         .NUM_RANKS     (NUM_RANKS),
         .NUM_BANKS     (NUM_BANKS),
         .ROW_WIDTH     (ROW_WIDTH),

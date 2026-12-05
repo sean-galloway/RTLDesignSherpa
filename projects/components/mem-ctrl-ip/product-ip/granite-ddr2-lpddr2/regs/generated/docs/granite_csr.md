@@ -198,18 +198,36 @@ windows (tRRD, tCCD, tWTR, tRTW) were enforced as N+1 until
 memory-controllers BUG-004 (2026-11-18). Pinned by proof in
 formal/mc_common/{mc_bank_timer,mc_global_timers}. Program the
 JEDEC value from the part datasheet (the host's phase margin
-included); do not add or subtract a cycle for the block.</p>
+included); do not add or subtract a cycle for the block.
+PERFORMANCE CEILING: the per-bank windows (tRC, tRCD, tRP, tRAS
+here, tWR, tRTP, tRP_AP_RD / tRP_AP_WR) run in 5-bit per-bank
+timers (granite_core BANK_TW = 5). Every value 0..255 is still
+enforced in full: a value above 31 arms the bank timers'
+out-of-range guard (memory-controllers ISSUE-010), which holds
+every bank for 2 x the largest of these fields after each
+command, so no window is ever SHORTER than programmed -- but the
+controller then issues one command per guard window, a large
+throughput loss. DDR2 bank windows at &lt;= 100 MHz fit (tRC 7
+worst case, pumice_device.ddr2_timings_mc_cycles).
+RESETS: every bank-window reset is &lt;= 31, so an unprogrammed
+controller never arms the guard. tRC and tRAS reset to 31 (they
+were 60 and 40, which the pre-guard RTL saturated and enforced
+as 31: the same windows, now stated as programmed). 31 MC
+cycles is 310 ns at granite's fastest clock (100 MHz), against
+the part's tRC 60 ns / tRAS 45 ns (MT47H64M16): JEDEC-safe at
+any MC clock up to ~500 MHz. The host still programs the
+derived timings before traffic (the board host does).</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 7:0 |    tRC   |  rw  | 0x3C|  — |
+| 7:0 |    tRC   |  rw  | 0x1F|  — |
 | 15:8|   tRCD   |  rw  | 0xF |  — |
 |23:16|    tRP   |  rw  | 0xF |  — |
-|31:24|   tRAS   |  rw  | 0x28|  — |
+|31:24|   tRAS   |  rw  | 0x1F|  — |
 
 #### tRC field
 
-<p>tRC -- MC cycles of command spacing, enforced as exactly N</p>
+<p>tRC -- MC cycles of command spacing, enforced as exactly N. Reset 31 (310 ns at 100 MHz &gt;= 60 ns)</p>
 
 #### tRCD field
 
@@ -221,7 +239,7 @@ included); do not add or subtract a cycle for the block.</p>
 
 #### tRAS field
 
-<p>tRAS -- MC cycles of command spacing, enforced as exactly N</p>
+<p>tRAS -- MC cycles of command spacing, enforced as exactly N. Reset 31 (310 ns at 100 MHz &gt;= 45 ns)</p>
 
 ### TIMINGS_RFC_REFI register
 
@@ -238,7 +256,7 @@ included); do not add or subtract a cycle for the block.</p>
 
 #### tRFC field
 
-<p>tRFC (or tRFCab)</p>
+<p>tRFC (or tRFCab); the recovery counter is the full 16 bits, enforced as exactly N over the whole field (ISSUE-010)</p>
 
 #### tREFI field
 

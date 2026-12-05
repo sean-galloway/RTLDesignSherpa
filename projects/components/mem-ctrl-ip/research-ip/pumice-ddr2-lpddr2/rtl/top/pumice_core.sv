@@ -190,6 +190,14 @@ module pumice_core
     // cycle even beside other banks' pending columns (it rides lane 2), so
     // bank_interleave col_major AxLEN 4 reads each bank at tRC, not tRC + 1.
     parameter bit FR_ANRE_LANE = 1'b1,
+    // FR_PRE_HOLD_HIT (memory-controllers ISSUE-012): no FR-FCFS demand PRE
+    // on a bank whose open row still has live demand outside the pick pipe.
+    // A column's auto-precharge is demoted while a same-row entry is live, so
+    // the row stays open for it; without this a younger row-miss's PRE (on
+    // the row lane, beside another bank's column) closed the row under the
+    // waiting entry, which then re-opened it: bank_interleave col_major
+    // AxLEN 16, 568 write-phase PRE + same-row ACT pairs.
+    parameter bit FR_PRE_HOLD_HIT = 1'b1,
     // PP_OPEN_DRAIN_ARM (memory-controllers MC-035): page mode 0 (the board's
     // open_page preset) closes a bank on drain where the page policy's
     // predictor has armed it (short rows followed by another row), as
@@ -943,6 +951,7 @@ module pumice_core
         .FR_RD_PRIO        (FR_RD_PRIO),
         .FR_REF_EARLY      (FR_REF_EARLY),
         .FR_ANRE_LANE      (FR_ANRE_LANE),
+        .FR_PRE_HOLD_HIT   (FR_PRE_HOLD_HIT),
         .PP_OPEN_DRAIN_ARM (PP_OPEN_DRAIN_ARM),
         .FR_AP_DRAIN_OPEN  (FR_AP_DRAIN_OPEN),
         .FR_WR_STARVE      (FR_WR_STARVE),

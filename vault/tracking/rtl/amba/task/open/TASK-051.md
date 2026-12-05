@@ -39,7 +39,7 @@ row-miss head has to wait for the head.
     the shift.
   - Extend the formal checks if a gaxi formal directory covers this module.
 
-## Consumers (separate follow-ups, not this task)
+## Consumers (separate follow-ups, not this task; the granite side is memory-controllers MC-036)
 
 - **`mc_bank_queue` (common-ip)** is granite's board drop-in when `HAS_AGE = 0`.
   It needs the same port, and `formal/mc_common/mc_bank_queue` must still show

@@ -129,6 +129,13 @@ class GabbroCharDriver(DDR3CharDriver):
     crc = DDR2CharDriver.crc
     beats_mismatched = DDR2CharDriver.beats_mismatched
     stray_beats = DDR2CharDriver.stray_beats
+    # memory-controllers ISSUE-013: judge a read over EVERY launched reader.
+    # go() is DDR2's (identical GO write to DDR3CharDriver's) because it also
+    # records the launched-reader mask the integrity helpers read.
+    go = DDR2CharDriver.go
+    last_rd_mask = DDR2CharDriver.last_rd_mask
+    launched_readers = DDR2CharDriver.launched_readers
+    read_integrity = DDR2CharDriver.read_integrity
     gen_config = DDR2CharDriver.gen_config
     status = DDR2CharDriver.status          # harness STATUS (wait_engine reads it)
     set_ref_align = DDR2CharDriver.set_ref_align
