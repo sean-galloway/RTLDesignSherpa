@@ -11,7 +11,7 @@ Pick the lane before filing:
 
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
-| [task/](task/INDEX.md) | 1 | 0 | 7 | 0 | 0 |
+| [task/](task/INDEX.md) | 7 | 0 | 7 | 0 | 0 |
 | [bug/](bug/INDEX.md) | 1 | 0 | 8 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 3 | 0 | 1 | 0 | 0 |
 
@@ -23,7 +23,7 @@ Math library (rtl/math, val/math, docs/markdown/rtl-math) work.
 
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
-| [task/](task/INDEX.md) | 1 | 0 | 7 | 0 | 0 |
+| [task/](task/INDEX.md) | 7 | 0 | 7 | 0 | 0 |
 | [bug/](bug/INDEX.md) | 1 | 0 | 8 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 3 | 0 | 1 | 0 | 0 |
 

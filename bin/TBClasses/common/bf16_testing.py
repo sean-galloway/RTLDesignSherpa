@@ -25,6 +25,7 @@ import random
 import struct
 import contextlib
 import itertools
+from fractions import Fraction
 from typing import List, Tuple, Dict, Any, Optional
 
 from cocotb.triggers import Timer
@@ -600,7 +601,51 @@ class BF16FMATB(TBBase):
         self.pass_count = 0
         self.fail_count = 0
 
-        self.log.info(f"BF16 FMA TB initialized, test_level={self.test_level}")
+        # Mirrors the DUT's IEEE_UNDERFLOW parameter; the runner passes the
+        # same value to both (0 = alu-infer pass-through, 1 = IEEE 754).
+        self.ieee_underflow = self.convert_to_int(os.environ.get('IEEE_UNDERFLOW', '0'))
+
+        self.log.info(f"BF16 FMA TB initialized, test_level={self.test_level}, "
+                      f"ieee_underflow={self.ieee_underflow}")
+
+    @staticmethod
+    def _exact_bf16(bf16: int) -> Fraction:
+        """Exact value of a normal BF16."""
+        sign, exp, mant = (bf16 >> 15) & 1, (bf16 >> 7) & 0xFF, bf16 & 0x7F
+        v = Fraction(128 + mant, 128) * Fraction(2) ** (exp - 127)
+        return -v if sign else v
+
+    @staticmethod
+    def _exact_fp32(fp32: int) -> Fraction:
+        """Exact value of a normal FP32."""
+        sign, exp, mant = (fp32 >> 31) & 1, (fp32 >> 23) & 0xFF, fp32 & 0x7FFFFF
+        v = Fraction((1 << 23) + mant, 1 << 23) * Fraction(2) ** (exp - 127)
+        return -v if sign else v
+
+    @staticmethod
+    def _round_fp32_ftz(v: Fraction, zero_sign: int = 0) -> Tuple[int, bool, bool, bool]:
+        """Round an exact value to FP32, RNE, underflow detected AFTER rounding,
+        flushed to signed zero (FTZ). Returns (bits, overflow, underflow, invalid)."""
+        if v == 0:
+            return zero_sign << 31, False, False, False
+        sign = 1 if v < 0 else 0
+        m = abs(v)
+        e = m.numerator.bit_length() - m.denominator.bit_length()
+        if Fraction(2) ** e > m:
+            e -= 1
+        q = m / Fraction(2) ** (e - 23)          # in [2^23, 2^24)
+        n, r = divmod(q.numerator, q.denominator)
+        half = Fraction(r, q.denominator)
+        if half > Fraction(1, 2) or (half == Fraction(1, 2) and n & 1):
+            n += 1
+        if n == 1 << 24:
+            n, e = 1 << 23, e + 1
+        exp = e + 127
+        if exp >= 255:
+            return (sign << 31) | 0x7F800000, True, False, False
+        if exp < 1:
+            return sign << 31, False, True, False
+        return (sign << 31) | (exp << 23) | (n - (1 << 23)), False, False, False
 
     def _compute_expected_fma(self, a_bf16: int, b_bf16: int, c_fp32: int) -> Tuple[int, bool, bool, bool]:
         """Compute expected FMA result.
@@ -657,6 +702,19 @@ class BF16FMATB(TBBase):
                 result_sign = prod_sign & c_sign
                 return result_sign << 31, False, False, False
             return c_fp32, False, False, False
+
+        # Product underflow (both operands normal, |a*b| < FP32 min normal)
+        if abs(a_float * b_float) < 2.0 ** -126:
+            if not self.ieee_underflow:
+                # alu-infer contract: the product counts as zero, result = addend
+                # (FTZ'd), no flag
+                if c_is_zero or c_is_subnormal:
+                    return c_sign << 31, False, False, False
+                return c_fp32, False, False, False
+            if c_is_zero or c_is_subnormal:
+                return prod_sign << 31, False, True, False
+            return self._round_fp32_ftz(self._exact_bf16(a_bf16) * self._exact_bf16(b_bf16)
+                                        + self._exact_fp32(c_fp32))
 
         # C is zero - return product extended to FP32
         if c_is_zero or c_is_subnormal:
@@ -863,6 +921,45 @@ class BF16FMATB(TBBase):
         self.dut.i_c.value = 0
         await self.wait_time(1, 'ns')
 
+    async def product_underflow_test(self) -> List[str]:
+        """Products below FP32 min normal: pass-through (IEEE_UNDERFLOW=0) or
+        IEEE 754 add/flush (IEEE_UNDERFLOW=1). Directed boundary vectors, then
+        random tiny products against addends near min normal, where the tiny
+        product changes the IEEE result by many ULPs."""
+        self.log.info(f"Starting FMA Product Underflow Test (IEEE_UNDERFLOW={self.ieee_underflow})")
+        failures = []
+        tiny_a, half = 0x0080, 0x3F00            # 2^-126 * 0.5 = 2^-127
+        vectors = [
+            (tiny_a, half, 0x00000000, "+tiny + +0"),
+            (tiny_a, half, 0x80000000, "+tiny + -0"),
+            (tiny_a | 0x8000, half, 0x00000000, "-tiny + +0"),
+            (tiny_a, half, 0x00000001, "+tiny + subnormal c (FTZ)"),
+            (tiny_a, half | 0x8000, 0x80000001, "-tiny + -subnormal c (FTZ)"),
+            (tiny_a, half, 0x00800000, "+tiny + min normal"),
+            (tiny_a, half, 0x80C00000, "+tiny + -1.5*min normal"),
+            (tiny_a, half, 0x80800000, "+tiny + -min normal (result underflows)"),
+            (tiny_a, half, 0x3F800000, "+tiny + 1.0 (product negligible)"),
+            (0x0081, 0x3F7F, 0x00FFFFFF, "max tiny + near-2*min normal"),
+        ]
+        for a, b, c, desc in vectors:
+            if not await self.test_single_fma(a, b, c, desc):
+                failures.append(desc)
+        count = {'basic': 50, 'medium': 200, 'full': 1000}.get(self.test_level, 50)
+        for i in range(count):
+            # |a*b| < 2^-126: exponents summing below the bias
+            ea = random.randint(1, 126)
+            eb = random.randint(1, 127 - ea)
+            a = (random.randint(0, 1) << 15) | (ea << 7) | random.randint(0, 0x7F)
+            b = (random.randint(0, 1) << 15) | (eb << 7) | random.randint(0, 0x7F)
+            ec = random.choice([0, 1, 1, 2, 3, random.randint(1, 60)])
+            c = (random.randint(0, 1) << 31) | (ec << 23) | random.randint(0, 0x7FFFFF)
+            if abs(BF16Utils.bf16_to_float(a) * BF16Utils.bf16_to_float(b)) >= 2.0 ** -126:
+                continue
+            desc = f"random tiny product {i}"
+            if not await self.test_single_fma(a, b, c, desc):
+                failures.append(desc)
+        return failures
+
     def print_settings(self) -> None:
         """Print testbench settings."""
         self.log.info('-------------------------------------------')
@@ -883,6 +980,9 @@ class BF16FMATB(TBBase):
 
         if self.test_level in ['basic', 'medium', 'full']:
             failures.extend(await self.accumulation_test())
+
+        # Product underflow: the IEEE_UNDERFLOW contract, every level
+        failures.extend(await self.product_underflow_test())
 
         # Random tests
         if self.test_level == 'basic':

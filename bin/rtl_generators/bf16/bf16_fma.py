@@ -45,6 +45,14 @@ class BF16FMA(Module):
     """
 
     module_str = 'math_bf16_fma'
+    # IEEE_UNDERFLOW selects what a product that underflows (|a*b| below FP32
+    # min normal, both operands normal) does:
+    #   0 (default): the product is a zero -- the result is the addend (FTZ'd),
+    #                no underflow flag. This is the contract alu-infer models.
+    #   1: IEEE 754 (with FTZ inputs/outputs): the tiny product is added to the
+    #      addend like any other product; with a zero addend the result is the
+    #      product's signed zero and ow_underflow is raised.
+    param_str = 'parameter int IEEE_UNDERFLOW = 0'
     port_str = '''
     input  logic [15:0] i_a,           // BF16 operand A
     input  logic [15:0] i_b,           // BF16 operand B
@@ -58,6 +66,7 @@ class BF16FMA(Module):
     def __init__(self):
         Module.__init__(self, module_name=self.module_str)
         self.ports.add_port_string(self.port_str)
+        self.params.add_param_string(self.param_str)
 
     def generate_bf16_field_extraction(self):
         """Extract fields from BF16 operands."""
@@ -173,8 +182,13 @@ class BF16FMA(Module):
         self.instruction('')
 
         self.comment('Exponent difference for alignment')
+        self.comment('IEEE_UNDERFLOW=1 aligns an underflowed product by its true (negative)')
+        self.comment('exponent, so it reaches the adder as a tiny addend-side operand; the')
+        self.comment('addend then always has the larger exponent.')
         self.instruction("wire [9:0] w_exp_c_ext = {2'b0, w_exp_c};")
-        self.instruction('wire signed [10:0] w_exp_diff = $signed({1\'b0, w_prod_exp}) - $signed({1\'b0, w_exp_c_ext});')
+        self.instruction("wire signed [10:0] w_prod_exp_align = (IEEE_UNDERFLOW != 0) ? w_prod_exp_adj :")
+        self.instruction("                                                           $signed({1'b0, w_prod_exp});")
+        self.instruction('wire signed [10:0] w_exp_diff = w_prod_exp_align - $signed({1\'b0, w_exp_c_ext});')
         self.instruction('')
 
         self.comment('Determine which operand has larger exponent')
@@ -334,8 +348,10 @@ class BF16FMA(Module):
 
         self.comment('Invalid: 0 * inf or inf - inf')
         self.instruction('wire w_prod_is_inf = w_a_is_inf | w_b_is_inf;')
-        self.comment('Product is zero if either operand is zero/subnormal, OR if the product underflows')
-        self.instruction('wire w_prod_is_zero = w_a_eff_zero | w_b_eff_zero | w_prod_underflow;')
+        self.comment('Product is zero if either operand is zero/subnormal, OR (IEEE_UNDERFLOW=0)')
+        self.comment('if the product underflows')
+        self.instruction('wire w_prod_is_zero = w_a_eff_zero | w_b_eff_zero |')
+        self.instruction('                      (w_prod_underflow & (IEEE_UNDERFLOW == 0));')
         self.instruction('wire w_invalid_mul = (w_a_eff_zero & w_b_is_inf) | (w_b_eff_zero & w_a_is_inf);')
         self.instruction('wire w_invalid_add = w_prod_is_inf & w_c_is_inf & (w_prod_sign != w_sign_c);')
         self.instruction('wire w_invalid = w_invalid_mul | w_invalid_add;')
@@ -374,12 +390,14 @@ class BF16FMA(Module):
         self.instruction("        ow_result = {w_sign_c, 8'hFF, 23'h0};  // Addend infinity")
         self.instruction('    end else if ((w_a_eff_zero | w_b_eff_zero) & w_c_eff_zero) begin')
         self.instruction('        // Exact zero product + zero addend: IEEE 754 zero-sign rule.')
-        self.instruction('        // (Product underflow is NOT exact zero: it takes the pass-through')
-        self.instruction('        // below, which returns the addend -- the contract alu-infer models.)')
+        self.instruction('        // (Product underflow is NOT exact zero. IEEE_UNDERFLOW=0: it takes the')
+        self.instruction('        // pass-through below and returns the addend -- the alu-infer contract.')
+        self.instruction('        // IEEE_UNDERFLOW=1: it reaches the product-only branch and flushes to')
+        self.instruction('        // the product sign with ow_underflow.)')
         self.instruction("        ow_result = {w_prod_sign & w_sign_c, 8'h00, 23'h0};")
         self.instruction('    end else if (w_prod_is_zero) begin')
-        self.instruction('        // 0 * X + C = C (pass-through addend when product is zero or')
-        self.instruction('        // underflowed). The addend is FTZ\'d like every other input: a')
+        self.instruction('        // 0 * X + C = C (pass-through addend when product is zero, or')
+        self.instruction('        // underflowed with IEEE_UNDERFLOW=0). The addend is FTZ\'d like every other input: a')
         self.instruction('        // subnormal C is returned as its signed zero, never raw.')
         self.instruction("        ow_result = w_c_eff_zero ? {w_sign_c, 31'h0} : i_c;")
         self.instruction('    end else if (w_c_eff_zero) begin')
@@ -413,6 +431,15 @@ class BF16FMA(Module):
 
     def verilog(self, file_path):
         """Generate the complete BF16 FMA."""
+        self.comment('Parameters:')
+        self.comment('  IEEE_UNDERFLOW: what an underflowed product (both operands normal,')
+        self.comment('    |a*b| below FP32 min normal) does. Default 0.')
+        self.comment('    0 = the product counts as zero: result = addend (subnormal addend')
+        self.comment('        flushed to its signed zero), no flag. alu-infer models this.')
+        self.comment('    1 = IEEE 754 with FTZ in/out: the tiny product is added to the')
+        self.comment('        addend; with a zero addend the result is the product-signed')
+        self.comment('        zero and ow_underflow is raised.')
+        self.instruction('')
         self.generate_bf16_field_extraction()
         self.generate_fp32_field_extraction()
         self.generate_special_case_detection()

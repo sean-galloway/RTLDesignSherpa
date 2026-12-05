@@ -16,7 +16,10 @@
 
 `timescale 1ns / 1ps
 
-module formal_math_bf16_fma (
+module formal_math_bf16_fma #(
+    // Mirrors the DUT parameter; the .sby *_ieee tasks set it to 1.
+    parameter int IEEE_UNDERFLOW = 0
+) (
     input logic clk
 );
 
@@ -33,7 +36,7 @@ module formal_math_bf16_fma (
     logic [31:0] result;
     logic        overflow, underflow, invalid;
 
-    math_bf16_fma dut (
+    math_bf16_fma #(.IEEE_UNDERFLOW(IEEE_UNDERFLOW)) dut (
         .i_a         (a),
         .i_b         (b),
         .i_c         (c),
@@ -286,6 +289,49 @@ module formal_math_bf16_fma (
     end
 
     // =========================================================================
+    // Property 17: product underflow contract (IEEE_UNDERFLOW)
+    // Product underflow, computed here independently of the DUT: both operands
+    // normal and the normalized product exponent below 1 (|a*b| < 2^-126).
+    // =========================================================================
+    wire [15:0]        f_pm = {1'b1, mant_a} * {1'b1, mant_b};
+    wire signed [10:0] f_pe = $signed({3'b0, exp_a}) + $signed({3'b0, exp_b}) - 11'sd127
+                              + $signed({10'b0, f_pm[15]});
+    wire               f_prod_uf = a_is_normal && b_is_normal && (f_pe < 11'sd1);
+
+    always @(posedge clk) begin
+        if (IEEE_UNDERFLOW == 0) begin
+            // alu-infer contract: the underflowed product counts as zero
+            if (f_prod_uf && c_is_normal) begin
+                p_uf0_passthrough: assert (result == c && !underflow);
+            end
+            if (f_prod_uf && c_eff_zero) begin
+                p_uf0_c_zero_sign: assert (result == {sign_c, 31'h0} && !underflow);
+            end
+        end else begin
+            // IEEE 754 (FTZ in/out): product + 0 = product, flushed, flagged
+            if (f_prod_uf && c_eff_zero) begin
+                p_uf1_c_zero_flush: assert (result == {prod_sign, 31'h0} && underflow);
+            end
+            // A product below half an ULP of c cannot move it under RNE:
+            // |a*b| < 2^-126 and exp_c >= 50 puts c's half-ULP at >= 2^-101.
+            if (f_prod_uf && c_is_normal && exp_c >= 8'd50) begin
+                p_uf1_negligible: assert (result == c);
+            end
+            // Exact sum, no rounding: (2^-126) * (2^(exp_b-127)) + 2^-126, i.e.
+            // a = min normal, b a power of two in [2^-23, 2^-2]. The product is
+            // 2^(exp_b-104) ULPs of c, so the result is c plus that many ULPs.
+            // This pins the alignment to the product's TRUE exponent (-22..-1).
+            if (a == 16'h0080 && !sign_b && mant_b == 7'h0 && exp_b >= 8'd104 && exp_b <= 8'd125
+                && c == 32'h00800000) begin
+                p_uf1_exact_align: assert (result == 32'h00800000 + (32'd1 << (exp_b - 8'd104)));
+            end
+            if (f_prod_uf && c_is_normal) begin
+                p_uf1_no_ovf: assert (!overflow && !invalid && !r_is_inf && !r_is_nan);
+            end
+        end
+    end
+
+    // =========================================================================
     // Cover properties
     // =========================================================================
     always @(posedge clk) begin
@@ -310,6 +356,14 @@ module formal_math_bf16_fma (
 
         // Product inf + c normal
         c_inf_product: cover (prod_is_inf && c_is_normal && !invalid_mul);
+
+        // Product underflow with a normal addend; under IEEE_UNDERFLOW=1 the
+        // tiny product must be able to change the result
+        c_prod_uf: cover (f_prod_uf && c_is_normal);
+        if (IEEE_UNDERFLOW != 0) begin
+            c_prod_uf_moves_c: cover (f_prod_uf && c_is_normal && result != c);
+            c_prod_uf_flush: cover (f_prod_uf && c_is_normal && underflow);
+        end
     end
 
 endmodule

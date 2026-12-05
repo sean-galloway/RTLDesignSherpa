@@ -20,7 +20,7 @@
 
 `timescale 1ns / 1ps
 
-module math_bf16_fma(
+module math_bf16_fma #(parameter int  IEEE_UNDERFLOW = 0)(
     input  logic [15:0] i_a,
     input  logic [15:0] i_b,
     input  logic [31:0] i_c,
@@ -29,6 +29,15 @@ module math_bf16_fma(
     output logic        ow_underflow,
     output logic        ow_invalid
 );
+
+// Parameters:
+//   IEEE_UNDERFLOW: what an underflowed product (both operands normal,
+//     |a*b| below FP32 min normal) does. Default 0.
+//     0 = the product counts as zero: result = addend (subnormal addend
+//         flushed to its signed zero), no flag. alu-infer models this.
+//     1 = IEEE 754 with FTZ in/out: the tiny product is added to the
+//         addend; with a zero addend the result is the product-signed
+//         zero and ow_underflow is raised.
 
 // BF16 field extraction
 // BF16: [15]=sign, [14:7]=exp, [6:0]=mant
@@ -118,8 +127,13 @@ assign w_prod_mant_ext = w_prod_needs_norm ?
 wire [23:0] w_c_mant_ext = w_c_is_normal ? {1'b1, w_mant_c} : 24'h0;
 
 // Exponent difference for alignment
+// IEEE_UNDERFLOW=1 aligns an underflowed product by its true (negative)
+// exponent, so it reaches the adder as a tiny addend-side operand; the
+// addend then always has the larger exponent.
 wire [9:0] w_exp_c_ext = {2'b0, w_exp_c};
-wire signed [10:0] w_exp_diff = $signed({1'b0, w_prod_exp}) - $signed({1'b0, w_exp_c_ext});
+wire signed [10:0] w_prod_exp_align = (IEEE_UNDERFLOW != 0) ? w_prod_exp_adj :
+                                                           $signed({1'b0, w_prod_exp});
+wire signed [10:0] w_exp_diff = w_prod_exp_align - $signed({1'b0, w_exp_c_ext});
 
 // Determine which operand has larger exponent
 wire w_prod_exp_larger = w_exp_diff >= 0;
@@ -245,8 +259,10 @@ wire w_any_nan = w_a_is_nan | w_b_is_nan | w_c_is_nan;
 
 // Invalid: 0 * inf or inf - inf
 wire w_prod_is_inf = w_a_is_inf | w_b_is_inf;
-// Product is zero if either operand is zero/subnormal, OR if the product underflows
-wire w_prod_is_zero = w_a_eff_zero | w_b_eff_zero | w_prod_underflow;
+// Product is zero if either operand is zero/subnormal, OR (IEEE_UNDERFLOW=0)
+// if the product underflows
+wire w_prod_is_zero = w_a_eff_zero | w_b_eff_zero |
+                      (w_prod_underflow & (IEEE_UNDERFLOW == 0));
 wire w_invalid_mul = (w_a_eff_zero & w_b_is_inf) | (w_b_eff_zero & w_a_is_inf);
 wire w_invalid_add = w_prod_is_inf & w_c_is_inf & (w_prod_sign != w_sign_c);
 wire w_invalid = w_invalid_mul | w_invalid_add;
@@ -281,12 +297,14 @@ always_comb begin
         ow_result = {w_sign_c, 8'hFF, 23'h0};  // Addend infinity
     end else if ((w_a_eff_zero | w_b_eff_zero) & w_c_eff_zero) begin
         // Exact zero product + zero addend: IEEE 754 zero-sign rule.
-        // (Product underflow is NOT exact zero: it takes the pass-through
-        // below, which returns the addend -- the contract alu-infer models.)
+        // (Product underflow is NOT exact zero. IEEE_UNDERFLOW=0: it takes the
+        // pass-through below and returns the addend -- the alu-infer contract.
+        // IEEE_UNDERFLOW=1: it reaches the product-only branch and flushes to
+        // the product sign with ow_underflow.)
         ow_result = {w_prod_sign & w_sign_c, 8'h00, 23'h0};
     end else if (w_prod_is_zero) begin
-        // 0 * X + C = C (pass-through addend when product is zero or
-        // underflowed). The addend is FTZ'd like every other input: a
+        // 0 * X + C = C (pass-through addend when product is zero, or
+        // underflowed with IEEE_UNDERFLOW=0). The addend is FTZ'd like every other input: a
         // subnormal C is returned as its signed zero, never raw.
         ow_result = w_c_eff_zero ? {w_sign_c, 31'h0} : i_c;
     end else if (w_c_eff_zero) begin

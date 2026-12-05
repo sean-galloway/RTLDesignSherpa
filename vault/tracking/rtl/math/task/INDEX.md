@@ -2,7 +2,7 @@
 
 # math — tasks
 
-**Next ID: TASK-014** — never recycle a number, even when its item closed.
+**Next ID: TASK-015** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 6 | accepted, not started |
+| [open/](open/) | 7 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -30,6 +30,8 @@ by construction rather than by discipline.
 - **TASK-013** — math: Vedic (Urdhva-Tiryagbhyam) multiplier family —
   implement 8×8 then 32×32, characterize vs dadda/wallace on G2 (Vivado)
   and/or ASAP7 (asic-trials), verdict back into the reading list
+- **TASK-014** — math: bring math_bf16_fma docs in line with the final RTL
+  (IEEE_UNDERFLOW parameter, FTZ addend); gated on RTL final + formal clean
 
 (none)
 

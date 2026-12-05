@@ -1,19 +1,22 @@
 [tasks]
-prove
-prove_bmc
-cover
+prove p
+prove_bmc b
+cover c
+prove_ieee p ieee
+prove_ieee_bmc b ieee
+cover_ieee c ieee
 
 [options]
-prove: mode prove
-prove_bmc: mode bmc
-prove_bmc: depth 2
-cover: mode cover
-cover: depth 5
+p: mode prove
+b: mode bmc
+b: depth 2
+c: mode cover
+c: depth 5
 
 [engines]
-prove: abc pdr
-prove_bmc: smtbmc z3
-cover: smtbmc z3
+p: abc pdr
+b: smtbmc z3
+c: smtbmc z3
 
 [script]
 read -formal -sv math_prefix_cell.sv
@@ -26,6 +29,7 @@ read -formal -sv math_multiplier_dadda_4to2_008.sv
 read -formal -sv count_leading_zeros.sv
 read -formal -sv math_bf16_fma.sv
 read -formal -sv formal_math_bf16_fma.sv
+ieee: chparam -set IEEE_UNDERFLOW 1 formal_math_bf16_fma
 prep -top formal_math_bf16_fma
 
 [files]

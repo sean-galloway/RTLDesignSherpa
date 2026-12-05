@@ -43,20 +43,25 @@ def get_bf16_fma_params():
     """Generate BF16 FMA test parameters based on REG_LEVEL."""
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
 
+    # ieee_underflow mirrors the RTL IEEE_UNDERFLOW parameter: 0 = alu-infer
+    # pass-through (default), 1 = IEEE 754 product underflow.
     if reg_level == 'GATE':
         return [
-            {'test_level': 'gate'},  # GATE: Minimal test
+            {'test_level': 'gate', 'ieee_underflow': 0},  # GATE: Minimal test
+            {'test_level': 'gate', 'ieee_underflow': 1},
         ]
     elif reg_level == 'FUNC':
         return [
-            {'test_level': 'func'},  # FUNC: Basic coverage
+            {'test_level': 'func', 'ieee_underflow': 0},  # FUNC: Basic coverage
+            {'test_level': 'func', 'ieee_underflow': 1},
         ]
     else:  # FULL
         return [
-            {'test_level': 'gate'},
-            {'test_level': 'func'},
-            {'test_level': 'func'},
-            {'test_level': 'full'},
+            {'test_level': 'gate', 'ieee_underflow': 0},
+            {'test_level': 'func', 'ieee_underflow': 0},
+            {'test_level': 'func', 'ieee_underflow': 1},
+            {'test_level': 'full', 'ieee_underflow': 0},
+            {'test_level': 'full', 'ieee_underflow': 1},
         ]
 
 @cocotb.test(timeout_time=30, timeout_unit="ms")
@@ -90,7 +95,7 @@ def test_math_bf16_fma(request, params):
 
     dut_name = "math_bf16_fma"
     toplevel = dut_name
-    t_name = params['test_level']
+    t_name = f"{params['test_level']}_iu{params['ieee_underflow']}"
 
     # Get REG_LEVEL before creating test name
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
@@ -133,6 +138,7 @@ def test_math_bf16_fma(request, params):
         'COCOTB_RESULTS_FILE': results_path,
         'SEED': str(seed),
         'TEST_LEVEL': params['test_level'],
+        'IEEE_UNDERFLOW': str(params['ieee_underflow']),
     }
 
     # Add coverage compile args if COVERAGE=1
@@ -156,7 +162,7 @@ def test_math_bf16_fma(request, params):
             includes=includes,
             toplevel=toplevel,
             module=module,
-            parameters={},
+            parameters={'IEEE_UNDERFLOW': params['ieee_underflow']},
             sim_build=sim_build,
             extra_env=extra_env,
             extra_args=extra_args,
