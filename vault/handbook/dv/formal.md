@@ -1081,5 +1081,24 @@ idiom prove vacuously there (shown by mutation: a planted bug still
 "proved"). Use a clocked first-cycle assume for that flow; sby's `abc pdr`
 handles the existing idiom and was faster on the same harness.
 
+**asiclib does not replace sby + pdr; it is not faster (benchmark,
+2026-12-04).** Eleven harnesses, 120 s per engine, the initial assume
+rewritten as above, a negated assertion as the mutant:
+
+- fifo_sync, counter_bin, gaxi_skid_buffer, fifo_control: pdr PASS in
+  0.3-0.6 s; asiclib UNKNOWN after 31-224 s (pono `mbic3` and `ic3bits`
+  found no invariant). Every mutant was REFUTED in 0.2-4 s, so the setup
+  was live. The Lean step only re-checks an invariant; the search is pono
+  IC3 on a word-level model, and that is what stalls.
+- arbiter_round_robin (`$shift`), monbus_wr_mux2, datapath_wr_test,
+  uart_axil_bridge (`$anyseq`), math_bf16_mantissa_mult,
+  math_multiplier_wallace_tree_008, math_bf16_fma (`$anyconst`): asiclib
+  rejects the cell at elaboration. 319 of 409 harness files use
+  `$anyconst`/`$anyseq`.
+
+Keep sby + `abc pdr` as the flow. asiclib's value is a kernel-checked
+certificate, and that only exists once pono converges; revisit for a named
+block that needs a certificate, not for speed.
+
 Case: the 2026-12-04 pdr sweep (riscv-ip session); the sync_pulse and
 uart_axil_bridge fixes are in the same commit.
