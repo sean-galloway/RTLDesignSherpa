@@ -198,3 +198,5 @@ and is overridden where a measurement says so.
 Related: [[dependent-hops-forward-the-pick]] (the pick side of the same
 plane), [[plane-boundary-registered-snapshots]] (the records are a
 registered snapshot; the pick core masks its own pop shadow).
+[[mem-ctrl-store-names]] names the backends this rule applies to
+(per-bank age-FIFO store, per-bank CAM store).
