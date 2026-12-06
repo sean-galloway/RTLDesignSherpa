@@ -29,7 +29,7 @@ This chapter documents the common `mc_scheduler_plane` and its two pick cores, s
 
 ## 1. Top-level parameters
 
-All parameters are declared at `macro/mc_scheduler_plane.sv:27-68`.
+All parameters are declared at `macro/mc_scheduler_plane.sv:27-146`.
 
 | Parameter | Default | Notes |
 |---|---|---|
@@ -48,7 +48,11 @@ All parameters are declared at `macro/mc_scheduler_plane.sv:27-68`.
 | `FAST_RD_RELEASE` | 0 | 1 = a command skips `CMD_DELAY` while no write is in the line: entered after the line has been empty for `CMD_DELAY` + the largest programmed spacing, left by a WR push (that WR takes the full delay). The parameter builds the path; `fast_rd_en_i` enables it at runtime. Granite sets 1 (`granite_pkg`) and ties the enable high; pumice builds it (`pumice_core` parameter, forwarded by `pumice_top` and `pumice_top_geared`) and drives the enable from `SCHED_POLICY.fast_rd_release`, which resets off (pumice BUG-033). |
 | `DIR_OWNS_ROWS` | 1'b0 | `mc_cmd_arb_bank`: the direction holding the bus (`r_dir`) may close the other direction's open row until its batch cap; 0 keeps the courtesy that withholds a PRE while the other direction's head hits the row. From the cap on the courtesy holds again, so the owner cannot close the row the waiting direction opens for the column that flips the bus. Granite sets 1 (`granite_pkg`). |
 | `DIR_HOLD_IDLE` | 0 | `mc_cmd_arb_bank`: the direction register also holds while the current direction has a queued head in any bank, for at most this many cycles without a command of its own (0 = off; the batch cap still bounds a run). Granite sets 8. With `DIR_OWNS_ROWS` it ends the one-bank-per-run lock of a mixed load (board, 100 MHz, 2026-11-01, six runs each: mixed window read 202 -> 283 or 319 MB/s at power-on, 202 -> 330 open page, 197 -> 236 fixed open). |
+| `HAS_RD_PRIO` | 1'b0 | `mc_cmd_arb_bank`: build the read-priority direction register (memory-controllers MC-024); the FR-FCFS equivalent is `FR_RD_PRIO`. Granite and gabbro set it from their package constants (`macro/mc_scheduler_plane.sv:125`). |
 | `CLOSE_ON_DRAIN` | 1'b1 | FR-FCFS: a column that is the last demand for its (bank, row) in the window issues as RDA / WRA (section 8.2). |
+| `BANK_AP_DRAIN_ARMED` | 1'b0 | `mc_cmd_arb_bank` `AP_DRAIN_ARMED` (memory-controllers MC-034): under the runtime page policy a column also auto-precharges where the policy's predictor has armed its bank and no same-row entry is live behind it in either direction. 0 = `ap_close_i` alone (`macro/mc_scheduler_plane.sv:56`; `fub/mc_cmd_arb_bank.sv:145-153`). |
+| `BANK_AP_SIBLING_HOLD` | 1'b0 | `mc_cmd_arb_bank` `AP_SIBLING_HOLD` (MC-034): a close-page auto-precharge is withheld while a same-row entry is live behind the column in either direction, as the FR-FCFS core's `w_ap_sibling` does (`macro/mc_scheduler_plane.sv:57`; `fub/mc_cmd_arb_bank.sv:154-161`). |
+| `BANK_ROW_FIRE_STALE` | 1'b0 | `mc_cmd_arb_bank` `ROW_FIRE_STALE` (MC-034): a main-lane ACT / PRE marks its pair stale for the next cycle too, so the row lane does not reload the same row command and fail it (`macro/mc_scheduler_plane.sv:58`; `fub/mc_cmd_arb_bank.sv:162-170`). |
 | `PREPICK_AP_LAST` | 1'b1 | FR-FCFS: the pre-pick's close-on-drain hint. 0 = the fire stage decides alone on live state (memory-controllers MC-031). Pumice builds 0. |
 | `AP_NEXT_ROW_EARLY` | 1'b0 | FR-FCFS: the read row turn behind an RDA at the JEDEC floor (MC-032). Pumice builds 1. |
 | `AP_GUARD_SAME_ROW` | 1'b0 | FR-FCFS: the auto-precharge column guard only against a column on a different row (memory-controllers BUG-007). Pumice builds 1. |
@@ -63,13 +67,21 @@ All parameters are declared at `macro/mc_scheduler_plane.sv:27-68`.
 | `ROW_HIT_HELD` | 1'b0 | FR-FCFS: an entry's row hit comes from a bit held per store slot (`mc_row_hit_track`, MC-033 cut 1) instead of a compare against the bank's open row. Built only with the BANK_PICK core off; needs `rd/wr_push_*` and a store with `WR_MERGE_EN = 0`. Pumice builds 1. |
 | `PP_OPEN_DRAIN_ARM` | 1'b0 | `mc_page_policy` `OPEN_DRAIN_ARM` (memory-controllers MC-035): the drain-close predictor also arms in page mode 0, and its history clears on a mode change. Pumice builds 1. |
 | `DUAL_ISSUE` | 1'b0 | Build the pick core's row lane, `mc_row_lane` (section 8.1), on either core. Pumice passes it through `pumice_core`, `pumice_top` and `pumice_top_geared` (default 1 since 2026-11-27, pumice TASK-047); granite through `granite_core` and `granite_top_geared` (default 1 since 2026-11-16, MC-017); scoria and andesite leave it 0. The runtime enable is `dual_issue_en_i`. |
+| `RUNTIME_PICK_MODES` | 1'b1 | FR-FCFS: 0 makes the `SCHED_POLICY` pick knobs (`sched_order_mode_i`, `sched_row_sel_i`, `sched_col_sel_i`, `sched_access_pref_i`, `sched_prio_sub_i`, `sched_qos_en_i`) their reset values and ignores the CSR inputs, so those selectors fold out (memory-controllers MC-009 step c). Passed only to `mc_cmd_arb_frfcfs` (`macro/mc_scheduler_plane.sv:102`; `fub/mc_cmd_arb_frfcfs.sv:247-254`, `434-443`). |
+| `SCHED_CORE` | `MC_SCHED_BANK_PICK` | Pick core: `MC_SCHED_BANK_PICK` (1) = `mc_cmd_arb_bank` on the per-bank head records; `MC_SCHED_FRFCFS` (0) = `mc_cmd_arb_frfcfs` on the per-entry vectors. Pumice, scoria and andesite select FR-FCFS (`macro/mc_scheduler_plane.sv:103-107`; `includes/mc_common_pkg.sv:136-137`). |
 | `HAS_ZQ` | 1'b0 | Include ZQ calibration branch and tZQCS block. |
 | `MAINT_EXTRA_WIDTH` | 1 | Width of `cmd_extra_o` / `maint_extra_i` (pumice=MRR, andesite=MPC[5:0]). |
 | `HAS_INIT_SEQUENCER` | 1'b1 | Build the `mc_xddr2_init_sequencer` child; 0 takes the init stream from the `init_*_i` ports. |
 | `HAS_MODE_REGISTER` | 1'b1 | Build the `mc_xddr2_mode_register` child (drives `cl_o`/`cwl_o`/`bl_o`). |
 | `HAS_REFRESH_CTRL` | 1'b1 | Build the `mc_xddr2_refresh_ctrl` child; 0 takes refresh from the `refresh_*_i` ports. |
 | `HAS_PAGE_POLICY` | 1'b1 | Build the `mc_page_policy` child; 0 takes the AP/timeout-PRE controls from the `ap_*_i` / `timeout_pre_*_i` ports and ties the page statistics to 0. |
+| `PP_TIMEOUT_CLOSE` | 1'b1 | `mc_page_policy` `HAS_TIMEOUT_CLOSE` (pumice TASK-059): 0 compiles out the per-bank idle timers and the timeout-PRE request, so rows close only on drain (`macro/mc_scheduler_plane.sv:113`; `fub/mc_page_policy.sv:62-65`). |
+| `PP_TELEMETRY` | 1'b1 | `mc_page_policy` `HAS_TELEMETRY`: 0 = the `stat_*_o` page counters read 0. Granite and gabbro build 0 (`macro/mc_scheduler_plane.sv:114`; `fub/mc_page_policy.sv:66-67`). |
+| `BANK_TW` | 8 | Per-bank timer width (`mc_bank_timers` `TW`); 8 = the CSR field width. Narrower is safe for every CSR value through the out-of-range guard (section 6, memory-controllers ISSUE-010) (`macro/mc_scheduler_plane.sv:115`). |
+| `BANK_EVT_REG` | `SCHED_CORE == MC_SCHED_BANK_PICK` | `mc_bank_timers` `EVT_REG`: the per-bank counters load one register after the core's fire strobe; readiness stays exact. On for the BANK_PICK core to take the counters off its fire cone (granite 100 MHz, 2026-10-28) (`macro/mc_scheduler_plane.sv:116-121`). |
+| `HAS_STALL_STATS` | 1'b1 | `mc_cmd_arb_bank`: 0 = the `stall_*_o` counters read 0. Granite and gabbro build 0 (`macro/mc_scheduler_plane.sv:122`). |
 | `HAS_CMD_HISTORY` | 1'b0 | Build the `mc_cmd_history_checker` child (simulation scoreboard). |
+| `RESTART_QUIESCE` | 1'b0 | `mc_cmd_arb_bank` only: with no demand, close every open bank while `init_done` is low (gabbro TASK-001 runtime restart). Needs the BANK_PICK core and `HAS_INIT_SEQUENCER = 0`; and one rank; the plane refuses to elaborate otherwise. Gabbro builds 1 (`macro/mc_scheduler_plane.sv:126-131`, `374-377`). |
 | `REF_HAS_POSTPONE`, `REF_HAS_PULLIN`, `REF_HAS_REFPB`, `REF_HAS_DRAIN_BURST` | 1'b1 | Feature reduction passed to `mc_xddr2_refresh_ctrl`. |
 | `N_LU` | `NUM_BANKS` | Legacy lookup-width hint; kept for port compatibility with the pumice-era CAM lookup interface. |
 | `RKW` | derived | `(NUM_RANKS>1) ? $clog2(NUM_RANKS) : 1`. |
@@ -82,12 +94,12 @@ All parameters are declared at `macro/mc_scheduler_plane.sv:27-68`.
 
 ## 2. Top-level ports
 
-Ports are declared at `macro/mc_scheduler_plane.sv:69-240`.
+Ports are declared at `macro/mc_scheduler_plane.sv:147-372`.
 
 | Group | Signals | Direction | Width / type | Description |
 |---|---|---|---|---|
 | Clock/reset | `aclk`, `aresetn` | in | 1 | MC clock and active-low reset. |
-| Config | `page_policy_i` | in | `page_policy_e` | OPEN / CLOSE / HAPPY_HYBRID selector. |
+| Config | `page_policy_i` | in | `page_policy_e` | OPEN / CLOSE selector (`2'h2`, the retired HAPPY_HYBRID, and `PAGE_POLICY_RSVD` are not CLOSE). |
 | Config | `dual_issue_en_i` | in | 1 | Row-lane runtime enable (`DUAL_ISSUE` builds, both cores; ignored otherwise). The core gates it: DDR2, a row phase off both column phases, one column command per DFI word. |
 | Config | `fast_rd_en_i` | in | 1 | Fast-release runtime enable (`FAST_RD_RELEASE` builds; ignored otherwise). Low gates the entry and clears fast mode, so the stream is the uniform-delay stream; it may change at any time. |
 | Scheduler CSR | `sched_order_mode_i`, `sched_row_sel_i`, `sched_col_sel_i`, `sched_access_pref_i` | in | 2 each | ORDER mode, row/col select, class preference. |
@@ -127,18 +139,18 @@ The plane instantiates the blocks below in `macro/mc_scheduler_plane.sv`. The fi
 | `u_mode_reg` | `mc_xddr2_mode_register` | `HAS_MODE_REGISTER` | `NUM_RANKS` | MR shadow updated by init writes; decodes `cl_o` / `cwl_o` / `bl_o`. |
 | `u_refresh` | `mc_xddr2_refresh_ctrl` | `HAS_REFRESH_CTRL` | `NUM_BANKS`, `REF_HAS_*` | tREFI accumulator, postpone/pull-in, REFab/REFpb selection; enabled after `init_done`. |
 | `u_page_policy` | `mc_page_policy` | `HAS_PAGE_POLICY` | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH` | Runtime page-policy engine and page telemetry. |
-| `u_bank_timers` | `mc_bank_timers` | always | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `BANK_LA=4` | Per-bank safe timers and open-row state. |
+| `u_bank_timers` | `mc_bank_timers` | always | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `BANK_LA` (4 FR-FCFS, 2 BANK_PICK) | Per-bank safe timers and open-row state. |
 | `u_global_timers` | `mc_global_timers` | always | `NUM_BG`, `HAS_LS_PAIRS=(NUM_BG>1)` | Rank/global windows (tFAW, tRRD, tWTR, tRTW, tCCD, L/S pairs). |
 | `g_bank_pick.u_bank_pick` | `mc_cmd_arb_bank` | `SCHED_CORE == MC_SCHED_BANK_PICK` (granite) | `LA`, `HAS_ZQ`, `DIR_OWNS_ROWS`, `HAS_RD_PRIO`, `DUAL_ISSUE` | Pick core over the per-bank head records. With `DUAL_ISSUE` it holds the row lane, `g_lane2.u_row_lane` (`mc_row_lane`, section 8.1). |
 | `g_arbiter.u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE == MC_SCHED_FRFCFS` (pumice) | `NUM_BG`, `HAS_ZQ`, `MAINT_EXTRA_WIDTH`, `DUAL_ISSUE` | FR-FCFS pick core over every pool entry. With `DUAL_ISSUE` it holds the row lane, `g_lane2.u_row_lane` (`mc_row_lane`, section 8.1). |
 | `u_cmd_fifo` | `gaxi_fifo_sync` | always | `DATA_WIDTH=CMD_W`, `DEPTH=CMD_FIFO_DEPTH` | Scheduler-to-DFI command FIFO. |
 | `u_cmd_history` | `mc_cmd_history_checker` | `HAS_CMD_HISTORY && CMD_HISTORY_EN != 0` | `NUM_RANKS`, `NUM_BANKS`, `HIST_T_*` | Simulation-only JEDEC sequencing scoreboard. |
 
-`busy_o` is `!init_done || refresh_req || w_cmd_rd_valid || (|w_bank_row_active[0])` (`macro/mc_scheduler_plane.sv:1280-1281`).
+`busy_o` is `!init_done || refresh_req || w_cmd_rd_valid || (|w_bank_row_active[0])` (`macro/mc_scheduler_plane.sv:1393-1394`).
 
 ## 4. Schedulable-entry view and unified prospect pool
 
-The arbiter folds the two CAMs into one `POOL = 2*NUM_ENTRIES` vector: upper half writes, lower half reads (`fub/mc_cmd_arb_frfcfs.sv:491-501`). Each entry carries `{valid, bank, row, col}` and is classified as column, activate, or precharge against the registered bank image (`fub/mc_cmd_arb_frfcfs.sv:537-589`). Column eligibility further requires row hit, per-bank `bank_rdwr_ready`, the forward tCCD guard, safe turnaround, sink-FIFO room, and clear in-flight guards. This unified-pool refactor (adopted from pumice Task 4.5) is bit-identical to the earlier split loops (`../../mc_scheduler_knobs.md` §4.1). With `ROW_HIT_HELD` (pumice, memory-controllers MC-033) an entry's row hit is the `rd_sch_hit_i` / `wr_sch_hit_i` bit that `mc_row_hit_track` in the plane holds per slot -- the same compare, kept as a flop, proven equal in `formal/mc_common/mc_row_hit_track` -- instead of a per-entry compare through the bank mux; the plane takes the AR / AW push fields (`rd_push_*_i`, `wr_push_*_i`, defaulted inputs) to load it.
+The arbiter folds the two CAMs into one `POOL = 2*NUM_ENTRIES` vector: upper half writes, lower half reads (`fub/mc_cmd_arb_frfcfs.sv:1093-1109`). Each entry carries `{valid, bank, row, col}` and is classified as column, activate, or precharge against the registered bank image (`fub/mc_cmd_arb_frfcfs.sv:1145-1358`). Column eligibility further requires row hit, per-bank `bank_rdwr_ready`, the forward tCCD guard, safe turnaround, sink-FIFO room, and clear in-flight guards. This unified-pool refactor (adopted from pumice Task 4.5) is bit-identical to the earlier split loops (`../../mc_scheduler_knobs.md` §4.1). With `ROW_HIT_HELD` (pumice, memory-controllers MC-033) an entry's row hit is the `rd_sch_hit_i` / `wr_sch_hit_i` bit that `mc_row_hit_track` in the plane holds per slot -- the same compare, kept as a flop, proven equal in `formal/mc_common/mc_row_hit_track` -- instead of a per-entry compare through the bank mux; the plane takes the AR / AW push fields (`rd_push_*_i`, `wr_push_*_i`, defaulted inputs) to load it.
 
 Pumice builds `NUM_ENTRIES = 16` per direction, a 32-entry pool (memory-controllers MC-031, taking granite's MC-015 depth). Its FR-FCFS select spans the whole pool, so the select was restructured to close 75 MHz at that depth: STAGE-1b returns the argmax one-hot, the pre-pick takes bank, row and column by AND-OR instead of an encode then an N:1 mux, and `PREPICK_AP_LAST = 0` drops the pre-pick's close-on-drain hint (section 8.2).
 
@@ -146,15 +158,15 @@ With `ROW_HIT_HELD` (memory-controllers MC-033 cut 1) the row-hit term of that c
 
 ## 5. Generic maintenance slot
 
-Rock-specific training/init/ZQ requesters collapse to a generic maintenance slot: `{maint_req_i, maint_grant_o, maint_op_i, maint_bank_i, maint_row_i, maint_col_i, maint_extra_i, maint_busy_i}` (`macro/mc_scheduler_plane.sv:185-192`). `maint_extra_i` is rock-defined (pumice=MRR, andesite=MPC[5:0]) (`fub/mc_cmd_arb_frfcfs.sv:45`; `../../mc_scheduler_knobs.md` §6.3). ZQ keeps its own `zq_req_i`/`zq_grant_o`/`t_zqcs_i` because the tZQCS window must block every other command (`fub/mc_cmd_arb_frfcfs.sv:96-101`).
+Rock-specific training/init/ZQ requesters collapse to a generic maintenance slot: `{maint_req_i, maint_grant_o, maint_op_i, maint_bank_i, maint_row_i, maint_col_i, maint_extra_i, maint_busy_i}` (`macro/mc_scheduler_plane.sv:274-281`). `maint_extra_i` is rock-defined (pumice=MRR, andesite=MPC[5:0]) (`fub/mc_cmd_arb_frfcfs.sv:240`; `../../mc_scheduler_knobs.md` §6.3). ZQ keeps its own `zq_req_i`/`zq_grant_o`/`t_zqcs_i` because the tZQCS window must block every other command (`fub/mc_cmd_arb_frfcfs.sv:306-312`).
 
 ## 6. Bank and global timer parameterization
 
-`mc_bank_timers` stamps one `mc_bank_timer` per `(rank,bank)` with advisory lookahead `BANK_LA=4` (`fub/mc_bank_timers.sv:29-35`; `fub/mc_bank_timer.sv:41-44`). Each timer is FSM-free — preset/decrement counters plus a row-open register — so a just-issued command is reflected one cycle later (`fub/mc_bank_timer.sv:15-17`).
+`mc_bank_timers` stamps one `mc_bank_timer` per `(rank,bank)` with advisory lookahead `BANK_LA`, which the plane sets to 4 for FR-FCFS and 2 for BANK_PICK (`macro/mc_scheduler_plane.sv:766-772`; `fub/mc_bank_timers.sv:41`; `fub/mc_bank_timer.sv:43`). Each timer is FSM-free — preset/decrement counters plus a row-open register — so a just-issued command is reflected one cycle later (`fub/mc_bank_timer.sv:12-17`).
 
 The per-bank counters are `BANK_TW` bits (`mc_bank_timers` `TW`; 8 = the CSR width, granite and gabbro build 5). A narrow build is safe for every CSR value, not only the ones that fit (memory-controllers ISSUE-010): when any of the eight bank-timing CSRs exceeds `2^TW - 1`, the out-of-range guard (`g_ovf_guard` in `fub/mc_bank_timers.sv`) holds every bank's readiness, live and lookahead, for `G = 2 x max(t)` cycles after each command. `G` covers the longest window a command can start (the RDA/WRA self-close chain, recovery plus `tRP_AP`), so no window is enforced shorter than programmed; the cost is throughput, one command per `G + 1` cycles. In range the guard never arms and the outputs are the timers' own, identical to a `TW = 8` build (`formal/mc_common/mc_bank_timers`). Before the guard a narrow timer saturated the value, enforcing a programmed 40 as 31. The pick core's tRFC / tZQCS recovery counters (`mc_cmd_arb_bank`) are the full 16-bit CSR width; the `RFC_W` knob that narrowed them by the same saturation is retired.
 
-`mc_global_timers` exposes DDR4 L/S windows via `NUM_BG`, `BGW`, and `HAS_LS_PAIRS` (`fub/mc_global_timers.sv:33-44`). The plane derives `HAS_LS_PAIRS = (NUM_BG > 1)` and takes the fired command's bank group from the upper bits of `evt_bank` (`macro/mc_scheduler_plane.sv:517-519`). When `HAS_LS_PAIRS=0` the L/S readiness outputs tie to 1 (`fub/mc_global_timers.sv:341-346`).
+`mc_global_timers` exposes DDR4 L/S windows via `NUM_BG`, `BGW`, and `HAS_LS_PAIRS` (`fub/mc_global_timers.sv:56-61`). The plane derives `HAS_LS_PAIRS = (NUM_BG > 1)` and takes the fired command's bank group from the upper bits of `evt_bank` (`macro/mc_scheduler_plane.sv:817-819`). When `HAS_LS_PAIRS=0` the L/S readiness outputs tie to 1 (`fub/mc_global_timers.sv:395-400`).
 
 ## 7. Output command descriptor
 
@@ -166,11 +178,12 @@ The output stage is the sole timing authority. A registered pick fires only when
 
 ```
 ACT:  bank_act_ready_i && tfaw_ok_i && trrd_ok_i && w_trrd_ls_ok && !w_zq_busy && !maint_busy_i
-RD/WR: bank_rdwr_ready_i && w_tccd_ls_ok && !w_zq_busy && !maint_busy_i
+      && !(REF_EARLY && w_rfc_busy)
+RD/WR: bank_rdwr_ready_i && w_col_row_ok && w_tccd_ls_ok && !w_zq_busy && !maint_busy_i
 PRE:  bank_pre_ready_i && !w_zq_busy && !maint_busy_i
 ```
 
-These terms are at `fub/mc_cmd_arb_frfcfs.sv:294-306`. Upstream classify and STAGE-1b masks are advisory.
+These terms are at `fub/mc_cmd_arb_frfcfs.sv:596-610`; `w_col_row_ok` (`:572-574`) requires the column's row to be the live open row (pumice TASK-044). Upstream classify and STAGE-1b masks are advisory.
 
 A pick that fails the live check is normally **dropped**, not held, because CAM commit/issue are qualified by `w_fire_out` and the entry stays schedulable. `w_out_hold` keeps a pick in the output register instead in these cases, each bounded by a timer:
 
@@ -182,15 +195,15 @@ A pick that fails the live check is normally **dropped**, not held, because CAM 
 
 A PRE to a bank that is not open, or is auto-precharging, is still dropped. The first case, the ACT held on tFAW / tRRD, is measured history:
 
-- **pumice BUG-021**: dropping such an ACT regressed close-page throughput from the accepted 30.77% calibration to 18.57%; holding recovered to 30.14% (`fub/mc_cmd_arb_frfcfs.sv:259-265`; `../../mc_scheduler_knobs.md` §6.4).
-- **scoria BUG-001**: 3/3 seeds failed with a global tRRD violation ("ACT only 1 cyc after another ACT"), leading to the `tfaw_ok_i`/`trrd_ok_i` fire-stage re-check (`fub/mc_cmd_arb_frfcfs.sv:267-268`; `../../mc_scheduler_knobs.md` §6.4).
-- **ISSUE-002**: moving tFAW/tRRD to the classify mask drained the 3-stage pipeline and dropped close-page throughput from 30.77% to ~18% (`fub/mc_cmd_arb_frfcfs.sv:513-518`; `../../mc_scheduler_knobs.md` §6.4).
+- **pumice BUG-021**: dropping such an ACT regressed close-page throughput from the accepted 30.77% calibration to 18.57%; holding recovered to 30.14% (`fub/mc_cmd_arb_frfcfs.sv:534-541`; `../../mc_scheduler_knobs.md` §6.4).
+- **scoria BUG-001**: 3/3 seeds failed with a global tRRD violation ("ACT only 1 cyc after another ACT"), leading to the `tfaw_ok_i`/`trrd_ok_i` fire-stage re-check (`fub/mc_cmd_arb_frfcfs.sv:541-549`; `../../mc_scheduler_knobs.md` §6.4).
+- **ISSUE-002**: moving tFAW/tRRD to the classify mask drained the 3-stage pipeline and dropped close-page throughput from 30.77% to ~18% (`fub/mc_cmd_arb_frfcfs.sv:1121-1135`; `../../mc_scheduler_knobs.md` §6.4).
 
 Other proven guard terms:
 
-- **ONE-CYCLE BLIND SPOT**: turnaround history registers load the cycle after a fire, so a command picked in the same cycle another fires sees stale history. The fix adds an in-flight fire term to the live turnaround equations (`fub/mc_cmd_arb_frfcfs.sv:849-858`; `fub/mc_global_timers.sv:100-124`).
-- **Parked-victim PRE guard**: a PRE leaves the registered row image stale for up to three cycles; a column picked against it lands on the closed row and wedges the AR-order drain. The column mask includes `!w_pre_col_guard` (`fub/mc_cmd_arb_frfcfs.sv:441-453`).
-- **BUG-002 / tZQCS fire-stage block**: the tZQCS counter loads on accepted fire, so a classify-time check is one cycle early. Every demand-class fire gate includes `!w_zq_busy` (`fub/mc_cmd_arb_frfcfs.sv:278-284`). Refresh is placed above ZQ in the priority cone because inside tZQCS the refresh branch cannot run; `w_ref_safe` carries `!w_rfc_busy`, while refresh is kept out of the ZQ window by cone priority, and the code warns not to "tidy" this into symmetry (`fub/mc_cmd_arb_frfcfs.sv:1104-1116`, `1378-1386`).
+- **ONE-CYCLE BLIND SPOT**: turnaround history registers load the cycle after a fire, so a command picked in the same cycle another fires sees stale history. The fix adds an in-flight fire term to the live turnaround equations (`fub/mc_cmd_arb_frfcfs.sv:1647-1668`; `fub/mc_global_timers.sv:109-134`).
+- **Parked-victim PRE guard**: a PRE leaves the registered row image stale for up to three cycles; a column picked against it lands on the closed row and wedges the AR-order drain. The column mask includes `!w_pre_col_guard` (`fub/mc_cmd_arb_frfcfs.sv:929-944`).
+- **BUG-002 / tZQCS fire-stage block**: the tZQCS counter loads on accepted fire, so a classify-time check is one cycle early. Every demand-class fire gate includes `!w_zq_busy` (`fub/mc_cmd_arb_frfcfs.sv:553-562`, `596-610`). Refresh is placed above ZQ in the priority cone because inside tZQCS the refresh branch cannot run; `w_zq_safe` carries `!w_rfc_busy`, while refresh is kept out of the ZQ window by cone priority rather than a term on `w_ref_safe`, and the code warns not to "tidy" this into symmetry (`fub/mc_cmd_arb_frfcfs.sv:2157-2160`, `2175-2177`, `2620-2629`).
 
 ### 8.1 The row lane, `mc_row_lane` (`DUAL_ISSUE`, both cores)
 
@@ -290,7 +303,7 @@ Between 2026-11-29 and 2026-12-05 the FR-FCFS core gained the options below, to 
 
 | Option (arbiter name) | Default | Pumice | Item | Rule |
 |------------------------|-------------|-------------|----------------|--------------------------------------|
-| `CLOSE_ON_DRAIN` | 1 | 1 | earlier (live check: pumice TASK-044) | A column that is the last live demand for its (bank, row), with no same-row sibling in either direction (`w_ap_sibling`), issues as RDA / WRA when the page policy arms the bank. |
+| `CLOSE_ON_DRAIN` | 1 | 1 | `bf984205e`, 2026-10-14, no tracker item (live check: pumice TASK-044) | A column that is the last live demand for its (bank, row), with no same-row sibling in either direction (`w_ap_sibling`), issues as RDA / WRA when the page policy arms the bank. |
 | `PREPICK_AP_LAST` | 1 | 0 | MC-031 | 0 drops the pre-pick's "youngest same-row" hint; the fire stage makes the same close on the live pool. The hint was the worst path at 16 entries. |
 | `AP_NEXT_ROW_EARLY` | 0 | 1 | MC-032 | The next row's ACT classifies as closing from the RDA in the output register as it fires (reads only, while no column waits in the snapshot), and the new row's speculative column skips the AP column guard. |
 | `AP_GUARD_SAME_ROW` | 0 | 1 | BUG-007 | The AP column guard holds a candidate only when it is on a different row from a column in flight on its bank; a same-row candidate is the sibling that keeps the row open. |
@@ -325,18 +338,18 @@ The row lane drops a held command when a refresh or ZQ request is pending (`w2_c
 
 ## 9. Page-policy context
 
-The auto-precharge decision is `w_ap = (page_policy_i == PAGE_POLICY_CLOSE)` unless the runtime engine is enabled, in which case it is per-bank via `ap_close_i[b]` (`fub/mc_cmd_arb_frfcfs.sv:197-202`). `PAGE_POLICY_HAPPY_HYBRID` was retired and maps to OPEN in the current build ([pumice scheduler MAS](../../../../research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/ch02_blocks/07_scheduler.md), lines 200-201). With `HAS_PAGE_POLICY=1` the built-in `mc_page_policy` child supplies the AP-mode enable, per-bank close, and timeout-PRE controls; with it at 0 they come from `ap_mode_en_i`, `ap_close_i`, `timeout_pre_req_i`, and `timeout_pre_bank_i`.
+The auto-precharge decision is `w_ap = (page_policy_i == PAGE_POLICY_CLOSE)` unless the runtime engine is enabled, in which case it is per-bank via `ap_close_i[b]`; both fold into the per-bank vector `w_ap_bank` (`fub/mc_cmd_arb_frfcfs.sv:446-454`). `PAGE_POLICY_HAPPY_HYBRID` was retired on 2026-08-25 and is no longer in `page_policy_e`: encoding `2'h2` is unnamed, and both cores test only `== PAGE_POLICY_CLOSE`, so `2'h2` gives no build-policy auto-precharge, the same as OPEN (`includes/mc_common_pkg.sv:97-105`; `fub/mc_cmd_arb_frfcfs.sv:448`; `fub/mc_cmd_arb_bank.sv:1118`, `1568`). The one difference is FR-FCFS `AP_DRAIN_OPEN`, which tests `== PAGE_POLICY_OPEN` exactly (`fub/mc_cmd_arb_frfcfs.sv:1089`); pumice builds it 0. With `HAS_PAGE_POLICY=1` the built-in `mc_page_policy` child supplies the AP-mode enable, per-bank close, and timeout-PRE controls; with it at 0 they come from `ap_mode_en_i`, `ap_close_i`, `timeout_pre_req_i`, and `timeout_pre_bank_i`.
 
 On the FR-FCFS core that is the policy's part of the decision. `CLOSE_ON_DRAIN`, `AP_ON_CONFLICT` and the same-row sibling demotion decide which column carries the AP (section 8.2).
 
 ## 10. P1 init accept/ack gating
 
-For DDR4 P1 init the product's scheduler wrapper (andesite) must ack its own init sequencer in the same cycle the arbiter accepts the command. Because the arbiter's registered pick re-arms every cycle, a held init request would be picked twice, producing MRS twins one cycle apart. The wrapper gates `init_cmd_valid_i` with a combinational accept pulse from `cmd_accept_o`/`cmd_accept_op_o` (`macro/mc_scheduler_plane.sv:199-200`; `../../../../research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:255-269`; `../../mc_scheduler_knobs.md` §6.4).
+For DDR4 P1 init the product's scheduler wrapper (andesite) must ack its own init sequencer in the same cycle the arbiter accepts the command. Because the arbiter's registered pick re-arms every cycle, a held init request would be picked twice, producing MRS twins one cycle apart. The wrapper gates `init_cmd_valid_i` with a combinational accept pulse from `cmd_accept_o`/`cmd_accept_op_o` (`macro/mc_scheduler_plane.sv:362-363`; `../../../../research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:257-271`; `../../mc_scheduler_knobs.md` §6.4).
 
 ## 11. Open questions
 
 - The exact encodings of `page_mode_i` and `page_tr_init_i` belong to the `mc_page_policy` child, not to the plane's own logic; this chapter treats them as opaque forwarded CSRs.
-- Multi-rank arbitration is fixed at `RK0 = 0` in `mc_cmd_arb_frfcfs.sv:194`; whether the same fire-stage authority scales to `NUM_RANKS > 1` is not exercised by the present core.
+- Multi-rank arbitration is fixed at `RK0 = 0` in `mc_cmd_arb_frfcfs.sv:444`; whether the same fire-stage authority scales to `NUM_RANKS > 1` is not exercised by the present core.
 
 ## References
 

@@ -27,7 +27,7 @@
 
 ## 1.1 Package role
 
-`mc_common_pkg` holds the types that were previously duplicated, near-identically, across `pumice_pkg`, `scoria_pkg`, and `andesite_pkg` (`includes/mc_common_pkg.sv:19-23`). It is imported directly by every common plane and shared FUB in `common-ip/rtl/` (for example, `macro/mc_axi4_plane.sv:178`, `macro/mc_scheduler_plane.sv:26`, `fub/mc_cmd_arb_frfcfs.sv:34`, `fub/mc_addr_mapper.sv:55`). The package contains no parameters, no build-time knobs, and no CSR definitions; it is a pure type-and-function package meant to be imported with `::*` at module scope.
+`mc_common_pkg` holds the types that were previously duplicated, near-identically, across `pumice_pkg`, `scoria_pkg`, and `andesite_pkg` (`includes/mc_common_pkg.sv:19-23`). It is imported directly by every common plane and shared FUB in `common-ip/rtl/` (for example, `macro/mc_axi4_plane.sv:204`, `macro/mc_scheduler_plane.sv:26`, `fub/mc_cmd_arb_frfcfs.sv:63`, `fub/mc_addr_mapper.sv:55`). The package contains no CSR definitions and no build-time knobs of its own; besides types and functions it carries only the `mc_scheduler_plane` `SCHED_CORE` select values and the head-record field widths as package parameters (`includes/mc_common_pkg.sv:135-141`). It is meant to be imported with `::*` at module scope.
 
 ## 1.2 `memtype_e`
 
@@ -47,7 +47,7 @@ The reserved codes (`3'b011` and `3'b111`) are illegal and must decode as an err
 
 ## 1.3 Shared type inventory
 
-The package exports the following enums, struct, and helper functions. Every item is used by at least one common plane or FUB.
+The package exports the following enums, struct, and helper functions. Every item is used by at least one common plane or FUB, except `mc_mon_cfg_t` and `mc_mon_stat_t`, which only the rock cores carry.
 
 | Symbol | Kind | File:line | Notes |
 |---|---|---|---|
@@ -56,12 +56,17 @@ The package exports the following enums, struct, and helper functions. Every ite
 | `bank_state_e` | enum | `includes/mc_common_pkg.sv:84-92` | bank-machine state |
 | `page_policy_e` | enum | `includes/mc_common_pkg.sv:101-105` | open/close plus reserved; pumice's `PAGE_POLICY_HAPPY_HYBRID` (2'h2) was retired 2026-08-25 |
 | `decoded_addr_t` | packed struct | `includes/mc_common_pkg.sv:114-119` | rank/bank/row/col, padded to 4/4/18/14 bits |
-| `is_column_op` | function | `includes/mc_common_pkg.sv:128-130` | true for RD/RDA/WR/WRA |
-| `is_write_op` | function | `includes/mc_common_pkg.sv:132-134` | true for WR/WRA |
-| `is_read_op` | function | `includes/mc_common_pkg.sv:136-138` | true for RD/RDA |
-| `is_refresh_op` | function | `includes/mc_common_pkg.sv:140-142` | true for REF/REFPB |
-| `has_auto_pre` | function | `includes/mc_common_pkg.sv:144-146` | true for RDA/WRA |
-| `is_zq_op` | function | `includes/mc_common_pkg.sv:148-150` | true for ZQCS/ZQCL |
+| `MC_SCHED_FRFCFS`, `MC_SCHED_BANK_PICK` | parameters | `includes/mc_common_pkg.sv:135-137` | `mc_scheduler_plane` `SCHED_CORE` values (0 = `mc_cmd_arb_frfcfs`, 1 = `mc_cmd_arb_bank`) |
+| `MC_HEAD_ROW_W`, `MC_HEAD_COL_W`, `MC_HEAD_SLOT_W` | parameters | `includes/mc_common_pkg.sv:139-141` | head-record field widths 18/14/8 |
+| `mc_head_rec_t` | packed struct | `includes/mc_common_pkg.sv:143-170` | storage-to-scheduler per-bank head record (the plane contract) |
+| `mc_event_e` | enum | `includes/mc_common_pkg.sv:180-196` | 8-bit Ocelus CORE event codes raised by `mc_monlite` |
+| `mc_mon_cfg_t`, `mc_mon_stat_t` | packed structs | `includes/mc_common_pkg.sv:200-231` | `mc_ocelus_plane` configuration and status as the rock cores carry them |
+| `is_column_op` | function | `includes/mc_common_pkg.sv:240-242` | true for RD/RDA/WR/WRA |
+| `is_write_op` | function | `includes/mc_common_pkg.sv:244-246` | true for WR/WRA |
+| `is_read_op` | function | `includes/mc_common_pkg.sv:248-250` | true for RD/RDA |
+| `is_refresh_op` | function | `includes/mc_common_pkg.sv:252-254` | true for REF/REFPB |
+| `has_auto_pre` | function | `includes/mc_common_pkg.sv:256-258` | true for RDA/WRA |
+| `is_zq_op` | function | `includes/mc_common_pkg.sv:260-262` | true for ZQCS/ZQCL |
 
 ### `dram_op_e` encoding
 
@@ -98,7 +103,7 @@ The package exports the following enums, struct, and helper functions. Every ite
 
 ## 1.4 Helper-function implementation constraint
 
-Each helper returns a single-line expression (`includes/mc_common_pkg.sv:124-126`). The RTL comment records that multi-line return expressions break yosys' frontend, which is why pumice's formal flow historically had to sv2v-flatten wrappers that imported its package.
+Each helper returns a single-line expression (`includes/mc_common_pkg.sv:236-238`). The RTL comment records that multi-line return expressions break yosys' frontend, which is why pumice's formal flow historically had to sv2v-flatten wrappers that imported its package.
 
 ## 1.5 What stays rock-side
 
@@ -108,15 +113,15 @@ The three rock packages still exist, but their contents are now thin.
 |---|---|---|
 | `scoria_pkg` | import/export shim for `mc_common_pkg` only | `research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_pkg.sv:29-33` |
 | `andesite_pkg` | import/export shim for `mc_common_pkg` only | `research-ip/andesite-ddr4-lpddr4/rtl/includes/andesite_pkg.sv:30-34` |
-| `pumice_pkg` | import/export shim plus `addr_map_scheme_e` and `odt_rule_e` | `research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_pkg.sv:28-60` |
+| `pumice_pkg` | import/export shim plus `addr_map_scheme_e` and `odt_rule_e` | `research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_pkg.sv:28-61` |
 
 `addr_map_scheme_e` is retained only because retired macro/OLD modules still reference the type in regression sentinels (`pumice_pkg.sv:36-40`). `odt_rule_e` is pumice-specific ODT rule select (`pumice_pkg.sv:49-59`).
 
 ### Legacy CSR widening argument
 
-The rocks' `PHY_TIMING.memtype` CSR field stays 1-bit wide for Phase 2, with per-rock legacy values (`includes/mc_common_pkg.sv:25-27`; [mc_common_pkg_knobs.md](../../mc_common_pkg_knobs.md)). Pumice maps 0→`MEMTYPE_DDR2` and 1→`MEMTYPE_LPDDR2` at `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top.sv:199-207`. Scoria maps 0→`MEMTYPE_DDR3` and 1→`MEMTYPE_LPDDR3` at `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_top.sv:237-245`. Andesite's CSR rebuild is a follow-up: `andesite_core.sv` currently takes `memtype_i` as a top-level port (`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:90-91`) and no `andesite_top.sv` exists yet, so the legacy cast site is not yet in RTL.
+The rocks' `PHY_TIMING.memtype` CSR field stays 1-bit wide for Phase 2, with per-rock legacy values (`includes/mc_common_pkg.sv:25-27`; [mc_common_pkg_knobs.md](../../mc_common_pkg_knobs.md)). Pumice maps 0→`MEMTYPE_DDR2` and 1→`MEMTYPE_LPDDR2` at `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top.sv:269-277`. Scoria maps 0→`MEMTYPE_DDR3` and 1→`MEMTYPE_LPDDR3` at `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_top.sv:242-250`. Andesite's CSR rebuild is a follow-up: `andesite_core.sv` currently takes `memtype_i` as a top-level port (`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:90-91`) and no `andesite_top.sv` exists yet, so the legacy cast site is not yet in RTL.
 
-The same config block in pumice and scoria also carries a page-policy cast warning: `REFRESH_TUNING.page_policy_or` uses a software encoding while `page_policy_e` uses OPEN=0/CLOSE=1. The RTL comment records that the old raw cast made software-OPEN run CLOSE and software-CLOSE run HYBRID, corrupting the open_page/reorder config axis (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top.sv:208-212`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_top.sv:246-250`; issue #42). Note that `mc_common_pkg::page_policy_e` retired the HYBRID member in favor of `PAGE_POLICY_RSVD = 2'h3` (`includes/mc_common_pkg.sv:97-105`).
+The same config block in pumice and scoria also carries a page-policy cast warning: `REFRESH_TUNING.page_policy_or` uses a software encoding while `page_policy_e` uses OPEN=0/CLOSE=1. The RTL comment records that the old raw cast made software-OPEN run CLOSE and software-CLOSE run HYBRID, corrupting the open_page/reorder config axis (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top.sv:278-282`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_top.sv:251-255`; issue #42). Note that `mc_common_pkg::page_policy_e` retired the HYBRID member in favor of `PAGE_POLICY_RSVD = 2'h3` (`includes/mc_common_pkg.sv:97-105`).
 
 ## 1.6 Migration plan reference
 

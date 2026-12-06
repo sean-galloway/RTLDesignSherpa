@@ -33,12 +33,13 @@
 ## Child-instance map
 | Instance | Module | Parameter bindings in this plane | Role |
 |----------|--------|----------------------------------|------|
-| `g_narrow.u_narrow` | `mc_axi4_narrow_pack` | `AXI_ID_WIDTH=IW`, `AXI_ADDR_WIDTH=AW`, `AXI_DATA_WIDTH=DW`, `AXI_USER_WIDTH=UW`, `REC_DEPTH=NARROW_DEPTH` | Rewrite narrow INCR bursts to full width ahead of both splitters (`NARROW_EN=1`; straight wires when 0) |
-| `u_wr_split` | `mc_wr_splitter` | `AXI_ID_WIDTH=IW`, `AXI_ADDR_WIDTH=AW`, `AXI_DATA_WIDTH=DW`, `AXI_USER_WIDTH=UW`, `AXI_BEATS_PER_BURST=AXI_BEATS_PER_BURST` | Split host AW/W into DFI-burst sub-bursts and reframe WLAST (`macro/mc_axi4_plane.sv:207-256`) |
-| `u_rd_split` | `mc_axi_burst_chopper` | `AXI_ID_WIDTH=IW`, `AXI_ADDR_WIDTH=AW`, `AXI_USER_WIDTH=UW`, `STRB_BYTES=SW`, `AXI_BEATS_PER_BURST=AXI_BEATS_PER_BURST` | Split host AR into DFI-burst sub-commands (`macro/mc_axi4_plane.sv:259-296`) |
-| `u_wr_intake` | `mc_wr_intake` | full address-map set plus `AXI_BEATS_PER_BURST` | Write descriptor push + write-data pop + commit-driven B (`macro/mc_axi4_plane.sv:304-370`) |
-| `u_rd_intake` | `mc_rd_intake` | as `u_wr_intake`, plus `ORDER_FIFO_DEPTH=RD_RET_DEPTH+8` | Read descriptor push + snarf probe + R return (`macro/mc_axi4_plane.sv:373-445`) |
-| `u_rd_ring` | `mc_rd_return_ring` | `DEPTH=RD_RET_DEPTH`, `AXI_DATA_WIDTH=DW`, `AXI_BEATS_PER_BURST=AXI_BEATS_PER_BURST` | In-flight read return buffer (`macro/mc_axi4_plane.sv:450-475`) |
+| `g_narrow.u_narrow` | `mc_axi4_narrow_pack` | `AXI_ID_WIDTH=IW`, `AXI_ADDR_WIDTH=AW`, `AXI_DATA_WIDTH=DW`, `AXI_USER_WIDTH=UW`, `REC_DEPTH=NARROW_DEPTH`, `AWQ_DEPTH=NARROW_AWQ_DEPTH` | Rewrite narrow INCR bursts to full width ahead of both splitters (`NARROW_EN=1`; straight wires when 0) (`macro/mc_axi4_plane.sv:245-311`) |
+| `u_wr_split` | `mc_wr_splitter` | `AXI_ID_WIDTH=IW`, `AXI_ADDR_WIDTH=AW`, `AXI_DATA_WIDTH=DW`, `AXI_USER_WIDTH=UW`, `AXI_BEATS_PER_BURST=AXI_BEATS_PER_BURST` | Split host AW/W into DFI-burst sub-bursts and reframe WLAST (`macro/mc_axi4_plane.sv:313-363`) |
+| `u_rd_split` | `mc_axi_burst_chopper` | `AXI_ID_WIDTH=IW`, `AXI_ADDR_WIDTH=AW`, `AXI_USER_WIDTH=UW`, `STRB_BYTES=SW`, `AXI_BEATS_PER_BURST=AXI_BEATS_PER_BURST` | Split host AR into DFI-burst sub-commands (`macro/mc_axi4_plane.sv:365-403`) |
+| `u_wr_intake` | `mc_wr_intake` | full address-map set plus `AXI_BEATS_PER_BURST`, `WDATA_FIFO_DEPTH`, `SKID_DEPTH_W`, `HAS_ADDR_MAP=!SHARED_ADDR_MAP` | Write descriptor push + write-data pop + commit-driven B (`macro/mc_axi4_plane.sv:417-499`) |
+| `u_rd_intake` | `mc_rd_intake` | address-map set plus `AXI_BEATS_PER_BURST`, `ORDER_FIFO_DEPTH=RD_RET_DEPTH+8`, `RD_FIFO_DEPTH`, `SKID_DEPTH_R`, `HAS_SNARF`, `AR_STAGE_REG=RD_AR_STAGE_REG`, `HAS_ADDR_MAP=!SHARED_ADDR_MAP` | Read descriptor push + snarf probe + R return (`macro/mc_axi4_plane.sv:501-586`) |
+| `g_shared_map.u_addr_mapper` | `mc_addr_mapper` | address-map set | One address decoder shared by both intakes with an alternating grant (`SHARED_ADDR_MAP=1` only; otherwise each intake keeps its own) (`macro/mc_axi4_plane.sv:588-628`) |
+| `u_rd_ring` | `mc_rd_return_ring` | `DEPTH=RD_RET_DEPTH`, `AXI_DATA_WIDTH=DW`, `AXI_BEATS_PER_BURST=AXI_BEATS_PER_BURST`, `MERGE_MARK_REG=RD_MERGE_MARK_REG`, `RET_BYPASS=RD_RET_BYPASS`, `RET_FALLTHRU=RD_RET_FALLTHRU` | In-flight read return buffer (`macro/mc_axi4_plane.sv:630-664`) |
 
 ## Narrow transfers
 Everything below the host edge is full-width only: the chopper steps every sub-command by `AXI_BEATS_PER_BURST` full beats and the intakes treat one AXI beat as one data word, whatever `AxSIZE` says. `mc_axi4_narrow_pack` sits between the host edge and the two splitters and is what makes a narrow `INCR` burst legal here (granite TASK-007):
@@ -55,19 +56,19 @@ Side queues (`gaxi_fifo_sync`, `NARROW_DEPTH` records) carry each command's deci
 
 `mc_wr_splitter` wraps the same chopper for AW with `PAD_TO_CHUNK=1` and reframes the W stream so every sub-command sees exactly one WLAST at its `AXI_BEATS_PER_BURST` boundary (`fub/mc_wr_splitter.sv:8-12`). The WLAST re-frame is driven by a W-beat down-counter, not by the AW FSM, so it stays exact for any `AXI_BEATS_PER_BURST` including 1 (`fub/mc_wr_splitter.sv:15-22`). Short write bursts are completed with zero-strobe filler beats; `strb=0` becomes `DM=1` in the DFI write serializer (`fub/mc_wr_splitter.sv:134-139`).
 
-Both splitters emit an aggregation sideband: `m_ax_agg` is high when the host command splits into more than one sub-command, and `m_ax_last` is high on the final sub-command (`fub/mc_axi_burst_chopper.sv:31-37`). The intakes push these bits through their FIFOs so the return path can collapse per-sub B/RLAST into a single host response without a separate aggregator (`macro/mc_axi4_plane.sv:200-204`). For reads, the intake forwards only the beats the host requested and drops excess DRAM-burst beats; `RLAST` is generated on the last requested beat, and for a split burst it is asserted only when `w_head_last` is also set (`fub/mc_rd_intake.sv:380-384`, `fub/mc_rd_intake.sv:465-473`).
+Both splitters emit an aggregation sideband: `m_ax_agg` is high when the host command splits into more than one sub-command, and `m_ax_last` is high on the final sub-command (`fub/mc_axi_burst_chopper.sv:31-37`). The intakes push these bits through their FIFOs so the return path can collapse per-sub B/RLAST into a single host response without a separate aggregator (`macro/mc_axi4_plane.sv:226-230`). For reads, the intake forwards only the beats the host requested and drops excess DRAM-burst beats; `RLAST` is generated on the last requested beat, and for a split burst it is asserted only when `w_head_last` is also set (`fub/mc_rd_intake.sv:468-472`, `fub/mc_rd_intake.sv:553-562`).
 
 ## Read return ring: ordering contract
 `mc_rd_return_ring` separates the in-flight read count from the read-command CAM depth. The CAM entry lives from insert to issue only; after issue, a ticket follows the read through DRAM (`fub/mc_rd_return_ring.sv:8-12`). The ordering rules are:
 
-1. **Allocation order equals AR order.** A ticket is allocated at the ring tail when `alloc_valid_i` is asserted with the CAM insert (`fub/mc_rd_return_ring.sv:53-55`, `fub/mc_rd_return_ring.sv:97-100`).
-2. **DFI returns are accepted in issue order**, mapped by an internal ticket FIFO (`fub/mc_rd_return_ring.sv:60-63`, `fub/mc_rd_return_ring.sv:106-120`).
-3. **Drain order equals ring/AR order.** The ring drains from its head once the head slot's data is complete; because allocation order is AR order, per-ID AXI reads return in request order structurally (`fub/mc_rd_return_ring.sv:74-80`, `fub/mc_rd_return_ring.sv:135-143`).
-4. **A slot is freed only when its last beat is consumed** by the drain (`fub/mc_rd_return_ring.sv:185-186`).
+1. **Allocation order equals AR order.** A ticket is allocated at the ring tail when `alloc_valid_i` is asserted with the CAM insert (`fub/mc_rd_return_ring.sv:81-86`, `fub/mc_rd_return_ring.sv:152-154`).
+2. **DFI returns are accepted in issue order**, mapped by an internal ticket FIFO (`fub/mc_rd_return_ring.sv:92-97`, `fub/mc_rd_return_ring.sv:156-184`).
+3. **Drain order equals ring/AR order.** The ring drains from its head once the head slot's data is complete; because allocation order is AR order, per-ID AXI reads return in request order structurally (`fub/mc_rd_return_ring.sv:108-115`, `fub/mc_rd_return_ring.sv:189-197`).
+4. **A slot is freed only when its last beat is consumed** by the drain (`fub/mc_rd_return_ring.sv:261-263`).
 5. **`RET_BYPASS` keeps the order.** A return beat is written into the output skid directly only when it is the beat the fetch pointer would read next (its ticket is the fetch slot, its beat the fetch beat, the slot not a shadow), no BRAM beat enters the skid that cycle, and the skid has room. It advances the fetch pointer exactly as a fetch does, and the BRAM write still happens, so a beat that misses the bypass is fetched as before. Drain-valid lands one cycle after the return instead of three.
 6. **`RET_FALLTHRU` keeps it too.** With `RET_BYPASS`, a bypass beat that finds the output skid empty is also offered on the drain port in its own cycle; if the drain takes it, it never enters the skid, otherwise it is written as a plain bypass beat. Its room term is the skid credits alone, so the drain handshake never feeds the condition that drives it. Drain-valid lands in the return cycle.
 
-The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwidth ceiling: with the CAM holding reads for the full DRAM round trip, eight entries over a ~27-cycle round trip bounded board reads to about 180 MB/s; the ring fix took board reads to ~572 MB/s (`research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/ch02_blocks/22_rd_return_ring.md:32-42`, inherited from the pumice measured history).
+The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwidth ceiling: with the CAM holding reads for the full DRAM round trip, eight entries over a ~27-cycle round trip bounded board reads to about 180 MB/s; the ring fix took board reads to ~572 MB/s (`research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/ch02_blocks/22_rd_return_ring.md:34-44`, inherited from the pumice measured history).
 
 ## Parameters
 | Parameter | Default | Description |
@@ -77,7 +78,7 @@ The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwi
 | `AXI_DATA_WIDTH` | 64 | Host AXI data width (and DFI word width in this plane) |
 | `AXI_USER_WIDTH` | 1 | Host AXI user width |
 | `DRAM_BEAT_WIDTH` | 64 | Retained only to size `DRAM_BURST_BYTES`; pumice instantiates this with the AXI data width, not the DRAM beat width (`macro/mc_axi4_plane.sv:29-34`) |
-| `NUM_RANKS` | 1 | Rank count passed to the address mapper |
+| `NUM_RANKS` | 1 | Rank count passed to the address mappers |
 | `NUM_BANKS` | 8 | Bank count passed to the address mapper |
 | `ROW_WIDTH` | 14 | Row address width passed to the address mapper |
 | `COL_WIDTH` | 10 | Column address width passed to the address mapper |
@@ -90,10 +91,15 @@ The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwi
 | `N_SCHED_LU` | 4 | Scheduler lookup port count |
 | `AGE_WIDTH` | 16 | Age field width |
 | `RD_RET_DEPTH` | 32 | In-flight read count (ring depth) |
+| `HAS_SNARF` | 1 | Intake `HAS_SNARF`: 0 drops the snarf probe, stage, and source arbiter from `mc_rd_intake` (granite) |
 | `RD_AR_STAGE_REG` | `HAS_SNARF` | Intake `AR_STAGE_REG`: the AR decode lands in a register before the store and ring see it, one cycle of AR latency (granite sets 1, `GRANITE_RD_AR_STAGE_REG`) |
 | `RD_MERGE_MARK_REG` | 0 | Ring `MERGE_MARK_REG`: a shadow's marking lands the cycle after its allocation; inert without read merging (granite sets 1, `GRANITE_RD_MERGE_MARK_REG`) |
 | `RD_RET_BYPASS` | 0 | Ring `RET_BYPASS`: the next beat in ring order goes from the DFI return straight into the output skid (granite sets 1) |
 | `RD_RET_FALLTHRU` | 0 | Ring `RET_FALLTHRU`: a bypass beat that finds the skid empty is offered on the drain port in the return cycle (granite sets 1) |
+| `RD_FIFO_DEPTH` | 16 | Read intake rd-data FIFO depth; 0 = no FIFO, the ring feeds the R skid directly |
+| `WDATA_FIFO_DEPTH` | 16 | Write intake wr-data FIFO depth; 0 = no FIFO, the W skid feeds the store directly |
+| `SKID_DEPTH_R`, `SKID_DEPTH_W` | 4 | R and W skid depths in the intakes |
+| `SHARED_ADDR_MAP` | 0 | 1 = one address mapper for both intakes, reads first on contention, then alternating |
 | `NARROW_EN` | 1 | `mc_axi4_narrow_pack` behind the host edge (narrow INCR support); 0 = straight wires, full-width hosts only |
 | `NARROW_AWQ_DEPTH` | 8 | Its AW queue: AWs accepted upstream while the controller back-pressures AW, so their W runs ahead as it would without the block |
 | `NARROW_DEPTH` | `RD_RET_DEPTH + 8` | Its side-queue depth: the ring's in-flight reads plus the AR skid / stage ahead of it, so the queue never throttles |
@@ -108,7 +114,7 @@ The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwi
 | `bank_lsb_i` | input | 5 | Address-map bank LSB selector |
 | `hash_en_i` | input | 1 | Bank hash enable |
 | `hash_seed_i` | input | 8 | Bank hash seed |
-| `busy_o` | output | 1 | OR of write-intake, read-intake, and return-ring busy flags (`macro/mc_axi4_plane.sv:477`) |
+| `busy_o` | output | 1 | OR of write-intake, read-intake, and return-ring busy flags (`macro/mc_axi4_plane.sv:666`) |
 | `dbg_aw_ragged_o`, `dbg_ret_orphan_o` | output | 1 each | Debug taps for `mc_ocelus_plane` (chapter 11): a ragged AW leaving the write intake (its SLVERR B is queued then); the return ring's contract break (`mc_rd_return_ring.err_orphan_o`: a DFI beat with no issued ticket, or an issue to an empty ring). Unconnected = pruned |
 
 ### Host AXI4 slave
@@ -177,6 +183,7 @@ The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwi
 | WR data | `wd_strb_o` | output | `SW` | Write strobe |
 | WR data | `wd_last_o` | output | 1 | Write data last |
 | WR done | `wr_done_valid_i` | input | 1 | Write commit completion |
+| WR done | `wr_done_ready_o` | output | 1 | Write-intake B FIFO has room (memory-controllers BUG-001) |
 | WR done | `wr_done_id_i` | input | `IW` | Completion ID |
 | Snarf probe | `snarf_probe_valid_o` | output | 1 | Probe valid |
 | Snarf probe | `snarf_probe_bank_o` | output | `BKW` | Probe bank |
@@ -199,10 +206,12 @@ The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwi
 | RD push | `ar_push_qos_o` | output | 4 | Read QoS |
 | Ring alloc | `rt_alloc_ready_o` | output | 1 | Ring has space to allocate a ticket |
 | Ring alloc | `rt_alloc_ticket_o` | output | `$clog2(RD_RET_DEPTH)` | Allocated ticket (ring tail) |
+| Ring alloc | `rt_alloc_merge_i` | input | 1 | Read combining: this insert shadows an older ticket (tie 0 without a combiner) |
+| Ring alloc | `rt_alloc_src_i` | input | `$clog2(RD_RET_DEPTH)` | Source ticket of the shadow |
 | Ring issue | `rd_iss_ready_o` | output | 1 | Ring ready for issue notify |
 | Ring issue | `rd_iss_valid_i` | input | 1 | Issue notify valid |
 | Ring issue | `rd_iss_ticket_i` | input | `$clog2(RD_RET_DEPTH)` | Ticket that issued |
-| Ring gate | `rd_cam_ins_ready_i` | input | 1 | Combined gate for ring allocation with `ar_push_valid_o` (`macro/mc_axi4_plane.sv:457`) |
+| Ring gate | `rd_cam_ins_ready_i` | input | 1 | Combined gate for ring allocation with `ar_push_valid_o` (`macro/mc_axi4_plane.sv:643`) |
 | DFI return | `rd_dfi_ret_valid_i` | input | 1 | DFI return data valid |
 | DFI return | `rd_dfi_ret_ready_o` | output | 1 | DFI return data ready |
 | DFI return | `rd_dfi_ret_data_i` | input | `DW` | DFI return data |

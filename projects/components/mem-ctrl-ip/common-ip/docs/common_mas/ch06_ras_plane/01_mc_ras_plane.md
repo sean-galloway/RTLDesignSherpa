@@ -25,13 +25,13 @@
 
 `mc_ras_plane` is the Reliability/Availability/Serviceability transform plane on the two memory-data seams: write-data forward and read-return backward (`macro/mc_ras_plane.sv:8-9`). The common-ip extraction intentionally leaves it a skeleton; the only binding decisions are the module boundary, the transform-pair placement, the `HAS_ECC` parameter intent, and a reserved CSR surface. The architecture context is in the family HAS ([`common_has`](../../common_has/common_has_index.md)); this chapter does not restate it.
 
-The plane is not yet instantiated into any research controller ([`mc_ras_plane_knobs.md`](../../mc_ras_plane_knobs.md)).
+The plane is not yet instantiated into any controller, research or product ([`mc_ras_plane_knobs.md`](../../mc_ras_plane_knobs.md)).
 
 ![mc_ras_plane](../assets/graphviz/05_mc_ras_plane.png)
 
 ## Fixed decisions
 
-- **Module boundary.** Two AXI-like streaming seams, one in each direction, plus a four-signal CSR surface and a `busy_o` indicator (`macro/mc_ras_plane.sv:27-69`).
+- **Module boundary.** Two AXI-like streaming seams, one in each direction, plus a three-signal CSR surface and a `busy_o` indicator (`macro/mc_ras_plane.sv:27-69`).
 - **Transform-pair placement.** ECC insertion belongs on the write-data forward seam; ECC check belongs on the read-return backward seam. The pair wraps either the storage plane or a DFI plane, depending on where the code word is carried. This placement is the only RAS structure with two customers today ([`common_has` doctrine 9](../../common_has/ch04_doctrine/01_new_doctrines.md)).
 - **`HAS_ECC` intent.** `0` = `ECC_OFF` (default and only implemented value), `1` = `ECC_DETECT` reserved, `2` = `ECC_CORRECT` reserved (`macro/mc_ras_plane.sv:22-23`).
 - **Reserved CSR surface.** `csr_ecc_en_i`, `csr_ecc_mode_i`, and `csr_ecc_stat_o` exist at the boundary; when `HAS_ECC = ECC_OFF` the status port reads zero (`macro/mc_ras_plane.sv:62-66`, `86`). The full field layout is recorded in [`mc_ras_plane_knobs.md`](../../mc_ras_plane_knobs.md).

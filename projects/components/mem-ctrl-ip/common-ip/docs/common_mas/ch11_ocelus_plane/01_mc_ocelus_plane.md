@@ -29,8 +29,8 @@
 `rtl/amba/ocelus/monbus_arbiter.sv`, `rtl/amba/ocelus/monbus_axil4_group_1wr.sv`
 
 > Filed as chapter 11 (appended) so chapters 2–10 keep their paths. Added
-> 2026-11-01. Granite and pumice instantiate it identically from their cores
-> behind `HAS_MON` (default 0); scoria and andesite do not instantiate it.
+> 2026-11-01. Granite, pumice and gabbro instantiate it identically from their
+> cores behind `HAS_MON` (default 0); scoria and andesite do not instantiate it.
 
 ## Responsibility
 
@@ -40,21 +40,21 @@ controller:
 
 1. **Port monitors** — two passive `axi_monitor_lite` taps on the core's AXI4
    slave port, one read (AR/R), one write (AW/W/B)
-   (`macro/mc_ocelus_plane.sv:196`, `:256`). Error packets (response errors,
+   (`macro/mc_ocelus_plane.sv:254`, `:314`). Error packets (response errors,
    orphan beats, burst length), completion packets with latency, timeout
    packets naming the stuck phase, and threshold packets. The lite never
    touches the traffic it watches: an event it cannot deliver is dropped and
    counted.
 2. **Internal events** — `mc_monlite` (`fub/mc_monlite.sv`) turns error and
    debug state the controller already has into `PROTOCOL_CORE` packets
-   (`macro/mc_ocelus_plane.sv:310`).
-3. **One output** — a 3-client `monbus_arbiter` (`:354`) feeds
-   `monbus_axil4_group_1wr` (`:379`), which writes every packet over one
+   (`macro/mc_ocelus_plane.sv:374`).
+3. **One output** — a 3-client `monbus_arbiter` (`:417`) feeds
+   `monbus_axil4_group_1wr` (`:442`), which writes every packet over one
    64-bit AXI-Lite master (`m_axil_*`): packet types picked by
    `cfg_err_select` to the error window as raw 3-beat records (`irq_o` pulses
    per record landed), the rest to the trace window.
 
-At `HAS_MON = 0` the generate's else branch (`:458`) ties every output: the
+At `HAS_MON = 0` the generate's else branch (`:526`) ties every output: the
 AXI-Lite master idles with `bready` high and every count reads 0.
 
 ## Internal events (`mc_monlite`)
@@ -136,7 +136,7 @@ routes that type to the error window from either protocol.
 
 The cores carry configuration and status as `mc_common_pkg::mc_mon_cfg_t` /
 `mc_mon_stat_t`; the tops fill them from the `MON_*` CSR block, the same
-layout at `0x200`–`0x230` on granite and pumice (`MON_CTRL`,
+layout at `0x200`–`0x230` on granite, pumice and gabbro (`MON_CTRL`,
 `MON_LATENCY_THRESH`, `MON_ROUTE`, `MON_CORE_EV`, the four window registers,
 `MON_WATERMARK`, and the read-only `MON_ERR_STATUS`, `MON_RD_STATS`,
 `MON_WR_STATS`, `MON_CORE_STATS`). Every source resets **off**: the windows

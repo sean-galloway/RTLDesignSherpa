@@ -58,6 +58,7 @@
 | A10 | DRAM address bit 10: selects auto precharge on RD/WR and all banks on PRE |
 | A7 | Artix-7, the Xilinx FPGA family on the Nexys A7 board |
 | ACT | Activate command: opens a row in a bank |
+| AHB | ARM AMBA Advanced High-performance Bus |
 | AMBA | ARM Advanced Microcontroller Bus Architecture (AXI, AHB, APB) |
 | AP | Auto precharge: a column command that closes its row when done |
 | APB | ARM AMBA Advanced Peripheral Bus |
