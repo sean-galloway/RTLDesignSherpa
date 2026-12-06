@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-008** — never recycle a number, even when its item closed.
+**Next ID: BUG-009** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,7 +14,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 1 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -22,7 +22,9 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
-None.
+- **BUG-008** -- `mc_xddr3_training_plane` ties ZQ `demand_i` to 0, so ZQCS placement 1
+  (defer under demand) never fires on gabbro / scoria; DDR3 twin of pumice ISSUE-021.
+  [open/BUG-008.md](open/BUG-008.md).
 
 ## Active
 

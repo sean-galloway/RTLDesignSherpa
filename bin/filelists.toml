@@ -614,6 +614,8 @@ filelist_dirs = [
     # closure and a lint variant that swaps the generated PHY for a blackbox
     # stub and adds the Xilinx primitive stubs.
     "projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/build-scoria/rtl/filelists",
+    # The sim gate (scoria TASK-010): gabbro's board gate adapted to scoria.
+    "projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/dv/filelists",
 ]
 
 # gabbro (the DDR3 product controller) on the Genesys 2. Reuses scoria's

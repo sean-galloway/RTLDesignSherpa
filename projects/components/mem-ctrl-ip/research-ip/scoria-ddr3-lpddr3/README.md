@@ -29,11 +29,21 @@ from which its architecture is derived.
 
 ## Status
 
+**2026-12-05, scoria TASK-010:** scoria_core is rebuilt on the common-ip plane
+stack -- pumice's composition (mc_axi4_plane, mc_storage_plane CAM store,
+mc_scheduler_plane with FR-FCFS by default / BANK_PICK selectable,
+mc_ocelus_plane) with gabbro's DDR3 blocks (mc_xddr3_init_sequencer /
+mode_register / refresh_ctrl, mc_xddr3_training_plane, mc_dfi_3p1_plane). The
+scoria-only FUBs and scoria_scheduler_plane are retired. scoria_csr's timing /
+MR / init resets are the Genesys2 board point; the Genesys2 sim gate is
+`projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/dv/tests/` (gabbro's host
+flow). The history below predates the rebuild.
+
 **Implemented and verified in simulation; board work in progress.**
 
 - HAS v0.8 (2026-10-03): `docs/scoria_has/` — reconciled against the RTL
   and the first board work; Q1-Q5 resolved. The published book is
-  `docs/DDR3_LPDDR3_HAS_v0.12.pdf`.
+  `docs/DDR3_LPDDR3_HAS_v0.13.pdf`.
 - RTL complete: AXI4 slave and APB CSR in, DFI v3.1 master out. Measured
   2026-10-01: 221 tests passing, 9 formal blocks, and a top tier running
   AXI in and DFI out with data through the whole datapath.

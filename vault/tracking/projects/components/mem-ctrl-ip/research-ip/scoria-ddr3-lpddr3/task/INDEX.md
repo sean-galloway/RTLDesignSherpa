@@ -2,7 +2,7 @@
 
 # scoria-ddr3-lpddr3 — tasks
 
-**Next ID: TASK-010** — never recycle a number, even when its item closed.
+**Next ID: TASK-012** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,13 +12,21 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 3 | accepted, not started |
+| [open/](open/) | 5 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 1 | parked pending a named condition |
 
 ## Open
+
+- **TASK-010** — scoria onto the common planes, the DDR3 pumice: pumice's plane
+  stack (CAM store, FR-FCFS default) with gabbro's `mc_xddr3_*` blocks; the
+  scoria-only scheduler RTL retired; Genesys2 sim gate (Micro Architect 2026-12-05).
+
+- **TASK-011** — scoria HAS / MAS rebuilt from pumice's books for DDR3, with a
+  chapter on the four DDR3 modes (memory-controllers MC-037..MC-040); supersedes
+  TASK-008.
 
 - **TASK-006** — two formal/scoria proofs are weak and the 9-block tally hides
   it: dfi_cdc has 2 live assertions of 7 and wr_data_cam's data-integrity

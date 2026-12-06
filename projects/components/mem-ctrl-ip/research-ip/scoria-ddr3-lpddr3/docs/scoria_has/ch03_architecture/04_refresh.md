@@ -21,149 +21,91 @@
 
 <!-- End Header -->
 
-# Refresh: DDR3 All-Bank and LPDDR3 Per-Bank
+# Refresh Controller
 
-## Marking: MODIFIED (v0.9) — inherited mechanism, TASK-001 modes on top
+`mc_xddr3_refresh_ctrl` (`common-ip/rtl/fub/mc_xddr3_refresh_ctrl.sv`) owns
+tREFI timing and refresh accounting for DDR3 and LPDDR3. It does not issue
+commands: it raises a request, and the pick core closes open banks, issues REF
+and pulses the grant. Built; scoria wrote it (TASK-001 Modes A and B) and
+gabbro TASK-001 promoted it to common-ip. In scoria it sits at core level
+and drives the scheduler plane's external refresh port with
+`HAS_REFRESH_CTRL = 0` (`scoria_core.sv:888-921`, `:941`), as
+`gabbro_core.sv:1070-1106`.
 
-This chapter's marking has now changed twice. v0.1 marked `refresh_ctrl`
-MODIFIED on the assumption that LPDDR3 per-bank refresh was new work. v0.2
-corrected it to INHERITED, because **pumice already implements it**, for
-LPDDR2, and the mechanism LPDDR3 specifies is the same one. v0.9 corrects it
-once more, to MODIFIED: the inherited mechanism described below is unchanged,
-but TASK-001's Modes A and B — demand-aware elastic refresh and
-temperature-compensated refresh — are a named, bounded change planeed on top
-of it. They are scheduling policy only; the JEDEC ±8 credit ceiling is
-untouched. The modes are specified at the end of this chapter.
+## Mechanism
 
-## What pumice already has
+| Element | Behaviour | RTL |
+|---------------|--------------------------------------------------------------------|---------------------------|
+| tREFI counter | counts `t_refi_i` aclk cycles while `enable_i` (= `init_done`); each expiry adds one owed refresh | `:70`, `:74` |
+| pending accumulator | up to 8 owed refreshes (JEDEC); a grant retires one | `MAX_PENDING` `:136`; `pending_refreshes_o` `:108` |
+| postpone credit | under demand, withhold the request until the backlog exceeds `postpone_limit` (clamped to 6, `POSTPONE_MAX = MAX_PENDING - 2`, so the request rises one full tREFI before the JEDEC ceiling; the module header still says 7) | `:86`, clamp `:192-195` |
+| pull-in credit | when idle, refresh ahead of tREFI and bank up to `pullin_limit` (clamped to 8) credits; a later tick consumes a credit instead of adding work | `:87`, `:196`, `:198-205` |
+| drain quota | a request releases up to `refresh_burst` REFs back to back (`refresh_drain_active_o`) | `:72`, `:111` |
+| REFpb rotor | LPDDR3: mirrors the device's bank counter, advancing only when a REFpb is granted onto the wire (`grant_was_pb_i`); holds through REFab | `:338-357` |
 
-`refresh_ctrl` carries the retention interval, all-bank refresh, JEDEC's
-plus-or-minus-eight postpone and pull-in scheduling — proven in formal across
-all sixteen postpone values — **and a REFpb bank rotor**.
+: Refresh controller mechanism
 
-The rotor is the part worth understanding, because it is not a scheduler:
+The demand input is the scheduler-level "any read or write waiting" term.
+`gabbro_core.sv:1063-1068` ORs the store's valid vectors and head records;
+scoria ORs the CAM store's per-entry valid vectors, which both pick cores see
+(`scoria_core.sv:880`). The grant's kind (`grant_was_pb_i`, which advances
+the REFpb rotor) is taken from the op the core pushes in the grant cycle
+(`scoria_core.sv:886`); the retired `scoria_scheduler_plane` read the
+command-FIFO head op there, which advanced the rotor correctly only by luck
+of the FIFO contents.
 
-```
-r_bank_rotor advances exactly when a REFpb COMMAND is granted onto the wire,
-and HOLDS through REFab mode.
-```
-
-It mirrors the **device's** internal bank counter. pumice's own comment cites
-JESD209-2 §6.6 for why: the REFpb command *carries no bank address*. The
-controller cannot nominate a bank. It can only track which bank the device will
-refresh next, so that the bank timers know which bank is about to become busy.
-
-The rotor also deliberately holds across a mode change rather than resetting,
-because the device's counter persists — and clearing the mirror would
-desynchronise it from the device.
-
-## LPDDR3 keeps the same mechanism
-
-JESD209-3C specifies a bank counter in the memory device, and states that the
-bank sequence for per-bank refresh is **fixed to be a sequential round-robin**.
-During a REFpb operation, banks other than the one being refreshed remain
-accessible.
-
-That is the LPDDR2 mechanism unchanged, so the pumice implementation transfers.
-
-**Important — this retires an open question.** v0.1 of this document asked
-(as Q5) whether the REFpb round-robin order should be strictly sequential or
-follow bank occupancy. **The question was malformed.** Occupancy-aware ordering
-is not available at any price: the command carries no bank address and the
-device's sequence is fixed. There is nothing to choose. The question is struck
-rather than deferred, because deferring it would imply a decision still exists.
+**Idle is a sustained gap, not a blink.** CAM occupancy drops for a few cycles
+between bursts; treating those as idle would release postponed refreshes
+mid-stream. The baseline confirms idle over 16 cycles; Mode A makes the streak
+a CSR.
 
 ## Refresh by memtype
 
-| Memtype | Refresh available |
-|---|---|
-| DDR3 | all-bank `REF` only, with the JEDEC postpone window. DDR3 adds no controller-directed per-bank refresh |
-| LPDDR3 | all-bank `REF`, plus `REFpb` in the device's fixed sequential order |
+| Memtype | Refresh | Controller setting |
+|--------------|-------------------------------------------------------------|-----------------------------------|
+| DDR3 | all-bank REF only, postpone / pull-in within 8 / 8 | `REF_CTRL.mode` all-bank; `refpb_mode = 0` |
+| LPDDR3 | all-bank REF, or REFpb in the device's fixed round-robin; banks other than the one refreshing stay accessible | `refpb_mode = 1`, `REF_TIMING_PB` (tREFIpb, tRFCpb) |
 
-: Table 3.5: Refresh by memtype
+: Refresh by memtype
 
-Per-bank refresh matters because an all-bank refresh blocks every bank at once
-while `REFpb` leaves the others accessible. On a workload with bank
-parallelism that is the difference between a refresh being a stall and being
-nearly free.
+The REFpb command carries no bank address: the controller cannot choose the
+bank, only track which one the device will refresh next so the bank timers
+block it. The old question "sequential or occupancy-aware order?" was
+malformed and is struck (Chapter 6.4).
 
-The cleverer schemes — out-of-order per-bank refresh, write-refresh
-parallelisation, refresh pausing, SARP and DSARP — are LPDDR4/DDR5 or research,
-and scoria TASK-001 assigns them to the DDR4 area rather than here. That split
-stands.
+## TASK-001 modes (built)
 
-## Requirements
+Both modes are CSR-selected, reset off, and bit-identical to the baseline when
+off. JEDEC's 8 / 8 credit ceiling is the hard limit in every setting.
 
-1. Offer all-bank refresh with the JEDEC postpone/pull-in window (inherited),
-   and for LPDDR3 additionally `REFpb` with the rotor mirroring the device's
-   counter (inherited).
-2. The all-bank versus per-bank choice on LPDDR3 is a **runtime CSR**, so both
-   can be measured from one bitstream. This is the only genuinely new surface in
-   this block, and it is a mode select rather than a mechanism.
-3. **Re-establish the retention property for the per-bank path.** The inherited
-   formal proof covers retention headroom across every postpone value for
-   all-bank refresh. `REFpb` changes the arithmetic that proof checks — the
-   interval seen by any one bank is the all-bank interval multiplied by the bank
-   count — so the property must be re-derived for the per-bank mode.
-4. `REFpb` must respect per-bank timing as an ordinary occupant of that bank:
-   a per-bank refresh is an operation on a bank and the bank timer owns it.
+**Mode A, demand-aware elastic refresh.** `REF_CTRL.elastic_en`, with
+`pullin_idle_streak` (reset 16, the old constant) and
+`postpone_demand_streak` (reset 1). Pull-in fires only after that many idle
+cycles; postpone engages only under that long a demand streak.
+`REF_STATS_POSTPONE` / `REF_STATS_PULLIN` count the events
+(`mc_xddr3_refresh_ctrl.sv:91-93`, `:121-122`).
 
-**Important:** requirement 3 is the one most likely to be skipped, and it is
-the reason refresh can be trusted at all. Carrying the all-bank property forward
-unchanged would prove the wrong thing while appearing green — the failure mode
-this family has been bitten by before.
+**Mode B, temperature-compensated refresh (TCR).** `REF_CTRL.tcr_en` and
+`trefi_derate` (0 = 1x, 1 = 2x, 2 = 4x; 3 clamps to 4x) scale the tREFI reload.
+A mid-interval change applies at the next reload (`:96-97`).
 
-**Note:** pumice's idle detection is inherited with the block and is worth
-knowing about, because it looks like an arbitrary constant. Demand is CAM
-occupancy, which blinks off for a few cycles between bursts; treating those
-micro-gaps as idle would release postponed refreshes mid-stream and trigger
-pull-ins. Only a sustained gap counts — confirmed over sixteen cycles in the
-inherited baseline, and over the CSR-configurable `pullin_idle_streak`
-(reset 16, the same value) once Mode A below is enabled.
+Formal: retention and accounting properties with both modes present were
+proved in scoria's own area at TASK-001 close (2026-10-03); since the block's
+promotion the proof lives in `formal/mc_common/mc_xddr3_refresh_ctrl`. The
+per-bank retention property is re-derived for REFpb, not carried forward: the
+interval any one bank sees is the all-bank interval times the bank count.
 
-## What TASK-001 adds: Modes A and B
+## Arbiter-side sequence
 
-Both modes are CSR-selected, reset to off, and bit-identical to the baseline
-above when disabled — the same "config not param" rule the rest of the
-controller runs on. Per-mode design detail lives in
-`design-requirements.md` §6; only the architecture-relevant contract is
-restated here.
+On a refresh request the pick core precharges open banks (one per cycle,
+lowest ready bank first), then, with no bank open, nothing row-affecting in
+flight and the previous tRFC elapsed, issues REF and pulses the grant. A tRFC
+down-counter (tRFCpb for REFpb) then blocks ACTs and further refreshes. While
+`refresh_drain_active` is high the core keeps granting REF back to back.
 
-### Mode A — demand-aware elastic refresh
+## What the refresh controller does not yet expose
 
-`REF_CTRL.elastic_en` (reset 0 = baseline), with two threshold fields in the
-same register: `pullin_idle_streak` (reset 16 — the inherited constant, now
-sweepable) and `postpone_demand_streak` (reset 1).
-
-- **Pull-in** fires only after demand has been idle for `pullin_idle_streak`
-  MC cycles, generalizing the inherited sixteen-cycle confirmation into a
-  host-sweepable threshold.
-- **Postpone** engages only under a sustained demand streak of
-  `postpone_demand_streak` cycles. Below that, demand counts as sporadic and
-  the strict baseline stands: a refresh is requested on every interval expiry
-  while anything is pending.
-- The JEDEC ±8 postpone/pull-in credits remain the hard ceiling in every
-  configuration; Mode A never touches the credit arithmetic.
-- Telemetry: `REF_STATS_POSTPONE` / `REF_STATS_PULLIN` count the events, so
-  an elastic-refresh sweep is measurable in-system rather than inferred.
-
-### Mode B — temperature-compensated refresh (TCR)
-
-`REF_CTRL.tcr_en` (reset 0) + `trefi_derate` (reset 0 = 1x; 1 = 2x, 2 = 4x;
-the illegal encoding 3 clamps to 4x). Firmware writes the JESD79-3F §7.3.3
-refresh-rate class and the tREFI tick scales with it — a cheaper refresh rate
-where temperature allows, at a retention margin the temperature guarantees.
-Three properties matter:
-
-- Derate applies to the **counter reload only**: a mid-interval CSR change
-  takes effect on the next reload; the running counter is not rescaled.
-- `TEMP_DERATE_RANK0` keeps its LPDDR3-MR4 hardware-written path untouched
-  for the future LPDDR3 build; the DDR3 path is this software-written select.
-- The retention property is **re-derived with the derate factor in the
-  interval arithmetic** — the same rule as `REFpb` above: a changed interval
-  changes the proof, and the proof is never carried forward green.
-
-Formal status: with both modes present, the retention and accounting
-properties remain green in `formal/scoria/refresh_ctrl`, with cover points at
-the configured pull-in streak boundary (evidence: scoria TASK-001 close,
-2026-10-03).
+`mc_xddr3_refresh_ctrl` has no "refresh soon" output: the request rises only
+when a refresh is owed and not postponed. MC-038 (Chapter 3.8) adds one,
+`ref_soon`, so the scheduler can drain writes into the coming tRFC window.
+Planned (MC-038).

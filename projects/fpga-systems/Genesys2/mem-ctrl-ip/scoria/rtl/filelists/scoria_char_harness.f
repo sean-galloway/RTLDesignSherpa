@@ -6,6 +6,7 @@
 # it comes first; the shared framework blocks carry mem_char_pkg.
 
 +incdir+$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/includes
++incdir+$REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/includes
 +incdir+$REPO_ROOT/rtl/amba/includes
 $REPO_ROOT/rtl/amba/includes/reset_defs.svh
 

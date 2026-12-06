@@ -2,80 +2,85 @@
 // SPDX-FileCopyrightText: 2026 sean galloway
 //
 // Module: scoria_char_harness
-// Purpose: Everything between the board pins and the DFI bus -- the host UART
-//          path, the config decode, the harness control block, the scoria char
-//          macro, and the two DFI tuning delay lines. The board top adds only
-//          clocking, the PHY and the pads.
+// Purpose: Everything between the Genesys 2 pins and the k7ddrphy's DFI for
+//          the scoria DDR3 research controller: the host UART path, the config
+//          decode, harness_csr, the scoria char macro, and the board-side DFI
+//          alignment stages. The board top adds clocking, the PHY and the pads;
+//          the cocotb TB (dv/tb/scoria_char_uart_tb_top.sv) wraps THIS module,
+//          so the sim gate and the bitstream run the same harness.
 //
-// THE DDR3 SIBLING OF ddr2_char_harness, AND DELIBERATELY THINNER. pumice's is
-// ~1000 lines because it carries a 256 KB trace SRAM, a DFI monitor ring and an
-// observer expansion slot. None of those is addressed by scoria's host, and
-// none of them helps get a first bitstream onto a board. What is here is what
-// the host already drives and what bring-up cannot proceed without.
+// scoria_char_harness's shape with the controller swapped. Shared pieces:
+// uart_axil_bridge (converters), harness_csr / dfi_cmd_delay /
+// dfi_rddata_delay / led_status_driver (mem_char_framework), the char engines
+// inside the macro, and scoria's generated 1x3 config bridge
+// (bridge_scoria_char_axil): the windows are controller-agnostic (controller
+// CSR 0x0, harness_csr 0x10000, chargen 0xA0000), so scoria's CSR answers on
+// the slave the generator named `scoria_apb`. One bridge, not a second
+// generated copy that would have to be kept in step.
 //
-// ALMOST ALL OF IT IS SHARED. uart_axil_bridge comes from the converters
-// component; harness_csr, dfi_cmd_delay, dfi_rddata_delay, led_status_driver
-// and the char engine inside the macro all come from
-// projects/fpga-systems/rtl/mem_char_framework. The only scoria-specific RTL
-// in this file is the parameter set and the wiring -- which is the point: a
-// bandwidth number from this harness is comparable with pumice's because the
-// instruments are the same instruments.
+// Parameters:
+//   - CLKS_PER_BIT: UART divisor (CLK_HZ / 115200: 868 at the 100 MHz board
+//     point, 695 at 80 MHz; the sim TB runs 4).
+//   - geometry: the Genesys2 board (scoria_pkg).
+// Notes:
+//   THE WRITE-DATA OFFSET. The k7ddrphy's write contract is LiteDRAM's: the
+//   controller asserts dfi_wrdata_en in the WRITE command's DFI cycle and
+//   presents dfi_wrdata ONE cycle later (LiteDRAM settings.write_latency =
+//   cwl_sys_latency - 1 = 1; the PHY's DQ/DQS output enable is wrdata_en
+//   delayed cwl_sys_latency taps while the data path carries one bitslip
+//   register, so data must trail the enable by exactly write_latency). That is
+//   DFI 3.1 tphy_wrdata, and scoria has it as a CSR: the host programs
+//   scoria_csr PHY_TIMING.t_phy_wrdata = 1 with PHY_TIMING.t_phy_wrlat = 0
+//   (this harness carried it as a one-cycle register, WRDATA_LAG, until
+//   2026-12-03). dfi_cmd_delay delays the commands but not the write path, so a
+//   non-zero cmd_delay must be matched by t_phy_wrlat = cmd_delay.
 //
-// THE TWO DELAY LINES ARE NOT OPTIONAL. dfi_cmd_delay and dfi_rddata_delay are
-// how a bring-up tuple is found. pumice's working DDR2 set was wrlat 1, rden 6,
-// rddata_delay 7, bitslip 0, tap 8 -- discovered by sweeping these from the
-// host, after an ILA showed the PHY's read DATA leading its rddata_valid by
-// about read_latency cycles (project_ddr2_ila_read_valid_skew). A harness
-// without them can only report that reads are wrong, not find out why.
+//   ODT is scoria's (PHY_TIMING.odt_static, reset 1: DFI ODT high on every
+//   rank once init is done, LiteDRAM's DFII_CONTROL_ODT), which is what lets
+//   MR1 RTT_nom / MR2 RTT_WR act. The harness only delays it with the command
+//   (dfi_cmd_delay); it no longer forces it (STATIC_ODT, retired 2026-12-03).
 //
-// WIDTHS. DRAM_BEAT_WIDTH is the DFI data width PER PHASE and is TWICE the DQ
-// width on DDR3 -- 64 over a 32-bit bus -- because a phase carries two
-// transfers. DRAM_DEVICE_WIDTH is the DQ bus itself. Conflating them produces a
-// 128-bit DFI word that the K7 PHY cannot consume; see dfi_flat_to_k7ddrphy.
-//
-// The PHY's calibration CSR bus passes straight through to the top, because the
-// PHY lives there. harness_csr owns the registers (DFI_TUNING and the
-// o_phy_csr_* indirection); this module just carries the wires.
+//   No in-harness init: scoria's mc_xddr3_init_sequencer runs JESD79-3F from
+//   reset release (dfi_init_complete tied high -- the k7ddrphy has no
+//   handshake), and harness STATUS.init_done reads the controller's init_done.
 
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
 module scoria_char_harness
-    // mem_char_pkg for mem_variant_e (harness_csr's o_mem_variant), scoria_pkg
-    // for memtype_e (the macro's memtype_i). The two enums encode the same
-    // field with different meanings -- MEMTYPE=0 is DDR3 here and DDR2 on
-    // pumice -- which is why the cast below is explicit rather than implicit.
     import mem_char_pkg::*;
-    import mc_common_pkg::*;  // family symbols (Vivado: no pkg-export honor)
-    import scoria_pkg::memtype_e;
+    import mc_common_pkg::*;   // Vivado: package export of family symbols is not honoured
+    import scoria_pkg::*;
 #(
     // ---- host ------------------------------------------------------------
-    parameter int CLKS_PER_BIT   = 695,     // 80 MHz / 115200 baud
-    // ---- geometry: the Genesys 2 board, 2 x MT41J256M16 ------------------
-    parameter int NUM_RANKS      = 1,
-    parameter int NUM_BANKS      = 8,
-    parameter int ROW_WIDTH      = 15,
-    parameter int COL_WIDTH      = 10,
-    parameter int DFI_RATE       = 4,       // = PHY nphases; DDR3 is 1:4 only
-    parameter int DRAM_BL        = 8,
-    parameter int DRAM_BEAT_WIDTH   = 64,   // DFI data PER PHASE (2 x DQ)
-    parameter int DRAM_DEVICE_WIDTH = 32,   // the DQ bus
+    parameter int CLKS_PER_BIT   = 868,     // 100 MHz / 115200 baud
+    // ---- geometry: 2 x MT41J256M16 on the Genesys 2 ----------------------
+    parameter int NUM_RANKS      = SCORIA_G2_NUM_RANKS,
+    parameter int NUM_BANKS      = SCORIA_G2_NUM_BANKS,
+    parameter int ROW_WIDTH      = SCORIA_G2_ROW_WIDTH,
+    parameter int COL_WIDTH      = SCORIA_G2_COL_WIDTH,
+    parameter int DFI_RATE       = SCORIA_G2_DFI_RATE,     // = k7ddrphy nphases
+    parameter int DRAM_BL        = SCORIA_G2_DRAM_BL,
+    parameter int DRAM_BEAT_WIDTH   = SCORIA_G2_DRAM_BEAT_WIDTH,   // DFI data per phase (2 x DQ)
+    parameter int DRAM_DEVICE_WIDTH = SCORIA_G2_DRAM_DEVICE_WIDTH, // the DQ bus
     parameter int AXI_ADDR_WIDTH = 32,
-    parameter int AXI_DATA_WIDTH = 64,      // host AXI; geared to the DFI word
+    // engines -> scoria host AXI. 256 = the DFI word (DRAM_BEAT_WIDTH *
+    // DFI_RATE): scoria_top_geared's width converters are generate-bypassed, as
+    // on granite's board (64 = its DFI word), so same-ID reads are not
+    // serialized by axi4_dwidth_converter_rd (one burst per ID in flight).
+    // One beat = one DFI word = one BL8 burst on the 32-bit DQ.
+    parameter int AXI_DATA_WIDTH = 256,
+    // mc_axi4_narrow_pack at the controller's host edge. On: at 256 bits the
+    // half-burst char families move 16-byte halves of the 32-byte burst as
+    // single narrow (AxSIZE 4) beats. Full-width traffic passes through it
+    // combinationally.
+    parameter bit NARROW_EN      = 1'b1,
+    parameter bit DUAL_ISSUE     = 1'b1,   // the row lane (scoria TASK-001 / scoria TASK-010), the FPGA SKU
     parameter int AXI_ID_WIDTH   = 8,
-    parameter int CLK_HZ         = 80_000_000,
-    // ---- tuning ranges ---------------------------------------------------
-    // 8, matching pumice, and NOT 15 -- for a reason worth recording.
-    // dfi_cmd_delay clamps sel_i to MAX_DELAY so an out-of-range CSR cannot
-    // index past its register file, and SEL_W is $clog2(MAX_DELAY+1). At
-    // MAX_DELAY=15 that is 4 bits, every value a 4-bit sel_i can hold is in
-    // range, and the clamp becomes a comparison that can never fire, which
-    // lint flags CMPCONST -- and this flow treats warnings as fatal. The
-    // right long-term fix is in the shared block (guard the clamp with a
-    // generate so it only exists when it can act); 8 is the value pumice
-    // already runs, so both boards sweep the same range and a tuple found on
-    // one means the same thing on the other.
+    parameter int CLK_HZ         = 100_000_000,
+    parameter int NUM_GEN        = 4,
+    // ---- tuning ranges (as scoria / pumice: 8 keeps the clamp live) -------
     parameter int CMD_MAX_DELAY  = 8,
     parameter int RDDATA_MAX_DELAY = 8,
     // ---- derived DFI bus widths -- do not override -----------------------
@@ -121,10 +126,10 @@ module scoria_char_harness
 );
 
     // =====================================================================
-    // Soft reset. harness_csr can pulse it to clear every instrument without
-    // a board power cycle -- and a runaway generator survives a soft reset
-    // unless the engines go down with it, which is why unit_aresetn gates the
-    // whole unit and not just the counters.
+    // Soft reset: harness_csr pulses it; it takes down the controller, the
+    // engines and the DFI delay lines, but not the UART, the config bridge or
+    // harness_csr (the host must be able to complete the write that pulsed it
+    // and read back why).
     // =====================================================================
     logic w_soft_reset_pulse;
     logic r_soft_rst_n;
@@ -153,8 +158,6 @@ module scoria_char_harness
         .CLKS_PER_BIT    (CLKS_PER_BIT)
     ) u_uart (
         .aclk     (aclk),
-        // NOT unit_aresetn: a soft reset must not drop the host link, or the
-        // host cannot read back why it pulsed one.
         .aresetn  (aresetn),
         .i_uart_rx(i_uart_rx),
         .o_uart_tx(o_uart_tx),
@@ -171,7 +174,8 @@ module scoria_char_harness
     );
 
     // =====================================================================
-    // Config decode: 1 x 3 (controller APB, harness_csr AXIL, chargen APB)
+    // Config decode: 1 x 3 (controller APB, harness_csr AXIL, chargen APB).
+    // scoria's generated bridge, reused: see the module header.
     // =====================================================================
     logic         apb_psel, apb_penable, apb_pwrite, apb_pready, apb_pslverr;
     logic [31:0]  apb_paddr_full, apb_pwdata, apb_prdata;
@@ -195,9 +199,13 @@ module scoria_char_harness
     logic        s1_bvalid, s1_bready, s1_arvalid, s1_arready;
     logic        s1_rvalid, s1_rready;
 
+    // NOT unit_aresetn. The soft reset is itself a write through this bridge;
+    // resetting the bridge under it drops that write's B and the host sees a
+    // failed write (found by the sim gate; scoria_char_harness has the same
+    // wiring, granite's harness keeps its bridge out of the soft reset).
     bridge_scoria_char_axil u_bridge (
         .aclk    (aclk),
-        .aresetn (unit_aresetn),
+        .aresetn (aresetn),
 
         .host_axi_awaddr (uart_awaddr),  .host_axi_awprot (uart_awprot),
         .host_axi_awvalid(uart_awvalid), .host_axi_awready(uart_awready),
@@ -210,6 +218,7 @@ module scoria_char_harness
         .host_axi_rdata  (uart_rdata),   .host_axi_rresp  (uart_rresp),
         .host_axi_rvalid (uart_rvalid),  .host_axi_rready (uart_rready),
 
+        // The controller window (scoria_csr), on the slave scoria named.
         .scoria_apb_PSEL   (apb_psel),    .scoria_apb_PADDR  (apb_paddr_full),
         .scoria_apb_PENABLE(apb_penable), .scoria_apb_PWRITE (apb_pwrite),
         .scoria_apb_PWDATA (apb_pwdata),  .scoria_apb_PSTRB  (apb_pstrb),
@@ -233,35 +242,18 @@ module scoria_char_harness
         .chargen_apb_PPROT  (cg_pprot),   .chargen_apb_PRDATA (cg_prdata),
         .chargen_apb_PREADY (cg_pready),  .chargen_apb_PSLVERR(cg_pslverr),
 
-        // UNMAPPED-ACCESS REPORTING, and it is wired on purpose. This bridge
-        // deliberately leaves pumice's debug_sram / dfi_mon_ram / obs_apb
-        // windows empty (see the .toml), so a host that still thinks they are
-        // there will reach the subtractive slave. irq is STICKY and addr holds
-        // the FIRST offending address, which is the right shape: a one-cycle
-        // pulse is gone before anyone can look, and this is precisely the
-        // access nobody expected.
-        //
-        // irq reaches an LED, so a stray access is visible from across the
-        // room during bring-up rather than being inferred from a wrong number.
-        // addr and count need a CSR to be READ, and harness_csr has no port
-        // for them -- a follow-up, not a blocker, because the LED already says
-        // "your address map is wrong" which is the part you cannot guess.
+        // Sticky unmapped-access report -> LED 1 (see scoria_char_harness).
         .unmapped_irq   (w_unmapped_irq),
         .unmapped_addr  (w_unmapped_addr),
         .unmapped_count (w_unmapped_count),
-        // Cleared by a soft reset, which is also what clears every instrument.
         .unmapped_clear (w_soft_reset_pulse)
     );
 
     // =====================================================================
-    // harness_csr -- board control, DFI tuning, perf readback
+    // harness_csr -- board control, DFI tuning, PHY CSR indirection, perf
     // =====================================================================
     logic        w_perf_clear, w_perf_freeze;
     logic [3:0]  w_cmd_delay_sel, w_rddata_delay_sel;
-    logic [7:0]  w_t_phy_wrlat, w_t_rddata_en;
-    logic        w_rd_in_order;
-    logic [3:0]  w_cap_lookahead_max, w_cap_synth_mask;
-    mem_variant_e w_mem_variant;
     logic        w_obs_hist_metric, w_obs_hist_bus_sel;
     logic [3:0]  w_obs_hist_bin;
     logic [2:0]  w_obs_hist_stat;
@@ -273,17 +265,21 @@ module scoria_char_harness
     logic        w_gen_wr_done, w_gen_rd_done, w_gen_any_error, w_gen_crc_match;
     logic        w_rd_dbg_valid, w_rd_dbg_mismatch;
     logic [AXI_DATA_WIDTH-1:0] w_rd_dbg_actual, w_rd_dbg_expected;
-    logic        w_timer_clear_pulse;
-    logic [31:0] w_timer_expected_beats;
-    logic [15:0] w_rd_resp_delay_cyc, w_wr_resp_delay_cyc;
     logic        w_clear_stats_pulse, w_freeze_trace;
+    logic        w_init_done;
+    logic        w_timer_clear_pulse;
+    logic        w_timer_done, w_timer_running, w_timer_pass;
+    logic [63:0] w_timer_cycles;
+    logic [63:0] w_timer_r_first, w_timer_r_last;
+    logic [63:0] w_timer_w_first, w_timer_w_last;
 
     harness_csr #(
         .AW                (32),
         .DW                (32),
         .AXI_ID_WIDTH      (AXI_ID_WIDTH),
-        // "DDR3", where pumice's default is "DDR2". The host reads this to
-        // confirm it is talking to the build it thinks it is.
+        // "DDR3", as scoria: the identity of the HARNESS. Which DDR3
+        // controller sits behind it is the controller window's ID register
+        // (scoria_csr ID.module_id = 0xD2), which the host checks too.
         .BUILD_ID          (32'h4444_5233),
         .BUILD_VERSION     (1),
         .CFG_DFI_RATE      (DFI_RATE),
@@ -291,14 +287,12 @@ module scoria_char_harness
         .CFG_ROW_WIDTH     (ROW_WIDTH),
         .CFG_BANK_WIDTH    ($clog2(NUM_BANKS)),
         .CFG_AXI_DATA_W    (AXI_DATA_WIDTH),
-        // The two widths kept apart, which is the whole point of today's fix:
-        // BEAT is the per-phase DFI slice, DEVICE is the DQ bus.
         .CFG_DRAM_BEAT_W   (DRAM_BEAT_WIDTH),
         .CFG_DRAM_DEVICE_W (DRAM_DEVICE_WIDTH),
         .CFG_CLK_HZ        (CLK_HZ)
-    ) u_csr (
+    ) u_harness_csr (
         .aclk    (aclk),
-        .aresetn (aresetn),          // survives a soft reset, like the UART
+        .aresetn (aresetn),
         .s_awaddr (s1_awaddr),  .s_awprot (s1_awprot),
         .s_awvalid(s1_awvalid), .s_awready(s1_awready),
         .s_wdata  (s1_wdata),   .s_wstrb  (s1_wstrb),
@@ -316,28 +310,28 @@ module scoria_char_harness
         .i_rd_done           (w_gen_rd_done),
         .i_wr_error          (w_gen_any_error),
         .i_rd_error          (w_gen_any_error | w_rd_dbg_mismatch),
-        // No in-harness init sequencer: scoria's own init_sequencer runs the
-        // JEDEC sequence and the host polls it over the controller APB window.
-        .i_init_done         (1'b1),
-        .i_init_fail         (1'b0),
+        .i_init_done         (w_init_done),
+        .i_init_fail         (1'b0),       // scoria_core reports no init failure
         .i_dbg_wr_ptr        (32'h0),      // no trace SRAM in this harness
         .i_dbg_overflow      (1'b0),
         .i_dbg_clear_busy    (1'b0),
         .i_crc_match         (w_gen_crc_match),
 
+        // The characterization timer (below): the per-direction windows the
+        // host's char profiles divide bytes by, as granite's harness has them.
         .o_timer_clear_pulse    (w_timer_clear_pulse),
-        .o_timer_expected_beats (w_timer_expected_beats),
-        .i_timer_done    (1'b0),
-        .i_timer_running (1'b0),
-        .i_timer_pass    (1'b0),
-        .i_timer_cycles  (64'h0),
-        .i_timer_r_first (64'h0),
-        .i_timer_r_last  (64'h0),
-        .i_timer_w_first (64'h0),
-        .i_timer_w_last  (64'h0),
+        .o_timer_expected_beats (),
+        .i_timer_done    (w_timer_done),
+        .i_timer_running (w_timer_running),
+        .i_timer_pass    (w_timer_pass),
+        .i_timer_cycles  (w_timer_cycles),
+        .i_timer_r_first (w_timer_r_first),
+        .i_timer_r_last  (w_timer_r_last),
+        .i_timer_w_first (w_timer_w_first),
+        .i_timer_w_last  (w_timer_w_last),
 
-        .o_rd_resp_delay_cyc (w_rd_resp_delay_cyc),
-        .o_wr_resp_delay_cyc (w_wr_resp_delay_cyc),
+        .o_rd_resp_delay_cyc (),
+        .o_wr_resp_delay_cyc (),
         .o_perf_clear        (w_perf_clear),
         .o_perf_freeze       (w_perf_freeze),
 
@@ -354,12 +348,14 @@ module scoria_char_harness
         .i_obs_wr_hist_count (w_wr_hist_count),
         .i_obs_wr_hist_total (w_wr_hist_total),
 
-        .o_mem_variant       (w_mem_variant),
-        .o_t_phy_wrlat       (w_t_phy_wrlat),
-        .o_t_rddata_en       (w_t_rddata_en),
-        .o_rd_in_order       (w_rd_in_order),
-        .o_cap_lookahead_max (w_cap_lookahead_max),
-        .o_cap_synth_mask    (w_cap_synth_mask),
+        // CTRLR_CFG / CTRLR_CAP drive pumice-era controller ports; scoria takes
+        // its PHY timing, memtype and scheduler knobs from its own CSR block.
+        .o_mem_variant       (),
+        .o_t_phy_wrlat       (),
+        .o_t_rddata_en       (),
+        .o_rd_in_order       (),
+        .o_cap_lookahead_max (),
+        .o_cap_synth_mask    (),
         .o_cmd_delay         (w_cmd_delay_sel),
         .o_rddata_delay      (w_rddata_delay_sel),
         .o_phy_csr_adr       (o_phy_csr_adr),
@@ -369,7 +365,7 @@ module scoria_char_harness
     );
 
     // =====================================================================
-    // The scoria char macro: engine + controller + APB shim
+    // The scoria char macro: engines + APB shim + scoria_top_geared
     // =====================================================================
     logic [DFI_ADDR_BUS_W-1:0]  w_c_dfi_address;
     logic [DFI_BANK_BUS_W-1:0]  w_c_dfi_bank;
@@ -389,7 +385,10 @@ module scoria_char_harness
         .DFI_RATE          (DFI_RATE),
         .DRAM_BEAT_WIDTH   (DRAM_BEAT_WIDTH),
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
-        .DRAM_BL           (DRAM_BL)
+        .DRAM_BL           (DRAM_BL),
+        .NARROW_EN         (NARROW_EN),
+        .DUAL_ISSUE        (DUAL_ISSUE),
+        .NUM_GEN           (NUM_GEN)
     ) u_macro (
         .mc_clk   (aclk),
         .mc_rst_n (unit_aresetn),
@@ -425,61 +424,29 @@ module scoria_char_harness
         .s_apb_PRDATA (apb_prdata),
         .s_apb_PSLVERR(apb_pslverr),
 
-        // Command/control DFI leaves through dfi_cmd_delay below; write DATA
-        // and the DDR3 control pins go straight out. Delaying the command
-        // stream without the data would break their alignment, which is why
-        // dfi_cmd_delay carries rddata_en with the commands and the write data
-        // is not delayed at all -- the PHY's own write latency covers it.
-        .dfi_address_o   (w_c_dfi_address),
-        .dfi_bank_o      (w_c_dfi_bank),
-        .dfi_cas_n_o     (w_c_dfi_cas_n),
-        .dfi_ras_n_o     (w_c_dfi_ras_n),
-        .dfi_we_n_o      (w_c_dfi_we_n),
-        .dfi_cs_n_o      (w_c_dfi_cs_n),
-        .dfi_cke_o       (w_c_dfi_cke),
-        .dfi_odt_o       (w_c_dfi_odt),
+        .init_done_o  (w_init_done),
+
+        .dfi_address_o     (w_c_dfi_address),
+        .dfi_bank_o        (w_c_dfi_bank),
+        .dfi_cas_n_o       (w_c_dfi_cas_n),
+        .dfi_ras_n_o       (w_c_dfi_ras_n),
+        .dfi_we_n_o        (w_c_dfi_we_n),
+        .dfi_cs_n_o        (w_c_dfi_cs_n),
+        .dfi_cke_o         (w_c_dfi_cke),
+        .dfi_odt_o         (w_c_dfi_odt),
+        .dfi_reset_n_o     (o_dfi_reset_n),
         .dfi_wrdata_o      (o_dfi_wrdata),
         .dfi_wrdata_en_o   (o_dfi_wrdata_en),
         .dfi_wrdata_mask_o (o_dfi_wrdata_mask),
         .dfi_rddata_en_o   (w_c_dfi_rddata_en),
         .dfi_rddata_i      (w_dfi_rddata_dly),
         .dfi_rddata_valid_i(i_dfi_rddata_valid),
-        .dfi_dram_clk_disable_o (),         // no low-power path on this build
         .dfi_init_start_o  (),
-        // The PHY has no init handshake of its own; scoria's init_sequencer
-        // drives the JEDEC sequence onto the command bus directly, so this is
-        // tied complete. On the DV side the BFM's set_init_complete() plays
-        // the same role.
+        // The k7ddrphy has no init handshake: init starts at reset release.
         .dfi_init_complete_i (1'b1),
-        .dfi_reset_n_o     (o_dfi_reset_n),
-        // Driven by the controller, constant at one rank -- see scoria
-        // TASK-005. Not wired to the PHY: K7DDRPHY has no per-data-phase CS
-        // port, so they terminate here rather than being tied off in the top.
-        .dfi_wrdata_cs_n_o (),
-        .dfi_rddata_cs_n_o (),
-        .dfi_phylvl_req_cs_n_o (),
-        .dfi_phylvl_ack_cs_n_i ('0),
-        // Write leveling: the SEARCH runs in the HOST (scoria design decision
-        // D2), driving the PHY's wlevel_en / wlevel_strobe CSRs. The
-        // controller-side leveling interface is therefore unused on this build.
-        .dfi_phy_wrlvl_cs_n_o (),
-        .dfi_wrlvl_strobe_o   (),
-        .dfi_prime_dq_i       (1'b0),
-        .dfi_ctrlupd_req_o    (),
-        .dfi_ctrlupd_ack_i    (1'b1),
-        .dfi_phyupd_req_i     (1'b0),
-        .dfi_phyupd_ack_o     (),
-        .dfi_phyupd_type_i    ('0),
-
-        .memtype_i           (memtype_e'(w_mem_variant)),
-        .t_phy_wrlat_i       (w_t_phy_wrlat),
-        .t_rddata_en_i       (w_t_rddata_en),
-        .rd_in_order_i       (w_rd_in_order),
-        .cap_lookahead_max_i (w_cap_lookahead_max),
-        .cap_synth_mask_i    (w_cap_synth_mask),
 
         .rd_dbg_valid    (w_rd_dbg_valid),
-        .rd_dbg_ready    (1'b1),            // always accept
+        .rd_dbg_ready    (1'b1),
         .rd_dbg_actual   (w_rd_dbg_actual),
         .rd_dbg_expected (w_rd_dbg_expected),
         .rd_dbg_mismatch (w_rd_dbg_mismatch),
@@ -500,7 +467,9 @@ module scoria_char_harness
     );
 
     // =====================================================================
-    // The two tuning delay lines. sel=0 is passthrough on both.
+    // Command-side tuning delay. sel=0 is a passthrough. Carries the command,
+    // CKE, ODT and rddata_en together; NOT the write path (wrdata_en /
+    // wrdata), whose placement is t_phy_wrlat's and t_phy_wrdata's job.
     // =====================================================================
     dfi_cmd_delay #(
         .DFI_ADDR_BUS_W (DFI_ADDR_BUS_W),
@@ -533,12 +502,13 @@ module scoria_char_harness
         .o_rddata_en (o_dfi_rddata_en)
     );
 
-    // Read-side mirror: realign the PHY's read DATA with its late
-    // rddata_valid, so the controller's valid-gated aligner captures the right
-    // beats. On DDR2 an on-silicon ILA showed the data leading the valid by
-    // about read_latency cycles and this is what fixed it
-    // (project_ddr2_ila_read_valid_skew). The DDR3 PHY is a different one and
-    // its skew is unmeasured -- which is the point of making it a CSR.
+    // =====================================================================
+    // Read-data tuning delay (sel=0 passthrough). On the k7ddrphy with
+    // t_rddata_en = 0 the PHY's rddata_valid already marks its data (both
+    // read_latency = 8 cycles after the command / enable), so the board point
+    // is 0; the knob stays for bring-up, where a whole-cycle skew is found by
+    // sweeping it.
+    // =====================================================================
     dfi_rddata_delay #(
         .DFI_DATA_WIDTH (DFI_DATA_WIDTH),
         .MAX_DELAY      (RDDATA_MAX_DELAY)
@@ -551,23 +521,107 @@ module scoria_char_harness
     );
 
     // =====================================================================
-    // Board status
+    // Characterization timer -- granite_char_harness's block, unchanged, so
+    // a scoria window and a granite window are the same measurement. Free-
+    // running cycle count from the first GO after TIMER_CTRL.clear until
+    // every kicked direction is done; each direction stamps its own GO
+    // (w/r_first) and DONE (w/r_last), and the host takes last - first per
+    // direction (pumice_char.measure*). Without it the only window is the
+    // bus meters', which includes the UART GO write and the last DONE poll.
     // =====================================================================
-    // The driver takes a PACKED status bus and owns the slow-clock update and
-    // the CDC; it does not interpret the bits. Genesys 2 exposes 8 LEDs where
-    // the Nexys A7 has 16, so NUM_LEDS is 8 and the map is correspondingly
-    // tighter -- the bits chosen are the ones a bring-up session reads from
-    // across the room.
+    logic [63:0] r_cycles;
+    logic        r_running, r_done;
+    logic [63:0] r_w_first, r_w_last, r_r_first, r_r_last;
+    logic        r_w_first_valid, r_r_first_valid;
+    logic        r_w_last_valid, r_r_last_valid;
+    logic        r_wr_kicked, r_rd_kicked;
+
+    logic w_run_start;
+    assign w_run_start = w_gen_wr_started | w_gen_rd_started;
+
+    logic w_all_kicked_done;
+    assign w_all_kicked_done = (r_wr_kicked | r_rd_kicked)
+                             & (~r_wr_kicked | w_gen_wr_done)
+                             & (~r_rd_kicked | w_gen_rd_done);
+
+    `ALWAYS_FF_RST(aclk, unit_aresetn,
+        if (`RST_ASSERTED(unit_aresetn)) begin
+            r_cycles        <= '0;
+            r_running       <= 1'b0;
+            r_done          <= 1'b0;
+            r_w_first       <= '0; r_w_last <= '0;
+            r_r_first       <= '0; r_r_last <= '0;
+            r_w_first_valid <= 1'b0;
+            r_r_first_valid <= 1'b0;
+            r_w_last_valid  <= 1'b0;
+            r_r_last_valid  <= 1'b0;
+            r_wr_kicked     <= 1'b0;
+            r_rd_kicked     <= 1'b0;
+        end else if (w_timer_clear_pulse) begin
+            r_cycles        <= '0;
+            r_running       <= 1'b0;
+            r_done          <= 1'b0;
+            r_w_first       <= '0; r_w_last <= '0;
+            r_r_first       <= '0; r_r_last <= '0;
+            r_w_first_valid <= 1'b0;
+            r_r_first_valid <= 1'b0;
+            r_w_last_valid  <= 1'b0;
+            r_r_last_valid  <= 1'b0;
+            r_wr_kicked     <= 1'b0;
+            r_rd_kicked     <= 1'b0;
+        end else begin
+            if (w_gen_wr_started) r_wr_kicked <= 1'b1;
+            if (w_gen_rd_started) r_rd_kicked <= 1'b1;
+            if (w_run_start && !r_running) r_running <= 1'b1;
+            if (w_gen_wr_started && !r_w_first_valid) begin
+                r_w_first       <= r_cycles;
+                r_w_first_valid <= 1'b1;
+            end
+            if (w_gen_rd_started && !r_r_first_valid) begin
+                r_r_first       <= r_cycles;
+                r_r_first_valid <= 1'b1;
+            end
+            if (r_running) begin
+                r_cycles <= r_cycles + 64'd1;
+                if (w_gen_wr_done && !r_w_last_valid) begin
+                    r_w_last       <= r_cycles;
+                    r_w_last_valid <= 1'b1;
+                end
+                if (w_gen_rd_done && !r_r_last_valid) begin
+                    r_r_last       <= r_cycles;
+                    r_r_last_valid <= 1'b1;
+                end
+                if (w_all_kicked_done) begin
+                    r_running <= 1'b0;
+                    r_done    <= 1'b1;
+                end
+            end
+        end
+    )
+
+    assign w_timer_cycles  = r_cycles;
+    assign w_timer_running = r_running;
+    assign w_timer_done    = r_done;
+    assign w_timer_pass    = r_done & ~w_gen_any_error & ~w_rd_dbg_mismatch
+                           & w_gen_crc_match;
+    assign w_timer_w_first = r_w_first;
+    assign w_timer_w_last  = r_w_last;
+    assign w_timer_r_first = r_r_first;
+    assign w_timer_r_last  = r_r_last;
+
+    // =====================================================================
+    // Board status: 8 LEDs, read from across the room during bring-up.
+    // =====================================================================
     logic [7:0] w_led_status;
     assign w_led_status = {
         w_gen_any_error | w_rd_dbg_mismatch | w_unmapped_irq,  // 7: wrong
         w_rd_dbg_mismatch,                    // 6: and it was read DATA
         w_gen_rd_done,                        // 5: read phase finished
         w_gen_wr_done,                        // 4: write phase finished
-        w_gen_rd_started,                     // 3: reads running
-        w_gen_wr_started,                     // 2: writes running
+        w_gen_wr_started | w_gen_rd_started,  // 3: traffic running
+        w_init_done,                          // 2: DDR3 init complete
         w_unmapped_irq,                       // 1: STRAY ACCESS -- host map wrong
-        unit_aresetn                          // 0: out of reset (heartbeat)
+        unit_aresetn                          // 0: out of reset
     };
 
     led_status_driver #(
@@ -579,5 +633,12 @@ module scoria_char_harness
         .i_status (w_led_status),
         .o_led    (o_led)
     );
+
+    // Debug-only observability with no CSR port (the unmapped address /
+    // count, the read-debug words) -- kept for an ILA, not read by the host.
+    logic w_unused;
+    assign w_unused = ^{w_unmapped_addr, w_unmapped_count, w_rd_dbg_valid,
+                        w_rd_dbg_actual, w_rd_dbg_expected, w_obs_hist_bus_sel,
+                        w_clear_stats_pulse, w_freeze_trace};
 
 endmodule : scoria_char_harness

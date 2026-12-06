@@ -101,7 +101,7 @@ margins:
 lists:
   lot: true    # List of Tables
   lof: true    # List of Figures
-  low: false   # List of Waveforms (HAS has no detailed timing diagrams in v0.1)
+  low: false   # List of Waveforms (no timing diagrams in this book)
 
 # Title page configuration
 title_page:
@@ -110,8 +110,8 @@ title_page:
   logo_width: 2.5
   company: "RTL Design Sherpa"
   title: "DDR3 / LPDDR3 Family Controller"
-  subtitle: "Hardware Architecture Specification 0.9"
-  date: "October 3, 2026"
+  subtitle: "Hardware Architecture Specification 0.13"
+  date: "December 5, 2026"
   company_color: primary
   title_color: secondary
   company_size: 20

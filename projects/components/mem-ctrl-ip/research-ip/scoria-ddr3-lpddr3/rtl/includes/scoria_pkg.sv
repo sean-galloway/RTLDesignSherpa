@@ -31,4 +31,22 @@ package scoria_pkg;
     import mc_common_pkg::*;
     export mc_common_pkg::*;
 
+    // ---- the Genesys2 board point (scoria TASK-010) ----------------------
+    // The board build's geometry and clock, as gabbro_pkg carries them for
+    // gabbro: 2 x MT41J256M16 (32-bit DQ, 1 GiB) behind the LiteDRAM k7ddrphy
+    // at 1:4, 100 MHz controller / 400 MHz CK. The board harness and the sim
+    // gate take their defaults from here; scoria_core / scoria_top keep their
+    // own (sim) defaults.
+    parameter int SCORIA_G2_NUM_RANKS         = 1;
+    parameter int SCORIA_G2_NUM_BANKS         = 8;
+    parameter int SCORIA_G2_ROW_WIDTH         = 15;   // 32K rows (A0-A14)
+    parameter int SCORIA_G2_COL_WIDTH         = 10;   // 1K columns
+    parameter int SCORIA_G2_DFI_RATE          = 4;    // = k7ddrphy nphases
+    parameter int SCORIA_G2_DRAM_BEAT_WIDTH   = 64;   // DFI data per phase (2 x DQ)
+    parameter int SCORIA_G2_DRAM_DEVICE_WIDTH = 32;   // the DQ bus
+    parameter int SCORIA_G2_DRAM_BL           = 8;
+    parameter int SCORIA_G2_ACLK_MHZ          = 100;
+    // CAM store depth per direction on the board build (pumice MC-031's 16)
+    parameter int SCORIA_G2_NUM_ENTRIES       = 16;
+
 endpackage : scoria_pkg

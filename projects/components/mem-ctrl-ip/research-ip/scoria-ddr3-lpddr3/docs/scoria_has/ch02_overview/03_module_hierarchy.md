@@ -23,81 +23,98 @@
 
 # Module Hierarchy
 
-## Planned hierarchy
+## Hierarchy
 
-scoria mirrors pumice's three-tier shape — FUBs under macros under a top — with
-the `scoria_` prefix replacing `pumice_`. The table below is the planned module
-list with its marking; it is a specification, and the RTL is expected to match
-it or this document to be corrected.
+Scoria is pumice's composition with the DDR3 children gabbro wires. Every
+module below except the three scoria tops, `scoria_pkg` and the `scoria_csr`
+description is common-ip. Scoria owns the tops, the package, the RDL and the
+parameter choices, as pumice does.
 
-### Top and macro tier
+```
+SoC level
++-- scoria_top_geared                 <- optional host-width wrapper
+    +-- scoria_top                    <- scoria_csr (PeakRDL) + scoria_core
+        +-- scoria_csr
+        +-- scoria_core
+            +-- mc_axi4_plane         <- host AXI, address map, return ring
+            |   +-- mc_wr_splitter, mc_axi_burst_chopper
+            |   +-- mc_wr_intake, mc_rd_intake      (each with mc_addr_mapper)
+            |   +-- mc_rd_return_ring
+            +-- mc_storage_plane      <- pooled CAM store
+            |   +-- mc_wr_data_cam, mc_rd_cmd_cam
+            +-- mc_xddr3_init_sequencer   <- core level, as gabbro
+            +-- mc_xddr3_mode_register    <- core level, as gabbro
+            +-- mc_xddr3_refresh_ctrl     <- core level, as gabbro
+            +-- mc_scheduler_plane    <- HAS_INIT_SEQUENCER 0, HAS_MODE_REGISTER 0,
+            |   |                        HAS_REFRESH_CTRL 0, HAS_ZQ 1
+            |   +-- mc_page_policy
+            |   +-- mc_bank_timers (mc_bank_timer per rank, bank), mc_global_timers
+            |   +-- mc_cmd_arb_frfcfs (+ mc_row_lane)   SCHED_CORE = FRFCFS, default
+            |   |   or mc_cmd_arb_bank                  SCHED_CORE = BANK_PICK
+            |   +-- command FIFO to the DFI plane
+            +-- mc_xddr3_training_plane
+            |   +-- mc_xddr3_zq_ctrl      (ZQCS on the scheduler's ZQ port)
+            |   +-- mc_xddr3_wrlvl_ifc    (DFI v3.1 leveling pins)
+            |   +-- mc_training_shell
+            +-- mc_rowhammer_guard    <- Planned (MC-040), build option
+            +-- mc_dfi_3p1_plane
+            |   +-- mc_dfi_cdc
+            |   +-- mc_dfi_3p1_cmd_path (mc_xddr3_dfi_cmd_formatter; a second one for the row lane)
+            |   +-- mc_dfi_wr_serializer, mc_dfi_rd_aligner
+            +-- mc_ocelus_plane       <- HAS_MON build option (default 0)
+```
 
-| scoria module | pumice counterpart | Marking |
-|---|---|---|
-| `scoria_top` | `pumice_top` | INHERITED (structure) |
-| `scoria_top_geared` | `pumice_top_geared` | INHERITED — the host/DRAM width-gearing wrapper |
-| `scoria_core` | `pumice_core` | INHERITED |
-| `scoria_axi4_plane` | `pumice_axi4_ifc` | INHERITED |
-| `scoria_scheduler_plane` | `pumice_mem_cmd_scheduler` | MODIFIED — must admit ZQ maintenance demand |
-| `scoria_dfi_plane` | `pumice_dfi_plane` | MODIFIED — v3.1 control surface |
+## What TASK-010 changed
 
-: Table 2.1: Top and macro tier
+| Before TASK-010 | Now (working tree) | Evidence |
+|---------------------------------------------------|--------------------------------------------|---------------|
+| `scoria_scheduler_plane` wrapped `mc_scheduler_plane` with the init, mode-register and refresh children and `scoria_page_policy` | the DDR3 children at core level and `mc_scheduler_plane` instantiated directly, with `HAS_INIT_SEQUENCER`, `HAS_MODE_REGISTER` and `HAS_REFRESH_CTRL` 0 and `HAS_ZQ` 1, as `gabbro_core.sv:991-1141` | `scoria_core.sv:810-1145`, the parameters at `:937-941`; the wrapper is deleted |
+| `scoria_page_policy` | common `mc_page_policy`, built inside the plane (`HAS_PAGE_POLICY` default 1, `mc_scheduler_plane.sv:112`) | `scoria_page_policy` deleted |
+| pick core fixed by the wrapper | `SCHED_CORE` parameter: FR-FCFS default, BANK_PICK selectable, as `pumice_core.sv:66` | `scoria_core.sv:102` |
+| no Ocelus plane | `mc_ocelus_plane` under `HAS_MON` (default 0) | `scoria_core.sv:1354-1446` |
+| `scoria_cmd_arbiter`, `scoria_addr_mapper`, `scoria_powerdown_ctrl`, `scoria_dfi_signal_pack` in `rtl/fub`, none instantiated | deleted, with their `.f` files, tests and the `formal/scoria/cmd_arbiter` and `addr_mapper` proofs | `rtl/fub/` is empty |
+| `scoria_top` had no `dfi_cke_o` | CKE presented on the DFI command interface, as `gabbro_core.sv:345`, `:498` | `scoria_core.sv:517`; `scoria_top.sv:152` |
+| DFI `dfi_odt` never asserted (the formatter's ODT is constant 0) | static ODT after init, `odt_static_i & init_done`, ORed with the plane's ODT, as `gabbro_core.sv:1466-1488` | `scoria_core.sv:1302-1323` |
+| no DFI 3.1 write-data offset | gabbro's `tphy_wrdata` delay line, `PHY_TIMING.t_phy_wrdata` | `scoria_core.sv:1325-1348` |
+| `scoria_core` synchronized its own resets | one `reset_sync` per clock domain in `scoria_top`; the core uses its resets as given | `scoria_top.sv:223-247` |
 
-### FUB tier, inherited unchanged
+: What TASK-010 changed in scoria
 
-`addr_mapper`, `bank_timer`, `scoria_bank_timers`, `global_timers` (in its
-fixed form — see Chapter 2.2), `scoria_cmd_arbiter`, `scoria_page_policy`,
-`scoria_rd_cmd_cam`, `scoria_wr_data_cam`, `scoria_rd_intake`,
-`scoria_wr_intake`, `scoria_wr_splitter`, `scoria_rd_return_ring`,
-`scoria_axi_burst_chopper`, `scoria_dfi_cdc`, `scoria_dfi_cmd_path`,
-`scoria_dfi_rd_aligner`, `scoria_dfi_wr_serializer`,
-`scoria_cmd_history_checker`, and **`powerdown_ctrl`** -- power-down is CKE
-plus `SRE`/`SRX` on this PHY family, so only the new command encodings
-change, and **`dfi_signal_pack`** -- a pure registered pipeline stage whose
-packed signals v3.1 does not touch.
+## Plane groupings
 
-That is 20 of the 24 FUBs carried over with no functional change; the count
-was 21 through v0.8, and `refresh_ctrl` is the one that moved — into the
-modified table below, for TASK-001's Modes A/B (Ch 3.4). The command
-history checker is worth naming explicitly: it is the verification-side block
-that independently re-derives JEDEC spacing from the issued command stream, and
-it must grow DDR3's parameters, but its mechanism is inherited.
+| Plane / block | Owner | Microarchitecture |
+|--------------------------------|----------------------------|------------------------------------|
+| `mc_axi4_plane` | common-ip | common MAS chapter 2 |
+| `mc_storage_plane` | common-ip | common MAS chapter 3 |
+| `mc_scheduler_plane` | common-ip | common MAS chapter 4 |
+| `mc_xddr3_*` init, mode register, refresh | common-ip (from scoria via gabbro TASK-001) | scoria MAS (this family member is their origin) |
+| `mc_xddr3_training_plane` | common-ip | scoria MAS; shell in common MAS chapter 5 |
+| `mc_dfi_3p1_plane` | common-ip | common MAS chapter 8 |
+| `mc_ocelus_plane` | common-ip | common MAS chapter 11 |
+| `scoria_core`, tops, `scoria_csr` | scoria | scoria MAS |
 
-### FUB tier, modified
+: Plane ownership
 
-| Module | Why it changes | Detail |
-|---|---|---|
-| `init_sequencer` | DDR3 adds a `RESET#` pin and a four-register MR set | Ch 3.2 |
-| `mode_register` | MR0-MR3 replaces MR0-MR2 plus EMRS3 | Ch 3.2 |
-| `dfi_cmd_formatter` | new command encodings: `ZQCL`, `ZQCS`, `PREA` | Ch 3.2 |
-| `refresh_ctrl` | TASK-001 Modes A/B — elastic pull-in/postpone streaks and the TCR tREFI derate behind CSRs. The `REFpb` rotor and the JEDEC ±8 credit accumulator are inherited unchanged | Ch 3.4 |
+## Memtype-conditional logic
 
-: Table 2.2: Modified FUBs
+Memtype (`MEMTYPE_DDR3` or `MEMTYPE_LPDDR3`, the family `memtype_e`) is a
+runtime CSR (`PHY_TIMING.memtype`). The memtype branches live in the DDR3
+init sequencer and mode register (MR decode differs), the command formatter
+(DDR3 RAS/CAS/WE pins against the LPDDR3 CA bus), the refresh controller's
+`REFpb` mode (LPDDR3 only), and the training plane (write leveling is DDR3
+only). The Genesys 2 target is DDR3; LPDDR3 has no board and its paths are
+simulation-only.
 
-### FUB tier, new
+## Clock-domain crossings
 
-| Module | Purpose |
-|---|---|
-| `scoria_zq_ctrl` | issues `ZQCS` periodically as maintenance traffic; interval a runtime CSR; CSR-selectable placement policy (TASK-001 Mode C). `ZQCL` is init-only and belongs to the init sequencer |
-| `scoria_wrlvl_ifc` | the write-leveling interface: DFI leveling handshake, MR1 write path, `tWL*` window enforcement, `*_STATS` telemetry. **No search loop** |
-
-: Table 2.3: New FUBs
-
-## Naming, and the package
-
-Per decision D3, scoria gets its own `scoria_pkg` with a one-bit memtype enum
-covering `{DDR3, LPDDR3}`. It does not extend `pumice_pkg`, whose `memtype_e` is
-one bit wide and already spent on `{DDR2, LPDDR2}` — widening it would change a
-CSR in a design that is measured and shipping, for a controller whose RTL did
-not exist yet. The trade was wrong in that direction then, and scoria having
-RTL now does not make it right: widening a shipping CSR costs the same today.
-
-When the DDR4/LPDDR4 controller begins, a shared `mem_ctrl_pkg` with a two-bit
-memtype becomes worth the migration, and both existing controllers move to it
-together. That is the right time because the cost is paid once with three
-members to amortise it, rather than twice.
-
-**Note:** this means `scoria_pkg` and `pumice_pkg` will contain near-identical
-type definitions for a period. That duplication is deliberate and time-boxed,
-and it is recorded here so it is not mistaken for an oversight and "fixed" by
-someone widening pumice's CSR.
+One datapath crossing, inside `mc_dfi_3p1_plane` (`mc_dfi_cdc`, async gaxi
+FIFOs; `mc_dfi_3p1_plane.sv:269`). Everything above it runs on `aclk`,
+everything below on `dfi_clk`. The write-leveling prime-DQ sample and
+`RESET#` / CKE are quasi-static levels across the boundary; gabbro documents
+the same treatment (`gabbro_core.sv:39-43`) and scoria's header repeats it
+(`scoria_core.sv:56-58`). Scoria takes gabbro's `DFI_CDC_EN` option
+(`scoria_core.sv:143`): the default 1 builds the crossing; 0 builds one clock
+with synchronous FIFOs for a board where `aclk` and `dfi_clk` are one net,
+which is how the Genesys 2 harness builds it (`scoria_char_macro.sv`, the
+`DFI_CDC_EN (1'b0)` override). With the crossing compiled out the static-ODT
+level is one register instead of a synchronizer (`scoria_core.sv:1308-1322`).

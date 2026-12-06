@@ -236,6 +236,17 @@ class ScoriaCoreTB:
                   'sched_wr_batch_max_i', 'sched_wr_low_wm_i',
                   'sched_prio_sub_i', 'sched_qos_en_i', 'sched_age_thresh_i'):
             getattr(d, s).value = 0
+        # scoria TASK-010: the row lane off (SCHED_POLICY.dual_issue reset),
+        # the fast read release on (SCHED_POLICY.fast_rd_release reset).
+        d.dual_issue_en_i.value = 0
+        d.fast_rd_en_i.value = 1
+        d.ref_elastic_en_i.value = 0
+        d.ref_pullin_idle_streak_i.value = 16
+        d.ref_postpone_demand_streak_i.value = 1
+        d.ref_tcr_en_i.value = 0
+        d.ref_trefi_derate_i.value = 0
+        d.zq_placement_i.value = 0
+        d.zq_overdue_max_i.value = 0
         # ROW_MAJOR, matching the AddressMapping above and ADDR_MAP's reset
         # value. The minimum legal value is log2(DRAM_BL) -- see BUG-022 and
         # the addr_mapper header; COL_WIDTH is the other end of the range.
@@ -248,6 +259,9 @@ class ScoriaCoreTB:
         d.t_rc_i.value = p['tRC']
         d.t_wr_i.value = p['tWR']
         d.t_rtp_i.value = p['tRTP']
+        # TIMINGS_RP_AP (MC-020): the self-close's tRP per path = the shared tRP
+        d.t_rp_ap_rd_i.value = p['tRP']
+        d.t_rp_ap_wr_i.value = p['tRP']
         d.t_faw_i.value = p['tFAW']
         d.t_rrd_i.value = p['tRRD']
         d.t_wtr_i.value = p['tWTR']
@@ -302,6 +316,11 @@ class ScoriaCoreTB:
         # command on DFI phase 0; the board tunes these from the CSR.
         d.rd_phase_i.value = 0
         d.wr_phase_i.value = 0
+        d.row_phase_i.value = 0
+        # DFI 3.1 tphy_wrdata 0 (data with its enable, the BFM's default
+        # contract) and static ODT on (PHY_TIMING.odt_static reset).
+        d.t_phy_wrdata_i.value = 0
+        d.odt_static_i.value = 1
         d.t_phy_wrlat_i.value = 0
         d.t_rddata_en_i.value = 0
         d.gear_i.value = 2            # log2(DFI_RATE) = full rate

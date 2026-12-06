@@ -23,52 +23,67 @@
 
 # Document Conventions
 
-## Block marking
+## Status marking
 
-Every block carries exactly one marking, and the block diagram colours match:
+Every block, port group and mode in this book carries one status. The marking
+replaces the INHERITED / MODIFIED / NEW scheme of editions 0.1 to 0.12, which
+measured scoria against a pumice that no longer exists: pumice has since moved
+every leaf onto common-ip, and scoria TASK-010 has now done the same.
 
-| Marking | Colour in Figure 2.1 | Meaning |
-|---|---|---|
-| INHERITED | green | pumice's block, used as-is; its verification evidence transfers |
-| MODIFIED | amber | a bounded change with a cited cause |
-| NEW | red | no pumice counterpart |
+| Marking | Meaning | Evidence a reader can check |
+|---------------|----------------------------------------------------------------|-------------------------|
+| Built | in RTL today and wired in `scoria_core` (or in `pumice_core` / `gabbro_core` where they are the reference) | a `file:line` citation |
+| Not built | in the TASK-010 scope but not delivered by it | the TASK-010 progress section; Chapter 6.5 |
+| Planned (MC-0nn) | a DDR3 mode with no RTL anywhere | the MC tracker item |
 
-: Table 1.1: Block markings
+: Status markings
+
+**Line numbers are a snapshot.** Citations were checked against the tree on
+2026-12-05. Citations into common-ip, `pumice_core` and `gabbro_core` are to
+the committed files. Citations into scoria's own RTL (`scoria_core.sv`,
+`scoria_top.sv`, `scoria_top_geared.sv`, `scoria_pkg.sv`, `scoria_csr.rdl`)
+are to the scoria TASK-010 working-tree files as of 2026-12-05, which are not
+yet committed; a later commit may move them. The retired scoria RTL
+(`scoria_scheduler_plane` and the scoria-only FUBs) is named without line
+numbers: it no longer exists.
+
+**Under review** is added to a planned item whose value is in question.
+MC-037 (BC4 on the fly) carries it: it saves I/O power, not bandwidth, and
+the Micro Architect has not yet decided whether to keep it.
 
 ## Signal and parameter naming
 
-Inherited from the pumice design requirements and not restated here: module
-naming, `UPPER_CASE` parameters, `r_`/`w_` internal prefixes, and the per-area
-clock and reset names. Two points bear repeating because they are load-bearing:
+Repository rules apply unchanged: `UPPER_CASE` parameters, `r_` for a flopped
+signal and `w_` for a combinational one, `_i` / `_o` on ports. Two points are
+load-bearing here:
 
-- **Clock and reset names are per area.** In the component tree the controller
-  uses `aclk`/`aresetn`. An `.i_rst_n(...)` connection against an `rtl/common`
-  module will not elaborate, because those use `clk`/`rst_n`.
-- **No assertions in the RTL.** Properties live in external `formal/` blocks.
-  This is a tool-compatibility rule, not a style preference.
+- **Clock and reset names are per area.** The controller runs on
+  `aclk` / `aresetn` and `dfi_clk` / `dfi_rstn`. The common-ip DDR3 FUBs name
+  their controller clock `mc_clk` / `mc_rst_n`; the core connects them to
+  `aclk` / `aresetn`.
+- **No assertions in the RTL.** Properties live in external `formal/` areas.
 
 ## Timing values
 
-**Every enforced timing is a runtime CSR, not a parameter.** This is inherited
-from pumice and was learned there: a timing compiled in cannot be swept, and a
-controller whose timings cannot be swept cannot be characterized.
+**Every enforced timing is a runtime CSR**, counted in `aclk` cycles. A timing
+compiled in cannot be swept, and a controller that cannot be swept cannot be
+characterized. The FIXED_TIMINGS build option gabbro carries (compile-time
+`T_*` constants) is a product area-saving choice; scoria does not use it.
 
-Where this document states a numeric timing it is cited to a clause, and the
-unit is given. `nCK` means DRAM clock cycles. Values that vary by speed bin are
-named but not tabulated here — they belong to the CSR derivation.
+**A cycle count is bound to the clock it was derived at.** Change the
+controller clock and every timing CSR must be re-derived and reprogrammed
+before traffic resumes. A stale value violates a real DRAM timing and shows up
+as data corruption, not as an error.
 
-**Note:** JESD79-3F states some minimums without a maximum, most notably
-`tWLMRD`, whose maximum it declares controller-dependent. Where the spec
-declines to bound something, this document says so rather than inventing a
-bound.
+Where a timing is stated in this book it is cited to a clause and its unit is
+given; `nCK` means DRAM clock cycles.
 
 ## Citations
 
-A claim traceable to a standard is cited as JESD79-3F (DDR3), JESD209-3C
-(LPDDR3), or DFI v3.1 with a section number. Those PDFs are **not in the
-repository** and must not be added to it — they are not redistributable. They
-live in the operator's cold storage; `dfi-specs/ddr3/index.md` records where and
-why.
+A protocol claim cites JESD79-3F (DDR3), JESD209-3C (LPDDR3) or DFI v3.1. The
+JEDEC PDFs are not in the repository and are not redistributable. Where a
+JEDEC fact here was taken from memory rather than the spec, it says so
+(MC-037's turnaround caveat is one).
 
-A claim inherited from pumice cites the pumice HAS or its design requirements,
-both of which are in the repository.
+An RTL claim cites the file and line, relative to
+`projects/components/mem-ctrl-ip/`.

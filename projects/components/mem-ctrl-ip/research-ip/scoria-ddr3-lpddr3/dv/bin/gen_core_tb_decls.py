@@ -18,10 +18,12 @@ block = src[src.index(") ("):]
 block = block[:block.index("\n);")]
 
 DFI = re.compile(r"^dfi_(address|bank|cas_n|ras_n|we_n|cs_n|odt|wrdata|wrdata_en|"
-                 r"wrdata_mask|rddata_en|rddata|rddata_valid|init_start|init_complete)_[io]$")
-OBS = re.compile(r"^(stall_|stat_|zq_|wrlvl_|mr_wr|cl_o|cwl_o|bl_o|init_done|"
+                 r"wrdata_mask|rddata_en|rddata|rddata_valid|init_start|init_complete|cke|reset_n|"
+                 r"wrdata_cs_n|rddata_cs_n)_[io]$")
+MON = re.compile(r"^(mon_|m_axil_mon_)")
+OBS = re.compile(r"^(stall_|stat_|zq_|wrlvl_|mr_wr|cl_o|cwl_o|bl_o|init_done|ref_pending|obs_ref_|"
                  r"dram_reset_n|dfi_phylvl_|dfi_phy_wrlvl_|dfi_wrlvl_)")
-TYPE = r"(?:logic|memtype_e|page_policy_e|dram_op_e)\s*(?:\[[^\]]+\]\s*)*"
+TYPE = r"(?:logic|memtype_e|page_policy_e|dram_op_e|mc_mon_cfg_t|mc_mon_stat_t)\s*(?:\[[^\]]+\]\s*)*"
 
 # strip comments, join into one stream, split on commas
 text = "\n".join(l.split("//")[0] for l in block.splitlines())
@@ -33,7 +35,7 @@ text = "\n".join(l.split("//")[0] for l in block.splitlines())
 text = text[text.index("(") + 1:]
 frags = [f.strip() for f in text.split(",")]
 
-ports, nets, dfi = [], [], []
+ports, nets, dfi, mon = [], [], [], []
 cur_dir = cur_typ = None
 for frag in frags:
     if not frag:
@@ -57,6 +59,8 @@ for frag in frags:
         continue
     if DFI.match(name):
         dfi.append((cur_dir, cur_typ, name))
+    elif MON.match(name):
+        mon.append((cur_dir, cur_typ, name))
     elif cur_dir == "output" and OBS.match(name):
         nets.append(f"    {cur_typ} {name}{unpacked};")
     else:
@@ -70,3 +74,6 @@ print("\n// ---- DFI, renamed for the BFM ----")
 for d, t, n in dfi:
     base = n[:-2] if n.endswith(("_i", "_o")) else n
     print(f"    {t} phy_{base};   // core {n} ({d})")
+print("\n// ---- Ocelus monitor, tied off in the wrapper ----")
+for d, t, n in mon:
+    print(f"    {t} w_{n};   // core {n} ({d})")

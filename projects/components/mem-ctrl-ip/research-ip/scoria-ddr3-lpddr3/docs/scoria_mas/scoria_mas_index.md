@@ -25,23 +25,15 @@
 
 ## Overview
 
-**Version:** 0.3
-**Date:** 2026-10-20
-**Status:** v0.1 — the HAS taken one level down, written against complete RTL.
-scoria's RTL is complete and sim-verified (221 tests and 9 formal blocks
-measured 2026-10-01; TASK-001's bounded advanced modes then landed with their
-own FUB, macro, and top suites and the refresh proofs re-run). Unlike its
-siblings' MAS books, this one was written after the fact: every page below
-describes logic that already exists, and the RTL is the authority where the
-two disagree.
-
-The book covers every active block at signal level — interface tables,
-cycle behavior, FSM policy, and the traps worth institutionalizing — plus
-the DFI v3.1 pin-level table the HAS's interface chapter promises and the
-signal contracts whose anchors a future kmap book will cite. The two dormant
-FUBs (`powerdown_ctrl`, `dfi_signal_pack`) share one page; the verification-
-side `cmd_history_checker` is described where it lives, in the testbench
-tier, not in the design tree.
+**Version:** 0.4
+**Date:** 2026-12-05
+**Status:** Rebuilt on the structure of pumice MAS 0.11 and reconciled to
+the scoria TASK-010 RTL in the working tree (2026-12-05): the common-ip plane
+stack pumice runs (CAM store, FR-FCFS pick core by default, BANK_PICK
+selectable) with the DDR3 blocks gabbro runs (`mc_xddr3_*`, `mc_dfi_3p1_plane`,
+static ODT, `tphy_wrdata`), cited by file and line. What TASK-010 did not land
+is stated as such; the four DDR3 modes are **Planned (MC-037)** to
+**Planned (MC-040)**.
 
 ---
 
@@ -50,13 +42,12 @@ tier, not in the design tree.
 Listed as paths, not links: the document build inlines every Markdown link in
 this index, and these are companions, not chapters.
 
-- **HAS** - `projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/docs/scoria_has/scoria_has_index.md` - the architecture this document takes one level down (v0.9)
-- **PRD** - `projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/PRD.md` - product requirements
-- **design requirements** - `projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/docs/design-requirements.md` - the delta analysis against JESD79-3F / JESD209-3C / DFI 3.1 that binds the HAS, and through it this book
-- **Family docs** - `projects/components/mem-ctrl-ip/common-ip/docs/` - the shared-core design and family doctrine this book follows
-- **pumice MAS** - `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/` - the book this one inherits its block mechanisms from
-- **andesite MAS** - `projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/andesite_mas/` - the downstream consumer: andesite's inherited-unchanged blocks are referenced to this book's pages, not rewritten
-- **Family README** - `projects/components/mem-ctrl-ip/README.md` - family overview and per-IP status
+- **HAS** - `projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/docs/scoria_has/scoria_has_index.md`
+- **PRD** - `projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/PRD.md`
+- **design requirements** - `projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/docs/design-requirements.md`
+- **common MAS** - `projects/components/mem-ctrl-ip/common-ip/docs/common_mas/common_mas_index.md` - owns every common block
+- **pumice MAS** - `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/` - the structure this book follows
+- **gabbro** - `projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/` - the DDR3 product on the same DDR3 blocks
 
 ---
 
@@ -69,41 +60,51 @@ the spec from these links.
 - [Document Information](ch00_front_matter/00_document_info.md)
 
 ### Chapter 1: Overview
-- [Block Inventory](ch01_overview/01_block_inventory.md) — the full tree, three tiers, with plane assignments
-- [What Changes vs pumice](ch01_overview/02_what_changes_vs_pumice.md) — the marking set, and what the MAS adds to it
-- [Clocks, Reset, and Gearing](ch01_overview/03_clocks_reset_gearing.md) — the two controller domains and the width wrapper
+- [Architecture and Datapath](ch01_overview/01_architecture.md)
+- [Top-Level Port List](ch01_overview/02_port_list.md)
+- [Clocks, Reset, and Gearing](ch01_overview/03_clocks_reset_gearing.md)
+- [What Changes vs pumice and gabbro](ch01_overview/04_what_changes.md)
 
-### Chapter 2: Functional Blocks
-- [AXI4 Plane](ch02_blocks/01_axi4_plane.md) — the host-side macro: splitter, intakes, CAMs, return ring
-- [Scheduler Plane](ch02_blocks/02_scheduler_plane.md) — the command macro: arbiter, timers, refresh, ZQ, init
-- [DFI Plane](ch02_blocks/03_dfi_plane.md) — the PHY-side macro: command path, serdes, aligner, CDC
-- [AXI Burst Chopper](ch02_blocks/04_axi_burst_chopper.md) — FSM-free address-channel splitter
-- [Write Splitter](ch02_blocks/05_wr_splitter.md) — WLAST reframing and zero-strobe padding
-- [Write Intake](ch02_blocks/06_wr_intake.md) — skid buffers, decoded push, ragged-burst reject
-- [Write Data CAM](ch02_blocks/07_wr_data_cam.md) — the write scheduling window, snarf, rate-matched drain
-- [Read Intake](ch02_blocks/08_rd_intake.md) — the snarf probe, two-stage admit, order FIFO
-- [Read Command CAM](ch02_blocks/09_rd_cmd_cam.md) — the read scheduling window
-- [Read Return Ring](ch02_blocks/10_rd_return_ring.md) — AR-order tickets over in-flight read data
-- [Address Mapper](ch02_blocks/11_addr_mapper.md) — byte offset to {rank, bank, row, col}
-- [Page Policy](ch02_blocks/12_page_policy.md) — open-page hit/miss classification
-- [Bank Timer](ch02_blocks/13_bank_timer.md) — per-bank JEDEC spacing
-- [Global Timers](ch02_blocks/14_global_timers.md) — shared spacing counters, in the fixed form
-- [Command Arbiter](ch02_blocks/15_cmd_arbiter.md) — FR-FCFS pick with maintenance preemption
-- [Refresh Controller](ch02_blocks/16_refresh_ctrl.md) — all-bank/per-bank rotor, elastic and TCR modes
-- [ZQ Controller](ch02_blocks/17_zq_ctrl.md) — periodic ZQCS as maintenance traffic
-- [Init Sequencer](ch02_blocks/18_init_sequencer.md) — RESET#, MR2-MR3-MR1-MR0, ZQCL
-- [Mode Register](ch02_blocks/19_mode_register.md) — the MR0-MR3 images
-- [Write Leveling Interface](ch02_blocks/20_wrlvl_ifc.md) — the interface, not the search
-- [DFI Command Path](ch02_blocks/21_dfi_cmd_path.md) — pacing rules on the command stream
-- [DFI Command Formatter](ch02_blocks/22_dfi_cmd_formatter.md) — op to DFI pins, the DDR3 encodings
-- [DFI Write Serializer](ch02_blocks/23_dfi_wr_serializer.md) — t_phy_wrlat delay line to wrdata_en
-- [DFI Read Aligner](ch02_blocks/24_dfi_rd_aligner.md) — rddata_en windows and capture credits
-- [DFI Clock-Domain Crossing](ch02_blocks/25_dfi_cdc.md) — the one ctl/phy boundary, FIFO-only
-- [The Dormant Pair](ch02_blocks/26_dormant_powerdown_and_pack.md) — powerdown_ctrl and dfi_signal_pack, kept on purpose
+### Chapter 2: Planes and Blocks
 
-### Chapter 3: Interfaces
-- [AXI4 Slave and APB CSR at Pin Level](ch03_interfaces/01_axi4_apb_pins.md) — the host-side contract
-- [DFI v3.1 Pin-Level Table](ch03_interfaces/02_dfi_v31_pins.md) — every HAS ch04 signal at pin level
+**Planes (structural):**
+- [Core Integration (`scoria_core`)](ch02_macros/01_core_integration.md)
+- [AXI4 Plane (`mc_axi4_plane`)](ch02_macros/02_axi4_plane.md)
+- [Storage Plane (`mc_storage_plane`)](ch02_macros/03_storage_plane.md)
+- [Scheduler Plane (`mc_scheduler_plane`)](ch02_macros/04_scheduler_plane.md)
+- [DDR3 Training Plane (`mc_xddr3_training_plane`)](ch02_macros/05_training_plane.md)
+- [DFI 3.1 Plane (`mc_dfi_3p1_plane`)](ch02_macros/06_dfi_3p1_plane.md)
+- [Ocelus Plane (`mc_ocelus_plane`)](ch02_macros/07_ocelus_plane.md)
 
-### Chapter 4: Signal Contracts
-- [Core Signal Contracts](ch04_contracts/01_core_contracts.md) — terms, invariants, the anchor map, formal cross-references
+**Common blocks (summaries; owned by common_mas):**
+- [Host-Side and Storage FUBs](ch02_blocks/08_host_storage_fubs.md)
+- [Bank and Global Timers](ch02_blocks/09_timers.md)
+- [Pick Cores (`mc_cmd_arb_frfcfs`, `mc_cmd_arb_bank`)](ch02_blocks/10_pick_cores.md)
+- [Page Policy (`mc_page_policy`)](ch02_blocks/11_page_policy.md)
+
+**DDR3 blocks:**
+- [DFI Command Formatter (`mc_xddr3_dfi_cmd_formatter`)](ch02_blocks/12_dfi_cmd_formatter.md)
+- [Retired scoria FUBs and the Dormant Pair](ch02_blocks/13_retired_scoria_fubs.md)
+- [Refresh Controller (`mc_xddr3_refresh_ctrl`)](ch02_blocks/14_refresh_ctrl.md)
+- [ZQ Controller (`mc_xddr3_zq_ctrl`)](ch02_blocks/15_zq_ctrl.md)
+- [Init Sequencer (`mc_xddr3_init_sequencer`)](ch02_blocks/16_init_sequencer.md)
+- [Mode Register (`mc_xddr3_mode_register`)](ch02_blocks/17_mode_register.md)
+- [Write Leveling Interface (`mc_xddr3_wrlvl_ifc`)](ch02_blocks/18_wrlvl_ifc.md)
+- [DFI Datapath FUBs](ch02_blocks/19_dfi_datapath_fubs.md)
+
+### Chapter 3: DDR3 Modes (Planned)
+- [The Common-Core Rule](ch03_ddr3_modes/01_common_core_rule.md)
+- [MC-037: BC4 on the Fly](ch03_ddr3_modes/02_mc037_bc4_otf.md)
+- [MC-038: Elastic Refresh with Write Drain](ch03_ddr3_modes/03_mc038_elastic_refresh_drain.md)
+- [MC-039: Per-Bank Row-Close Predictor](ch03_ddr3_modes/04_mc039_row_close_predictor.md)
+- [MC-040: Rowhammer Guard](ch03_ddr3_modes/05_mc040_rowhammer_guard.md)
+
+### Chapter 4: Interfaces
+- [AXI4 Slave and APB CSR at Pin Level](ch04_interfaces/01_axi4_apb_pins.md)
+- [DFI v3.1 Pin-Level Table](ch04_interfaces/02_dfi_v31_pins.md)
+
+### Chapter 5: Registers
+- [CSR Map](ch05_csr/01_csr_map.md)
+
+### Chapter 6: Signal Contracts
+- [Core Signal Contracts](ch06_contracts/01_core_contracts.md)

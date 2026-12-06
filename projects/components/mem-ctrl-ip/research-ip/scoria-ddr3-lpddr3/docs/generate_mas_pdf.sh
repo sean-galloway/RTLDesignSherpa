@@ -17,7 +17,7 @@ set -euo pipefail
 # ------------------------------------------------------------
 
 # Default values
-REV="0.1"
+REV="0.4"
 ASSETS="scoria_mas/assets"
 MAS_INDEX="scoria_mas/scoria_mas_index.md"
 

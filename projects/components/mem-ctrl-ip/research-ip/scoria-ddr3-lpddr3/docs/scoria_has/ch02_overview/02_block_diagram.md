@@ -23,75 +23,72 @@
 
 # Block Diagram
 
-## The whole controller, marked against pumice
+## Top-level block diagram
 
-Read this figure first. The last line of each block's label tells you the size
-of this project: INHERITED blocks are pumice's (the common-ip planes), used
-as-is; MODIFIED blocks change in named, bounded ways; NEW blocks are new, and
-there are two. The dashed box lists the scoria FUBs that are in `rtl/fub` but
-that `scoria_core` does not instantiate.
+The figure is scoria after TASK-010. AXI4 traffic enters at the top into
+`mc_axi4_plane`, which maps addresses and pushes per-direction descriptors to
+`mc_storage_plane`, the pooled CAM store. The scheduler plane reads the CAMs'
+schedulable-entry vectors each cycle and its pick core, `mc_cmd_arb_frfcfs` by
+default, chooses one command against the bank and global timers, with
+`mc_page_policy` supplying the per-bank close decision.
 
-### Figure 2.1: scoria block diagram, with inheritance marking
+Four maintenance sources feed the pick: the DDR3 init sequencer (with the mode
+register shadow), the DDR3 refresh controller, the ZQCS half of the DDR3
+training plane on its own ZQ port, and the planned rowhammer guard on the
+generic maintenance slot. The winner crosses into `mc_dfi_3p1_plane`, whose
+`mc_xddr3_dfi_cmd_formatter` drives the DDR3 pins; write data leaves the write
+CAM in commit order and read data returns up the right side through the
+return ring in issue order, draining to the R channel in AR order.
 
-![scoria DDR3/LPDDR3: each block marked INHERITED, MODIFIED or NEW against pumice](../assets/graphviz/01_block_diagram.png)
+### Figure 2.1: scoria whole-unit block diagram
+
+![scoria DDR3 / LPDDR3 whole-unit block diagram](../assets/graphviz/01_block_diagram.png)
 
 **Source:** [01_block_diagram.dot](../assets/graphviz/01_block_diagram.dot)
 
-## Reading the figure
+## Where each block in the figure is wired
 
-**The front end is entirely INHERITED.** The AXI4 interface — 1:1 read and write
-intakes, the write-data CAM, the read-reorder CAM, in-order commit, and the
-FSM-free split/aggregate — is untouched by the move to DDR3. Nothing about
-DDR3 or LPDDR3 reaches the host side.
+| Figure block | RTL | Status in scoria |
+|--------------------|--------------------------------|-----------------------------------------------------------|
+| AXI packetizers, return ring | `mc_axi4_plane` | Built; `scoria_core.sv:571` |
+| Write / read command pools | `mc_storage_plane` | Built; `scoria_core.sv:699` |
+| Init sequencer + mode register | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` | Built at core level as gabbro wires them; `scoria_core.sv:810`, `:848` |
+| Refresh controller | `mc_xddr3_refresh_ctrl` | Built at core level; `scoria_core.sv:888` |
+| Scheduler, timers, page policy | `mc_scheduler_plane` with `mc_cmd_arb_frfcfs` (or `mc_cmd_arb_bank`), `mc_page_policy` | Built, instantiated directly; `scoria_core.sv:927`, `SCHED_CORE` at `:102` |
+| ZQCS + write leveling | `mc_xddr3_training_plane` | Built; `scoria_core.sv:1150` |
+| DFI 3.1 data path | `mc_dfi_3p1_plane` | Built; `scoria_core.sv:1218` |
+| Ocelus monitors | `mc_ocelus_plane` | Built under `HAS_MON` (default 0); `scoria_core.sv:1354` |
+| Rowhammer guard | `mc_rowhammer_guard` | Planned (MC-040); no RTL; the maintenance slot is tied off (`scoria_core.sv:1122-1129`) |
+| Configuration registers | `scoria_csr` | Built; regenerated in TASK-010 (`rtl/macro/scoria_csr.rdl`, `regs/generated/`) |
 
-**The scheduler is INHERITED in structure, and its timing *values* change.** The
-FR-FCFS arbiter, the per-(rank,bank) bank timers and the global timers are
-inherited. What changes is the numbers they enforce, and those are runtime CSRs
-rather than structure.
+: Status of each block in Figure 2.1
 
-**Important:** one inherited detail must be inherited *including its fix*.
-pumice's `global_timers` published readiness flags one cycle late — registered
-status sampled the current state instead of the next — so the flags alone
-permitted violations of tCCD and tRTW. That was pumice ISSUE-018, and the fix
-was to compute one next-state function and feed both the counter and its status
-flop from it. scoria inherits the fixed form. A fresh implementation of the same
-block from the same description would reintroduce the bug.
+## Data flow summary
 
-**The MODIFIED blocks are the three FUBs the standards change:** the init
-sequencer, the mode-register block, and `dfi_cmd_formatter` for the new
-command encodings — plus the CSR block, which grows to hold the new timings.
-v0.9 adds a fourth FUB to the MODIFIED set: `refresh_ctrl`, for TASK-001's
-Modes A/B (Chapter 3.4) — a CSR-selected scheduling-policy plane, not a
-mechanism change.
+**Write path.** The host's AW/W burst is split at DRAM-burst boundaries and
+mapped to (rank, bank, row, col); `mc_wr_data_cam` holds the command and its
+data, and the entry becomes schedulable when its data is complete. The pick
+core issues ACT then WR or WRA; on the write-fire strobe the DFI write
+serializer drains the burst from the CAM with the PHY's write latency, and the
+slot retires and the B response returns.
 
-**Note:** power-down was marked INHERITED, and MODIFIED in earlier editions of this book:
-it works through CKE and `SRE`/`SRX`, and the DFI low-power channel that v0.2
-built a requirement around is not implemented by this PHY family at all
-(Chapter 3.1). Refresh was corrected to INHERITED the same way — pumice already
-implements `REFpb` and the device owns the sequence (Chapter 3.4) — and v0.9
-turns it MODIFIED again, for a different reason: TASK-001's Modes A/B add a
-CSR-selected scheduling-policy plane (elastic refresh, TCR) on top of the
-inherited mechanism. Both corrections came from reading an artifact instead of
-reasoning about one.
+**Read path.** The AR burst is split and mapped; a read that hits an
+unscheduled same-ID write is served from the write CAM (snarf); otherwise
+`mc_rd_cmd_cam` holds it. The read takes a return-ring ticket in AR order at
+insert. After RD or RDA, the read aligner opens the PHY's read window,
+captures the burst into the ticket's slot, and the ring drains in AR order to
+the R channel.
 
-`dfi_signal_pack` went the same way during implementation: marked MODIFIED for
-the "v3.1 signal set", it turned out to pack only signals v3.1 leaves alone.
+**Refresh path.** `mc_xddr3_refresh_ctrl` counts tREFI, accumulates up to
+eight owed refreshes, postpones under demand and pulls in when idle within
+JEDEC's 8 / 8 window, and raises a request; the pick core closes open banks
+and issues REF (or REFpb on LPDDR3), then holds tRFC.
 
-**The NEW blocks are the two new ones**, and both are deliberately small: a ZQ
-controller that issues periodic `ZQCS` as maintenance traffic, and a
-write-leveling interface that contains no search loop.
+**Init path.** `mc_xddr3_init_sequencer` drives `RESET#` and CKE, waits the
+JEDEC windows, issues MR2, MR3, MR1, MR0 and ZQCL through the scheduler's
+external init port, and raises `init_done`; demand starts after it.
 
-## What the figure deliberately omits
-
-The PHY, because DFI is the boundary. A tap-search state machine, because
-decision D2 puts the search in firmware. And DFI v3.1's DDR4/LPDDR4 signals,
-because scoria does not implement them. This section says so, so that
-their absence reads as a decision rather than an omission.
-
-**RTL check (2026-10-13).** `scoria_powerdown_ctrl`, `scoria_dfi_signal_pack`,
-`scoria_addr_mapper` and `scoria_cmd_arbiter` exist in `rtl/fub` but nothing
-in `scoria_core` instantiates them: the scheduler pick is the common
-`mc_cmd_arbiter` inside `mc_scheduler_plane`, the address map is the common
-`mc_addr_mapper` inside the intakes, and the DFI pins come from
-`mc_dfi_3p1_plane`. The figure lists them in its dashed box rather than
-drawing them on a flow.
+**Maintenance.** ZQCS requests and waits on the scheduler's ZQ port
+(`mc_scheduler_plane.sv:269-271`); write leveling drives the DFI v3.1 leveling
+pins directly and never uses the command bus (it follows MR1[7] and issues no
+MRS itself; Chapter 3.6).

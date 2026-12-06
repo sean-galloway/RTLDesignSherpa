@@ -1,48 +1,26 @@
-# Filelist for scoria_core (new 3-plane controller)
-+incdir+$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/includes
-+incdir+$REPO_ROOT/rtl/amba/includes
-$REPO_ROOT/rtl/amba/includes/reset_defs.svh
-# Boundary reset synchronizer (top input reset is async-assert,
-# synchronized internally; complete closure)
--f $REPO_ROOT/rtl/cdc/filelists/reset_sync.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/includes/mc_common_pkg.f
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_pkg.sv
-# common / gaxi / amba
--f $REPO_ROOT/rtl/common/filelists/counter_bin.f
--f $REPO_ROOT/rtl/cdc/filelists/counter_johnson.f
--f $REPO_ROOT/rtl/common/filelists/find_first_set.f
--f $REPO_ROOT/rtl/common/filelists/find_last_set.f
--f $REPO_ROOT/rtl/common/filelists/leading_one_trailing_one.f
--f $REPO_ROOT/rtl/cdc/filelists/glitch_free_n_dff_arn.f
+# Filelist for scoria_core -- the research DDR3/LPDDR3 core on the common-ip
+# plane stack (scoria TASK-010): pumice's composition, gabbro's DDR3 blocks.
+#
+#   mc_axi4_plane            - AXI4 front end                          (as pumice)
+#   mc_storage_plane         - wr / rd CAM store                       (as pumice)
+#   mc_xddr3_init_sequencer  - JESD79-3 power-up, RESET# + CKE         (as gabbro)
+#   mc_xddr3_mode_register   - MR shadow                               (as gabbro)
+#   mc_xddr3_refresh_ctrl    - elastic refresh, outside the scheduler  (as gabbro)
+#   mc_scheduler_plane       - FR-FCFS (default) / BANK_PICK, ZQ port  (pumice knobs)
+#   mc_xddr3_training_plane  - ZQCS scheduling + write leveling        (as gabbro)
+#   mc_dfi_3p1_plane         - DFI 3.1 pipelines + CDC                 (as gabbro)
+#   mc_ocelus_plane          - Ocelus monitors (HAS_MON)
+#
+# Every closure is its owner's filelist; nothing here hand-lists a source.
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/filelists/includes/scoria_pkg.f
 -f $REPO_ROOT/rtl/cdc/filelists/cdc_synchronizer.f
--f $REPO_ROOT/rtl/cdc/filelists/sync_pulse.f
--f $REPO_ROOT/rtl/common/filelists/fifo_control.f
--f $REPO_ROOT/rtl/amba/filelists/gaxi_skid_buffer.f
--f $REPO_ROOT/rtl/amba/filelists/gaxi_fifo_sync.f
--f $REPO_ROOT/rtl/cdc/filelists/gaxi_fifo_async.f
--f $REPO_ROOT/rtl/amba/filelists/axi4_slave_wr.f
--f $REPO_ROOT/rtl/amba/filelists/axi4_slave_rd.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_axi_burst_chopper.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_wr_splitter.f
-# pumice fubs
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/fub/scoria_addr_mapper.sv
-# intakes + return ring are inside mc_axi4_plane.f; CAMs inside mc_storage_plane.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_wr_intake.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_rd_intake.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_bank_timer.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_bank_timers.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_global_timers.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_refresh_ctrl.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_init_sequencer.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_mode_register.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_cmd_history_checker.f
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/fub/scoria_page_policy.sv
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_dfi_cmd_formatter.f
-# macros
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_axi4_plane.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_storage_plane.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_dfi_3p1_plane.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/filelists/macro/scoria_scheduler_plane.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_init_sequencer.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_mode_register.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_refresh_ctrl.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_scheduler_plane.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_xddr3_training_plane.f
-# top
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_dfi_3p1_plane.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_ocelus_plane.f
 $REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv

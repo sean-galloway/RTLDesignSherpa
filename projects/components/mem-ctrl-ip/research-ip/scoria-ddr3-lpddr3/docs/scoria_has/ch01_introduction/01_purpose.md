@@ -25,65 +25,67 @@
 
 ## Purpose
 
-scoria is a unified, parameterized memory controller for DDR3 SDRAM and LPDDR3
-SDRAM, presenting an AXI4 slave to the host and a DFI v3.1 master to the PHY.
-It is the second member of a family: pumice covers DDR2/LPDDR2 and is built,
-measured and running on hardware; a DDR4/LPDDR4 controller is planned as the
-third.
+scoria is a parameterized memory controller for DDR3 and LPDDR3 SDRAM. It
+presents an AXI4 slave to the host, an APB register block for configuration,
+and a DFI v3.1 master to the PHY.
 
-This document specifies scoria's architecture. It was written to be *locked*
-before RTL began, so that the implementation had a fixed target; the RTL now
-exists, and each edition since has reconciled the two. The PRD — which
-explicitly waited on a locked HAS — is authored against this document.
+It is the DDR3 member of the family's **research** line. pumice is the DDR2 /
+LPDDR2 research controller; granite and gabbro are the products. The research
+controllers are where a scheduling, paging or refresh idea is built behind a
+CSR, measured on the board, and either taken or dropped; a product takes what
+survived. On 2026-12-05 the Micro Architect set scoria's direction:
 
-## Why a delta specification
+> "yes scoria, go with your four picks; implement with an eye to the future
+> where the scheduler/arbiter are common for FR-FCFS, and a scheduler/arbiter
+> common for age fifo's storage."
 
-scoria is not a fresh design. The controller architecture it uses is pumice's,
-and that architecture has been through board bring-up, a read-path rebuild that
-took reads from 291.7 to 571.3 MB/s, and a formal campaign that found two real
-bugs. Re-deriving it would discard that evidence.
+Two things follow, and they shape this book:
 
-So this specification is organised as a delta. Every block is marked
-**INHERITED**, **MODIFIED** or **NEW**, and the marking carries an obligation:
+1. **Scoria is rebuilt on pumice's plane stack** (scoria TASK-010, in the
+   working tree since 2026-12-05). Its bespoke scheduler plane, arbiter and
+   page policy are retired; it uses the common `mc_scheduler_plane` with the
+   FR-FCFS pick core, exactly as pumice does, plus the DDR3 blocks gabbro
+   already uses (`scoria_core.sv:7-27` lists the eight blocks).
+2. **The four DDR3 modes are built at the common level** (memory-controllers
+   MC-037 .. MC-040). Each attaches at an interface both pick cores consume,
+   so the CAM-store controllers (pumice, scoria) and the per-bank-FIFO-store
+   controllers (granite, gabbro) can share it. Scoria is the first consumer.
 
-- **INHERITED** means the pumice block is used unchanged, and its verification
-  evidence transfers. If a block is marked inherited and then changed during
-  implementation, the marking is wrong and this document must be corrected —
-  not the marking quietly dropped.
-- **MODIFIED** means a bounded change with a named cause, always a clause of
-  JESD79-3F, JESD209-3C or DFI v3.1.
-- **NEW** means no pumice counterpart. There are two, and both are small.
+## What a reader gets from this book
+
+- the architecture, plane by plane, with every built block cited to the RTL
+  that exists today;
+- the DDR3 and LPDDR3 protocol facts the controller depends on;
+- the four planned modes, each with its hook, its default, and the rule that
+  keeps the DDR2 controllers unchanged;
+- what is planned and what is built, never blurred.
 
 ## What is in scope
 
 The controller between the AXI4 slave port and the DFI v3.1 master port: the
-front end, the scheduler, bank and global timing enforcement, refresh, mode
-registers and initialization, ZQ calibration, the write-leveling interface, the
-data paths, and the CSR block.
+host front end, the CAM store, the scheduler and its pick cores, bank and
+global timing, refresh, initialization and mode registers, ZQ calibration, the
+write-leveling interface, the DFI command and data paths, the observability
+plane, and the CSR block.
 
 ## What is out of scope
 
-**The PHY.** DFI is the boundary, as it is for pumice, and for the same reason:
-IOB serdes, bitslip and delay-line calibration are FPGA- or process-specific
-and do not belong in a portable controller. This is a deliberate architectural
-commitment, not an omission.
+**The PHY.** DFI is the boundary, as it is for every controller in the family.
+IOB serdes, bitslip and delay-line calibration are FPGA-specific and do not
+belong in a portable controller. On the Genesys 2 the PHY is LiteDRAM's
+`K7DDRPHY`.
 
-**The write-leveling search.** DDR3 adds write leveling, and scoria provides the
-interface to perform it — the DFI handshake, the MR1 path, the timing windows
-and the telemetry. The search algorithm itself runs in firmware. This was
-settled as decision D2 and is argued in Chapter 3.
+**The leveling searches.** Scoria provides the write-leveling interface (the
+DFI handshake, the MR1 path, the timing windows and telemetry); the search
+runs in host software (decision D2). Read leveling is done by the host through
+the PHY; MPR-pattern read leveling would need a runtime MRS path the
+controller does not have (Chapter 3.6).
 
-**The DDR4/LPDDR4 half of DFI v3.1.** Targeting v3.1 brings signals scoria has
-no use for: `dfi_act_n`, bank groups, chip ID, CA parity and `dfi_alert_n`, Data
-Bus Inversion, and CA training. They are named here so their absence is a
-decision on the record rather than an oversight.
+**The DDR4 / LPDDR4 half of DFI v3.1.** `dfi_act_n`, bank groups, chip ID,
+CA parity and `dfi_alert_n`, data bus inversion and CA training. Named so
+their absence is a decision on the record (Chapter 4.2).
 
-**Board bring-up.** Verification is against a DFI bus functional model in
-simulation, and that remains the verification boundary. The board target is
-no longer deferred — Genesys 2, K7DDRPHY, 2 x MT41J256M16 (Chapter 2.4) — a
-board build flow exists, and the first out-of-context synthesis has been run
-(scoria BUG-003: WNS -2.022 ns against a 10 ns constraint, which closes with
-~+1.3 ns of slack against the restated 75 MHz design point; the Micro Architect
-restated the clock 2026-10-10 — 100 MHz was never the target — and the bug
-closed on that restatement). Bring-up itself remains outside this document's
-scope.
+**Board bring-up.** The board target is fixed (Chapter 2.4) and TASK-010
+added a Genesys 2 simulation gate on gabbro's board flow
+(`projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/`); bring-up itself is
+outside this book.

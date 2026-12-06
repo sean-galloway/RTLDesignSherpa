@@ -1,54 +1,6 @@
-# Filelist for scoria_top (new controller top: pumice_core + PeakRDL CSR)
-+incdir+$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/includes
-$REPO_ROOT/rtl/amba/includes/reset_defs.svh
-+incdir+$REPO_ROOT/rtl/amba/includes
-# Boundary reset synchronizer (top input reset is async-assert,
-# synchronized internally; complete closure)
+# Filelist for scoria_top -- scoria_core + the PeakRDL scoria_csr block +
+# one reset_sync per clock domain.
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/filelists/top/scoria_core.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/filelists/top/scoria_csr.f
 -f $REPO_ROOT/rtl/cdc/filelists/reset_sync.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/includes/mc_common_pkg.f
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_pkg.sv
--f $REPO_ROOT/rtl/common/filelists/counter_bin.f
--f $REPO_ROOT/rtl/cdc/filelists/counter_johnson.f
--f $REPO_ROOT/rtl/common/filelists/find_first_set.f
--f $REPO_ROOT/rtl/common/filelists/find_last_set.f
--f $REPO_ROOT/rtl/common/filelists/leading_one_trailing_one.f
--f $REPO_ROOT/rtl/cdc/filelists/glitch_free_n_dff_arn.f
--f $REPO_ROOT/rtl/cdc/filelists/cdc_synchronizer.f
--f $REPO_ROOT/rtl/cdc/filelists/sync_pulse.f
--f $REPO_ROOT/rtl/common/filelists/fifo_control.f
--f $REPO_ROOT/rtl/amba/filelists/gaxi_skid_buffer.f
--f $REPO_ROOT/rtl/amba/filelists/gaxi_fifo_sync.f
--f $REPO_ROOT/rtl/cdc/filelists/gaxi_fifo_async.f
--f $REPO_ROOT/rtl/amba/filelists/axi4_slave_wr.f
--f $REPO_ROOT/rtl/amba/filelists/axi4_slave_rd.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_axi_burst_chopper.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_wr_splitter.f
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/fub/scoria_addr_mapper.sv
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_wr_intake.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_rd_intake.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_storage_plane.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_bank_timer.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_bank_timers.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_global_timers.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_refresh_ctrl.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_init_sequencer.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_mode_register.f
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/fub/scoria_page_policy.sv
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_dfi_cmd_formatter.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_axi4_plane.f
-# pumice_mem_cmd_scheduler instantiates pumice_cmd_history_checker under
-# CMD_HISTORY_EN. It is a GATED submodule -- absent at CMD_HISTORY_EN=0 -- so
-# this filelist never carried it and the parameter could not be built from
-# this top at all: Verilator stopped with MODMISSING. A parameter the design
-# supports but the filelist cannot satisfy is a parameter nobody can use, and
-# this one arms the command-spacing scoreboard (check 7 is the GLOBAL tRTW
-# assertion), which is the instrument for TASK-007. Compiled always; with
-# CMD_HISTORY_EN=0 it is simply not instantiated.
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_cmd_history_checker.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_dfi_3p1_plane.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/filelists/macro/scoria_scheduler_plane.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_xddr3_training_plane.f
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/regs/generated/rtl/scoria_csr_pkg.sv
-$REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/regs/generated/rtl/scoria_csr.sv
 $REPO_ROOT/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_top.sv

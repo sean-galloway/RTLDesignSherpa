@@ -1,16 +1,32 @@
 # memory-controllers — task lane
 
-**Next ID: MC-037** — never recycle a number.
+**Next ID: MC-041** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 5 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 31 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
 ## Open
+
+- **MC-037** -- BC4 on the fly for narrow access (DDR3). Caveat: on-the-fly BC4
+  keeps BL8 turnarounds, so it saves power, not MB/s; keep or replace is the
+  Micro Architect's call. [open/MC-037.md](open/MC-037.md).
+- **MC-038** -- elastic refresh with write drain into the refresh shadow: a
+  `ref_soon` hint from `mc_xddr3_refresh_ctrl`, both pick cores prefer writes and
+  stop opening idle banks. [open/MC-038.md](open/MC-038.md).
+- **MC-039** -- per-bank row-close predictor in `mc_page_policy`, out through the
+  `ap_close` vector both cores consume. [open/MC-039.md](open/MC-039.md).
+- **MC-040** -- rowhammer guard: `mc_rowhammer_guard` (PARA or a counter table)
+  on the ACT event stream, neighbour refresh through the maintenance slot.
+  [open/MC-040.md](open/MC-040.md).
+
+  All four: the common-core rule (hook at a scheduler-plane interface both
+  FR-FCFS and BANK_PICK consume; default off; pumice and granite bit-identical
+  with it off); scoria first consumer, gabbro second (Micro Architect 2026-12-05).
 
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over

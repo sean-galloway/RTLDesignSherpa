@@ -25,61 +25,62 @@
 
 ## What scoria is
 
-A memory controller presenting an AXI4 slave to the host and a DFI v3.1 master
-to the PHY, supporting DDR3 SDRAM and LPDDR3 SDRAM from one parameterized
-design.
+A memory controller with an AXI4 slave on the host side and a DFI v3.1 master
+on the PHY side, supporting DDR3 and LPDDR3 from one parameterized design, and
+serving as the family's DDR3 research controller.
 
 ## Goals
 
-1. **Reuse the pumice architecture, and its evidence with it.** The front end,
-   scheduler, timing enforcement and data paths are inherited. Reuse here is
-   not laziness; those blocks carry board measurements and formal proofs that a
-   rewrite would discard.
-2. **Change only what the standards force.** Four blocks change and two are
-   new. Chapter 3 is that list, and it is short on purpose.
-3. **Keep the DFI boundary clean.** No PHY responsibilities migrate into the
-   controller — including the write-leveling *search*, which DDR3 makes
-   tempting and decision D2 rules out.
-4. **Every enforced timing a runtime CSR.** Inherited from pumice, and the
-   precondition for characterization.
-5. **Verifiable before hardware.** The DFI bus functional model is the target,
-   so the controller can be wrong in simulation where it is cheap.
+1. **Be pumice, for DDR3.** Same planes, same pick core by default, same
+   mode CSRs (scheduling, paging and refresh axes). A scheduling result
+   measured on pumice should be reproducible on scoria by setting the same
+   CSRs, and a result found on scoria should port back.
+2. **Share every block that is not generation-specific.** The front end, the
+   CAM store, the scheduler, the timers, the DFI datapath and the
+   observability plane are common-ip. What is DDR3-specific (init, mode
+   registers, refresh, ZQ, write leveling, the DFI 3.1 command formatter)
+   is common-ip too, already wired and board-run in gabbro.
+3. **Prove ideas at the common level.** The four DDR3 modes (Chapter 3.8)
+   attach where both pick cores can use them, default off, so a mode taken on
+   scoria reaches gabbro without a second implementation, and pumice and
+   granite never change behaviour because of DDR3 work.
+4. **Every enforced timing a runtime CSR.** The precondition for
+   characterization.
+5. **Verifiable before hardware.** The DFI bus functional model is the
+   verification target, with a Genesys 2 simulation gate on gabbro's board
+   flow (built in TASK-010, Chapter 6.4).
 
 ## Non-goals
 
-**Performance parity with a vendor controller at DDR3 speeds.** scoria's design
-point is architectural clarity and measurability. pumice reaches roughly 95% of
-theoretical peak in both directions on its board, and the same structure should
-carry, but no throughput target is set in this edition.
+**Product area and timing.** Gabbro is the DDR3 product. Scoria spends area on
+the CAM store and the FR-FCFS core because the research needs them; it does
+not chase gabbro's LUT count.
 
 **The DDR4 feature set.** DFI v3.1 carries it; scoria does not implement it.
 
-**Multi-rank beyond pumice's parameterization.** `NUM_RANKS` is inherited. As
-with pumice, the practical limit is the board, not the controller.
+**Multi-rank beyond the parameterization.** `NUM_RANKS` is a parameter; the
+board has one rank.
 
-## What makes DDR3/LPDDR3 easier than it looks
+## What makes DDR3 easier than it looks
 
-Three things reduce the work substantially, and it is worth stating them so the
-project is not over-scoped:
-
-- **LPDDR3 is not a protocol break.** JESD209-3C keeps the 10-bit
-  double-data-rate CA bus that LPDDR2 uses, so the LPDDR3 side is timings and
-  mode registers rather than a new command encoding.
-- **pumice was written expecting this.** Its row field is already padded to
-  18 bits with the comment "DDR3 forward-compat", and `memtype_e` is an enum
-  rather than a boolean — though a one-bit one, which is why decision D3 gives
-  scoria its own package.
-- **DFI v3.1 does not disturb the datapath.** Its multi-phase signalling
-  generalises pumice's explicit `_p0..p3` to `_pN`, and the 1:4 frequency ratio
-  is still defined. `DFI_RATE = 4` carries over untouched.
+- **The DDR3 blocks already exist and are board-run.** Scoria wrote them
+  first (2026-09/10); gabbro TASK-001 promoted them to common-ip as
+  `mc_xddr3_*` and runs them on the Genesys 2 at 100 MHz. TASK-010 was
+  wiring, not design: no common-ip file changed in it.
+- **The DFI datapath is the one pumice uses.** `mc_dfi_3p1_plane` shares the
+  CDC, write serializer and read aligner with `mc_dfi_2p1_plane`; only the
+  command path and the v3.1 surface differ.
+- **LPDDR3 keeps LPDDR2's CA bus.** JESD209-3C keeps the 10-bit
+  double-data-rate CA bus, so LPDDR3 is timings and mode registers rather than
+  a new command encoding.
 
 ## What is genuinely harder
 
-- **Write leveling.** New to this family member, and it spans the controller,
-  the DRAM's MR1 and the PHY. The interface is specified here; the search is not.
-- **ZQ calibration as maintenance traffic.** Periodic `ZQCS` has to be
-  interleaved with demand traffic, which makes it a scheduling problem.
-- **A four-register mode-register set.** MR0-MR3 replaces MR0-MR2 plus EMRS3,
-  and the programming order is JEDEC's. pumice learned that the hard way: its
-  init order was corrected to JEDEC's after an EMRS3-first sequence, which was
-  benign but wrong.
+- **Write leveling.** New in DDR3; it spans the controller, the DRAM's MR1
+  and the PHY.
+- **ZQ calibration as maintenance traffic.** Periodic ZQCS interleaves with
+  demand, like refresh.
+- **A four-register mode-register set in JEDEC's order** (MR2, MR3, MR1, MR0),
+  plus a `RESET#` pin and CKE timing the DDR2 init never had.
+- **Eight banks at 800 MT/s on a 32-bit bus.** 3200 MB/s peak is 5.3 times
+  pumice's 600 MB/s; the front end and the pick have to sustain it.

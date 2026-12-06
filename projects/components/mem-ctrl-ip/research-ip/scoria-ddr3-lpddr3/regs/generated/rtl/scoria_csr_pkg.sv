@@ -49,6 +49,24 @@ package scoria_csr_pkg;
     } scoria_csr__STATUS_HISTORY__in_t;
 
     typedef struct {
+        logic [7:0] next;
+    } scoria_csr__TIMINGS_CL_CWL_WR__CL__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } scoria_csr__TIMINGS_CL_CWL_WR__CWL__in_t;
+
+    typedef struct {
+        logic [3:0] next;
+    } scoria_csr__TIMINGS_CL_CWL_WR__bl_dec__in_t;
+
+    typedef struct {
+        scoria_csr__TIMINGS_CL_CWL_WR__CL__in_t CL;
+        scoria_csr__TIMINGS_CL_CWL_WR__CWL__in_t CWL;
+        scoria_csr__TIMINGS_CL_CWL_WR__bl_dec__in_t bl_dec;
+    } scoria_csr__TIMINGS_CL_CWL_WR__in_t;
+
+    typedef struct {
         logic [1:0] next;
     } scoria_csr__TEMP_DERATE_RANK0__temp_class__in_t;
 
@@ -290,8 +308,95 @@ package scoria_csr_pkg;
     } scoria_csr__REF_STATS_PULLIN__in_t;
 
     typedef struct {
+        logic [31:0] next;
+    } scoria_csr__STORE_STATS_MERGE__VAL__in_t;
+
+    typedef struct {
+        scoria_csr__STORE_STATS_MERGE__VAL__in_t VAL;
+    } scoria_csr__STORE_STATS_MERGE__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } scoria_csr__STORE_STATS_RD_MERGE__VAL__in_t;
+
+    typedef struct {
+        scoria_csr__STORE_STATS_RD_MERGE__VAL__in_t VAL;
+    } scoria_csr__STORE_STATS_RD_MERGE__in_t;
+
+    typedef struct {
+        logic [3:0] next;
+    } scoria_csr__REF_STATUS__ref_pending__in_t;
+
+    typedef struct {
+        logic [3:0] next;
+    } scoria_csr__REF_STATUS__drain_remaining__in_t;
+
+    typedef struct {
+        logic [3:0] next;
+    } scoria_csr__REF_STATUS__pullin_credit__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } scoria_csr__REF_STATUS__refi_cnt__in_t;
+
+    typedef struct {
+        scoria_csr__REF_STATUS__ref_pending__in_t ref_pending;
+        scoria_csr__REF_STATUS__drain_remaining__in_t drain_remaining;
+        scoria_csr__REF_STATUS__pullin_credit__in_t pullin_credit;
+        scoria_csr__REF_STATUS__refi_cnt__in_t refi_cnt;
+    } scoria_csr__REF_STATUS__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } scoria_csr__MON_ERR_STATUS__REC_COUNT__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } scoria_csr__MON_ERR_STATUS__DROPPED__in_t;
+
+    typedef struct {
+        scoria_csr__MON_ERR_STATUS__REC_COUNT__in_t REC_COUNT;
+        scoria_csr__MON_ERR_STATUS__DROPPED__in_t DROPPED;
+    } scoria_csr__MON_ERR_STATUS__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } scoria_csr__MON_RD_STATS__ERRORS__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } scoria_csr__MON_RD_STATS__COMPLETIONS__in_t;
+
+    typedef struct {
+        scoria_csr__MON_RD_STATS__ERRORS__in_t ERRORS;
+        scoria_csr__MON_RD_STATS__COMPLETIONS__in_t COMPLETIONS;
+    } scoria_csr__MON_RD_STATS__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } scoria_csr__MON_WR_STATS__ERRORS__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } scoria_csr__MON_WR_STATS__COMPLETIONS__in_t;
+
+    typedef struct {
+        scoria_csr__MON_WR_STATS__ERRORS__in_t ERRORS;
+        scoria_csr__MON_WR_STATS__COMPLETIONS__in_t COMPLETIONS;
+    } scoria_csr__MON_WR_STATS__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } scoria_csr__MON_CORE_STATS__ERRORS__in_t;
+
+    typedef struct {
+        scoria_csr__MON_CORE_STATS__ERRORS__in_t ERRORS;
+    } scoria_csr__MON_CORE_STATS__in_t;
+
+    typedef struct {
         scoria_csr__STATUS__in_t STATUS;
         scoria_csr__STATUS_HISTORY__in_t STATUS_HISTORY;
+        scoria_csr__TIMINGS_CL_CWL_WR__in_t TIMINGS_CL_CWL_WR;
         scoria_csr__TEMP_DERATE_RANK0__in_t TEMP_DERATE_RANK0;
         scoria_csr__OBS_ROW_HIT__in_t OBS_ROW_HIT[8];
         scoria_csr__ZQ_STATUS__in_t ZQ_STATUS;
@@ -316,6 +421,13 @@ package scoria_csr_pkg;
         scoria_csr__STALL_ZQ__in_t STALL_ZQ;
         scoria_csr__REF_STATS_POSTPONE__in_t REF_STATS_POSTPONE;
         scoria_csr__REF_STATS_PULLIN__in_t REF_STATS_PULLIN;
+        scoria_csr__STORE_STATS_MERGE__in_t STORE_STATS_MERGE;
+        scoria_csr__STORE_STATS_RD_MERGE__in_t STORE_STATS_RD_MERGE;
+        scoria_csr__REF_STATUS__in_t REF_STATUS;
+        scoria_csr__MON_ERR_STATUS__in_t MON_ERR_STATUS;
+        scoria_csr__MON_RD_STATS__in_t MON_RD_STATS;
+        scoria_csr__MON_WR_STATS__in_t MON_WR_STATS;
+        scoria_csr__MON_CORE_STATS__in_t MON_CORE_STATS;
     } scoria_csr__in_t;
 
     typedef struct {
@@ -420,25 +532,10 @@ package scoria_csr_pkg;
 
     typedef struct {
         logic [7:0] value;
-    } scoria_csr__TIMINGS_CL_CWL_WR__CL__out_t;
-
-    typedef struct {
-        logic [7:0] value;
-    } scoria_csr__TIMINGS_CL_CWL_WR__CWL__out_t;
-
-    typedef struct {
-        logic [7:0] value;
     } scoria_csr__TIMINGS_CL_CWL_WR__tWR__out_t;
 
     typedef struct {
-        logic [7:0] value;
-    } scoria_csr__TIMINGS_CL_CWL_WR__tRFCpb__out_t;
-
-    typedef struct {
-        scoria_csr__TIMINGS_CL_CWL_WR__CL__out_t CL;
-        scoria_csr__TIMINGS_CL_CWL_WR__CWL__out_t CWL;
         scoria_csr__TIMINGS_CL_CWL_WR__tWR__out_t tWR;
-        scoria_csr__TIMINGS_CL_CWL_WR__tRFCpb__out_t tRFCpb;
     } scoria_csr__TIMINGS_CL_CWL_WR__out_t;
 
     typedef struct {
@@ -589,10 +686,15 @@ package scoria_csr_pkg;
     } scoria_csr__DFI_PHASE__bl__out_t;
 
     typedef struct {
+        logic [2:0] value;
+    } scoria_csr__DFI_PHASE__row_phase__out_t;
+
+    typedef struct {
         scoria_csr__DFI_PHASE__rd_phase__out_t rd_phase;
         scoria_csr__DFI_PHASE__wr_phase__out_t wr_phase;
         scoria_csr__DFI_PHASE__gear_ratio__out_t gear_ratio;
         scoria_csr__DFI_PHASE__bl__out_t bl;
+        scoria_csr__DFI_PHASE__row_phase__out_t row_phase;
     } scoria_csr__DFI_PHASE__out_t;
 
     typedef struct {
@@ -612,10 +714,20 @@ package scoria_csr_pkg;
     } scoria_csr__PHY_TIMING__refresh_burst__out_t;
 
     typedef struct {
+        logic [1:0] value;
+    } scoria_csr__PHY_TIMING__t_phy_wrdata__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__PHY_TIMING__odt_static__out_t;
+
+    typedef struct {
         scoria_csr__PHY_TIMING__t_phy_wrlat__out_t t_phy_wrlat;
         scoria_csr__PHY_TIMING__t_rddata_en__out_t t_rddata_en;
         scoria_csr__PHY_TIMING__memtype__out_t memtype;
         scoria_csr__PHY_TIMING__refresh_burst__out_t refresh_burst;
+        scoria_csr__PHY_TIMING__t_phy_wrdata__out_t t_phy_wrdata;
+        scoria_csr__PHY_TIMING__odt_static__out_t odt_static;
     } scoria_csr__PHY_TIMING__out_t;
 
     typedef struct {
@@ -643,6 +755,14 @@ package scoria_csr_pkg;
     } scoria_csr__SCHED_POLICY__qos_en__out_t;
 
     typedef struct {
+        logic value;
+    } scoria_csr__SCHED_POLICY__dual_issue__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_POLICY__fast_rd_release__out_t;
+
+    typedef struct {
         logic [7:0] value;
     } scoria_csr__SCHED_POLICY__age_thresh__out_t;
 
@@ -653,6 +773,8 @@ package scoria_csr_pkg;
         scoria_csr__SCHED_POLICY__col_sel__out_t col_sel;
         scoria_csr__SCHED_POLICY__access_pref__out_t access_pref;
         scoria_csr__SCHED_POLICY__qos_en__out_t qos_en;
+        scoria_csr__SCHED_POLICY__dual_issue__out_t dual_issue;
+        scoria_csr__SCHED_POLICY__fast_rd_release__out_t fast_rd_release;
         scoria_csr__SCHED_POLICY__age_thresh__out_t age_thresh;
     } scoria_csr__SCHED_POLICY__out_t;
 
@@ -689,6 +811,19 @@ package scoria_csr_pkg;
     typedef struct {
         scoria_csr__PAGE_TIMEOUT_CFG__tr_init__out_t tr_init;
     } scoria_csr__PAGE_TIMEOUT_CFG__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } scoria_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } scoria_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t;
+
+    typedef struct {
+        scoria_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t tRP_AP_RD;
+        scoria_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t tRP_AP_WR;
+    } scoria_csr__TIMINGS_RP_AP__out_t;
 
     typedef struct {
         logic [15:0] value;
@@ -838,6 +973,133 @@ package scoria_csr_pkg;
     } scoria_csr__REF_TIMING_PB__out_t;
 
     typedef struct {
+        logic value;
+    } scoria_csr__MON_CTRL__RD_EN__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__MON_CTRL__WR_EN__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__MON_CTRL__CORE_EN__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__MON_CTRL__ERROR_EN__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__MON_CTRL__COMPL_EN__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__MON_CTRL__TIMEOUT_EN__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__MON_CTRL__THRESH_EN__out_t;
+
+    typedef struct {
+        logic [3:0] value;
+    } scoria_csr__MON_CTRL__FREQ_SEL__out_t;
+
+    typedef struct {
+        logic [15:0] value;
+    } scoria_csr__MON_CTRL__TIMEOUT_US__out_t;
+
+    typedef struct {
+        scoria_csr__MON_CTRL__RD_EN__out_t RD_EN;
+        scoria_csr__MON_CTRL__WR_EN__out_t WR_EN;
+        scoria_csr__MON_CTRL__CORE_EN__out_t CORE_EN;
+        scoria_csr__MON_CTRL__ERROR_EN__out_t ERROR_EN;
+        scoria_csr__MON_CTRL__COMPL_EN__out_t COMPL_EN;
+        scoria_csr__MON_CTRL__TIMEOUT_EN__out_t TIMEOUT_EN;
+        scoria_csr__MON_CTRL__THRESH_EN__out_t THRESH_EN;
+        scoria_csr__MON_CTRL__FREQ_SEL__out_t FREQ_SEL;
+        scoria_csr__MON_CTRL__TIMEOUT_US__out_t TIMEOUT_US;
+    } scoria_csr__MON_CTRL__out_t;
+
+    typedef struct {
+        logic [31:0] value;
+    } scoria_csr__MON_LATENCY_THRESH__VAL__out_t;
+
+    typedef struct {
+        scoria_csr__MON_LATENCY_THRESH__VAL__out_t VAL;
+    } scoria_csr__MON_LATENCY_THRESH__out_t;
+
+    typedef struct {
+        logic [15:0] value;
+    } scoria_csr__MON_ROUTE__PKT_MASK__out_t;
+
+    typedef struct {
+        logic [15:0] value;
+    } scoria_csr__MON_ROUTE__ERR_SELECT__out_t;
+
+    typedef struct {
+        scoria_csr__MON_ROUTE__PKT_MASK__out_t PKT_MASK;
+        scoria_csr__MON_ROUTE__ERR_SELECT__out_t ERR_SELECT;
+    } scoria_csr__MON_ROUTE__out_t;
+
+    typedef struct {
+        logic [15:0] value;
+    } scoria_csr__MON_CORE_EV__EV_EN__out_t;
+
+    typedef struct {
+        logic [15:0] value;
+    } scoria_csr__MON_CORE_EV__ACTIVE_THRESH__out_t;
+
+    typedef struct {
+        scoria_csr__MON_CORE_EV__EV_EN__out_t EV_EN;
+        scoria_csr__MON_CORE_EV__ACTIVE_THRESH__out_t ACTIVE_THRESH;
+    } scoria_csr__MON_CORE_EV__out_t;
+
+    typedef struct {
+        logic [31:0] value;
+    } scoria_csr__MON_BASE_ADDR__VAL__out_t;
+
+    typedef struct {
+        scoria_csr__MON_BASE_ADDR__VAL__out_t VAL;
+    } scoria_csr__MON_BASE_ADDR__out_t;
+
+    typedef struct {
+        logic [31:0] value;
+    } scoria_csr__MON_LIMIT_ADDR__VAL__out_t;
+
+    typedef struct {
+        scoria_csr__MON_LIMIT_ADDR__VAL__out_t VAL;
+    } scoria_csr__MON_LIMIT_ADDR__out_t;
+
+    typedef struct {
+        logic [31:0] value;
+    } scoria_csr__MON_ERR_BASE_ADDR__VAL__out_t;
+
+    typedef struct {
+        scoria_csr__MON_ERR_BASE_ADDR__VAL__out_t VAL;
+    } scoria_csr__MON_ERR_BASE_ADDR__out_t;
+
+    typedef struct {
+        logic [31:0] value;
+    } scoria_csr__MON_ERR_LIMIT_ADDR__VAL__out_t;
+
+    typedef struct {
+        scoria_csr__MON_ERR_LIMIT_ADDR__VAL__out_t VAL;
+    } scoria_csr__MON_ERR_LIMIT_ADDR__out_t;
+
+    typedef struct {
+        logic [15:0] value;
+    } scoria_csr__MON_WATERMARK__FLUSH__out_t;
+
+    typedef struct {
+        logic [15:0] value;
+    } scoria_csr__MON_WATERMARK__ERR_FLUSH__out_t;
+
+    typedef struct {
+        scoria_csr__MON_WATERMARK__FLUSH__out_t FLUSH;
+        scoria_csr__MON_WATERMARK__ERR_FLUSH__out_t ERR_FLUSH;
+    } scoria_csr__MON_WATERMARK__out_t;
+
+    typedef struct {
         scoria_csr__CTRL__out_t CTRL;
         scoria_csr__TIMINGS_RC_RCD_RP_RAS__out_t TIMINGS_RC_RCD_RP_RAS;
         scoria_csr__TIMINGS_RFC_REFI__out_t TIMINGS_RFC_REFI;
@@ -861,6 +1123,7 @@ package scoria_csr_pkg;
         scoria_csr__SCHED_WR_WM__out_t SCHED_WR_WM;
         scoria_csr__PAGE_POLICY_CFG__out_t PAGE_POLICY_CFG;
         scoria_csr__PAGE_TIMEOUT_CFG__out_t PAGE_TIMEOUT_CFG;
+        scoria_csr__TIMINGS_RP_AP__out_t TIMINGS_RP_AP;
         scoria_csr__INIT_TIMING2__out_t INIT_TIMING2;
         scoria_csr__ZQ_CFG__out_t ZQ_CFG;
         scoria_csr__ZQ_INTERVAL__out_t ZQ_INTERVAL;
@@ -870,5 +1133,14 @@ package scoria_csr_pkg;
         scoria_csr__WRLVL_TIMING2__out_t WRLVL_TIMING2;
         scoria_csr__REF_CTRL__out_t REF_CTRL;
         scoria_csr__REF_TIMING_PB__out_t REF_TIMING_PB;
+        scoria_csr__MON_CTRL__out_t MON_CTRL;
+        scoria_csr__MON_LATENCY_THRESH__out_t MON_LATENCY_THRESH;
+        scoria_csr__MON_ROUTE__out_t MON_ROUTE;
+        scoria_csr__MON_CORE_EV__out_t MON_CORE_EV;
+        scoria_csr__MON_BASE_ADDR__out_t MON_BASE_ADDR;
+        scoria_csr__MON_LIMIT_ADDR__out_t MON_LIMIT_ADDR;
+        scoria_csr__MON_ERR_BASE_ADDR__out_t MON_ERR_BASE_ADDR;
+        scoria_csr__MON_ERR_LIMIT_ADDR__out_t MON_ERR_LIMIT_ADDR;
+        scoria_csr__MON_WATERMARK__out_t MON_WATERMARK;
     } scoria_csr__out_t;
 endpackage

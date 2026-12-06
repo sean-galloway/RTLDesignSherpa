@@ -20,7 +20,7 @@ Don't override. Generated from: $root
 | 0x010| TIMINGS_RC_RCD_RP_RAS |    Timings: tRC / tRCD / tRP / tRAS    |
 | 0x014|    TIMINGS_RFC_REFI   |          Timings: tRFC / tREFI         |
 | 0x018|TIMINGS_RRD_FAW_WTR_CCD|   Timings: tRRD / tFAW / tWTR / tCCD   |
-| 0x01C|   TIMINGS_CL_CWL_WR   |    Timings: CL / CWL / tWR / tRFCpb    |
+| 0x01C|   TIMINGS_CL_CWL_WR   |         Timings: CL / CWL / tWR        |
 | 0x020|          MR0          |             Mode Register 0            |
 | 0x024|          MR1          |             Mode Register 1            |
 | 0x028|          MR2          |             Mode Register 2            |
@@ -41,6 +41,7 @@ Don't override. Generated from: $root
 | 0x06C|      SCHED_WR_WM      |       Scheduler Write Watermarks       |
 | 0x070|    PAGE_POLICY_CFG    |           Page Policy Config           |
 | 0x074|    PAGE_TIMEOUT_CFG   |           Page Timeout Config          |
+| 0x078|     TIMINGS_RP_AP     |  Timings: auto-precharge tRP per path  |
 | 0x080|     OBS_ROW_HIT[0]    |      Per-Bank Row Hit Observation      |
 | 0x084|     OBS_ROW_HIT[1]    |      Per-Bank Row Hit Observation      |
 | 0x088|     OBS_ROW_HIT[2]    |      Per-Bank Row Hit Observation      |
@@ -79,6 +80,22 @@ Don't override. Generated from: $root
 | 0x180|        STALL_ZQ       |          Stall: ZQ calibration         |
 | 0x184|   REF_STATS_POSTPONE  |     Refresh Stats: Postpone Events     |
 | 0x188|    REF_STATS_PULLIN   |      Refresh Stats: Pull-In Events     |
+| 0x18C|   STORE_STATS_MERGE   |        Store Stats: Write Merges       |
+| 0x190|  STORE_STATS_RD_MERGE |        Store Stats: Read Merges        |
+| 0x198|       REF_STATUS      |             Refresh Status             |
+| 0x200|        MON_CTRL       |             Ocelus: Control            |
+| 0x204|   MON_LATENCY_THRESH  |        Ocelus: Latency Threshold       |
+| 0x208|       MON_ROUTE       |         Ocelus: Packet Routing         |
+| 0x20C|      MON_CORE_EV      |         Ocelus: Internal Events        |
+| 0x210|     MON_BASE_ADDR     |        Ocelus: Trace Window Base       |
+| 0x214|     MON_LIMIT_ADDR    |       Ocelus: Trace Window Limit       |
+| 0x218|   MON_ERR_BASE_ADDR   |        Ocelus: Error Window Base       |
+| 0x21C|   MON_ERR_LIMIT_ADDR  |       Ocelus: Error Window Limit       |
+| 0x220|     MON_WATERMARK     |        Ocelus: Flush Watermarks        |
+| 0x224|     MON_ERR_STATUS    |          Ocelus: Error Records         |
+| 0x228|      MON_RD_STATS     |       Ocelus: Read Monitor Stats       |
+| 0x22C|      MON_WR_STATS     |       Ocelus: Write Monitor Stats      |
+| 0x230|     MON_CORE_STATS    |      Ocelus: Internal Event Stats      |
 | 0xFF0|           ID          |                Module ID               |
 | 0xFF4|         BUILD         |               Build Hash               |
 
@@ -229,10 +246,10 @@ included); do not add or subtract a cycle for the block.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 7:0 |    tRC   |  rw  | 0x3C|  — |
-| 15:8|   tRCD   |  rw  | 0xF |  — |
-|23:16|    tRP   |  rw  | 0xF |  — |
-|31:24|   tRAS   |  rw  | 0x28|  — |
+| 7:0 |    tRC   |  rw  | 0x6 |  — |
+| 15:8|   tRCD   |  rw  | 0x3 |  — |
+|23:16|    tRP   |  rw  | 0x3 |  — |
+|31:24|   tRAS   |  rw  | 0x5 |  — |
 
 #### tRC field
 
@@ -260,8 +277,8 @@ included); do not add or subtract a cycle for the block.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 15:0|   tRFC   |  rw  | 0x10|  — |
-|31:16|   tREFI  |  rw  |0x79E|  — |
+| 15:0|   tRFC   |  rw  | 0x1B|  — |
+|31:16|   tREFI  |  rw  |0x270|  — |
 
 #### tRFC field
 
@@ -281,10 +298,10 @@ included); do not add or subtract a cycle for the block.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 7:0 |   tRRD   |  rw  | 0x6 |  — |
-| 15:8|   tFAW   |  rw  | 0x23|  — |
+| 7:0 |   tRRD   |  rw  | 0x2 |  — |
+| 15:8|   tFAW   |  rw  | 0x6 |  — |
 |23:16|   tWTR   |  rw  | 0x4 |  — |
-|31:24|   tCCD   |  rw  | 0x4 |  — |
+|31:24|   tCCD   |  rw  | 0x1 |  — |
 
 #### tRRD field
 
@@ -308,30 +325,39 @@ included); do not add or subtract a cycle for the block.</p>
 - Base Offset: 0x1C
 - Size: 0x4
 
-<p>CAS latencies + write recovery + LPDDR3 per-bank tRFC</p>
+<p>Write recovery, and the mode-register shadow's decode of the MRs
+the init sequence wrote (CL / CWL / BL, read-only, as gabbro_csr).
+scoria TASK-010: CL / CWL were sw-rw fields nothing read; the
+LPDDR3 per-bank tRFC that sat in [31:24] is REF_TIMING_PB.trfc_pb,
+the field the controller consumes.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 7:0 |    CL    |  rw  | 0x6 |  — |
-| 15:8|    CWL   |  rw  | 0x4 |  — |
-|23:16|    tWR   |  rw  | 0xF |  — |
-|31:24|  tRFCpb  |  rw  | 0x46|  — |
+| 7:0 |    CL    |   r  |  —  |  — |
+| 15:8|    CWL   |   r  |  —  |  — |
+|23:16|    tWR   |  rw  | 0x5 |  — |
+|27:24|  bl_dec  |   r  |  —  |  — |
+|31:28|   RSVD   |   r  | 0x0 |  — |
 
 #### CL field
 
-<p>CAS latency</p>
+<p>CL decoded from MR0 (mode-register shadow)</p>
 
 #### CWL field
 
-<p>CAS write latency</p>
+<p>CWL decoded from MR2 (mode-register shadow)</p>
 
 #### tWR field
 
 <p>Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N</p>
 
-#### tRFCpb field
+#### bl_dec field
 
-<p>LPDDR3 per-bank tRFC</p>
+<p>BL decoded from MR0 (mode-register shadow)</p>
+
+#### RSVD field
+
+<p>Reserved</p>
 
 ### MR0 register
 
@@ -340,7 +366,7 @@ included); do not add or subtract a cycle for the block.</p>
 - Size: 0x4
 
 <p>MR0 base value loaded during the init MRS chain (low 16 bits).
-Default 0x433 is DDR3 BL8/CL3/tWR3. The init FSM ORs in the DLL
+Reset 0x0420 is the Genesys2 board point (BL8, CL 6, WR 5). The init FSM ORs in the DLL
 reset bit for the first MR0 load. Runtime-writable so software can
 retune the mode register AND sweep the value to defeat an
 arbitrary board A-lane mapping on MRS commands: write MRx.VAL then
@@ -348,12 +374,12 @@ pulse CTRL.init_force_restart.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 15:0|    VAL   |  rw  |0x433|  — |
+| 15:0|    VAL   |  rw  |0x420|  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
 
 #### VAL field
 
-<p>MR0 value, DDR3 BL8/CL3/tWR3 default</p>
+<p>MR0 value; reset = the Genesys2 board point (BL8, CL 6, WR 5), as gabbro_csr</p>
 
 #### RSVD field
 
@@ -369,12 +395,12 @@ pulse CTRL.init_force_restart.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 15:0|    VAL   |  rw  | 0x0 |  — |
+| 15:0|    VAL   |  rw  | 0x6 |  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
 
 #### VAL field
 
-<p>MR1 value</p>
+<p>MR1 value; reset = the Genesys2 board point (RZQ/6 drive, RTT_nom RZQ/4), as gabbro_csr</p>
 
 #### RSVD field
 
@@ -390,12 +416,12 @@ pulse CTRL.init_force_restart.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 15:0|    VAL   |  rw  | 0x0 |  — |
+| 15:0|    VAL   |  rw  |0x200|  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
 
 #### VAL field
 
-<p>MR2 value</p>
+<p>MR2 value; reset = the Genesys2 board point (CWL 5), as gabbro_csr</p>
 
 #### RSVD field
 
@@ -620,8 +646,8 @@ and tRTW was tied to tRTP; now both are independent configs.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 7:0 |   tRTP   |  rw  | 0x4 |  — |
-| 15:8|   tRTW   |  rw  | 0x6 |  — |
+| 7:0 |   tRTP   |  rw  | 0x2 |  — |
+| 15:8|   tRTW   |  rw  | 0x8 |  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
 
 #### tRTP field
@@ -645,10 +671,10 @@ and tRTW was tied to tRTP; now both are independent configs.</p>
 <p>JEDEC init-sequence waits (MC cycles): CKE/tINIT settle and DLL
 lock. Previously hardcoded in init_sequencer.</p>
 
-| Bits| Identifier|Access|Reset|Name|
-|-----|-----------|------|-----|----|
-| 15:0|t_init_wait|  rw  |0x200|  — |
-|31:16| t_dll_wait|  rw  |0x100|  — |
+| Bits| Identifier|Access| Reset|Name|
+|-----|-----------|------|------|----|
+| 15:0|t_init_wait|  rw  |0xC350|  — |
+|31:16| t_dll_wait|  rw  | 0x80 |  — |
 
 #### t_init_wait field
 
@@ -669,7 +695,7 @@ post-precharge (tRP), post-refresh (tRFC). Previously hardcoded.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 7:0 |t_mrd_wait|  rw  | 0x8 |  — |
+| 7:0 |t_mrd_wait|  rw  | 0x4 |  — |
 | 15:8| t_rp_wait|  rw  | 0x8 |  — |
 |23:16|t_rfc_wait|  rw  | 0x10|  — |
 |31:24|   RSVD   |   r  | 0x0 |  — |
@@ -711,7 +737,8 @@ when DFI_RATE &lt; the field width.</p>
 | 6:4 | wr_phase |  rw  | 0x0 |  — |
 | 8:7 |gear_ratio|  rw  | 0x2 |  — |
 | 12:9|    bl    |  rw  | 0x8 |  — |
-|31:13|   RSVD   |   r  | 0x0 |  — |
+|15:13| row_phase|  rw  | 0x0 |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
 
 #### rd_phase field
 
@@ -728,6 +755,10 @@ when DFI_RATE &lt; the field width.</p>
 #### bl field
 
 <p>JEDEC burst length (MR0 device beats): 4/8/16</p>
+
+#### row_phase field
+
+<p>DFI sub-phase of every non-column command (ACT / PRE / REF / MRS / ZQ), and of the row lane</p>
 
 #### RSVD field
 
@@ -763,7 +794,10 @@ request. All hw-readable so they drive the controller core.</p>
 |  16 |   memtype   |  rw  | 0x0 |  — |
 |19:17|    RSVD0    |   r  | 0x0 |  — |
 |23:20|refresh_burst|  rw  | 0x1 |  — |
-|31:24|    RSVD1    |   r  | 0x0 |  — |
+|25:24| t_phy_wrdata|  rw  | 0x0 |  — |
+|27:26|    RSVD1    |   r  | 0x0 |  — |
+|  28 |  odt_static |  rw  | 0x1 |  — |
+|31:29|    RSVD2    |   r  | 0x0 |  — |
 
 #### t_phy_wrlat field
 
@@ -785,7 +819,19 @@ request. All hw-readable so they drive the controller core.</p>
 
 <p>REFs drained per request (1..8)</p>
 
+#### t_phy_wrdata field
+
+<p>DFI 3.1 tphy_wrdata: dfi_wrdata / mask trail dfi_wrdata_en by this many DFI cycles (0..3). 0 = data with its enable. The k7ddrphy wants 1 (the host programs it).</p>
+
 #### RSVD1 field
+
+<p>Reserved</p>
+
+#### odt_static field
+
+<p>1 = DFI ODT high on every rank and phase once init is done (LiteDRAM static ODT); low through init and a restart. 0 = ODT low.</p>
+
+#### RSVD2 field
 
 <p>Reserved</p>
 
@@ -797,18 +843,20 @@ request. All hw-readable so they drive the controller core.</p>
 
 <p>Axis 1 (Rixner FR-FCFS variants). All fields 0 = build default.</p>
 
-| Bits| Identifier|Access|Reset|Name|
-|-----|-----------|------|-----|----|
-| 1:0 | order_mode|  rw  | 0x0 |  — |
-| 3:2 |  prio_sub |  rw  | 0x0 |  — |
-| 5:4 |  row_sel  |  rw  | 0x0 |  — |
-| 7:6 |  col_sel  |  rw  | 0x0 |  — |
-| 9:8 |access_pref|  rw  | 0x0 |  — |
-|  10 |  RSVD_10  |   r  | 0x0 |  — |
-|  11 |   qos_en  |  rw  | 0x0 |  — |
-|15:12| RSVD_15_12|   r  | 0x0 |  — |
-|23:16| age_thresh|  rw  | 0x0 |  — |
-|31:24| RSVD_31_24|   r  | 0x0 |  — |
+| Bits|   Identifier  |Access|Reset|Name|
+|-----|---------------|------|-----|----|
+| 1:0 |   order_mode  |  rw  | 0x0 |  — |
+| 3:2 |    prio_sub   |  rw  | 0x0 |  — |
+| 5:4 |    row_sel    |  rw  | 0x0 |  — |
+| 7:6 |    col_sel    |  rw  | 0x0 |  — |
+| 9:8 |  access_pref  |  rw  | 0x0 |  — |
+|  10 |    RSVD_10    |   r  | 0x0 |  — |
+|  11 |     qos_en    |  rw  | 0x0 |  — |
+|  12 |   dual_issue  |  rw  | 0x0 |  — |
+|  13 |fast_rd_release|  rw  | 0x1 |  — |
+|15:14|   RSVD_15_14  |   r  | 0x0 |  — |
+|23:16|   age_thresh  |  rw  | 0x0 |  — |
+|31:24|   RSVD_31_24  |   r  | 0x0 |  — |
 
 #### order_mode field
 
@@ -838,7 +886,15 @@ request. All hw-readable so they drive the controller core.</p>
 
 <p>1 = factor AxQOS into the pick (highest ready first, age tie-break)</p>
 
-#### RSVD_15_12 field
+#### dual_issue field
+
+<p>DUAL_ISSUE builds: the row lane (a demand ACT / PRE in the same DFI word as a column, on DFI_PHASE.row_phase). Runs only with row_phase off rd_phase and wr_phase and one column command per DFI word. Reset off.</p>
+
+#### fast_rd_release field
+
+<p>FAST_RD_RELEASE builds: commands skip the CMD_DELAY write-data lead while no write is in the line. Reset on (pumice).</p>
+
+#### RSVD_15_14 field
 
 <p>Reserved</p>
 
@@ -978,6 +1034,35 @@ further amortisation while costing read forward progress.</p>
 #### RSVD_31_24 field
 
 <p>Reserved (was tr_step, the adapt_time TR adjustment step). RETIRED 2026-09-27 with mode 4.</p>
+
+### TIMINGS_RP_AP register
+
+- Absolute Address: 0x78
+- Base Offset: 0x78
+- Size: 0x4
+
+<p>scoria TASK-010 (pumice's register, pumice's address; MC-020): the
+tRP the bank timers reload when a column's auto-precharge
+self-closes, split by direction. MC cycles of command spacing.
+Reset = the shared tRP of the Genesys2 board point.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 | tRP_AP_RD|  rw  | 0x3 |  — |
+| 15:8| tRP_AP_WR|  rw  | 0x3 |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
+
+#### tRP_AP_RD field
+
+<p>tRP after a READ auto-precharge -- MC cycles</p>
+
+#### tRP_AP_WR field
+
+<p>tRP after a WRITE auto-precharge -- MC cycles</p>
+
+#### RSVD field
+
+<p>Reserved</p>
 
 ## OBS_ROW_HIT register file
 
@@ -1325,8 +1410,8 @@ timeout precharge before its column command issues, and reopened
 
 | Bits|  Identifier |Access|Reset|Name|
 |-----|-------------|------|-----|----|
-| 15:0|  t_xpr_wait |  rw  | 0xA |  — |
-|31:16|t_zqinit_wait|  rw  |0x200|  — |
+| 15:0|  t_xpr_wait |  rw  | 0x1C|  — |
+|31:16|t_zqinit_wait|  rw  | 0x80|  — |
 
 #### t_xpr_wait field
 
@@ -1349,7 +1434,7 @@ timeout precharge before its column command issues, and reopened
 |  0  | zq_enable |  rw  | 0x0 |  — |
 | 2:1 | placement |  rw  | 0x0 |  — |
 | 15:3|overdue_max|  rw  | 0x0 |  — |
-|31:16|   t_zqcs  |  rw  | 0x40|  — |
+|31:16|   t_zqcs  |  rw  | 0x10|  — |
 
 #### zq_enable field
 
@@ -1440,8 +1525,8 @@ timeout precharge before its column command issues, and reopened
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 15:0| t_wldqsen|  rw  | 0x19|  — |
-|31:16|  t_wlmrd |  rw  | 0x28|  — |
+| 15:0| t_wldqsen|  rw  | 0x7 |  — |
+|31:16|  t_wlmrd |  rw  | 0xB |  — |
 
 #### t_wldqsen field
 
@@ -1462,7 +1547,7 @@ timeout precharge before its column command issues, and reopened
 | Bits| Identifier|Access| Reset|Name|
 |-----|-----------|------|------|----|
 | 15:0|t_wlmrd_max|  rw  |0x1000|  — |
-|31:16|   t_wlo   |  rw  |  0x8 |  — |
+|31:16|   t_wlo   |  rw  |  0x2 |  — |
 
 #### t_wlmrd_max field
 
@@ -1482,7 +1567,7 @@ timeout precharge before its column command issues, and reopened
 
 |Bits|Identifier|Access|Reset|Name|
 |----|----------|------|-----|----|
-|15:0|  t_wloe  |  rw  | 0x2 |  — |
+|15:0|  t_wloe  |  rw  | 0x1 |  — |
 
 #### t_wloe field
 
@@ -1922,6 +2007,352 @@ reads by offset.</p>
 
 <p>early grants taken under pull-in credit</p>
 
+### STORE_STATS_MERGE register
+
+- Absolute Address: 0x18C
+- Base Offset: 0x18C
+- Size: 0x4
+
+<p>Writes merged into a live write entry of the same {bank,row,col}.
+Free-running. 0 unless WR_MERGE_EN / RD_MERGE_EN is built.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>write merges performed</p>
+
+### STORE_STATS_RD_MERGE register
+
+- Absolute Address: 0x190
+- Base Offset: 0x190
+- Size: 0x4
+
+<p>Reads combined into a live read entry of the same {bank,row,col}.
+Free-running. 0 unless WR_MERGE_EN / RD_MERGE_EN is built.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>read merges performed</p>
+
+### REF_STATUS register
+
+- Absolute Address: 0x198
+- Base Offset: 0x198
+- Size: 0x4
+
+<p>gabbro_csr's register, same address (scoria TASK-010). Live
+state of mc_xddr3_refresh_ctrl: REFs owed, the burst drain in
+progress, the pull-in credit held, and the tREFI countdown.</p>
+
+| Bits|   Identifier  |Access|Reset|Name|
+|-----|---------------|------|-----|----|
+| 3:0 |  ref_pending  |   r  |  —  |  — |
+| 7:4 |drain_remaining|   r  |  —  |  — |
+| 11:8| pullin_credit |   r  |  —  |  — |
+|15:12|   RSVD_15_12  |   r  | 0x0 |  — |
+|31:16|    refi_cnt   |   r  |  —  |  — |
+
+#### ref_pending field
+
+<p>refreshes pending (owed)</p>
+
+#### drain_remaining field
+
+<p>REFs left in the current drain</p>
+
+#### pullin_credit field
+
+<p>pull-in credit held</p>
+
+#### RSVD_15_12 field
+
+<p>Reserved</p>
+
+#### refi_cnt field
+
+<p>tREFI countdown, MC cycles</p>
+
+### MON_CTRL register
+
+- Absolute Address: 0x200
+- Base Offset: 0x200
+- Size: 0x4
+
+<p>Source enables, the port monitors' packet classes, and their no-progress timeout.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+|  0  |   RD_EN  |  rw  | 0x0 |  — |
+|  1  |   WR_EN  |  rw  | 0x0 |  — |
+|  2  |  CORE_EN |  rw  | 0x0 |  — |
+|  3  | ERROR_EN |  rw  | 0x1 |  — |
+|  4  | COMPL_EN |  rw  | 0x0 |  — |
+|  5  |TIMEOUT_EN|  rw  | 0x1 |  — |
+|  6  | THRESH_EN|  rw  | 0x0 |  — |
+|  7  |  RSVD_7  |   r  | 0x0 |  — |
+| 11:8| FREQ_SEL |  rw  | 0x0 |  — |
+|15:12|RSVD_15_12|   r  | 0x0 |  — |
+|31:16|TIMEOUT_US|  rw  |0x3E8|  — |
+
+#### RD_EN field
+
+<p>read-port monitor enable (0 also clears its table)</p>
+
+#### WR_EN field
+
+<p>write-port monitor enable (0 also clears its table)</p>
+
+#### CORE_EN field
+
+<p>internal-event monitor (mc_monlite) enable</p>
+
+#### ERROR_EN field
+
+<p>port monitors: error packets</p>
+
+#### COMPL_EN field
+
+<p>port monitors: completion packets with latency</p>
+
+#### TIMEOUT_EN field
+
+<p>port monitors: timeout packets</p>
+
+#### THRESH_EN field
+
+<p>port monitors: threshold packets</p>
+
+#### RSVD_7 field
+
+<p>Reserved</p>
+
+#### FREQ_SEL field
+
+<p>counter_freq_invariant table index for the microsecond tick</p>
+
+#### RSVD_15_12 field
+
+<p>Reserved</p>
+
+#### TIMEOUT_US field
+
+<p>no-progress timeout in microseconds; 0 = never</p>
+
+### MON_LATENCY_THRESH register
+
+- Absolute Address: 0x204
+- Base Offset: 0x204
+- Size: 0x4
+
+<p>A completion slower than this many cycles raises a Threshold packet (THRESH_EN).</p>
+
+|Bits|Identifier|Access| Reset|Name|
+|----|----------|------|------|----|
+|31:0|    VAL   |  rw  |0x1000|  — |
+
+#### VAL field
+
+<p>cycles</p>
+
+### MON_ROUTE register
+
+- Absolute Address: 0x208
+- Base Offset: 0x208
+- Size: 0x4
+
+<p>Bit [packet type]: PKT_MASK drops that type at the port monitors;
+ERR_SELECT sends it to the error window. Default: Error (0) and
+Timeout (3) to the error window.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 15:0| PKT_MASK |  rw  | 0x0 |  — |
+|31:16|ERR_SELECT|  rw  | 0x9 |  — |
+
+#### PKT_MASK field
+
+<p>port monitors: 1 drops the packet type</p>
+
+#### ERR_SELECT field
+
+<p>1 routes the packet type to the error window</p>
+
+### MON_CORE_EV register
+
+- Absolute Address: 0x20C
+- Base Offset: 0x20C
+- Size: 0x4
+
+<p>mc_monlite event enables, bit [mc_event_e]; the port monitors'
+outstanding-transaction threshold.</p>
+
+| Bits|  Identifier |Access|Reset|Name|
+|-----|-------------|------|-----|----|
+| 15:0|    EV_EN    |  rw  | 0x7F|  — |
+|31:16|ACTIVE_THRESH|  rw  | 0x8 |  — |
+
+#### EV_EN field
+
+<p>event enables, bit = event code</p>
+
+#### ACTIVE_THRESH field
+
+<p>port monitors: outstanding transactions above this -&gt; Threshold</p>
+
+### MON_BASE_ADDR register
+
+- Absolute Address: 0x210
+- Base Offset: 0x210
+- Size: 0x4
+
+<p>First byte of the trace window (non-error packets).</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |  rw  | 0x0 |  — |
+
+### MON_LIMIT_ADDR register
+
+- Absolute Address: 0x214
+- Base Offset: 0x214
+- Size: 0x4
+
+<p>Last byte of the trace window; the writer wraps to BASE.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |  rw  | 0x0 |  — |
+
+### MON_ERR_BASE_ADDR register
+
+- Absolute Address: 0x218
+- Base Offset: 0x218
+- Size: 0x4
+
+<p>First byte of the error window (3-beat records).</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |  rw  | 0x0 |  — |
+
+### MON_ERR_LIMIT_ADDR register
+
+- Absolute Address: 0x21C
+- Base Offset: 0x21C
+- Size: 0x4
+
+<p>Last byte of the error window.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |  rw  | 0x0 |  — |
+
+### MON_WATERMARK register
+
+- Absolute Address: 0x220
+- Base Offset: 0x220
+- Size: 0x4
+
+<p>Beats buffered before the group writes them out (it also flushes on a timeout).</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 15:0|   FLUSH  |  rw  | 0x8 |  — |
+|31:16| ERR_FLUSH|  rw  | 0x3 |  — |
+
+#### FLUSH field
+
+<p>trace window, beats</p>
+
+#### ERR_FLUSH field
+
+<p>error window, beats (3 = every record)</p>
+
+### MON_ERR_STATUS register
+
+- Absolute Address: 0x224
+- Base Offset: 0x224
+- Size: 0x4
+
+<p>Whole error records landed, and events lost to a busy monitor bus.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 15:0| REC_COUNT|   r  |  —  |  — |
+|31:16|  DROPPED |   r  |  —  |  — |
+
+#### REC_COUNT field
+
+<p>error records landed (wraps)</p>
+
+#### DROPPED field
+
+<p>events lost at the sources (saturating sum)</p>
+
+### MON_RD_STATS register
+
+- Absolute Address: 0x228
+- Base Offset: 0x228
+- Size: 0x4
+
+| Bits| Identifier|Access|Reset|Name|
+|-----|-----------|------|-----|----|
+| 15:0|   ERRORS  |   r  |  —  |  — |
+|31:16|COMPLETIONS|   r  |  —  |  — |
+
+#### ERRORS field
+
+<p>error + timeout packets emitted</p>
+
+#### COMPLETIONS field
+
+<p>completion packets emitted</p>
+
+### MON_WR_STATS register
+
+- Absolute Address: 0x22C
+- Base Offset: 0x22C
+- Size: 0x4
+
+| Bits| Identifier|Access|Reset|Name|
+|-----|-----------|------|-----|----|
+| 15:0|   ERRORS  |   r  |  —  |  — |
+|31:16|COMPLETIONS|   r  |  —  |  — |
+
+#### ERRORS field
+
+<p>error + timeout packets emitted</p>
+
+#### COMPLETIONS field
+
+<p>completion packets emitted</p>
+
+### MON_CORE_STATS register
+
+- Absolute Address: 0x230
+- Base Offset: 0x230
+- Size: 0x4
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 15:0|  ERRORS  |   r  |  —  |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
+
+#### ERRORS field
+
+<p>mc_monlite error packets emitted</p>
+
+#### RSVD field
+
+<p>reserved</p>
+
 ### ID register
 
 - Absolute Address: 0xFF0
@@ -1932,7 +2363,7 @@ reads by offset.</p>
 |-----|----------|------|-----|----|
 | 7:0 |  version |   r  | 0x1 |  — |
 | 15:8|  memtype |   r  | 0x0 |  — |
-|23:16| n_phases |   r  | 0x2 |  — |
+|23:16| n_phases |   r  | 0x4 |  — |
 |31:24| module_id|   r  | 0xD2|  — |
 
 #### version field

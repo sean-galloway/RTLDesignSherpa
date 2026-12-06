@@ -15,6 +15,9 @@
 //             dangling. An unconnected output is how 35 OBS_* registers in
 //             this family read zero for months with no test noticing.
 //
+//          3. The Ocelus monitor (HAS_MON = 0, the core's default) has its
+//             ports tied off here, as gabbro_core_tb does.
+//
 //          Unlike pumice's equivalent this wrapper does NOT have to replace a
 //          CSR front end: scoria_core already takes its configuration on
 //          direct ports, so the TB drives them and the CSR path is
@@ -31,6 +34,7 @@
 
 module scoria_core_tb
     import scoria_pkg::*;
+    import mc_common_pkg::*;
 #(
     parameter int AXI_ID_WIDTH   = 8,
     parameter int AXI_ADDR_WIDTH = 32,
@@ -48,6 +52,8 @@ module scoria_core_tb
     parameter int RD_RET_DEPTH   = 32,
     parameter int CMD_DELAY      = 0,
     parameter int AGE_WIDTH      = 16,
+    // Pick core (mc_common_pkg MC_SCHED_*): FR-FCFS by default, BANK_PICK selectable
+    parameter int SCHED_CORE     = MC_SCHED_FRFCFS,
     parameter int CMD_HISTORY_EN = 0,
     parameter int HIST_T_RFC_CORE = 0,
     parameter int HIST_T_RTW_CORE = 0,
@@ -88,6 +94,8 @@ module scoria_core_tb
     input logic [1:0] sched_prio_sub_i,
     input logic sched_qos_en_i,
     input logic [7:0] sched_age_thresh_i,
+    input logic dual_issue_en_i,
+    input logic fast_rd_en_i,
     input logic [4:0] bank_lsb_i,
     input logic hash_en_i,
     input logic [7:0] hash_seed_i,
@@ -97,6 +105,8 @@ module scoria_core_tb
     input logic [7:0] t_rc_i,
     input logic [7:0] t_wr_i,
     input logic [7:0] t_rtp_i,
+    input logic [7:0] t_rp_ap_rd_i,
+    input logic [7:0] t_rp_ap_wr_i,
     input logic [7:0] t_faw_i,
     input logic [7:0] t_rrd_i,
     input logic [7:0] t_wtr_i,
@@ -111,6 +121,11 @@ module scoria_core_tb
     input logic [1:0] ref_mode_i,
     input logic [15:0] ref_trefi_pb_i,
     input logic [7:0] ref_trfc_pb_i,
+    input logic ref_elastic_en_i,
+    input logic [7:0] ref_pullin_idle_streak_i,
+    input logic [6:0] ref_postpone_demand_streak_i,
+    input logic ref_tcr_en_i,
+    input logic [1:0] ref_trefi_derate_i,
     input logic [15:0] t_init_wait_i,
     input logic [15:0] t_dll_wait_i,
     input logic [7:0] t_mrd_wait_i,
@@ -118,14 +133,14 @@ module scoria_core_tb
     input logic [7:0] t_rfc_wait_i,
     input logic [15:0] t_xpr_wait_i,
     input logic [15:0] t_zqinit_wait_i,
+    input logic [15:0] mr0_i,
+    input logic [15:0] mr1_i,
+    input logic [15:0] mr2_i,
+    input logic [15:0] mr3_i,
+    input logic init_restart_i,
     input logic zq_enable_i,
     input logic [31:0] zq_interval_i,
     input logic [15:0] t_zqcs_i,
-    input logic ref_elastic_en_i,
-    input logic [7:0] ref_pullin_idle_streak_i,
-    input logic [6:0] ref_postpone_demand_streak_i,
-    input logic ref_tcr_en_i,
-    input logic [1:0] ref_trefi_derate_i,
     input logic [1:0] zq_placement_i,
     input logic [12:0] zq_overdue_max_i,
     input logic wrlvl_strobe_i,
@@ -135,17 +150,13 @@ module scoria_core_tb
     input logic [15:0] t_wlmrd_max_i,
     input logic [15:0] t_wlo_i,
     input logic [15:0] t_wloe_i,
-    input logic [NUM_CS-1:0] dfi_phylvl_ack_cs_n_i,
-    input logic dfi_prime_dq_i,
-    input logic [15:0] mr0_i,
-    input logic [15:0] mr1_i,
-    input logic [15:0] mr2_i,
-    input logic [15:0] mr3_i,
-    input logic init_restart_i,
     input logic [PHW-1:0] rd_phase_i,
     input logic [PHW-1:0] wr_phase_i,
+    input logic [PHW-1:0] row_phase_i,
     input logic [7:0] t_phy_wrlat_i,
     input logic [7:0] t_rddata_en_i,
+    input logic [1:0] t_phy_wrdata_i,
+    input logic odt_static_i,
     input logic [1:0] gear_i,
     input logic [3:0] bl_i,
     input logic [IW-1:0] s_axi_awid,
@@ -191,11 +202,13 @@ module scoria_core_tb
     output logic s_axi_rlast,
     output logic [UW-1:0] s_axi_ruser,
     output logic s_axi_rvalid,
-    input logic s_axi_rready
+    input logic s_axi_rready,
+    input logic [NUM_CS-1:0] dfi_phylvl_ack_cs_n_i,
+    input logic dfi_prime_dq_i
 );
 
     // ---- observable counters: brought out, never dangled ------------------
-logic [31:0] stall_bp_o;
+    logic [31:0] stall_bp_o;
     logic [31:0] stall_refresh_o;
     logic [31:0] stall_turnaround_o;
     logic [31:0] stall_tccd_o;
@@ -211,17 +224,25 @@ logic [31:0] stall_bp_o;
     logic [31:0] stat_pre_o;
     logic [31:0] stat_ref_o;
     logic [31:0] stat_ref_busy_o;
+    logic [31:0] stat_merge_o;
+    logic [31:0] stat_rd_merge_o;
+    logic [3:0] ref_pending_o;
+    logic [15:0] obs_ref_refi_cnt_o;
+    logic [3:0] obs_ref_drain_remaining_o;
+    logic [15:0] obs_ref_grants_total_o;
+    logic [3:0] obs_ref_pullin_credit_o;
+    logic [15:0] obs_ref_postpone_events_o;
+    logic [15:0] obs_ref_pullin_events_o;
     logic [4:0] mr_wr_o;
     logic wrlvl_en_o;
+    logic [3:0] cl_o;
+    logic [3:0] cwl_o;
+    logic [3:0] bl_o;
+    logic init_done_o;
     logic zq_busy_o;
     logic [15:0] zq_total_o;
     logic [31:0] zq_interval_cnt_o;
     logic zq_overdue_o;
-    logic [15:0] obs_ref_postpone_events_o;
-    logic [15:0] obs_ref_pullin_events_o;
-    logic [NUM_CS-1:0] dfi_phylvl_req_cs_n_o;
-    logic [NUM_CS-1:0] dfi_phy_wrlvl_cs_n_o;
-    logic dfi_wrlvl_strobe_o;
     logic wrlvl_result_valid_o;
     logic wrlvl_result_o;
     logic [15:0] wrlvl_attempts_o;
@@ -229,12 +250,12 @@ logic [31:0] stall_bp_o;
     logic wrlvl_timeout_o;
     logic wrlvl_ever_done_o;
     logic [2:0] wrlvl_state_o;
-    logic [3:0] cl_o;
-    logic [3:0] cwl_o;
-    logic [3:0] bl_o;
-    logic init_done_o;
+    logic [NUM_CS-1:0] dfi_phylvl_req_cs_n_o;
+    logic [NUM_CS-1:0] dfi_phy_wrlvl_cs_n_o;
+    logic dfi_wrlvl_strobe_o;
 
     // ---- the DFI bus under the names DFISlavePHY binds ---------------------
+    // (dfi_cke, dfi_reset_n and the v3.1 data-phase selects are DUT outputs)
     logic [DFI_ADDR_BUS_W-1:0] phy_dfi_address;   // core dfi_address_o (output)
     logic [DFI_BANK_BUS_W-1:0] phy_dfi_bank;   // core dfi_bank_o (output)
     logic [DFI_CTRL_BUS_W-1:0] phy_dfi_cas_n;   // core dfi_cas_n_o (output)
@@ -242,10 +263,14 @@ logic [31:0] stall_bp_o;
     logic [DFI_CTRL_BUS_W-1:0] phy_dfi_we_n;   // core dfi_we_n_o (output)
     logic [DFI_CS_BUS_W-1:0] phy_dfi_cs_n;   // core dfi_cs_n_o (output)
     logic [DFI_CS_BUS_W-1:0] phy_dfi_odt;   // core dfi_odt_o (output)
+    logic [DFI_CS_BUS_W-1:0] phy_dfi_cke;   // core dfi_cke_o (output)
+    logic phy_dfi_reset_n;   // core dfi_reset_n_o (output)
     logic [DFI_DATA_WIDTH-1:0] phy_dfi_wrdata;   // core dfi_wrdata_o (output)
     logic [DFI_EN_WIDTH-1:0] phy_dfi_wrdata_en;   // core dfi_wrdata_en_o (output)
     logic [DFI_STRB_WIDTH-1:0] phy_dfi_wrdata_mask;   // core dfi_wrdata_mask_o (output)
     logic [DFI_EN_WIDTH-1:0] phy_dfi_rddata_en;   // core dfi_rddata_en_o (output)
+    logic [DFI_CS_BUS_W-1:0] phy_dfi_wrdata_cs_n;   // core dfi_wrdata_cs_n_o (output)
+    logic [DFI_CS_BUS_W-1:0] phy_dfi_rddata_cs_n;   // core dfi_rddata_cs_n_o (output)
     logic [DFI_DATA_WIDTH-1:0] phy_dfi_rddata;   // core dfi_rddata_i (input)
     logic [DFI_VALID_WIDTH-1:0] phy_dfi_rddata_valid;   // core dfi_rddata_valid_i (input)
     logic phy_dfi_init_start;   // core dfi_init_start_o (output)
@@ -253,11 +278,8 @@ logic [31:0] stall_bp_o;
 
     // DFI signals scoria does not drive. The BFM expects the full v2.1/v3.1
     // signal set, so they are declared and tied off here rather than omitted.
-    // phy_dfi_cke and phy_dfi_dram_clk_disable are the two that matter: the
-    // controller has NO port for either (scoria-ddr3-lpddr3 TASK-003), so the
-    // DRAM is held permanently powered and clocked -- which is parity with
-    // LiteDRAM's DDR3 core on this board. If power-down is ever wired, these
-    // two tie-offs are what have to go.
+    // phy_dfi_dram_clk_disable stays tied: the controller has no port for it
+    // (scoria-ddr3-lpddr3 TASK-003), so the DRAM clock always runs.
     logic                       phy_dfi_error, phy_dfi_error_info;
     logic                       phy_dfi_crc_alert;
     logic                       phy_dfi_ctrlupd_req, phy_dfi_ctrlupd_ack;
@@ -267,19 +289,7 @@ logic [31:0] stall_bp_o;
     logic                       phy_dfi_freq_change_req, phy_dfi_freq_change_ack;
     logic                       phy_dfi_parity_check, phy_dfi_phymstr_req;
     logic                       phy_dfi_training_active, phy_dfi_training_phase;
-    logic [DFI_CS_BUS_W-1:0]    phy_dfi_cke, phy_dfi_dram_clk_disable;
-
-    // ---- DFI v3.1 control/data signals, now DRIVEN BY THE DUT ------------
-    // The BFM checks the required signal set for the declared version and
-    // memory type, and named three that scoria did not present under their DFI
-    // names. This wrapper used to alias dfi_reset_n from dram_reset_n_o and tie
-    // the two data-phase selects itself. scoria TASK-005 fixed that in the RTL:
-    // dram_reset_n_o is dfi_reset_n_o now (named for the interface it leaves
-    // the controller on) and the controller drives dfi_wrdata_cs_n /
-    // dfi_rddata_cs_n, constant for NUM_RANKS=1 but driven on its own side of
-    // the contract. So these are plain DUT outputs -- nothing synthesised here.
-    logic                       phy_dfi_reset_n;
-    logic [DFI_CS_BUS_W-1:0]    phy_dfi_wrdata_cs_n, phy_dfi_rddata_cs_n;
+    logic [DFI_CS_BUS_W-1:0]    phy_dfi_dram_clk_disable;
 
     assign phy_dfi_error            = 1'b0;
     assign phy_dfi_error_info       = 1'b0;
@@ -296,45 +306,83 @@ logic [31:0] stall_bp_o;
     assign phy_dfi_phymstr_req      = 1'b0;
     assign phy_dfi_training_active  = 1'b0;
     assign phy_dfi_training_phase   = 1'b0;
-    assign phy_dfi_cke              = '1;
     assign phy_dfi_dram_clk_disable = '0;
 
+    // ---- Ocelus monitor, tied off ----
+    mc_mon_cfg_t w_mon_cfg_i;   // core mon_cfg_i (input)
+    mc_mon_stat_t w_mon_stat_o;   // core mon_stat_o (output)
+    logic w_mon_irq_o;   // core mon_irq_o (output)
+    logic w_m_axil_mon_awvalid;   // core m_axil_mon_awvalid (output)
+    logic w_m_axil_mon_awready;   // core m_axil_mon_awready (input)
+    logic [31:0] w_m_axil_mon_awaddr;   // core m_axil_mon_awaddr (output)
+    logic [2:0] w_m_axil_mon_awprot;   // core m_axil_mon_awprot (output)
+    logic w_m_axil_mon_wvalid;   // core m_axil_mon_wvalid (output)
+    logic w_m_axil_mon_wready;   // core m_axil_mon_wready (input)
+    logic [63:0] w_m_axil_mon_wdata;   // core m_axil_mon_wdata (output)
+    logic [7:0] w_m_axil_mon_wstrb;   // core m_axil_mon_wstrb (output)
+    logic w_m_axil_mon_bvalid;   // core m_axil_mon_bvalid (input)
+    logic w_m_axil_mon_bready;   // core m_axil_mon_bready (output)
+    logic [1:0] w_m_axil_mon_bresp;   // core m_axil_mon_bresp (input)
+
+    assign w_mon_cfg_i          = '0;
+    assign w_m_axil_mon_awready = 1'b1;
+    assign w_m_axil_mon_wready  = 1'b1;
+    assign w_m_axil_mon_bvalid  = 1'b0;
+    assign w_m_axil_mon_bresp   = 2'b00;
+
     // ---- the DUT -----------------------------------------------------------
-    // `.*` carries every port whose name is unchanged; the DFI group is named
-    // explicitly because it is renamed. A new scoria_core port with no match
-    // here is an elaboration error, which is the behaviour we want.
+    // `.*` carries every port whose name is unchanged; the DFI and monitor
+    // groups are named explicitly because they are renamed. A new scoria_core
+    // port with no match here is an elaboration error, which is the behaviour
+    // we want.
     scoria_core #(
         .AXI_ID_WIDTH(AXI_ID_WIDTH), .AXI_ADDR_WIDTH(AXI_ADDR_WIDTH),
-        .NUM_RANKS(NUM_RANKS), .NUM_BANKS(NUM_BANKS),
+        .NUM_RANKS(NUM_RANKS), .NUM_CS(NUM_CS), .NUM_BANKS(NUM_BANKS),
         .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
         .DFI_RATE(DFI_RATE), .DRAM_BEAT_WIDTH(DRAM_BEAT_WIDTH),
         .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH), .DRAM_BL(DRAM_BL),
         .NUM_ENTRIES(NUM_ENTRIES), .N_SRAM_SLOTS(N_SRAM_SLOTS),
         .RD_RET_DEPTH(RD_RET_DEPTH), .CMD_DELAY(CMD_DELAY),
-        .AGE_WIDTH(AGE_WIDTH), .CMD_HISTORY_EN(CMD_HISTORY_EN),
+        .AGE_WIDTH(AGE_WIDTH), .SCHED_CORE(SCHED_CORE),
+        .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .HIST_T_RFC_CORE(HIST_T_RFC_CORE),
         .HIST_T_RTW_CORE(HIST_T_RTW_CORE),
         .HIST_T_WTR_CORE(HIST_T_WTR_CORE)
     ) u_core (
         .*,
-        .dfi_address_o       (phy_dfi_address),
-        .dfi_bank_o          (phy_dfi_bank),
-        .dfi_cas_n_o         (phy_dfi_cas_n),
-        .dfi_ras_n_o         (phy_dfi_ras_n),
-        .dfi_we_n_o          (phy_dfi_we_n),
-        .dfi_cs_n_o          (phy_dfi_cs_n),
-        .dfi_odt_o           (phy_dfi_odt),
-        .dfi_wrdata_o        (phy_dfi_wrdata),
-        .dfi_wrdata_en_o     (phy_dfi_wrdata_en),
-        .dfi_wrdata_mask_o   (phy_dfi_wrdata_mask),
-        .dfi_rddata_en_o     (phy_dfi_rddata_en),
-        .dfi_reset_n_o       (phy_dfi_reset_n),
-        .dfi_wrdata_cs_n_o   (phy_dfi_wrdata_cs_n),
-        .dfi_rddata_cs_n_o   (phy_dfi_rddata_cs_n),
-        .dfi_rddata_i        (phy_dfi_rddata),
-        .dfi_rddata_valid_i  (phy_dfi_rddata_valid),
-        .dfi_init_start_o    (phy_dfi_init_start),
-        .dfi_init_complete_i (phy_dfi_init_complete)
+        .dfi_address_o        (phy_dfi_address),
+        .dfi_bank_o           (phy_dfi_bank),
+        .dfi_cas_n_o          (phy_dfi_cas_n),
+        .dfi_ras_n_o          (phy_dfi_ras_n),
+        .dfi_we_n_o           (phy_dfi_we_n),
+        .dfi_cs_n_o           (phy_dfi_cs_n),
+        .dfi_odt_o            (phy_dfi_odt),
+        .dfi_cke_o            (phy_dfi_cke),
+        .dfi_reset_n_o        (phy_dfi_reset_n),
+        .dfi_wrdata_o         (phy_dfi_wrdata),
+        .dfi_wrdata_en_o      (phy_dfi_wrdata_en),
+        .dfi_wrdata_mask_o    (phy_dfi_wrdata_mask),
+        .dfi_rddata_en_o      (phy_dfi_rddata_en),
+        .dfi_wrdata_cs_n_o    (phy_dfi_wrdata_cs_n),
+        .dfi_rddata_cs_n_o    (phy_dfi_rddata_cs_n),
+        .dfi_rddata_i         (phy_dfi_rddata),
+        .dfi_rddata_valid_i   (phy_dfi_rddata_valid),
+        .dfi_init_start_o     (phy_dfi_init_start),
+        .dfi_init_complete_i  (phy_dfi_init_complete),
+        .mon_cfg_i            (w_mon_cfg_i),
+        .mon_stat_o           (w_mon_stat_o),
+        .mon_irq_o            (w_mon_irq_o),
+        .m_axil_mon_awvalid   (w_m_axil_mon_awvalid),
+        .m_axil_mon_awready   (w_m_axil_mon_awready),
+        .m_axil_mon_awaddr    (w_m_axil_mon_awaddr),
+        .m_axil_mon_awprot    (w_m_axil_mon_awprot),
+        .m_axil_mon_wvalid    (w_m_axil_mon_wvalid),
+        .m_axil_mon_wready    (w_m_axil_mon_wready),
+        .m_axil_mon_wdata     (w_m_axil_mon_wdata),
+        .m_axil_mon_wstrb     (w_m_axil_mon_wstrb),
+        .m_axil_mon_bvalid    (w_m_axil_mon_bvalid),
+        .m_axil_mon_bready    (w_m_axil_mon_bready),
+        .m_axil_mon_bresp     (w_m_axil_mon_bresp)
     );
 
 endmodule : scoria_core_tb

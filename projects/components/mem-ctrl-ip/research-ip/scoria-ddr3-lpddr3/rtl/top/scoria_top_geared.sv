@@ -52,12 +52,18 @@
 //   is a runtime CONFIG register (build-for-max) — only these two DWs are
 //   compile-time parameters. See HAS ch03/ch04, MAS AXI-DRAM gearing.
 //
+// scoria TASK-010 (2026-12-05): port- and knob-compatible with
+// gabbro_top_geared (AXI_USER_WIDTH, refi_reload_i, the Ocelus AXI-Lite
+// writer, dfi_cke_o), so the Genesys2 harness built for gabbro binds scoria
+// with a module-name swap.
+//
 // Documentation: docs/AXI_DRAM_GEARING_SCOPE.md ; HAS ch03_architecture,
 //   ch04_interfaces ; MAS (AXI<->DFI width gearing).
 `timescale 1ns / 1ps
 
 module scoria_top_geared
     import scoria_pkg::*;
+    import mc_common_pkg::*;
 #(
     // ---- host AXI data width (free) ----
     // DV-only command-history scoreboards (off by default). CMD_HISTORY_EN arms
@@ -70,6 +76,7 @@ module scoria_top_geared
     parameter int HIST_T_RTW_CORE = 0,
     parameter int HIST_T_WTR_CORE = 0,
     parameter int HOST_AXI_DATA_WIDTH = 128,
+    parameter int AXI_USER_WIDTH  = 1,
 
     // ---- core geometry (mirror scoria_top) ----
     parameter int AXI_ID_WIDTH    = 8,
@@ -87,6 +94,22 @@ module scoria_top_geared
     parameter int N_SRAM_SLOTS    = NUM_ENTRIES,
     parameter int RD_RET_DEPTH    = 32,   // reads in flight (return ring)
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
+    // ---- build knobs (scoria_core's defaults) ----
+    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_FRFCFS,
+    parameter bit DUAL_ISSUE     = 1'b1,
+    parameter bit FAST_RD_RELEASE = 1'b1,
+    parameter bit RUNTIME_PICK_MODES = 1'b1,
+    parameter bit HAS_SNARF      = 1'b1,
+    parameter bit NARROW_EN      = 1'b1,
+    parameter bit WR_MERGE_EN    = 1'b0,
+    parameter bit RD_MERGE_EN    = 1'b0,
+    parameter bit DFI_CDC_EN     = 1'b1,   // 0 = aclk and dfi_clk are one clock (the board)
+    parameter bit          HAS_MON        = 1'b0,
+    parameter int          MON_ACLK_MHZ   = 100,
+    parameter logic [7:0]  MON_UNIT_ID    = 8'h20,
+    parameter logic [15:0] MON_AGENT_RD   = 16'h0010,
+    parameter logic [15:0] MON_AGENT_WR   = 16'h0011,
+    parameter logic [15:0] MON_AGENT_CORE = 16'h0012,
 
     // ---- derived ----
     parameter int DW   = DRAM_BEAT_WIDTH * DFI_RATE,  // controller (core) width
@@ -122,38 +145,56 @@ module scoria_top_geared
 
     output logic                    init_done_o,
 
+    // ---- test: refresh alignment (MC-025); tie 0 in a product ----
+    input  logic                    refi_reload_i,
+
+    // ---- Ocelus packet writer (HAS_MON; idle when 0) ----
+    output logic           mon_irq_o,
+    output logic           m_axil_mon_awvalid,
+    input  logic           m_axil_mon_awready,
+    output logic [31:0]    m_axil_mon_awaddr,
+    output logic [2:0]     m_axil_mon_awprot,
+    output logic           m_axil_mon_wvalid,
+    input  logic           m_axil_mon_wready,
+    output logic [63:0]    m_axil_mon_wdata,
+    output logic [7:0]     m_axil_mon_wstrb,
+    input  logic           m_axil_mon_bvalid,
+    output logic           m_axil_mon_bready,
+    input  logic [1:0]     m_axil_mon_bresp,
+
     // ---- host AXI4 (HOST_AXI_DATA_WIDTH) ----
     input  logic [IW-1:0]  s_axi_awid,   input logic [AW-1:0] s_axi_awaddr,
     input  logic [7:0]     s_axi_awlen,  input logic [2:0]    s_axi_awsize,
     input  logic [1:0]     s_axi_awburst,input logic          s_axi_awlock,
     input  logic [3:0]     s_axi_awcache,input logic [2:0]    s_axi_awprot,
     input  logic [3:0]     s_axi_awqos,  input logic [3:0]    s_axi_awregion,
-    input  logic           s_axi_awuser, input logic          s_axi_awvalid,
+    input  logic [AXI_USER_WIDTH-1:0] s_axi_awuser, input logic          s_axi_awvalid,
     output logic           s_axi_awready,
     input  logic [HOST_AXI_DATA_WIDTH-1:0] s_axi_wdata,
     input  logic [HSW-1:0] s_axi_wstrb,
-    input  logic           s_axi_wlast,  input logic          s_axi_wuser,
+    input  logic           s_axi_wlast,  input logic [AXI_USER_WIDTH-1:0] s_axi_wuser,
     input  logic           s_axi_wvalid, output logic         s_axi_wready,
     output logic [IW-1:0]  s_axi_bid,    output logic [1:0]   s_axi_bresp,
-    output logic           s_axi_buser,  output logic         s_axi_bvalid,
+    output logic [AXI_USER_WIDTH-1:0] s_axi_buser,  output logic         s_axi_bvalid,
     input  logic           s_axi_bready,
     input  logic [IW-1:0]  s_axi_arid,   input logic [AW-1:0] s_axi_araddr,
     input  logic [7:0]     s_axi_arlen,  input logic [2:0]    s_axi_arsize,
     input  logic [1:0]     s_axi_arburst,input logic          s_axi_arlock,
     input  logic [3:0]     s_axi_arcache,input logic [2:0]    s_axi_arprot,
     input  logic [3:0]     s_axi_arqos,  input logic [3:0]    s_axi_arregion,
-    input  logic           s_axi_aruser, input logic          s_axi_arvalid,
+    input  logic [AXI_USER_WIDTH-1:0] s_axi_aruser, input logic          s_axi_arvalid,
     output logic           s_axi_arready,
     output logic [IW-1:0]  s_axi_rid,    output logic [HOST_AXI_DATA_WIDTH-1:0] s_axi_rdata,
     output logic [1:0]     s_axi_rresp,  output logic          s_axi_rlast,
-    output logic           s_axi_ruser,  output logic          s_axi_rvalid,
+    output logic [AXI_USER_WIDTH-1:0] s_axi_ruser,  output logic          s_axi_rvalid,
     input  logic           s_axi_rready,
 
-    // ---- DFI 2.1 pin bus (straight through) ----
+    // ---- DFI 3.1 pin bus (straight through) ----
     output logic [DFI_ADDR_BUS_W-1:0]  dfi_address_o,
     output logic [DFI_BANK_BUS_W-1:0]  dfi_bank_o,
     output logic [DFI_CTRL_BUS_W-1:0]  dfi_cas_n_o, dfi_ras_n_o, dfi_we_n_o,
     output logic [DFI_CS_BUS_W-1:0]    dfi_cs_n_o, dfi_odt_o,
+    output logic [DFI_CS_BUS_W-1:0]    dfi_cke_o,        // init sequencer's CKE (aclk-domain level)
     output logic [DFI_DATA_WIDTH-1:0]  dfi_wrdata_o,
     output logic [DFI_EN_WIDTH-1:0]    dfi_wrdata_en_o,
     output logic [DFI_STRB_WIDTH-1:0]  dfi_wrdata_mask_o,
@@ -165,8 +206,7 @@ module scoria_top_geared
     output logic                       dfi_init_start_o,
     input  logic                       dfi_init_complete_i,
 
-    // ---- DDR3 RESET_n pad (not a DFI signal: the DFI spec has no reset
-    // pin, so it leaves the controller directly and the PHY passes it on) ----
+    // ---- DDR3 RESET# (DFI carries it for DDR3 since v2.1; aclk-domain level) ----
     output logic                       dfi_reset_n_o,
 
     // ---- DFI v3.1 write-leveling handshake, straight through ----
@@ -201,20 +241,20 @@ module scoria_top_geared
     logic [1:0]     c_awburst;logic          c_awlock;
     logic [3:0]     c_awcache;logic [2:0]    c_awprot;
     logic [3:0]     c_awqos;  logic [3:0]    c_awregion;
-    logic           c_awuser; logic          c_awvalid, c_awready;
+    logic [AXI_USER_WIDTH-1:0] c_awuser; logic c_awvalid, c_awready;
     logic [DW-1:0]  c_wdata;  logic [CSW-1:0] c_wstrb;
-    logic           c_wlast;  logic          c_wuser, c_wvalid, c_wready;
+    logic           c_wlast;  logic [AXI_USER_WIDTH-1:0] c_wuser; logic c_wvalid, c_wready;
     logic [IW-1:0]  c_bid;    logic [1:0]    c_bresp;
-    logic           c_buser;  logic          c_bvalid, c_bready;
+    logic [AXI_USER_WIDTH-1:0] c_buser; logic c_bvalid, c_bready;
     logic [IW-1:0]  c_arid;   logic [AW-1:0] c_araddr;
     logic [7:0]     c_arlen;  logic [2:0]    c_arsize;
     logic [1:0]     c_arburst;logic          c_arlock;
     logic [3:0]     c_arcache;logic [2:0]    c_arprot;
     logic [3:0]     c_arqos;  logic [3:0]    c_arregion;
-    logic           c_aruser; logic          c_arvalid, c_arready;
+    logic [AXI_USER_WIDTH-1:0] c_aruser; logic c_arvalid, c_arready;
     logic [IW-1:0]  c_rid;    logic [DW-1:0] c_rdata;
     logic [1:0]     c_rresp;  logic          c_rlast;
-    logic           c_ruser;  logic          c_rvalid, c_rready;
+    logic [AXI_USER_WIDTH-1:0] c_ruser; logic c_rvalid, c_rready;
 
     generate
     if (HOST_AXI_DATA_WIDTH == DW) begin : g_direct
@@ -243,7 +283,7 @@ module scoria_top_geared
             .M_AXI_DATA_WIDTH(DW),
             .AXI_ID_WIDTH    (IW),
             .AXI_ADDR_WIDTH  (AW),
-            .AXI_USER_WIDTH  (1)
+            .AXI_USER_WIDTH  (AXI_USER_WIDTH)
         ) u_wr_conv (
             .aclk   (aclk),
             .aresetn(aresetn),
@@ -304,7 +344,7 @@ module scoria_top_geared
             .M_AXI_DATA_WIDTH(DW),
             .AXI_ID_WIDTH    (IW),
             .AXI_ADDR_WIDTH  (AW),
-            .AXI_USER_WIDTH  (1)
+            .AXI_USER_WIDTH  (AXI_USER_WIDTH)
         ) u_rd_conv (
             .aclk   (aclk),
             .aresetn(aresetn),
@@ -362,6 +402,7 @@ module scoria_top_geared
         .HIST_T_WTR_CORE  (HIST_T_WTR_CORE),
         .AXI_ID_WIDTH     (IW),
         .AXI_ADDR_WIDTH   (AW),
+        .AXI_USER_WIDTH   (AXI_USER_WIDTH),
         .NUM_RANKS        (NUM_RANKS),
         .NUM_CS           (NUM_CS),
         .NUM_BANKS        (NUM_BANKS),
@@ -374,7 +415,22 @@ module scoria_top_geared
         .NUM_ENTRIES      (NUM_ENTRIES),
         .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
-        .CMD_DELAY        (CMD_DELAY)
+        .CMD_DELAY        (CMD_DELAY),
+        .SCHED_CORE       (SCHED_CORE),
+        .DUAL_ISSUE       (DUAL_ISSUE),
+        .FAST_RD_RELEASE  (FAST_RD_RELEASE),
+        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
+        .HAS_SNARF        (HAS_SNARF),
+        .NARROW_EN        (NARROW_EN),
+        .WR_MERGE_EN      (WR_MERGE_EN),
+        .RD_MERGE_EN      (RD_MERGE_EN),
+        .DFI_CDC_EN       (DFI_CDC_EN),
+        .HAS_MON          (HAS_MON),
+        .MON_ACLK_MHZ     (MON_ACLK_MHZ),
+        .MON_UNIT_ID      (MON_UNIT_ID),
+        .MON_AGENT_RD     (MON_AGENT_RD),
+        .MON_AGENT_WR     (MON_AGENT_WR),
+        .MON_AGENT_CORE   (MON_AGENT_CORE)
     ) u_core (
         .aclk                (aclk),
         .aresetn             (aresetn),
@@ -393,6 +449,20 @@ module scoria_top_geared
         .s_cpuif_wr_ack      (s_cpuif_wr_ack),
         .s_cpuif_wr_err      (s_cpuif_wr_err),
         .init_done_o         (init_done_o),
+        .refi_reload_i       (refi_reload_i),
+        .mon_irq_o           (mon_irq_o),
+        .m_axil_mon_awvalid  (m_axil_mon_awvalid),
+        .m_axil_mon_awready  (m_axil_mon_awready),
+        .m_axil_mon_awaddr   (m_axil_mon_awaddr),
+        .m_axil_mon_awprot   (m_axil_mon_awprot),
+        .m_axil_mon_wvalid   (m_axil_mon_wvalid),
+        .m_axil_mon_wready   (m_axil_mon_wready),
+        .m_axil_mon_wdata    (m_axil_mon_wdata),
+        .m_axil_mon_wstrb    (m_axil_mon_wstrb),
+        .m_axil_mon_bvalid   (m_axil_mon_bvalid),
+        .m_axil_mon_bready   (m_axil_mon_bready),
+        .m_axil_mon_bresp    (m_axil_mon_bresp),
+        .dfi_cke_o           (dfi_cke_o),
         .dfi_reset_n_o       (dfi_reset_n_o),
         .dfi_phylvl_req_cs_n_o (dfi_phylvl_req_cs_n_o),
         .dfi_phylvl_ack_cs_n_i (dfi_phylvl_ack_cs_n_i),

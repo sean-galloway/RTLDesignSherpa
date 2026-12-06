@@ -65,7 +65,7 @@ it, and the work ledger lives in the vault:
 |---|---|---|
 | HAS (v0.8) | [docs/scoria_has/scoria_has_index.md](docs/scoria_has/scoria_has_index.md) | **Architecture specification** — binding; the PRD cites it |
 | Design requirements | [docs/design-requirements.md](docs/design-requirements.md) | Binding delta analysis against JESD79-3F / JESD209-3C / DFI v3.1 |
-| Published HAS book | [docs/DDR3_LPDDR3_HAS_v0.12.pdf](docs/DDR3_LPDDR3_HAS_v0.12.pdf) | Styled PDF of the HAS |
+| Published HAS book | [docs/DDR3_LPDDR3_HAS_v0.13.pdf](docs/DDR3_LPDDR3_HAS_v0.13.pdf) | Styled PDF of the HAS |
 | CSR documentation | [regs/generated/docs/scoria_csr.md](regs/generated/docs/scoria_csr.md) | Generated from `rtl/macro/scoria_csr.rdl` |
 | Work items | [vault/tracking/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/](../../../../../vault/tracking/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/INDEX.md) | Tasks and bugs, one file per item |
 

@@ -1,62 +1,49 @@
 // scoria whole-unit block diagram -- house style per
-// vault/handbook/authoring/block-diagrams.md and common_has STYLE.md, in the
-// geography of common_has/assets/graphviz/01_whole_unit.dot (the reference).
+// vault/handbook/authoring/block-diagrams.md, in the geography of the pumice
+// whole-unit diagram (pumice_has/assets/graphviz/01_block_diagram.dot).
 // Command down the center, write data down the left, read data back up the
-// right edge into the AXI read channel. The last label line of each block marks it INHERITED, MODIFIED or NEW against pumice.
+// right edge into the AXI read channel. This is scoria after TASK-010: pumice's
+// plane stack with the DDR3 blocks gabbro_core already wires. The rowhammer
+// guard (MC-040) and the Ocelus plane are build-dependent, so they are dashed.
 digraph scoria_whole_unit {
-    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=12,
            nodesep="0.35", ranksep="0.55", splines=ortho,
-           label="scoria DDR3 / LPDDR3 controller - whole unit, each block marked against pumice", labelloc=t, labeljust=c];
+           label=<<B>scoria DDR3 / LPDDR3 controller - whole unit (scoria_core on the common-ip planes + scoria_csr)</B>>,
+           labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
-    edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
-    axi_wr [label="AXI Write Channel\n(AW, W in / B out)", fillcolor="white", group=W, style="rounded,filled", fillcolor="#E2EFDA"];
-    axi_rd [label="AXI Read Channel\n(AR in / R out)", fillcolor="white", group=R, style="rounded,filled", fillcolor="#E2EFDA"];
+    axi_wr [label="AXI Write Channel\n(AW, W in / B out; aclk)", group=W, style="rounded,filled", fillcolor="#E2EFDA"];
+    axi_rd [label="AXI Read Channel\n(AR in / R out; aclk)", group=R, style="rounded,filled", fillcolor="#E2EFDA"];
 
-    wr_pkt [label="Write Request Packetizer\nmc_axi4_plane - mc_wr_splitter + mc_wr_intake\n(address map: mc_addr_mapper)
-INHERITED (common-ip)", group=W, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    rd_pkt [label="Read Request Packetizer + R Return\nmc_axi4_plane - mc_axi_burst_chopper + mc_rd_intake\n(address map, snarf probe, R in AR order)
-INHERITED (common-ip)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    cfg    [label="Configuration Registers\nscoria_csr (PeakRDL)\nsideband config to all planes
-MODIFIED (ZQ, leveling, refresh modes)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    wr_pkt [label="Write Request Packetizer\nmc_axi4_plane - mc_wr_splitter + mc_wr_intake\n(address map: mc_addr_mapper)", group=W, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    rd_pkt [label="Read Request Packetizer + R Return\nmc_axi4_plane - mc_axi_burst_chopper + mc_rd_intake\n(address map, snarf probe, R in AR order)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    cfg    [label="Configuration Registers\nscoria_csr (PeakRDL)\nsideband config to all planes", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
-    wr_pool [label="DDR Write Command Pool + Write Data Buffer\nmc_storage_plane - mc_wr_data_cam
-INHERITED (common-ip)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    rd_pool [label="DDR Read Command Pool\nmc_storage_plane - mc_rd_cmd_cam
-INHERITED (common-ip)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    rbuf    [label="Read Data\nReorder Buffer\nmc_axi4_plane -\nmc_rd_return_ring
-INHERITED", height=1.4, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    wr_pool [label="DDR Write Command Pool + Write Data Buffer\nmc_storage_plane - mc_wr_data_cam", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    rd_pool [label="DDR Read Command Pool\nmc_storage_plane - mc_rd_cmd_cam", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    rbuf    [label="Read Data\nReorder Buffer\nmc_axi4_plane -\nmc_rd_return_ring", height=1.4, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
-    init  [label="Init Sequencer + Mode Register
-scoria_init_sequencer + scoria_mode_register
-MODIFIED (RESET#, MR0-MR3, tZQinit)", peripheries=2, style="filled,diagonals", fillcolor="#FCE4D6"];
-    refc  [label="Refresh Controller
-scoria_refresh_ctrl
-MODIFIED (elastic refresh, TCR derate)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    maint [label="DDR Maintenance Command Queue
-scoria_training_plane - scoria_zq_ctrl,
-scoria_wrlvl_ifc (interface only)
-NEW", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    init  [label="Init Sequencer + Mode Register\nscoria_core - mc_xddr3_init_sequencer\n+ mc_xddr3_mode_register (RESET#, CKE)", peripheries=2, style="filled,diagonals", fillcolor="#FCE4D6"];
+    refc  [label="Refresh Controller\nscoria_core - mc_xddr3_refresh_ctrl\n(postpone / pull-in 8 / 8)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    maint [label="ZQCS + Write Leveling\nmc_xddr3_training_plane -\nmc_xddr3_zq_ctrl, mc_xddr3_wrlvl_ifc\n(leveling pins: DFI 3.1 phylvl)", peripheries=2, style="filled,diagonals", fillcolor="#FCE4D6"];
+    rhg   [label="Rowhammer Guard (MC-040, planned)\nmc_rowhammer_guard\nneighbour ACT + PRE", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
 
-    sched [label="DDR Command Scheduler\nscoria_scheduler_plane - mc_scheduler_plane core (FR-FCFS pick)
-page policy: scoria_page_policy; INHERITED structure",
-           shape=polygon, sides=4, distortion=0.10, width=10.5, height=0.6,
-           fillcolor="#BDD7EE", fontsize=11, style="filled", fillcolor="#FFF2CC"];
-    tctl  [label="DDR Timing Control\nmc_bank_timers + mc_global_timers\n(DDR3 values; INHERITED incl. the ISSUE-018 fix)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    orphan [label="In rtl/fub, not instantiated by scoria_core:\lscoria_powerdown_ctrl, scoria_dfi_signal_pack,\lscoria_addr_mapper, scoria_cmd_arbiter\l", fillcolor="white", style="filled,dashed", shape=note];
+    sched [label="DDR Command Scheduler\nmc_scheduler_plane - mc_cmd_arb_frfcfs (SCHED_CORE default)\nor mc_cmd_arb_bank; page policy: mc_page_policy",
+           shape=invtrapezium, width=9.5, height=0.6, fontsize=11, style="filled", fillcolor="#FFF2CC"];
+    tctl  [label="DDR Timing Control\nmc_bank_timers + mc_global_timers\n(tRCD / tRP / tRAS / tFAW / tRRD / tCCD)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    mon   [label="Ocelus Monitors (HAS_MON)\nmc_ocelus_plane", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
 
-    dfi [label="DFI 3.1 data path - mc_dfi_3p1_plane   MODIFIED
-mc_dfi_cdc + mc_dfi_3p1_cmd_path (scoria_dfi_cmd_formatter)
-+ mc_dfi_wr_serializer + mc_dfi_rd_aligner + write-leveling crossing", width=9.5, height=1.1, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    dfi [label="DFI 3.1 data path - mc_dfi_3p1_plane\nmc_dfi_cdc (the one ctl_clk / dfi_clk crossing) + mc_dfi_3p1_cmd_path (mc_xddr3_dfi_cmd_formatter)\n+ mc_dfi_wr_serializer (left) + mc_dfi_rd_aligner (right)", width=9.5, height=1.1, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
-    phy [label="DDR PHY (DFI 3.1, dfi_clk)", fillcolor="white", width=9.5, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
+    phy [label="DDR3 PHY (DFI 3.1, dfi_clk; k7ddrphy on the Genesys2)", width=9.5, height=0.5, fontsize=11, style="rounded,filled,bold", penwidth=2.2, fillcolor="#E2EFDA"];
 
     // ---- point scaffolds: one per crossing ----
     node [shape=point, width=0.01, height=0.01, label="", style=invis];
     s_wd; s_rd; p_wr; p_cmd; p_rd;
-    sp1 [fixedsize=true, width=1.6, height=0.02, shape=box];
-    sp2 [fixedsize=true, width=1.6, height=0.02, shape=box];
+    sp1 [fixedsize=true, width=1.2, height=0.02, shape=box];
+    sp2 [fixedsize=true, width=1.2, height=0.02, shape=box];
     node [shape=box, style=filled];
 
     // ---- host channels ----
@@ -77,10 +64,12 @@ mc_dfi_cdc + mc_dfi_3p1_cmd_path (scoria_dfi_cmd_formatter)
     rd_pool -> rbuf    [dir=both, style=dashed, color="#777777", xlabel="tickets", constraint=false];
 
     // ---- maintenance + timing into the pick ----
-    init  -> sched [xlabel="INIT / MRS"];
+    init  -> sched [xlabel="INIT / MRS / ZQCL"];
     refc  -> sched [xlabel="REF"];
-    maint -> sched [dir=both, xlabel="ZQ / training\n(grant back)"];
+    maint -> sched [xlabel="ZQCS\n(zq port)"];
+    rhg   -> sched [style=dashed, xlabel="ACT / PRE\n(maint slot)"];
     tctl  -> sched [style=dashed, color="#777777", xlabel="timer window"];
+    sched -> mon   [style=dashed, color="#777777", xlabel="events"];
 
     // ---- the winner ----
     sched -> dfi [penwidth=1.8, xlabel="DDR Command"];
@@ -90,27 +79,27 @@ mc_dfi_cdc + mc_dfi_3p1_cmd_path (scoria_dfi_cmd_formatter)
     p_wr  -> phy   [xlabel="Write to DDR"];
     dfi   -> p_cmd [dir=none, penwidth=1.8];
     p_cmd -> phy   [penwidth=1.8, xlabel="DDR Command"];
-    dfi   -> p_rd  [dir=back, xlabel="Read from DDR"];
-    p_rd  -> phy   [dir=none];
+    dfi   -> p_rd  [dir=back, color="#1A7A1A", xlabel="Read from DDR"];
+    p_rd  -> phy   [dir=none, color="#1A7A1A"];
 
     // ---- read return: up the right edge ----
-    rbuf -> s_rd [dir=back, xlabel="Read data\n(issue order)"];
-    s_rd -> dfi  [dir=none];
-    rd_pkt -> rbuf [dir=back, xlabel="drain\n(AR order)"];
+    rbuf -> s_rd [dir=back, color="#1A7A1A", xlabel="Read data\n(issue order)"];
+    s_rd -> dfi  [dir=none, color="#1A7A1A"];
+    rd_pkt -> rbuf [dir=back, color="#1A7A1A", xlabel="drain\n(AR order)"];
 
     // ---- ranks ----
     { rank=same; axi_wr; axi_rd; }
     { rank=same; wr_pkt; cfg; rd_pkt; }
     { rank=same; s_wd; }
     { rank=same; wr_pool; rd_pool; }
-    { rank=same; init; refc; maint; rbuf;  }
-    { rank=same; sched; tctl; orphan; }
-    { rank=same; s_rd; }
+    { rank=same; init; refc; maint; rbuf; }
+    { rank=same; tctl; sched; rhg; }
+    { rank=same; mon; s_rd; }
     { rank=same; p_wr; sp1; p_cmd; sp2; p_rd; }
     axi_wr -> axi_rd [style=invis];
     wr_pkt -> cfg -> rd_pkt [style=invis];
     wr_pool -> rd_pool [style=invis];
     init -> refc -> maint -> rbuf [style=invis];
-    tctl -> sched -> orphan [style=invis];
+    tctl -> sched [style=invis];
     p_wr -> sp1 -> p_cmd -> sp2 -> p_rd [style=invis];
 }

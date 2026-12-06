@@ -14,6 +14,15 @@
 // 2026-09-28 (scoria BUG-020): its aggregator had been deleted in e8908eebf
 // two months earlier, so the window read zero. docs/csr_obs_layout.md went
 // with it.
+//
+// scoria TASK-010 (2026-12-05): scoria rebuilt on the common-ip plane stack
+// (pumice's composition, gabbro's DDR3 blocks). The JEDEC timing, MR, init,
+// ZQ and write-leveling resets are the Genesys2 board point at 100 MHz
+// (gabbro_csr's values), so a reset-value init is correct on that board; the
+// sim TBs drive scoria_core's ports and do not read these resets. Added:
+// SCHED_POLICY.dual_issue / fast_rd_release, DFI_PHASE.row_phase,
+// TIMINGS_RP_AP (pumice), PHY_TIMING.t_phy_wrdata / odt_static, REF_STATUS,
+// STORE_STATS_*, MON_* (gabbro), and the CL / CWL / BL MR decode.
 
 addrmap scoria_csr {
     name = "DDR3/LPDDR3 Memory Controller CSR";
@@ -157,10 +166,10 @@ addrmap scoria_csr {
                 JEDEC value from the part datasheet (the host's phase margin
                 included); do not add or subtract a cycle for the block.";
 
-        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N";  } tRC[7:0]    = 8'd60;
-        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N"; } tRCD[15:8]  = 8'd15;
-        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N";  } tRP[23:16]  = 8'd15;
-        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N"; } tRAS[31:24] = 8'd40;
+        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N";  } tRC[7:0]    = 8'd6;
+        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N"; } tRCD[15:8]  = 8'd3;
+        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N";  } tRP[23:16]  = 8'd3;
+        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N"; } tRAS[31:24] = 8'd5;
 
     } TIMINGS_RC_RCD_RP_RAS @ 0x010;
 
@@ -171,8 +180,8 @@ addrmap scoria_csr {
         // Mission-mode REF->ACT/REF recovery, MC cycles (consumed by the
         // arbiter's r_rfc_cnt; init-time refreshes use INIT_TIMING1.t_rfc_wait).
         // 16 covers DDR3 127.5ns up to ~125MHz MC clock.
-        field { sw = rw; hw = r; desc = "tRFC (or tRFCab)"; } tRFC[15:0]  = 16'd16;
-        field { sw = rw; hw = r; desc = "tREFI";            } tREFI[31:16] = 16'd1950;
+        field { sw = rw; hw = r; desc = "tRFC (or tRFCab)"; } tRFC[15:0]  = 16'd27;
+        field { sw = rw; hw = r; desc = "tREFI";            } tREFI[31:16] = 16'd624;
 
     } TIMINGS_RFC_REFI @ 0x014;
 
@@ -180,21 +189,26 @@ addrmap scoria_csr {
         name = "Timings: tRRD / tFAW / tWTR / tCCD";
         desc = "Inter-bank + bus turn-around";
 
-        field { sw = rw; hw = r; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd6;
-        field { sw = rw; hw = r; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window"; } tFAW[15:8]   = 8'd35;
+        field { sw = rw; hw = r; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd2;
+        field { sw = rw; hw = r; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window"; } tFAW[15:8]   = 8'd6;
         field { sw = rw; hw = r; desc = "tWTR -- MC cycles of command spacing, enforced as exactly N"; } tWTR[23:16]  = 8'd4;
-        field { sw = rw; hw = r; desc = "tCCD -- MC cycles of command spacing, enforced as exactly N"; } tCCD[31:24]  = 8'd4;
+        field { sw = rw; hw = r; desc = "tCCD -- MC cycles of command spacing, enforced as exactly N"; } tCCD[31:24]  = 8'd1;
 
     } TIMINGS_RRD_FAW_WTR_CCD @ 0x018;
 
     reg {
-        name = "Timings: CL / CWL / tWR / tRFCpb";
-        desc = "CAS latencies + write recovery + LPDDR3 per-bank tRFC";
+        name = "Timings: CL / CWL / tWR";
+        desc = "Write recovery, and the mode-register shadow's decode of the MRs
+                the init sequence wrote (CL / CWL / BL, read-only, as gabbro_csr).
+                scoria TASK-010: CL / CWL were sw-rw fields nothing read; the
+                LPDDR3 per-bank tRFC that sat in [31:24] is REF_TIMING_PB.trfc_pb,
+                the field the controller consumes.";
 
-        field { sw = rw; hw = r; desc = "CAS latency";        } CL[7:0]        = 8'd6;
-        field { sw = rw; hw = r; desc = "CAS write latency";  } CWL[15:8]      = 8'd4;
-        field { sw = rw; hw = r; desc = "Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16]     = 8'd15;
-        field { sw = rw; hw = r; desc = "LPDDR3 per-bank tRFC"; } tRFCpb[31:24] = 8'd70;
+        field { sw = r;  hw = w; desc = "CL decoded from MR0 (mode-register shadow)";  } CL[7:0];
+        field { sw = r;  hw = w; desc = "CWL decoded from MR2 (mode-register shadow)"; } CWL[15:8];
+        field { sw = rw; hw = r; desc = "Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16]     = 8'd5;
+        field { sw = r;  hw = w; desc = "BL decoded from MR0 (mode-register shadow)";  } bl_dec[27:24];
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:28] = 4'h0;
 
     } TIMINGS_CL_CWL_WR @ 0x01C;
 
@@ -204,8 +218,8 @@ addrmap scoria_csr {
                 cycles. Previously tRTP was hardcoded (8'd4, 'not yet in CSR map')
                 and tRTW was tied to tRTP; now both are independent configs.";
 
-        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N"; } tRTP[7:0]  = 8'd4;
-        field { sw = rw; hw = r; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N"; } tRTW[15:8] = 8'd6;
+        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N"; } tRTP[7:0]  = 8'd2;
+        field { sw = rw; hw = r; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N"; } tRTW[15:8] = 8'd8;
         field { sw = r;  hw = na; desc = "Reserved";         } RSVD[31:16] = 16'h0;
 
     } TIMINGS_RTP_RTW @ 0x054;
@@ -241,7 +255,9 @@ addrmap scoria_csr {
         // window (stale) = the on-silicon read-fail root cause. It also carries
         // the burst length that MR0 encodes, so software programs one value.
         field { sw = rw; hw = r; desc = "JEDEC burst length (MR0 device beats): 4/8/16"; } bl[12:9] = 4'd8;
-        field { sw = r;  hw = na; desc = "Reserved";                   } RSVD[31:13]      = 19'h0;
+        // scoria TASK-010: pumice's row_phase, same position.
+        field { sw = rw; hw = r; desc = "DFI sub-phase of every non-column command (ACT / PRE / REF / MRS / ZQ), and of the row lane"; } row_phase[15:13] = 3'd0;
+        field { sw = r;  hw = na; desc = "Reserved";                   } RSVD[31:16]      = 16'h0;
 
     } DFI_PHASE @ 0x060;
 
@@ -271,7 +287,11 @@ addrmap scoria_csr {
         field { sw = rw; hw = r; desc = "REFs drained per request (1..8)";     } refresh_burst[23:20] = 4'd1;
         // (deskew_lo/hi [27:24] removed: the per-beat read-deskew experiment was
         // a disproven dead-end — the board read fix was rddata_delay alignment.)
-        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD1[31:24]      = 8'h0;
+        // scoria TASK-010: gabbro_csr's two DFI-side knobs, same positions.
+        field { sw = rw; hw = r; desc = "DFI 3.1 tphy_wrdata: dfi_wrdata / mask trail dfi_wrdata_en by this many DFI cycles (0..3). 0 = data with its enable. The k7ddrphy wants 1 (the host programs it)."; } t_phy_wrdata[25:24] = 2'd0;
+        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD1[27:26]      = 2'h0;
+        field { sw = rw; hw = r; desc = "1 = DFI ODT high on every rank and phase once init is done (LiteDRAM static ODT); low through init and a restart. 0 = ODT low."; } odt_static[28:28] = 1'b1;
+        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD2[31:29]      = 3'h0;
 
     } PHY_TIMING @ 0x064;
 
@@ -282,13 +302,13 @@ addrmap scoria_csr {
     reg {
         name = "Mode Register 0";
         desc = "MR0 base value loaded during the init MRS chain (low 16 bits).
-                Default 0x433 is DDR3 BL8/CL3/tWR3. The init FSM ORs in the DLL
+                Reset 0x0420 is the Genesys2 board point (BL8, CL 6, WR 5). The init FSM ORs in the DLL
                 reset bit for the first MR0 load. Runtime-writable so software can
                 retune the mode register AND sweep the value to defeat an
                 arbitrary board A-lane mapping on MRS commands: write MRx.VAL then
                 pulse CTRL.init_force_restart.";
 
-        field { sw = rw; hw = r; reset = 16'h0433; desc = "MR0 value, DDR3 BL8/CL3/tWR3 default"; } VAL[15:0];
+        field { sw = rw; hw = r; reset = 16'h0420; desc = "MR0 value; reset = the Genesys2 board point (BL8, CL 6, WR 5), as gabbro_csr"; } VAL[15:0];
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
     } MR0 @ 0x020;
@@ -297,7 +317,7 @@ addrmap scoria_csr {
         name = "Mode Register 1";
         desc = "MR1 value loaded during init (low 16 bits)";
 
-        field { sw = rw; hw = r; desc = "MR1 value"; } VAL[15:0] = 16'h0;
+        field { sw = rw; hw = r; desc = "MR1 value; reset = the Genesys2 board point (RZQ/6 drive, RTT_nom RZQ/4), as gabbro_csr"; } VAL[15:0] = 16'h0006;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
     } MR1 @ 0x024;
@@ -306,7 +326,7 @@ addrmap scoria_csr {
         name = "Mode Register 2";
         desc = "MR2 value loaded during init (low 16 bits)";
 
-        field { sw = rw; hw = r; desc = "MR2 value"; } VAL[15:0] = 16'h0;
+        field { sw = rw; hw = r; desc = "MR2 value; reset = the Genesys2 board point (CWL 5), as gabbro_csr"; } VAL[15:0] = 16'h0200;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
     } MR2 @ 0x028;
@@ -460,8 +480,8 @@ addrmap scoria_csr {
         desc = "JEDEC init-sequence waits (MC cycles): CKE/tINIT settle and DLL
                 lock. Previously hardcoded in init_sequencer.";
 
-        field { sw = rw; hw = r; desc = "CKE/tINIT settle"; } t_init_wait[15:0]  = 16'd512;
-        field { sw = rw; hw = r; desc = "DLL lock (tDLLK)"; } t_dll_wait[31:16]  = 16'd256;
+        field { sw = rw; hw = r; desc = "CKE/tINIT settle"; } t_init_wait[15:0]  = 16'd50000;
+        field { sw = rw; hw = r; desc = "DLL lock (tDLLK)"; } t_dll_wait[31:16]  = 16'd128;
 
     } INIT_TIMING0 @ 0x058;
 
@@ -470,7 +490,7 @@ addrmap scoria_csr {
         desc = "JEDEC init-sequence waits (MC cycles): post-MRS (tMRD),
                 post-precharge (tRP), post-refresh (tRFC). Previously hardcoded.";
 
-        field { sw = rw; hw = r; desc = "tMRD (post mode-reg)"; } t_mrd_wait[7:0]  = 8'd8;
+        field { sw = rw; hw = r; desc = "tMRD (post mode-reg)"; } t_mrd_wait[7:0]  = 8'd4;
         field { sw = rw; hw = r; desc = "tRP (post precharge)"; } t_rp_wait[15:8]  = 8'd8;
         field { sw = rw; hw = r; desc = "tRFC (post refresh)";  } t_rfc_wait[23:16]= 8'd16;
         field { sw = r;  hw = na; desc = "Reserved";            } RSVD[31:24] = 8'h0;
@@ -488,8 +508,8 @@ addrmap scoria_csr {
     reg {
         name = "Init Timings 2 (DDR3)";
         desc = "The two init waits DDR3 adds. Runtime, like every enforced timing.";
-        field { sw = rw; hw = r; desc = "tXPR = max(tXS, 5 tCK); init step 5"; } t_xpr_wait[15:0]    = 16'd10;
-        field { sw = rw; hw = r; desc = "tZQinit; waited with tDLLK, step 11"; } t_zqinit_wait[31:16] = 16'd512;
+        field { sw = rw; hw = r; desc = "tXPR = max(tXS, 5 tCK); init step 5"; } t_xpr_wait[15:0]    = 16'd28;
+        field { sw = rw; hw = r; desc = "tZQinit; waited with tDLLK, step 11"; } t_zqinit_wait[31:16] = 16'd128;
     } INIT_TIMING2 @ 0x0C0;
 
     reg {
@@ -498,7 +518,7 @@ addrmap scoria_csr {
         field { sw = rw; hw = r; desc = "1 = issue periodic ZQCS";                                              } zq_enable[0:0]    = 1'b0;
         field { sw = rw; hw = r; desc = "0 = request on expiry (baseline); 1 = defer under demand";            } placement[2:1]    = 2'h0;
         field { sw = rw; hw = r; desc = "deferral cap in MC cycles; 0 = uncapped";                              } overdue_max[15:3] = 13'd0;
-        field { sw = rw; hw = r; desc = "tZQCS, held after a grant";                                            } t_zqcs[31:16]     = 16'd64;
+        field { sw = rw; hw = r; desc = "tZQCS, held after a grant";                                            } t_zqcs[31:16]     = 16'd16;
     } ZQ_CFG @ 0x0C4;
 
     reg {
@@ -530,21 +550,21 @@ addrmap scoria_csr {
     reg {
         name = "Write Leveling Timings 0";
         desc = "JESD79-3F minimums at the design point (CK 2.5 ns): tWLDQSEN 25 nCK, tWLMRD 40 nCK.";
-        field { sw = rw; hw = r; desc = "tWLDQSEN, 25 nCK min"; } t_wldqsen[15:0]  = 16'd25;
-        field { sw = rw; hw = r; desc = "tWLMRD, 40 nCK min";   } t_wlmrd[31:16]   = 16'd40;
+        field { sw = rw; hw = r; desc = "tWLDQSEN, 25 nCK min"; } t_wldqsen[15:0]  = 16'd7;
+        field { sw = rw; hw = r; desc = "tWLMRD, 40 nCK min";   } t_wlmrd[31:16]   = 16'd11;
     } WRLVL_TIMING0 @ 0x0D4;
 
     reg {
         name = "Write Leveling Timings 1";
         desc = "t_wlmrd_max is OURS: JESD79-3F declares tWLMRD's maximum controller-dependent, so it is a timeout here. 0 disables it.";
         field { sw = rw; hw = r; desc = "tWLMRD max -- our timeout";  } t_wlmrd_max[15:0] = 16'd4096;
-        field { sw = rw; hw = r; desc = "tWLO, result-return delay";  } t_wlo[31:16]      = 16'd8;
+        field { sw = rw; hw = r; desc = "tWLO, result-return delay";  } t_wlo[31:16]      = 16'd2;
     } WRLVL_TIMING1 @ 0x0D8;
 
     reg {
         name = "Write Leveling Timings 2";
         desc = "tWLOE is INERT: we sample the prime DQ bit only (HAS Q3). Present so a wider implementation needs no map change.";
-        field { sw = rw; hw = r; desc = "tWLOE (unused: prime bit only)"; } t_wloe[15:0] = 16'd2;
+        field { sw = rw; hw = r; desc = "tWLOE (unused: prime bit only)"; } t_wloe[15:0] = 16'd1;
     } WRLVL_TIMING2 @ 0x0DC;
 
     reg {
@@ -697,7 +717,10 @@ addrmap scoria_csr {
             desc = "1 = factor AxQOS into the pick (highest ready first, age tie-break)";
         } qos_en[11:11] = 1'b0;
 
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        // scoria TASK-010: pumice's two bits, same positions.
+        field { sw = rw; hw = r; desc = "DUAL_ISSUE builds: the row lane (a demand ACT / PRE in the same DFI word as a column, on DFI_PHASE.row_phase). Runs only with row_phase off rd_phase and wr_phase and one column command per DFI word. Reset off."; } dual_issue[12:12] = 1'b0;
+        field { sw = rw; hw = r; desc = "FAST_RD_RELEASE builds: commands skip the CMD_DELAY write-data lead while no write is in the line. Reset on (pumice)."; } fast_rd_release[13:13] = 1'b1;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_14[15:14] = 2'h0;
 
         field {
             sw = rw; hw = r;
@@ -791,6 +814,17 @@ addrmap scoria_csr {
         field { sw = r; hw = na; desc = "Reserved (was tr_step, the adapt_time TR adjustment step). RETIRED 2026-09-27 with mode 4."; } RSVD_31_24[31:24] = 8'h0;
 
     } PAGE_TIMEOUT_CFG @ 0x074;
+
+    reg {
+        name = "Timings: auto-precharge tRP per path";
+        desc = "scoria TASK-010 (pumice's register, pumice's address; MC-020): the
+                tRP the bank timers reload when a column's auto-precharge
+                self-closes, split by direction. MC cycles of command spacing.
+                Reset = the shared tRP of the Genesys2 board point.";
+        field { sw = rw; hw = r; desc = "tRP after a READ auto-precharge -- MC cycles"; } tRP_AP_RD[7:0]  = 8'd3;
+        field { sw = rw; hw = r; desc = "tRP after a WRITE auto-precharge -- MC cycles"; } tRP_AP_WR[15:8] = 8'd3;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } TIMINGS_RP_AP @ 0x078;
 
     // 0x078 was PAGE_ADAPT_CFG (the adapt_time mistake-counter thresholds:
     // mc_high_thr, mc_low_thr, mc_init, check_interval). RETIRED 2026-09-27
@@ -1003,6 +1037,115 @@ addrmap scoria_csr {
     } REF_STATS_PULLIN @ 0x188;
 
     //=========================================================================
+    // Store combining telemetry (pumice / gabbro registers, same addresses)
+    //=========================================================================
+    reg {
+        name = "Store Stats: Write Merges";
+        desc = "Writes merged into a live write entry of the same {bank,row,col}.
+                Free-running. 0 unless WR_MERGE_EN / RD_MERGE_EN is built.";
+        field { sw = r; hw = w; desc = "write merges performed"; } VAL[31:0];
+    } STORE_STATS_MERGE @ 0x18C;
+
+    reg {
+        name = "Store Stats: Read Merges";
+        desc = "Reads combined into a live read entry of the same {bank,row,col}.
+                Free-running. 0 unless WR_MERGE_EN / RD_MERGE_EN is built.";
+        field { sw = r; hw = w; desc = "read merges performed"; } VAL[31:0];
+    } STORE_STATS_RD_MERGE @ 0x190;
+
+    reg {
+        name = "Refresh Status";
+        desc = "gabbro_csr's register, same address (scoria TASK-010). Live
+                state of mc_xddr3_refresh_ctrl: REFs owed, the burst drain in
+                progress, the pull-in credit held, and the tREFI countdown.";
+        field { sw = r; hw = w; desc = "refreshes pending (owed)";            } ref_pending[3:0];
+        field { sw = r; hw = w; desc = "REFs left in the current drain";      } drain_remaining[7:4];
+        field { sw = r; hw = w; desc = "pull-in credit held";                 } pullin_credit[11:8];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = r; hw = w; desc = "tREFI countdown, MC cycles";          } refi_cnt[31:16];
+    } REF_STATUS @ 0x198;
+
+    //=========================================================================
+    // Ocelus observability (pumice / gabbro block, same addresses). Inert at HAS_MON = 0.
+    //=========================================================================
+    reg {
+        name = "Ocelus: Control";
+        desc = "Source enables, the port monitors' packet classes, and their no-progress timeout.";
+        field { sw = rw; hw = r; desc = "read-port monitor enable (0 also clears its table)"; } RD_EN[0:0] = 1'b0;
+        field { sw = rw; hw = r; desc = "write-port monitor enable (0 also clears its table)"; } WR_EN[1:1] = 1'b0;
+        field { sw = rw; hw = r; desc = "internal-event monitor (mc_monlite) enable"; } CORE_EN[2:2] = 1'b0;
+        field { sw = rw; hw = r; desc = "port monitors: error packets"; } ERROR_EN[3:3] = 1'b1;
+        field { sw = rw; hw = r; desc = "port monitors: completion packets with latency"; } COMPL_EN[4:4] = 1'b0;
+        field { sw = rw; hw = r; desc = "port monitors: timeout packets"; } TIMEOUT_EN[5:5] = 1'b1;
+        field { sw = rw; hw = r; desc = "port monitors: threshold packets"; } THRESH_EN[6:6] = 1'b0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_7[7:7] = 1'b0;
+        field { sw = rw; hw = r; desc = "counter_freq_invariant table index for the microsecond tick"; } FREQ_SEL[11:8] = 4'h0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = rw; hw = r; desc = "no-progress timeout in microseconds; 0 = never"; } TIMEOUT_US[31:16] = 16'd1000;
+    } MON_CTRL @ 0x200;
+
+    reg {
+        name = "Ocelus: Latency Threshold";
+        desc = "A completion slower than this many cycles raises a Threshold packet (THRESH_EN).";
+        field { sw = rw; hw = r; desc = "cycles"; } VAL[31:0] = 32'd4096;
+    } MON_LATENCY_THRESH @ 0x204;
+
+    reg {
+        name = "Ocelus: Packet Routing";
+        desc = "Bit [packet type]: PKT_MASK drops that type at the port monitors;
+                ERR_SELECT sends it to the error window. Default: Error (0) and
+                Timeout (3) to the error window.";
+        field { sw = rw; hw = r; desc = "port monitors: 1 drops the packet type"; } PKT_MASK[15:0] = 16'h0000;
+        field { sw = rw; hw = r; desc = "1 routes the packet type to the error window"; } ERR_SELECT[31:16] = 16'h0009;
+    } MON_ROUTE @ 0x208;
+
+    reg {
+        name = "Ocelus: Internal Events";
+        desc = "mc_monlite event enables, bit [mc_event_e]; the port monitors'
+                outstanding-transaction threshold.";
+        field { sw = rw; hw = r; desc = "event enables, bit = event code"; } EV_EN[15:0] = 16'h007F;
+        field { sw = rw; hw = r; desc = "port monitors: outstanding transactions above this -> Threshold"; } ACTIVE_THRESH[31:16] = 16'd8;
+    } MON_CORE_EV @ 0x20C;
+
+    reg { name = "Ocelus: Trace Window Base";  desc = "First byte of the trace window (non-error packets)."; field { sw = rw; hw = r; } VAL[31:0] = 32'h0; } MON_BASE_ADDR @ 0x210;
+    reg { name = "Ocelus: Trace Window Limit"; desc = "Last byte of the trace window; the writer wraps to BASE."; field { sw = rw; hw = r; } VAL[31:0] = 32'h0; } MON_LIMIT_ADDR @ 0x214;
+    reg { name = "Ocelus: Error Window Base";  desc = "First byte of the error window (3-beat records)."; field { sw = rw; hw = r; } VAL[31:0] = 32'h0; } MON_ERR_BASE_ADDR @ 0x218;
+    reg { name = "Ocelus: Error Window Limit"; desc = "Last byte of the error window."; field { sw = rw; hw = r; } VAL[31:0] = 32'h0; } MON_ERR_LIMIT_ADDR @ 0x21C;
+
+    reg {
+        name = "Ocelus: Flush Watermarks";
+        desc = "Beats buffered before the group writes them out (it also flushes on a timeout).";
+        field { sw = rw; hw = r; desc = "trace window, beats"; } FLUSH[15:0] = 16'd8;
+        field { sw = rw; hw = r; desc = "error window, beats (3 = every record)"; } ERR_FLUSH[31:16] = 16'd3;
+    } MON_WATERMARK @ 0x220;
+
+    reg {
+        name = "Ocelus: Error Records";
+        desc = "Whole error records landed, and events lost to a busy monitor bus.";
+        field { sw = r; hw = w; desc = "error records landed (wraps)"; } REC_COUNT[15:0];
+        field { sw = r; hw = w; desc = "events lost at the sources (saturating sum)"; } DROPPED[31:16];
+    } MON_ERR_STATUS @ 0x224;
+
+    reg {
+        name = "Ocelus: Read Monitor Stats";
+        field { sw = r; hw = w; desc = "error + timeout packets emitted"; } ERRORS[15:0];
+        field { sw = r; hw = w; desc = "completion packets emitted"; } COMPLETIONS[31:16];
+    } MON_RD_STATS @ 0x228;
+
+    reg {
+        name = "Ocelus: Write Monitor Stats";
+        field { sw = r; hw = w; desc = "error + timeout packets emitted"; } ERRORS[15:0];
+        field { sw = r; hw = w; desc = "completion packets emitted"; } COMPLETIONS[31:16];
+    } MON_WR_STATS @ 0x22C;
+
+    reg {
+        name = "Ocelus: Internal Event Stats";
+        field { sw = r; hw = w; desc = "mc_monlite error packets emitted"; } ERRORS[15:0];
+        field { sw = r; hw = na; desc = "reserved"; } RSVD[31:16] = 16'h0;
+    } MON_CORE_STATS @ 0x230;
+
+
+    //=========================================================================
     // Module Identification (0xFF0 – 0xFFC)
     //=========================================================================
 
@@ -1011,7 +1154,7 @@ addrmap scoria_csr {
 
         field { sw = r; hw = na; desc = "Build version";          } version[7:0]    = 8'h01;
         field { sw = r; hw = na; desc = "0=DDR3, 1=LPDDR3";        } memtype[15:8]   = 8'h00;
-        field { sw = r; hw = na; desc = "Gear ratio (1, 2, or 4)"; } n_phases[23:16] = 8'h02;
+        field { sw = r; hw = na; desc = "Gear ratio (1, 2, or 4)"; } n_phases[23:16] = 8'h04;
         field { sw = r; hw = na; desc = "Fixed 0xD2";              } module_id[31:24] = 8'hD2;
 
     } ID @ 0xFF0;
