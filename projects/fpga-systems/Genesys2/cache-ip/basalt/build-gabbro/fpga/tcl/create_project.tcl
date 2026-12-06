@@ -1,0 +1,37 @@
+#==============================================================================
+# create_project.tcl -- Vivado project for the basalt TASK-002 board build
+#==============================================================================
+# gabbro's create_project.tcl, sourced unchanged, then two additions:
+#   - the generics this build sets on gabbro_char_top: AXI_DATA_WIDTH 64
+#     (basalt elaborates only at BUS_WIDTH 64; gabbro_top_geared gears 64 ->
+#     256) and NARROW_EN 0 (see ../Makefile), beside gabbro's CLK_HZ;
+#   - constraints/basalt_client.xdc, the client's configuration false paths,
+#     kept out of gabbro's timing.xdc so a gabbro-only build is unchanged.
+#
+# build_all.tcl in this directory is a symlink to gabbro's. It sources
+# "$script_dir/create_project.tcl" with script_dir from [file normalize
+# [info script]], which leaves the last path component (the symlink) unresolved,
+# so it finds THIS file. FPGA_PROJECT_ROOT (make/fpga_flow.mk) puts the
+# project, reports and constraints under this build's fpga/.
+#==============================================================================
+
+if {![info exists ::env(REPO_ROOT)]} {
+    puts stderr "ERROR: REPO_ROOT is not set. Run via the build Makefile."
+    exit 1
+}
+source "$::env(REPO_ROOT)/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/fpga/tcl/create_project.tcl"
+
+foreach v {BASALT_AXI_DATA_WIDTH BASALT_NARROW_EN} {
+    if {![info exists ::env($v)]} {
+        puts stderr "ERROR: $v is not set. Run via the build Makefile."
+        exit 1
+    }
+}
+set _gen "AXI_DATA_WIDTH=$::env(BASALT_AXI_DATA_WIDTH) NARROW_EN=$::env(BASALT_NARROW_EN)"
+if {[info exists ::env(SYS_CLK_HZ)]} { set _gen "CLK_HZ=$::env(SYS_CLK_HZ) $_gen" }
+set_property generic $_gen [get_filesets sources_1]
+puts "  generic $_gen"
+
+set _client_xdc "$project_root/constraints/basalt_client.xdc"
+add_files -norecurse -fileset [get_filesets constrs_1] $_client_xdc
+puts "basalt client constraints: $_client_xdc"

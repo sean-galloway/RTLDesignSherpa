@@ -1,0 +1,30 @@
+// Figure 3.1 -- one gabbro board top, two builds. The gabbro build
+// (gabbro/build-gabbro) and the basalt build (basalt/build-gabbro) read the
+// same RTL; GABBRO_EXT_CLIENT and three generics are the difference. A build
+// fan-out, a conceptual figure in its own vocabulary: no key.
+// render: no-key
+digraph build_variants {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=12,
+           nodesep="0.7", ranksep="0.7", splines=ortho,
+           label=<<B>One board top (gabbro_char_top), two builds: what differs and what is shared</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled, fillcolor="white", margin="0.14,0.08"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    src [label="Shared sources (by reference)\ngabbro_char_top, gabbro_char_harness, gabbro_char_macro (EXT_AXI insertion point);\nbridge_gabbro_char_axil (1x4); gabbro_top_geared (unchanged); gabbro's generated k7ddrphy_100mhz;\ngabbro's create_project.tcl / build_all.tcl, board_pins.xdc, timing.xdc, idelay_group.xdc; scoria's ddr3_pins.xdc",
+         fillcolor="#E2EFDA", style="rounded,filled"];
+
+    g   [label="gabbro build -- mem-ctrl-ip/gabbro/build-gabbro\nGABBRO_EXT_CLIENT undefined -> EXT_AXI 0\nAXI_DATA_WIDTH 256 (= DFI word: converters bypassed)\nNARROW_EN 1; obs_apb tied off\nbitstream fpga/bitstream/gabbro_ddr3.bit",
+         fillcolor="#D6E4F0"];
+    b   [label="basalt build -- cache-ip/basalt/build-gabbro\n+define+GABBRO_EXT_CLIENT -> EXT_AXI 1, gabbro_ext_client\nAXI_DATA_WIDTH 64 (basalt BUS_WIDTH 64; converters gear 64 -> 256)\nNARROW_EN 0; + basalt_client.xdc (client config false paths)\nbitstream fpga/bitstream/basalt_gabbro.bit",
+         fillcolor="#D6E4F0"];
+
+    gab [label="gabbro A/B: controller vs granite / LiteDRAM\n(gabbro host: host_level, host_smoke, char profiles)"];
+    bab [label="basalt A/B, one bitstream:\nCTRL.l2_en = 1 (through basalt) vs 0 (bypass)\nboth sides through the same 64 -> 256 converters"];
+
+    { rank=same; g; b; }
+    src -> g [xlabel="sources, constraints, PHY   "];
+    src -> b [xlabel="the same, plus the client   \nfilelist and one XDC   "];
+    g -> gab [xlabel="measures   "];
+    b -> bab [xlabel="measures   "];
+}

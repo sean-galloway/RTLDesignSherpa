@@ -1,0 +1,74 @@
+// Figure 1.1 -- the bench and the clocks for the basalt Genesys2 rig
+// (vault/handbook/authoring/block-diagrams.md). The host and its two USB
+// links on top; the UART command path is the heavy centre column down to the
+// harness; JTAG is its own column on the right; the clocking (IBUFDS ->
+// MMCME2_BASE -> BUFGs, IDELAYCTRL, reset synchronizers) is the left column.
+// The board's own parts are the boundary bar.
+// RTL: Genesys2/mem-ctrl-ip/gabbro/build-gabbro/rtl/gabbro_char_top.sv
+//      (u_ibufds_clk200, u_mmcm, u_bufg_*, u_idelayctrl, r_rst_sync,
+//      r_rst4x_sync, u_harness, u_client under GABBRO_EXT_CLIENT, u_k7ddrphy).
+digraph board_and_host {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=12,
+           nodesep="1.2", ranksep="1.05", splines=ortho, newrank=true,
+           label=<<B>basalt on the Genesys 2: the bench, the USB links and the clocks (100 MHz build)</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    // ---- host row ----------------------------------------------------------
+    host   [group=C, label="Host PC - host programs\nbin/run_basalt_ab.py (sequences: basalt_regs,\ninit, write_read, basalt_ab), gabbro host_level.py",
+            shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    vivado [group=J, label="Host PC - Vivado 2025.1\nmake bitstream / make program\n(build-gabbro, its own project + lock)",
+            shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    osc    [group=K, label="Board clock and reset\n200 MHz LVDS oscillator (clk200_p / _n)\nCPU reset button (cpu_reset_n, active low)",
+            shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; osc; host; vivado; }
+    osc -> host -> vivado [style=invis];
+    ibufds -> ft232 -> ft2232 [style=invis];
+
+    // ---- the two USB chips -------------------------------------------------
+    ft232  [group=C, label="UART bridge chip\nFT232R - its own /dev/ttyUSB*\n(the host probes BUILD_ID + gabbro ID)",
+            shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    ft2232 [group=J, label="JTAG bridge chip\nFT2232 - serial 200300B818A0\n(FPGA_JTAG_SERIAL picks it on the shared chain)",
+            shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; ibufds; ft232; ft2232; }
+
+    // ---- clocking column (left) and harness column (centre) ----------------
+    ibufds [group=K, label="Clock input buffer\nIBUFDS - u_ibufds_clk200\n200 MHz LVDS -> single-ended", shape=box];
+    mmcm   [group=K, label="Clock generator\nMMCME2_BASE - u_mmcm, VCO 800 MHz\nCLKOUT0 /2 = sys4x 400 MHz (DDR3 CK)\nCLKOUT1 /8 = sys 100 MHz (CLK_HZ)\nCLKOUT2 /4 = 200 MHz IDELAY ref\nevery output through a BUFG",
+            shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    idelay [group=K, label="IODELAY calibration\nIDELAYCTRL - u_idelayctrl\nREFCLK 200 MHz -> RDY", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rst    [group=K, label="Reset synchronizers\nr_rst_sync (8 stages, sys) / r_rst4x_sync (4, sys4x)\nheld while cpu_reset_n low, MMCM unlocked\nor IDELAYCTRL not RDY; sys_rst / sys4x_rst to the PHY", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    harn   [group=C, label="Characterization harness + EXT_AXI client\ngabbro_char_harness (Figure 2.1)\nUART bridge, 1x4 config bridge, harness_csr, engines,\ngabbro_ext_client (basalt + bypass), gabbro_top_geared",
+            shape=box, peripheries=2, fillcolor="#D6E4F0", penwidth=1.8];
+    phy    [group=C, label="DDR3 PHY\nk7ddrphy - u_k7ddrphy (LiteDRAM, generated)\nsys + sys4x, nphases 4, CL6 / CWL5", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar    [group=C, label="Genesys 2 board parts:  200 MHz LVDS oscillator  |  CPU reset button (active low)  |  8 user LEDs  |  2 x MT41J256M16 DDR3 (32-bit DQ, 1 GiB)  |  XC7K325T-2 configuration",
+            shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=11];
+
+    { rank=same; rst; harn; }
+    ibufds -> mmcm -> idelay -> rst [style=invis, weight=20];
+    ft232 -> harn [style=invis, weight=20];
+    { rank=sink; bar; }
+
+    // ---- UART command path, centre (heavy) ---------------------------------
+    host  -> ft232 [dir=both, penwidth=1.8, xlabel="USB: ASCII W addr data / R addr   \n(down), reply (up)   ", minlen=2];
+    ft232 -> harn  [dir=both, penwidth=1.8, xlabel="UART 115200-8N1   \nuart_rx / uart_tx   "];
+    harn  -> phy   [xlabel="DFI 3.1, phase-packed   \n(dfi_flat_to_k7ddrphy)   \ncommand + write data   "];
+    phy   -> bar   [dir=both, penwidth=1.8, xlabel="DDR3 pads: CK 400 MHz,   \nDQ / DQS, addr / cmd   ", minlen=2];
+    harn  -> bar   [style=dashed, color="#777777", xlabel="led[7:0]   \nstatus (LED driver)   "];
+
+    // ---- JTAG, right ---------------------------------------------------------
+    vivado -> ft2232 [xlabel="USB   "];
+    ft2232 -> bar    [minlen=3, xlabel="JTAG: .bit program   "];
+
+    // ---- clocking, left -------------------------------------------------------
+    osc    -> ibufds [xlabel="200 MHz LVDS   "];
+    ibufds -> mmcm   [xlabel="200 MHz   "];
+    mmcm   -> idelay [xlabel="200 MHz ref   \n(BUFG)   "];
+    idelay -> rst    [style=dashed, color="#777777", xlabel="RDY   "];
+    mmcm   -> phy    [xlabel="sys 100 MHz (aclk of harness,   \nclient, controller, PHY) +   \nsys4x 400 MHz (BUFG)   "];
+    rst    -> harn   [style=dashed, color="#777777", xlabel="aresetn   \n(sys domain)   \n "];
+}

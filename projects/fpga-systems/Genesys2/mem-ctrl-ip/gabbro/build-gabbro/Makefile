@@ -42,9 +42,10 @@ lint flat-filelist lint-decl-order lint-call-select: FILELIST := $(SELF_DIR)/rtl
 SYS_CLK_HZ ?= 100000000
 export SYS_CLK_HZ
 
-# CHECK scoria's generated config bridge (which this harness reuses) against
-# its .toml; never regenerate it from here -- it is scoria's artifact.
-PREBUILD := bash $(SCORIA_DIR)/bin/regen_bridges.sh --check
+# CHECK gabbro's generated config bridge (rtl/bridges, 1x4 since basalt
+# TASK-002) against its .toml; never regenerate it from a build -- run
+# bin/regen_bridges.sh deliberately.
+PREBUILD := bash $(AREA_DIR)/bin/regen_bridges.sh --check
 
 include $(RDS_ROOT)/make/fpga_flow.mk
 

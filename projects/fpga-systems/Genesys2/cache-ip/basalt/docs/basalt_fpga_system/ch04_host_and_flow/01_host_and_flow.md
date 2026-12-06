@@ -1,0 +1,173 @@
+<!-- RTL Design Sherpa Documentation Header -->
+<table>
+<tr>
+<td width="80">
+  <a href="https://github.com/sean-galloway/RTLDesignSherpa">
+    <img src="https://raw.githubusercontent.com/sean-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
+  </a>
+</td>
+<td>
+  <strong>RTL Design Sherpa</strong> · <em>Learning Hardware Design Through Practice</em><br>
+  <sub>
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa">GitHub</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
+  </sub>
+</td>
+</tr>
+</table>
+
+---
+
+<!-- End Header -->
+
+# Host Tools and Flow
+
+## One program, two targets
+
+The host program is the same on the board and in the sim: a `SequenceRunner`
+over named sequences, driving the harness by register name through whatever
+bridge it is handed -- the FT232R's UART on the board, the cocotb UART
+channel in the sim. The board order is the rig (b) order:
+
+| Sequence | From | What it does |
+|---|---|---|
+| `basalt_regs` | rig (b) `bin/seq_basalt_regs.py` (by reference) | the client's ID, then the house register walk over its regmap; leaves the bypass selected. Destructive, so it runs first |
+| `init` | `bin/seq_gabbro_bringup.py` | harness and controller identity, soft reset (gabbro re-runs JEDEC init from its CSR resets, which are the board point), the k7ddrphy alignment derived from `BUILD_CLK_HZ`, the mode-register decode check; on the board, PHY leveling (below) |
+| `write_read` | `bin/seq_gabbro_bringup.py` | the engines write then read back through the bypass; CRC, per-beat compare and error flags must be clean |
+| `basalt_ab` | rig (b) `bin/seq_basalt_ab.py` (by reference) | the A/B rows (Figure 4.1) |
+
+: The sequences and where they live
+
+The client libraries (`basalt_client.py`, `basalt_mon.py`, `basalt_ab.py`)
+and regmaps are rig (b)'s, unchanged. They import `basalt_env` by name, and
+this area's `bin/basalt_env.py` keeps the same API (the client base 0x0009_0000,
+the tally apertures, the regmap paths) and puts gabbro's host
+(`GabbroCharDriver`) on the path in place of granite's. `GabbroCharDriver`
+already carries the shared-block surface the A/B uses (engine programs, the
+timer, the read CRC, the latency histograms), borrowed from granite's driver.
+
+## The sim gate
+
+`dv/tests/test_basalt_gabbro.py` runs the board's sequences against
+`basalt_gabbro_tb_top`: the full `gabbro_char_harness` with `EXT_AXI` 1, 64-bit
+engines and `NARROW_EN` 0, `gabbro_ext_client` at the insertion point, and the
+DFI to the framework `DFISlavePHY` with gabbro's gate's k7ddrphy contract at
+the 100 MHz board point (loaded from gabbro's test, so the contract has one
+source). Its deviations from the board: no PHY, so `init` does no leveling;
+the UART at 4 clocks per bit; smaller regions.
+
+On top of the rows' own checks it carries rig (b)'s: in a region that fits
+basalt the second read through basalt reaches the controller 0 times and the
+flush evicts every line; through the bypass every read pass reaches it once
+per line; `basalt_mon_reset` runs one basalt side at the observer's reset
+masks and no per-transaction bin may count; `basalt_ab` then runs with every
+class open and the bins must count, UNEXPECTED 0. Levels: gate 16 KB at read
+depths 1 and 8 (both ID modes); func adds a 192 KB region, larger than basalt.
+
+```bash
+source $REPO_ROOT/env_python
+cd projects/fpga-systems/Genesys2/cache-ip/basalt/dv/tests
+make clean-all && make run-all-gate-parallel
+```
+
+### Results
+
+The first run, on 2026-12-05, failed one row. `16k_d8_counter`'s flush read
+showed a wrong CRC and 1,984 of 2,048 beats mismatched. Rig (b)'s gate failed
+the same row in the same way. That was not a basalt fault. The engines'
+read checker, `axi4_master_rd_crc_check`, matched each R beat to its AR in AR
+order. basalt returns reads out of order across IDs, which AXI allows, so
+with several counter IDs outstanding the checker compared each beat against
+another burst's expected data (rtl/amba BUG-043). The checker now matches R to
+AR by RID. The rows change with it:
+
+- Fixed-ID rows keep the LFSR data and the read CRC. The CRC is refused if a
+  run returned out of order.
+- Counter-ID rows use address-hash data and are judged per beat. Each row
+  must show 0 mismatched beats and 0 stray beats, where a stray is a beat
+  whose RID matches no outstanding AR.
+- Every pass, the flush included, runs on the row's own ID mode.
+
+Re-run 2026-12-06 after `make clean-all`: gate (4 rows) and func (8 rows)
+both pass, exit code 0, no reruns. Every pass of every row has 0 mismatched
+beats; on the counter-ID rows the stray count is also 0.
+
+| Row | rd2 cycles, basalt / bypass | rd2 mean read latency (cycles), basalt / bypass | rd2 controller reads, basalt / bypass | Flush data check |
+|---|---|---|---|---|
+| 16k_d1_counter | 5,384 / 8,875 | 11.0 / 24.64 | 0 / 256 | hash: 0 mismatched, 0 stray |
+| 16k_d8_counter | 2,069 / 2,104 | 53.42 / 54.5 | 0 / 256 | hash: 0 mismatched, 0 stray |
+| 192k_d1_counter | 147,283 / 106,509 | 37.88 / 24.67 | 3,072 / 3,072 | hash: 0 mismatched, 0 stray |
+| 192k_d8_counter | 25,284 / 24,922 | 55.74 / 54.79 | 3,072 / 3,072 | hash: 0 mismatched, 0 stray |
+| 16k_d1_fixed | 5,384 / 8,867 | 11.0 / 24.61 | 0 / 256 | CRC exact |
+| 16k_d8_fixed | 3,854 / 7,298 | 66.45 / 188.98 | 0 / 256 | CRC exact |
+| 192k_d1_fixed | 147,275 / 106,516 | 37.94 / 24.67 | 3,072 / 3,072 | CRC exact |
+| 192k_d8_fixed | 127,355 / 87,172 | 199.14 / 190.42 | 3,072 / 3,072 | CRC exact |
+
+: Sim func rows, 2026-12-06 (simulation, not board numbers)
+
+The 16 KB rows fit in basalt. Its second read never reaches the controller,
+and the read is faster through basalt than through the bypass at depth 1 and
+on a fixed ID. The 192 KB rows are larger than basalt's 128 KiB, so the
+second read misses every line. Through basalt it reaches the controller as
+often as through the bypass, and it is slower except at depth 8 with counter
+IDs, where it is within 2 %. The gate's 16 KB rows give the same figures as
+func, except that the bypass rd2 of `16k_d8_fixed` takes 7,262 cycles.
+
+## Lint and bitstream
+
+```bash
+cd projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro
+make lint          # verilator, -GCLK_HZ=100000000 -GAXI_DATA_WIDTH=64 -GNARROW_EN=0
+make bitstream     # PREBUILD checks gabbro's bridge; needs gabbro's k7ddrphy_100mhz
+```
+
+Lint reads `basalt_gabbro_lint.f` (gabbro's lint list, PHY blackbox and
+Xilinx primitive stubs, plus the client). It passes clean on the tree of
+2026-12-06, which has the RID checker. `make bitstream` builds Chapter 3's bitstream.
+
+## On the board (not yet run)
+
+```bash
+make program
+python3 ../../../mem-ctrl-ip/gabbro/host/host_level.py --port /dev/ttyUSBn   # or let init level
+make run-basalt_ab RUN_ARGS="--level-json <path>/k7_leveling.json"
+make smoke         # program; basalt_regs, init, write_read
+```
+
+The k7ddrphy's taps and bitslips survive the harness soft reset but not a
+reprogram: level after every `make program`. `init` applies `--level-json`
+when given (refusing a result taken at another clock), and otherwise runs
+gabbro's `K7Leveling` itself and saves `build-gabbro/results/k7_leveling.json`.
+Leveling and `write_read` run with the client in the bypass (its reset state),
+so basalt never sees bring-up traffic; `init` refuses to start otherwise.
+
+## One A/B row
+
+### Figure 4.1: One basalt_ab row
+
+![One basalt_ab row](../assets/graphviz/06_ab_measurement.png)
+
+**Source:** [06_ab_measurement.dot](../assets/graphviz/06_ab_measurement.dot)
+
+A row is a region of 64-byte lines in 8-beat bursts, a read depth (the read
+engine's max outstanding), an AXI ID mode (`counter`: each burst its own ID;
+`fixed`: one ID) and a seed. basalt's read table holds one read per ID, so on
+a fixed ID it serves the engine's reads one at a time while the bypass
+pipelines them; that is a measurement, not a fault.
+
+| Measurement | Source |
+|---|---|
+| Cycles | harness characterization timer: the direction's GO to its DONE |
+| Read latency | the read histogram's exact mean / min / max (AR to first R) |
+| Controller traffic | the client's `MEM_RD` / `MEM_WR` deltas per pass |
+| basalt's view | its sixteen counters after rd2 and after the flush |
+| Events | the tally bins, drop report, observer drop count and open classes (`l2_mon`) |
+
+: What a row records
+
+The cycle count here is the gabbro harness timer, GO to DONE, where rig (b)'s
+granite harness counts first to last beat; compare rows within one rig, not
+across the two. The default regions (16 KiB to 1 MiB) and depths (1, 4, 16)
+are rig (b)'s; sizing them against larger caches comes with the larger
+builds. No row has been run on the board yet.

@@ -1,0 +1,34 @@
+// Figure 4.1 -- one basalt_ab row: the host program, the A side (through
+// basalt) then the B side (the bypass), and where each recorded number comes
+// from. A process flow (white questions are none here; blue actions): no key.
+// render: no-key
+digraph ab_measurement {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=12,
+           nodesep="0.6", ranksep="0.6", splines=ortho,
+           label=<<B>One basalt_ab row (region x read depth x ID mode x seed): both sides from the same state</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled, fillcolor="#D6E4F0", margin="0.14,0.08"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    start [label="Row start: client CTRL cache_ovr 1111, set_l2(1) (waits for STATUS.l2_active),\nCNT_CLEAR; tally window opened (clear, profile loaded once per run)", fillcolor="#E2EFDA", style="rounded,filled"];
+    wr    [label="wr: write engine writes the region\n(64 B lines, 8-beat bursts, depth = max outstanding; data from the seed:\nLFSR on one ID, address hash on counter IDs)"];
+    rd1   [label="rd1: read engine reads it back -- data checked\n(one ID: read CRC; counter IDs: per-beat hash compare, burst found by RID)"];
+    rd2   [label="rd2: the same read again -- lines resident in basalt hit"];
+    snap  [label="Snapshot: basalt's 16 counters (CNT_SEL / CNT) + tally bins (frozen window)"];
+    fl    [label="Flush: CTRL cache_ovr 0000 (Device); read pass evicts every held line,\ndirty lines drain to gabbro; the data check reads gabbro's copy; counters + tally again"];
+    byp   [label="set_l2(0): bypass selected once both ports are quiet\n(the flush's victim drains finish first)"];
+    bside [label="B side: wr, rd1, rd2 again through the bypass, from the same DRAM state"];
+    rec   [label="Row record (JSON, build-gabbro/results/basalt_ab_<tag>_<time>.json):\nper pass: cycles (harness timer, GO -> DONE), read latency mean / min / max (read histogram),\ncontroller AR / AW (client MEM_RD / MEM_WR deltas), data check (CRC or beats mismatched + stray);\nA side adds basalt counters + l2_mon (tally bins, drop count, open classes) after rd2 and after the flush",
+           fillcolor="#E2EFDA", style="rounded,filled"];
+    chk   [label="Row fails on: any read data check (flush included), a write BRESP error,\nbasalt vict_err != 0, tally UNEXPECTED != 0", fillcolor="white"];
+
+    start -> wr  [xlabel="A side (basalt)   "];
+    wr -> rd1    [xlabel="pass   "];
+    rd1 -> rd2   [xlabel="pass   "];
+    rd2 -> snap  [xlabel="after rd2   "];
+    snap -> fl   [xlabel="clear counters   "];
+    fl -> byp    [xlabel="restore 1111   "];
+    byp -> bside [xlabel="B side (bypass)   "];
+    bside -> rec [xlabel="both sides   "];
+    rec -> chk   [xlabel="judged by   "];
+}

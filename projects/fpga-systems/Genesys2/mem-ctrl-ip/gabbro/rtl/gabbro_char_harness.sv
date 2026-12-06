@@ -15,13 +15,25 @@
 // inside the macro, and scoria's generated 1x3 config bridge
 // (bridge_scoria_char_axil): the windows are controller-agnostic (controller
 // CSR 0x0, harness_csr 0x10000, chargen 0xA0000), so gabbro's CSR answers on
-// the slave the generator named `scoria_apb`. One bridge, not a second
-// generated copy that would have to be kept in step.
+// the slave the generator named `scoria_apb`. Since basalt TASK-002
+// (2026-12-05) gabbro has its OWN generated 1x4 bridge, bridge_gabbro_char_axil
+// (rtl/bridges/): scoria's three windows at the same bases plus obs_apb at
+// 0x0009_0000, the EXT_AXI client's register window. scoria's bridge is
+// unchanged.
+//
+// EXT_AXI (default 0) is the insertion point granite_char_harness has: with
+// it, the engines leave on m_eng_axi_*, the controller is fed from
+// s_ext_axi_*, and obs_apb is the client's (o_obs_apb_* / i_obs_apb_*).
+// Without it the engines drive the controller directly, the insertion-point
+// outputs are low, and obs_apb is answered here (PREADY 1, PRDATA 0,
+// PSLVERR 0) so a stray host access to 0x90000 completes.
 //
 // Parameters:
 //   - CLKS_PER_BIT: UART divisor (CLK_HZ / 115200: 868 at the 100 MHz board
 //     point, 695 at 80 MHz; the sim TB runs 4).
 //   - geometry: the Genesys2 board (gabbro_pkg).
+//   - EXT_AXI: the engine -> controller insertion point (above); 0 = direct.
+//   - AXI_USER_WIDTH: the engines' / controller's AXI user width (8).
 // Notes:
 //   THE WRITE-DATA OFFSET. The k7ddrphy's write contract is LiteDRAM's: the
 //   controller asserts dfi_wrdata_en in the WRITE command's DFI cycle and
@@ -78,6 +90,9 @@ module gabbro_char_harness
     parameter bit NARROW_EN      = 1'b1,
     parameter bit DUAL_ISSUE     = 1'b1,   // the row lane (gabbro TASK-001), the FPGA SKU
     parameter int AXI_ID_WIDTH   = 8,
+    parameter int AXI_USER_WIDTH = 8,
+    // engine -> controller insertion point (basalt TASK-002); 0 = direct
+    parameter bit EXT_AXI        = 1'b0,
     parameter int CLK_HZ         = 100_000_000,
     parameter int NUM_GEN        = 4,
     parameter bit FIXED_TIMINGS  = 1'b0,
@@ -123,7 +138,108 @@ module gabbro_char_harness
     output logic [9:0]  o_phy_csr_adr,
     output logic        o_phy_csr_we,
     output logic [31:0] o_phy_csr_dat_w,
-    input  logic [31:0] i_phy_csr_dat_r
+    input  logic [31:0] i_phy_csr_dat_r,
+
+    // ---- insertion point (EXT_AXI = 1; outputs low, inputs ignored otherwise)
+    output logic [AXI_ID_WIDTH-1:0]         m_eng_axi_awid,
+    output logic [AXI_ADDR_WIDTH-1:0]       m_eng_axi_awaddr,
+    output logic [8-1:0]                    m_eng_axi_awlen,
+    output logic [3-1:0]                    m_eng_axi_awsize,
+    output logic [2-1:0]                    m_eng_axi_awburst,
+    output logic                            m_eng_axi_awlock,
+    output logic [4-1:0]                    m_eng_axi_awcache,
+    output logic [3-1:0]                    m_eng_axi_awprot,
+    output logic [4-1:0]                    m_eng_axi_awqos,
+    output logic [4-1:0]                    m_eng_axi_awregion,
+    output logic [AXI_USER_WIDTH-1:0]       m_eng_axi_awuser,
+    output logic                            m_eng_axi_awvalid,
+    input  logic                            m_eng_axi_awready,
+    output logic [AXI_DATA_WIDTH-1:0]       m_eng_axi_wdata,
+    output logic [AXI_DATA_WIDTH/8-1:0]     m_eng_axi_wstrb,
+    output logic                            m_eng_axi_wlast,
+    output logic [AXI_USER_WIDTH-1:0]       m_eng_axi_wuser,
+    output logic                            m_eng_axi_wvalid,
+    input  logic                            m_eng_axi_wready,
+    input  logic [AXI_ID_WIDTH-1:0]         m_eng_axi_bid,
+    input  logic [2-1:0]                    m_eng_axi_bresp,
+    input  logic [AXI_USER_WIDTH-1:0]       m_eng_axi_buser,
+    input  logic                            m_eng_axi_bvalid,
+    output logic                            m_eng_axi_bready,
+    output logic [AXI_ID_WIDTH-1:0]         m_eng_axi_arid,
+    output logic [AXI_ADDR_WIDTH-1:0]       m_eng_axi_araddr,
+    output logic [8-1:0]                    m_eng_axi_arlen,
+    output logic [3-1:0]                    m_eng_axi_arsize,
+    output logic [2-1:0]                    m_eng_axi_arburst,
+    output logic                            m_eng_axi_arlock,
+    output logic [4-1:0]                    m_eng_axi_arcache,
+    output logic [3-1:0]                    m_eng_axi_arprot,
+    output logic [4-1:0]                    m_eng_axi_arqos,
+    output logic [4-1:0]                    m_eng_axi_arregion,
+    output logic [AXI_USER_WIDTH-1:0]       m_eng_axi_aruser,
+    output logic                            m_eng_axi_arvalid,
+    input  logic                            m_eng_axi_arready,
+    input  logic [AXI_ID_WIDTH-1:0]         m_eng_axi_rid,
+    input  logic [AXI_DATA_WIDTH-1:0]       m_eng_axi_rdata,
+    input  logic [2-1:0]                    m_eng_axi_rresp,
+    input  logic                            m_eng_axi_rlast,
+    input  logic [AXI_USER_WIDTH-1:0]       m_eng_axi_ruser,
+    input  logic                            m_eng_axi_rvalid,
+    output logic                            m_eng_axi_rready,
+    input  logic [AXI_ID_WIDTH-1:0]         s_ext_axi_awid,
+    input  logic [AXI_ADDR_WIDTH-1:0]       s_ext_axi_awaddr,
+    input  logic [8-1:0]                    s_ext_axi_awlen,
+    input  logic [3-1:0]                    s_ext_axi_awsize,
+    input  logic [2-1:0]                    s_ext_axi_awburst,
+    input  logic                            s_ext_axi_awlock,
+    input  logic [4-1:0]                    s_ext_axi_awcache,
+    input  logic [3-1:0]                    s_ext_axi_awprot,
+    input  logic [4-1:0]                    s_ext_axi_awqos,
+    input  logic [4-1:0]                    s_ext_axi_awregion,
+    input  logic [AXI_USER_WIDTH-1:0]       s_ext_axi_awuser,
+    input  logic                            s_ext_axi_awvalid,
+    output logic                            s_ext_axi_awready,
+    input  logic [AXI_DATA_WIDTH-1:0]       s_ext_axi_wdata,
+    input  logic [AXI_DATA_WIDTH/8-1:0]     s_ext_axi_wstrb,
+    input  logic                            s_ext_axi_wlast,
+    input  logic [AXI_USER_WIDTH-1:0]       s_ext_axi_wuser,
+    input  logic                            s_ext_axi_wvalid,
+    output logic                            s_ext_axi_wready,
+    output logic [AXI_ID_WIDTH-1:0]         s_ext_axi_bid,
+    output logic [2-1:0]                    s_ext_axi_bresp,
+    output logic [AXI_USER_WIDTH-1:0]       s_ext_axi_buser,
+    output logic                            s_ext_axi_bvalid,
+    input  logic                            s_ext_axi_bready,
+    input  logic [AXI_ID_WIDTH-1:0]         s_ext_axi_arid,
+    input  logic [AXI_ADDR_WIDTH-1:0]       s_ext_axi_araddr,
+    input  logic [8-1:0]                    s_ext_axi_arlen,
+    input  logic [3-1:0]                    s_ext_axi_arsize,
+    input  logic [2-1:0]                    s_ext_axi_arburst,
+    input  logic                            s_ext_axi_arlock,
+    input  logic [4-1:0]                    s_ext_axi_arcache,
+    input  logic [3-1:0]                    s_ext_axi_arprot,
+    input  logic [4-1:0]                    s_ext_axi_arqos,
+    input  logic [4-1:0]                    s_ext_axi_arregion,
+    input  logic [AXI_USER_WIDTH-1:0]       s_ext_axi_aruser,
+    input  logic                            s_ext_axi_arvalid,
+    output logic                            s_ext_axi_arready,
+    output logic [AXI_ID_WIDTH-1:0]         s_ext_axi_rid,
+    output logic [AXI_DATA_WIDTH-1:0]       s_ext_axi_rdata,
+    output logic [2-1:0]                    s_ext_axi_rresp,
+    output logic                            s_ext_axi_rlast,
+    output logic [AXI_USER_WIDTH-1:0]       s_ext_axi_ruser,
+    output logic                            s_ext_axi_rvalid,
+    input  logic                            s_ext_axi_rready,
+    // the client's register window (bridge obs_apb, 0x0009_0000, 4 KB)
+    output logic                        o_obs_apb_psel,
+    output logic                        o_obs_apb_penable,
+    output logic [31:0]                 o_obs_apb_paddr,
+    output logic                        o_obs_apb_pwrite,
+    output logic [31:0]                 o_obs_apb_pwdata,
+    output logic [3:0]                  o_obs_apb_pstrb,
+    output logic [2:0]                  o_obs_apb_pprot,
+    input  logic [31:0]                 i_obs_apb_prdata,
+    input  logic                        i_obs_apb_pready,
+    input  logic                        i_obs_apb_pslverr
 );
 
     // =====================================================================
@@ -175,8 +291,8 @@ module gabbro_char_harness
     );
 
     // =====================================================================
-    // Config decode: 1 x 3 (controller APB, harness_csr AXIL, chargen APB).
-    // scoria's generated bridge, reused: see the module header.
+    // Config decode: 1 x 4 (controller APB, harness_csr AXIL, obs_apb APB,
+    // chargen APB), gabbro's own generated bridge: see the module header.
     // =====================================================================
     logic         apb_psel, apb_penable, apb_pwrite, apb_pready, apb_pslverr;
     logic [31:0]  apb_paddr_full, apb_pwdata, apb_prdata;
@@ -187,6 +303,20 @@ module gabbro_char_harness
     logic [31:0]  cg_paddr_full, cg_pwdata, cg_prdata;
     logic [3:0]   cg_pstrb;
     logic [2:0]   cg_pprot;
+
+    // obs_apb: the EXT_AXI client's window, or answered here without one
+    logic        obs_apb_PSEL, obs_apb_PENABLE, obs_apb_PWRITE;
+    logic [31:0] obs_apb_PADDR, obs_apb_PWDATA;
+    logic [3:0]  obs_apb_PSTRB;
+    logic [2:0]  obs_apb_PPROT;
+
+    assign o_obs_apb_psel    = EXT_AXI && obs_apb_PSEL;
+    assign o_obs_apb_penable = EXT_AXI && obs_apb_PENABLE;
+    assign o_obs_apb_paddr   = obs_apb_PADDR;
+    assign o_obs_apb_pwrite  = obs_apb_PWRITE;
+    assign o_obs_apb_pwdata  = obs_apb_PWDATA;
+    assign o_obs_apb_pstrb   = obs_apb_PSTRB;
+    assign o_obs_apb_pprot   = obs_apb_PPROT;
 
     logic        w_unmapped_irq;
     logic [31:0] w_unmapped_addr;
@@ -204,7 +334,7 @@ module gabbro_char_harness
     // resetting the bridge under it drops that write's B and the host sees a
     // failed write (found by the sim gate; scoria_char_harness has the same
     // wiring, granite's harness keeps its bridge out of the soft reset).
-    bridge_scoria_char_axil u_bridge (
+    bridge_gabbro_char_axil u_bridge (
         .aclk    (aclk),
         .aresetn (aresetn),
 
@@ -219,12 +349,12 @@ module gabbro_char_harness
         .host_axi_rdata  (uart_rdata),   .host_axi_rresp  (uart_rresp),
         .host_axi_rvalid (uart_rvalid),  .host_axi_rready (uart_rready),
 
-        // The controller window (gabbro_csr), on the slave scoria named.
-        .scoria_apb_PSEL   (apb_psel),    .scoria_apb_PADDR  (apb_paddr_full),
-        .scoria_apb_PENABLE(apb_penable), .scoria_apb_PWRITE (apb_pwrite),
-        .scoria_apb_PWDATA (apb_pwdata),  .scoria_apb_PSTRB  (apb_pstrb),
-        .scoria_apb_PPROT  (apb_pprot),   .scoria_apb_PRDATA (apb_prdata),
-        .scoria_apb_PREADY (apb_pready),  .scoria_apb_PSLVERR(apb_pslverr),
+        // The controller window (gabbro_csr).
+        .gabbro_apb_PSEL   (apb_psel),    .gabbro_apb_PADDR  (apb_paddr_full),
+        .gabbro_apb_PENABLE(apb_penable), .gabbro_apb_PWRITE (apb_pwrite),
+        .gabbro_apb_PWDATA (apb_pwdata),  .gabbro_apb_PSTRB  (apb_pstrb),
+        .gabbro_apb_PPROT  (apb_pprot),   .gabbro_apb_PRDATA (apb_prdata),
+        .gabbro_apb_PREADY (apb_pready),  .gabbro_apb_PSLVERR(apb_pslverr),
 
         .harness_csr_axi_awaddr (s1_awaddr),  .harness_csr_axi_awprot (s1_awprot),
         .harness_csr_axi_awvalid(s1_awvalid), .harness_csr_axi_awready(s1_awready),
@@ -236,6 +366,18 @@ module gabbro_char_harness
         .harness_csr_axi_arvalid(s1_arvalid), .harness_csr_axi_arready(s1_arready),
         .harness_csr_axi_rdata  (s1_rdata),   .harness_csr_axi_rresp  (s1_rresp),
         .harness_csr_axi_rvalid (s1_rvalid),  .harness_csr_axi_rready (s1_rready),
+
+        // The EXT_AXI client's window; tied off without a client.
+        .obs_apb_PSEL     (obs_apb_PSEL),
+        .obs_apb_PADDR    (obs_apb_PADDR),
+        .obs_apb_PENABLE  (obs_apb_PENABLE),
+        .obs_apb_PWRITE   (obs_apb_PWRITE),
+        .obs_apb_PWDATA   (obs_apb_PWDATA),
+        .obs_apb_PSTRB    (obs_apb_PSTRB),
+        .obs_apb_PPROT    (obs_apb_PPROT),
+        .obs_apb_PRDATA   (EXT_AXI ? i_obs_apb_prdata  : 32'h0),
+        .obs_apb_PREADY   (EXT_AXI ? i_obs_apb_pready  : 1'b1),
+        .obs_apb_PSLVERR  (EXT_AXI ? i_obs_apb_pslverr : 1'b0),
 
         .chargen_apb_PSEL   (cg_psel),    .chargen_apb_PADDR  (cg_paddr_full),
         .chargen_apb_PENABLE(cg_penable), .chargen_apb_PWRITE (cg_pwrite),
@@ -379,6 +521,7 @@ module gabbro_char_harness
         .AXI_ADDR_WIDTH    (AXI_ADDR_WIDTH),
         .AXI_DATA_WIDTH    (AXI_DATA_WIDTH),
         .AXI_ID_WIDTH      (AXI_ID_WIDTH),
+        .AXI_USER_WIDTH    (AXI_USER_WIDTH),
         .NUM_RANKS         (NUM_RANKS),
         .NUM_BANKS         (NUM_BANKS),
         .ROW_WIDTH         (ROW_WIDTH),
@@ -390,7 +533,8 @@ module gabbro_char_harness
         .FIXED_TIMINGS     (FIXED_TIMINGS),
         .NARROW_EN         (NARROW_EN),
         .DUAL_ISSUE        (DUAL_ISSUE),
-        .NUM_GEN           (NUM_GEN)
+        .NUM_GEN           (NUM_GEN),
+        .EXT_AXI           (EXT_AXI)
     ) u_macro (
         .mc_clk   (aclk),
         .mc_rst_n (unit_aresetn),
@@ -465,7 +609,97 @@ module gabbro_char_harness
         .perf_wr_hist_count  (w_wr_hist_count),
         .perf_wr_hist_total  (w_wr_hist_total),
         .perf_rd_hist_count  (w_rd_hist_count),
-        .perf_rd_hist_total  (w_rd_hist_total)
+        .perf_rd_hist_total  (w_rd_hist_total),
+
+        // the insertion point (EXT_AXI)
+        .m_eng_axi_awid     (m_eng_axi_awid),
+        .m_eng_axi_awaddr   (m_eng_axi_awaddr),
+        .m_eng_axi_awlen    (m_eng_axi_awlen),
+        .m_eng_axi_awsize   (m_eng_axi_awsize),
+        .m_eng_axi_awburst  (m_eng_axi_awburst),
+        .m_eng_axi_awlock   (m_eng_axi_awlock),
+        .m_eng_axi_awcache  (m_eng_axi_awcache),
+        .m_eng_axi_awprot   (m_eng_axi_awprot),
+        .m_eng_axi_awqos    (m_eng_axi_awqos),
+        .m_eng_axi_awregion (m_eng_axi_awregion),
+        .m_eng_axi_awuser   (m_eng_axi_awuser),
+        .m_eng_axi_awvalid  (m_eng_axi_awvalid),
+        .m_eng_axi_awready  (m_eng_axi_awready),
+        .m_eng_axi_wdata    (m_eng_axi_wdata),
+        .m_eng_axi_wstrb    (m_eng_axi_wstrb),
+        .m_eng_axi_wlast    (m_eng_axi_wlast),
+        .m_eng_axi_wuser    (m_eng_axi_wuser),
+        .m_eng_axi_wvalid   (m_eng_axi_wvalid),
+        .m_eng_axi_wready   (m_eng_axi_wready),
+        .m_eng_axi_bid      (m_eng_axi_bid),
+        .m_eng_axi_bresp    (m_eng_axi_bresp),
+        .m_eng_axi_buser    (m_eng_axi_buser),
+        .m_eng_axi_bvalid   (m_eng_axi_bvalid),
+        .m_eng_axi_bready   (m_eng_axi_bready),
+        .m_eng_axi_arid     (m_eng_axi_arid),
+        .m_eng_axi_araddr   (m_eng_axi_araddr),
+        .m_eng_axi_arlen    (m_eng_axi_arlen),
+        .m_eng_axi_arsize   (m_eng_axi_arsize),
+        .m_eng_axi_arburst  (m_eng_axi_arburst),
+        .m_eng_axi_arlock   (m_eng_axi_arlock),
+        .m_eng_axi_arcache  (m_eng_axi_arcache),
+        .m_eng_axi_arprot   (m_eng_axi_arprot),
+        .m_eng_axi_arqos    (m_eng_axi_arqos),
+        .m_eng_axi_arregion (m_eng_axi_arregion),
+        .m_eng_axi_aruser   (m_eng_axi_aruser),
+        .m_eng_axi_arvalid  (m_eng_axi_arvalid),
+        .m_eng_axi_arready  (m_eng_axi_arready),
+        .m_eng_axi_rid      (m_eng_axi_rid),
+        .m_eng_axi_rdata    (m_eng_axi_rdata),
+        .m_eng_axi_rresp    (m_eng_axi_rresp),
+        .m_eng_axi_rlast    (m_eng_axi_rlast),
+        .m_eng_axi_ruser    (m_eng_axi_ruser),
+        .m_eng_axi_rvalid   (m_eng_axi_rvalid),
+        .m_eng_axi_rready   (m_eng_axi_rready),
+        .s_ext_axi_awid     (s_ext_axi_awid),
+        .s_ext_axi_awaddr   (s_ext_axi_awaddr),
+        .s_ext_axi_awlen    (s_ext_axi_awlen),
+        .s_ext_axi_awsize   (s_ext_axi_awsize),
+        .s_ext_axi_awburst  (s_ext_axi_awburst),
+        .s_ext_axi_awlock   (s_ext_axi_awlock),
+        .s_ext_axi_awcache  (s_ext_axi_awcache),
+        .s_ext_axi_awprot   (s_ext_axi_awprot),
+        .s_ext_axi_awqos    (s_ext_axi_awqos),
+        .s_ext_axi_awregion (s_ext_axi_awregion),
+        .s_ext_axi_awuser   (s_ext_axi_awuser),
+        .s_ext_axi_awvalid  (s_ext_axi_awvalid),
+        .s_ext_axi_awready  (s_ext_axi_awready),
+        .s_ext_axi_wdata    (s_ext_axi_wdata),
+        .s_ext_axi_wstrb    (s_ext_axi_wstrb),
+        .s_ext_axi_wlast    (s_ext_axi_wlast),
+        .s_ext_axi_wuser    (s_ext_axi_wuser),
+        .s_ext_axi_wvalid   (s_ext_axi_wvalid),
+        .s_ext_axi_wready   (s_ext_axi_wready),
+        .s_ext_axi_bid      (s_ext_axi_bid),
+        .s_ext_axi_bresp    (s_ext_axi_bresp),
+        .s_ext_axi_buser    (s_ext_axi_buser),
+        .s_ext_axi_bvalid   (s_ext_axi_bvalid),
+        .s_ext_axi_bready   (s_ext_axi_bready),
+        .s_ext_axi_arid     (s_ext_axi_arid),
+        .s_ext_axi_araddr   (s_ext_axi_araddr),
+        .s_ext_axi_arlen    (s_ext_axi_arlen),
+        .s_ext_axi_arsize   (s_ext_axi_arsize),
+        .s_ext_axi_arburst  (s_ext_axi_arburst),
+        .s_ext_axi_arlock   (s_ext_axi_arlock),
+        .s_ext_axi_arcache  (s_ext_axi_arcache),
+        .s_ext_axi_arprot   (s_ext_axi_arprot),
+        .s_ext_axi_arqos    (s_ext_axi_arqos),
+        .s_ext_axi_arregion (s_ext_axi_arregion),
+        .s_ext_axi_aruser   (s_ext_axi_aruser),
+        .s_ext_axi_arvalid  (s_ext_axi_arvalid),
+        .s_ext_axi_arready  (s_ext_axi_arready),
+        .s_ext_axi_rid      (s_ext_axi_rid),
+        .s_ext_axi_rdata    (s_ext_axi_rdata),
+        .s_ext_axi_rresp    (s_ext_axi_rresp),
+        .s_ext_axi_rlast    (s_ext_axi_rlast),
+        .s_ext_axi_ruser    (s_ext_axi_ruser),
+        .s_ext_axi_rvalid   (s_ext_axi_rvalid),
+        .s_ext_axi_rready   (s_ext_axi_rready)
     );
 
     // =====================================================================

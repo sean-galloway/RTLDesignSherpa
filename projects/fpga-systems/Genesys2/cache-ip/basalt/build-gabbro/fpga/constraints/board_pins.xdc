@@ -1,0 +1,1 @@
+../../../../../mem-ctrl-ip/gabbro/build-gabbro/fpga/constraints/board_pins.xdc

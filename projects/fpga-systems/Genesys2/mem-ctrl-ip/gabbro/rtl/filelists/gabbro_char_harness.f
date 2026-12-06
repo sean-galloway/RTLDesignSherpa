@@ -23,8 +23,9 @@ $REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/led_status_driver.sv
 # Host transport: UART -> AXI4-Lite (shared converter).
 -f $REPO_ROOT/projects/components/utility-ip/converters/rtl/filelists/uart_axil_bridge.f
 
-# The 1x3 config bridge: scoria's generated one, reused by reference (the
-# windows are controller-agnostic; see gabbro_char_harness.sv).
--f $REPO_ROOT/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/rtl/bridges/filelists/bridge_scoria_char_axil.f
+# The 1x4 config bridge: gabbro's own generated one (scoria's three windows
+# at scoria's bases + obs_apb at 0x90000; basalt TASK-002). Regenerate with
+# bin/regen_bridges.sh, never by hand.
+-f $REPO_ROOT/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/bridges/filelists/bridge_gabbro_char_axil.f
 
 $REPO_ROOT/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_harness.sv

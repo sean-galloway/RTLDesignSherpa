@@ -1,0 +1,105 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Sun Dec  6 07:24:59 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/timing_worst.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_harness/u_macro/u_engines/u_chargen_shim/u_cpuif/r_cmd_pwdata_reg[1]/C
+                               u_harness/u_macro/u_engines/u_chargen_regs/genblk2[5].field_storage_reg[RD_GEN][5][STRIDE_1][stride][value][1]/D
+                                                              0.735         
+u_harness/u_macro/u_engines/u_chargen_shim/u_cpuif/r_cmd_pwdata_reg[1]/C
+                               u_harness/u_macro/u_engines/u_chargen_regs/genblk2[5].field_storage_reg[RD_GEN][5][WRAP_MASK_1][mask][value][1]/D
+                                                              0.755         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline1_reg/R
+                                                              0.776         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline2_reg/R
+                                                              0.776         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline3_reg/R
+                                                              0.776         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline4_reg/R
+                                                              0.799         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline5_reg/R
+                                                              0.799         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline6_reg/R
+                                                              0.799         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline7_reg/R
+                                                              0.799         
+u_harness/u_macro/u_engines/u_chargen_shim/u_cpuif/r_cmd_pwdata_reg[15]/C
+                               u_harness/u_macro/u_engines/u_chargen_regs/genblk1[5].field_storage_reg[WR_GEN][5][BLEN_TXN][txn_count][value][7]/D
+                                                              0.823         
+u_harness/u_macro/u_engines/u_chargen_shim/u_cpuif/r_cmd_pwdata_reg[15]/C
+                               u_harness/u_macro/u_engines/u_chargen_regs/genblk2[7].field_storage_reg[RD_GEN][7][FILL_PATTERN][pattern][value][15]/D
+                                                              0.840         
+u_harness/u_macro/u_engines/u_chargen_shim/u_cpuif/r_cmd_pwdata_reg[14]/C
+                               u_harness/u_macro/u_engines/u_chargen_regs/genblk1[1].field_storage_reg[WR_GEN][1][WRAP_MASK_1][mask][value][14]/D
+                                                              0.851         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_dq_oe_delay_tappeddelayline_tappeddelayline0_reg/R
+                                                              0.882         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_dq_oe_delay_tappeddelayline_tappeddelayline1_reg/R
+                                                              0.882         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_dqs_oe_delay_tappeddelayline_tappeddelayline0_reg/R
+                                                              0.882         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_dqs_oe_delay_tappeddelayline_tappeddelayline1_reg/R
+                                                              0.882         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_wrdata_en_tappeddelayline0_reg/R
+                                                              0.882         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_wrdata_en_tappeddelayline1_reg/R
+                                                              0.882         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_wrdata_en_tappeddelayline2_reg/R
+                                                              0.882         
+u_harness/u_macro/u_engines/u_chargen_shim/u_cpuif/r_cmd_pwdata_reg[9]/C
+                               u_harness/u_macro/u_engines/u_chargen_regs/genblk1[5].field_storage_reg[WR_GEN][5][AXI_ATTR][id_mode][value][1]/D
+                                                              0.890         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_cs_n_reg[4][3]/PRE
+                                                              1.101         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_cs_n_reg[5][3]/PRE
+                                                              1.101         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_cs_n_reg[6][3]/PRE
+                                                              1.101         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_cs_n_reg[7][3]/PRE
+                                                              1.101         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_cs_n_reg[2][3]/PRE
+                                                              1.103         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_cs_n_reg[3][3]/PRE
+                                                              1.103         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_victim/r_dr_reg[1]/CLR
+                                                              1.125         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_victim/r_sq_pass_reg/CLR
+                                                              1.125         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_ctrl/r_wp_cnt_reg[0]/CLR
+                                                              1.144         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_ctrl/r_wp_cnt_reg[2]/CLR
+                                                              1.144         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_ctrl/r_wp_cnt_reg[3]/CLR
+                                                              1.144         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[0][0]/PRE
+                                                              1.148         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[0][2]/PRE
+                                                              1.148         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[1][0]/PRE
+                                                              1.148         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[2][0]/PRE
+                                                              1.148         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[3][0]/PRE
+                                                              1.150         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[4][0]/PRE
+                                                              1.150         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[5][0]/PRE
+                                                              1.150         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[6][0]/PRE
+                                                              1.150         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_we_n_reg[7][0]/PRE
+                                                              1.150         
+
+
+

@@ -1,0 +1,34 @@
+// Figure 2.3 -- the host AXI4-Lite address map of the basalt build: the four
+// windows of bridge_gabbro_char_axil (rtl/bridges/configs/
+// bridge_gabbro_char_axil.toml) and the client window's interior
+// (granite_ext_client: registers, tally count aperture, tally config
+// aperture). An address map: HTML-table nodes, no key.
+// render: no-key
+digraph address_map {
+    graph [rankdir=LR, bgcolor="white", fontname="Helvetica", fontsize=12, nodesep="0.6", ranksep="1.2",
+           label=<<B>Host address map (32-bit AXI4-Lite through the UART; every window 4 KB, page-decoded)</B>>,
+           labelloc=t, labeljust=c];
+    node [fontname="Helvetica", fontsize=10, shape=plaintext];
+    edge [fontname="Helvetica", fontsize=9, color="#777777", style=dashed, arrowsize=0.7];
+
+    map [label=<
+<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6">
+<TR><TD BGCOLOR="#E2EFDA"><B>Base</B></TD><TD BGCOLOR="#E2EFDA"><B>Bridge slave</B></TD><TD BGCOLOR="#E2EFDA"><B>Protocol</B></TD><TD BGCOLOR="#E2EFDA"><B>Block</B></TD></TR>
+<TR><TD>0x0000_0000</TD><TD>gabbro_apb</TD><TD>APB</TD><TD ALIGN="LEFT">gabbro_csr behind apb4_to_peakrdl<BR ALIGN="LEFT"/>(controller timings, DFI phase, scheduler, ID 0xD3)<BR ALIGN="LEFT"/></TD></TR>
+<TR><TD>0x0001_0000</TD><TD>harness_csr</TD><TD>AXI4-Lite</TD><TD ALIGN="LEFT">harness_csr: BUILD_ID "DDR3", BUILD_DATA_CFG (64-bit),<BR ALIGN="LEFT"/>CTRL, DFI_TUNING, PHY CSR window, timer, meters, histograms<BR ALIGN="LEFT"/></TD></TR>
+<TR><TD BGCOLOR="#D6E4F0">0x0009_0000</TD><TD BGCOLOR="#D6E4F0">obs_apb</TD><TD BGCOLOR="#D6E4F0">APB</TD><TD PORT="obs" ALIGN="LEFT" BGCOLOR="#D6E4F0">the EXT_AXI client (basalt build);<BR ALIGN="LEFT"/>tied off without one: PREADY 1, PRDATA 0, PSLVERR 0<BR ALIGN="LEFT"/></TD></TR>
+<TR><TD>0x000A_0000</TD><TD>chargen_apb</TD><TD>APB</TD><TD ALIGN="LEFT">chargen_regs: 4 write + 4 read generators, GO, CRC, errors<BR ALIGN="LEFT"/></TD></TR>
+<TR><TD COLSPAN="4" ALIGN="LEFT">anything else: the generated subtractive slave -- DECERR, sticky unmapped report (LED 1)<BR ALIGN="LEFT"/></TD></TR>
+</TABLE>>];
+
+    win [label=<
+<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6">
+<TR><TD PORT="top" BGCOLOR="#D6E4F0" COLSPAN="2"><B>Client window 0x0009_0000 (PADDR[11:0])</B></TD></TR>
+<TR><TD>0x000-0x03C</TD><TD ALIGN="LEFT">ID 0x4241_5331, CTRL, CNT_SEL, CNT, MEM_RD, MEM_WR,<BR ALIGN="LEFT"/>CNT_CLEAR, STATUS, MON_CTRL .. MON_WIN_HI, MON_STATUS, TALLY_CTRL<BR ALIGN="LEFT"/></TD></TR>
+<TR><TD>0x400-0x7FF</TD><TD ALIGN="LEFT">TALLY_CNT (read): bin n at 0x400 + 8n, UNEXPECTED at 0x480<BR ALIGN="LEFT"/></TD></TR>
+<TR><TD>0x800-0xBFF</TD><TD ALIGN="LEFT">TALLY_CFG: writes to cfgw port, reads to cfgr port<BR ALIGN="LEFT"/>(tally_regs_top offsets: CAM_CLEAR 0x100, CAM_KEY 0x108, ...)<BR ALIGN="LEFT"/></TD></TR>
+<TR><TD>0xC00-0xFFF</TD><TD ALIGN="LEFT">no effect; reads return 0<BR ALIGN="LEFT"/></TD></TR>
+</TABLE>>];
+
+    map:obs:e -> win:top:w [splines=ortho, xlabel=" \nexpands"];
+}

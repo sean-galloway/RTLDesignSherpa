@@ -1,0 +1,105 @@
+#==============================================================================
+# bridge_gabbro_char_axil.toml
+#==============================================================================
+# 1-master x 4-slave AXI4-Lite/APB config bridge for the gabbro DDR3
+# characterization harness on the Genesys 2.
+#
+# scoria's three windows at scoria's bases (bridge_scoria_char_axil, which
+# gabbro reused until basalt TASK-002), plus obs_apb at its pumice / granite
+# base, the client window rig (b) uses. Settled with the Micro Architect on
+# 2026-12-05 (basalt TASK-002): gabbro gets its own generated bridge and
+# scoria's is not changed.
+#
+#   gabbro_apb    0x00000000  4 KB  APB   gabbro_csr (behind the char macro's
+#                                          apb4_to_peakrdl shim)
+#   harness_csr   0x00010000  4 KB  AXIL  harness ctrl + timer + DFI delay
+#                                          knobs + PHY CSR window + perf
+#   obs_apb       0x00090000  4 KB  APB   the EXT_AXI client's registers
+#                                          (basalt rig: basalt client). With
+#                                          EXT_AXI = 0 the harness ties it
+#                                          off (PREADY=1, PRDATA=0, PSLVERR=0)
+#                                          so a stray access never hangs.
+#   chargen_apb   0x000A0000  4 KB  APB   traffic-generator config, the
+#                                          shared chargen_regs block
+#
+# Every other window is unmapped and answered by the generator's subtractive
+# catch-all (DECERR + the sticky unmapped report, LED 1).
+#
+# As scoria's: generator AXI goes STRAIGHT to the controller; only the config
+# ports come through this bridge.
+#
+# Generated output: rtl/bridges/generated/bridge_gabbro_char_axil/ (never
+# hand-edited; bin/regen_bridges.sh regenerates, --check is the PREBUILD).
+#==============================================================================
+
+[bridge]
+name = "bridge_gabbro_char_axil"
+description = "1x4 AXIL config bridge for the gabbro DDR3 char harness (controller APB + harness_csr + obs_apb + chargen APB)"
+variants = ["no"]
+mon_preset = "all"
+
+[bridge.clock]
+name = "aclk"
+# gabbro's board point (build-gabbro SYS_CLK_HZ default).
+frequency_mhz = 100
+
+# ---- Master ----------------------------------------------------------------
+[[bridge.masters]]
+name        = "host"
+prefix      = "host_axi_"
+protocol    = "axil"
+channels    = "rw"
+id_width    = 0
+addr_width  = 32
+data_width  = 32
+user_width  = 0
+
+# ---- Slaves ----------------------------------------------------------------
+[[bridge.slaves]]
+name        = "gabbro_apb"
+prefix      = "gabbro_apb_"
+protocol    = "apb"
+channels    = "rw"
+id_width    = 0
+addr_width  = 32
+data_width  = 32
+user_width  = 0
+base_addr   = "0x00000000"
+addr_range  = "0x00001000"     # 4 KB
+
+[[bridge.slaves]]
+name        = "harness_csr"
+prefix      = "harness_csr_axi_"
+protocol    = "axil"
+channels    = "rw"
+id_width    = 8
+addr_width  = 32
+data_width  = 32
+user_width  = 0
+base_addr   = "0x00010000"
+addr_range  = "0x00001000"     # 4 KB
+
+[[bridge.slaves]]
+name        = "obs_apb"
+# The EXT_AXI client's register window (12-bit PADDR used by the client).
+prefix      = "obs_apb_"
+protocol    = "apb"
+channels    = "rw"
+id_width    = 0
+addr_width  = 32
+data_width  = 32
+user_width  = 0
+base_addr   = "0x00090000"
+addr_range  = "0x00001000"     # 4 KB
+
+[[bridge.slaves]]
+name        = "chargen_apb"
+prefix      = "chargen_apb_"
+protocol    = "apb"
+channels    = "rw"
+id_width    = 0
+addr_width  = 32
+data_width  = 32
+user_width  = 0
+base_addr   = "0x000A0000"
+addr_range  = "0x00001000"     # 4 KB

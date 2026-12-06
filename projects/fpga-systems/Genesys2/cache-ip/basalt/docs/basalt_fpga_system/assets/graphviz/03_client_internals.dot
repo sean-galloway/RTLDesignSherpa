@@ -1,0 +1,77 @@
+// Figure 2.2 -- inside the EXT_AXI client: gabbro_ext_client wraps rig (b)'s
+// granite_ext_client unchanged. Centre: the engine port's AXI4 through the
+// engine-side steering (valids gated by r_l2_en, responses selected), basalt
+// or the bypass, the controller-side select, out to the controller (bar).
+// Left: the quiet-switch rule (in-flight counters -> r_l2_en). Right: the
+// APB register window, basalt's counters, its MonBus observer -> group ->
+// tally, and the tally apertures. One edge per AXI hop, dir=both, labelled
+// with both directions.
+// RTL: projects/fpga-systems/NexysA7/cache-ip/basalt/rtl/granite_ext_client.sv
+digraph client_internals {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=12,
+           nodesep="0.9", ranksep="0.85", splines=ortho, newrank=true,
+           label=<<B>gabbro_ext_client (= granite_ext_client): basalt, the bypass, the registers and the MonBus tally (aclk = sys 100 MHz)</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    eng    [group=C, label="Engine port\ns_eng_axi_* (64-bit AXI4, from the harness m_eng_axi) (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    apb    [group=R, label="Register window\ns_apb_* (bridge obs_apb, 0x0009_0000, 4 KB) (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+
+    sin    [group=C, label="Engine-side steering\nbs_*valid = r_l2_en && valid; engine READY / B / R\n= r_l2_en ? basalt's : the controller's", shape=box];
+    ovr    [group=C, label="AxCACHE override\nbs_ax cache = cache_ovr_en ? cache_ovr : engine's\n(1111 allocate; 0000 Device = the flush)", shape=box];
+    l2     [group=C, label="Write-back L2\nbasalt_top - u_l2 (128 KiB, 8 ways, MSHR 8,\nvictim 2, 64 B lines, BUS_WIDTH 64, USE_MONITOR 1)", shape=box, peripheries=2, fillcolor="#D6E4F0", penwidth=1.8];
+    sout   [group=C, label="Controller-side select\nm_ctl_axi_* = r_l2_en ? basalt's master : the engine's\n(basalt's READY / B / R gated by r_l2_en)", shape=box];
+
+    inflt  [group=L, label="In-flight counters\nr_eng_wr / r_eng_rd / r_ctl_wr / r_ctl_rd\n(AW .. B, AR .. RLAST) on the engine port\nand the controller port (both sides' handshakes)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    sel    [group=L, label="Selection in effect\nr_l2_en <= r_l2_req (CTRL.l2_en) when quiet:\nall four counters 0 and no valid waiting", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    memc   [group=L, label="Controller-port counters\nr_mem_rd / r_mem_wr (AR / AW handshakes,\neither path; cleared by CNT_CLEAR)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    regs   [group=R, label="Client registers\nID, CTRL (l2_en req, cache_ovr), CNT_SEL / CNT,\nMEM_RD / MEM_WR, CNT_CLEAR, STATUS, MON_*,\nMON_STATUS, TALLY_CTRL (0x000-0x3FF)\nCTRL.l2_en -> r_l2_req; MON_* -> basalt mon_cfg_*;\nCNT_CLEAR -> cnt_clear; CNT reads basalt counter[CNT_SEL]", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    tap    [group=R, label="Tally apertures\nr_tal_ar_done / _aw_done / _w_done: one AXIL\nrequest per APB access; PREADY waits for R / B", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    grp    [group=R, label="MonBus group\nmonbus_axil4_group_1wr - u_group\n(one source, no arbiter): packets -> record writes", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    tally  [group=R, label="Event tally\nmonbus_tally_axil - u_tally (64-bit, N_PROFILE 16)\nkey CAM {agent, protocol, type, event} -> bins", shape=cylinder, fillcolor="#E8DFF5"];
+    ts     [group=L, label="MonBus timestamp\nr_mon_time (free-running)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar    [group=C, label="Controller port: m_ctl_axi_* (64-bit AXI4) -> harness s_ext_axi -> gabbro_top_geared's 64 -> 256 converters (comb crossing)",
+            shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=11];
+
+    { rank=same; eng; apb; }
+    { rank=same; inflt; sin; regs; }
+    { rank=same; sel; ovr; }
+    { rank=same; ts; l2; grp; }
+    { rank=same; memc; sout; tally; tap; }
+    { rank=sink; bar; }
+    eng -> apb [style=invis];
+    inflt -> sin [style=invis, minlen=2];
+    sin -> regs [style=invis];
+    sel -> ovr [style=invis];
+    ts -> l2 -> grp [style=invis];
+    memc -> sout -> tally -> tap [style=invis];
+    eng -> sin -> ovr -> l2 -> sout -> bar [style=invis, weight=30];
+    inflt -> sel -> ts -> memc [style=invis, weight=20];
+    regs -> grp -> tally [style=invis, weight=20];
+
+    // ---- the AXI4 path ------------------------------------------------------
+    eng  -> sin  [dir=both, penwidth=1.8, xlabel="   AW / W / AR down,   \n   B / R up   "];
+    sin  -> ovr  [dir=both, penwidth=1.8, xlabel="   l2_en = 1: AW / AR   \n   (+ W), B / R back   "];
+    ovr  -> l2   [dir=both, penwidth=1.8, xlabel="   slave port: requests   \n   with AxCACHE replaced   "];
+    l2   -> sout [dir=both, penwidth=1.8, xlabel="   master port: fills,   \n   victim drains, pass-through   "];
+    sin  -> sout [dir=both, minlen=3, xlabel="   l2_en = 0: bypass   \n   (engine AXI unchanged)   "];
+    sout -> bar  [dir=both, penwidth=1.8, xlabel="   AW / W / AR down,   \n   B / R up   "];
+
+    // ---- the quiet-switch rule (left) -----------------------------------------
+    sin   -> inflt [style=dashed, color="#777777", xlabel="engine-port\nhandshakes", constraint=false];
+    inflt -> sel   [style=dashed, color="#777777", xlabel="   quiet   "];
+    sel   -> sin   [style=dashed, color="#777777", xlabel="   r_l2_en   \n \n ", constraint=false];
+    sout  -> memc  [style=dashed, color="#777777", xlabel="controller-port\nhandshakes", constraint=false];
+
+    // ---- registers, observer, tally (right) ------------------------------------
+    apb   -> regs  [dir=both, xlabel="   0x000-0x3FF:   \n   register access   "];
+    apb   -> tap   [dir=both, xlabel="   0x400-0x7FF bins (read),   \n   0x800-0xBFF tally config   ", constraint=false];
+    l2    -> grp   [style=dashed, color="#777777", xlabel="   MonBus packets   \n   (drop-and-count,   \n   never backpressures)   \n "];
+    ts    -> l2    [style=dashed, color="#777777", xlabel="   i_mon_time   \n "];
+    grp   -> tally [style=dashed, color="#777777", xlabel="   record AW / W   "];
+    tap   -> tally [dir=both, style=dashed, color="#777777", minlen=3, xlabel=" \ncount / cfg AXIL ports"];
+}

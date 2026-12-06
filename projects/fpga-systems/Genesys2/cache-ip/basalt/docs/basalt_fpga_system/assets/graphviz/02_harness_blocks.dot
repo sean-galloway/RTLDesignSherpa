@@ -1,0 +1,93 @@
+// Figure 2.1 -- the full harness around basalt and gabbro, as the basalt build
+// elaborates it (GABBRO_EXT_CLIENT: EXT_AXI 1, AXI_DATA_WIDTH 64, NARROW_EN 0).
+// Centre column: the engines' AXI4 down through the client (basalt or the
+// bypass) into gabbro_top_geared and out on DFI to the PHY bar; R / B climb the
+// same hops (one dir=both edge per hop, labelled with both). Left: the host
+// config path (UART -> AXIL -> 1x4 bridge) fanning out to its four windows.
+// Right: harness_csr's measurement taps. Dashed grey = sideband / config.
+// RTL: gabbro/rtl/gabbro_char_harness.sv, gabbro/rtl/gabbro_char_macro.sv,
+//      basalt/rtl/gabbro_ext_client.sv -> NexysA7/cache-ip/basalt/rtl/
+//      granite_ext_client.sv, gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv.
+digraph harness_blocks {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=12,
+           nodesep="1.1", ranksep="0.85", splines=ortho, newrank=true, compound=true,
+           label=<<B>gabbro_char_harness with the basalt client at EXT_AXI (one clock: sys 100 MHz; host AXI 64-bit, DFI word 256-bit)</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    // ---- host config path (left) -------------------------------------------
+    uart   [group=L, label="Host UART\ni_uart_rx / o_uart_tx (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    u2a    [group=L, label="UART to AXI4-Lite\nuart_axil_bridge - u_uart\nASCII W / R lines -> one 32-bit access", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    brg    [group=L, label="1x4 config bridge (generated)\nbridge_gabbro_char_axil - u_bridge\ndecode + AXIL->APB adapters;\nunmapped -> DECERR, sticky report (LED 1)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    hcsr   [group=R, label="Harness CSRs\nharness_csr - u_harness_csr (0x10000)\nBUILD_*, CTRL (soft reset, clear), DFI_TUNING,\nPHY CSR window; meters, histograms;\ncharacterization timer (GO -> DONE per direction)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    led    [group=R, label="LED status (sideband)\nled_status_driver - u_led: out of reset,\ninit done, traffic, done, data mismatch,\nunmapped access (bridge report)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- request / return column (centre) -----------------------------------
+    eng    [group=C, label="Characterization engines\nchar_engine_block - u_engines (in gabbro_char_macro)\n4 write + 4 read generators (chargen_regs, 0xA0000);\nLFSR data, read CRC, bus meters, latency histograms", shape=box, peripheries=2, fillcolor="#D6E4F0", penwidth=1.8];
+
+        mux    [group=C, label="Bypass steering (client)\ngabbro_ext_client - u_client: static select on r_l2_en\n(switches only with both ports quiet)", shape=box];
+        l2     [group=L, label="Write-back L2 (client)\nbasalt_top - u_l2\n128 KiB, 8 ways, MSHR 8, victim 2, 64 B lines\nBUS_WIDTH 64, USE_MONITOR 1", shape=box, peripheries=2, fillcolor="#D6E4F0", penwidth=1.8, margin="0.45,0.08"];
+        creg   [group=L, label="Client registers + counters (client)\nCTRL, STATUS, MEM_RD / MEM_WR,\nbasalt counters (CNT_SEL / CNT), MON_*", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+        grp    [group=L, label="MonBus group (client)\nmonbus_axil4_group_1wr - u_group\npackets -> AXIL record writes", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+        tally  [group=L, label="Event tally (client)\nmonbus_tally_axil - u_tally\nkey CAM -> 16 bins + UNEXPECTED", shape=cylinder, fillcolor="#E8DFF5"];
+
+        shim   [group=L, label="APB to PeakRDL cpuif (macro)\napb4_to_peakrdl - u_csr_shim\n+ gabbro_csr (0x0)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+        conv   [group=C, label="Host width converters 64 -> 256 (gabbro_top_geared)\naxi4_dwidth_converter_wr / _rd - g_conv\nfull-size INCR packed (CM_PACK); skids\n(mc_axi4_narrow_pack not built: NARROW_EN 0)", shape=cylinder, fillcolor="#E8DFF5"];
+            core   [group=C, label="DDR3 controller core (gabbro_top_geared, not modified)\ngabbro_core: intakes, per-bank FIFO store,\nFR-FCFS pick, row lane, return ring, DFI 3.1", shape=box, peripheries=2, fillcolor="#D6E4F0", penwidth=1.8];
+
+    cmdd   [group=C, label="Command-side delay\ndfi_cmd_delay - u_dfi_cmd_delay\n(harness_csr DFI_TUNING.cmd_delay, 0)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    wdp    [group=C, label="Write data path\nnot delayed (t_phy_wrlat 0,\nt_phy_wrdata 1 place it)", shape=box];
+    rdd    [group=R, label="Read-data delay\ndfi_rddata_delay - u_dfi_rddata_delay\n(harness_csr DFI_TUNING.rddata_delay, 0)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar    [group=C, label="Harness boundary: DFI to dfi_flat_to_k7ddrphy -> k7ddrphy -> DDR3 (Figure 1.1); PHY CSR bus (o_phy_csr_*) to the k7ddrphy",
+            shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=11];
+
+    // ---- ranks ----------------------------------------------------------------
+    { rank=same; uart; }
+    { rank=same; u2a; }
+    { rank=same; brg; }
+    { rank=same; eng; hcsr; }
+    { rank=same; creg; mux; }
+    { rank=same; l2; }
+    { rank=same; grp; conv; shim; }
+    { rank=same; tally; core; led; }
+    { rank=same; cmdd; wdp; rdd; }
+    { rank=sink; bar; }
+    eng -> hcsr [style=invis, minlen=3];
+    creg -> mux [style=invis, minlen=3];
+    grp -> conv -> shim [style=invis];
+    tally -> core -> led [style=invis];
+    cmdd -> wdp -> rdd [style=invis];
+    creg -> l2 -> grp -> tally [style=invis, weight=20];
+    uart -> u2a -> brg -> eng -> mux -> conv -> core -> wdp -> bar [style=invis, weight=30];
+
+    // ---- host config path -------------------------------------------------------
+    uart -> u2a  [dir=both, penwidth=1.8, xlabel="UART bytes   \n(commands down,   \nreplies up)   "];
+    u2a  -> brg  [dir=both, penwidth=1.8, xlabel="AXI4-Lite 32-bit   \naccess / response   "];
+    brg  -> hcsr [dir=both, xlabel="harness_csr\n0x10000 (AXIL)", minlen=2];
+    brg  -> eng  [dir=both, style=dashed, color="#777777", xlabel="chargen_apb 0xA0000:\nengine programs, GO"];
+    brg  -> creg [dir=both, style=dashed, color="#777777", xlabel="obs_apb 0x90000:\nclient registers,\ntally apertures"];
+    brg  -> shim [dir=both, minlen=3, style=dashed, color="#777777", xlabel="gabbro_apb 0x0:\ncontroller CSRs"];
+
+    // ---- request / return (centre) -----------------------------------------------
+    eng  -> mux  [dir=both, penwidth=1.8, xlabel="m_eng_axi (64-bit)   \nAW / W / AR down,   \nB / R up   "];
+    mux  -> l2   [dir=both, xlabel="l2_en = 1: engine AXI\nto basalt (AxCACHE\noverride), B / R back"];
+    l2   -> conv [dir=both, xlabel="   s_ext_axi (64-bit):   \n   fills, victims,   \n   pass-through down;   \n   B / R up   "];
+    mux  -> conv [dir=both, penwidth=1.8, minlen=2, xlabel="l2_en = 0: bypass   \n(engine AXI unchanged)   \nAW / W / AR down,   \nB / R up   "];
+    conv -> core [dir=both, penwidth=1.8, xlabel="256-bit AXI4   \n(one beat =   \none BL8 burst)   "];
+    core -> cmdd [penwidth=1.8, xlabel="DFI command,   \nCKE / ODT,   \nrddata_en   "];
+    core -> wdp  [penwidth=1.8, xlabel="DFI write data   \n(wrdata_en / wrdata)   "];
+    wdp  -> bar  [penwidth=1.8, xlabel="write data   "];
+    cmdd -> bar  [penwidth=1.8, xlabel="DFI command   \n(delayed)   "];
+    rdd  -> bar  [dir=back, color="#1A7A1A", xlabel="DFI read data   \n+ rddata_valid   "];
+    core -> rdd  [dir=back, color="#1A7A1A", xlabel="read data\n(delayed)"];
+    shim -> core [style=dashed, color="#777777", xlabel="CSR fields\n(timings, DFI phase,\nscheduler)"];
+
+    // ---- observation and measurement (right) -----------------------------------------
+    l2   -> grp   [style=dashed, color="#777777", xlabel="   MonBus packets   \n   (perf classes   \n   0x30-0x3A,   \n   drop report)   "];
+    grp  -> tally [style=dashed, color="#777777", xlabel="record writes   "];
+    creg -> l2    [style=dashed, color="#777777", xlabel="mon_cfg_*, cnt_clear;   \ncounters back   ", constraint=false];
+    eng  -> hcsr  [style=dashed, color="#777777", minlen=3, xlabel="started / done,\nmeters, histograms\n "];
+}

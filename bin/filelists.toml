@@ -619,8 +619,9 @@ filelist_dirs = [
 ]
 
 # gabbro (the DDR3 product controller) on the Genesys 2. Reuses scoria's
-# generated config bridge, PHY glue and generated k7ddrphy by reference (same
-# board, same 80 MHz point); owns its harness, macro, board top and sim gate.
+# PHY glue and PHY generator by reference (same board); owns its harness,
+# macro, board top, sim gate and (since basalt TASK-002, 2026-12-05) its own
+# generated 1x4 config bridge (scoria's windows + obs_apb).
 [[area]]
 name = "genesys2_gabbro"
 kind = "board"
@@ -629,6 +630,28 @@ filelist_dirs = [
     "projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/filelists",
     "projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/rtl/filelists",
     "projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/dv/filelists",
+]
+
+# gabbro's generated config bridge (bin/regen_bridges.sh from its .toml).
+[[area]]
+name = "genesys2_gabbro_bridges"
+kind = "board"
+generated = true
+regen = "projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/bin/regen_bridges.sh"
+rtl_roots = []
+filelist_dirs = ["projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/bridges/filelists"]
+
+# basalt TASK-002: basalt between gabbro's characterization engines and the
+# gabbro DDR3 controller on the Genesys 2, with a bypass. Its rtl/ holds
+# gabbro_ext_client (rig (b)'s granite_ext_client by reference), which
+# gabbro_char_top builds under GABBRO_EXT_CLIENT; the board top is gabbro's.
+[[area]]
+name = "genesys2_basalt"
+kind = "board"
+rtl_roots = ["projects/fpga-systems/Genesys2/cache-ip/basalt/rtl"]
+filelist_dirs = [
+    "projects/fpga-systems/Genesys2/cache-ip/basalt/rtl/filelists",
+    "projects/fpga-systems/Genesys2/cache-ip/basalt/dv/filelists",
 ]
 
 # andesite in the de25-nano area. The destination board is the DE25-Nano
