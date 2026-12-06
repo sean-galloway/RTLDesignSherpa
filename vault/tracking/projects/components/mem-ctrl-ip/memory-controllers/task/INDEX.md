@@ -4,18 +4,14 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 31 | done (kept for history) |
-| [dropped/](dropped/) | 1 | ended without completing |
+| [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
 ## Open
 
-- **MC-036** -- granite pops head-1 of a bank queue (a row hit behind a row-miss head issues first):
-  `mc_bank_queue` port, `mc_bank_fifo_store` neighbour bits recomputed at the join, a head-1 class in
-  `mc_cmd_arb_bank`, knob default 0 until measured. Granite follow-up of rtl/amba TASK-051 (Micro Architect
-  2026-12-05). [open/MC-036.md](open/MC-036.md).
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
   the row bits (Rau, ISCA 1991), against the current `bank_lsb` mapping.
@@ -38,6 +34,11 @@ None.
   [deferred/MC-027.md](deferred/MC-027.md).
 
 ## Dropped
+
+- **MC-036** -- granite pops head-1 of a bank queue: DROPPED 2026-12-05 (Micro Architect),
+  below the cost-benefit line -- granite's FIFO store already has ~95% of the per-bank CAM
+  store's benefit; revisit only if gabbro shows same-bank head blocking on the board.
+  [dropped/MC-036.md](dropped/MC-036.md).
 
 - **MC-019** -- the row lane carries ACT only: the SKU model prices a PRE on
   the lane at 0.0 on all 29 MC-018 patterns (PRE-only = lane off, ACT-only =

@@ -12,15 +12,14 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 2 | in progress right now |
 | [closed/](closed/) | 45 | done (kept for history) |
-| [dropped/](dropped/) | 1 | ended without completing |
+| [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 1 | parked pending a named condition |
 
 ## Open
 
-- **TASK-051** — gaxi_age_fifo_sync: pop head-1 (the entry behind the head) as well as peek it; for granite's per-bank FIFO store (Micro Architect 2026-12-04)
 - **TASK-042** — dedicated val/amba tests for monitor/monbus child modules without test roots (31 modules)
 
 
@@ -85,4 +84,5 @@ by construction rather than by discipline.
 
 ## Dropped
 
+- **TASK-051** — gaxi_age_fifo_sync head-1 pop -- DROPPED 2026-12-05 (Micro Architect): below the cost-benefit line; granite already has ~95% of the CAM store's benefit, gain limited to two multigen cells
 - **TASK-040** — TASKS — 4 open items removed from rtl/amba/PRD/ (2026-07-24)

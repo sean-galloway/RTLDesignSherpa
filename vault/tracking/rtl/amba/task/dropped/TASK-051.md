@@ -1,7 +1,7 @@
 # TASK-051: gaxi_age_fifo_sync: pop head-1 (the entry behind the head), not only peek it
 
 **Priority:** P3
-**Status:** open 2026-12-04
+**Status:** dropped 2026-12-05 (Micro Architect: below the cost-benefit line)
 **Owner:** sean galloway
 
 Micro Architect 2026-12-04, for granite: "would like to be able to pop Head-1 as well
@@ -56,3 +56,19 @@ row-miss head has to wait for the head.
 Related: memory-controllers MC-034 (pumice's per-bank CAM store, built but
 not taken: deeper windows did not move the row-switch-bound cells), and the
 handbook note `design/mem-ctrl-store-names.md`.
+
+## Dropped 2026-12-05
+
+Dropped by the Micro Architect, 2026-12-05: below the cost-benefit line.
+Granite's per-bank FIFO store already delivers about 95% of the per-bank CAM
+store's benefit in a fraction of the area, and is within ~2% of pumice fr38 on
+most board cells at 75 MHz. A head-1 pop could only help the two multigen
+1-writer / 2-reader cells (granite 143 / 286 and 140 / 281 MB/s against pumice
+173 / 347 and 162 / 323), and pumice's full per-bank view (MC-034) did not move
+the row-switch-bound cells, so the one-deep version would recover a fraction of
+that gap. The concurrent and mixed-window gaps look like granite's read/write
+turnaround policy, which head-1 does not touch. Against that: same-ID order, a
+starvation guard, write-data ownership, neighbour-bit recompute, formal and a
+board run, all in the store whose point is being small. Revisit only if gabbro
+(DDR3, several masters) shows same-bank head blocking on the board.
+Dropped together with memory-controllers MC-036.
