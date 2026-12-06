@@ -262,5 +262,10 @@ jobs:
           echo "Checking $range"
           python3 bin/check_commit_messages.py --range "$range"
 
+      # This job never installed pytest, so the teeth step below failed with
+      # "No module named pytest" on every run and masked the real gate.
+      - name: Install pytest
+        run: python3 -m pip install --quiet pytest
+
       - name: Commit-message checker has teeth (each trailer shape fails)
         run: python3 -m pytest bin/tests/test_check_commit_messages.py -q

@@ -52,7 +52,7 @@ module glitch_free_n_dff_arn (
 	output reg [WIDTH - 1:0] q;
 	localparam signed [31:0] FC = FLOP_COUNT;
 	localparam signed [31:0] DW = WIDTH;
-	reg [(FC * WIDTH) - 1:0] r_q_array;
+	(* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [(FC * WIDTH) - 1:0] r_q_array;
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n)
 			r_q_array <= {FC {{DW {1'b0}}}};
@@ -579,7 +579,7 @@ module gaxi_fifo_async (
 	assign rd_valid = !r_rd_empty;
 	generate
 		if (MEM_STYLE == 32'sd1) begin : gen_srl
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* shreg_extract = "yes", ram_style = "distributed" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_wr_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -597,7 +597,7 @@ module gaxi_fifo_async (
 			end
 		end
 		else if (MEM_STYLE == 32'sd2) begin : gen_bram
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* ram_style = "block" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_wr_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;

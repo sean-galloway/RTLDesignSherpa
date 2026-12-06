@@ -404,7 +404,7 @@ module gaxi_fifo_sync (
 	assign r_rd_addr = r_rd_ptr_bin[AW - 1:0];
 	generate
 		if (MEM_STYLE == 32'sd1) begin : gen_srl
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* shreg_extract = "yes", ram_style = "distributed" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -422,7 +422,7 @@ module gaxi_fifo_sync (
 			end
 		end
 		else if (MEM_STYLE == 32'sd2) begin : gen_bram
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* ram_style = "block" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -474,6 +474,7 @@ module gaxi_skid_buffer (
 );
 	parameter signed [31:0] DATA_WIDTH = 32;
 	parameter signed [31:0] DEPTH = 2;
+	parameter [0:0] DATA_RST = 1'b0;
 	parameter signed [31:0] DW = DATA_WIDTH;
 	input wire axi_aclk;
 	input wire axi_aresetn;
@@ -494,7 +495,7 @@ module gaxi_skid_buffer (
 	assign w_rd_xfer = rd_valid & rd_ready;
 	generate
 		if ((DEPTH != 0) && ((DEPTH < 2) || (DEPTH > 8))) begin : gen_depth_guard
-			initial $display("Error [elaboration] /tmp/rds-canonical-repo-root/rtl/amba/gaxi/gaxi_skid_buffer.sv:107:13 - gaxi_skid_buffer.gen_depth_guard\n msg: ", "gaxi_skid_buffer: DEPTH=%0d unsupported -- must be 2..8 inclusive, or 0 (pass-through)", DEPTH);
+			initial $display("Error [elaboration] /tmp/rds-canonical-repo-root/rtl/amba/gaxi/gaxi_skid_buffer.sv:129:13 - gaxi_skid_buffer.gen_depth_guard\n msg: ", "gaxi_skid_buffer: DEPTH=%0d unsupported -- must be 2..8 inclusive, or 0 (pass-through)", DEPTH);
 		end
 	endgenerate
 	function automatic [31:0] sv2v_cast_32;
@@ -525,10 +526,34 @@ module gaxi_skid_buffer (
 			genvar _gv_gi_1;
 			for (_gv_gi_1 = 0; _gv_gi_1 < DEPTH; _gv_gi_1 = _gv_gi_1 + 1) begin : g_slot
 				localparam gi = _gv_gi_1;
-				always @(posedge axi_aclk or negedge axi_aresetn)
-					if (!axi_aresetn)
-						r_data[gi] <= 1'sb0;
-					else
+				if (DATA_RST) begin : g_rst
+					always @(posedge axi_aclk or negedge axi_aresetn)
+						if (!axi_aresetn)
+							r_data[gi] <= 1'sb0;
+						else
+							(* full_case, parallel_case *)
+							case ({w_wr_xfer, w_rd_xfer})
+								2'b10:
+									if (r_data_count == gi[3:0])
+										r_data[gi] <= wr_data;
+								2'b01:
+									if (gi < (DEPTH - 1))
+										r_data[gi] <= r_data[gi + 1];
+									else
+										r_data[gi] <= 1'sb0;
+								2'b11:
+									if ((r_data_count >= 1) && (gi[3:0] == (r_data_count - 4'd1)))
+										r_data[gi] <= wr_data;
+									else if (gi < (DEPTH - 1))
+										r_data[gi] <= r_data[gi + 1];
+									else
+										r_data[gi] <= 1'sb0;
+								default:
+									;
+							endcase
+				end
+				else begin : g_norst
+					always @(posedge axi_aclk)
 						(* full_case, parallel_case *)
 						case ({w_wr_xfer, w_rd_xfer})
 							2'b10:
@@ -537,18 +562,15 @@ module gaxi_skid_buffer (
 							2'b01:
 								if (gi < (DEPTH - 1))
 									r_data[gi] <= r_data[gi + 1];
-								else
-									r_data[gi] <= 1'sb0;
 							2'b11:
 								if ((r_data_count >= 1) && (gi[3:0] == (r_data_count - 4'd1)))
 									r_data[gi] <= wr_data;
 								else if (gi < (DEPTH - 1))
 									r_data[gi] <= r_data[gi + 1];
-								else
-									r_data[gi] <= 1'sb0;
 							default:
 								;
 						endcase
+				end
 			end
 			always @(posedge axi_aclk or negedge axi_aresetn)
 				if (!axi_aresetn)
@@ -1944,6 +1966,18 @@ module monbus_group_core (
 	reg [16:0] r_w_unsent_beats;
 	reg [16:0] r_aw_cov_beats;
 	reg [15:0] r_epoch_total;
+	reg [16:0] r_epoch_room;
+	reg [15:0] r_win_units;
+	reg [15:0] r_4kb_units;
+	reg [15:0] r_fifo_units;
+	reg [15:0] r_epoch_live;
+	reg r_cap_chg_d1;
+	reg r_cap_chg_d2;
+	reg r_cap_start_d1;
+	reg r_cap_start_d2;
+	reg r_w_issue_d1;
+	wire w_cap_chg;
+	wire w_live_ok;
 	reg r_cfg_pend_load;
 	reg [8:0] r_aw_subs;
 	reg [8:0] r_b_subs;
@@ -2028,10 +2062,12 @@ module monbus_group_core (
 	assign w_fifo_avail_beats = sv2v_cast_17(r_fifo_beats) - r_w_unsent_beats;
 	assign w_fifo_epoch_beats = w_fifo_avail_beats + r_aw_cov_beats;
 	assign w_fifo_epoch_units = (w_use_comp ? w_fifo_epoch_beats[15:0] : w_fifo_epoch_beats[15:0] - sv2v_cast_16(w_epoch_rem3));
-	assign w_epoch_live = (w_win_units < w_4kb_units ? (w_win_units < w_fifo_epoch_units ? w_win_units : w_fifo_epoch_units) : (w_4kb_units < w_fifo_epoch_units ? w_4kb_units : w_fifo_epoch_units));
+	assign w_epoch_live = (r_win_units < r_4kb_units ? (r_win_units < r_fifo_units ? r_win_units : r_fifo_units) : (r_4kb_units < r_fifo_units ? r_4kb_units : r_fifo_units));
+	assign w_live_ok = !r_cap_chg_d1 && !r_cap_chg_d2;
 	assign w_epoch_inflight = r_aw_cov_beats != 17'd0;
-	assign w_epoch_room = (w_epoch_inflight ? sv2v_cast_17(r_epoch_total) - r_aw_cov_beats : sv2v_cast_17(w_epoch_live));
+	assign w_epoch_room = (w_epoch_inflight ? r_epoch_room : (r_cap_start_d2 && w_live_ok ? sv2v_cast_17(r_epoch_live) : 17'd0));
 	assign w_epoch_load_en = !w_epoch_inflight && w_aw_issue;
+	assign w_cap_chg = (((((w_aw_issue || w_w_issue) || w_epoch_roll) || w_stub_at_base) || w_geo_blocked) || ((r_cfg_pend_load || w_cfg_adopted_chg) && !w_epoch_inflight)) || r_w_issue_d1;
 	assign w_epoch_roll = ((w_epoch_inflight && (w_epoch_room == 17'd0)) && (r_w_unsent_beats == 17'd0)) && (r_ws_count == 3'd0);
 	function automatic signed [16:0] sv2v_cast_17_signed;
 		input reg signed [16:0] inp;
@@ -2043,8 +2079,8 @@ module monbus_group_core (
 	endfunction
 	assign w_aw_beats = (w_epoch_room == 17'd0 ? 16'd0 : (w_epoch_room < sv2v_cast_17_signed(MAX_BURST_BEATS) ? sv2v_cast_16(w_epoch_room) : sv2v_cast_16_signed(MAX_BURST_BEATS)));
 	assign w_aw_beats_p1 = sv2v_cast_17(w_aw_beats);
-	assign w_geo_blocked = ((w_win_units < w_beats_per_unit) || (w_4kb_units < w_beats_per_unit)) && !w_epoch_inflight;
-	assign w_stub_at_base = (w_geo_blocked && (r_wr_addr == r_cfg_base_addr)) && (w_win_units >= w_beats_per_unit);
+	assign w_geo_blocked = (((r_win_units < w_beats_per_unit) || (r_4kb_units < w_beats_per_unit)) && !w_epoch_inflight) && w_live_ok;
+	assign w_stub_at_base = (w_geo_blocked && (r_wr_addr == r_cfg_base_addr)) && (r_win_units >= w_beats_per_unit);
 	math_mod_3_compress u_mod3_win(
 		.d_in(r_win_beats),
 		.rem_out(w_win_rem3)
@@ -2111,6 +2147,16 @@ module monbus_group_core (
 			r_w_unsent_beats <= 17'd0;
 			r_aw_cov_beats <= 17'd0;
 			r_epoch_total <= 16'd0;
+			r_epoch_room <= 17'd0;
+			r_win_units <= 16'd0;
+			r_4kb_units <= 16'd0;
+			r_fifo_units <= 16'd0;
+			r_epoch_live <= 16'd0;
+			r_cap_chg_d1 <= 1'b1;
+			r_cap_chg_d2 <= 1'b1;
+			r_cap_start_d1 <= 1'b0;
+			r_cap_start_d2 <= 1'b0;
+			r_w_issue_d1 <= 1'b0;
 			r_cfg_pend_load <= 1'b0;
 			r_aw_subs <= 9'd0;
 			r_b_subs <= 9'd0;
@@ -2134,6 +2180,30 @@ module monbus_group_core (
 		end
 		else begin
 			r_fifo_beats <= beats_in_fifo;
+			r_win_units <= w_win_units;
+			r_4kb_units <= w_4kb_units;
+			if (!r_cap_start_d1 && !r_cap_start_d2)
+				r_fifo_units <= w_fifo_epoch_units;
+			r_epoch_live <= w_epoch_live;
+			r_cap_chg_d1 <= w_cap_chg;
+			r_cap_chg_d2 <= r_cap_chg_d1;
+			r_w_issue_d1 <= w_w_issue;
+			if ((((w_aw_issue || w_epoch_roll) || w_geo_blocked) || w_stub_at_base) || ((r_cfg_pend_load || w_cfg_adopted_chg) && !w_epoch_inflight)) begin
+				r_cap_start_d1 <= 1'b0;
+				r_cap_start_d2 <= 1'b0;
+			end
+			else if (do_flush && !w_epoch_inflight) begin
+				if (!r_cap_start_d1 && !r_cap_start_d2)
+					r_cap_start_d1 <= 1'b1;
+				else if (r_cap_start_d1) begin
+					r_cap_start_d1 <= 1'b0;
+					r_cap_start_d2 <= 1'b1;
+				end
+			end
+			else begin
+				r_cap_start_d1 <= 1'b0;
+				r_cap_start_d2 <= 1'b0;
+			end
 			if (write_fifo_empty)
 				r_timeout_cnt <= 32'd0;
 			else if (w_w_issue)
@@ -2145,6 +2215,7 @@ module monbus_group_core (
 				r_win_beats <= w_full_budget;
 				r_aw_cov_beats <= 17'd0;
 				r_epoch_total <= 16'd0;
+				r_epoch_room <= 17'd0;
 				r_cfg_pend_load <= 1'b0;
 			end
 			else begin
@@ -2155,24 +2226,28 @@ module monbus_group_core (
 					r_win_beats <= (r_win_beats > w_4kb_beats ? r_win_beats - w_4kb_beats : 16'd0);
 					r_aw_cov_beats <= 17'd0;
 					r_epoch_total <= 16'd0;
+					r_epoch_room <= 17'd0;
 				end
 				else if (w_aw_issue) begin
 					r_wr_addr <= r_wr_addr + sv2v_cast_A5DC5(w_aw_beats_p1 * sv2v_cast_17_signed(BYTES_PER_BEAT));
 					r_win_beats <= r_win_beats - w_aw_beats;
 					r_aw_cov_beats <= r_aw_cov_beats + w_aw_beats_p1;
+					r_epoch_room <= w_epoch_room - w_aw_beats_p1;
 				end
 				else if (w_geo_blocked) begin
 					r_wr_addr <= r_cfg_base_addr;
 					r_win_beats <= w_full_budget;
 					r_aw_cov_beats <= 17'd0;
 					r_epoch_total <= 16'd0;
+					r_epoch_room <= 17'd0;
 				end
 			end
 			if (w_epoch_load_en)
-				r_epoch_total <= w_epoch_live;
+				r_epoch_total <= r_epoch_live;
 			if (w_epoch_roll) begin
 				r_aw_cov_beats <= 17'd0;
 				r_epoch_total <= 16'd0;
+				r_epoch_room <= 17'd0;
 			end
 			case ({w_aw_issue, w_w_issue})
 				2'b10: r_w_unsent_beats <= r_w_unsent_beats + w_aw_beats_p1;

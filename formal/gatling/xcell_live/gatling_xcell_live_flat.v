@@ -233,11 +233,13 @@ module rv32i_decode (
 	csr_stub,
 	m_op,
 	csr_op,
-	mret
+	mret,
+	a_op
 );
 	reg _sv2v_0;
 	parameter [0:0] M_EXT = 1'b0;
 	parameter [0:0] ZICSR = 1'b0;
+	parameter [0:0] A_EXT = 1'b0;
 	input wire [31:0] insn;
 	output reg [3:0] alu_op;
 	output reg [2:0] imm_sel;
@@ -255,6 +257,7 @@ module rv32i_decode (
 	output reg m_op;
 	output reg csr_op;
 	output reg mret;
+	output reg a_op;
 	localparam [6:0] OPCODE_OP = 7'b0110011;
 	localparam [6:0] OPCODE_OP_IMM = 7'b0010011;
 	localparam [6:0] OPCODE_LOAD = 7'b0000011;
@@ -266,6 +269,7 @@ module rv32i_decode (
 	localparam [6:0] OPCODE_AUIPC = 7'b0010111;
 	localparam [6:0] OPCODE_SYSTEM = 7'b1110011;
 	localparam [6:0] OPCODE_FENCE = 7'b0001111;
+	localparam [6:0] OPCODE_AMO = 7'b0101111;
 	localparam [2:0] F3_ADD = 3'b000;
 	localparam [2:0] F3_SLL = 3'b001;
 	localparam [2:0] F3_SLT = 3'b010;
@@ -322,6 +326,7 @@ module rv32i_decode (
 		m_op = 1'b0;
 		csr_op = 1'b0;
 		mret = 1'b0;
+		a_op = 1'b0;
 		(* full_case, parallel_case *)
 		casez ({opcode, funct3, funct7})
 			{OPCODE_OP, F3_ADD, F7_ZERO}: begin
@@ -582,6 +587,13 @@ module rv32i_decode (
 				;
 			{OPCODE_FENCE, F3_FENCEI, F7_DC}:
 				;
+			{OPCODE_AMO, F3_SLT, F7_DC}:
+				if (A_EXT && (insn[31:27] == 5'b00010 ? insn[24:20] == 5'd0 : |{insn[31:27] == 5'b00011, insn[31:27] == 5'b00001, insn[31:27] == 5'b00000, insn[31:27] == 5'b00100, insn[31:27] == 5'b01100, insn[31:27] == 5'b01000, insn[31:27] == 5'b10000, insn[31:27] == 5'b10100, insn[31:27] == 5'b11000, insn[31:27] == 5'b11100})) begin
+					a_op = 1'b1;
+					rd_wen = 1'b1;
+				end
+				else
+					halt_cause = rv32i_pkg_HALT_ILL;
 			default: halt_cause = rv32i_pkg_HALT_ILL;
 		endcase
 	end
@@ -827,7 +839,8 @@ module gatling_core (
 		.csr_stub(dec_csr_stub),
 		.m_op(),
 		.csr_op(),
-		.mret()
+		.mret(),
+		.a_op()
 	);
 	rv32i_imm_gen u_imm_gen(
 		.insn(d_insn),

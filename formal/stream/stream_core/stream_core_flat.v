@@ -12,6 +12,7 @@ module gaxi_skid_buffer (
 );
 	parameter signed [31:0] DATA_WIDTH = 32;
 	parameter signed [31:0] DEPTH = 2;
+	parameter [0:0] DATA_RST = 1'b0;
 	parameter signed [31:0] DW = DATA_WIDTH;
 	input wire axi_aclk;
 	input wire axi_aresetn;
@@ -32,7 +33,7 @@ module gaxi_skid_buffer (
 	assign w_rd_xfer = rd_valid & rd_ready;
 	generate
 		if ((DEPTH != 0) && ((DEPTH < 2) || (DEPTH > 8))) begin : gen_depth_guard
-			initial $display("Error [elaboration] .flat_build/prep/gaxi_skid_buffer.sv:107:13 - gaxi_skid_buffer.gen_depth_guard\n msg: ", "gaxi_skid_buffer: DEPTH=%0d unsupported -- must be 2..8 inclusive, or 0 (pass-through)", DEPTH);
+			initial $display("Error [elaboration] .flat_build/prep/gaxi_skid_buffer.sv:129:13 - gaxi_skid_buffer.gen_depth_guard\n msg: ", "gaxi_skid_buffer: DEPTH=%0d unsupported -- must be 2..8 inclusive, or 0 (pass-through)", DEPTH);
 		end
 	endgenerate
 	function automatic [31:0] sv2v_cast_32;
@@ -63,10 +64,34 @@ module gaxi_skid_buffer (
 			genvar _gv_gi_1;
 			for (_gv_gi_1 = 0; _gv_gi_1 < DEPTH; _gv_gi_1 = _gv_gi_1 + 1) begin : g_slot
 				localparam gi = _gv_gi_1;
-				always @(posedge axi_aclk or negedge axi_aresetn)
-					if (!axi_aresetn)
-						r_data[gi] <= 1'sb0;
-					else
+				if (DATA_RST) begin : g_rst
+					always @(posedge axi_aclk or negedge axi_aresetn)
+						if (!axi_aresetn)
+							r_data[gi] <= 1'sb0;
+						else
+							(* full_case, parallel_case *)
+							case ({w_wr_xfer, w_rd_xfer})
+								2'b10:
+									if (r_data_count == gi[3:0])
+										r_data[gi] <= wr_data;
+								2'b01:
+									if (gi < (DEPTH - 1))
+										r_data[gi] <= r_data[gi + 1];
+									else
+										r_data[gi] <= 1'sb0;
+								2'b11:
+									if ((r_data_count >= 1) && (gi[3:0] == (r_data_count - 4'd1)))
+										r_data[gi] <= wr_data;
+									else if (gi < (DEPTH - 1))
+										r_data[gi] <= r_data[gi + 1];
+									else
+										r_data[gi] <= 1'sb0;
+								default:
+									;
+							endcase
+				end
+				else begin : g_norst
+					always @(posedge axi_aclk)
 						(* full_case, parallel_case *)
 						case ({w_wr_xfer, w_rd_xfer})
 							2'b10:
@@ -75,18 +100,15 @@ module gaxi_skid_buffer (
 							2'b01:
 								if (gi < (DEPTH - 1))
 									r_data[gi] <= r_data[gi + 1];
-								else
-									r_data[gi] <= 1'sb0;
 							2'b11:
 								if ((r_data_count >= 1) && (gi[3:0] == (r_data_count - 4'd1)))
 									r_data[gi] <= wr_data;
 								else if (gi < (DEPTH - 1))
 									r_data[gi] <= r_data[gi + 1];
-								else
-									r_data[gi] <= 1'sb0;
 							default:
 								;
 						endcase
+				end
 			end
 			always @(posedge axi_aclk or negedge axi_aresetn)
 				if (!axi_aresetn)
@@ -871,7 +893,7 @@ module gaxi_fifo_sync (
 	assign r_rd_addr = r_rd_ptr_bin[AW - 1:0];
 	generate
 		if (MEM_STYLE == 32'sd1) begin : gen_srl
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* shreg_extract = "yes", ram_style = "distributed" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -889,7 +911,7 @@ module gaxi_fifo_sync (
 			end
 		end
 		else if (MEM_STYLE == 32'sd2) begin : gen_bram
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* ram_style = "block" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -1387,18 +1409,18 @@ module axi_monitor_lite (
 		.o_counter()
 	);
 	reg [N - 1:0] r_valid;
-	reg [(N * IW) - 1:0] r_id;
-	reg [(N * AW) - 1:0] r_addr;
+	reg [IW - 1:0] r_id [0:N - 1];
+	(* ram_style = "distributed" *) reg [AW - 1:0] r_addr [0:N - 1];
 	reg [(N * 8) - 1:0] r_beats;
 	reg [N - 1:0] r_phase;
 	reg [N - 1:0] r_err;
 	reg [N - 1:0] r_tmo;
-	reg [(N * TS_WIDTH) - 1:0] r_ts0;
+	(* ram_style = "distributed" *) reg [TS_WIDTH - 1:0] r_ts0 [0:N - 1];
 	reg [(N * AGE_WIDTH) - 1:0] r_us0;
 	reg [N - 1:0] r_head;
 	reg [N - 1:0] r_tail;
 	reg [N - 1:0] r_has_next;
-	reg [(N * SW) - 1:0] r_next;
+	(* ram_style = "distributed" *) reg [SW - 1:0] r_next [0:N - 1];
 	reg w_have_free;
 	reg [SW - 1:0] w_free_idx;
 	function automatic signed [SW - 1:0] sv2v_cast_6C2E3_signed;
@@ -1426,7 +1448,7 @@ module axi_monitor_lite (
 		begin : sv2v_autoblock_2
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
-				w_dmatch[i] = ((r_valid[i] && r_head[i]) && !r_phase[i]) && (!IS_AXI || (r_id[i * IW+:IW] == data_id));
+				w_dmatch[i] = ((r_valid[i] && r_head[i]) && !r_phase[i]) && (!IS_AXI || (r_id[i] == data_id));
 		end
 	end
 	function automatic [SW - 1:0] onehot_idx;
@@ -1444,16 +1466,16 @@ module axi_monitor_lite (
 	endfunction
 	wire w_dhit;
 	wire [SW - 1:0] w_dslot;
-	reg [(N * SW) - 1:0] r_wq;
+	(* ram_style = "distributed" *) reg [SW - 1:0] r_wq [0:N - 1];
 	reg [SW - 1:0] r_wq_wp;
 	reg [SW - 1:0] r_wq_rp;
 	reg [CW - 1:0] r_wq_cnt;
 	wire w_wq_empty = r_wq_cnt == {CW {1'sb0}};
-	wire [SW - 1:0] w_wq_head = r_wq[r_wq_rp * SW+:SW];
+	wire [SW - 1:0] w_wq_head = r_wq[r_wq_rp];
 	wire [SW - 1:0] w_wq_wp_next = (r_wq_wp == sv2v_cast_6C2E3_signed(N - 1) ? {SW {1'sb0}} : r_wq_wp + 1'b1);
 	wire [SW - 1:0] w_wq_rp_next = (r_wq_rp == sv2v_cast_6C2E3_signed(N - 1) ? {SW {1'sb0}} : r_wq_rp + 1'b1);
 	localparam signed [31:0] QW = (WSEQ_WIDTH > 1 ? WSEQ_WIDTH : 2);
-	reg [(N * QW) - 1:0] r_wq_seq;
+	(* ram_style = "distributed" *) reg [QW - 1:0] r_wq_seq [0:N - 1];
 	reg [QW - 1:0] r_aw_seq;
 	reg [QW - 1:0] r_w_seq;
 	wire [QW - 1:0] w_seq_gap = r_aw_seq - r_w_seq;
@@ -1476,17 +1498,17 @@ module axi_monitor_lite (
 	wire w_eslot_reuse = cmd_hs && (w_eslot_w == w_eslot_aw);
 	generate
 		if (!IS_READ && ((EB & (EB - 1)) != 0)) begin : g_bad_early_pow2
-			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_lite.sv:350:13 - axi_monitor_lite.g_bad_early_pow2\n msg: ", "axi_monitor_lite: EARLY_BURSTS must be a power of two, got %0d", EARLY_BURSTS);
+			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_lite.sv:361:13 - axi_monitor_lite.g_bad_early_pow2\n msg: ", "axi_monitor_lite: EARLY_BURSTS must be a power of two, got %0d", EARLY_BURSTS);
 		end
 		if (!IS_READ && (EB >= (1 << (QW - 1)))) begin : g_bad_early_window
-			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_lite.sv:353:13 - axi_monitor_lite.g_bad_early_window\n msg: ", "axi_monitor_lite: EARLY_BURSTS (%0d) must be below 2**(WSEQ_WIDTH-1)", EARLY_BURSTS);
+			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_lite.sv:364:13 - axi_monitor_lite.g_bad_early_window\n msg: ", "axi_monitor_lite: EARLY_BURSTS (%0d) must be below 2**(WSEQ_WIDTH-1)", EARLY_BURSTS);
 		end
 		if (IS_READ) begin : g_rd_attr
 			assign w_dhit = |w_dmatch;
 			assign w_dslot = onehot_idx(w_dmatch);
 		end
 		else begin : g_wr_attr
-			assign w_dhit = (!w_wq_empty && r_valid[w_wq_head]) && (r_wq_seq[r_wq_rp * QW+:QW] == r_w_seq);
+			assign w_dhit = (!w_wq_empty && r_valid[w_wq_head]) && (r_wq_seq[r_wq_rp] == r_w_seq);
 			assign w_dslot = w_wq_head;
 		end
 	endgenerate
@@ -1499,7 +1521,7 @@ module axi_monitor_lite (
 		begin : sv2v_autoblock_4
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
-				w_bmatch[i] = ((r_valid[i] && r_head[i]) && r_phase[i]) && (!IS_AXI || (r_id[i * IW+:IW] == resp_id));
+				w_bmatch[i] = ((r_valid[i] && r_head[i]) && r_phase[i]) && (!IS_AXI || (r_id[i] == resp_id));
 		end
 	end
 	assign w_bhit = |w_bmatch;
@@ -1537,9 +1559,9 @@ module axi_monitor_lite (
 	wire w_compl = (IS_READ ? w_data_done : w_resp_done);
 	wire [SW - 1:0] w_compl_slot = (IS_READ ? w_dslot : w_bslot);
 	wire w_compl_clean = (w_compl && !r_err[w_compl_slot]) && !(IS_READ ? data_resp[1] || w_last_early : resp_code[1]);
-	wire [TS_WIDTH - 1:0] w_latency = r_now - r_ts0[w_compl_slot * TS_WIDTH+:TS_WIDTH];
+	wire [TS_WIDTH - 1:0] w_latency = r_now - r_ts0[w_compl_slot];
 	wire w_free_has_next = r_has_next[w_compl_slot];
-	wire [SW - 1:0] w_free_next = r_next[w_compl_slot * SW+:SW];
+	wire [SW - 1:0] w_free_next = r_next[w_compl_slot];
 	reg [SW - 1:0] r_scan;
 	wire [AGE_WIDTH - 1:0] w_scan_age = r_us - r_us0[r_scan * AGE_WIDTH+:AGE_WIDTH];
 	wire w_never = cfg_timeout_cnt == 16'hffff;
@@ -1582,32 +1604,40 @@ module axi_monitor_lite (
 		begin : sv2v_autoblock_7
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
-				w_same_tail[i] = (r_valid[i] && r_tail[i]) && (!IS_AXI || (r_id[i * IW+:IW] == cmd_id));
+				w_same_tail[i] = (r_valid[i] && r_tail[i]) && (!IS_AXI || (r_id[i] == cmd_id));
 		end
 	end
 	wire w_tail_freeing = w_compl && w_same_tail[w_compl_slot];
 	wire w_link = |w_same_tail && !w_tail_freeing;
 	wire [SW - 1:0] w_tail_slot = onehot_idx(w_same_tail);
+	always @(posedge aclk)
+		if (w_alloc) begin
+			r_id[w_free_idx] <= cmd_id;
+			r_addr[w_free_idx] <= cmd_addr;
+			r_ts0[w_free_idx] <= r_now;
+		end
+	always @(posedge aclk)
+		if (w_alloc && w_link)
+			r_next[w_tail_slot] <= w_free_idx;
+	always @(posedge aclk)
+		if ((w_alloc && !IS_READ) && !w_alloc_done) begin
+			r_wq[r_wq_wp] <= w_free_idx;
+			r_wq_seq[r_wq_wp] <= r_aw_seq;
+		end
 	always @(posedge aclk or negedge aresetn)
 		if (!aresetn) begin
 			r_valid <= 1'sb0;
 			r_phase <= 1'sb0;
 			r_err <= 1'sb0;
 			r_tmo <= 1'sb0;
-			r_id <= 1'sb0;
-			r_addr <= 1'sb0;
 			r_beats <= 1'sb0;
-			r_ts0 <= 1'sb0;
 			r_us0 <= 1'sb0;
 			r_head <= 1'sb0;
 			r_tail <= 1'sb0;
 			r_has_next <= 1'sb0;
-			r_next <= 1'sb0;
-			r_wq <= 1'sb0;
 			r_wq_wp <= 1'sb0;
 			r_wq_rp <= 1'sb0;
 			r_wq_cnt <= 1'sb0;
-			r_wq_seq <= 1'sb0;
 			r_aw_seq <= 1'sb0;
 			r_w_seq <= 1'sb0;
 			r_early_beats <= 1'sb0;
@@ -1639,13 +1669,10 @@ module axi_monitor_lite (
 		else begin
 			if (w_alloc) begin
 				r_valid[w_free_idx] <= 1'b1;
-				r_id[w_free_idx * IW+:IW] <= cmd_id;
-				r_addr[w_free_idx * AW+:AW] <= cmd_addr;
 				r_beats[w_free_idx * 8+:8] <= w_alloc_beats;
 				r_phase[w_free_idx] <= w_alloc_done;
 				r_err[w_free_idx] <= w_same_w && w_last_early;
 				r_tmo[w_free_idx] <= 1'b0;
-				r_ts0[w_free_idx * TS_WIDTH+:TS_WIDTH] <= r_now;
 				r_us0[w_free_idx * AGE_WIDTH+:AGE_WIDTH] <= r_us;
 				r_head[w_free_idx] <= !w_link;
 				r_tail[w_free_idx] <= 1'b1;
@@ -1653,14 +1680,10 @@ module axi_monitor_lite (
 				if (w_link) begin
 					r_tail[w_tail_slot] <= 1'b0;
 					r_has_next[w_tail_slot] <= 1'b1;
-					r_next[w_tail_slot * SW+:SW] <= w_free_idx;
 				end
 				if (!IS_READ) begin
-					if (!w_alloc_done) begin
-						r_wq[r_wq_wp * SW+:SW] <= w_free_idx;
-						r_wq_seq[r_wq_wp * QW+:QW] <= r_aw_seq;
+					if (!w_alloc_done)
 						r_wq_wp <= w_wq_wp_next;
-					end
 					r_early_beats[w_eslot_aw * 8+:8] <= 1'sb0;
 					r_early_last[w_eslot_aw] <= 1'b0;
 					r_early_any[w_eslot_aw] <= 1'b0;
@@ -1822,8 +1845,8 @@ module axi_monitor_lite (
 				r_lat_pend <= 1'b0;
 			else if (w_lat_hit && (!r_lat_pend || w_lat_take)) begin
 				r_lat_pend <= 1'b1;
-				r_lat_id <= r_id[r_e_cslot * IW+:IW];
-				r_lat_addr <= r_addr[r_e_cslot * AW+:AW];
+				r_lat_id <= r_id[r_e_cslot];
+				r_lat_addr <= r_addr[r_e_cslot];
 				r_lat_latency <= r_e_latency;
 			end
 			else if (w_lat_take)
@@ -1834,8 +1857,8 @@ module axi_monitor_lite (
 				r_tmo_pend <= 1'b1;
 				if (w_tmo_save_scan) begin
 					r_tmo_code <= (r_e_scan_phase ? 8'h02 : 8'h01);
-					r_tmo_id <= r_id[r_e_tslot * IW+:IW];
-					r_tmo_addr <= r_addr[r_e_tslot * AW+:AW];
+					r_tmo_id <= r_id[r_e_tslot];
+					r_tmo_addr <= r_addr[r_e_tslot];
 				end
 				else begin
 					r_tmo_code <= 8'h00;
@@ -1849,8 +1872,8 @@ module axi_monitor_lite (
 				r_cmp_pend <= 1'b0;
 			else if (w_cmp_saved) begin
 				r_cmp_pend <= 1'b1;
-				r_cmp_id <= r_id[r_e_cslot * IW+:IW];
-				r_cmp_addr <= r_addr[r_e_cslot * AW+:AW];
+				r_cmp_id <= r_id[r_e_cslot];
+				r_cmp_addr <= r_addr[r_e_cslot];
 				r_cmp_latency <= r_e_latency;
 			end
 			else if (w_cmp_held_take)
@@ -2030,8 +2053,8 @@ module axi_monitor_lite (
 			end
 		end
 	end
-	wire [IW - 1:0] w_evt_id = (w_evt_from_slot ? r_id[w_evt_slot * IW+:IW] : w_evt_id_alt);
-	wire [AW - 1:0] w_evt_addr = (w_evt_from_slot ? r_addr[w_evt_slot * AW+:AW] : w_evt_addr_alt);
+	wire [IW - 1:0] w_evt_id = (w_evt_from_slot ? r_id[w_evt_slot] : w_evt_id_alt);
+	wire [AW - 1:0] w_evt_addr = (w_evt_from_slot ? r_addr[w_evt_slot] : w_evt_addr_alt);
 	wire w_wr_ready;
 	wire w_q_valid;
 	wire w_q_empty = !w_q_valid;
@@ -2568,15 +2591,17 @@ module reset_sync (
 	parameter [0:0] IN_ACTIVE_LOW = 1'b1;
 	parameter [0:0] OUT_ACTIVE_LOW = 1'b1;
 	parameter [0:0] ASYNC_ASSERT = 1'b1;
+	parameter [0:0] REPLICATED_OUT = 1'b0;
 	input wire clk;
 	input wire rst_n;
 	output reg sync_rst_n;
 	generate
 		if (N < 2) begin : g_illegal
-			initial $display("Error [%0t] .flat_build/prep/reset_sync.sv:248:17 - reset_sync.g_illegal.<unnamed_block>\n msg: ", $time, "reset_sync: N must be >= 2 (got %0d)", N);
+			initial $display("Error [%0t] .flat_build/prep/reset_sync.sv:261:17 - reset_sync.g_illegal.<unnamed_block>\n msg: ", $time, "reset_sync: N must be >= 2 (got %0d)", N);
 		end
 	endgenerate
 	wire rst_in_h = (IN_ACTIVE_LOW ? ~rst_n : rst_n);
+	wire w_sync_rst_h;
 	generate
 		if (ASYNC_ASSERT) begin : g_async_assert
 			if (KEEP_ATTRS) begin : g_attrd
@@ -2586,12 +2611,7 @@ module reset_sync (
 						r_sync_reg <= 1'sb1;
 					else
 						r_sync_reg <= {r_sync_reg[N - 2:0], 1'b0};
-				wire sync_rst_h = r_sync_reg[N - 1];
-				always @(*) begin
-					if (_sv2v_0)
-						;
-					sync_rst_n = (OUT_ACTIVE_LOW ? ~sync_rst_h : sync_rst_h);
-				end
+				assign w_sync_rst_h = r_sync_reg[N - 1];
 			end
 			else begin : g_plain
 				reg [N - 1:0] r_sync_reg = 1'sb0;
@@ -2600,12 +2620,7 @@ module reset_sync (
 						r_sync_reg <= 1'sb1;
 					else
 						r_sync_reg <= {r_sync_reg[N - 2:0], 1'b0};
-				wire sync_rst_h = r_sync_reg[N - 1];
-				always @(*) begin
-					if (_sv2v_0)
-						;
-					sync_rst_n = (OUT_ACTIVE_LOW ? ~sync_rst_h : sync_rst_h);
-				end
+				assign w_sync_rst_h = r_sync_reg[N - 1];
 			end
 		end
 		else begin : g_sync_only
@@ -2616,12 +2631,7 @@ module reset_sync (
 						r_sync_reg <= 1'sb1;
 					else
 						r_sync_reg <= {r_sync_reg[N - 2:0], 1'b0};
-				wire sync_rst_h = r_sync_reg[N - 1];
-				always @(*) begin
-					if (_sv2v_0)
-						;
-					sync_rst_n = (OUT_ACTIVE_LOW ? ~sync_rst_h : sync_rst_h);
-				end
+				assign w_sync_rst_h = r_sync_reg[N - 1];
 			end
 			else begin : g_plain
 				reg [N - 1:0] r_sync_reg = 1'sb0;
@@ -2630,12 +2640,36 @@ module reset_sync (
 						r_sync_reg <= 1'sb1;
 					else
 						r_sync_reg <= {r_sync_reg[N - 2:0], 1'b0};
-				wire sync_rst_h = r_sync_reg[N - 1];
-				always @(*) begin
-					if (_sv2v_0)
-						;
-					sync_rst_n = (OUT_ACTIVE_LOW ? ~sync_rst_h : sync_rst_h);
-				end
+				assign w_sync_rst_h = r_sync_reg[N - 1];
+			end
+		end
+		if (REPLICATED_OUT) begin : g_rep_out
+			localparam [0:0] OUT_ASSERTED = (OUT_ACTIVE_LOW ? 1'b0 : 1'b1);
+			wire w_out_next = (OUT_ACTIVE_LOW ? ~w_sync_rst_h : w_sync_rst_h);
+			(* max_fanout = 512 *) reg r_out = OUT_ASSERTED;
+			if (ASYNC_ASSERT) begin : g_async
+				always @(posedge clk or posedge rst_in_h)
+					if (rst_in_h)
+						r_out <= OUT_ASSERTED;
+					else
+						r_out <= w_out_next;
+			end
+			else begin : g_sync
+				always @(posedge clk)
+					if (rst_in_h)
+						r_out <= OUT_ASSERTED;
+					else
+						r_out <= w_out_next;
+			end
+			wire [1:1] sv2v_tmp_AFEC5;
+			assign sv2v_tmp_AFEC5 = r_out;
+			always @(*) sync_rst_n = sv2v_tmp_AFEC5;
+		end
+		else begin : g_comb_out
+			always @(*) begin
+				if (_sv2v_0)
+					;
+				sync_rst_n = (OUT_ACTIVE_LOW ? ~w_sync_rst_h : w_sync_rst_h);
 			end
 		end
 	endgenerate
@@ -5639,7 +5673,7 @@ module gaxi_drop_fifo_sync (
 	assign r_rd_addr = r_rd_ptr_bin[AW - 1:0];
 	generate
 		if (MEM_STYLE == 32'sd1) begin : gen_srl
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* shreg_extract = "yes", ram_style = "distributed" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -5650,7 +5684,7 @@ module gaxi_drop_fifo_sync (
 			end
 		end
 		else if (MEM_STYLE == 32'sd2) begin : gen_bram
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* ram_style = "block" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;

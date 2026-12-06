@@ -342,15 +342,17 @@ module reset_sync (
 	parameter [0:0] IN_ACTIVE_LOW = 1'b1;
 	parameter [0:0] OUT_ACTIVE_LOW = 1'b1;
 	parameter [0:0] ASYNC_ASSERT = 1'b1;
+	parameter [0:0] REPLICATED_OUT = 1'b0;
 	input wire clk;
 	input wire rst_n;
 	output reg sync_rst_n;
 	generate
 		if (N < 2) begin : g_illegal
-			initial $display("Error [%0t] .flat_build/prep/reset_sync.sv:248:17 - reset_sync.g_illegal.<unnamed_block>\n msg: ", $time, "reset_sync: N must be >= 2 (got %0d)", N);
+			initial $display("Error [%0t] .flat_build/prep/reset_sync.sv:261:17 - reset_sync.g_illegal.<unnamed_block>\n msg: ", $time, "reset_sync: N must be >= 2 (got %0d)", N);
 		end
 	endgenerate
 	wire rst_in_h = (IN_ACTIVE_LOW ? ~rst_n : rst_n);
+	wire w_sync_rst_h;
 	generate
 		if (ASYNC_ASSERT) begin : g_async_assert
 			if (KEEP_ATTRS) begin : g_attrd
@@ -360,12 +362,7 @@ module reset_sync (
 						r_sync_reg <= 1'sb1;
 					else
 						r_sync_reg <= {r_sync_reg[N - 2:0], 1'b0};
-				wire sync_rst_h = r_sync_reg[N - 1];
-				always @(*) begin
-					if (_sv2v_0)
-						;
-					sync_rst_n = (OUT_ACTIVE_LOW ? ~sync_rst_h : sync_rst_h);
-				end
+				assign w_sync_rst_h = r_sync_reg[N - 1];
 			end
 			else begin : g_plain
 				reg [N - 1:0] r_sync_reg = 1'sb0;
@@ -374,12 +371,7 @@ module reset_sync (
 						r_sync_reg <= 1'sb1;
 					else
 						r_sync_reg <= {r_sync_reg[N - 2:0], 1'b0};
-				wire sync_rst_h = r_sync_reg[N - 1];
-				always @(*) begin
-					if (_sv2v_0)
-						;
-					sync_rst_n = (OUT_ACTIVE_LOW ? ~sync_rst_h : sync_rst_h);
-				end
+				assign w_sync_rst_h = r_sync_reg[N - 1];
 			end
 		end
 		else begin : g_sync_only
@@ -390,12 +382,7 @@ module reset_sync (
 						r_sync_reg <= 1'sb1;
 					else
 						r_sync_reg <= {r_sync_reg[N - 2:0], 1'b0};
-				wire sync_rst_h = r_sync_reg[N - 1];
-				always @(*) begin
-					if (_sv2v_0)
-						;
-					sync_rst_n = (OUT_ACTIVE_LOW ? ~sync_rst_h : sync_rst_h);
-				end
+				assign w_sync_rst_h = r_sync_reg[N - 1];
 			end
 			else begin : g_plain
 				reg [N - 1:0] r_sync_reg = 1'sb0;
@@ -404,12 +391,36 @@ module reset_sync (
 						r_sync_reg <= 1'sb1;
 					else
 						r_sync_reg <= {r_sync_reg[N - 2:0], 1'b0};
-				wire sync_rst_h = r_sync_reg[N - 1];
-				always @(*) begin
-					if (_sv2v_0)
-						;
-					sync_rst_n = (OUT_ACTIVE_LOW ? ~sync_rst_h : sync_rst_h);
-				end
+				assign w_sync_rst_h = r_sync_reg[N - 1];
+			end
+		end
+		if (REPLICATED_OUT) begin : g_rep_out
+			localparam [0:0] OUT_ASSERTED = (OUT_ACTIVE_LOW ? 1'b0 : 1'b1);
+			wire w_out_next = (OUT_ACTIVE_LOW ? ~w_sync_rst_h : w_sync_rst_h);
+			(* max_fanout = 512 *) reg r_out = OUT_ASSERTED;
+			if (ASYNC_ASSERT) begin : g_async
+				always @(posedge clk or posedge rst_in_h)
+					if (rst_in_h)
+						r_out <= OUT_ASSERTED;
+					else
+						r_out <= w_out_next;
+			end
+			else begin : g_sync
+				always @(posedge clk)
+					if (rst_in_h)
+						r_out <= OUT_ASSERTED;
+					else
+						r_out <= w_out_next;
+			end
+			wire [1:1] sv2v_tmp_AFEC5;
+			assign sv2v_tmp_AFEC5 = r_out;
+			always @(*) sync_rst_n = sv2v_tmp_AFEC5;
+		end
+		else begin : g_comb_out
+			always @(*) begin
+				if (_sv2v_0)
+					;
+				sync_rst_n = (OUT_ACTIVE_LOW ? ~w_sync_rst_h : w_sync_rst_h);
 			end
 		end
 	endgenerate
@@ -590,7 +601,7 @@ module gaxi_fifo_sync (
 	assign r_rd_addr = r_rd_ptr_bin[AW - 1:0];
 	generate
 		if (MEM_STYLE == 32'sd1) begin : gen_srl
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* shreg_extract = "yes", ram_style = "distributed" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -608,7 +619,7 @@ module gaxi_fifo_sync (
 			end
 		end
 		else if (MEM_STYLE == 32'sd2) begin : gen_bram
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* ram_style = "block" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -660,6 +671,7 @@ module gaxi_skid_buffer (
 );
 	parameter signed [31:0] DATA_WIDTH = 32;
 	parameter signed [31:0] DEPTH = 2;
+	parameter [0:0] DATA_RST = 1'b0;
 	parameter signed [31:0] DW = DATA_WIDTH;
 	input wire axi_aclk;
 	input wire axi_aresetn;
@@ -680,7 +692,7 @@ module gaxi_skid_buffer (
 	assign w_rd_xfer = rd_valid & rd_ready;
 	generate
 		if ((DEPTH != 0) && ((DEPTH < 2) || (DEPTH > 8))) begin : gen_depth_guard
-			initial $display("Error [elaboration] .flat_build/prep/gaxi_skid_buffer.sv:107:13 - gaxi_skid_buffer.gen_depth_guard\n msg: ", "gaxi_skid_buffer: DEPTH=%0d unsupported -- must be 2..8 inclusive, or 0 (pass-through)", DEPTH);
+			initial $display("Error [elaboration] .flat_build/prep/gaxi_skid_buffer.sv:129:13 - gaxi_skid_buffer.gen_depth_guard\n msg: ", "gaxi_skid_buffer: DEPTH=%0d unsupported -- must be 2..8 inclusive, or 0 (pass-through)", DEPTH);
 		end
 	endgenerate
 	function automatic [31:0] sv2v_cast_32;
@@ -711,10 +723,34 @@ module gaxi_skid_buffer (
 			genvar _gv_gi_2;
 			for (_gv_gi_2 = 0; _gv_gi_2 < DEPTH; _gv_gi_2 = _gv_gi_2 + 1) begin : g_slot
 				localparam gi = _gv_gi_2;
-				always @(posedge axi_aclk or negedge axi_aresetn)
-					if (!axi_aresetn)
-						r_data[gi] <= 1'sb0;
-					else
+				if (DATA_RST) begin : g_rst
+					always @(posedge axi_aclk or negedge axi_aresetn)
+						if (!axi_aresetn)
+							r_data[gi] <= 1'sb0;
+						else
+							(* full_case, parallel_case *)
+							case ({w_wr_xfer, w_rd_xfer})
+								2'b10:
+									if (r_data_count == gi[3:0])
+										r_data[gi] <= wr_data;
+								2'b01:
+									if (gi < (DEPTH - 1))
+										r_data[gi] <= r_data[gi + 1];
+									else
+										r_data[gi] <= 1'sb0;
+								2'b11:
+									if ((r_data_count >= 1) && (gi[3:0] == (r_data_count - 4'd1)))
+										r_data[gi] <= wr_data;
+									else if (gi < (DEPTH - 1))
+										r_data[gi] <= r_data[gi + 1];
+									else
+										r_data[gi] <= 1'sb0;
+								default:
+									;
+							endcase
+				end
+				else begin : g_norst
+					always @(posedge axi_aclk)
 						(* full_case, parallel_case *)
 						case ({w_wr_xfer, w_rd_xfer})
 							2'b10:
@@ -723,18 +759,15 @@ module gaxi_skid_buffer (
 							2'b01:
 								if (gi < (DEPTH - 1))
 									r_data[gi] <= r_data[gi + 1];
-								else
-									r_data[gi] <= 1'sb0;
 							2'b11:
 								if ((r_data_count >= 1) && (gi[3:0] == (r_data_count - 4'd1)))
 									r_data[gi] <= wr_data;
 								else if (gi < (DEPTH - 1))
 									r_data[gi] <= r_data[gi + 1];
-								else
-									r_data[gi] <= 1'sb0;
 							default:
 								;
 						endcase
+				end
 			end
 			always @(posedge axi_aclk or negedge axi_aresetn)
 				if (!axi_aresetn)
@@ -1121,6 +1154,7 @@ module axi_monitor_trans_mgr (
 	aresetn,
 	clear,
 	cmd_valid,
+	cmd_order_valid,
 	cmd_ready,
 	cmd_id,
 	cmd_addr,
@@ -1144,7 +1178,11 @@ module axi_monitor_trans_mgr (
 	cfg_addr_filter_high,
 	filtered_mask,
 	trans_table,
-	active_count
+	active_count,
+	cmd_refused,
+	formal_addr_hit_any,
+	formal_addr_alloc_oh,
+	formal_order_refused
 );
 	reg _sv2v_0;
 	parameter signed [31:0] MAX_TRANSACTIONS = 16;
@@ -1162,6 +1200,7 @@ module axi_monitor_trans_mgr (
 	input wire aresetn;
 	input wire clear;
 	input wire cmd_valid;
+	input wire cmd_order_valid;
 	input wire cmd_ready;
 	input wire [IW - 1:0] cmd_id;
 	input wire [AW - 1:0] cmd_addr;
@@ -1186,6 +1225,10 @@ module axi_monitor_trans_mgr (
 	output wire [MAX_TRANSACTIONS - 1:0] filtered_mask;
 	output wire [(MAX_TRANSACTIONS * 285) - 1:0] trans_table;
 	output wire [7:0] active_count;
+	output wire cmd_refused;
+	output wire formal_addr_hit_any;
+	output wire [MAX_TRANSACTIONS - 1:0] formal_addr_alloc_oh;
+	output wire formal_order_refused;
 	localparam signed [31:0] N = MAX_TRANSACTIONS;
 	localparam signed [31:0] PAYLOAD_W = 285;
 	localparam signed [31:0] BANK_SLOTS = N / NUM_BANKS;
@@ -1203,16 +1246,16 @@ module axi_monitor_trans_mgr (
 	endfunction
 	generate
 		if ((NUM_BANKS < 1) || ((NUM_BANKS & (NUM_BANKS - 1)) != 0)) begin : gen_bad_banks
-			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_trans_mgr.sv:228:9 - axi_monitor_trans_mgr.gen_bad_banks\n msg: ", "axi_monitor_trans_mgr: NUM_BANKS=%0d must be a power of 2.", NUM_BANKS);
+			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_trans_mgr.sv:235:9 - axi_monitor_trans_mgr.gen_bad_banks\n msg: ", "axi_monitor_trans_mgr: NUM_BANKS=%0d must be a power of 2.", NUM_BANKS);
 		end
 		if ((NUM_BANKS > 1) && ((MAX_TRANSACTIONS % NUM_BANKS) != 0)) begin : gen_ragged_banks
-			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_trans_mgr.sv:231:9 - axi_monitor_trans_mgr.gen_ragged_banks\n msg: ", "axi_monitor_trans_mgr: MAX_TRANSACTIONS=%0d is not divisible by NUM_BANKS=%0d.", MAX_TRANSACTIONS, NUM_BANKS);
+			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_trans_mgr.sv:238:9 - axi_monitor_trans_mgr.gen_ragged_banks\n msg: ", "axi_monitor_trans_mgr: MAX_TRANSACTIONS=%0d is not divisible by NUM_BANKS=%0d.", MAX_TRANSACTIONS, NUM_BANKS);
 		end
 		if (((NUM_BANKS > 1) && !IS_READ) && !USE_WDATA_ORDER_Q) begin : gen_banked_wr_needs_widq
-			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_trans_mgr.sv:247:9 - axi_monitor_trans_mgr.gen_banked_wr_needs_widq\n msg: ", "axi_monitor_trans_mgr: NUM_BANKS=%0d on a write ocelus requires USE_WDATA_ORDER_Q=1 (the WID-less fallback double-counts one W beat across banks).", NUM_BANKS);
+			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_trans_mgr.sv:254:9 - axi_monitor_trans_mgr.gen_banked_wr_needs_widq\n msg: ", "axi_monitor_trans_mgr: NUM_BANKS=%0d on a write ocelus requires USE_WDATA_ORDER_Q=1 (the WID-less fallback double-counts one W beat across banks).", NUM_BANKS);
 		end
 		if (ID_WIDTH > 8) begin : gen_id_width_unsupported
-			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_trans_mgr.sv:284:9 - axi_monitor_trans_mgr.gen_id_width_unsupported\n msg: ", "axi_monitor_trans_mgr: ID_WIDTH=%0d exceeds the 8-bit id field in bus_transaction_t; the table and the CAM key would disagree. Widen bus_transaction_t.id or reduce ID_WIDTH.", ID_WIDTH);
+			initial $display("Error [elaboration] .flat_build/prep/axi_monitor_trans_mgr.sv:291:9 - axi_monitor_trans_mgr.gen_id_width_unsupported\n msg: ", "axi_monitor_trans_mgr: ID_WIDTH=%0d exceeds the 8-bit id field in bus_transaction_t; the table and the CAM key would disagree. Widen bus_transaction_t.id or reduce ID_WIDTH.", ID_WIDTH);
 		end
 	endgenerate
 	reg [N - 1:0] addr_match_oh;
@@ -1436,37 +1479,132 @@ module axi_monitor_trans_mgr (
 	localparam signed [31:0] SLOTW = (N > 1 ? $clog2(N) : 1);
 	localparam signed [31:0] WQW = (N > 1 ? $clog2(N + 1) : 1);
 	reg [IW - 1:0] r_widq [0:N - 1];
+	reg [N - 1:0] r_widq_tracked;
 	reg [WQW - 1:0] r_widq_count;
+	reg r_widq_overflow;
 	wire [IW - 1:0] w_widq_head;
 	reg [N - 1:0] w_widq_cand_oh;
 	wire w_widq_push;
 	wire w_widq_pop;
 	wire w_widq_head_dead;
 	wire w_widq_bypass;
-	assign w_widq_push = ((!IS_READ && USE_WDATA_ORDER_Q) && cmd_valid) && cmd_ready;
+	wire w_widq_head_tracked;
+	wire w_widq_room;
+	wire w_widq_bypass_pop;
+	wire w_cmd_tracked;
+	wire w_order_refused;
+	assign w_widq_push = ((!IS_READ && USE_WDATA_ORDER_Q) && cmd_order_valid) && cmd_ready;
 	assign w_widq_bypass = (r_widq_count == {WQW {1'sb0}}) && w_widq_push;
 	assign w_widq_head = (w_widq_bypass ? cmd_id : r_widq[0]);
+	assign w_widq_head_tracked = (w_widq_bypass ? w_cmd_tracked : r_widq_tracked[0]);
 	always @(*) begin
 		if (_sv2v_0)
 			;
 		w_widq_cand_oh = 1'sb0;
-		if ((!IS_READ && USE_WDATA_ORDER_Q) && ((r_widq_count != {WQW {1'sb0}}) || w_widq_bypass)) begin : sv2v_autoblock_13
+		if ((((!IS_READ && USE_WDATA_ORDER_Q) && !r_widq_overflow) && ((r_widq_count != {WQW {1'sb0}}) || w_widq_bypass)) && w_widq_head_tracked) begin : sv2v_autoblock_13
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				w_widq_cand_oh[i] = (w_data_state_pred_oh[i] && (cam_entry_payload[(((N - 1) - i) * 285) + ((234 + IW) >= 235 ? 234 + IW : ((234 + IW) + ((234 + IW) >= 235 ? (234 + IW) - 234 : 236 - (234 + IW))) - 1)-:((234 + IW) >= 235 ? (234 + IW) - 234 : 236 - (234 + IW))] == w_widq_head)) && !w_freeing_oh[i];
 		end
 	end
-	assign w_widq_head_dead = (r_widq_count != {WQW {1'sb0}}) && !(|w_widq_cand_oh);
-	assign w_widq_pop = (r_widq_count != {WQW {1'sb0}}) && (((data_valid && data_ready) && data_last) || w_widq_head_dead);
-	assign w_data_state_first_oh = (USE_WDATA_ORDER_Q ? pick_oldest(w_widq_cand_oh, w_age_flat) : pick_oldest(w_data_state_pred_oh, w_age_flat));
+	assign w_widq_head_dead = (((r_widq_count != {WQW {1'sb0}}) && w_widq_head_tracked) && !r_widq_overflow) && !(|w_widq_cand_oh);
+	assign w_widq_pop = (((((r_widq_count != {WQW {1'sb0}}) || w_widq_bypass) && data_valid) && data_ready) && data_last) || ((r_widq_count != {WQW {1'sb0}}) && w_widq_head_dead);
+	assign w_widq_bypass_pop = w_widq_bypass && w_widq_pop;
 	function automatic signed [WQW - 1:0] sv2v_cast_6C857_signed;
 		input reg signed [WQW - 1:0] inp;
 		sv2v_cast_6C857_signed = inp;
 	endfunction
+	assign w_widq_room = (r_widq_count < sv2v_cast_6C857_signed(N)) || (w_widq_pop && (r_widq_count != {WQW {1'sb0}}));
+	assign w_data_state_first_oh = (USE_WDATA_ORDER_Q ? pick_oldest(w_widq_cand_oh, w_age_flat) : pick_oldest(w_data_state_pred_oh, w_age_flat));
+	reg [IW - 1:0] r_bidq [0:N - 1];
+	reg [N - 1:0] r_bidq_tracked;
+	reg [WQW - 1:0] r_bidq_count;
+	reg [SLOTW - 1:0] w_bidq_pop_idx;
+	wire w_bidq_push;
+	wire w_bidq_pop;
+	reg w_bidq_match;
+	reg w_bidq_match_new;
+	reg w_bidq_match_tracked;
+	wire w_bidq_room;
+	wire w_resp_order_blocked;
+	assign w_bidq_push = ((!IS_READ && USE_WDATA_ORDER_Q) && cmd_valid) && cmd_ready;
+	function automatic signed [SLOTW - 1:0] sv2v_cast_EBB43_signed;
+		input reg signed [SLOTW - 1:0] inp;
+		sv2v_cast_EBB43_signed = inp;
+	endfunction
+	always @(*) begin
+		if (_sv2v_0)
+			;
+		w_bidq_match = 1'b0;
+		w_bidq_match_new = 1'b0;
+		w_bidq_match_tracked = 1'b0;
+		w_bidq_pop_idx = 1'sb0;
+		if (((!IS_READ && USE_WDATA_ORDER_Q) && resp_valid) && resp_ready) begin
+			begin : sv2v_autoblock_14
+				reg signed [31:0] i;
+				for (i = 0; i < N; i = i + 1)
+					if ((!w_bidq_match && (i < r_bidq_count)) && (r_bidq[i] == resp_id)) begin
+						w_bidq_match = 1'b1;
+						w_bidq_match_tracked = r_bidq_tracked[i];
+						w_bidq_pop_idx = sv2v_cast_EBB43_signed(i);
+					end
+			end
+			if ((!w_bidq_match && w_bidq_push) && (cmd_id == resp_id)) begin
+				w_bidq_match = 1'b1;
+				w_bidq_match_new = 1'b1;
+				w_bidq_match_tracked = 1'b1;
+			end
+		end
+	end
+	assign w_bidq_pop = w_bidq_match;
+	assign w_bidq_room = (r_bidq_count < sv2v_cast_6C857_signed(N)) || ((w_bidq_pop && !w_bidq_match_new) && (r_bidq_count != {WQW {1'sb0}}));
+	assign w_resp_order_blocked = r_widq_overflow || (((!IS_READ && USE_WDATA_ORDER_Q) && w_bidq_match) && !w_bidq_match_tracked);
+	always @(posedge aclk or negedge aresetn)
+		if (!aresetn) begin
+			r_bidq_count <= 1'sb0;
+			r_bidq_tracked <= 1'sb0;
+			begin : sv2v_autoblock_15
+				reg signed [31:0] i;
+				for (i = 0; i < N; i = i + 1)
+					r_bidq[i] <= 1'sb0;
+			end
+		end
+		else if (clear) begin
+			r_bidq_count <= 1'sb0;
+			r_bidq_tracked <= 1'sb0;
+			begin : sv2v_autoblock_16
+				reg signed [31:0] i;
+				for (i = 0; i < N; i = i + 1)
+					r_bidq[i] <= 1'sb0;
+			end
+		end
+		else if (!IS_READ && USE_WDATA_ORDER_Q) begin : sv2v_autoblock_17
+			reg [WQW - 1:0] v_cnt;
+			v_cnt = r_bidq_count;
+			if ((w_bidq_pop && !w_bidq_match_new) && (v_cnt != {WQW {1'sb0}})) begin
+				begin : sv2v_autoblock_18
+					reg signed [31:0] i;
+					for (i = 0; i < (N - 1); i = i + 1)
+						if (i >= sv2v_cast_32_signed(w_bidq_pop_idx)) begin
+							r_bidq[i] <= r_bidq[i + 1];
+							r_bidq_tracked[i] <= r_bidq_tracked[i + 1];
+						end
+				end
+				v_cnt = v_cnt - 1'b1;
+			end
+			if ((w_bidq_push && w_bidq_room) && !w_bidq_match_new) begin
+				r_bidq[v_cnt[SLOTW - 1:0]] <= cmd_id;
+				r_bidq_tracked[v_cnt[SLOTW - 1:0]] <= w_cmd_tracked;
+				v_cnt = v_cnt + 1'b1;
+			end
+			r_bidq_count <= v_cnt;
+		end
 	always @(posedge aclk or negedge aresetn)
 		if (!aresetn) begin
 			r_widq_count <= 1'sb0;
-			begin : sv2v_autoblock_14
+			r_widq_tracked <= 1'sb0;
+			r_widq_overflow <= 1'b0;
+			begin : sv2v_autoblock_19
 				reg signed [31:0] i;
 				for (i = 0; i < N; i = i + 1)
 					r_widq[i] <= 1'sb0;
@@ -1474,25 +1612,33 @@ module axi_monitor_trans_mgr (
 		end
 		else if (clear) begin
 			r_widq_count <= 1'sb0;
-			begin : sv2v_autoblock_15
+			r_widq_tracked <= 1'sb0;
+			r_widq_overflow <= 1'b0;
+			begin : sv2v_autoblock_20
 				reg signed [31:0] i;
 				for (i = 0; i < N; i = i + 1)
 					r_widq[i] <= 1'sb0;
 			end
 		end
-		else if (!IS_READ && USE_WDATA_ORDER_Q) begin : sv2v_autoblock_16
+		else if (!IS_READ && USE_WDATA_ORDER_Q) begin : sv2v_autoblock_21
 			reg [WQW - 1:0] v_cnt;
 			v_cnt = r_widq_count;
+			if ((w_widq_push && !w_widq_room) || (w_bidq_push && !w_bidq_room))
+				r_widq_overflow <= 1'b1;
 			if (w_widq_pop && (v_cnt != {WQW {1'sb0}})) begin
-				begin : sv2v_autoblock_17
+				begin : sv2v_autoblock_22
 					reg signed [31:0] i;
 					for (i = 0; i < (N - 1); i = i + 1)
-						r_widq[i] <= r_widq[i + 1];
+						begin
+							r_widq[i] <= r_widq[i + 1];
+							r_widq_tracked[i] <= r_widq_tracked[i + 1];
+						end
 				end
 				v_cnt = v_cnt - 1'b1;
 			end
-			if (w_widq_push && (v_cnt < sv2v_cast_6C857_signed(N))) begin
+			if ((w_widq_push && w_widq_room) && !w_widq_bypass_pop) begin
 				r_widq[v_cnt[SLOTW - 1:0]] <= cmd_id;
+				r_widq_tracked[v_cnt[SLOTW - 1:0]] <= w_cmd_tracked;
 				v_cnt = v_cnt + 1'b1;
 			end
 			r_widq_count <= v_cnt;
@@ -1501,7 +1647,7 @@ module axi_monitor_trans_mgr (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_18
+		begin : sv2v_autoblock_23
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				if (cam_entry_valid[i])
@@ -1517,7 +1663,7 @@ module axi_monitor_trans_mgr (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_19
+		begin : sv2v_autoblock_24
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				w_freeing_oh[i] = cam_entry_valid[i] && w_can_cleanup[i];
@@ -1527,7 +1673,7 @@ module axi_monitor_trans_mgr (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_20
+		begin : sv2v_autoblock_25
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				w_addr_pend_oh[i] = (addr_match_oh[i] && !cam_entry_payload[(((N - 1) - i) * 285) + 283]) && !w_freeing_oh[i];
@@ -1538,7 +1684,7 @@ module axi_monitor_trans_mgr (
 		if (_sv2v_0)
 			;
 		w_addr_alloc_mirror_oh = 1'sb0;
-		if (addr_wants_alloc) begin : sv2v_autoblock_21
+		if (addr_wants_alloc) begin : sv2v_autoblock_26
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				if (((w_addr_alloc_mirror_oh == {N {1'sb0}}) && free_oh[i]) && w_addr_bank_mask[i])
@@ -1553,7 +1699,7 @@ module axi_monitor_trans_mgr (
 		if (_sv2v_0)
 			;
 		w_data_cmd_bypass_oh = 1'sb0;
-		if ((((!IS_READ && data_valid) && data_ready) && !(|w_data_state_pred_oh)) && !w_early_pending) begin : sv2v_autoblock_22
+		if (((((!IS_READ && data_valid) && data_ready) && !(|w_data_state_pred_oh)) && !w_early_pending) && (!USE_WDATA_ORDER_Q || ((((r_widq_count != {WQW {1'sb0}}) || w_widq_bypass) && w_widq_head_tracked) && !r_widq_overflow))) begin : sv2v_autoblock_27
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				w_data_cmd_bypass_oh[i] = w_addr_alloc_mirror_oh[i] || (((cmd_valid && addr_update_oh[i]) && (cam_entry_payload[(((N - 1) - i) * 285) + 277-:3] == 3'h1)) && !cam_entry_payload[(((N - 1) - i) * 285) + 281]);
@@ -1570,7 +1716,7 @@ module axi_monitor_trans_mgr (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_23
+		begin : sv2v_autoblock_28
 			reg signed [31:0] b;
 			for (b = 0; b < NUM_BANKS; b = b + 1)
 				begin
@@ -1583,7 +1729,7 @@ module axi_monitor_trans_mgr (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_24
+		begin : sv2v_autoblock_29
 			reg signed [31:0] b;
 			for (b = 0; b < NUM_BANKS; b = b + 1)
 				begin
@@ -1609,7 +1755,7 @@ module axi_monitor_trans_mgr (
 		if (_sv2v_0)
 			;
 		w_cmd_entry_count = 1'sb0;
-		begin : sv2v_autoblock_25
+		begin : sv2v_autoblock_30
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				if (cam_entry_valid[i] && (cam_entry_payload[(((N - 1) - i) * 285) + 283] || (cam_entry_payload[(((N - 1) - i) * 285) + 277-:3] == 3'h1)))
@@ -1618,7 +1764,13 @@ module axi_monitor_trans_mgr (
 	end
 	wire w_cmd_headroom;
 	assign w_cmd_headroom = (CMD_ENTRY_RESERVE == 0) || (w_cmd_entry_count < sv2v_cast_54CAC_signed(N - CMD_ENTRY_RESERVE));
-	assign addr_wants_alloc = (cmd_valid && !addr_hit_any) && w_cmd_headroom;
+	assign addr_wants_alloc = ((cmd_valid && !addr_hit_any) && w_cmd_headroom) && ((IS_READ || !USE_WDATA_ORDER_Q) || ((!r_widq_overflow && (r_widq_count < sv2v_cast_6C857_signed(N))) && (r_bidq_count < sv2v_cast_6C857_signed(N))));
+	assign w_cmd_tracked = cmd_valid && (addr_hit_any || |addr_alloc_oh);
+	assign w_order_refused = (w_widq_push && (!w_widq_room || r_widq_overflow)) || (w_bidq_push && (!w_bidq_room || r_widq_overflow));
+	assign cmd_refused = (((cmd_valid && cmd_ready) && !addr_hit_any) && !(|addr_alloc_oh)) || w_order_refused;
+	assign formal_addr_hit_any = addr_hit_any;
+	assign formal_addr_alloc_oh = addr_alloc_oh;
+	assign formal_order_refused = w_order_refused;
 	always @(*) begin
 		if (_sv2v_0)
 			;
@@ -1626,7 +1778,7 @@ module axi_monitor_trans_mgr (
 			data_wants_alloc = (data_valid && data_ready) && !data_hit_any;
 		else
 			data_wants_alloc = ((data_valid && data_ready) && !IS_AXI) && !data_hit_any;
-		resp_wants_alloc = ((!IS_READ && resp_valid) && resp_ready) && !resp_hit_any;
+		resp_wants_alloc = (((!IS_READ && resp_valid) && resp_ready) && !resp_hit_any) && !w_resp_order_blocked;
 	end
 	reg [N - 1:0] w_data_cand_open;
 	reg [N - 1:0] w_data_cand_any;
@@ -1635,7 +1787,7 @@ module axi_monitor_trans_mgr (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_26
+		begin : sv2v_autoblock_31
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				begin
@@ -1648,9 +1800,9 @@ module axi_monitor_trans_mgr (
 	end
 	assign addr_update_oh = pick_oldest(w_addr_pend_oh, w_age_flat);
 	assign data_update_oh = (IS_READ ? (|w_data_cand_open ? pick_oldest(w_data_cand_open, w_age_flat) : (data_last ? pick_oldest(w_data_cand_any, w_age_flat) : {N {1'sb0}})) : w_data_state_first_oh | w_data_cmd_bypass_oh);
-	assign resp_update_oh = (|w_resp_cand_open ? pick_oldest(w_resp_cand_open, w_age_flat) : pick_oldest(w_resp_cand_any, w_age_flat));
+	assign resp_update_oh = (w_resp_order_blocked ? {N {1'sb0}} : (|w_resp_cand_open ? pick_oldest(w_resp_cand_open, w_age_flat) : pick_oldest(w_resp_cand_any, w_age_flat)));
 	assign w_early_pending = (r_eq_count != {3 {1'sb0}}) || r_open_any;
-	assign w_early_w = (((!IS_READ && IS_AXI) && data_valid) && data_ready) && !(|data_update_oh);
+	assign w_early_w = ((((!IS_READ && IS_AXI) && data_valid) && data_ready) && !(|data_update_oh)) && !(USE_WDATA_ORDER_Q && (((r_widq_count != {WQW {1'sb0}}) || w_widq_bypass) || r_widq_overflow));
 	assign w_early_take = ((!IS_READ && IS_AXI) && |addr_alloc_oh) && w_early_pending;
 	assign w_take_q = w_early_take && (r_eq_count != {3 {1'sb0}});
 	assign w_take_open = w_early_take && (r_eq_count == {3 {1'sb0}});
@@ -1678,11 +1830,11 @@ module axi_monitor_trans_mgr (
 			r_open_beats <= 1'sb0;
 			r_open_any <= 1'b0;
 		end
-		else if (!IS_READ && IS_AXI) begin : sv2v_autoblock_27
+		else if (!IS_READ && IS_AXI) begin : sv2v_autoblock_32
 			reg [2:0] v_cnt;
 			v_cnt = r_eq_count;
 			if (w_take_q) begin
-				begin : sv2v_autoblock_28
+				begin : sv2v_autoblock_33
 					reg signed [31:0] i;
 					for (i = 0; i < 3; i = i + 1)
 						r_eq[i * 8+:8] <= r_eq[(i + 1) * 8+:8];
@@ -1724,7 +1876,7 @@ module axi_monitor_trans_mgr (
 			r_rpt_stale_mask <= 1'sb0;
 		else if (clear)
 			r_rpt_stale_mask <= 1'sb0;
-		else begin : sv2v_autoblock_29
+		else begin : sv2v_autoblock_34
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				if (w_freeing_oh[i])
@@ -1745,19 +1897,19 @@ module axi_monitor_trans_mgr (
 		input reg [AGEW - 1:0] inp;
 		sv2v_cast_D1065 = inp;
 	endfunction
-	always @(*) begin : sv2v_autoblock_30
+	always @(*) begin : sv2v_autoblock_35
 		reg signed [31:0] surv_bank [0:NUM_BANKS - 1];
 		reg signed [31:0] ab;
 		reg signed [31:0] db;
 		reg signed [31:0] rb;
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_31
+		begin : sv2v_autoblock_36
 			reg signed [31:0] b;
 			for (b = 0; b < NUM_BANKS; b = b + 1)
 				surv_bank[b] = 0;
 		end
-		begin : sv2v_autoblock_32
+		begin : sv2v_autoblock_37
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				if (cam_entry_valid[i] && !w_freeing_oh[i])
@@ -1778,10 +1930,10 @@ module axi_monitor_trans_mgr (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_33
+		begin : sv2v_autoblock_38
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
-				begin : sv2v_autoblock_34
+				begin : sv2v_autoblock_39
 					reg signed [31:0] dec;
 					dec = 0;
 					w_age_next[i] = r_age[i];
@@ -1792,7 +1944,7 @@ module axi_monitor_trans_mgr (
 					else if (resp_alloc_oh[i])
 						w_age_next[i] = w_age_resp_new;
 					else if (cam_entry_valid[i] && !w_freeing_oh[i]) begin
-						begin : sv2v_autoblock_35
+						begin : sv2v_autoblock_40
 							reg signed [31:0] j;
 							for (j = 0; j < N; j = j + 1)
 								if ((((i / BANK_SLOTS) == (j / BANK_SLOTS)) && w_freeing_oh[j]) && (r_age[j] < r_age[i]))
@@ -2001,7 +2153,7 @@ module axi_monitor_trans_mgr (
 		if (_sv2v_0)
 			;
 		w_occupancy = 1'sb0;
-		begin : sv2v_autoblock_36
+		begin : sv2v_autoblock_41
 			reg signed [31:0] i;
 			for (i = 0; i < N; i = i + 1)
 				w_occupancy = w_occupancy + {{$clog2(N + 1) - 1 {1'b0}}, cam_entry_valid[i]};
@@ -2019,7 +2171,7 @@ module axi_monitor_trans_mgr (
 	initial f_past_ok = 1'b0;
 	always @(posedge aclk) f_past_ok <= aresetn;
 	always @(posedge aclk)
-		if ((IS_READ && aresetn) && f_past_ok) begin : sv2v_autoblock_37
+		if ((IS_READ && aresetn) && f_past_ok) begin : sv2v_autoblock_42
 			reg signed [31:0] fi;
 			for (fi = 0; fi < N; fi = fi + 1)
 				if (cam_entry_valid[fi]) begin : ap_no_reopened_complete
@@ -2027,7 +2179,7 @@ module axi_monitor_trans_mgr (
 				end
 		end
 	always @(posedge aclk)
-		if ((!IS_READ && aresetn) && f_past_ok) begin : sv2v_autoblock_38
+		if ((!IS_READ && aresetn) && f_past_ok) begin : sv2v_autoblock_43
 			reg signed [31:0] fi;
 			for (fi = 0; fi < N; fi = fi + 1)
 				if (cam_entry_valid[fi]) begin : ap_wr_data_phase_has_cmd
@@ -3634,6 +3786,7 @@ module axi_monitor_base (
 	block_ready,
 	busy,
 	active_count,
+	cmd_refused,
 	window_active,
 	window_cycles,
 	perf_prod_cycles,
@@ -3738,6 +3891,7 @@ module axi_monitor_base (
 	output wire block_ready;
 	output wire busy;
 	output wire [7:0] active_count;
+	output wire cmd_refused;
 	output wire window_active;
 	output wire [31:0] window_cycles;
 	output wire [31:0] perf_prod_cycles;
@@ -3807,6 +3961,7 @@ module axi_monitor_base (
 		.aresetn(aresetn),
 		.clear(clear),
 		.cmd_valid(w_cmd_valid_f),
+		.cmd_order_valid(cmd_valid),
 		.cmd_ready(cmd_ready),
 		.cmd_id(cmd_id),
 		.cmd_addr(cmd_addr),
@@ -3827,6 +3982,7 @@ module axi_monitor_base (
 		.i_timeout_detected(w_timeout_detected),
 		.trans_table(w_trans_table),
 		.active_count(w_active_count),
+		.cmd_refused(cmd_refused),
 		.cfg_addr_filter_enable(cfg_addr_filter_enable),
 		.cfg_addr_filter_low(cfg_addr_filter_low),
 		.cfg_addr_filter_high(cfg_addr_filter_high),
@@ -4182,6 +4338,7 @@ module axi_monitor_filtered (
 	block_ready,
 	busy,
 	active_count,
+	cmd_refused,
 	window_active,
 	window_cycles,
 	perf_prod_cycles,
@@ -4292,6 +4449,7 @@ module axi_monitor_filtered (
 	output wire block_ready;
 	output wire busy;
 	output wire [7:0] active_count;
+	output wire cmd_refused;
 	output wire window_active;
 	output wire [31:0] window_cycles;
 	output wire [31:0] perf_prod_cycles;
@@ -4404,6 +4562,7 @@ module axi_monitor_filtered (
 		.block_ready(block_ready),
 		.busy(busy),
 		.active_count(active_count),
+		.cmd_refused(cmd_refused),
 		.window_active(window_active),
 		.window_cycles(window_cycles),
 		.perf_prod_cycles(perf_prod_cycles),
@@ -4930,6 +5089,7 @@ module axi4_slave_wr_mon (
 				.monbus_timestamp(monbus_timestamp),
 				.block_ready(w_block_ready),
 				.busy(),
+				.cmd_refused(),
 				.window_active(window_active),
 				.window_cycles(window_cycles),
 				.perf_prod_cycles(perf_prod_cycles),

@@ -1,0 +1,4 @@
+# This harness's Makefile builds both flats in its prove target from the
+# current RTL (rtl/amba/filelists/monitor_trans_cam.f and the gold copy),
+# so they are built, not committed; formal_status --check-flats skips it.
+*_flat.v

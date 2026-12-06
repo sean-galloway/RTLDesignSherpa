@@ -229,7 +229,7 @@ module gaxi_fifo_sync (
 	assign r_rd_addr = r_rd_ptr_bin[AW - 1:0];
 	generate
 		if (MEM_STYLE == 32'sd1) begin : gen_srl
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* shreg_extract = "yes", ram_style = "distributed" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -247,7 +247,7 @@ module gaxi_fifo_sync (
 			end
 		end
 		else if (MEM_STYLE == 32'sd2) begin : gen_bram
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* ram_style = "block" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -299,6 +299,7 @@ module gaxi_skid_buffer (
 );
 	parameter signed [31:0] DATA_WIDTH = 32;
 	parameter signed [31:0] DEPTH = 2;
+	parameter [0:0] DATA_RST = 1'b0;
 	parameter signed [31:0] DW = DATA_WIDTH;
 	input wire axi_aclk;
 	input wire axi_aresetn;
@@ -319,7 +320,7 @@ module gaxi_skid_buffer (
 	assign w_rd_xfer = rd_valid & rd_ready;
 	generate
 		if ((DEPTH != 0) && ((DEPTH < 2) || (DEPTH > 8))) begin : gen_depth_guard
-			initial $display("Error [elaboration] .flat_build/prep/gaxi_skid_buffer.sv:107:13 - gaxi_skid_buffer.gen_depth_guard\n msg: ", "gaxi_skid_buffer: DEPTH=%0d unsupported -- must be 2..8 inclusive, or 0 (pass-through)", DEPTH);
+			initial $display("Error [elaboration] .flat_build/prep/gaxi_skid_buffer.sv:129:13 - gaxi_skid_buffer.gen_depth_guard\n msg: ", "gaxi_skid_buffer: DEPTH=%0d unsupported -- must be 2..8 inclusive, or 0 (pass-through)", DEPTH);
 		end
 	endgenerate
 	function automatic [31:0] sv2v_cast_32;
@@ -350,10 +351,34 @@ module gaxi_skid_buffer (
 			genvar _gv_gi_1;
 			for (_gv_gi_1 = 0; _gv_gi_1 < DEPTH; _gv_gi_1 = _gv_gi_1 + 1) begin : g_slot
 				localparam gi = _gv_gi_1;
-				always @(posedge axi_aclk or negedge axi_aresetn)
-					if (!axi_aresetn)
-						r_data[gi] <= 1'sb0;
-					else
+				if (DATA_RST) begin : g_rst
+					always @(posedge axi_aclk or negedge axi_aresetn)
+						if (!axi_aresetn)
+							r_data[gi] <= 1'sb0;
+						else
+							(* full_case, parallel_case *)
+							case ({w_wr_xfer, w_rd_xfer})
+								2'b10:
+									if (r_data_count == gi[3:0])
+										r_data[gi] <= wr_data;
+								2'b01:
+									if (gi < (DEPTH - 1))
+										r_data[gi] <= r_data[gi + 1];
+									else
+										r_data[gi] <= 1'sb0;
+								2'b11:
+									if ((r_data_count >= 1) && (gi[3:0] == (r_data_count - 4'd1)))
+										r_data[gi] <= wr_data;
+									else if (gi < (DEPTH - 1))
+										r_data[gi] <= r_data[gi + 1];
+									else
+										r_data[gi] <= 1'sb0;
+								default:
+									;
+							endcase
+				end
+				else begin : g_norst
+					always @(posedge axi_aclk)
 						(* full_case, parallel_case *)
 						case ({w_wr_xfer, w_rd_xfer})
 							2'b10:
@@ -362,18 +387,15 @@ module gaxi_skid_buffer (
 							2'b01:
 								if (gi < (DEPTH - 1))
 									r_data[gi] <= r_data[gi + 1];
-								else
-									r_data[gi] <= 1'sb0;
 							2'b11:
 								if ((r_data_count >= 1) && (gi[3:0] == (r_data_count - 4'd1)))
 									r_data[gi] <= wr_data;
 								else if (gi < (DEPTH - 1))
 									r_data[gi] <= r_data[gi + 1];
-								else
-									r_data[gi] <= 1'sb0;
 							default:
 								;
 						endcase
+				end
 			end
 			always @(posedge axi_aclk or negedge axi_aresetn)
 				if (!axi_aresetn)
@@ -1339,7 +1361,7 @@ module gaxi_drop_fifo_sync (
 	assign r_rd_addr = r_rd_ptr_bin[AW - 1:0];
 	generate
 		if (MEM_STYLE == 32'sd1) begin : gen_srl
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* shreg_extract = "yes", ram_style = "distributed" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;
@@ -1350,7 +1372,7 @@ module gaxi_drop_fifo_sync (
 			end
 		end
 		else if (MEM_STYLE == 32'sd2) begin : gen_bram
-			reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
+			(* ram_style = "block" *) reg [DATA_WIDTH - 1:0] mem [0:DEPTH - 1];
 			always @(posedge axi_aclk)
 				if (w_write && !r_wr_full)
 					mem[r_wr_addr] <= wr_data;

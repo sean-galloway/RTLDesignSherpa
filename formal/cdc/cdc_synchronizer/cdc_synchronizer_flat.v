@@ -12,7 +12,7 @@ module glitch_free_n_dff_arn (
 	output reg [WIDTH - 1:0] q;
 	localparam signed [31:0] FC = FLOP_COUNT;
 	localparam signed [31:0] DW = WIDTH;
-	reg [(FC * WIDTH) - 1:0] r_q_array;
+	(* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [(FC * WIDTH) - 1:0] r_q_array;
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n)
 			r_q_array <= {FC {{DW {1'b0}}}};
