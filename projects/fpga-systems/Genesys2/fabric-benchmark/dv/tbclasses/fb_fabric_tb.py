@@ -28,9 +28,9 @@ guessing from the leg name):
     no slot bits, so at a slave the ID is that ID zero-extended, and it must be
     one a connected master has in flight.
   - FB_UNMAPPED=hang (leg C3): there is no error slave, so an unconnected or
-    unmapped command is never accepted. The TB proves exactly that: the
-    command times out in the BFM with no response and no slave saw a
-    handshake meanwhile.
+    unmapped command is never accepted. The TB proves exactly that: VALID is
+    held for HANG_WINDOW cycles with no address handshake, no response and
+    no slave handshake meanwhile.
 """
 from __future__ import annotations
 
@@ -246,34 +246,53 @@ class FbFabricTB(TBBase):
                     self.stats['decerr'] += 1
         return not self.errors
 
+    # Cycles each unroutable command is watched for; past the BFM's own
+    # timeout_cycles (1000) so its "no READY" report is in the log too.
+    HANG_WINDOW = 2000
+
     async def _run_unroutable_hang(self) -> bool:
         """FB_UNMAPPED=hang: the same four commands, each from a different
-        master, must never be answered. The BFM's own response timeout is the
-        evidence: it must fire with no response, and no slave may have seen a
-        handshake meanwhile. The commands stay pending: this is the last phase."""
+        master, must never be accepted or answered.
+
+        A master may not withdraw VALID, and the BFM does not: past its
+        timeout_cycles it reports and keeps holding (RDS-DV b6484a4). So the
+        command is issued as a background task and watched for HANG_WINDOW
+        cycles: its address channel must see no VALID & READY handshake, the
+        transaction must not complete, and no slave may see a handshake. The
+        commands stay pending: this is the last phase, and each master has
+        only this one command outstanding (fabric-benchmark BUG-001)."""
+        d = self.dut
         for master, addr, kind, why in self.DECERR_CASES:
             bfm = self.mst[master]
             seen = self.stats['ids']
-            # The read BFM raises TimeoutError; the write BFM returns
-            # response=None with the timeout in 'error'.
-            timeout = None
-            try:
-                if kind == 'rd':
-                    await bfm.read_transaction(addr, burst_len=2, id=0x5A)
-                else:
-                    res = await bfm.write_transaction(addr, [0, 0], burst_len=2, id=0x5A)
-                    if res.get('response') is None and 'timeout' in str(res.get('error')):
-                        timeout = res['error']
-            except TimeoutError as e:
-                timeout = str(e)
-            if timeout is None:
-                self.errors.append(f"{master} {kind} 0x{addr:08X} ({why}): answered, expected no "
-                                   f"acceptance (FB_UNMAPPED=hang)")
-            elif self.stats['ids'] != seen:
-                self.errors.append(f"{master} {kind} 0x{addr:08X} ({why}): reached a slave")
+            ch = 'ar' if kind == 'rd' else 'aw'
+            valid = getattr(d, f"{master}_{ch}valid")
+            ready = getattr(d, f"{master}_{ch}ready")
+            if kind == 'rd':
+                job = cocotb.start_soon(bfm.read_transaction(addr, burst_len=2, id=0x5A))
             else:
-                self.log.info(f"{master} {kind} 0x{addr:08X} ({why}): unanswered, as "
-                              f"expected ({timeout})")
+                job = cocotb.start_soon(bfm.write_transaction(addr, [0, 0], burst_len=2, id=0x5A))
+            accepted = None
+            valid_seen = False
+            for cyc in range(self.HANG_WINDOW):
+                await FallingEdge(d.aclk)
+                v = int(valid.value)
+                valid_seen = valid_seen or bool(v)
+                if v and int(ready.value) and accepted is None:
+                    accepted = cyc
+            tag = f"{master} {kind} 0x{addr:08X} ({why})"
+            if not valid_seen:
+                self.errors.append(f"{tag}: {ch.upper()}VALID never rose, so nothing was tested")
+            elif accepted is not None:
+                self.errors.append(f"{tag}: {ch.upper()} accepted at cycle {accepted}, expected no "
+                                   f"acceptance (FB_UNMAPPED=hang)")
+            elif job.done():
+                self.errors.append(f"{tag}: answered, expected no acceptance (FB_UNMAPPED=hang)")
+            elif self.stats['ids'] != seen:
+                self.errors.append(f"{tag}: reached a slave")
+            else:
+                self.log.info(f"{tag}: {ch.upper()}VALID held {self.HANG_WINDOW} cycles, "
+                              f"never accepted, no slave handshake, as expected")
                 self.stats['hang'] += 1
         return not self.errors
 
