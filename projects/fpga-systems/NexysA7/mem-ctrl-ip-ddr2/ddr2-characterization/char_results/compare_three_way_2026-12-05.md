@@ -1,6 +1,6 @@
 # LiteDRAM vs granite vs pumice on the Nexys A7: performance and area (2026-12-05)
 
-The owner asked, on 2026-11-29, for a current performance comparison of
+The Micro Architect asked, on 2026-11-29, for a current performance comparison of
 LiteDRAM, granite and pumice that also compares area. This page is that
 comparison:
 
@@ -20,6 +20,53 @@ This is the third edition.
 
 LiteDRAM's and granite's figures are their earlier runs, apart from the
 `multigen` re-runs described below.
+
+## Abbreviations
+
+| Abbreviation | Meaning |
+|------------------|------------------------------------------------------------|
+| ACT | DRAM Activate command: opens a row in a bank |
+| AXI | ARM AMBA Advanced eXtensible Interface, the bus the harness drives |
+| BIOS | The LiteX boot firmware ROM in LiteDRAM's reference SoC |
+| BL4 | DRAM burst length 4 (four data words per column command) |
+| BUG / ISSUE / MC | Tracker item prefixes: a defect, an open question, a memory-controllers task |
+| CAM | Content-addressable memory: a store searched by key in one clock |
+| CPU | Central processing unit (LiteX's soft core in LiteDRAM's SoC) |
+| CSR | Control and status register |
+| CSV | Comma-separated values: the raw per-cell board results |
+| DDR2 | Double data rate, second generation, SDRAM |
+| DFI | DDR PHY Interface: the controller-to-PHY protocol |
+| DRAM | Dynamic random-access memory |
+| DSP | Xilinx DSP48 arithmetic slice |
+| FF | Flip-flop (register bit) |
+| FPGA | Field-programmable gate array |
+| FR-FCFS | First-ready, first-come first-served: row hits first, then oldest first |
+| ID | AXI transaction identifier (responses with one ID return in order) |
+| LUT | Lookup table: the FPGA logic cell, the area unit here |
+| LUTRAM | LUTs used as distributed memory |
+| MB/s | Megabytes per second (10^6 bytes) |
+| MHz | Megahertz: the controller clock |
+| PDF | Portable Document Format |
+| PHY | Physical layer: the I/O block that drives the DRAM pins |
+| PRE | DRAM Precharge command: closes the open row in a bank |
+| RAMB18 / RAMB36 | Xilinx 18 Kb / 36 Kb block RAM |
+| ROM / SRAM | Read-only memory / static random-access memory |
+| RTL | Register-transfer level: the synthesizable SystemVerilog |
+| SKU | A named, shipped build configuration of a controller |
+| SoC | System on chip |
+| tRP | DRAM precharge-to-activate time |
+| UART | Universal asynchronous receiver-transmitter: the host link |
+| ZQCS | Short ZQ calibration: periodic output-driver impedance recalibration (LPDDR2, DDR3) |
+
+: Abbreviations
+
+**Build tags.** A run tag names the bitstream and the run.
+
+- `sku75` and `sku100` are the 75 MHz and 100 MHz SKU builds.
+- `head` marks a build from the branch head of its day.
+- `fr36`, `fr37` and `fr38` number pumice's FR-FCFS board builds; fr38 is the build of 2026-12-05.
+- `s4k` means a run at `--txn-scale 4000`.
+- `r13` marks a re-run with the memory-controllers ISSUE-013 host.
 
 ## Summary
 

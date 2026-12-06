@@ -21,59 +21,119 @@
 
 <!-- End Header -->
 
-# Definitions and Acronyms
+# Definitions and Abbreviations
 
-## Acronyms
+## Abbreviations
 
-| Acronym | Expansion                                              |
-|---------|--------------------------------------------------------|
-| AHB     | Advanced High-performance Bus (ARM AMBA)               |
-| APB     | Advanced Peripheral Bus (ARM AMBA)                     |
-| AP      | Auto-Precharge (DRAM column command modifier)          |
-| APD     | Active Power Down                                      |
-| AXI     | Advanced eXtensible Interface (ARM AMBA)               |
-| AxLEN   | AXI burst length — the `AWLEN` / `ARLEN` signals (beats = `AxLEN`+1). NOT the DRAM BL: one AXI burst at core width is `(AxLEN+1)/DFI_RATE` DFI words and splits into fixed-BL DRAM commands. Use "AxLEN" whenever burst length refers to the AXI side, to avoid confusion with the JEDEC BL below. |
-| BL      | Burst Length — JEDEC/DRAM burst (MR0 device beats: BL4/BL8). Distinct from AxLEN. |
-| CA      | Command/Address (LPDDR2/3/4 multiplexed bus)           |
-| CDC     | Clock Domain Crossing                                  |
-| CL      | CAS Latency                                            |
-| CMD     | Command                                                |
-| CSR     | Control/Status Register                                |
-| CWL     | CAS Write Latency                                      |
-| DARP    | Dynamic Access Refresh Parallelization                 |
-| DBI     | Data Bus Inversion                                     |
-| DDR     | Double Data Rate                                       |
-| DDR2    | Double Data Rate 2 (JESD79-2)                          |
-| DFI     | DDR PHY Interface                                      |
-| DPD     | Deep Power Down (LPDDR2)                               |
-| FSM     | Finite State Machine                                   |
-| FR-FCFS | First-Ready, First-Come-First-Served                   |
-| HAPPY   | Hybrid Address-based Page Policy in DRAMs (retired predictor; see `mc_page_policy`) |
-| HAS     | Hardware Architecture Specification                    |
-| LPDDR2  | Low Power DDR 2 (JESD209-2)                            |
-| MAS     | Micro-Architecture Specification                       |
-| MC      | Memory Controller                                      |
-| MR / MRS | Mode Register / Mode Register Set command             |
-| EMR / EMRS | Extended Mode Register / Extended MRS               |
-| NOP     | No Operation                                           |
-| ODT     | On-Die Termination                                     |
-| OOO     | Out-of-Order                                           |
-| PASR    | Partial Array Self-Refresh (LPDDR2 feature)            |
-| PHY     | Physical Plane (DRAM electrical interface)             |
-| PRE     | Precharge command                                      |
-| PREA    | Precharge All Banks                                    |
-| RD      | Read column command                                    |
-| RDA     | Read with Auto-Precharge                               |
-| REF     | Refresh command                                        |
-| REFab   | All-Bank Refresh (LPDDR2)                              |
-| REFpb   | Per-Bank Refresh (LPDDR2)                              |
-| SDRAM   | Synchronous Dynamic RAM                                |
-| SoC     | System on Chip                                         |
-| SR      | Self-Refresh                                           |
-| TCSR    | Temperature-Compensated Self-Refresh (LPDDR2)          |
-| WR      | Write column command                                   |
-| WRA     | Write with Auto-Precharge                              |
-| ZQ      | Impedance Calibration (ZQ Calibration)                 |
+| Abbreviation | Meaning |
+|------------------------|------------------------------------------------------------|
+| A10 | DRAM address bit 10: selects auto precharge on RD/WR and all banks on PRE |
+| A7 | Artix-7, the Xilinx FPGA family on the Nexys A7 board |
+| ACT | Activate command: opens a row in a bank |
+| AHB | ARM AMBA Advanced High-performance Bus |
+| AL | Additive latency |
+| AMBA | ARM Advanced Microcontroller Bus Architecture (AXI, AHB, APB) |
+| AP | Auto precharge: a column command that closes its row when done |
+| APB | ARM AMBA Advanced Peripheral Bus |
+| APD | Active power-down |
+| AR / AW | AXI read-address / write-address channel |
+| AXI / AXI4 / AXI5 | ARM AMBA Advanced eXtensible Interface (version 4 / 5) |
+| AxLEN | AXI burst length field, AWLEN / ARLEN (beats = AxLEN + 1); not the DRAM burst length |
+| BA | Bank address |
+| BFM | Bus functional model: a testbench driver or monitor for one protocol |
+| BL / BL4 / BL8 / BL16 | DRAM burst length (data beats per column command, set in MR0); not AxLEN |
+| BUG / ISSUE / TASK | Tracker item prefixes: a defect, an open question, a work item |
+| CA | Command/address bus (LPDDR2 and later, multiplexed) |
+| CAM | Content-addressable memory: a store searched by key in one clock |
+| CAS | Column address strobe; also shorthand for a column command |
+| CBT | Command bus training (LPDDR4) |
+| tCCD | Column-to-column command delay |
+| CDC | Clock domain crossing |
+| CKE | Clock enable: gates power-down and self-refresh |
+| CL | CAS latency: read command to first data |
+| CMD | Command |
+| CRC | Cyclic redundancy check |
+| CSR | Control and status register |
+| CWL | CAS write latency: write command to first data |
+| DARP | Dynamic Access Refresh Parallelization (refresh scheduling scheme) |
+| DBI | Data bus inversion |
+| DDR / DDR2 / DDR3 / DDR4 / DDR5 | Double data rate SDRAM and its JEDEC generations |
+| DFI | DDR PHY Interface: the controller-to-PHY protocol |
+| DIMM | Dual in-line memory module |
+| DLL | Delay-locked loop |
+| DMA | Direct memory access |
+| DPD | Deep power-down (LPDDR2) |
+| DQ / DQS | DRAM data pins / data strobe |
+| DRAM | Dynamic random-access memory |
+| DUT | Device under test |
+| DV | Design verification |
+| ECC | Error-correcting code |
+| EMR / EMRS | Extended mode register / Extended Mode Register Set command |
+| tFAW | Four-activate window |
+| FIFO | First-in, first-out queue |
+| FPGA | Field-programmable gate array |
+| FR-FCFS | First-ready, first-come first-served: ready row hits first, then oldest first |
+| FSM | Finite state machine |
+| FUB | Functional unit block: one leaf module of the controller |
+| HAPPY | Hybrid Address-based Page Policy in DRAMs (retired predictor; see mc_page_policy) |
+| HAS | Hardware Architecture Specification |
+| ID | AXI transaction identifier |
+| tINIT | Initialization wait time |
+| IO | Input/output |
+| IP | A reusable design block (intellectual property) |
+| JEDEC | The standards body that publishes the DRAM specifications |
+| JESD79 / JESD209 | JEDEC DDR (JESD79-x) and LPDDR (JESD209-x) standards |
+| JSON | JavaScript Object Notation |
+| KB / MB | Kilobytes / megabytes |
+| LPDDR / LPDDR2 / LPDDR3 / LPDDR4 | Low-power DDR SDRAM and its JEDEC generations |
+| LSB / MSB | Least / most significant bit |
+| MAS | Micro-Architecture Specification |
+| MC | Memory controller; also the memory-controllers tracker prefix (MC-nnn) |
+| MHz | Megahertz |
+| MPC | Multi-purpose command (LPDDR4) |
+| MR / MRS | Mode register / Mode Register Set command |
+| tMRD | Mode-register-set command cycle time |
+| MRR / MRW | LPDDR mode register read / write |
+| NOP | No operation command |
+| OCD | Off-chip driver impedance calibration (DDR2) |
+| ODT | On-die termination |
+| OOO | Out of order |
+| OP | Mode-register operand field |
+| PASR | Partial array self-refresh (LPDDR2) |
+| PDE | Power-down entry |
+| PHY | Physical layer: the I/O block that drives the DRAM pins |
+| PRE / PREA | Precharge one bank / all banks |
+| RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
+| RAS | Reliability, availability and serviceability; also DRAM row address strobe |
+| tRAS | Activate-to-precharge minimum |
+| tRC | Activate-to-activate, same bank |
+| tRCD | Activate-to-column delay |
+| RD / RDA | Read / read with auto precharge |
+| RDL | SystemRDL, the register description language |
+| REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
+| tREFI | Average refresh interval |
+| tRFC | Refresh cycle time |
+| RL / WL | Read / write latency |
+| tRP | Precharge period (precharge to activate) |
+| tRRD | Activate-to-activate, different banks |
+| RTL | Register-transfer level: the synthesizable SystemVerilog |
+| tRTP | Read-to-precharge delay |
+| tRTW | Read-to-write turnaround |
+| SDRAM | Synchronous dynamic RAM |
+| SECDED | Single-error-correct, double-error-detect ECC |
+| SLVERR / DECERR | AXI slave-error / decode-error response |
+| SoC | System on chip |
+| SR / SRE / SRX | Self-refresh; self-refresh entry / exit |
+| TB | Testbench |
+| TCSR | Temperature-compensated self-refresh (LPDDR2) |
+| tWR | Write recovery time |
+| WR / WRA | Write / write with auto precharge |
+| tWTR | Write-to-read turnaround |
+| XOR | Exclusive OR |
+| ZQ / ZQCS / ZQCL | Output-driver impedance calibration; short / long calibration command |
+| tZQCS | Short ZQ calibration time |
+
+: Abbreviations
 
 ---
 

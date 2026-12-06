@@ -28,7 +28,7 @@
 | Document | mem-ctrl-ip Family — Overarching Hardware Architecture Specification |
 | Version | 0.3 |
 | Date | 2026-10-20 |
-| Status | Partner-review draft — the owner reads and comments before scoria/andesite books are moved to this stack |
+| Status | Partner-review draft — the Micro Architect reads and comments before scoria/andesite books are moved to this stack |
 | Owner | mem-ctrl-ip family (common-ip/docs/) |
 | Audience | Anyone building, porting, or productizing a family memory controller |
 | Binding force | Family level: controller books reference this; they never restate it |
@@ -39,7 +39,7 @@
 |---|---|---|
 | 0.1 | 2026-10-10 | First edition. The Phase-2 common-IP campaign (2026-10-09 → 2026-10-10) extracted the shared package, eight planes, and seventeen FUBs into common-ip; this book records the architecture those blocks implement — the partner's planeed-stack vision — as the family's binding contract. Doctrines added by the campaign are Chapter 4; the original five doctrines remain in [02_family_doctrine.md](../../02_family_doctrine.md) and are not restated. |
 | 0.2 | 2026-10-20 | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |
-| 0.3 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. |
+| 0.3 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. Updated 2026-12-05 at the same revision: the front matter gains a list of abbreviations, and the Micro Architect is named as such. |
 
 ## Related documents
 
@@ -50,3 +50,51 @@
 | [01_mem_ctrl_pkg.md](../../01_mem_ctrl_pkg.md) | the shared package design (memtype enum, shared types) |
 | [03_dfi_boundary_lineage.md](../../03_dfi_boundary_lineage.md) | the DFI 2.1 → 3.1 → 4.0 boundary story this book's Chapter 3 summarizes |
 | Rock HAS/MAS books (pumice, scoria, andesite) | per-rock instantiations of this architecture; deltas recorded there, not here |
+
+## Abbreviations
+
+| Abbreviation | Meaning |
+|------------------------|------------------------------------------------------------|
+| A7 | Artix-7, the Xilinx FPGA family on the Nexys A7 board |
+| APB | ARM AMBA Advanced Peripheral Bus |
+| AR / AW | AXI read-address / write-address channel |
+| AXI / AXI4 / AXI5 | ARM AMBA Advanced eXtensible Interface (version 4 / 5) |
+| BL / BL4 / BL8 / BL16 | DRAM burst length (data beats per column command, set in MR0); not AxLEN |
+| CA | Command/address bus (LPDDR2 and later, multiplexed) |
+| CAM | Content-addressable memory: a store searched by key in one clock |
+| CDC | Clock domain crossing |
+| CL | CAS latency: read command to first data |
+| CSR | Control and status register |
+| CWL | CAS write latency: write command to first data |
+| DBI | Data bus inversion |
+| DDR / DDR2 / DDR3 / DDR4 / DDR5 | Double data rate SDRAM and its JEDEC generations |
+| DFI | DDR PHY Interface: the controller-to-PHY protocol |
+| DQ / DQS | DRAM data pins / data strobe |
+| DRAM | Dynamic random-access memory |
+| DV | Design verification |
+| ECC | Error-correcting code |
+| FGR | Fine-granularity refresh (DDR4) |
+| FIFO | First-in, first-out queue |
+| FUB | Functional unit block: one leaf module of the controller |
+| HAS | Hardware Architecture Specification |
+| ID | AXI transaction identifier |
+| IO | Input/output |
+| IP | A reusable design block (intellectual property) |
+| JEDEC | The standards body that publishes the DRAM specifications |
+| LPDDR / LPDDR2 / LPDDR3 / LPDDR4 | Low-power DDR SDRAM and its JEDEC generations |
+| MAS | Micro-Architecture Specification |
+| MC | Memory controller; also the memory-controllers tracker prefix (MC-nnn) |
+| MHz | Megahertz |
+| MPC | Multi-purpose command (LPDDR4) |
+| MR / MRS | Mode register / Mode Register Set command |
+| MRR / MRW | LPDDR mode register read / write |
+| ODT | On-die termination |
+| PHY | Physical layer: the I/O block that drives the DRAM pins |
+| RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
+| RAS | Reliability, availability and serviceability; also DRAM row address strobe |
+| REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
+| RTL | Register-transfer level: the synthesizable SystemVerilog |
+| SKU | A named, shipped build configuration of a controller |
+| ZQ / ZQCS / ZQCL | Output-driver impedance calibration; short / long calibration command |
+
+: Abbreviations

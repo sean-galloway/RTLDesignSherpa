@@ -29,8 +29,8 @@ Options:
   -h, --help    Show this help message and exit
 
 Output:
-  FPGA_SYSTEMS_MAS_v1.0.docx
-  FPGA_SYSTEMS_MAS_v1.0.pdf
+  FPGA_SYSTEMS_MAS_v<rev>.docx  (rev from the index **Version:** line)
+  FPGA_SYSTEMS_MAS_v<rev>.pdf
 EOF
 }
 

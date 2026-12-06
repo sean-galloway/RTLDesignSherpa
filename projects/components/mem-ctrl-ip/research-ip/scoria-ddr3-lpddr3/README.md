@@ -33,7 +33,7 @@ from which its architecture is derived.
 
 - HAS v0.8 (2026-10-03): `docs/scoria_has/` — reconciled against the RTL
   and the first board work; Q1-Q5 resolved. The published book is
-  `docs/DDR3_LPDDR3_HAS_v0.8.pdf`.
+  `docs/DDR3_LPDDR3_HAS_v0.12.pdf`.
 - RTL complete: AXI4 slave and APB CSR in, DFI v3.1 master out. Measured
   2026-10-01: 221 tests passing, 9 formal blocks, and a top tier running
   AXI in and DFI out with data through the whole datapath.

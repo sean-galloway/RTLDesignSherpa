@@ -74,7 +74,7 @@ cd projects/components/legacy-ip/retro_legacy_blocks/docs
 ./generate_mas_pdf.sh --component rlb_top
 ```
 
-That produces `RLB_TOP_MAS_v1.0.docx` and `RLB_TOP_MAS_v1.0.pdf` in `docs/`.
+That produces `RLB_TOP_MAS_v1.2.docx` and `RLB_TOP_MAS_v1.2.pdf` in `docs/`.
 Omit `--component` to rebuild all ten books.
 
 ## References

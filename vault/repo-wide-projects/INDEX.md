@@ -53,7 +53,7 @@ note — it belongs to that block and nowhere else.
 - [bin](projects/fpga-systems/bin/INDEX.md) — the shared board + UART layer (uart_link, uart_axi_bridge, boards registry, sequence runner)
 - [boards](projects/fpga-systems/boards/INDEX.md) — board definitions (nexys_a7_100t)
 - `de25-nano/mem-ctrl-ip/andesite` — andesite on the DE25-Nano board; area exists in the repo, no context note written yet
-- `docs` — fpga-systems MAS book (`FPGA_SYSTEMS_MAS_v1.0.pdf`); documentation area, no context note by design
+- `docs` — fpga-systems MAS book (`FPGA_SYSTEMS_MAS_v1.1.pdf`); documentation area, no context note by design
 - [rtl/mem_char_framework](projects/fpga-systems/rtl/INDEX.md) — shared memory-characterization harness used by pumice and scoria
 - `Genesys2/ecc-ip/bch` — BCH board harness; v1.0 (2026-10-06); area exists in the repo, no context note written yet
 - `Genesys2/ecc-ip/reed-solomon` — RS board harness; v1.0 (2026-10-06); area exists in the repo, no context note written yet

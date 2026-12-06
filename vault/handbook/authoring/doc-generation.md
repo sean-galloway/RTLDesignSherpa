@@ -264,8 +264,26 @@ Supported asset subdirs (the generate script lists all, populated or not):
 - **Callouts:** inline bold `**Note:**` / `**Important:**` — no admonition blocks.
 - **Front matter** (`ch00_front_matter/00_document_info.md`): a short intro, a
   **References** table (with `: Related Documents` caption), a **Terminology**
-  glossary (`**Term**` on its own line, definition below), and a **Revision
-  History** table.
+  glossary (`**Term**` on its own line, definition below), an
+  **Abbreviations** table (`| Abbreviation | Meaning |`, captioned
+  `: Abbreviations`, every abbreviation the book's prose uses), and a
+  **Revision History** table. Every deliverable carries the abbreviations
+  list, a single-chapter record included (Micro Architect, 2026-12-05).
+- **Naming the user:** the Micro Architect, never "the owner" (Micro
+  Architect, 2026-12-05). The `| Owner | <area> |` metadata field names the
+  maintaining area, not the person, and stays.
+
+## Old revisions go in `Archived/`
+
+When a book is rev'd, every superseded `<Name>_v<rev>.{pdf,docx}` moves
+(`git mv`) into an `Archived/` directory beside the generate script, in the
+same commit as the new revision. The docs folder holds only the current
+revision of each book (Micro Architect, 2026-12-05). Re-point any link
+to the old file (the area `*-library.md` index pages list one PDF per book)
+at the current revision. On 2026-12-05 every area under `projects/` was
+brought to this rule: 262 superseded files moved, and the older
+`docs/archive/` (STREAM, RAPIDS) and `reports/*/old/` directories were renamed
+`Archived/`. The `*-library.md` pages list only what is outside `Archived/`.
 
 ## Legacy cruft to ignore (do not copy)
 

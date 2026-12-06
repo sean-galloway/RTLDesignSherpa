@@ -80,7 +80,7 @@ equal streaming bandwidth. That is the deliberate research-controller trade.
 
 Two pick cores behind `pumice_core`'s `SCHED_CORE` parameter (mc_common_pkg
 `MC_SCHED_*`; the tb tops, `pumice_top_geared` and the ddr2_char harness
-forward it; the perf proxy takes `TEST_SCHED_CORE`). **Owner ruling,
+forward it; the perf proxy takes `TEST_SCHED_CORE`). **Micro Architect ruling,
 2026-10-22: pumice (research) carries FR-FCFS by default; granite (the
 product) carries BANK_PICK.** The Phase 2 default of BANK_PICK on pumice
 lasted one day; every harness / tb / proxy default followed the flip.

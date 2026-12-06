@@ -20,7 +20,7 @@ Campaign transcripts turn into reports with
 correction-boundary / decode-cost / soak-timeline figures, and a generated
 `FINDINGS.md`); published runs live under `stable/results/`. The run evidence
 — the 2026-10-05 battery and the one-million-block soak — is rolled up in the
-companion *Binary BCH Board Validation Report* (`docs/Binary_BCH_Board_Validation_v0.1.pdf`).
+companion *Binary BCH Board Validation Report* (`docs/Binary_BCH_Board_Validation_v0.3.pdf`).
 For the Galois-field math behind the profile, see the component HAS chapter 7
 under `projects/components/ecc-ip/bch/docs/`. The sister harness has the
-matching guide at `../../reed-solomon/docs/Reed_Solomon_UART_Harness_v0.1.pdf`.
+matching guide at `../../reed-solomon/docs/Reed_Solomon_UART_Harness_v0.3.pdf`.

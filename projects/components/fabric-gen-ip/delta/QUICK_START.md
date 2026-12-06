@@ -182,7 +182,7 @@ projects/components/fabric-gen-ip/delta/
 |
 +-- docs/                             # Documentation
 |   +-- delta_spec/                   # Chaptered specification (delta_index.md)
-|   +-- Delta_Specification_v1.0.pdf  # Rendered specification
+|   +-- Delta_Specification_v1.1.pdf  # Rendered specification
 |
 +-- rtl/                              # Generated RTL
 |   +-- delta_axis_flat_4x16.sv       # Production 4x16 crossbar

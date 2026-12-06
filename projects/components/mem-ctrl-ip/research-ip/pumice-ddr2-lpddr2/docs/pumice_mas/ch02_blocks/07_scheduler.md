@@ -389,11 +389,36 @@ of the write FIFO. There is no command queue downstream of the timing decision.
 `cmd_valid_o` is asserted whenever a command is picked; `cmd_rank_o` is tied to
 rank 0 (`RK0`) — v1 is a single-rank pick.
 
+## Pumice's FR-FCFS build (2026-12-05)
+
+Between 2026-11-29 and 2026-12-05 the arbiter gained a set of build options that bring pumice level with granite's BANK_PICK core. Each defaults off in common-ip, so scoria and andesite are unchanged. [common_mas section 8.2](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) describes each rule; this table records what `pumice_core` builds.
+
+| Option (`pumice_core` name) | Pumice | Item | Effect in one line |
+|----------------------------|-------------|---------------|--------------------------------------------|
+| `NUM_ENTRIES` | 16 | MC-031 | 16 entries per direction in the pooled CAM store, a 32-entry pick pool |
+| `PREPICK_AP_LAST` | 0 | MC-031 | close-on-drain decided at the fire stage alone; the pre-pick hint was the 75 MHz worst path at 16 entries |
+| `TIMINGS_RP_AP` CSR | wired | MC-031 | the self-close tRP per column path (`t_rp_ap_rd_i`, `t_rp_ap_wr_i`) |
+| `AP_NEXT_ROW_EARLY` | 1 | MC-032 | read row turn behind an RDA at tRTP + tRP_AP + tRCD |
+| `ROW_HIT_HELD` | 1 | MC-033 cut 1 | row hit held per CAM slot (`mc_row_hit_track`); needs `WR_MERGE_EN = 0` |
+| `AP_GUARD_SAME_ROW` | 1 | BUG-007 | a row's auto-precharge columns go back to back |
+| `PRE_EARLY` | 1 | BUG-007 gap 1 | demand PRE classified against the pick, held at the fire stage |
+| `AP_ON_CONFLICT` | 1 | BUG-007 gap 2 | a column auto-precharges when another row waits on its bank |
+| `FR_AP_DRAIN_OPEN` | 0 | BUG-007 gap 2 | close on drain under page mode 0; measured, not taken |
+| `FR_ANRE_LANE` | 1 | BUG-007 gap 3 | the early next-row ACT rides the row lane |
+| `FR_REF_EARLY` | 1 | BUG-007 | refresh drain PRE and the ACT behind a REF held at the fire stage |
+| `FR_RD_PRIO` (512 / 128 / 32) | 1 | BUG-007 gap 4 | read-priority direction register in place of the write-drain watermarks |
+| `FR_PRE_HOLD_HIT` | 1 | ISSUE-012 | no demand PRE on a bank whose open row still has live demand |
+| `PP_OPEN_DRAIN_ARM` | 1 | MC-035 | page mode 0 closes on drain where the page-policy predictor has armed the bank |
+
+: Pumice's FR-FCFS build options
+
+The row lane also drops a held command while a refresh or ZQ request is pending (memory-controllers BUG-006; before the fix a lane command held through a refresh hung the board at four threads). On the Nexys A7 at 75 MHz the fr38 build (all of the above) is ahead of granite or within 2% of it on every characterization cell (granite never leads by more than 2%); see the DDR2 characterization comparison of 2026-12-05.
+
 ## v1 scope / TODO
 
 - **Single-rank** pick (`RK0 = 0`); multi-rank arbitration is a TODO.
 - **HAPPY_HYBRID == OPEN**; the per-bank page predictor is not in the build.
-- Write-drain watermark and powerdown are TODO.
+- The write-drain watermarks exist in the arbiter; pumice builds `FR_RD_PRIO`, the read-priority direction register, in their place (table above). Powerdown is a TODO.
 - The pumice-era unused CAM buses (`wr_lu_id_i`, `rd_lu_id_i`,
   `*_oldest_slot_i`) no longer exist; the common arbiter takes per-entry vectors.
 
@@ -418,7 +443,11 @@ The arbiter pushes into `u_cmd_fifo`; the FIFO read side is the macro's
 
 Issue rate is **one command per `aclk`**. The arbiter never sees the DFI
 multi-phase dimension — the DFI plane packs phases downstream. Selection is
-oldest-first by wrap-safe CAM age; there is no QoS, no lookahead window, and no
+FR-FCFS: row hits first, then oldest by wrap-safe CAM age, with the options in
+the table above. The runtime pick modes, AxQOS ordering included, are present
+while `RUNTIME_PICK_MODES = 1` (the arbiter default) and tie off to plain
+FR-FCFS at 0. The fire stage holds a pick that is ready within the timers'
+lookahead rather than dropping it (common MAS section 8). There is no
 `SCHEDULER_MODE` OOO/INORDER synthesis switch.
 
 ## References

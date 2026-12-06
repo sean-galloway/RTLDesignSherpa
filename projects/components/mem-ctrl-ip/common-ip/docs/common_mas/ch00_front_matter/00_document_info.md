@@ -39,7 +39,7 @@
 | 0.1 | 2026-10-10 | First edition, written against the Phase-2 extraction as landed: `mc_common_pkg`, eight planes (`mc_axi4_plane`, `mc_storage_plane`, `mc_scheduler_plane`, `mc_training_plane`, `mc_ras_plane`, `mc_dfi_2p1_plane`, `mc_dfi_3p1_plane`, `mc_dfi_4p0_plane`), and seventeen shared FUBs. Skeleton blocks (`mc_ras_plane`, `mc_training_plane` shell, per-generation DFI deltas) are documented honestly thin. |
 | 0.2 | 2026-10-20 | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |
 | 0.3 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. |
-| 0.75 | 2026-11-29 | Revision set by the owner. Brings the book to the RTL as of 2026-11-29. Read latency (granite TASK-003): fast read release, the return-ring head bypass, and the store and DFI fall-throughs. Bank-pick direction ownership. Ocelus observability (granite TASK-008). Narrow AXI bursts through `mc_axi4_narrow_pack` (granite TASK-007). The pick cores renamed to `mc_cmd_arb_frfcfs` and `mc_cmd_arb_bank`. The DUAL_ISSUE row lane as one block, `mc_row_lane`, for both cores (pumice TASK-047, memory-controllers MC-028), drawn in the scheduler-plane and DFI 2.1 figures with a lane off / on slot waveform (MC-029). The title page and page footers now carry the revision (they had said 0.1 since the first edition). |
+| 0.75 | 2026-11-29 | Revision set by the Micro Architect. Brings the book to the RTL as of 2026-11-29. Read latency (granite TASK-003): fast read release, the return-ring head bypass, and the store and DFI fall-throughs. Bank-pick direction ownership. Ocelus observability (granite TASK-008). Narrow AXI bursts through `mc_axi4_narrow_pack` (granite TASK-007). The pick cores renamed to `mc_cmd_arb_frfcfs` and `mc_cmd_arb_bank`. The DUAL_ISSUE row lane as one block, `mc_row_lane`, for both cores (pumice TASK-047, memory-controllers MC-028), drawn in the scheduler-plane and DFI 2.1 figures with a lane off / on slot waveform (MC-029). The title page and page footers now carry the revision (they had said 0.1 since the first edition). Updated 2026-12-05 at the same revision: Chapter 4 brought to the FR-FCFS pick core as of fr38. The parameter table lists the FR-FCFS options, and a new section 8.2 describes each (MC-031, MC-032, MC-033 cut 1, BUG-006, BUG-007, MC-035, ISSUE-012 `PRE_HOLD_HIT`). Section 8's fire-stage hold now lists the five held cases. The front matter gains a list of abbreviations, and the Micro Architect is named as such. |
 
 ## Chapter conventions
 
@@ -50,3 +50,93 @@
 - Parameter/knob detail lives in the knobs inventories
   (`mc_*_knobs.md` beside this book) and is summarized, not duplicated.
 - The evidentiary rule (index "Read this first") applies to every chapter.
+
+## Abbreviations
+
+| Abbreviation | Meaning |
+|------------------------|------------------------------------------------------------|
+| A10 | DRAM address bit 10: selects auto precharge on RD/WR and all banks on PRE |
+| A7 | Artix-7, the Xilinx FPGA family on the Nexys A7 board |
+| ACT | Activate command: opens a row in a bank |
+| AMBA | ARM Advanced Microcontroller Bus Architecture (AXI, AHB, APB) |
+| AP | Auto precharge: a column command that closes its row when done |
+| APB | ARM AMBA Advanced Peripheral Bus |
+| AR / AW | AXI read-address / write-address channel |
+| AXI / AXI4 / AXI5 | ARM AMBA Advanced eXtensible Interface (version 4 / 5) |
+| AxLEN | AXI burst length field, AWLEN / ARLEN (beats = AxLEN + 1); not the DRAM burst length |
+| BL / BL4 / BL8 / BL16 | DRAM burst length (data beats per column command, set in MR0); not AxLEN |
+| BRAM | FPGA block RAM |
+| BUG / ISSUE / TASK | Tracker item prefixes: a defect, an open question, a work item |
+| CA | Command/address bus (LPDDR2 and later, multiplexed) |
+| CAM | Content-addressable memory: a store searched by key in one clock |
+| CAS | Column address strobe; also shorthand for a column command |
+| tCCD | Column-to-column command delay |
+| CDC | Clock domain crossing |
+| CKE | Clock enable: gates power-down and self-refresh |
+| CL | CAS latency: read command to first data |
+| CRC | Cyclic redundancy check |
+| CS | Chip select |
+| CSR | Control and status register |
+| CWL | CAS write latency: write command to first data |
+| DBI | Data bus inversion |
+| DDR / DDR2 / DDR3 / DDR4 / DDR5 | Double data rate SDRAM and its JEDEC generations |
+| DFI | DDR PHY Interface: the controller-to-PHY protocol |
+| DLL | Delay-locked loop |
+| DQ / DQS | DRAM data pins / data strobe |
+| DRAM | Dynamic random-access memory |
+| ECC | Error-correcting code |
+| EMR / EMRS | Extended mode register / Extended Mode Register Set command |
+| tFAW | Four-activate window |
+| FIFO | First-in, first-out queue |
+| FPGA | Field-programmable gate array |
+| FR-FCFS | First-ready, first-come first-served: ready row hits first, then oldest first |
+| FSM | Finite state machine |
+| FUB | Functional unit block: one leaf module of the controller |
+| HAS | Hardware Architecture Specification |
+| ID | AXI transaction identifier |
+| tINIT | Initialization wait time |
+| IP | A reusable design block (intellectual property) |
+| JEDEC | The standards body that publishes the DRAM specifications |
+| JESD79 / JESD209 | JEDEC DDR (JESD79-x) and LPDDR (JESD209-x) standards |
+| KB / MB | Kilobytes / megabytes |
+| LPDDR / LPDDR2 / LPDDR3 / LPDDR4 | Low-power DDR SDRAM and its JEDEC generations |
+| LSB / MSB | Least / most significant bit |
+| MAS | Micro-Architecture Specification |
+| MC | Memory controller; also the memory-controllers tracker prefix (MC-nnn) |
+| MHz | Megahertz |
+| MPC | Multi-purpose command (LPDDR4) |
+| MR / MRS | Mode register / Mode Register Set command |
+| tMRD | Mode-register-set command cycle time |
+| MRR / MRW | LPDDR mode register read / write |
+| OCD | Off-chip driver impedance calibration (DDR2) |
+| ODT | On-die termination |
+| OP | Mode-register operand field |
+| PDF | Portable Document Format |
+| PHY | Physical layer: the I/O block that drives the DRAM pins |
+| PRE / PREA | Precharge one bank / all banks |
+| RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
+| RAS | Reliability, availability and serviceability; also DRAM row address strobe |
+| tRAS | Activate-to-precharge minimum |
+| tRC | Activate-to-activate, same bank |
+| tRCD | Activate-to-column delay |
+| RD / RDA | Read / read with auto precharge |
+| REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
+| tREFI | Average refresh interval |
+| tRFC | Refresh cycle time |
+| RL / WL | Read / write latency |
+| RLAST / WLAST | AXI last-beat flag on the read / write data channel |
+| tRP | Precharge period (precharge to activate) |
+| tRRD | Activate-to-activate, different banks |
+| RTL | Register-transfer level: the synthesizable SystemVerilog |
+| tRTP | Read-to-precharge delay |
+| tRTW | Read-to-write turnaround |
+| SDRAM | Synchronous dynamic RAM |
+| SLVERR / DECERR | AXI slave-error / decode-error response |
+| tWR | Write recovery time |
+| WR / WRA | Write / write with auto precharge |
+| tWTR | Write-to-read turnaround |
+| XOR | Exclusive OR |
+| ZQ / ZQCS / ZQCL | Output-driver impedance calibration; short / long calibration command |
+| tZQCS | Short ZQ calibration time |
+
+: Abbreviations

@@ -8,7 +8,7 @@ mem-ctrl-ip diagrams needs on top of that: how the flows map onto a DDR
 memory controller, and the label vocabulary. The general rules started
 here and moved to the handbook on 2026-10-12, so that there is one copy.
 
-The reference the owner chose
+The reference the Micro Architect chose
 (`design-a-ddr-memory-controller-i-top-level-diagram.webp`) is the classic
 DDR-MC course diagram. `01_whole_unit.dot` in this directory implements it
 and is the reference implementation for the whole repo. It is drawn from

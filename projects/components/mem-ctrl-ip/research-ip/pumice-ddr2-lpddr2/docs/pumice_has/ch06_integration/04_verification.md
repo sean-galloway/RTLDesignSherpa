@@ -32,7 +32,7 @@ A planeed verification approach with the existing DFI BFM as the primary referen
 Every FUB pumice instantiates is a common-ip `mc_*` module
 (`projects/components/mem-ctrl-ip/common-ip/rtl/`). Their unit tests belong
 with that RTL, not in the pumice area: a pumice test points only at a pumice
-DUT (owner ruling, 2026-10-13). The `mc_*` FUB tests that lived under
+DUT (Micro Architect ruling, 2026-10-13). The `mc_*` FUB tests that lived under
 `dv/tests/fub/` were removed for that reason. common-ip carries no tests of
 its own yet. The table lists the blocks whose pumice-area test was removed;
 `mc_global_timers` and `mc_wr_splitter` keep a directed test in the scoria and

@@ -22,8 +22,8 @@ artifacts, correction-boundary / decode-cost / soak-timeline figures, and a
 generated `FINDINGS.md`); published runs live under `stable/results/`. The
 run evidence — the 2026-10-05 four-image battery and the one-million-block
 soak — is rolled up in the companion *Reed-Solomon Board Validation Report*
-(`docs/Reed_Solomon_Board_Validation_v0.1.pdf`). The math behind the codec is
+(`docs/Reed_Solomon_Board_Validation_v0.3.pdf`). The math behind the codec is
 in the component HAS chapter 7 at
 `projects/components/ecc-ip/reed-solomon/docs/reed_solomon_has/ch07_understanding_the_math/`.
 The sister BCH harness has the matching guide at
-`../../bch/docs/Binary_BCH_UART_Harness_v0.1.pdf`.
+`../../bch/docs/Binary_BCH_UART_Harness_v0.3.pdf`.

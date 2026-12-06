@@ -60,7 +60,7 @@ are. This is the harness guide; the run evidence lives in the companion
 | Item | Path (under `projects/fpga-systems/Genesys2/ecc-ip/reed-solomon/`) |
 |------|------|
 | Harness markdown (living copy) | `docs/UART_HARNESS.md` |
-| Board validation book | `docs/Reed_Solomon_Board_Validation_v0.1.pdf` |
+| Board validation book | `docs/Reed_Solomon_Board_Validation_v0.3.pdf` |
 | Build record | `stable/MANIFEST.md` |
 | Run artifacts | `stable/results/` |
 | Bitstreams | `stable/reports/genesys2_{axis_ribm,axis_euclid,axi4_ribm,axi4_euclid}/` |

@@ -69,6 +69,6 @@ Board gotcha (from the registry): Digilent Adept steals the UART ttyUSB —
 - Campaign results (functional battery + soak): `stable/results/` in the
   harness tree, rendered by `projects/fpga-systems/bin/report_battery.py`.
 - Harness guide: [`../../../Genesys2/ecc-ip/reed-solomon/docs/UART_HARNESS.md`](../../../Genesys2/ecc-ip/reed-solomon/docs/UART_HARNESS.md)
-  (PDF: `docs/Reed_Solomon_UART_Harness_v0.1.pdf`), board validation report
+  (PDF: `docs/Reed_Solomon_UART_Harness_v0.3.pdf`), board validation report
   in the same `docs/` directory.
 - Component docs (the math): `projects/components/ecc-ip/reed-solomon/docs/`.

@@ -179,7 +179,7 @@ logic [3:0]   rapids_rx_tid;    // Source tile ID
 
 - `PRD.md` - Requirements overview (older AXIS crossbar project)
 - `README.md` - Quick start guide (older AXIS crossbar project)
-- `docs/Delta_Specification_v1.0.pdf` - Rendered specification (built from `delta_spec/` chapters; the original flat v0.25 markdown spec was migrated into the chapter structure and removed)
+- `docs/Delta_Specification_v1.1.pdf` - Rendered specification (built from `delta_spec/` chapters; the original flat v0.25 markdown spec was migrated into the chapter structure and removed)
 
 ---
 

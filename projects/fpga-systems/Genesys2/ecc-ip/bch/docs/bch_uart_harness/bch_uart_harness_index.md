@@ -59,7 +59,7 @@ they are. This is the harness guide; the run evidence lives in the companion
 | Item | Path (under `projects/fpga-systems/Genesys2/ecc-ip/bch/`) |
 |------|------|
 | Harness markdown (living copy) | `docs/UART_HARNESS.md` |
-| Board validation book | `docs/Binary_BCH_Board_Validation_v0.1.pdf` |
+| Board validation book | `docs/Binary_BCH_Board_Validation_v0.3.pdf` |
 | Build record | `stable/MANIFEST.md` |
 | Run artifacts | `stable/results/` |
 | Bitstreams | `stable/reports/genesys2_axis/`, `stable/reports/genesys2_axi4/` |

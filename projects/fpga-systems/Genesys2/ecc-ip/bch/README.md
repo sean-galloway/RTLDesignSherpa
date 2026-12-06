@@ -162,8 +162,8 @@ This runs the unmodified host programs against the real `uart_axil_bridge` and
 | Document | Path | What it covers |
 |---|---|---|
 | **Harness architecture (living copy)** | `docs/UART_HARNESS.md` | Datapath, CSR wiring, testing choices, operating procedure. |
-| **Harness book / PDF** | `docs/bch_uart_harness/` + `Binary_BCH_UART_Harness_v0.1.pdf` | Publication-ready harness guide with block diagrams. |
-| **Board validation report / PDF** | `docs/bch_board_validation/` + `Binary_BCH_Board_Validation_v0.1.pdf` | Campaign methodology and the 2026-10-05 million-block soak. |
+| **Harness book / PDF** | `docs/bch_uart_harness/` + `Binary_BCH_UART_Harness_v0.3.pdf` | Publication-ready harness guide with block diagrams. |
+| **Board validation report / PDF** | `docs/bch_board_validation/` + `Binary_BCH_Board_Validation_v0.3.pdf` | Campaign methodology and the 2026-10-05 million-block soak. |
 | **Address map** | `docs/bch_uart_harness/ch02_the_harness/03_address_map.md` | UART harness CSR/memory address space, dot + rendered PNG. |
 | **Build record** | `stable/MANIFEST.md` | Last kept build reports, WNS, LUT counts, validation summary. |
 | **Run artifacts** | `stable/results/` | Published campaign JSON, figures, and `FINDINGS.md`. |

@@ -80,7 +80,7 @@
 
 - [Purpose and Scope](ch01_introduction/01_purpose.md)
 - [Document Conventions](ch01_introduction/02_conventions.md)
-- [Definitions and Acronyms](ch01_introduction/03_definitions.md)
+- [Definitions and Abbreviations](ch01_introduction/03_definitions.md)
 
 ### Chapter 2: System Overview
 

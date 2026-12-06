@@ -259,8 +259,8 @@ Switching Sequence:
 
 ```bash
 cd projects/components/compute-eng-ip/hive/docs
-./generate_has_pdf.sh            # HIVE_HAS_v0.2.docx / .pdf
-./generate_mas_pdf.sh            # HIVE_MAS_v0.2.docx / .pdf
+./generate_has_pdf.sh            # HIVE_HAS_v0.4.docx / .pdf
+./generate_mas_pdf.sh            # HIVE_MAS_v0.3.docx / .pdf
 ```
 
 The scripts check dependencies (python-docx, PyYAML, pandoc, LibreOffice),

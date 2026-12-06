@@ -28,7 +28,7 @@ the Phase-2 campaign and it drives every block in common-ip. The planes
 below are listed in command-flow order. The whole unit, drawn in the
 family's diagram house style
 ([STYLE.md](../assets/graphviz/STYLE.md) — the classic DDR-MC course form the
-owner fixed as the reference). It is drawn from the RTL as `pumice_core`
+Micro Architect fixed as the reference). It is drawn from the RTL as `pumice_core`
 composes the planes. Scoria and andesite swap in the DFI 3.1 / 4.0 plane and
 their own scheduler and training planes; granite replaces the storage plane
 with the N=1 entry store (Ch 5.2):
