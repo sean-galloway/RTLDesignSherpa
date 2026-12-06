@@ -118,7 +118,7 @@ The rules:
   by the adopter.
 - **Commit and push promptly.** Uncommitted work in this tree has a measured
   half-life. If it must stay uncommitted (another agent's in-flight restore,
-  say), it is at risk every minute - flag it to the owner.
+  say), it is at risk every minute - flag it to the Micro Architect.
 - **Never leave a broken experiment uncommitted while others work.** Mutation
   checks restore from a kept copy in the same breath (`cp` out, mutate, run,
   `cp` back) - never across a boundary where another agent might add/commit.
@@ -230,7 +230,7 @@ The rules:
 - **`git show --stat` elides leading paths; it is not evidence about a path.**
   2026-09-30: a peer read `.../rtl/verilator_xilinx_stubs.sv | 17 +++` from
   `--stat`, filled the `...` in from what the rest of the commit was about, and
-  reported a file at a path that did not exist -- which cost the owner real
+  reported a file at a path that did not exist -- which cost the Micro Architect real
   effort to disprove. `--stat` truncates to fit a column. Use `--name-only` or
   `--name-status` for anything path-shaped; `--name-status` also distinguishes
   M from A, which was the other half of that error (a modification read as an

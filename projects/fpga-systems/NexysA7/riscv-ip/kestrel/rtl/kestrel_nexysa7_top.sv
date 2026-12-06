@@ -31,7 +31,7 @@ module kestrel_nexysa7_top #(
     output logic [7:0]  led
 );
 
-    // Harness clock = 100 MHz * VCO_MULT / CLK_DIV.  80 MHz (owner,
+    // Harness clock = 100 MHz * VCO_MULT / CLK_DIV.  80 MHz (Micro Architect,
     // 2026-11-21; was 75 MHz): VCO 800 MHz / 10, met with the XDC's 0.2 ns
     // spread budget held through routing (README "Board result").
     localparam int VCO_MULT    = 8;

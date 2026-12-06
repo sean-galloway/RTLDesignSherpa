@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner direction 2026-10-19: milestone ladder rung 3 (TILE_SPEC 12). Rapids
+Micro Architect direction 2026-10-19: milestone ladder rung 3 (TILE_SPEC 12). Rapids
 attaches above the roots at the tile I/O and the whole header/credit/strap
 contract runs for real: 128-bit tile headers (beat-chained on the narrow
 fabric links), 64 destination counters, boot advertisements, straps toward

@@ -1,6 +1,6 @@
 # TASK-061: age-carrying per-bank FIFO for granite -- the scheduler level below FR-FCFS without CAMs
 
-> Source: owner, 2026-10-25, while TASK-060 was running: "The next level
+> Source: Micro Architect, 2026-10-25, while TASK-060 was running: "The next level
 > below FR-FCFS with cams, is one with out. This requires a new FIFO that
 > takes age along with data when an entry is put into it. On the valid/ready
 > the age is one more than the current greatest age across the N bank fifos.
@@ -48,7 +48,7 @@ apply): a synchronous FIFO whose entry carries `{age, data}`.
 - Both directions (a read set and a write set of N bank FIFOs), the same
   block.
 
-## The age bits (owner, 2026-10-25, second message)
+## The age bits (Micro Architect, 2026-10-25, second message)
 
 Ask for `AGE_W` bits (say 6); the FIFO keeps one more internally, the
 OLDEST flag. The 6-bit field is loaded as above and decrements toward 0 on

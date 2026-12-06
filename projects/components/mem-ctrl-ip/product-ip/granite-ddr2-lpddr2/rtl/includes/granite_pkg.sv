@@ -24,7 +24,7 @@ package granite_pkg;
     // "off" shrinks toward one, never reaches zero -- and at 8 the seam
     // hides the read round-trip latency (~5 outstanding needed to sustain
     // the port at BL8; 8 gives margin).
-    // 16 since 2026-11-16 (memory-controllers MC-015 / MC-017, owner: THE FPGA
+    // 16 since 2026-11-16 (memory-controllers MC-015 / MC-017, Micro Architect: THE FPGA
     // SKU IS THE CONFIGURATION): eight slots at the store's nine-cycle slot
     // turnaround cap the writes at 8/9 of a command per cycle (686 of 781 MB/s);
     // sixteen puts the writes level with the reads on the board (+913 LUT,
@@ -106,7 +106,7 @@ package granite_pkg;
     parameter int GRANITE_SCHED_DIR_HOLD_IDLE = 8;
     // Read-priority direction register (mc_cmd_arb_bank HAS_RD_PRIO,
     // memory-controllers MC-024): built in, selected at run time by
-    // SCHED_POLICY.dir_mode (reset 0, the symmetric register -- the owner's
+    // SCHED_POLICY.dir_mode (reset 0, the symmetric register -- the Micro Architect's
     // 2026-11-24 rule that power-up is the most generic setting), tuned by
     // SCHED_DIR_RP (wr_starve 512 / wr_burst 128 at reset).
     parameter bit GRANITE_SCHED_RD_PRIO = 1'b1;

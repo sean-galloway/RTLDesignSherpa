@@ -3,7 +3,7 @@
 > Migrated 2026-09-25 from `projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/TASKS.md` (tooling TOOL-001). That file was a stub: "To be populated as RTL work begins."
 
 **Priority:** P3 — there is no ddr4-lpddr4 RTL yet; this is the design-requirements survey that precedes it.
-**Status:** closed 2026-10-04 — survey executed and owner-reviewed; findings
+**Status:** closed 2026-10-04 — survey executed and Micro Architect-reviewed; findings
 and dispositions below (Bhati 2016 trade-offs cited throughout)
 **Owner:** TBD
 

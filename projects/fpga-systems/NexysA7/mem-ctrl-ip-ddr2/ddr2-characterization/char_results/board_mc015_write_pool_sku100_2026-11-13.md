@@ -10,7 +10,7 @@ clock-uncertainty budget the board XDCs carry (MC-011), then the char `every`
 design point's cells of 2026-11-12 (pool 8, lane on, the same RTL), and
 `every` with the lane off on the same bitstream. The RTL is unchanged by this
 task; the pool is a top-level parameter the board build takes from the
-environment, and the SKU default stays 8 until the owner moves it.
+environment, and the SKU default stays 8 until the Micro Architect moves it.
 
 ## Timing and area
 

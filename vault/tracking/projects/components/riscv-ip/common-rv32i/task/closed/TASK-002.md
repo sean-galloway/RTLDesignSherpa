@@ -65,7 +65,7 @@ The method and its traps are in the handbook:
 
 ## Sail made standard (2026-11-22)
 
-Owner, 2026-11-22: "make sail standard, please", after installing it.
+Micro Architect, 2026-11-22: "make sail standard, please", after installing it.
 
 - Sail 0.16 (the riscv/sail-riscv release tarball) is in
   `vendor/sail-riscv/`.

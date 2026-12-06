@@ -4,7 +4,7 @@
 **Status:** open
 **Owner:** TBD
 
-Filed 2026-10-31 (owner direction in session): the Vedic-multiplier claim
+Filed 2026-10-31 (Micro Architect direction in session): the Vedic-multiplier claim
 gets settled on *our* flows, not on the literature's baselines. Feeds from
 TASK-012 (mining the Vedic-ALU collection); the imported papers are
 entries 22–25 in
@@ -28,7 +28,7 @@ Dadda/Wallace prefix-compressor trees).
    for honesty). Metrics: LUT/FF/DSP count, Fmax, and (if the board rig
    allows) a power delta. Verdict recorded on the rtl-math doc page:
    does UT beat, match, or lose to Dadda/Wallace on our flow.
-3. **Alternative or addition (owner pick at scoping):** run the same
+3. **Alternative or addition (Micro Architect pick at scoping):** run the same
    comparison through the asic-trials ASAP7 flow instead of / as well as
    the G2 board — the literature's wins were mostly ASIC std-cell claims,
    so ASAP7 is the ground truth those papers were actually arguing about.

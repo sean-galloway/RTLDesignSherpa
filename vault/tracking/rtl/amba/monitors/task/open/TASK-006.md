@@ -9,7 +9,7 @@
 The `monbus_*_group` family today has two drains: the error FIFO the host
 reads back over the AXI-Lite slave behind `irq_out`, and the write FIFO the
 group flushes as AXI bursts into one memory ring `[cfg_base_addr,
-cfg_limit_addr]`. The owner's direction (2026-10-20): the group should have
+cfg_limit_addr]`. The Micro Architect's direction (2026-10-20): the group should have
 **one output only — to the fabric** — with different classes of packets
 steered to different addresses/SRAMs. The AXI-Lite read-back path goes away
 as a data drain; the interrupt does not.

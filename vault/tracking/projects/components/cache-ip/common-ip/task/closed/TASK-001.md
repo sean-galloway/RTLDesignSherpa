@@ -64,7 +64,7 @@ Verification on the final RTL: common 214/214, amber 79/79, jet 60/60 func;
 both Genesys2 harness gates 2/2; formal jet_control safety (64) / liveness
 (176) / cover PASS; amber_control live + cover PASS, safety depth-126 BMC
 re-running at close (an earlier run was SIGTERMed by another session at step
-47 of 126). FULL-level DV was not run before the push (owner's call).
+47 of 126). FULL-level DV was not run before the push (Micro Architect's call).
 
 Docs: amber and jet MAS chapters, `docs/markdown/rtl-cdc/reset_sync.md`,
 handbook [[sram-and-memories]], [[reset-and-clocking]], [[board-vs-rtl]],

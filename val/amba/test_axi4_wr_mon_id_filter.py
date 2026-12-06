@@ -13,7 +13,7 @@
 
 AXI4 dropped WID, so a W beat carries no ID and the four write monitors hand
 `axi_monitor_base` the LIVE AWID on the tapped side as `data_id`. Monitors tap
-the FUB side (owner rule, for timing), so on this master that is `fub_axi_awid`. With more than one write
+the FUB side (Micro Architect rule, for timing), so on this master that is `fub_axi_awid`. With more than one write
 outstanding the AW on the bus belongs to a LATER transaction than the W beats in
 flight, so `id_owned(data_id)` is evaluated against the wrong ID: an OWNED
 transaction's W beats are refused, its data phase never closes, and it never

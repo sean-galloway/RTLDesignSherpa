@@ -59,7 +59,7 @@ Each was disproven by evidence, not argument. Several cost hours.
    nothing else. Works -> marginality. Fails identically -> structural.
 
 2. **`SRAM_DEPTH` 256 (board) vs 512 (sim).** A real sim/board divergence, but
-   **the owner has said to leave the buffer as is** -- do not change it. Noted
+   **the Micro Architect has said to leave the buffer as is** -- do not change it. Noted
    only so the next session does not rediscover it as a "finding".
 
 3. **A pending sim result.** At handoff time a Genesys cosim was running with

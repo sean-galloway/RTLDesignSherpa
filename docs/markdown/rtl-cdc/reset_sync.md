@@ -268,7 +268,7 @@ candidates are classified in vault `tracking/rtl/cdc` TASK-004.
 `rtl/cdc/fifo_async.sv` and `rtl/common/fifo_sync.sv` header comments state
 the leaf-side contract ("reset synchronization not built-in; use externally").
 
-**Validation standard for this change (owner-set):** gate-level tests are the
+**Validation standard for this change (Micro Architect-set):** gate-level tests are the
 accepted minimum — the change confines itself to reset-deassert timing, and
 gate suites caught zero regressions across the sweep. Func/full runs on the
 touched areas are recorded as follow-on work (TASK-004), not a merge

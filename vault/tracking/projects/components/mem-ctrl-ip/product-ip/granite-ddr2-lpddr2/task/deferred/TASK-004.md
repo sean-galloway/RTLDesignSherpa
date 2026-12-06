@@ -13,7 +13,7 @@ evening and 2026-10-29).
 
 ## Why parked
 
-Owner, 2026-10-29: "if timing converges, even if barely, why should we spend
+Micro Architect, 2026-10-29: "if timing converges, even if barely, why should we spend
 more effort at this point?" The committed text closes at WNS +0.004 ns, 0 of
 107,847 endpoints, deterministically (an identical rebuild reproduces it line
 for line). Static timing already carries the device corners, so the bitstream
@@ -27,7 +27,7 @@ that event, not work to do now.
 
 | lever | measured | verdict |
 |---|---|---|
-| LA=3 split of the pick pipeline (fire checks one stage earlier, the select on registered candidates) | not built; the owner's call per TASK-003 | the only lever that removes levels from the pick select (11-14 today); costs a cycle of pick latency, perf proxy must be re-run |
+| LA=3 split of the pick pipeline (fire checks one stage earlier, the select on registered candidates) | not built; the Micro Architect's call per TASK-003 | the only lever that removes levels from the pick select (11-14 today); costs a cycle of pick latency, perf proxy must be re-run |
 | scheduler-plane pblock (pick + 16 bank timers + global timers in one region) | not built | the worst path is 71% route (9.975 ns data path, 7.120 route); precedent `stream_char` monbus-CAM floorplan |
 | register the read issue strobe into the ring | not built | a 36-load LUT net mid-cone in the 2026-10-28 census; smaller than the timer loads were |
 | placer directives: ExtraTimingOpt / ExtraPostPlacementOpt / Explore | -0.228 / -0.227 / -0.575 on the -0.114 baseline; ExtraTimingOpt -0.072 on the closed text | inside the between-netlist spread; not a lever, keep the shipped AltSpreadLogic_high + Explore route |

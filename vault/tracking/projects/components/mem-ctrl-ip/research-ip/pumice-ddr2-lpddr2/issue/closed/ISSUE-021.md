@@ -5,7 +5,7 @@
 > placement policy).
 
 **Priority:** P2
-**Status:** closed 2026-10-29 (option 1 taken, owner's call; see the closing entry)
+**Status:** closed 2026-10-29 (option 1 taken, Micro Architect's call; see the closing entry)
 **Owner:** TBD
 
 ## Finding
@@ -35,10 +35,10 @@ silently drops half of it.
 2. Drop the defer/ZQCL/overdue knobs from the plane's port list if the
    products decide they never want Mode-C (then also strip the CSRs).
 
-Owner decision needed. Until then the shipped behavior is: periodic ZQCS at
+Micro Architect decision needed. Until then the shipped behavior is: periodic ZQCS at
 `zq_interval_i`, no deferral, no ZQCL, no overdue.
 
-## Resolution (2026-10-29, owner: "do the recommended" = option 1)
+## Resolution (2026-10-29, Micro Architect: "do the recommended" = option 1)
 
 `mc_training_plane` gained `demand_i`, wired to the ZQ block's `demand_i`
 in place of the `1'b0`. Both cores drive it from the store's scheduler

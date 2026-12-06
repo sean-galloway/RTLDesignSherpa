@@ -4,7 +4,7 @@
 **Status:** closed 2026-10-16
 **Owner:** sean galloway
 
-Owner 2026-10-16: CXS observers for the rapids FPGA systems.
+Micro Architect 2026-10-16: CXS observers for the rapids FPGA systems.
 
 ## Done
 

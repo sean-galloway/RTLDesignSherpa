@@ -66,7 +66,7 @@ cross-block work. The `RLB-0NN` pages below are the frozen legacy lane.
   than made right by the removal.
 - **Nothing is active and nothing is open.** SEVEN closed 2026-09-14: five
   were already carrying a DONE status of their own (006, 007, 009, 011, 013),
-  RLB-014 closed on the owner's call that the 800-line figure is a
+  RLB-014 closed on the Micro Architect's call that the 800-line figure is a
   guideline rather than a rule -- going over is fine, and it is not a repo
   requirement in any case -- and RLB-016 closed when rlb_top moved onto the
   GENERATED crossbar. The hand-rolled sibling sat outside the generator flow

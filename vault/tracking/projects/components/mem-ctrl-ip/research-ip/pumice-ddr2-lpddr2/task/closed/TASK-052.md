@@ -76,7 +76,7 @@ sixteen 16-bit timestamps, sixteen subtract-compares against
 and 200 LUT in the store). It is the `SCHED_POLICY.order_mode =
 age_threshold` anti-starvation hook, a CSR-visible product feature, so a
 compile-out would be a knob like `HEAD2_EN`, default on; worth a build if
-the owner wants the number, not a change to the default.
+the Micro Architect wants the number, not a change to the default.
 
 ## Gates
 

@@ -64,7 +64,7 @@ input contract is checked:
 Deleting them is therefore not a neutral tidy-up. That is a real reduction, and
 it is why this task should NOT be actioned as first written.
 
-## The decision is the owner's, and it is one of two
+## The decision is the Micro Architect's, and it is one of two
 
 **(a) Keep them, recorded as a stated exception.** The harm the standing rule
 names -- "they break some tools" -- is already mitigated: all four sit inside

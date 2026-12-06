@@ -1,13 +1,13 @@
 # TASK-001: gabbro, the DDR3 product -- granite's composition on the DDR3 stack, Genesys2
 
-> Source: owner, 2026-12-03: "can you also work on a ddr3 granite
+> Source: Micro Architect, 2026-12-03: "can you also work on a ddr3 granite
 > equivalent?" and "use the Genesys2 board for gabbro". DDR3 only (LPDDR is
 > deferred on every product until summer 2027, memory-controllers INDEX).
 
 **Status:** ACTIVE 2026-12-03 -- plan; phase 1 started.
 **Owner:** TBD
 
-## Decisions (owner, 2026-12-03)
+## Decisions (Micro Architect, 2026-12-03)
 
 1. **Board: Genesys2** (Kintex-7 XC7K325T-2, 2 x MT41J256M16, 32-bit DDR3,
    LiteDRAM `k7ddrphy`), reusing `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/`'s

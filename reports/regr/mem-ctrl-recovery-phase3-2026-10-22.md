@@ -3,7 +3,7 @@
 Plan: `docs/superpowers/plans/2026-10-21-mem-ctrl-recovery.md` §3 Phase 3
 (timing: 100 MHz the target, 75 MHz the floor; every claim names the clock,
 the WNS, the failing-endpoint count and the total-endpoint count). Tree:
-shared `main`, HEAD at start c8ea5d926 (Phase 2). Owner's answers for this
+shared `main`, HEAD at start c8ea5d926 (Phase 2). Micro Architect's answers for this
 phase: on a miss, clear the component's `debug/` folder and put the binned
 timings xlsx there with separate rd / wr diagrams of the failing paths drawn
 in red; pumice only, both cores, both clocks.
@@ -37,7 +37,7 @@ closed timer) and, through the stale-winner mask, the arbiter.
 | Write sink: ONE register-only predicate from the CAM, `wr_commit_ready_now` (the CAM's own accept condition: queue ready and registered occupancy below `WR_DRAIN_AHEAD`; no commit_valid, no drain-pop term), gated at the arbiter and re-checked at fire | the earlier `commit_ready` was a function of commit_valid (loop); the interim acc / noacc split subtracted the drain pop, which reaches through the fetch arbitration to BOTH consumer readies (DFI `cm_rd_ready`, AXI `snarf_rd_ready`) -- the worst 100 MHz cone (AXI order FIFO -> drain pop -> arbiter -> winner, 18 levels, -2.5 ns) -- and it assumed the held winner would commit, which under tCCD gated every other request and cost one cycle per burst on `perf_write_ceiling` (83%) | `mc_wr_data_cam.sv`, `mc_xddr2_entry_store.sv`, `mc_storage_plane.sv`, `mc_scheduler_plane.sv`, `mc_bank_pick.sv`, both cores, the contract bench |
 | Refresh grant pulses only after init (`init_done_i`) | the init sequence's two REFs pass through the same override and the refresh controller banks any grant with no backlog as a pull-in credit; two init-time credits consumed the first two tREFI ticks of every run (pumice ISSUE-022: exactly 2 tREFI soft violations per BANK_PICK run, none on FRFCFS) and left `refresh_credit`'s strict arm one REF short once the core ran its stretch faster (16.5 vs Phase 2's 27 cycles per burst) | `mc_bank_pick.sv`; ISSUE-022 closed |
 | pumice `BOARD_GEOM` gets its own `SIM_BUILD_ROOT` | cocotb-test rebuilds only on source mtime, so the board geometry (a Verilator parameter) ran on the default geometry's models: 217 cells in 113 s, three failures against BL8 models, and the Phase 2 "216 passed at the board geometry" was the same reuse reporting green | `dv/tests/Makefile`; handbook `running-regressions` |
-| `bin/vivado_timing_failures.py --xlsx` (sheets: cones by instance pair, bins, raw; negative slack in red); `bin/render_block_diagram.py` reports the title state | the owner's miss deliverable; the owner's bold-top-title rule (same day) | `bin/`, handbook `block-diagrams` |
+| `bin/vivado_timing_failures.py --xlsx` (sheets: cones by instance pair, bins, raw; negative slack in red); `bin/render_block_diagram.py` reports the title state | the Micro Architect's miss deliverable; the Micro Architect's bold-top-title rule (same day) | `bin/`, handbook `block-diagrams` |
 | build-perf: `PUMICE_SYS_100=1` MMCM profile (VCO 800, sys 100, sys2x 200, idelay /4, `FPGA_CLK_HZ` 100e6) and `PUMICE_SCHED_CORE=0|1` define | the two clocks and the two cores from one flow | `ddr2_char_top.sv`, `fpga/tcl/create_project.tcl` |
 
 Each bring-up finding above was caught by a regression cell or a perf
@@ -98,7 +98,7 @@ arbiter's root); + the mask registered per source: -0.611, 156 (synthesis
 |---|---|---|---|
 | `PUMICE_SYS_75=1`, BANK_PICK, final text | `w_sys_i` 75 MHz | +0.077 | 0 / 77 093 (the text before the stale mask: +0.102, 0 / 77 028; Phase 2 text: -3.175, 122) |
 | `PUMICE_SYS_75=1`, BANK_PICK, follow-up text (second-cycle mask) | `w_sys_i` 75 MHz | +0.021 | 0 / 77 114 (hold +0.022, 0 failing) |
-| `PUMICE_SYS_75=1`, pumice on its new FR-FCFS default (owner's core assignment, same text otherwise) | `w_sys_i` 75 MHz | +0.068 | 0 / 85 665 (the research core is the larger one; the floor holds on both) |
+| `PUMICE_SYS_75=1`, pumice on its new FR-FCFS default (Micro Architect's core assignment, same text otherwise) | `w_sys_i` 75 MHz | +0.068 | 0 / 85 665 (the research core is the larger one; the floor holds on both) |
 | `PUMICE_SYS_75=1`, pumice FR-FCFS, BUG-030 text (predictor, fire-side feed, explicit timeout flag, REGISTERED demand veto) | `w_sys_i` 75 MHz | +0.013 | 0 / 85 908 (the first build of the fix, with the veto live: -0.277, 15 / 86 116, the arbiter's pick cone) |
 | `PUMICE_SYS_100=1`, BANK_PICK, follow-up text | `w_sys_i` 100 MHz | -2.716 | 2 553 / 77 114 (phase commit: -2.574, 3 463; hotspots read CAM 440, harness write engines 266 + 106 + 89 and W skid 252, read intake AR 133, the pick core 124, hist_rd 117 -- harness-dominated as before) |
 | `PUMICE_SYS_100=1`, BANK_PICK, final text | `w_sys_i` 100 MHz | -2.574 | 3 463 / 77 128 (the text before the stale mask: -2.537, 3 062 / 77 056; Phase 2 text: -6.672, 11 899; FRFCFS control: -2.555, 6 296). Hotspots: read CAM 442, write CAM 247, the pick core 238, bank timers ~100 each, then the harness (APB converter 140, generators, trace RAMs) |
@@ -110,7 +110,7 @@ The 75 MHz build is the gate (WNS >= 0 on `w_sys_i`): closed, +0.077. The
 (section 1). Its failing endpoints are binned in
 `debug/timing_bins_board_100.xlsx`.
 
-For the comparison the owner asked for, the LiteDRAM reference's read and
+For the comparison the Micro Architect asked for, the LiteDRAM reference's read and
 write paths from its AXI user port to the multiplexer's DFI command output
 are drawn in the same style:
 `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/flows-litedram-uart/docs/graphviz/litedram_{rd,wr}_path.png`
@@ -189,7 +189,7 @@ below Phase 2's 567 / 535 at the phase commit. A wider mask (keyed on "no
 same-row entry behind", held two cycles) measured worse on both counts
 (col_major writes 291, eight generators 446) and was dropped.
 
-**Follow-up, same day.** The owner's ruling after the phase report (100 MHz
+**Follow-up, same day.** The Micro Architect's ruling after the phase report (100 MHz
 is a future goal; each injector must run eight threads at once) made the
 eight-generator loss the first item. Tracing the Phase 2 commit (in a
 worktree, with the proxy's `PERF_PICK_TRACE` probe ported into its test
@@ -220,9 +220,9 @@ register's start bits): pumice TASK-043 carries the eight-injector point;
 (`"NUM_GEN": max(4, TEST_NUM_GEN)`) so `TEST_NUM_GEN=8` reaches the
 engine block the day the register widens.
 
-### 5.1 Controller x family x threads (owner's request, 2026-10-22)
+### 5.1 Controller x family x threads (Micro Architect's request, 2026-10-22)
 
-**Core assignment (owner, the same evening): granite, the product, carries
+**Core assignment (Micro Architect, the same evening): granite, the product, carries
 the BANK_PICK core; pumice, the research controller, carries FR-FCFS.** The
 defaults flipped in `granite_core` / `pumice_core` and every pumice harness,
 sim top and proxy default followed; both cores stay selectable through
@@ -380,7 +380,7 @@ col_ilv at four; one thread keeps col_ilv at 306 / 350 and col_major at
 195 / 194; the page stats call the closes timeouts. The residual against
 the ceiling is the predictor re-learning a bank after each real conflict
 clears its mark, largest at eight threads; a two-state mark or a larger
-tr_init default would narrow it and is left as the owner's tuning call. One more: in the full-family run col_ilv read
+tr_init default would narrow it and is left as the Micro Architect's tuning call. One more: in the full-family run col_ilv read
 254 / 298 after the streaming families, because the policy inferred
 "timeout close" from its own expired flag, which is also true for a demand
 conflict on an idle bank, so the keep-open marks left by the stream were
@@ -395,14 +395,14 @@ early close is worth 308 / 350 against 238 / 260 on col_ilv on FR-FCFS and
 458 / 455 against 423 / 456 on BANK_PICK (bank-interleaved row walks, where
 the next access to a bank is a different row and the veto does not apply)
 and nothing on col_major on either core; whether the default is right is
-the owner's call, the veto makes it safe under streaming either way. The
+the Micro Architect's call, the veto makes it safe under streaming either way. The
 new `TEST_PAGE_MODE` knob is verified against the engine: four-thread
 FR-FCFS under policy_mode 1 (static_open) with the veto in place reads
 543 / 547 with 37 ACTs at txn 64. The
 8-thread BANK_PICK streaming cells (557 vs 567 at four) are NOT this policy:
 unchanged at tr_init 0.
 
-### 5.3 Area: LUT / FF / BRAM / DSP for the three controllers (owner's request, 2026-10-23)
+### 5.3 Area: LUT / FF / BRAM / DSP for the three controllers (Micro Architect's request, 2026-10-23)
 
 Two views, because they answer different questions. "Standalone" is the
 controller synthesized out of context on xc7a100t-1 through one flow
@@ -608,7 +608,7 @@ committed text (the thin positive margin is the design point).
 
 ### 5.6 TASK-045: bank preparation -- the FR-FCFS core matches the per-bank core on the streams (2026-10-23)
 
-Owner, after 5.5: "Pumice is supposed to be the research uber performant
+The Micro Architect, after 5.5: "Pumice is supposed to be the research uber performant
 model ... every vendor and many research papers say FR-FCFS is highest
 performing. So either our FR-FCFS design is broken or everyone is wrong",
 and, on the first answer, "your reasoning on why per bank is better on the
@@ -824,7 +824,7 @@ Eight-injector build on the new text: -0.212 ns, 36 failing endpoints (19 arbite
 
 ### 5.9 The whole grid: every address mode, 1 / 2 / 4 / 8 threads, three controllers (2026-10-23, committed text ca751b408)
 
-Owner's request. One text, one harness family per controller (the pumice
+Micro Architect's request. One text, one harness family per controller (the pumice
 proxy with the FR-FCFS core, the granite proxy with BANK_PICK, the LiteDRAM
 proxy -- the LiteDRAM proxy gained the three window families for this),
 board geometry, 75 MHz, txn 256, 8-beat bursts except `row_thrash` at 2
@@ -936,7 +936,7 @@ granite build. (3) `FIXED_TIMINGS`: the scheduler's timers compare against
 knobs on the harness, the UART TB top and the perf proxy, with `GRANITE_*`
 build defines. Seeds: one source (`perf_mixed_family.PERF_SEED`) for the
 pumice, granite and LiteDRAM proxies, recorded in every result record,
-parity-checked by the grid summary (owner: "ensure all three agents are
+parity-checked by the grid summary (Micro Architect: "ensure all three agents are
 seeded the same").
 
 **The cap that was not a knob.** The first cut capped each bank queue at 4
@@ -1108,7 +1108,7 @@ retaken, default on.
 subtract-compares against `sched_age_thresh`, thirty-two 1-bit lookups: of
 the order of 250 FF and 200 LUT. It is the `SCHED_POLICY.order_mode =
 age_threshold` anti-starvation hook, a CSR-visible product feature, so a
-compile-out would be another default-on knob, worth a build if the owner wants
+compile-out would be another default-on knob, worth a build if the Micro Architect wants
 the number.
 
 **Gates.** Contract battery 12 / 3 strict xfailed; granite suite 6 / 1
@@ -1124,7 +1124,7 @@ run-to-run difference (6 LUT, 0.24 ns) did not recur here.
 
 ### 5.13 DFI plane: the crossing is a generate; same-clock form on the boards (2026-10-24, pumice TASK-053)
 
-Owner, on the 5.12 table: the DFI-plane CDC cells should be a generate,
+The Micro Architect, on the 5.12 table: the DFI-plane CDC cells should be a generate,
 skipped when there is no crossing. Both Nexys A7 macros tie `dfi_clk` to
 `mc_clk`, so the five Gray-pointer async FIFOs of `mc_dfi_cdc` were
 crossing one clock to itself. `DFI_CDC_EN` (default 1, the untouched async
@@ -1163,7 +1163,7 @@ DFI in their closure, which is those lanes' business.
 
 ### 5.14 Granite storage and AXI planes: the six reductions (2026-10-24, pumice TASK-054)
 
-Owner, on the 5.12 proposals: "Do all 6." Two land in the FIFO store with
+The Micro Architect, on the 5.12 proposals: "Do all 6." Two land in the FIFO store with
 no knob (both cycle-identical by construction and measured so), four land
 as knobs on `mc_axi4_plane` whose granite defaults are the measured lean
 form; pumice keeps every default it had.
@@ -1299,7 +1299,7 @@ return cycle; the product default is 4 / 16 / 4, which passes both, and
 
 ### 5.16 Granite pick core, bank timers, CSR (2026-10-24, pumice TASK-056)
 
-Owner, on the 5.15 list: "Do 1/2/3 now."
+The Micro Architect, on the 5.15 list: "Do 1/2/3 now."
 
 1. **Pick core payload by array index** (`mc_bank_pick`, shared, no knob):
    the fire payload's row / column lookup was `wr_slot_row_i[slot*ROW_WIDTH
@@ -1568,7 +1568,7 @@ that way.
 
 ## 6. Left for later phases
 
-- **Eight injectors per direction** (owner's load point, pumice TASK-043):
+- **Eight injectors per direction** (Micro Architect's load point, pumice TASK-043):
   the harness GO register has four start bits per direction; widen it
   (`chargen_regs.rdl`, regenerate through `bin/peakrdl_generate.py -o`),
   lift the `char_engine_block` check, the host's GO / config loops, then

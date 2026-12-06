@@ -23,7 +23,7 @@
 
 # HIVE Reference Library
 
-Compiled 2026-10-13 from the owner-calibre hardware catalogue (marked **[lib]**)
+Compiled 2026-10-13 from the Micro Architect's calibre hardware catalogue (marked **[lib]**)
 plus the specifications, papers, and open-source projects the hive_spec
 drafts cited and the repo already relies on. Annotations say what each
 reference is *for* in HIVE terms.
@@ -91,7 +91,7 @@ reference is *for* in HIVE terms.
 
 ## Ideas the library suggests for HIVE (explored 2026-10-13)
 
-Explored in depth with owner input — see
+Explored in depth with Micro Architect input — see
 [design-notes/kick-flow-fifo-deadlock-tlm.md](design-notes/kick-flow-fifo-deadlock-tlm.md)
 (kick-vs-pacing separation, FIFO sizing framework, deadlock obligations,
 TLM measurability). In brief:
@@ -113,5 +113,5 @@ TLM measurability). In brief:
 ---
 
 **Maintenance**: new references land here and get linked from the HAS
-document-info REF table and the PRD §14; the calibre library is the owner's —
+document-info REF table and the PRD §14; the calibre library is the Micro Architect's —
 `[lib]` rows were confirmed present 2026-10-13.

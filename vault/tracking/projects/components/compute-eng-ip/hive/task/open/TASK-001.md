@@ -1,7 +1,7 @@
 # TASK-001: HIVE-C on peregrine -- `CORE_FLAVOR=peregrine`, and VexRiscv retired
 
 **Priority:** P3
-**Status:** open (2026-11-27, moved from riscv-ip/peregrine-rv32im TASK-004; owner: "TASK-004 move this to a hive task")
+**Status:** open (2026-11-27, moved from riscv-ip/peregrine-rv32im TASK-004; Micro Architect: "TASK-004 move this to a hive task")
 **Owner:** TBD
 
 ## What

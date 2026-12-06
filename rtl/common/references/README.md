@@ -161,7 +161,7 @@ parity bit), not a Hsiao odd-weight-column code.
 
 ### Textbook treatments
 
-Secondary sources from the owner's textbook library. Citation only (book,
+Secondary sources from the Micro Architect's textbook library. Citation only (book,
 author, chapter); the seminal papers in the tables above remain the primary
 citations.
 
@@ -180,7 +180,7 @@ citations.
 | *Digital Design and Computer Architecture, RISC-V Edition* | Sec. 2.8.2 Decoders; Sec. 5.2.5 Shifters and Rotators; Sec. 5.4.2 Shift Registers | S. L. Harris, D. Harris, *Digital Design and Computer Architecture, RISC-V Edition*, Morgan Kaufmann (Elsevier), 2022. |
 | *Introduction to Logic Circuits & Logic Design with Verilog* | ch. 6 MSI Logic: Sec. 6.1.1 One-Hot Decoder, Sec. 6.1.2 7-Segment Display Decoder, Sec. 6.2.1 One-Hot Binary Encoder; ch. 7 Sequential Logic Design, Sec. 7.3.4 Shift Registers | B. J. LaMeres, *Introduction to Logic Circuits & Logic Design with Verilog*, 2nd ed., Springer Nature Switzerland, 2019. |
 | *Getting Started with FPGAs* | ch. 6 Common FPGA Modules, "The Shift Register" (incl. "Creating a Linear Feedback Shift Register") | R. Merrick, *Getting Started with FPGAs*, No Starch Press, 2024. |
-| *Shift Register Sequences* (not in the owner's library) | Maximal-length LFSR theory, primitive polynomials, equivalence of the Fibonacci and Galois forms | S. W. Golomb, *Shift Register Sequences*, Holden-Day, San Francisco, 1967; rev. ed. Aegean Park Press, 1982. |
+| *Shift Register Sequences* (not in the Micro Architect's library) | Maximal-length LFSR theory, primitive polynomials, equivalence of the Fibonacci and Galois forms | S. W. Golomb, *Shift Register Sequences*, Holden-Day, San Francisco, 1967; rev. ed. Aegean Park Press, 1982. |
 
 : Textbook treatments
 

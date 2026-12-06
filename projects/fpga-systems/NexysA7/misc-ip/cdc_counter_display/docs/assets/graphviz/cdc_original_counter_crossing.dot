@@ -2,7 +2,7 @@
 // this is the original sync_pulse design the analysis was written against; the
 // current build-phase1 RTL crosses with cdc_4_phase_handshake. Event timeline,
 // not to scale: btn_clk is 10 Hz (100 ms period), disp_clk 1 kHz (1 ms period).
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

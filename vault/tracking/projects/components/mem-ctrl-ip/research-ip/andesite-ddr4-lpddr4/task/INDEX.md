@@ -40,7 +40,7 @@ None — TASK-016 (macro integration + training/dfi/axi4 layer births) closed
   now names three counterparties (BFM, DRAMsim3, CA round-trip tests).
 - **TASK-008** — LPDDR4 book reconciliation: closed 2026-10-04; inline CKE
   and per-command CA cycle detail in the MAS; bank-count conflict resolved
-  by owner ruling (index corrected in place).
+  by Micro Architect ruling (index corrected in place).
 - **TASK-007** — PB-REF evaluation: closed 2026-10-04; DEFER WITH NAMED
   CONDITION recorded as HAS ch06 Q7.
 - **TASK-006** — CA parity / `alert_n` recovery sub-FSM: closed 2026-10-04;
@@ -56,8 +56,8 @@ None — TASK-016 (macro integration + training/dfi/axi4 layer births) closed
   ODT, FGR) with the citation gate green and MAS/HAS citing them; the docs
   tranche is complete with this close.
 - **TASK-003** — author the andesite MAS v0.1: closed 2026-10-04; the
-  `andesite_mas/` book is complete at v0.1 and owner-reviewed, with the DFI
+  `andesite_mas/` book is complete at v0.1 and Micro Architect-reviewed, with the DFI
   4.0 pin table and the contract anchors the kmap book cites.
 - **TASK-002** — author the andesite HAS v0.1 and the family docs seed:
   closed 2026-10-04; the `andesite_has/` book is complete at v0.1 and
-  owner-reviewed, and the `mem-ctrl-ip/docs/` family seed is committed.
+  Micro Architect-reviewed, and the `mem-ctrl-ip/docs/` family seed is committed.

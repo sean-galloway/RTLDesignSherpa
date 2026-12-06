@@ -2,7 +2,7 @@
 > **Was `TASK-082` until 2026-09-24.** Renamed when this area adopted per-lane ID sequences. Older references, commit messages and handbook notes use the old ID.
 
 **Status:** dropped 2026-09-19 — "Obs margin is fine" (Sean). Filed the same
-day it was dropped; the owner's call is that a thin positive margin on this
+day it was dropped; the Micro Architect's call is that a thin positive margin on this
 build is acceptable, so it is not a risk to track.
 
 Kept for the measurements, which are real and may save someone a rebuild.

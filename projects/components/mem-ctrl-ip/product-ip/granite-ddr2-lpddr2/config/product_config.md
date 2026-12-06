@@ -73,7 +73,7 @@ timer CSR values, ODT behavior (v2 boards wire it statically).
 ## CSR baseline
 
 `regs/granite_csr.rdl` — derived address-for-address from `pumice_csr.rdl`
-(owner ruling: one CSR base for the family; absent features stay RESERVED
+(Micro Architect ruling: one CSR base for the family; absent features stay RESERVED
 at their addresses, never deleted). Telemetry/stats instrumentation and the
 refresh advanced options (postpone/pull-in/REFpb) are reserved; knobs that
 are granite parameters (`wr_batch_max`, `gear_ratio`) are read-only at the

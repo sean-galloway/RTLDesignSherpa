@@ -77,7 +77,7 @@
 
 - **GATLING MAS** (`../gatling_mas/gatling_mas_index.md`) - Micro-architecture
 - **The Barrel Model** (`../barrel_model/barrel_model.md`) - Why four contexts
-- **GATLING PRD** (`../../PRD.md`) - Requirements, the Xcell encoding table, owner decisions
+- **GATLING PRD** (`../../PRD.md`) - Requirements, the Xcell encoding table, Micro Architect decisions
 - **common-rv32i MAS** (`../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/02_rv32i_decode.md`) - The shared decode, immediate generator, ALU and ISA package
 - **Reading list** (`../../../references/microarchitecture-papers.md`) - The barrel's primary sources (entries 16-20) and the textbook chapters cited
 

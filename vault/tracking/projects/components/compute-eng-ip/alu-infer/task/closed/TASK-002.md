@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner ruling 2026-10-19 (architecture review): relu is the only activation
+Micro Architect ruling 2026-10-19 (architecture review): relu is the only activation
 in v1. Sigmoid/tanh/gelu/exp are transcendentals — the standard accelerator
 answer in bf16 hardware is a piecewise-linear / LUT approximation, not a
 true transcendental unit. exp in particular is the missing half of softmax
@@ -36,4 +36,4 @@ clean design study. Sequenced after v1 FPGA bring-up.
 
 OP_PWL (9) + OP_PWL_LUT (10): 256-entry {slope, intercept} LUT loaded in-band through the seam, log-spaced segments, bf16(fma(slope, x, icpt)). Table builder + bit-level model: alu-infer/bin/alu_infer_pwl.py (modeled max abs error sigmoid 3.8e-3, tanh 3.3e-3, gelu 8.2e-3, silu 1.6e-2; exp 2.9e-2 rel on [-16, 4]). Test `pwl`: load, read-back, bit-exact evaluation, accuracy bound.
 
-Verified: gate (82 cells) and func (184 cells, COVERAGE=1) through the area Makefile, four build configs (default, deep, flat, lean); testplan 25/25 scenarios VERIFIED (--strict). MAS 0.50 reconciled. Sequenced ahead of FPGA bring-up at the owner's request ("implement all of the features in the ALU-infer MAS AND PRD", 2026-10-20).
+Verified: gate (82 cells) and func (184 cells, COVERAGE=1) through the area Makefile, four build configs (default, deep, flat, lean); testplan 25/25 scenarios VERIFIED (--strict). MAS 0.50 reconciled. Sequenced ahead of FPGA bring-up at the Micro Architect's request ("implement all of the features in the ALU-infer MAS AND PRD", 2026-10-20).

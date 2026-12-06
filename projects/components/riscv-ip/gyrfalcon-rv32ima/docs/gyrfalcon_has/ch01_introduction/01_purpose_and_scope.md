@@ -42,4 +42,4 @@ Out of scope (PRD §2, non-goals): a performance target (gyrfalcon is a teaching
 
 ## How to read the status marks
 
-This HAS was written as the plan the owner reviewed before stages 2-6 were coded, and each stage revised its part as built; all six are built (2026-12-01). Each section that describes hardware says which stage built it. **Built (stage N)** text describes the RTL as committed and is checked against it. What was planned outside TASK-001 is built too: targeted formal (TASK-003), the FPGA measurement (TASK-004), the book (TASK-005) and core_drills mode 4 (TASK-006) (PRD §7).
+This HAS was written as the plan the Micro Architect reviewed before stages 2-6 were coded, and each stage revised its part as built; all six are built (2026-12-01). Each section that describes hardware says which stage built it. **Built (stage N)** text describes the RTL as committed and is checked against it. What was planned outside TASK-001 is built too: targeted formal (TASK-003), the FPGA measurement (TASK-004), the book (TASK-005) and core_drills mode 4 (TASK-006) (PRD §7).

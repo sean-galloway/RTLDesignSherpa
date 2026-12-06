@@ -426,7 +426,7 @@ def _cases():
     # write cell saturates only at depth 1. Claiming 8 there would fail layer
     # 1 honestly and prove nothing; the small depths prove the same refuse
     # accounting (admitted == completed + refused + live) the AXI cells do.
-    # Monitors tap the FUB side (owner rule, 2026-10-13), which moved where each
+    # Monitors tap the FUB side (Micro Architect rule, 2026-10-13), which moved where each
     # lite cell measures concurrency:
     #   axil4_slave_wr_monlite now taps the BACKEND (fub_axil) side behind the
     #   slave's skid buffers, and the AXI-Lite completer BFM takes the next AW

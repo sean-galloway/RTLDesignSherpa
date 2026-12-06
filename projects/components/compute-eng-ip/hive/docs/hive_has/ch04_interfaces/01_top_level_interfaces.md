@@ -40,7 +40,7 @@ should treat the *classes* here as the contract.
 
 : External interface summary
 
-## Communication Protocol Rule (owner, 2026-10-13)
+## Communication Protocol Rule (Micro Architect, 2026-10-13)
 
 **Everything that crosses a block boundary toward the fabric is a stream;
 only register files are memory-mapped.**

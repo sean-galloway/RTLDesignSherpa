@@ -51,7 +51,7 @@ Two tells were available before any of that, and both were ignored:
   65.1, 64.1 across block counts is the signature of `slope + intercept/N`.
   One extra data point distinguishes a per-block gap from a fixed cost, and it
   costs one more run.
-- **Someone else's working system is evidence.** The owner's objection was
+- **Someone else's working system is evidence.** The Micro Architect's objection was
   that another project saturates the SAME shared generator, checker and bus
   meter. A conclusion that requires widely-used shared fixtures to be broken
   needs far better support than elimination, and "I ruled out everything else"

@@ -10,7 +10,7 @@ The shared blocks (rv32i_pkg, rv32i_decode, rv32i_imm_gen, rv32i_alu,
 rv32_csr_pkg, rv32_csr, rv32_mdu, rv32_bpred, rv32_icache, rv32_clint,
 rv32_uc_axi, rv32_axi4_arb) get one MAS here,
 `docs/common_rv32i_mas/`, one chapter per block; the cores' books
-reference these chapters instead of restating them (owner 2026-11-29:
+reference these chapters instead of restating them (Micro Architect 2026-11-29:
 "common can have the mas for common blocks, then the ip that use them can
 reference the common md files").
 

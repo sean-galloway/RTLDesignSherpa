@@ -1143,7 +1143,7 @@ def generate_mon_backpressure_params():
     }]
 
 
-# 100+ seeds by default (owner requirement): the undersized-table config is the
+# 100+ seeds by default (Micro Architect requirement): the undersized-table config is the
 # one place monitor backpressure is exercised end-to-end, and blocking/recovery
 # interleavings are timing-sensitive -- a single seed proves one interleaving,
 # a hundred prove the contract. Runs parallelize under pytest -n; builds are

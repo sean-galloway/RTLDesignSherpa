@@ -26,7 +26,7 @@
 ## Purpose
 
 `kestrel_mem_bram` is the block-RAM alternative to `kestrel_mem_loader`
-(owner, 2026-10-20): a board-sized memory with **registered reads** behind
+(Micro Architect, 2026-10-20): a board-sized memory with **registered reads** behind
 the same core ports and the same AXIL address map. Port A fetches at the
 core's next PC, so block RAM's own output register acts as the instruction
 register and an instruction takes one clock. Port B is the data port; a

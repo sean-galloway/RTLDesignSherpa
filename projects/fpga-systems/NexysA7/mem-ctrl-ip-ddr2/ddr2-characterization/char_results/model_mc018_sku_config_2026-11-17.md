@@ -1,6 +1,6 @@
 # The SKU as a Ramulator configuration: within 1 percent of the board on every open-page cell, three presets that are not, and a pattern x variant table (memory-controllers MC-018, 2026-11-17)
 
-The owner's ask (2026-11-16): make a Ramulator configuration that matches the
+The Micro Architect's ask (2026-11-16): make a Ramulator configuration that matches the
 design, then run patterns on it to find microarchitecture improvements. THE
 FPGA SKU IS THE CONFIGURATION, so the model is the shipped granite sys100
 point -- `GRANITE_SEAM_N` 16, `DUAL_ISSUE` 1, `BANK_CAP_MIXED` 6, the MC-017
@@ -246,7 +246,7 @@ Recorded, not filed: pool 24 / 32 (+1 .. +4 on three rows, -6 .. -7 on
 MC-016 said); no alternation (0.0 single-direction); `BANK_CAP_MIXED` 0 / 4 /
 8, `DIR_HOLD_IDLE` 0 / 16, `DIR_OWNS_ROWS` off, `DIR_BATCH_MAX` 0 / 64 / 128
 (0.0 single-direction; their mixed deltas are pending ISSUE-004); the JEDEC
-tRTW (+13 on alternating traffic -- a PHY / host number for the owner, not a
+tRTW (+13 on alternating traffic -- a PHY / host number for the Micro Architect, not a
 scheduler task). Open: ISSUE-002 (`bank_interleave` at a third of the model),
 ISSUE-003 (`close_page`'s per-hop cost), ISSUE-004 (the model's `mixed` turn
 structure).

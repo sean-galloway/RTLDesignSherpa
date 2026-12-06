@@ -8,7 +8,7 @@ summary: sv2v/SBY flow; in-RTL properties; mutation rule; vacuity traps; solver 
 Flow: every formal Makefile sets FLAT / FLAT_FILELIST (the DUT's own rtl
 .f) and includes make/formal_flat.mk, which flattens the list with
 bin/flatten_filelist.py and runs sv2v. A flat's source list is NEVER
-hand-listed (owner rule, 2026-10-19): on that date 140 of 141 Makefiles
+hand-listed (Micro Architect rule, 2026-10-19): on that date 140 of 141 Makefiles
 hand-listed SRCS/DEPS, and one new reset_sync inside three blocks broke
 twelve proofs, each list a snapshot of a closure that had moved on. A
 "module not found" is fixed in the RTL's .f, where sim, lint and formal
@@ -322,7 +322,7 @@ overflows, not the one you had in mind.
 
 The rule above says properties live in the RTL under `` `ifdef FORMAL ``. That
 is `rtl/**` practice. It does **not** apply to `projects/components/**`, where
-[[no-assertions-in-rtl]] is an owner standing decision and `c67e9c31a` removed
+[[no-assertions-in-rtl]] is a Micro Architect standing decision and `c67e9c31a` removed
 in-module SVA from seven RLB blocks. There, properties go in the external
 `formal_<block>.sv` binding -- and for a **PeakRDL-backed block** that binding
 can only see PORTS. Four routes to internal signals were measured on
@@ -739,7 +739,7 @@ whole `make all` takes 48 min, against 3 h per task before. The one
 property that did not convert was end-to-end data integrity at a tracked
 byte (T1): its invariants must follow the byte through every RAM it can
 sit in (~17 Kbit here), and six k-induction attempts did not converge. The
-owner took it off formal for FPGA tests. Expect that split on a cache-sized
+Micro Architect took it off formal for FPGA tests. Expect that split on a cache-sized
 DUT: control converts, data through RAM needs an abstraction of each RAM
 (a tracked-address model) or a test.
 
@@ -827,7 +827,7 @@ onyx TASK-001 (BUG-001..003 proofs, 2026-11-26).
   last step after 30+ minutes: the early-out lets about 40 cycles of
   arbitrary history come before the checked divide, and the solver
   explores all of it. peregrine runs them at depth 15 (the early-out path
-  only, owner decision) and covers the 32-step path through the multiply
+  only, Micro Architect decision) and covers the 32-step path through the multiply
   checks that share its control, a bounded-operand reference proof
   (`formal/peregrine/mdu_ref`) and simulation. A full-width shift-add
   reference proof is out of reach too: it sat 59 minutes on the first

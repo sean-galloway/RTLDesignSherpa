@@ -69,7 +69,7 @@ module ddr2_char_uart_tb_top
     parameter int NUM_BANKS      = 8,
     // Generators per direction inside char_gen_unit (the injectors). The
     // macro default is 4; the perf proxy raises it with TEST_NUM_GEN so eight
-    // injectors per direction can run at once (owner requirement,
+    // injectors per direction can run at once (Micro Architect requirement,
     // 2026-10-22). NUM_GEN <= NUM_BANKS.
     parameter int NUM_GEN        = 4,
 

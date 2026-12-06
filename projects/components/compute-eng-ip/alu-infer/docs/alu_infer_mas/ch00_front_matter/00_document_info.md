@@ -30,7 +30,7 @@
 | Property | Value |
 |---|---|
 | Document Title | ALU-INFER Micro-Architecture Specification |
-| Version | 0.50 (pinned per owner, "for now") |
+| Version | 0.50 (pinned per the Micro Architect, "for now") |
 | Date | 2026-10-20 |
 | Status | Draft, reconciled to the as-built RTL in `alu-infer/rtl/`. Every row of the PRD's v1 table, function-set roadmap and growth list is implemented and verified, except what the PRD rules out (a true divider; the integer B4–B32 companion mode; the CGRA replacement). Open decisions are carried as M1–M8 (Chapter 6). |
 | Classification | Open Source - MIT License |

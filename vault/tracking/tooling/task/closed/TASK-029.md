@@ -55,12 +55,12 @@ the day `cocotb==2.1.0` lands in the shared venv. Until this task closes, the
 - If cocotb-coverage 2.0 cannot validate (upstream regression, dropped
   feature the areas rely on), the fallback is recording that and keeping
   coverage pinned to the 1.9.2 venv permanently — a split-venv policy that
-  needs an owner decision, not a silent default.
+  needs a Micro Architect decision, not a silent default.
 
 ## Progress 2026-10-06 (validation complete)
 
 All five steps of the plan were executed except the shared-venv rebuild
-itself, which is deliberately left as the owner's flip moment (other lanes
+itself, which is deliberately left as the Micro Architect's flip moment (other lanes
 run against the shared venv continuously; the rebuild is minutes but the
 BKM re-run gate is the commitment):
 
@@ -136,5 +136,5 @@ Runbook executed in order; every step left a working tree behind.
      tracked there, not blocking the flip.
 4. Both repos unpinned. cocotb-coverage 2.0 is the production version.
 
-Known residues carried in TASK-025 (owner's call): bridge-14 pre-existing
+Known residues carried in TASK-025 (Micro Architect's call): bridge-14 pre-existing
 note, amba `.name` residue, DV-side matrix history.

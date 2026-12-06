@@ -36,7 +36,7 @@ col_major, one generator, every eight-column row cost 24 cycles against a
 | ACT to column | tRCD 2 | 5 | same: image, then pipe |
 
 The per-bank core (`mc_cmd_arb_bank`) was built with a lookahead decode and a
-next-op hint and sat on the floor; the owner's question was why it kept
+next-op hint and sat on the floor; the Micro Architect's question was why it kept
 winning after the multi-thread bug was fixed.
 
 ## What landed (and what each step bought, measured)

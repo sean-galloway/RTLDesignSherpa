@@ -6,9 +6,9 @@ Workspace: .superpowers/sdd/2026-10-20-pumice-100mhz
 
 ## Rulings (pre-flight)
 
-- Ruling: Execute on `main` in the shared tree, not a worktree. Why: the plan's Global Constraints mandate the shared-tree `--only` commit discipline and the tree carries ~55 files staged by other lanes a worktree would not see; the owner's standing workflow this whole session is direct-to-main with `--only`. Cost if wrong: commits land on main directly (recoverable by revert; owner has reviewed every commit this session).
+- Ruling: Execute on `main` in the shared tree, not a worktree. Why: the plan's Global Constraints mandate the shared-tree `--only` commit discipline and the tree carries ~55 files staged by other lanes a worktree would not see; the Micro Architect's standing workflow this whole session is direct-to-main with `--only`. Cost if wrong: commits land on main directly (recoverable by revert; the Micro Architect has reviewed every commit this session).
 - Ruling: Task 4's "and/or" wiring files resolve to wherever `*_sch_*` vectors are assembled today — implementer reads the RTL and names every wired file in its report; reviewer checks the report names them. Cost if wrong: plumbing lands in the wrong module, caught by the full-suite gate before Task 6.
-- Note (not a ruling): Task 3 Step 4 removes drop-on-reject for demand classes — this is spec §3.4 owner-approved behavior change, not a reviewer finding.
+- Note (not a ruling): Task 3 Step 4 removes drop-on-reject for demand classes — this is spec §3.4 Micro Architect-approved behavior change, not a reviewer finding.
 
 ## Pre-flight scan (file/interface pairs)
 
@@ -41,10 +41,10 @@ Task 2: minor (deferred): prime-phase comment overstates backfill guarantee (tes
 Task 2: minor (deferred): post_pop_winner prose says B preloaded before A fires; actual sequence preloads after A fires (test:365-371,388-390) — robust either way
 Task 2: minor (deferred): replenishment start_soon pushes never awaited/capped (test:314) — bounded by invariant today
 Task 3: implementer agent-19 timed out 3x2h — root cause: context bloated to ~350k tokens, LLM round trips ~2h each, only a handful of tool calls per window. On-disk Stage-A snapshot saved to task-3-stageA-snapshot.patch (uncommitted, 185+/102-). Ruling: abandon resume loop; fresh implementer with lean context picks up from the on-disk diff.
-Ruling (owner, 2026-10-21): 75 MHz on the Nexys A7 is acceptable — relaxes the 100 MHz hard requirement for Task 6 closure. Task 6 gate becomes: WNS >= 0 at 75 MHz on both domains; 100 MHz result still reported but not gating. Note: baseline worst path was ~23ns, so Stage B is still required even for 75.
-Ruling (owner, 2026-10-21): resume agent-20 after owner stop.
+Ruling (Micro Architect, 2026-10-21): 75 MHz on the Nexys A7 is acceptable — relaxes the 100 MHz hard requirement for Task 6 closure. Task 6 gate becomes: WNS >= 0 at 75 MHz on both domains; 100 MHz result still reported but not gating. Note: baseline worst path was ~23ns, so Stage B is still required even for 75.
+Ruling (Micro Architect, 2026-10-21): resume agent-20 after the Micro Architect's stop.
 
-## PARKED — 2026-10-21 (owner decision: "4, please" — park everything, full state here)
+## PARKED — 2026-10-21 (Micro Architect decision: "4, please" — park everything, full state here)
 
 ### Exact repo state
 - HEAD relevant commits (ours, in order): d55a466d0 (T1 baseline report), 40091a218 + 5a79289b5 (T2 contract cells, review APPROVED), bf53f9556 (T3 Stage A registered pool qualify, baseline contract cell green at commit).
@@ -59,7 +59,7 @@ Stage B scratch fails cocotb_test_hold_on_gate_block with "command changed while
 - Task 3 Stage B: land the scratch, 4 cells green, commit ("refactor(mc_cmd_arbiter): Stage B speculative winner, zero-bubble, hold-on-not-fired"), then make run-all-func in research-ip/pumice-ddr2-lpddr2/dv/tests must be 216 passed / 1 skipped / 78 lint.
 - Task 4: CAM one-hot bank pre-decode (*_sch_bank_oh_o from CAMs, consumed as *_sch_bank_oh_i in arbiter; remove Stage-A compile guard). highspeed model OK.
 - Task 5: aligner skid + backpressure test cell in test_pumice_core_dfi.py.
-- Task 6 closure (GATE RELAXED by owner 2026-10-21): 75 MHz acceptable on Nexys A7 — WNS>=0 at 75 MHz both domains gates closure; still report 100 MHz numbers. Baseline worst path ~23ns, so Stage B (or equivalent cone break) is still required even for 75. Perf delta vs /tmp/pumice_base_perf.json (+-2% bw / +-5ns latency). Refresh debug-area xlsx + red-WNS labels + 4 PNGs. Closure report reports/regr/pumice-100mhz-closure-2026-10-20.md.
+- Task 6 closure (GATE RELAXED by Micro Architect 2026-10-21): 75 MHz acceptable on Nexys A7 — WNS>=0 at 75 MHz both domains gates closure; still report 100 MHz numbers. Baseline worst path ~23ns, so Stage B (or equivalent cone break) is still required even for 75. Perf delta vs /tmp/pumice_base_perf.json (+-2% bw / +-5ns latency). Refresh debug-area xlsx + red-WNS labels + 4 PNGs. Closure report reports/regr/pumice-100mhz-closure-2026-10-20.md.
 - Final whole-branch review: review-package with MERGE_BASE=ecebdada5, primary model.
 
 ### Baselines (durable)
@@ -69,16 +69,16 @@ Stage B scratch fails cocotb_test_hold_on_gate_block with "command changed while
 ### Constraints in force
 - Shared tree, other lanes active: git commit --only <paths> always; --no-verify only for exclusively-other-lane tree-global hook failures (ledger each use). CI will fail on this plan's commits until the bridge-stress lane fixes their untracked xmix filelist refs (bs_genesys2_top_xmix*.f) — not ours.
 - No assertions in RTL; Verilator-only.
-- Task 3 review must check spec §3.4 behavior change (drop-on-reject removal for demand classes) is owner-approved, not a defect.
+- Task 3 review must check spec §3.4 behavior change (drop-on-reject removal for demand classes) is Micro Architect-approved, not a defect.
 - Granite RTL FROZEN. granite CLOSE_ON_DRAIN=1 carries BUG-027 hazard for the later granite-spec session.
 
 ### Process lessons (controller)
 - Subagent context bloat killed ~6h: agent-19 reached ~350k tokens, ~2h per LLM round trip. Never resume a subagent whose context exceeds ~200k; dispatch fresh with a lean brief instead.
 - 2h wall hit 5x. For long debug loops, require WIP commits at every green intermediate state.
 
-## SUPERSEDED — 2026-10-21 (owner decision: park Stage B; plan replaced)
+## SUPERSEDED — 2026-10-21 (Micro Architect decision: park Stage B; plan replaced)
 
-Owner ruling 2026-10-21 (session "ddr2"): Stage B of Task 3 is PARKED for
+Micro Architect ruling 2026-10-21 (session "ddr2"): Stage B of Task 3 is PARKED for
 good. Reason: it restructures the FRFCFS cone but keeps the pick-pipeline
 depth, which is the single-bank perf problem, and both FRFCFS builds already
 close at 75 MHz post-route (pumice build-perf +0.122 ns, granite stable

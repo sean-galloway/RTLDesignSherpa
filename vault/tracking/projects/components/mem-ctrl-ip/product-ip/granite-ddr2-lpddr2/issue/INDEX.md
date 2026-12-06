@@ -32,7 +32,7 @@ None.
 ## Closed
 
 - **ISSUE-005** -- `bank_interleave` `row_major` reads bimodal (436 / ~570). CLOSED 2026-12-05, no action
-  (owner): compare mode for mode. [closed/ISSUE-005.md](closed/ISSUE-005.md).
+  (Micro Architect): compare mode for mode. [closed/ISSUE-005.md](closed/ISSUE-005.md).
 
 - **ISSUE-003** -- the perf proxy was not run-to-run deterministic (cycle counts up
   to 0.4 percent apart between identical runs). Closed 2026-11-20: `wait_engine`'s

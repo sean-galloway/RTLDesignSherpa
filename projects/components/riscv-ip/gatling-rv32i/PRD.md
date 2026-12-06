@@ -3,7 +3,7 @@
 **Version:** 0.5 (2026-11-26 — Xcell built: CFG moved to funct3 110, x0
 the ALU port, acc_ctrl in POP, KICK/WAIT a one-shot barrier.)
 **Date:** 2026-11-26
-**Owner decision inputs:** "Instructions" (over MMIO) for fabric
+**Micro Architect decision inputs:** "Instructions" (over MMIO) for fabric
 handshake; mini RV per tetrad (over per-cell ALU+FSM); codename
 gatling (barrel machine).
 **Supersedes:** PRD 0.1 wording that described gatling as replacing the
@@ -21,7 +21,7 @@ the barrel processor as the kestrel→merlin lesson, inverted — instead
 of pipeline stages hiding latency for one stream, N contexts hide the
 multi-cycle latency of one shared datapath.
 
-Owner ruling 2026-10-19: gatling sequences the four ALUs of its
+Micro Architect ruling 2026-10-19: gatling sequences the four ALUs of its
 adjacent cells. The barrel RV32I core is the programmable sequencer
 for its tetrad — each context runs a small program whose POP presents
 operands to the cell's alu-infer issue handshake and whose PUSH retires
@@ -70,11 +70,11 @@ funct3 111 : reserved (illegal).
 funct3 010 (ECTX) and 011/100/101 (FLUSH/KICK/WAIT) added in v0.2.
 v0.5: CFG moved to funct3 110 with an I-type index.  The v0.2 drawing put
 CFG's imm[31:12] over funct3, so a CFG of index 0 encoded exactly as POP
-(owner 2026-11-26).  POP x0 carries acc_ctrl in insn[21:20], zero (HOLD)
+(Micro Architect 2026-11-26).  POP x0 carries acc_ctrl in insn[21:20], zero (HOLD)
 in the v0.2 encoding.
 ```
 
-Register x0 is the ALU port (owner 2026-11-26): `POP x0` issues the
+Register x0 is the ALU port (Micro Architect 2026-11-26): `POP x0` issues the
 cell's function on its next operand line(s) and `PUSH x0` retires the
 ALU's result into the result memory (cell MAS 4: "POP ... presents them to
 the ALU issue handshake; PUSH retires result line(s) from the ALU"), while
@@ -92,9 +92,9 @@ which no program needs to push, so the field costs nothing.
 | `ECTX` | context done: freeze PC, raise done status to tetrad MonBus, release datapath share; context restarts on reset/config reload | drains at next context boundary |
 | `FLUSH rs1` | rs1[14:0] → cell `FLUSH_DEST` {ext,level,X,Y,Z}; rs1[18:15] → cell `FLUSH_TAG` (RAPIDS sink-channel tag); the command is held for the drain controller until accepted, then the cell flushes-and-sends its result memory | context stalls while an earlier FLUSH is still unaccepted |
 | `KICK rs1` | set this context's event bit and raise a tetrad coordination event on the tetrad MonBus with value `rs1` | never blocks |
-| `WAIT rs1` | stall until every context in mask `rs1[3:0]` has kicked or is done (ECTX). One-shot barrier (owner 2026-11-26): an event bit clears only when its context is restarted; a reusable barrier waits for the tetrad MAS | context stalls until the condition holds |
+| `WAIT rs1` | stall until every context in mask `rs1[3:0]` has kicked or is done (ECTX). One-shot barrier (Micro Architect 2026-11-26): an event bit clears only when its context is restarted; a reusable barrier waits for the tetrad MAS | context stalls until the condition holds |
 
-Design note (owner doctrine): fixed hardware owns the line-rate
+Design note (Micro Architect doctrine): fixed hardware owns the line-rate
 handshake (credit/grant detection, memory ports); the program owns
 policy. POP/PUSH blocking interlocks subsume most waiting — a context
 that would wait simply isn't scheduled. WAIT is an explicit escape
@@ -114,11 +114,11 @@ the Xcell binutils fragment when the flow arrives (§8).
 ### 3.3 CSRs, and the deliberate departures from the RISC-V spec
 
 There is no CSR state. Zicntr (`cycle`, `time`, `instret`) is not
-implemented: the counters were built and then removed (owner 2026-10-21) --
+implemented: the counters were built and then removed (Micro Architect 2026-10-21) --
 no gatling program reads them, and they cost about 344 LUTs per core. A
 program that needs a time base reads one from its memory map.
 
-Deliberate departures (owner 2026-10-21, after a review against the
+Deliberate departures (Micro Architect 2026-10-21, after a review against the
 RISC-V books in the library -- Patterson & Hennessy, Harris & Harris, Ledin,
 Zhang):
 
@@ -150,7 +150,7 @@ Each FSM state advances context `sel` one step; `sel` rotates
 4-cycle window ⇒ 1 IPC per context, one gatling ALU, one decoder, one
 Xcell unit, **four** register files + PCs (the cheap replication) —
 replacing the cell PRD's four execution FSMs while each cell keeps its
-own bf16 ALU datapath (owner ruling 2026-10-19).
+own bf16 ALU datapath (Micro Architect ruling 2026-10-19).
 
 ### 4.2 Structural hazards (all resolved by rotation, by construction)
 
@@ -191,7 +191,7 @@ decision.
 | Result memory, X-flit batching, packetizer, grants | stands |
 | Consumed-line credits to rapids, batch N (default 1) | stands; N read via CFG |
 | Element widths B4/8/16/32 | superseded — alu-infer's bf16 element model (2 bf16 lanes per 32-bit line, fp32 accumulate) is normative; CFG[0] reports the alu-infer element mode (bf16 today; int8/fp32 modes are a roadmap item in the alu-infer PRD via `func_sel[8:7]`) |
-| ALU + execution FSM (config-selected fn) | **replaced by gatling as the execution FSM driver** — the cell's bf16 ALU datapath remains; gatling issues it via POP/PUSH and the alu-infer elastic valid/ready seam (owner ruling 2026-10-19) |
+| ALU + execution FSM (config-selected fn) | **replaced by gatling as the execution FSM driver** — the cell's bf16 ALU datapath remains; gatling issues it via POP/PUSH and the alu-infer elastic valid/ready seam (Micro Architect ruling 2026-10-19) |
 | MonBus observation (per-cell → per-tetrad merge) | stands; gatling adds per-context status (active/stall-reason/done) to the observed set |
 
 Consequences that must not fork: credit counting is in *elements
@@ -223,7 +223,7 @@ consumed* (POP), not instructions; grants are in *elements pushed*
   every 72 cycles, and a starved context never blocks the others; BMC
   depth 100.
 
-## 7. Open items (owner decisions needed)
+## 7. Open items (Micro Architect decisions needed)
 
 1. **ALU-infer relationship:** RESOLVED 2026-10-19 — gatling is the
    programmable sequencer for the tetrad's four bf16 ALUs; each
@@ -232,14 +232,14 @@ consumed* (POP), not instructions; grants are in *elements pushed*
    line; the ALU keeps its elastic valid/ready seam and tag-alignment
    contract unchanged. The v0.1 wording that made gatling "the ALU
    + execution FSM" is superseded.
-2. **Context visibility:** RESOLVED 2026-10-21 (owner) — implicit.
+2. **Context visibility:** RESOLVED 2026-10-21 (Micro Architect) — implicit.
    Software cannot tell the contexts apart; binaries are uniform. CFG[2]
    stays reserved.
-3. **Program image placement:** RESOLVED 2026-10-21 (owner) — separate.
+3. **Program image placement:** RESOLVED 2026-10-21 (Micro Architect) — separate.
    Each context has its own program/data region (gatling_mem_bram: one
    16 KB bank per context, seen at every address); the cell's POP input
    memory is separate and arrives with Xcell.
-4. **Illegal-instruction policy:** RESOLVED 2026-10-21 (owner) —
+4. **Illegal-instruction policy:** RESOLVED 2026-10-21 (Micro Architect) —
    context-lock. Any halt (ecall, ebreak, illegal, misaligned target or
    access) locks only its context; the other three keep running.
 5. **Xcell binutils/toolchain:** hand-assembled hex for bring-up;
@@ -250,7 +250,7 @@ Resolved/added in v0.2: the FLUSH/KICK/WAIT Xcell encodings of §3.1
 pair). Their exact field layouts and MonBus integration remain
 provisional pending the tetrad MAS.
 
-Scope of the first RTL (owner, 2026-10-21): the RV32I barrel first --
+Scope of the first RTL (Micro Architect, 2026-10-21): the RV32I barrel first --
 four harts running the rv32ui battery on the Nexys A7 -- with the Xcell
 custom-0 opcode decoding as illegal (context-lock) until the cell seam
 exists. Xcell landed 2026-11-26 (gatling-rv32i TASK-002): `gatling_core`
@@ -270,7 +270,7 @@ builds keep `XCELL_EN = 0`.
 
 ## 9. History
 
-- 2026-11-26: PRD 0.5. Xcell built (TASK-002). Owner decisions: CFG on
+- 2026-11-26: PRD 0.5. Xcell built (TASK-002). Micro Architect decisions: CFG on
   funct3 110 with an I-type index (the 0.2 drawing collided with POP);
   register x0 is the ALU port for POP / PUSH; KICK / WAIT a one-shot
   barrier; the tetrad DV runs on the real cell memories and alu-infer.
@@ -280,22 +280,22 @@ builds keep `XCELL_EN = 0`.
 - 2026-10-21: PRD 0.4. The deliberate departures from the RISC-V spec
   recorded (3.3): mhartid 0, the CSR stub, no trap vector, WFI illegal, a
   strict rotation. Zicntr counters were added and then removed the same
-  day (owner): unused by any program, ~344 LUTs.
+  day (Micro Architect): unused by any program, ~344 LUTs.
 
 - 2026-10-21: PRD 0.3. First RTL (gatling_core, gatling_regfile,
   gatling_mem_bram): the RV32I barrel with kestrel's decode/imm_gen/ALU
   unchanged, every memory a one-stage block-RAM latency, no wait signal;
-  four harts on the Nexys A7. Owner decisions: PRD 7 items 2-4 (implicit
+  four harts on the Nexys A7. Micro Architect decisions: PRD 7 items 2-4 (implicit
   context, separate program regions, context-lock); RV32I barrel before
   Xcell. 4.3 corrected: a taken branch costs no bubble.
 
-- 2026-10-19: PRD 0.2. Owner ruling: gatling sequences the four ALUs
+- 2026-10-19: PRD 0.2. Micro Architect ruling: gatling sequences the four ALUs
   of its adjacent cells — the barrel core is the programmable
   sequencer for the tetrad, the cell's bf16 ALU remains the datapath,
   and gatling never originates config traffic. Added FLUSH/KICK/WAIT
   Xcell encodings; fixed POP to read `rd`; updated CFG[0] to report
   the alu-infer element mode.
-- 2026-10-17: PRD 0.1 scaffold. Owner decisions: instructions over
+- 2026-10-17: PRD 0.1 scaffold. Micro Architect decisions: instructions over
   MMIO; mini RV per tetrad; codename gatling; four contexts = four
   cells; blocking POP/PUSH interlock; ECTX exit. Cell PRD 0.1
   contracts confirmed unchanged outside the replaced ALU/FSM block.

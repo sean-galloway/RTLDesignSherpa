@@ -1,6 +1,6 @@
 # TASK-043: ddr2_char harness — eight injectors per direction
 
-> Source: owner, 2026-10-22 — "100 MHz is a future goal. Each of the
+> Source: Micro Architect, 2026-10-22 — "100 MHz is a future goal. Each of the
 > injectors should be able to run 8 threads at once." The load point that
 > matters for pumice vs LiteDRAM is eight concurrent threads per injector;
 > the harness tops out at four today.
@@ -10,8 +10,8 @@
 > day). The eight-per-direction number is still unmeasured: that is this
 > task.
 
-**Priority:** P1 (owner's load point)
-**Status:** DEFERRED 2026-11-02 (owner) -- eight injectors per direction
+**Priority:** P1 (Micro Architect's load point)
+**Status:** DEFERRED 2026-11-02 (Micro Architect) -- eight injectors per direction
 are a parameter (`CHAR_NUM_GEN=8`) that works in sim on every proxy; on the
 xc7a100t they cost 91 percent of the LUTs and miss 75 MHz on congestion
 (below), so the board point waits for a larger part or a harness that is
@@ -27,7 +27,7 @@ LiteDRAM's 2 / 4 / 8 exist too, through the new sim proxy
 (`test_litedram_char_perf.py`, same injectors and observers; report §5.1).
 Remaining: the board host GO / config loops at eight and the board
 bitstreams (pumice, granite, LiteDRAM share the block).
-**2026-10-23 (owner: "having 8 injectors should only be a param change on
+**2026-10-23 (Micro Architect: "having 8 injectors should only be a param change on
 the injectors"):** it is. The GO register already has eight start bits per
 direction, `char_engine_block` checks NUM_GEN <= GO_BITS and <= NUM_BANKS,
 the host reads the count from `GEN_CONFIG`, and the sim proxies have run
@@ -66,7 +66,7 @@ proxy raises it with `TEST_NUM_GEN` (`"NUM_GEN": max(4, TEST_NUM_GEN)`), so
    (area: eight write injectors plus eight read checkers on the xc7a100t;
    measure before raising the board default).
 4. Perf proxy: `TEST_NUM_GEN=8` across the four families; the first
-   measurement is the comparison the owner asked for. Then the board.
+   measurement is the comparison the Micro Architect asked for. Then the board.
 
 ## Done when
 

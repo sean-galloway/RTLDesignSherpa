@@ -4,7 +4,7 @@
 **Status:** closed 2026-10-16
 **Owner:** sean galloway
 
-Owner 2026-10-16: "monitors output queue should be a gaxi_fifo_sync" (the
+Micro Architect 2026-10-16: "monitors output queue should be a gaxi_fifo_sync" (the
 hand-rolled queues wrapped free-running pointers and needed a power-of-two
 OUT_DEPTH; repo FIFOs take any depth).
 

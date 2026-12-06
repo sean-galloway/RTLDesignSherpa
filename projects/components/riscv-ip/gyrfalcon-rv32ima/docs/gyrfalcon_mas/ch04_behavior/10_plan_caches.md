@@ -27,7 +27,7 @@
 
 ## Decisions at review
 
-The owner's direction (2026-11-29): "follow the choices leading to the best performance."
+The Micro Architect's direction (2026-11-29): "follow the choices leading to the best performance."
 
 - **Stalls are per port, not global.** peregrine's cached build holds the whole core (`mem_wait`) on an I\$ or D\$ wait. An out-of-order core exists to overlap work, so here fetch waits on the I\$ while the machine runs on what it holds, and the LSU waits on amber while the ALUs, the other stations and commit continue. `mem_wait` stays an input for the cacheless DV top and is tied low in `gyrfalcon_top`.
 - **A store's bus error is imprecise (option a).** A store drains after it commits, so an error on its drain arrives when it and younger instructions have retired. It is reported like amber's failed write-back: platform interrupt 16 with `mbuserr`. Option (b), probing each store's line at execute, costs a D\$ access per store and was rejected.

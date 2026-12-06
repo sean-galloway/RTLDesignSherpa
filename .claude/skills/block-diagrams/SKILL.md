@@ -15,7 +15,7 @@ The rules that get violated most:
 - **Shape and fill name the class.** Interface rounded green, logic white,
   Registered double border blue, FSM diagonals peach, Storage cylinder
   lavender, pick trapezium gold, optional dashed. Classify from the RTL.
-- **A FIFO or skid child instance is a Storage cylinder** (owner, 2026-10-25),
+- **A FIFO or skid child instance is a Storage cylinder** (Micro Architect, 2026-10-25),
   whatever its output timing; the block whose outputs leave through it is
   Registered. See "Child instances" in the note.
 - **The key is GENERATED.** Render with `bin/render_block_diagram.py X.dot`

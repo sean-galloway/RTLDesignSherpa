@@ -3,7 +3,7 @@
 // per step group of the recommended sequence listed above the figure. With
 // CDC_ENABLE=1 the APB completer resets on presetn and the register block and
 // core on hpet_resetn (rtl/hpet/apb4_hpet.sv).
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

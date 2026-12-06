@@ -60,7 +60,7 @@ closure.
   current worst path is in the fill engine's staging-queue read pointer,
   not the lookup; whatever is added to c0/c1 must not become the new one.
 - No common-ip change (`l1_cpu_frontend`, `l1_repl`, the arrays) without
-  the owner's say; jet TASK-003 landed its two cycles in `jet_cpu_plane`
+  the Micro Architect's say; jet TASK-003 landed its two cycles in `jet_cpu_plane`
   and `jet_rsp_seq` alone.
 - Hit rows stay 1.00 from depth 4 (JP2); the response order contract (J4)
   and the MAS ch02/01 capture contract hold.

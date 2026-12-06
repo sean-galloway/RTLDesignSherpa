@@ -4,7 +4,7 @@
 **Status:** CLOSED 2026-10-18 -- delta tree byte-identical to its pre-DELTA-010 state; mesh regen (CXS then AXIS) reproduces it
 **Owner:** sean galloway
 
-Owner direction 2026-10-18: delta transports on the data network but never
+Micro Architect direction 2026-10-18: delta transports on the data network but never
 makes up data to send on it; anything a node generates goes on MonBus. The
 DELTA-010 advertisement was the node originating a packet, so it is removed:
 `CELL_CREDITS` and `TILE_IO_X/Y/Z` are gone from `bin/delta_mesh/cell.py`,

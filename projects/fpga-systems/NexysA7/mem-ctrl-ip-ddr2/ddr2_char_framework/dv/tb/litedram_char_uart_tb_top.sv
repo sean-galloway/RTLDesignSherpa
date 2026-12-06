@@ -29,7 +29,7 @@ module litedram_char_uart_tb_top #(
     parameter int UART_BAUD         = 18_750_000,   // -> CLKS_PER_BIT = 4
     parameter int UART_CLKS_PER_BIT = FPGA_CLK_HZ / UART_BAUD,
     // Generators per direction (the injectors); the perf proxy raises it with
-    // TEST_NUM_GEN so eight per direction can run at once (owner, 2026-10-22).
+    // TEST_NUM_GEN so eight per direction can run at once (Micro Architect, 2026-10-22).
     parameter int NUM_GEN           = 4
 ) (
     input  logic aclk,

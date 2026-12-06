@@ -5,7 +5,7 @@ summary: A plane's internal state (arrays, open rows, timers) never leaves the p
 
 # Plane boundaries carry registered snapshots, never combinational probes
 
-**Rule (owner, 2026-10-19; promoted to the handbook 2026-10-21):** a plane's
+**Rule (Micro Architect, 2026-10-19; promoted to the handbook 2026-10-21):** a plane's
 internal state -- FIFO arrays, entry registers, open-row images, timer
 counters -- never leaves the plane as a combinational input to another plane.
 What crosses a plane boundary is a **registered snapshot** (a record that

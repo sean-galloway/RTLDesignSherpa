@@ -111,7 +111,7 @@ distinct gaps here, not one.**
 
 ### Gap 1 -- NOT A GAP. Timeouts belong to the monitor, by design
 
-**Owner's decision, 2026-09-25: "Gap1 is on purpose. The monitor code takes
+**Micro Architect's decision, 2026-09-25: "Gap1 is on purpose. The monitor code takes
 care of timeouts."** This section previously called it an open defect. That was
 wrong and is retracted.
 

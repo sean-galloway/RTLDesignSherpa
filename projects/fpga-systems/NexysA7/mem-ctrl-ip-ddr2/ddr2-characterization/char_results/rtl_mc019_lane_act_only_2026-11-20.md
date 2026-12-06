@@ -8,7 +8,7 @@ linted, proved, built and A/B-run on the proxy. **It is not landed**: the lane
 carries 414-424 demand PREs per `col_ilv` run at the SKU, the model issues
 none, and removing them costs the read side of that cell 1.3 percent. The RTL
 is back at HEAD; the patched file is kept beside this record's session
-scratch (`mc_bank_pick_mc019.sv`) for the owner's decision (section 6).
+scratch (`mc_bank_pick_mc019.sv`) for the Micro Architect's decision (section 6).
 
 ## 1. The change
 
@@ -149,7 +149,7 @@ read side here is.
 
 The task's done-when is not met: the cells are not unchanged, by 1.3 percent
 on one family's read side at the SKU. The gain is 277 LUT (0.7 percent of the
-design) and nothing on timing. The decision is the owner's:
+design) and nothing on timing. The decision is the Micro Architect's:
 
 - take it: 277 LUT for -1.3 percent on `col_ilv` reads (about 10 MB/s on the
   board's 767 / 770 for that cell on `defaults` / `open_page`), with the

@@ -30,7 +30,7 @@ lanes (4 at `LINE_W = 32`). The float formats accumulate in fp32 and int8
 in int32. A bf16×bf16 product is **exact** in fp32 (8 × 8 significand
 bits fit in 24), so `math_bf16_fma` accumulates with one rounding per step
 and the bank rounds to the element format only when a result is presented.
-This is the production pattern (owner decision 2026-10-17, PRD §3).
+This is the production pattern (Micro Architect decision 2026-10-17, PRD §3).
 
 ## Structure
 

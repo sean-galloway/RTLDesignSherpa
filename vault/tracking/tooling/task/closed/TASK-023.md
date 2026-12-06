@@ -71,7 +71,7 @@ the session proceeds on the system interpreter with none of the tooling installe
 Louder than the DV case, but the same class: it does not refuse.
 
 So a fix must decide whether a worktree shares the main checkout's venv or
-requires its own. **That is the owner's call and the reason this is filed rather
+requires its own. **That is the Micro Architect's call and the reason this is filed rather
 than fixed.** Silently redirecting worktree sessions to the main venv would change
 behaviour for two live worktrees, and the shared-tree rule is to confirm before
 editing infrastructure every peer sources.

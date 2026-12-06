@@ -20,8 +20,8 @@ by construction rather than by discipline.
 
 ## Open
 
-- **TASK-001** — study IBM NorthPole for tile architecture ideas (networks, memory near compute, program distribution, flow control); owner rules on each idea
-- **TASK-002** — milestone M1: fully working tetrad on the FPGA (TILE_SPEC 12 ladder, owner direction 2026-10-19)
+- **TASK-001** — study IBM NorthPole for tile architecture ideas (networks, memory near compute, program distribution, flow control); Micro Architect rules on each idea
+- **TASK-002** — milestone M1: fully working tetrad on the FPGA (TILE_SPEC 12 ladder, Micro Architect direction 2026-10-19)
 - **TASK-003** — milestone M2: tile running in isolation (injectors) on the FPGA
 - **TASK-004** — milestone M3: rapids + tile working artificially (injectors/test data)
 - **TASK-005** — milestone M4: rapids + tile on real data and benchmarks

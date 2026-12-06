@@ -1,9 +1,9 @@
 # andesite-ddr4-lpddr4 bootstrap — design spec
 
 **Date:** 2026-10-03
-**Status:** brainstormed with the owner; approved to write the spec; amended 2026-10-03
+**Status:** brainstormed with the Micro Architect; approved to write the spec; amended 2026-10-03
 (the mem_ctrl_pkg design and family doctrine move to a family-level `docs/`, per
-the owner's review)
+the Micro Architect's review)
 **Deliverable of this tranche:** documentation only — the andesite HAS, then the
 MAS, then the kmap book. RTL bootstrap is a follow-on implementation plan, written
 after this spec via superpowers:writing-plans.
@@ -13,7 +13,7 @@ after this spec via superpowers:writing-plans.
 Start `projects/components/mem-ctrl-ip/andesite-ddr4-lpddr4/` — the DDR4/LPDDR4
 family memory controller — by taking as much as possible from scoria
 (`scoria-ddr3-lpddr3`), whose 24-FUB inventory, books, CSR flow, and verification
-apparatus are the immediate reuse pool. The owner-set sequencing is explicit:
+apparatus are the immediate reuse pool. The Micro Architect-set sequencing is explicit:
 **write the HAS, then the MAS, then the kmap book.**
 
 Success looks like: three committed, house-styled books under
@@ -24,7 +24,7 @@ and mode-register encodings — **plus a family-level `mem-ctrl-ip/docs/` seed**
 the shared-core design and doctrine — and the vault tasks that make the follow-on
 RTL work trackable.
 
-## 2. Scope decisions (owner answers, 2026-10-03)
+## 2. Scope decisions (Micro Architect answers, 2026-10-03)
 
 | Question | Decision |
 |---|---|
@@ -39,7 +39,7 @@ RTL work trackable.
 (one book, both memtypes, memtype enum), with the predecessor swapped: scoria
 inherited from pumice; andesite inherits from scoria.
 
-The owner chose **"shared core first" as spec-first**: `mem_ctrl_pkg` (two-bit
+The Micro Architect chose **"shared core first" as spec-first**: `mem_ctrl_pkg` (two-bit
 memtype, shared timing structs, the scoria/pumice migration plan with conditions)
 is the architectural foundation. Its **design lives at family level**
 (`mem-ctrl-ip/docs/`), not in any controller's book — a design that migrates two
@@ -175,9 +175,9 @@ contract workbook plus markdown renderings cited from MAS ch04 and HAS ch03.
 1. **Family docs seed** — `mem-ctrl-ip/docs/`: INDEX, `01_mem_ctrl_pkg.md`,
    `02_family_doctrine.md` (03/04 may stub with pointers in v0.1) → commit.
 2. **HAS v0.1** authored from the delta analysis ("no RTL exists" posture, as
-   scoria v0.1), ch5 referencing the family doc → owner review → commit.
-3. **MAS** → owner review → commit.
-4. **Kmaps** (generator + generated artifacts) → owner review → commit.
+   scoria v0.1), ch5 referencing the family doc → Micro Architect review → commit.
+3. **MAS** → Micro Architect review → commit.
+4. **Kmaps** (generator + generated artifacts) → Micro Architect review → commit.
 5. Each book: documentation header, index, mermaid diagram assets per
    `vault/handbook/authoring/spec-doc-standards.md` (no graphviz, no ASCII art);
    vault INDEX/ID updates land with the book that triggers them;

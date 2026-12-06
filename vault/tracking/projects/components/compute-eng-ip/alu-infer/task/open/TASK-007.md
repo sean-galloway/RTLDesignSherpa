@@ -7,7 +7,7 @@
 ## Why
 
 The alu-infer MAS carries eight open numeric-policy items. They are
-correctly triaged as bring-up questions (owner: latency calls happen once
+correctly triaged as bring-up questions (Micro Architect: latency calls happen once
 the ALU is on the FPGA), but they need one sweep so they don't fossilize.
 
 ## What
@@ -33,4 +33,4 @@ answer, or moved to a task of its own.
 
 ## Progress 2026-10-20
 
-M6 closed by implementation (func_sel[8:7] is the element-format field). M1, M3 and M4 recorded as built in MAS Table 6.4 (library NaN semantics, FTZ everywhere, raw element-pattern immediate), owner may override. M2 and M8 stay open for FPGA bring-up.
+M6 closed by implementation (func_sel[8:7] is the element-format field). M1, M3 and M4 recorded as built in MAS Table 6.4 (library NaN semantics, FTZ everywhere, raw element-pattern immediate), Micro Architect may override. M2 and M8 stay open for FPGA bring-up.

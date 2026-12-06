@@ -404,7 +404,7 @@ module axil5_slave_rd_mon
     logic [15:0] w_timeout_cnt;
     logic [15:0] w_perf_completed_count;
     logic [15:0] w_perf_error_count;
-    // Monitor tap: the FUB-side (backend) handshake (owner rule: monitors always
+    // Monitor tap: the FUB-side (backend) handshake (Micro Architect rule: monitors always
     // tap the FUB side, for timing -- same as axi5_slave_rd_mon). block_ready
     // still gates the upstream bus handshake, so a full table stalls the bus;
     // the watchpoint trails the gate by the skid depth, which the monitor's

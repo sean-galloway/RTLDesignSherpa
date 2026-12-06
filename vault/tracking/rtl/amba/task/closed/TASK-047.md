@@ -4,7 +4,7 @@
 **Status:** closed 2026-10-16
 **Owner:** sean galloway
 
-Owner 2026-10-16: CXS versions of the injectors the rapids FPGA systems use.
+Micro Architect 2026-10-16: CXS versions of the injectors the rapids FPGA systems use.
 
 ## Done
 

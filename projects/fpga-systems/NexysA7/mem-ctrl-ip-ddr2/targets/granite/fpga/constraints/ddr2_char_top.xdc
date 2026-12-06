@@ -268,7 +268,7 @@ set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *field_storage_reg
 ## page-policy timer and the pick need not meet a per-cycle deadline. Added
 ## 2026-10-30 for the 100 MHz merge-default build (granite TASK-003), where
 ## TIMINGS_RTP_RTW.tRTP -> the bank timers was 9 of the last 24 failing paths.
-## Accepted by the owner 2026-10-31. The contract it relies on: a TIMINGS_*
+## Accepted by the Micro Architect 2026-10-31. The contract it relies on: a TIMINGS_*
 ## write lands only with the controller idle (no queued or in-flight DRAM
 ## command); a host that retunes timings mid-traffic is outside it.
 set_false_path -from [get_cells -quiet -hier -filter {NAME =~ *field_storage_reg*TIMINGS_*}]
@@ -333,7 +333,7 @@ set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 4 [current_design]
 
 
 ##==============================================================================
-## Configuration CSRs are FALSE PATHS (owner, 2026-11-08: "all of the configs
+## Configuration CSRs are FALSE PATHS (Micro Architect, 2026-11-08: "all of the configs
 ## to the ddr2 logic are false paths").
 ##
 ## The host programs the controller's configuration registers -- JEDEC timings,
@@ -367,7 +367,7 @@ set_false_path -from [get_cells -hierarchical -regexp \
 
 ##==============================================================================
 ## Timing budget: the placement spread is paid for in the constraint, not in
-## the reading of the report (owner, 2026-11-08: "the config placement should
+## the reading of the report (Micro Architect, 2026-11-08: "the config placement should
 ## not be a coin flip. We must be able to predict the timing"). On this board
 ## the same netlist has landed within a 0.2 ns band of WNS across placer runs
 ## (granite sys100: +0.003 .. -0.159; pumice sys75 SKU: +0.083 .. +0.230). A

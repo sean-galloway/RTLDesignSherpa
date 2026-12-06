@@ -195,7 +195,7 @@ module axis5_slave_monlite
     logic        w_mon_tvalid;
     logic [15:0] w_timeout_cnt;
     logic        w_mon_busy;
-    // Monitor tap: the FUB-side handshake (owner rule: monitors always tap the
+    // Monitor tap: the FUB-side handshake (Micro Architect rule: monitors always tap the
     // FUB side, for timing -- the tap then never sits on the external bus I/O).
     // monitor-lite has no block_ready: a command that finds no free slot is
     // counted in refused_count, never stalled.

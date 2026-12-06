@@ -12,7 +12,7 @@
 //
 // Author: sean galloway
 // Created: 2026-10-17
-// Updated: 2026-10-19 -- tag-based alignment (owner ruling 2026-10-18) replaces
+// Updated: 2026-10-19 -- tag-based alignment (Micro Architect ruling 2026-10-18) replaces
 //          the alignment-timer mailbox: each issue takes an 8-bit tag, a FIFO
 //          tracks the tags in flight, and a result is offered only when every
 //          op of its tag group has arrived.

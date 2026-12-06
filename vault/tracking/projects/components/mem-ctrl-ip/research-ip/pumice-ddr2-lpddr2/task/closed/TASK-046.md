@@ -1,6 +1,6 @@
 # TASK-046: a perf-proxy family where the scheduling window matters (`mixed`)
 
-> Source: owner, 2026-10-23 ("Do 1/2/3"), item 2. The four stride
+> Source: Micro Architect, 2026-10-23 ("Do 1/2/3"), item 2. The four stride
 > families (incremental, row_major, col_major, col_major_interleaved) are
 > streams: all page hits or all page misses, one direction per phase. None
 > of them exercises what a scheduling window is FOR -- re-ordering a mix of

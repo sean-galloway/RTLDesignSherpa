@@ -1,6 +1,6 @@
 # TASK-045: FR-FCFS core -- bank preparation (the row command rides inside the column run)
 
-> Source: owner, 2026-10-23, after TASK-044 closed: "Pumice is supposed to
+> Source: Micro Architect, 2026-10-23, after TASK-044 closed: "Pumice is supposed to
 > be the research uber performant model ... every vendor in the world and
 > many research papers say FR-FCFS is highest performing. So either our
 > FR-FCFS design is broken or everyone is wrong", then "In these cases

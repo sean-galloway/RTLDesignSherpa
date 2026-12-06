@@ -42,7 +42,7 @@ any other dependent. Everything else issues.
 ## Two choices the review made
 
 The plan put M results on CDB1 behind the LSU, and multiplies in the
-same iterative unit as divides. At the plan review the owner's rule was
+same iterative unit as divides. At the plan review the Micro Architect's rule was
 "follow the choices leading to the best performance" (MAS Chapter 4),
 and both changed:
 

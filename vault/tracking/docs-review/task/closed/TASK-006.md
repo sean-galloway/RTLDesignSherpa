@@ -1,7 +1,7 @@
 # TASK-006: Enable Kimi from the cloud (key + egress)
 
 > Migrated 2026-09-27 from `vault/tracking/docs-review/open.md` as **DOCREV-005** (tooling TOOL-001). The flat page did not record a lane; this item was placed by hand. Body preserved as written -- only the H1 and this line are new.
-**Status:** CLOSED 2026-09-27 -- the owner confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
+**Status:** CLOSED 2026-09-27 -- the Micro Architect confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
 **Status (as filed):** open 2026-07-23 — prerequisite for running any new round off the workstation
 
 The scripts are endpoint-agnostic ([[kimi-review-rounds]]), but two things

@@ -458,7 +458,7 @@ module axil4_slave_rd_mon
             // Status outputs
             // block_ready stalls new ARs at s_axil_arready when the ocelus
             // FIFO is full (wire ANDed into the wrapper output below).
-            // The monitor taps the FUB (backend) side (owner rule: monitors always
+            // The monitor taps the FUB (backend) side (Micro Architect rule: monitors always
             // tap the FUB side, for timing), while this gate stalls the upstream
             // request; the two points are separated by the slave core's skid
             // buffer (SKID_DEPTH beats of lag), as in axi5_slave_*_mon.

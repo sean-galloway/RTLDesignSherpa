@@ -6,7 +6,7 @@
     // Wrapper gating contract. These properties are spliced into the module
     // body (just before endmodule) of the formal flow's temp copy of the RTL
     // by this directory's Makefile, so the RTL itself carries no assertions
-    // (owner rule) while the properties still see the real internal nets.
+    // (Micro Architect rule) while the properties still see the real internal nets.
     // They cannot live in the sby harness: a plain-Verilog harness cannot form
     // hierarchical references: `dut.w_block_ready` elaborated as an implicitly-declared
     // FREE wire, which made the old harness-side P6/P7 gating properties

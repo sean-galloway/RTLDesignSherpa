@@ -54,7 +54,7 @@ gatling's ISA contract is kestrel's (PRD 3): the same opcode map, the same trap/
 
 New for the barrel: `gatling_core` (the rotation, the per-context state and the stage registers), `gatling_regfile` (four register files in one block RAM) and `gatling_mem_bram` (one memory bank per context, the AXIL loader, per-context run and status). New for Xcell: `gatling_xcell` (the seven custom-0 instructions against each context's cell) and `gatling_tetrad` (the core, the Xcell unit and per context the cell's input memory, alu-infer ALU and result memory).
 
-## Owner decisions this build implements
+## Micro Architect decisions this build implements
 
 | Decision (PRD v0.3) | As built |
 |---|---|
@@ -62,6 +62,6 @@ New for the barrel: `gatling_core` (the rotation, the per-context state and the 
 | Program placement: separate | One 16 KB program/data bank per context, seen at every address |
 | Illegal instruction: context-lock | Every halt stops only its context; the other three keep running |
 | Scope: RV32I barrel first, Xcell next | Xcell built behind `XCELL_EN` (`gatling_xcell`, `gatling_tetrad`); the barrel-only builds keep it off and custom-0 illegal |
-| Xcell encoding and semantics (owner, 2026-11-26) | CFG on funct3 110 (I-type index); x0 is the ALU port for POP and PUSH; KICK / WAIT a one-shot barrier |
+| Xcell encoding and semantics (Micro Architect, 2026-11-26) | CFG on funct3 110 (I-type index); x0 is the ALU port for POP and PUSH; KICK / WAIT a one-shot barrier |
 
 : Table 1.2: PRD decisions realized in the RTL

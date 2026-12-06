@@ -77,7 +77,7 @@
 - **The Barrel Model** (`../barrel_model/barrel_model.md`) - Why four contexts
 - **common-rv32i MAS: rv32i_decode** (`../../../common-rv32i/docs/common_rv32i_mas/ch02_blocks/02_rv32i_decode.md`) - The shared decode, immediate generator, ALU and ISA package gatling instantiates
 - **KESTREL MAS** (`../../../kestrel-rv32i/docs/kestrel_mas/kestrel_mas_index.md`) - The single-cycle core that shares gatling's ISA contract
-- **GATLING PRD** (`../../PRD.md`) - Requirements and owner decisions
+- **GATLING PRD** (`../../PRD.md`) - Requirements and Micro Architect decisions
 - **Reading list** (`../../../references/microarchitecture-papers.md`) - The barrel's primary sources (entries 16-20) and the textbook chapters cited
 
 ---

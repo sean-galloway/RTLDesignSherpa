@@ -3,7 +3,7 @@
 #
 # Offline unit tests for the delta mesh standard-mode catalog
 # (bin/delta_mesh/tables.py): mode_image / mode_port for the ten standard
-# modes (spec sec. 5.4; modes 1-8 owner-confirmed 2026-10-13, mode 9 tetrad
+# modes (spec sec. 5.4; modes 1-8 Micro Architect-confirmed 2026-10-13, mode 9 tetrad
 # all-to-all K4 and mode 10 tile K4-of-tetrads added 2026-10-15), the
 # generalized check_acyclic route_fn validation, and the pinned minimal
 # images for the modes the DV suite exercises behaviorally (1 mesh,
@@ -76,7 +76,7 @@ def in_grid(dst, cfg):
 
 @pytest.mark.parametrize("mode_id", MODE_IDS)
 def test_mode_catalog_present(mode_id):
-    # Every owner-confirmed mode (spec sec. 5.4) builds an image over the
+    # Every Micro Architect-confirmed mode (spec sec. 5.4) builds an image over the
     # full representable dst space (2^(3*COORD_W) entries at qos 0, the
     # same convention as default_dor_image).
     cfg = CFG_4X4X1
@@ -162,7 +162,7 @@ def test_mode6_convergecast_to_root():
 
 
 # ------------------------------------------------------------------
-# Mode 9: tetrad all-to-all (K4) -- owner addition 2026-10-15
+# Mode 9: tetrad all-to-all (K4) -- Micro Architect addition 2026-10-15
 # ------------------------------------------------------------------
 # Every 2x2x1 tetrad is fully connected: the 4 perimeter edges over
 # +/-X/+/-Y (the DOR ports for a one-dimension mate) plus BOTH diagonals
@@ -249,7 +249,7 @@ def test_mode9_image_contains_p_dia_bits():
 
 
 # ------------------------------------------------------------------
-# Mode 10: tile all-to-all (K4 of tetrads) -- owner addition 2026-10-15
+# Mode 10: tile all-to-all (K4 of tetrads) -- Micro Architect addition 2026-10-15
 # ------------------------------------------------------------------
 # The four tetrads of a 2x2x1-tetrad tile (= 4x4x1 cells) are themselves
 # fully connected: edge-adjacent tetrads over the shared +/-X/+/-Y

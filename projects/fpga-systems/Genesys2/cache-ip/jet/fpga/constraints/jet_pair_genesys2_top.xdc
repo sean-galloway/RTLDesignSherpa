@@ -17,7 +17,7 @@ create_clock -period 5.000 -name sysclk_200 -waveform {0.000 2.500} [get_ports s
 
 ##==============================================================================
 ## Timing budget: the placement spread is paid for in the constraint, not in
-## the reading of the report (owner, 2026-11-08: "the config placement should
+## the reading of the report (Micro Architect, 2026-11-08: "the config placement should
 ## not be a coin flip. We must be able to predict the timing"). The DDR2 boards
 ## measured a 0.2 ns WNS band across placer runs of one netlist; this rig shows
 ## the same band (jet bins 10 -> 11, an unchanged write-address cone, landed at

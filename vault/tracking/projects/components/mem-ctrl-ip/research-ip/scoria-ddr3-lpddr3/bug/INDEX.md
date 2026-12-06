@@ -36,7 +36,7 @@ bin/check_task_ids.py, which rejected a table that counted it.
   BUG-001/BUG-002 fixes: pre-fix measures -1.850, so those gates cost 0.172 ns
   on a design already 1.85 ns short. The worst path is the arbiter's pick cone,
   85% route over 31 logic levels, which points at floorplanning. First time
-  scoria has been synthesised. **CLOSED 2026-10-10** — owner: 100 MHz was never
+  scoria has been synthesised. **CLOSED 2026-10-10** — Micro Architect: 100 MHz was never
   the target, so the premise is invalid and the bug closes under the
   "design point is restated" arm of its own Done-when. Measurements retained as
   the design's first timing characterization (they are ~+1.3 ns of positive

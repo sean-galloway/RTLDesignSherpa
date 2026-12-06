@@ -1,7 +1,7 @@
 # TASK-006: install a read fill as E when the response says the line is not shared
 
 **Priority:** P3
-**Status:** closed 2026-11-26 (behind a parameter, `READ_FILL_E`; filed 2026-11-25, owner: "File an amber task")
+**Status:** closed 2026-11-26 (behind a parameter, `READ_FILL_E`; filed 2026-11-25, Micro Architect: "File an amber task")
 **Owner:** TBD (filed from riscv-ip/peregrine-rv32im TASK-001 stage 4)
 
 ## Why

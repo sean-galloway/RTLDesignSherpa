@@ -3,7 +3,7 @@
 > Migrated 2026-09-27 from `vault/tracking/projects/components/fabric-gen-ip/apbx-xbar/closed.md` as **APBX-003** (tooling TOOL-001). The flat page did not record a lane; this item was placed by hand. Body preserved as written -- only the H1 and this line are new.
 **Status:** closed 2026-08-16 — decc2110 (thin core) + 6491f7df (generator)
 
-**Decision (owner, 2026-08-15):** a mixed pairing ignores parity. An
+**Decision (Micro Architect, 2026-08-15):** a mixed pairing ignores parity. An
 APB5 port talking to an APB4 port has parity ignored, gated by the same
 `MST_APB5`/`SLV_APB5` masks as the rest of the sideband. No new policy
 knob.

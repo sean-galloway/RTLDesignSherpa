@@ -11,7 +11,7 @@ Tetrad compute engine (barrel RV32I + Xcell), one engine per tetrad,
 
 | Task | Summary |
 |---|---|
-| [TASK-003](task/deferred/TASK-003.md) | Split the X stage to clock above 100 MHz; owner 2026-10-21: 100 MHz is good enough. Un-defers when a consumer needs more |
+| [TASK-003](task/deferred/TASK-003.md) | Split the X stage to clock above 100 MHz; Micro Architect 2026-10-21: 100 MHz is good enough. Un-defers when a consumer needs more |
 
 ## Closed
 

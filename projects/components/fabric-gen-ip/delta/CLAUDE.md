@@ -107,7 +107,7 @@ Parameters on the generated module: `DATA_WIDTH`, `DEST_WIDTH`, `ID_WIDTH`,
    memory-mapped fabrics see siblings `../bridge/` and `../lattice-apbx-xbar/`.
 4. **Filelist paths** in `rtl/filelists/*.f` are `$REPO_ROOT`-relative — keep
    them working from any cwd.
-5. **Do not resurrect the NoC** (`noc-ip/delta_spec/`) unless the owner
+5. **Do not resurrect the NoC** (`noc-ip/delta_spec/`) unless the Micro Architect
    explicitly asks for NoC work.
 6. **Mesh regeneration order: CXS first, then AXIS.** Both `--ifc` runs write
    the shared core `rtl/delta_mesh_cell.sv`; the CXS run (which needs

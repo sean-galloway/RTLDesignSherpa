@@ -1,6 +1,6 @@
 # TASK-050: granite area list from report 5.10 -- FIFO store, LPDDR2 compile-out, fixed timings, one match set, window variants
 
-> Source: owner, 2026-10-23 -- "please do 1/2/3/4 try 5 and see if it works
+> Source: Micro Architect, 2026-10-23 -- "please do 1/2/3/4 try 5 and see if it works
 > out", on the five-row list that closed section 5.10 of the mem-ctrl
 > recovery Phase 3 report (granite BANK_PICK vs LiteDRAM, area). Related:
 > recovery plan Phase 4 (the FIFO backend and the storage battery), TASK-049
@@ -57,7 +57,7 @@
    the perf proxy (`TEST_NUM_ENTRIES`, `TEST_STORE_BACKEND`,
    `TEST_BANK_FIFO_DEPTH`, `TEST_FIXED_TIMINGS`); `GRANITE_NUM_ENTRIES` /
    `GRANITE_BANK_FIFO_DEPTH` build knobs. Measured in report 5.11.
-6. **Seeds** (owner, same day: "ensure all three agents are seeded the
+6. **Seeds** (Micro Architect, same day: "ensure all three agents are seeded the
    same"): `perf_mixed_family.PERF_SEED` / `gen_seed` / `seed_fields` are
    the one seed source for the pumice, granite and LiteDRAM proxies; every
    family record carries `seed` + `gen_seeds` (mixed: `wr_seeds` /

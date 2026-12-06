@@ -1,6 +1,6 @@
 # The Access Model — Config Plane vs Override Plane
 
-Owner ruling (2026-10-11), the seed of this architecture:
+Micro Architect ruling (2026-10-11), the seed of this architecture:
 
 > riscv needs override control deep down. most other IP only need access
 > to their configs.

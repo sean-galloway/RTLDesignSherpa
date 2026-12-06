@@ -1,7 +1,7 @@
 # TASK-016: Buffer/CAM depth sizing rule vs pipeline + converter latency
 
 **Priority:** P3
-**Status:** CLOSED 2026-10-24 (grouped with TASK-014 by the owner: defaults derived from the rule, TOML overrides, documented)
+**Status:** CLOSED 2026-10-24 (grouped with TASK-014 by the Micro Architect: defaults derived from the rule, TOML overrides, documented)
 **Owner:** bridge
 **Filed:** 2026-10-11 from the interconnect-literature deep review (bridge citations commit e0be98508)
 
@@ -38,7 +38,7 @@ depths silently throttle throughput long before any deadlock.
 
 ## Done (2026-10-24)
 
-Owner's decision: group with TASK-014; the defaults become the rule's
+Micro Architect's decision: group with TASK-014; the defaults become the rule's
 minimum, every depth stays a TOML key, and both are documented.
 
 - `bin/bridge_pkg/sizing.py`: per-path fabric round trip summed from the

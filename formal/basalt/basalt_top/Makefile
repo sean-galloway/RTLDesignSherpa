@@ -34,7 +34,7 @@ include $(REPO_ROOT)/make/formal_flat.mk
 .PHONY: prove prove-bmc prove-cold prove-cold-bmc cover cover-cold init all clean
 
 # Unbounded (k-induction; p_proto_exokay abc pdr). T1 data integrity is not
-# proven formally (owner 2026-12-05; basalt_top.sby header). PROVE_BMC_TASKS: the bounded BMC of each converted
+# proven formally (Micro Architect 2026-12-05; basalt_top.sby header). PROVE_BMC_TASKS: the bounded BMC of each converted
 # group, kept as the fallback and for traces (basalt_top.sby header).
 # PROVE_COLD_TASKS: unbounded on the unmodified reset (every property);
 # prove_cold_bmc is the old bounded cold BMC of every property.

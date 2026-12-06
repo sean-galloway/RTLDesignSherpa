@@ -18,7 +18,7 @@ list; as filed:
 | `peakrdl_to_cmdrsp` | clk, cmd_addr, cmd_data, cmd_write, reg_addr |
 
 The gate cannot tell a stale rename from a deliberate illustration, which is why
-this is filed on the unit and not fixed from tooling: the owner decides per
+this is filed on the unit and not fixed from tooling: the Micro Architect decides per
 example. A stale example is fixed against the module header; a deliberate one
 (a planned design, a sketch) is marked so on the page, the way
 `axi4_dwidth_converter.md` states "Status: Planned - no RTL in this repository".

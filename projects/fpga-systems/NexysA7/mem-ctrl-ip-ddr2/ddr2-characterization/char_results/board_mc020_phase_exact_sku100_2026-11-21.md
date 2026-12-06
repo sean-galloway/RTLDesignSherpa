@@ -137,12 +137,12 @@ close-page cell and +13 .. +17 on the two bank_interleave bl4 cells.
 
 ## 6. Decisions and record
 
-- Owner's: adopt the phase-exact derivation as the host's default (every
+- Micro Architect's: adopt the phase-exact derivation as the host's default (every
   board number of the SKU's close-page presets moves by +35 .. +50 percent,
   the open-page ones by under one), or keep it behind `JEDEC_PHASE_EXACT=1`.
   The 81-cell board run and the memtest are the data; a soak at the new
   counters is the one check not run.
-- Owner's: the auto-precharge tRP as its own CSR field (section 5), the RTL
+- Micro Architect's: the auto-precharge tRP as its own CSR field (section 5), the RTL
   step this task would take next.
 - A tidy: `A7Leveling` / `PumiceMaster` derive their JEDEC set at construction,
   before `program_geometry` sets the DFI phases, so the smoke runs the

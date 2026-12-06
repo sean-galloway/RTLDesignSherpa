@@ -56,7 +56,7 @@
 # tripping the per-ID same-target gate on 31-58 percent of AR cycles; the
 # driver now partitions IDs per target (bridge_perf_patterns.open_loop),
 # which is what took the 4x4 from 0.61 to 0.98 of capacity at 1.4x offered.
-# The default is 0 -- the minimal fabric, by the owner's rule for every
+# The default is 0 -- the minimal fabric, by the Micro Architect's rule for every
 # depth -- so the unqueued fixtures keep the measured curve and are held to
 # KNOWN_UNIFORM_FLOOR past saturation: the cost of the minimum, documented,
 # not a defect waiting on a fix.

@@ -1,6 +1,6 @@
 ---
 title: Memory-controller store names
-summary: Name a mem-ctrl storage backend by its shape, never "the store" -- per-bank CAM store (pumice from MC-034 on), per-bank FIFO store (granite, gabbro), pooled CAM store (pumice before MC-034), entry store (granite's retired backend). Owner, 2026-12-04.
+summary: Name a mem-ctrl storage backend by its shape, never "the store" -- per-bank CAM store (pumice from MC-034 on), per-bank FIFO store (granite, gabbro), pooled CAM store (pumice before MC-034), entry store (granite's retired backend). Micro Architect, 2026-12-04.
 ---
 
 # Memory-controller store names
@@ -17,7 +17,7 @@ when you mean a whole backend.
 | **pooled CAM store** | two shared CAMs, read and write, of 16 entries each, holding every bank's commands | `mc_storage_plane` (`mc_rd_cmd_cam`, `mc_wr_data_cam`) | pumice before MC-034 |
 | **entry store** | a flat entry store with an N x N age matrix | `mc_xddr2_entry_store` | granite `STORE_BACKEND = 0`; not on the board |
 
-The name says FIFO, not age-FIFO (owner, 2026-12-05; it was "per-bank
+The name says FIFO, not age-FIFO (Micro Architect, 2026-12-05; it was "per-bank
 age-FIFO store" from 12-04). Age is an option of the queue, not its shape:
 with `HAS_AGE = 0`, which is the board build, granite's per-bank queues are
 `mc_bank_queue` and carry no age column at all. Either way each queue holds
@@ -30,7 +30,7 @@ By 2026-12-04, three controllers and four backends were all being called
 "the store". "Pumice's store" meant the pooled CAM store before MC-034 and
 the per-bank CAM store after it. "BANK_PICK" (a scheduler) was being used as
 shorthand for granite (a store plus a scheduler). That led to a wrong
-statement to the owner: "there is no BANK_PICK board build". Granite is the
+statement to the Micro Architect: "there is no BANK_PICK board build". Granite is the
 BANK_PICK build on the board; what did not exist was pumice with the
 BANK_PICK scheduler on its pooled CAM store.
 

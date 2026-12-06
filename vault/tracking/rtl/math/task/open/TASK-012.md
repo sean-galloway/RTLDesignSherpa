@@ -4,7 +4,7 @@
 **Status:** open
 **Owner:** TBD
 
-Owner-provided folder (2026-10-17): `/home/seang/Downloads/Vedic-ALU/` —
+Micro Architect-provided folder (2026-10-17): `/home/seang/Downloads/Vedic-ALU/` —
 seven PDFs. The question: does any technique in them earn a place in
 `rtl/math` (or honestly converge with something already there)? This is a
 mining task, not an implementation task: triage, compare against the
@@ -73,7 +73,7 @@ Off-topic here (one-line verdict each is enough; pointer, not analysis):
   (`Topic__AuthorYear.pdf`, verified open-access copy, indexed in that
   dir's `README.md`, citation lines in the consuming module's
   `docs/markdown/rtl-math/` page). If the folder disappears mid-task, ask
-  the owner before treating an unarchived paper as adopted.
+  the Micro Architect before treating an unarchived paper as adopted.
 - Any new module follows the family/generator conventions of `rtl/math`
   (filelists, `val/math` cocotb tests, golden-model discipline per the
   fp_testing/bf16_testing base classes).

@@ -459,7 +459,7 @@ class ControllerConfig:
     # not depend on the register's reset value.
     fast_rd:       bool = os.environ.get("TEST_FAST_RD", "1") != "0"
     # SCHED_POLICY.dir_mode (granite, memory-controllers MC-024): False = the
-    # symmetric direction register (the reset, the owner's "power up is the
+    # symmetric direction register (the reset, the Micro Architect's "power up is the
     # most generic setting"), True = read priority with SCHED_DIR_RP's
     # wr_starve / wr_burst (None = the reset 512 / 128). Written on every
     # config so a matrix is not order-dependent; a pumice map has no field
@@ -2421,7 +2421,7 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
         suite = [replace(sc, **sc_over) for sc in suite]
     # Profile-level Scenario SWEEP: one field, several values, every scenario
     # repeated per value with the value in its name (`half_pair_thr3`). The
-    # thread sweep (TASK-060, owner 2026-10-27) is the use: the same walk on
+    # thread sweep (TASK-060, Micro Architect 2026-10-27) is the use: the same walk on
     # 1..8 threads at once, to find where the combiners' merge window closes.
     if sc_sweep:
         for field, values in sc_sweep.items():
@@ -2496,7 +2496,7 @@ RUN_PROFILES: Dict[str, dict] = {
                        families=hbf.FAMILIES),
     "half_burst8": dict(configs=["defaults", "close_page", "open_page"], level="basic",
                         families=hbf.FAMILIES, sc_over=dict(threads=8)),
-    # The thread sweep (owner 2026-10-27): the pair walk (l0 h0 l1 h1 ...) and
+    # The thread sweep (Micro Architect 2026-10-27): the pair walk (l0 h0 l1 h1 ...) and
     # the oct walk on 1..8 threads at once, each thread in its own region of
     # the line, to find where pumice's combiners stop merging as the threads'
     # halves interleave at the port -- and, run on granite and LiteDRAM through
@@ -2506,7 +2506,7 @@ RUN_PROFILES: Dict[str, dict] = {
     "half_threads": dict(configs=["defaults", "close_page", "open_page"], level="basic",
                          families=(hbf.FAM_HALF_PAIR, hbf.FAM_HALF_OCT),
                          sc_sweep=dict(threads=tuple(range(1, 9)))),
-    # The gap sweep (owner 2026-10-29): the pair walk (l0 h0 l1 h1 ...), 512
+    # The gap sweep (Micro Architect 2026-10-29): the pair walk (l0 h0 l1 h1 ...), 512
     # pairs (1024 half transactions) on one thread, with a FIXED idle gap of
     # 0 clocks between consecutive transactions, then the same walk again at
     # 1, 2, ... 7 clocks: one cell per gap (`half_pair_gap3`). Unlike
@@ -2768,7 +2768,7 @@ RUN_PROFILES: Dict[str, dict] = {
                      concurrent=(1, 2)),
     # Everything: every preset x the full grid.
     "full": dict(configs="all", level="full", families=None),
-    # Every stream pattern the board injectors make (owner 2026-10-29, the
+    # Every stream pattern the board injectors make (Micro Architect 2026-10-29, the
     # granite-vs-LiteDRAM sweep): the four families at the full level
     # (burst_len 4/8/16, the OOO-id and gapped variants) under the three
     # presets a controller without pumice's scheduler CSRs still

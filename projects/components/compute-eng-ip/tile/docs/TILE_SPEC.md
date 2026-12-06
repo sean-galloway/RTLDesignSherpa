@@ -25,7 +25,7 @@
 
 # Tile — Compute Engine Tile Subsystem Specification
 
-**Version:** 1.8 (2026-10-19; §11.13/§11.14 tetrad control core and result flush — owner direction: gatling sequences the four alu-infer ALUs of its adjacent cells via `POP`/`PUSH` against the cell ALU issue/result contract, the cell slice-3 exec FSM stays the standalone bring-up driver with the same client contract, and gatling never originates config traffic; `Xcell FLUSH` programs the cell's `FLUSH_DEST`/`FLUSH_TAG` and triggers flush-and-send; §12 milestone ladder M1–M4 added). Carries 1.7 (2026-10-19; §5 MonBus per level — owner direction: every
+**Version:** 1.8 (2026-10-19; §11.13/§11.14 tetrad control core and result flush — Micro Architect direction: gatling sequences the four alu-infer ALUs of its adjacent cells via `POP`/`PUSH` against the cell ALU issue/result contract, the cell slice-3 exec FSM stays the standalone bring-up driver with the same client contract, and gatling never originates config traffic; `Xcell FLUSH` programs the cell's `FLUSH_DEST`/`FLUSH_TAG` and triggers flush-and-send; §12 milestone ladder M1–M4 added). Carries 1.7 (2026-10-19; §5 MonBus per level — Micro Architect direction: every
 cell emits one MonBus on AXI4-Lite, the tetrad merges every MonBus at its
 level (4 cells + the tetrad node) into one AXI4-Lite out, and the tile merges
 the 4 tetrads and the tile-level nodes (root 0, root 1) into one MonBus).
@@ -35,22 +35,22 @@ first data flit on both transports per the RAPIDS built implementation;
 §11.2 cell-traffic QoS rule — QoS 0 reserved for the node's own config
 plane, all cell-bound traffic rides QoS ≠ 0; `TILE_LAND_FLITS` home is the
 Hive top. Clarifications, no mechanism change. Carries 1.5 (2026-10-18; §11.13 tetrad control core **deferred** pending
-the cell — owner direction 2026-10-18, gatling-rv32i the leading
+the cell — Micro Architect direction 2026-10-18, gatling-rv32i the leading
 candidate; cell→cell grant mediation added to §10 open items; §11.3 internal/external ID on every node, §11.9-11.10
-credits — owner direction 2026-10-18: delta nodes are conduits for transit
+credits — Micro Architect direction 2026-10-18: delta nodes are conduits for transit
 and endpoints for what they consume, 32 RAPIDS credit counters, the
 advertisement window's saved legal-destination mask, and a cell's
 advertisement sent by its delta node from a parameter, then (same day) delta nodes only transport and never originate: a cell or core advertises for itself, nodes are legal by topology, and straps toward RAPIDS replace grants; §11.14 result flush to the tile I/O, delta must carry result data to `level` 3). Carries 1.4
 (tetrad control core recorded 2026-10-17; §11 adopted
 2026-10-16; cell integration decisions 2026-10-16; §11 proposal added
-2026-10-16; re-homed to compute-eng-ip 2026-10-15; v1.0 owner-defined
+2026-10-16; re-homed to compute-eng-ip 2026-10-15; v1.0 Micro Architect-defined
 2026-10-15)
 **Status:** Canonical microarchitecture definition for the compute-engine
 tile. **delta is the node** (`delta_mesh_cell`) — nodes collectively form
 the network; this document defines the tile IP that instantiates 16 of
 them. Where this document and `delta_has/ch07_mesh_network/01_hierarchy.md`
 disagree, this document wins — the hierarchy chapter predates the
-2026-10-15 owner decisions (tetrad/tile naming, real wrapper modules,
+2026-10-15 Micro Architect decisions (tetrad/tile naming, real wrapper modules,
 MonBus aggregation, this re-home). The working design record with full
 citations is
 [`docs/superpowers/specs/2026-10-13-delta-mesh-design.md`](../../../../../docs/superpowers/specs/2026-10-13-delta-mesh-design.md)
@@ -80,7 +80,7 @@ fabric-level Z stacking above one tile.
 | **Tile** | 2×2×1 tetrads = 4×4×1 cells (16) | `tile_top` (this IP) | the subsystem: full K4 at tetrad scale, tile-top MonBus, rapids attach |
 | **Fabric** | 4×4×K tiles | generated top | planar recursion; Z lives between tile layers |
 
-Owner-named 2026-10-15: "tetrad" (was "tile") and "tile" (was
+Micro Architect-named 2026-10-15: "tetrad" (was "tile") and "tile" (was
 "confluence").
 
 **Adopted 2026-10-16:** §11 refines this hierarchy — the tetrad is a
@@ -94,7 +94,7 @@ cell PRD
 self-contained IP whose only tie to delta is one node instantiated
 inside it.
 
-**Owner direction 2026-10-17:** each tetrad additionally carries **one
+**Micro Architect direction 2026-10-17:** each tetrad additionally carries **one
 RV32I control core** (kestrel-class, `CORE_FLAVOR`-swappable) at its
 tetrad node's local port — the control agent for the tetrad's four
 cells, defined with its duties and boundaries in
@@ -106,7 +106,7 @@ originator. SERV is unchanged in its Ocelus observability role. See
 
 ## 3. Connectivity
 
-Connectivity is the **same K4 clique at both scales** — the owner's
+Connectivity is the **same K4 clique at both scales** — the Micro Architect's
 figure [`assets/3d-mesh-tile.drawio`](assets/3d-mesh-tile.drawio) draws
 it: four fully meshed cells inside the tetrad, four fully meshed
 tetrads inside the tile.
@@ -152,14 +152,14 @@ wrapper-only description above is kept for the decision trail; module
 boundaries for the adopted shape are part of the tile RTL planning and
 follow the cell PRD's block structure.
 
-**Owner direction 2026-10-17:** the tetrad module also instantiates the
+**Micro Architect direction 2026-10-17:** the tetrad module also instantiates the
 tetrad's **control core** — one kestrel-class RV32I core (this IP)
 attached at the tetrad node's local port, per §11.13 and alu-infer PRD
 §5.
 
 ## 5. Observation (MonBus aggregation)
 
-Owner decision 2026-10-15; refined by owner direction 2026-10-19. One
+Micro Architect decision 2026-10-15; refined by Micro Architect direction 2026-10-19. One
 MonBus leaves each level, and each level merges **every** MonBus source at
 that level, nodes included, not only the level below:
 
@@ -206,7 +206,7 @@ cell plays for the amber harness).
   (`TDATA/TVALID/TREADY/TLAST` + header sideband in `TUSER`), with the
   optional AMBA 5 TSTRB/TWAKEUP/TPARITY richness carrying over from
   flat mode unchanged.
-- **CXS migration (owner plan, 2026-10-15)**: rapids gains a CXS
+- **CXS migration (Micro Architect plan, 2026-10-15)**: rapids gains a CXS
   interface variant — a separate model, `rapids_cxs`, replacing its AXIS
   interfaces — and delta's network ports move to CXS to match. Sequencing:
   rapids_cxs first (a working AXIS model exists to diff against), then
@@ -231,7 +231,7 @@ P_DIA/P_DIA2 (emitted in every build) their enabling hardware.
 
 ## 8. Rapids attachment
 
-Hive configuration (owner, 2026-10-15): one or more tiles — only one
+Hive configuration (Micro Architect, 2026-10-15): one or more tiles — only one
 for now — connect to a **single** rapids DMA at boundary cells' local
 ports; any boundary cell can be the attachment. With the CXS migration
 (§6), this link is the first CXS hop.
@@ -242,7 +242,7 @@ cell's local port. Its descriptors, buffers and channel state survive a
 root failover (§11.4); the cell↔rapids protocols (packet header,
 end-to-end credits, straps) are §§11.5–11.10.
 
-**Status (owner, 2026-10-18):** rapids is the DMA running data in and
+**Status (Micro Architect, 2026-10-18):** rapids is the DMA running data in and
 out of the tile; RTL **in progress** on a separate lane, alongside the
 delta backbone (an agent is building that).
 
@@ -264,7 +264,7 @@ Decided 2026-10-16 (was §11): the hierarchical tile of §11.1 (tetrad
 routing nodes, two roots, root mux, tile I/O); the packet header and
 payload types (§11.2, §11.5); the destination coordinate (§11.3);
 end-to-end credits with boot advertisement, per-destination counters,
-and straps gating cell→rapids traffic (§§11.9–11.10, owner direction
+and straps gating cell→rapids traffic (§§11.9–11.10, Micro Architect direction
 2026-10-18, replacing grants); credit-return
 batching as a per-cell config with default N=1 (cell PRD §6).
 
@@ -299,7 +299,7 @@ Still open (see the milestone ladder in §12):
 - Tetrad control core (§11.13): the 2026-10-19 ruling records gatling
   sequencing the four cell ALUs and no config origination; the
   `KICK`/`WAIT`/`FLUSH` encoding, local memory map, and program-load
-  conventions remain cell/tetrad MAS work. **Deferred** (owner direction
+  conventions remain cell/tetrad MAS work. **Deferred** (Micro Architect direction
   2026-10-18): the engine is defined after the cell is fully defined and
   working; gatling-rv32i is the leading candidate (§11.13).
 - Multi-path routing and failover (§11.15, delta DELTA-013): fully adaptive
@@ -313,7 +313,7 @@ modes 9–10 diagonal ports, Task 6c) has landed in
 
 ## 11. Hierarchical tile, root nodes, addressing (ADOPTED 2026-10-16)
 
-**Status: ADOPTED, owner decision 2026-10-16.** Where §§2–4 and §8
+**Status: ADOPTED, Micro Architect decision 2026-10-16.** Where §§2–4 and §8
 still carry the pre-adoption wrapper wording, this section is the
 decision record and wins. Residual open sub-items are listed in §10.
 
@@ -346,7 +346,7 @@ produced it:
 | 4 | `desc` | A cell-issued RAPIDS source descriptor (§11.11) |
 | 5-7 | reserved | - |
 
-Delta QoS classes (owner clarification 2026-10-18): QoS 0 is **reserved
+Delta QoS classes (Micro Architect clarification 2026-10-18): QoS 0 is **reserved
 for the delta node's own config plane** — a node consumes any head flit
 with `dst == POS && qos == 0` as route-table config and never ejects it
 to its local port. All cell-bound traffic (`cfg`, `prog`, `mem`,
@@ -358,7 +358,7 @@ demux dispatches by the tile header's `ptype` (§11.5), never by QoS.
 
 | Field | Width | Meaning |
 |---|---|---|
-| `ext` | 1 | Which of the node's two IDs (owner direction 2026-10-18): 0 = internal, the node itself; 1 = external, what is attached at its local port |
+| `ext` | 1 | Which of the node's two IDs (Micro Architect direction 2026-10-18): 0 = internal, the node itself; 1 = external, what is attached at its local port |
 | `level` | 2 | 0 = cell-level node, 1 = tetrad node, 2 = root node, 3 = tile I/O (RAPIDS) |
 | X | `COORD_W` (4) | Cell: its X. Tetrad: its group's X (the cell X with the low bit dropped). Root: root 0 or 1. Tile I/O: reserved. |
 | Y | `COORD_W` (4) | Cell: its Y. Tetrad: its group's Y. Root and tile I/O: reserved. |
@@ -366,7 +366,7 @@ demux dispatches by the tile header's `ptype` (§11.5), never by QoS.
 
 : Proposed destination coordinate, `{ext, level, X, Y, Z}`, 15 bits at COORD_W = 4
 
-- **Every node has an internal and an external ID** (owner direction
+- **Every node has an internal and an external ID** (Micro Architect direction
   2026-10-18). The internal ID (`ext` = 0) is the node itself: its routing
   tables, its configuration, the buffer for packets addressed to it. The
   external ID (`ext` = 1) is what is attached at its local port: at a
@@ -433,7 +433,7 @@ Proposed packing, for a transport that carries the header as data:
 
 : Proposed header packing
 
-Two headers, two owners (owner clarification 2026-10-18): this tile
+Two headers, two owners (Micro Architect clarification 2026-10-18): this tile
 header is a **payload** header — the first data flit of the packet. It is
 distinct from delta's **route header**, which delta owns and which rides
 `TUSER` of the head beat on AXI4-Stream (§11.6). Consumers that need the
@@ -457,13 +457,13 @@ delta's:
 | AXI4-Stream (delta ports today) | `TUSER` of the head beat, as delta does now | First data beat of the packet (`tdata[127:0]` of beat 0) |
 | CXS (RAPIDS CXS tops; delta ports after the migration in §6) | Per delta's CXS port mapping (delta migration, §6) | The data of the first flit of the packet |
 
-Binding (owner clarification 2026-10-18): the earlier "AXIS: `TUSER` of
+Binding (Micro Architect clarification 2026-10-18): the earlier "AXIS: `TUSER` of
 the head beat" wording for the *tile* header is superseded — on AXIS,
 `TUSER` carries only delta's route header. Until delta ports move to CXS,
 a cell on an AXIS local port sees: `TUSER` = delta route header,
 beat-0 `tdata` = tile header, then payload beats.
 
-**Beat-chained header (owner ruling 2026-10-18):** every link keeps its
+**Beat-chained header (Micro Architect ruling 2026-10-18):** every link keeps its
 own data width; the 128-bit tile header occupies the first
 `ceil(128/DW)` payload beats of the packet, LSB-first (on a 64-bit link:
 beat 0 = header `[63:0]`, beat 1 = header `[127:64]`). No link widens
@@ -510,7 +510,7 @@ Link credits (CXS `CRDGNT` / `CRDRTN`) cover one hop and carry no address,
 so they cannot say anything about a cell's buffer. End-to-end credits are
 packets instead.
 
-**delta nodes only transport** (owner direction 2026-10-18). A node carries
+**delta nodes only transport** (Micro Architect direction 2026-10-18). A node carries
 every packet on the data network, and `credit` packets on their own
 interface, and holds no credit state for it: only the
 hop-level flow control it already has. A node never originates a packet on
@@ -521,7 +521,7 @@ credits, and it must never stall what is addressed to it. End-to-end credits
 belong to what is attached at a node's local port, under the node's
 external ID: a cell, or a tetrad's control core (gatling).
 
-1. RAPIDS's source half keeps **64 credit counters** (owner direction
+1. RAPIDS's source half keeps **64 credit counters** (Micro Architect direction
    2026-10-18), one per destination index `{ext, n}`: the internal and the
    external ID of every node. A tile uses at most 42 (22 internal: 16
    cell-level nodes, 4 tetrad nodes, 2 root nodes; 20 external: 16 cells, 4
@@ -564,7 +564,7 @@ the packet whose flits it frees, so a cell returning credits to RAPIDS always
 addresses `level` 3, and a credit return from RAPIDS goes to the cell or
 core whose packet it consumed.
 
-**Credits toward RAPIDS: straps, not grants** (owner direction
+**Credits toward RAPIDS: straps, not grants** (Micro Architect direction
 2026-10-18). A cell or core must never send into the sink port without
 guaranteed space: flits that cannot drain stall in the routers and block
 everything behind them, credit packets included. The space is fixed by
@@ -598,7 +598,7 @@ guaranteed space at its destination and always drains.
 
 Requirements this places on the implementation:
 - **Deadlock:** a credit must never wait behind data that is itself
-  waiting for credits. Credits have their own interfaces (owner
+  waiting for credits. Credits have their own interfaces (Micro Architect
   2026-10-18), separate from data, so this holds by construction.
 - **RAPIDS:** the sink-to-source credit path inside the core, the 64-entry
   counter table (filled by the advertisements), the advertisement window and
@@ -611,7 +611,7 @@ Requirements this places on the implementation:
   returns; they consume what is addressed to them without stalling.
   `credit` packets travel on their own interface.
 
-**Hazard rules** (owner direction 2026-10-18):
+**Hazard rules** (Micro Architect direction 2026-10-18):
 - **Always return credits.** Every packet RAPIDS consumes returns its full
   credit, including one it discards (bad header, bad tag, disabled channel).
   No path consumes a packet silently.
@@ -649,7 +649,7 @@ the counts cannot drift from the hardware.
 **Boot:**
 1. After reset every cell and control core sends one `set` credit packet to
    `level` 3, under its external ID, carrying its full input-buffer size in
-   flits (owner direction 2026-10-18: the cell or core originates it; a
+   flits (Micro Architect direction 2026-10-18: the cell or core originates it; a
    delta node never does). RAPIDS's external counters start at 0, so RAPIDS
    cannot send to a cell or core that has not advertised. delta nodes do not
    advertise: they are legal by topology.
@@ -659,7 +659,7 @@ the counts cannot drift from the hardware.
    and the sink port always accepts them.
 4. The advertisement doubles as the cell's or core's "alive": RAPIDS
    accepts strap traffic only from a sender that advertised in the window.
-5. **Legal destinations** (owner direction 2026-10-18). RAPIDS opens an
+5. **Legal destinations** (Micro Architect direction 2026-10-18). RAPIDS opens an
    advertisement window when it leaves reset. When the window closes, every
    node's internal ID is legal, and every external counter still at 0 marks
    an **illegal** destination: nothing there advertised, whether an absent
@@ -699,7 +699,7 @@ advertisement replaces RAPIDS's view of it.
 ### 11.11 Cell-issued descriptors
 
 A tetrad's control core (gatling) can make RAPIDS read memory and send the
-data to a cell by handing RAPIDS a complete source descriptor (owner
+data to a cell by handing RAPIDS a complete source descriptor (Micro Architect
 direction 2026-10-18: gatling creates the descriptors). It is a pull: the
 core asks, the RAPIDS source half does the read and the send.
 
@@ -718,7 +718,7 @@ core asks, the RAPIDS source half does the read and the send.
 4. The source half reads `src_addr` and sends the data, with a header built
    from the descriptor, out of the source port to the destination it names.
 
-Flow control (owner 2026-10-18): there is one descriptor queue, feeding the
+Flow control (Micro Architect 2026-10-18): there is one descriptor queue, feeding the
 schedulers. `desc` packets land in an intake FIFO as deep as the descriptor
 credits handed out (a parameter); the intake FIFO is muxed into the put side
 of the descriptor queue, beside the memory fetch path. A core sends a `desc`
@@ -743,16 +743,16 @@ Built in the byte-granular RAPIDS behind `TILE_HDR` = 1 (default 0; needs
 | Straps toward RAPIDS (§11.9, §11.11) | Not built: no per-cell landing space (`TILE_LAND_FLITS`), no `desc` intake queue, no credit returns from RAPIDS; RAPIDS ignores class-1 credits (rapids TASK-027) |
 | Status | CSRs: `SNK.TILE_STATUS` and `SRC.TILE_DESC_DROPPED` (W1C), `SNK.TILE_COUNTS`, and for credits `SRC.TILE_LEGAL_DEST_LO` / `_HI` / `SRC.TILE_CREDIT_STATUS`; the same values on the top-level `sts_tile_*` ports |
 
-### 11.13 Tetrad control core (owner direction 2026-10-17; deferred 2026-10-18; ruling 2026-10-19)
+### 11.13 Tetrad control core (Micro Architect direction 2026-10-17; deferred 2026-10-18; ruling 2026-10-19)
 
-**Deferral (owner direction 2026-10-18):** the tetrad engine is defined
+**Deferral (Micro Architect direction 2026-10-18):** the tetrad engine is defined
 **after the cell is fully defined and working** — the cell is the lowest
-module (cell PRD v0.3 §1). The owner-authored
+module (cell PRD v0.3 §1). The Micro Architect-authored
 [`gatling-rv32i`](../../../riscv-ip/gatling-rv32i/PRD.md) barrel-core
 PRD (2026-10-17) is the leading candidate, with kestrel-class remaining a
 candidate flavor via `CORE_FLAVOR`.
 
-**Owner ruling 2026-10-19:** gatling sequences the four **alu-infer**
+**Micro Architect ruling 2026-10-19:** gatling sequences the four **alu-infer**
 ALUs of its adjacent cells. Each barrel context's `POP` presents operands
 to the cell ALU's issue handshake, and `PUSH` retires result lines; the
 cell's slice-3 exec FSM remains the standalone bring-up driver with the
@@ -770,7 +770,7 @@ the tile records it:
   tetrad node's local port into the core. Its firmware load rides the
   existing `prog` payload type (§11.2) — in-band like everything else.
 - **In-band everything, no config origination.** All data, config, and
-  programming for the tile blocks arrive with the delta traffic (owner
+  programming for the tile blocks arrive with the delta traffic (Micro Architect
   ruling 2026-10-17). The core does not originate config traffic: the
   cells' programming (`FUNC_SEL`, `OP_LINES`, …) arrives in-band
   addressed to each cell (`level = 0`), carried by the stream. The core
@@ -791,7 +791,7 @@ the tile records it:
   four cells, without sixteen instruction streams. A tetrad steps as
   4 cells × 2 bf16 lanes = 8 bf16 lanes.
 
-### 11.14 Result flush to the tile I/O (owner direction 2026-10-18; defined 2026-10-19)
+### 11.14 Result flush to the tile I/O (Micro Architect direction 2026-10-18; defined 2026-10-19)
 
 Delta **must** be able to carry a cell's result data to `level` 3, the tile
 I/O, and so into RAPIDS. It is the path computed results leave the tile by:
@@ -801,7 +801,7 @@ I/O, and so into RAPIDS. It is the path computed results leave the tile by:
    hardware.
 2. **Command.** Gatling sends a flush command to the result drain
    controller in each cell it applies to. **Gatling tells the cell the
-   destination** (owner direction 2026-10-18): the cell does not choose it
+   destination** (Micro Architect direction 2026-10-18): the cell does not choose it
    and does not need to know where RAPIDS attaches.
 3. **Drain.** The controller pushes the cell's result memory out through
    the packetizer: write-format packets (`op` = 0) to `{ext 0, level 3}`,
@@ -811,7 +811,7 @@ I/O, and so into RAPIDS. It is the path computed results leave the tile by:
    sink strips the header and delivers the data by tag into that sink
    channel, which writes it to memory.
 
-**Flush instruction (owner ruling 2026-10-19):** gatling PRD v0.2 adds the
+**Flush instruction (Micro Architect ruling 2026-10-19):** gatling PRD v0.2 adds the
 `Xcell FLUSH` custom instruction: `funct3 = 011`, `rs1[14:0]` = drain
 destination coordinate, `rs1[18:15]` = sink-channel tag. The instruction
 programs the cell's `FLUSH_DEST` / `FLUSH_TAG` and triggers the cell's
@@ -859,7 +859,7 @@ hazards, worked in DELTA-013, are recorded where they bite:
 
 ## 12. Milestones
 
-Owner direction 2026-10-19: the tile work is staged so that the cell and
+Micro Architect direction 2026-10-19: the tile work is staged so that the cell and
 tetrad are proven before rapids and real data are brought in.
 
 | Milestone | What is proven |
@@ -872,7 +872,7 @@ tetrad are proven before rapids and real data are brought in.
 ## References
 
 - [`docs/superpowers/specs/2026-10-13-delta-mesh-design.md`](../../../../../docs/superpowers/specs/2026-10-13-delta-mesh-design.md) — working design record (§2 architecture, §5.4 mode catalog).
-- [`3d-mesh-tile.drawio`](assets/3d-mesh-tile.drawio) — owner's K4-at-both-scales figure.
+- [`3d-mesh-tile.drawio`](assets/3d-mesh-tile.drawio) — Micro Architect's K4-at-both-scales figure.
 - [`delta_has/ch07_mesh_network/`](../../../fabric-gen-ip/delta/docs/delta_has/ch07_mesh_network/) — the node/network chapters in delta's HAS (cell/flit, routing, flow control, QoS, multicast, modes, observability, verification).
 - [`noc-ip/delta_spec`](../../../noc-ip/delta_spec) — the aspirational NoC draft this subsystem grew out of.
 

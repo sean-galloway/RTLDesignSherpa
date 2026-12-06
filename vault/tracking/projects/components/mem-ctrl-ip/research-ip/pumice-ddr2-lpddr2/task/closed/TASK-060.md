@@ -1,6 +1,6 @@
 # TASK-060: injectors issue half the DFI burst, addresses alternating bl-hi, bl-lo, bl-hi, bl-lo
 
-> Source: owner, 2026-10-24, while TASK-059 was in progress: "to do: have the
+> Source: Micro Architect, 2026-10-24, while TASK-059 was in progress: "to do: have the
 > injectors issue 1/2 the dfi BL and the address are in bl-hi, bl-lo, bl-hi,
 > bl-lo". Related: TASK-049 (eight injectors), the char engine's address
 > generator (`char_gen_unit`, `program_wr_engine` / `program_rd_engine` with
@@ -8,10 +8,10 @@
 > legal-AxLEN quantum (`AXI_BEATS_PER_BURST`).
 
 **Priority:** P2
-**Status:** closed 2026-11-02 (active from 2026-10-25; owner: "please fix this in pumice and validate it in sim. Then gather the data.")
+**Status:** closed 2026-11-02 (active from 2026-10-25; Micro Architect: "please fix this in pumice and validate it in sim. Then gather the data.")
 **Owner:** TBD
 
-## What is asked (owner, 2026-10-24/25)
+## What is asked (Micro Architect, 2026-10-24/25)
 
 Injector transactions of HALF a DFI burst each, and a rotation index
 `i = 0..7` that sets how far apart the two halves of one DRAM burst arrive:
@@ -72,7 +72,7 @@ index spreads them.
 Pumice only: granite's FIFO store has no match port and no business
 growing one.
 
-## The four board patterns (owner, 2026-10-25, after the one-thread knee)
+## The four board patterns (Micro Architect, 2026-10-25, after the one-thread knee)
 
 "On the board, I want four new patterns: one with l0, h0, l1, h1, etc; one
 like this except do all 8. Then two super versions where the delay between
@@ -220,7 +220,7 @@ rewrite changed structurally, each a candidate for the clean-up: strobes
 moved from the BRAM word into flops (N_SRAM_SLOTS x BL x SW = 256 FF plus the
 per-beat OR), the fill queue widened from {slot} to {merge, bank, row, col,
 id, qos, slot}, the fetch-time strobe snapshot into the skid tags, the
-per-entry merge state, and the done queue in the drain's valid path. Owner's direction: run at 50
+per-entry merge state, and the done queue in the drain's valid path. Micro Architect's direction: run at 50
 MHz now (profile `PUMICE_SYS_50`, closes with 0 failing), then clean this up
 under his guidance -- no redesign on my own. The
 combiner's own cost is +598 LUT and ~2 000 endpoints in the CAMs around -0.6
@@ -252,7 +252,7 @@ per clock with every pair merged into one DRAM burst. The sweeps are
 gap-bound (mean 3.5 idle clocks per transaction) and identical across
 configs. Timing of this bitstream: WNS -5.376 ns, 3 050 failing endpoints
 (the done-queue room is now in the drain's valid path) -- see BUG-032 for
-the base miss; the owner's direction (12:38) is to run pumice at whatever
+the base miss; the Micro Architect's direction (12:38) is to run pumice at whatever
 frequency closes for now, so a 66.67 MHz build (`PUMICE_SYS_75=0`) of this
 text follows.
 
@@ -275,7 +275,7 @@ cell; the engines count their own beats. To confirm in sim with the hist
 total exposed (the proxy record does not carry it yet) before the meter is
 touched -- a harness item, not a controller one.
 
-## 50 MHz bring-up point (owner 13:05: "get this shit running at 50MHz")
+## 50 MHz bring-up point (Micro Architect 13:05: "get this shit running at 50MHz")
 
 `PUMICE_SYS_50=1` profile added (ddr2_char_top.sv + create_project.tcl: VCO
 800 MHz, sys 50, DRAM CK 100 MHz -- below the DDR2 125 MHz minimum, a bring-up
@@ -288,7 +288,7 @@ OK with the same merge counts as at 75 and 66.67 MHz (open_page half_pair
 char and half_burst all pass. The merge ratios are identical at all three
 clocks, as they should be: the commit window is counted in controller cycles.
 
-**Reader levelled with the writer (owner, 13:28: "the read injector needs all
+**Reader levelled with the writer (Micro Architect, 13:28: "the read injector needs all
 of the same updates"):** `axi4_master_rd_crc_check` gets `GAP_WIDTH` and
 `char_gen_unit` drives it from `gap << gap_shift` like the writer (the
 reader had ignored `gap_shift`); unit cell `wide_gap`, docs, TB class. Rd
@@ -298,7 +298,7 @@ cycles -- a rerun of the same build gave 111 again, so that is run-to-run
 jitter of the short 64-transaction cells (one refresh in or out of a
 111-cycle window), not the change. Timing claims use the 16 000-burst cells.
 
-## Read combiner (2026-10-27, owner: "Fix the read cam so those aggregate")
+## Read combiner (2026-10-27, Micro Architect: "Fix the read cam so those aggregate")
 
 **Mechanism.** Every live `mc_rd_cmd_cam` entry is a read that has not
 issued (issue frees the entry), so an insert whose `{bank,row,col}` equals a
@@ -412,7 +412,7 @@ mismatched bytes; the cells carry the known 1:1 histogram under-count
 at 75 MHz" above). Standard smoke profile unchanged to +-0.1 MB/s on all
 eight cells (open_page incremental 380.5 / 381.9 of 400).
 
-## Thread sweep: where aggregation stops (2026-10-27, owner: "lo0 hi0, lo1 hi1 ... moving 1-8 threads at once offset")
+## Thread sweep: where aggregation stops (2026-10-27, Micro Architect: "lo0 hi0, lo1 hi1 ... moving 1-8 threads at once offset")
 
 **Correction first.** Every board bitstream in this area (pumice build-perf,
 granite target, LiteDRAM flow) carries FOUR injectors per direction
@@ -603,14 +603,14 @@ its design point and 9 ns off 100 MHz, both route-bound.
 Same shape as the 7-injector 50 MHz cone (arbiter `r_wr_pop` ->
 `r_wr_col_q` / `pre_q` / `act_q`): the per-entry queue recompute off the
 other direction's pop is the deepest thing in the controller, and every
-class is route-bound (logic 3 ns, route 10-16 ns). Owner, same day: "the
+class is route-bound (logic 3 ns, route 10-16 ns). The Micro Architect, same day: "the
 levels are fine; it's the routing that's killing us" -- the 75 MHz build's
 2,935 core paths average 2.2 ns of LUT and 12.0 ns of wire (85 percent);
 single nets cost 6-7 ns: the read CAM's `w_rd_sch_v` (66 loads), its row
 bits (24 loads), the arbiter's `w_rd_sch_row`. CAM-to-arbiter distance and
 fanout, on a 75 percent part shared with the harness, are the problem. Red on
 `debug/05_pumice_axi_to_scheduler` is this table. Clean-up of the arbiter
-and CAM structure is the owner's call (standing instruction), not this task's.
+and CAM structure is the Micro Architect's call (standing instruction), not this task's.
 
 ## Gates
 
@@ -646,7 +646,7 @@ Re-gated on 2026-11-02 HEAD: pumice `make clean-all && run-all-func-both`
 pumice's 75 MHz design point by 5.6 ns and 100 MHz by 9.0 ns, route-bound in
 the arbiter per-entry queues and the bank-timer -> write-CAM cone (timing
 census above); it ships at 50 MHz (+0.029 ns). Restructuring the arbiter and
-CAM for that is the owner's call (standing instruction), not a follow-on of
+CAM for that is the Micro Architect's call (standing instruction), not a follow-on of
 this task. The combiners are parameters, so a 75 MHz pumice build can drop
 them.
 

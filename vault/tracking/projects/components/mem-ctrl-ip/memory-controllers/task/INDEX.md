@@ -14,7 +14,7 @@
 
 - **MC-036** -- granite pops head-1 of a bank queue (a row hit behind a row-miss head issues first):
   `mc_bank_queue` port, `mc_bank_fifo_store` neighbour bits recomputed at the join, a head-1 class in
-  `mc_cmd_arb_bank`, knob default 0 until measured. Granite follow-up of rtl/amba TASK-051 (owner
+  `mc_cmd_arb_bank`, knob default 0 until measured. Granite follow-up of rtl/amba TASK-051 (Micro Architect
   2026-12-05). [open/MC-036.md](open/MC-036.md).
 - **MC-030** -- bank address hashing on DDR3 / DDR4 (scoria, andesite):
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
@@ -29,7 +29,7 @@ None.
 
 - **MC-026** -- the bank_interleave write levels: the model reaches the RTL's
   ~518 level only with `ref_drain_pb`, in the wrong proportion (26 / 40 against
-  6 / 16). Filed out of MC-023 item 3 and deferred 2026-11-26 (owner).
+  6 / 16). Filed out of MC-023 item 3 and deferred 2026-11-26 (Micro Architect).
   [deferred/MC-026.md](deferred/MC-026.md).
 
 - **MC-027** -- re-run the SKU board set on a bitstream with the tREFI period
@@ -47,7 +47,7 @@ None.
   DROPPED 2026-11-20 on the measurement -- the lane carries ~420 demand PREs
   per `col_ilv` run the model never issues (its stand-in auto-precharges);
   removing them costs that read side 1.3 percent for 277 LUT and no timing.
-  Owner's call: take or drop (`char_results/rtl_mc019_lane_act_only_2026-11-20.md`).
+  Micro Architect's call: take or drop (`char_results/rtl_mc019_lane_act_only_2026-11-20.md`).
   Dropped: no timing gain, 277 LUT against a measured loss.
 
 ## Closed
@@ -96,7 +96,7 @@ None.
   selection out of the classify cone; build-time pick modes). Step (b), hit /
   sibling flags in the CAM, parked until the research configuration has to
   close 75 MHz on the board. Deferred 2026-11-08.
-  CLOSED 2026-11-25 (owner: complete for now); step (b) refiles only if the
+  CLOSED 2026-11-25 (Micro Architect: complete for now); step (b) refiles only if the
   research configuration must close. [closed/MC-009.md](closed/MC-009.md).
 
 - **MC-022** -- the granite fire cone had no margin at 100 MHz. Closed
@@ -116,7 +116,7 @@ None.
 
 - **MC-024** -- the read-priority direction register: a runtime mode of
   the pick core's register (no read cap, write holds capped at `wr_burst`,
-  a write turn after `wr_starve` starved cycles). Owner's decisions
+  a write turn after `wr_starve` starved cycles). Micro Architect's decisions
   2026-11-24: knobs reset 512 / 128 (mixed cell 299 / 454, union 599
   against 555; 140 MB/s of writes while reads hold the bus), `dir_mode`
   resets 0 (power-up is the most generic setting); benchmarks report each
@@ -143,7 +143,7 @@ None.
   ACTIVE 2026-11-21, step 1 landed: the slot forms price at 0.0; the tax was the
   host derivation's one-CK phase margin; phase-exact counters board-validated
   (col_major writes +10 / +7 / +4.5, close-page presets +35 .. +50, 0 mismatched
-  in 81 cells) behind `JEDEC_PHASE_EXACT=1`. Owner: the default, and the
+  in 81 cells) behind `JEDEC_PHASE_EXACT=1`. Micro Architect: the default, and the
   auto-precharge tRP field (`char_results/board_mc020_phase_exact_sku100_2026-11-21.md`).
   CLOSED 2026-11-22: decision 2 built (`TIMINGS_RP_AP`; the model's
   sequenced self-close first, 55 / 2 with no RTL change; board +21 on
@@ -219,7 +219,7 @@ None.
   `col_major_interleaved` / `row_thrash`, pumice 682 -> 768 (same pool);
   board sys100 `GRANITE_NUM_ENTRIES=16` +0.034 ns / 0 EP, +913 LUT, writes
   688 -> 768-770 level with reads, `mixed` swaps shape between presets
-  (-> MC-016). SKU default stays 8, the owner's call. Closed 2026-11-13.
+  (-> MC-016). SKU default stays 8, the Micro Architect's call. Closed 2026-11-13.
 - **MC-014** -- a row lane on granite's bank-pick core (dual issue):
   `mc_bank_pick` DUAL_ISSUE, the plane's `a2_*`, granite_core / top / CSR
   plumbing, `GRANITE_DUAL_ISSUE=1` board builds. Sim reads 686 -> 774 / 687

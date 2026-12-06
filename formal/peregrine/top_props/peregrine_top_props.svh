@@ -2,7 +2,7 @@
 // projects/components/riscv-ip/peregrine-rv32im/rtl/top/peregrine_top.sv
 // before endmodule by formal/peregrine/top_props/Makefile (FLAT_SPLICE), so
 // the properties see the wrapper's internal nets while the RTL carries no
-// assertions (owner rule).  riscv-ip/peregrine-rv32im TASK-001 stage 5.
+// assertions (Micro Architect rule).  riscv-ip/peregrine-rv32im TASK-001 stage 5.
 //
 // The D-side wrapper contract (TASK-001 stages 4 and 7): every load or
 // store the core retires was accepted exactly once by its target, and a

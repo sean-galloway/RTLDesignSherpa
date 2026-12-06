@@ -1,7 +1,7 @@
 # TASK-008 — Ocelus observability on granite and pumice
 
 **State:** closed · **Area:** product-ip/granite-ddr2-lpddr2 (with pumice; the plane is common-ip) · **Opened:** 2026-11-01 · **Closed:** 2026-11-01
-**Source:** owner, 2026-11-01: "add ocelus to granite/pumice ... use the single
+**Source:** Micro Architect, 2026-11-01: "add ocelus to granite/pumice ... use the single
 axil wr port out transmit version", and "make sure internal events use ocelus
 for debug/internal error info". Scope agreed: lite monitors, config in RDL
 CSRs, RTL + sim (no board harness change).
@@ -51,7 +51,7 @@ CSRs, RTL + sim (no board harness change).
   1 970), read monitor 1 025, write monitor 1 305, arbiter 312, mc_monlite
   211. The `MON_*` registers cost ~280 FF in the CSR block at HAS_MON 0 too.
 
-## Board (2026-11-02, owner: "put granite on the board with light ocelus checks")
+## Board (2026-11-02, Micro Architect: "put granite on the board with light ocelus checks")
 
 - Build knob `GRANITE_HAS_MON=1` (create_project.tcl -> granite_char_top ->
   harness -> macro). The macro answers `m_axil_mon` with a write-ack sink:

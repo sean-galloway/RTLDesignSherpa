@@ -31,7 +31,7 @@ doctrine only — **no RTL lives here**. Each falcon-ladder rung realizes this
 definition in its own RTL, per the suite doctrine "rungs do not share RTL —
 each core is the cleanest possible example of its level"
 ([`riscv-ip/README.md`](../../riscv-ip/README.md)).
-**Queue:** realization waits behind **cell → gatling** (owner priority
+**Queue:** realization waits behind **cell → gatling** (Micro Architect priority
 2026-10-18); the drop-in structure lands when this definition is built.
 
 ---

@@ -6,7 +6,7 @@
 
 ## Why
 
-Ratified 2026-10-17 (owner): "when loading a new function into the ALU
+Ratified 2026-10-17 (Micro Architect): "when loading a new function into the ALU
 pipeline an 8-bit tag is assigned common to all ops that must happen in
 parallel; a FIFO tracks that; valid for each op only asserts when all of the
 valids using that tag are ready." This is the alignment architecture for

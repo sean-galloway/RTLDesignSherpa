@@ -68,7 +68,7 @@ header fields are:
 : Table 4.2: Result-packet header fields
 
 **MAS decision on transport:** The packetizer uses the `TILE_SPEC`
-§11.6 two-header model with the beat-chained header rule (owner ruling
+§11.6 two-header model with the beat-chained header rule (Micro Architect ruling
 2026-10-18 — every link keeps its own width):
 
 - The delta route header is placed in `TUSER` of the head beat.
@@ -168,7 +168,7 @@ OP_next = (OP + 1) mod OUT_DEPTH
 `CTRL.soft_reset` clears both pointers to 0 and clears `IRQ_STATUS`.
 Software may also seed them through AXIL or `cfg` writes.
 
-### Gatling as the Cell ALU Sequencer (owner ruling 2026-10-19)
+### Gatling as the Cell ALU Sequencer (Micro Architect ruling 2026-10-19)
 
 **MAS decision:** The slice-3 `cell_exec_fsm` remains the standalone
 bring-up driver for the cell, preserving the same POP → issue → PUSH
@@ -184,7 +184,7 @@ drain.
 - `CFG`/`ECTX`/`KICK`/`WAIT` carry tetrad-level context and control.
 
 Gatling never originates config traffic that belongs in the cell's
-`cfg` stream; cell programming remains in-band per the standing owner
+`cfg` stream; cell programming remains in-band per the standing Micro Architect
 ruling 2026-10-17. The gatling PRD v0.2 owns the `Xcell` instruction
 encodings (`CFG`, `POP`, `PUSH`, `ECTX`, `FLUSH`, `KICK`, `WAIT`).
 
@@ -221,7 +221,7 @@ in-flight groups. Each op's `result_valid` asserts only when *every*
 were scheduled together finish together, and the elastic pipeline's
 per-op readiness is gated to the group boundary.
 
-Rationale (owner ruling): if two ops are scheduled in the same clock
+Rationale (Micro Architect ruling): if two ops are scheduled in the same clock
 they should finish at the same time, and the scheduler programs the
 valid/ready behavior it wants (including feedback cases) through this
 tag grouping rather than through pipeline-depth matching. This takes

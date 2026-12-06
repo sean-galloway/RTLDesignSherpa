@@ -1,6 +1,6 @@
 # TASK-049: injector address modes -- a two-dimensional walk and an LFSR index (`row_thrash`, `random`)
 
-> Source: owner, 2026-10-23 -- "You mentioned different traffic patterns
+> Source: Micro Architect, 2026-10-23 -- "You mentioned different traffic patterns
 > friendly only to fr-fcfs. Can the injectors be updated to create those?"
 > and "please make the injector updates." Related: TASK-046 (`mixed`, the
 > two-thread form of the same conflict), TASK-045 (why the stream families

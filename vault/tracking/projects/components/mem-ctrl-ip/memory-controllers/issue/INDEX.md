@@ -33,7 +33,7 @@ None.
 
 - **ISSUE-013** -- multi-generator char cells checked only reader 0 (4,186 board rows), and 1w+2r regions
   overlapped the writer (220 rows). CLOSED 2026-12-05: the host checks every launched reader and keeps regions
-  inside the device; pumice fr38 is clean across every reader; owner waived the granite and gabbro re-runs (DDR3
+  inside the device; pumice fr38 is clean across every reader; the Micro Architect waived the granite and gabbro re-runs (DDR3
   focus). [closed/ISSUE-013.md](closed/ISSUE-013.md).
 - **ISSUE-012** -- FR-FCFS writes 10 % behind BANK_PICK on bank_interleave col_major AxLEN 16. CLOSED
   2026-12-05: `PRE_HOLD_HIT` (a demand PRE no longer closes a row with a live same-row sibling); board
@@ -45,13 +45,13 @@ None.
   out-of-range guard holds banks for 2x the largest CSR, tRFC/tZQCS full 16-bit, granite tRC/tRAS reset
   values 31. [closed/ISSUE-010.md](closed/ISSUE-010.md).
 - **ISSUE-009** -- three pumice board cells bimodal per programming. CLOSED 2026-12-05, no action
-  (owner): compare them within one programming. [closed/ISSUE-009.md](closed/ISSUE-009.md).
+  (Micro Architect): compare them within one programming. [closed/ISSUE-009.md](closed/ISSUE-009.md).
 
 - **ISSUE-008** -- a rare one-cycle draw survives refresh alignment: one
   board row in 263 differed by a cycle at the same `REF_ALIGN` offset
   (`defaults row_major_bl4`, 269,754 vs 269,753). Filed 2026-11-25 from
   MC-022's board check. 
-  CLOSED 2026-11-25, no action (owner): repeat a lone one-cycle row
+  CLOSED 2026-11-25, no action (Micro Architect): repeat a lone one-cycle row
   before believing it. [closed/ISSUE-008.md](closed/ISSUE-008.md).
 
 - **ISSUE-007** -- the `bank_interleave` row-hit cells at the phase-exact

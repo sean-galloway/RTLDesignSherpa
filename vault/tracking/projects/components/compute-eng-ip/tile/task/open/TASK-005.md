@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner direction 2026-10-19: the top of the ladder (TILE_SPEC 12). Real
+Micro Architect direction 2026-10-19: the top of the ladder (TILE_SPEC 12). Real
 workloads, real numbers: the tile computes actual inference data through
 rapids and produces benchmark results worth charting.
 

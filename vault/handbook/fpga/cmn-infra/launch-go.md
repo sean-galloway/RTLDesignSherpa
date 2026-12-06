@@ -5,7 +5,7 @@ summary: Every FPGA environment starts all its engines with ONE register write; 
 
 # Launch with one GO
 
-**Rule (owner, 2026-11-27): every FPGA environment has a GO bit.** The host
+**Rule (Micro Architect, 2026-11-27): every FPGA environment has a GO bit.** The host
 stages every engine's configuration, then ONE register write starts all the
 engines a measurement runs, in the same harness cycle. An engine's own start
 bit is never how a multi-engine measurement launches.

@@ -106,5 +106,5 @@ gives -- it fails as it should. That measurement artifact is its own finding and
 filed as [[TASK-023]].
 
 Also settled while verifying this: the venv `env_python` activates for THIS repo
-reports 0.6.8 from both `pip` metadata and `__version__`, so the owner's swap-in
+reports 0.6.8 from both `pip` metadata and `__version__`, so the Micro Architect's swap-in
 of the published wheel is correct and consistent.

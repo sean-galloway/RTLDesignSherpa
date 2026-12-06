@@ -121,7 +121,7 @@ def _granite_bus(bridge):
 
 def test_dir_mode_programs_granite_and_refuses_read_priority_on_pumice():
     """memory-controllers MC-024: SCHED_POLICY.dir_mode + SCHED_DIR_RP on granite (reset 0 and 512 / 128, the
-    owner's choices); pumice has only the symmetric register -- False is a no-op there, True raises rather than
+    Micro Architect's choices); pumice has only the symmetric register -- False is a no-op there, True raises rather than
     measuring the wrong mode under the right name."""
     gb = _MockBridge()
     g = _granite_bus(gb)["pumice"]
@@ -141,7 +141,7 @@ def test_dir_mode_programs_granite_and_refuses_read_priority_on_pumice():
 
 
 def test_granite_regmap_resets_the_direction_register_generic():
-    """The owner's 2026-11-24 rule: power-up is the most generic setting -- dir_mode resets 0 (symmetric), and
+    """The Micro Architect's 2026-11-24 rule: power-up is the most generic setting -- dir_mode resets 0 (symmetric), and
     the read-priority knobs reset to the chosen 512 / 128."""
     import ddr2_char as dc
     import runpy

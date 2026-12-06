@@ -25,7 +25,7 @@
 
 # ALU-INFER — Cell Inference ALU Product Requirements Document
 
-**Version:** 0.50 (2026-10-18 — **revs pinned at 0.50 per owner, "for
+**Version:** 0.50 (2026-10-18 — **revs pinned at 0.50 per the Micro Architect, "for
 now,"** while the ALU heads to the board; this rev accumulates every
 ruling to date). Accumulated since the v0.3 base: **tag-based elastic
 alignment** (§4 invariant 3) — each loaded invocation takes an 8-bit tag,
@@ -35,11 +35,11 @@ ready; tags stay inside the block and the seam keeps its two valid/ready
 pairs only; enables the §7 growth item (deep-pipelining the multiplier /
 FMA rows with the adder's `PIPE_STAGE_*` pattern). **Tetrad-engine
 deferral / gatling ruling 2026-10-19** (§5) — the per-tetrad core is
-defined after the cell is fully defined and working; the owner-authored
+defined after the cell is fully defined and working; the Micro Architect-authored
 gatling-rv32i barrel-core PRD is the **selected sequencer** for its
-tetrad (kestrel is not a candidate: it stays the simple standalone single-cycle rung and never issues alu-infer, owner 2026-10-20). **Port-width correction** — operand ports stay `LINE_W` each
+tetrad (kestrel is not a candidate: it stays the simple standalone single-cycle rung and never issues alu-infer, Micro Architect 2026-10-20). **Port-width correction** — operand ports stay `LINE_W` each
 (one line per side, both captured in the same clock); the earlier
-"widening" was a line-vs-lane mis-count. **Owner accept-and-defer** — M7
+"widening" was a line-vs-lane mis-count. **Micro Architect accept-and-defer** — M7
 and `acc_ctrl` accepted as drafted; per-row latency work deferred to FPGA
 bring-up (M8). **Elastic-pipeline interface** — valid/ready at both ends,
 backpressure freezes the alignment tracking, II=1 while draining, no
@@ -69,7 +69,7 @@ result-memory lines. It is an *inference* ALU — the arithmetic a neural-networ
 needs (add, multiply, fused accumulate, min/max, threshold, ReLU-family
 activations), not a general-purpose ISA datapath.
 
-**Component base (owner direction 2026-10-17): the implementation is built
+**Component base (Micro Architect direction 2026-10-17): the implementation is built
 mostly from the `math_bf16_*` family of
 [`rtl/math/`](../../../../rtl/math/)** — the repo's existing brain-float
 arithmetic library. Nearly every v1 function row has a block there (adder,
@@ -78,14 +78,14 @@ set), so the ALU is the math library's inference consumer the same way the
 falcon suite's garuda rung is its IEEE-fp32 consumer. Rows without a bf16
 block (copy, and the compare *mask* packing) are wires and glue.
 
-Placement (owner decision 2026-10-17, updated 2026-10-20): this directory
+Placement (Micro Architect decision 2026-10-17, updated 2026-10-20): this directory
 holds the product definition, verification doctrine, the RTL
 (`rtl/`, SystemVerilog), and its cocotb unit tests (`dv/tests/`) —
 organized like the repo's other component areas (the dma-ip/stream
 pattern: flat RTL with per-block filelists and a lint master, a four-line
 area Makefile, and a discoverable `dv/tests` suite). The
 [`cell/`](../cell/README.md) component integrates the block as the cell's
-"ALU" element (gatling replaced the execution FSM as its driver, owner
+"ALU" element (gatling replaced the execution FSM as its driver, Micro Architect
 ruling 2026-10-19): the cell filelists include this block's
 filelist, and cell-level tests will verify it with the memories,
 packetizer, and credit logic it serves.
@@ -99,7 +99,7 @@ packetizer, credit/grant logic, and the delta node (all cell PRD territory).
 
 ## 2. Element model
 
-Owner direction 2026-10-17: a **32-bit line is read as 2×bf16 elements** —
+Micro Architect direction 2026-10-17: a **32-bit line is read as 2×bf16 elements** —
 two 16-bit brain-float lanes — and the function array is built from
 `math_bf16_*` blocks. bf16 keeps fp32's 8-bit exponent and truncates the
 mantissa to 7 bits, which is why the library's inference blocks (and the
@@ -109,7 +109,7 @@ configured function applies to every element in the line **in parallel**
 (2 lanes per 32-bit line), and wider lines (cell PRD §12) scale the lane
 count, never the element width.
 
-**Supersession, reconciled.** Cell PRD §4's element-width note (owner,
+**Supersession, reconciled.** Cell PRD §4's element-width note (Micro Architect,
 2026-10-16) defined B4/B8/B16/B32 *integer* widths; that note is superseded
 by this bf16 model. The cell PRD was updated to match on 2026-10-17 — the
 B4–B32 integer model is not planned (a companion integer mode is deferred,
@@ -164,7 +164,7 @@ exist): leaky-relu / gelu / sigmoid / silu / tanh activations
 the element-width field is **reserved** under this model (bf16 is the only
 v1 element width); its final disposition is §8.
 
-### Function-set roadmap (owner ruling 2026-10-19)
+### Function-set roadmap (Micro Architect ruling 2026-10-19)
 
 The v1 rows 0–7 in the table above stand unchanged. Row additions after
 FPGA bring-up, in priority order (all three implemented 2026-10-20 as
@@ -198,12 +198,12 @@ the `err_opcode` status pulse added 2026-10-20):
 
 | Signal group | Direction | Width | Notes |
 |---|---|---|---|
-| `op_line_a`, `op_line_b` | in | LINE_W each | operands — the function's `OP_LINES` count is across both ports (1 for copy/relu: the A line only; 2 for binary/mac: the A line and the B line); both lines are presented **in the same clock** and captured at the issue edge (owner ruling 2026-10-17: two ops scheduled in the same clock finish at the same time) |
+| `op_line_a`, `op_line_b` | in | LINE_W each | operands — the function's `OP_LINES` count is across both ports (1 for copy/relu: the A line only; 2 for binary/mac: the A line and the B line); both lines are presented **in the same clock** and captured at the issue edge (Micro Architect ruling 2026-10-17: two ops scheduled in the same clock finish at the same time) |
 | `threshold_imm` | in | 16 (bf16) | immediate operand for opcode 6 |
 | `func_sel` | in | 9b | {opcode, sub-op, reserved} — the legacy element-width field is reserved (§3) |
 | `acc_ctrl` | in | — | accumulator clear / hold / accumulate (opcode 4 state) |
 | `result_line` | out | LINE_W | one line per invocation for all v1 rows (2 bf16 lanes, fp32-rounded at drain for opcode 4) |
-| `result_flags` | out | LINE_W | opcode-6 mask — one bit per lane, packed low (M5 closed 2026-10-17, owner ruling); zero for other rows |
+| `result_flags` | out | LINE_W | opcode-6 mask — one bit per lane, packed low (M5 closed 2026-10-17, Micro Architect ruling); zero for other rows |
 | `valid` / `ready` | in handshake | 1/1 | elastic issue: the invocation enters the row pipeline when `valid && ready`; `ready` deasserts only under downstream backpressure, so a new invocation may be accepted **every clock** while the output drains (II=1); the issuer holds `valid` and its operands/config stable while `ready` is low |
 | `result_valid` / `result_ready` | out handshake | 1/1 | elastic retire: each result is offered at its row's natural latency (MAS Table 2.6; the retired mailbox's uniform `ROW_LATENCY` is gone) and held with stable data until accepted; results retire strictly in issue order |
 
@@ -222,7 +222,7 @@ Invariants:
    output drains continuously. Quick rows compute in parallel at their
    natural speed and the block's alignment mechanism delays their
    presentation — no padded pipe stages on fast rows. **Tag-based
-   alignment (owner ruling 2026-10-18):** when an invocation is loaded it
+   alignment (Micro Architect ruling 2026-10-18):** when an invocation is loaded it
    takes an 8-bit tag, common to all ops that must execute in parallel; a
    FIFO tracks the tags in flight, and an op asserts its valid only when
    every op of its tag group is ready — the join yields group-aligned,
@@ -236,7 +236,7 @@ Invariants:
    **Scheduler-paced feedback.** Whenever results feed back — opcode 4's
    chain today, any future recurrence — the scheduler owns the pace
    entirely: it shapes the `valid` stream and obeys `ready`, and the
-   ALU makes no autonomous pacing decisions (owner ruling 2026-10-17).
+   ALU makes no autonomous pacing decisions (Micro Architect ruling 2026-10-17).
    **No tags on this seam** — the tags above live inside the block; seam
    flow control is the two valid/ready pairs alone, with no error signal.
    Steady state, un-stalled, is one invocation per clock regardless of depth.
@@ -245,7 +245,7 @@ Invariants:
 
 ## 5. Control interface — gatling issues the ALU; in-band everything
 
-**Owner ruling 2026-10-19:** gatling sequences the four ALUs of its
+**Micro Architect ruling 2026-10-19:** gatling sequences the four ALUs of its
 adjacent cells. The [`gatling-rv32i`](../../riscv-ip/gatling-rv32i/PRD.md)
 barrel RV32I core runs one context per cell; a context's program presents
 operands to the cell's alu-infer issue handshake and retires result lines
@@ -254,7 +254,7 @@ keeps its elastic valid/ready seam and tag-alignment contract (§4)
 unchanged, and makes no pacing decisions of its own.
 
 The tile blocks take **all data, config, and programming in-band on delta**
-(owner ruling 2026-10-17). Configuration rides with the data as `cfg`
+(Micro Architect ruling 2026-10-17). Configuration rides with the data as `cfg`
 packets (cell PRD §3) and the cell's demux writes its register map from the
 stream — **the stream is the programmer**. Consequences:
 
@@ -315,10 +315,10 @@ and the cell-PRD items.
   pipeline it with the adder's `PIPE_STAGE_*` pattern. Mixed row depths
   then stay II=1 with in-order retirement under the tag-based alignment
   ruling (§4 invariant 3), which "naturally takes care of the elastic
-  nature" (owner 2026-10-18). A single lane's serial MAC dependency is
+  nature" (Micro Architect 2026-10-18). A single lane's serial MAC dependency is
   arithmetic, not implementation — pipelining does not change it.
 - **Activation expansion** (gelu, sigmoid, silu, tanh, leaky-relu) —
-  library blocks exist; table rows once an owner priority calls for them.
+  library blocks exist; table rows once a Micro Architect priority calls for them.
 - **Reciprocal / divide, exp2 / log2, int8 drain, format conversions** —
   library blocks exist (§3 growth list); same path.
 - **fp8 element lanes** — `math_fp8_e4m3_*` / `math_fp8_e5m2_*` families
@@ -350,7 +350,7 @@ and the cell-PRD items.
 - **Immediate encoding** for opcode 6 (`threshold_imm` as a raw bf16 bit
   pattern vs a small int compared after convert).
 - **Result-flag line format** for opcode 6 — **closed 2026-10-17**
-  (owner ruling): per-lane 1-bit mask, packed low in the `LINE_W`
+  (Micro Architect ruling): per-lane 1-bit mask, packed low in the `LINE_W`
   line (M5).
 - **`FUNC_SEL` element-width field disposition** — **closed 2026-10-20 by
   implementation:** `func_sel[8:7]` is the element-format field (0 bf16,

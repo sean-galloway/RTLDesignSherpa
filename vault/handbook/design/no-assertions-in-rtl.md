@@ -5,7 +5,7 @@ summary: SVA lives in formal/ bindings, never inside a module; the RLB arc reint
 
 # No assertions in RTL
 
-**Rule (owner's standing decision, 2026-09-03): a synthesizable module carries
+**Rule (Micro Architect's standing decision, 2026-09-03): a synthesizable module carries
 no `assert`, `assume`, `cover` or `property` statement, guarded or not.**
 Properties belong in the external `formal/<area>/<block>/formal_<block>.sv`
 binding. If formal cannot express a contract, state it in the module header as

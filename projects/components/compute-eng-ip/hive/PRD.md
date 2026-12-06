@@ -120,12 +120,12 @@ architecture; `docs/hive_mas/` for block internals.
 
 ### 3.2 Resource Budget (NexysA7 100T)
 
-**FPGA Target:** Xilinx Artix-7 XC7A100T-1CSG324C; **clock: 75 MHz** for every HIVE domain (HIVE-C, engine monitor, Delta), owner 2026-11-25
+**FPGA Target:** Xilinx Artix-7 XC7A100T-1CSG324C; **clock: 75 MHz** for every HIVE domain (HIVE-C, engine monitor, Delta), Micro Architect 2026-11-25
 
 | Component | LUTs | FFs | DSPs | BRAM (36Kb) | Notes |
 |-----------|------|-----|------|-------------|-------|
 | **Block 1: HIVE-C Controller** | 1,400 | 900 | 0 | 8 | VexRiscv "Small" config |
-| **Block 2: Engine Monitor (1 gatling, 4 contexts)** | 1,900 | 1,750 | 0 | 5 | gatling_core 1,066 + gatling_mem_bram 799 LUTs as measured on gatling's Nexys A7 board build (closed at 100 MHz, above HIVE's 75 MHz); FFs are the whole board top's 1,742, an upper bound; BRAM at 4 KB per context (`MEM_WORDS=1024`, SERV's 2+2 KB): 4 banks + 1 register-file tile. 4 KB is the size for now (owner, 2026-11-25); it is one parameter, and the BRAM column follows it (gatling's 16 KB default is 17 BRAMs). The four per-engine peripheral sets are not in the row (they were not in the SERV row either) |
+| **Block 2: Engine Monitor (1 gatling, 4 contexts)** | 1,900 | 1,750 | 0 | 5 | gatling_core 1,066 + gatling_mem_bram 799 LUTs as measured on gatling's Nexys A7 board build (closed at 100 MHz, above HIVE's 75 MHz); FFs are the whole board top's 1,742, an upper bound; BRAM at 4 KB per context (`MEM_WORDS=1024`, SERV's 2+2 KB): 4 banks + 1 register-file tile. 4 KB is the size for now (Micro Architect, 2026-11-25); it is one parameter, and the BRAM column follows it (gatling's 16 KB default is 17 BRAMs). The four per-engine peripheral sets are not in the row (they were not in the SERV row either) |
 | **Block 3: Control Network** | 300 | 200 | 0 | 1 | HIVE-C ↔ engine monitor, 4 slave ports; scaled from the 16-slave estimate, not measured |
 | **Block 4: Configuration Manager** | 1,500 | 1,200 | 0 | 2 | Virtual contexts |
 | **HIVE control plane subtotal** | **5,100** | **4,050** | **0** | **16** | 8.0% LUT, 12% BRAM |
@@ -190,7 +190,7 @@ architecture; `docs/hive_mas/` for block internals.
 | AXIS master interface | note | Direct injection into Delta Network |
 | Completion tracking | note | PKT_STATUS packets from RAPIDS |
 
-### 4.5 Observation and time base (owner, 2026-11-25)
+### 4.5 Observation and time base (Micro Architect, 2026-11-25)
 
 | Feature | Status | Description |
 |---------|--------|-------------|
@@ -395,7 +395,7 @@ riscv-ip/peregrine-rv32im TASK-006, its PRD P14, so it runs on HIVE's 75 MHz dom
 wrapper's core-facing glue (VexRiscv native ibus/dbus cmd/rsp vs peregrine's
 caches-behind-AXI4); the loader, firmware, and testplan carry over unchanged.
 
-Two purposes, per the owner (2026-10-13):
+Two purposes, per the Micro Architect (2026-10-13):
 
 1. **System proving ground for the falcon ladder.** Every falcon rung is
    verified in isolation (spike lockstep, riscv-formal, ISA batteries) but
@@ -435,8 +435,8 @@ HIVE demonstrates:
 
 ## 12. History
 
-- 2026-11-25: PRD 0.3. Owner: "in hive I got rid of the serv cores and
-  replaced them with a single gatling for four compute engines". Owner
+- 2026-11-25: PRD 0.3. Micro Architect: "in hive I got rid of the serv cores and
+  replaced them with a single gatling for four compute engines". The Micro Architect
   answers the same day: four compute engines on a smaller Delta network
   (a 2x2 mesh) with RAPIDS and HIVE-C still edge-attached; gatling is a
   monitor like the SERVs (one context per engine: counters, triggers,
@@ -445,11 +445,11 @@ HIVE demonstrates:
   Quick stats, block diagram, resource budget, interfaces, tile map,
   scenarios and performance targets updated. HIVE-C and the §10.3 core
   strategy are unchanged.
-- 2026-11-25, later: owner answers to the v0.3 open items. (1) "have a
+- 2026-11-25, later: Micro Architect answers to the v0.3 open items. (1) "have a
   gatlin id along with the existing hart id": each context reads `MON_ID`
   in its peripheral window, {engine Delta tile ID, gatling ID, context
   number}; gatling's core is unchanged (its `mhartid` still reads 0). The
-  owner notes the engine's Delta unit already has its own unique ID, and
+  Micro Architect notes the engine's Delta unit already has its own unique ID, and
   that is what identifies the engine: `axis_injector` stamps it on every
   packet, so the register is for firmware that labels its reports, not for
   addressing. (2) "there should be an ocelus watching gatlin; with these
@@ -496,7 +496,7 @@ repo's `bin/md_to_docx.py`.
 ### 14.2 Related Subsystems
 
 - **RAPIDS:** `projects/components/dma-ip/rapids/` - DMA engine controlled by HIVE-C
-- **Delta Network:** `projects/components/fabric-gen-ip/delta/` - AXIS fabric generator (the HIVE fabric; owner: same fabric as the archived NoC draft)
+- **Delta Network:** `projects/components/fabric-gen-ip/delta/` - AXIS fabric generator (the HIVE fabric; Micro Architect: same fabric as the archived NoC draft)
 - **AMBA/Ocelus:** `rtl/amba/ocelus/` - Monitor infrastructure for observability
 - **Common:** `rtl/common/` - Building blocks
 
@@ -508,7 +508,7 @@ repo's `bin/md_to_docx.py`.
 - **AXI4-Stream:** ARM IHI 0051A
 - **HIVE Reference Library** (`docs/references.md`) — annotated bibliography
   (NoC/interconnect, network processors, RISC-V, SoC integration, modeling,
-  verification, FPGA practice), compiled from the owner calibre library +
+  verification, FPGA practice), compiled from the Micro Architect's calibre library +
   spec-cited papers 2026-10-13
 
 ---

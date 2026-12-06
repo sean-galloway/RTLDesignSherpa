@@ -1,8 +1,8 @@
 # andesite DDR4/LPDDR4 RTL bootstrap — design spec
 
 **Date:** 2026-10-04
-**Status:** brainstormed with the owner; approved to write the spec; awaits
-owner spec review before the implementation plan
+**Status:** brainstormed with the Micro Architect; approved to write the spec; awaits
+Micro Architect spec review before the implementation plan
 **Deliverable of this track:** working andesite RTL — `andesite_pkg`, the
 FUB inventory, macros and top — verified model-first against the DFI 4.0
 BFM, with the house gates green and the books re-cited at RTL lines.
@@ -30,7 +30,7 @@ Success looks like scoria's shape, one generation later:
   `check_task_ids.py` green, and the kmap workbook's citations re-pointed
   from MAS lines to `.sv:line` so the derived-vs-RTL SOP verdicts turn real.
 
-## 2. Scope decisions (owner answers, 2026-10-04)
+## 2. Scope decisions (Micro Architect answers, 2026-10-04)
 
 | Question | Decision |
 |---|---|

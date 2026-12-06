@@ -94,7 +94,7 @@ write**, whichever model fills it.
 
 Every block / microarchitecture diagram in this repo — HAS/MAS books,
 README figures, vault notes, fpga docs, anything — MUST follow the diagram
-house style, fixed by the owner's reference (the classic DDR-MC course
+house style, fixed by the Micro Architect's reference (the classic DDR-MC course
 diagram), and is drawn in graphviz `dot`. The canonical rules live in the
 handbook:
 

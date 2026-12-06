@@ -544,7 +544,7 @@ find bin/TBClasses/ -name "*_tb.py"
 "Documentation and implementation support by Claude."
 
 **Applies to:** every commit in this repo, every area, no exceptions.
-**Decided:** 2026-08-31 (owner). Supersedes the former per-component
+**Decided:** 2026-08-31 (Micro Architect). Supersedes the former per-component
 attribution formats that lived here as 6.1/6.2 and in six CLAUDE.md files;
 those required a trailer and contradicted this. Practice already matched
 this rule -- the twenty commits before it was written carried zero trailers

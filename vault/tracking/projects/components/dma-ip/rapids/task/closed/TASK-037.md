@@ -1,12 +1,12 @@
 # TASK-037: rapids-g firmware as a generic executive plus a policy table
 
 **Priority:** P2
-**Status:** closed -- 2026-10-23; opened 2026-10-22; owner idea, accepted; follows rapids TASK-034
+**Status:** closed -- 2026-10-23; opened 2026-10-22; Micro Architect idea, accepted; follows rapids TASK-034
 **Owner:** sean galloway
 
 ## Why
 
-Owner 2026-10-22: "can we have a simple RTOS that is generic, with a policy layer that handles the
+Micro Architect 2026-10-22: "can we have a simple RTOS that is generic, with a policy layer that handles the
 steps?" `rtl/fw_g/sched_g.S` mixes the two today, and both firmware defects found on 2026-10-22 came
 from that mix:
 

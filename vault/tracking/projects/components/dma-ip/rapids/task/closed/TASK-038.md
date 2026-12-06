@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner 2026-10-23: "what if we had a write path to a BRAM from the config space. The FW could be
+Micro Architect 2026-10-23: "what if we had a write path to a BRAM from the config space. The FW could be
 loaded/tweaked live. Once it is super golden, then use a ROM." Every firmware change today is a full
 bitstream rebuild (~75 min): the image is baked into `r_rom` in `macro_g/rapids_seq_g.sv` from the
 generated `sched_g_fw.svh`. The 8-channel gcompare board runs alone took six builds (g, gexe, gfin, gfp,
@@ -71,5 +71,5 @@ count, after SEED=1215 at 16 harts showed a hart handed a descriptor as the pois
 macro_beats 774, top 183, top_beats 54; flows-rapids DV 77/77 at 8 channels on both DUTs (gcompare, gscale and the fw-load cells, writable and ROM) plus 51/51 rapids-g single-DUT cells. Books: MAS 0.84, HAS 0.94,
 Beats HAS 0.17.
 
-STREAM: stream TASK-018 stays deferred on the owner's answer to its open question (STREAM has no
+STREAM: stream TASK-018 stays deferred on the Micro Architect's answer to its open question (STREAM has no
 firmware; a firmware-sequenced STREAM, or the loader as a shared block).

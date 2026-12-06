@@ -280,7 +280,7 @@ module scheduler_g #(
     logic [7:0]                  w_desc_alg;         // the latched next-address selector
     logic                        w_head_alg_ok;      // the head's selector is one the firmware runs
 
-    // Pre-validation (owner 2026-10-21): while a descriptor transfers, the
+    // Pre-validation (Micro Architect 2026-10-21): while a descriptor transfers, the
     // firmware validates the next one at the skid head and stages it
     // (STAGE), and decides this one's chain outcome (ARM). On completion the
     // hardware then takes the approved edges itself --

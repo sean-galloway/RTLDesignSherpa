@@ -5,7 +5,7 @@ summary: The binding house style for every block / microarchitecture diagram - g
 
 # Block diagrams
 
-**Binding, highest priority, repo-wide** (owner ruling, 2026-10-11). Every
+**Binding, highest priority, repo-wide** (Micro Architect ruling, 2026-10-11). Every
 block or microarchitecture diagram follows this note: HAS/MAS books,
 `docs/markdown` module pages, README figures, vault notes, FPGA system docs.
 It supersedes the older "diagrams are Mermaid" rule in [[spec-doc-standards]].
@@ -13,20 +13,20 @@ It supersedes the older "diagrams are Mermaid" rule in [[spec-doc-standards]].
 **Status: v3 (element key 2026-10-19; reference example, return colour and key rulings the same day; child-instance class ruling 2026-10-25), being refined.** The rules came from the memory-controller
 family and were proven there. Applying them to other block shapes (an
 arbiter, a CDC block, a FIFO, a bridge, a DMA engine) is in progress with the
-owner, one diagram at a time. When a diagram shows a rule needs restating for
+Micro Architect, one diagram at a time. When a diagram shows a rule needs restating for
 a block shape, record the ruling here, under "Mapping to other block shapes",
 with that diagram as its case.
 
 ## The reference
 
-The owner chose the classic DDR memory-controller course diagram as the
+The Micro Architect chose the classic DDR memory-controller course diagram as the
 reference. Its repo implementation is the family whole-unit diagram, and it
 is the one to mirror:
 
 - source: `projects/components/mem-ctrl-ip/common-ip/docs/common_has/assets/graphviz/01_whole_unit.dot`
 - render: `.../common_has/assets/graphviz/01_whole_unit.png`
 
-**The owner values how clearly the flows read.** Flow clarity is the
+**The Micro Architect values how clearly the flows read.** Flow clarity is the
 contract; the element key (below) makes each box's kind readable at a glance,
 and the reference example under "Element key" shows all of it at once. The rules below are in
 priority order.
@@ -101,7 +101,7 @@ own route.
    - **The output leaves the narrow edge with a heavier pen**
      (`penwidth=1.8`) and a label, so the exit reads at a glance.
 10. **Legibility: no text ever sits on a line, and spacing makes every
-    association unambiguous** (owner, 2026-10-19). If a reader has to guess
+    association unambiguous** (Micro Architect, 2026-10-19). If a reader has to guess
     which label belongs to which arrow or which block, the diagram fails —
     same as an untraceable flow.
     - **Labels never overlap an edge, another label, or a node fill.** Same-
@@ -123,7 +123,7 @@ own route.
 
 ## Title
 
-**Every diagram carries its title at the top, in bold** (owner, 2026-10-22).
+**Every diagram carries its title at the top, in bold** (Micro Architect, 2026-10-22).
 The title is the graph label, so it is part of the drawing and travels with
 it into every render and every book:
 
@@ -160,7 +160,7 @@ A label answers "what does it do?" before "what is it called?".
 
 ### Parameters and configuration values
 
-**Case:** `docs/markdown/assets/rtl-common/graphviz/dataint_crc.dot` (owner,
+**Case:** `docs/markdown/assets/rtl-common/graphviz/dataint_crc.dot` (Micro Architect,
 2026-10-12).
 
 - **Most parameters go unmentioned.** Sizes such as `AW`, `DW`, `DEPTH` and
@@ -182,13 +182,13 @@ A label answers "what does it do?" before "what is it called?".
 - **Use left-justified lines (`\l`) for a legend box,** with a hanging indent
   on wrapped lines, so each name heads its own line.
 
-## Element key: shape and fill name the element (v3, owner rulings 2026-10-19)
+## Element key: shape and fill name the element (v3, Micro Architect rulings 2026-10-19)
 
-**Owner, 2026-10-19:** "I can't tell what is what by looking at it." A box
+**Micro Architect, 2026-10-19:** "I can't tell what is what by looking at it." A box
 had to be read to learn whether it was a port, logic, a register or a
 memory. Every node now takes the shape and fill of its class.
 
-**Reference example** (owner, 2026-10-19: "a very good example ... it has
+**Reference example** (Micro Architect, 2026-10-19: "a very good example ... it has
 most of the elements"): the mem-ctrl AXI plane, stored with this note in
 `vault/handbook/authoring/assets/block-diagrams/` -- `axi_plane.dot` and the
 rendered `axi_plane.png` (its key is generated, see "The key"). Copy from it;
@@ -220,14 +220,14 @@ between its lanes (six had sat across a neighbouring line).
 
 : Edge key
 
-- **Fill is by class, not by area** (owner, 2026-10-19). Green is ONLY for
+- **Fill is by class, not by area** (Micro Architect, 2026-10-19). Green is ONLY for
   interfaces and the bar. Inner blocks take their class fill: logic white,
   registered blue, and so on. The example's original, which filled every
   block green, was corrected.
-- **Registered is a double border plus blue** (owner, 2026-10-19), never a
+- **Registered is a double border plus blue** (Micro Architect, 2026-10-19), never a
   text marker such as `[==]`. Shape carries the class so a black-and-white
   copy still reads: double border, cylinder, rounded, trapezium, diagonals.
-- **Return data is green** (owner, 2026-10-19). Colour now carries one
+- **Return data is green** (Micro Architect, 2026-10-19). Colour now carries one
   meaning: green edges are return data. The geography rule still holds
   (return climbs its own side lane); the colour repeats it.
 - **Classify from the RTL, not the name.** A block whose output is
@@ -237,14 +237,14 @@ between its lanes (six had sat across a neighbouring line).
   its label (the burst chopper's first beat passes `fub_axvalid` through).
   If a timing cut matters to the reader (a request register added for 100
   MHz), draw it as its own Registered box.
-- **Interfaces state their timing class** (owner, 2026-10-19). Every
+- **Interfaces state their timing class** (Micro Architect, 2026-10-19). Every
   interface node and plane crossing is annotated `flopped` or `comb`: in the
   node label ("AXI AW / host (flopped)") or on the edge ("(comb)", "(flopped
   at DFI cmd FIFO)", "(sampled at store)"). A combinational crossing is where
   timing failures live -- a diagram that hides them hides the one thing the
   reader came to check.
 
-### Child instances: which class (owner ruling 2026-10-25)
+### Child instances: which class (Micro Architect ruling 2026-10-25)
 
 A module the parent instantiates is one node, classified from the child's
 RTL, with `module - instance` as the label's second line (`gaxi_skid_buffer -
@@ -258,7 +258,7 @@ ar_channel`). The cases:
   in every one of these modules, so the crossing it makes is flopped: state
   that where the reader needs it, on the bar or the edge ("all crossings
   flopped (skid / fifo)" in the reference), never by changing the shape. The
-  owner chose this over marking the instance Registered because the key
+  Micro Architect chose this over marking the instance Registered because the key
   already says Storage is a FIFO, and a reader who sees a cylinder on a lane
   knows at once that the lane is buffered and where.
 - **A block whose outputs leave through such a child is Registered.** This
@@ -290,10 +290,10 @@ swept to the cylinder and re-rendered.
 
 ### The key
 
-- **The key shows only what that drawing uses** (owner, 2026-10-19): the
+- **The key shows only what that drawing uses** (Micro Architect, 2026-10-19): the
   line styles and the node classes present, nothing else. An absent class
   is not sampled.
-- **The key is graphical samples, not prose** (owner, 2026-10-19): every
+- **The key is graphical samples, not prose** (Micro Architect, 2026-10-19): every
   shape drawn next to its name, every line style as a short drawn arrow. A
   text-only legend ("solid: flow | dashed: sideband") is meaningless -- the
   reader must see the style once and match it everywhere. The row is titled
@@ -318,8 +318,8 @@ swept to the cylinder and re-rendered.
 
 ## Tool: graphviz dot
 
-**Graphviz `dot` is the owner's preferred tool for block diagrams** (owner,
-2026-10-12). The source is a checked-in `.dot` file beside its rendered `.png`,
+**Graphviz `dot` is the Micro Architect's preferred tool for block diagrams**
+(2026-10-12). The source is a checked-in `.dot` file beside its rendered `.png`,
 in the doc's `assets/graphviz/` directory. Markdown references the `.png`.
 `md_to_docx.py` renders only Mermaid fences, so a graphviz figure is always a
 checked-in asset, never a fence.
@@ -346,7 +346,7 @@ edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
   flattened first) and excludes the `tIME` chunk, so an unchanged source
   re-renders byte-identical. A new `assets/graphviz/` directory copies the
   script from any other.
-- **Assets for the RTL books live per area** (owner, 2026-10-12):
+- **Assets for the RTL books live per area** (Micro Architect, 2026-10-12):
   `docs/markdown/assets/<area>/`, matching the book directory
   (`rtl-amba`, `rtl-amba-monitors`, `rtl-cdc`, `rtl-common`, `rtl-math`).
   Inside it: `graphviz/` (`.dot` + `.png` + the regenerate script), `waves/<module>/`
@@ -375,7 +375,7 @@ edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
   arrows in a legend are the trap: a labeled sample edge must use `xlabel`
   or be drawn without `splines=ortho` (short legend arrows don't need ortho).
 - **A key row that must be exactly centered is rendered separately and
-  composited** (owner, 2026-10-19). Dot cannot center a multi-item row under
+  composited** (Micro Architect, 2026-10-19). Dot cannot center a multi-item row under
   the graphics: a cluster is an anchored object, and a single anchor edge
   pins one node's column while dot reorders the rest freely -- a dozen
   anchor variants all left the row off-center (case: `mem-ctrl-ip/debug`).
@@ -388,7 +388,7 @@ edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
   + data"` — three short lines centered on the segment read as one payload,
   instead of one long line drifting into a neighbor.
 - **A sideband whose label would crowd its segment routes through a visible
-  waypoint box** (owner, 2026-10-19): a small white port box (the DFI port
+  waypoint box** (Micro Architect, 2026-10-19): a small white port box (the DFI port
   idiom above), never an invisible `shape=point` — the visible box gives the
   bend something to land on and buys the label guaranteed-empty space beside
   its segment.
@@ -400,7 +400,7 @@ edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
   change the edge structure, not the label.
 - **Default: no invisible scaffolding.** Draw direct edges between visible
   nodes and control the layout with `{ rank=same; ... }` pins, `group=`
-  columns, and `constraint=false` on return lanes. Owner ruling
+  columns, and `constraint=false` on return lanes. Micro Architect ruling
   2026-10-18: bends at invisible `shape=point` nodes are unexplained on the
   rendered page — "you can't tell why the line went there." Every bend must
   be attributable to something visible: a labeled box, the boundary bar, or
@@ -518,12 +518,12 @@ colors.
 
 ## Mapping to other block shapes
 
-The owner and the agents fill this in as the repo-wide conversion proceeds.
+The Micro Architect and the agents fill this in as the repo-wide conversion proceeds.
 Each entry states the ruling and names the diagram that set it.
 
 ### Dual-clock / CDC blocks
 
-**Case:** `docs/markdown/assets/rtl-cdc/graphviz/fifo_async.dot`. The owner
+**Case:** `docs/markdown/assets/rtl-cdc/graphviz/fifo_async.dot`. The Micro Architect
 approved it on 2026-10-12 as matching the reference's style and visuals. It is
 the template for every CDC block.
 
@@ -585,11 +585,11 @@ the template for every CDC block.
 - **Three to six blocks.** Show the real structure (next-state logic,
   register, decode), not individual gates.
 
-### rtl-common samples (owner-approved 2026-10-12)
+### rtl-common samples (Micro Architect-approved 2026-10-12)
 
 **Cases:** `docs/markdown/assets/rtl-common/graphviz/` -- `arbiter_round_robin`,
 `fifo_sync`, `dataint_crc`, `dataint_ecc_hamming_decode_secded`, `cam_tag`,
-`clock_gate_ctrl`. The owner reviewed all six: "all are great".
+`clock_gate_ctrl`. The Micro Architect reviewed all six: "all are great".
 
 - **The trapezium marks any genuine many-to-one pick:** an arbiter's grant
   (`arbiter_round_robin`, with masked and unmasked requests as the class
@@ -803,7 +803,7 @@ and ACE pages were derived from them so the families look alike.
 - **`_mon`:**
   - The `USE_MONITOR`-only monitor is a dashed box.
   - Its tap is a short dashed edge from the FUB side, which is where every
-    wrapper taps (owner ruling, 2026-10-13; see [[observers-do-not-drive]]).
+    wrapper taps (Micro Architect ruling, 2026-10-13; see [[observers-do-not-drive]]).
   - `block_ready` is dashed into a handshake-gate box on the request lane.
   - Monitor packets are the heavy edge to a white outputs box.
 - **`_mon_cg`** is the `_cg` drawing wrapped around the `_mon` child. A full
@@ -985,7 +985,7 @@ not have. A figure drawn from the RTL is a check on the prose around it.
   kept in step" header line, because each build searches only its own
   book's assets. Variants come from one generator script by label
   substitution, so the layouts stay identical.
-- **An ASCII timing sketch becomes a graphviz cycle grid** (owner ruling,
+- **An ASCII timing sketch becomes a graphviz cycle grid** (Micro Architect ruling,
   2026-10-13). It is an HTML-table node with one row per signal and one column
   per clock cycle, or per event or interval when the sketch is not to scale.
   A "1" cell is shaded blue, a "0" cell is white and a don't-care cell is grey

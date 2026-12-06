@@ -67,7 +67,7 @@
 |---------|------|--------|
 | 0.5 | 2026-10-06 | Full HAS. Ratifies Pre-HAS F1–F18 against PRD v0.5 decisions, fixes the two-top structure, the module set, the interface pin contracts, the parameter sketch, the verification strategy, and the open D3/D11 questions. |
 | 0.6 | 2026-10-11 | Book-informed pass: Chinnakonda multiprocessor-cache material folded into coherence FSM, snoop adapter, and future hooks as candidates/hooks; nothing newly decided. |
-| 0.7 | 2026-10-11 | Owner rulings recorded: RACK/WACK omitted from the family ACE contract (wrapper auto-pulse deprecated, removal tracked as A5); CD-before-CR convention confirmed. |
+| 0.7 | 2026-10-11 | Micro Architect rulings recorded: RACK/WACK omitted from the family ACE contract (wrapper auto-pulse deprecated, removal tracked as A5); CD-before-CR convention confirmed. |
 | 0.8 | 2026-10-11 | Erratum: D3/D11 closed to DECIDED per PRD v0.6 (2026-10-07) — status lines, purpose, top-structure, data-flow, and future-hooks wording updated; no architectural content change. |
 | 0.9 | 2026-10-15 | `l1_*` rename sweep (RTL commit 79dc18ccb) across all chapters and mermaid assets. ACE issue #106 (2594d73bb): Table 4.2 read misses issue `ReadNotSharedDirty`, `CleanUnique`/`MakeUnique` on AR with spec encodings, PassDirty consumed (installs M). PF_GUARD parameter documented (BUG-002, ab308d108) in arbitration chapter and Table 5.0. |
 | 0.10 | 2026-10-20 | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |

@@ -1,7 +1,7 @@
 # TASK-021: stream-g one-channel 16-descriptor chain is slowest at 32 beats a descriptor
 
 **Priority:** P3
-**Status:** CLOSED 2026-10-25 -- root cause the one-slot poll's single chain-hook test; fixed in STREAM's own firmware (`rtl/fw_g/sched_g.S`, the hook on both HEAD_SUM reads), confirmed on the board (32-beat lone-channel chain 1,890 -> 1,126 cycles, plateau gone) and by the stream-g regressions (fub_g 192/192 full, macro_g, top_g); rapids' image untouched by owner ruling
+**Status:** CLOSED 2026-10-25 -- root cause the one-slot poll's single chain-hook test; fixed in STREAM's own firmware (`rtl/fw_g/sched_g.S`, the hook on both HEAD_SUM reads), confirmed on the board (32-beat lone-channel chain 1,890 -> 1,126 cycles, plateau gone) and by the stream-g regressions (fub_g 192/192 full, macro_g, top_g); rapids' image untouched by Micro Architect ruling
 **Owner:** sean galloway
 
 ## What was measured
@@ -128,7 +128,7 @@ So:
    (board 1,737 against 1,911-1,935 at 64 beats; the sim's 1,739 is the former phase).
 4. Above about 96 beats the read window exceeds the reaction time and the chain is data-bound again.
 
-Options, for the owner (none taken; the measurement stands): (a) firmware -- stage a chained head the moment it
+Options, for the Micro Architect (none taken; the measurement stands): (a) firmware -- stage a chained head the moment it
 appears, ahead of the pass's other work (cheap, bounded by the pass length); (b) hardware -- let `scheduler_g`
 treat a chained legacy head as staged for the in-place advance when the firmware has staged the running
 descriptor with ARM_NEXT, the FSM's own behaviour, keeping the firmware's validation for EXT and over-ALG_MAX
@@ -155,13 +155,13 @@ fast path exposes the loop's asymmetry. The fix is two instructions in `one_loop
 read for 13 and take `one_chain` there too; the two-slot and slot loops already read HEAD_SUM after SUMMARY and
 hook on it), in the SHARED image: it needs `gen_rapids_g_fw.py`, both equivalence benches and the stream-g
 board run again, and it would move rapids-g's own numbers only where a head opens late in a pass (its lone-
-channel short chains). Owner's call, since rapids is closed.
+channel short chains). Micro Architect's call, since rapids is closed.
 
 
 ## Fix (2026-10-24, in STREAM's own image)
 
 Two instructions in the one-slot poll (`stream/rtl/fw_g/sched_g.S`, `one_loop`): the second HEAD_SUM read tests
-`== 13` and takes `one_chain` before the open-head test. rapids' image is untouched (owner: the firmware is not
+`== 13` and takes `one_chain` before the open-head test. rapids' image is untouched (Micro Architect: the firmware is not
 common). Harness sim of the board design, lone channel, 16-descriptor chains, cycles before -> after:
 16 beats 688 -> 688, 32 beats 1,900 -> 1,132, 64 beats 1,739 -> 1,312, 128 beats 2,410 -> 2,196 (STREAM: 310,
 559, 1,071, 2,095); 49 of 64 descriptors advance in place against 39 before.

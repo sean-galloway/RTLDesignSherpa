@@ -156,7 +156,7 @@ Architecture and firmware sources:
 - `projects/components/riscv-ip/gatling-rv32i/docs/barrel_model/barrel_model.md`
 - `projects/components/riscv-ip/references/README.md`
 
-Opening attribution: David A. Patterson and John L. Hennessy, *Computer Organization and Design: The Hardware/Software Interface*. Do not invent an edition for the owner’s notes.
+Opening attribution: David A. Patterson and John L. Hennessy, *Computer Organization and Design: The Hardware/Software Interface*. Do not invent an edition for the Micro Architect’s notes.
 
 Link public claims to the repository’s rendered documentation or canonical source pages. Reuse existing verified historical references; do not add unverified citations or claim originality for barrel multithreading.
 
@@ -181,4 +181,4 @@ Link public claims to the repository’s rendered documentation or canonical sou
 - Visual inspection of both final figures and the built article.
 - Final fact check of every number and threshold against the primary measured source.
 
-The article will be committed to git and published to GitHub Pages through the normal repository flow only when requested. Medium publication uses the existing import-by-URL process and requires a separate owner request.
+The article will be committed to git and published to GitHub Pages through the normal repository flow only when requested. Medium publication uses the existing import-by-URL process and requires a separate Micro Architect request.

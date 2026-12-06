@@ -59,7 +59,7 @@ init
 # victim entry can be re-reserved by another set's dirty line after this
 # fill's victim was copied -- and stricter than the contract, not an RTL
 # fault.
-# T1 data integrity is not proven formally (owner 2026-12-05); it is
+# T1 data integrity is not proven formally (Micro Architect 2026-12-05); it is
 # validated by focused FPGA tests if needed. Its tasks (p_t1, p_t1_deep) are
 # gone. The last bounded T1 result, 2026-12-03 on flat 2192771f: p_t1 (full
 # environment) clean through step 24, p_t1_deep (narrowed environment)

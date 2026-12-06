@@ -48,4 +48,4 @@ The shape of the table is the fine-grained multithreading trade as the textbooks
 
 : Table 5.2: Measured clock and area
 
-The X stage sets gatling's clock: register-file read, branch compare and halt resolution, ending at the context-state write enables (MAS chapter 7). Splitting X to go above 100 MHz is filed and deferred (TASK-003, owner: 100 MHz is good enough).
+The X stage sets gatling's clock: register-file read, branch compare and halt resolution, ending at the context-state write enables (MAS chapter 7). Splitting X to go above 100 MHz is filed and deferred (TASK-003, Micro Architect: 100 MHz is good enough).

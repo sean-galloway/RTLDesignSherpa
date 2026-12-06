@@ -59,7 +59,7 @@ The cell's internal datapath sees only the node's local port
 tile header because the instantiated delta node exposes 64-bit `TUSER`.
 
 **MAS decision:** Slice 2/3 moves to the `TILE_SPEC` §11.6 transport
-binding, with the beat-chained header rule (owner ruling 2026-10-18):
+binding, with the beat-chained header rule (Micro Architect ruling 2026-10-18):
 every link keeps its own data width, and the 128-bit tile header occupies
 the first `ceil(128/DW)` payload beats, LSB-first.
 

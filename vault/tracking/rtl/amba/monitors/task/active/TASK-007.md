@@ -1,9 +1,9 @@
 # TASK-007: assess the monitor family for the FPGA-review treatment (jet_monlite, the monlite wrappers, the Ocelus monitors)
 
 **Priority:** P3
-**Status:** ACTIVE 2026-11-21 -- owner selected this as the next FPGA-optimization area.
+**Status:** ACTIVE 2026-11-21 -- Micro Architect selected this as the next FPGA-optimization area.
 **Owner:** TBD
-**Filed:** 2026-11-10, owner direction while closing jet ISSUE-002.
+**Filed:** 2026-11-10, Micro Architect direction while closing jet ISSUE-002.
 
 ## Why
 
@@ -17,7 +17,7 @@ measured rig carries monitors -- `jet_monlite`, `l1_monlite` and the
 `axi4_*_monlite` wrappers on the cache-ip rigs, and the lite monitors plus
 MonBus aggregation/drain on STREAM/RAPIDS. The full Ocelus `axi_monitor_*`
 family survives as the reference/test oracle, not as a current project
-consumer (TASK-037). The owner, deciding jet ISSUE-002 (2026-11-10): leave the
+consumer (TASK-037). The Micro Architect, deciding jet ISSUE-002 (2026-11-10): leave the
 drop limit as the error bar, but find out whether the monitors themselves
 would benefit from FPGA optimisation.
 

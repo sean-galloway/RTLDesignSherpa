@@ -1,7 +1,7 @@
 // HPET main counter start (replaces an ASCII sketch).
 // Source of truth: rtl/hpet/hpet_core.sv and hpet_config_regs.sv; cycle
 // positions checked against the test_apb4_hpet gate simulation (CDC_ENABLE=0).
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

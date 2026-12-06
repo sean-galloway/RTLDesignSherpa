@@ -1,7 +1,7 @@
 # TASK-002: emoji sweep: 309 glyphs in 13 tracked .md (843 in 72 files counting code)
 
 > Migrated 2026-09-27 from `vault/tracking/docs-review/open.md` as **DOCREV-014** (tooling TOOL-001). The flat page did not record a lane; this item was placed by hand. Body preserved as written -- only the H1 and this line are new.
-**Status:** CLOSED 2026-09-27 -- the owner confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
+**Status:** CLOSED 2026-09-27 -- the Micro Architect confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
 **Status (as filed):** open 2026-07-31; scope and figures corrected the same day.
 *History, all superseded by the 2026-09-24 figure below -- the headline is
 current, these are not:* 4512 in 252 of 1310 when opened (2026-07-31), then

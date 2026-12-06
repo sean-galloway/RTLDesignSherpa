@@ -27,7 +27,7 @@ by construction rather than by discipline.
 - **TASK-007** — four runtime assertions sit inside functional scoria RTL,
   against the standing no-assertions rule; three now have a mutation-verified
   formal proof to move to, the fourth (rd_aligner) needs a proof or a
-  documented exception. BLOCKED on the owner's (a)/(b) decision recorded in
+  documented exception. BLOCKED on the Micro Architect's (a)/(b) decision recorded in
   the item.
 
 - **TASK-008** — reconcile the HAS to a 1.0: choose `tWLMRD`'s maximum policy

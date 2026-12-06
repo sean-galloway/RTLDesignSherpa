@@ -86,7 +86,7 @@ from running out first (PRD §4.1); a register is freed only when the
 *next* writer of the same `rd` commits. Nor is the ROB narrow: it has no
 result field, but carries the PC, instruction, memory address and data,
 and both source values for RVFI. In return a value is
-written once, read from one place and never copied. The owner's ruling
+written once, read from one place and never copied. The Micro Architect's ruling
 gives two more reasons (G9): it fits G3's 64 physical registers, and
 garuda's floating-point registers can be added as a second PRF the same
 way.

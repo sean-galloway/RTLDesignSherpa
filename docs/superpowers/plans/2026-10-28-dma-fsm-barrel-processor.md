@@ -275,4 +275,4 @@ git add articles/2026-10-28-dma-fsm-barrel-processor.md articles/assets/dma_fsm_
 git commit -m "docs(articles): validate DMA barrel-processor analysis"
 ```
 
-Do not push, publish to Pages, or import to Medium without the owner’s explicit request.
+Do not push, publish to Pages, or import to Medium without the Micro Architect’s explicit request.

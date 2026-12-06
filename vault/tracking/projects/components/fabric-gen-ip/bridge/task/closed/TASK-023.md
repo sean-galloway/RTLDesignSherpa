@@ -5,7 +5,7 @@
 **Status:** CLOSED 2026-10-25
 **Owner:** bridge
 **Where:** `bin/bridge_pkg/config.py` (`MonGroupConfig.write_only`), the mon test configs, `bin/bridge_batch.csv`, GAS ch02 `04_monitor_and_cfg_keys.md`
-**Found by:** the owner, 2026-10-25
+**Found by:** the Micro Architect, 2026-10-25
 
 ## Why
 
@@ -49,7 +49,7 @@ statement flipped. The regen also picked up the 1wr err-window plumbing
 that was sitting uncommitted in the tree (the cfg RDL extension, the
 field map, the j2 template, ip_closure, and monitor_stress_common's
 err-window filter) -- complete and green, landed in the same commit by
-the owner's call.
+the Micro Architect's call.
 
 ## Done when
 

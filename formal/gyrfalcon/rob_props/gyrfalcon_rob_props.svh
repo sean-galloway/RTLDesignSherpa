@@ -2,7 +2,7 @@
 // projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/fub/gyrfalcon_rob.sv
 // before endmodule by formal/gyrfalcon/rob_props/Makefile (FLAT_SPLICE), so
 // the properties see the ROB's pointers while the RTL carries no assertions
-// (owner rule).  riscv-ip/gyrfalcon-rv32ima TASK-003, PRD §5 "in-order
+// (Micro Architect rule).  riscv-ip/gyrfalcon-rv32ima TASK-003, PRD §5 "in-order
 // commit: ROB indices retire in allocation order, and nothing retires twice
 // or is skipped".
 //

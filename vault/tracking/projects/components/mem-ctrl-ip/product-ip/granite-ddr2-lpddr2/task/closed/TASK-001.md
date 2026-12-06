@@ -14,7 +14,7 @@ summary: Dissolve the pumice layer wrappers into the common-ip layer macros, the
    deleted; their child composition moved INTO `mc_scheduler_layer` /
    `mc_training_layer` (parameters select the v2 child set; scoria/andesite
    keep their own children via the preserved external pass-through ports).
-2. **granite_core.sv exists** — 758-line product top, and per the owner's
+2. **granite_core.sv exists** — 758-line product top, and per the Micro Architect's
    ruling it has **NO mc_storage_layer**: a new common
    `mc_xddr2_entry_store` (N=1 in-order entry + write-data staging) closes
    the seam between `mc_axi4_layer` and `mc_scheduler_layer`. RAS layer

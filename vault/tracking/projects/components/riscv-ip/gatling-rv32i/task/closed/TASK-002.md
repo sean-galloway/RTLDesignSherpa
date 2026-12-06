@@ -7,7 +7,7 @@
 Gatling is PRD-only (v0.2): no RTL, and `docs/gatling_has/`,
 `docs/gatling_mas/`, `docs/barrel_model/` are stubs. It is on the critical
 path for tile milestone M1 (tetrad on the FPGA — tile TASK-002). Per the
-2026-10-19 owner ruling, gatling sequences the four alu-infer ALUs of its
+2026-10-19 Micro Architect ruling, gatling sequences the four alu-infer ALUs of its
 adjacent cells via POP/PUSH/FLUSH; the program is the schedule.
 
 ## What
@@ -32,12 +32,12 @@ programmed destination; func+gate green; HAS/MAS no longer stubs.
 ## Notes
 
 Sequenced after the cell works standalone (cell TASK-001/002) — the cell is
-the lowest module, owner direction 2026-10-18. Confirm the PRD 7 leanings
+the lowest module, Micro Architect direction 2026-10-18. Confirm the PRD 7 leanings
 (gatling TASK-001) before the RTL freezes them.
 
 ## Progress (2026-10-21)
 
-Owner scope for the first pass: the RV32I barrel first, four harts on the
+Micro Architect scope for the first pass: the RV32I barrel first, four harts on the
 Nexys A7; Xcell after. Done in that pass:
 
 - RTL: gatling_core (F/D/X/W over four contexts, kestrel's decode/imm_gen/ALU
@@ -60,7 +60,7 @@ and the HAS/MAS growing with it.
 ## Decision (2026-10-21): WAIT covers WFI
 
 A review against the RISC-V books in the library (PRD 3.3) found `WFI` decodes as illegal and halts the
-context, where the spec allows a no-op. Owner: keep that, deliberately; the Xcell `WAIT` is the context's
+context, where the spec allows a no-op. Micro Architect: keep that, deliberately; the Xcell `WAIT` is the context's
 way to wait, because it has an event to wait on. Design `WAIT` so a context that waits gives nothing up
 but its own slot (the rotation is fixed).
 
@@ -68,7 +68,7 @@ but its own slot (the rotation is fixed).
 ## Resolution (2026-11-26): Xcell built, the tetrad program runs in DV
 
 The RV32I barrel was done in October (above); this closes the rest of "Done
-when". Owner decisions this pass (2026-11-26): CFG on funct3 110 with an
+when". Micro Architect decisions this pass (2026-11-26): CFG on funct3 110 with an
 I-type index (the PRD 0.2 drawing made a CFG of index 0 encode exactly as
 POP); register x0 is the ALU port (`POP x0` issues the cell's function,
 `PUSH x0` retires its result; any other register moves a line between the

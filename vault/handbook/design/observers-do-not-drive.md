@@ -23,7 +23,7 @@ for them any handshake gating is the defect.
 
 ## Where a `*_mon` wrapper taps: always the FUB side
 
-**Owner ruling, 2026-10-13: every `*_mon` / `*_monlite` wrapper taps the FUB
+**Micro Architect ruling, 2026-10-13: every `*_mon` / `*_monlite` wrapper taps the FUB
 side of its base module, for timing.** The monitor's command, data and
 response taps come from the `fub_*` signals (the requester side of a master,
 the backend side of a slave), never from the external `m_axi*` / `s_axi*`

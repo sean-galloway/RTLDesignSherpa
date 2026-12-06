@@ -10,7 +10,7 @@
 # ID width 10 (bridge_fb_data.toml slave ddr). sys_clk = user_clk = the fabric
 # clock (aclk), so S0 needs no clock crossing -- the role MIG's ui_clk had.
 #
-# Replaces the MIG 7-series controller (owner decision 2026-10-16): MIG
+# Replaces the MIG 7-series controller (Micro Architect decision 2026-10-16): MIG
 # calibrated but its read path returned no data on this board (PRD §6, K3).
 {
     "speedgrade":       -2,

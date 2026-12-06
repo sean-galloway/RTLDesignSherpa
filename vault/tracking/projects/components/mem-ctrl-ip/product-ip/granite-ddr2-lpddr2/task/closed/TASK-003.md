@@ -1,6 +1,6 @@
 # TASK-003 — granite at 100 MHz, and ahead of LiteDRAM through the same harness
 
-**State:** CLOSED 2026-11-02 (opened 2026-10-26, owner's direction: "I want granite to
+**State:** CLOSED 2026-11-02 (opened 2026-10-26, Micro Architect's direction: "I want granite to
 converge at 100 MHz and kick LiteDRAM's ass performance wise").
 **Depends on:** TASK-002 (age-FIFO store, landed 3a1479820).
 
@@ -96,12 +96,12 @@ is exactly 1,410,331 cycles for 16,000 bursts.
 3. Fire cone: per-pair precompute of the fire checks.
 4. Harness at 100 MHz (char framework; separate owner).
 5. Within-class age tie-break, then CSR weights on the select (the
-   cost-function form the owner asked about), tuned on the board. This
+   cost-function form the Micro Architect asked about), tuned on the board. This
    absorbs TASK-002's residual (closed 2026-10-29): the age-FIFO store
    exposes the oldest-in-pool bit per head; thresh at the TOP of the
    select was measured and rejected (mixed halves, stream reads -10
    percent at 8 threads), so `HAS_AGE` stays 0 until the within-class
-   placement is measured. The owner's call on the pick core.
+   placement is measured. The Micro Architect's call on the pick core.
 6. DFI 1:4 at 100 MHz with BL8: LiteDRAM's stock Nexys point is 100 MHz
    1:4 (800 MT/s, 1.6 GB/s peak); at 1:4 a BL4 burst is half a cycle and
    one command per cycle caps at 50 percent, so the 1:4 product point is BL8.
@@ -225,7 +225,7 @@ is exactly 1,410,331 cycles for 16,000 bursts.
   Against the 2026-10-26 build of the pre-hold RTL (-0.686 ns, 953 / 132):
   the harness count fell 821 -> 654 and the core 132 -> 102 (the store's push
   cone 103 -> 40), but the fire cone got 0.16 ns deeper because the hold
-  yield adds a term to the winner select. Owner, same day: "the levels are
+  yield adds a term to the winner select. The Micro Architect, same day: "the levels are
   fine; it's the routing that's killing us" -- measured: the worst path is
   1.8 ns of LUT and 8.8 ns of wire (83 percent), the 102 core paths average
   2.5 / 7.3 ns (74 percent); the first hop off `r_spec_taken` (24 loads)
@@ -261,7 +261,7 @@ is exactly 1,410,331 cycles for 16,000 bursts.
   spread (a narrower fire cone), or a less full part (the harness's sixteen
   address generators share the fabric and own 635-780 of the failures).
 - **2026-10-27 (evening), RTL fixes at 100 MHz: three cones out, the pick
-  cone stays; best WNS -0.583 ns, not closed.** Owner-approved edits to the
+  cone stays; best WNS -0.583 ns, not closed.** Micro Architect-approved edits to the
   shared common-ip blocks, every one behaviour-preserving on the published
   outputs, all gates green (granite full 8/8 + 1 marked xfail; the
   store/arbiter contract test on both cores and both stores 12/12 + the 3
@@ -291,7 +291,7 @@ is exactly 1,410,331 cycles for 16,000 bursts.
   part at this fill. What would: a pipeline split of the pick (register the
   class vectors and the any-flags, LA = 3, with the bank timers' lookahead,
   the hint eligibility and the speculation retuned -- a redesign of the
-  pick's timing contract, not an edit), or a less full fabric. Owner's
+  pick's timing contract, not an edit), or a less full fabric. Micro Architect's
   call; B, C, D stay in the tree uncommitted as measured, behaviour-preserving
   improvements.
 
@@ -577,7 +577,7 @@ within-bank-order / page-policy cells, not the direction logic.
 
 ### 2026-10-29, the 100 MHz board point: DDR2-400, measured
 
-Owner's go: "do the DDR2-400 build after 75 finishes". `GRANITE_SYS_100`
+The Micro Architect's go: "do the DDR2-400 build after 75 finishes". `GRANITE_SYS_100`
 now selects the DDR2-400 plan (VCO 800, sys 100, sys2x and DQS 200, idelay
 200 = /4, pumice's `PUMICE_SYS_100` block), the 3:2 plan is gone from the
 top, README and `create_project.tcl`. Build of the tree: WNS **+0.021 ns**,
@@ -746,7 +746,7 @@ the bound form is what `HAS_AGE=1` builds get, and a product that wants
 the guarantee sets `age_thresh` >= 16. The "CSR weights on the select"
 half of item 5 is NOT built: with the tie-break neutral at the bound and
 nothing to buy on the bandwidth side, a weight form has no measured
-target; the owner's call whether to pursue it for latency-tail fairness
+target; the Micro Architect's call whether to pursue it for latency-tail fairness
 (the profiles measure average latency only).
 
 **Proxy determinism, settled the same day.** Three runs of the HAS_AGE 0
@@ -1059,7 +1059,7 @@ read ring's shadow-source registers (390), 12 ns with 75 percent route,
 the cone the TASK-003 placer sweep and pblock attempts already found
 "not the lever". The lever at 100 MHz is a registered commit stage (the
 fire into the store pop and the ring allocation, one cycle), which moves
-the tCCD=1 cadence unless the pick speculates across it -- the owner's
+the tCCD=1 cadence unless the pick speculates across it -- the Micro Architect's
 call (2026-10-30, asked). Until then: 75 MHz ships the merge default
 (+0.135), 100 MHz ships merge-off (+0.011).
 
@@ -1099,7 +1099,7 @@ the FIFO store registers the held AW's address / id / drain-id compares
 timing CSRs are false-pathed like `bank_lsb` (d30055b2b; `TIMINGS_RTP_RTW.tRTP`
 into the bank timers was 9 of the last 24 failing paths). Board sweeps at
 531273ad1: 100 MHz WNS 0.000 (ExtraNetDelay_high), 75 MHz +0.652, every
-profile 0 failed and 0 mismatched (6bebf1784). **The owner accepted the
+profile 0 failed and 0 mismatched (6bebf1784). **The Micro Architect accepted the
 exception on 2026-10-31**; the XDC records the contract it relies on (a
 `TIMINGS_*` write lands only with the controller idle).
 
@@ -1313,11 +1313,11 @@ xfailed, granite top 18 / 1 xfailed, pumice top 218.
 Left, by stage: the store's 4 and the AR stage's 2 are timing boundaries
 bought at 100 MHz; the PHY's share is shared with LiteDRAM. The board
 latency histogram resolves only octaves; an exact mean needs a sum
-accumulator in `axi_perf_latency_hist` (shared AMBA RTL, owner's call).
+accumulator in `axi_perf_latency_hist` (shared AMBA RTL, Micro Architect's call).
 
 ### 2026-10-31, exact latency, the hybrid at AxLEN 16, pumice fast release
 
-**Exact latency statistics** (owner OK for the shared AMBA RTL). The board
+**Exact latency statistics** (Micro Architect OK for the shared AMBA RTL). The board
 histogram resolves only octaves, so its mean moved in octave steps.
 `axi_perf_latency_hist` gains `EXACT_STATS` (default 0; outputs read 0 and
 no flops are built): per metric a 64-bit latency sum, min and max, updated
@@ -1475,7 +1475,7 @@ show both watermarks reaching all three states (202.5 / 196.7 / 147.5; 2/1
 open page 147.6 on run 4). 4/2 is not the fix; the watermark stays 2/1. Open:
 make the write/read run length independent of the refresh phase (scheduler).
 
-### 2026-11-01: bank ownership, the direction lock, and the stale-pick cut (items 1-3 of the night's list; item 4, the last five floor cycles, dropped by the owner)
+### 2026-11-01: bank ownership, the direction lock, and the stale-pick cut (items 1-3 of the night's list; item 4, the last five floor cycles, dropped by the Micro Architect)
 
 Item 2 (did the 2026-10-31 cuts make the 147.5 open-page state?): no. It
 appears on `hx100` (2 / 6 runs), `byp100` (3 / 6) and `ard2_100` (2 / 6),
@@ -1595,7 +1595,7 @@ Against LiteDRAM through the same harness: the DDR2-400 board point streams
 772/774 of 800 MB/s and runs 1w+1r at 761-773 combined (3x LiteDRAM's 75 MHz
 point); the 2026-10-31 tRTP fix took the last throughput lead; the tally on
 the power-on hybrid page mode is granite 42 / LiteDRAM 18 / tie 0. Read
-latency floor: 5 cycles behind LiteDRAM's 18; the owner dropped that item on
+latency floor: 5 cycles behind LiteDRAM's 18; the Micro Architect dropped that item on
 2026-11-01. Open-page mixed-window bimodality (refresh phase selecting the
 write/read run length) was measured and judged not a lock; no change.
 

@@ -11,7 +11,7 @@
 //
 //          Task 7 adds the load/store datapath: naturally aligned byte,
 //          half and word accesses in one cycle, byte-lane rotation within
-//          the word.  A misaligned address halts (2026-10-20, owner: the
+//          the word.  A misaligned address halts (2026-10-20, Micro Architect: the
 //          hardware cross-word retry sat on the register-write and PC-hold
 //          path): cause 4 for a load, 5 for a store, the access is not
 //          performed.  RISC-V permits either hardware or trap handling;
@@ -42,7 +42,7 @@
 //          The riscv-formal insn_{beq,bne,blt,bge,bltu,bgeu,jal,jalr}
 //          checks prove it.
 //
-//          Memory wait (2026-10-20, owner: a registered-read wrapper for
+//          Memory wait (2026-10-20, Micro Architect: a registered-read wrapper for
 //          block RAM).  `mem_wait` high means the memories have not
 //          answered this cycle: every piece of architectural state holds
 //          (PC, regfile write, halt latch, retry bits, retire counter), RVFI

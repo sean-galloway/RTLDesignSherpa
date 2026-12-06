@@ -44,7 +44,7 @@ Everything else is an illegal instruction and halts its context with cause 0xF: 
 
 ## Deliberate departures from the RISC-V specification
 
-These are owner decisions (PRD 3.3), made after a review against the RISC-V textbooks. Each one trades a specification requirement for the barrel's simplicity or the tetrad's needs.
+These are Micro Architect decisions (PRD 3.3), made after a review against the RISC-V textbooks. Each one trades a specification requirement for the barrel's simplicity or the tetrad's needs.
 
 | Departure | The specification | Why gatling differs |
 |---|---|---|

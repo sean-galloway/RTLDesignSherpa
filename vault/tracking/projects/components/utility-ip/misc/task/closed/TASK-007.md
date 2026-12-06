@@ -73,7 +73,7 @@
 
 ## Why
 
-The current AXI interface observers use monitor-lite taps. The owner wants
+The current AXI interface observers use monitor-lite taps. The Micro Architect wants
 separate full-feature observer variants and a same-configuration measurement
 of whether FPGA optimization makes the full monitor efficient enough when its
 performance-window and debug features are required. Existing lite consumers

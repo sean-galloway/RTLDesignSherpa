@@ -45,7 +45,7 @@
 //          illegal, misaligned control-flow target and misaligned load/store
 //          halt with rv32i_pkg's causes; FENCE/FENCE.I are NOPs; MRET
 //          falls through; the SYSTEM CSR class reads zero.  Halts are
-//          PER CONTEXT (PRD 7 item 4, context-lock, owner 2026-10-21): the
+//          PER CONTEXT (PRD 7 item 4, context-lock, Micro Architect 2026-10-21): the
 //          halting instruction retires as an RVFI trap beat, that context
 //          stops fetching, and the other three keep running.
 //
@@ -69,7 +69,7 @@
 //          RESET_ADDR with its halt cleared and kills any of its instructions
 //          in flight; 1 lets it fetch.  The memory system drives it, one bit
 //          per hart, so one context can be reloaded while the others run.
-//          Context visibility is implicit (PRD 7 item 2, owner 2026-10-21):
+//          Context visibility is implicit (PRD 7 item 2, Micro Architect 2026-10-21):
 //          software cannot tell the contexts apart.
 //
 // Documentation: projects/components/riscv-ip/gatling-rv32i/docs/gatling_mas

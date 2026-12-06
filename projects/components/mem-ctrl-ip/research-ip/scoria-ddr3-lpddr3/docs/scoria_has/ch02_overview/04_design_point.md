@@ -41,7 +41,7 @@ parameters are chosen for, not a claim that a bitstream exists.
 | DRAM | 2 x MT41J256M16, 32-bit bus | platform: 32 DQ, 4 DQS pairs, 4 DM |
 | Geometry | 8 banks, 32768 rows, 1024 columns | LiteDRAM `MT41J256M16` |
 | Address pins | 15 address, 3 bank | platform; matches 2^15 rows and 2^3 banks |
-| System clock | 75 MHz | owner restatement 2026-10-10 — 100 MHz was never the target (scoria BUG-003, closed) |
+| System clock | 75 MHz | Micro Architect restatement 2026-10-10 — 100 MHz was never the target (scoria BUG-003, closed) |
 | Gear ratio | 1:4 | `MT41J256M16(sys_clk_freq, "1:4")` |
 | DRAM clock | 400 MHz | PHY PLL output from the 200 MHz board oscillator; not derived from sys |
 | Data rate | 800 MT/s -- **DDR3-800** | 2 x CK |
@@ -134,7 +134,7 @@ implementation* rather than open questions:
   WNS -2.022 ns reg-to-reg against a 10 ns constraint (fmax 83.2 MHz). Against
   the restated 75 MHz design point (13.33 ns) that same measurement is
   approximately **+1.3 ns of positive slack** — the design point is met as the
-  RTL stands. The owner restated the clock on 2026-10-10 (100 MHz was never
+  RTL stands. The Micro Architect restated the clock on 2026-10-10 (100 MHz was never
   the target; BUG-003 closed on that restatement). The OOC evidence itself is
   unchanged and belongs to the bug; what a real board build adds is
   floorplanning, congestion, and the correctly-constrained `dfi_clk` domain —

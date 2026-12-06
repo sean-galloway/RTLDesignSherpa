@@ -158,7 +158,7 @@
 //   - M_EXT: 1 builds the M unit (stage 2); 0 leaves the M encodings
 //     illegal.
 //   - MUL_DSP: 1 (default) multiplies in the pipelined two-cycle multiplier
-//     (a DSP product on the FPGA; owner 2026-11-29, best performance);
+//     (a DSP product on the FPGA; Micro Architect 2026-11-29, best performance);
 //     0 multiplies iteratively in rv32_mdu beside the divide.
 //   - BP_EN: 1 (stage 4) builds rv32_bpred with FETCH_W = 2; 0 predicts
 //     not taken.  BTB_ENTRIES, BHT_ENTRIES: 32 and 256 (P5).
@@ -1508,7 +1508,7 @@ module gyrfalcon_core #(
     assign c_retire = c_trap || c_commit;
 
     // Slot 1: behind a normal slot-0 commit that is not a mispredict, a
-    // plain done instruction (owner decision 2026-11-29: traps, serializing
+    // plain done instruction (Micro Architect decision 2026-11-29: traps, serializing
     // instructions and fences stay slot-0 only).  A mispredict in slot 1
     // waits for the head under FLUSH_RESTART (it flushes there); under
     // CKPT_RESTORE it was repaired when it resolved and commits like any

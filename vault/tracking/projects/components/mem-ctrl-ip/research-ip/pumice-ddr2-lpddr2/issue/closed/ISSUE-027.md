@@ -85,7 +85,7 @@ TASK-007). Both grew: the bisect should look for the
 commit that added the three levels (likely a classify or shadow term in the
 shared arbiter) and for the LUT growth that stretched the routes; the
 lasting fix for a cone that is 83 percent wire is the arbiter / CAM
-restructure TASK-060 left as the owner's call.
+restructure TASK-060 left as the Micro Architect's call.
 
 ## Resolution (2026-11-03)
 

@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner 2026-10-24: "Can you add Gatling to stream?" -- the firmware-sequenced STREAM variant that stream
+Micro Architect 2026-10-24: "Can you add Gatling to stream?" -- the firmware-sequenced STREAM variant that stream
 TASK-018 left open, built the way rapids-g was built for RAPIDS (rapids TASK-034/035/036/037/038): the
 channel policy (take, validate, start, complete, chain, the EXT run bases) runs as firmware on one
 gatling per STREAM core, everything at cycle rate stays hardware, and the two are proven equivalent by
@@ -80,13 +80,13 @@ and stream TASK-018 closes with phase 4.
 - Board left on the STREAM control bitstream (today's tree); `make program STREAM_G=1` puts stream-g back.
 - Board-side host: `harness_addrs.build_info()` reports `stream_g`; the Genesys 2 UART is the FT232R
   (/dev/ttyUSB3), set FPGA_BOARD=genesys2 so autodetect does not scratch-probe the Nexys A7.
-- The rapids-g metric set, on STREAM (owner 2026-10-24: stream-g is the subject, STREAM only as the
+- The rapids-g metric set, on STREAM (Micro Architect 2026-10-24: stream-g is the subject, STREAM only as the
   baseline): the gcompare / gscale / gscale1 profiles as `build-perf/csv/*.csv`, run on both bitstreams
   (192/192 points each), `bin/compare_profiles.py` (ratios, 10/5/1 % crossovers); the schedulers-alone
   bench (`fub_g` perf case, 8 and 16 channels); the harness-sim profile runner (`char_csv`,
   `test_stream_g_profiles.py`, `make sim-g*`) for the sim == board check; out-of-context stream_core vs
   stream_core_g at 8 and 16 channels (`fpga/tcl/ooc_stream_core.tcl`, `reports/ooc/`). Written up per the
-  owner's placement (2026-10-24, "board details in the board HAS, with all the harness configs and block
+  Micro Architect's placement (2026-10-24, "board details in the board HAS, with all the harness configs and block
   diagrams"): the Genesys 2 book (*STREAM on the Genesys 2 -- The FPGA System*, rev 1.4) Chapter 5 carries
   the stream-g build, Figure 5.1 (the DUT's register path in the harness), Figure 5.2 (the A/B method),
   every measured table and the build-knob tables; STREAM HAS Chapter 5.4 (rev 0.100) keeps the choice
@@ -94,7 +94,7 @@ and stream TASK-018 closes with phase 4.
   single descriptor within 10/5/1 % from 4 KB / 8 KB / 32 KB, 16-descriptor chain from 256 B / 512 B /
   1 KB; one channel busy: single 32 KB / 64 KB / 256 KB, chain 4 KB / 4 KB / 16 KB. Filed TASK-021 (the
   lone-channel chain's 32-beat dip).
-- Owner 2026-10-24: "Rapids and stream firmware shouldn't be common." stream-g owns its image now:
+- Micro Architect 2026-10-24: "Rapids and stream firmware shouldn't be common." stream-g owns its image now:
   `rtl/fw_g/sched_g.S` (forked from rapids-g's, header says so), `bin/gen_stream_g_fw.py` (imports rapids'
   assembler/renderer, writes `rtl/macro_g/generated/fw/sched_g_fw.svh`, `--check`). rapids' `rapids_seq_g.f` split
   into `rapids_seq_g_core.f` (block + gatling, no image) + the rapids image; stream pulls the core and puts its own

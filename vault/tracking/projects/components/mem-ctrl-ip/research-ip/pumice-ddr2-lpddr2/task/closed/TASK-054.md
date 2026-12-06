@@ -1,6 +1,6 @@
 # TASK-054: granite storage and AXI planes -- the six reductions of the 5.12 proposals
 
-> Source: owner, 2026-10-24, on the proposals written against the per-plane
+> Source: Micro Architect, 2026-10-24, on the proposals written against the per-plane
 > area table (report 5.12) and the LiteDRAM comparison: "Do all 6." Related:
 > TASK-052 (the table), TASK-053 (the DFI generate, same method), handbook
 > `design/per-bank-queues-admit-from-the-pool.md`.

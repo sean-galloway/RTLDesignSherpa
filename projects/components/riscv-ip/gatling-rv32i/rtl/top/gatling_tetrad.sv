@@ -5,7 +5,7 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: gatling_tetrad
-// Purpose: gatling sequencing its tetrad's cells (gatling PRD 1, owner ruling
+// Purpose: gatling sequencing its tetrad's cells (gatling PRD 1, Micro Architect ruling
 //          2026-10-19): gatling_core with Xcell built, the Xcell unit, and per
 //          context the three cell blocks the Xcell instructions drive -- the
 //          cell's input memory (cell_mem_in), its alu-infer ALU

@@ -34,7 +34,7 @@ Family-wide conventions live here (see
 roadmap): macros are `*_layer` (MC-001), FUB training interfaces keep
 `*_ifc`.
 
-## LPDDR is deferred on every technology (owner, 2026-11-02)
+## LPDDR is deferred on every technology (Micro Architect, 2026-11-02)
 
 No LPDDR board work, and no new LPDDR feature work, on any controller --
 pumice / granite (LPDDR2), scoria / gabbro (LPDDR3), andesite / diorite

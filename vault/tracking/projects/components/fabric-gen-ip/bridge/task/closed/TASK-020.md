@@ -13,7 +13,7 @@ Compare) in an `axi5_atomic_rr_tracker` built with a hard-coded
 `DEPTH(8)`. That is a real limit -- eight read-return atomics in flight per
 slave port; the ninth AW stalls -- and until 2026-10-19 no document stated
 the number (the MAS said only that the AW is held while the tracker is
-full). Owner's rule: a limit built into the fabric must be communicated.
+full). Micro Architect's rule: a limit built into the fabric must be communicated.
 
 There is no limit on the NUMBER of atomic masters: every fabric ID carries
 its master's index, so atomics from different masters never alias at a

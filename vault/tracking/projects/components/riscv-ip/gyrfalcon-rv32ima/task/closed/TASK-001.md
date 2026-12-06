@@ -88,7 +88,7 @@ peregrine mret rule) but untested until the stage-5 interrupt suite.
 
 ### Plan review -- 2026-11-29
 
-The owner reviewed the HAS / MAS v0.1 plan (gyrfalcon-rv32ima TASK-002):
+The Micro Architect reviewed the HAS / MAS v0.1 plan (gyrfalcon-rv32ima TASK-002):
 "proceed; follow the choices leading to the best performance."  The
 open questions in MAS 4.7-4.11, decided on that rule and recorded in
 each chapter:
@@ -254,7 +254,7 @@ Verification:
 - Fourteen mutants (M11-M24), all caught on the shipped default (MAS
   Chapter 5).  M24 (slot 1 commits behind a mispredicted slot 0) fails
   only the flush and registered cells: under the same-cycle default that
-  wait is unnecessary.  Relaxed (owner: "do option 1"): the default no
+  wait is unnecessary.  Relaxed (Micro Architect: "do option 1"): the default no
   longer waits; FLUSH_RESTART and RESTORE_REG = 1 keep it.  Measured 29
   fewer stream cycles, 1 fewer predictor-stream cycle (right-path work
   behind a restored branch is rarely done when it reaches the head):

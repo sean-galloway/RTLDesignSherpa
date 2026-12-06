@@ -12,7 +12,7 @@ never against anything outside the repo. Published numbers for other L1s
 come from different cores, memory systems, parts and clocks, so they only
 support order-of-magnitude claims. The fair comparison is a reference cache
 behind the same pipelined injector (TASK-002), the same memory model and
-the same Kintex-7 at the same clock. Owner, 2026-11-11: "Pick the best
+the same Kintex-7 at the same clock. Micro Architect, 2026-11-11: "Pick the best
 model possible to act as a reference; two if needed."
 
 ## What

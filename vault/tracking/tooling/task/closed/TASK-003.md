@@ -57,7 +57,7 @@ clean, 1504 unit tests pass with `PYTHONPATH=$DV/src`):
 
 Not done here: the main repo's venv still carries an older editable install of
 CocoTBFramework than the DV checkout, so main-repo arbiter tests see the new
-API only after `pip install -e $DV` in the venv. That refresh is the owner's
+API only after `pip install -e $DV` in the venv. That refresh is the Micro Architect's
 call (it changes every peer session's framework at once) and is noted, not
 performed. The handbook gap list in [[randomization]] should drop these two
 entries when the venv is refreshed.

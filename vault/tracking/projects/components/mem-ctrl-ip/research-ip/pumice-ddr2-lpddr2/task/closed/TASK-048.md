@@ -1,6 +1,6 @@
 # TASK-048: the idle-timeout default above one thread -- `tr_init` resets to 0
 
-> Source: owner, 2026-10-23 ("Do 1"), on the Phase 3 report's section 6
+> Source: Micro Architect, 2026-10-23 ("Do 1"), on the Phase 3 report's section 6
 > item: `tr_init` 2 was tuned on one thread (TASK-013, 2026-09-27, before
 > close-on-drain existed) and at eight threads it was the whole of the
 > FR-FCFS core's remaining write gap to the per-bank core (TASK-045).

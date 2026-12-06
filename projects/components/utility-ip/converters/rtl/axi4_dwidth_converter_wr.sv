@@ -931,7 +931,7 @@ module axi4_dwidth_converter_wr #(
             // age-compare loop that synthesized to a ~32-LUT chain (WNS
             // -30 ns at 100 MHz on the Artix-7) and whose 5-bit age wrapped
             // at 32 (bridge BUG-016).  Correct whether or not same-ID bursts
-            // are serialized: with at most one live entry per ID (the owner
+            // are serialized: with at most one live entry per ID (the Micro Architect
             // invariant recorded at BUG-016) every older-set is empty.
             logic [B_CAM_DEPTH-1:0] w_b_cam_hit;
             logic                   w_b_cam_match;

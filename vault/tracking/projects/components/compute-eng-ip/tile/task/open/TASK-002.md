@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner direction 2026-10-19: the milestone ladder (TILE_SPEC 12). M1 is the
+Micro Architect direction 2026-10-19: the milestone ladder (TILE_SPEC 12). M1 is the
 first rung: 4 cells + the gatling sequencer over delta, on the FPGA. It
 proves the cell datapath, the credit loop, and programmability end-to-end
 at the smallest useful scale.

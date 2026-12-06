@@ -1,6 +1,6 @@
 # MC-024: the read-priority direction register, priced in the SKU model
 
-> memory-controllers MC-024, 2026-11-24. The owner's "design a read-priority
+> memory-controllers MC-024, 2026-11-24. The Micro Architect's "design a read-priority
 > direction register" (the third option ISSUE-005 left open). Priced in the
 > GraniteSKU model (`granite_sku_controller.cpp`, `dir_mode 1`; the
 > committed default, `rfc_block` on, is the baseline) before any RTL.
@@ -130,7 +130,7 @@ One mode on every refresh phase holds across the dial:
 
 Every point is one mode within 2 percent on 40 / 40 phases of both presets.
 
-**The owner's choice (MC-024 decision 1, 2026-11-24): 512 / 128** as the
+**The Micro Architect's choice (MC-024 decision 1, 2026-11-24): 512 / 128** as the
 CSR reset; the model's `wr_burst` default and `sku_rdprio` follow it.
 
 ## 6. Record

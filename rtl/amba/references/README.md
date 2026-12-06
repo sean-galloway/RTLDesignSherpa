@@ -287,7 +287,7 @@ Arm or OpenCores specification that defines the rule is given as well.
 
 ### Textbook treatments
 
-Secondary sources from the owner's textbook library. Citation only (book,
+Secondary sources from the Micro Architect's textbook library. Citation only (book,
 author, chapter); the seminal papers in the tables above remain the primary
 citations.
 

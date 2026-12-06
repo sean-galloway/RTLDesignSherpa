@@ -23,7 +23,7 @@
 
 ## Purpose
 
-The Xcell unit: it answers `gatling_core`'s Xcell port for the seven custom-0 instructions (PRD 3.1) and drives, per context, that context's cell -- the input memory's read port, the result memory's write port and the alu-infer issue and retire handshakes. It replaces the cell's own execution FSM as the ALU's driver (cell MAS 4, owner ruling 2026-10-19): the program is the schedule.
+The Xcell unit: it answers `gatling_core`'s Xcell port for the seven custom-0 instructions (PRD 3.1) and drives, per context, that context's cell -- the input memory's read port, the result memory's write port and the alu-infer issue and retire handshakes. It replaces the cell's own execution FSM as the ALU's driver (cell MAS 4, Micro Architect ruling 2026-10-19): the program is the schedule.
 
 ## The contract with the core
 
@@ -47,7 +47,7 @@ Nothing in this block waits on another context. A context's cell is its own (PRD
 
 : Table 2.5: Xcell instructions in gatling_xcell
 
-Register x0 is the ALU port (owner, 2026-11-26). It reconciles the PRD's register-to-memory POP and PUSH with the cell MAS's POP-issues / PUSH-retires: a program moves lines through the ALU with `POP x0` / `PUSH x0`, or handles them in RV32I with `POP rd` / `PUSH rs1`, and never leaves an ALU result nobody retires. x0 costs nothing: as a source it is the constant zero, which no program needs to push.
+Register x0 is the ALU port (Micro Architect, 2026-11-26). It reconciles the PRD's register-to-memory POP and PUSH with the cell MAS's POP-issues / PUSH-retires: a program moves lines through the ALU with `POP x0` / `PUSH x0`, or handles them in RV32I with `POP rd` / `PUSH rs1`, and never leaves an ALU result nobody retires. x0 costs nothing: as a source it is the constant zero, which no program needs to push.
 
 `result_line | result_flags` is exact: the compare row returns a zero line and its mask on flags, every other row its line and zero flags (alu-infer PRD 4).
 
@@ -65,7 +65,7 @@ The unit owns the input memory's head and the result memory's tail, one each per
 
 ## KICK and WAIT
 
-Each context has one event bit, set by its KICK and cleared only while the context is held (`hart_run` low). WAIT completes when every context in its mask has either kicked or is done (ECTX). That makes a one-shot barrier per run, which is what a tetrad's group-done needs (owner, 2026-11-26); a reusable barrier with generations belongs to the tetrad MAS when it exists. A context that halts for any other reason never satisfies a WAIT: a locked context is a bug to surface, not a member that finished.
+Each context has one event bit, set by its KICK and cleared only while the context is held (`hart_run` low). WAIT completes when every context in its mask has either kicked or is done (ECTX). That makes a one-shot barrier per run, which is what a tetrad's group-done needs (Micro Architect, 2026-11-26); a reusable barrier with generations belongs to the tetrad MAS when it exists. A context that halts for any other reason never satisfies a WAIT: a locked context is a bug to surface, not a member that finished.
 
 ## The program contract
 

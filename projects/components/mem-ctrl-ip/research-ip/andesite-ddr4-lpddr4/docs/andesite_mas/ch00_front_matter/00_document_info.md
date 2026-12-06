@@ -30,7 +30,7 @@
 | Document Title | andesite DDR4/LPDDR4 Family Controller Micro-Architecture Specification |
 | Version | 0.6 (draft) |
 | Date | October 5, 2026 |
-| Status | v0.5 with the integration pass landed (2026-10-05): the scheduler macro carries the P1 rewiring, `dfi_cmd_path` exists, and the training/DFI/AXI4 plane assemblies plus `andesite_core` are built and suite-green (248 tests at the DFI 4.0 boundary). This book expands the owner-reviewed HAS's changed and new blocks to signal level. Every claim is inherited from a named scoria source, cited to JESD79-4 / JESD209-4 / DFI 4.0 with the `§TBC(TASK-005)` discipline, or recorded as an open question in the HAS ch06 |
+| Status | v0.5 with the integration pass landed (2026-10-05): the scheduler macro carries the P1 rewiring, `dfi_cmd_path` exists, and the training/DFI/AXI4 plane assemblies plus `andesite_core` are built and suite-green (248 tests at the DFI 4.0 boundary). This book expands the Micro Architect-reviewed HAS's changed and new blocks to signal level. Every claim is inherited from a named scoria source, cited to JESD79-4 / JESD209-4 / DFI 4.0 with the `§TBC(TASK-005)` discipline, or recorded as an open question in the HAS ch06 |
 | Classification | Open Source - MIT License |
 
 ## Revision History
@@ -73,7 +73,7 @@ It covers:
 
 | Document | Location | Content |
 |---|---|---|
-| Hardware Architecture Specification | `../andesite_has/andesite_has_index.md` | the owner-reviewed v0.1 architecture this document expands; bindings between the two follow the HAS |
+| Hardware Architecture Specification | `../andesite_has/andesite_has_index.md` | the Micro Architect-reviewed v0.1 architecture this document expands; bindings between the two follow the HAS |
 | Bootstrap design spec | `../../../../../../docs/superpowers/specs/2026-10-03-andesite-bootstrap-design.md` | the tranche's scope decisions (§6 is this book's plan) |
 | Family docs | `../../../../docs/` | shared-core design (`mem_ctrl_pkg`) and family doctrine |
 | scoria HAS | `../../../scoria-ddr3-lpddr3/docs/scoria_has/` | the reuse pool; authoritative for inherited-unchanged blocks |

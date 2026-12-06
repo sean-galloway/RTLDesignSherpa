@@ -31,7 +31,7 @@ e4m3 element formats; reduce, PWL LUT activation, const, library
 activations and conversions alongside the v1 rows.
 
 This directory holds the **product definition and the RTL**; the ALU is
-integrated and verified at system level inside the cell component (owner
+integrated and verified at system level inside the cell component (Micro Architect
 decision 2026-10-17; RTL moved here from `cell/rtl/` on 2026-10-20).
 
 - **PRD:** [PRD.md](PRD.md)

@@ -1,7 +1,7 @@
 # ISSUE-001: the Vivado flow defines no `XILINX` macro, so every `ifdef XILINX (* ram_style *)` is dead on the board
 
 **Priority:** P3
-**Status:** CLOSED 2026-11-10 -- owner decision: make the attributes unconditional; done in all 25 files repo-wide.
+**Status:** CLOSED 2026-11-10 -- Micro Architect decision: make the attributes unconditional; done in all 25 files repo-wide.
 **Filed:** 2026-11-08, from the FPGA microarchitecture review (TASK-001).
 
 ## Observation
@@ -29,7 +29,7 @@ mapping the review measured came from array shape alone, and the
 
 ## Resolution (2026-11-10)
 
-Owner picked the second option. The 24 guard sites in 25 files are gone;
+The Micro Architect picked the second option. The 24 guard sites in 25 files are gone;
 the Xilinx `(* ram_style *)` attribute and the Quartus `/* synthesis
 ramstyle */` comment pragma now sit on the array unconditionally. Verilator,
 yosys and Quartus ignore an attribute they do not know. Beyond the cache-ip

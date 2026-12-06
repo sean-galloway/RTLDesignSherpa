@@ -2,7 +2,7 @@
 
 **Priority:** P3
 **Status:** CLOSED 2026-11-27 -- resolved into TASK-007 (option 2 + one instruction of progress after mret). Was: open 2026-11-24 -- the simple solution is built and accepted for
-now (owner, 2026-11-24: "do the simple solution first; we can reevaluate
+now (Micro Architect, 2026-11-24: "do the simple solution first; we can reevaluate
 later. add an issue to track it"); reevaluate before the book's interrupt
 chapter or when interrupt latency is measured.
 **Owner:** TBD
@@ -59,7 +59,7 @@ instructions).
 
 ## Resolved 2026-11-27
 
-Decision (owner, "yes"): build option 2, with a progress guarantee.
+Decision (Micro Architect, "yes"): build option 2, with a progress guarantee.
 Interrupts cancel an in-flight M instruction, and the first instruction
 after an `mret` cannot be interrupted, so every return makes progress.
 The worst-case latency becomes one M instruction. This is the work of

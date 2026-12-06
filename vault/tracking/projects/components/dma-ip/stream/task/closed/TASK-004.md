@@ -33,7 +33,7 @@ and covered by the `val/amba` suite.
 **Validation done:** lint clean both `USE_AXI_MONITORS` variants (pristine
 baseline warning profile); cosim `TEST_TYPE=rw_perf` + `csr_read` pass.
 
-**Remaining (board — owner drives):**
+**Remaining (board — Micro Architect drives):**
 - [x] `make bitstream` / `make timing` / `make utilization` / `make program`
 - [x] run a known workload, sanity-check the in-core perf CSRs
 - [x] the `run_characterization.py` sweep repoint is board-only-testable (not cosim)

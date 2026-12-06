@@ -10,7 +10,7 @@
 # (bin/vexriscv/HiveCGen.scala), clones VexRiscv into a scratch build
 # dir, runs SpinalVerilog, and copies the emitted netlist into
 # vendor/vexriscv/ with a provenance record. Requires: git, java,
-# sbt on PATH (see vault handbook / owner machine setup).
+# sbt on PATH (see vault handbook / Micro Architect machine setup).
 # ------------------------------------------------------------
 set -euo pipefail
 

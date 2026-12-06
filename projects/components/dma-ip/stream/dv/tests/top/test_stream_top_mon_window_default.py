@@ -13,7 +13,7 @@
 # (RDMON/WRMON_PERF_*) and their RUN bits live in the MON window at 0x1000.
 # USE_MON_REGS used to default to USE_AXI_MONITORS, so on a default
 # (monitors-off) build every MON access answered PSLVERR: the meters were
-# built, and RUN could never be set nor a counter read. Owner ruling
+# built, and RUN could never be set nor a counter read. Micro Architect ruling
 # 2026-10-13: USE_MON_REGS defaults to 1, independent of USE_AXI_MONITORS.
 #
 # The negative direction -- an EXPLICIT USE_MON_REGS=0 still errors the window

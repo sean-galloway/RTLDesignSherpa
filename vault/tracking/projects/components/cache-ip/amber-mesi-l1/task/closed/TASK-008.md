@@ -1,7 +1,7 @@
 # TASK-008: bus error reporting on the CPU port (failed fill) and a sticky write-back error
 
 **Priority:** P3
-**Status:** closed 2026-11-27 (filed 2026-11-27 from riscv-ip/peregrine-rv32im TASK-005, owner decisions 2026-11-27)
+**Status:** closed 2026-11-27 (filed 2026-11-27 from riscv-ip/peregrine-rv32im TASK-005, Micro Architect decisions 2026-11-27)
 **Owner:** TBD (filed from riscv-ip/peregrine-rv32im TASK-005)
 
 ## Why
@@ -9,7 +9,7 @@
 peregrine (riscv-ip/peregrine-rv32im TASK-005) takes load and store access
 faults on an AXI SLVERR / DECERR. Its D$ is amber, and amber ignored
 `rresp` and `bresp`: a fill that came back with an error installed the bad
-beats as a valid line, and a write-back that failed was forgotten. Owner
+beats as a valid line, and a write-back that failed was forgotten. Micro Architect
 decisions (2026-11-27):
 
 - a failed FILL is reported on the CPU response, so the core can take a

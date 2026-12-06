@@ -127,7 +127,7 @@ alternation pays ~255 turnarounds and the writers' per-burst row switch
 (1.68 cycles per column) on every turn. The model (MC-016) said the same:
 its strict FIFO at pool 8 is 750 for the symmetric case, and no symmetric
 scheduler reaches the sequential 601 + 0's shape. A 520 us read starvation
-is a defect on a memory controller; the trade is the owner's to confirm and
+is a defect on a memory controller; the trade is the Micro Architect's to confirm and
 the board half measures it.
 
 The single-direction families (lane on, pool 8 / 16; lane off, pool 8):
@@ -168,7 +168,7 @@ framework func suite (see the task file for the final count).
   Every pick-core change runs `TEST_DUAL` both ways from now on.
 - **Fairness has a price on a synthetic window and the model prices it.**
   The sequential shape the old register produced is faster in aggregate
-  than any fair schedule on this family; the number to carry to the owner is
+  than any fair schedule on this family; the number to carry to the Micro Architect is
   the union AND the worst wait, not one cell.
 
 ## Recipe

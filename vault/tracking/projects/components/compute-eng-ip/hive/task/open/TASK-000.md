@@ -43,7 +43,7 @@ in MAS ch02 `02_hive_c_controller.md`. The testplan LDR-01..05 is verified.
 ## 2026-11-25: gatling replaces the SERV monitors; renamed to hive
 
 Owner: "in hive I got rid of the serv cores and replaced them with a single
-gatling for four compute engines". Owner answers the same day: four compute
+gatling for four compute engines". Micro Architect answers the same day: four compute
 engines on a 2x2 delta mesh; gatling is a monitor like the SERVs (context
 *n* monitors engine *n*); the component and this tracker area are renamed
 `hive-serv` -> `hive`, and `rtl/serv_monitor/` -> `rtl/engine_monitor/`.
@@ -68,7 +68,7 @@ What this voids or changes below:
   ctrl_network passes because the test logs CN-04 as a known issue and
   returns before CN-05..07 (it no longer fails at CN-05 as written below).
 
-Owner answers later the same day (PRD 0.3 history, §4.5):
+Micro Architect answers later the same day (PRD 0.3 history, §4.5):
 - Every HIVE clock domain targets **75 MHz** (was 100 MHz PoC / 150+ MHz).
 - `engine_monitor_top.sv` also carries two read-only registers in each
   peripheral set: `MON_ID` = {engine Delta tile ID, `GATLING_ID`, context
@@ -145,7 +145,7 @@ python -m pytest test_hive_descriptor_gen.py test_hive_axis_cda_master.py -q   #
 python -m pytest test_hive_ctrl_network.py -q -x -s -k gate                     # red at CN-05
 ```
 
-## Decisions already made (owner, recorded in HAS/MAS v0.2 — do not relitigate)
+## Decisions already made (Micro Architect, recorded in HAS/MAS v0.2 — do not relitigate)
 AXIS-only communication; kestrel loader; dual-flop taps; mailbox register-file
 default; mailbox+descriptor_gen (custom instruction rejected); quiesce via
 fabric IDLE into a PeakRDL register; delta IS the fabric.

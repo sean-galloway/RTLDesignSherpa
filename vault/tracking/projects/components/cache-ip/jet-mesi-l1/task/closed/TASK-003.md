@@ -72,7 +72,7 @@ r64k_we64 1549 -> 1435 (ISSUE-002, unchanged in kind).
 
 Timing: bin 10 closed at +0.517 (worst path on u_jet1), bin 11 at +0.152 on
 an UNCHANGED cone (u_jet0 r_sn_state -> data-array write address, not the
-read-address mux this step touched): the placer band the owner's rule names.
+read-address mux this step touched): the placer band the Micro Architect's rule names.
 Both cache-ip XDCs now carry `set_clock_uncertainty -setup 0.200` on the
 MMCM clock (the DDR2-board rule, MC-011); bin 12 = the same RTL rebuilt
 under it.
@@ -80,7 +80,7 @@ under it.
 Bin 12 (same RTL, under the budget): 21,703 LUT / 24,444 FF, WNS +0.129
 with the 0.200 ns uncertainty applied (the report's clock-uncertainty term
 reads -0.261 against bin 11's -0.061) -- closed with real margin by the
-owner's rule. Worst path again a port B address cone (u_jet1 r_fq_done_ptr
+Micro Architect's rule. Worst path again a port B address cone (u_jet1 r_fq_done_ptr
 -> b_addr), unrelated to step 1.
 
 Bin 12 on the board: smoke PASS, from-reset disjoint64k CRCs and cycles
@@ -236,7 +236,7 @@ identical populations, and every CRC matched bin 15:
 The resident configs are back at v2 (+144 cycles); the thrash configs are
 now 8% under v2 because they keep step 1's lead and the MSHR overlap.
 
-Monitor side (ISSUE-002, the J7 error bar, owner: leave as is): the
+Monitor side (ISSUE-002, the J7 error bar, Micro Architect: leave as is): the
 monbus tallies moved while every injector-side count stayed identical
 (acc 15,880 -> 11,346, jmon_drop 1,456 -> 821 on disjoint64k). Not chased
 here. One test lesson from it: the jet-g2 `tally_latch_bank` test cleared

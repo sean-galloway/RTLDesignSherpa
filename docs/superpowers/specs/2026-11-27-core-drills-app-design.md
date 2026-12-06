@@ -384,9 +384,9 @@ the stress streams. `BpredModel` == RTL is already held by `check_trace` in
 - **Program-order vs RTL lag:** a learner holding the book's waveform may see the RTL
   predict from an older state; the UI note and D5 cover it.
 
-## 14. Decisions for the owner
+## 14. Decisions for the Micro Architect
 
-Decided 2026-11-28: the owner took the recommended option on all eight ("all
+Decided 2026-11-28: the Micro Architect took the recommended option on all eight ("all
 recommended"). Each line below names the choice first.
 
 - **D1 Program authoring.** In-app RV32I assembler with an editable sandbox, checked

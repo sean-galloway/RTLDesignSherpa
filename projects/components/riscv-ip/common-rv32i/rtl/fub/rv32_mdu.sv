@@ -8,7 +8,7 @@
 // Purpose: The peregrine M unit: one iterative multiply/divide resource,
 //          started from EX (PRD §4.4, P3, P8).  The instruction that started
 //          it holds in EX until done; the core stalls the front end behind
-//          it (hold-in-EX, owner 2026-11-23), so the result writes back in
+//          it (hold-in-EX, Micro Architect 2026-11-23), so the result writes back in
 //          program order and RVFI stays exact.
 //
 //          Sequencing is three control registers (busy, done, a 5-bit

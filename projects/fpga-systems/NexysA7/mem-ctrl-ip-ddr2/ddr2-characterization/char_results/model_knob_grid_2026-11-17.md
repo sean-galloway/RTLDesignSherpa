@@ -1,6 +1,6 @@
 # The SKU model's admission knobs against the board, every setting on every preset (2026-11-17)
 
-**Question (owner, 2026-11-17):** after ISSUE-004 the two board presets that
+**Question (Micro Architect, 2026-11-17):** after ISSUE-004 the two board presets that
 were already out of tolerance moved further out. Run the knob settings as a
 grid and say whether one setting wins, or whether different situations want
 different settings.

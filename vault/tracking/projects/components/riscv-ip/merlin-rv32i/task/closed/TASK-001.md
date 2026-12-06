@@ -4,7 +4,7 @@
 **Status:** closed
 **Owner:** seang
 
-Filed 2026-10-31 on the owner's M5–M7 rulings. All seven PRD decision rows
+Filed 2026-10-31 on the Micro Architect's M5–M7 rulings. All seven PRD decision rows
 are DECIDED (`projects/components/riscv-ip/merlin-rv32i/PRD.md` v0.2); the
 falcon-suite design spec (rung 2) is the design source. Implementation
 completed 2026-11-01.

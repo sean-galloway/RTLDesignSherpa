@@ -1300,7 +1300,7 @@ def _run_granite_perf(request, over=None):
               "UART_BAUD": str(clk_hz // CLKS_PER_BIT),
               "ROW_WIDTH": str(ROW_W),
               "DRAM_BEAT_WIDTH": str(DRAM_BEAT_BYTES * 8),
-              # the FIFO-store combiner: OFF on the FPGA SKU (granite_char_macro, owner 2026-11-08), so off here;
+              # the FIFO-store combiner: OFF on the FPGA SKU (granite_char_macro, Micro Architect 2026-11-08), so off here;
               # until 2026-11-25 this defaulted to 1, the research build, and every proxy record ran with it on
               # (memory-controllers MC-023: defaults' mixed cell fast on 5 of 8 REF_ALIGN offsets with it, 2 without).
               # TEST_STORE_MERGE_EN=1 measures the research configuration and its wr_held contract check.

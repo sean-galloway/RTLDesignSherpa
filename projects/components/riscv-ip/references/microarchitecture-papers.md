@@ -221,7 +221,7 @@ order rather than ladder position — 21 sits with peregrine's caches,
 
 ## Textbooks
 
-The owner's textbook library (machine-local, one Markdown file per
+The Micro Architect's textbook library (machine-local, one Markdown file per
 section; `vault/handbook/book-library.md`) covers the same ground at
 textbook depth. Cite by edition, chapter and section, never by page, with
 the short key in the second column. The chapters the rung books lean on:

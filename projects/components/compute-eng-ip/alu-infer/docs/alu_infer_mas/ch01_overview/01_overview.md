@@ -31,7 +31,7 @@ counter, no branches. Programmability lives in the issuer: the tetrad's
 **gatling** core, a barrel RV32I with the Xcell extension, runs one context
 per cell. A context's program presents operands and a function select to
 this block's issue seam and takes results back in order (gatling PRD §1,
-owner ruling 2026-10-19: *the program is the schedule*). The ALU turns
+Micro Architect ruling 2026-10-19: *the program is the schedule*). The ALU turns
 operand lines into result lines, one invocation at a time, and makes no
 pacing decisions of its own.
 

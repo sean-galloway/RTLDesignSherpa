@@ -2,7 +2,7 @@
 
 **Priority:** P3
 **Status:** closed (2026-12-02)
-**Owner:** owner decision (filed by Claude 2026-12-02, found while writing the TASK-005 book)
+**Owner:** Micro Architect decision (filed by Claude 2026-12-02, found while writing the TASK-005 book)
 
 ## What
 

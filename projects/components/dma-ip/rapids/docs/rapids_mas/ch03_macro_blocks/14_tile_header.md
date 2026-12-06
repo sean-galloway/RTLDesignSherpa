@@ -347,7 +347,7 @@ Assumptions).
 
 Debug never rides the fabric. Each cell emits one MonBus on AXI4-Lite, each
 tetrad merges its cells and its node into one AXI4-Lite MonBus, and the tile
-merges the tetrads and the root nodes into one MonBus (owner 2026-10-19,
+merges the tetrads and the root nodes into one MonBus (Micro Architect 2026-10-19,
 TILE_SPEC 5). So nodes never send into RAPIDS, and a MonBus class on the
 fabric (pencilled in earlier the same day) is retired. A header's class-0 flit returns when its packet
 drains, not on arrival, because its slot holds the packet's channel and

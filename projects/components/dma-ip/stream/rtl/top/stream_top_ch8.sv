@@ -70,7 +70,7 @@ module stream_top_ch8 #(
     parameter int AXI_USER_WIDTH = 3,    // $clog2(NUM_CHANNELS) for channel ID
     parameter int USE_AXI_MONITORS = 0,  // 0 = Disable monitors, 1 = Enable monitors
     // Monitor REGISTER block hookup. Default 1, INDEPENDENT of
-    // USE_AXI_MONITORS (owner ruling 2026-10-13): the MON window at 0x1000
+    // USE_AXI_MONITORS (Micro Architect ruling 2026-10-13): the MON window at 0x1000
     // also carries the RUN controls and readbacks of the always-built
     // axi_bus_meter perf windows (RD/WRMON_PERF_*), so a default monitors-off
     // build must answer it or those meters are built but unreachable. On such

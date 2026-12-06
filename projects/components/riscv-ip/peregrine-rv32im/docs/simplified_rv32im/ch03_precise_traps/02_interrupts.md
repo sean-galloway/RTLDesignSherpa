@@ -38,7 +38,7 @@ the successor's PC, so it is still precise.
 
 : The trade (TASK-001 stage 2, ISSUE-001, TASK-007)
 
-The owner kept the simple solution first ("do the simple solution first;
+The Micro Architect kept the simple solution first ("do the simple solution first;
 we can reevaluate later") and filed the latency as riscv-ip/peregrine-rv32im
 ISSUE-001. The re-evaluation (TASK-007) separated the two things that fix
 had tied together. A *running* M instruction is now interrupted from EX

@@ -60,7 +60,7 @@ monitor, the Control Network, and the Configuration Manager.
 
 ## Position in the RAPIDS / Delta / HIVE Ecosystem
 
-> **Delta relationship (owner, 2026-10-13):** the delta component
+> **Delta relationship (Micro Architect, 2026-10-13):** the delta component
 > (`projects/components/fabric-gen-ip/delta/`) — the AXIS fabric
 > generator — *is* the fabric HIVE communicates with. The archived
 > NoC-mesh draft (`noc-ip/delta_spec/`) and the generator describe the

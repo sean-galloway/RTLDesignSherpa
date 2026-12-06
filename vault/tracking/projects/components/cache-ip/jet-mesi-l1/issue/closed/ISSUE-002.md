@@ -2,7 +2,7 @@
 
 **Priority:** P3 (measurement quality, not a functional defect — drops are
 reported and counted)
-**Status:** CLOSED 2026-11-10 -- owner decision: accept the loss; profile bin 17 is the J7 error bar.
+**Status:** CLOSED 2026-11-10 -- Micro Architect decision: accept the loss; profile bin 17 is the J7 error bar.
 **Filed:** 2026-11-03, from the first jet Genesys2 perf sweep (T13 step 3).
 
 ## Observation
@@ -57,7 +57,7 @@ hit-under-miss, alloc+merge+retire coincide often:
 
 ## Resolution (2026-11-10)
 
-Owner decision: leave it. The drops stay as the error bar in J7 reporting:
+Micro Architect decision: leave it. The drops stay as the error bar in J7 reporting:
 `jet_monlite` keeps its two-per-cycle commit, the drop count stays a named
 bin (17) that every sweep prints, and the MSHR bins are read with it. Neither
 widening the commit nor coalescing the occupancy events is scoped. The

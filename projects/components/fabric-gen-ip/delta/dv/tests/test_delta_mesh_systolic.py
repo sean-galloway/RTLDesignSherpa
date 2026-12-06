@@ -247,7 +247,7 @@ class DeltaMeshSystolicTB(DeltaMeshModesTB):
         # would not sustain one flit/cycle.  Multi-beat bursts let us
         # verify contiguous flit delivery within each burst and identical
         # per-hop latency (the 1-cycle/hop lookahead pipeline fix is the
-        # remaining performance step if/when the owner wants it).
+        # remaining performance step if/when the Micro Architect wants it).
         M = 3
         BEATS = 4
         expected = {}

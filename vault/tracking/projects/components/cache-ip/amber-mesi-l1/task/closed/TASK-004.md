@@ -3,7 +3,7 @@
 **Priority:** P3
 **Status:** closed (2026-11-24): clean-all landed (da9e8df71); peregrine `fence_i` and `Zifencei` pass at `CACHE_EN=1`
 **Owner:** TBD (filed from riscv-ip/peregrine-rv32im PRD 0.2 P10, ruled
-2026-11-23 by the owner: "accept defaults on the rest")
+2026-11-23 by the Micro Architect: "accept defaults on the rest")
 
 ## Why
 

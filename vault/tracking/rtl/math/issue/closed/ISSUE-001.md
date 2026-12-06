@@ -14,7 +14,7 @@ Where it is at (Sean's request for a status marker):
   with history).
 - REMAINING: final suite verification (bf16/fp32 multiplier + mantissa_mult
   suites on clean builds), then close. fp16/fp8 variants split to MATH-007. 2026-07-29 (surfaced by math qc round_1; previously noted in dropped DOCREV-001)
-**Priority:** P1 — an RTL behavior question only the owner can settle
+**Priority:** P1 — an RTL behavior question only the Micro Architect can settle
 **Owner:** Sean
 
 `math_bf16_mantissa_mult` folds guard into sticky (`ow_sticky_bit = guard | sticky`),

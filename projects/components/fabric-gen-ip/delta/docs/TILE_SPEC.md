@@ -25,11 +25,11 @@
 
 # Delta Tile — Subsystem Specification
 
-**Version:** 1.0 (owner-defined, 2026-10-15)
+**Version:** 1.0 (Micro Architect-defined, 2026-10-15)
 **Status:** Canonical microarchitecture definition for the delta mesh tile
 subsystem. Where this document and `delta_has/ch07_mesh_network/01_hierarchy.md`
 disagree, this document wins — the hierarchy chapter predates the
-2026-10-15 owner decisions (tetrad/tile naming, real wrapper modules,
+2026-10-15 Micro Architect decisions (tetrad/tile naming, real wrapper modules,
 MonBus aggregation). The working design record with full citations is
 [`docs/superpowers/specs/2026-10-13-delta-mesh-design.md`](../../../../../docs/superpowers/specs/2026-10-13-delta-mesh-design.md)
 (§2 in particular); this spec is its distilled, decision-frozen form.
@@ -58,12 +58,12 @@ fabric-level Z stacking above one tile.
 | **Tile** | 2×2×1 tetrads = 4×4×1 cells (16) | `delta_mesh_tile` (new) | the subsystem: full K4 at tetrad scale, tile-top MonBus, rapids attach |
 | **Fabric** | 4×4×K tiles | generated top | planar recursion; Z lives between tile layers |
 
-Owner-named 2026-10-15: "tetrad" (was "tile") and "tile" (was
+Micro Architect-named 2026-10-15: "tetrad" (was "tile") and "tile" (was
 "confluence").
 
 ## 3. Connectivity
 
-Connectivity is the **same K4 clique at both scales** — the owner's
+Connectivity is the **same K4 clique at both scales** — the Micro Architect's
 figure [`docs/3d-mesh-tile.drawio`](3d-mesh-tile.drawio) draws it: four
 fully meshed cells inside the tetrad, four fully meshed tetrads inside
 the tile.
@@ -98,7 +98,7 @@ the tile.
 
 ## 5. Observation (MonBus aggregation)
 
-Owner decision 2026-10-15. Every cell emits exactly **one** MonBus
+Micro Architect decision 2026-10-15. Every cell emits exactly **one** MonBus
 stream; observation aggregates 4:1 per level:
 
 ```
@@ -132,7 +132,7 @@ cell plays for the amber harness).
   (`TDATA/TVALID/TREADY/TLAST` + header sideband in `TUSER`), with the
   optional AMBA 5 TSTRB/TWAKEUP/TPARITY richness carrying over from
   flat mode unchanged.
-- **CXS migration (owner plan, 2026-10-15)**: rapids gains a CXS
+- **CXS migration (Micro Architect plan, 2026-10-15)**: rapids gains a CXS
   interface variant — a separate model, `rapids_cxs`, replacing its AXIS
   interfaces — and delta's network ports move to CXS to match. Sequencing:
   rapids_cxs first (a working AXIS model exists to diff against), then
@@ -157,7 +157,7 @@ P_DIA/P_DIA2 (emitted in every build) their enabling hardware.
 
 ## 8. Rapids attachment
 
-Hive configuration (owner, 2026-10-15): one or more tiles — only one
+Hive configuration (Micro Architect, 2026-10-15): one or more tiles — only one
 for now — connect to a **single** rapids DMA at boundary cells' local
 ports; any boundary cell can be the attachment. With the CXS migration
 (§6), this link is the first CXS hop.
@@ -181,7 +181,7 @@ predictability win over clock flexibility (design spec §2 close).
 ## References
 
 - [`docs/superpowers/specs/2026-10-13-delta-mesh-design.md`](../../../../../docs/superpowers/specs/2026-10-13-delta-mesh-design.md) — working design record (§2 architecture, §5.4 mode catalog).
-- [`3d-mesh-tile.drawio`](3d-mesh-tile.drawio) — owner's K4-at-both-scales figure.
+- [`3d-mesh-tile.drawio`](3d-mesh-tile.drawio) — Micro Architect's K4-at-both-scales figure.
 - `delta_has/ch07_mesh_network/` — mesh-network chapters (cell/flit, routing, flow control, QoS, multicast, modes, observability, verification).
 - [`../noc-ip/delta_spec`](../../../noc-ip/delta_spec) — the aspirational NoC draft this subsystem grew out of.
 

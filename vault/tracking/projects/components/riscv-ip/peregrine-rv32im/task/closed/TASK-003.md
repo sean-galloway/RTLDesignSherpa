@@ -17,7 +17,7 @@ the COD alignment gaps the PRD assigns to it (G8).
 
 - The book builds through the house pipeline at rev 0.1.
 
-## Drill mode 3: moved out (owner, 2026-11-25, "Split it out, defer")
+## Drill mode 3: moved out (Micro Architect, 2026-11-25, "Split it out, defer")
 
 Predictor drill mode 3 in `core_drills` was half of this task as filed.
 `bin/apps/core_drills` does not exist yet, and the falcon-suite spec
@@ -46,7 +46,7 @@ DOCX/PDF pair (78 pages): 7 chapters, 19 sections.
 5. The memory hierarchy: split caches, the address map, `fence.i`;
    amber's hit time 4 -> 1 and the PRD §4.8 model; the stage-7 timing
    story and the 18.5 ns decision.
-6. Verification: what each check sees and misses, the owner's formal
+6. Verification: what each check sees and misses, the Micro Architect's formal
    scope decisions, the kinder-than-the-spec stub; the mutation passes.
 7. Costs (cycles, area, clock, omissions) and the gyrfalcon teaser.
 
@@ -66,4 +66,4 @@ the book resolves.
 ## Closed (2026-11-25)
 
 The book is built at v0.1 (78 pp). Drill mode 3 is riscv-ip/common-rv32i
-TASK-003 (owner: "Split it out, defer").
+TASK-003 (Micro Architect: "Split it out, defer").

@@ -9,7 +9,7 @@ A **plane** is a purpose-sliced functional layer in the RTL: a set of blocks
 with a defined membership, a data-flow contract at its edges, and the property
 that the layer can be included or excluded without rerouting the others.
 
-The owner uses "plane" as a **repo-unifying term**. RAPIDS already has network
+The Micro Architect uses "plane" as a **repo-unifying term**. RAPIDS already has network
 planes; when anyone sees "plane" anywhere in the repo they should recognize the
 same idea: a layer you decide about as a unit.
 

@@ -1,10 +1,10 @@
 # The auto-precharge tRP as its own field per column path (memory-controllers MC-020 decision 2), 2026-11-22
 
-The RTL step MC-020 left to the owner after decision 1: the bank timer's
+The RTL step MC-020 left to the Micro Architect after decision 1: the bank timer's
 auto-precharge self-close reloaded the explicit PRE's tRP, so on the
 phase-exact counters the one-bank chain ACT -> RDA -> ACT paid tRAS 5 + tRP 2
 = 7 MC where the CK-exact distance is 6 (tRC), and every close-page read side
-sat 12 .. 15 percent under the model. The owner's instruction was the
+sat 12 .. 15 percent under the model. The Micro Architect's instruction was the
 recommended order: the RTL's sequencing into the model first, so the compare
 is honest; then the field, priced as a variant; then the RTL, the host and
 the board.
@@ -118,7 +118,7 @@ on the missing file).
 
 `GRANITE_SYS_100=1 make bitstream` on this RTL, the flow's default placement
 (AltSpreadLogic_high / Explore) and a second (PLACE_DIRECTIVE=ExtraTimingOpt),
-both under the 0.2 ns setup uncertainty the owner budgets (0.280 ns
+both under the 0.2 ns setup uncertainty the Micro Architect budgets (0.280 ns
 effective with the clock's own jitter):
 
 | build | WNS | failing endpoints | LUT / FF | the paths |
@@ -139,21 +139,21 @@ bank timers register once (MC-007): static during traffic by the same
 contract the TIMINGS_* false paths rest on, but not in the XDC's false-path
 set (the registered copies are one flop downstream of `field_storage_reg`).
 
-By the owner's rule (2026-11-08: WNS near zero is placement noise, not
+By the Micro Architect's rule (2026-11-08: WNS near zero is placement noise, not
 closure; the budget is the 0.2 ns; fix structurally when it fails) this RTL
 has NOT closed at 100 MHz: two of two placements fail by 50 ps, where the
-RTL before it passed by 14 and 80. That is the owner's decision 3 (section 7).
+RTL before it passed by 14 and 80. That is the Micro Architect's decision 3 (section 7).
 The board runs below are on build A, labelled as such -- 52 ps under a 280 ps
 uncertainty is a bitstream that runs, and the data on the field's effect does
 not depend on which placement ships -- and they are not the SKU's record.
 
 ## 5b. Build C: the bank timers' CSR-derived registers false-pathed, and the build closes by two picoseconds
 
-The owner's "continue" (2026-11-22, later). The XDC's false-path set was
+The Micro Architect's "continue" (2026-11-22, later). The XDC's false-path set was
 extended to every register directly in `u_bank_timers` -- the TIMINGS_*
 derivatives the block registers once for all banks (`r_ld_*`, `r_*_le1`,
 `r_*_la`, `r_*_w1`, `r_t_rp_ap_*`; MC-007 row 6), one flop downstream of
-`field_storage_reg` and static under the same idle-write contract the owner
+`field_storage_reg` and static under the same idle-write contract the Micro Architect
 accepted for the TIMINGS_* false paths on 2026-10-31 (the per-bank counters
 below them in `g_bank[*].u_bt` stay timed). The default placement with it:
 
@@ -307,7 +307,7 @@ sides the model over-prices by 11 .. 15 are IN by the family's 15 tolerance.
 
 ## 7. Decisions and record
 
-Decision 2 is built, proved, measured, and lands at the owner's third decision:
+Decision 2 is built, proved, measured, and lands at the Micro Architect's third decision:
 
 - **Done.** The field exists end to end: `TIMINGS_RP_AP` (0x050, reset =
   tRP's), the bank timer's per-path reload with the equivalence and the
@@ -326,12 +326,12 @@ Decision 2 is built, proved, measured, and lands at the owner's third decision:
   the register) and one mux on the reload.
 - **The SKU bitstream: build C, closed by the rule at +2 ps** (section 5b),
   after builds A and B missed the budget by 52 and 54 ps on the fire cone
-  (section 5) and the owner's "continue". The margin item is MC-022. What
+  (section 5) and the Micro Architect's "continue". The margin item is MC-022. What
   the three options were before build C:
   1. a structural item on the fire cone -- the pick core's select stage
      (`r_req` -> `r2_cls` / `r2_pair`, `r_is_col` -> `r_win_cls`) and the
      store's head-hit -> queue-pop -- as its own task, after which this RTL
-     ships: filed as memory-controllers MC-022 (the owner's "continue"), with
+     ships: filed as memory-controllers MC-022 (the Micro Architect's "continue"), with
      the candidates priced in the model first and the note that an exact
      rotor restructuring alone cannot close it (the store class is untouched
      by it); or

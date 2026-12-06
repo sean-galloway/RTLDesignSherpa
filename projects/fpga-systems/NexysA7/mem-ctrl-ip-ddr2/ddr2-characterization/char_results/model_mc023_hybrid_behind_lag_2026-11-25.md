@@ -11,7 +11,7 @@
 ## 1. The proxy was not the SKU
 
 `test_granite_char_perf` built `STORE_MERGE_EN` 1 (the research combiner) by
-default; the FPGA SKU builds it 0 (owner, 2026-11-08). Every proxy record before
+default; the FPGA SKU builds it 0 (Micro Architect, 2026-11-08). Every proxy record before
 this one ran with the combiner on. Fixed: the default is now 0
 (`TEST_STORE_MERGE_EN=1` runs the research build).
 

@@ -27,7 +27,7 @@
 
 ## Decisions at review
 
-The owner's direction for the open questions (2026-11-29): "follow the choices leading to the best performance."
+The Micro Architect's direction for the open questions (2026-11-29): "follow the choices leading to the best performance."
 
 - **Multiply in its own pipelined unit.** With `MUL_DSP = 1` (the default) a multiply does not occupy the divider: it goes to a two-cycle pipelined multiplier that accepts one multiply a cycle. A divide (or any M op at `MUL_DSP = 0`) uses `rv32_mdu`, non-pipelined, as planned.
 - **M results on CDB0, not CDB1.** The plan put the M unit on CDB1 behind the LSU. As built it takes CDB0 ahead of ALU0, so loads and M results never compete for a bus: a load's writeback is never delayed by an M result, and an M result waits for nothing but another M result.

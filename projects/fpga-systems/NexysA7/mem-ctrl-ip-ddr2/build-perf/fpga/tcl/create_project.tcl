@@ -173,7 +173,7 @@ set _sys100 0
 if {[info exists ::env(PUMICE_SYS_100)] && $::env(PUMICE_SYS_100) ne ""} {
     set _sys100 [expr {$::env(PUMICE_SYS_100) ne "0"}]
 }
-# PUMICE_SYS_50=1: the 50 MHz / DDR2-200 bring-up profile (owner, 2026-10-25,
+# PUMICE_SYS_50=1: the 50 MHz / DDR2-200 bring-up profile (Micro Architect, 2026-10-25,
 # while the 75 MHz route-dominated miss is cleaned up). DRAM CK 100 MHz is below
 # the JEDEC DDR2 minimum; a bring-up point, not a design point. SYS_100 wins.
 set _sys50 0
@@ -193,7 +193,7 @@ if {$_sys100} {
     set _freq_note "66.67 MHz (PUMICE_SYS_75=0 -- NOT the board design point)"
 }
 # PUMICE_SCHED_CORE=0|1: pumice pick core for A/B timing builds. Unset, the
-# top binds SCHED_CORE 0 = FRFCFS (ddr2_char_top.sv; owner 2026-10-22); 1 =
+# top binds SCHED_CORE 0 = FRFCFS (ddr2_char_top.sv; Micro Architect 2026-10-22); 1 =
 # BANK_PICK is granite's core. The banner used to claim the default was 1
 # while the elaboration log bound 0 (caught 2026-10-27).
 if {[info exists ::env(PUMICE_SCHED_CORE)] && $::env(PUMICE_SCHED_CORE) ne ""} {
@@ -215,7 +215,7 @@ if {[info exists ::env(PUMICE_DUAL_ISSUE)] && $::env(PUMICE_DUAL_ISSUE) ne ""} {
 # PUMICE_FPGA_SKU=1: build the board without the write/read combiners, the
 # snarf forward and the narrow pack (memory-controllers MC-006, ISSUE-001
 # rows 3, 9, 12). Unset, the research configuration builds.
-# THE FPGA SKU IS THE CONFIGURATION (owner, 2026-11-08). The RTL defaults are
+# THE FPGA SKU IS THE CONFIGURATION (Micro Architect, 2026-11-08). The RTL defaults are
 # the SKU; PUMICE_RESEARCH_CFG=1 builds the research configuration (combiners,
 # snarf, narrow pack, runtime pick modes on). PUMICE_FPGA_SKU is accepted for
 # old scripts and does nothing.
@@ -267,7 +267,7 @@ if {[info exists ::env(PUMICE_RD_RET_DEPTH)] && $::env(PUMICE_RD_RET_DEPTH) ne "
     puts "verilog_define: PUMICE_RD_RET_DEPTH=$::env(PUMICE_RD_RET_DEPTH) (reads in flight)"
 }
 # Injectors per direction: env CHAR_NUM_GEN=<n> (4 = the shipped build, 8 =
-# the owner's load point; eight is 91 percent of the part and misses 75 MHz,
+# the Micro Architect's load point; eight is 91 percent of the part and misses 75 MHz,
 # pumice TASK-043 / TASK-049). Value form, not a bare flag.
 if {[info exists ::env(CHAR_NUM_GEN)] && $::env(CHAR_NUM_GEN) ne ""} {
     lappend current_defines "CHAR_NUM_GEN=$::env(CHAR_NUM_GEN)"

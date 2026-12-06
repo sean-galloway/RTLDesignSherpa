@@ -80,7 +80,7 @@ The rv32ui images are short self-checking tests dominated by cold misses and tra
 
 ## Clock and Area (PRD P14)
 
-The FPGA target is **13.333 ns (75 MHz)** on the Nexys A7 part, xc7a100t-1, the owner's floor since 2026-11-26 ("the slowest clock I want is 75mhz"; HIVE runs every domain at 75 MHz). Measured out of context on `peregrine_top` with 0.2 ns of setup uncertainty added:
+The FPGA target is **13.333 ns (75 MHz)** on the Nexys A7 part, xc7a100t-1, the Micro Architect's floor since 2026-11-26 ("the slowest clock I want is 75mhz"; HIVE runs every domain at 75 MHz). Measured out of context on `peregrine_top` with 0.2 ns of setup uncertainty added:
 
 | Period | MHz | `MUL_DSP` | WNS (ns) |
 |--------|-----|-----------|----------|
@@ -106,7 +106,7 @@ TASK-006 made five changes to get there from 54.1 MHz (18.5 ns, the stage-7 poin
 
 At 13.333 ns the TASK-006 build used 4,810 LUTs, 3,009 flip-flops and 9 block RAM tiles (`MUL_DSP=0`); `MUL_DSP=1` used 4,805 LUTs and 4 DSPs. The bus errors brought it to 4,943 LUTs and 3,058 flip-flops (TASK-005), and the TASK-007 build is 5,061 LUTs (`MUL_DSP=0`) and 5,076 (`MUL_DSP=1`).
 
-Before TASK-006 (the stage-7 point, 18.5 ns) the three tightest path groups all ran through amber: amber's own control state into its data RAM address, the core's request into amber's accept-cycle lookup, and amber's response into the core's load alignment and the WB-to-EX forward. amber built alone with `MAINT_EN=1` missed 10 ns on this part by 4.05 ns. The owner kept amber's 1-cycle hit and lowered the clock rather than add a stage to the load path; TASK-006's five changes above are what brought that design to 75 MHz.
+Before TASK-006 (the stage-7 point, 18.5 ns) the three tightest path groups all ran through amber: amber's own control state into its data RAM address, the core's request into amber's accept-cycle lookup, and amber's response into the core's load alignment and the WB-to-EX forward. amber built alone with `MAINT_EN=1` missed 10 ns on this part by 4.05 ns. The Micro Architect kept amber's 1-cycle hit and lowered the clock rather than add a stage to the load path; TASK-006's five changes above are what brought that design to 75 MHz.
 
 ---
 

@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner ruling 2026-10-19 (architecture review): programs need constant lines
+Micro Architect ruling 2026-10-19 (architecture review): programs need constant lines
 (biases, scale factors) and today the only way to get one is memory traffic.
 The compose stage already has the immediate input (`threshold_imm`); a const
 row is nearly free and removes a whole class of filler traffic on delta.
@@ -31,4 +31,4 @@ starts after bring-up.
 
 OP_CONST (11): threshold_imm broadcast into every lane, in every format. Test `const`.
 
-Verified: gate (82 cells) and func (184 cells, COVERAGE=1) through the area Makefile, four build configs (default, deep, flat, lean); testplan 25/25 scenarios VERIFIED (--strict). MAS 0.50 reconciled. Sequenced ahead of FPGA bring-up at the owner's request ("implement all of the features in the ALU-infer MAS AND PRD", 2026-10-20).
+Verified: gate (82 cells) and func (184 cells, COVERAGE=1) through the area Makefile, four build configs (default, deep, flat, lean); testplan 25/25 scenarios VERIFIED (--strict). MAS 0.50 reconciled. Sequenced ahead of FPGA bring-up at the Micro Architect's request ("implement all of the features in the ALU-infer MAS AND PRD", 2026-10-20).

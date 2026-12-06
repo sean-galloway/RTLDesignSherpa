@@ -15,7 +15,7 @@ transactions take ~100k cycles on a 3-cycle jet because the injector adds
 two cycles of its own and never has a second request in flight. We measure
 hit latency well and hit throughput, sustained MLP and the effect of the
 response ring depth not at all -- which is exactly what a comparison against
-a non-blocking reference cache (TASK-003) needs. Owner, 2026-11-11: "The
+a non-blocking reference cache (TASK-003) needs. Micro Architect, 2026-11-11: "The
 injector MUST be pipelined."
 
 ## What

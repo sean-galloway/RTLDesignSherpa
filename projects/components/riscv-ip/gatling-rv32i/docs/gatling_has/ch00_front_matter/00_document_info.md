@@ -42,7 +42,7 @@ This Hardware Architecture Specification (HAS) is gatling's external contract: w
 | ID | Document | Description |
 |----|----------|-------------|
 | [REF-1] | GATLING MAS (`docs/gatling_mas/`) | Micro-Architecture Specification (companion) |
-| [REF-2] | GATLING PRD v0.3 (`PRD.md`) | Requirements, the Xcell encoding table and the owner decisions |
+| [REF-2] | GATLING PRD v0.3 (`PRD.md`) | Requirements, the Xcell encoding table and the Micro Architect decisions |
 | [REF-3] | The Barrel Model (`docs/barrel_model/barrel_model.md`) | Study chapter: why four contexts, with the kestrel-against-gatling measurement |
 | [REF-4] | RISC-V Instruction Set Manual, Volume I: Unprivileged Architecture (`projects/components/riscv-ip/references/riscv-spec.pdf`) | ISA authority; cited by section as "unpriv §N" |
 | [REF-5] | RISC-V Instruction Set Manual, Volume II: Privileged Architecture (same PDF) | The CSRs and instructions gatling deliberately departs from; cited as "priv §N" |

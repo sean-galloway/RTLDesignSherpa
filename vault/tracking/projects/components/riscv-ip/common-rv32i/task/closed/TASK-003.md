@@ -10,7 +10,7 @@ The falcon suite spec (`docs/superpowers/specs/2026-10-06-riscv-falcon-suite-des
 "Suite-wide packaging" and build-order milestone 3) plans one drill app for
 the whole core ladder, `bin/apps/core_drills`. It does not exist yet.
 peregrine TASK-003 asked for its predictor drill (mode 3), which cannot be
-built before the app; the owner split the app out and deferred it.
+built before the app; the Micro Architect split the app out and deferred it.
 
 ## What
 
@@ -31,7 +31,7 @@ with those rungs and are not part of this task.
 
 ## Done when
 
-- The design doc is reviewed and accepted by the owner.
+- The design doc is reviewed and accepted by the Micro Architect.
 - Modes 1-3 pass the app's node test suite, and mode 3's outcomes match
   `bpred_model.py` on the peregrine predictor stress streams.
 

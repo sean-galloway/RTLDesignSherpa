@@ -60,7 +60,7 @@ the step that is easy to forget: the instructions already behind
 In the cacheless build there is nothing to clean, but the redirect still
 matters. A cacheless build that treated `fence.i` as a no-op failed 2 of
 6 signature words of the arch-test `Zifencei` suite; with the redirect it
-passes (owner, 2026-11-25).
+passes (Micro Architect, 2026-11-25).
 
 ## The cost of filling shared
 

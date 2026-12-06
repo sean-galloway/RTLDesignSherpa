@@ -17,7 +17,7 @@
 //          the context, which retries on its next slot.  POP rd and CFG rd
 //          return their value on xc_rdata one cycle later (the core's W).
 //
-//          Register field x0 is the ALU port (MAS decision, owner 2026-11-26):
+//          Register field x0 is the ALU port (MAS decision, Micro Architect 2026-11-26):
 //
 //            POP x0     pop cfg_op_lines[k] (1 or 2) lines and issue them to
 //                       the ALU with cfg_func_sel[k], cfg_threshold[k] and
@@ -44,7 +44,7 @@
 //            KICK rs1   set the context's event bit and post rs1 on kick_*.
 //                       Never stalls.
 //            WAIT rs1   stall until every context k' in rs1[NUM_HARTS-1:0] has
-//                       kicked or is done.  A one-shot barrier (owner
+//                       kicked or is done.  A one-shot barrier (Micro Architect
 //                       2026-11-26): an event bit clears only when its context
 //                       is held (hart_run low).
 //

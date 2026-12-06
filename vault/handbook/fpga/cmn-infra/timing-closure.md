@@ -36,7 +36,7 @@ one outstanding counter, closed `bridge_2x2_axi3_slaves` (+0.001 ns),
 took `bridge_mix_e` to -0.669 ns, and saved about 2k LUTs on each.*
 
 Clock targets are a band, not a number: 60-100 MHz acceptable on
-characterization builds - take the clean closure (owner rule).
+characterization builds - take the clean closure (Micro Architect rule).
 
 ## Closure is margin beyond the placement spread, not a WNS near zero (2026-11-08)
 

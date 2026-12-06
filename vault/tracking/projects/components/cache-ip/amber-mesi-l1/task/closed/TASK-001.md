@@ -7,7 +7,7 @@
 
 ## Why
 
-Owner 2026-10-25: every FPGA harness moves to the write-only ocelus group
+Micro Architect 2026-10-25: every FPGA harness moves to the write-only ocelus group
 (stream TASK-019's `monbus_axil4_group_1wr`). Amber's pair harness was the
 last hand-written one on the two-port group; its drain side was already
 tied off, so the swap is mechanical.

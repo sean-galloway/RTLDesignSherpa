@@ -27,7 +27,7 @@
 
 ## Decisions at review
 
-The owner's direction (2026-11-29): "follow the choices leading to the best performance." Performance is IPC times clock, so the restore point was chosen by measurement:
+The Micro Architect's direction (2026-11-29): "follow the choices leading to the best performance." Performance is IPC times clock, so the restore point was chosen by measurement:
 
 - the restore is built from a **registered mispredict**, one cycle after the branch resolves (`RESTORE_REG = 1`), off the ALU's resolve path;
 - the **same-cycle restore** is built as a variant (`RESTORE_REG = 0`) and synthesized at G22, to ship only if the cycle it saves per mispredict outweighs the clock it costs.

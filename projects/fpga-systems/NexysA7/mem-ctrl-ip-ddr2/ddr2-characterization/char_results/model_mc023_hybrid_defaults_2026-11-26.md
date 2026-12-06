@@ -81,7 +81,7 @@ the breaking refresh lands on: in the model's walk it is always a read cap.
 In 64 debug-logged phases, a refresh episode never started at write batch 255
 while traffic was running (it did start at 253 / 254, which do not break, as
 on the RTL). The 264 mode is a third of the RTL's breaks, and the model's
-walk does not reach it. That residue is recorded, not chased (owner,
+walk does not reach it. That residue is recorded, not chased (Micro Architect,
 2026-11-26: this was the last model-vs-RTL item).
 
 ## 5. Default

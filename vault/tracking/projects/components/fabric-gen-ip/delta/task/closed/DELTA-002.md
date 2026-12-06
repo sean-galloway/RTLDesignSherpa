@@ -2,11 +2,11 @@
 
 **Status:** CLOSED 2026-10-12 (commit in the fabric-gen-ip docs batch). Delta
 was re-homed and un-retired (tooling TASK-031) and gained generator richness
-(DELTA-001) with no architecture books; the owner asked for the HAS/MAS to be
+(DELTA-001) with no architecture books; the Micro Architect asked for the HAS/MAS to be
 "updated" like the other fabric IPs — which meant authoring them from
 scratch.
 **Priority:** P3
-**Filed from:** owner doc batch ("please update the bridge/delta has/mas").
+**Filed from:** Micro Architect doc batch ("please update the bridge/delta has/mas").
 
 ## What changed
 
@@ -19,4 +19,4 @@ scratch.
   wakeup steering, counters, assertions, cycle-level examples.
 - House naming (`delta_has/delta_has_index.md`, `generate_has_pdf.sh`, …),
   house-style graphviz whole-unit diagram per book, v1.0 renders built and
-  delivered to the owner's Kindle.
+  delivered to the Micro Architect's Kindle.

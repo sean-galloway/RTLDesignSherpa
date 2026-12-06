@@ -43,7 +43,7 @@ The trapping instruction retires on RVFI as a trap beat (`rvfi_trap = 1`, `rvfi_
 
 ## Bus Errors (Cached Build)
 
-An AXI `SLVERR` or `DECERR` (RRESP or BRESP bit 1) is reported to the core as an access fault when there is an instruction to blame, and as an interrupt when there is not (riscv-ip/peregrine-rv32im TASK-005, owner decisions 2026-11-27). OKAY responses take exactly the cycles they took before.
+An AXI `SLVERR` or `DECERR` (RRESP or BRESP bit 1) is reported to the core as an access fault when there is an instruction to blame, and as an interrupt when there is not (riscv-ip/peregrine-rv32im TASK-005, Micro Architect decisions 2026-11-27). OKAY responses take exactly the cycles they took before.
 
 | Source | Trap | `mcause` | `mepc` | `mtval` |
 |--------|------|----------|--------|---------|

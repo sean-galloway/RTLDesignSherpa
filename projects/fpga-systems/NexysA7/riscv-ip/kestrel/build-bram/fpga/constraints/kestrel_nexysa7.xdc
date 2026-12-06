@@ -7,7 +7,7 @@ create_clock -period 10.000 -name sysclk_100 -waveform {0.000 5.000} [get_ports 
 
 ## The 0.2 ns placement-spread budget, carried as setup uncertainty on the
 ## harness clock through every step, so a build that meets timing has 0.2 ns
-## of real margin (owner rule, 2026-11-08: WNS near zero is placement noise,
+## of real margin (Micro Architect rule, 2026-11-08: WNS near zero is placement noise,
 ## not closure; common-rv32i ISSUE-001 row 7). IMPL=explore's placement-time
 ## over-constraint (fpga/tcl/hooks/) raises it and restores this value.
 set_clock_uncertainty -setup 0.200 [get_clocks -of_objects [get_pins -hier -filter {NAME =~ *u_mmcm/CLKOUT0}]]

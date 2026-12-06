@@ -1,12 +1,12 @@
 # TASK-039: monbus_axil4_group_1wr in place of monbus_axil4_axil4_group
 
 **Priority:** P3
-**Status:** CLOSED 2026-10-25 -- every RAPIDS top (byte, beats, 8/16ch, CXS, rapids-g) on `monbus_axil4_group_1wr`: `s_axil_err_*` gone, `cfg_mon_err_*` inputs and `mon_err_rec_count` added; TBs and both Genesys 2 harnesses follow; books at Beats HAS 0.18 / Beats MAS 0.15 / HAS 0.95 / MAS 0.85. Board run waived: the Genesys 2 carries STREAM only (owner 2026-10-24)
+**Status:** CLOSED 2026-10-25 -- every RAPIDS top (byte, beats, 8/16ch, CXS, rapids-g) on `monbus_axil4_group_1wr`: `s_axil_err_*` gone, `cfg_mon_err_*` inputs and `mon_err_rec_count` added; TBs and both Genesys 2 harnesses follow; books at Beats HAS 0.18 / Beats MAS 0.15 / HAS 0.95 / MAS 0.85. Board run waived: the Genesys 2 carries STREAM only (Micro Architect 2026-10-24)
 **Owner:** sean galloway
 
 ## Why
 
-Owner 2026-10-24: put `rtl/amba/ocelus/monbus_axil4_group_1wr.sv` in place of
+Micro Architect 2026-10-24: put `rtl/amba/ocelus/monbus_axil4_group_1wr.sv` in place of
 `monbus_axil4_axil4_group.sv` in RAPIDS (and STREAM, stream TASK-019). The 1wr
 group is write-only: everything the core accepts lands in memory, error-selected
 packets as raw 3-beat records in the error window and the rest in the trace
@@ -56,7 +56,7 @@ list. STREAM follows under stream TASK-019.
 - **Board harnesses.** `flows-rapids/rtl/rapids_byte_harness.sv` and
   `flows-rapids-beats/rtl/rapids_char_harness.sv` place the error window in
   the 64 KB above the trace window and leave `mon_err_rec_count` unread; both
-  lint clean. No board run: the Genesys 2 carries STREAM only (owner,
+  lint clean. No board run: the Genesys 2 carries STREAM only (Micro Architect,
   2026-10-24), so the board half of "Done when" is waived.
 - **Books.** Beats HAS 0.18 (block diagram, MonBus delivery, initialization,
   error handling, resources, seven figures), Beats MAS 0.15 (`rapids_beats_top`,

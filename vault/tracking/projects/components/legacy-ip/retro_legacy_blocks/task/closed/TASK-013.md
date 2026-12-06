@@ -2,13 +2,13 @@
 
 > Migrated 2026-09-27 from `vault/tracking/projects/components/legacy-ip/retro_legacy_blocks/closed.md` as **RLB-014** (tooling TOOL-001). The flat page did not record a lane; this item was placed by hand. Body preserved as written -- only the H1 and this line are new.
 
-**OWNER DECISION 2026-09-14, Sean: "800 is more of a guideline. Going over is
+**MICRO ARCHITECT DECISION 2026-09-14, Sean: "800 is more of a guideline. Going over is
 fine."** That settles it -- nothing here was a violation, so there is no work
 in this entry and it closes.
 
 For the record, because this was raised once by an agent and will be measured
 again by another: the 800 figure is not a repo requirement. It lives in the
-owner's personal cross-project coding-style rules ("200-400 lines typical, 800
+Micro Architect's personal cross-project coding-style rules ("200-400 lines typical, 800
 max", under a MANY SMALL FILES heading written for software). It appears
 nowhere in GLOBAL_REQUIREMENTS.md, any CLAUDE.md, the handbook, the skills, or
 any checker or hook. This entry's phrase "the repo's 800-line guidance" was
@@ -36,7 +36,7 @@ recorded here rather than filed as its own task; open one if it ever matters.
 **Priority:** P3. Hygiene and reviewability, not a defect — every block is
 green. Raised 2026-09-14 by the uart_16550 verification agent and confirmed
 by measurement.
-**Status:** closed 2026-09-14. open, and it is a POLICY question for the owner, not a fix an
+**Status:** closed 2026-09-14. open, and it is a POLICY question for the Micro Architect, not a fix an
 agent should take unilaterally.
 
 Measured `wc -l` on the nine RLB cores:

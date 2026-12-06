@@ -1,5 +1,5 @@
 // axi4ace_master_wr block diagram - house style (vault/handbook/authoring/block-diagrams.md).
-// Built from the owner-reviewed axi4_master_wr diagram; adds what ACE carries
+// Built from the Micro Architect-reviewed axi4_master_wr diagram; adds what ACE carries
 // (IHI 0022H part D): the AW snoop / domain / barrier fields and WACK.
 // Lanes: W down the left, AW down the center, B back up the right; the WACK
 // flop sits beside the B lane, triggered by the B handshake on the m_axi side.

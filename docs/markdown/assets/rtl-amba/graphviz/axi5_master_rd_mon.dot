@@ -1,7 +1,7 @@
 // axi5_master_rd_mon block diagram - house style (vault/handbook/authoring/block-diagrams.md).
 // Monitored wrapper: the base axi5_master_rd is one child box (see its own diagram).
 // AXI traffic runs down the left column through the AR stall gate; the monitor taps the
-// FUB side at the stall gate (owner rule: monitors tap the FUB side, for timing) and emits monitor-bus packets (the heavy edge). A full transaction table
+// FUB side at the stall gate (Micro Architect rule: monitors tap the FUB side, for timing) and emits monitor-bus packets (the heavy edge). A full transaction table
 // pushes back on the AR gate through block_ready.
 // Source of truth: rtl/amba/axi5/axi5_master_rd_mon.sv.
 digraph axi5_master_rd_mon {

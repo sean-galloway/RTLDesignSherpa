@@ -25,7 +25,7 @@
 
 ## The Decision
 
-The spec's busy scoreboard would let independent instructions pass the divider, with the M result written back after younger instructions had retired. RVFI cannot report that write, and riscv-formal's instruction checks (PRD P12) depend on RVFI. The owner chose hold-in-EX instead (P3, 2026-11-23, "Hold in EX"): the M instruction waits in EX until its result is ready and writes back in program order. The scoreboard is gyrfalcon's lesson.
+The spec's busy scoreboard would let independent instructions pass the divider, with the M result written back after younger instructions had retired. RVFI cannot report that write, and riscv-formal's instruction checks (PRD P12) depend on RVFI. The Micro Architect chose hold-in-EX instead (P3, 2026-11-23, "Hold in EX"): the M instruction waits in EX until its result is ready and writes back in program order. The scoreboard is gyrfalcon's lesson.
 
 ## Signals
 

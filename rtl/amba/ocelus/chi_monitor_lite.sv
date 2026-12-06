@@ -27,7 +27,7 @@
 // count reported as Error/EVENT_DROPPED into an empty queue, microsecond
 // timeouts, `clear`.
 //
-// What it taps (all inputs; it drives nothing). The owner rule for monitors
+// What it taps (all inputs; it drives nothing). The Micro Architect rule for monitors
 // -- tap the FUB side, never the external link pins, for timing -- holds:
 //   - the port's six FUB handshakes, presented by MESSAGE DIRECTION rather
 //     than by pin so one block serves an RN-F port and an HN-F port: req

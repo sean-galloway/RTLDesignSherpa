@@ -1,7 +1,7 @@
 // LPDDR2 power-up initialization timeline (replaces an ASCII sketch).
 // Phase timeline, not to scale: one column per interval between the spec's
 // named checkpoints. Source of truth: JESD209-2 power-up and initialization, as paraphrased in this chapter.
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

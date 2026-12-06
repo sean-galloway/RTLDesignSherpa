@@ -1,13 +1,13 @@
 # TASK-042: LPDDR2 board enablement — from "vaguely supported" to fully enabled
 
-> Source: owner, 2026-10-04 — an LPDDR2 board is coming; the combined
+> Source: Micro Architect, 2026-10-04 — an LPDDR2 board is coming; the combined
 > DDR2/LPDDR2 controller should be fully enabled for it.
 > Related: MC-001 (memory-controllers lane) — the runtime-ZQ block this
-> task creates lands in `pumice_training_layer`, per the owner's 2026-10-04
+> task creates lands in `pumice_training_layer`, per the Micro Architect's 2026-10-04
 > training-layer ruling recorded there.
 
 **Priority:** P1 (board-driven)
-**Status:** DEFERRED 2026-11-02 -- owner: LPDDR is deferred on every
+**Status:** DEFERRED 2026-11-02 -- Micro Architect: LPDDR is deferred on every
 technology (pumice LPDDR2, scoria LPDDR3, andesite LPDDR4) until summer 2027,
 when test boards built following Antmicro's methods are in hand. The named
 condition for unparking: an LPDDR test board on the bench. The sim-side work
@@ -38,7 +38,7 @@ does not exist yet:
   temperature/voltage drift. Build the runtime block: interval CSR,
   MRW-sequenced ZQCS/ZQCL issue through the existing maintenance channel,
   placement-policy discipline carried from the family posture. This block
-  is the natural first content of `pumice_training_layer` (owner ruling,
+  is the natural first content of `pumice_training_layer` (Micro Architect ruling,
   MC-001) — born there rather than inside the scheduler layer.
 - [ ] **Board timing/CSR definition.** CSR timing values for the actual
   LPDDR2 part (tINIT1/2/4, tZQINIT, tREFI/pb, tRFC/pb, CA latencies) from

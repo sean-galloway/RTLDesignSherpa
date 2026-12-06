@@ -33,7 +33,7 @@ that says nothing about the clock the ALU can run at.
 - Measure the loop alone: rebuild with `MAC_LATENCY = MUL_LATENCY = 4` and
   report the accumulate-loop path (`acc_bank -> acc_bank`) and the bf16
   loop separately.
-- Decide the loop architecture (owner call): keep one step per clock and
+- Decide the loop architecture (Micro Architect call): keep one step per clock and
   interleave N independent accumulator banks over an N-stage FMA, or accept
   a multi-cycle accumulate and stall the issue. Record it in the MAS.
 - Feed M8 of TASK-007 (per-row latency table) from the measured numbers.

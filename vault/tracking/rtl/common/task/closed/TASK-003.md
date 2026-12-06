@@ -5,7 +5,7 @@
 migrated from rtl/common/TASKS.md; rescoped twice the day it closed)
 **Priority:** P2
 
-The task's shape changed twice under examination, each time by owner call:
+The task's shape changed twice under examination, each time by Micro Architect call:
 
 1. Original (pre-migration): five standalone designs combining common
    modules — watchdog FSM, arbiter system, CRC+FIFO buffer, CDC transfer,

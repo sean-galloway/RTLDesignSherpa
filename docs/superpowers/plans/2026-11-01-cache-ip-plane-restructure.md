@@ -8,7 +8,7 @@
 
 **Tech Stack:** SystemVerilog (house style), cocotb Pattern-B suites, SymbiYosys formal, filelist registry.
 
-**Spec:** `docs/superpowers/specs/2026-10-30-cache-ip-plane-restructure-design.md` (owner-approved, incl. the J8–J10 forward-reservation section).
+**Spec:** `docs/superpowers/specs/2026-10-30-cache-ip-plane-restructure-design.md` (Micro Architect-approved, incl. the J8–J10 forward-reservation section).
 
 ## Global Constraints
 
@@ -16,7 +16,7 @@
 - Plane modules live in `rtl/plane/` (new directory) in common-ip and jet-mesi-l1; every new module gets a filelist + registry entry; removed files (`jet_ace_issue.sv`) get their filelists removed in the same commit.
 - House style: `ALWAYS_FF_RST` macros, header comment block per existing modules, no assertions in synthesizable RTL (the sim-only assertion block at `jet_top.sv:1618–1657` moves with its logic or stays at top — decide per task 4, keep it sim-only).
 - Instance names are pinned (they minimize DV tap churn): in `l1_core`: `u_cpu`, `u_coh`. In every top: `u_cpu`, `u_coh`, `u_fab`. Inside each fabric plane: `u_snoop` (the responder), `u_rd_monlite`, `u_wr_monlite`, `u_ace_issue` (ACE plane only). Inside `l1_coh_core`/`jet_coh_core`, the existing instance names are preserved verbatim (`u_control`, `u_tag`, `u_data`, `u_repl`, `u_fill`, `u_drain`, `u_monlite`; jet adds `u_mshr`, `u_wb`, `u_jet_monlite`). Inside `l1_cpu_plane`: `u_frontend`; jet's CPU plane adds `u_rsp`, `u_req_skid`.
-- Commit gates per task: `bin/filelist_registry.py --check`, `bin/check_broken_links.py --ratchet`, `bin/check_task_ids.py`. Work on main; stage only own files (owner works in parallel on main).
+- Commit gates per task: `bin/filelist_registry.py --check`, `bin/check_broken_links.py --ratchet`, `bin/check_task_ids.py`. Work on main; stage only own files (the Micro Architect works in parallel on main).
 - The J8/J9 forward reservations: the contract doc (Task 5) records them; no RTL for them.
 
 ## The tap-retarget table (from the 2026-11-01 inventory — the authoritative checklist)

@@ -1,7 +1,7 @@
 # TASK-007: interruptible M instructions -- cancel in flight, one instruction of progress after mret
 
 **Priority:** P3
-**Status:** closed 2026-11-27 (filed 2026-11-27; owner: "yes"; started after TASK-005 landed, owner "start 7").
+**Status:** closed 2026-11-27 (filed 2026-11-27; Micro Architect: "yes"; started after TASK-005 landed, Micro Architect "start 7").
 **Owner:** Claude
 **From:** [ISSUE-001](../../issue/closed/ISSUE-001.md), option 2 with a progress guarantee
 

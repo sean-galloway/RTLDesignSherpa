@@ -36,7 +36,7 @@
 
 `mon_clk` is the one engine-monitor domain: one gatling core and the four
 engines' peripherals. (v0.2 named it `serv_clk`, shared by sixteen SERVs.)
-Every HIVE domain targets 75 MHz (owner, 2026-11-25); gatling's own board
+Every HIVE domain targets 75 MHz (Micro Architect, 2026-11-25); gatling's own board
 build closes at 100 MHz on the Nexys A7, so the monitor has margin there.
 `delta_clk` may be phase-aligned with `hive_c_clk` in the PoC but must not
 be assumed synchronous; all crossings use the async FIFOs below regardless.

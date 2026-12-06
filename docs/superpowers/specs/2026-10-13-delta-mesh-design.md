@@ -1,7 +1,7 @@
 # Delta Mesh Mode — Design Spec
 
 **Date:** 2026-10-13
-**Status:** draft, pending owner review
+**Status:** draft, pending Micro Architect review
 **Component:** `projects/components/fabric-gen-ip/delta`
 **Scope:** new mesh generation mode alongside the existing flat TDEST crossbar
 
@@ -29,19 +29,19 @@ Feature sources: four-book survey of the calibre NoC library
 ### 2.1 Hierarchy
 
 - **Cell** — the one and only RTL design delta emits (`delta_mesh_cell`).
-- **Tetrad** — 2×2×1 cells (4). Owner-named 2026-10-15 (was "tile");
+- **Tetrad** — 2×2×1 cells (4). Micro Architect-named 2026-10-15 (was "tile");
   every tetrad is fully connected K4 (§2.2). **A real RTL module**
-  (owner, 2026-10-15): it instantiates the four cells of its 2×2×1 group
+  (Micro Architect, 2026-10-15): it instantiates the four cells of its 2×2×1 group
   and carries the first level of observation aggregation — the four
   cell-level MonBus streams merge into one tetrad-level MonBus
   (§2.3). Lives in the compute-eng-ip **tile** IP, not in delta.
-- **Tile** — 2×2×1 tetrads = 4×4×1 cells (16). Owner-named 2026-10-15
+- **Tile** — 2×2×1 tetrads = 4×4×1 cells (16). Micro Architect-named 2026-10-15
   (was "confluence"); K4 at the tetrad level too — each tetrad connects
   to the other three tetrads of its tile (§2.2 P_DIA2). **A real RTL
-  module** (owner, 2026-10-15): it instantiates the four tetrads and
+  module** (Micro Architect, 2026-10-15): it instantiates the four tetrads and
   merges their four tetrad-level MonBus streams into the single
   tile-top-level MonBus (§2.3). Connects to rapids at boundary cells'
-  local ports. Also the tile IP — owner re-home 2026-10-15: **delta is
+  local ports. Also the tile IP — Micro Architect re-home 2026-10-15: **delta is
   just the node**; the tile is a compute-engine IP
   (`projects/components/compute-eng-ip/tile/`, canonical spec
   `docs/TILE_SPEC.md`).
@@ -49,7 +49,7 @@ Feature sources: four-book survey of the calibre NoC library
   the Z dimension lives entirely between tile layers.
 
 Rapids attaches at tile boundary cells' local ports; any boundary cell
-can be a rapids attachment. Hive configuration (owner, 2026-10-15): one
+can be a rapids attachment. Hive configuration (Micro Architect, 2026-10-15): one
 or more tiles — only one for now — connect to a single rapids DMA.
 Intra-tetrad and intra-tile hops are hops like
 any other — for the data path, the hierarchy exists to bound table
@@ -65,12 +65,12 @@ ECLIPSE [N7]; we take the grouping but not the single-cycle guarantee.)
 - 6 neighbor ports: ±X, ±Y, ±Z. Wrap links are parameterizable per
   dimension (§7.1).
 - 1 diagonal port: P_DIA, to the diagonally-opposite cell of the cell's
-  2×2×1 tetrad (owner decision 2026-10-15: every tetrad is fully
+  2×2×1 tetrad (Micro Architect decision 2026-10-15: every tetrad is fully
   connected K4 — 4 perimeter edges over ±X/±Y plus both diagonals).
   One link per cell, always emitted; the fabric draws one diagonal wire
   pair per tetrad between (x,y,z) and (x^1,y^1,z). In 3-D, tetrads are
   planar (X/Y only); Z expansion stays axis-routed.
-- 1 inter-tetrad diagonal port: P_DIA2 (owner decision 2026-10-15):
+- 1 inter-tetrad diagonal port: P_DIA2 (Micro Architect decision 2026-10-15):
   the four tetrads of a tile are themselves fully connected K4. The
   link joins adjacent tetrad corner cells — (x,y,z) to the diagonally
   adjacent cell of the diagonally-neighboring tetrad, e.g. (1,1,0)↔
@@ -79,7 +79,7 @@ ECLIPSE [N7]; we take the grouping but not the single-cycle guarantee.)
   tetrad is out of grid tie P_DIA2 off (provably never selected: the
   mate coordinate is out of grid, and mode images only name in-grid
   ports).
-- Conceptual model (owner, 2026-10-15): the two diagonal port instances
+- Conceptual model (Micro Architect, 2026-10-15): the two diagonal port instances
   are ONE conceptual diagonal axis. A cell has three in-plane axes —
   X, Y, diagonal — and one out-of-plane axis, Z: 4 axes, 8 directional
   links + local = 9 ports. P_DIA and P_DIA2 are that single diagonal
@@ -90,7 +90,7 @@ ECLIPSE [N7]; we take the grouping but not the single-cycle guarantee.)
 - All ports AXI4-Stream: `TDATA/TVALID/TREADY/TLAST` + header sideband in
   `TUSER` (§4). Optional AMBA 5 check/TWAKEUP richness carries over from
   flat mode unchanged.
-- **Interface planes (owner decision 2026-10-16):** each port carries an
+- **Interface planes (Micro Architect decision 2026-10-16):** each port carries an
   interface plane, mirroring the rapids pattern
   (`rapids/rtl/plane/rapids_plane_{axis,cxs}_{tx,rx}.sv`): the
   core-facing side of the plane is identical in both modes; the outer
@@ -113,7 +113,7 @@ flexibility.
 
 ### 2.3 Observation aggregation (MonBus hierarchy)
 
-Owner decision 2026-10-15. Every cell emits **one** MonBus observer
+Micro Architect decision 2026-10-15. Every cell emits **one** MonBus observer
 stream. Observation aggregates up the same hierarchy as the datapath,
 one level at a time:
 
@@ -124,7 +124,7 @@ one level at a time:
   tetrads and merges the four tetrad-level streams into the **single
   tile-top-level MonBus** — the only MonBus a board/sim host sees.
 
-(Tetrad/tile are the compute-eng-ip **tile** IP — owner re-home
+(Tetrad/tile are the compute-eng-ip **tile** IP — Micro Architect re-home
 2026-10-15: the tile is an IP, delta is just the node. Canonical spec:
 `projects/components/compute-eng-ip/tile/docs/TILE_SPEC.md`.)
 
@@ -137,7 +137,7 @@ tile top unchanged. Exact leaf selection inside the wrappers is the
 module's implementation detail; the architectural contract is the
 4→1 merge per level and one MonBus per level boundary.
 
-Connectivity shape (owner's figure,
+Connectivity shape (Micro Architect's figure,
 `projects/components/compute-eng-ip/tile/docs/assets/3d-mesh-tile.drawio`): the
 four cells of a tetrad are fully meshed — each cell links to the other
 three — and the four tetrads of a tile repeat that same K4 pattern one
@@ -210,7 +210,7 @@ source-routing [P8]. Keyed `(dest coord, QoS class)` → `{output port
 mask, VC}`. Default content at reset: **dimension-ordered route toward
 the rapids boundary** — hardwired, connected, and acyclic by
 construction [D5][P11]; this is the bootstrap path for in-band config
-(owner decision 2026-10-13).
+(Micro Architect decision 2026-10-13).
 
 Constraints (literature-mandated):
 
@@ -224,7 +224,7 @@ Constraints (literature-mandated):
 - Routing function may depend on (input VC, dest) as well as dest —
   richer turn/escape policies [D3] — encoded by the table's VC field.
 - QoS path diversity: independent routes per class per destination
-  (owner decision); realized as independent table regions.
+  (Micro Architect decision); realized as independent table regions.
 
 ### 5.2 In-band configuration
 
@@ -233,7 +233,7 @@ intercepts them instead of delivering to the local port. Format:
 `{op (read/write), entry index, entry data}`; reads return response
 packets to the source (load-verify). Config rides QoS class 0 over the
 default route; a boundary cell or rapids injects. Per-cell unicast load
-(owner decision): N cells × M entries writes at boot, plus runtime
+(Micro Architect decision): N cells × M entries writes at boot, plus runtime
 re-route. A **broadcast mode-switch** message for standard fabric modes
 coexists with unicast loading (§5.4). (NPU precedent: control sequences
 may be supplied *along with
@@ -260,7 +260,7 @@ action-program form as a table-entry extension.)
   §5.5.2]; the BRCP + replication + delivery-VC combination above is the
   book-recommended discipline [D9: §5.5.3].
 
-### 5.4 Standard fabric modes (owner decision 2026-10-13, amended)
+### 5.4 Standard fabric modes (Micro Architect decision 2026-10-13, amended)
 
 Alongside per-cell unicast table loading, delta defines a **broadcast
 mode-switch** config message: a broadcast packet carries a mode ID;
@@ -273,7 +273,7 @@ per-cell unicast tables of §5.2) coexists; mode 0 = custom, mode
 switches among standard images, custom tables unaffected by broadcast
 switches.
 
-Standard mode catalog (modes 1-8 owner-confirmed 2026-10-13; modes 9-10 added 2026-10-15):
+Standard mode catalog (modes 1-8 Micro Architect-confirmed 2026-10-13; modes 9-10 added 2026-10-15):
 
 | Mode | Pattern | Routing/table content | Sources |
 |---|---|---|---|
@@ -285,8 +285,8 @@ Standard mode catalog (modes 1-8 owner-confirmed 2026-10-13; modes 9-10 added 20
 | 6 Convergecast/reduce | all-to-one reduction tree | reverse-broadcast tables; ocelus counter reduction | [D9][Q7] |
 | 7 All-to-all/transpose | permutations: transpose, shuffle/butterfly stages | per-stage table images | [P1] |
 | 8 Pipeline + rapids-stream | boustrophedon serpentine chain; boundary↔rapids DMA streaming | fixed chain + boundary tables | [P8][Q9] |
-| 9 Tetrad all-to-all (K4) | every 2×2×1 tetrad fully connected: perimeter via ±X/±Y, both diagonals via P_DIA | intra-tetrad table entries route edge-mates 1 hop and the diagonal mate via P_DIA (1 hop); inter-tetrad dsts DOR | owner, 2026-10-15 |
-| 10 Tile all-to-all (K4 of tetrads) | the 4 tetrads of a tile fully connected: edge-adjacent tetrads via shared ±X/±Y boundaries, diagonal tetrad pairs via P_DIA2 | intra-tile table entries route to any cell of any tetrad of the tile 1..2 hops (diagonal-of-tetrad pairs via P_DIA2 single hop); inter-tile dsts DOR | owner, 2026-10-15 |
+| 9 Tetrad all-to-all (K4) | every 2×2×1 tetrad fully connected: perimeter via ±X/±Y, both diagonals via P_DIA | intra-tetrad table entries route edge-mates 1 hop and the diagonal mate via P_DIA (1 hop); inter-tetrad dsts DOR | Micro Architect, 2026-10-15 |
+| 10 Tile all-to-all (K4 of tetrads) | the 4 tetrads of a tile fully connected: edge-adjacent tetrads via shared ±X/±Y boundaries, diagonal tetrad pairs via P_DIA2 | intra-tile table entries route to any cell of any tetrad of the tile 1..2 hops (diagonal-of-tetrad pairs via P_DIA2 single hop); inter-tile dsts DOR | Micro Architect, 2026-10-15 |
 
 Mode images are data — the same table RAMs and mechanisms as §5.1;
 adding a mode = adding an image + a verification suite, no new hardware
@@ -295,7 +295,7 @@ per mode. (Exception, modes 9-10: the P_DIA/P_DIA2 diagonal ports of
 
 ## 6. Deadlock, livelock, QoS
 
-### 6.1 Two VCs, escape-channel scheme (owner decision)
+### 6.1 Two VCs, escape-channel scheme (Micro Architect decision)
 
 - VC0 = escape: reset-default and turn-model-conforming routes only.
 - VC1 = full table freedom (QoS alternates, minimal-or-budgeted).
@@ -308,7 +308,7 @@ per mode. (Exception, modes 9-10: the P_DIA/P_DIA2 diagonal ports of
 - VC1→VC0 transition permitted at any hop; VC0→VC1 forbidden
   [P12]. Packets in VC1 can always drain into VC0, breaking cycles.
 
-### 6.2 QoS classes (owner decision: 3, strict priority + aging)
+### 6.2 QoS classes (Micro Architect decision: 3, strict priority + aging)
 
 - Class 0 config/control, class 1 latency, class 2 bulk — the
   control/data-plane priority split of real NPU practice [Q4][Q5].
@@ -334,7 +334,7 @@ Non-minimal hops decrement the misroute budget (§4); at 0 the packet is
 dropped and counted (observability, §8). Minimal routing is the normal
 case; the budget bounds the VC1 alternates.
 
-## 7. Systolic & common-pattern support (owner requirement)
+## 7. Systolic & common-pattern support (Micro Architect requirement)
 
 First-class patterns: systolic chains/wavefronts, 3-D stencil halos,
 nearest-neighbor streaming, broadcast/multicast, gather/scatter.
@@ -473,7 +473,7 @@ Formal assists: VC0-table acyclicity checker (offline, on table images)
 [D2]; one-hot grant assertions per output; TLAST-before-grant-release
 assertion (packet atomicity, as flat mode does).
 
-## 14. Decision log (owner decisions 2026-10-13)
+## 14. Decision log (Micro Architect decisions 2026-10-13)
 
 | Decision | Choice | Sources |
 |---|---|---|

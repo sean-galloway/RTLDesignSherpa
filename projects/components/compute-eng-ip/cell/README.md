@@ -27,7 +27,7 @@
 alongside [`hive`](../hive/).
 
 Cell is the repo's compute engine and the **lowest module** of the
-compute tile (owner direction 2026-10-18): the part that actually
+compute tile (Micro Architect direction 2026-10-18): the part that actually
 computes. Where [hive](../hive/) is the control plane (one
 VexRiscv master + one gatling engine monitor), cell is the data plane — fed,
 programmed, and paced entirely in-band on delta.
@@ -36,7 +36,7 @@ programmed, and paced entirely in-band on delta.
 
 | Block | Name | What | Status |
 |---|---|---|---|
-| Compute cell | [`cell`](docs/PRD.md) | One `delta_mesh_cell` node (black box; containment is the whole cell↔delta relationship, owner clarification 2026-10-16) + input memory + ALU/execution FSM + result memory + packetizer + credit logic + config registers + ALU registers (A·B·C·D persistent operands + T, `OP_SRC` operand-source mux, `IP`/`OP` pointers). Delta traffic fills the input memory through the node; the FSM issues invocations to the ALU's elastic valid/ready pipeline; results leave as packets batched X flits toward `FLUSH_DEST`/`FLUSH_TAG` (gatling-programmed; `DEST` reserved for the deferred cell→cell path); each consumed input line returns a credit to its recorded sender. The ALU block is defined by the [alu-infer PRD](../alu-infer/PRD.md) (bf16 on the rtl/math `math_bf16_*` library, fp32 MAC accumulate) — ALU RTL lives in [`../alu-infer/rtl/`](../alu-infer/rtl/) (func + gate green); the cell's own slice-1 RTL is in [`rtl/`](rtl/) | **PRD 0.5 (2026-10-19)** |
+| Compute cell | [`cell`](docs/PRD.md) | One `delta_mesh_cell` node (black box; containment is the whole cell↔delta relationship, Micro Architect clarification 2026-10-16) + input memory + ALU/execution FSM + result memory + packetizer + credit logic + config registers + ALU registers (A·B·C·D persistent operands + T, `OP_SRC` operand-source mux, `IP`/`OP` pointers). Delta traffic fills the input memory through the node; the FSM issues invocations to the ALU's elastic valid/ready pipeline; results leave as packets batched X flits toward `FLUSH_DEST`/`FLUSH_TAG` (gatling-programmed; `DEST` reserved for the deferred cell→cell path); each consumed input line returns a credit to its recorded sender. The ALU block is defined by the [alu-infer PRD](../alu-infer/PRD.md) (bf16 on the rtl/math `math_bf16_*` library, fp32 MAC accumulate) — ALU RTL lives in [`../alu-infer/rtl/`](../alu-infer/rtl/) (func + gate green); the cell's own slice-1 RTL is in [`rtl/`](rtl/) | **PRD 0.5 (2026-10-19)** |
 | Compute array | `cgra` | Reconfigurable array of richer PEs — the 2026-10-13 ambition, deferred 2026-10-16. The cell's block boundaries are chosen so an array replaces ALU+FSM without disturbing the network, credit, or observation contracts | Deferred |
 | Result routing | [`axon`](docs/axon_spec.md) | **Superseded 2026-10-16** by the cell PRD's output path (the result memory + packetizer do the collect/packetize/stream role axon sketched, against the adopted §11 header/credit protocols) | Superseded |
 
@@ -55,13 +55,13 @@ Sixteen cells per tile per the adopted hierarchy
 the root nodes and mux. Full dataflow, credit/grant behavior, config
 registers, and open questions: **[cell PRD](docs/PRD.md)**.
 
-**Fabric configuration (owner decisions 2026-10-13):** in-band only — delta
+**Fabric configuration (Micro Architect decisions 2026-10-13):** in-band only — delta
 routers are programmed through routing tables carried by PKT_CONFIG; no
 dedicated configuration wires. Routing is QoS-aware (the HIVE HAS router
 register map already provisions `ROUTE_TABLE_n`, `FLOW_CTRL_CFG`, and
 `PRIORITY_MASK`; descriptor priority levels cover the traffic side).
 
-**Conventions (standing owner decisions — apply to cell as they do to HIVE):**
+**Conventions (standing Micro Architect decisions — apply to cell as they do to HIVE):**
 delta is the fabric; everything crossing a block boundary is AXI4-Stream;
 AXI4-Lite is for registers only; SERV is the repo's tiny agent core; the
 verification stack is cocotb + the rds-dv BFMs.
@@ -72,7 +72,7 @@ verification stack is cocotb + the rds-dv BFMs.
   `hive` retired here 2026-09-27 (unstarted), re-homed to riscv-ip
   2026-10-10, returned 2026-10-13 when cell revived the family.
 - 2026-10-16: cell redefined to the ALU cell ([PRD](docs/PRD.md)) on
-  owner datapath decisions (node fills input memory; ALU+FSM computes;
+  Micro Architect datapath decisions (node fills input memory; ALU+FSM computes;
   consumed-line credits; X-flit batching; grants on the result path;
   credit batching config N default 1; B4/8/16/32 element widths). CGRA
   deferred; axon superseded; TILE_SPEC §11 adopted the same day.
@@ -83,7 +83,7 @@ verification stack is cocotb + the rds-dv BFMs.
   config/programming, no config origination from the core), and its
   verification doctrine are now governed by the
   [alu-infer PRD](../alu-infer/PRD.md); the cell PRD links to it.
-- 2026-10-18: cell PRD 0.3/0.4 — owner direction defines the cell as the
+- 2026-10-18: cell PRD 0.3/0.4 — Micro Architect direction defines the cell as the
   lowest module: ALU + delta node + config registers + ALU registers
   (A·B·C·D + T as persistent operands, `OP_SRC`, `IP`/`OP`) + data-in /
   data-out memories. Credit returns become sender-generic (per-source

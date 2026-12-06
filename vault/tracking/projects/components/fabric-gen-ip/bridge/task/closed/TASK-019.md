@@ -105,7 +105,7 @@ both ends.
   mig excluded.
 - Found: bridge BUG-020 (W waits on the slave's AW handshake; the CDMA
   register slave deadlocks it). MIG wedges on this board (spurious
-  `app_rd_data_valid` within ~35 us of a write sweep, ILA); owner decision
+  `app_rd_data_valid` within ~35 us of a write sweep, ILA); Micro Architect decision
   2026-10-20: LiteDRAM DDR3 replaces MIG, as in the fabric benchmark.
 - BUG-020 fixed with the stress-slave `w_first` gate (AWREADY held until
   WVALID): board `w_first` 20/20, CDMA on ext1 with no AW skid.

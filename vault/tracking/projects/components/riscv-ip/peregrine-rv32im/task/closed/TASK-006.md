@@ -2,12 +2,12 @@
 
 **Priority:** P2
 **Status:** closed 2026-11-26
-**Owner:** Claude (owner decision 2026-11-26: "the slowest clock I want is 75mhz")
+**Owner:** Claude (Micro Architect decision 2026-11-26: "the slowest clock I want is 75mhz")
 
 ## Why
 
-HIVE runs every domain at 75 MHz (HIVE PRD v0.3, owner 2026-11-26), and
-peregrine closed at 54.1 MHz (PRD P14, TASK-001 stage 7). The owner set
+HIVE runs every domain at 75 MHz (HIVE PRD v0.3, Micro Architect 2026-11-26), and
+peregrine closed at 54.1 MHz (PRD P14, TASK-001 stage 7). The Micro Architect set
 75 MHz as the floor and accepted the CPI cost of the route below,
 reversing the stage-7 choice to keep the CPI and lower the clock.
 

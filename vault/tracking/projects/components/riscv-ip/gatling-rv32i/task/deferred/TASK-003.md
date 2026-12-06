@@ -1,6 +1,6 @@
 # TASK-003 — split the X stage to clock gatling above 100 MHz
 
-**Status:** deferred -- 2026-10-21; owner: "permanently defer we can look at this later 100mhz is good enough". Un-defers when a consumer needs gatling above 100 MHz. · **Priority:** low · **Filed:** 2026-10-21 · **Area:** projects/components/riscv-ip/gatling-rv32i
+**Status:** deferred -- 2026-10-21; Micro Architect: "permanently defer we can look at this later 100mhz is good enough". Un-defers when a consumer needs gatling above 100 MHz. · **Priority:** low · **Filed:** 2026-10-21 · **Area:** projects/components/riscv-ip/gatling-rv32i
 
 ## Why
 

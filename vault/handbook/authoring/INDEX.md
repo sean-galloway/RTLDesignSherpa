@@ -14,7 +14,7 @@ summary: Documentation practice - external review rounds, voice, and the generat
 - [[spec-doc-standards]] - HAS/MAS book formatting: section page breaks,
   build-stamped title pages, graphviz block diagrams, ASCII trees, wavedrom
   waveforms, caption encoding
-- [[block-diagrams]] - BINDING repo-wide diagram house style (owner,
+- [[block-diagrams]] - BINDING repo-wide diagram house style (Micro Architect,
   2026-10-11): graphviz dot, every flow traceable at a glance, labeled
   arrows, one boundary bar, wide-edge-up trapezium, render-then-read
 - [[module-doc-template]] - the standard section structure for a per-module

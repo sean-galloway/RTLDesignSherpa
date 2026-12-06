@@ -85,7 +85,7 @@ This book documents:
 
 | Version | Date | Author | Description |
 |---|---|---|---|
-| 0.12 | 2026-10-19 | RTL Design Sherpa | Owner rulings 2026-10-18/19: local-port width stays at delta DATA_WIDTH (64b) with beat-chained header; strap terminology replaces grants; DEST reserved, FLUSH_DEST/FLUSH_TAG operational; credit-class encoding added; gatling sequences the cell ALU. Slice-1 RTL grant identifiers noted as aliases. |
+| 0.12 | 2026-10-19 | RTL Design Sherpa | Micro Architect rulings 2026-10-18/19: local-port width stays at delta DATA_WIDTH (64b) with beat-chained header; strap terminology replaces grants; DEST reserved, FLUSH_DEST/FLUSH_TAG operational; credit-class encoding added; gatling sequences the cell ALU. Slice-1 RTL grant identifiers noted as aliases. |
 | 0.11 | 2026-10-18 | RTL Design Sherpa | Beat-chained header rule + issue-tag/same-tag-alignment MAS decision. |
 | 0.10 | 2026-10-18 | RTL Design Sherpa | First cell MAS issue. Documents slice-1 RTL as built and specifies slice-2/3 modules. Closes PRD §12 open questions: IN_DEPTH=OUT_DEPTH=32 lines; CREDIT_BATCH_N default 1 with 64-cycle partial-batch timeout; EMIT_BATCH_X flush on batch-full or CTRL.flush-and-send; strap counter default 16 (mirrors TILE_LAND_FLITS). |
 | 0.13 | 2026-10-20 | RTL Design Sherpa | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |

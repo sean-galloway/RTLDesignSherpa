@@ -4,7 +4,7 @@
 **Status:** active 2026-10-30
 **Owner:** sean galloway
 
-Owner 2026-10-30: "create rtl collateral, similar to cxs, for chi" after the
+Micro Architect 2026-10-30: "create rtl collateral, similar to cxs, for chi" after the
 RDS-DV CHI BFM family (RDS-DV #98) landed. The link layer of a CHI port
 (chapters B13 and B14): credited channels, FLITPEND, one LINKACTIVE pair per
 direction, LCrdReturn, SACTIVE. The Protocol layer (B2 to B12) stays on the

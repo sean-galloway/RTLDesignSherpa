@@ -27,7 +27,7 @@ One instance. A gatling core (riscv-ip/gatling-rv32i) whose four barrel
 contexts monitor the four compute engines, context *n* on engine *n*, plus
 one peripheral set per engine: the counters, taps and injection path a core
 alone cannot provide. Clock domain: `mon_clk`. This replaces v0.2's sixteen
-`serv_monitor` instances, one SERV per tile of a 4x4 mesh (owner,
+`serv_monitor` instances, one SERV per tile of a 4x4 mesh (Micro Architect,
 2026-11-25).
 
 ```
@@ -83,7 +83,7 @@ for what they read:
 
 : Identity and time registers in each peripheral set
 
-`MON_ID` (owner, 2026-11-25: a gatling ID along with the hart ID) does not
+`MON_ID` (Micro Architect, 2026-11-25: a gatling ID along with the hart ID) does not
 change gatling's core: `mhartid` still reads 0, and the context number comes
 from `dmem_ctx`, which the decode already uses. Nothing in HIVE needs the
 register to address an engine: the decode by context routes the accesses,
@@ -95,7 +95,7 @@ register at `0xF000_0000`.)
 ## Observation and time
 
 An Ocelus monitor (`rtl/amba/ocelus/`) watches the engine monitor and
-reports on MonBus like the rest of the system (owner, 2026-11-25). Its
+reports on MonBus like the rest of the system (Micro Architect, 2026-11-25). Its
 `axi_monitor_timer` is the local timer: a frequency-invariant tick from
 `counter_freq_invariant`, so an interval set in ticks means the same time at
 any clock, and a 32-bit count, which `TIME` reads. When the global usync

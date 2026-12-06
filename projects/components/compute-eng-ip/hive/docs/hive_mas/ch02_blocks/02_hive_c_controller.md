@@ -162,7 +162,7 @@ External: host interface, CDA AXIS master (into CDC), control-network
 master, AXIL master. Internal: memory buses (core-local), mailbox from
 firmware view, interrupt lines in.
 
-## Decisions (owner, 2026-10-13)
+## Decisions (Micro Architect, 2026-10-13)
 
 - **Firmware load transport: kestrel loader pattern.** HIVE-C adopts the
   rung-1 board-loader approach — an AXIL-slave loader with on-chip memories
@@ -188,7 +188,7 @@ firmware view, interrupt lines in.
     0x1FFF_FFFF and treats everything else as cacheable RAM, so HIVE's
     0x4000_0000 peripheral windows would go through the D$. Either the
     HIVE-C map moves for that flavor or peregrine's uncached window becomes
-    a parameter. That is an owner decision, and it touches peregrine.
+    a parameter. That is a Micro Architect decision, and it touches peregrine.
   - LDR-03's "store landed" readback needs the clean-on-stop above.
   - LDR-04's contention witness counts port-B collisions. Under peregrine
     those are AXI4 fill and writeback beats, not core accesses, so the test

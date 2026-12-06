@@ -1,7 +1,7 @@
 # ISSUE-003: cocotb-framework 1.0.0 — external dependency major rev; IRQ BFM promoted into the package
 
 **Priority:** P2
-**Status:** closed (recorded no-action, owner-confirmed 2026-10-08)
+**Status:** closed (recorded no-action, Micro Architect-confirmed 2026-10-08)
 **Owner:** TBD
 **Filed:** 2026-10-04
 **Closed:** 2026-10-08
@@ -16,7 +16,7 @@ record, not discovered by accident in a venv rebuild.
 1. **IRQ BFM moved out of this repo into the package**
    (`CocoTBFramework.components.irq`: `IRQMonitor`, `IRQMonitorGroup`,
    `IRQPacket`). It lived at `bin/TBClasses/irq/` since 2026-09-28 as a
-   deliberate iteration shortcut (RLB TASK-017's placement note); the owner
+   deliberate iteration shortcut (RLB TASK-017's placement note); the Micro Architect
    reversed that decision and promoted it with full docs
    (`docs/components/irq/`, five pages) and its unit tests
    (`tests/unit/test_irq_logic.py`, 16 tests).
@@ -71,7 +71,7 @@ in the RLB suite.
 
 ## Closure (2026-10-08)
 
-Recorded no-action, owner-confirmed. Everything this advisory tracked has
+Recorded no-action, Micro Architect-confirmed. Everything this advisory tracked has
 shipped and been absorbed:
 
 - Framework is at **1.2.1** on PyPI (IRQ BFM promotion intact, RLB consumer

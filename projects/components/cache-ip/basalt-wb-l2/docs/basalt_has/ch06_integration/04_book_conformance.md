@@ -23,7 +23,7 @@
 
 # Conformance to Chinnakonda
 
-The owner asked (2026-12-01) that basalt follow the guidelines of Murali Chinnakonda, *Designing a Multiprocessor Cache Subsystem*. Every guideline that bears on a last-level cache was checked against the PRD, this book and the MAS; the result after the same day's revisions is below. Section numbers are the book's own headings (the converted files carry different prefixes).
+The Micro Architect asked (2026-12-01) that basalt follow the guidelines of Murali Chinnakonda, *Designing a Multiprocessor Cache Subsystem*. Every guideline that bears on a last-level cache was checked against the PRD, this book and the MAS; the result after the same day's revisions is below. Section numbers are the book's own headings (the converted files carry different prefixes).
 
 The book's model is an inclusive cluster L2 that is itself the coherency point and talks ACE to the system interconnect. basalt is a memory-side L2 below onyx, so some guidance does not apply; each such row says why, from basalt's position.
 
@@ -34,7 +34,7 @@ The book's model is an inclusive cluster L2 that is itself the coherency point a
 | §10.1 | Banks at least the number of masters sending at once | One master port, one bank; `BANKS` reserved (PRD D5) |
 | §10.0 | Bandwidth matters more than latency for a shared L2 | One lookup per cycle; the claim is measured per cell (PRD criterion 5) |
 | §10.3.3 | Return beat 0 first | Fills are INCR from the line base (Chapter 4.2) |
-| §10.9 | The bank is the point of serialization; same-address accesses complete oldest first; a replay queue holds waiters | The lookup and the one-owner rule; the park list (Chapter 3.2) |
+| §10.9 | The bank is the point of serialization; same-address accesses complete oldest first; a replay queue holds waiters | The lookup and the one-Micro Architect rule; the park list (Chapter 3.2) |
 | §9.3 | Pick the oldest ready entry | Bounded form: the hybrid slot pick (Chapter 3.2) |
 | §10.10 | Size the miss buffers from the loaded latency; know the unloaded latency too | `MSHR_COUNT` from the formula, swept; latency sweep and depth-1 hit latency measured (Chapter 3.3, 6.2) |
 | §10.10 | A similar outstanding budget is needed for writes | Up to `VICTIM_DEPTH` drains plus one pass-through write outstanding (Chapter 3.4) |

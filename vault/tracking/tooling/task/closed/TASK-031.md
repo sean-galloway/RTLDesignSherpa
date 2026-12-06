@@ -1,6 +1,6 @@
 # TASK-031: delta re-home — noc-ip/delta → fabric-gen-ip/delta (component/spec split)
 
-**Status:** CLOSED 2026-10-12 (commit ca62a9925). Owner directive ("make it
+**Status:** CLOSED 2026-10-12 (commit ca62a9925). Micro Architect directive ("make it
 so number one"): delta the **AXI4-Stream crossbar generator** never belonged in
 the NoC lane; it is a live interconnect generator and now sits with its
 siblings at `projects/components/fabric-gen-ip/delta/` (apbx-xbar, bridge,
@@ -9,7 +9,7 @@ RTL, never implemented) was split OUT of the component into
 `projects/components/noc-ip/delta_spec/`, keeping `noc-ip/` as a reserved
 placeholder lane.
 **Priority:** P3
-**Filed from:** owner review of the delta identity question ("shouldn't delta
+**Filed from:** Micro Architect review of the delta identity question ("shouldn't delta
 be in fabric-gen-ip?") — confirmed against RTL before moving.
 
 What the commit contains:
@@ -47,4 +47,4 @@ What the commit contains:
 
 Not done (deliberately): delta still has no `dv/` suite (the pre-existing
 TODO stands); the NoC draft was neither deleted nor promoted — it is design
-groundwork the owner may want for a future NoC.
+groundwork the Micro Architect may want for a future NoC.

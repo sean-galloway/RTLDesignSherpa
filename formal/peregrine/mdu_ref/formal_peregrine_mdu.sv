@@ -126,7 +126,7 @@ module formal_peregrine_mdu (
     // per operand.  Every step of the iteration, every sign case, the
     // high-word select, the negate-with-carry and both early-outs are
     // reached; the full-width arithmetic is simulation's (rv32um,
-    // arch-test M, test_rv32_mdu).  Owner, 2026-11-25: "Bounded
+    // arch-test M, test_rv32_mdu).  Micro Architect, 2026-11-25: "Bounded
     // proof + sim" (PRD §5).  A full-width mul run sat on step 35 for
     // 59 min with no result.
 `ifdef FSMALL

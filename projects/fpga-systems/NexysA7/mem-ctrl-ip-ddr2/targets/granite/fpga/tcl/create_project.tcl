@@ -162,7 +162,7 @@ lappend current_defines "DDR2_CHAR_SYNTH"
 # GRANITE_HEAD2_EN=0 is the one-record-per-bank variant. Unset =
 # the shipped build. (The 2026-10-23 B/C builds set these in the environment
 # before this block existed and came out byte-identical to the default.)
-# THE FPGA SKU IS THE CONFIGURATION (owner, 2026-11-08). The RTL defaults are
+# THE FPGA SKU IS THE CONFIGURATION (Micro Architect, 2026-11-08). The RTL defaults are
 # the SKU (store combiner and narrow pack off); GRANITE_RESEARCH_CFG=1 builds
 # the research configuration with both on. GRANITE_FPGA_SKU is accepted for
 # old scripts and does nothing.

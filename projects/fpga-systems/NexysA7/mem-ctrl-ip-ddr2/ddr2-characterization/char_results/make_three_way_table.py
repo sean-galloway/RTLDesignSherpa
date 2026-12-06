@@ -4,7 +4,7 @@ from pathlib import Path
 from collections import defaultdict
 
 ROOT = Path(__file__).parent
-CSV = ROOT / "csv"     # every char CSV lives in csv/ (owner, 2026-11-29)
+CSV = ROOT / "csv"     # every char CSV lives in csv/ (Micro Architect, 2026-11-29)
 
 def load(path):
     rows = []

@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner 2026-10-24: put `rtl/amba/ocelus/monbus_axil4_group_1wr.sv` in place of
+Micro Architect 2026-10-24: put `rtl/amba/ocelus/monbus_axil4_group_1wr.sv` in place of
 `monbus_axil4_axil4_group.sv` in STREAM (and RAPIDS, rapids TASK-039). The 1wr
 group is write-only: everything the core accepts lands in memory, error-selected
 packets as raw 3-beat records in the error window and the rest in the trace

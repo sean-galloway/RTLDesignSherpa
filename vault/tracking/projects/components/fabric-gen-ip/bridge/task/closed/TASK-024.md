@@ -115,8 +115,8 @@ already-behind consumers.
 | bridge-stress `dv/tests` | 61 passed |
 | jet `dv/tests` | 4 passed |
 | amber `dv/tests` | 4 passed |
-| bch `build-loop` (`make sim`) | 14 passed (2 h 30 min). The owner deferred the ECC loops part-way on 2026-11-10 ("we can fix ecc later") and this row briefly read "11 passed when deferred"; the run had in fact finished (only its wrapper script was stopped) |
-| reed-solomon `build-loop` (`make sim`) | 18 passed (1 h 22 min), rerun from clean 2026-11-10 evening on the owner's "handle the ecc now". The first run showed one F at `debug_walk` after 7 passed: that was the simulator killed by PID when the loops were deferred (pid in the session transcript), not a test failure; `debug_walk` passes on the rerun |
+| bch `build-loop` (`make sim`) | 14 passed (2 h 30 min). The Micro Architect deferred the ECC loops part-way on 2026-11-10 ("we can fix ecc later") and this row briefly read "11 passed when deferred"; the run had in fact finished (only its wrapper script was stopped) |
+| reed-solomon `build-loop` (`make sim`) | 18 passed (1 h 22 min), rerun from clean 2026-11-10 evening on the Micro Architect's "handle the ecc now". The first run showed one F at `debug_walk` after 7 passed: that was the simulator killed by PID when the loops were deferred (pid in the session transcript), not a test failure; `debug_walk` passes on the rerun |
 | stream `build-mon` | 50 passed, 1 skipped, 2 rerun (stream BUG-023, below); rerun after the fix 50 passed, 0 rerun |
 | stream `build-obs` | 46 passed, 1 skipped |
 | stream `build-perf` | 76 passed |
@@ -136,7 +136,7 @@ already-behind consumers.
   harness was last edited 2026-10-31 and still names them). Neither file is
   touched here and no bridge is involved; the suite was already red on HEAD.
   fabric-benchmark has no tracker lane of its own, so it is recorded here and
-  reported to the owner.
+  reported to the Micro Architect.
 - **stream `rtl/bridges/dv/tests`** has its own Makefile (`run` /
   `run-all`, not the shared `run-all-func`); the first attempt hit the wrong
   target and the suite was rerun with `make run-all`.

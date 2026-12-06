@@ -1150,7 +1150,7 @@ class HPETMediumTests:
         what cannot work: hw=r means hardware only READS the field, so
         hardware can never publish the live value into it.
 
-        The fix is hw=rw with precedence=sw (owner's decision: "read back
+        The fix is hw=rw with precedence=sw (Micro Architect's decision: "read back
         live") -- the same idiom HPET_COUNTER_LO/HI already use. Hardware
         reads the field to carry a software write down to the core and drives
         the live value in continuously so reads return it, while precedence=sw

@@ -492,7 +492,7 @@ cones the lite does not build and the block's own caps-driven test failed
 six cells; and the slave observer's ID slice bound a tap filter the lite has
 none of -- unused anywhere, now refused at elaboration.
 
-Every line of the definition of done is met. Closing this task is the owner's
+Every line of the definition of done is met. Closing this task is the Micro Architect's
 call; it is the lane's anchor and still the place later sections land.
 
 ## Closure (2026-09-28)

@@ -4,7 +4,7 @@
 **Status:** closed 2026-11-30 (filed 2026-11-20, started 2026-11-21); PRD criteria 1-6 recorded, with criterion 3's G3 open as onyx ISSUE-003
 **Owner:** TBD
 
-Filed 2026-11-20 at the owner's word ("follow the D recommendations"):
+Filed 2026-11-20 at the Micro Architect's word ("follow the D recommendations"):
 the onyx PRD's D1-D6 and D8-D11 are decided (v0.7), each on the
 candidate the row had recommended, and this is the build they define.
 Every cache-ip L1 lane is empty; onyx is the family plan's next IP, and
@@ -41,9 +41,9 @@ first measurement is onyx in the fabric's place on the reference rig at
 the fabric's own cycles per transaction (PRD criterion 6, bin 7 the
 baseline).
 
-## What already exists (inventory 2026-11-20, at the owner's pointer)
+## What already exists (inventory 2026-11-20, at the Micro Architect's pointer)
 
-The owner noted the ACE BFM and transport might already be there and
+The Micro Architect noted the ACE BFM and transport might already be there and
 could not vouch for the quality; onyx is their first real application.
 Found and measured:
 
@@ -143,7 +143,7 @@ Found and measured:
 ## Progress
 
 - 2026-11-20: filed with the D rulings (PRD v0.7).
-- 2026-11-20 (later): inventory at the owner's pointer -- the ACE BFM,
+- 2026-11-20 (later): inventory at the Micro Architect's pointer -- the ACE BFM,
   transport RTL and tests exist (see "What already exists"); 24 of 24
   ACE func cells PASS from clean, 135 framework unit tests PASS; step 1
   rewritten from "build the BFM" to "verify it on onyx's shapes".
@@ -175,8 +175,8 @@ Found and measured:
   latency or throughput measured through this BFM carries +2 cycles per
   CD beat that is the BFM's, not onyx's. Fix is one line in RDS-DV
   (`send_burst` for the beats); not made here (the DV repo is the
-  owner's, and RDS-DV edits are on hold at their word) -- to file against
-  RDS-DV #86 or as its own issue, the owner's call. The pair-rig numbers
+  Micro Architect's, and RDS-DV edits are on hold at their word) -- to file against
+  RDS-DV #86 or as its own issue, the Micro Architect's call. The pair-rig numbers
   are unaffected (jet-prime's snoop side is RTL, not this BFM).
   Also noted, not a defect: `AXI4ACESnoopMaster` allows one outstanding
   snoop per port by default (`allow_multiple_outstanding` exists but the
@@ -362,7 +362,7 @@ Found and measured:
   `perf_sweep_onyx_bin2_{single,dual}_20261122T1509/1510*` and
   `perf_sweep_onyxd_bin2_{single,dual}_20261122T1513/1515*`.
 - 2026-11-22 **Step 6c, the observer's mask layers (onyx ISSUE-001):** the
-  owner's ruling that ocelus is for low-bandwidth events and its knobs
+  Micro Architect's ruling that ocelus is for low-bandwidth events and its knobs
   flood the MonBus trivially (handbook
   `monbus-is-a-low-bandwidth-channel`) made the v1 observer's lack of a
   knob the defect, not the channel. `onyx_monlite` now carries the ocelus
@@ -417,7 +417,7 @@ Found and measured:
   observation lane, not onyx: the caches' own observers (`l1_monlite`,
   `jet_prime_monlite`) carry no mask and still share the channel, which is
   why one onyx class falls short at depth 4 to 16 in thrash.
-- 2026-11-22 **Step 6d, the content filter (owner: "On axi, if it matched
+- 2026-11-22 **Step 6d, the content filter (Micro Architect: "On axi, if it matched
   every rd/wr it would also flood. This is why there are filters like
   address range/id"; then "make it so"):** a class mask turns a class on or
   off; the address window is what makes a per-transaction class
@@ -871,7 +871,7 @@ Found and measured:
     the all-write 4 KB set at depth 8 and T = 64 cost 3.1 %. Raising T
     does not recover that cell: lowest-first's count was one particular
     schedule.
-  - **Ruling:** the owner chose T = 64 and accepted the cost on
+  - **Ruling:** the Micro Architect chose T = 64 and accepted the cost on
     2026-11-30 (PRD criterion 6).
   - **Suites from clean:** jet-prime 155, onyx 75 and ref 27 passed.
   - **Genesys2 b14:** SEL 4 WNS +0.361 ns and SEL 5 +0.576 ns; 120 runs

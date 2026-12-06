@@ -3,7 +3,7 @@
 > Spec: `docs/superpowers/specs/2026-10-03-andesite-bootstrap-design.md`
 
 **Priority:** P2
-**Status:** closed 2026-10-04 — the MAS v0.1 is complete and owner-reviewed
+**Status:** closed 2026-10-04 — the MAS v0.1 is complete and Micro Architect-reviewed
 (book assembly at fc61c80f)
 **Owner:** TBD
 
@@ -14,4 +14,4 @@ ch01 block inventory, ch02 per-block chapters for the changed/new blocks only
 refresh_ctrl, zq_ctrl, odt_ctrl, training, dfi_datapath), ch03 DFI 4.0
 pin-level, ch04 core signal contracts in bch style. Inherited-unchanged blocks
 are referenced to scoria's books with where-and-why, not rewritten. Closes when
-the MAS is owner-reviewed complete at v0.1.
+the MAS is Micro Architect-reviewed complete at v0.1.

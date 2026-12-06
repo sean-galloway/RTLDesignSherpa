@@ -4,7 +4,7 @@
 **Status:** open
 **Owner:** TBD
 
-**Gate (owner, 2026-12-04): start only once the RTL is final and formal is
+**Gate (Micro Architect, 2026-12-04): start only once the RTL is final and formal is
 clean.** "Final" = no open change to `bin/rtl_generators/bf16/bf16_fma.py`
 or `rtl/math/math_bf16_fma.sv`. "Clean" = every task in
 `formal/common/math_bf16_fma/math_bf16_fma.sby` PASSes from a fresh checkout

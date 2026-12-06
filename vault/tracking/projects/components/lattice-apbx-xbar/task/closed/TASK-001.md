@@ -5,7 +5,7 @@
 **Priority:** P2
 **Owner:** TBD
 
-Owner request: "update apbx_xbar to apbX_xbar and have it be apb4 or
+Micro Architect request: "update apbx_xbar to apbX_xbar and have it be apb4 or
 apb5 and possibly mixed." Lowercase `apbx` in module/file names per
 house style; the X reads as the protocol-version wildcard.
 

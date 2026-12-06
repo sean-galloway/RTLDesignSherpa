@@ -90,7 +90,7 @@ parameter bit     SPECULATION = 0 )(
 //   - An interior cell's local port (possible only when
 //     X, Y, Z all >= 3) is tied off the same way.
 //
-// Tetrad diagonal links (Task 6b, owner addition
+// Tetrad diagonal links (Task 6b, Micro Architect addition
 // 2026-10-15): every 2x2x1 tetrad is fully connected K4
 // -- the 4 perimeter edges over +/-X/+/-Y plus BOTH
 // diagonals. Each cell has exactly one diagonal mate,
@@ -115,7 +115,7 @@ parameter bit     SPECULATION = 0 )(
 //   - The diagonals are planar (X/Y only); Z expansion
 //     stays axis-routed (spec sec. 2.2).
 //
-// Inter-tetrad diagonal links (Task 6c, owner addition
+// Inter-tetrad diagonal links (Task 6c, Micro Architect addition
 // 2026-10-15): the four tetrads of a tile are themselves
 // fully connected K4 -- edge-adjacent tetrads over the
 // shared +/-X/+/-Y boundaries, diagonal tetrad pairs over

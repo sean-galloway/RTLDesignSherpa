@@ -3,7 +3,7 @@
 **Priority:** P2
 **Status:** CLOSED 2026-10-18 -- delta func regression 80/80 from clean-all
 
-**Reverted 2026-10-18 (DELTA-012):** owner direction the same day -- delta
+**Reverted 2026-10-18 (DELTA-012):** Micro Architect direction the same day -- delta
 nodes only transport and never originate a packet on the data network; a
 cell or control core sends its own boot advertisement (TILE_SPEC 11.10).
 The advertisement below was removed from the generator and RTL.
@@ -15,7 +15,7 @@ The advertisement below was removed from the generator and RTL.
   writes one advertisement into its generator FIFO as it leaves reset (the
   mode-switch fan-out keeps priority): delta header to `TILE_IO_X/Y/Z` on the
   control class (QoS 1, `sr_ptr[0]` = 1: DOR on VC0, never taken as config,
-  owner choice 2026-10-18), TDATA[127:0] a TILE_SPEC 11.5 credit header
+  Micro Architect choice 2026-10-18), TDATA[127:0] a TILE_SPEC 11.5 credit header
   (dst level 3, src the cell at level 0, ptype 3, op set, length
   `CELL_CREDITS`, class 0). Needs `DATA_WIDTH` >= 128.
 - Interim addressing: delta has no `level` field, so `TILE_IO_X/Y/Z` names the
@@ -23,7 +23,7 @@ The advertisement below was removed from the generator and RTL.
   so their own advertisements wait for the tile RTL.
 - Test: `dv/tests/test_delta_mesh_credit_adv.py` (attach cell b0 and b3), mutation-checked.
 **Owner:** sean galloway
-**Filed from:** owner direction 2026-10-18 on the tile end-to-end credit
+**Filed from:** Micro Architect direction 2026-10-18 on the tile end-to-end credit
 scheme (TILE_SPEC 11.9-11.10; RAPIDS side is rapids TASK-027).
 
 A cell should need no logic to advertise its input buffer to RAPIDS. Its

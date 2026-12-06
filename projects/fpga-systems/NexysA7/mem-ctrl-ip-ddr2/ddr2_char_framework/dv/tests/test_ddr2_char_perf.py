@@ -1136,7 +1136,7 @@ def _run_pumice_perf(request, over=None):
     }
     params = {"FPGA_CLK_HZ": str(FPGA_CLK_HZ),
               # pumice pick core A/B: 1 = BANK_PICK (default), 0 = FRFCFS research core
-              "SCHED_CORE": os.environ.get("TEST_SCHED_CORE", "0"),  # pumice is FR-FCFS (owner, 2026-10-22)
+              "SCHED_CORE": os.environ.get("TEST_SCHED_CORE", "0"),  # pumice is FR-FCFS (Micro Architect, 2026-10-22)
               # TEST_CLOSE_ON_DRAIN=0/1 overrides pumice's close-on-drain (TASK-044 A/B); unset = the RTL default
               **({"CLOSE_ON_DRAIN": os.environ["TEST_CLOSE_ON_DRAIN"]} if os.environ.get("TEST_CLOSE_ON_DRAIN") else {}),
               # Explicit, not inherited (memory-controllers MC-028): with only the
@@ -1149,7 +1149,7 @@ def _run_pumice_perf(request, over=None):
               **({"WR_MERGE_EN": "1", "RD_MERGE_EN": "1", "HAS_SNARF": "1", "NARROW_EN": "1", "RUNTIME_PICK_MODES": "1"}
                  if os.environ.get("CHAR_RESEARCH_CFG", "0") == "1" else {}),
               # injectors per direction: the macro default (4) unless the run
-              # asks for more (eight per direction is the owner's load point)
+              # asks for more (eight per direction is the Micro Architect's load point)
               "NUM_GEN": str(max(4, int(over.get("TEST_NUM_GEN", os.environ.get("TEST_NUM_GEN", "1")), 0))),
               "UART_BAUD": str(UART_BAUD),
               "DFI_RATE": str(dfi_rate),

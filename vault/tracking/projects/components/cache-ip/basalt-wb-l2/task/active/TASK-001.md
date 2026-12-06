@@ -1,10 +1,10 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 done 2026-12-03 (cost; ISSUE-004 filed); ISSUE-002 and ISSUE-004 closed 2026-12-03 (the early write lookup; four timing cuts; both rigs rebuilt and re-run; formal suite in); ISSUE-005 closed 2026-12-05 (two write slots; formal unbounded, T1 off formal by owner decision); open: ISSUE-001
+**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 done 2026-12-03 (cost; ISSUE-004 filed); ISSUE-002 and ISSUE-004 closed 2026-12-03 (the early write lookup; four timing cuts; both rigs rebuilt and re-run; formal suite in); ISSUE-005 closed 2026-12-05 (two write slots; formal unbounded, T1 off formal by Micro Architect decision); open: ISSUE-001
 **Owner:** TBD
 
-Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
+Filed 2026-12-02 when the Micro Architect said "continue" after the PRD's D1-D12
 were decided (v0.4, 2026-12-01) and the design was audited against
 Chinnakonda. onyx TASK-001 is closed, and basalt is the family plan's next
 IP.
@@ -315,7 +315,7 @@ Handbook: [[formal]] gained the lessons for a cache-sized DUT.
 
 ## Step 4 addendum: the full environment (2026-12-02)
 
-The first run held every burst to two sets and `AxLEN` to 7. The owner
+The first run held every burst to two sets and `AxLEN` to 7. The Micro Architect
 asked why, since we control the environment. The narrowing was a
 solver-time guess that was never measured. The rerun on the full space
 (all 4 KB, `AxLEN` up to 15, 16-beat WRAP) reached the same depths within
@@ -533,7 +533,7 @@ bitstreams `ref_{onyx,onyxl2}_l2b_2026-12-03.bit`.
 **The shape changed from the plan.** The plan was the onyx pair on granite, but
 the reference harness and granite together synthesize at 75,724 LUTs. The
 XC7A100T has 63,400; even with granite's engines cut to one generator per
-direction it was 67,488. The owner chose granite's own characterization
+direction it was 67,488. The Micro Architect chose granite's own characterization
 engines as the traffic instead:
 
 - basalt sits between the engines and granite's controller;
@@ -542,10 +542,10 @@ engines as the traffic instead:
 - criterion 5's rig (b) table is therefore over granite's engine rows, not the
   onyx sweep rows;
 - no Ocelus: basalt keeps its exact counters, and Ocelus comes only if needed,
-  in its own build tested the stream way (owner).
+  in its own build tested the stream way (Micro Architect).
 
 **Where it lives.** The area is `projects/fpga-systems/NexysA7/cache-ip/basalt`,
-in the house layout. In granite's area there are default-off hooks (owner's
+in the house layout. In granite's area there are default-off hooks (Micro Architect's
 choice):
 
 - `EXT_AXI`, an insertion point in `granite_char_macro` and
@@ -610,7 +610,7 @@ three-cycle lookup plus a two-stage R path:
 
 - **The RDS-DV GAXIMaster dropped VALID after 1000 cycles without READY**
   (seed 51179). onyx had already granted the slot and waited forever. The
-  master now holds VALID and logs once (RDS-DV repo, owner's choice).
+  master now holds VALID and logs once (RDS-DV repo, Micro Architect's choice).
 - **The onyx pair rig's quiescence check was too narrow** (seed 52335). It
   now also waits for onyx's debug, IO and response-queue state.
 
@@ -782,7 +782,7 @@ rows) and ISSUE-004 (the Artix-7 margin under the default flow).
 
 ## ISSUE-002 and ISSUE-004 fixed; both rigs rebuilt and re-run (2026-12-03)
 
-The owner asked for ISSUE-002 and ISSUE-004 next; ISSUE-001 (formal) last.
+The Micro Architect asked for ISSUE-002 and ISSUE-004 next; ISSUE-001 (formal) last.
 The issues hold the detail:
 
 - **ISSUE-002** (closed): writes are looked up from the AW, and a hit
@@ -849,7 +849,7 @@ md5 da0f2218; `results/budget_2026-12-03_s3/`):
 
 ## basalt's observer on in both rigs (2026-12-04)
 
-The owner: "skip ocelus" left out the ocelus bus monitors only; each block's
+The Micro Architect: "skip ocelus" left out the ocelus bus monitors only; each block's
 own observer belongs in every board build. Both rigs had built basalt with
 `USE_MONITOR 0`. Both now build it with `USE_MONITOR 1`, its MonBus stream
 tallied and read by the host, after ISSUE-005's two write slots.
@@ -953,7 +953,7 @@ The suite's chronic 3 h BMC timeouts were the proof kind (handbook
 unbounded proof on the two-slot RTL (flat 3f40dca2), k-induction with
 mutation-checked `ap_inv_*` helpers or abc pdr, warm and from the
 unmodified reset; cold `ap_no_exokay` closed with the helper `ap_inv_resp`.
-T1 data integrity is out of formal by the owner's decision: validated by
+T1 data integrity is out of formal by the Micro Architect's decision: validated by
 focused FPGA tests if needed (six k-induction attempts with data invariants
 on a tracked byte did not converge; last bounded result clean through 24 /
 27). `cover_cold` runs to depth 64 and reaches all 24 covers.

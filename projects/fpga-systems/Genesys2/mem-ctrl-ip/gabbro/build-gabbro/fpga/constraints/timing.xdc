@@ -18,7 +18,7 @@ set_false_path -from [get_ports cpu_reset_n]
 set_false_path -to   [get_ports {led[*]}]
 
 ##==============================================================================
-## Configuration CSRs are FALSE PATHS (owner, 2026-11-08; handbook
+## Configuration CSRs are FALSE PATHS (Micro Architect, 2026-11-08; handbook
 ## fpga/cmn-infra/build-flows "Configuration CSRs are false paths").
 ##
 ## The host programs gabbro's configuration -- JEDEC timings, DFI phase and PHY
@@ -46,7 +46,7 @@ set_false_path -from [get_cells -hierarchical -regexp \
     {.*u_harness_csr/r_(ctrlr_cfg|ctrlr_cap|dfi_tuning|rd_resp_delay_cyc|wr_resp_delay_cyc|timer_expected_beats|obs_hist_sel)_reg.*}]
 
 ##==============================================================================
-## Timing budget (owner, 2026-11-08; handbook fpga/cmn-infra/timing-closure):
+## Timing budget (Micro Architect, 2026-11-08; handbook fpga/cmn-infra/timing-closure):
 ## the placement spread is paid for in the constraint. A report is "closed"
 ## only when WNS >= 0 under this uncertainty on the controller clock.
 ##==============================================================================

@@ -359,7 +359,7 @@ def test_stream_top_regs_monitors_absent(request, test_level):
     _run_regs(request, 0, test_level, use_mon_regs=0)
 
 
-# The DEFAULT monitors-off build (owner ruling 2026-10-13): USE_MON_REGS left at
+# The DEFAULT monitors-off build (Micro Architect ruling 2026-10-13): USE_MON_REGS left at
 # its default of 1, so all 139 registers -- MON window included -- must answer
 # and hold their RDL reset values; the bus-meter perf windows live there.
 @pytest.mark.parametrize("test_level", reg_level_grid())

@@ -12,7 +12,7 @@ summary: Stability rules; observers gate commands only, never responses.
   abort paths (found by the K-map pass; the write side registers awvalid
   correctly). Register valids that cross an abort boundary.
 - Ready may be combinational; never require ready-before-valid.
-- **A "reject" that does not gate `valid` rejects nothing** (owner design law,
+- **A "reject" that does not gate `valid` rejects nothing** (Micro Architect design law,
   2026-09-27, pumice BUG-003). When a block re-checks safety at its output
   register and has BOTH an internal "this really issued" strobe and an external
   `valid`, the safety term must appear in **both** or the block lies to itself.
@@ -48,12 +48,12 @@ summary: Stability rules; observers gate commands only, never responses.
   instrument still reported 9 pushes the DUT no longer made. A probe that
   re-derives a DUT expression measures the design it was written against;
   read `cmd_valid_o` itself.
-- Observer rule (owner design law): a monitor/observer may backpressure
+- Observer rule (Micro Architect design law): a monitor/observer may backpressure
   COMMAND channels only - responses/data must never be stalled. Monitors
   size so backpressure does not normally happen ([[sizing-invariants]]),
   but when it does, blocking must throttle-and-recover, never deadlock
   (the saturation-recovery contract, ocelus_common_pkg::cmd_entry_reserve).
-- **W must not lead AW on any bus carrying an AXI4 write monitor** (owner
+- **W must not lead AW on any bus carrying an AXI4 write monitor** (Micro Architect
   design law, 2026-08-14). AXI4 W beats have no WID, so a monitor attributes
   them by AW order: `axi_monitor_trans_mgr` pushes the AWID on the AW
   handshake and pops it on W-LAST. Same-cycle AW+W is supported (the queue's

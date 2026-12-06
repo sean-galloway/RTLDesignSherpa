@@ -4,7 +4,7 @@
 **Status:** active 2026-10-30
 **Owner:** sean galloway
 
-Owner 2026-10-30, after TASK-049 landed: "is there an ocelus monitor-lite for
+Micro Architect 2026-10-30, after TASK-049 landed: "is there an ocelus monitor-lite for
 chi similar to the ones for cxs/axi4/ace?" and, on the answer that CHI
 cannot reuse either core: "my 'similar' comment is in relation to it being
 lean and gate count efficient." The CHI Ocelus in the lite discipline, built
@@ -31,13 +31,13 @@ scan pointer for timeouts, no per-slot FSM, no CAM).
 
 ## Not in scope (follow-ups)
 
-- (Done 2026-10-30 on the owner's instruction: both group cores filter by
+- (Done 2026-10-30 on the Micro Architect's instruction: both group cores filter by
   `ocelus_common_pkg::filter_family()`, no hard drop; CHI takes the stream
   masks, APB/ARB/WB the AXI masks.)
 - A formal harness (axis_monitor_lite has one; this block has sim only).
 - _monlite_cg wrappers (clock gating is FPGA-only here, as for CXS).
 
-## Done (2026-10-30, uncommitted, awaiting the owner's commit call)
+## Done (2026-10-30, uncommitted, awaiting the Micro Architect's commit call)
 
 - RTL: ocelus_chi_pkg.sv, chi_monitor_lite.sv, chi_{rnf,hnf}_port_monlite.sv
   (generated), 4 filelists, registry PASS; lint clean on 6 parameter sets

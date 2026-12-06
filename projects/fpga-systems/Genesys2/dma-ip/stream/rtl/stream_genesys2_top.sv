@@ -14,7 +14,7 @@
 //     clock is 1200 / CLKOUT0_DIVIDE (12 -> 100 MHz, 15 -> 80 MHz,
 //     20 -> 60 MHz). FPGA_CLK_HZ for the UART divisor / heartbeat / timer is
 //     derived from the same parameter so it can never disagree.
-//   - NUM_CHANNELS = 4 (owner: 2-4 channels is the interesting config;
+//   - NUM_CHANNELS = 4 (Micro Architect: 2-4 channels is the interesting config;
 //     8-channel builds are also supported).
 //   - USE_AXI_MONITORS = 1: the in-core rd/wr AXI monitors are BUILT on this
 //     bitstream. Their CAM tables size at stream_core's parametric default,

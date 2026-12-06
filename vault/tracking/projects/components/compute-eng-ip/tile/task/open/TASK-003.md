@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner direction 2026-10-19: milestone ladder rung 2 (TILE_SPEC 12). The full
+Micro Architect direction 2026-10-19: milestone ladder rung 2 (TILE_SPEC 12). The full
 16-cell tile — tetrads, root nodes, root mux, tile I/O, MonBus aggregation
 at every level — exercised by injectors instead of rapids. Proves the tile
 composition, the K4-at-both-scales fabric tables (modes 9/10), and the

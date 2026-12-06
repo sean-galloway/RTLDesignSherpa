@@ -42,7 +42,7 @@ stream fits.
   (these lines, this requester) rather than everything, and the window's
   event rate is what the channel is sized for. An observer on a new block
   gets the class layers AND a content filter keyed on what that block
-  attributes events to (an address window, a port, a slot). Owner,
+  attributes events to (an address window, a port, a slot). Micro Architect,
   2026-11-22.
 - **A number that must be exact under load is a counter, not a packet
   stream.** Put the counter beside the observer, snapshot both in one frozen

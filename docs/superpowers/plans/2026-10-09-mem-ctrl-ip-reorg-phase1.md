@@ -306,7 +306,7 @@ Expected: grep empty; checker "passed"; no dangling symlinks in the moved tree.
 
 - [ ] **Step 4: Report + close out**
 
-Report to the owner: files moved, reference counts rewritten (from Task 2/3 inventories), lint/DV results, commit list. Phase 1 is complete; Phase 2 (common-layer extraction) plans next, per spec §4.
+Report to the Micro Architect: files moved, reference counts rewritten (from Task 2/3 inventories), lint/DV results, commit list. Phase 1 is complete; Phase 2 (common-layer extraction) plans next, per spec §4.
 
 ---
 

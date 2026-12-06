@@ -49,7 +49,7 @@ CLOCK = {
 
 # The page-policy sweep lives in the pumice_top pairwise covering array. It was
 # test_pumice_sched_matrix.py, a scheduler-plane matrix; that test targeted a
-# plane that moved to common-ip and was removed from the pumice area (owner
+# plane that moved to common-ip and was removed from the pumice area (Micro Architect
 # ruling 2026-10-13: pumice tests must not point at common-ip DUTs).
 _SWEEP = "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/dv/tests/top/test_pumice_config_sweep.py"
 _SWEEP_ORACLE = ("golden data integrity through the DFI slave MemoryModel plus the "

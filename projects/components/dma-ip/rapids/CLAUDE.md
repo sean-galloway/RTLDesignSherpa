@@ -73,7 +73,7 @@
 >
 > **rapids TASK-025 (2026-10-16):** ONE CXS link per direction, CXSSRCID = channel. Packets are framed
 > per stream on the channel bits (the byte source interleaves channels mid-packet). `CXS_MAX_CREDIT`
-> defaults to 32 (one credit = one flit; ~3-cycle credit round trip), owner 2026-10-16; above 63 needs
+> defaults to 32 (one credit = one flit; ~3-cycle credit round trip), Micro Architect 2026-10-16; above 63 needs
 > `CXS_CREDIT_BEYOND_SPEC`. It is not tied to SRAM_DEPTH, which is beats per channel.
 > CXS cells must include a concurrent-channel case: single-channel cells hid the framing bug.
 >
@@ -123,7 +123,7 @@
 > (ext = 1, level 0) or it is dropped as unsupported; SRAM_DEPTH per channel >= `TILE_LAND_FLITS` + 4; an
 > allocated-but-unfilled SRAM segment is free space, not data (the stall check's first cut got this wrong). Tests:
 > `test_rapids_cxs_top_tile_straps[...]` (`dv/tbclasses/rapids_cxs_tile_straps_tb.py`). `TILE_STRAPS` (rapids TASK-031)
-> reports the two build parameters at 0x7FC, the last config word of each half (owner: top or bottom of the config
+> reports the two build parameters at 0x7FC, the last config word of each half (Micro Architect: top or bottom of the config
 > space, monitor block excluded); keep it there. The runner exports `TEST_TILE_{CREDITS,LAND_FLITS,DESC_PER_CORE}`
 > from the build parameters, so the sender models follow a non-default strap build (`tile_straps_alt`).
 >

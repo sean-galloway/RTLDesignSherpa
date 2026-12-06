@@ -1,6 +1,6 @@
 # TASK-016: GAS book family created (bridge / apbx-xbar / delta) + apbx HAS/MAS refresh + stale-render purge
 
-**Status:** CLOSED 2026-10-12 (commit in the fabric-gen-ip docs batch). Owner:
+**Status:** CLOSED 2026-10-12 (commit in the fabric-gen-ip docs batch). Micro Architect:
 "each of these should have a detailed doc for the generators themselves.
 Please come up with a name for these. GAS????"
 **Priority:** P3
@@ -8,7 +8,7 @@ Please come up with a name for these. GAS????"
 ## Name decision
 
 **GAS = Generator Architecture Specification** — slots into the HAS/MAS
-family; one per fabric generator. Owner's suggestion adopted as proposed.
+family; one per fabric generator. Micro Architect's suggestion adopted as proposed.
 
 ## What changed
 
@@ -23,7 +23,7 @@ family; one per fabric generator. Owner's suggestion adopted as proposed.
 - Stale rendered versions purged across the three components (bridge
   v1.0–v1.9 × PDF/DOCX = 40 files; apbx v1.0 set) — replaces the prior
   accumulate-every-revision practice with current-rev-only.
-- `kindle-send` (owner-local tool) extended to accept `*_gas` book dirs;
+- `kindle-send` (Micro Architect-local tool) extended to accept `*_gas` book dirs;
   titles follow the house convention (`RDS-fabric-gen-ip-<book>`).
 
 ## Follow-up (not done)

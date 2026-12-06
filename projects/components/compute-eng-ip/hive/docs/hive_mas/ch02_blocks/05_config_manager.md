@@ -73,7 +73,7 @@ IDLE ──CONFIG_PREPARE──► DRAIN ──quiesce_confirmed──► SWITCH
   context id, tile mask = all). The broadcast is a single packet consumed
   by all routers in the same cycle — that simultaneity is what makes the
   switch atomic.
-- Injection request path remains **TBD** (owner, 2026-10-13): whether
+- Injection request path remains **TBD** (Micro Architect, 2026-10-13): whether
   PKT_CONFIG broadcasts ride the HIVE-C injection path or a flood from the
   engine monitor's four injectors.
 

@@ -7,7 +7,7 @@ summary: No attribution trailer, ever. The rule, why it kept getting re-litigate
 
 **A commit message is the change and nothing else.** No `Co-Authored-By:`, no
 `Claude-Session:`, no "generated with" line, no "Documentation and
-implementation support by Claude." Owner's decision, 2026-08-31.
+implementation support by Claude." Micro Architect's decision, 2026-08-31.
 `/GLOBAL_REQUIREMENTS.md` 6.1 is the enforced statement; this note is the why.
 
 ## Why this needed writing down
@@ -24,7 +24,7 @@ while **seven** places in the repo required the opposite:
 `GLOBAL_REQUIREMENTS.md` is the enforcement authority and wins on conflict, so
 the documented rule outranked the real one. A session reading the repo honestly
 would have added a trailer. The rule that was actually in force lived only in
-the owner's own instructions, outside the tree, where nothing could find it.
+the Micro Architect's own instructions, outside the tree, where nothing could find it.
 
 That is the failure this note exists to prevent: **a decision that is not in the
 repo is a decision the next session will re-litigate.** Practice matching the

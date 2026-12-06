@@ -1,8 +1,8 @@
-// REFERENCE EXAMPLE for vault/handbook/authoring/block-diagrams.md (owner,
+// REFERENCE EXAMPLE for vault/handbook/authoring/block-diagrams.md (Micro Architect,
 // 2026-10-19: "a very good example ... it has most of the elements").
 // Source: projects/components/mem-ctrl-ip/debug/axi_plane_main.dot, brought
 // to the element key: fills by class from the RTL, registered = double border.
-// AXI4 plane standalone — legibility pass v2 (owner rule 10).
+// AXI4 plane standalone — legibility pass v2 (Micro Architect rule 10).
 // ortho + label = xlabel only (ortho ignores edge labels).
 // Return flows drawn downward with dir=back so ranks stay natural.
 digraph axi_plane {

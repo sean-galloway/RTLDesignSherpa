@@ -24,7 +24,7 @@
 # Mesh Hierarchy
 
 > **IMPLEMENTED (2026-10-15 amendment)** — Mesh mode emits one module,
-> `delta_mesh_cell`, and a fabric top. The owner re-named the hierarchy
+> `delta_mesh_cell`, and a fabric top. The Micro Architect re-named the hierarchy
 > levels on 2026-10-15: **tetrad** = 2×2×1 cells, **tile** = 2×2×1 tetrads.
 > For the datapath these are placement and naming; the tetrad/tile wrappers
 > exist only to aggregate MonBus observation streams and live in the

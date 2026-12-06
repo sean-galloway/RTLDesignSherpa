@@ -86,7 +86,7 @@ async def cocotb_test_peregrine_arch(dut):
 
 
 # (CACHE_EN, extension, MUL_DSP).  The cacheless Zifencei cell needs
-# fence.i's redirect at CACHE_EN=0 (owner 2026-11-25): as the stage-3 no-op,
+# fence.i's redirect at CACHE_EN=0 (Micro Architect 2026-11-25): as the stage-3 no-op,
 # instructions already in the pipeline behind it ran stale and Fencei failed
 # 2 of 6 signature words (measured 2026-11-24).
 CELLS = [(0, "M", 0), (0, "M", 1), (0, "Zifencei", 0),

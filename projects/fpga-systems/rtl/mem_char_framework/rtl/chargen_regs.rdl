@@ -63,7 +63,7 @@
 //   0x000..0x1FF   WR_GEN[0..7]   0x40 stride
 //   0x200..0x5FF   RD_GEN[0..7]   0x80 stride
 //   0x600..        global launch / status / identity
-// Eight per direction since 2026-10-22 (owner: "each of the injectors should
+// Eight per direction since 2026-10-22 (Micro Architect: "each of the injectors should
 // be able to run 8 threads at once"); the arrays were four and the global
 // block sat at 0x400. Hosts address every register BY NAME through the
 // generated regmap, so the move costs nothing there; a host that hard-coded

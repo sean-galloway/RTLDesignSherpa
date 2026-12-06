@@ -449,14 +449,14 @@ per-command-count, not per-byte. So at exact JEDEC the floor is 13 cyc/txn =
 369.2 MB/s — exactly the tracker gate; with the conservative +1s it is 16
 cyc/txn = ~292 (measured 292.3, 97% of the +1 floor).
 
-### 10.3 Bank-timer JEDEC-exactness shave (owner-approved)
+### 10.3 Bank-timer JEDEC-exactness shave (Micro Architect-approved)
 
 `mc_bank_timer` loads the full timing value and decrements to zero, so "safe
 at count==0" lands at command+N+1 — one cycle conservative per transition.
 The tCCD forward counter already uses load-(t-1) (`r_tccd_fwd <= t_ccd_i-1`);
 the bank timers were the inconsistent ones. All five countdown loads
 (rcd/ras/rc/rp/preblk) now load t-1 saturating -> "safe" exactly N cycles
-after the commanding command, JEDEC-exact. Owner-approved (2026-10-17) after
+after the commanding command, JEDEC-exact. Micro Architect-approved (2026-10-17) after
 the BL8 control measured 304.3 rd / 275.2 wr — geometry is not the lever.
 
 Measured (perf proxy txn=1024 tREFI=585, integrity clean):
@@ -511,7 +511,7 @@ today.)
 
 ### 11.3 N=4 depth verdict (side experiment)
 
-`GRANITE_SEAM_N` 8→4 at owner request: perf proxy **byte-identical** to N=8
+`GRANITE_SEAM_N` 8→4 at Micro Architect request: perf proxy **byte-identical** to N=8
 across all four families (zero perf cost), but area strictly worse — entry
 store +1,114 LUT, u_core 9,528 vs 8,340 placed-to-placed. Depth 4 reverted to
 8 (`granite_pkg.sv`, committed `c4c59d7b2`).
@@ -522,7 +522,7 @@ store +1,114 LUT, u_core 9,528 vs 8,340 placed-to-placed. Depth 4 reverted to
 (4 sheets). Concentration: entry store 140 LUT (FRFCFS) → 4,725 (per-bank
 N=8) → 5,839 (N=4) — the per-bank head-view structure, not entry count.
 
-### 11.5 Attack (owner picked option 1, then option 2)
+### 11.5 Attack (Micro Architect picked option 1, then option 2)
 
 1. **Retry 1 (done, INSUFFICIENT):** same N=4 netlist from the `opt`
    checkpoint with congestion-focused directives — `place_design -directive
@@ -626,7 +626,7 @@ grouping the entry store with the sched plane (± AXI plane, split and
 oversized rectangles) ALL REGRESSED — best −2.607 ns, worst path still
 `r_wr_bank` → scan → fire → bank-timer `r_rcd` CE, 18 levels, 75% routing.
 The pblocks constrained the placer; placement/floorplanning cannot save the
-0-stage shape. Owner ruling: rebuild the pick path as a registered
+0-stage shape. Micro Architect ruling: rebuild the pick path as a registered
 pipelined decide→fire core (§14).
 
 ---
@@ -659,7 +659,7 @@ pipelined decide→fire core (§14).
 
 ## 14. Session 2026-10-18 (late) — registered-pick decide→fire pipeline + same-cycle head bypass
 
-Owner ruling from the §12.4 plateau: the residual `r_wr_bank` → head-scan →
+Micro Architect ruling from the §12.4 plateau: the residual `r_wr_bank` → head-scan →
 live-stale-compare → fire cones are structural to a 0-stage pick==fire core.
 The next attack is a **registered global decision (`r_pick`) with a one-cycle
 early decide and a registered fire stage**, mirroring the FRFCFS core's
@@ -762,9 +762,9 @@ repro at all four tREFI values and the perf proxy itself both report `mism=0`.
 
 ---
 
-## 15. Session 2026-10-19 — aged-matrix pick core (owner architecture): landed, battery green, timing NOT closed
+## 15. Session 2026-10-19 — aged-matrix pick core (Micro Architect architecture): landed, battery green, timing NOT closed
 
-**Architecture (owner spec):** per-(dir,bank) `mc_age_fifo` (enqueue-time
+**Architecture (Micro Architect spec):** per-(dir,bank) `mc_age_fifo` (enqueue-time
 `needs_act` decode from the tail-row compare — decode on the way into the
 flops where the information is perfect; 6-bit saturating age, push =
 empty?0:tail+1, global decrement on every fire) + 16x16 `mc_matrix_arbiter`
@@ -841,9 +841,9 @@ Also logged: the minimum MUST be over fireable heads (gate or op!=NOP inside
 the min) — a blocked global-oldest with an ungated minimum starves every
 pair (fixed in the prototype, kept in the target spec).
 
-## 17. The storage↔scheduler interface contract (owner-directed rethink, 2026-10-19)
+## 17. The storage↔scheduler interface contract (Micro Architect-directed rethink, 2026-10-19)
 
-Owner, on seeing the 75 MHz timing post-mortem (route 13.5 ns median /
+The Micro Architect, on seeing the 75 MHz timing post-mortem (route 13.5 ns median /
 38.2 ns max per path; worst path 56 logic levels from
 `u_entry_store/.../r_row_reg` to `u_sched_plane/.../r_winner_reg/D`):
 "if this is a fundamental partition issue, we need to rethink what the
@@ -904,7 +904,7 @@ state — fifo arrays, open rows, timers — never leaves its plane as a
 combinational input to another plane. Plane-to-plane signals are
 registered snapshots plus handshakes.**
 
-### 17.1 The actual goal: drop-in storage backends (owner, 2026-10-19)
+### 17.1 The actual goal: drop-in storage backends (Micro Architect, 2026-10-19)
 
 "The goal is to swap ANY storage plane in at any time." §17's contract is
 necessary but not sufficient for that — swappability deletes signals that
@@ -941,7 +941,7 @@ sched RTL untouched. seat-pending, bank-FIFO and the aged-matrix core
 become reference implementations of one contract rather than three
 architectures wired ad hoc.
 
-### 17.2 Backend conformance assessment (owner ask, 2026-10-19)
+### 17.2 Backend conformance assessment (Micro Architect ask, 2026-10-19)
 
 "Do the OOO storage and FIFO storage both meet it now?" — **No; neither.**
 
@@ -973,7 +973,7 @@ for the 2nd (`w_use_head2`, including 2nd's age) — the per-bank "in-order"
 core is really a 2-deep reorder window, and the candidate contract covers
 it naturally.
 
-### 17.3 Target: the pick moves into the storage plane (owner architecture, 2026-10-19)
+### 17.3 Target: the pick moves into the storage plane (Micro Architect architecture, 2026-10-19)
 
 Owner: "The winner should be chosen with the CAM's/fifo. The scheduler can
 take that now or later." -- the resolution of the 0-stage-vs-pipe tension
@@ -1010,10 +1010,10 @@ tcl/pblock_pick.tcl) -- zero RTL change; keeps the 0-stage "now" mode at
 
 ## 18. Pumice baseline re-established; 100 MHz OOC evidence (2026-10-19)
 
-Owner ruling: granite (aged-matrix line) backed out -- revert commit
+Micro Architect ruling: granite (aged-matrix line) backed out -- revert commit
 e95d676a8 restores the pre-aged RTL (13691eefb^) across common-ip, the
 product/research wrappers and the char framework. Pumice becomes the
-reference architecture while the owner writes a detailed spec for the
+reference architecture while the Micro Architect writes a detailed spec for the
 granite core.
 
 100 MHz out-of-context evidence (xc7a100tcsg324-1, synth-only, aclk=10ns,
@@ -1025,6 +1025,6 @@ mc_cmd_arbiter: r_wr_pop_reg[4][0] -> r_rd_act_q_reg[0], 31 levels,
 22.37 ns (route 17.86 ns) -- the FRFCFS core's own early-ACT-classify /
 wr-pop interaction, NOT aged-core debris (all reverted). The "pumice at
 100 MHz" history is Kintex-2 (Genesys2-era), not this A7 -1; on the A7
-the FRFCFS arbiter carries a ~22 ns comb path. The owner is writing the
+the FRFCFS arbiter carries a ~22 ns comb path. The Micro Architect is writing the
 granite spec against the pumice architecture + flop-stage diagrams in
 research-ip/pumice-ddr2-lpddr2/debug/.

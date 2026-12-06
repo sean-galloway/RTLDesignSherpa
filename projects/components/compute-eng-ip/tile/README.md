@@ -31,7 +31,7 @@ MonBus observation aggregation and a single rapids attachment. The tile
 is the subsystem IP; **delta is just the node** — `delta_mesh_cell`,
 instantiated 16 times here and collectively forming the network.
 
-Owner-defined 2026-10-15 (re-homed from fabric-gen-ip/delta the same
+Micro Architect-defined 2026-10-15 (re-homed from fabric-gen-ip/delta the same
 day: the tile is a compute-engine IP, not a delta side-note).
 
 ## Status
@@ -45,7 +45,7 @@ pair; module boundaries follow the [`cell` PRD](../cell/docs/PRD.md)
 blocks. The CXS migration (amba lane, in flight) moves the transports
 per §6 without changing the header (§11.6).
 
-Owner direction 2026-10-19: a milestone ladder (M1–M4) is now recorded in
+Micro Architect direction 2026-10-19: a milestone ladder (M1–M4) is now recorded in
 [`docs/TILE_SPEC.md`](docs/TILE_SPEC.md) §12.
 
 ## Documents
@@ -53,7 +53,7 @@ Owner direction 2026-10-19: a milestone ladder (M1–M4) is now recorded in
 - [Tile Spec — subsystem uarch](docs/TILE_SPEC.md) — the canonical
   definition: hierarchy, K4 connectivity, MonBus aggregation, interfaces
   (AXI4-Stream → CXS plan), modes, rapids attach, open items.
-- Owner's connectivity figure: [docs/assets/3d-mesh-tile.drawio](docs/assets/3d-mesh-tile.drawio).
+- Micro Architect's connectivity figure: [docs/assets/3d-mesh-tile.drawio](docs/assets/3d-mesh-tile.drawio).
 
 ## Layout (when RTL lands)
 

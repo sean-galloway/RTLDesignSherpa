@@ -181,7 +181,7 @@ in, since the inflated view is what drives the channel's avail to zero
 mid-block in the first place.
 
 **Not applied here** -- this entry records the mechanism; the RTL change is the
-owner's call.
+Micro Architect's call.
 
 ### Cheapest confirmation available
 
@@ -204,7 +204,7 @@ no longer needed.
 ### The candidate fix above was necessary but NOT sufficient
 
 This entry proposed a one-line change (`drain_data_avail = drain_data_available`,
-without `bridge_occupancy`) and left the RTL to the owner. That line is correct
+without `bridge_occupancy`) and left the RTL to the Micro Architect. That line is correct
 and is now in place -- RAPIDS wraps STREAM's `sram_controller`, whose unit exposes
 `data_available` only -- but applying it **alone made things worse**, measured:
 at `cfg_drain_size == 1` the source path went from 84-in/84-out to losing 24 of

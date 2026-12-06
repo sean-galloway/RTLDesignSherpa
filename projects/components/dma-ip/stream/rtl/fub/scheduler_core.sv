@@ -290,7 +290,7 @@ module scheduler_core #(
     // Descriptor skid buffer (rapids TASK-028 / stream TASK-017)
     //=========================================================================
     // Every scheduler holds two descriptors in a skid buffer at its input, in
-    // front of the descriptor engine's per-channel FIFO (owner direction
+    // front of the descriptor engine's per-channel FIFO (Micro Architect direction
     // 2026-10-18). The descriptor reaches the FSM from a flop here rather than
     // straight off the engine's 256-bit fan-out (one engine for every channel
     // under SHARED_ENGINES), and a running channel holds two more descriptors.

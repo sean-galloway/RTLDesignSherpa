@@ -20,7 +20,7 @@ prediction, precise interrupts, write policies, checkpoint-restore OOO,
 and the interleaved multithreading behind gatling's barrel), with honest
 availability notes. The same file ends with the textbook chapters the
 rung books cite and the short keys (H&P6, P&H, H&H, ...) they cite them
-by; the books themselves are the owner's library, machine-local, see
+by; the books themselves are the Micro Architect's library, machine-local, see
 `vault/handbook/book-library.md`.
 
 Where a legitimate open PDF exists, a local copy lives in

@@ -1,6 +1,6 @@
 # The granite FPGA SKU moves to the measured point: row lane built, 16-entry pool (2026-11-16)
 
-Owner, 2026-11-16, closing the decision MC-015 and MC-017 left open: "The
+Micro Architect, 2026-11-16, closing the decision MC-015 and MC-017 left open: "The
 FPGA SKU is the configuration." The granite defaults became the design point
 the board had measured on 2026-11-15 -- the pick core's row lane built
 (MC-014), the store pool at 16 entries per direction (MC-015), the MC-017

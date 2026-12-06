@@ -405,7 +405,7 @@ module mc_wr_data_cam #(
     logic w_commit_fire, w_dq_pop;
     // ---- insert-time merge candidate (pumice TASK-060) ------------------------
     // Youngest live, unscheduled, un-merged, non-split entry with the same key
-    // AND the same AXI id: two ids never combine (owner's rule, 2026-11-03).
+    // AND the same AXI id: two ids never combine (Micro Architect's rule, 2026-11-03).
     // No entry is allocated for a merge; the decision is re-made at fill time
     // against the live entry (the arbiter sees sch_valid one cycle stale, so an
     // entry can still be committed after we chose it -- the fill side handles it).

@@ -1,7 +1,7 @@
 # TASK-005: bus error handling -- load/store access faults on AXI SLVERR / DECERR
 
 **Priority:** P3
-**Status:** closed 2026-11-27 (filed 2026-11-25; owner: "add a task for the future for error handling"; started 2026-11-27 with the owner's four decisions below; the WB deviation accepted by the owner 2026-11-27: "yes, commit 5")
+**Status:** closed 2026-11-27 (filed 2026-11-25; Micro Architect: "add a task for the future for error handling"; started 2026-11-27 with the Micro Architect's four decisions below; the WB deviation accepted by the Micro Architect 2026-11-27: "yes, commit 5")
 **Owner:** TBD (filed from riscv-ip/peregrine-rv32im TASK-002)
 
 ## Why
@@ -36,7 +36,7 @@ RTL on 2026-11-25; this task is the future work.
   describe it.
 - peregrine FULL, amber FULL and the formal suites are green.
 
-## Owner decisions (2026-11-27)
+## Micro Architect decisions (2026-11-27)
 
 1. Load access fault (5) and store/AMO access fault (7), `mtval` = the
    faulting address, precise; sources the uncached port and amber fills.
@@ -82,7 +82,7 @@ RTL on 2026-11-25; this task is the future work.
 - **PRD** §3 / §4.3 / P6 / P7 amended to "built". Board rigs: none
   instantiate peregrine; the amber, jet and ref Genesys2 rigs keep
   `BUS_ERR_EN` / `RSP_ERR_EN` at their default 0.
-- **Owner ruling (2026-11-27)**: D-side access faults are taken at WB,
+- **Micro Architect ruling (2026-11-27)**: D-side access faults are taken at WB,
   precise, as built above; spike has no `mbuserr`, so `buserr_wb.s` is
   checked by the program, the trace rules and the shadow model, not lockstep.
 - **Formal** (final RTL): `top_props` prove (BMC 28) PASS and cover 14/14

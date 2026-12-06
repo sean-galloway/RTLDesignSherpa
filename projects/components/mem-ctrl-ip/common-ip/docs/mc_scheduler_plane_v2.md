@@ -1,6 +1,6 @@
 # Scheduler Plane v2 — per-bank in-order core (family design)
 
-Status: design, 2026-10-15; section 5 updated 2026-10-22 for the landed core. Owner direction: "the scheduler_plane in general
+Status: design, 2026-10-15; section 5 updated 2026-10-22 for the landed core. Micro Architect direction: "the scheduler_plane in general
 should work like this. Lets get the scheduler plane designed correctly and
 validated." This document is the design record for the rework; MC-003 tracks
 the work.

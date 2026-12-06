@@ -69,9 +69,9 @@ cell consumes, see **TILE_SPEC §11**. For the ALU block itself, see the
 
 | Version | Date | Author | Description |
 |---|---|---|---|
-| 0.11 | 2026-10-18 | RTL Design Sherpa | Beat-chained header rule (owner ruling): the 128-bit tile header occupies the first `ceil(128/DW)` payload beats, LSB-first; every link keeps its own width. Local port stays at delta `DATA_WIDTH` (64b) — supersedes 0.10's 128-bit local-port widening. TILE_SPEC v1.6+ binding. |
-| 0.12 | 2026-10-19 | RTL Design Sherpa | (addendum) Owner rulings 2026-10-18/19: local-port width stays at delta DATA_WIDTH (64b) with beat-chained header; strap terminology replaces grants in registers/PRD; DEST reserved, FLUSH_DEST/FLUSH_TAG are the operational drain destination; credit-class encoding added; gatling sequences the cell ALU. Slice-1 RTL identifiers retain pre-ruling grant names (noted in ch06). |
-| 0.11 | 2026-10-18 | RTL Design Sherpa | (same-day addendum) ALU-focus datapath figure (fig 2.3, no delta side) + issue-tag / same-tag-alignment MAS decision in ch04 §4.4 — ratified owner ruling; tag assign/FIFO/align gate not yet in alu-infer RTL. |
+| 0.11 | 2026-10-18 | RTL Design Sherpa | Beat-chained header rule (Micro Architect ruling): the 128-bit tile header occupies the first `ceil(128/DW)` payload beats, LSB-first; every link keeps its own width. Local port stays at delta `DATA_WIDTH` (64b) — supersedes 0.10's 128-bit local-port widening. TILE_SPEC v1.6+ binding. |
+| 0.12 | 2026-10-19 | RTL Design Sherpa | (addendum) Micro Architect rulings 2026-10-18/19: local-port width stays at delta DATA_WIDTH (64b) with beat-chained header; strap terminology replaces grants in registers/PRD; DEST reserved, FLUSH_DEST/FLUSH_TAG are the operational drain destination; credit-class encoding added; gatling sequences the cell ALU. Slice-1 RTL identifiers retain pre-ruling grant names (noted in ch06). |
+| 0.11 | 2026-10-18 | RTL Design Sherpa | (same-day addendum) ALU-focus datapath figure (fig 2.3, no delta side) + issue-tag / same-tag-alignment MAS decision in ch04 §4.4 — ratified Micro Architect ruling; tag assign/FIFO/align gate not yet in alu-infer RTL. |
 | 0.10 | 2026-10-18 | RTL Design Sherpa | First issue. Slice-1 RTL built; slice-2/3 specified. Closes PRD §12 open questions with MAS decisions: IN_DEPTH=OUT_DEPTH=32 lines; CREDIT_BATCH_N default 1; 64-cycle partial-batch credit timeout; EMIT_BATCH_X flush on batch-full or CTRL.flush-and-send; strap counter default 16; local-port data width widens to 128 bits to carry the §11.6 tile header. |
 
 : Revision history

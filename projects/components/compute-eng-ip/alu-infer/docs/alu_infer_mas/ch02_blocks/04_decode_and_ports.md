@@ -33,7 +33,7 @@ its conversion pair has no library converter, or its format or family is
 built out.
 
 An illegal invocation is not dropped. It routes to the combinational port
-with a zero line and zero flags and **retires its slot in order** (owner
+with a zero line and zero flags and **retires its slot in order** (Micro Architect
 ruling 2026-10-17): the pipeline never deadlocks and gatling's count
 pairing never breaks. On its issue edge `err_opcode` pulses for one cycle.
 That is a status output for the cell's error IRQ, not seam flow control
@@ -56,7 +56,7 @@ its own FIFO entry.
 
 ## The Tag FIFO and Arrival Join (`alu_infer_pipe`)
 
-Owner ruling 2026-10-18: each issue takes an 8-bit tag, a FIFO tracks the
+Micro Architect ruling 2026-10-18: each issue takes an 8-bit tag, a FIFO tracks the
 tags in flight, and a result is offered only when every op of its tag
 group has arrived. As built:
 
@@ -67,7 +67,7 @@ group has arrived. As built:
   `{line, flags, arrived}`. A port landing in its own issue cycle (latency
   0) writes the entry being allocated.
 - The head is offered when it has arrived. A fast result behind a slow one
-  waits at the head (owner ruling: following ops align with or after the
+  waits at the head (Micro Architect ruling: following ops align with or after the
   earlier slower operation).
 - `ready` is high while the FIFO has a free entry, or when the head
   retires this cycle. A stalled consumer blocks issue only once

@@ -1,7 +1,7 @@
 # Memory-controller recovery: single-bank parity with LiteDRAM on one plane contract
 
 Date: 2026-10-21
-Status: assessment + plan for owner approval. Nothing here is implemented.
+Status: assessment + plan for Micro Architect approval. Nothing here is implemented.
 Scope: `projects/components/mem-ctrl-ip/` (common-ip, pumice as reference, granite
 as the first drop-in consumer). Supersedes the parked
 `2026-10-20-pumice-100mhz.md` plan (see section 6 for what survives from it).
@@ -51,7 +51,7 @@ gap.** Read from the command-gap histograms (`perf_dump_colfix2.json.gaps.json`)
 parts: (a) the controller must issue dependent commands at the JEDEC floor,
 and (b) the comparison must name which rules each side enforces. LiteDRAM
 skips tRTP; pumice pays a padded 2. One cycle per row is 8% on col_major, so
-the owner's ±2% criterion is only meetable like-for-like: the proxy's
+the Micro Architect's ±2% criterion is only meetable like-for-like: the proxy's
 `TEST_TIMING_OVERRIDES="tRTP=1"` makes pumice's rule set match LiteDRAM's
 actual behaviour without touching RTL, and every number is reported beside
 the floor at the timings actually programmed.
@@ -101,7 +101,7 @@ register stages, so each stage is a third of the cone. It pays for that with
 the +8-cycle hop penalty. The two cores sit at opposite corners of the same
 trade: pick latency vs cone depth. Neither corner is where LiteDRAM is.
 
-The owner's 2026-10-19 contract rethink (MC-003 evidence §17) already names the
+The Micro Architect's 2026-10-19 contract rethink (MC-003 evidence §17) already names the
 cure: plane-to-plane signals are registered snapshots plus handshakes, never
 comb probes, and a flag that depends on state from two planes is computed in
 the plane that owns the decision.
@@ -193,7 +193,7 @@ driven by the backend's own output stage, not array reads.
   refreshes next cycle.
 - **Single-bank 1 column/cycle.** While `r_winner` is a column for pair p and
   `head2[p]` is a same-row column, the decode for p requests from `head2`
-  (the owner's 2-deep contract exists for exactly this; it is what
+  (the Micro Architect's 2-deep contract exists for exactly this; it is what
   `w_use_head2` did, now on registered records). Gate: the existing
   `cocotb_test_zero_bubble_stream` cell.
 - **Floor-exact dependent hops.** The loop fire → bank timer → decode → req
@@ -326,7 +326,7 @@ Gate: pumice `run-all-func` byte-identical (records are additive).
 
 **Status 2026-10-22: done** (one session). `mc_bank_pick` landed as the
 default pumice core (`SCHED_CORE`, FRFCFS kept for research) -- **reversed
-the same evening by the owner: granite (product) carries BANK_PICK, pumice
+the same evening by the Micro Architect: granite (product) carries BANK_PICK, pumice
 (research) carries FR-FCFS; both selectable, every harness / tb / proxy
 default follows** (Phase 3 report §5.1 has both cores on the same harness); `mc_bank_sched`,
 `BANK_FIFO`, `BANK_IN_ORDER` and the `*_bh_*` head-view ports retired. Beyond
@@ -344,7 +344,7 @@ on FRFCFS with the records wired. Perf proxy at the board timings: col_major
 195/195 -> 358.7 rd / 310.9 wr MB/s (inter-row gap at the floor, 6/8; the
 rest is refresh), col_ilv 307/354 -> 459/457, streaming held at 571-578; at
 the LiteDRAM-equivalent profile (tRTP=1) col_major rd 387.6 vs LiteDRAM's
-386, wr 311.3 vs 304 -- parity within the owner's 1-2%. Report:
+386, wr 311.3 vs 304 -- parity within the Micro Architect's 1-2%. Report:
 `reports/regr/mem-ctrl-recovery-phase2-2026-10-22.md`. Not done from the
 list below: item 4 (tREFI 100/200/400 cells on the pumice proxy; the pumice
 suite's refresh cells cover the corners at both geometries) and a BANK_PICK
@@ -370,7 +370,7 @@ the default profile** (floor 369 / 320 minus refresh episodes), and ≥
 LiteDRAM's 386 / 304 at the LiteDRAM profile; incremental and col_ilv not
 below the FRFCFS baseline.
 
-Parity criteria (owner, 2026-10-21): bandwidth within 1-2% of LiteDRAM and
+Parity criteria (Micro Architect, 2026-10-21): bandwidth within 1-2% of LiteDRAM and
 AR-to-first-R latency within ~3 clocks, single-threaded, per family.
 Latency comes from the harness histograms; compare only within one run and
 one histogram semantics (the 2026-09-13 engine rework changed it). A full
@@ -421,8 +421,8 @@ re-pick or the idle-timeout policy (report §6). The miss deliverable (binned xl
 rd / wr diagrams with the failing cones in red) is in the gitignored
 `projects/components/mem-ctrl-ip/debug/`.
 
-Target is **100 MHz** (owner, 2026-10-21); 75 MHz is the floor that must
-never be lost. **Owner, 2026-10-22, after the Phase 3 report: 100 MHz is a
+Target is **100 MHz** (Micro Architect, 2026-10-21); 75 MHz is the floor that must
+never be lost. **Micro Architect, 2026-10-22, after the Phase 3 report: 100 MHz is a
 FUTURE goal, not this phase's gate; the requirement now is that each
 injector runs eight threads at once, so the eight-generator streaming loss
 (report §6) is the first item after this phase.** Done the same day: the
@@ -455,7 +455,7 @@ taken from the `Clock ... WNS(ns)` table, never the headline line.
 
 ### Phase 4: the FIFO backend and the swap proof (2 sessions)
 
-**Status 2026-10-22 (owner ruling):** granite's `SCHED_CORE` default is
+**Status 2026-10-22 (Micro Architect ruling):** granite's `SCHED_CORE` default is
 BANK_PICK now, on its existing entry-store backend with the Phase 1 records
 -- the swap proof's "scheduler plane RTL identical between the two builds"
 holds by construction (same `mc_scheduler_plane`, one parameter). Gates and
@@ -485,7 +485,7 @@ lint. Numbers and the board build: Phase 3 report section 5.11.
    pumice and granite builds; both backends pass the battery; granite closes
    at 75 MHz with the scheduler untouched.
 
-### Phase 5: board (owner's call, 1 session each)
+### Phase 5: board (Micro Architect's call, 1 session each)
 
 pumice `build-perf` A/B against LiteDRAM at both timing profiles; granite with
 the FIFO backend (14/14 integrity, the three perf gates). No programming
@@ -513,7 +513,7 @@ Rough total: 9-11 agent sessions. Phase 2 is where the time goes; Phases 0,
   crossings); placement is not the lever.
 - No change to the DFI planes or the AXI plane.
 - No LiteDRAM-style per-bank hit-first reordering inside a bank. In-order per
-  bank is the owner's stated product semantics; the research core keeps
+  bank is the Micro Architect's stated product semantics; the research core keeps
   within-bank FRFCFS for studies.
 
 ---
@@ -531,7 +531,7 @@ Rough total: 9-11 agent sessions. Phase 2 is where the time goes; Phases 0,
 
 ---
 
-## 6. Owner decisions (2026-10-21)
+## 6. Micro Architect decisions (2026-10-21)
 
 1. **Park Stage B** of the 100 MHz plan, keep Stage A and the four cells.
    DECIDED: yes. AMENDED 2026-10-21 (Phase 0 finding): Stage A (bf53f9556)

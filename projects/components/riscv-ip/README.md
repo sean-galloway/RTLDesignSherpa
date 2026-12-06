@@ -84,7 +84,7 @@ directory is the ladder again, nothing more.
 compute family's tetrad engine (PRD v0.3): a barrel RV32I core with four
 contexts -- the four cells of a tetrad -- sharing one F/D/X/W datapath, and
 the Xcell extension (custom-0) through which each context sequences its
-cell's bf16 ALU (owner ruling 2026-10-19: gatling drives the cell's execution
+cell's bf16 ALU (Micro Architect ruling 2026-10-19: gatling drives the cell's execution
 FSM; the ALU stays). It answers the kestrel-for-the-compute-FSM question in
 kestrel's own lineage: same RV32I contract, decode and ALU, inverted
 pipeline lesson -- N contexts hide one shared datapath's latency instead of

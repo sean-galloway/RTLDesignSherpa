@@ -33,7 +33,7 @@ All requests reach the tags through one lookup stage, the point of serialization
 
 The tag array is read in the lookup cycle; the owner CAMs compare in the same cycle; the verdict and the victim way are formed one cycle later (MAS 1.1).
 
-## The one-owner rule (T5)
+## The one-Micro Architect rule (T5)
 
 At any time a line has at most one owner among:
 
@@ -50,7 +50,7 @@ An allocation picks a victim way and reserves it until the MSHR retires; the rep
 
 ## Why a second read waits rather than merges
 
-jet J3 merges same-line misses. basalt's upstream is onyx, which never has two reads of one line in flight (onyx's per-line lock), so a same-line second request is rare: an IO access, or a write behind a read. Waiting keeps the one-owner rule exact and the formal surface small; a merge can be added if the counters show the waits matter.
+jet J3 merges same-line misses. basalt's upstream is onyx, which never has two reads of one line in flight (onyx's per-line lock), so a same-line second request is rare: an IO access, or a write behind a read. Waiting keeps the one-Micro Architect rule exact and the formal surface small; a merge can be added if the counters show the waits matter.
 
 ## When the park list is full
 

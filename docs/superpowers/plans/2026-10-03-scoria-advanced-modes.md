@@ -287,7 +287,7 @@ Expected: PASS both. Record the new test count for the vault note.
 
 - [x] **Step 2: BUG-003 OOC re-measure** — `command -v vivado` first; if present, run the bug's own repro flow (`BRIDGE_TOP=scoria_top BRIDGE_PART=xc7k325tffg900-2 BRIDGE_CLK_NS=10.0`, `monitor_synth.tcl`, ~3 min) and append a dated row (WNS reg2reg, fmax, LUTs, FFs, levels) to BUG-003 with a one-line note that refresh/zq changed but the arbiter cone did not. If vivado is absent, record "flow not runnable in this environment" in the commit message instead — do not skip silently.
 
-- [x] **Step 3: Vault close-out** — TASK-001: tick the per-bank-refresh carry-forward and survey items, mark the deferred seeds as deferred-to-TASK-009 with §6 conditions, Status CLOSED 2026-10-03, `git mv` to `closed/`. Create `TASK-009` in `deferred/` (RAIDR / ChargeCache / PARA / SALP-andesite / power-down, each with its spec §6 unblock condition; power-down notes it reverses the 2026-09-30 HAS decision and needs the owner). Update `task/INDEX.md` (open 4→3, closed 4→5, deferred 0→1, Next ID TASK-010) and area `INDEX.md` (task Next ID `TASK-010`).
+- [x] **Step 3: Vault close-out** — TASK-001: tick the per-bank-refresh carry-forward and survey items, mark the deferred seeds as deferred-to-TASK-009 with §6 conditions, Status CLOSED 2026-10-03, `git mv` to `closed/`. Create `TASK-009` in `deferred/` (RAIDR / ChargeCache / PARA / SALP-andesite / power-down, each with its spec §6 unblock condition; power-down notes it reverses the 2026-09-30 HAS decision and needs the Micro Architect). Update `task/INDEX.md` (open 4→3, closed 4→5, deferred 0→1, Next ID TASK-010) and area `INDEX.md` (task Next ID `TASK-010`).
 
 - [x] **Step 4: Final gates** — `bin/check_task_ids.py` PASS; `git status` clean.
 

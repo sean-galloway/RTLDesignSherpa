@@ -6,7 +6,7 @@ summary: Mechanics of bin/apps/core_drills - the merlin stage viewer and hazard 
 # RISC-V Core Drills
 
 Source: `bin/apps/core_drills/`. Design record (why each piece is the way it
-is, and the eight owner decisions D1-D8):
+is, and the eight Micro Architect decisions D1-D8):
 `docs/superpowers/specs/2026-11-27-core-drills-app-design.md`; mode 4 has its
 own, `docs/superpowers/specs/2026-12-02-core-drills-rob-viewer-design.md`
 (six decisions). Trackers: riscv-ip/common-rv32i TASK-003 (modes 1-3),

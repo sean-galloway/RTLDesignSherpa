@@ -305,7 +305,7 @@ projects/components/fabric-gen-ip/bridge/
 └── TASKS.md                       # Task history and status
 ```
 
-### `deprecated/` (owner decision, 2026-10-18)
+### `deprecated/` (Micro Architect decision, 2026-10-18)
 
 Code no flow uses lives in `deprecated/`, mirroring the area layout. Nothing
 there is generated, regenerated, linted or regressed, and no filelist outside

@@ -59,7 +59,7 @@ outputs off, but RAPIDS deliberately does NOT gate its decode -- its `.rdl`
 says the monitor block can be dropped "without changing the base address map".
 That is the very behaviour this task calls the defect, so the naming and
 strap-off shape were followed and the decode guard added. RAPIDS therefore has
-the same misleading readback; filed as rapids ISSUE-003 for the owner to rule
+the same misleading readback; filed as rapids ISSUE-003 for the Micro Architect to rule
 on, since holding the map stable across builds is a real and deliberate value.
 
 ## Proof it works (A/B, one variable)
@@ -184,7 +184,7 @@ read in both builds -- all 86 refused with PSLVERR when the monitors are absent,
 Lesson recorded as [[feedback_find_the_existing_gate]]: before closing a task,
 grep the suite for its ID, old and new.
 
-## Addendum 2026-10-13: default reversed (owner ruling)
+## Addendum 2026-10-13: default reversed (Micro Architect ruling)
 
 `USE_MON_REGS` now defaults to **1**, independent of `USE_AXI_MONITORS`
 (`stream_top_ch8.sv`). The MON window also carries the RUN controls and

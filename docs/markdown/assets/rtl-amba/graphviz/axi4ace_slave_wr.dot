@@ -1,5 +1,5 @@
 // axi4ace_slave_wr block diagram - house style (vault/handbook/authoring/block-diagrams.md).
-// Built from the owner-reviewed axi4 diagram; adds what ACE carries (IHI 0022H part D).
+// Built from the Micro Architect-reviewed axi4 diagram; adds what ACE carries (IHI 0022H part D).
 // Slave port (s_axi) at the top, the module boundary bar at the bottom.
 // W (write data) takes its own lane down the left, AW goes down the center, and B
 // comes back up the right lane. Each channel has its own skid buffer. busy

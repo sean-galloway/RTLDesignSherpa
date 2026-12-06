@@ -28,7 +28,7 @@ by construction rather than by discipline.
 
 ## Closed
 - **TASK-001** — build gyrfalcon in the PRD §7 stages (scalar OoO, M unit, dual issue, predictor + CKPT_RESTORE, caches, gyrfalcon-A); all six done 2026-11-29 to 2026-12-01
-- **TASK-002** — gyrfalcon HAS and MAS v0.1 (the whole PRD machine, stage 1 as built, stages 2-6 as plan with open questions) and the stage-1 workbook; for owner review before TASK-001 stage 2
+- **TASK-002** — gyrfalcon HAS and MAS v0.1 (the whole PRD machine, stage 1 as built, stages 2-6 as plan with open questions) and the stage-1 workbook; for Micro Architect review before TASK-001 stage 2
 - **TASK-003** — targeted formal (PRD §5): ROB in-order commit by k-induction (unbounded, 4 and 8 entries); rename, precision, liveness and the SC reservation by BMC from reset, both modes; 25 mutants killed; closed 2026-12-01
 - **TASK-004** — FPGA measurement (G22): the finished design OOC on xc7a100t-1, 31 to 32 MHz core and cached top, both modes; the stage-5 LS path limits all; default core routes only with the spreading placer; closed 2026-12-02
 - **TASK-005** — the book *Simplified RV32IMA: gyrfalcon* 0.1 (PRD §7 item 5) and the head-to-head against peregrine: 0.52-0.73 of its cycles on every kernel, slower per second at 31-32 MHz vs 75; closed 2026-12-02

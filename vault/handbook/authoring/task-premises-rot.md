@@ -20,7 +20,7 @@ than building the thing.
 ## The case (PUMICE-016, 2026-08-26 -> dropped 2026-09-23)
 
 Headed `ACTIVE ... now the DIRECTED path, not a nicety`, carrying a direct
-quote from the owner. Four weeks later every load-bearing claim in it was
+quote from the Micro Architect. Four weeks later every load-bearing claim in it was
 false, and each had been falsified by *ordinary unrelated progress*:
 
 | The task said | What had happened |
@@ -28,7 +28,7 @@ false, and each had been falsified by *ordinary unrelated progress*:
 | retire the harness's "hand-rolled" meters | they were never hand-rolled -- they are the shared `axi_bus_meter` / `axi_perf_latency_hist`, the same blocks the replacement wraps |
 | it sidesteps a shared-primitive bug | the bug (amba BUG-034, was AMBA-HISTCH1) was fixed at source a day after the task was filed; and the sidestep was never real -- it described another consumer's parameterization |
 | it touches the bridge map | the bridge slot had been pre-reserved for it three weeks earlier |
-| the owner directed "no perf logic inside the controller" | already true; the logic was in the harness the whole time |
+| the Micro Architect directed "no perf logic inside the controller" | already true; the logic was in the harness the whole time |
 | it unifies the throughput definition | already unified -- same primitive on both sides |
 
 The task also gated another task on a correctness argument
@@ -52,7 +52,7 @@ a claim in a task body is evidence the same way a number in a doc is:
   source deletes the whole justification.
 - **Every "this touches / requires / regenerates Y"** -> look at Y. Groundwork
   laid for the task may already be done.
-- **Every quoted direction from the owner** -> check whether the tree already
+- **Every quoted direction from the Micro Architect** -> check whether the tree already
   complies. The direction can be satisfied without the task.
 - **Anything the task gates** -> re-check the gating argument separately.
 

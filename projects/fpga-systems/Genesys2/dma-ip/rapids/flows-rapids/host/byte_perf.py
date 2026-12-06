@@ -105,7 +105,7 @@ def build_points(profile: str, channels: int = 8):
                            interleave=True, directions=('sink',)))
         return pts
     if profile == 'gscale1':
-        # the same sweep with ONE channel busy (owner 2026-10-24): single
+        # the same sweep with ONE channel busy (Micro Architect 2026-10-24): single
         # descriptors both directions and 16-descriptor chains both directions
         # on channel 0 alone, so the per-descriptor firmware cost is measured
         # with nothing else on the hart (or on its slot pair at 16 channels)

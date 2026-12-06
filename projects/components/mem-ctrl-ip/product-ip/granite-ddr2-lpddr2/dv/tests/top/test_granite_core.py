@@ -402,7 +402,7 @@ async def cocotb_test_granite_core_merge(dut):
     first's entry (ONE burst reaches the DFI write bus, carrying the second
     write's bytes) and both get a B; two back-to-back reads of that address
     take ONE DRAM read (the second is a shadow ticket) and both return it.
-    The same pairs from two DIFFERENT ids never combine (owner's rule,
+    The same pairs from two DIFFERENT ids never combine (Micro Architect's rule,
     2026-11-03): two bursts and two DRAM reads, both states, counters unmoved.
     One id (a stream): a pair merges while an OLDER same-id write is still in
     flight, and does not when a same-id write arrived between its halves (the

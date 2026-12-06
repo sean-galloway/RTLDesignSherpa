@@ -84,8 +84,8 @@ the suite, and the affected board profiles are re-run on each controller
 
 ## Resolution (2026-12-05)
 
-Closed by the owner without the granite and gabbro board re-runs. The
-owner's direction: "finish 13 without running char on gabbro; if granite
+Closed by the Micro Architect without the granite and gabbro board re-runs. The
+Micro Architect's direction: "finish 13 without running char on gabbro; if granite
 reruns aren't needed that is fine; we will focus exclusively on ddr3 soon."
 
 - **Granite: re-runs judged not needed.** Granite runs the same harness and

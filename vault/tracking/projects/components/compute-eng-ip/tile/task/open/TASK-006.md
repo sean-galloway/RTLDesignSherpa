@@ -28,4 +28,4 @@ extension; a cell-to-cell pipeline stage runs in tile simulation.
 
 ## Notes
 
-Deferred until after M3 (rapids-bound loop proven) — owner sequencing.
+Deferred until after M3 (rapids-bound loop proven) — Micro Architect sequencing.

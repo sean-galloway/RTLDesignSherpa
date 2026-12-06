@@ -1,7 +1,7 @@
 # TASK-006 — close_page half-width traffic: an address-matching combiner at the store
 
 **State:** closed · **Area:** product-ip/granite-ddr2-lpddr2 · **Opened:** 2026-10-29
-**Source:** owner, 2026-10-29, after the TASK-005 verdict and the pumice
+**Source:** Micro Architect, 2026-10-29, after the TASK-005 verdict and the pumice
 comparison: "Granite close half width traffic."
 **Depends on:** TASK-005 (the port aggregator, measured and deferred),
 pumice TASK-060 (pumice's write and read combiners, the reference form).
@@ -188,7 +188,7 @@ The combiner now delivers what TASK-006 asked for: the close_page pair
 walk doubles both ways at every thread count and is level with pumice,
 the open_page pair cells at three and four threads gain 14 to 25
 percent, nothing else moves, and the data is right. `STORE_MERGE_EN` is
-the product default (1) as of 2026-10-29, the owner's call after the
+the product default (1) as of 2026-10-29, the Micro Architect's call after the
 board table above: granite_core, granite_top_geared, the board target
 wrappers and the test runners' env defaults all say 1, a no-knob board
 build and a no-override proxy run were taken against it, and the merge
@@ -210,7 +210,7 @@ merge rate, same held-write result, 0.13 ns back at 75 MHz; the combiner
 still does not close at 100 MHz on its own (-1.6 ns, the fire-to-store /
 ring cone). TASK-003 log, 2026-10-30.
 
-**Addendum 2026-11-03: different ids never combine.** Owner's ruling: a merge
+**Addendum 2026-11-03: different ids never combine.** Micro Architect's ruling: a merge
 across AXI ids is a bug (two ids are two requestors). `mc_bank_fifo_store` now
 requires the id as well as {bank,row,col}: the write match adds the held AW's
 registered id compare (`r_awh_ie`), and read slots and the held AR carry an id
@@ -230,7 +230,7 @@ always has some. The guard is stricter than ordering needs -- only a same-id
 write YOUNGER than the target can be overtaken by the merged B -- so a write
 merge for one-id threads would need that age-qualified guard. Not done.
 
-**Addendum 2026-11-03 (later): one-id write merges.** Owner: "ideally the ids
+**Addendum 2026-11-03 (later): one-id write merges.** Micro Architect: "ideally the ids
 from a stream will all be the same" -- so the write merge must work within one
 id. Two changes in `mc_bank_fifo_store`:
 

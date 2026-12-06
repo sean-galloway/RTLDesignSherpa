@@ -13,7 +13,7 @@ mounts the house debug port
 
 | Version | Date | Change |
 |---|---|---|
-| 0.1 | 2026-10-11 | Area scaffolded; access model recorded per owner ruling: "riscv needs override control deep down. most other IP only need access to their configs." |
+| 0.1 | 2026-10-11 | Area scaffolded; access model recorded per Micro Architect ruling: "riscv needs override control deep down. most other IP only need access to their configs." |
 
 ## Conventions
 

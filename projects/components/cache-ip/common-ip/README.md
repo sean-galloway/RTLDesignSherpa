@@ -1,7 +1,7 @@
 # common-ip — the cache-ip shared home
 
 The MESI L1 core that more than one cache IP instantiates. Created
-2026-10-11 (owner directive) when jet-mesi-l1's inheritance contract made
+2026-10-11 (Micro Architect directive) when jet-mesi-l1's inheritance contract made
 "amber's core lives in amber's directory" the wrong home: anything two IPs
 compile against belongs to neither of them.
 

@@ -78,7 +78,7 @@
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-10-11 | Skeleton: purpose, system context, decided D7 interface contract, invariant landscape, and stubs for every chapter shaped by an open D/N row. |
-| 0.2 | 2026-10-11 | Owner rulings recorded: RACK/WACK omitted from the contract (N1 decided); CD-before-CR confirmed as the family convention. |
+| 0.2 | 2026-10-11 | Micro Architect rulings recorded: RACK/WACK omitted from the contract (N1 decided); CD-before-CR confirmed as the family convention. |
 | 0.3 | 2026-11-21 | The D rows decided and the RTL built (onyx TASK-001): Chapters 2 to 6 rewritten to `onyx_ccu` as built -- the manager pipeline, decision layer, serializer and fanout/gather, the as-built port contracts, the parameters, the verification and characterization. |
 
 : Table 0.3: Revision history

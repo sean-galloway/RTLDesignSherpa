@@ -21,7 +21,7 @@ by construction rather than by discipline.
 ## Open
 
 - **TASK-001** — slice 2: cell_credit (per-source owed counters + 64-cycle timeout + boot credit/set ads, class-0 sink space) + cell_packetizer (batch-X/flush, FLUSH_DEST/FLUSH_TAG, strap check) per cell MAS v0.12 ch04
-- **TASK-002** — slice 3: cell_exec_fsm (pop -> issue -> push loop driving alu_infer_top) + cell_mem_out write path + MonBus observer leaf; the bring-up driver gatling later sequences (owner ruling 2026-10-19)
+- **TASK-002** — slice 3: cell_exec_fsm (pop -> issue -> push loop driving alu_infer_top) + cell_mem_out write path + MonBus observer leaf; the bring-up driver gatling later sequences (Micro Architect ruling 2026-10-19)
 - **TASK-003** — build cell_mem_in / cell_mem_out as distributed RAM: arrays written in the reset block, 1,062 FF + ~297 LUT each for 32x32
 
 ## Active

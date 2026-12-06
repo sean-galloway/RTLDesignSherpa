@@ -64,7 +64,7 @@ A CDB is `(cdb_v[c], cdb_tag[c], cdb_data[c])`: valid, physical register, value.
 
 : CDB producers
 
-Stage 2 amends G11's plan (owner 2026-11-29, best performance): the M unit is on CDB0, not CDB1, so a load's writeback never waits for an M result (Section 4.7).
+Stage 2 amends G11's plan (Micro Architect 2026-11-29, best performance): the M unit is on CDB0, not CDB1, so a load's writeback never waits for an M result (Section 4.7).
 
 ## Completion ports
 

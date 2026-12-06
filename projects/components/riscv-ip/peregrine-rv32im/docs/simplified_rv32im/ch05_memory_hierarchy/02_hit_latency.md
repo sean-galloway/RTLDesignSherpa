@@ -37,7 +37,7 @@ to the 30 assumed.
 
 ## The decision: make amber's hit 1 cycle
 
-The owner chose to change amber, not peregrine (P13 option (b)): amber
+The Micro Architect chose to change amber, not peregrine (P13 option (b)): amber
 gained a pipelined hit path (cache-ip/amber-mesi-l1 TASK-005) with a
 target of 1 cycle, so a single MEM stage needs no extra stall.
 

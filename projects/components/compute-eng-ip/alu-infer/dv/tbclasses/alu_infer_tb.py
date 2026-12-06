@@ -1099,7 +1099,7 @@ class AluInferTB(AluInferExtTests, TBBase):
         combinational rows (copy/relu/mul/mac/minmax/cmp) are offered the cycle
         after their issue edge; add/sub are offered ADDER_LATENCY cycles after.
         A fast result issued behind a slow one must wait at the head of the FIFO
-        until the slow result retires (owner ruling 2026-10-18: following ops
+        until the slow result retires (Micro Architect ruling 2026-10-18: following ops
         align with or after the earlier slower operation).
         """
         self.log.info("=== tag_join: mixed natural latencies ===")

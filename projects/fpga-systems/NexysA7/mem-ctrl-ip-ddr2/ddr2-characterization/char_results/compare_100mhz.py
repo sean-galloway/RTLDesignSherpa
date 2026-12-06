@@ -15,7 +15,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-CSV = ROOT / "csv"     # every char CSV lives in csv/ (owner, 2026-11-29)
+CSV = ROOT / "csv"     # every char CSV lives in csv/ (Micro Architect, 2026-11-29)
 PROFILES = ("every", "windows", "half_threads", "half_burst", "half_burst8", "half_gap", "concurrent", "multigen")
 TIE = 0.02
 

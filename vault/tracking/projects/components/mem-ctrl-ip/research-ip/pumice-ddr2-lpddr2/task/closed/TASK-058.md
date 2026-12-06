@@ -1,6 +1,6 @@
 # TASK-058: granite store fairness lever (conditional per-bank cap), pick-core tRFC counters, board bring-up of the day's text
 
-> Source: owner, 2026-10-24, on the list closing TASK-057: "Do 1/2/3 please"
+> Source: Micro Architect, 2026-10-24, on the list closing TASK-057: "Do 1/2/3 please"
 > -- 1 the per-direction pool share in the store that TASK-057 named as the
 > real mixed fix, 2 the pick-core arbitration cones, 3 board bring-up of the
 > day's text on the Nexys A7. Related: TASK-057 (depth 6 = +8 percent mixed,

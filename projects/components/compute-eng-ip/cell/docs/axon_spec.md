@@ -34,7 +34,7 @@ apply.
 Axon is the block that gets a CGRA's results off the array and onto the
 network: a SERV agent (or a small group of them) paired with the delta AXIS
 fabric, attached at the **tile** boundary — the level where the cell array
-faces RAPIDS (owner hierarchy 2026-10-13: four cells make a tetrad, four tetrads
+faces RAPIDS (Micro Architect hierarchy 2026-10-13: four cells make a tetrad, four tetrads
 make a tile; the tile connects to RAPIDS). It is the tile-level twin
 of [hive](../../hive/)'s monitors as first designed (sixteen SERVs; hive
 has used one gatling for its four compute engines since 2026-11-25) — the

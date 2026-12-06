@@ -1,7 +1,7 @@
 # TASK-006: make the HPET register interface match the published spec
 
 **Priority:** P1
-**Status:** CLOSED 2026-09-28. Owner's directive: "Hpet must follow the standard
+**Status:** CLOSED 2026-09-28. Micro Architect's directive: "Hpet must follow the standard
 spec." Implemented, regenerated, tested and documented; see "Outcome".
 **Owner:** done
 
@@ -72,10 +72,10 @@ and two of those spec positions are READ-ONLY capability bits:
 New RO capability bits: `PER_INT_CAP = 1` (periodic is implemented),
 `SIZE_CAP = 1` (64-bit counter), `FSB_INT_DEL_CAP = 0` (no FSB delivery).
 
-## timer_enable is DROPPED -- owner's decision, and its consequence
+## timer_enable is DROPPED -- Micro Architect's decision, and its consequence
 
 The spec has NO per-timer run enable; a timer compares whenever the main
-counter runs and `INT_ENB_CNF` gates only the interrupt. Owner chose pure spec
+counter runs and `INT_ENB_CNF` gates only the interrupt. Micro Architect chose pure spec
 (2026-09-28).
 
 **The consequence must be recorded because it changes a documented contract.**
@@ -92,7 +92,7 @@ and must survive the rework.
 
 **It is not a separate register: it is `GCAP_ID[63:32]`**, the HIGH half of the
 64-bit capability register, which at 32-bit access width lands at offset 0x004.
-So the LO/HI pairing applies to GCAP_ID too, and the owner's "004 is the clk
+So the LO/HI pairing applies to GCAP_ID too, and the Micro Architect's "004 is the clk
 period" and the spec are the same statement.
 
 RO, femtoseconds, fed by a new parameter. The counter ticks on

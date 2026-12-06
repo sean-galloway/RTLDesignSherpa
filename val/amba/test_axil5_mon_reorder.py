@@ -27,7 +27,7 @@
 # data follows AW order (A5.5) and may arrive BEFORE its AW (A2.6). The
 # Subordinate's AWREADY is held so each W crosses the monitor's tap first;
 # every completion must still name its own (address, ID), with no error and
-# an empty table after. Every monitor taps the FUB side (owner rule, for
+# an empty table after. Every monitor taps the FUB side (Micro Architect rule, for
 # timing), so the log below watches fub_axil_* on every wrapper. On a slave
 # that is the backend port, where the Subordinate BFM's held AWREADY makes W
 # lead AW at the tap. On a master it is the requester port, where the Manager

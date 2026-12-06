@@ -32,5 +32,5 @@ TBD.
 
 ## Board
 
-TBD: owner Kintex-7 board (planned); constraint source and PHY part
+TBD: Micro Architect's Kintex-7 board (planned); constraint source and PHY part
 committed at build.

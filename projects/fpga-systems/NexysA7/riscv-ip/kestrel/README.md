@@ -22,7 +22,7 @@ value written to gp -- the riscv-tests verdict, since kestrel halts on the
 final ecall).
 
 A Genesys 2 build of the first wrapper (80 MHz, CPI 2-3) also existed. It
-was removed on 2026-10-21 (owner) so kestrel has one board area; its host
+was removed on 2026-10-21 (Micro Architect) so kestrel has one board area; its host
 driver, programs and UART cosim moved here unchanged, and git history keeps
 the rest.
 
@@ -57,7 +57,7 @@ BUG-002 (a first-instruction load gets its wait cycle) fixed: met with the
 budget at +0.020 ns, 1,671 LUTs, 4 block RAM; same CPI and battery result
 as the 2026-11-21 build (the last row of the table).
 
-The build carries the owner's 0.2 ns placement-spread budget as setup
+The build carries the Micro Architect's 0.2 ns placement-spread budget as setup
 uncertainty on the harness clock through routing
 (`build-bram/fpga/constraints/kestrel_nexysa7.xdc`), so a met build has
 0.2 ns of real margin: 80 MHz meets it at +0.012 ns (+0.212 ns without the
@@ -110,9 +110,9 @@ at about the same length. The implementation flow did: `IMPL=explore` (opt
 `Explore`, place `ExtraPostPlacementOpt` under a temporary 0.3 ns setup
 uncertainty, post-place and post-route `phys_opt AggressiveExplore`, route
 `AggressiveExplore -tns_cleanup`) gains about 0.8 ns on the same netlist
-and is this build's default. Owner: 75 MHz was the target (2026-10-20);
+and is this build's default. Micro Architect: 75 MHz was the target (2026-10-20);
 80 MHz, the fastest clock that meets the 0.2 ns budget, replaced it
-(owner, 2026-11-21).
+(Micro Architect, 2026-11-21).
 
 A seven-row DSP ALU built ADD, SUB, AND, OR, XOR, SLT and SLTU in one
 instantiated DSP48E1 (the logic unit and the subtract's sign; UG193's
@@ -121,5 +121,5 @@ same netlist and flow it saved no LUTs (1,905 vs 1,908 synthesized, 2,029 vs
 2,026 routed), traded 13 CARRY4 for 18 more occupied slices, and was 0.08 ns
 slower at 100 MHz; it met 75 MHz and ran 42/42 on the board, as does the
 fabric build (A/B 2026-10-20: three batteries and a 46,074-write soak each,
-no UART faults). It was removed (owner, 2026-10-20); the kestrel MAS
+no UART faults). It was removed (Micro Architect, 2026-10-20); the kestrel MAS
 rv32i_alu chapter, "Why the ALU is not in a DSP", records why.

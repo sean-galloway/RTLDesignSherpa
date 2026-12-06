@@ -78,9 +78,9 @@ include the block's filelist for integration.
 
 | ID | Item | State |
 |----|------|-------|
-| M1 | NaN/inf semantics in min/max and activations | **Recorded as built**: each library block's semantics (min/max return the non-NaN operand; relu and the activations pass NaN). Owner may override. |
+| M1 | NaN/inf semantics in min/max and activations | **Recorded as built**: each library block's semantics (min/max return the non-NaN operand; relu and the activations pass NaN). Micro Architect may override. |
 | M2 | Whether library IEEE exception outputs forward into `result_flags` | Open (observability) |
-| M3 | Denormal/FTZ policy | **Recorded as built**: FTZ everywhere (every block's default `SUBNORMAL_SUPPORT = 0`). Owner may override. |
+| M3 | Denormal/FTZ policy | **Recorded as built**: FTZ everywhere (every block's default `SUBNORMAL_SUPPORT = 0`). Micro Architect may override. |
 | M4 | `threshold_imm` encoding | **Recorded as built**: the raw element pattern of the format (Table 6.3) |
 | M5 | `result_flags` format | Closed 2026-10-17: one mask bit per lane, packed low |
 | M6 | `func_sel[8:7]` disposition | **Closed by implementation 2026-10-20**: the element-format field, as the PRD roadmap planned |

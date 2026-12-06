@@ -3,7 +3,7 @@
 
 **Priority:** P3
 **Status:** DROPPED 2026-09-27 -- **the premise is wrong. This is the specified
-behaviour, not a gap.** The owner's ruling: "a read had never been atomic to this register. It is a
+behaviour, not a gap.** The Micro Architect's ruling: "a read had never been atomic to this register. It is a
 64-bit register and must be read with two reads." The IA-PC HPET specification
 agrees: the main counter is 64 bits behind a 32-bit interface, so software uses
 the hi/lo/hi retry loop.

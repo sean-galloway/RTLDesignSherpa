@@ -5,7 +5,7 @@ decision rows now DECIDED)
 **Date:** 2026-11-23
 **Design source:** [riscv-falcon-suite design spec](../../../../docs/superpowers/specs/2026-10-06-riscv-falcon-suite-design.md),
 rung 3. Where this PRD narrows a choice the spec left open, the row says
-so and waits for the owner's name and date.
+so and waits for the Micro Architect's name and date.
 
 ---
 
@@ -81,7 +81,7 @@ Two later consumers depend on what peregrine chooses:
   (P9).
 - **Traps.** These are the exceptions the spec names: illegal
   instruction, `ecall`, `ebreak`, and misaligned fetch, load and store.
-  **Access faults are built** (riscv-ip/peregrine-rv32im TASK-005, owner
+  **Access faults are built** (riscv-ip/peregrine-rv32im TASK-005, Micro Architect
   decisions 2026-11-27; the 2026-11-25 "not built" amendment is
   retired): on the cached build an AXI SLVERR or DECERR is a load access
   fault (cause 5) or a store/AMO access fault (cause 7) from the uncached
@@ -203,7 +203,7 @@ executing ("precise at the oldest instruction", spec rung 3). An
 instruction stalled in MEM on a D$ miss cannot take an interrupt until its
 access completes, because the cache is blocking.
 
-**An M instruction is interrupted while it runs** (TASK-007, owner
+**An M instruction is interrupted while it runs** (TASK-007, Micro Architect
 2026-11-27, from ISSUE-001). An interrupt that goes pending while an M
 instruction holds in EX with the unit busy, and nothing older is left in
 MEM, takes the M instruction: the unit is cancelled, its result
@@ -313,7 +313,7 @@ per back-to-back M instruction (271 cycles behind 8 divides, measured).
   - D$ read and write (amber's);
   - the uncached path.
 - The path through the fabric to one memory port is P7.
-- **Not built (amended 2026-11-25, owner: "amend the prd for now"):**
+- **Not built (amended 2026-11-25, Micro Architect: "amend the prd for now"):**
   peregrine has no MonBus port and runs amber with `USE_MONITOR=0`. The
   intent stays: `axi4_monlite` wrappers (spec dependencies; amber D8),
   never the heavyweight `_mon`, and core-side MonBus events for a
@@ -324,7 +324,7 @@ per back-to-back M instruction (271 cycles behind 8 divides, measured).
 ### 4.7 RVFI / retire
 
 RVFI is driven at WB, in order, as in merlin. As built (amended
-2026-11-25, owner: "amend the prd for now"), peregrine adds `rvfi_trap`,
+2026-11-25, Micro Architect: "amend the prd for now"), peregrine adds `rvfi_trap`,
 `rvfi_trap_cause` and the predictor fields `rvfi_bp_pred_taken`,
 `rvfi_bp_pred_target` and `rvfi_bp_mispredict`. There is no `rvfi_intr`
 and no `rvfi_csr_*`: trap entry is checked against `rvfi_trap_cause` and
@@ -392,7 +392,7 @@ the worked version, with measured miss rates replacing the assumed ones.
   - exception precision: no memory, regfile or CSR write by an
     instruction younger than a trapping one;
   - mispredict recovery: no instruction from the wrong path retires;
-  - M-unit results equal to a reference function. As built (owner,
+  - M-unit results equal to a reference function. As built (Micro Architect,
     2026-11-25, "Bounded proof + sim"): a full-width proof of the 32-step
     shift-add / shift-subtract against `*`, `/` and `%` is not tractable,
     so the proof restricts each operand's upper 24 bits to 0x000000,
@@ -404,7 +404,7 @@ the worked version, with measured miss rates replacing the assumed ones.
   Each property is mutation-checked. On `CACHE_EN=0`, merlin's
   riscv-formal insn checks also run (P12), with the M extension under
   riscv-formal's ALTOPS stand-ins; the divide and remainder insn checks
-  reach only the early-out path (depth 15, owner 2026-11-25, "Depth 15,
+  reach only the early-out path (depth 15, Micro Architect 2026-11-25, "Depth 15,
   documented"), and the full divide path is covered by the multiply
   checks that share its control, by the bounded reference proof and by
   simulation. TASK-001 stage 5 has the depths and results.
@@ -424,15 +424,15 @@ the worked version, with measured miss rates replacing the assumed ones.
 | P3 | M unit | **DECIDED (spec), REVISED 2026-11-23 (Sean, "Hold in EX"):** iterative multicycle, the M instruction held in EX until done (front end stalls behind it), not a busy scoreboard with late writeback: the scoreboard's late rd write is invisible to RVFI and breaks P12's insn checks. The true scoreboard is gyrfalcon's lesson | EX, hazard unit |
 | P4 | Caches | **DECIDED (spec; amber PRD v0.8, 2026-10-30, Sean):** split blocking L1s, the D$ is amber, write-back + dirty bit | memory path |
 | P5 | Predictor sizing | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"); built 2026-11-24:** BTB 32 entries direct-mapped, BHT 256 counters indexed by PC[9:2], no RAS, `BP_EN` parameter for the predict-not-taken A/B | IF area/timing, drill |
-| P6 | CSR set | **AMENDED 2026-11-27 (owner, TASK-005; built):** instruction access fault (cause 1) is in scope: an I$ refill answered SLVERR / DECERR installs nothing and the fetch traps precisely with `mtval` = its PC. The cached build adds platform interrupt 16 (`mip.16` / `mie.16`, mcause 0x8000_0010, highest priority) for amber's failed write-back, and the custom M-mode CSR `mbuserr` at 0x7C0: read {line address[31:2], overflow, valid}, any write clears it. The cacheless build has neither. **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** `mstatus` (MIE, MPIE, MPP fixed at M), `mie`, `mip`, `mtvec` (direct mode only), `mepc`, `mcause`, `mscratch`, `mtval`; read-only `misa`, `mhartid`=0, `mvendorid`/`marchid`/`mimpid`/`mconfigptr`=0; PMP CSRs with zero entries (`pmpcfg0-15`, `pmpaddr0-63` read 0, writes ignored: the spec makes them WARL, so a core without PMP still accepts them; added in stage 1, 2026-11-23); no Zicntr (gatling's 2026-10-21 precedent; cycle counts come from MonBus). CSR read-after-write stalls rather than forwards | decode, trap unit, rv32mi pass set |
-| P7 | Address map and fabric | **AMENDED 2026-11-27 (owner, TASK-005, for hive): the uncached window is the parameters `UC_BASE` / `UC_MASK` of `peregrine_top`, defaults the window below.** **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** RAM cacheable from `RESET_ADDR` (kestrel's 0x0000_0000); CLINT at 0x0200_0000 in the SiFive layout (`msip` +0x0, `mtimecmp` +0x4000, `mtime` +0xBFF8) inside the core wrapper; 0x1000_0000-0x1FFF_FFFF uncached I/O (board UART and other MMIO), everything else cacheable. **AMENDED 2026-11-24 (Sean, "Amend P7"):** the row said "0x1000_0000 and up", but the riscv-tests and arch-test images link at 0x8000_0000 and must stay cacheable, so the window is bounded at 0x1FFF_FFFF. The sim TBs detect `tohost` from the store's RVFI retire, so a `tohost` in the cacheable image needs no uncached path; the I$, D$ and uncached masters merged by a small house AXI4 arbiter to one fabric port | TB top, hive glue |
+| P6 | CSR set | **AMENDED 2026-11-27 (Micro Architect, TASK-005; built):** instruction access fault (cause 1) is in scope: an I$ refill answered SLVERR / DECERR installs nothing and the fetch traps precisely with `mtval` = its PC. The cached build adds platform interrupt 16 (`mip.16` / `mie.16`, mcause 0x8000_0010, highest priority) for amber's failed write-back, and the custom M-mode CSR `mbuserr` at 0x7C0: read {line address[31:2], overflow, valid}, any write clears it. The cacheless build has neither. **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** `mstatus` (MIE, MPIE, MPP fixed at M), `mie`, `mip`, `mtvec` (direct mode only), `mepc`, `mcause`, `mscratch`, `mtval`; read-only `misa`, `mhartid`=0, `mvendorid`/`marchid`/`mimpid`/`mconfigptr`=0; PMP CSRs with zero entries (`pmpcfg0-15`, `pmpaddr0-63` read 0, writes ignored: the spec makes them WARL, so a core without PMP still accepts them; added in stage 1, 2026-11-23); no Zicntr (gatling's 2026-10-21 precedent; cycle counts come from MonBus). CSR read-after-write stalls rather than forwards | decode, trap unit, rv32mi pass set |
+| P7 | Address map and fabric | **AMENDED 2026-11-27 (Micro Architect, TASK-005, for hive): the uncached window is the parameters `UC_BASE` / `UC_MASK` of `peregrine_top`, defaults the window below.** **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** RAM cacheable from `RESET_ADDR` (kestrel's 0x0000_0000); CLINT at 0x0200_0000 in the SiFive layout (`msip` +0x0, `mtimecmp` +0x4000, `mtime` +0xBFF8) inside the core wrapper; 0x1000_0000-0x1FFF_FFFF uncached I/O (board UART and other MMIO), everything else cacheable. **AMENDED 2026-11-24 (Sean, "Amend P7"):** the row said "0x1000_0000 and up", but the riscv-tests and arch-test images link at 0x8000_0000 and must stay cacheable, so the window is bounded at 0x1FFF_FFFF. The sim TBs detect `tohost` from the store's RVFI retire, so a `tohost` in the cacheable image needs no uncached path; the I$, D$ and uncached masters merged by a small house AXI4 arbiter to one fabric port | TB top, hive glue |
 | P8 | M-unit latency | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** radix-2 for both (33 cycles), `MUL_DSP` parameter for a 1–2 cycle DSP multiply as the measured contrast. Built 2026-11-23: 33 stall cycles iterative, 1 on a divide early-out, 2 with `MUL_DSP=1` | CPI, book chapter |
 | P9 | I$ | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** in-core `peregrine_icache` (common-rv32i `rv32_icache` since common-rv32i TASK-004), direct-mapped 4 KiB, 64 B lines, read-only, one AXI4 read master; marked as the slot a cache-ip I$ would replace | IF, area |
-| P10 | `fence.i` | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** D$ clean-all + I$ invalidate + pipeline flush; needs a CPU-side clean-all request on amber (filed as cache-ip/amber-mesi-l1 TASK-004, done 2026-11-24). The cacheless build (`CACHE_EN=0`) flushes and redirects too (owner 2026-11-25), so both builds pass Zifencei | amber, Zifencei tests |
+| P10 | `fence.i` | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** D$ clean-all + I$ invalidate + pipeline flush; needs a CPU-side clean-all request on amber (filed as cache-ip/amber-mesi-l1 TASK-004, done 2026-11-24). The cacheless build (`CACHE_EN=0`) flushes and redirects too (Micro Architect 2026-11-25), so both builds pass Zifencei | amber, Zifencei tests |
 | P11 | Decode growth | **DECIDED 2026-11-23 (Sean: "can't it have a param so there is one common file?"):** one `rv32i_decode` with parameters `M_EXT` and `ZICSR` (real CSR ops, `mret`, and trap causes in place of halt causes), both default 0. The new outputs (`m_op`, `csr_op`, `mret`) always exist and are constant 0 when their parameter is off, so kestrel, merlin and gatling elaborate the same logic they do today; their full suites and the common-rv32i unit tests are the proof. gyrfalcon's `A_EXT` and garuda's F decode extend the same file the same way | common-rv32i decode, its testplan and unit test; the three existing cores re-run unchanged |
 | P12 | Cacheless build + formal reach | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** `CACHE_EN=0` gives merlin's Harvard ports; merlin's riscv-formal insn checks run on that build (with traps off via the formal harness); interrupts checked by the directed suite where lockstep cannot align them | DV plan, formal |
 | P13 | amber hit latency | **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"): measure first.** **MEASURED 2026-11-24 (TASK-001 stage 6): 4 cycles.** At amber's CPU GAXI port (pair rig, l1_pkg default geometry), a read or write hit's response is valid 4 cycles after the accept, and the port accepts again after 3: IDLE (accept), LOOKUP (tag read), HIT_RD/HIT_WR, IDLE, then the 2-deep response staging FIFO. A miss on the bench memory is 29. **Option (b) CHOSEN 2026-11-24 (Sean, "b, please"): amber gains a pipelined hit path**, filed as cache-ip/amber-mesi-l1 TASK-005; the target latency (1 cycle keeps a single MEM stage, 2 needs M1/M2 or one stall per access) is set there together with stage 4. **Implemented 2026-11-24 (TASK-005, target 1 cycle): a hit answers 1 cycle after the accept; read hits accept back to back (occupancy 1), a write hit holds the port 2.** The test now asserts those numbers. The rejected option was peregrine accepting the stall. Gate: `dv/tests/test_peregrine_amber_latency.py` asserts the hit numbers | CPI model, MEM stage |
-| P14 | FPGA target | **AMENDED 2026-11-26 (owner, "the slowest clock I want is 75mhz"; HIVE runs every domain at 75 MHz): target 13.333 ns, 75 MHz, as a floor.** The owner accepted the CPI cost of the route measured in TASK-006: no WB-to-EX forward of a load (+6.4% kernel CPI, +0.4% rv32ui), a registered interrupt decision (one cycle later), and three amber `l1_control` changes (a dirty miss's gather starts a cycle later; the clean-all commit check is registered; the port-A address selects on ready, not on the accept). Measured on the TASK-006 RTL (OOC, xc7a100t-1, 0.2 ns of uncertainty): at 13.333 ns +0.300 (`MUL_DSP=0`) and +0.099 (`MUL_DSP=1`); +0.316 / +0.111 at 13.0 ns; +0.133 at 12.5 ns (`MUL_DSP=0`). Previously **AMENDED 2026-11-25 (owner, "Lower the clock target"):** keep amber's 1-cycle hit and the current CPI, and close at the frequency the design reaches rather than 100 MHz. Measured at stage 7 (OOC, xc7a100t-1, 0.2 ns of uncertainty added, MUL_DSP=0): 17.0 ns (58.8 MHz) closes at +0.331 ns, but 17.5 ns fails, so placement noise at that edge is larger than the budget; 18.5 ns (54.1 MHz) closes with MUL_DSP=0 (+0.100) and with MUL_DSP=1 (+0.342). The three tightest path groups all involve amber, whose `MAINT_EN=1` build alone misses 100 MHz on this part by 4.05 ns. **Target (owner, 2026-11-25): 18.5 ns, 54.1 MHz**, the period that closed in both `MUL_DSP` builds; amber's limiting paths are cache-ip/amber-mesi-l1 TASK-007. Originally **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** 100 MHz OOC on the Nexys A7 (xc7a100t-1), the riscv-ip ISSUE-001 anchor, with config CSR paths false-pathed per house rule; the predictor lookup and the trap redirect are the paths to watch; since stage 3 also the EX mispredict redirect (forwarded operand, target add, 32-bit compare against the predicted target, PC mux, fetch address), which the stage-3 review expects to become critical | timing, book |
+| P14 | FPGA target | **AMENDED 2026-11-26 (Micro Architect, "the slowest clock I want is 75mhz"; HIVE runs every domain at 75 MHz): target 13.333 ns, 75 MHz, as a floor.** The Micro Architect accepted the CPI cost of the route measured in TASK-006: no WB-to-EX forward of a load (+6.4% kernel CPI, +0.4% rv32ui), a registered interrupt decision (one cycle later), and three amber `l1_control` changes (a dirty miss's gather starts a cycle later; the clean-all commit check is registered; the port-A address selects on ready, not on the accept). Measured on the TASK-006 RTL (OOC, xc7a100t-1, 0.2 ns of uncertainty): at 13.333 ns +0.300 (`MUL_DSP=0`) and +0.099 (`MUL_DSP=1`); +0.316 / +0.111 at 13.0 ns; +0.133 at 12.5 ns (`MUL_DSP=0`). Previously **AMENDED 2026-11-25 (Micro Architect, "Lower the clock target"):** keep amber's 1-cycle hit and the current CPI, and close at the frequency the design reaches rather than 100 MHz. Measured at stage 7 (OOC, xc7a100t-1, 0.2 ns of uncertainty added, MUL_DSP=0): 17.0 ns (58.8 MHz) closes at +0.331 ns, but 17.5 ns fails, so placement noise at that edge is larger than the budget; 18.5 ns (54.1 MHz) closes with MUL_DSP=0 (+0.100) and with MUL_DSP=1 (+0.342). The three tightest path groups all involve amber, whose `MAINT_EN=1` build alone misses 100 MHz on this part by 4.05 ns. **Target (Micro Architect, 2026-11-25): 18.5 ns, 54.1 MHz**, the period that closed in both `MUL_DSP` builds; amber's limiting paths are cache-ip/amber-mesi-l1 TASK-007. Originally **DECIDED 2026-11-23 (Sean, "accept defaults on the rest"):** 100 MHz OOC on the Nexys A7 (xc7a100t-1), the riscv-ip ISSUE-001 anchor, with config CSR paths false-pathed per house rule; the predictor lookup and the trap redirect are the paths to watch; since stage 3 also the EX mispredict redirect (forwarded operand, target add, 32-bit compare against the predicted target, PC mux, fetch address), which the stage-3 review expects to become critical | timing, book |
 
 ## 7. Deliverables & sequencing
 
@@ -451,7 +451,7 @@ the worked version, with measured miss rates replacing the assumed ones.
 5. Book: *Simplified RV32IM: peregrine — speculation and traps*, with
    predictor drill mode 3 in `core_drills`.
 6. ~~The hive HIVE-C `CORE_FLAVOR=peregrine` swap~~ -- moved to hive
-   (compute-eng-ip/hive TASK-001, owner 2026-11-27); not a peregrine
+   (compute-eng-ip/hive TASK-001, Micro Architect 2026-11-27); not a peregrine
    deliverable.
 
 ## 8. History
@@ -471,7 +471,7 @@ the worked version, with measured miss rates replacing the assumed ones.
   (was up to 271 behind 8 divides). peregrine FULL 100/100; riscv-formal
   52/52 on both `MUL_DSP` builds; core_props and top_props PASS; 75 MHz
   +0.273 / +0.466.
-- 2026-11-27: TASK-005 (bus errors) built, owner decisions 2026-11-27:
+- 2026-11-27: TASK-005 (bus errors) built, Micro Architect decisions 2026-11-27:
   load / store access faults from the uncached port and amber fills,
   taken precisely in WB; instruction access faults from I$ refills (P6
   amended); a failed dirty write-back as platform interrupt 16 with the
@@ -479,13 +479,13 @@ the worked version, with measured miss rates replacing the assumed ones.
   the uncached window parameterized (P7 amended). §3 and §4.3 back to
   "built"; OKAY-response cycle counts unchanged.
 
-- 2026-11-26: P14 amended (owner): 75 MHz is the floor. TASK-006 closes
+- 2026-11-26: P14 amended (Micro Architect): 75 MHz is the floor. TASK-006 closes
   13.333 ns (+0.300 / +0.099 for `MUL_DSP=0` / 1, and every placement
   at 13.0 and 12.5 ns closed) with the load-use interlock widened to every
   consumer, the interrupt decision registered, and three amber
   `l1_control` timing changes; kernel CPI 1.343
   -> 1.429, about 1.30x faster per instruction than 54.1 MHz.
-- 2026-11-25: PRD amended to the RTL as built (owner: "amend the prd for
+- 2026-11-25: PRD amended to the RTL as built (Micro Architect: "amend the prd for
   now; add a task for the future for error handling"), from the
   mismatches TASK-002's books found: no load/store access faults (§3,
   §4.3; future work is TASK-005), no MonBus (§1, §4.6), RVFI without
@@ -494,13 +494,13 @@ the worked version, with measured miss rates replacing the assumed ones.
 - 2026-11-25: TASK-001 stage 5 (targeted formal) done: riscv-formal 52/52
   on `CACHE_EN=0` on both `MUL_DSP` builds, plus the predictor training
   rule, commit precision, D-side and fetch integrity on `peregrine_top`,
-  and the M unit against a reference. §5 records the two owner scope
+  and the M unit against a reference. §5 records the two Micro Architect scope
   decisions (bounded M reference, divide insn checks at depth 15).
-- 2026-11-25: P14 amended (owner): the 100 MHz target is lowered rather
+- 2026-11-25: P14 amended (Micro Architect): the 100 MHz target is lowered rather
   than giving amber a 2-cycle hit or dropping the load forward. Stage 7
   phase 1 (no cycle-count change) took `peregrine_top` from -9.3 to -5.0 ns
   at 10 ns; it closes at 17.0 ns (58.8 MHz), and reliably at 18.5 ns
-  (54.1 MHz) in both `MUL_DSP` builds. The owner set 18.5 ns as the
+  (54.1 MHz) in both `MUL_DSP` builds. The Micro Architect set 18.5 ns as the
   target and approved the BHT install value `01`.
 - 2026-11-24: TASK-001 stage 4 done. amber (cache-ip/amber-mesi-l1,
   `MAINT_EN=1`, 32 KiB) is the D$ in `peregrine_top`; fence.i is amber's
@@ -508,17 +508,17 @@ the worked version, with measured miss rates replacing the assumed ones.
   closed). Gate at `CACHE_EN=1`: rv32ui (with `fence_i`), rv32um, rv32mi
   in spike lockstep, arch-test M and `Zifencei`, the interrupt suite, and
   self-modifying code through dirty D$ lines. fence.i also redirects at
-  `CACHE_EN=0` (owner 2026-11-25), so the cacheless build passes
+  `CACHE_EN=0` (Micro Architect 2026-11-25), so the cacheless build passes
   `Zifencei` too. The fill-as-S upgrade cost was amber TASK-006 (closed 2026-11-26: peregrine sets amber's `READ_FILL_E`, so read fills install E; kernels -0.08% cycles). First OOC of `peregrine_top` on xc7a100t-1: WNS -9.3 ns at
   10 ns, input to stage 7 (P14).
-- 2026-11-24: P7 amended (owner): the uncached I/O window is
+- 2026-11-24: P7 amended (Micro Architect): the uncached I/O window is
   0x1000_0000-0x1FFF_FFFF, not "0x1000_0000 and up", so the test images at
   0x8000_0000 stay cacheable. amber TASK-005 (1-cycle hit) landed; stage 4
   built its amber-independent blocks (I$, AXI4 arbiter, CLINT, uncached
   port, `peregrine_top`), loads issuing in MEM from the EX/MEM address.
 - 2026-11-24: TASK-001 stage 6 (P13) measured amber's hit latency: 4
   cycles from accept to response, the port free again after 3; a miss 29
-  on the bench memory. The owner chose P13 option (b): amber gains a
+  on the bench memory. The Micro Architect chose P13 option (b): amber gains a
   pipelined hit path (cache-ip/amber-mesi-l1 TASK-005).
 - 2026-11-24: TASK-001 stage 3 landed (the predictor): BTB 32 + BHT 256 as
   P5 sizes them, `BP_EN` A/B. The §5 stress streams run on both builds,

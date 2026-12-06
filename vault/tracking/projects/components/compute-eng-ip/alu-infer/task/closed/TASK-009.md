@@ -6,7 +6,7 @@
 
 ## Why
 
-Two owner directives:
+Two Micro Architect directives:
 
 1. Scaffold the `dv/testplans/` coverage map for alu-infer (the stream areas
    carry one per module; alu-infer had none), make it robust, and ensure the

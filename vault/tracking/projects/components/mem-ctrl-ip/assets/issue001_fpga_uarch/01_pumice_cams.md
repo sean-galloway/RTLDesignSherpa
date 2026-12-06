@@ -70,7 +70,7 @@ Caveat: OOC keeps every output port. In the real pumice build (SCHED_CORE=FR-FCF
 5. **N=16 is not a board option**: the macro default `WR_CAM_DEPTH=16` (`ddr2_char_macro.sv:92`) would make the storage plane alone 20k LUT and fail 13.3 ns in isolation (`util_hier_n16_merge1.txt`, `timing_n16_merge1.txt`). The harness's override to 8 (`ddr2_char_harness.sv:739` with its O(N^2) comment) is load-bearing and should become the macro default.
 6. No latches, no comb loops found (Vivado DRC clean on both counts; all `always_comb` blocks fully assign their outputs with defaults first).
 
-## Bottom line for the owner
+## Bottom line for the Micro Architect
 
 - The pumice storage plane's CAM core at N=8 is ~1,400 LUT / ~1,300 FF with merge off and closes 75 MHz; that part is acceptable on the A7 (`reports/` run).
 - What breaks it is the **TASK-060 combiners**: +473 LUT measured and two cross-plane same-cycle cones that turned a +0.03 ns build into -5.63 ns on the same day. On the FPGA SKU set `WR_MERGE_EN=RD_MERGE_EN=0` (or coalesce adjacent pairs at the intake with one registered compare) - that alone recovers ~34% of the failing endpoints and the whole wr_cam/rd_cam hotspot.

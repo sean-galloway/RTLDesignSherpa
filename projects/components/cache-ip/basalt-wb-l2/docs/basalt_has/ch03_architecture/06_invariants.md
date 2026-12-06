@@ -27,7 +27,7 @@ These restate the PRD's invariants against the architecture above. Each is a for
 
 | # | Invariant | Held by |
 |---|---|---|
-| T1 | Every read beat equals the bytes memory would return had every write that received its `BRESP` before the read's AR been applied in `BRESP` order | the one-owner rule, allocation order, early `BRESP` only for array writes, Device evictions |
+| T1 | Every read beat equals the bytes memory would return had every write that received its `BRESP` before the read's AR been applied in `BRESP` order | the one-Micro Architect rule, allocation order, early `BRESP` only for array writes, Device evictions |
 | T2 | A dirty line leaves basalt only as a memory write of its full bytes, completed with `OKAY` or reported as a drain error | victim capture before the way is overwritten; entry freed only at memory's `BRESP`; errors counted |
 | T3 | Responses on one ID return in request order | an ID-order stall at the front end for reads; one write at a time |
 | T4 | `BRESP` only when a later read would return the written bytes | `BRESP` after the last array beat, or memory's `BRESP` for a pass-through or Device write |

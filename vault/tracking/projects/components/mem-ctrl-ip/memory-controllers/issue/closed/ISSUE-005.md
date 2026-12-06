@@ -2,7 +2,7 @@
 
 > Source: memory-controllers MC-021 step 8, 2026-11-19
 > (`char_results/model_mc021_mixed_modes_2026-11-19.md`). Filed at close-out
-> on the owner's decision: an observation about the design, not the model.
+> on the Micro Architect's decision: an observation about the design, not the model.
 
 **Priority:** P3 -- the shipped SKU (`defaults`, the hybrid page predictor)
 shows neither mode's race on the board (five of five runs at 272 / 273, see
@@ -110,7 +110,7 @@ whose other presets never show it.
 > board's `defaults` 10 of 10 and `open_page` 8 of 10), at the cost of the
 > close_page mixed cell's read-first shape (73 / 121 -> 61 / 61, -16 on the
 > union; 55 in / 2 out against the SKU board set) and the open_page fast
-> phases' 617. The decision is the owner's: build GRANITE_SCHED_DIR_HOLD_IDLE
+> phases' 617. The decision is the Micro Architect's: build GRANITE_SCHED_DIR_HOLD_IDLE
 > 9 for a deterministic cell at that price, a recorded no-action (the shipped
 > preset is one mode on the board), or a read-priority direction register,
 > which is a design, not a knob, and is not priced.
@@ -124,7 +124,7 @@ whose other presets never show it.
 > stands: hold >= 9 gives the time-share on 40 / 40 phases of both presets,
 > 55 in / 2 out at hold 12 (close_page mixed 62 / 62 against 73 / 121; the
 > other OUT, bank_interleave col_major_interleaved_bl4, is OUT at hold 8
-> too). The owner's decision is unchanged. Record section 9.
+> too). The Micro Architect's decision is unchanged. Record section 9.
 
 > 2026-11-24 (MC-023 item 4, `char_results/proxy_mc023_refresh_lock_2026-11-24.md`):
 > the proxy at the phase-exact default shows the race slot for slot as above
@@ -133,9 +133,9 @@ whose other presets never show it.
 > RTL, so a phase always or never reaches the read cap -- the per-run draw. The
 > model's walk drifted because its first ACT after a REF was three slots early;
 > with the `rfc_block` term (SKU default) the model's `defaults` cell is the
-> board's 278 / 278 on 27 / 40 phases. The owner's decision above is unchanged.
+> board's 278 / 278 on 27 / 40 phases. The Micro Architect's decision above is unchanged.
 
-> 2026-11-24: the owner chose the third option, the read-priority direction
+> 2026-11-24: the Micro Architect chose the third option, the read-priority direction
 > register -- memory-controllers MC-024 (designed, priced in the model:
 > one mode on every refresh phase, the board's fast shape as the rule). This
 > issue closes into MC-024 when it lands on the board.
@@ -146,7 +146,7 @@ whose other presets never show it.
 > (proxy five of five, model 40 of 40 under both open-page presets) and on
 > every board run: `defaults` and `open_page` mixed_bl8 297 / 455 x3 each,
 > union 594 against the symmetric register's 553 / 559, 0 mismatched. The
-> power-on register stays symmetric by the owner's decision ("power up should
+> power-on register stays symmetric by the Micro Architect's decision ("power up should
 > be the most generic setting"), and with it the race this issue describes:
 > it is a property of the generic setting, and the optimized setting for the
 > mixed cell is a CSR write.

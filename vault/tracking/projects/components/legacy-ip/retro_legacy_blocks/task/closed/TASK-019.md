@@ -4,7 +4,7 @@
 **Status:** CLOSED 2026-09-29 -- all five items resolved; see each item's
 outcome, including what item 5 deliberately did NOT change.
 **Owner:** done
-**Filed:** 2026-09-29 at the owner's direction ("file the batch into 19"). These
+**Filed:** 2026-09-29 at the Micro Architect's direction ("file the batch into 19"). These
 five were RECORDED in closed tasks but never filed, so nothing tracked them.
 Sources: TASK-018's "Deliberately not claimed" list (items 1-3) and TASK-016's
 "Two findings recorded, not acted on" (items 4-5).
@@ -80,7 +80,7 @@ two sit in gitignored or proper `generated/` trees, so committing one into
 `rtl/` is an outlier rather than a convention.
 
 Deleting 75 tracked files including binaries was consequential, so it was put to
-the owner rather than folded in silently; approved 2026-09-29 ("follow your
+the Micro Architect rather than folded in silently; approved 2026-09-29 ("follow your
 recommendations"). Note the trap closed TASK-016 already hit: a hand-written
 `pm_acpi_regs.md` sat outside any generated tree, nothing regenerated it and
 nothing compared it, and it had drifted -- it was deleted for exactly that
@@ -206,7 +206,7 @@ they are the only copy, and two (`apbx_xbar`, `hpet/filelists`) stay under rule
       TASK-016 deleted. The tracked copy had already drifted 224 lines and been
       hand-edited by a tracker-id sweep, which is that failure in progress.
 - [x] **item 5 DONE 2026-09-29 -- all eleven JUSTIFIED, none converted**, at the
-      owner's direction (Option B). See the item 5 outcome below.
+      Micro Architect's direction (Option B). See the item 5 outcome below.
 - [x] **DONE 2026-09-29 for items 1-3.** `rlb_top` full from `clean-all`:
       **16/16 with 8 per-IR-line lines** (was 15/15 with 7); `func` **7/7 with 1**
       (was 5/5 with 0); `gate` 1/1. Area sign-off `run-all-full-parallel`:
@@ -220,7 +220,7 @@ RLB TASK-016 and TASK-018 -- both CLOSED; this is their unfiled remainder.
 
 ## Item 5 outcome (2026-09-29): all eleven justified, none converted
 
-**Decision: Option B**, chosen by the owner. Every beside-code README is kept as
+**Decision: Option B**, chosen by the Micro Architect. Every beside-code README is kept as
 it stands, with a recorded reason. Nothing was converted to a pointer.
 
 **Why this is a legitimate completion, not a dodge.** The criterion was "each of

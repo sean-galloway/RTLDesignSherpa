@@ -1,6 +1,6 @@
 # TASK-055: granite scheduler and DFI planes -- the runtime page-policy engine and the DFI FIFO depths, measured
 
-> Source: the ranked list closing TASK-054 (owner: "Continue"): the
+> Source: the ranked list closing TASK-054 (Micro Architect: "Continue"): the
 > scheduler plane is 45 percent of the core, the runtime page-policy engine
 > 2 500 ASAP7 cells / 688 flops of it; the DFI FIFOs in the same-clock form
 > are sized to the whole read-return window. Related: TASK-053 (the

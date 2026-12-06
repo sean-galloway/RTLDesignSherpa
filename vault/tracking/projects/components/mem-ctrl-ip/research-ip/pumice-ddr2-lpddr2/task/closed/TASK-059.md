@@ -1,6 +1,6 @@
 # TASK-059: ASAP7 re-baseline on the fixed intake (granite and pumice); page-policy and age-promotion compile-outs measured; the board smoke is a make target
 
-> Source: owner, 2026-10-24, on the list closing TASK-058: "1/2/3 please" --
+> Source: Micro Architect, 2026-10-24, on the list closing TASK-058: "1/2/3 please" --
 > 1 re-measure the ASAP7 planes against the fixed read intake as the baseline,
 > 2 the page-policy engine (2 516 cells) and the pick arbiter function, as
 > policy measurements with a proxy lane and a board smoke each, 3 run the

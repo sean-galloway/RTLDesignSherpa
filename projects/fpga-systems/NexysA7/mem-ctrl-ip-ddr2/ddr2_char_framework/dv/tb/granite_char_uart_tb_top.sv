@@ -54,7 +54,7 @@ module granite_char_uart_tb_top
     parameter int DFI_VALID_WIDTH = DFI_RATE,
     parameter int CMD_MAX_DELAY   = 8,
     // Generators per direction (the injectors); the perf proxy raises it with
-    // TEST_NUM_GEN so eight per direction can run at once (owner, 2026-10-22).
+    // TEST_NUM_GEN so eight per direction can run at once (Micro Architect, 2026-10-22).
     parameter int NUM_GEN         = 4,
     // granite_core storage / timing knobs (report 5.10); the proxy drives
     // them from TEST_NUM_ENTRIES / TEST_STORE_BACKEND / TEST_BANK_FIFO_DEPTH /

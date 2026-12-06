@@ -1,7 +1,7 @@
 # jet-mshr — lockup-free MESI L1 (amber + MSHRs)
 
 Date: 2026-10-28
-Status: DRAFT for owner review
+Status: DRAFT for Micro Architect review
 Applies to: `projects/components/cache-ip/jet-mesi-l1/` (+ reuse of
 `cache-ip/common-ip/` primitives, unchanged)
 

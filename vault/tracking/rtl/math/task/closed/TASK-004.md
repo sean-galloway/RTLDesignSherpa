@@ -3,7 +3,7 @@
 > Migrated 2026-09-27 from `vault/tracking/rtl/math/open.md` as **MATH-010** (tooling TOOL-001). The flat page did not record a lane; this item was placed by hand. Body preserved as written -- only the H1 and this line are new.
 
 **Priority:** P2. Blocks the coverage/formal push, not day-to-day work.
-**Status:** CLOSED 2026-09-27 -- the owner confirmed the scrub was already done. No measurement was taken in this session to support that: the basis is Sean's statement, recorded here rather than dressed up as verification. The sibling closures give it weight -- the same campaign closed in bridge (TASK-003, 2026-09-10), cdc (TASK-001, 2026-09-16), RLB (TASK-006, 2026-09-14) and rapids (TASK-003, 2026-09-27), each with a testqc round named in its closing note. These seven were the stragglers nobody re-statused.
+**Status:** CLOSED 2026-09-27 -- the Micro Architect confirmed the scrub was already done. No measurement was taken in this session to support that: the basis is Sean's statement, recorded here rather than dressed up as verification. The sibling closures give it weight -- the same campaign closed in bridge (TASK-003, 2026-09-10), cdc (TASK-001, 2026-09-16), RLB (TASK-006, 2026-09-14) and rapids (TASK-003, 2026-09-27), each with a testqc round named in its closing note. These seven were the stragglers nobody re-statused.
 **Status (as filed):** open 2026-09-04. Raised by Sean: test scrubbing was meant to be
 part of the kimi review packets and got dropped along the way.
 

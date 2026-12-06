@@ -15,7 +15,7 @@
 //             and the W stream advance independently (W may run ahead of its
 //             AW, as AXI allows); valid is held until taken.
 //   sink   -- the crossbar: takes an AW whenever it likes, and a W beat only
-//             once that beat's burst's AW has been taken (the W owner rule).
+//             once that beat's burst's AW has been taken (the W Micro Architect rule).
 //
 // Proven:
 //   ap_aw_order   AWs leave in arrival order

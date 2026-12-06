@@ -20,7 +20,7 @@ Exercises the router tap counters, threshold trigger, dual-flop tap
 synchronizers, AXIS injector, sticky error flags, and core bring-up per the
 block testplan.
 
-2026-11-25 (owner): one gatling core (four contexts, one per compute
+2026-11-25 (Micro Architect): one gatling core (four contexts, one per compute
 engine) replaced the sixteen SERV monitors. This file was renamed from
 test_hive_serv_monitor.py and still skips (the monitor top is not written).
 The scenario bodies below were written against the v0.2 per-tile SERV

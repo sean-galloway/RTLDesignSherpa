@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner ruling 2026-10-19 (architecture review): the v1 function set (copy,
+Micro Architect ruling 2026-10-19 (architecture review): the v1 function set (copy,
 add, sub, mul, mac, min/max, compare/threshold, relu) is the correct minimal
 inference core, but real networks also need reductions *across lines/lanes* —
 softmax (max-reduce, sum-reduce), layernorm (sum-reduce), pooling (max).
@@ -29,11 +29,11 @@ reciprocal-multiply) runs in the cell DV environment.
 
 ## Notes
 
-Sequenced after FPGA bring-up of the v1 rows (owner: "We will see what we
+Sequenced after FPGA bring-up of the v1 rows (Micro Architect: "We will see what we
 can do with the latency once the ALU is on the fpga").
 
 ## Closed 2026-10-20
 
 REDUCE (opcode 8): sum/max over a span of lines into the accumulator bank in every format; CLEAR loads the identity (+0 / -inf / INT32_MIN); sub_op[1] presents the cross-lane fold broadcast. Tests `reduce` (all four formats) and `softmax` (REDUCE max+fold, SUB, PWL exp, REDUCE sum+fold, RECIP, MUL: worst element error 1.6e-3 vs float softmax). The cell DV environment does not instantiate the ALU yet, so the softmax sequence runs in the alu-infer DV, driven through the same seam.
 
-Verified: gate (82 cells) and func (184 cells, COVERAGE=1) through the area Makefile, four build configs (default, deep, flat, lean); testplan 25/25 scenarios VERIFIED (--strict). MAS 0.50 reconciled. Sequenced ahead of FPGA bring-up at the owner's request ("implement all of the features in the ALU-infer MAS AND PRD", 2026-10-20).
+Verified: gate (82 cells) and func (184 cells, COVERAGE=1) through the area Makefile, four build configs (default, deep, flat, lean); testplan 25/25 scenarios VERIFIED (--strict). MAS 0.50 reconciled. Sequenced ahead of FPGA bring-up at the Micro Architect's request ("implement all of the features in the ALU-infer MAS AND PRD", 2026-10-20).

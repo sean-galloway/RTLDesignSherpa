@@ -26,7 +26,7 @@ experiment expands.
       `BRIDGE_TOP` / `FPGA_FILELIST` per stamped module, Kintex-7 part as in
       the scoria flow) — **sixteen runs per configuration** so a single
       lucky/unlucky placement cannot masquerade as a structural difference
-      (owner: "the reason for sixteen is in case there is a one-off high/low
+      (Micro Architect: "the reason for sixteen is in case there is a one-off high/low
       synth result"). Record LUTs, FFs, logic levels, and
       `timing_worst_reg2reg.txt` per run.
 - [ ] Alternative variance probe if runs are too slow: one stamp top per

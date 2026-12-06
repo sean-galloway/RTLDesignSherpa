@@ -1,7 +1,7 @@
 # TASK-004: Final MD-only humanize round
 
 > Migrated 2026-09-27 from `vault/tracking/docs-review/open.md` as **DOCREV-003** (tooling TOOL-001). The flat page did not record a lane; this item was placed by hand. Body preserved as written -- only the H1 and this line are new.
-**Status:** CLOSED 2026-09-27 -- the owner confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
+**Status:** CLOSED 2026-09-27 -- the Micro Architect confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
 **Status (as filed):** open 2026-07-23 — blocked on DOCREV-002
 
 Sequencing is deliberate: accuracy rounds first (DOCS + RTL, so the reviewer has

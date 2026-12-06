@@ -23,7 +23,7 @@ and:
   latency within ±5 ns of baseline per cell, unless the pre-change run's own
   variance (recorded in the plan) justifies a different threshold.
 * Zero-bubble steady-state command issue: the pick restructure must not add
-  idle cycles in streaming page-hit traffic (owner decision 2026-10-20).
+  idle cycles in streaming page-hit traffic (Micro Architect decision 2026-10-20).
 
 Latency budget note: the read-return path may grow by at most ~1 dfi_clk
 cycle (5 ns PHY-side) from the aligner skid (§4). Everything else must not
@@ -58,7 +58,7 @@ readiness, age-matrix oldest) → registered class masks `r_*_q` → comb
 fire. Existing final-stage live JEDEC re-check with drop-on-reject and
 rank-global ACT hold (`w_out_hold`) is correct and stays.
 
-## 3. aclk pick-core restructure (`mc_cmd_arbiter`) — owner-mandated shape
+## 3. aclk pick-core restructure (`mc_cmd_arbiter`) — Micro Architect-mandated shape
 
 **Known-ahead winner, zero bubbles, hold-on-not-fired.**
 
@@ -120,7 +120,7 @@ and the `gaxi_fifo_async` rd FIFO push:
   the `r_age`/`r_outstanding` → full → push-enable loop (362 paths).
 * The async FIFO's own wr_ptr/full cone stays internal to `gaxi_fifo_async`;
   if OOC shows it still failing at 5 ns, the plan may register the full
-  sampling one dfi_clk (explicit owner-visible decision point — this is the
+  sampling one dfi_clk (explicit Micro Architect-visible decision point — this is the
   ~5 ns return-latency note in §1).
 * `rd_ret_busy_o` / `op_ready_o` semantics (refresh read-window tracking)
   must be preserved exactly; unit tests for the aligner and the
@@ -135,7 +135,7 @@ and the `gaxi_fifo_async` rd FIFO push:
   and are expected to fall out with the aligner-side full-flag handling —
   if they do not, they get the same skid treatment in the plan.
 * No SystemVerilog assertions in RTL (repo rule); checkers live in TBs.
-* No board programming (owner's call, as always).
+* No board programming (Micro Architect's call, as always).
 
 ## 6. Verification gates (all must pass, in order)
 
@@ -146,7 +146,7 @@ and the `gaxi_fifo_async` rd FIFO push:
 4. OOC 100 MHz: WNS ≥ 0 both domains; bucketized xlsx + updated red-cone
    annotations in `research-ip/pumice-ddr2-lpddr2/debug/` diagrams.
 5. Report: WNS table, perf delta table, and the granite-inheritance note
-   (which common-ip modules changed) for the owner's granite-spec session.
+   (which common-ip modules changed) for the Micro Architect's granite-spec session.
 
 ## 7. Risks
 

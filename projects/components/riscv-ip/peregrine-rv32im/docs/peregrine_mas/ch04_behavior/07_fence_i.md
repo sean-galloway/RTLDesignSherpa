@@ -39,7 +39,7 @@ The D\$ is write-back. Code written by stores may sit dirty in amber, where an I
 
 ## The Cacheless Build
 
-There is nothing to clean: `fencei_req` stays 0. `fence.i` still commits in MEM and redirects to `pc + 4`, flushing the younger instructions (owner, 2026-11-25). Without the redirect, instructions already in the pipeline ran stale and riscv-arch-test `Zifencei` failed 2 of 6 signature words on the cacheless build.
+There is nothing to clean: `fencei_req` stays 0. `fence.i` still commits in MEM and redirects to `pc + 4`, flushing the younger instructions (Micro Architect, 2026-11-25). Without the redirect, instructions already in the pipeline ran stale and riscv-arch-test `Zifencei` failed 2 of 6 signature words on the cacheless build.
 
 ## The External Clean
 

@@ -1,7 +1,7 @@
 # ISSUE-001: 74 doc instantiation examples name modules with no .sv -- generated, planned, or fabricated?
 
 **Priority:** P2. Unknown split between harmless and real.
-**Status:** CLOSED 2026-09-27 -- the owner confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
+**Status:** CLOSED 2026-09-27 -- the Micro Architect confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
 **Status (as filed):** open 2026-09-26. Raised as an ISSUE, not a bug, because the
 classification is genuinely undetermined.
 

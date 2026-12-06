@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner ruling 2026-10-19 (architecture review): fp32 mode (one lane per
+Micro Architect ruling 2026-10-19 (architecture review): fp32 mode (one lane per
 32-bit line) turns the tile into a general vector engine for workloads
 beyond inference — signal processing, norms, anything that wants real
 mantissa width. Second format extension after int8 (TASK-004).
@@ -33,4 +33,4 @@ story; fp32 is the "compute vehicle" stretch.
 
 func_sel[8:7] = 2: fp32 single lane on the IEEE 754-2008 adder (ADDER_LATENCY), multiplier (MUL_LATENCY) and FMA, plus min/max/compare/relu/const and the fp32 activations; fp8 e4m3 added as format 3 alongside. Tests `fmt_fp32`, `mac_formats`, `reduce`, `act`, `cvt`.
 
-Verified: gate (82 cells) and func (184 cells, COVERAGE=1) through the area Makefile, four build configs (default, deep, flat, lean); testplan 25/25 scenarios VERIFIED (--strict). MAS 0.50 reconciled. Sequenced ahead of FPGA bring-up at the owner's request ("implement all of the features in the ALU-infer MAS AND PRD", 2026-10-20).
+Verified: gate (82 cells) and func (184 cells, COVERAGE=1) through the area Makefile, four build configs (default, deep, flat, lean); testplan 25/25 scenarios VERIFIED (--strict). MAS 0.50 reconciled. Sequenced ahead of FPGA bring-up at the Micro Architect's request ("implement all of the features in the ALU-infer MAS AND PRD", 2026-10-20).

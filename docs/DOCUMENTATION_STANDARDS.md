@@ -17,7 +17,7 @@ The `md_to_docx.py` tool parses the markdown and expects specific patterns to de
 ## Block Diagrams (binding, highest priority)
 
 All block / microarchitecture figures MUST follow the diagram house style
-fixed by the owner's reference (the classic DDR-MC course diagram), drawn in
+fixed by the Micro Architect's reference (the classic DDR-MC course diagram), drawn in
 graphviz `dot`. The binding rules and recipes — traceable flows, the flat
 wide-edge-up trapezium, transaction-class labels on every arrow, one boundary
 bar, `xlabel` for same-rank labels, the point-node scaffold for multi-crossing

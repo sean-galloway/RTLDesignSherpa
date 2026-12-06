@@ -56,7 +56,7 @@ run): basalt 22.0 cycles at depth 4 and at depth 16 alike, the bypass 8.3,
 which is the 8 W beats of a line. 22 is one allocating write's AW-to-B time,
 21 cycles at zero delay (`test_basalt_latency`). So basalt was running one
 write at a time. The lookup after `WLAST` was only part of each write's
-time. The owner chose the second write slot (2026-12-04).
+time. The Micro Architect chose the second write slot (2026-12-04).
 
 **The change** (`basalt_ctrl`, MAS 2.6): two write slots.
 - Three one-bit pointers alternate between the slots: AW, W (until
@@ -153,7 +153,7 @@ moved to an unbounded proof:
   stricter than the contract, not an RTL fault.
 - `cover_cold` now runs to depth 64 and reaches all 24 covers from reset
   (deepest `cp_vict_err`, step 61); at depth 40 it had reached 18.
-- T1 (data integrity at a tracked byte) is out of formal by the owner's
+- T1 (data integrity at a tracked byte) is out of formal by the Micro Architect's
   decision (2026-12-05): it is validated by focused FPGA tests if needed.
   Its last bounded result (12-03) was clean through step 24 (full
   environment) and 27 (narrowed); six k-induction attempts with data

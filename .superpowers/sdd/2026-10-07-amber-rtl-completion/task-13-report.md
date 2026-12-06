@@ -7,13 +7,13 @@ Commit: 0233b6a2d (formal/amber README); sdd docs commit follows
 
 ## Verdict
 
-DONE (owner ruling 2026-10-10). All eight task runs PASS: pf prove+cover,
+DONE (Micro Architect ruling 2026-10-10). All eight task runs PASS: pf prove+cover,
 victim prove+cover, snoop_resp prove+cover, control cover, control
 liveness prove, and the control safety prove — non-vacuous PASS
 (boolector, depth 126, bound 104, 68 min, run against the current disk
 state on 2026-10-09; files unchanged since). A final clean re-run of the
 safety prove (launched 2026-10-10 11:34) died silently at step 55, the
-third such death (see notes); per owner ruling the recorded PASS on
+third such death (see notes); per Micro Architect ruling the recorded PASS on
 identical content stands as the verdict rather than burning further
 hours on a loaded box. Gate PASS (checked=4 CURRENT=4). Step 4 PASS
 (274/274).
@@ -233,7 +233,7 @@ a PASS — see Toolchain findings.
 | amber_victim | z3 | cover | 25 | DONE (PASS) — `cp_load_clear_reload` @ step 4 | ~2s |
 | amber_snoop_resp | boolector (see note) | prove | 80 | DONE (PASS) | 28s |
 | amber_snoop_resp | boolector | cover | 60 | DONE (PASS) — `cp_cr_only_response` @ 7, `cp_back_to_back` @ 8, `cp_dt_response` @ 9 | <1s |
-| amber_control (safety, tag model) | boolector | prove | 126 | DONE (PASS) — non-vacuous (post fill-window fix), bound 104, recorded 2026-10-09 against current disk state (files unchanged since); final clean re-run (2026-10-10 11:34) died silently at step 55 (third death, notes c-d) — owner ruling 2026-10-10 accepts the recorded PASS as the verdict | 68 min with memory_map |
+| amber_control (safety, tag model) | boolector | prove | 126 | DONE (PASS) — non-vacuous (post fill-window fix), bound 104, recorded 2026-10-09 against current disk state (files unchanged since); final clean re-run (2026-10-10 11:34) died silently at step 55 (third death, notes c-d) — Micro Architect ruling 2026-10-10 accepts the recorded PASS as the verdict | 68 min with memory_map |
 | amber_control (liveness, model-free) | boolector | prove | 126 | DONE (PASS) — bound 104 (honest worst ~95; ~9% margin); 80 s with memory_map | 80s |
 | amber_control | boolector | cover | 80 | DONE (PASS) — all seven covers witnessed: cp_pf_grant @22, cp_pf_cd_beat @23, cp_pend_commit @32, cp_hits @35, cp_miss_rsp @36, cp_poisoned_lookup @39, cp_detour_drain @49 | 76s |
 
@@ -253,7 +253,7 @@ the recorded PASS) died silently a third time around 14:00: engine PIDs
 gone, log stops mid-step at step 55 with no FAIL line, box load >10 from
 unrelated workloads, no OOM evidence readable; cause unprovable, same
 mechanism class as (c). With the non-vacuous PASS already recorded on
-identical files, the owner ruled 2026-10-10 that it stands as the verdict
+identical files, the Micro Architect ruled 2026-10-10 that it stands as the verdict
 rather than re-running again.
 
 Engine note: the house pattern names `smtbmc z3`. On the two DUT-closure

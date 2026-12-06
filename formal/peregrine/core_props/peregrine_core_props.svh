@@ -2,7 +2,7 @@
 // projects/components/riscv-ip/peregrine-rv32im/rtl/top/peregrine_core.sv
 // before endmodule by formal/peregrine/core_props/Makefile (FLAT_SPLICE), so
 // the properties see the core's internal nets while the RTL carries no
-// assertions (owner rule).  riscv-ip/peregrine-rv32im TASK-001 stage 5.
+// assertions (Micro Architect rule).  riscv-ip/peregrine-rv32im TASK-001 stage 5.
 //
 // The predictor training rule (PRD §4.2, TASK-001 stage 3).  riscv-formal
 // cannot see it: the predictor never changes an architectural result, so a

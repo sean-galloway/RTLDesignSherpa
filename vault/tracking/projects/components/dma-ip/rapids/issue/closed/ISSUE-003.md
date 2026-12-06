@@ -25,7 +25,7 @@ a host cannot tell "not built" from "built and set to zero" -- it arms a monitor
 register, reads back exactly what it wrote, and concludes the monitor is
 configured. Read-back success is normally the strongest evidence a host has that
 configuration took, so the bus is affirmatively misleading rather than merely
-silent. Which of those two properties RAPIDS should keep is the owner's call,
+silent. Which of those two properties RAPIDS should keep is the Micro Architect's call,
 not mine.
 
 **What STREAM did, for reference.** Kept the address map identical and added a

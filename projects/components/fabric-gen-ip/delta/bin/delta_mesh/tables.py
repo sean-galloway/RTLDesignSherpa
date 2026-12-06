@@ -27,8 +27,8 @@ image is one entry per representable dst coordinate:
 ``2**(3*COORD_W)`` entries (64 at COORD_W=2).
 
 Port list (Task 6c pin, 9 ports): the six axis ports, P_DIA (index 6) --
-the tetrad diagonal-mate link, owner addition 2026-10-15 -- P_DIA2 (index
-7) -- the inter-tetrad diagonal link, owner addition 2026-10-15 -- and
+the tetrad diagonal-mate link, Micro Architect addition 2026-10-15 -- P_DIA2 (index
+7) -- the inter-tetrad diagonal link, Micro Architect addition 2026-10-15 -- and
 P_LOCAL (index 8). P_LOCAL's index MOVED from 7 to 8 when P_DIA2 landed;
 every harness/TB/generate-loop references the tables.py PORT_IDS single
 source of truth.
@@ -168,7 +168,7 @@ def default_dor_image(cfg: DeltaMeshConfig) -> list[TableEntry]:
     return image
 
 
-# Standard fabric mode catalog (spec sec. 5.4, owner-confirmed
+# Standard fabric mode catalog (spec sec. 5.4, Micro Architect-confirmed
 # 2026-10-13; modes 9-10 added 2026-10-15). Mode 0 is the custom per-cell
 # RAM tables (power-on default); modes 1-10 are generator-emitted images
 # selected by the cell's r_mode register -- a mux in front of the

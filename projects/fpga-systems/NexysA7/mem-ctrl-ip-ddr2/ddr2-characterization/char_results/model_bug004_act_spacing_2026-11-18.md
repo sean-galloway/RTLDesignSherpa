@@ -1,6 +1,6 @@
 # The ACT spacing was a count, not a pipeline: mc_global_timers N -> N (memory-controllers BUG-004, 2026-11-18)
 
-**Question (owner):** "bank inter-leave sucking this badly seems wrong. why is
+**Question (Micro Architect):** "bank inter-leave sucking this badly seems wrong. why is
 that?" -- the granite SKU's `bank_interleave` preset at 238 MB/s of an 800 MB/s
 peak on the board, and the model 15 percent under even that (MC-021 step 1).
 

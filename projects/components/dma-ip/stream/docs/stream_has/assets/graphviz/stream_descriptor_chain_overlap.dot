@@ -1,7 +1,7 @@
 // STREAM descriptor-chain overlap (replaces an ASCII sketch). Schematic
 // timeline, not to scale. Source of truth: the chaining and read-ahead
 // prefetch text of ch05_performance/01_throughput.md.
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

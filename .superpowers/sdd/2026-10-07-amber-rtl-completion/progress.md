@@ -37,7 +37,7 @@
   pending-clear corner, M_I as scoreboard initial-condition)
 - WATCH: foreign lane's error_injector.sv lost from worktree; recoverable via
   git diff 8b87f3917 4f9898bb6 -- projects/components/utility-ip/misc/rtl/
-  error_injector.sv (dangling commits 4f9898bb6/a489203d7) - owner informed
+  error_injector.sv (dangling commits 4f9898bb6/a489203d7) - Micro Architect informed
 - Task 3: complete (commits 726994dda..dafb853cd, review approved 0 C/I;
   control FSM oracle-lockstep green both geometries ~664k checks)
   minors carried: (1) T4 decides whether CLEAN_UNIQUE upgrades arm pf per
@@ -299,14 +299,14 @@
   DONE line: report safety row, formal/amber/README.md commit, review seat.
 - Deep-research memo: cod-riscv-uarch-alignment.md landed in 95ee1c8fe (the
   memo half of that commit); amber-vs-books full pass still queued for T14.
-- T13 CLOSE-OUT (2026-10-10, owner ruling): safety prove verdict ACCEPTED —
+- T13 CLOSE-OUT (2026-10-10, Micro Architect ruling): safety prove verdict ACCEPTED —
   the non-vacuous recorded PASS (boolector, depth 126, bound 104, 68 min, run
   against current disk state; files unchanged since) stands as the task
   verdict. Final clean re-run bash-18r0rtyg9 (launched 11:34) died silently
   ~14:00 at step 55 — INCIDENT #3 (engine PIDs gone, log stops mid-step, no
   FAIL line; box load >10 from unrelated workloads, no OOM evidence readable;
   cause unprovable, mechanism class = the dir-deletion family of (c)).
-  Owner ruling: stop re-running on this loaded box; recorded PASS on
+  Micro Architect ruling: stop re-running on this loaded box; recorded PASS on
   identical content is final. Commits: 0233b6a2d (formal/amber README,
   pathspec, provenance per the 95ee1c8fe incident fix-forward) + sdd docs
   commit (report verdict block, safety row, note (d), this ledger).
@@ -336,14 +336,14 @@
   unclaimed, not free). Index note: the first fix commit attempt hit a
   shared-trunk index-write race (another session staging mem-ctrl files
   concurrently); commit object landed, index re-synced after. Re-review:
-  agent-101 resumed on the delta. OPEN: owner decision on a fresh on-disk
+  agent-101 resumed on the delta. OPEN: Micro Architect decision on a fresh on-disk
   depth-126 safety run — the repo now reproduces the config; the recorded
   PASS already covers the content.
 - T13 REVIEW R1 RE-REVIEW (agent-101): APPROVED with 1 nit. All 8 findings
   RESOLVED; cross-checks consistent (sby/report/README agree on safety 126 /
   cover 80, engines boolector, fill window 12 non-vacuous). Nit: report
   section heading still said "depths are 60 and 126" — fixed editorially in
-  this commit. Owner ruling 2026-10-10: no fresh on-disk safety run; the
+  this commit. Micro Architect ruling 2026-10-10: no fresh on-disk safety run; the
   recorded non-vacuous PASS stands and the repo now reproduces its config.
   TASK 13 COMPLETE. Commits: 69db03018 (config), 5374b299c (report+ledger),
   this commit (nit + final ledger).

@@ -41,7 +41,7 @@ serial `t_ripple + t_prefix` a naive mixed scheme would pay. This is the
 single-tree form of the carry-select idea (Bedrij 1962).
 
 The combination — serial ripple bottom, parallel tree top, single boundary
-mux — is a hybrid ALU practice passed down to this repo's owner from a senior
+mux — is a hybrid ALU practice passed down to the Micro Architect from a senior
 ALU designer (private communication), recommended "even on ASICs": short
 carry chains age better than deep prefix trees at the low end, and the tree
 only earns its area where the carry would actually have to travel.
@@ -96,7 +96,7 @@ parameter sweep on the core.
 - Kogge, P.M., Stone, H.S. "A Parallel Algorithm for the Efficient Solution of a General Class of Recurrence Equations." *IEEE Transactions on Computers*, C-22(8), Aug. 1973. DOI: [10.1109/TC.1973.5009159](https://doi.org/10.1109/TC.1973.5009159) — the upper prefix network (local PDF in `rtl/math/references/`).
 - Brent, R.P., Kung, H.T. "A Regular Layout for Parallel Adders." *IEEE Transactions on Computers*, C-31(3), Mar. 1982. DOI: [10.1109/TC.1982.1675982](https://doi.org/10.1109/TC.1982.1675982) — the prefix-addition framework the tree is built in (local PDF in `rtl/math/references/`).
 - Deschamps, J.-P., Sutter, G.D., Cantó, E. *Guide to FPGA Implementation of Arithmetic Functions*, Springer (LNEE 149), 2012, ch. 7 — measured evidence that FPGA carry chains favor short ripples over logarithmic trees except at large N (secondary source; indexed in `rtl/math/references/README.md`).
-- The specific ripple-low/tree-high single-tree hybrid is repo practice (owner, private communication from a senior ALU designer); no peer paper claiming this exact combination is known to us — recorded here to attribute the practice honestly.
+- The specific ripple-low/tree-high single-tree hybrid is repo practice (Micro Architect, private communication from a senior ALU designer); no peer paper claiming this exact combination is known to us — recorded here to attribute the practice honestly.
 
 ## Navigation
 

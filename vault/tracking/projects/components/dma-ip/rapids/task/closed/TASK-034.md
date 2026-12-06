@@ -1,12 +1,12 @@
 # TASK-034: rapids-g -- gatling sequences the schedulers
 
 **Priority:** P2
-**Status:** closed -- 2026-10-22; started 2026-10-21, plan approved by the owner
+**Status:** closed -- 2026-10-22; started 2026-10-21, plan approved by the Micro Architect
 **Owner:** sean galloway
 
 ## Why
 
-Owner 2026-10-21: "make a rapds-g version that uses gatling instead of the scheduler FSM and as much of the scheduler code as possible. in the rtl have fub_g/macro_g/top_g. Strive for one gatling being shared by 4-8 schedulers." Follow-up: "I thought Gatling could do the next address calculations."
+Micro Architect 2026-10-21: "make a rapds-g version that uses gatling instead of the scheduler FSM and as much of the scheduler code as possible. in the rtl have fub_g/macro_g/top_g. Strive for one gatling being shared by 4-8 schedulers." Follow-up: "I thought Gatling could do the next address calculations."
 
 ## What
 

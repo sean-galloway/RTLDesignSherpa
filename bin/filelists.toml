@@ -137,7 +137,7 @@ filelist_dirs = ["projects/components/cache-ip/basalt-wb-l2/rtl/filelists"]
 [[area]]
 name = "cache-common"
 kind = "library"
-# cache-ip family shared home, created 2026-10-11 (owner directive): the MESI
+# cache-ip family shared home, created 2026-10-11 (Micro Architect directive): the MESI
 # L1 core that amber and jet both inherit -- l1_pkg, the l1_core leaf
 # FUBs, and l1_core itself, with their filelists. Module names keep the
 # amber_ prefix (a rename, if ever wanted, is its own task). The integration

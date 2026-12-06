@@ -8,7 +8,7 @@
 // Purpose: HIVE-C's core, its two 32 KB block-RAM banks (I-mem at
 //          0x0000_0000, D-mem at 0x0000_8000) and the kestrel-pattern
 //          AXI4-Lite load-then-run window (MAS ch02 hive_c_controller,
-//          owner decision 2026-10-13).  The core is selected by CORE_FLAVOR;
+//          Micro Architect decision 2026-10-13).  The core is selected by CORE_FLAVOR;
 //          everything outside the core glue is flavor-independent.
 //
 // Documentation: projects/components/compute-eng-ip/hive/docs/hive_mas/ch02_blocks/02_hive_c_controller.md

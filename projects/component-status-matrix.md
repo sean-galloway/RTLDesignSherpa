@@ -34,7 +34,7 @@ design.
 | --- | --- |
 | **IP** | Active development toward qualification: README/PRD says draft/active, RTL is still landing, or the qualification campaign itself is in progress |
 | **NS** | Scaffold only: README/PRD/spec with no RTL, or `.gitkeep` shells |
-| **Done** | Qualified: RTL + DV + docs present, board validation or owner-confirmed 1.0. **Open issue-tracked follow-ups do not demote a Done component** — post-1.0 work is the normal steady state, not "in progress" (owner rule, 2026-10-11) |
+| **Done** | Qualified: RTL + DV + docs present, board validation or Micro Architect-confirmed 1.0. **Open issue-tracked follow-ups do not demote a Done component** — post-1.0 work is the normal steady state, not "in progress" (Micro Architect rule, 2026-10-11) |
 
 ## IP — active development
 
@@ -75,28 +75,28 @@ design.
 
 | Component | Evidence | Notes |
 | --- | --- | --- |
-| dma-ip/rapids | Owner-confirmed Done 2026-10-11; byte-granular RTL + DV landed | PRD still says "validation in progress" — see note 1 |
-| dma-ip/stream | Owner-confirmed Done 2026-10-11; README "95%"; HAS/MAS present; Genesys-2 campaign complete | README "final integration pending" — see note 1 |
-| ecc-ip/bch | Owner-confirmed 1.0; Genesys-2 board validation complete | README doc revs still say v0.1 — see note 1 |
-| ecc-ip/reed-solomon | Owner-confirmed 1.0; Genesys-2 board validation complete | README has stale "no RTL yet" line — see note 1 |
+| dma-ip/rapids | Micro Architect-confirmed Done 2026-10-11; byte-granular RTL + DV landed | PRD still says "validation in progress" — see note 1 |
+| dma-ip/stream | Micro Architect-confirmed Done 2026-10-11; README "95%"; HAS/MAS present; Genesys-2 campaign complete | README "final integration pending" — see note 1 |
+| ecc-ip/bch | Micro Architect-confirmed 1.0; Genesys-2 board validation complete | README doc revs still say v0.1 — see note 1 |
+| ecc-ip/reed-solomon | Micro Architect-confirmed 1.0; Genesys-2 board validation complete | README has stale "no RTL yet" line — see note 1 |
 | fabric-gen-ip/lattice-apbx-xbar | README/PRD "Production Ready" v1.0; formal harnesses; 9/9 tests, >750 transactions | lattice HAS/MAS/GAS v1.2 |
-| fabric-gen-ip/bridge | Owner-confirmed Done 2026-10-11; 1.0 + AXI3 support; HAS/MAS v1.9 | Follow-ups #98/#99 + TASK-014/015/016 tracked as issues — see note 2 |
+| fabric-gen-ip/bridge | Micro Architect-confirmed Done 2026-10-11; 1.0 + AXI3 support; HAS/MAS v1.9 | Follow-ups #98/#99 + TASK-014/015/016 tracked as issues — see note 2 |
 | legacy-ip/retro_legacy_blocks | README "Version: 1.0", 10 shipped address windows | RLB TOP MAS v1.0 + per-block MAS |
 | riscv-ip/common-rv32i | Pulled out of kestrel 2026-10-22: rv32i_pkg + rv32i_decode / rv32i_imm_gen / rv32i_alu with their unit tests (gate/func green); consumed by kestrel and gatling through $RV32I_COMMON_ROOT | The RV32I ISA vocabulary and combinational ISA blocks shared by the kestrel-contract cores |
 | riscv-ip/kestrel-rv32i | rv32ui battery 42/42 spike lockstep; riscv-formal 42/42; doc book v0.1 | KESTREL HAS/MAS v0.1 |
-| riscv-ip/gatling-rv32i | PRD v0.1 scaffold (2026-10-17, owner-authored); docs shells (barrel_model study, HAS, MAS) | Tetrad compute engine: barrel RV32I + Xcell (CFG/POP/PUSH/ECTX), 4 contexts = 4 cells; would replace the cell ALU+FSM block — **deferred 2026-10-18** (owner: the cell is fully defined and working first, then gatling/tetrad is shaped); the bf16 alu-infer stays (cell PRD v0.3); open conflicts tracked in vault TASK-001 |
+| riscv-ip/gatling-rv32i | PRD v0.1 scaffold (2026-10-17, Micro Architect-authored); docs shells (barrel_model study, HAS, MAS) | Tetrad compute engine: barrel RV32I + Xcell (CFG/POP/PUSH/ECTX), 4 contexts = 4 cells; would replace the cell ALU+FSM block — **deferred 2026-10-18** (Micro Architect: the cell is fully defined and working first, then gatling/tetrad is shaped); the bf16 alu-infer stays (cell PRD v0.3); open conflicts tracked in vault TASK-001 |
 | utility-ip/converters | README "Production Ready" v1.2; converter MAS v1.9; AXI3 suite landed | AxLOCK fix tracked as #98 — see note 2 |
 | utility-ip/misc | README "Five complete utility modules" v1.2 | Includes the error injector |
 
 ## Notes
 
-1. **README lag** — bch, reed-solomon, stream, and rapids are owner-confirmed
+1. **README lag** — bch, reed-solomon, stream, and rapids are Micro Architect-confirmed
    Done, but their READMEs/PRDs still self-report draft/pending ("v0.1 doc
    revs", "no RTL yet", "95%, final integration pending", "validation in
    progress"). A README status pass on those four would bring the
    self-reports in line with the matrix.
 2. **Post-1.0 follow-ups** — bridge (#98, #99, TASK-014/015/016) and
-   converters (#98) carry open, issue-tracked follow-ups. Per the owner
+   converters (#98) carry open, issue-tracked follow-ups. Per the Micro Architect's
    rule, tracked follow-ups on a qualified component do not demote its
    status; the issues are the tracking system working as intended.
 3. **rapids-beats** — no longer a separate tree; retained inside rapids as

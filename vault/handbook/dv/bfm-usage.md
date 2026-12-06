@@ -380,7 +380,7 @@ against a real memory are covered on the board (MIG, the AXI BRAM
 controller). **Give a memory-model slave aligned INCR only, or model the
 burst yourself in the test** -- and do not read a FIXED / WRAP failure there
 as a DUT bug. Fixing it is an RDS-DV change with ~80 consumers; it needs the
-owner's go-ahead first.
+Micro Architect's go-ahead first.
 
 
 ## A cycle checker samples AFTER the falling edge (2026-10-25)

@@ -1,7 +1,7 @@
 // Lattice reset sequence (replaces an ASCII sketch). Phase timeline.
 // Source of truth: ch04_interfaces/03_clock_reset.md and ALWAYS_FF_RST in
 // rtl/amba/includes/reset_defs.svh (asynchronous assert in every build).
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

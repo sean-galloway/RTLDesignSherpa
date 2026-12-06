@@ -32,9 +32,9 @@ SALP overlaps accesses to different subarrays of the same bank; it is model-only
 
 ## Self-refresh / power-down scheduling
 
-Unblock condition (spec §6): *reverses the recorded 2026-09-30 HAS decision (dormant `powerdown_ctrl`/`dfi_signal_pack`); re-opened only by the owner.*
+Unblock condition (spec §6): *reverses the recorded 2026-09-30 HAS decision (dormant `powerdown_ctrl`/`dfi_signal_pack`); re-opened only by the Micro Architect.*
 
-This mode is explicitly excluded by the 2026-09-30 HAS decision. It may be re-opened only by the owner of that decision.
+This mode is explicitly excluded by the 2026-09-30 HAS decision. It may be re-opened only by the Micro Architect of that decision.
 
 ## Done when
 

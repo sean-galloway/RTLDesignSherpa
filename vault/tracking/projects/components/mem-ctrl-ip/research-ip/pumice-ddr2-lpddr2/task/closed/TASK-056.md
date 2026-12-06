@@ -1,6 +1,6 @@
 # TASK-056: granite pick core, bank timers, CSR -- the three of the 5.15 list
 
-> Source: owner, 2026-10-24, on the list closing TASK-055: "Do 1/2/3 now."
+> Source: Micro Architect, 2026-10-24, on the list closing TASK-055: "Do 1/2/3 now."
 > (1) the pick core, 5 009 ASAP7 cells and never attributed below the block;
 > (2) the bank timers, eight copies of five 8-bit counters for timings that
 > never exceed 7 at this clock; (3) a granite CSR map that was pumice's 66

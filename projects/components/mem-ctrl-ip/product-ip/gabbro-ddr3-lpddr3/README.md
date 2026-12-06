@@ -31,7 +31,7 @@ The v3 product SKU, built from the common stack proven on
 | Generation | v3 (DDR3 / LPDDR3 unified) |
 | DFI plane | `mc_dfi_3p1_plane` |
 | Source rock | [`scoria-ddr3-lpddr3`](../../research-ip/scoria-ddr3-lpddr3/) — RTL complete, sim-verified |
-| Board target | Owner Kintex-7 board (planned, shared with the LPDDR2/3/4 bring-up plan) — TBD |
+| Board target | Micro Architect's Kintex-7 board (planned, shared with the LPDDR2/3/4 bring-up plan) — TBD |
 | Status | **Scaffold (2026-10-11)** — not built |
 
 ## Configuration intent

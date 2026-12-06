@@ -92,7 +92,7 @@ the chapter where it lives:
 | Result batch size (`EMIT_BATCH_X`) | Configurable, default 4 | Amortizes header overhead while respecting the 16-flit strap |
 | Packetizer flush conditions | Batch-full OR `CTRL.flush-and-send` | Simple, deterministic; idle-timeout and end-of-job flush are deferred |
 | Strap counter default | 16 flits | Mirrors the Hive default `TILE_LAND_FLITS`; restored by RAPIDS `credit`/`add` returns |
-| Local-port data width (slice 2/3) | Delta `DATA_WIDTH` (64b today) | Beat-chained header rule (owner ruling 2026-10-18): the 128-bit tile header spans the first `ceil(128/DW)` payload beats, LSB-first; no widening, no width conversion. Supersedes the 0.10 draft's 128-bit local port |
+| Local-port data width (slice 2/3) | Delta `DATA_WIDTH` (64b today) | Beat-chained header rule (Micro Architect ruling 2026-10-18): the 128-bit tile header spans the first `ceil(128/DW)` payload beats, LSB-first; no widening, no width conversion. Supersedes the 0.10 draft's 128-bit local port |
 
 : Table 1.1: Summary of MAS decisions
 

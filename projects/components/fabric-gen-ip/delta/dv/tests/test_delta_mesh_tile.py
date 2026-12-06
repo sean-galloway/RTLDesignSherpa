@@ -5,7 +5,7 @@
 # delta_mesh_fabric_4x4x1 (generated at run time: --topology mesh
 #  --cells-x 4 --cells-y 4 --cells-z 1 --user-width 64), through the
 #  flattening harness dv/tb/delta_mesh_fabric_4x4_th.sv. Task 6c
-#  (owner addition 2026-10-15): the 4x4x1 fabric is ONE tile, the K4-of-
+#  (Micro Architect addition 2026-10-15): the 4x4x1 fabric is ONE tile, the K4-of-
 #  tetrads unit (spec sec. 5.4 mode 10, sec. 2.2 P_DIA2).
 #
 #   tile_one_hop  (a) the two diagonal-tetrad corner pairs

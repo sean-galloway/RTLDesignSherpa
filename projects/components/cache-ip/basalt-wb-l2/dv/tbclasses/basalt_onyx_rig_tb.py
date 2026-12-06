@@ -17,7 +17,7 @@ two backdoor methods to see memory as the bus would:
 
 - peek: a valid way in basalt's tag array; else a victim entry holding the
   line (its RAM once copied, the array before); else the sdpram. basalt's
-  owner rules (T5, proven in step 4) keep the first two exclusive.
+  Micro Architect rules (T5, proven in step 4) keep the first two exclusive.
 - poke: the sdpram, and any copy basalt holds (once its reset sweep is
   done; before that it holds nothing).
 

@@ -22,7 +22,7 @@
 //     (4..16; the per-context register block and the CTRL run/halted
 //     fields bound it above, and the bank field must fit below the
 //     register address bit -- checked at elaboration).
-//   - Program placement (PRD 7 item 3, owner 2026-10-21): each context has
+//   - Program placement (PRD 7 item 3, Micro Architect 2026-10-21): each context has
 //     its own program/data region -- bank {ctx} of the array, MEM_WORDS
 //     words (16 KB) -- and sees it at every address (the bank index is
 //     the context, never an address bit, so all four run images linked at

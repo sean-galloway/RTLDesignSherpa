@@ -2,7 +2,7 @@
 
 > Source: the measurement in report 5.11 (TASK-050): both storage backends
 > spent most of their LUTs materialising row + column in 32 head records per
-> cycle, and the owner's standing goal is granite's area against LiteDRAM.
+> cycle, and the Micro Architect's standing goal is granite's area against LiteDRAM.
 > Related: TASK-050 (the FIFO store this lands on), recovery plan section
 > 2.4 (the plane contract).
 

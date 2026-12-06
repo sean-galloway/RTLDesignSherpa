@@ -32,7 +32,7 @@ memory exposed it.
   the capture. A test that taps the monitor port proves the monitor and nothing
   downstream of it.
 
-- Closed 2026-10-30 (owner: "fix all of it so new packet types can be seen
+- Closed 2026-10-30 (Micro Architect: "fix all of it so new packet types can be seen
   at all"): the filter in both group cores and the formal model is now
   `case (filter_family(pkt_protocol))` with NO hard-drop default.
   `ocelus_common_pkg::filter_family()` is the one source, mirrored by

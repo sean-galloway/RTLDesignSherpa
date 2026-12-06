@@ -3,7 +3,7 @@
 > deltas list
 
 **Priority:** P2
-**Status:** closed 2026-10-04 — completed and owner-directed (pre-RTL creation pass)
+**Status:** closed 2026-10-04 — completed and Micro Architect-directed (pre-RTL creation pass)
 **Owner:** TBD
 
 Three deltas between the research index and the andesite books, one of them a
@@ -15,8 +15,8 @@ direct conflict with the settled design point:
    still carries `dfi_cke` for DDR4; the LPDDR4 CA path must encode
    CKE-equivalent state). Books' dormant/power-down story (HAS Ch 3.1)
    interacts.
-2. **Bank count — RESOLVED 2026-10-04 (owner ruling).** The research index
-   claimed bank groups for LPDDR4; the owner ruled it wrong — bank groups
+2. **Bank count — RESOLVED 2026-10-04 (Micro Architect ruling).** The research index
+   claimed bank groups for LPDDR4; the Micro Architect ruled it wrong — bank groups
    come online with DDR5/LPDDR5, and the andesite design point (8 banks per
    channel, no bank groups, grep-gated across the books) stands. The index
    has been corrected in place (`/mnt/data/github/dfi-specs/lpddr4/index.md`,

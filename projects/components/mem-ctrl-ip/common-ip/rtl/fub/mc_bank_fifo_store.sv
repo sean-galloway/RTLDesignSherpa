@@ -49,7 +49,7 @@
 //          core fires the head record, or in the one cycle after a pop (the
 //          record's registered latency) the second record, which by then is
 //          the head (mc_cmd_arb_bank, r_shadow). Each (direction, bank) queue is
-//          a gaxi_age_fifo_sync (2026-10-25, owner's choice over the linked
+//          a gaxi_age_fifo_sync (2026-10-25, Micro Architect's choice over the linked
 //          list it replaces): the entry is {same-row-as-previous, slot}, the
 //          FIFO exposes its head and the two entries behind it (PEEK = 2),
 //          which is exactly what the records read -- head, second, and the
@@ -137,7 +137,7 @@ module mc_bank_fifo_store
     // unissued read entry takes no slot and no ticket of its own -- the plane
     // allocates it as a SHADOW of that entry's ticket (mc_rd_return_ring)
     // and the one DRAM burst returns twice. Different ids never combine
-    // (owner's rule, 2026-11-03): two ids are two requestors. 0 = every access
+    // (Micro Architect's rule, 2026-11-03): two ids are two requestors. 0 = every access
     // its own entry.
     parameter bit MERGE_EN           = 1'b0,
     parameter bit HEAD2_EN           = 1'b1,// 0 = one head record per bank: head2 outputs are constant 0, and the pick

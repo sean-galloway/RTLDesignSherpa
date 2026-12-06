@@ -6,13 +6,13 @@
 
 ## Why
 
-Owner 2026-10-19: delta may interleave and reorder packets. Today's sink
+Micro Architect 2026-10-19: delta may interleave and reorder packets. Today's sink
 landing frames packets in arrival order, so a cell must wait for every
 credit back before its next packet (RAPIDS MAS O4, the interim rule,
-f57b79a23). Owner direction: RAPIDS keeps per-sender transfer state and
+f57b79a23). Micro Architect direction: RAPIDS keeps per-sender transfer state and
 places flits by information each flit carries. Debug from cells, tetrads
 and nodes is MonBus only, on its own per-level AXI4-Lite tree (TILE_SPEC 5,
-owner 2026-10-19), never on the fabric; the MonBus class 2 pencilled in
+Micro Architect 2026-10-19), never on the fabric; the MonBus class 2 pencilled in
 earlier the same day is retired, and nodes never send into RAPIDS.
 
 ## Mechanism (RAPIDS MAS, Tile Packet Header, Interleaved and Out-of-Order Intake)
@@ -34,7 +34,7 @@ throughput table in the MAS.
 
 ## Remaining
 
-1. delta: carry the tag on body flits (tuser / CXS user); owner sign-off.
+1. delta: carry the tag on body flits (tuser / CXS user); Micro Architect sign-off.
 2. TILE_SPEC 11: the tag (TILE_SPEC is peer-dirty; not edited here).
 3. RTL: `rapids_tile_hdr_rx` keyed by sender, `rapids_tile_landing` as an
    indexed ring, the header's class-0 return moved from arrival to drain.

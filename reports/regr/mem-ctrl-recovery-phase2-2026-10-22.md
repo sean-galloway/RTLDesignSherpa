@@ -1,7 +1,7 @@
 # mem-ctrl recovery — Phase 2 report (2026-10-22)
 
 Plan: `docs/superpowers/plans/2026-10-21-mem-ctrl-recovery.md` §3 Phase 2.
-Tree: shared `main`, HEAD at start d40415a17 (Phase 1). Owner's go: "do phase
+Tree: shared `main`, HEAD at start d40415a17 (Phase 1). The Micro Architect's go: "do phase
 2. once pumice and granite are clean, we will worry about scoria and andesite."
 
 ## 1. What landed
@@ -91,7 +91,7 @@ and at the refresh-adjusted floor.
 | LiteDRAM, same harness (2026-09) | 304 | 386 | 5 (no tRTP counter) |
 | BANK_PICK | 311.3 | 387.6 | 5 (1012 of 1024 rows) |
 
-Parity: rd +0.4%, wr +2.4% -- inside the owner's 1-2% criterion for rd, above
+Parity: rd +0.4%, wr +2.4% -- inside the Micro Architect's 1-2% criterion for rd, above
 it for wr. The one-cycle rd->PRE hop at tRTP = 1 is the direct hint load (a
 hop shorter than the pipe).
 

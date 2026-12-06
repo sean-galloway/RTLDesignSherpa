@@ -246,7 +246,7 @@ localparam int VC_W       = (NUM_VC > 1) ? $clog2(NUM_VC) : 1;
 // Input buffers: the house gaxi_skid_buffer elastic buffer
 // (DEPTH=4). Skid buffers are flops-only by construction --
 // no memory-style knob exists -- so the 'sram vs reg' question
-// does not arise here (owner rule 2026-10-16: mesh input
+// does not arise here (Micro Architect rule 2026-10-16: mesh input
 // buffers stay shallow and always flop-implemented; #118).
 // The fall-through (empty-buffer bypass) also removes one
 // cycle of head visibility latency vs a registered FIFO.

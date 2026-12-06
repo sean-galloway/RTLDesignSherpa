@@ -304,7 +304,7 @@ async def cocotb_test_disabled_class_not_marked(dut):
     asserted that a disabled class's slot must stay UNREPORTED. That
     guaranteed the slot was never freed, which is precisely the leak that
     wedged the monitor after ~MAX_TRANSACTIONS runtime-disabled events
-    (table pins at MAX, block_ready low forever). The owner-decided contract
+    (table pins at MAX, block_ready low forever). The Micro Architect-decided contract
     is now: auto-retire is CONTINUOUS over both compiled-out and
     runtime-disabled classes -- the slot is marked reported (freed by
     trans_mgr) with no packet emitted, and the emission counters must NOT
@@ -927,7 +927,7 @@ def test_axi_monitor_pktgen_timeout_starvation(request):
 # queue in dropped_count. Measured, then the accounting is asserted:
 #     timeouts generated (1) == timeouts delivered + drops reported/pending
 # and the class counts are logged for the TASK-002 record. Whether a lost
-# timeout under a 100% error duty is acceptable is the owner's call; the
+# timeout under a 100% error duty is acceptable is the Micro Architect's call; the
 # number is what this test produces.
 # ---------------------------------------------------------------------------
 LITE_ERR_EVENT_DROPPED = 0xE
@@ -1054,7 +1054,7 @@ async def cocotb_test_timeout_starvation_monlite(dut):
         f"{pending} pending = {accounted}: the lite lost an event it did not count")
     assert by_class.get(PKT_COMPLETION, 0) == 1, "the victim's clean completion did not arrive"
     # A timeout lost to the flood is COUNTED, never silent -- that is the contract
-    # this measures. Delivery under duty 1 is the owner's call (see TASK-002).
+    # this measures. Delivery under duty 1 is the Micro Architect's call (see TASK-002).
     if not tmo_for_victim:
         assert drop_reported + pending >= 1, "the victim's timeout neither arrived nor was counted as dropped"
 

@@ -6,7 +6,7 @@
 on these cells that neither bitstream causes; MC-032 recorded one as an
 "unexplained loss". Until the mechanism is named, a board A/B on pumice has
 to compare these cells within one programming, or not at all.
-**Status:** CLOSED 2026-12-05, no action (owner)
+**Status:** CLOSED 2026-12-05, no action (Micro Architect)
 **Owner:** TBD
 
 ## The observation

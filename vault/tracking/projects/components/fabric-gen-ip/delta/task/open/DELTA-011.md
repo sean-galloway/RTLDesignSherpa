@@ -4,20 +4,20 @@
 **Status:** open
 **Owner:** sean galloway
 
-Owner direction 2026-10-18 (TILE_SPEC 11.14): delta MUST be able to send
+Micro Architect direction 2026-10-18 (TILE_SPEC 11.14): delta MUST be able to send
 result data to `level` 3, RAPIDS. When gatling detects a flush-to-memory
 condition it commands each cell's drain controller, which pushes the cell's
 result memory out as write packets to `{ext 0, level 3}`.
 
 Today delta routes on `{X, Y, Z}` only. A packet reaches the tile I/O only if
 its sender writes the attach cell's delta coordinate into delta's header. A
-delta node never originates a packet (owner direction 2026-10-18; DELTA-012),
+delta node never originates a packet (Micro Architect direction 2026-10-18; DELTA-012),
 so every packet to level 3 comes from a cell or a control core.
 
 ## What to build
 
 1. Interim (flat mesh): no delta change. Gatling tells the cell the
-   destination (owner direction 2026-10-18), including the attach cell's
+   destination (Micro Architect direction 2026-10-18), including the attach cell's
    delta coordinate, and the cell writes it into delta's header like any
    other local-port packet. The done-when test below still applies.
 2. Permanent: delta's head-flit header gains `level` and `ext` (TILE_SPEC

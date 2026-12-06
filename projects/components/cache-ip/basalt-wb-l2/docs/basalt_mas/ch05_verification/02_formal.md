@@ -23,7 +23,7 @@
 
 # Formal Properties
 
-`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every property group is proven unbounded: k-induction with asserted, mutation-checked helper invariants (`ap_inv_*`), or abc pdr. T1 data integrity is not proven formally (owner, 2026-12-05); it is validated by focused FPGA tests if needed.
+`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every property group is proven unbounded: k-induction with asserted, mutation-checked helper invariants (`ap_inv_*`), or abc pdr. T1 data integrity is not proven formally (Micro Architect, 2026-12-05); it is validated by focused FPGA tests if needed.
 
 ## Environment
 

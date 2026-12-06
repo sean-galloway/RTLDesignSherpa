@@ -132,7 +132,7 @@ re-checked, not assumed).
 | ChargeCache | research | BUG-003 timing headroom — it makes the arbiter cone hotter, the opposite of what the 100 MHz closure needs now |
 | PARA / Rowhammer targeted refresh | research | after a bitstream exists, with a Rowhammer test methodology; adjacency tracking is its own design |
 | SALP | model-only | belongs to andesite (DDR4/LPDDR4) per the task's own split |
-| Self-refresh / power-down scheduling | excluded by decision | reverses the recorded 2026-09-30 HAS decision (dormant `powerdown_ctrl`/`dfi_signal_pack`); re-opened only by the owner |
+| Self-refresh / power-down scheduling | excluded by decision | reverses the recorded 2026-09-30 HAS decision (dormant `powerdown_ctrl`/`dfi_signal_pack`); re-opened only by the Micro Architect |
 
 ## 7. Risks
 

@@ -3,7 +3,7 @@
 // ch03_interfaces/01_top_level.md (hold and settle counts), rtl/pit_8254/
 // pit_core.sv and pit_counter.sv (ALWAYS_FF_RST: async assert) and pit_regs.sv
 // (PeakRDL: plain always_ff, synchronous reset).
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

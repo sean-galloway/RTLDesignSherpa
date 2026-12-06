@@ -40,7 +40,7 @@ Single VexRiscv RISC-V processor serving as the global coordinator.
 | Core | VexRiscv "Small" configuration |
 | ISA | RV32IM (no compressed, no floating point) |
 | Pipeline | 5-stage |
-| Frequency | 75 MHz, the HIVE target for every domain (owner, 2026-11-25) |
+| Frequency | 75 MHz, the HIVE target for every domain (Micro Architect, 2026-11-25) |
 | Memory | 32 KB tightly-coupled I-mem + 32 KB tightly-coupled D-mem (BRAM) |
 | External interfaces | UART/AXI4-Lite slave (host), AXIS master (CDA injection), control network master (engine monitor) |
 
@@ -67,7 +67,7 @@ its contexts take turns, one pipeline step each, so each context retires
 one instruction every four cycles and the core retires one per cycle while
 all four run. Context *n* monitors compute engine *n*. This replaces the
 v0.2 design of sixteen SERV bit-serial cores, one per tile of a 4x4 mesh
-(owner, 2026-11-25).
+(Micro Architect, 2026-11-25).
 
 **Key specifications:**
 

@@ -13,7 +13,7 @@ the control cores and RAPIDS agree. Nothing yet records which values RAPIDS
 uses, how the Hive learns them, or that the spec's status section still
 says the straps are not built.
 
-## Working values (best guess 2026-10-19; owner: they probably won't change)
+## Working values (best guess 2026-10-19; Micro Architect: they probably won't change)
 
 The RAPIDS straps are fixed at build time, not run-time CSRs:
 
@@ -39,7 +39,7 @@ same values.
    test software read RAPIDS's straps instead of assuming the defaults. Regen
    both RDLs, the regmaps and the tops; a test reads it by name and checks it
    against the build parameters, including a non-default build.
-   **Placement (owner 2026-10-19):** at the very top or bottom of the config
+   **Placement (Micro Architect 2026-10-19):** at the very top or bottom of the config
    space, not counting the monitor block. Each half's regfile is config
    0x000-0x7FF with `MON` at 0x800 (8ch and 16ch alike). The bottom, 0x000,
    is `CH0_DESC_ADDR_LOW`, so it goes at the top: **0x7FC** (last used offset
@@ -54,7 +54,7 @@ same values.
    edit it once they are committed.
 3. **Hive side (record, not build here):** the cells' strap counters start
    at `TILE_LAND_FLITS` and the cores' at `TILE_DESC_PER_CORE`, set from
-   the same Hive parameters. RAPIDS adds no cross-check (owner ruling
+   the same Hive parameters. RAPIDS adds no cross-check (Micro Architect ruling
    2026-10-18); the CSR in item 1 is what the Hive checks.
 
 ## Done when
@@ -79,5 +79,5 @@ Tests (gate, 8/8): `test_rapids_cxs_top_tile_strap_regs[off, default, alt]`
 `TEST_TILE_{CREDITS,LAND_FLITS,DESC_PER_CORE}` so the sender models follow
 the build; `test_land_isolation` sizes its packets to the strap (unchanged at
 16). Mutation: `SRC.LAND_FLITS` hard-wired to 16 failed `off` and `alt`,
-`default` passed (control). Light testing by owner direction: no full
+`default` passed (control). Light testing by Micro Architect direction: no full
 regression for this change.

@@ -1,7 +1,7 @@
 # TASK-009: Fresh per-area qc rounds under the adjudication pipeline
 
 > Migrated 2026-09-27 from `vault/tracking/docs-review/open.md` as **DOCREV-013** (tooling TOOL-001). The flat page did not record a lane; this item was placed by hand. Body preserved as written -- only the H1 and this line are new.
-**Status:** CLOSED 2026-09-27 -- the owner confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
+**Status:** CLOSED 2026-09-27 -- the Micro Architect confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
 **Status (as filed):** open 2026-07-28
 **Priority:** P1
 **Owner:** TBD
@@ -154,7 +154,7 @@ SIM-VERIFIED against the RTL: 1+1+1+1→4, 7x255→1785, 3x200→600); addsub
 ALU_INC computed A not A+1; bf16 latency off by one both ends (RTL banner
 comment fixed too -- the only RTL touch, comment-only); BK diagram's black
 root is gray in the RTL; bf16 rounding is NOT 'RNE except at ties' (37.5%
-of inexact patterns round wrong -- owner decision filed as MATH-001 in the
+of inexact patterns round wrong -- Micro Architect decision filed as MATH-001 in the
 new vault/tracking/rtl/math area). math needs round_2 under the impact rule.
 
 **math (round_2, 2026-07-29).** 12 findings, integrated at `3a9564a9`. **Two
@@ -179,7 +179,7 @@ carries a measured-usage column. `math_bf16_adder`'s FTZ promise vs the RTL's
 wrap-bit overflow priority is filed as **MATH-002** (possible RTL defect).
 
 **math is DONE (2026-07-29):** three rounds, 20 -> 12 -> 6, 38 findings, all
-real, 0 FP, one RTL banner comment, two owner decisions (MATH-001/-002).
+real, 0 FP, one RTL banner comment, two Micro Architect decisions (MATH-001/-002).
 Still owed per the per-area rule: humanize the math docs, then the math test
 audit. Next area per the plan: **common**.
 

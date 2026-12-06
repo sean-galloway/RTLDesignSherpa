@@ -492,11 +492,11 @@ The rules this adds:
   harness bridge with a changed generator, and only a STREAM_G=0 build from today's tree
   cleared the bridge.
 
-## Where generated output lives: one bin is fine (owner, 2026-10-13)
+## Where generated output lives: one bin is fine (Micro Architect, 2026-10-13)
 
 Root CLAUDE.md Rule #0.1 asks for generated files in named subdirectories.
 For the fabric generators whose output is entirely generated (delta, lattice),
-the owner ruled that **one directory holding all the generated output is
+the Micro Architect ruled that **one directory holding all the generated output is
 acceptable** ("since it is generated, it is ok for one big bin"). Do not move
 it into per-config folders to satisfy 0.1. What still applies: a hand-written
 file never shares that directory, and Rule #0 (delete all, regenerate all on

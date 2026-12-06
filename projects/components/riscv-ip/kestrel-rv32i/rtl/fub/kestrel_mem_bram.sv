@@ -18,7 +18,7 @@
 //
 // Notes:
 //   - kestrel_mem_loader keeps the core's combinational-read contract with
-//     distributed RAM; this module trades it for block RAM (owner,
+//     distributed RAM; this module trades it for block RAM (Micro Architect,
 //     2026-10-20).  Rebuilt the same day for timing (A7 path analysis): the
 //     first version time-multiplexed one port through a fetch/exec/load
 //     sequencer, which cost two clocks per instruction AND left the whole

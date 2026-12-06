@@ -779,7 +779,7 @@ TR=2** (PAGE_POLICY_CFG.policy_mode=3, PAGE_TIMEOUT_CFG.tr_init=2). It is
 strictly dominant across every scenario measured, costs no area (mode 3 is the
 timeout path that already exists for mode 4), and needs no predictor.
 
-That is an owner's decision, not mine to land: it changes a CSR reset value, so
+That is an Micro Architect's decision, not mine to land: it changes a CSR reset value, so
 it wants the RDL change, the regenerate, and the docs sync in one pass
 ([[feedback_docs_sync_with_config]] -- docs sync with configs, always).
 

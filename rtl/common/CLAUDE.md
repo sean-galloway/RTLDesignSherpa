@@ -76,7 +76,7 @@ checking through the shared arbiter monitor (`ArbiterMonitor` /
 plus `arbiter_compliance`, exactly as `arbiter_round_robin_tb.py` does.
 Directed corner tests (ACK handoff, foreign-ack immunity, weight-change
 boundaries) may supplement the master/monitor flow but never replace it.
-This is an owner-mandated convention (2026-10-11); `arbiter_matrix_tb.py`
+This is a Micro Architect-mandated convention (2026-10-11); `arbiter_matrix_tb.py`
 and `arbiter_matrix_weighted_tb.py` follow it.
 
 ---

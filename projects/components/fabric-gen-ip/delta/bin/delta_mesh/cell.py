@@ -19,7 +19,7 @@
 Delta mesh cell generator using the unified verilog framework.
 
 Task 4 scope: per-port per-VC input buffers (house gaxi_skid_buffer, one per
-port per VC, DEPTH=4 -- flop-only elastic buffers, owner rule 2026-10-16) between the port's s_axis acceptance and the
+port per VC, DEPTH=4 -- flop-only elastic buffers, Micro Architect rule 2026-10-16) between the port's s_axis acceptance and the
 route/grant stage; credit flow control on the pinned credit sidebands (one
 credit level per VC: m_credit advertises "my input buffer for this VC is
 not full", a flit is presented on an output only while the corresponding
@@ -62,11 +62,11 @@ so the pinned dst == self discriminator holds at every recipient.
 Data-plane contract: sr_ptr[0] = 0 on user data; the mode-switch magics
 in the payload low bits are the control class markers.
 
-Task 6b scope: the tetrad diagonal link + mode 9 (owner addition
+Task 6b scope: the tetrad diagonal link + mode 9 (Micro Architect addition
 2026-10-15). The port list gains P_DIA at index 6 and P_LOCAL MOVES to
 index 7 (NUM_PORTS 8).
 
-Task 6c scope: the inter-tetrad diagonal link + mode 10 (owner addition
+Task 6c scope: the inter-tetrad diagonal link + mode 10 (Micro Architect addition
 2026-10-15). The port list gains P_DIA2 at index 7 and P_LOCAL MOVES to
 index 8 (NUM_PORTS 9; every per-port structure -- input buffers, credit
 sidebands, request/grant matrices, crossbar -- iterates NUM_PORTS, so
@@ -445,7 +445,7 @@ class DeltaMeshCell(Module):
         self.comment("Input buffers: the house gaxi_skid_buffer elastic buffer")
         self.comment("(DEPTH=4). Skid buffers are flops-only by construction --")
         self.comment("no memory-style knob exists -- so the 'sram vs reg' question")
-        self.comment("does not arise here (owner rule 2026-10-16: mesh input")
+        self.comment("does not arise here (Micro Architect rule 2026-10-16: mesh input")
         self.comment("buffers stay shallow and always flop-implemented; #118).")
         self.comment("The fall-through (empty-buffer bypass) also removes one")
         self.comment("cycle of head visibility latency vs a registered FIFO.")

@@ -17,7 +17,7 @@
 // The lite-ocelus sibling of cxs_master, in the axis4_*_monlite pattern. The CXS
 // transmitter is passed through untouched; cxs_monitor_lite taps the FUB
 // handshake (fub_cxs_*) and the core's registered status outputs (link_state,
-// credits, credit_starved, protocol_error, parity_error) -- the owner rule that
+// credits, credit_starved, protocol_error, parity_error) -- the Micro Architect rule that
 // a monitor taps the FUB side and never the external link pins -- and emits
 // PROTOCOL_CXS packets on the same monbus handshake, UNIT/AGENT ids and
 // 128-bit packet as every other ocelus. The monitor drives nothing; an event

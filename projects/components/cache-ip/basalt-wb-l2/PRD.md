@@ -50,7 +50,7 @@ the family, so basalt v1 carries it).
 
 v0.4 (Sean, 2026-12-01, "follow the recommended"): D1-D12 decided on the
 recommended candidates; the directory and tracker area renamed
-`basalt-moesi-l2` -> `basalt-wb-l2` (D2). Same day, at the owner's request,
+`basalt-moesi-l2` -> `basalt-wb-l2` (D2). Same day, at the Micro Architect's request,
 the PRD, HAS and MAS audited against Chinnakonda's book guideline by
 guideline (Section 9).
 
@@ -96,7 +96,7 @@ the bytes memory would have returned without it (invariant T1).
 
 Two process lessons apply as well. Formal runs are time-boxed when they
 launch and stopped when their depth stalls; when several changes land
-together the full formal suite runs once, at the end (owner, 2026-11-30 and
+together the full formal suite runs once, at the end (Micro Architect, 2026-11-30 and
 2026-12-01). Board comparisons use the same sweep scale and the same
 injector launch (GO) as the baseline they compare against.
 
@@ -147,7 +147,7 @@ DRAM-like latency behind it; D11 decides how the rig provides it.
 | D8 | Replacement | **DECIDED 2026-12-01 (Sean): amber D7's set {LRU, tree-PLRU, FIFO, RANDOM}, default LRU, by reusing `l1_repl` (D12).** LRU, FIFO and RANDOM match cache_sim exactly, which keeps parity possible (D10). Chinnakonda §10.14's caution is recorded: an L2 does not see L1 hits, so true or tree LRU is partly blind, and the book names RRIP as the starting point. RRIP-style insertion is the recorded candidate for a later row, once cache_sim can model it, not a v1 policy. | `basalt_repl`, cross-check fidelity |
 | D9 | Observation | **DECIDED 2026-12-01 (Sean): `*_monlite` taps (amber D8) and an exact-count block (onyx's `onyx_counters` precedent), both behind `USE_MONITOR`, tallied by `monbus_tally_axil`.** Event classes: read hit, read miss, write allocate, partial merge, pass-through, fill issued, victim drained, MSHR-full stall, victim-full stall. Counters: the same classes plus MSHR occupancy and the memory-side read and write counts, so DRAM-traffic reduction is counted, not inferred. The observer never stalls a measured path; drops are counted. | perf counters, board capture, the claim's evidence |
 | D10 | Verification | **DECIDED 2026-12-01 (Sean): Pattern-B cocotb at gate / func / full with the RDS-DV AXI4 master and memory-slave BFMs; a transparency scoreboard (a shadow memory checked on every read beat) as the oracle; cache_sim trace parity on hit and miss counts for a single request stream under LRU / FIFO / RANDOM; SymbiYosys at the tiny geometry with one symbolic tracked address (transparency, no lost dirty data, same-ID order), and liveness as BMC with bounds derived from the parameters (onyx's `*_live` method); then onyx's pair-rig grid run with basalt inserted.** The gem5 `MESI_Two_Level` golden model the pencil named is not needed: below the coherency point there is no protocol to model, and the oracle is memory itself. Every formal run states its time budget at launch. | DV structure, formal areas, CI time |
-| D11 | Rig and memory back end | **DECIDED 2026-12-01 (Sean): two rigs, in order. (a) The Genesys2 reference rig, a new `REF_CACHE_SEL` with onyx SEL 4's configuration plus basalt, and a programmable read-latency stage between basalt (or onyx, for the baseline) and the block RAM, so the no-L2 baseline and basalt run on the same rig at the same memory latency and the latency can be swept. (b) The Nexys A7 with granite (DDR2, 75 MHz) behind basalt, for the real-DRAM number.** The latency stage is rig collateral, not basalt RTL, and no AXI latency stage exists in the house library today. DDR2 only (pumice / granite): the pencil's scoria and andesite are out (owner rule 2026-11-27). Rig (a) comes first because every family baseline lives there. | rig RTL, interface widths, what the claim is measured against |
+| D11 | Rig and memory back end | **DECIDED 2026-12-01 (Sean): two rigs, in order. (a) The Genesys2 reference rig, a new `REF_CACHE_SEL` with onyx SEL 4's configuration plus basalt, and a programmable read-latency stage between basalt (or onyx, for the baseline) and the block RAM, so the no-L2 baseline and basalt run on the same rig at the same memory latency and the latency can be swept. (b) The Nexys A7 with granite (DDR2, 75 MHz) behind basalt, for the real-DRAM number.** The latency stage is rig collateral, not basalt RTL, and no AXI latency stage exists in the house library today. DDR2 only (pumice / granite): the pencil's scoria and andesite are out (Micro Architect rule 2026-11-27). Rig (a) comes first because every family baseline lives there. | rig RTL, interface widths, what the claim is measured against |
 | D12 | Shared blocks | **DECIDED 2026-12-01 (Sean): reuse `l1_repl` and `l1_data_array` from common-ip unchanged, by parameter (both are generic in sets, ways and line); write basalt's own tag array (Valid / Dirty, no MESI field); house skid buffers and `gaxi_fifo_sync` on every queue, `axi4_master_rd` / `axi4_master_wr` on the back side (amber D3).** Reuse by parameter changes no common-ip file; if a step needs a change in common-ip, that is a common-ip task with its own scope confirmation (jet-prime's rule). | which RTL is new, review surface |
 
 ## 4. Design invariants (proposed)
@@ -264,7 +264,7 @@ behind onyx.
 
 ## 9. Conformance to Chinnakonda
 
-At the owner's request (2026-12-01) every guideline in Chinnakonda that
+At the Micro Architect's request (2026-12-01) every guideline in Chinnakonda that
 bears on a last-level cache was checked against this PRD, the HAS and the
 MAS. The full table -- followed, deliberately not adopted, or not
 applicable to a memory-side L2, each with its section and where basalt

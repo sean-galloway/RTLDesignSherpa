@@ -222,7 +222,7 @@ those flops was then the reset synchronizer's worst recovery path.
 
 Every consumer was already beat-serial: l1_drain emits one W beat per cycle,
 the snoop CD stream emits one beat per cycle. The whole-line reads existed
-only because the interface was a line. The owner's question that caught it:
+only because the interface was a line. The Micro Architect's question that caught it:
 "why isn't the WB buffer a RAM?"
 
 **Rule:** a payload store's read port has the width of the consumer's beat,

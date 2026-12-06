@@ -77,7 +77,7 @@ asked for `hw = r`, which is exactly what the RDL already had -- and `hw = r`
 means hardware only READS the field, so hardware can never publish its live
 value into it. Following the tracker literally would have changed nothing.
 
-The owner's decision (2026-09-27) resolved the ambiguity as **read back live**:
+The Micro Architect's decision (2026-09-27) resolved the ambiguity as **read back live**:
 a read returns the comparator the core is actually comparing against.
 
 ## Outcome

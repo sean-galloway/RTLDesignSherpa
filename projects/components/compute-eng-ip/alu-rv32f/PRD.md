@@ -30,7 +30,7 @@
 doctrine only — **no RTL lives here**. The definition is realized by the
 garuda rung ([`garuda-rv32imaf`](../../riscv-ip/README.md), RV32IMAF) per the
 falcon doctrine "rungs do not share RTL."
-**Queue:** realization waits behind **cell → gatling** (owner priority
+**Queue:** realization waits behind **cell → gatling** (Micro Architect priority
 2026-10-18); the drop-in structure lands when this definition is built.
 
 ---
@@ -86,7 +86,7 @@ The full F-extension computational set (unpriv §11):
   leave its flag set. This is garuda's precise-exception story applied to
   fp32, and it is the reason the flags leave the unit as a per-operation
   bundle alongside the result, to be merged at commit in program order.
-- **Rounding.** Hard-wired **RNE** (owner decision, garuda rung goal): the
+- **Rounding.** Hard-wired **RNE** (Micro Architect decision, garuda rung goal): the
   datapath implements round-to-nearest-even per IEEE 754-2008 and **any other
   requested rounding mode raises NV**. No dynamic rounding-mode datapath; the
   CSR story stays honest without one.

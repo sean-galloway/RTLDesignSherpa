@@ -185,7 +185,7 @@ module axil4_slave_rd_monlite
     logic [15:0] w_timeout_cnt;
     logic [15:0] w_perf_completed_count;
     logic [15:0] w_perf_error_count;
-    // Monitor taps the FUB side (owner rule: monitors always tap the FUB side,
+    // Monitor taps the FUB side (Micro Architect rule: monitors always tap the FUB side,
     // for timing).
     assign w_mon_cmd_valid  = fub_axil_arvalid & cfg_monitor_enable;
     assign w_mon_data_valid = fub_axil_rvalid & cfg_monitor_enable;

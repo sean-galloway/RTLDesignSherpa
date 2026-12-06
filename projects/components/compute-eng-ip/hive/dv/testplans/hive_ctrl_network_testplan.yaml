@@ -3,7 +3,7 @@
 # hive TASK-000.  CN-01..03 verified at gate; statuses below reflect the block.
 # STATUS: planned — RTL not written yet. Contract: MAS §2.4 (AXIS-shaped
 # 32-bit frames, star fan-out, round-robin uplink, tuser[0] urgent) under
-# the owner AXIS-only rule (2026-10-13).
+# the Micro Architect's AXIS-only rule (2026-10-13).
 
 module: hive_ctrl_network
 rtl_file: projects/components/compute-eng-ip/hive/rtl/control_network/control_network.sv
@@ -12,7 +12,7 @@ test_file: projects/components/compute-eng-ip/hive/dv/tests/test_hive_ctrl_netwo
 # Module description:
 # Star between HIVE-C (master, hive_c_clk) and the engine monitor's four
 # per-engine slaves (mon_clk; one gatling context per engine since
-# 2026-11-25, owner -- v0.2 had sixteen SERV slaves):
+# 2026-11-25, Micro Architect -- v0.2 had sixteen SERV slaves):
 # control_packetizer (frame encode/decode), control_router (fan-out),
 # control_arbiter (SLAVE_COUNT->1 round-robin uplink with urgent next-grant),
 # CDC FIFOs as the only clock crossing. One frame per AXIS beat, tlast

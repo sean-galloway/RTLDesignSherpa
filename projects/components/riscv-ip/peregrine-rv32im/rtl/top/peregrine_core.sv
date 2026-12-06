@@ -59,7 +59,7 @@
 //            ID/EX or EX/MEM, so its EX read sees every older write.
 //          - The M extension runs on one iterative unit, rv32_mdu,
 //            started from EX.  The M instruction holds in EX until its
-//            result is ready (hold-in-EX, owner 2026-11-23): the PC, IF/ID
+//            result is ready (hold-in-EX, Micro Architect 2026-11-23): the PC, IF/ID
 //            and ID/EX hold and EX/MEM takes bubbles, so the result writes
 //            back in program order and RVFI stays exact.  The unit starts
 //            on the first EX cycle without mem_wait, when the forwarded
@@ -97,7 +97,7 @@
 //   - BTB_ENTRIES, BHT_ENTRIES: predictor sizes (PRD P5: 32 and 256).
 //   - CACHE_EN: 0 (default) the cacheless build (PRD P12): fence.i commits
 //     in MEM and redirects to pc + 4, flushing the younger instructions
-//     fetched before it (owner 2026-11-25, so the cacheless build passes
+//     fetched before it (Micro Architect 2026-11-25, so the cacheless build passes
 //     Zifencei too); there is no cache to clean and fencei_req stays 0.
 //     Otherwise the core is the stage-3 core.  1 the cached build
 //     inside peregrine_top (TASK-001 stage 4):

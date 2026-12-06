@@ -6,7 +6,7 @@
 **Priority:** P3 -- one cycle on one row; no conclusion so far depends on it,
 but MC-025's promise is cycle-exact A/Bs, and an unexplained draw is a source
 of noise that will be mistaken for a microarchitectural difference.
-**Status:** CLOSED 2026-11-25 (owner: no action -- not worth the cost of finding) -- Was: open 2026-11-25
+**Status:** CLOSED 2026-11-25 (Micro Architect: no action -- not worth the cost of finding) -- Was: open 2026-11-25
 **Owner:** TBD
 
 ## The observation
@@ -35,7 +35,7 @@ draws.
 
 ## Resolution (2026-11-25): closed, no action
 
-Owner's call: one cycle on one row in 263 does not change any decision, and
+Micro Architect's call: one cycle on one row in 263 does not change any decision, and
 finding it would take many repeated board suites. The workaround stands as
 the rule: a lone one-cycle difference on one row of an aligned A/B is
 repeated before it is believed (MC-025 record, section 5;

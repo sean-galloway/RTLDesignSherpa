@@ -6,7 +6,7 @@
 
 A tile cell can hand RAPIDS a complete 256-bit source descriptor; RAPIDS reads
 the memory it names and sends the data to the cell (or any cell) the
-descriptor addresses -- a cell-initiated pull. Owner request 2026-10-16. The
+descriptor addresses -- a cell-initiated pull. Micro Architect request 2026-10-16. The
 protocol is defined in `projects/components/compute-eng-ip/tile/docs/TILE_SPEC.md`
 Section 11.11 (proposal); this task is the RAPIDS side.
 
@@ -35,7 +35,7 @@ Section 11.11 (proposal); this task is the RAPIDS side.
    Descriptor Format) must exist for the source half to build the outgoing
    header; this task needs them, or lands with them.
 
-## Open decisions (owner)
+## Open decisions (Micro Architect)
 
 - A source channel reserved for cell-issued descriptors, or any channel the
   tag names.

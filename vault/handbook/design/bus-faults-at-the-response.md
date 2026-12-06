@@ -45,7 +45,7 @@ What was built (riscv-ip/peregrine-rv32im TASK-005):
 A dirty line's write-back runs long after the store that dirtied it. There
 is nothing to trap, so the cache drops the line, latches its address in a
 sticky status (overflow bit for a second failure), and raises a platform
-interrupt; software reads and clears it through a CSR. Owner decision,
+interrupt; software reads and clears it through a CSR. Micro Architect decision,
 2026-11-27 (amber TASK-008: `wb_err_*`; peregrine `mip.16`, `mbuserr`).
 
 ## How the precision check was found wanting

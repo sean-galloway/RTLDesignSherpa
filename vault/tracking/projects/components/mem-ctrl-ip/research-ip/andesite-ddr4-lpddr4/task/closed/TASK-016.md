@@ -1,6 +1,6 @@
 # TASK-016: andesite macro integration + training/dfi/axi4 layer births
 
-> Source: P3 close-out follow-on; owner direction 2026-10-04 ("finish 1/2/3 on
+> Source: P3 close-out follow-on; Micro Architect direction 2026-10-04 ("finish 1/2/3 on
 > andesite"). Plan: `docs/superpowers/plans/2026-10-04-andesite-macro-integration.md`.
 > Spec: `.superpowers/sdd/2026-10-04-andesite-rtl-bootstrap-p3/progress.md` (P3
 > ledger punch list).
@@ -25,7 +25,7 @@ commits:
    widen the scheduler command word with `bg[1:0]`.
 4. Birth `andesite_training_layer` (holds wrlvl/rdlvl/ca_train, owns the
    DFI training pins + one-active mux; wrlvl moves out of the scheduler
-   macro) per the owner ruling recorded in MC-001.
+   macro) per the Micro Architect ruling recorded in MC-001.
 5. Deferred review minors M-1…M-9 from the P3 whole-branch review.
 6. Birth `andesite_dfi_layer` (CDC → cmd_path → serializer/aligner, DBI
    wired, three CS-qualified lanes) and `andesite_axi4_layer` (scoria

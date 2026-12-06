@@ -267,7 +267,7 @@ ISSUE-002 and ISSUE-003 with their moved rows; nothing new filed.
 ## Re-read 2026-11-17 (later): the two presets
 
 Section 3's note that the `bank_interleave` / `close_page` rows "moved further
-from the board, the RTL's form too" was an interpretation, and the owner's
+from the board, the RTL's form too" was an interpretation, and the Micro Architect's
 question ("is everything getting worse?") sent it back to measurement. The
 knob grid (`model_knob_grid_2026-11-17.md`) found two things: the model's
 `bank_interleave` preset was mis-encoded (the board's preset is the map AND

@@ -27,7 +27,7 @@
 **Status:** the D rows are decided (v0.7, 2026-11-20); the N rows other
 than N1 and the invariants other than 6 remain OPEN/PROPOSED. A decision
 becomes DECIDED when it records a name and a date, the way the reed-solomon
-PRD does it. **v0.5 recorded two owner rulings (N1 and invariant 6); v0.7
+PRD does it. **v0.5 recorded two Micro Architect rulings (N1 and invariant 6); v0.7
 records the D1-D6 and D8-D11 rulings, each on the candidate the row had
 recommended.**
 v0.2: D7 decided 2026-10-05 (Sean) — onyx owns the ACE-shaped AC/CD/CR
@@ -65,7 +65,7 @@ the reference rig. The sequencing constraint ("onyx waits behind amber's
 pair rig") is retired: the jet and jet-prime pair rigs exist and are
 measured. Success criterion 6 added (equal cycles to the pair fabric). The
 N rows and invariants 1-5 and 7 are untouched by this ruling. Same day,
-the owner's pointer: the ACE BFM and the `rtl/amba/ace` transport already
+the Micro Architect's pointer: the ACE BFM and the `rtl/amba/ace` transport already
 exist (2026-10-05) and are green; jet-prime's snoop port is already
 AC/CR/CD-shaped while its front side carries the request class on the
 `coh_req` sideband, which onyx v1 takes natively (onyx TASK-001).
@@ -160,7 +160,7 @@ stall the measured paths), filelists registry, and GLOBAL_REQUIREMENTS.
 ## 4. Design invariants (proposed)
 
 The following bedrock liveness rules are mined from Chinnakonda Ch. 7/8/10/14.
-Each is **PROPOSED** pending an owner ruling except where marked **DECIDED**.
+Each is **PROPOSED** pending a Micro Architect ruling except where marked **DECIDED**.
 
 1. **Snoop forward progress (PROPOSED).** A snoop may wait only on (a) a
    same-address outstanding WB/Ev/WC/WE, or (b) a guaranteed-to-complete
@@ -386,7 +386,7 @@ exactly that decoupling.
    [`../References/AMBA_ACE_Interface_Definition.md`](../References/AMBA_ACE_Interface_Definition.md).
 2. Murali Chinnakonda, *Designing a Multiprocessor Cache Subsystem* —
    Arm-ACE-centric multiprocessor cache subsystem design; ch. 7/8/10/14
-   mined 2026-10-11. (Source markdown in the owner's calibre library;
+   mined 2026-10-11. (Source markdown in the Micro Architect's calibre library;
    not mirrored in-tree.)
 3. `pulp-platform/culsans` — `rtl/src/ace_ccu_top.sv` and the CVA6
    coherent cache: a working ACE CCU and a working snoop-responder cache.

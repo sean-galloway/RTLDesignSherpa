@@ -25,7 +25,7 @@
 // 4-deep unreset output queue, drop-and-count with the count reported as
 // Error/EVENT_DROPPED into an empty queue, microsecond timeouts, `clear`.
 //
-// What it taps (all inputs; it drives nothing). The owner rule for monitors
+// What it taps (all inputs; it drives nothing). The Micro Architect rule for monitors
 // -- tap the FUB side, never the external bus I/O, for timing -- holds:
 //   - the endpoint's FUB handshake (fub_valid / fub_ready and the flit's
 //     CXSCNTL and stream fields), for packets, streams and backpressure;

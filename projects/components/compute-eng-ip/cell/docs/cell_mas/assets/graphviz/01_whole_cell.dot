@@ -1,5 +1,5 @@
 // CELL whole-cell datapath (cell MAS v0.12).
-// House style: vault/handbook/authoring/block-diagrams.md — owner ruling
+// House style: vault/handbook/authoring/block-diagrams.md — Micro Architect ruling
 // 2026-10-18: no invisible scaffolding. Direct edges between visible nodes
 // only; rank pins and group columns do the layout; return lanes are
 // constraint=false direct edges into the boundary bar.

@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-- **TASK-051** — gaxi_age_fifo_sync: pop head-1 (the entry behind the head) as well as peek it; for granite's per-bank FIFO store (owner 2026-12-04)
+- **TASK-051** — gaxi_age_fifo_sync: pop head-1 (the entry behind the head) as well as peek it; for granite's per-bank FIFO store (Micro Architect 2026-12-04)
 - **TASK-042** — dedicated val/amba tests for monitor/monbus child modules without test roots (31 modules)
 
 

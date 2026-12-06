@@ -43,7 +43,7 @@ module granite_core
     // Scheduler pick core (mc_common_pkg MC_SCHED_*). BANK_PICK is the product
     // core on the per-bank head records (mem-ctrl recovery Phase 2); FRFCFS
     // is the research arbiter the product shipped on until then.
-    // Owner, 2026-10-22: granite (the product) carries the BANK_PICK core;
+    // Micro Architect, 2026-10-22: granite (the product) carries the BANK_PICK core;
     // pumice (research) carries FR-FCFS. Both stay selectable.
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
     // Storage backend (recovery plan 2.4, Phase 4 -- pumice TASK-050):

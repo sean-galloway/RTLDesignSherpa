@@ -10,7 +10,7 @@
 
 | Old ID | Title | Disposition | Where the need went |
 |---|---|---|---|
-| TASK-002 | AXI timeout detection in the sink data path | **By design, no action.** Timeouts are the monitor's job, not the datapath's (owner, 2026-09-25); the real half, a discarded write-error flag, was fixed | `known_issues/resolved/sink_data_path.md`; rapids TASK-002 item 1; `cfg_axi_timeout_mask` on `rapids_beats_top_base.sv` |
+| TASK-002 | AXI timeout detection in the sink data path | **By design, no action.** Timeouts are the monitor's job, not the datapath's (Micro Architect, 2026-09-25); the real half, a discarded write-error flag, was fixed | `known_issues/resolved/sink_data_path.md`; rapids TASK-002 item 1; `cfg_axi_timeout_mask` on `rapids_beats_top_base.sv` |
 | TASK-004 | expand integration test coverage | Superseded: `dv/tests/integration_tests/` and its five named files were retired | `dv/tests/macro/`, `dv/tests/macro_beats/`; sign-off counts in rapids TASK-019; error injection rapids TASK-020 |
 | TASK-005 | system-level tests | Superseded: `dv/tests/system_tests/` never existed in that form | `dv/tests/top/`, `top_beats/`, `top_g/`; board runs rapids TASK-020, TASK-023 |
 | TASK-006 | README.md for RAPIDS | Decided against: a beside-code README is a link, never a guide (`vault/handbook/authoring/doc-placement.md`); CLAUDE.md and PRD.md serve the role | -- |

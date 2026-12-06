@@ -48,7 +48,7 @@ The ISA and halt contract are kestrel's, and gatling uses the common-rv32i decod
 
 | ID | Document | Description |
 |----|----------|-------------|
-| [REF-1] | GATLING PRD v0.3 (`PRD.md`) | Requirements and owner decisions |
+| [REF-1] | GATLING PRD v0.3 (`PRD.md`) | Requirements and Micro Architect decisions |
 | [REF-2] | common-rv32i MAS (`../common-rv32i/docs/common_rv32i_mas/`) | `rv32i_pkg`, `rv32i_decode`, `rv32i_imm_gen`, `rv32i_alu`: the blocks gatling instantiates |
 | [REF-3] | RISC-V Instruction Set Manual, Volume I (`projects/components/riscv-ip/references/riscv-spec.pdf`) | ISA authority |
 | [REF-4] | riscv-formal `rvfi.md` (`vendor/riscv-formal/docs/rvfi.md`) | RVFI retire-channel semantics |

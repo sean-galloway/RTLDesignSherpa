@@ -9,7 +9,7 @@
 (`defaults`), no cell mismatches, and the step is 3 percent on most of the
 affected cells; the 11 percent step hits one cell per run. A model-vs-board
 question first.
-**Status:** CLOSED 2026-11-25 (owner: closed as understood) -- the mechanism is known and pinned on the board; the model term is MC-023 item 3, deferred. Was: open 2026-11-22
+**Status:** CLOSED 2026-11-25 (Micro Architect: closed as understood) -- the mechanism is known and pinned on the board; the model term is MC-023 item 3, deferred. Was: open 2026-11-22
 **Owner:** TBD
 
 ## The observation

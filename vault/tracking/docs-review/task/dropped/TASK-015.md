@@ -321,5 +321,5 @@ filesystem, so check whether the module exists in `rtl/math/` before acting.
 - **BF16 multiplier rounding.** Documented as RNE, but the implemented boolean
   is `R & (G|S|LSB)` (mantissa_mult folds guard into sticky), not textbook RNE
   `G & (R|S|LSB)`. Documented the actual boolean; whether this is an RTL
-  rounding defect or intended needs an owner decision — triage before the final
+  rounding defect or intended needs a Micro Architect decision — triage before the final
   round.

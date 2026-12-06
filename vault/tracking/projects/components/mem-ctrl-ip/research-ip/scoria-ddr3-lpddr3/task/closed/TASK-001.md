@@ -27,7 +27,7 @@ Deferred to TASK-009 (unblock conditions from `docs/superpowers/specs/2026-10-03
 - [ ] **ChargeCache** — deferred: blocked on BUG-003 timing headroom; it makes the arbiter cone hotter.
 - [ ] **PARA / Rowhammer targeted refresh** — deferred: after a bitstream exists, with a Rowhammer test methodology; adjacency tracking is its own design.
 - [ ] **SALP** — deferred: belongs to andesite (DDR4/LPDDR4) per the task's own split.
-- [ ] **Self-refresh / power-down scheduling** — excluded by the recorded 2026-09-30 HAS decision; re-opened only by the owner.
+- [ ] **Self-refresh / power-down scheduling** — excluded by the recorded 2026-09-30 HAS decision; re-opened only by the Micro Architect.
 
 ## Verification landed with this close-out
 

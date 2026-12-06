@@ -4,7 +4,7 @@
 **Status:** open -- hazards recorded 2026-10-18; solutions to be worked here
 **Owner:** sean galloway
 
-Owner direction 2026-10-18: resilience means a link failure changes the
+Micro Architect direction 2026-10-18: resilience means a link failure changes the
 topology. Each route-table entry holds a set of next hops (primary +
 alternate), and failover is an in-band table write through the existing
 config packets: no new wires. A flit can then take different paths with no

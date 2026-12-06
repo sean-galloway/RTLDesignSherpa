@@ -35,7 +35,7 @@ predicting nothing at all.
 : The install value against predict-not-taken (TASK-001 stage 3; the `01` row is the final full-level A/B of Section 2.3)
 
 `01` is what a zeroed counter reaches after one taken step, so it is also
-the board's behaviour from power-up. It wins on every stream; the owner
+the board's behaviour from power-up. It wins on every stream; the Micro Architect
 approved it on 2026-11-25. A fix to a correctness finding can still be a
 performance regression, which is why the A/B runs in the same test as
 the correctness check.

@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner, 2026-10-19: look into the IBM NorthPole inference chip for ideas
+Micro Architect, 2026-10-19: look into the IBM NorthPole inference chip for ideas
 on the tile. NorthPole is a 2D array of cores with memory on chip beside
 the compute and several on-chip networks, which is close to the tile's
 shape (cells on delta, MonBus per level). The details below are questions
@@ -28,6 +28,6 @@ to answer from the published papers, not facts assumed here.
 ## Done when
 
 A short note in the tile docs (or a vault note) lists the ideas worth
-adopting, each with the TILE_SPEC section it would change, and the owner has
+adopting, each with the TILE_SPEC section it would change, and the Micro Architect has
 ruled on each. Cite published sources only (the NorthPole papers and IBM
 publications).

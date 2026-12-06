@@ -37,5 +37,5 @@ and the addressing rule. Consumed by `rtl/top/gabbro_top_geared.sv`.
 
 ## Board
 
-TBD: owner Kintex-7 board (planned, shared with the LPDDR2/3/4 bring-up
+TBD: Micro Architect's Kintex-7 board (planned, shared with the LPDDR2/3/4 bring-up
 plan); constraint source and PHY part committed at build.

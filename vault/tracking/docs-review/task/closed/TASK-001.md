@@ -1,7 +1,7 @@
 # TASK-001: fix ALL broken links, whenever they were introduced
 
 > Migrated 2026-09-27 from `vault/tracking/docs-review/open.md` as **DOCREV-011** (tooling TOOL-001). The flat page did not record a lane; this item was placed by hand. Body preserved as written -- only the H1 and this line are new.
-**Status:** CLOSED 2026-09-27 -- the owner confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
+**Status:** CLOSED 2026-09-27 -- the Micro Architect confirmed the docs-review work is done. No measurement was taken in this session to support that; the basis is Sean's statement, recorded as such rather than presented as verification.
 **Status (as filed):** open 2026-07-26 (Sean); mechanical classes swept 2026-07-27;
 gate landed 2026-09-21 (ec5bd1602) -- the backlog is now ratcheted, so it
 can shrink but cannot regrow

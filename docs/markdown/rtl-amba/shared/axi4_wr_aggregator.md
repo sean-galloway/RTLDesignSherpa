@@ -46,7 +46,7 @@ No CAM, no reorder, no state machine. The whole block is one held command, a hol
 - B: an aggregated write's single B is presented upstream twice with the same ID and response
 - Side queues are plain `gaxi_fifo_sync`, `AGG_FIFO_DEPTH` deep, and bound the outstanding writes
 
-**Two streams the owner asked about:**
+**Two streams the Micro Architect asked about:**
 
 | Upstream AWs | Downstream AWs | Aggregations |
 |---|---|---|

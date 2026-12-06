@@ -689,7 +689,7 @@ class DDR2CharDriver:
             except Exception as exc:
                 print(f"[timings] DFI_PHASE unreadable ({exc!r}); tRTP assumes the worst rd_phase")
         # The phase-exact derivation (memory-controllers MC-020) is the DEFAULT since
-        # 2026-11-22, the owner's decision after the 81-cell board run, the memtest and
+        # 2026-11-22, the Micro Architect's decision after the 81-cell board run, the memtest and
         # an endurance soak at the counters: the phases read back above are fixed, and
         # the one-CK margin was owed only while they were unknown (a phase the device
         # cannot report still keeps the margin, inside ddr2_timings_mc_cycles). Every

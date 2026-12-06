@@ -10,7 +10,7 @@
 The 2026-10-14 repo-wide audit found `reset_sync` was instantiated in only 2
 design sites (amber tops, legacy RTC) while every other component top consumed
 its external reset asynchronously (async assert **and** async deassert — the
-metastability/race hazard `reset_sync` exists to fix). The owner approved a
+metastability/race hazard `reset_sync` exists to fix). The Micro Architect approved a
 tops-only remediation: synchronize once per clock domain at each component's
 top wrapper; leaf/library cells stay untouched.
 
@@ -44,12 +44,12 @@ from `cache-ip/amber-mesi-l1/rtl/top/amber_top.sv`.
 - Every top in the "Remaining tops" list carries the boundary idiom (N=3,
   KEEP_ATTRS=1, polarities matching the port, one instance per clock domain)
   and its filelist closes with `rtl/cdc/filelists/reset_sync.f`.
-- Gate tests pass per component (owner-set minimum for this change; func/full
+- Gate tests pass per component (Micro Architect-set minimum for this change; func/full
   sweeps on touched areas are nice-to-have follow-on, recorded here).
 - `scoria_top_geared` synchronized.
 - andesite TB `t_rfc_wait_i` compile break fixed and `dv/tests/top` gate green.
 
-## rtl/amba candidates (owner-directed sweep landed 2026-10-14)
+## rtl/amba candidates (Micro Architect-directed sweep landed 2026-10-14)
 
 `rtl/amba/shared` standalone blocks now self-protect (commit d661406b0, gate
 39/39 green): `sdpram_slave_{axi4_axi4,axi4_axil,axil_axi4,axil_axil}`,
@@ -63,7 +63,7 @@ Still open:
 - `axi4_master_wr_injector` / `axi4_master_rd_crc_check` — deferred (another
   lane held uncommitted edits at sweep time); same idiom applies.
 - `rtl/amba/wb4/{wb4_master,wb4_slave,wb4_retry}` — complete WB4 bus agents;
-  owner has not directed these yet.
+  Micro Architect has not directed these yet.
 - No sync by design (passive observers/monitors): everything under `ocelus/`,
   the `axi4_{master,slave}_{rd,wr}_mon` protocol monitors, `gaxi_*` leaf
   FIFOs/skids/regslice.

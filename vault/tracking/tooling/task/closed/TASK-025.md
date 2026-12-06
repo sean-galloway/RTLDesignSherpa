@@ -1,7 +1,7 @@
 # TASK-025: cocotb 2.x needs cocotb-bus 0.3.0 and a `.value.integer` sweep -- the blocker is measured, not guessed
 
 **Priority:** P3
-**Status:** closed 2026-10-08 (owner-confirmed) — production venv flipped to cocotb 2.1.0 this morning; BKM full matrix green (math 431/431, common 950/950, cdc 353/353); TASK-029 closed on the same evidence. The 2026-10-04 known gaps are all resolved or dispositioned (see the flip date-stamp below).
+**Status:** closed 2026-10-08 (Micro Architect-confirmed) — production venv flipped to cocotb 2.1.0 this morning; BKM full matrix green (math 431/431, common 950/950, cdc 353/353); TASK-029 closed on the same evidence. The 2026-10-04 known gaps are all resolved or dispositioned (see the flip date-stamp below).
 **Owner:** TBD
 **Filed:** 2026-10-01 (question 2 of [[TASK-020]], split out as that task instructed)
 
@@ -198,7 +198,7 @@ or `*`.
 ## Still open
 
 - ~~The 10 arithmetic sites above.~~ DONE 2026-10-04 -- fixed by the landed sweep; the finder's 3 remaining hits are verified false positives (PktType enum, two dataclass `.value` fields).
-- ~~Then re-run [[TASK-020]]'s matrix under cocotb 2.x.~~ DONE 2026-10-04, scope-corrected: the owner established bridge/math/common/cdc as the full coverage set (stream and val/amba superfluous), run with the BKM `make clean-all && make run-all-full-parallel` per area -- see "Progress 2026-10-04 (evening)".
+- ~~Then re-run [[TASK-020]]'s matrix under cocotb 2.x.~~ DONE 2026-10-04, scope-corrected: the Micro Architect established bridge/math/common/cdc as the full coverage set (stream and val/amba superfluous), run with the BKM `make clean-all && make run-all-full-parallel` per area -- see "Progress 2026-10-04 (evening)".
 - `cocotb-coverage` 2.0 remains untested and capped.
 
 ## Released 2026-10-01: cocotb-framework 0.6.9
@@ -280,8 +280,8 @@ real traceback out of it, and name the site before changing anything.
 
 1. ~~Pin the cancellation source~~ DONE -- pinned by scheduler-debug, fixed in `6b8465b`.
 2. ~~The bool-cast layer~~ DONE -- `beee9c304` (this repo, 82 sites) + `630b7c3` (DV, 7 sites); finder at 0 both sides; 1.x controls green.
-3. ~~`.name` -> `._name` on handles~~ DONE -- 12 sites across the six fifo/gaxi buffer TBs (`10d1d0f37`); the amba-only residue never reproduced inside the coverage set and is out of scope per the owner.
-4. ~~The `contains no child object` cases~~ superseded -- amba-only, never reproduced inside the coverage set; out of scope per the owner.
+3. ~~`.name` -> `._name` on handles~~ DONE -- 12 sites across the six fifo/gaxi buffer TBs (`10d1d0f37`); the amba-only residue never reproduced inside the coverage set and is out of scope per the Micro Architect.
+4. ~~The `contains no child object` cases~~ superseded -- amba-only, never reproduced inside the coverage set; out of scope per the Micro Architect.
 5. ~~Then re-measure the matrix~~ DONE, scope-corrected to the BKM coverage set -- evening entry below.
 6. `cocotb-coverage` 2.0 still untested and capped.
 
@@ -332,7 +332,7 @@ so far was invisible until the one above it was fixed.
 
 ## Progress 2026-10-04 (evening): the BKM matrix is green — measured, not predicted
 
-Scope correction from the owner: running bridge/math/common/cdc under the new
+Scope correction from the Micro Architect: running bridge/math/common/cdc under the new
 rev is complete coverage; stream and val/amba are superfluous. BKM sequence per
 area: `make clean-all && make run-all-full-parallel` with `venv-cocotb2/`
 active (cocotb 2.1.0; the shared `venv/` stays 1.9.2 as control). The earlier
@@ -386,7 +386,7 @@ Verification: every fix exercised under BOTH venvs; DV unit suite 1546 passed /
 1 skipped (identical to baseline) after the DV edits; RDS manual checks clean
 (links 0 broken, emoji ratchet clean, task-ids 90 areas).
 
-### Remaining known gaps (not this task's work unless the owner says otherwise)
+### Remaining known gaps (not this task's work unless the Micro Architect says otherwise)
 
 - **bridge-14** — the same 14 FULL-level tests fail under 1.9.2 with the same
   AXI4-write B-timeout signature. Pre-existing, at parity; recommend filing as
@@ -395,10 +395,10 @@ Verification: every fix exercised under BOTH venvs; DV unit suite 1546 passed /
   unseeded standalone, passed with the original failing seed re-run, and passed
   in the final in-suite FULL run. Watch item, not a layer.
 - **amba-only residue** from the first matrix (28 `.name`, 8 child-object) —
-  never reproduced inside the coverage set; out of scope per the owner.
+  never reproduced inside the coverage set; out of scope per the Micro Architect.
 - `cocotb-coverage` 2.0 still untested and capped `<2`.
 - **RTLDesignSherpa-DV has 3 unpushed commits** (`6b8465b`, `630b7c3`,
-  `0b05819`) — push is the owner's call.
+  `0b05819`) — push is the Micro Architect's call.
 
 ## Two tools, and why they exist
 
@@ -422,5 +422,5 @@ The production pin flip this task gated LANDED this morning: shared venv
 rebuilt on cocotb 2.1.0 / cocotb-bus 0.3.0 / cocotb-coverage 2.0 /
 cocotb-framework 1.2.1, BKM full matrix green (math 431/431, common
 950/950, cdc 353/353). TASK-029 closed on the same evidence. The known
-gaps above are unchanged; closure of this record remains the owner's
+gaps above are unchanged; closure of this record remains the Micro Architect's
 call.

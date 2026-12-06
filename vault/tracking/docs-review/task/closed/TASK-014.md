@@ -22,10 +22,10 @@ this compared the output's page set against the input's.
 Gate order is now: `check_tag_survival.py` (refuse on FATAL) -> `apply_humanize
 --dry-run` -> apply.
 
-The owner-authored humanizer (`docs/kimi_humanization_style_guide.md`) governs
+The Micro Architect-authored humanizer (`docs/kimi_humanization_style_guide.md`) governs
 VOICE only; it says nothing about preserving Markdown structure. The final-round
 brief must be the guide PLUS a structural-preservation preamble, written as a
-wrapper rather than by editing the owner's guide.
+wrapper rather than by editing the Micro Architect's guide.
 
 **Already done:** `bin/review/run_batch.py` humanize mode sends DOCS-only (no
 RTL) and its prompt carries an explicit preservation instruction. That covers

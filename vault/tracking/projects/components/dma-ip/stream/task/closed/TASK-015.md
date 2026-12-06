@@ -11,7 +11,7 @@ PRD.md) reports that the `stream_regs` instantiation example in
 block does not have: `ch0_ctrl_desc_addr`, `ch0_rd_burst`,
 `global_ctrl_enable`, `paddr`, `pclk`.
 
-Two likely causes, and the owner picks: the example predates a PeakRDL
+Two likely causes, and the Micro Architect picks: the example predates a PeakRDL
 regeneration (hwif field names and the APB port prefix moved), or it is a
 hand-drawn sketch of the register block that was never meant to compile. A
 stale example is fixed against `regs/generated/stream_regs.sv`; a sketch is

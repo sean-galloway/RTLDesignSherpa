@@ -4,7 +4,7 @@
 **Status:** open 2026-12-04
 **Owner:** sean galloway
 
-Owner 2026-12-04, for granite: "would like to be able to pop Head-1 as well
+Micro Architect 2026-12-04, for granite: "would like to be able to pop Head-1 as well
 as peek like we currently have."
 
 ## Today

@@ -1,6 +1,6 @@
 # TASK-062: ocelus on the memory controllers -- monbus event and error reporting from granite and pumice
 
-> Source: owner, 2026-10-25, with the TASK-061 age-bit detail: "an error
+> Source: Micro Architect, 2026-10-25, with the TASK-061 age-bit detail: "an error
 > should be sent out on monbus. New task: ask ocelus to the memory
 > controllers." Related: `rtl/amba/ocelus/` (axi_monitor_lite, the
 > arbiter_*_monbus reporters, the error / timeout / threshold reporters),

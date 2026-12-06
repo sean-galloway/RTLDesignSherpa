@@ -6,7 +6,7 @@
 
 ## Why
 
-Owner direction 2026-10-18: with the shared-engine refactor (`SHARED_ENGINES`,
+Micro Architect direction 2026-10-18: with the shared-engine refactor (`SHARED_ENGINES`,
 one descriptor engine serving every scheduler of a half), each scheduler always
 has a two-deep skid buffer for descriptors, added **in front of** the engine's
 per-channel descriptor FIFO (the FIFO stays). It registers the shared 256-bit

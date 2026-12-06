@@ -5,7 +5,7 @@
 see the Outcome, including what was deliberately NOT claimed.
 **Owner:** done
 
-Filed 2026-09-28 at the owner's direction: "proceed with all of the most robust
+Filed 2026-09-28 at the Micro Architect's direction: "proceed with all of the most robust
 testing you can manage. Do not hand roll any BFMs. If it seems like something
 like an interrupt signal could use a bfm, create one."
 
@@ -33,7 +33,7 @@ gives no two call sites the same semantics.
 4. Randomised inter-assert timing, since a level-sensitive OR fabric is exactly
    where coincident and overlapping asserts bite.
 
-**Placement decision (owner, 2026-09-28):** the BFM lives in `bin/TBClasses/irq/`
+**Placement decision (Micro Architect, 2026-09-28):** the BFM lives in `bin/TBClasses/irq/`
 rather than RDS-DV, deliberately, so it can be iterated without a package
 reinstall -- the handbook's "missing BFM = add it to RDS-DV" is overridden here
 with that reason. The package layout mirrors an RDS-DV component family

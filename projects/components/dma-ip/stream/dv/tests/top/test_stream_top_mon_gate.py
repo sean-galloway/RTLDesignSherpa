@@ -200,7 +200,7 @@ def test_stream_top_mon_gate(request, test_level):
         'AXI_ID_WIDTH': 8,
         # The point of the test: monitors off AND the window explicitly
         # gated. USE_MON_REGS used to default to (USE_AXI_MONITORS != 0); the
-        # owner ruled on 2026-10-13 that it defaults to 1 so a default build
+        # Micro Architect ruled on 2026-10-13 that it defaults to 1 so a default build
         # can reach the always-built bus meters. The gated build is still a
         # supported override, so it is pinned here. The default direction is
         # test_stream_top_mon_window_default.py.

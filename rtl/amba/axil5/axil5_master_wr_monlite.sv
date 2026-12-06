@@ -276,7 +276,7 @@ module axil5_master_wr_monlite
     logic [15:0] w_timeout_cnt;
     logic [15:0] w_perf_completed_count;
     logic [15:0] w_perf_error_count;
-    // Monitor tap: the FUB-side handshake (owner rule: monitors always tap the
+    // Monitor tap: the FUB-side handshake (Micro Architect rule: monitors always tap the
     // FUB side, for timing -- the tap then never sits on the external bus I/O).
     // monitor-lite has no block_ready: a command that finds no free slot is
     // counted in refused_count, never stalled.

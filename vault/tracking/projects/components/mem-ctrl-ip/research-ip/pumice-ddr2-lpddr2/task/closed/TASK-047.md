@@ -1,6 +1,6 @@
 # TASK-047: dual issue on DFI 1:2 -- a row command beside the column in one DFI word
 
-> Source: owner, 2026-10-23 ("Do 1/2/3"), item 3 of the FR-FCFS parity
+> Source: Micro Architect, 2026-10-23 ("Do 1/2/3"), item 3 of the FR-FCFS parity
 > work: after bank preparation (TASK-045) the one remaining structural
 > difference between this controller and the textbook FR-FCFS setting is
 > that the command slot and the data slot are the same slot. Related:
@@ -17,7 +17,7 @@ char harness / macro, the host sets `SCHED_POLICY.dual_issue` and
 `DFI_PHASE.row_phase` 1 (both CSRs still reset off). Board at 75 MHz: 0
 mismatched, `every` +19 / +25 percent, `mixed_bl8` union +9 / +40 percent after
 the direction fix (the lane served the other direction). Earlier: board-clean
-lane at 75 MHz with the `mixed_bl8` regression, found and fixed the same day. Earlier: unparked 2026-11-03 (ISSUE-027 closed). Was DEFERRED 2026-11-03 after a best-effort pass (owner: "reopen 47
+lane at 75 MHz with the `mixed_bl8` regression, found and fixed the same day. Earlier: unparked 2026-11-03 (ISSUE-027 closed). Was DEFERRED 2026-11-03 after a best-effort pass (Micro Architect: "reopen 47
 and see if it can happen; give best effort then defer if needed"). Built
 behind `DUAL_ISSUE` (default off, cycle-identical to HEAD), verified in sim
 and formal: 9 -> 8 slots per bank-walk row, col_ilv +12 / +14 percent at one
@@ -97,7 +97,7 @@ the case that benefits.
   `*_act_f` / `*_pre_f` registers -- but the output-register load logic
   and the FIFO push width grow. Must be built OOC first at the board
   generics (report 5.3 flow) before any board build. The 75 MHz floor is
-  not negotiable (owner).
+  not negotiable (Micro Architect).
 - **Board PHY alignment** with columns on phase 1 (above). A sim-green
   dual issue that misaligns the data phase on silicon would repeat the
   2026-07 story; the ILA-first bring-up applies.
@@ -215,7 +215,7 @@ route-bound cone. But HEAD itself no longer closes its own shipping point
 **ISSUE-027**. "The board build keeps a positive WNS" therefore cannot be
 met or refuted for the lane until HEAD closes.
 
-**Deferred** (owner's rule: best effort, then defer if needed). Unpark
+**Deferred** (Micro Architect's rule: best effort, then defer if needed). Unpark
 condition: ISSUE-027 resolved (pumice closes its board clock again); then
 build with `PUMICE_DUAL_ISSUE=1`, confirm the WNS delta, and run the board
 with `SCHED_POLICY.dual_issue=1`, `DFI_PHASE.row_phase=1`. Not done:

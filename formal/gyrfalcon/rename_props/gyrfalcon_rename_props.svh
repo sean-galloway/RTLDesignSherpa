@@ -2,7 +2,7 @@
 // projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/fub/gyrfalcon_rename.sv
 // before endmodule by formal/gyrfalcon/rename_props/Makefile (FLAT_SPLICE), so
 // the properties see the rename state while the RTL carries no assertions
-// (owner rule).  riscv-ip/gyrfalcon-rv32ima TASK-003, PRD §5.
+// (Micro Architect rule).  riscv-ip/gyrfalcon-rv32ima TASK-003, PRD §5.
 //
 // The environment is a shadow ROB: the instructions in flight, oldest
 // first, each with {has_rd, rd, pd, pd_old, written, checkpoint, its id},

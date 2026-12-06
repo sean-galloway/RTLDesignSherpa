@@ -1,6 +1,6 @@
 # MC-024: the read-priority direction register in RTL -- proxy, formal, timing
 
-> memory-controllers MC-024, 2026-11-24, after the owner's two decisions
+> memory-controllers MC-024, 2026-11-24, after the Micro Architect's two decisions
 > (`SCHED_DIR_RP` resets 512 / 128; `SCHED_POLICY.dir_mode` resets 0, "power
 > up should be the most generic setting"). The model pricing is
 > `model_mc024_read_priority_2026-11-24.md`.

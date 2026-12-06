@@ -22,7 +22,7 @@
 <!-- End Header -->
 # jet-prime delta 07: the observers lose no event
 
-**Status:** landed 2026-12-05 (owner-approved RTL change). The seventh place
+**Status:** landed 2026-12-05 (Micro Architect-approved RTL change). The seventh place
 jet-prime differs from jet. jet's
 [MAS ch04](../../../jet-mesi-l1/docs/jet_mas/ch04_monbus_observation/01_event_map.md)
 and [HAS ch04/02](../../../jet-mesi-l1/docs/jet_has/ch04_interfaces/02_observation_monbus.md)
@@ -185,7 +185,7 @@ two-deep intake skids and the output register, against the house
 arbiter's 547 LUTs and 1,004 registers (three input skids and an output
 skid). No observer path is among the 20 worst (the 20th is +0.992 ns); the
 worst path is in the control and CPU planes. One placement; the rig build,
-its three placements and the board run are the owner's.
+its three placements and the board run are the Micro Architect's.
 
 ## Verification
 

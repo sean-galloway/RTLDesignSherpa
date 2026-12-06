@@ -25,7 +25,7 @@
 
 The seam between the issuer and this block is the ALU's whole external
 surface, plus one status output. The issuer is the tetrad's **gatling**
-core (owner ruling 2026-10-19): a context's program presents an
+core (Micro Architect ruling 2026-10-19): a context's program presents an
 invocation's operands and function, and takes the result line back. Which
 Xcell instructions and cell glue drive these signals is gatling-MAS scope.
 This chapter fixes what the ALU sees.
@@ -34,7 +34,7 @@ This chapter fixes what the ALU sees.
 
 | Signal | Dir (ALU view) | Width | Semantics |
 |--------|----------------|-------|-----------|
-| `op_line_a` | in | `LINE_W` | operand line A; captured at the issue edge together with B (owner ruling 2026-10-17: two ops scheduled in the same clock finish at the same time) |
+| `op_line_a` | in | `LINE_W` | operand line A; captured at the issue edge together with B (Micro Architect ruling 2026-10-17: two ops scheduled in the same clock finish at the same time) |
 | `op_line_b` | in | `LINE_W` | operand line B (unused by unary rows; the PWL index, conversion part select) |
 | `threshold_imm` | in | 16 | immediate: compare threshold, const value, quantize scale, int8 requantize shift (`[4:0]`) |
 | `func_sel` | in | 9 | `{fmt[8:7], sub_op[6:5], opcode[4:0]}` — sampled at issue |
@@ -68,14 +68,14 @@ rising edge with `result_valid && result_ready`.
    hold their arrivals indefinitely, and when `result_ready` returns, the
    head retires and the rest drain one per cycle.
 4. **In order by construction.** The issuer pairs result N with invocation
-   N by counting. The 8-bit tags are internal and never on the seam (owner
+   N by counting. The 8-bit tags are internal and never on the seam (Micro Architect
    ruling 2026-10-18).
 5. **Config sampled at issue.** `func_sel`, `acc_ctrl` and the immediate
    travel with the invocation, so the issuer may change them for the next
    issue at once.
 6. **Every issue retires.** Illegal invocations, CLEAR, and PWL table
    writes all retire one line (zero for the illegal and the writes).
-7. **Scheduler-paced feedback** (owner ruling 2026-10-17). Where results
+7. **Scheduler-paced feedback** (Micro Architect ruling 2026-10-17). Where results
    feed back — the accumulator chain, a program re-presenting a result as
    an operand — the issuer owns the pace. The ALU makes no autonomous
    pacing decisions. Because the accumulate loop is one cycle, a

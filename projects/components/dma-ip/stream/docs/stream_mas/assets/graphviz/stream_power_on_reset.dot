@@ -1,7 +1,7 @@
 // STREAM power-on reset sequence (replaces an ASCII sketch). Phase
 // timeline: one column per step group of the recommended sequence in
 // ch01_overview/03_clocks_and_reset.md.
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

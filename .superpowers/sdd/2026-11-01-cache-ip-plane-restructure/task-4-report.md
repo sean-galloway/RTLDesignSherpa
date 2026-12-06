@@ -166,7 +166,7 @@ u_frontend.stage` over the cache-ip dv/ and rtl/top/ sources: zero hits.
   jet_coh_core (3-client arbiter {core, fab, j7}).
 - Foreign pre-existing working-tree state was left untouched (unstaged
   merlin report deletions, `formal/stream/scheduler/scheduler_flat.v`).
-- Main moved mid-run (owner merge); track this work by content: commit
+- Main moved mid-run (Micro Architect merge); track this work by content: commit
   `900f190cd`.
 
 ### DV suite

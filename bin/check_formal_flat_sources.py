@@ -6,7 +6,7 @@ or puts that flat anywhere but its own unit directory.
 
     check_formal_flat_sources.py [--root DIR]
 
-Owner rule (2026-10-19): every formal flat's source list comes from the
+Micro Architect rule (2026-10-19): every formal flat's source list comes from the
 DUT's own filelist via bin/flatten_filelist.py, never a hand-listed
 SRCS/DEPS (vault/handbook/dv/formal.md). On that date 140 of 141 flat
 Makefiles hand-listed, and one reset_sync added inside three blocks broke

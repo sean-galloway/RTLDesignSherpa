@@ -1,7 +1,7 @@
 # mc_init_plane — common init plane for granite & pumice
 
 Date: 2026-10-15
-Status: design approved by owner (scope: extract plane + close gaps)
+Status: design approved by the Micro Architect (scope: extract plane + close gaps)
 Applies to: `projects/components/mem-ctrl-ip/` (common-ip, product-ip/granite-ddr2-lpddr2, research-ip/pumice-ddr2-lpddr2)
 
 ## Goal

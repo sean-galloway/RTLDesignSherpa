@@ -9,7 +9,7 @@ stream as the flits sharing CXSPRCLTYPE/CXSSRCID/CXSTGTID and lets streams
 interleave, so framing is per stream. Found by the CXS injector's interleave
 mode and the byte-granular RAPIDS source (round-robin per drain block while a
 packet spans the descriptor): legal traffic the family itself rejected.
-Owner decision 2026-10-16: per-stream tracking.
+Micro Architect decision 2026-10-16: per-stream tracking.
 
 ## Done
 
@@ -18,7 +18,7 @@ Owner decision 2026-10-16: per-stream tracking.
   old single-context behaviour, the default everywhere).
 - cxs_master / cxs_slave / _cg / _monlite and cxs_monitor_lite take the key
   params; `axis_to_cxs` frames START per TID/TDEST key.
-- `CXS_CREDIT_BEYOND_SPEC` (owner 2026-10-16, for a whole-SRAM credit pool):
+- `CXS_CREDIT_BEYOND_SPEC` (Micro Architect 2026-10-16, for a whole-SRAM credit pool):
   skips rule 12 only, in cxs_pkg::config_error and RDS-DV CXSConfig alike.
 - `cxs_link_snoop` (new): passive wire-level credit/link/framing model.
 - RDS-DV: CXSDepacketizer per stream (dict on the full spec key);

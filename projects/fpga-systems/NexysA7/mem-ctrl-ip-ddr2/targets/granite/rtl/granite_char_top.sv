@@ -579,7 +579,7 @@ module granite_char_top #(
 `ifdef GRANITE_HAS_AGE
         .HAS_AGE            (`GRANITE_HAS_AGE),
 `endif
-        // THE FPGA SKU IS THE CONFIGURATION (owner, 2026-11-08): the macro's
+        // THE FPGA SKU IS THE CONFIGURATION (Micro Architect, 2026-11-08): the macro's
         // defaults are the SKU -- the FIFO-store combiner off (~1,420 LUT and a
         // cross-plane cone the board never shows a benefit for), the narrow
         // pack off (the board never issues a narrow burst); snarf and the pool

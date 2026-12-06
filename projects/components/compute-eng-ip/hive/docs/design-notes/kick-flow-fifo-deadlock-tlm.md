@@ -23,7 +23,7 @@
 
 # Design Note: Kick/Flow Separation, Injection-FIFO Sizing, Deadlock Obligations, and Model Measurability
 
-**Status:** explored 2026-10-13 (owner: "let's explore this" × 2 + "what is this")
+**Status:** explored 2026-10-13 (Micro Architect: "let's explore this" × 2 + "what is this")
 **Companion:** [HIVE Reference Library](../references.md) §2 (network-processor
 queueing), §1 (interconnect theory), §5 (ESL modeling)
 
@@ -95,7 +95,7 @@ credit loops are ever added without a return-path proof.
 **Cell's 3-D QoS-routed fabric (write these before the fabric):** per Duato's
 theory, a routing function is deadlock-free when its channel-dependency
 graph is acyclic, or when an escape resource exists under a restricted
-acyclic routing function. **Requirement context (owner 2026-10-13):** a
+acyclic routing function. **Requirement context (Micro Architect 2026-10-13):** a
 single cell has only N connections, and N-cell paths can form loops — and
 the fabric must support **dynamic re-routing** when a cell hangs or latency
 grows too high. Adaptive routing is precisely where naive loop-avoidance

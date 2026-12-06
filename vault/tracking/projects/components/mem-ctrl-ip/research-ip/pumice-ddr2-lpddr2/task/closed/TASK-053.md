@@ -1,6 +1,6 @@
 # TASK-053: DFI plane -- the clock-domain crossing is a generate (DFI_CDC_EN); same-clock form for the DDR2 boards
 
-> Source: owner, 2026-10-24, on the per-plane area table of report 5.12:
+> Source: Micro Architect, 2026-10-24, on the per-plane area table of report 5.12:
 > "it seems like the dfi-plane cdc cells should be a generate thing (cdc on)
 > otherwise skip the cdc fifos." Both Nexys A7 macros tie dfi_clk to mc_clk
 > (granite_char_macro line 367, ddr2_char_macro line 538), so every one of

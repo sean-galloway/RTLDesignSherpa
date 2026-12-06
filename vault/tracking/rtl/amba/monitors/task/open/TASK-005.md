@@ -3,7 +3,7 @@
 **Priority:** P2
 **Status:** OPEN
 **Owner:** TBD (monitors)
-**Filed:** 2026-10-19 (owner request; scoped 2026-10-19)
+**Filed:** 2026-10-19 (Micro Architect request; scoped 2026-10-19)
 **Related:** rtl/common/counter_freq_invariant.sv (the timebase),
 rtl/amba/ocelus/axi_monitor_timer.sv (the per-monitor local timestamp it replaces)
 

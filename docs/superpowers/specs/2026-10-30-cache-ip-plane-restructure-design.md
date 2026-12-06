@@ -14,7 +14,7 @@ boundary, not a parameter — with revision-independent logic extracted once as
 shared FUBs underneath. The goal is a **fabric plane seam** clean enough that a
 future CHI plane can replace the ACE plane without touching the coherence core.
 
-Owner rulings (2026-10-30):
+Micro Architect rulings (2026-10-30):
 
 - **Full three-plane split.** CPU plane, coherence core plane, and fabric plane
   are separate modules everywhere; `l1_snoop_resp` and the CPU frontend move

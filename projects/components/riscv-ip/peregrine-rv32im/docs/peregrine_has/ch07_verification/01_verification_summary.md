@@ -75,7 +75,7 @@ Under `formal/peregrine/`, SymbiYosys BMC on sv2v flats:
 
 : Formal results
 
-Two scope limits were decided by the owner (2026-11-25):
+Two scope limits were decided by the Micro Architect (2026-11-25):
 
 - **Divide instruction checks at depth 15.** At depth 45 the divide and remainder checks did not finish; at 15 they check the early-out path only. The full 32-step divide is covered by the multiply checks (which pass at 45 and share the unit's control), by `mdu_ref`, and by simulation.
 - **A bounded M reference proof.** A full-width proof of the shift-add and shift-subtract against `*`, `/` and `%` is not tractable. The proof limits each operand's upper 24 bits to 0x000000, 0xFFFFFF, 0x800000 or 0x7FFFFF with the low byte free, which still reaches every step, sign case and early-out; full-width arithmetic is simulation's.

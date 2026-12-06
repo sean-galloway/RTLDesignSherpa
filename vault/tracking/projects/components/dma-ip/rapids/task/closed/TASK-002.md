@@ -97,7 +97,7 @@ sink shares the defect. That overlaps item 5's territory.
   **Item 1 is broader than filed, and half of it is a live RAPIDS-only
   defect.** Two distinct gaps:
   - *No AXI transaction timeout in the engine* -- **BY DESIGN, not a gap.**
-    Owner's decision 2026-09-25: "the monitor code takes care of timeouts."
+    Micro Architect's decision 2026-09-25: "the monitor code takes care of timeouts."
     Detection lives in `rtl/amba/ocelus/axi_monitor_timer.sv` and
     `axi_monitor_reporter_timeout.sv` (gated by `cfg_timeout_enable`), and
     RAPIDS instantiates a monitor at `scheduler_group_array_beats.sv:841` with
@@ -156,7 +156,7 @@ sink shares the defect. That overlaps item 5's territory.
   finds nothing.
 
   Item 1 gap 2 remains a one-signal wiring fix mirroring what the source path
-  and STREAM already do; RTL unchanged, the owner's call.
+  and STREAM already do; RTL unchanged, the Micro Architect's call.
 - **Item 4 DONE 2026-09-25.** Sheet "K-maps sched commit": 3 maps + a
   STREAM/RAPIDS comparison. This is the FIRST item whose premise held up --
   `scheduler_beats.sv` really did diverge (1150 lines vs STREAM's 1390),

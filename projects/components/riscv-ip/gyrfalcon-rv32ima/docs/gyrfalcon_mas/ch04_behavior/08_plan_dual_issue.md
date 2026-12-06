@@ -27,7 +27,7 @@
 
 ## Decisions at review
 
-The owner's direction (2026-11-29): "follow the choices leading to the best performance."
+The Micro Architect's direction (2026-11-29): "follow the choices leading to the best performance."
 
 - **Second insert port on the ALU stations: yes.** A pair of ALU ops dispatches together even when one station is full.
 - **Two store commits a cycle: yes.** The store buffer's commit pointer advances by the count.

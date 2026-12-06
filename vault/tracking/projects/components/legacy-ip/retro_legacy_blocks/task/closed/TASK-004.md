@@ -7,7 +7,7 @@ The 9 `bug`-labeled issues from RLB-001, all fixed and all CLOSED on GitHub:
 #44 gpio, #46 hpet, #48 ioapic, #50 pic_8259, #52 pit_8254, #54 pm_acpi,
 #56 rtc, #58 smbus, #60 uart_16550, plus tracking #61.
 
-This entry sat in `active` claiming "awaiting owner design decisions, not
+This entry sat in `active` claiming "awaiting Micro Architect design decisions, not
 started in RTL" for four days after the work had landed. It was STALE, not
 paused: the fixes went in 2026-09-10/11 with commit references recorded in
 [[RLB-008]], [[RLB-010]], [[RLB-011]], [[RLB-012]] and [[RLB-013]], and the
@@ -39,7 +39,7 @@ itself said was the real answer. This paragraph's claim that RLB-010's missing
 formal area was "the one genuine open work item anywhere in RLB" is kept for
 history and is no longer true.
 
-**Owner decision RESOLVED 2026-09-14: nothing was stranded.** This entry once
+**Micro Architect decision RESOLVED 2026-09-14: nothing was stranded.** This entry once
 claimed several unpushed RLB-001/002 doc-fix commits sat on branch
 `dmas-reorg-and-stream-perf`, and a later reader correctly noted the branch was
 gone -- but read that as work possibly lost. It was not: the branch was MERGED

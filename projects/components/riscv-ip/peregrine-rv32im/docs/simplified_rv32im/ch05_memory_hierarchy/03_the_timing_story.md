@@ -63,7 +63,7 @@ cost is uneven: `sum` +16%, `memcpy` +13%, `list` +12%, `sort` +0.4%,
 
 ## The decision: lower the clock
 
-The owner kept the 1-cycle hit and the CPI and lowered the clock target
+The Micro Architect kept the 1-cycle hit and the CPI and lowered the clock target
 instead (2026-11-25). The sweep, with 0.2 ns of clock uncertainty added
 to budget placement noise:
 
@@ -87,7 +87,7 @@ own closure on this part is cache-ip/amber-mesi-l1 TASK-007.
 ## The floor: 75 MHz
 
 The decision did not last. HIVE, the first system to carry peregrine,
-runs every clock domain at 75 MHz, and the owner set that as the floor
+runs every clock domain at 75 MHz, and the Micro Architect set that as the floor
 (2026-11-26: "the slowest clock I want is 75mhz"). At 13.333 ns the
 stage-7 design missed by 2.501 ns, and every failing path group ran
 through amber:

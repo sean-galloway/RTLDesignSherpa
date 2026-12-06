@@ -31,7 +31,7 @@ The v4 product SKU, built from the common stack proven on
 | Generation | v4 (DDR4 / LPDDR4 unified) |
 | DFI plane | `mc_dfi_4p0_plane` |
 | Source rock | [`andesite-ddr4-lpddr4`](../../research-ip/andesite-ddr4-lpddr4/) — planned; structure and books first |
-| Board target | Owner Kintex-7 board (planned) — TBD |
+| Board target | Micro Architect's Kintex-7 board (planned) — TBD |
 | Status | **Scaffold (2026-10-11)** — not built; the research rock it consumes is itself not built |
 
 ## Configuration intent

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 sean galloway
 """Plot the controller sweeps (char_<ctrl>_<tag>_<profile>_<date>.csv) as PNGs:
-the knees and the side-by-side the owner asked for (2026-10-30), in the STREAM
+the knees and the side-by-side the Micro Architect asked for (2026-10-30), in the STREAM
 characterization style (Genesys2/stream/bin/plot_char_reports.py, the repo's
 most developed visualization tooling): a line family where a bend has to be
 legible, an annotated heatmap for the envelope, grouped bars for the

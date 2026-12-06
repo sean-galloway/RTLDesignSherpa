@@ -8,7 +8,7 @@
 
 Slice 3 completes the standalone cell: the execution FSM that pops input
 lines, issues invocations into the alu-infer elastic pipeline, and pushes
-result lines. This is the bring-up driver; per the owner ruling 2026-10-19,
+result lines. This is the bring-up driver; per the Micro Architect ruling 2026-10-19,
 gatling later SEQUENCES the same ALU (POP -> issue, PUSH -> retire,
 FLUSH -> drain) — the exec FSM stays as the standalone driver with the same
 client contract, so nothing here is throwaway.

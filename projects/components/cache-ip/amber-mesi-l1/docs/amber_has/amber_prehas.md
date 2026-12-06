@@ -38,7 +38,7 @@ v0.2 (2026-10-06): D2 landed in the PRD — CPU-side is a **GAXI slave**.
 F9 now answers probe-during-fill with a **pending-fill bypass** instead of
 an unbounded stall. Q1 answered — `amber_fabric` carries **both** rig
 attachments and the `RIG` elaboration parameter generate-selects.
-v0.3 (2026-10-06): Q1 re-answered by the owner — both rigs as **two tops**,
+v0.3 (2026-10-06): Q1 re-answered by the Micro Architect — both rigs as **two tops**,
 `amber` (pair rig) and `amber_ace` (onyx rig), on a shared `amber_core`.
 No `RIG` parameter: the rig is whichever top you instantiate.
 

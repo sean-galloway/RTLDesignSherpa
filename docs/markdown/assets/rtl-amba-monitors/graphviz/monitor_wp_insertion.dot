@@ -6,7 +6,7 @@
 // each monitor toward the arbiter tree; that is stated in the monitor's label
 // rather than drawn, so no sideband crosses another panel.
 // The *_monlite wrappers sit in-path on a port and tap the FUB side of their
-// base module (owner ruling 2026-10-13).
+// base module (Micro Architect ruling 2026-10-13).
 // Source of truth: chapter text; projects/components/utility-ip/misc/rtl/
 // axi4_intf_master_observer.sv for the mid-fabric observer.
 digraph monitor_wp_insertion {

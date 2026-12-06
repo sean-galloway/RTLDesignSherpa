@@ -5,7 +5,7 @@
 # delta_mesh_fabric_2x2x1 (generated at run time: --topology mesh
 #  --cells-x 2 --cells-y 2 --cells-z 1 --user-width 64), through the
 #  flattening harness dv/tb/delta_mesh_fabric_2x2_th.sv. Task 6b
-#  (owner addition 2026-10-15): the 2x2x1 fabric is a single tetrad, the
+#  (Micro Architect addition 2026-10-15): the 2x2x1 fabric is a single tetrad, the
 #  K4 unit (spec sec. 5.4 mode 9, sec. 2.2 diagonal port).
 #
 #   k4_one_hop  (a) all 12 ordered intra-tetrad pairs (plus the 4

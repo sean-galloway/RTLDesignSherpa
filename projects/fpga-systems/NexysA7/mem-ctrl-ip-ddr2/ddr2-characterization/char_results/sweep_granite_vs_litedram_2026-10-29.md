@@ -1,4 +1,4 @@
-# granite vs LiteDRAM, the full sweep (owner's request, 2026-10-29)
+# granite vs LiteDRAM, the full sweep (Micro Architect's request, 2026-10-29)
 
 > **Current figures: `compare_three_way_2026-12-05.md` beside this file** --
 > LiteDRAM, granite and pumice on the board at one clock, every profile, with
@@ -7,7 +7,7 @@
 
 ## Update 2026-11-09: the FPGA SKU closes 100 MHz under the budget; its size and performance against LiteDRAM at 100 and 75 MHz
 
-Owner, 2026-11-08: "get granite to converge at 100mhz. compare its size and
+Micro Architect, 2026-11-08: "get granite to converge at 100mhz. compare its size and
 performance to litedram." Granite is the FPGA SKU since ace471566 (store
 combiner off, narrow pack off, pool age off), and sweep 1 under the 0.2 ns
 placement budget had it at -0.276 / -0.335 / -0.019 ns on the three placer

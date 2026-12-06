@@ -266,11 +266,11 @@ What it left:
   alternation pays the turnarounds and the writers' per-burst row switch on
   every turn (-9 percent union at pool 8 with the lane, +1 / +2 elsewhere,
   worst read wait 520 us -> 5 us). Carry the union AND the worst wait to the
-  owner, not one cell.
+  Micro Architect, not one cell.
 
 ## The SKU moved to the measured point (2026-11-16)
 
-The owner closed the question MC-015 and MC-017 left open: THE FPGA SKU IS
+The Micro Architect closed the question MC-015 and MC-017 left open: THE FPGA SKU IS
 THE CONFIGURATION, so the granite defaults became the point the board had
 measured -- `GRANITE_SEAM_N` 16, `DUAL_ISSUE` 1 in `granite_core` /
 `granite_top_geared`, the board harness and the TB top, `TEST_DUAL` /
@@ -297,7 +297,7 @@ wins). What to carry forward:
 
 ## The SKU as a configuration (2026-11-17, MC-018)
 
-The owner's 2026-11-16 ask closed the loop the policy configs had left open:
+The Micro Architect's 2026-11-16 ask closed the loop the policy configs had left open:
 a Ramulator configuration that IS the granite FPGA SKU, not a policy beside
 it. It is the overlay's `GraniteSKU` controller
 (`references/ramulator2/overlay/src/ramulator/controller/impl/granite_sku_controller.cpp`)
@@ -432,7 +432,7 @@ unopposed. Three admission terms reproduce it; `mixed` reads 286 / 286 with
 ## A knob is not a term, and a preset is what the host programs (2026-11-17, the knob grid)
 
 After ISSUE-004 the two board presets already out of tolerance moved further
-out, and the owner asked whether everything was getting worse. The right
+out, and the Micro Architect asked whether everything was getting worse. The right
 answer needed a grid, not a defence: every setting of the three new admission
 terms (28 combinations) on every preset configuration (4) over the
 board-measured cells (15), scored against the board per preset and combined
@@ -719,7 +719,7 @@ board then confirmed it in 81 cells with 0 mismatched beats
 
 ## The default moved to the phase-exact counters, and what the soak had to run (2026-11-22, MC-020)
 
-The owner adopted the phase-exact derivation as the host's default after one
+The Micro Architect adopted the phase-exact derivation as the host's default after one
 endurance soak at the new counters
 (`char_results/board_mc020_default_phase_exact_sku100_2026-11-22.md`). Two
 things came out of making the soak mean what it claimed.

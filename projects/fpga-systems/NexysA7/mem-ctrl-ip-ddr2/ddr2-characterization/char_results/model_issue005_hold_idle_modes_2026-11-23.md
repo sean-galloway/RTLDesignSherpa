@@ -1,6 +1,6 @@
 # ISSUE-005: the mixed cell's two modes are a one-slot race at the batch cap, and the DIR_HOLD_IDLE value decides whether it is a race at all
 
-> memory-controllers ISSUE-005, 2026-11-23. The owner's "work on this". The SKU model
+> memory-controllers ISSUE-005, 2026-11-23. The Micro Architect's "work on this". The SKU model
 > (`char_model.py`, the GraniteSKU controller at the host default since MC-020:
 > phase-exact counters, `ap_seq`, the TIMINGS_RP_AP fields 1 / 2) with its GO swept
 > against the refresh phase, 40 phases of one tREFI (39 CK apart), on the
@@ -172,7 +172,7 @@ readers run closer to alone during a zero-column turn than the model's,
 which lets some write columns through (the model's 309 writes against the
 board's 303 say the same). Both items go to MC-023.
 
-## 7. What this leaves for the owner
+## 7. What this leaves for the Micro Architect
 
 The issue's question was whether the pick core should take the fast mode
 deterministically, and whether its shape is acceptable. The sweep says the

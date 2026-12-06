@@ -71,4 +71,4 @@ now say `IS_REGBLOCK = True`, name their `*_cfg_regmap.py`, and carry
 The `_mon` variant's Genesys DV (`test_bridge_stream_char_axil_mon_monitor.py`)
 is hand-maintained and predates the lite regblock; its result is recorded in
 the fixing commit. Rebuilding bitstreams against the regenerated bridge is
-the board owner's call; the plain bridge's boundary did not move.
+the board Micro Architect's call; the plain bridge's boundary did not move.

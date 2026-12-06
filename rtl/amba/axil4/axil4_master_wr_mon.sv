@@ -475,7 +475,7 @@ module axil4_master_wr_mon
             // Status outputs
             // block_ready stalls new AWs at fub_axil_awready when the ocelus
             // FIFO is full (wire ANDed into the wrapper output below).
-            // The monitor taps the FUB side (owner rule: monitors always tap the
+            // The monitor taps the FUB side (Micro Architect rule: monitors always tap the
             // FUB side, for timing), which is also where this gate sits, so the
             // watched handshake and the stalled handshake are the same one.
             .block_ready             (w_block_ready),

@@ -38,7 +38,7 @@
 //   - Flush clears every entry.  Kill (a CKPT_RESTORE restore, stage 4)
 //     clears the entries younger than kill_rob, by ROB age from rob_head;
 //     older entries stay and may be selected that cycle.
-//   - Two insert ports (stage 3, G10, owner 2026-11-29): port 0 takes the
+//   - Two insert ports (stage 3, G10, Micro Architect 2026-11-29): port 0 takes the
 //     lowest free entry, port 1 the next free one (the lowest, when port 0
 //     is idle).  Dispatch never inserts more than free_count entries.  The
 //     LS station ties port 1 off (one memory operation per dispatch pair).

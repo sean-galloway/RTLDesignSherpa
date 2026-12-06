@@ -18,13 +18,13 @@ cleanup. It starts from intent, not from a failure.
 ## Open
 - **DELTA-013** — multi-path route tables with failover as a table write;
   hazards across delta, tile and rapids, and the adaptive-routing fork
-  (owner direction 2026-10-18)
+  (Micro Architect direction 2026-10-18)
 - **DELTA-011** — delta delivers result data to level 3, the tile I/O
-  (owner direction 2026-10-18, TILE_SPEC 11.14)
+  (Micro Architect direction 2026-10-18, TILE_SPEC 11.14)
 
 ## Closed
 - **DELTA-012** — node-originated credit advertisement removed (reverts
-  DELTA-010; delta nodes only transport, owner direction 2026-10-18) (closed 2026-10-18)
+  DELTA-010; delta nodes only transport, Micro Architect direction 2026-10-18) (closed 2026-10-18)
 
 - **DELTA-010** — `delta_mesh_cell` advertises its cell's input-buffer credits
   from `CELL_CREDITS` at reset, control class to `TILE_IO_X/Y/Z` (closed 2026-10-18;

@@ -6,7 +6,7 @@
 
 ## Why
 
-Two owner directives, same day:
+Two Micro Architect directives, same day:
 
 1. The alu-infer RTL belongs in `projects/components/compute-eng-ip/alu-infer/`,
    not inside `cell/`, organized like the other component areas

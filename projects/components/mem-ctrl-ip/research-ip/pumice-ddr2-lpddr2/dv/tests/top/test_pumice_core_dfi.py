@@ -969,7 +969,7 @@ async def cocotb_test_pumice_core_b2b(dut):
 
 @cocotb.test(timeout_time=60, timeout_unit="ms")
 async def cocotb_test_pumice_core_merge_ids(dut):
-    """TASK-060 combiners never merge across AXI ids (owner's rule, 2026-11-03).
+    """TASK-060 combiners never merge across AXI ids (Micro Architect's rule, 2026-11-03).
 
     Phase 1, one id per pair: back-to-back write pairs to one burst, then
     back-to-back read pairs. Some must merge (stat_merge / stat_rd_merge move),
@@ -2473,7 +2473,7 @@ def test_pumice_core_refresh_credit(request):
 
 # FRFCFS research-core cells. The order modes, row/col selectors, access
 # preference and QoS are features of mc_cmd_arb_frfcfs, which the BANK_PICK core
-# does not implement. pumice's default core is FR-FCFS again (owner,
+# does not implement. pumice's default core is FR-FCFS again (Micro Architect,
 # 2026-10-22: pumice is the research controller and carries FR-FCFS; granite,
 # the product, carries BANK_PICK), so the pin below is redundant but kept: it
 # states the dependency where the cell is, and survives a default flip.
@@ -2503,7 +2503,7 @@ def test_pumice_core_bank_mc034(request, testcase):
 
 # The per-bank CAM store (memory-controllers MC-034 step 2): BANK_PICK with the
 # MC-034 knobs on per-bank CAMs of 4 slots, the command-history scoreboard
-# armed. Depth 4 is the shallow end the owner asked to measure: an 8-beat
+# armed. Depth 4 is the shallow end the Micro Architect asked to measure: an 8-beat
 # burst then fills its bank's CAM half way, so per-bank admission holds the
 # AW / AR channel on every such burst -- the case the depth costs.
 _BANK_CAM = {**_BANK_MC034, "BANK_CAM_DEPTH": "4"}

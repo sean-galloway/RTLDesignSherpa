@@ -28,7 +28,7 @@ around it.
 
 ## Open question
 
-The owner's rule (timing must be predictable): WNS near zero is
+The Micro Architect's rule (timing must be predictable): WNS near zero is
 placement noise, and a path that swings 0.46 ns between two builds of the
 same cache is not closed. Whether to fix it structurally -- register the
 snoop request before the probe (`core_snoop_req`'s 153 fan-out), or cut

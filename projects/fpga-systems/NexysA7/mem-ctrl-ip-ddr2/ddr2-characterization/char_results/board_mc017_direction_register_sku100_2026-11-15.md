@@ -90,7 +90,7 @@ window that costs 5-14 percent of the aggregate with the lane on and gains
 1-6 percent with it off. Nothing single-direction moves. The RTL change
 ships in the common pick core (pumice shares it; its suites pass). Whether
 the sys100 SKU takes the lane and the 16-entry pool together (MC-015's
-recommendation) is still the owner's decision; this build is that point
+recommendation) is still the Micro Architect's decision; this build is that point
 with the fix, closed at +0.012 ns.
 
 ## Recipe

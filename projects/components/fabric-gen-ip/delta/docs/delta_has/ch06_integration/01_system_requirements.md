@@ -40,7 +40,7 @@
 - Slaves drive `m_axis_tready` independently.
 - No master changes `TDEST` while waiting for a grant.
 - `TID` and `TUSER` widths match the generated parameters.
-- **Packets may interleave and reorder** (2026-10-19, owner direction,
+- **Packets may interleave and reorder** (2026-10-19, Micro Architect direction,
   replacing the same-day "packets never interleave" assumption). Delta
   guarantees the order of flits within one packet and nothing between
   packets; an endpoint must not infer arrival order from send order. The

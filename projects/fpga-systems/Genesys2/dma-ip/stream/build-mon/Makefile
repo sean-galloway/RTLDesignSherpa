@@ -102,7 +102,7 @@ export STREAM_NUM_CHANNELS ?= $(if $(filter genesys2,$(BOARD)),8,4)
 # (rd/wr x every EMITTABLE class, + 2 core), and 64 doubled the parallel
 # key-comparators in BOTH tallies for entries nothing could ever match --
 # perfwin/perfhist have no RTL emit path. The 64-entry CAM was a routing
-# congestion source in build-obs. Owner's decision 2026-09-07: never more
+# congestion source in build-obs. Micro Architect's decision 2026-09-07: never more
 # packet classes in flight than this. The host reads the tally's own sizing
 # at cfg+0x08 and aborts on a mismatch, so raising this needs both sides.
 export MON_N_PROFILE       ?= 32

@@ -9,7 +9,7 @@
 # The user port is the ddr port's: 128-bit AXI4, ID width 7
 # (bridge_bs_xil.toml, bridge_bs_xmix.toml). user_clk is aclk, so the port needs no crossing.
 #
-# Replaces MIG 7-series (owner decision 2026-10-20): MIG's controller raised
+# Replaces MIG 7-series (Micro Architect decision 2026-10-20): MIG's controller raised
 # app_rd_data_valid with no read issued and then stopped accepting commands
 # on this board (bridge-stress PRD findings).
 {

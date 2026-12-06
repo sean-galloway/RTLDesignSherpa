@@ -3,7 +3,7 @@
 > Spec: `docs/superpowers/specs/2026-10-03-andesite-bootstrap-design.md`
 
 **Priority:** P2
-**Status:** closed 2026-10-04 — study executed and owner-reviewed; every
+**Status:** closed 2026-10-04 — study executed and Micro Architect-reviewed; every
 substantive DFI 4.0 clause citation in the HAS/MAS confirmed against the
 on-disk spec, with five corrections recorded in-book and the BFM gap list
 (G1-G5) filed as andesite TASK-010

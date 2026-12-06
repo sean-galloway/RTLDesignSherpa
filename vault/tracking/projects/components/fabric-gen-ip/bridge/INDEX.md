@@ -46,7 +46,7 @@ The pre-lane sequence (next ID BRIDGE-020, above) has nothing open:
 synthesis flow, CDC slave ports, QoS aging, registered crossbar) and
 BRIDGE-018 (native-AXI5 fabric: Memory Tagging and chunking through the
 structs) both closed. The two known Wishbone gaps are on the dropped page by
-the owner's decision (best effort). New work is filed in the lanes above.
+the Micro Architect's decision (best effort). New work is filed in the lanes above.
 
 > The pre-migration `projects/components/fabric-gen-ip/bridge/TASKS.md` was folded in on
 > 2026-09-10: ledger at the end of closed, leftovers in

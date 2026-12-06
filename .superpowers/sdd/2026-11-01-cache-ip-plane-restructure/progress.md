@@ -1,9 +1,9 @@
 # SDD ledger — plan: docs/superpowers/plans/2026-11-01-cache-ip-plane-restructure.md
 
-Spec: docs/superpowers/specs/2026-10-30-cache-ip-plane-restructure-design.md (owner-approved, includes J8–J10 forward reservations). Reachable.
+Spec: docs/superpowers/specs/2026-10-30-cache-ip-plane-restructure-design.md (Micro Architect-approved, includes J8–J10 forward reservations). Reachable.
 BASE at execution start: 95beeaffc (main).
 
-Ruling: execute on `main`, no worktree — owner's established workflow (all session work lands on main; merlin SDD ran the same way). Cost if wrong: review on main commits; reversible by revert.
+Ruling: execute on `main`, no worktree — the Micro Architect's established workflow (all session work lands on main; merlin SDD ran the same way). Cost if wrong: review on main commits; reversible by revert.
 
 ## Pre-flight scan
 
@@ -21,7 +21,7 @@ Ruling: execute on `main`, no worktree — owner's established workflow (all ses
 Scan verdict: one ambiguity (sn_want timing), ruled above. Proceeding.
 
 ## Execution
-T1 note: implementer's commit absorbed the pre-existing dirty l1_snoop_kmap_test.{sv,f} (rename-session leftovers, owner-approved content) — verified benign, topically adjacent.
+T1 note: implementer's commit absorbed the pre-existing dirty l1_snoop_kmap_test.{sv,f} (rename-session leftovers, Micro Architect-approved content) — verified benign, topically adjacent.
 T1 note: implementer bypassed pre-commit (--no-verify) because check_discarded_verdicts scanned .worktrees/ — real checker bug (SKIP had 'worktrees', dir is '.worktrees'); fixed in 7cfa5413c, hook passes now. Remaining bare-script exit-1 findings are main-tree baseline items (stream/wb4), not this workstream.
 Task 1: minor (deferred): task-report typo (says u_frontend_th; RTL is u_frontend per pin).
 Task 1: complete (commit 4aa82eebb, review clean — move-don't-edit fidelity verified block-by-block by reviewer)
@@ -30,7 +30,7 @@ Task 2 follow-up fix: complete (commit 6d8ff5e78). `amber_ace_issue_th.sv` retar
 Task 2 review round 1: complete (commit 6db65b44c). Fixed `fuby_axi_awsize` typo → `fub_axi_awsize` in `l1_axi4_plane.sv`; updated `l1_ace_issue.sv` header to reflect shared FUB status; no other `fuby` typos found; lint clean; gates pass.
 Ruling: T2's committed report file (2d8638d83, force-added past the .gitignore) ACCEPTED — repo precedent shows tracked SDD ledgers/reports from prior plans (.superpowers/sdd/2026-10-07-amber-rtl-completion/ etc. are in git). Workspace deletion at finish will keep tracked files. Cost if wrong: a scratch file in history; trivially removable.
 T2 concern before review: amber_ace_issue_th.sv / amber_ace_issue_tb.py still reference the deleted module name amber_ace_issue — fix dispatched (resume agent-55) before task review.
-Note: main was rebased mid-run (owner's parallel granite work interleaved + hash rewrite). New hashes: T1=04947f847, checker-fix=3e232fb7d, T2=858bd14a7, T2-report=707e3b739, T2-fix=6d8ff5e78. Track by content, not hash.
+Note: main was rebased mid-run (Micro Architect's parallel granite work interleaved + hash rewrite). New hashes: T1=04947f847, checker-fix=3e232fb7d, T2=858bd14a7, T2-report=707e3b739, T2-fix=6d8ff5e78. Track by content, not hash.
 Task 2: review found CRITICAL typo fuby_axi_awsize (l1_axi4_plane.sv:174) — implicit-net silent pass under lint; fix round 1 dispatched. Minors deferred: stale docs references (l1_fabric_contract.md arrives in T5; ace_issue doc mentions; l1_ace_issue header text stale).
 Task 2: fix round 1/5 (1 addressed, 0 open — fuby_axi_awsize typo; commits ..6db65b44c). Re-review clean.
 Task 2: complete (commits 858bd14a7, 6d8ff5e78, review clean)

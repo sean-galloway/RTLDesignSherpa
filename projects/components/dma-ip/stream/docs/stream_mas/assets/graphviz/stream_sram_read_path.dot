@@ -3,7 +3,7 @@
 // rtl/fub/sram_controller_unit.sv (drain accounting counter, stream_latency_bridge
 // over the gaxi_fifo_sync read port) and sram_controller.sv (id decode,
 // registered axi_wr_sram_valid).
-// Timeline figure, owner ruling 2026-10-13 (ASCII timing sketches become
+// Timeline figure, Micro Architect ruling 2026-10-13 (ASCII timing sketches become
 // graphviz): one row per signal, one column per clock cycle; a shaded "1"
 // cell is high, a white "0" cell low, grey "x" don't-care; equal neighbouring
 // values merge into one wide cell. House style: vault/handbook/authoring/block-diagrams.md

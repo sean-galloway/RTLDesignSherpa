@@ -363,7 +363,7 @@ depth on `r64k_we64` and `r64k_we255`, with the resident-hit row still at
   prove (depth 192) launched 00:31 once the step-3 run freed its work
   directory; at 13:47 it was at step 115 of 192 after 13:09, having
   slowed from the step-3 run's pace to about 80 min per step from step
-  110 on. Stopped by the owner at step 123 on 2026-11-18 16:12 (see the
+  110 on. Stopped by the Micro Architect at step 123 on 2026-11-18 16:12 (see the
   stop note below). The fabric formal is step 4's (fabric unchanged).
 - **Board.** `ref_jetpp_bringup` bin 4: 18,126 LUT / 11,890 FF, WNS
   +0.019 ns at 100 MHz under the 0.2 ns uncertainty budget (worst path
@@ -409,7 +409,7 @@ hold this one open. The 2-cycle hit (HPDcache's floor) is TASK-002 (open,
 
 ### 2026-11-18 -- the step-5 liveness BMC stopped at step 123 of 192
 
-The owner stopped the step-5 liveness prove (`jet_prime_control_live.sby`
+The Micro Architect stopped the step-5 liveness prove (`jet_prime_control_live.sby`
 `prove`, BMC depth 192, boolector) at 16:12 after 15:41 of solver time
 (launched 00:31; pids 2165759 / 2165828, sent SIGTERM by process group,
 no status file written). Not a verdict: assertions were checked through

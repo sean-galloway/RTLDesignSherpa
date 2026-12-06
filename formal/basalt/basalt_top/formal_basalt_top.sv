@@ -41,7 +41,7 @@
 // proven with the properties it supports; COLD_IND for the unmodified
 // reset, MRAM_X for ap_inv_resp), p_*_bmc / prove_cold_bmc the bounded BMC
 // kept beside them, cover, init.
-// T1 data integrity is not proven formally (owner 2026-12-05); it is
+// T1 data integrity is not proven formally (Micro Architect 2026-12-05); it is
 // validated by focused FPGA tests if needed. The last bounded T1 result:
 // p_t1 (full environment) clean through step 24, p_t1_deep (narrowed:
 // one ID, full-width cacheable beats, OKAY-only memory) clean through
@@ -2051,7 +2051,7 @@ module formal_basalt_top (
         if (s_rvalid) ap_rid_out: assert(r_ur_out[s_rid] != 3'd0);
         ap_no_exokay: assert(!(s_rvalid && s_rresp == 2'b01) && !(s_bvalid && s_bresp == 2'b01));
         // T1 (a read beat of A returns the last OKAY write's byte) is not
-        // proven formally: owner decision 2026-12-05 (header). The ghosts
+        // proven formally: Micro Architect decision 2026-12-05 (header). The ghosts
         // it read (r_up_a, the read tracker) stay in the harness.
 
         // T3: a same-ID read's beats arrive in order and whole

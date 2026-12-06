@@ -4,7 +4,7 @@
 **Status:** closed 2026-10-15
 **Owner:** sean galloway
 
-Owner request (2026-10-15): CXS versions of the RAPIDS IP, made by replacing
+Micro Architect request (2026-10-15): CXS versions of the RAPIDS IP, made by replacing
 the endpoint inside, with TSTRB carried in CXSUSER, and as separate "planes"
 for CXS and AXIS so they can be swapped easily at the top level.
 

@@ -216,7 +216,7 @@ module mc_rd_cmd_cam #(
     // ---- read combining: insert-time match against live entries ------------
     // Every live entry is unissued (issue frees), so any match is a burst
     // still to come. The key includes the AXI id: two ids never combine
-    // (owner's rule, 2026-11-03). With MERGE_EN two live entries never share
+    // (Micro Architect's rule, 2026-11-03). With MERGE_EN two live entries never share
     // a {key, id} (the second always merged), so the priority of the scan is
     // moot.
     logic            w_mg_hit;

@@ -105,7 +105,7 @@ traces) keep their didactic structure; forcing those into the uniform mold
 destroys how they teach. Pipeline structure still survives byte-identical
 (captions, anchors, link targets) -- unification is cosmetic, never
 structural in the machine-readable sense. Carried in the run_batch.py
-humanize prompt wrapper, not the owner's style guide.
+humanize prompt wrapper, not the Micro Architect's style guide.
 
 ## The no-emoji rule was never in the prompt (2026-08-10)
 

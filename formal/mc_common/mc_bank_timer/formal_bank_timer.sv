@@ -269,7 +269,7 @@ module formal_bank_timer #(
         // Until 2026-10-17 a window programmed to N was enforced as N+1 MC
         // cycles (the counter loaded N and the gate opened the cycle after it
         // reached zero), and a_t*_bound_n1 pinned that: gate still shut AT N.
-        // b409f364e (MC-003, owner-approved) made the timers load t-1, so the
+        // b409f364e (MC-003, Micro Architect-approved) made the timers load t-1, so the
         // gate opens exactly N cycles after the command -- those assertions
         // failed, as they were written to. The convention is now pinned the
         // other way, by the c_t*_exact covers below: the gate CAN open at

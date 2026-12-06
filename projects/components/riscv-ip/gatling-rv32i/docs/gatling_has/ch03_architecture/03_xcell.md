@@ -38,7 +38,7 @@ Each context drives one cell of its tetrad -- its input memory, its alu-infer AL
 
 : Table 3.5: Xcell encoding (PRD 3.1)
 
-Every Xcell instruction names its one register in bits [11:7]: POP and CFG write it, the others read it. The hardware decodes only the opcode, funct3 and bits [11:7], plus bits [21:20] of POP and bits [31:20] of CFG; the fields shown as zeros are not checked. For POP and PUSH, register x0 means the cell's ALU (owner, 2026-11-26).
+Every Xcell instruction names its one register in bits [11:7]: POP and CFG write it, the others read it. The hardware decodes only the opcode, funct3 and bits [11:7], plus bits [21:20] of POP and bits [31:20] of CFG; the fields shown as zeros are not checked. For POP and PUSH, register x0 means the cell's ALU (Micro Architect, 2026-11-26).
 
 ## The instructions
 
@@ -64,7 +64,7 @@ A waiting instruction does not retire, writes nothing and leaves the PC, so the 
 
 ## KICK and WAIT: a one-shot barrier
 
-Each context has one event bit. KICK sets it; it clears only while the context is held. WAIT completes when every context in its mask has either kicked or finished with ECTX. That is a one-shot barrier per run, which is what a tetrad's group-done needs (owner, 2026-11-26). A context halted for any other cause never satisfies a WAIT: a locked context is a fault to surface, not a member that finished.
+Each context has one event bit. KICK sets it; it clears only while the context is held. WAIT completes when every context in its mask has either kicked or finished with ECTX. That is a one-shot barrier per run, which is what a tetrad's group-done needs (Micro Architect, 2026-11-26). A context halted for any other cause never satisfies a WAIT: a locked context is a fault to surface, not a member that finished.
 
 ## The program contract
 

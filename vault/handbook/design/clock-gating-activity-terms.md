@@ -101,7 +101,7 @@ sides of the block. Each rule below was paid for with a real bug in the
 
 ## One `busy` definition for every AMBA base module
 
-**Owner ruling, 2026-10-13: `busy` must be consistent.** Every AMBA base
+**Micro Architect ruling, 2026-10-13: `busy` must be consistent.** Every AMBA base
 module defines it the same way: any skid buffer holds a beat, **or** a valid is
 arriving on a channel the module accepts (`fub_*valid` from the requester,
 or the response valid from the far side). For example, `axil4_master_rd`

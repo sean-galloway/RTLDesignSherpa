@@ -1,7 +1,7 @@
 # TASK-004: hive HIVE-C `CORE_FLAVOR=peregrine` swap (PRD §7 deliverable 6)
 
 **Priority:** P3
-**Status:** dropped 2026-11-27 -- moved to compute-eng-ip/hive [TASK-001](../../../../compute-eng-ip/hive/task/open/TASK-001.md) (owner: "TASK-004 move this to a hive task"); the work is hive's
+**Status:** dropped 2026-11-27 -- moved to compute-eng-ip/hive [TASK-001](../../../../compute-eng-ip/hive/task/open/TASK-001.md) (Micro Architect: "TASK-004 move this to a hive task"); the work is hive's
 **Owner:** TBD
 
 ## What
@@ -18,7 +18,7 @@ HIVE-C core strategy this task follows is unchanged by that).
 
 **Clock (2026-11-25, resolved 2026-11-26):** HIVE targets 75 MHz in every
 domain. peregrine closed at 54.1 MHz then; TASK-006 brought it to 75 MHz
-(13.333 ns, PRD P14, owner floor), so HIVE-C runs peregrine on the 75 MHz
+(13.333 ns, PRD P14, Micro Architect floor), so HIVE-C runs peregrine on the 75 MHz
 domain and no slower clock is needed.
 
 ## Done when

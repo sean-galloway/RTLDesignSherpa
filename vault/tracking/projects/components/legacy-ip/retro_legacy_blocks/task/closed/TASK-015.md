@@ -5,7 +5,7 @@
 with stated limits, see the Outcome.
 **Owner:** done
 
-Filed 2026-09-28. The owner chose this explicitly ("Also build the mux in
+Filed 2026-09-28. The Micro Architect chose this explicitly ("Also build the mux in
 rlb_top") and sequenced it behind RLB/pic_8259 TASK-001. Both prerequisites now
 exist, which is what unblocks it.
 

@@ -55,7 +55,7 @@ module granite_char_harness
     parameter int RD_RET_DEPTH       = 32,
     parameter int RD_DBG_FIFO_DEPTH  = 0,
     // injectors per direction in char_gen_unit (<= NUM_BANKS); eight per
-    // direction is the owner's load point (2026-10-22)
+    // direction is the Micro Architect's load point (2026-10-22)
     parameter int NUM_GEN            = 4,
     parameter bit HAS_LPDDR2         = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
     parameter bit DFI_CDC_EN         = 1'b0, // the macro ties dfi_clk to mc_clk: no DFI crossing by default

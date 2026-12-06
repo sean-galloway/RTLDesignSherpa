@@ -6,7 +6,7 @@ summary: Drop the amba axi4_aggregator_cmd pairing core into mc_axi4_plane behin
 # TASK-005 — the simple AXI aggregator in granite's AXI plane, for the half-burst pair walk
 
 **State:** dropped · **Area:** product-ip/granite-ddr2-lpddr2 · **Opened:** 2026-10-29
-**Status:** DROPPED 2026-11-03, superseded by TASK-006 (owner: "kill the
+**Status:** DROPPED 2026-11-03, superseded by TASK-006 (Micro Architect: "kill the
 aggregator especially if similar function happens in the store"). The store
 combiner merges half-width columns on the DRAM address across IDs and threads
 with no hold, is the product default at 75 and 100 MHz, and covers every cell
@@ -14,7 +14,7 @@ this block won. `mc_axi4_half_agg`, its filelist and the `HALF_AGG` /
 `HALF_AGG_HOLD` / `HALF_AGG_DEPTH` parameters (plane, granite_core, geared
 top, the two granite top runners) are deleted; the text is at dd27f9bda.
 Deferred 2026-10-29 before that, measured, more problem than it is worth.
-**Owner's direction (2026-10-29):** "can you try dropping in the aggregator
+**Micro Architect's direction (2026-10-29):** "can you try dropping in the aggregator
 into either the axi-plane, or the storage-plane? Please file this and we
 will defer if it is more problem than it is worth."
 **Parent:** TASK-003 (the half-burst pair walk at one thread is the one
@@ -64,7 +64,7 @@ twice with RLAST, since each half's lanes are in the same word).
 
 Keep it if the pair walk at one thread moves to the stream rate with every
 other cell unchanged and zero mismatches, and the LUT cost stays in the low
-hundreds. Defer (owner's word) if it costs timing at 100 MHz, perturbs the
+hundreds. Defer (Micro Architect's word) if it costs timing at 100 MHz, perturbs the
 full-width cells, or needs changes below the plane.
 
 ## Results log
@@ -163,7 +163,7 @@ Full-width traffic is untouched at depth 32 (every stream, 1w+1r and 1w+2r
 cell within 0.1 MB/s of the baseline; proxy cycle-identical), and the 100
 MHz close is not re-measured (the block is off in the shipped text).
 
-Verdict (owner's rule, 2026-10-29): defer. Keep the block in the tree, off.
+Verdict (Micro Architect's rule, 2026-10-29): defer. Keep the block in the tree, off.
 If it is ever wanted, it belongs per master port ahead of the interconnect
 where adjacency holds, with a cross-ID pairing variant (the replays would
 carry the second ID) and the W hold resolved; and the win exists only for a

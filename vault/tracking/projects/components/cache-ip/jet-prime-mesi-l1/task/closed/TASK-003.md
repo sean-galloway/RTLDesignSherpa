@@ -4,7 +4,7 @@
 **Status:** closed 2026-11-20 (filed 2026-11-19; derived, run and closed in a morning) -- bounds 128 -> 80 from the environment's constants, liveness BMC depth 112 PASS in 1:07 on the TASK-002 flat, covers 7/7, both mutants FAIL
 **Owner:** TBD
 
-Filed 2026-11-19 at the owner's word, from the item TASK-001's stop note
+Filed 2026-11-19 at the Micro Architect's word, from the item TASK-001's stop note
 named and did not file. It is the only formal residue on the fork; it
 blocks nothing. TASK-001 and TASK-002 are closed on the safety prove and
 the covers.
@@ -20,7 +20,7 @@ path: the launch accepted unconditionally, beats into a captured way
 excluded by assumption) and TASK-002 (the 2-cycle hit) -- and the depth-192
 run has not finished on either:
 
-- step-5 flat: launched 2026-11-18 00:31, stopped by the owner at step 123
+- step-5 flat: launched 2026-11-18 00:31, stopped by the Micro Architect at step 123
   of 192 after 15:41 (TASK-001's stop note). No counterexample through
   step 123.
 - TASK-002 flat (`jet_prime_control_flat.v` 645e7cf19e, committed
@@ -40,7 +40,7 @@ problem, not a suspicion.
 Per-step cost grew from the step-3 flat's 19 h total to about 80 min per
 step past step 110 on the step-5 flat (the environment carries more state
 per unrolled step). The remaining 69 steps were about a day away when the
-owner stopped it, and a day-long run that can only confirm the two
+Micro Architect stopped it, and a day-long run that can only confirm the two
 128-count bounds on machinery that did not change is the wrong spend. The
 128 is slack, not a derived number: at the harness geometry (MSHR_COUNT 2,
 the engine's per-slot fairness `as_done_fair*` at 24 cycles from the

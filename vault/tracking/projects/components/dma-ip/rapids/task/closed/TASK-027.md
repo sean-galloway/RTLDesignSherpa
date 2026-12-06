@@ -17,7 +17,7 @@ no_oversend, shared_counter, node, illegal]` and the 16-channel
 shared-counter cell, mutation-checked. The cell-side advertisement is delta
 DELTA-010. Known limit: a channel reset does not refund charged credits.
 
-Owner direction 2026-10-18: every node has an internal and an external ID
+Micro Architect direction 2026-10-18: every node has an internal and an external ID
 (the coordinate's `ext` bit, TILE_SPEC 11.3). delta nodes only transport and
 never originate a packet on the data network (their own data goes on
 MonBus): they never advertise or return credits and consume what is
@@ -26,7 +26,7 @@ and never charged, and a read request to a node is refused (built
 2026-10-18). Only the external IDs (cells, control cores) carry credits, and
 each cell or core sends its own boot advertisement.
 
-Owner direction 2026-10-18 (TILE_SPEC 11.14): delta must carry result data
+Micro Architect direction 2026-10-18 (TILE_SPEC 11.14): delta must carry result data
 to `level` 3. Toward RAPIDS the credits are **straps, not grants**: a cell
 writes against a 16-flit strap, a control core (gatling, which creates the
 descriptors) sends `desc` against strapped descriptor-queue entries.
@@ -103,23 +103,23 @@ Remaining: the TILE_SPEC 11.12 row (still says the straps are not built).
 ## What to build
 
 1. Done: 64 counters, advertisement window, legal mask, credit intake (above).
-2. **Landing space** (owner 2026-10-18: a parameter, `TILE_LAND_FLITS`,
+2. **Landing space** (Micro Architect 2026-10-18: a parameter, `TILE_LAND_FLITS`,
    default 16): one per sender, so a cell whose data targets a full sink
    channel holds only its own strap. A packet to RAPIDS is at most
    `TILE_LAND_FLITS` flits.
-3. **Credit returns from RAPIDS** (owner: a must): `credit`/`add` to the
+3. **Credit returns from RAPIDS** (Micro Architect: a must): `credit`/`add` to the
    sender when its data leaves the landing space for its sink channel, and
    when a `desc` entry leaves the intake queue.
-4. **Descriptor intake** (owner 2026-10-18): there is one descriptor queue
+4. **Descriptor intake** (Micro Architect 2026-10-18): there is one descriptor queue
    (the put side of `descriptor_engine_shared`, which already muxes the fetch
    path and the TILE_HDR injection). A `desc` intake FIFO as deep as the
    descriptor credits handed out (a parameter) is muxed into that put; an
    entry's credit returns when it moves into the descriptor queue.
 5. **Resync** after root failover (TILE_SPEC 11.10): `set` to every cell and
    core restoring its strap.
-6. **Deadlock:** resolved by construction (owner 2026-10-18): credits have
+6. **Deadlock:** resolved by construction (Micro Architect 2026-10-18): credits have
    their own interfaces, so a credit never waits behind data.
-7. **Always return credits** (owner 2026-10-18), including for a packet
+7. **Always return credits** (Micro Architect 2026-10-18), including for a packet
    RAPIDS discards (bad header, bad tag, disabled channel).
 8. **ocelus stall checks**, 10 us (a cycle threshold), error on MonBus:
    sink, data in the sink SRAM that has not moved; source, a channel
@@ -131,7 +131,7 @@ Remaining: the TILE_SPEC 11.12 row (still says the straps are not built).
 10. **Quiescent gating**: resync, resets and partial resets happen only
     under the global quiescent signal (TILE_SPEC 9, 11.10).
 
-Owner rulings 2026-10-18: strap and parameter agreement is a Hive-level
+Micro Architect rulings 2026-10-18: strap and parameter agreement is a Hive-level
 contract (the Hive sets and checks it), so RAPIDS adds no cross-check of
 the cells' straps or packet lengths. A duplicated `add` is a user error, not
 a RAPIDS guard. With the scheduler refactor each scheduler keeps a two-deep
@@ -150,7 +150,7 @@ head of the intake FIFO.
 
 ## Closure (2026-10-19)
 
-Closed by the owner 2026-10-19. Items 1-10 are built and tested (ddba1af95;
+Closed by the Micro Architect 2026-10-19. Items 1-10 are built and tested (ddba1af95;
 full clean-all regression 4839/4839). The TILE_SPEC 11.12 row, the one
 "Done when" item not done, moved to rapids TASK-031 together with how the
 straps are set on RAPIDS.

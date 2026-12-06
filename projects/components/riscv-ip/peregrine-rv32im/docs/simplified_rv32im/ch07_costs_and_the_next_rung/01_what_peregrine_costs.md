@@ -25,7 +25,7 @@ The 13.333 ns build of `peregrine_top` used 4,810 LUTs, 3,009
 flip-flops and 9 block RAM tiles on the xc7a100t-1 (TASK-006,
 `MUL_DSP=0`); with the bus errors and the interruptible M unit
 (TASK-005, TASK-007) it is 5,061 LUTs. The target period is 13.333 ns, 75 MHz, the
-owner's floor; amber's paths still set the margin (Chapter 5).
+Micro Architect's floor; amber's paths still set the margin (Chapter 5).
 
 ## What was left out
 

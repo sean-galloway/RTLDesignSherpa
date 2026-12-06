@@ -1,7 +1,7 @@
 # TASK-009: WB4 in the bridge is best effort -- the two known gaps stay open by decision
 
 > Migrated 2026-09-27 from `vault/tracking/projects/components/fabric-gen-ip/bridge/dropped.md` (tooling TOOL-001). The source heading carried no ID -- it read "WB4 in the bridge is best effort -- the two known gaps sta" -- so this item is identified for the first time here. Body preserved as written.
-**Dropped 2026-09-13** (owner: "treat wb4 as best effort, nothing is ideal").
+**Dropped 2026-09-13** (Micro Architect: "treat wb4 as best effort, nothing is ideal").
 Wishbone B4 ports work on both sides of the fabric (BRIDGE-019, HAS 4.6):
 one Wishbone transfer becomes one single-beat AXI4 transaction on the way
 in, and AXI bursts are decomposed to single classic/linear Wishbone

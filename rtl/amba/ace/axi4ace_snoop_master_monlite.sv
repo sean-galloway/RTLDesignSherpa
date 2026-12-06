@@ -160,7 +160,7 @@ module axi4ace_snoop_master_monlite
     logic        w_mon_cr_valid;
     logic        w_mon_cd_valid;
     logic [15:0] w_timeout_cnt;
-    // Monitor tap: the FUB-side handshake (owner rule: monitors always tap the
+    // Monitor tap: the FUB-side handshake (Micro Architect rule: monitors always tap the
     // FUB side, for timing -- the tap then never sits on the external bus I/O).
     // monitor-lite has no block_ready: a command that finds no free slot is
     // counted in refused_count, never stalled.

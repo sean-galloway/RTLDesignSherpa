@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 sean galloway
-"""Half-burst families (pumice TASK-060, the four board patterns, owner
+"""Half-burst families (pumice TASK-060, the four board patterns, Micro Architect
 2026-10-25): every host transaction is HALF a DRAM burst, and the family
 sets the order the halves arrive in and the pacing between them.
 

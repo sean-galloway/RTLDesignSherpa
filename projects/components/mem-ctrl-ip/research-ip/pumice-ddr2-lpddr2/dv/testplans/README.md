@@ -32,7 +32,7 @@ convention so the same coverage rollup scripts apply
 ## Inventory
 
 **2026-10-13: the pumice area keeps one testplan.** Every FUB and macro
-plane pumice instantiates is a common-ip `mc_*` module, and the owner ruled
+plane pumice instantiates is a common-ip `mc_*` module, and the Micro Architect ruled
 that a pumice test points only at a pumice DUT. The 18 FUB/macro tests that
 targeted common-ip modules (or the deleted `pumice_scheduler_plane`) were
 removed, and the 15 testplans that mapped scenarios onto them went with them

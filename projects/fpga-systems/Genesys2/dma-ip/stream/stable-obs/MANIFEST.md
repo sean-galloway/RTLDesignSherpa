@@ -18,7 +18,7 @@ placed by luck. Do not clean build-obs without confirming this copy exists.
 ## Generics
 
     STREAM_NUM_CHANNELS = 4        (8 does not fit; 6 does not route)
-    MON_N_PROFILE       = 32       (owner decision 2026-09-07)
+    MON_N_PROFILE       = 32       (Micro Architect decision 2026-09-07)
     USE_AXI_MONITORS    = 0
     OBS_ENABLE_MON_TAPS = 1        (this is what obs exists to exercise)
     MON_ERROR_FLAVOR    = 2        (all cones)
@@ -38,7 +38,7 @@ had outgrown the xc7k325t. The route to a fitting build, measured:
 
 Channel count fixed capacity; it did NOT fix routability. The 64-entry profile
 CAM in BOTH tallies was the congestion source, and half its entries were keyed
-to packet classes nothing emits. Owner: obs validates the master/slave monitor
+to packet classes nothing emits. Micro Architect: obs validates the master/slave monitor
 blocks, which is per-observer and unaffected by channel count.
 
 ## Revalidated 2026-09-07 19:26 (rebuild carrying the arbiter fix)

@@ -1,6 +1,6 @@
 # MC-025: refresh alignment -- a launch-timed tREFI reload makes board runs repeat to the cycle
 
-> memory-controllers MC-025, 2026-11-24. The owner's question after MC-024's
+> memory-controllers MC-025, 2026-11-24. The Micro Architect's question after MC-024's
 > board run: "can we have a test signal that comes from the TB/harness that
 > resets the refr counters? ... We want to most accurately compare nearly
 > identical runs to sus out minor flaws in the uarch. If the refr noise

@@ -31,7 +31,7 @@ by construction rather than by discipline.
 - **ISSUE-003** — CLOSED (recorded no-action, 2026-10-08): cocotb-framework major-rev
   advisory fully absorbed — package at 1.2.1 (IRQ BFM promotion intact), the carried
   `cocotb-coverage<2` gap lifted and validated under TASK-029, and the shared-venv
-  flip removes the last pre-1.0.0 venv. Owner-confirmed closure.
+  flip removes the last pre-1.0.0 venv. Micro Architect-confirmed closure.
 
 - **ISSUE-002** — CLOSED: the compound `<codename>-<protocols>` form is the
   directory name at every level (component dir, task area, knowledge mirror). All

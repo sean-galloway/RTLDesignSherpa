@@ -92,7 +92,7 @@ rises during fill tests.
 Slice 2/3 keeps the same fill timing but changes the header transport:
 
 - The head beat's `TUSER` carries only the delta route header.
-- The 128-bit tile header is **payload**, beat-chained per the owner
+- The 128-bit tile header is **payload**, beat-chained per the Micro Architect
   ruling 2026-10-18: on the 64-bit local port, beat 0 carries
   `tdata = header[63:0]` and beat 1 carries `tdata = header[127:64]`;
   payload beats follow. The demux reassembles the header across the two

@@ -1,6 +1,6 @@
 # ISSUE-001: riscv-ip FPGA microarchitecture review
 
-> Source: owner, 2026-11-18: "I recently had the cache-ip and mem-ctrl-ip
+> Source: Micro Architect, 2026-11-18: "I recently had the cache-ip and mem-ctrl-ip
 > checked for fpga optimization. Can you do the same for riscv-ip?" Scope: every
 > riscv-ip directory with RTL (common-rv32i, kestrel, merlin, gatling), built out
 > of context on the Nexys A7 part (xc7a100t-1) at 100 MHz.

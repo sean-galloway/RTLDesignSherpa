@@ -189,9 +189,9 @@ against the fixture), and the guess prompts (sec. 7):
 - gyrfalcon PRD §7 item 6 and history; the HAS build plan; `README` of riscv-ip if it
   lists the modes.
 
-## 10. Decisions for the owner
+## 10. Decisions for the Micro Architect
 
-Decided 2026-12-02: the owner accepted all six as recommended ("accept all six").
+Decided 2026-12-02: the Micro Architect accepted all six as recommended ("accept all six").
 
 - **D1 Timing source.** Replay cycle traces recorded from the RTL (recommended), or a
   JavaScript model of gyrfalcon.

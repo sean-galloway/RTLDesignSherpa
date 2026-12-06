@@ -5,7 +5,7 @@ rows now DECIDED)
 **Date:** 2026-10-30
 **Design source:** [riscv-falcon-suite design spec](../../../../docs/superpowers/specs/2026-10-06-riscv-falcon-suite-design.md),
 rung 2. Where this PRD narrows a choice the spec left open, the row says
-so and waits for the owner's name and date.
+so and waits for the Micro Architect's name and date.
 
 ---
 
@@ -153,7 +153,7 @@ riscv-formal checks binds at this interface (see §5).
 
 ## 7. Deliverables & sequencing
 
-1. This PRD (owner review).
+1. This PRD (Micro Architect review).
 2. `merlin_has` + `merlin_mas` book skeletons (hazard/forwarding
    chapters are the heart; GTKW waveforms embedded per §5).
 3. RTL: `merlin_core` (pipeline registers, hazard/forward unit,
@@ -175,4 +175,4 @@ riscv-formal checks binds at this interface (see §5).
   implementation files as vault TASK-001.
 - 2026-10-30: PRD 0.1 scaffold. Scope and M1–M4 from the approved
   falcon-suite design spec (rung 2); M5–M7 proposed with defaults
-  awaiting owner ruling.
+  awaiting Micro Architect ruling.

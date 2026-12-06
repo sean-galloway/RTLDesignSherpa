@@ -1,6 +1,6 @@
 # TASK-044: FR-FCFS core — dependent-hop latency (exact close-on-drain + next-op hint)
 
-> Source: owner, 2026-10-23 — "Why is bank pick still beating fr-fcfs?"
+> Source: Micro Architect, 2026-10-23 — "Why is bank pick still beating fr-fcfs?"
 > after BUG-030 removed the multi-thread collapse. Measured on the perf
 > proxy with every scheduler fire logged (`PERF_CMD_TRACE=1`), one
 > generator, txn 256, board geometry; mem-ctrl recovery Phase 3 report

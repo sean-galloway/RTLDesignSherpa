@@ -76,7 +76,7 @@ that never finished.
   write decode) became 24 + 8 + 48 + 32 flops; the store went 1 203 -> 806
   flops, cycle-identical on every cell. The fill-order FIFO is circular for
   the same reason as the queues: it only ever pops its head.
-- 2026-10-25 (owner's choice): the queues are `gaxi_age_fifo_sync`
+- 2026-10-25 (Micro Architect's choice): the queues are `gaxi_age_fifo_sync`
   instances, one per (direction, bank), entry {same-row-as-previous, slot},
   `PEEK = 2` so the records read head, second and the behind flags straight
   off the FIFO. What the form buys is the POOL AGE: all sixteen queues share

@@ -1,6 +1,6 @@
 # amber pair-rig Genesys2 bring-up — plan (2026-10-12)
 
-Owner directive 2026-10-12: val-clean gate passed (grid v2: 5/6 legs; the
+Micro Architect directive 2026-10-12: val-clean gate passed (grid v2: 5/6 legs; the
 two FULL-soak corners are filed as amber-mesi-l1 BUG-001/002 and are
 pre-existing) — proceed to the Genesys2 board with the pair rig. Readout
 via `monbus_tally_axil` over the standard UART→AXIL host bridge, following

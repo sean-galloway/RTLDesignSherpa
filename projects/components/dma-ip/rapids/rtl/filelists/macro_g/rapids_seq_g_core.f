@@ -2,7 +2,7 @@
 # gatling core, its arbiter and rapids_seq_g.sv, whose `include "sched_g_fw.svh"
 # is left to the consumer's include path. rapids_seq_g.f adds rapids-g's image;
 # a design with its own image (stream-g, rtl/fw_g) pulls this file and puts its
-# own generated/fw directory on the path instead (owner 2026-10-24: the two
+# own generated/fw directory on the path instead (Micro Architect 2026-10-24: the two
 # designs' firmware is not common, and the Vivado flattener sorts include
 # directories, so only ONE sched_g_fw.svh may be reachable in a build).
 +incdir+$REPO_ROOT/rtl/amba/includes

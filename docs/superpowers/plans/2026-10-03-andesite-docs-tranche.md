@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Land the andesite DDR4/LPDDR4 controller's documentation tranche — family-level shared-core docs, the HAS, the MAS, and the generated kmap book — in that order, each book owner-reviewed before the next starts.
+**Goal:** Land the andesite DDR4/LPDDR4 controller's documentation tranche — family-level shared-core docs, the HAS, the MAS, and the generated kmap book — in that order, each book Micro Architect-reviewed before the next starts.
 
 **Architecture:** Documentation only; no RTL/DV/formal changes. One DDR4-led book set with LPDDR4 per-chapter deltas, scoria as the reuse pool (markings relative to scoria: INHERITED/MODIFIED/NEW), DFI 4.0 boundary, fixed geometry (DDR4-1600 x8 = 4 BG × 4 banks; LPDDR4-1600 x16 = 8 banks/channel), sim-only. The `mem_ctrl_pkg` shared-core design lives at family level (`mem-ctrl-ip/docs/`), referenced — not owned — by the andesite HAS ch5.
 
@@ -19,7 +19,7 @@
 - **No offsets in books:** registers are name-based (offsets live in the future RDL/generated docs), per house rule.
 - **House style:** every `.md` carries the documentation header block; each book has an index + styles yaml; diagrams are **Mermaid** (inline fences / `assets/mermaid/*.mmd` mirroring bch, rendered to PNG by the doc pipeline) per `vault/handbook/authoring/spec-doc-standards.md` — never ASCII art, never Graphviz; the kmap xlsx is generated only by `gen_andesite_kmaps.py` (never hand-edit the workbook).
 - **Gates before every commit:** `python3 bin/check_task_ids.py` PASS; pre-commit hooks PASS (markdown links, emoji, doc-instantiation). Vault INDEX updates land in the same commit as the task files they touch.
-- **Book boundaries are review gates:** Tasks 7, 10, 12 end a book with an owner-review step; do not start the next book until the owner approves.
+- **Book boundaries are review gates:** Tasks 7, 10, 12 end a book with a Micro Architect-review step; do not start the next book until the Micro Architect approves.
 - One commit per task, message prefix `docs(andesite):` / `docs(mem-ctrl-ip):` / `docs(tasks):`.
 
 ## Review Focus
@@ -187,7 +187,7 @@ git add projects/components/mem-ctrl-ip/andesite-ddr4-lpddr4/docs/andesite_has/c
 git commit -m "docs(andesite): HAS ch05 -- parameters, andesite_pkg content, mem_ctrl_pkg reference"
 ```
 
-### Task 7: HAS ch06 + book assembly (OWNER REVIEW GATE)
+### Task 7: HAS ch06 + book assembly (MICRO ARCHITECT REVIEW GATE)
 
 **Files:**
 - Create: `.../andesite_has/ch06_integration/01_verification_open.md`
@@ -209,7 +209,7 @@ git add projects/components/mem-ctrl-ip/andesite-ddr4-lpddr4/docs/andesite_has v
 git commit -m "docs(andesite): HAS ch06 + assembly -- verification strategy, open questions, v0.1 book complete"
 ```
 
-- [ ] **Step 4: OWNER REVIEW.** Present the book (index + ch02/ch03 highlights) to the owner; incorporate corrections; close `andesite TASK-002` (`git mv` to closed/, INDEX counts, per the tasks convention) in a follow-up commit `docs(tasks): close andesite TASK-002 (HAS v0.1)`. Do not start Task 8 until approved.
+- [ ] **Step 4: MICRO ARCHITECT REVIEW.** Present the book (index + ch02/ch03 highlights) to the Micro Architect; incorporate corrections; close `andesite TASK-002` (`git mv` to closed/, INDEX counts, per the tasks convention) in a follow-up commit `docs(tasks): close andesite TASK-002 (HAS v0.1)`. Do not start Task 8 until approved.
 
 ### Task 8: MAS skeleton + ch01 overview
 
@@ -253,7 +253,7 @@ git add projects/components/mem-ctrl-ip/andesite-ddr4-lpddr4/docs/andesite_mas/c
 git commit -m "docs(andesite): MAS ch02 -- changed/new block microarchitecture"
 ```
 
-### Task 10: MAS ch03 + ch04 + assembly (OWNER REVIEW GATE)
+### Task 10: MAS ch03 + ch04 + assembly (MICRO ARCHITECT REVIEW GATE)
 
 **Files:**
 - Create: `.../andesite_mas/ch03_interfaces/01_dfi40_pins.md`
@@ -270,7 +270,7 @@ git commit -m "docs(andesite): MAS ch02 -- changed/new block microarchitecture"
 
 - [ ] **Step 3: Assemble + gates.** Index complete; marking-consistency grep from Task 7 re-run against `ch01_overview/02_what_changes_vs_scoria.md`; `check_task_ids.py` PASS; commit `docs(andesite): MAS ch03/ch04 + assembly -- DFI 4.0 pins, contracts, v0.1 book complete`.
 
-- [ ] **Step 4: OWNER REVIEW** (as Task 7 Step 4); close `andesite TASK-003` on approval. Do not start Task 11 until approved.
+- [ ] **Step 4: MICRO ARCHITECT REVIEW** (as Task 7 Step 4); close `andesite TASK-003` on approval. Do not start Task 11 until approved.
 
 ### Task 11: Kmap generator + DDR4 command table (pipeline proof)
 
@@ -294,7 +294,7 @@ git add projects/components/mem-ctrl-ip/andesite-ddr4-lpddr4/docs/kmaps
 git commit -m "docs(andesite): kmap generator + DDR4 command truth table (citation-gated)"
 ```
 
-### Task 12: Remaining kmap tables + book integration (OWNER REVIEW GATE)
+### Task 12: Remaining kmap tables + book integration (MICRO ARCHITECT REVIEW GATE)
 
 **Files:**
 - Modify: `.../docs/kmaps/gen_andesite_kmaps.py` (add tables)
@@ -312,7 +312,7 @@ git commit -m "docs(andesite): kmap generator + DDR4 command truth table (citati
 
 - [ ] **Step 3: Integrate.** MAS ch04 and HAS ch03 cite the generated tables (one line each, citing `generated/NN_*.md`); README documents rerun. Gates: `check_task_ids.py`; hooks; commit `docs(andesite): kmaps complete -- LPDDR4 CA, decode maps, MR0-6, ODT, FGR; cited from MAS/HAS`.
 
-- [ ] **Step 4: OWNER REVIEW** (whole tranche walkthrough); close `andesite TASK-004` on approval; final commit `docs(tasks): close andesite TASK-004 (kmaps) -- docs tranche complete`.
+- [ ] **Step 4: MICRO ARCHITECT REVIEW** (whole tranche walkthrough); close `andesite TASK-004` on approval; final commit `docs(tasks): close andesite TASK-004 (kmaps) -- docs tranche complete`.
 
 ---
 

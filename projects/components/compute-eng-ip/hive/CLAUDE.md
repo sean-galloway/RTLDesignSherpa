@@ -77,7 +77,7 @@ cat projects/components/compute-eng-ip/hive/docs/hive_has/hive_has_index.md
    - HIVE-C master controller (VexRiscv) - Virtual Tile 17
    - One gatling engine monitor (riscv-ip/gatling-rv32i): four barrel
      contexts, context n monitors compute engine n (replaced 16 SERV
-     monitors, owner 2026-11-25)
+     monitors, Micro Architect 2026-11-25)
    - Control network for HIVE-C ↔ engine monitor communication (one slave
      port per engine)
    - Configuration manager for network reconfiguration

@@ -54,7 +54,7 @@ stall in the merlin MAS ch04 load-use chapter.
 
 ## Resolution (2026-11-28)
 
-Fixed, at the owner's direction, without a separate task.
+Fixed, at the Micro Architect's direction, without a separate task.
 
 - **RTL.** `merlin_core` decodes which fields the format reads,
   `f_reads_rs1` / `f_reads_rs2` (rs1: OP, OP-IMM, LOAD, STORE, BRANCH,
@@ -104,7 +104,7 @@ Fixed, at the owner's direction, without a separate task.
   carried. The worst path in every run is the existing forward -> branch
   / target -> PC path (9-15 levels), not `stall_lu`; the A-to-C movement
   on it is placement, A's own spread is 0.25 ns.
-- **Open question 3** (keep it as a lesson): the owner chose the fix; the
+- **Open question 3** (keep it as a lesson): the Micro Architect chose the fix; the
   drill keeps the lesson as a mutant, so a student still sees what an
   unqualified compare would do.
 

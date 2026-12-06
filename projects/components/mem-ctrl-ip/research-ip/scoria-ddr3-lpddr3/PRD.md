@@ -170,7 +170,7 @@ stop being constants).
 ## 9. Success Criteria
 
 - A Genesys 2 bitstream meets timing at the 100 MHz design point (BUG-003
-  closed or the design point restated by the owner).
+  closed or the design point restated by the Micro Architect).
 - The board passes a memory test against the LiteDRAM DDR3 reference on the
   same hardware.
 - Measured bandwidth published with the 3200 MB/s peak beside it.

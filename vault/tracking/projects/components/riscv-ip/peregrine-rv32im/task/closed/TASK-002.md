@@ -104,7 +104,7 @@ Checks:
      "peregrine-rv32im TASK-002", which is this documentation task. The
      removal predates it.
 
-**Resolved 2026-11-25** (owner: "amend the prd for now; add a task for
+**Resolved 2026-11-25** (Micro Architect: "amend the prd for now; add a task for
 the future for error handling"): the PRD is amended to the RTL for every
 mismatch above: access faults not built (§3, §4.3), MonBus not built
 (§1, §4.6), RVFI fields as built (§4.7), CSR read in EX (§4.1, §4.3),

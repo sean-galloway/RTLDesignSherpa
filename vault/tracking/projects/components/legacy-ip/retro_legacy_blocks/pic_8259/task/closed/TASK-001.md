@@ -3,13 +3,13 @@
 **Priority:** P2
 **Status:** CLOSED 2026-09-28 -- cascade DV, rlb_top integration and docs all
 landed; three suites green. Filed 2026-09-27 by the
-owner's direction while implementing RLB/hpet TASK-003: "If more than one 8259
+Micro Architect's direction while implementing RLB/hpet TASK-003: "If more than one 8259
 are needed use more."
 
 The cascade RTL (scope items 1-3) is committed and lint-clean -- the Verilator
 warning profile is byte-identical to HEAD's, 32 warnings in the same six
 classes, verified by linting HEAD's own copies of the three changed files
-through a redirected filelist. What is NOT done, by the owner's explicit
+through a redirected filelist. What is NOT done, by the Micro Architect's explicit
 decision on sequencing (2026-09-27, "Commit cascade RTL now, DV next session"):
 
 - **No test exercises the cascade path.** The block's DUT is the bare

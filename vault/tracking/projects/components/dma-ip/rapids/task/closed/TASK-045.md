@@ -4,7 +4,7 @@
 **Priority:** P2
 **Status:** CLOSED 2026-11-11 -- both Genesys 2 rapids harnesses capture the error window in their own 512 x 64 memory (AW/W pairing FIFO, nothing dropped), read back through `ERRCAP_SEL/LO/HI`, with `ERR_REC_CNT` and `ERR_WIN_BASE/LIMIT` CSRs; MON_CAPTURE is trace-only; `byte_sequences.monbus_err_window()` and `cocotb_test_err_window` in both flows (12 landed / 12 read back, all Completions). Gates: byte `make sim` 86 passed, beats dv 5 passed, 0 rerun, serial from clean. Monitor bitstreams rebuilt 2026-11-11 (byte `bitstream-mon` WNS +0.113 ns, beats monitors-on WNS +0.298 ns at 100 MHz, both met, neither board-run; below).
 **Owner:** rapids
-**Found by:** owner, 2026-11-10: "fix the stream and rapids FPGA harnesses for the missing ports. Also ensure the error packets go to their own SRAM and that the tests know where to look" (twin of stream TASK-024)
+**Found by:** Micro Architect, 2026-11-10: "fix the stream and rapids FPGA harnesses for the missing ports. Also ensure the error packets go to their own SRAM and that the tests know where to look" (twin of stream TASK-024)
 
 ## Why
 
@@ -83,7 +83,7 @@ error-packet check read the error records out of the trace capture.
   them); beats flow `pytest dv` **5 passed, 0 rerun** (29 min, err_window
   included).
 
-## Bitstream rebuild (2026-11-11, owner: "build for completeness")
+## Bitstream rebuild (2026-11-11, Micro Architect: "build for completeness")
 
 The monitor variants, the ones in which the error window exists (`GEN_MON=1`),
 rebuilt serially after the stream build; each flow's `verify-sim` gate passed
@@ -97,7 +97,7 @@ first.
 Neither was programmed or board-run (the Genesys 2 is STREAM's; rapids board
 runs were waived in TASK-039).
 
-The plain variants followed on the owner's "both" (2026-11-11), serially,
+The plain variants followed on the Micro Architect's "both" (2026-11-11), serially,
 verify-sim first; all met, none board-run:
 
 | build | result |
@@ -108,7 +108,7 @@ verify-sim first; all met, none board-run:
 
 **Timing margin flag.** Neither rapids rig constrains clock uncertainty (no
 `set_clock_uncertainty` in either XDC), so the byte mon build's +0.113 ns is
-inside the ~0.2 ns placement spread the owner budgets elsewhere
+inside the ~0.2 ns placement spread the Micro Architect budgets elsewhere
 (cache-ip rigs, 1322ff59c): it met, but not predictably. Whether to add the
 budget to the rapids XDCs (and then fix structurally what fails) is a
 separate decision; nothing in this task changed the critical path by design.

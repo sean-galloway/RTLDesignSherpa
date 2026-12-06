@@ -75,7 +75,7 @@ carries its rows' results and tags at that port's latency.
 | `ADDER_LATENCY` | 3 | bf16 and fp32 adder pipe stages (the library `PIPE_STAGE_1..4`), [0,4] |
 | `MUL_LATENCY` | 0 | bf16 and fp32 multiplier output stages, [0,4]; retiming candidates |
 | `MAC_LATENCY` | 0 | Operand stages ahead of the one-cycle accumulate stage, [0,4] |
-| `TAG_W` | 8 | Alignment tag width (owner ruling 2026-10-18) |
+| `TAG_W` | 8 | Alignment tag width (Micro Architect ruling 2026-10-18) |
 | `LEAKY_SHIFT` | 4 | Leaky-relu alpha = 2^-LEAKY_SHIFT, every format |
 | `EN_INT8`, `EN_FP32`, `EN_FP8` | 1 | Build the element format |
 | `EN_REDUCE`, `EN_PWL`, `EN_ACT`, `EN_CVT` | 1 | Build the row family |

@@ -145,7 +145,7 @@ module mc_bank_timer_gold
     // Load value: the command fired D cycles before the load is visible, so
     // the counter loads (t - D), saturating at 0, and "safe at count == 0"
     // lands exactly at C + t. D = 1 live (the t-1 load of MC-003 2026-10-17,
-    // owner-approved with the BL8 control measured), 2 with SET_LAG. The
+    // Micro Architect-approved with the BL8 control measured), 2 with SET_LAG. The
     // auto-precharge self-close below is internal and always loads at D = 1.
     localparam int LD = SET_LAG ? 2 : 1;
     function automatic logic [TW-1:0] f_ld(input logic [TW-1:0] t, input int d);

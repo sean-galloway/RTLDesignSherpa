@@ -1,6 +1,6 @@
 # TASK-057: the harness host drives granite through granite's regmap; bank-queue depth 4 and 6 measured
 
-> Source: owner, 2026-10-24, on the list closing TASK-056: "Do 1/3 for now.
+> Source: Micro Architect, 2026-10-24, on the list closing TASK-056: "Do 1/3 for now.
 > For the bank fifos see the perf impact if they are 6 or 4 deep." Related:
 > TASK-056 (granite's CSR is a strict subset of pumice's since then), TASK-050
 > (the first depth-4 measurement, on the position-array store), handbook

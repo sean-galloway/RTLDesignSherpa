@@ -1,12 +1,12 @@
 # TASK-036: rapids-g at 16 channels (for the Hive)
 
 **Priority:** P2
-**Status:** closed -- 2026-10-23; opened 2026-10-21; owner requirement, conditional: needed if the Hive uses rapids-g; waits on rapids TASK-034
+**Status:** closed -- 2026-10-23; opened 2026-10-21; Micro Architect requirement, conditional: needed if the Hive uses rapids-g; waits on rapids TASK-034
 **Owner:** sean galloway
 
 ## Why
 
-Owner 2026-10-21: the Hive needs 16 channels if it uses rapids-g. rapids-g (rapids TASK-034) supports 4 or
+Micro Architect 2026-10-21: the Hive needs 16 channels if it uses rapids-g. rapids-g (rapids TASK-034) supports 4 or
 8 channels (`rapids_seq_g` refuses others at elaboration); the product byte tree already builds 16
 (`rapids_16ch_top`, the derived `rapids_regs_16ch` map).
 
@@ -32,7 +32,7 @@ perf and area against the 16-channel product build.
 
 ## Closed 2026-10-23
 
-Built although the Hive may not use rapids-g (owner 2026-10-23). One gatling per half; NUM_HARTS 4, 8
+Built although the Hive may not use rapids-g (Micro Architect 2026-10-23). One gatling per half; NUM_HARTS 4, 8
 or 16 with at most 4 slots per hart; measured default 8 harts at 16 channels (2 slots). SCRATCH_WORDS
 256 above 2 slots. Generated `rapids_g_16ch_top` / `rapids_g_16ch_cxs_top`. The register path needed
 no change: the 16-channel map is also 13-bit with SRC at 0x0 and SNK at 0x1000. Found on the way:

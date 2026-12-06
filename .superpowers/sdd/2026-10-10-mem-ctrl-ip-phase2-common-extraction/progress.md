@@ -484,7 +484,7 @@ interconnection networks (Dally/Towles), ECC (Moon), SystemVerilog FPGA
 craft (Chu), cocotb DV (Salemi), RTL arch framing (Chipressian). Standing
 convention: README-level further-reading sections cite calibre holdings;
 per-topic book pointers can extend into docs where they serve the text.
-DIAGRAM HOUSE STYLE (partner directive, 2026-10-10): the owner's reference
+DIAGRAM HOUSE STYLE (partner directive, 2026-10-10): the Micro Architect's reference
 (design-a-ddr-memory-controller-i-top-level-diagram.webp, classic DDR-MC course
 diagram) is THE house style for all uarch diagrams. Written down in
 common_has/assets/graphviz/STYLE.md: white canvas; #D6E4F0 blue functional
@@ -504,7 +504,7 @@ controls=dfi wr_serializer/rd_aligner, reorder buffer=mc_rd_return_ring.
 NEXT DOCS TRANCHE (standing AGENTS.md task): mem-ctrl-ip references store +
 convergence citations — FR-FCFS (Rixner et al., ISCA 2000), elastic refresh
 (scoria Mode A/B), history-based page policy (HAPPY predictor), read-write
-bypass/snarf — owner's designs are independent; attribute generously, mark
+bypass/snarf — Micro Architect's designs are independent; attribute generously, mark
 secondhand as such.
 STYLE V2 (partner clarification, 2026-10-10): colors are a don't-care; the
 reference's value is FLOW CLARITY. STYLE.md rewritten: prime directive = the
@@ -540,7 +540,7 @@ untracked new files is meaningless — main link checker only scans indexed
 files; the pre-commit staged check is the real gate. Verify new-book links
 only after git add.
 
-## 2026-10-11 — Diagram house-style erratum (owner feedback: common HAS graphics "horrible", flipped mux, lines over boxes)
+## 2026-10-11 — Diagram house-style erratum (Micro Architect feedback: common HAS graphics "horrible", flipped mux, lines over boxes)
 
 Root causes found by viewing rendered PNGs against the reference webp:
 1. STYLE.md rule 9 said "wide edge up" but gave no graphviz shape name; all
@@ -564,7 +564,7 @@ Root causes found by viewing rendered PNGs against the reference webp:
    surface" box off the flow (whole-unit tctl idiom), five FUBs enumerated
    in the label.
 5. pumice 01_block_diagram: same trapezium flip -> invtrapezium (structure
-   left as-is; book under owner review).
+   left as-is; book under Micro Architect review).
 6. scoria 01_block_diagram: provenance-genre diagram (green/amber/red), not
    course-style; left alone.
 7. pumice generate_{has,mas}_pdf.sh had stale REV defaults (0.9 / 0.8 vs
@@ -584,7 +584,7 @@ HAS (fresh diagrams embedded).
 
 ## 2026-10-11 — Dead-code removal + pumice docs rename to common names
 
-Owner asked to remove dead code causing confusion ("pumice RTL doesn't seem
+Micro Architect asked to remove dead code causing confusion ("pumice RTL doesn't seem
 to use the common code"). Findings + actions:
 - Deleted 4 dead local FUBs superseded by common (pumice_dfi_cdc/cmd_path/
   wr_serializer/rd_aligner, 1063 LOC, zero live instantiations), rtl/OLD
@@ -593,7 +593,7 @@ to use the common code"). Findings + actions:
   Verified: verilator --lint-only pumice_core.f clean (pre-existing MODDUP
   on shared utility libs waived - separate flist hygiene nit, not caused
   by deletion).
-- Root cause of the owner's impression: the pumice HAS/MAS books still named
+- Root cause of the Micro Architect's impression: the pumice HAS/MAS books still named
   the dead local modules everywhere (346 references across 59 files).
   Delegated rename pass: dead pumice_* FUB names -> live common mc_* names
   (incl. pumice_axi4_layer -> mc_axi4_layer caught by the agent); retired
@@ -610,7 +610,7 @@ to use the common code"). Findings + actions:
 
 ## 2026-10-11 — product-ip scaffold (granite / gabbro / diorite)
 
-Owner asked to scaffold the product-ip areas. Per common_has ch5.2 ("a
+Micro Architect asked to scaffold the product-ip areas. Per common_has ch5.2 ("a
 product is a configuration of the common stack, not a new RTL tree"):
 - product-ip/README.md: product table, ch5.2 rules (may-leave-out vs
   never-leave-out), consume-don't-pioneer doctrine, status.
@@ -624,14 +624,14 @@ product is a configuration of the common stack, not a new RTL tree"):
   "intentionally absent").
 - vault task areas created for all three (INDEX + task lanes), Next ID
   TASK-001 each.
-- FLAGGED to owner (not fixed unilaterally): family README research table
+- FLAGGED to the Micro Architect (not fixed unilaterally): family README research table
   lists "gabbro" as an informal future DDR6 research codename - collides
   with the v3 product name from common_has ch5.2. Compound directory names
-  disambiguate for now; README reconciliation is the owner's call.
+  disambiguate for now; README reconciliation is the Micro Architect's call.
 
 ## 2026-10-11 (later) — fub/ hygiene batch 2 + formatter near-miss
 
-Owner asked why pumice rtl/fub still holds DFI/init/powerdown blocks. Findings:
+Micro Architect asked why pumice rtl/fub still holds DFI/init/powerdown blocks. Findings:
 - dfi_signal_pack, powerdown_ctrl, addr_mapper: genuinely dead (0 refs across
   ALL mem-ctrl rtl including common; deleted with tests/testplans/flists/
   schematics). The common intakes carry address mapping inline; powerdown and
@@ -650,11 +650,11 @@ Owner asked why pumice rtl/fub still holds DFI/init/powerdown blocks. Findings:
   mode_register, refresh_ctrl, pumice_page_policy, pumice_cmd_history_checker
   (children of pumice_scheduler_layer) + pumice_zq_ctrl, pumice_lp_cal
   (children of pumice_training_layer) + pumice_cmd_arbiter (documented thin
-  wrapper). Owner wants these common - migration plan presented for GO.
+  wrapper). Micro Architect wants these common - migration plan presented for GO.
 
-## 2026-10-11 (evening) — Owner naming convention + stage-1 migration to common-ip
+## 2026-10-11 (evening) — Micro Architect naming convention + stage-1 migration to common-ip
 
-Owner convention (answers "files common between research and product
+Micro Architect convention (answers "files common between research and product
 bases"): mc_xddr2_* = applies to BOTH DDR2+LPDDR2; mc_ddr2_* / mc_lpddr2_*
 = single-tech; pattern follows for other generations. Plain mc_* stays for
 tech-agnostic blocks. DFI generation stays in the layer names
@@ -698,14 +698,14 @@ the docs tranche when books unfreeze.
   pumice_cmd_arbiter.sv - NOT instantiated anywhere in RTL (verified all
   mem-ctrl rtl; only comments + a `bind` doc reference). Kept alive solely as
   the DUT of dv/tests/fub/test_pumice_arbiter_issue_rate.py (issue-rate
-  characterization). Owner decision pending: delete (with its test) vs keep
+  characterization). Micro Architect decision pending: delete (with its test) vs keep
   as reference model.
 - Verified: registry --check + --audit PASS, verilator lint clean pumice_core
   AND scoria_core.
 
-## 2026-10-11 (night, cont.) — cmd_arbiter deleted per owner ruling
+## 2026-10-11 (night, cont.) — cmd_arbiter deleted per Micro Architect ruling
 
-Owner call: delete pumice_cmd_arbiter entirely. Deleted wrapper + flist +
+Micro Architect call: delete pumice_cmd_arbiter entirely. Deleted wrapper + flist +
 fub tests (cmd_arbiter + arbiter_issue_rate) + testplan + 2 schematics;
 pumice_all.f cleaned; 6 historical comments in common-ip reworded ("pre-
 Phase-2 reference arbiter"); fub_breakdown row moved to retired table.
@@ -715,7 +715,7 @@ tranche with the ownership updates. Verified: registry PASS, lint clean.
 
 ## 2026-10-11 (night, final) — granite product configuration scaffolded
 
-Owner asked to scaffold the DDR2/LPDDR2 product = granite. Beyond the
+Micro Architect asked to scaffold the DDR2/LPDDR2 product = granite. Beyond the
 morning's README/config stub, landed the real configuration:
 - rtl/includes/granite_pkg.sv - SKU parameters (GRANITE_SEAM_N=1 lite
   storage, ENTRY_STORE_DEPTH=1, WR_DATA_BUF_WORDS=16 SKU minimum, ACLK/DFI
@@ -744,11 +744,11 @@ foreign files, hooks green):
   composition moved INTO mc_scheduler_layer / mc_training_layer with
   parameters (v2 child set default-on; scoria/andesite keep their own
   children via re-added external pass-through ports).
-- NO STORAGE LAYER in granite (owner ruling, stronger than ch5.2 "lite"):
+- NO STORAGE LAYER in granite (Micro Architect ruling, stronger than ch5.2 "lite"):
   new common mc_xddr2_entry_store (379 lines) - N=1 in-order entry +
   write-data staging - closes the axi4->scheduler seam. Entry store still
   exists (never-omit), the LAYER does not.
-- Reduced refresh (owner ruling): mc_xddr2_refresh_ctrl parameterized;
+- Reduced refresh (Micro Architect ruling): mc_xddr2_refresh_ctrl parameterized;
   granite = fixed-tREFI REFab only (postpone/pull-in/REFpb tied off
   structurally), pumice keeps full options.
 - granite_core.sv: 758-line product top, common-ip only.
@@ -765,7 +765,7 @@ items unchanged.
 
 ## 2026-10-11 (evening) — FPGA board lab rename: mem-ctrl-ip/pumice -> mem-ctrl-ip-ddr2
 
-Owner ruling (after agreeing the area is the DDR2 generation board lab, not
+Micro Architect ruling (after agreeing the area is the DDR2 generation board lab, not
 pumice-specific): projects/fpga-systems/NexysA7/mem-ctrl-ip/pumice/ is now
 projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ (commit e23cb66b9). ~160
 files repointed (registry toml + filelist_registry.py DDR2_CHAR_FRAMEWORK_ROOT

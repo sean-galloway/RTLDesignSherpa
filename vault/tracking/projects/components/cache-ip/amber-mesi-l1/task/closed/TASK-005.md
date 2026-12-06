@@ -36,7 +36,7 @@ coherence behaviour.
   `jet-prime-mesi-l1/docs/delta/04_two_cycle_hit.md`). Read that before
   designing; amber stays blocking on a miss, so only the hit pipeline
   carries over.
-- **Target latency: 1 cycle (owner, 2026-11-24, "1-cycle").** The
+- **Target latency: 1 cycle (Micro Architect, 2026-11-24, "1-cycle").** The
   response is valid in the cycle after the accept, so peregrine keeps a
   single MEM stage. 100 MHz on xc7a100t-1 must still close.
 - A hit issued behind an older hit to the same line must see that hit's
@@ -185,7 +185,7 @@ pre-read off `state_d`. That is open for peregrine stage 4.
 
 - The staging FIFO stays; the hit response bypasses it (`RSP_BYPASS`,
   default 0, so jet and jet-prime keep the old frontend behaviour).
-- 1 cycle (owner, 2026-11-24).
+- 1 cycle (Micro Architect, 2026-11-24).
 - Both: `l1_control` (amber-only) classifies and responds; the shared
   `l1_cpu_frontend` gains the bypass and `l1_monlite` the `tap_hit_again`
   input (tied off in jet and jet-prime).

@@ -13,7 +13,7 @@
 //
 // Author: sean galloway
 // Created: 2026-10-17
-// Updated: 2026-10-19 -- tag-based alignment (owner ruling 2026-10-18): the
+// Updated: 2026-10-19 -- tag-based alignment (Micro Architect ruling 2026-10-18): the
 //          alignment-timer mailbox becomes a tag FIFO with an arrival join;
 //          ROW_LATENCY is replaced by PIPE_DEPTH (in-flight bound) and
 //          ADDER_LATENCY (the adder row's own pipe depth).
@@ -28,7 +28,7 @@
 //   - ADDER_LATENCY: bf16/fp32 adder row pipe stages, [0,4]
 //   - MUL_LATENCY:   bf16/fp32 multiplier row output stages, [0,4]
 //   - MAC_LATENCY:   operand stages ahead of the accumulate stage, [0,4]
-//   - TAG_W:         alignment tag width (8, owner ruling)
+//   - TAG_W:         alignment tag width (8, Micro Architect ruling)
 //   - LEAKY_SHIFT:   leaky-relu alpha = 2^-LEAKY_SHIFT
 //   - EN_INT8/EN_FP32/EN_FP8: build the element format; off = illegal
 //   - EN_REDUCE/EN_PWL/EN_ACT/EN_CVT: build the row family; off = illegal

@@ -1,5 +1,5 @@
 // axi4ace_master_rd block diagram - house style (vault/handbook/authoring/block-diagrams.md).
-// Built from the owner-reviewed axi4 diagram; adds what ACE carries (IHI 0022H part D).
+// Built from the Micro Architect-reviewed axi4 diagram; adds what ACE carries (IHI 0022H part D).
 // Requester (FUB) side at the top, the module boundary bar at the bottom.
 // AR goes down the left lane through its skid buffer; R comes back up the right
 // lane through its own skid buffer. busy (sideband for the clock-gate wrapper)

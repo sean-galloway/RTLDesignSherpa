@@ -249,7 +249,7 @@ answer in order by the AXI rules for a single ID, and S1-S3 are in order.
   board-proven LiteDRAM memtest configuration (K7DDRPHY, DDR3-800 at 1:4,
   its VexRiscv BIOS calibrating the PHY at boot) with a 128-bit, ID-10 AXI4
   port. Its `user_clk` is the 100 MHz fabric clock, so S0 needs no clock
-  crossing. It replaced MIG 7-series on 2026-10-16 (owner decision): MIG
+  crossing. It replaced MIG 7-series on 2026-10-16 (Micro Architect decision): MIG
   calibrated on this board but its read path returned no data (K3 below).
 
 - K1/K2 board: `rtl/fb_genesys2_top.sv` -- the DDR3 controller at S0 (its
@@ -300,7 +300,7 @@ answer in order by the AXI rules for a single ID, and S1-S3 are in order.
   through SmartConnect is longer than that, so the window closes at cycle
   ~31, before the first data beat, and the run's data is not in it.
   `fb_char` flags those rows; throughput (on-chip timer) and CRC are
-  unaffected. Left as is (owner decision 2026-10-16); opening the window on
+  unaffected. Left as is (Micro Architect decision 2026-10-16); opening the window on
   the first data beat would fit the data-only rule, but it is a
   `stream_core` change and moves STREAM's own board measurements.
 
@@ -318,7 +318,7 @@ answer in order by the AXI rules for a single ID, and S1-S3 are in order.
   every drain reproduces the fill's per-channel LFSR CRC, including after
   the copy, and every S0 count is exact.
 
-  **W1 and W4 are integrity checks, not bandwidth measurements** (owner
+  **W1 and W4 are integrity checks, not bandwidth measurements** (Micro Architect
   decision 2026-10-16). With DDR3 in the path the three legs measured
   identically, all at 7-26% of the path peak that W2 reaches through the
   same fabrics: S0's controller (LiteDRAM's AXI port), not the fabric,
@@ -332,7 +332,7 @@ answer in order by the AXI rules for a single ID, and S1-S3 are in order.
   writes, but its read path usually returned no data: an ILA
   (`make bitstream-ila`, `make tcl-capture_ila`) showed read commands
   reaching its app interface and `app_rd_data_valid` never asserting, on
-  legs A and B1 alike. Replaced by LiteDRAM 2026-10-16 (owner decision).
+  legs A and B1 alike. Replaced by LiteDRAM 2026-10-16 (Micro Architect decision).
 
 - W3 (contention, `bin/fb_w3.py`, `bin/fb_w3_char.py`): STREAM and the
   injector (`char_engine_block` on M3, config window 0x0021_0000) share S0.
@@ -345,7 +345,7 @@ answer in order by the AXI rules for a single ID, and S1-S3 are in order.
   STREAM's window is open (the host's GO precedes the kick by tens of UART
   transactions, long enough for the injector to finish alone).
 
-  The mix is set by the injector's gap (owner decision 2026-10-16). Two
+  The mix is set by the injector's gap (Micro Architect decision 2026-10-16). Two
   injector fixes came out of it (`2a0e1a465`): the 4-bit gap could not
   throttle the writer below what S0 absorbs (the split stayed 50/50 at
   every value), so the gap is now `gap << gap_shift` (up to 1920 idle
@@ -376,7 +376,7 @@ answer in order by the AXI rules for a single ID, and S1-S3 are in order.
   50%). S0's total write rate is about the same on every leg (~365-375
   MiB/s), so the difference is who gets the slave, not how much it moves.
 
-K4: §8 (owner decision 2026-10-16: a PRD section plus CSVs).
+K4: §8 (Micro Architect decision 2026-10-16: a PRD section plus CSVs).
 
 | K | Content | Gate |
 | --- | --- | --- |
@@ -393,7 +393,7 @@ JTAG front end and the Platform Designer leg.
 ## 7. Open questions
 
 - *Closed 2026-10-16:* memory controller -- LiteDRAM (`fb_litedram`),
-  owner decision after MIG's read path returned no data on this board
+  Micro Architect decision after MIG's read path returned no data on this board
   (an ILA showed read commands reaching MIG's app interface and
   `app_rd_data_valid` never asserting). One controller, held constant
   across the legs.

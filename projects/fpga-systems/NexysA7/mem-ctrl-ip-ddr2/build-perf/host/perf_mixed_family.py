@@ -53,7 +53,7 @@ RANDOM_ROWS = 2          # rows per thread in the random region
 # family gets gen_seed(g), a direction region adds 0x100000. All three proxies
 # import these, so a grid cell is the same address and data stream on each
 # controller by construction, and every result record carries the seeds it ran
-# with (owner, 2026-10-23: "ensure all three agents are seeded the same").
+# with (Micro Architect, 2026-10-23: "ensure all three agents are seeded the same").
 PERF_SEED = 0xABCD1234
 
 

@@ -170,7 +170,7 @@ was watching. Nothing in `build-perf` even reads these monitors, and
 - [x] **DONE 2026-08-14.** Split into `axi4_intf_master_observer.sv` (taps
       `axi4_master_{rd,wr}_mon`) and `axi4_intf_slave_observer.sv` (taps
       `axi4_slave_{rd,wr}_mon`), both in `projects/components/utility-ip/misc/rtl/`.
-      Naming is the owner's: `axi4_intf_<role>_observer`, not
+      Naming is the Micro Architect's: `axi4_intf_<role>_observer`, not
       `axi4_intf_observer_<role>`.
 
       **They are OBSERVERS: every AXI4 port is an INPUT** (46 of them, zero
@@ -274,7 +274,7 @@ and 4 together.
 read path only. "trans_mgr passes at 8-32-16" was never evidence about writes
 at any bank count.
 
-**Fix (owner's design, 2026-08-14): a common WID FIFO.** Push the AWID on the
+**Fix (Micro Architect's design, 2026-08-14): a common WID FIFO.** Push the AWID on the
 AW handshake, pop on W-LAST; the head AWID keys the write-data candidate set.
 That puts the write path back inside the ID-matched world `pick_oldest`
 assumes — every candidate shares one ID, therefore one bank, so the same-bank

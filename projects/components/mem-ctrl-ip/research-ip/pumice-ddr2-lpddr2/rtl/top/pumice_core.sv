@@ -61,7 +61,7 @@ module pumice_core
     // core on the storage plane's head records (recovery Phase 2, the family
     // design); FRFCFS = the research arbiter on the CAM per-entry vectors
     // (order modes, row/col selectors, QoS). DV overrides per test.
-    // Owner, 2026-10-22: pumice (research) carries the FR-FCFS core;
+    // Micro Architect, 2026-10-22: pumice (research) carries the FR-FCFS core;
     // granite (the product) carries BANK_PICK. Both stay selectable.
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_FRFCFS,
     // LPDDR2 training plane (ZQ calibration, DQ calibration) built in. 1 =

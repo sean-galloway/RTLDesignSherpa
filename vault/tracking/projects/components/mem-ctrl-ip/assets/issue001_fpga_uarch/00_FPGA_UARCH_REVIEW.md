@@ -177,7 +177,7 @@ streams only, and bank_pick already pays that correctly with register-only hints
 ### H7. Features built for a benefit the board cannot show
 - write/read combining (both controllers): on this board one 64-bit AXI beat is one
   DRAM burst, so the only merge opportunity is a host that splits one access into two
-  back-to-back narrow writes. The owner's A/B had merge-off within 2% on 171 of 180 cells.
+  back-to-back narrow writes. The Micro Architect's A/B had merge-off within 2% on 171 of 180 cells.
   Combine adjacent pairs at the intake with one registered 34-bit compare against the
   last pushed AW if the half-width cell matters; otherwise `*_MERGE_EN=0` on the FPGA
   SKU. Removes H1's two largest items, the strobe RMW, the second-B queue, the ring
@@ -208,7 +208,7 @@ FR-FCFS stays.
 | 8 | FAST_RD_RELEASE `S_MAX` as a CSR or serial scan | `mc_scheduler_plane.sv:1141-1175` | ~180 LUT, 98 FF | low | both cores |
 | 9 | Snarf: delete, or register `snarf_hit_o` one cycle | `mc_wr_data_cam.sv:456-487` | 150-250 LUT, all 461 rd_cam failing endpoints | low | pumice |
 | 10 | CAM ages as 8-bit prescaled counters | `mc_wr_data_cam.sv`, `mc_rd_cmd_cam.sv` | ~380 LUT, ~290 FF | low | pumice |
-| 11 | Register `timeout_pre_req/bank` in page policy; FIFO flags from registered pointers | `mc_page_policy.sv:543-557`, `fifo_control.sv` | timing only | low | idle timer tolerates a stale cycle; the owner already did this for `open_row_demand` |
+| 11 | Register `timeout_pre_req/bank` in page policy; FIFO flags from registered pointers | `mc_page_policy.sv:543-557`, `fifo_control.sv` | timing only | low | idle timer tolerates a stale cycle; the Micro Architect already did this for `open_row_demand` |
 | 12 | `NARROW_EN=0` on the board netlist; register the AW/AR rewrite if kept | `mc_axi4_plane.sv:69`, `mc_axi4_narrow_pack.sv` | 250-350 LUT avoided | low | not yet measured on a board |
 | 13 | Address mapper: constant `bank_lsb` on the board or registered mask decode | `mc_addr_mapper.sv:96-120` | 100-200 LUT across two instances | low | hierarchy attribution is unreliable here |
 | 14 | pumice arbiter, if FR-FCFS stays: register the 1b shadows; move hit / same-row-behind / sibling into the CAM as registered bits; `col_sel/row_sel/QoS` build-time | `mc_cmd_arbiter.sv` | ~2k of its measured 3,426 LUT; the 75/100 MHz blocker | high | (a) alone is what the clock needs. The alternative is `SCHED_CORE=BANK_PICK` on the FIFO store, which is granite |

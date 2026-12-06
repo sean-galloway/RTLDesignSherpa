@@ -26,7 +26,7 @@
 **Version:** 0.1 (2026-10-11)
 **Status:** Proposal plan informed by Murali Chinnakonda, *Designing a Multiprocessor Cache Subsystem*. Nothing here is decided; a decision is DECIDED only when it records a name and a date.
 
-**Owner rulings (2026-10-11).** RACK/WACK are omitted from the family ACE
+**Micro Architect rulings (2026-10-11).** RACK/WACK are omitted from the family ACE
 contract (the D7 port guarantees ordered data-return and snoop paths to the
 coherency point). CD-before-CR remains the binding family convention on the
 snoop response; the ACE spec only requires per-channel ordering. Items A5

@@ -69,7 +69,7 @@ reset so the per-transaction classes are off and the rare ones
 (`LOCK_WAIT`, the drop report) stay on; the pair-rig TB then checks the
 masked classes emit nothing and the unmasked ones still meet their
 counters; the reference rig's harness CSR carries the mask so the host can
-open one class at a time for shape-in-time reads. Owner's call whether this
+open one class at a time for shape-in-time reads. Micro Architect's call whether this
 lands in TASK-001 or waits for the D1 work.
 
 (c) Open, monitor area, not onyx's: the drop-and-count idiom's report

@@ -18,7 +18,7 @@ regressions, signal-prefixes, tasks, test-review, doc-placement. The open
 decisions resolved the way the vault settled them: skills are SIGNPOSTS
 pointing at canonical handbook notes (vault/handbook/INDEX.md), method detail
 lives in the handbook, GLOBAL_REQUIREMENTS.md stays the enforcement authority
-(owner decision 2026-07-22, preserved). The "skill pointers must not rot"
+(Micro Architect decision 2026-07-22, preserved). The "skill pointers must not rot"
 verification wish is the one piece with no enforcement today — if that
 becomes real work, open it fresh.
 

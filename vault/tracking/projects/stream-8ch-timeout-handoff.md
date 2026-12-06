@@ -140,7 +140,7 @@ prefetch the way the sim path does.
 
 ## TREAT THIS AS A STREAM RTL BUG, NOT A HOST TIMEOUT
 
-Owner's guidance (2026-08-24): **the last time this symptom appeared it was a real
+Micro Architect's guidance (2026-08-24): **the last time this symptom appeared it was a real
 bug in STREAM.** Do not start from "the host poll timed out" -- start from "what in
 STREAM strands under high channel contention".
 

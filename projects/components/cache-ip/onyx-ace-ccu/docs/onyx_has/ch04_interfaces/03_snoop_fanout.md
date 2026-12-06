@@ -61,7 +61,7 @@ requires per-channel ordering; the book gave no guidance. See
 
 ## Proposed invariants as the binding-forward liveness contract
 
-The PRD §"Design invariants (proposed)" lists seven bedrock liveness rules mined from Chinnakonda Ch. 7/8/10/14. At 0.2 invariant 6 is **DECIDED**; the rest are **PROPOSED** and become binding once the owner rules.
+The PRD §"Design invariants (proposed)" lists seven bedrock liveness rules mined from Chinnakonda Ch. 7/8/10/14. At 0.2 invariant 6 is **DECIDED**; the rest are **PROPOSED** and become binding once the Micro Architect rules.
 
 1. **Snoop forward progress.** A snoop may wait only on (a) a same-address outstanding WB/Ev/WC/WE, or (b) a guaranteed-to-complete temporary block (e.g. a retired store completing after it has received ownership). It must never wait on an unrelated transaction or an unpredictable buffer-drain event.
 2. **Snoops ignore WLU/WU entirely.** A snoop to the same address as a `WriteLineUnique`/`WriteUnique` is always allowed to make progress; the WLU/WU does not block it.

@@ -23,7 +23,7 @@ read RVFI, cannot check it (PRD P12).
 
 ## What was built: hold the instruction in EX
 
-The owner revised P3 to hold-in-EX (2026-11-23, "Hold in EX"):
+The Micro Architect revised P3 to hold-in-EX (2026-11-23, "Hold in EX"):
 
 - The M instruction stays in EX until its result is done. The PC, IF/ID
   and ID/EX hold.

@@ -71,10 +71,10 @@ The generator is a Python script (`bin/delta_generator.py`) that reuses the unif
 
 > **IMPLEMENTED** — Mesh mode is a generator option that emits `delta_mesh_cell` and a fabric top. The design is per the delta mesh design spec dated 2026-10-13 (`docs/superpowers/specs/2026-10-13-delta-mesh-design.md`). The flat TDEST crossbar remains the default and is untouched.
 >
-> Still deferred: CXS migration (owner plan, parallel rapids_cxs work), MonBus observation aggregation in the tile IP (parallel session), 1 cycle/hop lookahead (issue #120), and SRAM FIFO_IMPL (issue #118).
+> Still deferred: CXS migration (Micro Architect plan, parallel rapids_cxs work), MonBus observation aggregation in the tile IP (parallel session), 1 cycle/hop lookahead (issue #120), and SRAM FIFO_IMPL (issue #118).
 
 - **3-D table-routed mesh of identical cells** — one `delta_mesh_cell` per fabric coordinate, connected to ±X/±Y/±Z neighbors, the two diagonal-axis links (P_DIA for tetrad-scale, P_DIA2 for tile-scale), and one local port.
-- **Placement hierarchy** — cell → tetrad (`2×2×1` = 4 cells, fully-connected K4) → tile (`2×2×1` tetrads = 16 cells, K4 at the tetrad level). Owner-named 2026-10-15; the datapath stays one module per cell, and the tetrad/tile wrappers exist only for MonBus observation aggregation (outside delta).
+- **Placement hierarchy** — cell → tetrad (`2×2×1` = 4 cells, fully-connected K4) → tile (`2×2×1` tetrads = 16 cells, K4 at the tetrad level). Micro Architect-named 2026-10-15; the datapath stays one module per cell, and the tetrad/tile wrappers exist only for MonBus observation aggregation (outside delta).
 - **2 VCs with escape-channel deadlock freedom** — VC0 carries the connected, acyclic escape subrelation; VC1 carries minimal-or-budgeted adaptive routes. VC1 may drain into VC0, but VC0 may never enter VC1.
 - **3 QoS classes** — config, latency, and bulk traffic get separate VCs and injection buffers, with strict priority, programmable aging, and a bulk minimum reservation.
 - **In-band config with broadcast mode-switch** — per-cell RAM tables load through the data path; a broadcast mode-switch message switches all cells to one of 10 standard fabric modes atomically after a fabric-wide ack barrier.

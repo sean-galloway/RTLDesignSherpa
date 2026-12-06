@@ -191,7 +191,7 @@ module mc_page_policy
     localparam logic [2:0] MODE_STATIC_OPEN  = 3'd1;
     localparam logic [2:0] MODE_STATIC_CLOSE = 3'd2;
     localparam logic [2:0] MODE_FIXED_OPEN   = 3'd3;
-    // 4 drain_timeout (2026-10-30, owner: "the one untried variant: try
+    // 4 drain_timeout (2026-10-30, Micro Architect: "the one untried variant: try
     // this"): BOTH close mechanisms at once. ap_mode_en_o stays 0, so the
     // pick keeps its legacy auto-precharge rule -- CLOSE_ON_DRAIN, a column
     // carries AP when no same-row entry sits behind it in its bank, the
@@ -209,7 +209,7 @@ module mc_page_policy
     // is cheap, tested (test_granite_core_page_mode) and answers the
     // question; TASK-003 log 2026-10-30 has the table.
     //
-    // REDEFINED the same evening as the HYBRID (owner: "limit the bad from
+    // REDEFINED the same evening as the HYBRID (Micro Architect: "limit the bad from
     // not closing pages, but keep most of the good"). The drain AP lumps two
     // cases together: a column whose bank has a DIFFERENT row queued behind
     // it (a known conflict -- closing now is free and is the open-page win

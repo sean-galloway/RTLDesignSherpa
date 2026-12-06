@@ -1,6 +1,6 @@
 # ISSUE-002: granite "does not come up on the Nexys at 100 MHz" (2026-11-09) -- the host ran the 75 MHz read-path pair; the design was never broken
 
-**Priority:** P1 while open -- the 100 MHz board point is the LiteDRAM comparison the owner asked for (memory-controllers MC-011 step 3 closed the timing).
+**Priority:** P1 while open -- the 100 MHz board point is the LiteDRAM comparison the Micro Architect asked for (memory-controllers MC-011 step 3 closed the timing).
 **Status:** closed 2026-11-09 -- root cause in the host, fixed in the host; the 100 MHz bitstream passes init, write_read and the 128 MB memtest, and the eight-profile characterization ran on it the same morning.
 **Owner:** session of 2026-11-09
 

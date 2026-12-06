@@ -16,7 +16,7 @@ coverage backfilled, kestrel convention).
 
 Phases 2-3 plans (control network integration, config_manager context
 switching, delta seam, full integration) are written when those blocks are
-scheduled; the config_manager plan in particular lands **after** the owner
+scheduled; the config_manager plan in particular lands **after** the Micro Architect
 decides the open PKT_CONFIG injection-path item (MAS §2.5).
 
 Levels follow the repo grid: gate (smoke), func (feature-complete), full

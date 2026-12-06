@@ -36,7 +36,7 @@
 
 This Hardware Architecture Specification (HAS) defines the external, system-level architecture of gyrfalcon-rv32ima, the falcon suite's out-of-order core: what it implements, how it is built into a system, how it behaves at its boundaries, and how it is verified.
 
-It is written before the core is finished, on purpose (owner, 2026-11-29: "Do all of these for gyrfalcon before proceeding so I can see the plans before coding too much"). It describes the whole machine the PRD rules, and marks every part with its state:
+It is written before the core is finished, on purpose (Micro Architect, 2026-11-29: "Do all of these for gyrfalcon before proceeding so I can see the plans before coding too much"). It describes the whole machine the PRD rules, and marks every part with its state:
 
 - **Built (stage 1)** - in the RTL and passing its gate (riscv-ip/gyrfalcon-rv32ima TASK-001 stage 1, commit cef3e8593).
 - **Planned (stage N)** - ruled by the PRD, scheduled for TASK-001 stage N, not yet in the RTL. What is written for a planned part is the design intent, for review; it is not a description of RTL.
@@ -44,7 +44,7 @@ It is written before the core is finished, on purpose (owner, 2026-11-29: "Do al
 The block internals, the cycle-level behavior and the implementation rationale are in the companion Micro-Architecture Specification (MAS).
 
 **Target Audience:**
-- The owner, reviewing the plan before stages 2-6 are coded
+- The Micro Architect, reviewing the plan before stages 2-6 are coded
 - Hardware engineers who will embed the core or the cached `gyrfalcon_top`
 - Firmware engineers writing machine-mode software for it
 - Verification engineers planning the batteries, random streams and targeted formal

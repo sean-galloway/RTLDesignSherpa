@@ -670,7 +670,7 @@ def build_commit(wb):
             lambda n, m, r, p, t: int(n and not m and r and p and not t),
             "EXACTLY ONE 1-cell. Slot 1 never commits with a slot-0 trap, serializing commit or fence, "
             "nor behind a slot-0 mispredict under FLUSH_RESTART or the registered restore (the "
-            "same-cycle default has already removed the wrong path), so recovery and rv32_csr stay single-slot (owner decision 2026-11-29), and "
+            "same-cycle default has already removed the wrong path), so recovery and rv32_csr stay single-slot (Micro Architect decision 2026-11-29), and "
             "never as a second predictor update in the cycle.",
             depends_only_on="these five (and COMMIT_W = 2).",
             rtl_sop="c_normal & !h_mis & ready1 & plain1 & !train2")

@@ -35,7 +35,7 @@ before the next:
 
 ## Stage 1: traps first, cacheless (done 2026-11-23)
 
-Owner, 2026-11-23: "continue" (after the PRD 0.2 commit).
+Micro Architect, 2026-11-23: "continue" (after the PRD 0.2 commit).
 
 - **Shared decoder.** `rv32i_decode` gained `M_EXT` and `ZICSR`, both
   default 0 (PRD P11). The new outputs (`m_op`, `csr_op`, `mret`) are
@@ -78,7 +78,7 @@ Owner, 2026-11-23: "continue" (after the PRD 0.2 commit).
 
 ## Stage 2: the M unit (done 2026-11-24)
 
-Owner, 2026-11-23: "Hold in EX" (the P3 conflict: a busy scoreboard writes
+Micro Architect, 2026-11-23: "Hold in EX" (the P3 conflict: a busy scoreboard writes
 the M result back after younger instructions retire, which RVFI cannot
 report), then "yes" to build it.
 
@@ -104,7 +104,7 @@ report), then "yes" to build it.
     discard the finished M instruction, and a timer re-raised 3 to 40
     cycles after each acknowledge livelocked it (PRD §4.3, handbook
     [interrupts-must-not-discard-finished-work](../../../../../../../handbook/design/interrupts-must-not-discard-finished-work.md)).
-    This is a design addition beyond the owner's ruling. Owner,
+    This is a design addition beyond the Micro Architect's ruling. The Micro Architect,
     2026-11-24: "do the simple solution first; we can reevaluate later.
     add an issue to track it" -- kept, tracked as
     riscv-ip/peregrine-rv32im ISSUE-001.
@@ -168,7 +168,7 @@ report), then "yes" to build it.
 
 ## Stage 3: the predictor (done 2026-11-24)
 
-Owner, 2026-11-24: "Push and continue".
+Micro Architect, 2026-11-24: "Push and continue".
 
 - **`peregrine_bpred`** (new FUB, own filelist).
   - Direct-mapped BTB: 32 entries, full tag, target, unconditional bit.
@@ -255,8 +255,8 @@ Owner, 2026-11-24: "Push and continue".
        0.998x, `interlock` 0.982x.
      - Weakly not taken (`01`) is a zeroed counter after one taken step
        (the board's power-up behaviour) and wins on every stream. A
-       policy choice, flagged for the owner; **approved 2026-11-25
-       (owner: "Keep 01").**
+       policy choice, flagged for the Micro Architect; **approved 2026-11-25
+       (Micro Architect: "Keep 01").**
   2. "A function of the retired stream" was imprecise: an instruction
      that traps on its own exception, or is interrupted, also updated. The
      wording was fixed in the PRD, the core header and the model, and
@@ -300,11 +300,11 @@ Owner, 2026-11-24: "Push and continue".
 - **What it means (PRD §4.8).** A blocking MEM stage pays about 3 cycles
   per D$ access over a 1-cycle hit: about 1.1 CPI at 0.36 accesses per
   instruction, more than the whole miss term.
-- **Decided (2026-11-24, owner: "b, please").** amber gains a pipelined
+- **Decided (2026-11-24, Micro Architect: "b, please").** amber gains a pipelined
   hit path: cache-ip/amber-mesi-l1 TASK-005. Its target latency is set
   together with stage 4's MEM design: 1 cycle keeps a single MEM stage, 2
   needs M1/M2 or one stall per access.
-- **Landed (2026-11-24, owner: "1-cycle").** TASK-005 closed: a read hit
+- **Landed (2026-11-24, Micro Architect: "1-cycle").** TASK-005 closed: a read hit
   is valid 1 cycle after the accept and the port accepts every cycle; a
   write hit is 1 / 2. The test asserts (1,1), (1,1), (1,2). Stage 4
   consequence: a load issues from EX and has its data in MEM; a store
@@ -314,7 +314,7 @@ Owner, 2026-11-24: "Push and continue".
 
 ## Stage 4: caches and fabric (done 2026-11-24)
 
-Owner, 2026-11-24: "start amber TASK-004, then stage 4". amber TASK-004
+Micro Architect, 2026-11-24: "start amber TASK-004, then stage 4". amber TASK-004
 (the CPU-side clean-all) runs in parallel in cache-ip; this pass builds
 everything in stage 4 that does not need it, with the D$ slot stubbed.
 
@@ -360,7 +360,7 @@ everything in stage 4 that does not need it, with the D$ slot stubbed.
 - **Address map (P7).** CLINT 0x0200_0000-0x0200_FFFF; uncached I/O
   0x1000_0000-0x1FFF_FFFF; everything else RAM (cacheable). The window is
   bounded because the riscv-tests and arch-test images link at
-  0x8000_0000 (battery `LINK_BASE`) and must be cacheable; the owner
+  0x8000_0000 (battery `LINK_BASE`) and must be cacheable; the Micro Architect
   amended P7 to match (2026-11-24, "Amend P7").
 - **Stubbed until amber (marked `TODO(TASK-004)` in `peregrine_top`).**
   - The D$: the cacheable window goes through the uncached port; arbiter
@@ -471,7 +471,7 @@ replaces the stub.
   CleanUnique upgrade, a 1-beat AR the memory answers. Correct on any AXI4
   memory; a performance cost of the single-core system. An "install E when
   the system has no other cache" option would be an amber change (not
-  made; cache-ip scope). **Filed** (owner 2026-11-25, "File an amber
+  made; cache-ip scope). **Filed** (Micro Architect 2026-11-25, "File an amber
   task"): cache-ip/amber-mesi-l1 TASK-006, install E on IsShared = 0.
 - **Tests added.**
   - `smc_basic.s` (`test_peregrine_sys` smc): code written with stores
@@ -494,7 +494,7 @@ replaces the stub.
     the gate list); `test_peregrine_arch` gains cached cells (M, Zifencei
     on `peregrine_sys_tb_top`; `ArchSysTB` cleans amber after the tohost
     store, before reading the signature from memory).
-- **Cacheless fence.i redirects (owner 2026-11-25, "Give it the
+- **Cacheless fence.i redirects (Micro Architect 2026-11-25, "Give it the
   redirect").** As the stage-3 no-op, instructions already in the pipeline
   behind a fence.i ran stale at `CACHE_EN=0`: Fencei failed 2 of 6
   signature words on `peregrine_tb_top` (measured 2026-11-24). Now fence.i
@@ -553,9 +553,9 @@ Next: stage 5 (targeted formal; riscv-formal on `CACHE_EN=0`) and stage 7
 
 ## Stage 7: timing, P14 (done 2026-11-25)
 
-Owner, 2026-11-25: "Commit, then start stage 7". Phase 1 removes paths
+Micro Architect, 2026-11-25: "Commit, then start stage 7". Phase 1 removes paths
 that are not architectural, with no cycle-count change; phase 2 measures
-the options for the D$ response path and leaves the choice to the owner.
+the options for the D$ response path and leaves the choice to the Micro Architect.
 All builds: `peregrine_top` out of context, xc7a100t-1, 10 ns, from a
 snapshot of the tree (scratchpad), no I/O delays. Single builds move a
 core path by up to 1.5 ns while amber's paths dominate placement, so each
@@ -636,7 +636,7 @@ data-RAM path (-4.0 standalone) toward closure; neither is peregrine's.
   equivalent. S2 *MEM's early response not handed to WB* and S3 *MEM's
   early response captured as WB's* survived that pass; closed below.
 
-**Decision (owner, 2026-11-25): keep amber's 1-cycle hit and the CPI;
+**Decision (Micro Architect, 2026-11-25): keep amber's 1-cycle hit and the CPI;
 lower the clock target instead.** Options (b) and (c) are not built. The
 phase-1 changes stay.
 
@@ -687,7 +687,7 @@ while an access is in flight) survives, the stage-4 equivalent.
 **Regression:** peregrine FULL, clean-all, 0 reruns, 88/88, seed base
 2050116747. kestrel / merlin / gatling: no file changed.
 
-**Target (owner, 2026-11-25): 18.5 ns, 54.1 MHz** ("54.1 MHz / 18.5 ns").
+**Target (Micro Architect, 2026-11-25): 18.5 ns, 54.1 MHz** ("54.1 MHz / 18.5 ns").
 It closed in both multiplier builds (`MUL_DSP=0` +0.100, `MUL_DSP=1`
 +0.342) with 0.2 ns of uncertainty; 17.0 ns was rejected because 17.5 ns
 failed, so the edge is inside the placement noise. peregrine has no
@@ -698,17 +698,17 @@ stage 5 (formal) is what remains of this task.
 
 ## Stage 5: targeted formal, P12 (done 2026-11-25)
 
-Owner, 2026-11-25: "start stage 5". Four SymbiYosys units under
+Micro Architect, 2026-11-25: "start stage 5". Four SymbiYosys units under
 `formal/peregrine/`, all BMC (not induction), all on sv2v flats that are
 rebuilt every run and not committed (riscv-formal's precedent). Tool:
 oss-cad-suite yosys 0.62+95, `smtbmc bitwuzla`.
 
-**Owner decisions (2026-11-25), on the two places full scope was not
+**Micro Architect decisions (2026-11-25), on the two places full scope was not
 tractable:**
 1. riscv-formal divide/remainder insn checks run at depth 15, the
-   early-out path only (owner: "Depth 15, documented").
+   early-out path only (Micro Architect: "Depth 15, documented").
 2. The M-unit reference proof (PRD §5 third property) is the bounded
-   operand domain plus the simulation arithmetic (owner: "Bounded proof +
+   operand domain plus the simulation arithmetic (Micro Architect: "Bounded proof +
    sim").
 
 ### riscv-formal on `CACHE_EN=0` (`formal/peregrine/riscv-formal`)
@@ -742,7 +742,7 @@ masked by a positive opcode list. Two suites: `checks.cfg` (MUL_DSP=0) and
   60 (past a 33-cycle M hold); unique 10 / 30; ill 15. riscv-formal makes
   an unreachable insn check an ERROR (PREUNSAT), so no insn check passes
   vacuously.
-- **Divide/remainder at depth 15 (owner decision 1).** At 45 the four
+- **Divide/remainder at depth 15 (Micro Architect decision 1).** At 45 the four
   divide checks were unsolved after 50 min wall (30+ min on step 45 alone):
   the divide early-out (by zero, -2^31 / -1) lets ~40 cycles of arbitrary
   history precede the checked divide, which is the reg-at-depth-40 problem.
@@ -826,7 +826,7 @@ cost doubles per step).
 **`formal/peregrine/mdu_ref`** -- `peregrine_mdu` standalone against the
 M-extension reference (spec values, divide by zero and -2^31 / -1
 included), one BMC task per operation, depth 40 (results at step 35).
-- **Bounded operand domain (owner decision 2).** Full width is not
+- **Bounded operand domain (Micro Architect decision 2).** Full width is not
   tractable: all eight operations sat on step 35 (the first step a
   result exists) for 7.5 min with no result, and a full-width mul run
   then sat on step 35 for 59 min before it was stopped.

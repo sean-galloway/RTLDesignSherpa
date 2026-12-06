@@ -107,7 +107,7 @@ A command that arrives after a channel reset it was not written for -- the firmw
 
 ## Pre-validation and the Automatic Edges
 
-Owner direction, 2026-10-21: "Pre validation is a must." While descriptor N transfers, the firmware:
+Micro Architect direction, 2026-10-21: "Pre validation is a must." While descriptor N transfers, the firmware:
 
 - ARMs N: complete it on `exec_complete`, then go to NEXT_DESC (`[12]` = 1) or IDLE. Legal once per descriptor, in XFER_DATA.
 - judges the descriptor at the skid head: valid -> STAGE; not valid -> DECLINE. Legal while a descriptor is at the head and not yet judged, from XFER_DATA through NEXT_DESC.

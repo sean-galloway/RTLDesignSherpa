@@ -134,7 +134,7 @@ and their numbers.
 
 ## 7. The compare read by mode (close-out, 2026-11-19)
 
-The owner's decision on section 5's one row: read a bimodal cell by mode, the
+The Micro Architect's decision on section 5's one row: read a bimodal cell by mode, the
 model's default phase stays 0. `board-compare --board-also <reruns>` groups a
 cell's board runs into modes within the tolerance of each other, takes one
 `--model` CSV per model GO phase (`run` writes `GO offset N` into the row's

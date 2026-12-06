@@ -101,7 +101,7 @@ host program byte-identical to the board's.
   is a VCD parse of the failing window (FST compiled but dump didn't land —
   finish the waves plumbing) or an ILA on silicon at
   u_axi4_plane/u_wr_intake (u_slave_wr skid, u_aw_meta_fifo, aw_push_*) +
-  u_entry_store — the owner pre-authorized ILA for this.
+  u_entry_store — the Micro Architect pre-authorized ILA for this.
 
 ## ROOT CAUSE (2026-10-12, whole-harness UART sim + VCD)
 
@@ -210,7 +210,7 @@ less product SKU meets its area goal. BRAM: both RDS stacks use ~1-2 RAMB36
   corrupted-data bandwidth — the tool itself warns this is a false-pass
   mode (pumice ISSUE-015). No trustworthy granite-vs-pumice-vs-LiteDRAM
   perf numbers exist yet.
-- Next: ILA on the granite read path (owner pre-authorized) — DFI cmd vs
+- Next: ILA on the granite read path (Micro Architect pre-authorized) — DFI cmd vs
   dfi_rddata_valid/dfi_rddata at the pins, plus the aligner capture, to find
   the phase/lane failure (the pumice bringup needed exactly this ILA to
   resolve its read eye). The whole-harness sim stays green, so the defect is
@@ -284,7 +284,7 @@ enough that taps never mattered). Surviving hypothesis: the a7ddrphy DQ/DQS
 capture drifted out of the static calibration window (temperature after the
 long soak) and the one knob that could re-center it (per-lane tap retrain)
 is ineffectual through the current strobe path. Next: power-cycle + cold
-retest (needs the owner; no software power control without root), then ILA
+retest (needs the Micro Architect; no software power control without root), then ILA
 on the a7ddrphy interface if cold doesn't restore it. The durable fix:
 boot-time PHY recalibration in the RDS flows (LiteDRAM's model), plus fixing
 the strobe path to read-trigger (or poke+peek) so retraining actually
@@ -292,7 +292,7 @@ works.
 
 ## Month-ago bisect + cold test (2026-10-12 late night): repo exonerated
 
-- **Cold test after owner power cycle: still mism=512.** Thermal theory dead.
+- **Cold test after Micro Architect power cycle: still mism=512.** Thermal theory dead.
 - **Month-ago bit (worktree /tmp/rds-2026-09-12 @ f99f0a57a, fresh build):
   also mism=512.** The "reads worked a month ago" theory is falsified as a
   repo regression — a clean month-old build fails identically on today's

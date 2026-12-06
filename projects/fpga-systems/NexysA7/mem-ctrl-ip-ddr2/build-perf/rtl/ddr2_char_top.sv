@@ -127,7 +127,7 @@ module ddr2_char_top #(
     localparam int  MMCM_CO2  = 4;     // sys2x_dqs = 200 MHz
     localparam int  MMCM_CO3  = 4;     // idelay    = 200 MHz (/4)
 `elsif PUMICE_SYS_50
-    // 50 MHz / DDR2-200 profile (owner, 2026-10-25: "get this running at 50
+    // 50 MHz / DDR2-200 profile (Micro Architect, 2026-10-25: "get this running at 50
     // MHz", while the 75 MHz route-dominated miss is cleaned up). DRAM CK =
     // 100 MHz is BELOW the MT47H64M16 125 MHz minimum (tCK max 8 ns, DLL on);
     // the part runs there in practice but it is out of JEDEC spec -- a bring-up
@@ -315,7 +315,7 @@ module ddr2_char_top #(
         .RD_RET_DEPTH    (64),
 `endif
         // Injectors per direction. Four is the shipped build: eight (the
-        // owner's load point, pumice TASK-043) elaborates and runs in sim, but
+        // Micro Architect's load point, pumice TASK-043) elaborates and runs in sim, but
         // the eight-engine harness is 91 percent of the xc7a100t and missed
         // 75 MHz by 0.212 ns on congestion (2026-10-23, TASK-049 text).
         // `CHAR_NUM_GEN=8 make bitstream` builds it for a board measurement
@@ -348,7 +348,7 @@ module ddr2_char_top #(
 `ifdef PUMICE_SCHED_CORE
         .SCHED_CORE      (`PUMICE_SCHED_CORE),
 `else
-        .SCHED_CORE      (0),   // pumice is FR-FCFS (owner, 2026-10-22); BANK_PICK is granite's
+        .SCHED_CORE      (0),   // pumice is FR-FCFS (Micro Architect, 2026-10-22); BANK_PICK is granite's
 `endif
         // TASK-047 row lane: built by default (the macro default, the FPGA SKU
         // since 2026-11-27); `PUMICE_DUAL_ISSUE=0 (create_project.tcl env
@@ -358,7 +358,7 @@ module ddr2_char_top #(
         .DUAL_ISSUE      (`PUMICE_DUAL_ISSUE),
 `endif
         // FPGA SKU (memory-controllers MC-006, ISSUE-001 rows 3, 9, 12):
-        // THE FPGA SKU IS THE CONFIGURATION (owner, 2026-11-08: "we need to
+        // THE FPGA SKU IS THE CONFIGURATION (Micro Architect, 2026-11-08: "we need to
         // converge on the fpga sku from here on out"). The macro's defaults are
         // the SKU -- combiners, snarf, narrow pack and runtime pick modes off --
         // so this top passes nothing for it. PUMICE_RESEARCH_CFG

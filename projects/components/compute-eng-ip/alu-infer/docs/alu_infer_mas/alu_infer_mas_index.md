@@ -25,7 +25,7 @@
 
 **Component:** ALU-INFER — the cell's inference ALU, issued by the tetrad's
 gatling core
-**Version:** 0.50 (pinned — revs held at 0.50 per owner, "for now," while
+**Version:** 0.50 (pinned — revs held at 0.50 per the Micro Architect, "for now," while
 the ALU heads to the board)
 **Date:** 2026-10-20
 **Purpose:** Detailed micro-architecture specification for the ALU-INFER
@@ -101,7 +101,7 @@ The issuer is gatling throughout. The exp2 row exposed a library bug
 (math BUG-009, `math_bf16_exp2` returned 0 for every x >= 256), fixed in
 `rtl/math`.
 
-**Rev 0.50 (2026-10-18/19):** tag-based elastic alignment (owner ruling
+**Rev 0.50 (2026-10-18/19):** tag-based elastic alignment (Micro Architect ruling
 2026-10-18), implemented 2026-10-19: the alignment-timer mailbox became a
 tag FIFO with an arrival join; `ROW_LATENCY` became `PIPE_DEPTH` and
 `ADDER_LATENCY`.

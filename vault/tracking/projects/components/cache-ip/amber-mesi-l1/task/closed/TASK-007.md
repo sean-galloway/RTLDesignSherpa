@@ -1,13 +1,13 @@
 # TASK-007: close amber's CPU-side paths on Artix-7 (xc7a100t-1)
 
 **Priority:** P4
-**Status:** closed 2026-11-26 (owner: "go ahead, fix the amber state path"; filed 2026-11-25)
+**Status:** closed 2026-11-26 (Micro Architect: "go ahead, fix the amber state path"; filed 2026-11-25)
 **Owner:** TBD (filed from riscv-ip/peregrine-rv32im TASK-001 stage 7)
 
 ## Why
 
 peregrine kept amber's 1-cycle hit (TASK-005) and lowered its clock
-instead (peregrine PRD P14, owner 2026-11-25: 18.5 ns, 54.1 MHz). Every
+instead (peregrine PRD P14, Micro Architect 2026-11-25: 18.5 ns, 54.1 MHz). Every
 path group that limits `peregrine_top` there runs through amber; every
 peregrine-only group has 3.5 ns or more of slack. This task holds what was
 measured, so the work is ready if peregrine (or another Artix client)
@@ -31,7 +31,7 @@ needs a faster clock.
 
 ## Progress (2026-11-26, riscv-ip/peregrine-rv32im TASK-006)
 
-The owner set 75 MHz as peregrine's floor. Three `l1_control` changes
+The Micro Architect set 75 MHz as peregrine's floor. Three `l1_control` changes
 landed for it, none of which changes the 1-cycle hit:
 
 - a dirty miss's gather presents beat 0 in its first `CTRL_MISS_VICTIM`
@@ -66,20 +66,20 @@ Without giving up the 1-cycle hit if possible:
 If the 1-cycle hit cannot close a target, the jet-prime delta 04 shape (a
 registered tag read, a 2-cycle hit) is the fallback; that changes
 peregrine's CPI (+10.7 to +12.8% on its kernels, measured as option (b) in
-peregrine TASK-001 stage 7) and needs the owner.
+peregrine TASK-001 stage 7) and needs the Micro Architect.
 
 ## Done when
 
-- `amber_top` (`MAINT_EN=1`) meets a target period agreed with the owner
+- `amber_top` (`MAINT_EN=1`) meets a target period agreed with the Micro Architect
   on xc7a100t-1 with 0.2 ns of uncertainty, in more than one placement.
 - TASK-005's latency test still reports read hit 1 / 1, write hit 1 / 2,
-  or the owner has accepted the change.
+  or the Micro Architect has accepted the change.
 - amber FULL, common-ip FULL, jet / jet-prime / onyx gates and amber's
   formal are green; peregrine FULL is green and its OOC is re-measured.
 
 ## Result (2026-11-26)
 
-Target 13.333 ns (75 MHz, the owner's floor). Two more changes, after the
+Target 13.333 ns (75 MHz, the Micro Architect's floor). Two more changes, after the
 three above:
 
 - `l1_snoop_resp` `ADDR_AT_IDLE` (default 0; `SNOOP_ADDR_AT_IDLE = 1` on

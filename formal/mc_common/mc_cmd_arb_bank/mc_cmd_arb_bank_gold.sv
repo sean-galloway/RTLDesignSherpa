@@ -764,7 +764,7 @@ module mc_cmd_arb_bank_gold
             else                               begin w_sel = '0;             w_sel_src = SRC_NONE; end
         end
 
-        // Age as the WITHIN-CLASS tie-break (granite TASK-003 item 5, owner's
+        // Age as the WITHIN-CLASS tie-break (granite TASK-003 item 5, Micro Architect's
         // placement): among the pairs the choice above left in the set, an
         // aged one (the store's oldest-in-pool flag, age_exceed under a
         // nonzero age_thresh) goes ahead of the rotor. The choice itself --

@@ -26,7 +26,7 @@
 HIVE-C's scheduler admits descriptor **chains** — descriptors linked through
 the next-descriptor pointer with scatter-gather enabled (HAS §4.2) — and
 schedules the **kick**: when each chain starts, and on which RAPIDS channel.
-The kick/flow split is deliberate (owner, 2026-10-13): HIVE-C owns admission
+The kick/flow split is deliberate (Micro Architect, 2026-10-13): HIVE-C owns admission
 and kick ordering; **RAPIDS' built-in flow control owns pacing** — producers
 and consumers (e.g., one cell producing, another consuming) synchronize
 through hardware handshakes via flags in memory, so a kicked chain executes

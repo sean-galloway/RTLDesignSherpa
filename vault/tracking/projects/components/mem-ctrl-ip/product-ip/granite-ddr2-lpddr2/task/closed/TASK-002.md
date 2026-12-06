@@ -7,9 +7,9 @@ summary: Replace the store's linked-list bank queues with sixteen gaxi_age_fifo_
 
 **State:** closed 2026-10-29 · **Area:** product-ip/granite-ddr2-lpddr2 · **Opened:** 2026-10-25
 
-## Owner's decision
+## Micro Architect's decision
 
-Owner, 2026-10-25: "at the fire stage, there should be at least one fifo with
+Micro Architect, 2026-10-25: "at the fire stage, there should be at least one fifo with
 rd_age_thresh asserted; these could go directly in the req stage of the
 arbiter" -- then, offered the pool-column form or the FIFO form, "Do 1: it is
 extremely clean." So the queues ARE the FIFOs.
@@ -28,7 +28,7 @@ invariant (`age == rank`, plus "occupied pool => some head has thresh");
 mutations `POOL_WRITER_EMPTY_TERM=0` and `POOL_WRITER_DEC_TERM=0` both fail
 (the first on the very first entry). FUNC grid 4/4 then 5/5 with PEEK.
 
-Proof the owner's claim rests on (now in the FIFO header and doc): with the
+Proof the Micro Architect's claim rests on (now in the FIFO header and doc): with the
 empty term, every live entry's age is at most its rank; the oldest (rank 0)
 sits at age 0 at the head of its FIFO; its thresh flop is set in the cycle
 after the edge that made it oldest. Conditions: exactly one `age_dec` per
@@ -106,7 +106,7 @@ aged head may be timer-blocked), ties at 0 need a tie-break.
   outranks the direction register, so with reads and writes both live the
   bus turns around on nearly every pick (tWTR / tRTW each time). This is
   the PLACEMENT of the thresh bits, not the structure: the structure is
-  cycle-identical with the class off. HAS_AGE stays 0. The owner's call:
+  cycle-identical with the class off. HAS_AGE stays 0. The Micro Architect's call:
   thresh as the within-class tie-break (ahead of the rotor, after the
   direction / alternation choice) is the form to measure next, and it is a
   pick-core edit (mc_bank_pick select block), which this task has NOT made.
@@ -139,7 +139,7 @@ Structure: in. Cycle-identical to the linked list with the class off at 1 and
 8 threads, smaller at u_core (-194 LUT, +100 FF), timing +0.236 ns. Policy:
 thresh at the top of the select is measured and rejected (mixed halves,
 stream reads -10 percent at 8 threads); HAS_AGE stays 0 pending the
-within-class placement, which is the owner's call on the pick core.
+within-class placement, which is the Micro Architect's call on the pick core.
 
 ## Timing inside the controller (routed checkpoints, 2026-10-26)
 
@@ -183,5 +183,5 @@ granite through the 100 MHz close and the DDR2-400 board point (TASK-003).
 The one residual, where the aged class sits in the pick's select (thresh
 at the top was measured and rejected; `HAS_AGE` stays 0), is the same
 decision as TASK-003 item 5 (within-class age tie-break, then CSR weights)
-and is tracked there. pumice TASK-061, the owner's spec for this FIFO,
+and is tracked there. pumice TASK-061, the Micro Architect's spec for this FIFO,
 closes with this item.

@@ -12,7 +12,7 @@ header. Everything rapids TASK-026/027/031 built (tile header, end-to-end
 credits, straps, credit returns, desc intake, resync, stall checks) has only
 been run in cocotb against `rapids_cxs_top` with Python cells. On a board
 there are no cells: the harness has to BE the cells and cores, in RTL, on
-the one CXS link per direction. That is most of the work (owner 2026-10-19:
+the one CXS link per direction. That is most of the work (Micro Architect 2026-10-19:
 "the injectors will need a fair amount of work").
 
 ## Shape

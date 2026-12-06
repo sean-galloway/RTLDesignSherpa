@@ -37,7 +37,7 @@ issue edge, so it is offered the next cycle.
 
 ## Binary Rows (add, sub, mul, min/max, compare)
 
-Lines A and B arrive in the same clock (owner ruling 2026-10-17), and the
+Lines A and B arrive in the same clock (Micro Architect ruling 2026-10-17), and the
 row pairs lane `i` of A with lane `i` of B. bf16 and fp32 add/sub land
 `ADDER_LATENCY` cycles later, bf16 and fp32 mul `MUL_LATENCY` cycles later,
 and everything else at the issue edge. Compare packs its mask into

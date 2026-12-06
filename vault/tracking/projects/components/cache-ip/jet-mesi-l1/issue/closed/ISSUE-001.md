@@ -55,7 +55,7 @@ changed `jet_control` itself, so the safety harness re-ran against the
 regenerated flat: **PASS at depth 64** (boolector, 6h51m, 2026-11-04).
 Liveness (depth 176) rebaselines with the v3 lookup pipeline.
 
-## v2 pipelining program (2026-11-03, owner-approved)
+## v2 pipelining program (2026-11-03, Micro Architect-approved)
 
 The single cut exposed the rest of the iceberg at 100 MHz (attempt 1:
 WNS −4.09 ns, 111k failing endpoints). v2 = three more cuts:

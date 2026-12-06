@@ -38,14 +38,14 @@ LINT_DEFINES ?= +define+USE_ASYNC_RESET
 # IMPLICIT warning is a hard lint failure. check_sv_decl_order.py complements
 # this by catching use-before-declaration of signals that ARE declared later.
 #
-# WIDTH is NOT waived (owner decision 2026-10-20). Waived, it hid a 6-bit
+# WIDTH is NOT waived (Micro Architect decision 2026-10-20). Waived, it hid a 6-bit
 # bus driving 7-bit IDs on a board top, a 64-bit monitor drain cut to a 32-bit
 # net, monitor masks cut from 16 bits to 8, and an 8-bit FIFO count that read
 # "empty" at 256 records. Size a connection or an operand explicitly instead.
 # The only exemption is AMD's own IP source, which this repo cannot edit
 # (verilator_vendor.vlt, by file path).
 #
-# MULTIDRIVEN is not waived either (owner, 2026-10-20): waived, it hid two
+# MULTIDRIVEN is not waived either (Micro Architect, 2026-10-20): waived, it hid two
 # drivers on every AXI5 sideband field of a rate-buffered width-converted
 # bridge path (bridge BUG-022, in two board-green bitstreams). The one
 # exemption is PeakRDL's per-member writes to its `field_combo` struct, legal

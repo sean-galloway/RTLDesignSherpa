@@ -16,7 +16,7 @@ Flow logic lives in ONE place and every FPGA project reuses it -- the
 | `make/fpga_board.mk` | a flow already owns its build recipes | the board half only: `program ports board-info boards` |
 | `make/fpga_lint.mk` | a flow on `fpga_board.mk` -- always | the lint gate: `lint flat-filelist lint-decl-order`, with `TOP` and `FILELIST` set |
 
-**Every flow has `make lint`, including one that owns its build half** (owner,
+**Every flow has `make lint`, including one that owns its build half** (Micro Architect,
 2026-10-19). The lint gate used to live inside `fpga_flow.mk`, so the two RAPIDS
 flows, which include `fpga_board.mk` to keep their `verify-sim`-gated build
 recipes, had no lint target at all, and a hand-rolled substitute ran softer
@@ -240,7 +240,7 @@ honest trend was 6 090 -> 5 631. Every simulation was green, because the
 net was dead in the sim configuration too; the board said so in twenty
 seconds. The smoke is part of the measurement, not a step after it.
 
-## WIDTH is not waived (owner, 2026-10-20)
+## WIDTH is not waived (Micro Architect, 2026-10-20)
 
 `LINT_WAIVERS` carried `-Wno-WIDTH` for every flow. Taking it out turned 23 of
 39 builds red on 234 width sites, and among the noise were real defects that
@@ -263,7 +263,7 @@ source this repo cannot edit, listed by path in `make/verilator_vendor.vlt`.
 A comment in a `.vlt` must not begin with the tool's name: it is read as a
 pragma and fails every build.
 
-## MULTIDRIVEN is not waived (owner, 2026-10-20)
+## MULTIDRIVEN is not waived (Micro Architect, 2026-10-20)
 
 `-Wno-MULTIDRIVEN` hid bridge BUG-022: every AXI5 sideband field of a
 rate-buffered width-converted bridge path had two drivers (the rate buffer and
@@ -305,7 +305,7 @@ multi-driver to a log line nobody reads. Checked both ways: the pre-fix combo
 TB exits 1 with it, the fixed TB 0; stream_regs with the exemption 0, without
 it 1 (51 hits).
 
-## Configuration CSRs are false paths (owner, 2026-11-08)
+## Configuration CSRs are false paths (Micro Architect, 2026-11-08)
 
 "All of the configs to the ddr2 logic are false paths." The host programs
 the controller's configuration -- JEDEC timings, DFI phase, PHY timing,

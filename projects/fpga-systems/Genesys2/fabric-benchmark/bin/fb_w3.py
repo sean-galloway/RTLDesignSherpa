@@ -13,7 +13,7 @@ gets it.
             while the injector writes region C              (S0 writes)
 
 The injector's offered load -- and so the mix -- is set by its inter-burst
-gap (owner decision 2026-10-16: the gap sets the mix; if it cannot reach a
+gap (Micro Architect decision 2026-10-16: the gap sets the mix; if it cannot reach a
 mix, the injector is fixed rather than the definition changed). The 4-bit gap
 could not: against S0's ~230 MiB/s it left the split at 50/50 at every
 value, so chargen_regs gained BLEN_TXN.gap_shift and the gap is now

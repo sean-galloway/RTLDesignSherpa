@@ -1,7 +1,7 @@
 // axi4_master_wr_mon block diagram - house style (vault/handbook/authoring/block-diagrams.md).
 // Monitored wrapper: the base axi4_master_wr is one child box (see its own diagram).
 // AXI traffic runs down the left column through the AW stall gate; the monitor taps the
-// FUB side (owner rule: monitors always tap the FUB side, for timing) and emits monitor-bus packets (the heavy edge). A full transaction table
+// FUB side (Micro Architect rule: monitors always tap the FUB side, for timing) and emits monitor-bus packets (the heavy edge). A full transaction table
 // pushes back on the AR gate through block_ready.
 // Source of truth: rtl/amba/axi4/axi4_master_wr_mon.sv.
 digraph axi4_master_wr_mon {

@@ -41,7 +41,7 @@ by construction rather than by discipline.
 - **TASK-031** — delta re-home: noc-ip/delta → fabric-gen-ip/delta (component/spec
   split; NoC draft archived at noc-ip/delta_spec; ~27 refs + statuses +
   tree-topology scrub; closed 2026-10-12 in the re-home commit)
-- **TASK-025** (P3) — CLOSED 2026-10-08 (owner-confirmed): cocotb 2.x migration
+- **TASK-025** (P3) — CLOSED 2026-10-08 (Micro Architect-confirmed): cocotb 2.x migration
   complete — production venv on 2.1.0 / bus 0.3.0 / coverage 2.0 / framework
   1.2.1, BKM full matrix green (math 431/431, common 950/950, cdc 353/353).
   Layer-by-layer measured record kept in the file.
@@ -83,7 +83,7 @@ by construction rather than by discipline.
 - **TASK-006** — emit CONTRACT TABLES (proofs), not K-map pictures -- CLOSED 2026-09-27: the bin/kmaps emitter is complete; per-unit remainder filed as pumice TASK-029 and stream TASK-012
 - **TASK-013** — source comments still cite pre-migration task IDs -- CLOSED 2026-09-27: 1,199 + generator citations swept; pumice's 173 filed as pumice TASK-030
 - **TASK-005** — Tests resolve filelists through the toml registry, not hardcoded paths -- CLOSED 2026-09-27: filelist_for() + module= mode, 353 val tests migrated, 6 unit tests
-- **TASK-003** — Two real gaps in the RDS-DV arbiter BFM -- CLOSED 2026-09-27: both fixed in RDS-DV 784f905 (real RR scoring + burst detection, shared-catalogue and saturating profiles); venv refresh is the owner's call
+- **TASK-003** — Two real gaps in the RDS-DV arbiter BFM -- CLOSED 2026-09-27: both fixed in RDS-DV 784f905 (real RR scoring + burst detection, shared-catalogue and saturating profiles); venv refresh is the Micro Architect's call
 - **TASK-002** — Finish validating the cloud bootstrap on a genuinely clean box -- CLOSED 2026-09-27: ran end to end in a clean ubuntu:24.04 container; fixed the unconditional sudo, added unzip, fixed the tool report
 - **TASK-001** — Migrate the remaining areas into /vault/tracking/<area>/
 - **TASK-007** — Migrate the remaining method docs out of bin/ into the handbook

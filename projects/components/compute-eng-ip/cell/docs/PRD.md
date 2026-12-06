@@ -25,7 +25,7 @@
 
 # Cell — Compute Engine IP Product Requirements Document
 
-**Version:** 0.5 (2026-10-19): records the 2026-10-19 owner ruling that
+**Version:** 0.5 (2026-10-19): records the 2026-10-19 Micro Architect ruling that
 **gatling sequences the cell ALU** (`POP`/`PUSH`/`FLUSH` Xcell
 encodings, gatling PRD v0.2) while the slice-3 `cell_exec_fsm` remains
 the standalone bring-up driver; `DEST` is explicitly reserved for the
@@ -33,27 +33,27 @@ deferred cell→cell path and `FLUSH_DEST`/`FLUSH_TAG` are the operational
 drain destination; strap terminology replaces remaining grant terms in
 §§6.3/7/10 (slice-1 RTL still uses the old grant identifiers, noted in
 the MAS). Carries v0.4 (2026-10-18): §6.3 rewritten to the strap model
-(`TILE_LAND_FLITS`, RAPIDS returns on drain; owner direction
+(`TILE_LAND_FLITS`, RAPIDS returns on drain; Micro Architect direction
 2026-10-18) and the result destination becomes gatling-programmed
 (TILE_SPEC §11.14) — `DEST` chain-back superseded, register retained for
 the deferred cell-destined path. Carries v0.3 (2026-10-18): **cell register file + sender-generic credits**
-— owner direction 2026-10-18 defines the cell as the lowest module: the
+— Micro Architect direction 2026-10-18 defines the cell as the lowest module: the
 alu-infer ALU, one delta node, the config registers, the ALU registers
 (`A`/`B`/`C`/`D` + `T`) as persistent operands for repeated calculations over
 a run (`OP_SRC` operand-source mux, `IP`/`OP` memory pointers), and the
 data-in / data-out memories; the tetrad engine is deferred (the
-owner-authored gatling-rv32i barrel-core PRD is the leading candidate;
+Micro Architect-authored gatling-rv32i barrel-core PRD is the leading candidate;
 §10). Credit returns become sender-generic — per-source batching to the
 recorded source coordinate; the packetizer gains `DEST` (default: recorded
 source, chain-back). §4 reconciles to the alu-infer elastic valid/ready
 pipeline ("one-function-at-a-time" superseded). The house-style graphviz
 figure replaces the ASCII block diagram. Carries v0.2: ALU element model,
 function set, and control interface reconciled to the alu-infer PRD v0.3
-(owner direction 2026-10-17; owner datapath decisions 2026-10-16).
+(Micro Architect direction 2026-10-17; Micro Architect datapath decisions 2026-10-16).
 **Status:** Pre-HAS PRD. This document is the cell's product definition;
 the HAS/MAS follow it. The tile architecture it plugs into is the adopted
 hierarchy of [`tile/docs/TILE_SPEC.md`](../../tile/docs/TILE_SPEC.md) §11
-(owner decision 2026-10-16); the packet header, payload types, coordinate,
+(Micro Architect decision 2026-10-16); the packet header, payload types, coordinate,
 and credit/grant protocols referenced below are defined there and are not
 restated except where the cell consumes them.
 
@@ -66,7 +66,7 @@ Each cell contains exactly **one delta node** — a `delta_mesh_cell`
 instantiated inside the cell, its local port facing the cell's internal
 datapath and its seven other ports passing through to the cell
 boundary. That containment is the **entire** cell↔delta relationship
-(owner clarification 2026-10-16): the node is a black-box subcomponent
+(Micro Architect clarification 2026-10-16): the node is a black-box subcomponent
 governed by delta's own HAS/MAS, and everything else in the cell — the
 memories, the execution FSM, the ALU, the ALU registers, the packetizer,
 the credit logic, the registers — is the cell's own design, speaking the
@@ -76,7 +76,7 @@ FSM consume that memory and produce results; results leave as batched
 flits back through the node toward their destination. As each input line
 is consumed, a credit returns to the line's sender so it may write more.
 
-Owner decision 2026-10-16: the cell's compute engine is the
+Micro Architect decision 2026-10-16: the cell's compute engine is the
 **ALU + execution FSM** described here. The earlier CGRA-array ambition
 ([README](../README.md), 2026-10-13) is **deferred** — §11 — and the
 [`axon_spec.md`](axon_spec.md) sketch (SERV-based result collector) is
@@ -84,7 +84,7 @@ Owner decision 2026-10-16: the cell's compute engine is the
 proposed are this PRD's output path, and its interfaces section predates
 the adopted §11 header/credit protocols.
 
-Owner direction 2026-10-17: the ALU block is governed by the
+Micro Architect direction 2026-10-17: the ALU block is governed by the
 [`alu-infer` PRD](../../alu-infer/PRD.md) — bf16 element model on the
 `rtl/math` `math_bf16_*` library, fp32 MAC accumulation, and a per-tetrad
 RV32I control core (not SERV; SERV is the Ocelus observability agent).
@@ -92,13 +92,13 @@ Config and programming arrive in-band with the delta traffic; the tetrad
 core is a local reaction agent, not a config originator. See alu-infer
 PRD §5.
 
-Owner direction 2026-10-18: **the cell is the lowest module and is defined
+Micro Architect direction 2026-10-18: **the cell is the lowest module and is defined
 first.** Its contents: the alu-infer ALU, one delta node, the config
 registers (§7), the ALU registers `A`/`B`/`C`/`D` (+`T`) — persistent
 operands for a sequence of the same calculations over a run — the data-in
 memory, and the data-out memory. The tetrad-level engine is **deferred**:
 gatling/tetrad is figured out once the cell is fully defined and working,
-with the owner-authored [`gatling-rv32i`](../../../riscv-ip/gatling-rv32i/PRD.md)
+with the Micro Architect-authored [`gatling-rv32i`](../../../riscv-ip/gatling-rv32i/PRD.md)
 barrel-core PRD (2026-10-17) the leading candidate. See §10.
 
 Out of scope: tetrad/root node internals, rapids internals, the CXS
@@ -112,11 +112,11 @@ modules themselves, and fabric-level Z stacking.
 
 | Block | Function | Notes |
 |---|---|---|
-| `delta_mesh_cell` | network attachment | instantiated black box, not owned, here — containment is the whole cell↔delta relationship (owner clarification 2026-10-16); the cell consumes its local port and passes its mesh ports through; delta HAS/MAS govern only the node |
+| `delta_mesh_cell` | network attachment | instantiated black box, not owned, here — containment is the whole cell↔delta relationship (Micro Architect clarification 2026-10-16); the cell consumes its local port and passes its mesh ports through; delta HAS/MAS govern only the node |
 | rx header/demux | parses the §11.5 tile header (first data flit) and delta's route header (`TUSER` on AXIS), routes payload to input memory, handles `cfg` writes to registers, routes `credit` packets to the credit logic | per §11.6 (TILE_SPEC v1.6 clarification: tile header = first data beat on both transports; cell-bound traffic rides delta QoS ≠ 0 — QoS 0 is the node's own config plane); records each packet's tile-header source coordinate |
 | input memory | delta-written operand/input buffer | sized in lines; its flit capacity is the boot advertisement value; each line carries a source-coordinate tag for credit returns (§6.2); read pointer `IP` auto-increments on pop |
 | config registers | AXIL, registers-only per house rule | §7 — `CTRL`/`STATUS`/`FUNC_SEL`/`OP_SRC`/`DEST`/batching knobs/`IP`/`OP` |
-| ALU registers | `A`·`B`·`C`·`D` persistent operands + `T` threshold | §7; written by `cfg` packets or AXIL, read into the ALU operand muxes per `OP_SRC`; persistent across a run (owner direction 2026-10-18) |
+| ALU registers | `A`·`B`·`C`·`D` persistent operands + `T` threshold | §7; written by `cfg` packets or AXIL, read into the ALU operand muxes per `OP_SRC`; persistent across a run (Micro Architect direction 2026-10-18) |
 | credit logic | returns credits to the recorded sender of each consumed input line | §6.2; per-source batching, N configurable, default 1 |
 | ALU + execution FSM | pops line(s), issues them to the ALU's elastic pipeline, pushes result line(s) | §4; the cell's only datapath |
 | result memory | buffers result lines before packetization | sized with §12; write pointer `OP` auto-increments on push |
@@ -125,7 +125,7 @@ modules themselves, and fabric-level Z stacking.
 ## 3. Dataflow
 
 A run is programmed first, then fed; everything — data, config, and
-programming — arrives in-band (owner ruling 2026-10-17):
+programming — arrives in-band (Micro Architect ruling 2026-10-17):
 
 1. **Program.** `cfg` packets (`ptype` = `cfg`) write the §7 registers —
    `FUNC_SEL`, `OP_SRC`, `DEST`, the persistent operands `A`–`D`, `T`, and
@@ -165,9 +165,9 @@ result line into the result memory. Functions are register-selected, and
 both the function and its operand pattern come from config, so new
 functions are RTL table rows, not new blocks. (The v0.2
 "one-function-at-a-time" phrasing is superseded by the elastic contract;
-owner ruling 2026-10-17, alu-infer PRD v0.4+.)
+Micro Architect ruling 2026-10-17, alu-infer PRD v0.4+.)
 
-**Operand sources (owner direction 2026-10-18):** the ALU's `op_line_a` /
+**Operand sources (Micro Architect direction 2026-10-18):** the ALU's `op_line_a` /
 `op_line_b` are driven through an operand-source mux configured by
 `OP_SRC` (§7): each side selects the input-memory pop or one of the
 persistent ALU registers `A`–`D` (32 bits each, two bf16 lanes — matching
@@ -178,7 +178,7 @@ delta into the input memory and pop under `IP`, while persistent scalars
 auto-increment on pop/push and wrap at the configured memory depth;
 `CTRL.soft_reset` clears them.
 
-**Element model (owner direction 2026-10-17, superseding the B4/B8/B16/B32
+**Element model (Micro Architect direction 2026-10-17, superseding the B4/B8/B16/B32
 note of 2026-10-16):** a 32-bit line is read as **2×bf16** elements, and the
 function array is built mostly from the `math_bf16_*` family of `rtl/math`
 (adder, multiplier, FMA, comparator, min/max, ReLU, activations as growth).
@@ -189,7 +189,7 @@ it is not restated here (one source per fact). MAC accumulates in fp32 with
 one rounding per result line at drain. Wider lines (§12) scale the lane
 count, never the element width.
 
-**Gatling sequences the cell ALU (owner ruling 2026-10-19):** in the
+**Gatling sequences the cell ALU (Micro Architect ruling 2026-10-19):** in the
 tetrad-integrated tile, gatling (the barrel-core tetrad engine) drives
 the cell's alu-infer ALU through `Xcell` instructions: `POP` presents
 operand line(s) to the ALU issue handshake, `PUSH` retires result
@@ -197,7 +197,7 @@ line(s) into the result memory, and `FLUSH` programs
 `FLUSH_DEST`/`FLUSH_TAG` and triggers the drain. The slice-3
 `cell_exec_fsm` remains the standalone bring-up driver with the same
 POP/issue → PUSH/retire client contract. Gatling never originates cell
-config traffic; cell programming stays in-band per the 2026-10-17 owner
+config traffic; cell programming stays in-band per the 2026-10-17 Micro Architect
 ruling. The `Xcell` encodings (`CFG`, `POP`, `PUSH`, `ECTX`, `FLUSH`,
 `KICK`, `WAIT`) live in gatling PRD v0.2.
 
@@ -246,7 +246,7 @@ the advertisement arrives — the advertisement is the cell's "alive"
   coordinate, per §11.9(4): routed like any packet by destination
   coordinate; the sink port accepts them unconditionally and never stores
   them. They ride the credit VC and need no grant.
-- **Batching (owner decision 2026-10-16, extended sender-generic
+- **Batching (Micro Architect decision 2026-10-16, extended sender-generic
   2026-10-18):** the credit logic keeps a per-source owed count and sends
   one credit packet per N consumed lines **per source**, with a timeout so
   a partial batch drains. **N = 1 is the default and the exact per-line
@@ -255,7 +255,7 @@ the advertisement arrives — the advertisement is the cell's "alive"
 
 ### 6.3 Straps on the result path
 
-The result path adopts §11.9's strap mechanism (owner direction
+The result path adopts §11.9's strap mechanism (Micro Architect direction
 2026-10-18: credits toward RAPIDS are **straps, not grants**):
 
 1. Toward RAPIDS the cell keeps no grant protocol. Space in RAPIDS's
@@ -272,7 +272,7 @@ The result path adopts §11.9's strap mechanism (owner direction
 4. The cell never asks for result space — no ask path; the strap is
    the contract.
 
-**Result destination (owner direction 2026-10-18, TILE_SPEC §11.14):**
+**Result destination (Micro Architect direction 2026-10-18, TILE_SPEC §11.14):**
 gatling hands the cell the drain destination. Result flushes go to
 `{ext 0, level 3}` (the tile I/O), source = this cell's external ID, tag
 = the sink channel gatling programmed. **The cell does not choose the
@@ -291,7 +291,7 @@ destination.**
 ## 7. Config registers
 
 AXI4-Lite, registers-only (house rule); routing/mode config travels
-in-band as `cfg` packets per the standing owner decisions — every register
+in-band as `cfg` packets per the standing Micro Architect decisions — every register
 below is writable both from AXIL and from the `cfg` stream, and readable
 over AXIL for debug. v1 map:
 
@@ -324,7 +324,7 @@ The `A`–`D`/`T` window is written by `cfg` packets like any other register
 - IRQs: computation done, error, strap-starved (a packetizer with data
   and no strap, time-limited), credit-timeout.
 - Software counters per §7.
-- One MonBus observer stream per cell, on AXI4-Lite (owner direction
+- One MonBus observer stream per cell, on AXI4-Lite (Micro Architect direction
   2026-10-19), per the tile's §5 aggregation hierarchy: the cell's stream
   is a leaf the tetrad-level merge consumes, alongside the other three
   cells and the tetrad node. Exact leaf selection is the tile §10 open
@@ -362,14 +362,14 @@ datapath.
   function rows, accumulator, interface, cycle behavior, verification,
   configuration); lives in this directory's `docs/alu_infer_mas/`.
 - a tetrad-level RV32I control core per alu-infer PRD §5 — **deferred**
-  (owner direction 2026-10-18): the tetrad engine is defined once the
-  cell is fully defined and working, with the owner-authored
+  (Micro Architect direction 2026-10-18): the tetrad engine is defined once the
+  cell is fully defined and working, with the Micro Architect-authored
   [`gatling-rv32i`](../../../riscv-ip/gatling-rv32i/PRD.md) barrel-core
   PRD the leading candidate and kestrel-class a candidate flavor via
   `CORE_FLAVOR`. When it lands, gatling sequences the cell ALU through
-  `POP`/`PUSH`/`FLUSH` (owner ruling 2026-10-19); the cells see its
+  `POP`/`PUSH`/`FLUSH` (Micro Architect ruling 2026-10-19); the cells see its
   local AXIL register plane and its operational writes only. Cell
-  *programming* stays in-band (owner ruling 2026-10-17).
+  *programming* stays in-band (Micro Architect ruling 2026-10-17).
 
 ## 11. Deferred
 
@@ -411,7 +411,7 @@ datapath.
 - [`delta_has/ch07_mesh_network/`](../../../fabric-gen-ip/delta/docs/delta_has/ch07_mesh_network/)
   — the node the cell instantiates.
 - [`riscv-ip/gatling-rv32i/PRD.md`](../../../riscv-ip/gatling-rv32i/PRD.md)
-  — owner-authored barrel-core tetrad-engine PRD (leading candidate;
+  — Micro Architect-authored barrel-core tetrad-engine PRD (leading candidate;
   deferred per §10).
 - [`axon_spec.md`](axon_spec.md) — superseded 2026-10-16 (decision trail).
 - [`2026-10-13-delta-mesh-design.md`](../../../../../docs/superpowers/specs/2026-10-13-delta-mesh-design.md)

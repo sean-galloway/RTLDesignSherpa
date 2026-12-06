@@ -1,6 +1,6 @@
 # riscv-ip FPGA microarchitecture review (2026-11-18)
 
-Requested by the owner after the cache-ip and mem-ctrl-ip reviews: check the
+Requested by the Micro Architect after the cache-ip and mem-ctrl-ip reviews: check the
 RISC-V cores for structures shaped for an ASIC rather than an FPGA. Tracked as
 riscv-ip/common-rv32i ISSUE-001.
 
@@ -333,7 +333,7 @@ port-A fetch address. Two findings set the clock:
 2. **Row 2, merlin's registers,** with the merlin regression and riscv-formal as
    the gate.
 3. **Row 3 (a), merlin's forwarding selects,** measured the same way. Row 3 (b)
-   is a design choice for the owner: one more branch-penalty cycle buys clock.
+   is a design choice for the Micro Architect: one more branch-penalty cycle buys clock.
    (Not taken, 2026-11-21: a load-to-branch interlock instead, merlin-rv32i
    TASK-004.)
 4. **Row 4, gatling's PC file,** measured.

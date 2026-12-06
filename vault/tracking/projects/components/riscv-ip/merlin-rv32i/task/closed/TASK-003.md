@@ -49,7 +49,7 @@ three directives. Before, it failed two of them. The margin is still under
 0.25 ns. The worst path is now load data in WB (`alu_y[1:0]` -> load
 align) -> the forward mux -> the branch compare -> the redirect. That is
 row 3b's cone (register the redirect, one more branch-penalty cycle),
-which stays an owner decision.
+which stays a Micro Architect decision.
 
 Intermediate builds (Default directive), each passing suite and formal:
 - 3a alone: 1,350 LUT, -0.490.

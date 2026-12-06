@@ -1,13 +1,13 @@
 # GYRFALCON PRD — Out-of-Order RV32IM / RV32IMA
 
 **Version:** 0.1 (2026-11-29 — all 22 rows DECIDED: G1–G8 from the
-spec; G9–G22 accepted by the owner 2026-11-29, "g9-22 look good for
+spec; G9–G22 accepted by the Micro Architect 2026-11-29, "g9-22 look good for
 now", with G16 revised to a shared common-rv32i home)
 **Date:** 2026-11-29
 **Design source:** [riscv-falcon-suite design spec](../../../../docs/superpowers/specs/2026-10-06-riscv-falcon-suite-design.md),
 rung 4, with its 2026-10-11 amendments (the A flavor, the store buffer,
 `RECOVERY_MODE`). Where this PRD narrows a choice the spec left open, the
-row carries the owner's ruling and date.
+row carries the Micro Architect's ruling and date.
 
 ---
 
@@ -202,7 +202,7 @@ breaks the invariant fails elaboration.
   takes CDB1 (LSU first: ALU1 does not select an ALU op behind a load) and
   the M unit takes CDB0, ahead of ALU0, whose execute register holds for the
   cycle (G11, as built in stage 2: loads and M results never compete).
-- **Multiply** (G11, owner 2026-11-29, best performance): with `MUL_DSP = 1`
+- **Multiply** (G11, Micro Architect 2026-11-29, best performance): with `MUL_DSP = 1`
   (the default) a multiply goes to a pipelined two-cycle multiplier, one a
   cycle; only divides use `rv32_mdu`.  `MUL_DSP = 0` keeps both in
   `rv32_mdu`.
@@ -230,7 +230,7 @@ breaks the invariant fails elaboration.
   (`UC_BASE`/`UC_MASK`, peregrine P7) executes only at the ROB head, since
   an MMIO read can have side effects that cannot be undone (G15).
 - **`fence`** commits only when the store buffer has drained. **AMENDED
-  2026-12-02 (owner, ISSUE-001): younger cached loads are not held behind
+  2026-12-02 (Micro Architect, ISSUE-001): younger cached loads are not held behind
   it.** On one hart nothing can observe the difference: a younger load to
   a buffered address forwards or waits (G14), and an uncached access runs
   at the ROB head, after the fence. Before any second agent observes
@@ -254,7 +254,7 @@ a measured book result (spec, ruled 2026-10-11; alignment memo R2):
   mispredicted branch is marked; when it reaches the ROB head, everything
   is flushed, the committed map is copied over the speculative map, and
   fetch restarts. Simpler, and slower by the time the branch waits to
-  reach the head. **AMENDED 2026-12-02 (owner, "follow the book"):** this
+  reach the head. **AMENDED 2026-12-02 (Micro Architect, "follow the book"):** this
   row cited S&L §5.1.4 beside H&P, but S&L removes the wrong path by
   speculation tags when the branch resolves, which is the early recovery
   `CKPT_RESTORE` performs with an age compare; the book (Chapter 5) has
@@ -379,20 +379,20 @@ Generate-gated on `A_EXT` (spec):
 | G6 | Prediction | **DECIDED (spec):** peregrine's BTB + 2-bit bimodal reused for speculative dispatch | front end |
 | G7 | Store buffer | **DECIDED (spec, 2026-10-11, Sean; alignment R1):** commit-drained store buffer, associative load forwarding, both flavors | LSU |
 | G8 | Recovery | **DECIDED (spec, 2026-10-11, Sean; alignment R2):** `RECOVERY_MODE = CKPT_RESTORE` (default) and `FLUSH_RESTART`, both shipped, identical batteries, recovery-cycle delta measured for the book | rename, ROB, book |
-| G9 | Where values live | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** merged physical register file (values in the PRF only; R10000, references entry 11), not P6-style values in the ROB with a retirement file. Matches G3's 64 physical registers, and garuda's FP class adds a second PRF the same way. Note: `references/microarchitecture-papers.md` entry 15 says gyrfalcon uses "checkpoints rather than a unified physical register file"; with G3 it is both, and that line should be corrected when this row is ruled | PRF, ROB width, book |
-| G10 | Widths | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** fetch/decode/rename/dispatch 2, commit 2 (`COMMIT_W`); `DISPATCH_W=1` builds as the scalar out-of-order bring-up stage and as an A/B for the book | every in-order stage, RVFI `NRET` |
-| G11 | Station sizes and the M unit | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 4 entries per ALU station, 6 in LS; M ops issue from ALU1's station to the non-pipelined M unit (keeps the spec's three stations); CDB0 = ALU0, CDB1 = ALU1, and the LSU and M unit arbitrate for a bus (LSU first), a loser holding one cycle. **Amended 2026-11-29 (owner, "follow the choices leading to the best performance"):** the M unit takes CDB0 ahead of ALU0 (ALU0 holds a cycle) and the LSU keeps CDB1, so loads and M results never compete; `MUL_DSP = 1` (default) multiplies in a pipelined two-cycle multiplier, divides stay in `rv32_mdu` | issue, area, timing |
-| G12 | Fetch and predictor shape | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 8-byte-aligned fetch pair, BTB/BHT read for both slots, first predicted-taken slot ends the pair; peregrine's table sizes (P5); training moves to commit so wrong-path branches never train | front end, predictor area |
-| G13 | Checkpoints | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** 4 (`NUM_CKPT`), dispatch stalls the next branch when all are live; JAL takes no checkpoint (its target is known at decode), JALR and conditional branches do | rename area, mispredict stalls |
-| G14 | Memory disambiguation and buffer | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** conservative (a load waits for every older store address), no dependence prediction or replay; store buffer 8 entries; partial overlap waits for the drain | LSU, CPI |
-| G15 | D$ and MMIO | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** amber as in peregrine (blocking, 1-cycle hit); uncached-window accesses execute only at the ROB head. A non-blocking D$ (jet) is out of scope for this PRD. Built at stage 5 (2026-12-01) with per-port stalls (the stage-5 review: an I$ refill stops fetch, a D$ miss the LSU, the rest runs); an uncached load reads only as the drained head and is not interruptible from its issue to its commit | memory path |
-| G16 | Reuse of peregrine RTL | **DECIDED 2026-11-29, revised (owner: "can the reused parts be stored in the common area?"):** the blocks gyrfalcon reuses move from peregrine to `common-rv32i`, renamed off the `peregrine_` prefix, and both cores instantiate them (the P11 precedent: one shared source behind parameters, not copies). Unchanged moves: `peregrine_mdu`, `peregrine_clint`, `peregrine_axi4_arb`, `peregrine_uc_axi`. `peregrine_csr` moves with its CSR and trap constants split out of `peregrine_pkg` into a common package and gains `A_EXT` for `misa.A`. **DECIDED 2026-11-29 (owner, "follow your recommendations"):** `peregrine_bpred` and `peregrine_icache` move too, behind a `FETCH_W` parameter (default 1, peregrine's logic unchanged; 2 delivers gyrfalcon's fetch pair, G12), rather than diverging gyrfalcon copies. Gate for the move: peregrine FULL, riscv-formal 52/52, core_props / top_props and the 75 MHz OOC check unchanged; `peregrine_top`'s interface unchanged, so hive is unaffected | common-rv32i, peregrine filelists / tests / formal / MAS |
-| G17 | Serializing instructions | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** CSR ops, `mret`, `ecall`, `ebreak` and `fence.i` wait for an empty ROB, execute alone and restart the front end; `fence` only drains the store buffer (younger cached loads are not held; §4.5 amended 2026-12-02, ISSUE-001); `wfi` stays peregrine's no-op | dispatch, CPI on CSR-heavy code |
-| G18 | Random stream source | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** a house generator in `dv/` (constrained-random RV32IM/IMA streams that always terminate, seeds logged), with riscv-dv as the alternative if the house generator's coverage stalls | DV effort |
-| G19 | RVFI extras | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** `NRET = COMMIT_W`; add per-slot ROB index, issue order and dispatch-to-commit latency for the TB and core_drills mode 4 | RVFI, drill |
-| G20 | A-extension execution | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** LR/SC/AMO non-speculative at the ROB head after the store buffer drains; reservation granularity one aligned word. Built at stage 6 (2026-12-01): the head A unit on the data port, the A op dispatching normally (one in flight) with younger loads held behind it; the reservation cleared by any SC, trap or mret | LSU, gyrfalcon-A formal |
-| G21 | `aq`/`rl` | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** satisfied by construction under G20; decoded, carried, reported on RVFI; the book explains why one hart cannot observe them. The spec's "acquire at execute, release at commit" becomes real only with speculative A ops or a second observer | book, onyx N2 |
-| G22 | FPGA target | **DECIDED 2026-11-29 (owner, "g9-22 look good for now"):** report, don't chase (spec non-goal); measure OOC on the Nexys A7 (xc7a100t-1) with the 0.2 ns uncertainty budget, against the 75 MHz floor the owner set for peregrine (P14, "the slowest clock I want is 75mhz"). Wakeup/select and the rename bypass are the expected critical paths. Measured at stage 4: 38 to 40 MHz (25.05 and 26.07 ns in two runs of the default), the worst path commit decode into wakeup and select (HAS Chapter 5). The finished design (2026-12-02, TASK-004): 31 to 32 MHz, core and cached top in both modes, the stage-5 stage-A-into-LS-select path; the default core routes only with the congestion-spreading placer | timing, book |
+| G9 | Where values live | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** merged physical register file (values in the PRF only; R10000, references entry 11), not P6-style values in the ROB with a retirement file. Matches G3's 64 physical registers, and garuda's FP class adds a second PRF the same way. Note: `references/microarchitecture-papers.md` entry 15 says gyrfalcon uses "checkpoints rather than a unified physical register file"; with G3 it is both, and that line should be corrected when this row is ruled | PRF, ROB width, book |
+| G10 | Widths | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** fetch/decode/rename/dispatch 2, commit 2 (`COMMIT_W`); `DISPATCH_W=1` builds as the scalar out-of-order bring-up stage and as an A/B for the book | every in-order stage, RVFI `NRET` |
+| G11 | Station sizes and the M unit | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** 4 entries per ALU station, 6 in LS; M ops issue from ALU1's station to the non-pipelined M unit (keeps the spec's three stations); CDB0 = ALU0, CDB1 = ALU1, and the LSU and M unit arbitrate for a bus (LSU first), a loser holding one cycle. **Amended 2026-11-29 (Micro Architect, "follow the choices leading to the best performance"):** the M unit takes CDB0 ahead of ALU0 (ALU0 holds a cycle) and the LSU keeps CDB1, so loads and M results never compete; `MUL_DSP = 1` (default) multiplies in a pipelined two-cycle multiplier, divides stay in `rv32_mdu` | issue, area, timing |
+| G12 | Fetch and predictor shape | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** 8-byte-aligned fetch pair, BTB/BHT read for both slots, first predicted-taken slot ends the pair; peregrine's table sizes (P5); training moves to commit so wrong-path branches never train | front end, predictor area |
+| G13 | Checkpoints | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** 4 (`NUM_CKPT`), dispatch stalls the next branch when all are live; JAL takes no checkpoint (its target is known at decode), JALR and conditional branches do | rename area, mispredict stalls |
+| G14 | Memory disambiguation and buffer | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** conservative (a load waits for every older store address), no dependence prediction or replay; store buffer 8 entries; partial overlap waits for the drain | LSU, CPI |
+| G15 | D$ and MMIO | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** amber as in peregrine (blocking, 1-cycle hit); uncached-window accesses execute only at the ROB head. A non-blocking D$ (jet) is out of scope for this PRD. Built at stage 5 (2026-12-01) with per-port stalls (the stage-5 review: an I$ refill stops fetch, a D$ miss the LSU, the rest runs); an uncached load reads only as the drained head and is not interruptible from its issue to its commit | memory path |
+| G16 | Reuse of peregrine RTL | **DECIDED 2026-11-29, revised (Micro Architect: "can the reused parts be stored in the common area?"):** the blocks gyrfalcon reuses move from peregrine to `common-rv32i`, renamed off the `peregrine_` prefix, and both cores instantiate them (the P11 precedent: one shared source behind parameters, not copies). Unchanged moves: `peregrine_mdu`, `peregrine_clint`, `peregrine_axi4_arb`, `peregrine_uc_axi`. `peregrine_csr` moves with its CSR and trap constants split out of `peregrine_pkg` into a common package and gains `A_EXT` for `misa.A`. **DECIDED 2026-11-29 (Micro Architect, "follow your recommendations"):** `peregrine_bpred` and `peregrine_icache` move too, behind a `FETCH_W` parameter (default 1, peregrine's logic unchanged; 2 delivers gyrfalcon's fetch pair, G12), rather than diverging gyrfalcon copies. Gate for the move: peregrine FULL, riscv-formal 52/52, core_props / top_props and the 75 MHz OOC check unchanged; `peregrine_top`'s interface unchanged, so hive is unaffected | common-rv32i, peregrine filelists / tests / formal / MAS |
+| G17 | Serializing instructions | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** CSR ops, `mret`, `ecall`, `ebreak` and `fence.i` wait for an empty ROB, execute alone and restart the front end; `fence` only drains the store buffer (younger cached loads are not held; §4.5 amended 2026-12-02, ISSUE-001); `wfi` stays peregrine's no-op | dispatch, CPI on CSR-heavy code |
+| G18 | Random stream source | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** a house generator in `dv/` (constrained-random RV32IM/IMA streams that always terminate, seeds logged), with riscv-dv as the alternative if the house generator's coverage stalls | DV effort |
+| G19 | RVFI extras | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** `NRET = COMMIT_W`; add per-slot ROB index, issue order and dispatch-to-commit latency for the TB and core_drills mode 4 | RVFI, drill |
+| G20 | A-extension execution | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** LR/SC/AMO non-speculative at the ROB head after the store buffer drains; reservation granularity one aligned word. Built at stage 6 (2026-12-01): the head A unit on the data port, the A op dispatching normally (one in flight) with younger loads held behind it; the reservation cleared by any SC, trap or mret | LSU, gyrfalcon-A formal |
+| G21 | `aq`/`rl` | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** satisfied by construction under G20; decoded, carried, reported on RVFI; the book explains why one hart cannot observe them. The spec's "acquire at execute, release at commit" becomes real only with speculative A ops or a second observer | book, onyx N2 |
+| G22 | FPGA target | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** report, don't chase (spec non-goal); measure OOC on the Nexys A7 (xc7a100t-1) with the 0.2 ns uncertainty budget, against the 75 MHz floor the Micro Architect set for peregrine (P14, "the slowest clock I want is 75mhz"). Wakeup/select and the rename bypass are the expected critical paths. Measured at stage 4: 38 to 40 MHz (25.05 and 26.07 ns in two runs of the default), the worst path commit decode into wakeup and select (HAS Chapter 5). The finished design (2026-12-02, TASK-004): 31 to 32 MHz, core and cached top in both modes, the stage-5 stage-A-into-LS-select path; the default core routes only with the congestion-spreading placer | timing, book |
 
 ## 7. Deliverables & sequencing
 
@@ -425,7 +425,7 @@ Generate-gated on `A_EXT` (spec):
 6. core_drills mode 4, the rename/ROB viewer, held to the RTL by a
    generated fixture as modes 1–3 are. Built 2026-12-02 (TASK-006;
    design `docs/superpowers/specs/2026-12-02-core-drills-rob-viewer-design.md`,
-   six owner decisions): five programs replayed from the RTL under both
+   six Micro Architect decisions): five programs replayed from the RTL under both
    recovery modes, `test_gyrfalcon_drill_fixture.py` in this regression.
 
 Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
@@ -435,9 +435,9 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
 - 2026-11-29: v0.1 drafted from the suite spec rung 4 (2026-10-06,
   amended 2026-10-11), the COD/H&P/S&L alignment memo (§2.4, R1–R4) and
   peregrine as built. G1–G8 carry the spec's decisions; G9–G22 proposed.
-- 2026-11-29: G9–G22 accepted (owner, "g9-22 look good for now"). G16
+- 2026-11-29: G9–G22 accepted (Micro Architect, "g9-22 look good for now"). G16
   revised: the reused peregrine blocks move to common-rv32i, the
-  predictor and I$ included behind `FETCH_W` (owner, "follow your
+  predictor and I$ included behind `FETCH_W` (Micro Architect, "follow your
   recommendations"). Implementation: common-rv32i TASK-004 (the move),
   then gyrfalcon-rv32ima TASK-001.
 - 2026-11-29: the G16 move done (common-rv32i TASK-004): the blocks are
@@ -519,7 +519,7 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   second it did, at 31-32 MHz against 75. Found while writing: ISSUE-001
   (`fence` does not hold younger loads; §4.5 says it does), and the
   riscv-arch-test I and privilege suites listed in §5 were never run.
-- 2026-12-02: owner rulings. ISSUE-001: §4.5 and G17 amended to the RTL,
+- 2026-12-02: Micro Architect rulings. ISSUE-001: §4.5 and G17 amended to the RTL,
   and the load hold made a precondition of the §4.9 hook (closed). §4.6:
   the S&L §5.1.4 citation moved off `FLUSH_RESTART` ("follow the book").
   §5: arch-test `I` (39) and `privilege` (15) added to
@@ -529,5 +529,5 @@ Effort: the spec rates gyrfalcon "very large, 2–4x peregrine".
   Sail override down to `rv32i_zicsr`). Full regression 396/396 from
   clean-all.
 - 2026-12-02: §7 item 6 built (TASK-006): core_drills mode 4, the ROB
-  Viewer, all six design decisions as recommended (owner, "accept all
+  Viewer, all six design decisions as recommended (Micro Architect, "accept all
   six"). Every PRD §7 item is now done.

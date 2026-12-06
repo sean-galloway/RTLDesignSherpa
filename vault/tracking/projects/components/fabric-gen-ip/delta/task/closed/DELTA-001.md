@@ -1,11 +1,11 @@
 # DELTA-001: axis flavor richness — optional TSTRB + AMBA 5 sidebands
 
-**Status:** CLOSED 2026-10-12. Owner asked whether delta supports the AXIS
+**Status:** CLOSED 2026-10-12. Micro Architect asked whether delta supports the AXIS
 flavors in `rtl/amba/axis4` + `rtl/amba/axis5`; answer was no (base 7-signal
 set only), and the directive followed: "please fill out the richness of
 delta."
 **Priority:** P3
-**Filed from:** owner review of delta vs. rtl/amba/axis* flavors.
+**Filed from:** Micro Architect review of delta vs. rtl/amba/axis* flavors.
 
 ## What changed
 

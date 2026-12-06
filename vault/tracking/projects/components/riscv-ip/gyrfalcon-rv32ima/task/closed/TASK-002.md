@@ -6,8 +6,8 @@
 
 ## What
 
-PRD §7 item 4, brought forward: the owner reviews the plan before more
-RTL (owner 2026-11-29: "Do all of these for gyrfalcon before proceeding so
+PRD §7 item 4, brought forward: the Micro Architect reviews the plan before more
+RTL (Micro Architect 2026-11-29: "Do all of these for gyrfalcon before proceeding so
 I can see the plans before coding too much").  TASK-001 stage 2 waits on
 this.  The books describe the whole PRD machine, each part marked built
 (stage 1) or planned (its stage); the workbook covers the stage-1 RTL.
@@ -40,7 +40,7 @@ this.  The books describe the whole PRD machine, each part marked built
   the machine and system-context diagrams. Shared blocks link to the
   common-rv32i MAS.
 - Plan chapters (MAS 4.7-4.11) per stage, with the open questions for the
-  owner: per-port stalls instead of peregrine's global hold at stage 5;
+  Micro Architect: per-port stalls instead of peregrine's global hold at stage 5;
   store access faults after a post-commit drain (imprecise, interrupt 16
   proposed); a registered restore for CKPT_RESTORE; a second insert port
   on the ALU stations; slot-0-only traps / serializing / mispredict commit

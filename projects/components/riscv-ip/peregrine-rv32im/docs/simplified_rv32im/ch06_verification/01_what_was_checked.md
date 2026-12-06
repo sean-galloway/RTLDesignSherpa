@@ -19,7 +19,7 @@ of peregrine's verification is which check covers which blind spot.
 
 riscv-formal's M-extension checks use its stand-in operations, so the
 arithmetic is checked elsewhere. Two places were not tractable at full
-scope; the owner accepted the reduced scope on 2026-11-25:
+scope; the Micro Architect accepted the reduced scope on 2026-11-25:
 
 - **Divide and remainder at depth 15.** At the depth a full 32-step
   divide needs, each check was still unsolved after 30 minutes on the

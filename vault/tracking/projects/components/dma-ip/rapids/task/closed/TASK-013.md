@@ -54,7 +54,7 @@ Two things changed shape rather than being replaced one-for-one:
   by the bus width. Restoring the coverage means lane-positioning narrow reads
   in `CocoTBFramework` `AXI4SlaveRead._generate_read_response` (RTLDesignSherpa-DV;
   installed as a non-editable wheel; ~80 consumers, the dwidth-converter tests
-  issue narrow reads on purpose) -- an owner decision, not something to slip
+  issue narrow reads on purpose) -- a Micro Architect decision, not something to slip
   into a rapids commit.
 
 The LLM review bundle was not rerun for this close; the criterion it would

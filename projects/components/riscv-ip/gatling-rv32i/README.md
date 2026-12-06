@@ -11,12 +11,12 @@ built (gatling TASK-002); the tetrad ran on the Nexys A7 in TASK-005.
 
 Gatling is the per-tetrad compute engine of the tile: one barrel
 RV32I processor with **4 architectural contexts**, one context per
-cell of the tetrad. Owner ruling 2026-10-19: gatling sequences the
+cell of the tetrad. Micro Architect ruling 2026-10-19: gatling sequences the
 four ALUs of its adjacent cells. The barrel core is the programmable
 sequencer for the tetrad — each context runs a small program whose
 POP presents operands to the cell's alu-infer issue handshake and
 whose PUSH retires a result line — while the bf16 ALU datapath in
-every cell stays in place. The earlier owner decision (2026-10-17):
+every cell stays in place. The earlier Micro Architect decision (2026-10-17):
 *"Instructions"* over MMIO for fabric handshake, and a mini RV per
 tetrad over per-cell ALUs.
 

@@ -2,7 +2,7 @@
 // projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/top/gyrfalcon_core.sv
 // before endmodule by formal/gyrfalcon/core_props/Makefile (FLAT_SPLICE), so
 // the properties see the core's internal nets while the RTL carries no
-// assertions (owner rule).  riscv-ip/gyrfalcon-rv32ima TASK-003, PRD §5.
+// assertions (Micro Architect rule).  riscv-ip/gyrfalcon-rv32ima TASK-003, PRD §5.
 // Built for the harness's configuration (A_EXT = 1, CACHE_EN = 0).
 //
 // The unit proofs (rename_props, rob_props) take the core's side of the

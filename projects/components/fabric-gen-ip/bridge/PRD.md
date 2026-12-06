@@ -257,7 +257,7 @@ Bridge automates generation of AXI4 crossbar infrastructure:
   "<= 3 cycles": that figure described a wrapperless flat crossbar, and the
   generated bridge is not one -- its adapters carry per-ID tracking, ID
   remap, width conversion and by-ID response routing behind a skid each side. The
-  owner accepted 4 on that basis. Measured, and asserted exactly by
+  Micro Architect accepted 4 on that basis. Measured, and asserted exactly by
   `test_bridge_2x2_rw_latency` (HAS Table 5.7); `xbar_pipeline = true` makes
   it 3 each way (`test_bridge_2x2_rw_pipe_latency`); `preset = "xbar"` makes
   it 0 (`test_bridge_2x2_rw_xbar_preset`). Width converters and the

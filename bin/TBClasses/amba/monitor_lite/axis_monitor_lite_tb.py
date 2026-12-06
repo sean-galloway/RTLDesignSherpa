@@ -103,7 +103,7 @@ class AxisMonitorLiteTB(TBBase):
         self.via_skid = os.environ.get('MONLITE_VIA_SKID', '0') == '1'
         self.has_cg = os.environ.get('MONLITE_CG', '0') == '1'
         # Where the tap sits relative to the endpoint's skid buffer. Every
-        # monitor taps the FUB side (owner rule, for timing): a master wrapper
+        # monitor taps the FUB side (Micro Architect rule, for timing): a master wrapper
         # taps fub_axis_*, UPSTREAM of its skid ('in': a slave stall reaches the
         # tap only once the skid is full, so the stall phase fills it first); a
         # slave wrapper taps fub_axis_*, DOWNSTREAM of its skid ('out': the

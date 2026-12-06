@@ -229,7 +229,7 @@ Monitoring uses the shared monbus group from `rtl/amba/ocelus/` (`monbus_axil4_g
 > core, built as rapids-g was. `rtl/fub/scheduler.sv` is the FSM + EXT run-base generators around
 > `rtl/fub/scheduler_core.sv` (the datapath; bit-exact with the one-module scheduler); `rtl/fub_g/scheduler_g.sv`
 > wraps the same core with the rapids-g register window, bit for bit, so the sequencer block `rapids_seq_g` is reused AS
-> IS (through `rapids_seq_g_core.f`, the block without rapids' image). The FIRMWARE IS STREAM'S OWN (owner 2026-10-24,
+> IS (through `rapids_seq_g_core.f`, the block without rapids' image). The FIRMWARE IS STREAM'S OWN (Micro Architect 2026-10-24,
 > "rapids and stream firmware shouldn't be common"): `rtl/fw_g/sched_g.S`, built by `bin/gen_stream_g_fw.py` into
 > `rtl/macro_g/generated/fw/sched_g_fw.svh` (`--check`), forked from rapids-g's with the chain hook on both HEAD_SUM
 > reads (TASK-021). Only ONE `sched_g_fw.svh` may be reachable in a build: the Vivado flattener sorts include dirs.

@@ -6,7 +6,7 @@
 cannot measure any change to granite; every A/B that includes
 `bank_interleave` `row_major` is unreadable until this is explained, and a
 30 % mode switch is behaviour to understand, not noise to average.
-**Status:** CLOSED 2026-12-05, no action (owner)
+**Status:** CLOSED 2026-12-05, no action (Micro Architect)
 **Owner:** TBD
 
 ## The observation
