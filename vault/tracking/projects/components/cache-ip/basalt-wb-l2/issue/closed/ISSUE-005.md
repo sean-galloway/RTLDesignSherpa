@@ -1,7 +1,7 @@
 # ISSUE-005: basalt takes 2.6-3.6x the bypass's time for a pass of allocating writes at depth 4 and 16 on rig (b)
 
 **Priority:** P2
-**Status:** open
+**Status:** closed (2026-12-05)
 **Owner:** TBD
 
 Filed 2026-12-03 from basalt ISSUE-002's close-out. Seen on every rig (b) A/B
@@ -130,3 +130,43 @@ L1). All 21 steps rc 0.
 
 About +700 LUTs, mostly `basalt_ctrl` (+625: the second slot's state and
 its muxes) and the read table's wider busy vector (+155).
+
+## Formal on the two-slot RTL (2026-12-05)
+
+`formal/basalt/basalt_top` on flat md5 3f40dca2 (the two-slot RTL). The
+chronic 3 h BMC timeouts were the proof kind, not the host or the engine
+(handbook [[formal]], "A chronic BMC timeout"), so every property group
+moved to an unbounded proof:
+
+- k-induction (smtbmc bitwuzla, depth 4) with asserted `ap_inv_*` helper
+  invariants: p_proto, p_t2, p_t3, p_t5, p_dev, p_fence, p_memr, p_park,
+  p_verr (warm), `prove_cold` (every property but `ap_no_exokay`, 53
+  asserts, on the unmodified reset) and `prove_cold_exokay`.
+- abc pdr: `ap_no_exokay` warm (p_proto_exokay).
+- Cold `ap_no_exokay` needed one new helper, `ap_inv_resp` (no response-table
+  buffer or upstream R skid beat holds EXOKAY; the MRAM_X define maps the
+  table's buffer to flops). It is mutation-checked: memory's SLVERR turned
+  into EXOKAY on R fails it at step 14 (and `ap_no_exokay` at 16), the same
+  on B at step 13. No property was weakened.
+- `ap_fill_ar_after_vic` is stated to the MAS contract (the fill's AR waits
+  for its own victim's copy). The first form was reachable-false and
+  stricter than the contract, not an RTL fault.
+- `cover_cold` now runs to depth 64 and reaches all 24 covers from reset
+  (deepest `cp_vict_err`, step 61); at depth 40 it had reached 18.
+- T1 (data integrity at a tracked byte) is out of formal by the owner's
+  decision (2026-12-05): it is validated by focused FPGA tests if needed.
+  Its last bounded result (12-03) was clean through step 24 (full
+  environment) and 27 (narrowed); six k-induction attempts with data
+  invariants on A's byte did not converge.
+
+The bounded `<group>_bmc` tasks stay in the .sby as a trace tool
+(`make prove-bmc`), outside `make all`; their groups are proven unbounded.
+Results per task are in the `basalt_top.sby` header and MAS 5.2.
+
+## Closed (2026-12-05)
+
+The second write slot halved the fit-region write pass (2.61-2.64 ->
+1.31-1.32 of the bypass, 22.0 -> 11.0 cycles a line), both rigs passed, and
+the formal suite on that RTL is proven unbounded with T1 left to the FPGA.
+The remaining 2.7 cycles a line over the bypass in the fit rows is not
+measured and is recorded here as v1's cost; a new item if it matters.

@@ -31,9 +31,16 @@ FLAT_PREP       := /pragma translate_off/,/pragma translate_on/d
 FLAT_POST       := sed -e '/always @(\(pos\|neg\)edge/!s/always @([^)]*)/always @(*)/' | python3 $(REPO_ROOT)/formal/amber/specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param BUS_WIDTH=64 --param LINE_BYTES=64 --param AXI_ID_WIDTH=2 --param AXI_USER_WIDTH=1 --param CACHE_KB=2 --param WAYS=2 --param BANKS=1 --param MSHR_COUNT=2 --param VICTIM_DEPTH=1 --param REPL_POLICY=0 --param SLOT_PICK_T=2 --param RD_INFLIGHT=3 --param USE_MONITOR=0 --param MON_OUT_DEPTH=2 --module basalt_top
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove prove-cold cover cover-cold init all clean
+.PHONY: prove prove-bmc prove-cold prove-cold-bmc cover cover-cold init all clean
 
-PROVE_TASKS := p_proto p_t1 p_t1_deep p_t2 p_verr p_t3 p_t5 p_dev p_fence p_memr p_park
+# Unbounded (k-induction; p_proto_exokay abc pdr). T1 data integrity is not
+# proven formally (owner 2026-12-05; basalt_top.sby header). PROVE_BMC_TASKS: the bounded BMC of each converted
+# group, kept as the fallback and for traces (basalt_top.sby header).
+# PROVE_COLD_TASKS: unbounded on the unmodified reset (every property);
+# prove_cold_bmc is the old bounded cold BMC of every property.
+PROVE_TASKS := p_proto p_proto_exokay p_t2 p_verr p_t3 p_t5 p_dev p_fence p_memr p_park
+PROVE_COLD_TASKS := prove_cold prove_cold_exokay
+PROVE_BMC_TASKS := p_proto_bmc p_t2_bmc p_verr_bmc p_t3_bmc p_t5_bmc p_dev_bmc p_fence_bmc p_memr_bmc p_park_bmc
 
 all: init prove cover prove-cold cover-cold
 
@@ -43,11 +50,17 @@ all: init prove cover prove-cold cover-cold
 prove: $(FLAT)
 	sby -f basalt_top.sby $(PROVE_TASKS)
 
+prove-bmc: $(FLAT)
+	sby -f basalt_top.sby $(PROVE_BMC_TASKS)
+
 init: $(FLAT)
 	sby -f basalt_top.sby init
 
 prove-cold: $(FLAT)
-	sby -f basalt_top.sby prove_cold
+	sby -f basalt_top.sby $(PROVE_COLD_TASKS)
+
+prove-cold-bmc: $(FLAT)
+	sby -f basalt_top.sby prove_cold_bmc
 
 cover: $(FLAT)
 	sby -f basalt_top.sby cover

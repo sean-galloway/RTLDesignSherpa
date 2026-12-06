@@ -36,7 +36,16 @@
 //     beat; no EXOKAY; A's byte returned from mem_a whenever no memory write
 //     of A's line is in flight; ready signals free.
 //
-// Tasks (basalt_top.sby): prove (BMC), cover.
+// Tasks (basalt_top.sby): p_* and prove_cold / prove_cold_exokay unbounded
+// (k-induction, with the ap_inv_* helper invariants under PROVE_IND, each
+// proven with the properties it supports; COLD_IND for the unmodified
+// reset, MRAM_X for ap_inv_resp), p_*_bmc / prove_cold_bmc the bounded BMC
+// kept beside them, cover, init.
+// T1 data integrity is not proven formally (owner 2026-12-05); it is
+// validated by focused FPGA tests if needed. The last bounded T1 result:
+// p_t1 (full environment) clean through step 24, p_t1_deep (narrowed:
+// one ID, full-width cacheable beats, OKAY-only memory) clean through
+// step 27, both BMC timeouts at 3 h on 2026-12-03 (flat 2192771f).
 // ----------------------------------------------------------------------------
 
 module formal_basalt_top (
@@ -141,8 +150,88 @@ module formal_basalt_top (
     logic [1:0] x_f_rid;
     logic       x_rsv_valid;
     logic [25:0] x_rsv_line;
-`ifdef INIT_TASK
-    logic [23:0] x_tag0 [16], x_tag1 [16];
+`ifdef PROVE_IND
+    // exposed internals read only by the helper invariants
+    logic [13:0] x_cnt_ev;          // basalt_counters' event register
+    // the seven gaxi_skid_buffers: 0 rtab AR, 1 rtab R, 2 master-rd AR,
+    // 3 master-rd R, 4 master-wr AW, 5 master-wr W, 6 master-wr B
+    logic [3:0]  x_sk_cnt [7];      // entries held
+    logic [6:0]  x_sk_rv, x_sk_wr;  // rd_valid, wr_ready
+    logic [4:0]  x_bsk [2];         // memory B skid slots {BID, BRESP, BUSER}
+    logic [1:0]  x_rt_ptr, x_rt_ovt; // the read-table pick's turn pointer and overtake count
+    logic        x_wp_prio;          // the write port's priority for the head write slot
+    logic [3:0]  x_init_set;         // the reset sweep's next set
+    logic        x_ar_vld, x_ar_pass, x_ar_m; // ctrl's memory AR register
+    logic [1:0]  x_m_inv;
+    logic        x_wa, x_ww, x_wd, x_wb;     // write-slot pointers
+    logic [1:0]  x_w_lastin;
+    logic [1:0]  x_ws_id [2];
+    logic [1:0]  x_sq;                       // victim sequencer: 0 idle, 1 AW, 2 W
+    logic        x_sq_pass, x_sq_e, x_ring0;
+    logic [1:0]  x_vwr, x_vcp, x_vdr;        // victim ring pointers
+    logic [63:0] x_awsk [2];                 // master-wr AW skid slots (ID [63:62])
+    logic [63:0] x_arsk [2];                 // master-rd AR skid slots (ID [63:62])
+    logic [69:0] x_rsk  [4];                 // master-rd R skid slots (ID [69:68], RLAST [1])
+    logic [73:0] x_wsk  [4];                 // master-wr W skid slots (WLAST [1])
+    logic [4:0]  x_wb_wp, x_wb_rp;           // W line buffer (16-deep FIFO) pointers
+    logic        x_wb_full, x_wb_empty, x_wf_pop;
+    logic [72:0] x_wbm [16];                 // W line buffer words {WDATA, WSTRB, WLAST}
+    logic [2:0]  x_ws_k [2];                 // write slots' array beat counts
+    logic [7:0]  x_ws_len [2];
+    logic [31:0] x_ws_addr [2];
+    logic [2:0]  x_ws_size [2];
+    logic [1:0]  x_ws_burst [2];
+    logic [3:0]  x_ws_cache [2];
+    logic [1:0]  x_ws_ep, x_ws_whole;
+    logic        x_s2_v, x_s2_last;          // rtab read stage
+    logic [1:0]  x_s2_e;
+    logic        x_rp_act;                   // rtab R pick: staying with a read
+    logic [1:0]  x_rp_e;
+    logic [2:0]  x_rt_act, x_rt_done;
+    logic        x_lk_c;                     // lookup in its verdict cycle
+    logic [1:0]  x_lk_e;                     // ... and its read-table entry
+    logic [1:0]  x_rt_id [3];                // rtab entry IDs
+    logic [7:0]  x_rt_len [3];               // rtab entry AxLEN
+    logic [8:0]  x_rt_kout [3];              // rtab entry beats sent to the read stage
+    logic [8:0]  x_rt_mcnt [3];              // rtab entry beats in from memory
+    logic [2:0]  x_rt_pass;                  // rtab entry is the pass-through read
+    logic [1:0]  x_rs_ent;                   // the read slot's entry
+    // the lookup's compare-cycle registers (basalt_ctrl r_c_*)
+    logic        x_c_rvw, x_c_inrs, x_c_ovws_rs, x_c_ovws_ws, x_c_hit, x_c_hdirty, x_c_hway;
+    logic [1:0]  x_c_meq, x_c_mset, x_c_inws, x_c_wsset, x_c_ovws_rt, x_c_tv, x_c_td, x_c_cls;
+    logic        x_c_veq, x_c_vset;
+    logic [43:0] x_c_tags;                   // way 0 [43:22], way 1 [21:0]
+    logic [25:0] x_c_lo, x_c_hi;
+    logic [1:0]  x_m_vd, x_ws_vh, x_ws_go;
+    logic        x_m_vi [2], x_ws_vi [2], x_ws_way [2];
+    logic [3:0]  x_ws_set [2];
+    logic [25:0] x_ws_cur [2], x_rs_cur;
+    logic        x_rs_wt;
+    logic [23:0] x_tq [2];                   // tag array read registers
+    logic [25:0] x_rt_lo [3], x_rt_hi [3];
+    logic [1:0]  x_rt_cls [3];
+    logic [2:0]  x_rt_src, x_rt_hs;          // rtab entry: hit-sourced, hit job started
+    logic        x_he_act, x_he_cap, x_he_cap_last;   // rtab hit engine
+    logic [1:0]  x_he_e, x_he_cap_e;
+    logic [2:0]  x_he_k, x_he_cap_k;
+    logic [3:0]  x_rt_hcnt [3];
+    logic [2:0]  x_m_beat [2];
+    logic [1:0]  x_m_ent [2], x_m_err;
+    logic [31:0] x_rt_addr [3];
+    logic [2:0]  x_rt_size [3], x_rt_wd [3];
+    logic [1:0]  x_rt_burst [3];
+    logic [3:0]  x_rt_cache [3];
+    logic [63:0] x_uarsk [2];                // rtab (upstream) AR skid slots (ID [63:62])
+    logic [68:0] x_ursk  [2];                // rtab (upstream) R skid slots (ID [68:67], RLAST [0])
+`endif
+`ifdef MRAM_X
+    logic [65:0] x_mram [32];                // rtab memory buffers {entry, slot}: {resp, data}
+    logic [1:0]  x_ws_resp [2];              // write slot B response
+    logic [2:0]  x_s2_slot;                  // rtab read stage: buffer slot, hit buffer
+    logic        x_s2_hit;
+`endif
+`ifdef X_TAGS
+    logic [23:0] x_tag0 [16], x_tag1 [16];   // tag array {valid, dirty, tag}, way 0 / way 1
 `endif
 
     basalt_top dut (
@@ -216,7 +305,242 @@ module formal_basalt_top (
         .\u_ctrl.w_pick (x_pick), .\u_ctrl.w_pick_kind (x_pick_kind), .\u_ctrl.w_rt_e (x_rt_e),
         .elig(x_elig), .\u_rtab.r_vld (x_rt_vld), .ev_fallback(x_fallback),
         .rsv_valid(x_rsv_valid), .rsv_line(x_rsv_line)
-`ifdef INIT_TASK
+`ifdef PROVE_IND
+        , .\u_cnt.r_ev (x_cnt_ev)
+        , .\u_rtab.u_ar_skid.r_data_count (x_sk_cnt[0])
+        , .\u_rtab.u_ar_skid.rd_valid (x_sk_rv[0])
+        , .\u_rtab.u_ar_skid.wr_ready (x_sk_wr[0])
+        , .\u_rtab.u_r_skid.r_data_count (x_sk_cnt[1])
+        , .\u_rtab.u_r_skid.rd_valid (x_sk_rv[1])
+        , .\u_rtab.u_r_skid.wr_ready (x_sk_wr[1])
+        , .\u_mrd.ar_channel.r_data_count (x_sk_cnt[2])
+        , .\u_mrd.ar_channel.rd_valid (x_sk_rv[2])
+        , .\u_mrd.ar_channel.wr_ready (x_sk_wr[2])
+        , .\u_mrd.r_channel.r_data_count (x_sk_cnt[3])
+        , .\u_mrd.r_channel.rd_valid (x_sk_rv[3])
+        , .\u_mrd.r_channel.wr_ready (x_sk_wr[3])
+        , .\u_mwr.aw_channel.r_data_count (x_sk_cnt[4])
+        , .\u_mwr.aw_channel.rd_valid (x_sk_rv[4])
+        , .\u_mwr.aw_channel.wr_ready (x_sk_wr[4])
+        , .\u_mwr.w_channel.r_data_count (x_sk_cnt[5])
+        , .\u_mwr.w_channel.rd_valid (x_sk_rv[5])
+        , .\u_mwr.w_channel.wr_ready (x_sk_wr[5])
+        , .\u_mwr.b_channel.r_data_count (x_sk_cnt[6])
+        , .\u_mwr.b_channel.rd_valid (x_sk_rv[6])
+        , .\u_mwr.b_channel.wr_ready (x_sk_wr[6])
+        , .\u_mwr.b_channel.r_data[0] (x_bsk[0])
+        , .\u_mwr.b_channel.r_data[1] (x_bsk[1])
+        , .\u_ctrl.r_wp_prio (x_wp_prio), .\u_ctrl.r_init_set (x_init_set)
+        , .\u_ctrl.r_rt_ptr (x_rt_ptr)
+        , .\u_ctrl.r_rt_ovt (x_rt_ovt)
+        , .\u_ctrl.r_ar_vld (x_ar_vld)
+        , .\u_ctrl.r_ar_pass (x_ar_pass)
+        , .\u_ctrl.r_ar_m (x_ar_m)
+        , .\u_ctrl.r_m_inv (x_m_inv)
+        , .\u_ctrl.r_wa (x_wa)
+        , .\u_ctrl.r_ww (x_ww)
+        , .\u_ctrl.r_wd (x_wd)
+        , .\u_ctrl.r_wb (x_wb)
+        , .\u_ctrl.r_w_lastin (x_w_lastin)
+        , .\u_ctrl.r_ws_id[0] (x_ws_id[0])
+        , .\u_ctrl.r_ws_id[1] (x_ws_id[1])
+        , .\u_victim.r_sq (x_sq)
+        , .\u_victim.r_sq_pass (x_sq_pass)
+        , .\u_victim.r_sq_e (x_sq_e)
+        , .\u_victim.r_ring[0] (x_ring0)
+        , .\u_victim.r_wr (x_vwr)
+        , .\u_victim.r_cp (x_vcp)
+        , .\u_victim.r_dr (x_vdr)
+        , .\u_mwr.aw_channel.r_data[0] (x_awsk[0])
+        , .\u_mwr.aw_channel.r_data[1] (x_awsk[1])
+        , .\u_mrd.ar_channel.r_data[0] (x_arsk[0])
+        , .\u_mrd.ar_channel.r_data[1] (x_arsk[1])
+        , .\u_mrd.r_channel.r_data[0] (x_rsk[0])
+        , .\u_mrd.r_channel.r_data[1] (x_rsk[1])
+        , .\u_mrd.r_channel.r_data[2] (x_rsk[2])
+        , .\u_mrd.r_channel.r_data[3] (x_rsk[3])
+        , .\u_mwr.w_channel.r_data[0] (x_wsk[0])
+        , .\u_mwr.w_channel.r_data[1] (x_wsk[1])
+        , .\u_mwr.w_channel.r_data[2] (x_wsk[2])
+        , .\u_mwr.w_channel.r_data[3] (x_wsk[3])
+        , .\u_ctrl.u_wbuf.r_wr_ptr_bin (x_wb_wp)
+        , .\u_ctrl.u_wbuf.r_rd_ptr_bin (x_wb_rp)
+        , .\u_ctrl.u_wbuf.fifo_control_inst.wr_full (x_wb_full)
+        , .\u_ctrl.u_wbuf.fifo_control_inst.rd_empty (x_wb_empty)
+        , .\u_ctrl.w_wf_pop (x_wf_pop)
+        , .\u_ctrl.r_ws_k[0] (x_ws_k[0])
+        , .\u_ctrl.r_ws_k[1] (x_ws_k[1])
+        , .\u_ctrl.r_ws_len[0] (x_ws_len[0])
+        , .\u_ctrl.r_ws_len[1] (x_ws_len[1])
+        , .\u_ctrl.r_ws_addr[0] (x_ws_addr[0])
+        , .\u_ctrl.r_ws_addr[1] (x_ws_addr[1])
+        , .\u_ctrl.r_ws_size[0] (x_ws_size[0])
+        , .\u_ctrl.r_ws_size[1] (x_ws_size[1])
+        , .\u_ctrl.r_ws_burst[0] (x_ws_burst[0])
+        , .\u_ctrl.r_ws_burst[1] (x_ws_burst[1])
+        , .\u_ctrl.r_ws_cache[0] (x_ws_cache[0])
+        , .\u_ctrl.r_ws_cache[1] (x_ws_cache[1])
+        , .\u_ctrl.r_ws_ep (x_ws_ep)
+        , .\u_ctrl.r_ws_whole (x_ws_whole)
+        , .\u_rtab.r_s2_v (x_s2_v)
+        , .\u_rtab.r_s2_e (x_s2_e)
+        , .\u_rtab.r_s2_last (x_s2_last)
+        , .\u_rtab.r_rp_act (x_rp_act)
+        , .\u_rtab.r_rp_e (x_rp_e)
+        , .\u_rtab.r_act (x_rt_act)
+        , .\u_rtab.r_done (x_rt_done)
+        , .\u_ctrl.r_lk_c (x_lk_c)
+        , .\u_ctrl.r_lk_e (x_lk_e)
+        , .\u_rtab.r_id[0] (x_rt_id[0])
+        , .\u_rtab.r_id[1] (x_rt_id[1])
+        , .\u_rtab.r_id[2] (x_rt_id[2])
+        , .\u_rtab.r_len[0] (x_rt_len[0])
+        , .\u_rtab.r_len[1] (x_rt_len[1])
+        , .\u_rtab.r_len[2] (x_rt_len[2])
+        , .\u_rtab.r_kout[0] (x_rt_kout[0])
+        , .\u_rtab.r_kout[1] (x_rt_kout[1])
+        , .\u_rtab.r_kout[2] (x_rt_kout[2])
+        , .\u_rtab.r_mcnt[0] (x_rt_mcnt[0])
+        , .\u_rtab.r_mcnt[1] (x_rt_mcnt[1])
+        , .\u_rtab.r_mcnt[2] (x_rt_mcnt[2])
+        , .\u_rtab.r_pass (x_rt_pass)
+        , .\u_ctrl.r_rs_ent (x_rs_ent)
+        , .\u_ctrl.r_c_rvw (x_c_rvw)
+        , .\u_ctrl.r_c_meq (x_c_meq)
+        , .\u_ctrl.r_c_mset (x_c_mset)
+        , .\u_ctrl.r_c_veq (x_c_veq)
+        , .\u_ctrl.r_c_vset (x_c_vset)
+        , .\u_ctrl.r_c_inws (x_c_inws)
+        , .\u_ctrl.r_c_wsset (x_c_wsset)
+        , .\u_ctrl.r_c_ovws_rt (x_c_ovws_rt)
+        , .\u_ctrl.r_c_inrs (x_c_inrs)
+        , .\u_ctrl.r_c_ovws_rs (x_c_ovws_rs)
+        , .\u_ctrl.r_c_ovws_ws (x_c_ovws_ws)
+        , .\u_ctrl.r_c_hit (x_c_hit)
+        , .\u_ctrl.r_c_hdirty (x_c_hdirty)
+        , .\u_ctrl.r_c_hway (x_c_hway)
+        , .\u_ctrl.r_c_tv (x_c_tv)
+        , .\u_ctrl.r_c_td (x_c_td)
+        , .\u_ctrl.r_c_tags (x_c_tags)
+        , .\u_ctrl.r_c_cls (x_c_cls)
+        , .\u_ctrl.r_c_lo (x_c_lo)
+        , .\u_ctrl.r_c_hi (x_c_hi)
+        , .\u_ctrl.r_m_vd (x_m_vd)
+        , .\u_ctrl.r_ws_vh (x_ws_vh)
+        , .\u_ctrl.r_ws_go (x_ws_go)
+        , .\u_ctrl.r_rs_cur (x_rs_cur)
+        , .\u_ctrl.r_rs_wt (x_rs_wt)
+        , .\u_tags.gen_way[0].r_q (x_tq[0])
+        , .\u_tags.gen_way[1].r_q (x_tq[1])
+        , .\u_ctrl.r_ws_cur[0] (x_ws_cur[0])
+        , .\u_ctrl.r_ws_cur[1] (x_ws_cur[1])
+        , .\u_ctrl.r_ws_way[0] (x_ws_way[0])
+        , .\u_ctrl.r_ws_way[1] (x_ws_way[1])
+        , .\u_ctrl.r_ws_vi[0] (x_ws_vi[0])
+        , .\u_ctrl.r_ws_vi[1] (x_ws_vi[1])
+        , .\u_ctrl.r_ws_set[0] (x_ws_set[0])
+        , .\u_ctrl.r_ws_set[1] (x_ws_set[1])
+        , .\u_ctrl.r_m_vi[0] (x_m_vi[0])
+        , .\u_ctrl.r_m_vi[1] (x_m_vi[1])
+        , .\u_rtab.r_lo[0] (x_rt_lo[0])
+        , .\u_rtab.r_lo[1] (x_rt_lo[1])
+        , .\u_rtab.r_lo[2] (x_rt_lo[2])
+        , .\u_rtab.r_hi[0] (x_rt_hi[0])
+        , .\u_rtab.r_hi[1] (x_rt_hi[1])
+        , .\u_rtab.r_hi[2] (x_rt_hi[2])
+        , .\u_rtab.r_cls[0] (x_rt_cls[0])
+        , .\u_rtab.r_cls[1] (x_rt_cls[1])
+        , .\u_rtab.r_cls[2] (x_rt_cls[2])
+        , .\u_rtab.r_src_hit (x_rt_src)
+        , .\u_rtab.r_hs (x_rt_hs)
+        , .\u_rtab.r_he_act (x_he_act)
+        , .\u_rtab.r_he_e (x_he_e)
+        , .\u_rtab.r_he_k (x_he_k)
+        , .\u_rtab.r_he_cap (x_he_cap)
+        , .\u_rtab.r_he_cap_e (x_he_cap_e)
+        , .\u_rtab.r_he_cap_k (x_he_cap_k)
+        , .\u_rtab.r_he_cap_last (x_he_cap_last)
+        , .\u_rtab.r_hcnt[0] (x_rt_hcnt[0])
+        , .\u_rtab.r_hcnt[1] (x_rt_hcnt[1])
+        , .\u_rtab.r_hcnt[2] (x_rt_hcnt[2])
+        , .\u_ctrl.r_m_beat[0] (x_m_beat[0])
+        , .\u_ctrl.r_m_beat[1] (x_m_beat[1])
+        , .\u_ctrl.r_m_ent[0] (x_m_ent[0])
+        , .\u_ctrl.r_m_ent[1] (x_m_ent[1])
+        , .\u_ctrl.r_m_err (x_m_err)
+        , .\u_rtab.r_addr[0] (x_rt_addr[0])
+        , .\u_rtab.r_addr[1] (x_rt_addr[1])
+        , .\u_rtab.r_addr[2] (x_rt_addr[2])
+        , .\u_rtab.r_size[0] (x_rt_size[0])
+        , .\u_rtab.r_size[1] (x_rt_size[1])
+        , .\u_rtab.r_size[2] (x_rt_size[2])
+        , .\u_rtab.r_burst[0] (x_rt_burst[0])
+        , .\u_rtab.r_burst[1] (x_rt_burst[1])
+        , .\u_rtab.r_burst[2] (x_rt_burst[2])
+        , .\u_rtab.r_wd[0] (x_rt_wd[0])
+        , .\u_rtab.r_wd[1] (x_rt_wd[1])
+        , .\u_rtab.r_wd[2] (x_rt_wd[2])
+        , .\u_rtab.r_cache[0] (x_rt_cache[0])
+        , .\u_rtab.r_cache[1] (x_rt_cache[1])
+        , .\u_rtab.r_cache[2] (x_rt_cache[2])
+        , .\u_rtab.u_ar_skid.r_data[0] (x_uarsk[0])
+        , .\u_rtab.u_ar_skid.r_data[1] (x_uarsk[1])
+        , .\u_rtab.u_r_skid.r_data[0] (x_ursk[0])
+        , .\u_rtab.u_r_skid.r_data[1] (x_ursk[1])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[0] (x_wbm[0])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[1] (x_wbm[1])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[2] (x_wbm[2])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[3] (x_wbm[3])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[4] (x_wbm[4])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[5] (x_wbm[5])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[6] (x_wbm[6])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[7] (x_wbm[7])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[8] (x_wbm[8])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[9] (x_wbm[9])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[10] (x_wbm[10])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[11] (x_wbm[11])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[12] (x_wbm[12])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[13] (x_wbm[13])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[14] (x_wbm[14])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[15] (x_wbm[15])
+`endif
+`ifdef MRAM_X
+        , .\u_rtab.r_s2_slot (x_s2_slot), .\u_rtab.r_s2_hit (x_s2_hit)
+        , .\u_ctrl.r_ws_resp[0] (x_ws_resp[0]), .\u_ctrl.r_ws_resp[1] (x_ws_resp[1])
+        , .\u_rtab.mram[0] (x_mram[0])
+        , .\u_rtab.mram[1] (x_mram[1])
+        , .\u_rtab.mram[2] (x_mram[2])
+        , .\u_rtab.mram[3] (x_mram[3])
+        , .\u_rtab.mram[4] (x_mram[4])
+        , .\u_rtab.mram[5] (x_mram[5])
+        , .\u_rtab.mram[6] (x_mram[6])
+        , .\u_rtab.mram[7] (x_mram[7])
+        , .\u_rtab.mram[8] (x_mram[8])
+        , .\u_rtab.mram[9] (x_mram[9])
+        , .\u_rtab.mram[10] (x_mram[10])
+        , .\u_rtab.mram[11] (x_mram[11])
+        , .\u_rtab.mram[12] (x_mram[12])
+        , .\u_rtab.mram[13] (x_mram[13])
+        , .\u_rtab.mram[14] (x_mram[14])
+        , .\u_rtab.mram[15] (x_mram[15])
+        , .\u_rtab.mram[16] (x_mram[16])
+        , .\u_rtab.mram[17] (x_mram[17])
+        , .\u_rtab.mram[18] (x_mram[18])
+        , .\u_rtab.mram[19] (x_mram[19])
+        , .\u_rtab.mram[20] (x_mram[20])
+        , .\u_rtab.mram[21] (x_mram[21])
+        , .\u_rtab.mram[22] (x_mram[22])
+        , .\u_rtab.mram[23] (x_mram[23])
+        , .\u_rtab.mram[24] (x_mram[24])
+        , .\u_rtab.mram[25] (x_mram[25])
+        , .\u_rtab.mram[26] (x_mram[26])
+        , .\u_rtab.mram[27] (x_mram[27])
+        , .\u_rtab.mram[28] (x_mram[28])
+        , .\u_rtab.mram[29] (x_mram[29])
+        , .\u_rtab.mram[30] (x_mram[30])
+        , .\u_rtab.mram[31] (x_mram[31])
+`endif
+`ifdef X_TAGS
         , .\u_tags.gen_way[0].mem[0] (x_tag0[0])
         , .\u_tags.gen_way[0].mem[1] (x_tag0[1])
         , .\u_tags.gen_way[0].mem[2] (x_tag0[2])
@@ -329,19 +653,6 @@ module formal_basalt_top (
             assume(s_wvalid && $stable({s_wdata, s_wstrb, s_wlast}));
     end
 
-`ifdef T1_NARROW
-    // p_t1_deep: a narrower environment for a deeper data proof -- one
-    // upstream ID, full-width beats, cacheable write-back attributes, no
-    // error responses (the full-environment p_t1 keeps all of these)
-    always_comb begin
-        if (s_arvalid) assume((s_arid == '0) && (s_arsize == 3'd3) && (s_arburst != 2'd0)
-                              && (s_arcache == 4'b1111));
-        if (s_awvalid) assume((s_awid == '0) && (s_awsize == 3'd3) && (s_awburst != 2'd0)
-                              && (s_awcache == 4'b1111));
-        if (m_rvalid) assume(m_rresp == 2'b00);
-        if (m_bvalid) assume(m_bresp == 2'b00);
-    end
-`endif
 
     // the accepted writes: basalt takes two at a time (ISSUE-005; two write
     // slots), and AXI gives W in AW order; B is asserted in AW order
@@ -585,7 +896,7 @@ module formal_basalt_top (
             assume(m_rlast == (r_mr_k[m_rid] == r_mr_len[m_rid]));
             assume(m_rresp != 2'b01);
             if (f_has(w_mr_beat, r_mr_size[m_rid]) && !w_mw_wr_a)
-                assume(m_rdata[8*A[2:0] +: 8] == r_mem_a);
+                am_mem_rdata: assume(m_rdata[8*A[2:0] +: 8] == r_mem_a);
         end
         if (m_wready) assume(r_wq_n != 2'd0);
         if (m_bvalid) begin
@@ -652,6 +963,23 @@ module formal_basalt_top (
                 w_fence_bad = 1'b1;
     end
 
+    // each MSHR's own victim (MAS 2.4: the fill AR is offered once its
+    // victim is copied): g_mv -- the victim entry still holds this MSHR's
+    // victim; g_mvc -- that victim has been copied (or there was none)
+    logic [1:0] r_mb_d, g_mv, g_mvc;
+    always_ff @(posedge clk) begin
+        r_mb_d <= aresetn ? x_m_busy : 2'b00;
+        for (int m = 0; m < 2; m++)
+            if (!aresetn) begin
+                g_mv[m] <= 1'b0; g_mvc[m] <= 1'b1;
+            end else if (x_m_busy[m] && !r_mb_d[m]) begin
+                g_mv[m]  <= x_m_vh[m];
+                g_mvc[m] <= !x_m_vh[m];
+            end else begin
+                if (g_mv[m] && x_vic_busy && x_vic_copied) g_mvc[m] <= 1'b1;
+                if (g_mv[m] && !x_vic_busy) g_mv[m] <= 1'b0;
+            end
+    end
     // read-table overtakes: how often each eligible entry was passed by
     // another read-table pick
     logic [3:0] r_ovt [3];
@@ -664,7 +992,6 @@ module formal_basalt_top (
                 r_ovt[e] <= r_ovt[e] + 4'd1;
     // (SLOT_PICK_T + 1) * (RD_INFLIGHT - 1)
     localparam int OVT_MAX = (2 + 1) * (3 - 1);
-
     // victim drains memory answered with an error, counted at the port
     logic [31:0] r_verr;
     always_ff @(posedge clk)
@@ -695,6 +1022,1010 @@ module formal_basalt_top (
             r_lstall <= r_lstall + 6'd1;
         else r_lstall <= '0;
 
+
+`ifdef PROVE_IND
+    // ------------------------------------------------------------------
+    // helper invariants for k-induction (each asserted as ap_inv_*)
+    // ------------------------------------------------------------------
+    // helper bound for ap_inv_park: the most times entry e can have been
+    // passed, given the turn pointer and the overtake count. Enumerated over
+    // the pick (NR 3, SLOT_PICK_T 2) with eligibility free every cycle; the
+    // table is closed under a step. At pointer 0 the turn-holder is the
+    // lowest entry, so every pick is a turn pick and the count stays 0.
+    function automatic logic [3:0] f_ovt_bound(input int e, input logic [1:0] p,
+                                               input logic [1:0] o);
+        case (e)
+            0:       f_ovt_bound = (p == 2'd0) ? 4'd1 : (p == 2'd1) ? 4'd0 : ((o == 2'd0) ? 4'd1 : 4'd0);
+            1:       f_ovt_bound = (p == 2'd0) ? 4'd3 : (p == 2'd1) ? 4'd4 + 4'(o) : 4'(o);
+            default: f_ovt_bound = (p == 2'd0) ? 4'd0 : (p == 2'd1) ? 4'd1 + 4'(o) : 4'd4 + 4'(o);
+        endcase
+    endfunction
+    logic w_park_ok;
+    always_comb begin
+        w_park_ok = (x_rt_ptr <= 2'd2) && (x_rt_ovt <= 2'd2)
+                 && ((x_rt_ptr != 2'd0) || (x_rt_ovt == 2'd0));
+        for (int e = 0; e < 3; e++)
+            if (r_ovt[e] > f_ovt_bound(e, x_rt_ptr, x_rt_ovt)) w_park_ok = 1'b0;
+    end
+
+    wire [1:0] w_verr_skid = 2'((x_sk_cnt[6] >= 4'd1) && (x_bsk[0][4:3] == 2'd0) && (x_bsk[0][2:1] != 2'b00))
+                           + 2'((x_sk_cnt[6] >= 4'd2) && (x_bsk[1][4:3] == 2'd0) && (x_bsk[1][2:1] != 2'b00));
+    // a skid holds 0..DEPTH entries, is valid exactly when it holds one, and
+    // is never ready when full (ready rises the cycle after reset)
+    function automatic logic [3:0] f_sk_depth(input int k);
+        f_sk_depth = ((k == 3) || (k == 5)) ? 4'd4 : 4'd2;
+    endfunction
+    logic w_skid_ok;
+    always_comb begin
+        w_skid_ok = 1'b1;
+        for (int k = 0; k < 7; k++)
+            if ((x_sk_cnt[k] > f_sk_depth(k)) || (x_sk_rv[k] != (x_sk_cnt[k] != 4'd0))
+                || (x_sk_wr[k] && (x_sk_cnt[k] == f_sk_depth(k))))
+                w_skid_ok = 1'b0;
+    end
+    // memory reads, one per ID (0, 1: the MSHRs; 2: the pass read): the read
+    // is in exactly one place -- ctrl's AR register, the AR skid, at memory
+    // (r_mr_act), or as its last beat in the R skid -- exactly while its
+    // owner has it issued and not finished
+    logic w_mrd_ok;
+    always_comb begin
+        w_mrd_ok = 1'b1;
+        for (int i = 0; i < 3; i++) begin
+            logic [3:0] n;
+            logic       own;
+            n = 4'((x_ar_vld && (x_ar_pass ? (i == 2) : ((i < 2) && (32'(x_ar_m) == i)))))
+              + 4'(r_mr_act[i]);
+            for (int k = 0; k < 2; k++)
+                n = n + 4'((4'(k) < x_sk_cnt[2]) && (32'(x_arsk[k][63:62]) == i));
+            for (int k = 0; k < 4; k++)
+                n = n + 4'((4'(k) < x_sk_cnt[3]) && (32'(x_rsk[k][69:68]) == i) && x_rsk[k][1]);
+            own = (i < 2) ? (x_m_busy[i] && x_m_ar[i] && !x_m_inv[i]) : (x_rs_st == 2'd3);
+            if (n != 4'(own)) w_mrd_ok = 1'b0;
+            // a beat in the R skid: its read is at memory, or its last
+            // beat is behind it; nothing of the read behind its last beat
+            for (int k = 0; k < 4; k++)
+                if ((4'(k) < x_sk_cnt[3]) && (32'(x_rsk[k][69:68]) == i)) begin
+                    logic later_last, later_any;
+                    later_last = 1'b0; later_any = 1'b0;
+                    for (int j = k + 1; j < 4; j++)
+                        if ((4'(j) < x_sk_cnt[3]) && (32'(x_rsk[j][69:68]) == i)) begin
+                            later_any = 1'b1;
+                            if (x_rsk[j][1]) later_last = 1'b1;
+                        end
+                    if (x_rsk[k][1] && later_any) w_mrd_ok = 1'b0;
+                    if (!x_rsk[k][1] && !(r_mr_act[i] || later_last)) w_mrd_ok = 1'b0;
+                end
+        end
+        for (int k = 0; k < 2; k++)
+            if ((4'(k) < x_sk_cnt[2]) && (x_arsk[k][63:62] == 2'd3)) w_mrd_ok = 1'b0;
+        // an AR in the AR skid carries its owner's fields
+        for (int k = 0; k < 2; k++)
+            if (4'(k) < x_sk_cnt[2]) begin
+                if (x_arsk[k][63:62] < 2'd2) begin
+                    if ((x_arsk[k][61:30] != {x_m_line[x_arsk[k][62]], 6'd0}) || (x_arsk[k][29:22] != 8'd7)
+                        || (x_arsk[k][21:19] != 3'd3) || (x_arsk[k][18:17] != 2'd1)) w_mrd_ok = 1'b0;
+                end else if (x_arsk[k][63:62] == 2'd2) begin
+                    if ((x_arsk[k][61:30] != x_rt_addr[x_rs_ent]) || (x_arsk[k][29:22] != x_rt_len[x_rs_ent])
+                        || (x_arsk[k][21:19] != x_rt_size[x_rs_ent]) || (x_arsk[k][18:17] != x_rt_burst[x_rs_ent]))
+                        w_mrd_ok = 1'b0;
+                end
+            end
+        // memory's record of a fill is its MSHR's line burst; of the pass
+        // read, its entry's
+        for (int i = 0; i < 2; i++)
+            if (r_mr_act[i] && ((r_mr_addr[i] != {x_m_line[i], 6'd0}) || (r_mr_len[i] != 8'd7)
+                                || (r_mr_size[i] != 3'd3) || (r_mr_burst[i] != 2'd1))) w_mrd_ok = 1'b0;
+        if (r_mr_act[2] && ((r_mr_addr[2] != x_rt_addr[x_rs_ent]) || (r_mr_len[2] != x_rt_len[x_rs_ent])
+                            || (r_mr_size[2] != x_rt_size[x_rs_ent]) || (r_mr_burst[2] != x_rt_burst[x_rs_ent])))
+            w_mrd_ok = 1'b0;
+        for (int k = 0; k < 4; k++)
+            if ((4'(k) < x_sk_cnt[3]) && (x_rsk[k][69:68] == 2'd3)) w_mrd_ok = 1'b0;
+    end
+
+    // memory writes, one per ID (0: the victim entry; 1: the pass write):
+    // the write is in exactly one place -- the victim sequencer's AW (ID 0), the
+    // AW skid, at memory (r_mw_act), or its B in the B skid -- exactly
+    // while the victim entry is drained-and-busy / a write slot is in
+    // W_MEMB. The victim ring (V = 1) holds at most one step of work.
+    logic [15:0] w_mwr_why;     // which clause failed (trace aid)
+    logic w_mwr_ok;
+    assign w_mwr_ok = (w_mwr_why == '0);
+    always_comb begin
+        logic [1:0] n_memb;
+        w_mwr_why = '0;
+        n_memb = 2'(x_ws_st[0] == 3'd5) + 2'(x_ws_st[1] == 3'd5);
+        for (int i = 0; i < 2; i++) begin
+            logic [3:0] n;
+            logic [1:0] own;
+            // (the pass write's slot enters W_MEMB as its AW leaves the
+            // sequencer, so only the victim's sequencer AW counts)
+            n = 4'((i == 0) && (x_sq == 2'd1) && !x_sq_pass) + 4'(r_mw_act[i]);
+            for (int k = 0; k < 2; k++) begin
+                n = n + 4'((4'(k) < x_sk_cnt[4]) && (32'(x_awsk[k][63:62]) == i));
+                n = n + 4'((4'(k) < x_sk_cnt[6]) && (32'(x_bsk[k][4:3]) == i));
+            end
+            own = (i == 0) ? 2'(x_vic_busy && (x_vdr == x_vwr)) : n_memb;
+            if (n != 4'(own)) w_mwr_why[0] = 1'b1;
+        end
+        if (n_memb > 2'd1) w_mwr_why[1] = 1'b1;
+        for (int k = 0; k < 2; k++) begin
+            if ((4'(k) < x_sk_cnt[4]) && x_awsk[k][63]) w_mwr_why[2] = 1'b1;
+            if ((4'(k) < x_sk_cnt[6]) && x_bsk[k][4]) w_mwr_why[3] = 1'b1;
+        end
+        // victim ring: one entry, so the pointers only toggle bit 1; at most
+        // one of copy / drain pending; all equal when free
+        if (x_vwr[0] || x_vcp[0] || x_vdr[0]) w_mwr_why[4] = 1'b1;
+        if ((x_vwr[1] != x_vcp[1]) && (x_vcp[1] != x_vdr[1])) w_mwr_why[5] = 1'b1;
+        if (!x_vic_busy && ((x_vwr != x_vcp) || (x_vcp != x_vdr))) w_mwr_why[6] = 1'b1;
+        if ((x_vwr != x_vdr) && x_ring0) w_mwr_why[7] = 1'b1;
+        // copied exactly when the copy pointer has passed the reservation
+        if (x_vic_busy && (x_vic_copied != (x_vwr == x_vcp))) w_mwr_why[7] = 1'b1;
+        if (x_sq == 2'd3) w_mwr_why[8] = 1'b1;
+        if ((x_sq != 2'd0) && !x_sq_pass && x_sq_e) w_mwr_why[9] = 1'b1;
+        // the pass write's sequencer phase matches its slot
+        if ((x_sq == 2'd1) && x_sq_pass && !((x_ws_st[x_wd] == 3'd4) && (n_memb == 2'd0)))
+            w_mwr_why[10] = 1'b1;
+        if ((x_sq == 2'd2) && x_sq_pass && (x_ws_st[x_wd] != 3'd5)) w_mwr_why[11] = 1'b1;
+    end
+
+    // memory W order: the harness's queue (r_wq) holds exactly the IDs whose
+    // AW memory took and whose WLAST it has not; the bursts owing W beats at
+    // the port are those plus the AWs in the AW skid, in AW order; every one
+    // of them the sequencer has finished has its WLAST beat in the W skid,
+    // and the one it is still sending is the youngest
+    logic [7:0] w_wq_why;
+    logic       w_wq_ok;
+    assign w_wq_ok = (w_wq_why == '0);
+    always_comb begin
+        logic [2:0] n_l, n_last;
+        logic       last_id;
+        w_wq_why = '0;
+        if (r_wq_n > 2'd2) w_wq_why[0] = 1'b1;
+        if ((r_wq_n == 2'd2) && (r_wq[0] == r_wq[1])) w_wq_why[1] = 1'b1;
+        for (int b = 0; b < 2; b++) begin
+            logic inq;
+            inq = ((r_wq_n >= 2'd1) && (32'(r_wq[0]) == b)) || ((r_wq_n == 2'd2) && (32'(r_wq[1]) == b));
+            if (inq != (r_mw_act[b] && !r_mw_wdone[b])) w_wq_why[2] = 1'b1;
+        end
+        n_l = 3'(r_wq_n) + 3'(x_sk_cnt[4]);
+        n_last = '0;
+        for (int k = 0; k < 4; k++)
+            n_last = n_last + 3'((4'(k) < x_sk_cnt[5]) && x_wsk[k][1]);
+        if (n_last != n_l - 3'(x_sq == 2'd2)) w_wq_why[3] = 1'b1;
+        // the youngest burst owing W
+        last_id = (x_sk_cnt[4] == 4'd2) ? x_awsk[1][62] : (x_sk_cnt[4] == 4'd1) ? x_awsk[0][62]
+                : (r_wq_n == 2'd2) ? r_wq[1] : r_wq[0];
+        if ((x_sq == 2'd2) && ((n_l == 3'd0) || (last_id != x_sq_pass))) w_wq_why[4] = 1'b1;
+    end
+
+    // basalt_pkg's burst shape functions, restated for the helpers
+    function automatic logic f_pk_regular(input logic [5:0] off, input logic [7:0] len,
+                                          input logic [2:0] size, input logic [1:0] burst);
+        logic [8:0] last_word;
+        last_word = 9'(off[5:3]) + 9'(len);
+        if (size != 3'd3)        f_pk_regular = 1'b0;
+        else if (burst == 2'd1)  f_pk_regular = (last_word <= 9'd7);
+        else if (burst == 2'd2)  f_pk_regular = (len == 8'd1) || (len == 8'd3) || (len == 8'd7);
+        else                     f_pk_regular = 1'b0;
+    endfunction
+    function automatic logic [51:0] f_pk_span(input logic [31:0] addr, input logic [7:0] len,
+                                              input logic [2:0] size, input logic [1:0] burst);
+        logic [31:0] blk, base, last;
+        blk = (32'(len) + 32'd1) << size;
+        if (burst == 2'd0) begin
+            base = addr; last = addr;
+        end else if (burst == 2'd2) begin
+            base = addr & ~(blk - 32'd1); last = base + blk - 32'd1;
+        end else begin
+            base = addr & ~((32'd1 << size) - 32'd1); last = base + blk - 32'd1;
+        end
+        f_pk_span = {base[31:6], last[31:6]};
+    endfunction
+    // a read's class (basalt_pkg encoding: LINE 0, PART 1, EP 2)
+    function automatic logic [1:0] f_pk_rd_cls(input logic [5:0] off, input logic [7:0] len,
+                                               input logic [2:0] size, input logic [1:0] burst,
+                                               input logic [3:0] cache);
+        if (f_pk_regular(off, len, size, burst) && (len == 8'd7)
+            && cache[1] && cache[0] && (cache[3] || cache[2]))              f_pk_rd_cls = 2'd0;
+        else if (f_pk_regular(off, len, size, burst) && cache[1])           f_pk_rd_cls = 2'd1;
+        else                                                                f_pk_rd_cls = 2'd2;
+    endfunction
+    // the write slots' AW fields and the flags derived from them at AW
+    logic [7:0] w_wsf_why;
+    logic       w_wsf_ok;
+    assign w_wsf_ok = (w_wsf_why == '0);
+    always_comb begin
+        w_wsf_why = '0;
+        for (int q = 0; q < 2; q++)
+            if (r_uw_open[q]) begin
+                if ((x_ws_addr[q] != r_uw_addr[q]) || (x_ws_len[q] != r_uw_len[q])
+                    || (x_ws_size[q] != r_uw_size[q]) || (x_ws_burst[q] != r_uw_burst[q]))
+                    w_wsf_why[0] = 1'b1;
+                if (x_ws_ep[q] != !(f_pk_regular(x_ws_addr[q][5:0], x_ws_len[q], x_ws_size[q], x_ws_burst[q])
+                                    && x_ws_cache[q][1])) w_wsf_why[1] = 1'b1;
+                if (x_ws_whole[q] != (f_pk_regular(x_ws_addr[q][5:0], x_ws_len[q], x_ws_size[q], x_ws_burst[q])
+                                      && (x_ws_len[q] == 8'd7))) w_wsf_why[2] = 1'b1;
+                if ({x_ws_lo[q], x_ws_hi[q]} != f_pk_span(x_ws_addr[q], x_ws_len[q], x_ws_size[q], x_ws_burst[q]))
+                    w_wsf_why[3] = 1'b1;
+                if ((x_ws_st[q] == 3'd3) && x_ws_ep[q]) w_wsf_why[4] = 1'b1;
+            end
+    end
+
+    // upstream reads per ID: the harness's outstanding count is the ARs in
+    // the rtab AR skid, the live entries, and the last beats in the
+    // upstream R skid (an entry frees as its last beat leaves the read
+    // stage); one live entry per ID; a beat in the R skid that is not a
+    // last has its entry live or its last behind it; the read stage names
+    // a live entry
+    logic [7:0] w_rt_why;
+    logic       w_rt_ok;
+    assign w_rt_ok = (w_rt_why == '0);
+    always_comb begin
+        w_rt_why = '0;
+        for (int i = 0; i < 4; i++) begin
+            logic [2:0] n;
+            logic       live;
+            n = '0; live = 1'b0;
+            for (int k = 0; k < 2; k++) begin
+                n = n + 3'((4'(k) < x_sk_cnt[0]) && (32'(x_uarsk[k][63:62]) == i));
+                n = n + 3'((4'(k) < x_sk_cnt[1]) && (32'(x_ursk[k][68:67]) == i) && x_ursk[k][0]);
+            end
+            for (int e = 0; e < 3; e++)
+                if (x_rt_vld[e] && (32'(x_rt_id[e]) == i)) begin
+                    if (live) w_rt_why[1] = 1'b1;
+                    live = 1'b1;
+                    n = n + 3'd1;
+                end
+            if (n != r_ur_out[i]) w_rt_why[0] = 1'b1;
+            for (int k = 0; k < 2; k++)
+                if ((4'(k) < x_sk_cnt[1]) && (32'(x_ursk[k][68:67]) == i) && !x_ursk[k][0]
+                    && !live && !((k == 0) && (x_sk_cnt[1] == 4'd2) && (32'(x_ursk[1][68:67]) == i) && x_ursk[1][0]))
+                    w_rt_why[2] = 1'b1;
+        end
+        if (x_s2_v && ((x_s2_e > 2'd2) || !x_rt_vld[x_s2_e])) w_rt_why[3] = 1'b1;
+        for (int k = 0; k < 2; k++)
+            if ((4'(k) < x_sk_cnt[0])
+                && !f_legal(x_uarsk[k][61:30], x_uarsk[k][29:22], x_uarsk[k][21:19], x_uarsk[k][18:17]))
+                w_rt_why[3] = 1'b1;
+        if (x_rp_act && ((x_rp_e > 2'd2) || !x_rt_vld[x_rp_e] || !x_rt_act[x_rp_e] || x_rt_done[x_rp_e]))
+            w_rt_why[4] = 1'b1;
+        if ((x_lk_b || x_lk_c) && (x_lk_kind == 2'd0)
+            && ((x_lk_e > 2'd2) || !x_rt_vld[x_lk_e] || x_rt_act[x_lk_e])) w_rt_why[7] = 1'b1;
+        for (int e = 0; e < 3; e++) begin
+            if (x_rt_done[e] != (x_s2_v && x_s2_last && (32'(x_s2_e) == e))) w_rt_why[5] = 1'b1;
+            if ((x_rt_act[e] || x_rt_done[e]) && !x_rt_vld[e]) w_rt_why[6] = 1'b1;
+            if (x_rt_done[e] && !x_rt_act[e]) w_rt_why[6] = 1'b1;
+        end
+    end
+
+    // the tracked upstream read, placed in the DUT. Per ID the outstanding
+    // reads are, oldest first: draining reads (entry freed, beats left in
+    // the upstream R skid up to their RLAST), the live entry, the ARs in the
+    // rtab AR skid. The tracked read is the r_tr_ahead-th; it has had r_tr_k
+    // beats upstream and the rest are where its place says. Per entry: the
+    // read stage's beat is the entry's last iff its count is AxLEN + 1.
+    logic [7:0] w_tr_why;
+    logic       w_tr_ok;
+    assign w_tr_ok = (w_tr_why == '0);
+    always_comb begin
+        logic [2:0] nd, grp, mn;
+        logic       lv;
+        logic [1:0] le;
+        logic [2:0] na, c;
+        logic       found;
+        w_tr_why = '0;
+        nd = '0; grp = '0; mn = '0; lv = 1'b0; le = '0; na = '0; c = '0; found = 1'b0;
+        // per entry
+        for (int e = 0; e < 3; e++)
+            if (x_rt_vld[e]) begin
+                if (x_rt_kout[e] > 9'(x_rt_len[e]) + 9'd1) w_tr_why[0] = 1'b1;
+                if (x_s2_v && (32'(x_s2_e) == e)
+                    && ((x_rt_kout[e] == 9'd0) || (x_s2_last != (x_rt_kout[e] == 9'(x_rt_len[e]) + 9'd1))))
+                    w_tr_why[0] = 1'b1;
+                if (!(x_s2_v && (32'(x_s2_e) == e)) && (x_rt_kout[e] == 9'(x_rt_len[e]) + 9'd1))
+                    w_tr_why[0] = 1'b1;
+            end
+        if (r_tr_act) begin
+            if (r_tr_k > r_tr_len) w_tr_why[1] = 1'b1;
+            if (32'(r_tr_ahead) + 1 > 32'(r_ur_out[r_tr_id])) w_tr_why[1] = 1'b1;
+            for (int k = 0; k < 2; k++)
+                if ((4'(k) < x_sk_cnt[1]) && (x_ursk[k][68:67] == r_tr_id)) begin
+                    if (grp == r_tr_ahead) mn = mn + 3'd1;
+                    if (x_ursk[k][0]) begin nd = nd + 3'd1; grp = grp + 3'd1; end
+                end
+            for (int e = 0; e < 3; e++)
+                if (x_rt_vld[e] && (x_rt_id[e] == r_tr_id)) begin lv = 1'b1; le = 2'(e); end
+            if (r_tr_ahead < nd) begin
+                // draining: its last beats are in the R skid
+                if (8'(mn) + r_tr_k != r_tr_len + 8'd1) w_tr_why[2] = 1'b1;
+            end else if ((r_tr_ahead == nd) && lv) begin
+                // in its entry: the beats sent are those upstream, those in
+                // the R skid (none its last) and the read stage's
+                if (x_rt_len[le] != r_tr_len) w_tr_why[3] = 1'b1;
+                if (x_rt_kout[le] != 9'(r_tr_k) + 9'(mn) + 9'(x_s2_v && (x_s2_e == le))) w_tr_why[4] = 1'b1;
+            end else begin
+                // in the AR skid, unstarted
+                if (r_tr_k != 8'd0) w_tr_why[5] = 1'b1;
+                if (mn != 3'd0) w_tr_why[5] = 1'b1;
+                na = 3'(r_tr_ahead) - nd - 3'(lv);
+                for (int k = 0; k < 2; k++)
+                    if ((4'(k) < x_sk_cnt[0]) && (x_uarsk[k][63:62] == r_tr_id)) begin
+                        if (c == na) begin
+                            found = 1'b1;
+                            if (x_uarsk[k][29:22] != r_tr_len) w_tr_why[6] = 1'b1;
+                        end
+                        c = c + 3'd1;
+                    end
+                if (!found) w_tr_why[7] = 1'b1;
+            end
+        end
+    end
+
+    // the pass-through read: while it is out (R_DATA) its entry is live and
+    // marked pass, has sent no more beats than it took in, and its beats in
+    // the ring plus those in the R skid plus those memory still owes are
+    // AxLEN + 1 once its AR is past the port (none in before that);
+    // r_long_pass is exactly "a pass read longer than 8 beats is past the
+    // port with beats not yet out of the R skid". Memory's read records
+    // count no further than their AxLEN.
+    logic [7:0] w_pass_why;
+    logic       w_pass_ok;
+    assign w_pass_ok = (w_pass_why == '0);
+    always_comb begin
+        logic [3:0] n2;
+        logic       out2;
+        logic [1:0] ent;
+        w_pass_why = '0;
+        n2 = '0;
+        for (int k = 0; k < 4; k++)
+            n2 = n2 + 4'((4'(k) < x_sk_cnt[3]) && (x_rsk[k][69:68] == 2'd2));
+        out2 = r_mr_act[2] || (n2 != 4'd0);
+        ent = x_rs_ent;
+        for (int i = 0; i < 3; i++)
+            if (r_mr_act[i] && (r_mr_k[i] > r_mr_len[i])) w_pass_why[0] = 1'b1;
+        if (r_long_pass != (out2 && (r_mr_len[2] > 8'd7))) w_pass_why[1] = 1'b1;
+        if (out2 && (x_rs_st != 2'd3)) w_pass_why[2] = 1'b1;
+        if ((x_rs_st != 2'd0) && ((ent > 2'd2) || !x_rt_vld[ent] || !x_rt_pass[ent] || !x_rt_act[ent]))
+            w_pass_why[3] = 1'b1;
+        if (((x_rs_st == 2'd1) || (x_rs_st == 2'd2))
+            && ((x_rt_mcnt[ent] != 9'd0) || (x_rt_kout[ent] != 9'd0) || (x_s2_v && (x_s2_e == ent))))
+            w_pass_why[4] = 1'b1;
+        if (x_rs_st == 2'd3) begin
+            if (x_rt_kout[ent] > x_rt_mcnt[ent]) w_pass_why[4] = 1'b1;
+            if (out2) begin
+                if (r_mr_len[2] != x_rt_len[ent]) w_pass_why[5] = 1'b1;
+                if (x_rt_mcnt[ent] + 9'(n2) + (r_mr_act[2] ? (9'(r_mr_len[2]) + 9'd1 - 9'(r_mr_k[2])) : 9'd0)
+                    != 9'(x_rt_len[ent]) + 9'd1) w_pass_why[6] = 1'b1;
+            end else if (x_rt_mcnt[ent] != 9'd0) w_pass_why[7] = 1'b1;
+            for (int k = 0; k < 2; k++)
+                if ((4'(k) < x_sk_cnt[2]) && (x_arsk[k][63:62] == 2'd2) && (x_arsk[k][29:22] != x_rt_len[ent]))
+                    w_pass_why[7] = 1'b1;
+        end
+    end
+
+    // the lookup pipeline: one lookup at a time; a lookup in flight is of a
+    // known kind and its requester is still waiting for it (a read-table
+    // entry live and not yet active, a write slot in W_LOOK / W_WALK, the
+    // read slot walking)
+    logic [7:0] w_lk_why;
+    logic       w_lk_ok;
+    assign w_lk_ok = (w_lk_why == '0);
+    always_comb begin
+        w_lk_why = '0;
+        if (x_lk_b && x_lk_c) w_lk_why[0] = 1'b1;
+        if (x_lk_b || x_lk_c) begin
+            if (x_lk_kind == 2'd3) w_lk_why[1] = 1'b1;
+            if ((x_lk_kind == 2'd1) && (x_ws_st[x_lk_ws] != 3'd1) && (x_ws_st[x_lk_ws] != 3'd2))
+                w_lk_why[2] = 1'b1;
+            if ((x_lk_kind == 2'd2) && (x_rs_st != 2'd1)) w_lk_why[3] = 1'b1;
+        end
+    end
+
+    // A's line in the tag array, and its owners. SA / TA: A's set and tag.
+    // The effective entry of a way folds in a registered tag write that
+    // has not landed yet. The ghost (g_held, g_dirty) is the array; at most
+    // one way holds A's line; an MSHR of A's line has it valid and clean in
+    // its way (set from the line); a victim entry of A's line means the line
+    // is held nowhere (set from the line).
+    wire [3:0]  SA = A[9:6];
+    wire [21:0] TA = A[31:10];
+    logic [23:0] w_tg_ent [2], w_tg_eff [2];
+    always_comb begin
+        w_tg_ent[0] = x_tag0[SA];
+        w_tg_ent[1] = x_tag1[SA];
+        for (int w = 0; w < 2; w++)
+            w_tg_eff[w] = (x_tg_mask[w] && (x_tg_set == SA)) ? {x_tg_valid, x_tg_dirty, x_tg_tag} : w_tg_ent[w];
+    end
+    wire [1:0] w_held_now = {w_tg_ent[1][23] && (w_tg_ent[1][21:0] == TA), w_tg_ent[0][23] && (w_tg_ent[0][21:0] == TA)};
+    wire [1:0] w_held_eff = {w_tg_eff[1][23] && (w_tg_eff[1][21:0] == TA), w_tg_eff[0][23] && (w_tg_eff[0][21:0] == TA)};
+    // effective entry of {set, way}: the array, or the registered write
+    // about to land on it
+    logic [23:0] w_eff0 [16], w_eff1 [16];
+    always_comb
+        for (int s = 0; s < 16; s++) begin
+            w_eff0[s] = (x_tg_mask[0] && (x_tg_set == 4'(s))) ? {x_tg_valid, x_tg_dirty, x_tg_tag} : x_tag0[s];
+            w_eff1[s] = (x_tg_mask[1] && (x_tg_set == 4'(s))) ? {x_tg_valid, x_tg_dirty, x_tg_tag} : x_tag1[s];
+        end
+    // the reset sweep: set s holds a real entry once the sweep has written
+    // it (counting a write about to land); after the sweep every set does
+    logic r_idone_d;
+    always_ff @(posedge clk) r_idone_d <= aresetn && x_init_done;
+    function automatic logic f_swept(input logic [3:0] s, input logic done, input logic [3:0] nxt);
+        f_swept = done || (s < nxt);
+    endfunction
+    wire w_sweptA = f_swept(SA, x_init_done, x_init_set);
+    logic [15:0] w_tag_why;
+    logic        w_tag_ok;
+    assign w_tag_ok = (w_tag_why == '0);
+    always_comb begin
+        w_tag_why = '0;
+        for (int w = 0; w < 2; w++)
+            if (x_init_done && r_idone_d) begin
+                if (g_held[w] != w_held_now[w]) w_tag_why[0] = 1'b1;
+                if (g_dirty[w] != (w_held_now[w] && w_tg_ent[w][22])) w_tag_why[1] = 1'b1;
+            end else if (g_held[w] || g_dirty[w]) w_tag_why[0] = 1'b1;
+        // no set holds a tag twice
+        for (int s = 0; s < 16; s++) begin
+            logic [23:0] e0, e1;
+            e0 = w_eff0[s];
+            e1 = w_eff1[s];
+            if (f_swept(4'(s), x_init_done, x_init_set) && e0[23] && e1[23] && (e0[21:0] == e1[21:0])) w_tag_why[2] = 1'b1;
+        end
+        // a busy MSHR: its {set, way} holds its line, valid and clean; two
+        // busy MSHRs hold different lines
+        for (int m = 0; m < 2; m++)
+            if (x_m_busy[m]) begin
+                if (x_m_set[m] != x_m_line[m][3:0]) w_tag_why[3] = 1'b1;
+                if ((x_m_way[m] ? w_eff1[x_m_set[m]] : w_eff0[x_m_set[m]]) != {2'b10, x_m_line[m][25:4]})
+                    w_tag_why[4] = 1'b1;
+            end
+        if ((x_m_busy == 2'b11) && (x_m_line[0] == x_m_line[1])) w_tag_why[8] = 1'b1;
+        // an errored fill waits for its invalidation, busy, with its AR
+        // issued and its victim job done; a fill's AR follows its victim job
+        for (int m = 0; m < 2; m++) begin
+            if (x_m_inv[m] && !(x_m_busy[m] && x_m_ar[m] && x_m_vd[m])) w_tag_why[12] = 1'b1;
+            if (x_m_busy[m] && x_m_ar[m] && !x_m_vd[m]) w_tag_why[12] = 1'b1;
+            if (x_m_busy[m] && !x_m_ar[m] && (x_m_beat[m] != 3'd0)) w_tag_why[12] = 1'b1;
+        end
+        // a victim entry: its line is held nowhere
+        if (x_vic_busy) begin
+            if (x_vic_set != x_vic_line[3:0]) w_tag_why[5] = 1'b1;
+            for (int w = 0; w < 2; w++) begin
+                logic [23:0] ent;
+                ent = w ? w_eff1[x_vic_set] : w_eff0[x_vic_set];
+                if (ent[23] && (ent[21:0] == x_vic_line[25:4])) w_tag_why[6] = 1'b1;
+            end
+        end
+        // a write slot writing the array: its {set, way} holds its line
+        for (int q = 0; q < 2; q++)
+            if (x_ws_st[q] == 3'd3) begin
+                if (x_ws_set[q] != x_ws_lo[q][3:0]) w_tag_why[9] = 1'b1;
+                begin
+                    logic [23:0] ent;
+                    ent = x_ws_way[q] ? w_eff1[x_ws_set[q]] : w_eff0[x_ws_set[q]];
+                    if (!(ent[23] && (ent[21:0] == x_ws_lo[q][25:4]))) w_tag_why[10] = 1'b1;
+                end
+                for (int m = 0; m < 2; m++)
+                    if (x_m_busy[m] && (x_m_line[m] == x_ws_lo[q])) w_tag_why[11] = 1'b1;
+            end
+        // a pending tag write is the reset sweep or a verdict's: never both
+        // (warm start: the sweep is done)
+        if ((x_tg_mask == 2'b11) && x_init_done && r_idone_d) w_tag_why[7] = 1'b1;
+    end
+
+`ifdef COLD_IND
+    localparam logic RST_COLD = 1'b1;
+`else
+    localparam logic RST_COLD = 1'b0;
+`endif
+    // the reset window: until the sweep is done (cold tasks; the warm model
+    // starts with it done) and in the cycle after, nothing is owned or in
+    // flight past the read table's AR skid, the only tag write is the
+    // sweep's (both ways, invalid, the set just swept), every swept set is
+    // invalid, and A's ghost is clear; in the cycle the sweep finishes, its
+    // last write (set 15) is the one pending
+    logic w_cold_ok;
+    always_comb begin
+        w_cold_ok = 1'b1;
+        if (!RST_COLD && !x_init_done) w_cold_ok = 1'b0;   // warm: the sweep is done from reset
+        if (!x_init_done || !r_idone_d) begin
+            if ((x_m_busy != 2'b00) || (x_ws_st[0] != 3'd0) || (x_ws_st[1] != 3'd0) || (x_rs_st != 2'd0)
+                || x_vic_busy || x_lk_b || x_lk_c || (x_rt_vld != 3'b000) || (r_uw_open != 2'b00)
+                || r_mr_act[0] || r_mr_act[1] || r_mr_act[2] || r_mw_act[0] || r_mw_act[1]
+                || x_ar_vld || (x_sq != 2'd0) || !x_wb_empty || g_vpend || (r_wq_n != 2'd0)
+                || (x_sk_cnt[2] != 4'd0) || (x_sk_cnt[3] != 4'd0) || (x_sk_cnt[4] != 4'd0)
+                || (x_sk_cnt[5] != 4'd0) || (x_sk_cnt[6] != 4'd0) || (x_sk_cnt[1] != 4'd0)) w_cold_ok = 1'b0;
+            if ((x_tg_mask != 2'b00) && !((x_tg_mask == 2'b11) && !x_tg_valid
+                                          && (x_tg_set == (x_init_done ? 4'd15 : x_init_set - 4'd1))))
+                w_cold_ok = 1'b0;
+            if (!x_init_done && (x_tg_mask != 2'b00) && (x_init_set == 4'd0)) w_cold_ok = 1'b0;
+            if (x_init_done && (x_tg_mask != (RST_COLD ? 2'b11 : 2'b00))) w_cold_ok = 1'b0;
+            for (int s = 0; s < 16; s++)
+                if (f_swept(4'(s), x_init_done, x_init_set) && (w_eff0[s][23] || w_eff1[s][23])) w_cold_ok = 1'b0;
+        end
+    end
+    // the lookup in flight. Compare cycle (r_lk_b): the tag RAM's read
+    // registers hold the looked-up set. Verdict cycle (r_lk_c): the
+    // registered compares equal the live ones -- the tag bits of the set, the
+    // owners' line / set compares (an owner that holds its state), the
+    // ranges -- because no verdict and no tag write falls in between.
+    function automatic logic f_ovl(input logic [25:0] alo, input logic [25:0] ahi,
+                                   input logic [25:0] blo, input logic [25:0] bhi);
+        f_ovl = (alo <= bhi) && (blo <= ahi);
+    endfunction
+    wire [3:0]  w_lk_s = x_lk_line[3:0];
+    wire [21:0] w_lk_t = x_lk_line[25:4];
+    logic [15:0] w_lkc_why;
+    logic        w_lkc_ok;
+    assign w_lkc_ok = (w_lkc_why == '0);
+    always_comb begin
+        logic [23:0] e0, e1;
+        e0 = x_tag0[w_lk_s];
+        e1 = x_tag1[w_lk_s];
+        w_lkc_why = '0;
+        if ((x_lk_b || x_lk_c) && (x_tg_mask != 2'b00)) w_lkc_why[0] = 1'b1;
+        if (x_lk_b && ((x_tq[0] != e0) || (x_tq[1] != e1))) w_lkc_why[1] = 1'b1;
+        if (x_lk_c) begin
+            if ((x_c_tv != {e1[23], e0[23]}) || (x_c_td != {e1[22], e0[22]})
+                || (x_c_tags != {e0[21:0], e1[21:0]})) w_lkc_why[2] = 1'b1;
+            if (x_c_hit != ((e0[23] && (e0[21:0] == w_lk_t)) || (e1[23] && (e1[21:0] == w_lk_t))))
+                w_lkc_why[3] = 1'b1;
+            if (x_c_hit && (x_c_hway ? !(e1[23] && (e1[21:0] == w_lk_t)) : !(e0[23] && (e0[21:0] == w_lk_t))))
+                w_lkc_why[3] = 1'b1;
+            if (x_c_hit && (x_c_hdirty != (x_c_hway ? e1[22] : e0[22]))) w_lkc_why[3] = 1'b1;
+            for (int m = 0; m < 2; m++)
+                if (x_m_busy[m] && ((x_c_meq[m] != (x_m_line[m] == x_lk_line)) || (x_c_mset[m] != (x_m_set[m] == w_lk_s))))
+                    w_lkc_why[4] = 1'b1;
+            if (x_vic_busy && ((x_c_veq != (x_vic_line == x_lk_line)) || (x_c_vset != (x_vic_set == w_lk_s))))
+                w_lkc_why[5] = 1'b1;
+            for (int q = 0; q < 2; q++) begin
+                if (w_wsq_own[q] && (x_c_inws[q] != ((x_lk_line >= x_ws_lo[q]) && (x_lk_line <= x_ws_hi[q]))))
+                    w_lkc_why[6] = 1'b1;
+                if ((x_ws_st[q] == 3'd3) && (x_c_wsset[q] != (x_ws_set[q] == w_lk_s))) w_lkc_why[7] = 1'b1;
+                if (w_wsq_own[q] && (x_lk_kind == 2'd0)
+                    && (x_c_ovws_rt[q] != f_ovl(x_rt_lo[x_lk_e], x_rt_hi[x_lk_e], x_ws_lo[q], x_ws_hi[q])))
+                    w_lkc_why[8] = 1'b1;
+            end
+            if (w_rs_own && (x_c_inrs != ((x_lk_line >= x_rs_lo) && (x_lk_line <= x_rs_hi)))) w_lkc_why[9] = 1'b1;
+            if (w_rs_own && (x_lk_kind == 2'd1)
+                && (x_c_ovws_rs != f_ovl(x_ws_lo[x_lk_ws], x_ws_hi[x_lk_ws], x_rs_lo, x_rs_hi))) w_lkc_why[10] = 1'b1;
+            if (w_wsq_own[!x_lk_ws] && (x_lk_kind == 2'd1)
+                && (x_c_ovws_ws != f_ovl(x_ws_lo[x_lk_ws], x_ws_hi[x_lk_ws], x_ws_lo[!x_lk_ws], x_ws_hi[!x_lk_ws])))
+                w_lkc_why[11] = 1'b1;
+        end
+        if (x_lk_c && (x_lk_kind == 2'd0)
+            && ((x_c_cls != x_rt_cls[x_lk_e]) || (x_c_lo != x_rt_lo[x_lk_e]) || (x_c_hi != x_rt_hi[x_lk_e])))
+            w_lkc_why[15] = 1'b1;
+        // the looked-up line is the requester's
+        if ((x_lk_b || x_lk_c) && (x_lk_kind == 2'd0) && (x_lk_line != x_rt_lo[x_lk_e])) w_lkc_why[12] = 1'b1;
+        if ((x_lk_b || x_lk_c) && (x_lk_kind == 2'd1)
+            && (x_lk_line != ((x_ws_st[x_lk_ws] == 3'd2) ? x_ws_cur[x_lk_ws] : x_ws_lo[x_lk_ws]))) w_lkc_why[13] = 1'b1;
+        if ((x_lk_b || x_lk_c) && (x_lk_kind == 2'd2) && (x_lk_line != x_rs_cur)) w_lkc_why[14] = 1'b1;
+    end
+
+    // read-table entries: an active entry is a hit, a fill or a pass; an
+    // inactive one holds no beats and no job; a hit job (queued, started)
+    // belongs to an active hit entry of at most 8 beats; one job runs at a
+    // time and its presented beats are those captured plus the one in
+    // capture; a busy MSHR names a live fill entry whose memory count is
+    // the MSHR's beat count (8 once the fill errored)
+    logic [15:0] w_ent_why;   // (bit 13: below)
+    logic        w_ent_ok;
+    assign w_ent_ok = (w_ent_why == '0);
+    always_comb begin
+        logic [1:0] n_hs;
+        w_ent_why = '0;
+        n_hs = '0;
+        for (int e = 0; e < 3; e++) begin
+            logic hq;
+            hq = x_hq[e];
+            if (x_rt_vld[e] && !x_rt_act[e]
+                && ((x_rt_mcnt[e] != 9'd0) || (x_rt_kout[e] != 9'd0) || (x_rt_hcnt[e] != 4'd0)
+                    || hq || x_rt_hs[e] || x_rt_src[e] || x_rt_pass[e])) w_ent_why[0] = 1'b1;
+            if (x_rt_src[e] && x_rt_pass[e]) w_ent_why[1] = 1'b1;
+            if ((hq && !(x_rt_vld[e] && x_rt_act[e] && x_rt_src[e])) || (x_rt_hs[e] && !hq)) w_ent_why[2] = 1'b1;
+            // a started job is presenting or capturing
+            if (x_rt_hs[e] && !((x_he_act && (32'(x_he_e) == e)) || (x_he_cap && (32'(x_he_cap_e) == e))))
+                w_ent_why[2] = 1'b1;
+            if (x_rt_vld[e] && x_rt_src[e] && (x_rt_len[e] > 8'd7)) w_ent_why[3] = 1'b1;
+            n_hs = n_hs + 2'(x_rt_hs[e]);
+            if (x_rt_vld[e] && x_rt_src[e]) begin
+                logic [3:0] pres;
+                pres = !hq ? (4'(x_rt_len[e]) + 4'd1)
+                     : !x_rt_hs[e] ? 4'd0
+                     : (x_he_act && (32'(x_he_e) == e)) ? 4'(x_he_k) : (4'(x_rt_len[e]) + 4'd1);
+                if (pres != x_rt_hcnt[e] + 4'(x_he_cap && (32'(x_he_cap_e) == e))) w_ent_why[4] = 1'b1;
+                if (x_rt_kout[e] > 9'(x_rt_hcnt[e])) w_ent_why[5] = 1'b1;
+            end
+            if (x_rt_vld[e] && x_rt_act[e] && !x_rt_src[e] && (x_rt_hcnt[e] != 4'd0)) w_ent_why[6] = 1'b1;
+        end
+        if (n_hs > 2'd1) w_ent_why[7] = 1'b1;
+        if (x_he_act && ((x_he_e > 2'd2) || !x_rt_hs[x_he_e] || (8'(x_he_k) > x_rt_len[x_he_e]) || (x_he_k == 3'd0)))
+            w_ent_why[8] = 1'b1;
+        if (x_he_cap && ((x_he_cap_e > 2'd2) || !x_rt_hs[x_he_cap_e]
+                         || (x_he_cap_last != (8'(x_he_cap_k) == x_rt_len[x_he_cap_e]))
+                         || (4'(x_he_cap_k) != x_rt_hcnt[x_he_cap_e])))
+            w_ent_why[9] = 1'b1;
+        if (x_he_act && x_he_cap && (x_he_cap_e != x_he_e)) w_ent_why[9] = 1'b1;
+        for (int m = 0; m < 2; m++)
+            if (x_m_busy[m] && !x_m_inv[m]) begin
+                logic [1:0] ent;
+                ent = x_m_ent[m];
+                if ((ent > 2'd2) || !x_rt_vld[ent] || !x_rt_act[ent] || x_rt_src[ent] || x_rt_pass[ent]) w_ent_why[10] = 1'b1;
+                if (x_rt_mcnt[ent] != 9'(x_m_beat[m])) w_ent_why[11] = 1'b1;
+                if (x_m_busy[!m] && !x_m_inv[!m] && (x_m_ent[!m] == ent)) w_ent_why[12] = 1'b1;
+            end
+        for (int e = 0; e < 3; e++)
+            if (x_rt_vld[e]) begin
+                logic [2:0] st, msk, wk;
+                st  = x_rt_addr[e][5:3];
+                msk = (x_rt_burst[e] == 2'd2) ? x_rt_len[e][2:0] : 3'b111;
+                wk  = st + x_rt_kout[e][2:0];
+                if (!f_legal(x_rt_addr[e], x_rt_len[e], x_rt_size[e], x_rt_burst[e])) w_ent_why[14] = 1'b1;
+                if (x_rt_cls[e] != f_pk_rd_cls(x_rt_addr[e][5:0], x_rt_len[e], x_rt_size[e], x_rt_burst[e], x_rt_cache[e]))
+                    w_ent_why[14] = 1'b1;
+                if ({x_rt_lo[e], x_rt_hi[e]} != f_pk_span(x_rt_addr[e], x_rt_len[e], x_rt_size[e], x_rt_burst[e]))
+                    w_ent_why[14] = 1'b1;
+                if (x_rt_wd[e] != ((st & ~msk) | (wk & msk))) w_ent_why[14] = 1'b1;
+                if (x_rt_act[e] && !x_rt_src[e] && !x_rt_pass[e]) begin
+                    // a fill: a whole line, 8 beats in line order; every word
+                    // sent upstream is among those in
+                    if ((x_rt_len[e] != 8'd7) || (x_rt_size[e] != 3'd3) || (x_rt_kout[e] > 9'd8)
+                        || (x_rt_mcnt[e] > 9'd8)) w_ent_why[15] = 1'b1;
+                    if ((x_rt_burst[e] == 2'd1) && (st != 3'd0)) w_ent_why[15] = 1'b1;
+                    if ((x_rt_mcnt[e] < 9'd8) && (x_rt_kout[e] != 9'd0)
+                        && (9'(st) + x_rt_kout[e] > x_rt_mcnt[e])) w_ent_why[15] = 1'b1;
+                end
+                if (x_rt_act[e] && x_rt_pass[e] && (x_rt_mcnt[e] > 9'(x_rt_len[e]) + 9'd1)) w_ent_why[15] = 1'b1;
+            end
+        // a fill entry still taking beats has its MSHR
+        for (int e = 0; e < 3; e++)
+            if (x_rt_vld[e] && x_rt_act[e] && !x_rt_src[e] && !x_rt_pass[e] && (x_rt_mcnt[e] < 9'd8)
+                && !((x_m_busy[0] && !x_m_inv[0] && (x_m_ent[0] == 2'(e)))
+                     || (x_m_busy[1] && !x_m_inv[1] && (x_m_ent[1] == 2'(e)))))
+                w_ent_why[13] = 1'b1;
+    end
+
+    // memory read beats: the j-th beat of read i in the R skid is beat
+    // (count taken by ctrl) + j of its burst -- an MSHR's beat count, the
+    // pass entry's memory count -- with RLAST exactly on the burst's last;
+    // memory's record has counted those plus the ones in the skid (a fill
+    // is 8 beats)
+    logic [7:0] w_rb_why;
+    logic       w_rb_ok;
+    assign w_rb_ok = (w_rb_why == '0);
+    always_comb begin
+        w_rb_why = '0;
+        for (int i = 0; i < 3; i++) begin
+            logic       own;
+            logic [8:0] base, len;
+            logic [3:0] jn;
+            own  = (i < 2) ? (x_m_busy[i] && x_m_ar[i] && !x_m_inv[i]) : (x_rs_st == 2'd3);
+            base = (i < 2) ? 9'(x_m_beat[i]) : x_rt_mcnt[x_rs_ent];
+            len  = (i < 2) ? 9'd7 : 9'(x_rt_len[x_rs_ent]);
+            jn = '0;
+            if (own) begin
+                for (int k = 0; k < 4; k++)
+                    if ((4'(k) < x_sk_cnt[3]) && (32'(x_rsk[k][69:68]) == i)) begin
+                        if (x_rsk[k][1] != (base + 9'(jn) == len)) w_rb_why[0] = 1'b1;
+                        jn = jn + 4'd1;
+                    end
+                if (r_mr_act[i] && ((9'(r_mr_k[i]) != base + 9'(jn)) || (9'(r_mr_len[i]) != len)))
+                    w_rb_why[1] = 1'b1;
+                if (base + 9'(jn) > len + 9'd1) w_rb_why[2] = 1'b1;
+                // AR not yet at memory: nothing received
+                begin
+                    logic pre;
+                    pre = x_ar_vld && (x_ar_pass ? (i == 2) : ((i < 2) && (32'(x_ar_m) == i)));
+                    for (int k = 0; k < 2; k++)
+                        if ((4'(k) < x_sk_cnt[2]) && (32'(x_arsk[k][63:62]) == i)) pre = 1'b1;
+                    if (pre && ((base != 9'd0) || (jn != 4'd0))) w_rb_why[3] = 1'b1;
+                end
+            end
+        end
+    end
+
+    // T2: a dirty copy of A's line leaving the array. A registered tag write
+    // that evicts it is pending exactly when the victim entry was reserved
+    // for A's line in the verdict cycle (r_rsv_a); a victim entry of A's
+    // line is then pending write-back (g_vpend) until memory's BRESP, which
+    // waits in the B skid for a cycle; memory's write record of the victim
+    // entry, and its AW in the AW skid, carry the victim's line
+    logic [7:0] w_t2_why;
+    logic       w_t2_ok;
+    assign w_t2_ok = (w_t2_why == '0);
+    always_comb begin
+        logic ev, bpend;
+        ev = 1'b0;
+        for (int w = 0; w < 2; w++)
+            if (x_tg_mask[w] && (x_tg_set == SA) && g_held[w] && g_dirty[w]
+                && !(x_tg_valid && (x_tg_tag == TA) && x_tg_dirty)) ev = 1'b1;
+        bpend = ((x_sk_cnt[6] >= 4'd1) && (x_bsk[0][4:3] == 2'd0)) || ((x_sk_cnt[6] >= 4'd2) && (x_bsk[1][4:3] == 2'd0));
+        w_t2_why = '0;
+        if (ev != r_rsv_a) w_t2_why[0] = 1'b1;
+        if (r_rsv_a && !(x_vic_busy && (x_vic_line == LA))) w_t2_why[1] = 1'b1;
+        if (x_vic_busy && (x_vic_line == LA) && (32'(g_vpend) + 32'(r_rsv_a) + 32'(bpend) != 1)) w_t2_why[2] = 1'b1;
+        if (g_vpend && !(x_vic_busy && (x_vic_line == LA))) w_t2_why[3] = 1'b1;
+        if (r_mw_act[0] && ((r_mw_addr[0] != {x_vic_line, 6'd0}) || (r_mw_len[0] != 8'd7)
+                            || (r_mw_size[0] != 3'd3) || (r_mw_burst[0] != 2'd1))) w_t2_why[4] = 1'b1;
+        for (int k = 0; k < 2; k++)
+            if ((4'(k) < x_sk_cnt[4]) && (x_awsk[k][63:62] == 2'd0)
+                && ((x_awsk[k][61:30] != {x_vic_line, 6'd0}) || (x_awsk[k][29:22] != 8'd7)
+                    || (x_awsk[k][21:19] != 3'd3) || (x_awsk[k][18:17] != 2'd1))) w_t2_why[5] = 1'b1;
+    end
+
+    // pass / end-point accesses: the read slot's range is its entry's span;
+    // a walk's cursor stays in its range; a slot that owns lines it has
+    // walked (or a pass line, a miss at its verdict) covers no copy of A's
+    // line -- none in the array, no MSHR, no victim entry; memory's record
+    // of the pass write, and its AW in the AW skid, carry the W_MEMB slot's
+    // burst
+    logic [7:0] w_dev_why;
+    logic       w_dev_ok;
+    assign w_dev_ok = (w_dev_why == '0);
+    always_comb begin
+        logic none, cov;
+        logic qs;
+        none = (w_held_eff == 2'b00) && !(x_m_busy[0] && (x_m_line[0] == LA))
+            && !(x_m_busy[1] && (x_m_line[1] == LA)) && !(x_vic_busy && (x_vic_line == LA));
+        w_dev_why = '0;
+        if ((x_rs_st != 2'd0) && ((x_rs_lo != x_rt_lo[x_rs_ent]) || (x_rs_hi != x_rt_hi[x_rs_ent])))
+            w_dev_why[0] = 1'b1;
+        if ((x_rs_st == 2'd1) && !((x_rs_lo <= x_rs_cur) && (x_rs_cur <= x_rs_hi))) w_dev_why[1] = 1'b1;
+        cov = (((x_rs_st == 2'd2) || (x_rs_st == 2'd3)) && (x_rs_lo <= LA) && (LA <= x_rs_hi))
+           || ((x_rs_st == 2'd1) && (x_rs_lo <= LA) && (LA < x_rs_cur));
+        if (cov && !none) w_dev_why[2] = 1'b1;
+        for (int i = 0; i < 2; i++) begin
+            if ((x_ws_st[i] == 3'd2) && !((x_ws_lo[i] <= x_ws_cur[i]) && (x_ws_cur[i] <= x_ws_hi[i])))
+                w_dev_why[3] = 1'b1;
+            cov = (((x_ws_st[i] == 3'd4) || (x_ws_st[i] == 3'd5)) && (x_ws_lo[i] <= LA) && (LA <= x_ws_hi[i]))
+               || ((x_ws_st[i] == 3'd2) && (x_ws_lo[i] <= LA) && (LA < x_ws_cur[i]));
+            if (cov && !none) w_dev_why[4] = 1'b1;
+        end
+        qs = (x_ws_st[1] == 3'd5);
+        if (r_mw_act[1] && ((r_mw_addr[1] != x_ws_addr[qs]) || (r_mw_len[1] != x_ws_len[qs])
+                            || (r_mw_size[1] != x_ws_size[qs]) || (r_mw_burst[1] != x_ws_burst[qs]))) w_dev_why[5] = 1'b1;
+        for (int k = 0; k < 2; k++)
+            if ((4'(k) < x_sk_cnt[4]) && (x_awsk[k][63:62] == 2'd1)
+                && ((x_awsk[k][61:30] != x_ws_addr[qs]) || (x_awsk[k][29:22] != x_ws_len[qs])
+                    || (x_awsk[k][21:19] != x_ws_size[qs]) || (x_awsk[k][18:17] != x_ws_burst[qs])))
+                w_dev_why[6] = 1'b1;
+    end
+
+    // the fence and the victim copy: an MSHR past its victim job, or a
+    // write slot allowed to write (go), has no hit job naming its {set,
+    // way}; a victim entry not yet copied shares its {set, way} only with
+    // the MSHR or write slot whose verdict evicted it, which has not passed
+    // its victim job yet
+    logic [7:0] w_fen_why;
+    logic       w_fen_ok;
+    assign w_fen_ok = (w_fen_why == '0);
+    always_comb begin
+        w_fen_why = '0;
+        for (int e = 0; e < 3; e++)
+            if (x_hq[e]) begin
+                for (int m = 0; m < 2; m++)
+                    if (x_m_busy[m] && x_m_vd[m] && (x_hset[e] == x_m_set[m]) && (x_hway[e] == x_m_way[m]))
+                        w_fen_why[0] = 1'b1;
+                for (int q = 0; q < 2; q++)
+                    if ((x_ws_st[q] == 3'd3) && x_ws_go[q] && (x_hset[e] == x_ws_set[q]) && (x_hway[e] == x_ws_way[q]))
+                        w_fen_why[1] = 1'b1;
+            end
+        if (x_vic_busy && !x_vic_copied) begin
+            for (int m = 0; m < 2; m++)
+                if (x_m_busy[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way) && !(x_m_vh[m] && !x_m_vd[m]))
+                    w_fen_why[2] = 1'b1;
+            for (int q = 0; q < 2; q++)
+                if ((x_ws_st[q] == 3'd3) && (x_ws_set[q] == x_vic_set) && (x_ws_way[q] == x_vic_way)
+                    && !(x_ws_vh[q] && !x_ws_go[q]))
+                    w_fen_why[3] = 1'b1;
+            // its way is invalid (an end-point walk's eviction) or holds the
+            // evicting owner's line
+            begin
+                logic [23:0] ent;
+                logic        own;
+                ent = x_vic_way ? w_eff1[x_vic_set] : w_eff0[x_vic_set];
+                own = 1'b0;
+                for (int m = 0; m < 2; m++)
+                    if (x_m_busy[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way)) own = 1'b1;
+                for (int q = 0; q < 2; q++)
+                    if ((x_ws_st[q] == 3'd3) && (x_ws_set[q] == x_vic_set) && (x_ws_way[q] == x_vic_way)) own = 1'b1;
+                if (ent[23] && !own) w_fen_why[4] = 1'b1;
+            end
+        end
+    end
+
+    // memory R stalls: r_blk counts the consecutive cycles a fill beat at
+    // the R skid's head was refused (the write slot held the array port),
+    // r_blk_d is that count a cycle late. A refused run is the head write
+    // slot's piece (priority held, each refusal one array beat), so at most
+    // 8; a port stall follows a refused cycle, so it is bounded by r_blk_d;
+    // a full skid that is not ready was refused in the last cycle.
+    logic [3:0] r_blk, r_blk_d;
+    always_ff @(posedge clk) begin
+        if (!aresetn) begin
+            r_blk <= '0; r_blk_d <= '0;
+        end else begin
+            r_blk   <= (x_f_rvalid && (x_f_rid < 2'd2) && !x_f_rready && (r_blk != 4'hf)) ? r_blk + 4'd1
+                     : (x_f_rvalid && (x_f_rid < 2'd2) && !x_f_rready) ? r_blk : 4'd0;
+            r_blk_d <= r_blk;
+        end
+    end
+    logic [7:0] w_fst_why;
+    logic       w_fst_ok;
+    assign w_fst_ok = (w_fst_why == '0);
+    always_comb begin
+        w_fst_why = '0;
+        if ((r_blk > 4'd8) || (r_blk_d > 4'd8)) w_fst_why[0] = 1'b1;
+        if (x_wp_prio && !((x_ws_st[x_wd] == 3'd3) && x_ws_go[x_wd])) w_fst_why[1] = 1'b1;
+        if ((r_blk != 4'd0) && x_wp_prio && (4'(x_ws_k[x_wd]) < r_blk)) w_fst_why[2] = 1'b1;
+        if (!r_long_pass && (r_fstall != 5'd0) && (r_fstall > 5'(r_blk_d))) w_fst_why[3] = 1'b1;
+        if (!r_long_pass && !x_sk_wr[3] && (x_sk_cnt[3] == 4'd4) && (r_blk != r_blk_d + 4'd1)) w_fst_why[4] = 1'b1;
+    end
+
+    // MSHR victim ghosts: past its victim job an MSHR with a victim has
+    // seen that victim copied; before it, the victim entry still holds it
+    // or it was copied already (the entry can drain before a fenced vd)
+    logic w_far_ok;
+    always_comb begin
+        w_far_ok = 1'b1;
+        for (int m = 0; m < 2; m++)
+            if (x_m_busy[m] && x_m_vh[m] && r_mb_d[m]) begin   // (the ghost follows the allocation by a cycle)
+                if (x_m_vd[m] && !g_mvc[m]) w_far_ok = 1'b0;
+                if (!x_m_vd[m] && !(g_mv[m] && x_vic_busy) && !g_mvc[m]) w_far_ok = 1'b0;
+            end
+    end
+
+`ifdef MRAM_X
+    // no buffered response is EXOKAY: memory's EXOKAY is mapped to OKAY as a
+    // beat enters the response table's memory buffer, hits answer OKAY
+    logic w_resp_ok;
+    always_comb begin
+        w_resp_ok = 1'b1;
+        // (live words only: the buffer is not reset) a fill's words already
+        // in; a pass read's ring from the beat in the read stage on
+        for (int e = 0; e < 3; e++)
+            if (x_rt_vld[e] && x_rt_act[e] && !x_rt_src[e])
+                for (int k = 0; k < 16; k++) begin
+                    logic live;
+                    if (x_rt_pass[e])
+                        live = (9'(k) >= x_rt_kout[e] - 9'(x_s2_v && (x_s2_e == 2'(e)))) && (9'(k) < x_rt_mcnt[e]);
+                    else
+                        live = (k < 8) && (9'(k) < x_rt_mcnt[e]);
+                    if (live && (x_mram[{2'(e), 3'(k)}][65:64] == 2'b01)) w_resp_ok = 1'b0;
+                end
+        for (int k = 0; k < 2; k++)
+            if ((4'(k) < x_sk_cnt[1]) && (x_ursk[k][2:1] == 2'b01)) w_resp_ok = 1'b0;
+        // a write slot's B response is OKAY, SLVERR or DECERR
+        for (int q = 0; q < 2; q++)
+            if (x_ws_resp[q] == 2'b01) w_resp_ok = 1'b0;
+        // a pass entry sends only beats already in, and its ring holds 8
+        for (int e = 0; e < 3; e++)
+            if (x_rt_vld[e] && x_rt_act[e] && x_rt_pass[e]
+                && ((x_rt_kout[e] > x_rt_mcnt[e]) || (x_rt_mcnt[e] > x_rt_kout[e] + 9'd8)))
+                w_resp_ok = 1'b0;
+        // the read stage reads its entry's buffer at its beat's slot
+        if (x_s2_v) begin
+            logic [1:0] ent;
+            logic [2:0] st, msk, kk;
+            ent = x_s2_e;
+            kk = x_rt_kout[ent][2:0] - 3'd1;
+            st  = x_rt_addr[ent][5:3];
+            msk = (x_rt_burst[ent] == 2'd2) ? x_rt_len[ent][2:0] : 3'b111;
+            if (x_s2_hit != x_rt_src[ent]) w_resp_ok = 1'b0;
+            if ((x_rt_src[ent] || x_rt_pass[ent]) ? (x_s2_slot != kk) : (x_s2_slot != ((st & ~msk) | ((st + kk) & msk))))
+                w_resp_ok = 1'b0;
+        end
+    end
+`endif
+    // ghost: each write slot's beats popped from the W line buffer
+    logic [4:0] r_cons [2];
+    always_ff @(posedge clk)
+        for (int q = 0; q < 2; q++)
+            if (!aresetn) r_cons[q] <= '0;
+            else if (s_aw_hs && (h_wa == 1'(q))) r_cons[q] <= '0;
+            else if (x_wf_pop && (x_wd == 1'(q))) r_cons[q] <= r_cons[q] + 5'd1;
+    // the W line buffer: well formed; it holds the head slot's (r_wd)
+    // remaining beats, then the other slot's, each beat's WLAST that of its
+    // index; a slot consumes beats only as the head, in W_ARR (one per
+    // array beat) or W_MEMB (to the sequencer), and answers B once all are
+    // consumed; a W_MEMB slot still sending owes memory its WLAST
+    logic [15:0] w_wbuf_why;
+    logic        w_wbuf_ok;
+    assign w_wbuf_ok = (w_wbuf_why == '0);
+    always_comb begin
+        logic [4:0] cnt, rem [2];
+        logic       wrap;
+        w_wbuf_why = '0;
+        wrap = x_wb_wp[4] != x_wb_rp[4];
+        cnt  = wrap ? (5'(x_wb_wp[3:0]) + 5'd16 - 5'(x_wb_rp[3:0])) : (5'(x_wb_wp[3:0]) - 5'(x_wb_rp[3:0]));
+        if (wrap ? (x_wb_wp[3:0] > x_wb_rp[3:0]) : (x_wb_wp[3:0] < x_wb_rp[3:0])) w_wbuf_why[0] = 1'b1;
+        if (x_wb_full != (cnt == 5'd16)) w_wbuf_why[1] = 1'b1;
+        if (x_wb_empty != (cnt == 5'd0)) w_wbuf_why[2] = 1'b1;
+        for (int q = 0; q < 2; q++) begin
+            rem[q] = r_uw_open[q] ? (5'(r_uw_k[q]) - r_cons[q]) : 5'd0;
+            if (r_uw_open[q]) begin
+                if (!f_legal(r_uw_addr[q], r_uw_len[q], r_uw_size[q], r_uw_burst[q])) w_wbuf_why[3] = 1'b1;
+                if (r_uw_k[q] > r_uw_len[q] + 8'd1) w_wbuf_why[3] = 1'b1;
+                if (r_uw_wdone[q] != (r_uw_k[q] == r_uw_len[q] + 8'd1)) w_wbuf_why[4] = 1'b1;
+                if (8'(r_cons[q]) > r_uw_k[q]) w_wbuf_why[5] = 1'b1;
+                if (x_ws_len[q] != r_uw_len[q]) w_wbuf_why[6] = 1'b1;
+                // consumption by state
+                if (((x_ws_st[q] == 3'd1) || (x_ws_st[q] == 3'd2) || (x_ws_st[q] == 3'd4))
+                    && (r_cons[q] != 5'd0)) w_wbuf_why[7] = 1'b1;
+                if ((x_ws_st[q] == 3'd3) && ((r_uw_len[q] > 8'd7) || (5'(x_ws_k[q]) != r_cons[q])))
+                    w_wbuf_why[8] = 1'b1;
+                if ((x_ws_st[q] == 3'd6) && (8'(r_cons[q]) != r_uw_len[q] + 8'd1)) w_wbuf_why[9] = 1'b1;
+                // only the head consumes; a non-head slot is untouched or done
+                if ((x_wd != 1'(q)) && (r_cons[q] != 5'd0) && (8'(r_cons[q]) != r_uw_len[q] + 8'd1))
+                    w_wbuf_why[10] = 1'b1;
+                if (x_ws_st[q] == 3'd5) begin
+                    if (((x_sq == 2'd2) && x_sq_pass) != (8'(r_cons[q]) != r_uw_len[q] + 8'd1))
+                        w_wbuf_why[11] = 1'b1;
+                    if ((8'(r_cons[q]) != r_uw_len[q] + 8'd1)
+                        && ((x_wd != 1'(q)) || (r_mw_act[1] && r_mw_wdone[1])
+                            || ((x_sk_cnt[6] >= 4'd1) && (x_bsk[0][4:3] == 2'd1))
+                            || ((x_sk_cnt[6] >= 4'd2) && (x_bsk[1][4:3] == 2'd1))))
+                        w_wbuf_why[12] = 1'b1;
+                end
+            end
+        end
+        if (cnt != rem[x_wd] + rem[!x_wd]) w_wbuf_why[13] = 1'b1;
+        // pointer order: from the oldest open slot (r_wb), AW points past the
+        // open slots, W past those whose beats are all in, the line buffer's
+        // head past those whose beats are all consumed; a younger slot has
+        // no beats until the older's are all in
+        begin
+            logic o, y, oc, yc;
+            logic [1:0] n_open, n_in, n_cons;
+            o = h_wb; y = !h_wb;
+            oc = r_uw_open[o] && (8'(r_cons[o]) == r_uw_len[o] + 8'd1);
+            yc = r_uw_open[y] && (8'(r_cons[y]) == r_uw_len[y] + 8'd1);
+            n_open = !r_uw_open[o] ? 2'd0 : !r_uw_open[y] ? 2'd1 : 2'd2;
+            n_in   = !(r_uw_open[o] && r_uw_wdone[o]) ? 2'd0 : !(r_uw_open[y] && r_uw_wdone[y]) ? 2'd1 : 2'd2;
+            n_cons = !oc ? 2'd0 : !yc ? 2'd1 : 2'd2;
+            if (!r_uw_open[o] && r_uw_open[y]) w_wbuf_why[15] = 1'b1;
+            if ((h_wa != (o ^ n_open[0])) || (h_ww != (o ^ n_in[0])) || (x_wd != (o ^ n_cons[0])))
+                w_wbuf_why[15] = 1'b1;
+            if (r_uw_open[y] && !(r_uw_open[o] && r_uw_wdone[o]) && (r_uw_k[y] != 8'd0))
+                w_wbuf_why[15] = 1'b1;
+            if (r_uw_open[y] && !oc && (r_cons[y] != 5'd0)) w_wbuf_why[15] = 1'b1;
+        end
+        for (int j = 0; j < 16; j++)
+            if (5'(j) < cnt) begin
+                logic [3:0] a;
+                logic       qs;
+                logic [4:0] idx;
+                a = x_wb_rp[3:0] + 4'(j);
+                qs = (5'(j) < rem[x_wd]) ? x_wd : !x_wd;
+                idx = (5'(j) < rem[x_wd]) ? (r_cons[x_wd] + 5'(j)) : (r_cons[!x_wd] + 5'(j) - rem[x_wd]);
+                if (x_wbm[a][0] != (8'(idx) == r_uw_len[qs])) w_wbuf_why[14] = 1'b1;
+            end
+    end
+
+    // upstream writes: the harness trackers are the write slots (pointers,
+    // open, ID)
+    logic w_uw_ok;
+    always_comb begin
+        w_uw_ok = (h_wa == x_wa) && (h_ww == x_ww) && (h_wb == x_wb);
+        for (int q = 0; q < 2; q++) begin
+            if (r_uw_open[q] != (x_ws_st[q] != 3'd0)) w_uw_ok = 1'b0;
+            if (r_uw_open[q] && (r_uw_id[q] != x_ws_id[q])) w_uw_ok = 1'b0;
+            if (x_ws_st[q] == 3'd7) w_uw_ok = 1'b0;
+        end
+    end
+    // upstream W beats: the slot's WLAST flag is the tracker's, and a slot
+    // answers B only once its beats are all in
+    logic w_uww_ok;
+    always_comb begin
+        w_uww_ok = 1'b1;
+        for (int q = 0; q < 2; q++) begin
+            if (r_uw_open[q] && (r_uw_wdone[q] != x_w_lastin[q])) w_uww_ok = 1'b0;
+            if ((x_ws_st[q] == 3'd6) && !x_w_lastin[q]) w_uww_ok = 1'b0;
+        end
+    end
+`endif
+
     // ==================================================================
     // properties
     // ==================================================================
@@ -719,10 +2050,9 @@ module formal_basalt_top (
         end
         if (s_rvalid) ap_rid_out: assert(r_ur_out[s_rid] != 3'd0);
         ap_no_exokay: assert(!(s_rvalid && s_rresp == 2'b01) && !(s_bvalid && s_bresp == 2'b01));
-        // T1: a read beat of A returns the last OKAY write's byte
-        if (w_tr_mine && f_has(w_tr_beat, r_tr_size) && !r_tr_void && !r_up_x
-            && (s_rresp == 2'b00))
-            ap_t1_read: assert(s_rdata[8*A[2:0] +: 8] == r_up_a);
+        // T1 (a read beat of A returns the last OKAY write's byte) is not
+        // proven formally: owner decision 2026-12-05 (header). The ghosts
+        // it read (r_up_a, the read tracker) stay in the harness.
 
         // T3: a same-ID read's beats arrive in order and whole
         if (w_tr_mine) ap_t3_order: assert(s_rlast == (r_tr_k == r_tr_len));
@@ -748,8 +2078,10 @@ module formal_basalt_top (
         if (g_vpend) ap_t2_dirty: assert(w_own_v);
         if (|w_evict_dirty) ap_t2_rsv: assert(r_rsv_a);
         // a drain answered with an error is counted once (VICT_ERR), an
-        // OKAY drain never; the count trails the port by the B skid
-        ap_vict_err: assert((x_cnt_vict_err <= r_verr) && (r_verr - x_cnt_vict_err <= 32'd2));
+        // OKAY drain never; the count trails the port by the B skid. Stated
+        // on the difference: both counters wrap at 2^32, so "count <= r_verr"
+        // fails at the wrap; below 2^32 drains the two forms are the same.
+        ap_vict_err: assert(r_verr - x_cnt_vict_err <= 32'd2);
         // a Device / pass access touching A's line reaches memory only when
         // no copy of the line is held anywhere
         if ((m_ar_hs && (m_arid == 2'd2) && f_touch_a(m_araddr, m_arlen, m_arsize, m_arburst))
@@ -762,8 +2094,11 @@ module formal_basalt_top (
         if (x_da_en && !x_gnt_ws && x_vic_busy && !x_vic_copied
             && (x_vic_set == x_da_addr[6:3]))
             ap_fill_after_vic: assert(!x_da_way[x_vic_way]);
+        // MAS 2.4 / 5.2: a fill AR is never issued before ITS victim is
+        // copied (with one victim entry the entry may already hold the next
+        // eviction's line; that is not this fill's victim)
         if (m_ar_hs && (m_arid < 2'd2) && x_m_vh[m_arid[0]])
-            ap_fill_ar_after_vic: assert(!x_vic_busy || x_vic_copied);
+            ap_fill_ar_after_vic: assert(g_mvc[m_arid[0]]);
         // memory R: behind the house R skid, a fill beat waits only on the
         // write slot's array write; at the port (the skid's ready lags its
         // drain by a cycle) a fill beat waits at most FILL_BEATS cycles,
@@ -788,6 +2123,64 @@ module formal_basalt_top (
                                                         m_awburst}));
         if ($past(m_wvalid && !m_wready))
             ap_mw_stable: assert(m_wvalid && $stable({m_wdata, m_wstrb, m_wlast}));
+    end
+`endif
+`ifdef PROVE_IND
+    // helper invariants for k-induction (unbounded proofs). Each must hold:
+    // it is proven with the property it supports, never assumed.
+    always_ff @(posedge clk) if (aresetn) begin
+        // every gaxi_skid_buffer: count <= DEPTH, valid iff it holds one, not ready when full
+        ap_inv_skid: assert(w_skid_ok);
+        // victim error drains between the port and VICT_ERR = error B's in the B skid + the event register
+        ap_inv_verr: assert((r_verr - x_cnt_vict_err == 32'(w_verr_skid) + 32'(x_cnt_ev[13])));
+        // each read-table entry's overtake count within its bound for the pick's pointer and turn count
+        ap_inv_park: assert(w_park_ok);
+        // each memory read ID is in exactly one place (AR reg, AR skid, memory, last beat in R skid) while its owner has it out; ARs carry their owner's burst
+        ap_inv_mrd:  assert(w_mrd_ok);
+        // each memory write ID is in exactly one place (sequencer AW, AW skid, memory, B in B skid) while its owner has it out; victim ring well formed
+        ap_inv_mwr:  assert(w_mwr_ok);
+        // the harness write trackers are the write slots: pointers, open, ID
+        ap_inv_uw:   assert(w_uw_ok);
+        // a slot's WLAST flag is its tracker's, and it answers B only once its beats are all in
+        ap_inv_uww:  assert(w_uww_ok);
+        // memory W order: the bursts owing W are the harness queue plus the AW skid, one WLAST in the W skid per finished burst
+        ap_inv_wq:   assert(w_wq_ok);
+        // the W line buffer holds the head slot's remaining beats then the other's, WLAST at each burst's last; slots consume in AW order
+        ap_inv_wbuf: assert(w_wbuf_ok);
+        // a write slot's stored AW fields are its tracker's, and its EP / whole / span flags derive from them
+        ap_inv_wsf:  assert(w_wsf_ok);
+        // per upstream read ID: outstanding count = AR skid + live entry + last beats in the R skid; R pick and lookup name live entries
+        ap_inv_rt:   assert(w_rt_ok);
+        // the tracked upstream read is placed in the DUT (draining, its entry, or the AR skid) with its beat count
+        ap_inv_tr:   assert(w_tr_ok);
+        // the pass read: entry live and pass, ring fill + beats in flight = AxLEN + 1, r_long_pass exact
+        ap_inv_pass: assert(w_pass_ok);
+        // one lookup at a time, of a known kind, its requester still waiting for it
+        ap_inv_lk:   assert(w_lk_ok);
+        // tag array: the ghost of A's line is the array; no duplicate tags; MSHR / victim / W_ARR slot lines where they belong
+        ap_inv_tag:  assert(w_tag_ok);
+        // in the verdict cycle the registered compares equal the live ones; the looked-up line is the requester's
+        ap_inv_lkc:  assert(w_lkc_ok);
+        // read-table entries: hit / fill / pass well formed; hit engine and MSHR beat counts agree
+        ap_inv_ent:  assert(w_ent_ok);
+        // memory read beats in the R skid carry the right beat index and RLAST; nothing before the AR reaches memory
+        ap_inv_rb:   assert(w_rb_ok);
+        // a pending eviction of dirty A is exactly r_rsv_a; a victim of A is reserved, pending (g_vpend) or answered; victim AW carries its line
+        ap_inv_t2:   assert(w_t2_ok);
+        // a slot owning walked / pass lines covers no copy of A (array, MSHR, victim); pass-write AW carries its slot's burst
+        ap_inv_dev:  assert(w_dev_ok);
+        // no hit job on a way being written; an uncopied victim's way belongs only to its evicting owner, before its victim job
+        ap_inv_fen:  assert(w_fen_ok);
+        // a refused run of fill beats is one write piece (<= 8); a port stall is bounded by the last cycle's run
+        ap_inv_fst:  assert(w_fst_ok);
+        // an MSHR past its victim job has seen its own victim copied
+        ap_inv_far:  assert(w_far_ok);
+`ifdef MRAM_X
+        // no response-table buffer or upstream R skid beat holds EXOKAY
+        ap_inv_resp: assert(w_resp_ok);
+`endif
+        // the reset window: nothing owned or in flight, only the sweep's tag writes, swept sets invalid
+        ap_inv_rst:  assert(w_cold_ok);
     end
 `endif
 

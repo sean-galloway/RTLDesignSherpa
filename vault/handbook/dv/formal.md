@@ -703,6 +703,46 @@ Cost notes from the same harness (24 + 3 properties, four slots, boolector):
   themselves. Thirty minutes bought three good properties and a clear
   stopping point; BMC at measured depths is the recorded result.
 
+## A chronic BMC timeout: price the assertions before blaming the host, the engine or the environment (2026-12-04)
+
+basalt_top's suite had eight of fifteen tasks time out at 3 h on every run
+since it was written; on 12-04 two more (p_t5, cover) lost results they had
+had on 12-03. Three causes were candidates; each was measured, not assumed:
+
+- **Host load.** `sar -q` over the run window: load 65-115 on 48 cores
+  against 7-16 the night before. Rerun alone on a quiet host, p_t5 passed
+  depth 40 and cover reached 25/25 again. That explained the two new losses
+  and nothing else -- check `sar -q` for the run's window before comparing
+  two runs' depths.
+- **Engine.** p_t1 and p_proto on bitwuzla, yices and abc bmc3 (40 min
+  each): every engine hit the same wall within one step of boolector
+  (cost 2-5x per step from step ~17). bitwuzla bought one step on two tasks
+  and was slower on p_t5. Not the cause.
+- **Environment.** The same model with every assumption and NO assertion
+  reached depth 40 in 1:49, linear per step. The environment and design are
+  cheap; the whole cost is refuting the assertions over every k-step trace.
+
+So the depths 40/52 were never reachable by bounded BMC on that model: the
+end-to-end properties (data at a tracked byte, R order, ID bookkeeping)
+make the solver carry the whole trace. The fix is the proof kind, not the
+budget -- an unbounded proof (abc pdr, which proved 8 of p_proto's 14
+properties in ~9 min, or k-induction with asserted, mutation-checked helper
+invariants), with the bounded task kept as `<task>_bmc`.
+
+Order of probes for a run that "will not finish": `sar -q` for the run
+window; the no-assertion run (minutes); one other engine on the two
+cheapest timed-out tasks; then the proof kind.
+
+Outcome (2026-12-05): every control group proved unbounded in 46-126 s
+each, warm and from reset, with mutation-checked `ap_inv_*` helpers; the
+whole `make all` takes 48 min, against 3 h per task before. The one
+property that did not convert was end-to-end data integrity at a tracked
+byte (T1): its invariants must follow the byte through every RAM it can
+sit in (~17 Kbit here), and six k-induction attempts did not converge. The
+owner took it off formal for FPGA tests. Expect that split on a cache-sized
+DUT: control converts, data through RAM needs an abstraction of each RAM
+(a tracked-address model) or a test.
+
 ## A round bound costs the solver more than a derived one (2026-11-20)
 
 jet-prime's control liveness harness asserted two end-to-end bounds at

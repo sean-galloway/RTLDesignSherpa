@@ -23,7 +23,7 @@
 
 # Formal Properties
 
-`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every result is bounded model checking (BMC) to a stated depth, not an unbounded proof.
+`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every property group is proven unbounded: k-induction with asserted, mutation-checked helper invariants (`ap_inv_*`), or abc pdr. T1 data integrity is not proven formally (owner, 2026-12-05); it is validated by focused FPGA tests if needed.
 
 ## Environment
 
@@ -37,7 +37,6 @@
 
 | Property | States |
 |---|---|
-| `ap_t1_read` | a read beat of `A` (OKAY) equals `up_a` |
 | `ap_t2_dirty` | while a dirty copy of `A`'s line that left the array is not yet written back, the victim entry holds the line |
 | `ap_t2_rsv` | a dirty copy of `A`'s line leaves the array only with a victim reservation of that line in the same cycle |
 | `ap_vict_err` | a drain answered with an error is counted once (`VICT_ERR`), an OKAY drain never |
@@ -57,37 +56,39 @@
 
 : Table 5.2: Formal properties
 
-T4 (after `BRESP`, the array or an owner holds the written bytes) is checked through what it guarantees: `ap_t1_read` fails if a written byte is lost anywhere before a later read of it, and `ap_t2_*` hold a dirty line from the array to memory. T5 is narrower than "one owner of any kind": a slot's range is a claim taken at TAKE_EP before its walk, an MSHR or victim entry can sit inside it, and the walk waits on each; `ap_t5_alloc` and `ap_dev_endpoint` hold the two ends of that.
+T1 and T4 (a read returns the bytes last written; after `BRESP` the array or an owner holds them) are not proven formally. The data invariants on a tracked byte run through the data array, the victim RAM, both R skids, the response table's buffers and the W buffer, about 17 Kbit of RAM; six k-induction attempts did not converge, and the last bounded result (2026-12-03) was clean through step 24 in the full environment and 27 in a narrowed one. They are validated by focused FPGA tests if needed. `ap_t2_*` still hold a dirty line from the array to memory. T5 is narrower than "one owner of any kind": a slot's range is a claim taken at TAKE_EP before its walk, an MSHR or victim entry can sit inside it, and the walk waits on each; `ap_t5_alloc` and `ap_dev_endpoint` hold the two ends of that.
 
 Not proven: the MSHR, victim and write-response time bounds (`ap_mshr_bound`, `ap_vict_bound`, `ap_wr_bound` in the plan). Each needs fairness on memory and on upstream W (a pass write holds the sequencer for its upstream W beats), and the shortest victim lifetime under that fairness (copy, a pass write's beats, AW, 8 W beats, B) is past the depth BMC reaches here. Recorded as cache-ip/basalt-wb-l2 ISSUE-001.
 
 ## Tasks and results
 
-All tasks ran in one sby invocation with a 3-hour budget per proof task (2026-12-02, RTL as committed in cc7577653). "Clean through N" means BMC found no failure up to step N before the budget ran out.
+One run of `make clean; make all` (2026-12-05, flat md5 3f40dca2, the two-slot RTL of ISSUE-005), every target exit 0. k-induction is smtbmc bitwuzla at depth 4 (base case 0..3 plus a 4-step induction step); abc pdr is IC3. "PROVED" is unbounded. The unbounded tasks drop the memory read-data assumption, a wider environment, since no remaining property reads data.
 
 | Task | Properties | Environment | Result |
 |---|---|---|---|
-| `init` | `ap_init_invalid` | cold | PASS, depth 22 |
-| `p_proto` | protocol (14) | warm | clean through step 24 |
-| `p_t1` | `ap_t1_read` | warm | clean through step 21 |
-| `p_t1_deep` | `ap_t1_read` | warm, narrow | clean through step 25 |
-| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | clean through step 32 |
-| `p_verr` | `ap_vict_err` | warm | PASS, depth 52 |
-| `p_t3` | `ap_t3_order` | warm | clean through step 25 |
-| `p_t5` | `ap_t5_*` (4) | warm | PASS, depth 40 |
-| `p_dev` | `ap_dev_endpoint` | warm | clean through step 24 |
-| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic` | warm | clean through step 28 |
-| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PASS, depth 40 |
-| `p_park` | `ap_park_ovt` | warm | PASS, depth 40 |
-| `prove_cold` | all | cold | clean through step 35 (16 steps past the sweep) |
-| `cover` | 24 covers | warm | all reached; the deepest, a drain error, at step 44 |
-| `cover_cold` | 24 covers | cold | 19 reached within depth 40 |
+| `init` | `ap_init_invalid` | cold | PASS, depth 22 (10 s) |
+| `p_proto` | protocol (14) | warm | PROVED, k-induction (112 s) |
+| `p_proto_exokay` | `ap_no_exokay` | warm | PROVED, abc pdr (46 s) |
+| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | PROVED, k-induction (98 s) |
+| `p_verr` | `ap_vict_err` | warm | PROVED, k-induction (99 s) |
+| `p_t3` | `ap_t3_order` | warm | PROVED, k-induction (111 s) |
+| `p_t5` | `ap_t5_*` (4) | warm | PROVED, k-induction (97 s) |
+| `p_dev` | `ap_dev_endpoint` | warm | PROVED, k-induction (100 s) |
+| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic` | warm | PROVED, k-induction (100 s) |
+| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PROVED, k-induction (100 s) |
+| `p_park` | `ap_park_ovt` | warm | PROVED, k-induction (126 s) |
+| `prove_cold` | every property but `ap_no_exokay` (53 asserts with helpers) | cold | PROVED, k-induction (88 s) |
+| `prove_cold_exokay` | `ap_no_exokay`, helper `ap_inv_resp` | cold | PROVED, k-induction (81 s) |
+| `cover` | 24 covers | warm | all reached; the deepest, a drain error, at step 45 (1497 s) |
+| `cover_cold` | 24 covers | cold | all reached within depth 64; the deepest, a drain error, at step 61 (1140 s) |
 
 : Table 5.3: Formal results
 
-The full environment found one over-claim in the harness, not in basalt: `ap_mem_r_free` failed at step 36, a fill beat behind the tail of a 16-beat pass read that sat in the R skid with upstream R stalled. That is the recorded v1 limit; the harness's window for it ended at memory's last beat instead of the read's last beat leaving the skid. With the window corrected, `p_memr` passes to depth 40, and a rerun of the cover reached 22 of 24 in its 90-minute budget (`cp_long_pass_hold` at step 36); the two not reached, the overtake maximum and the drain error, are reached at steps 37 and 44 by the run in the table, whose harness differed only in that window.
+`ap_fill_ar_after_vic` is stated to the MSHR contract (MAS 2.4): a fill's AR waits for its own victim's copy. A first form, "no victim job busy and uncopied at AR time", was reachable-false: the one victim entry can be re-reserved by another set's dirty line after this fill's victim was copied. That form was stricter than the contract, not an RTL fault.
 
-What the depths reach, from the cover steps: a read miss's first beat of `A` at 14, a read hit and a write hit at 21, a dirty line in the victim entry at 24, a walk over a dirty line at 25, and the first drain answered by memory at 44. So `p_t1` checks misses and the first hits in the full environment, and `p_t1_deep` checks further into hits; `ap_vict_err` has its own task because nothing before step 44 exercises it.
+`ap_inv_resp` (no response-table buffer or upstream R skid beat holds EXOKAY) is the helper that closes `ap_no_exokay` from reset; the `MRAM_X` define maps the table's buffer to flops so the helper can name it.
+
+The bounded tasks (`p_*_bmc`, `prove_cold_bmc`) stay in the `.sby` as a trace tool, outside `make all`; every group they bound is proven above.
 
 Covers: every verdict on both slots (HIT, ALLOC, PASS, TAKE_EP, WAIT, walk clean, walk dirty, walk next), a tracked read beat of `A`, both B channels, an errored fill, a drain error, a fill stalled by the write port, a dirty copy of `A`'s line in the victim entry, a Device access to `A`'s line, a full read table, a fallback victim choice, an entry passed the full `ap_park_ovt` bound, and a fill held more than 8 cycles behind a long pass read (`cp_long_pass_hold`).
 
@@ -97,7 +98,6 @@ Every property was checked against a mutant of the flat (the RTL tree is never e
 
 | Property | Mutant | Environment | Fails at step |
 |---|---|---|---|
-| `ap_t1_read` | fill data forwarded to the read table with bit 0 flipped | window | 14 |
 | `ap_t2_dirty` | the victim entry freed when its copy completes, not at memory's B | window, narrow | 35 |
 | `ap_t2_rsv` | no victim reservation for an allocation that evicts a dirty line | window | 23 |
 | `ap_vict_err` | every drain counted as an error | window, depth 52 | 46 |
@@ -126,6 +126,9 @@ Every property was checked against a mutant of the flat (the RTL tree is never e
 | `ap_bid` | BID taken from the younger slot (ISSUE-005) | window | 13 |
 | `ap_rid_out` | RID with bit 0 flipped | window | 14 |
 | `ap_no_exokay` | BRESP with bit 0 forced | window | 13 |
+| `ap_no_exokay` | memory's SLVERR on R passed up as EXOKAY | cold, k-induction | 16 |
+| `ap_inv_resp` | memory's SLVERR on R passed up as EXOKAY | cold, k-induction | 14 |
+| `ap_inv_resp` | memory's SLVERR on B passed up as EXOKAY | cold, k-induction | 13 |
 | `ap_r_stable` | skid payload bit 0 flips when a beat arrives behind a waiting head | window | 15 |
 | `ap_b_stable` | BRESP bit 0 follows the lookup cycle | window | 14 |
 | `ap_mar_stable` | skid payload flips when the skid holds two entries | window | 13 |
@@ -134,4 +137,4 @@ Every property was checked against a mutant of the flat (the RTL tree is never e
 
 : Table 5.4: Mutants
 
-The mutants ran on the first run's environment, every burst inside two sets with `AxLEN` at most 7 ("window"); "narrow" adds `p_t1_deep`'s limits (one upstream ID, full-width beats, OKAY only). A kill in any sound sub-environment shows the property catches the fault; the full-environment tasks above remain the proofs. Two mutants were not killed within their budget, and each property has another mutant that is: a write's array merge ignoring its strobes (`ap_t1_read`; it needs a fill, a partial write hit and then a read, past step 26 in 90 minutes), and the write port's fill-priority counter removed (`ap_mem_r_free`; equivalent there, since a write piece is at most one line, 8 beats, which the bound already allows).
+The mutants ran on the first run's environment, every burst inside two sets with `AxLEN` at most 7 ("window"); "narrow" adds one upstream ID, full-width beats and OKAY-only memory. A kill in any sound sub-environment shows the property catches the fault; the full-environment tasks above remain the proofs. One mutant was not killed within its budget, and its property has another mutant that is: the write port's fill-priority counter removed (`ap_mem_r_free`; equivalent there, since a write piece is at most one line, 8 beats, which the bound already allows). Every `ap_inv_*` helper was mutation-checked the same way before it was used.

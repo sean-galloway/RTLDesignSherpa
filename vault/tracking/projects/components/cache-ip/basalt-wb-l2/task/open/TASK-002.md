@@ -24,3 +24,11 @@ Scope, to settle when started:
 
 DDR2 work stays on rig (b); gabbro is the DDR3 product controller (owner
 decision 2026-12-03), and this task does not change gabbro.
+
+**Scope widened (owner, 2026-12-04).** Not only the larger caches: cache-ip's
+board work as a whole moves to the Genesys2 with gabbro. gabbro is not fully
+tuned, but its first cut performs well, and the Kintex-7 gives more timing
+margin and far more space than the Nexys A7. The riscv-ip work is to follow
+the same move later (its own area). Order: after the basalt formal timeouts
+are root-caused and fixed (owner: they come before anything else), then the
+observer work after ISSUE-005, then this task.

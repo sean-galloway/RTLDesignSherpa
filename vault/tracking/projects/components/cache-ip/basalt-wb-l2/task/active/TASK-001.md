@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 done 2026-12-03 (cost; ISSUE-004 filed); ISSUE-002 and ISSUE-004 closed 2026-12-03 (the early write lookup; four timing cuts; both rigs rebuilt and re-run; formal suite in); open: ISSUE-001, ISSUE-005
+**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 done 2026-12-03 (cost; ISSUE-004 filed); ISSUE-002 and ISSUE-004 closed 2026-12-03 (the early write lookup; four timing cuts; both rigs rebuilt and re-run; formal suite in); ISSUE-005 closed 2026-12-05 (two write slots; formal unbounded, T1 off formal by owner decision); open: ISSUE-001
 **Owner:** TBD
 
 Filed 2026-12-02 when the owner said "continue" after the PRD's D1-D12
@@ -945,3 +945,21 @@ tallied and read by the host, after ISSUE-005's two write slots.
   counter-ID rows at 256 KB and 1 MB, the only rows with drop reports (2
   and 6): the observer dropped events under that load and reported them,
   as it is built to.
+
+## Formal: every property group unbounded; T1 off formal (2026-12-05)
+
+The suite's chronic 3 h BMC timeouts were the proof kind (handbook
+[[formal]], "A chronic BMC timeout"). Every property group now has an
+unbounded proof on the two-slot RTL (flat 3f40dca2), k-induction with
+mutation-checked `ap_inv_*` helpers or abc pdr, warm and from the
+unmodified reset; cold `ap_no_exokay` closed with the helper `ap_inv_resp`.
+T1 data integrity is out of formal by the owner's decision: validated by
+focused FPGA tests if needed (six k-induction attempts with data invariants
+on a tracked byte did not converge; last bounded result clean through 24 /
+27). `cover_cold` runs to depth 64 and reaches all 24 covers.
+
+| Check | Result |
+|---|---|
+| `make clean; make all` (20:10-20:58, harness md5 1ab792de) | every target rc 0: init PASS 22; ten warm groups PROVED (46-126 s); prove_cold, prove_cold_exokay PROVED (88 s, 81 s); cover 24/24 (deepest 45); cover_cold 24/24 in depth 64 (deepest 61) |
+
+Per-task detail: `basalt_top.sby` header and MAS 5.2. ISSUE-005 closed.
