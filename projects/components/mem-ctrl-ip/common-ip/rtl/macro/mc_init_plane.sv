@@ -36,6 +36,9 @@ module mc_init_plane
     parameter int NUM_RANKS = 1,
     parameter int NUM_BANKS = 8,
     parameter int ROW_WIDTH = 14,
+    // mc_xddr2_init_sequencer RESTART_QUIESCE (memory-controllers MC-041):
+    // a runtime restart waits for quiesce_done_i. 0 = bit-identical.
+    parameter bit RESTART_QUIESCE = 1'b0,
     parameter int BKW       = $clog2(NUM_BANKS)
 ) (
     input  logic                 mc_clk,
@@ -64,6 +67,10 @@ module mc_init_plane
     // Re-run the JEDEC chain without a controller reset (CTRL.init_force_
     // restart rising edge).
     input  logic                 init_restart_i,
+    // RESTART_QUIESCE only (unread otherwise): the core's all-closed /
+    // nothing-in-flight condition, and the mode's runtime enable
+    input  wire logic            quiesce_done_i       = 1'b1,
+    input  wire logic            restart_quiesce_en_i = 1'b1,
 
     // ---- DFI PHY init handshake ----
     output logic                 dfi_init_start_o,
@@ -90,7 +97,8 @@ module mc_init_plane
 
     mc_xddr2_init_sequencer #(
         .ROW_WIDTH (ROW_WIDTH),
-        .NUM_BANKS (NUM_BANKS)
+        .NUM_BANKS (NUM_BANKS),
+        .RESTART_QUIESCE(RESTART_QUIESCE)
     ) u_init (
         .mc_clk             (mc_clk),
         .mc_rst_n           (mc_rst_n),
@@ -108,6 +116,8 @@ module mc_init_plane
         .lp_mr2_op_i        (lp_mr2_op_i),
         .lp_mr3_op_i        (lp_mr3_op_i),
         .init_restart_i     (init_restart_i),
+        .quiesce_done_i     (quiesce_done_i),
+        .restart_quiesce_en_i(restart_quiesce_en_i),
         .dfi_init_start_o   (dfi_init_start_o),
         .dfi_init_complete_i(dfi_init_complete_i),
         .mr_seq_we_o        (w_mr_seq_we),

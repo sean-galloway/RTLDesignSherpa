@@ -367,6 +367,10 @@ package pumice_csr_pkg;
 
     typedef struct {
         logic value;
+    } pumice_csr__CTRL__restart_quiesce_en__out_t;
+
+    typedef struct {
+        logic value;
         logic swmod;
     } pumice_csr__CTRL__soft_reset__out_t;
 
@@ -377,6 +381,7 @@ package pumice_csr_pkg;
         pumice_csr__CTRL__pwr_req_dpd__out_t pwr_req_dpd;
         pumice_csr__CTRL__pwr_req_active__out_t pwr_req_active;
         pumice_csr__CTRL__pwr_req_self_refresh__out_t pwr_req_self_refresh;
+        pumice_csr__CTRL__restart_quiesce_en__out_t restart_quiesce_en;
         pumice_csr__CTRL__soft_reset__out_t soft_reset;
     } pumice_csr__CTRL__out_t;
 

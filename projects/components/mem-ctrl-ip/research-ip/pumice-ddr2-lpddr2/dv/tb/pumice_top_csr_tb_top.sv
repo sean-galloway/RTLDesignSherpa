@@ -22,6 +22,7 @@ module pumice_top_csr_tb_top
     parameter int NUM_ENTRIES    = 16,   // the RTL default (MC-031)
     parameter int N_SRAM_SLOTS   = 8,
     parameter int CMD_HISTORY_EN = 0,  // -G from DV: arm the history scoreboard
+    parameter bit RESTART_QUIESCE = 1'b0, // -G from DV: the quiescing runtime restart (MC-041)
     parameter int HIST_T_RFC_CORE = 0,   // DV: DFI-WIRE checker windows; the
     parameter int HIST_T_RTW_CORE = 0,   // scheduler-side checker is blind to
     parameter int HIST_T_WTR_CORE = 0,   // spacing changed below its own output
@@ -103,6 +104,7 @@ module pumice_top_csr_tb_top
         .DFI_RATE(DFI_RATE), .DRAM_BEAT_WIDTH(DRAM_BEAT_WIDTH), .DRAM_BL(DRAM_BL),
         .NUM_ENTRIES(NUM_ENTRIES), .N_SRAM_SLOTS(N_SRAM_SLOTS),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
+        .RESTART_QUIESCE(RESTART_QUIESCE),
         .HIST_T_RFC_CORE(HIST_T_RFC_CORE),
         .HIST_T_RTW_CORE(HIST_T_RTW_CORE),
         .HIST_T_WTR_CORE(HIST_T_WTR_CORE)

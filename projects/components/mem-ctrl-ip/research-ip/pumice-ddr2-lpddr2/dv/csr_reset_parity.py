@@ -214,6 +214,7 @@ FIELDS = {
     "CAL_CTRL.zq_en": dict(ships=0x0, note="ZQ periodic calibration disabled by default"),
     "CAL_CTRL.zq_defer_en": dict(ships=0x0, note="ZQ Mode-C deferral disabled by default"),
     "CAL_CTRL.zq_overdue_max": dict(ships=0x0, note="no ZQ overdue limit by default"),
+    "CTRL.restart_quiesce_en": dict(ships=0x0, note="restart quiesce off (MC-041); inert unless pumice_core is built with RESTART_QUIESCE=1"),
     "CAL_ZQ_INTERVAL.VAL": dict(ships=0x0, note="ZQ interval 0 = disabled"),
     "CAL_ZQ_TIMING.t_zqcs": dict(ships=0x0, note="ZQCS hold disabled by default"),
     "CAL_ZQ_TIMING.t_zqcl": dict(ships=0x0, note="ZQCL hold disabled by default"),

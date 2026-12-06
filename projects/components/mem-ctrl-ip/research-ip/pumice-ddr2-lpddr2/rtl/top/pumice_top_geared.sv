@@ -68,6 +68,7 @@ module pumice_top_geared
     parameter int CMD_HISTORY_EN  = 0,
     parameter int SCHED_CORE      = 1,    // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK, 0 = FRFCFS
     parameter bit CLOSE_ON_DRAIN  = 1'b1, // last same-row column carries auto-precharge (pumice_core; TASK-044)
+    parameter bit RESTART_QUIESCE = 1'b0, // pumice_top: the quiescing runtime restart (MC-041); 0 = not built
     parameter bit DUAL_ISSUE      = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets off)
     parameter bit FAST_RD_RELEASE = 1'b1, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset OFF for pumice BUG-033
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
@@ -378,6 +379,7 @@ module pumice_top_geared
         .SCHED_CORE       (SCHED_CORE),
         .CLOSE_ON_DRAIN   (CLOSE_ON_DRAIN),
         .DUAL_ISSUE       (DUAL_ISSUE),
+        .RESTART_QUIESCE  (RESTART_QUIESCE),
         .FAST_RD_RELEASE  (FAST_RD_RELEASE),
         .HAS_LPDDR2       (HAS_LPDDR2),
         .DFI_CDC_EN       (DFI_CDC_EN),

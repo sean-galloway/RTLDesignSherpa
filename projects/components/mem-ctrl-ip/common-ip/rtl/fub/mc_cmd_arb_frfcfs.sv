@@ -252,6 +252,29 @@ module mc_cmd_arb_frfcfs
     // sub-priority rotation fold out of the netlist. The research build
     // (default 1) keeps every one of them live.
     parameter bit RUNTIME_PICK_MODES = 1'b1,
+    // RUNTIME_POLICY_KNOBS (scoria TASK-012): the behavioural knobs above --
+    // CLOSE_ON_DRAIN, PREPICK_AP_LAST, AP_NEXT_ROW_EARLY, AP_GUARD_SAME_ROW,
+    // PRE_EARLY, AP_ON_CONFLICT, AP_DRAIN_OPEN, ANRE_LANE, REF_EARLY,
+    // PRE_HOLD_HIT, RD_PRIO and the RD_PRIO_* thresholds -- come from knobs_i
+    // instead of the parameters, and the RD_PRIO / REF_EARLY registers are
+    // built so either value works. knobs_i must only change while the core is
+    // quiescent (mc_scheduler_plane latches it so). ROW_HIT_HELD, DUAL_ISSUE
+    // and the structural parameters stay parameters. 0 = the parameters,
+    // bit-identical (knobs_i unread).
+    parameter bit RUNTIME_POLICY_KNOBS = 1'b0,
+    // RESTART_QUIESCE (scoria TASK-012 / memory-controllers MC-041): a runtime
+    // init restart quiesces, as mc_cmd_arb_bank's (gabbro TASK-001). While
+    // init_done_i is low and the init sequencer has no command, the override
+    // closes every open bank with a PRE through the normal path (the refresh
+    // drain's pick: open, pre-ready, not guarded; the fire stage re-checks the
+    // live bank). Demand never fires with init_done_i low on this core (the
+    // pick comb's init branch has always been first). The sequencer
+    // (mc_xddr3/xddr2_init_sequencer RESTART_QUIESCE) holds the DRAM reset /
+    // MRS chain until the core reports every bank closed and nothing in
+    // flight. restart_quiesce_en_i is the runtime enable (hold it stable
+    // across a restart). At power-up nothing is open, so the close is a no-op.
+    // 0 = bit-identical.
+    parameter bit RESTART_QUIESCE = 1'b0,
     parameter bit DUAL_ISSUE = 1'b0,
     parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -263,6 +286,10 @@ module mc_cmd_arb_frfcfs
     input  logic                      aresetn,
     input  page_policy_e              page_policy_i,
     input  logic                      dual_issue_en_i,   // DUAL_ISSUE runtime enable
+    // RUNTIME_POLICY_KNOBS: the policy knobs (unread otherwise)
+    input  wire mc_sched_knobs_t      knobs_i = '0,
+    // RESTART_QUIESCE: runtime enable (unread otherwise; default on)
+    input  wire logic                 restart_quiesce_en_i = 1'b1,
 
     // ---- SCHED_POLICY order mode (TASK-001 Axis 1) ----
     input  logic [1:0]                sched_order_mode_i,
@@ -443,6 +470,26 @@ module mc_cmd_arb_frfcfs
 
     localparam int RK0 = 0;   // v1 single-rank pick
 
+    // ---- effective policy knobs: the parameters, or knobs_i (RUNTIME_POLICY_KNOBS) ----
+    logic k_close_on_drain, k_prepick_ap_last, k_ap_next_row_early, k_ap_guard_same_row;
+    logic k_pre_early, k_ap_on_conflict, k_ap_drain_open, k_anre_lane, k_ref_early;
+    logic k_pre_hold_hit, k_rd_prio;
+    assign k_close_on_drain    = RUNTIME_POLICY_KNOBS ? knobs_i.close_on_drain    : CLOSE_ON_DRAIN;
+    assign k_prepick_ap_last   = RUNTIME_POLICY_KNOBS ? knobs_i.prepick_ap_last   : PREPICK_AP_LAST;
+    assign k_ap_next_row_early = RUNTIME_POLICY_KNOBS ? knobs_i.ap_next_row_early : AP_NEXT_ROW_EARLY;
+    assign k_ap_guard_same_row = RUNTIME_POLICY_KNOBS ? knobs_i.ap_guard_same_row : AP_GUARD_SAME_ROW;
+    assign k_pre_early         = RUNTIME_POLICY_KNOBS ? knobs_i.pre_early         : PRE_EARLY;
+    assign k_ap_on_conflict    = RUNTIME_POLICY_KNOBS ? knobs_i.ap_on_conflict    : AP_ON_CONFLICT;
+    assign k_ap_drain_open     = RUNTIME_POLICY_KNOBS ? knobs_i.ap_drain_open     : AP_DRAIN_OPEN;
+    assign k_anre_lane         = RUNTIME_POLICY_KNOBS ? knobs_i.anre_lane         : ANRE_LANE;
+    assign k_ref_early         = RUNTIME_POLICY_KNOBS ? knobs_i.ref_early         : REF_EARLY;
+    assign k_pre_hold_hit      = RUNTIME_POLICY_KNOBS ? knobs_i.pre_hold_hit      : PRE_HOLD_HIT;
+    assign k_rd_prio           = RUNTIME_POLICY_KNOBS ? knobs_i.rd_prio           : RD_PRIO;
+    // knobs_i fields the other core reads (and all of it at RUNTIME_POLICY_KNOBS 0)
+    wire _unused_knobs = &{1'b0, knobs_i};
+    logic w_rq_en;   // RESTART_QUIESCE active
+    assign w_rq_en = RESTART_QUIESCE && restart_quiesce_en_i;
+
     // Column auto-precharge bit from the page policy.
     logic w_ap;
     assign w_ap = (page_policy_i == PAGE_POLICY_CLOSE);
@@ -589,9 +636,9 @@ module mc_cmd_arb_frfcfs
     // levels, 0.16 ns against 1.3 registered). Off, they are unused.
     logic        r_rfc_gt1, r_rfc_gt2, r_rfc_gt3;
     logic        w_rfc_cls_blk, w_rfc_1b_blk, w_rfc_pick_blk;
-    assign w_rfc_cls_blk  = REF_EARLY ? r_rfc_gt3 : w_rfc_busy;
-    assign w_rfc_1b_blk   = REF_EARLY ? r_rfc_gt2 : w_rfc_busy;
-    assign w_rfc_pick_blk = REF_EARLY ? r_rfc_gt1 : w_rfc_busy;
+    assign w_rfc_cls_blk  = k_ref_early ? r_rfc_gt3 : w_rfc_busy;
+    assign w_rfc_1b_blk   = k_ref_early ? r_rfc_gt2 : w_rfc_busy;
+    assign w_rfc_pick_blk = k_ref_early ? r_rfc_gt1 : w_rfc_busy;
     logic w_out_safe, w_out_reject, w_out_hold;
     always_comb begin
         w_out_safe = 1'b1;
@@ -600,7 +647,7 @@ module mc_cmd_arb_frfcfs
                                                   && tfaw_ok_i[RK0] && trrd_ok_i[RK0]
                                                   && w_trrd_ls_ok
                                                   && !w_zq_busy
-                                                  && !(REF_EARLY && w_rfc_busy);
+                                                  && !(k_ref_early && w_rfc_busy);
         else if (r_do_rd || r_do_wr)  w_out_safe = !maint_busy_i && bank_rdwr_ready_i[RK0][r_bank]
                                                   && w_col_row_ok
                                                   && w_tccd_ls_ok
@@ -641,7 +688,7 @@ module mc_cmd_arb_frfcfs
     // hold. A PRE whose bank is not open, or is auto-precharging (the
     // lookahead reads not-safe then), is dropped as before.
     logic w_act_hold, w_col_hold, w_pre_hold;
-    assign w_pre_hold   = PRE_EARLY && r_do_pre
+    assign w_pre_hold   = k_pre_early && r_do_pre
                           && bank_row_active_i[RK0][r_bank]
                           && !bank_pre_ready_i[RK0][r_bank]
                           && bank_pre_ready_la_i[RK0][r_bank];
@@ -650,9 +697,9 @@ module mc_cmd_arb_frfcfs
                                && !(tfaw_ok_i[RK0] && trrd_ok_i[RK0]))
                               || (!bank_row_active_i[RK0][r_bank]
                                   && !bank_act_ready_i[RK0][r_bank])
-                              || (CLOSE_ON_DRAIN && r_ap_closing[r_bank]
+                              || (k_close_on_drain && r_ap_closing[r_bank]
                                   && !bank_act_ready_i[RK0][r_bank])
-                              || (REF_EARLY && w_rfc_busy));
+                              || (k_ref_early && w_rfc_busy));
     assign w_col_hold   = (r_do_rd || r_do_wr) && w_col_row_ok
                           && !bank_rdwr_ready_i[RK0][r_bank]
                           && bank_rdwr_ready_la_i[RK0][r_bank];
@@ -1084,9 +1131,9 @@ module mc_cmd_arb_frfcfs
         end
     end
     logic w_ap_last;
-    assign w_ap_last = (CLOSE_ON_DRAIN && drain_close_ok_i[r_bank])
-                     || (AP_ON_CONFLICT && w_ap_conflict)
-                     || (AP_DRAIN_OPEN && !ap_mode_en_i && (page_policy_i == PAGE_POLICY_OPEN));
+    assign w_ap_last = (k_close_on_drain && drain_close_ok_i[r_bank])
+                     || (k_ap_on_conflict && w_ap_conflict)
+                     || (k_ap_drain_open && !ap_mode_en_i && (page_policy_i == PAGE_POLICY_OPEN));
     assign w_ap_fire = r_pick_valid && (r_do_rd || r_do_wr)
                      && (r_ap_out || w_ap_last) && !w_ap_sibling;
 
@@ -1209,16 +1256,16 @@ module mc_cmd_arb_frfcfs
                 else      w_bk_rd_dmd[mbank] = 1'b1;
             end
         end
-        w_bk_open_own = !RD_PRIO ? (w_bk_open_rd | w_bk_open_wr)
+        w_bk_open_own = !k_rd_prio ? (w_bk_open_rd | w_bk_open_wr)
                       : r_dir_w  ? w_bk_open_wr : w_bk_open_rd;
-        w_bk_open_dmd = !PRE_EARLY ? '0 : w_bk_open_own;
+        w_bk_open_dmd = !k_pre_early ? '0 : w_bk_open_own;
     end
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
             r_bk_rd_dmd <= '0; r_bk_wr_dmd <= '0;
         end else begin
-            r_bk_rd_dmd   <= RD_PRIO ? w_bk_rd_dmd : '0;
-            r_bk_wr_dmd   <= RD_PRIO ? w_bk_wr_dmd : '0;
+            r_bk_rd_dmd   <= k_rd_prio ? w_bk_rd_dmd : '0;
+            r_bk_wr_dmd   <= k_rd_prio ? w_bk_wr_dmd : '0;
         end
     )
 
@@ -1242,10 +1289,10 @@ module mc_cmd_arb_frfcfs
             // stale image after the ACT that opened the closing row) is
             // waived for it: the bank is closing, so a new ACT is the next
             // row's, held at the fire stage for tRTP + tRP_AP and tRC.
-            automatic logic bap_now = AP_NEXT_ROW_EARLY && CLOSE_ON_DRAIN
+            automatic logic bap_now = k_ap_next_row_early && k_close_on_drain
                                     && w_ap_fire_bank[b] && r_do_rd
-                                    && (!w_col_pend || (ANRE_LANE && w_dual));
-            automatic logic bclosing = (CLOSE_ON_DRAIN && r_ap_closing[b])
+                                    && (!w_col_pend || (k_anre_lane && w_dual));
+            automatic logic bclosing = (k_close_on_drain && r_ap_closing[b])
                                      || bap_now
                                      || r_pre_closing[b] || w_pre_out[b]
                                      || w_pre_pick[b]
@@ -1255,7 +1302,7 @@ module mc_cmd_arb_frfcfs
                             && !w_ap_col_guard[b];
             w_bk_col_com[b] = !(w_ap_bank[b] && w_col_inflight_bank[b])
                             && !w_ref_col_block[b];
-            w_bk_col_hitx[b] = AP_GUARD_SAME_ROW && !w_ref_col_block[b];
+            w_bk_col_hitx[b] = k_ap_guard_same_row && !w_ref_col_block[b];
             // CLOSE_ON_DRAIN early-ACT: when this bank is closing via an
             // auto-precharge (r_ap_closing holds from the AP column's fire
             // until the row image drops), a pending next-row entry may
@@ -1270,12 +1317,12 @@ module mc_cmd_arb_frfcfs
             // the fire stage holds for tRP / tRC.
             w_bk_act_ok[b]  = ((!r_bank_row_active[RK0][b] && r_bank_act_ready[RK0][b])
                                || bclosing)
-                            && !((ANRE_LANE && bap_now) ? w_act_guard_nf[b] : w_act_guard[b]);
+                            && !((k_anre_lane && bap_now) ? w_act_guard_nf[b] : w_act_guard[b]);
             // PRE_HOLD_HIT: not while the open row still has live demand
             // outside the pipe (ISSUE-012; PRE_EARLY's path already has it)
             w_bk_pre_ok[b]  = r_bank_row_active[RK0][b] && !w_guarded[b]
                             && r_bank_pre_ready[RK0][b]
-                            && !(PRE_HOLD_HIT && w_bk_open_own[b]);
+                            && !(k_pre_hold_hit && w_bk_open_own[b]);
             // PRE_EARLY: the column guards (fired-column r_guard0/1, a
             // column in the pre-pick or the output register) are waived;
             // what stays is every row-command guard -- an ACT or PRE to the
@@ -1283,7 +1330,7 @@ module mc_cmd_arb_frfcfs
             // (w_act_guard, r_pre_closing, r_preguard*) -- the auto-precharge
             // terms (static AP: the column in flight closes the row; a
             // closing bank), and the open row's demand outside the pipe.
-            w_bk_pre_early[b] = PRE_EARLY && r_bank_row_active[RK0][b]
+            w_bk_pre_early[b] = k_pre_early && r_bank_row_active[RK0][b]
                               && r_bank_pre_ready[RK0][b]
                               && !w_bk_open_dmd[b]
                               && !w_ap_bank[b] && !r_ap_closing[b] && !w_ap_col_guard[b]
@@ -1341,7 +1388,7 @@ module mc_cmd_arb_frfcfs
                 // row, and the fire stage re-checks the live row anyway.
                 pool_col_m[e] = ((phit && w_bk_hit_ok[pbank])
                                  || (phit_spec && (!w_ap_col_guard[pbank]
-                                                   || (AP_NEXT_ROW_EARLY && !phit))))
+                                                   || (k_ap_next_row_early && !phit))))
                               && w_tccd_fwd_ok
                               && (pdir ? trtw_ok_i : twtr_ok_i)
                               && (pdir ? wr_commit_ready_i : rd_issue_ready_i)
@@ -1712,22 +1759,22 @@ module mc_cmd_arb_frfcfs
             // to a DIFFERENT row; a same-row one keeps its AP off (sibling)
             automatic logic [ROW_WIDTH-1:0] rr = f_row(rd_sch_row_i, PTRW'(j));
             automatic logic [ROW_WIDTH-1:0] wr = f_row(wr_sch_row_i, PTRW'(j));
-            automatic logic rd_col_bx = (rd_col_f && (rb == rd_col_bank) && !(AP_GUARD_SAME_ROW && (rr == rd_col_row)))
-                                     || (wr_col_f && (rb == wr_col_bank) && !(AP_GUARD_SAME_ROW && (rr == wr_col_row)));
-            automatic logic wr_col_bx = (rd_col_f && (wb == rd_col_bank) && !(AP_GUARD_SAME_ROW && (wr == rd_col_row)))
-                                     || (wr_col_f && (wb == wr_col_bank) && !(AP_GUARD_SAME_ROW && (wr == wr_col_row)));
+            automatic logic rd_col_bx = (rd_col_f && (rb == rd_col_bank) && !(k_ap_guard_same_row && (rr == rd_col_row)))
+                                     || (wr_col_f && (rb == wr_col_bank) && !(k_ap_guard_same_row && (rr == wr_col_row)));
+            automatic logic wr_col_bx = (rd_col_f && (wb == rd_col_bank) && !(k_ap_guard_same_row && (wr == rd_col_row)))
+                                     || (wr_col_f && (wb == wr_col_bank) && !(k_ap_guard_same_row && (wr == wr_col_row)));
             // RD_PRIO: the non-owner's columns never enter the pre-pick, and
             // its row commands only on a bank the owner has no live entry on
-            automatic logic rd_xdir_row = RD_PRIO && r_dir_w  && r_bk_wr_dmd[rb];
-            automatic logic wr_xdir_row = RD_PRIO && !r_dir_w && r_bk_rd_dmd[wb];
+            automatic logic rd_xdir_row = k_rd_prio && r_dir_w  && r_bk_wr_dmd[rb];
+            automatic logic wr_xdir_row = k_rd_prio && !r_dir_w && r_bk_rd_dmd[wb];
             w_rd_x_act[j] = rd_act_b || rd_xdir_row;
             w_wr_x_act[j] = wr_act_b || wr_xdir_row;
             w_rd_x_pre[j] = rd_act_b || rd_pre_b || rd_col_b || rd_xdir_row;
             w_wr_x_pre[j] = wr_act_b || wr_pre_b || wr_col_b || wr_xdir_row;
             w_rd_x_col[j] = rd_act_b || rd_pre_b || (rd_col_bx && r_ap_snap[rb]) || w_tccd_1b_block
-                          || (rd_col_f && (rd_col_s == PTRW'(j))) || (RD_PRIO && r_dir_w);
+                          || (rd_col_f && (rd_col_s == PTRW'(j))) || (k_rd_prio && r_dir_w);
             w_wr_x_col[j] = wr_act_b || wr_pre_b || (wr_col_bx && r_ap_snap[wb]) || w_tccd_1b_block
-                          || (wr_col_f && (wr_col_s == PTRW'(j))) || (RD_PRIO && !r_dir_w);
+                          || (wr_col_f && (wr_col_s == PTRW'(j))) || (k_rd_prio && !r_dir_w);
         end
     end
 
@@ -1776,7 +1823,7 @@ module mc_cmd_arb_frfcfs
     // the bank's closes are being followed by different rows (TASK-044).
     logic w_rd_ylast, w_wr_ylast;
     always_comb begin
-        w_rd_ylast = CLOSE_ON_DRAIN && (r_col_sel == 2'd0)
+        w_rd_ylast = k_close_on_drain && (r_col_sel == 2'd0)
                    && drain_close_ok_i[f_bank(rd_sch_bank_i, w_sel_rd_col_s)]
                    && (r_rd_xpop[w_sel_rd_col_s] == POPW'(0));
         for (int j = 0; j < NUM_ENTRIES; j++) begin
@@ -1788,7 +1835,7 @@ module mc_cmd_arb_frfcfs
         end
     end
     always_comb begin
-        w_wr_ylast = CLOSE_ON_DRAIN && (r_col_sel == 2'd0)
+        w_wr_ylast = k_close_on_drain && (r_col_sel == 2'd0)
                    && drain_close_ok_i[f_bank(wr_sch_bank_i, w_sel_wr_col_s)]
                    && (r_wr_xpop[w_sel_wr_col_s] == POPW'(0));
         for (int j = 0; j < NUM_ENTRIES; j++) begin
@@ -1831,9 +1878,9 @@ module mc_cmd_arb_frfcfs
             rd_col_f <= w_sel_rd_col_f; rd_col_s <= w_sel_rd_col_s;
             wr_col_f <= w_sel_wr_col_f; wr_col_s <= w_sel_wr_col_s;
             rd_col_ap <= r_ap_snap[f_bank_oh(rd_sch_bank_i, w_oh_rd_col)]
-                       || (PREPICK_AP_LAST && w_rd_ylast);
+                       || (k_prepick_ap_last && w_rd_ylast);
             wr_col_ap <= r_ap_snap[f_bank_oh(wr_sch_bank_i, w_oh_wr_col)]
-                       || (PREPICK_AP_LAST && w_wr_ylast);
+                       || (k_prepick_ap_last && w_wr_ylast);
             rd_act_f <= w_sel_rd_act_f; rd_act_s <= w_sel_rd_act_s;
             wr_act_f <= w_sel_wr_act_f; wr_act_s <= w_sel_wr_act_s;
             rd_pre_f <= w_sel_rd_pre_f; rd_pre_s <= w_sel_rd_pre_s;
@@ -1927,7 +1974,7 @@ module mc_cmd_arb_frfcfs
                 w_dir_nxt = 1'b0;
         end
     end
-    generate if (RD_PRIO) begin : g_rd_prio
+    generate if (RD_PRIO || RUNTIME_POLICY_KNOBS) begin : g_rd_prio
         logic [RPW-1:0] r_wr_wait, r_own_idle;
         logic [7:0]     r_dir_cols;
         `ALWAYS_FF_RST(aclk, aresetn,
@@ -1935,24 +1982,35 @@ module mc_cmd_arb_frfcfs
                 r_dir_w <= 1'b0; r_wr_wait <= '0; r_own_idle <= '0; r_dir_cols <= '0;
                 r_wr_starved <= 1'b0; r_own_stalled <= 1'b0; r_burst_done <= 1'b0;
             end else begin
-                r_dir_w <= w_dir_nxt;
+                // RUNTIME_POLICY_KNOBS: knobs_i.rd_prio 0 parks the register
+                // at reads (every consumer also gates on k_rd_prio)
+                r_dir_w <= w_dir_nxt && (!RUNTIME_POLICY_KNOBS || k_rd_prio);
                 // write starvation: a write live with no write column fired
                 if (w_wr_col_fire || !w_wr_live_any)      r_wr_wait <= '0;
                 else if (r_wr_wait != {RPW{1'b1}})        r_wr_wait <= r_wr_wait + 1'b1;
-                r_wr_starved <= (RD_PRIO_WR_STARVE != 0) && (r_wr_wait >= RPW'(RD_PRIO_WR_STARVE));
+                r_wr_starved <= RUNTIME_POLICY_KNOBS
+                              ? ((knobs_i.rd_prio_wr_starve != 12'd0)
+                                 && (r_wr_wait >= RPW'(knobs_i.rd_prio_wr_starve)))
+                              : ((RD_PRIO_WR_STARVE != 0) && (r_wr_wait >= RPW'(RD_PRIO_WR_STARVE)));
                 // owner progress: cycles since the owner's last column
                 if ((w_dir_nxt != r_dir_w) || (r_dir_w ? w_wr_col_fire : w_rd_col_fire))
                                                           r_own_idle <= '0;
                 else if (r_own_idle != {RPW{1'b1}})       r_own_idle <= r_own_idle + 1'b1;
-                r_own_stalled <= (RD_PRIO_IDLE != 0) && (r_own_idle >= RPW'(RD_PRIO_IDLE));
+                r_own_stalled <= RUNTIME_POLICY_KNOBS
+                               ? ((knobs_i.rd_prio_idle != 8'd0)
+                                  && (r_own_idle >= RPW'(knobs_i.rd_prio_idle)))
+                               : ((RD_PRIO_IDLE != 0) && (r_own_idle >= RPW'(RD_PRIO_IDLE)));
                 // the write hold's column count
                 if (w_dir_nxt != r_dir_w)                 r_dir_cols <= '0;
                 else if (r_dir_w && w_wr_col_fire && (r_dir_cols != 8'hFF))
                                                           r_dir_cols <= r_dir_cols + 8'd1;
-                r_burst_done <= (RD_PRIO_WR_BURST != 0) && (w_dir_nxt == r_dir_w) && r_dir_w
+                r_burst_done <= (RUNTIME_POLICY_KNOBS ? (knobs_i.rd_prio_wr_burst != 8'd0)
+                                                      : (RD_PRIO_WR_BURST != 0))
+                              && (w_dir_nxt == r_dir_w) && r_dir_w
                               && ((r_dir_cols
                                    + ((w_wr_col_fire && (r_dir_cols != 8'hFF)) ? 8'd1 : 8'd0))
-                                  >= 8'(RD_PRIO_WR_BURST));
+                                  >= (RUNTIME_POLICY_KNOBS ? knobs_i.rd_prio_wr_burst
+                                                           : 8'(RD_PRIO_WR_BURST)));
             end
         )
     end else begin : g_no_rd_prio
@@ -2020,7 +2078,7 @@ module mc_cmd_arb_frfcfs
                       && wr_sch_age_exceed_i[wr_pre_s]
                       && !rd_sch_age_exceed_i[rd_pre_s]);
         // RD_PRIO: the direction register decides every class
-        if (RD_PRIO) begin
+        if (k_rd_prio) begin
             w_col_wrf = r_dir_w; w_act_wrf = r_dir_w; w_pre_wrf = r_dir_w;
         end
     end
@@ -2087,8 +2145,8 @@ module mc_cmd_arb_frfcfs
     // path back into the classify, -0.42 ns OOC (2026-12-04); left out, the
     // turn cycle's class may name a column that cannot fire, one idle slot.
     logic w_rd_dir_ok, w_wr_dir_ok;
-    assign w_rd_dir_ok = !RD_PRIO || !r_dir_w;
-    assign w_wr_dir_ok = !RD_PRIO ||  r_dir_w;
+    assign w_rd_dir_ok = !k_rd_prio || !r_dir_w;
+    assign w_wr_dir_ok = !k_rd_prio ||  r_dir_w;
     logic w_c_col, w_c_act, w_c_pre;
     pick_class_e w_pick_class;
     always_comb begin
@@ -2128,7 +2186,7 @@ module mc_cmd_arb_frfcfs
         w_rfsh_pre_bank  = '0;
         for (int j = NUM_BANKS-1; j >= 0; j--)
             if (r_bank_row_active[RK0][j] && r_bank_pre_ready[RK0][j]
-                && !(REF_EARLY ? w_guarded_drain_rf[j] : w_guarded_drain[j])) begin
+                && !(k_ref_early ? w_guarded_drain_rf[j] : w_guarded_drain[j])) begin
                 w_rfsh_pre_found = 1'b1;
                 w_rfsh_pre_bank  = BKW'(j);
             end
@@ -2222,6 +2280,11 @@ module mc_cmd_arb_frfcfs
             if (init_cmd_valid_i) begin
                 w_valid = 1'b1; w_op = init_cmd_op_i;
                 w_bank = init_cmd_bank_i; w_row = init_cmd_row_i;
+            end else if (w_rq_en && w_rfsh_pre_found) begin
+                // restart quiesce: close the open banks (the refresh drain's
+                // pick; the fire stage re-checks the live pre-ready)
+                w_valid = 1'b1; w_op = OP_PRE; w_bank = w_rfsh_pre_bank;
+                w_do_pre = 1'b1;
             end
         end else if (HAS_ZQ && (w_zq_busy || (r_pick_valid && r_zq_grant))) begin
             // tZQCS window: DRAM calibrating, no command may issue. The
@@ -2377,8 +2440,10 @@ module mc_cmd_arb_frfcfs
     assign w2_core_ok  = !maint_busy_i && !w_zq_busy
                       && !(refresh_req_i || refresh_drain_i)
                       && !(HAS_ZQ && zq_req_i)
-                      && !(r_pick_valid && (r_bank == r2_bank));
-    assign w2_closing  = (CLOSE_ON_DRAIN ? r_ap_closing : '0) | r_pre_closing;
+                      && !(r_pick_valid && (r_bank == r2_bank))
+                      // RESTART_QUIESCE: a restart drops a held lane command
+                      && !(w_rq_en && !init_done_i);
+    assign w2_closing  = (k_close_on_drain ? r_ap_closing : '0) | r_pre_closing;
     generate if (DUAL_ISSUE) begin : g_lane2
         mc_row_lane #(
             .NUM_BANKS    (NUM_BANKS),
@@ -2599,7 +2664,7 @@ module mc_cmd_arb_frfcfs
         end
     )
     // REF_EARLY thresholds, registered from the counter's next value
-    generate if (REF_EARLY) begin : g_rfc_thr
+    generate if (REF_EARLY || RUNTIME_POLICY_KNOBS) begin : g_rfc_thr
         logic [15:0] w_rfc_nxt;
         assign w_rfc_nxt = (w_fire_out && r_grant)
                          ? ((r_op == OP_REFPB && t_rfc_pb_i != 8'd0) ? {8'h0, t_rfc_pb_i}

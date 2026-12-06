@@ -83,6 +83,10 @@ Don't override. Generated from: $root
 | 0x18C|   STORE_STATS_MERGE   |        Store Stats: Write Merges       |
 | 0x190|  STORE_STATS_RD_MERGE |        Store Stats: Read Merges        |
 | 0x198|       REF_STATUS      |             Refresh Status             |
+| 0x1A0|      SCHED_KNOBS      |             Scheduler Knobs            |
+| 0x1A4|      SCHED_FR_DIR     |       Scheduler FR-FCFS Direction      |
+| 0x1A8|     SCHED_BANK_DIR    |      Scheduler BANK_PICK Direction     |
+| 0x1AC|     SCHED_FAIR_CFG    |       Scheduler Fairness (MC-037)      |
 | 0x200|        MON_CTRL       |             Ocelus: Control            |
 | 0x204|   MON_LATENCY_THRESH  |        Ocelus: Latency Threshold       |
 | 0x208|       MON_ROUTE       |         Ocelus: Packet Routing         |
@@ -116,7 +120,8 @@ Don't override. Generated from: $root
 |  5 |     pwr_req_dpd    |  rw  | 0x0 |  — |
 |  6 |   pwr_req_active   |  rw  | 0x0 |  — |
 |  7 |pwr_req_self_refresh|  rw  | 0x0 |  — |
-|30:8|      RSVD_30_8     |   r  | 0x0 |  — |
+|  8 | restart_quiesce_en |  rw  | 0x0 |  — |
+|30:9|      RSVD_30_9     |   r  | 0x0 |  — |
 | 31 |     soft_reset     |  rw  | 0x0 |  — |
 
 #### init_start field
@@ -147,7 +152,19 @@ Don't override. Generated from: $root
 
 <p>Request self-refresh</p>
 
-#### RSVD_30_8 field
+#### restart_quiesce_en field
+
+<p>1 = a CTRL.init_force_restart QUIESCES first (RESTART_QUIESCE
+builds; scoria TASK-012): init_done drops, demand stops, the
+pick core (FR-FCFS or BANK_PICK) closes every open bank
+through its normal PRE path, issued reads return and
+committed writes drain, and only then does RESET# fall and
+the JESD79-3 sequence re-run. Queued transactions are kept
+and complete after the re-init. Sampled on the restart edge.
+0 (reset) = the restart cuts in immediately (the behaviour
+before TASK-012): restart only an idle, precharged controller.</p>
+
+#### RSVD_30_9 field
 
 <p>Reserved</p>
 
@@ -2079,6 +2096,229 @@ progress, the pull-in credit held, and the tREFI countdown.</p>
 
 <p>tREFI countdown, MC cycles</p>
 
+### SCHED_KNOBS register
+
+- Absolute Address: 0x1A0
+- Base Offset: 0x1A0
+- Size: 0x4
+
+<p>Pick-core policy bits. FR-FCFS fields act on SCHED_CORE =
+FR-FCFS, bank_* fields on BANK_PICK; close_on_drain and
+pp_open_drain_arm on both. See mc_cmd_arb_frfcfs /
+mc_cmd_arb_bank / mc_page_policy for each mechanism and its
+measurement. Applied at the next quiescent point.</p>
+
+| Bits|     Identifier     |Access|Reset|Name|
+|-----|--------------------|------|-----|----|
+|  0  |   close_on_drain   |  rw  | 0x1 |  — |
+|  1  | fr_prepick_ap_last |  rw  | 0x0 |  — |
+|  2  |fr_ap_next_row_early|  rw  | 0x1 |  — |
+|  3  |fr_ap_guard_same_row|  rw  | 0x1 |  — |
+|  4  |    fr_pre_early    |  rw  | 0x1 |  — |
+|  5  |  fr_ap_on_conflict |  rw  | 0x1 |  — |
+|  6  |  fr_ap_drain_open  |  rw  | 0x0 |  — |
+|  7  |    fr_anre_lane    |  rw  | 0x1 |  — |
+|  8  |    fr_ref_early    |  rw  | 0x1 |  — |
+|  9  |   fr_pre_hold_hit  |  rw  | 0x1 |  — |
+|  10 |     fr_rd_prio     |  rw  | 0x1 |  — |
+|  11 |  pp_open_drain_arm |  rw  | 0x1 |  — |
+|15:12|     RSVD_15_12     |   r  | 0x0 |  — |
+|  16 | bank_ap_drain_armed|  rw  | 0x0 |  — |
+|  17 |bank_ap_sibling_hold|  rw  | 0x0 |  — |
+|  18 | bank_row_fire_stale|  rw  | 0x0 |  — |
+|  19 | bank_dir_owns_rows |  rw  | 0x0 |  — |
+|  20 |    bank_rd_prio    |  rw  | 0x0 |  — |
+|23:21|     RSVD_23_21     |   r  | 0x0 |  — |
+|31:24| bank_dir_hold_idle |  rw  | 0x0 |  — |
+
+#### close_on_drain field
+
+<p>CLOSE_ON_DRAIN: the last column of a row in the window auto-precharges (both cores)</p>
+
+#### fr_prepick_ap_last field
+
+<p>FR-FCFS PREPICK_AP_LAST: the pre-pick close-on-drain hint (MC-031)</p>
+
+#### fr_ap_next_row_early field
+
+<p>FR-FCFS AP_NEXT_ROW_EARLY: the read row turn behind an auto-precharge one cycle shorter (MC-032)</p>
+
+#### fr_ap_guard_same_row field
+
+<p>FR-FCFS AP_GUARD_SAME_ROW: the AP column guard only against a different row (BUG-007)</p>
+
+#### fr_pre_early field
+
+<p>FR-FCFS PRE_EARLY: the demand PRE classifies with the bank's last column in the pipe (BUG-007 gap 1)</p>
+
+#### fr_ap_on_conflict field
+
+<p>FR-FCFS AP_ON_CONFLICT: a column with no same-row sibling auto-precharges when another row waits on its bank (gap 2)</p>
+
+#### fr_ap_drain_open field
+
+<p>FR-FCFS AP_DRAIN_OPEN: close on drain under legacy open page (gap 2; measured, not taken)</p>
+
+#### fr_anre_lane field
+
+<p>FR-FCFS ANRE_LANE: AP_NEXT_ROW_EARLY's ACT on the row lane (gap 3)</p>
+
+#### fr_ref_early field
+
+<p>FR-FCFS REF_EARLY: the refresh drain PRE and the ACT behind a REF classify early, held at the fire stage</p>
+
+#### fr_pre_hold_hit field
+
+<p>FR-FCFS PRE_HOLD_HIT: no demand PRE while the open row has live demand (ISSUE-012)</p>
+
+#### fr_rd_prio field
+
+<p>FR-FCFS RD_PRIO: read-priority direction register in place of the write watermarks (gap 4); thresholds in SCHED_FR_DIR</p>
+
+#### pp_open_drain_arm field
+
+<p>mc_page_policy OPEN_DRAIN_ARM: the drain-close predictor also arms in page mode 0 (MC-035)</p>
+
+#### RSVD_15_12 field
+
+<p>Reserved</p>
+
+#### bank_ap_drain_armed field
+
+<p>BANK_PICK AP_DRAIN_ARMED (MC-034)</p>
+
+#### bank_ap_sibling_hold field
+
+<p>BANK_PICK AP_SIBLING_HOLD (MC-034)</p>
+
+#### bank_row_fire_stale field
+
+<p>BANK_PICK ROW_FIRE_STALE (MC-034)</p>
+
+#### bank_dir_owns_rows field
+
+<p>BANK_PICK DIR_OWNS_ROWS: the bus direction may close the other direction's row</p>
+
+#### bank_rd_prio field
+
+<p>BANK_PICK read-priority direction register (MC-024); thresholds in SCHED_BANK_DIR</p>
+
+#### RSVD_23_21 field
+
+<p>Reserved</p>
+
+#### bank_dir_hold_idle field
+
+<p>BANK_PICK DIR_HOLD_IDLE: hold the direction on a queued head this many idle cycles (0 = off)</p>
+
+### SCHED_FR_DIR register
+
+- Absolute Address: 0x1A4
+- Base Offset: 0x1A4
+- Size: 0x4
+
+<p>FR-FCFS RD_PRIO thresholds (SCHED_KNOBS.fr_rd_prio). Applied at the next quiescent point.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 11:0| wr_starve|  rw  |0x200|  — |
+|15:12|RSVD_15_12|   r  | 0x0 |  — |
+|23:16| wr_burst |  rw  | 0x80|  — |
+|31:24| dir_idle |  rw  | 0x20|  — |
+
+#### wr_starve field
+
+<p>cycles a live write may wait with no write column before the writes take the bus (0 = never)</p>
+
+#### RSVD_15_12 field
+
+<p>Reserved</p>
+
+#### wr_burst field
+
+<p>write columns per write hold with reads queued (0 = no cap)</p>
+
+#### dir_idle field
+
+<p>cycles without an owner column before the other side takes the bus (0 = never)</p>
+
+### SCHED_BANK_DIR register
+
+- Absolute Address: 0x1A8
+- Base Offset: 0x1A8
+- Size: 0x4
+
+<p>BANK_PICK read-priority thresholds (SCHED_KNOBS.bank_rd_prio). Applied at the next quiescent point.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 11:0| wr_starve|  rw  |0x200|  — |
+|15:12|RSVD_15_12|   r  | 0x0 |  — |
+|23:16| wr_burst |  rw  | 0x80|  — |
+|31:24|RSVD_31_24|   r  | 0x0 |  — |
+
+#### wr_starve field
+
+<p>write-starvation bound, cycles (0 = never)</p>
+
+#### RSVD_15_12 field
+
+<p>Reserved</p>
+
+#### wr_burst field
+
+<p>write hold cap, columns (0 = none)</p>
+
+#### RSVD_31_24 field
+
+<p>Reserved</p>
+
+### SCHED_FAIR_CFG register
+
+- Absolute Address: 0x1AC
+- Base Offset: 0x1AC
+- Size: 0x4
+
+<p>memory-controllers MC-037 (Micro Architect 2026-12-06: a cfg bit,
+defaulting to the recommendation). bc4_otf selects the mode:
+0 (reset) = row-hit streak cap + batch fairness by AXI id --
+once one (bank, row) has taken streak_cap consecutive column
+commands while entries of other AXI ids wait, the waiting
+entries are served as a batch before the streaming id's next
+column (both pick cores; HAS_STREAK_CAP builds).
+1 = BC4 on the fly -- NOT IMPLEMENTED in this build: the
+encoding is reserved, and 1 means the streak cap OFF with BL8
+on every column (MR0 BL must stay fixed BL8; the DFI command
+formatter drives no A12). Takes effect immediately.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+|  0  |  bc4_otf |  rw  | 0x0 |  — |
+|  1  | streak_en|  rw  | 0x1 |  — |
+| 7:2 | RSVD_7_2 |   r  | 0x0 |  — |
+| 15:8|streak_cap|  rw  | 0x10|  — |
+|31:16|RSVD_31_16|   r  | 0x0 |  — |
+
+#### bc4_otf field
+
+<p>0 = streak cap + AXI-id fairness; 1 = BC4 on the fly (reserved: cap off, BL8 always)</p>
+
+#### streak_en field
+
+<p>streak cap enable (mode 0)</p>
+
+#### RSVD_7_2 field
+
+<p>Reserved</p>
+
+#### streak_cap field
+
+<p>row-hit streak cap, consecutive column commands to one (bank, row) (0 = off)</p>
+
+#### RSVD_31_16 field
+
+<p>Reserved</p>
+
 ### MON_CTRL register
 
 - Absolute Address: 0x200
@@ -2364,7 +2604,7 @@ outstanding-transaction threshold.</p>
 | 7:0 |  version |   r  | 0x1 |  — |
 | 15:8|  memtype |   r  | 0x0 |  — |
 |23:16| n_phases |   r  | 0x4 |  — |
-|31:24| module_id|   r  | 0xD2|  — |
+|31:24| module_id|   r  | 0xD4|  — |
 
 #### version field
 
@@ -2380,7 +2620,7 @@ outstanding-transaction threshold.</p>
 
 #### module_id field
 
-<p>Fixed 0xD2</p>
+<p>Fixed 0xD4 (scoria; pumice and granite are 0xD2, gabbro 0xD3)</p>
 
 ### BUILD register
 

@@ -40,8 +40,14 @@
 //   - NUM_ENTRIES: CAM entries per direction; RD_RET_DEPTH: reads in flight
 //   - SCHED_CORE: mc_common_pkg MC_SCHED_FRFCFS (default, the research core,
 //     as pumice) or MC_SCHED_BANK_PICK (the family core on the store's head
-//     records); the FR_* / BANK_* / AP_* knobs are pumice_core's, same
-//     defaults, same meaning (see pumice_core for the measurement behind each)
+//     records). The FR_* / BANK_* / AP_* policy knobs of pumice_core are
+//     RUNTIME here (scoria TASK-012): ports driven by the SCHED_KNOBS /
+//     SCHED_FR_DIR / SCHED_BANK_DIR CSRs, reset = pumice_core's values, taken
+//     by mc_scheduler_plane (RUNTIME_POLICY_KNOBS) at a quiescent point
+//   - HAS_STREAK_CAP: MC-037 row-hit streak cap + AXI-id batch fairness
+//     (runtime SCHED_FAIR_CFG; reset on, cap 16)
+//   - RESTART_QUIESCE: a runtime init restart quiesces first (runtime
+//     CTRL.restart_quiesce_en, reset 0 = the old unquiesced restart)
 //   - DUAL_ISSUE: build the row lane (runtime SCHED_POLICY.dual_issue, reset
 //     off; DDR3 only, row_phase off both column phases, one column per word)
 //   - FAST_RD_RELEASE: build the scheduler's fast read release (runtime
@@ -58,11 +64,12 @@
 //     only during init.
 //   - aresetn / dfi_rstn are used as given (pumice_core / gabbro_core); the
 //     top synchronizes them. scoria_core's own reset_sync pair is gone.
-//   - A runtime init restart (CTRL.init_force_restart) is NOT quiesced: the
-//     FR-FCFS core has no RESTART_QUIESCE (mc_scheduler_plane refuses it), so
-//     scoria restarts as it always did -- the sequencer re-runs from RESET#
-//     without waiting for open banks or in-flight reads. Restart only while
-//     the controller is idle.
+//   - A runtime init restart (CTRL.init_force_restart) quiesces only with
+//     CTRL.restart_quiesce_en set (RESTART_QUIESCE builds, both pick cores):
+//     demand stops, every open bank closes, in-flight reads return and
+//     in-flight writes drain before RESET#. With it clear (reset) scoria
+//     restarts as it always did -- the sequencer re-runs from RESET# without
+//     waiting -- so restart only while the controller is idle.
 //   - Read-enable window = one read's DQ occupancy in DFI cycles, gabbro's
 //     derivation ((BL_PUMICE + DFI_RATE - 1) / DFI_RATE). scoria's old
 //     ceil(DRAM_BL / DFI_RATE) double-counted when a phase carries two device
@@ -98,39 +105,28 @@ module scoria_core
     parameter int CMD_DELAY      = 0,        // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS
     parameter int AGE_WIDTH      = 16,
 
-    // ---- scheduler pick core (pumice_core's knobs, pumice_core's defaults) ----
+    // ---- scheduler pick core: STRUCTURAL build knobs only ----
+    // The behavioural pick knobs (CLOSE_ON_DRAIN, PREPICK_AP_LAST, AP_*,
+    // PRE_EARLY, FR_*, PP_OPEN_DRAIN_ARM, BANK_AP_*, BANK_ROW_FIRE_STALE,
+    // BANK_DIR_*, BANK_RD_PRIO / WR_STARVE / WR_BURST) are runtime inputs
+    // since scoria TASK-012 (the SCHED_KNOBS_* CSRs; see the ports and the
+    // knob table in the TASK-012 record).
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_FRFCFS,
     parameter bit DUAL_ISSUE     = 1'b1,
     parameter bit FAST_RD_RELEASE = 1'b1,
-    parameter bit CLOSE_ON_DRAIN = 1'b1,
     parameter bit RUNTIME_PICK_MODES = 1'b1,  // research: SCHED_POLICY pick knobs live
-    parameter bit PREPICK_AP_LAST   = 1'b0,
-    parameter bit AP_NEXT_ROW_EARLY = 1'b1,
-    parameter bit AP_GUARD_SAME_ROW = 1'b1,
-    parameter bit PRE_EARLY         = 1'b1,
-    parameter bit AP_ON_CONFLICT    = 1'b1,
-    parameter bit FR_AP_DRAIN_OPEN  = 1'b0,
-    parameter bit FR_RD_PRIO        = 1'b1,
-    parameter bit FR_REF_EARLY      = 1'b1,
-    parameter bit FR_ANRE_LANE      = 1'b1,
-    parameter bit FR_PRE_HOLD_HIT   = 1'b1,
-    parameter bit PP_OPEN_DRAIN_ARM = 1'b1,
-    parameter int FR_WR_STARVE      = 512,
-    parameter int FR_WR_BURST       = 128,
-    parameter int FR_DIR_IDLE       = 32,
     parameter bit ROW_HIT_HELD      = 1'b1,   // built only with WR_MERGE_EN = 0
-    // BANK_PICK-only knobs (inert on FR-FCFS), pumice_core's
+    // BANK_PICK-only store build knobs (inert on FR-FCFS), pumice_core's
     parameter bit HEAD_HIT_FIRST       = 1'b0,
     parameter int BANK_CAM_DEPTH       = 0,   // > 0: the per-bank CAM store (BANK_PICK only)
     parameter int BANK_CAM_WR_POOL     = 0,
-    parameter bit BANK_AP_DRAIN_ARMED  = 1'b0,
-    parameter bit BANK_DIR_OWNS_ROWS   = 1'b0,
-    parameter int BANK_DIR_HOLD_IDLE   = 0,
-    parameter bit BANK_AP_SIBLING_HOLD = 1'b0,
-    parameter bit BANK_ROW_FIRE_STALE  = 1'b0,
-    parameter bit BANK_RD_PRIO         = 1'b0,
-    parameter int BANK_WR_STARVE       = 512,
-    parameter int BANK_WR_BURST        = 128,
+    // MC-037: build the row-hit streak cap + AXI-id batch fairness (runtime:
+    // SCHED_FAIR_CFG). 0 = not built.
+    parameter bit HAS_STREAK_CAP       = 1'b1,
+    // Runtime init restart quiesces (CTRL.restart_quiesce_en, reset 0):
+    // builds the pick core's close-every-bank path, the init sequencer's
+    // S_QUIESCE wait and the in-flight counters below. 0 = not built.
+    parameter bit RESTART_QUIESCE      = 1'b1,
 
     // ---- AXI plane / store features ----
     parameter bit HAS_SNARF      = 1'b1,
@@ -219,6 +215,41 @@ module scoria_core
     input  logic [7:0]                 sched_age_thresh_i,
     input  logic                       dual_issue_en_i,  // SCHED_POLICY.dual_issue (DUAL_ISSUE builds)
     input  logic                       fast_rd_en_i,     // SCHED_POLICY.fast_rd_release (FAST_RD_RELEASE builds)
+    // ---- runtime pick-core policy knobs (scoria TASK-012; SCHED_KNOBS /
+    //      SCHED_FR_DIR / SCHED_BANK_DIR). Applied by mc_scheduler_plane only
+    //      at a quiescent point (512 cycles with no demand and no command).
+    input  logic                       close_on_drain_i,
+    input  logic                       fr_prepick_ap_last_i,
+    input  logic                       fr_ap_next_row_early_i,
+    input  logic                       fr_ap_guard_same_row_i,
+    input  logic                       fr_pre_early_i,
+    input  logic                       fr_ap_on_conflict_i,
+    input  logic                       fr_ap_drain_open_i,
+    input  logic                       fr_anre_lane_i,
+    input  logic                       fr_ref_early_i,
+    input  logic                       fr_pre_hold_hit_i,
+    input  logic                       fr_rd_prio_i,
+    input  logic [11:0]                fr_wr_starve_i,
+    input  logic [7:0]                 fr_wr_burst_i,
+    input  logic [7:0]                 fr_dir_idle_i,
+    input  logic                       pp_open_drain_arm_i,
+    input  logic                       bank_ap_drain_armed_i,
+    input  logic                       bank_ap_sibling_hold_i,
+    input  logic                       bank_row_fire_stale_i,
+    input  logic                       bank_dir_owns_rows_i,
+    input  logic [7:0]                 bank_dir_hold_idle_i,
+    input  logic                       bank_rd_prio_i,
+    input  logic [11:0]                bank_wr_starve_i,
+    input  logic [7:0]                 bank_wr_burst_i,
+    // ---- MC-037 (SCHED_FAIR_CFG): 0 = row-hit streak cap + AXI-id batch
+    //      fairness; 1 = BC4 on the fly (NOT IMPLEMENTED: BL8 always, the
+    //      streak cap off). fair_en_i / fair_cap_i shape the cap.
+    input  logic                       fair_bc4_otf_i,
+    input  logic                       fair_en_i,
+    input  logic [7:0]                 fair_cap_i,
+    // ---- CTRL.restart_quiesce_en (RESTART_QUIESCE builds), sampled at the
+    //      CTRL.init_force_restart edge
+    input  logic                       restart_quiesce_en_i,
     // stall-cause attribution / page and command telemetry
     output logic [31:0]                stall_bp_o,
     output logic [31:0]                stall_refresh_o,
@@ -803,14 +834,82 @@ module scoria_core
     );
 
     // ======================================================================
+    // Runtime pick-core knobs (scoria TASK-012): the ports, packed for
+    // mc_scheduler_plane, which latches them at a quiescent point.
+    // ======================================================================
+    mc_sched_knobs_t w_knobs;
+    always_comb begin
+        w_knobs                   = '0;
+        w_knobs.close_on_drain    = close_on_drain_i;
+        w_knobs.prepick_ap_last   = fr_prepick_ap_last_i;
+        w_knobs.ap_next_row_early = fr_ap_next_row_early_i;
+        w_knobs.ap_guard_same_row = fr_ap_guard_same_row_i;
+        w_knobs.pre_early         = fr_pre_early_i;
+        w_knobs.ap_on_conflict    = fr_ap_on_conflict_i;
+        w_knobs.ap_drain_open     = fr_ap_drain_open_i;
+        w_knobs.anre_lane         = fr_anre_lane_i;
+        w_knobs.ref_early         = fr_ref_early_i;
+        w_knobs.pre_hold_hit      = fr_pre_hold_hit_i;
+        w_knobs.rd_prio           = fr_rd_prio_i;
+        w_knobs.rd_prio_wr_starve = fr_wr_starve_i;
+        w_knobs.rd_prio_wr_burst  = fr_wr_burst_i;
+        w_knobs.rd_prio_idle      = fr_dir_idle_i;
+        w_knobs.ap_drain_armed    = bank_ap_drain_armed_i;
+        w_knobs.ap_sibling_hold   = bank_ap_sibling_hold_i;
+        w_knobs.row_fire_stale    = bank_row_fire_stale_i;
+        w_knobs.dir_owns_rows     = bank_dir_owns_rows_i;
+        w_knobs.dir_hold_idle     = bank_dir_hold_idle_i;
+        w_knobs.pp_open_drain_arm = pp_open_drain_arm_i;
+    end
+
+    // ======================================================================
+    // Runtime init restart: the quiesce condition (RESTART_QUIESCE; gabbro
+    // TASK-001's, on scoria's FR-FCFS and BANK_PICK cores alike)
+    // ======================================================================
+    // CTRL.init_force_restart with CTRL.restart_quiesce_en: init_done drops,
+    // demand stops, the pick core closes every open bank through its normal
+    // PRE path, and RESET# waits for no bank open in the timers' image, every
+    // read issued returned to the AXI plane and every write committed handed
+    // to the DFI plane (gabbro_core's counters and reasoning). The enable is
+    // sampled at the restart edge for the core (r_rq_en) as the sequencer
+    // samples it, so a CSR write mid-restart cannot split them.
+    localparam int INFLW = $clog2(((RD_RET_DEPTH > CAM_N) ? RD_RET_DEPTH : CAM_N) + 1) + 1;
+    logic             w_quiesce_done, r_rq_en;
+    generate if (RESTART_QUIESCE) begin : g_rq
+        logic [INFLW-1:0] r_rd_infl, r_wr_infl;
+        logic             r_restart_d;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_rd_infl   <= '0;
+                r_wr_infl   <= '0;
+                r_restart_d <= 1'b0;
+                r_rq_en     <= 1'b0;
+            end else begin
+                r_rd_infl <= r_rd_infl + INFLW'(w_rd_issue_v && w_rd_issue_rdy)
+                                       - INFLW'(w_ret_v && w_ret_rdy && w_ret_last);
+                r_wr_infl <= r_wr_infl + INFLW'(w_wr_commit_v && w_wr_commit_rdy)
+                                       - INFLW'(w_cm_v && w_cm_rdy && w_cm_last);
+                r_restart_d <= init_restart_i;
+                if (init_restart_i && !r_restart_d) r_rq_en <= restart_quiesce_en_i;
+            end
+        )
+        assign w_quiesce_done = !(|w_bank_row_active[0]) && (r_rd_infl == '0)
+                             && (r_wr_infl == '0);
+    end else begin : g_no_rq
+        assign w_quiesce_done = 1'b1;
+        assign r_rq_en        = 1'b0;
+        wire _unused_rq = &{1'b0, restart_quiesce_en_i};
+    end endgenerate
+
+    // ======================================================================
     // Plane 2a: DDR3 init (JESD79-3 power-up) + MR shadow, wired as
     // gabbro_core wires them. The sequencer owns RESET# and CKE; its commands
     // inject through the scheduler plane's external-init port.
     // ======================================================================
     mc_xddr3_init_sequencer #(
         .NUM_BANKS(NUM_BANKS),
-        .ROW_WIDTH(ROW_WIDTH)
-        // RESTART_QUIESCE off (default): the FR-FCFS core has no quiesce
+        .ROW_WIDTH(ROW_WIDTH),
+        .RESTART_QUIESCE(RESTART_QUIESCE)   // runtime: CTRL.restart_quiesce_en
     ) u_init (
         .mc_clk             (aclk),
         .mc_rst_n           (aresetn),
@@ -829,7 +928,8 @@ module scoria_core
         .mr2_i              (mr2_i),
         .mr3_i              (mr3_i),
         .init_restart_i     (init_restart_i),
-        .quiesce_done_i     (1'b1),         // RESTART_QUIESCE off: unused
+        .quiesce_done_i     (w_quiesce_done),
+        .restart_quiesce_en_i(restart_quiesce_en_i),   // sampled on the restart edge
         .dfi_init_start_o   (w_init_start),
         .dfi_init_complete_i(w_init_complete),
         .mr_seq_we_o        (w_mr_seq_we),
@@ -939,27 +1039,33 @@ module scoria_core
         .HAS_INIT_SEQUENCER(1'b0),        // u_init / u_mode_reg above
         .HAS_MODE_REGISTER (1'b0),
         .HAS_REFRESH_CTRL  (1'b0),        // u_refresh above
-        .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
-        .BANK_AP_DRAIN_ARMED(BANK_AP_DRAIN_ARMED),
-        .BANK_AP_SIBLING_HOLD(BANK_AP_SIBLING_HOLD),
-        .BANK_ROW_FIRE_STALE(BANK_ROW_FIRE_STALE),
-        .HAS_RD_PRIO       (BANK_RD_PRIO),
-        .DIR_OWNS_ROWS     (BANK_DIR_OWNS_ROWS),
-        .DIR_HOLD_IDLE     (BANK_DIR_HOLD_IDLE),
-        .PREPICK_AP_LAST   (PREPICK_AP_LAST),
-        .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
-        .AP_GUARD_SAME_ROW (AP_GUARD_SAME_ROW),
-        .PRE_EARLY         (PRE_EARLY),
-        .AP_ON_CONFLICT    (AP_ON_CONFLICT),
-        .FR_RD_PRIO        (FR_RD_PRIO),
-        .FR_REF_EARLY      (FR_REF_EARLY),
-        .FR_ANRE_LANE      (FR_ANRE_LANE),
-        .FR_PRE_HOLD_HIT   (FR_PRE_HOLD_HIT),
-        .PP_OPEN_DRAIN_ARM (PP_OPEN_DRAIN_ARM),
-        .FR_AP_DRAIN_OPEN  (FR_AP_DRAIN_OPEN),
-        .FR_WR_STARVE      (FR_WR_STARVE),
-        .FR_WR_BURST       (FR_WR_BURST),
-        .FR_DIR_IDLE       (FR_DIR_IDLE),
+        // The knob latch's reset values: scoria_csr's resets (SCHED_KNOBS /
+        // SCHED_FR_DIR / SCHED_BANK_DIR), i.e. scoria's build values before
+        // TASK-012. The CSRs take over at the first quiescent point.
+        .CLOSE_ON_DRAIN    (1'b1),
+        .BANK_AP_DRAIN_ARMED(1'b0),
+        .BANK_AP_SIBLING_HOLD(1'b0),
+        .BANK_ROW_FIRE_STALE(1'b0),
+        .HAS_RD_PRIO       (1'b1),        // built; SCHED_KNOBS.bank_rd_prio (reset 0) selects it
+        .DIR_OWNS_ROWS     (1'b0),
+        .DIR_HOLD_IDLE     (0),
+        .PREPICK_AP_LAST   (1'b0),
+        .AP_NEXT_ROW_EARLY (1'b1),
+        .AP_GUARD_SAME_ROW (1'b1),
+        .PRE_EARLY         (1'b1),
+        .AP_ON_CONFLICT    (1'b1),
+        .FR_RD_PRIO        (1'b1),
+        .FR_REF_EARLY      (1'b1),
+        .FR_ANRE_LANE      (1'b1),
+        .FR_PRE_HOLD_HIT   (1'b1),
+        .PP_OPEN_DRAIN_ARM (1'b1),
+        .FR_AP_DRAIN_OPEN  (1'b0),
+        .FR_WR_STARVE      (512),
+        .FR_WR_BURST       (128),
+        .FR_DIR_IDLE       (32),
+        .RUNTIME_POLICY_KNOBS(1'b1),
+        .HAS_STREAK_CAP    (HAS_STREAK_CAP),
+        .RESTART_QUIESCE   (RESTART_QUIESCE),
         .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),
@@ -971,6 +1077,13 @@ module scoria_core
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),
         .fast_rd_en_i       (fast_rd_en_i),
+        .knobs_i            (w_knobs),
+        .restart_quiesce_en_i(r_rq_en),
+        // MC-037: SCHED_FAIR_CFG.bc4_otf = 1 turns the cap off (BC4 not built)
+        .fair_en_i          (fair_en_i && !fair_bc4_otf_i),
+        .fair_cap_i         (fair_cap_i),
+        .rd_push_id_i       (ar_push_id),
+        .wr_push_id_i       (aw_push_id),
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),
@@ -1099,9 +1212,9 @@ module scoria_core
         .sched_wr_high_wm_i (sched_wr_high_wm_i),
         .sched_wr_batch_max_i(sched_wr_batch_max_i),
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
-        .sched_rd_prio_en_i (BANK_RD_PRIO),  // build constants, as pumice (MC-034)
-        .sched_wr_starve_i  (12'(BANK_WR_STARVE)),
-        .sched_wr_burst_i   (8'(BANK_WR_BURST)),
+        .sched_rd_prio_en_i (bank_rd_prio_i),   // SCHED_KNOBS / SCHED_BANK_DIR (TASK-012)
+        .sched_wr_starve_i  (bank_wr_starve_i),
+        .sched_wr_burst_i   (bank_wr_burst_i),
         .sched_prio_sub_i   (sched_prio_sub_i),
         .sched_qos_en_i     (sched_qos_en_i),
         // command stream out

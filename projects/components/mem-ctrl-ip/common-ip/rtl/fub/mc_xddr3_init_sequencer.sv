@@ -150,6 +150,10 @@ module mc_xddr3_init_sequencer
     // RESTART_QUIESCE only: the core has stopped (every bank closed, no read
     // outstanding). Sampled in S_QUIESCE; unused (tie 1) when the mode is off.
     input  logic        quiesce_done_i,
+    // RESTART_QUIESCE runtime enable, sampled on the restart edge (scoria
+    // TASK-012). Default on: a RESTART_QUIESCE build that leaves it open
+    // behaves as before.
+    input  wire logic   restart_quiesce_en_i = 1'b1,
 
     // ----- DFI status -----
     output logic        dfi_init_start_o,
@@ -285,7 +289,7 @@ r_next  <= S_RESET;
             r_rstn_released <= 1'b0;
             r_cke_on        <= 1'b0;
             r_wait  <= 16'd0;
-        end else if (w_restart_pulse && RESTART_QUIESCE) begin
+        end else if (w_restart_pulse && RESTART_QUIESCE && restart_quiesce_en_i) begin
             // Quiescing restart: RESET# / CKE held; settle, then S_QUIESCE.
             r_state <= S_WAIT;
             r_next  <= S_QUIESCE;
@@ -529,7 +533,7 @@ r_next  <= S_RESET;
             // (the next state, not the current one), so demand stops one
             // cycle sooner.
             init_done_o      <= (r_state == S_DONE)
-                             && !(RESTART_QUIESCE && w_restart_pulse);
+                             && !(RESTART_QUIESCE && restart_quiesce_en_i && w_restart_pulse);
         end
     end)
 

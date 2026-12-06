@@ -76,9 +76,22 @@ addrmap scoria_csr {
         } pwr_req_self_refresh = 1'b0;
 
         field {
+            desc = "1 = a CTRL.init_force_restart QUIESCES first (RESTART_QUIESCE
+                    builds; scoria TASK-012): init_done drops, demand stops, the
+                    pick core (FR-FCFS or BANK_PICK) closes every open bank
+                    through its normal PRE path, issued reads return and
+                    committed writes drain, and only then does RESET# fall and
+                    the JESD79-3 sequence re-run. Queued transactions are kept
+                    and complete after the re-init. Sampled on the restart edge.
+                    0 (reset) = the restart cuts in immediately (the behaviour
+                    before TASK-012): restart only an idle, precharged controller.";
+            sw = rw; hw = r;
+        } restart_quiesce_en[8:8] = 1'b0;
+
+        field {
             desc = "Reserved";
             sw = r; hw = na;
-        } RSVD_30_8[30:8] = 23'h0;
+        } RSVD_30_9[30:9] = 22'h0;
 
         field {
             desc = "Write 1 to assert internal soft reset (self-clearing)";
@@ -1065,6 +1078,90 @@ addrmap scoria_csr {
         field { sw = r; hw = w; desc = "tREFI countdown, MC cycles";          } refi_cnt[31:16];
     } REF_STATUS @ 0x198;
 
+
+    //=========================================================================
+    // Runtime pick-core policy knobs (0x1A0 - 0x1AC) -- scoria TASK-012
+    //
+    // Micro Architect 2026-12-06: "We should use config bits as much as
+    // possible for settings." The behavioural build parameters of the two pick
+    // cores (mc_cmd_arb_frfcfs, mc_cmd_arb_bank) and of mc_page_policy, as
+    // CSRs. Reset = the build values scoria carried before TASK-012, so a
+    // reset-value controller behaves as before. mc_scheduler_plane
+    // (RUNTIME_POLICY_KNOBS) takes a write only at a QUIESCENT point -- no
+    // queued demand and no command for 512 consecutive controller cycles --
+    // so no command picked under one setting fires under the other. Program
+    // them, then let the controller idle ~512 cycles before traffic.
+    // Structural knobs (store type, widths, the row lane build, ROW_HIT_HELD,
+    // HEAD_HIT_FIRST, BANK_CAM_*) stay build parameters on scoria_top.
+    //=========================================================================
+
+    reg {
+        name = "Scheduler Knobs";
+        desc = "Pick-core policy bits. FR-FCFS fields act on SCHED_CORE =
+                FR-FCFS, bank_* fields on BANK_PICK; close_on_drain and
+                pp_open_drain_arm on both. See mc_cmd_arb_frfcfs /
+                mc_cmd_arb_bank / mc_page_policy for each mechanism and its
+                measurement. Applied at the next quiescent point.";
+        field { sw = rw; hw = r; desc = "CLOSE_ON_DRAIN: the last column of a row in the window auto-precharges (both cores)"; } close_on_drain[0:0] = 1'b1;
+        field { sw = rw; hw = r; desc = "FR-FCFS PREPICK_AP_LAST: the pre-pick close-on-drain hint (MC-031)"; } fr_prepick_ap_last[1:1] = 1'b0;
+        field { sw = rw; hw = r; desc = "FR-FCFS AP_NEXT_ROW_EARLY: the read row turn behind an auto-precharge one cycle shorter (MC-032)"; } fr_ap_next_row_early[2:2] = 1'b1;
+        field { sw = rw; hw = r; desc = "FR-FCFS AP_GUARD_SAME_ROW: the AP column guard only against a different row (BUG-007)"; } fr_ap_guard_same_row[3:3] = 1'b1;
+        field { sw = rw; hw = r; desc = "FR-FCFS PRE_EARLY: the demand PRE classifies with the bank's last column in the pipe (BUG-007 gap 1)"; } fr_pre_early[4:4] = 1'b1;
+        field { sw = rw; hw = r; desc = "FR-FCFS AP_ON_CONFLICT: a column with no same-row sibling auto-precharges when another row waits on its bank (gap 2)"; } fr_ap_on_conflict[5:5] = 1'b1;
+        field { sw = rw; hw = r; desc = "FR-FCFS AP_DRAIN_OPEN: close on drain under legacy open page (gap 2; measured, not taken)"; } fr_ap_drain_open[6:6] = 1'b0;
+        field { sw = rw; hw = r; desc = "FR-FCFS ANRE_LANE: AP_NEXT_ROW_EARLY's ACT on the row lane (gap 3)"; } fr_anre_lane[7:7] = 1'b1;
+        field { sw = rw; hw = r; desc = "FR-FCFS REF_EARLY: the refresh drain PRE and the ACT behind a REF classify early, held at the fire stage"; } fr_ref_early[8:8] = 1'b1;
+        field { sw = rw; hw = r; desc = "FR-FCFS PRE_HOLD_HIT: no demand PRE while the open row has live demand (ISSUE-012)"; } fr_pre_hold_hit[9:9] = 1'b1;
+        field { sw = rw; hw = r; desc = "FR-FCFS RD_PRIO: read-priority direction register in place of the write watermarks (gap 4); thresholds in SCHED_FR_DIR"; } fr_rd_prio[10:10] = 1'b1;
+        field { sw = rw; hw = r; desc = "mc_page_policy OPEN_DRAIN_ARM: the drain-close predictor also arms in page mode 0 (MC-035)"; } pp_open_drain_arm[11:11] = 1'b1;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = rw; hw = r; desc = "BANK_PICK AP_DRAIN_ARMED (MC-034)"; } bank_ap_drain_armed[16:16] = 1'b0;
+        field { sw = rw; hw = r; desc = "BANK_PICK AP_SIBLING_HOLD (MC-034)"; } bank_ap_sibling_hold[17:17] = 1'b0;
+        field { sw = rw; hw = r; desc = "BANK_PICK ROW_FIRE_STALE (MC-034)"; } bank_row_fire_stale[18:18] = 1'b0;
+        field { sw = rw; hw = r; desc = "BANK_PICK DIR_OWNS_ROWS: the bus direction may close the other direction's row"; } bank_dir_owns_rows[19:19] = 1'b0;
+        field { sw = rw; hw = r; desc = "BANK_PICK read-priority direction register (MC-024); thresholds in SCHED_BANK_DIR"; } bank_rd_prio[20:20] = 1'b0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_23_21[23:21] = 3'h0;
+        field { sw = rw; hw = r; desc = "BANK_PICK DIR_HOLD_IDLE: hold the direction on a queued head this many idle cycles (0 = off)"; } bank_dir_hold_idle[31:24] = 8'd0;
+    } SCHED_KNOBS @ 0x1A0;
+
+    reg {
+        name = "Scheduler FR-FCFS Direction";
+        desc = "FR-FCFS RD_PRIO thresholds (SCHED_KNOBS.fr_rd_prio). Applied at the next quiescent point.";
+        field { sw = rw; hw = r; desc = "cycles a live write may wait with no write column before the writes take the bus (0 = never)"; } wr_starve[11:0] = 12'd512;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = rw; hw = r; desc = "write columns per write hold with reads queued (0 = no cap)"; } wr_burst[23:16] = 8'd128;
+        field { sw = rw; hw = r; desc = "cycles without an owner column before the other side takes the bus (0 = never)"; } dir_idle[31:24] = 8'd32;
+    } SCHED_FR_DIR @ 0x1A4;
+
+    reg {
+        name = "Scheduler BANK_PICK Direction";
+        desc = "BANK_PICK read-priority thresholds (SCHED_KNOBS.bank_rd_prio). Applied at the next quiescent point.";
+        field { sw = rw; hw = r; desc = "write-starvation bound, cycles (0 = never)"; } wr_starve[11:0] = 12'd512;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+        field { sw = rw; hw = r; desc = "write hold cap, columns (0 = none)"; } wr_burst[23:16] = 8'd128;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
+    } SCHED_BANK_DIR @ 0x1A8;
+
+    reg {
+        name = "Scheduler Fairness (MC-037)";
+        desc = "memory-controllers MC-037 (Micro Architect 2026-12-06: a cfg bit,
+                defaulting to the recommendation). bc4_otf selects the mode:
+                0 (reset) = row-hit streak cap + batch fairness by AXI id --
+                once one (bank, row) has taken streak_cap consecutive column
+                commands while entries of other AXI ids wait, the waiting
+                entries are served as a batch before the streaming id's next
+                column (both pick cores; HAS_STREAK_CAP builds).
+                1 = BC4 on the fly -- NOT IMPLEMENTED in this build: the
+                encoding is reserved, and 1 means the streak cap OFF with BL8
+                on every column (MR0 BL must stay fixed BL8; the DFI command
+                formatter drives no A12). Takes effect immediately.";
+        field { sw = rw; hw = r; desc = "0 = streak cap + AXI-id fairness; 1 = BC4 on the fly (reserved: cap off, BL8 always)"; } bc4_otf[0:0] = 1'b0;
+        field { sw = rw; hw = r; desc = "streak cap enable (mode 0)"; } streak_en[1:1] = 1'b1;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_7_2[7:2] = 6'h0;
+        field { sw = rw; hw = r; desc = "row-hit streak cap, consecutive column commands to one (bank, row) (0 = off)"; } streak_cap[15:8] = 8'd16;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_16[31:16] = 16'h0;
+    } SCHED_FAIR_CFG @ 0x1AC;
+
     //=========================================================================
     // Ocelus observability (pumice / gabbro block, same addresses). Inert at HAS_MON = 0.
     //=========================================================================
@@ -1155,7 +1252,7 @@ addrmap scoria_csr {
         field { sw = r; hw = na; desc = "Build version";          } version[7:0]    = 8'h01;
         field { sw = r; hw = na; desc = "0=DDR3, 1=LPDDR3";        } memtype[15:8]   = 8'h00;
         field { sw = r; hw = na; desc = "Gear ratio (1, 2, or 4)"; } n_phases[23:16] = 8'h04;
-        field { sw = r; hw = na; desc = "Fixed 0xD2";              } module_id[31:24] = 8'hD2;
+        field { sw = r; hw = na; desc = "Fixed 0xD4 (scoria; pumice and granite are 0xD2, gabbro 0xD3)"; } module_id[31:24] = 8'hD4;
 
     } ID @ 0xFF0;
 

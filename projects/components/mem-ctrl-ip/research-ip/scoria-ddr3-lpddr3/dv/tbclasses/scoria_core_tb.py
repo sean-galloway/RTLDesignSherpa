@@ -86,6 +86,39 @@ MEMTYPE_DDR3, MEMTYPE_LPDDR3 = 0b001, 0b101  # family encoding (mc_common_pkg, d
 PAGE_OPEN, PAGE_CLOSE = 0, 1
 
 
+#: scoria_core's runtime knob ports and scoria_csr's reset value for each
+#: (scoria TASK-012). A test overrides an entry before init.
+KNOB_RESETS = {
+    'close_on_drain_i': 1,
+    'fr_prepick_ap_last_i': 0,
+    'fr_ap_next_row_early_i': 1,
+    'fr_ap_guard_same_row_i': 1,
+    'fr_pre_early_i': 1,
+    'fr_ap_on_conflict_i': 1,
+    'fr_ap_drain_open_i': 0,
+    'fr_anre_lane_i': 1,
+    'fr_ref_early_i': 1,
+    'fr_pre_hold_hit_i': 1,
+    'fr_rd_prio_i': 1,
+    'fr_wr_starve_i': 512,
+    'fr_wr_burst_i': 128,
+    'fr_dir_idle_i': 32,
+    'pp_open_drain_arm_i': 1,
+    'bank_ap_drain_armed_i': 0,
+    'bank_ap_sibling_hold_i': 0,
+    'bank_row_fire_stale_i': 0,
+    'bank_dir_owns_rows_i': 0,
+    'bank_dir_hold_idle_i': 0,
+    'bank_rd_prio_i': 0,
+    'bank_wr_starve_i': 512,
+    'bank_wr_burst_i': 128,
+    'fair_bc4_otf_i': 0,
+    'fair_en_i': 1,
+    'fair_cap_i': 16,
+    'restart_quiesce_en_i': 0,
+}
+
+
 class ScoriaCoreTB:
     def __init__(self, dut, *, config=None, row_width: int = 15,
                  col_width: int = 10, num_banks: int = 8, num_ranks: int = 1,
@@ -240,6 +273,11 @@ class ScoriaCoreTB:
         # the fast read release on (SCHED_POLICY.fast_rd_release reset).
         d.dual_issue_en_i.value = 0
         d.fast_rd_en_i.value = 1
+        # scoria TASK-012: the runtime pick-core knobs (SCHED_KNOBS /
+        # SCHED_FR_DIR / SCHED_BANK_DIR / SCHED_FAIR_CFG / CTRL.restart_
+        # quiesce_en), at scoria_csr's reset values.
+        for name, val in KNOB_RESETS.items():
+            getattr(d, name).value = val
         d.ref_elastic_en_i.value = 0
         d.ref_pullin_idle_streak_i.value = 16
         d.ref_postpone_demand_streak_i.value = 1

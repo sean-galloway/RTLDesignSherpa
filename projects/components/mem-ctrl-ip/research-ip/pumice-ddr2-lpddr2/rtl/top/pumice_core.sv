@@ -222,6 +222,15 @@ module pumice_core
     // mixed_bl8 +9 / +40 percent, every +19 / +25); the CSR resets OFF, so a
     // build with the lane and the enable clear is cycle-identical to 0.
     parameter bit DUAL_ISSUE     = 1'b1,
+    // RESTART_QUIESCE (memory-controllers MC-041; scoria TASK-012 parity, the
+    // Micro Architect 2026-12-06): a runtime init restart (CTRL.init_force_
+    // restart) quiesces first when CTRL.restart_quiesce_en is set -- init_done
+    // drops, demand stops, the pick core (FR-FCFS or BANK_PICK) closes every
+    // open bank through its normal PRE path, issued reads return and
+    // committed writes drain, then the DDR2 / LPDDR2 init chain re-runs
+    // (mc_xddr2_init_sequencer RESTART_QUIESCE). 0 (default) = not built,
+    // bit-identical: a restart re-runs the init chain at once.
+    parameter bit RESTART_QUIESCE = 1'b0,
                                          // Off since BUG-027 (the "youngest schedulable"
                                          // predicate chopped page-hit write streams); back
                                          // on with the exact predicate of TASK-044 (a
@@ -356,6 +365,9 @@ module pumice_core
     input  logic [15:0]                mr0_i, mr1_i, mr2_i, mr3_i,  // CSR MR0..MR3.VAL
     input  logic [7:0]                 lp_mr1_op_i, lp_mr2_op_i, lp_mr3_op_i, // CSR LP_MR1/2/3_OP
     input  logic                       init_restart_i,              // CTRL.init_force_restart
+    // CTRL.restart_quiesce_en (RESTART_QUIESCE builds; unread otherwise),
+    // sampled at the init_restart_i rising edge
+    input  wire logic                  restart_quiesce_en_i = 1'b0,
     input  logic [PHW-1:0]             rd_phase_i, wr_phase_i,
     input  logic [PHW-1:0]             row_phase_i,     // DFI_PHASE.row_phase: every non-column command
     input  logic                       dual_issue_en_i, // SCHED_POLICY.dual_issue (DUAL_ISSUE builds)
@@ -883,10 +895,48 @@ module pumice_core
     // ======================================================================
     // Plane 1d: init plane (JEDEC sequencing + MR shadow + PHY handshake)
     // ======================================================================
+    // ======================================================================
+    // Runtime init restart: the quiesce condition (RESTART_QUIESCE; gabbro
+    // TASK-001's counters, as scoria_core). init_done drops on the restart
+    // edge, the pick core closes every open bank, and the init chain waits
+    // for: no bank open in the timers' image, every issued read returned to
+    // the AXI plane, every committed write handed to the DFI plane. The
+    // enable is sampled at the restart edge for the core (r_rq_en) as the
+    // sequencer samples it.
+    // ======================================================================
+    localparam int INFLW = $clog2(((RD_RET_DEPTH > CAM_N) ? RD_RET_DEPTH : CAM_N) + 1) + 1;
+    logic             w_quiesce_done, r_rq_en;
+    generate if (RESTART_QUIESCE) begin : g_rq
+        logic [INFLW-1:0] r_rd_infl, r_wr_infl;
+        logic             r_restart_d;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_rd_infl   <= '0;
+                r_wr_infl   <= '0;
+                r_restart_d <= 1'b0;
+                r_rq_en     <= 1'b0;
+            end else begin
+                r_rd_infl <= r_rd_infl + INFLW'(w_rd_issue_v && w_rd_issue_rdy)
+                                       - INFLW'(w_ret_v && w_ret_rdy && w_ret_last);
+                r_wr_infl <= r_wr_infl + INFLW'(w_wr_commit_v && w_wr_commit_rdy)
+                                       - INFLW'(w_cm_v && w_cm_rdy && w_cm_last);
+                r_restart_d <= init_restart_i;
+                if (init_restart_i && !r_restart_d) r_rq_en <= restart_quiesce_en_i;
+            end
+        )
+        assign w_quiesce_done = !(|w_bank_row_active[0]) && (r_rd_infl == '0)
+                             && (r_wr_infl == '0);
+    end else begin : g_no_rq
+        assign w_quiesce_done = 1'b1;
+        assign r_rq_en        = 1'b0;
+        wire _unused_rq = &{1'b0, restart_quiesce_en_i};
+    end endgenerate
+
     mc_init_plane #(
         .NUM_RANKS (NUM_RANKS),
         .NUM_BANKS (NUM_BANKS),
-        .ROW_WIDTH (ROW_WIDTH)
+        .ROW_WIDTH (ROW_WIDTH),
+        .RESTART_QUIESCE(RESTART_QUIESCE)
     ) u_init_plane (
         .mc_clk             (aclk),
         .mc_rst_n           (aresetn),
@@ -904,6 +954,8 @@ module pumice_core
         .lp_mr2_op_i        (lp_mr2_op_i),
         .lp_mr3_op_i        (lp_mr3_op_i),
         .init_restart_i     (init_restart_i),
+        .quiesce_done_i     (w_quiesce_done),
+        .restart_quiesce_en_i(restart_quiesce_en_i),
         .dfi_init_start_o   (w_init_start),
         .dfi_init_complete_i(w_init_complete),
         .init_cmd_valid_o   (w_init_cmd_v),
@@ -961,13 +1013,15 @@ module pumice_core
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),
         .SCHED_CORE        (SCHED_CORE),
-        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES)
+        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
+        .RESTART_QUIESCE   (RESTART_QUIESCE)
     ) u_sched_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),
         .fast_rd_en_i       (fast_rd_en_i),
+        .restart_quiesce_en_i(r_rq_en),          // RESTART_QUIESCE (latched at the restart edge)
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),

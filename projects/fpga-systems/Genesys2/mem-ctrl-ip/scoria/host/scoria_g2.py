@@ -11,7 +11,8 @@ init resets are the same Genesys2 board point. So the board flow is gabbro's,
 imported unmodified from gabbro/host; this module changes only what differs:
 
   * the register map: scoria_csr's generated regmap, not gabbro_csr's;
-  * the identity: ID.module_id 0xD2 (scoria / pumice / granite), not 0xD3.
+  * the identity: ID.module_id 0xD4 (scoria's own since TASK-012; pumice and
+    granite are 0xD2, gabbro 0xD3).
 
 Everything else -- the k7ddrphy alignment derivation, smoke(), the engines,
 the leveling -- is gabbro's code. gabbro's working files are not edited.
@@ -37,8 +38,9 @@ SCORIA_REGMAP = os.path.join(
     _REPO, "projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3",
     "regs/generated/scoria_csr_regmap.py")
 
-#: ID.module_id of a scoria build (shared with pumice / granite; gabbro 0xD3).
-SCORIA_MODULE_ID = 0xD2
+#: ID.module_id of a scoria build: unique since scoria TASK-012 (Micro Architect
+#: 2026-12-06); pumice and granite are 0xD2, gabbro 0xD3.
+SCORIA_MODULE_ID = 0xD4
 
 
 class ScoriaG2(Gabbro):
@@ -50,7 +52,8 @@ class ScoriaG2(Gabbro):
         if ident["module_id"] != SCORIA_MODULE_ID:
             raise RuntimeError(
                 f"controller ID.module_id 0x{ident['module_id']:02X} != 0x"
-                f"{SCORIA_MODULE_ID:02X} (scoria). 0xD3 is a gabbro bitstream.")
+                f"{SCORIA_MODULE_ID:02X} (scoria). 0xD3 is a gabbro bitstream, 0xD2 a "
+                f"pumice / granite one.")
         return ident
 
 

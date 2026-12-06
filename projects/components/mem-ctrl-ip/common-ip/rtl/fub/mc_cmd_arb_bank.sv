@@ -229,6 +229,12 @@ module mc_cmd_arb_bank
     parameter bit DUAL_ISSUE = 1'b0,
     // Runtime-restart quiesce (see the header). 0 = the core before the knob.
     parameter bit RESTART_QUIESCE = 1'b0,
+    // RUNTIME_POLICY_KNOBS (scoria TASK-012): CLOSE_ON_DRAIN, AP_DRAIN_ARMED,
+    // AP_SIBLING_HOLD, ROW_FIRE_STALE, DIR_OWNS_ROWS and DIR_HOLD_IDLE come
+    // from knobs_i instead of the parameters (changed only while the core is
+    // quiescent; mc_scheduler_plane latches it so). The read-priority mode was
+    // already runtime (rd_prio_en_i). 0 = bit-identical, knobs_i unread.
+    parameter bit RUNTIME_POLICY_KNOBS = 1'b0,
 
     parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -238,6 +244,11 @@ module mc_cmd_arb_bank
     input  logic                      aresetn,
     input  page_policy_e              page_policy_i,
     input  logic                      dual_issue_en_i,   // DUAL_ISSUE runtime enable
+    // RUNTIME_POLICY_KNOBS: the policy knobs (unread otherwise)
+    input  wire mc_sched_knobs_t      knobs_i = '0,
+    // RESTART_QUIESCE runtime enable (default on: a RESTART_QUIESCE build
+    // that leaves it open behaves as before)
+    input  wire logic                 restart_quiesce_en_i = 1'b1,
 
     // ---- runtime page policy (mc_page_policy): per-bank auto-precharge
     //      override and the background idle-timeout close request ----------
@@ -415,6 +426,19 @@ module mc_cmd_arb_bank
     output logic [1:0]                dbg_dir_cause_o,  // why it turned: 0 old-direction fire, 1 drained, 2 batch cap, 3 write starvation
     output logic [7:0]                dbg_dir_batch_o   // column ops in the batch that ended
 );
+
+    // ---- effective policy knobs: the parameters, or knobs_i (RUNTIME_POLICY_KNOBS) ----
+    logic k_close_on_drain, k_ap_drain_armed, k_ap_sibling_hold, k_row_fire_stale, k_dir_owns_rows;
+    assign k_close_on_drain  = RUNTIME_POLICY_KNOBS ? knobs_i.close_on_drain  : CLOSE_ON_DRAIN;
+    assign k_ap_drain_armed  = RUNTIME_POLICY_KNOBS ? knobs_i.ap_drain_armed  : AP_DRAIN_ARMED;
+    assign k_ap_sibling_hold = RUNTIME_POLICY_KNOBS ? knobs_i.ap_sibling_hold : AP_SIBLING_HOLD;
+    assign k_row_fire_stale  = RUNTIME_POLICY_KNOBS ? knobs_i.row_fire_stale  : ROW_FIRE_STALE;
+    assign k_dir_owns_rows   = RUNTIME_POLICY_KNOBS ? knobs_i.dir_owns_rows   : DIR_OWNS_ROWS;
+    // RESTART_QUIESCE active: the build knob and its runtime enable
+    // knobs_i fields the other core reads (and all of it at RUNTIME_POLICY_KNOBS 0)
+    wire _unused_knobs = &{1'b0, knobs_i};
+    logic w_rq_en;
+    assign w_rq_en = RESTART_QUIESCE && restart_quiesce_en_i;
 
     localparam int RK0   = 0;
     localparam int LA_SHORT = (LA > 0) ? LA - 1 : 0;   // a hop this short bypasses the arbiter register
@@ -633,7 +657,7 @@ module mc_cmd_arb_bank
                         // (aging lifts the courtesy: no starvation)
                         if (bank_pre_ready_la_i[RK0][pb]
                             && (!w_hit[p ^ 1] || w_cand[p].age_exceed
-                                || (DIR_OWNS_ROWS && (p[0] == r_dir) && !r_batch_done))) begin
+                                || (k_dir_owns_rows && (p[0] == r_dir) && !r_batch_done))) begin
                             req = 1'b1; cls = CL_PRE;
                         end else if (bank_act_ready_la_i[RK0][pb]
                                      && !w_rank_busy && !maint_busy_i) begin
@@ -921,7 +945,10 @@ module mc_cmd_arb_bank
         // while it has pending columns, until the batch cap (255 on granite,
         // GRANITE_DIR_BATCH_MAX, read back in a read-only CSR) lets the
         // other direction in.
-        w_dir_hold_idle = (DIR_HOLD_IDLE > 0) && w_cur_queued && (r_dir_idle < 8'(DIR_HOLD_IDLE));
+        w_dir_hold_idle = RUNTIME_POLICY_KNOBS
+                        ? ((knobs_i.dir_hold_idle != 8'd0) && w_cur_queued
+                           && (r_dir_idle < knobs_i.dir_hold_idle))
+                        : ((DIR_HOLD_IDLE > 0) && w_cur_queued && (r_dir_idle < 8'(DIR_HOLD_IDLE)));
         w_xdir_ok = !((r_dir ? w_wr_col_pend : w_rd_col_pend) || w_dir_hold_idle)
                     || w_dir_batch_done;
         // The lane's "a column is pending somewhere" counts only columns the
@@ -1111,13 +1138,13 @@ module mc_cmd_arb_bank
         w_win_hit       = w_sel_cand.hit;
         w_other_req     = |(w_req_ok & ~(NPAIR'(1) << w_win_pair));
         w_win_ap_policy = ap_mode_en_i ? ((ap_close_i[BKW'(w_win_pair >> 1)]
-                                           && !(AP_SIBLING_HOLD && (w_win_bsr || w_hit[w_win_pair ^ 1])))
-                                          || (AP_DRAIN_ARMED && CLOSE_ON_DRAIN
+                                           && !(k_ap_sibling_hold && (w_win_bsr || w_hit[w_win_pair ^ 1])))
+                                          || (k_ap_drain_armed && k_close_on_drain
                                               && drain_close_ok_i[BKW'(w_win_pair >> 1)]
                                               && !w_win_bsr && !w_hit[w_win_pair ^ 1]))
                         : (((page_policy_i == PAGE_POLICY_CLOSE)
-                            && !(AP_SIBLING_HOLD && (w_win_bsr || w_hit[w_win_pair ^ 1])))
-                           || (CLOSE_ON_DRAIN && !w_win_bsr
+                            && !(k_ap_sibling_hold && (w_win_bsr || w_hit[w_win_pair ^ 1])))
+                           || (k_close_on_drain && !w_win_bsr
                                && !(ap_conflict_only_i && w_win_bempty
                                     && !drain_close_ok_i[BKW'(w_win_pair >> 1)])));
         // Only when the current winner CAN be accepted now as far as the
@@ -1284,7 +1311,7 @@ module mc_cmd_arb_bank
                 w_ovr_op   = init_cmd_op_i;
                 w_ovr_bank = init_cmd_bank_i;
                 w_ovr_row  = init_cmd_row_i;
-            end else if (RESTART_QUIESCE && w_rfsh_pre_found && !w_rank_busy) begin
+            end else if (w_rq_en && w_rfsh_pre_found && !w_rank_busy) begin
                 // restart quiesce: close the open banks (the refresh drain's
                 // pick: an open bank whose registered pre-ready is up; the
                 // fire re-checks the live one, w_ovr_safe)
@@ -1364,7 +1391,7 @@ module mc_cmd_arb_bank
     logic w_class_ok, w_timer_ok, w_blocked, w_dmd_ok;
     // demand may fire: always, or (RESTART_QUIESCE) only once init is done
     logic w_dmd_en;
-    assign w_dmd_en = !RESTART_QUIESCE || init_done_i;
+    assign w_dmd_en = !w_rq_en || init_done_i;
     always_comb begin
         w_class_ok = 1'b0;
         w_timer_ok = 1'b0;
@@ -1560,13 +1587,13 @@ module mc_cmd_arb_bank
     // direction's head (AP_DRAIN_ARMED / AP_SIBLING_HOLD)
     logic w_sel_sib;
     assign w_sel_sib = w_sel_cand.behind_same_row || w_hit[w_win_pair ^ 1];
-    assign w_sel_ap = ap_mode_en_i ? ((ap_close_i[w_sel_bank] && !(AP_SIBLING_HOLD && w_sel_sib))
-                                      || (AP_DRAIN_ARMED && CLOSE_ON_DRAIN
+    assign w_sel_ap = ap_mode_en_i ? ((ap_close_i[w_sel_bank] && !(k_ap_sibling_hold && w_sel_sib))
+                                      || (k_ap_drain_armed && k_close_on_drain
                                           && drain_close_ok_i[w_sel_bank]
                                           && !w_sel_cand.behind_same_row
                                           && !w_hit[w_win_pair ^ 1]))
-                    : (((page_policy_i == PAGE_POLICY_CLOSE) && !(AP_SIBLING_HOLD && w_sel_sib))
-                       || (CLOSE_ON_DRAIN && !w_sel_cand.behind_same_row
+                    : (((page_policy_i == PAGE_POLICY_CLOSE) && !(k_ap_sibling_hold && w_sel_sib))
+                       || (k_close_on_drain && !w_sel_cand.behind_same_row
                            && !(ap_conflict_only_i && w_sel_cand.behind_empty
                                 && !drain_close_ok_i[w_sel_bank])));
 
@@ -1836,7 +1863,7 @@ module mc_cmd_arb_bank
                           // four-bank close-page rotation ran 2.17 cycles per beat for 2.0)
                           | ((w_col_fire_now && (w_sel_cand.behind_empty || w_sel_ap)) ? (NPAIR'(1) << w_win_pair) : '0)
                           // ... or that fired a main-lane row command (ROW_FIRE_STALE)
-                          | ((ROW_FIRE_STALE && w_dmd_fire && !w_fis_col) ? (NPAIR'(1) << w_win_pair) : '0)
+                          | ((k_row_fire_stale && w_dmd_fire && !w_fis_col) ? (NPAIR'(1) << w_win_pair) : '0)
                           | w2_stale_nxt;
             if (w_dmd_fire) r_last_was_row <= !w_fis_col;
             // rotor: past the fired pair; unchanged while the winner waits

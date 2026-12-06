@@ -270,6 +270,10 @@ module pumice_csr (
             struct {
                 logic next;
                 logic load_next;
+            } restart_quiesce_en;
+            struct {
+                logic next;
+                logic load_next;
             } soft_reset;
         } CTRL;
         struct {
@@ -761,6 +765,9 @@ module pumice_csr (
             struct {
                 logic value;
             } pwr_req_self_refresh;
+            struct {
+                logic value;
+            } restart_quiesce_en;
             struct {
                 logic value;
             } soft_reset;
@@ -1278,6 +1285,29 @@ module pumice_csr (
         end
     end
     assign hwif_out.CTRL.pwr_req_self_refresh.value = field_storage.CTRL.pwr_req_self_refresh.value;
+    // Field: pumice_csr.CTRL.restart_quiesce_en
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.CTRL.restart_quiesce_en.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.CTRL && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.CTRL.restart_quiesce_en.value & ~decoded_wr_biten[8:8]) | (decoded_wr_data[8:8] & decoded_wr_biten[8:8]);
+            load_next_c = '1;
+        end
+        field_combo.CTRL.restart_quiesce_en.next = next_c;
+        field_combo.CTRL.restart_quiesce_en.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.CTRL.restart_quiesce_en.value <= 1'h0;
+        end else begin
+            if(field_combo.CTRL.restart_quiesce_en.load_next) begin
+                field_storage.CTRL.restart_quiesce_en.value <= field_combo.CTRL.restart_quiesce_en.next;
+            end
+        end
+    end
+    assign hwif_out.CTRL.restart_quiesce_en.value = field_storage.CTRL.restart_quiesce_en.value;
     // Field: pumice_csr.CTRL.soft_reset
     always_comb begin
         automatic logic [0:0] next_c;
@@ -3537,7 +3567,8 @@ module pumice_csr (
     assign readback_array[0][5:5] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.pwr_req_dpd.value : '0;
     assign readback_array[0][6:6] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.pwr_req_active.value : '0;
     assign readback_array[0][7:7] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.pwr_req_self_refresh.value : '0;
-    assign readback_array[0][30:8] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? 23'h0 : '0;
+    assign readback_array[0][8:8] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.restart_quiesce_en.value : '0;
+    assign readback_array[0][30:9] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? 22'h0 : '0;
     assign readback_array[0][31:31] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.soft_reset.value : '0;
     assign readback_array[1][0:0] = (decoded_reg_strb.STATUS && !decoded_req_is_wr) ? hwif_in.STATUS.init_done.next : '0;
     assign readback_array[1][1:1] = (decoded_reg_strb.STATUS && !decoded_req_is_wr) ? hwif_in.STATUS.init_error.next : '0;

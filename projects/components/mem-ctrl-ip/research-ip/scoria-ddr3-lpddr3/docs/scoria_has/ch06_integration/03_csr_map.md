@@ -137,7 +137,7 @@ registers, which scoria does not have, so the two maps differ there by design.
 | made read-only | `TIMINGS_CL_CWL_WR.CL`, `CWL` and the new `bl_dec`: decoded from the mode-register shadow after init, no longer writable fields nothing read (`scoria_csr.rdl:200-213`) | gabbro |
 | removed | `TIMINGS_CL_CWL_WR.tRFCpb`; the LPDDR3 per-bank tRFC is `REF_TIMING_PB.trfc_pb` | |
 | resets moved | the JEDEC timing, MR, init, ZQ and write-leveling resets are the Genesys 2 point at 100 MHz, gabbro_csr's values (`scoria_csr.rdl:18-21`) | gabbro |
-| identity | `ID.module_id` `0xD2`, `ID.n_phases` 4, `ID.version` 1 | |
+| identity | `ID.module_id` `0xD4` (scoria's own since TASK-012), `ID.n_phases` 4, `ID.version` 1 | |
 
 : What the TASK-010 regeneration changed
 
@@ -173,7 +173,7 @@ followed when it retired `PAGE_ADAPT_CFG`: 81 to 80 registers, zero moved).
 | `MR0` .. `MR3` | `0x0420`, `0x0006`, `0x0200`, 0 | BL8 fixed, CL 6, WR 5; RZQ/6 drive, RTT_NOM RZQ/4; CWL 5 |
 | `PHY_TIMING` | `t_phy_wrlat` 1, `t_rddata_en` 6, `t_phy_wrdata` 0, `odt_static` 1, `memtype` 0 | the k7ddrphy board tuple's starting point; static ODT on |
 | `DFI_PHASE` | `gear_ratio` 2 (1:4), `bl` 8, all phases 0 | the board gear; `row_phase` must be moved off the column phases before `dual_issue` takes effect |
-| `ID` | `module_id` `0xD2`, `n_phases` 4, `version` 1 | identity |
+| `ID` | `module_id` `0xD4`, `n_phases` 4, `version` 1 | identity |
 | `PAGE_POLICY_CFG.policy_mode` | 3 | fixed open, the measured default |
 | `PAGE_TIMEOUT_CFG.tr_init` | 2 | pumice's is now 0; Chapter 5.3 |
 | `SCHED_POLICY` | `dual_issue` 0, `fast_rd_release` 1 | as pumice |

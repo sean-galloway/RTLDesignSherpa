@@ -117,7 +117,8 @@ Don't override. Generated from: $root
 |  5 |     pwr_req_dpd    |  rw  | 0x0 |  — |
 |  6 |   pwr_req_active   |  rw  | 0x0 |  — |
 |  7 |pwr_req_self_refresh|  rw  | 0x0 |  — |
-|30:8|      RSVD_30_8     |   r  | 0x0 |  — |
+|  8 | restart_quiesce_en |  rw  | 0x0 |  — |
+|30:9|      RSVD_30_9     |   r  | 0x0 |  — |
 | 31 |     soft_reset     |  rw  | 0x0 |  — |
 
 #### init_start field
@@ -148,7 +149,20 @@ Don't override. Generated from: $root
 
 <p>Request self-refresh</p>
 
-#### RSVD_30_8 field
+#### restart_quiesce_en field
+
+<p>1 = a CTRL.init_force_restart QUIESCES first (RESTART_QUIESCE
+builds; memory-controllers MC-041, scoria TASK-012 parity):
+init_done drops, demand stops, the pick core closes every
+open bank through its normal PRE path, issued reads return
+and committed writes drain, and only then does the DDR2 /
+LPDDR2 init chain re-run. Queued transactions are kept and
+complete after the re-init. Sampled on the restart edge.
+Inert unless pumice_top is built with RESTART_QUIESCE = 1
+(default 0). 0 (reset) = the restart re-runs the init chain
+at once: restart only an idle, precharged controller.</p>
+
+#### RSVD_30_9 field
 
 <p>Reserved</p>
 

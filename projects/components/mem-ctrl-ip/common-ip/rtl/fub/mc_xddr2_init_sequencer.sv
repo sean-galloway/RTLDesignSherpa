@@ -59,6 +59,16 @@ module mc_xddr2_init_sequencer
 #(
     parameter int ROW_WIDTH = 14,
     parameter int NUM_BANKS = 8,
+    // RESTART_QUIESCE (memory-controllers MC-041, pumice parity with scoria
+    // TASK-012): on a restart edge with restart_quiesce_en_i high, init_done_o
+    // drops the next cycle (the pick core stops demand and closes every open
+    // bank through its normal PRE path -- mc_cmd_arb_frfcfs / mc_cmd_arb_bank
+    // RESTART_QUIESCE), and after QSETTLE cycles the FSM waits in S_QUIESCE
+    // for quiesce_done_i (every bank closed, no read or write in flight)
+    // before the S_RESET -> MRS chain re-runs. As mc_xddr3_init_sequencer's
+    // mode, without the DDR3 RESET# / CKE pins. Power-up is unchanged. 0 =
+    // the restart edge goes straight to S_RESET, bit-identical.
+    parameter bit RESTART_QUIESCE = 1'b0,
     parameter int BKW       = $clog2(NUM_BANKS)
 )(
     input  logic        mc_clk,
@@ -101,6 +111,11 @@ module mc_xddr2_init_sequencer
     // MR values — the only way to apply a freshly-written MRx.VAL, since a
     // soft_reset would wipe the CSRs before init could read them.
     input  logic        init_restart_i,
+    // RESTART_QUIESCE only: the core has stopped (all banks closed, nothing in
+    // flight), sampled in S_QUIESCE; and the mode's runtime enable, sampled on
+    // the restart edge. Both unread at RESTART_QUIESCE 0.
+    input  wire logic   quiesce_done_i       = 1'b1,
+    input  wire logic   restart_quiesce_en_i = 1'b1,
 
     // ----- DFI status -----
     output logic        dfi_init_start_o,
@@ -198,7 +213,8 @@ module mc_xddr2_init_sequencer
         S_L_ZQ     = 5'd16,  // MRW(MR10) ZQ Init Calibration
         S_L_MR1    = 5'd17,  // MRW(MR1) BL/nWR
         S_L_MR2    = 5'd18,  // MRW(MR2) RL/WL
-        S_L_MR3    = 5'd19   // MRW(MR3) drive strength
+        S_L_MR3    = 5'd19,  // MRW(MR3) drive strength
+        S_QUIESCE  = 5'd20   // RESTART_QUIESCE: wait quiesce_done_i
     } state_e;
 
     state_e             r_state;
@@ -206,6 +222,12 @@ module mc_xddr2_init_sequencer
     logic [15:0]        r_wait;    // countdown
     logic               w_is_ddr2;
     assign w_is_ddr2 = (memtype_i == MEMTYPE_DDR2);
+
+    // RESTART_QUIESCE: settle cycles from the edge to the first quiesce_done_i
+    // sample (mc_xddr3_init_sequencer's QSETTLE and its reasoning).
+    localparam logic [15:0] QSETTLE = 16'd8;
+    logic w_rq;
+    assign w_rq = RESTART_QUIESCE && restart_quiesce_en_i;
 
     // Rising-edge detect on the CTRL.init_force_restart level -> single restart.
     logic r_restart_d, w_restart_pulse;
@@ -225,6 +247,12 @@ module mc_xddr2_init_sequencer
             r_state <= S_RESET;
             r_next  <= S_RESET;
             r_wait  <= 16'd0;
+        end else if (w_restart_pulse && w_rq) begin
+            // Quiescing restart: let the last demand command reach the bank
+            // image (QSETTLE, as mc_xddr3_init_sequencer), then S_QUIESCE.
+            r_state <= S_WAIT;
+            r_next  <= S_QUIESCE;
+            r_wait  <= QSETTLE;
         end else if (w_restart_pulse) begin
             // Force re-init (CTRL.init_force_restart): replay the MRS chain with
             // the current CSR MR values. S_DFI_INIT re-checks dfi_init_complete
@@ -266,6 +294,7 @@ module mc_xddr2_init_sequencer
                 S_WAIT:     if (r_wait == 16'd0) r_state <= r_next;
                             else                 r_wait  <= r_wait - 16'd1;
                 S_DONE:     r_state <= S_DONE;
+                S_QUIESCE:  if (quiesce_done_i) r_state <= S_RESET;
                 default:    r_state <= S_RESET;
             endcase
         end
@@ -409,11 +438,12 @@ module mc_xddr2_init_sequencer
             dfi_init_start_o <= (r_state != S_RESET);
             zqcl_req_o       <= 1'b0;   // DDR2 has no ZQCL
             init_busy_o      <= (r_state != S_DONE);
-            init_done_o      <= (r_state == S_DONE);
+            // A quiescing restart drops init_done in the cycle after the edge.
+            init_done_o      <= (r_state == S_DONE) && !(w_rq && w_restart_pulse);
             init_state_o     <= 5'(r_state);
         end
     end)
 
-    wire _unused = &{1'b0, zqcl_grant_i};
+    wire _unused = &{1'b0, zqcl_grant_i, quiesce_done_i};
 
 endmodule : mc_xddr2_init_sequencer

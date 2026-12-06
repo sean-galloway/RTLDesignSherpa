@@ -2,7 +2,7 @@
 
 # scoria-ddr3-lpddr3 — tasks
 
-**Next ID: TASK-012** — never recycle a number, even when its item closed.
+**Next ID: TASK-013** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,13 +12,20 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 5 | accepted, not started |
+| [open/](open/) | 6 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 1 | parked pending a named condition |
 
 ## Open
+
+- **TASK-012** -- scoria settings as config bits (Micro Architect 2026-12-06):
+  every behavioural pick-core knob a CSR (SCHED_KNOBS / SCHED_FR_DIR /
+  SCHED_BANK_DIR, reset = the old build values), MC-037's cfg bit
+  (SCHED_FAIR_CFG), the quiescing restart (CTRL.restart_quiesce_en), and
+  `ID.module_id` 0xD4. Built 2026-12-06, uncommitted; common side is
+  memory-controllers MC-041.
 
 - **TASK-010** — scoria onto the common planes, the DDR3 pumice: pumice's plane
   stack (CAM store, FR-FCFS default) with gabbro's `mc_xddr3_*` blocks; the

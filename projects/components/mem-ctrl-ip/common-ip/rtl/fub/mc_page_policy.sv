@@ -92,6 +92,11 @@ module mc_page_policy
     // this the FR-FCFS core paid a demand PRE for every row in mode 0. 0 =
     // the predictor gathers and arms in the timer modes only, as before.
     parameter bit OPEN_DRAIN_ARM     = 1'b0,
+    // RUNTIME_OPEN_DRAIN_ARM (scoria TASK-012): OPEN_DRAIN_ARM comes from
+    // open_drain_arm_i instead (a CSR; changed only while the scheduler is
+    // quiescent -- mc_scheduler_plane latches it). 0 = the parameter,
+    // bit-identical.
+    parameter bit RUNTIME_OPEN_DRAIN_ARM = 1'b0,
     parameter int BKW = $clog2(NUM_BANKS),
     parameter int RKW = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1
 ) (
@@ -100,6 +105,7 @@ module mc_page_policy
 
     // ---- mode-select CSR fields (SCHED/PAGE_* registers) -------------------
     input  logic [2:0]                 policy_mode_i,     // PAGE_POLICY_CFG.policy_mode
+    input  wire logic                  open_drain_arm_i = 1'b0,  // RUNTIME_OPEN_DRAIN_ARM only
     input  logic [7:0]                 tr_init_i,         // PAGE_TIMEOUT_CFG.tr_init
 
     // ---- issued command stream (arbiter output, single-issue) --------------
@@ -273,8 +279,10 @@ module mc_page_policy
     // mode-change strobe that clears its history (OPEN_DRAIN_ARM only).
     logic       w_arm_on, w_mode_chg;
     logic [2:0] r_mode_q;
-    assign w_arm_on   = w_timeout_on || (OPEN_DRAIN_ARM && (policy_mode_i == MODE_DEFAULT));
-    assign w_mode_chg = OPEN_DRAIN_ARM && (policy_mode_i != r_mode_q);
+    logic  w_oda;   // the effective OPEN_DRAIN_ARM
+    assign w_oda      = RUNTIME_OPEN_DRAIN_ARM ? open_drain_arm_i : OPEN_DRAIN_ARM;
+    assign w_arm_on   = w_timeout_on || (w_oda && (policy_mode_i == MODE_DEFAULT));
+    assign w_mode_chg = w_oda && (policy_mode_i != r_mode_q);
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) r_mode_q <= '0;
         else                        r_mode_q <= policy_mode_i;

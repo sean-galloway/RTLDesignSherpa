@@ -111,7 +111,7 @@ testbenches drive `scoria_core`'s ports directly and do not read these resets.
 | `PAGE_POLICY_CFG`, `PAGE_TIMEOUT_CFG` | policy_mode 3, tr_init 2 |
 | `ADDR_MAP` | bank_lsb 0xA, hash_en 0, hash_seed 0 |
 | `REF_CTRL`, `REF_TIMING_PB` | mode 0, limits 0, elastic_en 0, tcr_en 0, trefi_derate 0, pullin_idle_streak 0x10, postpone_demand_streak 1; trefi_pb 0, trfc_pb 0 |
-| `ID` | version 1, memtype 0, n_phases 4, module_id 0xD2 |
+| `ID` | version 1, memtype 0, n_phases 4, module_id 0xD4 (scoria's own since TASK-012; pumice / granite 0xD2, gabbro 0xD3) |
 
 : Table 5.1.3: scoria_csr reset values (regs/generated/docs/scoria_csr.md)
 

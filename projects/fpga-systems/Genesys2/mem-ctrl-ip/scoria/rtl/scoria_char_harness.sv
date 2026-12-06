@@ -279,7 +279,7 @@ module scoria_char_harness
         .AXI_ID_WIDTH      (AXI_ID_WIDTH),
         // "DDR3", as scoria: the identity of the HARNESS. Which DDR3
         // controller sits behind it is the controller window's ID register
-        // (scoria_csr ID.module_id = 0xD2), which the host checks too.
+        // (scoria_csr ID.module_id = 0xD4), which the host checks too.
         .BUILD_ID          (32'h4444_5233),
         .BUILD_VERSION     (1),
         .CFG_DFI_RATE      (DFI_RATE),

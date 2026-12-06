@@ -67,9 +67,23 @@ addrmap pumice_csr {
         } pwr_req_self_refresh = 1'b0;
 
         field {
+            desc = "1 = a CTRL.init_force_restart QUIESCES first (RESTART_QUIESCE
+                    builds; memory-controllers MC-041, scoria TASK-012 parity):
+                    init_done drops, demand stops, the pick core closes every
+                    open bank through its normal PRE path, issued reads return
+                    and committed writes drain, and only then does the DDR2 /
+                    LPDDR2 init chain re-run. Queued transactions are kept and
+                    complete after the re-init. Sampled on the restart edge.
+                    Inert unless pumice_top is built with RESTART_QUIESCE = 1
+                    (default 0). 0 (reset) = the restart re-runs the init chain
+                    at once: restart only an idle, precharged controller.";
+            sw = rw; hw = r;
+        } restart_quiesce_en[8:8] = 1'b0;
+
+        field {
             desc = "Reserved";
             sw = r; hw = na;
-        } RSVD_30_8[30:8] = 23'h0;
+        } RSVD_30_9[30:9] = 22'h0;
 
         field {
             desc = "Write 1 to assert internal soft reset (self-clearing)";

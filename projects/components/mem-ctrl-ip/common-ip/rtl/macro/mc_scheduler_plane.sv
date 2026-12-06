@@ -129,6 +129,30 @@ module mc_scheduler_plane
     // (HAS_INIT_SEQUENCER 0); the plane refuses to elaborate otherwise.
     // Single rank: the close and the quiesce look at rank 0 only.
     parameter bit RESTART_QUIESCE    = 1'b0,
+    // RUNTIME_POLICY_KNOBS (scoria TASK-012): the pick cores' behavioural
+    // parameters (CLOSE_ON_DRAIN, PREPICK_AP_LAST, AP_*, PRE_EARLY, FR_*,
+    // BANK_AP_*, BANK_ROW_FIRE_STALE, DIR_OWNS_ROWS, DIR_HOLD_IDLE,
+    // PP_OPEN_DRAIN_ARM) come from knobs_i (CSRs), and the BANK_PICK read
+    // priority inputs (sched_rd_prio_en_i / wr_starve / wr_burst) with them.
+    // The plane LATCHES them only at a quiescent point (g_knob_latch below).
+    // Until the first such point the parameters' values apply (the latch's
+    // reset). 0 = bit-identical: knobs_i unread, the parameters as before.
+    parameter bit RUNTIME_POLICY_KNOBS = 1'b0,
+    // HAS_STREAK_CAP (memory-controllers MC-037, Micro Architect 2026-12-06):
+    // row-hit streak cap with batch fairness by AXI id, for both pick cores.
+    // The plane counts consecutive column commands to one (bank, row); when
+    // the streak reaches fair_cap_i and live entries of OTHER AXI ids wait,
+    // it snapshots the waiting entries (every live entry of another AXI id
+    // that is NOT on the streaming row, i.e. one the stream is passing) as a
+    // batch and hides every OTHER entry from the
+    // core -- the stream, whatever ids it spans, and every later arrival --
+    // (FR-FCFS: valid -> pending, so the core still counts them as live
+    // same-row demand; BANK_PICK: the head record's vld) until the batch has
+    // issued (or 1023 cycles pass), then the stream resumes. A waiting
+    // entry is therefore served within fair_cap_i + NUM_ENTRIES columns. Needs rd_push_id_i / wr_push_id_i (the per-slot id
+    // is kept beside the slot on mc_row_hit_track's load contract).
+    // fair_en_i is the runtime enable. 0 = not built, bit-identical.
+    parameter bit HAS_STREAK_CAP     = 1'b0,
     parameter bit HAS_CMD_HISTORY    = 1'b0,
     // refresh feature reduction (passed to mc_xddr2_refresh_ctrl)
     parameter bit REF_HAS_POSTPONE    = 1'b1,
@@ -152,6 +176,18 @@ module mc_scheduler_plane
     input  page_policy_e              page_policy_i,
     input  logic                      dual_issue_en_i,   // DUAL_ISSUE runtime enable
     input  logic                      fast_rd_en_i,      // FAST_RD_RELEASE runtime enable
+    // RUNTIME_POLICY_KNOBS: the pick cores' policy knobs (unread otherwise)
+    input  wire mc_sched_knobs_t      knobs_i = '0,
+    // RESTART_QUIESCE runtime enable; hold it stable across a restart (a core
+    // latches its CSR at the restart edge). Default on: a RESTART_QUIESCE build
+    // that leaves it open behaves as before.
+    input  wire logic                 restart_quiesce_en_i = 1'b1,
+    // HAS_STREAK_CAP (MC-037): enable, and the row-hit streak cap in column
+    // commands (0 = off); the per-slot AXI ids come from the store pushes
+    input  wire logic                 fair_en_i  = 1'b0,
+    input  wire logic [7:0]           fair_cap_i = 8'd0,
+    input  wire logic [IW-1:0]        rd_push_id_i = '0,
+    input  wire logic [IW-1:0]        wr_push_id_i = '0,
 
     // ---- runtime page-policy CSR fields + telemetry ----
     input  logic [1:0]                sched_order_mode_i,
@@ -371,11 +407,21 @@ module mc_scheduler_plane
     output logic                      dbg_accept_to_pre_o  // the accepted command is a page-timeout PRE
 );
 
-    generate if (RESTART_QUIESCE && ((SCHED_CORE != MC_SCHED_BANK_PICK) || HAS_INIT_SEQUENCER
-                                     || (NUM_RANKS != 1))) begin : g_bad_restart_quiesce
-        $error({"mc_scheduler_plane: RESTART_QUIESCE needs SCHED_CORE = BANK_PICK, ",
+    // Both pick cores quiesce (mc_cmd_arb_bank since gabbro TASK-001,
+    // mc_cmd_arb_frfcfs since scoria TASK-012 / memory-controllers MC-041).
+    generate if (RESTART_QUIESCE && (HAS_INIT_SEQUENCER || (NUM_RANKS != 1))) begin : g_bad_restart_quiesce
+        $error({"mc_scheduler_plane: RESTART_QUIESCE needs ",
                 "HAS_INIT_SEQUENCER = 0 (an external quiescing sequencer) and one rank"});
     end endgenerate
+
+    // ---- RUNTIME_POLICY_KNOBS / HAS_STREAK_CAP nets (logic before the cores) ----
+    mc_sched_knobs_t              w_knobs;        // the latched knobs (RUNTIME_POLICY_KNOBS)
+    logic                         w_rd_prio_en;   // BANK_PICK read priority, effective
+    logic [11:0]                  w_wr_starve;
+    logic [7:0]                   w_wr_burst;
+    // the store vectors / head records as the pick core sees them
+    logic [NUM_ENTRIES-1:0]       c_rd_sch_valid, c_rd_sch_pend, c_wr_sch_valid, c_wr_sch_pend;
+    mc_head_rec_t [NUM_BANKS-1:0] c_wr_head, c_wr_head2, c_rd_head, c_rd_head2;
 
     // ---- internal nets ----
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                 w_bank_act_ready_la;
@@ -678,6 +724,7 @@ module mc_scheduler_plane
                 .HAS_TIMEOUT_CLOSE(PP_TIMEOUT_CLOSE),
                 .HAS_TELEMETRY    (PP_TELEMETRY),
                 .OPEN_DRAIN_ARM   (PP_OPEN_DRAIN_ARM),
+                .RUNTIME_OPEN_DRAIN_ARM(RUNTIME_POLICY_KNOBS),
                 // the bank-pick core's command row is a slot lookup at the end
                 // of its fire cone: the predictor reads it a cycle late (the
                 // parameter's note); the FR-FCFS core is unchanged
@@ -686,6 +733,7 @@ module mc_scheduler_plane
                 .aclk              (aclk),
                 .aresetn           (aresetn),
                 .policy_mode_i     (page_mode_i),
+                .open_drain_arm_i  (w_knobs.pp_open_drain_arm),
                 .tr_init_i         (page_tr_init_i),
                 // FIRE side, not the command FIFO's read side: the bank image
                 // the policy compares against updates when a core fires into
@@ -880,6 +928,234 @@ module mc_scheduler_plane
         end
     )
 
+    // ======================================================================
+    // RUNTIME_POLICY_KNOBS: the knob latch (scoria TASK-012)
+    // ======================================================================
+    // knobs_i is taken only at a quiescent point: nothing valid or pending in
+    // either store direction and no command offered by the core, for
+    // KNOB_QUIET consecutive cycles. Every knob changes what the core may PICK
+    // and how its fire stage HOLDS what it picked; a knob turned off under a
+    // command picked with it on can lose a hold the pick relied on (REF_EARLY's
+    // fire-stage tRFC check, CLOSE_ON_DRAIN's ACT hold behind an AP). With no
+    // demand and no command for KNOB_QUIET cycles nothing is in the pick pipe
+    // and every row-close window an 8-bit timer CSR can program (tWR / tRTP +
+    // tRP_AP, at most 510) has run out. Reset = the parameters' values.
+    localparam int KNOB_QUIET = 512;
+    generate if (RUNTIME_POLICY_KNOBS) begin : g_knob_latch
+        localparam mc_sched_knobs_t KNOB_RST = '{
+            close_on_drain:    CLOSE_ON_DRAIN,
+            prepick_ap_last:   PREPICK_AP_LAST,
+            ap_next_row_early: AP_NEXT_ROW_EARLY,
+            ap_guard_same_row: AP_GUARD_SAME_ROW,
+            pre_early:         PRE_EARLY,
+            ap_on_conflict:    AP_ON_CONFLICT,
+            ap_drain_open:     FR_AP_DRAIN_OPEN,
+            anre_lane:         FR_ANRE_LANE,
+            ref_early:         FR_REF_EARLY,
+            pre_hold_hit:      FR_PRE_HOLD_HIT,
+            rd_prio:           FR_RD_PRIO,
+            rd_prio_wr_starve: 12'(FR_WR_STARVE),
+            rd_prio_wr_burst:  8'(FR_WR_BURST),
+            rd_prio_idle:      8'(FR_DIR_IDLE),
+            ap_drain_armed:    BANK_AP_DRAIN_ARMED,
+            ap_sibling_hold:   BANK_AP_SIBLING_HOLD,
+            row_fire_stale:    BANK_ROW_FIRE_STALE,
+            dir_owns_rows:     DIR_OWNS_ROWS,
+            dir_hold_idle:     8'(DIR_HOLD_IDLE),
+            pp_open_drain_arm: PP_OPEN_DRAIN_ARM};
+        localparam int QW = $clog2(KNOB_QUIET) + 1;
+        logic [QW-1:0]   r_quiet;
+        mc_sched_knobs_t r_knobs;
+        logic            r_rp_en;
+        logic [11:0]     r_rp_starve;
+        logic [7:0]      r_rp_burst;
+        logic            w_busy, w_take;
+        assign w_busy = (|rd_sch_valid_i) || (|rd_sch_pend_i) || (|wr_sch_valid_i)
+                     || (|wr_sch_pend_i) || a_cmd_valid || a2_act || a2_pre;
+        assign w_take = !w_busy && (r_quiet == QW'(KNOB_QUIET));
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_quiet     <= '0;
+                r_knobs     <= KNOB_RST;
+                r_rp_en     <= 1'b0;
+                r_rp_starve <= 12'd512;
+                r_rp_burst  <= 8'd128;
+            end else begin
+                if (w_busy)                            r_quiet <= '0;
+                else if (r_quiet != QW'(KNOB_QUIET))   r_quiet <= r_quiet + 1'b1;
+                if (w_take) begin
+                    r_knobs     <= knobs_i;
+                    r_rp_en     <= sched_rd_prio_en_i;
+                    r_rp_starve <= sched_wr_starve_i;
+                    r_rp_burst  <= sched_wr_burst_i;
+                end
+            end
+        )
+        assign w_knobs      = r_knobs;
+        assign w_rd_prio_en = r_rp_en;
+        assign w_wr_starve  = r_rp_starve;
+        assign w_wr_burst   = r_rp_burst;
+    end else begin : g_knob_params
+        assign w_knobs      = '0;   // unread by the cores at RUNTIME_POLICY_KNOBS 0
+        assign w_rd_prio_en = sched_rd_prio_en_i;
+        assign w_wr_starve  = sched_wr_starve_i;
+        assign w_wr_burst   = sched_wr_burst_i;
+        wire _unused_knobs = &{1'b0, knobs_i};
+    end endgenerate
+
+    // ======================================================================
+    // HAS_STREAK_CAP: row-hit streak cap + batch fairness by AXI id (MC-037)
+    // ======================================================================
+    generate if (HAS_STREAK_CAP) begin : g_streak_cap
+        // -- the AXI id beside each slot: loaded the cycle the slot becomes
+        //    visible, from the push of the cycle before (mc_row_hit_track's
+        //    store contract: rd load = valid, wr load = valid | pending)
+        logic [IW-1:0]          r_rd_pid, r_wr_pid;
+        logic [NUM_ENTRIES-1:0] r_rd_ld_q, r_wr_ld_q, w_rd_ld, w_wr_ld;
+        logic [IW-1:0]          r_rd_id [NUM_ENTRIES];
+        logic [IW-1:0]          r_wr_id [NUM_ENTRIES];
+        logic [IW-1:0]          w_rd_id [NUM_ENTRIES];
+        logic [IW-1:0]          w_wr_id [NUM_ENTRIES];
+        assign w_rd_ld = rd_sch_valid_i;
+        assign w_wr_ld = wr_sch_valid_i | wr_sch_pend_i;
+        always_comb begin
+            for (int e = 0; e < NUM_ENTRIES; e++) begin
+                w_rd_id[e] = (w_rd_ld[e] && !r_rd_ld_q[e]) ? r_rd_pid : r_rd_id[e];
+                w_wr_id[e] = (w_wr_ld[e] && !r_wr_ld_q[e]) ? r_wr_pid : r_wr_id[e];
+            end
+        end
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_rd_pid <= '0; r_wr_pid <= '0; r_rd_ld_q <= '0; r_wr_ld_q <= '0;
+                for (int e = 0; e < NUM_ENTRIES; e++) begin
+                    r_rd_id[e] <= '0; r_wr_id[e] <= '0;
+                end
+            end else begin
+                r_rd_pid <= rd_push_id_i; r_wr_pid <= wr_push_id_i;
+                r_rd_ld_q <= w_rd_ld;     r_wr_ld_q <= w_wr_ld;
+                for (int e = 0; e < NUM_ENTRIES; e++) begin
+                    r_rd_id[e] <= w_rd_id[e]; r_wr_id[e] <= w_wr_id[e];
+                end
+            end
+        )
+
+        // -- the column commands the core hands the store
+        logic                 w_rd_fire, w_wr_fire, w_fire;
+        logic [PTRW-1:0]      w_fslot;
+        logic [BKW-1:0]       w_fbank;
+        logic [ROW_WIDTH-1:0] w_frow;
+        logic [IW-1:0]        w_fid;
+        assign w_rd_fire = rd_issue_valid_o && rd_issue_ready_i;
+        assign w_wr_fire = wr_commit_valid_o
+                        && ((SCHED_CORE == MC_SCHED_BANK_PICK) ? wr_commit_ready_now_i
+                                                               : wr_commit_ready_i);
+        assign w_fire    = w_rd_fire || w_wr_fire;
+        always_comb begin
+            w_fslot = w_rd_fire ? rd_issue_slot_o : wr_commit_slot_o;
+            if (w_rd_fire) begin
+                w_fbank = rd_sch_bank_i[w_fslot*BKW +: BKW];
+                w_frow  = rd_sch_row_i[w_fslot*ROW_WIDTH +: ROW_WIDTH];
+                w_fid   = w_rd_id[w_fslot];
+            end else begin
+                w_fbank = wr_sch_bank_i[w_fslot*BKW +: BKW];
+                w_frow  = wr_sch_row_i[w_fslot*ROW_WIDTH +: ROW_WIDTH];
+                w_fid   = w_wr_id[w_fslot];
+            end
+        end
+
+        // -- the streak, the batch, the block
+        logic                   r_lvld, r_act;
+        logic [BKW-1:0]         r_lbank;
+        logic [ROW_WIDTH-1:0]   r_lrow;
+        logic [IW-1:0]          r_sid;
+        logic [7:0]             r_streak;
+        logic [9:0]             r_esc;
+        logic [NUM_ENTRIES-1:0] r_bat_rd, r_bat_wr, w_oth_rd, w_oth_wr, w_rd_blk, w_wr_blk;
+        logic                   w_en, w_trig, w_done;
+        assign w_en = fair_en_i && (fair_cap_i != 8'd0);
+        always_comb begin
+            for (int e = 0; e < NUM_ENTRIES; e++) begin
+                // WAITING: another id's entry the stream is passing -- not on
+                // the streaming (bank, row), whose entries the stream serves
+                w_oth_rd[e] = rd_sch_valid_i[e] && (w_rd_id[e] != r_sid)
+                           && !((rd_sch_bank_i[e*BKW +: BKW] == r_lbank)
+                                && (rd_sch_row_i[e*ROW_WIDTH +: ROW_WIDTH] == r_lrow));
+                w_oth_wr[e] = wr_sch_valid_i[e] && (w_wr_id[e] != r_sid)
+                           && !((wr_sch_bank_i[e*BKW +: BKW] == r_lbank)
+                                && (wr_sch_row_i[e*ROW_WIDTH +: ROW_WIDTH] == r_lrow));
+                // during a batch only the batch is schedulable: the stream
+                // (whatever ids it spans) and every later arrival wait
+                w_rd_blk[e] = r_act && !r_bat_rd[e];
+                w_wr_blk[e] = r_act && !r_bat_wr[e];
+            end
+        end
+        assign w_trig = w_en && !r_act && r_lvld && (r_streak >= fair_cap_i)
+                     && ((|w_oth_rd) || (|w_oth_wr));
+        assign w_done = r_act && (!w_en || (r_esc == 10'h3FF)   // FAIR_ESCAPE: a batch never holds the stream longer
+
+                                  || (((r_bat_rd & rd_sch_valid_i) == '0)
+                                      && ((r_bat_wr & wr_sch_valid_i) == '0)));
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_lvld <= 1'b0; r_act <= 1'b0; r_lbank <= '0; r_lrow <= '0;
+                r_sid <= '0; r_streak <= '0; r_esc <= '0;
+                r_bat_rd <= '0; r_bat_wr <= '0;
+            end else begin
+                if (w_done) begin
+                    r_act    <= 1'b0;
+                    r_streak <= 8'd0;
+                    r_lvld   <= 1'b0;
+                end else if (w_trig) begin
+                    r_act    <= 1'b1;
+                    r_esc    <= '0;
+                    r_bat_rd <= w_oth_rd;
+                    r_bat_wr <= w_oth_wr;
+                end else begin
+                    if (r_act) begin
+                        r_esc    <= r_esc + 10'd1;
+                        r_bat_rd <= r_bat_rd & rd_sch_valid_i;
+                        r_bat_wr <= r_bat_wr & wr_sch_valid_i;
+                    end
+                    if (w_fire) begin
+                        if (r_lvld && (w_fbank == r_lbank) && (w_frow == r_lrow)) begin
+                            if (r_streak != 8'hFF) r_streak <= r_streak + 8'd1;
+                        end else begin
+                            r_streak <= 8'd1;
+                        end
+                        r_lvld  <= 1'b1;
+                        r_lbank <= w_fbank;
+                        r_lrow  <= w_frow;
+                        if (!r_act) r_sid <= w_fid;
+                    end
+                end
+            end
+        )
+
+        // -- what the core sees: a blocked entry is live but not schedulable
+        assign c_rd_sch_valid = rd_sch_valid_i & ~w_rd_blk;
+        assign c_rd_sch_pend  = rd_sch_pend_i  | (rd_sch_valid_i & w_rd_blk);
+        assign c_wr_sch_valid = wr_sch_valid_i & ~w_wr_blk;
+        assign c_wr_sch_pend  = wr_sch_pend_i  | (wr_sch_valid_i & w_wr_blk);
+        always_comb begin
+            c_wr_head = wr_head_i; c_wr_head2 = wr_head2_i;
+            c_rd_head = rd_head_i; c_rd_head2 = rd_head2_i;
+            for (int b = 0; b < NUM_BANKS; b++) begin
+                if (w_wr_blk[PTRW'(wr_head_i[b].slot)])  c_wr_head[b].vld  = 1'b0;
+                if (w_wr_blk[PTRW'(wr_head2_i[b].slot)]) c_wr_head2[b].vld = 1'b0;
+                if (w_rd_blk[PTRW'(rd_head_i[b].slot)])  c_rd_head[b].vld  = 1'b0;
+                if (w_rd_blk[PTRW'(rd_head2_i[b].slot)]) c_rd_head2[b].vld = 1'b0;
+            end
+        end
+    end else begin : g_no_streak_cap
+        assign c_rd_sch_valid = rd_sch_valid_i;
+        assign c_rd_sch_pend  = rd_sch_pend_i;
+        assign c_wr_sch_valid = wr_sch_valid_i;
+        assign c_wr_sch_pend  = wr_sch_pend_i;
+        assign c_wr_head  = wr_head_i;  assign c_wr_head2 = wr_head2_i;
+        assign c_rd_head  = rd_head_i;  assign c_rd_head2 = rd_head2_i;
+        wire _unused_fair = &{1'b0, fair_en_i, fair_cap_i, rd_push_id_i, wr_push_id_i};
+    end endgenerate
+
     generate if (SCHED_CORE == MC_SCHED_BANK_PICK) begin : g_bank_pick
         mc_cmd_arb_bank #(
             .NUM_RANKS   (NUM_RANKS),
@@ -899,22 +1175,25 @@ module mc_scheduler_plane
             .DIR_HOLD_IDLE(DIR_HOLD_IDLE),
             .HAS_RD_PRIO (HAS_RD_PRIO),
             .DUAL_ISSUE  (DUAL_ISSUE),
-            .RESTART_QUIESCE(RESTART_QUIESCE)
+            .RESTART_QUIESCE(RESTART_QUIESCE),
+            .RUNTIME_POLICY_KNOBS(RUNTIME_POLICY_KNOBS)
         ) u_bank_pick (
             .aclk               (aclk),
             .aresetn            (aresetn),
             .page_policy_i      (page_policy_i),
             .dual_issue_en_i    (dual_issue_en_i),
+            .knobs_i            (w_knobs),
+            .restart_quiesce_en_i(restart_quiesce_en_i),
             .ap_mode_en_i       (w_pp_ap_en),
             .ap_close_i         (w_pp_ap_close),
             .ap_conflict_only_i (w_pp_ap_conflict),
             .drain_close_ok_i   (w_pp_drain_ok),
             .timeout_pre_req_i  (w_pp_to_req),
             .timeout_pre_bank_i (w_pp_to_bank),
-            .wr_head_i          (wr_head_i),
-            .wr_head2_i         (wr_head2_i),
-            .rd_head_i          (rd_head_i),
-            .rd_head2_i         (rd_head2_i),
+            .wr_head_i          (c_wr_head),
+            .wr_head2_i         (c_wr_head2),
+            .rd_head_i          (c_rd_head),
+            .rd_head2_i         (c_rd_head2),
             .wr_slot_row_i      (wr_sch_row_i),
             .wr_slot_col_i      (wr_sch_col_i),
             .rd_slot_row_i      (rd_sch_row_i),
@@ -970,9 +1249,9 @@ module mc_scheduler_plane
             .t_wr_i             (t_wr_i),
             .t_rtp_i            (t_rtp_i),
             .dir_batch_max_i    (sched_wr_batch_max_i),
-            .rd_prio_en_i       (sched_rd_prio_en_i),
-            .wr_starve_i        (sched_wr_starve_i),
-            .wr_burst_i         (sched_wr_burst_i),
+            .rd_prio_en_i       (w_rd_prio_en),
+            .wr_starve_i        (w_wr_starve),
+            .wr_burst_i         (w_wr_burst),
             .evt_act_o          (evt_act),
             .evt_rd_o           (evt_rd),
             .evt_wr_o           (evt_wr),
@@ -1019,7 +1298,8 @@ module mc_scheduler_plane
                               rd_sch_bank_i, rd_sch_row_i, rd_sch_col_i, rd_sch_older_i,
                               rd_sch_age_exceed_i, rd_sch_qos_i, rd_sch_head_rel_i,
                               wr_sch_valid_i, rd_sch_valid_i, wr_commit_ready_i,
-                              wr_sch_pend_i, rd_sch_pend_i, w_pp_drain_ok};
+                              wr_sch_pend_i, rd_sch_pend_i, w_pp_drain_ok,
+                              c_wr_sch_valid, c_wr_sch_pend, c_rd_sch_valid, c_rd_sch_pend};
     end else begin : g_arbiter
     assign wr_commit_cand_o = 1'b0;
     assign rd_issue_cand_o  = 1'b0;
@@ -1055,12 +1335,16 @@ module mc_scheduler_plane
         .RD_PRIO_IDLE     (FR_DIR_IDLE),
         .ROW_HIT_HELD(ROW_HIT_HELD_EFF),
         .DUAL_ISSUE  (DUAL_ISSUE),
-        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES)
+        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
+        .RUNTIME_POLICY_KNOBS(RUNTIME_POLICY_KNOBS),
+        .RESTART_QUIESCE(RESTART_QUIESCE)
     ) u_arbiter (
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (dual_issue_en_i),
+        .knobs_i            (w_knobs),
+        .restart_quiesce_en_i(restart_quiesce_en_i),
         .ap_mode_en_i       (w_pp_ap_en),
         .ap_close_i         (w_pp_ap_close),
         .timeout_pre_req_i  (w_pp_to_req),
@@ -1105,12 +1389,12 @@ module mc_scheduler_plane
         .trrd_l_ok_i        (w_trrd_l_ok),
         .pick_group_o       (a_cmd_bg),
         .t_ccd_i            (t_ccd_i),
-        .wr_sch_valid_i     (wr_sch_valid_i),
+        .wr_sch_valid_i     (c_wr_sch_valid),
         .wr_sch_bank_i      (wr_sch_bank_i),
         .wr_sch_row_i       (wr_sch_row_i),
         .wr_sch_col_i       (wr_sch_col_i),
         .wr_sch_older_i     (wr_sch_older_i),
-        .wr_sch_pend_i      (wr_sch_pend_i),
+        .wr_sch_pend_i      (c_wr_sch_pend),
         .drain_close_ok_i   (w_pp_drain_ok),
         .sched_order_mode_i (sched_order_mode_i),
         .sched_row_sel_i    (sched_row_sel_i),
@@ -1130,12 +1414,12 @@ module mc_scheduler_plane
         .wr_commit_ready_i  (wr_commit_ready_i),
         .wr_commit_valid_o  (wr_commit_valid_o),
         .wr_commit_slot_o   (wr_commit_slot_o),
-        .rd_sch_valid_i     (rd_sch_valid_i),
+        .rd_sch_valid_i     (c_rd_sch_valid),
         .rd_sch_bank_i      (rd_sch_bank_i),
         .rd_sch_row_i       (rd_sch_row_i),
         .rd_sch_col_i       (rd_sch_col_i),
         .rd_sch_older_i     (rd_sch_older_i),
-        .rd_sch_pend_i      (rd_sch_pend_i),
+        .rd_sch_pend_i      (c_rd_sch_pend),
         .rd_sch_hit_i       (w_rd_hit),
         .wr_sch_hit_i       (w_wr_hit),
         .rd_issue_ready_i   (rd_issue_ready_i),
@@ -1179,7 +1463,8 @@ module mc_scheduler_plane
         assign dbg_dir_batch_o = 8'd0;
         wire _unused_arb = &{1'b0, wr_head_i, wr_head2_i, rd_head_i, rd_head2_i,
                              r_rd_ret_busy_sync1, sched_wr_batch_max_i,
-                             sched_rd_prio_en_i, sched_wr_starve_i, sched_wr_burst_i,
+                             w_rd_prio_en, w_wr_starve, w_wr_burst,
+                             c_wr_head, c_wr_head2, c_rd_head, c_rd_head2,
                              wr_commit_ready_now_i};
     end endgenerate
 

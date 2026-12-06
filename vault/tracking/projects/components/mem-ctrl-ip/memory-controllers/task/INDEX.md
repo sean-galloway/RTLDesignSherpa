@@ -1,10 +1,10 @@
 # memory-controllers — task lane
 
-**Next ID: MC-041** — never recycle a number.
+**Next ID: MC-042** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 5 | accepted, not started |
+| [open/](open/) | 6 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 31 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
@@ -12,9 +12,15 @@
 
 ## Open
 
-- **MC-037** -- BC4 on the fly for narrow access (DDR3). Caveat: on-the-fly BC4
-  keeps BL8 turnarounds, so it saves power, not MB/s; keep or replace is the
-  Micro Architect's call. [open/MC-037.md](open/MC-037.md).
+- **MC-041** -- quiescing runtime restart on the FR-FCFS core and in
+  `mc_xddr2_init_sequencer` (pumice parity, default off), plus the default-off
+  runtime pick-core knobs (`RUNTIME_POLICY_KNOBS`) and the MC-037 plane hook.
+  Built 2026-12-06, uncommitted; default builds proven equivalent to HEAD.
+  [open/MC-041.md](open/MC-041.md).
+- **MC-037** -- redefined 2026-12-06 (Micro Architect): one cfg bit, reset =
+  row-hit streak cap + AXI-id batch fairness (built in `mc_scheduler_plane
+  HAS_STREAK_CAP`, both cores; scoria `SCHED_FAIR_CFG`), 1 = BC4 on the fly
+  (not built: reserved, cap off, BL8). [open/MC-037.md](open/MC-037.md).
 - **MC-038** -- elastic refresh with write drain into the refresh shadow: a
   `ref_soon` hint from `mc_xddr3_refresh_ctrl`, both pick cores prefer writes and
   stop opening idle banks. [open/MC-038.md](open/MC-038.md).

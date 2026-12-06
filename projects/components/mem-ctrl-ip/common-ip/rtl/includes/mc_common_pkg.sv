@@ -170,6 +170,42 @@ package mc_common_pkg;
     } mc_head_rec_t;
 
     //=========================================================================
+    // Pick-core policy knobs as runtime values (scoria TASK-012)
+    //=========================================================================
+    // The behavioural build parameters of both pick cores, carried as one
+    // struct so a research build (mc_scheduler_plane RUNTIME_POLICY_KNOBS = 1)
+    // can drive them from CSRs. Field = the core parameter of the same name;
+    // see mc_cmd_arb_frfcfs / mc_cmd_arb_bank for each mechanism. With
+    // RUNTIME_POLICY_KNOBS = 0 (every product build) the struct is not read:
+    // the cores use their parameters, bit-identical to before.
+    typedef struct packed {
+        // shared (both cores)
+        logic        close_on_drain;
+        // FR-FCFS (mc_cmd_arb_frfcfs)
+        logic        prepick_ap_last;
+        logic        ap_next_row_early;
+        logic        ap_guard_same_row;
+        logic        pre_early;
+        logic        ap_on_conflict;
+        logic        ap_drain_open;
+        logic        anre_lane;
+        logic        ref_early;
+        logic        pre_hold_hit;
+        logic        rd_prio;
+        logic [11:0] rd_prio_wr_starve;   // cycles; 0 = never
+        logic [7:0]  rd_prio_wr_burst;    // write columns per hold; 0 = no cap
+        logic [7:0]  rd_prio_idle;        // owner-idle cycles; 0 = never
+        // BANK_PICK (mc_cmd_arb_bank)
+        logic        ap_drain_armed;
+        logic        ap_sibling_hold;
+        logic        row_fire_stale;
+        logic        dir_owns_rows;
+        logic [7:0]  dir_hold_idle;       // cycles; 0 = off
+        // mc_page_policy (both cores)
+        logic        pp_open_drain_arm;
+    } mc_sched_knobs_t;
+
+    //=========================================================================
     // Ocelus CORE event codes (mc_monlite)
     //=========================================================================
     // The controller's internal events on the Ocelus bus: PROTOCOL_CORE

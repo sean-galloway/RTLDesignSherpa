@@ -458,6 +458,10 @@ package scoria_csr_pkg;
 
     typedef struct {
         logic value;
+    } scoria_csr__CTRL__restart_quiesce_en__out_t;
+
+    typedef struct {
+        logic value;
         logic swmod;
     } scoria_csr__CTRL__soft_reset__out_t;
 
@@ -468,6 +472,7 @@ package scoria_csr_pkg;
         scoria_csr__CTRL__pwr_req_dpd__out_t pwr_req_dpd;
         scoria_csr__CTRL__pwr_req_active__out_t pwr_req_active;
         scoria_csr__CTRL__pwr_req_self_refresh__out_t pwr_req_self_refresh;
+        scoria_csr__CTRL__restart_quiesce_en__out_t restart_quiesce_en;
         scoria_csr__CTRL__soft_reset__out_t soft_reset;
     } scoria_csr__CTRL__out_t;
 
@@ -974,6 +979,148 @@ package scoria_csr_pkg;
 
     typedef struct {
         logic value;
+    } scoria_csr__SCHED_KNOBS__close_on_drain__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_prepick_ap_last__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_ap_next_row_early__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_ap_guard_same_row__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_pre_early__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_ap_on_conflict__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_ap_drain_open__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_anre_lane__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_ref_early__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_pre_hold_hit__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__fr_rd_prio__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__pp_open_drain_arm__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__bank_ap_drain_armed__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__bank_ap_sibling_hold__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__bank_row_fire_stale__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__bank_dir_owns_rows__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_KNOBS__bank_rd_prio__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } scoria_csr__SCHED_KNOBS__bank_dir_hold_idle__out_t;
+
+    typedef struct {
+        scoria_csr__SCHED_KNOBS__close_on_drain__out_t close_on_drain;
+        scoria_csr__SCHED_KNOBS__fr_prepick_ap_last__out_t fr_prepick_ap_last;
+        scoria_csr__SCHED_KNOBS__fr_ap_next_row_early__out_t fr_ap_next_row_early;
+        scoria_csr__SCHED_KNOBS__fr_ap_guard_same_row__out_t fr_ap_guard_same_row;
+        scoria_csr__SCHED_KNOBS__fr_pre_early__out_t fr_pre_early;
+        scoria_csr__SCHED_KNOBS__fr_ap_on_conflict__out_t fr_ap_on_conflict;
+        scoria_csr__SCHED_KNOBS__fr_ap_drain_open__out_t fr_ap_drain_open;
+        scoria_csr__SCHED_KNOBS__fr_anre_lane__out_t fr_anre_lane;
+        scoria_csr__SCHED_KNOBS__fr_ref_early__out_t fr_ref_early;
+        scoria_csr__SCHED_KNOBS__fr_pre_hold_hit__out_t fr_pre_hold_hit;
+        scoria_csr__SCHED_KNOBS__fr_rd_prio__out_t fr_rd_prio;
+        scoria_csr__SCHED_KNOBS__pp_open_drain_arm__out_t pp_open_drain_arm;
+        scoria_csr__SCHED_KNOBS__bank_ap_drain_armed__out_t bank_ap_drain_armed;
+        scoria_csr__SCHED_KNOBS__bank_ap_sibling_hold__out_t bank_ap_sibling_hold;
+        scoria_csr__SCHED_KNOBS__bank_row_fire_stale__out_t bank_row_fire_stale;
+        scoria_csr__SCHED_KNOBS__bank_dir_owns_rows__out_t bank_dir_owns_rows;
+        scoria_csr__SCHED_KNOBS__bank_rd_prio__out_t bank_rd_prio;
+        scoria_csr__SCHED_KNOBS__bank_dir_hold_idle__out_t bank_dir_hold_idle;
+    } scoria_csr__SCHED_KNOBS__out_t;
+
+    typedef struct {
+        logic [11:0] value;
+    } scoria_csr__SCHED_FR_DIR__wr_starve__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } scoria_csr__SCHED_FR_DIR__wr_burst__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } scoria_csr__SCHED_FR_DIR__dir_idle__out_t;
+
+    typedef struct {
+        scoria_csr__SCHED_FR_DIR__wr_starve__out_t wr_starve;
+        scoria_csr__SCHED_FR_DIR__wr_burst__out_t wr_burst;
+        scoria_csr__SCHED_FR_DIR__dir_idle__out_t dir_idle;
+    } scoria_csr__SCHED_FR_DIR__out_t;
+
+    typedef struct {
+        logic [11:0] value;
+    } scoria_csr__SCHED_BANK_DIR__wr_starve__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } scoria_csr__SCHED_BANK_DIR__wr_burst__out_t;
+
+    typedef struct {
+        scoria_csr__SCHED_BANK_DIR__wr_starve__out_t wr_starve;
+        scoria_csr__SCHED_BANK_DIR__wr_burst__out_t wr_burst;
+    } scoria_csr__SCHED_BANK_DIR__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_FAIR_CFG__bc4_otf__out_t;
+
+    typedef struct {
+        logic value;
+    } scoria_csr__SCHED_FAIR_CFG__streak_en__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } scoria_csr__SCHED_FAIR_CFG__streak_cap__out_t;
+
+    typedef struct {
+        scoria_csr__SCHED_FAIR_CFG__bc4_otf__out_t bc4_otf;
+        scoria_csr__SCHED_FAIR_CFG__streak_en__out_t streak_en;
+        scoria_csr__SCHED_FAIR_CFG__streak_cap__out_t streak_cap;
+    } scoria_csr__SCHED_FAIR_CFG__out_t;
+
+    typedef struct {
+        logic value;
     } scoria_csr__MON_CTRL__RD_EN__out_t;
 
     typedef struct {
@@ -1133,6 +1280,10 @@ package scoria_csr_pkg;
         scoria_csr__WRLVL_TIMING2__out_t WRLVL_TIMING2;
         scoria_csr__REF_CTRL__out_t REF_CTRL;
         scoria_csr__REF_TIMING_PB__out_t REF_TIMING_PB;
+        scoria_csr__SCHED_KNOBS__out_t SCHED_KNOBS;
+        scoria_csr__SCHED_FR_DIR__out_t SCHED_FR_DIR;
+        scoria_csr__SCHED_BANK_DIR__out_t SCHED_BANK_DIR;
+        scoria_csr__SCHED_FAIR_CFG__out_t SCHED_FAIR_CFG;
         scoria_csr__MON_CTRL__out_t MON_CTRL;
         scoria_csr__MON_LATENCY_THRESH__out_t MON_LATENCY_THRESH;
         scoria_csr__MON_ROUTE__out_t MON_ROUTE;
