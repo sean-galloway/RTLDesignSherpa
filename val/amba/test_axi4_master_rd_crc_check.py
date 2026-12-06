@@ -27,7 +27,9 @@ async def cocotb_test_axi4_master_rd_crc_check(dut):
     test_type = os.environ.get("TEST_TYPE", "smoke_match")
     slave_profile = os.environ.get("SLAVE_PROFILE", "backtoback")
     tb = RdCrcCheckTB(dut)
-    await tb.setup_clocks_and_reset()
+    # the out-of-order scenarios answer ARs out of order across IDs and
+    # interleave R (BUG-043)
+    await tb.setup_clocks_and_reset(ooo=test_type in _OOO_TYPES)
     tb.set_slave_delay_profile(slave_profile)
     scenarios = {
         "smoke_match":         _smoke_match,
@@ -56,6 +58,12 @@ async def cocotb_test_axi4_master_rd_crc_check(dut):
         "outstanding_dial":    _outstanding_dial,
         "crc_sees_rdata":      _crc_sees_rdata,
         "err_bits_clear_on_restart": _err_bits_clear_on_restart,
+        "ooo_hash_multi_id":   _ooo_hash_multi_id,
+        "ooo_hash_shared_id":  _ooo_hash_shared_id,
+        "ooo_fill_multi_id":   _ooo_fill_multi_id,
+        "ooo_lfsr_refused":    _ooo_lfsr_refused,
+        "lfsr_stray_mid_run":  _lfsr_stray_mid_run,
+        "blind_rearm":         _blind_rearm,
     }
     if test_type not in scenarios:
         raise ValueError(f"Unknown TEST_TYPE: {test_type}")
@@ -766,6 +774,159 @@ async def _err_bits_clear_on_restart(tb: RdCrcCheckTB):
 
 
 # ---------------------------------------------------------------------------
+# Out-of-order returns (rtl/amba BUG-043)
+# ---------------------------------------------------------------------------
+# The slave BFM answers ARs out of order across IDs and interleaves the R
+# beats of different IDs, as AXI4 allows. Until 2026-12-06 the checker tied
+# each R burst to the AR of the same ordinal (an R-side address generator
+# popped at RLAST), so every reordered or interleaved beat counted as wrong
+# data -- in hash mode too, which its header called order-free. basalt's
+# Device-read flush (cache-ip basalt BUG-001) returned 248 of 256 bursts
+# ahead of an older AR and the engine reported 1,984 of 2,048 correct beats
+# as mismatched. These cells require the slave to have actually reordered
+# (else they would prove nothing) and the checker to report zero mismatches.
+
+_OOO_TYPES = ("ooo_hash_multi_id", "ooo_hash_shared_id", "ooo_fill_multi_id",
+              "ooo_lfsr_refused")
+_OOO_SEEDS = (0x1234_5678, 0x0BAD_F00D, 0x7777_0001)
+
+
+async def _ooo_run(tb: RdCrcCheckTB, *, data_mode: int, txn: int = 64,
+                   bl: int = 8) -> None:
+    await tb.program(start_addr=0x2000, burst_len=bl, txn_count=txn,
+                     stride_0=bl * 8, axi_id=0, id_mode=1,
+                     data_mode=data_mode, fill_pattern=0xC0FFEE11,
+                     hash_seed0=_OOO_SEEDS[0], hash_seed1=_OOO_SEEDS[1],
+                     hash_seed2=_OOO_SEEDS[2], lfsr_seed=0x600DCAFE)
+    await tb.pulse_start()
+    await tb.wait_done()
+    tb.log.info("ooo: %d of %d bursts completed ahead of an older AR, "
+                "%d beats interleaved, %d mismatched, %d stray",
+                tb.bursts_overtaking, txn, tb.beats_interleaved,
+                int(tb.dut.o_beats_mismatched.value), int(tb.dut.o_stray_beats.value))
+    assert tb.bursts_overtaking > 0, (
+        "the slave returned every burst in AR order: this cell no longer "
+        "exercises reordering")
+
+
+def _assert_clean(tb: RdCrcCheckTB) -> None:
+    mism = int(tb.dut.o_beats_mismatched.value)
+    assert mism == 0, (
+        f"{mism} correct beats counted as mismatched under a legal reorder "
+        f"({tb.bursts_overtaking} bursts ahead of an older AR): the checker "
+        f"is not matching R to AR by RID")
+    assert int(tb.dut.o_data_error.value) == 0
+    assert int(tb.dut.o_err_bits.value) == 0
+    assert int(tb.dut.o_stray_beat_error.value) == 0, "a beat matched no open burst"
+
+
+async def _ooo_hash_multi_id(tb: RdCrcCheckTB):
+    """Hash mode, a new ID per burst, eight outstanding, the slave
+    reordering and interleaving: every beat must compare clean."""
+    await _ooo_run(tb, data_mode=1)
+    assert tb.beats_interleaved > 0, "the slave never interleaved R across IDs"
+    _assert_clean(tb)
+
+
+async def _ooo_hash_shared_id(tb: RdCrcCheckTB):
+    """Hash mode at AXI_ID_WIDTH 2 (the runner builds it): the counter IDs
+    wrap every four bursts, so with eight outstanding two bursts share each
+    ID. The slave keeps same-ID order and reorders across IDs; the table must
+    give each same-ID beat to the OLDER open burst."""
+    await _ooo_run(tb, data_mode=1)
+    _assert_clean(tb)
+
+
+async def _ooo_fill_multi_id(tb: RdCrcCheckTB):
+    """Fill mode under the same reordering: order-free by construction."""
+    await _ooo_run(tb, data_mode=2)
+    _assert_clean(tb)
+
+
+async def _ooo_lfsr_refused(tb: RdCrcCheckTB):
+    """LFSR mode (0) is an arrival-order contract. Reordered, the CRC
+    cannot be the writer's: the checker must REFUSE it (o_actual_crc_valid
+    low), never report a CRC as if it were meaningful. Then the same reader
+    re-armed in order must report a valid, exact CRC again (the refusal is
+    per run)."""
+    tb.expect_crc_refused = True
+    await _ooo_run(tb, data_mode=0)
+    assert int(tb.dut.o_actual_crc_valid.value) == 0
+    tb.expect_crc_refused = False
+    # one ID: the slave keeps AXI same-ID order, so the run is in order
+    await tb.program(start_addr=0x2000, burst_len=8, txn_count=16,
+                     stride_0=64, axi_id=0x10, id_mode=0, data_mode=0,
+                     lfsr_seed=0x600DCAFE)
+    await tb.pulse_start()
+    await tb.wait_done()           # checks o_actual_crc_valid and the CRC
+    assert tb.bursts_overtaking == 0
+    assert int(tb.dut.o_beats_mismatched.value) == 0
+
+
+# ---------------------------------------------------------------------------
+# Review findings on the BUG-043 table (2026-12-06)
+# ---------------------------------------------------------------------------
+
+async def _lfsr_stray_mid_run(tb: RdCrcCheckTB):
+    """LFSR mode, one ID, in order, with one stray beat (an RID never
+    issued) on the bus mid-run. The stray is drained and counted, and must
+    not touch the data path: before the review fix it stepped the LFSR and
+    entered the CRC, so every later beat mismatched while
+    o_actual_crc_valid stayed 1 over a wrong CRC."""
+    BL, N = 8, 16
+    await tb.program(start_addr=0x3000, stride_0=BL * 8, burst_len=BL, txn_count=N,
+                     axi_id=0x01, id_mode=0, lfsr_seed=0x5EED_1234)
+    await tb.pulse_start()
+    await tb.wait_rlasts(4)
+    await tb.inject_stray(rid=0x5A, data=0x0123_4567_89AB_CDEF)
+    await tb.wait_for_done()
+    tb.log.info("stray mid-run: strays %d, mismatched %d, crc_valid %d, crc 0x%08X "
+                "(reference 0x%08X)",
+                int(tb.dut.o_stray_beats.value), int(tb.dut.o_beats_mismatched.value),
+                int(tb.dut.o_actual_crc_valid.value), int(tb.dut.o_actual_crc.value),
+                tb.received_crc32())
+    tb.check_actual_crc()         # o_actual_crc_valid == 1 and the CRC exact
+    assert tb.strays_seen == 1, f"the TB put {tb.strays_seen} strays on the bus, want 1"
+    assert int(tb.dut.o_stray_beat_error.value) == 1
+    assert int(tb.dut.o_stray_beats.value) == 1
+    assert int(tb.dut.o_beats_mismatched.value) == 0, (
+        f"{int(tb.dut.o_beats_mismatched.value)} beats mismatched after a drained "
+        f"stray: the stray moved the LFSR")
+    assert int(tb.dut.o_data_error.value) == 0
+    assert int(tb.dut.o_actual_crc_valid.value) == 1
+
+
+async def _blind_rearm(tb: RdCrcCheckTB):
+    """Re-arm on the FIRST cycle the FSM is in S_DONE, before cfg_done is
+    polled, with a different data mode and seed. The previous run's final
+    beat is still in the compare pipeline then; before the review fix it
+    was scored against the NEW run's program, so the new run started with
+    a mismatch and error bits it never earned."""
+    BL, N = 8, 8
+    # run 1: LFSR data, clean
+    await tb.program(start_addr=0x1000, stride_0=BL * 8, burst_len=BL, txn_count=N,
+                     axi_id=0x02, id_mode=0, lfsr_seed=0x0BAD_CAFE)
+    await tb.pulse_start()
+    # run 2 staged while run 1 runs: fill mode, another region, another seed
+    await tb.program(start_addr=0x8000, stride_0=BL * 8, burst_len=BL, txn_count=N,
+                     axi_id=0x03, id_mode=0, data_mode=2, fill_pattern=0x5555_AAAA,
+                     lfsr_seed=0x7777_0001)
+    tb.preload_for_current_program()
+    waited = await tb.start_on_first_done_cycle()
+    tb.log.info("blind re-arm %d cycles after the run-2 program", waited)
+    await tb.wait_done()
+    mism, bits = int(tb.dut.o_beats_mismatched.value), int(tb.dut.o_err_bits.value)
+    tb.log.info("blind re-arm run 2: mismatched %d, err_bits %d, strays %d",
+                mism, bits, int(tb.dut.o_stray_beats.value))
+    assert mism == 0, (f"run 2 reports {mism} mismatched beats: run 1's last beat "
+                       f"was scored against run 2's program")
+    assert bits == 0, f"run 2 reports {bits} error bits from run 1"
+    assert int(tb.dut.o_data_error.value) == 0
+    assert int(tb.dut.o_stray_beats.value) == 0
+    assert int(tb.dut.o_stray_beat_error.value) == 0
+
+
+# ---------------------------------------------------------------------------
 # Pytest matrix
 # ---------------------------------------------------------------------------
 
@@ -778,9 +939,12 @@ _ALL_TYPES = ["smoke_match", "multi_burst_match", "address_walk",
               "id_mode_counter", "id_mode_lfsr",
               "kb4", "kb32", "stray_beat_drained", "rready_never_throttles",
               "outstanding_dial", "idx1_bit_order", "gap_sweep", "wide_gap",
-              "crc_sees_rdata", "err_bits_clear_on_restart"]
+              "crc_sees_rdata", "err_bits_clear_on_restart",
+              "ooo_hash_multi_id", "ooo_hash_shared_id", "ooo_fill_multi_id",
+              "ooo_lfsr_refused", "lfsr_stray_mid_run", "blind_rearm"]
 _GATE = ["smoke_match", "multi_burst_match", "data_mismatch_sticky",
-         "crc_sees_rdata", "err_bits_clear_on_restart"]
+         "crc_sees_rdata", "err_bits_clear_on_restart", "ooo_hash_multi_id",
+         "ooo_hash_shared_id", "lfsr_stray_mid_run", "blind_rearm"]
 _FUNC = list(_ALL_TYPES)
 _FULL = list(_ALL_TYPES)
 
@@ -833,6 +997,11 @@ def test_axi4_master_rd_crc_check(request, test_type, slave_profile):
     if test_type == "wide_gap":
         parameters["GAP_WIDTH"] = "11"
         extra_env["GAP_WIDTH"] = "11"
+    # ooo_hash_shared_id: a 2-bit ID so the counter IDs wrap and bursts share
+    # an ID with eight outstanding (BUG-043)
+    if test_type == "ooo_hash_shared_id":
+        parameters["AXI_ID_WIDTH"] = "2"
+        extra_env["AXI_ID_WIDTH"] = "2"
 
 
     enable_waves = bool(int(os.environ.get("WAVES", "0")))

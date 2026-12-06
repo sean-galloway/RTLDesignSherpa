@@ -445,6 +445,10 @@ module char_gen_unit #(
             .BURST_LEN_MULTIPLE (BURST_LEN_MULTIPLE),
             .MAX_OUTSTANDING    (GEN_MAX_OUTSTANDING),
             .GAP_WIDTH          (RD_GAP_WIDTH),
+            // the R demux returns only the low IW-GSELW RID bits (the top
+            // GSELW carry the generator index), so the reader's RID-to-AR
+            // match uses those (rtl/amba BUG-043)
+            .RID_MATCH_WIDTH    (IW - GSELW),
             // Only generator 0 carries the debug FIFO; see the note above.
             .DBG_FIFO_DEPTH     ((g == 0) ? RD_DBG_FIFO_DEPTH : 0)
         ) u_rd_engine (

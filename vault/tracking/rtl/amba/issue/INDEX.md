@@ -2,7 +2,7 @@
 
 # amba — issues
 
-**Next ID: ISSUE-007** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-008** — never recycle a number, even when its item closed.
 
 An observed problem that is not yet a diagnosed defect or a decided piece of work: an anomaly, a risk, an open question. It RESOLVES INTO a bug, a task, or a recorded no-action.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,6 +20,10 @@ by construction rather than by discipline.
 
 ## Open
 
+- **ISSUE-007** -- `axi4_master_rd_crc_check` never checks RLAST against
+  ARLEN (under/over-delivery passes in hash and fill mode), and its hash
+  address is INCR-only though `cfg_axi_burst` is programmable (review of
+  rtl/amba BUG-043, finding 5).
 - **ISSUE-006** — `monbus_arbiter` idles a cycle after a lone client's grant,
   so a client alone gets one packet in two (measured 2026-12-05 in
   jet_prime_top on rig (a); jet-prime moved to its own merge, delta 07).

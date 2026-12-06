@@ -17,15 +17,30 @@ pass with AxCACHE forced to Device, which evicts every line basalt holds (a
 dirty one drains to granite) and reads granite's copy -- so its CRC checks
 that the drained data is right -- after which the bypass is selected again
 and granite holds every byte. The bypass side then runs from that state.
+Every pass, the flush included, runs on the row's ID mode.
 
 What a pass is judged by. A write pass: every BRESP OKAY (chargen
-ERRORS.wr_bresp_error 0). A read pass: the read CRC, which does not depend on
-the order the beats return in. The read engines' per-beat check assumes
-in-order data (granite runs rd_in_order); on the counter-ID rows basalt may
-return reads on different IDs out of order, as AXI allows, so the beats it
-counts as mismatched are recorded, not judged (2026-12-03: 1984 of 2048 on a
-flush with the CRC exact). For the same reason the engines' sticky any-error
-latch is not what ends a wait: a read pass's latch would fail the next write.
+ERRORS.wr_bresp_error 0). A read pass, by the row's ID mode:
+
+  fixed    the read CRC (LFSR data). AXI orders one ID's reads, so the
+           beats arrive in the writer's order and the arrival-order CRC
+           (since memory-controllers ISSUE-011, 2026-12-05) is the writer's.
+  counter  the per-beat compare in address-hash mode, 0 beats mismatched
+           and no stray. basalt may return reads on different IDs out of
+           order, as AXI allows, and on a flush it does almost always: the
+           Device reads serialize through its read slot and its read table
+           picks the lowest eligible entry, so a read that lands in a freed
+           low entry overtakes older ones (basalt MAS 2.2). An arrival-order
+           CRC cannot judge such a pass (the engine reports it invalid, rtl/amba
+           BUG-043), so these rows write and read the address hash, whose
+           per-beat expected word the read engine takes from the beat's own
+           burst, found by RID. Until BUG-043's fix the engine tied R bursts
+           to ARs by ordinal in hash mode too: on 16k_d8_counter 248 of 256
+           flush bursts came back ahead of an older AR and 1,984 correct
+           beats counted as wrong (basalt BUG-001).
+
+The engines' sticky any-error latch is not what ends a wait: a read pass's
+latch would fail the next write.
 
 Per pass: the active cycles (first to last beat of the pass's direction, from
 granite's harness timer), the exact mean / min / max read latency (AR to first
@@ -57,13 +72,24 @@ LINE = 64
 ID_MODES = {"fixed": dc.ID_MODE_FIXED, "counter": dc.ID_MODE_COUNTER}
 
 
+def hash_seeds(seed: int) -> Dict[str, int]:
+    """The address-hash seeds a row's writer and readers share (derived
+    from the row seed, so a row is reproducible from its seed alone)."""
+    return {"hash_seed0": seed & 0xFFFFFFFF,
+            "hash_seed1": (seed ^ 0x9E3779B9) & 0xFFFFFFFF,
+            "hash_seed2": (seed * 0x85EBCA6B + 1) & 0xFFFFFFFF}
+
+
 def _pass(drv, kind: str, *, base: int, lines: int, seed: int, depth: int,
           timeout_s: float, id_mode: int = dc.ID_MODE_FIXED) -> Dict[str, object]:
     drv.clear_stats()
     drv.timer_clear()
     prog = drv.program_wr_engine if kind == "wr" else drv.program_rd_engine
+    # several IDs: the address hash, order-free (see the module docstring)
+    hashed = id_mode != dc.ID_MODE_FIXED
     prog(start_addr=base, burst_len=8, txn_count=lines, stride_0=LINE,
-         lfsr_seed=seed, axi_size=dc.AXI_SIZE_8, max_outstanding=depth, id_mode=id_mode)
+         lfsr_seed=seed, axi_size=dc.AXI_SIZE_8, max_outstanding=depth, id_mode=id_mode,
+         data_mode=hashed, **(hash_seeds(seed) if hashed else {}))
     (drv.start_wr if kind == "wr" else drv.start_rd)()
     if not pm.wait_engine(drv, kind, timeout_s=timeout_s, ignore_error=True):
         raise RuntimeError(f"{kind} engine did not finish")
@@ -74,10 +100,17 @@ def _pass(drv, kind: str, *, base: int, lines: int, seed: int, depth: int,
         out["bresp_ok"] = drv.chargen.field("ERRORS", "wr_bresp_error",
                                             drv.chargen.read("ERRORS")) == 0
     if kind == "rd":
-        exp, act, match, valid = drv.crc()
-        out["crc_ok"] = bool(match and valid)
-        out["crc"] = f"0x{act:X}"
-        out["beats_mismatched"] = drv.beats_mismatched()   # order-sensitive: recorded only
+        mism = drv.beats_mismatched()
+        out["beats_mismatched"] = mism
+        out["check"] = "hash" if hashed else "crc"
+        if hashed:
+            stray = drv.stray_beats()
+            out["stray_beats"] = stray
+            out["data_ok"] = (mism == 0) and (stray == 0)
+        else:
+            exp, act, match, valid = drv.crc()
+            out["crc"] = f"0x{act:X}"
+            out["data_ok"] = bool(match and valid)
         st = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
         out.update(dc.lat_fields("rd", st))
     return out
@@ -135,16 +168,20 @@ def run_row(drv, client: BasaltClient, *, name: str, base: int, lines: int,
 
 
 def row_failures(row: Dict[str, object]) -> list:
-    """Every check a row must pass: each read pass's CRC (the flush's
-    included), and basalt's victim errors 0."""
+    """Every check a row must pass: each read pass's data check (the
+    flush's included; the CRC on one ID, the per-beat hash compare on
+    several), and basalt's victim errors 0."""
     bad = []
     for side in ("l2", "bypass"):
         s: Optional[dict] = row.get(side)  # type: ignore[assignment]
         if not s:
             continue
         for p in ("rd1", "rd2", "flush"):
-            if p in s and not s[p]["crc_ok"]:
-                bad.append(f"{side}.{p} CRC")
+            if p in s and not s[p]["data_ok"]:
+                what = ("CRC" if s[p]["check"] == "crc"
+                        else f"{s[p]['beats_mismatched']} beats mismatched, "
+                             f"{s[p].get('stray_beats', 0)} stray")
+                bad.append(f"{side}.{p} {what}")
         if "wr" in s and not s["wr"]["bresp_ok"]:
             bad.append(f"{side}.wr BRESP error")
         for snap in ("l2_counters",):

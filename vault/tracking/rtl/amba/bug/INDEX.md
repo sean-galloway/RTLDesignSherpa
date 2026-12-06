@@ -2,7 +2,7 @@
 
 # amba — bugs
 
-**Next ID: BUG-043** — never recycle a number, even when its item closed.
+**Next ID: BUG-044** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -13,14 +13,17 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 42 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-(none)
+- **BUG-043** -- axi4_master_rd_crc_check ties R bursts to ARs by ordinal, not
+  by RID: legal multi-ID reorder counted as wrong data, in hash mode too
+  (cache-ip basalt BUG-001) -- ACTIVE 2026-12-06: outstanding-AR table matched
+  by RID, LFSR-mode CRC refused under reorder.
 
 ## Closed
 

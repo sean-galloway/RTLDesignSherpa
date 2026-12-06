@@ -33,6 +33,8 @@ In each pick cycle (the cycle after a verdict, or any idle cycle):
 2. Otherwise **round robin by class** among: the read table, the write slot (its first lookup, from the cycle after its AW; a deferred lookup once its WLAST is in; or a step of its walk), and the read slot's walk.
 3. **Within the read table**, onyx's `slot_pick`: the lowest eligible entry, or the turn-holder (first eligible at or after `r_rt_ptr`) once `r_rt_ovt` reaches `SLOT_PICK_T`, so an eligible entry is passed at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` times (Chinnakonda §9.3 asks for oldest-first; this is the bounded form the family uses).
 
+**Reads on different IDs complete out of AR order** (AXI allows it; only same-ID reads are ordered, Chapter 2.1). The pick is by entry index, not by age, so a new read that lands in a freed low entry is looked up ahead of older reads still waiting. Where the reads serialize through one resource the effect is wholesale: in a flush (Device reads over dirty lines, every read an EP access through the one read slot), each read waits on the slot, and when it frees the lowest eligible entry, usually the one just refilled, takes it. With eight reads in flight on distinct IDs, 248 of 256 flush bursts complete ahead of an older AR (`test_basalt_flush`). A master or checker above basalt must match R bursts to its reads by `RID`. The rigs' read checker matched them in AR order and counted the reordered, correct beats as wrong (BUG-001); it now matches by `RID` (rtl/amba BUG-043), and the rigs judge their multi-ID rows with its order-free address-hash compare.
+
 ## The verdict
 
 | Verdict | When | Action |

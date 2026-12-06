@@ -115,6 +115,18 @@ class RdCrcCheckTB(TBBase):
         # rdata of every R beat accepted at the DUT pins since the last
         # pulse_start(), in arrival order (see _r_beat_recorder).
         self._rx_beats: List[int] = []
+        # Return order at the pins (BUG-043): ARIDs in AR order, and how many
+        # bursts completed (RLAST) while an older AR was still open.
+        self._open_ar_ids: List[int] = []
+        self.bursts_overtaking: int = 0
+        self.strays_seen: int = 0
+        self.rlasts_seen: int = 0
+        self.beats_interleaved: int = 0
+        self._last_rid: Optional[int] = None
+        self._mid_burst: bool = False
+        # A run whose LFSR-mode CRC the DUT must REFUSE (o_actual_crc_valid
+        # low): mode 0 with returns out of AR order.
+        self.expect_crc_refused: bool = False
 
         # Hash-mode mirror state (set by program()). When data_mode=1 the
         # preload uses hash_beat_data instead of LFSR_advance.
@@ -158,7 +170,10 @@ class RdCrcCheckTB(TBBase):
 
     # ---- setup ----
 
-    async def setup_clocks_and_reset(self):
+    async def setup_clocks_and_reset(self, *, ooo: bool = False):
+        """ooo=True: the slave BFM answers ARs out of order across IDs
+        (its own same-ID order kept) and interleaves R beats of different
+        IDs, as AXI4 allows (rtl/amba BUG-043)."""
         cocotb.start_soon(Clock(self.dut.aclk, self.CLK, units="ns").start())
         self._drive_idle_cfg()
         self.dut.aresetn.value = 0
@@ -177,6 +192,10 @@ class RdCrcCheckTB(TBBase):
             multi_sig=True,
             memory_model=self.memory,
             log=self.log,
+            enable_ooo=ooo,
+            interleave_r=ooo,
+            ooo_config={'mode': 'random', 'reorder_probability': 0.6,
+                        'min_delay_cycles': 1, 'max_delay_cycles': 40},
         )
         self.set_slave_delay_profile("backtoback")
 
@@ -201,8 +220,27 @@ class RdCrcCheckTB(TBBase):
         while True:
             await RisingEdge(self.dut.aclk)
             try:
+                if int(self.dut.m_axi_arvalid.value) and int(self.dut.m_axi_arready.value):
+                    self._open_ar_ids.append(int(self.dut.m_axi_arid.value))
                 if int(self.dut.m_axi_rvalid.value) and int(self.dut.m_axi_rready.value):
+                    rid = int(self.dut.m_axi_rid.value)
+                    # a beat no open AR owns is a stray: the DUT drains it
+                    # and keeps it out of the CRC, so the reference does too
+                    if rid not in self._open_ar_ids:
+                        self.strays_seen += 1
+                        continue
                     self._rx_beats.append(int(self.dut.m_axi_rdata.value))
+                    if self._mid_burst and rid != self._last_rid:
+                        self.beats_interleaved += 1
+                    self._last_rid = rid
+                    self._mid_burst = not int(self.dut.m_axi_rlast.value)
+                    if int(self.dut.m_axi_rlast.value):
+                        self.rlasts_seen += 1
+                    if int(self.dut.m_axi_rlast.value) and rid in self._open_ar_ids:
+                        k = self._open_ar_ids.index(rid)
+                        if k:
+                            self.bursts_overtaking += 1
+                        del self._open_ar_ids[k]
             except ValueError:
                 continue
 
@@ -419,11 +457,73 @@ class RdCrcCheckTB(TBBase):
         # so the same data has to live there ahead of time.
         self._preload_memory()
         self._rx_beats = []
+        self._open_ar_ids = []
+        self.bursts_overtaking = 0
+        self.strays_seen = 0
+        self.rlasts_seen = 0
+        self.beats_interleaved = 0
+        self._mid_burst = False
         self.dut.cfg_start.value = 1
         await RisingEdge(self.dut.aclk)
         await Timer(_NBA_SETTLE_PS, units="ps")
         self.dut.cfg_start.value = 0
         await RisingEdge(self.dut.aclk)
+
+    async def inject_stray(self, *, rid: int, data: int, last: int = 1) -> None:
+        """Put one unsolicited R beat on the bus through the slave BFM's own
+        R channel (queued behind whatever it is sending), on an ID the
+        reader has not issued."""
+        pkt = self.slave.r_channel.create_packet(data=data & self.MASK_DATA,
+                                                 id=rid, resp=0, last=last)
+        await self.slave.r_channel.send(pkt)
+
+    async def wait_rlasts(self, n: int, timeout_cycles: int = 100_000) -> None:
+        """Wait until n RLAST handshakes have been seen at the pins this run."""
+        for _ in range(timeout_cycles):
+            await RisingEdge(self.dut.aclk)
+            if self.rlasts_seen >= n:
+                return
+        raise TimeoutError(f"only {self.rlasts_seen} of {n} RLASTs seen")
+
+    async def start_on_first_done_cycle(self, timeout_cycles: int = 200_000) -> int:
+        """A blind re-arm: pulse cfg_start in the FIRST cycle the engine's
+        FSM is in S_DONE (one cycle after the run's final beat was taken),
+        without waiting for cfg_done. The cfg_* inputs must already hold
+        the next run's program and its memory must already be preloaded
+        (preload_for_current_program). Returns the cycle count waited."""
+        S_DONE = 3
+        for k in range(timeout_cycles):
+            await RisingEdge(self.dut.aclk)
+            await Timer(_NBA_SETTLE_PS, units="ps")
+            if int(self.dut.r_state.value) == S_DONE:
+                self._rx_beats = []
+                self._open_ar_ids = []
+                self.bursts_overtaking = 0
+                self.strays_seen = 0
+                self.rlasts_seen = 0
+                self.beats_interleaved = 0
+                self._mid_burst = False
+                self.dut.cfg_start.value = 1
+                await RisingEdge(self.dut.aclk)
+                await Timer(_NBA_SETTLE_PS, units="ps")
+                self.dut.cfg_start.value = 0
+                return k
+        raise TimeoutError("the engine never reached S_DONE")
+
+    def preload_for_current_program(self) -> None:
+        """Preload memory for the program last written by program(),
+        without starting (for a blind re-arm)."""
+        self._preload_memory()
+
+    async def wait_for_done(self, timeout_cycles: int = 200_000) -> None:
+        """Wait for cfg_done only (no CRC check), so a scenario can log the
+        run's counts before it judges them."""
+        for _ in range(timeout_cycles):
+            await RisingEdge(self.dut.aclk)
+            await Timer(_NBA_SETTLE_PS, units="ps")
+            if int(self.dut.cfg_done.value):
+                return
+        raise TimeoutError(f"cfg_done did not assert within {timeout_cycles} cycles")
 
     async def wait_done(self, timeout_cycles: int = 200_000) -> None:
         for _ in range(timeout_cycles):
@@ -484,6 +584,12 @@ class RdCrcCheckTB(TBBase):
 
     def check_actual_crc(self) -> None:
         if getattr(self, 'data_mode', 1) != 0:
+            return
+        if self.expect_crc_refused:
+            assert int(self.dut.o_actual_crc_valid.value) == 0, (
+                "o_actual_crc_valid asserted on an LFSR-mode run whose bursts "
+                "came back out of AR order: the arrival-order CRC cannot be "
+                "the writer's and must be refused (BUG-043)")
             return
         assert int(self.dut.o_actual_crc_valid.value) == 1, \
             "o_actual_crc_valid not asserted after cfg_done (LFSR mode)"

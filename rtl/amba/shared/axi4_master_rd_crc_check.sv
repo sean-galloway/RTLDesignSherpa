@@ -56,9 +56,11 @@
 //     5. When all cfg_txn_count bursts have completed (rlast received on
 //        the last burst), cfg_done asserts.
 //
-//   Fully decoupled AR and R: two independent dma_address_gen instances
-//   walk the same descriptor in parallel. AR runs as fast as arready +
-//   addr-gen pipeline allow; R consumes at the slave's rvalid rate.
+//   Fully decoupled AR and R: dma_address_gen walks the descriptor on the
+//   AR side and every AR is recorded in an outstanding-AR table (one slot
+//   per MAX_OUTSTANDING); each R beat finds its burst there by RID. AR runs
+//   as fast as arready + addr-gen pipeline allow; R consumes at the slave's
+//   rvalid rate.
 //   arvalid stays asserted from its first cycle to the last AR handshake
 //   when cfg_rd_gap = 0. cfg_rd_gap > 0 pauses both AR and R together.
 //
@@ -69,27 +71,48 @@
 //   order). cfg_gap_sweep makes the gap after burst n cfg_rd_gap + (n mod 8),
 //   saturating at the port width, like the writer's sweep. GAP_WIDTH widens
 //   the gap port like the writer's (the harness drives gap << gap_shift).
-//   Multi-id deeper OOO is a v2 extension that needs per-id contexts.
 //
 //   The LFSR + CRC config (seed, polynomial, width) MUST match the writer
 //   side or the comparison and CRC roll-up are meaningless. The default
 //   parameters here mirror axi4_master_wr_injector exactly.
 //
-//   ===== OUT-OF-ORDER COMPLETION =====
+//   ===== OUT-OF-ORDER COMPLETION (rtl/amba BUG-043, 2026-12-06) =====
+//
+//   AXI4 orders R only within one ID: bursts on different IDs may return in
+//   any order and interleave beat by beat. Every R beat is tied to its AR
+//   by RID through the outstanding-AR table (the "R path" section): per
+//   slot the ARID, the burst's base address and AR ordinal, and the slot's
+//   own beat count; on a shared ID only the oldest open burst is eligible
+//   (AXI's same-ID order), so the match is unique. A beat no open burst
+//   owns (wrong / unknown ID, over-delivery) is drained as a stray.
+//   Until 2026-12-06 a second address generator popped at each RLAST tied
+//   R bursts to ARs by ORDINAL instead, so a legal reorder (basalt's flush,
+//   cache-ip basalt BUG-001) was counted as wrong data, in hash mode too,
+//   although this header already claimed hash mode was order-free.
 //
 //   cfg_data_mode selects how the expected data is produced:
 //     0 = LFSR phase counter. The mirror advances on every accepted R beat,
-//         so the expected value depends on the ARRIVAL index. Valid only
-//         while R bursts return in AR order (one ID, or an in-order
-//         controller). This is the only mode that reports the CRC roll-up
-//         (o_actual_crc_valid is asserted only when the run used mode 0).
+//         so the expected value depends on the ARRIVAL index, and the CRC
+//         roll-up is over the received words in arrival order, which equals
+//         the writer's CRC only if the beats arrive in the writer's order.
+//         Valid only while R bursts return in AR order, uninterleaved (one
+//         ID, or an in-order controller). The table detects the opposite:
+//         a beat that does not belong to the oldest open burst clears
+//         o_actual_crc_valid for the run (the CRC is refused, never reported
+//         wrong), and the per-beat count of such a run is not meaningful.
+//         This is the only mode that reports the CRC roll-up.
 //     1 = address hash. Each beat's expected word is a pure function of its
-//         byte address, so the per-beat compare is correct under multi-ID /
-//         out-of-order completion. No CRC roll-up is reported.
+//         byte address (its burst's base from the table plus its own beat
+//         index), so the per-beat compare is exact under any legal
+//         multi-ID reorder and interleave. No CRC roll-up is reported.
 //     2 = fill pattern replicated across the bus; order-independent, no
 //         CRC roll-up.
-//   For an OOO-capable controller, run the multi-ID traffic in mode 1 (or 2);
-//   use mode 0 only for in-order runs that need the end-to-end CRC.
+//   For multi-ID traffic to a DUT that may reorder, use mode 1 (or 2); use
+//   mode 0 only for in-order runs that need the end-to-end CRC.
+//
+//   The compare runs two cycles behind the beat (table lookup, then the
+//   address, then hash and compare, each stage registered); cfg_done waits
+//   for it.
 //==============================================================================
 module axi4_master_rd_crc_check #(
     // ---- AXI ----
@@ -156,6 +179,15 @@ module axi4_master_rd_crc_check #(
     // generate block elides the FIFO and the dbg_* outputs are tied off.
     parameter int DBG_FIFO_DEPTH  = 0,
 
+    // ---- R-to-AR match (BUG-043) ----
+    // How many low ARID bits survive the fabric back to RID. An integrator
+    // that overwrites the top ARID bits with its own routing index (as
+    // char_gen_unit does with the generator index, GSELW bits) returns only
+    // the low bits on RID; on the fabric two ARs that differ only above
+    // this width ARE the same ID. The outstanding-AR table matches and
+    // orders on these bits only. Default: the whole ID.
+    parameter int RID_MATCH_WIDTH = AXI_ID_WIDTH,
+
     // ---- Aliases ----
     parameter int IW = AXI_ID_WIDTH,
     parameter int AW = AXI_ADDR_WIDTH,
@@ -180,8 +212,8 @@ module axi4_master_rd_crc_check #(
     input  logic [IW-1:0]                       cfg_axi_id,       // FIXED-mode id / start seed for COUNTER+LFSR modes
     // AR ID generation mode:
     //   0 = FIXED:   every AR uses cfg_axi_id verbatim
-    //   1 = COUNTER: 8-bit counter starting at cfg_axi_id[7:0], +1 per AR
-    //   2 = LFSR:    8-bit Fibonacci LFSR seeded from cfg_axi_id[7:0]|1
+    //   1 = COUNTER: 8-bit counter starting at 8'(cfg_axi_id), +1 per AR
+    //   2 = LFSR:    8-bit Fibonacci LFSR seeded from 8'(cfg_axi_id)|1
     input  logic [1:0]                          cfg_id_mode,
     input  logic [2:0]                          cfg_axi_size,
     input  logic [1:0]                          cfg_axi_burst,
@@ -210,8 +242,8 @@ module axi4_master_rd_crc_check #(
     // Data source select: 0 = phase-counter LFSR; 1 = address-derived
     // hash; 2 = fill_pattern replicated across the data bus. In hash
     // mode each beat's expected data is a pure function of its byte
-    // address, so multi-id / OOO completion still validates (the per-beat
-    // compare looks up f(addr) not the LFSR phase). FILL mode compares
+    // address, and the address comes from the beat's burst found by RID,
+    // so multi-id / OOO completion validates (BUG-043). FILL mode compares
     // against cfg_fill_pattern replicated across the bus. MUST match the
     // writer's cfg_data_mode + seeds / fill_pattern for cross-block validity.
     input  logic [1:0]                          cfg_data_mode,
@@ -248,7 +280,7 @@ module axi4_master_rd_crc_check #(
     // Telemetry
     // ==========================================================================
     output logic [CRC_WIDTH-1:0]                o_actual_crc,
-    output logic                                o_actual_crc_valid,  // high with cfg_done
+    output logic                                o_actual_crc_valid,  // high with cfg_done (LFSR mode, every beat in order)
     output logic                                o_data_error,        // sticky on R beat mismatch
     output logic                                o_rresp_error,       // sticky on non-OKAY R beat
     output logic [TXN_COUNT_WIDTH-1:0]          o_beats_mismatched,  // count of mismatching R beats
@@ -330,7 +362,7 @@ module axi4_master_rd_crc_check #(
 `endif
 
     //==========================================================================
-    // FSM — fully decoupled AR and R (two independent addr-gens). arvalid
+    // FSM — fully decoupled AR and R (the R side matches by RID). arvalid
     // never drops from first assertion to last AR handshake at gap=0.
     //==========================================================================
     typedef enum logic [1:0] {
@@ -370,20 +402,19 @@ module axi4_master_rd_crc_check #(
     // Progress counters — AR and R paths advance independently.
     logic [TXN_COUNT_WIDTH-1:0]   r_ar_req_count;     // AR addr-gen req handshakes
     logic [TXN_COUNT_WIDTH-1:0]   r_ar_issued;        // AR handshakes
-    logic [TXN_COUNT_WIDTH-1:0]   r_r_req_count;      // R addr-gen req handshakes
     logic [TXN_COUNT_WIDTH-1:0]   r_bursts_done;      // rlast handshakes
-    logic [7:0]                   r_beats_in_burst;   // beat in current R burst
     logic [GAP_WIDTH-1:0]         r_gap_left;
 
     //==========================================================================
-    // dma_address_gen — two independent instances walking the same
-    // descriptor. AR path uses u_addr_gen_ar; R path (for hash-mode
-    // expected data regen) uses u_addr_gen_r.
+    // dma_address_gen -- the AR path's addresses. Until 2026-12-06 a second
+    // instance walked the same descriptor for the R side and was popped at
+    // each RLAST, which tied every R burst to the AR of the same ORDINAL:
+    // correct only for in-order returns (rtl/amba BUG-043). The R side now
+    // takes each burst's address from the outstanding-AR table below,
+    // matched by RID.
     //
     // In hammer mode the index is the LSB of the transaction counter so
-    // addresses alternate base / base+stride_0 per transaction. The mux
-    // is applied identically to AR and R to keep the two paths in
-    // lockstep.
+    // addresses alternate base / base+stride_0 per transaction.
     //
     // The index below is shaped combinationally (LFSR / counter mux, the
     // idx1_shift split, the lo mask) and the generator's first stage is a
@@ -394,10 +425,7 @@ module axi4_master_rd_crc_check #(
     // valid/ready plumbing absorbs.
     //==========================================================================
     logic [INDEX_WIDTH-1:0]       w_ar_addr_index;
-    logic [INDEX_WIDTH-1:0]       w_r_addr_index;
-
     logic [INDEX_WIDTH-1:0]       w_ar_addr_index_1;
-    logic [INDEX_WIDTH-1:0]       w_r_addr_index_1;
     // assigned with the index shaping below (TASK-049), after the LFSRs
 
     logic                         w_ar_addr_req_valid;
@@ -405,12 +433,6 @@ module axi4_master_rd_crc_check #(
     logic                         w_ar_addr_result_valid;
     logic                         w_ar_addr_result_ready;
     logic [AW-1:0]                w_ar_addr_result;
-
-    logic                         w_r_addr_req_valid;
-    logic                         w_r_addr_req_ready;
-    logic                         w_r_addr_result_valid;
-    logic                         w_r_addr_result_ready;
-    logic [AW-1:0]                w_r_addr_result;
 
     dma_address_gen #(
         .ADDR_WIDTH  (AW),
@@ -440,33 +462,6 @@ module axi4_master_rd_crc_check #(
         .o_result_tag      ()
     );
 
-    dma_address_gen #(
-        .ADDR_WIDTH  (AW),
-        .INDEX_WIDTH (INDEX_WIDTH),
-        .STRIDE_WIDTH(STRIDE_WIDTH),
-        .TAG_WIDTH   (8),
-        .INPUT_REG   (1'b1)
-    ) u_addr_gen_r (
-        .i_clk             (aclk),
-        .i_rst_n           (aresetn),
-
-        .i_cfg_base_addr   (r_base_addr),
-        .i_cfg_stride_0    (r_stride_0),
-        .i_cfg_stride_1    (r_stride_1),
-        .i_cfg_wrap_mask_0 (r_wrap_0),
-        .i_cfg_wrap_mask_1 (r_wrap_1),
-
-        .i_req_valid       (w_r_addr_req_valid),
-        .o_req_ready       (w_r_addr_req_ready),
-        .i_req_index_0     (w_r_addr_index),
-        .i_req_index_1     (w_r_addr_index_1),
-        .i_req_tag         (8'd0),
-
-        .o_result_valid    (w_r_addr_result_valid),
-        .i_result_ready    (w_r_addr_result_ready),
-        .o_result_addr     (w_r_addr_result),
-        .o_result_tag      ()
-    );
 
     //==========================================================================
     // LFSR — advances on every accepted R beat. Same logic as writer side
@@ -474,6 +469,9 @@ module axi4_master_rd_crc_check #(
     // ⇒ same word ⇒ bit-for-bit match.
     //==========================================================================
     logic                         w_r_beat;       // accepted R beat at FUB side
+    logic                         w_r_consuming, w_stray_beat;
+    logic                         w_r_take;       // accepted beat of an open burst (not a stray)
+    logic                         w_r_free;       // ... its last
     logic                         w_lfsr_load;
     logic [LFSR_WIDTH-1:0]        w_lfsr_out;
 
@@ -491,7 +489,7 @@ module axi4_master_rd_crc_check #(
     ) u_lfsr (
         .clk      (aclk),
         .rst_n    (aresetn),
-        .enable   (w_r_beat || w_lfsr_load),
+        .enable   (w_r_take || w_lfsr_load),   // owned beats only: a drained stray never steps it
         .seed_load(w_lfsr_load),
         .seed_data(w_lfsr_seed_data),
         .taps     (LFSR_TAPS),
@@ -507,8 +505,8 @@ module axi4_master_rd_crc_check #(
     // therefore reads the k-th value on both paths. The index then splits:
     // low idx1_shift bits to dimension 0, the rest to dimension 1.
     //==========================================================================
-    logic [INDEX_WIDTH-1:0] w_ar_idx_lfsr, w_r_idx_lfsr, w_idx_seed;
-    logic [INDEX_WIDTH-1:0] w_ar_idx_raw,  w_r_idx_raw,  w_idx_lo_mask;
+    logic [INDEX_WIDTH-1:0] w_ar_idx_lfsr, w_idx_seed;
+    logic [INDEX_WIDTH-1:0] w_ar_idx_raw,  w_idx_lo_mask;
     assign w_idx_seed = INDEX_WIDTH'(w_lfsr_seed_data) | INDEX_WIDTH'(1);
 
     shifter_lfsr_fibonacci #(
@@ -526,46 +524,24 @@ module axi4_master_rd_crc_check #(
         .lfsr_done()
     );
 
-    shifter_lfsr_fibonacci #(
-        .WIDTH          (INDEX_WIDTH),
-        .TAP_INDEX_WIDTH(12),
-        .TAP_COUNT      (4)
-    ) u_idx_lfsr_r (
-        .clk      (aclk),
-        .rst_n    (aresetn),
-        .enable   ((w_r_addr_req_valid && w_r_addr_req_ready) || w_lfsr_load),
-        .seed_load(w_lfsr_load),
-        .seed_data(w_idx_seed),
-        .taps     (ADDR_LFSR_TAPS),
-        .lfsr_out (w_r_idx_lfsr),
-        .lfsr_done()
-    );
 
     assign w_ar_idx_raw  = r_addr_lfsr ? w_ar_idx_lfsr : INDEX_WIDTH'(r_ar_req_count);
-    assign w_r_idx_raw  = r_addr_lfsr ? w_r_idx_lfsr : INDEX_WIDTH'(r_r_req_count);
     assign w_idx_lo_mask  = (r_idx1_shift == 4'd0) ? {INDEX_WIDTH{1'b1}}
                           : ((INDEX_WIDTH'(1) << r_idx1_shift) - INDEX_WIDTH'(1));
     // hammer mode keeps its legacy meaning: index_0 = counter LSB, index_1 = 0
     // one-bit split (TASK-060): dimension 1 = bit k, dimension 0 = the index
     // with bit k squeezed out (low k bits kept, the rest shifted down one)
-    logic [INDEX_WIDTH-1:0] w_idx_bit_lo_mask, w_ar_idx_bit0, w_r_idx_bit0, w_ar_idx_bit1, w_r_idx_bit1;
+    logic [INDEX_WIDTH-1:0] w_idx_bit_lo_mask, w_ar_idx_bit0, w_ar_idx_bit1;
     logic [4:0]             w_idx1_shift_p1;
     assign w_idx_bit_lo_mask = (INDEX_WIDTH'(1) << r_idx1_shift) - INDEX_WIDTH'(1);
     assign w_idx1_shift_p1   = 5'(r_idx1_shift) + 5'd1;
     assign w_ar_idx_bit0 = (w_ar_idx_raw & w_idx_bit_lo_mask) | ((w_ar_idx_raw >> w_idx1_shift_p1) << r_idx1_shift);
-    assign w_r_idx_bit0  = (w_r_idx_raw  & w_idx_bit_lo_mask) | ((w_r_idx_raw  >> w_idx1_shift_p1) << r_idx1_shift);
     assign w_ar_idx_bit1 = (w_ar_idx_raw >> r_idx1_shift) & INDEX_WIDTH'(1);
-    assign w_r_idx_bit1  = (w_r_idx_raw  >> r_idx1_shift) & INDEX_WIDTH'(1);
     assign w_ar_addr_index   = r_hammer_en ? INDEX_WIDTH'(r_ar_req_count[0])
                              : r_idx1_bit  ? w_ar_idx_bit0 : (w_ar_idx_raw & w_idx_lo_mask);
-    assign w_r_addr_index   = r_hammer_en ? INDEX_WIDTH'(r_r_req_count[0])
-                             : r_idx1_bit  ? w_r_idx_bit0  : (w_r_idx_raw & w_idx_lo_mask);
     assign w_ar_addr_index_1 = r_hammer_en ? INDEX_WIDTH'(0)
                              : r_idx1_bit  ? w_ar_idx_bit1
                              : (r_idx1_shift == 4'd0) ? INDEX_WIDTH'(0) : (w_ar_idx_raw >> r_idx1_shift);
-    assign w_r_addr_index_1 = r_hammer_en ? INDEX_WIDTH'(0)
-                             : r_idx1_bit  ? w_r_idx_bit1
-                             : (r_idx1_shift == 4'd0) ? INDEX_WIDTH'(0) : (w_r_idx_raw >> r_idx1_shift);
 
     // gap after the burst now finishing: the base, or base + phase in a sweep,
     // saturating at the port width
@@ -604,7 +580,7 @@ module axi4_master_rd_crc_check #(
         .rst_n    (aresetn),
         .enable   (w_id_lfsr_advance || w_lfsr_load),
         .seed_load(w_lfsr_load),
-        .seed_data(cfg_axi_id[7:0] | 8'h01),
+        .seed_data(8'(cfg_axi_id) | 8'h01),
         .taps     ({4'd7, 4'd6, 4'd5, 4'd1}),
         .lfsr_out (w_id_lfsr_out),
         .lfsr_done()
@@ -631,35 +607,150 @@ module axi4_master_rd_crc_check #(
                               && w_ar_addr_result_valid;
     assign w_ar_addr_result_ready = fub_arvalid && fub_arready;
 
-    // ---- R path ----
-    // Keep the R addr-gen producing per-burst base addresses for the
-    // hash-mode expected data regen. Pop on rlast so the next burst's
-    // base is in place for the following beat.
-    assign w_r_addr_req_valid = (r_state == S_RUN)
-                             && (r_r_req_count < r_txn_count);
-    assign w_r_addr_result_ready = w_r_beat && fub_rlast;
+    // ---- R path: the outstanding-AR table (rtl/amba BUG-043) ----
+    //
+    // AXI4 orders R only within one ID. Bursts on different IDs may come
+    // back in any order and interleave beat by beat, so an R beat is tied to
+    // its AR by RID, never by arrival position. Each AR handshake writes one
+    // entry (the slot count is MAX_OUTSTANDING, the same ceiling the AR side
+    // already enforces, so a free slot always exists when an AR can issue):
+    //
+    //   flops, one per slot (compared in parallel):
+    //     r_t_vld   the slot holds an outstanding burst
+    //     r_t_id    its ARID (the low RID_MATCH_WIDTH bits, those RID returns)
+    //     r_t_beat  beats of it taken so far (its own beat state, since
+    //               bursts on different IDs interleave)
+    //     r_t_wait  an older burst on the same ID is still open
+    //     r_t_pred  that older burst's slot
+    //     r_t_succ  a younger burst on the same ID waits on this one
+    //   distributed RAM, one word per slot, written at the AR, read by the
+    //   compare pipeline:
+    //     the burst's first-beat byte address and its AR ordinal (mod 2^SW)
+    //
+    // Same-ID order: an AR whose ID matches an open slot with no successor
+    // (that ID's youngest) is chained behind it (wait, pred) and the tail
+    // gets succ. At that tail's RLAST every slot waiting on it is released.
+    // A beat looks up the one slot with r_t_vld && !r_t_wait && id == RID:
+    // per ID only the oldest open burst is eligible, which is exactly AXI's
+    // same-ID rule, so the match is unique.
+    //
+    // A beat that matches no slot is a STRAY (see below): over-delivery, a
+    // late beat from a previous run, or a beat with an ID this reader never
+    // issued or has already completed. It is drained and counted, never
+    // compared.
+    localparam int NE = MAX_OUTSTANDING;
+    localparam int EW = (NE > 1) ? $clog2(NE) : 1;
+    localparam int SW = $clog2(NE) + 1;        // AR ordinal mod 2^SW: > NE apart never coexist
+    localparam int MW = (RID_MATCH_WIDTH < 1) ? 1
+                      : (RID_MATCH_WIDTH > AXI_ID_WIDTH) ? AXI_ID_WIDTH : RID_MATCH_WIDTH;
 
-    // Ready to absorb R beats only after the AR for this burst is on
-    // the wire AND the R addr-gen has produced the base address.
-    logic w_r_consuming, w_stray_beat;
-    assign w_r_consuming = (r_state == S_RUN)
-                        && (r_bursts_done < r_ar_issued)
-                        && w_r_addr_result_valid;
-    // A STRAY is an R beat with NO outstanding burst to own it (over-delivery
-    // or a late return from a previous run): DRAIN it (rready high) and flag
-    // it, instead of leaving it parked on the bus to desync the next run's
-    // compare. A beat for an OUTSTANDING burst that we are merely not ready
-    // to consume yet (S_GAP, addr-gen not ready) is NOT a stray — it waits on
-    // the bus exactly as before.
+    logic [IW-1:0]   fub_rid;
+    logic [NE-1:0]   r_t_vld, r_t_wait, r_t_succ;
+    logic [MW-1:0]   r_t_id   [NE];    // the ARID bits that return on RID
+    logic [7:0]      r_t_beat [NE];
+    logic [EW-1:0]   r_t_pred [NE];
+    // per-slot burst base and AR ordinal: written at the AR, read one
+    // cycle after the beat by the compare pipeline
+    (* ram_style = "distributed" *)
+    /* synthesis ramstyle = "MLAB" */
+    logic [AW+SW-1:0] r_t_ram [NE];
+
+    // lookup at the beat
+    logic [NE-1:0] w_r_match;
+    logic          w_r_hit;
+    logic [EW-1:0] w_r_slot;
+    logic [7:0]    w_r_beatcnt;
+    always_comb begin
+        w_r_slot    = '0;
+        w_r_beatcnt = '0;
+        for (int e = 0; e < NE; e++) begin
+            w_r_match[e] = r_t_vld[e] && !r_t_wait[e] && (r_t_id[e] == fub_rid[MW-1:0]);
+            if (w_r_match[e]) begin
+                w_r_slot    = w_r_slot    | EW'(e);
+                w_r_beatcnt = w_r_beatcnt | r_t_beat[e];
+            end
+        end
+        w_r_hit = |w_r_match;
+    end
+
+    // allocation at the AR
+    logic          w_ar_hs;
+    logic [NE-1:0] w_ar_tailv;
+    logic          w_ar_tail_hit, w_ar_tail_freeing, w_ar_chain;
+    logic [EW-1:0] w_ar_tail, w_free_slot;
+    assign w_ar_hs = fub_arvalid && fub_arready;
+    always_comb begin
+        w_ar_tail   = '0;
+        w_free_slot = '0;
+        for (int e = 0; e < NE; e++) begin
+            w_ar_tailv[e] = r_t_vld[e] && !r_t_succ[e] && (r_t_id[e] == w_ar_id_out[MW-1:0]);
+            if (w_ar_tailv[e]) w_ar_tail = w_ar_tail | EW'(e);
+        end
+        for (int e = NE - 1; e >= 0; e--)
+            if (!r_t_vld[e]) w_free_slot = EW'(e);
+        w_ar_tail_hit = |w_ar_tailv;
+    end
+
+    // Ready to absorb an R beat when it matches an open burst and the
+    // engine is running (in S_GAP a matching beat waits on the bus).
+    assign w_r_consuming = (r_state == S_RUN) && w_r_hit;
+    // A STRAY is an R beat no open burst owns (over-delivery, a late return
+    // from a previous run, an ID this reader is not waiting on): DRAIN it
+    // (rready high) and flag it, instead of leaving it parked on the bus to
+    // desync the next run's compare. A beat for an open burst that we are
+    // merely not ready to consume yet (S_GAP) is NOT a stray: it waits.
     // Detect on the FUB side of the internal read skid, not the m_axi pins:
     // the skid has no same-cycle fall-through, so a pin-side detect accepted
     // the stray INTO the skid and then dropped rready -- the beat parked at
     // the skid head and poisoned the next run's first compare (the exact
     // failure this drain exists to prevent). fub_rvalid sees the parked beat
     // until it is genuinely popped.
-    assign w_stray_beat  = fub_rvalid && !w_r_consuming
-                        && (r_bursts_done == r_ar_issued);
+    assign w_stray_beat  = fub_rvalid && !w_r_hit;
     assign fub_rready    = w_r_consuming || w_stray_beat;
+    assign w_r_take      = fub_rvalid && w_r_consuming;     // a beat of an open burst
+    assign w_r_free      = w_r_take && fub_rlast;           // ... its last
+    // the tail this AR would chain behind closes in this very cycle
+    assign w_ar_tail_freeing = w_r_free && (w_r_slot == w_ar_tail);
+    assign w_ar_chain        = w_ar_tail_hit && !w_ar_tail_freeing;
+
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_t_vld  <= '0;
+            r_t_wait <= '0;
+            r_t_succ <= '0;
+        end else if (w_lfsr_load) begin
+            // a new run starts with no burst open
+            r_t_vld  <= '0;
+            r_t_wait <= '0;
+            r_t_succ <= '0;
+        end else begin
+            if (w_r_free) begin
+                r_t_vld[w_r_slot]  <= 1'b0;
+                r_t_succ[w_r_slot] <= 1'b0;
+                for (int e = 0; e < NE; e++)
+                    if (r_t_wait[e] && (r_t_pred[e] == w_r_slot)) r_t_wait[e] <= 1'b0;
+            end
+            if (w_ar_hs) begin
+                // w_free_slot is not valid, so never the slot freed above
+                r_t_vld[w_free_slot]  <= 1'b1;
+                r_t_succ[w_free_slot] <= 1'b0;
+                r_t_wait[w_free_slot] <= w_ar_chain;
+                if (w_ar_chain) r_t_succ[w_ar_tail] <= 1'b1;
+            end
+        end
+    )
+
+    // slot data (no reset: qualified by r_t_vld)
+    always_ff @(posedge aclk) begin
+        if (w_r_take)
+            r_t_beat[w_r_slot] <= w_r_beatcnt + 8'd1;
+        if (w_ar_hs) begin
+            r_t_id[w_free_slot]   <= w_ar_id_out[MW-1:0];
+            r_t_beat[w_free_slot] <= 8'd0;
+            r_t_pred[w_free_slot] <= w_ar_tail;
+            r_t_ram[w_free_slot]  <= {SW'(r_ar_issued), w_ar_addr_result};
+        end
+    end
 
     //==========================================================================
     // Expected pattern data — three sources, muxed by r_data_mode:
@@ -668,28 +759,84 @@ module axi4_master_rd_crc_check #(
     //   mode 2: cfg_fill_pattern replicated across DW
     //==========================================================================
     localparam int REPLICATION_FACTOR = (DW + 31) / 32;
-    logic [REPLICATION_FACTOR*32-1:0] w_expected_replicated;
-    assign w_expected_replicated = {REPLICATION_FACTOR{w_lfsr_out}};
+    logic [REPLICATION_FACTOR*32-1:0] w_expected_replicated;   // assigned after the compare stages
 
     logic [REPLICATION_FACTOR*32-1:0] w_fill_replicated;
     assign w_fill_replicated = {REPLICATION_FACTOR{r_fill_pattern}};
 
-    // Per-beat byte address for hash mode, anchored on w_r_addr_result (the
-    // current burst's base from the R addr-gen, popped on the burst's last
-    // beat). The first beat of a burst sits AT the base; every later beat is
-    // the previous beat's address plus one beat, kept in r_beat_addr and
-    // advanced on the handshake (the FSM below, next to r_beats_in_burst).
-    // It used to be recomputed on every beat as
-    // base + (r_beats_in_burst << r_axi_size): on the Nexys A7 granite build
-    // at 100 MHz (2026-10-28) that adder was the front of the longest
-    // harness path -- beat counter -> adder -> address hash -> 64-bit
-    // compare -> o_beats_mismatched, 18 levels, 9.9 ns, 44 failing
-    // endpoints across the read engines. The adder now feeds a register
-    // instead of the hash; the compare still happens on the R handshake.
-    logic [AW-1:0]                r_beat_addr;   // the next beat's address, while r_in_burst
-    logic                         r_in_burst;    // a beat of this burst taken, its last not yet
+    //-------------------------------------------------------------------------
+    // Compare pipeline (rtl/amba BUG-043)
+    //-------------------------------------------------------------------------
+    // Stage 1 (the beat): the table lookup above picks the slot and its beat
+    // count; the beat's data and the LFSR word are registered with them.
+    // Stage 2: the slot's RAM word gives the burst base and AR ordinal; the
+    // byte address base + (beat << size) is registered. Stage 3: the address
+    // hash and the compare, from registers only.
+    //
+    // The adder in front of the hash was once the harness's worst path
+    // (granite at 100 MHz, 2026-10-28: beat counter -> adder -> hash ->
+    // 64-bit compare, 18 levels); it ends at a register here, and the CAM
+    // lookup ends at stage 1's registers, so the hash-and-compare stage sees
+    // exactly the depth it saw before. The compare result lands two cycles
+    // after the beat; cfg_done waits for it (DONE_SETTLE below).
+    //
+    // In order: the beat belongs to the oldest open burst (its AR ordinal ==
+    // bursts done at the beat). LFSR mode (0) is an arrival-order contract,
+    // valid only while every beat is in order; one out-of-order beat clears
+    // o_actual_crc_valid for the run (see the header).
+    logic                    r_p2_vld;
+    logic [EW-1:0]           r_p2_slot;
+    logic [7:0]              r_p2_beat;
+    logic [DW-1:0]           r_p2_data;
+    logic [LFSR_WIDTH-1:0]   r_p2_lfsr;
+    logic [SW-1:0]           r_p2_bdone;
+    logic                    r_p3_vld;
+    logic [AW-1:0]           r_p3_addr;
+    logic [DW-1:0]           r_p3_data;
+    logic [LFSR_WIDTH-1:0]   r_p3_lfsr;
+    logic                    r_reordered;    // sticky over the run
+    logic                    r_crc_valid;    // the run ended in LFSR mode
+
+    logic [AW-1:0]           w_p2_base;
+    logic [SW-1:0]           w_p2_seq;
+    assign {w_p2_seq, w_p2_base} = r_t_ram[r_p2_slot];
+    logic w_p2_ooo;
+    assign w_p2_ooo = r_p2_vld && (w_p2_seq != r_p2_bdone);
+
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_p2_vld    <= 1'b0;
+            r_p3_vld    <= 1'b0;
+            r_reordered <= 1'b0;
+        end else begin
+            r_p2_vld    <= w_r_take && !w_lfsr_load;
+            // an accepted start flushes the pipeline too: the previous
+            // run's last beat must not be scored against the new run's
+            // configuration on a re-arm straight from S_DONE
+            r_p3_vld    <= r_p2_vld && !w_lfsr_load;
+            if (w_lfsr_load)   r_reordered <= 1'b0;
+            else if (w_p2_ooo) r_reordered <= 1'b1;
+        end
+    )
+    always_ff @(posedge aclk) begin
+        if (w_r_take) begin
+            r_p2_slot  <= w_r_slot;
+            r_p2_beat  <= w_r_beatcnt;
+            r_p2_data  <= fub_rdata;
+            r_p2_lfsr  <= w_lfsr_out;
+            r_p2_bdone <= SW'(r_bursts_done);
+        end
+        if (r_p2_vld) begin
+            r_p3_addr <= w_p2_base + (AW'(r_p2_beat) << r_axi_size);
+            r_p3_data <= r_p2_data;
+            r_p3_lfsr <= r_p2_lfsr;
+        end
+    end
+
     logic [AW-1:0]                w_byte_addr_for_beat;
-    assign w_byte_addr_for_beat = r_in_burst ? r_beat_addr : w_r_addr_result;
+    assign w_byte_addr_for_beat = r_p3_addr;
+    // mode 0: the LFSR word the beat arrived with (stage 3)
+    assign w_expected_replicated = {REPLICATION_FACTOR{r_p3_lfsr}};
 
     //-------------------------------------------------------------------------
     // Address hash + per-beat compare, combinational
@@ -768,13 +915,13 @@ module axi4_master_rd_crc_check #(
         endcase
     end
 
-    // Per-beat data mismatch, at the beat itself.
+    // Per-beat data mismatch, in compare stage 3 (two cycles after the beat).
     logic w_cp_mismatch;
     // hash mode compares only the lanes the transfer covers; the other modes
     // (LFSR phase stream, fill pattern) are full-beat contracts as before
-    assign w_cp_mismatch = w_r_beat && ((r_data_mode == 2'd1)
-                                        ? (((fub_rdata ^ w_cp_expected) & w_lane_mask) != '0)
-                                        : (fub_rdata != w_cp_expected));
+    assign w_cp_mismatch = r_p3_vld && ((r_data_mode == 2'd1)
+                                        ? (((r_p3_data ^ w_cp_expected) & w_lane_mask) != '0)
+                                        : (r_p3_data != w_cp_expected));
 
     //==========================================================================
     // CRC -- over the RECEIVED data (memory-controllers ISSUE-011)
@@ -830,7 +977,7 @@ module axi4_master_rd_crc_check #(
         .clk               (aclk),
         .rst_n             (aresetn),
         .load_crc_start    (w_lfsr_load),
-        .load_from_cascade (w_r_beat),  // received lane-0 word, every accepted R beat
+        .load_from_cascade (w_r_take),  // received lane-0 word, every beat of an open burst (strays excluded)
         .cascade_sel       ({W_CRC_CHUNKS{1'b1}}),
         .data              (w_crc_word),
         .crc               (w_crc_acc)
@@ -843,11 +990,15 @@ module axi4_master_rd_crc_check #(
     `ALWAYS_FF_RST(aclk, aresetn, begin
         if (`RST_ASSERTED(aresetn))  r_lane_split <= 1'b0;
         else if (w_lfsr_load)        r_lane_split <= 1'b0;
-        else if (w_r_beat && (r_data_mode == 2'd0) && w_lane_split)
+        else if (w_r_take && (r_data_mode == 2'd0) && w_lane_split)
                                      r_lane_split <= 1'b1;
     end)
 
     assign o_actual_crc = w_crc_acc ^ {CRC_WIDTH{r_lane_split}};
+    // The CRC is the writer's only while the beats came in AR order (LFSR
+    // mode is arrival-indexed); a reordered run refuses it rather than
+    // report a CRC that cannot match (rtl/amba BUG-043).
+    assign o_actual_crc_valid = r_crc_valid && !r_reordered;
 
     // Per-beat bit-flip popcount, accumulated over the run and saturated
     // at all-ones. This quantifies rowhammer-induced bit flips without
@@ -865,7 +1016,7 @@ module axi4_master_rd_crc_check #(
         if (`RST_ASSERTED(aresetn))                                     r_beat_xor <= '0;
         else if (cfg_start && ((r_state == S_IDLE) || (r_state == S_DONE)))
                                                                         r_beat_xor <= '0;
-        else                                                            r_beat_xor <= w_r_beat ? ((fub_rdata ^ w_cp_expected)
+        else                                                            r_beat_xor <= r_p3_vld ? ((r_p3_data ^ w_cp_expected)
                                                                                                   & ((r_data_mode == 2'd1) ? w_lane_mask : {DW{1'b1}})) : '0;
     end)
     logic [31:0] w_beat_err_bits;
@@ -923,13 +1074,9 @@ module axi4_master_rd_crc_check #(
             r_id_counter       <= 8'd0;
             r_ar_req_count     <= '0;
             r_ar_issued        <= '0;
-            r_r_req_count      <= '0;
             r_bursts_done      <= '0;
-            r_beats_in_burst   <= 8'd0;
-            r_beat_addr        <= '0;
-            r_in_burst         <= 1'b0;
             r_gap_left         <= '0;
-            o_actual_crc_valid <= 1'b0;
+            r_crc_valid <= 1'b0;
             o_data_error       <= 1'b0;
             o_rresp_error      <= 1'b0;
             o_beats_mismatched <= '0;
@@ -968,16 +1115,13 @@ module axi4_master_rd_crc_check #(
                         r_hash_seed1    <= cfg_hash_seed1;
                         r_hash_seed2    <= cfg_hash_seed2;
                         r_id_mode       <= cfg_id_mode;
-                        r_id_counter    <= cfg_axi_id[7:0];
+                        r_id_counter    <= 8'(cfg_axi_id);
                         r_rd_gap        <= cfg_rd_gap;
                         r_ar_req_count   <= '0;
                         r_ar_issued      <= '0;
-                        r_r_req_count    <= '0;
                         r_bursts_done    <= '0;
-                        r_beats_in_burst <= 8'd0;
-                        r_in_burst       <= 1'b0;
                         r_gap_left       <= '0;
-                        o_actual_crc_valid <= 1'b0;
+                        r_crc_valid <= 1'b0;
                         o_data_error       <= 1'b0;
                         o_rresp_error      <= 1'b0;
                         o_beats_mismatched <= '0;
@@ -998,28 +1142,18 @@ module axi4_master_rd_crc_check #(
                         r_ar_issued  <= r_ar_issued + 1'b1;
                         r_id_counter <= r_id_counter + 8'd1;
                     end
-                    // R addr-gen req
-                    if (w_r_addr_req_valid && w_r_addr_req_ready) begin
-                        r_r_req_count <= r_r_req_count + 1'b1;
-                    end
-                    // R beat handshake
-                    if (w_r_beat) begin
-                        // the next beat's address: this beat's plus one beat
-                        r_in_burst  <= !fub_rlast;
-                        r_beat_addr <= w_byte_addr_for_beat + (AW'(1) << r_axi_size);
+                    // R beat of an open burst (a stray never counts as one)
+                    if (w_r_take) begin
                         if (fub_rlast) begin
-                            r_beats_in_burst <= 8'd0;
                             r_bursts_done    <= r_bursts_done + 1'b1;
                             r_gap_phase      <= r_gap_phase + 3'd1;
                             if (r_bursts_done + 1'b1 == r_txn_count) begin
                                 r_state            <= S_DONE;
-                                o_actual_crc_valid <= (r_data_mode == 2'd0);
+                                r_crc_valid <= (r_data_mode == 2'd0);
                             end else if (w_gap_now != '0) begin
                                 r_state    <= S_GAP;
                                 r_gap_left <= w_gap_now;
                             end
-                        end else begin
-                            r_beats_in_burst <= r_beats_in_burst + 8'd1;
                         end
                     end
                 end
@@ -1059,16 +1193,13 @@ module axi4_master_rd_crc_check #(
                         r_hash_seed1    <= cfg_hash_seed1;
                         r_hash_seed2    <= cfg_hash_seed2;
                         r_id_mode       <= cfg_id_mode;
-                        r_id_counter    <= cfg_axi_id[7:0];
+                        r_id_counter    <= 8'(cfg_axi_id);
                         r_rd_gap        <= cfg_rd_gap;
                         r_ar_req_count   <= '0;
                         r_ar_issued      <= '0;
-                        r_r_req_count    <= '0;
                         r_bursts_done    <= '0;
-                        r_beats_in_burst <= 8'd0;
-                        r_in_burst       <= 1'b0;
                         r_gap_left       <= '0;
-                        o_actual_crc_valid <= 1'b0;
+                        r_crc_valid <= 1'b0;
                         o_data_error       <= 1'b0;
                         o_rresp_error      <= 1'b0;
                         o_beats_mismatched <= '0;
@@ -1137,21 +1268,22 @@ module axi4_master_rd_crc_check #(
     // and a bench that samples o_err_bits on done read 93 for 124 (the
     // fill_mismatch_err_bits cells). Done rises two cycles late, still a
     // gate on the live condition so it falls immediately on a restart.
-    logic w_done_cond;
-    logic r_done_settle, r_done_settle2;
+    // BUG-043 (2026-12-06): the compare moved two stages behind the beat (the
+    // RID table lookup, then the address), so the last beat's mismatch lands
+    // two cycles later and its error bits four cycles after the beat; done
+    // now settles DONE_SETTLE = 4 cycles. Still a gate on the live condition.
+    localparam int DONE_SETTLE = 4;
+    logic                   w_done_cond;
+    logic [DONE_SETTLE-1:0] r_done_settle;
     assign w_done_cond = (r_state == S_DONE) && (r_bursts_done == r_txn_count);
     `ALWAYS_FF_RST(aclk, aresetn,
-        if (`RST_ASSERTED(aresetn)) begin
-            r_done_settle  <= 1'b0;
-            r_done_settle2 <= 1'b0;
-        end else begin
-            r_done_settle  <= w_done_cond;
-            r_done_settle2 <= w_done_cond && r_done_settle;
-        end
+        if (`RST_ASSERTED(aresetn)) r_done_settle <= '0;
+        else                        r_done_settle <= {DONE_SETTLE{w_done_cond}}
+                                                   & {r_done_settle[DONE_SETTLE-2:0], 1'b1};
     )
-    // Rises two cycles late (CRC and error bits settled), falls immediately
-    // (run restarted).
-    assign cfg_done = w_done_cond && r_done_settle2;
+    // Rises DONE_SETTLE cycles late (CRC, compare and error bits settled),
+    // falls immediately (run restarted).
+    assign cfg_done = w_done_cond && r_done_settle[DONE_SETTLE-1];
 
     //==========================================================================
     // axi4_master_rd — bundles the AR/R skid buffers + protocol.
@@ -1183,7 +1315,7 @@ module axi4_master_rd_crc_check #(
         .fub_axi_arready (fub_arready),
 
         // FUB R
-        .fub_axi_rid     (),
+        .fub_axi_rid     (fub_rid),
         .fub_axi_rdata   (fub_rdata),
         .fub_axi_rresp   (fub_rresp),
         .fub_axi_rlast   (fub_rlast),
@@ -1232,7 +1364,7 @@ module axi4_master_rd_crc_check #(
             // Captured at the compare-pipeline output (delayed to match the
             // hash latency) so the trace record's expected/mismatch line up
             // with the returned data.
-            assign w_dbg_din = {fub_rdata, w_cp_expected, w_cp_mismatch};
+            assign w_dbg_din = {r_p3_data, w_cp_expected, w_cp_mismatch};
 
             gaxi_fifo_sync #(
                 .DATA_WIDTH (DBG_REC_W),
@@ -1240,7 +1372,7 @@ module axi4_master_rd_crc_check #(
             ) u_dbg_fifo (
                 .axi_aclk    (aclk),
                 .axi_aresetn (aresetn),
-                .wr_valid    (w_r_beat),
+                .wr_valid    (r_p3_vld),
                 .wr_ready    (w_dbg_wr_ready_unused),
                 .wr_data     (w_dbg_din),
                 .rd_ready    (dbg_ready),
