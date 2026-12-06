@@ -133,7 +133,7 @@ streams `snarf_rd_*` from `r_sram` at the FIFO-head slot, beat-counter
 
 Same shape as the read CAM: `oldest_*` presents the oldest schedulable entry;
 each of `N_SCHED_LU` ports returns the oldest `{bank, row}` match with its slot,
-col, id, and age.
+col, id, and age. `mc_storage_plane` ties these ports off (inputs `'0`, outputs open): the arbiter reads the per-entry `sch_*` vectors instead, so in pumice the lookups and the oldest port are unused.
 
 ### Commit (from arbiter) + drain to DFI write
 

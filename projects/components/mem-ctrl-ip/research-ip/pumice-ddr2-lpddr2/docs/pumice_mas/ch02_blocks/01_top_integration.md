@@ -31,7 +31,7 @@
 > **Note:** the early SWAG used a five-`*_macro` hierarchy
 > (`pumice_core_macro`, `axi_frontend_macro`, `command_scheduler_macro`,
 > `data_path_macro`, `dfi_v21_interface_macro`). That naming is retired. The
-> live controller is a five-plane stack of common-ip macros instantiated
+> live controller is a seven-plane stack of common-ip macros instantiated
 > directly by `pumice_core` (no pumice-local plane or wrapper), wrapped
 > by `pumice_top` (which adds the PeakRDL CSR block) and optionally by
 > `pumice_top_geared` (which adds a host-width AXI dwidth shim).
@@ -43,7 +43,7 @@
 The controller top is structural wiring only — every behavioral statement lives
 in a FUB or a plane macro. Two files make up the top:
 
-- **`pumice_core`** — wires the five common-ip planes on their two clocks and
+- **`pumice_core`** — wires the seven common-ip planes on their two clocks and
   exposes host AXI4 plus the DFI 2.1 pin bus. Config arrives on ports.
 - **`pumice_top`** — instantiates `pumice_core` plus the PeakRDL-generated
   `pumice_csr` register block, and drives every core config port **by name** from
@@ -56,30 +56,33 @@ An optional third file, `pumice_top_geared`, wraps `pumice_top` with a free
 slave and the fixed-`DW` core. `HOST == DW` is a generate bypass (bit-identical).
 See [`docs/AXI_DRAM_GEARING_SCOPE.md`](../../AXI_DRAM_GEARING_SCOPE.md).
 
-## `pumice_core` — the five planes
+## `pumice_core` — the seven planes
 
-`pumice_core` instantiates exactly five plane modules, all from
+`pumice_core` instantiates exactly seven plane modules, all from
 `common-ip/rtl/macro/`, and the nets between them. There is no FSM and no CSR
 decode. Beyond the packed-bus `assign` for the command word, the only logic is
 small per-build arithmetic on config ports (the `t_ccd_i` floor at
-`BURST_WORDS` and the active sub-command count / strides derived from `bl_i`
-and `gear_i`).
+`BURST_WORDS`, the active sub-command count / strides derived from `bl_i`
+and `gear_i`, and the `DUAL_ISSUE` effective enable `w_dual_en`).
 
 ```
 pumice_core
 +-- u_axi_plane    : mc_axi4_plane      (host AXI intakes + rd return ring)  [aclk]
 +-- u_store_plane  : mc_storage_plane   (wr-data CAM + rd-cmd CAM)           [aclk]
-+-- u_sched_plane  : mc_scheduler_plane (arbiter + timers + refresh/init/MR
-|                                        + page policy, HAS_* defaults)      [aclk]
++-- u_init_plane   : mc_init_plane      (JEDEC init sequencer + MR shadow)   [aclk]
++-- u_sched_plane  : mc_scheduler_plane (arbiter + timers + refresh + page
+|                                        policy; external-init mode)         [aclk]
 +-- u_train_plane  : mc_training_plane  (ZQ + DQ cal + trn_cmd mux + CDC,
 |                                        HAS_LP_ZQ = HAS_LP_DQ_CAL = 1)      [aclk -> dfi_clk]
 +-- u_dfi_plane    : mc_dfi_2p1_plane   (single async CDC + DFI datapath)    [aclk -> dfi_clk]
++-- u_ocelus_plane : mc_ocelus_plane    (port monitors + internal events,
+                                         pruned at HAS_MON = 0)              [aclk]
 ```
 
 The interim pumice wrappers `pumice_scheduler_plane` and
 `pumice_training_plane` were removed on 2026-10-11; their DDR2/LPDDR2 children
 are now the common `mc_xddr2_*`, `mc_page_policy`, and `mc_lpddr2_*` FUBs,
-composed by the common planes (`rtl/top/pumice_core.sv:601`, `:756`).
+composed by the common planes (`rtl/top/pumice_core.sv:886` init, `:925` scheduler, `:1143` training).
 
 - Host AXI, the scheduler, and both CAMs run on **`aclk`** (`aresetn`).
 - The DFI phase-packer and PHY interface run on **`dfi_clk`** (`dfi_rstn`).

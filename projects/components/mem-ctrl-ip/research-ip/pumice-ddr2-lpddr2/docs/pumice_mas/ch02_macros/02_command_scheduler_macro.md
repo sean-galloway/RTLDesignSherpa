@@ -26,12 +26,12 @@
 **Module:** `mc_scheduler_plane` (common IP)  
 **Location:** `projects/components/mem-ctrl-ip/common-ip/rtl/macro/mc_scheduler_plane.sv`  
 **Category:** Plane-2 macro in `pumice_core`  
-**Instance:** `u_sched_plane` (`rtl/top/pumice_core.sv:601-751`)  
-**Child FUBs (pumice build):** `mc_xddr2_init_sequencer`, `mc_xddr2_mode_register`, `mc_xddr2_refresh_ctrl`, `mc_page_policy`, `mc_bank_timers` (`mc_bank_timer` per bank), `mc_global_timers`, `mc_cmd_arb_frfcfs`, `gaxi_fifo_sync` command FIFO
+**Instance:** `u_sched_plane` (`rtl/top/pumice_core.sv:925-1138`)  
+**Child FUBs (pumice build):** `mc_xddr2_refresh_ctrl`, `mc_page_policy`, `mc_bank_timers` (`mc_bank_timer` per bank), `mc_global_timers`, `mc_row_hit_track`, `mc_cmd_arb_frfcfs`, `gaxi_fifo_sync` command FIFO. Init and the mode-register shadow are in `mc_init_plane` (`u_init_plane`, `pumice_core.sv:886-919`).
 
 ## Purpose
 
-`pumice_core` instantiates the common `mc_scheduler_plane` directly, on `aclk`, between `u_store_plane` (`mc_storage_plane`) and `u_dfi_plane` (`mc_dfi_2p1_plane`). It owns the pick machinery, the bank and global timers, the DDR2/LPDDR2 bring-up and refresh children, the runtime page-policy engine, and the output command FIFO, and it emits one abstract command `{mrr, ap, col, row, bank, rank, op}` per accepted pick.
+`pumice_core` instantiates the common `mc_scheduler_plane` directly, on `aclk`, between `u_store_plane` (`mc_storage_plane`) and `u_dfi_plane` (`mc_dfi_2p1_plane`). It owns the pick machinery, the bank and global timers, the DDR2/LPDDR2 refresh controller, the runtime page-policy engine, and the output command FIFO, and it emits one abstract command `{mrr, ap, col, row, bank, rank, op}` per accepted pick.
 
 Until 2026-10-09 this was a pumice-local plane that bundled all of those functions. The Phase-2 extraction moved the pick machinery and timers into the common `mc_scheduler_plane`, and a thin `pumice_scheduler_plane` wrapper kept the DDR2/LPDDR2 children for one day. On 2026-10-11 those children moved into common-ip as the `mc_xddr2_*` FUBs and `mc_page_policy`, the common plane gained `HAS_*` selectors to compose them, and the wrapper was removed. Pumice now configures the plane purely by parameter and port wiring.
 
@@ -39,20 +39,19 @@ The common scheduler microarchitecture is documented in [Chapter 4 of the common
 
 ## Children built in the pumice configuration
 
-`pumice_core` leaves the `HAS_*` selectors at their defaults, so the plane elaborates:
+`pumice_core` builds the plane in its external-init mode (`HAS_INIT_SEQUENCER = 0`, `HAS_MODE_REGISTER = 0`; init lives in `u_init_plane`) and leaves the other `HAS_*` selectors at their defaults, so the plane elaborates:
 
 | Instance | Module | Selector | Role |
 |---|---|---|---|
-| `u_init` | `mc_xddr2_init_sequencer` | `HAS_INIT_SEQUENCER = 1` | DDR2 + LPDDR2 JEDEC MRS init. Drives `dfi_init_start_o`, issues init commands into the arbiter, writes the MR shadow, and gates traffic until `init_done_o`. |
-| `u_mode_reg` | `mc_xddr2_mode_register` | `HAS_MODE_REGISTER = 1` | MR shadow updated by init writes; decodes `cl_o` / `cwl_o` / `bl_o` for the DFI plane. |
 | `u_refresh` | `mc_xddr2_refresh_ctrl` | `HAS_REFRESH_CTRL = 1` | `tREFI` down-counter, postpone/pull-in, and REFab/REFpb selection (enabled only after init). |
 | `u_page_policy` | `mc_page_policy` | `HAS_PAGE_POLICY = 1` | Runtime page-policy engine producing the auto-precharge / timeout-precharge controls and the page telemetry. |
 | `u_bank_timers` | `mc_bank_timers` | always | One FSM-free `mc_bank_timer` per (rank, bank). |
 | `u_global_timers` | `mc_global_timers` | always | tFAW / tRRD / tWTR / tRTW / tCCD. |
-| `u_arbiter` | `mc_cmd_arb_frfcfs` | always | The single command-pick core. |
+| `u_hit_track` | `mc_row_hit_track` | `ROW_HIT_HELD = 1` (pumice passes `ROW_HIT_HELD && !WR_MERGE_EN`) | Row hit held per CAM slot, fed to the arbiter as `rd_sch_hit_i` / `wr_sch_hit_i`. |
+| `u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE = FRFCFS` (pumice default) | The command-pick core; `SCHED_CORE = BANK_PICK` builds `mc_cmd_arb_bank` instead. |
 | `u_cmd_fifo` | `gaxi_fifo_sync` | always | Scheduler-to-DFI command FIFO (`CMD_FIFO_DEPTH`, default 16). |
 
-`HAS_CMD_HISTORY` stays 0, so the scheduler-side `mc_cmd_history_checker` (`u_cmd_history`) is not built in pumice; pumice's `CMD_HISTORY_EN` arms the DFI-wire checker inside `mc_dfi_cmd_path` instead. Because the children are internal, `pumice_core` ties the plane's external child-override inputs off: `init_done_i = 1`, `init_cmd_valid_i = 0`, `refresh_req_i = 0`, `ap_mode_en_i = 0`, `timeout_pre_req_i = 0`, and the rest to zero.
+`HAS_CMD_HISTORY` stays 0, so the scheduler-side `mc_cmd_history_checker` (`u_cmd_history`) is not built in pumice; pumice's `CMD_HISTORY_EN` arms the DFI-wire checker inside `mc_dfi_cmd_path` instead. Init comes from outside the plane: `init_done_i` is `u_init_plane`'s `init_done_o`, `init_cmd_{valid,op,bank,row}_i` carry `u_init_plane`'s commands into the arbiter, and the plane's own `dfi_init_start_o`, `init_done_o`, `cl_o`, `cwl_o` and `bl_o` are left open (`dfi_init_complete_i = 0`). Refresh and the page policy are internal, so their override inputs are tied off: `refresh_req_i = 0`, `ap_mode_en_i = 0`, `timeout_pre_req_i = 0`, and the rest to zero.
 
 ### Maintenance-slot mapping
 
@@ -75,16 +74,15 @@ Because pumice is a DDR2/LPDDR2 single-rank rock, several common features are di
 - `NUM_BG = 1` (default); `t_ccd_l_i`, `t_ccd_s_i`, `t_rrd_l_i`, `t_rrd_s_i` are tied to `8'd0`; `cmd_bg_o` is left open.
 - `HAS_ZQ = 1'b0` (default): `zq_req_i` is tied to `1'b0`, `t_zqcs_i` to `16'd0`, and `stall_zq_o` / `zq_grant_o` are left open. ZQ calibration is handled by `mc_training_plane`, not the scheduler.
 - `MAINT_EXTRA_WIDTH = 1` (default): the single-bit MRR flag is the only maintenance extra payload.
-- `t_ccd_i` is driven from `w_t_ccd_eff`, the CSR value floored at `BURST_WORDS` (`pumice_core.sv:281-282`).
-- `busy_o`, `bank_row_active_o`, `bank_open_row_o`, `cmd_accept_o` and `cmd_accept_op_o` are left open; the stall counters and page statistics (`stall_*_o`, `stat_*_o`) are routed out to `pumice_top`'s CSR telemetry.
+- `t_ccd_i` is driven from `w_t_ccd_eff`, the CSR value floored at `BURST_WORDS` (`pumice_core.sv:494-495`).
+- `busy_o` is left open. `bank_row_active_o` / `bank_open_row_o` return to `mc_storage_plane` for the head records' hit flag; `cmd_accept_o`, `cmd_accept_op_o` and the `dbg_*` taps feed `mc_ocelus_plane`; the stall counters and page statistics (`stall_*_o`, `stat_*_o`) are routed out to `pumice_top`'s CSR telemetry.
 
 ## External boundaries
 
-- **CAM schedulable-entry ports (to `mc_storage_plane`):** per-direction per-entry vectors (`*_sch_valid/bank/row/col/older/age_exceed/qos/head_rel`), write `commit_*` and read `issue_*` handshakes.
+- **CAM schedulable-entry ports (to `mc_storage_plane`):** per-direction per-entry vectors (`*_sch_valid/bank/row/col/older/age_exceed/qos/head_rel`, plus `wr_sch_pend`), the per-bank head records, the AR / AW push `{bank, row}` for `mc_row_hit_track`, write `commit_*` and read `issue_*` handshakes.
 - **Command stream out (to `mc_dfi_2p1_plane`):** `cmd_valid/ready` + `{mrr, ap, col, row, bank, rank, op}`.
 - **Maintenance channel in (from `mc_training_plane`):** `maint_req` + payload + `maint_grant` back.
-- **Mode-register shadow out:** `cl_o` / `cwl_o` / `bl_o` to the DFI plane.
-- **Init handshake:** `dfi_init_start_o` out and `dfi_init_complete_i` in (routed through the DFI plane); `init_done_o` status out.
+- **Init in (from `mc_init_plane`):** `init_done_i` and the `init_cmd_*` command injection. The mode-register shadow (`cl_o` / `cwl_o` / `bl_o`) and the DFI init handshake belong to `mc_init_plane`, not this plane.
 - **Config in:** JEDEC timings, refresh/programming parameters, `page_policy_i`, `page_mode_i`, `page_tr_init_i`, and scheduler knobs — all delivered from the CSR by name.
 
 ## Pumice integration details that stay

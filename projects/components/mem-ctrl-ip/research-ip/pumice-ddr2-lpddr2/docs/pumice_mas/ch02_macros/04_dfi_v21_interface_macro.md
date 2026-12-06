@@ -39,7 +39,7 @@ The common DFI 2.1 microarchitecture is documented in [Chapter 7 of the common M
 
 ### Instantiation in `pumice_core`
 
-`pumice_core` instantiates `mc_dfi_2p1_plane` as `u_dfi_plane` (`rtl/top/pumice_core.sv:803-873`). The parameters pumice supplies are:
+`pumice_core` instantiates `mc_dfi_2p1_plane` as `u_dfi_plane` (`rtl/top/pumice_core.sv:1191-1267`). The parameters pumice supplies are:
 
 | Parameter | Pumice value / source | Purpose |
 |---|---|---|
@@ -57,7 +57,10 @@ The common DFI 2.1 microarchitecture is documented in [Chapter 7 of the common M
 | `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` | Aligner outstanding-read depth |
 | `RD_FIFO_DEPTH` | `RD_RET_DEPTH * BURST_WORDS` | Read-return CDC FIFO depth |
 | `WD_FIFO_DEPTH` | `32` | Write-data CDC FIFO depth |
+| `CMD_FIFO_DEPTH` | `DFI_CMD_FIFO_DEPTH` (32) | Command CDC FIFO depth |
+| `DFI_CDC_EN` | top-level param (1) | 0 = `aclk` and `dfi_clk` are one clock: no crossing, synchronous FIFOs |
 | `CMD_HISTORY_EN` / `HIST_T_*` | top-level params | DFI-wire command-history audit |
+| `DUAL_ISSUE` | top-level param (1) | Row-lane command (`cmd2_*`) carried beside the column in one DFI word |
 
 The controller-side clock and reset are wired to `aclk` and `aresetn`; the PHY side uses `dfi_clk` and `dfi_rstn`. The abstract command stream comes from `mc_scheduler_plane`; write data comes from the write CAM in `mc_storage_plane`, and read returns go to the return ring in `mc_axi4_plane`.
 

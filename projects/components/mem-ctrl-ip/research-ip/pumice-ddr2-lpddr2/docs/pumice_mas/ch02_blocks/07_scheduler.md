@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-13): this block lives in common-ip now.** The RTL is `mc_cmd_arb_frfcfs` inside `mc_scheduler_plane`; its microarchitecture is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history. Its column-issuability description (CAM lookups by `{bank, open row}`, `N_LU` per-bank lookup ports) records the pumice-era interface; the common arbiter instead reads per-entry schedulable vectors from `mc_storage_plane` (`*_sch_valid/bank/row/col/older/age_exceed/qos/head_rel`), and the interface table below has been updated to those ports.
+> **Status (2026-10-13): this block lives in common-ip now.** The RTL is `mc_cmd_arb_frfcfs` inside `mc_scheduler_plane`; its microarchitecture is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history, and describes the interface pumice builds: the arbiter reads per-entry schedulable vectors from `mc_storage_plane` (`*_sch_valid/bank/row/col/older/age_exceed/qos/head_rel`, `wr_sch_pend`) and, with `ROW_HIT_HELD`, the per-slot row hit `rd_sch_hit_i` / `wr_sch_hit_i` from `mc_row_hit_track`. The pumice-era per-bank CAM lookup ports (`N_SCHED_LU`, `N_LU = NUM_BANKS`) are history; the CAMs still carry them, tied off in `mc_storage_plane`.
 
 # Command Arbiter (`mc_cmd_arb_frfcfs`)
 
@@ -29,17 +29,18 @@
 **Location:** `common-ip/rtl/fub/`
 **Category:** FUB (the pick core)
 **Parent:** `mc_scheduler_plane`
-**Status:** Implemented (single-issue, single-rank v1)
+**Status:** Implemented (single-rank v1; one command per cycle, plus a row-lane ACT/PRE beside it with `DUAL_ISSUE`)
 
 > **Rearchitected:** the SWAG `scheduler.sv` was a multi-mask priority-encoder
 > pipeline (Stages 1–4) over a wide `txn_queue` snapshot with a column-op FSM
 > (S_NEED_PRE → S_NEED_ACT → S_NEED_RDWR → S_DONE) and a round-robin W/R toggle.
 > That block is retired. The live pick core is `mc_cmd_arb_frfcfs` — a
-> **combinational, single-issue, FSM-free** priority picker that reads the CAMs'
+> **pipelined, FSM-free** priority picker that reads the CAMs'
 > per-entry schedulable vectors and the per-bank / global readiness inputs and emits ONE
-> abstract DRAM command per cycle. It is instantiated inside
-> `mc_scheduler_plane` alongside the timers, refresh, init, and
-> mode-register (see [ch02/19](19_global_timers.md), [ch02/09](09_bank_machine.md),
+> abstract DRAM command per cycle (with `DUAL_ISSUE`, plus one row-lane ACT/PRE
+> to another bank). It is instantiated inside
+> `mc_scheduler_plane` alongside the timers and refresh; pumice's init and
+> mode-register shadow are in `mc_init_plane` (see [ch02/19](19_global_timers.md), [ch02/09](09_bank_machine.md),
 > [ch02/11](11_refresh_mgr.md), [ch02/12](12_init_engine.md)).
 
 ---
@@ -47,26 +48,28 @@
 ## Purpose
 
 `mc_cmd_arb_frfcfs` picks one abstract DRAM command each cycle and pushes it into
-the scheduler → DFI command interface. It is PHY/nphases-agnostic and
-single-issue; JEDEC timing is enforced by the per-bank (`mc_bank_timers`) and
+the scheduler → DFI command interface. It is PHY/nphases-agnostic
+(the `DUAL_ISSUE` row lane is the one second command); JEDEC timing is enforced by the per-bank (`mc_bank_timers`) and
 global (`mc_global_timers`) readiness inputs it consumes. Open-page vs auto-precharge
 is decided **inline** from `page_policy_i` or, when enabled, from the per-bank
 controls of the runtime page-policy engine `mc_page_policy` — there is no
 standalone page predictor (see [ch02/08](08_page_policy.md)).
 
 The enclosing `mc_scheduler_plane` macro wires the arbiter to those timers,
-the refresh controller, the init sequencer + mode-register shadow, the page-policy
-engine, and an output command FIFO; the CAM schedulable-entry / commit / issue
+the refresh controller, the page-policy engine, the row-hit tracker, the init
+command injection from `mc_init_plane`, and an output command FIFO; the CAM schedulable-entry / commit / issue
 ports pass through to `mc_storage_plane`.
 
 ## Priority (each cycle)
 
-The pick is a single combinational `if/else` cascade producing an abstract
+The pick is a three-stage pipeline (classify and register, per-class select,
+output register) whose final stage is an `if/else` cascade producing an abstract
 command plus its side-effects (event strobes, CAM commit/issue, refresh grant),
 all gated on the command sink accepting the push:
 
-1. **INIT** (`!init_done_i`) — forward the `mc_xddr2_init_sequencer` command verbatim
-   (`init_cmd_op/bank/row`).
+1. **INIT** (`!init_done_i`) — forward the init command verbatim
+   (`init_cmd_op/bank/row`; in pumice from the `mc_xddr2_init_sequencer` inside
+   `mc_init_plane`).
 2. **REFRESH** (`refresh_req_i || refresh_drain_i`) — if any bank is active,
    precharge the lowest active, precharge-ready, un-guarded bank (one/cycle); once
    no bank is active, issue `OP_REF` and assert `refresh_grant_o`. The REF fires
@@ -161,19 +164,35 @@ all gated on the command sink accepting the push:
    `common-ip/rtl/fub/mc_cmd_history_checker.sv` (generate-gated by `CMD_HISTORY_EN`
    inside the scheduler macro, `$fatal` on violation).
 3. **COLUMN row-hit** — an issuable RD/WR to an open row.
-   **READ-PRIORITY**: a ready read wins over a ready write. Within each
-   direction, **oldest** (max CAM relative age) wins the tie-break.
+   **READ-PRIORITY**: with `FR_RD_PRIO = 1` (pumice) a direction register
+   gives the column bus to reads by default and hands it to writes when a
+   write starves (`FR_WR_STARVE`), the reads run dry, or the holding direction
+   stalls (`FR_DIR_IDLE`); the writes keep it for `FR_WR_BURST` columns. Only
+   the holding direction's columns are candidates, and the other direction's
+   row commands only on banks where the holding direction has no live entry. Without it a ready read wins over a
+   ready write (`SCHED_POLICY.prio_sub`). Within each direction, **oldest** (by the
+   CAM's age-order matrix) wins the tie-break.
 4. **FALLBACK** — no ready row-hit: `ACT` the oldest pending op's row on an idle,
    act-ready, un-guarded bank; or `PRE` a bank that is open on the wrong row.
 
 ### Column issuability
 
-For each bank `j` the arbiter drives the CAM lookups with `{bank j, that bank's
-open row}` (`bank_open_row_i`), gated valid by `bank_row_active_i`. A returned hit
-is issuable when:
+The arbiter classifies every entry of both CAMs (a pool of `2 x NUM_ENTRIES`,
+32 in pumice) each cycle as a column, ACT or PRE candidate. An entry is a column
+candidate (`pool_col_m`) when it is schedulable (`*_sch_valid`), hits the open
+row of its bank, and:
 
-- **RD**: `rd_lu_hit && bank_rdwr_ready && w_tccd_fwd_ok && twtr_ok`
-- **WR**: `wr_lu_hit && bank_rdwr_ready && w_tccd_fwd_ok && trtw_ok`
+- **RD**: `bank_rdwr_ready && w_tccd_fwd_ok && twtr_ok && rd_issue_ready_i`,
+  not already in the pick pipeline, and no turnaround block
+- **WR**: `bank_rdwr_ready && w_tccd_fwd_ok && trtw_ok && wr_commit_ready_i`,
+  same exclusions
+
+A miss on an idle, act-ready bank is an ACT candidate; a miss on a bank open on
+another row is a PRE candidate. The row hit is `rd_sch_hit_i` / `wr_sch_hit_i`
+in pumice (below), or with `ROW_HIT_HELD = 0` the compare
+`bank_row_active && row == bank_open_row[bank]` against the registered bank
+image. A speculative hit (the entry's row is the one an ACT just picked or
+fired) also classifies as a column; the fire stage re-checks the live row.
 
 **The row hit is held, not compared (memory-controllers MC-033 cut 1,
 `ROW_HIT_HELD = 1` in `pumice_core`).** The common arbiter classifies each
@@ -221,9 +240,14 @@ plus three guards added with the 2026-09-08/09 bandwidth work:
   re-selecting a bank-0 column every cycle whose in-flight guard blocked the
   very PRE the refresh was waiting for.
 
-The oldest issuable RD (max `rd_lu_age`) and oldest issuable WR are scanned in
-parallel across all `N_LU = NUM_BANKS` lookups; read-priority then selects RD over
-WR if both exist.
+The candidate masks are registered (STAGE-1a), re-intersected with the live
+`*_sch_valid`, and each class is reduced to one winner per direction (STAGE-1b):
+the oldest entry by the registered age-order matrix (`*_sch_older`), or
+population-first under `SCHED_POLICY.row_sel/col_sel`. Precharge picks are
+always oldest. The output stage chooses the class by `SCHED_POLICY.access_pref`
+(bank preparation by default) and applies the read-priority rule above within
+it. History: the pumice-era arbiter instead drove `N_LU = NUM_BANKS` CAM lookups
+with `{bank, open row}` and scanned the hits for the max `rd_lu_age`.
 
 The output stage re-checks `wr_commit_ready_i`, `rd_issue_ready_i` and the ACT
 gate **live**, because the pick pipeline is three stages deep and a readiness
@@ -276,15 +300,21 @@ The op sitting in the output register is re-checked against the **LIVE**
 
 ```
 w_out_safe   = live bank readiness for the op in the output register
-w_out_reject = r_pick_valid && !w_out_safe
-w_out_ready  = !r_pick_valid || cmd_ready_i || w_out_reject
+w_out_hold   = r_pick_valid && !maint_busy && !zq_busy
+               && (w_act_hold || w_col_hold || w_pre_hold)
+w_out_reject = r_pick_valid && !w_out_safe && !w_out_hold
+w_out_ready  = !r_pick_valid || (cmd_ready_i && !w_out_hold) || w_out_reject
 w_fire_out   = r_pick_valid && cmd_ready_i && w_out_safe
 ```
 
-A rejected pick is **DROPPED, never held.** Holding freezes `w_out_ready` and
-head-of-line blocks the whole pipeline behind one bank — measured as a
-regression (close-page 30.77% -> 28.57%) when an earlier speculative-column
-attempt did exactly that. Dropping is lossless: every CAM commit is qualified
+A pick that is not safe is **dropped** unless it is one of the bounded holds:
+an ACT waiting on tRP / tRC / tFAW / tRRD (or tRFC under `FR_REF_EARLY`), a
+column whose live row matches and whose tRCD is within the timers' lookahead
+(`bank_rdwr_ready_la_i`), or under `PRE_EARLY` a PRE whose tRAS / tRTP / tWR is
+within the lookahead. An unbounded hold freezes `w_out_ready` and head-of-line
+blocks the whole pipeline behind one bank — measured as a regression
+(close-page 30.77% -> 28.57%) when an earlier speculative-column attempt did
+exactly that, which is why every hold is bounded by a timer. Dropping is lossless: every CAM commit is qualified
 by `w_fire_out` (`wr_commit_valid_o` / `rd_issue_valid_o`), so an unfired entry
 stays schedulable and is simply re-picked. Refresh and init carry no bank and
 are never gated here.
@@ -312,10 +342,11 @@ the refresh-PRE and fallback paths. Columns are included because a column fired
 load), so an unguarded PRE — normal or refresh-drain — could precharge on stale
 readiness.
 
-Column ops still need no guard **against each other**: both CAMs exclude a
-just-committed/issued slot from their lookup/oldest ports the next cycle
-(`r_sched` on the write side, `r_issued` on the read side), so the arbiter never
-re-issues the same slot. The shared-DQ-bus
+Column ops still need no guard **against each other**: both CAMs drop a
+committed/issued slot from `*_sch_valid` the next cycle (`r_sched` on the write
+side; the read entry is freed at issue), and the arbiter's per-entry in-flight
+masks cover the cycles before that, so the arbiter never re-issues the same
+slot. The shared-DQ-bus
 occupancy (a BL burst owns the DQ bus for `BL/DFI_RATE` dfi cycles) is a
 `dfi_clk`-domain constraint enforced **downstream** in `mc_dfi_cmd_path`
 (`COL_BURST_CYC`), not here — the CDC decouples `aclk` command issue from
@@ -366,13 +397,13 @@ of the write FIFO. There is no command queue downstream of the timing decision.
 
 | Group                     | Direction | Notes                                                        |
 |---------------------------|-----------|--------------------------------------------------------------|
-| `page_policy_i`           | in        | OPEN / CLOSE / HAPPY_HYBRID (HAPPY == OPEN in v1)            |
+| `page_policy_i`           | in        | OPEN / CLOSE (HAPPY_HYBRID retired 2026-08-25)               |
 | init passthrough          | in        | `init_done_i`, `init_cmd_{valid,op,bank,row}_i`             |
 | refresh                   | in/out    | `refresh_req_i`, `refresh_drain_i`, `refresh_grant_o`       |
-| per-bank readiness        | in        | `bank_{act,rdwr,pre}_ready_i`, `bank_row_active_i`, `bank_open_row_i` (`[NUM_RANKS][NUM_BANKS]`) |
+| per-bank readiness        | in        | `bank_{act,rdwr,pre}_ready_i`, lookahead `bank_{act,rdwr,pre}_ready_la_i`, `bank_row_active_i`, `bank_open_row_i` (`[NUM_RANKS][NUM_BANKS]`) |
 | global readiness          | in        | `tfaw_ok_i`, `trrd_ok_i` (per-rank), `twtr_ok_i`, `trtw_ok_i`, `tccd_ok_i` |
-| wr CAM entries + commit   | in/out    | `wr_sch_{valid,bank,row,col,older,age_exceed,qos,head_rel}_i`, `wr_commit_ready_i`, `wr_commit_{valid,slot}_o` |
-| rd CAM entries + issue    | in/out    | `rd_sch_{valid,bank,row,col,older,age_exceed,qos,head_rel}_i`, `rd_issue_ready_i`, `rd_issue_{valid,slot}_o` |
+| wr CAM entries + commit   | in/out    | `wr_sch_{valid,bank,row,col,older,pend,age_exceed,qos,head_rel}_i`, `wr_sch_hit_i` (`ROW_HIT_HELD`), `wr_commit_ready_i`, `wr_commit_{valid,slot}_o` |
+| rd CAM entries + issue    | in/out    | `rd_sch_{valid,bank,row,col,older,pend,age_exceed,qos,head_rel}_i` (`rd_sch_pend_i` tied 0 in pumice), `rd_sch_hit_i` (`ROW_HIT_HELD`), `rd_issue_ready_i`, `rd_issue_{valid,slot}_o` |
 | maintenance slot          | in/out    | `maint_{req,op,bank,row,col,extra,busy}_i`, `maint_grant_o` (training plane) |
 | event strobes             | out       | `evt_{act,rd,wr,pre,ap}_o`, `evt_{rank,bank,row}_o` (to timers) |
 | command push              | out/in    | `cmd_{valid,op,rank,bank,row,col,ap}_o`, `cmd_ready_i`      |
@@ -417,36 +448,39 @@ The row lane also drops a held command while a refresh or ZQ request is pending 
 ## v1 scope / TODO
 
 - **Single-rank** pick (`RK0 = 0`); multi-rank arbitration is a TODO.
-- **HAPPY_HYBRID == OPEN**; the per-bank page predictor is not in the build.
+- `PAGE_POLICY_HAPPY_HYBRID` was retired 2026-08-25; per-bank auto-precharge comes from `mc_page_policy` (see [ch02/08](08_page_policy.md)).
 - The write-drain watermarks exist in the arbiter; pumice builds `FR_RD_PRIO`, the read-priority direction register, in their place (table above). Powerdown is a TODO.
 - The pumice-era unused CAM buses (`wr_lu_id_i`, `rd_lu_id_i`,
   `*_oldest_slot_i`) no longer exist; the common arbiter takes per-entry vectors.
 
 ## Enclosing macro: `mc_scheduler_plane`
 
-In the pumice configuration (`HAS_*` defaults) the macro instantiates, on a single `aclk`:
+In the pumice configuration (`HAS_INIT_SEQUENCER = 0`, `HAS_MODE_REGISTER = 0`; init and the MR shadow are in `mc_init_plane`) the macro instantiates, on a single `aclk`:
 
 | Instance          | Module               | Role                                              |
 |-------------------|----------------------|---------------------------------------------------|
-| `u_init`          | `mc_xddr2_init_sequencer`     | JEDEC MRS init; gates traffic until `init_done`   |
-| `u_mode_reg`      | `mc_xddr2_mode_register`      | MRS-updated CL/CWL/BL shadow → `cl_o/cwl_o/bl_o`  |
 | `u_refresh`       | `mc_xddr2_refresh_ctrl`       | tREFI + postpone; enabled after init              |
 | `u_page_policy`   | `mc_page_policy`     | runtime auto-precharge / timeout-precharge engine |
 | `u_bank_timers`   | `mc_bank_timers` | per-(rank,bank) safe timers + open-row            |
 | `u_global_timers` | `mc_global_timers`      | tFAW/tRRD (per-rank), tWTR/tRTW/tCCD (global)     |
+| `u_hit_track`     | `mc_row_hit_track`   | per-slot held row hit (`ROW_HIT_HELD`)            |
 | `u_arbiter`       | `mc_cmd_arb_frfcfs` | the pick core (above)                             |
 | `u_cmd_fifo`      | `gaxi_fifo_sync`     | output command FIFO, packs `{ap, col, row, bg, bank, rank, extra, op}` (`w_cmd_wr_data`; `extra` carries the MRR flag), depth `CMD_FIFO_DEPTH` (default 16) |
 
 The arbiter pushes into `u_cmd_fifo`; the FIFO read side is the macro's
 `cmd_*_o` command stream to the DFI plane. `busy_o` is
-`!init_done || refresh_req || cmd-fifo-non-empty || any-bank-active`.
+`!init_done || refresh_req || w_cmd_rd_valid || (|w_bank_row_active[0])`
+(`mc_scheduler_plane.sv:1393-1394`): init not done, a refresh requested, a
+command waiting at the FIFO read side, or any rank-0 bank open. In pumice
+`init_done` is `init_done_i` from `mc_init_plane`, and `pumice_core` leaves
+`busy_o` open.
 
-Issue rate is **one command per `aclk`**. The arbiter never sees the DFI
+Issue rate is **one command per `aclk`** (plus the `DUAL_ISSUE` row lane). The arbiter never sees the DFI
 multi-phase dimension — the DFI plane packs phases downstream. Selection is
 FR-FCFS: row hits first, then oldest by wrap-safe CAM age, with the options in
 the table above. The runtime pick modes, AxQOS ordering included, are present
 while `RUNTIME_PICK_MODES = 1` (the arbiter default) and tie off to plain
-FR-FCFS at 0. The fire stage holds a pick that is ready within the timers'
+FR-FCFS at 0; `pumice_core` builds 0 on the FPGA SKU. The fire stage holds a pick that is ready within the timers'
 lookahead rather than dropping it (common MAS section 8). There is no
 `SCHEDULER_MODE` OOO/INORDER synthesis switch.
 

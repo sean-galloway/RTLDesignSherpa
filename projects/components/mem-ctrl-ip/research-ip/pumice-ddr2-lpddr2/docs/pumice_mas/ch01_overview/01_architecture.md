@@ -24,13 +24,13 @@
 # Architecture and Datapath
 
 This chapter is the implementation-level architectural orientation: the live
-five-plane hierarchy, the read/write datapath flow, and the clocking
+seven-plane hierarchy, the read/write datapath flow, and the clocking
 topology. Per-macro detail is in section 2; per-interface detail is in
 section 3.
 
 ## Plane Hierarchy
 
-The controller is a **five-plane core** of common-ip macros wrapped by a top that adds the
+The controller is a **seven-plane core** of common-ip macros wrapped by a top that adds the
 PeakRDL-generated register block. The top-of-tree is `pumice_top`
 (`rtl/top/pumice_top.sv`), with an optional host-width wrapper
 `pumice_top_geared` above it:
@@ -43,12 +43,14 @@ pumice_top_geared (rtl/top/pumice_top_geared.sv)   -- OPTIONAL host-width wrappe
        |- pumice_core (rtl/top/pumice_core.sv)
             |- mc_axi4_plane       (common-ip/rtl/macro/mc_axi4_plane.sv)
             |- mc_storage_plane    (common-ip/rtl/macro/mc_storage_plane.sv)
+            |- mc_init_plane       (common-ip/rtl/macro/mc_init_plane.sv, JEDEC init + MR shadow)
             |- mc_scheduler_plane  (common-ip/rtl/macro/mc_scheduler_plane.sv)
             |- mc_training_plane   (common-ip/rtl/macro/mc_training_plane.sv, LPDDR2 cal/training)
             |- mc_dfi_2p1_plane    (common-ip/rtl/macro/mc_dfi_2p1_plane.sv)
+            |- mc_ocelus_plane     (common-ip/rtl/macro/mc_ocelus_plane.sv, monitors; pruned at HAS_MON = 0)
 ```
 
-`pumice_core` instantiates all five directly; there is no pumice-local plane
+`pumice_core` instantiates all seven directly; there is no pumice-local plane
 or wrapper (the interim `pumice_scheduler_plane` / `pumice_training_plane`
 wrappers were removed on 2026-10-11). Pumice's choices are parameters on the
 common planes (see [Top-Level Integration](../ch02_blocks/01_top_integration.md)).
@@ -57,9 +59,11 @@ common planes (see [Top-Level Integration](../ch02_blocks/01_top_integration.md)
 |----------------------------|---------------------------------------------------------------|---------|
 | `mc_axi4_plane`          | Host AXI4 slave + burst splitters + intakes + read-return ring + snarf probe | 2.1     |
 | `mc_storage_plane`       | Write-data CAM + read-command CAM + scheduling window          | 2.3     |
-| `mc_scheduler_plane`     | Arbiter + per-bank/global timers + refresh + init + mode reg + page policy | 2.2     |
+| `mc_init_plane`          | JEDEC init sequencer + mode-register shadow (`cl_o` / `cwl_o` / `bl_o`) | 2.2 |
+| `mc_scheduler_plane`     | Arbiter + per-bank/global timers + refresh + page policy (external-init mode) | 2.2     |
 | `mc_training_plane`      | ZQ calibration + DQ-cal (MRR) sequencer + `trn_cmd` mux + cal CDC (LPDDR2 only) | 2.5 |
 | `mc_dfi_2p1_plane`         | Single async-FIFO CDC + DFI-clock command/write/read datapath  | 2.4     |
+| `mc_ocelus_plane`        | Ocelus port monitors + internal-event taps on `m_axil_mon_*` (`HAS_MON`) | — |
 
 The data path is **not** a standalone macro. Write and read burst buffers live
 in the CAMs inside `mc_storage_plane` (SRAM-backed, de-FSM'd streaming readers);
@@ -97,18 +101,19 @@ lifetimes**:
 
 | CAM                  | Key         | Data / storage                                                          | Retired on           |
 |----------------------|-------------|-------------------------------------------------------------------------|----------------------|
-| `mc_wr_data_cam` | (bank, row) | (col, id, age, slot) + write-data SRAM; fill/commit-drain/snarf movers  | commit-done (B push) |
-| `mc_rd_cmd_cam`  | (bank, row) | (col, id, age, slot) + read-return SRAM; return-fill/drain movers       | last drained R beat  |
+| `mc_wr_data_cam` | (bank, row) | (col, id, age, qos, slot) + write-data SRAM; fill/commit-drain/snarf movers | commit drain, at fetch-last |
+| `mc_rd_cmd_cam`  | (bank, row) | (col, id, age, qos) + return-ring ticket; no data storage (the return ring in `mc_axi4_plane` owns the return) | issue |
 
 A single unified CAM would either carry both data sets (the write CAM needs a
 write-data SRAM the read CAM does not) or force an awkward "is_write" predicate
 on every scheduler lookup. Keeping them separate lets the read and write paths
 size independently.
 
-Both CAMs are **de-FSM'd**: each stores burst data in an SRAM and exposes a
-streaming read engine that is FIFO-fed / oldest-pick beat-counter driven -- no
-active/slot state latch. The `r_fdone` fill-complete flag gates schedulability
-(and, on the write side, snarf).
+Both CAMs are **de-FSM'd** -- no active/slot state latch. The write CAM stores
+burst data in an SRAM behind a FIFO-fed streaming read engine; the read CAM
+holds only the scheduling key and frees its entry at issue (until 2026-09-08 it
+also buffered the returned data). On the write side the `r_fdone`
+fill-complete flag gates schedulability and snarf.
 
 ### Snarf (read-your-write forwarding)
 

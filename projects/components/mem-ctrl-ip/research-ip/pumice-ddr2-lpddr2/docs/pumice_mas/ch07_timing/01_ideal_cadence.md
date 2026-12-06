@@ -30,14 +30,14 @@ bug and the disagreement is the point.
 
 **Operating point.** Nexys A7, DDR2-300 at aclk 75 MHz, DFI_RATE=2, BL4 on a x16
 device with a 32-bit DRAM beat. That gives `BURST_WORDS = 1` DFI word per DRAM
-burst (`pumice_core.sv:76`), so **one column moves 8 bytes in one aclk cycle**
+burst (`pumice_core.sv:263`), so **one column moves 8 bytes in one aclk cycle**
 and the peak is 600 MB/s. Timing in aclk cycles: tCCD=1, tRCD=3, tRP=3, tRAS=4,
 tRC=6, tWTR=2, tRTW=2, tRRD=2, tFAW=6, CL=3, CWL=2, t_rddata_en=6,
 write_latency=0.
 
 > **Corrected 2026-09-10.** These diagrams previously declared tCCD=2 and drew a
 > column every *other* cycle while captioned "~100% bus util", which cannot both
-> be true. `pumice_core.sv:281-282` clamps `t_ccd_i` up to `BURST_WORDS`, which is 1
+> be true. `pumice_core.sv:494-495` clamps `t_ccd_i` up to `BURST_WORDS`, which is 1
 > here, and the board sustains ~572 MB/s read (571.3 on the 2026-09-10/14
 > images, 572.3 re-measured on the post-sdpram-fix image of 2026-10-03 —
 > `docs/char_results/FINDINGS_litedram_ab_2026-10-03.md`). A column every cycle

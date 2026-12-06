@@ -32,7 +32,8 @@
 > - **Pending writes** live in [`mc_wr_data_cam`](05_wr_cmd_cam.md) —
 >   `{bank, row, col}` key, free-running age, and the burst data in SRAM.
 > - **Pending reads** live in [`mc_rd_cmd_cam`](04_rd_cmd_cam.md) —
->   `{bank, row}` key, free-running age, per-entry return buffering.
+>   `{bank, row, col}` key, free-running age, and a return-ring ticket; the
+>   entry frees at issue and `mc_rd_return_ring` owns the return.
 > - **Per-direction completion** is FIFO-based in the intakes
 >   ([`mc_wr_intake` / `mc_rd_intake`](02_axi4_slave.md)): the write B
 >   FIFO and the read order + rd-data FIFOs.
@@ -51,23 +52,28 @@
 The SWAG separated a narrow "scheduling view" (the queue) from a wide "metadata
 view" (the CAMs) to keep the scheduler's per-cycle comparator fan-in small. The
 live design collapses the two: each CAM entry carries **both** the scheduling key
-and the metadata, and the scheduler reads the CAMs directly through purpose-built
-lookup ports rather than a wide parallel-entry snapshot.
+and the metadata, and the scheduler reads the CAMs' per-entry schedulable
+vectors directly.
 
 ### Scheduler visibility (replaces the parallel `q_entries` bus)
 
-Instead of a wide per-entry snapshot bus, each CAM exposes:
+Each CAM exposes, through `mc_storage_plane`, per-slot registered fields: `*_sch_valid` (schedulable), `*_sch_bank/row/col`,
+`*_sch_older` (the `NUM_ENTRIES x NUM_ENTRIES` age-order matrix),
+`*_sch_age_exceed` (aged past `SCHED_POLICY.age_thresh`) and `*_sch_qos`,
+plus `wr_sch_pend` (allocated, data not landed) and one `*_sch_head_rel` per
+CAM (the oldest entry's relative age). The arbiter
+(`mc_cmd_arb_frfcfs`) classifies every entry of both CAMs as column, ACT or PRE
+candidate and picks FR-FCFS: row hits first, then oldest by the age matrix,
+with read priority from its `FR_RD_PRIO` direction register. The row hit is
+not a CAM query: with `ROW_HIT_HELD` (pumice's build) it is one held bit per
+slot from `mc_row_hit_track` in `mc_scheduler_plane` (`rd_sch_hit_i` /
+`wr_sch_hit_i`), otherwise a compare against the registered bank image. That
+held bit is the role the SWAG's `row_hit_cached` field played, kept coherent by
+the tracker rather than a broadcast.
 
-- **`N_SCHED_LU` lookup ports** (`N_LU = NUM_BANKS`, one per bank). The arbiter
-  drives each port with `{bank j, that bank's open row}` and the CAM returns the
-  oldest matching not-yet-committed entry — slot, column, id, and age. This is
-  the row-hit query that used to be the `row_hit_cached` field.
-- **An `oldest` port** — the oldest schedulable entry, used as the arbiter's ACT
-  fallback target.
-
-The scheduler thus gets exactly the row-hit and fallback candidates it needs,
-computed inside the CAM combinationally, with no separate queue structure and no
-`row_hit_cached` coherency broadcast.
+History: the first common arbiter drove `N_SCHED_LU` per-bank lookup ports
+(`N_LU = NUM_BANKS`) with `{bank, open row}` and took an `oldest` port. The
+CAMs still carry those ports, but `mc_storage_plane` ties them off.
 
 ### Entry lifecycle (replaces FREE/PENDING/ISSUED/COMPLETING)
 
@@ -76,14 +82,15 @@ The four-state queue lifecycle is replaced by per-entry flags in each CAM:
 | SWAG queue state | Live equivalent (write CAM)         | Live equivalent (read CAM)          |
 |------------------|-------------------------------------|-------------------------------------|
 | FREE             | `!r_valid`                          | `!r_valid`                          |
-| PENDING          | `r_valid && r_fdone && !r_sched`    | `r_valid && !r_issued`              |
-| ISSUED           | `r_sched` (enqueued to drain FIFO)  | `r_issued` (enqueued to issue FIFO) |
-| COMPLETING       | commit-drain streaming, then evict  | data returning, then oldest-drain   |
+| PENDING          | `r_valid && r_fdone && !r_sched`    | `r_valid`                           |
+| ISSUED           | `r_sched` (enqueued to drain FIFO)  | entry freed; ticket to the ring's issue-order FIFO |
+| COMPLETING       | commit-drain streaming, then evict  | owned by `mc_rd_return_ring`        |
 
-The exclusion of already-committed/issued entries from the lookup/oldest ports
-(`r_sched` on the write side, `r_issued` on the read side) is what guarantees the
-arbiter never picks the same slot twice — the role the `pick_valid_mask` played
-in the SWAG.
+A committed or issued entry drops out of `*_sch_valid` (`r_sched` on the write
+side; the read entry is freed), and the arbiter's per-entry in-flight guards
+cover the cycles before that drop reaches its pick pipeline. Together they
+guarantee the arbiter never picks the same slot twice — the role the
+`pick_valid_mask` played in the SWAG.
 
 ### Age (replaces the saturating `age` counter)
 
@@ -101,10 +108,9 @@ AXI channels back-pressure through the intake FIFOs.
 
 ## Why the split disappeared
 
-The queue existed to make a *single* wide scheduling snapshot cheap. Once the
-scheduler was rearchitected to query per-bank (one lookup per open row) rather
-than scan every entry, the wide snapshot was no longer needed — the CAM's own
-associative match is the scheduling view. Keeping a second copy of
+The queue existed to make a *single* wide scheduling snapshot cheap. The CAM
+entries already hold the scheduling key, so the CAMs' own per-entry vectors are
+the scheduling view. Keeping a second copy of
 `{rank, bank, row}` in a queue, plus the `cam_slot_idx` reverse pointer and the
 `row_hit_cached` broadcast coherency machinery, would have been pure overhead.
 

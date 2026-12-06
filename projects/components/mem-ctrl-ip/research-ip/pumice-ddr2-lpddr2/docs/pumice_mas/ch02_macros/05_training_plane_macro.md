@@ -26,7 +26,7 @@
 **Module:** `mc_training_plane` (common IP)  
 **Location:** `projects/components/mem-ctrl-ip/common-ip/rtl/macro/mc_training_plane.sv`  
 **Category:** Plane-4 macro in `pumice_core` (maintenance traffic for LPDDR2)  
-**Instance:** `u_train_plane` (`rtl/top/pumice_core.sv:756-798`)  
+**Instance:** `u_train_plane` (`rtl/top/pumice_core.sv:1143-1186`)  
 **Child FUBs (pumice build):** `mc_lpddr2_zq_ctrl` (`u_zq`, slot 0) + `mc_lpddr2_dq_cal` (`u_lp_cal`, slot 1), around `mc_training_shell` (`u_shell`: one-active `trn_cmd` mux and the mc_clk/dfi_clk CDC)  
 **Status:** implemented and FUB-tested (ZQ control, DQ calibration)
 

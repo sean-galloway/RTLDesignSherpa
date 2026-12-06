@@ -124,8 +124,10 @@ already-scheduled and not-fill-complete entries where applicable):
 - **oldest port** — oldest valid, fill-complete, unscheduled entry (max
   relative age). Scheduler fallback.
 - **scheduler lookups** (`N_SCHED_LU`, default 4) — for each `{bank, row}`
-  query, the oldest matching fill-complete unscheduled entry. This gives
-  the arbiter in-order commit per row.
+  query, the oldest matching fill-complete unscheduled entry. Tied off in
+  `mc_storage_plane` today; the arbiter picks from the per-entry `sch_*`
+  vectors (oldest by the age-order matrix), which keeps in-order commit per
+  row.
 - **snarf lookup** — the *youngest* match (min relative age), so a read
   sees the latest write data.
 
