@@ -78,10 +78,12 @@ LINT_GENERICS += -GCLK_HZ=$(SYS_CLK_HZ) -GAXI_DATA_WIDTH=$(BASALT_AXI_DATA_WIDTH
                  -GNARROW_EN=$(BASALT_NARROW_EN)
 
 # basalt's geometry (gabbro_ext_client BASALT_* defines; basalt TASK-002).
-# Unset = the PRD default (128 KiB / 8 ways / MSHR 8 / victim 2). A build with
+# Unset = gabbro_ext_client's default (128 KiB / 8 ways / MSHR 8 / victim 4 /
+# 3 write slots). A build with
 # any of them set is a different bitstream: give it its own results directory.
 #   make bitstream BASALT_VICTIM_DEPTH=4
-BASALT_GEOM_VARS := BASALT_CACHE_KB BASALT_WAYS BASALT_MSHR_COUNT BASALT_VICTIM_DEPTH
+BASALT_GEOM_VARS := BASALT_CACHE_KB BASALT_WAYS BASALT_MSHR_COUNT BASALT_VICTIM_DEPTH \
+                    BASALT_WR_SLOTS
 export $(BASALT_GEOM_VARS)
 LINT_DEFINES += $(foreach v,$(BASALT_GEOM_VARS),$(if $($(v)),+define+$(v)=$($(v))))
 

@@ -28,7 +28,7 @@ FLAT_PREP       := /pragma translate_off/,/pragma translate_on/d
 # yosys rejects a whole unpacked array in a sensitivity list, so the post
 # filter turns every non-edge list back into @(*), its meaning in the RTL
 # (always_comb).
-FLAT_POST       := sed -e '/always @(\(pos\|neg\)edge/!s/always @([^)]*)/always @(*)/' | python3 $(REPO_ROOT)/formal/amber/specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param BUS_WIDTH=64 --param LINE_BYTES=64 --param AXI_ID_WIDTH=2 --param AXI_USER_WIDTH=1 --param CACHE_KB=2 --param WAYS=2 --param BANKS=1 --param MSHR_COUNT=2 --param VICTIM_DEPTH=1 --param REPL_POLICY=0 --param SLOT_PICK_T=2 --param RD_INFLIGHT=3 --param USE_MONITOR=0 --param MON_OUT_DEPTH=2 --module basalt_top
+FLAT_POST       := sed -e '/always @(\(pos\|neg\)edge/!s/always @([^)]*)/always @(*)/' | python3 $(REPO_ROOT)/formal/amber/specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param BUS_WIDTH=64 --param LINE_BYTES=64 --param AXI_ID_WIDTH=2 --param AXI_USER_WIDTH=1 --param CACHE_KB=2 --param WAYS=2 --param BANKS=1 --param MSHR_COUNT=2 --param VICTIM_DEPTH=1 --param WR_SLOTS=2 --param REPL_POLICY=0 --param SLOT_PICK_T=2 --param RD_INFLIGHT=3 --param USE_MONITOR=0 --param MON_OUT_DEPTH=2 --module basalt_top
 include $(REPO_ROOT)/make/formal_flat.mk
 
 .PHONY: prove prove-bmc prove-cold prove-cold-bmc cover cover-cold init all clean

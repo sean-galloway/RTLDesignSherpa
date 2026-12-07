@@ -197,7 +197,8 @@ module formal_basalt_top (
     logic [2:0]  x_rt_pass;                  // rtab entry is the pass-through read
     logic [1:0]  x_rs_ent;                   // the read slot's entry
     // the lookup's compare-cycle registers (basalt_ctrl r_c_*)
-    logic        x_c_rvw, x_c_inrs, x_c_ovws_rs, x_c_ovws_ws, x_c_hit, x_c_hdirty, x_c_hway;
+    logic        x_c_rvw, x_c_inrs, x_c_ovws_rs, x_c_hit, x_c_hdirty, x_c_hway;
+    logic [1:0]  x_c_ovws_ws;                 // per write slot (basalt TASK-003), own bit 0
     logic [1:0]  x_c_meq, x_c_mset, x_c_inws, x_c_wsset, x_c_ovws_rt, x_c_tv, x_c_td, x_c_cls;
     logic        x_c_veq, x_c_vset;
     logic [43:0] x_c_tags;                   // way 0 [43:22], way 1 [21:0]
@@ -1589,9 +1590,12 @@ module formal_basalt_top (
             if (w_rs_own && (x_c_inrs != ((x_lk_line >= x_rs_lo) && (x_lk_line <= x_rs_hi)))) w_lkc_why[9] = 1'b1;
             if (w_rs_own && (x_lk_kind == 2'd1)
                 && (x_c_ovws_rs != f_ovl(x_ws_lo[x_lk_ws], x_ws_hi[x_lk_ws], x_rs_lo, x_rs_hi))) w_lkc_why[10] = 1'b1;
+            // per write slot since basalt TASK-003: the other slot's bit is the
+            // overlap, the looked-up slot's own bit is 0
             if (w_wsq_own[!x_lk_ws] && (x_lk_kind == 2'd1)
-                && (x_c_ovws_ws != f_ovl(x_ws_lo[x_lk_ws], x_ws_hi[x_lk_ws], x_ws_lo[!x_lk_ws], x_ws_hi[!x_lk_ws])))
+                && (x_c_ovws_ws[!x_lk_ws] != f_ovl(x_ws_lo[x_lk_ws], x_ws_hi[x_lk_ws], x_ws_lo[!x_lk_ws], x_ws_hi[!x_lk_ws])))
                 w_lkc_why[11] = 1'b1;
+            if ((x_lk_kind == 2'd1) && x_c_ovws_ws[x_lk_ws]) w_lkc_why[11] = 1'b1;
         end
         if (x_lk_c && (x_lk_kind == 2'd0)
             && ((x_c_cls != x_rt_cls[x_lk_e]) || (x_c_lo != x_rt_lo[x_lk_e]) || (x_c_hi != x_rt_hi[x_lk_e])))

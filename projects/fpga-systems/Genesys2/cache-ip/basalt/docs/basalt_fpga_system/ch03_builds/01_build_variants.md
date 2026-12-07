@@ -88,16 +88,17 @@ need the pack; nothing on this rig issues one.
 
 basalt's geometry is set per build. `gabbro_ext_client` takes
 `BASALT_CACHE_KB`, `BASALT_WAYS`, `BASALT_MSHR_COUNT` and
-`BASALT_VICTIM_DEPTH` as defines, because gabbro's harness instantiates it
+`BASALT_VICTIM_DEPTH` and `BASALT_WR_SLOTS` as defines, because gabbro's harness instantiates it
 with no parameters. `create_project.tcl` sets them from the make variables
 of the same names, and lint passes them too. The client's `GEOM` register
 (0x40: `[31:20]` cache KiB, `[19:12]` ways, `[11:6]` MSHRs, `[5:0]` victim
-entries) reports what was built, and `run_basalt_ab.py` records it in every
-result file.
+entries) and `GEOM2` register (0x44: `[3:0]` write slots) report what was
+built, and `run_basalt_ab.py` records them in every result file.
 
 The rig's default is the PRD default except the victim buffer: 128 KiB,
 8 ways, one bank, MSHR 8, a **4-entry** victim buffer (basalt's maximum),
-LRU replacement, 64-byte lines, `USE_MONITOR` 1. Victim 4 came from the
+**3 write slots**, LRU replacement, 64-byte lines, `USE_MONITOR` 1. The
+third write slot is basalt TASK-003; see Chapter 4. Victim 4 came from the
 2026-12-06 perf pass (Chapter 4): over-capacity write passes run 13-19%
 faster for +97 LUTs. Rig (b) keeps 2. The larger configurations this rig
 exists for are later builds (`make bitstream BASALT_CACHE_KB=...`); which of
@@ -107,6 +108,7 @@ them move here is an open TASK-002 item.
 |---|---|---|
 | `BASALT_VICTIM_DEPTH` | 2, 4, 8 | 4 adopted; 8 fails basalt's elaboration check (1 to 4) |
 | `BASALT_MSHR_COUNT` | 8, 16 | 16 helps only the two over-capacity depth-16 counter-ID read rows (6%) for +4,350 LUTs; not adopted |
+| `BASALT_WR_SLOTS` | 2, 3, 4 | 3 adopted (fit write passes at the W channel's 8 cycles a line, -27..-29% over capacity, +492 LUTs); 4 adds 1-3% for +258 LUTs more |
 
 : Geometry tried on the board
 
@@ -121,6 +123,25 @@ counter select, the tally's clear and freeze and its ports stay timed. The
 file is read only by this build, so gabbro's `timing.xdc` is unchanged.
 
 ## The bitstream
+
+### Three write slots (2026-12-06, night)
+
+The current build adds basalt's third write slot (TASK-003) to the tuned
+build below: kept as
+`build-gabbro/results/wrslots_2026-12-06/basalt_gabbro_ws3_2026-12-06.bit`
+(sha256 `f6ba2df9...`, the `AltSpreadLogic_high` placement, run on the
+board). Built from a clean worktree of b5752eb70 with only the cache-ip
+changes.
+
+| Place directive | WNS (ns) | WHS (ns) | Worst setup path |
+|---|---|---|---|
+| AltSpreadLogic_high | +0.831 | +0.048 | reset synchronizer to a read engine's reset |
+| Explore | +0.981 | +0.037 | basalt's victim set compare into the read table's wait vector |
+| ExtraNetDelay_high | +0.962 | +0.040 | basalt's write slot way into the read table's wait vector |
+
+: The three-slot build across three placements (sys 100 MHz, 0.200 ns setup uncertainty, TNS and THS 0)
+
+basalt is 9,323 LUTs and 5,936 FFs, against 8,831 and 5,785 with two slots.
 
 ### The tuned build (2026-12-06, evening)
 

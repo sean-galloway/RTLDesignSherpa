@@ -43,7 +43,7 @@ In each pick cycle (the cycle after a verdict, or any idle cycle):
 | `HIT` | Valid tag match, no owner, class `LINE` or `PART` | read: a hit job into the entry's hit buffer, `l1_repl` hit. Write: the write slot owns the way; Dirty set at the verdict; the beats are merged under their strobes (Chapter 2.6) |
 | `ALLOC` | `LINE`, miss, a free MSHR (reads only), a victim way, a free victim entry if the victim is dirty | the victim way takes the new tag at the verdict (Valid, Dirty for a write), owned by the MSHR or the write slot until its data is in; a dirty victim takes a victim entry; `l1_repl` update |
 | `PASS` | `PART` miss, the read slot free (a read) | the slot owns the line until memory answers |
-| `TAKE` | `EP`, the slot free, and no overlap with the other slot's range | the slot owns the burst's whole line range and starts its walk |
+| `TAKE` | `EP`, the slot free, and no overlap with any other write slot's range | the slot owns the burst's whole line range and starts its walk |
 
 : Table 2.2: Verdicts
 

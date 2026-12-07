@@ -252,8 +252,30 @@ region fits and within 0.2% over capacity.
   to DRAM.
 - **MSHR 16** brings the two over-capacity depth-16 counter-ID read rows to
   the bypass, and nothing else. It is not adopted at +4,350 LUTs.
-- The write pass is still bound at about 11 cycles a line by basalt's two
-  write slots (basalt ISSUE-006, open).
+- The write pass was still bound at about 11 cycles a line by basalt's two
+  write slots (basalt ISSUE-006). The third slot below takes it to the W
+  channel's 8.
+
+### Three write slots (2026-12-06, night)
+
+basalt TASK-003 made the write slots a parameter (`WR_SLOTS`, 2 to 4). Built
+at 3 and 4 with victim 4, each on a fresh programming: all four sequences
+pass, 30/30 rows, 0 failed rows (`build-gabbro/results/wrslots_2026-12-06/`).
+
+| Rows | 2 slots | 3 slots | 4 slots | Bypass |
+|---|---|---|---|---|
+| Fit write pass (16k, d4) | 2,704 | 2,069 | 2,069 | 2,201 |
+| Fit write pass (16k, d16) | 2,704 | 2,069 | 2,069 | 2,071 |
+| Over-capacity write pass (256k, d4) | 53,477 | 38,822 | 38,086 | 34,553 |
+| Over-capacity write pass (1m, d4) | 245,174 | 173,243 | 168,035 | 138,201 |
+
+: basalt's write-pass cycles by write slots (bypass from the 3-slot run)
+
+Where the region fits, the write pass reaches the W channel's bound, 8.08
+cycles a line, and basalt is 1.00-1.06x the bypass instead of 0.73-0.78x.
+Over capacity writes run 27-29% faster. Depth-1 writes and every read pass
+are unchanged. The fourth slot adds 1-3% over capacity only, so the rig
+builds 3.
 
 Rows, CSV and logs: `build-gabbro/results/basalt_ab_board_2026-12-06_20261206_185252.json`,
 `build-gabbro/results/board_2026-12-06/` (`csv/`, `smoke.log`, `ab.log`,

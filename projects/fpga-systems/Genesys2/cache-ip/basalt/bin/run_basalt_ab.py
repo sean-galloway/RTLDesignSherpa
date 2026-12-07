@@ -83,13 +83,16 @@ def gabbro_probe():
 
 
 def _read_geom(drv) -> dict:
-    """basalt's build geometry from the client's GEOM register (0x40). A
-    bitstream from before GEOM existed reads 0 there: reported as None."""
+    """basalt's build geometry from the client's GEOM (0x40) and GEOM2
+    (0x44) registers. A bitstream from before GEOM existed reads 0 there:
+    reported as None; one from before GEOM2 reports wr_slots 0 (it had 2)."""
     raw = drv.bridge.read(basalt_env.CLIENT_BASE + 0x040)
     if not raw:
         return None
+    raw2 = drv.bridge.read(basalt_env.CLIENT_BASE + 0x044) or 0
     return {"cache_kb": (raw >> 20) & 0xFFF, "ways": (raw >> 12) & 0xFF,
-            "mshr_count": (raw >> 6) & 0x3F, "victim_depth": raw & 0x3F}
+            "mshr_count": (raw >> 6) & 0x3F, "victim_depth": raw & 0x3F,
+            "wr_slots": raw2 & 0xF}
 
 
 def main(argv=None) -> int:

@@ -60,6 +60,9 @@ LATENCY = {
     # the copy starting at the verdict; 128 of it is the 16 x 8 W beats
     'wr_alloc_stream': {'aw_b_total': 175},
 }
+# The stream by write slots (basalt TASK-003); every one-at-a-time kind above
+# is the same at any slot count.
+STREAM_BY_SLOTS = {2: 175, 3: 140, 4: 140}
 STREAM_N = 16
 STREAM_Q = 4
 

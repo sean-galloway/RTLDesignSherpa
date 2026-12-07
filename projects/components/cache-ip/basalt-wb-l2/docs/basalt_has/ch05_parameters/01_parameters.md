@@ -36,6 +36,7 @@
 | `BANKS` | 1 | 1, 2, 4 | set-interleaved banks (PRD D5) |
 | `MSHR_COUNT` | 8 | 1 to 16 | miss file entries (PRD D6) |
 | `VICTIM_DEPTH` | 2 | 1 to 4 | victim buffer entries (PRD D7) |
+| `WR_SLOTS` | 2 | 2 to 4 | upstream writes in flight at once (TASK-003) |
 | `REPL_POLICY` | LRU | LRU, PLRU, FIFO, RANDOM | `l1_repl` policy (PRD D8) |
 | `SLOT_PICK_T` | 64 | 1 to 255 | overtake limit of the replay pick (onyx's) |
 | `USE_MONITOR` | 1 | 0, 1 | build the observer (PRD D9) |

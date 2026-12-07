@@ -23,7 +23,7 @@
 
 # Write Path
 
-**Unit:** `basalt_ctrl`, the **two write slots**. Two upstream writes at a time (ISSUE-005): `s_axi_awready` is high while the slot the next AW goes to is idle, and a slot returns to idle when its `BRESP` is taken. Each slot runs the sequences below for its write.
+**Unit:** `basalt_ctrl`, the **write slots**: `WR_SLOTS` of them (2 to 4; two since ISSUE-005, the parameter since TASK-003), so that many upstream writes at a time. The AW, W, W-head and B pointers each step through the slots in turn, so writes are taken, fed and answered in AW order. `s_axi_awready` is high while the slot the next AW goes to is idle, and a slot returns to idle when its `BRESP` is taken. The W line buffer holds `WR_SLOTS` lines, rounded up to a power of two (16 beats at 2 slots, 32 at 3 or 4). Each slot runs the sequences below for its write.
 
 | Class | Verdict | Sequence | `BRESP` |
 |---|---|---|---|
@@ -47,9 +47,9 @@ A write slot reserves its way while it writes, so no allocation chooses it; its 
 - the W line buffer holds two lines, and only slot `r_wd`, whose beats are at its head, copies them into the array or sends them to memory;
 - `BRESP` comes from slot `r_wb`, the oldest write, so B is in AW order.
 
-The younger write is a lookup candidate only once the older one has its verdict. From that verdict the older owns its line (or range), so a younger write to the same line waits on the older's busy bit and cannot overtake it. Each slot has its own busy bit (the busy vector is `M + V + 3` wide), so a read waiting on one write is offered again when that write is done, not when both slots are idle. A pass-through or end-point write goes to memory only while the other slot has none waiting for memory's `BRESP`: the master port takes one write per ID at a time.
+A write is a lookup candidate only once every older write (AW order, from the B pointer) has its verdict, and the pick takes the oldest candidate. From its verdict an older write owns its line (or range), so a younger write to the same line waits on the older's busy bit and cannot overtake it. Each slot has its own busy bit (the busy vector is `M + V + WR_SLOTS + 1` wide), so a read waiting on one write is offered again when that write is done, not when every slot is idle. An end-point write waits on every other slot whose range overlaps its own. A pass-through or end-point write goes to memory only while no other slot has one waiting for memory's `BRESP`: the master port takes one write per ID at a time. At `WR_SLOTS` 2 every one of these rules is the ISSUE-005 RTL, cycle for cycle.
 
-Measured: on the Nexys A7 rig the write pass of a cold region that fits went from 22.0 to 11.0 cycles per line (the bypass 8.3), from 2.6x the bypass to 1.3x; over capacity from 3.2-3.6x to 1.8-2.2x. In simulation 16 allocating writes from four writers took 183 cycles from the first AW to the last `BRESP`, against 351 with one slot (Chapter 3.1); 175 since the copy starts at the verdict. On the Genesys2 rig nothing moved: onyx's write port carries one write at a time, so basalt never holds two there.
+Measured: on the Nexys A7 rig the write pass of a cold region that fits went from 22.0 to 11.0 cycles per line (the bypass 8.3), from 2.6x the bypass to 1.3x; over capacity from 3.2-3.6x to 1.8-2.2x. In simulation 16 allocating writes from four writers took 183 cycles from the first AW to the last `BRESP`, against 351 with one slot (Chapter 3.1); 175 since the copy starts at the verdict; 140 (8.75 a line) with three slots, and 140 with four, where the W channel and the one copy engine bound it (TASK-003). On the onyx rig nothing moved: onyx's write port carries one write at a time, so basalt never holds two there.
 
 **Why the early `BRESP` is safe (T4).** basalt is the point of coherency for its address range (HAS 2.3): every read of the line, by anyone, enters basalt and finds the line either in the array with the new bytes or owned, and waits. Memory is stale while basalt holds a dirty line, and nothing may read memory except through basalt.
 

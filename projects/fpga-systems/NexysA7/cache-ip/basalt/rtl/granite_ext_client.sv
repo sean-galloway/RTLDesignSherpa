@@ -20,11 +20,12 @@
 // Parameters:
 //   - AXI_DATA_WIDTH / AXI_ID_WIDTH / AXI_USER_WIDTH: granite's host AXI port
 //     (64 / 8 / 8 on the 75 MHz build); basalt is built at the same widths.
-//   - BASALT_CACHE_KB / BASALT_WAYS / BASALT_MSHR_COUNT / BASALT_VICTIM_DEPTH:
-//     basalt's geometry, passed to basalt_top's CACHE_KB / WAYS / MSHR_COUNT /
-//     VICTIM_DEPTH. The defaults are the PRD default (128 KiB / 8 ways /
-//     MSHR 8 / victim 2), what rig (b) builds; the Genesys2 rig sets them per
-//     build (basalt TASK-002). GEOM (0x40) reports them. USE_MONITOR is 1: block observers stay on in board builds (only the
+//   - BASALT_CACHE_KB / BASALT_WAYS / BASALT_MSHR_COUNT / BASALT_VICTIM_DEPTH /
+//     BASALT_WR_SLOTS: basalt's geometry, passed to basalt_top's CACHE_KB /
+//     WAYS / MSHR_COUNT / VICTIM_DEPTH / WR_SLOTS. The defaults are what rig
+//     (b) builds (128 KiB / 8 ways / MSHR 8 / victim 2 / 2 write slots); the
+//     Genesys2 rig sets them per build (basalt TASK-002, TASK-003). GEOM
+//     (0x40) and GEOM2 (0x44) report them. USE_MONITOR is 1: block observers stay on in board builds (only the
 //     ocelus AXI bus monitors are left out). basalt's observer is
 //     drop-and-count -- it never backpressures basalt -- so it does not change
 //     the measured path. Its stream goes monbus_axil4_group_1wr ->
@@ -77,6 +78,7 @@
 //                     [1] freeze, a level (reset 0)
 //   0x40 GEOM     RO  basalt's build geometry: [31:20] CACHE_KB, [19:12]
 //                     WAYS, [11:6] MSHR_COUNT, [5:0] VICTIM_DEPTH
+//   0x44 GEOM2    RO  [3:0] WR_SLOTS
 //   0x400-0x7FF TALLY_CNT  RO  monbus_tally_axil count port: bin n at
 //                     0x400 + 8n (N_PROFILE 16), UNEXPECTED at 0x480
 //   0x800-0xBFF TALLY_CFG  writes -> the tally's cfgw port, reads -> its cfgr
@@ -101,7 +103,8 @@ module granite_ext_client #(
     parameter int BASALT_CACHE_KB     = 128,
     parameter int BASALT_WAYS         = 8,
     parameter int BASALT_MSHR_COUNT   = 8,
-    parameter int BASALT_VICTIM_DEPTH = 2
+    parameter int BASALT_VICTIM_DEPTH = 2,
+    parameter int BASALT_WR_SLOTS     = 2
 ) (
     input  logic           aclk,
     input  logic           aresetn,
@@ -323,6 +326,7 @@ module granite_ext_client #(
             12'h03C: w_reg_rdata = {30'b0, r_tally_freeze, 1'b0};
             12'h040: w_reg_rdata = {12'(BASALT_CACHE_KB), 8'(BASALT_WAYS),
                                     6'(BASALT_MSHR_COUNT), 6'(BASALT_VICTIM_DEPTH)};
+            12'h044: w_reg_rdata = {28'b0, 4'(BASALT_WR_SLOTS)};
             default: w_reg_rdata = 32'h0;
         endcase
     end
@@ -538,6 +542,7 @@ module granite_ext_client #(
         .WAYS           (BASALT_WAYS),
         .MSHR_COUNT     (BASALT_MSHR_COUNT),
         .VICTIM_DEPTH   (BASALT_VICTIM_DEPTH),
+        .WR_SLOTS       (BASALT_WR_SLOTS),
         .USE_MONITOR    (1)
     ) u_l2 (
         .aclk(aclk), .aresetn(aresetn),

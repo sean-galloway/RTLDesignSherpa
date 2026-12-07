@@ -48,40 +48,57 @@ async def cocotb_test_basalt_top(dut):
                 f"first: {tb.errors[:3]}")
 
 
-# (cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready);
-# mon_ready '' is the profile's MonBus ready probability
+# (cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready[, wr_slots]);
+# mon_ready '' is the profile's MonBus ready probability; wr_slots (basalt
+# TASK-003) defaults to 2, and a cell with more runs one more writer than slots
+def _cell(kb, w, m, v, p, prof, lvl, mr='', ws=2):
+    return (kb, w, m, v, p, prof, lvl, mr, ws)
+
+
 def generate_params():
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
-    gate = [(128, 8, 8, 2, 'lru', 'normal', 'gate', '')]
+    gate = [_cell(128, 8, 8, 2, 'lru', 'normal', 'gate')]
     if reg_level == 'GATE':
         return gate
-    func = gate + [(2, 2, 1, 1, 'lru', 'stress', 'func', ''),
-                   (2, 2, 2, 1, 'fifo', 'stress', 'func', ''),
-                   (2, 2, 2, 2, 'random', 'normal', 'func', ''),
-                   (32, 4, 8, 2, 'lru', 'stress', 'func', ''),
-                   (128, 8, 16, 4, 'lru', 'fast', 'func', ''),
+    func = gate + [_cell(2, 2, 1, 1, 'lru', 'stress', 'func'),
+                   _cell(2, 2, 2, 1, 'fifo', 'stress', 'func'),
+                   _cell(2, 2, 2, 2, 'random', 'normal', 'func'),
+                   _cell(32, 4, 8, 2, 'lru', 'stress', 'func'),
+                   _cell(128, 8, 16, 4, 'lru', 'fast', 'func'),
                    # a starved MonBus: drops reported exactly (0.15), and
                    # drops past the 8-bit counter's ceiling (0.02)
-                   (2, 2, 8, 2, 'lru', 'fast', 'func', '0.15'),
-                   (2, 2, 8, 2, 'lru', 'fast', 'func', '0.02')]
+                   _cell(2, 2, 8, 2, 'lru', 'fast', 'func', '0.15'),
+                   _cell(2, 2, 8, 2, 'lru', 'fast', 'func', '0.02'),
+                   # three and four write slots (TASK-003): a thrashing tiny
+                   # cache, a mid one, and the default geometry
+                   _cell(2, 2, 2, 1, 'lru', 'stress', 'func', '', 3),
+                   _cell(32, 4, 8, 2, 'random', 'stress', 'func', '', 3),
+                   _cell(128, 8, 8, 4, 'lru', 'stress', 'func', '', 3),
+                   _cell(2, 2, 1, 1, 'fifo', 'stress', 'func', '', 4),
+                   _cell(128, 8, 16, 4, 'lru', 'fast', 'func', '', 4)]
     if reg_level == 'FUNC':
         return func
-    full = [(kb, w, m, v, p, 'stress', 'full', '')
+    full = [_cell(kb, w, m, v, p, 'stress', 'full')
             for (kb, w), m, v, p in product(((2, 2), (32, 4), (128, 8)), (1, 2, 8, 16),
                                             (1, 2, 4), ('lru', 'fifo', 'random'))]
+    full += [_cell(kb, w, m, v, p, 'stress', 'full', '', ws)
+             for (kb, w), m, v, p, ws in product(((2, 2), (32, 4), (128, 8)), (2, 8), (1, 4),
+                                                 ('lru', 'random'), (3, 4))]
     return func + full
 
 
-@pytest.mark.parametrize("cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready",
+@pytest.mark.parametrize("cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready, wr_slots",
                          generate_params())
-def test_basalt_top(request, cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready):
+def test_basalt_top(request, cache_kb, ways, mshr, victim, policy, profile, test_level, mon_ready,
+                    wr_slots):
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
     module, repo_root, tests_dir, log_dir, _rtl_dict = get_paths({})
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=FILELIST)
 
     reg_level = os.environ.get("REG_LEVEL", "FUNC").upper()
     mon_tag = f"_mr{mon_ready.replace('.', 'p')}" if mon_ready else ''
-    name = (f"test_basalt_top_k{cache_kb:03d}w{ways}_m{mshr:02d}v{victim}_{policy}_{profile}"
+    ws_tag = f"_s{wr_slots}" if wr_slots != 2 else ''
+    name = (f"test_basalt_top_k{cache_kb:03d}w{ways}_m{mshr:02d}v{victim}{ws_tag}_{policy}_{profile}"
             f"{mon_tag}_{test_level}_{reg_level}")
     os.makedirs(log_dir, exist_ok=True)
     log_path = os.path.join(log_dir, f'{name}.log')
@@ -91,7 +108,7 @@ def test_basalt_top(request, cache_kb, ways, mshr, victim, policy, profile, test
 
     rtl_parameters = {'CACHE_KB': str(cache_kb), 'WAYS': str(ways), 'MSHR_COUNT': str(mshr),
                       'VICTIM_DEPTH': str(victim), 'REPL_POLICY': str(POLICY[policy]),
-                      'AXI_ID_WIDTH': '8'}
+                      'WR_SLOTS': str(wr_slots), 'AXI_ID_WIDTH': '8'}
     extra_env = {
         'TRACE_FILE': f"{sim_build}/dump.fst",
         'VERILATOR_TRACE': '1' if enable_waves else '0',
@@ -105,6 +122,7 @@ def test_basalt_top(request, cache_kb, ways, mshr, victim, policy, profile, test
         'TEST_CACHE_KB': str(cache_kb),
         'TEST_WAYS': str(ways),
         'TEST_MON_READY': mon_ready,
+        'TEST_WRITERS': str(wr_slots + 1 if wr_slots != 2 else 2),
     }
     compile_args = ["-Wall", "-Wno-SYNCASYNCNET", "-DUSE_ASYNC_RESET", "-Wno-UNUSED",
                     "-Wno-DECLFILENAME", "-Wno-PINCONNECTEMPTY"]

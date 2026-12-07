@@ -1,0 +1,106 @@
+[autodetect] gabbro DDR3 char harness (basalt Genesys2 rig) found on /dev/ttyUSB3
+Connected to /dev/ttyUSB3 at 115200 baud
+[run] 4 sequence(s): basalt_regs -> init -> write_read -> basalt_ab
+[seq] basalt_regs -- basalt client: ID, then the register walk (leaves the bypass selected)
+[basalt_regs] ID 0x42415331; walk PASS over 18 registers
+[seq] basalt_regs PASS (0.45s)
+[seq] init -- gabbro: identity, soft reset + JEDEC init, k7ddrphy alignment (+ leveling on the board)
+[level] init after 1 polls, MR decode {'cl': 6, 'cwl': 5, 'bl': 8}, PHY {'half_sys8x_taps': 8, 'rdphase': 2, 'wrphase': 3}
+[joint   16/512] wb0 rb0: |0000000000000000| min err_bits 2049
+[joint   32/512] wb0 rb1: |0000000000000000| min err_bits 297
+[joint   48/512] wb0 rb2: |0000000000000000| min err_bits 2096
+[joint   64/512] wb0 rb3: |0000000000000000| min err_bits 2073
+[joint   80/512] wb0 rb4: |0000000000000000| min err_bits 1973
+[joint   96/512] wb0 rb5: |0000000000000000| min err_bits 1978
+[joint  112/512] wb0 rb6: |0000000000000000| min err_bits 1965
+[joint  128/512] wb0 rb7: |0000000000000000| min err_bits 2065
+[joint  144/512] wb2 rb0: |0000000000000000| min err_bits 1882
+[joint  160/512] wb2 rb1: |0000000000000000| min err_bits 1934
+[joint  176/512] wb2 rb2: |0000000000000000| min err_bits 1925
+[joint  192/512] wb2 rb3: |0000000000000000| min err_bits 1944
+[joint  208/512] wb2 rb4: |0000000000000000| min err_bits 1917
+[joint  224/512] wb2 rb5: |0000000000000000| min err_bits 966
+[joint  240/512] wb2 rb6: |0000000000000000| min err_bits 965
+[joint  256/512] wb2 rb7: |0000000000000000| min err_bits 966
+[joint  272/512] wb4 rb0: |0000000000000000| min err_bits 2032
+[joint  288/512] wb4 rb1: |0000000000000000| min err_bits 2038
+[joint  304/512] wb4 rb2: |0000000000000000| min err_bits 2043
+[joint  320/512] wb4 rb3: |0000000000000000| min err_bits 509
+[joint  336/512] wb4 rb4: |0000000000000000| min err_bits 492
+[joint  352/512] wb4 rb5: |0000000000000000| min err_bits 493
+[joint  368/512] wb4 rb6: |0000000000000000| min err_bits 1991
+[joint  384/512] wb4 rb7: |0000000000000000| min err_bits 2005
+[joint  400/512] wb6 rb0: |0000000000000000| min err_bits 1962
+[joint  416/512] wb6 rb1: |1000000000000000| min err_bits 0
+[joint  432/512] wb6 rb2: |0001111100000000| min err_bits 0
+[joint  448/512] wb6 rb3: |0000000000011111| min err_bits 0
+[joint  464/512] wb6 rb4: |0000000000000000| min err_bits 2008
+[joint  480/512] wb6 rb5: |0000000000000000| min err_bits 2006
+[joint  496/512] wb6 rb6: |0000000000000000| min err_bits 1987
+[joint  512/512] wb6 rb7: |0000000000000000| min err_bits 1976
+[joint] best wb6 rb1 tap 0: 0/64 beats, 0 bits
+[joint] pick wb6 rb2 tap 10 (11 clean points)
+[rd m0] b02: taps 3..15 (width 13, 13 passing)
+[rd m0] b03: taps 19..30 (width 12, 12 passing)
+[rd m1] b02: taps 3..16 (width 14, 14 passing)
+[rd m1] b03: taps 20..31 (width 12, 12 passing)
+[rd m2] b02: taps 4..17 (width 14, 14 passing)
+[rd m2] b03: taps 21..31 (width 11, 11 passing)
+[rd m3] b02: taps 5..18 (width 14, 14 passing)
+[rd m3] b03: taps 22..31 (width 10, 10 passing)
+[wr m0] wdly_dq window 0..7 -> 3
+[wr m1] wdly_dq window 0..7 -> 3
+[wr m2] wdly_dq window 0..6 -> 3
+[wr m3] wdly_dq window 0..6 -> 3
+[verify] 256 txns x 8 beats: 0 beats mismatched, 0 bits, errors data/rresp/stray 0/0/0 -> CLEAN
+[init] k7ddrphy levelled at cdly 15 -> /mnt/data/github/RTLDesignSherpa-basalt-ws3/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/k7_leveling.json
+[init] BUILD_ID 0x44445233, 100.0 MHz, 8 B beat; init after 1 polls; cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1
+[seq] init PASS (22.69s)
+[seq] write_read -- gabbro: engines write then read back through the bypass (CRC + per-beat)
+[write_read] 64 x 8 beats of 8 B: crc exp 0xC27758AE act 0xC27758AE, beats mismatched 0, errors (0, 0) -> PASS
+[seq] write_read PASS (0.10s)
+[seq] basalt_ab -- engines through basalt vs the bypass, per region and read depth
+[basalt_ab] 16k_d1_counter rd2 cycles l2 5384 bypass 8862; rd2 lat l2 11.0 bypass 24.59; controller reads l2 0 bypass 256
+[basalt_ab] 16k_d4_counter rd2 cycles l2 2069 bypass 2330; rd2 lat l2 21.99 bypass 26.06; controller reads l2 0 bypass 256
+[basalt_ab] 16k_d16_counter rd2 cycles l2 2069 bypass 2085; rd2 lat l2 114.59 bypass 115.48; controller reads l2 0 bypass 256
+[basalt_ab] 64k_d1_counter rd2 cycles l2 21512 bypass 35525; rd2 lat l2 11.0 bypass 24.68; controller reads l2 0 bypass 1024
+[basalt_ab] 64k_d4_counter rd2 cycles l2 8213 bypass 9170; rd2 lat l2 22.0 bypass 25.73; controller reads l2 0 bypass 1024
+[basalt_ab] 64k_d16_counter rd2 cycles l2 8213 bypass 8229; rd2 lat l2 117.15 bypass 117.37; controller reads l2 0 bypass 1024
+[basalt_ab] 128k_d1_counter rd2 cycles l2 43016 bypass 71012; rd2 lat l2 11.0 bypass 24.67; controller reads l2 0 bypass 2048
+[basalt_ab] 128k_d4_counter rd2 cycles l2 16405 bypass 18268; rd2 lat l2 22.0 bypass 25.64; controller reads l2 0 bypass 2048
+[basalt_ab] 128k_d16_counter rd2 cycles l2 16405 bypass 16421; rd2 lat l2 117.57 bypass 117.69; controller reads l2 0 bypass 2048
+[basalt_ab] 256k_d1_counter rd2 cycles l2 196327 bypass 142022; rd2 lat l2 37.93 bypass 24.67; controller reads l2 4096 bypass 4096
+[basalt_ab] 256k_d4_counter rd2 cycles l2 49161 bypass 36505; rd2 lat l2 37.98 bypass 25.62; controller reads l2 4096 bypass 4096
+[basalt_ab] 256k_d16_counter rd2 cycles l2 35050 bypass 32805; rd2 lat l2 119.43 bypass 117.84; controller reads l2 4096 bypass 4096
+[basalt_ab] 1m_d1_counter rd2 cycles l2 785330 bypass 567996; rd2 lat l2 37.93 bypass 24.67; controller reads l2 16384 bypass 16384
+[basalt_ab] 1m_d4_counter rd2 cycles l2 196644 bypass 145994; rd2 lat l2 38.0 bypass 25.63; controller reads l2 16384 bypass 16384
+[basalt_ab] 1m_d16_counter rd2 cycles l2 140088 bypass 131109; rd2 lat l2 119.56 bypass 117.96; controller reads l2 16384 bypass 16384
+[basalt_ab] 16k_d1_fixed rd2 cycles l2 5384 bypass 8878; rd2 lat l2 11.0 bypass 24.65; controller reads l2 0 bypass 256
+[basalt_ab] 16k_d4_fixed rd2 cycles l2 3854 bypass 7290; rd2 lat l2 49.72 bypass 103.12; controller reads l2 0 bypass 256
+[basalt_ab] 16k_d16_fixed rd2 cycles l2 3854 bypass 7296; rd2 lat l2 66.45 bypass 188.33; controller reads l2 0 bypass 256
+[basalt_ab] 64k_d1_fixed rd2 cycles l2 21512 bypass 35517; rd2 lat l2 11.0 bypass 24.68; controller reads l2 0 bypass 1024
+[basalt_ab] 64k_d4_fixed rd2 cycles l2 15374 bypass 29088; rd2 lat l2 49.93 bypass 103.4; controller reads l2 0 bypass 1024
+[basalt_ab] 64k_d16_fixed rd2 cycles l2 15374 bypass 29044; rd2 lat l2 66.86 bypass 189.9; controller reads l2 0 bypass 1024
+[basalt_ab] 128k_d1_fixed rd2 cycles l2 43016 bypass 71008; rd2 lat l2 11.0 bypass 24.67; controller reads l2 0 bypass 2048
+[basalt_ab] 128k_d4_fixed rd2 cycles l2 30734 bypass 58113; rd2 lat l2 49.96 bypass 103.4; controller reads l2 0 bypass 2048
+[basalt_ab] 128k_d16_fixed rd2 cycles l2 30734 bypass 58108; rd2 lat l2 66.93 bypass 190.29; controller reads l2 0 bypass 2048
+[basalt_ab] 256k_d1_fixed rd2 cycles l2 196284 bypass 141988; rd2 lat l2 37.92 bypass 24.66; controller reads l2 4096 bypass 4096
+[basalt_ab] 256k_d4_fixed rd2 cycles l2 169825 bypass 116185; rd2 lat l2 155.78 bypass 103.41; controller reads l2 4096 bypass 4096
+[basalt_ab] 256k_d16_fixed rd2 cycles l2 169760 bypass 116183; rd2 lat l2 199.12 bypass 190.39; controller reads l2 4096 bypass 4096
+[basalt_ab] 1m_d1_fixed rd2 cycles l2 785327 bypass 567975; rd2 lat l2 37.93 bypass 24.67; controller reads l2 16384 bypass 16384
+[basalt_ab] 1m_d4_fixed rd2 cycles l2 678971 bypass 464699; rd2 lat l2 155.75 bypass 103.44; controller reads l2 16384 bypass 16384
+[basalt_ab] 1m_d16_fixed rd2 cycles l2 678973 bypass 464712; rd2 lat l2 199.17 bypass 190.51; controller reads l2 16384 bypass 16384
+[seq] basalt_ab PASS (36.28s)
+[run] 4 sequence(s), 59.51s total: ALL PASS
+  basalt_regs  PASS     0.45s
+  init         PASS    22.69s
+  write_read   PASS     0.10s
+  basalt_ab    PASS    36.28s
+[geom] basalt built at {'cache_kb': 128, 'ways': 8, 'mshr_count': 8, 'victim_depth': 4, 'wr_slots': 3}
+4 sequence(s), 59.51s total: ALL PASS
+  basalt_regs  PASS     0.45s
+  init         PASS    22.69s
+  write_read   PASS     0.10s
+  basalt_ab    PASS    36.28s
+[result] /mnt/data/github/RTLDesignSherpa-basalt-ws3/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/basalt_ab_ws3_20261206_223756.json
+ws3 ab rc=0

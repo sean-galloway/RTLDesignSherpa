@@ -98,4 +98,7 @@ are in the book, Chapter 4. Perf pass the same evening
 4-entry victim buffer (now this rig's default; geometry is set per build with
 `BASALT_CACHE_KB` / `_WAYS` / `_MSHR_COUNT` / `_VICTIM_DEPTH`, reported in
 the client's `GEOM` register). Over-capacity writes -13..-19%, fit writes
--4.5%; three placements +0.565..+0.946 ns.
+-4.5%; three placements +0.565..+0.946 ns. Then basalt's third write slot
+(TASK-003, `build-gabbro/results/wrslots_2026-12-06/`, now this rig's
+default): fit write passes at the W channel's 8 cycles a line, over-capacity
+writes -27..-29%; three placements +0.831..+0.981 ns.

@@ -34,6 +34,7 @@
 //   BANKS          -- 1 (PRD D5 reserves 2 and 4; not built)
 //   MSHR_COUNT     -- 1 to 16 (PRD D6)
 //   VICTIM_DEPTH   -- 1 to 4 (PRD D7)
+//   WR_SLOTS       -- upstream write slots, 2 to 4 (basalt TASK-003)
 //   REPL_POLICY    -- l1_pkg amber_repl_t encoding (PRD D8)
 //   SLOT_PICK_T    -- the read table's overtake limit (onyx's hybrid pick)
 //   RD_INFLIGHT    -- read-table entries, default MSHR_COUNT + 4
@@ -56,6 +57,7 @@ module basalt_top
     parameter int BANKS          = 1,
     parameter int MSHR_COUNT     = 8,
     parameter int VICTIM_DEPTH   = 2,
+    parameter int WR_SLOTS       = 2,
     parameter int REPL_POLICY    = int'(AMBER_REPL_LRU),
     parameter int SLOT_PICK_T    = 64,
     parameter int RD_INFLIGHT    = MSHR_COUNT + 4,
@@ -76,7 +78,7 @@ module basalt_top
     localparam int V      = VICTIM_DEPTH,
     localparam int EW     = (NR > 1) ? $clog2(NR) : 1,
     localparam int VW     = (V > 1) ? $clog2(V) : 1,
-    localparam int NB     = M + V + 3
+    localparam int NB     = M + V + WR_SLOTS + 1
 ) (
     input  logic            aclk,
     input  logic            aresetn,
@@ -219,6 +221,8 @@ module basalt_top
             $error("basalt_top: MSHR_COUNT is 1 to 16");
         if (VICTIM_DEPTH < 1 || VICTIM_DEPTH > 4)
             $error("basalt_top: VICTIM_DEPTH is 1 to 4");
+        if (WR_SLOTS < 2 || WR_SLOTS > 4)
+            $error("basalt_top: WR_SLOTS is 2 to 4");
         if (RD_INFLIGHT < 2)
             $error("basalt_top: RD_INFLIGHT must be >= 2");
         if (WAYS < 2 || (WAYS & (WAYS - 1)) != 0)
@@ -345,7 +349,7 @@ module basalt_top
 
     basalt_ctrl #(
         .AW(AW), .IW(IW), .UW(UW), .DW(DW), .SETS(SETS), .WAYS(WAYS),
-        .M(M), .V(V), .NR(NR), .SLOT_PICK_T(SLOT_PICK_T)
+        .M(M), .V(V), .WS(WR_SLOTS), .NR(NR), .SLOT_PICK_T(SLOT_PICK_T)
     ) u_ctrl (
         .clk(aclk), .rst_n(aresetn),
         .s_axi_awid, .s_axi_awaddr, .s_axi_awlen, .s_axi_awsize, .s_axi_awburst,

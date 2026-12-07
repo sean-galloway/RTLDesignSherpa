@@ -26,7 +26,7 @@ from TBClasses.shared.utilities import create_view_cmd, get_paths, get_repo_root
 repo_root = get_repo_root()
 sys.path.insert(0, repo_root)
 from projects.components.cache_ip.basalt_wb_l2.dv.tbclasses.basalt_latency_tb import (  # noqa: E402
-    BasaltLatencyTB, LATENCY,
+    BasaltLatencyTB, LATENCY, STREAM_BY_SLOTS,
 )
 
 FILELIST = 'projects/components/cache-ip/basalt-wb-l2/rtl/filelists/basalt_top.f'
@@ -43,12 +43,14 @@ async def cocotb_test_basalt_latency(dut):
         tb.log.info("LATENCY %-14s %s" % (kind, "  ".join(
             f"{k} {lo}" if lo == hi else f"{k} {lo}..{hi}" for k, (lo, hi) in sorted(vals.items()))))
     assert ok, f"basalt_latency: data or handshake errors; first: {tb.errors[:3]}"
+    ws = int(os.environ.get('TEST_WR_SLOTS', '2'))
     bad = []
     for kind, vals in rows:
         for k, (lo, hi) in vals.items():
             if lo != hi:
                 bad.append(f"{kind}.{k} varies {lo}..{hi} on a delay-free run")
-            exp = LATENCY.get(kind, {}).get(k)
+            exp = (STREAM_BY_SLOTS.get(ws) if kind == 'wr_alloc_stream'
+                   else LATENCY.get(kind, {}).get(k))
             if exp is None:
                 bad.append(f"{kind}.{k} = {lo}: no expectation recorded")
             elif lo != exp or hi != exp:
@@ -56,14 +58,15 @@ async def cocotb_test_basalt_latency(dut):
     assert not bad, "; ".join(bad)
 
 
-@pytest.mark.parametrize("test_level", ['gate'])
-def test_basalt_latency(request, test_level):
+@pytest.mark.parametrize("test_level, wr_slots", [('gate', 2), ('gate', 3), ('gate', 4)])
+def test_basalt_latency(request, test_level, wr_slots):
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
     module, repo_root, tests_dir, log_dir, _rtl_dict = get_paths({})
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=FILELIST)
 
     reg_level = os.environ.get("REG_LEVEL", "FUNC").upper()
-    name = f"test_basalt_latency_k128w8_m08v2_lru_fast_{test_level}_{reg_level}"
+    ws_tag = f"_s{wr_slots}" if wr_slots != 2 else ''
+    name = f"test_basalt_latency_k128w8_m08v2{ws_tag}_lru_fast_{test_level}_{reg_level}"
     os.makedirs(log_dir, exist_ok=True)
     log_path = os.path.join(log_dir, f'{name}.log')
     sim_build = sim_build_path(tests_dir, name)
@@ -71,7 +74,8 @@ def test_basalt_latency(request, test_level):
     results_path = os.path.join(log_dir, f'results_{name}.xml')
 
     rtl_parameters = {'CACHE_KB': '128', 'WAYS': '8', 'MSHR_COUNT': '8',
-                      'VICTIM_DEPTH': '2', 'REPL_POLICY': '0', 'AXI_ID_WIDTH': '8'}
+                      'VICTIM_DEPTH': '2', 'WR_SLOTS': str(wr_slots), 'REPL_POLICY': '0',
+                      'AXI_ID_WIDTH': '8'}
     extra_env = {
         'TRACE_FILE': f"{sim_build}/dump.fst",
         'VERILATOR_TRACE': '1' if enable_waves else '0',
@@ -85,6 +89,7 @@ def test_basalt_latency(request, test_level):
         'TEST_CACHE_KB': '128',
         'TEST_WAYS': '8',
         'TEST_MON_READY': '1.0',
+        'TEST_WR_SLOTS': str(wr_slots),
     }
     compile_args = ["-Wall", "-Wno-SYNCASYNCNET", "-DUSE_ASYNC_RESET", "-Wno-UNUSED",
                     "-Wno-DECLFILENAME", "-Wno-PINCONNECTEMPTY"]

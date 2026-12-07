@@ -16,7 +16,8 @@ Traffic covers every class (MAS Table 2.1): whole-line INCR and WRAP 8
 reads and writes, partial and WRAP 2 / 4 pieces under every modifiable
 AxCACHE, Device bursts crossing lines, narrow, FIXED and line-crossing
 bursts, on a hot set that thrashes the configured geometry, from several
-readers (some sharing an ID, which exercises the T3 stall) and two writers.
+readers (some sharing an ID, which exercises the T3 stall) and TEST_WRITERS
+writers (default two; one more than basalt's write slots fills every slot).
 
 At the end every line ever touched is read back quietly and compared
 exactly, and the counters are checked against the issued traffic: every
@@ -24,7 +25,7 @@ read takes exactly one of HIT / ALLOC / PASS, every write one of HIT /
 MERGE / ALLOC / PASS.
 
 Environment (set by the runner): SEED, TEST_LEVEL, TEST_PROFILE, TEST_MIX,
-TEST_CACHE_KB, TEST_WAYS, TEST_OPS, TEST_READERS, TEST_IDS, TEST_SPAN_KB,
+TEST_CACHE_KB, TEST_WAYS, TEST_OPS, TEST_READERS, TEST_WRITERS, TEST_IDS, TEST_SPAN_KB,
 TEST_MON_READY (the MonBus ready probability; default the profile's).
 """
 import os
@@ -111,6 +112,7 @@ class BasaltTopTB(TBBase):
         self.ways = int(env.get('TEST_WAYS', '8'))
         self.ops = int(env.get('TEST_OPS', str(self.OPS[self.level])))
         self.n_readers = int(env.get('TEST_READERS', '4'))
+        self.n_writers = int(env.get('TEST_WRITERS', '2'))
         self.n_ids = int(env.get('TEST_IDS', '3'))
         span_kb = int(env.get('TEST_SPAN_KB', str(max(4 * self.cache_kb, 16))))
         self.span = span_kb * 1024
@@ -468,7 +470,8 @@ class BasaltTopTB(TBBase):
         n_rd = self.ops - n_wr
         per_r = max(n_rd // self.n_readers, 1)
         tasks = [cocotb.start_soon(self._reader(k, per_r)) for k in range(self.n_readers)]
-        tasks += [cocotb.start_soon(self._writer(k, n_wr // 2)) for k in range(2)]
+        tasks += [cocotb.start_soon(self._writer(k, n_wr // self.n_writers))
+                  for k in range(self.n_writers)]
         for t in tasks:
             await t
         self.log.info(f"traffic done at cycle {self.now}: {self.n_reads} reads, "

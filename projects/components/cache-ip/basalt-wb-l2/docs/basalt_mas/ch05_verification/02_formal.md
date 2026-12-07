@@ -23,7 +23,7 @@
 
 # Formal Properties
 
-`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every property group is proven unbounded: k-induction with asserted, mutation-checked helper invariants (`ap_inv_*`), or abc pdr. T1 data integrity is not proven formally (Micro Architect, 2026-12-05); it is validated by focused FPGA tests if needed.
+`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `WR_SLOTS` 2, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every property group is proven unbounded: k-induction with asserted, mutation-checked helper invariants (`ap_inv_*`), or abc pdr. T1 data integrity is not proven formally (Micro Architect, 2026-12-05); it is validated by focused FPGA tests if needed. The proofs cover two write slots only: the harness's per-slot properties name slots 0 and 1, so `WR_SLOTS` 3 and 4 (TASK-003) are verified by simulation (the five multi-slot FUNC cells, with the older-first rule mutated off failing three of them) and on the Genesys2 board, not formally. `r_c_ovws_ws` is per slot since TASK-003; `ap_inv_lkc` checks the other slot's bit and that the looked-up slot's own bit is 0, and a mutant that leaves the own bit set fails it.
 
 ## Environment
 

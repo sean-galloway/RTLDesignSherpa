@@ -34,3 +34,55 @@ Scope:
 Done when: the board shows the write pass's cycles at 3 slots against 2,
 timing closes over three placements, and the Micro Architect picks the
 rig's value.
+
+## Done so far (2026-12-06)
+
+- **RTL.** `basalt_ctrl` has `WS` slots (`basalt_top` `WR_SLOTS`, 2 to 4,
+  elaboration-checked):
+  - per-slot arrays and vectors;
+  - the AW / W / W-head / B pointers as counters modulo `WS`;
+  - the older-first lookup rule over every older slot (age from `r_wb`),
+    with the pick and the held hit event taking the oldest;
+  - the end-point overlap wait over every other slot (`r_c_ovws_ws` per
+    slot, own bit 0);
+  - one pass-through write in `W_MEMB` across all slots;
+  - busy `M + V + WS + 1`;
+  - the W buffer at `WS` lines rounded to a power of two (16 / 32).
+
+  Lint is clean at 2, 3 and 4.
+- **WS = 2 is the old RTL cycle for cycle.** basalt func 33/33 before the
+  new cells, with the latency probe's exact counts unchanged.
+- **DV.**
+  - `test_basalt_top` has a write-slot dimension: five FUNC cells at 3 and
+    4 slots, plus 48 FULL. A `TEST_WRITERS` knob sets one more writer than
+    slots.
+  - The latency probe runs at 2, 3 and 4 slots: stream 175 / 140 / 140,
+    every one-at-a-time kind unchanged.
+  - basalt func 40/40, exit 0, no reruns.
+  - Mutation: the older-first rule off fails 3 of the 5 multi-slot cells
+    with data mismatches.
+- **Formal** at its geometry (now `WR_SLOTS` 2, named for the specialiser):
+  - init, all ten prove tasks, cover, prove_cold and prove_cold_exokay PASS;
+    cover_cold PASS on its own run (all 25 covers, deepest `cp_vict_err` at
+    step 60).
+  - The harness's `ap_inv_lkc` compared the now per-slot `r_c_ovws_ws` as a
+    scalar, which made every prove task UNKNOWN. Fixed to compare the other
+    slot's bit and to require the own bit 0. A mutant with the own bit
+    uncleared fails `ap_inv_lkc`.
+  - **Not proven: 3 or 4 slots.** The harness's per-slot properties name
+    slots 0 and 1. The 3-slot ordering is covered by sim (with the mutant)
+    and the board.
+- **Rig.**
+  - `BASALT_WR_SLOTS` define; the client's `GEOM2` (0x44) reports it.
+  - Board, 3 and 4 slots, victim 4: 30/30 rows each, 0 failed rows.
+  - Fit write passes at depth 4/16: 2,704 to 2,069 (8.08 a line, the W
+    channel's bound).
+  - Over capacity: -27..-29% at 3 slots; 4 adds only 1-3%.
+  - 3 slots: +492 LUTs, three placements +0.831 / +0.981 / +0.962 ns.
+  - **Adopted on the Genesys2 rig:** `gabbro_ext_client` defaults to 3.
+    Rig (b) and `basalt_top` keep 2.
+  - Results in `build-gabbro/results/wrslots_2026-12-06/`.
+
+Left: generalise the formal harness's per-slot properties so 3 slots is
+proven (the TASK-003 scope named it), and the Micro Architect's pick of the
+rig's value (3 is in as the default pending that).

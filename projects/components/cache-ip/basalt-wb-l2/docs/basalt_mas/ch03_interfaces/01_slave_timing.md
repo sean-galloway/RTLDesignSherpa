@@ -52,6 +52,6 @@ These are the RTL's paths at the default parameters, read from the design. `test
 
 : Table 3.2: Measured latency, one transaction at a time
 
-**Writes back to back (ISSUE-005).** The same test then sends 16 whole-line writes to cold lines from four writers at once. From the first AW to the last `BRESP` takes 175 cycles, about 10.9 a line (183 before the copy started at the verdict, 2026-12-06), of which 8 a line are the W beats themselves. With one write slot it took 351 (about 22 a line), since each allocating write ran to its `BRESP` before the next AW was taken. With two (Chapter 2.6), the next write's beats come in and its lookup runs while the previous one is copied.
+**Writes back to back (ISSUE-005).** The same test then sends 16 whole-line writes to cold lines from four writers at once. From the first AW to the last `BRESP` takes 175 cycles, about 10.9 a line (183 before the copy started at the verdict, 2026-12-06; 140, 8.75 a line, with `WR_SLOTS` 3 or 4: TASK-003), of which 8 a line are the W beats themselves. With one write slot it took 351 (about 22 a line), since each allocating write ran to its `BRESP` before the next AW was taken. With two (Chapter 2.6), the next write's beats come in and its lookup runs while the previous one is copied.
 
 The measured numbers on the rigs are PRD criterion 5's.

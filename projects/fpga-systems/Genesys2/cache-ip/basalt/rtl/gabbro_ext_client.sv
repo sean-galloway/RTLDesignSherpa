@@ -30,15 +30,19 @@
 //   - AXI_DATA_WIDTH: the harness's engine / host AXI width. 64 on this rig:
 //     basalt elaborates only at BUS_WIDTH 64 (basalt MAS 6.1).
 //   - AXI_ID_WIDTH / AXI_USER_WIDTH: the harness defaults (8 / 8).
-//   - BASALT_CACHE_KB / BASALT_WAYS / BASALT_MSHR_COUNT / BASALT_VICTIM_DEPTH:
-//     basalt's geometry, handed to granite_ext_client. gabbro's harness
-//     instantiates this module with no parameters, so the build sets them as
-//     defines of the same names (create_project.tcl, from the BASALT_* make
-//     variables); without a define each is the PRD default, except the
-//     victim buffer: 4 on this rig (basalt TASK-002 perf pass, 2026-12-06:
-//     over-capacity write passes 13-19% faster, +97 LUTs; 4 is basalt's
-//     maximum). The sim gate builds the same. The client's GEOM register
-//     (0x40) reports what was built.
+//   - BASALT_CACHE_KB / BASALT_WAYS / BASALT_MSHR_COUNT / BASALT_VICTIM_DEPTH /
+//     BASALT_WR_SLOTS: basalt's geometry, handed to granite_ext_client.
+//     gabbro's harness instantiates this module with no parameters, so the
+//     build sets them as defines of the same names (create_project.tcl, from
+//     the BASALT_* make variables). Without a define each takes this rig's
+//     default below: basalt_top's own, except
+//       - the victim buffer, 4 (TASK-002 perf pass, 2026-12-06: over-capacity
+//         write passes 13-19% faster for +97 LUTs; 4 is basalt's maximum);
+//       - 3 write slots (TASK-003: write passes reach the W channel's 8
+//         cycles a line where the region fits, -27..-29% over capacity, for
+//         +492 LUTs; a fourth slot adds only 1-3%).
+//     The sim gate builds the same. The client's GEOM and GEOM2 registers
+//     (0x40, 0x44) report what was built.
 
 `timescale 1ns / 1ps
 
@@ -54,6 +58,9 @@
 `ifndef BASALT_VICTIM_DEPTH
 `define BASALT_VICTIM_DEPTH 4
 `endif
+`ifndef BASALT_WR_SLOTS
+`define BASALT_WR_SLOTS 3
+`endif
 
 module gabbro_ext_client #(
     parameter int AXI_DATA_WIDTH = 64,
@@ -65,7 +72,8 @@ module gabbro_ext_client #(
     parameter int BASALT_CACHE_KB     = `BASALT_CACHE_KB,
     parameter int BASALT_WAYS         = `BASALT_WAYS,
     parameter int BASALT_MSHR_COUNT   = `BASALT_MSHR_COUNT,
-    parameter int BASALT_VICTIM_DEPTH = `BASALT_VICTIM_DEPTH
+    parameter int BASALT_VICTIM_DEPTH = `BASALT_VICTIM_DEPTH,
+    parameter int BASALT_WR_SLOTS     = `BASALT_WR_SLOTS
 ) (
     input  logic           aclk,
     input  logic           aresetn,
@@ -180,7 +188,8 @@ module gabbro_ext_client #(
         .BASALT_CACHE_KB     (BASALT_CACHE_KB),
         .BASALT_WAYS         (BASALT_WAYS),
         .BASALT_MSHR_COUNT   (BASALT_MSHR_COUNT),
-        .BASALT_VICTIM_DEPTH (BASALT_VICTIM_DEPTH)
+        .BASALT_VICTIM_DEPTH (BASALT_VICTIM_DEPTH),
+        .BASALT_WR_SLOTS     (BASALT_WR_SLOTS)
     ) u_client (.*);
 
 endmodule : gabbro_ext_client

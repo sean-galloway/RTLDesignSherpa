@@ -123,4 +123,10 @@ top_block = {
         'mshr_count': {'default': '0x08', 'offset': '11:6', 'sw': 'r', 'type': 'field'},
         'victim_depth': {'default': '0x02', 'offset': '5:0', 'sw': 'r', 'type': 'field'},
     },
+    'GEOM2': {
+        # basalt's write slots (granite_ext_client BASALT_WR_SLOTS; TASK-003)
+        'address': '0x044', 'default': '0x00000002', 'name': 'GEOM2', 'offset': '0x044',
+        'size': 4, 'sw': 'r', 'type': 'reg',
+        'wr_slots': {'default': '0x2', 'offset': '3:0', 'sw': 'r', 'type': 'field'},
+    },
 }
