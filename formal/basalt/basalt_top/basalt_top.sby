@@ -27,29 +27,39 @@ init
 
 [options]
 # --- unbounded results (begin) ---
-# 2026-12-05, flat md5 3f40dca2 (unchanged), harness md5 1ab792de. Final
-# run: "make clean; make all" target by target, 20:10-20:58, every target
-# rc=0. "PROVED" is unbounded: k-induction is smtbmc bitwuzla, mode prove,
-# depth 4 (base case 0..3 plus a 4-step induction); abc pdr is IC3. The ten
-# warm groups ran in one "sby" invocation (make prove), the two cold ones in
-# another (make prove-cold).
-#   p_proto           PROVED k-ind   112 s  rc=0
-#   p_proto_exokay    PROVED abc pdr  46 s  rc=0   (warm)
-#   p_t3              PROVED k-ind   111 s  rc=0
-#   p_t5              PROVED k-ind    97 s  rc=0
-#   p_t2              PROVED k-ind    98 s  rc=0
-#   p_dev             PROVED k-ind   100 s  rc=0
-#   p_fence           PROVED k-ind   100 s  rc=0   ap_fence, ap_fill_after_vic,
+# 2026-12-07, WR_SLOTS 3 (FWS 3, the Makefile default; basalt TASK-003),
+# flat md5 95d17942, harness md5 cfa199eb, basalt_fws.vh md5 75e185e2.
+# Each target ran on freshly cleaned task dirs, every one rc=0. "PROVED" is
+# unbounded: k-induction is smtbmc bitwuzla, mode prove, depth 4 (base case
+# 0..3 plus a 4-step induction); abc pdr is IC3. The ten warm groups ran in
+# one "sby" invocation (make prove), the two cold ones in another.
+#   p_proto           PROVED k-ind   458 s  rc=0
+#   p_proto_exokay    PROVED abc pdr 212 s  rc=0   (warm)
+#   p_t3              PROVED k-ind   474 s  rc=0
+#   p_t5              PROVED k-ind   432 s  rc=0
+#   p_t2              PROVED k-ind   498 s  rc=0
+#   p_dev             PROVED k-ind   387 s  rc=0
+#   p_fence           PROVED k-ind   399 s  rc=0   ap_fence, ap_fill_after_vic,
 #                                                  ap_fill_ar_after_vic
-#   p_memr            PROVED k-ind   100 s  rc=0
-#   p_park            PROVED k-ind   126 s  rc=0
-#   p_verr            PROVED k-ind    99 s  rc=0
-#   prove_cold        PROVED k-ind    88 s  rc=0   cold; 53 asserts
-#   prove_cold_exokay PROVED k-ind    81 s  rc=0   cold ap_no_exokay
-#   init              PASS   depth 22  10 s  rc=0
-#   cover             PASS   24/24, deepest cp_vict_err step 45  1497 s  rc=0
-#   cover_cold        PASS   24/24 in depth 64, deepest cp_vict_err step 61
-#                                                      1140 s  rc=0
+#   p_memr            PROVED k-ind   441 s  rc=0
+#   p_park            PROVED k-ind   436 s  rc=0
+#   p_verr            PROVED k-ind   355 s  rc=0
+#   prove_cold        PROVED k-ind   417 s  rc=0   cold; 53 asserts
+#   prove_cold_exokay PROVED k-ind   358 s  rc=0   cold ap_no_exokay
+#   init              PASS   depth 22  11 s  rc=0
+#   cover             PASS   27/27, deepest cp_vict_err step 44  3707 s  rc=0
+#   cover_cold        PASS   27/27, deepest cp_vict_err step 60  1033 s  rc=0
+# Two slot covers are new with the generalisation: cp_ws_all (every slot
+# owned at once; step 6 warm, 22 cold) and cp_ws_wrap (a B retires the last
+# slot, so the pointers wrap; step 24 warm, 40 cold).
+# FWS 2 regression (make ... FWS=2, same harness): the ten warm groups,
+# prove_cold, prove_cold_exokay and init all PASS, rc=0 -- the 2-slot build
+# stays proven. Slot mutant at FWS 3 (flat: r_c_ovws_ws[q] forced 0 for
+# q = 2, slot 2 never seen as overlapping): p_t5_bmc FAILS ap_t5_ww at step
+# 18 (136 s) and p_t5 induction fails ap_inv_lkc, rc=6 -- the third slot's
+# ordering is checked, not vacuous.
+# Previous (WR_SLOTS 2, 2026-12-05, flat 3f40dca2): every group PROVED in
+# 88..126 s; cover and cover_cold 24/24 (1497 s / 1140 s).
 # make all = init prove cover prove-cold cover-cold: the suite. The
 # p_*_bmc / prove_cold_bmc tasks below are outside it, a trace tool
 # (make prove-bmc); every group they bound is proven unbounded above.
@@ -278,5 +288,6 @@ p_proto_exokay: select -assert-count 1 formal_basalt_top/t:$check r:FLAVOR=asser
 
 [files]
 formal_basalt_top.sv
+basalt_fws.vh
 basalt_top_flat.v
 

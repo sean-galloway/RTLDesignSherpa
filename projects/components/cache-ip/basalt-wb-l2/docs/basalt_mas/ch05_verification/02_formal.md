@@ -23,7 +23,7 @@
 
 # Formal Properties
 
-`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `WR_SLOTS` 2, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every property group is proven unbounded: k-induction with asserted, mutation-checked helper invariants (`ap_inv_*`), or abc pdr. T1 data integrity is not proven formally (Micro Architect, 2026-12-05); it is validated by focused FPGA tests if needed. The proofs cover two write slots only: the harness's per-slot properties name slots 0 and 1, so `WR_SLOTS` 3 and 4 (TASK-003) are verified by simulation (the five multi-slot FUNC cells, with the older-first rule mutated off failing three of them) and on the Genesys2 board, not formally. `r_c_ovws_ws` is per slot since TASK-003; `ap_inv_lkc` checks the other slot's bit and that the looked-up slot's own bit is 0, and a mutant that leaves the own bit set fails it.
+`formal/basalt/basalt_top/`, SymbiYosys through the house sv2v flatten, at `SETS` 16 (`CACHE_KB` 2, `WAYS` 2), `MSHR_COUNT` 2, `VICTIM_DEPTH` 1, `WR_SLOTS` 3, `RD_INFLIGHT` 3, `SLOT_PICK_T` 2, `AXI_ID_WIDTH` 2, `USE_MONITOR` 0. Properties live in the harness, never in the RTL; the harness sees internals through yosys `expose` after a flatten. Every property group is proven unbounded: k-induction with asserted, mutation-checked helper invariants (`ap_inv_*`), or abc pdr. T1 data integrity is not proven formally (Micro Architect, 2026-12-05); it is validated by focused FPGA tests if needed. The harness is written for any slot count: the Makefile's `FWS` sets the flat's `WR_SLOTS` and the harness's slot count together (default 3, the Genesys2 rig's build), and every per-slot property loops over the slots in age order from the oldest write. `WR_SLOTS` 3 is the proven build below; `WR_SLOTS` 2 reruns clean with `FWS=2` (every prove group, both cold tasks and `init`). `WR_SLOTS` 4 is not run formally; it is covered by simulation (the five multi-slot FUNC cells) and the Genesys2 board. `r_c_ovws_ws` is per slot since TASK-003; `ap_inv_lkc` checks every other owning slot's bit and that the looked-up slot's own bit is 0, and a mutant that leaves the own bit set fails it.
 
 ## Environment
 
@@ -43,7 +43,7 @@
 | `ap_t3_order` | the beats of a read return in order and whole behind the same-ID reads ahead of it (RLAST on its last beat) |
 | `ap_t5_mm`, `ap_t5_mv` | two MSHRs never hold `A`'s line together, nor an MSHR and the victim entry |
 | `ap_t5_wsrs` | a write slot's and the read slot's ranges never both cover `A`'s line |
-| `ap_t5_ww` | the two write slots' ranges never both cover `A`'s line (ISSUE-005) |
+| `ap_t5_ww` | no two write slots' ranges both cover `A`'s line (ISSUE-005) |
 | `ap_t5_alloc` | an allocation of `A`'s line starts only when no MSHR, victim entry, read-slot range or write-slot range (other than the allocating slot's own) holds it |
 | `ap_dev_endpoint` | a pass access (ARID `MSHR_COUNT` or AWID `VICTIM_DEPTH`) touching `A`'s line reaches memory only when no way, MSHR or victim entry holds the line |
 | `ap_fence` | no array write to a `{set, way}` while a hit job naming it has not finished its array read |
@@ -62,25 +62,25 @@ Not proven: the MSHR, victim and write-response time bounds (`ap_mshr_bound`, `a
 
 ## Tasks and results
 
-One run of `make clean; make all` (2026-12-05, flat md5 3f40dca2, the two-slot RTL of ISSUE-005), every target exit 0. k-induction is smtbmc bitwuzla at depth 4 (base case 0..3 plus a 4-step induction step); abc pdr is IC3. "PROVED" is unbounded. The unbounded tasks drop the memory read-data assumption, a wider environment, since no remaining property reads data.
+One run of every target at `WR_SLOTS` 3 (2026-12-07, flat md5 95d17942, harness md5 cfa199eb), each on freshly cleaned task directories, every target exit 0. k-induction is smtbmc bitwuzla at depth 4 (base case 0..3 plus a 4-step induction step); abc pdr is IC3. "PROVED" is unbounded. The unbounded tasks drop the memory read-data assumption, a wider environment, since no remaining property reads data.
 
 | Task | Properties | Environment | Result |
 |---|---|---|---|
-| `init` | `ap_init_invalid` | cold | PASS, depth 22 (10 s) |
-| `p_proto` | protocol (14) | warm | PROVED, k-induction (112 s) |
-| `p_proto_exokay` | `ap_no_exokay` | warm | PROVED, abc pdr (46 s) |
-| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | PROVED, k-induction (98 s) |
-| `p_verr` | `ap_vict_err` | warm | PROVED, k-induction (99 s) |
-| `p_t3` | `ap_t3_order` | warm | PROVED, k-induction (111 s) |
-| `p_t5` | `ap_t5_*` (4) | warm | PROVED, k-induction (97 s) |
-| `p_dev` | `ap_dev_endpoint` | warm | PROVED, k-induction (100 s) |
-| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic` | warm | PROVED, k-induction (100 s) |
-| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PROVED, k-induction (100 s) |
-| `p_park` | `ap_park_ovt` | warm | PROVED, k-induction (126 s) |
-| `prove_cold` | every property but `ap_no_exokay` (53 asserts with helpers) | cold | PROVED, k-induction (88 s) |
-| `prove_cold_exokay` | `ap_no_exokay`, helper `ap_inv_resp` | cold | PROVED, k-induction (81 s) |
-| `cover` | 24 covers | warm | all reached; the deepest, a drain error, at step 45 (1497 s) |
-| `cover_cold` | 24 covers | cold | all reached within depth 64; the deepest, a drain error, at step 61 (1140 s) |
+| `init` | `ap_init_invalid` | cold | PASS, depth 22 (11 s) |
+| `p_proto` | protocol (14) | warm | PROVED, k-induction (458 s) |
+| `p_proto_exokay` | `ap_no_exokay` | warm | PROVED, abc pdr (212 s) |
+| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | PROVED, k-induction (498 s) |
+| `p_verr` | `ap_vict_err` | warm | PROVED, k-induction (355 s) |
+| `p_t3` | `ap_t3_order` | warm | PROVED, k-induction (474 s) |
+| `p_t5` | `ap_t5_*` (4) | warm | PROVED, k-induction (432 s) |
+| `p_dev` | `ap_dev_endpoint` | warm | PROVED, k-induction (387 s) |
+| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic` | warm | PROVED, k-induction (399 s) |
+| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PROVED, k-induction (441 s) |
+| `p_park` | `ap_park_ovt` | warm | PROVED, k-induction (436 s) |
+| `prove_cold` | every property but `ap_no_exokay` (53 asserts with helpers) | cold | PROVED, k-induction (417 s) |
+| `prove_cold_exokay` | `ap_no_exokay`, helper `ap_inv_resp` | cold | PROVED, k-induction (358 s) |
+| `cover` | 27 covers | warm | all reached; the deepest, a drain error, at step 44 (3707 s) |
+| `cover_cold` | 27 covers | cold | all reached within depth 64; the deepest, a drain error, at step 60 (1033 s) |
 
 : Table 5.3: Formal results
 
@@ -88,9 +88,11 @@ One run of `make clean; make all` (2026-12-05, flat md5 3f40dca2, the two-slot R
 
 `ap_inv_resp` (no response-table buffer or upstream R skid beat holds EXOKAY) is the helper that closes `ap_no_exokay` from reset; the `MRAM_X` define maps the table's buffer to flops so the helper can name it.
 
+The two-slot run before TASK-003 (2026-12-05, flat 3f40dca2) proved every group in 81 to 126 s; the third slot costs about four times that per group. A slot mutant at `WR_SLOTS` 3 (slot 2 never seen as overlapping in `r_c_ovws_ws`) fails `ap_t5_ww` in `p_t5_bmc` at step 18 and `ap_inv_lkc` in `p_t5`'s induction, so the third slot's checks are not vacuous.
+
 The bounded tasks (`p_*_bmc`, `prove_cold_bmc`) stay in the `.sby` as a trace tool, outside `make all`; every group they bound is proven above.
 
-Covers: every verdict on both slots (HIT, ALLOC, PASS, TAKE_EP, WAIT, walk clean, walk dirty, walk next), a tracked read beat of `A`, both B channels, an errored fill, a drain error, a fill stalled by the write port, a dirty copy of `A`'s line in the victim entry, a Device access to `A`'s line, a full read table, a fallback victim choice, an entry passed the full `ap_park_ovt` bound, and a fill held more than 8 cycles behind a long pass read (`cp_long_pass_hold`).
+Covers: every write slot owned at once (`cp_ws_all`), the slot pointers wrapping past the last slot (`cp_ws_wrap`), every verdict on both slots (HIT, ALLOC, PASS, TAKE_EP, WAIT, walk clean, walk dirty, walk next), a tracked read beat of `A`, both B channels, an errored fill, a drain error, a fill stalled by the write port, a dirty copy of `A`'s line in the victim entry, a Device access to `A`'s line, a full read table, a fallback victim choice, an entry passed the full `ap_park_ovt` bound, and a fill held more than 8 cycles behind a long pass read (`cp_long_pass_hold`).
 
 ## Mutants
 

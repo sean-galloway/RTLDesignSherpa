@@ -61,7 +61,7 @@ rig's value.
   - basalt func 40/40, exit 0, no reruns.
   - Mutation: the older-first rule off fails 3 of the 5 multi-slot cells
     with data mismatches.
-- **Formal** at its geometry (now `WR_SLOTS` 2, named for the specialiser):
+- **Formal**, first pass at `WR_SLOTS` 2 (named for the specialiser):
   - init, all ten prove tasks, cover, prove_cold and prove_cold_exokay PASS;
     cover_cold PASS on its own run (all 25 covers, deepest `cp_vict_err` at
     step 60).
@@ -69,9 +69,22 @@ rig's value.
     scalar, which made every prove task UNKNOWN. Fixed to compare the other
     slot's bit and to require the own bit 0. A mutant with the own bit
     uncleared fails `ap_inv_lkc`.
-  - **Not proven: 3 or 4 slots.** The harness's per-slot properties name
-    slots 0 and 1. The 3-slot ordering is covered by sim (with the mutant)
-    and the board.
+  - **3 slots proven (2026-12-07).** The harness is generalised: the
+    Makefile's `FWS` (default 3) sets the flat's `WR_SLOTS` and the
+    harness's `basalt_fws.vh` together, and every per-slot property loops
+    over the slots in age order from the oldest write (the W-buffer
+    ordering as age-ordered open / in / consumed prefixes).
+  - At `FWS` 3, every target rc=0: the ten prove groups PROVED (355..498 s
+    k-induction, p_proto_exokay 212 s pdr), prove_cold 417 s,
+    prove_cold_exokay 358 s, init 11 s, cover 27/27 (deepest step 44,
+    3707 s), cover_cold 27/27 (deepest step 60, 1033 s). New covers
+    `cp_ws_all` (every slot owned) and `cp_ws_wrap` (pointer wrap).
+  - `FWS=2` reruns clean on the same harness (ten groups, both cold tasks,
+    init).
+  - Mutant: slot 2 never seen as overlapping in `r_c_ovws_ws` fails
+    `ap_t5_ww` at step 18 (p_t5_bmc) and `ap_inv_lkc` (p_t5 induction).
+  - 4 slots is not run formally (sim and board only); the third slot costs
+    about 4x per group over 2 slots.
 - **Rig.**
   - `BASALT_WR_SLOTS` define; the client's `GEOM2` (0x44) reports it.
   - Board, 3 and 4 slots, victim 4: 30/30 rows each, 0 failed rows.
@@ -83,6 +96,5 @@ rig's value.
     Rig (b) and `basalt_top` keep 2.
   - Results in `build-gabbro/results/wrslots_2026-12-06/`.
 
-Left: generalise the formal harness's per-slot properties so 3 slots is
-proven (the TASK-003 scope named it), and the Micro Architect's pick of the
-rig's value (3 is in as the default pending that).
+Left: the Micro Architect's pick of the rig's value (3 is in as the
+default pending that).

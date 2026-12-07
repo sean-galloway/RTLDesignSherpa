@@ -28,7 +28,7 @@ by construction rather than by discipline.
 
 - **TASK-002** ([page](active/TASK-002.md)) — cache-ip board work moves to the Genesys2 with gabbro DDR3: basalt at an EXT_AXI insertion point in gabbro's rig, a gabbro 1x4 bridge, 64-bit engines geared by gabbro. Filed 2026-12-04; started 2026-12-05.
 
-- **TASK-003** ([page](active/TASK-003.md)) — a third write slot: `WR_SLOTS` 2 to 4 in basalt_ctrl, 2 unchanged cycle for cycle; DV, formal, the Genesys2 board A/B. Filed and started 2026-12-06 from ISSUE-006.
+- **TASK-003** ([page](active/TASK-003.md)) — a third write slot: `WR_SLOTS` 2 to 4 in basalt_ctrl, 2 unchanged cycle for cycle; DV, formal, the Genesys2 board A/B. Filed and started 2026-12-06 from ISSUE-006. Formal proven at 3 slots 2026-12-07 (generalised harness, `FWS`); left: the Micro Architect's pick of the rig value.
 
 ## Closed
 

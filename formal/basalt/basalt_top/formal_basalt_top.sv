@@ -48,11 +48,31 @@
 // step 27, both BMC timeouts at 3 h on 2026-12-03 (flat 2192771f).
 // ----------------------------------------------------------------------------
 
+`include "basalt_fws.vh"
+
 module formal_basalt_top (
     input logic clk
 );
     localparam int IW = 2;
     localparam int AW = 32;
+    // write slots (basalt TASK-003): FWS is the flat's WR_SLOTS, both set by
+    // the Makefile's FWS (basalt_fws.vh); FWW the slot pointer width, WBD /
+    // WBA the W line buffer's depth (8 x 2^ceil(log2 FWS)) and address width
+    localparam int FWS = `BASALT_FWS;
+    localparam int FWW = (FWS > 1) ? $clog2(FWS) : 1;
+    localparam int WBD = 8 * (1 << $clog2(FWS));
+    localparam int WBA = $clog2(WBD);
+    // the slot after p, and q's age from the oldest write b (0 = oldest)
+    function automatic logic [FWW-1:0] f_inc(input logic [FWW-1:0] p);
+        f_inc = (32'(p) == FWS - 1) ? '0 : p + FWW'(1);
+    endfunction
+    function automatic logic [FWW-1:0] f_age(input logic [FWW-1:0] q, input logic [FWW-1:0] b);
+        f_age = (q >= b) ? (q - b) : FWW'(32'(q) + FWS - 32'(b));
+    endfunction
+    // the slot of age t from b
+    function automatic logic [FWW-1:0] f_slot(input logic [FWW-1:0] b, input int t);
+        f_slot = (32'(b) + t >= FWS) ? FWW'(32'(b) + t - FWS) : FWW'(32'(b) + t);
+    endfunction
     localparam int DW = 64;
     localparam int SW = 8;
 
@@ -114,7 +134,7 @@ module formal_basalt_top (
     logic [3:0] x_act;
     logic       x_lk_b;
     logic [1:0] x_lk_kind;
-    logic       x_lk_ws;
+    logic [FWW-1:0] x_lk_ws;
     logic       x_init_done;
     logic [1:0] x_tg_mask;
     logic [3:0] x_tg_set;
@@ -134,9 +154,9 @@ module formal_basalt_top (
     logic [25:0] x_vic_line;
     logic [3:0] x_vic_set;
     logic       x_vic_way;
-    logic [2:0] x_ws_st [2];
-    logic [25:0] x_ws_lo [2];
-    logic [25:0] x_ws_hi [2];
+    logic [2:0] x_ws_st [FWS];
+    logic [25:0] x_ws_lo [FWS];
+    logic [25:0] x_ws_hi [FWS];
     logic [1:0] x_rs_st;
     logic [25:0] x_rs_lo, x_rs_hi;
     logic       x_gnt_ws;
@@ -163,9 +183,9 @@ module formal_basalt_top (
     logic [3:0]  x_init_set;         // the reset sweep's next set
     logic        x_ar_vld, x_ar_pass, x_ar_m; // ctrl's memory AR register
     logic [1:0]  x_m_inv;
-    logic        x_wa, x_ww, x_wd, x_wb;     // write-slot pointers
-    logic [1:0]  x_w_lastin;
-    logic [1:0]  x_ws_id [2];
+    logic [FWW-1:0] x_wa, x_ww, x_wd, x_wb;  // write-slot pointers
+    logic [FWS-1:0] x_w_lastin;
+    logic [1:0]  x_ws_id [FWS];
     logic [1:0]  x_sq;                       // victim sequencer: 0 idle, 1 AW, 2 W
     logic        x_sq_pass, x_sq_e, x_ring0;
     logic [1:0]  x_vwr, x_vcp, x_vdr;        // victim ring pointers
@@ -173,16 +193,16 @@ module formal_basalt_top (
     logic [63:0] x_arsk [2];                 // master-rd AR skid slots (ID [63:62])
     logic [69:0] x_rsk  [4];                 // master-rd R skid slots (ID [69:68], RLAST [1])
     logic [73:0] x_wsk  [4];                 // master-wr W skid slots (WLAST [1])
-    logic [4:0]  x_wb_wp, x_wb_rp;           // W line buffer (16-deep FIFO) pointers
+    logic [WBA:0] x_wb_wp, x_wb_rp;          // W line buffer (WBD-deep FIFO) pointers
     logic        x_wb_full, x_wb_empty, x_wf_pop;
-    logic [72:0] x_wbm [16];                 // W line buffer words {WDATA, WSTRB, WLAST}
-    logic [2:0]  x_ws_k [2];                 // write slots' array beat counts
-    logic [7:0]  x_ws_len [2];
-    logic [31:0] x_ws_addr [2];
-    logic [2:0]  x_ws_size [2];
-    logic [1:0]  x_ws_burst [2];
-    logic [3:0]  x_ws_cache [2];
-    logic [1:0]  x_ws_ep, x_ws_whole;
+    logic [72:0] x_wbm [WBD];                // W line buffer words {WDATA, WSTRB, WLAST}
+    logic [2:0]  x_ws_k [FWS];               // write slots' array beat counts
+    logic [7:0]  x_ws_len [FWS];
+    logic [31:0] x_ws_addr [FWS];
+    logic [2:0]  x_ws_size [FWS];
+    logic [1:0]  x_ws_burst [FWS];
+    logic [3:0]  x_ws_cache [FWS];
+    logic [FWS-1:0] x_ws_ep, x_ws_whole;
     logic        x_s2_v, x_s2_last;          // rtab read stage
     logic [1:0]  x_s2_e;
     logic        x_rp_act;                   // rtab R pick: staying with a read
@@ -198,15 +218,17 @@ module formal_basalt_top (
     logic [1:0]  x_rs_ent;                   // the read slot's entry
     // the lookup's compare-cycle registers (basalt_ctrl r_c_*)
     logic        x_c_rvw, x_c_inrs, x_c_ovws_rs, x_c_hit, x_c_hdirty, x_c_hway;
-    logic [1:0]  x_c_ovws_ws;                 // per write slot (basalt TASK-003), own bit 0
-    logic [1:0]  x_c_meq, x_c_mset, x_c_inws, x_c_wsset, x_c_ovws_rt, x_c_tv, x_c_td, x_c_cls;
+    logic [FWS-1:0] x_c_ovws_ws;              // per write slot (basalt TASK-003), own bit 0
+    logic [FWS-1:0] x_c_inws, x_c_wsset, x_c_ovws_rt;
+    logic [1:0]  x_c_meq, x_c_mset, x_c_tv, x_c_td, x_c_cls;
     logic        x_c_veq, x_c_vset;
     logic [43:0] x_c_tags;                   // way 0 [43:22], way 1 [21:0]
     logic [25:0] x_c_lo, x_c_hi;
-    logic [1:0]  x_m_vd, x_ws_vh, x_ws_go;
-    logic        x_m_vi [2], x_ws_vi [2], x_ws_way [2];
-    logic [3:0]  x_ws_set [2];
-    logic [25:0] x_ws_cur [2], x_rs_cur;
+    logic [1:0]  x_m_vd;
+    logic [FWS-1:0] x_ws_vh, x_ws_go;
+    logic        x_m_vi [2], x_ws_vi [FWS], x_ws_way [FWS];
+    logic [3:0]  x_ws_set [FWS];
+    logic [25:0] x_ws_cur [FWS], x_rs_cur;
     logic        x_rs_wt;
     logic [23:0] x_tq [2];                   // tag array read registers
     logic [25:0] x_rt_lo [3], x_rt_hi [3];
@@ -227,7 +249,7 @@ module formal_basalt_top (
 `endif
 `ifdef MRAM_X
     logic [65:0] x_mram [32];                // rtab memory buffers {entry, slot}: {resp, data}
-    logic [1:0]  x_ws_resp [2];              // write slot B response
+    logic [1:0]  x_ws_resp [FWS];            // write slot B response
     logic [2:0]  x_s2_slot;                  // rtab read stage: buffer slot, hit buffer
     logic        x_s2_hit;
 `endif
@@ -300,6 +322,12 @@ module formal_basalt_top (
         .\u_ctrl.r_ws_st[0] (x_ws_st[0]), .\u_ctrl.r_ws_st[1] (x_ws_st[1]),
         .\u_ctrl.r_ws_lo[0] (x_ws_lo[0]), .\u_ctrl.r_ws_lo[1] (x_ws_lo[1]),
         .\u_ctrl.r_ws_hi[0] (x_ws_hi[0]), .\u_ctrl.r_ws_hi[1] (x_ws_hi[1]),
+`ifdef BASALT_FWS_GT2
+        .\u_ctrl.r_ws_st[2] (x_ws_st[2]), .\u_ctrl.r_ws_lo[2] (x_ws_lo[2]), .\u_ctrl.r_ws_hi[2] (x_ws_hi[2]),
+`endif
+`ifdef BASALT_FWS_GT3
+        .\u_ctrl.r_ws_st[3] (x_ws_st[3]), .\u_ctrl.r_ws_lo[3] (x_ws_lo[3]), .\u_ctrl.r_ws_hi[3] (x_ws_hi[3]),
+`endif
         .\u_ctrl.r_rs_st (x_rs_st), .\u_ctrl.r_rs_lo (x_rs_lo), .\u_ctrl.r_rs_hi (x_rs_hi),
         .\u_ctrl.w_gnt_ws (x_gnt_ws), .\u_ctrl.r_lk_line (x_lk_line),
         .f_rvalid(x_f_rvalid), .f_rready(x_f_rready), .f_rid(x_f_rid), .f_rlast(x_f_rlast),
@@ -504,10 +532,58 @@ module formal_basalt_top (
         , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[13] (x_wbm[13])
         , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[14] (x_wbm[14])
         , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[15] (x_wbm[15])
+`ifdef BASALT_FWS_GT2
+        , .\u_ctrl.r_ws_id[2] (x_ws_id[2])
+        , .\u_ctrl.r_ws_k[2] (x_ws_k[2])
+        , .\u_ctrl.r_ws_len[2] (x_ws_len[2])
+        , .\u_ctrl.r_ws_addr[2] (x_ws_addr[2])
+        , .\u_ctrl.r_ws_size[2] (x_ws_size[2])
+        , .\u_ctrl.r_ws_burst[2] (x_ws_burst[2])
+        , .\u_ctrl.r_ws_cache[2] (x_ws_cache[2])
+        , .\u_ctrl.r_ws_cur[2] (x_ws_cur[2])
+        , .\u_ctrl.r_ws_way[2] (x_ws_way[2])
+        , .\u_ctrl.r_ws_vi[2] (x_ws_vi[2])
+        , .\u_ctrl.r_ws_set[2] (x_ws_set[2])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[16] (x_wbm[16])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[17] (x_wbm[17])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[18] (x_wbm[18])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[19] (x_wbm[19])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[20] (x_wbm[20])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[21] (x_wbm[21])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[22] (x_wbm[22])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[23] (x_wbm[23])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[24] (x_wbm[24])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[25] (x_wbm[25])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[26] (x_wbm[26])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[27] (x_wbm[27])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[28] (x_wbm[28])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[29] (x_wbm[29])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[30] (x_wbm[30])
+        , .\u_ctrl.u_wbuf.genblk1.gen_auto.mem[31] (x_wbm[31])
+`endif
+`ifdef BASALT_FWS_GT3
+        , .\u_ctrl.r_ws_id[3] (x_ws_id[3])
+        , .\u_ctrl.r_ws_k[3] (x_ws_k[3])
+        , .\u_ctrl.r_ws_len[3] (x_ws_len[3])
+        , .\u_ctrl.r_ws_addr[3] (x_ws_addr[3])
+        , .\u_ctrl.r_ws_size[3] (x_ws_size[3])
+        , .\u_ctrl.r_ws_burst[3] (x_ws_burst[3])
+        , .\u_ctrl.r_ws_cache[3] (x_ws_cache[3])
+        , .\u_ctrl.r_ws_cur[3] (x_ws_cur[3])
+        , .\u_ctrl.r_ws_way[3] (x_ws_way[3])
+        , .\u_ctrl.r_ws_vi[3] (x_ws_vi[3])
+        , .\u_ctrl.r_ws_set[3] (x_ws_set[3])
+`endif
 `endif
 `ifdef MRAM_X
         , .\u_rtab.r_s2_slot (x_s2_slot), .\u_rtab.r_s2_hit (x_s2_hit)
         , .\u_ctrl.r_ws_resp[0] (x_ws_resp[0]), .\u_ctrl.r_ws_resp[1] (x_ws_resp[1])
+`ifdef BASALT_FWS_GT2
+        , .\u_ctrl.r_ws_resp[2] (x_ws_resp[2])
+`endif
+`ifdef BASALT_FWS_GT3
+        , .\u_ctrl.r_ws_resp[3] (x_ws_resp[3])
+`endif
         , .\u_rtab.mram[0] (x_mram[0])
         , .\u_rtab.mram[1] (x_mram[1])
         , .\u_rtab.mram[2] (x_mram[2])
@@ -655,20 +731,20 @@ module formal_basalt_top (
     end
 
 
-    // the accepted writes: basalt takes two at a time (ISSUE-005; two write
-    // slots), and AXI gives W in AW order; B is asserted in AW order
-    // (ap_bid). h_wa / h_ww / h_wb: the tracker the next AW, the W beats and
-    // the next B belong to, alternating.
-    logic          h_wa, h_ww, h_wb;
-    logic [1:0]    r_uw_open, r_uw_wdone, r_uw_a;
-    logic [IW-1:0] r_uw_id    [2];
-    logic [AW-1:0] r_uw_addr  [2];
-    logic [7:0]    r_uw_len   [2];
-    logic [7:0]    r_uw_k     [2];
-    logic [2:0]    r_uw_size  [2];
-    logic [1:0]    r_uw_burst [2];
-    logic [1:0]    r_uw_pend;      // a W beat strobed A
-    logic [7:0]    r_uw_byte  [2];
+    // the accepted writes: basalt takes FWS at a time (one per write slot;
+    // ISSUE-005, TASK-003), and AXI gives W in AW order; B is asserted in AW
+    // order (ap_bid). h_wa / h_ww / h_wb: the tracker the next AW, the W
+    // beats and the next B belong to, each stepping round the FWS trackers.
+    logic [FWW-1:0] h_wa, h_ww, h_wb;
+    logic [FWS-1:0] r_uw_open, r_uw_wdone, r_uw_a;
+    logic [IW-1:0] r_uw_id    [FWS];
+    logic [AW-1:0] r_uw_addr  [FWS];
+    logic [7:0]    r_uw_len   [FWS];
+    logic [7:0]    r_uw_k     [FWS];
+    logic [2:0]    r_uw_size  [FWS];
+    logic [1:0]    r_uw_burst [FWS];
+    logic [FWS-1:0] r_uw_pend;     // a W beat strobed A
+    logic [7:0]    r_uw_byte  [FWS];
     wire [AW-1:0]  w_uw_beat = f_beat(r_uw_addr[h_ww], r_uw_len[h_ww], r_uw_size[h_ww],
                                       r_uw_burst[h_ww], r_uw_k[h_ww]);
     wire [SW-1:0]  w_uw_lanes;
@@ -694,11 +770,11 @@ module formal_basalt_top (
     always_ff @(posedge clk) begin
         if (!aresetn) begin
             r_uw_open <= '0; r_uw_wdone <= '0; r_uw_pend <= '0; r_uw_a <= '0;
-            r_uw_k[0] <= '0; r_uw_k[1] <= '0;
-            h_wa <= 1'b0; h_ww <= 1'b0; h_wb <= 1'b0;
+            for (int q = 0; q < FWS; q++) r_uw_k[q] <= '0;
+            h_wa <= '0; h_ww <= '0; h_wb <= '0;
         end else begin
             if (s_aw_hs) begin
-                h_wa               <= !h_wa;
+                h_wa               <= f_inc(h_wa);
                 r_uw_open[h_wa]    <= 1'b1;
                 r_uw_wdone[h_wa]   <= 1'b0;
                 r_uw_id[h_wa]      <= s_awid;
@@ -714,7 +790,7 @@ module formal_basalt_top (
                 r_uw_k[h_ww] <= r_uw_k[h_ww] + 8'd1;
                 if (s_wlast) begin
                     r_uw_wdone[h_ww] <= 1'b1;
-                    h_ww             <= !h_ww;
+                    h_ww             <= f_inc(h_ww);
                 end
                 if (f_has(w_uw_beat, r_uw_size[h_ww]) && s_wstrb[A[2:0]]) begin
                     r_uw_pend[h_ww] <= 1'b1;
@@ -723,7 +799,7 @@ module formal_basalt_top (
             end
             if (s_b_hs) begin
                 r_uw_open[h_wb] <= 1'b0;
-                h_wb            <= !h_wb;
+                h_wb            <= f_inc(h_wb);
             end
         end
     end
@@ -943,9 +1019,9 @@ module formal_basalt_top (
             else if (w_vic_b_a) g_vpend <= 1'b0;
         end
     end
-    logic [1:0] w_wsq_own, w_own_wsq;
+    logic [FWS-1:0] w_wsq_own, w_own_wsq;
     always_comb
-        for (int q = 0; q < 2; q++) begin
+        for (int q = 0; q < FWS; q++) begin
             w_wsq_own[q] = (x_ws_st[q] == 3'd2) || (x_ws_st[q] == 3'd3)
                         || (x_ws_st[q] == 3'd4) || (x_ws_st[q] == 3'd5);
             w_own_wsq[q] = w_wsq_own[q] && (x_ws_lo[q] <= LA) && (LA <= x_ws_hi[q]);
@@ -1132,12 +1208,13 @@ module formal_basalt_top (
     logic w_mwr_ok;
     assign w_mwr_ok = (w_mwr_why == '0);
     always_comb begin
-        logic [1:0] n_memb;
+        logic [2:0] n_memb;
         w_mwr_why = '0;
-        n_memb = 2'(x_ws_st[0] == 3'd5) + 2'(x_ws_st[1] == 3'd5);
+        n_memb = '0;
+        for (int q = 0; q < FWS; q++) n_memb = n_memb + 3'(x_ws_st[q] == 3'd5);
         for (int i = 0; i < 2; i++) begin
             logic [3:0] n;
-            logic [1:0] own;
+            logic [2:0] own;
             // (the pass write's slot enters W_MEMB as its AW leaves the
             // sequencer, so only the victim's sequencer AW counts)
             n = 4'((i == 0) && (x_sq == 2'd1) && !x_sq_pass) + 4'(r_mw_act[i]);
@@ -1145,10 +1222,10 @@ module formal_basalt_top (
                 n = n + 4'((4'(k) < x_sk_cnt[4]) && (32'(x_awsk[k][63:62]) == i));
                 n = n + 4'((4'(k) < x_sk_cnt[6]) && (32'(x_bsk[k][4:3]) == i));
             end
-            own = (i == 0) ? 2'(x_vic_busy && (x_vdr == x_vwr)) : n_memb;
+            own = (i == 0) ? 3'(x_vic_busy && (x_vdr == x_vwr)) : n_memb;
             if (n != 4'(own)) w_mwr_why[0] = 1'b1;
         end
-        if (n_memb > 2'd1) w_mwr_why[1] = 1'b1;
+        if (n_memb > 3'd1) w_mwr_why[1] = 1'b1;
         for (int k = 0; k < 2; k++) begin
             if ((4'(k) < x_sk_cnt[4]) && x_awsk[k][63]) w_mwr_why[2] = 1'b1;
             if ((4'(k) < x_sk_cnt[6]) && x_bsk[k][4]) w_mwr_why[3] = 1'b1;
@@ -1164,7 +1241,7 @@ module formal_basalt_top (
         if (x_sq == 2'd3) w_mwr_why[8] = 1'b1;
         if ((x_sq != 2'd0) && !x_sq_pass && x_sq_e) w_mwr_why[9] = 1'b1;
         // the pass write's sequencer phase matches its slot
-        if ((x_sq == 2'd1) && x_sq_pass && !((x_ws_st[x_wd] == 3'd4) && (n_memb == 2'd0)))
+        if ((x_sq == 2'd1) && x_sq_pass && !((x_ws_st[x_wd] == 3'd4) && (n_memb == 3'd0)))
             w_mwr_why[10] = 1'b1;
         if ((x_sq == 2'd2) && x_sq_pass && (x_ws_st[x_wd] != 3'd5)) w_mwr_why[11] = 1'b1;
     end
@@ -1237,7 +1314,7 @@ module formal_basalt_top (
     assign w_wsf_ok = (w_wsf_why == '0);
     always_comb begin
         w_wsf_why = '0;
-        for (int q = 0; q < 2; q++)
+        for (int q = 0; q < FWS; q++)
             if (r_uw_open[q]) begin
                 if ((x_ws_addr[q] != r_uw_addr[q]) || (x_ws_len[q] != r_uw_len[q])
                     || (x_ws_size[q] != r_uw_size[q]) || (x_ws_burst[q] != r_uw_burst[q]))
@@ -1416,7 +1493,8 @@ module formal_basalt_top (
         if (x_lk_b && x_lk_c) w_lk_why[0] = 1'b1;
         if (x_lk_b || x_lk_c) begin
             if (x_lk_kind == 2'd3) w_lk_why[1] = 1'b1;
-            if ((x_lk_kind == 2'd1) && (x_ws_st[x_lk_ws] != 3'd1) && (x_ws_st[x_lk_ws] != 3'd2))
+            if ((x_lk_kind == 2'd1) && ((32'(x_lk_ws) >= FWS)
+                                        || ((x_ws_st[x_lk_ws] != 3'd1) && (x_ws_st[x_lk_ws] != 3'd2))))
                 w_lk_why[2] = 1'b1;
             if ((x_lk_kind == 2'd2) && (x_rs_st != 2'd1)) w_lk_why[3] = 1'b1;
         end
@@ -1498,7 +1576,7 @@ module formal_basalt_top (
             end
         end
         // a write slot writing the array: its {set, way} holds its line
-        for (int q = 0; q < 2; q++)
+        for (int q = 0; q < FWS; q++)
             if (x_ws_st[q] == 3'd3) begin
                 if (x_ws_set[q] != x_ws_lo[q][3:0]) w_tag_why[9] = 1'b1;
                 begin
@@ -1530,8 +1608,9 @@ module formal_basalt_top (
         w_cold_ok = 1'b1;
         if (!RST_COLD && !x_init_done) w_cold_ok = 1'b0;   // warm: the sweep is done from reset
         if (!x_init_done || !r_idone_d) begin
-            if ((x_m_busy != 2'b00) || (x_ws_st[0] != 3'd0) || (x_ws_st[1] != 3'd0) || (x_rs_st != 2'd0)
-                || x_vic_busy || x_lk_b || x_lk_c || (x_rt_vld != 3'b000) || (r_uw_open != 2'b00)
+            for (int q = 0; q < FWS; q++) if (x_ws_st[q] != 3'd0) w_cold_ok = 1'b0;
+            if ((x_m_busy != 2'b00) || (x_rs_st != 2'd0)
+                || x_vic_busy || x_lk_b || x_lk_c || (x_rt_vld != 3'b000) || (r_uw_open != '0)
                 || r_mr_act[0] || r_mr_act[1] || r_mr_act[2] || r_mw_act[0] || r_mw_act[1]
                 || x_ar_vld || (x_sq != 2'd0) || !x_wb_empty || g_vpend || (r_wq_n != 2'd0)
                 || (x_sk_cnt[2] != 4'd0) || (x_sk_cnt[3] != 4'd0) || (x_sk_cnt[4] != 4'd0)
@@ -1579,7 +1658,7 @@ module formal_basalt_top (
                     w_lkc_why[4] = 1'b1;
             if (x_vic_busy && ((x_c_veq != (x_vic_line == x_lk_line)) || (x_c_vset != (x_vic_set == w_lk_s))))
                 w_lkc_why[5] = 1'b1;
-            for (int q = 0; q < 2; q++) begin
+            for (int q = 0; q < FWS; q++) begin
                 if (w_wsq_own[q] && (x_c_inws[q] != ((x_lk_line >= x_ws_lo[q]) && (x_lk_line <= x_ws_hi[q]))))
                     w_lkc_why[6] = 1'b1;
                 if ((x_ws_st[q] == 3'd3) && (x_c_wsset[q] != (x_ws_set[q] == w_lk_s))) w_lkc_why[7] = 1'b1;
@@ -1590,11 +1669,12 @@ module formal_basalt_top (
             if (w_rs_own && (x_c_inrs != ((x_lk_line >= x_rs_lo) && (x_lk_line <= x_rs_hi)))) w_lkc_why[9] = 1'b1;
             if (w_rs_own && (x_lk_kind == 2'd1)
                 && (x_c_ovws_rs != f_ovl(x_ws_lo[x_lk_ws], x_ws_hi[x_lk_ws], x_rs_lo, x_rs_hi))) w_lkc_why[10] = 1'b1;
-            // per write slot since basalt TASK-003: the other slot's bit is the
-            // overlap, the looked-up slot's own bit is 0
-            if (w_wsq_own[!x_lk_ws] && (x_lk_kind == 2'd1)
-                && (x_c_ovws_ws[!x_lk_ws] != f_ovl(x_ws_lo[x_lk_ws], x_ws_hi[x_lk_ws], x_ws_lo[!x_lk_ws], x_ws_hi[!x_lk_ws])))
-                w_lkc_why[11] = 1'b1;
+            // per write slot since basalt TASK-003: each other slot's bit is
+            // the overlap, the looked-up slot's own bit is 0
+            for (int q = 0; q < FWS; q++)
+                if ((FWW'(q) != x_lk_ws) && w_wsq_own[q] && (x_lk_kind == 2'd1)
+                    && (x_c_ovws_ws[q] != f_ovl(x_ws_lo[x_lk_ws], x_ws_hi[x_lk_ws], x_ws_lo[q], x_ws_hi[q])))
+                    w_lkc_why[11] = 1'b1;
             if ((x_lk_kind == 2'd1) && x_c_ovws_ws[x_lk_ws]) w_lkc_why[11] = 1'b1;
         end
         if (x_lk_c && (x_lk_kind == 2'd0)
@@ -1769,7 +1849,7 @@ module formal_basalt_top (
     assign w_dev_ok = (w_dev_why == '0);
     always_comb begin
         logic none, cov;
-        logic qs;
+        logic [FWW-1:0] qs;
         none = (w_held_eff == 2'b00) && !(x_m_busy[0] && (x_m_line[0] == LA))
             && !(x_m_busy[1] && (x_m_line[1] == LA)) && !(x_vic_busy && (x_vic_line == LA));
         w_dev_why = '0;
@@ -1779,14 +1859,16 @@ module formal_basalt_top (
         cov = (((x_rs_st == 2'd2) || (x_rs_st == 2'd3)) && (x_rs_lo <= LA) && (LA <= x_rs_hi))
            || ((x_rs_st == 2'd1) && (x_rs_lo <= LA) && (LA < x_rs_cur));
         if (cov && !none) w_dev_why[2] = 1'b1;
-        for (int i = 0; i < 2; i++) begin
+        for (int i = 0; i < FWS; i++) begin
             if ((x_ws_st[i] == 3'd2) && !((x_ws_lo[i] <= x_ws_cur[i]) && (x_ws_cur[i] <= x_ws_hi[i])))
                 w_dev_why[3] = 1'b1;
             cov = (((x_ws_st[i] == 3'd4) || (x_ws_st[i] == 3'd5)) && (x_ws_lo[i] <= LA) && (LA <= x_ws_hi[i]))
                || ((x_ws_st[i] == 3'd2) && (x_ws_lo[i] <= LA) && (LA < x_ws_cur[i]));
             if (cov && !none) w_dev_why[4] = 1'b1;
         end
-        qs = (x_ws_st[1] == 3'd5);
+        // the W_MEMB slot (at most one: ap_inv_mwr)
+        qs = '0;
+        for (int q = 0; q < FWS; q++) if (x_ws_st[q] == 3'd5) qs = FWW'(q);
         if (r_mw_act[1] && ((r_mw_addr[1] != x_ws_addr[qs]) || (r_mw_len[1] != x_ws_len[qs])
                             || (r_mw_size[1] != x_ws_size[qs]) || (r_mw_burst[1] != x_ws_burst[qs]))) w_dev_why[5] = 1'b1;
         for (int k = 0; k < 2; k++)
@@ -1811,7 +1893,7 @@ module formal_basalt_top (
                 for (int m = 0; m < 2; m++)
                     if (x_m_busy[m] && x_m_vd[m] && (x_hset[e] == x_m_set[m]) && (x_hway[e] == x_m_way[m]))
                         w_fen_why[0] = 1'b1;
-                for (int q = 0; q < 2; q++)
+                for (int q = 0; q < FWS; q++)
                     if ((x_ws_st[q] == 3'd3) && x_ws_go[q] && (x_hset[e] == x_ws_set[q]) && (x_hway[e] == x_ws_way[q]))
                         w_fen_why[1] = 1'b1;
             end
@@ -1819,7 +1901,7 @@ module formal_basalt_top (
             for (int m = 0; m < 2; m++)
                 if (x_m_busy[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way) && !(x_m_vh[m] && !x_m_vd[m]))
                     w_fen_why[2] = 1'b1;
-            for (int q = 0; q < 2; q++)
+            for (int q = 0; q < FWS; q++)
                 if ((x_ws_st[q] == 3'd3) && (x_ws_set[q] == x_vic_set) && (x_ws_way[q] == x_vic_way)
                     && !(x_ws_vh[q] && !x_ws_go[q]))
                     w_fen_why[3] = 1'b1;
@@ -1832,7 +1914,7 @@ module formal_basalt_top (
                 own = 1'b0;
                 for (int m = 0; m < 2; m++)
                     if (x_m_busy[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way)) own = 1'b1;
-                for (int q = 0; q < 2; q++)
+                for (int q = 0; q < FWS; q++)
                     if ((x_ws_st[q] == 3'd3) && (x_ws_set[q] == x_vic_set) && (x_ws_way[q] == x_vic_way)) own = 1'b1;
                 if (ent[23] && !own) w_fen_why[4] = 1'b1;
             end
@@ -1901,7 +1983,7 @@ module formal_basalt_top (
         for (int k = 0; k < 2; k++)
             if ((4'(k) < x_sk_cnt[1]) && (x_ursk[k][2:1] == 2'b01)) w_resp_ok = 1'b0;
         // a write slot's B response is OKAY, SLVERR or DECERR
-        for (int q = 0; q < 2; q++)
+        for (int q = 0; q < FWS; q++)
             if (x_ws_resp[q] == 2'b01) w_resp_ok = 1'b0;
         // a pass entry sends only beats already in, and its ring holds 8
         for (int e = 0; e < 3; e++)
@@ -1923,31 +2005,36 @@ module formal_basalt_top (
     end
 `endif
     // ghost: each write slot's beats popped from the W line buffer
-    logic [4:0] r_cons [2];
+    logic [4:0] r_cons [FWS];
     always_ff @(posedge clk)
-        for (int q = 0; q < 2; q++)
+        for (int q = 0; q < FWS; q++)
             if (!aresetn) r_cons[q] <= '0;
-            else if (s_aw_hs && (h_wa == 1'(q))) r_cons[q] <= '0;
-            else if (x_wf_pop && (x_wd == 1'(q))) r_cons[q] <= r_cons[q] + 5'd1;
+            else if (s_aw_hs && (h_wa == FWW'(q))) r_cons[q] <= '0;
+            else if (x_wf_pop && (x_wd == FWW'(q))) r_cons[q] <= r_cons[q] + 5'd1;
     // the W line buffer: well formed; it holds the head slot's (r_wd)
-    // remaining beats, then the other slot's, each beat's WLAST that of its
-    // index; a slot consumes beats only as the head, in W_ARR (one per
-    // array beat) or W_MEMB (to the sequencer), and answers B once all are
-    // consumed; a W_MEMB slot still sending owes memory its WLAST
+    // remaining beats, then each younger slot's in AW order, each beat's
+    // WLAST that of its index; a slot consumes beats only as the head, in
+    // W_ARR (one per array beat) or W_MEMB (to the sequencer), and answers B
+    // once all are consumed; a W_MEMB slot still sending owes memory its WLAST
     logic [15:0] w_wbuf_why;
     logic        w_wbuf_ok;
     assign w_wbuf_ok = (w_wbuf_why == '0);
     always_comb begin
-        logic [4:0] cnt, rem [2];
-        logic       wrap;
+        logic [WBA:0] cnt;
+        logic [4:0]   rem [FWS];
+        logic [6:0]   tot;
+        logic         wrap;
         w_wbuf_why = '0;
-        wrap = x_wb_wp[4] != x_wb_rp[4];
-        cnt  = wrap ? (5'(x_wb_wp[3:0]) + 5'd16 - 5'(x_wb_rp[3:0])) : (5'(x_wb_wp[3:0]) - 5'(x_wb_rp[3:0]));
-        if (wrap ? (x_wb_wp[3:0] > x_wb_rp[3:0]) : (x_wb_wp[3:0] < x_wb_rp[3:0])) w_wbuf_why[0] = 1'b1;
-        if (x_wb_full != (cnt == 5'd16)) w_wbuf_why[1] = 1'b1;
-        if (x_wb_empty != (cnt == 5'd0)) w_wbuf_why[2] = 1'b1;
-        for (int q = 0; q < 2; q++) begin
+        wrap = x_wb_wp[WBA] != x_wb_rp[WBA];
+        cnt  = wrap ? ((WBA+1)'(x_wb_wp[WBA-1:0]) + (WBA+1)'(WBD) - (WBA+1)'(x_wb_rp[WBA-1:0]))
+                    : ((WBA+1)'(x_wb_wp[WBA-1:0]) - (WBA+1)'(x_wb_rp[WBA-1:0]));
+        if (wrap ? (x_wb_wp[WBA-1:0] > x_wb_rp[WBA-1:0]) : (x_wb_wp[WBA-1:0] < x_wb_rp[WBA-1:0])) w_wbuf_why[0] = 1'b1;
+        if (x_wb_full != (cnt == (WBA+1)'(WBD))) w_wbuf_why[1] = 1'b1;
+        if (x_wb_empty != (cnt == '0)) w_wbuf_why[2] = 1'b1;
+        tot = '0;
+        for (int q = 0; q < FWS; q++) begin
             rem[q] = r_uw_open[q] ? (5'(r_uw_k[q]) - r_cons[q]) : 5'd0;
+            tot = tot + 7'(rem[q]);
             if (r_uw_open[q]) begin
                 if (!f_legal(r_uw_addr[q], r_uw_len[q], r_uw_size[q], r_uw_burst[q])) w_wbuf_why[3] = 1'b1;
                 if (r_uw_k[q] > r_uw_len[q] + 8'd1) w_wbuf_why[3] = 1'b1;
@@ -1961,48 +2048,76 @@ module formal_basalt_top (
                     w_wbuf_why[8] = 1'b1;
                 if ((x_ws_st[q] == 3'd6) && (8'(r_cons[q]) != r_uw_len[q] + 8'd1)) w_wbuf_why[9] = 1'b1;
                 // only the head consumes; a non-head slot is untouched or done
-                if ((x_wd != 1'(q)) && (r_cons[q] != 5'd0) && (8'(r_cons[q]) != r_uw_len[q] + 8'd1))
+                if ((x_wd != FWW'(q)) && (r_cons[q] != 5'd0) && (8'(r_cons[q]) != r_uw_len[q] + 8'd1))
                     w_wbuf_why[10] = 1'b1;
                 if (x_ws_st[q] == 3'd5) begin
                     if (((x_sq == 2'd2) && x_sq_pass) != (8'(r_cons[q]) != r_uw_len[q] + 8'd1))
                         w_wbuf_why[11] = 1'b1;
                     if ((8'(r_cons[q]) != r_uw_len[q] + 8'd1)
-                        && ((x_wd != 1'(q)) || (r_mw_act[1] && r_mw_wdone[1])
+                        && ((x_wd != FWW'(q)) || (r_mw_act[1] && r_mw_wdone[1])
                             || ((x_sk_cnt[6] >= 4'd1) && (x_bsk[0][4:3] == 2'd1))
                             || ((x_sk_cnt[6] >= 4'd2) && (x_bsk[1][4:3] == 2'd1))))
                         w_wbuf_why[12] = 1'b1;
                 end
             end
         end
-        if (cnt != rem[x_wd] + rem[!x_wd]) w_wbuf_why[13] = 1'b1;
-        // pointer order: from the oldest open slot (r_wb), AW points past the
-        // open slots, W past those whose beats are all in, the line buffer's
-        // head past those whose beats are all consumed; a younger slot has
-        // no beats until the older's are all in
+        if (7'(cnt) != tot) w_wbuf_why[13] = 1'b1;
+        // pointer order: in age order from the oldest write (r_wb), the open
+        // slots, those whose beats are all in, and those whose beats are all
+        // consumed are each a prefix; AW points past the open slots, W past
+        // the slots whose beats are all in, the line buffer's head past the
+        // consumed ones; a younger slot has no beats until the next older
+        // one's are all in, and consumes none until its are all consumed
         begin
-            logic o, y, oc, yc;
-            logic [1:0] n_open, n_in, n_cons;
-            o = h_wb; y = !h_wb;
-            oc = r_uw_open[o] && (8'(r_cons[o]) == r_uw_len[o] + 8'd1);
-            yc = r_uw_open[y] && (8'(r_cons[y]) == r_uw_len[y] + 8'd1);
-            n_open = !r_uw_open[o] ? 2'd0 : !r_uw_open[y] ? 2'd1 : 2'd2;
-            n_in   = !(r_uw_open[o] && r_uw_wdone[o]) ? 2'd0 : !(r_uw_open[y] && r_uw_wdone[y]) ? 2'd1 : 2'd2;
-            n_cons = !oc ? 2'd0 : !yc ? 2'd1 : 2'd2;
-            if (!r_uw_open[o] && r_uw_open[y]) w_wbuf_why[15] = 1'b1;
-            if ((h_wa != (o ^ n_open[0])) || (h_ww != (o ^ n_in[0])) || (x_wd != (o ^ n_cons[0])))
+            logic [FWW-1:0] qa, qp;
+            logic [2:0]     n_open, n_in, n_cons;
+            logic           p_open, p_in, p_cons, c_open, c_in, c_cons;
+            n_open = '0; n_in = '0; n_cons = '0;
+            p_open = 1'b1; p_in = 1'b1; p_cons = 1'b1;
+            for (int t = 0; t < FWS; t++) begin
+                qa = f_slot(h_wb, t);
+                c_open = r_uw_open[qa];
+                c_in   = c_open && r_uw_wdone[qa];
+                c_cons = c_open && (8'(r_cons[qa]) == r_uw_len[qa] + 8'd1);
+                if (c_open && !p_open) w_wbuf_why[15] = 1'b1;
+                if (c_in && !p_in) w_wbuf_why[15] = 1'b1;
+                if (c_cons && !p_cons) w_wbuf_why[15] = 1'b1;
+                if (t > 0) begin
+                    qp = f_slot(h_wb, t - 1);
+                    if (c_open && !(r_uw_open[qp] && r_uw_wdone[qp]) && (r_uw_k[qa] != 8'd0))
+                        w_wbuf_why[15] = 1'b1;
+                    if (c_open && !(r_uw_open[qp] && (8'(r_cons[qp]) == r_uw_len[qp] + 8'd1))
+                        && (r_cons[qa] != 5'd0)) w_wbuf_why[15] = 1'b1;
+                end
+                n_open = n_open + 3'(c_open);
+                n_in   = n_in + 3'(c_in);
+                n_cons = n_cons + 3'(c_cons);
+                p_open = c_open; p_in = c_in; p_cons = c_cons;
+            end
+            if ((h_wa != f_slot(h_wb, 32'(n_open) % FWS)) || (h_ww != f_slot(h_wb, 32'(n_in) % FWS))
+                || (x_wd != f_slot(h_wb, 32'(n_cons) % FWS)))
                 w_wbuf_why[15] = 1'b1;
-            if (r_uw_open[y] && !(r_uw_open[o] && r_uw_wdone[o]) && (r_uw_k[y] != 8'd0))
-                w_wbuf_why[15] = 1'b1;
-            if (r_uw_open[y] && !oc && (r_cons[y] != 5'd0)) w_wbuf_why[15] = 1'b1;
         end
-        for (int j = 0; j < 16; j++)
-            if (5'(j) < cnt) begin
-                logic [3:0] a;
-                logic       qs;
-                logic [4:0] idx;
-                a = x_wb_rp[3:0] + 4'(j);
-                qs = (5'(j) < rem[x_wd]) ? x_wd : !x_wd;
-                idx = (5'(j) < rem[x_wd]) ? (r_cons[x_wd] + 5'(j)) : (r_cons[!x_wd] + 5'(j) - rem[x_wd]);
+        // each held beat's WLAST: walk the slots in age order from the head
+        // (older slots are fully consumed and hold none)
+        for (int j = 0; j < WBD; j++)
+            if ((WBA+1)'(j) < cnt) begin
+                logic [WBA-1:0] a;
+                logic [FWW-1:0] qs, qt;
+                logic [6:0]     acc;
+                logic [4:0]     idx;
+                logic           fnd;
+                a = x_wb_rp[WBA-1:0] + WBA'(j);
+                qs = x_wd; idx = '0; acc = '0; fnd = 1'b0;
+                for (int t = 0; t < FWS; t++) begin
+                    qt = f_slot(x_wd, t);
+                    if (!fnd && (7'(j) < acc + 7'(rem[qt]))) begin
+                        fnd = 1'b1;
+                        qs  = qt;
+                        idx = r_cons[qt] + 5'(7'(j) - acc);
+                    end
+                    acc = acc + 7'(rem[qt]);
+                end
                 if (x_wbm[a][0] != (8'(idx) == r_uw_len[qs])) w_wbuf_why[14] = 1'b1;
             end
     end
@@ -2012,7 +2127,8 @@ module formal_basalt_top (
     logic w_uw_ok;
     always_comb begin
         w_uw_ok = (h_wa == x_wa) && (h_ww == x_ww) && (h_wb == x_wb);
-        for (int q = 0; q < 2; q++) begin
+        if ((32'(h_wa) >= FWS) || (32'(h_ww) >= FWS) || (32'(h_wb) >= FWS)) w_uw_ok = 1'b0;
+        for (int q = 0; q < FWS; q++) begin
             if (r_uw_open[q] != (x_ws_st[q] != 3'd0)) w_uw_ok = 1'b0;
             if (r_uw_open[q] && (r_uw_id[q] != x_ws_id[q])) w_uw_ok = 1'b0;
             if (x_ws_st[q] == 3'd7) w_uw_ok = 1'b0;
@@ -2023,12 +2139,24 @@ module formal_basalt_top (
     logic w_uww_ok;
     always_comb begin
         w_uww_ok = 1'b1;
-        for (int q = 0; q < 2; q++) begin
+        for (int q = 0; q < FWS; q++) begin
             if (r_uw_open[q] && (r_uw_wdone[q] != x_w_lastin[q])) w_uww_ok = 1'b0;
             if ((x_ws_st[q] == 3'd6) && !x_w_lastin[q]) w_uww_ok = 1'b0;
         end
     end
 `endif
+
+    // two write slots own A's line; a slot other than the one being looked
+    // up owns it
+    logic w_ws_two_own, w_ws_own_other;
+    always_comb begin
+        w_ws_two_own = 1'b0; w_ws_own_other = 1'b0;
+        for (int q = 0; q < FWS; q++) begin
+            for (int r = q + 1; r < FWS; r++)
+                if (w_own_wsq[q] && w_own_wsq[r]) w_ws_two_own = 1'b1;
+            if (w_own_wsq[q] && !((x_lk_kind == 2'd1) && (x_lk_ws == FWW'(q)))) w_ws_own_other = 1'b1;
+        end
+    end
 
     // ==================================================================
     // properties
@@ -2045,7 +2173,7 @@ module formal_basalt_top (
             ap_mem_aw_one: assert(!r_mw_act[m_awid[0]]);
         end
         // upstream protocol
-        // two writes at most (ap_one_write keeps its name): AW is taken
+        // FWS writes at most (ap_one_write keeps its name): AW is taken
         // only into a free tracker; B answers the oldest, in AW order
         if (s_awready) ap_one_write: assert(!r_uw_open[h_wa]);
         if (s_bvalid) begin
@@ -2069,12 +2197,12 @@ module formal_basalt_top (
         ap_t5_mm:   assert(!(w_own_m0 && w_own_m1));
         ap_t5_mv:   assert(!((w_own_m0 || w_own_m1) && w_own_v));
         ap_t5_wsrs: assert(!(w_own_ws && w_own_rs));
-        // the two write slots never both own A's line (ISSUE-005)
-        ap_t5_ww:   assert(!(w_own_wsq[0] && w_own_wsq[1]));
+        // no two write slots own A's line (ISSUE-005; any slot count,
+        // TASK-003)
+        ap_t5_ww:   assert(!w_ws_two_own);
         if ((x_act == 4'd3) && (x_lk_line == LA))
             ap_t5_alloc: assert(!w_own_m0 && !w_own_m1 && !w_own_v && !w_own_rs
-                                && !(w_own_wsq[0] && !((x_lk_kind == 2'd1) && !x_lk_ws))
-                                && !(w_own_wsq[1] && !((x_lk_kind == 2'd1) &&  x_lk_ws)));
+                                && !w_ws_own_other);
         // T2: a dirty copy of A's line that leaves the array is held by the
         // victim entry until its memory write is answered. The eviction's tag
         // write is registered (basalt ISSUE-004) and lands the cycle after
@@ -2192,6 +2320,11 @@ module formal_basalt_top (
     // covers
     // ==================================================================
 `ifdef COVER
+    logic w_ws_all;
+    always_comb begin
+        w_ws_all = 1'b1;
+        for (int q = 0; q < FWS; q++) if (x_ws_st[q] == 3'd0) w_ws_all = 1'b0;
+    end
     // act_t: A_NONE 0, A_WAIT 1, A_HIT 2, A_ALLOC 3, A_PASS 4, A_TAKE_EP 5,
     //        A_WALK_CLEAN 6, A_WALK_DIRTY 7, A_WALK_NEXT 8
     always_ff @(posedge clk) if (aresetn) begin
@@ -2202,8 +2335,11 @@ module formal_basalt_top (
         cp_ws_hit:     cover(x_act == 4'd2 && x_lk_kind == 2'd1);
         cp_rt_pass:    cover(x_act == 4'd4 && x_lk_kind == 2'd0);
         cp_ws_pass:    cover(x_act == 4'd4 && x_lk_kind == 2'd1);
-        // both write slots hold a write (ISSUE-005)
+        // two write slots hold a write (ISSUE-005); every slot does, and the
+        // oldest pointer wraps past the last slot (TASK-003)
         cp_ws_two:     cover((x_ws_st[0] != 3'd0) && (x_ws_st[1] != 3'd0));
+        cp_ws_all:     cover(w_ws_all);
+        cp_ws_wrap:    cover(s_b_hs && (h_wb == FWW'(FWS - 1)));
         cp_take_ep:    cover(x_act == 4'd5);
         cp_wait:       cover(x_act == 4'd1);
         cp_walk_clean: cover(x_act == 4'd6);

@@ -4432,7 +4432,7 @@ module basalt_top (
 	localparam signed [31:0] V = 1;
 	localparam signed [31:0] EW = (NR > 1 ? $clog2(NR) : 1);
 	localparam signed [31:0] VW = (V > 1 ? $clog2(V) : 1);
-	localparam signed [31:0] NB = ((M + V) + 2) + 1;
+	localparam signed [31:0] NB = ((M + V) + 3) + 1;
 	input wire aclk;
 	input wire aresetn;
 	input wire [IW - 1:0] s_axi_arid;
@@ -4566,8 +4566,8 @@ module basalt_top (
 			$display("Error [%0t] .flat_build/prep/basalt_top.sv:221:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 2 is 1 to 16");
 		if ((1 < 1) || (1 > 4))
 			$display("Error [%0t] .flat_build/prep/basalt_top.sv:223:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 1 is 1 to 4");
-		if ((2 < 2) || (2 > 4))
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:225:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 2 is 2 to 4");
+		if ((3 < 2) || (3 > 4))
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:225:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 3 is 2 to 4");
 		if (3 < 2)
 			$display("Error [%0t] .flat_build/prep/basalt_top.sv:227:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 3 must be >= 2");
 		if ((2 < 2) || ((2 & (2 - 1)) != 0))
@@ -4801,7 +4801,7 @@ module basalt_top (
 		.WAYS(2),
 		.M(M),
 		.V(V),
-		.WS(2),
+		.WS(3),
 		.NR(NR),
 		.SLOT_PICK_T(2)
 	) u_ctrl(

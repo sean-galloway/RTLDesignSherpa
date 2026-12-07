@@ -16,6 +16,13 @@
 
 REPO_ROOT ?= $(shell git rev-parse --show-toplevel)
 
+# FWS: the write slots proven (basalt TASK-003; WR_SLOTS 2..4), 3 by default
+# (the Genesys2 rig's build). It sets the flat's WR_SLOTS and the harness's
+# basalt_fws.vh together; the vh is rewritten only when FWS changes, and the
+# flat depends on it, so "make prove FWS=2" rebuilds both.
+FWS    ?= 3
+FWS_VH := basalt_fws.vh
+
 FLAT            := basalt_top_flat.v
 FLAT_FILELIST   := $(REPO_ROOT)/projects/components/cache-ip/basalt-wb-l2/rtl/filelists/basalt_top.f
 FLAT_SV2V_FLAGS := --define=FORMAL --exclude=Assert
@@ -28,10 +35,17 @@ FLAT_PREP       := /pragma translate_off/,/pragma translate_on/d
 # yosys rejects a whole unpacked array in a sensitivity list, so the post
 # filter turns every non-edge list back into @(*), its meaning in the RTL
 # (always_comb).
-FLAT_POST       := sed -e '/always @(\(pos\|neg\)edge/!s/always @([^)]*)/always @(*)/' | python3 $(REPO_ROOT)/formal/amber/specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param BUS_WIDTH=64 --param LINE_BYTES=64 --param AXI_ID_WIDTH=2 --param AXI_USER_WIDTH=1 --param CACHE_KB=2 --param WAYS=2 --param BANKS=1 --param MSHR_COUNT=2 --param VICTIM_DEPTH=1 --param WR_SLOTS=2 --param REPL_POLICY=0 --param SLOT_PICK_T=2 --param RD_INFLIGHT=3 --param USE_MONITOR=0 --param MON_OUT_DEPTH=2 --module basalt_top
+FLAT_POST       := sed -e '/always @(\(pos\|neg\)edge/!s/always @([^)]*)/always @(*)/' | python3 $(REPO_ROOT)/formal/amber/specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param BUS_WIDTH=64 --param LINE_BYTES=64 --param AXI_ID_WIDTH=2 --param AXI_USER_WIDTH=1 --param CACHE_KB=2 --param WAYS=2 --param BANKS=1 --param MSHR_COUNT=2 --param VICTIM_DEPTH=1 --param WR_SLOTS=$(FWS) --param REPL_POLICY=0 --param SLOT_PICK_T=2 --param RD_INFLIGHT=3 --param USE_MONITOR=0 --param MON_OUT_DEPTH=2 --module basalt_top
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove prove-bmc prove-cold prove-cold-bmc cover cover-cold init all clean
+.PHONY: prove prove-bmc prove-cold prove-cold-bmc cover cover-cold init all clean FORCE
+
+# the harness's slot-count defines, written only when they change
+FWS_DEFS = `define BASALT_FWS $(FWS)\n$(if $(filter 3 4,$(FWS)),`define BASALT_FWS_GT2\n)$(if $(filter 4,$(FWS)),`define BASALT_FWS_GT3\n)
+$(FWS_VH): FORCE
+	@printf '$(FWS_DEFS)' | cmp -s - $@ || { printf '$(FWS_DEFS)' > $@; echo "[fws] $@: $(FWS) write slots"; }
+FORCE:
+$(FLAT): $(FWS_VH)
 
 # Unbounded (k-induction; p_proto_exokay abc pdr). T1 data integrity is not
 # proven formally (Micro Architect 2026-12-05; basalt_top.sby header). PROVE_BMC_TASKS: the bounded BMC of each converted
@@ -47,25 +61,25 @@ all: init prove cover prove-cold cover-cold
 # One sby invocation for every property group: sby runs them in parallel and
 # shares one status database (separate concurrent invocations race to
 # create it). Each task's depth, time and exit code go in the .sby header.
-prove: $(FLAT)
+prove: $(FLAT) $(FWS_VH)
 	sby -f basalt_top.sby $(PROVE_TASKS)
 
-prove-bmc: $(FLAT)
+prove-bmc: $(FLAT) $(FWS_VH)
 	sby -f basalt_top.sby $(PROVE_BMC_TASKS)
 
-init: $(FLAT)
+init: $(FLAT) $(FWS_VH)
 	sby -f basalt_top.sby init
 
-prove-cold: $(FLAT)
+prove-cold: $(FLAT) $(FWS_VH)
 	sby -f basalt_top.sby $(PROVE_COLD_TASKS)
 
-prove-cold-bmc: $(FLAT)
+prove-cold-bmc: $(FLAT) $(FWS_VH)
 	sby -f basalt_top.sby prove_cold_bmc
 
-cover: $(FLAT)
+cover: $(FLAT) $(FWS_VH)
 	sby -f basalt_top.sby cover
 
-cover-cold: $(FLAT)
+cover-cold: $(FLAT) $(FWS_VH)
 	sby -f basalt_top.sby cover_cold
 
 clean:
