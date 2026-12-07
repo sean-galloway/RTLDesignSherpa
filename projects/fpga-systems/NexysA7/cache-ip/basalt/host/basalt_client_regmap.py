@@ -113,4 +113,14 @@ top_block = {
         'clear': {'default': '0x0', 'offset': '0', 'sw': 'w', 'type': 'field'},
         'freeze': {'default': '0x0', 'offset': '1', 'sw': 'rw', 'type': 'field'},
     },
+    'GEOM': {
+        # basalt's build geometry (granite_ext_client BASALT_* parameters);
+        # the default is the PRD default build (128 KiB, 8 ways, MSHR 8, victim 2)
+        'address': '0x040', 'default': '0x08008202', 'name': 'GEOM', 'offset': '0x040',
+        'size': 4, 'sw': 'r', 'type': 'reg',
+        'cache_kb': {'default': '0x080', 'offset': '31:20', 'sw': 'r', 'type': 'field'},
+        'ways': {'default': '0x08', 'offset': '19:12', 'sw': 'r', 'type': 'field'},
+        'mshr_count': {'default': '0x08', 'offset': '11:6', 'sw': 'r', 'type': 'field'},
+        'victim_depth': {'default': '0x02', 'offset': '5:0', 'sw': 'r', 'type': 'field'},
+    },
 }

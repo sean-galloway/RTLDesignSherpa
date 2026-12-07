@@ -1066,7 +1066,13 @@ module basalt_ctrl
                 r_ws_way[q] <= (w_act == A_HIT) ? w_hway : w_vw;
                 r_ws_vh[q]  <= (w_act == A_ALLOC) && w_vdirty;
                 r_ws_vi[q]  <= w_v_idx;
-                r_ws_go[q]  <= 1'b0;
+                // the copy may start at once when nothing holds it: no dirty
+                // victim to copy out first and no unfinished read-hit job on
+                // the {set, way} (the fence). Otherwise W_ARR sets go when
+                // they clear. Taking it here saves a cycle per write (the
+                // write stream's copy is the write port's bound).
+                r_ws_go[q]  <= !((w_act == A_ALLOC) && w_vdirty)
+                            && !f_fence(S, (w_act == A_HIT) ? w_hway : w_vw);
                 r_ws_k[q]   <= '0;
             end
             A_PASS: r_ws_st[q] <= W_ISSUE;

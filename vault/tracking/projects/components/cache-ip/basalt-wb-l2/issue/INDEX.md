@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/basalt-wb-l2 — issues
 
-**Next ID: ISSUE-006** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-007** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed: it resolves INTO a bug, a task, or a recorded no-action.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 4 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -21,6 +21,7 @@ by construction rather than by discipline.
 ## Open
 
 - **ISSUE-001** ([page](open/ISSUE-001.md)) — the MSHR, victim and write-response time bounds (PRD criterion 3, T6) are not yet proven by BMC at the formal geometry; k-induction (onyx ISSUE-003's route) or the rig latency tails. Filed 2026-12-02 from TASK-001 step 4
+- **ISSUE-006** ([page](open/ISSUE-006.md)) — allocating writes still take 11 cycles a line against the bypass's 8 at depth 4 and 16 (Genesys2 board 2026-12-06): each write holds one of two slots AW to B for 22 cycles; a third slot or slot-at-WLAST would reach 8. The copy-start trim (one cycle per write) is in. Filed 2026-12-06 from TASK-002
 
 ## Active
 

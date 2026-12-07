@@ -30,10 +30,30 @@
 //   - AXI_DATA_WIDTH: the harness's engine / host AXI width. 64 on this rig:
 //     basalt elaborates only at BUS_WIDTH 64 (basalt MAS 6.1).
 //   - AXI_ID_WIDTH / AXI_USER_WIDTH: the harness defaults (8 / 8).
-//   - basalt's geometry: basalt_top's defaults (the PRD default), as on
-//     rig (b); nothing here restates it.
+//   - BASALT_CACHE_KB / BASALT_WAYS / BASALT_MSHR_COUNT / BASALT_VICTIM_DEPTH:
+//     basalt's geometry, handed to granite_ext_client. gabbro's harness
+//     instantiates this module with no parameters, so the build sets them as
+//     defines of the same names (create_project.tcl, from the BASALT_* make
+//     variables); without a define each is the PRD default, except the
+//     victim buffer: 4 on this rig (basalt TASK-002 perf pass, 2026-12-06:
+//     over-capacity write passes 13-19% faster, +97 LUTs; 4 is basalt's
+//     maximum). The sim gate builds the same. The client's GEOM register
+//     (0x40) reports what was built.
 
 `timescale 1ns / 1ps
+
+`ifndef BASALT_CACHE_KB
+`define BASALT_CACHE_KB 128
+`endif
+`ifndef BASALT_WAYS
+`define BASALT_WAYS 8
+`endif
+`ifndef BASALT_MSHR_COUNT
+`define BASALT_MSHR_COUNT 8
+`endif
+`ifndef BASALT_VICTIM_DEPTH
+`define BASALT_VICTIM_DEPTH 4
+`endif
 
 module gabbro_ext_client #(
     parameter int AXI_DATA_WIDTH = 64,
@@ -41,7 +61,11 @@ module gabbro_ext_client #(
     parameter int AXI_USER_WIDTH = 8,
     parameter int IW             = AXI_ID_WIDTH,
     parameter int UW             = AXI_USER_WIDTH,
-    parameter int DW             = AXI_DATA_WIDTH
+    parameter int DW             = AXI_DATA_WIDTH,
+    parameter int BASALT_CACHE_KB     = `BASALT_CACHE_KB,
+    parameter int BASALT_WAYS         = `BASALT_WAYS,
+    parameter int BASALT_MSHR_COUNT   = `BASALT_MSHR_COUNT,
+    parameter int BASALT_VICTIM_DEPTH = `BASALT_VICTIM_DEPTH
 ) (
     input  logic           aclk,
     input  logic           aresetn,
@@ -152,7 +176,11 @@ module gabbro_ext_client #(
     granite_ext_client #(
         .AXI_DATA_WIDTH (AXI_DATA_WIDTH),
         .AXI_ID_WIDTH   (AXI_ID_WIDTH),
-        .AXI_USER_WIDTH (AXI_USER_WIDTH)
+        .AXI_USER_WIDTH (AXI_USER_WIDTH),
+        .BASALT_CACHE_KB     (BASALT_CACHE_KB),
+        .BASALT_WAYS         (BASALT_WAYS),
+        .BASALT_MSHR_COUNT   (BASALT_MSHR_COUNT),
+        .BASALT_VICTIM_DEPTH (BASALT_VICTIM_DEPTH)
     ) u_client (.*);
 
 endmodule : gabbro_ext_client

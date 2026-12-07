@@ -93,4 +93,9 @@ over three placements (sys 100 MHz, 0.200 ns budget;
 `build-gabbro/results/checker_rid_2026-12-06/`). First board run 2026-12-06
 (`build-gabbro/results/board_2026-12-06/`): smoke and all 30 A/B rows pass,
 0 mismatched beats; read speedups and the fixed-ID difference from rig (b)
-are in the book, Chapter 4.
+are in the book, Chapter 4. Perf pass the same evening
+(`build-gabbro/results/perf_2026-12-06/`): basalt's copy-start trim and a
+4-entry victim buffer (now this rig's default; geometry is set per build with
+`BASALT_CACHE_KB` / `_WAYS` / `_MSHR_COUNT` / `_VICTIM_DEPTH`, reported in
+the client's `GEOM` register). Over-capacity writes -13..-19%, fit writes
+-4.5%; three placements +0.565..+0.946 ns.

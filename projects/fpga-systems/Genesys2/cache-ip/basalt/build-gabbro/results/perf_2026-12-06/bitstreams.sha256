@@ -1,0 +1,4 @@
+6f064998b2391de5f296f003d8dfc713abd475914d8b69ca346f472af5cd2775  perf_v2: HEAD 8dc8f841e + GEOM plumbing, PRD geometry (victim 2), AltSpreadLogic_high (not kept)
+70ec84df679bac1dfe6c96a6615c8e710decf3a5b337c7781552ed103dd4bbe7  perf_v4: as perf_v2, victim 4 (not kept)
+f072028c7501794b4879347e08064b524ada820748e6120b7e376328514eaf5a  t_v4: + copy-start trim, victim 4, AltSpreadLogic_high = basalt_gabbro_tv4_2026-12-06.bit (the candidate)
+c212fc9cd25ea40abc71089a04678d027fc5c1a1145cc8bcbc338d0bdb4baa43  t_v4m16: + copy-start trim, victim 4, MSHR 16 (not kept)

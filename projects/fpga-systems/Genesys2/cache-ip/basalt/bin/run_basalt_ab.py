@@ -82,6 +82,16 @@ def gabbro_probe():
     return probe
 
 
+def _read_geom(drv) -> dict:
+    """basalt's build geometry from the client's GEOM register (0x40). A
+    bitstream from before GEOM existed reads 0 there: reported as None."""
+    raw = drv.bridge.read(basalt_env.CLIENT_BASE + 0x040)
+    if not raw:
+        return None
+    return {"cache_kb": (raw >> 20) & 0xFFF, "ways": (raw >> 12) & 0xFF,
+            "mshr_count": (raw >> 6) & 0x3F, "victim_depth": raw & 0x3F}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument("--board", default="genesys2")
@@ -149,10 +159,14 @@ def main(argv=None) -> int:
         "seed": DEFAULT_SEED, "sink": rows,
     }
     started = _dt.datetime.now()
+    geom = None
     try:
         report = runner.run(args.sequences, stop_on_fail=not args.keep_going)
+        geom = _read_geom(drv)
     finally:
         drv.close()
+    if geom:
+        print(f"[geom] basalt built at {geom}")
     print(report.summary())
     if "basalt_ab" in args.sequences:
         res_dir = basalt_env.results_dir()
@@ -162,7 +176,7 @@ def main(argv=None) -> int:
         with open(path, "w") as fh:
             json.dump({"board": args.board, "started": started.isoformat(timespec="seconds"),
                        "sequences": args.sequences, "ok": report.ok,
-                       "mon_classes": args.mon_classes,
+                       "mon_classes": args.mon_classes, "geom": geom,
                        "init": runner.ctx.results.get("init") and str(runner.ctx.results.get("init")),
                        "rows": rows}, fh, indent=1, default=str)
         print(f"[result] {path}")

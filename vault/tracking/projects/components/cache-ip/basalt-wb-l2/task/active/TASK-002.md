@@ -95,3 +95,50 @@ leveling, bitstream). The book (0.1, regenerated) has them in Chapter 4.
 
 Still open in this task: the larger-cache builds (CACHE_KB / WAYS /
 MSHR_COUNT above the PRD default) and A/B regions sized against them.
+
+## Perf pass (2026-12-06, evening)
+
+The Micro Architect asked for more bitstreams to tighten the design by
+finding and fixing minor perf issues. Every build came from a clean worktree
+of 8dc8f841e with only the cache-ip changes. The mem-ctrl area had
+uncommitted edits in flight in `mc_bank_head_records.sv` that broke lint;
+the clean worktrees kept them out.
+
+- **Geometry is now a build knob.** `granite_ext_client` takes
+  `BASALT_CACHE_KB` / `_WAYS` / `_MSHR_COUNT` / `_VICTIM_DEPTH`, defaulting
+  to the PRD geometry, so rig (b) is unchanged. `gabbro_ext_client` takes
+  them as defines, set by `create_project.tcl` and lint from the make
+  variables. The client's new `GEOM` register (0x40) reports them, and
+  `run_basalt_ab.py` records them in the result file. This is also the
+  plumbing the larger-cache builds below need.
+- **basalt copy-start trim** (`basalt_ctrl`): a write's `go` is set at its
+  verdict when no dirty victim and no fence hold the copy. Every copying
+  write is one cycle shorter (latency probe updated; MAS 2.6, 3.1 and 5
+  updated). basalt func 33/33, exit 0. Formal, the whole suite on the
+  regenerated flat netlist: init, all ten prove tasks, cover (24/24),
+  prove_cold and prove_cold_exokay PASS. cover_cold reached all 24 covers
+  (deepest `cp_long_pass_hold`, step 52) before the 1 h box stopped it on
+  the way to depth 64. Analysis of the remaining write bound: basalt ISSUE-006 (open).
+- **Board, four bitstreams, 30/30 rows each, 0 failed rows**
+  (`build-gabbro/results/perf_2026-12-06/`):
+  - baseline (victim 2) = the first run's cycles;
+  - victim 4: over-capacity writes -13..-19%, victim-full stalls nearly
+    gone, +97 LUTs;
+  - trim + victim 4: fit writes 2,832 to 2,704 (-4.5%);
+  - trim + victim 4 + MSHR 16: only the two over-capacity d16 counter read
+    rows (-6%, to the bypass) for +4,350 LUTs, so not adopted;
+  - victim 8 fails basalt's elaboration check (1 to 4).
+- **Adopted for this rig:** the trim and victim 4. `gabbro_ext_client`'s
+  default is now 4, so the sim gate builds what the board runs. Timing over
+  three placements: AltSpreadLogic_high +0.910, Explore +0.565,
+  ExtraNetDelay_high +0.946 ns (0.2 ns budget, 0 failing). Both rigs' sim
+  gates passed with exit 0 and no reruns (rig (b)'s and the Genesys2 gate on
+  the plumbing).
+- An infrastructure trap, not a design result: a fresh worktree lacks
+  scoria's generated `k7ddrphy_csr_map.txt`, which the host's leveling
+  reads. `init` then fails at once and every read after it is wrong. Copy
+  the generated directories into the worktree before a board run.
+
+Open from this pass: basalt ISSUE-006 (third write slot or slot-at-WLAST to
+reach 8 cycles a line), and whether the PRD default victim depth should move
+to 4 (the Micro Architect's call).

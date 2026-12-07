@@ -221,6 +221,40 @@ serves one ID's reads at 103-190 cycles each, so basalt's 11-cycle hits win
 1.89x. That is gabbro's behaviour on a single ID, measured here as the
 bypass baseline; it is not a basalt change.
 
+### Perf pass (2026-12-06, evening)
+
+Four bitstreams from the same clean tree, each run through all 30 rows, 0
+failed rows (`build-gabbro/results/perf_2026-12-06/`). Three ran on a fresh
+programming and passed every sequence. The victim-4 run reused a
+programming an aborted run had left, so its register walk found
+`MON_PERF_MASK` away from reset; its rows are unaffected (the directory's
+README).
+The baseline (victim 2) reproduces the first run's cycles exactly where the
+region fits and within 0.2% over capacity.
+
+| Build | Fit writes (16k, d4) | Over-capacity writes (1m, d4) | Over-capacity rd2 (1m, d16) |
+|---|---|---|---|
+| Baseline, victim 2 | 2,832 | 302,529 | 140,096 |
+| Victim 4 | 2,832 | 246,191 | 140,100 |
+| Copy-start trim + victim 4 (adopted) | 2,704 | 245,174 | 140,014 |
+| Trim + victim 4 + MSHR 16 | 2,704 | 245,168 | 131,121 |
+| Bypass (same run as the adopted build) | 2,167 | 138,169 | 131,109 |
+
+: basalt's cycles per pass, by build (bypass shown for scale)
+
+- **The copy-start trim** (basalt MAS 2.6) starts a write's copy at its
+  verdict when nothing holds it. Every write that copies is a cycle
+  shorter: the fit write passes go from 11.0 to 10.6 cycles a line, and
+  depth-1 writes from 26.0 to 25.0.
+- **Victim 4** removes nearly every victim-full stall over capacity
+  (15,068 to 252 at 1m depth 4). Write passes there run 13-19% faster.
+  Reads over capacity do not move: the fill and the victim drain both go
+  to DRAM.
+- **MSHR 16** brings the two over-capacity depth-16 counter-ID read rows to
+  the bypass, and nothing else. It is not adopted at +4,350 LUTs.
+- The write pass is still bound at about 11 cycles a line by basalt's two
+  write slots (basalt ISSUE-006, open).
+
 Rows, CSV and logs: `build-gabbro/results/basalt_ab_board_2026-12-06_20261206_185252.json`,
 `build-gabbro/results/board_2026-12-06/` (`csv/`, `smoke.log`, `ab.log`,
 the leveling result).

@@ -2351,7 +2351,7 @@ module basalt_ctrl (
 				r_ws_way[q] <= (w_act == 4'd2 ? w_hway : w_vw);
 				r_ws_vh[q] <= (w_act == 4'd3) && w_vdirty;
 				r_ws_vi[q] <= w_v_idx;
-				r_ws_go[q] <= 1'b0;
+				r_ws_go[q] <= !((w_act == 4'd3) && w_vdirty) && !f_fence(S, (w_act == 4'd2 ? w_hway : w_vw));
 				r_ws_k[q] <= 1'sb0;
 			end
 			4'd4: r_ws_st[q] <= 3'd4;

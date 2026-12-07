@@ -44,17 +44,21 @@ from .basalt_top_tb import BasaltTopTB, LINE, INCR, CACHE_WB
 #   mem_aw_b  memory's own AW to B at the master port (pass-through only)
 # Before ISSUE-002's early lookup a whole-line write hit took 21 / 13
 # (lookup after WLAST, then the copy) and a one-beat partial hit 7 / 6.
+# 2026-12-06 (basalt TASK-002 perf pass): a write's copy starts at its
+# verdict when no dirty victim and no fence holds it, one cycle sooner on
+# every write kind that copies (alloc 21 / 13, hit 13 / 5, partial 6 / 5
+# before; the stream 183).
 LATENCY = {
-    'wr_line_alloc': {'aw_b': 21, 'wl_b': 13},
-    'wr_line_hit':   {'aw_b': 13, 'wl_b': 5},
-    'wr_part_hit':   {'aw_b': 6,  'wl_b': 5},
+    'wr_line_alloc': {'aw_b': 20, 'wl_b': 12},
+    'wr_line_hit':   {'aw_b': 12, 'wl_b': 4},
+    'wr_part_hit':   {'aw_b': 5,  'wl_b': 4},
     'rd_line_hit':   {'ar_rl': 16},
     'wr_dev_pass':   {'aw_b': 21, 'wl_b': 13, 'mem_aw_b': 10},
     'rd_line_miss':  {'ar_rl': 21},
     # 16 allocating line writes, 4 writers: 351 with one write slot (each
-    # write to its B before the next AW), 183 with two (ISSUE-005); 128 of
-    # it is the 16 x 8 W beats themselves
-    'wr_alloc_stream': {'aw_b_total': 183},
+    # write to its B before the next AW), 183 with two (ISSUE-005), 175 with
+    # the copy starting at the verdict; 128 of it is the 16 x 8 W beats
+    'wr_alloc_stream': {'aw_b_total': 175},
 }
 STREAM_N = 16
 STREAM_Q = 4

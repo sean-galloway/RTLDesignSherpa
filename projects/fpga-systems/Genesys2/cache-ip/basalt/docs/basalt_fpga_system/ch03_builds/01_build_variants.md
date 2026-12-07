@@ -86,11 +86,29 @@ need the pack; nothing on this rig issues one.
 
 ## basalt's geometry
 
-basalt is built at `basalt_top`'s own defaults, the PRD default, as rig (b)
-builds it: 128 KiB, 8 ways, one bank, MSHR 8, a 2-entry victim buffer, LRU
-replacement, 64-byte lines, `USE_MONITOR` 1. The larger configurations this
-rig exists for are later builds; which of them move here is an open TASK-002
-item.
+basalt's geometry is set per build. `gabbro_ext_client` takes
+`BASALT_CACHE_KB`, `BASALT_WAYS`, `BASALT_MSHR_COUNT` and
+`BASALT_VICTIM_DEPTH` as defines, because gabbro's harness instantiates it
+with no parameters. `create_project.tcl` sets them from the make variables
+of the same names, and lint passes them too. The client's `GEOM` register
+(0x40: `[31:20]` cache KiB, `[19:12]` ways, `[11:6]` MSHRs, `[5:0]` victim
+entries) reports what was built, and `run_basalt_ab.py` records it in every
+result file.
+
+The rig's default is the PRD default except the victim buffer: 128 KiB,
+8 ways, one bank, MSHR 8, a **4-entry** victim buffer (basalt's maximum),
+LRU replacement, 64-byte lines, `USE_MONITOR` 1. Victim 4 came from the
+2026-12-06 perf pass (Chapter 4): over-capacity write passes run 13-19%
+faster for +97 LUTs. Rig (b) keeps 2. The larger configurations this rig
+exists for are later builds (`make bitstream BASALT_CACHE_KB=...`); which of
+them move here is an open TASK-002 item.
+
+| Knob | Values tried 2026-12-06 | Outcome |
+|---|---|---|
+| `BASALT_VICTIM_DEPTH` | 2, 4, 8 | 4 adopted; 8 fails basalt's elaboration check (1 to 4) |
+| `BASALT_MSHR_COUNT` | 8, 16 | 16 helps only the two over-capacity depth-16 counter-ID read rows (6%) for +4,350 LUTs; not adopted |
+
+: Geometry tried on the board
 
 ## The client's configuration CSRs are false paths
 
@@ -104,7 +122,29 @@ file is read only by this build, so gabbro's `timing.xdc` is unchanged.
 
 ## The bitstream
 
-The current build is from 2026-12-06 (Vivado 2025.1). It has the engines'
+### The tuned build (2026-12-06, evening)
+
+The current build adds basalt's copy-start trim (basalt ISSUE-006) and the
+4-entry victim buffer to the build below. It was built from a clean worktree
+of 8dc8f841e with only the cache-ip changes applied, so in-flight mem-ctrl
+edits stayed out. Kept as
+`build-gabbro/results/perf_2026-12-06/basalt_gabbro_tv4_2026-12-06.bit`
+(sha256 `f072028c...`, the `AltSpreadLogic_high` placement, run on the board).
+
+| Place directive | WNS (ns) | WHS (ns) | Worst setup path |
+|---|---|---|---|
+| AltSpreadLogic_high | +0.910 | +0.024 | reset synchronizer to the k7ddrphy reset |
+| Explore | +0.565 | +0.053 | reset recovery in the controller's read width converter; then basalt's data RAM address (+0.832) |
+| ExtraNetDelay_high | +0.946 | +0.038 | reset synchronizer to `u_led` |
+
+: The tuned build across three placements (sys 100 MHz, 0.200 ns setup uncertainty, 175,568 endpoints, TNS and THS 0)
+
+basalt is 8,831 LUTs and 5,785 FFs, against 8,734 and 5,669 for the same
+tree at victim 2.
+
+### The first build
+
+The first build is from 2026-12-06 (Vivado 2025.1). It has the engines'
 read checker matching R to AR by RID (rtl/amba BUG-043, Chapter 4). The same
 netlist was placed with three placer directives, one at a time, each routed
 with `Explore`. The directive is set through `PLACE_DIRECTIVE` in gabbro's

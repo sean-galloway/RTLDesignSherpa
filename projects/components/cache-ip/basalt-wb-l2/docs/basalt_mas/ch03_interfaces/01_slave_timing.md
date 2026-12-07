@@ -37,21 +37,21 @@
 
 **Write hit (ISSUE-002).** The AW is taken at cycle 0; the write is picked at 1 at the earliest, compared at 2 and decided (hit) at 3, while its W beats arrive from 1 to 8; each beat is written into the way the cycle after it is in; the hit's event goes out after `WLAST`, and `BRESP` follows the last array beat.
 
-**Allocating write.** The AW is taken at cycle 0; with W beats back to back the eighth is in at 8; the write is picked at 9, compared at 10 and decided at 11; with no victim and no fence the beats are written from 12 or 13 to 19 or 20 (if no fill holds the write port), and `BRESP` presents the cycle after the last.
+**Allocating write.** The AW is taken at cycle 0; with W beats back to back the eighth is in at 8; the write is picked at 9, compared at 10 and decided at 11; with no dirty victim and no fence the copy may start at the verdict, so the beats are written from 12 to 19 (later only if a fill holds the write port), and `BRESP` presents the cycle after the last. A dirty victim or a fence holds the copy until it clears.
 
 These are the RTL's paths at the default parameters, read from the design. `test_basalt_latency` measures them one transaction at a time with every BFM delay at 0 and memory's response delay at 1, and holds each to its count:
 
 | Transaction | Handshakes | Cycles |
 |---|---|---|
-| whole-line write hit | AW to B / last W to B | 13 / 5 (21 / 13 before ISSUE-002) |
-| one-beat partial write hit | AW to B / last W to B | 6 / 5 (7 / 6 before) |
-| whole-line write that allocates | AW to B / last W to B | 21 / 13 |
+| whole-line write hit | AW to B / last W to B | 12 / 4 (13 / 5 before the copy started at the verdict; 21 / 13 before ISSUE-002) |
+| one-beat partial write hit | AW to B / last W to B | 5 / 4 (6 / 5 before; 7 / 6 before ISSUE-002) |
+| whole-line write that allocates | AW to B / last W to B | 20 / 12 (21 / 13 before) |
 | Device write (walked, then passed through) | AW to B; memory's own AW to B | 21; 10 |
 | whole-line read hit | AR to the last R | 16 |
 | whole-line read miss | AR to the last R | 21 |
 
 : Table 3.2: Measured latency, one transaction at a time
 
-**Writes back to back (ISSUE-005).** The same test then sends 16 whole-line writes to cold lines from four writers at once. From the first AW to the last `BRESP` takes 183 cycles, about 11.4 a line, of which 8 a line are the W beats themselves. With one write slot it took 351 (about 22 a line), since each allocating write ran to its `BRESP` before the next AW was taken. With two (Chapter 2.6), the next write's beats come in and its lookup runs while the previous one is copied.
+**Writes back to back (ISSUE-005).** The same test then sends 16 whole-line writes to cold lines from four writers at once. From the first AW to the last `BRESP` takes 175 cycles, about 10.9 a line (183 before the copy started at the verdict, 2026-12-06), of which 8 a line are the W beats themselves. With one write slot it took 351 (about 22 a line), since each allocating write ran to its `BRESP` before the next AW was taken. With two (Chapter 2.6), the next write's beats come in and its lookup runs while the previous one is copied.
 
 The measured numbers on the rigs are PRD criterion 5's.
