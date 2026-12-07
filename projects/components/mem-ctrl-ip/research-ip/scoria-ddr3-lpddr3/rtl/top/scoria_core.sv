@@ -1058,6 +1058,7 @@ module scoria_core
         .FR_REF_EARLY      (1'b1),
         .FR_ANRE_LANE      (1'b1),
         .FR_PRE_HOLD_HIT   (1'b1),
+        .FR_FAST_CLASSIFY  (1'b1),        // TASK-010: the 100 MHz classify (cycle-identical)
         .PP_OPEN_DRAIN_ARM (1'b1),
         .FR_AP_DRAIN_OPEN  (1'b0),
         .FR_WR_STARVE      (512),

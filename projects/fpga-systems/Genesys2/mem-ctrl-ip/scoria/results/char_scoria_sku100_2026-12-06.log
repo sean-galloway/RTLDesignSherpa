@@ -1,0 +1,852 @@
+[char] txn_count 256000 exceeds 16-bit engine limit 65535; clamping (raise burst_len or run --char repeatedly for more cycles)
+[char 1/72] defaults/incremental_bl4
+[gabbro] DDR2 PHY tuple (memtype 0, wrlat 1, rden 1, rddata_delay 1) replaced by the k7ddrphy alignment at 100.00 MHz: cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1
+[gabbro] DDR3 JEDEC timings derived for 100.00 MHz (MT41J256M16), the DDR2 alignment kwargs {'t_rddata_en': 1, 'rddata_delay': 1, 't_phy_wrlat': 1, 'cmd_delay': 1, 'row_phase': 0} not used: {'tRCD': 1, 'tRP': 2, 'tRAS': 4, 'tRC': 5, 'tWR': 5, 'tRP_AP_RD': 1, 'tRP_AP_WR': 1, 'tRTP': 2, 'tRRD': 1, 'tFAW': 5, 'tRFC': 26, 'tREFI': 780, 'tCCD': 1, 'tWTR': 4, 'tRTW': 7}
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[gabbro] row lane ON (SCHED_POLICY.dual_issue), row commands on DFI phase 0
+[char 2/72] defaults/incremental_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/72] defaults/incremental_bl16
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/72] defaults/row_major_bl4
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 5/72] defaults/row_major_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 6/72] defaults/row_major_bl16
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 7/72] defaults/col_major_bl4
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 8/72] defaults/col_major_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 9/72] defaults/col_major_bl16
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 10/72] defaults/col_major_interleaved_bl4
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 11/72] defaults/col_major_interleaved_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 12/72] defaults/col_major_interleaved_bl16
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 13/72] defaults/col_major_bl8_multiid
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 14/72] defaults/col_major_bl8_gap
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 15/72] defaults/incremental_bl8_multiid
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 16/72] defaults/row_major_bl8_multiid
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 17/72] defaults/col_major_bl8_multiid
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 18/72] defaults/col_major_interleaved_bl8_multiid
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 19/72] open_page/incremental_bl4
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 20/72] open_page/incremental_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 21/72] open_page/incremental_bl16
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 22/72] open_page/row_major_bl4
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 23/72] open_page/row_major_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 24/72] open_page/row_major_bl16
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 25/72] open_page/col_major_bl4
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 26/72] open_page/col_major_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 27/72] open_page/col_major_bl16
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 28/72] open_page/col_major_interleaved_bl4
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 29/72] open_page/col_major_interleaved_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 30/72] open_page/col_major_interleaved_bl16
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 31/72] open_page/col_major_bl8_multiid
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 32/72] open_page/col_major_bl8_gap
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 33/72] open_page/incremental_bl8_multiid
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 34/72] open_page/row_major_bl8_multiid
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 35/72] open_page/col_major_bl8_multiid
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 36/72] open_page/col_major_interleaved_bl8_multiid
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 37/72] close_page/incremental_bl4
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 38/72] close_page/incremental_bl8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 39/72] close_page/incremental_bl16
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 40/72] close_page/row_major_bl4
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 41/72] close_page/row_major_bl8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 42/72] close_page/row_major_bl16
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 43/72] close_page/col_major_bl4
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 44/72] close_page/col_major_bl8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 45/72] close_page/col_major_bl16
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 46/72] close_page/col_major_interleaved_bl4
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 47/72] close_page/col_major_interleaved_bl8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 48/72] close_page/col_major_interleaved_bl16
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 49/72] close_page/col_major_bl8_multiid
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 50/72] close_page/col_major_bl8_gap
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 51/72] close_page/incremental_bl8_multiid
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 52/72] close_page/row_major_bl8_multiid
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 53/72] close_page/col_major_bl8_multiid
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 54/72] close_page/col_major_interleaved_bl8_multiid
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 55/72] bank_interleave/incremental_bl4
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 56/72] bank_interleave/incremental_bl8
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 57/72] bank_interleave/incremental_bl16
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 58/72] bank_interleave/row_major_bl4
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 59/72] bank_interleave/row_major_bl8
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 60/72] bank_interleave/row_major_bl16
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 61/72] bank_interleave/col_major_bl4
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 62/72] bank_interleave/col_major_bl8
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 63/72] bank_interleave/col_major_bl16
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 64/72] bank_interleave/col_major_interleaved_bl4
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 65/72] bank_interleave/col_major_interleaved_bl8
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 66/72] bank_interleave/col_major_interleaved_bl16
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 67/72] bank_interleave/col_major_bl8_multiid
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 68/72] bank_interleave/col_major_bl8_gap
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 69/72] bank_interleave/incremental_bl8_multiid
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 70/72] bank_interleave/row_major_bl8_multiid
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 71/72] bank_interleave/col_major_bl8_multiid
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 72/72] bank_interleave/col_major_interleaved_bl8_multiid
+[config bank_interleave] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+Connected to /dev/ttyUSB3 at 115200 baud
+[uart] low-latency mode on
+[level] applied /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/k7_leveling_100mhz.json
+[init] DDR3 waits for 100.00 MHz; changed none (the RDL resets are this clock)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1
+[build] DDR3 v1 dfi_rate=4 gear=2 bl=8 row=15 bank=3 axi=256b beat=64b dev=32b clk=100.00MHz; generators {'num_wr_gen': 4, 'num_rd_gen': 4, 'num_banks': 8, 'num_gen': 4}; geometry {'col_width': 10, 'bank_width': 3, 'row_width': 15, 'byte_offset': 2, 'axi_beat_bytes': 32, 'dram_burst_bytes': 32}
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         incremental_bl4            Y    4   0  fix    3045.5    3056.9    3200  95.5%    5.2%    3.6%    43.2  99.1%     0.04    2424     752    351.0  31.0%    refresh    44.1k
+defaults         incremental_bl8            Y    8   0  fix    3045.5    3056.7    3200  95.5%    9.4%    7.6%    51.6  99.1%     0.07    4850    1509    704.0  31.1%    refresh    53.7k
+defaults         incremental_bl16           Y   16   0  fix    3045.6    3056.8    3200  95.5%   19.1%   13.6%    68.4  99.1%     0.15    9701    3019   1408.0  31.1%    refresh    74.1k
+defaults         row_major_bl4              Y    4   0  fix    3047.9    3060.3    3200  95.6%    5.1%    3.7%    43.2  99.9%     0.01     352     352    351.0  99.7%    refresh    44.3k
+defaults         row_major_bl8              Y    8   0  fix    3048.2    3060.3    3200  95.6%    9.5%    7.4%    51.6  99.9%     0.01     704     704    703.0  99.9%    refresh    53.2k
+defaults         row_major_bl16             Y   16   0  fix    3048.2    3060.5    3200  95.6%   18.7%   14.0%    68.4  99.9%     0.02    1406    1406   1405.0  99.9%  banktimer    73.3k
+defaults         col_major_bl4              Y    4   0  fix    1115.9    1537.0    3200  48.0%    4.7%    3.5%    72.3  74.9%     1.00   65769     234    700.0   0.4% turnaround   249.1k
+defaults         col_major_bl8              Y    8   0  fix    1634.4    2044.2    3200  63.9%    9.7%    7.0%    72.4  87.4%     1.01   66287     752   1052.0   1.1% turnaround   258.3k
+defaults         col_major_bl16             Y   16   0  fix    2122.4    2450.5    3200  76.6%   15.9%   12.6%    85.0  93.6%     1.02   66999    1464   1756.0   2.2% turnaround   282.1k
+defaults         col_major_interleaved_bl4   Y    4   0  fix    3051.7    3052.1    3200  95.4%    5.2%    3.6%    43.3  74.6%     1.02   66676    2282    352.0   3.4%    refresh    43.9k
+defaults         col_major_interleaved_bl8   Y    8   0  fix    3052.1    3055.1    3200  95.5%    9.7%    7.1%    51.7  87.2%     1.03   67261    3452    704.0   5.1%    refresh    50.6k
+defaults         col_major_interleaved_bl16   Y   16   0  fix    3045.6    3058.7    3200  95.6%   18.8%   13.6%    68.4  93.6%     1.03   67611    4153   1407.0   6.1%  banktimer    71.3k
+defaults         col_major_bl8_multiid      Y    8   0 lfsr    1634.4    2044.1    3200  63.9%    9.7%    6.8%    72.4  87.4%     1.01   66287     752   1053.0   1.1% turnaround   259.8k
+defaults         col_major_bl8_gap          Y    8   8  fix    1505.9    1600.0    3200  50.0%    9.4%    7.0%   140.9  87.1%     1.03   67552    1009   1344.0   1.5% turnaround   430.1k
+defaults         incremental_bl8_multiid    Y    8   0 lfsr    2912.3    2923.7    3200  91.4%    9.4%    7.2%    54.3  99.1%     0.08    4936    2950    736.0  26.9%    refresh    67.0k
+defaults         row_major_bl8_multiid      Y    8   0 lfsr    3048.0    3060.3    3200  95.6%    9.4%    7.1%    51.6  99.9%     0.01     704     704    703.0  99.9%    refresh    53.0k
+defaults         col_major_bl8_multiid      Y    8   0 lfsr    1634.2    2044.2    3200  63.9%   10.5%    6.8%    72.4  87.4%     1.01   66286     751   1052.0   1.1% turnaround   260.5k
+defaults         col_major_interleaved_bl8_multiid   Y    8   0 lfsr    3052.1    3055.1    3200  95.5%   10.1%    6.8%    51.7  87.2%     1.03   67259    3448    704.0   5.1%    refresh    50.1k
+open_page        incremental_bl4            Y    4   0  fix    3045.4    3056.9    3200  95.5%    5.1%    3.6%    43.2  99.1%     0.04    2424     752    351.0  31.0%    refresh    41.3k
+open_page        incremental_bl8            Y    8   0  fix    3045.6    3056.7    3200  95.5%   10.5%    7.8%    51.6  99.1%     0.07    4850    1508    704.0  31.1%    refresh    49.9k
+open_page        incremental_bl16           Y   16   0  fix    3045.6    3056.9    3200  95.5%   18.7%   14.4%    68.4  99.1%     0.15    9699    3014   1407.0  31.1%  banktimer    73.9k
+open_page        row_major_bl4              Y    4   0  fix    3048.1    3059.9    3200  95.6%    4.7%    3.4%    43.2  99.9%     0.01     353     353    352.0 100.0%    refresh    44.5k
+open_page        row_major_bl8              Y    8   0  fix    3048.0    3060.3    3200  95.6%    9.9%    6.8%    51.5  99.9%     0.01     704     704    703.0 100.0%    refresh    54.5k
+open_page        row_major_bl16             Y   16   0  fix    3048.2    3060.4    3200  95.6%   18.7%   13.6%    68.3  99.9%     0.02    1407    1407   1406.0 100.0%    refresh    75.1k
+open_page        col_major_bl4              Y    4   0  fix    1115.9    1537.0    3200  48.0%    4.8%    3.5%    72.3  74.9%     1.00   65769     234    700.0   0.4% turnaround   248.3k
+open_page        col_major_bl8              Y    8   0  fix    1634.4    2044.2    3200  63.9%    9.4%    7.8%    72.4  87.4%     1.01   66288     753   1052.0   1.1% turnaround   258.5k
+open_page        col_major_bl16             Y   16   0  fix    2122.4    2450.5    3200  76.6%   15.7%   12.5%    85.0  93.6%     1.02   66999    1465   1756.0   2.2% turnaround   279.5k
+open_page        col_major_interleaved_bl4   Y    4   0  fix    3052.2    3051.7    3200  95.4%    4.8%    3.4%    43.4  74.6%     1.02   66679    2288    353.0   3.4%    refresh    42.6k
+open_page        col_major_interleaved_bl8   Y    8   0  fix    3052.1    3055.1    3200  95.5%    9.7%    6.8%    51.8  87.2%     1.03   67260    3450    704.0   5.1%    refresh    53.2k
+open_page        col_major_interleaved_bl16   Y   16   0  fix    3045.6    3058.8    3200  95.6%   19.1%   15.2%    68.4  93.6%     1.03   67608    4146   1406.0   6.1%  banktimer    69.0k
+open_page        col_major_bl8_multiid      Y    8   0 lfsr    1634.4    2044.2    3200  63.9%    9.5%    6.8%    72.4  87.4%     1.01   66287     752   1052.0   1.1% turnaround   260.3k
+open_page        col_major_bl8_gap          Y    8   8  fix    1505.9    1600.0    3200  50.0%    9.4%    6.9%   140.9  87.0%     1.04   68224    1345   1344.0   2.0% turnaround   431.0k
+open_page        incremental_bl8_multiid    Y    8   0 lfsr    2909.6    2920.9    3200  91.3%   10.3%    7.1%    54.4  99.1%     0.08    4933    1659    736.0  33.7%    refresh    68.6k
+open_page        row_major_bl8_multiid      Y    8   0 lfsr    3048.0    3060.5    3200  95.6%    9.4%    7.8%    51.6  99.9%     0.01     703     703    702.0 100.0%    refresh    51.9k
+open_page        col_major_bl8_multiid      Y    8   0 lfsr    1634.0    2044.2    3200  63.9%   10.3%    7.4%    72.4  87.4%     1.01   66286     751   1052.0   1.1% turnaround   259.3k
+open_page        col_major_interleaved_bl8_multiid   Y    8   0 lfsr    3052.3    3055.1    3200  95.5%    9.4%    7.6%    51.8  87.2%     1.03   67258    3446    704.0   5.1%    refresh    53.2k
+close_page       incremental_bl4            Y    4   0  fix    3048.1    3060.0    3200  95.6%    4.7%    3.4%    43.2  99.1%     0.04    2422     374    351.0  15.4%    refresh    40.7k
+close_page       incremental_bl8            Y    8   0  fix    3047.8    3060.0    3200  95.6%    9.4%    7.4%    51.6  99.1%     0.07    4847     751    703.0  15.5%    refresh    52.4k
+close_page       incremental_bl16           Y   16   0  fix    3048.0    3060.1    3200  95.6%   21.0%   14.2%    68.3  99.1%     0.15    9694    1502   1406.0  15.5%  banktimer    71.1k
+close_page       row_major_bl4              Y    4   0  fix    3047.9    3060.3    3200  95.6%    5.2%    3.4%    43.2  99.9%     0.01     352     351    351.0  99.7%    refresh    44.3k
+close_page       row_major_bl8              Y    8   0  fix    3048.0    3060.3    3200  95.6%    9.4%    7.5%    51.6  99.9%     0.01     704     703    703.0  99.9%    refresh    52.9k
+close_page       row_major_bl16             Y   16   0  fix    3048.2    3060.5    3200  95.6%   18.7%   13.8%    68.3  99.9%     0.02    1406    1405   1405.0  99.9%    refresh    74.8k
+close_page       col_major_bl4              Y    4   0  fix    1115.9    1536.9    3200  48.0%    4.7%    3.9%    72.3  74.9%     1.00   65770     235    700.0   0.4% turnaround   246.0k
+close_page       col_major_bl8              Y    8   0  fix    1634.4    2044.2    3200  63.9%   10.5%    7.3%    72.4  87.4%     1.01   66286     751   1052.0   1.1% turnaround   257.5k
+close_page       col_major_bl16             Y   16   0  fix    2122.4    2450.6    3200  76.6%   15.7%   11.9%    85.1  93.6%     1.02   66998    1463   1755.0   2.2% turnaround   282.0k
+close_page       col_major_interleaved_bl4   Y    4   0  fix    3051.8    3052.1    3200  95.4%    4.7%    3.6%    43.3  74.6%     1.02   66676    1141    352.0   1.7%    refresh    42.6k
+close_page       col_major_interleaved_bl8   Y    8   0  fix    3052.2    3055.1    3200  95.5%    9.4%    6.8%    51.8  87.2%     1.03   67258    1723    704.0   2.6%    refresh    53.9k
+close_page       col_major_interleaved_bl16   Y   16   0  fix    3045.6    3058.8    3200  95.6%   21.0%   14.8%    68.4  93.6%     1.03   67610    2075   1406.0   3.1%  banktimer    71.8k
+close_page       col_major_bl8_multiid      Y    8   0 lfsr    1634.4    2044.1    3200  63.9%    9.4%    6.8%    72.4  87.4%     1.01   66287     752   1053.0   1.1% turnaround   260.3k
+close_page       col_major_bl8_gap          Y    8   8  fix    1505.8    1600.0    3200  50.0%   10.5%    7.3%   140.9  82.1%     1.44   94091     672   1344.0   0.7% turnaround   431.1k
+close_page       incremental_bl8_multiid    Y    8   0 lfsr    2912.7    2925.4    3200  91.4%    9.7%    6.8%    54.4  99.1%     0.08    4935     836    735.0  16.9%    refresh    70.3k
+close_page       row_major_bl8_multiid      Y    8   0 lfsr    3048.0    3060.3    3200  95.6%    9.4%    6.8%    51.6  99.9%     0.01     704     703    703.0  99.9%    refresh    52.9k
+close_page       col_major_bl8_multiid      Y    8   0 lfsr    1633.6    2044.2    3200  63.9%   10.5%    7.7%    72.4  87.4%     1.01   66287     752   1052.0   1.1% turnaround   257.2k
+close_page       col_major_interleaved_bl8_multiid   Y    8   0 lfsr    3052.1    3055.1    3200  95.5%   10.1%    7.7%    51.8  87.2%     1.03   67262    1727    704.0   2.6%    refresh    50.1k
+bank_interleave  incremental_bl4            Y    4   0  fix    3022.1    3035.6    3200  94.9%    4.9%    3.5%    44.5  98.1%     0.07    4879    2818    354.0  57.8%    refresh    40.1k
+bank_interleave  incremental_bl8            Y    8   0  fix    3022.3    3035.8    3200  94.9%    9.7%    6.8%    53.0  98.1%     0.15    9746    5636    708.0  57.8%    refresh    53.2k
+bank_interleave  incremental_bl16           Y   16   0  fix    3021.7    3035.8    3200  94.9%   18.8%   14.0%    69.8  98.1%     0.30   19494   11286   1417.0  57.9%    refresh    72.4k
+bank_interleave  row_major_bl4              Y    4   0  fix    3019.3    3035.1    3200  94.8%    5.2%    3.5%    44.6  98.9%     0.04    2860    2840    355.0  99.3%    refresh    43.2k
+bank_interleave  row_major_bl8              Y    8   0  fix    3019.4    3035.8    3200  94.9%   10.5%    7.6%    53.0  98.9%     0.09    5684    5664    708.0  99.6%    refresh    50.9k
+bank_interleave  row_major_bl16             Y   16   0  fix    3019.4    3035.8    3200  94.9%   21.0%   13.6%    69.8  98.9%     0.17   11356   11336   1417.0  99.8%  banktimer    70.8k
+bank_interleave  col_major_bl4              Y    4   0  fix    1526.1    1751.6    3200  54.7%    4.9%    3.6%    64.8   0.0%     4.01  262755     615    614.0   0.2% turnaround   115.7k
+bank_interleave  col_major_bl8              Y    8   0  fix    2182.6    2186.5    3200  68.3%   10.3%    7.5%    67.2   0.0%     8.02  525264     984    984.0   0.2%    refresh    61.6k
+bank_interleave  col_major_bl16             Y   16   0  fix    2625.6    3041.3    3200  95.0%   16.1%   14.8%    69.6  49.3%     8.12  531830    7543   1414.0   1.4%  banktimer    70.9k
+bank_interleave  col_major_interleaved_bl4   Y    4   0  fix    2712.8    2958.3    3200  92.4%    4.7%    3.9%    44.2  87.0%     0.52   34140    1372    364.0   4.0%    refresh    41.6k
+bank_interleave  col_major_interleaved_bl8   Y    8   0  fix    2896.7    3036.3    3200  94.9%    9.4%    6.8%    52.9  86.5%     1.08   70805    5235    709.0   7.4%    refresh    53.6k
+bank_interleave  col_major_interleaved_bl16   Y   16   0  fix    2965.4    3035.8    3200  94.9%   18.7%   13.6%    69.8  92.7%     1.17   76529   10936   1417.0  14.3%    refresh    72.5k
+bank_interleave  col_major_bl8_multiid      Y    8   0 lfsr    2182.5    2192.7    3200  68.5%    9.5%    7.7%    67.1   0.0%     8.00  524280       0    981.0   0.0%    refresh    60.3k
+bank_interleave  col_major_bl8_gap          Y    8   8  fix    1505.9    1599.9    3200  50.0%   10.1%    7.3%   140.9   0.0%     8.01  524952     672   1345.0   0.1% turnaround   241.0k
+bank_interleave  incremental_bl8_multiid    Y    8   0 lfsr    3022.3    3035.6    3200  94.9%    9.4%    7.7%    53.0  98.1%     0.15    9756    5646    709.0  57.9%    refresh    50.9k
+bank_interleave  row_major_bl8_multiid      Y    8   0 lfsr    3019.5    3035.8    3200  94.9%    9.5%    7.0%    53.0  98.9%     0.09    5684    5664    708.0  99.6%    refresh    51.2k
+bank_interleave  col_major_bl8_multiid      Y    8   0 lfsr    2182.5    2186.5    3200  68.3%   10.3%    6.8%    67.2   0.0%     8.02  525264     984    984.0   0.2%    refresh    60.6k
+bank_interleave  col_major_interleaved_bl8_multiid   Y    8   0 lfsr    2896.7    3036.4    3200  94.9%    9.4%    7.3%    52.9  86.5%     1.08   70813    5234    708.0   7.4%    refresh    53.1k
+
+=== characterization summary (clk=100 MHz, 4 config(s)) ===
+[config: bank_interleave]
+  bl=4   rd BW  inc=  3035.6  row=  3035.1  col=  1751.6  col_ilv=  2958.3 MB/s  | page-penalty(col/inc)=57.7%  bank-recovery(ilv/col)=1.69x
+  bl=4   wr BW  inc=  3022.1  row=  3019.3  col=  1526.1  col_ilv=  2712.8 MB/s  | page-penalty(col/inc)=50.5%  bank-recovery(ilv/col)=1.78x
+    [FLAG] bl4 col: wr is 13% below the other direction (rd=1751.6 wr=1526.1) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl4: col_major STARVATION dominates (3.6% util) -- command-bound (ACT/PRE), not data-bound
+  bl=8   rd BW  inc=  3035.8  row=  3035.8  col=  2186.5  col_ilv=  3036.3 MB/s  | page-penalty(col/inc)=72.0%  bank-recovery(ilv/col)=1.39x
+  bl=8   wr BW  inc=  3022.3  row=  3019.4  col=  2182.6  col_ilv=  2896.7 MB/s  | page-penalty(col/inc)=72.2%  bank-recovery(ilv/col)=1.33x
+    [FLAG] bl8: col_major STARVATION dominates (7.5% util) -- command-bound (ACT/PRE), not data-bound
+  bl=16  rd BW  inc=  3035.8  row=  3035.8  col=  3041.3  col_ilv=  3035.8 MB/s  | page-penalty(col/inc)=100.2%  bank-recovery(ilv/col)=1.00x
+  bl=16  wr BW  inc=  3021.7  row=  3019.4  col=  2625.6  col_ilv=  2965.4 MB/s  | page-penalty(col/inc)=86.9%  bank-recovery(ilv/col)=1.13x
+    [FLAG] bl16 col: wr is 14% below the other direction (rd=3041.3 wr=2625.6) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl16: bank interleave gives no gain over same-bank thrash -- activates not pipelined across banks
+    [FLAG] bl16: col_major STARVATION dominates (14.8% util) -- command-bound (ACT/PRE), not data-bound
+[config: close_page]   <- experiment REFERENCE CORNER (close-page), NOT the shipping default; hardware defaults to OPEN page
+  bl=4   rd BW  inc=  3060.0  row=  3060.3  col=  1536.9  col_ilv=  3052.1 MB/s  | page-penalty(col/inc)=50.2%  bank-recovery(ilv/col)=1.99x
+  bl=4   wr BW  inc=  3048.1  row=  3047.9  col=  1115.9  col_ilv=  3051.8 MB/s  | page-penalty(col/inc)=36.6%  bank-recovery(ilv/col)=2.73x
+    [FLAG] bl4 col: wr is 27% below the other direction (rd=1536.9 wr=1115.9) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl4: col_major STARVATION dominates (3.9% util) -- command-bound (ACT/PRE), not data-bound
+  bl=8   rd BW  inc=  3060.0  row=  3060.3  col=  2044.2  col_ilv=  3055.1 MB/s  | page-penalty(col/inc)=66.8%  bank-recovery(ilv/col)=1.49x
+  bl=8   wr BW  inc=  3047.8  row=  3048.0  col=  1634.4  col_ilv=  3052.2 MB/s  | page-penalty(col/inc)=53.6%  bank-recovery(ilv/col)=1.87x
+    [FLAG] bl8 col: wr is 20% below the other direction (rd=2044.2 wr=1634.4) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8: col_major STARVATION dominates (7.3% util) -- command-bound (ACT/PRE), not data-bound
+  bl=16  rd BW  inc=  3060.1  row=  3060.5  col=  2450.6  col_ilv=  3058.8 MB/s  | page-penalty(col/inc)=80.1%  bank-recovery(ilv/col)=1.25x
+  bl=16  wr BW  inc=  3048.0  row=  3048.2  col=  2122.4  col_ilv=  3045.6 MB/s  | page-penalty(col/inc)=69.6%  bank-recovery(ilv/col)=1.43x
+    [FLAG] bl16 col: wr is 13% below the other direction (rd=2450.6 wr=2122.4) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl16: col_major STARVATION dominates (11.9% util) -- command-bound (ACT/PRE), not data-bound
+[config: defaults]
+  bl=4   rd BW  inc=  3056.9  row=  3060.3  col=  1537.0  col_ilv=  3052.1 MB/s  | page-penalty(col/inc)=50.3%  bank-recovery(ilv/col)=1.99x
+  bl=4   wr BW  inc=  3045.5  row=  3047.9  col=  1115.9  col_ilv=  3051.7 MB/s  | page-penalty(col/inc)=36.6%  bank-recovery(ilv/col)=2.73x
+    [FLAG] bl4 col: wr is 27% below the other direction (rd=1537.0 wr=1115.9) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl4: col_major STARVATION dominates (3.5% util) -- command-bound (ACT/PRE), not data-bound
+  bl=8   rd BW  inc=  3056.7  row=  3060.3  col=  2044.2  col_ilv=  3055.1 MB/s  | page-penalty(col/inc)=66.9%  bank-recovery(ilv/col)=1.49x
+  bl=8   wr BW  inc=  3045.5  row=  3048.2  col=  1634.4  col_ilv=  3052.1 MB/s  | page-penalty(col/inc)=53.7%  bank-recovery(ilv/col)=1.87x
+    [FLAG] bl8 col: wr is 20% below the other direction (rd=2044.2 wr=1634.4) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8: col_major STARVATION dominates (7.0% util) -- command-bound (ACT/PRE), not data-bound
+  bl=16  rd BW  inc=  3056.8  row=  3060.5  col=  2450.5  col_ilv=  3058.7 MB/s  | page-penalty(col/inc)=80.2%  bank-recovery(ilv/col)=1.25x
+  bl=16  wr BW  inc=  3045.6  row=  3048.2  col=  2122.4  col_ilv=  3045.6 MB/s  | page-penalty(col/inc)=69.7%  bank-recovery(ilv/col)=1.44x
+    [FLAG] bl16 col: wr is 13% below the other direction (rd=2450.5 wr=2122.4) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl16: col_major STARVATION dominates (12.6% util) -- command-bound (ACT/PRE), not data-bound
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+  bl=4   rd BW  inc=  3056.9  row=  3059.9  col=  1537.0  col_ilv=  3051.7 MB/s  | page-penalty(col/inc)=50.3%  bank-recovery(ilv/col)=1.99x
+  bl=4   wr BW  inc=  3045.4  row=  3048.1  col=  1115.9  col_ilv=  3052.2 MB/s  | page-penalty(col/inc)=36.6%  bank-recovery(ilv/col)=2.74x
+    [FLAG] bl4 col: wr is 27% below the other direction (rd=1537.0 wr=1115.9) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl4: col_major STARVATION dominates (3.5% util) -- command-bound (ACT/PRE), not data-bound
+  bl=8   rd BW  inc=  3056.7  row=  3060.3  col=  2044.2  col_ilv=  3055.1 MB/s  | page-penalty(col/inc)=66.9%  bank-recovery(ilv/col)=1.49x
+  bl=8   wr BW  inc=  3045.6  row=  3048.0  col=  1634.4  col_ilv=  3052.1 MB/s  | page-penalty(col/inc)=53.7%  bank-recovery(ilv/col)=1.87x
+    [FLAG] bl8 col: wr is 20% below the other direction (rd=2044.2 wr=1634.4) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8: col_major STARVATION dominates (7.8% util) -- command-bound (ACT/PRE), not data-bound
+  bl=16  rd BW  inc=  3056.9  row=  3060.4  col=  2450.5  col_ilv=  3058.8 MB/s  | page-penalty(col/inc)=80.2%  bank-recovery(ilv/col)=1.25x
+  bl=16  wr BW  inc=  3045.6  row=  3048.2  col=  2122.4  col_ilv=  3045.6 MB/s  | page-penalty(col/inc)=69.7%  bank-recovery(ilv/col)=1.43x
+    [FLAG] bl16 col: wr is 13% below the other direction (rd=2450.5 wr=2122.4) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl16: col_major STARVATION dominates (12.5% util) -- command-bound (ACT/PRE), not data-bound
+cross-config BW @ bl=8, BOTH directions (MB/s; ratio vs baseline):
+  incremental            rd  bank_interleave=3036(0.99x)  close_page=3060(1.00x)  defaults=3057(1.00x)  open_page=3057(1.00x)
+  incremental            wr  bank_interleave=3022(0.99x)  close_page=3048(1.00x)  defaults=3045(1.00x)  open_page=3046(1.00x)
+  row_major              rd  bank_interleave=3036(0.99x)  close_page=3060(1.00x)  defaults=3060(1.00x)  open_page=3060(1.00x)
+  row_major              wr  bank_interleave=3019(0.99x)  close_page=3048(1.00x)  defaults=3048(1.00x)  open_page=3048(1.00x)
+      [FLAG] reads and writes prefer DIFFERENT configs here (rd->close_page, wr->defaults); a single recommendation drawn from one direction would be wrong for the other
+  col_major              rd  bank_interleave=2187(1.07x)  close_page=2044(1.00x)  defaults=2044(1.00x)  open_page=2044(1.00x)
+  col_major              wr  bank_interleave=2183(1.34x)  close_page=1634(1.00x)  defaults=1634(1.00x)  open_page=1634(1.00x)
+      -> best wr: bank_interleave (1.34x baseline) mitigates this pattern
+  col_major_interleaved  rd  bank_interleave=3036(0.99x)  close_page=3055(1.00x)  defaults=3055(1.00x)  open_page=3055(1.00x)
+  col_major_interleaved  wr  bank_interleave=2897(0.95x)  close_page=3052(1.00x)  defaults=3052(1.00x)  open_page=3052(1.00x)
+[NOTE] utilization is observation-latency-dominated at this run size (meter window >> timer run) -- treat rd/wr util as unreliable; bandwidth (timer-based) is fine. Raise --char-scale (~1000 on the board) for meaningful util.
+[stalls] 873563205 stalled cycles over 72 points, 1.0% DRAM-bound -- noreq=99.0% turnaround=0.4% refresh=0.3% banktimer=0.3% actlimit=0.0% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+72/72 points passed integrity
+[csv] every: 72 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100_every_2026-12-06.csv
+[char 1/9] defaults/mixed_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[gabbro] 8-byte-beat engine programs (the DDR2 window builders) are issued as the same bytes in 32-byte beats
+[char 2/9] defaults/row_thrash_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/9] defaults/random_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/9] open_page/mixed_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 5/9] open_page/row_thrash_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 6/9] open_page/random_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 7/9] close_page/mixed_bl8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 8/9] close_page/row_thrash_bl8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 9/9] close_page/random_bl8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         mixed_bl8                  Y   32   0  fix    1180.2    1321.2     800 165.1%   20.5%   20.5%     0.0      -        -       -       -        -      -          -        -
+defaults         row_thrash_bl8             Y   32   0  fix    2940.6    3038.1     800 379.8%   19.7%   14.6%    52.9  74.1%     8.29  265293    9284   1383.0   3.5%  banktimer    68.8k
+defaults         random_bl8                 Y   32   0  fix    2182.5    2192.8     800 274.1%   17.1%   13.1%    67.1   0.0%    32.00 1024000       0   1916.0   0.0%  banktimer    86.6k
+open_page        mixed_bl8                  Y   32   0  fix    1490.9    2084.4     800 260.6%   25.7%   25.7%     0.0      -        -       -       -        -      -          -        -
+open_page        row_thrash_bl8             Y   32   0  fix    3052.3    3056.9     800 382.1%   20.5%   14.0%    51.7  87.2%     4.09  130944    5888   1374.0   4.5%  banktimer    69.6k
+open_page        random_bl8                 Y   32   0  fix    2865.7    2930.2     800 366.3%   18.6%   14.0%    55.0  87.5%     3.99  127578   11551   1434.0   9.1%  banktimer   101.9k
+close_page       mixed_bl8                  Y   32   0  fix    1490.6    2067.7     800 258.5%   26.2%   26.2%     0.0      -        -       -       -        -      -          -        -
+close_page       row_thrash_bl8             Y   32   0  fix    3052.2    3056.9     800 382.1%   18.3%   13.7%    51.7  87.2%     4.09  130943    2943   1374.0   2.2%    refresh    71.4k
+close_page       random_bl8                 Y   32   0  fix    2778.6    2994.5     800 374.3%   19.7%   14.6%    53.7  87.3%     4.08  130413    2413   1403.0   1.9%  banktimer    83.2k
+
+=== characterization summary (clk=100 MHz, 3 config(s)) ===
+[config: close_page]   <- experiment REFERENCE CORNER (close-page), NOT the shipping default; hardware defaults to OPEN page
+[config: defaults]
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+cross-config BW @ bl=32, BOTH directions (MB/s; ratio vs baseline):
+[NOTE] utilization is observation-latency-dominated at this run size (meter window >> timer run) -- treat rd/wr util as unreliable; bandwidth (timer-based) is fine. Raise --char-scale (~1000 on the board) for meaningful util.
+[stalls] 67165362 stalled cycles over 6 points, 0.7% DRAM-bound -- noreq=99.3% banktimer=0.4% refresh=0.3% turnaround=0.0% actlimit=0.0% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+9/9 points passed integrity
+[csv] windows: 9 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100_windows_2026-12-06.csv
+[char 1/48] defaults/half_pair_thr1
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 2/48] defaults/half_pair_thr2
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/48] defaults/half_pair_thr3
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/48] defaults/half_pair_thr4
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 5/48] defaults/half_pair_thr5
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 6/48] defaults/half_pair_thr6
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 7/48] defaults/half_pair_thr7
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 8/48] defaults/half_pair_thr8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 9/48] defaults/half_oct_thr1
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 10/48] defaults/half_oct_thr2
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 11/48] defaults/half_oct_thr3
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 12/48] defaults/half_oct_thr4
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 13/48] defaults/half_oct_thr5
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 14/48] defaults/half_oct_thr6
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 15/48] defaults/half_oct_thr7
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 16/48] defaults/half_oct_thr8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 17/48] close_page/half_pair_thr1
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 18/48] close_page/half_pair_thr2
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 19/48] close_page/half_pair_thr3
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 20/48] close_page/half_pair_thr4
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 21/48] close_page/half_pair_thr5
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 22/48] close_page/half_pair_thr6
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 23/48] close_page/half_pair_thr7
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 24/48] close_page/half_pair_thr8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 25/48] close_page/half_oct_thr1
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 26/48] close_page/half_oct_thr2
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 27/48] close_page/half_oct_thr3
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 28/48] close_page/half_oct_thr4
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 29/48] close_page/half_oct_thr5
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 30/48] close_page/half_oct_thr6
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 31/48] close_page/half_oct_thr7
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 32/48] close_page/half_oct_thr8
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 33/48] open_page/half_pair_thr1
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 34/48] open_page/half_pair_thr2
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 35/48] open_page/half_pair_thr3
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 36/48] open_page/half_pair_thr4
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 37/48] open_page/half_pair_thr5
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 38/48] open_page/half_pair_thr6
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 39/48] open_page/half_pair_thr7
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 40/48] open_page/half_pair_thr8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 41/48] open_page/half_oct_thr1
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 42/48] open_page/half_oct_thr2
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 43/48] open_page/half_oct_thr3
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 44/48] open_page/half_oct_thr4
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 45/48] open_page/half_oct_thr5
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 46/48] open_page/half_oct_thr6
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 47/48] open_page/half_oct_thr7
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 48/48] open_page/half_oct_thr8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         half_pair_thr1             Y    1   0  cnt    1488.8    1493.8    1600  93.4%    0.8%    0.6%    30.8  99.5%     0.01     171     112     44.0  37.4%    refresh    30.1k
+defaults         half_pair_thr2             Y    1   0  cnt    1519.7    1524.6    1600  95.3%    1.5%    1.0%    37.0  99.3%     0.01     425     352     86.0  82.4%    refresh    33.4k
+defaults         half_pair_thr3             Y    1   0  cnt    1516.9    1521.5    1600  95.1%    2.3%    1.6%    37.0  99.2%     0.02     767     767    129.0  99.6%    refresh    31.2k
+defaults         half_pair_thr4             Y    1   0  cnt    1515.6    1519.1    1600  94.9%    3.0%    2.1%    37.5  99.1%     0.04    1201    1077    173.0  89.3%    refresh    33.8k
+defaults         half_pair_thr5             Y    1   0  cnt    1515.6    1519.0    1600  94.9%    3.2%    2.2%    37.5  99.1%     0.04    1199    1075    173.0  89.3%    refresh    33.0k
+defaults         half_pair_thr6             Y    1   0  cnt    1515.6    1519.6    1600  95.0%    3.2%    2.1%    37.5  99.1%     0.04    1189    1065    172.0  89.2%    refresh    32.5k
+defaults         half_pair_thr7             Y    1   0  cnt    1515.6    1519.1    1600  94.9%    3.0%    2.2%    37.5  99.1%     0.04    1193    1069    173.0  89.3%    refresh    32.3k
+defaults         half_pair_thr8             Y    1   0  cnt    1515.6    1519.2    1600  94.9%    3.1%    2.0%    37.5  99.1%     0.04    1188    1064    173.0  89.2%    refresh    34.8k
+defaults         half_oct_thr1              Y    1   0  cnt    1488.7    1493.8    1600  93.4%    0.8%    0.6%    30.8  99.5%     0.01     172     116     44.0  40.7%    refresh    29.6k
+defaults         half_oct_thr2              Y    1   0  cnt    1519.6    1524.7    1600  95.3%    1.5%    1.1%    37.0  99.3%     0.01     422     344     86.0  81.0%    refresh    29.5k
+defaults         half_oct_thr3              Y    1   0  cnt    1516.8    1521.4    1600  95.1%    2.4%    1.7%    37.0  99.2%     0.02     765     765    129.0  99.6%    refresh    33.5k
+defaults         half_oct_thr4              Y    1   0  cnt    1515.7    1519.2    1600  94.9%    3.2%    2.2%    37.5  99.1%     0.04    1191    1067    173.0  89.3%    refresh    32.8k
+defaults         half_oct_thr5              Y    1   0  cnt    1515.6    1519.5    1600  95.0%    3.1%    2.2%    37.5  99.1%     0.04    1195    1071    172.0  89.3%    refresh    32.5k
+defaults         half_oct_thr6              Y    1   0  cnt    1515.2    1519.1    1600  94.9%    2.8%    2.2%    37.5  99.1%     0.04    1193    1069    173.0  89.3%    refresh    33.3k
+defaults         half_oct_thr7              Y    1   0  cnt    1515.8    1519.1    1600  94.9%    3.0%    2.0%    37.5  99.1%     0.04    1193    1069    173.0  89.3%    refresh    35.6k
+defaults         half_oct_thr8              Y    1   0  cnt    1515.6    1519.1    1600  94.9%    2.8%    2.2%    37.5  99.1%     0.04    1195    1071    173.0  89.3%    refresh    33.6k
+close_page       half_pair_thr1             Y    1   0  cnt    1488.5    1493.6    1600  93.4%    0.8%    0.6%    30.8  99.5%     0.01     171      46     44.0  26.9%    refresh    30.0k
+close_page       half_pair_thr2             Y    1   0  cnt    1522.4    1528.5    1600  95.5%    1.6%    1.1%    36.9  99.3%     0.01     426     176     86.0  41.3%    refresh    30.6k
+close_page       half_pair_thr3             Y    1   0  cnt    1520.1    1526.3    1600  95.4%    2.2%    1.5%    37.0  99.2%     0.02     764     389    129.0  50.9%    refresh    34.8k
+close_page       half_pair_thr4             Y    1   0  cnt    1516.6    1525.4    1600  95.3%    3.3%    2.0%    37.3  99.1%     0.04    1190     690    172.0  58.0%    refresh    34.7k
+close_page       half_pair_thr5             Y    1   0  cnt    1516.6    1525.3    1600  95.3%    2.8%    2.2%    37.3  99.1%     0.04    1192     692    172.0  58.1%    refresh    32.3k
+close_page       half_pair_thr6             Y    1   0  cnt    1516.9    1525.4    1600  95.3%    3.0%    2.2%    37.4  99.1%     0.04    1191     691    172.0  58.0%    refresh    32.9k
+close_page       half_pair_thr7             Y    1   0  cnt    1516.6    1525.4    1600  95.3%    2.8%    2.1%    37.4  99.1%     0.04    1191     691    172.0  58.0%    refresh    34.9k
+close_page       half_pair_thr8             Y    1   0  cnt    1516.7    1525.4    1600  95.3%    2.8%    2.0%    37.4  99.1%     0.04    1189     689    172.0  57.9%    refresh    36.2k
+close_page       half_oct_thr1              Y    1   0  cnt    1488.8    1493.8    1600  93.4%    0.8%    0.5%    30.8  99.5%     0.01     172      46     44.0  26.7%    refresh    32.8k
+close_page       half_oct_thr2              Y    1   0  cnt    1522.3    1528.5    1600  95.5%    1.4%    1.0%    36.9  99.3%     0.01     424     174     86.0  41.0%    refresh    33.4k
+close_page       half_oct_thr3              Y    1   0  cnt    1520.6    1526.3    1600  95.4%    2.2%    1.7%    37.0  99.2%     0.02     768     393    129.0  51.2%    refresh    30.7k
+close_page       half_oct_thr4              Y    1   0  cnt    1516.2    1525.4    1600  95.3%    3.3%    2.0%    37.4  99.1%     0.04    1189     689    172.0  57.9%    refresh    34.7k
+close_page       half_oct_thr5              Y    1   0  cnt    1516.2    1525.0    1600  95.3%    2.8%    2.0%    37.4  99.1%     0.04    1194     694    173.0  58.1%    refresh    35.2k
+close_page       half_oct_thr6              Y    1   0  cnt    1516.6    1525.2    1600  95.3%    3.0%    2.0%    37.4  99.1%     0.04    1192     692    172.0  58.1%    refresh    32.9k
+close_page       half_oct_thr7              Y    1   0  cnt    1516.7    1525.0    1600  95.3%    3.1%    2.1%    37.4  99.1%     0.04    1196     696    173.0  58.2%    refresh    36.2k
+close_page       half_oct_thr8              Y    1   0  cnt    1516.6    1525.4    1600  95.3%    2.8%    1.9%    37.4  99.1%     0.04    1191     691    172.0  58.0%    refresh    36.2k
+open_page        half_pair_thr1             Y    1   0  cnt    1488.0    1493.0    1600  93.3%    0.7%    0.5%    30.9  99.5%     0.01     170      90     44.0  52.9%    refresh    31.0k
+open_page        half_pair_thr2             Y    1   0  cnt    1519.6    1524.7    1600  95.3%    1.6%    1.1%    36.9  99.3%     0.01     422     344     86.0  81.3%    refresh    30.0k
+open_page        half_pair_thr3             Y    1   0  cnt    1516.0    1521.0    1600  95.1%    2.2%    1.6%    37.1  99.2%     0.02     767     767    130.0 100.0%    refresh    32.3k
+open_page        half_pair_thr4             Y    1   0  cnt    1515.7    1519.1    1600  94.9%    3.2%    2.1%    37.5  99.1%     0.04    1197    1073    173.0  89.6%    refresh    34.1k
+open_page        half_pair_thr5             Y    1   0  cnt    1515.6    1519.1    1600  94.9%    2.9%    2.0%    37.5  99.1%     0.04    1193    1069    173.0  89.6%    refresh    35.4k
+open_page        half_pair_thr6             Y    1   0  cnt    1515.6    1519.6    1600  95.0%    3.2%    2.1%    37.5  99.1%     0.04    1185    1061    172.0  89.5%    refresh    35.3k
+open_page        half_pair_thr7             Y    1   0  cnt    1515.1    1519.1    1600  94.9%    3.1%    2.0%    37.5  99.1%     0.04    1193    1069    173.0  89.6%    refresh    36.4k
+open_page        half_pair_thr8             Y    1   0  cnt    1514.9    1519.2    1600  94.9%    3.0%    2.2%    37.5  99.1%     0.04    1191    1067    173.0  89.6%    refresh    35.1k
+open_page        half_oct_thr1              Y    1   0  cnt    1487.9    1492.9    1600  93.3%    0.7%    0.5%    30.9  99.5%     0.01     173      96     44.0  54.3%    refresh    31.0k
+open_page        half_oct_thr2              Y    1   0  cnt    1519.4    1524.2    1600  95.3%    1.6%    1.1%    37.0  99.3%     0.01     426     352     86.0  82.4%    refresh    30.8k
+open_page        half_oct_thr3              Y    1   0  cnt    1516.2    1521.4    1600  95.1%    2.4%    1.7%    37.0  99.2%     0.02     764     764    129.0 100.0%    refresh    31.4k
+open_page        half_oct_thr4              Y    1   0  cnt    1515.1    1519.2    1600  94.9%    2.9%    2.2%    37.5  99.1%     0.04    1189    1065    173.0  89.6%    refresh    34.1k
+open_page        half_oct_thr5              Y    1   0  cnt    1515.2    1519.2    1600  94.9%    2.9%    2.2%    37.5  99.1%     0.04    1192    1068    173.0  89.6%    refresh    33.8k
+open_page        half_oct_thr6              Y    1   0  cnt    1515.7    1519.0    1600  94.9%    2.8%    2.0%    37.5  99.1%     0.04    1203    1079    173.0  89.7%    refresh    36.1k
+open_page        half_oct_thr7              Y    1   0  cnt    1515.4    1519.1    1600  94.9%    3.0%    2.1%    37.5  99.1%     0.04    1199    1075    173.0  89.7%    refresh    34.6k
+open_page        half_oct_thr8              Y    1   0  cnt    1515.6    1519.5    1600  95.0%    2.8%    2.0%    37.5  99.1%     0.04    1193    1069    172.0  89.6%    refresh    32.2k
+
+=== characterization summary (clk=100 MHz, 3 config(s)) ===
+[config: close_page]   <- experiment REFERENCE CORNER (close-page), NOT the shipping default; hardware defaults to OPEN page
+[config: defaults]
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+cross-config BW @ bl=1, BOTH directions (MB/s; ratio vs baseline):
+[NOTE] utilization is observation-latency-dominated at this run size (meter window >> timer run) -- treat rd/wr util as unreliable; bandwidth (timer-based) is fine. Raise --char-scale (~1000 on the board) for meaningful util.
+[stalls] 542643718 stalled cycles over 48 points, 0.3% DRAM-bound -- noreq=99.7% refresh=0.3% banktimer=0.0% turnaround=0.0% actlimit=0.0% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+48/48 points passed integrity
+[csv] half_threads: 48 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100_half_threads_2026-12-06.csv
+[char 1/12] defaults/half_pair
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 2/12] defaults/half_oct
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/12] defaults/half_pair_sweep
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/12] defaults/half_oct_sweep
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 5/12] close_page/half_pair
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 6/12] close_page/half_oct
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 7/12] close_page/half_pair_sweep
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 8/12] close_page/half_oct_sweep
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 9/12] open_page/half_pair
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 10/12] open_page/half_oct
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 11/12] open_page/half_pair_sweep
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 12/12] open_page/half_oct_sweep
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         half_pair                  Y    1   0  cnt    1488.4    1493.6    1600  93.4%    0.7%    0.5%    30.8  99.5%     0.01     170     115     44.0  38.2%    refresh    32.0k
+defaults         half_oct                   Y    1   0  cnt    1488.5    1495.2    1600  93.4%    0.7%    0.5%    30.8  99.5%     0.01     169     110     43.0  37.9%    refresh    32.4k
+defaults         half_pair_sweep            Y    1   0  cnt     290.9     355.5    1600  22.2%    0.8%    0.6%   121.4  98.1%     0.02     609     487    184.0  49.6% turnaround   100.0k
+defaults         half_oct_sweep             Y    1   0  cnt     290.9     355.5    1600  22.2%    0.8%    0.5%   121.4  98.1%     0.02     610     489    185.0  49.3% turnaround   103.7k
+close_page       half_pair                  Y    1   0  cnt    1488.5    1494.0    1600  93.4%    0.7%    0.5%    30.8  99.5%     0.01     171      45     44.0  26.3%    refresh    33.1k
+close_page       half_oct                   Y    1   0  cnt    1487.3    1493.8    1600  93.4%    0.8%    0.5%    30.8  99.5%     0.01     172      46     44.0  26.7%    refresh    33.3k
+close_page       half_pair_sweep            Y    1   0  cnt     290.9     355.5    1600  22.2%    0.8%    0.5%   121.4  52.0%     0.48   15369       2    184.0   0.0% turnaround   106.3k
+close_page       half_oct_sweep             Y    1   0  cnt     290.9     355.5    1600  22.2%    0.8%    0.5%   121.4  52.0%     0.48   15369     127    184.0   0.8% turnaround   106.8k
+open_page        half_pair                  Y    1   0  cnt    1487.7    1492.8    1600  93.3%    0.8%    0.6%    30.9  99.5%     0.01     171      92     44.0  53.8%    refresh    30.7k
+open_page        half_oct                   Y    1   0  cnt    1487.8    1493.1    1600  93.3%    0.7%    0.5%    30.8  99.5%     0.01     170      90     44.0  52.9%    refresh    32.3k
+open_page        half_pair_sweep            Y    1   0  cnt     290.9     355.5    1600  22.2%    0.8%    0.6%   121.4  98.7%     0.01     431     308    185.0  71.5% turnaround   102.0k
+open_page        half_oct_sweep             Y    1   0  cnt     290.9     355.5    1600  22.2%    0.8%    0.5%   121.4  98.6%     0.01     433     310    185.0  71.6% turnaround   102.3k
+
+=== characterization summary (clk=100 MHz, 3 config(s)) ===
+[config: close_page]   <- experiment REFERENCE CORNER (close-page), NOT the shipping default; hardware defaults to OPEN page
+[config: defaults]
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+cross-config BW @ bl=1, BOTH directions (MB/s; ratio vs baseline):
+[NOTE] utilization is observation-latency-dominated at this run size (meter window >> timer run) -- treat rd/wr util as unreliable; bandwidth (timer-based) is fine. Raise --char-scale (~1000 on the board) for meaningful util.
+[stalls] 138943112 stalled cycles over 12 points, 0.6% DRAM-bound -- noreq=99.4% turnaround=0.3% refresh=0.3% banktimer=0.0% actlimit=0.0% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+12/12 points passed integrity
+[csv] half_burst: 12 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100_half_burst_2026-12-06.csv
+[char 1/12] defaults/half_pair
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 2/12] defaults/half_oct
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/12] defaults/half_pair_sweep
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/12] defaults/half_oct_sweep
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 5/12] close_page/half_pair
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 6/12] close_page/half_oct
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 7/12] close_page/half_pair_sweep
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 8/12] close_page/half_oct_sweep
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 9/12] open_page/half_pair
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 10/12] open_page/half_oct
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 11/12] open_page/half_pair_sweep
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 12/12] open_page/half_oct_sweep
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         half_pair                  Y    1   0  cnt    1515.6    1519.6    1600  95.0%    3.0%    2.0%    37.5  99.1%     0.04    1190    1066    172.0  89.2%    refresh    35.6k
+defaults         half_oct                   Y    1   0  cnt    1515.5    1519.5    1600  95.0%    3.0%    2.0%    37.5  99.1%     0.04    1193    1069    172.0  89.3%    refresh    33.0k
+defaults         half_pair_sweep            Y    1   0  cnt    1160.7    1384.2    1600  86.5%    3.3%    2.1%    38.6  98.4%     0.07    2081    1766    189.0  48.1%    refresh    43.4k
+defaults         half_oct_sweep             Y    1   0  cnt    1160.6    1385.4    1600  86.6%    2.8%    2.1%    38.2  98.4%     0.06    2049    1763    190.0  50.0%    refresh    44.1k
+close_page       half_pair                  Y    1   0  cnt    1516.9    1525.4    1600  95.3%    3.1%    1.9%    37.0  99.1%     0.04    1191     691    172.0  58.0%    refresh    34.2k
+close_page       half_oct                   Y    1   0  cnt    1516.8    1525.4    1600  95.3%    2.8%    2.1%    37.0  99.1%     0.04    1190     690    172.0  58.0%    refresh    34.9k
+close_page       half_pair_sweep            Y    1   0  cnt    1160.5    1386.3    1600  86.6%    3.1%    2.2%    38.2  68.9%     1.25   39871     355    190.0   0.9%    refresh    35.9k
+close_page       half_oct_sweep             Y    1   0  cnt    1160.2    1385.8    1600  86.6%    3.2%    2.2%    38.4  68.7%     1.25   40087     354    189.0   0.9%    refresh    35.8k
+open_page        half_pair                  Y    1   0  cnt    1515.6    1520.9    1600  95.1%    3.2%    2.1%    37.4  99.1%     0.04    1195    1071    173.0  89.6%    refresh    34.4k
+open_page        half_oct                   Y    1   0  cnt    1515.2    1520.9    1600  95.1%    3.0%    2.1%    37.4  99.1%     0.04    1196    1072    173.0  89.6%    refresh    35.2k
+open_page        half_pair_sweep            Y    1   0  cnt    1160.5    1377.1    1600  86.1%    3.2%    2.1%    38.5  98.2%     0.07    2254    1291    190.0  57.3%    refresh    45.2k
+open_page        half_oct_sweep             Y    1   0  cnt    1160.4    1382.4    1600  86.4%    3.2%    2.3%    37.7  98.6%     0.06    1839    1179    190.0  64.1%    refresh    43.7k
+
+=== characterization summary (clk=100 MHz, 3 config(s)) ===
+[config: close_page]   <- experiment REFERENCE CORNER (close-page), NOT the shipping default; hardware defaults to OPEN page
+[config: defaults]
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+cross-config BW @ bl=1, BOTH directions (MB/s; ratio vs baseline):
+[NOTE] utilization is observation-latency-dominated at this run size (meter window >> timer run) -- treat rd/wr util as unreliable; bandwidth (timer-based) is fine. Raise --char-scale (~1000 on the board) for meaningful util.
+[stalls] 130930762 stalled cycles over 12 points, 0.3% DRAM-bound -- noreq=99.7% refresh=0.3% banktimer=0.0% turnaround=0.0% actlimit=0.0% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+12/12 points passed integrity
+[csv] half_burst8: 12 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100_half_burst8_2026-12-06.csv
+[char 1/24] defaults/half_pair_gap0
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 2/24] defaults/half_pair_gap1
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/24] defaults/half_pair_gap2
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/24] defaults/half_pair_gap3
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 5/24] defaults/half_pair_gap4
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 6/24] defaults/half_pair_gap5
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 7/24] defaults/half_pair_gap6
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 8/24] defaults/half_pair_gap7
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 9/24] close_page/half_pair_gap0
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 10/24] close_page/half_pair_gap1
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 11/24] close_page/half_pair_gap2
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 12/24] close_page/half_pair_gap3
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 13/24] close_page/half_pair_gap4
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 14/24] close_page/half_pair_gap5
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 15/24] close_page/half_pair_gap6
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 16/24] close_page/half_pair_gap7
+[config close_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 17/24] open_page/half_pair_gap0
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 18/24] open_page/half_pair_gap1
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 19/24] open_page/half_pair_gap2
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 20/24] open_page/half_pair_gap3
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 21/24] open_page/half_pair_gap4
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 22/24] open_page/half_pair_gap5
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 23/24] open_page/half_pair_gap6
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 24/24] open_page/half_pair_gap7
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         half_pair_gap0             Y    1   0  cnt    1481.4    1466.8    1600  91.7%    0.0%    0.0%    30.4  99.5%     0.00       5       5      1.0  40.0%    refresh    29.3k
+defaults         half_pair_gap1             Y    1   1  cnt     530.2     776.9    1600  48.6%    0.0%    0.0%    54.1  99.3%     0.01       7       7      3.0  42.9%    refresh    29.7k
+defaults         half_pair_gap2             Y    1   2  cnt     395.7     527.2    1600  32.9%    0.0%    0.0%    80.1  99.2%     0.01       8       8      4.0  50.0%    refresh    28.9k
+defaults         half_pair_gap3             Y    1   3  cnt     319.0     396.7    1600  24.8%    0.0%    0.0%   102.7  99.1%     0.01       9       9      5.0  55.6%    refresh    31.7k
+defaults         half_pair_gap4             Y    1   4  cnt     266.0     318.0    1600  19.9%    0.0%    0.0%   123.4  98.9%     0.01      11      11      7.0  63.6%    refresh    29.9k
+defaults         half_pair_gap5             Y    1   5  cnt     228.1     265.3    1600  16.6%    0.0%    0.0%   148.0  98.8%     0.01      12      12      8.0  66.7%    refresh    33.6k
+defaults         half_pair_gap6             Y    1   6  cnt     199.6     227.6    1600  14.2%    0.0%    0.0%   172.5  97.8%     0.02      23      23      9.0  52.2%    refresh    30.0k
+defaults         half_pair_gap7             Y    1   7  cnt     177.5     199.3    1600  12.5%    0.0%    0.0%   197.1  97.1%     0.03      30      30     11.0  50.0%    refresh    30.4k
+close_page       half_pair_gap0             Y    1   0  cnt    1481.4    1466.8    1600  91.7%    0.0%    0.0%    30.4  99.5%     0.00       5       1      1.0  20.0%    refresh    29.0k
+close_page       half_pair_gap1             Y    1   1  cnt     530.2     785.4    1600  49.1%    0.0%    0.0%    53.6  99.3%     0.01       7       3      3.0  42.9%    refresh    29.9k
+close_page       half_pair_gap2             Y    1   2  cnt     398.3     527.2    1600  32.9%    0.0%    0.0%    80.1  99.2%     0.01       8       4      4.0  50.0%    refresh    30.9k
+close_page       half_pair_gap3             Y    1   3  cnt     319.0     396.7    1600  24.8%    0.0%    0.0%   102.7  53.8%     0.46     473       3      5.0   0.6%    refresh    31.7k
+close_page       half_pair_gap4             Y    1   4  cnt     266.0     318.0    1600  19.9%    0.0%    0.0%   123.4  53.5%     0.46     476       2      7.0   0.4%    refresh    30.4k
+close_page       half_pair_gap5             Y    1   5  cnt     228.1     265.3    1600  16.6%    0.0%    0.0%   148.0   7.9%     0.92     943       8      8.0   0.8%    refresh    31.4k
+close_page       half_pair_gap6             Y    1   6  cnt     199.6     227.6    1600  14.2%    0.0%    0.0%   172.5   7.3%     0.93     949       3      9.0   0.3%    refresh    33.7k
+close_page       half_pair_gap7             Y    1   7  cnt     177.5     199.3    1600  12.5%    0.0%    0.0%   197.1   6.8%     0.93     954       5     10.0   0.5%    refresh    30.7k
+open_page        half_pair_gap0             Y    1   0  cnt    1461.6    1465.5    1600  91.6%    0.0%    0.0%    30.5  99.5%     0.00       5       5      1.0 100.0%    refresh    30.5k
+open_page        half_pair_gap1             Y    1   1  cnt     530.2     777.6    1600  48.6%    0.0%    0.0%    54.1  99.4%     0.01       6       6      2.0 100.0%    refresh    31.2k
+open_page        half_pair_gap2             Y    1   2  cnt     398.3     527.2    1600  32.9%    0.0%    0.0%    80.1  99.2%     0.01       8       8      4.0 100.0%    refresh    31.2k
+open_page        half_pair_gap3             Y    1   3  cnt     319.0     395.5    1600  24.7%    0.0%    0.0%   106.9  99.1%     0.01       9       9      5.0 100.0%    refresh    33.4k
+open_page        half_pair_gap4             Y    1   4  cnt     266.0     318.0    1600  19.9%    0.0%    0.0%   123.4  98.9%     0.01      11      11      7.0 100.0%    refresh    32.5k
+open_page        half_pair_gap5             Y    1   5  cnt     228.1     265.3    1600  16.6%    0.0%    0.0%   148.0  98.8%     0.01      12      12      8.0 100.0%    refresh    34.6k
+open_page        half_pair_gap6             Y    1   6  cnt     199.7     227.6    1600  14.2%    0.0%    0.0%   172.5  98.7%     0.01      13      13      9.0 100.0%    refresh    34.6k
+open_page        half_pair_gap7             Y    1   7  cnt     177.5     198.4    1600  12.4%    0.0%    0.0%   213.4  98.5%     0.01      15      15     11.0 100.0%    refresh    34.7k
+
+=== characterization summary (clk=100 MHz, 3 config(s)) ===
+[config: close_page]   <- experiment REFERENCE CORNER (close-page), NOT the shipping default; hardware defaults to OPEN page
+[config: defaults]
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+cross-config BW @ bl=1, BOTH directions (MB/s; ratio vs baseline):
+[NOTE] utilization is observation-latency-dominated at this run size (meter window >> timer run) -- treat rd/wr util as unreliable; bandwidth (timer-based) is fine. Raise --char-scale (~1000 on the board) for meaningful util.
+[stalls] 270915001 stalled cycles over 24 points, 0.3% DRAM-bound -- noreq=99.7% refresh=0.3% turnaround=0.0% banktimer=0.0% actlimit=0.0% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+24/24 points passed integrity
+[csv] half_gap: 24 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100_half_gap_2026-12-06.csv
+[char 1/8] defaults/incremental_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 2/8] defaults/row_major_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/8] defaults/col_major_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/8] defaults/col_major_interleaved_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 5/8] open_page/incremental_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 6/8] open_page/row_major_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 7/8] open_page/col_major_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 8/8] open_page/col_major_interleaved_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         incremental_bl8            Y    8   0  fix    1494.3    1494.3    3200  46.7%    3.2%    3.2%    70.0  98.9%     0.18    5732    3591    703.0  35.4%    refresh   115.9k
+defaults         row_major_bl8              Y    8   0  fix    1499.1    1499.1    3200  46.8%    3.2%    3.2%    69.8  99.8%     0.04    1204    1204    700.0  99.8%    refresh   114.0k
+defaults         col_major_bl8              Y    8   0  fix     903.1     903.1    3200  28.2%    3.2%    3.2%   106.5  87.2%     2.04   65334    1334   1163.0   2.0% turnaround   410.6k
+defaults         col_major_interleaved_bl8   Y    8   0  fix    1430.7    1430.7    3200  44.7%    3.2%    3.2%    74.0  84.0%     2.57   82136   18948    735.0  23.1%    refresh   122.8k
+open_page        incremental_bl8            Y    8   0  fix    1494.7    1494.7    3200  46.7%    3.2%    3.2%    69.9  98.9%     0.18    5766    2824    703.0  49.0%    refresh   117.1k
+open_page        row_major_bl8              Y    8   0  fix    1499.1    1499.1    3200  46.8%    3.5%    3.5%    69.8  99.8%     0.04    1204    1204    700.0 100.0%    refresh   115.1k
+open_page        col_major_bl8              Y    8   0  fix     903.1     903.1    3200  28.2%    3.2%    3.2%   106.5  87.2%     2.04   65333    1333   1163.0   2.0% turnaround   408.0k
+open_page        col_major_interleaved_bl8   Y    8   0  fix    1430.7    1430.7    3200  44.7%    3.4%    3.4%    73.8  84.0%     2.57   82134   18945    734.0  23.1%    refresh   118.6k
+
+=== characterization summary (clk=100 MHz, 2 config(s)) ===
+[config: defaults]
+  bl=8   rd BW  inc=  1494.3  row=  1499.1  col=   903.1  col_ilv=  1430.7 MB/s  | page-penalty(col/inc)=60.4%  bank-recovery(ilv/col)=1.58x
+  bl=8   wr BW  inc=  1494.3  row=  1499.1  col=   903.1  col_ilv=  1430.7 MB/s  | page-penalty(col/inc)=60.4%  bank-recovery(ilv/col)=1.58x
+    [FLAG] bl8: col_major STARVATION dominates (3.2% util) -- command-bound (ACT/PRE), not data-bound
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+  bl=8   rd BW  inc=  1494.7  row=  1499.1  col=   903.1  col_ilv=  1430.7 MB/s  | page-penalty(col/inc)=60.4%  bank-recovery(ilv/col)=1.58x
+  bl=8   wr BW  inc=  1494.7  row=  1499.1  col=   903.1  col_ilv=  1430.7 MB/s  | page-penalty(col/inc)=60.4%  bank-recovery(ilv/col)=1.58x
+    [FLAG] bl8: col_major STARVATION dominates (3.2% util) -- command-bound (ACT/PRE), not data-bound
+cross-config BW @ bl=8, BOTH directions (MB/s; ratio vs baseline):
+  incremental            rd  defaults=1494(1.00x)  open_page=1495(1.00x)
+  incremental            wr  defaults=1494(1.00x)  open_page=1495(1.00x)
+  row_major              rd  defaults=1499(1.00x)  open_page=1499(1.00x)
+  row_major              wr  defaults=1499(1.00x)  open_page=1499(1.00x)
+  col_major              rd  defaults=903(1.00x)  open_page=903(1.00x)
+  col_major              wr  defaults=903(1.00x)  open_page=903(1.00x)
+  col_major_interleaved  rd  defaults=1431(1.00x)  open_page=1431(1.00x)
+  col_major_interleaved  wr  defaults=1431(1.00x)  open_page=1431(1.00x)
+[NOTE] utilization is observation-latency-dominated at this run size (meter window >> timer run) -- treat rd/wr util as unreliable; bandwidth (timer-based) is fine. Raise --char-scale (~1000 on the board) for meaningful util.
+[stalls] 259991869 stalled cycles over 8 points, 0.6% DRAM-bound -- noreq=99.4% refresh=0.3% banktimer=0.1% turnaround=0.1% actlimit=0.1% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+8/8 points passed integrity
+[csv] concurrent: 8 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100_concurrent_2026-12-06.csv
+[char 1/8] defaults/incremental_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 2/8] defaults/row_major_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/8] defaults/col_major_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/8] defaults/col_major_interleaved_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 5/8] open_page/incremental_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 6/8] open_page/row_major_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 7/8] open_page/col_major_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 8/8] open_page/col_major_interleaved_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         incremental_bl8            Y    8   0  fix      59.9     119.7    3200   3.7%    1.3%    2.5%  1086.3  86.0%     3.36  107587   77658  17544.0  70.6%  banktimer    12.8M
+defaults         row_major_bl8              Y    8   0  fix      55.9     111.7    3200   3.5%    1.2%    2.4%  1156.4  93.9%     1.46   46862   46862  18797.0 100.0%  banktimer    13.9M
+defaults         col_major_bl8              Y    8   0  fix     624.0    1248.0    3200  39.0%    2.9%    5.8%   106.5  87.2%     3.07   98263    2263   1683.0   2.3% turnaround   531.0k
+defaults         col_major_interleaved_bl8   Y    8   0  fix     832.5    1665.0    3200  52.0%    3.5%    6.9%    85.5  82.6%     4.17  133510   39430   1262.0  29.5%    refresh   204.2k
+open_page        incremental_bl8            Y    8   0  fix      61.0     122.0    3200   3.8%    1.3%    2.6%  1066.2  86.1%     3.34  106846   76672  17214.0  71.8%  banktimer    12.5M
+open_page        row_major_bl8              Y    8   0  fix      55.9     111.7    3200   3.5%    1.2%    2.3%  1156.4  93.9%     1.46   46867   46867  18798.0 100.0%  banktimer    13.9M
+open_page        col_major_bl8              Y    8   0  fix     624.0    1247.9    3200  39.0%    3.5%    6.9%   106.5  87.2%     3.07   98272    2272   1683.0   2.3% turnaround   524.9k
+open_page        col_major_interleaved_bl8   Y    8   0  fix     832.4    1664.8    3200  52.0%    3.2%    6.5%    85.5  82.6%     4.17  133581   39501   1262.0  29.6%    refresh   208.9k
+
+=== characterization summary (clk=100 MHz, 2 config(s)) ===
+[config: defaults]
+  bl=8   rd BW  inc=   119.7  row=   111.7  col=  1248.0  col_ilv=  1665.0 MB/s  | page-penalty(col/inc)=1042.4%  bank-recovery(ilv/col)=1.33x
+  bl=8   wr BW  inc=    59.9  row=    55.9  col=   624.0  col_ilv=   832.5 MB/s  | page-penalty(col/inc)=1042.4%  bank-recovery(ilv/col)=1.33x
+    [FLAG] bl8 inc: wr is 50% below the other direction (rd=119.7 wr=59.9) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8 col: wr is 50% below the other direction (rd=1248.0 wr=624.0) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8: col_major STARVATION dominates (5.8% util) -- command-bound (ACT/PRE), not data-bound
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+  bl=8   rd BW  inc=   122.0  row=   111.7  col=  1247.9  col_ilv=  1664.8 MB/s  | page-penalty(col/inc)=1022.7%  bank-recovery(ilv/col)=1.33x
+  bl=8   wr BW  inc=    61.0  row=    55.9  col=   624.0  col_ilv=   832.4 MB/s  | page-penalty(col/inc)=1022.7%  bank-recovery(ilv/col)=1.33x
+    [FLAG] bl8 inc: wr is 50% below the other direction (rd=122.0 wr=61.0) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8 col: wr is 50% below the other direction (rd=1247.9 wr=624.0) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8: col_major STARVATION dominates (6.9% util) -- command-bound (ACT/PRE), not data-bound
+cross-config BW @ bl=8, BOTH directions (MB/s; ratio vs baseline):
+  incremental            rd  defaults=120(1.00x)  open_page=122(1.02x)
+  incremental            wr  defaults=60(1.00x)  open_page=61(1.02x)
+  row_major              rd  defaults=112(1.00x)  open_page=112(1.00x)
+  row_major              wr  defaults=56(1.00x)  open_page=56(1.00x)
+  col_major              rd  defaults=1248(1.00x)  open_page=1248(1.00x)
+  col_major              wr  defaults=624(1.00x)  open_page=624(1.00x)
+  col_major_interleaved  rd  defaults=1665(1.00x)  open_page=1665(1.00x)
+  col_major_interleaved  wr  defaults=832(1.00x)  open_page=832(1.00x)
+[stalls] 316121335 stalled cycles over 8 points, 17.2% DRAM-bound -- noreq=82.8% banktimer=16.6% refresh=0.3% turnaround=0.3% actlimit=0.1% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+8/8 points passed integrity
+[csv] multigen: 8 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100_multigen_2026-12-06.csv
+ALL CELLS CLEAN

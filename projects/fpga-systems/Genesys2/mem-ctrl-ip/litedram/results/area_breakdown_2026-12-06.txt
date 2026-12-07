@@ -1,0 +1,9 @@
+# LUT = LUT cells (a LUT6 site can hold two LUT5 cells, so the sum exceeds
+# report_utilization's site count); LUTRAM in LUT sites; FF exact; RAMB36 equivalents.
+bucket        LUTcells   LUTRAM       FF RAMB36eq
+phy               1405      1.0     1263      0.0
+cpu               2745      0.0     1278      5.0
+axi                967     15.0      230      8.5
+ctrl              1730    146.0     1383      0.0
+soc                619    290.5      806     18.0
+unclassified        28      0.0       18      0.0

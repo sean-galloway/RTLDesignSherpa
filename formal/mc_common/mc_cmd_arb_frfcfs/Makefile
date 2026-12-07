@@ -21,7 +21,7 @@ COMB_STAR := sed -E '/(posedge|negedge)/!s/^([[:space:]]*)always @\(.*\) begin$$
 FLAT_POST       := $(COMB_STAR)
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: dual_cover prove prove_pal0 prove_anre prove_rhh prove_agsr prove_fr36 prove_fr38 issue019 cover equiv equiv_pumice all clean
+.PHONY: dual_cover prove prove_pal0 prove_anre prove_rhh prove_agsr prove_fr36 prove_fr38 issue019 cover equiv equiv_pumice equiv_fast equiv_fast_board all clean
 # `issue019` was the held-red reproduction for pumice BUG-021 (the tRRD/tFAW
 # fire-stage gap). The gap is fixed -- w_out_safe re-checks the rank-global
 # windows live at the fire -- and the .sby now arms the ISSUE019 assertions for
@@ -86,6 +86,30 @@ equiv_pumice: cmd_arb_frfcfs_flat.v $(GOLD_FLAT)
 	$(call EQUIV_RUN,equiv_pumice,-set NUM_ENTRIES 16 -set PREPICK_AP_LAST 0 -set DUAL_ISSUE 1 \
 		-set ROW_WIDTH 13 -set COL_WIDTH 10 -set RUNTIME_PICK_MODES 0 -set AP_NEXT_ROW_EARLY 1)
 
+# scoria TASK-010: FAST_CLASSIFY 1 against FAST_CLASSIFY 0 of the SAME core
+# (the classify restructured for 100 MHz must not move a decision). The gold
+# is the DUT flat's arbiter module renamed; scoria's configuration, every
+# RUNTIME_POLICY_KNOBS knob free. equiv_fast: 8 entries (~8 min);
+# equiv_fast_board: 16 entries, the Genesys2 board build. Run 2026-12-06:
+# equiv_fast PASS (7m53s); equiv_fast_board did not finish in a 2 h time-box
+# (inconclusive, not a failure); a mutant (lane direction select inverted)
+# fails 16 cells at 4 entries.
+FAST_GOLD := cmd_arb_frfcfs_fast_gold_flat.v
+$(FAST_GOLD): cmd_arb_frfcfs_flat.v
+	awk '/^module mc_cmd_arb_frfcfs \(/{p=1; sub(/mc_cmd_arb_frfcfs \(/,"mc_cmd_arb_frfcfs_gold (")} p{print} /^endmodule/{p=0}' $< > $@
+FAST_PARAMS := -set ROW_WIDTH 15 -set COL_WIDTH 10 -set HAS_ZQ 1 -set DUAL_ISSUE 1 \
+	-set ROW_HIT_HELD 1 -set RUNTIME_POLICY_KNOBS 1 -set RUNTIME_PICK_MODES 1 -set RESTART_QUIESCE 1 \
+	-set PREPICK_AP_LAST 0 -set AP_NEXT_ROW_EARLY 1 -set AP_GUARD_SAME_ROW 1 -set PRE_EARLY 1 \
+	-set AP_ON_CONFLICT 1 -set RD_PRIO 1 -set REF_EARLY 1 -set ANRE_LANE 1 -set PRE_HOLD_HIT 1
+EQUIV_FAST_RUN = yosys -q -l $(1).log -p "read_verilog $(FLAT); read_verilog $(FAST_GOLD); \
+	chparam $(FAST_PARAMS) -set NUM_ENTRIES $(2) mc_cmd_arb_frfcfs mc_cmd_arb_frfcfs_gold; \
+	chparam -set FAST_CLASSIFY 1 mc_cmd_arb_frfcfs; chparam -set FAST_CLASSIFY 0 mc_cmd_arb_frfcfs_gold; \
+	script equiv_fast.ys"
+equiv_fast: cmd_arb_frfcfs_flat.v $(FAST_GOLD)
+	$(call EQUIV_FAST_RUN,equiv_fast,8)
+equiv_fast_board: cmd_arb_frfcfs_flat.v $(FAST_GOLD)
+	$(call EQUIV_FAST_RUN,equiv_fast_board,16)
+
 # TASK-047 row lane (DUAL_ISSUE): bmc + cover with the lane built
 dual_cover: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby dual_cover
@@ -94,4 +118,4 @@ dual: cmd_arb_frfcfs_flat.v
 	sby -f cmd_arb_frfcfs.sby dual dual_cover
 
 clean:
-	rm -rf *_flat.v .flat_build equiv.log equiv_pumice.log cmd_arb_frfcfs_flat.v cmd_arb_frfcfs_prove cmd_arb_frfcfs_prove_pal0 cmd_arb_frfcfs_prove_anre cmd_arb_frfcfs_prove_rhh cmd_arb_frfcfs_prove_agsr cmd_arb_frfcfs_cover_agsr cmd_arb_frfcfs_prove_fr36 cmd_arb_frfcfs_cover_fr36 cmd_arb_frfcfs_prove_fr38 cmd_arb_frfcfs_cover_fr38 cmd_arb_frfcfs_issue019 cmd_arb_frfcfs_cover
+	rm -rf *_flat.v .flat_build equiv.log equiv_pumice.log equiv_fast.log equiv_fast_board.log cmd_arb_frfcfs_flat.v cmd_arb_frfcfs_prove cmd_arb_frfcfs_prove_pal0 cmd_arb_frfcfs_prove_anre cmd_arb_frfcfs_prove_rhh cmd_arb_frfcfs_prove_agsr cmd_arb_frfcfs_cover_agsr cmd_arb_frfcfs_prove_fr36 cmd_arb_frfcfs_cover_fr36 cmd_arb_frfcfs_prove_fr38 cmd_arb_frfcfs_cover_fr38 cmd_arb_frfcfs_issue019 cmd_arb_frfcfs_cover

@@ -2,56 +2,55 @@
 // SPDX-FileCopyrightText: 2026 sean galloway
 //
 // Module: scoria_char_top
-// Purpose: The Genesys 2 board top for the scoria DDR3 characterization build.
-//          Clocking, the IDELAYCTRL, the DFI adapter, the LiteDRAM K7DDRPHY,
-//          and the pads. Everything else is in scoria_char_harness.
+// Purpose: The Genesys 2 board top for the scoria DDR3 research controller.
+//          Clocking, the IDELAYCTRL, the DFI adapter, the LiteDRAM k7ddrphy and
+//          the pads. Everything else -- the controller, the engines, the host
+//          path and the board-side DFI alignment -- is scoria_char_harness,
+//          which the cocotb sim gate (dv/tests) wraps unchanged.
 //
-// The A-side of the A/B. build-litedram is the B-side and the board proof: it
-// passes memtest on this hardware at WNS +1.588, with identical pins and an
-// identical DRAM. One thing differs between the two builds -- the controller --
-// which is what makes a bandwidth comparison mean anything.
+// gabbro_char_top (gabbro/build-gabbro, as of the 2026-12-04 row-lane build,
+// before its EXT_AXI client hook) with the harness swapped: scoria_char_harness
+// is gabbro_char_harness's port list exactly (scoria TASK-010), the PHY, the
+// pins and the IDELAY grouping are identical (same board, same PHY generator),
+// and build-litedram is the board proof for all three. The clock plan follows
+// CLK_HZ, so scoria and gabbro are compared on the same clocking.
 //
-// ---------------------------------------------------------------------------
-// CLOCKING. Input is the Genesys 2's 200 MHz DIFFERENTIAL system clock.
+// Parameters:
+//   - CLK_HZ: the controller / PHY sys clock. 100 MHz is the board point
+//     (CK 400 MHz, DDR3-800); 80 MHz (CK 320 MHz) is the fallback point (scoria TASK-010),
+//     still built with SYS_CLK_HZ=80000000. Any value must divide the 800 MHz
+//     VCO with sys4x = 4 x CLK_HZ on CLKOUT0's 0.125 grid. The build Makefile
+//     passes SYS_CLK_HZ here as a generic and checks the generated PHY was
+//     made for the same clock.
+//   - CLKS_PER_BIT: UART divisor, CLK_HZ / 115200 rounded (868 at 100 MHz).
+//   - geometry: the Genesys 2 (2 x MT41J256M16, 32-bit DQ, k7ddrphy nphases 4).
+//   - AXI_DATA_WIDTH: engine / host AXI width into scoria_top_geared (256 =
+//     the DFI word; the width converters are bypassed).
+// Notes:
+//   CLOCKING. 200 MHz differential in, MMCME2_BASE VCO 800 MHz:
+//     CLKOUT0 /(200e6/CLK_HZ) -> sys4x (DDR3 CK; /2 = 400 MHz at the board
+//                     point, /2.5 = 320 MHz at 80 -- the fractional divider is
+//                     CLKOUT0's only), CLKOUT1 /(800e6/CLK_HZ) -> sys
+//                     (controller, harness, PHY sys_clk: /8 = 100 MHz),
+//                     CLKOUT2 /4 -> 200 MHz IDELAYCTRL reference.
+//   Both points keep DDR3 in spec (tCK 2.5 / 3.125 ns, inside 3.3 ns tCK(AVG)
+//   max) and both run CL6 / CWL5 (LiteDRAM's DDR3-800 row: tCK >= 2.5 ns);
+//   scoria's CSR resets (scoria_pkg SCORIA_G2_*) are the 100 MHz point and
+//   also safe at 80.
+//   The k7ddrphy has no IDELAYCTRL; it lives here, and the IODELAY_GROUP the
+//   migen conversion drops is set in fpga/constraints/idelay_group.xdc.
+//   Resets are held until the MMCM locks and the IDELAYCTRL is ready.
 //
-//   VCO      = 200 x 4 / 1 = 800 MHz        (K7 -2 range is 600..1200)
-//   CLKOUT0  = /2.5  -> 320 MHz  sys4x      (fractional: CLKOUT0 only)
-//   CLKOUT1  = /10   ->  80 MHz  sys        (the controller clock)
-//   CLKOUT2  = /4    -> 200 MHz  idelay ref (IDELAYCTRL REFCLK must be 200)
-//
-// 80 MHz, not 100. scoria_top misses 100 MHz by 1.26 ns even at high
-// implementation effort (scoria BUG-003), and 80 MHz keeps DDR3 in spec:
-// 4 phases x 80 = 320 MHz CK, tCK 3.125 ns, inside the tCK(AVG) max of 3.3 ns
-// (JESD79-3F). 75 MHz would be 3.333 ns and out of spec -- LiteDRAM will
-// generate for it anyway, which is why gen_k7ddrphy.py warns.
-//
-// CLKOUT0 CARRIES sys4x BECAUSE IT IS THE FRACTIONAL ONE. Only CLKOUT0 has a
-// fractional divider on MMCME2, and 800/320 = 2.5. Putting sys on CLKOUT0 and
-// sys4x elsewhere would need VCO 960 for an integer /3, and then the 200 MHz
-// IDELAY reference is 960/4.8 -- not integer, and IDELAYCTRL REFCLK is not
-// negotiable. This is the one assignment that satisfies all three.
-//
-// NO sys4x_dqs. The A7 needs a 90-degree-shifted DQS clock because it has no
-// ODELAY; K7 does its DQS shift in ODELAYE2, and the generated PHY confirms it
-// -- 67 ODELAYE2 instances and exactly two clock inputs, sys_clk and sys4x_clk.
-// Measured from the netlist, not assumed from the family.
-//
-// ---------------------------------------------------------------------------
-// THE IDELAYCTRL IS NOT OPTIONAL AND IS NOT IN THE PHY. The generated k7ddrphy
-// contains 33 IDELAYE2 and 67 ODELAYE2 and ZERO IDELAYCTRL -- LiteX
-// instantiates it at the SoC level, so it lands here. Without it every delay
-// primitive is uncalibrated and its taps mean nothing.
-//
-// Vivado's DRC also requires the delays and the IDELAYCTRL to share an
-// IODELAY_GROUP, and migen's Verilog conversion DROPS the attribute, so the
-// XDC sets it. See fpga/constraints/idelay_group.xdc.
+// Documentation: projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/README.md
+// Method: vault/handbook/fpga/cmn-infra/ (build flows, timing closure).
 
 `timescale 1ns / 1ps
 
 module scoria_char_top #(
-    // 80 MHz / 115200 baud, rounded. The UART is the only host path, so a
+    parameter int CLK_HZ       = 100_000_000,
+    // CLK_HZ / 115200 baud, rounded. The UART is the only host path, so a
     // wrong value here looks like dead hardware.
-    parameter int CLKS_PER_BIT = 695,
+    parameter int CLKS_PER_BIT = (CLK_HZ + 57_600) / 115_200,
     parameter int ROW_WIDTH    = 15,
     parameter int NUM_BANKS    = 8,
     parameter int COL_WIDTH    = 10,
@@ -59,7 +58,7 @@ module scoria_char_top #(
     parameter int DRAM_BL      = 8,
     parameter int DRAM_BEAT_WIDTH   = 64,   // DFI data per phase (2 x DQ)
     parameter int DRAM_DEVICE_WIDTH = 32,   // the DQ bus
-    parameter int CLK_HZ       = 80_000_000
+    parameter int AXI_DATA_WIDTH = 256
 ) (
     // ---- board ------------------------------------------------------------
     input  wire        clk200_p,
@@ -99,6 +98,17 @@ module scoria_char_top #(
     // =====================================================================
     // Clocking
     // =====================================================================
+    localparam int  VCO_HZ        = 800_000_000;
+    localparam int  SYS_DIVIDE    = VCO_HZ / CLK_HZ;                      // CLKOUT1
+    localparam real SYS4X_DIVIDE  = real'(VCO_HZ) / (4.0 * real'(CLK_HZ)); // CLKOUT0
+    initial begin
+        if (VCO_HZ % CLK_HZ != 0)
+            $error("CLK_HZ=%0d does not divide the 800 MHz VCO (CLKOUT1)", CLK_HZ);
+        if ((VCO_HZ % (CLK_HZ / 2)) != 0)
+            $error("CLK_HZ=%0d: sys4x divider %0f is off CLKOUT0's 0.125 grid",
+                   CLK_HZ, SYS4X_DIVIDE);
+    end
+
     wire w_clk200;
     IBUFDS u_ibufds_clk200 (.I(clk200_p), .IB(clk200_n), .O(w_clk200));
 
@@ -110,8 +120,8 @@ module scoria_char_top #(
         .CLKIN1_PERIOD    (5.000),        // 200 MHz
         .DIVCLK_DIVIDE    (1),
         .CLKFBOUT_MULT_F  (4.000),        // VCO = 800 MHz
-        .CLKOUT0_DIVIDE_F (2.500),        // 320 MHz sys4x  (fractional)
-        .CLKOUT1_DIVIDE   (10),           //  80 MHz sys
+        .CLKOUT0_DIVIDE_F (SYS4X_DIVIDE), // sys4x = 4 x CLK_HZ (2.0 -> 400 MHz)
+        .CLKOUT1_DIVIDE   (SYS_DIVIDE),   // sys = CLK_HZ (8 -> 100 MHz)
         .CLKOUT2_DIVIDE   (4),            // 200 MHz idelay ref
         .CLKOUT0_PHASE    (0.000),
         .CLKOUT1_PHASE    (0.000),
@@ -201,6 +211,7 @@ module scoria_char_top #(
         .DRAM_BL           (DRAM_BL),
         .DRAM_BEAT_WIDTH   (DRAM_BEAT_WIDTH),
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
+        .AXI_DATA_WIDTH    (AXI_DATA_WIDTH),
         .CLK_HZ            (CLK_HZ)
     ) u_harness (
         .aclk    (w_sys),

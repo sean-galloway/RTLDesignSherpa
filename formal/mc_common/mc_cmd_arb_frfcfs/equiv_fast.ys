@@ -1,0 +1,16 @@
+# Equivalence of mc_cmd_arb_frfcfs FAST_CLASSIFY 1 against FAST_CLASSIFY 0
+# (scoria TASK-010). The Makefile (equiv_fast / equiv_fast_board) reads the DUT
+# flat and a copy of its arbiter renamed _gold, sets the parameters, then runs
+# this. Unbounded: equiv_simple per paired net, equiv_induct over the paired
+# registers. rd/wr_sch_hit_i stay ports on both sides (ROW_HIT_HELD 1 reads
+# them), unlike equiv.ys's gold, which predates them.
+hierarchy -check
+proc
+flatten mc_cmd_arb_frfcfs mc_cmd_arb_frfcfs_gold
+async2sync
+opt_clean
+equiv_make mc_cmd_arb_frfcfs_gold mc_cmd_arb_frfcfs equiv
+hierarchy -top equiv
+equiv_simple -seq 2
+equiv_induct
+equiv_status -assert

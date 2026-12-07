@@ -1,0 +1,96 @@
+{
+  "ok": true,
+  "clk_hz": 100000000,
+  "half_sys8x_taps": 8,
+  "cdly": 15,
+  "lanes": [
+    {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 9,
+      "rd_window": [
+        3,
+        15
+      ],
+      "wdly_dq": 3,
+      "wdly_dq_window": [
+        0,
+        7
+      ]
+    },
+    {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 9,
+      "rd_window": [
+        3,
+        16
+      ],
+      "wdly_dq": 3,
+      "wdly_dq_window": [
+        0,
+        7
+      ]
+    },
+    {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 11,
+      "rd_window": [
+        5,
+        17
+      ],
+      "wdly_dq": 3,
+      "wdly_dq_window": [
+        0,
+        6
+      ]
+    },
+    {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 11,
+      "rd_window": [
+        5,
+        18
+      ],
+      "wdly_dq": 3,
+      "wdly_dq_window": [
+        0,
+        6
+      ]
+    }
+  ],
+  "joint": {
+    "clean_points": 11,
+    "best": {
+      "wr_bitslip": 6,
+      "rd_bitslip": 1,
+      "rd_tap": 0,
+      "beats_mismatched": 0,
+      "err_bits": 0
+    },
+    "pick": {
+      "wr_bitslip": 6,
+      "rd_bitslip": 2,
+      "rd_tap": 10
+    }
+  },
+  "verify": {
+    "txns": 256,
+    "beats": 2048,
+    "write_done": true,
+    "done": true,
+    "beats_mismatched": 0,
+    "err_bits": 0,
+    "data_error": false,
+    "rresp_error": false,
+    "stray_beat_error": false,
+    "clean": true
+  },
+  "notes": [
+    "scan: /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/k7_leveling_scan_cdly15.csv"
+  ],
+  "probes": 896,
+  "seconds": 23.2
+}

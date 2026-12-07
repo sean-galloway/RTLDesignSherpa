@@ -144,3 +144,35 @@ Fixes, both cycle-identical except where noted:
 After both, 16 entries closed at +0.092 ns under the 0.2 ns budget.
 Selection depth is the pool size's tax: when a pool grows, re-time the
 select before assuming it scales.
+
+## A compare hung off a late pick: compare every candidate, let the pick choose (scoria FR-FCFS, 2026-12-06)
+
+The classify's speculative row hit asked "is the ACT being picked THIS cycle
+to my bank and row?" by muxing the pick's bank and row (main lane, then the
+row lane's pick through its priority encode) and comparing every entry
+against the result. The pick depends on the pre-pick registers and the CAM's
+live age flags; the 15-bit compare then waited for it, and the column mask,
+the order-mode overlay and the QoS filter sat behind the compare: 29 levels,
+-2.35 ns at 100 MHz on the Genesys2 (directives moved it 0.12 ns).
+
+The pick only ever chooses between two candidates (the pre-pick's read and
+write ACT), so compare each entry against BOTH from registers, in parallel,
+and let the late pick select the two results: `pick_rd ? eq_rd[e] : eq_wr[e]`.
+Same for the lane's bank one-hot: when the lane's candidate set is known by
+construction (one pair per direction, same-direction only), take the bank
+from the direction, not from the lane's encode.
+
+The same cone ended in a QoS max tree over MASKED values (mask -> 4-bit
+compare-select levels -> equality). "At the maximum" is "no masked entry is
+higher": precompute `qgt[i][j] = q[j] > q[i]` from the stored levels and the
+late mask meets one AND-OR per entry, `mask[i] && !|(mask & qgt[i])`.
+
+Both are cycle-identical; mc_cmd_arb_frfcfs FAST_CLASSIFY carries them and
+`formal/mc_common/mc_cmd_arb_frfcfs` `make equiv_fast` proves the two
+settings equal (unbounded, at 8 entries; the 16-entry run outlasts a 2 h
+time-box; an inverted-select mutant fails). Result: WNS
+-2.348 -> +0.026 ns under the 0.2 ns budget (ExtraTimingOpt -0.043, so
+still thin), 587 fewer LUT. The next cone is the same shape one step
+earlier: the lane's ride direction comes from a live age flag muxed by a
+pre-pick slot, and everything after it (lane ride, class, load) could be
+computed for both directions and selected at the end.

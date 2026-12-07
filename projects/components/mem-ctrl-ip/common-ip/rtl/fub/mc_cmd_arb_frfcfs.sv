@@ -275,6 +275,28 @@ module mc_cmd_arb_frfcfs
     // across a restart). At power-up nothing is open, so the close is a no-op.
     // 0 = bit-identical.
     parameter bit RESTART_QUIESCE = 1'b0,
+    // FAST_CLASSIFY (scoria TASK-010, 100 MHz on the Genesys2): the same
+    // classify, restructured so the late pick signals select precomputed
+    // terms instead of feeding compares. Cycle-identical, no decision moves:
+    //   * speculative row hit (phit_spec): the ACT being picked this cycle
+    //     (main lane, lane 2) used to be muxed to a bank and row and THEN
+    //     compared against every entry -- the lane's pick, the row mux, a
+    //     14-bit carry compare, the column mask and the QoS tree in one cycle
+    //     (29 levels, -2.35 ns at 100 MHz). The compares are now against the
+    //     pre-pick ACT registers alone (rd_act_* / wr_act_*), and the pick
+    //     only chooses between the two results. Lane 2's ACT and PRE come
+    //     from the pre-pick's candidate of the riding direction: act_req /
+    //     pre_req carry one pair per direction and the lane is built
+    //     ACT_SAME_DIR with its PRE always same-direction, so the lane's pick
+    //     pair is {that candidate's bank, w2_dir_wr} -- no priority encode on
+    //     the path.
+    //   * QoS top filter: "no masked entry has a higher QoS" from a QoS
+    //     greater-than matrix of the CAM registers, in place of the max tree
+    //     over masked values and the per-entry equality.
+    // Proven equal to FAST_CLASSIFY 0 (yosys equiv, unbounded) at scoria's
+    // configuration, 8 entries (formal/mc_common/mc_cmd_arb_frfcfs
+    // equiv_fast). 0 = the arbiter before.
+    parameter bit FAST_CLASSIFY = 1'b0,
     parameter bit DUAL_ISSUE = 1'b0,
     parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -789,6 +811,10 @@ module mc_cmd_arb_frfcfs
     // later). Exact for the demand branches: see the pick comb below.
     logic [NUM_BANKS-1:0] w_act_out, w_pre_out, w_act_pick, w_pre_pick, w_act_guard;
     logic [ROW_WIDTH-1:0] w_pick_row;
+    // FAST_CLASSIFY: the two picks' ACT, as selects (driven with the picks
+    // below): main lane taken / its read side; lane 2 taken an ACT / its
+    // write side.
+    logic                 w_fc_main_act, w_fc_main_rd, w_fc_lane_act, w_fc_lane_wr;
     assign w_act_out   = (r_pick_valid && r_do_act) ? (NUM_BANKS'(1) << r_bank) : '0;
     assign w_pre_out   = (r_pick_valid && r_do_pre) ? (NUM_BANKS'(1) << r_bank) : '0;
     // DUAL_ISSUE: the lane-2 ACT in its register (w2_act_out) or being loaded
@@ -1341,6 +1367,25 @@ module mc_cmd_arb_frfcfs
         end
     end
 
+    // FAST_CLASSIFY: each entry against the pre-pick's ACT candidates, from
+    // registers only (the CAM fields and rd_act_* / wr_act_*). The ACT being
+    // picked this cycle is one of the two; the pick selects the result.
+    logic [POOL-1:0] w_fc_eq_rd_act, w_fc_eq_wr_act, w_fc_spec_pick;
+    always_comb begin
+        for (int e = 0; e < POOL; e++) begin
+            automatic logic [BKW-1:0]       qbank = f_pool_bank(PTXW'(e));
+            automatic logic [ROW_WIDTH-1:0] qrow  = f_pool_row(PTXW'(e));
+            w_fc_eq_rd_act[e] = (rd_act_bank == qbank) && (rd_act_row == qrow);
+            w_fc_eq_wr_act[e] = (wr_act_bank == qbank) && (wr_act_row == qrow);
+            // = (w_act_pick[qbank] && w_pick_row == qrow)
+            //   || (w2_act_pick[qbank] && w2_row == qrow)   (see FAST_CLASSIFY)
+            w_fc_spec_pick[e] = (w_fc_main_act && (w_fc_main_rd ? w_fc_eq_rd_act[e]
+                                                                : w_fc_eq_wr_act[e]))
+                              || (w_fc_lane_act && (w_fc_lane_wr ? w_fc_eq_wr_act[e]
+                                                                 : w_fc_eq_rd_act[e]));
+        end
+    end
+
     always_comb begin
         pool_col_m = '0; pool_act_m = '0; pool_pre_m = '0;
         for (int e = 0; e < POOL; e++) begin
@@ -1354,9 +1399,12 @@ module mc_cmd_arb_frfcfs
             // fire stage re-reads the live row (w_col_row_ok) and holds for
             // tRCD, so the image-staleness guards below do not apply to this
             // path; a speculation whose ACT never fired is dropped there.
-            automatic logic           phit_spec = (w_act_pick[pbank] && (w_pick_row == prow))
+            automatic logic           phit_pick = FAST_CLASSIFY
+                                                ? w_fc_spec_pick[e]
+                                                : ((w_act_pick[pbank] && (w_pick_row == prow))
+                                                   || (w2_act_pick[pbank] && (w2_row == prow)));
+            automatic logic           phit_spec = phit_pick
                                                 || (w_act_out[pbank] && (r_row == prow))
-                                                || (w2_act_pick[pbank] && (w2_row == prow))
                                                 || (w2_act_out[pbank] && (r2_row == prow))
                                                 || (r_actsh_vld[pbank] && (r_actsh_row[pbank] == prow));
             // AP_GUARD_SAME_ROW: every column in flight on this entry's bank
@@ -1606,15 +1654,49 @@ module mc_cmd_arb_frfcfs
         return out;
     endfunction
 
+    // FAST_CLASSIFY: the same filter as "no masked entry has a higher QoS".
+    // An entry in the mask is at the maximum iff no other masked entry is
+    // above it (the max over the mask is at least its own level; masked-out
+    // entries entered the tree as 0, which no level is below). qgt[i][j] =
+    // entry j's QoS is above entry i's, from the CAM registers alone, so the
+    // late mask meets one AND-OR per entry instead of the compare tree.
+    logic [NUM_ENTRIES-1:0] w_rd_qgt [NUM_ENTRIES];
+    logic [NUM_ENTRIES-1:0] w_wr_qgt [NUM_ENTRIES];
+    always_comb begin
+        for (int i = 0; i < NUM_ENTRIES; i++)
+            for (int j = 0; j < NUM_ENTRIES; j++) begin
+                w_rd_qgt[i][j] = rd_sch_qos_i[j*4 +: 4] > rd_sch_qos_i[i*4 +: 4];
+                w_wr_qgt[i][j] = wr_sch_qos_i[j*4 +: 4] > wr_sch_qos_i[i*4 +: 4];
+            end
+    end
+    function automatic logic [NUM_ENTRIES-1:0] qos_top_gt(
+        input logic [NUM_ENTRIES-1:0] mask,
+        input logic [NUM_ENTRIES-1:0] qgt [NUM_ENTRIES]
+    );
+        logic [NUM_ENTRIES-1:0] out;
+        for (int i = 0; i < NUM_ENTRIES; i++)
+            out[i] = mask[i] && !(|(mask & qgt[i]));
+        return out;
+    endfunction
+
     logic [NUM_ENTRIES-1:0] rd_col_q, rd_act_q, rd_pre_q;
     logic [NUM_ENTRIES-1:0] wr_col_q, wr_act_q, wr_pre_q;
     always_comb begin
-        rd_col_q = w_qos_en ? qos_top(rd_col_me, rd_sch_qos_i) : rd_col_me;
-        rd_act_q = w_qos_en ? qos_top(rd_act_me, rd_sch_qos_i) : rd_act_me;
-        rd_pre_q = w_qos_en ? qos_top(rd_pre_me, rd_sch_qos_i) : rd_pre_me;
-        wr_col_q = w_qos_en ? qos_top(wr_col_me, wr_sch_qos_i) : wr_col_me;
-        wr_act_q = w_qos_en ? qos_top(wr_act_me, wr_sch_qos_i) : wr_act_me;
-        wr_pre_q = w_qos_en ? qos_top(wr_pre_me, wr_sch_qos_i) : wr_pre_me;
+        if (FAST_CLASSIFY) begin
+            rd_col_q = w_qos_en ? qos_top_gt(rd_col_me, w_rd_qgt) : rd_col_me;
+            rd_act_q = w_qos_en ? qos_top_gt(rd_act_me, w_rd_qgt) : rd_act_me;
+            rd_pre_q = w_qos_en ? qos_top_gt(rd_pre_me, w_rd_qgt) : rd_pre_me;
+            wr_col_q = w_qos_en ? qos_top_gt(wr_col_me, w_wr_qgt) : wr_col_me;
+            wr_act_q = w_qos_en ? qos_top_gt(wr_act_me, w_wr_qgt) : wr_act_me;
+            wr_pre_q = w_qos_en ? qos_top_gt(wr_pre_me, w_wr_qgt) : wr_pre_me;
+        end else begin
+            rd_col_q = w_qos_en ? qos_top(rd_col_me, rd_sch_qos_i) : rd_col_me;
+            rd_act_q = w_qos_en ? qos_top(rd_act_me, rd_sch_qos_i) : rd_act_me;
+            rd_pre_q = w_qos_en ? qos_top(rd_pre_me, rd_sch_qos_i) : rd_pre_me;
+            wr_col_q = w_qos_en ? qos_top(wr_col_me, wr_sch_qos_i) : wr_col_me;
+            wr_act_q = w_qos_en ? qos_top(wr_act_me, wr_sch_qos_i) : wr_act_me;
+            wr_pre_q = w_qos_en ? qos_top(wr_pre_me, wr_sch_qos_i) : wr_pre_me;
+        end
     end
 
     // ---- STAGE 1a ----------------------------------------------------------
@@ -2411,8 +2493,26 @@ module mc_cmd_arb_frfcfs
     assign w2_pre     = !w2_pick_act;
     assign w2_bank    = BKW'(w2_pick_pair >> 1);
     assign w2_row     = w2_pick_act ? (w2_pick_pair[0] ? wr_act_row : rd_act_row) : '0;
-    assign w2_act_pick = (w2_load && !w2_pre) ? (NUM_BANKS'(1) << w2_bank) : '0;
-    assign w2_pre_pick = (w2_load &&  w2_pre) ? (NUM_BANKS'(1) << w2_bank) : '0;
+    // FAST_CLASSIFY: the classify's view of both picks. Lane 2's pair is the
+    // riding direction's candidate: act_req / pre_req hold one pair per
+    // direction ({rd_*_bank, 0}, {wr_*_bank, 1}) and the lane takes an ACT
+    // only in ride_wr_i's direction (ACT_SAME_DIR, set on the instance) and
+    // a PRE only in it always, so with w2_load the picked pair is
+    // {w2_dir_wr ? wr_*_bank : rd_*_bank, w2_dir_wr} -- the bank straight
+    // from the pre-pick registers, not through the lane's encode.
+    assign w_fc_main_act = w_act_pick_vld;
+    assign w_fc_main_rd  = w_act_pick_rd;
+    assign w_fc_lane_act = w2_load && w2_pick_act;
+    assign w_fc_lane_wr  = w2_dir_wr;
+    generate if (FAST_CLASSIFY) begin : g_fc_lane_pick
+        assign w2_act_pick = w_fc_lane_act
+                           ? (NUM_BANKS'(1) << (w2_dir_wr ? wr_act_bank : rd_act_bank)) : '0;
+        assign w2_pre_pick = (w2_load && !w2_pick_act)
+                           ? (NUM_BANKS'(1) << (w2_dir_wr ? wr_pre_bank : rd_pre_bank)) : '0;
+    end else begin : g_lane_pick
+        assign w2_act_pick = (w2_load && !w2_pre) ? (NUM_BANKS'(1) << w2_bank) : '0;
+        assign w2_pre_pick = (w2_load &&  w2_pre) ? (NUM_BANKS'(1) << w2_bank) : '0;
+    end endgenerate
 
     // ---- DUAL_ISSUE row lane: fire -----------------------------------------
     // Lane 2 fires on the LIVE bank image, like the main lane, and only beside

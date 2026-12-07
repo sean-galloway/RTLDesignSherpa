@@ -1,0 +1,70 @@
+Connected to /dev/ttyUSB3 at 115200 baud
+[uart] low-latency mode on
+[level] applied /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/k7_leveling_100mhz.json
+[init] DDR3 waits for 100.00 MHz; changed none (the RDL resets are this clock)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1
+[build] DDR3 v1 dfi_rate=4 gear=2 bl=8 row=15 bank=3 axi=256b beat=64b dev=32b clk=100.00MHz; generators {'num_wr_gen': 4, 'num_rd_gen': 4, 'num_banks': 8, 'num_gen': 4}; geometry {'col_width': 10, 'bank_width': 3, 'row_width': 15, 'byte_offset': 2, 'axi_beat_bytes': 32, 'dram_burst_bytes': 32}
+[knob] SCHED_FAIR_CFG.streak_en = 0
+[char 1/8] defaults/incremental_bl8
+[gabbro] DDR2 PHY tuple (memtype 0, wrlat 1, rden 1, rddata_delay 1) replaced by the k7ddrphy alignment at 100.00 MHz: cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1
+[gabbro] DDR3 JEDEC timings derived for 100.00 MHz (MT41J256M16), the DDR2 alignment kwargs {'t_rddata_en': 1, 'rddata_delay': 1, 't_phy_wrlat': 1, 'cmd_delay': 1, 'row_phase': 0} not used: {'tRCD': 1, 'tRP': 2, 'tRAS': 4, 'tRC': 5, 'tWR': 5, 'tRP_AP_RD': 1, 'tRP_AP_WR': 1, 'tRTP': 2, 'tRRD': 1, 'tFAW': 5, 'tRFC': 26, 'tREFI': 780, 'tCCD': 1, 'tWTR': 4, 'tRTW': 7}
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[gabbro] row lane ON (SCHED_POLICY.dual_issue), row commands on DFI phase 0
+[char 2/8] defaults/row_major_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 3/8] defaults/col_major_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 4/8] defaults/col_major_interleaved_bl8
+[config defaults] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[config defaults] paging at the RDL resets: page_policy_or=0 policy_mode=3 tr_init=2
+[char 5/8] open_page/incremental_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 6/8] open_page/row_major_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 7/8] open_page/col_major_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+[char 8/8] open_page/col_major_interleaved_bl8
+[config open_page] jedec timings @ 100.00 MHz: tRC=5 tRCD=1 tRP=2 tRAS=4 tRFC=26 tREFI=780 tRRD=1 tFAW=5 tWTR=4 tCCD=1 tWR=5 tRTP=2 tRTW=7 tRP_AP_RD=1 tRP_AP_WR=1
+config           scenario                  ok blen gap   id   wr_MB/s   rd_MB/s    peak  rd%pk wr_util rd_util  rd_lat   hit%  ACT/txn     ACT     PRE  REF~win  thrash    limiter  blk_cyc
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+defaults         incremental_bl8            Y    8   0  fix     784.3    1568.7    3200  49.0%    3.2%    6.5%    97.6  91.3%     2.09   66750   30971   1339.0  46.1% turnaround   265.6k
+defaults         row_major_bl8              Y    8   0  fix     992.6    1985.3    3200  62.0%    3.4%    6.8%    69.8  99.6%     0.10    3073    3073   1058.0  99.9%    refresh   135.4k
+defaults         col_major_bl8              Y    8   0  fix     624.0    1248.0    3200  39.0%    3.6%    7.2%   106.5  87.2%     3.07   98261    2261   1683.0   2.3% turnaround   523.6k
+defaults         col_major_interleaved_bl8   Y    8   0  fix     832.4    1664.7    3200  52.0%    3.7%    7.3%    85.5  82.6%     4.18  133629   39558   1262.0  29.6%    refresh   201.8k
+open_page        incremental_bl8            Y    8   0  fix     785.1    1570.1    3200  49.1%    3.4%    6.8%    97.8  91.4%     2.07   66286   30431   1338.0  45.9% turnaround   264.1k
+open_page        row_major_bl8              Y    8   0  fix     992.6    1985.2    3200  62.0%    3.6%    7.3%    69.8  99.6%     0.10    3073    3073   1058.0 100.0%    refresh   140.2k
+open_page        col_major_bl8              Y    8   0  fix     624.0    1248.0    3200  39.0%    3.1%    6.1%   106.5  87.2%     3.07   98266    2266   1683.0   2.3% turnaround   522.6k
+open_page        col_major_interleaved_bl8   Y    8   0  fix     832.5    1664.9    3200  52.0%    3.2%    6.5%    85.5  82.6%     4.17  133560   39479   1261.0  29.6%    refresh   205.0k
+
+=== characterization summary (clk=100 MHz, 2 config(s)) ===
+[config: defaults]
+  bl=8   rd BW  inc=  1568.7  row=  1985.3  col=  1248.0  col_ilv=  1664.7 MB/s  | page-penalty(col/inc)=79.6%  bank-recovery(ilv/col)=1.33x
+  bl=8   wr BW  inc=   784.3  row=   992.6  col=   624.0  col_ilv=   832.4 MB/s  | page-penalty(col/inc)=79.6%  bank-recovery(ilv/col)=1.33x
+    [FLAG] bl8 inc: wr is 50% below the other direction (rd=1568.7 wr=784.3) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8 col: wr is 50% below the other direction (rd=1248.0 wr=624.0) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8: col_major STARVATION dominates (7.2% util) -- command-bound (ACT/PRE), not data-bound
+[config: open_page]   <- the SHIPPING default (PAGE_POLICY_OPEN = 2'h0)
+  bl=8   rd BW  inc=  1570.1  row=  1985.2  col=  1248.0  col_ilv=  1664.9 MB/s  | page-penalty(col/inc)=79.5%  bank-recovery(ilv/col)=1.33x
+  bl=8   wr BW  inc=   785.1  row=   992.6  col=   624.0  col_ilv=   832.5 MB/s  | page-penalty(col/inc)=79.5%  bank-recovery(ilv/col)=1.33x
+    [FLAG] bl8 inc: wr is 50% below the other direction (rd=1570.1 wr=785.1) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8 col: wr is 50% below the other direction (rd=1248.0 wr=624.0) -- same addresses, so this is a recovery-path asymmetry, not the access pattern
+    [FLAG] bl8: col_major STARVATION dominates (6.1% util) -- command-bound (ACT/PRE), not data-bound
+cross-config BW @ bl=8, BOTH directions (MB/s; ratio vs baseline):
+  incremental            rd  defaults=1569(1.00x)  open_page=1570(1.00x)
+  incremental            wr  defaults=784(1.00x)  open_page=785(1.00x)
+  row_major              rd  defaults=1985(1.00x)  open_page=1985(1.00x)
+  row_major              wr  defaults=993(1.00x)  open_page=993(1.00x)
+  col_major              rd  defaults=1248(1.00x)  open_page=1248(1.00x)
+  col_major              wr  defaults=624(1.00x)  open_page=624(1.00x)
+  col_major_interleaved  rd  defaults=1665(1.00x)  open_page=1665(1.00x)
+  col_major_interleaved  wr  defaults=832(1.00x)  open_page=832(1.00x)
+[NOTE] utilization is observation-latency-dominated at this run size (meter window >> timer run) -- treat rd/wr util as unreliable; bandwidth (timer-based) is fine. Raise --char-scale (~1000 on the board) for meaningful util.
+[stalls] 261667113 stalled cycles over 8 points, 0.9% DRAM-bound -- noreq=99.1% refresh=0.3% banktimer=0.3% turnaround=0.3% actlimit=0.1% bp=0.0% tccd=0.0%
+[stalls] buckets are exclusive and sum to the stalled count, so an unclassified cause inflates a neighbour rather than vanishing.
+
+8/8 points passed integrity
+[csv] multigen: 8 records -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_sku100ab_nostreak_multigen_2026-12-06.csv
+ALL CELLS CLEAN

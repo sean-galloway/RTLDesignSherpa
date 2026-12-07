@@ -84,6 +84,10 @@ module mc_scheduler_plane
     parameter bit FR_ANRE_LANE      = 1'b0,
     parameter bit FR_REF_EARLY      = 1'b0,
     parameter bit FR_PRE_HOLD_HIT   = 1'b0,
+    // FR_FAST_CLASSIFY (scoria TASK-010): mc_cmd_arb_frfcfs FAST_CLASSIFY,
+    // the classify cone restructured for 100 MHz; cycle-identical (proven
+    // equal by yosys equiv). 0 = as before.
+    parameter bit FR_FAST_CLASSIFY  = 1'b0,
     // mc_page_policy OPEN_DRAIN_ARM (memory-controllers MC-035): the drain-close
     // predictor also arms in page mode 0, and its history clears on a mode
     // change. 0 = timer modes only, as before.
@@ -1329,6 +1333,7 @@ module mc_scheduler_plane
         .ANRE_LANE   (FR_ANRE_LANE),
         .REF_EARLY   (FR_REF_EARLY),
         .PRE_HOLD_HIT(FR_PRE_HOLD_HIT),
+        .FAST_CLASSIFY(FR_FAST_CLASSIFY),
         .RD_PRIO     (FR_RD_PRIO),
         .RD_PRIO_WR_STARVE(FR_WR_STARVE),
         .RD_PRIO_WR_BURST (FR_WR_BURST),

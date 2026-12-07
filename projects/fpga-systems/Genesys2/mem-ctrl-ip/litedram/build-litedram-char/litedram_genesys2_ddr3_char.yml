@@ -1,0 +1,38 @@
+# LiteDRAM DDR3 core for the Genesys 2 CHARACTERIZATION yardstick: the core
+# gabbro is measured against, driven through gabbro's char engines, harness and
+# host program, so its CSVs compare cell for cell with gabbro's.
+#
+# scoria/build-litedram/litedram_genesys2_ddr3.yml (the board proof) with ONE
+# change: the AXI user port is 256 bits, not 64. 256 = LiteDRAM's native port
+# on this board (32-bit DQ x 2 edges x 4 phases) = gabbro's host port, so the
+# crossbar inserts no width converter and one AXI beat = one native word = one
+# DDR3 BL8 burst, as on gabbro. Port peak 32 B x 100 MHz = 3200 MB/s, gabbro's.
+#
+# Operating point = gabbro's board point: 100 MHz sys, 1:4 (nphases 4),
+# 400 MHz CK, DDR3-800, LiteDRAM's CL6 / CWL5 at tCK 2.5 ns.
+{
+    "speedgrade":       -2,           # xc7k325tffg900-2
+    "cpu":              "vexriscv",   # BIOS: init + write / read leveling at boot
+    "memtype":          "DDR3",
+    "uart":             "rs232",      # BIOS console; tied idle in the top
+
+    "cmd_latency":      0,
+    "sdram_module":     "MT41J256M16",
+    "sdram_module_nb":  4,            # 32-bit DQ -> 4 byte groups (2 x16 devices)
+    "sdram_rank_nb":    1,
+    "sdram_phy":        "K7DDRPHY",
+
+    "input_clk_freq":   200e6,        # Genesys 2 system clock (LVDS pair)
+    "sys_clk_freq":     100e6,
+    "iodelay_clk_freq": 200e6,
+
+    # The bank machines' lookahead (as scoria's board proof and the DDR2
+    # flows-litedram-uart core: one LiteDRAM configuration across the A/Bs).
+    "cmd_buffer_depth": 16,
+
+    # ONE 256-bit AXI port, id_width 8: the char engines' id width and the
+    # width gabbro is given.
+    "user_ports": {
+        "axi_0": { "type": "axi", "data_width": 256, "id_width": 8 }
+    }
+}

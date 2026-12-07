@@ -1,0 +1,286 @@
+Connected to /dev/ttyUSB3 at 115200 baud
+[uart] low-latency mode on
+[init] LiteDRAM init_done after 1 polls
+[build] LDR3 v1 dfi_rate=4 gear=2 bl=8 row=15 bank=3 axi=256b beat=64b dev=32b clk=100.00MHz; generators {'num_wr_gen': 4, 'num_rd_gen': 4, 'num_banks': 8, 'num_gen': 4}; geometry {'col_width': 10, 'bank_width': 3, 'row_width': 15, 'byte_offset': 2, 'axi_beat_bytes': 32, 'dram_burst_bytes': 32}
+[data] @0x00000000 16 x 4 beats of 32 B: crc exp 0x44039400 act 0x44039400 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[data] @0x04000000 512 x 4 beats of 32 B: crc exp 0x8D4621C2 act 0x8D4621C2 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[data] @0x0C000000 512 x 4 beats of 32 B: crc exp 0x0B01D3B8 act 0x0B01D3B8 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[data] @0x14000000 512 x 4 beats of 32 B: crc exp 0xAF2D1DFB act 0xAF2D1DFB match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[data] @0x1C000000 512 x 4 beats of 32 B: crc exp 0x296AEF81 act 0x296AEF81 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[data] @0x24000000 512 x 4 beats of 32 B: crc exp 0x7315826E act 0x7315826E match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[data] @0x2C000000 512 x 4 beats of 32 B: crc exp 0xF5527014 act 0xF5527014 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[data] @0x34000000 512 x 4 beats of 32 B: crc exp 0x517EBE57 act 0x517EBE57 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[data] @0x3C000000 512 x 4 beats of 32 B: crc exp 0xD7394C2D act 0xD7394C2D match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[
+  {
+    "run": "smoke",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 0,
+    "txns": 16,
+    "beats": 64,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      1141085184,
+      1141085184,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 67108864,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      2370183618,
+      2370183618,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 201326592,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      184669112,
+      184669112,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 335544320,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      2938969595,
+      2938969595,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 469762048,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      694873985,
+      694873985,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 603979776,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      1930789486,
+      1930789486,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 738197504,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      4115820564,
+      4115820564,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 872415232,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      1367260759,
+      1367260759,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "build_id": 1279545907,
+    "scratch_ok": true,
+    "init_polls": 1,
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "start_addr": 1006632960,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      3610856493,
+      3610856493,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  }
+]
+PASS: smoke@0x0 64/64 beats ok errors (0, 0), rows@0x4000000 2048/2048 beats ok errors (0, 0), rows@0xc000000 2048/2048 beats ok errors (0, 0), rows@0x14000000 2048/2048 beats ok errors (0, 0), rows@0x1c000000 2048/2048 beats ok errors (0, 0), rows@0x24000000 2048/2048 beats ok errors (0, 0), rows@0x2c000000 2048/2048 beats ok errors (0, 0), rows@0x34000000 2048/2048 beats ok errors (0, 0), rows@0x3c000000 2048/2048 beats ok errors (0, 0)

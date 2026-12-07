@@ -1,0 +1,8 @@
+# Generated LiteDRAM cores and their lint blackbox: build output of ./regen.sh
+# (the .yml is the source). Vivado project / logs likewise.
+gen/
+rtl/generated/
+fpga/build/
+vivado*.jou
+vivado*.log
+.Xil/

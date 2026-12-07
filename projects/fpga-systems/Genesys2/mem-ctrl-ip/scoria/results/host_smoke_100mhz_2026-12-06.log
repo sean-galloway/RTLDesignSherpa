@@ -1,0 +1,546 @@
+Connected to /dev/ttyUSB3 at 115200 baud
+[uart] low-latency mode on
+[level] applied /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/k7_leveling_100mhz.json: K7PhyState(cdly=15, rd_bitslip=[2, 2, 2, 2], rd_tap=[9, 9, 11, 11], wr_bitslip=[6, 6, 6, 6], wdly_dq=[3, 3, 3, 3], wdly_dqs=[0, 0, 0, 0])
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 16 x 4 beats of 32 B: crc exp 0x44039400 act 0x44039400 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0x8D4621C2 act 0x8D4621C2 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0x0B01D3B8 act 0x0B01D3B8 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0xAF2D1DFB act 0xAF2D1DFB match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0x296AEF81 act 0x296AEF81 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0x7315826E act 0x7315826E match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0xF5527014 act 0xF5527014 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0x517EBE57 act 0x517EBE57 match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0xD7394C2D act 0xD7394C2D match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[init] done after 1 polls (reset-value init: the CSR resets are the Genesys2 board point)
+[align] cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1; MR decode {'cl': 6, 'cwl': 5, 'bl': 8}
+[data] 512 x 4 beats of 32 B: crc exp 0x7A1B75ED act 0x7A1B75ED match True valid True, beats mismatched 0, errors (0, 0) -> PASS
+[
+  {
+    "run": "smoke",
+    "start_addr": "0x0",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 16,
+    "beats": 64,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      1141085184,
+      1141085184,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0x4000000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      2370183618,
+      2370183618,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0xc000000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      184669112,
+      184669112,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0x14000000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      2938969595,
+      2938969595,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0x1c000000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      694873985,
+      694873985,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0x24000000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      1930789486,
+      1930789486,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0x2c000000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      4115820564,
+      4115820564,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0x34000000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      1367260759,
+      1367260759,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0x3c000000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      3610856493,
+      3610856493,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  },
+  {
+    "run": "rows",
+    "start_addr": "0x3fff0000",
+    "build_id": 1145328179,
+    "scratch_ok": true,
+    "ident": {
+      "module_id": 212,
+      "version": 1,
+      "memtype": 0,
+      "n_phases": 4
+    },
+    "init_polls": 1,
+    "alignment": {
+      "rd_phase": 2,
+      "wr_phase": 3,
+      "t_phy_wrlat": 0,
+      "t_rddata_en": 0,
+      "t_phy_wrdata": 1,
+      "odt_static": 1,
+      "cmd_delay": 0,
+      "rddata_delay": 0
+    },
+    "mode_decode": {
+      "cl": 6,
+      "cwl": 5,
+      "bl": 8
+    },
+    "gen_config": {
+      "num_wr_gen": 4,
+      "num_rd_gen": 4,
+      "num_banks": 8,
+      "num_gen": 4
+    },
+    "beat_bytes": 32,
+    "txns": 512,
+    "beats": 2048,
+    "wr_polls": 1,
+    "rd_polls": 1,
+    "errors": [
+      0,
+      0
+    ],
+    "crc": [
+      2048620013,
+      2048620013,
+      true,
+      true
+    ],
+    "beats_mismatched": 0,
+    "passed": true
+  }
+]
+PASS: smoke@0x0 64/64 beats ok errors (0, 0), rows@0x4000000 2048/2048 beats ok errors (0, 0), rows@0xc000000 2048/2048 beats ok errors (0, 0), rows@0x14000000 2048/2048 beats ok errors (0, 0), rows@0x1c000000 2048/2048 beats ok errors (0, 0), rows@0x24000000 2048/2048 beats ok errors (0, 0), rows@0x2c000000 2048/2048 beats ok errors (0, 0), rows@0x34000000 2048/2048 beats ok errors (0, 0), rows@0x3c000000 2048/2048 beats ok errors (0, 0), rows@0x3fff0000 2048/2048 beats ok errors (0, 0)
