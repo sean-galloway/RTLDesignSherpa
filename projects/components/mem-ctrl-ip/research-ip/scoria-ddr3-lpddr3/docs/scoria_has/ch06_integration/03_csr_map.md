@@ -105,6 +105,14 @@ working tree, 2026-12-05): 84 registers counting `OBS_ROW_HIT` as eight, in a
 | `0x18C` | `STORE_STATS_MERGE` | Store Stats: Write Merges |
 | `0x190` | `STORE_STATS_RD_MERGE` | Store Stats: Read Merges |
 | `0x198` | `REF_STATUS` | Refresh Status |
+| `0x1B0` | `SCHED_BANK_CNT_RD0` | Read CAM entries, banks 0..3 (8-bit lane per bank) |
+| `0x1B4` | `SCHED_BANK_CNT_RD1` | Read CAM entries, banks 4..7 (8-bit lane per bank) |
+| `0x1B8` | `SCHED_BANK_CNT_RD2` | Read CAM entries, banks 8..11 (8-bit lane per bank) |
+| `0x1BC` | `SCHED_BANK_CNT_RD3` | Read CAM entries, banks 12..15 (8-bit lane per bank) |
+| `0x1C0` | `SCHED_BANK_CNT_WR0` | Write CAM entries, banks 0..3 (8-bit lane per bank) |
+| `0x1C4` | `SCHED_BANK_CNT_WR1` | Write CAM entries, banks 4..7 (8-bit lane per bank) |
+| `0x1C8` | `SCHED_BANK_CNT_WR2` | Write CAM entries, banks 8..11 (8-bit lane per bank) |
+| `0x1CC` | `SCHED_BANK_CNT_WR3` | Write CAM entries, banks 12..15 (8-bit lane per bank) |
 | `0x200` | `MON_CTRL` | Ocelus: Control |
 | `0x204` | `MON_LATENCY_THRESH` | Ocelus: Latency Threshold |
 | `0x208` | `MON_ROUTE` | Ocelus: Packet Routing |
@@ -127,6 +135,17 @@ working tree, 2026-12-05): 84 registers counting `OBS_ROW_HIT` as eight, in a
 `STALL_ZQ`, `REF_STATS_POSTPONE` and `REF_STATS_PULLIN` at `0x180` .. `0x188`
 are scoria's; pumice uses the same offsets for its LPDDR2 `LP_MR*_OP`
 registers, which scoria does not have, so the two maps differ there by design.
+
+`SCHED_BANK_CNT_RD0..3` and `SCHED_BANK_CNT_WR0..3` (`0x1B0` .. `0x1CC`, scoria
+TASK-013) are read-only debug status from the head-record CAM store: the number
+of allocated entries of each bank in the read and the write CAM, 0 to
+`NUM_ENTRIES`, one 8-bit lane per bank, four banks per register (bank `4k+i`
+in bits `[8i+7:8i]` of register `k`). A write counts from AW admission, data
+pending included, until its eviction after the drain; a read from insert to
+issue. The counts are flopped in the store on `aclk`, the CSR block's clock, so
+there is no crossing; they are status, timed, and never in the false-path set.
+Lanes of banks at or above the built `NUM_BANKS` read 0 (banks 8 .. 15 on the
+Genesys2 build).
 
 ## What the TASK-010 regeneration changed
 

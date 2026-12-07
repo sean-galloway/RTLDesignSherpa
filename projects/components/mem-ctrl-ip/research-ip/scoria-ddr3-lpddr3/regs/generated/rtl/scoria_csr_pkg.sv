@@ -347,6 +347,29 @@ package scoria_csr_pkg;
     } scoria_csr__REF_STATUS__in_t;
 
     typedef struct {
+        logic [7:0] next;
+    } scoria_csr__sched_bank_cnt_r__b0__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } scoria_csr__sched_bank_cnt_r__b1__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } scoria_csr__sched_bank_cnt_r__b2__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } scoria_csr__sched_bank_cnt_r__b3__in_t;
+
+    typedef struct {
+        scoria_csr__sched_bank_cnt_r__b0__in_t b0;
+        scoria_csr__sched_bank_cnt_r__b1__in_t b1;
+        scoria_csr__sched_bank_cnt_r__b2__in_t b2;
+        scoria_csr__sched_bank_cnt_r__b3__in_t b3;
+    } scoria_csr__sched_bank_cnt_r__in_t;
+
+    typedef struct {
         logic [15:0] next;
     } scoria_csr__MON_ERR_STATUS__REC_COUNT__in_t;
 
@@ -424,6 +447,14 @@ package scoria_csr_pkg;
         scoria_csr__STORE_STATS_MERGE__in_t STORE_STATS_MERGE;
         scoria_csr__STORE_STATS_RD_MERGE__in_t STORE_STATS_RD_MERGE;
         scoria_csr__REF_STATUS__in_t REF_STATUS;
+        scoria_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_RD0;
+        scoria_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_RD1;
+        scoria_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_RD2;
+        scoria_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_RD3;
+        scoria_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_WR0;
+        scoria_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_WR1;
+        scoria_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_WR2;
+        scoria_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_WR3;
         scoria_csr__MON_ERR_STATUS__in_t MON_ERR_STATUS;
         scoria_csr__MON_RD_STATS__in_t MON_RD_STATS;
         scoria_csr__MON_WR_STATS__in_t MON_WR_STATS;

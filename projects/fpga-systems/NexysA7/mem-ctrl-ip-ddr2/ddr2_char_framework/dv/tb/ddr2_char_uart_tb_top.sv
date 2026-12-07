@@ -30,6 +30,10 @@ module ddr2_char_uart_tb_top
     // the scheduler-side checker is structurally blind.
     parameter int CMD_HISTORY_EN  = 0,
     parameter int SCHED_CORE      = 0,    // -G from DV: pumice pick core, 1 = BANK_PICK, 0 = FRFCFS
+    parameter bit HEAD_REC_STORE  = 1'b0,  // pumice TASK-063: the head-record CAM store (pumice_core; forces BANK_PICK)
+    parameter bit HEAD_REC_EXACT  = 1'b1,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
+    parameter int CAM_LOOKUP      = 1,     // pumice TASK-063: CAM lookup mask (mc_common_pkg MC_LU_*), read with the store on
+    parameter int BANK_CAM_DEPTH  = 0,     // memory-controllers MC-034: > 0 = the per-bank CAM store (needs BANK_PICK)
     parameter bit CLOSE_ON_DRAIN  = 1'b1, // -G from DV: pumice close-on-drain A/B (TASK-044)
     parameter bit DUAL_ISSUE      = 1'b1, // -G from DV: pumice scheduler row lane (TASK-047); the FPGA SKU since 2026-11-27 (memory-controllers MC-028: this default was left at 0, so the pumice proxy ran with the lane built out)
     parameter int WR_CAM_DEPTH    = 16,   // -G from DV: pumice pool per direction (TEST_WR_CAM_DEPTH; 16 = the SKU since MC-031)
@@ -150,6 +154,10 @@ module ddr2_char_uart_tb_top
     ddr2_char_harness #(
         .CMD_HISTORY_EN   (CMD_HISTORY_EN),
         .SCHED_CORE       (SCHED_CORE),
+        .HEAD_REC_STORE   (HEAD_REC_STORE),
+        .HEAD_REC_EXACT   (HEAD_REC_EXACT),
+        .CAM_LOOKUP       (CAM_LOOKUP),
+        .BANK_CAM_DEPTH   (BANK_CAM_DEPTH),
         .CLOSE_ON_DRAIN   (CLOSE_ON_DRAIN),
         .DUAL_ISSUE       (DUAL_ISSUE),
         .WR_CAM_DEPTH     (WR_CAM_DEPTH),

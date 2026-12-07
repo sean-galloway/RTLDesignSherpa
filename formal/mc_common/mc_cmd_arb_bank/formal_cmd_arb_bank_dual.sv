@@ -42,7 +42,7 @@ module formal_cmd_arb_bank_dual #(
     localparam int RKW  = 1;
     localparam int BKW  = $clog2(NUM_BANKS);
     localparam int PTRW = $clog2(NUM_ENTRIES);
-    localparam int RECW = 45;
+    localparam int RECW = 13;// mc_head_rec_t, packed: vld, slot[8], 4 flags (row / col removed, pumice TASK-063)
     localparam int MEW  = 1;
     // dram_op_e encodings (mc_common_pkg)
     localparam [4:0] OP_RD = 5'h02, OP_RDA = 5'h03, OP_WR = 5'h04, OP_WRA = 5'h05;

@@ -179,6 +179,11 @@ module mc_bank_fifo_store
     // 22 of the 29 failing endpoints of the AR_DIRECT build sat behind that
     // pop). The FIFO is one entry deeper and reads one more peek position.
     parameter bit POP_REG            = 1'b0,
+    // CAM_LOOKUP (pumice TASK-063): the common scheduler path's CAM lookups
+    // (mc_common_pkg MC_LU_*). This store is per-bank FIFOs, not a CAM: it
+    // cannot answer a lookup, so a core that passes its CAM_LOOKUP here gets
+    // an elaboration error rather than a silently empty lane. Must be '0.
+    parameter logic [MC_LU_N-1:0] CAM_LOOKUP = '0,
 
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
@@ -298,6 +303,10 @@ module mc_bank_fifo_store
     output logic [31:0]         stat_wr_merge_o,
     output logic [31:0]         stat_rd_merge_o
 );
+
+    generate if (CAM_LOOKUP != '0) begin : g_bad_cam_lookup
+        $error("mc_bank_fifo_store: CAM_LOOKUP must be 0 -- the per-bank FIFO store holds no CAM to look up (use the pooled or per-bank CAM store, mc_storage_plane)");
+    end endgenerate
 
     localparam int BCW  = (AXI_BEATS_PER_BURST > 1) ? $clog2(AXI_BEATS_PER_BURST) : 1;
     localparam int DQ_DEPTH = (NUM_ENTRIES > 1) ? NUM_ENTRIES : 2;

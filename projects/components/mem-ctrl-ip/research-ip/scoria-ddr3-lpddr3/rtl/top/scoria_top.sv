@@ -47,7 +47,7 @@ module scoria_top
     parameter int RD_RET_DEPTH   = 32,
     parameter int CMD_DELAY      = 0,
     // ---- build knobs (scoria_core's defaults) ----
-    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_FRFCFS,
+    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,   // scoria TASK-013
     parameter bit DUAL_ISSUE     = 1'b1,
     parameter bit FAST_RD_RELEASE = 1'b1,
     parameter bit RUNTIME_PICK_MODES = 1'b1,
@@ -58,6 +58,7 @@ module scoria_top
     parameter int AGE_WIDTH      = 16,
     parameter bit ROW_HIT_HELD   = 1'b1,
     parameter bit HEAD_HIT_FIRST = 1'b0,
+    parameter bit HEAD_REC_STORE = 1'b1,     // scoria TASK-013: the head-record CAM store
     parameter int BANK_CAM_DEPTH = 0,
     parameter int BANK_CAM_WR_POOL = 0,
     parameter bit HAS_STREAK_CAP = 1'b1,
@@ -207,6 +208,8 @@ module scoria_top
     logic [31:0] w_stat_row_hit [NUM_BANKS];   // per-bank row hits (BUG-020)
     logic [31:0] w_stat_act, w_stat_pre, w_stat_ref, w_stat_ref_busy;
     logic [31:0] w_stat_merge, w_stat_rd_merge;
+    logic [7:0]  w_bank_cnt_wr [NUM_BANKS];   // per-bank CAM entries (TASK-013)
+    logic [7:0]  w_bank_cnt_rd [NUM_BANKS];
     logic [3:0]  w_ref_pending;
     logic [15:0] w_ref_refi_cnt;
     logic [3:0]  w_ref_drain_remaining;
@@ -287,6 +290,11 @@ module scoria_top
         w_mon_cfg.err_flush_watermark = hwif_out.MON_WATERMARK.ERR_FLUSH.value;
     end
 
+    // a bank's count lane, 0 for a bank the build does not have
+    function automatic logic [7:0] f_bcnt(input logic [7:0] cnt [NUM_BANKS], input int b);
+        return (b < NUM_BANKS) ? cnt[(b < NUM_BANKS) ? b : 0] : 8'd0;
+    endfunction
+
     always_comb begin
         hwif_in = '{default: '0};
         // STATUS.init_done is the only way software can tell bring-up finished
@@ -343,6 +351,41 @@ module scoria_top
         // store combining
         hwif_in.STORE_STATS_MERGE.VAL.next             = w_stat_merge;
         hwif_in.STORE_STATS_RD_MERGE.VAL.next          = w_stat_rd_merge;
+        // per-bank CAM occupancy (scoria TASK-013): 8-bit lane per bank, four
+        // banks per register; banks at or above NUM_BANKS read 0. Same clock
+        // as the store (aclk), so no crossing; status, timed.
+        hwif_in.SCHED_BANK_CNT_RD0.b0.next = f_bcnt(w_bank_cnt_rd, 0);
+        hwif_in.SCHED_BANK_CNT_RD0.b1.next = f_bcnt(w_bank_cnt_rd, 1);
+        hwif_in.SCHED_BANK_CNT_RD0.b2.next = f_bcnt(w_bank_cnt_rd, 2);
+        hwif_in.SCHED_BANK_CNT_RD0.b3.next = f_bcnt(w_bank_cnt_rd, 3);
+        hwif_in.SCHED_BANK_CNT_RD1.b0.next = f_bcnt(w_bank_cnt_rd, 4);
+        hwif_in.SCHED_BANK_CNT_RD1.b1.next = f_bcnt(w_bank_cnt_rd, 5);
+        hwif_in.SCHED_BANK_CNT_RD1.b2.next = f_bcnt(w_bank_cnt_rd, 6);
+        hwif_in.SCHED_BANK_CNT_RD1.b3.next = f_bcnt(w_bank_cnt_rd, 7);
+        hwif_in.SCHED_BANK_CNT_RD2.b0.next = f_bcnt(w_bank_cnt_rd, 8);
+        hwif_in.SCHED_BANK_CNT_RD2.b1.next = f_bcnt(w_bank_cnt_rd, 9);
+        hwif_in.SCHED_BANK_CNT_RD2.b2.next = f_bcnt(w_bank_cnt_rd, 10);
+        hwif_in.SCHED_BANK_CNT_RD2.b3.next = f_bcnt(w_bank_cnt_rd, 11);
+        hwif_in.SCHED_BANK_CNT_RD3.b0.next = f_bcnt(w_bank_cnt_rd, 12);
+        hwif_in.SCHED_BANK_CNT_RD3.b1.next = f_bcnt(w_bank_cnt_rd, 13);
+        hwif_in.SCHED_BANK_CNT_RD3.b2.next = f_bcnt(w_bank_cnt_rd, 14);
+        hwif_in.SCHED_BANK_CNT_RD3.b3.next = f_bcnt(w_bank_cnt_rd, 15);
+        hwif_in.SCHED_BANK_CNT_WR0.b0.next = f_bcnt(w_bank_cnt_wr, 0);
+        hwif_in.SCHED_BANK_CNT_WR0.b1.next = f_bcnt(w_bank_cnt_wr, 1);
+        hwif_in.SCHED_BANK_CNT_WR0.b2.next = f_bcnt(w_bank_cnt_wr, 2);
+        hwif_in.SCHED_BANK_CNT_WR0.b3.next = f_bcnt(w_bank_cnt_wr, 3);
+        hwif_in.SCHED_BANK_CNT_WR1.b0.next = f_bcnt(w_bank_cnt_wr, 4);
+        hwif_in.SCHED_BANK_CNT_WR1.b1.next = f_bcnt(w_bank_cnt_wr, 5);
+        hwif_in.SCHED_BANK_CNT_WR1.b2.next = f_bcnt(w_bank_cnt_wr, 6);
+        hwif_in.SCHED_BANK_CNT_WR1.b3.next = f_bcnt(w_bank_cnt_wr, 7);
+        hwif_in.SCHED_BANK_CNT_WR2.b0.next = f_bcnt(w_bank_cnt_wr, 8);
+        hwif_in.SCHED_BANK_CNT_WR2.b1.next = f_bcnt(w_bank_cnt_wr, 9);
+        hwif_in.SCHED_BANK_CNT_WR2.b2.next = f_bcnt(w_bank_cnt_wr, 10);
+        hwif_in.SCHED_BANK_CNT_WR2.b3.next = f_bcnt(w_bank_cnt_wr, 11);
+        hwif_in.SCHED_BANK_CNT_WR3.b0.next = f_bcnt(w_bank_cnt_wr, 12);
+        hwif_in.SCHED_BANK_CNT_WR3.b1.next = f_bcnt(w_bank_cnt_wr, 13);
+        hwif_in.SCHED_BANK_CNT_WR3.b2.next = f_bcnt(w_bank_cnt_wr, 14);
+        hwif_in.SCHED_BANK_CNT_WR3.b3.next = f_bcnt(w_bank_cnt_wr, 15);
         // Ocelus
         hwif_in.MON_ERR_STATUS.REC_COUNT.next          = w_mon_stat.err_rec_count;
         hwif_in.MON_ERR_STATUS.DROPPED.next            = w_mon_stat.dropped_count;
@@ -443,6 +486,7 @@ module scoria_top
         .AGE_WIDTH        (AGE_WIDTH),
         .ROW_HIT_HELD     (ROW_HIT_HELD),
         .HEAD_HIT_FIRST   (HEAD_HIT_FIRST),
+        .HEAD_REC_STORE   (HEAD_REC_STORE),
         .BANK_CAM_DEPTH   (BANK_CAM_DEPTH),
         .BANK_CAM_WR_POOL (BANK_CAM_WR_POOL),
         .HAS_STREAK_CAP   (HAS_STREAK_CAP),
@@ -534,6 +578,8 @@ module scoria_top
         .stat_ref_busy_o             (w_stat_ref_busy),
         .stat_merge_o                (w_stat_merge),
         .stat_rd_merge_o             (w_stat_rd_merge),
+        .stat_bank_cnt_wr_o          (w_bank_cnt_wr),
+        .stat_bank_cnt_rd_o          (w_bank_cnt_rd),
         .bank_lsb_i                  (hwif_out.ADDR_MAP.bank_lsb.value),
         .hash_en_i                   (hwif_out.ADDR_MAP.hash_en.value),
         .hash_seed_i                 (hwif_out.ADDR_MAP.hash_seed.value),

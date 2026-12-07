@@ -12,93 +12,103 @@ Don't override. Generated from: $root
 
 <p>Configuration and observation registers for the DDR2/LPDDR2 controller</p>
 
-|Offset|       Identifier      |                    Name                   |
-|------|-----------------------|-------------------------------------------|
-| 0x000|          CTRL         |              Control Register             |
-| 0x004|         STATUS        |              Status Register              |
-| 0x008|     STATUS_HISTORY    |               Status History              |
-| 0x010| TIMINGS_RC_RCD_RP_RAS |      Timings: tRC / tRCD / tRP / tRAS     |
-| 0x014|    TIMINGS_RFC_REFI   |           Timings: tRFC / tREFI           |
-| 0x018|TIMINGS_RRD_FAW_WTR_CCD|     Timings: tRRD / tFAW / tWTR / tCCD    |
-| 0x01C|   TIMINGS_CL_CWL_WR   |      Timings: CL / CWL / tWR / tRFCpb     |
-| 0x020|          MR0          |              Mode Register 0              |
-| 0x024|          MR1          |              Mode Register 1              |
-| 0x028|          MR2          |              Mode Register 2              |
-| 0x02C|          MR3          |              Mode Register 3              |
-| 0x030|  PASR_BANK_MASK_RANK0 |           PASR Bank Mask Rank 0           |
-| 0x034|  PASR_SEG_MASK_RANK0  |          PASR Segment Mask Rank 0         |
-| 0x038|   TEMP_DERATE_RANK0   |         Temperature Derate Rank 0         |
-| 0x040|      SCHED_TUNING     |              Scheduler Tuning             |
-| 0x048|     REFRESH_TUNING    |               Refresh Tuning              |
-| 0x04C|        ADDR_MAP       |                Address Map                |
-| 0x050|      INIT_TUNING      |                Init Tuning                |
-| 0x054|    TIMINGS_RTP_RTW    |            Timings: tRTP / tRTW           |
-| 0x058|      INIT_TIMING0     |        Init Timing 0: tINIT / tDLLK       |
-| 0x05C|      INIT_TIMING1     |  Init Timing 1: tMRD / tRP / tRFC (init)  |
-| 0x060|       DFI_PHASE       |        DFI Command Phase Placement        |
-| 0x064|       PHY_TIMING      |   PHY / DFI data timing + memory config   |
-| 0x068|      SCHED_POLICY     |              Scheduler Policy             |
-| 0x06C|      SCHED_WR_WM      |         Scheduler Write Watermarks        |
-| 0x070|    PAGE_POLICY_CFG    |             Page Policy Config            |
-| 0x074|    PAGE_TIMEOUT_CFG   |            Page Timeout Config            |
-| 0x078|     TIMINGS_RP_AP     |Timings: auto-precharge tRP per column path|
-| 0x080|     OBS_ROW_HIT[0]    |        Per-Bank Row Hit Observation       |
-| 0x084|     OBS_ROW_HIT[1]    |        Per-Bank Row Hit Observation       |
-| 0x088|     OBS_ROW_HIT[2]    |        Per-Bank Row Hit Observation       |
-| 0x08C|     OBS_ROW_HIT[3]    |        Per-Bank Row Hit Observation       |
-| 0x090|     OBS_ROW_HIT[4]    |        Per-Bank Row Hit Observation       |
-| 0x094|     OBS_ROW_HIT[5]    |        Per-Bank Row Hit Observation       |
-| 0x098|     OBS_ROW_HIT[6]    |        Per-Bank Row Hit Observation       |
-| 0x09C|     OBS_ROW_HIT[7]    |        Per-Bank Row Hit Observation       |
-| 0x0A0|        CAL_CTRL       |            Calibration Control            |
-| 0x0A4|    CAL_ZQ_INTERVAL    |                ZQ Interval                |
-| 0x0A8|     CAL_ZQ_TIMING     |             ZQ Post-Grant Hold            |
-| 0x0AC|    CAL_TRAIN_TIMING   |              Training Timing              |
-| 0x0B0|   CAL_MRR32_DATA[0]   |            MRR32 Captured Data            |
-| 0x0B4|   CAL_MRR32_DATA[1]   |            MRR32 Captured Data            |
-| 0x0B8|   CAL_MRR32_DATA[2]   |            MRR32 Captured Data            |
-| 0x0BC|   CAL_MRR32_DATA[3]   |            MRR32 Captured Data            |
-| 0x0E0|   CAL_MRR40_DATA[0]   |            MRR40 Captured Data            |
-| 0x0E4|   CAL_MRR40_DATA[1]   |            MRR40 Captured Data            |
-| 0x0E8|   CAL_MRR40_DATA[2]   |            MRR40 Captured Data            |
-| 0x0EC|   CAL_MRR40_DATA[3]   |            MRR40 Captured Data            |
-| 0x0F0|       CAL_STATUS      |             Calibration Status            |
-| 0x140|        REF_CTRL       |            Refresh Mode Control           |
-| 0x144|     REF_TIMING_PB     |          Per-Bank Refresh Timing          |
-| 0x148|     PAGE_STATS_HIT    |  Page Stats: Column Ops (misnamed 'Hits') |
-| 0x14C|    PAGE_STATS_MISS    |             Page Stats: Misses            |
-| 0x150|    PAGE_STATS_EMPTY   |            Page Stats: Empties            |
-| 0x154|    SCHED_STATS_ACT    |           Sched Stats: Activates          |
-| 0x158|    SCHED_STATS_PRE    |          Sched Stats: Precharges          |
-| 0x15C|     REF_STATS_REF     |          Refresh Stats: Refreshes         |
-| 0x160|        STALL_BP       |          Stall: DFI backpressure          |
-| 0x164|     STALL_REFRESH     |               Stall: refresh              |
-| 0x168|    STALL_TURNAROUND   |           Stall: bus turnaround           |
-| 0x16C|       STALL_TCCD      |           Stall: column spacing           |
-| 0x170|     STALL_ACTLIMIT    |         Stall: activate rate limit        |
-| 0x174|    STALL_BANKTIMER    |           Stall: per-bank timer           |
-| 0x178|      STALL_NOREQ      |           Stall: nothing pending          |
-| 0x17C|   REF_STATS_REF_BUSY  |    Refresh Stats: Refreshes with demand   |
-| 0x180|       LP_MR1_OP       |             LPDDR2 MR1 OP Data            |
-| 0x184|       LP_MR2_OP       |             LPDDR2 MR2 OP Data            |
-| 0x188|       LP_MR3_OP       |             LPDDR2 MR3 OP Data            |
-| 0x18C|   STORE_STATS_MERGE   |         Store Stats: Write Merges         |
-| 0x190|  STORE_STATS_RD_MERGE |          Store Stats: Read Merges         |
-| 0x200|        MON_CTRL       |              Ocelus: Control              |
-| 0x204|   MON_LATENCY_THRESH  |         Ocelus: Latency Threshold         |
-| 0x208|       MON_ROUTE       |           Ocelus: Packet Routing          |
-| 0x20C|      MON_CORE_EV      |          Ocelus: Internal Events          |
-| 0x210|     MON_BASE_ADDR     |         Ocelus: Trace Window Base         |
-| 0x214|     MON_LIMIT_ADDR    |         Ocelus: Trace Window Limit        |
-| 0x218|   MON_ERR_BASE_ADDR   |         Ocelus: Error Window Base         |
-| 0x21C|   MON_ERR_LIMIT_ADDR  |         Ocelus: Error Window Limit        |
-| 0x220|     MON_WATERMARK     |          Ocelus: Flush Watermarks         |
-| 0x224|     MON_ERR_STATUS    |           Ocelus: Error Records           |
-| 0x228|      MON_RD_STATS     |         Ocelus: Read Monitor Stats        |
-| 0x22C|      MON_WR_STATS     |        Ocelus: Write Monitor Stats        |
-| 0x230|     MON_CORE_STATS    |        Ocelus: Internal Event Stats       |
-| 0xFF0|           ID          |                 Module ID                 |
-| 0xFF4|         BUILD         |                 Build Hash                |
+|Offset|       Identifier      |                     Name                     |
+|------|-----------------------|----------------------------------------------|
+| 0x000|          CTRL         |               Control Register               |
+| 0x004|         STATUS        |                Status Register               |
+| 0x008|     STATUS_HISTORY    |                Status History                |
+| 0x010| TIMINGS_RC_RCD_RP_RAS |       Timings: tRC / tRCD / tRP / tRAS       |
+| 0x014|    TIMINGS_RFC_REFI   |             Timings: tRFC / tREFI            |
+| 0x018|TIMINGS_RRD_FAW_WTR_CCD|      Timings: tRRD / tFAW / tWTR / tCCD      |
+| 0x01C|   TIMINGS_CL_CWL_WR   |       Timings: CL / CWL / tWR / tRFCpb       |
+| 0x020|          MR0          |                Mode Register 0               |
+| 0x024|          MR1          |                Mode Register 1               |
+| 0x028|          MR2          |                Mode Register 2               |
+| 0x02C|          MR3          |                Mode Register 3               |
+| 0x030|  PASR_BANK_MASK_RANK0 |             PASR Bank Mask Rank 0            |
+| 0x034|  PASR_SEG_MASK_RANK0  |           PASR Segment Mask Rank 0           |
+| 0x038|   TEMP_DERATE_RANK0   |           Temperature Derate Rank 0          |
+| 0x040|      SCHED_TUNING     |               Scheduler Tuning               |
+| 0x048|     REFRESH_TUNING    |                Refresh Tuning                |
+| 0x04C|        ADDR_MAP       |                  Address Map                 |
+| 0x050|      INIT_TUNING      |                  Init Tuning                 |
+| 0x054|    TIMINGS_RTP_RTW    |             Timings: tRTP / tRTW             |
+| 0x058|      INIT_TIMING0     |         Init Timing 0: tINIT / tDLLK         |
+| 0x05C|      INIT_TIMING1     |    Init Timing 1: tMRD / tRP / tRFC (init)   |
+| 0x060|       DFI_PHASE       |          DFI Command Phase Placement         |
+| 0x064|       PHY_TIMING      |     PHY / DFI data timing + memory config    |
+| 0x068|      SCHED_POLICY     |               Scheduler Policy               |
+| 0x06C|      SCHED_WR_WM      |          Scheduler Write Watermarks          |
+| 0x070|    PAGE_POLICY_CFG    |              Page Policy Config              |
+| 0x074|    PAGE_TIMEOUT_CFG   |              Page Timeout Config             |
+| 0x078|     TIMINGS_RP_AP     |  Timings: auto-precharge tRP per column path |
+| 0x080|     OBS_ROW_HIT[0]    |         Per-Bank Row Hit Observation         |
+| 0x084|     OBS_ROW_HIT[1]    |         Per-Bank Row Hit Observation         |
+| 0x088|     OBS_ROW_HIT[2]    |         Per-Bank Row Hit Observation         |
+| 0x08C|     OBS_ROW_HIT[3]    |         Per-Bank Row Hit Observation         |
+| 0x090|     OBS_ROW_HIT[4]    |         Per-Bank Row Hit Observation         |
+| 0x094|     OBS_ROW_HIT[5]    |         Per-Bank Row Hit Observation         |
+| 0x098|     OBS_ROW_HIT[6]    |         Per-Bank Row Hit Observation         |
+| 0x09C|     OBS_ROW_HIT[7]    |         Per-Bank Row Hit Observation         |
+| 0x0A0|        CAL_CTRL       |              Calibration Control             |
+| 0x0A4|    CAL_ZQ_INTERVAL    |                  ZQ Interval                 |
+| 0x0A8|     CAL_ZQ_TIMING     |              ZQ Post-Grant Hold              |
+| 0x0AC|    CAL_TRAIN_TIMING   |                Training Timing               |
+| 0x0B0|   CAL_MRR32_DATA[0]   |              MRR32 Captured Data             |
+| 0x0B4|   CAL_MRR32_DATA[1]   |              MRR32 Captured Data             |
+| 0x0B8|   CAL_MRR32_DATA[2]   |              MRR32 Captured Data             |
+| 0x0BC|   CAL_MRR32_DATA[3]   |              MRR32 Captured Data             |
+| 0x0E0|   CAL_MRR40_DATA[0]   |              MRR40 Captured Data             |
+| 0x0E4|   CAL_MRR40_DATA[1]   |              MRR40 Captured Data             |
+| 0x0E8|   CAL_MRR40_DATA[2]   |              MRR40 Captured Data             |
+| 0x0EC|   CAL_MRR40_DATA[3]   |              MRR40 Captured Data             |
+| 0x0F0|       CAL_STATUS      |              Calibration Status              |
+| 0x140|        REF_CTRL       |             Refresh Mode Control             |
+| 0x144|     REF_TIMING_PB     |            Per-Bank Refresh Timing           |
+| 0x148|     PAGE_STATS_HIT    |   Page Stats: Column Ops (misnamed 'Hits')   |
+| 0x14C|    PAGE_STATS_MISS    |              Page Stats: Misses              |
+| 0x150|    PAGE_STATS_EMPTY   |              Page Stats: Empties             |
+| 0x154|    SCHED_STATS_ACT    |            Sched Stats: Activates            |
+| 0x158|    SCHED_STATS_PRE    |            Sched Stats: Precharges           |
+| 0x15C|     REF_STATS_REF     |           Refresh Stats: Refreshes           |
+| 0x160|        STALL_BP       |            Stall: DFI backpressure           |
+| 0x164|     STALL_REFRESH     |                Stall: refresh                |
+| 0x168|    STALL_TURNAROUND   |             Stall: bus turnaround            |
+| 0x16C|       STALL_TCCD      |             Stall: column spacing            |
+| 0x170|     STALL_ACTLIMIT    |          Stall: activate rate limit          |
+| 0x174|    STALL_BANKTIMER    |             Stall: per-bank timer            |
+| 0x178|      STALL_NOREQ      |            Stall: nothing pending            |
+| 0x17C|   REF_STATS_REF_BUSY  |     Refresh Stats: Refreshes with demand     |
+| 0x180|       LP_MR1_OP       |              LPDDR2 MR1 OP Data              |
+| 0x184|       LP_MR2_OP       |              LPDDR2 MR2 OP Data              |
+| 0x188|       LP_MR3_OP       |              LPDDR2 MR3 OP Data              |
+| 0x18C|   STORE_STATS_MERGE   |           Store Stats: Write Merges          |
+| 0x190|  STORE_STATS_RD_MERGE |           Store Stats: Read Merges           |
+| 0x1B0|   SCHED_BANK_CNT_RD0  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1B4|   SCHED_BANK_CNT_RD1  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1B8|   SCHED_BANK_CNT_RD2  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1BC|   SCHED_BANK_CNT_RD3  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1C0|   SCHED_BANK_CNT_WR0  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1C4|   SCHED_BANK_CNT_WR1  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1C8|   SCHED_BANK_CNT_WR2  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1CC|   SCHED_BANK_CNT_WR3  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1D0|    SCHED_DIR_ADAPT    |     Scheduler: Adaptive Direction Switch     |
+| 0x1D4|    SCHED_DIR_STARVE   |Scheduler: Adaptive Direction Starvation Bound|
+| 0x200|        MON_CTRL       |                Ocelus: Control               |
+| 0x204|   MON_LATENCY_THRESH  |           Ocelus: Latency Threshold          |
+| 0x208|       MON_ROUTE       |            Ocelus: Packet Routing            |
+| 0x20C|      MON_CORE_EV      |            Ocelus: Internal Events           |
+| 0x210|     MON_BASE_ADDR     |           Ocelus: Trace Window Base          |
+| 0x214|     MON_LIMIT_ADDR    |          Ocelus: Trace Window Limit          |
+| 0x218|   MON_ERR_BASE_ADDR   |           Ocelus: Error Window Base          |
+| 0x21C|   MON_ERR_LIMIT_ADDR  |          Ocelus: Error Window Limit          |
+| 0x220|     MON_WATERMARK     |           Ocelus: Flush Watermarks           |
+| 0x224|     MON_ERR_STATUS    |             Ocelus: Error Records            |
+| 0x228|      MON_RD_STATS     |          Ocelus: Read Monitor Stats          |
+| 0x22C|      MON_WR_STATS     |          Ocelus: Write Monitor Stats         |
+| 0x230|     MON_CORE_STATS    |         Ocelus: Internal Event Stats         |
+| 0xFF0|           ID          |                   Module ID                  |
+| 0xFF4|         BUILD         |                  Build Hash                  |
 
 ### CTRL register
 
@@ -2159,6 +2169,395 @@ op. 0 when RD_MERGE_EN = 0.</p>
 #### VAL field
 
 <p>read merges performed</p>
+
+### SCHED_BANK_CNT_RD0 register
+
+- Absolute Address: 0x1B0
+- Base Offset: 0x1B0
+- Size: 0x4
+
+<p>Allocated entries per bank in one CAM, four banks per register,
+an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+A write counts from AW admission (data pending included) to its
+eviction after the drain; a read from insert to issue. Range
+0..the CAM's entries. Flopped in the store on aclk, the clock of
+this block, so a read is a one-cycle-old snapshot. Lanes of banks
+at or above the built NUM_BANKS read 0; all lanes read 0 on a
+build without HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_RD1 register
+
+- Absolute Address: 0x1B4
+- Base Offset: 0x1B4
+- Size: 0x4
+
+<p>Allocated entries per bank in one CAM, four banks per register,
+an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+A write counts from AW admission (data pending included) to its
+eviction after the drain; a read from insert to issue. Range
+0..the CAM's entries. Flopped in the store on aclk, the clock of
+this block, so a read is a one-cycle-old snapshot. Lanes of banks
+at or above the built NUM_BANKS read 0; all lanes read 0 on a
+build without HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_RD2 register
+
+- Absolute Address: 0x1B8
+- Base Offset: 0x1B8
+- Size: 0x4
+
+<p>Allocated entries per bank in one CAM, four banks per register,
+an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+A write counts from AW admission (data pending included) to its
+eviction after the drain; a read from insert to issue. Range
+0..the CAM's entries. Flopped in the store on aclk, the clock of
+this block, so a read is a one-cycle-old snapshot. Lanes of banks
+at or above the built NUM_BANKS read 0; all lanes read 0 on a
+build without HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_RD3 register
+
+- Absolute Address: 0x1BC
+- Base Offset: 0x1BC
+- Size: 0x4
+
+<p>Allocated entries per bank in one CAM, four banks per register,
+an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+A write counts from AW admission (data pending included) to its
+eviction after the drain; a read from insert to issue. Range
+0..the CAM's entries. Flopped in the store on aclk, the clock of
+this block, so a read is a one-cycle-old snapshot. Lanes of banks
+at or above the built NUM_BANKS read 0; all lanes read 0 on a
+build without HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_WR0 register
+
+- Absolute Address: 0x1C0
+- Base Offset: 0x1C0
+- Size: 0x4
+
+<p>Allocated entries per bank in one CAM, four banks per register,
+an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+A write counts from AW admission (data pending included) to its
+eviction after the drain; a read from insert to issue. Range
+0..the CAM's entries. Flopped in the store on aclk, the clock of
+this block, so a read is a one-cycle-old snapshot. Lanes of banks
+at or above the built NUM_BANKS read 0; all lanes read 0 on a
+build without HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_WR1 register
+
+- Absolute Address: 0x1C4
+- Base Offset: 0x1C4
+- Size: 0x4
+
+<p>Allocated entries per bank in one CAM, four banks per register,
+an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+A write counts from AW admission (data pending included) to its
+eviction after the drain; a read from insert to issue. Range
+0..the CAM's entries. Flopped in the store on aclk, the clock of
+this block, so a read is a one-cycle-old snapshot. Lanes of banks
+at or above the built NUM_BANKS read 0; all lanes read 0 on a
+build without HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_WR2 register
+
+- Absolute Address: 0x1C8
+- Base Offset: 0x1C8
+- Size: 0x4
+
+<p>Allocated entries per bank in one CAM, four banks per register,
+an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+A write counts from AW admission (data pending included) to its
+eviction after the drain; a read from insert to issue. Range
+0..the CAM's entries. Flopped in the store on aclk, the clock of
+this block, so a read is a one-cycle-old snapshot. Lanes of banks
+at or above the built NUM_BANKS read 0; all lanes read 0 on a
+build without HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_WR3 register
+
+- Absolute Address: 0x1CC
+- Base Offset: 0x1CC
+- Size: 0x4
+
+<p>Allocated entries per bank in one CAM, four banks per register,
+an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+A write counts from AW admission (data pending included) to its
+eviction after the drain; a read from insert to issue. Range
+0..the CAM's entries. Flopped in the store on aclk, the clock of
+this block, so a read is a one-cycle-old snapshot. Lanes of banks
+at or above the built NUM_BANKS read 0; all lanes read 0 on a
+build without HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_DIR_ADAPT register
+
+- Absolute Address: 0x1D0
+- Base Offset: 0x1D0
+- Size: 0x4
+
+<p>The bus leaves the current direction only when the other side
+has work and the current one is dry, has fired no column of its
+own for max(idle, the turnaround the switch costs: tRTW leaving
+reads, tWTR leaving writes) cycles, the other side starves
+(SCHED_DIR_STARVE), or the write queue
+depth (schedulable head + head2 records over all banks, 0..2 x
+NUM_BANKS) reaches wr_hi (0 = off) -- the writes then keep the bus
+until it falls to wr_lo. Resets are the recommended values.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+|  0  |    en    |  rw  | 0x1 |  — |
+|  1  |close_excl|  rw  | 0x0 |  — |
+| 3:2 | RSVD_3_2 |   r  | 0x0 |  — |
+| 7:4 |   close  |  rw  | 0x0 |  — |
+| 13:8|   wr_hi  |  rw  | 0x0 |  — |
+|15:14|RSVD_15_14|   r  | 0x0 |  — |
+|21:16|   wr_lo  |  rw  | 0x4 |  — |
+|23:22|RSVD_23_22|   r  | 0x0 |  — |
+|31:24|   idle   |  rw  | 0x20|  — |
+
+#### en field
+
+<p>1 = the adaptive switch; 0 = BANK_PICK's register as before</p>
+
+#### close_excl field
+
+<p>1 = the owner closes the other side's row only while it has no column request in any bank</p>
+
+#### RSVD_3_2 field
+
+<p>Reserved</p>
+
+#### close field
+
+<p>own-column drought after which a BLOCKED owner may close a row the other direction holds open (the precharge courtesy otherwise parks it there until the bus turns). Reset 0: close at once, as FR-FCFS's owner does -- 1 / 2 / 4 cost the concurrent col_major_interleaved cell 0.89 / 0.85 / 0.81x in the proxy</p>
+
+#### wr_hi field
+
+<p>write depth that forces the writes (0 = no watermark, the reset: pumice runs read priority, where a watermark drain turned the bus every ~100 cycles on concurrent col_major_interleaved)</p>
+
+#### RSVD_15_14 field
+
+<p>Reserved</p>
+
+#### wr_lo field
+
+<p>write depth that releases a watermark drain</p>
+
+#### RSVD_23_22 field
+
+<p>Reserved</p>
+
+#### idle field
+
+<p>own-column drought before a switch, cycles (raised to the turnaround)</p>
+
+### SCHED_DIR_STARVE register
+
+- Absolute Address: 0x1D4
+- Base Offset: 0x1D4
+- Size: 0x4
+
+<p>Cycles the waiting direction may hold live work with no column
+of its own before it takes the bus (0 = no bound).</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 11:0|  starve  |  rw  |0x200|  — |
+|31:12|RSVD_31_12|   r  | 0x0 |  — |
+
+#### starve field
+
+<p>starvation bound, cycles</p>
+
+#### RSVD_31_12 field
+
+<p>Reserved</p>
 
 ### MON_CTRL register
 

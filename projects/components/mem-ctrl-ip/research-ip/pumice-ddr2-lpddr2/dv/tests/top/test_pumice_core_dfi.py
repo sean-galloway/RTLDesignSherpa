@@ -357,6 +357,85 @@ async def cocotb_test_pumice_core_dfi(dut):
                   f"(multi-bank, refresh active, R backpressure via BFM profile)")
 
 
+async def _lookup_fire_probe(dut, cnt):
+    """pumice TASK-063: count columns the BANK_PICK core fired FROM a CAM
+    lookup lane (w_cand_lu of the winning pair), so a green cell proves the
+    lane carried traffic rather than sitting idle."""
+    try:
+        bp = dut.u_core.u_sched_plane.g_bank_pick.u_bank_pick
+        _ = bp.w_cand_lu.value
+    except AttributeError:
+        return
+    while True:
+        await RisingEdge(dut.aclk)
+        await ReadOnly()
+        if int(bp.w_col_fire_now.value):
+            cnt["col"] += 1
+            if (int(bp.w_cand_lu.value) >> int(bp.w_win_pair.value)) & 1:
+                cnt["lu"] += 1
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+async def cocotb_test_pumice_core_bank_mix(dut):
+    """pumice TASK-063: many requests outstanding on two hot banks, rows mixed
+    so a bank's oldest entry is often NOT on the open row while a younger one
+    is -- the case the MC_LU_ROW_HIT CAM lookup serves (FR-FCFS inside the
+    bank). Pipelined writes, then pipelined reads interleaved with a second
+    write wave on the same banks, every read checked against the golden
+    memory. On a head-record build with lookups the lane must have fired a
+    column (else the cell did not test the lookup). A double-issued column
+    (a lagged lane re-showing its fired entry) breaks the data compare or the
+    command-history scoreboard. Fails on: a lookup override that issues a
+    stale or non-hit slot, a missing lookup shadow on a lagged store."""
+    await _bring_up(dut, page_policy=0)   # OPEN: rows stay open, hits matter
+    rng = random.Random(int(os.environ.get("SEED", "1")))
+    level = os.environ.get("TEST_LEVEL", "basic").lower()
+    n = {"gate": 24, "basic": 24, "func": 96, "medium": 96, "full": 256}.get(level, 24)
+    cnt = {"col": 0, "lu": 0}
+    cocotb.start_soon(_lookup_fire_probe(dut, cnt))
+    hot = rng.sample(range(NUM_BANKS), 2)
+    rows = rng.sample(range(64), 3)
+
+    def gen(k_off, seen):
+        out = []
+        while len(out) < n:
+            bank = rng.choice(hot)
+            # mostly alternate two rows per bank, so the head and a younger
+            # entry sit on different rows; sometimes a third row
+            row = rows[(len(out) + rng.randint(0, 1)) % 2] if rng.random() < 0.85 else rows[2]
+            col = rng.randint(0, 63) * BL
+            addr = _mkaddr(bank, row, col)
+            if addr in seen:
+                continue
+            seen.add(addr)
+            out.append((addr, [rng.randrange(1 << DW) for _ in range(BL_WORDS)]))
+        return out
+
+    seen = set()
+    wave1 = gen(0, seen)
+    wave2 = gen(n, seen)
+    await _write_many(dut, wave1)
+    # reads of wave 1 racing the writes of wave 2 on the same banks
+    wtask = cocotb.start_soon(_write_many(dut, wave2, axid_fn=lambda k: (k + 5) & 0xF))
+    got = await _read_many(dut, [a for a, _ in wave1])
+    await wtask
+    exp = dict(wave1)
+    for a, beats in got:
+        assert beats[:BL_WORDS] == exp[a], f"wave1 read @ {a:#x} mismatch"
+    got = await _read_many(dut, [a for a, _ in wave2])
+    exp = dict(wave2)
+    for a, beats in got:
+        assert beats[:BL_WORDS] == exp[a], f"wave2 read @ {a:#x} mismatch"
+    dut._log.info("bank_mix: %d + %d bursts read back clean; columns %d, from the "
+                  "row-hit CAM lookup %d", n, n, cnt["col"], cnt["lu"])
+    # the cocotb log is pytest-captured; leave the counts beside the build
+    with open("lookup_fires.txt", "w") as fh:
+        fh.write(f"columns {cnt['col']} lookup {cnt['lu']}\n")
+    if (os.environ.get("HEAD_REC_STORE", "0") == "1"
+            and int(os.environ.get("CAM_LOOKUP", "1")) & 1):
+        assert cnt["lu"] > 0, "vacuity: no column fired from the row-hit CAM lookup"
+
+
 _BFM: dict = {}
 
 
@@ -2517,6 +2596,33 @@ def test_pumice_core_bank_cam(request, testcase):
     _run(request, testcase, params_over=_BANK_CAM, tag_sfx="_bank_cam")
 
 
+# The head-record CAM store (pumice TASK-063): HEAD_REC_STORE forces BANK_PICK
+# with the MC-034 knobs, exact per-bank records off flops and the MC_LU_ROW_HIT
+# CAM lookup (FR-FCFS inside a bank); the command-history scoreboard armed.
+# "head_rec": the pooled CAM store (exact records, no pop shadow).
+# "head_rec_bank_cam": the per-bank CAM store of 4 slots (lagged records and a
+# lagged lookup lane: the pick core's lookup shadow keeps the fired entry from
+# issuing twice -- a double column breaks the read-back data compare).
+# "head_rec_nolu": the store without lookups (CAM_LOOKUP 0, the ablation).
+_HEAD_REC = {"HEAD_REC_STORE": "1", "DUAL_ISSUE": "1", "CMD_HISTORY_EN": "1"}
+_HEAD_REC_CELLS = {
+    "head_rec":          _HEAD_REC,
+    "head_rec_bank_cam": {**_HEAD_REC, "BANK_CAM_DEPTH": "4"},
+    "head_rec_nolu":     {**_HEAD_REC, "CAM_LOOKUP": "0"},
+    "head_rec_lag":      {**_HEAD_REC, "HEAD_REC_EXACT": "0"},
+}
+
+
+@pytest.mark.parametrize("store", list(_HEAD_REC_CELLS))
+@pytest.mark.parametrize("testcase", ["cocotb_test_pumice_core_dfi", "cocotb_test_pumice_core_close",
+                                      "cocotb_test_pumice_core_waw", "cocotb_test_pumice_core_b2b",
+                                      "cocotb_test_pumice_core_refresh_collide",
+                                      "cocotb_test_pumice_core_refresh_credit",
+                                      "cocotb_test_pumice_core_bank_mix"])
+def test_pumice_core_head_rec(request, testcase, store):
+    _run(request, testcase, params_over=_HEAD_REC_CELLS[store], tag_sfx="_" + store)
+
+
 def test_pumice_core_sched_order(request):
     # Sweeps the SCHED_POLICY pick knobs through the arbiter's CSR inputs.
     # The FPGA SKU (the default) builds RUNTIME_PICK_MODES=0: the knobs are
@@ -2557,6 +2663,7 @@ def test_pumice_core_merge_ids(request):
         pytest.skip("needs the research configuration (PUMICE_RESEARCH_CFG=1): combining is off on the FPGA SKU, the default")
     _run(request, "cocotb_test_pumice_core_merge_ids")
 def test_pumice_core_b_stall(request): _run(request, "cocotb_test_pumice_core_b_stall")
+def test_pumice_core_bank_mix(request): _run(request, "cocotb_test_pumice_core_bank_mix")
 def test_pumice_core_perf_read_ceiling(request):
     _run(request, "cocotb_test_pumice_core_perf_read_ceiling")
 def test_pumice_core_perf_intake_admit_rate(request):

@@ -157,6 +157,22 @@ module mc_scheduler_plane
     // is kept beside the slot on mc_row_hit_track's load contract).
     // fair_en_i is the runtime enable. 0 = not built, bit-identical.
     parameter bit HAS_STREAK_CAP     = 1'b0,
+    // The head-record CAM store (scoria TASK-013). HEAD_EXACT: the store's
+    // records are exact (mc_bank_head_records HEAD_EXACT) -- mc_cmd_arb_bank
+    // EXACT_REC, and the MC-037 streak block is applied INSIDE the store
+    // (the plane exports its block mask, *_sch_blk_o / sch_blk_*_o, and
+    // stops masking the records itself).
+    // CAM_LOOKUP (pumice TASK-063, was HEAD_HIT_REC): the CAM lookups the pick
+    // core consumes, a bit mask over mc_common_pkg MC_LU_* (mc_cmd_arb_bank
+    // CAM_LOOKUP), from the store's lookup lanes (wr_lu_i / rd_lu_i). Set it
+    // to the store's CAM_LOOKUP. BANK_PICK only; inert on FR-FCFS (its
+    // classify already scans the CAM). 0 / '0 = bit-identical.
+    parameter bit HEAD_EXACT         = 1'b0,
+    parameter logic [MC_LU_N-1:0] CAM_LOOKUP = '0,
+    // DIR_ADAPT (pumice TASK-063): mc_cmd_arb_bank's adaptive read / write
+    // switch (dry / stalled-past-turnaround / starving / write watermarks),
+    // thresholds on the dir_* ports below. BANK_PICK only. 0 = bit-identical.
+    parameter bit DIR_ADAPT = 1'b0,
     parameter bit HAS_CMD_HISTORY    = 1'b0,
     // refresh feature reduction (passed to mc_xddr2_refresh_ctrl)
     parameter bit REF_HAS_POSTPONE    = 1'b1,
@@ -359,6 +375,24 @@ module mc_scheduler_plane
     input  mc_head_rec_t [NUM_BANKS-1:0]        wr_head2_i,
     input  mc_head_rec_t [NUM_BANKS-1:0]        rd_head_i,
     input  mc_head_rec_t [NUM_BANKS-1:0]        rd_head2_i,
+    // CAM_LOOKUP: the store's lookup lanes (unread for an unbuilt kind)
+    input  wire mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] wr_lu_i = '0,
+    input  wire mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] rd_lu_i = '0,
+    // DIR_ADAPT: the runtime switch policy (CSRs; unread otherwise)
+    input  wire logic                           dir_adapt_en_i = 1'b0,
+    input  wire logic [5:0]                     dir_wr_hi_i    = '0,
+    input  wire logic [5:0]                     dir_wr_lo_i    = '0,
+    input  wire logic [7:0]                     dir_idle_i     = '0,
+    input  wire logic [11:0]                    dir_starve_i   = '0,
+    input  wire logic [3:0]                     dir_close_i    = '0,
+    input  wire logic                           dir_close_excl_i = 1'b0,
+    // HAS_STREAK_CAP: the block mask for a HEAD_EXACT store (registers: the
+    // blocked entries and "a batch is active"), and "the mask changes at the
+    // next edge" (trigger / release); all 0 without the cap
+    output logic [NUM_ENTRIES-1:0]              wr_sch_blk_o,
+    output logic [NUM_ENTRIES-1:0]              rd_sch_blk_o,
+    output logic                                sch_blk_act_o,
+    output logic                                sch_blk_chg_o,
     input  logic                                rd_issue_ready_i,
     output logic                                rd_issue_valid_o,
     output logic [PTRW-1:0]                     rd_issue_slot_o,
@@ -1140,10 +1174,16 @@ module mc_scheduler_plane
         assign c_rd_sch_pend  = rd_sch_pend_i  | (rd_sch_valid_i & w_rd_blk);
         assign c_wr_sch_valid = wr_sch_valid_i & ~w_wr_blk;
         assign c_wr_sch_pend  = wr_sch_pend_i  | (wr_sch_valid_i & w_wr_blk);
+        // the mask, for a store that applies it itself (HEAD_EXACT)
+        assign wr_sch_blk_o  = w_wr_blk;
+        assign rd_sch_blk_o  = w_rd_blk;
+        assign sch_blk_act_o = r_act;
+        assign sch_blk_chg_o = w_trig || w_done;
         always_comb begin
             c_wr_head = wr_head_i; c_wr_head2 = wr_head2_i;
             c_rd_head = rd_head_i; c_rd_head2 = rd_head2_i;
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            // HEAD_EXACT: the store already left the blocked entries out
+            if (!HEAD_EXACT) for (int b = 0; b < NUM_BANKS; b++) begin
                 if (w_wr_blk[PTRW'(wr_head_i[b].slot)])  c_wr_head[b].vld  = 1'b0;
                 if (w_wr_blk[PTRW'(wr_head2_i[b].slot)]) c_wr_head2[b].vld = 1'b0;
                 if (w_rd_blk[PTRW'(rd_head_i[b].slot)])  c_rd_head[b].vld  = 1'b0;
@@ -1157,6 +1197,10 @@ module mc_scheduler_plane
         assign c_wr_sch_pend  = wr_sch_pend_i;
         assign c_wr_head  = wr_head_i;  assign c_wr_head2 = wr_head2_i;
         assign c_rd_head  = rd_head_i;  assign c_rd_head2 = rd_head2_i;
+        assign wr_sch_blk_o  = '0;
+        assign rd_sch_blk_o  = '0;
+        assign sch_blk_act_o = 1'b0;
+        assign sch_blk_chg_o = 1'b0;
         wire _unused_fair = &{1'b0, fair_en_i, fair_cap_i, rd_push_id_i, wr_push_id_i};
     end endgenerate
 
@@ -1180,7 +1224,10 @@ module mc_scheduler_plane
             .HAS_RD_PRIO (HAS_RD_PRIO),
             .DUAL_ISSUE  (DUAL_ISSUE),
             .RESTART_QUIESCE(RESTART_QUIESCE),
-            .RUNTIME_POLICY_KNOBS(RUNTIME_POLICY_KNOBS)
+            .RUNTIME_POLICY_KNOBS(RUNTIME_POLICY_KNOBS),
+            .EXACT_REC   (HEAD_EXACT),
+            .CAM_LOOKUP  (CAM_LOOKUP),
+            .DIR_ADAPT   (DIR_ADAPT)
         ) u_bank_pick (
             .aclk               (aclk),
             .aresetn            (aresetn),
@@ -1198,6 +1245,17 @@ module mc_scheduler_plane
             .wr_head2_i         (c_wr_head2),
             .rd_head_i          (c_rd_head),
             .rd_head2_i         (c_rd_head2),
+            .wr_lu_i            (wr_lu_i),
+            .rd_lu_i            (rd_lu_i),
+            .dir_adapt_en_i     (dir_adapt_en_i),
+            .dir_wr_hi_i        (dir_wr_hi_i),
+            .dir_wr_lo_i        (dir_wr_lo_i),
+            .dir_idle_i         (dir_idle_i),
+            .dir_starve_i       (dir_starve_i),
+            .dir_close_i        (dir_close_i),
+            .dir_close_excl_i   (dir_close_excl_i),
+            .dir_t_rtw_i        (t_rtw_i),
+            .dir_t_wtr_i        (t_wtr_i),
             .wr_slot_row_i      (wr_sch_row_i),
             .wr_slot_col_i      (wr_sch_col_i),
             .rd_slot_row_i      (rd_sch_row_i),
@@ -1470,7 +1528,8 @@ module mc_scheduler_plane
                              r_rd_ret_busy_sync1, sched_wr_batch_max_i,
                              w_rd_prio_en, w_wr_starve, w_wr_burst,
                              c_wr_head, c_wr_head2, c_rd_head, c_rd_head2,
-                             wr_commit_ready_now_i};
+                             wr_lu_i, rd_lu_i, dir_adapt_en_i, dir_wr_hi_i, dir_wr_lo_i,
+                             dir_idle_i, dir_starve_i, dir_close_i, dir_close_excl_i, wr_commit_ready_now_i};
     end endgenerate
 
     assign maint_grant_o = w_maint_grant;

@@ -188,6 +188,10 @@ module mc_wr_data_cam #(
     // write-combining telemetry (free-running): merges performed
     output logic [31:0]                   stat_merge_o,
 
+    // head-record CAM store events (scoria TASK-013; mc_common_pkg
+    // mc_store_ev_t): what the next edge does to the entries. Unread = pruned.
+    output mc_common_pkg::mc_store_ev_t   ev_o,
+
     output logic                          busy_o
 );
 
@@ -899,6 +903,46 @@ module mc_wr_data_cam #(
     assign w_b_pop  = commit_done_valid_o && commit_done_ready_i;
     assign busy_o = w_old_found || w_sq_rd_valid || w_dq_rd_valid || w_fq_rd_valid
                     || w_hd_vld || r_if_valid || w_dn_rd_valid;
+
+    // ---- head-record CAM store events (scoria TASK-013) ----------------------
+    // A write is schedulable (sch_valid) from the last beat of its fill to its
+    // commit. Fills land in AW order, so a non-merge fill is the youngest
+    // schedulable entry of its bank -- except on a MERGE_EN build, where a
+    // merge record that falls back to a fresh entry is allocated at fill time
+    // and is younger than entries still waiting for data; such a fill, and a
+    // merge's first beat (the target leaves the schedulable set) and last beat
+    // (it returns, older than entries behind it), are reported as rsync on the
+    // bank instead. All the fill fields are the fill FIFO head's (it pops on
+    // the last beat), so a single-beat fallback fill is covered too.
+    logic w_ev_fill_young;
+    always_comb begin
+        w_ev_fill_young = 1'b1;
+        if (MERGE_EN)
+            for (int j = 0; j < NUM_ENTRIES; j++)
+                if (r_valid[j] && r_fdone[j] && !r_sched[j] && (w_bank[j] == w_fq_bank)
+                    && r_older[w_fill_eslot][j])
+                    w_ev_fill_young = 1'b0;
+    end
+    logic w_ev_last_fill;
+    assign w_ev_last_fill = w_wd_fire && wd_last_i && !w_fill_merge;
+    always_comb begin
+        ev_o            = '0;
+        ev_o.ins        = w_ev_last_fill && w_ev_fill_young;
+        ev_o.ins_slot   = MC_HEAD_SLOT_W'(w_fill_eslot);
+        ev_o.ins_bank   = MC_HEAD_BANK_W'(w_fq_bank);
+        ev_o.ins_row    = MC_HEAD_ROW_W'(w_fq_row);
+        ev_o.pop        = w_commit_fire;
+        ev_o.pop_slot   = MC_HEAD_SLOT_W'(commit_slot_i);
+        ev_o.rsync      = (w_ev_last_fill && !w_ev_fill_young)
+                       || (w_wd_fire && w_fill_merge && (w_fill_first || wd_last_i));
+        ev_o.rsync_bank = MC_HEAD_BANK_W'(w_fq_bank);
+        ev_o.alloc      = w_ins_alloc || w_fb_alloc;
+        ev_o.alloc_slot = MC_HEAD_SLOT_W'(w_alloc_slot);
+        ev_o.alloc_bank = MC_HEAD_BANK_W'(w_fb_alloc ? w_fq_bank : ins_bank_i);
+        ev_o.alloc_row  = MC_HEAD_ROW_W'(w_fb_alloc ? w_fq_row : ins_row_i);
+        ev_o.free       = w_dq_rd_valid && w_dq_rd_ready;
+        ev_o.free_bank  = MC_HEAD_BANK_W'(w_bank[w_dq_rd_slot]);
+    end
 
     // ---- sequential --------------------------------------------------------
     // -------------------------------------------------------------------------

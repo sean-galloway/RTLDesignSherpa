@@ -15,6 +15,7 @@ when you mean a whole backend.
 | **per-bank CAM store** | one command CAM per bank and direction. The scheduler can pick any entry in a bank, not only the head. | memory-controllers MC-034 (in progress) | pumice from MC-034 on; any later controller that adopts it |
 | **per-bank FIFO store** | a pool of slots, with one arrival-ordered FIFO of slots per (direction, bank). The scheduler sees each bank's head records. | `mc_bank_fifo_store` over `gaxi_age_fifo_sync`, or `mc_bank_queue` when `HAS_AGE = 0` (the board) | granite (`STORE_BACKEND = 1`), gabbro |
 | **pooled CAM store** | two shared CAMs, read and write, of 16 entries each, holding every bank's commands | `mc_storage_plane` (`mc_rd_cmd_cam`, `mc_wr_data_cam`) | pumice before MC-034 |
+| **head-record CAM store** | the pooled CAM store plus, per bank and direction, the oldest and second-oldest entry (and the oldest row hit) registered EXACTLY -- no one-cycle lag -- with a valid bit, and a per-bank allocated-entry count. The CAM stays authoritative for every other lookup. | `mc_storage_plane` `HEAD_EXACT` / `HEAD_HIT_REC` / `BANK_CNT` (`mc_bank_head_records`) | scoria from TASK-013 (2026-12-06) |
 | **entry store** | a flat entry store with an N x N age matrix | `mc_xddr2_entry_store` | granite `STORE_BACKEND = 0`; not on the board |
 
 The name says FIFO, not age-FIFO (Micro Architect, 2026-12-05; it was "per-bank

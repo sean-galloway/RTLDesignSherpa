@@ -2,7 +2,7 @@
 
 # scoria-ddr3-lpddr3 — tasks
 
-**Next ID: TASK-013** — never recycle a number, even when its item closed.
+**Next ID: TASK-014** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -13,10 +13,17 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 6 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 1 | parked pending a named condition |
+
+## Active
+
+- **TASK-013** -- scoria on a head-record CAM store (Micro Architect 2026-12-06):
+  per-bank head / head2 / count straight off flops, exact (no lag), pool size
+  4 / 8 / 16; basic scheduling from the records, the CAM for row-hit lookups.
+  Design written; waiting on the go (100 MHz already closed by TASK-010).
 
 ## Open
 

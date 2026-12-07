@@ -904,8 +904,7 @@ module gabbro_core
         mc_bank_head_records #(
             .NUM_ENTRIES (NUM_ENTRIES),
             .NUM_BANKS   (NUM_BANKS),
-            .ROW_WIDTH   (ROW_WIDTH),
-            .COL_WIDTH   (COL_WIDTH)
+            .ROW_WIDTH   (ROW_WIDTH)
         ) u_wr_heads (
             .clk              (aclk),
             .rst_n            (aresetn),
@@ -915,18 +914,18 @@ module gabbro_core
             .sch_pend_i       (w_wr_sch_pend),
             .sch_bank_i       (w_wr_sch_bank),
             .sch_row_i        (w_wr_sch_row),
-            .sch_col_i        (w_wr_sch_col),
             .sch_older_i      (w_wr_sch_older),
             .sch_age_exceed_i (w_wr_sch_agex),
             .head_o           (w_wr_head),
-            .head2_o          (w_wr_head2)
+            .head2_o          (w_wr_head2),
+            .lu_o             (),   // CAM_LOOKUP lanes / BANK_CNT (scoria TASK-013, pumice TASK-063), unused here
+            .cnt_o            ()
         );
 
         mc_bank_head_records #(
             .NUM_ENTRIES (NUM_ENTRIES),
             .NUM_BANKS   (NUM_BANKS),
-            .ROW_WIDTH   (ROW_WIDTH),
-            .COL_WIDTH   (COL_WIDTH)
+            .ROW_WIDTH   (ROW_WIDTH)
         ) u_rd_heads (
             .clk              (aclk),
             .rst_n            (aresetn),
@@ -936,11 +935,12 @@ module gabbro_core
             .sch_pend_i       ('0),
             .sch_bank_i       (w_rd_sch_bank),
             .sch_row_i        (w_rd_sch_row),
-            .sch_col_i        (w_rd_sch_col),
             .sch_older_i      (w_rd_sch_older),
             .sch_age_exceed_i (w_rd_sch_agex),
             .head_o           (w_rd_head),
-            .head2_o          (w_rd_head2)
+            .head2_o          (w_rd_head2),
+            .lu_o             (),   // CAM_LOOKUP lanes / BANK_CNT (scoria TASK-013, pumice TASK-063), unused here
+            .cnt_o            ()
         );
     end endgenerate
 
@@ -1249,6 +1249,10 @@ module gabbro_core
         .rd_sch_head_rel_i  (w_rd_sch_hrel),
         .rd_head_i          (w_rd_head),
         .rd_head2_i         (w_rd_head2),
+        .wr_sch_blk_o       (),   // streak-block export for a HEAD_EXACT store (scoria TASK-013), unused here
+        .rd_sch_blk_o       (),
+        .sch_blk_act_o      (),
+        .sch_blk_chg_o      (),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),

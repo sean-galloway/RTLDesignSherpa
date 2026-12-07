@@ -155,6 +155,10 @@ module mc_rd_cmd_cam #(
     // read-combining telemetry (free-running): merges performed
     output logic [31:0]                   stat_merge_o,
 
+    // head-record CAM store events (scoria TASK-013; mc_common_pkg
+    // mc_store_ev_t): what the next edge does to the entries. Unread = pruned.
+    output mc_common_pkg::mc_store_ev_t   ev_o,
+
     output logic                          busy_o
 );
 
@@ -349,6 +353,27 @@ module mc_rd_cmd_cam #(
         busy_o = 1'b0;
         for (int i = 0; i < NUM_ENTRIES; i++)
             if (r_valid[i]) busy_o = 1'b1;
+    end
+
+    // ---- head-record CAM store events (scoria TASK-013) ----------------------
+    // A read is schedulable from its allocating insert (the youngest entry of
+    // its bank by construction) to its issue; a merged read takes no entry and
+    // changes nothing. The insert and the issue never name one slot (a free
+    // slot vs a live one). No rsync: nothing else moves a read's candidacy.
+    always_comb begin
+        ev_o            = '0;
+        ev_o.ins        = w_ins_alloc;
+        ev_o.ins_slot   = MC_HEAD_SLOT_W'(w_free_slot);
+        ev_o.ins_bank   = MC_HEAD_BANK_W'(ins_bank_i);
+        ev_o.ins_row    = MC_HEAD_ROW_W'(ins_row_i);
+        ev_o.pop        = w_issue_fire;
+        ev_o.pop_slot   = MC_HEAD_SLOT_W'(issue_slot_i);
+        ev_o.alloc      = w_ins_alloc;
+        ev_o.alloc_slot = MC_HEAD_SLOT_W'(w_free_slot);
+        ev_o.alloc_bank = MC_HEAD_BANK_W'(ins_bank_i);
+        ev_o.alloc_row  = MC_HEAD_ROW_W'(ins_row_i);
+        ev_o.free       = w_issue_fire;
+        ev_o.free_bank  = MC_HEAD_BANK_W'(w_bank[issue_slot_i]);
     end
 
     // ---- sequential --------------------------------------------------------

@@ -53,7 +53,7 @@ module scoria_core_tb
     parameter int CMD_DELAY      = 0,
     parameter int AGE_WIDTH      = 16,
     // Pick core (mc_common_pkg MC_SCHED_*): FR-FCFS by default, BANK_PICK selectable
-    parameter int SCHED_CORE     = MC_SCHED_FRFCFS,
+    parameter int SCHED_CORE     = MC_SCHED_BANK_PICK,
     parameter int CMD_HISTORY_EN = 0,
     parameter int HIST_T_RFC_CORE = 0,
     parameter int HIST_T_RTW_CORE = 0,
@@ -253,6 +253,8 @@ module scoria_core_tb
     logic [31:0] stat_ref_busy_o;
     logic [31:0] stat_merge_o;
     logic [31:0] stat_rd_merge_o;
+    logic [7:0] stat_bank_cnt_wr_o [NUM_BANKS];
+    logic [7:0] stat_bank_cnt_rd_o [NUM_BANKS];
     logic [3:0] ref_pending_o;
     logic [15:0] obs_ref_refi_cnt_o;
     logic [3:0] obs_ref_drain_remaining_o;

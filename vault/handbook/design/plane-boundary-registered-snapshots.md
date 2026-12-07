@@ -118,6 +118,25 @@ follow, both learned landing `mc_cmd_arb_bank` on the record contract
 Both are consumer-side bookkeeping, a handful of flops. Neither is a reason
 to move the pop or the decision back across the boundary.
 
+**Or remove the lag at the producer (scoria TASK-013, 2026-12-06).** A
+snapshot can describe the POST-edge state instead: the producer knows what its
+next edge does (its own insert / pop handshakes), so it registers the records
+of that state. The pattern that stays exact and cheap: rank the queue's
+entries from the producer's FLOPS every cycle (the three oldest of each bank),
+then pick the post-pop pair with the popped rank skipped and drop the insert
+into the first empty record. Nothing is held across cycles except the output
+register, so an event the rules do not model (a merge, a mask change) costs
+one cycle of "invalid" and the next cycle is exact again by construction --
+no incremental record state to drift. The consumer then needs no pop shadow
+(`mc_cmd_arb_bank` `EXACT_REC`). Two things the first draft missed: a
+derived flag over the live set (`behind_same_row`) must also see the pop and
+the same-cycle allocation, or it lags while the record does not; and anything
+the consumer masks downstream (the MC-037 streak block) has to move into the
+producer with the records, as an input plus a "mask changes next edge"
+strobe, or the masked head hides every entry behind it. Checked every cycle
+against the CAM's own flops (`common-ip/dv/tests/macro/test_mc_head_rec_store.py`)
+and proved at 4 entries (`formal/mc_common/mc_head_rec_store`).
+
 ## A consumer takes its event from the edge its state updates on (2026-10-22)
 
 `mc_page_policy` compared each command against the scheduler plane's

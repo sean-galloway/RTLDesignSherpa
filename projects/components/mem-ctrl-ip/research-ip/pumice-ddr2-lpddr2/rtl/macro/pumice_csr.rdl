@@ -1019,6 +1019,69 @@ addrmap pumice_csr {
     } STORE_STATS_RD_MERGE @ 0x190;
 
     //=========================================================================
+    // Per-bank CAM occupancy (pumice TASK-063, the head-record CAM store; the
+    // scoria TASK-013 block at the same addresses). Debug status, read-only,
+    // timed (never a false path).
+    //=========================================================================
+    reg sched_bank_cnt_r {
+        name = "Scheduler: Per-Bank CAM Entries";
+        desc = "Allocated entries per bank in one CAM, four banks per register,
+                an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of register k).
+                A write counts from AW admission (data pending included) to its
+                eviction after the drain; a read from insert to issue. Range
+                0..the CAM's entries. Flopped in the store on aclk, the clock of
+                this block, so a read is a one-cycle-old snapshot. Lanes of banks
+                at or above the built NUM_BANKS read 0; all lanes read 0 on a
+                build without HEAD_REC_STORE.";
+        field { sw = r; hw = w; desc = "entries of bank 4k+0"; } b0[7:0];
+        field { sw = r; hw = w; desc = "entries of bank 4k+1"; } b1[15:8];
+        field { sw = r; hw = w; desc = "entries of bank 4k+2"; } b2[23:16];
+        field { sw = r; hw = w; desc = "entries of bank 4k+3"; } b3[31:24];
+    };
+    sched_bank_cnt_r SCHED_BANK_CNT_RD0 @ 0x1B0;   // banks 0..3, read CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_RD1 @ 0x1B4;   // banks 4..7, read CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_RD2 @ 0x1B8;   // banks 8..11, read CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_RD3 @ 0x1BC;   // banks 12..15, read CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_WR0 @ 0x1C0;   // banks 0..3, write CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_WR1 @ 0x1C4;   // banks 4..7, write CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_WR2 @ 0x1C8;   // banks 8..11, write CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_WR3 @ 0x1CC;   // banks 12..15, write CAM
+
+    //=========================================================================
+    // Adaptive read / write switch (pumice TASK-063; mc_cmd_arb_bank
+    // DIR_ADAPT). Read only by a HEAD_REC_STORE build (BANK_PICK); inert on
+    // the FR-FCFS default. Config: false-path eligible (quasi-static).
+    //=========================================================================
+    reg {
+        name = "Scheduler: Adaptive Direction Switch";
+        desc = "The bus leaves the current direction only when the other side
+                has work and the current one is dry, has fired no column of its
+                own for max(idle, the turnaround the switch costs: tRTW leaving
+                reads, tWTR leaving writes) cycles, the other side starves
+                (SCHED_DIR_STARVE), or the write queue
+                depth (schedulable head + head2 records over all banks, 0..2 x
+                NUM_BANKS) reaches wr_hi (0 = off) -- the writes then keep the bus
+                until it falls to wr_lo. Resets are the recommended values.";
+        field { sw = rw; hw = r; desc = "1 = the adaptive switch; 0 = BANK_PICK's register as before"; } en[0:0] = 1'b1;
+        field { sw = rw; hw = r; desc = "1 = the owner closes the other side's row only while it has no column request in any bank"; } close_excl[1:1] = 1'b0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_3_2[3:2] = 2'h0;
+        field { sw = rw; hw = r; desc = "own-column drought after which a BLOCKED owner may close a row the other direction holds open (the precharge courtesy otherwise parks it there until the bus turns). Reset 0: close at once, as FR-FCFS's owner does -- 1 / 2 / 4 cost the concurrent col_major_interleaved cell 0.89 / 0.85 / 0.81x in the proxy"; } close[7:4] = 4'd0;
+        field { sw = rw; hw = r; desc = "write depth that forces the writes (0 = no watermark, the reset: pumice runs read priority, where a watermark drain turned the bus every ~100 cycles on concurrent col_major_interleaved)"; } wr_hi[13:8] = 6'd0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_14[15:14] = 2'h0;
+        field { sw = rw; hw = r; desc = "write depth that releases a watermark drain"; } wr_lo[21:16] = 6'd4;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_23_22[23:22] = 2'h0;
+        field { sw = rw; hw = r; desc = "own-column drought before a switch, cycles (raised to the turnaround)"; } idle[31:24] = 8'd32;
+    } SCHED_DIR_ADAPT @ 0x1D0;
+
+    reg {
+        name = "Scheduler: Adaptive Direction Starvation Bound";
+        desc = "Cycles the waiting direction may hold live work with no column
+                of its own before it takes the bus (0 = no bound).";
+        field { sw = rw; hw = r; desc = "starvation bound, cycles"; } starve[11:0] = 12'd512;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_12[31:12] = 20'h0;
+    } SCHED_DIR_STARVE @ 0x1D4;
+
+    //=========================================================================
     // Ocelus observability (mc_ocelus_plane, HAS_MON). The same block at the
     // same addresses on granite and pumice. Lite monitors on the AXI port and
     // mc_monlite on internal events write 128-bit packets to memory over the

@@ -2,7 +2,7 @@
 
 # pumice — tasks
 
-**Next ID: TASK-063** — never recycle a number, even when its item closed.
+**Next ID: TASK-064** — never recycle a number, even when its item closed.
 
 Planned work we decided to do: a feature, a refactor, a migration, a cleanup. It starts from INTENT -- nothing is wrong, we want something different.
 
@@ -13,7 +13,7 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 53 | done (kept for history) |
 | [dropped/](dropped/) | 4 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
@@ -44,7 +44,7 @@ None.
 
 ## Active
 
-None.
+- **TASK-063** — head-record CAM store on pumice behind `HEAD_REC_STORE` (default 0), BANK_PICK with `CAM_LOOKUP` lanes and the adaptive direction switch (`SCHED_DIR_ADAPT` / `SCHED_DIR_STARVE` CSRs); origin scoria TASK-013. Board 75 MHz vs fr38: 0.995 all cells, 189/189 clean; windows mixed / random still under FR-FCFS.
 
 ## Closed
 

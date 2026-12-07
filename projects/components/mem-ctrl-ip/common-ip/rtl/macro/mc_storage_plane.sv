@@ -47,6 +47,17 @@ module mc_storage_plane #(
     // per-bank records' core (BANK_PICK). 0 = the pooled CAM store (two
     // shared CAMs), bit for bit.
     parameter int BANK_CAM_DEPTH      = 0,
+    // The head-record CAM store (scoria TASK-013): the pooled CAM store with
+    // EXACT per-bank records (no one-cycle lag; mc_bank_head_records
+    // HEAD_EXACT) and the per-bank allocated-entry counts (BANK_CNT).
+    // CAM_LOOKUP (pumice TASK-063, was HEAD_HIT_REC): the CAM lookups to
+    // build, a bit mask over mc_common_pkg MC_LU_* (MC_LU_ROW_HIT = the
+    // per-bank oldest row hit), out on wr_lu_o / rd_lu_o. Works on either CAM
+    // store (exact with HEAD_EXACT, one cycle lagged otherwise). All off = the
+    // CAM stores as before, bit for bit.
+    parameter bit HEAD_EXACT          = 1'b0,
+    parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = '0,
+    parameter bit BANK_CNT            = 1'b0,
 
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
@@ -54,7 +65,8 @@ module mc_storage_plane #(
     parameter int SW   = AXI_DATA_WIDTH / 8,
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int PTRW = $clog2(NUM_ENTRIES),
-    parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1
+    parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
+    parameter int CNTW = $clog2(NUM_ENTRIES + 1)
 ) (
     input  logic                     aclk,
     input  logic                     aresetn,
@@ -190,6 +202,18 @@ module mc_storage_plane #(
     output mc_common_pkg::mc_head_rec_t [NUM_BANKS-1:0] wr_head2_o,
     output mc_common_pkg::mc_head_rec_t [NUM_BANKS-1:0] rd_head_o,
     output mc_common_pkg::mc_head_rec_t [NUM_BANKS-1:0] rd_head2_o,
+    // CAM_LOOKUP: one record lane per lookup kind ('0 for an unbuilt kind)
+    output mc_common_pkg::mc_head_rec_t [mc_common_pkg::MC_LU_N-1:0][NUM_BANKS-1:0] wr_lu_o,
+    output mc_common_pkg::mc_head_rec_t [mc_common_pkg::MC_LU_N-1:0][NUM_BANKS-1:0] rd_lu_o,
+    // BANK_CNT: allocated entries per bank, 0..NUM_ENTRIES ('0 otherwise)
+    output logic [NUM_BANKS-1:0][CNTW-1:0]              wr_bank_cnt_o,
+    output logic [NUM_BANKS-1:0][CNTW-1:0]              rd_bank_cnt_o,
+    // HEAD_EXACT: the MC-037 streak block from mc_scheduler_plane (registers;
+    // the records apply it, see mc_bank_head_records). Tie 0 without it.
+    input  wire logic [NUM_ENTRIES-1:0]                 wr_sch_blk_i   = '0,
+    input  wire logic [NUM_ENTRIES-1:0]                 rd_sch_blk_i   = '0,
+    input  wire logic                                   sch_blk_act_i  = 1'b0,
+    input  wire logic                                   sch_blk_chg_i  = 1'b0,
 
     output logic                busy_o
 );
@@ -197,6 +221,7 @@ module mc_storage_plane #(
     import mc_common_pkg::*;
 
     // ---- WR data CAM ----
+    mc_store_ev_t w_wr_ev, w_rd_ev;   // next-edge events (head-record CAM store)
     logic w_wrc_busy;
     logic [NUM_ENTRIES-1:0] w_wr_sch_pend;   // allocated, data not landed (records + scheduler)
     assign wr_sch_pend_o = w_wr_sch_pend;
@@ -283,6 +308,7 @@ module mc_storage_plane #(
         .commit_done_ready_i(wr_done_ready_i),
         .commit_done_id_o   (wr_done_id_o),
         .stat_merge_o       (stat_merge_o),
+        .ev_o               (w_wr_ev),
         .busy_o             (w_wrc_busy)
     );
 
@@ -347,6 +373,7 @@ module mc_storage_plane #(
         .iss_valid_o     (rd_iss_valid_o),
         .iss_ready_i     (rd_iss_ready_i),
         .iss_ticket_o    (rd_iss_ticket_o),
+        .ev_o            (w_rd_ev),
         .busy_o          (w_rdc_busy)
     );
 
@@ -355,9 +382,11 @@ module mc_storage_plane #(
         .NUM_ENTRIES (NUM_ENTRIES),
         .NUM_BANKS   (NUM_BANKS),
         .ROW_WIDTH   (ROW_WIDTH),
-        .COL_WIDTH   (COL_WIDTH),
         .HIT_FIRST   (HEAD_HIT_FIRST),
-        .BANK_CAM_DEPTH  (BANK_CAM_DEPTH)
+        .BANK_CAM_DEPTH  (BANK_CAM_DEPTH),
+        .HEAD_EXACT  (HEAD_EXACT),
+        .CAM_LOOKUP  (CAM_LOOKUP),
+        .BANK_CNT    (BANK_CNT)
     ) u_wr_heads (
         .clk              (aclk),
         .rst_n            (aresetn),
@@ -367,20 +396,27 @@ module mc_storage_plane #(
         .sch_pend_i       (w_wr_sch_pend),
         .sch_bank_i       (wr_sch_bank_o),
         .sch_row_i        (wr_sch_row_o),
-        .sch_col_i        (wr_sch_col_o),
         .sch_older_i      (wr_sch_older_o),
         .sch_age_exceed_i (wr_sch_age_exceed_o),
+        .ev_i             (w_wr_ev),
+        .blk_i            (wr_sch_blk_i),
+        .blk_act_i        (sch_blk_act_i),
+        .blk_chg_i        (sch_blk_chg_i),
         .head_o           (wr_head_o),
-        .head2_o          (wr_head2_o)
+        .head2_o          (wr_head2_o),
+        .lu_o             (wr_lu_o),
+        .cnt_o            (wr_bank_cnt_o)
     );
 
     mc_bank_head_records #(
         .NUM_ENTRIES (NUM_ENTRIES),
         .NUM_BANKS   (NUM_BANKS),
         .ROW_WIDTH   (ROW_WIDTH),
-        .COL_WIDTH   (COL_WIDTH),
         .HIT_FIRST   (HEAD_HIT_FIRST),
-        .BANK_CAM_DEPTH  (BANK_CAM_DEPTH)
+        .BANK_CAM_DEPTH  (BANK_CAM_DEPTH),
+        .HEAD_EXACT  (HEAD_EXACT),
+        .CAM_LOOKUP  (CAM_LOOKUP),
+        .BANK_CNT    (BANK_CNT)
     ) u_rd_heads (
         .clk              (aclk),
         .rst_n            (aresetn),
@@ -390,11 +426,16 @@ module mc_storage_plane #(
         .sch_pend_i       ('0),                 // a read is schedulable at insert
         .sch_bank_i       (rd_sch_bank_o),
         .sch_row_i        (rd_sch_row_o),
-        .sch_col_i        (rd_sch_col_o),
         .sch_older_i      (rd_sch_older_o),
         .sch_age_exceed_i (rd_sch_age_exceed_o),
+        .ev_i             (w_rd_ev),
+        .blk_i            (rd_sch_blk_i),
+        .blk_act_i        (sch_blk_act_i),
+        .blk_chg_i        (sch_blk_chg_i),
         .head_o           (rd_head_o),
-        .head2_o          (rd_head2_o)
+        .head2_o          (rd_head2_o),
+        .lu_o             (rd_lu_o),
+        .cnt_o            (rd_bank_cnt_o)
     );
 
     assign busy_o = w_wrc_busy || w_rdc_busy;

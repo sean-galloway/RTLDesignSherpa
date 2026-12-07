@@ -202,6 +202,22 @@ if {[info exists ::env(PUMICE_SCHED_CORE)] && $::env(PUMICE_SCHED_CORE) ne ""} {
 } else {
     set _freq_note "$_freq_note, SCHED_CORE=0 (FRFCFS, the top's default)"
 }
+# PUMICE_HEAD_REC=1: the head-record CAM store configuration (pumice TASK-063;
+# pumice_core HEAD_REC_STORE: BANK_PICK forced, exact per-bank records, the CAM
+# lookups, the SCHED_BANK_CNT_* CSRs). PUMICE_CAM_LOOKUP=<mask> overrides the
+# lookup mask (0 = the store without lookups); PUMICE_BANK_CAM_DEPTH=<n> puts it
+# on the per-bank CAM store (memory-controllers MC-034); PUMICE_HEAD_REC_EXACT=0
+# builds the lagged records (no fire -> pop -> record cone). Unset = pumice FR-FCFS.
+if {[info exists ::env(PUMICE_HEAD_REC)] && $::env(PUMICE_HEAD_REC) ne "" && $::env(PUMICE_HEAD_REC) ne "0"} {
+    lappend current_defines "PUMICE_HEAD_REC"
+    set _freq_note "$_freq_note, HEAD-RECORD CAM STORE (BANK_PICK)"
+}
+foreach knob {PUMICE_CAM_LOOKUP PUMICE_BANK_CAM_DEPTH PUMICE_HEAD_REC_EXACT} {
+    if {[info exists ::env($knob)] && $::env($knob) ne ""} {
+        lappend current_defines "$knob=$::env($knob)"
+        set _freq_note "$_freq_note, $knob=$::env($knob)"
+    }
+}
 # PUMICE_DUAL_ISSUE: pumice's scheduler row lane (TASK-047). BUILT BY DEFAULT
 # since 2026-11-27 (the FPGA SKU; the host sets SCHED_POLICY.dual_issue and
 # DFI_PHASE.row_phase 1 unless TEST_DUAL_ISSUE=0). PUMICE_DUAL_ISSUE=0 builds

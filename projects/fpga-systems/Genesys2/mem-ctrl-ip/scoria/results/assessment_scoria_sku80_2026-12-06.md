@@ -244,6 +244,94 @@ and behind only on multigen at the streak-cap default (0.28x; 1.08x with the
 cap off, against 1.05x per cycle at 80 MHz). MC-037's default remains the
 largest item; the pick core no longer costs clock.
 
+## 100 MHz on the head-record CAM store (scoria TASK-013, 2026-12-06, later)
+
+scoria now runs BANK_PICK on the **head-record CAM store**: the pooled CAM
+store (16 entries per direction, unchanged) plus, per bank and direction, the
+oldest and second-oldest entry registered EXACTLY (no one-cycle lag), a
+registered oldest-row-hit record, and a per-bank allocated-entry count
+(`SCHED_BANK_CNT_RD0..3` / `WR0..3`). The pick core takes the exact records
+without its pop shadow, takes the oldest row hit when a bank's head is no hit
+(FR-FCFS inside the bank), and the MC-037 streak block is applied inside the
+store. FR-FCFS (with FAST_CLASSIFY) stays selectable through `SCHED_CORE`;
+the board build is the new default.
+
+### Build (same flow, XDC, 0.200 ns setup budget, config CSRs false paths)
+
+| build | place directive | WNS (ns) | WHS (ns) | u_ctrl LUT | u_ctrl FF |
+|---|---|---:|---:|---:|---:|
+| 100 MHz, FAST_CLASSIFY (FR-FCFS) | AltSpreadLogic_high | +0.026 | +0.047 | 28,846 | 12,063 |
+| 100 MHz, FAST_CLASSIFY (FR-FCFS) | ExtraTimingOpt | -0.043 | +0.047 | | |
+| **100 MHz, head-record CAM store (board)** | AltSpreadLogic_high | **+0.319** | +0.046 | 27,854 | 11,175 |
+| 100 MHz, head-record CAM store | ExtraTimingOpt | +0.536 | +0.046 | 27,854 | 11,175 |
+
+Both directives close with margin over the budget (the band is +0.32 .. +0.54
+ns, against -0.04 .. +0.03 before). Area: u_ctrl -992 LUT, -888 FF against the
+FAST_CLASSIFY build. The worst path is now the store / pick round trip: the
+read hit record -> the pair's candidate -> the fire -> the issue handshake ->
+the next hit record's pop exclusion (19 levels, 87% route, AltSpreadLogic_high);
+under ExtraTimingOpt the bank-timer row image -> the fire -> the read CAM's
+behind_same_row (17 levels). Reports:
+`build-scoria/fpga/reports_100mhz_hrcam_{AltSpreadLogic_high,ExtraTimingOpt}/`.
+
+### Board
+
+Bitstream `scoria_ddr3_100mhz_hrcam_2026-12-06.bit` (AltSpreadLogic_high,
+sha256 e93b7ca9...4086da3f), programmed under the board lock (Genesys 2
+200300B818A0), identity verified (ID.module_id 0xD4 on every smoke run).
+k7ddrphy levelled at cdly 15 (`k7_leveling_100mhz_hrcam.json`): read taps
+3-15 / 3-16 / 5-17 / 5-18, wdly_dq 3 -- the same eye as before. Smoke: 10 runs,
+0x0 to the last 64 KB of the 1 GiB, 18,496 beats, 0 mismatched
+(`host_smoke_100mhz_hrcam_2026-12-06.log`). Eight profiles at --txn-scale
+4000, tag `sku100hr`: 193 records, 0 beats mismatched, 0 not ok
+(`char_scoria_sku100hr_2026-12-06.log`). The count CSRs, read by name
+mid-run: non-zero only while an engine ran (write lanes [1,0,0,1,...], read
+[3,0,...], at most 16 in total, banks 8-15 always 0) and all zero before and
+after (`host_bank_cnt_100mhz_hrcam_2026-12-06.log`).
+
+### Results at defaults, all at 100 MHz (MB/s ratio, geomean)
+
+`compare_scoria_sku100hr_vs_gabbro_sku100lane_vs_litedram_sku100_2026-12-06.md`;
+the last two columns are this build against the FAST_CLASSIFY FR-FCFS build
+(`sku100`, same day), computed from the two tags' CSVs.
+
+| profile | / gabbro wr / rd | / LiteDRAM wr / rd | / scoria FR-FCFS wr / rd |
+|---|---|---|---|
+| every | 0.95 / 0.95 | 1.30 / 1.25 | 0.94 / 0.93 |
+| windows | 0.86 / 0.91 | 1.55 / 1.63 | 0.76 / 0.77 |
+| half_threads | 0.99 / 0.99 | 3.63 / 3.51 | 0.99 / 0.99 |
+| half_burst | 0.98 / 0.98 | 1.09 / 1.01 | 0.99 / 0.98 |
+| half_burst8 | 1.00 / 1.00 | 3.74 / 3.99 | 0.99 / 0.99 |
+| half_gap | 0.99 / 0.99 | 1.02 / 1.01 | 1.00 / 0.99 |
+| concurrent | 0.91 / 0.91 | 1.83 / 1.83 | 0.82 / 0.82 |
+| multigen | **0.95 / 0.95** | 1.61 / 1.61 | **3.43 / 3.43** |
+| all (geomean) | 0.95 / 0.96 | 1.76 / 1.74 | 1.09 / 1.09 |
+
+What moved:
+
+- **multigen** went from 0.28x gabbro to 0.95x with the streak cap still on:
+  the block now lives in the store, so a blocked stream head no longer hides
+  the batch entries behind it in the same bank (the old head-masking had to
+  wait out the 1023-cycle escape).
+- **windows and concurrent** lost 18-24% against the FR-FCFS build and sit at
+  0.86-0.91x gabbro. Not yet traced; the likely cause is that BANK_PICK on
+  a 16-entry pooled window sees one head, one second and one row hit per
+  bank, where the FR-FCFS core ranked the whole window.
+- The single-stream profiles are at parity with both (0.98-1.00).
+- **Outside `defaults`** the picture is BANK_PICK's, not the store's: against
+  the FR-FCFS build, `close_page` is 0.15x and `bank_interleave` 0.60x on the
+  `every` profile, while against gabbro (also BANK_PICK) every config is at
+  1.00. These configs run with SCHED_KNOBS.ap_sibling_hold at its reset (0),
+  the close-page ACT-plus-AP-per-column behaviour MC-034 documented for
+  BANK_PICK; all-config geomean against FR-FCFS 0.65 / 0.69 (189 cells).
+
+Assessment: the store did what it was for -- 100 MHz now closes with
++0.32 .. +0.54 ns on both directives and less area -- and fixed multigen, but
+the pick core it feeds is BANK_PICK, so at the defaults scoria trades 6-24% on
+every / windows / concurrent for that. Next: BANK_PICK's close-page knobs on
+by default for scoria (ap_sibling_hold), and the FR-FCFS core on the records
+(Option B) if the window-wide ranking is wanted back.
+
 ## Abbreviations
 
 ACT activate; AP auto-precharge; AXI Advanced eXtensible Interface; BL burst

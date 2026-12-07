@@ -350,6 +350,23 @@ module ddr2_char_top #(
 `else
         .SCHED_CORE      (0),   // pumice is FR-FCFS (Micro Architect, 2026-10-22); BANK_PICK is granite's
 `endif
+        // pumice TASK-063: the head-record CAM store (BANK_PICK forced, exact
+        // records, the CAM lookups, the per-bank count CSRs). Off unless
+        // `PUMICE_HEAD_REC (create_project.tcl env PUMICE_HEAD_REC=1);
+        // `PUMICE_CAM_LOOKUP overrides the lookup mask (0 = ablation) and
+        // `PUMICE_BANK_CAM_DEPTH puts it on the per-bank CAM store (MC-034).
+`ifdef PUMICE_HEAD_REC
+        .HEAD_REC_STORE  (1'b1),
+`endif
+`ifdef PUMICE_HEAD_REC_EXACT
+        .HEAD_REC_EXACT  (`PUMICE_HEAD_REC_EXACT),
+`endif
+`ifdef PUMICE_CAM_LOOKUP
+        .CAM_LOOKUP      (`PUMICE_CAM_LOOKUP),
+`endif
+`ifdef PUMICE_BANK_CAM_DEPTH
+        .BANK_CAM_DEPTH  (`PUMICE_BANK_CAM_DEPTH),
+`endif
         // TASK-047 row lane: built by default (the macro default, the FPGA SKU
         // since 2026-11-27); `PUMICE_DUAL_ISSUE=0 (create_project.tcl env
         // PUMICE_DUAL_ISSUE=0) builds it out for a control build. The runtime

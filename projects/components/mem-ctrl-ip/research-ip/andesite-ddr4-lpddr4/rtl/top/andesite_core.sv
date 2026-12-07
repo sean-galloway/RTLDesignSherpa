@@ -664,6 +664,10 @@ module andesite_core
         .wr_head2_o         (),
         .rd_head_o          (),
         .rd_head2_o         (),
+        .wr_lu_o            (),   // head-record CAM store outputs (scoria TASK-013, pumice TASK-063), unused here
+        .rd_lu_o            (),
+        .wr_bank_cnt_o      (),
+        .rd_bank_cnt_o      (),
         .busy_o             ()
     );
 

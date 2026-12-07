@@ -95,7 +95,7 @@ module scoria_top_geared
     parameter int RD_RET_DEPTH    = 32,   // reads in flight (return ring)
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
     // ---- build knobs (scoria_core's defaults) ----
-    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_FRFCFS,
+    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,   // scoria TASK-013
     parameter bit DUAL_ISSUE     = 1'b1,
     parameter bit FAST_RD_RELEASE = 1'b1,
     parameter bit RUNTIME_PICK_MODES = 1'b1,
@@ -106,6 +106,7 @@ module scoria_top_geared
     parameter int AGE_WIDTH      = 16,
     parameter bit ROW_HIT_HELD   = 1'b1,
     parameter bit HEAD_HIT_FIRST = 1'b0,
+    parameter bit HEAD_REC_STORE = 1'b1,     // scoria TASK-013: the head-record CAM store
     parameter int BANK_CAM_DEPTH = 0,
     parameter int BANK_CAM_WR_POOL = 0,
     parameter bit HAS_STREAK_CAP = 1'b1,
@@ -438,6 +439,7 @@ module scoria_top_geared
         .AGE_WIDTH        (AGE_WIDTH),
         .ROW_HIT_HELD     (ROW_HIT_HELD),
         .HEAD_HIT_FIRST   (HEAD_HIT_FIRST),
+        .HEAD_REC_STORE   (HEAD_REC_STORE),
         .BANK_CAM_DEPTH   (BANK_CAM_DEPTH),
         .BANK_CAM_WR_POOL (BANK_CAM_WR_POOL),
         .HAS_STREAK_CAP   (HAS_STREAK_CAP),

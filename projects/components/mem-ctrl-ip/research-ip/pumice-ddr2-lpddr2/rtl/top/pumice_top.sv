@@ -34,6 +34,14 @@ module pumice_top
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
     parameter int CMD_HISTORY_EN = 0,  // DV: arm the scheduler's history scoreboard
     parameter int SCHED_CORE     = 1,  // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (default), 0 = FRFCFS research core
+    // pumice TASK-063: the head-record CAM store configuration (pumice_core
+    // HEAD_REC_STORE; forces BANK_PICK) and its CAM lookups; the store's
+    // per-bank counts read through SCHED_BANK_CNT_*. BANK_CAM_DEPTH > 0 puts
+    // it on the per-bank CAM store (memory-controllers MC-034). 0 / 0 = as before.
+    parameter bit HEAD_REC_STORE = 1'b0,
+    parameter bit HEAD_REC_EXACT  = 1'b1,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
+    parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(1) << mc_common_pkg::MC_LU_ROW_HIT,
+    parameter int BANK_CAM_DEPTH = 0,
     parameter bit CLOSE_ON_DRAIN = 1'b1, // last same-row column carries auto-precharge (pumice_core; TASK-044)
     parameter bit RESTART_QUIESCE = 1'b0, // build the quiescing runtime restart (pumice_core; memory-controllers MC-041); runtime CTRL.restart_quiesce_en (reset off). 0 = not built
     parameter bit DUAL_ISSUE     = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets off)
@@ -158,6 +166,13 @@ module pumice_top
     logic [31:0] w_stat_ref_busy;   // TASK-012: REFs with work pending
     logic [31:0] w_stat_merge;      // TASK-060: write merges in the wr CAM
     logic [31:0] w_stat_rd_merge;   // TASK-060: read merges in the rd CAM
+    logic [7:0]  w_bank_cnt_wr [NUM_BANKS];   // TASK-063: per-bank CAM entries
+    logic [7:0]  w_bank_cnt_rd [NUM_BANKS];
+
+    // a bank's count lane, 0 for a bank the build does not have
+    function automatic logic [7:0] f_bcnt(input logic [7:0] cnt [NUM_BANKS], input int b);
+        return (b < NUM_BANKS) ? cnt[(b < NUM_BANKS) ? b : 0] : 8'd0;
+    endfunction
 
     // ---- Ocelus: MON_* CSRs -> the core's config struct, status back ----
     mc_common_pkg::mc_mon_cfg_t  w_mon_cfg;
@@ -201,6 +216,41 @@ module pumice_top
         hwif_in.PAGE_STATS_HIT.VAL.next    = w_stat_page_hit;
         hwif_in.STORE_STATS_MERGE.VAL.next = w_stat_merge;
         hwif_in.STORE_STATS_RD_MERGE.VAL.next = w_stat_rd_merge;
+        // per-bank CAM occupancy (pumice TASK-063): 8-bit lane per bank, four
+        // banks per register; banks at or above NUM_BANKS read 0. Same clock
+        // as the store (aclk): no crossing. Status, timed.
+        hwif_in.SCHED_BANK_CNT_RD0.b0.next = f_bcnt(w_bank_cnt_rd, 0);
+        hwif_in.SCHED_BANK_CNT_RD0.b1.next = f_bcnt(w_bank_cnt_rd, 1);
+        hwif_in.SCHED_BANK_CNT_RD0.b2.next = f_bcnt(w_bank_cnt_rd, 2);
+        hwif_in.SCHED_BANK_CNT_RD0.b3.next = f_bcnt(w_bank_cnt_rd, 3);
+        hwif_in.SCHED_BANK_CNT_RD1.b0.next = f_bcnt(w_bank_cnt_rd, 4);
+        hwif_in.SCHED_BANK_CNT_RD1.b1.next = f_bcnt(w_bank_cnt_rd, 5);
+        hwif_in.SCHED_BANK_CNT_RD1.b2.next = f_bcnt(w_bank_cnt_rd, 6);
+        hwif_in.SCHED_BANK_CNT_RD1.b3.next = f_bcnt(w_bank_cnt_rd, 7);
+        hwif_in.SCHED_BANK_CNT_RD2.b0.next = f_bcnt(w_bank_cnt_rd, 8);
+        hwif_in.SCHED_BANK_CNT_RD2.b1.next = f_bcnt(w_bank_cnt_rd, 9);
+        hwif_in.SCHED_BANK_CNT_RD2.b2.next = f_bcnt(w_bank_cnt_rd, 10);
+        hwif_in.SCHED_BANK_CNT_RD2.b3.next = f_bcnt(w_bank_cnt_rd, 11);
+        hwif_in.SCHED_BANK_CNT_RD3.b0.next = f_bcnt(w_bank_cnt_rd, 12);
+        hwif_in.SCHED_BANK_CNT_RD3.b1.next = f_bcnt(w_bank_cnt_rd, 13);
+        hwif_in.SCHED_BANK_CNT_RD3.b2.next = f_bcnt(w_bank_cnt_rd, 14);
+        hwif_in.SCHED_BANK_CNT_RD3.b3.next = f_bcnt(w_bank_cnt_rd, 15);
+        hwif_in.SCHED_BANK_CNT_WR0.b0.next = f_bcnt(w_bank_cnt_wr, 0);
+        hwif_in.SCHED_BANK_CNT_WR0.b1.next = f_bcnt(w_bank_cnt_wr, 1);
+        hwif_in.SCHED_BANK_CNT_WR0.b2.next = f_bcnt(w_bank_cnt_wr, 2);
+        hwif_in.SCHED_BANK_CNT_WR0.b3.next = f_bcnt(w_bank_cnt_wr, 3);
+        hwif_in.SCHED_BANK_CNT_WR1.b0.next = f_bcnt(w_bank_cnt_wr, 4);
+        hwif_in.SCHED_BANK_CNT_WR1.b1.next = f_bcnt(w_bank_cnt_wr, 5);
+        hwif_in.SCHED_BANK_CNT_WR1.b2.next = f_bcnt(w_bank_cnt_wr, 6);
+        hwif_in.SCHED_BANK_CNT_WR1.b3.next = f_bcnt(w_bank_cnt_wr, 7);
+        hwif_in.SCHED_BANK_CNT_WR2.b0.next = f_bcnt(w_bank_cnt_wr, 8);
+        hwif_in.SCHED_BANK_CNT_WR2.b1.next = f_bcnt(w_bank_cnt_wr, 9);
+        hwif_in.SCHED_BANK_CNT_WR2.b2.next = f_bcnt(w_bank_cnt_wr, 10);
+        hwif_in.SCHED_BANK_CNT_WR2.b3.next = f_bcnt(w_bank_cnt_wr, 11);
+        hwif_in.SCHED_BANK_CNT_WR3.b0.next = f_bcnt(w_bank_cnt_wr, 12);
+        hwif_in.SCHED_BANK_CNT_WR3.b1.next = f_bcnt(w_bank_cnt_wr, 13);
+        hwif_in.SCHED_BANK_CNT_WR3.b2.next = f_bcnt(w_bank_cnt_wr, 14);
+        hwif_in.SCHED_BANK_CNT_WR3.b3.next = f_bcnt(w_bank_cnt_wr, 15);
         hwif_in.MON_ERR_STATUS.REC_COUNT.next  = w_mon_stat.err_rec_count;
         hwif_in.MON_ERR_STATUS.DROPPED.next    = w_mon_stat.dropped_count;
         hwif_in.MON_RD_STATS.ERRORS.next       = w_mon_stat.rd_error_count;
@@ -345,6 +395,10 @@ module pumice_top
         .CMD_DELAY        (CMD_DELAY),
         .CMD_HISTORY_EN   (CMD_HISTORY_EN),
         .SCHED_CORE       (SCHED_CORE),
+        .HEAD_REC_STORE   (HEAD_REC_STORE),
+        .HEAD_REC_EXACT   (HEAD_REC_EXACT),
+        .CAM_LOOKUP       (CAM_LOOKUP),
+        .BANK_CAM_DEPTH   (BANK_CAM_DEPTH),
         .CLOSE_ON_DRAIN   (CLOSE_ON_DRAIN),
         .DUAL_ISSUE       (DUAL_ISSUE),
         .RESTART_QUIESCE  (RESTART_QUIESCE),
@@ -401,6 +455,16 @@ module pumice_top
         .stat_ref_busy_o    (w_stat_ref_busy),
         .stat_merge_o       (w_stat_merge),
         .stat_rd_merge_o    (w_stat_rd_merge),
+        .stat_bank_cnt_wr_o (w_bank_cnt_wr),
+        .stat_bank_cnt_rd_o (w_bank_cnt_rd),
+        // pumice TASK-063: the adaptive read / write switch (HEAD_REC_STORE)
+        .dir_adapt_en_i     (hwif_out.SCHED_DIR_ADAPT.en.value),
+        .dir_wr_hi_i        (hwif_out.SCHED_DIR_ADAPT.wr_hi.value),
+        .dir_wr_lo_i        (hwif_out.SCHED_DIR_ADAPT.wr_lo.value),
+        .dir_idle_i         (hwif_out.SCHED_DIR_ADAPT.idle.value),
+        .dir_starve_i       (hwif_out.SCHED_DIR_STARVE.starve.value),
+        .dir_close_i        (hwif_out.SCHED_DIR_ADAPT.close.value),
+        .dir_close_excl_i   (hwif_out.SCHED_DIR_ADAPT.close_excl.value),
         .bank_lsb_i         (hwif_out.ADDR_MAP.bank_lsb.value),
         .hash_en_i          (hwif_out.ADDR_MAP.hash_en.value),
         .hash_seed_i        (hwif_out.ADDR_MAP.hash_seed.value),

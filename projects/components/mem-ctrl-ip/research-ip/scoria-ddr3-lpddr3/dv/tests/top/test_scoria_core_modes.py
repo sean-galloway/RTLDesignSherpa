@@ -3,7 +3,8 @@
 
 """scoria_core: the scoria TASK-012 runtime modes, measured at the core ports.
 
-Three things, each on both pick cores (FR-FCFS, the default, and BANK_PICK):
+Three things, each on both pick cores (BANK_PICK on the head-record CAM store,
+the default since scoria TASK-013, and FR-FCFS):
 
 * ``fair_streak_cap`` -- memory-controllers MC-037 as the Micro Architect
   decided it (2026-12-06): a row-hit streak cap with batch fairness by AXI id,
@@ -16,9 +17,13 @@ Three things, each on both pick cores (FR-FCFS, the default, and BANK_PICK):
   worth of columns. The cell measures the waiting read three ways in ONE
   simulation -- cap on (the reset), cap enabled but the mode bit at 1 (the
   reserved BC4 encoding, which must turn the cap off), and the cap disabled --
-  and checks every read's data. BANK_PICK serves a bank's oldest head first,
-  so there the cap must simply cost nothing: the waiting read is bounded in
-  every mode and all data is right.
+  and checks every read's data. On BANK_PICK the cap-on bound is checked the
+  same way; the cap-off modes are only logged, because how far a stream passes
+  the waiter there depends on the store: the old lagged records served a
+  bank's oldest head first, while the head-record CAM store's oldest-row-hit
+  record (scoria TASK-013) lets row hits pass a conflict as FR-FCFS does
+  (27 stream hits passed it in the reserved-BC4 mode vs 4 with the cap on,
+  2026-12-06).
 
 * ``knobs_alt`` -- the runtime policy knobs (SCHED_KNOBS / SCHED_FR_DIR /
   SCHED_BANK_DIR) driven to the OPPOSITE of every reset value before init, so
@@ -376,9 +381,8 @@ async def _traffic(tb, fails, *, seed, n, rounds=1, width=8):
 
 _FR, _BP = "frfcfs", "bankpick"
 _SCHED_CORE = {_FR: 0, _BP: 1}
-_GATE = [("fair_streak_cap", _FR), ("restart_quiesce", _FR)]
-_FUNC = _GATE + [("fair_streak_cap", _BP),
-                 ("restart_quiesce", _BP),
+_GATE = [("fair_streak_cap", _FR), ("restart_quiesce", _FR), ("fair_streak_cap", _BP)]
+_FUNC = _GATE + [("restart_quiesce", _BP),
                  ("restart_legacy_idle", _FR),
                  ("knobs_alt", _FR),
                  ("knobs_alt", _BP)]

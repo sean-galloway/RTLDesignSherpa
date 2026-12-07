@@ -38,12 +38,20 @@
 //   - DFI_RATE (must equal the PHY's nphases), DRAM_BEAT_WIDTH (DFI data per
 //     phase), DRAM_DEVICE_WIDTH (the DQ bus), DRAM_BL (JEDEC MR0 BL)
 //   - NUM_ENTRIES: CAM entries per direction; RD_RET_DEPTH: reads in flight
-//   - SCHED_CORE: mc_common_pkg MC_SCHED_FRFCFS (default, the research core,
-//     as pumice) or MC_SCHED_BANK_PICK (the family core on the store's head
-//     records). The FR_* / BANK_* / AP_* policy knobs of pumice_core are
+//   - SCHED_CORE: mc_common_pkg MC_SCHED_BANK_PICK (default since scoria
+//     TASK-013: the family core on the head-record CAM store) or
+//     MC_SCHED_FRFCFS (the research core on the per-entry vectors, as pumice). The FR_* / BANK_* / AP_* policy knobs of pumice_core are
 //     RUNTIME here (scoria TASK-012): ports driven by the SCHED_KNOBS /
 //     SCHED_FR_DIR / SCHED_BANK_DIR CSRs, reset = pumice_core's values, taken
 //     by mc_scheduler_plane (RUNTIME_POLICY_KNOBS) at a quiescent point
+//   - HEAD_REC_STORE (scoria TASK-013, default 1): the head-record CAM store --
+//     the pooled CAM store with EXACT per-bank head / head2 records (no
+//     one-cycle lag), a registered per-bank oldest-row-hit record, and the
+//     per-bank allocated-entry counts (SCHED_BANK_CNT_* CSRs, stat_bank_cnt_*).
+//     On BANK_PICK the core takes the exact records (no pop shadow), the hit
+//     record (FR-FCFS inside the bank) and the streak block inside the store.
+//     The records need the pooled CAM store (BANK_CAM_DEPTH 0) and age order
+//     (HEAD_HIT_FIRST 0); otherwise only the counts are built.
 //   - HAS_STREAK_CAP: MC-037 row-hit streak cap + AXI-id batch fairness
 //     (runtime SCHED_FAIR_CFG; reset on, cap 16)
 //   - RESTART_QUIESCE: a runtime init restart quiesces first (runtime
@@ -111,7 +119,7 @@ module scoria_core
     // BANK_DIR_*, BANK_RD_PRIO / WR_STARVE / WR_BURST) are runtime inputs
     // since scoria TASK-012 (the SCHED_KNOBS_* CSRs; see the ports and the
     // knob table in the TASK-012 record).
-    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_FRFCFS,
+    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
     parameter bit DUAL_ISSUE     = 1'b1,
     parameter bit FAST_RD_RELEASE = 1'b1,
     parameter bit RUNTIME_PICK_MODES = 1'b1,  // research: SCHED_POLICY pick knobs live
@@ -120,6 +128,8 @@ module scoria_core
     parameter bit HEAD_HIT_FIRST       = 1'b0,
     parameter int BANK_CAM_DEPTH       = 0,   // > 0: the per-bank CAM store (BANK_PICK only)
     parameter int BANK_CAM_WR_POOL     = 0,
+    // scoria TASK-013: the head-record CAM store (see the header)
+    parameter bit HEAD_REC_STORE       = 1'b1,
     // MC-037: build the row-hit streak cap + AXI-id batch fairness (runtime:
     // SCHED_FAIR_CFG). 0 = not built.
     parameter bit HAS_STREAK_CAP       = 1'b1,
@@ -269,6 +279,11 @@ module scoria_core
     output logic [31:0]                stat_ref_busy_o,
     output logic [31:0]                stat_merge_o,      // write merges (WR_MERGE_EN)
     output logic [31:0]                stat_rd_merge_o,   // read merges (RD_MERGE_EN)
+    // per-bank allocated entries in the write / read CAM, 0..NUM_ENTRIES
+    // (HEAD_REC_STORE; 0 otherwise): the SCHED_BANK_CNT_WR* / RD* status CSRs.
+    // Flopped in the store on aclk, the CSR block's clock.
+    output logic [7:0]                 stat_bank_cnt_wr_o [NUM_BANKS],
+    output logic [7:0]                 stat_bank_cnt_rd_o [NUM_BANKS],
 
     // ---- address map ----
     input  logic [4:0]                 bank_lsb_i,
@@ -499,6 +514,18 @@ module scoria_core
     logic [PTRW-1:0]              w_rd_issue_slot;
     // storage -> scheduler per-bank head records, scheduler row image back
     mc_head_rec_t [NUM_BANKS-1:0] w_wr_head, w_wr_head2, w_rd_head, w_rd_head2;
+    // head-record CAM store (TASK-013): hit records, counts, the streak block
+    localparam bit HR_EXACT = HEAD_REC_STORE && (BANK_CAM_DEPTH == 0) && !HEAD_HIT_FIRST;
+    localparam int CNTW     = $clog2(CAM_N + 1);
+    mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] w_wr_hitr, w_rd_hitr;   // CAM lookup lanes (pumice TASK-063)
+    logic [NUM_BANKS-1:0][CNTW-1:0]  w_wr_bcnt, w_rd_bcnt;
+    logic [CAM_N-1:0]                w_wr_sch_blk, w_rd_sch_blk;
+    logic                            w_sch_blk_act, w_sch_blk_chg;
+    always_comb
+        for (int b = 0; b < NUM_BANKS; b++) begin
+            stat_bank_cnt_wr_o[b] = 8'(w_wr_bcnt[b]);
+            stat_bank_cnt_rd_o[b] = 8'(w_rd_bcnt[b]);
+        end
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                w_bank_row_active;
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0][ROW_WIDTH-1:0] w_bank_open_row;
 
@@ -744,7 +771,10 @@ module scoria_core
         .WR_B_AW_ORDER (WR_B_AW_ORDER),
         .HEAD_HIT_FIRST(HEAD_HIT_FIRST),
         .BANK_CAM_DEPTH(BANK_CAM_DEPTH),
-        .RD_MERGE_EN   (RD_MERGE_EN)
+        .RD_MERGE_EN   (RD_MERGE_EN),
+        .HEAD_EXACT    (HR_EXACT),
+        .CAM_LOOKUP    (HR_EXACT ? (MC_LU_N'(1) << MC_LU_ROW_HIT) : '0),
+        .BANK_CNT      (HEAD_REC_STORE)
     ) u_store_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
@@ -830,6 +860,14 @@ module scoria_core
         .wr_head2_o         (w_wr_head2),
         .rd_head_o          (w_rd_head),
         .rd_head2_o         (w_rd_head2),
+        .wr_lu_o            (w_wr_hitr),
+        .rd_lu_o            (w_rd_hitr),
+        .wr_bank_cnt_o      (w_wr_bcnt),
+        .rd_bank_cnt_o      (w_rd_bcnt),
+        .wr_sch_blk_i       (HR_EXACT ? w_wr_sch_blk : '0),
+        .rd_sch_blk_i       (HR_EXACT ? w_rd_sch_blk : '0),
+        .sch_blk_act_i      (HR_EXACT && w_sch_blk_act),
+        .sch_blk_chg_i      (HR_EXACT && w_sch_blk_chg),
         .busy_o             ()
     );
 
@@ -1071,7 +1109,9 @@ module scoria_core
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),
         .SCHED_CORE        (SCHED_CORE),
-        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES)
+        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
+        .HEAD_EXACT        (HR_EXACT),
+        .CAM_LOOKUP        (HR_EXACT ? (MC_LU_N'(1) << MC_LU_ROW_HIT) : '0)
     ) u_sched_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
@@ -1197,6 +1237,12 @@ module scoria_core
         .wr_head2_i         (w_wr_head2),
         .rd_head_i          (w_rd_head),
         .rd_head2_i         (w_rd_head2),
+        .wr_lu_i            (w_wr_hitr),
+        .rd_lu_i            (w_rd_hitr),
+        .wr_sch_blk_o       (w_wr_sch_blk),
+        .rd_sch_blk_o       (w_rd_sch_blk),
+        .sch_blk_act_o      (w_sch_blk_act),
+        .sch_blk_chg_o      (w_sch_blk_chg),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),

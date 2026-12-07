@@ -43,7 +43,7 @@ module formal_cmd_arb_bank_equiv #(
     localparam int RKW  = 1;
     localparam int BKW  = $clog2(NUM_BANKS);
     localparam int PTRW = $clog2(NUM_ENTRIES);
-    localparam int RECW = 45;              // mc_head_rec_t, packed
+    localparam int RECW = 13;              // mc_head_rec_t, packed: vld, slot[8], 4 flags (row / col removed, pumice TASK-063)
     localparam int MEW  = 1;
 
     // ---- free inputs --------------------------------------------------------

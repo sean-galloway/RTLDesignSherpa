@@ -1,0 +1,26 @@
+[tasks]
+prove
+bmc
+cover
+
+[options]
+prove: mode prove
+# bounded twin of prove: names the failing assertion on a mutant
+bmc: mode bmc
+bmc: depth 12
+cover: mode cover
+cover: depth 20
+
+[engines]
+prove: abc pdr
+bmc: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+read_verilog -formal head_rec_store_flat.v
+read -formal -sv formal_head_rec_store.sv
+prep -top formal_head_rec_store
+
+[files]
+formal_head_rec_store.sv
+head_rec_store_flat.v

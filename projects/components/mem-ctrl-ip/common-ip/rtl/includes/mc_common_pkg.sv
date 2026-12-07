@@ -137,17 +137,14 @@ package mc_common_pkg;
     parameter int MC_SCHED_BANK_PICK = 1;   // mc_cmd_arb_bank, the family core (per-bank head records)
 
     parameter int MC_HEAD_ROW_W  = 18;
-    parameter int MC_HEAD_COL_W  = 14;
     parameter int MC_HEAD_SLOT_W = 8;   // NUM_ENTRIES <= 256
 
     typedef struct packed {
         logic                      vld;          // a schedulable entry exists
-        // row / col: NOT read by mc_cmd_arb_bank since 2026-10-24 (pumice
-        // TASK-051) -- the pick core looks the command payload up by slot
-        // from the backend's slot fields. mc_bank_head_records still fills
-        // them (its fub test checks them); mc_bank_fifo_store leaves them 0.
-        logic [MC_HEAD_ROW_W-1:0]  row;
-        logic [MC_HEAD_COL_W-1:0]  col;
+        // No row / col (removed pumice TASK-063): the pick core has looked
+        // the command payload up by slot from the backend's slot fields since
+        // 2026-10-24 (pumice TASK-051), so the record's copies were read by
+        // nothing in any build (mc_bank_fifo_store had left them 0).
         logic [MC_HEAD_SLOT_W-1:0] slot;         // commit / issue handle
         logic                      behind_empty; // no younger SCHEDULABLE entry of this bank behind this one
         // A younger entry of this bank with the SAME ROW exists behind this
@@ -168,6 +165,65 @@ package mc_common_pkg;
         // (Phase 3 measurement: that cone was the 75 MHz miss).
         logic                      hit;
     } mc_head_rec_t;
+
+    //=========================================================================
+    // Head-record CAM store events (scoria TASK-013)
+    //=========================================================================
+    // What a pooled CAM (mc_rd_cmd_cam / mc_wr_data_cam) does to its entries
+    // at the NEXT edge, so mc_bank_head_records HEAD_EXACT can register the
+    // records of the post-edge state (no one-cycle lag) and keep a per-bank
+    // occupancy count. Every field is the CAM's own handshake or a flop; the
+    // CAM drives the struct whether or not anything reads it (unread = pruned).
+    //   ins   : a slot becomes SCHEDULABLE (read: the allocating insert; write:
+    //           the last data beat of a non-merge fill). It is the youngest
+    //           schedulable entry of its bank, or the CAM reports rsync instead.
+    //   pop   : a schedulable slot leaves the schedulable set (read issue,
+    //           write commit). One per cycle per CAM.
+    //   rsync : the candidacy of ins_bank changed in a way the records do not
+    //           model (a write merge's first / last beat, a merge-built
+    //           write CAM's out-of-age fill); the records show that bank
+    //           invalid for one cycle and rebuild.
+    //   alloc / free: an entry is allocated / released (the count; alloc_row
+    //           also feeds behind_same_row: a write allocates pending).
+    parameter int MC_HEAD_BANK_W = 4;   // NUM_BANKS <= 16
+
+    //=========================================================================
+    // CAM lookups (pumice TASK-063; the common scheduler path)
+    //=========================================================================
+    // A CAM-based store (pooled CAM, per-bank CAM) can answer questions the
+    // age-ordered head records cannot. Each question is a LOOKUP KIND: a
+    // registered per-bank mc_head_rec_t lane formed in mc_bank_head_records
+    // from the CAM's per-entry flops, carried store -> mc_storage_plane ->
+    // mc_scheduler_plane -> mc_cmd_arb_bank as one packed array
+    //     mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0]   (lane k = kind k)
+    // and built only where the CAM_LOOKUP bit mask (one bit per kind) asks.
+    // A new kind = a new index here, its formation in mc_bank_head_records
+    // and its consumer in mc_cmd_arb_bank; the ports and every other path of
+    // the planes stay as they are. A store that is not a CAM (granite's
+    // mc_bank_fifo_store) cannot answer and $errors on a non-zero mask.
+    //   MC_LU_ROW_HIT : the bank's OLDEST candidate on the bank's open row
+    //                   (the registered row image). The pick core takes it
+    //                   when the bank's head is no row hit (and not
+    //                   age-exceeded): FR-FCFS inside the bank.
+    parameter int MC_LU_ROW_HIT = 0;
+    parameter int MC_LU_N       = 1;    // kinds defined (the lane count)
+
+    typedef struct packed {
+        logic                      ins;
+        logic [MC_HEAD_SLOT_W-1:0] ins_slot;
+        logic [MC_HEAD_BANK_W-1:0] ins_bank;
+        logic [MC_HEAD_ROW_W-1:0]  ins_row;     // the hit / behind_same_row compares
+        logic                      pop;
+        logic [MC_HEAD_SLOT_W-1:0] pop_slot;
+        logic                      rsync;
+        logic [MC_HEAD_BANK_W-1:0] rsync_bank;
+        logic                      alloc;
+        logic [MC_HEAD_SLOT_W-1:0] alloc_slot;
+        logic [MC_HEAD_BANK_W-1:0] alloc_bank;
+        logic [MC_HEAD_ROW_W-1:0]  alloc_row;
+        logic                      free;
+        logic [MC_HEAD_BANK_W-1:0] free_bank;
+    } mc_store_ev_t;
 
     //=========================================================================
     // Pick-core policy knobs as runtime values (scoria TASK-012)

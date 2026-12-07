@@ -26,10 +26,17 @@ population churns: 73 at TASK-015, 65 after BUG-020 retired the 27 undriven
 OBS_* registers, +10 writable fields with the 2026-10-07 LPDDR2 calibration
 block, 78 by 2026-11-01 (three added without the count moving), +20 with
 the MON_* Ocelus block that day; 101 by 2026-11-30 with the count left at 98 (three
-more added without it moving), 103 with TIMINGS_RP_AP that day (MC-031). DOCUMENTED_FIELD_COUNT below must always
+more added without it moving), 103 with TIMINGS_RP_AP that day (MC-031). 111 on 2026-12-06 (pumice TASK-063: the seven SCHED_DIR_* fields, and the
+count re-based from 103 to the 104 already listed). DOCUMENTED_FIELD_COUNT below must always
 equal len(FIELDS) --
 bin/tests/test_check_csr_reset_parity.py enforces it, because a count pinned
 anywhere else went stale and red for ten days (BUG-023).
+
+Read-only status is outside the gate (no sw=rw field, nothing to ship):
+pumice TASK-063 added SCHED_BANK_CNT_RD0..3 / SCHED_BANK_CNT_WR0..3 (0x1B0 -
+0x1CC, the head-record CAM store's per-bank counts, hw-written) with no entry
+here and no change to the count; their reset (0, and 0 forever on a build
+without HEAD_REC_STORE) is checked by test_pumice_top_csr's bank-count cell.
 """
 
 # Paths are relative to THIS file.
@@ -64,7 +71,7 @@ _JEDEC = ("the JEDEC command-stream checker (dv/tbclasses/pumice_cmd_stream_chec
 # asserts len(FIELDS) == this number; the tripwire only works if the count
 # moves in the SAME commit as the fields. BUG-023: the old floor (>= 70) lived
 # in bin/tests, was never re-based at BUG-020, and was red for ten days.
-DOCUMENTED_FIELD_COUNT = 103
+DOCUMENTED_FIELD_COUNT = 111
 
 _MON_TEST = "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/dv/tbclasses/mc_ocelus_tb.py"  # run by dv/tests/top/test_pumice_ocelus.py
 _MON_ORACLE = "packets land in the programmed windows with the expected types and counts; with a source off, none do"
@@ -257,6 +264,16 @@ FIELDS = {
     "MON_LIMIT_ADDR.VAL": dict(waived="the integrator's memory map; no shipping value"),
     "MON_ERR_BASE_ADDR.VAL": dict(waived="the integrator's memory map; no shipping value"),
     "MON_ERR_LIMIT_ADDR.VAL": dict(waived="the integrator's memory map; no shipping value"),
+    # ---- pumice TASK-063: the adaptive read / write switch (HEAD_REC_STORE
+    #      builds; inert on the FR-FCFS default). The resets ARE the
+    #      recommended values the head-record bitstream runs. ----
+    "SCHED_DIR_ADAPT.en": dict(ships=0x1, note="adaptive switch on (BANK_PICK, HEAD_REC_STORE builds only)"),
+    "SCHED_DIR_ADAPT.wr_hi": dict(ships=0x0, note="no write watermark: read priority with the starvation bound, as FR-FCFS RD_PRIO (12 cost concurrent col_major_interleaved 0.69x in the proxy)"),
+    "SCHED_DIR_ADAPT.wr_lo": dict(ships=0x4, note="write drain released at 4"),
+    "SCHED_DIR_ADAPT.idle": dict(ships=0x20, note="32-cycle own-column drought (FR-FCFS FR_DIR_IDLE), raised to the turnaround"),
+    "SCHED_DIR_ADAPT.close": dict(ships=0x0, note="the owner closes the other side's open row at once (the 64-column-run fix; 1/2/4 measured worse)"),
+    "SCHED_DIR_ADAPT.close_excl": dict(ships=0x0, note="tweak 2 candidate; reset per the TASK-063 measurement"),
+    "SCHED_DIR_STARVE.starve": dict(ships=0x200, note="512-cycle starvation bound (FR-FCFS FR_WR_STARVE)"),
 }
 
 # OBS_ROW_HIT[8] used to appear here as eight sw=rw waivers ("write clears").

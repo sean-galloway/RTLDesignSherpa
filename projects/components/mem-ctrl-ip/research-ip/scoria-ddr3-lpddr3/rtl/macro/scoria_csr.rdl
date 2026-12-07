@@ -1163,6 +1163,35 @@ addrmap scoria_csr {
     } SCHED_FAIR_CFG @ 0x1AC;
 
     //=========================================================================
+    // Per-bank CAM occupancy (scoria TASK-013, the head-record CAM store).
+    // Debug status, read-only, timed (never a false path).
+    //=========================================================================
+    reg sched_bank_cnt_r {
+        name = "Scheduler: Per-Bank CAM Entries";
+        desc = "Allocated entries per bank in one pooled CAM, four banks per
+                register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+                register k). A write counts from AW admission (data pending
+                included) to its eviction after the drain; a read from insert
+                to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+                controller clock, the clock of this block, so a read is a
+                one-cycle-old snapshot. Lanes of banks at or above the built
+                NUM_BANKS read 0; all lanes read 0 on a build without
+                HEAD_REC_STORE.";
+        field { sw = r; hw = w; desc = "entries of bank 4k+0"; } b0[7:0];
+        field { sw = r; hw = w; desc = "entries of bank 4k+1"; } b1[15:8];
+        field { sw = r; hw = w; desc = "entries of bank 4k+2"; } b2[23:16];
+        field { sw = r; hw = w; desc = "entries of bank 4k+3"; } b3[31:24];
+    };
+    sched_bank_cnt_r SCHED_BANK_CNT_RD0 @ 0x1B0;   // banks 0..3, read CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_RD1 @ 0x1B4;   // banks 4..7, read CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_RD2 @ 0x1B8;   // banks 8..11, read CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_RD3 @ 0x1BC;   // banks 12..15, read CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_WR0 @ 0x1C0;   // banks 0..3, write CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_WR1 @ 0x1C4;   // banks 4..7, write CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_WR2 @ 0x1C8;   // banks 8..11, write CAM
+    sched_bank_cnt_r SCHED_BANK_CNT_WR3 @ 0x1CC;   // banks 12..15, write CAM
+
+    //=========================================================================
     // Ocelus observability (pumice / gabbro block, same addresses). Inert at HAS_MON = 0.
     //=========================================================================
     reg {

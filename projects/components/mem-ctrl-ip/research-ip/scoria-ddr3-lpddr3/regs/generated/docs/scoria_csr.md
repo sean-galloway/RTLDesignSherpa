@@ -87,6 +87,14 @@ Don't override. Generated from: $root
 | 0x1A4|      SCHED_FR_DIR     |       Scheduler FR-FCFS Direction      |
 | 0x1A8|     SCHED_BANK_DIR    |      Scheduler BANK_PICK Direction     |
 | 0x1AC|     SCHED_FAIR_CFG    |       Scheduler Fairness (MC-037)      |
+| 0x1B0|   SCHED_BANK_CNT_RD0  |     Scheduler: Per-Bank CAM Entries    |
+| 0x1B4|   SCHED_BANK_CNT_RD1  |     Scheduler: Per-Bank CAM Entries    |
+| 0x1B8|   SCHED_BANK_CNT_RD2  |     Scheduler: Per-Bank CAM Entries    |
+| 0x1BC|   SCHED_BANK_CNT_RD3  |     Scheduler: Per-Bank CAM Entries    |
+| 0x1C0|   SCHED_BANK_CNT_WR0  |     Scheduler: Per-Bank CAM Entries    |
+| 0x1C4|   SCHED_BANK_CNT_WR1  |     Scheduler: Per-Bank CAM Entries    |
+| 0x1C8|   SCHED_BANK_CNT_WR2  |     Scheduler: Per-Bank CAM Entries    |
+| 0x1CC|   SCHED_BANK_CNT_WR3  |     Scheduler: Per-Bank CAM Entries    |
 | 0x200|        MON_CTRL       |             Ocelus: Control            |
 | 0x204|   MON_LATENCY_THRESH  |        Ocelus: Latency Threshold       |
 | 0x208|       MON_ROUTE       |         Ocelus: Packet Routing         |
@@ -2318,6 +2326,318 @@ formatter drives no A12). Takes effect immediately.</p>
 #### RSVD_31_16 field
 
 <p>Reserved</p>
+
+### SCHED_BANK_CNT_RD0 register
+
+- Absolute Address: 0x1B0
+- Base Offset: 0x1B0
+- Size: 0x4
+
+<p>Allocated entries per bank in one pooled CAM, four banks per
+register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+register k). A write counts from AW admission (data pending
+included) to its eviction after the drain; a read from insert
+to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+controller clock, the clock of this block, so a read is a
+one-cycle-old snapshot. Lanes of banks at or above the built
+NUM_BANKS read 0; all lanes read 0 on a build without
+HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_RD1 register
+
+- Absolute Address: 0x1B4
+- Base Offset: 0x1B4
+- Size: 0x4
+
+<p>Allocated entries per bank in one pooled CAM, four banks per
+register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+register k). A write counts from AW admission (data pending
+included) to its eviction after the drain; a read from insert
+to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+controller clock, the clock of this block, so a read is a
+one-cycle-old snapshot. Lanes of banks at or above the built
+NUM_BANKS read 0; all lanes read 0 on a build without
+HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_RD2 register
+
+- Absolute Address: 0x1B8
+- Base Offset: 0x1B8
+- Size: 0x4
+
+<p>Allocated entries per bank in one pooled CAM, four banks per
+register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+register k). A write counts from AW admission (data pending
+included) to its eviction after the drain; a read from insert
+to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+controller clock, the clock of this block, so a read is a
+one-cycle-old snapshot. Lanes of banks at or above the built
+NUM_BANKS read 0; all lanes read 0 on a build without
+HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_RD3 register
+
+- Absolute Address: 0x1BC
+- Base Offset: 0x1BC
+- Size: 0x4
+
+<p>Allocated entries per bank in one pooled CAM, four banks per
+register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+register k). A write counts from AW admission (data pending
+included) to its eviction after the drain; a read from insert
+to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+controller clock, the clock of this block, so a read is a
+one-cycle-old snapshot. Lanes of banks at or above the built
+NUM_BANKS read 0; all lanes read 0 on a build without
+HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_WR0 register
+
+- Absolute Address: 0x1C0
+- Base Offset: 0x1C0
+- Size: 0x4
+
+<p>Allocated entries per bank in one pooled CAM, four banks per
+register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+register k). A write counts from AW admission (data pending
+included) to its eviction after the drain; a read from insert
+to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+controller clock, the clock of this block, so a read is a
+one-cycle-old snapshot. Lanes of banks at or above the built
+NUM_BANKS read 0; all lanes read 0 on a build without
+HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_WR1 register
+
+- Absolute Address: 0x1C4
+- Base Offset: 0x1C4
+- Size: 0x4
+
+<p>Allocated entries per bank in one pooled CAM, four banks per
+register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+register k). A write counts from AW admission (data pending
+included) to its eviction after the drain; a read from insert
+to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+controller clock, the clock of this block, so a read is a
+one-cycle-old snapshot. Lanes of banks at or above the built
+NUM_BANKS read 0; all lanes read 0 on a build without
+HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_WR2 register
+
+- Absolute Address: 0x1C8
+- Base Offset: 0x1C8
+- Size: 0x4
+
+<p>Allocated entries per bank in one pooled CAM, four banks per
+register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+register k). A write counts from AW admission (data pending
+included) to its eviction after the drain; a read from insert
+to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+controller clock, the clock of this block, so a read is a
+one-cycle-old snapshot. Lanes of banks at or above the built
+NUM_BANKS read 0; all lanes read 0 on a build without
+HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
+
+### SCHED_BANK_CNT_WR3 register
+
+- Absolute Address: 0x1CC
+- Base Offset: 0x1CC
+- Size: 0x4
+
+<p>Allocated entries per bank in one pooled CAM, four banks per
+register, an 8-bit lane each (bank 4k+i in bits [8i+7:8i] of
+register k). A write counts from AW admission (data pending
+included) to its eviction after the drain; a read from insert
+to issue. Range 0..NUM_ENTRIES. Flopped in the store on the
+controller clock, the clock of this block, so a read is a
+one-cycle-old snapshot. Lanes of banks at or above the built
+NUM_BANKS read 0; all lanes read 0 on a build without
+HEAD_REC_STORE.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 |    b0    |   r  |  —  |  — |
+| 15:8|    b1    |   r  |  —  |  — |
+|23:16|    b2    |   r  |  —  |  — |
+|31:24|    b3    |   r  |  —  |  — |
+
+#### b0 field
+
+<p>entries of bank 4k+0</p>
+
+#### b1 field
+
+<p>entries of bank 4k+1</p>
+
+#### b2 field
+
+<p>entries of bank 4k+2</p>
+
+#### b3 field
+
+<p>entries of bank 4k+3</p>
 
 ### MON_CTRL register
 

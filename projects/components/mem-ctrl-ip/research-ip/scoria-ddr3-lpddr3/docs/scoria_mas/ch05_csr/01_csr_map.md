@@ -56,6 +56,7 @@ integration.
 | stall attribution | `STALL_BP`, `_REFRESH`, `_TURNAROUND`, `_TCCD`, `_ACTLIMIT`, `_BANKTIMER`, `_NOREQ`, `_ZQ` | 0x160-0x178, 0x180 |
 | store statistics | `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | 0x18C, 0x190 |
 | refresh status | `REF_STATUS` | 0x198 |
+| per-bank CAM occupancy (TASK-013) | `SCHED_BANK_CNT_RD0..3`, `SCHED_BANK_CNT_WR0..3` | 0x1B0-0x1BC, 0x1C0-0x1CC |
 | Ocelus | `MON_CTRL`, `MON_LATENCY_THRESH`, `MON_ROUTE`, `MON_CORE_EV`, `MON_BASE_ADDR`, `MON_LIMIT_ADDR`, `MON_ERR_BASE_ADDR`, `MON_ERR_LIMIT_ADDR`, `MON_WATERMARK`, `MON_ERR_STATUS`, `MON_RD_STATS`, `MON_WR_STATS`, `MON_CORE_STATS` | 0x200-0x230 |
 | identity | `ID`, `BUILD` | 0xFF0, 0xFF4 |
 

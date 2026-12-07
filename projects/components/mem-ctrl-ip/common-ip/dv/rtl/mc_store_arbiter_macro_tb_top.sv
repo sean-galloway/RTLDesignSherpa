@@ -398,25 +398,23 @@ module mc_store_arbiter_macro_tb_top
         if (STORE_BACKEND != 1) begin : g_rec
         mc_bank_head_records #(
             .NUM_ENTRIES(NUM_ENTRIES), .NUM_BANKS(NUM_BANKS),
-            .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH), .HIT_FIRST(PICK_HIT_FIRST)
+            .ROW_WIDTH(ROW_WIDTH), .HIT_FIRST(PICK_HIT_FIRST)
         ) u_wr_heads (
             .clk(aclk), .rst_n(aresetn),
             .bank_row_active_i(stub_row_active[0]), .bank_open_row_i('0),
             .sch_valid_i(wr_sch_valid), .sch_pend_i(wr_sch_pend),
-            .sch_bank_i(wr_sch_bank), .sch_row_i(wr_sch_row), .sch_col_i(wr_sch_col),
-            .sch_older_i(wr_sch_older), .sch_age_exceed_i(wr_age_exceed),
-            .head_o(w_wr_head), .head2_o(w_wr_head2)
+            .sch_bank_i(wr_sch_bank), .sch_row_i(wr_sch_row), .sch_older_i(wr_sch_older), .sch_age_exceed_i(wr_age_exceed),
+            .head_o(w_wr_head), .head2_o(w_wr_head2), .lu_o(), .cnt_o()
         );
         mc_bank_head_records #(
             .NUM_ENTRIES(NUM_ENTRIES), .NUM_BANKS(NUM_BANKS),
-            .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH), .HIT_FIRST(PICK_HIT_FIRST)
+            .ROW_WIDTH(ROW_WIDTH), .HIT_FIRST(PICK_HIT_FIRST)
         ) u_rd_heads (
             .clk(aclk), .rst_n(aresetn),
             .bank_row_active_i(stub_row_active[0]), .bank_open_row_i('0),
             .sch_valid_i(rd_sch_valid), .sch_pend_i('0),
-            .sch_bank_i(rd_sch_bank), .sch_row_i(rd_sch_row), .sch_col_i(rd_sch_col),
-            .sch_older_i(rd_sch_older), .sch_age_exceed_i(rd_age_exceed),
-            .head_o(w_rd_head), .head2_o(w_rd_head2)
+            .sch_bank_i(rd_sch_bank), .sch_row_i(rd_sch_row), .sch_older_i(rd_sch_older), .sch_age_exceed_i(rd_age_exceed),
+            .head_o(w_rd_head), .head2_o(w_rd_head2), .lu_o(), .cnt_o()
         );
         end
 

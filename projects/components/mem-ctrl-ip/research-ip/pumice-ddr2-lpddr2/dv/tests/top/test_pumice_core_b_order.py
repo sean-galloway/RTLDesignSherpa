@@ -285,10 +285,13 @@ _STORE_PARAMS = {
     "bank_cam": {"SCHED_CORE": "1", "BANK_CAM_DEPTH": "4", "HEAD_HIT_FIRST": "1",
                  "BANK_AP_DRAIN_ARMED": "1", "BANK_AP_SIBLING_HOLD": "1",
                  "BANK_ROW_FIRE_STALE": "1", "BANK_RD_PRIO": "1"},
+    # pumice TASK-063: the head-record CAM store (BANK_PICK forced, exact
+    # records, the row-hit CAM lookup)
+    "head_rec": {"HEAD_REC_STORE": "1"},
 }
 
 
-@pytest.mark.parametrize("store", ["pooled", "bank_cam"])
+@pytest.mark.parametrize("store", ["pooled", "bank_cam", "head_rec"])
 @pytest.mark.parametrize("aw_profile", ["backtoback", "constrained"])
 def test_pumice_core_b_order(request, aw_profile, store):
     """pumice BUG-034: same-id write Bs in AW order across banks (FUNC level)."""

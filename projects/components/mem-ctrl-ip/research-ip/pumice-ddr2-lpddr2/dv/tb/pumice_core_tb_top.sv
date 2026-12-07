@@ -36,7 +36,10 @@ module pumice_core_tb_top
     parameter bit CLOSE_ON_DRAIN = 1'b1, // -G from DV: pumice close-on-drain A/B (TASK-044)
     parameter bit DUAL_ISSUE     = 1'b0, // -G from DV: build the row lane (TASK-047)
     parameter bit BANK_MC034     = 1'b0, // -G from DV: BANK_PICK with the memory-controllers MC-034 knobs on
-    parameter int BANK_CAM_DEPTH = 0,    // -G from DV: the per-bank CAM store, N slots per bank (memory-controllers MC-034); 0 = the pooled CAM store
+    parameter int BANK_CAM_DEPTH = 0,
+    parameter bit HEAD_REC_STORE = 1'b0, // -G from DV: the head-record CAM store (pumice TASK-063; forces BANK_PICK)
+    parameter int CAM_LOOKUP     = 1,    // -G from DV: its CAM lookup mask (mc_common_pkg MC_LU_*)
+    parameter bit HEAD_REC_EXACT = 1'b1, // -G from DV: exact (1) or lagged (0) records on the pooled store    // -G from DV: the per-bank CAM store, N slots per bank (memory-controllers MC-034); 0 = the pooled CAM store
     // -G from DV (PUMICE_FPGA_SKU=1): the board SKU's build knobs, all off there (memory-controllers MC-006)
     parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
@@ -144,6 +147,8 @@ module pumice_core_tb_top
     logic [31:0] stat_ref_busy;
     // TASK-060 combiner counters, read by the merge-id test (two ids never merge)
     logic [31:0] stat_merge, stat_rd_merge;
+    logic [7:0]  stat_bank_cnt_wr [NUM_BANKS];   // pumice TASK-063 (cocotb reads them)
+    logic [7:0]  stat_bank_cnt_rd [NUM_BANKS];
 
     logic [DFI_ADDR_BUS_W-1:0]  phy_dfi_address;
     logic [DFI_BANK_BUS_W-1:0]  phy_dfi_bank;
@@ -197,6 +202,9 @@ module pumice_core_tb_top
         .BANK_AP_SIBLING_HOLD(BANK_MC034), .BANK_ROW_FIRE_STALE(BANK_MC034),
         .BANK_RD_PRIO(BANK_MC034),
         .BANK_CAM_DEPTH(BANK_CAM_DEPTH),
+        .HEAD_REC_STORE(HEAD_REC_STORE),
+        .HEAD_REC_EXACT(HEAD_REC_EXACT),
+        .CAM_LOOKUP    (mc_common_pkg::MC_LU_N'(CAM_LOOKUP)),
         .WR_MERGE_EN   (WR_MERGE_EN),
         .RD_MERGE_EN   (RD_MERGE_EN),
         .HAS_SNARF     (HAS_SNARF),
@@ -238,6 +246,8 @@ module pumice_core_tb_top
         .stat_ref_busy_o(stat_ref_busy),
         .stat_merge_o       (stat_merge),      // write merges (pumice TASK-060)
         .stat_rd_merge_o    (stat_rd_merge),   // read merges (pumice TASK-060)
+        .stat_bank_cnt_wr_o (stat_bank_cnt_wr),
+        .stat_bank_cnt_rd_o (stat_bank_cnt_rd),
         .stat_row_hit_o(stat_row_hit),
         // CSR-backed MR values at their RDL resets (MR0 0x0433 = BL8/CL3/tWR3);
         // no runtime MR retune in this TB, init_restart tied off.

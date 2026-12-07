@@ -2812,8 +2812,11 @@ def run_profile(drv: DDR2CharDriver, profile: str = "smoke", *,
         # any CONFIGS name, not only the profile's own: a repro may want the
         # profile's families under another config
         configs = [c.strip() for c in os.environ["CHAR_CONFIGS"].split(",") if c.strip()]
-    if os.environ.get("CHAR_FAMILIES") and families is not None:
-        families = tuple(f for f in families if f in os.environ["CHAR_FAMILIES"].split(","))
+    if os.environ.get("CHAR_FAMILIES"):
+        # a profile with families=None runs every family (FAMILIES); narrow
+        # that list too (pumice TASK-063: one concurrent / multigen cell)
+        families = tuple(f for f in (families if families is not None else FAMILIES)
+                         if f in os.environ["CHAR_FAMILIES"].split(","))
     if os.environ.get("CHAR_THREADS") and sc_sweep and "threads" in sc_sweep:
         want = tuple(int(t) for t in os.environ["CHAR_THREADS"].split(","))
         sc_sweep = dict(sc_sweep, threads=tuple(t for t in sc_sweep["threads"] if t in want))

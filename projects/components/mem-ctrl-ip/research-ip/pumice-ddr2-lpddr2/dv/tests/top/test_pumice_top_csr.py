@@ -14,6 +14,7 @@ import sys
 import random
 
 import cocotb
+import pytest
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ClockCycles
 
@@ -102,8 +103,9 @@ async def _csr_rd(dut, addr):
     return val
 
 
-@cocotb.test(timeout_time=30, timeout_unit="ms")
-async def cocotb_test_pumice_top_csr(dut):
+async def _setup(dut):
+    """Clocks, reset, config PROGRAMMED VIA THE CSR, the strict DFI slave.
+    Returns the AXI BFM; init is NOT completed (see _complete_init)."""
     cocotb.start_soon(Clock(dut.aclk, _ACLK_NS, units="ns").start())
     cocotb.start_soon(Clock(dut.dfi_clk, _DFI_NS, units="ns").start())
     # idle
@@ -162,7 +164,11 @@ async def cocotb_test_pumice_top_csr(dut):
                                 policy=ViolationPolicy(hard=frozenset()))
 
     dut.phy_dfi_init_complete.value = 0
+    return bfm, slave
 
+
+async def _complete_init(dut):
+    """Answer the controller's dfi_init_start and wait for init_done."""
     async def _drive_init():
         for _ in range(3000):
             await RisingEdge(dut.dfi_clk)
@@ -181,6 +187,12 @@ async def cocotb_test_pumice_top_csr(dut):
         if int(dut.init_done_o.value):
             break
     assert int(dut.init_done_o.value) == 1, "init never completed (CSR-programmed config)"
+
+
+@cocotb.test(timeout_time=30, timeout_unit="ms")
+async def cocotb_test_pumice_top_csr(dut):
+    bfm, _slave = await _setup(dut)
+    await _complete_init(dut)
 
     rng = random.Random(int(os.environ.get("SEED", "1")))
     n = {"gate": 6, "basic": 6, "func": 16, "medium": 16, "full": 32}.get(os.environ.get("TEST_LEVEL", "basic").lower(), 6)
@@ -208,10 +220,112 @@ async def cocotb_test_pumice_top_csr(dut):
                   f"{n} AXI bursts written+read-back vs DFISlavePHY golden")
 
 
+def _regmap():
+    """The generated register map, by name (never a hardcoded offset)."""
+    import importlib.util
+    path = os.path.join(os.environ["REPO_ROOT"], "projects/components/mem-ctrl-ip/research-ip/"
+                        "pumice-ddr2-lpddr2/regs/generated/pumice_csr_regmap.py")
+    spec = importlib.util.spec_from_file_location("pumice_csr_regmap", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.top_block
+
+
+async def _bank_counts(dut, rmap, d):
+    """All 16 lanes of SCHED_BANK_CNT_<d>0..3, read by register / field name."""
+    cnt = []
+    for k in range(4):
+        reg = rmap[f"SCHED_BANK_CNT_{d}{k}"]
+        val = await _csr_rd(dut, int(reg["address"], 16))
+        for lane in range(4):
+            hi, lo = (int(x) for x in reg[f"b{lane}"]["offset"].split(":"))
+            cnt.append((val >> lo) & ((1 << (hi - lo + 1)) - 1))
+    return cnt
+
+
+@cocotb.test(timeout_time=30, timeout_unit="ms")
+async def cocotb_test_pumice_top_bank_cnt(dut):
+    """pumice TASK-063: the per-bank CAM counts, SCHED_BANK_CNT_{RD,WR}0..3,
+    read by register and field name, entries held from the AXI side (never
+    by poking the DUT). Writes to bank 5 send their AWs while the W channel's
+    BFM withholds the data: allocated writes with data pending, the case the
+    count must include. While held the write lanes show exactly those writes
+    on bank 5 and 0 elsewhere (lanes of banks >= NUM_BANKS too), stable over
+    50 cycles. Reads cannot be held from AXI (the read CAM issues into the
+    return ring whatever R does), so a stream of reads to bank 2 runs while
+    the read lanes are sampled: bank 2's lane is non-zero at some sample and
+    never above the CAM's entries, every other lane always 0. Released:
+    everything drains, the data reads back, every lane returns to 0. On a
+    build without HEAD_REC_STORE every lane reads 0 throughout. Fails on: a
+    count on the wrong bank / lane / direction, a write counted only once its
+    data lands, a count that never decrements, or lanes that leak on the
+    default build."""
+    store = os.environ.get("HEAD_REC_STORE", "0") == "1"
+    bfm, _slave = await _setup(dut)
+    await _complete_init(dut)
+    rmap = _regmap()
+    zero = [0] * 16
+    assert await _bank_counts(dut, rmap, "WR") == zero, "write lanes not 0 after init"
+    assert await _bank_counts(dut, rmap, "RD") == zero, "read lanes not 0 after init"
+
+    rng = random.Random(int(os.environ.get("SEED", "1")))
+    wbank, rbank = 5, 2
+    n_w, n_r = 4, 40
+    wreqs = [(((r << (COL_WIDTH + 3)) | (wbank << COL_WIDTH) | (8 * r)) << 3,
+              [rng.randrange(1 << DW) for _ in range(BL_WORDS)]) for r in range(1, n_w + 1)]
+    raddrs = [(((r % 7 + 1) << (COL_WIDTH + 3)) | (rbank << COL_WIDTH) | (8 * (r // 7))) << 3
+              for r in range(n_r)]
+    from CocoTBFramework.components.shared.flex_randomizer import FlexRandomizer
+    bfm.wr.w_channel.randomizer = FlexRandomizer({"valid_delay": ([(3000, 3000)], [1])})
+    wtask = cocotb.start_soon(bfm.write_many(wreqs))
+    await ClockCycles(dut.aclk, 200)        # the AWs land; their data is withheld
+    exp_w = [n_w if (b == wbank and store) else 0 for b in range(16)]
+    got_w = await _bank_counts(dut, rmap, "WR")
+    assert got_w == exp_w, f"write lanes {got_w} != {exp_w} (data withheld)"
+    rtask = cocotb.start_soon(bfm.read_many(raddrs))
+    rd_max = 0
+    for _ in range(12):                     # sample the read lanes under the stream
+        got_r = await _bank_counts(dut, rmap, "RD")
+        assert all(c == 0 for b, c in enumerate(got_r) if b != rbank), \
+            f"read lanes {got_r}: a count off bank {rbank}"
+        assert got_r[rbank] <= 8, f"read lane {got_r[rbank]} above the CAM's 8 entries"
+        rd_max = max(rd_max, got_r[rbank])
+    assert await _bank_counts(dut, rmap, "WR") == exp_w, "write lanes moved while held"
+    if store:
+        assert rd_max > 0, "read lane of bank 2 never non-zero under a read stream"
+    else:
+        assert rd_max == 0, "read lane non-zero on a build without the store"
+    await rtask
+    exp_r = [0] * 16
+
+    bfm.set_profile("backtoback")            # release (the pending delays run out)
+    await wtask
+    for a, data in wreqs:
+        got = await bfm.read(a)
+        assert got[:BL_WORDS] == data, f"read-back @ {a:#x} mismatch"
+    await ClockCycles(dut.aclk, 50)
+    assert await _bank_counts(dut, rmap, "WR") == zero, "write lanes not 0 after the drain"
+    assert await _bank_counts(dut, rmap, "RD") == zero, "read lanes not 0 after the drain"
+    dut._log.info("PASS: SCHED_BANK_CNT by name: wr bank %d = %d held, rd bank %d up to %d, "
+                  "all 0 after the drain (store %s)", wbank, exp_w[wbank], rbank, rd_max,
+                  "on" if store else "off")
+
+
+@pytest.mark.parametrize("store", [0, 1])
+def test_pumice_top_bank_cnt(request, store):
+    """pumice TASK-063: SCHED_BANK_CNT_* by name, store built and not."""
+    _run_csr(request, "cocotb_test_pumice_top_bank_cnt", {"HEAD_REC_STORE": str(store)},
+             f"_store{store}")
+
+
 def test_pumice_top_csr(request):
+    _run_csr(request, "cocotb_test_pumice_top_csr", {}, "")
+
+
+def _run_csr(request, testcase, params_over, sfx):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "pumice_top_csr_tb_top"
-    test_name = "cocotb_test_pumice_top_csr"
+    test_name = testcase + sfx
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=_FILELIST)
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True); os.makedirs(log_dir, exist_ok=True)
@@ -219,7 +333,7 @@ def test_pumice_top_csr(request):
               "NUM_BANKS": str(NUM_BANKS), "ROW_WIDTH": str(ROW_WIDTH),
               "COL_WIDTH": str(COL_WIDTH), "DFI_RATE": str(DFI_RATE),
               "DRAM_BEAT_WIDTH": str(DRAM_BEAT), "DRAM_BL": str(BL),
-              "NUM_ENTRIES": "8", "N_SRAM_SLOTS": "8"}
+              "NUM_ENTRIES": "8", "N_SRAM_SLOTS": "8", **params_over}
     extra_env = {"DUT": dut_name, "LOG_PATH": os.path.join(log_dir, f"{test_name}.log"),
                  "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{test_name}.xml"),
@@ -227,7 +341,7 @@ def test_pumice_top_csr(request):
                  "TEST_LEVEL": _LEVEL}
     extra_env.update(params)
     run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,
-        toplevel=dut_name, module=module, testcase="cocotb_test_pumice_top_csr",
+        toplevel=dut_name, module=module, testcase=testcase,
         sim_build=sim_build, simulator="verilator", extra_env=extra_env, parameters=params,
         compile_args=["+define+USE_ASYNC_RESET", "--public-flat-rw", FIELD_COMBO_VLT],
         waves=False, keep_files=True, timescale="1ns/1ps")

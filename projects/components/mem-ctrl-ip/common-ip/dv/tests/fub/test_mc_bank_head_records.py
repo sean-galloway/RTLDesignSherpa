@@ -4,7 +4,7 @@
 FUB test: mc_bank_head_records (common-ip) -- the storage -> scheduler
 per-bank head-record contract (mem-ctrl recovery Phase 1, 2026-10-21).
 
-The DUT turns a backend's per-entry vectors {valid, pend, bank, row, col,
+The DUT turns a backend's per-entry vectors {valid, pend, bank, row,
 older matrix, age_exceed} into one REGISTERED record pair per bank: head =
 the oldest schedulable entry of that bank, head2 = the one behind it, each
 with behind_empty (no younger schedulable entry of this bank behind it),
@@ -35,6 +35,17 @@ first, then insert order, and by insert order alone while any of them carries
 the aging flag. Fails on: hit ignored, age-exceeded fallback missing, or the
 hit class ranked after the miss class.
 
+CAM_LOOKUP cells (pumice TASK-063): the MC_LU_ROW_HIT lookup lane ranks on
+the HELD per-slot hit -- among the bank's candidates (insert order, whatever
+HIT_FIRST does to the heads), the oldest whose slot was live the cycle before
+and whose row hit that cycle's row image -- and is valid only if that entry
+still hits the image of this cycle; registered like the heads, behind_empty /
+behind_same_row / aging as for a head; with the lookup not built it reads 0. The
+per-bank CAM store cell (BANK_CAM_DEPTH 2) lays the slots out per bank (slot
+i in bank i / 2, the age matrix only same-bank bits) and checks heads and
+lane on that layout. Fails on: a lane that ranks by slot, takes a non-hit,
+ignores row_active, misses an entry, or reads non-zero when not built.
+
 Levels: TEST_LEVEL gate = 300 cycles, func = 2000, full = 8000.
 """
 import os
@@ -52,9 +63,11 @@ from TBClasses.shared.verilator_cfg import FIELD_COMBO_VLT  # noqa: E402  (not -
 _FILELIST = ("projects/components/mem-ctrl-ip/common-ip/dv/filelists/"
              "mc_bank_head_records_fub.f")
 
-NUM_ENTRIES = 8
 HIT_FIRST = int(os.environ.get("HIT_FIRST", "0"))   # the DUT parameter, set by the runner
+CAM_LOOKUP = int(os.environ.get("CAM_LOOKUP", "0"))  # MC_LU_* mask (bit 0 = MC_LU_ROW_HIT)
+BANK_CAM_DEPTH = int(os.environ.get("BANK_CAM_DEPTH", "0"))
 NUM_BANKS = 8
+NUM_ENTRIES = NUM_BANKS * BANK_CAM_DEPTH if BANK_CAM_DEPTH else 8
 ROW_WIDTH = 14
 COL_WIDTH = 10
 BKW = 3
@@ -81,6 +94,8 @@ class _Model:
 
     def insert(self, bank, row, col, pend=False):
         free = self.free_slots()
+        if BANK_CAM_DEPTH:      # the per-bank CAM store: a bank's own slots only
+            free = [i for i in free if i // BANK_CAM_DEPTH == bank]
         if not free:
             return False
         slot = self.rng.choice(free)            # any free slot, not the lowest
@@ -99,7 +114,7 @@ class _Model:
         self.slots[slot] = None
 
     def vectors(self):
-        valid = pend = bank = row = col = older = agex = 0
+        valid = pend = bank = row = older = agex = 0
         for i, e in enumerate(self.slots):
             if e is None:
                 continue
@@ -109,18 +124,18 @@ class _Model:
                 valid |= 1 << i
             bank |= e["bank"] << (i * BKW)
             row |= e["row"] << (i * ROW_WIDTH)
-            col |= e["col"] << (i * COL_WIDTH)
             agex |= e["age"] << i
             for j, f in enumerate(self.slots):
                 # older[i][j] (bit i*N+j) = i inserted strictly before j
-                if f is not None and i != j and e["order"] < f["order"]:
+                if f is not None and i != j and e["order"] < f["order"] \
+                        and (not BANK_CAM_DEPTH or e["bank"] == f["bank"]):
                     older |= 1 << (i * NUM_ENTRIES + j)
         ract = 0
         orow = 0
         for b in range(NUM_BANKS):
             ract |= self.row_active[b] << b
             orow |= self.open_row[b] << (b * ROW_WIDTH)
-        return dict(valid=valid, pend=pend, bank=bank, row=row, col=col,
+        return dict(valid=valid, pend=pend, bank=bank, row=row,
                     older=older, agex=agex, ract=ract, orow=orow)
 
     def hit(self, i):
@@ -133,7 +148,11 @@ class _Model:
                        and f["bank"] == e["bank"] and f["row"] == e["row"]
                        for j, f in enumerate(self.slots)))
 
-    def expected(self):
+    def held(self):
+        """Slots live now whose row hits the image now: next cycle's held hits."""
+        return {i for i, e in enumerate(self.slots) if e is not None and self.hit(i)}
+
+    def expected(self, held=frozenset()):
         out = {}
         for b in range(NUM_BANKS):
             cl = [i for i, e in enumerate(self.slots)
@@ -149,13 +168,23 @@ class _Model:
             for k in range(2):
                 if k < n:
                     i = cands[k]; e = self.slots[i]
-                    recs.append(dict(vld=1, row=e["row"], col=e["col"], slot=i,
+                    recs.append(dict(vld=1, slot=i,
                                      behind_empty=int(n == k + 1),
                                      bsr=self.behind_same_row(i), age=e["age"],
                                      hit=self.hit(i)))
                 else:
-                    recs.append(dict(vld=0, row=0, col=0, slot=0, behind_empty=0,
+                    recs.append(dict(vld=0, slot=0, behind_empty=0,
                                      bsr=0, age=0, hit=0))
+            # MC_LU_ROW_HIT: the oldest hit candidate, insert order
+            hits = sorted([i for i in cl if i in held], key=lambda i: self.slots[i]["order"])
+            if CAM_LOOKUP & 1 and hits and self.hit(hits[0]):
+                i = hits[0]; e = self.slots[i]
+                recs.append(dict(vld=1, slot=i,
+                                 behind_empty=int(n == 1), bsr=self.behind_same_row(i),
+                                 age=e["age"], hit=1))
+            else:
+                recs.append(dict(vld=0, slot=0, behind_empty=0,
+                                 bsr=0, age=0, hit=0))
             out[b] = recs
         return out
 
@@ -168,12 +197,10 @@ def _read_records(dut):
     got = {}
     for b in range(NUM_BANKS):
         recs = []
-        for pfx in ("head", "head2"):
+        for pfx in ("head", "head2", "lu"):
             vld = _field(getattr(dut, f"{pfx}_vld").value, b, 1)
             recs.append(dict(
                 vld=vld,
-                row=_field(getattr(dut, f"{pfx}_row").value, b, HEAD_ROW_W) if vld else 0,
-                col=_field(getattr(dut, f"{pfx}_col").value, b, HEAD_COL_W) if vld else 0,
                 slot=_field(getattr(dut, f"{pfx}_slot").value, b, HEAD_SLOT_W) if vld else 0,
                 behind_empty=_field(getattr(dut, f"{pfx}_behind_empty").value, b, 1) if vld else 0,
                 bsr=_field(getattr(dut, f"{pfx}_behind_same_row").value, b, 1) if vld else 0,
@@ -189,7 +216,6 @@ def _drive(dut, v):
     dut.sch_pend.value = v["pend"]
     dut.sch_bank.value = v["bank"]
     dut.sch_row.value = v["row"]
-    dut.sch_col.value = v["col"]
     dut.sch_older.value = v["older"]
     dut.sch_age_exceed.value = v["agex"]
     dut.bank_row_active.value = v["ract"]
@@ -199,7 +225,7 @@ def _drive(dut, v):
 async def _reset(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
     dut.rst_n.value = 0
-    _drive(dut, dict(valid=0, pend=0, bank=0, row=0, col=0, older=0, agex=0, ract=0, orow=0))
+    _drive(dut, dict(valid=0, pend=0, bank=0, row=0, older=0, agex=0, ract=0, orow=0))
     for _ in range(5):
         await RisingEdge(dut.clk)
     dut.rst_n.value = 1
@@ -230,6 +256,7 @@ async def cocotb_test_bank_head_records(dut):
     rows = [rng.randrange(1 << ROW_WIDTH) for _ in range(3)]
     checked = 0
     prev_expected = None
+    held_prev = set()
     for cyc in range(cycles):
         # ---- stimulus for this cycle ----
         r = rng.random()
@@ -261,7 +288,7 @@ async def cocotb_test_bank_head_records(dut):
                 m.row_active[b] = 0
         # else: hold (records must not change)
         v = m.vectors()
-        exp_now = m.expected()
+        exp_now = m.expected(held_prev)
         _drive(dut, v)
         await RisingEdge(dut.clk)
         await ReadOnly()
@@ -269,23 +296,31 @@ async def cocotb_test_bank_head_records(dut):
         # edge, i.e. exp_now (one-cycle latency by contract).
         got = _read_records(dut)
         for b in range(NUM_BANKS):
-            for k, name in enumerate(("head", "head2")):
+            for k, name in enumerate(("head", "head2", "lookup row_hit")):
                 assert got[b][k] == exp_now[b][k], (
                     f"cycle {cyc} bank {b} {name}: got {got[b][k]} expected {exp_now[b][k]}; "
                     f"slots={[(i, e['bank'], e['row'], e['order'], e['pend']) for i, e in enumerate(m.slots) if e]}")
         checked += 1
         prev_expected = exp_now
+        held_prev = m.held()          # the state held two cycles: the next record's held hits
         await RisingEdge(dut.clk)
         await ReadOnly()
-        # With the vectors held, the records must be stable (no comb leakage).
+        # With the vectors held, the heads must be stable (no comb leakage);
+        # the lookup lane settles one cycle later (its held hit now covers
+        # this state), so it is checked against that expectation instead.
         got2 = _read_records(dut)
-        assert got2 == got, f"cycle {cyc}: records changed while the vectors were held"
+        exp_hold = m.expected(m.held())
+        for b in range(NUM_BANKS):
+            assert got2[b][:2] == got[b][:2], f"cycle {cyc}: heads changed while the vectors were held"
+            assert got2[b][2] == exp_hold[b][2], (
+                f"cycle {cyc} bank {b} lane (held cycle): got {got2[b][2]} expected {exp_hold[b][2]}")
         await Timer(1, "ns")      # leave the read-only phase before the next drive
     dut._log.info("bank head records: %d cycles checked at level %s", checked, level)
 
 
-@pytest.mark.parametrize("hit_first", [0, 1])
-def test_mc_bank_head_records(request, hit_first):
+@pytest.mark.parametrize("hit_first,lookup,bank_depth",
+                         [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0), (1, 1, 2), (0, 1, 2)])
+def test_mc_bank_head_records(request, hit_first, lookup, bank_depth):
     from cocotb_test.simulator import run
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "mc_bank_head_records_tb_top"
@@ -295,15 +330,18 @@ def test_mc_bank_head_records(request, hit_first):
     sim_build = sim_build_path(tests_dir, tag)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
-    params = {"NUM_ENTRIES": str(NUM_ENTRIES), "NUM_BANKS": str(NUM_BANKS),
+    n_entries = NUM_BANKS * bank_depth if bank_depth else 8
+    params = {"NUM_ENTRIES": str(n_entries), "NUM_BANKS": str(NUM_BANKS),
               "ROW_WIDTH": str(ROW_WIDTH), "COL_WIDTH": str(COL_WIDTH),
-              "HIT_FIRST": str(hit_first)}
+              "HIT_FIRST": str(hit_first), "CAM_LOOKUP": str(lookup),
+              "BANK_CAM_DEPTH": str(bank_depth)}
     extra_env = {"DUT": dut_name,
                  "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
                  "TEST_LEVEL": os.environ.get("TEST_LEVEL", "gate"),
                  "SEED": os.environ.get("SEED", "7"),
-                 "HIT_FIRST": str(hit_first)}
+                 "HIT_FIRST": str(hit_first), "CAM_LOOKUP": str(lookup),
+                 "BANK_CAM_DEPTH": str(bank_depth)}
     run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,
         toplevel=dut_name, module=module, testcase="cocotb_test_bank_head_records",
         sim_build=sim_build, simulator="verilator", extra_env=extra_env, parameters=params,

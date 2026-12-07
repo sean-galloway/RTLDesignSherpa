@@ -272,17 +272,18 @@ async def cocotb_test_scoria_core(dut):
     assert not fails, f"{len(fails)} check(s) failed:\n  " + "\n  ".join(fails)
 
 
-# (test_type, pick core). SCHED_CORE: 0 = MC_SCHED_FRFCFS (scoria's
-# default, as pumice), 1 = MC_SCHED_BANK_PICK (selectable, on the CAM store's
-# per-bank head records). mc_common_pkg is the authority for the encoding.
+# (test_type, pick core). SCHED_CORE: 1 = MC_SCHED_BANK_PICK (scoria's
+# default since TASK-013, on the head-record CAM store: exact per-bank records,
+# the oldest-row-hit record, the counts), 0 = MC_SCHED_FRFCFS (selectable, as
+# pumice). mc_common_pkg is the authority for the encoding.
 _FR, _BP = "frfcfs", "bankpick"
 _SCHED_CORE = {_FR: 0, _BP: 1}
 _GATE = [("init_then_write_read_roundtrip", _FR),
          ("write_lands_where_the_dram_thinks_it_lives", _FR),
-         ("traffic", _FR)]
+         ("traffic", _FR),
+         ("traffic", _BP)]
 _FUNC = _GATE + [("read_returns_preloaded_data", _FR),
                  ("several_banks_round_trip", _FR),
-                 ("traffic", _BP),
                  ("traffic_dual_issue", _FR),
                  ("refresh_under_traffic", _FR),
                  ("refresh_under_traffic", _BP)]

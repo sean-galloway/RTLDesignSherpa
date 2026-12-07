@@ -108,6 +108,35 @@ module pumice_core
     parameter bit BANK_RD_PRIO   = 1'b0,
     parameter int BANK_WR_STARVE = 512,
     parameter int BANK_WR_BURST  = 128,
+    // pumice TASK-063 (from scoria TASK-013): the HEAD-RECORD CAM STORE
+    // configuration, one switch. 1 builds:
+    //   - SCHED_CORE forced to BANK_PICK (the family core);
+    //   - on the pooled CAM store (BANK_CAM_DEPTH 0, HEAD_HIT_FIRST 0): EXACT
+    //     per-bank head / head2 records off flops (mc_bank_head_records
+    //     HEAD_EXACT; mc_cmd_arb_bank EXACT_REC, no pop shadow); on the
+    //     per-bank CAM store (BANK_CAM_DEPTH > 0) or with HEAD_HIT_FIRST the
+    //     lagged records (one cycle behind; the pick core's pop shadow);
+    //   - the CAM lookups CAM_LOOKUP (below) on the store and the pick core;
+    //   - the per-bank allocated-entry counts (BANK_CNT), out on
+    //     stat_bank_cnt_{wr,rd}_o -> SCHED_BANK_CNT_{WR,RD}0..3 CSRs;
+    //   - MC-034's BANK_PICK knobs (BANK_AP_DRAIN_ARMED, BANK_AP_SIBLING_HOLD,
+    //     BANK_ROW_FIRE_STALE, BANK_RD_PRIO) on: the configuration that took
+    //     BANK_PICK level with FR-FCFS on pumice (MC-034's "rf").
+    // 0 = pumice as before (FR-FCFS on the pooled CAM store), bit for bit;
+    // the counts read 0.
+    parameter bit HEAD_REC_STORE = 1'b0,
+    // pumice TASK-063: with HEAD_REC_STORE on the pooled CAM store, 1 = the
+    // EXACT records (the CAM's next-edge events, no lag; scoria TASK-013), 0 =
+    // the lagged records (registered from the CAM flops alone, one cycle
+    // behind; the pick core's pop shadow and lookup shadow cover the lag).
+    // The exact form puts the scheduler's fire -> CAM pop -> record next state
+    // in one cycle: 19 levels, -1.13 ns at 75 MHz on the Nexys A7 (2026-12-06).
+    parameter bit HEAD_REC_EXACT = 1'b1,
+    // pumice TASK-063: the CAM lookups the head-record CAM store builds and
+    // BANK_PICK consumes (mc_common_pkg MC_LU_* bit mask; MC_LU_ROW_HIT = the
+    // per-bank oldest row hit, FR-FCFS inside the bank). Read only with
+    // HEAD_REC_STORE = 1; '0 there = the store without lookups (ablation).
+    parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(1) << mc_common_pkg::MC_LU_ROW_HIT,
     parameter bit WR_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // write combining in the wr CAM: two partial writes to one DRAM burst commit once (pumice TASK-060)
     // FPGA SKU knobs (memory-controllers MC-006, ISSUE-001 rows 3, 9, 12): the
     // snarf read-your-write forward and the narrow-transfer pack are AXI4
@@ -341,6 +370,25 @@ module pumice_core
     output logic [31:0]                stat_ref_busy_o,   // TASK-012
     output logic [31:0]                stat_merge_o,      // TASK-060: write merges
     output logic [31:0]                stat_rd_merge_o,   // TASK-060: read merges
+    // pumice TASK-063: allocated entries per bank in the write / read CAM,
+    // 0..entries (HEAD_REC_STORE; 0 otherwise) -- the SCHED_BANK_CNT_* CSRs.
+    // Flopped in the store on aclk, the CSR block's clock.
+    output logic [7:0]                 stat_bank_cnt_wr_o [NUM_BANKS],
+    output logic [7:0]                 stat_bank_cnt_rd_o [NUM_BANKS],
+    // pumice TASK-063: the adaptive read / write switch (HEAD_REC_STORE builds;
+    // unread otherwise) -- SCHED_DIR_ADAPT / SCHED_DIR_STARVE. Defaults are
+    // the recommended values (the CSR resets): on, no write watermark (read
+    // priority, as FR-FCFS RD_PRIO; 12 / 4 turned the bus every ~100 cycles on
+    // concurrent col_major_interleaved, proxy 0.69x), release 4, 32 idle
+    // cycles (FR-FCFS's FR_DIR_IDLE),
+    // 512-cycle starvation bound (FR_WR_STARVE).
+    input  wire logic                  dir_adapt_en_i = 1'b1,
+    input  wire logic [5:0]            dir_wr_hi_i    = 6'd0,
+    input  wire logic [5:0]            dir_wr_lo_i    = 6'd4,
+    input  wire logic [7:0]            dir_idle_i     = 8'd32,
+    input  wire logic [11:0]           dir_starve_i   = 12'd512,
+    input  wire logic [3:0]            dir_close_i    = 4'd0,    // the owner closes a row the other side holds at once (FR-FCFS's ownership)
+    input  wire logic                  dir_close_excl_i = 1'b0,  // ... only when it has no column request elsewhere (tweak 2)
 
     input  logic [4:0]                 bank_lsb_i,
     input  logic                       hash_en_i,
@@ -475,7 +523,27 @@ module pumice_core
     localparam int CAM_SRAM_N = (BANK_CAM_DEPTH > 0) ? ((BANK_CAM_WR_POOL > 0) ? BANK_CAM_WR_POOL : CAM_N)
                                                      : N_SRAM_SLOTS;
     localparam int PTRW = $clog2(CAM_N);
-    generate if ((BANK_CAM_DEPTH > 0) && (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK)) begin : g_bad_cam_core
+    // pumice TASK-063: the head-record CAM store configuration (see the
+    // parameter). The effective core and knobs; every one equals its
+    // parameter when HEAD_REC_STORE = 0.
+    localparam int  SCHED_CORE_EFF = HEAD_REC_STORE ? mc_common_pkg::MC_SCHED_BANK_PICK : SCHED_CORE;
+    localparam bit  HR_EXACT   = HEAD_REC_STORE && HEAD_REC_EXACT && (BANK_CAM_DEPTH == 0) && !HEAD_HIT_FIRST;
+    localparam logic [MC_LU_N-1:0] HR_LOOKUP = HEAD_REC_STORE ? CAM_LOOKUP : '0;
+    localparam bit  BP_AP_DRAIN_ARMED  = BANK_AP_DRAIN_ARMED  || HEAD_REC_STORE;
+    localparam bit  BP_AP_SIBLING_HOLD = BANK_AP_SIBLING_HOLD || HEAD_REC_STORE;
+    localparam bit  BP_ROW_FIRE_STALE  = BANK_ROW_FIRE_STALE  || HEAD_REC_STORE;
+    localparam bit  BP_RD_PRIO         = BANK_RD_PRIO         || HEAD_REC_STORE;
+    // ... and the ADAPTIVE read / write switch (mc_cmd_arb_bank DIR_ADAPT;
+    // thresholds on the dir_* ports, the SCHED_DIR_ADAPT / SCHED_DIR_STARVE
+    // CSRs). Without it the head-record build turned the bus 97 times in a
+    // concurrent col_major_interleaved cell where FR-FCFS turned 10 (proxy,
+    // 2026-12-06: 0.83x). A fixed hold of 8 (granite's DIR_HOLD_IDLE) fixed
+    // that cell only -- the Micro Architect: "we need to have an adaptive
+    // mechanism"; DIR_OWNS_ROWS cost the windows mixed cell 7 %. Neither is
+    // taken.
+    localparam bit  BP_DIR_ADAPT       = HEAD_REC_STORE;
+    localparam int  CNTW = $clog2(CAM_N + 1);
+    generate if ((BANK_CAM_DEPTH > 0) && (SCHED_CORE_EFF != mc_common_pkg::MC_SCHED_BANK_PICK)) begin : g_bad_cam_core
         $error("pumice_core: BANK_CAM_DEPTH > 0 (the per-bank CAM store) needs SCHED_CORE = BANK_PICK: the CAMs keep age order per bank only");
     end endgenerate
     localparam int CMD_DW = $bits(dram_op_e) + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1 + 1
@@ -776,6 +844,14 @@ module pumice_core
     // the scheduler's registered row image back to the storage edge (the
     // records' hit flag is classified there)
     mc_head_rec_t [NUM_BANKS-1:0] w_wr_head, w_wr_head2, w_rd_head, w_rd_head2;
+    // pumice TASK-063: the CAM lookup lanes and the per-bank counts
+    mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] w_wr_lu, w_rd_lu;
+    logic [NUM_BANKS-1:0][CNTW-1:0]            w_wr_bcnt, w_rd_bcnt;
+    always_comb
+        for (int b = 0; b < NUM_BANKS; b++) begin
+            stat_bank_cnt_wr_o[b] = 8'(w_wr_bcnt[b]);
+            stat_bank_cnt_rd_o[b] = 8'(w_rd_bcnt[b]);
+        end
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                w_bank_row_active;
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0][ROW_WIDTH-1:0] w_bank_open_row;
 
@@ -796,7 +872,10 @@ module pumice_core
         .WR_B_AW_ORDER (WR_B_AW_ORDER),
         .HEAD_HIT_FIRST(HEAD_HIT_FIRST),
         .BANK_CAM_DEPTH    (BANK_CAM_DEPTH),
-        .RD_MERGE_EN   (RD_MERGE_EN)
+        .RD_MERGE_EN   (RD_MERGE_EN),
+        .HEAD_EXACT    (HR_EXACT),        // pumice TASK-063
+        .CAM_LOOKUP    (HR_LOOKUP),
+        .BANK_CNT      (HEAD_REC_STORE)
     ) u_store_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
@@ -889,6 +968,10 @@ module pumice_core
         .wr_head2_o         (w_wr_head2),
         .rd_head_o          (w_rd_head),
         .rd_head2_o         (w_rd_head2),
+        .wr_lu_o            (w_wr_lu),    // pumice TASK-063
+        .rd_lu_o            (w_rd_lu),
+        .wr_bank_cnt_o      (w_wr_bcnt),
+        .rd_bank_cnt_o      (w_rd_bcnt),
         .busy_o             ()
     );
 
@@ -989,12 +1072,13 @@ module pumice_core
         .HAS_INIT_SEQUENCER(1'b0),
         .HAS_MODE_REGISTER (1'b0),
         .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
-        .BANK_AP_DRAIN_ARMED(BANK_AP_DRAIN_ARMED),
-        .BANK_AP_SIBLING_HOLD(BANK_AP_SIBLING_HOLD),
-        .BANK_ROW_FIRE_STALE(BANK_ROW_FIRE_STALE),
-        .HAS_RD_PRIO       (BANK_RD_PRIO),
-        .DIR_OWNS_ROWS     (BANK_DIR_OWNS_ROWS),
+        .BANK_AP_DRAIN_ARMED(BP_AP_DRAIN_ARMED),
+        .BANK_AP_SIBLING_HOLD(BP_AP_SIBLING_HOLD),
+        .BANK_ROW_FIRE_STALE(BP_ROW_FIRE_STALE),
+        .HAS_RD_PRIO       (BP_RD_PRIO),
+        .DIR_OWNS_ROWS     (BANK_DIR_OWNS_ROWS),   // not taken: the adaptive switch's blocked-owner close replaces it
         .DIR_HOLD_IDLE     (BANK_DIR_HOLD_IDLE),
+        .DIR_ADAPT         (BP_DIR_ADAPT),     // pumice TASK-063
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
         .AP_GUARD_SAME_ROW (AP_GUARD_SAME_ROW),
@@ -1012,7 +1096,9 @@ module pumice_core
         .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),
-        .SCHED_CORE        (SCHED_CORE),
+        .SCHED_CORE        (SCHED_CORE_EFF),
+        .HEAD_EXACT        (HR_EXACT),        // pumice TASK-063
+        .CAM_LOOKUP        (HR_LOOKUP),
         .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
         .RESTART_QUIESCE   (RESTART_QUIESCE)
     ) u_sched_plane (
@@ -1128,6 +1214,19 @@ module pumice_core
         .wr_head2_i         (w_wr_head2),
         .rd_head_i          (w_rd_head),
         .rd_head2_i         (w_rd_head2),
+        .wr_lu_i            (w_wr_lu),    // pumice TASK-063
+        .rd_lu_i            (w_rd_lu),
+        .dir_adapt_en_i     (dir_adapt_en_i),
+        .dir_wr_hi_i        (dir_wr_hi_i),
+        .dir_wr_lo_i        (dir_wr_lo_i),
+        .dir_idle_i         (dir_idle_i),
+        .dir_starve_i       (dir_starve_i),
+        .dir_close_i        (dir_close_i),
+        .dir_close_excl_i   (dir_close_excl_i),
+        .wr_sch_blk_o       (),   // streak-block export (pumice builds no MC-037 streak cap: all 0)
+        .rd_sch_blk_o       (),
+        .sch_blk_act_o      (),
+        .sch_blk_chg_o      (),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),
@@ -1144,7 +1243,7 @@ module pumice_core
         .sched_wr_high_wm_i (sched_wr_high_wm_i),
         .sched_wr_batch_max_i(sched_wr_batch_max_i),
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
-        .sched_rd_prio_en_i (BANK_RD_PRIO),  // a build constant here (memory-controllers MC-034)
+        .sched_rd_prio_en_i (BP_RD_PRIO),  // a build constant here (memory-controllers MC-034)
         .sched_wr_starve_i  (12'(BANK_WR_STARVE)),
         .sched_wr_burst_i   (8'(BANK_WR_BURST)),
         .sched_prio_sub_i   (sched_prio_sub_i),

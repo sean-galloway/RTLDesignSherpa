@@ -262,6 +262,29 @@ package pumice_csr_pkg;
     } pumice_csr__STORE_STATS_RD_MERGE__in_t;
 
     typedef struct {
+        logic [7:0] next;
+    } pumice_csr__sched_bank_cnt_r__b0__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } pumice_csr__sched_bank_cnt_r__b1__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } pumice_csr__sched_bank_cnt_r__b2__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } pumice_csr__sched_bank_cnt_r__b3__in_t;
+
+    typedef struct {
+        pumice_csr__sched_bank_cnt_r__b0__in_t b0;
+        pumice_csr__sched_bank_cnt_r__b1__in_t b1;
+        pumice_csr__sched_bank_cnt_r__b2__in_t b2;
+        pumice_csr__sched_bank_cnt_r__b3__in_t b3;
+    } pumice_csr__sched_bank_cnt_r__in_t;
+
+    typedef struct {
         logic [15:0] next;
     } pumice_csr__MON_ERR_STATUS__REC_COUNT__in_t;
 
@@ -333,6 +356,14 @@ package pumice_csr_pkg;
         pumice_csr__REF_STATS_REF_BUSY__in_t REF_STATS_REF_BUSY;
         pumice_csr__STORE_STATS_MERGE__in_t STORE_STATS_MERGE;
         pumice_csr__STORE_STATS_RD_MERGE__in_t STORE_STATS_RD_MERGE;
+        pumice_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_RD0;
+        pumice_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_RD1;
+        pumice_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_RD2;
+        pumice_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_RD3;
+        pumice_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_WR0;
+        pumice_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_WR1;
+        pumice_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_WR2;
+        pumice_csr__sched_bank_cnt_r__in_t SCHED_BANK_CNT_WR3;
         pumice_csr__MON_ERR_STATUS__in_t MON_ERR_STATUS;
         pumice_csr__MON_RD_STATS__in_t MON_RD_STATS;
         pumice_csr__MON_WR_STATS__in_t MON_WR_STATS;
@@ -865,6 +896,47 @@ package pumice_csr_pkg;
 
     typedef struct {
         logic value;
+    } pumice_csr__SCHED_DIR_ADAPT__en__out_t;
+
+    typedef struct {
+        logic value;
+    } pumice_csr__SCHED_DIR_ADAPT__close_excl__out_t;
+
+    typedef struct {
+        logic [3:0] value;
+    } pumice_csr__SCHED_DIR_ADAPT__close__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } pumice_csr__SCHED_DIR_ADAPT__wr_hi__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } pumice_csr__SCHED_DIR_ADAPT__wr_lo__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } pumice_csr__SCHED_DIR_ADAPT__idle__out_t;
+
+    typedef struct {
+        pumice_csr__SCHED_DIR_ADAPT__en__out_t en;
+        pumice_csr__SCHED_DIR_ADAPT__close_excl__out_t close_excl;
+        pumice_csr__SCHED_DIR_ADAPT__close__out_t close;
+        pumice_csr__SCHED_DIR_ADAPT__wr_hi__out_t wr_hi;
+        pumice_csr__SCHED_DIR_ADAPT__wr_lo__out_t wr_lo;
+        pumice_csr__SCHED_DIR_ADAPT__idle__out_t idle;
+    } pumice_csr__SCHED_DIR_ADAPT__out_t;
+
+    typedef struct {
+        logic [11:0] value;
+    } pumice_csr__SCHED_DIR_STARVE__starve__out_t;
+
+    typedef struct {
+        pumice_csr__SCHED_DIR_STARVE__starve__out_t starve;
+    } pumice_csr__SCHED_DIR_STARVE__out_t;
+
+    typedef struct {
+        logic value;
     } pumice_csr__MON_CTRL__RD_EN__out_t;
 
     typedef struct {
@@ -1024,6 +1096,8 @@ package pumice_csr_pkg;
         pumice_csr__LP_MR1_OP__out_t LP_MR1_OP;
         pumice_csr__LP_MR2_OP__out_t LP_MR2_OP;
         pumice_csr__LP_MR3_OP__out_t LP_MR3_OP;
+        pumice_csr__SCHED_DIR_ADAPT__out_t SCHED_DIR_ADAPT;
+        pumice_csr__SCHED_DIR_STARVE__out_t SCHED_DIR_STARVE;
         pumice_csr__MON_CTRL__out_t MON_CTRL;
         pumice_csr__MON_LATENCY_THRESH__out_t MON_LATENCY_THRESH;
         pumice_csr__MON_ROUTE__out_t MON_ROUTE;

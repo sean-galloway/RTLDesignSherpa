@@ -259,6 +259,18 @@ async def _cmd_probe(dut, log):
     # pumice TASK-047 row lane (DUAL_ISSUE builds): fires beside the main lane
     s_act2 = getattr(sp, "a2_act", None)
     s_pre2 = getattr(sp, "a2_pre", None)
+    # main-lane bank and auto-precharge (pumice TASK-063: the raw trace
+    # carries them, so two cores' command streams compare bank by bank);
+    # -1 where the build does not expose them
+    s_bank = getattr(sp, "evt_bank", None)
+    s_ap = getattr(sp, "evt_ap", None)
+    s_bank2 = getattr(sp, "a2_bank", None)
+
+    def _v(h):
+        try:
+            return int(h.value) if h is not None else -1
+        except Exception:
+            return -1
     cyc = 0
     while True:
         await RisingEdge(dut.aclk)
@@ -266,23 +278,23 @@ async def _cmd_probe(dut, log):
         cyc += 1
         try:
             if int(s_rd.value):
-                log.append(("RD", cyc))
+                log.append(("RD", cyc, _v(s_bank), _v(s_ap)))
             elif int(s_wr.value):
-                log.append(("WR", cyc))
+                log.append(("WR", cyc, _v(s_bank), _v(s_ap)))
             elif int(s_act.value):
-                log.append(("ACT", cyc))
+                log.append(("ACT", cyc, _v(s_bank), 0))
             elif int(s_pre.value):
-                log.append(("PRE", cyc))
+                log.append(("PRE", cyc, _v(s_bank), 0))
             if s_act2 is not None and int(s_act2.value):
-                log.append(("ACT", cyc))
+                log.append(("ACT", cyc, _v(s_bank2), 2))
             elif s_pre2 is not None and int(s_pre2.value):
-                log.append(("PRE", cyc))
+                log.append(("PRE", cyc, _v(s_bank2), 2))
         except Exception:
             pass
 
 
 def _gap_stats(log, kind):
-    ts = [c for k, c in log if k == kind]
+    ts = [e[1] for e in log if e[0] == kind]
     if len(ts) < 2:
         return {"n": len(ts), "gaps": []}
     gaps = [b - a for a, b in zip(ts, ts[1:])]
@@ -846,6 +858,19 @@ async def cocotb_test_pumice_perf(dut):
         if overrides:
             timings.update(drv.pumice.set_jedec_timings(overrides))
             out["timing_overrides"] = overrides
+        # PERF_CSR="REG.field=value,...": controller CSR fields by name after
+        # the configuration (pumice TASK-063: e.g. SCHED_DIR_ADAPT.en=0 runs
+        # BANK_PICK's previous direction rule on the same netlist for an A/B)
+        # One write per register with every field the list names: a register
+        # write sets the fields it is not given to 0, so name them all.
+        _csr = {}
+        for kv in filter(None, os.environ.get("PERF_CSR", "").split(",")):
+            reg_field, val = kv.split("=", 1)
+            reg, field = reg_field.strip().split(".", 1)
+            _csr.setdefault(reg, {})[field] = int(val, 0)
+        for reg, fields in _csr.items():
+            drv.pumice.write(reg, **fields)
+            out.setdefault("csr_writes", []).append({reg: fields})
         out["timings"] = timings
         # The checker's write-recovery anchor follows the programmed field
         # (ISSUE-023); the model is the one _calibrated_checker installed.
@@ -996,6 +1021,50 @@ async def cocotb_test_pumice_perf(dut):
             if n_raw:
                 with open(dump_path + ".raw.json", "w") as fh:
                     json.dump(cmd_log[:n_raw], fh)
+
+    # PERF_DIR_FLIP_CHECK=1 (pumice TASK-063): over the busy window of a run
+    # whose two directions stream at once, the bus turns at most once per 8
+    # columns and neither direction's columns stop for longer than the
+    # starvation bound plus a turnaround margin.
+    if os.environ.get("PERF_DIR_FLIP_CHECK", "0") == "1":
+        assert cmd_log, "PERF_DIR_FLIP_CHECK needs PERF_CMD_TRACE=1 and a run"
+        # busy segments: split where the command stream goes quiet (> 3000
+        # cycles between commands: cell boundaries, host reprogramming); check
+        # every segment in which BOTH directions stream
+        segs, cur = [], [cmd_log[0]]
+        for e in cmd_log[1:]:
+            if e[1] - cur[-1][1] > 3000:
+                segs.append(cur); cur = []
+            cur.append(e)
+        segs.append(cur)
+        bound = int(os.environ.get("PERF_DIR_STARVE_BOUND", "768"))
+        res = []
+        for sg in segs:
+            cols = [e for e in sg if e[0] in ("RD", "WR")]
+            if not any(e[0] == "RD" for e in cols) or not any(e[0] == "WR" for e in cols):
+                continue
+            flips = sum(1 for k in range(1, len(cols)) if cols[k][0] != cols[k - 1][0])
+            last = {"RD": None, "WR": None}
+            gap = {"RD": 0, "WR": 0}
+            for e in cols:
+                if last[e[0]] is not None:
+                    gap[e[0]] = max(gap[e[0]], e[1] - last[e[0]])
+                last[e[0]] = e[1]
+            res.append({"flips": flips, "cols": len(cols), "gap_rd": gap["RD"], "gap_wr": gap["WR"]})
+        dut._log.info("DIR_FLIP per mixed segment: %s", res)
+        r["dir_flip"] = res
+        if dump_path:
+            with open(dump_path, "w") as fh:
+                json.dump(r, fh, indent=2)
+        assert res, "vacuity: no segment where both directions streamed"
+        max_turns = int(os.environ.get("PERF_DIR_MAX_TURNS", "0"))
+        for g in res:
+            assert g["flips"] * 8 <= g["cols"], (
+                f"the bus turned {g['flips']} times in {g['cols']} columns: more than once per 8")
+            assert not max_turns or g["flips"] <= max_turns, (
+                f"the bus turned {g['flips']} times, above the cell's bound {max_turns}")
+            assert g["gap_rd"] <= bound and g["gap_wr"] <= bound, (
+                f"a direction stopped for longer than {bound} cycles with the other streaming: {g}")
     dut._log.info("pumice perf proxy @ %.4f MHz tREFI=%d gens=%d timings=%s",
                   r["clk_mhz"], r["t_refi"], n_gen, r["timings"])
     dut._log.info("JEDEC floors at these timings: %s", r["floors"])
@@ -1049,6 +1118,31 @@ def test_ddr2_char_perf(request):
     _run_pumice_perf(request)
 
 
+# pumice TASK-063: forced RD / WR pressure through the harness's own injectors
+# -- one writer and one reader streaming at once on the same banks, every
+# burst a different bank and the two on different rows (the concurrent
+# col_major_interleaved cell that turned BANK_PICK's bus 97 times where
+# FR-FCFS turned 10). Bounded flip rate and no starvation, on the FR-FCFS
+# default and on the head-record store with the adaptive switch (lagged and
+# exact records). The JEDEC model and the injectors' CRC check run as always.
+_DIR_FLIP_CELL = {"PERF_PROFILE": "concurrent", "CHAR_CONFIGS": "defaults",
+                  "CHAR_FAMILIES": "col_major_interleaved", "PERF_CMD_TRACE": "1",
+                  "PERF_DIR_FLIP_CHECK": "1",
+                  # FR-FCFS turns 10 per mixed segment here; BANK_PICK's
+                  # column-pending rule turned 97 -- the bound sits between
+                  "PERF_DIR_MAX_TURNS": "16"}
+
+
+@pytest.mark.parametrize("store", ["frfcfs", "head_rec", "head_rec_lag"])
+def test_ddr2_char_perf_dir_flip(request, store):
+    over = dict(_DIR_FLIP_CELL)
+    if store != "frfcfs":
+        over["TEST_HEAD_REC"] = "1"
+    if store == "head_rec_lag":
+        over["TEST_HEAD_REC_EXACT"] = "0"
+    _run_pumice_perf(request, over)
+
+
 def _run_pumice_perf(request, over=None):
     """One proxy run. `over` is the caller's cell: knob -> value, merged over
     the environment into extra_env (the cocotb side reads every knob there),
@@ -1066,6 +1160,13 @@ def _run_pumice_perf(request, over=None):
         tag += "_nodual"      # the lane built out: a different netlist, its own build tree
     if os.environ.get("TEST_WR_CAM_DEPTH"):
         tag += "_wc" + os.environ["TEST_WR_CAM_DEPTH"]   # another netlist: the write pool size
+    # pumice TASK-063: the head-record CAM store and its knobs, each its own netlist
+    _ev = lambda k: over.get(k, os.environ.get(k))     # a named cell's knob wins
+    for k, sfx in (("TEST_SCHED_CORE", "_sc"), ("TEST_HEAD_REC", "_hr"),
+                   ("TEST_CAM_LOOKUP", "_lu"), ("TEST_BANK_CAM_DEPTH", "_bc"),
+                   ("TEST_HEAD_REC_EXACT", "_ex")):
+        if _ev(k):
+            tag += sfx + _ev(k)
     sim_build = sim_build_path(tests_dir, tag)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
@@ -1119,6 +1220,7 @@ def _run_pumice_perf(request, over=None):
         # row-hit forensics on a pick core; rides extra_env like the others
         "DFI_CMD_TRACE": os.environ.get("DFI_CMD_TRACE", "0"),
         "TEST_TIMING_OVERRIDES": os.environ.get("TEST_TIMING_OVERRIDES", ""),
+        "PERF_CSR": os.environ.get("PERF_CSR", ""),
         "TEST_CMD_DELAY": os.environ.get("TEST_CMD_DELAY", "0"),
         "TEST_T_PHY_WRLAT": os.environ.get("TEST_T_PHY_WRLAT", "0"),
         "TEST_T_RDDATA_EN": os.environ.get("TEST_T_RDDATA_EN", "4"),
@@ -1143,6 +1245,13 @@ def _run_pumice_perf(request, over=None):
               # "0" case passed, a stale 0 default on ddr2_char_uart_tb_top built
               # the lane out of every "lane on" run from 2026-11-27 to 11-28.
               "DUAL_ISSUE": "1" if os.environ.get("TEST_DUAL", "1") == "1" else "0",
+              # pumice TASK-063: TEST_HEAD_REC=1 the head-record CAM store (BANK_PICK
+              # forced), TEST_CAM_LOOKUP its lookup mask, TEST_BANK_CAM_DEPTH the
+              # per-bank CAM store; unset = the RTL defaults (pumice FR-FCFS)
+              **({"HEAD_REC_STORE": _ev("TEST_HEAD_REC")} if _ev("TEST_HEAD_REC") else {}),
+              **({"CAM_LOOKUP": _ev("TEST_CAM_LOOKUP")} if _ev("TEST_CAM_LOOKUP") else {}),
+              **({"BANK_CAM_DEPTH": _ev("TEST_BANK_CAM_DEPTH")} if _ev("TEST_BANK_CAM_DEPTH") else {}),
+              **({"HEAD_REC_EXACT": _ev("TEST_HEAD_REC_EXACT")} if _ev("TEST_HEAD_REC_EXACT") else {}),
               # TEST_WR_CAM_DEPTH: the pool (memory-controllers MC-015); unset = the macro default (16 since MC-031)
               **({"WR_CAM_DEPTH": os.environ["TEST_WR_CAM_DEPTH"]} if os.environ.get("TEST_WR_CAM_DEPTH") else {}),
               # CHAR_RESEARCH_CFG=1: the research configuration (combiners, snarf, narrow pack, pick modes on); the FPGA SKU is the default

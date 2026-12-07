@@ -78,6 +78,7 @@ for _p in (os.path.join(_AREA, "host"), os.path.join(_GABBRO, "host"),
 from gabbro_char import result_dict, smoke                     # noqa: E402
 from scoria_g2 import ScoriaCharDriver                         # noqa: E402
 from gabbro_device import PhyAlignment, k7ddrphy_alignment     # noqa: E402
+from ddr3_char import AXI_BURST_INCR                            # noqa: E402
 
 # ---- the board build (scoria_char_harness, the gabbro board point) ----
 CLK_HZ = 100_000_000
@@ -96,6 +97,8 @@ PHY = k7ddrphy_alignment(CLK_HZ)   # CL 6 / CWL 5, read_latency 8, write_latency
 # and static ODT is on.
 BOARD_KNOBS = {"t_phy_wrdata": PHY.phy_write_latency, "odt_static": 1}
 
+SCORIA_NUM_ENTRIES = 16   # scoria_pkg SCORIA_G2_NUM_ENTRIES (the board CAM depth)
+
 _CELLS = {
     # name: (txns, burst_len, start_addr)
     "smoke": (16, 4, 0x0000_0000),
@@ -106,6 +109,9 @@ _CELLS = {
     "mut_rden1":   (16, 4, 0x0000_0000),   # PHY_TIMING.t_rddata_en = 1
     "mut_wrlat1":  (16, 4, 0x0000_0000),   # PHY_TIMING.t_phy_wrlat = 1
     "mut_odt0":    (16, 4, 0x0000_0000),   # PHY_TIMING.odt_static = 0
+    # scoria TASK-013: the per-bank CAM counts read back BY NAME
+    # (SCHED_BANK_CNT_WR* / RD*). txns / burst / addr unused (see _bank_cnt).
+    "bank_cnt":    (64, 1, 0x0000_0000),
 }
 # Per-cell overrides, passed explicitly (host alignment / scoria PHY knobs).
 _ALIGN_OVERRIDES = {"mut_rden1": {"t_rddata_en": 1},
@@ -215,6 +221,68 @@ async def _enable_contract(dut, stats):
                 stats["rd_en_misplaced"] += int(ren == 0)
 
 
+# bank_cnt: the bank each engine fills. ADDR_MAP resets to ROW_MAJOR
+# (bank_lsb = COL_WIDTH): byte address = {row, bank[2:0], col[9:0], byte[1:0]}
+# on the 32-bit DQ, so a 4 KB-aligned base names the bank and 64 one-beat
+# bursts (2 KB) stay inside one row of it.
+_CNT_WR_BANK, _CNT_RD_BANK = 5, 2
+
+
+def _bank_lanes(ctrl, d):
+    """The eight per-bank lanes of SCHED_BANK_CNT_<d>0..1, then the lanes of
+    <d>2..3 (banks 8..15, absent on an 8-bank build), by register and field
+    NAME through the generated regmap."""
+    lanes = []
+    for r in range(4):
+        reg = f"SCHED_BANK_CNT_{d}{r}"
+        word = ctrl.regs.read(reg)
+        lanes += [ctrl.regs.field(reg, f"b{k}", word=word) for k in range(4)]
+    return lanes[:8], lanes[8:]
+
+
+def _bank_cnt(drv, align, log):
+    """Stall demand with a QUIESCING init restart (BANK_PICK fires no demand
+    while init_done is low with CTRL.restart_quiesce_en set), start a write
+    engine on one bank and a read engine on another, and read the counts back
+    by name while nothing can issue: exactly the two known lanes are non-zero
+    and stable across two reads. Then let init finish, wait for both engines,
+    and the counts read 0 everywhere."""
+    out = {}
+    drv.check_build_id()
+    drv.soft_reset()
+    drv.ctrl.check_identity()
+    drv.wait_init()
+    drv.program_alignment(align)
+    drv.sync_gen_config()
+    beat = drv.axi_beat_bytes()
+    out["idle_before"] = _bank_lanes(drv.ctrl, "WR"), _bank_lanes(drv.ctrl, "RD")
+    # One CTRL word carries both fields: the core samples restart_quiesce_en
+    # on the restart edge, so the pulse must not write it back to 0 (a bare
+    # field write of init_force_restart zero-fills the rest of the register).
+    drv.ctrl._wr("CTRL", restart_quiesce_en=1)
+    drv.ctrl._wr("CTRL", restart_quiesce_en=1, init_force_restart=1)
+    drv.ctrl._wr("CTRL", restart_quiesce_en=1, init_force_restart=0)
+    for _ in range(50):
+        if not drv.ctrl.init_done():
+            break
+    else:
+        raise RuntimeError("init_done never dropped after the quiescing restart")
+    common = dict(burst_len=1, txn_count=64, stride_0=beat, lfsr_seed=0x1234,
+                  axi_size=beat.bit_length() - 1, axi_burst=AXI_BURST_INCR, gen=0)
+    drv.program_wr_engine(start_addr=_CNT_WR_BANK << 12, **common)
+    drv.program_rd_engine(start_addr=_CNT_RD_BANK << 12, **common)
+    drv.go(wr_mask=0x1, rd_mask=0x1)
+    out["stalled"] = [(_bank_lanes(drv.ctrl, "WR"), _bank_lanes(drv.ctrl, "RD"))
+                      for _ in range(2)]
+    out["init_done_while_stalled"] = drv.ctrl.init_done()
+    drv.wait_init()
+    drv.wait_gen("wr")
+    drv.wait_gen("rd")
+    out["idle_after"] = _bank_lanes(drv.ctrl, "WR"), _bank_lanes(drv.ctrl, "RD")
+    log(f"[bank_cnt] {out}")
+    return out
+
+
 @cocotb.test(timeout_time=400, timeout_unit="ms")
 async def cocotb_test_scoria_char_uart(dut):
     cell = os.environ["TEST_CELL"]
@@ -236,6 +304,31 @@ async def cocotb_test_scoria_char_uart(dut):
     drv = GateCharDriver(bridge=h.make_bridge(), board=None, knobs=knobs)
     mutant = cell.startswith("mut_")
     align = dataclasses.replace(PHY, **_ALIGN_OVERRIDES.get(cell, {}))
+
+    if cell == "bank_cnt":
+        o = await bridge(lambda: _bank_cnt(drv, align, dut._log.info))()
+        fails = []
+        zero8 = [0] * 8
+        for tag in ("idle_before", "idle_after"):
+            (wl, wh), (rl, rh) = o[tag]
+            if wl + wh + rl + rh != [0] * 32:
+                fails.append(f"{tag}: counts not all 0: wr {wl}+{wh} rd {rl}+{rh}")
+        if o["init_done_while_stalled"]:
+            fails.append("init completed before the stalled reads: the counts "
+                         "were not read while demand was held")
+        (wl, wh), (rl, rh) = o["stalled"][0]
+        if o["stalled"][0] != o["stalled"][1]:
+            fails.append(f"counts moved while demand was held: {o['stalled']}")
+        for d, lanes, hi, bank in (("WR", wl, wh, _CNT_WR_BANK), ("RD", rl, rh, _CNT_RD_BANK)):
+            if hi != zero8:
+                fails.append(f"{d}: lanes of banks 8..15 (not built) read {hi}")
+            if not 1 <= lanes[bank] <= SCORIA_NUM_ENTRIES:
+                fails.append(f"{d}: bank {bank} lane {lanes[bank]}, want 1..{SCORIA_NUM_ENTRIES}")
+            if sum(lanes) != lanes[bank]:
+                fails.append(f"{d}: entries outside bank {bank}: {lanes}")
+        dut._log.info(f"BANK_CNT: stalled wr {wl} rd {rl}")
+        assert not fails, "\n  ".join(fails)
+        return
 
     def prog():
         try:
@@ -304,7 +397,7 @@ async def cocotb_test_scoria_char_uart(dut):
 
 
 _GATE = ["smoke"]
-_FUNC = _GATE + ["rows", "mut_wrdata0", "mut_rden1", "mut_wrlat1", "mut_odt0"]
+_FUNC = _GATE + ["rows", "bank_cnt", "mut_wrdata0", "mut_rden1", "mut_wrlat1", "mut_odt0"]
 _LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL") or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_LEVEL, _FUNC)
 

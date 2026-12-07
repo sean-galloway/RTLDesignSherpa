@@ -609,6 +609,10 @@ module andesite_scheduler_plane
         .wr_head2_i         ('0),
         .rd_head_i          ('0),
         .rd_head2_i         ('0),
+        .wr_sch_blk_o       (),   // streak-block export for a HEAD_EXACT store (scoria TASK-013), unused here
+        .rd_sch_blk_o       (),
+        .sch_blk_act_o      (),
+        .sch_blk_chg_o      (),
         .rd_issue_ready_i   (rd_issue_ready_i),
         .rd_issue_valid_o   (rd_issue_valid_o),
         .rd_issue_slot_o    (rd_issue_slot_o),

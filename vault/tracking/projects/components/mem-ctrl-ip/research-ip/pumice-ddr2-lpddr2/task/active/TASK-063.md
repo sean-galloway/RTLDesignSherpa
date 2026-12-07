@@ -1,0 +1,295 @@
+# TASK-063: pumice on the head-record CAM store -- BANK_PICK with CAM lookups, toward one scheduler
+
+> Filed 2026-12-06 (Micro Architect), carried over from scoria TASK-013
+> (`vault/tracking/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/task/active/TASK-013.md`,
+> the origin: the store, its formal proof and the scoria board run).
+>
+> "let's work on pumice only for now since we have deep understanding of its
+> performance and we can ID issues asap."
+>
+> "having a common scheduler is what I have been systematically working for.
+> However, ensure there is a param to use cam look ups when needed for the cam
+> based store."
+>
+> "remove the bank info that might be floating around and not used."
+>
+> Same day, sharpened: "proceed with the new cam work on pumice along with
+> unifying the arbiter/scheduler on bank-pick with optimizations using the cam
+> if it is enabled/present."
+
+**Priority:** P1
+**Status:** active 2026-12-06
+**Owner:** TBD
+**Depends on:** scoria TASK-013 (the store), memory-controllers MC-034 (the
+BANK_PICK knobs, the per-bank CAM store).
+
+## Goal
+
+ONE scheduler: BANK_PICK (`mc_cmd_arb_bank`). FR-FCFS's strengths that
+matter on pumice's board data live inside it as CAM-lookup optimizations,
+built only when the store is a CAM (`CAM_LOOKUP`). On the per-bank FIFO store
+(granite, gabbro) BANK_PICK is exactly today's. `mc_cmd_arb_frfcfs` stays
+intact and selectable as the A/B reference. Pumice's default build stays
+FR-FCFS until the board A/B matches or beats it on every profile family with
+0 mismatches; flipping the default is the Micro Architect's call.
+
+## Parameters (all default off; pumice / granite / gabbro defaults unchanged)
+
+| where | parameter | default | what |
+|---|---|---|---|
+| `mc_common_pkg` | `MC_LU_ROW_HIT`, `MC_LU_N` | 0, 1 | the CAM lookup kinds (lane index, lane count) |
+| `mc_bank_head_records` | `CAM_LOOKUP` (was `HEAD_HIT_REC`) | `'0` | lookup lanes `lu_o[kind][bank]`, every branch (exact, flat, per-bank CAM); ranks on a HELD per-slot hit |
+| `mc_storage_plane` | `CAM_LOOKUP` | `'0` | passed down; `wr_lu_o` / `rd_lu_o` |
+| `mc_scheduler_plane` | `CAM_LOOKUP`, `DIR_ADAPT` | `'0`, 0 | to BANK_PICK; `wr_lu_i` / `rd_lu_i`, `dir_*` ports |
+| `mc_cmd_arb_bank` | `CAM_LOOKUP` | `'0` | the lookup consumer; on a lagged store a lane fire empties the pair one cycle (`r_shadow_lu`) |
+| | `DIR_ADAPT` | 0 | the adaptive read / write switch (below) |
+| `mc_bank_fifo_store` | `CAM_LOOKUP` | `'0` | `$error` if non-zero: no CAM to look up |
+| `pumice_core` / `_top` / `_top_geared` | `HEAD_REC_STORE` | 0 | the configuration: BANK_PICK, the store, the lookups, the counts, MC-034's BANK_PICK knobs, `DIR_ADAPT` + `DIR_OWNS_ROWS` |
+| | `HEAD_REC_EXACT` | 1 | exact records (scoria TASK-013) or lagged (0, the board choice: see Timing) |
+| | `CAM_LOOKUP` | `MC_LU_ROW_HIT` | read with `HEAD_REC_STORE`; 0 = ablation |
+| `pumice_top` / `_geared`, `ddr2_char_*` | `BANK_CAM_DEPTH` | 0 | plumbed to the board: > 0 = the per-bank CAM store |
+| board (`create_project.tcl`) | `PUMICE_HEAD_REC`, `PUMICE_HEAD_REC_EXACT`, `PUMICE_CAM_LOOKUP`, `PUMICE_BANK_CAM_DEPTH` | unset | the bitstream knobs |
+
+Why `CAM_LOOKUP` and not `HEAD_HIT_REC`: the parameter names a FAMILY of
+questions the CAM can answer (oldest row hit today; next candidates: a second
+hit per bank, a hit for a bank whose head is not ready, a same-row lookup for
+the read / write turnaround). A bit mask over kinds keeps the port one packed
+array `[MC_LU_N][NUM_BANKS]`; a new kind adds a lane and its consumer and
+touches no other path. It is not tied to the exact records: the same lane runs
+lagged on the pooled store and on the per-bank CAM store.
+
+## Adaptive read / write switch (DIR_ADAPT)
+
+> Micro Architect, 2026-12-06: "this needs to be fixed; we need to have an
+> adaptive mechanism to handle this." (the cell that turned the bus 97 times
+> where FR-FCFS turned 10; a fixed DIR_HOLD_IDLE of 8 got it to 0.98x and was
+> rejected as one constant tuned to one cell).
+
+Ported from FR-FCFS's RD_PRIO register (`mc_cmd_arb_frfcfs`, BUG-007 gap 4),
+in the shared `mc_cmd_arb_bank` behind `DIR_ADAPT` (default 0: granite,
+gabbro and pumice's default bit-identical; `equiv` PASS). The bus leaves the
+owning direction only when the other side has work AND the owner is dry (no
+schedulable head), or has fired no column of its own for max(`idle`, the
+switch's turnaround: tRTW leaving reads, tWTR leaving writes), or the other
+side starves (`starve` cycles with no column), or write pressure crosses
+`wr_hi` (drain to `wr_lo`), or the write hold's batch cap. And the owner may
+close a row the other direction holds open (`close`). Every term is a flop or
+a registered compare; every threshold is a runtime CSR with the measured
+recommended reset: `SCHED_DIR_ADAPT` 0x1D0 (`en` 1, `close` 0, `wr_hi` 0 =
+off, `wr_lo` 4, `idle` 32), `SCHED_DIR_STARVE` 0x1D4 (`starve` 512).
+
+**The 64-column runs (root cause).** With the adaptive switch but without the
+owner's close, concurrent col_major_interleaved ran exactly 64 columns per
+direction and turned 58 times. A probe at every turn showed the same state
+each time: the owner held heads in two banks only (b0, b1), both row misses,
+on rows the OTHER direction held open with its own queued hits ("b0:MhA
+b1:MhA", the rest empty); `r_stalled` ended the run. The injector keeps 8
+bursts in flight (8 banks x 8 columns): after one bank pass it wraps to bank
+0, which the waiting side has meanwhile opened for its hits, and BANK_PICK's
+precharge courtesy (no PRE on a row the other side's head hits) parks the
+owner there until the stall term turns the bus. No depth, credit or counter of
+the controller is involved. FR-FCFS's owner closes such a row. The fix is
+that right for the owner (`close` = 0: at once): runs RD 434-494 / WR 130
+against FR-FCFS 469-491 / 130, 9 turns against 10. Measured alternatives:
+`close` 1 / 2 / 4 idle cycles before the owner may close: 19 turns, 0.89 /
+0.85 / 0.81x; `idle` 8 / 16: worse on both losing cells; `wr_hi` 12: no
+effect on the cell, multigen 0.85x; the store's age flag as a starvation
+term: dropped (it is the short per-bank reorder bound).
+
+Turns per mixed-direction segment (proxy, board presets, txn-scale 32; A =
+FR-FCFS, "old" = BANK_PICK's column-pending rule, "adaptive" = final):
+
+| profile / segment | FR-FCFS | old rule (en=0) | adaptive |
+|---|---|---|---|
+| concurrent seg 0..7 | 10 10 14 10 10 10 14 10 | 11 9 13 28 9 9 13 32 | 9 9 13 9 9 9 13 9 |
+| concurrent col_major_interleaved (losing cell, BANK_PICK before the store work: 97) | 10 | 28 / 32 | 9 / 9 |
+| multigen seg 0..7 | 22 18 26 20 24 18 26 20 | -- | 30 17 25 21 30 17 25 23 (after T1: 22 17 25 21 22 17 25 23) |
+| windows seg 0..2 (mixed) | 34 34 34 | -- | 35 35 35 |
+
+Throughput against FR-FCFS (proxy, final RTL): concurrent geomean 0.997
+(col_major_interleaved 0.980 / 0.988); multigen incremental 0.825 / 0.840,
+everything else 0.98-1.01; windows mixed 0.889-0.899, random 0.960-0.973,
+row_thrash 0.99-1.00. Open: multigen incremental (segments 0 / 4 turn 30 vs
+22; `idle` is not the lever), windows mixed (the owner's close costs it: 1.01
+without it), windows random reads (FR-FCFS opens rows ~11 cycles ahead of
+use; BANK_PICK just-in-time, 2-4).
+
+Flip-bound test: `test_ddr2_char_perf_dir_flip[frfcfs|head_rec|head_rec_lag]`
+(the harness's own injectors, one writer and one reader at once on the same
+banks): turns <= 16 per mixed segment, at most one per 8 columns, longest
+same-direction gap <= 768 cycles. FR-FCFS 10, head-rec exact 11, lagged 9;
+gaps <= 539. Mutant: the switch off at runtime (`SCHED_DIR_ADAPT.en` 0) turns
+91 times and fails.
+
+## CAM optimizations in BANK_PICK (gated; absent CAM = the plain record path)
+
+| optimization | gate | status / measured |
+|---|---|---|
+| row hit beyond head / head2: the bank's OLDEST row-hit entry of the whole CAM (MC_LU_ROW_HIT lane) | `CAM_LOOKUP` (store + `mc_cmd_arb_bank`) | built; fires 92-127 of 384 columns in `bank_mix`; `$error` on the FIFO store |
+| lane ranks on a HELD per-slot hit (FR-FCFS MC-033 held hit) | with `CAM_LOOKUP` | built; took the 75 MHz lane cone from -0.29 ns to closed |
+| age-correct oldest-first fallback | always | the heads are the CAM age matrix's oldest / second oldest; the lane only overrides a non-hit, non-age-exceeded head |
+| owner closes the other side's open row (FR-FCFS's ownership) | `DIR_ADAPT` + `SCHED_DIR_ADAPT.close` | built; the 64-column-run fix above |
+| adaptive direction from live state (dry / stalled past turnaround / starving / write pressure) | `DIR_ADAPT` + CSRs | built; tables above |
+| CAM-wide per-bank counts feeding direction / drain | -- | NOT built: the counts are exposed (CSRs); the drain term they would refine is off by measurement (`wr_hi` 12 cost multigen 0.85x), so the depth measure stays the head records (works on both stores) |
+| opportunistic opposite-direction hit service before a turn | -- | NOT built: the turn already serves the other side's queued hits; the measured need was the opposite (the owner closing those rows) |
+| row-open lookahead (FR-FCFS opens rows ~11 cycles before use) | -- | NOT built; traced as the windows random-read gap |
+
+## Timing / area (Nexys A7, 75 MHz, 0.2 ns budget in the XDC)
+
+| bitstream | what | WNS / WHS ns | LUT / FF |
+|---|---|---|---|
+| fr38 (baseline) | FR-FCFS default | +0.037 / +0.018 | 44,392 / 34,714 |
+| hrcam | exact records, first form | -1.130 | 55,941 / 37,922 |
+| hrcam3 | exact, late-pop restructure | -0.286 | 48,508 / 37,901 |
+| hrcam4 / hrcam5 | exact + held-hit lane (owns / not) | +0.002 / -0.835 | 48.5 k / 37.9 k |
+| hrcam6 | lagged records | +0.410 / +0.011 | 53,707 / 38,156 |
+| hrcam7 / hrcam8 | lagged, per-entry rank, adaptive | +0.226 / +0.251 | 47,444 / 38,145 |
+| **hrcam10** | final (adaptive, owner close) | **+0.361 / +0.013** | **47,680 / 38,161** |
+
+The exact records put the scheduler's fire -> CAM pop -> record next state in
+one cycle; after two restructures it still swung +0.002 / -0.835 ns between
+two builds of the same cone (placement noise), so the board configuration is
+the lagged records (`HEAD_REC_EXACT` 0), formed from CAM flops only.
+
+## Cleanup (bank info read by nothing)
+
+| removed | file | why |
+|---|---|---|
+| `mc_head_rec_t.row`, `.col` (32 of 45 bits) | `mc_common_pkg.sv` | read by no RTL since pumice TASK-051 (payload by slot); the FIFO store left them 0 |
+| `mc_store_ev_t.ins_col`, `MC_HEAD_COL_W` | `mc_common_pkg.sv`, both CAMs | fed only the record's col |
+| `sch_col_i` port, `COL_WIDTH` / `PTRW` parameters | `mc_bank_head_records.sv` (+ 9 instance sites: storage plane, granite / gabbro cores, two TB tops, formal wrapper) | unused after the above |
+| `r2_vld` | `mc_cmd_arb_bank.sv` | the row lane's valid, read by nothing |
+
+Kept: `timeout_pre_bank_i` (the HAS_PAGE_POLICY=0 pass-through), the
+scheduler plane's `rd/wr_push_bank/row_i` and `w_*_hit*` (read by FR-FCFS),
+`refresh_bank_i` (gabbro reads it), `r_zqcs_cnt` (gabbro's ZQ), the lookup
+lanes when a build has `CAM_LOOKUP` 0 (pruned, kept by design). The formal
+harnesses' hard-coded record width (45 -> 13) followed the struct.
+
+## Incremental tweaks (2026-12-07; Micro Architect: "continue with incremental tweaks now")
+
+Proxy, board presets, txn-scale 32, against FR-FCFS (fA) and the adaptive
+baseline (aF); one change at a time.
+
+| tweak | change | target cell before -> after | everything else | verdict |
+|---|---|---|---|---|
+| T1 | the LAGGED lookup lane is formed without the entry the CAM pops this cycle (`ev_i.pop`), and after a lane column the pair takes the fresh lane (else its head, never head2) instead of idling a cycle | multigen incremental 0.825 / 0.840 -> **0.978 / 0.984**; turns seg 0 / 4: 30 / 30 -> 22 / 22 (FR-FCFS 22 / 24) | concurrent and windows identical to aF; multigen others unchanged | **kept** (no parameter: part of `CAM_LOOKUP` on a lagged store) |
+| T2 | the owner closes the other side's row only while it has no column request in any bank (`SCHED_DIR_ADAPT.close_excl`) | windows mixed 0.889 / 0.899 / 0.894 -> 0.915 / 0.901 / 0.900 | concurrent col_major_interleaved 0.980 / 0.988 -> 0.933 / 0.869 (seg 7: 19 turns) | **rejected**; the bit stays, reset 0 |
+| T3 | a LAGGED record's `behind_same_row` also counts the entry the CAM allocates at this edge (`ev_i.alloc`, as the exact records' `w_bsr_al`); built with the lookup lanes only | windows random 0.960 / 0.973 / 0.969 -> 0.963 / 0.975 / 0.974; split rows on random reads 92 -> 62 (FR-FCFS 31) | multigen incremental 0.978 / 0.984 -> 0.975 / 0.990; all else identical | **kept** (marginal; correct prediction; no parameter: `CAM_LOOKUP != 0`) |
+| T3b | row-open lookahead in BANK_PICK's row lane | windows random | -- | **not built** (diagnosis below) |
+
+T1's root cause, traced like the 64-column cap: a turn-cause probe on every
+turn gave 13 write-batch caps, 10 write-starvation (512-cycle bound), 5 dry,
+1 stall; FR-FCFS hits the same bounds, but its read runs are ~385 columns
+against ours 145-300. Inside read runs FR-FCFS issued a read column every
+cycle (3,770 one-cycle gaps) and the lagged build every other cycle (990
+two-cycle gaps): the lagged lane's guard ("no candidate the cycle after a lane
+fire") on a cell where readers interleave rows in a bank, so the reads hit the
+starvation bound sooner. Mutation: with the pop mask removed the lane re-shows
+the fired entry and `bank_mix` (board geometry) fails on both lagged cells.
+
+T1's first cut masked the rank with the late pop and closed 75 MHz at
++0.006 ns (hrcam11: `r_shadow` -> fire -> CAM pop -> mask -> rank -> `lu_o`).
+Kept form: each bank ranks its oldest (A) and second-oldest (B) held hit from
+flops, and the pop only selects B when it takes A's slot. Cycle-identical to
+the first cut on the multigen set; hrcam12 +0.487 ns (worst path back in the
+existing row-lane pick). Mutant (no select): the core `bank_mix` cells hang
+(B-wait timeout) on both lagged builds.
+
+Windows random after T3 (read segment, proxy): 953 column-bus cycles lost
+against FR-FCFS's 420. About 100 gaps are the next column waiting out tRCD
+behind an ACT fired two cycles before it (FR-FCFS: ~9, its ACTs lead the
+column by a median 11 cycles); same-bank tRTP + tRP waits are 73 against 34.
+The fix is an ACT lookahead in BANK_PICK's row lane (open a queued bank's row
+while other banks stream columns); not built in this pass.
+
+Windows mixed is NOT a direction effect (35 vs 34 turns) and T2 shows the
+owner's close is not its main cost; open.
+
+## Board (Nexys A7, 75 MHz, txn-scale 4000, vs the fr38 replay `sku75fr38r`)
+
+The fr38 replay reproduces the committed fr38 CSVs at 1.000 on every profile.
+
+| profile | hrcam4 (exact, hold 8) | hrcam7 (adaptive, no owner close) | hrcam8 (adaptive + owns) | hrcam10 (adaptive + owner close) | hrcam11 (+ T1 first cut) | **hrcam13 (final: + T1 + T3)** |
+|---|---|---|---|---|---|---|
+| every | 0.997 | 0.996 | 0.997 | 0.997 | 0.996 | **0.997** |
+| half_threads | 0.996 | 0.996 | 0.996 | 0.996 | 0.996 | **0.996** |
+| concurrent | 1.001 | 0.912 | 1.002 | 0.999 | 0.999 | **0.999** |
+| multigen | 1.018 | 0.893 | 0.927 | 0.924 | 0.996 | **0.997** |
+| windows | 0.970 | 0.863 | 0.942 | 0.949 | 0.959 | **0.960** |
+| half_burst | 1.000 | 0.999 | 0.999 | 0.999 | 0.999 | **0.999** |
+| half_burst8 | 0.998 | 0.997 | 0.998 | 0.997 | 0.998 | **0.996** |
+| half_gap | 1.001 | 1.000 | 1.000 | 1.000 | 1.000 | **1.000** |
+| all (189 cells) | 0.997 | 0.982 | 0.992 | 0.992 | 0.995 | **0.995** |
+
+Every bitstream: 189 / 189 cells ok, 0 mismatched. hrcam10's worst cells:
+multigen incremental 0.722 (T1's target), windows mixed 0.86-0.89. hrcam13's
+worst: windows mixed 0.895 / 0.898 / 0.926, multigen incremental 0.973 / 0.973,
+windows random 0.977 (defaults).
+
+| bitstream (`build-perf/fpga/bitstream/`, `git add -f`) | WNS / WHS (ns) | LUT / FF |
+|---|---|---|
+| fr38 (reference) | +0.037 / +0.018 | 44,392 / 34,714 |
+| `ddr2_char_pumice_sku75_hrcam10_2026-12-06.bit` | +0.361 / +0.013 | 47,680 / 38,161 |
+| `ddr2_char_pumice_sku75_hrcam11_2026-12-07.bit` (T1 first cut) | +0.006 / +0.027 (misses the 0.2 budget) | 49,024 / 38,152 |
+| `ddr2_char_pumice_sku75_hrcam12_2026-12-07.bit` (T1 restructured) | +0.487 / +0.015 | 49,557 / -- |
+| `ddr2_char_pumice_sku75_hrcam13_2026-12-07.bit` (final) | **+0.386 / +0.009** | 50,050 / 38,152 |
+
+Reports: `build-perf/fpga/reports_sys75_hrcam*_2026-12-0{6,7}`. CSVs in
+`ddr2-characterization/char_results/csv/` as
+`char_pumice_sku75{fr38r,hrcam4,hrcam7,hrcam8,hrcam10}_*_2026-12-06.csv` and
+`char_pumice_sku75{hrcam11,hrcam13}_*_2026-12-07.csv`.
+
+## Verification (final RTL: adaptive switch + T1 + T3, 2026-12-07)
+
+| check | result |
+|---|---|
+| common-ip fub, func, from clean | 141 passed |
+| common-ip macro, func, from clean | 55 passed, 6 xfail |
+| gabbro gate | 5 passed |
+| granite gate | 21 passed, 5 skipped, 1 xfail |
+| pumice run-all-func, default geometry | fub 32, macro 78, top 270 + 4 skip, phy 32 + 4 skip |
+| pumice run-all-func, board geometry | top 270 + 4 skip |
+| ddr2-char board-sim gate (adaptive RTL, before T1/T3) | 224 passed, 5 skipped, 2 xfail |
+| formal head_rec_store, rd_cmd_cam, wr_data_cam (f1-f3) | prove + cover PASS |
+| formal cmd_arb_bank equiv, equiv_n4, dual, dual_mc034, zq, rdprio (+ covers) | PASS (equiv = the default build against the reference) |
+| formal cmd_arb_bank_restart | FAIL, pre-existing: fails identically at HEAD in a clean worktree |
+| CSR regen (`bin/peakrdl_generate.py -o`) + `check_csr_reset_parity` | PASS, 111 fields; checker self-test 15 passed |
+| mutants | lane pop select removed -> `bank_mix` hangs on both lagged builds; adaptive switch off (en=0) -> flip test 91 turns, FAILS |
+
+Gabbro and granite: every addition is behind `DIR_ADAPT` / `CAM_LOOKUP`, both
+0 in those builds (`LAG_ALLOC_BSR` and the A/B lane select elaborate away);
+cmd_arb_bank equiv and the gates pass.
+
+## Debug CSRs
+
+`SCHED_BANK_CNT_RD0..3` (0x1B0..0x1BC), `SCHED_BANK_CNT_WR0..3`
+(0x1C0..0x1CC), the scoria TASK-013 block at the same addresses: an 8-bit
+lane per bank, four banks per register, read-only, hw-written on aclk (the
+CSR clock). Banks at or above NUM_BANKS and every lane on a build without
+`HEAD_REC_STORE` read 0. Regenerated from clean with
+`bin/peakrdl_generate.py -o regs/generated` (HTML and regmap included); the
+TB / host regmap copy `dv/tbclasses/pumice_regmap.py` re-synced; read-only so
+`dv/csr_reset_parity.py` gains a note, not an entry.
+
+## Log
+
+- 2026-12-06: worktree found coherent and green from clean (common-ip fub 137,
+  macro 55 + 6 xfail; pumice gate 300 + 6 skipped; gabbro gate 5; granite
+  gate 21 + 5 skipped + 1 xfail). Andesite's two edits are TASK-013 port
+  follow-ups (empty connections; the scoria TASK-013 agent's transcript).
+- 2026-12-06: `HEAD_HIT_REC` -> `CAM_LOOKUP` across the common path; lookup
+  formation added to the lagged branches; `mc_bank_fifo_store` `$error`;
+  pumice `HEAD_REC_STORE` + board plumbing; CSRs. fub test
+  `test_mc_bank_head_records` gained lookup cells (pooled, per-bank CAM
+  store), four mutants killed; pumice `test_pumice_core_head_rec` (pooled,
+  per-bank CAM, no-lookup) incl. the new `bank_mix` cell (lane fires 92-127
+  of 384 columns), `test_pumice_core_b_order[head_rec]`,
+  `test_pumice_top_bank_cnt[store0/1]` (counts by name).
+- 2026-12-07: incremental tweaks (Micro Architect: "continue with incremental
+  tweaks now"). T1 kept (lagged lane excludes the popped entry; restructured
+  to an A/B select for 75 MHz), T2 rejected (`close_excl`, reset 0), T3 kept
+  (alloc-aware lagged `behind_same_row`), row-open lookahead diagnosed, not
+  built. Final bitstream hrcam13 +0.386 ns; board 0.995 vs fr38, 189 / 189
+  clean. Regressions, formal, CSR parity, ddr2-char gate (224 / 5 / 2 xfail,
+  0 reruns) and the flip test (3 / 3) all pass on the final RTL. Not committed.

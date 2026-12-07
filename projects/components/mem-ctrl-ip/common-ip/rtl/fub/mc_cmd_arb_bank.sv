@@ -235,6 +235,67 @@ module mc_cmd_arb_bank
     // quiescent; mc_scheduler_plane latches it so). The read-priority mode was
     // already runtime (rd_prio_en_i). 0 = bit-identical, knobs_i unread.
     parameter bit RUNTIME_POLICY_KNOBS = 1'b0,
+    // The head-record CAM store (scoria TASK-013, mc_bank_head_records
+    // HEAD_EXACT; the lookup lanes since pumice TASK-063 are CAM_LOOKUP):
+    //   EXACT_REC: the records carry no one-cycle lag (a pop is already gone
+    //     the cycle after its fire), so the pop shadow is not built: the
+    //     candidate is always the head record (cand_second_o reads 0).
+    //   CAM_LOOKUP (pumice TASK-063, was HIT_REC): the CAM lookups consumed,
+    //     a bit mask over mc_common_pkg MC_LU_*, read from the store's lookup
+    //     lanes (wr_lu_i / rd_lu_i [kind][bank]). Each kind's consumer is one
+    //     override of the pair candidate below; nothing else in the core
+    //     reads the lanes.
+    //     MC_LU_ROW_HIT: FR-FCFS inside the bank. When a pair's head is not a
+    //     row hit (and is not age-exceeded, the starvation bound) and the
+    //     bank has a younger row hit, that entry is the pair's candidate -- a
+    //     column instead of a PRE. The hit is the record's (the registered
+    //     row image, one cycle stale, like the head's) and the fire stage
+    //     re-qualifies it against the live bank timers as it does the head's.
+    //     On a lagged store (EXACT_REC 0) the lane still shows the fired
+    //     entry the next cycle: a column fired from a lookup lane leaves the
+    //     pair with NO candidate for that one cycle (r_shadow_lu) -- the pop
+    //     shadow's head2 could be that very entry.
+    //   0 / '0 = bit-identical.
+    parameter bit EXACT_REC = 1'b0,
+    parameter logic [MC_LU_N-1:0] CAM_LOOKUP = '0,
+    // DIR_ADAPT (pumice TASK-063): an ADAPTIVE read / write switch in place of
+    // "turn the moment the current direction has no column pending" (the
+    // rule that turned the bus 97 times in a concurrent cell where FR-FCFS
+    // turned 10) and of a fixed DIR_HOLD_IDLE. Ported from FR-FCFS's
+    // RD_PRIO register (mc_cmd_arb_frfcfs, BUG-007 gap 4) and its write-drain
+    // watermarks: the bus leaves the current direction only when the other
+    // side has work AND one of
+    //   - the current direction is DRY (no schedulable head in any bank);
+    //   - it is STALLED: no column of its own for max(dir_idle_i, the
+    //     turnaround the switch would cost -- tRTW leaving reads, tWTR
+    //     leaving writes) cycles, so a direction still productive, or only
+    //     waiting less than a turnaround, keeps the bus;
+    //   - the other side STARVES: it has waited dir_starve_i cycles with no
+    //     column (the store's age_exceed flag is NOT a term: it is the
+    //     per-bank reorder bound, short, and set on the waiting direction's
+    //     heads almost at once -- as a switch term it turned the bus 58 times
+    //     in the concurrent col_major_interleaved cell, proxy 2026-12-06);
+    //   - write PRESSURE (reads holding): the write queue depth (schedulable
+    //     head + head2 records over all banks, the same on the CAM and the
+    //     FIFO store) reached dir_wr_hi_i; the writes then keep the bus,
+    //     drain style, until it falls to dir_wr_lo_i;
+    //   - the write hold's batch cap (the existing dir_batch_max /
+    //     wr_burst) with no write pressure left.
+    // And the owner, BLOCKED (no column of its own for dir_close_i cycles),
+    // may close a row the other direction holds open, where the precharge
+    // courtesy (no PRE on a row the other side's head hits) would otherwise
+    // park it behind that row until the stall term turned the bus. That was
+    // the 64-column run on concurrent col_major_interleaved: the injector's
+    // 8-burst window wraps to bank 0 after one bank pass (8 banks x 8
+    // columns), the waiting side has opened bank 0 for its queued hits, and
+    // the owner's only heads (banks 0 / 1) are misses on those rows -- 58
+    // turns where FR-FCFS, whose owner closes such a row, turned 10.
+    // dir_close_i = 0 closes at once (FR-FCFS's ownership; the measured best
+    // on that cell: 9 turns, 0.98x, where 1 / 2 / 4 idle cycles turned 19).
+    // Every threshold is a runtime input (the controller's CSRs);
+    // dir_adapt_en_i = 0 runs the register as before. Every term is a flop or
+    // a registered compare. 0 = not built, bit-identical.
+    parameter bit DIR_ADAPT = 1'b0,
 
     parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -269,6 +330,19 @@ module mc_cmd_arb_bank
     input  mc_head_rec_t [NUM_BANKS-1:0] wr_head2_i,
     input  mc_head_rec_t [NUM_BANKS-1:0] rd_head_i,
     input  mc_head_rec_t [NUM_BANKS-1:0] rd_head2_i,
+    // CAM_LOOKUP: the store's lookup lanes [kind][bank] (unread otherwise)
+    input  wire mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] wr_lu_i = '0,
+    input  wire mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] rd_lu_i = '0,
+    // DIR_ADAPT: the runtime switch policy (unread otherwise; see DIR_ADAPT)
+    input  wire logic                 dir_adapt_en_i = 1'b0,
+    input  wire logic [5:0]           dir_wr_hi_i    = '0,   // write depth (head records) to force the writes; 0 = off
+    input  wire logic [5:0]           dir_wr_lo_i    = '0,   // ... and to release them
+    input  wire logic [7:0]           dir_idle_i     = '0,   // own-column drought before the switch (at least the turnaround)
+    input  wire logic [11:0]          dir_starve_i   = '0,   // the other side's wait bound; 0 = off
+    input  wire logic [3:0]           dir_close_i    = '0,   // own-column drought after which the owner may close the other side's open row
+    input  wire logic                 dir_close_excl_i = 1'b0, // ... and only while it has no column request in any bank
+    input  wire logic [7:0]           dir_t_rtw_i    = '0,   // turnaround costs: leaving reads ...
+    input  wire logic [7:0]           dir_t_wtr_i    = '0,   // ... and leaving writes
     // ---- command payload by slot (2026-10-24) -----------------------------
     // The records name a slot; the row and column of the command come from
     // the backend's slot fields through ONE lookup per direction here, not
@@ -452,7 +526,7 @@ module mc_cmd_arb_bank
     // Stage 0: candidates and hits (combinational, flops in: records,
     // timer row image, the one-cycle pop shadow)
     // ======================================================================
-    mc_head_rec_t [NPAIR-1:0] w_rec1, w_rec2, w_cand;
+    mc_head_rec_t [NPAIR-1:0] w_rec1, w_rec2, w_rech, w_cand;
     logic         [NPAIR-1:0] w_hit;
 
     // One-hot: the pair whose column fired last cycle. Its record still shows
@@ -461,6 +535,12 @@ module mc_cmd_arb_bank
     // No slot compare: that was 8 x 16 compares on the record's slot field
     // sitting at the head of the fire cone.
     logic [NPAIR-1:0] r_shadow;
+    // CAM_LOOKUP on a lagged store: the pair whose column fired last cycle
+    // FROM a lookup lane (one-hot; constant 0 otherwise), and per pair "the
+    // candidate is a lookup lane's"
+    logic [NPAIR-1:0] r_shadow_lu;
+    logic [NPAIR-1:0] w_cand_lu;
+    localparam bit LU_ROW_HIT = CAM_LOOKUP[MC_LU_ROW_HIT];
 
     always_comb begin
         for (int b = 0; b < NUM_BANKS; b++) begin
@@ -468,9 +548,28 @@ module mc_cmd_arb_bank
             w_rec2[2*b]   = rd_head2_i[b];
             w_rec1[2*b+1] = wr_head_i [b];
             w_rec2[2*b+1] = wr_head2_i[b];
+            w_rech[2*b]   = rd_lu_i[MC_LU_ROW_HIT][b];
+            w_rech[2*b+1] = wr_lu_i[MC_LU_ROW_HIT][b];
         end
         for (int p = 0; p < NPAIR; p++) begin
-            w_cand[p] = r_shadow[p] ? w_rec2[p] : w_rec1[p];
+            w_cand[p]    = r_shadow[p] ? w_rec2[p] : w_rec1[p];
+            w_cand_lu[p] = 1'b0;
+            // MC_LU_ROW_HIT: the younger row hit when the head is no hit
+            // (r_shadow is constant 0 on an EXACT_REC build)
+            if (LU_ROW_HIT && w_rech[p].vld && !r_shadow[p]
+                && !(w_rec1[p].vld && (w_rec1[p].hit || w_rec1[p].age_exceed))) begin
+                w_cand[p]    = w_rech[p];
+                w_cand_lu[p] = 1'b1;
+            end
+            // lagged store, the cycle after a lookup-lane column: the lane was
+            // formed without the popped entry (mc_bank_head_records), so take
+            // it again, else the head -- never head2 (the pop shadow's pick),
+            // which can be the entry just fired (pumice TASK-063 tweak 1; it
+            // was "no candidate", a column every other cycle)
+            if (r_shadow_lu[p]) begin
+                w_cand[p]    = w_rech[p].vld ? w_rech[p] : w_rec1[p];
+                w_cand_lu[p] = w_rech[p].vld;
+            end
             // The record's hit is classified at the storage edge against the
             // scheduler's REGISTERED row image, one cycle stale: a stale 1
             // after a PRE is blocked by the live safe_rdwr below (row_valid
@@ -626,6 +725,7 @@ module mc_cmd_arb_bank
     logic [7:0]       r_dir_batch;
     logic             r_dir_flip;       // r_dir turned last cycle (cap, drain or a fire of the other direction)
     logic             r_batch_done;     // r_dir_batch >= the cap, as a register (the compare on its next value)
+    logic             w_own_blk;        // DIR_ADAPT: the owner is blocked (may close the other side's row); driven below
 
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
@@ -657,7 +757,8 @@ module mc_cmd_arb_bank
                         // (aging lifts the courtesy: no starvation)
                         if (bank_pre_ready_la_i[RK0][pb]
                             && (!w_hit[p ^ 1] || w_cand[p].age_exceed
-                                || (k_dir_owns_rows && (p[0] == r_dir) && !r_batch_done))) begin
+                                || (k_dir_owns_rows && (p[0] == r_dir) && !r_batch_done)
+                                || (w_own_blk && (p[0] == r_dir)))) begin
                             req = 1'b1; cls = CL_PRE;
                         end else if (bank_act_ready_la_i[RK0][pb]
                                      && !w_rank_busy && !maint_busy_i) begin
@@ -734,7 +835,6 @@ module mc_cmd_arb_bank
     // The lane itself is mc_row_lane (memory-controllers MC-028): r2_* are
     // its register, read back; w2_* its pick and fire.
     logic             w_dual;
-    logic             r2_vld;
     logic [PAIRW-1:0] r2_pair;
     logic [NPAIR-1:0] w2_pick_onehot;
     logic             w2_ride;                 // a rideable row request exists: the main select keeps columns
@@ -887,6 +987,11 @@ module mc_cmd_arb_bank
     // (constant-folded away until 2026-10-30): -0.53 ns at 100 MHz.
     logic             w_dir_batch_done;
     assign w_dir_batch_done = r_batch_done;
+
+    // ---- DIR_ADAPT: the adaptive switch permission (see the parameter) -----
+    // w_adapt_on: the policy is live this cycle; w_adapt_go: the other
+    // direction may take the bus. Flops and registered compares only.
+    logic w_adapt_on, w_adapt_go;
     // direction next state (the register block above loads these)
     logic       w_dir_nxt, w_dir_flip_nxt;
     logic [7:0] w_dir_batch_nxt;
@@ -949,8 +1054,9 @@ module mc_cmd_arb_bank
                         ? ((knobs_i.dir_hold_idle != 8'd0) && w_cur_queued
                            && (r_dir_idle < knobs_i.dir_hold_idle))
                         : ((DIR_HOLD_IDLE > 0) && w_cur_queued && (r_dir_idle < 8'(DIR_HOLD_IDLE)));
-        w_xdir_ok = !((r_dir ? w_wr_col_pend : w_rd_col_pend) || w_dir_hold_idle)
-                    || w_dir_batch_done;
+        w_xdir_ok = w_adapt_on ? w_adapt_go
+                  : (!((r_dir ? w_wr_col_pend : w_rd_col_pend) || w_dir_hold_idle)
+                     || w_dir_batch_done);
         // The lane's "a column is pending somewhere" counts only columns the
         // direction register lets fire: the held direction's own, or the
         // other direction's when w_xdir_ok. The other direction's gated
@@ -1525,7 +1631,7 @@ module mc_cmd_arb_bank
             .pick_onehot_o       (w2_pick_onehot),
             .pick_pair_o         (),
             .pick_act_o          (),
-            .vld_o               (r2_vld),
+            .vld_o               (),          // the lane's held-request valid: read by nothing here (pumice TASK-063 cleanup)
             .pair_o              (r2_pair),
             .bank_o              (w2_bank),
             .act_o               (w2_act),
@@ -1536,7 +1642,7 @@ module mc_cmd_arb_bank
         );
     end else begin : g_no_lane2
         assign w2_ride = 1'b0; assign w2_load = 1'b0; assign w2_pick_onehot = '0;
-        assign r2_vld = 1'b0;  assign r2_pair = '0;   assign w2_bank = '0; assign w2_act = 1'b0;
+        assign r2_pair = '0;   assign w2_bank = '0; assign w2_act = 1'b0;
         assign w2_fire = 1'b0; assign w2_act_fire = 1'b0; assign w2_pre_fire = 1'b0; assign w2_hold = 1'b0;
     end endgenerate
     always_comb begin
@@ -1745,6 +1851,65 @@ module mc_cmd_arb_bank
         wire _unused_rp = &{1'b0, rd_prio_en_i, wr_starve_i, wr_burst_i};
     end endgenerate
 
+    // ---- DIR_ADAPT: the adaptive switch permission (see the parameter) -----
+    generate if (DIR_ADAPT) begin : g_dir_adapt
+        logic       w_rd_live, w_wr_live, w_cur_live, w_oth_live;
+        logic [5:0] w_wr_depth;
+        logic [7:0] w_turn, w_thr;
+        logic [7:0]  r_cur_idle;
+        logic [11:0] r_oth_wait;
+        logic        r_stalled, r_starved, r_drain, r_own_blk;
+        always_comb begin
+            w_rd_live  = 1'b0; w_wr_live = 1'b0; w_wr_depth = '0;
+            for (int b = 0; b < NUM_BANKS; b++) begin
+                if (rd_head_i[b].vld) w_rd_live = 1'b1;
+                if (wr_head_i[b].vld) w_wr_live = 1'b1;
+                w_wr_depth = w_wr_depth + 6'(wr_head_i[b].vld) + 6'(wr_head2_i[b].vld);
+            end
+            w_cur_live = r_dir ? w_wr_live : w_rd_live;
+            w_oth_live = r_dir ? w_rd_live : w_wr_live;
+            // the switch costs a turnaround; a drought shorter than it is
+            // cheaper to wait out
+            w_turn = r_dir ? dir_t_wtr_i : dir_t_rtw_i;
+            w_thr  = (dir_idle_i > w_turn) ? dir_idle_i : w_turn;
+        end
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_cur_idle <= '0; r_oth_wait <= '0;
+                r_stalled  <= 1'b0; r_starved <= 1'b0; r_drain <= 1'b0; r_own_blk <= 1'b0;
+            end else begin
+                if ((w_dir_nxt != r_dir) || (w_col_fire_now && (w_sel_is_wr == r_dir)))
+                                                         r_cur_idle <= '0;
+                else if (r_cur_idle != 8'hFF)            r_cur_idle <= r_cur_idle + 8'd1;
+                if ((w_dir_nxt != r_dir) || !w_oth_live
+                    || (w_col_fire_now && (w_sel_is_wr != r_dir)))
+                                                         r_oth_wait <= '0;
+                else if (r_oth_wait != 12'hFFF)          r_oth_wait <= r_oth_wait + 12'd1;
+                r_stalled <= (r_cur_idle >= w_thr);
+                r_own_blk <= (r_cur_idle >= 8'(dir_close_i));
+                r_starved <= (dir_starve_i != 12'd0) && (r_oth_wait >= dir_starve_i);
+                if ((dir_wr_hi_i == 6'd0) || (w_wr_depth <= dir_wr_lo_i)) r_drain <= 1'b0;
+                else if (w_wr_depth >= dir_wr_hi_i)                       r_drain <= 1'b1;
+            end
+        )
+        assign w_adapt_on = dir_adapt_en_i;
+        // dir_close_excl_i (pumice TASK-063 tweak 2): the close only while
+        // the owner has no column request anywhere -- blocked, not merely
+        // missing in one bank while it streams hits in others
+        assign w_own_blk  = dir_adapt_en_i && r_own_blk && w_cur_live
+                         && !(dir_close_excl_i && (r_dir ? w_wr_col_any : w_rd_col_any));
+        assign w_adapt_go = w_oth_live
+                         && (!w_cur_live || r_stalled || r_starved
+                             || (!r_dir && r_drain)
+                             || (r_dir && !r_drain && w_dir_batch_done));
+    end else begin : g_no_dir_adapt
+        assign w_adapt_on = 1'b0;
+        assign w_adapt_go = 1'b0;
+        assign w_own_blk  = 1'b0;
+        wire _unused_da = &{1'b0, dir_adapt_en_i, dir_wr_hi_i, dir_wr_lo_i, dir_idle_i,
+                            dir_starve_i, dir_close_i, dir_close_excl_i, dir_t_rtw_i, dir_t_wtr_i};
+    end endgenerate
+
     // ---- direction register next state ----------------------------------
     // Stick until the current direction runs dry, or the batch cap is hit
     // while the other direction has columns. See the register load below for
@@ -1762,6 +1927,15 @@ module mc_cmd_arb_bank
             // no write column -- the writes' turn (MC-024). Registered terms.
             w_dir_nxt       = 1'b1;
             w_dir_batch_nxt = '0;
+        end else if (w_adapt_on) begin
+            // DIR_ADAPT: turn when the policy lets the other side in and it
+            // has a column ready (a cross-direction fire also turns, above)
+            if (w_adapt_go && (r_dir ? w_rd_col_any : w_wr_col_any)) begin
+                w_dir_nxt       = ~r_dir;
+                w_dir_batch_nxt = '0;
+            end else if (w_col_fire_now && (r_dir_batch != 8'hFF)) begin
+                w_dir_batch_nxt = r_dir_batch + 8'd1;
+            end
         end else if ((r_dir ? !w_wr_col_pend : !w_rd_col_pend)
                      && (r_dir ? w_rd_col_any : w_wr_col_any)
                      // "drained" is not "has not fired its first column yet":
@@ -1818,6 +1992,7 @@ module mc_cmd_arb_bank
             r_dir_flip  <= 1'b0;
             r_batch_done <= 1'b0;
             r_shadow    <= '0;
+            r_shadow_lu <= '0;
             r_self_stale <= '0;
             r_hint_vld  <= 1'b0;
             r_hint_pair <= '0;
@@ -1900,7 +2075,11 @@ module mc_cmd_arb_bank
                             : ((dir_batch_max_i != 8'd0) && (w_dir_batch_nxt >= dir_batch_max_i));
 
             // pop shadow (one cycle, one-hot)
-            r_shadow <= w_col_fire_now ? (NPAIR'(1) << w_win_pair) : '0;
+            // (EXACT_REC: never set -- the record has already moved on)
+            r_shadow <= (!EXACT_REC && w_col_fire_now) ? (NPAIR'(1) << w_win_pair) : '0;
+            // (CAM_LOOKUP on a lagged store: the fired candidate was a lane's)
+            r_shadow_lu <= ((CAM_LOOKUP != '0) && !EXACT_REC && w_col_fire_now
+                            && w_cand_lu[w_win_pair]) ? (NPAIR'(1) << w_win_pair) : '0;
 
             // next-op hint (one cycle); the lane's when the main lane has none
             r_hint_vld  <= w_hint_vld || w2_hint_vld;
