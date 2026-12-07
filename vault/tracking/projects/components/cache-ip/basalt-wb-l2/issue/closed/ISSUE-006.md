@@ -1,7 +1,7 @@
 # ISSUE-006: a pass of allocating writes still takes 11 cycles a line against the bypass's 8 at depth 4 and 16
 
 **Priority:** P2
-**Status:** open
+**Status:** closed (2026-12-06)
 **Owner:** TBD
 
 Filed 2026-12-06 from basalt TASK-002's Genesys2 board run and perf pass.
@@ -52,3 +52,9 @@ MAS change and the formal suite again:
 
 Resolves into a task once the Micro Architect picks a direction (or
 records that 11 is acceptable).
+
+## Resolved (2026-12-06)
+
+The Micro Architect chose the third write slot, basalt TASK-003 (active), and
+an investigation of restructuring to reach 8 cycles a line, basalt TASK-004
+(open). The copy-start trim is in (84f90fc24).
