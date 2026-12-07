@@ -25,13 +25,19 @@ BANK_PICK knobs, the per-bank CAM store).
 
 ## Goal
 
-ONE scheduler: BANK_PICK (`mc_cmd_arb_bank`). FR-FCFS's strengths that
-matter on pumice's board data live inside it as CAM-lookup optimizations,
-built only when the store is a CAM (`CAM_LOOKUP`). On the per-bank FIFO store
-(granite, gabbro) BANK_PICK is exactly today's. `mc_cmd_arb_frfcfs` stays
-intact and selectable as the A/B reference. Pumice's default build stays
-FR-FCFS until the board A/B matches or beats it on every profile family with
-0 mismatches; flipping the default is the Micro Architect's call.
+ONE scheduler implementation. Every pumice, granite and gabbro controller is
+FR-FCFS; they differ only in the hardware that implements it: the per-entry
+arbiter (`mc_cmd_arb_frfcfs`) or BANK_PICK (`mc_cmd_arb_bank`). The target is
+BANK_PICK on the head-record CAM store, with the CAM used wherever it buys
+performance (`CAM_LOOKUP`, the per-bank counts). On the per-bank FIFO store
+(granite, gabbro) BANK_PICK is exactly today's. The per-entry arbiter stays
+intact and selectable as the A/B reference; pumice's default build keeps it
+until BANK_PICK on the CAM store matches or beats it on every profile family
+with 0 mismatches. Changing the default is the Micro Architect's call.
+
+> 2026-12-07 (Micro Architect): "keep pursuing avenues to more effectively use
+> the cam when it is there and get every percent of performance possible,
+> since we are burning gates on the cam."
 
 ## Parameters (all default off; pumice / granite / gabbro defaults unchanged)
 
@@ -62,10 +68,10 @@ lagged on the pooled store and on the per-bank CAM store.
 
 > Micro Architect, 2026-12-06: "this needs to be fixed; we need to have an
 > adaptive mechanism to handle this." (the cell that turned the bus 97 times
-> where FR-FCFS turned 10; a fixed DIR_HOLD_IDLE of 8 got it to 0.98x and was
+> where the per-entry arbiter turned 10; a fixed DIR_HOLD_IDLE of 8 got it to 0.98x and was
 > rejected as one constant tuned to one cell).
 
-Ported from FR-FCFS's RD_PRIO register (`mc_cmd_arb_frfcfs`, BUG-007 gap 4),
+Ported from the per-entry arbiter's RD_PRIO register (`mc_cmd_arb_frfcfs`, BUG-007 gap 4),
 in the shared `mc_cmd_arb_bank` behind `DIR_ADAPT` (default 0: granite,
 gabbro and pumice's default bit-identical; `equiv` PASS). The bus leaves the
 owning direction only when the other side has work AND the owner is dry (no
@@ -88,36 +94,36 @@ bursts in flight (8 banks x 8 columns): after one bank pass it wraps to bank
 0, which the waiting side has meanwhile opened for its hits, and BANK_PICK's
 precharge courtesy (no PRE on a row the other side's head hits) parks the
 owner there until the stall term turns the bus. No depth, credit or counter of
-the controller is involved. FR-FCFS's owner closes such a row. The fix is
+the controller is involved. The per-entry arbiter's owner closes such a row. The fix is
 that right for the owner (`close` = 0: at once): runs RD 434-494 / WR 130
-against FR-FCFS 469-491 / 130, 9 turns against 10. Measured alternatives:
+against the per-entry arbiter 469-491 / 130, 9 turns against 10. Measured alternatives:
 `close` 1 / 2 / 4 idle cycles before the owner may close: 19 turns, 0.89 /
 0.85 / 0.81x; `idle` 8 / 16: worse on both losing cells; `wr_hi` 12: no
 effect on the cell, multigen 0.85x; the store's age flag as a starvation
 term: dropped (it is the short per-bank reorder bound).
 
 Turns per mixed-direction segment (proxy, board presets, txn-scale 32; A =
-FR-FCFS, "old" = BANK_PICK's column-pending rule, "adaptive" = final):
+the per-entry arbiter, "old" = BANK_PICK's column-pending rule, "adaptive" = final):
 
-| profile / segment | FR-FCFS | old rule (en=0) | adaptive |
+| profile / segment | per-entry arbiter | old rule (en=0) | adaptive |
 |---|---|---|---|
 | concurrent seg 0..7 | 10 10 14 10 10 10 14 10 | 11 9 13 28 9 9 13 32 | 9 9 13 9 9 9 13 9 |
 | concurrent col_major_interleaved (losing cell, BANK_PICK before the store work: 97) | 10 | 28 / 32 | 9 / 9 |
 | multigen seg 0..7 | 22 18 26 20 24 18 26 20 | -- | 30 17 25 21 30 17 25 23 (after T1: 22 17 25 21 22 17 25 23) |
 | windows seg 0..2 (mixed) | 34 34 34 | -- | 35 35 35 |
 
-Throughput against FR-FCFS (proxy, final RTL): concurrent geomean 0.997
+Throughput against the per-entry arbiter (proxy, final RTL): concurrent geomean 0.997
 (col_major_interleaved 0.980 / 0.988); multigen incremental 0.825 / 0.840,
 everything else 0.98-1.01; windows mixed 0.889-0.899, random 0.960-0.973,
 row_thrash 0.99-1.00. Open: multigen incremental (segments 0 / 4 turn 30 vs
 22; `idle` is not the lever), windows mixed (the owner's close costs it: 1.01
-without it), windows random reads (FR-FCFS opens rows ~11 cycles ahead of
+without it), windows random reads (the per-entry arbiter opens rows ~11 cycles ahead of
 use; BANK_PICK just-in-time, 2-4).
 
 Flip-bound test: `test_ddr2_char_perf_dir_flip[frfcfs|head_rec|head_rec_lag]`
 (the harness's own injectors, one writer and one reader at once on the same
 banks): turns <= 16 per mixed segment, at most one per 8 columns, longest
-same-direction gap <= 768 cycles. FR-FCFS 10, head-rec exact 11, lagged 9;
+same-direction gap <= 768 cycles. The per-entry arbiter 10, head-rec exact 11, lagged 9;
 gaps <= 539. Mutant: the switch off at runtime (`SCHED_DIR_ADAPT.en` 0) turns
 91 times and fails.
 
@@ -126,19 +132,19 @@ gaps <= 539. Mutant: the switch off at runtime (`SCHED_DIR_ADAPT.en` 0) turns
 | optimization | gate | status / measured |
 |---|---|---|
 | row hit beyond head / head2: the bank's OLDEST row-hit entry of the whole CAM (MC_LU_ROW_HIT lane) | `CAM_LOOKUP` (store + `mc_cmd_arb_bank`) | built; fires 92-127 of 384 columns in `bank_mix`; `$error` on the FIFO store |
-| lane ranks on a HELD per-slot hit (FR-FCFS MC-033 held hit) | with `CAM_LOOKUP` | built; took the 75 MHz lane cone from -0.29 ns to closed |
+| lane ranks on a HELD per-slot hit (the per-entry arbiter's MC-033 held hit) | with `CAM_LOOKUP` | built; took the 75 MHz lane cone from -0.29 ns to closed |
 | age-correct oldest-first fallback | always | the heads are the CAM age matrix's oldest / second oldest; the lane only overrides a non-hit, non-age-exceeded head |
-| owner closes the other side's open row (FR-FCFS's ownership) | `DIR_ADAPT` + `SCHED_DIR_ADAPT.close` | built; the 64-column-run fix above |
+| owner closes the other side's open row (the per-entry arbiter's ownership) | `DIR_ADAPT` + `SCHED_DIR_ADAPT.close` | built; the 64-column-run fix above |
 | adaptive direction from live state (dry / stalled past turnaround / starving / write pressure) | `DIR_ADAPT` + CSRs | built; tables above |
 | CAM-wide per-bank counts feeding direction / drain | -- | NOT built: the counts are exposed (CSRs); the drain term they would refine is off by measurement (`wr_hi` 12 cost multigen 0.85x), so the depth measure stays the head records (works on both stores) |
 | opportunistic opposite-direction hit service before a turn | -- | NOT built: the turn already serves the other side's queued hits; the measured need was the opposite (the owner closing those rows) |
-| row-open lookahead (FR-FCFS opens rows ~11 cycles before use) | -- | NOT built; traced as the windows random-read gap |
+| row-open lookahead (the per-entry arbiter opens rows ~11 cycles before use) | -- | NOT built; traced as the windows random-read gap |
 
 ## Timing / area (Nexys A7, 75 MHz, 0.2 ns budget in the XDC)
 
 | bitstream | what | WNS / WHS ns | LUT / FF |
 |---|---|---|---|
-| fr38 (baseline) | FR-FCFS default | +0.037 / +0.018 | 44,392 / 34,714 |
+| fr38 (baseline) | the per-entry arbiter (fr38) | +0.037 / +0.018 | 44,392 / 34,714 |
 | hrcam | exact records, first form | -1.130 | 55,941 / 37,922 |
 | hrcam3 | exact, late-pop restructure | -0.286 | 48,508 / 37,901 |
 | hrcam4 / hrcam5 | exact + held-hit lane (owns / not) | +0.002 / -0.835 | 48.5 k / 37.9 k |
@@ -161,27 +167,27 @@ the lagged records (`HEAD_REC_EXACT` 0), formed from CAM flops only.
 | `r2_vld` | `mc_cmd_arb_bank.sv` | the row lane's valid, read by nothing |
 
 Kept: `timeout_pre_bank_i` (the HAS_PAGE_POLICY=0 pass-through), the
-scheduler plane's `rd/wr_push_bank/row_i` and `w_*_hit*` (read by FR-FCFS),
+scheduler plane's `rd/wr_push_bank/row_i` and `w_*_hit*` (read by the per-entry arbiter),
 `refresh_bank_i` (gabbro reads it), `r_zqcs_cnt` (gabbro's ZQ), the lookup
 lanes when a build has `CAM_LOOKUP` 0 (pruned, kept by design). The formal
 harnesses' hard-coded record width (45 -> 13) followed the struct.
 
 ## Incremental tweaks (2026-12-07; Micro Architect: "continue with incremental tweaks now")
 
-Proxy, board presets, txn-scale 32, against FR-FCFS (fA) and the adaptive
+Proxy, board presets, txn-scale 32, against the per-entry arbiter (fA) and the adaptive
 baseline (aF); one change at a time.
 
 | tweak | change | target cell before -> after | everything else | verdict |
 |---|---|---|---|---|
-| T1 | the LAGGED lookup lane is formed without the entry the CAM pops this cycle (`ev_i.pop`), and after a lane column the pair takes the fresh lane (else its head, never head2) instead of idling a cycle | multigen incremental 0.825 / 0.840 -> **0.978 / 0.984**; turns seg 0 / 4: 30 / 30 -> 22 / 22 (FR-FCFS 22 / 24) | concurrent and windows identical to aF; multigen others unchanged | **kept** (no parameter: part of `CAM_LOOKUP` on a lagged store) |
+| T1 | the LAGGED lookup lane is formed without the entry the CAM pops this cycle (`ev_i.pop`), and after a lane column the pair takes the fresh lane (else its head, never head2) instead of idling a cycle | multigen incremental 0.825 / 0.840 -> **0.978 / 0.984**; turns seg 0 / 4: 30 / 30 -> 22 / 22 (the per-entry arbiter 22 / 24) | concurrent and windows identical to aF; multigen others unchanged | **kept** (no parameter: part of `CAM_LOOKUP` on a lagged store) |
 | T2 | the owner closes the other side's row only while it has no column request in any bank (`SCHED_DIR_ADAPT.close_excl`) | windows mixed 0.889 / 0.899 / 0.894 -> 0.915 / 0.901 / 0.900 | concurrent col_major_interleaved 0.980 / 0.988 -> 0.933 / 0.869 (seg 7: 19 turns) | **rejected**; the bit stays, reset 0 |
-| T3 | a LAGGED record's `behind_same_row` also counts the entry the CAM allocates at this edge (`ev_i.alloc`, as the exact records' `w_bsr_al`); built with the lookup lanes only | windows random 0.960 / 0.973 / 0.969 -> 0.963 / 0.975 / 0.974; split rows on random reads 92 -> 62 (FR-FCFS 31) | multigen incremental 0.978 / 0.984 -> 0.975 / 0.990; all else identical | **kept** (marginal; correct prediction; no parameter: `CAM_LOOKUP != 0`) |
+| T3 | a LAGGED record's `behind_same_row` also counts the entry the CAM allocates at this edge (`ev_i.alloc`, as the exact records' `w_bsr_al`); built with the lookup lanes only | windows random 0.960 / 0.973 / 0.969 -> 0.963 / 0.975 / 0.974; split rows on random reads 92 -> 62 (the per-entry arbiter 31) | multigen incremental 0.978 / 0.984 -> 0.975 / 0.990; all else identical | **kept** (marginal; correct prediction; no parameter: `CAM_LOOKUP != 0`) |
 | T3b | row-open lookahead in BANK_PICK's row lane | windows random | -- | **not built** (diagnosis below) |
 
 T1's root cause, traced like the 64-column cap: a turn-cause probe on every
 turn gave 13 write-batch caps, 10 write-starvation (512-cycle bound), 5 dry,
-1 stall; FR-FCFS hits the same bounds, but its read runs are ~385 columns
-against ours 145-300. Inside read runs FR-FCFS issued a read column every
+1 stall; the per-entry arbiter hits the same bounds, but its read runs are ~385 columns
+against ours 145-300. Inside read runs the per-entry arbiter issued a read column every
 cycle (3,770 one-cycle gaps) and the lagged build every other cycle (990
 two-cycle gaps): the lagged lane's guard ("no candidate the cycle after a lane
 fire") on a cell where readers interleave rows in a bank, so the reads hit the
@@ -197,8 +203,8 @@ existing row-lane pick). Mutant (no select): the core `bank_mix` cells hang
 (B-wait timeout) on both lagged builds.
 
 Windows random after T3 (read segment, proxy): 953 column-bus cycles lost
-against FR-FCFS's 420. About 100 gaps are the next column waiting out tRCD
-behind an ACT fired two cycles before it (FR-FCFS: ~9, its ACTs lead the
+against the per-entry arbiter's 420. About 100 gaps are the next column waiting out tRCD
+behind an ACT fired two cycles before it (the per-entry arbiter: ~9, its ACTs lead the
 column by a median 11 cycles); same-bank tRTP + tRP waits are 73 against 34.
 The fix is an ACT lookahead in BANK_PICK's row lane (open a queued bank's row
 while other banks stream columns); not built in this pass.
@@ -239,6 +245,90 @@ Reports: `build-perf/fpga/reports_sys75_hrcam*_2026-12-0{6,7}`. CSVs in
 `ddr2-characterization/char_results/csv/` as
 `char_pumice_sku75{fr38r,hrcam4,hrcam7,hrcam8,hrcam10}_*_2026-12-06.csv` and
 `char_pumice_sku75{hrcam11,hrcam13}_*_2026-12-07.csv`.
+
+## Round 4: every percent from the CAM (2026-12-07)
+
+> Micro Architect, 2026-12-07: "keep pursuing avenues to more effectively use
+> the cam when it is there and get every percent of performance possible,
+> since we are burning gates on the cam."
+
+Baseline: BANK_PICK on the head-record CAM store as of hrcam13 (adaptive
+switch + T1 + T3), proxy run "T3"; reference the per-entry arbiter (fr38,
+proxy "fA"). One change at a time, full proxy set (concurrent, multigen,
+windows) with turn counts.
+
+Diagnosis that led to R2 (storage-plane probe, windows random reads,
+defaults): the per-entry arbiter issues 95 % of read columns strictly
+oldest-first; BANK_PICK issues 29 % while an older read waits in another
+bank (its rotor alternates columns between bursts). The CAM then holds 10.5
+reads against 15.0 (median alloc -> issue 9 against 15 cycles) and 2.23 banks
+have a queued read against 2.47: fewer reads in the store to open rows ahead.
+
+### Where the windows loss is (proxy traces, before any round-4 change)
+
+| segment | lost column cycles: per-entry arbiter | BANK_PICK (T3) | of which "next column waits tRCD behind its ACT" |
+|---|---|---|---|
+| windows random, read segment | 420 | 953 | ~100 gaps vs ~9 |
+| windows mixed, write-fill segment (defaults / open / close) | 268 / 287 / 265 | 629 / 1,632 / 1,786 | 364 / 1,501 / 1,626 cycles vs 78 / 78 / 72 |
+
+The mixed cell's write fill and the random reads lose to the same thing: the
+ACT for the next bank is issued about when its column could go, not ahead of
+it.
+
+### Tweaks
+
+| tweak | change | result | verdict |
+|---|---|---|---|
+| R1 | the row lane may load and HOLD an ACT for a bank still open but closing within the pipe (`closing_i` = open & `bank_act_ready_la`, as the per-entry arbiter's lane) | cycle-identical to T3 on all three sets: the lane re-picks the same ACT every cycle when it cannot hold, so holding changes nothing. Lane probe: in 1,399 of 1,631 cycles where a requested ACT's bank was ready, the lane was LOADING it that cycle, i.e. the ACT REQUEST itself appears only when the bank is ready | **rejected**, code removed |
+| R2 | new lookup kind `MC_LU_OLDEST` (`CAM_LOOKUP` bit 1; runtime `SCHED_DIR_ADAPT.oldest`): the records mark the bank holding the direction's oldest schedulable entry (from `sch_valid` / `sch_older`, registered); BANK_PICK ranks that pair first inside every class (columns, rows, row lane), ahead of the rotor | windows mixed 0.867-0.871x, row_thrash 0.943-0.947x, random 0.963-0.968x vs T3 (mixed turns 35 -> 41); concurrent col_major_interleaved 0.983 / 0.985x; multigen 0.991-1.011x | **rejected** in this form: ordering the ROW commands by age serialises the ACT stream the rotor spread over the banks |
+| R2b | `MC_LU_OLDEST` in the COLUMN sets only (rows and the row lane keep the rotor) | windows mixed 0.942-0.947x, row_thrash 0.944-0.945x, random 0.963-0.967x vs T3 (mixed turns 35 -> 37); concurrent col_major_interleaved 0.989 / 0.977x; multigen 0.990-1.010x | **rejected**; R2 / R2b code removed (`MC_LU_N` back to 1) |
+
+Round-4 outcome: nothing kept. The worktree RTL and the generated CSR RTL
+are byte-identical to hrcam13 (diffed against the committed snapshot), so
+hrcam13's bitstream (+0.386 ns), its board A/B (0.995 vs the per-entry
+arbiter (fr38), 189 / 189 clean) and the round-3 regressions and formal
+stand. The only source change left from this round is the reworded
+`SCHED_DIR_ADAPT.close` description.
+
+Where the remaining gap is (windows, about 3-10 %): BANK_PICK holds fewer
+reads in the CAM than the per-entry arbiter on the same closed-loop traffic
+(10.5 against 15.0) while issuing them sooner, so by Little's law its reads
+spend about 10 more cycles AFTER issue (rd_lat_max 89 against 76). With
+fewer queued reads there are fewer banks to open ahead, and the next ACT is
+requested only when its bank is ready (the lane probe: the request appears
+the cycle the bank becomes ready in 1,390 of 1,405 cases). Oldest-first issue
+(R2 / R2b) did not recover it, so the post-issue time is not the issue
+order alone. Next step: probe the read return path (issue -> data -> AXI R
+per id) on both implementations to find where BANK_PICK's reads wait after
+issue; no lookahead or close variant can recover what the store never
+receives.
+
+Not measured this round: the two close variants (close after the waiting
+side's turn; close weighted by the CAM counts) -- the windows mixed loss is
+in its write-fill segment's tRCD waits (1,501 / 1,626 cycles against 78 /
+72), not in turns (35 against 34), so a close rule cannot reach it; the
+extra lookup kinds of avenue 3 and the count-weighted ACT order of avenue 4
+(R2 showed that re-ordering the row commands costs the ACT spread).
+
+## Budget-product notes (Micro Architect roadmap, 2026-12-07; notes only)
+
+What a single-threaded store under the same BANK_PICK would drop, from this
+task's builds (hrcam13 50,050 LUT against the per-entry arbiter's fr38
+44,392):
+
+- The pooled CAMs' per-entry age matrix (`sch_older`, N x N) and the per-entry
+  row compares: everything in `mc_bank_head_records` that ranks entries
+  (`ahead`, `f_therm`, the held-hit lane's A / B rank, `w_bsr`'s N x N
+  same-bank-same-row compare) exists only because entries can be out of
+  order. A FIFO-per-direction store has one candidate per bank and no rank.
+- The lookup lanes (`CAM_LOOKUP`: row hit, oldest) and their arbiter
+  consumers (`r_shadow_lu`, the lane retake, the age tie-break of R2):
+  pruned with `CAM_LOOKUP = 0`.
+- The per-bank count debug CSRs (`SCHED_BANK_CNT_*`) and their counters.
+- `DIR_ADAPT`'s counters only matter with two live directions; a store that
+  serialises the directions would not need the adaptive switch.
+- The write and read combiners' (`WR_MERGE_EN` / `RD_MERGE_EN`) match logic is
+  CAM-shaped too.
 
 ## Verification (final RTL: adaptive switch + T1 + T3, 2026-12-07)
 

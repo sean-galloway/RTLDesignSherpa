@@ -1065,7 +1065,7 @@ addrmap pumice_csr {
         field { sw = rw; hw = r; desc = "1 = the adaptive switch; 0 = BANK_PICK's register as before"; } en[0:0] = 1'b1;
         field { sw = rw; hw = r; desc = "1 = the owner closes the other side's row only while it has no column request in any bank"; } close_excl[1:1] = 1'b0;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_3_2[3:2] = 2'h0;
-        field { sw = rw; hw = r; desc = "own-column drought after which a BLOCKED owner may close a row the other direction holds open (the precharge courtesy otherwise parks it there until the bus turns). Reset 0: close at once, as FR-FCFS's owner does -- 1 / 2 / 4 cost the concurrent col_major_interleaved cell 0.89 / 0.85 / 0.81x in the proxy"; } close[7:4] = 4'd0;
+        field { sw = rw; hw = r; desc = "own-column drought after which a BLOCKED owner may close a row the other direction holds open (the precharge courtesy otherwise parks it there until the bus turns). Reset 0: close at once, as the per-entry arbiter's owner does -- 1 / 2 / 4 cost the concurrent col_major_interleaved cell 0.89 / 0.85 / 0.81x in the proxy"; } close[7:4] = 4'd0;
         field { sw = rw; hw = r; desc = "write depth that forces the writes (0 = no watermark, the reset: pumice runs read priority, where a watermark drain turned the bus every ~100 cycles on concurrent col_major_interleaved)"; } wr_hi[13:8] = 6'd0;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_14[15:14] = 2'h0;
         field { sw = rw; hw = r; desc = "write depth that releases a watermark drain"; } wr_lo[21:16] = 6'd4;
