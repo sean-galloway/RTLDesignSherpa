@@ -110,7 +110,7 @@ netlist was placed with three placer directives, one at a time, each routed
 with `Explore`. The directive is set through `PLACE_DIRECTIVE` in gabbro's
 `build_all.tcl`. Reports are in
 `build-gabbro/results/checker_rid_2026-12-06/reports_sys100_budget_<directive>_2026-12-06/`.
-It has not been run on a board.
+It was first run on the board on 2026-12-06 (Chapter 4, "Board results").
 
 | Place directive | WNS (ns) | TNS (ns) | WHS (ns) | THS (ns) | Worst setup path |
 |---------------------|----------|----------|----------|----------|----------------------------|

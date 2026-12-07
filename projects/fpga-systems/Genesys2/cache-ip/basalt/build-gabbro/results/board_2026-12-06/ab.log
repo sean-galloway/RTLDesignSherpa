@@ -1,0 +1,57 @@
+[autodetect] gabbro DDR3 char harness (basalt Genesys2 rig) found on /dev/ttyUSB3
+Connected to /dev/ttyUSB3 at 115200 baud
+[run] 4 sequence(s): basalt_regs -> init -> write_read -> basalt_ab
+[seq] basalt_regs -- basalt client: ID, then the register walk (leaves the bypass selected)
+[basalt_regs] ID 0x42415331; walk PASS over 16 registers
+[seq] basalt_regs PASS (0.43s)
+[seq] init -- gabbro: identity, soft reset + JEDEC init, k7ddrphy alignment (+ leveling on the board)
+[init] applied projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/k7_leveling.json: K7PhyState(cdly=15, rd_bitslip=[2, 2, 2, 2], rd_tap=[9, 9, 11, 11], wr_bitslip=[6, 6, 6, 6], wdly_dq=[3, 3, 3, 3], wdly_dqs=[0, 0, 0, 0])
+[init] BUILD_ID 0x44445233, 100.0 MHz, 8 B beat; init after 1 polls; cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1
+[seq] init PASS (0.53s)
+[seq] write_read -- gabbro: engines write then read back through the bypass (CRC + per-beat)
+[write_read] 64 x 8 beats of 8 B: crc exp 0xC27758AE act 0xC27758AE, beats mismatched 0, errors (0, 0) -> PASS
+[seq] write_read PASS (0.10s)
+[seq] basalt_ab -- engines through basalt vs the bypass, per region and read depth
+[basalt_ab] 16k_d1_counter rd2 cycles l2 5384 bypass 8897; rd2 lat l2 11.0 bypass 24.72; controller reads l2 0 bypass 256
+[basalt_ab] 16k_d4_counter rd2 cycles l2 2069 bypass 2278; rd2 lat l2 21.99 bypass 25.25; controller reads l2 0 bypass 256
+[basalt_ab] 16k_d16_counter rd2 cycles l2 2069 bypass 2085; rd2 lat l2 114.59 bypass 115.48; controller reads l2 0 bypass 256
+[basalt_ab] 64k_d1_counter rd2 cycles l2 21512 bypass 35526; rd2 lat l2 11.0 bypass 24.69; controller reads l2 0 bypass 1024
+[basalt_ab] 64k_d4_counter rd2 cycles l2 8213 bypass 9158; rd2 lat l2 22.0 bypass 25.69; controller reads l2 0 bypass 1024
+[basalt_ab] 64k_d16_counter rd2 cycles l2 8213 bypass 8229; rd2 lat l2 117.15 bypass 117.37; controller reads l2 0 bypass 1024
+[basalt_ab] 128k_d1_counter rd2 cycles l2 43016 bypass 71002; rd2 lat l2 11.0 bypass 24.67; controller reads l2 0 bypass 2048
+[basalt_ab] 128k_d4_counter rd2 cycles l2 16405 bypass 18273; rd2 lat l2 22.0 bypass 25.65; controller reads l2 0 bypass 2048
+[basalt_ab] 128k_d16_counter rd2 cycles l2 16405 bypass 16421; rd2 lat l2 117.57 bypass 117.69; controller reads l2 0 bypass 2048
+[basalt_ab] 256k_d1_counter rd2 cycles l2 196375 bypass 142007; rd2 lat l2 37.94 bypass 24.67; controller reads l2 4096 bypass 4096
+[basalt_ab] 256k_d4_counter rd2 cycles l2 49186 bypass 36499; rd2 lat l2 38.0 bypass 25.61; controller reads l2 4096 bypass 4096
+[basalt_ab] 256k_d16_counter rd2 cycles l2 35019 bypass 32805; rd2 lat l2 119.29 bypass 117.84; controller reads l2 4096 bypass 4096
+[basalt_ab] 1m_d1_counter rd2 cycles l2 785436 bypass 567997; rd2 lat l2 37.94 bypass 24.67; controller reads l2 16384 bypass 16384
+[basalt_ab] 1m_d4_counter rd2 cycles l2 196633 bypass 146002; rd2 lat l2 38.0 bypass 25.62; controller reads l2 16384 bypass 16384
+[basalt_ab] 1m_d16_counter rd2 cycles l2 139997 bypass 131109; rd2 lat l2 119.41 bypass 117.96; controller reads l2 16384 bypass 16384
+[basalt_ab] 16k_d1_fixed rd2 cycles l2 5384 bypass 8890; rd2 lat l2 11.0 bypass 24.7; controller reads l2 0 bypass 256
+[basalt_ab] 16k_d4_fixed rd2 cycles l2 3854 bypass 7281; rd2 lat l2 49.72 bypass 102.98; controller reads l2 0 bypass 256
+[basalt_ab] 16k_d16_fixed rd2 cycles l2 3854 bypass 7281; rd2 lat l2 66.45 bypass 188.52; controller reads l2 0 bypass 256
+[basalt_ab] 64k_d1_fixed rd2 cycles l2 21512 bypass 35512; rd2 lat l2 11.0 bypass 24.67; controller reads l2 0 bypass 1024
+[basalt_ab] 64k_d4_fixed rd2 cycles l2 15374 bypass 29041; rd2 lat l2 49.93 bypass 103.25; controller reads l2 0 bypass 1024
+[basalt_ab] 64k_d16_fixed rd2 cycles l2 15374 bypass 29090; rd2 lat l2 66.86 bypass 190.15; controller reads l2 0 bypass 1024
+[basalt_ab] 128k_d1_fixed rd2 cycles l2 43016 bypass 70996; rd2 lat l2 11.0 bypass 24.66; controller reads l2 0 bypass 2048
+[basalt_ab] 128k_d4_fixed rd2 cycles l2 30734 bypass 58108; rd2 lat l2 49.96 bypass 103.39; controller reads l2 0 bypass 2048
+[basalt_ab] 128k_d16_fixed rd2 cycles l2 30734 bypass 58118; rd2 lat l2 66.93 bypass 190.31; controller reads l2 0 bypass 2048
+[basalt_ab] 256k_d1_fixed rd2 cycles l2 196350 bypass 142018; rd2 lat l2 37.94 bypass 24.67; controller reads l2 4096 bypass 4096
+[basalt_ab] 256k_d4_fixed rd2 cycles l2 169818 bypass 116198; rd2 lat l2 155.77 bypass 103.43; controller reads l2 4096 bypass 4096
+[basalt_ab] 256k_d16_fixed rd2 cycles l2 169850 bypass 116195; rd2 lat l2 199.16 bypass 190.41; controller reads l2 4096 bypass 4096
+[basalt_ab] 1m_d1_fixed rd2 cycles l2 785407 bypass 567998; rd2 lat l2 37.94 bypass 24.67; controller reads l2 16384 bypass 16384
+[basalt_ab] 1m_d4_fixed rd2 cycles l2 678977 bypass 464703; rd2 lat l2 155.74 bypass 103.44; controller reads l2 16384 bypass 16384
+[basalt_ab] 1m_d16_fixed rd2 cycles l2 678906 bypass 464725; rd2 lat l2 199.16 bypass 190.5; controller reads l2 16384 bypass 16384
+[seq] basalt_ab PASS (37.47s)
+[run] 4 sequence(s), 38.52s total: ALL PASS
+  basalt_regs  PASS     0.43s
+  init         PASS     0.53s
+  write_read   PASS     0.10s
+  basalt_ab    PASS    37.47s
+4 sequence(s), 38.52s total: ALL PASS
+  basalt_regs  PASS     0.43s
+  init         PASS     0.53s
+  write_read   PASS     0.10s
+  basalt_ab    PASS    37.47s
+[result] /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/basalt_ab_board_2026-12-06_20261206_185252.json
+ab rc=0

@@ -1,0 +1,113 @@
+[program] using FRESH build: /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/bitstream/basalt_gabbro.bit
+
+****** Vivado v2025.1 (64-bit)
+  **** SW Build 6140274 on Wed May 21 22:58:25 MDT 2025
+  **** IP Build 6138677 on Thu May 22 03:10:11 MDT 2025
+  **** SharedData Build 6139179 on Tue May 20 17:58:58 MDT 2025
+  **** Start of session at: Sun Dec  6 18:52:00 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source /home/seang/github/RTLDesignSherpa/projects/fpga-systems/bin/program_fpga.tcl -notrace
+Opening hw_server for genesys2...
+INFO: [Labtools 27-2285] Connecting to hw_server url TCP:localhost:3121
+INFO: [Labtools 27-3415] Connecting to cs_server url TCP:localhost:0
+INFO: [Labtools 27-3417] Launching cs_server...
+INFO: [Labtools 27-2221] Launch Output:
+
+
+******** Xilinx cs_server v2025.1.0
+  ****** Build date   : May 13 2025-12:15:27
+    **** Build number : 2025.1.1747163727
+      ** Copyright 2017-2022 Xilinx, Inc. All Rights Reserved.
+      ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+
+
+
+INFO: [Labtoolstcl 44-466] Opening hw_target localhost:3121/xilinx_tcf/Digilent/200300B818A0B
+  localhost:3121/xilinx_tcf/Digilent/200300B818A0B -- devices: xc7k325t_0
+Opening hw_target localhost:3121/xilinx_tcf/Digilent/200300B818A0B
+INFO: [Labtoolstcl 44-466] Opening hw_target localhost:3121/xilinx_tcf/Digilent/200300B818A0B
+INFO: [Labtools 27-1434] Device xc7k325t (JTAG device index = 0) is programmed with a design that has no supported debug core(s) in it.
+Programming xc7k325t_0 with /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/bitstream/basalt_gabbro.bit
+INFO: [Labtools 27-3164] End of startup status: HIGH
+program_hw_devices: Time (s): cpu = 00:00:07 ; elapsed = 00:00:07 . Memory (MB): peak = 1557.531 ; gain = 1.000 ; free physical = 17314 ; free virtual = 160813
+INFO: [Labtools 27-1434] Device xc7k325t (JTAG device index = 0) is programmed with a design that has no supported debug core(s) in it.
+INFO: [Labtoolstcl 44-464] Closing hw_target localhost:3121/xilinx_tcf/Digilent/200300B818A0B
+Program complete.
+INFO: [Common 17-206] Exiting Vivado at Sun Dec  6 18:52:12 2026...
+[program] identity: readback enumerated no devices (hw_server enumeration race); bounce and retry 2/5
+[program] identity: verified
+[program] Genesys 2 (serial 200300B818A0) <- /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/bitstream/basalt_gabbro.bit
+[smoke] gabbro_ddr3: basalt_regs init write_read
+/home/seang/github/RTLDesignSherpa/projects/fpga-systems/bin/board_lock.sh --board genesys2 -- python3 /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/../bin/run_basalt_ab.py --board genesys2 --baud 115200  \
+    --sequences basalt_regs init write_read
+[autodetect] gabbro DDR3 char harness (basalt Genesys2 rig) found on /dev/ttyUSB3
+Connected to /dev/ttyUSB3 at 115200 baud
+[run] 3 sequence(s): basalt_regs -> init -> write_read
+[seq] basalt_regs -- basalt client: ID, then the register walk (leaves the bypass selected)
+[basalt_regs] ID 0x42415331; walk PASS over 16 registers
+[seq] basalt_regs PASS (0.43s)
+[seq] init -- gabbro: identity, soft reset + JEDEC init, k7ddrphy alignment (+ leveling on the board)
+[level] init after 1 polls, MR decode {'cl': 6, 'cwl': 5, 'bl': 8}, PHY {'half_sys8x_taps': 8, 'rdphase': 2, 'wrphase': 3}
+[joint   16/512] wb0 rb0: |0000000000000000| min err_bits 2053
+[joint   32/512] wb0 rb1: |0000000000000000| min err_bits 288
+[joint   48/512] wb0 rb2: |0000000000000000| min err_bits 2095
+[joint   64/512] wb0 rb3: |0000000000000000| min err_bits 2083
+[joint   80/512] wb0 rb4: |0000000000000000| min err_bits 1976
+[joint   96/512] wb0 rb5: |0000000000000000| min err_bits 1994
+[joint  112/512] wb0 rb6: |0000000000000000| min err_bits 1989
+[joint  128/512] wb0 rb7: |0000000000000000| min err_bits 2065
+[joint  144/512] wb2 rb0: |0000000000000000| min err_bits 1883
+[joint  160/512] wb2 rb1: |0000000000000000| min err_bits 1939
+[joint  176/512] wb2 rb2: |0000000000000000| min err_bits 1905
+[joint  192/512] wb2 rb3: |0000000000000000| min err_bits 1948
+[joint  208/512] wb2 rb4: |0000000000000000| min err_bits 1922
+[joint  224/512] wb2 rb5: |0000000000000000| min err_bits 971
+[joint  240/512] wb2 rb6: |0000000000000000| min err_bits 970
+[joint  256/512] wb2 rb7: |0000000000000000| min err_bits 968
+[joint  272/512] wb4 rb0: |0000000000000000| min err_bits 2029
+[joint  288/512] wb4 rb1: |0000000000000000| min err_bits 2043
+[joint  304/512] wb4 rb2: |0000000000000000| min err_bits 2044
+[joint  320/512] wb4 rb3: |0000000000000000| min err_bits 510
+[joint  336/512] wb4 rb4: |0000000000000000| min err_bits 494
+[joint  352/512] wb4 rb5: |0000000000000000| min err_bits 496
+[joint  368/512] wb4 rb6: |0000000000000000| min err_bits 1990
+[joint  384/512] wb4 rb7: |0000000000000000| min err_bits 2011
+[joint  400/512] wb6 rb0: |0000000000000000| min err_bits 1955
+[joint  416/512] wb6 rb1: |1000000000000000| min err_bits 0
+[joint  432/512] wb6 rb2: |0001111100000000| min err_bits 0
+[joint  448/512] wb6 rb3: |0000000000011111| min err_bits 0
+[joint  464/512] wb6 rb4: |0000000000000000| min err_bits 2015
+[joint  480/512] wb6 rb5: |0000000000000000| min err_bits 2003
+[joint  496/512] wb6 rb6: |0000000000000000| min err_bits 1981
+[joint  512/512] wb6 rb7: |0000000000000000| min err_bits 1980
+[joint] best wb6 rb1 tap 0: 0/64 beats, 0 bits
+[joint] pick wb6 rb2 tap 10 (11 clean points)
+[rd m0] b02: taps 3..15 (width 13, 13 passing)
+[rd m0] b03: taps 19..30 (width 12, 12 passing)
+[rd m1] b02: taps 3..16 (width 14, 14 passing)
+[rd m1] b03: taps 20..31 (width 12, 12 passing)
+[rd m2] b02: taps 5..17 (width 13, 13 passing)
+[rd m2] b03: taps 21..31 (width 11, 11 passing)
+[rd m3] b02: taps 5..18 (width 14, 14 passing)
+[rd m3] b03: taps 22..31 (width 10, 10 passing)
+[wr m0] wdly_dq window 0..7 -> 3
+[wr m1] wdly_dq window 0..7 -> 3
+[wr m2] wdly_dq window 0..6 -> 3
+[wr m3] wdly_dq window 0..6 -> 3
+[verify] 256 txns x 8 beats: 0 beats mismatched, 0 bits, errors data/rresp/stray 0/0/0 -> CLEAN
+[init] k7ddrphy levelled at cdly 15 -> /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/k7_leveling.json
+[init] BUILD_ID 0x44445233, 100.0 MHz, 8 B beat; init after 1 polls; cl=6, cwl=5, rd_phase=2, wr_phase=3, t_rddata_en=0, t_phy_wrlat=0, cmd_delay=0, rddata_delay=0, phy_read_latency=8, phy_write_latency=1, t_phy_wrdata=1, odt_static=1
+[seq] init PASS (23.61s)
+[seq] write_read -- gabbro: engines write then read back through the bypass (CRC + per-beat)
+[write_read] 64 x 8 beats of 8 B: crc exp 0xC27758AE act 0xC27758AE, beats mismatched 0, errors (0, 0) -> PASS
+[seq] write_read PASS (0.10s)
+[run] 3 sequence(s), 24.13s total: ALL PASS
+  basalt_regs  PASS     0.43s
+  init         PASS    23.61s
+  write_read   PASS     0.10s
+3 sequence(s), 24.13s total: ALL PASS
+  basalt_regs  PASS     0.43s
+  init         PASS    23.61s
+  write_read   PASS     0.10s

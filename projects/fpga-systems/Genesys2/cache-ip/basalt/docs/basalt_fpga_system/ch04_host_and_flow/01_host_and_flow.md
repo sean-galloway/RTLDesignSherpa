@@ -126,14 +126,20 @@ Lint reads `basalt_gabbro_lint.f` (gabbro's lint list, PHY blackbox and
 Xilinx primitive stubs, plus the client). It passes clean on the tree of
 2026-12-06, which has the RID checker. `make bitstream` builds Chapter 3's bitstream.
 
-## On the board (not yet run)
+## On the board
 
 ```bash
 make program
-python3 ../../../mem-ctrl-ip/gabbro/host/host_level.py --port /dev/ttyUSBn   # or let init level
-make run-basalt_ab RUN_ARGS="--level-json <path>/k7_leveling.json"
+python3 bin/run_basalt_ab.py --board genesys2 --keep-going \
+    --level-json build-gabbro/results/k7_leveling.json    # under board_lock.sh
 make smoke         # program; basalt_regs, init, write_read
 ```
+
+`make run-basalt_ab` runs the same four sequences, but the shared `run-*`
+rule forwards no `RUN_ARGS`, so `--level-json` cannot reach the runner that
+way; `init` then levels again, which costs about 23 s and is otherwise
+harmless. Run the script directly (inside `board_lock.sh --board genesys2`)
+to reuse a leveling result.
 
 The k7ddrphy's taps and bitslips survive the harness soft reset but not a
 reprogram: level after every `make program`. `init` applies `--level-json`
@@ -153,8 +159,10 @@ so basalt never sees bring-up traffic; `init` refuses to start otherwise.
 A row is a region of 64-byte lines in 8-beat bursts, a read depth (the read
 engine's max outstanding), an AXI ID mode (`counter`: each burst its own ID;
 `fixed`: one ID) and a seed. basalt's read table holds one read per ID, so on
-a fixed ID it serves the engine's reads one at a time while the bypass
-pipelines them; that is a measurement, not a fault.
+a fixed ID it serves the engine's reads one at a time; how the bypass
+serves them is the controller's behaviour (granite pipelines them, gabbro
+does not; Board results below). Either way it is a measurement, not a
+fault.
 
 | Measurement | Source |
 |---|---|
@@ -170,4 +178,49 @@ The cycle count here is the gabbro harness timer, GO to DONE, where rig (b)'s
 granite harness counts first to last beat; compare rows within one rig, not
 across the two. The default regions (16 KiB to 1 MiB) and depths (1, 4, 16)
 are rig (b)'s; sizing them against larger caches comes with the larger
-builds. No row has been run on the board yet.
+builds.
+
+### Board results (2026-12-06)
+
+First board run of the Chapter 3 bitstream (sha256 `a5052041...`, committed
+as `results/board_2026-12-06/basalt_gabbro_2026-12-06.bit`). The smoke
+passed (leveling at cdly 15, 256 transactions with 0 mismatched beats;
+`write_read` CRC equal), then the A/B ran its 30 rows, exit code 0, and
+every row passed:
+
+- **Data:** 150 read passes (rd1, rd2 and flush through basalt; rd1 and
+  rd2 through the bypass), 0 mismatched beats, 0 stray beats, every write
+  response OKAY, `VICT_ERR` 0, 0 UNEXPECTED tally events.
+- **Tally against counters:** the bins equal basalt's counters except in
+  `256k_d16_counter` and `1m_d16_counter` (`RD_MISS`, `MSHR_FULL`), the only
+  rows with drop reports (2 each): the observer dropped events under that
+  load and reported them, as on rig (b).
+
+| Rows | Depth 1 | Depth 4 | Depth 16 |
+|---|---|---|---|
+| Fit (16k-128k), counter IDs | 1.65x (11.0 vs 24.7) | 1.10-1.12x (22.0 vs 25.3-25.7) | 1.00-1.01x |
+| Fit (16k-128k), fixed ID | 1.65x | 1.89x (49.7-50.0 vs 103.0-103.4) | 1.89x (66.5-66.9 vs 188.5-190.3) |
+| Over capacity (256k, 1m), counter IDs | 0.72x (37.9 vs 24.7) | 0.74x | 0.94x |
+| Over capacity (256k, 1m), fixed ID | 0.72x | 0.68x | 0.68x |
+
+: rd2 cycles, bypass over basalt (above 1: basalt faster); in brackets the
+rd2 read latency in cycles, basalt vs bypass
+
+When the region fits, rd2 is all hits: 0 controller reads through basalt
+against one per line through the bypass. Over capacity every line misses
+and each miss drains a dirty victim, so basalt adds the fill and drain
+to every read. Writes through basalt cost more than the bypass at depth 4
+and above (0.73-0.78x when the region fits, 0.43-0.55x over capacity);
+at depth 1 they are 1.09x when the region fits.
+
+Against rig (b) on the Nexys A7 (granite, DDR2) the counter-ID rows and
+every write ratio agree to within a few percent. The fixed-ID rows do not:
+rig (b)'s bypass pipelines a single ID's reads and basalt, serving one read
+per ID, loses there (0.55-0.64x when the region fits); gabbro's bypass
+serves one ID's reads at 103-190 cycles each, so basalt's 11-cycle hits win
+1.89x. That is gabbro's behaviour on a single ID, measured here as the
+bypass baseline; it is not a basalt change.
+
+Rows, CSV and logs: `build-gabbro/results/basalt_ab_board_2026-12-06_20261206_185252.json`,
+`build-gabbro/results/board_2026-12-06/` (`csv/`, `smoke.log`, `ab.log`,
+the leveling result).

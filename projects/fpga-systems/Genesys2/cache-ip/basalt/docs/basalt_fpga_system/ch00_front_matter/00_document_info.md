@@ -30,8 +30,8 @@
 | Date | 2026-12-06 |
 | Owner | cache-ip (basalt-wb-l2), basalt TASK-002 |
 | Scope | The Genesys 2 rig for basalt: board, clocks, the gabbro harness with the EXT_AXI client, the address map, the basalt build and how it differs from the gabbro build, the sim gate and the host flow |
-| Not in scope | basalt's microarchitecture (basalt PRD / MAS), the gabbro controller (gabbro MAS), rig (b) on the Nexys A7 (`projects/fpga-systems/NexysA7/cache-ip/basalt/README.md`), board results (none yet) |
-| Status | Unreleased. Written against the tree of 2026-12-06 (the RID read checker, rtl/amba BUG-043) and its three-placement bitstream reports; not yet run on a board |
+| Not in scope | basalt's microarchitecture (basalt PRD / MAS), the gabbro controller (gabbro MAS), rig (b) on the Nexys A7 (`projects/fpga-systems/NexysA7/cache-ip/basalt/README.md`) |
+| Status | Unreleased. Written against the tree of 2026-12-06 (the RID read checker, rtl/amba BUG-043) its three-placement bitstream reports, and the first board run (smoke and 30 A/B rows) |
 
 : Document information
 
@@ -135,6 +135,6 @@ basalt holds is evicted and a dirty one drains to the controller.
 
 | Version | Date | Change |
 |---------|------|--------|
-| 0.1 | 2026-12-06 | First edition: the rig as built for basalt TASK-002 (EXT_AXI in gabbro's rig, gabbro's own 1x4 bridge, the 64-bit basalt build), the sim gate and func passing on the RID read checker, and the bitstream's three-placement reports. Not yet run on a board. |
+| 0.1 | 2026-12-06 | First edition: the rig as built for basalt TASK-002 (EXT_AXI in gabbro's rig, gabbro's own 1x4 bridge, the 64-bit basalt build), the sim gate and func passing on the RID read checker, the bitstream's three-placement reports, and the first board run (2026-12-06). |
 
 : Revision history

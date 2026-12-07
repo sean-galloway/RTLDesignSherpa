@@ -71,8 +71,12 @@ On the board (the k7ddrphy must be levelled after every programming):
 
 ```bash
 make smoke                                    # program; basalt_regs, init, write_read
-make run-basalt_ab RUN_ARGS="--level-json <k7_leveling.json>"
+python3 bin/run_basalt_ab.py --board genesys2 --keep-going \
+    --level-json build-gabbro/results/k7_leveling.json   # inside board_lock.sh
 ```
+
+(`make run-basalt_ab` works too, but the shared `run-*` rule forwards no
+`RUN_ARGS`, so it always re-levels.)
 
 Without `--level-json`, `init` runs gabbro's leveling and saves
 `build-gabbro/results/k7_leveling.json`. Rows go to
@@ -86,4 +90,7 @@ engines' read checker matching R to AR in AR order against basalt's legal
 cross-ID reorder. That is rtl/amba BUG-043, now fixed by matching on RID;
 basalt BUG-001 closed against it. The bitstream closes at +0.735 to +0.804 ns
 over three placements (sys 100 MHz, 0.200 ns budget;
-`build-gabbro/results/checker_rid_2026-12-06/`). Not yet run on a board.
+`build-gabbro/results/checker_rid_2026-12-06/`). First board run 2026-12-06
+(`build-gabbro/results/board_2026-12-06/`): smoke and all 30 A/B rows pass,
+0 mismatched beats; read speedups and the fixed-ID difference from rig (b)
+are in the book, Chapter 4.

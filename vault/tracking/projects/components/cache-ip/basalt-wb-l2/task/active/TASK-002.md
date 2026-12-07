@@ -51,3 +51,47 @@ Settled with the Micro Architect on 2026-12-05:
   `gabbro_top_geared`'s own width converters gear 64 to the 256-bit DFI
   word. The rig (b) sequences (64 B lines in 8-beat bursts) carry over
   unchanged. Both sides of the A/B go through the same converters.
+
+## First board run (2026-12-06)
+
+The Genesys2 was free and the Micro Architect resumed cache-ip work on it.
+The run used the 07:36 bitstream already built from the RID-checker tree
+(sha256 a5052041..., committed as
+`build-gabbro/results/board_2026-12-06/basalt_gabbro_2026-12-06.bit`). It
+was not rebuilt: commits since then touched the shared mem-ctrl common-ip
+blocks, and a peer had uncommitted edits in flight in `gabbro_core.sv` and
+common-ip. A rebuild would have taken in work that was not yet done. The A/B
+compares basalt and the bypass on the same gabbro, so the rows stand.
+
+- `make smoke`: exit code 0. The k7ddrphy levelled at cdly 15, with 256
+  transactions and 0 mismatched beats. `basalt_regs` (16 registers) and
+  `write_read` (CRC equal) passed.
+- `run_basalt_ab.py` with the default regions, depths and ID modes, reusing
+  the smoke's leveling: exit code 0, 30/30 rows pass, 150 read passes,
+  0 mismatched or stray beats, 0 UNEXPECTED, `VICT_ERR` 0.
+  - The tally bins equal the counters except `RD_MISS` / `MSHR_FULL` in
+    `256k_d16_counter` and `1m_d16_counter`, the only rows with drop
+    reports (2 each), as on rig (b).
+- rd2 cycles, bypass over basalt:
+  - region fits (16k-128k): 1.65x at depth 1 (11.0 vs 24.7 cycles
+    latency); 1.10-1.12x at depth 4; 1.00-1.01x at depth 16; fixed ID
+    1.89x at depth 4 and 16;
+  - over capacity (256k, 1m): 0.72-0.74x; 0.94x at depth 16 with counter
+    IDs; 0.68x with a fixed ID.
+  - Writes through basalt are 0.73-0.78x when the region fits at depth 4
+    and 16, and 0.43-0.55x over capacity.
+- Against rig (b): the counter-ID rows and every write ratio agree within a
+  few percent. The fixed-ID rows flip (rig (b) 0.55-0.64x, here 1.89x). The
+  cause is gabbro's bypass, which serves one ID's reads at 103-190 cycles
+  each where granite pipelines them. That is a gabbro characteristic seen as
+  the baseline, not a basalt change; it is not filed against mem-ctrl here.
+- Found: the book's `make run-basalt_ab RUN_ARGS=...` line was wrong. The
+  shared `run-*` rule forwards no `RUN_ARGS`. The book and README now run
+  the script directly.
+
+Results: `build-gabbro/results/basalt_ab_board_2026-12-06_20261206_185252.json`
+and `build-gabbro/results/board_2026-12-06/` (csv/, smoke.log, ab.log,
+leveling, bitstream). The book (0.1, regenerated) has them in Chapter 4.
+
+Still open in this task: the larger-cache builds (CACHE_KB / WAYS /
+MSHR_COUNT above the PRD default) and A/B regions sized against them.
