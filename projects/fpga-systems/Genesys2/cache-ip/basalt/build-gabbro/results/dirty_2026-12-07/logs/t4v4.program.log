@@ -1,0 +1,43 @@
+[program] using FRESH build: /mnt/data/github/RTLDesignSherpa-basalt-t4b/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/bitstream/basalt_gabbro.bit
+
+****** Vivado v2025.1 (64-bit)
+  **** SW Build 6140274 on Wed May 21 22:58:25 MDT 2025
+  **** IP Build 6138677 on Thu May 22 03:10:11 MDT 2025
+  **** SharedData Build 6139179 on Tue May 20 17:58:58 MDT 2025
+  **** Start of session at: Mon Dec  7 18:08:46 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source /mnt/data/github/RTLDesignSherpa-basalt-t4b/projects/fpga-systems/bin/program_fpga.tcl -notrace
+Opening hw_server for genesys2...
+INFO: [Labtools 27-2285] Connecting to hw_server url TCP:localhost:3121
+INFO: [Labtools 27-3415] Connecting to cs_server url TCP:localhost:0
+INFO: [Labtools 27-3417] Launching cs_server...
+INFO: [Labtools 27-2221] Launch Output:
+
+
+******** Xilinx cs_server v2025.1.0
+  ****** Build date   : May 13 2025-12:15:27
+    **** Build number : 2025.1.1747163727
+      ** Copyright 2017-2022 Xilinx, Inc. All Rights Reserved.
+      ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+
+
+
+INFO: [Labtoolstcl 44-466] Opening hw_target localhost:3121/xilinx_tcf/Digilent/200300B818A0B
+  localhost:3121/xilinx_tcf/Digilent/200300B818A0B -- devices: xc7k325t_0
+Opening hw_target localhost:3121/xilinx_tcf/Digilent/200300B818A0B
+INFO: [Labtoolstcl 44-466] Opening hw_target localhost:3121/xilinx_tcf/Digilent/200300B818A0B
+INFO: [Labtools 27-1434] Device xc7k325t (JTAG device index = 0) is programmed with a design that has no supported debug core(s) in it.
+Programming xc7k325t_0 with /mnt/data/github/RTLDesignSherpa-basalt-t4b/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/bitstream/basalt_gabbro.bit
+INFO: [Labtools 27-3164] End of startup status: HIGH
+program_hw_devices: Time (s): cpu = 00:00:07 ; elapsed = 00:00:07 . Memory (MB): peak = 1575.723 ; gain = 0.000 ; free physical = 90966 ; free virtual = 155600
+INFO: [Labtools 27-1434] Device xc7k325t (JTAG device index = 0) is programmed with a design that has no supported debug core(s) in it.
+INFO: [Labtoolstcl 44-464] Closing hw_target localhost:3121/xilinx_tcf/Digilent/200300B818A0B
+Program complete.
+INFO: [Common 17-206] Exiting Vivado at Mon Dec  7 18:08:58 2026...
+[program] identity: readback enumerated no devices (hw_server enumeration race); bounce and retry 2/5
+[program] identity: readback enumerated no devices (hw_server enumeration race); bounce and retry 3/5
+[program] identity: readback enumerated no devices (hw_server enumeration race); bounce and retry 4/5
+[program] identity: verified
+[program] Genesys 2 (serial 200300B818A0) <- /mnt/data/github/RTLDesignSherpa-basalt-t4b/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/bitstream/basalt_gabbro.bit
