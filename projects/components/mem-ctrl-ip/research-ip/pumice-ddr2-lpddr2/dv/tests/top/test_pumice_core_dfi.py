@@ -390,7 +390,11 @@ async def cocotb_test_pumice_core_bank_mix(dut):
     await _bring_up(dut, page_policy=0)   # OPEN: rows stay open, hits matter
     rng = random.Random(int(os.environ.get("SEED", "1")))
     level = os.environ.get("TEST_LEVEL", "basic").lower()
-    n = {"gate": 24, "basic": 24, "func": 96, "medium": 96, "full": 256}.get(level, 24)
+    # two waves of n DISTINCT addresses from 2 banks x 3 rows x 64 columns =
+    # 384: full was 256 (512 wanted), so gen() never returned and the sim sat
+    # at one timestep forever (cocotb's sim-time timeout cannot fire)
+    n = {"gate": 24, "basic": 24, "func": 96, "medium": 96, "full": 160}.get(level, 24)
+    assert 2 * n <= 2 * 3 * 64, f"bank_mix: {2 * n} distinct addresses wanted, 384 exist"
     cnt = {"col": 0, "lu": 0}
     cocotb.start_soon(_lookup_fire_probe(dut, cnt))
     hot = rng.sample(range(NUM_BANKS), 2)
