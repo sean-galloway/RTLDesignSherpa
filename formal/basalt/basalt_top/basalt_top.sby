@@ -46,17 +46,19 @@ init
 #   prove_cold        PROVED k-ind   472 s  rc=0
 #   prove_cold_exokay PROVED k-ind   471 s  rc=0
 #   init              PASS   depth 22  18 s  rc=0
-#   cover, cover_cold: the final run (one-day time box) is in progress;
-#                      results to be recorded here.
+#   cover             PASS   28/28, deepest step 44  14032 s  rc=0
+#   cover_cold        PASS   28/28, deepest step 59   1592 s  rc=0
+# (the final run, one-day box, 2026-12-08; cover and cover_cold alongside
+# the two mutant BMCs below.)
 # Mutants of the new allocation term w_m_vd0 (flat edits):
 #   m1 dirty-victim term dropped (!f_fence only): p_fence induction fails
-#      on the helper ap_inv_fen; p_fence_bmc clean through step 25 in 1 h.
+#      on the helper ap_inv_fen; p_fence_bmc FAILS ap_fill_ar_after_vic at
+#      step 25 (3990 s): the fill AR leaves before its dirty victim's copy.
 #   m2 fence term dropped (!w_vdirty only): every warm group's induction
-#      fails on ap_inv_fen; p_fence_bmc clean through step 25 in 1.5 h.
-#   Neither is killed by a non-helper property within those boxes; the
-#   final run gives p_fence_bmc a day on each. The func regression passes
-#   every data check on both (the fill data returns after the victim copy
-#   at the sim memory latencies).
+#      fails on ap_inv_fen; p_fence_bmc FAILS ap_fence at step 27 (11615 s).
+#   Both killed by non-helper properties. The func regression passes every
+#   data check on both (at the sim memory latencies the fill data returns
+#   after the victim copy), so formal is the only gate on this term.
 # Previous (TASK-004, below).
 #
 # 2026-12-07, basalt TASK-004 (the write copy follows the victim's

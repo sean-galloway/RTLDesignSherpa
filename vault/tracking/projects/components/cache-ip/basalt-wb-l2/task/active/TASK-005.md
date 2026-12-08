@@ -224,3 +224,13 @@ remedies (not basalt's to make; mem-ctrl owns gabbro):
 
 Both are mem-ctrl's design decisions. A gabbro issue is filed only with
 the Micro Architect's OK.
+
+## Final formal run (2026-12-08, one-day box)
+
+On flat 41e26be7: `cover` PASS 28/28 (deepest step 44, 14032 s),
+`cover_cold` PASS 28/28 (deepest step 59, 1592 s). Mutants of
+`w_m_vd0`, `p_fence_bmc`: dirty-victim term dropped FAILS
+`ap_fill_ar_after_vic` at step 25 (3990 s); fence term dropped FAILS
+`ap_fence` at step 27 (11615 s). Both killed by non-helper properties;
+the sim regression catches neither, so formal is this term's only gate.
+The run finished in under 4 h of the day.
