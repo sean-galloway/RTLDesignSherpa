@@ -97,12 +97,19 @@ _CELLS = {
                   "knobs": {"t_rddata_en": 12, "rd_strict_lat": 2}},
     "zq":        {"n": 96, "host": 128, "cdc": 1, "mr1": _MR1_ALT,
                   "knobs": {"zq_en": 1, "zq_interval": 150}},
-    # page_mode 1 = PAGE_POLICY_CFG static_open: no auto-precharge, no timeout
+    # page_mode 1 = PAGE_POLICY_CFG static_open: no auto-precharge, no timeout.
+    # t_refi 8000: the cell needs every bank holding a row at the restart, and
+    # at the reset tREFI (624) a scheduled refresh's PRE-all could land between
+    # the last setup write and the restart (seed-dependent: the setup took
+    # ~550 cycles after init_done ~440, the REF fell at wire cycle 1090 and
+    # closed every bank, so "all banks open" and "open banks re-ACT first"
+    # both failed; gabbro full regression 2026-12-08, SEED 37922). Refresh
+    # under traffic is the refresh / data cells' job, not this one's.
     "restart":   {"n": -1, "host": 128, "cdc": 1, "mr1": _MR1_ALT,
-                  "knobs": {"page_mode": 1}},
+                  "knobs": {"page_mode": 1, "t_refi": 8000}},
     # the same at the board's single clock (DFI_CDC_EN 0)
     "restart_1clk": {"n": -1, "host": 128, "cdc": 0, "mr1": _MR1_ALT,
-                     "knobs": {"page_mode": 1}},
+                     "knobs": {"page_mode": 1, "t_refi": 8000}},
     # the row lane through the CSRs (gabbro TASK-001), at the board's point:
     # 256-bit host, single clock, k7ddrphy rd 2 / wr 3, row commands on 0,
     # SCHED_POLICY.dual_issue = 1, the product's paging resets
