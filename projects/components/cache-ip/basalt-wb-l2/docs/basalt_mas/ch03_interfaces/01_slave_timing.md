@@ -54,4 +54,18 @@ These are the RTL's paths at the default parameters, read from the design. `test
 
 **Writes back to back (ISSUE-005).** The same test then sends 16 whole-line writes to cold lines from four writers at once. From the first AW to the last `BRESP` takes 175 cycles, about 10.9 a line (183 before the copy started at the verdict, 2026-12-06; 140, 8.75 a line, with `WR_SLOTS` 3 or 4: TASK-003), of which 8 a line are the W beats themselves. With one write slot it took 351 (about 22 a line), since each allocating write ran to its `BRESP` before the next AW was taken. With two (Chapter 2.6), the next write's beats come in and its lookup runs while the previous one is copied.
 
+**Writes that evict dirty lines (TASK-004).** `test_basalt_latency_dirty` fills four sets with dirty lines, then sends 64 whole-line writes to new lines in those sets from five writers, so every write evicts a dirty line; a clean stream of the same shape is the control. Steady rate over the last 47 writes, cycles a line:
+
+| Build | Memory delay 1 | Memory delay 16 |
+|---|---|---|
+| clean control, 3 slots | 8.00 | 8.00 |
+| before TASK-004: 3 slots, victim 4 | 10.36 | 10.36 |
+| before TASK-004: 4 slots, victim 8 | 9.19 | 9.51 |
+| TASK-004: 3 slots, victim 4 | 8.00 | 10.11 |
+| TASK-004: 3 slots, victim 8 | 8.00 | 8.00 |
+
+: Table 3.3: Dirty-eviction write stream (simulation)
+
+Three serial costs set the old rate: the write waited for its whole victim copy (about 11 cycles; it now follows the copy-out beat by beat, Chapter 2.6), the copy engine idled a cycle between lines, and the drain sequencer spent 10 cycles a burst (an idle and an AW cycle around the 8 W beats; it now queues the next AW under the current W, Chapter 2.7). At a DRAM-like write response the 4-entry victim buffer then bounds the rate; 8 entries do not.
+
 The measured numbers on the rigs are PRD criterion 5's.

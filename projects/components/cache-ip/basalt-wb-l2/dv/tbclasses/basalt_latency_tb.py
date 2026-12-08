@@ -30,6 +30,11 @@ Each sample is the cycle count between the two handshake edges. The test
 compares every kind's value against the expectation in LATENCY (exact: the
 profile has no randomness), so a change to a path shows up as a changed
 number here before it shows up on a rig.
+
+The dirty stream (run_dirty, basalt TASK-004) measures the steady rate of
+allocating writes that each evict a dirty line, against a clean control
+stream of the same shape, and logs the occupancy of the array write port,
+the victim copy engine and the W channel over the steady window.
 """
 import cocotb
 from cocotb.triggers import RisingEdge
@@ -66,6 +71,59 @@ STREAM_BY_SLOTS = {2: 175, 3: 140, 4: 140}
 STREAM_N = 16
 STREAM_Q = 4
 
+# The dirty stream (basalt TASK-004): DIRTY_SETS sets are first filled with
+# WAYS dirty lines each (untimed), then DIRTY_N allocating whole-line writes
+# to new lines in those sets, round robin, from DIRTY_Q writers: every one
+# evicts a dirty line, so each costs a victim copy and a drain. Samples:
+#   total      first AW to last B
+#   per_line   x100, the steady rate: B[DIRTY_WARM] to the last B over the
+#              writes between (the first writes fill an empty pipeline)
+#   slot       mean AW-to-B of a write (one ID, so B is in AW order)
+#   drain      mean memory AW-to-B of a drain
+# Exact per (write slots, victim depth, memory delay): DIRTY_STREAM.
+DIRTY_SETS = 4
+DIRTY_N = 64
+DIRTY_Q = 5
+DIRTY_WARM = 16
+DIRTY_STREAM = {
+    (2, 2, 1): {'wr_clean_stream': {'per_line': 1045, 'slot': 20, 'total': 679},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 1289, 'slot': 25, 'total': 835}},
+    (2, 4, 1): {'wr_clean_stream': {'per_line': 1045, 'slot': 20, 'total': 679},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 1094, 'slot': 21, 'total': 711}},
+    (2, 8, 1): {'wr_clean_stream': {'per_line': 1045, 'slot': 20, 'total': 679},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 1094, 'slot': 21, 'total': 711}},
+    (3, 2, 1): {'wr_clean_stream': {'per_line': 800, 'slot': 23, 'total': 524},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 1289, 'slot': 38, 'total': 835}},
+    (3, 4, 1): {'wr_clean_stream': {'per_line': 800, 'slot': 23, 'total': 524},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 800, 'slot': 23, 'total': 525}},
+    (3, 8, 1): {'wr_clean_stream': {'per_line': 800, 'slot': 23, 'total': 524},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 800, 'slot': 23, 'total': 525}},
+    (4, 2, 1): {'wr_clean_stream': {'per_line': 800, 'slot': 31, 'total': 524},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 1289, 'slot': 50, 'total': 835}},
+    (4, 4, 1): {'wr_clean_stream': {'per_line': 800, 'slot': 31, 'total': 524},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 800, 'slot': 31, 'total': 525}},
+    (4, 8, 1): {'wr_clean_stream': {'per_line': 800, 'slot': 31, 'total': 524},
+               'wr_dirty_stream': {'drain': 10, 'per_line': 800, 'slot': 31, 'total': 525}},
+    (2, 2, 16): {'wr_clean_stream': {'per_line': 1045, 'slot': 20, 'total': 679},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 2023, 'slot': 40, 'total': 1300}},
+    (2, 4, 16): {'wr_clean_stream': {'per_line': 1045, 'slot': 20, 'total': 679},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 1094, 'slot': 21, 'total': 711}},
+    (2, 8, 16): {'wr_clean_stream': {'per_line': 1045, 'slot': 20, 'total': 679},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 1094, 'slot': 21, 'total': 711}},
+    (3, 2, 16): {'wr_clean_stream': {'per_line': 800, 'slot': 23, 'total': 524},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 2023, 'slot': 59, 'total': 1300}},
+    (3, 4, 16): {'wr_clean_stream': {'per_line': 800, 'slot': 23, 'total': 524},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 1011, 'slot': 30, 'total': 660}},
+    (3, 8, 16): {'wr_clean_stream': {'per_line': 800, 'slot': 23, 'total': 524},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 800, 'slot': 23, 'total': 525}},
+    (4, 2, 16): {'wr_clean_stream': {'per_line': 800, 'slot': 31, 'total': 524},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 2023, 'slot': 79, 'total': 1300}},
+    (4, 4, 16): {'wr_clean_stream': {'per_line': 800, 'slot': 31, 'total': 524},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 1011, 'slot': 39, 'total': 660}},
+    (4, 8, 16): {'wr_clean_stream': {'per_line': 800, 'slot': 31, 'total': 524},
+                'wr_dirty_stream': {'drain': 25, 'per_line': 800, 'slot': 31, 'total': 525}},
+}
+
 
 class BasaltLatencyTB(BasaltTopTB):
 
@@ -91,12 +149,19 @@ class BasaltLatencyTB(BasaltTopTB):
             'm_aw': (d.m_axi_awvalid, d.m_axi_awready, None),
             'm_b': (d.m_axi_bvalid, d.m_axi_bready, None),
         }
-        for k in pairs:
+        # engine occupancy (the dirty stream's bound): the array write port,
+        # the victim copy engine's captures, the W channel
+        busy = {
+            'u_wp': (d.da_wr_en, None, None),
+            'u_vc': (d.u_victim.r_ce_cap, None, None),
+            'u_w': (d.s_axi_wvalid, d.s_axi_wready, None),
+        }
+        for k in list(pairs) + list(busy):
             self.ev[k] = []
         while True:
             await RisingEdge(d.aclk)
-            for k, (v, r, q) in pairs.items():
-                if int(v.value) and int(r.value) and (q is None or int(q.value)):
+            for k, (v, r, q) in list(pairs.items()) + list(busy.items()):
+                if int(v.value) and (r is None or int(r.value)) and (q is None or int(q.value)):
                     self.ev[k].append(self.now)
 
     def _mark(self):
@@ -180,6 +245,65 @@ class BasaltLatencyTB(BasaltTopTB):
             self._fail(f"wr_alloc_stream: expected {STREAM_N} AW / B, saw {len(aw)}/{len(b)}")
             return
         self.samples.setdefault('wr_alloc_stream', []).append({'aw_b_total': b[-1] - aw[0]})
+
+    async def run_dirty(self) -> bool:
+        sets = self.cache_kb * 1024 // (LINE * self.ways)
+        stride = sets * LINE
+        ss = [(17 + 9 * k) % sets for k in range(DIRTY_SETS)]
+        # the control: the same stream shape into cold sets, no victims
+        cs = [(101 + 7 * k) % sets for k in range(DIRTY_N)]
+        await self._steady('wr_clean_stream', [c * LINE for c in cs], 0)
+        # fill: WAYS dirty lines in each set, one at a time
+        for t in range(self.ways):
+            for st in ss:
+                await self._write(1, shape=('line', st * LINE + t * stride, 7, 3, INCR, CACHE_WB),
+                                  strb=0xFF)
+        await self._settle()
+        await self._settle()
+        lines = [ss[k % DIRTY_SETS] * LINE + (self.ways + k // DIRTY_SETS) * stride
+                 for k in range(DIRTY_N)]
+        if not await self._steady('wr_dirty_stream', lines, DIRTY_N):
+            return False
+        await self._readback()
+        return not self.errors and self.mismatches == 0
+
+    async def _steady(self, kind, lines, drains) -> bool:
+        await self._settle()
+        mark = self._mark()
+
+        async def writer(q):
+            for k in range(q, DIRTY_N, DIRTY_Q):
+                await self._write(1, shape=('line', lines[k], 7, 3, INCR, CACHE_WB), strb=0xFF)
+
+        tasks = [cocotb.start_soon(writer(q)) for q in range(DIRTY_Q)]
+        for t in tasks:
+            await t
+        await self._settle()
+        await self._settle()
+        aw, b = self._since(mark, 'aw'), self._since(mark, 'b')
+        maw, mb = self._since(mark, 'm_aw'), self._since(mark, 'm_b')
+        if len(aw) != DIRTY_N or len(b) != DIRTY_N:
+            self._fail(f"{kind}: expected {DIRTY_N} AW / B, saw {len(aw)}/{len(b)}")
+            return False
+        if len(maw) != drains or len(mb) != drains:
+            self._fail(f"{kind}: expected {drains} drains, saw {len(maw)} AW / {len(mb)} B")
+            return False
+        n = DIRTY_N - 1 - DIRTY_WARM
+        smp = {
+            'total': b[-1] - aw[0],
+            'per_line': round(100 * (b[-1] - b[DIRTY_WARM]) / n),
+            'slot': round(sum(y - x for x, y in zip(aw, b)) / DIRTY_N),
+        }
+        if drains:
+            smp['drain'] = round(sum(y - x for x, y in zip(maw, mb)) / DIRTY_N)
+        self.samples.setdefault(kind, []).append(smp)
+        lo, hi = b[DIRTY_WARM], b[-1]
+        occ = {k: sum(1 for t in self._since(mark, k) if lo < t <= hi) / (hi - lo)
+               for k in ('u_wp', 'u_vc', 'u_w')}
+        self.log.info("OCCUPANCY %s steady window %d cycles: array write port %.2f, "
+                      "victim copy %.2f, W channel %.2f"
+                      % (kind, hi - lo, occ['u_wp'], occ['u_vc'], occ['u_w']))
+        return True
 
     def table(self):
         rows = []

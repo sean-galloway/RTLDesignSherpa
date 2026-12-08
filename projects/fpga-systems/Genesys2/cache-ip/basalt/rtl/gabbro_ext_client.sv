@@ -36,8 +36,11 @@
 //     build sets them as defines of the same names (create_project.tcl, from
 //     the BASALT_* make variables). Without a define each takes this rig's
 //     default below: basalt_top's own, except
-//       - the victim buffer, 4 (TASK-002 perf pass, 2026-12-06: over-capacity
-//         write passes 13-19% faster for +97 LUTs; 4 is basalt's maximum);
+//       - the victim buffer, 8 (TASK-002 perf pass, 2026-12-06: 4 made
+//         over-capacity write passes 13-19% faster for +97 LUTs; TASK-004,
+//         2026-12-07: with the write following its victim's copy-out and the
+//         pipelined drain sequencer, 8 entries cover DRAM's write response
+//         and over-capacity passes reach 8.12 cycles a line);
 //       - 3 write slots (TASK-003: write passes reach the W channel's 8
 //         cycles a line where the region fits, -27..-29% over capacity, for
 //         +492 LUTs; a fourth slot adds only 1-3%).
@@ -56,7 +59,7 @@
 `define BASALT_MSHR_COUNT 8
 `endif
 `ifndef BASALT_VICTIM_DEPTH
-`define BASALT_VICTIM_DEPTH 4
+`define BASALT_VICTIM_DEPTH 8
 `endif
 `ifndef BASALT_WR_SLOTS
 `define BASALT_WR_SLOTS 3

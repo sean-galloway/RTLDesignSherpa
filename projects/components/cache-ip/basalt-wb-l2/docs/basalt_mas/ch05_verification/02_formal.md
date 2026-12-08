@@ -49,6 +49,7 @@
 | `ap_fence` | no array write to a `{set, way}` while a hit job naming it has not finished its array read |
 | `ap_fill_after_vic` | a fill never writes a way whose victim has not been copied out |
 | `ap_fill_ar_after_vic` | a fill AR is never issued before its victim is copied |
+| `ap_wr_after_vic` | a write slot's array write into an uncopied victim's `{set, way}` rewrites only a beat the copy-out has already read through port B (TASK-004: the write follows the copy-out beat by beat) |
 | `ap_mem_r_why` | behind the R skid, a fill beat waits only while the write slot holds the array write port |
 | `ap_mem_r_free` | at the port, a fill beat waits at most `FILL_BEATS` (8) consecutive cycles, except while a pass read longer than 8 beats holds memory R: from its AR until its last beat leaves the R skid (the recorded v1 limit, MAS 2.8; `cp_long_pass_hold` shows it) |
 | `ap_park_ovt` | an eligible read-table entry is passed by other read-table picks at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` = 6 times |
@@ -62,31 +63,33 @@ Not proven: the MSHR, victim and write-response time bounds (`ap_mshr_bound`, `a
 
 ## Tasks and results
 
-One run of every target at `WR_SLOTS` 3 (2026-12-07, flat md5 95d17942, harness md5 cfa199eb), each on freshly cleaned task directories, every target exit 0. k-induction is smtbmc bitwuzla at depth 4 (base case 0..3 plus a 4-step induction step); abc pdr is IC3. "PROVED" is unbounded. The unbounded tasks drop the memory read-data assumption, a wider environment, since no remaining property reads data.
+One run of every target at `WR_SLOTS` 3 after TASK-004 (2026-12-07, flat md5 26280707, harness md5 6c2eb7b4; the two cover tasks ran on e624ef89, which differs only in one helper-local variable name), each on freshly cleaned task directories. Every target exits 0 except the warm `cover`, which timed out; `cover_cold` reaches every cover. k-induction is smtbmc bitwuzla at depth 4 (base case 0..3 plus a 4-step induction step); abc pdr is IC3. "PROVED" is unbounded. The unbounded tasks drop the memory read-data assumption, a wider environment, since no remaining property reads data.
 
 | Task | Properties | Environment | Result |
 |---|---|---|---|
-| `init` | `ap_init_invalid` | cold | PASS, depth 22 (11 s) |
-| `p_proto` | protocol (14) | warm | PROVED, k-induction (458 s) |
-| `p_proto_exokay` | `ap_no_exokay` | warm | PROVED, abc pdr (212 s) |
-| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | PROVED, k-induction (498 s) |
-| `p_verr` | `ap_vict_err` | warm | PROVED, k-induction (355 s) |
-| `p_t3` | `ap_t3_order` | warm | PROVED, k-induction (474 s) |
-| `p_t5` | `ap_t5_*` (4) | warm | PROVED, k-induction (432 s) |
-| `p_dev` | `ap_dev_endpoint` | warm | PROVED, k-induction (387 s) |
-| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic` | warm | PROVED, k-induction (399 s) |
-| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PROVED, k-induction (441 s) |
-| `p_park` | `ap_park_ovt` | warm | PROVED, k-induction (436 s) |
-| `prove_cold` | every property but `ap_no_exokay` (53 asserts with helpers) | cold | PROVED, k-induction (417 s) |
-| `prove_cold_exokay` | `ap_no_exokay`, helper `ap_inv_resp` | cold | PROVED, k-induction (358 s) |
-| `cover` | 27 covers | warm | all reached; the deepest, a drain error, at step 44 (3707 s) |
-| `cover_cold` | 27 covers | cold | all reached within depth 64; the deepest, a drain error, at step 60 (1033 s) |
+| `init` | `ap_init_invalid` | cold | PASS, depth 22 (14 s) |
+| `p_proto` | protocol (14) | warm | PROVED, k-induction (453 s) |
+| `p_proto_exokay` | `ap_no_exokay` | warm | PROVED, abc pdr (85 s) |
+| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | PROVED, k-induction (369 s) |
+| `p_verr` | `ap_vict_err` | warm | PROVED, k-induction (393 s) |
+| `p_t3` | `ap_t3_order` | warm | PROVED, k-induction (360 s) |
+| `p_t5` | `ap_t5_*` (4) | warm | PROVED, k-induction (444 s) |
+| `p_dev` | `ap_dev_endpoint` | warm | PROVED, k-induction (373 s) |
+| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic`, `ap_wr_after_vic` | warm | PROVED, k-induction (365 s) |
+| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PROVED, k-induction (370 s) |
+| `p_park` | `ap_park_ovt` | warm | PROVED, k-induction (428 s) |
+| `prove_cold` | every property but `ap_no_exokay` (55 asserts with helpers) | cold | PROVED, k-induction (334 s) |
+| `prove_cold_exokay` | `ap_no_exokay`, helper `ap_inv_resp` | cold | PROVED, k-induction (381 s) |
+| `cover` | 28 covers | warm | TIMEOUT (5400 s, exit 8): 24 of 28 reached by step 29; the four missing (`cp_fill_stall`, `cp_long_pass_hold`, `cp_ovt_max`, `cp_vict_err`) were at warm steps 29 to 44 before TASK-004 and are reached by `cover_cold` |
+| `cover_cold` | 28 covers | cold | all reached within depth 64; the deepest, a drain error, at step 60 (1645 s) |
 
 : Table 5.3: Formal results
 
 `ap_fill_ar_after_vic` is stated to the MSHR contract (MAS 2.4): a fill's AR waits for its own victim's copy. A first form, "no victim job busy and uncopied at AR time", was reachable-false: the one victim entry can be re-reserved by another set's dirty line after this fill's victim was copied. That form was stricter than the contract, not an RTL fault.
 
 `ap_inv_resp` (no response-table buffer or upstream R skid beat holds EXOKAY) is the helper that closes `ap_no_exokay` from reset; the `MRAM_X` define maps the table's buffer to flops so the helper can name it.
+
+TASK-004 adds `ap_wr_after_vic` (with the helper `ap_inv_vce` and a ghost mask of the beats the copy-out has read) and the cover `cp_wr_follow` (a write into a line whose copy-out is still running; warm step 25). The run before TASK-004 (2026-12-07, flat 95d17942, harness cfa199eb) proved every group in 355 to 498 s and reached 27 of 27 covers in both tasks (warm deepest step 44, 3707 s; cold 1033 s). The warm `cover` ran alongside `cover_cold` and a mutant BMC this time; it is the one target without a clean result, and every cover it missed is reached cold.
 
 The two-slot run before TASK-003 (2026-12-05, flat 3f40dca2) proved every group in 81 to 126 s; the third slot costs about four times that per group. A slot mutant at `WR_SLOTS` 3 (slot 2 never seen as overlapping in `r_c_ovws_ws`) fails `ap_t5_ww` in `p_t5_bmc` at step 18 and `ap_inv_lkc` in `p_t5`'s induction, so the third slot's checks are not vacuous.
 
@@ -115,6 +118,8 @@ Every property was checked against a mutant of the flat (the RTL tree is never e
 | `ap_fence` | the write slot's array write ignores the fence | window, narrow | 28 |
 | `ap_fill_after_vic` | a fill AR issued without waiting for its victim | window | 28 |
 | `ap_fill_ar_after_vic` | a fill AR issued without waiting for its victim | window | 26 |
+| `ap_wr_after_vic` | the write's per-beat gate on the copy-out removed (TASK-004) | full (`p_fence_bmc`) | 24 |
+| `ap_wr_after_vic` | the gate off by one (a beat written in the cycle the copy-out reads it) | full (`p_fence_bmc`) | 24 |
 | `ap_mem_r_why` | a fill beat held during every lookup's second cycle | window | 13 |
 | `ap_mem_r_free` | fill beats held for the whole time the write slot is in W_ARR | window | 26 |
 | `ap_park_ovt` | the read-table pick always takes the lowest entry | window | 30 |

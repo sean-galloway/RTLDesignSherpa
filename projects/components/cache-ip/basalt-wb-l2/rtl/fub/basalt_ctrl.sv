@@ -209,6 +209,8 @@ module basalt_ctrl
     output logic [WAY_W-1:0]     rsv_way,
     input  logic [V-1:0]         vic_busy_i,
     input  logic [V-1:0]         vic_copied_i,
+    input  logic [VW-1:0]        vic_rd_e_i,
+    input  logic [BW:0]          vic_rd_n_i,
     input  logic [LINE_W-1:0]    vic_line_i [V],
     input  logic [SET_W-1:0]     vic_set_i  [V],
     input  logic [WAY_W-1:0]     vic_way_i  [V],
@@ -991,8 +993,17 @@ module basalt_ctrl
 
     logic          r_wp_prio;
     logic [3:0]    r_wp_cnt;
-    // only the slot whose beats are at the W buffer's head (r_wd) copies
-    wire           w_ws_wreq = (r_ws_st[r_wd] == W_ARR) && r_ws_go[r_wd] && w_wf_vld;
+    // only the slot whose beats are at the W buffer's head (r_wd) copies.
+    // An allocating write that evicted a dirty line follows the victim's
+    // copy out of the way beat by beat (basalt TASK-004): a beat is written
+    // only once the copy engine read that beat of the way on an earlier
+    // cycle, so the copy-out always reads the old data; once the victim is
+    // copied (r_ws_vh cleared) every beat may go.
+    wire [BW-1:0]  w_ws_beat = f_word(r_ws_addr[r_wd][BASALT_OFF_W-1 -: BW],
+                                      f_mask(r_ws_len[r_wd], r_ws_burst[r_wd]), r_ws_k[r_wd]);
+    wire           w_ws_vsafe = !r_ws_vh[r_wd] || vic_copied_i[r_ws_vi[r_wd]]
+                             || ((vic_rd_e_i == r_ws_vi[r_wd]) && ((BW+1)'(w_ws_beat) < vic_rd_n_i));
+    wire           w_ws_wreq = (r_ws_st[r_wd] == W_ARR) && r_ws_go[r_wd] && w_wf_vld && w_ws_vsafe;
     wire           w_gnt_ws  = w_ws_wreq && (r_wp_prio || !w_r_fill);
     wire           w_gnt_fill = w_r_fill && !w_gnt_ws;
     wire           w_ws_wlast = w_gnt_ws && (8'(r_ws_k[r_wd]) == r_ws_len[r_wd]);
@@ -1011,9 +1022,7 @@ module basalt_ctrl
     assign da_wr_en         = w_gnt_ws || w_fill_hs;
     assign da_wr_way_onehot = WAYS'(1) << (w_gnt_ws ? r_ws_way[r_wd] : r_m_way[w_r_m]);
     assign da_wr_addr       = w_gnt_ws
-                            ? {r_ws_set[r_wd], f_word(r_ws_addr[r_wd][BASALT_OFF_W-1 -: BW],
-                                                      f_mask(r_ws_len[r_wd], r_ws_burst[r_wd]),
-                                                      r_ws_k[r_wd])}
+                            ? {r_ws_set[r_wd], w_ws_beat}
                             : {r_m_set[w_r_m], r_m_beat[w_r_m]};
     assign da_wr_wdata      = w_gnt_ws ? w_wf_data : m_rdata;
     assign da_wr_be         = w_gnt_ws ? w_wf_strb : '1;
@@ -1120,13 +1129,12 @@ module basalt_ctrl
                 r_ws_way[q] <= (w_act == A_HIT) ? w_hway : w_vw;
                 r_ws_vh[q]  <= (w_act == A_ALLOC) && w_vdirty;
                 r_ws_vi[q]  <= w_v_idx;
-                // the copy may start at once when nothing holds it: no dirty
-                // victim to copy out first and no unfinished read-hit job on
-                // the {set, way} (the fence). Otherwise W_ARR sets go when
-                // they clear. Taking it here saves a cycle per write (the
-                // write stream's copy is the write port's bound).
-                r_ws_go[q]  <= !((w_act == A_ALLOC) && w_vdirty)
-                            && !f_fence(S, (w_act == A_HIT) ? w_hway : w_vw);
+                // the copy may start at once when no unfinished read-hit job
+                // holds the {set, way} (the fence); otherwise W_ARR sets go
+                // when it clears. A dirty victim does not hold go: the copy
+                // follows the victim's copy-out beat by beat (w_ws_vsafe;
+                // basalt TASK-004).
+                r_ws_go[q]  <= !f_fence(S, (w_act == A_HIT) ? w_hway : w_vw);
                 r_ws_k[q]   <= '0;
             end
             A_PASS: r_ws_st[q] <= W_ISSUE;
@@ -1291,9 +1299,12 @@ module basalt_ctrl
                     W_LOOK: if (w_ws_b && (r_lk_ws == WSW'(q))) ws_verdict(q);
                     W_WALK: if (w_ws_b && (r_lk_ws == WSW'(q))) ws_verdict(q);
                     W_ARR: begin
-                        if (!r_ws_go[q] && (!r_ws_vh[q] || vic_copied_i[r_ws_vi[q]])
-                                && !f_fence(r_ws_set[q], r_ws_way[q]))
+                        if (!r_ws_go[q] && !f_fence(r_ws_set[q], r_ws_way[q]))
                             r_ws_go[q] <= 1'b1;
+                        // the victim copied: drop the hold, so a later
+                        // re-reservation of the entry cannot stall this write
+                        if (r_ws_vh[q] && vic_copied_i[r_ws_vi[q]])
+                            r_ws_vh[q] <= 1'b0;
                         if (w_gnt_ws && (r_wd == WSW'(q))) begin
                             r_ws_k[q] <= r_ws_k[q] + BW'(1);
                             if (w_ws_wlast) begin

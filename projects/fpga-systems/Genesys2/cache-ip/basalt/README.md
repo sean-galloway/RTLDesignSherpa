@@ -101,4 +101,11 @@ the client's `GEOM` register). Over-capacity writes -13..-19%, fit writes
 -4.5%; three placements +0.565..+0.946 ns. Then basalt's third write slot
 (TASK-003, `build-gabbro/results/wrslots_2026-12-06/`, now this rig's
 default): fit write passes at the W channel's 8 cycles a line, over-capacity
-writes -27..-29%; three placements +0.831..+0.981 ns.
+writes -27..-29%; three placements +0.831..+0.981 ns. Then basalt TASK-004
+(`build-gabbro/results/dirty_2026-12-07/`): the allocating write follows its
+dirty victim's copy-out beat by beat, the copy engine streams back to back
+and the drain sequencer queues the next AW under the current W, with an
+8-entry victim buffer (now this rig's default): over-capacity write passes
+8.12 cycles a line (10.57 before), 0.96-1.01x the bypass; 30/30 rows, 0
+failed; three placements +0.230..+0.845 ns (the +0.230 path is gabbro's
+read-converter reset fanout, not basalt).

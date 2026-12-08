@@ -34,7 +34,7 @@
 //   Drain attributes: AWCACHE 1111, AWPROT 000, the rest zero, INCR,
 //   full width (MAS 3.2).
 // Parameters:
-//   V      -- victim entries (VICTIM_DEPTH), 1 to 4
+//   V      -- victim entries (VICTIM_DEPTH), 1 to 8
 //   AW, IW, UW, DW -- AXI widths (DW = 64); IW must hold V
 //   SET_W, WAY_W   -- array geometry
 //==============================================================================
@@ -67,6 +67,11 @@ module basalt_victim
     input  logic [WAY_W-1:0]     rsv_way,
     output logic [V-1:0]         vic_busy_o,
     output logic [V-1:0]         vic_copied_o,
+    // the entry the copy engine is reading and how many of its beats were
+    // presented on port B before this cycle (0 to 8; basalt TASK-004): an
+    // allocating write into the victim's way may write any beat below it
+    output logic [VW-1:0]        vic_rd_e_o,
+    output logic [BW:0]          vic_rd_n_o,
     output logic [LINE_W-1:0]    vic_line_o [V],
     output logic [SET_W-1:0]     vic_set_o  [V],
     output logic [WAY_W-1:0]     vic_way_o  [V],
@@ -134,16 +139,20 @@ module basalt_victim
     logic [SET_W-1:0]  r_set  [V];
     logic [WAY_W-1:0]  r_way  [V];
 
-    // reservation-order ring: [wr, cp) waiting for the copy, [cp, dr) copied
+    // reservation-order ring: [wr, cp) waiting for the copy, [cp, dr) copied.
+    // r_cpp, the copy engine's read pointer, passes an entry when its beat 7
+    // is presented, a cycle before r_cp (at that beat's capture), so the
+    // next line's beat 0 goes out in the capture cycle: 8 cycles a line, not
+    // 9 (basalt TASK-004)
     localparam int PW = VW + 1;
     logic [VW-1:0] r_ring [V];
-    logic [PW-1:0] r_wr, r_cp, r_dr;
+    logic [PW-1:0] r_wr, r_cp, r_dr, r_cpp;
     function automatic logic [PW-1:0] f_inc(input logic [PW-1:0] p);
         return (32'(p[VW-1:0]) == V - 1) ? {~p[PW-1], VW'(0)} : p + PW'(1);
     endfunction
-    wire w_copy_pend  = (r_cp != r_wr);
+    wire w_copy_pend  = (r_cpp != r_wr);
     wire w_drain_pend = (r_dr != r_cp);
-    wire [VW-1:0] w_cp_e = r_ring[r_cp[VW-1:0]];
+    wire [VW-1:0] w_cp_e = r_ring[r_cpp[VW-1:0]];
     wire [VW-1:0] w_dr_e = r_ring[r_dr[VW-1:0]];
 
     assign vic_busy_o   = r_busy;
@@ -162,11 +171,16 @@ module basalt_victim
     logic          r_ce_cap;
     logic [VW-1:0] r_ce_cap_e;
     logic [BW-1:0] r_ce_cap_k;
-    // one line at a time: present beats 0..7 of the head entry; the head
-    // advances at the capture of beat 7, so a new line starts only after it
-    wire           w_ce_go    = w_copy_pend && (r_ce_act || !r_ce_cap);
+    // present beats 0..7 of the read pointer's entry, back to back across
+    // lines: the read pointer advances as beat 7 goes out
+    wire           w_ce_go    = w_copy_pend;
     assign b_addr = {r_set[w_cp_e], r_ce_act ? r_ce_k : BW'(0)};
     assign b_way  = r_way[r_ce_cap_e];
+    // beats 0 .. r_ce_k-1 of the entry went out on earlier cycles; in the
+    // capture cycle after beat 7 all 8 have (r_copied follows a cycle later)
+    assign vic_rd_e_o = r_ce_act ? w_cp_e : r_ce_cap_e;
+    assign vic_rd_n_o = r_ce_act ? {1'b0, r_ce_k}
+                      : (r_ce_cap && (r_ce_cap_k == BW'(7))) ? (BW+1)'(8) : '0;
 
 `ifdef XILINX
     (* ram_style = "distributed" *)
@@ -178,19 +192,27 @@ module basalt_victim
     end
 
     // ------------------------------------------------------------------
-    // Sequencer: IDLE -> AW -> W -> IDLE
+    // Sequencer: an AW stage and a W stage with one burst queued between
+    // (basalt TASK-004). The next burst's AW goes out while the current
+    // burst's W beats run, so drains stream at 8 cycles a line, W in AW
+    // order. r_sq is the AW stage (IDLE / AW); r_wq_* the W queue: [0] the
+    // burst whose beats are on W, [1] the one after it.
     // ------------------------------------------------------------------
-    typedef enum logic [1:0] {SQ_IDLE = 2'd0, SQ_AW = 2'd1, SQ_W = 2'd2} sq_t;
+    typedef enum logic [1:0] {SQ_IDLE = 2'd0, SQ_AW = 2'd1} sq_t;
     sq_t           r_sq;
-    logic          r_sq_pass;      // the burst is the pass write
+    logic          r_sq_pass;      // the AW stage's burst is the pass write
     logic [VW-1:0] r_sq_e;
-    logic [BW-1:0] r_sq_k;
     logic          r_sq_turn;      // 1: the pass write goes first next tie
+    logic [1:0]    r_wq_v;
+    logic [1:0]    r_wq_pass;
+    logic [VW-1:0] r_wq_e [2];
+    logic [BW-1:0] r_w_k;          // the W stage's beat
 
     wire w_pick_pass = pw_valid && (!w_drain_pend || r_sq_turn);
     wire w_pick_vic  = w_drain_pend && !w_pick_pass;
 
-    assign m_awvalid  = (r_sq == SQ_AW);
+    // an AW is offered only when the W queue has a free place for it
+    assign m_awvalid  = (r_sq == SQ_AW) && !r_wq_v[1];
     assign m_awid     = r_sq_pass ? IW'(V) : IW'(r_sq_e);
     assign m_awaddr   = r_sq_pass ? pw_addr   : {r_line[r_sq_e], BASALT_OFF_W'(0)};
     assign m_awlen    = r_sq_pass ? pw_len    : 8'd7;
@@ -202,15 +224,17 @@ module basalt_victim
     assign m_awqos    = r_sq_pass ? pw_qos    : 4'b0000;
     assign m_awregion = r_sq_pass ? pw_region : 4'b0000;
     assign m_awuser   = r_sq_pass ? pw_user   : '0;
-    assign pw_take    = (r_sq == SQ_AW) && r_sq_pass && m_awready;
+    wire   w_aw_hs    = m_awvalid && m_awready;
+    assign pw_take    = w_aw_hs && r_sq_pass;
 
-    assign m_wvalid  = (r_sq == SQ_W) && (r_sq_pass ? pw_wvalid : 1'b1);
-    assign m_wdata   = r_sq_pass ? pw_wdata : vram[{r_sq_e, r_sq_k}];
-    assign m_wstrb   = r_sq_pass ? pw_wstrb : '1;
-    assign m_wlast   = r_sq_pass ? pw_wlast : (r_sq_k == BW'(7));
+    assign m_wvalid  = r_wq_v[0] && (r_wq_pass[0] ? pw_wvalid : 1'b1);
+    assign m_wdata   = r_wq_pass[0] ? pw_wdata : vram[{r_wq_e[0], r_w_k}];
+    assign m_wstrb   = r_wq_pass[0] ? pw_wstrb : '1;
+    assign m_wlast   = r_wq_pass[0] ? pw_wlast : (r_w_k == BW'(7));
     assign m_wuser   = '0;
-    assign pw_wready = (r_sq == SQ_W) && r_sq_pass && m_wready;
+    assign pw_wready = r_wq_v[0] && r_wq_pass[0] && m_wready;
     wire   w_w_hs    = m_wvalid && m_wready;
+    wire   w_w_done  = w_w_hs && m_wlast;
 
     assign m_bready  = 1'b1;
     wire   w_b_vic   = m_bvalid && (32'(m_bid) < V);
@@ -228,6 +252,7 @@ module basalt_victim
             r_copied   <= '0;
             r_wr       <= '0;
             r_cp       <= '0;
+            r_cpp      <= '0;
             r_dr       <= '0;
             r_ce_act   <= 1'b0;
             r_ce_k     <= '0;
@@ -237,8 +262,11 @@ module basalt_victim
             r_sq       <= SQ_IDLE;
             r_sq_pass  <= 1'b0;
             r_sq_e     <= '0;
-            r_sq_k     <= '0;
             r_sq_turn  <= 1'b0;
+            r_wq_v     <= '0;
+            r_wq_pass  <= '0;
+            r_wq_e     <= '{default: '0};
+            r_w_k      <= '0;
         end else begin
             if (rsv_valid) begin
                 r_busy[rsv_idx]   <= 1'b1;
@@ -253,34 +281,52 @@ module basalt_victim
                 r_ce_cap_k <= r_ce_act ? r_ce_k : '0;
                 r_ce_act   <= !(r_ce_act && (r_ce_k == BW'(7)));
                 r_ce_k     <= (r_ce_act ? r_ce_k : '0) + BW'(1);
+                if (r_ce_act && (r_ce_k == BW'(7)))
+                    r_cpp <= f_inc(r_cpp);
             end
             if (r_ce_cap && (r_ce_cap_k == BW'(7))) begin
                 r_copied[r_ce_cap_e] <= 1'b1;
                 r_cp                 <= f_inc(r_cp);
             end
 
-            // sequencer
-            case (r_sq)
-                SQ_IDLE: begin
-                    if (w_pick_pass || w_pick_vic) begin
-                        r_sq      <= SQ_AW;
-                        r_sq_pass <= w_pick_pass;
-                        r_sq_e    <= w_dr_e;
-                        r_sq_k    <= '0;
-                        if (pw_valid && w_drain_pend)
-                            r_sq_turn <= !w_pick_pass;
-                        if (w_pick_vic)
-                            r_dr <= f_inc(r_dr);
-                    end
+            // AW stage: pick the next burst when the stage is empty
+            if (r_sq == SQ_IDLE) begin
+                if (w_pick_pass || w_pick_vic) begin
+                    r_sq      <= SQ_AW;
+                    r_sq_pass <= w_pick_pass;
+                    r_sq_e    <= w_dr_e;
+                    if (pw_valid && w_drain_pend)
+                        r_sq_turn <= !w_pick_pass;
+                    if (w_pick_vic)
+                        r_dr <= f_inc(r_dr);
                 end
-                SQ_AW: if (m_awready) r_sq <= SQ_W;
-                default: begin
-                    if (w_w_hs) begin
-                        r_sq_k <= r_sq_k + BW'(1);
-                        if (m_wlast) r_sq <= SQ_IDLE;
-                    end
+            end else if (w_aw_hs) begin
+                r_sq <= SQ_IDLE;
+            end
+
+            // W queue: the AW'd burst joins behind the one on W (if any);
+            // the head leaves at its WLAST
+            if (w_w_hs)
+                r_w_k <= w_w_done ? '0 : r_w_k + BW'(1);
+            if (w_w_done) begin
+                // shift: [1] -> [0]; an AW this cycle lands in [0] or [1]
+                r_wq_v[0]    <= r_wq_v[1] || w_aw_hs;
+                r_wq_pass[0] <= r_wq_v[1] ? r_wq_pass[1] : r_sq_pass;
+                r_wq_e[0]    <= r_wq_v[1] ? r_wq_e[1]    : r_sq_e;
+                r_wq_v[1]    <= r_wq_v[1] && w_aw_hs;
+                r_wq_pass[1] <= r_sq_pass;
+                r_wq_e[1]    <= r_sq_e;
+            end else if (w_aw_hs) begin
+                if (!r_wq_v[0]) begin
+                    r_wq_v[0]    <= 1'b1;
+                    r_wq_pass[0] <= r_sq_pass;
+                    r_wq_e[0]    <= r_sq_e;
+                end else begin
+                    r_wq_v[1]    <= 1'b1;
+                    r_wq_pass[1] <= r_sq_pass;
+                    r_wq_e[1]    <= r_sq_e;
                 end
-            endcase
+            end
 
             if (w_b_vic)
                 r_busy[m_bid[VW-1:0]] <= 1'b0;

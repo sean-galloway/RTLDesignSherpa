@@ -1,7 +1,7 @@
 # TASK-004: investigate restructuring the write path to reach 8 cycles a line
 
 **Priority:** P3
-**Status:** open
+**Status:** active (2026-12-07)
 **Owner:** TBD
 
 Filed 2026-12-06 from basalt ISSUE-006, by the Micro Architect's decision:
@@ -93,3 +93,113 @@ Not in scope here but seen in the same rows: over-capacity reads after the
 write pass (rd2) are 1.35-1.46x the bypass (1m d4: 196,646 counter /
 678,942 fixed against 145,994 / 464,699). That is the read path, with dirty
 victims copied out before each fill, and a candidate for its own item.
+
+## Result (2026-12-07, steps 1-4 of the recommendation)
+
+The Micro Architect approved steps 1-4 on 2026-12-07. The trace confirmed
+the model, and it showed three serial handoffs that parameters alone cannot
+remove. Fixing those in the RTL reached the W bound over capacity at
+3 slots, so a 4th slot and options (d)/(e) were not needed.
+
+**1. Measurement.** `test_basalt_latency` gained a dirty-victim stream
+(`run_dirty`, `cocotb_test_basalt_dirty_stream`). It runs a clean control
+stream, fills WAYS dirty lines in 4 sets, then runs 64 allocating writes
+that each evict a dirty line. There are 18 cells: WR_SLOTS {2,3,4} x
+VICTIM_DEPTH {2,4,8} x memory delay {1,16}. Each cell has exact expected
+values for total cycles, cycles a line, and slot and drain occupancy. The
+trace (busy events on the array write port, copy capture and memory W)
+gave:
+- A dirty write held its slot about 30 cycles. 3 slots therefore gave
+  10.36 a line.
+- The copy engine took 9 cycles a line: 8 beats plus a capture bubble.
+- The drain sequencer took 10 cycles a burst: IDLE, then AW, then 8 W.
+- With DRAM's B latency added, a victim entry's lifetime bounds a 4-entry
+  buffer.
+
+**2-3. RTL (basalt_ctrl, basalt_victim, basalt_top).**
+- **The write copy follows the victim's copy-out beat by beat.**
+  - A dirty victim no longer holds `r_ws_go`.
+  - The slot's array write of beat b waits until the copy-out has read
+    beat b through port B. `basalt_victim` exports this as `vic_rd_e` /
+    `vic_rd_n`; `w_ws_vsafe` in `basalt_ctrl` gates on it.
+  - A dirty write's slot time drops from 30 to 21 cycles.
+- **The copy engine runs back to back.** A separate read pointer,
+  `r_cpp`, advances on beat 7, which removes the capture bubble. The
+  engine now takes 8 cycles a line.
+- **The drain sequencer is pipelined.** An AW stage feeds a 2-place W
+  queue, so the next AW is issued under the current burst's W beats.
+- **VICTIM_DEPTH range 1..8.** PRD D7 is widened to 1..8; the check in
+  `basalt_top` now accepts 1..8.
+
+**Sim, dirty stream, cycles a line (exact, at memory delay 1 / 16):**
+
+| Build | md 1 | md 16 |
+|---|---|---|
+| before, 3 slots victim 4 | 10.36 | 10.36 |
+| before, 4 slots victim 8 | 9.19 | 9.51 |
+| after, 3 slots victim 4 | 8.00 | 10.11 |
+| after, 3 slots victim 8 | 8.00 | 8.00 |
+| clean control | 8.00 | 8.00 |
+
+The one-at-a-time latencies are unchanged. The basalt func regression is
+58/58 (40 earlier cells plus 18 new dirty cells), rc=0.
+
+**Formal (FWS 3, V 1).**
+- New property `ap_wr_after_vic` in p_fence: a slot's array write into an
+  uncopied victim's `{set, way}` rewrites only a beat that the copy-out
+  has already read. It uses helper `ap_inv_vce` and a ghost mask of the
+  beats read.
+- New cover `cp_wr_follow` (warm step 25).
+- The drain-queue invariants were rewritten.
+- All ten prove groups PROVED (85-453 s). prove_cold (55 asserts, 334 s),
+  prove_cold_exokay (381 s) and init (14 s) also PASS.
+- cover_cold reached 28/28 (1645 s).
+- The warm cover TIMED OUT at 24/28. It ran alongside cover_cold and a
+  mutant BMC. The four covers it missed are all reached cold.
+- Mutants:
+  - Gate forced open: fails `ap_wr_after_vic` at BMC step 24 and in
+    induction.
+  - Gate off by one: fails at BMC step 24 and in induction.
+  - Drain AW guard removed: equivalent at V 1 (p_proto PROVED). The
+    func regression kills it (2 of 58 cells fail).
+
+**Board (Genesys2, 3 slots,** `build-gabbro/results/dirty_2026-12-07/`**).**
+Both builds passed 30/30 rows with 0 failures. Over-capacity write passes,
+cycles a line:
+
+| Row | before (v4) | t4 v4 | t4 v8 | bypass |
+|---|---|---|---|---|
+| 256k d4 / d16 | 9.48 / 9.47 | 9.04 / 9.04 | 8.07 / 8.07 | 8.44 / 8.01 |
+| 1m d4 / d16 | 10.57 / 10.57 | 9.81 / 9.81 | 8.12 / 8.12 | 8.43 / 8.00 |
+
+- With victim 8, basalt runs at 0.96-1.01x the bypass over capacity.
+- Victim-full events at 1m d4 fall from 10,411 lines (v4) to 187 (v8).
+- Fit rows and every read pass are unchanged.
+
+**Area and timing.**
+- The RTL change is area-neutral: t4 v4 is 9,313 LUT / 5,946 FF against
+  9,323 / 5,936 before.
+- Victim 8 costs +367 LUT (9,680 / 6,163).
+- t4 v8 met timing at 100 MHz with the 0.2 ns budget over three
+  placements:
+  - AltSpreadLogic_high: WNS +0.230, WHS +0.015. The worst path is
+    gabbro's reset fanout; no basalt path is among the 20 worst.
+  - Explore: +0.737.
+  - ExtraNetDelay_high: +0.845.
+
+**Recommendation and what the rig adopts.**
+- Keep the three RTL changes.
+- `gabbro_ext_client` defaults to 3 write slots with VICTIM_DEPTH 8. The
+  bitstream is kept in the results dir.
+- WR_SLOTS 4 is not needed for this goal. It stays a supported value
+  (sim and board only).
+- (d) and (e) are not needed: 8 cycles a line is reached without them.
+- (f) and (g) are dropped.
+
+**Still open, and out of scope here:** over-capacity reads after the write
+pass (rd2) are unchanged at 1.35-1.46x the bypass. That gap is the read
+path and is a candidate for its own item.
+
+Left active for the Micro Architect's confirmation of the adopted geometry:
+3 slots with victim 8, where the approved step 2 named 4 slots with
+victim 8.

@@ -170,6 +170,11 @@ module formal_basalt_top (
     logic [1:0] x_f_rid;
     logic       x_rsv_valid;
     logic [25:0] x_rsv_line;
+    // the victim copy engine (basalt TASK-004): data-array port B's address,
+    // the engine's present / capture registers
+    logic [6:0] x_b_addr;
+    logic       x_ce_act, x_ce_cap;
+    logic [2:0] x_ce_k, x_ce_cap_k;
 `ifdef PROVE_IND
     // exposed internals read only by the helper invariants
     logic [13:0] x_cnt_ev;          // basalt_counters' event register
@@ -186,9 +191,12 @@ module formal_basalt_top (
     logic [FWW-1:0] x_wa, x_ww, x_wd, x_wb;  // write-slot pointers
     logic [FWS-1:0] x_w_lastin;
     logic [1:0]  x_ws_id [FWS];
-    logic [1:0]  x_sq;                       // victim sequencer: 0 idle, 1 AW, 2 W
+    logic [1:0]  x_sq;                       // victim sequencer's AW stage: 0 idle, 1 AW
     logic        x_sq_pass, x_sq_e, x_ring0;
+    logic [1:0]  x_wq_v, x_wq_pass;          // its W queue: [0] on W, [1] next (TASK-004)
+    logic [1:0]  x_wq_ev;                    // their entries, packed by sv2v: [1] is entry 0
     logic [1:0]  x_vwr, x_vcp, x_vdr;        // victim ring pointers
+    logic [1:0]  x_cpp;                      // the copy engine's read pointer (TASK-004)
     logic [63:0] x_awsk [2];                 // master-wr AW skid slots (ID [63:62])
     logic [63:0] x_arsk [2];                 // master-rd AR skid slots (ID [63:62])
     logic [69:0] x_rsk  [4];                 // master-rd R skid slots (ID [69:68], RLAST [1])
@@ -333,7 +341,9 @@ module formal_basalt_top (
         .f_rvalid(x_f_rvalid), .f_rready(x_f_rready), .f_rid(x_f_rid), .f_rlast(x_f_rlast),
         .\u_ctrl.w_pick (x_pick), .\u_ctrl.w_pick_kind (x_pick_kind), .\u_ctrl.w_rt_e (x_rt_e),
         .elig(x_elig), .\u_rtab.r_vld (x_rt_vld), .ev_fallback(x_fallback),
-        .rsv_valid(x_rsv_valid), .rsv_line(x_rsv_line)
+        .rsv_valid(x_rsv_valid), .rsv_line(x_rsv_line),
+        .b_addr(x_b_addr), .\u_victim.r_ce_act (x_ce_act), .\u_victim.r_ce_cap (x_ce_cap),
+        .\u_victim.r_ce_k (x_ce_k), .\u_victim.r_ce_cap_k (x_ce_cap_k)
 `ifdef PROVE_IND
         , .\u_cnt.r_ev (x_cnt_ev)
         , .\u_rtab.u_ar_skid.r_data_count (x_sk_cnt[0])
@@ -380,6 +390,10 @@ module formal_basalt_top (
         , .\u_victim.r_wr (x_vwr)
         , .\u_victim.r_cp (x_vcp)
         , .\u_victim.r_dr (x_vdr)
+        , .\u_victim.r_cpp (x_cpp)
+        , .\u_victim.r_wq_v (x_wq_v)
+        , .\u_victim.r_wq_pass (x_wq_pass)
+        , .\u_victim.r_wq_e (x_wq_ev)
         , .\u_mwr.aw_channel.r_data[0] (x_awsk[0])
         , .\u_mwr.aw_channel.r_data[1] (x_awsk[1])
         , .\u_mrd.ar_channel.r_data[0] (x_arsk[0])
@@ -1006,6 +1020,20 @@ module formal_basalt_top (
     // the victim entry was reserved for A's line in the previous cycle
     logic r_rsv_a = 1'b0;
     always_ff @(posedge clk) r_rsv_a <= aresetn && x_rsv_valid && (x_rsv_line == LA);
+
+    // the victim's copy-out, beat by beat (TASK-004): g_vrd[b] once port B
+    // has read beat b of the victim's set for its capture (the address
+    // seen at the port a cycle before the capture); cleared at the
+    // reservation. A write into the victim's way may only follow it.
+    logic [6:0] r_bad_d;
+    logic [7:0] g_vrd;
+    always_ff @(posedge clk) begin
+        r_bad_d <= x_b_addr;
+        if (!aresetn || x_rsv_valid)
+            g_vrd <= '0;
+        else if (x_ce_cap && (r_bad_d[6:3] == x_vic_set))
+            g_vrd[r_bad_d[2:0]] <= 1'b1;
+    end
     always_ff @(posedge clk) begin
         if (!aresetn) begin
             g_held <= 2'b00; g_dirty <= 2'b00; g_vpend <= 1'b0;
@@ -1238,19 +1266,28 @@ module formal_basalt_top (
         if ((x_vwr != x_vdr) && x_ring0) w_mwr_why[7] = 1'b1;
         // copied exactly when the copy pointer has passed the reservation
         if (x_vic_busy && (x_vic_copied != (x_vwr == x_vcp))) w_mwr_why[7] = 1'b1;
-        if (x_sq == 2'd3) w_mwr_why[8] = 1'b1;
+        if (x_sq[1]) w_mwr_why[8] = 1'b1;
         if ((x_sq != 2'd0) && !x_sq_pass && x_sq_e) w_mwr_why[9] = 1'b1;
+        for (int k = 0; k < 2; k++)
+            if (x_wq_v[k] && !x_wq_pass[k] && x_wq_ev[1 - k]) w_mwr_why[9] = 1'b1;
         // the pass write's sequencer phase matches its slot
         if ((x_sq == 2'd1) && x_sq_pass && !((x_ws_st[x_wd] == 3'd4) && (n_memb == 3'd0)))
             w_mwr_why[10] = 1'b1;
-        if ((x_sq == 2'd2) && x_sq_pass && (x_ws_st[x_wd] != 3'd5)) w_mwr_why[11] = 1'b1;
+        for (int k = 0; k < 2; k++)
+            if (x_wq_v[k] && x_wq_pass[k] && (x_ws_st[x_wd] != 3'd5)) w_mwr_why[11] = 1'b1;
+        // the W queue fills from [0]; its bursts and the AW stage's are
+        // distinct IDs (one per ID in flight)
+        if (x_wq_v[1] && !x_wq_v[0]) w_mwr_why[12] = 1'b1;
+        if ((x_wq_v == 2'b11) && (x_wq_pass[0] == x_wq_pass[1])) w_mwr_why[12] = 1'b1;
+        for (int k = 0; k < 2; k++)
+            if ((x_sq == 2'd1) && x_wq_v[k] && (x_wq_pass[k] == x_sq_pass)) w_mwr_why[13] = 1'b1;
     end
 
     // memory W order: the harness's queue (r_wq) holds exactly the IDs whose
     // AW memory took and whose WLAST it has not; the bursts owing W beats at
     // the port are those plus the AWs in the AW skid, in AW order; every one
     // of them the sequencer has finished has its WLAST beat in the W skid,
-    // and the one it is still sending is the youngest
+    // and those still in its W queue (TASK-004) are the youngest, in order
     logic [7:0] w_wq_why;
     logic       w_wq_ok;
     assign w_wq_ok = (w_wq_why == '0);
@@ -1269,11 +1306,26 @@ module formal_basalt_top (
         n_last = '0;
         for (int k = 0; k < 4; k++)
             n_last = n_last + 3'((4'(k) < x_sk_cnt[5]) && x_wsk[k][1]);
-        if (n_last != n_l - 3'(x_sq == 2'd2)) w_wq_why[3] = 1'b1;
-        // the youngest burst owing W
-        last_id = (x_sk_cnt[4] == 4'd2) ? x_awsk[1][62] : (x_sk_cnt[4] == 4'd1) ? x_awsk[0][62]
-                : (r_wq_n == 2'd2) ? r_wq[1] : r_wq[0];
-        if ((x_sq == 2'd2) && ((n_l == 3'd0) || (last_id != x_sq_pass))) w_wq_why[4] = 1'b1;
+        if (n_last != n_l - 3'(x_wq_v[0]) - 3'(x_wq_v[1])) w_wq_why[3] = 1'b1;
+        // the bursts owing W in AW order: r_wq, then the AW skid
+        begin
+            logic l [4];
+            for (int i = 0; i < 4; i++) begin
+                if (3'(i) < 3'(r_wq_n))
+                    l[i] = r_wq[i % 2];
+                else if (3'(i) - 3'(r_wq_n) == 3'd0)
+                    l[i] = x_awsk[0][62];
+                else
+                    l[i] = x_awsk[1][62];
+            end
+            last_id = (n_l == 3'd0) ? 1'b0 : l[n_l - 3'd1];
+            if (x_wq_v[1]) begin
+                if ((n_l < 3'd2) || (last_id != x_wq_pass[1]) || (l[n_l - 3'd2] != x_wq_pass[0]))
+                    w_wq_why[4] = 1'b1;
+            end else if (x_wq_v[0]) begin
+                if ((n_l == 3'd0) || (last_id != x_wq_pass[0])) w_wq_why[4] = 1'b1;
+            end
+        end
     end
 
     // basalt_pkg's burst shape functions, restated for the helpers
@@ -1612,7 +1664,7 @@ module formal_basalt_top (
             if ((x_m_busy != 2'b00) || (x_rs_st != 2'd0)
                 || x_vic_busy || x_lk_b || x_lk_c || (x_rt_vld != 3'b000) || (r_uw_open != '0)
                 || r_mr_act[0] || r_mr_act[1] || r_mr_act[2] || r_mw_act[0] || r_mw_act[1]
-                || x_ar_vld || (x_sq != 2'd0) || !x_wb_empty || g_vpend || (r_wq_n != 2'd0)
+                || x_ar_vld || (x_sq != 2'd0) || (x_wq_v != 2'b00) || !x_wb_empty || g_vpend || (r_wq_n != 2'd0)
                 || (x_sk_cnt[2] != 4'd0) || (x_sk_cnt[3] != 4'd0) || (x_sk_cnt[4] != 4'd0)
                 || (x_sk_cnt[5] != 4'd0) || (x_sk_cnt[6] != 4'd0) || (x_sk_cnt[1] != 4'd0)) w_cold_ok = 1'b0;
             if ((x_tg_mask != 2'b00) && !((x_tg_mask == 2'b11) && !x_tg_valid
@@ -1881,8 +1933,9 @@ module formal_basalt_top (
     // the fence and the victim copy: an MSHR past its victim job, or a
     // write slot allowed to write (go), has no hit job naming its {set,
     // way}; a victim entry not yet copied shares its {set, way} only with
-    // the MSHR or write slot whose verdict evicted it, which has not passed
-    // its victim job yet
+    // the MSHR whose verdict evicted it, before its victim job, or the
+    // write slot that evicted it, still holding it (vh; its beats follow
+    // the copy-out, TASK-004)
     logic [7:0] w_fen_why;
     logic       w_fen_ok;
     assign w_fen_ok = (w_fen_why == '0);
@@ -1903,7 +1956,7 @@ module formal_basalt_top (
                     w_fen_why[2] = 1'b1;
             for (int q = 0; q < FWS; q++)
                 if ((x_ws_st[q] == 3'd3) && (x_ws_set[q] == x_vic_set) && (x_ws_way[q] == x_vic_way)
-                    && !(x_ws_vh[q] && !x_ws_go[q]))
+                    && !x_ws_vh[q])
                     w_fen_why[3] = 1'b1;
             // its way is invalid (an end-point walk's eviction) or holds the
             // evicting owner's line
@@ -1919,6 +1972,45 @@ module formal_basalt_top (
                 if (ent[23] && !own) w_fen_why[4] = 1'b1;
             end
         end
+    end
+
+    // the victim copy engine (TASK-004; V = 1): the read pointer is ahead of
+    // the copied pointer only in beat 7's capture cycle; a presenting
+    // engine works on the reserved, uncopied entry with its capture one
+    // beat behind; every capture is of the victim's set at the captured
+    // beat; g_vrd is exactly the beats captured so far; a write slot in
+    // W_ARR holding its victim (vh) holds the busy entry (index 0) on its
+    // {set, way}
+    logic [7:0] w_vce_why;
+    logic       w_vce_ok;
+    assign w_vce_ok = (w_vce_why == '0);
+    always_comb begin
+        logic [7:0] vmask;
+        w_vce_why = '0;
+        if (x_cpp[0]) w_vce_why[0] = 1'b1;
+        if ((x_cpp != x_vcp) != (x_ce_cap && (x_ce_cap_k == 3'd7))) w_vce_why[1] = 1'b1;
+        if (x_ce_act && (!x_vic_busy || x_vic_copied || (x_cpp == x_vwr) || (x_ce_k == 3'd0)
+                         || !x_ce_cap || (x_ce_cap_k != x_ce_k - 3'd1)))
+            w_vce_why[2] = 1'b1;
+        if (x_ce_cap && !x_ce_act && (x_ce_cap_k != 3'd7)) w_vce_why[3] = 1'b1;
+        if (x_ce_cap && (!x_vic_busy || x_vic_copied || (r_bad_d != {x_vic_set, x_ce_cap_k})))
+            w_vce_why[4] = 1'b1;
+        vmask = x_ce_act ? ((8'd1 << (x_ce_k - 3'd1)) - 8'd1) : x_ce_cap ? 8'h7f : 8'h00;
+        if (x_vic_busy && !x_vic_copied && (g_vrd != vmask)) w_vce_why[5] = 1'b1;
+        if (!x_ce_act && !x_ce_cap && (x_ce_k != 3'd0)) w_vce_why[6] = 1'b1;
+        for (int q = 0; q < FWS; q++)
+            if ((x_ws_st[q] == 3'd3) && x_ws_vh[q]
+                && (!x_vic_busy || x_ws_vi[q] || (x_vic_set != x_ws_set[q]) || (x_vic_way != x_ws_way[q])
+                    // an allocation: a whole line, INCR from beat 0 or WRAP 8
+                    || (x_ws_len[q] != 8'd7) || ((x_ws_burst[q] != 2'd2) && (x_ws_addr[q][5:3] != 3'd0))))
+                w_vce_why[7] = 1'b1;
+        // ... and every beat it has written (a whole line from its start
+        // beat, INCR or WRAP 8) the copy-out had read
+        for (int q = 0; q < FWS; q++)
+            if ((x_ws_st[q] == 3'd3) && x_ws_vh[q] && x_vic_busy && !x_vic_copied)
+                for (int i = 0; i < 8; i++)
+                    if ((3'(i) < x_ws_k[q]) && !g_vrd[3'(x_ws_addr[q][5:3] + 3'(i))])
+                        w_vce_why[7] = 1'b1;
     end
 
     // memory R stalls: r_blk counts the consecutive cycles a fill beat at
@@ -2051,7 +2143,8 @@ module formal_basalt_top (
                 if ((x_wd != FWW'(q)) && (r_cons[q] != 5'd0) && (8'(r_cons[q]) != r_uw_len[q] + 8'd1))
                     w_wbuf_why[10] = 1'b1;
                 if (x_ws_st[q] == 3'd5) begin
-                    if (((x_sq == 2'd2) && x_sq_pass) != (8'(r_cons[q]) != r_uw_len[q] + 8'd1))
+                    if (((x_wq_v[0] && x_wq_pass[0]) || (x_wq_v[1] && x_wq_pass[1]))
+                        != (8'(r_cons[q]) != r_uw_len[q] + 8'd1))
                         w_wbuf_why[11] = 1'b1;
                     if ((8'(r_cons[q]) != r_uw_len[q] + 8'd1)
                         && ((x_wd != FWW'(q)) || (r_mw_act[1] && r_mw_wdone[1])
@@ -2226,6 +2319,13 @@ module formal_basalt_top (
         if (x_da_en && !x_gnt_ws && x_vic_busy && !x_vic_copied
             && (x_vic_set == x_da_addr[6:3]))
             ap_fill_after_vic: assert(!x_da_way[x_vic_way]);
+        // TASK-004: a write slot's array write into an uncopied victim's
+        // {set, way} only rewrites a beat the copy-out has already read
+        // (on an earlier cycle: captured, or captured this cycle)
+        if (x_gnt_ws && x_vic_busy && !x_vic_copied && x_da_way[x_vic_way]
+            && (x_vic_set == x_da_addr[6:3]))
+            ap_wr_after_vic: assert(g_vrd[x_da_addr[2:0]]
+                                    || (x_ce_cap && (r_bad_d == x_da_addr)));
         // MAS 2.4 / 5.2: a fill AR is never issued before ITS victim is
         // copied (with one victim entry the entry may already hold the next
         // eviction's line; that is not this fill's victim)
@@ -2303,6 +2403,8 @@ module formal_basalt_top (
         ap_inv_dev:  assert(w_dev_ok);
         // no hit job on a way being written; an uncopied victim's way belongs only to its evicting owner, before its victim job
         ap_inv_fen:  assert(w_fen_ok);
+        // the victim copy engine's pointers and beats, and the beats the copy-out has read (TASK-004)
+        ap_inv_vce:  assert(w_vce_ok);
         // a refused run of fill beats is one write piece (<= 8); a port stall is bounded by the last cycle's run
         ap_inv_fst:  assert(w_fst_ok);
         // an MSHR past its victim job has seen its own victim copied
@@ -2340,6 +2442,10 @@ module formal_basalt_top (
         cp_ws_two:     cover((x_ws_st[0] != 3'd0) && (x_ws_st[1] != 3'd0));
         cp_ws_all:     cover(w_ws_all);
         cp_ws_wrap:    cover(s_b_hs && (h_wb == FWW'(FWS - 1)));
+        // TASK-004: an allocating write's beat goes into its victim's way
+        // while the victim is still being copied out
+        cp_wr_follow:  cover(x_gnt_ws && x_vic_busy && !x_vic_copied && x_da_way[x_vic_way]
+                             && (x_vic_set == x_da_addr[6:3]));
         cp_take_ep:    cover(x_act == 4'd5);
         cp_wait:       cover(x_act == 4'd1);
         cp_walk_clean: cover(x_act == 4'd6);

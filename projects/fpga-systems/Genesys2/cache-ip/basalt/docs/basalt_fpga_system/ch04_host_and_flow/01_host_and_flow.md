@@ -277,6 +277,36 @@ Over capacity writes run 27-29% faster. Depth-1 writes and every read pass
 are unchanged. The fourth slot adds 1-3% over capacity only, so the rig
 builds 3.
 
+### Writes that evict dirty lines (2026-12-07)
+
+basalt TASK-004 removed three serial costs from an allocating write that
+evicts a dirty line: the write now follows its victim's copy-out beat by
+beat instead of waiting for the whole copy, the copy engine streams lines
+back to back, and the drain sequencer queues the next AW under the current
+W beats (basalt MAS 2.6, 2.7). Built at 3 write slots with victim 4 and 8,
+each on a fresh programming: all four sequences pass, 30/30 rows, 0 failed
+rows (`build-gabbro/results/dirty_2026-12-07/`).
+
+| Rows (cycles a line) | Before (victim 4) | TASK-004, victim 4 | TASK-004, victim 8 | Bypass |
+|---|---|---|---|---|
+| Over-capacity write pass (256k, d4) | 9.48 | 9.04 | 8.07 | 8.44 |
+| Over-capacity write pass (256k, d16) | 9.47 | 9.04 | 8.07 | 8.01 |
+| Over-capacity write pass (1m, d4) | 10.57 | 9.81 | 8.12 | 8.43 |
+| Over-capacity write pass (1m, d16) | 10.57 | 9.81 | 8.12 | 8.00 |
+| Over-capacity write pass (1m, d1) | 33.75 | 25.88 | 25.88 | 28.36 |
+
+: basalt's over-capacity write passes after TASK-004
+
+With 4 entries the victim buffer bounds the new path (victim-full on 10,411
+of 16,384 lines at 1m d4); with 8 the write pass sits at the W channel's
+bound, 0.96-1.01x the bypass, and victim-full drops to 187. The fit rows and
+every read pass are unchanged. The rig builds victim 8: basalt 9,680 LUT /
+6,163 FF against 9,313 / 5,946 at victim 4 (the RTL change itself is
+area-neutral). Three placements at victim 8: AltSpreadLogic_high WNS +0.230
+(the board bitstream; that path is gabbro's read-converter reset fanout,
+basalt's own paths are not among the 20 worst), Explore +0.737, ExtraNetDelay_high
++0.845 ns; WHS +0.015 / +0.042 / +0.049; 0 failing endpoints.
+
 Rows, CSV and logs: `build-gabbro/results/basalt_ab_board_2026-12-06_20261206_185252.json`,
 `build-gabbro/results/board_2026-12-06/` (`csv/`, `smoke.log`, `ab.log`,
 the leveling result).

@@ -26,7 +26,8 @@ MERGE / ALLOC / PASS.
 
 Environment (set by the runner): SEED, TEST_LEVEL, TEST_PROFILE, TEST_MIX,
 TEST_CACHE_KB, TEST_WAYS, TEST_OPS, TEST_READERS, TEST_WRITERS, TEST_IDS, TEST_SPAN_KB,
-TEST_MON_READY (the MonBus ready probability; default the profile's).
+TEST_MON_READY (the MonBus ready probability; default the profile's), TEST_MEM_DELAY
+(memory's response delay; default the profile's).
 """
 import os
 import random
@@ -164,14 +165,17 @@ class BasaltTopTB(TBBase):
         dut.mon_cfg_addr_win_low.value = 0
         dut.mon_cfg_addr_win_high.value = 0
         prof = self.PROFILES[self.profile]
+        # TEST_MEM_DELAY: memory's response delay in place of the profile's
+        # (the latency probe's dirty stream runs at a DRAM-like delay)
+        mem_delay = int(os.environ.get('TEST_MEM_DELAY', '') or prof['mem_delay'])
         kw = dict(data_width=64, addr_width=32, id_width=8, user_width=1)
         ooo = self.profile != 'fast'
         self.m_rd = AXI4SlaveRead(dut, dut.aclk, 'm_axi_', log=self.log, ifc_name='mem',
                                   memory_model=self.mem, interleave_r=ooo,
-                                  enable_ooo=ooo, response_delay=prof['mem_delay'], **kw)
+                                  enable_ooo=ooo, response_delay=mem_delay, **kw)
         self.m_wr = AXI4SlaveWrite(dut, dut.aclk, 'm_axi_', log=self.log, ifc_name='mem',
                                    memory_model=self.mem, enable_ooo=ooo,
-                                   response_delay=prof['mem_delay'], **kw)
+                                   response_delay=mem_delay, **kw)
         self.s_rd = AXI4MasterRead(dut, dut.aclk, 's_axi_', log=self.log, ifc_name='up',
                                    pipelined=True, timeout_cycles=400000, **kw)
         self.s_wr = AXI4MasterWrite(dut, dut.aclk, 's_axi_', log=self.log, ifc_name='up',

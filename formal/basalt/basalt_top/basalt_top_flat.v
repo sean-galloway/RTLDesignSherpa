@@ -1231,6 +1231,8 @@ module basalt_ctrl (
 	rsv_way,
 	vic_busy_i,
 	vic_copied_i,
+	vic_rd_e_i,
+	vic_rd_n_i,
 	vic_line_i,
 	vic_set_i,
 	vic_way_i,
@@ -1401,6 +1403,8 @@ module basalt_ctrl (
 	output wire [WAY_W - 1:0] rsv_way;
 	input wire [V - 1:0] vic_busy_i;
 	input wire [V - 1:0] vic_copied_i;
+	input wire [VW - 1:0] vic_rd_e_i;
+	input wire [BW:0] vic_rd_n_i;
 	input wire [(V * LINE_W) - 1:0] vic_line_i;
 	input wire [(V * SET_W) - 1:0] vic_set_i;
 	input wire [(V * WAY_W) - 1:0] vic_way_i;
@@ -1470,17 +1474,17 @@ module basalt_ctrl (
 	localparam signed [31:0] basalt_pkg_BASALT_AW = 32;
 	initial begin
 		if (AW != basalt_pkg_BASALT_AW)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:289:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: ADDR_WIDTH is 32 (HAS Table 5.1)");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:291:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: ADDR_WIDTH is 32 (HAS Table 5.1)");
 		if (((SETS & (SETS - 1)) != 0) || (SETS < 2))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:291:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SETS must be a power of two >= 2");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:293:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SETS must be a power of two >= 2");
 		if (DW != 64)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:293:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: the bus is the family's 64 bits");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:295:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: the bus is the family's 64 bits");
 		if (((1 << IW) < (M + 1)) || ((1 << IW) < (V + 1)))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:295:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: AXI_ID_WIDTH must hold MSHR_COUNT + 1 and VICTIM_DEPTH + 1 IDs");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:297:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: AXI_ID_WIDTH must hold MSHR_COUNT + 1 and VICTIM_DEPTH + 1 IDs");
 		if (SLOT_PICK_T < 1)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:297:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SLOT_PICK_T must be >= 1");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:299:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SLOT_PICK_T must be >= 1");
 		if ((WS < 2) || (WS > 4))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:299:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: WR_SLOTS is 2 to 4");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:301:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: WR_SLOTS is 2 to 4");
 	end
 	function automatic [31:0] sv2v_cast_32;
 		input reg [31:0] inp;
@@ -2289,23 +2293,6 @@ module basalt_ctrl (
 	wire [1:0] w_r_resp = (m_rresp == basalt_pkg_BASALT_RESP_EXOKAY ? basalt_pkg_BASALT_RESP_OKAY : m_rresp);
 	reg r_wp_prio;
 	reg [3:0] r_wp_cnt;
-	wire w_ws_wreq = ((r_ws_st[r_wd] == 3'd3) && r_ws_go[r_wd]) && w_wf_vld;
-	wire w_gnt_ws = w_ws_wreq && (r_wp_prio || !w_r_fill);
-	wire w_gnt_fill = w_r_fill && !w_gnt_ws;
-	function automatic [7:0] sv2v_cast_8;
-		input reg [7:0] inp;
-		sv2v_cast_8 = inp;
-	endfunction
-	wire w_ws_wlast = w_gnt_ws && (sv2v_cast_8(r_ws_k[r_wd]) == r_ws_len[r_wd]);
-	assign m_rready = (w_r_fill ? w_gnt_fill : (w_r_pass ? pass_space_i[r_rs_ent] : 1'b1));
-	wire w_fill_hs = w_r_fill && w_gnt_fill;
-	wire w_pass_hs = w_r_pass && pass_space_i[r_rs_ent];
-	assign mw_valid = w_fill_hs || w_pass_hs;
-	assign mw_entry = (w_fill_hs ? r_m_ent[w_r_m] : r_rs_ent);
-	assign mw_data = m_rdata;
-	assign mw_resp = w_r_resp;
-	assign da_wr_en = w_gnt_ws || w_fill_hs;
-	assign da_wr_way_onehot = sv2v_cast_2566D_signed(1) << (w_gnt_ws ? r_ws_way[r_wd] : r_m_way[w_r_m]);
 	localparam [1:0] basalt_pkg_BASALT_BURST_WRAP = 2'b10;
 	function automatic [2:0] basalt_pkg_f_mask;
 		input reg [7:0] len;
@@ -2322,7 +2309,30 @@ module basalt_ctrl (
 			basalt_pkg_f_word = (start & ~mask) | (nxt & mask);
 		end
 	endfunction
-	assign da_wr_addr = (w_gnt_ws ? {r_ws_set[r_wd], basalt_pkg_f_word(r_ws_addr[r_wd][5-:BW], basalt_pkg_f_mask(r_ws_len[r_wd], r_ws_burst[r_wd]), r_ws_k[r_wd])} : {r_m_set[w_r_m], r_m_beat[w_r_m]});
+	wire [2:0] w_ws_beat = basalt_pkg_f_word(r_ws_addr[r_wd][5-:BW], basalt_pkg_f_mask(r_ws_len[r_wd], r_ws_burst[r_wd]), r_ws_k[r_wd]);
+	function automatic [3:0] sv2v_cast_4;
+		input reg [3:0] inp;
+		sv2v_cast_4 = inp;
+	endfunction
+	wire w_ws_vsafe = (!r_ws_vh[r_wd] || vic_copied_i[r_ws_vi[r_wd]]) || ((vic_rd_e_i == r_ws_vi[r_wd]) && (sv2v_cast_4(w_ws_beat) < vic_rd_n_i));
+	wire w_ws_wreq = (((r_ws_st[r_wd] == 3'd3) && r_ws_go[r_wd]) && w_wf_vld) && w_ws_vsafe;
+	wire w_gnt_ws = w_ws_wreq && (r_wp_prio || !w_r_fill);
+	wire w_gnt_fill = w_r_fill && !w_gnt_ws;
+	function automatic [7:0] sv2v_cast_8;
+		input reg [7:0] inp;
+		sv2v_cast_8 = inp;
+	endfunction
+	wire w_ws_wlast = w_gnt_ws && (sv2v_cast_8(r_ws_k[r_wd]) == r_ws_len[r_wd]);
+	assign m_rready = (w_r_fill ? w_gnt_fill : (w_r_pass ? pass_space_i[r_rs_ent] : 1'b1));
+	wire w_fill_hs = w_r_fill && w_gnt_fill;
+	wire w_pass_hs = w_r_pass && pass_space_i[r_rs_ent];
+	assign mw_valid = w_fill_hs || w_pass_hs;
+	assign mw_entry = (w_fill_hs ? r_m_ent[w_r_m] : r_rs_ent);
+	assign mw_data = m_rdata;
+	assign mw_resp = w_r_resp;
+	assign da_wr_en = w_gnt_ws || w_fill_hs;
+	assign da_wr_way_onehot = sv2v_cast_2566D_signed(1) << (w_gnt_ws ? r_ws_way[r_wd] : r_m_way[w_r_m]);
+	assign da_wr_addr = (w_gnt_ws ? {r_ws_set[r_wd], w_ws_beat} : {r_m_set[w_r_m], r_m_beat[w_r_m]});
 	assign da_wr_wdata = (w_gnt_ws ? w_wf_data : m_rdata);
 	assign da_wr_be = (w_gnt_ws ? w_wf_strb : {SW {1'sb1}});
 	reg w_pw_free;
@@ -2427,7 +2437,7 @@ module basalt_ctrl (
 				r_ws_way[q] <= (w_act == 4'd2 ? w_hway : w_vw);
 				r_ws_vh[q] <= (w_act == 4'd3) && w_vdirty;
 				r_ws_vi[q] <= w_v_idx;
-				r_ws_go[q] <= !((w_act == 4'd3) && w_vdirty) && !f_fence(S, (w_act == 4'd2 ? w_hway : w_vw));
+				r_ws_go[q] <= !f_fence(S, (w_act == 4'd2 ? w_hway : w_vw));
 				r_ws_k[q] <= 1'sb0;
 			end
 			4'd4: r_ws_st[q] <= 3'd4;
@@ -2615,8 +2625,10 @@ module basalt_ctrl (
 							if (w_ws_b && (r_lk_ws == sv2v_cast_D6ED5_signed(q)))
 								ws_verdict(q);
 						3'd3: begin
-							if ((!r_ws_go[q] && (!r_ws_vh[q] || vic_copied_i[r_ws_vi[q]])) && !f_fence(r_ws_set[q], r_ws_way[q]))
+							if (!r_ws_go[q] && !f_fence(r_ws_set[q], r_ws_way[q]))
 								r_ws_go[q] <= 1'b1;
+							if (r_ws_vh[q] && vic_copied_i[r_ws_vi[q]])
+								r_ws_vh[q] <= 1'b0;
 							if (w_gnt_ws && (r_wd == sv2v_cast_D6ED5_signed(q))) begin
 								r_ws_k[q] <= r_ws_k[q] + 3'sd1;
 								if (w_ws_wlast) begin
@@ -2821,6 +2833,8 @@ module basalt_victim (
 	rsv_way,
 	vic_busy_o,
 	vic_copied_o,
+	vic_rd_e_o,
+	vic_rd_n_o,
 	vic_line_o,
 	vic_set_o,
 	vic_way_o,
@@ -2896,6 +2910,8 @@ module basalt_victim (
 	input wire [WAY_W - 1:0] rsv_way;
 	output wire [V - 1:0] vic_busy_o;
 	output wire [V - 1:0] vic_copied_o;
+	output wire [VW - 1:0] vic_rd_e_o;
+	output wire [BW:0] vic_rd_n_o;
 	output wire [(V * LINE_W) - 1:0] vic_line_o;
 	output wire [(V * SET_W) - 1:0] vic_set_o;
 	output wire [(V * WAY_W) - 1:0] vic_way_o;
@@ -2958,6 +2974,7 @@ module basalt_victim (
 	reg [PW - 1:0] r_wr;
 	reg [PW - 1:0] r_cp;
 	reg [PW - 1:0] r_dr;
+	reg [PW - 1:0] r_cpp;
 	function automatic [31:0] sv2v_cast_32;
 		input reg [31:0] inp;
 		sv2v_cast_32 = inp;
@@ -2974,9 +2991,9 @@ module basalt_victim (
 		input reg [PW - 1:0] p;
 		f_inc = (sv2v_cast_32(p[VW - 1:0]) == (V - 1) ? {~p[PW - 1], sv2v_cast_57546_signed(0)} : p + sv2v_cast_D1740_signed(1));
 	endfunction
-	wire w_copy_pend = r_cp != r_wr;
+	wire w_copy_pend = r_cpp != r_wr;
 	wire w_drain_pend = r_dr != r_cp;
-	wire [VW - 1:0] w_cp_e = r_ring[r_cp[VW - 1:0]];
+	wire [VW - 1:0] w_cp_e = r_ring[r_cpp[VW - 1:0]];
 	wire [VW - 1:0] w_dr_e = r_ring[r_dr[VW - 1:0]];
 	assign vic_busy_o = r_busy;
 	assign vic_copied_o = r_copied;
@@ -2994,9 +3011,11 @@ module basalt_victim (
 	reg r_ce_cap;
 	reg [VW - 1:0] r_ce_cap_e;
 	reg [2:0] r_ce_cap_k;
-	wire w_ce_go = w_copy_pend && (r_ce_act || !r_ce_cap);
+	wire w_ce_go = w_copy_pend;
 	assign b_addr = {r_set[w_cp_e], (r_ce_act ? r_ce_k : 3'sd0)};
 	assign b_way = r_way[r_ce_cap_e];
+	assign vic_rd_e_o = (r_ce_act ? w_cp_e : r_ce_cap_e);
+	assign vic_rd_n_o = (r_ce_act ? {1'b0, r_ce_k} : (r_ce_cap && (r_ce_cap_k == 3'sd7) ? 4'sd8 : {4 {1'sb0}}));
 	reg [DW - 1:0] vram [0:((1 << VW) * 8) - 1];
 	always @(posedge clk)
 		if (r_ce_cap)
@@ -3004,11 +3023,14 @@ module basalt_victim (
 	reg [1:0] r_sq;
 	reg r_sq_pass;
 	reg [VW - 1:0] r_sq_e;
-	reg [2:0] r_sq_k;
 	reg r_sq_turn;
+	reg [1:0] r_wq_v;
+	reg [1:0] r_wq_pass;
+	reg [(2 * VW) - 1:0] r_wq_e;
+	reg [2:0] r_w_k;
 	wire w_pick_pass = pw_valid && (!w_drain_pend || r_sq_turn);
 	wire w_pick_vic = w_drain_pend && !w_pick_pass;
-	assign m_awvalid = r_sq == 2'd1;
+	assign m_awvalid = (r_sq == 2'd1) && !r_wq_v[1];
 	function automatic signed [IW - 1:0] sv2v_cast_83959_signed;
 		input reg signed [IW - 1:0] inp;
 		sv2v_cast_83959_signed = inp;
@@ -3029,14 +3051,16 @@ module basalt_victim (
 	assign m_awqos = (r_sq_pass ? pw_qos : 4'b0000);
 	assign m_awregion = (r_sq_pass ? pw_region : 4'b0000);
 	assign m_awuser = (r_sq_pass ? pw_user : {UW {1'sb0}});
-	assign pw_take = ((r_sq == 2'd1) && r_sq_pass) && m_awready;
-	assign m_wvalid = (r_sq == 2'd2) && (r_sq_pass ? pw_wvalid : 1'b1);
-	assign m_wdata = (r_sq_pass ? pw_wdata : vram[{r_sq_e, r_sq_k}]);
-	assign m_wstrb = (r_sq_pass ? pw_wstrb : {SW {1'sb1}});
-	assign m_wlast = (r_sq_pass ? pw_wlast : r_sq_k == 3'sd7);
+	wire w_aw_hs = m_awvalid && m_awready;
+	assign pw_take = w_aw_hs && r_sq_pass;
+	assign m_wvalid = r_wq_v[0] && (r_wq_pass[0] ? pw_wvalid : 1'b1);
+	assign m_wdata = (r_wq_pass[0] ? pw_wdata : vram[{r_wq_e[VW+:VW], r_w_k}]);
+	assign m_wstrb = (r_wq_pass[0] ? pw_wstrb : {SW {1'sb1}});
+	assign m_wlast = (r_wq_pass[0] ? pw_wlast : r_w_k == 3'sd7);
 	assign m_wuser = 1'sb0;
-	assign pw_wready = ((r_sq == 2'd2) && r_sq_pass) && m_wready;
+	assign pw_wready = (r_wq_v[0] && r_wq_pass[0]) && m_wready;
 	wire w_w_hs = m_wvalid && m_wready;
+	wire w_w_done = w_w_hs && m_wlast;
 	assign m_bready = 1'b1;
 	wire w_b_vic = m_bvalid && (sv2v_cast_32(m_bid) < V);
 	assign pw_bvalid = m_bvalid && (m_bid == sv2v_cast_83959_signed(V));
@@ -3048,12 +3072,17 @@ module basalt_victim (
 	assign ev_line_o = r_line[m_bid[VW - 1:0]];
 	assign ev_bresp_o = m_bresp;
 	assign ev_aw_o = m_awvalid && m_awready;
+	function automatic [VW - 1:0] sv2v_cast_98D00;
+		input reg [VW - 1:0] inp;
+		sv2v_cast_98D00 = inp;
+	endfunction
 	always @(posedge clk or negedge rst_n)
 		if (!rst_n) begin
 			r_busy <= 1'sb0;
 			r_copied <= 1'sb0;
 			r_wr <= 1'sb0;
 			r_cp <= 1'sb0;
+			r_cpp <= 1'sb0;
 			r_dr <= 1'sb0;
 			r_ce_act <= 1'b0;
 			r_ce_k <= 1'sb0;
@@ -3063,8 +3092,11 @@ module basalt_victim (
 			r_sq <= 2'd0;
 			r_sq_pass <= 1'b0;
 			r_sq_e <= 1'sb0;
-			r_sq_k <= 1'sb0;
 			r_sq_turn <= 1'b0;
+			r_wq_v <= 1'sb0;
+			r_wq_pass <= 1'sb0;
+			r_wq_e <= {2 {sv2v_cast_98D00(1'sb0)}};
+			r_w_k <= 1'sb0;
 		end
 		else begin
 			if (rsv_valid) begin
@@ -3078,33 +3110,48 @@ module basalt_victim (
 				r_ce_cap_k <= (r_ce_act ? r_ce_k : {3 {1'sb0}});
 				r_ce_act <= !(r_ce_act && (r_ce_k == 3'sd7));
 				r_ce_k <= (r_ce_act ? r_ce_k : {3 {1'sb0}}) + 3'sd1;
+				if (r_ce_act && (r_ce_k == 3'sd7))
+					r_cpp <= f_inc(r_cpp);
 			end
 			if (r_ce_cap && (r_ce_cap_k == 3'sd7)) begin
 				r_copied[r_ce_cap_e] <= 1'b1;
 				r_cp <= f_inc(r_cp);
 			end
-			case (r_sq)
-				2'd0:
-					if (w_pick_pass || w_pick_vic) begin
-						r_sq <= 2'd1;
-						r_sq_pass <= w_pick_pass;
-						r_sq_e <= w_dr_e;
-						r_sq_k <= 1'sb0;
-						if (pw_valid && w_drain_pend)
-							r_sq_turn <= !w_pick_pass;
-						if (w_pick_vic)
-							r_dr <= f_inc(r_dr);
-					end
-				2'd1:
-					if (m_awready)
-						r_sq <= 2'd2;
-				default:
-					if (w_w_hs) begin
-						r_sq_k <= r_sq_k + 3'sd1;
-						if (m_wlast)
-							r_sq <= 2'd0;
-					end
-			endcase
+			if (r_sq == 2'd0) begin
+				if (w_pick_pass || w_pick_vic) begin
+					r_sq <= 2'd1;
+					r_sq_pass <= w_pick_pass;
+					r_sq_e <= w_dr_e;
+					if (pw_valid && w_drain_pend)
+						r_sq_turn <= !w_pick_pass;
+					if (w_pick_vic)
+						r_dr <= f_inc(r_dr);
+				end
+			end
+			else if (w_aw_hs)
+				r_sq <= 2'd0;
+			if (w_w_hs)
+				r_w_k <= (w_w_done ? {3 {1'sb0}} : r_w_k + 3'sd1);
+			if (w_w_done) begin
+				r_wq_v[0] <= r_wq_v[1] || w_aw_hs;
+				r_wq_pass[0] <= (r_wq_v[1] ? r_wq_pass[1] : r_sq_pass);
+				r_wq_e[VW+:VW] <= (r_wq_v[1] ? r_wq_e[0+:VW] : r_sq_e);
+				r_wq_v[1] <= r_wq_v[1] && w_aw_hs;
+				r_wq_pass[1] <= r_sq_pass;
+				r_wq_e[0+:VW] <= r_sq_e;
+			end
+			else if (w_aw_hs) begin
+				if (!r_wq_v[0]) begin
+					r_wq_v[0] <= 1'b1;
+					r_wq_pass[0] <= r_sq_pass;
+					r_wq_e[VW+:VW] <= r_sq_e;
+				end
+				else begin
+					r_wq_v[1] <= 1'b1;
+					r_wq_pass[1] <= r_sq_pass;
+					r_wq_e[0+:VW] <= r_sq_e;
+				end
+			end
 			if (w_b_vic)
 				r_busy[m_bid[VW - 1:0]] <= 1'b0;
 		end
@@ -4564,8 +4611,8 @@ module basalt_top (
 			$display("Error [%0t] .flat_build/prep/basalt_top.sv:219:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 1 = 1 until banking is built (PRD D5)");
 		if ((2 < 1) || (2 > 16))
 			$display("Error [%0t] .flat_build/prep/basalt_top.sv:221:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 2 is 1 to 16");
-		if ((1 < 1) || (1 > 4))
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:223:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 1 is 1 to 4");
+		if ((1 < 1) || (1 > 8))
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:223:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 1 is 1 to 8");
 		if ((3 < 2) || (3 > 4))
 			$display("Error [%0t] .flat_build/prep/basalt_top.sv:225:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 3 is 2 to 4");
 		if (3 < 2)
@@ -4635,6 +4682,9 @@ module basalt_top (
 	wire [WAY_W - 1:0] rsv_way;
 	wire [V - 1:0] vic_busy;
 	wire [V - 1:0] vic_copied;
+	wire [VW - 1:0] vic_rd_e;
+	localparam signed [31:0] basalt_pkg_BASALT_BEAT_W = 3;
+	wire [basalt_pkg_BASALT_BEAT_W:0] vic_rd_n;
 	wire [(V * LINE_W) - 1:0] vic_line;
 	wire [(V * SET_W) - 1:0] vic_set;
 	wire [(V * WAY_W) - 1:0] vic_way;
@@ -4887,6 +4937,8 @@ module basalt_top (
 		.rsv_way(rsv_way),
 		.vic_busy_i(vic_busy),
 		.vic_copied_i(vic_copied),
+		.vic_rd_e_i(vic_rd_e),
+		.vic_rd_n_i(vic_rd_n),
 		.vic_line_i(vic_line),
 		.vic_set_i(vic_set),
 		.vic_way_i(vic_way),
@@ -5018,6 +5070,8 @@ module basalt_top (
 		.rsv_way(rsv_way),
 		.vic_busy_o(vic_busy),
 		.vic_copied_o(vic_copied),
+		.vic_rd_e_o(vic_rd_e),
+		.vic_rd_n_o(vic_rd_n),
 		.vic_line_o(vic_line),
 		.vic_set_o(vic_set),
 		.vic_way_o(vic_way),

@@ -96,17 +96,17 @@ entries) and `GEOM2` register (0x44: `[3:0]` write slots) report what was
 built, and `run_basalt_ab.py` records them in every result file.
 
 The rig's default is the PRD default except the victim buffer: 128 KiB,
-8 ways, one bank, MSHR 8, a **4-entry** victim buffer (basalt's maximum),
+8 ways, one bank, MSHR 8, an **8-entry** victim buffer (basalt's maximum),
 **3 write slots**, LRU replacement, 64-byte lines, `USE_MONITOR` 1. The
 third write slot is basalt TASK-003; see Chapter 4. Victim 4 came from the
 2026-12-06 perf pass (Chapter 4): over-capacity write passes run 13-19%
-faster for +97 LUTs. Rig (b) keeps 2. The larger configurations this rig
+faster for +97 LUTs; victim 8 from basalt TASK-004 (2026-12-07, Chapter 4). Rig (b) keeps 2. The larger configurations this rig
 exists for are later builds (`make bitstream BASALT_CACHE_KB=...`); which of
 them move here is an open TASK-002 item.
 
 | Knob | Values tried 2026-12-06 | Outcome |
 |---|---|---|
-| `BASALT_VICTIM_DEPTH` | 2, 4, 8 | 4 adopted; 8 fails basalt's elaboration check (1 to 4) |
+| `BASALT_VICTIM_DEPTH` | 2, 4, 8 | 4 adopted 2026-12-06 (8 then failed basalt's elaboration check, 1 to 4); 8 adopted 2026-12-07 with basalt TASK-004 (range 1 to 8): over-capacity write passes at the W channel's bound for +367 LUTs |
 | `BASALT_MSHR_COUNT` | 8, 16 | 16 helps only the two over-capacity depth-16 counter-ID read rows (6%) for +4,350 LUTs; not adopted |
 | `BASALT_WR_SLOTS` | 2, 3, 4 | 3 adopted (fit write passes at the W channel's 8 cycles a line, -27..-29% over capacity, +492 LUTs); 4 adds 1-3% for +258 LUTs more |
 
@@ -145,7 +145,10 @@ basalt is 9,323 LUTs and 5,936 FFs, against 8,831 and 5,785 with two slots.
 
 ### The tuned build (2026-12-06, evening)
 
-The current build adds basalt's copy-start trim (basalt ISSUE-006) and the
+(The current build is basalt TASK-004's, 3 write slots and victim 8:
+`build-gabbro/results/dirty_2026-12-07/basalt_gabbro_t4v8_2026-12-07.bit`,
+built the same way from a worktree of 0602db4ff with only basalt's three
+RTL files applied; Chapter 4.) This build added basalt's copy-start trim (basalt ISSUE-006) and the
 4-entry victim buffer to the build below. It was built from a clean worktree
 of 8dc8f841e with only the cache-ip changes applied, so in-flight mem-ctrl
 edits stayed out. Kept as
