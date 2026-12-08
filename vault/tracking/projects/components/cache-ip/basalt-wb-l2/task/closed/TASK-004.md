@@ -1,7 +1,7 @@
 # TASK-004: investigate restructuring the write path to reach 8 cycles a line
 
 **Priority:** P3
-**Status:** active (2026-12-07)
+**Status:** closed (2026-12-07)
 **Owner:** TBD
 
 Filed 2026-12-06 from basalt ISSUE-006, by the Micro Architect's decision:
@@ -200,6 +200,6 @@ cycles a line:
 pass (rd2) are unchanged at 1.35-1.46x the bypass. That gap is the read
 path and is a candidate for its own item.
 
-Left active for the Micro Architect's confirmation of the adopted geometry:
-3 slots with victim 8, where the approved step 2 named 4 slots with
-victim 8.
+Closed 2026-12-07: the Micro Architect confirmed the adopted geometry,
+3 write slots with victim 8 on the Genesys2 rig (the approved step 2 had
+named 4 slots with victim 8). Committed 353d618f4 and e47ecf634.
