@@ -8,3 +8,4 @@ $REPO_ROOT/rtl/amba/includes/reset_defs.svh
 -f $REPO_ROOT/rtl/common/filelists/fifo_control.f
 -f $REPO_ROOT/rtl/amba/filelists/gaxi_fifo_sync.f
 $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_rd_return_ring.sv
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_rd_return_ring_id.f

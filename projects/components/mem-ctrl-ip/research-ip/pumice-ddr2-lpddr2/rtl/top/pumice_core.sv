@@ -57,6 +57,9 @@ module pumice_core
     parameter int NUM_ENTRIES    = 16,   // per direction (MC-031)
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // reads in flight (return ring), power of 2
+    parameter bit RD_PER_ID      = 1'b0,  // pumice TASK-063 round 5: read return released in order per AXI id (mc_axi4_plane)
+    parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
+    parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
     // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK = the per-bank
     // core on the storage plane's head records (recovery Phase 2, the family
     // design); FRFCFS = the research arbiter on the CAM per-entry vectors
@@ -724,6 +727,9 @@ module pumice_core
         .NUM_ENTRIES      (CAM_N),
         .N_SRAM_SLOTS     (CAM_SRAM_N),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
+        .RD_PER_ID        (RD_PER_ID),
+        .RD_RET_BYPASS    (RD_RET_BYPASS),
+        .RD_RET_FALLTHRU  (RD_RET_FALLTHRU),
         .N_SCHED_LU       (N_LU),
         .AGE_WIDTH        (AGE_WIDTH),
         .HAS_SNARF        (HAS_SNARF),

@@ -66,6 +66,13 @@ module mc_rd_intake #(
     //     one shared mapper: this intake presents map_addr_o / map_req_o and
     //     reads the decode back on map_*_i when map_grant_i is high.
     parameter bit HAS_ADDR_MAP      = 1'b1,
+    // 1 = R is framed from the metadata the return ring drains with each beat
+    //     (mc_rd_return_ring_id: release in order PER AXI ID, pumice TASK-063
+    //     round 5) instead of from the AR-order FIFO, which is not built. The
+    //     metadata is this intake's order-FIFO word, handed to the ring at
+    //     admission (ar_push_meta_o). Needs HAS_SNARF = 0 (a snarf hit takes
+    //     no ticket). 0 = the AR-order FIFO, bit-identical.
+    parameter bit RD_PER_ID         = 1'b0,
 
     // Derived
     parameter int IW  = AXI_ID_WIDTH,
@@ -153,6 +160,10 @@ module mc_rd_intake #(
     input  logic [DW-1:0]            dfi_rd_data_i,
     input  logic                     dfi_rd_last_i,
     input  logic [1:0]               dfi_rd_resp_i,
+    // RD_PER_ID: the order-FIFO word {agg, last, src, len, id} of the read
+    // being drained, and of the read being admitted (to the ring)
+    input  logic [3+8+AXI_ID_WIDTH-1:0] dfi_rd_meta_i,
+    output logic [3+8+AXI_ID_WIDTH-1:0] ar_push_meta_o,
 
     output logic                     busy_o,
 
@@ -491,17 +502,38 @@ module mc_rd_intake #(
     assign ar_push_id_o    = r_s_id;
     assign ar_push_qos_o   = r_s_qos;
 
+    assign ar_push_meta_o = w_ord_wr_data;
+    // The AR-order FIFO stays at module scope (its hierarchy and state are the
+    // default build's, bit for bit); under RD_PER_ID it is never written and
+    // never read, and synthesis trims it.
+    logic             w_of_wr_ready, w_of_rd_valid;
+    logic [ORD_W-1:0] w_of_rd_data;
     gaxi_fifo_sync #(.DATA_WIDTH(ORD_W), .DEPTH(ORDER_FIFO_DEPTH)) u_order_fifo (
         .axi_aclk   (aclk),
         .axi_aresetn(aresetn),
-        .wr_valid   (w_ord_wr_valid),
-        .wr_ready   (w_ord_wr_ready),
+        .wr_valid   (w_ord_wr_valid && !RD_PER_ID),
+        .wr_ready   (w_of_wr_ready),
         .wr_data    (w_ord_wr_data),
-        .rd_ready   (w_ord_rd_ready),
+        .rd_ready   (w_ord_rd_ready && !RD_PER_ID),
         .count      (),
-        .rd_valid   (w_ord_rd_valid),
-        .rd_data    (w_ord_rd_data)
+        .rd_valid   (w_of_rd_valid),
+        .rd_data    (w_of_rd_data)
     );
+    generate if (RD_PER_ID) begin : g_per_id
+        if (HAS_SNARF) begin : g_bad
+            $error("mc_rd_intake: RD_PER_ID needs HAS_SNARF = 0 (a snarf hit takes no ring ticket)");
+        end
+        // the ring bounds the reads in flight; R framing comes with each beat
+        assign w_ord_wr_ready = 1'b1;
+        assign w_ord_rd_valid = dfi_rd_valid_i;
+        assign w_ord_rd_data  = dfi_rd_meta_i;
+        wire _unused_ord = &{1'b0, w_of_wr_ready, w_of_rd_valid, w_of_rd_data};
+    end else begin : g_ord_fifo
+        assign w_ord_wr_ready = w_of_wr_ready;
+        assign w_ord_rd_valid = w_of_rd_valid;
+        assign w_ord_rd_data  = w_of_rd_data;
+        wire _unused_meta = &{1'b0, dfi_rd_meta_i};
+    end endgenerate
 
     logic          w_head_agg, w_head_last, w_head_src;
     logic [IW-1:0] w_head_id;

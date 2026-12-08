@@ -41,6 +41,9 @@ module ddr2_char_uart_tb_top
     // pumice TASK-063 round 5, so every proxy run had half the board's ring
     // (TEST_RD_RET_DEPTH overrides).
     parameter int RD_RET_DEPTH    = 64,
+    parameter bit RD_PER_ID       = 1'b0,  // pumice TASK-063 round 5/6 (TEST_RD_PER_ID)
+    parameter bit RD_RET_BYPASS   = 1'b0,  // pumice TASK-063 round 6 (TEST_RD_RET_BYPASS)
+    parameter bit RD_RET_FALLTHRU = 1'b0,  // pumice TASK-063 round 6 (TEST_RD_RET_FALLTHRU)
     parameter int WR_CAM_DEPTH    = 16,   // -G from DV: pumice pool per direction (TEST_WR_CAM_DEPTH; 16 = the SKU since MC-031)
     // -G from DV (CHAR_FPGA_SKU=1): pumice FPGA SKU knobs, all off on the board SKU (MC-006)
     parameter bit WR_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
@@ -167,6 +170,9 @@ module ddr2_char_uart_tb_top
         .DUAL_ISSUE       (DUAL_ISSUE),
         .WR_CAM_DEPTH     (WR_CAM_DEPTH),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
+        .RD_PER_ID        (RD_PER_ID),
+        .RD_RET_BYPASS    (RD_RET_BYPASS),
+        .RD_RET_FALLTHRU  (RD_RET_FALLTHRU),
         .WR_MERGE_EN      (WR_MERGE_EN),
         .RD_MERGE_EN      (RD_MERGE_EN),
         .HAS_SNARF        (HAS_SNARF),

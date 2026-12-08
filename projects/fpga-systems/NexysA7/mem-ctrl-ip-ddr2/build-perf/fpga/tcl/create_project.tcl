@@ -212,7 +212,7 @@ if {[info exists ::env(PUMICE_HEAD_REC)] && $::env(PUMICE_HEAD_REC) ne "" && $::
     lappend current_defines "PUMICE_HEAD_REC"
     set _freq_note "$_freq_note, HEAD-RECORD CAM STORE (BANK_PICK)"
 }
-foreach knob {PUMICE_CAM_LOOKUP PUMICE_BANK_CAM_DEPTH PUMICE_HEAD_REC_EXACT} {
+foreach knob {PUMICE_CAM_LOOKUP PUMICE_BANK_CAM_DEPTH PUMICE_HEAD_REC_EXACT PUMICE_RD_PER_ID} {
     if {[info exists ::env($knob)] && $::env($knob) ne ""} {
         lappend current_defines "$knob=$::env($knob)"
         set _freq_note "$_freq_note, $knob=$::env($knob)"

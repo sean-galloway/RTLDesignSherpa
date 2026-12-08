@@ -24,6 +24,9 @@ module pumice_top_csr_tb_top
     parameter int CMD_HISTORY_EN = 0,  // -G from DV: arm the history scoreboard
     parameter bit RESTART_QUIESCE = 1'b0, // -G from DV: the quiescing runtime restart (MC-041)
     parameter bit HEAD_REC_STORE = 1'b0,  // -G from DV: the head-record CAM store (pumice TASK-063)
+    parameter bit HEAD_REC_EXACT = 1'b1,  // -G from DV: exact (1) or lagged (0) head records (pumice TASK-063)
+    parameter bit RD_MERGE_EN    = 1'b0,  // -G from DV: read combining (pumice TASK-060)
+    parameter bit RD_PER_ID      = 1'b0,  // -G from DV: read return released per AXI id (pumice TASK-063 round 6)
     parameter int HIST_T_RFC_CORE = 0,   // DV: DFI-WIRE checker windows; the
     parameter int HIST_T_RTW_CORE = 0,   // scheduler-side checker is blind to
     parameter int HIST_T_WTR_CORE = 0,   // spacing changed below its own output
@@ -107,6 +110,9 @@ module pumice_top_csr_tb_top
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .RESTART_QUIESCE(RESTART_QUIESCE),
         .HEAD_REC_STORE(HEAD_REC_STORE),
+        .HEAD_REC_EXACT(HEAD_REC_EXACT),
+        .RD_MERGE_EN(RD_MERGE_EN),
+        .RD_PER_ID(RD_PER_ID),
         .HIST_T_RFC_CORE(HIST_T_RFC_CORE),
         .HIST_T_RTW_CORE(HIST_T_RTW_CORE),
         .HIST_T_WTR_CORE(HIST_T_WTR_CORE)

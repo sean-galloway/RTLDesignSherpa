@@ -1728,6 +1728,11 @@ def _run(request, testcase, extra_env=None, params_over=None):
                  + "_r" + params["DFI_RATE"]
                  + "_b" + params["DRAM_BEAT_WIDTH"]
                  + "_bl" + params["DRAM_BL"]
+                 # netlist knobs a cell may set (pumice TASK-063 round 6);
+                 # absent from every other cell, so their keys are unchanged
+                 + "".join(f"_{k.lower()}{params[k]}" for k in
+                           ("RD_PER_ID", "HEAD_REC_STORE", "HEAD_REC_EXACT", "RD_MERGE_EN")
+                           if k in params)
                  + (f"_{_worker}" if _worker else ""))
     sim_build = sim_build_path(tests_dir, "shared_" + build_key)
     os.makedirs(sim_build, exist_ok=True)
@@ -1825,6 +1830,32 @@ def test_pumice_top_concurrent_rw(request, geom, rd_gap, rdlat, trefi, depth):
                     "RD_GAP": str(rd_gap), "DFI_READ_LATENCY": str(rdlat),
                     "T_REFI": str(trefi), "RD_DEPTH": str(depth), **env},
          params_over=params)
+
+
+# pumice TASK-063 round 6: the read return released in order PER AXI ID
+# (RD_PER_ID, mc_rd_return_ring_id). A returned read leaves as soon as every
+# older read of its id has left, so reads -- and, on a geometry where a burst
+# is several DRAM bursts, the sub-reads of different ids -- reach R out of AR
+# order and interleave. The cells: 8-id random soak (random lengths, ids,
+# QoS, delays and the profile's R backpressure), distinct-id out-of-order
+# reads, back-to-back bursts and the mixed workload, each read checked against
+# the golden model by its own address and id (_wr_rd_check), on the per-entry
+# arbiter, on BANK_PICK on the head-record CAM store, and with read combining
+# (shadow tickets and their pinned source slot through the per-id release).
+_PER_ID_TYPES = ["random_soak", "wr_rd_ooo_multi_id", "wr_rd_b2b_multi", "workload_mix"]
+_PER_ID_CORES = {"per_entry": {},
+                 "bank_pick": {"HEAD_REC_STORE": "1", "HEAD_REC_EXACT": "0"},
+                 "combiner":  {"RD_MERGE_EN": "1"}}
+
+
+@pytest.mark.parametrize("test_type", _PER_ID_TYPES)
+@pytest.mark.parametrize("core", list(_PER_ID_CORES))
+@pytest.mark.parametrize("geom", ["default", "bl4x16"])
+def test_pumice_top_rd_per_id(request, geom, core, test_type):
+    params, env = _geom_params(geom) if geom != "default" else ({}, {})
+    _run(request, "cocotb_test_pumice_top",
+         extra_env={"TEST_TYPE": test_type, "MEM_TYPE": "DDR2", **env},
+         params_over={**params, "RD_PER_ID": "1", **_PER_ID_CORES[core]})
 
 
 @pytest.mark.parametrize("test_type", _FUNC)

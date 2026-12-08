@@ -55,6 +55,11 @@ module mc_axi4_plane #(
     parameter int AGE_WIDTH       = 16,
     // Reads the controller can hold IN FLIGHT (mc_rd_return_ring DEPTH).
     parameter int RD_RET_DEPTH    = 32,
+    // RD_PER_ID (pumice TASK-063 round 5): the read return ring releases in
+    // order PER AXI ID (mc_rd_return_ring_id) instead of in global AR order;
+    // the intake frames R from the metadata the ring drains. Needs HAS_SNARF
+    // = 0. 0 = mc_rd_return_ring and the AR-order FIFO, bit-identical.
+    parameter bit RD_PER_ID       = 1'b0,
     // Lean-intake knobs (granite; the defaults are the pumice form):
     parameter bit HAS_SNARF        = 1'b1, // 0 = no snarf probe / stage / source arbiter in mc_rd_intake
     parameter bit RD_AR_STAGE_REG  = HAS_SNARF, // registered AR decode stage in mc_rd_intake (see AR_STAGE_REG)
@@ -215,6 +220,7 @@ module mc_axi4_plane #(
 
     // Return ring -> rd_intake drain nets (declared early for decl-order lint).
     logic                drain_valid, drain_ready, drain_last;
+    logic [3+8+IW-1:0]   drain_meta, w_ar_meta;   // RD_PER_ID: the intake's order-FIFO word, per read
     logic [DW-1:0]       drain_data;
     logic [1:0]          drain_resp;
 
@@ -519,7 +525,8 @@ module mc_axi4_plane #(
         .SKID_DEPTH_R     (SKID_DEPTH_R),
         .HAS_SNARF        (HAS_SNARF),
         .AR_STAGE_REG     (RD_AR_STAGE_REG),
-        .HAS_ADDR_MAP     (!SHARED_ADDR_MAP)
+        .HAS_ADDR_MAP     (!SHARED_ADDR_MAP),
+        .RD_PER_ID        (RD_PER_ID)
     ) u_rd_intake (
         .aclk          (aclk),
         .aresetn       (aresetn),
@@ -575,6 +582,8 @@ module mc_axi4_plane #(
         .dfi_rd_data_i      (drain_data),
         .dfi_rd_last_i      (drain_last),
         .dfi_rd_resp_i      (drain_resp),
+        .dfi_rd_meta_i      (drain_meta),
+        .ar_push_meta_o     (w_ar_meta),
         .busy_o             (w_rdi_busy),
         .map_req_o          (w_map_req_rd),
         .map_addr_o         (w_map_addr_rd),
@@ -636,7 +645,9 @@ module mc_axi4_plane #(
         .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
         .MERGE_MARK_REG     (RD_MERGE_MARK_REG),
         .RET_BYPASS         (RD_RET_BYPASS),
-        .RET_FALLTHRU       (RD_RET_FALLTHRU)
+        .RET_FALLTHRU       (RD_RET_FALLTHRU),
+        .PER_ID             (RD_PER_ID),
+        .AXI_ID_WIDTH       (IW)
     ) u_rd_ring (
         .aclk            (aclk),
         .aresetn         (aresetn),
@@ -645,6 +656,7 @@ module mc_axi4_plane #(
         .alloc_ticket_o  (rt_alloc_ticket_o),
         .alloc_merge_i   (rt_alloc_merge_i),
         .alloc_src_i     (rt_alloc_src_i),
+        .alloc_meta_i    (w_ar_meta),
         .issue_valid_i   (rd_iss_valid_i),
         .issue_ready_o   (rd_iss_ready_o),
         .issue_ticket_i  (rd_iss_ticket_i),
@@ -658,6 +670,7 @@ module mc_axi4_plane #(
         .drain_data_o    (drain_data),
         .drain_resp_o    (drain_resp),
         .drain_last_o    (drain_last),
+        .drain_meta_o    (drain_meta),
         .occ_o           (),
         .busy_o          (w_rdr_busy),
         .err_orphan_o    (dbg_ret_orphan_o)

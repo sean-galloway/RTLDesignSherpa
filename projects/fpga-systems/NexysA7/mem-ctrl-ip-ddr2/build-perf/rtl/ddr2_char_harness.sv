@@ -135,6 +135,9 @@ module ddr2_char_harness
     // PHY read latency is long enough for that to bind: with the read intake
     // fixed (pumice BUG-011 (was PUMICE-025)) reads sit at 78.5% of peak while writes reach 95%.
     parameter int RD_RET_DEPTH        = 32,
+    parameter bit RD_PER_ID           = 1'b0,  // pumice TASK-063 round 5: read return per AXI id
+    parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
+    parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
     // Reader debug stream depth. 0 = NOT BUILT, which is the normal build:
     // the stream costs a FIFO and a pair of DW-wide buses and nothing reads it
     // on a production bitstream. Set > 0 for the ILA build, where
@@ -760,6 +763,9 @@ module ddr2_char_harness
         // deep reorder belongs to an enhanced variant.
         .WR_CAM_DEPTH     (WR_CAM_DEPTH),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
+        .RD_PER_ID        (RD_PER_ID),
+        .RD_RET_BYPASS    (RD_RET_BYPASS),
+        .RD_RET_FALLTHRU  (RD_RET_FALLTHRU),
         .RD_DBG_FIFO_DEPTH(RD_DBG_FIFO_DEPTH),
         .APB_ADDR_WIDTH   (APB_ADDR_WIDTH),
         .APB_DATA_WIDTH   (APB_DATA_WIDTH)

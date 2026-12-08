@@ -1162,6 +1162,10 @@ def _run_pumice_perf(request, over=None):
         tag += "_wc" + os.environ["TEST_WR_CAM_DEPTH"]   # another netlist: the write pool size
     if os.environ.get("TEST_RD_RET_DEPTH"):
         tag += "_rr" + os.environ["TEST_RD_RET_DEPTH"]   # another netlist: the return ring (64 = board, the TB default)
+    for k, sfx in (("TEST_RD_PER_ID", "_pid"), ("TEST_RD_RET_BYPASS", "_byp"), ("TEST_RD_RET_FALLTHRU", "_ft"),
+                   ("TEST_RD_RET_ORDER", "_ro")):
+        if os.environ.get(k):
+            tag += sfx + os.environ[k]                    # pumice TASK-063 round 6: return-path variants, each a netlist
     # pumice TASK-063: the head-record CAM store and its knobs, each its own netlist
     _ev = lambda k: over.get(k, os.environ.get(k))     # a named cell's knob wins
     for k, sfx in (("TEST_SCHED_CORE", "_sc"), ("TEST_HEAD_REC", "_hr"),
@@ -1258,6 +1262,9 @@ def _run_pumice_perf(request, over=None):
               **({"WR_CAM_DEPTH": os.environ["TEST_WR_CAM_DEPTH"]} if os.environ.get("TEST_WR_CAM_DEPTH") else {}),
               # TEST_RD_RET_DEPTH: the return ring; unset = the TB default, 64 = the board build
               **({"RD_RET_DEPTH": os.environ["TEST_RD_RET_DEPTH"]} if os.environ.get("TEST_RD_RET_DEPTH") else {}),
+              **{p: os.environ[k] for k, p in (("TEST_RD_PER_ID", "RD_PER_ID"), ("TEST_RD_RET_BYPASS", "RD_RET_BYPASS"),
+                                               ("TEST_RD_RET_FALLTHRU", "RD_RET_FALLTHRU"), ("TEST_RD_RET_ORDER", "RD_RET_ORDER"))
+                 if os.environ.get(k)},
               # CHAR_RESEARCH_CFG=1: the research configuration (combiners, snarf, narrow pack, pick modes on); the FPGA SKU is the default
               **({"WR_MERGE_EN": "1", "RD_MERGE_EN": "1", "HAS_SNARF": "1", "NARROW_EN": "1", "RUNTIME_PICK_MODES": "1"}
                  if os.environ.get("CHAR_RESEARCH_CFG", "0") == "1" else {}),

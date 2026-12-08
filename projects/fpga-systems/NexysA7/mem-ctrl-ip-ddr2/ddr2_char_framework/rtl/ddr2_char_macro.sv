@@ -120,6 +120,9 @@ module ddr2_char_macro
     // was NOT threaded through here until 2026-09-10, so every board build ran
     // the controller default whatever this file said.
     parameter int RD_RET_DEPTH     = 32,
+    parameter bit RD_PER_ID        = 1'b0,  // pumice TASK-063 round 5: read return per AXI id
+    parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
+    parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
     parameter int W_BUF_DEPTH      = 128,
 
     // ---- DFI ----
@@ -569,6 +572,9 @@ module ddr2_char_macro
         .NUM_ENTRIES     (WR_CAM_DEPTH),
         .N_SRAM_SLOTS    (WR_CAM_DEPTH),
         .RD_RET_DEPTH    (RD_RET_DEPTH),
+        .RD_PER_ID       (RD_PER_ID),
+        .RD_RET_BYPASS    (RD_RET_BYPASS),
+        .RD_RET_FALLTHRU  (RD_RET_FALLTHRU),
         .CSR_ADDR_W      (APB_ADDR_WIDTH)
     ) u_ctrl (
         .aclk                  (mc_clk),

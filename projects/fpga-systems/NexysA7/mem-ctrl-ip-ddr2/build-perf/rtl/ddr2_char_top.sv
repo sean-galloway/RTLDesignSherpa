@@ -358,6 +358,9 @@ module ddr2_char_top #(
 `ifdef PUMICE_HEAD_REC
         .HEAD_REC_STORE  (1'b1),
 `endif
+`ifdef PUMICE_RD_PER_ID
+        .RD_PER_ID       (`PUMICE_RD_PER_ID),   // pumice TASK-063 round 5
+`endif
 `ifdef PUMICE_HEAD_REC_EXACT
         .HEAD_REC_EXACT  (`PUMICE_HEAD_REC_EXACT),
 `endif

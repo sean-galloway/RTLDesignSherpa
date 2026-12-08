@@ -447,6 +447,240 @@ The remaining board gap is windows mixed (0.89-0.93 against the per-entry
 arbiter); its loss is in the scheduler (the write-fill segment's tRCD waits
 behind late ACTs, round 4), not in the return path.
 
+## Round 6: reads leave on R as soon as their data is back (2026-12-07)
+
+> Micro Architect: "reads should be able to proceed on the axi4 plane as soon
+> as data is present" (no FSMs, the repo's rules), and "why can't the reads
+> return in the order they come back? all ordering and id requirements are
+> met at that point by definition." Judged on the return -> R wait first,
+> bandwidth second (round 5 had judged per-id release on bandwidth alone).
+
+Probe (private worktree, nothing in the shared tree): per read, the return
+ring's ticket alloc, the last DFI beat's return, the fetch start, every drained
+beat, and every R handshake at the plane's AXI port, paired beat for beat.
+return -> R splits into HOL (return -> fetch start) and floor (fetch start ->
+R). Proxy at the board's ring depth (64), defaults config.
+
+What the 23-cycle BANK_PICK median is made of (windows random): the floor is
+4 cycles on every variant and both implementations (BRAM read, skid, intake,
+R skid); the rest is a STANDING QUEUE of complete reads waiting for the
+one-beat-a-cycle drain -- a median 16 complete reads are ahead of a read when
+it returns (per-entry arbiter: 4). DFI returns arrive at up to the drain's
+rate, so a backlog built during one blockage never drains. Round 5's per-id
+ring (B) did not shrink it because its no-interleave rule waits for a burst's
+next sub-read (8 one-beat sub-reads per random_bl8 read on this geometry),
+which BANK_PICK issues several cycles later.
+
+Variants (all default off):
+- **A: return-order release.** `mc_rd_cmd_cam` `ID_ORDER`: a read is
+  schedulable only when no older read of its id is unissued (per entry, a
+  pointer to the youngest older same-id entry still valid at insert, cleared
+  by broadcast on issue; flops only). With that, DFI return order is
+  AXI-legal, and the release is the head of a queue of tickets in completion
+  order (`RET_ORDER`). A-strict keeps B's no-interleave rule instead.
+- **B: the round-5 per-id ring** (no interleave of bursts).
+- **B-int: per-id release, sub-read interleave.** B without the burst rules:
+  a read leaves as soon as its data is back and every older read of its id
+  has left. Sub-reads (DRAM bursts) of different ids may interleave on R; one
+  sub-read's beats stay contiguous; a burst's sub-reads and all reads of an
+  id keep AR order; RLAST rides the burst's last sub-read. No scheduler change.
+- **C: `RD_RET_BYPASS` + `RD_RET_FALLTHRU`** on the AR-order ring (granite and
+  gabbro run both).
+
+| variant | impl | cell | return->R med/p95 | HOL med | floor med | alloc->R med/p95 | rd MB/s |
+|---|---|---|---|---|---|---|---|
+| base (global AR order) | per-entry | random | 9 / 10 | 5 | 4 | 34 / 38 | 569.1 |
+| base (global AR order) | per-entry | mixed | 5 / 13 | 1 | 4 | 36 / 54 | 436.7 |
+| base (global AR order) | per-entry | col_major_interleaved | 7 / 8 | 3 | 4 | 38 / 60 | 269.1 |
+| base (global AR order) | BANK_PICK | random | 23 / 34 | 19 | 4 | 48 / 55 | 552.3 |
+| base (global AR order) | BANK_PICK | mixed | 9 / 29 | 5 | 4 | 40 / 64 | 394.0 |
+| base (global AR order) | BANK_PICK | col_major_interleaved | 14 / 26 | 10 | 4 | 45 / 77 | 267.7 |
+| C: bypass + fallthrough | per-entry | random | 9 / 10 | 5 | 4 | 34 / 35 | 569.3 |
+| C: bypass + fallthrough | per-entry | mixed | 2 / 12 | 0 | 2 | 33 / 50 | 436.8 |
+| C: bypass + fallthrough | per-entry | col_major_interleaved | 6 / 7 | 2 | 4 | 38 / 59 | 269.1 |
+| C: bypass + fallthrough | BANK_PICK | random | 22 / 33 | 18 | 4 | 47 / 53 | 552.4 |
+| C: bypass + fallthrough | BANK_PICK | mixed | 9 / 28 | 5 | 4 | 40 / 63 | 394.0 |
+| C: bypass + fallthrough | BANK_PICK | col_major_interleaved | 14 / 25 | 10 | 4 | 45 / 76 | 267.7 |
+| B: per-id, no interleave | per-entry | random | 14 / 18 | 10 | 4 | 39 / 39 | 569.0 |
+| B: per-id, no interleave | per-entry | mixed | 6 / 14 | 2 | 4 | 37 / 55 | 436.7 |
+| B: per-id, no interleave | per-entry | col_major_interleaved | 8 / 9 | 4 | 4 | 39 / 61 | 269.1 |
+| B: per-id, no interleave | BANK_PICK | random | 23 / 35 | 19 | 4 | 49 / 55 | 552.3 |
+| B: per-id, no interleave | BANK_PICK | mixed | 10 / 22 | 6 | 4 | 41 / 61 | 393.9 |
+| B: per-id, no interleave | BANK_PICK | col_major_interleaved | 15 / 27 | 11 | 4 | 46 / 78 | 267.7 |
+| A-strict: id issue rule + B | per-entry | random | 27 / 69 | 23 | 4 | 76 / 106 | 234.3 |
+| A-strict: id issue rule + B | per-entry | mixed | 27 / 72 | 23 | 4 | 85 / 250 | 175.9 |
+| A-strict: id issue rule + B | per-entry | col_major_interleaved | 6 / 7 | 2 | 4 | 144 / 306 | 67.9 |
+| A-strict: id issue rule + B | BANK_PICK | random | 18 / 48 | 14 | 4 | 60 / 90 | 295.3 |
+| A-strict: id issue rule + B | BANK_PICK | mixed | 6 / 36 | 2 | 4 | 90 / 307 | 111.9 |
+| A-strict: id issue rule + B | BANK_PICK | col_major_interleaved | 6 / 7 | 2 | 4 | 109 / 327 | 77.0 |
+| A-int: id issue rule + return order | per-entry | random | 6 / 7 | 2 | 4 | 51 / 94 | 234.3 |
+| A-int: id issue rule + return order | per-entry | mixed | 6 / 7 | 2 | 4 | 64 / 232 | 175.9 |
+| A-int: id issue rule + return order | per-entry | col_major_interleaved | 6 / 7 | 2 | 4 | 144 / 306 | 67.9 |
+| A-int: id issue rule + return order | BANK_PICK | random | 6 / 7 | 2 | 4 | 44 / 85 | 295.3 |
+| A-int: id issue rule + return order | BANK_PICK | mixed | 6 / 7 | 2 | 4 | 86 / 297 | 111.9 |
+| A-int: id issue rule + return order | BANK_PICK | col_major_interleaved | 6 / 7 | 2 | 4 | 109 / 327 | 77.0 |
+| B-int: per-id, sub-read interleave | per-entry | random | 6 / 7 | 2 | 4 | 31 / 39 | 569.0 |
+| B-int: per-id, sub-read interleave | per-entry | mixed | 6 / 7 | 2 | 4 | 37 / 55 | 436.7 |
+| B-int: per-id, sub-read interleave | per-entry | col_major_interleaved | 8 / 9 | 4 | 4 | 39 / 61 | 269.1 |
+| B-int: per-id, sub-read interleave | BANK_PICK | random | 6 / 8 | 2 | 4 | 31 / 47 | 552.8 |
+| B-int: per-id, sub-read interleave | BANK_PICK | mixed | 6 / 7 | 2 | 4 | 37 / 58 | 394.1 |
+| B-int: per-id, sub-read interleave | BANK_PICK | col_major_interleaved | 15 / 27 | 11 | 4 | 46 / 78 | 267.7 |
+
+
+Read:
+- **A is out**: return -> R falls to 6 / 7 everywhere, but serialising each
+  id's issue removes the scheduler's bank parallelism -- read bandwidth 0.53x
+  (windows random, BANK_PICK), 0.28x (mixed), 0.29x on the single-id
+  concurrent cell; the per-entry arbiter loses the same (0.25x on the single-id
+  cell). That is the trade the issue rule costs, and it is decisive.
+- **C** trims one cycle where the queue is short (per-entry mixed 5 -> 2) and
+  nothing where the backlog dominates (BANK_PICK).
+- **B** does not help (its burst rule keeps the backlog) and costs the
+  per-entry arbiter 5 cycles on random.
+- **B-int wins**: return -> R 6 / 7-8 on windows on both implementations
+  (BANK_PICK random 23 / 34 -> 6 / 8, mixed 9 / 29 -> 6 / 7; per-entry random
+  9 / 10 -> 6 / 7), alloc -> R 48 -> 31 (BANK_PICK random), bandwidth unchanged
+  on the full proxy set (every cell 1.000-1.001 on both implementations, turns
+  identical in every segment, 0 mismatched). It leaves the single-id cell
+  alone: those waits are same-id reads issued out of order inside one thread,
+  which only the issue rule (A) removes (BANK_PICK concurrent
+  col_major_interleaved stays 15 / 27; per-entry 7 -> 8, the choice register's
+  one cycle).
+
+**The R contract changes under B-int** (default off): the sub-reads of reads
+of different ids interleave on R. AXI4 allows read data of different ids to
+interleave; the char harness's reader matches every beat to its AR by RID in
+hash mode (rtl/amba BUG-043, `data_mode` in the host flow); mc_rd_intake
+frames per sub-read from the metadata the ring drains (`RD_PER_ID`). The
+repo's no-interleave invariant for this port is relaxed ONLY when
+`RD_PER_ID = 1`; the Micro Architect's call whether that is the contract.
+
+### B-int: implementation, timing, verification
+
+Shape (`mc_rd_return_ring_id`, built when `mc_rd_return_ring` `PER_ID = 1`;
+`mc_rd_intake` `RD_PER_ID` frames R from the metadata drained with each beat;
+plumbed `RD_PER_ID` through `mc_axi4_plane`, `pumice_core / top / top_geared`,
+the char macro / harness / TB, `TEST_RD_PER_ID` and the board top's
+`PUMICE_RD_PER_ID`). No FSM. Per slot: pending, done, data-ready, the
+order-FIFO metadata, a predecessor pointer + valid, a "youngest pending of its
+id" bit and an "order not yet known" bit. The predecessor of a new read is
+found the cycle after its allocation, one-hot, from registers (the slot marked
+youngest-pending of its id); successors are released by a registered
+broadcast of last cycle's choice, and a predecessor equal to last cycle's
+choice already counts as released in the eligibility. The choice is oldest
+first without a rotation: the lowest eligible slot at or after the head, else
+the lowest (two 64-bit lowest-set-bit extractions and a mux).
+
+75 MHz closure on the Nexys A7 (BANK_PICK on the head-record CAM store,
+lagged records, `PUMICE_RD_PER_ID=1`):
+
+| build | change | WNS / WHS (ns) |
+|---|---|---|
+| hrcam13pid | first cut (the predecessor search excluded the slot chosen this cycle: two 64-wide priority chains in series) | -7.175 / +0.050 (1,285 failing) -- never board-run |
+| hrcam13pid2 | the exclusion as a compare after both chains | -0.233 |
+| hrcam13pid3 | the search pipelined a cycle (read the new id through `r_meta[r_nslot]`, a 64:1 mux) | -2.189 |
+| hrcam13pid4 | the new id registered | +0.020 |
+| hrcam13pid5 | one-hot predecessor (youngest-pending bit) + registered broadcast | +0.044 |
+| **hrcam13pid6** | rotation-free oldest-first choice | **+0.373 / +0.013** |
+
+Area, hrcam13pid6 against hrcam13 (both BANK_PICK, lagged records):
+**51,522 LUT / 39,591 FF against 50,050 / 38,152: +1,472 LUT, +1,439 FF**
+(per-read metadata and ordering state in flops); LUTRAM and BRAM unchanged.
+A, B, C were not synthesised (rejected on the proxy).
+
+Verification of the kept variant (final RTL):
+- **Default builds unchanged, proven**: Yosys sequential equivalence of the
+  committed RTL against the new at default parameters --
+  `mc_rd_return_ring` (9,286 / 9,286 `$equiv` cells) and `mc_rd_intake`
+  (5,969 / 5,969); the AR-order FIFO stays at module scope so the default
+  hierarchy (`u_rd_ring.r_head`, `u_order_fifo`) is unchanged. Granite and
+  gabbro instantiate these through `mc_axi4_plane` with `RD_PER_ID` at 0.
+- **Formal** (`formal/mc_common/mc_rd_return_ring_id/`, new): an independent
+  shadow model tags every read with its allocation sequence number; PER-ID
+  ORDER and NO EARLY RELEASE hold to BMC depth 20 (PDR does not converge: the
+  sequence counter); COVER reached at step 9 (two ids leave out of AR order,
+  so the order property is not vacuous). Mutant (the "no pending same-id
+  predecessor" term removed) fails the order assertion at step 9.
+- **Simulation mutants**: the same mutant on the proxy (BANK_PICK, windows
+  random) stops at the ring's own check ("chosen ahead of its same-id
+  predecessor"); with that check disabled too, the char harness's
+  RID-matched reader flags it independently (209 mismatched beats, rd_ok
+  false).
+- **R-path cells** (`test_pumice_top_rd_per_id`, new, 24 cells): 8-id random
+  soak (random lengths, ids, QoS and delays under the profile's R
+  backpressure), distinct-id out-of-order reads, back-to-back bursts and the
+  mixed workload, each read checked against the golden model by its own
+  address and id; per-entry arbiter, BANK_PICK, and read combining (shadow
+  tickets + pinned source); default and board (x16 BL4, one beat per
+  sub-read) geometry. 24 / 24 on every cut.
+- Interleave is real: on the proxy, R switches id inside an open burst 5,883
+  times on BANK_PICK windows random (2,890 mixed, 98 on the per-entry
+  arbiter), 0 with the AR-order ring; every beat matched its AR.
+- Write B order (BUG-034 class) is untouched by this change (the read return
+  only); its tests run in the pumice func regression below.
+
+### B-int on the board (Nexys A7, 75 MHz, txn-scale 4000)
+
+`ddr2_char_pumice_sku75_hrcam13pid6_2026-12-07.bit` (BANK_PICK on the
+head-record CAM store, lagged records, `PUMICE_RD_PER_ID=1`; WNS +0.373 /
+WHS +0.013). Smoke: init, write/read and memtest PASS.
+
+| profile | against hrcam13 (same scheduler, AR-order return) | against the per-entry arbiter (fr38r) |
+|---|---|---|
+| every | 1.000 | 0.997 |
+| half_threads | 1.000 | 0.996 |
+| concurrent | 1.000 | 0.999 |
+| multigen | 1.000 | 0.997 |
+| windows | 0.992 | 0.953 |
+| half_burst | 1.001 | 1.000 |
+| half_burst8 | 0.999 | 0.995 |
+| half_gap | 1.000 | 0.999 |
+| all (189 cells) | **0.999** | **0.995** |
+
+189 / 189 cells clean, 0 mismatched: the board accepts interleaved R,
+including the `every` profile's multi-id cells. The one cell below 0.99
+against hrcam13 is windows defaults mixed (636.5 against 668.3 MB/s); B-int
+reads 636.5 / 639.9 / 639.9 across defaults / open / close page, and
+hrcam13's 668 was that cell's high mode (it has read 0.881-0.926 of the
+per-entry arbiter across bitstreams: the per-programming bimodal cells,
+ISSUE-009). Bandwidth is unchanged; the gain is latency, which the board
+harness does not report per stage (the proxy's split above is the measure).
+
+The like-for-like point (the per-entry arbiter + B-int,
+`ddr2_char_pumice_sku75_fr38pid6_2026-12-07.bit`) closes 75 MHz at
++0.009 / +0.010 ns -- inside timing, outside the 0.2 ns budget -- and was not
+board-run. The per-entry arbiter's own build (fr38) is at +0.037 ns: it was
+already outside the budget without this change.
+
+### Round-6 regressions and formal (final RTL, from clean)
+
+| check | result |
+|---|---|
+| pumice run-all-func, default geometry | fub 32, macro 78, top 294 + 4 skip (270 + the 24 new per-id cells), phy 32 + 4 skip |
+| pumice run-all-func, board geometry | top 294 + 4 skip |
+| common-ip fub / macro | 141 / 55 + 6 xfail |
+| gabbro gate / granite gate | 5 / 21 + 5 skip + 1 xfail |
+| ddr2-char gate | 224 passed, 5 skipped, 2 xfail |
+| formal mc_rd_return_ring (prove, data, cover) | PASS (the default path through the new wrapper) |
+| formal mc_rd_return_ring_id (new) | BMC depth 20 PASS, cover step 9, final-version mutant fails at step 9 (the regression run's copy hit its 50-minute box under full machine load; the same RTL passed on its own) |
+| formal mc_rd_cmd_cam, head_rec_store, cmd_arb_bank (equiv, equiv_n4, dual, dual_mc034, zq, rdprio, covers) | PASS |
+| formal cmd_arb_bank_restart | FAIL, pre-existing (fails the same way at HEAD) |
+| equivalence, default parameters | mc_rd_return_ring and mc_rd_intake proven equal to the committed RTL |
+
+Kept from round 6 (default off, uncommitted): `RD_PER_ID` (B-int) and the
+`RD_RET_BYPASS` / `RD_RET_FALLTHRU` plumbing for pumice (C: measured, not
+enabled). Rejected: A (issue rule; code kept only as a patch,
+`r6/variant_A_issue_rule_return_order.patch` in the session scratchpad), B
+(burst-atomic per-id).
+
+**For the Micro Architect:** (1) B-int changes this port's R contract when
+enabled -- sub-reads of different ids interleave on R (AXI4-legal; the char
+harness's reader and the pumice golden tests accept it). Default off keeps
+the no-interleave invariant. (2) It costs +1,472 LUT / +1,439 FF on the
+BANK_PICK build. (3) Single-id streams keep their BANK_PICK wait (same-id
+out-of-order issue), which only an issue-side rule removes, at a bandwidth
+cost measured here as 0.29x.
+
 ## Budget-product notes (Micro Architect roadmap, 2026-12-07; notes only)
 
 What a single-threaded store under the same BANK_PICK would drop, from this
