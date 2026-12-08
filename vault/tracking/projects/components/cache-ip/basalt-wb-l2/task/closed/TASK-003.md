@@ -1,7 +1,7 @@
 # TASK-003: a third write slot (`WR_SLOTS`, 2 to 4)
 
 **Priority:** P2
-**Status:** active (2026-12-06)
+**Status:** closed (2026-12-07)
 **Owner:** TBD
 
 Filed 2026-12-06 from basalt ISSUE-006, by the Micro Architect's decision:
@@ -96,5 +96,6 @@ rig's value.
     Rig (b) and `basalt_top` keep 2.
   - Results in `build-gabbro/results/wrslots_2026-12-06/`.
 
-Left: the Micro Architect's pick of the rig's value (3 is in as the
-default pending that).
+Closed 2026-12-07: the Micro Architect keeps the Genesys2 rig at 3 write
+slots. Formal proven at 3 (7742ac3d5); 4 stays sim and board only. The
+remaining gap to 8 cycles a line is TASK-004.
