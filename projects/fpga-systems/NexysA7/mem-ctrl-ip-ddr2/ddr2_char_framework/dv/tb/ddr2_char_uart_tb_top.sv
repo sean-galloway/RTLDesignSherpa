@@ -36,6 +36,11 @@ module ddr2_char_uart_tb_top
     parameter int BANK_CAM_DEPTH  = 0,     // memory-controllers MC-034: > 0 = the per-bank CAM store (needs BANK_PICK)
     parameter bit CLOSE_ON_DRAIN  = 1'b1, // -G from DV: pumice close-on-drain A/B (TASK-044)
     parameter bit DUAL_ISSUE      = 1'b1, // -G from DV: pumice scheduler row lane (TASK-047); the FPGA SKU since 2026-11-27 (memory-controllers MC-028: this default was left at 0, so the pumice proxy ran with the lane built out)
+    // Reads in flight (the return ring). 64 = the board build (build-perf
+    // ddr2_char_top passes 64); this file took the macro default of 32 until
+    // pumice TASK-063 round 5, so every proxy run had half the board's ring
+    // (TEST_RD_RET_DEPTH overrides).
+    parameter int RD_RET_DEPTH    = 64,
     parameter int WR_CAM_DEPTH    = 16,   // -G from DV: pumice pool per direction (TEST_WR_CAM_DEPTH; 16 = the SKU since MC-031)
     // -G from DV (CHAR_FPGA_SKU=1): pumice FPGA SKU knobs, all off on the board SKU (MC-006)
     parameter bit WR_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
@@ -161,6 +166,7 @@ module ddr2_char_uart_tb_top
         .CLOSE_ON_DRAIN   (CLOSE_ON_DRAIN),
         .DUAL_ISSUE       (DUAL_ISSUE),
         .WR_CAM_DEPTH     (WR_CAM_DEPTH),
+        .RD_RET_DEPTH     (RD_RET_DEPTH),
         .WR_MERGE_EN      (WR_MERGE_EN),
         .RD_MERGE_EN      (RD_MERGE_EN),
         .HAS_SNARF        (HAS_SNARF),

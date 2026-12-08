@@ -1160,6 +1160,8 @@ def _run_pumice_perf(request, over=None):
         tag += "_nodual"      # the lane built out: a different netlist, its own build tree
     if os.environ.get("TEST_WR_CAM_DEPTH"):
         tag += "_wc" + os.environ["TEST_WR_CAM_DEPTH"]   # another netlist: the write pool size
+    if os.environ.get("TEST_RD_RET_DEPTH"):
+        tag += "_rr" + os.environ["TEST_RD_RET_DEPTH"]   # another netlist: the return ring (64 = board, the TB default)
     # pumice TASK-063: the head-record CAM store and its knobs, each its own netlist
     _ev = lambda k: over.get(k, os.environ.get(k))     # a named cell's knob wins
     for k, sfx in (("TEST_SCHED_CORE", "_sc"), ("TEST_HEAD_REC", "_hr"),
@@ -1254,6 +1256,8 @@ def _run_pumice_perf(request, over=None):
               **({"HEAD_REC_EXACT": _ev("TEST_HEAD_REC_EXACT")} if _ev("TEST_HEAD_REC_EXACT") else {}),
               # TEST_WR_CAM_DEPTH: the pool (memory-controllers MC-015); unset = the macro default (16 since MC-031)
               **({"WR_CAM_DEPTH": os.environ["TEST_WR_CAM_DEPTH"]} if os.environ.get("TEST_WR_CAM_DEPTH") else {}),
+              # TEST_RD_RET_DEPTH: the return ring; unset = the TB default, 64 = the board build
+              **({"RD_RET_DEPTH": os.environ["TEST_RD_RET_DEPTH"]} if os.environ.get("TEST_RD_RET_DEPTH") else {}),
               # CHAR_RESEARCH_CFG=1: the research configuration (combiners, snarf, narrow pack, pick modes on); the FPGA SKU is the default
               **({"WR_MERGE_EN": "1", "RD_MERGE_EN": "1", "HAS_SNARF": "1", "NARROW_EN": "1", "RUNTIME_PICK_MODES": "1"}
                  if os.environ.get("CHAR_RESEARCH_CFG", "0") == "1" else {}),

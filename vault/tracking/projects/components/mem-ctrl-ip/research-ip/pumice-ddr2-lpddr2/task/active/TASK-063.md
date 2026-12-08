@@ -310,6 +310,143 @@ in its write-fill segment's tRCD waits (1,501 / 1,626 cycles against 78 /
 extra lookup kinds of avenue 3 and the count-weighted ACT order of avenue 4
 (R2 showed that re-ordering the row commands costs the ACT spread).
 
+## Round 5: the read return path (2026-12-07)
+
+Probe (private worktree; nothing in the shared RTL): every read's return-ring
+ticket alloc, column issue, DFI return (last beat), ring drain, admission
+refusals and R backpressure, plus the read CAM's inserts with their AXI ID.
+Windows random_bl8 and mixed_bl8, concurrent col_major_interleaved as the
+control, defaults config, both implementations. Cycles are MC cycles.
+
+**The proxy ran half the board's return ring.** `ddr2_char_uart_tb_top`
+never passed `RD_RET_DEPTH`, so the proxy built the macro default of 32 while
+the board build (`build-perf/rtl/ddr2_char_top.sv`) passes 64. Every proxy
+number in this task before round 5 is at 32. Fixed in the TB (default 64,
+`TEST_RD_RET_DEPTH` to override).
+
+Windows random_bl8, ring 32 (as the earlier proxy ran):
+
+| stage | per-entry arbiter median / p95 | BANK_PICK median / p95 |
+|---|---|---|
+| ticket alloc -> column issue | 15 / 23 | 10 / 25 |
+| issue -> DFI return | 9 / 10 | 9 / 10 |
+| DFI return -> ring drain | **7 / 8** | **14 / 26** |
+| alloc -> drain | 32 / 36 | 32 / 48 |
+| ring-full admission refusals | 0 | **679** |
+
+Ring 64 (the board's depth):
+
+| cell | stage | per-entry arbiter median / p95 (mean) | BANK_PICK median / p95 (mean) |
+|---|---|---|---|
+| windows random | alloc -> issue | 15 / 23 (16.2) | 16 / 32 (16.7) |
+| | return -> drain | 7 / 8 (6.7) | **21 / 32 (20.0)** |
+| | alloc -> drain | 32 / 36 (32.1) | 46 / 52 (45.9) |
+| | mean ring occupancy at alloc | 30.1 | 41.6 |
+| windows mixed | return -> drain | 3 / 11 (4.4) | 7 / 27 (10.0) |
+| | alloc -> drain | 34 / 51 (41.2) | 38 / 62 (48.9) |
+| concurrent col_major_interleaved (control) | return -> drain | 5 / 6 (5.1) | 12 / 24 (14.2) |
+
+Issue -> return is identical on both. The extra time is spent AFTER the data
+is back: `mc_rd_return_ring` drains in global AR order, so a read that
+completes ahead of an older one waits at the ring head. Per AXI ID (the four
+injectors, ids 0 / 64 / 128 / 192), reads waiting more than 8 cycles after
+their return:
+
+| cell (ring 64) | per-entry arbiter | BANK_PICK | excess wait cycles, BANK_PICK |
+|---|---|---|---|
+| windows random | 382 of 8,192 (all on other ids) | **7,210 on other ids**, 33 same id | 100,213 other id, 862 same id |
+| windows mixed | 513 (other ids) | 2,235 (other ids) | 31,166 |
+| concurrent control (one id) | 6 (same id) | 1,111 same id | 13,681 |
+
+On the windows cells nearly every wait is for an older read of ANOTHER id,
+which AXI does not require: a ring that released per id would free them. At
+ring 32 those waiting reads filled the ring and refused admission (679 times),
+which is why the CAM held 10.5 reads against 15.0; at 64 the proxy's ring no
+longer fills (its DFI round trip is 9 cycles; the board's is ~49), but each
+read still holds its ticket 14 cycles longer. In the single-id control the
+waits are same-id (BANK_PICK's out-of-order issue inside one thread) and cost
+nothing measurable (0.995x: DRAM-bound).
+
+### Round-5 baselines at the board's ring depth (64), proxy
+
+With the TB fixed the proxy tracks the board (hrcam13 vs the per-entry
+arbiter (fr38r)): windows random 0.977 / 0.988 / 0.988 (board 0.977 / 0.988 /
+0.989), windows mixed 0.901-0.904 (board 0.895-0.926), multigen incremental
+0.965 / 0.959 (board 0.973), concurrent 0.996-1.008, multigen
+col_major_interleaved 1.025 / 1.027. Turns: concurrent 9 9 13 9 9 9 13 9
+against 10 10 14 10 10 10 14 10; windows mixed 35 against 34.
+
+### Does ring capacity bind? Depth 128 on the board
+
+`PUMICE_RD_RET_DEPTH=128` on hrcam13 (bitstream
+`ddr2_char_pumice_sku75_hrcam13rr128_2026-12-07.bit`, WNS +0.423 / WHS +0.017,
+50,720 LUT / 38,762 FF: +670 / +610 over 64), full 8-profile board run against
+hrcam13 (ring 64): every 1.000, half_threads 1.000, concurrent 1.000, multigen
+1.000, windows 0.999 (worst cell open_page mixed 0.987), all cells clean.
+At the board's depth the ring does not limit throughput: BANK_PICK's reads
+wait longer in it, which costs latency, not bandwidth. The CAM starvation
+measured at depth 32 (10.5 reads against 15.0, 679 refusals) was the proxy's
+half-size ring. Not kept (no gain, +670 LUT).
+
+R2b (oldest-first column order via `MC_LU_OLDEST`) re-measured at depth 64,
+against BANK_PICK at 64: windows 0.934-0.954x, concurrent and multigen
+col_major_interleaved 0.950-0.965x. Rejected again.
+
+### Per-AXI-id release (Micro Architect approved, 2026-12-07)
+
+Built in a private worktree; NOT in the shared tree (rejected, below). The
+patch is kept in the session scratchpad as `r5b/rd_per_id_round5.patch`
+(15 files, +585 / -39).
+
+Design: `mc_rd_return_ring` gains `PER_ID` (default 0: its AR-order logic is
+untouched and its hierarchy, `u_axi_plane.u_rd_ring.r_head` and friends, is
+unchanged); with 1 it instantiates a new `mc_rd_return_ring_id` and ties its
+own logic off. The id core keeps allocation in AR order at the tail and adds,
+per slot, the intake's order-FIFO word (agg, last, src, len, id), a pending
+bit, a predecessor pointer (the youngest older same-id slot still pending at
+allocation, found by one rotated priority search; cleared by broadcast when
+that slot is chosen) and a "host burst fully allocated" bit. The choice is
+the oldest slot with complete data, no pending predecessor and its whole host
+burst allocated; a burst's later sub-reads follow it before anything else, so
+two bursts never interleave on R; a burst starts only when all its sub-reads
+hold tickets (otherwise a continuation could wait on an allocation that waits
+on an undrained head: deadlock). Slots free out of order (done bits; the head
+advances over them). `mc_rd_intake` `RD_PER_ID` frames R from the metadata
+drained with each beat and builds no AR-order FIFO; needs `HAS_SNARF = 0`.
+Read combining's shadow tickets and pinned source slot are carried over.
+Plumbed `RD_PER_ID` through `mc_axi4_plane`, `pumice_core/top/top_geared`,
+the char macro / harness / TB (`TEST_RD_PER_ID`) and the board top
+(`PUMICE_RD_PER_ID`).
+
+Result, proxy at ring 64, full set, against the same implementation with the
+global ring:
+
+| set | per-entry arbiter | BANK_PICK on the head-record CAM store |
+|---|---|---|
+| windows (9 cells) | 1.000 on every cell, 0 mismatched | 1.000 on every cell, 0 mismatched; command stream and turns identical (35 / 35 / 35) |
+| concurrent (8) | 1.000 every cell | 1.000 every cell, turns identical |
+| multigen (8) | not run (stopped: no effect elsewhere) | 1.000 every cell |
+
+A probe on the id core confirmed it releases out of AR order (8,192 choices;
+idle cycles with eligible data were burst continuations waiting for the next
+sub-read). It changes when R beats leave, not what the DRAM does, and at the
+board's depth the reads are not latency-bound (the 128-ring board run above
+shows the same). **Rejected**: no gain on either implementation; no
+bitstream, board run or R-path verification campaign was spent on it. Not
+synthesised, so no LUT / FF figure.
+
+### Round-5 conclusion
+
+The "BANK_PICK's reads wait ~10 cycles after issue" finding is real (they wait
+in the AR-order return ring for older reads of other ids), but it costs
+latency, not bandwidth, at the board's ring depth of 64. The CAM-occupancy gap
+(10.5 against 15.0 reads) was the proxy's half-size ring. Kept from round 5:
+the proxy TB fix (`ddr2_char_uart_tb_top` `RD_RET_DEPTH = 64`,
+`TEST_RD_RET_DEPTH`), so proxy numbers now match the board's configuration.
+The remaining board gap is windows mixed (0.89-0.93 against the per-entry
+arbiter); its loss is in the scheduler (the write-fill segment's tRCD waits
+behind late ACTs, round 4), not in the return path.
+
 ## Budget-product notes (Micro Architect roadmap, 2026-12-07; notes only)
 
 What a single-threaded store under the same BANK_PICK would drop, from this
