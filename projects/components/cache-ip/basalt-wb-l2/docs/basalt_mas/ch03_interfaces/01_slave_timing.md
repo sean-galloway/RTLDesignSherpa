@@ -37,6 +37,8 @@
 
 **Write hit (ISSUE-002).** The AW is taken at cycle 0; the write is picked at 1 at the earliest, compared at 2 and decided (hit) at 3, while its W beats arrive from 1 to 8; each beat is written into the way the cycle after it is in; the hit's event goes out after `WLAST`, and `BRESP` follows the last array beat.
 
+**Read miss (TASK-005).** As a hit to the verdict at 4. With a clean victim and no hit job on the way, the MSHR is allocated and the fill AR is loaded at the verdict, so it is in basalt's AR register at 5 and at the memory pin at 6 (the house AR skid). Memory's first R beat at the pin crosses the R skid, the memory buffer, the R pick and the read stage, and leaves the R skid 4 cycles later. At memory's response delay 1 (first R 2 cycles after its AR) the first R upstream is at 12 and the last at 19.
+
 **Allocating write.** The AW is taken at cycle 0; with W beats back to back the eighth is in at 8; the write is picked at 9, compared at 10 and decided at 11; with no dirty victim and no fence the copy may start at the verdict, so the beats are written from 12 to 19 (later only if a fill holds the write port), and `BRESP` presents the cycle after the last. A dirty victim or a fence holds the copy until it clears.
 
 These are the RTL's paths at the default parameters, read from the design. `test_basalt_latency` measures them one transaction at a time with every BFM delay at 0 and memory's response delay at 1, and holds each to its count:
@@ -48,7 +50,9 @@ These are the RTL's paths at the default parameters, read from the design. `test
 | whole-line write that allocates | AW to B / last W to B | 20 / 12 (21 / 13 before) |
 | Device write (walked, then passed through) | AW to B; memory's own AW to B | 21; 10 |
 | whole-line read hit | AR to the last R | 16 |
-| whole-line read miss | AR to the last R | 21 |
+| whole-line read hit | AR to the first R; AR to the verdict; verdict to the first R | 9; 4; 5 |
+| whole-line read miss | AR to the last R | 19 (21 before TASK-005) |
+| whole-line read miss | AR to the first R; AR to the verdict; verdict to the fill AR; that AR to the pin; memory's AR to first R; memory's first R to the first R upstream | 12; 4; 1; 1; 2; 4 (14; 4; 3; 1; 2; 4 before) |
 
 : Table 3.2: Measured latency, one transaction at a time
 

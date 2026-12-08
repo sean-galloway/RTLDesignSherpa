@@ -307,6 +307,37 @@ area-neutral). Three placements at victim 8: AltSpreadLogic_high WNS +0.230
 basalt's own paths are not among the 20 worst), Explore +0.737, ExtraNetDelay_high
 +0.845 ns; WHS +0.015 / +0.042 / +0.049; 0 failing endpoints.
 
+### Read misses (2026-12-08)
+
+basalt TASK-005 took two cycles out of a read miss: a fill whose victim is
+clean issues its AR the cycle after the verdict instead of three cycles
+after it (basalt MAS 2.4, 3.1). One programming: all four sequences pass,
+30/30 rows, 0 failed rows (`build-gabbro/results/readmiss_2026-12-08/`).
+
+| Row (rd2, the over-capacity re-read) | Before (TASK-004) | TASK-005 | Bypass |
+|---|---|---|---|
+| 1m d1 counter, cycles | 785,450 | 730,272 | 567,994 |
+| 1m d4 counter, cycles | 196,631 | 186,413 | 145,997 |
+| 1m d16 counter, cycles | 140,094 | 139,934 | 131,109 |
+| 1m d4 fixed, cycles | 679,042 | 638,974 | 464,749 |
+| 1m d4 counter, mean AR to first R | 38.0 | 35.5 | 25.6 |
+
+: basalt's over-capacity read passes after TASK-005
+
+The ratio to the bypass at 1m d4 counter goes from 1.35x to 1.28x. Counter
+rows at depth 1-4 cannot reach the bypass: basalt's lookup sits in front of
+every miss. Fit rows and every write pass are unchanged.
+
+One cost: the first over-capacity pass (rd1) on fixed-ID rows at depth 4
+and 16 is 3-6% slower (1m d4 fixed 710,381 -> 755,179 cycles). basalt's
+own part of each miss is shorter there too; the time is lost inside gabbro,
+whose AR to first DRAM read grows when the AR arrives two cycles sooner
+after the previous read (basalt TASK-005 has the trace).
+
+Three placements: AltSpreadLogic_high WNS +0.521 (the board bitstream),
+Explore +0.975, ExtraNetDelay_high +0.568 ns; WHS +0.009 / +0.032 / +0.050;
+0 failing endpoints.
+
 Rows, CSV and logs: `build-gabbro/results/basalt_ab_board_2026-12-06_20261206_185252.json`,
 `build-gabbro/results/board_2026-12-06/` (`csv/`, `smoke.log`, `ab.log`,
 the leveling result).

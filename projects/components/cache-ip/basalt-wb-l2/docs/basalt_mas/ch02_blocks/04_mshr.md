@@ -39,7 +39,7 @@
 
 ## Fill
 
-The fill AR (`ARID` = entry index, the line base, `ARLEN` 7, full width, INCR, `ARCACHE` `1111`, `ARPROT` `000`) is offered **once `vd` is set** (Chinnakonda §9.10.2, §10.10.4: read the victim out before the miss is sent), round robin with the pass-through read. Each beat is routed by `RID`, written into the way (taking the write port, Chapter 2.3) and into the read's memory buffer in the same cycle: every fill is forwarded, so memory's R channel and the MSHR never wait for upstream R.
+The fill AR (`ARID` = entry index, the line base, `ARLEN` 7, full width, INCR, `ARCACHE` `1111`, `ARPROT` `000`) is offered **once `vd` is set** (Chinnakonda §9.10.2, §10.10.4: read the victim out before the miss is sent), round robin with the pass-through read. When the victim is clean (or the way invalid) and no hit job is reading the way, `vd` is set at allocation and the fill is an AR candidate in its own verdict cycle, so its AR is in the AR register the cycle after the verdict (TASK-005, 2026-12-08; it was two cycles later: `busy`, then `vd`, then the AR register). A dirty victim's fill still waits for `vd` from the copy-out. Each beat is routed by `RID`, written into the way (taking the write port, Chapter 2.3) and into the read's memory buffer in the same cycle: every fill is forwarded, so memory's R channel and the MSHR never wait for upstream R.
 
 ## Retire
 

@@ -145,10 +145,12 @@ basalt is 9,323 LUTs and 5,936 FFs, against 8,831 and 5,785 with two slots.
 
 ### The tuned build (2026-12-06, evening)
 
-(The current build is basalt TASK-004's, 3 write slots and victim 8:
-`build-gabbro/results/dirty_2026-12-07/basalt_gabbro_t4v8_2026-12-07.bit`,
-built the same way from a worktree of 0602db4ff with only basalt's three
-RTL files applied; Chapter 4.) This build added basalt's copy-start trim (basalt ISSUE-006) and the
+(The current build is basalt TASK-005's, 3 write slots and victim 8:
+`build-gabbro/results/readmiss_2026-12-08/basalt_gabbro_t5v8_2026-12-08.bit`,
+built the same way from a worktree of 014d7964b with only basalt_ctrl.sv
+changed; before it, TASK-004's
+`build-gabbro/results/dirty_2026-12-07/basalt_gabbro_t4v8_2026-12-07.bit`;
+Chapter 4.) This build added basalt's copy-start trim (basalt ISSUE-006) and the
 4-entry victim buffer to the build below. It was built from a clean worktree
 of 8dc8f841e with only the cache-ip changes applied, so in-flight mem-ctrl
 edits stayed out. Kept as

@@ -2219,6 +2219,7 @@ module basalt_ctrl (
 	assign repl_update = r_ru_upd;
 	assign repl_hit = r_ru_hit;
 	assign repl_hit_way = r_ru_way;
+	wire w_m_vd0 = !w_vdirty && !f_fence(S, w_vw);
 	reg r_ar_vld;
 	reg r_ar_pass;
 	reg [MW - 1:0] r_ar_m;
@@ -2247,7 +2248,7 @@ module basalt_ctrl (
 			for (c = M; c >= 0; c = c - 1)
 				begin : sv2v_autoblock_27
 					reg el;
-					el = (c == M ? r_rs_st == 2'd2 : ((r_m_busy[c] && r_m_vd[c]) && !r_m_ar[c]) && !r_m_inv[c]);
+					el = (c == M ? r_rs_st == 2'd2 : (((r_m_busy[c] && r_m_vd[c]) && !r_m_ar[c]) && !r_m_inv[c]) || ((w_rt_alloc && (sv2v_cast_73DDD_signed(c) == w_m_idx)) && w_m_vd0));
 					if (el) begin
 						lo_v = 1'b1;
 						lo_i = sv2v_cast_5C329_signed(c);
@@ -2553,7 +2554,7 @@ module basalt_ctrl (
 			if (w_rt_alloc) begin
 				r_m_busy[w_m_idx] <= 1'b1;
 				r_m_vh[w_m_idx] <= w_vdirty;
-				r_m_vd[w_m_idx] <= 1'b0;
+				r_m_vd[w_m_idx] <= w_m_vd0;
 				r_m_ar[w_m_idx] <= 1'b0;
 				r_m_err[w_m_idx] <= 1'b0;
 				r_m_inv[w_m_idx] <= 1'b0;

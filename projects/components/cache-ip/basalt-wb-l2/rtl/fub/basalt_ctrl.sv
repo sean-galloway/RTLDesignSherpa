@@ -942,6 +942,9 @@ module basalt_ctrl
     // ==================================================================
     // Memory AR: the fills whose victim job is done, and the read slot
     // ==================================================================
+    // vic_done at allocation (TASK-005): no dirty victim and no hit job
+    // still reading the way, so nothing to wait for
+    wire           w_m_vd0 = !w_vdirty && !f_fence(S, w_vw);
     logic          r_ar_vld, r_ar_pass;
     logic [MW-1:0] r_ar_m;
     logic [MW:0]   r_ar_ptr;           // round robin over M fills + the slot
@@ -953,8 +956,12 @@ module basalt_ctrl
         lo_v = 1'b0; hi_v = 1'b0; lo_i = '0; hi_i = '0;
         for (int c = M; c >= 0; c--) begin
             logic el;
+            // a fill is a candidate once its victim job is done, or in its
+            // own verdict cycle when the victim is clean and the way is not
+            // fenced (TASK-005: the AR leaves a cycle after the verdict)
             el = (c == M) ? (r_rs_st == R_ISSUE)
-                          : (r_m_busy[c] && r_m_vd[c] && !r_m_ar[c] && !r_m_inv[c]);
+                          : ((r_m_busy[c] && r_m_vd[c] && !r_m_ar[c] && !r_m_inv[c])
+                             || (w_rt_alloc && (MW'(c) == w_m_idx) && w_m_vd0));
             if (el) begin
                 lo_v = 1'b1; lo_i = (MW+1)'(c);
                 if ((MW+1)'(c) >= r_ar_ptr) begin
@@ -1237,7 +1244,7 @@ module basalt_ctrl
             if (w_rt_alloc) begin
                 r_m_busy[w_m_idx] <= 1'b1;
                 r_m_vh[w_m_idx]   <= w_vdirty;
-                r_m_vd[w_m_idx]   <= 1'b0;
+                r_m_vd[w_m_idx]   <= w_m_vd0;
                 r_m_ar[w_m_idx]   <= 1'b0;
                 r_m_err[w_m_idx]  <= 1'b0;
                 r_m_inv[w_m_idx]  <= 1'b0;

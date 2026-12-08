@@ -1,0 +1,76 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Tue Dec  8 00:52:21 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_clocks -file /mnt/data/github/RTLDesignSherpa-basalt-t5b/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/clocks.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Clock Report
+
+
+Attributes
+  P: Propagated
+  G: Generated
+  A: Auto-derived
+  R: Renamed
+  V: Virtual
+  I: Inverted
+  S: Pin phase-shifted with Latency mode
+
+Clock       Period(ns)  Waveform(ns)   Attributes  Sources
+clk200      5.000       {0.000 2.500}  P           {clk200_p}
+w_clkfb_i   5.000       {0.000 2.500}  P,G,A       {u_mmcm/CLKFBOUT}
+w_idelay_i  5.000       {0.000 2.500}  P,G,A       {u_mmcm/CLKOUT2}
+w_sys4x_i   2.500       {0.000 1.250}  P,G,A       {u_mmcm/CLKOUT0}
+w_sys_i     10.000      {0.000 5.000}  P,G,A       {u_mmcm/CLKOUT1}
+
+
+====================================================
+Generated Clocks
+====================================================
+
+Generated Clock     : w_clkfb_i
+Master Source       : u_mmcm/CLKIN1
+Master Clock        : clk200
+Multiply By         : 1
+Generated Sources   : {u_mmcm/CLKFBOUT}
+
+Generated Clock     : w_idelay_i
+Master Source       : u_mmcm/CLKIN1
+Master Clock        : clk200
+Multiply By         : 1
+Generated Sources   : {u_mmcm/CLKOUT2}
+
+Generated Clock     : w_sys4x_i
+Master Source       : u_mmcm/CLKIN1
+Master Clock        : clk200
+Multiply By         : 2
+Generated Sources   : {u_mmcm/CLKOUT0}
+
+Generated Clock     : w_sys_i
+Master Source       : u_mmcm/CLKIN1
+Master Clock        : clk200
+Edges               : {1 2 3}
+Edge Shifts(ns)     : {0.000 2.500 5.000}
+Generated Sources   : {u_mmcm/CLKOUT1}
+
+
+
+====================================================
+User Uncertainty
+====================================================
+
+From Clock  To Clock  Setup(ns)  Hold(ns)  Edges
+w_sys_i     w_sys_i   0.200                rf -> rf
+
+
+====================================================
+User Jitter
+====================================================
+
+

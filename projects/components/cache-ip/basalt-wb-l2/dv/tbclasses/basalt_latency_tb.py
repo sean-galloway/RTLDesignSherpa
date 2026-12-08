@@ -69,7 +69,9 @@ LATENCY = {
     # v_far verdict to the fill AR at the controller, far_mar that AR to the
     # pin, mar_mr0 memory's own AR to first R, mr0_r0 memory's first R to
     # the first R upstream
-    'rd_line_miss':  {'ar_rl': 21, 'ar_r0': 14, 'ar_v': 4, 'v_far': 3, 'far_mar': 1,
+    # TASK-005 (2026-12-08): a clean fill's AR leaves a cycle after its
+    # verdict (v_far 3, ar_r0 14, ar_rl 21 before)
+    'rd_line_miss':  {'ar_rl': 19, 'ar_r0': 12, 'ar_v': 4, 'v_far': 1, 'far_mar': 1,
                       'mar_mr0': 2, 'mr0_r0': 4},
     # 16 allocating line writes, 4 writers: 351 with one write slot (each
     # write to its B before the next AW), 183 with two (ISSUE-005), 175 with

@@ -63,23 +63,23 @@ Not proven: the MSHR, victim and write-response time bounds (`ap_mshr_bound`, `a
 
 ## Tasks and results
 
-One run of every target at `WR_SLOTS` 3 after TASK-004 (2026-12-07, flat md5 26280707, harness md5 6c2eb7b4; the two cover tasks ran on e624ef89, which differs only in one helper-local variable name), each on freshly cleaned task directories. Every target exits 0 except the warm `cover`, which timed out; `cover_cold` reaches every cover. k-induction is smtbmc bitwuzla at depth 4 (base case 0..3 plus a 4-step induction step); abc pdr is IC3. "PROVED" is unbounded. The unbounded tasks drop the memory read-data assumption, a wider environment, since no remaining property reads data.
+One run of every prove target at `WR_SLOTS` 3 after TASK-005 (2026-12-08, flat md5 41e26be7, harness md5 6c2eb7b4), each on freshly cleaned task directories; every one exits 0. The cover rows are TASK-004's run (2026-12-07, flat 26280707; the cover tasks on harness e624ef89, which differs only in one helper-local variable name); the covers on the TASK-005 flat are in the final run, below. k-induction is smtbmc bitwuzla at depth 4 (base case 0..3 plus a 4-step induction step); abc pdr is IC3. "PROVED" is unbounded. The unbounded tasks drop the memory read-data assumption, a wider environment, since no remaining property reads data.
 
 | Task | Properties | Environment | Result |
 |---|---|---|---|
-| `init` | `ap_init_invalid` | cold | PASS, depth 22 (14 s) |
-| `p_proto` | protocol (14) | warm | PROVED, k-induction (453 s) |
-| `p_proto_exokay` | `ap_no_exokay` | warm | PROVED, abc pdr (85 s) |
-| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | PROVED, k-induction (369 s) |
-| `p_verr` | `ap_vict_err` | warm | PROVED, k-induction (393 s) |
-| `p_t3` | `ap_t3_order` | warm | PROVED, k-induction (360 s) |
-| `p_t5` | `ap_t5_*` (4) | warm | PROVED, k-induction (444 s) |
-| `p_dev` | `ap_dev_endpoint` | warm | PROVED, k-induction (373 s) |
-| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic`, `ap_wr_after_vic` | warm | PROVED, k-induction (365 s) |
-| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PROVED, k-induction (370 s) |
-| `p_park` | `ap_park_ovt` | warm | PROVED, k-induction (428 s) |
-| `prove_cold` | every property but `ap_no_exokay` (55 asserts with helpers) | cold | PROVED, k-induction (334 s) |
-| `prove_cold_exokay` | `ap_no_exokay`, helper `ap_inv_resp` | cold | PROVED, k-induction (381 s) |
+| `init` | `ap_init_invalid` | cold | PASS, depth 22 (18 s) |
+| `p_proto` | protocol (14) | warm | PROVED, k-induction (554 s) |
+| `p_proto_exokay` | `ap_no_exokay` | warm | PROVED, abc pdr (358 s) |
+| `p_t2` | `ap_t2_dirty`, `ap_t2_rsv` | warm | PROVED, k-induction (492 s) |
+| `p_verr` | `ap_vict_err` | warm | PROVED, k-induction (573 s) |
+| `p_t3` | `ap_t3_order` | warm | PROVED, k-induction (540 s) |
+| `p_t5` | `ap_t5_*` (4) | warm | PROVED, k-induction (553 s) |
+| `p_dev` | `ap_dev_endpoint` | warm | PROVED, k-induction (561 s) |
+| `p_fence` | `ap_fence`, `ap_fill_after_vic`, `ap_fill_ar_after_vic`, `ap_wr_after_vic` | warm | PROVED, k-induction (512 s) |
+| `p_memr` | `ap_mem_r_why`, `ap_mem_r_free` | warm | PROVED, k-induction (523 s) |
+| `p_park` | `ap_park_ovt` | warm | PROVED, k-induction (530 s) |
+| `prove_cold` | every property but `ap_no_exokay` (55 asserts with helpers) | cold | PROVED, k-induction (472 s) |
+| `prove_cold_exokay` | `ap_no_exokay`, helper `ap_inv_resp` | cold | PROVED, k-induction (471 s) |
 | `cover` | 28 covers | warm | TIMEOUT (5400 s, exit 8): 24 of 28 reached by step 29; the four missing (`cp_fill_stall`, `cp_long_pass_hold`, `cp_ovt_max`, `cp_vict_err`) were at warm steps 29 to 44 before TASK-004 and are reached by `cover_cold` |
 | `cover_cold` | 28 covers | cold | all reached within depth 64; the deepest, a drain error, at step 60 (1645 s) |
 
@@ -90,6 +90,8 @@ One run of every target at `WR_SLOTS` 3 after TASK-004 (2026-12-07, flat md5 262
 `ap_inv_resp` (no response-table buffer or upstream R skid beat holds EXOKAY) is the helper that closes `ap_no_exokay` from reset; the `MRAM_X` define maps the table's buffer to flops so the helper can name it.
 
 TASK-004 adds `ap_wr_after_vic` (with the helper `ap_inv_vce` and a ghost mask of the beats the copy-out has read) and the cover `cp_wr_follow` (a write into a line whose copy-out is still running; warm step 25). The run before TASK-004 (2026-12-07, flat 95d17942, harness cfa199eb) proved every group in 355 to 498 s and reached 27 of 27 covers in both tasks (warm deepest step 44, 3707 s; cold 1033 s). The warm `cover` ran alongside `cover_cold` and a mutant BMC this time; it is the one target without a clean result, and every cover it missed is reached cold.
+
+TASK-005 (a fill's AR leaves the cycle after its verdict) adds no property: the fill properties (`ap_fill_after_vic`, `ap_fill_ar_after_vic`, `ap_fence`) already state what the new allocation term `w_m_vd0` must keep. The group times above are 25 to 50 percent longer than TASK-004's, run on a loaded machine. Two mutants of the term: dropping its dirty-victim half fails `p_fence`'s induction on the helper `ap_inv_fen`; dropping its fence half fails every warm group's induction on the same helper. Neither has a counterexample on a non-helper property yet: `p_fence_bmc` is clean through step 25 on both (1 h and 1.5 h boxes). At the simulation memory latencies the fill's data returns after the victim copy, so the func regression passes every data check on both. The final run gives each mutant's `p_fence_bmc`, and the two cover tasks on the new flat, a one-day box.
 
 The two-slot run before TASK-003 (2026-12-05, flat 3f40dca2) proved every group in 81 to 126 s; the third slot costs about four times that per group. A slot mutant at `WR_SLOTS` 3 (slot 2 never seen as overlapping in `r_c_ovws_ws`) fails `ap_t5_ww` in `p_t5_bmc` at step 18 and `ap_inv_lkc` in `p_t5`'s induction, so the third slot's checks are not vacuous.
 

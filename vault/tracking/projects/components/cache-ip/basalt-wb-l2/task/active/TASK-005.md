@@ -129,3 +129,98 @@ probe's expected values are the baseline's (miss AR to first R 14).
 4. Accept that counter rows at depth 1-4 stay above the bypass (about
    1.29x after (a)+(b)). The lookup in front of every miss is the cost of
    the cache, and those rows are 8x the cache with no reuse.
+
+## Implementation of (a)+(b) (2026-12-08)
+
+The Micro Architect chose (a)+(b). `basalt_ctrl.sv`: a new wire
+`w_m_vd0 = !w_vdirty && !f_fence(S, w_vw)` sets `r_m_vd` at allocation,
+and the AR candidate set takes the allocating MSHR in its verdict cycle
+when `w_m_vd0` holds. MAS 2.4 (MSHR) and 3.1 (slave timing, Table 3.2)
+updated; `basalt_latency_tb.py` expects miss AR to first R 12, AR to last
+R 19, verdict to fill AR 1.
+
+**Sim.** basalt func regression 58/58 (rc=0). The Genesys2 rig cosim
+(`test_basalt_gabbro[func]`) passes (rc=0) on both builds.
+
+**Formal** (flat md5 41e26be7, harness unchanged): every prove group, both
+cold groups and init pass (times in `basalt_top.sby` and MAS 5.2). Mutants
+of `w_m_vd0`: dropping the dirty-victim half fails `p_fence`'s induction on
+the helper `ap_inv_fen`, dropping the fence half fails every warm group's
+induction on it; `p_fence_bmc` is clean through step 25 on both within
+1-1.5 h. Neither is yet killed by a non-helper property. At the sim
+memory latencies the fill data returns after the victim copy, so the func
+regression passes every data check on both mutants. The Micro Architect
+granted the final run a day: covers on the new flat and each mutant's
+`p_fence_bmc` (started 2026-12-08).
+
+**Timing.** Genesys2 (sys 100 MHz, 0.200 ns budget): AltSpreadLogic_high
++0.521 / +0.009, Explore +0.975 / +0.032, ExtraNetDelay_high +0.568 /
++0.050. Nexys A7 rig (b) at 75 MHz, build only: +0.117 / +0.142 / +0.123
+(WNS), the worst paths existing ones; the new path (into `r_ar_ptr`) is
++0.175 at its worst.
+
+**Board** (Genesys2, t5v8, 30/30 rows, all sequences pass;
+`build-gabbro/results/readmiss_2026-12-08/`). rd2 ratio to the bypass,
+before -> after: 1m d1 1.383 -> 1.286, 1m d4 counter 1.347 -> 1.277, 1m
+d16 counter 1.069 -> 1.067, 1m d4 fixed 1.461 -> 1.375. The projection
+was 1.29x at 1m d4 counter; the board gives 1.28x. rd2 latency 38.0 ->
+35.5 (1m d4). Fit rows and writes unchanged. rd1 counter rows improve
+(1m d1 815,096 -> 766,819).
+
+**Regression: rd1 fixed rows at depth >= 4.** 1m d4 fixed 710,381 ->
+755,179 (+6.3%), 256k d4 fixed 201,089 -> 207,465 (+3.2%); d16 the same.
+Eight earlier runs held 1m d4 fixed at 710.3k +-100. The rig cosim shows
+it (192k d8 fixed rd1 158,722 -> 161,813). In that row gabbro holds one
+read at a time (fixed ID, so basalt serializes the misses). For the
+first 2/3 of rd1 every miss also writes back a dirty line, and those
+reads are unchanged. In the clean third, basalt's own part shrinks as
+designed (previous R to the next fill AR 7 -> 5 cycles), but gabbro's AR
+to first DRAM RD grows from 8 to 14 cycles for most reads; RD to last R
+stays 20. No DRAM writes occur in the clean third in either build. rd2
+(all clean, same addresses) is AR to RD 8 in both builds. The cost is in
+gabbro's scheduler, reached by an AR arriving 2 cycles earlier; see
+"gabbro interaction" below.
+
+## gabbro interaction (root cause, 2026-12-08)
+
+Traced in the rig cosim (192k d8 fixed, both builds, probing gabbro's
+`mc_scheduler_plane` and `mc_cmd_arb_bank`). Nothing in gabbro is
+functionally wrong. The slowdown comes from a hard threshold in its
+fast-read release, which basalt's earlier AR now falls just short of.
+
+- Every gabbro command normally waits `CMD_DELAY` cycles between the pick
+  and the DFI, so a write's data gets there before the command.
+  `FAST_RD_RELEASE` lets reads skip that wait while `r_fast` is set.
+- `r_fast` is cleared by any write push. It is set again only on a cycle
+  when the command line is empty and has been empty for `r_smax` cycles
+  (the largest timing CSR plus `CMD_DELAY`). Measured `r_smax` here is
+  34.
+- In both builds the arbiter fires the read 7 cycles after the AR. Fast,
+  the RD is on the DFI the next cycle (AR to RD 8). Slow, it waits out
+  `CMD_DELAY` (AR to RD 14).
+- rd1's dirty part writes back on every miss, so `r_fast` is cleared
+  over and over. In the clean third it has to re-arm while the reads are
+  already streaming, one at a time:
+  - Baseline: the idle run between reads peaks at 36 (891 reads), which
+    is at least 34. `r_fast` sets and then stays set, since no writes
+    follow (rd1 is fast 36% of the time).
+  - TASK-005: the AR is 2 cycles sooner, so the idle run peaks at 34
+    (878 reads). The next push lands on the very cycle `r_idle` reaches
+    34. The line is not empty in that cycle, so `r_fast` never sets (rd1
+    is fast 9% of the time).
+- It is bistable. Each slow read holds the line `CMD_DELAY` cycles
+  longer, which shortens the next idle run, so slow stays slow. rd2 starts
+  after a long idle period with `r_fast` already set. It has no writes to
+  clear it and runs fast the whole way in both builds (AR to RD 8).
+
+So the rd1 fixed-ID loss is basalt landing one cycle on the wrong side
+of gabbro's re-arm threshold, in one traffic shape: one read in flight
+at a time, right after a write-back phase. Faster is still worse here,
+because gabbro's re-arm rule needs the line to sit idle. Possible gabbro-side
+remedies (not basalt's to make; mem-ctrl owns gabbro):
+- re-arm the fast release from what reads actually need, not the largest
+  timing CSR (tRFC-class);
+- or count the idle run from the last write, not from the last command.
+
+Both are mem-ctrl's design decisions. A gabbro issue is filed only with
+the Micro Architect's OK.

@@ -108,4 +108,9 @@ and the drain sequencer queues the next AW under the current W, with an
 8-entry victim buffer (now this rig's default): over-capacity write passes
 8.12 cycles a line (10.57 before), 0.96-1.01x the bypass; 30/30 rows, 0
 failed; three placements +0.230..+0.845 ns (the +0.230 path is gabbro's
-read-converter reset fanout, not basalt).
+read-converter reset fanout, not basalt). Then basalt TASK-005
+(`build-gabbro/results/readmiss_2026-12-08/`, now this rig's build): a
+clean-victim fill's AR leaves the cycle after the verdict, 2 cycles off
+every read miss; over-capacity re-reads 1.28x the bypass at 1m d4 (1.35x
+before); first-pass fixed-ID rows at depth 4+ 3-6% slower, lost inside
+gabbro; 30/30 rows; three placements +0.521..+0.975 ns.
