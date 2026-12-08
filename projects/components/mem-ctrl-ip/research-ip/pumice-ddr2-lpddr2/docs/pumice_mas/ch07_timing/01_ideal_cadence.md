@@ -45,9 +45,13 @@ write_latency=0.
 
 ## Streaming
 
+#### Waveform 7.1: Ideal open-page read stream
+
 ![Ideal open-page read stream](../assets/waves/01_open_read_stream.png)
 
 IDEAL open-page READ stream: a column EVERY cycle (tCCD=1 at BL4/x16/32b beat), rvalid continuous after the t_rddata_en+CL fill. 8 B/cycle = 600 MB/s peak; the board measures 572.3 (95%) post-fix 2026-10-03 (571.3 pre-fix). No occupancy stall between same-bank columns -- the per-bank mask is AP-gated, so non-AP columns are spaced by tCCD alone.
+
+#### Waveform 7.2: Ideal open-page write stream
 
 ![Ideal open-page write stream](../assets/waves/02_open_write_stream.png)
 
@@ -55,13 +59,19 @@ IDEAL open-page WRITE stream: a column EVERY cycle (tCCD=1), wready never drops.
 
 ## Paying for a row
 
+#### Waveform 7.3: Page miss: activate then column
+
 ![Page miss: activate then column](../assets/waves/03_page_miss_act_rd.png)
 
 PAGE MISS: ACT then wait tRCD=3 before the first column. First-access latency only -- subsequent hits stream at tCCD (see open_read_stream).
 
+#### Waveform 7.4: Page conflict: precharge, activate, column
+
 ![Page conflict: precharge, activate, column](../assets/waves/05_page_conflict_pre_act_rd.png)
 
 PAGE CONFLICT: PRE (after tRAS) -> tRP -> ACT -> tRCD -> RD. Worst case; open-page avoids it on hits.
+
+#### Waveform 7.5: Bank-parallel activates
 
 ![Bank-parallel activates](../assets/waves/04_bank_parallel_act.png)
 
@@ -69,23 +79,33 @@ CROSS-BANK ACT pipelining: one ACT per tRRD=2, capped at 4 per tFAW window. Thei
 
 ## Maintenance
 
+#### Waveform 7.6: Refresh insertion
+
 ![Refresh insertion](../assets/waves/06_refresh_insertion.png)
 
 REFRESH: precharge-all -> REFab -> wait tRFC -> resume (re-ACT). The only maintenance bubble; postpone/pullin credits (TASK-001) move it out of demand windows.
 
 ## Pipelining and reordering
 
+#### Waveform 7.7: The pick pipeline is latency, not rate
+
 ![The pick pipeline is latency, not rate](../assets/waves/07_pick_pipeline_ideal.png)
 
 IDEAL pick pipeline: A,B,C,D advance one stage/cycle, one FIRES every cycle after a 3-cycle fill. Pipeline = LATENCY, not throughput. Today's bug: an occupancy mask blocks B until A drains -> 1 per 4 cycles. DELETE it; gate only on DRAM timers.
+
+#### Waveform 7.8: Same-bank columns in flight
 
 ![Same-bank columns in flight](../assets/waves/08_same_bank_outstanding_fix.png)
 
 DEADLOCK FIX: up to D=ceil((t_rddata_en+CL)/tCCD)=5 same-bank columns in flight; per-bank counter gates issue (cnt<D & tCCD), completion (R-last/B) decrements. Today one-per-bank is forced -> 15%% util. Return path (rd issue-FIFO, aligner MAX_OUTSTANDING) must hold D.
 
+#### Waveform 7.9: Read return ring
+
 ![Read return ring](../assets/waves/12_rd_return_ring.png)
 
-READ RETURN RING: CAM entry lives insert->issue; the ticket (AR-order ring slot) follows the read through DRAM; returns fill by ticket in issue order; the ring drains its head in AR order once complete. In-flight bound = RD_RET_DEPTH (32), not NUM_ENTRIES (8): Little's law 32 x 8 B / 27 cyc > the 8 B/cyc bus.
+READ RETURN RING: CAM entry lives insert->issue; the ticket (AR-order ring slot) follows the read through DRAM; returns fill by ticket in issue order; the AR-order ring (`RD_PER_ID = 0`) drains its head in AR order once complete; the per-ID ring, pumice's default, releases a read once it is complete and every older read of its ID has left (Waveform 2.1, ch02/22). In-flight bound = RD_RET_DEPTH (32), not NUM_ENTRIES (8): Little's law 32 x 8 B / 27 cyc > the 8 B/cyc bus.
+
+#### Waveform 7.10: Ideal write drain
 
 ![Ideal write drain](../assets/waves/10_write_drain_pipeline_ideal.png)
 

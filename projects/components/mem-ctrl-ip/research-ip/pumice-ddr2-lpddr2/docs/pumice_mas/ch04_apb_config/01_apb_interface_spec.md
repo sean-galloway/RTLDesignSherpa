@@ -76,8 +76,10 @@ The register block decodes a 4 KB region (12-bit address). Layout, matching `rtl
 | 0x0A0 – 0x0BC  | LPDDR2 calibration / training control (`CAL_CTRL`, `CAL_ZQ_INTERVAL`, `CAL_ZQ_TIMING`, `CAL_TRAIN_TIMING`, `CAL_MRR32_DATA[4]`) |
 | 0x0E0 – 0x0F0  | `CAL_MRR40_DATA[4]` + `CAL_STATUS` (training telemetry)  |
 | 0x0C0 – 0x0DC  | Retired — was `OBS_REF_LATENCY[8]`; removed 2026-09-28 (BUG-020), never reused |
-| 0x100 – 0x138  | System observation / telemetry                           |
-| 0x1C0 – 0x1E0  | Packed observation-word harvest (9 words)                |
+| 0x100 – 0x138  | Retired observation registers (BUG-020), holes          |
+| 0x140 – 0x190  | Refresh mode (`REF_CTRL`, `REF_TIMING_PB`), page / scheduler / refresh stats, stall counters, LPDDR2 MR OP data, merge counts |
+| 0x1B0 – 0x1D4  | Head-record CAM store scheduler: `SCHED_BANK_CNT_RD0..3` / `WR0..3` (RO), `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE` (TASK-063); the old packed observation words are retired |
+| 0x200 – 0x230  | Ocelus observability block (`MON_*`; inert without `HAS_MON`) |
 | 0xFF0 – 0xFF4  | Module identification + build hash                        |
 
 The complete register/field table is in §4.2; it is generated from the RDL and must match it exactly.

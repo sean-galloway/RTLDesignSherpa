@@ -82,7 +82,14 @@ The register map is a SystemRDL source, `rtl/macro/pumice_csr.rdl`. It is compil
 | 0x0B0..0x0BC | `CAL_MRR32_DATA[4]`  | Captured MRR-MR32 beat 0, 32-bit slices (RO)              |
 | 0x0E0..0x0EC | `CAL_MRR40_DATA[4]`  | Captured MRR-MR40 beat 0, 32-bit slices (RO)              |
 | 0x0F0        | `CAL_STATUS`         | Training-plane telemetry (busy / done / err / overdue / count) |
-| 0x0C0..0x0DC, 0x100..0x1E0 | *(retired holes)* | 27 `OBS_*` registers removed 2026-09-28 — see BUG-020 |
+| 0x0C0..0x0DC, 0x100..0x13C | *(retired holes)* | `OBS_*` registers removed 2026-09-28 — see BUG-020 |
+| 0x148..0x17C | `PAGE_STATS_*`, `SCHED_STATS_*`, `REF_STATS_*`, `STALL_*` | Free-running telemetry (RO) |
+| 0x180..0x188 | `LP_MR1_OP`, `LP_MR2_OP`, `LP_MR3_OP` | LPDDR2 MR1/2/3 OP data for init |
+| 0x18C..0x190 | `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | Write / read merge counts (RO) |
+| 0x1B0..0x1CC | `SCHED_BANK_CNT_RD0..3`, `SCHED_BANK_CNT_WR0..3` | Per-bank allocated CAM entries (RO; `HEAD_REC_STORE` builds, TASK-063) |
+| 0x1D0  | `SCHED_DIR_ADAPT`         | BANK_PICK adaptive read / write switch: en / close_excl / close / wr_hi / wr_lo / idle (TASK-063) |
+| 0x1D4  | `SCHED_DIR_STARVE`        | BANK_PICK switch starvation bound (TASK-063) |
+| 0x1D8..0x1E0 | *(retired holes)* | rest of the `OBS_WORDS` window |
 | 0xFF0  | `ID`                      | Module ID (version / memtype / n_phases / 0xD2)           |
 | 0xFF4  | `BUILD`                   | Build hash                                                |
 
@@ -486,7 +493,7 @@ x16 DQ[8] pattern-A mirror is in the captured data, not in this register.
 | 0x100..0x118 | *(retired)* | — | was `OBS_TXN_QUEUE_DEPTH_*` / `OBS_REFRESH_PENDING_MAX` / `OBS_REFRESH_DEFER_HIST_0..3` — never driven (BUG-020) |
 | 0x120        | *(retired)* | — | was `OBS_PAGE_PRED_ACCURACY` — retired with the HAPPY predictor; see `PAGE_STATS_*` |
 | 0x130..0x138 | *(retired)* | — | was `OBS_AXI_{R,W}_LATENCY_*` — AXI latency belongs to an external meter (`axi_bus_meter`, `axi_perf_latency_hist`), not the controller (BUG-020) |
-| 0x1C0..0x1E0 | *(retired)* | — | was `OBS_WORDS[9]` — its aggregator was deleted in e8908eebf (2026-07-21); the window outlived its source (BUG-020) |
+| 0x1C0..0x1E0 | *(retired)* | — | was `OBS_WORDS[9]` — its aggregator was deleted in e8908eebf (2026-07-21); the window outlived its source (BUG-020). 0x1C0..0x1D4 were re-allocated in TASK-063 (`SCHED_BANK_CNT_WR*`, `SCHED_DIR_*`); 0x1D8..0x1E0 remain holes |
 
 | 0x148        | `PAGE_STATS_HIT`         | `VAL`    | EVERY column op issued — **not** a hit count despite the name. For row hits read `OBS_ROW_HIT[8]`. Do **not** derive them as `PAGE_STATS_HIT - SCHED_STATS_ACT`: that goes negative under a background-close mode, because a row can be opened, timed out and reopened before its column command issues (ISSUE-014) |
 | 0x14C        | `PAGE_STATS_MISS`        | `VAL`    | ACT after a conflict PRE (row thrash) |
@@ -501,8 +508,11 @@ x16 DQ[8] pattern-A mirror is in the captured data, not in this register.
 | 0x170        | `STALL_ACTLIMIT`         | `VAL`    | blocked by tFAW / tRRD             |
 | 0x174        | `STALL_BANKTIMER`        | `VAL`    | blocked by per-bank tRCD/tRP/tRAS, incl. final-stage rejects |
 | 0x178        | `STALL_NOREQ`            | `VAL`    | nothing to issue — **contaminated by host idle**, see below |
-| 0x17C        | *(retired)*              | —        | was `PAGE_RBL_CFG` |
-| 0x180        | `REF_STATS_REF_BUSY`     | `VAL`    | REF commands issued **with work pending** |
+| 0x17C        | `REF_STATS_REF_BUSY`     | `VAL`    | REF commands issued **with work pending** |
+| 0x18C        | `STORE_STATS_MERGE`      | `VAL`    | Write merges performed (TASK-060; 0 on the FPGA SKU, `WR_MERGE_EN = 0`) |
+| 0x190        | `STORE_STATS_RD_MERGE`   | `VAL`    | Read merges performed (TASK-060; 0 with `RD_MERGE_EN = 0`) |
+| 0x1B0..0x1BC | `SCHED_BANK_CNT_RD0..3`  | `b0..b3` | Allocated read-CAM entries per bank, four 8-bit lanes per register (bank 4k+i in bits [8i+7:8i] of register k); 0 without `HEAD_REC_STORE` (TASK-063) |
+| 0x1C0..0x1CC | `SCHED_BANK_CNT_WR0..3`  | `b0..b3` | Allocated write-CAM entries per bank, same layout; a write counts from AW admission to eviction |
 
 #### Reading the stall counters
 
@@ -532,13 +542,29 @@ times the UART round trips rather than the workload — measured on the board, a
 the number was near-identical across every config precisely because it was
 timing the HOST.
 
-`REF_STATS_REF_BUSY` @ 0x180 counts only refreshes that issued **with at least
+`REF_STATS_REF_BUSY` @ 0x17C counts only refreshes that issued **with at least
 one CAM entry schedulable**. That is contamination-free by construction — the
 CAMs are empty while the host is idle — and it is also the number worth having:
 a refresh during idle costs the workload nothing, one during traffic costs
 bandwidth. On silicon the two read **8,814 vs 2,570,069**, a 292x ratio. Use
 BUSY to attribute refresh cost; use the free-running one for absolute
 accounting only.
+
+### SCHED_DIR_ADAPT @ 0x1D0 (rw), SCHED_DIR_STARVE @ 0x1D4 (rw)
+
+The BANK_PICK adaptive read / write switch (`mc_cmd_arb_bank` `DIR_ADAPT`, built with `HEAD_REC_STORE = 1`; unread on the default build). Resets are the measured recommended values. Mechanism: [ch02/26](../ch02_blocks/26_cmd_arb_bank.md).
+
+| Register | Bits | Field | Reset | Meaning |
+|---|---|---|---|---|
+| `SCHED_DIR_ADAPT` | 0 | `en` | 1 | 1 = the adaptive switch; 0 = BANK_PICK's direction register as before |
+| | 1 | `close_excl` | 0 | a blocked owner closes the other side's open row only while it has no column request in any bank |
+| | 7:4 | `close` | 0 | own-column drought (cycles) before a blocked owner may close a row the other direction holds open; 0 = at once |
+| | 13:8 | `wr_hi` | 0 | write depth (schedulable `head` + `head2` records, 0..2 x `NUM_BANKS`) that forces the writes; 0 = off |
+| | 21:16 | `wr_lo` | 4 | write depth that releases a watermark drain |
+| | 31:24 | `idle` | 32 | own-column drought before the bus may turn (at least tRTW leaving reads, tWTR leaving writes) |
+| `SCHED_DIR_STARVE` | 11:0 | `starve` | 512 | cycles the waiting direction may hold live work with no column before it takes the bus; 0 = no bound |
+
+: SCHED_DIR_ADAPT and SCHED_DIR_STARVE fields
 
 ### ID @ 0xFF0 (RO) — reset 0xD2020001
 

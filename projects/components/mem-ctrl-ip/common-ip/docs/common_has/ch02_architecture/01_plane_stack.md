@@ -33,7 +33,11 @@ composes the planes. Scoria and andesite swap in the DFI 3.1 / 4.0 plane and
 their own scheduler and training planes; granite replaces the storage plane
 with the N=1 entry store (Ch 5.2):
 
+### Figure 2.1: The mem-ctrl-ip whole unit
+
 ![The mem-ctrl-ip whole unit — AXI channels at top, the plane stack in the middle, DDR PHY bar at the bottom](../assets/graphviz/01_whole_unit.png)
+
+**Source:** [01_whole_unit.dot](../assets/graphviz/01_whole_unit.dot)
 
 How to read it:
 
@@ -47,8 +51,9 @@ How to read it:
   insert until the scheduler commits the entry, then streams to the DFI plane
   in commit order. There is no separate merge or forward buffer.
 - **Read data** climbs the right. The DFI plane returns it in issue order to
-  `mc_rd_return_ring`, which drains it in AR order through `mc_rd_intake`'s R
-  source select to the host. A read that hits a pending write is answered by
+  `mc_rd_return_ring`, which releases it through `mc_rd_intake`'s R source
+  select to the host, in AR order (`RD_PER_ID = 0`) or per AXI ID
+  (`RD_PER_ID = 1`, section "The R contract" below). A read that hits a pending write is answered by
   the snarf (dashed): `mc_wr_data_cam` returns the data to the read intake,
   host side, and the read never enters the read CAM or the DFI plane.
 
@@ -61,12 +66,29 @@ per-block microarchitecture is in
 | Plane | Job | Owns | Does not own |
 |---|---|---|---|
 | `mc_axi4_plane` | Turn host AXI4 traffic into memory-command descriptors | AXI4 slave intakes, shallow FIFOs, burst chop/split, address mapping (`mc_addr_mapper` inside each intake), the B response; the read return ring and the R source select (DRAM or snarf) | Scheduling; the DRAM data path |
-| `mc_storage_plane` | Hold the schedulable-entry pool | rd/wr CAMs (`mc_rd_cmd_cam`, `mc_wr_data_cam` with its write-data slots), the read-your-writes snarf, the write commit stream to the DFI plane | The pick itself; DRAM command encoding; address mapping |
+| `mc_storage_plane` | Hold the schedulable-entry pool | rd/wr CAMs (`mc_rd_cmd_cam`, `mc_wr_data_cam` with its write-data slots), the registered per-bank head records (`mc_bank_head_records`) and, on a CAM store, its lookup lanes and per-bank counts, the read-your-writes snarf, the write commit stream to the DFI plane | The pick itself; DRAM command encoding; address mapping |
 | `mc_init_plane` | Bring the DRAM up and keep its mode-register shadow | The JEDEC init sequencer (`mc_xddr2_init_sequencer`), the per-rank mode-register shadow + live CL/CWL/BL decode (`mc_xddr2_mode_register`), the DFI PHY init handshake, init command injection into the scheduler plane's external-init port, `init_state_o` bring-up telemetry | Scheduling; refresh; the CSR/APB hot-update path for mode registers (future — `mr_seq_we` remains the only writer) |
 | `mc_scheduler_plane` | Pick the next DRAM command | The schedulable-entry view contract, bank/global timers, command arbiter, refresh controller, page policy, the command queue, the maintenance port, the external-init command injection point (`HAS_INIT_SEQUENCER=0` mode) | Where entries are stored (that is the storage plane's job); PHY timing; init sequencing and the MR shadow (owned by `mc_init_plane` since 2026-10-15 — the scheduler plane keeps its internal-init generate only for legacy wrappers, and scoria's wrapper still uses that mode) |
 | `mc_ras_plane` (optional) | Reliability transforms on the data path | ECC insert/check as a transform pair, scrub as a maintenance client | Anything when not instantiated — its absence is a true bypass, not a stub |
 | `mc_training_plane` | The training control plane as a maintenance client | ZQ calibration control, DQ calibration (MRR), the maintenance slot select that carries them, the calibration sideband to the DFI read aligner | The training *search* (PHY responsibility, per doctrine — the family doc's boundary rule) |
 | `mc_dfi_NpM_plane` | Deliver commands and data to the PHY at a DFI revision | Command formatter/pipeline, write serializer, read aligner, the aclk↔dfi_clk CDC — per generation: `dfi_2p1_plane`, `dfi_3p1_plane`, `dfi_4p0_plane` | Scheduling decisions; training searches |
+
+## The R contract
+
+The host sees one of two read-data contracts, set by the build parameter `RD_PER_ID` of `mc_axi4_plane`. Both are legal AXI4; they differ in what a reader may assume.
+
+| `RD_PER_ID` | Release | What R guarantees | Built by |
+|---|---|---|---|
+| 0 | in AR order: the ring drains its head once the head's data is complete | reads of all IDs leave in AR order; no interleave on R | granite, gabbro, scoria; pumice's research configuration (`HAS_SNARF = 1`) |
+| 1 | per AXI ID: a read leaves as soon as its data is complete and every older read of its own ID has left | reads of one ID, and the sub-reads of one burst, keep AR order and `RLAST` rides the burst's last sub-read; the sub-reads (one DRAM burst each) of reads with different IDs may interleave on R, one sub-read's beats contiguous | pumice by default (`RD_PER_ID = !HAS_SNARF`, the FPGA SKU) since pumice TASK-063 round 7 |
+
+: The two R contracts
+
+Interleaving reads of different IDs on R is legal AXI4, and the Micro Architect ruled it the pumice contract (2026-12-07). A master of a `RD_PER_ID = 1` build must match R beats to their AR by `RID`. The per-ID release needs `HAS_SNARF = 0` (a snarf hit takes no ring ticket) and does not build the AR-order ring's bypass and fall-through options. The per-block rules are in the common MAS (`mc_axi4_plane`, "The per-AXI-ID return ring").
+
+## One scheduler, two implementations
+
+Every controller in the family schedules FR-FCFS. Two pick cores implement it behind `mc_scheduler_plane`'s `SCHED_CORE`: the per-entry arbiter (`mc_cmd_arb_frfcfs`), which classifies every pool entry each cycle, and BANK_PICK (`mc_cmd_arb_bank`), which picks among the per-bank head records the storage plane registers. Granite and gabbro run BANK_PICK on the per-bank FIFO store. Pumice's default build runs the per-entry arbiter on the pooled CAM store; its `HEAD_REC_STORE` configuration runs BANK_PICK on the head-record CAM store, which adds two CAM-side features: the row-hit lookup lane (the oldest row hit of a bank anywhere in the CAM) and the adaptive read / write switch (pumice TASK-063). The goal is one implementation, BANK_PICK, using the CAM wherever it buys performance; pumice's default stays the per-entry arbiter until BANK_PICK on the CAM store matches or beats it on every profile family, and changing the default is the Micro Architect's call. On the Nexys A7 at 75 MHz the head-record configuration reached 0.995 of the per-entry arbiter over 189 board cells, every cell clean; windows mixed (0.90-0.93) and random reads remain open.
 
 ## Why planes — the reason this shape exists
 

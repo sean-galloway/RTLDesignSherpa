@@ -30,6 +30,8 @@
 
 The plane-stack role of this block — where it sits between the scheduler and the PHY calibration sideband — is defined in the family architecture book ([common_has](../../common_has/common_has_index.md)). This chapter describes the plane's composition, the generic shell inside it, and how a product configures it.
 
+### Figure 5.1: `mc_training_plane` block diagram
+
 ![mc_training_plane block diagram](../assets/graphviz/04_mc_training_plane.png)
 
 ## Composition

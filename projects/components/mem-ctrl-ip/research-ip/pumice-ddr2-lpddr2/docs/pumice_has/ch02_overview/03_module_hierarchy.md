@@ -54,9 +54,11 @@ SoC level
             |   +-- mc_wr_splitter, mc_axi_burst_chopper
             |   +-- mc_wr_intake, mc_rd_intake      (each with mc_addr_mapper)
             |   +-- mc_rd_return_ring
+            |       +-- mc_rd_return_ring_id  (RD_PER_ID = 1, the default with HAS_SNARF = 0)
             +-- mc_storage_plane      <- common-ip; wr/rd CAMs
             |   +-- mc_wr_data_cam
             |   +-- mc_rd_cmd_cam
+            |   +-- mc_bank_head_records x 2  (per-bank head records; lanes + counts with HEAD_REC_STORE)
             +-- mc_scheduler_plane    <- common-ip; default DDR2/LPDDR2 children built
             |   +-- mc_xddr2_init_sequencer
             |   +-- mc_xddr2_mode_register
@@ -64,7 +66,7 @@ SoC level
             |   +-- mc_page_policy
             |   +-- mc_bank_timers    (one mc_bank_timer per rank/bank)
             |   +-- mc_global_timers
-            |   +-- mc_cmd_arb_frfcfs
+            |   +-- mc_cmd_arb_frfcfs  (the default; or mc_cmd_arb_bank with HEAD_REC_STORE)
             |   |   +-- mc_row_lane   (DUAL_ISSUE, default 1 since 2026-11-27)
             |   +-- gaxi_fifo_sync    (command FIFO to the DFI plane)
             +-- mc_training_plane     <- common-ip; HAS_LP_ZQ = HAS_LP_DQ_CAL = 1

@@ -92,6 +92,7 @@ This document does **not** cover:
 | BC4 | DDR3 burst chop 4 |
 | BFM | Bus functional model: a testbench driver or monitor for one protocol |
 | BL / BL4 / BL8 / BL16 | DRAM burst length (data beats per column command, set in MR0); not AxLEN |
+| BMC | Bounded model check (formal verification to a fixed depth) |
 | BRAM | FPGA block RAM |
 | BUG / ISSUE / TASK | Tracker item prefixes: a defect, an open question, a work item |
 | BW | Bandwidth |
@@ -99,7 +100,6 @@ This document does **not** cover:
 | CAM | Content-addressable memory: a store searched by key in one clock |
 | CAS | Column address strobe; also shorthand for a column command |
 | CBT | Command bus training (LPDDR4) |
-| tCCD | Column-to-column command delay |
 | CDC | Clock domain crossing |
 | CK | DRAM clock |
 | CKE | Clock enable: gates power-down and self-refresh |
@@ -122,7 +122,7 @@ This document does **not** cover:
 | DV | Design verification |
 | ECC | Error-correcting code |
 | EMR / EMRS | Extended mode register / Extended Mode Register Set command |
-| tFAW | Four-activate window |
+| FF | Flip-flop |
 | FGR | Fine-granularity refresh (DDR4) |
 | FIFO | First-in, first-out queue |
 | FPGA | Field-programmable gate array |
@@ -133,7 +133,6 @@ This document does **not** cover:
 | HAS | Hardware Architecture Specification |
 | ID | AXI transaction identifier |
 | ILA | Xilinx Integrated Logic Analyzer |
-| tINIT | Initialization wait time |
 | IO | Input/output |
 | IP | A reusable design block (intellectual property) |
 | IRQ | Interrupt request |
@@ -148,7 +147,7 @@ This document does **not** cover:
 | MC | Memory controller; also the memory-controllers tracker prefix (MC-nnn) |
 | MHz | Megahertz |
 | MR / MRS | Mode register / Mode Register Set command |
-| tMRD | Mode-register-set command cycle time |
+| MRR | Mode register read |
 | MRR / MRW | LPDDR mode register read / write |
 | NOP | No operation command |
 | OCD | Off-chip driver impedance calibration (DDR2) |
@@ -162,20 +161,13 @@ This document does **not** cover:
 | PRE / PREA | Precharge one bank / all banks |
 | RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
 | RAS | Reliability, availability and serviceability; also DRAM row address strobe |
-| tRAS | Activate-to-precharge minimum |
-| tRC | Activate-to-activate, same bank |
-| tRCD | Activate-to-column delay |
 | RD / RDA | Read / read with auto precharge |
 | RDL | SystemRDL, the register description language |
 | REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
-| tREFI | Average refresh interval |
-| tRFC | Refresh cycle time |
+| RID | AXI read-data ID: the ID an R beat carries, matching its ARID |
 | RL / WL | Read / write latency |
-| tRP | Precharge period (precharge to activate) |
-| tRRD | Activate-to-activate, different banks |
+| RLAST | AXI read last: marks the final beat of a read burst |
 | RTL | Register-transfer level: the synthesizable SystemVerilog |
-| tRTP | Read-to-precharge delay |
-| tRTW | Read-to-write turnaround |
 | SDRAM | Synchronous dynamic RAM |
 | SKU | A named, shipped build configuration of a controller |
 | SLVERR / DECERR | AXI slave-error / decode-error response |
@@ -183,13 +175,27 @@ This document does **not** cover:
 | SR / SRE / SRX | Self-refresh; self-refresh entry / exit |
 | SV | SystemVerilog |
 | TB | Testbench |
-| UART | Universal asynchronous receiver-transmitter |
+| tCCD | Column-to-column command delay |
+| tFAW | Four-activate window |
+| tINIT | Initialization wait time |
+| tMRD | Mode-register-set command cycle time |
+| tRAS | Activate-to-precharge minimum |
+| tRC | Activate-to-activate, same bank |
+| tRCD | Activate-to-column delay |
+| tREFI | Average refresh interval |
+| tRFC | Refresh cycle time |
+| tRP | Precharge period (precharge to activate) |
+| tRRD | Activate-to-activate, different banks |
+| tRTP | Read-to-precharge delay |
+| tRTW | Read-to-write turnaround |
 | tWR | Write recovery time |
-| WR / WRA | Write / write with auto precharge |
 | tWTR | Write-to-read turnaround |
+| tZQCS | Short ZQ calibration time |
+| UART | Universal asynchronous receiver-transmitter |
+| WNS | Worst negative slack: the timing margin of the worst path |
+| WR / WRA | Write / write with auto precharge |
 | XOR | Exclusive OR |
 | ZQ / ZQCS / ZQCL | Output-driver impedance calibration; short / long calibration command |
-| tZQCS | Short ZQ calibration time |
 
 : Abbreviations
 

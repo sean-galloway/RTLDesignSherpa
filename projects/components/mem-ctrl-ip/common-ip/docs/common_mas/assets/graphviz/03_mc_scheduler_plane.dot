@@ -26,7 +26,7 @@ digraph mc_scheduler_plane {
     refc [label="Refresh Controller\nmc_xddr2_refresh_ctrl - u_refresh\n(HAS_REFRESH_CTRL=1)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
 
     // ---- the pick ----
-    sched [group=main, label="DDR Command Pick Core (SCHED_CORE)\nmc_cmd_arb_bank - g_bank_pick.u_bank_pick (granite)  |  mc_cmd_arb_frfcfs - g_arbiter.u_arbiter (pumice)",
+    sched [group=main, label="DDR Command Pick Core (SCHED_CORE)\nBANK_PICK: mc_cmd_arb_bank - g_bank_pick.u_bank_pick (granite, gabbro, pumice HEAD_REC_STORE)  |  per-entry arbiter: mc_cmd_arb_frfcfs - g_arbiter.u_arbiter (pumice default)",
            shape=polygon, sides=4, distortion=0.08, width=13, height=0.55, fontsize=11, style="filled", fillcolor="#FFF2CC"];
 
     // ---- the row lane (inside the core) ----

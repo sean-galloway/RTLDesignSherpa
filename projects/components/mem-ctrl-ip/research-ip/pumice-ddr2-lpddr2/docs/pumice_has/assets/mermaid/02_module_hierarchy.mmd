@@ -19,12 +19,13 @@ graph TD
 
     axi --> wr_intake["mc_wr_intake<br/><i>axi4_slave_wr + AW-meta FIFO + wr-data FIFO + mc_addr_mapper</i>"]
     axi --> rd_intake["mc_rd_intake<br/><i>axi4_slave_rd + mc_addr_mapper + snarf probe</i>"]
-    axi --> rd_ring["mc_rd_return_ring<br/><i>read return, per-ID order (RD_PER_ID)</i>"]
+    axi --> rd_ring["mc_rd_return_ring<br/><i>read return; RD_PER_ID = 1: mc_rd_return_ring_id (per-ID release)</i>"]
 
     stor --> wr_data_cam["mc_wr_data_cam<br/><i>WR CAM + wr-data SRAM; fill/commit-drain/snarf</i>"]
-    stor --> rd_cmd_cam["mc_rd_cmd_cam<br/><i>RD CAM + rd SRAM; return-fill/drain</i>"]
+    stor --> rd_cmd_cam["mc_rd_cmd_cam<br/><i>RD CAM, insert to issue; ring ticket</i>"]
+    stor --> head_rec["mc_bank_head_records x 2<br/><i>per-bank head records; lookup lanes + counts (HEAD_REC_STORE)</i>"]
 
-    sched --> sched_core["mc_cmd_arb_frfcfs (+ mc_row_lane, DUAL_ISSUE)<br/>+ mc_bank_timers + mc_global_timers<br/><i>pick machinery + row lane + timers + cmd FIFO</i>"]
+    sched --> sched_core["mc_cmd_arb_frfcfs (default) or mc_cmd_arb_bank (HEAD_REC_STORE)<br/>(+ mc_row_lane, DUAL_ISSUE) + mc_bank_timers + mc_global_timers<br/><i>FR-FCFS pick + row lane + timers + cmd FIFO</i>"]
     sched --> init_sequencer["mc_xddr2_init_sequencer<br/><i>DDR2 + LPDDR2 JEDEC MR init</i>"]
     sched --> mode_register["mc_xddr2_mode_register<br/><i>CL/CWL/BL/AL decode</i>"]
     sched --> refresh_ctrl["mc_xddr2_refresh_ctrl<br/><i>tREFI accumulator + drain</i>"]
@@ -49,4 +50,4 @@ graph TD
     class core macro
     class axi,stor,sched,trn,dfi common
     class csr,dwc ip
-    class wr_intake,rd_intake,rd_ring,wr_data_cam,rd_cmd_cam,sched_core,init_sequencer,mode_register,refresh_ctrl,page_policy,trn_shell,zq_ctrl,lp_cal,dfi_cdc,dfi_cmd_path,dfi_wr_ser,dfi_rd_align fub
+    class wr_intake,rd_intake,rd_ring,wr_data_cam,rd_cmd_cam,head_rec,sched_core,init_sequencer,mode_register,refresh_ctrl,page_policy,trn_shell,zq_ctrl,lp_cal,dfi_cdc,dfi_cmd_path,dfi_wr_ser,dfi_rd_align fub

@@ -1,0 +1,59 @@
+// Derived from common-ip/docs/common_mas/assets/graphviz/11_mc_rd_return_ring_id.dot -- kept in step
+// (each book's build searches only its own assets).
+// The per-AXI-ID read return ring, mc_rd_return_ring_id (mc_rd_return_ring
+// PER_ID = 1, the plane's RD_PER_ID). House style:
+// vault/handbook/authoring/block-diagrams.md (started from the reference
+// axi_plane.dot). Drawn from common-ip/rtl/fub/mc_rd_return_ring_id.sv.
+digraph mc_rd_return_ring_id {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.8, fontname="Helvetica",
+           label=<<B>The per-AXI-ID return ring: allocation in AR order, fill in issue order, release per ID (on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- ports ------------------------------------------------------------
+    alloc [group=L, label="Ticket allocation, AR order\nfrom mc_rd_intake / rd CAM insert (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    issue [group=M, label="Issue notify: ticket of the read\nthe scheduler issued (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    drain [group=R, label="Drain to mc_rd_intake (R framing)\nbeats + drain_meta_o (flopped, skid)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; alloc; issue; drain; }
+    alloc -> issue -> drain [style=invis];
+
+    // ---- allocation and per-slot state -------------------------------------
+    slots [group=L, label="Per-slot state (registered)\nr_pend, r_pred / r_pred_vld, r_pnew,\nr_yng, r_ready, r_done, r_meta {agg, last, src, AxLEN, id}", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    pred  [group=L, label="Predecessor search (comb), the cycle after alloc\nyoungest pending slot of the same ID (r_yng):\nan ID compare and an OR encode", shape=box];
+    iq    [group=M, label="Issue-order ticket FIFO\ngaxi_fifo_sync - u_issue_q\nDEPTH tickets", shape=cylinder, fillcolor="#E8DFF5"];
+
+    // ---- choice and fetch --------------------------------------------------
+    pick  [group=L, label="Choice: oldest eligible slot from the head\n(pending, data complete, no pending predecessor)", shape=invtrapezium, fillcolor="#FFF2CC", width=6.0, height=0.8];
+    fptr  [group=L, label="Fetch pointer r_fptr / r_fbeat\n+ successor broadcast r_tk (registered)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- data -------------------------------------------------------------
+    skid  [group=R, label="Prefetch skid, 2 entries\nbeat, last, resp, slot, meta", shape=cylinder, fillcolor="#E8DFF5"];
+    mem   [group=R, label="Return data BRAM r_mem\nDEPTH x AXI_BEATS_PER_BURST beats\nwritten at {ticket, beat}", shape=cylinder, fillcolor="#E8DFF5"];
+
+    bar [label="DFI read return (from mc_dfi_2p1_plane): beats in issue order, last flag",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    // ---- allocation / release flow (down the left) ------------------------
+    alloc -> slots [xlabel="alloc: tail slot,\nmetadata word"];
+    slots -> pred  [xlabel="new slot's ID,\nr_yng"];
+    pred  -> pick  [xlabel="eligible slots (w_elig):\npending, complete, no\npending predecessor"];
+    pick  -> fptr  [penwidth=1.8, xlabel="chosen slot\n(w_take)"];
+    slots -> fptr  [dir=back, style=dashed, color="#777777", xlabel="clear r_pend,\nrelease successors"];
+
+    // ---- issue order (center) ----------------------------------------------
+    issue -> iq    [xlabel="ticket"];
+    iq    -> mem   [style=dashed, color="#777777", xlabel="head ticket:\nwrite slot of\nthe DFI beats"];
+
+    // ---- return data (green, up the right) ---------------------------------
+    mem   -> bar   [dir=back, color="#1A7A1A", xlabel="DFI beats\n(issue order)"];
+    iq    -> pick  [style=dashed, color="#777777", xlabel="last beat being\nwritten: complete"];
+    fptr  -> mem   [style=dashed, color="#777777", xlabel="BRAM read\naddress"];
+    skid  -> mem   [dir=back, color="#1A7A1A", xlabel="fetched beat\n(per-ID order)"];
+    drain -> skid  [dir=back, color="#1A7A1A", penwidth=1.8, xlabel="R beats,\nmetadata"];
+
+    { rank=same; pred; iq; }
+    { rank=same; pick; skid; }
+    { rank=same; fptr; mem; }
+}

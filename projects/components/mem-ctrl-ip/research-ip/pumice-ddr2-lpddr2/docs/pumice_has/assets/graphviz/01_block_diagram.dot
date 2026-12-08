@@ -6,7 +6,7 @@
 digraph pumice_whole_unit {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.35", ranksep="0.55", splines=ortho,
-           label="pumice DDR2 / LPDDR2 controller - whole unit (pumice_core: five common-ip planes + pumice_csr)", labelloc=t, labeljust=c];
+           label=<<B>pumice DDR2 / LPDDR2 controller - whole unit (pumice_core: five common-ip planes + pumice_csr)</B>>, labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
@@ -20,7 +20,7 @@ digraph pumice_whole_unit {
 
     wr_pool [label="DDR Write Command Pool + Write Data Buffer\nmc_storage_plane - mc_wr_data_cam", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
     rd_pool [label="DDR Read Command Pool\nmc_storage_plane - mc_rd_cmd_cam", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    rbuf    [label="Read Data\nReorder Buffer\nmc_axi4_plane -\nmc_rd_return_ring", height=1.4, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    rbuf    [label="Read Data\nReorder Buffer\nmc_axi4_plane -\nmc_rd_return_ring", height=1.4, shape=cylinder, style="filled", fillcolor="#E8DFF5"];
 
     init  [label="Init Sequencer + Mode Register
 mc_scheduler_plane - mc_xddr2_init_sequencer
@@ -32,7 +32,7 @@ mc_xddr2_refresh_ctrl", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 mc_training_plane - mc_lpddr2_zq_ctrl,
 mc_lpddr2_dq_cal (MRR)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
 
-    sched [label="DDR Command Scheduler\nmc_scheduler_plane - mc_cmd_arb_frfcfs (FR-FCFS pick)
+    sched [label="DDR Command Scheduler\nmc_scheduler_plane - FR-FCFS pick: mc_cmd_arb_frfcfs (per-entry, default)\nor mc_cmd_arb_bank (BANK_PICK, HEAD_REC_STORE)
 page policy: mc_page_policy",
            shape=polygon, sides=4, distortion=0.10, width=9.5, height=0.6,
            fillcolor="#BDD7EE", fontsize=11, style="filled", fillcolor="#FFF2CC"];
@@ -57,8 +57,8 @@ mc_dfi_cdc (the one ctl_clk / dfi_clk crossing) + mc_dfi_cmd_path
 
     // ---- write side ----
     wr_pkt  -> wr_pool [xlabel="WR push"];
-    wr_pkt  -> s_wd    [dir=none, xlabel="write data"];
-    s_wd    -> wr_pool;
+    wr_pkt  -> s_wd    [dir=none];
+    s_wd    -> wr_pool [xlabel="write data"];
     wr_pool -> sched   [xlabel="WR"];
     wr_pool -> dfi     [xlabel="Write data\n(commit order)"];
 
@@ -66,7 +66,7 @@ mc_dfi_cdc (the one ctl_clk / dfi_clk crossing) + mc_dfi_cmd_path
     rd_pkt  -> rd_pool [xlabel="RD push (miss)"];
     rd_pkt  -> wr_pool [dir=both, style=dashed, color="#777777", xlabel="snarf probe /\nhit + data", constraint=false];
     rd_pool -> sched   [xlabel="RD"];
-    rd_pool -> rbuf    [dir=both, style=dashed, color="#777777", xlabel="tickets", constraint=false];
+    rd_pool -> rbuf    [dir=both, style=dashed, color="#777777", xlabel="tickets\n\n", constraint=false];
 
     // ---- maintenance + timing into the pick ----
     init  -> sched [xlabel="INIT / MRS"];
@@ -82,13 +82,13 @@ mc_dfi_cdc (the one ctl_clk / dfi_clk crossing) + mc_dfi_cmd_path
     p_wr  -> phy   [xlabel="Write to DDR"];
     dfi   -> p_cmd [dir=none, penwidth=1.8];
     p_cmd -> phy   [penwidth=1.8, xlabel="DDR Command"];
-    dfi   -> p_rd  [dir=back, xlabel="Read from DDR"];
-    p_rd  -> phy   [dir=none];
+    dfi   -> p_rd  [dir=back, color="#1A7A1A", xlabel="Read from DDR"];
+    p_rd  -> phy   [dir=none, color="#1A7A1A"];
 
     // ---- read return: up the right edge ----
-    rbuf -> s_rd [dir=back, xlabel="Read data\n(issue order)"];
-    s_rd -> dfi  [dir=none];
-    rd_pkt -> rbuf [dir=back, xlabel="drain\n(per-ID order)"];
+    rbuf -> s_rd [dir=back, color="#1A7A1A", xlabel="Read data\n(issue order)"];
+    s_rd -> dfi  [dir=none, color="#1A7A1A"];
+    rd_pkt -> rbuf [dir=back, color="#1A7A1A", xlabel="drain\n(per-ID order)"];
 
     // ---- ranks ----
     { rank=same; axi_wr; axi_rd; }

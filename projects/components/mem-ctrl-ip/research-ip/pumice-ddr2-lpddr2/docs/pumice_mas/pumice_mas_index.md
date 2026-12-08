@@ -96,12 +96,14 @@
 - [AXI4 Intakes (`mc_wr_intake`, `mc_rd_intake`)](ch02_blocks/02_axi4_slave.md)
 - [Address Mapper (`mc_addr_mapper`, bank_lsb)](ch02_blocks/03_addr_mapper.md)
 - [Read Command CAM (`mc_rd_cmd_cam`)](ch02_blocks/04_rd_cmd_cam.md)
-- [Read Return Ring (`mc_rd_return_ring`)](ch02_blocks/22_rd_return_ring.md)
+- [Read Return Ring (`mc_rd_return_ring`, per-ID `mc_rd_return_ring_id`)](ch02_blocks/22_rd_return_ring.md)
 - [Write Data CAM (`mc_wr_data_cam`)](ch02_blocks/05_wr_cmd_cam.md)
 - [Write-to-Read Forward (snarf in `mc_wr_data_cam`)](ch02_blocks/21_wr2rd_forward.md)
 
 **Scheduling FUBs (`mc_scheduler_plane` via common-ip):**
-- [Command Arbiter (`mc_cmd_arb_frfcfs`)](ch02_blocks/07_scheduler.md) — CLOSE/OPEN/HAPPY_HYBRID
+- [Head-Record CAM Store (`mc_bank_head_records`)](ch02_blocks/25_head_rec_store.md)
+- [Command Arbiter, per-entry (`mc_cmd_arb_frfcfs`)](ch02_blocks/07_scheduler.md) — CLOSE/OPEN/HAPPY_HYBRID
+- [BANK_PICK on the Head-Record CAM Store (`mc_cmd_arb_bank`)](ch02_blocks/26_cmd_arb_bank.md)
 - [Page-policy engine (`mc_page_policy`)](ch02_blocks/08_page_policy.md)
 - [Cross-bank Turnaround Timers (`mc_global_timers`)](ch02_blocks/10_xbank_timers.md)
 - [Global Timers (`mc_global_timers`)](ch02_blocks/19_global_timers.md)

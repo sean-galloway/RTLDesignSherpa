@@ -47,7 +47,6 @@
 | CAM | Content-addressable memory: a store searched by key in one clock |
 | CAS | Column address strobe; also shorthand for a column command |
 | CBT | Command bus training (LPDDR4) |
-| tCCD | Column-to-column command delay |
 | CDC | Clock domain crossing |
 | CKE | Clock enable: gates power-down and self-refresh |
 | CL | CAS latency: read command to first data |
@@ -69,7 +68,6 @@
 | DV | Design verification |
 | ECC | Error-correcting code |
 | EMR / EMRS | Extended mode register / Extended Mode Register Set command |
-| tFAW | Four-activate window |
 | FIFO | First-in, first-out queue |
 | FPGA | Field-programmable gate array |
 | FR-FCFS | First-ready, first-come first-served: ready row hits first, then oldest first |
@@ -78,7 +76,6 @@
 | HAPPY | Hybrid Address-based Page Policy in DRAMs (retired predictor; see mc_page_policy) |
 | HAS | Hardware Architecture Specification |
 | ID | AXI transaction identifier |
-| tINIT | Initialization wait time |
 | IO | Input/output |
 | IP | A reusable design block (intellectual property) |
 | JEDEC | The standards body that publishes the DRAM specifications |
@@ -92,7 +89,7 @@
 | MHz | Megahertz |
 | MPC | Multi-purpose command (LPDDR4) |
 | MR / MRS | Mode register / Mode Register Set command |
-| tMRD | Mode-register-set command cycle time |
+| MRR | Mode register read |
 | MRR / MRW | LPDDR mode register read / write |
 | NOP | No operation command |
 | OCD | Off-chip driver impedance calibration (DDR2) |
@@ -105,33 +102,40 @@
 | PRE / PREA | Precharge one bank / all banks |
 | RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
 | RAS | Reliability, availability and serviceability; also DRAM row address strobe |
-| tRAS | Activate-to-precharge minimum |
-| tRC | Activate-to-activate, same bank |
-| tRCD | Activate-to-column delay |
 | RD / RDA | Read / read with auto precharge |
 | RDL | SystemRDL, the register description language |
 | REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
-| tREFI | Average refresh interval |
-| tRFC | Refresh cycle time |
+| RID | AXI read-data ID: the ID an R beat carries, matching its ARID |
 | RL / WL | Read / write latency |
-| tRP | Precharge period (precharge to activate) |
-| tRRD | Activate-to-activate, different banks |
+| RLAST | AXI read last: marks the final beat of a read burst |
 | RTL | Register-transfer level: the synthesizable SystemVerilog |
-| tRTP | Read-to-precharge delay |
-| tRTW | Read-to-write turnaround |
 | SDRAM | Synchronous dynamic RAM |
 | SECDED | Single-error-correct, double-error-detect ECC |
+| SKU | Stock-keeping unit: here, a fixed build configuration |
 | SLVERR / DECERR | AXI slave-error / decode-error response |
 | SoC | System on chip |
 | SR / SRE / SRX | Self-refresh; self-refresh entry / exit |
 | TB | Testbench |
+| tCCD | Column-to-column command delay |
 | TCSR | Temperature-compensated self-refresh (LPDDR2) |
+| tFAW | Four-activate window |
+| tINIT | Initialization wait time |
+| tMRD | Mode-register-set command cycle time |
+| tRAS | Activate-to-precharge minimum |
+| tRC | Activate-to-activate, same bank |
+| tRCD | Activate-to-column delay |
+| tREFI | Average refresh interval |
+| tRFC | Refresh cycle time |
+| tRP | Precharge period (precharge to activate) |
+| tRRD | Activate-to-activate, different banks |
+| tRTP | Read-to-precharge delay |
+| tRTW | Read-to-write turnaround |
 | tWR | Write recovery time |
-| WR / WRA | Write / write with auto precharge |
 | tWTR | Write-to-read turnaround |
+| tZQCS | Short ZQ calibration time |
+| WR / WRA | Write / write with auto precharge |
 | XOR | Exclusive OR |
 | ZQ / ZQCS / ZQCL | Output-driver impedance calibration; short / long calibration command |
-| tZQCS | Short ZQ calibration time |
 
 : Abbreviations
 

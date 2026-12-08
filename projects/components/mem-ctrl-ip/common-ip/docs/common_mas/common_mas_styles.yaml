@@ -101,7 +101,7 @@ margins:
 lists:
   lot: true    # List of Tables
   lof: true    # List of Figures
-  low: false   # List of Waveforms (MAS has no detailed timing diagrams)
+  low: true    # List of Waveforms (row lane, read return ring, BANK_PICK lookups and direction switch)
 
 # Title page configuration
 title_page:

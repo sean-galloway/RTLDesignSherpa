@@ -7,18 +7,18 @@
 digraph rd_data_path {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.50", ranksep="0.45", splines=ortho,
-           label="pumice read data path - DFI aligner, CDC, ticketed return ring, AR-order R",
+           label=<<B>pumice read data path - DFI aligner, CDC, ticketed return ring; R per AXI ID (RD_PER_ID = 1, default) or in AR order</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
 
-    p_r   [group=C, label="AXI R channel (s_axi_r*)\none RLAST per host burst", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_r   [group=C, label="AXI R channel (s_axi_r*, flopped)\none RLAST per host burst;\nIDs may interleave (RD_PER_ID = 1)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
 
-    rin   [group=C, label="R Source Select + R FIFO\nmc_rd_intake - u_order_fifo head picks snarf or DRAM,\nu_rd_data_fifo -> R (AR order)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    p_sn  [label="Snarf stream\nmc_wr_data_cam (read-your-writes)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    rin   [group=C, label="R Framing + R FIFO\nmc_rd_intake - RD_PER_ID = 1: from the drained metadata;\nRD_PER_ID = 0: u_order_fifo head picks snarf or DRAM\nu_rd_data_fifo -> R", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    p_sn  [label="Snarf stream (HAS_SNARF = 1 only)\nmc_wr_data_cam (read-your-writes)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
 
-    drain [group=C, label="Head Drain (AR order)\nmc_rd_return_ring - r_head + 2-deep prefetch skid\n(pops the head once r_ready[head] is set)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    drain [group=C, label="Release + Drain\nRD_PER_ID = 1: mc_rd_return_ring_id - oldest complete slot with\nno pending same-ID predecessor; RD_PER_ID = 0: the head (AR order)\n2-deep prefetch skid", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     ring  [group=C, label="Return Ring Storage\nmc_rd_return_ring - BRAM, one slot per ticket (RD_RET_DEPTH) + r_ready[ ]\nticket handed out at insert from r_tail, in AR order", width=7.5, peripheries=2, style="filled", fillcolor="#D6E4F0"];
     fill  [group=C, label="Fill by Ticket (issue order)\nmc_rd_return_ring - u_issue_q ticket FIFO\nnext returned burst lands in the head ticket's slot", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     p_tk  [label="Ticket ports\nalloc at insert -> mc_rd_cmd_cam\nissue ticket <- mc_rd_cmd_cam at issue", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
@@ -32,7 +32,7 @@ digraph rd_data_path {
 
     // ---- the return climb ----
     p_r   -> rin   [color="#1A7A1A", dir=back, xlabel="R (id, data, resp, last)"];
-    rin   -> drain [color="#1A7A1A", dir=back, xlabel="drain (data, resp, last)"];
+    rin   -> drain [color="#1A7A1A", dir=back, xlabel="drain (data, resp,\nlast, metadata)"];
     drain -> ring  [color="#1A7A1A", dir=back, xlabel="slot read"];
     ring  -> fill  [color="#1A7A1A", dir=back, xlabel="slot write"];
     fill  -> cdc   [color="#1A7A1A", dir=back, xlabel="read data (issue order)"];

@@ -27,6 +27,8 @@
 
 The plane is not yet instantiated into any controller, research or product ([`mc_ras_plane_knobs.md`](../../mc_ras_plane_knobs.md)).
 
+### Figure 6.1: `mc_ras_plane`
+
 ![mc_ras_plane](../assets/graphviz/05_mc_ras_plane.png)
 
 ## Fixed decisions

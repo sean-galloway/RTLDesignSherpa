@@ -27,6 +27,8 @@
 
 > Architectural context is in the family HAS ([common_has](../../common_has/common_has_index.md)); this chapter documents the block microarchitecture only.
 
+### Figure 7.1: `mc_dfi_2p1_plane` internal block diagram
+
 ![mc_dfi_2p1_plane internal block diagram](../assets/graphviz/06_mc_dfi_2p1_plane.png)
 
 ## Purpose

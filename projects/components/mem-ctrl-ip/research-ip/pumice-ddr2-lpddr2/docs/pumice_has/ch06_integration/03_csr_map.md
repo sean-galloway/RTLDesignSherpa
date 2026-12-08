@@ -374,6 +374,33 @@ hole below is never reused.
 | 15:5  | `RSVD_15_5`  | Reserved                                                      |
 | 31:16 | `zqcs_total` | ZQCS/ZQCL commands issued since reset                         |
 
+## Head-record CAM store scheduler (0x1B0 – 0x1D4)
+
+Added with pumice TASK-063 for BANK_PICK on the head-record CAM store (`HEAD_REC_STORE = 1`). On a build without it the counts read 0 and the two policy registers are unread; the per-entry arbiter (the default build) ignores them. Field-level detail is the generated map; the mechanisms are common MAS chapters 3 (counts) and 4 (the switch).
+
+### `SCHED_BANK_CNT_RD0..3`, `SCHED_BANK_CNT_WR0..3` (0x1B0..0x1BC, 0x1C0..0x1CC, R only)
+
+Allocated entries per bank in the read CAM (RD) and the write CAM (WR), four banks per register, one 8-bit lane each: bank 4k+i in bits [8i+7:8i] of register k. A write counts from AW admission (pending data included) to its eviction after the drain, a read from insert to issue; the range is 0..the CAM's entries. The counts are `mc_bank_head_records` `BANK_CNT`, flopped in the store on `aclk` (the CSR clock), so a read is a one-cycle-old snapshot. Lanes of banks at or above `NUM_BANKS` read 0. Debug only: no scheduler term reads them.
+
+### `SCHED_DIR_ADAPT` (0x1D0, R/W)
+
+| Bits | Field | Reset | Meaning |
+|---|---|---|---|
+| 0 | `en` | 1 | 1 = the adaptive read / write switch (`DIR_ADAPT`); 0 = BANK_PICK's direction register as before |
+| 1 | `close_excl` | 0 | 1 = a blocked owner closes the other direction's open row only while it has no column request in any bank |
+| 7:4 | `close` | 0 | own-column drought (cycles) after which a blocked owner may close a row the other direction holds open; 0 = at once, as the per-entry arbiter's owner does |
+| 13:8 | `wr_hi` | 0 | write depth (schedulable `head` + `head2` records over all banks, 0..2 x `NUM_BANKS`) that forces the writes; 0 = no watermark (read priority) |
+| 21:16 | `wr_lo` | 4 | write depth that releases a watermark drain |
+| 31:24 | `idle` | 32 | own-column drought before the bus may turn; the switch also waits at least the turnaround it costs (tRTW leaving reads, tWTR leaving writes) |
+
+: SCHED_DIR_ADAPT fields
+
+The resets are the measured recommended values.
+
+### `SCHED_DIR_STARVE` (0x1D4, R/W)
+
+`starve[11:0]`, reset 512: cycles the waiting direction may hold live work with no column of its own before it takes the bus; 0 = no bound.
+
 ## Retired observation registers (0x0C0 – 0x1E0)
 
 Twenty-seven `OBS_*` registers were removed on 2026-09-28. They were in the
@@ -391,7 +418,7 @@ them (0x0B0–0x0BC before the hole, 0x0E0 / 0x0F0 after it), never through it.
 | 0x108..0x118 | `OBS_REFRESH_PENDING_MAX`, `OBS_REFRESH_DEFER_HIST_0..3` | never driven, no consumer |
 | 0x120 | `OBS_PAGE_PRED_ACCURACY` | retired earlier with the HAPPY predictor |
 | 0x130..0x138 | `OBS_AXI_{R,W}_LATENCY_*` | AXI latency is a property of the interface and is measured by `axi_bus_meter` + `axi_perf_latency_hist`, which the characterisation harness already instantiates. Measuring it from inside the controller is the wrong side of the interface |
-| 0x1C0..0x1E0 | `OBS_WORDS[9]` | the aggregator that packed them was deleted in e8908eebf (2026-07-21, "retire three dead code trees"); the window outlived its source by two months and nobody noticed, because nothing read it |
+| 0x1C0..0x1E0 | `OBS_WORDS[9]` | the aggregator that packed them was deleted in e8908eebf (2026-07-21, "retire three dead code trees"); the window outlived its source by two months and nobody noticed, because nothing read it. 0x1C0..0x1D4 were re-allocated in pumice TASK-063 to the head-record CAM store registers above (with 0x1B0..0x1BC, below the window); 0x1D8..0x1E0 remain holes |
 
 `OBS_ROW_HIT[8]` at 0x080 was **kept and wired**: it is the only sound row-hit
 count, and ISSUE-014 exists because the arithmetic used in its absence is not.

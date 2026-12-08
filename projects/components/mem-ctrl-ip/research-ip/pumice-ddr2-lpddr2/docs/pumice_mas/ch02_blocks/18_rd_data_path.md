@@ -82,7 +82,7 @@ delay line described below.
 
 ---
 
-## `mc_rd_return_ring` — ticketed AR-order buffer
+## `mc_rd_return_ring` — ticketed return buffer (AR-order release; per-ID with `RD_PER_ID`)
 
 FSM-free: a head / tail pointer pair, a per-slot ready bit and resp, an
 issue-order ticket FIFO, a fetch pointer, and one BRAM
@@ -171,7 +171,9 @@ calibration (`:178-211`).
 
 ## Block Pipeline View
 
-![Read Data Path — DFI en-window aligner, CDC, ticketed return ring, AR-order R](../assets/graphviz/16_rd_data_path.png)
+### Figure 2.4: Read data path: DFI aligner, CDC, ticketed return ring, R per AXI ID or in AR order
+
+![Read Data Path — DFI en-window aligner, CDC, ticketed return ring, R per AXI ID or in AR order](../assets/graphviz/16_rd_data_path.png)
 
 **Source:** [16_rd_data_path.dot](../assets/graphviz/16_rd_data_path.dot)
 
@@ -230,10 +232,22 @@ FIFO does.
 ## Out-of-Order Completion (across AXI IDs)
 
 AXI requires reads of one id to complete in order and lets different ids
-complete out of order. This path is stricter: the scheduler may issue reads in
-any order (row hits first), but the ring releases them in AR order across all
-ids, and the intake echoes each burst's id from its order FIFO. Same-id order
-is therefore guaranteed, and cross-id reordering is not used on the R channel.
+complete out of order. The scheduler may issue reads in any order (row hits
+first). What the R channel sees depends on `RD_PER_ID`:
+
+- **`RD_PER_ID = 1`, the pumice default (`!HAS_SNARF`, TASK-063 round 7).**
+  The ring (`mc_rd_return_ring_id`) releases a read as soon as its data is
+  complete and every older read of its id has left; the intake frames R from
+  the metadata drained with each beat. Same-id order and each burst's
+  sub-read order are exact, and the sub-reads of different ids may interleave
+  on R, one sub-read's beats contiguous. AXI4 allows it, and the Micro
+  Architect ruled it the pumice contract. See [ch02/22](22_rd_return_ring.md).
+- **`RD_PER_ID = 0` (and the snarf research configuration).** The ring
+  releases in AR order across all ids, and the intake echoes each burst's id
+  from its order FIFO; cross-id reordering is not used on R.
+
+The sections above describe the AR-order ring; the per-ID ring keeps its
+allocation, fill, BRAM and skid and changes only the release.
 
 ---
 
@@ -243,7 +257,8 @@ is therefore guaranteed, and cross-id reordering is not used on the R channel.
 |--------------------------------------------------------------------------|---------------------------------------------|
 | Insert AR, issue, DFI return, drain: BL burst round-trips                | Full miss-path smoke                        |
 | Returns in issue order land in their tickets' slots                      | Ticket-indexed return fill                  |
-| Out-of-AR-order issue, AR-order R release                                | Ring ordering guarantee                     |
+| Out-of-AR-order issue, AR-order R release (`RD_PER_ID = 0`)              | Ring ordering guarantee                     |
+| Out-of-AR-order issue, per-ID release (`test_pumice_top_rd_per_id`, 4 types x 4 cores incl. `ar_order`) | Same-id order, sub-read interleave across ids |
 | Head slot not yet returned stalls the drain while later slots are ready  | Ready-gated fetch                           |
 | `RD_RET_DEPTH` reads in flight: allocation backpressures the AR channel  | In-flight limit at the ring, not the CAM    |
 | DFI aligner `t_rddata_en` sweep (0, 1, N); enable at admit+`t_rddata_en` | Read-latency window alignment               |

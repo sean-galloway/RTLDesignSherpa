@@ -25,6 +25,8 @@
 
 `mc_dfi_4p0_plane` is the common DFI 4.0 boundary block extracted from `andesite_dfi_plane` during the Phase 2 common-plane reorganization (`mc_dfi_4p0_plane.sv:20`). It holds the single controller-clock to DFI-clock crossing and the `dfi_clk`-domain datapath that turns the family streams into the DFI 4.0 pin surface.
 
+### Figure 9.1: `mc_dfi_4p0_plane` internal block diagram
+
 ![mc_dfi_4p0_plane internal block diagram](../assets/graphviz/08_mc_dfi_4p0_plane.png)
 
 *DFI 4.0 = shared pipeline + DDR4/LPDDR4 command surface*

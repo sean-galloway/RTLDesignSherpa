@@ -47,7 +47,11 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, *([".."] * 5)))
+# docs -> pumice-ddr2-lpddr2 -> research-ip -> mem-ctrl-ip -> components ->
+# projects -> repo: SIX levels. It said five from the 2026-10 move of pumice
+# under research-ip until 2026-12-08, so every citation read "unreadable" and
+# the generator could not run at all.
+REPO = os.path.abspath(os.path.join(HERE, *([".."] * 6)))
 sys.path.insert(0, os.path.join(REPO, "bin"))
 # Shared machinery promoted to bin/kmaps (tooling TASK-006 item 5); what stays
 # here is what describes pumice: the RTL cites, the CITES registry, the builders.
@@ -57,7 +61,15 @@ from kmaps.writer import KmapWriter  # noqa: E402
 # Citation registry (bin/kmaps/citations.py): every file:line a map cites, with
 # the text that line carried when the map was written. Generation fails if
 # the RTL moved under a quote -- a stale citation reads as evidence.
-CITES = [
+# RETIRED_CITES: the 28 quotes the legacy computed pages ("K-maps arbiter",
+# "K-maps bank timer", "K-maps refresh+top") were written against. Their RTL is
+# gone -- pumice_cmd_arbiter.sv (deleted 67ef589b3), refresh_ctrl.sv and
+# pumice_scheduler_plane.sv (moved to common-ip as mc_xddr2_refresh_ctrl /
+# mc_scheduler_plane) -- or rewritten (mc_bank_timer.sv: none of its ten quoted
+# lines is where the quote says, six no longer exist anywhere). They cannot be
+# verified, so they are NOT in the gate; the three pages carry a RETIRED banner
+# saying so instead of reading as evidence (found 2026-12-08, TASK-063 doc pass).
+RETIRED_CITES = [
     ('projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_bank_timer.sv', 88, ');'),
     ('projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_bank_timer.sv', 96, 'logic w_ap_fire;'),
     ('projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_bank_timer.sv', 106, "else if (r_rcd != '0)  r_rcd <= r_rcd - 1'b1;"),
@@ -86,6 +98,88 @@ CITES = [
     ('projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/rtl/fub/refresh_ctrl.sv', 186, "else if (pend_n < MAX_PENDING) pend_n = pend_n + 4'd1;"),
     ('projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_scheduler_plane.sv', 529, '.stall_turnaround_o        (stall_turnaround_o),'),
     ('projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_scheduler_plane.sv', 576, 'end else begin : g_cmd_nodelay'),
+]
+
+# The live registry: every file:line the BANK_PICK / CAM_LOOKUP / per-ID ring
+# pages cite (pumice TASK-063). Generation fails if any of these drift.
+_ARB = 'projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_cmd_arb_bank.sv'
+_RID = 'projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_rd_return_ring_id.sv'
+_HRS = 'projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_bank_head_records.sv'
+_SPL = 'projects/components/mem-ctrl-ip/common-ip/rtl/macro/mc_scheduler_plane.sv'
+CITES = [
+    (_ARB, 274, "age_exceed flag is NOT a term"),
+    (_ARB, 555, "w_cand[p]    = r_shadow[p] ? w_rec2[p] : w_rec1[p];"),
+    (_ARB, 559, "if (LU_ROW_HIT && w_rech[p].vld && !r_shadow[p]"),
+    (_ARB, 560, "&& !(w_rec1[p].vld && (w_rec1[p].hit || w_rec1[p].age_exceed))) begin"),
+    (_ARB, 569, "if (r_shadow_lu[p]) begin"),
+    (_ARB, 570, "w_cand[p]    = w_rech[p].vld ? w_rech[p] : w_rec1[p];"),
+    (_ARB, 571, "w_cand_lu[p] = w_rech[p].vld;"),
+    (_ARB, 1006, "w_req_col    [p] = w_req_ok[p] && r_is_col[p];"),
+    (_ARB, 1022, "if (w_req_col[2*b])   w_rd_col_any = 1'b1;"),
+    (_ARB, 1057, "w_xdir_ok = w_adapt_on ? w_adapt_go"),
+    (_ARB, 1058, ": (!((r_dir ? w_wr_col_pend : w_rd_col_pend) || w_dir_hold_idle)"),
+    (_ARB, 1059, "|| w_dir_batch_done);"),
+    (_ARB, 1827, "assign w_rp = HAS_RD_PRIO && rd_prio_en_i;"),
+    (_ARB, 1842, "r_wr_starved <= rd_prio_en_i && (wr_starve_i != 12'd0) && (r_wr_wait >= wr_starve_i);"),
+    (_ARB, 1867, "w_wr_depth = w_wr_depth + 6'(wr_head_i[b].vld) + 6'(wr_head2_i[b].vld);"),
+    (_ARB, 1869, "w_cur_live = r_dir ? w_wr_live : w_rd_live;"),
+    (_ARB, 1870, "w_oth_live = r_dir ? w_rd_live : w_wr_live;"),
+    (_ARB, 1873, "w_turn = r_dir ? dir_t_wtr_i : dir_t_rtw_i;"),
+    (_ARB, 1874, "w_thr  = (dir_idle_i > w_turn) ? dir_idle_i : w_turn;"),
+    (_ARB, 1881, "if ((w_dir_nxt != r_dir) || (w_col_fire_now && (w_sel_is_wr == r_dir)))"),
+    (_ARB, 1884, "if ((w_dir_nxt != r_dir) || !w_oth_live"),
+    (_ARB, 1888, "r_stalled <= (r_cur_idle >= w_thr);"),
+    (_ARB, 1889, "r_own_blk <= (r_cur_idle >= 8'(dir_close_i));"),
+    (_ARB, 1890, "r_starved <= (dir_starve_i != 12'd0) && (r_oth_wait >= dir_starve_i);"),
+    (_ARB, 1891, "if ((dir_wr_hi_i == 6'd0) || (w_wr_depth <= dir_wr_lo_i)) r_drain <= 1'b0;"),
+    (_ARB, 1892, "else if (w_wr_depth >= dir_wr_hi_i)                       r_drain <= 1'b1;"),
+    (_ARB, 1895, "assign w_adapt_on = dir_adapt_en_i;"),
+    (_ARB, 1899, "assign w_own_blk  = dir_adapt_en_i && r_own_blk && w_cur_live"),
+    (_ARB, 1900, "&& !(dir_close_excl_i && (r_dir ? w_wr_col_any : w_rd_col_any));"),
+    (_ARB, 1901, "assign w_adapt_go = w_oth_live"),
+    (_ARB, 1902, "&& (!w_cur_live || r_stalled || r_starved"),
+    (_ARB, 1903, "|| (!r_dir && r_drain)"),
+    (_ARB, 1904, "|| (r_dir && !r_drain && w_dir_batch_done));"),
+    (_ARB, 1920, "if (w_col_fire_now && (w_sel_is_wr != r_dir) && r_dir_flip) begin"),
+    (_ARB, 1922, "end else if (w_col_fire_now && (w_sel_is_wr != r_dir)) begin"),
+    (_ARB, 1923, "w_dir_nxt       = w_sel_is_wr;"),
+    (_ARB, 1925, "end else if (w_rp && !r_dir && w_wr_starved) begin"),
+    (_ARB, 1930, "end else if (w_adapt_on) begin"),
+    (_ARB, 1933, "if (w_adapt_go && (r_dir ? w_rd_col_any : w_wr_col_any)) begin"),
+    (_ARB, 1934, "w_dir_nxt       = ~r_dir;"),
+    (_ARB, 2079, "r_shadow <= (!EXACT_REC && w_col_fire_now) ? (NPAIR'(1) << w_win_pair) : '0;"),
+    (_ARB, 2081, "r_shadow_lu <= ((CAM_LOOKUP != '0) && !EXACT_REC && w_col_fire_now"),
+    (_ARB, 2082, "&& w_cand_lu[w_win_pair]) ? (NPAIR'(1) << w_win_pair) : '0;"),
+    (_HRS, 351, "w_ho[i]  = w_cand[i] && r_lu_hit[i] && !w_popv[i]"),
+    (_HRS, 409, "rs = blk_chg_i || (ev_i.rsync"),
+    (_HRS, 411, "h.vld  = 1'b0;"),
+    (_HRS, 606, "hr.vld          = hr.vld && hr.hit;"),
+    (_SPL, 1231, "if (w_wr_blk[PTRW'(wr_head_i[b].slot)])  c_wr_head[b].vld  = 1'b0;"),
+    (_RID, 25, "a shadow (read combining, pumice TASK-060) pins its"),
+    (_RID, 160, "w_rdy[i]  = r_shadow[i] ? r_ready[r_src[i]]"),
+    (_RID, 161, ": (r_ready[i] || (w_ret_fire && dfi_ret_last_i && (w_iq_rd_ticket == TW'(i))));"),
+    (_RID, 162, "w_elig[i] = r_pend[i] && w_rdy[i] && !r_pnew[i]"),
+    (_RID, 163, "&& !(r_pred_vld[i] && !(r_tk_vld && (r_pred[i] == r_tk)));"),
+    (_RID, 174, "assign w_m      = w_elig & w_at_head;"),
+    (_RID, 175, "assign w_sel_oh = (|w_m) ? (w_m & (~w_m + 1'b1)) : (w_elig & (~w_elig + 1'b1));"),
+    (_RID, 176, "assign w_sel_vld = |w_elig;"),
+    (_RID, 269, "assign w_fetch = r_fvld && w_room;"),
+    (_RID, 270, "assign w_fin   = w_fetch && (r_fbeat == BCW'(AXI_BEATS_PER_BURST - 1));"),
+    (_RID, 272, "assign w_take  = w_sel_vld && (!r_fvld || w_fin);"),
+    (_RID, 282, "assign w_free_slot_vld = w_dr_fire && drain_last_o;"),
+    (_RID, 288, "assign w_head_adv = !w_empty && (r_done[r_head] || (w_free_slot_vld && (w_free_slot == r_head)));"),
+    (_RID, 320, "r_ready[w_iq_rd_ticket] <= 1'b1;"),
+    (_RID, 331, "r_pend <= r_pend & ~w_sel_oh;"),
+    (_RID, 340, "if (r_pred_vld[i] && (r_pred[i] == r_tk)) r_pred_vld[i] <= 1'b0;"),
+    (_RID, 345, "r_pred_vld[r_nslot] <= w_pred_live;"),
+    (_RID, 346, "r_pnew    [r_nslot] <= 1'b0;"),
+    (_RID, 356, "r_ready   [r_tail] <= 1'b0;"),
+    (_RID, 358, "r_pend    [r_tail] <= 1'b1;"),
+    (_RID, 359, "r_done    [r_tail] <= 1'b0;"),
+    (_RID, 360, "r_pnew    [r_tail] <= 1'b1;"),
+    (_RID, 392, "if (w_free_slot_vld) r_done[w_free_slot] <= 1'b1;"),
+    (_RID, 394, "r_done[r_head] <= 1'b0;"),
+    (_RID, 404, "r_src [r_tail] <= (!MERGE_MARK_REG && alloc_merge_i) ? alloc_src_i : r_tail;"),
 ]
 
 XLSX = os.path.join(HERE, "pumice_signal_contracts.xlsx")
@@ -697,6 +791,10 @@ def build_index(wb):
     # those failures. Without this banner the workbook reads as a bug list for
     # a controller that is in fact meeting its targets.
     banner = [
+        ("2026-12-08: the three legacy computed pages (K-maps arbiter / bank timer / "
+         "refresh+top) describe RETIRED RTL -- see the banner on each. The TASK-063 pages "
+         "(BANK_PICK, CAM_LOOKUP, rd ring id) are computed from the current common-ip RTL "
+         "and citation-gated.", True),
         ("RTL STATUS 2026-09-10: the controller MEETS ITS TARGETS. This workbook is not a bug list.", True),
         ("  Board (Nexys A7, 75 MHz, DDR2-300, BL4 x16, 600 MB/s peak): write 570.3 MB/s, "
          "read 571.3 MB/s -- both ~95% of peak, 14/14 characterization points integrity-clean.", False),
@@ -757,6 +855,15 @@ def build_index(wb):
          "evaluated from the RTL expression, file:line cited."),
         ("K-maps bank timer", "computed", "w_ap_fire."),
         ("K-maps refresh+top", "computed", "w_grant_accept, w_drain_active."),
+        ("BANK_PICK contract", "contract", "mc_cmd_arb_bank CAM_LOOKUP lanes and DIR_ADAPT ports / "
+         "internal terms (pumice TASK-063)."),
+        ("K-maps BANK_PICK", "computed", "DIR_ADAPT: w_adapt_go (+ omitted age_exceed axis), its "
+         "write-pressure term, w_xdir_ok, the w_dir_nxt action and turn, w_own_blk."),
+        ("K-maps CAM_LOOKUP", "computed", "BANK_PICK pair candidate with the MC_LU_ROW_HIT lane: "
+         "w_cand source, w_cand_lu."),
+        ("RD_RING_ID contract", "contract", "mc_rd_return_ring_id: allocation, release state, "
+         "choice, drain (the per-ID R contract), free."),
+        ("K-maps rd ring id", "computed", "Per-ID release: w_rdy, w_elig, w_take, w_head_adv."),
     ]
     for rr, vals in enumerate(rows, hdr_row + 1):
         for c, v in enumerate(vals, 1):
@@ -1858,6 +1965,488 @@ def build_refresh_sheet(wb):
 
 
 
+# ===========================================================================
+# pumice TASK-063: BANK_PICK on the head-record CAM store, and the per-AXI-ID
+# read return ring. Common-ip RTL (mc_cmd_arb_bank, mc_rd_return_ring_id),
+# cited through the live CITES registry above; every map below is a python
+# mirror of the quoted RTL, checked by check_kmap_rtl_sync.py.
+# ===========================================================================
+from kmaps.writer import contract_sheet, new_kmap_sheet  # noqa: E402
+
+ARB_S = "mc_cmd_arb_bank.sv"
+RID_S = "mc_rd_return_ring_id.sv"
+
+BANK_PICK_CONTRACT = [
+    ("lookup lanes (CAM_LOOKUP)", "rd_lu_i / wr_lu_i [MC_LU_ROW_HIT][b]", "mc_head_rec_t",
+     "in", "mc_bank_head_records (store)",
+     "Per bank, the OLDEST candidate whose row is the registered open row, ranked on the held "
+     "per-slot hit; vld only if still a hit against this cycle's row image (hr.vld &= hr.hit). "
+     "Exact with HEAD_EXACT; one cycle lagged otherwise (the popped slot is left out, A/B select).",
+     "lane.vld => the entry is a candidate of bank b and lane.hit == 1",
+     "pumice TASK-063 (was HEAD_HIT_REC); tweak 1 (lagged lane excludes the pop), tweak 3"),
+    ("lookup lanes (CAM_LOOKUP)", "w_cand[p] / w_cand_lu[p]", "rec / 1", "int", "mc_cmd_arb_bank stage 0",
+     "The pair's candidate: head (rec1), head2 in the pop shadow (rec2), or the lane when the "
+     "head is no row hit and not age-exceeded. The cycle after a lane column on a lagged store: "
+     "the lane again, else the head -- never head2.",
+     "see the 'K-maps CAM_LOOKUP' sheet: rec2 only under r_shadow && !r_shadow_lu",
+     "tweak 1: was 'no candidate' after a lane fire -> a column every other cycle (multigen 0.83x)"),
+    ("lookup lanes (CAM_LOOKUP)", "r_shadow / r_shadow_lu", "NPAIR", "int", "mc_cmd_arb_bank",
+     "One-hot: the pair whose column fired last cycle (r_shadow), and whether that column came "
+     "from a lane (r_shadow_lu). Both constant 0 with EXACT_REC (the records already moved on).",
+     "r_shadow_lu[p] => r_shadow[p] (same fire, same one-hot)", ""),
+    ("DIR_ADAPT ports", "dir_adapt_en_i", "1", "in", "CSR SCHED_DIR_ADAPT.en (reset 1)",
+     "1 = the adaptive switch decides w_xdir_ok and the turn; 0 = the column-pending rule as before.",
+     "w_adapt_on == dir_adapt_en_i", "mutant en=0: flip test 91 turns, FAILS"),
+    ("DIR_ADAPT ports", "dir_idle_i", "8", "in", "CSR SCHED_DIR_ADAPT.idle (reset 32)",
+     "Own-column drought before the owner counts as stalled; the threshold is max(idle, the "
+     "turnaround the switch would cost: tWTR leaving writes, tRTW leaving reads).",
+     "r_stalled <= r_cur_idle >= max(dir_idle_i, r_dir ? dir_t_wtr_i : dir_t_rtw_i)", ""),
+    ("DIR_ADAPT ports", "dir_starve_i", "12", "in", "CSR SCHED_DIR_STARVE.starve (reset 512)",
+     "Cycles the other side may wait with live heads and no column of its own; 0 = off.",
+     "r_starved <= starve != 0 && r_oth_wait >= starve", "store age_exceed deliberately NOT a term (58 turns)"),
+    ("DIR_ADAPT ports", "dir_wr_hi_i / dir_wr_lo_i", "6 / 6", "in", "CSR SCHED_DIR_ADAPT.wr_hi/wr_lo (reset 0 / 4)",
+     "Write depth (valid head + head2 write records over all banks) that forces / releases the "
+     "write drain; wr_hi 0 = off.", "r_drain set at depth >= hi, cleared at depth <= lo or hi == 0",
+     "wr_hi 12 measured: multigen 0.85x -> reset 0"),
+    ("DIR_ADAPT ports", "dir_close_i / dir_close_excl_i", "4 / 1", "in", "CSR SCHED_DIR_ADAPT.close/close_excl (reset 0 / 0)",
+     "Own-column drought after which the owner may PRE a row the other side's head hits; excl = "
+     "only while the owner has no column request in any bank.",
+     "close 0 => r_own_blk == 1 from the second cycle out of reset", "the 64-column-run fix; excl (T2) rejected"),
+    ("DIR_ADAPT internals", "w_adapt_go", "1", "int", "mc_cmd_arb_bank g_dir_adapt",
+     "The other direction may take the bus: it has live heads AND the owner is dry, stalled, the "
+     "other side starves, or the write-pressure / batch-cap term holds.",
+     "see 'K-maps BANK_PICK': identical to its derived minimal cover", ""),
+    ("DIR_ADAPT internals", "w_own_blk", "1", "int", "mc_cmd_arb_bank g_dir_adapt",
+     "The owner is blocked: it may close the other direction's open row (lifts the precharge "
+     "courtesy at stage 1 for pairs of the owning direction).",
+     "w_own_blk => dir_adapt_en_i && w_cur_live", ""),
+]
+
+RING_ID_CONTRACT = [
+    ("allocate", "alloc_valid_i / alloc_ready_o / alloc_ticket_o", "1/1/TW", "in/out/out", "mc_rd_intake / ring",
+     "One ticket per admitted read, in AR order at the tail; alloc_meta_i ({agg,last,src,len,id}) "
+     "is stored with it. Ready = not full and the tail is not pinned by a shadow's source.",
+     "r_pnew[tail] set at the allocation, cleared the next cycle", ""),
+    ("release state", "r_pend / r_pred / r_pred_vld", "DEPTH / TW / DEPTH", "int", "ring",
+     "Pending = allocated, not yet chosen. Predecessor = the youngest older same-id slot still "
+     "pending when the slot was allocated, recorded the cycle after; cleared by the registered "
+     "broadcast when that slot is chosen.",
+     "a slot is never chosen while its predecessor is pending (assert, line 426)", "round 5/6"),
+    ("data", "w_rdy[i]", "1", "int", "ring",
+     "Data complete: r_ready (last beat landed) OR the last beat being written THIS cycle; a "
+     "shadow reads its source's r_ready.", "a ticket's last beat lands once per allocation",
+     "round 7: data-complete at write (in-flight cell 0.84 -> pass)"),
+    ("choice", "w_elig / w_sel_oh / w_take", "DEPTH / DEPTH / 1", "int", "ring",
+     "Eligible = pending, complete, not newly allocated, predecessor released. Choice = the "
+     "lowest eligible slot at or after the head, else the lowest overall (oldest in ring order). "
+     "Loaded when nothing is being fetched or the current fetch finishes.",
+     "w_take => w_sel_vld; fin => r_fvld", ""),
+    ("drain", "drain_valid_o / drain_meta_o / drain_last_o", "1 / META_W / 1", "out", "ring skid",
+     "Beats of one sub-read leave contiguously; sub-reads of different ids may interleave on R; "
+     "per-id order exact. drain_meta_o carries the R framing to mc_rd_intake (RD_PER_ID).",
+     "no beat of slot j between two beats of slot i", "R contract: Micro Architect ruling, round 6/7"),
+    ("free", "w_head_adv", "1", "int", "ring",
+     "The head advances over a slot whose last beat has drained (r_done), or in the very cycle "
+     "the head's own last beat drains; occupancy head..tail gates allocation.",
+     "slots free out of order; the head only moves over done slots", "round 7: same-cycle head free"),
+]
+
+
+def build_bank_pick_sheets(wb):
+    contract_sheet(
+        wb, "BANK_PICK contract",
+        "mc_cmd_arb_bank (BANK_PICK) -- CAM_LOOKUP lanes and the DIR_ADAPT switch (pumice TASK-063)",
+        "Interface and internal-term contracts for the two TASK-063 additions to BANK_PICK on the "
+        "head-record CAM store. Decision logic: sheets 'K-maps BANK_PICK' and 'K-maps CAM_LOOKUP'. "
+        "Every row is checkable against common-ip/rtl/fub/mc_cmd_arb_bank.sv.",
+        BANK_PICK_CONTRACT)
+
+    km = new_kmap_sheet(wb, "K-maps BANK_PICK")
+    km.sheet_intro(
+        "mc_cmd_arb_bank DIR_ADAPT -- the adaptive read/write switch (common-ip/rtl/fub/mc_cmd_arb_bank.sv)",
+        ["Computed from a python mirror of the quoted RTL (g_dir_adapt and the direction "
+         "next-state block); every axis is a flop or a registered compare whose equation and "
+         "file:line are listed. Built only with DIR_ADAPT = 1 (pumice HEAD_REC_STORE builds).",
+         "r_dir = 0 reads, 1 writes. 'own' = the direction holding the bus, 'other' = the one "
+         "waiting."])
+
+    km.kmap(
+        "w_adapt_go", "mc_cmd_arb_bank.sv:1901-1904",
+        "w_adapt_go = w_oth_live && (!w_cur_live || r_stalled || r_starved || "
+        "(!r_dir && r_drain) || (r_dir && !r_drain && w_dir_batch_done))   "
+        "[press folds the last two terms; its own map follows]",
+        [("oth_live", "w_oth_live = r_dir ? w_rd_live : w_wr_live (any valid head record of the waiting side)",
+          "mc_cmd_arb_bank.sv:1870"),
+         ("cur_live", "w_cur_live = r_dir ? w_wr_live : w_rd_live (any valid head record of the owner)",
+          "mc_cmd_arb_bank.sv:1869"),
+         ("r_stalled", "r_stalled <= (r_cur_idle >= w_thr); w_thr = max(dir_idle_i, r_dir ? dir_t_wtr_i : dir_t_rtw_i); "
+          "r_cur_idle cleared on a turn or an own-direction column",
+          "mc_cmd_arb_bank.sv:1888, :1873-1874, :1881"),
+         ("r_starved", "r_starved <= (dir_starve_i != 0) && (r_oth_wait >= dir_starve_i); r_oth_wait cleared "
+          "on a turn, when the other side is dry, or on its own column", "mc_cmd_arb_bank.sv:1890, :1884"),
+         ("press", "(!r_dir && r_drain) || (r_dir && !r_drain && w_dir_batch_done)", "mc_cmd_arb_bank.sv:1903-1904"),
+         ("oth_age_exc", "OMITTED TERM: any head record of the waiting side with age_exceed set "
+          "(the store's per-bank reorder bound). NOT read by w_adapt_go.", "mc_cmd_arb_bank.sv:274")],
+        lambda o, c, st, sv, pr, ag: o and ((not c) or st or sv or pr),
+        "Every 1-cell has oth_live = 1 (the bus never turns toward an empty side). On the "
+        "oth_live = 1 half the only 0-cells are cur_live = 1 with stalled = starved = press = 0: "
+        "a productive owner keeps the bus. The two oth_age_exc pages are IDENTICAL -- that is the "
+        "finding the omitted axis exists to show: the age flag is deliberately not a switch term "
+        "(as one it turned the bus 58 times on concurrent col_major_interleaved, proxy 2026-12-06). "
+        "A future edit that makes the pages differ has put it back.",
+        relations=[
+            ("cur_live and r_stalled are independent: r_cur_idle counts while the owner has heads it "
+             "cannot fire AND while it is dry, so a stalled owner may or may not be live.", None,
+             "mc_cmd_arb_bank.sv:1881-1883"),
+            ("oth_live and r_starved are not tied in the SAME cycle: r_oth_wait clears on !w_oth_live "
+             "but r_starved is the registered compare of last cycle's count, so starved=1 with "
+             "oth_live=0 occurs for one cycle after the other side runs dry.", None,
+             "mc_cmd_arb_bank.sv:1884, :1890"),
+        ],
+        depends_only_on="Given DIR_ADAPT built, w_adapt_go is the AND of oth_live with a five-way OR; "
+        "every input of the RTL expression is an axis here (the press axis folds r_dir, r_drain and "
+        "w_dir_batch_done, mapped separately below). The thresholds (dir_idle_i, dir_starve_i, "
+        "dir_wr_hi/lo_i, tRTW/tWTR) act only through the registered compares r_stalled, r_starved "
+        "and r_drain, which is why they are not axes. oth_age_exc is carried to show independence.",
+        rtl_sop="oth_live & !cur_live | oth_live & r_stalled | oth_live & r_starved | oth_live & press")
+
+    km.kmap(
+        "w_adapt_go: write-pressure / batch-cap term (press)", "mc_cmd_arb_bank.sv:1903-1904",
+        "w_adapt_go = w_oth_live && (!w_cur_live || r_stalled || r_starved || "
+        "(!r_dir && r_drain) || (r_dir && !r_drain && w_dir_batch_done))   "
+        "[mapped here: press = (!r_dir && r_drain) || (r_dir && !r_drain && w_dir_batch_done)]",
+        [("r_dir", "r_dir: 0 = reads own the bus, 1 = writes", "mc_cmd_arb_bank.sv:2066"),
+         ("r_drain", "set when w_wr_depth >= dir_wr_hi_i (hi != 0), cleared when depth <= dir_wr_lo_i or hi == 0; "
+          "w_wr_depth = sum over banks of wr_head.vld + wr_head2.vld", "mc_cmd_arb_bank.sv:1891-1892, :1867"),
+         ("w_dir_batch_done", "w_dir_batch_done = r_batch_done (the write hold's batch cap reached, registered)",
+          "mc_cmd_arb_bank.sv:989")],
+        lambda d, dr, bd: ((not d) and dr) or (d and (not dr) and bd),
+        "Reads owning (r_dir = 0): write pressure alone lets the writes in (batch cap ignored). "
+        "Writes owning (r_dir = 1): pressure HOLDS them (drain style) and only the batch cap, with "
+        "no pressure left, lets the reads in. So the r_dir = 1, r_drain = 1 row is all 0. At the "
+        "reset values (wr_hi = 0) r_drain stays 0, so the term reduces to 'writes at their cap'.",
+        relations=[
+            ("r_drain does not depend on r_dir (the watermark compare runs in both directions).", None,
+             "mc_cmd_arb_bank.sv:1891-1892"),
+        ],
+        depends_only_on="press is three named terms of the RTL expression and nothing else; the "
+        "thresholds enter only through the r_drain flop and the batch cap only through r_batch_done.",
+        rtl_sop="!r_dir & r_drain | r_dir & !r_drain & w_dir_batch_done")
+
+    km.kmap(
+        "w_xdir_ok", "mc_cmd_arb_bank.sv:1057-1059",
+        "w_xdir_ok = w_adapt_on ? w_adapt_go : (!((r_dir ? w_wr_col_pend : w_rd_col_pend) || "
+        "w_dir_hold_idle) || w_dir_batch_done)   [cur_pend = r_dir ? w_wr_col_pend : w_rd_col_pend]",
+        [("w_adapt_on", "w_adapt_on = dir_adapt_en_i", "mc_cmd_arb_bank.sv:1895"),
+         ("w_adapt_go", "see the w_adapt_go map", "mc_cmd_arb_bank.sv:1901"),
+         ("cur_pend", "r_dir ? w_wr_col_pend : w_rd_col_pend (the owner has a column coming)",
+          "mc_cmd_arb_bank.sv:1058"),
+         ("w_dir_hold_idle", "the DIR_HOLD_IDLE / knobs hold (owner fired within N idle cycles)",
+          "mc_cmd_arb_bank.sv:1058"),
+         ("w_dir_batch_done", "r_batch_done", "mc_cmd_arb_bank.sv:1059")],
+        lambda on, go, cp, hi, bd: go if on else (((not cp) and (not hi)) or bd),
+        "On the w_adapt_on = 1 half the value equals w_adapt_go in every cell and ignores the three "
+        "legacy terms; on the w_adapt_on = 0 half it ignores w_adapt_go. A cell that mixes the two "
+        "(e.g. a 1 with adapt_on = 1, adapt_go = 0) means the adaptive switch leaks the old rule.",
+        relations=[
+            ("w_adapt_go is computed whether or not dir_adapt_en_i is set (it is not ANDed with the "
+             "enable), so adapt_go = 1 with adapt_on = 0 is reachable; the mux makes it inert.", None,
+             "mc_cmd_arb_bank.sv:1895, :1901"),
+        ],
+        depends_only_on="w_xdir_ok is a 2:1 mux; both arms' inputs are axes. It gates whether the "
+        "other direction's columns may be taken by the main select and the row lane.",
+        rtl_sop="w_adapt_on & w_adapt_go | !w_adapt_on & !cur_pend & !w_dir_hold_idle | !w_adapt_on & w_dir_batch_done")
+
+    km.kmap(
+        "w_dir_nxt action (given w_adapt_on = 1)", "mc_cmd_arb_bank.sv:1918-1937",
+        "w_dir_nxt = (xfire && r_dir_flip) ? r_dir : xfire ? w_sel_is_wr : (w_rp && !r_dir && w_wr_starved) ? 1 "
+        ": (w_adapt_go && oth_col) ? ~r_dir : r_dir   [xfire = w_col_fire_now && (w_sel_is_wr != r_dir); "
+        "oth_col = r_dir ? w_rd_col_any : w_wr_col_any]",
+        [("xfire", "w_col_fire_now && (w_sel_is_wr != r_dir): a column of the WAITING side fires this cycle",
+          "mc_cmd_arb_bank.sv:1922"),
+         ("r_dir_flip", "r_dir turned last cycle (the leftover of the old direction may still fire)",
+          "mc_cmd_arb_bank.sv:1920"),
+         ("rp_starve", "w_rp && !r_dir && w_wr_starved (RD_PRIO: a write head waited wr_starve_i cycles); "
+          "w_rp = HAS_RD_PRIO && rd_prio_en_i", "mc_cmd_arb_bank.sv:1925, :1827, :1842"),
+         ("w_adapt_go", "see its map", "mc_cmd_arb_bank.sv:1901"),
+         ("oth_col", "r_dir ? w_rd_col_any : w_wr_col_any: the waiting side has a column request now "
+          "(w_req_col = w_req_ok && r_is_col, registered stage-1 requests)", "mc_cmd_arb_bank.sv:1933, :1006")],
+        lambda xf, fl, rp, go, oc: ("leftover" if (xf and fl) else "fire" if xf
+                                    else "rp" if rp else "adapt" if (go and oc) else "hold"),
+        "Priority reads top-down: a leftover fire right after a turn never turns back; any other "
+        "cross-direction fire turns; RD_PRIO's write starvation turns to writes; only then the "
+        "adaptive permission, and only when the waiting side has a column READY (oth_col) -- "
+        "w_adapt_go alone never turns the bus. 'hold' everywhere else.",
+        values={"leftover": "hold (leftover)", "fire": "turn (x-fire)", "rp": "turn to WR (RD_PRIO)",
+                "adapt": "turn (adapt)", "hold": "hold"},
+        relations=[
+            ("xfire and oth_col are not tied: the fire is last cycle's registered winner, oth_col is "
+             "this cycle's request set.", None, "mc_cmd_arb_bank.sv:1006, :1922"),
+            ("RD_PRIO and DIR_ADAPT coexist in pumice HEAD_REC_STORE builds (BP_RD_PRIO = BP_DIR_ADAPT "
+             "= HEAD_REC_STORE): two starvation bounds, wr_starve_i (writes only, ahead of the adaptive "
+             "branch) and dir_starve_i (either side, inside w_adapt_go).", None, "mc_cmd_arb_bank.sv:1925, :1890"),
+        ],
+        depends_only_on="Given w_adapt_on = 1, the if-chain reads exactly these five conditions; the "
+        "batch counter update (w_dir_batch_nxt) does not change the direction. With w_adapt_on = 0 "
+        "the legacy column-pending branches apply instead (not mapped here).")
+
+    km.kmap(
+        "w_dir_flip_nxt (a turn, given w_adapt_on = 1)", "mc_cmd_arb_bank.sv:1972",
+        "w_dir_flip_nxt = (w_dir_nxt != r_dir)   [w_dir_nxt from the chain: xfire = w_col_fire_now && "
+        "(w_sel_is_wr != r_dir); r_dir_flip; rp_starve = w_rp && !r_dir && w_wr_starved; w_adapt_go; "
+        "oth_col = r_dir ? w_rd_col_any : w_wr_col_any]",
+        [("xfire", "w_col_fire_now && (w_sel_is_wr != r_dir)", "mc_cmd_arb_bank.sv:1922"),
+         ("r_dir_flip", "r_dir turned last cycle", "mc_cmd_arb_bank.sv:1920"),
+         ("rp_starve", "w_rp && !r_dir && w_wr_starved", "mc_cmd_arb_bank.sv:1925"),
+         ("w_adapt_go", "see its map", "mc_cmd_arb_bank.sv:1901"),
+         ("oth_col", "r_dir ? w_rd_col_any : w_wr_col_any", "mc_cmd_arb_bank.sv:1933")],
+        lambda xf, fl, rp, go, oc: (xf and not fl) or ((not xf) and rp) or ((not xf) and (not rp) and go and oc),
+        "Boolean form of the action map above: 1 = the bus turns at this edge. The chain's "
+        "'!rp_starve' guard on the adaptive term is redundant (rp_starve alone turns), so the "
+        "derived cover is one literal shorter -- a priority-chain artefact, not a defect.",
+        relations=[("as for the action map: all five axes are independent", None, "mc_cmd_arb_bank.sv:1918-1937")],
+        depends_only_on="The same five conditions as the action map; the turn is the action map "
+        "with 'leftover' and 'hold' as 0.",
+        rtl_sop="xfire & !r_dir_flip | !xfire & rp_starve | !xfire & !rp_starve & w_adapt_go & oth_col")
+
+    km.kmap(
+        "w_own_blk", "mc_cmd_arb_bank.sv:1899-1900",
+        "w_own_blk = dir_adapt_en_i && r_own_blk && w_cur_live && !(dir_close_excl_i && "
+        "(r_dir ? w_wr_col_any : w_rd_col_any))   [own_col = r_dir ? w_wr_col_any : w_rd_col_any]",
+        [("dir_adapt_en_i", "SCHED_DIR_ADAPT.en", "mc_cmd_arb_bank.sv:1899"),
+         ("r_own_blk", "r_own_blk <= (r_cur_idle >= dir_close_i)", "mc_cmd_arb_bank.sv:1889"),
+         ("w_cur_live", "w_cur_live = r_dir ? w_wr_live : w_rd_live", "mc_cmd_arb_bank.sv:1869"),
+         ("dir_close_excl_i", "SCHED_DIR_ADAPT.close_excl (reset 0; T2, rejected)", "mc_cmd_arb_bank.sv:1900"),
+         ("own_col", "r_dir ? w_wr_col_any : w_rd_col_any: the owner has a column request in some bank",
+          "mc_cmd_arb_bank.sv:1900, :1022")],
+        lambda en, ob, cl, ex, oc: en and ob and cl and not (ex and oc),
+        "Ones only on the en = r_own_blk = cur_live = 1 page; there, a 0 only where close_excl = 1 "
+        "AND the owner has a column request. At the reset values (close = 0, close_excl = 0) "
+        "r_own_blk is 1 from the second cycle out of reset, so the owner may close the other side's "
+        "open row whenever it has live heads -- the per-entry arbiter's ownership.",
+        relations=[
+            ("own_col does NOT imply cur_live: w_req_col comes from the REGISTERED stage-1 request "
+             "(r_is_col), cur_live from this cycle's head records; a request made from a record that "
+             "has since popped is live for a cycle with cur_live = 0.", None,
+             "mc_cmd_arb_bank.sv:1006, :1869"),
+        ],
+        depends_only_on="Every input of the RTL expression is an axis; dir_close_i acts only through "
+        "the r_own_blk compare. Where w_own_blk acts: the stage-1 PRE courtesy for pairs of the "
+        "owning direction (mc_cmd_arb_bank.sv:761), not mapped here.",
+        rtl_sop="dir_adapt_en_i & r_own_blk & w_cur_live & !dir_close_excl_i | dir_adapt_en_i & r_own_blk & w_cur_live & !own_col")
+
+    # ---- CAM_LOOKUP lane select ---------------------------------------------
+    km = new_kmap_sheet(wb, "K-maps CAM_LOOKUP")
+    km.sheet_intro(
+        "mc_cmd_arb_bank stage 0 -- the pair candidate with CAM_LOOKUP MC_LU_ROW_HIT (common-ip/rtl/fub/mc_cmd_arb_bank.sv)",
+        ["One pair = one bank and one direction. rec1 = head record, rec2 = head2 record, lane = "
+         "the MC_LU_ROW_HIT lookup lane of the same bank and direction. Mapped with LU_ROW_HIT = 1 "
+         "(CAM_LOOKUP built); with it 0 the lane branch elaborates away.",
+         "r_shadow / r_shadow_lu are constant 0 on an EXACT_REC (HEAD_EXACT) build."])
+    lane_axes = [
+        ("r_shadow", "r_shadow[p]: this pair's column fired last cycle (lagged store only)",
+         "mc_cmd_arb_bank.sv:2079"),
+        ("r_shadow_lu", "r_shadow_lu[p]: ... and that column was a lane candidate", "mc_cmd_arb_bank.sv:2081-2082"),
+        ("lane_vld", "w_rech[p].vld: the bank's oldest held row hit, still a hit now", "mc_cmd_arb_bank.sv:559; mc_bank_head_records.sv:606"),
+        ("h_vld", "w_rec1[p].vld: the head record is valid", "mc_cmd_arb_bank.sv:560"),
+        ("h_keep", "w_rec1[p].hit || w_rec1[p].age_exceed: the head is a row hit or past the reorder bound",
+         "mc_cmd_arb_bank.sv:560"),
+    ]
+    lane_rel = [
+        ("r_shadow_lu => r_shadow: both load the same one-hot of the fired pair; r_shadow_lu adds "
+         "w_cand_lu.", lambda s, sl, l, hv, hk: s or not sl, "mc_cmd_arb_bank.sv:2079, :2081-2082"),
+        ("h_keep with h_vld = 0 IS reachable: a resync / streak-block change clears h.vld and keeps "
+         "the other fields (mc_bank_head_records.sv:409-411), and the scheduler plane's streak mask "
+         "clears c_*_head.vld only (mc_scheduler_plane.sv:1231). The RTL's w_rec1.vld guard is "
+         "therefore needed, not redundant.", None, "mc_bank_head_records.sv:409, :411; mc_scheduler_plane.sv:1231"),
+        ("lane_vld with h_vld = 0 is reachable in one built-or-buildable case: the plane's streak "
+         "mask clears head records but passes the lookup lanes unmasked (lagged store + "
+         "HAS_STREAK_CAP). No current build combines them (pumice: no streak cap; scoria: lanes "
+         "only with HEAD_EXACT, where the store applies the block to both).", None,
+         "mc_scheduler_plane.sv:1231; mc_bank_head_records.sv:351"),
+    ]
+
+    def _cand(s, sl, l, hv, hk):
+        src = "rec2" if s else "rec1"
+        if l and (not s) and not (hv and hk):
+            src = "lane"
+        if sl:
+            src = "lane" if l else "rec1"
+        return src
+
+    km.kmap(
+        "w_cand[p] source", "mc_cmd_arb_bank.sv:555-571",
+        "w_cand[p] = r_shadow_lu[p] ? (w_rech[p].vld ? w_rech[p] : w_rec1[p]) : (LU_ROW_HIT && "
+        "w_rech[p].vld && !r_shadow[p] && !(w_rec1[p].vld && (w_rec1[p].hit || w_rec1[p].age_exceed))) "
+        "? w_rech[p] : (r_shadow[p] ? w_rec2[p] : w_rec1[p])",
+        lane_axes, _cand,
+        "rec2 appears ONLY with r_shadow = 1 and r_shadow_lu = 0 (the pop shadow of a head column). "
+        "On the r_shadow_lu = 1 half the source is never rec2 (tweak 1: head2 may be the entry just "
+        "fired). The lane wins over a valid head only where h_keep = 0.",
+        values={"rec1": "rec1 (head)", "rec2": "rec2 (head2)", "lane": "lane"},
+        relations=lane_rel,
+        depends_only_on="Given LU_ROW_HIT = 1 the override reads only these five bits; the records' "
+        "slots and the row image enter later (w_hit = w_cand.vld && w_cand.hit, the fire stage's "
+        "live safe bits). The MC_LU_* kinds other than ROW_HIT do not exist yet (MC_LU_N = 1).")
+
+    km.kmap(
+        "w_cand_lu[p]", "mc_cmd_arb_bank.sv:556-571",
+        "w_cand_lu = r_shadow_lu ? w_rech[p].vld : (LU_ROW_HIT && w_rech[p].vld && !r_shadow[p] && "
+        "!(w_rec1[p].vld && (w_rec1[p].hit || w_rec1[p].age_exceed)))",
+        lane_axes,
+        lambda s, sl, l, hv, hk: (l if sl else (l and (not s) and not (hv and hk))),
+        "1 only where lane_vld = 1. A lane column on a lagged store sets r_shadow_lu next cycle, so "
+        "the lane is retaken while it stays valid (the fix for the every-other-cycle columns). "
+        "VERDICT reads DIFFERS by one literal: the RTL's override order puts !r_shadow_lu on the "
+        "second and third terms, which r_shadow_lu => r_shadow makes redundant (!r_shadow already "
+        "excludes it) -- an if-override artefact, no defect. The !h_vld term is NOT redundant "
+        "(see the relations).",
+        relations=lane_rel,
+        depends_only_on="As the source map: these five bits are every input of the RTL expression "
+        "at LU_ROW_HIT = 1.",
+        rtl_sop="r_shadow_lu & lane_vld | !r_shadow_lu & lane_vld & !r_shadow & !h_vld | !r_shadow_lu & lane_vld & !r_shadow & !h_keep")
+    return wb
+
+
+def build_rd_ring_id_sheets(wb):
+    contract_sheet(
+        wb, "RD_RING_ID contract",
+        "mc_rd_return_ring_id -- release in order per AXI ID (pumice TASK-063 rounds 5-7)",
+        "The per-AXI-ID read return ring (mc_rd_return_ring PER_ID = 1; pumice default RD_PER_ID = "
+        "!HAS_SNARF). Decisions: sheet 'K-maps rd ring id'. Every row is checkable against "
+        "common-ip/rtl/fub/mc_rd_return_ring_id.sv.",
+        RING_ID_CONTRACT)
+
+    km = new_kmap_sheet(wb, "K-maps rd ring id")
+    km.sheet_intro(
+        "mc_rd_return_ring_id -- the release / choice decisions (common-ip/rtl/fub/mc_rd_return_ring_id.sv)",
+        ["Per slot i unless stated. The choice itself (oldest eligible in ring order) is a "
+         "lowest-set-bit select, w_sel_oh = (|w_m) ? lsb(w_m) : lsb(w_elig), w_m = w_elig & "
+         "w_at_head -- a select, not a boolean decision, so it is described in the contract sheet.",
+         "Not built: RET_BYPASS / RET_FALLTHRU. Shadows exist only with read combining "
+         "(RD_MERGE_EN), off in the pumice FPGA SKU."])
+
+    km.kmap(
+        "w_rdy[i]", "mc_rd_return_ring_id.sv:160-161",
+        "w_rdy[i] = r_shadow[i] ? r_ready[r_src[i]] : (r_ready[i] || (w_ret_fire && dfi_ret_last_i "
+        "&& (w_iq_rd_ticket == TW'(i))))   [last_wr = w_ret_fire && dfi_ret_last_i && w_iq_rd_ticket == TW'(i)]",
+        [("r_shadow", "r_shadow[i]: a combined read's shadow ticket", "mc_rd_return_ring_id.sv:160"),
+         ("src_ready", "r_ready[r_src[i]]: the source slot's data is complete", "mc_rd_return_ring_id.sv:160"),
+         ("r_ready", "r_ready[i]: this slot's last beat has landed (set at :320, cleared at allocation :356)",
+          "mc_rd_return_ring_id.sv:320, :356"),
+         ("last_wr", "w_ret_fire && dfi_ret_last_i && (w_iq_rd_ticket == TW'(i)): this slot's last beat is being written now",
+          "mc_rd_return_ring_id.sv:161")],
+        lambda sh, sr, rd, lw: sr if sh else (rd or lw),
+        "Shadow rows read src_ready only. Non-shadow rows are 1 when the data has landed or its "
+        "last beat lands this cycle (round 7: chosen at the edge the data lands, fetched the cycle "
+        "after). X cells: a non-shadow slot's src_ready IS its own r_ready; a last beat never "
+        "lands twice; a shadow ticket is never issued. VERDICT reads DIFFERS: with the relations "
+        "the function is src_ready | last_wr, but reading r_ready[r_src[i]] for every slot would "
+        "put a DEPTH:1 mux on each of the DEPTH ready terms; the RTL reads the slot's own flop "
+        "unless it is a shadow -- deliberate (area / timing), same function.",
+        relations=[
+            ("!r_shadow => src_ready == r_ready: a non-shadow slot's r_src is its own index.",
+             lambda sh, sr, rd, lw: sh or (sr == rd), "mc_rd_return_ring_id.sv:404"),
+            ("last_wr => !r_ready: r_ready is cleared at allocation and set BY the last beat, once.",
+             lambda sh, sr, rd, lw: not (lw and rd), "mc_rd_return_ring_id.sv:320, :356"),
+            ("last_wr => !r_shadow: only a source ticket is issued; its shadows take its data.",
+             lambda sh, sr, rd, lw: not (lw and sh), "mc_rd_return_ring_id.sv:25"),
+        ],
+        depends_only_on="The RTL expression has exactly these inputs per slot; the issue-queue head "
+        "ticket and the beat handshake are folded into last_wr as written.",
+        rtl_sop="r_shadow & src_ready | !r_shadow & r_ready | !r_shadow & last_wr")
+
+    km.kmap(
+        "w_elig[i]", "mc_rd_return_ring_id.sv:162-163",
+        "w_elig[i] = r_pend[i] && w_rdy[i] && !r_pnew[i] && !(r_pred_vld[i] && !(r_tk_vld && "
+        "(r_pred[i] == r_tk)))   [pred_rel = r_tk_vld && (r_pred[i] == r_tk)]",
+        [("r_pend", "allocated, not yet chosen (set :358, cleared by the choice :331)", "mc_rd_return_ring_id.sv:358, :331"),
+         ("w_rdy", "see its map", "mc_rd_return_ring_id.sv:160"),
+         ("r_pnew", "allocated last cycle: its predecessor is being found (set :360, cleared :346)",
+          "mc_rd_return_ring_id.sv:360, :346"),
+         ("r_pred_vld", "an older same-id read was pending at allocation and has not been released",
+          "mc_rd_return_ring_id.sv:345, :340"),
+         ("pred_rel", "r_tk_vld && (r_pred[i] == r_tk): the predecessor was chosen last cycle "
+          "(the registered broadcast clears r_pred_vld at this edge)", "mc_rd_return_ring_id.sv:163")],
+        lambda pe, ry, pn, pv, pr: pe and ry and (not pn) and not (pv and not pr),
+        "Ones only where pend = rdy = 1 and pnew = 0; there, 0 only where the predecessor is "
+        "pending and was not chosen last cycle. That one 0-cell is the per-ID ORDER guarantee; the "
+        "same condition is asserted at the choice (line 426). Different-ID reads never block each "
+        "other: no axis here names another id.",
+        relations=[
+            ("r_pnew => r_pend: both set at the allocation, and a pnew slot is not eligible, so it "
+             "cannot be chosen (cleared from pend) before pnew clears.",
+             lambda pe, ry, pn, pv, pr: pe or not pn, "mc_rd_return_ring_id.sv:358, :360, :162"),
+            ("pred_rel with r_pred_vld = 0 is reachable: r_pred holds a stale slot index once "
+             "released, and r_tk may equal it.", None, "mc_rd_return_ring_id.sv:340"),
+        ],
+        depends_only_on="Every input of the RTL expression is an axis. The id compare is not here: "
+        "it was done once, the cycle after allocation, to record r_pred (one-hot youngest-pending "
+        "search), which is why the release costs no per-cycle id compare.",
+        rtl_sop="r_pend & w_rdy & !r_pnew & !r_pred_vld | r_pend & w_rdy & !r_pnew & pred_rel")
+
+    km.kmap(
+        "w_take", "mc_rd_return_ring_id.sv:272",
+        "w_take = w_sel_vld && (!r_fvld || w_fin)",
+        [("w_sel_vld", "w_sel_vld = |w_elig", "mc_rd_return_ring_id.sv:176"),
+         ("r_fvld", "a chosen slot is being fetched", "mc_rd_return_ring_id.sv:269"),
+         ("w_fin", "w_fin = w_fetch && (r_fbeat == last beat); w_fetch = r_fvld && w_room",
+          "mc_rd_return_ring_id.sv:269-270")],
+        lambda sv, fv, fi: sv and ((not fv) or fi),
+        "A new choice loads only when the fetcher is idle or finishing its last beat: back-to-back "
+        "slots fetch with no gap. X: w_fin = 1 with r_fvld = 0.",
+        relations=[("w_fin => r_fvld (w_fin is ANDed from w_fetch = r_fvld && w_room).",
+                    lambda sv, fv, fi: fv or not fi, "mc_rd_return_ring_id.sv:269-270")],
+        depends_only_on="The three inputs of the RTL expression.",
+        rtl_sop="w_sel_vld & !r_fvld | w_sel_vld & w_fin")
+
+    km.kmap(
+        "w_head_adv", "mc_rd_return_ring_id.sv:288",
+        "w_head_adv = !w_empty && (r_done[r_head] || (w_free_slot_vld && (w_free_slot == r_head)))   "
+        "[free_head = w_free_slot_vld && (w_free_slot == r_head)]",
+        [("w_empty", "r_occ == 0", "mc_rd_return_ring_id.sv:288"),
+         ("done_head", "r_done[r_head]: the head slot's last beat drained earlier (out-of-order free)",
+          "mc_rd_return_ring_id.sv:392, :394"),
+         ("free_head", "w_free_slot_vld && (w_free_slot == r_head): the head's last beat drains THIS cycle "
+          "(w_free_slot_vld = w_dr_fire && drain_last_o)", "mc_rd_return_ring_id.sv:282, :288")],
+        lambda em, dh, fh: (not em) and (dh or fh),
+        "The head advances on a done head or in the cycle the head's own last beat drains (round "
+        "7). With the invariants every reachable 1 is already non-empty, so the !w_empty term "
+        "does no work: the derived cover drops it.",
+        relations=[
+            ("w_empty => !free_head: a slot drains only while allocated, i.e. between head and tail.",
+             lambda em, dh, fh: not (em and fh), "mc_rd_return_ring_id.sv:282"),
+            ("w_empty => !done_head: r_done is cleared when the head passes the slot (:394) and at "
+             "allocation (:359); an empty ring has passed every slot.",
+             lambda em, dh, fh: not (em and dh), "mc_rd_return_ring_id.sv:359, :394"),
+            ("free_head => !done_head: a slot's last beat drains once per allocation, and that "
+             "drain is what sets r_done.", lambda em, dh, fh: not (fh and dh), "mc_rd_return_ring_id.sv:392"),
+        ],
+        depends_only_on="The three inputs of the RTL expression.",
+        rtl_sop="!w_empty & done_head | !w_empty & free_head")
+    return wb
+
+
+RETIRED_SHEETS = ("K-maps arbiter", "K-maps bank timer", "K-maps refresh+top")
+
+
+def stamp_retired(wb):
+    """Two banner rows on top of each legacy computed page: its RTL is gone."""
+    for name in RETIRED_SHEETS:
+        if name not in wb.sheetnames:
+            continue
+        ws = wb[name]
+        ws.insert_rows(1, 2)
+        c = ws.cell(1, 1, "RETIRED RTL -- NOT EVIDENCE OF THE CURRENT DESIGN (2026-12-08)")
+        c.font = Font(bold=True, color="9C0006")
+        c = ws.cell(2, 1, "These maps were computed from pumice_cmd_arbiter.sv (deleted 67ef589b3), "
+                    "refresh_ctrl.sv / pumice_scheduler_plane.sv (moved to common-ip as "
+                    "mc_xddr2_refresh_ctrl / mc_scheduler_plane) and an older bank timer. None of "
+                    "their 28 citations resolves (RETIRED_CITES in the generator); they are kept as "
+                    "history until re-mirrored against the common-ip RTL.")
+        c.alignment = IX_WRAP
+
+
 def main():
     # Refuse to emit a workbook whose grids are computed from a stale mirror.
     # The grids' whole claim is that cells come from the RTL expression; a
@@ -1873,6 +2462,8 @@ def main():
             return 1
 
     verify_citations(CITES, REPO)
+    print(f"citations verified: {len(CITES)}   retired (not verifiable, pages "
+          f"stamped RETIRED): {len(RETIRED_CITES)}")
     wb = Workbook()
     wb.remove(wb.active)
     build_index(wb)
@@ -1884,6 +2475,9 @@ def main():
     build_arbiter_sheet(wb)
     build_bank_timer_sheet(wb)
     build_refresh_sheet(wb)
+    stamp_retired(wb)
+    build_bank_pick_sheets(wb)
+    build_rd_ring_id_sheets(wb)
     wb.save(XLSX)
     print(f"wrote {XLSX}")
     for name in wb.sheetnames:

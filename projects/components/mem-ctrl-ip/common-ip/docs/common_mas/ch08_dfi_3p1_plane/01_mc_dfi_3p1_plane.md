@@ -31,6 +31,8 @@
 
 `mc_dfi_3p1_plane` holds the single `ctl_clk`/`dfi_clk` crossing in the controller and presents the controller-clock command/write-data/read-data streams on one side and the DFI 3.1 pin bus on the other (`macro/mc_dfi_3p1_plane.sv:8-12`). It is a constant-latency conduit: all JEDEC spacing is enforced upstream in the scheduler, and this plane must not stall the in-order command stream (`fub/mc_dfi_3p1_cmd_path.sv:160-184`).
 
+### Figure 8.1: `mc_dfi_3p1_plane` internal block diagram
+
 ![mc_dfi_3p1_plane internal block diagram](../assets/graphviz/07_mc_dfi_3p1_plane.png)
 
 ## What is inherited unchanged from the 2.1 pipeline

@@ -26,7 +26,7 @@
 **Module:** `mc_storage_plane` (common IP)  
 **Location:** `projects/components/mem-ctrl-ip/common-ip/rtl/macro/mc_storage_plane.sv`  
 **Category:** Plane-1b macro in `pumice_core`  
-**Instance:** `u_store_plane` (`rtl/top/pumice_core.sv:770-881`)  
+**Instance:** `u_store_plane` (`rtl/top/pumice_core.sv:864-982`)  
 **Child FUBs:** `mc_wr_data_cam`, `mc_rd_cmd_cam`, `mc_bank_head_records` (`u_wr_heads`, `u_rd_heads`). The address mapper is in `mc_axi4_plane`.
 
 ## Purpose
@@ -55,11 +55,18 @@ Until 2026-10-09 the write-data and read-command CAMs lived inside the pumice-lo
 | `WR_B_AW_ORDER` | `WR_B_AW_ORDER` | Same-id B responses in AW order (default 1) |
 | `HEAD_HIT_FIRST` | `HEAD_HIT_FIRST` | Head-record hit-first selection (default 0) |
 | `BANK_CAM_DEPTH` | `BANK_CAM_DEPTH` | 0 = pooled CAM store (pumice default); N > 0 = per-bank CAM store, which needs `SCHED_CORE = BANK_PICK` |
+| `HEAD_EXACT` | `HR_EXACT` | Exact head records: `HEAD_REC_STORE && HEAD_REC_EXACT && BANK_CAM_DEPTH == 0 && !HEAD_HIT_FIRST`; 0 on the default build and on the board's head-record configuration |
+| `CAM_LOOKUP` | `HR_LOOKUP` | The row-hit lookup lane with `HEAD_REC_STORE = 1` (`CAM_LOOKUP` parameter); `'0` otherwise |
+| `BANK_CNT` | `HEAD_REC_STORE` | Per-bank allocated-entry counts, to `SCHED_BANK_CNT_RD0..3` / `SCHED_BANK_CNT_WR0..3` |
+
+: mc_storage_plane parameter map in pumice_core
+
+The head-record CAM store is described in [ch02/25](../ch02_blocks/25_head_rec_store.md).
 
 ## External boundaries
 
 - **From `mc_axi4_plane` (`u_axi_plane`):** the storage seam — `aw_push_*` + `wd_*` for writes, `snarf_probe_*` for read-your-write probes, `ar_push_*` for reads, and the return-ring ticket handshake (`rt_alloc_*`, `rd_iss_*`, `rd_cam_ins_ready_*`).
-- **To `mc_scheduler_plane` (`u_sched_plane`):** per-entry scheduling vectors (`wr_sch_*`, `rd_sch_*`, including `wr_sch_pend`), the per-bank head records (`wr_head`, `wr_head2`, `rd_head`, `rd_head2`), plus the write `commit` and read `issue` handshakes. The scheduler returns its registered row image (`bank_row_active_i`, `bank_open_row_i`) for the records' hit classification.
+- **To `mc_scheduler_plane` (`u_sched_plane`):** per-entry scheduling vectors (`wr_sch_*`, `rd_sch_*`, including `wr_sch_pend`), the per-bank head records (`wr_head`, `wr_head2`, `rd_head`, `rd_head2`), the lookup lanes (`wr_lu`, `rd_lu`) and per-bank counts (`wr_bank_cnt`, `rd_bank_cnt`, to the CSR block as `stat_bank_cnt_{wr,rd}_o`), plus the write `commit` and read `issue` handshakes. The scheduler returns its registered row image (`bank_row_active_i`, `bank_open_row_i`) for the records' hit classification.
 - **To `mc_dfi_2p1_plane` (`u_dfi_plane`):** committed write-data stream `wr_cm_rd_*` (`valid/ready/data/strb/last`).
 - **Status:** `busy_o` is left unconnected in `pumice_core` (`pumice_core.sv:880`).
 

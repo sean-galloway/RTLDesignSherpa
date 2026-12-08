@@ -161,8 +161,11 @@ each entry (row hit -> column candidate, miss -> ACT or PRE candidate) and picks
 the oldest by `sch_older_o`; with `ROW_HIT_HELD` the row hit is the
 `mc_row_hit_track` bit, loaded from the AR push the cycle before the slot
 appears (see [ch02/07](07_scheduler.md)). The same vectors feed the read-side
-`mc_bank_head_records` (`u_rd_heads`) at the plane edge; the FR-FCFS core does
-not use the head records.
+`mc_bank_head_records` (`u_rd_heads`) at the plane edge; the per-entry arbiter does
+not use the head records. BANK_PICK does (`HEAD_REC_STORE`), and then the CAM's
+next-edge events `ev_o` (`mc_store_ev_t`: insert = alloc, issue = pop = free)
+feed the records' exact form, the lookup lane's pop select and the per-bank counts
+([ch02/25](25_head_rec_store.md)).
 
 ### Legacy lookup and oldest ports (tied off)
 
@@ -201,6 +204,7 @@ age matrix, the age flags and `stat_merge_o`; the tag storage is reset-free
 ## Notes / flags
 
 - AR order is not this CAM's job: the ring's ticket order is AR order, and the
-  intake's order FIFO carries the R id. The CAM's `r_id` is the merge key only.
+  intake's order FIFO carries the R id (with `RD_PER_ID = 1` the ring's
+  per-read metadata carries it instead, and the release is per AXI ID). The CAM's `r_id` is the merge key only.
 - QoS is carried per entry (`sch_qos_o`) for the arbiter's `SCHED_POLICY.qos_en`
   key; the CAM itself selects nothing.

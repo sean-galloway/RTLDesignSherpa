@@ -86,6 +86,10 @@ CAM-shaped vectors:
 
 - storage -> sched, per (dir, bank): head_valid, head_row, head_col,
   head_id/len/etc, behind_empty (no younger entry in this bank's queue).
+  (As landed the record is `mc_head_rec_t`: vld, slot, behind_empty,
+  behind_same_row, age_exceed, hit. Row and column were dropped in pumice
+  TASK-063: the pick core has looked the payload up by slot since pumice
+  TASK-051. See common MAS chapter 1.)
 - sched -> storage: head pop / commit strobes (fire-qualified), per bank.
 
 Granite entry store: allocation becomes per-bank physical queues
@@ -93,10 +97,15 @@ Granite entry store: allocation becomes per-bank physical queues
 wr-data fill path lands beats by (bank, slot) exactly as today; BRAM data
 path unchanged.
 
-Pumice storage plane: keeps the research core (FRFCFS) for now; its
-migration to the per-bank seam is a separate step (its rd_cmd_cam already
-exposes oldest-entry ports -- the per-bank heads can be derived without new
-storage).
+Pumice storage plane: keeps the per-entry arbiter (`mc_cmd_arb_frfcfs`) as
+its default build; its migration to the per-bank seam is a separate step.
+That step exists since pumice TASK-063 (2026-12-06): `HEAD_REC_STORE = 1`
+runs BANK_PICK on the head-record CAM store, where `mc_bank_head_records`
+derives the per-bank heads from the pooled CAM (exact with `HEAD_EXACT`,
+lagged otherwise) and adds the CAM lookup lanes (`CAM_LOOKUP`) and per-bank
+counts (`BANK_CNT`); BANK_PICK gained the lookup consumer and the adaptive
+read / write switch (`DIR_ADAPT`). Common MAS chapters 3 and 4 describe
+them.
 
 The AGENTS.md storage-backend co-verification rule applies per backend at
 max depth with >N chunks in flight.

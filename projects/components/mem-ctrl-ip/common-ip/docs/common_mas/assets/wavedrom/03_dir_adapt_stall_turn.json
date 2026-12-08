@@ -1,0 +1,123 @@
+{
+ "signal": [
+  {
+   "name": "aclk",
+   "wave": "p..................."
+  },
+  {
+   "name": "rd CAM valid slots",
+   "wave": "===.==.............2",
+   "data": [
+    "0",
+    "0,1",
+    "0,1,2",
+    "1,2",
+    "2",
+    "none"
+   ]
+  },
+  {
+   "name": "wr CAM valid slots",
+   "wave": "2..==.........=2....",
+   "data": [
+    "none",
+    "0",
+    "0,1",
+    "1",
+    "none"
+   ]
+  },
+  {},
+  {
+   "name": "cmd (fire)",
+   "wave": "z..33z3z....344z..3z",
+   "data": [
+    "RD s0",
+    "RD s1",
+    "PRE r9",
+    "ACT r9",
+    "WR s0",
+    "WR s1",
+    "RD s2"
+   ]
+  },
+  {},
+  [
+   "g_dir_adapt",
+   {
+    "name": "r_dir",
+    "wave": "=............=....=.",
+    "data": [
+     "RD",
+     "WR",
+     "RD"
+    ]
+   },
+   {
+    "name": "r_cur_idle",
+    "wave": "=====.========..===.",
+    "data": [
+     "6",
+     "7",
+     "8",
+     "9",
+     "0",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "0",
+     "1",
+     "2",
+     "0"
+    ]
+   },
+   {
+    "name": "w_thr",
+    "wave": "=............=....=.",
+    "data": [
+     "6",
+     "4",
+     "6"
+    ]
+   },
+   {
+    "name": "w_cur_live (owner)",
+    "wave": "01..............0.1."
+   },
+   {
+    "name": "w_oth_live",
+    "wave": "0...1.............0."
+   },
+   {
+    "name": "r_stalled",
+    "wave": "01...0......1.0....."
+   },
+   {
+    "name": "w_adapt_go",
+    "wave": "0...10......1.0.1.0."
+   },
+   {
+    "name": "w_rd_col_any",
+    "wave": "0.1..0...........10."
+   },
+   {
+    "name": "w_wr_col_any",
+    "wave": "0....1.........0...."
+   }
+  ]
+ ],
+ "head": {
+  "text": "DIR_ADAPT: the read owner stalls past max(idle, tRTW); the bus turns (sim)",
+  "tick": 21
+ },
+ "foot": {
+  "text": "dir_idle 2, tRTW 6, tWTR 4, starve 512, wr_hi 0 (off), close 0; tRP 6, tRCD 6; reads bank 0, writes bank 1 row 2; w_thr = max(dir_idle, turnaround)"
+ },
+ "config": {
+  "hscale": 2
+ }
+}

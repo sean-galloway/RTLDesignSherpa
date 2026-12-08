@@ -26,8 +26,8 @@
 **Module:** `mc_scheduler_plane` (common IP)  
 **Location:** `projects/components/mem-ctrl-ip/common-ip/rtl/macro/mc_scheduler_plane.sv`  
 **Category:** Plane-2 macro in `pumice_core`  
-**Instance:** `u_sched_plane` (`rtl/top/pumice_core.sv:925-1138`)  
-**Child FUBs (pumice build):** `mc_xddr2_refresh_ctrl`, `mc_page_policy`, `mc_bank_timers` (`mc_bank_timer` per bank), `mc_global_timers`, `mc_row_hit_track`, `mc_cmd_arb_frfcfs`, `gaxi_fifo_sync` command FIFO. Init and the mode-register shadow are in `mc_init_plane` (`u_init_plane`, `pumice_core.sv:886-919`).
+**Instance:** `u_sched_plane` (`rtl/top/pumice_core.sv:1066-1298`)  
+**Child FUBs (pumice build):** `mc_xddr2_refresh_ctrl`, `mc_page_policy`, `mc_bank_timers` (`mc_bank_timer` per bank), `mc_global_timers`, `mc_row_hit_track`, `mc_cmd_arb_frfcfs`, `gaxi_fifo_sync` command FIFO. Init and the mode-register shadow are in `mc_init_plane` (`u_init_plane`, `pumice_core.sv:1024-1060`).
 
 ## Purpose
 
@@ -48,10 +48,16 @@ The common scheduler microarchitecture is documented in [Chapter 4 of the common
 | `u_bank_timers` | `mc_bank_timers` | always | One FSM-free `mc_bank_timer` per (rank, bank). |
 | `u_global_timers` | `mc_global_timers` | always | tFAW / tRRD / tWTR / tRTW / tCCD. |
 | `u_hit_track` | `mc_row_hit_track` | `ROW_HIT_HELD = 1` (pumice passes `ROW_HIT_HELD && !WR_MERGE_EN`) | Row hit held per CAM slot, fed to the arbiter as `rd_sch_hit_i` / `wr_sch_hit_i`. |
-| `u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE = FRFCFS` (pumice default) | The command-pick core; `SCHED_CORE = BANK_PICK` builds `mc_cmd_arb_bank` instead. |
+| `u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE = FRFCFS` (pumice default) | The per-entry arbiter, pumice's FR-FCFS pick core. `SCHED_CORE = BANK_PICK`, or `HEAD_REC_STORE = 1` which forces it, builds BANK_PICK (`g_bank_pick.u_bank_pick`, `mc_cmd_arb_bank`) instead ([ch02/26](../ch02_blocks/26_cmd_arb_bank.md)). |
 | `u_cmd_fifo` | `gaxi_fifo_sync` | always | Scheduler-to-DFI command FIFO (`CMD_FIFO_DEPTH`, default 16). |
 
 `HAS_CMD_HISTORY` stays 0, so the scheduler-side `mc_cmd_history_checker` (`u_cmd_history`) is not built in pumice; pumice's `CMD_HISTORY_EN` arms the DFI-wire checker inside `mc_dfi_cmd_path` instead. Init comes from outside the plane: `init_done_i` is `u_init_plane`'s `init_done_o`, `init_cmd_{valid,op,bank,row}_i` carry `u_init_plane`'s commands into the arbiter, and the plane's own `dfi_init_start_o`, `init_done_o`, `cl_o`, `cwl_o` and `bl_o` are left open (`dfi_init_complete_i = 0`). Refresh and the page policy are internal, so their override inputs are tied off: `refresh_req_i = 0`, `ap_mode_en_i = 0`, `timeout_pre_req_i = 0`, and the rest to zero.
+
+### Head-record CAM store build and `DEMAND_PIPE`
+
+`pumice_core` passes the head-record CAM store configuration (pumice TASK-063) to the plane: `SCHED_CORE` = `SCHED_CORE_EFF` (BANK_PICK when `HEAD_REC_STORE = 1`), `HEAD_EXACT` = `HR_EXACT`, `CAM_LOOKUP` = `HR_LOOKUP` (`'0` without the store), `DIR_ADAPT` = `HEAD_REC_STORE`, and MC-034's BANK_PICK knobs (`BANK_AP_DRAIN_ARMED`, `BANK_AP_SIBLING_HOLD`, `BANK_ROW_FIRE_STALE`, `HAS_RD_PRIO`) ORed with `HEAD_REC_STORE`. The store's lookup lanes arrive on `wr_lu_i` / `rd_lu_i`, and the direction-policy ports `dir_adapt_en_i`, `dir_wr_hi_i`, `dir_wr_lo_i`, `dir_idle_i`, `dir_starve_i`, `dir_close_i`, `dir_close_excl_i` come from `SCHED_DIR_ADAPT` / `SCHED_DIR_STARVE` (their resets are the `pumice_core` port defaults: 1, 0, 4, 32, 512, 0, 0). With `HEAD_REC_STORE = 0` (the default) none of this is built or read.
+
+`DEMAND_PIPE = 1` is a constant in `pumice_core` (round 7). On the per-entry arbiter the plane's open-row demand vector, which vetoes the page policy's idle-timeout close for a bank with queued demand for its open row, compares every entry's row against its bank's open row and OR-reduces per bank. With the per-AXI-ID return ring as the default that cone became the 75 MHz board build's worst path (+0.009 ns). `DEMAND_PIPE` registers the per-entry demand bits with their bank and ORs them a cycle later, so the veto is two cycles old instead of one, which is as good for an idle timer. The default bitstream then closed at +0.169 ns (+0.111 ns with the ring's round-7 release), and the proxy is cycle-identical on every cell. It has no effect on a BANK_PICK build, whose demand comes from the head records.
 
 ### Maintenance-slot mapping
 

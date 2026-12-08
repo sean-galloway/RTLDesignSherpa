@@ -101,7 +101,7 @@ margins:
 lists:
   lot: true    # List of Tables
   lof: true    # List of Figures
-  low: false   # List of Waveforms (HAS has no detailed timing diagrams in v0.1)
+  low: true    # List of Waveforms (chapter 7 timing diagrams, ring / BANK_PICK waves in chapter 2)
 
 # Title page configuration
 title_page:

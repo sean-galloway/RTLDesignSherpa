@@ -51,7 +51,7 @@ digraph whole_unit {
     maint   [label="DDR Maintenance Requester\nmc_training_plane - ZQ cal, DQ cal,\nmaintenance slot select\n(cal sideband to the DFI read aligner)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- scheduler: mc_scheduler_plane ----
-    sched  [label="DDR Command Scheduler\nmc_scheduler_plane - mc_cmd_arb_frfcfs (FR-FCFS pick)",
+    sched  [label="DDR Command Scheduler\nmc_scheduler_plane - FR-FCFS pick: mc_cmd_arb_frfcfs (per-entry, default)\nor mc_cmd_arb_bank (BANK_PICK, HEAD_REC_STORE)",
             shape=invtrapezium, width=10, fillcolor="#BFD7EE", fontsize=11, group=C, style="filled", fillcolor="#FFF2CC"];
     tctl   [label="DDR Timing Control\nmc_bank_timers + mc_global_timers\n(tRCD/tRP/tRAS/tFAW/tRRD/... next-state)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     ppol   [label="Page Policy\nmc_scheduler_plane - mc_page_policy\n(auto-PRE / timeout PRE)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
@@ -62,7 +62,7 @@ digraph whole_unit {
          width=10.5, height=1.7, fontsize=10, group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- return path: mc_axi4_plane ----
-    ring [label="Read Data\nReorder Buffer\nmc_axi4_plane -\nmc_rd_return_ring\n(fill in issue order,\ndrain in AR order)",
+    ring [label="Read Data\nReorder Buffer\nmc_axi4_plane -\nmc_rd_return_ring\n(fill in issue order,\ndrain in AR order or\nper AXI ID: RD_PER_ID)",
           height=1.6, group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- host channels ----
@@ -87,7 +87,7 @@ digraph whole_unit {
     ring -> r4     [dir=back, xlabel="Read data (issue order)", headclip=false];
     r4 -> r5       [dir=none, tailclip=false, headclip=false];
     r5 -> dfi      [dir=none, tailclip=false];
-    rd_pkt -> ring [dir=back, xlabel="drain (AR order)"];
+    rd_pkt -> ring [dir=back, xlabel="drain (AR order\nor per AXI ID)"];
 
     // ---- maintenance + timing into the pick ----
     initref -> sched [label="INIT / MRS / REF"];

@@ -28,7 +28,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 GEN = os.path.join(HERE, "gen_pumice_signal_contracts.py")
-RTL_DIRS = [os.path.join(ROOT, "rtl", d) for d in ("fub", "macro", "top")]
+# pumice's own rtl/ plus the common-ip RTL pumice is built from: since the
+# Phase-2 extraction (2026-10) almost every pumice block lives in common-ip,
+# and a map citing an mc_*.sv there was silently "not machine-checkable" when
+# only pumice's rtl/ was searched (2026-12-08: 0 of 17 maps checked).
+COMMON = os.path.join(os.path.dirname(os.path.dirname(ROOT)), "common-ip")
+RTL_DIRS = ([os.path.join(ROOT, "rtl", d) for d in ("fub", "macro", "top")]
+            + [os.path.join(COMMON, "rtl", d) for d in ("fub", "macro")])
 
 # Identifiers that appear in an RHS but are not signals the map must model:
 # SV literals/keywords, elaboration-time constants, helper functions, and the

@@ -59,6 +59,7 @@
 | APB | ARM AMBA Advanced Peripheral Bus |
 | AR / AW | AXI read-address / write-address channel |
 | AXI / AXI4 / AXI5 | ARM AMBA Advanced eXtensible Interface (version 4 / 5) |
+| AxLEN | AXI burst length field (AWLEN / ARLEN): beats per burst minus one |
 | BL / BL4 / BL8 / BL16 | DRAM burst length (data beats per column command, set in MR0); not AxLEN |
 | CA | Command/address bus (LPDDR2 and later, multiplexed) |
 | CAM | Content-addressable memory: a store searched by key in one clock |
@@ -75,6 +76,7 @@
 | ECC | Error-correcting code |
 | FGR | Fine-granularity refresh (DDR4) |
 | FIFO | First-in, first-out queue |
+| FR-FCFS | First-ready, first-come-first-served: row hits first, then age |
 | FUB | Functional unit block: one leaf module of the controller |
 | HAS | Hardware Architecture Specification |
 | ID | AXI transaction identifier |
@@ -87,12 +89,15 @@
 | MHz | Megahertz |
 | MPC | Multi-purpose command (LPDDR4) |
 | MR / MRS | Mode register / Mode Register Set command |
+| MRR | Mode register read |
 | MRR / MRW | LPDDR mode register read / write |
 | ODT | On-die termination |
 | PHY | Physical layer: the I/O block that drives the DRAM pins |
 | RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
 | RAS | Reliability, availability and serviceability; also DRAM row address strobe |
 | REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
+| RID | AXI read-data ID: the ID an R beat carries, matching its ARID |
+| RLAST | AXI read last: marks the final beat of a read burst |
 | RTL | Register-transfer level: the synthesizable SystemVerilog |
 | SKU | A named, shipped build configuration of a controller |
 | ZQ / ZQCS / ZQCL | Output-driver impedance calibration; short / long calibration command |

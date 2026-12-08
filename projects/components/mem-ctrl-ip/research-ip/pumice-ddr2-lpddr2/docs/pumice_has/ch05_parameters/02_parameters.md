@@ -40,11 +40,30 @@ The parameters below are the actual elaboration parameters of `pumice_top` / `pu
 | `DFI_RATE`            | int  | 2       | `{1, 2, 4}`              | §3.6    | DFI frequency-ratio gear (phase count). Drives all DFI bus widths and the internal data-unit width. This is the gear parameter formerly called `N_PHASES`. |
 | `DRAM_BEAT_WIDTH`     | int  | 64      | `{16, 32, 64}`           | §3.6    | Width of one DRAM data beat (per DFI phase).                            |
 | `BL`                  | int  | 8       | `{4, 8}`                 | §3.6    | DRAM burst length in beats. The AXI intake splits host bursts into fixed-`BL` commands; one AXI burst at the core (`DW`) side is `(awlen+1)*DFI_RATE == BL`. |
-| `NUM_ENTRIES`         | int  | 8       | 4-32 (power of 2)        | §3.2    | Depth of the read/write command CAMs (in-flight transaction slots). Pointer width is `clog2(NUM_ENTRIES)`. |
+| `NUM_ENTRIES`         | int  | 16      | 4-32 (power of 2)        | §3.2    | Depth of the read/write command CAMs per direction (16 since 2026-11-30, memory-controllers MC-031). Pointer width is `clog2(NUM_ENTRIES)`. |
 | `N_SRAM_SLOTS`        | int  | 8       | 4-32 (power of 2)        | §3.2    | Write-data SRAM slot count (buffered write payloads awaiting commit).   |
 | `BYTE_OFFSET_WIDTH`   | int  | 3       | `clog2(beat byte size)`  | §3.1    | Low byte-offset bits stripped before address decode (`log2` of beat byte size). |
 | `AGE_WIDTH`           | int  | 16      | 8-24                     | §3.2    | Width of the per-transaction age counter used for FR-FCFS anti-starvation tie-breaking. |
 | `HOST_AXI_DATA_WIDTH` | int  | 128     | `{64, 128, 256}` (verified) | §3.1 | **`pumice_top_geared` only.** Free host-side AXI data width. Formally-verified `axi4_dwidth_converter_wr/_rd` shims bridge the host width to the fixed core width `DW`. `HOST_AXI_DATA_WIDTH == DW` is a generate-bypassed, bit-identical direct connection (no converter, no added latency). |
+
+### Scheduler, store and read-return parameters
+
+The pick core, the store it runs on and the read-return ring are build parameters of `pumice_core`, forwarded by `pumice_top` and `pumice_top_geared` (and by the Nexys A7 characterization harness). Both pick cores schedule FR-FCFS; they differ in the hardware that implements it (§3.2).
+
+| Parameter | Type | Default (`pumice_core`) | Purpose |
+|---|---|---|---|
+| `SCHED_CORE` | int | `MC_SCHED_FRFCFS` (0) | 0 = the per-entry arbiter (`mc_cmd_arb_frfcfs`), the default build and the board bitstream; 1 = BANK_PICK (`mc_cmd_arb_bank`). `pumice_top` and `pumice_top_geared` declare 1 as their own default; the board harness passes 0 |
+| `HEAD_REC_STORE` | bit | 0 | 1 = BANK_PICK on the head-record CAM store (pumice TASK-063): forces `SCHED_CORE` to BANK_PICK, builds the head records' lookups and per-bank counts, turns on MC-034's BANK_PICK knobs (`BANK_AP_DRAIN_ARMED`, `BANK_AP_SIBLING_HOLD`, `BANK_ROW_FIRE_STALE`, `BANK_RD_PRIO`) and the adaptive read / write switch (`DIR_ADAPT`) |
+| `HEAD_REC_EXACT` | bit | 1 | With `HEAD_REC_STORE` on the pooled CAM store: 1 = exact records from the CAM's next-edge events, 0 = lagged records (one cycle behind, the pick core's pop shadow covers it). The board configuration is 0: the exact form's fire-to-pop-to-record cone did not close 75 MHz predictably |
+| `CAM_LOOKUP` | `logic [MC_LU_N-1:0]` | `MC_LU_ROW_HIT` | The CAM lookups the store builds and BANK_PICK consumes; read only with `HEAD_REC_STORE`. `'0` there is the store without lookups (an ablation) |
+| `BANK_CAM_DEPTH` | int | 0 | > 0 = the per-bank CAM store (`NUM_BANKS` CAMs of this depth per direction); needs BANK_PICK. 0 = the pooled CAM store |
+| `RD_RET_DEPTH` | int | 32 | Reads in flight (return-ring depth), a power of 2. The board harness builds 64 |
+| `RD_PER_ID` | bit | `!HAS_SNARF` | 1 = the per-AXI-ID return ring (`mc_rd_return_ring_id`): a read leaves on R as soon as its data is back and every older read of its ID has left; R of different IDs may interleave at DRAM-burst granularity (§4.1). 0 = the AR-order ring. The FPGA SKU (`HAS_SNARF = 0`) builds 1; the research configuration (`HAS_SNARF = 1`) keeps 0 |
+| `RD_RET_BYPASS`, `RD_RET_FALLTHRU` | bit | 0, 0 | The AR-order ring's return bypass and fall-through (granite and gabbro build both). Plumbed for A/B, left off; not built with `RD_PER_ID = 1` |
+
+: Pumice scheduler, store and read-return parameters
+
+`pumice_core` also builds `mc_scheduler_plane` with `DEMAND_PIPE = 1`: the open-row demand that vetoes the page policy's idle-timeout close takes one more register stage on the per-entry arbiter, which closed the 75 MHz board build with the per-ID ring (round 7). It is not a `pumice_core` parameter.
 
 **Derived parameters** (computed at elaboration, not overridable independently):
 

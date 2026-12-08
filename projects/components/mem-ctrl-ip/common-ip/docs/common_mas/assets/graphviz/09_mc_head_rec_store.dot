@@ -1,0 +1,56 @@
+// The head-record CAM store: mc_bank_head_records on a pooled CAM (one
+// direction). House style: vault/handbook/authoring/block-diagrams.md; started
+// from the reference axi_plane.dot. Drawn from
+// common-ip/rtl/fub/mc_bank_head_records.sv (pumice TASK-063, scoria TASK-013).
+digraph mc_head_rec_store {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.85, fontname="Helvetica",
+           label=<<B>The head-record CAM store: mc_bank_head_records on a pooled CAM (one direction, on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- ports ------------------------------------------------------------
+    push  [label="Entry admission\nAW / AR push from mc_axi4_plane (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    sched [label="From mc_scheduler_plane (flopped)\nregistered row image, commit / issue,\nMC-037 streak block", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; push; sched; }
+    push -> sched [style=invis];
+
+    // ---- the pooled CAM ---------------------------------------------------
+    cam [label="Pooled CAM: per-entry key, valid / pending,\nage matrix sch_older\nmc_rd_cmd_cam / mc_wr_data_cam - inst", shape=cylinder, fillcolor="#E8DFF5"];
+
+    // ---- head records ------------------------------------------------------
+    ev   [label="Next-edge events (mc_store_ev_t)\nins / pop / rsync / alloc / free\nCAM handshakes (comb)", shape=box];
+    hit  [label="Held per-slot row hit\nr_lu_hit (CAM_LOOKUP)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    rank [label="Per-entry rank from flops (comb)\nrank 0 / 1 / 2 in its own bank, oldest and second\nheld hit (A / B), behind_same_row, row hit\nmc_bank_head_records", shape=box];
+    pops [label="Late pop select (comb)\nHEAD_EXACT: rank' = rank - [popped older]\nlagged lane: A, or B when A is popped\nmc_bank_head_records", shape=box];
+    rec  [label="Per-bank records\nhead_o / head2_o (mc_head_rec_t)\nregistered", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    lu   [label="Lookup lanes\nlu_o[MC_LU_ROW_HIT] per bank\nregistered (CAM_LOOKUP)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    cnt  [label="Per-bank counts\ncnt_o, 0..NUM_ENTRIES\nregistered (BANK_CNT)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+
+    legend [label="Parameters (fixed at build)\lHEAD_EXACT: 1 = records of the post-edge state\l    (pooled CAM, HIT_FIRST 0 only)\lCAM_LOOKUP: 1 = the row-hit lookup lane\lBANK_CNT: 1 = allocated entries per bank\lAll 0 = the lagged records, bit for bit\l", shape=note];
+
+    bar [label="Storage plane boundary (to mc_scheduler_plane)\nall crossings flopped: records, lanes, counts",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    // ---- request flow -----------------------------------------------------
+    push -> cam  [xlabel="insert\n{bank, row, col, id}"];
+    sched -> cam [style=dashed, color="#777777", xlabel="commit / issue\n(pop)"];
+    cam  -> rank [xlabel="per-entry\nvectors {valid,\npend, bank, row,\nolder, age_exceed}"];
+    cam  -> ev   [xlabel="this cycle's\nhandshakes"];
+    sched -> hit [style=dashed, color="#777777", xlabel="row image\n(registered)"];
+    hit  -> rank [xlabel="last cycle's\nhit per slot"];
+    rank -> pops [xlabel="ranks, A / B hit,\nbehind_same_row"];
+    ev   -> pops [xlabel="pop slot (late),\ninsert, rsync"];
+    ev   -> cnt  [xlabel="alloc / free\nper bank"];
+    pops -> rec  [xlabel="head / head2\nper bank"];
+    pops -> lu   [xlabel="oldest row hit\nper bank"];
+    rec  -> bar  [penwidth=1.8, xlabel="head / head2\nrecords"];
+    lu   -> bar  [xlabel="lu_o lanes"];
+    cnt  -> bar  [xlabel="SCHED_BANK_CNT_*\n(pumice CSRs)"];
+
+    { rank=same; ev; hit; }
+    { rank=same; rec; lu; cnt; }
+    ev -> hit [style=invis];
+    cnt -> lu -> rec [style=invis];
+}

@@ -57,16 +57,61 @@ The package exports the following enums, struct, and helper functions. Every ite
 | `page_policy_e` | enum | `includes/mc_common_pkg.sv:101-105` | open/close plus reserved; pumice's `PAGE_POLICY_HAPPY_HYBRID` (2'h2) was retired 2026-08-25 |
 | `decoded_addr_t` | packed struct | `includes/mc_common_pkg.sv:114-119` | rank/bank/row/col, padded to 4/4/18/14 bits |
 | `MC_SCHED_FRFCFS`, `MC_SCHED_BANK_PICK` | parameters | `includes/mc_common_pkg.sv:135-137` | `mc_scheduler_plane` `SCHED_CORE` values (0 = `mc_cmd_arb_frfcfs`, 1 = `mc_cmd_arb_bank`) |
-| `MC_HEAD_ROW_W`, `MC_HEAD_COL_W`, `MC_HEAD_SLOT_W` | parameters | `includes/mc_common_pkg.sv:139-141` | head-record field widths 18/14/8 |
-| `mc_head_rec_t` | packed struct | `includes/mc_common_pkg.sv:143-170` | storage-to-scheduler per-bank head record (the plane contract) |
-| `mc_event_e` | enum | `includes/mc_common_pkg.sv:180-196` | 8-bit Ocelus CORE event codes raised by `mc_monlite` |
-| `mc_mon_cfg_t`, `mc_mon_stat_t` | packed structs | `includes/mc_common_pkg.sv:200-231` | `mc_ocelus_plane` configuration and status as the rock cores carry them |
-| `is_column_op` | function | `includes/mc_common_pkg.sv:240-242` | true for RD/RDA/WR/WRA |
-| `is_write_op` | function | `includes/mc_common_pkg.sv:244-246` | true for WR/WRA |
-| `is_read_op` | function | `includes/mc_common_pkg.sv:248-250` | true for RD/RDA |
-| `is_refresh_op` | function | `includes/mc_common_pkg.sv:252-254` | true for REF/REFPB |
-| `has_auto_pre` | function | `includes/mc_common_pkg.sv:256-258` | true for RDA/WRA |
-| `is_zq_op` | function | `includes/mc_common_pkg.sv:260-262` | true for ZQCS/ZQCL |
+| `MC_HEAD_ROW_W`, `MC_HEAD_SLOT_W` | parameters | `includes/mc_common_pkg.sv:139-140` | head-record field widths: row compare 18 bits (event struct only), slot 8 bits (`NUM_ENTRIES` <= 256) |
+| `mc_head_rec_t` | packed struct | `includes/mc_common_pkg.sv:142-167` | storage-to-scheduler per-bank head record (the plane contract); 13 bits, no row or column (section 1.3.1) |
+| `MC_HEAD_BANK_W` | parameter | `includes/mc_common_pkg.sv:188` | bank field of `mc_store_ev_t` (`NUM_BANKS` <= 16) |
+| `MC_LU_ROW_HIT`, `MC_LU_N` | parameters | `includes/mc_common_pkg.sv:208-209` | CAM lookup kinds: lane index of the per-bank oldest row hit (0) and the lane count (1) |
+| `mc_store_ev_t` | packed struct | `includes/mc_common_pkg.sv:211-226` | a pooled CAM's next-edge events (insert, pop, resync, alloc, free) for the head-record CAM store |
+| `mc_sched_knobs_t` | packed struct | `includes/mc_common_pkg.sv:237-262` | pick-core policy knobs as runtime values (`RUNTIME_POLICY_KNOBS` research builds) |
+| `mc_event_e` | enum | `includes/mc_common_pkg.sv:272-288` | 8-bit Ocelus CORE event codes raised by `mc_monlite` |
+| `mc_mon_cfg_t`, `mc_mon_stat_t` | packed structs | `includes/mc_common_pkg.sv:292-323` | `mc_ocelus_plane` configuration and status as the rock cores carry them |
+| `is_column_op` | function | `includes/mc_common_pkg.sv:332` | true for RD/RDA/WR/WRA |
+| `is_write_op` | function | `includes/mc_common_pkg.sv:336` | true for WR/WRA |
+| `is_read_op` | function | `includes/mc_common_pkg.sv:340` | true for RD/RDA |
+| `is_refresh_op` | function | `includes/mc_common_pkg.sv:344` | true for REF/REFPB |
+| `has_auto_pre` | function | `includes/mc_common_pkg.sv:348` | true for RDA/WRA |
+| `is_zq_op` | function | `includes/mc_common_pkg.sv:352` | true for ZQCS/ZQCL |
+
+### 1.3.1 `mc_head_rec_t`: the per-bank head record
+
+The record is what the storage plane hands the scheduler plane for each bank and each direction: the bank's oldest schedulable entry (`head`) and the one behind it (`head2`), and, when the store is a CAM, one more record per CAM lookup kind (section 1.3.3). The record's index is its bank, so it carries no bank. It carries no row and no column either: since pumice TASK-051 (2026-10-24) the pick core looks the command payload up by slot from the backend's slot fields, so the record's copies were read by nothing and were removed in pumice TASK-063, together with `MC_HEAD_COL_W` (`includes/mc_common_pkg.sv:142-167`).
+
+| Field | Width | Meaning |
+|---|---|---|
+| `vld` | 1 | a schedulable entry exists |
+| `slot` | `MC_HEAD_SLOT_W` (8) | the entry's slot: the commit / issue handle and the payload lookup index |
+| `behind_empty` | 1 | no younger schedulable entry of this bank stands behind this one |
+| `behind_same_row` | 1 | a younger entry of this bank on the same row exists, schedulable or still pending (a write whose data has not landed); a last-of-row column may carry auto-precharge only when this is 0 |
+| `age_exceed` | 1 | the backend's aging flag (`sched_age_thresh`) |
+| `hit` | 1 | row hit against the scheduler's registered row image as of the cycle the record was formed (one cycle stale by contract; the consumer ANDs it with the live safe bits) |
+
+: mc_head_rec_t fields (13 bits)
+
+### 1.3.2 `mc_store_ev_t`: a CAM's next-edge events
+
+A pooled CAM (`mc_rd_cmd_cam`, `mc_wr_data_cam`) reports what its next clock edge does to its entries, so that `mc_bank_head_records` can register the records of the post-edge state (`HEAD_EXACT`, no one-cycle lag) and keep the per-bank allocated-entry counts (`BANK_CNT`). Every field is a CAM handshake or a flop, and the CAM drives the struct whether anything reads it or not; an unread struct is pruned (`includes/mc_common_pkg.sv:169-226`).
+
+| Field group | Meaning |
+|---|---|
+| `ins`, `ins_slot`, `ins_bank`, `ins_row` | a slot becomes schedulable (read: the allocating insert; write: the last data beat of a non-merge fill). It is the youngest schedulable entry of its bank, or the CAM reports `rsync` instead |
+| `pop`, `pop_slot` | a schedulable slot leaves the schedulable set (read issue, write commit); at most one per cycle per CAM |
+| `rsync`, `rsync_bank` | the candidacy of a bank changed in a way the records do not model (a write merge's first or last beat, a merge-built write CAM's out-of-age fill); the records show that bank invalid for one cycle and rebuild |
+| `alloc`, `alloc_slot`, `alloc_bank`, `alloc_row` | an entry is allocated; counted by `BANK_CNT`, and `alloc_row` also feeds `behind_same_row` (a write allocates pending at AW time) |
+| `free`, `free_bank` | an entry is released (the count) |
+
+: mc_store_ev_t field groups
+
+The column field `ins_col` was removed with the record's column (pumice TASK-063).
+
+### 1.3.3 CAM lookup kinds (`MC_LU_*`)
+
+A CAM-based store (the pooled CAM store or the per-bank CAM store) can answer questions the age-ordered head records cannot. Each question is a lookup kind: a registered per-bank `mc_head_rec_t` lane formed in `mc_bank_head_records` from the CAM's per-entry flops and carried store to `mc_storage_plane` to `mc_scheduler_plane` to `mc_cmd_arb_bank` as one packed array `mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0]` (lane k = kind k). The `CAM_LOOKUP` parameter of those blocks is a bit mask over the kinds; only the kinds whose bit is set are built. A new kind is a new index here, its formation in `mc_bank_head_records` and its consumer in `mc_cmd_arb_bank`; no port or other path changes. The per-bank FIFO store (`mc_bank_fifo_store`) has no CAM to look up and `$error`s on a non-zero mask (`includes/mc_common_pkg.sv:190-209`).
+
+| Kind | Index | Lane content | Consumer |
+|---|---|---|---|
+| `MC_LU_ROW_HIT` | 0 | the bank's oldest candidate on the bank's open row (the registered row image), ranked on a held per-slot hit | BANK_PICK takes it when the bank's head is neither a row hit nor age-exceeded: FR-FCFS inside the bank (common MAS chapter 4) |
+
+: CAM lookup kinds
 
 ### `dram_op_e` encoding
 

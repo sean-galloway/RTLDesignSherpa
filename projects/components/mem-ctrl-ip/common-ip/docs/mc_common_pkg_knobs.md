@@ -16,6 +16,13 @@ doc defers (condition: andesite RTL bring-up started — met).
 | `decoded_addr_t` | identical packed struct (4/4/18/14) | as-is |
 | `is_column_op`, `is_write_op`, `is_read_op`, `is_refresh_op`, `has_auto_pre`, `is_zq_op` | identical semantics; scoria/andesite write returns ONE LINE (yosys parses it; pumice's two-line is_column_op is why pumice formal must sv2v-flatten) | one-line form (scoria's), taking the family `dram_op_e` |
 
+Added after Phase 2 (common from the start, so not part of this
+inventory): `mc_head_rec_t` (the per-bank head record, 2026-10-22; its row
+and column fields and `MC_HEAD_COL_W` removed in pumice TASK-063),
+`mc_store_ev_t` and `MC_HEAD_BANK_W` (scoria TASK-013), the CAM lookup kinds
+`MC_LU_ROW_HIT` / `MC_LU_N` (pumice TASK-063) and `mc_sched_knobs_t`
+(scoria TASK-012). Common MAS chapter 1 documents them.
+
 ## Stays rock-specific
 
 - `pumice_pkg`: `addr_map_scheme_e` (retired; only the old macro regression

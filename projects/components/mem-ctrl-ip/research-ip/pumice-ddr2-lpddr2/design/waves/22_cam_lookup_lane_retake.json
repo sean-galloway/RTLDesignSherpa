@@ -1,0 +1,115 @@
+{
+ "signal": [
+  {
+   "name": "aclk",
+   "wave": "p....................."
+  },
+  {
+   "name": "rd CAM valid slots",
+   "wave": "=====...=.===........2",
+   "data": [
+    "0",
+    "0,1",
+    "0,1,2",
+    "0,1,2,3",
+    "0,1,2,3,4",
+    "1,2,3,4",
+    "1,3,4",
+    "1,4",
+    "1",
+    "none"
+   ]
+  },
+  {
+   "name": "bank 0 open row",
+   "wave": "=...=.........=..=....",
+   "data": [
+    "closed",
+    "row 5",
+    "closed",
+    "row 7"
+   ]
+  },
+  {},
+  [
+   "records",
+   {
+    "name": "rd_head_i",
+    "wave": "2=...=...=........=...",
+    "data": [
+     "none",
+     "s0 miss",
+     "s0 hit",
+     "s1 miss",
+     "s1 hit"
+    ]
+   },
+   {
+    "name": "rd_head2_i",
+    "wave": "2.=......=.==2........",
+    "data": [
+     "none",
+     "s1",
+     "s2",
+     "s3",
+     "s4",
+     "none"
+    ]
+   },
+   {
+    "name": "rd_lu_i[MC_LU_ROW_HIT]",
+    "wave": "2.....5.5.552......5.2",
+    "data": [
+     "none",
+     "s0",
+     "s2",
+     "s3",
+     "s4",
+     "none",
+     "s1",
+     "none"
+    ]
+   }
+  ],
+  {},
+  [
+   "arb",
+   {
+    "name": "r_shadow",
+    "wave": "0.......101..0.......1"
+   },
+   {
+    "name": "r_shadow_lu",
+    "wave": "0.........1..0........"
+   },
+   {
+    "name": "w_cand_lu",
+    "wave": "0........1..0........."
+   }
+  ],
+  {},
+  {
+   "name": "cmd (fire)",
+   "wave": "z..3z..3z555z...3z..3z",
+   "data": [
+    "ACT r5",
+    "RD s0",
+    "RD s2",
+    "RD s3",
+    "RDA s4",
+    "ACT r7",
+    "RDA s1"
+   ]
+  }
+ ],
+ "head": {
+  "text": "CAM_LOOKUP on a lagged store: lane fire, then lane re-take (sim)",
+  "tick": 3
+ },
+ "foot": {
+  "text": "EXACT_REC 0, CAM_LOOKUP MC_LU_ROW_HIT, NUM_ENTRIES 8; tRCD 3, tRP 3; slot 1 = row 7 (miss), slots 2-4 = row 5"
+ },
+ "config": {
+  "hscale": 2
+ }
+}

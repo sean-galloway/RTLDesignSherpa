@@ -37,10 +37,26 @@ The plane does not hold the transaction queue. The schedulable-entry vectors (va
 - `mc_xddr2_mode_register` (`HAS_MODE_REGISTER = 1`) — CL / CWL / BL decode shadow, updated by init MRS writes.
 - `mc_xddr2_refresh_ctrl` (`HAS_REFRESH_CTRL = 1`) — tREFI tracking + postpone/pull-in accumulator (see `04_refresh.md`).
 - `mc_page_policy` (`HAS_PAGE_POLICY = 1`) — runtime auto-precharge engine.
-- `mc_bank_timers`, `mc_global_timers` and `mc_cmd_arb_frfcfs` — the pick machinery and JEDEC timers.
+- `mc_bank_timers`, `mc_global_timers` and one pick core — `mc_cmd_arb_frfcfs` (the per-entry arbiter, the default) or `mc_cmd_arb_bank` (BANK_PICK, with `HEAD_REC_STORE = 1`) — the pick machinery and JEDEC timers (see "Pick core configurations" below).
 - `gaxi_fifo_sync` — the scheduler-to-DFI command FIFO.
 
 `HAS_CMD_HISTORY` is left at 0, so the scheduler-side `mc_cmd_history_checker` is not built in pumice; the `CMD_HISTORY_EN` knob arms the DFI-wire checker inside `mc_dfi_cmd_path` instead (Ch 3.6). Because the children are built in, `pumice_core` ties the plane's external init / refresh / page-policy override inputs off (`init_done_i = 1`, `refresh_req_i = 0`, `ap_mode_en_i = 0`, ...); they exist for products that supply their own children. The timing and scheduler CSR inputs come straight from `pumice_top`'s CSR block.
+
+## Pick core configurations
+
+Every pumice build schedules FR-FCFS. Two implementations are selectable (pumice TASK-063; the goal is one, BANK_PICK, using the CAM wherever it buys performance):
+
+| Configuration | Parameters | Pick core and store | Status |
+|---|---|---|---|
+| Default (the board bitstream) | `SCHED_CORE = 0`, `HEAD_REC_STORE = 0` | the per-entry arbiter (`mc_cmd_arb_frfcfs`) over every pooled CAM entry, with the BUG-007 / ISSUE-012 option set (`fr38`), `ROW_HIT_HELD`, `DEMAND_PIPE` | the reference; 75 MHz closed at +0.111 ns with the per-ID ring (Nexys A7, 0.2 ns clock-uncertainty budget in the XDC) |
+| Head-record CAM store | `HEAD_REC_STORE = 1` (`HEAD_REC_EXACT = 0` on the board) | BANK_PICK (`mc_cmd_arb_bank`) on the pooled CAM's head records, with the row-hit lookup lane (`CAM_LOOKUP`), the per-bank counts, MC-034's BANK_PICK knobs and the adaptive read / write switch (`DIR_ADAPT`, CSRs `SCHED_DIR_ADAPT` / `SCHED_DIR_STARVE`) | 0.995 of the per-entry arbiter over 189 board cells, every cell clean (bitstream `hrcam13`, +0.386 ns); multigen 0.997, concurrent 0.999, windows 0.960; windows mixed (0.90-0.93) and random reads open |
+| Per-bank CAM store | `HEAD_REC_STORE = 1`, `BANK_CAM_DEPTH > 0` | BANK_PICK on `NUM_BANKS` CAMs of `BANK_CAM_DEPTH` entries per direction (memory-controllers MC-034), lagged records | research |
+
+: Pumice pick core configurations
+
+The default stays the per-entry arbiter until BANK_PICK on the CAM store matches or beats it on every profile family with 0 mismatches; changing the default is the Micro Architect's call. The per-entry arbiter stays intact and selectable as the A/B reference. The head records, the lookup lane and the switch are described in the common MAS ([chapter 3](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md), [chapter 4 section 8.3](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)) and in the pumice MAS.
+
+**`DEMAND_PIPE`.** `pumice_core` builds the plane with `DEMAND_PIPE = 1`: on the per-entry arbiter the open-row demand vector that vetoes the page policy's idle-timeout close takes one more register stage (per-entry demand bits with their bank, then the per-bank OR). That fan-out of the open-row image to every entry's row compare was the 75 MHz board build's worst path once the per-ID return ring was the default (+0.009 ns); with the stage it closed at +0.169 ns, cycle-identical in the proxy (round 7).
 
 ## Mapping the training channel onto the generic maintenance slot
 

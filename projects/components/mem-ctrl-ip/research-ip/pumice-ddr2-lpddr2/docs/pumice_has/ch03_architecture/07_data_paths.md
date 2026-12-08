@@ -23,7 +23,7 @@
 
 # Write and Read Data Paths
 
-The write/read data path in pumice is the common storage plane, `mc_storage_plane`, instantiated in `pumice_core` between `mc_axi4_plane` and the scheduler. It holds the write-data CAM (write buffer plus snarf source) and the read-command CAM (read scheduling window), presents the scheduler-facing bank/row/col image, and accepts the read-snoop probe from the upstream AXI4 plane. The descriptor seam it exposes to the scheduler is the same contract documented in the family architecture specification ([`common_has` chapter 2](../../../../../common-ip/docs/common_has/ch02_architecture/02_descriptor_seam.md)); the plane's internals are documented in the family microarchitecture specification ([`common_mas` chapter 3](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)).
+The write/read data path in pumice is the common storage plane, `mc_storage_plane`, instantiated in `pumice_core` between `mc_axi4_plane` and the scheduler. It holds the write-data CAM (write buffer plus snarf source) and the read-command CAM (read scheduling window), presents the scheduler-facing per-entry image and per-bank head records, and accepts the read-snoop probe from the upstream AXI4 plane. The descriptor seam it exposes to the scheduler is the same contract documented in the family architecture specification ([`common_has` chapter 2](../../../../../common-ip/docs/common_has/ch02_architecture/02_descriptor_seam.md)); the plane's internals are documented in the family microarchitecture specification ([`common_mas` chapter 3](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)).
 
 Until 2026-10-09 these CAMs lived in the pumice-local `pumice_axi4_plane` as `pumice_wr_data_cam` and `pumice_rd_cmd_cam`; they were extracted into `mc_storage_plane` during the Phase-2 common-stack campaign.
 
@@ -34,7 +34,8 @@ Until 2026-10-09 these CAMs lived in the pumice-local `pumice_axi4_plane` as `pu
 - `mc_wr_data_cam` — the write-command/write-data CAM with fill, commit-drain, and snarf (read-your-write) movers;
 - `mc_rd_cmd_cam` — the read-command scheduling window;
 - read snooping (snarf) against unscheduled writes;
-- per-entry scheduling vectors (validity, bank, row, column, age, age-order matrix, QoS) across the descriptor seam.
+- per-entry scheduling vectors (validity, bank, row, column, age, age-order matrix, QoS) across the descriptor seam;
+- the registered per-bank head records (`mc_bank_head_records`), read by BANK_PICK, and with `HEAD_REC_STORE = 1` the head-record CAM store: lagged or exact records, the row-hit lookup lane (`CAM_LOOKUP`) and the per-bank allocated-entry counts that feed `SCHED_BANK_CNT_RD0..3` / `SCHED_BANK_CNT_WR0..3` ([`common_mas` chapter 3](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)).
 
 Pumice instantiates the plane with `AXI_BEATS_PER_BURST = BURST_WORDS` and wires it to the pumice-local scheduler. Legacy `oldest_*` and `sched_lu_*` CAM ports are tied off inside `mc_storage_plane`.
 

@@ -1,0 +1,65 @@
+// Derived from common-ip/docs/common_mas/assets/graphviz/10_mc_cmd_arb_bank.dot -- kept in step
+// (each book's build searches only its own assets).
+// BANK_PICK (mc_cmd_arb_bank) on the head-record CAM store: the CAM_LOOKUP
+// consumer and the DIR_ADAPT switch. House style:
+// vault/handbook/authoring/block-diagrams.md (started from the reference
+// axi_plane.dot). Drawn from common-ip/rtl/fub/mc_cmd_arb_bank.sv. The row
+// lane (mc_row_lane), refresh / ZQ and maintenance are left out; section 8.1.
+digraph mc_cmd_arb_bank {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.8, fontname="Helvetica",
+           label=<<B>BANK_PICK on the head-record CAM store: pair candidate, CAM_LOOKUP and DIR_ADAPT (on aclk; row lane, refresh and maintenance not drawn)</B>>,
+           labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- ports ------------------------------------------------------------
+    recs [label="Head records, per bank and direction\nhead / head2 (mc_head_rec_t)\nfrom the store (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    lus  [label="Lookup lanes (CAM_LOOKUP builds)\nrd_lu_i / wr_lu_i [MC_LU_ROW_HIT]\nfrom the store (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr  [group=D, label="Direction policy CSRs\ndir_adapt_en, idle, starve, wr_hi / wr_lo,\nclose, close_excl; tRTW / tWTR (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; recs; lus; csr; }
+    recs -> lus -> csr [style=invis];
+
+    // ---- stage 0 ----------------------------------------------------------
+    shadow [label="Pop shadows (one-hot per pair)\nr_shadow (lagged records)\nr_shadow_lu (fired from a lane)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    cand   [group=C, width=9.5, label="Pair candidate select (comb)\nhead, or head2 under r_shadow;\nlane when the head is absent, or neither a hit nor aged;\nlane again (else head) under r_shadow_lu", shape=box];
+    adapt  [group=D, label="DIR_ADAPT terms (registered)\nr_cur_idle, r_oth_wait -> r_stalled,\nr_starved, r_drain, r_own_blk\ng_dir_adapt", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; shadow; cand; adapt; }
+    shadow -> cand -> adapt [style=invis];
+
+    // ---- classify ----------------------------------------------------------
+    cls_rd [label="Classify RD pairs (comb)\ncolumn / ACT / PRE against the bank image", shape=box];
+    cls_wr [label="Classify WR pairs (comb)\ncolumn / ACT / PRE against the bank image;\nPRE courtesy lifted for a blocked owner", shape=box];
+    dir    [group=D, label="Direction register r_dir\nturn: other side's column ready\nand w_adapt_go (registered)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; cls_rd; cls_wr; dir; }
+    cls_rd -> cls_wr -> dir [style=invis];
+
+    // ---- pick --------------------------------------------------------------
+    pick [label="Pick: one winner\n(rotor, age)", shape=invtrapezium, fillcolor="#FFF2CC", width=6.5, height=0.7];
+    win  [label="Winner register\nr_win_pair / r_win_cls (registered)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    fire [label="Fire stage (comb)\nre-check on live bank / global timers;\ncolumn fire = record pop", shape=box];
+
+    bar [label="Pick core boundary: command to the cmd FIFO (comb accept), commit / issue to the store",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    // ---- request flow -----------------------------------------------------
+    recs -> cand   [xlabel="head / head2\nper pair"];
+    lus  -> cand   [style=dashed, color="#777777", xlabel="row-hit lane\nper bank"];
+    cand -> cls_rd [xlabel="RD candidates"];
+    cand -> cls_wr [xlabel="WR candidates"];
+    cls_rd -> pick [xlabel="RD requests\n{class, pair}"];
+    cls_wr -> pick [xlabel="WR requests\n{class, pair}"];
+    dir  -> pick   [style=dashed, color="#777777", xlabel="xdir_ok:\nother side may fire"];
+    pick -> win    [penwidth=1.8, xlabel="winner"];
+    win  -> fire   [xlabel="registered pick"];
+    fire -> bar    [penwidth=1.8, xlabel="DRAM command,\ncommit / issue slot"];
+
+    // ---- direction policy --------------------------------------------------
+    csr   -> adapt [style=dashed, color="#777777", xlabel="thresholds"];
+    adapt -> dir   [style=dashed, color="#777777", xlabel="w_adapt_go\n(may turn)"];
+    adapt -> cls_wr [style=dashed, color="#777777", xlabel="w_own_blk"];
+
+    // ---- feedback ---------------------------------------------------------
+    shadow -> fire [dir=back, style=dashed, color="#777777", xlabel="column fire\n(pair, from lane)"];
+    shadow -> cand [style=dashed, color="#777777", constraint=false, xlabel="shadow\nbits"];
+}

@@ -8,8 +8,8 @@
 // read intake. Every arrow is vertical; nothing wraps a margin.
 digraph mc_axi4_plane {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
-           nodesep="0.60", ranksep="0.55", splines=ortho,
-           label="mc_axi4_plane - AXI4 host interface, intakes and read-return ring (aclk)",
+           nodesep="0.80", ranksep="0.75", splines=ortho,
+           label=<<B>mc_axi4_plane - AXI4 host interface, intakes and read-return ring (aclk)</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
@@ -28,9 +28,9 @@ digraph mc_axi4_plane {
     rd_chop  [label="Read Burst Chopper\nmc_axi_burst_chopper - FUB\n(one sub-burst per DRAM burst)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     wr_intake [label="Write Intake\nmc_wr_intake - FUB\naddress map (mc_addr_mapper), AW-meta + W FIFOs,\none B per host burst on write done", group=W, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    rd_intake [label="Read Intake\nmc_rd_intake - FUB\naddress map, snarf probe, AR-order FIFO,\nR source select (snarf or DRAM)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    rd_intake [label="Read Intake\nmc_rd_intake - FUB\naddress map, snarf probe, AR-order FIFO\n(RD_PER_ID: R framed from drained metadata),\nR source select (snarf or DRAM)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
-    ring [label="Read Return Ring\nmc_rd_return_ring - FUB\nticket per read in AR order,\nfilled in issue order, drained in AR order", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    ring [label="Read Return Ring\nmc_rd_return_ring - FUB\nticket per read in AR order,\nfilled in issue order, drained in AR order\nor per AXI ID (PER_ID: mc_rd_return_ring_id)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
 
     // ---- boundary bar: the plane edge ----
     bar [label="Plane edge - mc_storage_plane (wr / rd CAMs), mc_scheduler_plane (issue), DFI plane (read return)",
@@ -48,16 +48,14 @@ digraph mc_axi4_plane {
     wr_intake -> bar [dir=both, xlabel="WR push + write data (write done back)"];
 
     // ---- read request: down the right column (snarf probe on a parallel dashed lane) ----
-    rd_intake -> bar [xlabel="RD push"];
-    rd_intake -> bar [dir=both, style=dashed, color="#777777", xlabel="snarf probe / hit + data"];
+    rd_intake -> bar [dir=both, minlen=2, xlabel="RD push down;\nsnarf probe /\nhit + data"];
 
     // ---- read return: up the center lane into the ring (parked at the
     //      intake rank, between the columns), drained across to the intake.
     //      All three ring edges are constraint=false: their rank constraints
     //      would cycle (bar -> ring -> intake -> bar); the rank=same pin
     //      below is the single source of truth for the ring's rank.
-    bar  -> ring [constraint=false, xlabel="read data (issue order)"];
-    ring -> bar  [dir=both, constraint=false, style=dashed, color="#777777", xlabel="tickets"];
+    ring -> bar  [dir=both, constraint=false, color="#1A7A1A", xlabel="read data up\n(issue order);\ntickets down"];
     ring -> rd_intake [constraint=false, style=dashed, color="#777777", xlabel="drain"];
 
     // ---- rank pinning (write column left, read column right, ring center) ----

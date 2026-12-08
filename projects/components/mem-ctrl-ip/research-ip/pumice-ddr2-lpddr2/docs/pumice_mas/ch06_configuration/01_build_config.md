@@ -42,13 +42,32 @@ pumice_top #(
     .DFI_RATE        (2),      // DFI phases per MC clock (gear ratio)
     .DRAM_BEAT_WIDTH (64),     // bits per DRAM beat (device data bus)
     .DRAM_BL         (8),      // DRAM burst length (DDR2 uses 4; 8 is the default)
-    .NUM_ENTRIES     (8),      // CAM depth
-    .N_SRAM_SLOTS    (8)
+    .NUM_ENTRIES     (16),     // CAM depth per direction (16 since MC-031)
+    .N_SRAM_SLOTS    (16)
     // DW is DERIVED: DW = DRAM_BEAT_WIDTH * DFI_RATE
 ) u_pumice ( ... );
 ```
 
 There is **no** `MEMTYPE`, `PAGE_POLICY`, `SCHEDULER_MODE`, `ODT_RULE_*`, `ADDR_MAP_SCHEMES_SYNTH`, or `DFI_ADDR_WIDTH` parameter — those are runtime CSR fields or derived from geometry. `memtype` is `PHY_TIMING.memtype`; page policy is `REFRESH_TUNING.page_policy_or`; address mapping is `ADDR_MAP.bank_lsb`.
+
+## Scheduler, store and read-return parameters
+
+Geometry aside, a small set of build parameters chooses the hardware that implements the FR-FCFS pick, the store it runs on and the read-return release. They are `pumice_core` parameters, forwarded by `pumice_top`, `pumice_top_geared` and the Nexys A7 characterization harness (board knobs `PUMICE_HEAD_REC`, `PUMICE_HEAD_REC_EXACT`, `PUMICE_CAM_LOOKUP`, `PUMICE_BANK_CAM_DEPTH`, `PUMICE_RD_PER_ID`, `PUMICE_RD_RET_DEPTH`).
+
+| Parameter | `pumice_core` default | Meaning |
+|---|---|---|
+| `SCHED_CORE` | `MC_SCHED_FRFCFS` (0) | the per-entry arbiter; 1 = BANK_PICK. `pumice_top` / `pumice_top_geared` declare 1 as their own default; the board harness passes 0 |
+| `HEAD_REC_STORE` | 0 | 1 = BANK_PICK on the head-record CAM store with its lookups, counts, MC-034 knobs and `DIR_ADAPT` ([ch02/25](../ch02_blocks/25_head_rec_store.md), [ch02/26](../ch02_blocks/26_cmd_arb_bank.md)) |
+| `HEAD_REC_EXACT` | 1 | exact (1) or lagged (0) records on the pooled store; the board configuration is 0 |
+| `CAM_LOOKUP` | `MC_LU_ROW_HIT` | the lookups built with the store; `'0` = ablation |
+| `BANK_CAM_DEPTH` | 0 | > 0 = the per-bank CAM store (needs BANK_PICK) |
+| `RD_RET_DEPTH` | 32 (board 64) | reads in flight, a power of 2 |
+| `RD_PER_ID` | `!HAS_SNARF` | 1 = per-AXI-ID release, R may interleave across IDs ([ch02/22](../ch02_blocks/22_rd_return_ring.md)); 0 = AR order. Needs `HAS_SNARF = 0` |
+| `RD_RET_BYPASS`, `RD_RET_FALLTHRU` | 0, 0 | AR-order ring options, plumbed and left off; not built with `RD_PER_ID = 1` |
+
+: Scheduler, store and read-return build parameters
+
+`DEMAND_PIPE = 1` is wired as a constant into `mc_scheduler_plane` (not a `pumice_core` parameter).
 
 ## Data-Width Geometry (DW = DRAM_BEAT_WIDTH x DFI_RATE)
 

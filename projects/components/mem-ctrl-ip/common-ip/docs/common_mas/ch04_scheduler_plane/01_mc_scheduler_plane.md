@@ -23,13 +23,15 @@
 
 # Chapter 4 — Scheduler Plane and Pick Machinery
 
-This chapter documents the common `mc_scheduler_plane` and its two pick cores, selected by `SCHED_CORE`: `mc_cmd_arb_frfcfs` (`MC_SCHED_FRFCFS`, pumice; FR-FCFS over every pool entry) and `mc_cmd_arb_bank` (`MC_SCHED_BANK_PICK`, granite; one pick among the per-bank FIFO heads). They do the same job in two ways. Both put their DUAL_ISSUE row lane through one block, `mc_row_lane` (memory-controllers MC-028, 2026-11-28; section 8.1). Until 2026-11-27 they were named `mc_cmd_arbiter` and `mc_bank_pick`; tracker items, dated reports and the formal history before that date use the old names. The surrounding plane-stack and descriptor-seam architecture are defined in the [Hardware Architecture Specification (HAS)](../../common_has/common_has_index.md); this chapter does not restate them.
+This chapter documents the common `mc_scheduler_plane` and its two pick cores, selected by `SCHED_CORE`. Both are FR-FCFS schedulers; they differ only in the hardware that implements it. The per-entry arbiter (`mc_cmd_arb_frfcfs`, `MC_SCHED_FRFCFS`; pumice's default) classifies every pool entry each cycle. BANK_PICK (`mc_cmd_arb_bank`, `MC_SCHED_BANK_PICK`) picks among the per-bank head records the storage plane registers: on granite and gabbro the per-bank FIFO store, and on pumice's `HEAD_REC_STORE` configuration the head-record CAM store, where it also consumes the CAM lookup lanes and runs the adaptive read / write switch (section 8.3; pumice TASK-063). The per-entry arbiter stays intact and selectable as the A/B reference. Both put their DUAL_ISSUE row lane through one block, `mc_row_lane` (memory-controllers MC-028, 2026-11-28; section 8.1). Until 2026-11-27 they were named `mc_cmd_arbiter` and `mc_bank_pick`; tracker items, dated reports and the formal history before that date use the old names. The surrounding plane-stack and descriptor-seam architecture are defined in the [Hardware Architecture Specification (HAS)](../../common_has/common_has_index.md); this chapter does not restate them.
+
+### Figure 4.1: `mc_scheduler_plane` internal block diagram
 
 ![mc_scheduler_plane internal block diagram](../assets/graphviz/03_mc_scheduler_plane.png)
 
 ## 1. Top-level parameters
 
-All parameters are declared at `macro/mc_scheduler_plane.sv:27-146`.
+All parameters are declared at `macro/mc_scheduler_plane.sv:27-199`.
 
 | Parameter | Default | Notes |
 |---|---|---|
@@ -48,27 +50,31 @@ All parameters are declared at `macro/mc_scheduler_plane.sv:27-146`.
 | `FAST_RD_RELEASE` | 0 | 1 = a command skips `CMD_DELAY` while no write is in the line: entered after the line has been empty for `CMD_DELAY` + the largest programmed spacing, left by a WR push (that WR takes the full delay). The parameter builds the path; `fast_rd_en_i` enables it at runtime. Granite sets 1 (`granite_pkg`) and ties the enable high; pumice builds it (`pumice_core` parameter, forwarded by `pumice_top` and `pumice_top_geared`) and drives the enable from `SCHED_POLICY.fast_rd_release`, which resets off (pumice BUG-033). |
 | `DIR_OWNS_ROWS` | 1'b0 | `mc_cmd_arb_bank`: the direction holding the bus (`r_dir`) may close the other direction's open row until its batch cap; 0 keeps the courtesy that withholds a PRE while the other direction's head hits the row. From the cap on the courtesy holds again, so the owner cannot close the row the waiting direction opens for the column that flips the bus. Granite sets 1 (`granite_pkg`). |
 | `DIR_HOLD_IDLE` | 0 | `mc_cmd_arb_bank`: the direction register also holds while the current direction has a queued head in any bank, for at most this many cycles without a command of its own (0 = off; the batch cap still bounds a run). Granite sets 8. With `DIR_OWNS_ROWS` it ends the one-bank-per-run lock of a mixed load (board, 100 MHz, 2026-11-01, six runs each: mixed window read 202 -> 283 or 319 MB/s at power-on, 202 -> 330 open page, 197 -> 236 fixed open). |
-| `HAS_RD_PRIO` | 1'b0 | `mc_cmd_arb_bank`: build the read-priority direction register (memory-controllers MC-024); the FR-FCFS equivalent is `FR_RD_PRIO`. Granite and gabbro set it from their package constants (`macro/mc_scheduler_plane.sv:125`). |
-| `CLOSE_ON_DRAIN` | 1'b1 | FR-FCFS: a column that is the last demand for its (bank, row) in the window issues as RDA / WRA (section 8.2). |
+| `HAS_RD_PRIO` | 1'b0 | `mc_cmd_arb_bank`: build the read-priority direction register (memory-controllers MC-024); the per-entry arbiter's equivalent is `FR_RD_PRIO`. Granite and gabbro set it from their package constants (`macro/mc_scheduler_plane.sv:125`). |
+| `CLOSE_ON_DRAIN` | 1'b1 | Per-entry arbiter: a column that is the last demand for its (bank, row) in the window issues as RDA / WRA (section 8.2). |
 | `BANK_AP_DRAIN_ARMED` | 1'b0 | `mc_cmd_arb_bank` `AP_DRAIN_ARMED` (memory-controllers MC-034): under the runtime page policy a column also auto-precharges where the policy's predictor has armed its bank and no same-row entry is live behind it in either direction. 0 = `ap_close_i` alone (`macro/mc_scheduler_plane.sv:56`; `fub/mc_cmd_arb_bank.sv:145-153`). |
-| `BANK_AP_SIBLING_HOLD` | 1'b0 | `mc_cmd_arb_bank` `AP_SIBLING_HOLD` (MC-034): a close-page auto-precharge is withheld while a same-row entry is live behind the column in either direction, as the FR-FCFS core's `w_ap_sibling` does (`macro/mc_scheduler_plane.sv:57`; `fub/mc_cmd_arb_bank.sv:154-161`). |
+| `BANK_AP_SIBLING_HOLD` | 1'b0 | `mc_cmd_arb_bank` `AP_SIBLING_HOLD` (MC-034): a close-page auto-precharge is withheld while a same-row entry is live behind the column in either direction, as the per-entry arbiter's `w_ap_sibling` does (`macro/mc_scheduler_plane.sv:57`; `fub/mc_cmd_arb_bank.sv:154-161`). |
 | `BANK_ROW_FIRE_STALE` | 1'b0 | `mc_cmd_arb_bank` `ROW_FIRE_STALE` (MC-034): a main-lane ACT / PRE marks its pair stale for the next cycle too, so the row lane does not reload the same row command and fail it (`macro/mc_scheduler_plane.sv:58`; `fub/mc_cmd_arb_bank.sv:162-170`). |
-| `PREPICK_AP_LAST` | 1'b1 | FR-FCFS: the pre-pick's close-on-drain hint. 0 = the fire stage decides alone on live state (memory-controllers MC-031). Pumice builds 0. |
-| `AP_NEXT_ROW_EARLY` | 1'b0 | FR-FCFS: the read row turn behind an RDA at the JEDEC floor (MC-032). Pumice builds 1. |
-| `AP_GUARD_SAME_ROW` | 1'b0 | FR-FCFS: the auto-precharge column guard only against a column on a different row (memory-controllers BUG-007). Pumice builds 1. |
-| `PRE_EARLY` | 1'b0 | FR-FCFS: the demand PRE classifies with its bank's last column still in the pipe and holds at the fire stage (BUG-007 gap 1). Pumice builds 1. |
-| `AP_ON_CONFLICT` | 1'b0 | FR-FCFS: a column with no live same-row entry auto-precharges when another row's demand waits on its bank (BUG-007 gap 2). Pumice builds 1. |
-| `FR_AP_DRAIN_OPEN` | 1'b0 | FR-FCFS `AP_DRAIN_OPEN`: close on drain under legacy open page (BUG-007 gap 2). Measured and not taken; pumice builds 0. |
-| `FR_ANRE_LANE` | 1'b0 | FR-FCFS `ANRE_LANE`: `AP_NEXT_ROW_EARLY`'s ACT also beside other banks' pending columns, on the row lane (BUG-007 gap 3). Needs `AP_NEXT_ROW_EARLY`. Pumice builds 1. |
-| `FR_REF_EARLY` | 1'b0 | FR-FCFS `REF_EARLY`: the refresh drain PRE and the ACT behind a REF classify early and hold at the fire stage (BUG-007). Needs `PRE_EARLY`. Pumice builds 1. |
-| `FR_PRE_HOLD_HIT` | 1'b0 | FR-FCFS `PRE_HOLD_HIT`: no demand PRE on a bank whose open row still has live demand outside the pipe (memory-controllers ISSUE-012). Pumice builds 1. |
-| `FR_RD_PRIO` | 1'b0 | FR-FCFS `RD_PRIO`: a read-priority direction register owns the column bus in place of the write-drain watermarks (BUG-007 gap 4). Pumice builds 1. |
-| `FR_WR_STARVE`, `FR_WR_BURST`, `FR_DIR_IDLE` | 512, 128, 32 | FR-FCFS `RD_PRIO_WR_STARVE`, `RD_PRIO_WR_BURST`, `RD_PRIO_IDLE`: cycles a write may wait, write columns per hold (0 = no cap), idle owner cycles before the other side takes the bus. Pumice builds the defaults, which are BANK_PICK's MC-024 values. |
-| `ROW_HIT_HELD` | 1'b0 | FR-FCFS: an entry's row hit comes from a bit held per store slot (`mc_row_hit_track`, MC-033 cut 1) instead of a compare against the bank's open row. Built only with the BANK_PICK core off; needs `rd/wr_push_*` and a store with `WR_MERGE_EN = 0`. Pumice builds 1. |
+| `PREPICK_AP_LAST` | 1'b1 | Per-entry arbiter: the pre-pick's close-on-drain hint. 0 = the fire stage decides alone on live state (memory-controllers MC-031). Pumice builds 0. |
+| `AP_NEXT_ROW_EARLY` | 1'b0 | Per-entry arbiter: the read row turn behind an RDA at the JEDEC floor (MC-032). Pumice builds 1. |
+| `AP_GUARD_SAME_ROW` | 1'b0 | Per-entry arbiter: the auto-precharge column guard only against a column on a different row (memory-controllers BUG-007). Pumice builds 1. |
+| `PRE_EARLY` | 1'b0 | Per-entry arbiter: the demand PRE classifies with its bank's last column still in the pipe and holds at the fire stage (BUG-007 gap 1). Pumice builds 1. |
+| `AP_ON_CONFLICT` | 1'b0 | Per-entry arbiter: a column with no live same-row entry auto-precharges when another row's demand waits on its bank (BUG-007 gap 2). Pumice builds 1. |
+| `FR_AP_DRAIN_OPEN` | 1'b0 | Per-entry arbiter `AP_DRAIN_OPEN`: close on drain under legacy open page (BUG-007 gap 2). Measured and not taken; pumice builds 0. |
+| `FR_ANRE_LANE` | 1'b0 | Per-entry arbiter `ANRE_LANE`: `AP_NEXT_ROW_EARLY`'s ACT also beside other banks' pending columns, on the row lane (BUG-007 gap 3). Needs `AP_NEXT_ROW_EARLY`. Pumice builds 1. |
+| `FR_REF_EARLY` | 1'b0 | Per-entry arbiter `REF_EARLY`: the refresh drain PRE and the ACT behind a REF classify early and hold at the fire stage (BUG-007). Needs `PRE_EARLY`. Pumice builds 1. |
+| `FR_PRE_HOLD_HIT` | 1'b0 | Per-entry arbiter `PRE_HOLD_HIT`: no demand PRE on a bank whose open row still has live demand outside the pipe (memory-controllers ISSUE-012). Pumice builds 1. |
+| `FR_RD_PRIO` | 1'b0 | Per-entry arbiter `RD_PRIO`: a read-priority direction register owns the column bus in place of the write-drain watermarks (BUG-007 gap 4). Pumice builds 1. |
+| `FR_WR_STARVE`, `FR_WR_BURST`, `FR_DIR_IDLE` | 512, 128, 32 | Per-entry arbiter `RD_PRIO_WR_STARVE`, `RD_PRIO_WR_BURST`, `RD_PRIO_IDLE`: cycles a write may wait, write columns per hold (0 = no cap), idle owner cycles before the other side takes the bus. Pumice builds the defaults, which are BANK_PICK's MC-024 values. |
+| `ROW_HIT_HELD` | 1'b0 | Per-entry arbiter: an entry's row hit comes from a bit held per store slot (`mc_row_hit_track`, MC-033 cut 1) instead of a compare against the bank's open row. Built only with the BANK_PICK core off; needs `rd/wr_push_*` and a store with `WR_MERGE_EN = 0`. Pumice builds 1. |
 | `PP_OPEN_DRAIN_ARM` | 1'b0 | `mc_page_policy` `OPEN_DRAIN_ARM` (memory-controllers MC-035): the drain-close predictor also arms in page mode 0, and its history clears on a mode change. Pumice builds 1. |
 | `DUAL_ISSUE` | 1'b0 | Build the pick core's row lane, `mc_row_lane` (section 8.1), on either core. Pumice passes it through `pumice_core`, `pumice_top` and `pumice_top_geared` (default 1 since 2026-11-27, pumice TASK-047); granite through `granite_core` and `granite_top_geared` (default 1 since 2026-11-16, MC-017); scoria and andesite leave it 0. The runtime enable is `dual_issue_en_i`. |
-| `RUNTIME_PICK_MODES` | 1'b1 | FR-FCFS: 0 makes the `SCHED_POLICY` pick knobs (`sched_order_mode_i`, `sched_row_sel_i`, `sched_col_sel_i`, `sched_access_pref_i`, `sched_prio_sub_i`, `sched_qos_en_i`) their reset values and ignores the CSR inputs, so those selectors fold out (memory-controllers MC-009 step c). Passed only to `mc_cmd_arb_frfcfs` (`macro/mc_scheduler_plane.sv:102`; `fub/mc_cmd_arb_frfcfs.sv:247-254`, `434-443`). |
-| `SCHED_CORE` | `MC_SCHED_BANK_PICK` | Pick core: `MC_SCHED_BANK_PICK` (1) = `mc_cmd_arb_bank` on the per-bank head records; `MC_SCHED_FRFCFS` (0) = `mc_cmd_arb_frfcfs` on the per-entry vectors. Pumice, scoria and andesite select FR-FCFS (`macro/mc_scheduler_plane.sv:103-107`; `includes/mc_common_pkg.sv:136-137`). |
+| `RUNTIME_PICK_MODES` | 1'b1 | Per-entry arbiter: 0 makes the `SCHED_POLICY` pick knobs (`sched_order_mode_i`, `sched_row_sel_i`, `sched_col_sel_i`, `sched_access_pref_i`, `sched_prio_sub_i`, `sched_qos_en_i`) their reset values and ignores the CSR inputs, so those selectors fold out (memory-controllers MC-009 step c). Passed only to `mc_cmd_arb_frfcfs` (`macro/mc_scheduler_plane.sv:102`; `fub/mc_cmd_arb_frfcfs.sv:247-254`, `434-443`). |
+| `SCHED_CORE` | `MC_SCHED_BANK_PICK` | Pick core: `MC_SCHED_BANK_PICK` (1) = `mc_cmd_arb_bank` on the per-bank head records; `MC_SCHED_FRFCFS` (0) = `mc_cmd_arb_frfcfs` on the per-entry vectors. Pumice (default build), scoria and andesite select the per-entry arbiter; pumice's `HEAD_REC_STORE` configuration forces BANK_PICK (`macro/mc_scheduler_plane.sv:103-107`; `includes/mc_common_pkg.sv:136-137`). |
+| `HEAD_EXACT` | 1'b0 | The store's head records are exact (`mc_bank_head_records` `HEAD_EXACT`): passed to `mc_cmd_arb_bank` as `EXACT_REC` (no pop shadow), and the MC-037 streak block is applied inside the store, so the plane exports its block mask on `wr_sch_blk_o` / `rd_sch_blk_o` / `sch_blk_act_o` / `sch_blk_chg_o` and stops masking the records itself (`macro/mc_scheduler_plane.sv:160-170`). |
+| `CAM_LOOKUP` | `'0` | Bit mask over `MC_LU_*`: the CAM lookup lanes BANK_PICK consumes from `wr_lu_i` / `rd_lu_i` (section 8.3). Set it to the store's `CAM_LOOKUP`. BANK_PICK only; inert on the per-entry arbiter, whose classify already scans the CAM. |
+| `DIR_ADAPT` | 1'b0 | `mc_cmd_arb_bank`: build the adaptive read / write switch (section 8.3), thresholds on the `dir_*` ports. BANK_PICK only (`macro/mc_scheduler_plane.sv:172-175`). |
+| `DEMAND_PIPE` | 1'b0 | Per-entry arbiter builds: the open-row demand vector that vetoes the page policy's idle timeout takes one more register stage (section 9). Pumice builds 1 (pumice TASK-063 round 7) (`macro/mc_scheduler_plane.sv:176-184`). |
 | `HAS_ZQ` | 1'b0 | Include ZQ calibration branch and tZQCS block. |
 | `MAINT_EXTRA_WIDTH` | 1 | Width of `cmd_extra_o` / `maint_extra_i` (pumice=MRR, andesite=MPC[5:0]). |
 | `HAS_INIT_SEQUENCER` | 1'b1 | Build the `mc_xddr2_init_sequencer` child; 0 takes the init stream from the `init_*_i` ports. |
@@ -94,7 +100,7 @@ All parameters are declared at `macro/mc_scheduler_plane.sv:27-146`.
 
 ## 2. Top-level ports
 
-Ports are declared at `macro/mc_scheduler_plane.sv:147-372`.
+Ports are declared at `macro/mc_scheduler_plane.sv:200-455`.
 
 | Group | Signals | Direction | Width / type | Description |
 |---|---|---|---|---|
@@ -121,13 +127,17 @@ Ports are declared at `macro/mc_scheduler_plane.sv:147-372`.
 | Page-policy engine | `ap_mode_en_i`, `ap_close_i`, `timeout_pre_req_i`, `timeout_pre_bank_i` | in | 1/`[NUM_BANKS]`/1/`[BKW]` | External runtime AP and timeout-PRE controls; used only when `HAS_PAGE_POLICY=0`. |
 | Write CAM | `wr_sch_valid_i`, `wr_sch_bank_i`, `wr_sch_row_i`, `wr_sch_col_i`, `wr_sch_older_i`, `wr_sch_age_exceed_i`, `wr_sch_qos_i`, `wr_sch_head_rel_i`, `wr_commit_ready_i`, `wr_commit_valid_o`, `wr_commit_slot_o` | in/out | varies | Write schedulable-entry vectors and commit handshake. |
 | Read CAM | `rd_sch_valid_i`, `rd_sch_bank_i`, `rd_sch_row_i`, `rd_sch_col_i`, `rd_sch_older_i`, `rd_sch_age_exceed_i`, `rd_sch_qos_i`, `rd_sch_head_rel_i`, `rd_issue_ready_i`, `rd_issue_valid_o`, `rd_issue_slot_o` | in/out | varies | Read schedulable-entry vectors and issue handshake. |
+| Head records | `wr_head_i`, `wr_head2_i`, `rd_head_i`, `rd_head2_i` | in | `mc_head_rec_t [NUM_BANKS]` each | The storage plane's registered per-bank records (chapter 3); read by BANK_PICK and by the BANK_PICK branch of the open-row demand. |
+| CAM lookups | `wr_lu_i`, `rd_lu_i` | in | `mc_head_rec_t [MC_LU_N][NUM_BANKS]` each | `CAM_LOOKUP` lanes from the store; defaulted to 0. |
+| Direction policy | `dir_adapt_en_i`, `dir_wr_hi_i`, `dir_wr_lo_i`, `dir_idle_i`, `dir_starve_i`, `dir_close_i`, `dir_close_excl_i` | in | 1, 6, 6, 8, 12, 4, 1 | `DIR_ADAPT` runtime thresholds (pumice: `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`); defaulted to 0, unread otherwise. The plane adds `t_rtw_i` / `t_wtr_i` as the turnaround costs. |
+| Streak block | `wr_sch_blk_o`, `rd_sch_blk_o`, `sch_blk_act_o`, `sch_blk_chg_o` | out | `NUM_ENTRIES`, `NUM_ENTRIES`, 1, 1 | The MC-037 block mask for a `HEAD_EXACT` store (registers), and "the mask changes at the next edge"; all 0 without the streak cap. |
 | Store push | `rd_push_bank_i`, `rd_push_row_i`, `wr_push_bank_i`, `wr_push_row_i` | in | `BKW`, `ROW_WIDTH` | Bank and row of an AR / AW allocation, one cycle before the slot is visible. Read only by `ROW_HIT_HELD` builds; defaulted to 0 so other consumers need not connect them. |
 | Command output | `cmd_valid_o`, `cmd_ready_i`, `cmd_op_o`, `cmd_rank_o`, `cmd_bank_o`, `cmd_bg_o`, `cmd_row_o`, `cmd_col_o`, `cmd_ap_o`, `cmd_extra_o` | out/in | varies | DFI command descriptor. |
 | Row lane | `cmd2_act_o`, `cmd2_pre_o`, `cmd2_bank_o`, `cmd2_row_o` | out | 1, 1, `BKW`, `ROW_WIDTH` | The second command of the same word (valid with `cmd_valid_o`); constant 0 without `DUAL_ISSUE`. With a row command alone in the word, `cmd_op_o` is `OP_NOP`. |
 | Bank state | `bank_row_active_o`, `bank_open_row_o` | out | `[NUM_RANKS][NUM_BANKS]`, `[NUM_RANKS][NUM_BANKS][ROW_WIDTH-1:0]` | Registered bank-state image. |
 | Status | `busy_o` | out | 1 | `!init_done \|\| refresh_req \|\| cmd_fifo_valid \|\| any_bank_active` (internal init/refresh when the children are built). |
 | Pre-FIFO accept | `cmd_accept_o`, `cmd_accept_op_o` | out | 1, `dram_op_e` | Same-cycle accept pulse and opcode. |
-| Debug taps (chapter 11) | `dbg_dir_flip_o`, `dbg_dir_o`, `dbg_dir_cause_o`, `dbg_dir_batch_o`, `dbg_ref_pending_o`, `dbg_accept_to_pre_o` | out | 1, 1, 2, 8, 4, 1 | `mc_cmd_arb_bank`'s direction turn (pulse), the direction, why it turned (0 old-direction fire, 1 drained, 2 batch cap) and the length of the batch that ended -- 0 on FR-FCFS; the refresh backlog (0 without `HAS_REFRESH_CTRL`); the accepted command is a page-timeout PRE. For `mc_ocelus_plane`; unconnected = pruned. |
+| Debug taps (chapter 11) | `dbg_dir_flip_o`, `dbg_dir_o`, `dbg_dir_cause_o`, `dbg_dir_batch_o`, `dbg_ref_pending_o`, `dbg_accept_to_pre_o` | out | 1, 1, 2, 8, 4, 1 | `mc_cmd_arb_bank`'s direction turn (pulse), the direction, why it turned (0 old-direction fire, 1 drained, 2 batch cap) and the length of the batch that ended -- 0 on the per-entry arbiter; the refresh backlog (0 without `HAS_REFRESH_CTRL`); the accepted command is a page-timeout PRE. For `mc_ocelus_plane`; unconnected = pruned. |
 
 ## 3. Internal structure
 
@@ -139,10 +149,10 @@ The plane instantiates the blocks below in `macro/mc_scheduler_plane.sv`. The fi
 | `u_mode_reg` | `mc_xddr2_mode_register` | `HAS_MODE_REGISTER` | `NUM_RANKS` | MR shadow updated by init writes; decodes `cl_o` / `cwl_o` / `bl_o`. |
 | `u_refresh` | `mc_xddr2_refresh_ctrl` | `HAS_REFRESH_CTRL` | `NUM_BANKS`, `REF_HAS_*` | tREFI accumulator, postpone/pull-in, REFab/REFpb selection; enabled after `init_done`. |
 | `u_page_policy` | `mc_page_policy` | `HAS_PAGE_POLICY` | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH` | Runtime page-policy engine and page telemetry. |
-| `u_bank_timers` | `mc_bank_timers` | always | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `BANK_LA` (4 FR-FCFS, 2 BANK_PICK) | Per-bank safe timers and open-row state. |
+| `u_bank_timers` | `mc_bank_timers` | always | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `BANK_LA` (4 per-entry arbiter, 2 BANK_PICK) | Per-bank safe timers and open-row state. |
 | `u_global_timers` | `mc_global_timers` | always | `NUM_BG`, `HAS_LS_PAIRS=(NUM_BG>1)` | Rank/global windows (tFAW, tRRD, tWTR, tRTW, tCCD, L/S pairs). |
-| `g_bank_pick.u_bank_pick` | `mc_cmd_arb_bank` | `SCHED_CORE == MC_SCHED_BANK_PICK` (granite) | `LA`, `HAS_ZQ`, `DIR_OWNS_ROWS`, `HAS_RD_PRIO`, `DUAL_ISSUE` | Pick core over the per-bank head records. With `DUAL_ISSUE` it holds the row lane, `g_lane2.u_row_lane` (`mc_row_lane`, section 8.1). |
-| `g_arbiter.u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE == MC_SCHED_FRFCFS` (pumice) | `NUM_BG`, `HAS_ZQ`, `MAINT_EXTRA_WIDTH`, `DUAL_ISSUE` | FR-FCFS pick core over every pool entry. With `DUAL_ISSUE` it holds the row lane, `g_lane2.u_row_lane` (`mc_row_lane`, section 8.1). |
+| `g_bank_pick.u_bank_pick` | `mc_cmd_arb_bank` | `SCHED_CORE == MC_SCHED_BANK_PICK` (granite, gabbro, pumice `HEAD_REC_STORE`) | `LA`, `HAS_ZQ`, `DIR_OWNS_ROWS`, `HAS_RD_PRIO`, `DUAL_ISSUE`, `EXACT_REC` (= `HEAD_EXACT`), `CAM_LOOKUP`, `DIR_ADAPT` | BANK_PICK: the FR-FCFS pick over the per-bank head records (section 8.3). With `DUAL_ISSUE` it holds the row lane, `g_lane2.u_row_lane` (`mc_row_lane`, section 8.1). |
+| `g_arbiter.u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE == MC_SCHED_FRFCFS` (pumice) | `NUM_BG`, `HAS_ZQ`, `MAINT_EXTRA_WIDTH`, `DUAL_ISSUE` | The per-entry arbiter: the FR-FCFS pick over every pool entry. With `DUAL_ISSUE` it holds the row lane, `g_lane2.u_row_lane` (`mc_row_lane`, section 8.1). |
 | `u_cmd_fifo` | `gaxi_fifo_sync` | always | `DATA_WIDTH=CMD_W`, `DEPTH=CMD_FIFO_DEPTH` | Scheduler-to-DFI command FIFO. |
 | `u_cmd_history` | `mc_cmd_history_checker` | `HAS_CMD_HISTORY && CMD_HISTORY_EN != 0` | `NUM_RANKS`, `NUM_BANKS`, `HIST_T_*` | Simulation-only JEDEC sequencing scoreboard. |
 
@@ -152,7 +162,7 @@ The plane instantiates the blocks below in `macro/mc_scheduler_plane.sv`. The fi
 
 The arbiter folds the two CAMs into one `POOL = 2*NUM_ENTRIES` vector: upper half writes, lower half reads (`fub/mc_cmd_arb_frfcfs.sv:1093-1109`). Each entry carries `{valid, bank, row, col}` and is classified as column, activate, or precharge against the registered bank image (`fub/mc_cmd_arb_frfcfs.sv:1145-1358`). Column eligibility further requires row hit, per-bank `bank_rdwr_ready`, the forward tCCD guard, safe turnaround, sink-FIFO room, and clear in-flight guards. This unified-pool refactor (adopted from pumice Task 4.5) is bit-identical to the earlier split loops (`../../mc_scheduler_knobs.md` §4.1). With `ROW_HIT_HELD` (pumice, memory-controllers MC-033) an entry's row hit is the `rd_sch_hit_i` / `wr_sch_hit_i` bit that `mc_row_hit_track` in the plane holds per slot -- the same compare, kept as a flop, proven equal in `formal/mc_common/mc_row_hit_track` -- instead of a per-entry compare through the bank mux; the plane takes the AR / AW push fields (`rd_push_*_i`, `wr_push_*_i`, defaulted inputs) to load it.
 
-Pumice builds `NUM_ENTRIES = 16` per direction, a 32-entry pool (memory-controllers MC-031, taking granite's MC-015 depth). Its FR-FCFS select spans the whole pool, so the select was restructured to close 75 MHz at that depth: STAGE-1b returns the argmax one-hot, the pre-pick takes bank, row and column by AND-OR instead of an encode then an N:1 mux, and `PREPICK_AP_LAST = 0` drops the pre-pick's close-on-drain hint (section 8.2).
+Pumice builds `NUM_ENTRIES = 16` per direction, a 32-entry pool (memory-controllers MC-031, taking granite's MC-015 depth). Its per-entry select spans the whole pool, so the select was restructured to close 75 MHz at that depth: STAGE-1b returns the argmax one-hot, the pre-pick takes bank, row and column by AND-OR instead of an encode then an N:1 mux, and `PREPICK_AP_LAST = 0` drops the pre-pick's close-on-drain hint (section 8.2).
 
 With `ROW_HIT_HELD` (memory-controllers MC-033 cut 1) the row-hit term of that classification is not a compare. `mc_row_hit_track`, in the plane, holds one bit per store slot: loaded from a compare of the AR / AW push the cycle before the slot becomes visible, cleared when the bank closes, and recomputed against the broadcast row when the bank opens one (`mc_bank_timers` opens at most two a cycle). The arbiter reads it on `rd_sch_hit_i` / `wr_sch_hit_i`, and the plane's open-row demand reads its next state. The held bit equals the compare (`formal/mc_common/mc_row_hit_track`, unbounded); the classify cone loses 2N row compares and bank muxes. The push carries the slot's row only without write combining, so it is built only with `WR_MERGE_EN = 0`.
 
@@ -162,7 +172,7 @@ Rock-specific training/init/ZQ requesters collapse to a generic maintenance slot
 
 ## 6. Bank and global timer parameterization
 
-`mc_bank_timers` stamps one `mc_bank_timer` per `(rank,bank)` with advisory lookahead `BANK_LA`, which the plane sets to 4 for FR-FCFS and 2 for BANK_PICK (`macro/mc_scheduler_plane.sv:766-772`; `fub/mc_bank_timers.sv:41`; `fub/mc_bank_timer.sv:43`). Each timer is FSM-free — preset/decrement counters plus a row-open register — so a just-issued command is reflected one cycle later (`fub/mc_bank_timer.sv:12-17`).
+`mc_bank_timers` stamps one `mc_bank_timer` per `(rank,bank)` with advisory lookahead `BANK_LA`, which the plane sets to 4 for the per-entry arbiter and 2 for BANK_PICK (`macro/mc_scheduler_plane.sv:766-772`; `fub/mc_bank_timers.sv:41`; `fub/mc_bank_timer.sv:43`). Each timer is FSM-free — preset/decrement counters plus a row-open register — so a just-issued command is reflected one cycle later (`fub/mc_bank_timer.sv:12-17`).
 
 The per-bank counters are `BANK_TW` bits (`mc_bank_timers` `TW`; 8 = the CSR width, granite and gabbro build 5). A narrow build is safe for every CSR value, not only the ones that fit (memory-controllers ISSUE-010): when any of the eight bank-timing CSRs exceeds `2^TW - 1`, the out-of-range guard (`g_ovf_guard` in `fub/mc_bank_timers.sv`) holds every bank's readiness, live and lookahead, for `G = 2 x max(t)` cycles after each command. `G` covers the longest window a command can start (the RDA/WRA self-close chain, recovery plus `tRP_AP`), so no window is enforced shorter than programmed; the cost is throughput, one command per `G + 1` cycles. In range the guard never arms and the outputs are the timers' own, identical to a `TW = 8` build (`formal/mc_common/mc_bank_timers`). Before the guard a narrow timer saturated the value, enforcing a programmed 40 as 31. The pick core's tRFC / tZQCS recovery counters (`mc_cmd_arb_bank`) are the full 16-bit CSR width; the `RFC_W` knob that narrowed them by the same saturation is retired.
 
@@ -170,7 +180,7 @@ The per-bank counters are `BANK_TW` bits (`mc_bank_timers` `TW`; 8 = the CSR wid
 
 ## 7. Output command descriptor
 
-The FIFO write data is packed `{ap, col, row, bg, bank, rank, extra, op}` and unpacked in the same order at the output. A `DUAL_ISSUE` build prepends the row lane, `{act, pre, bank, row, ...}`. Both cores fire the lane only beside a main-lane column (section 8.1), so every word that carries a row command also carries a column. The FR-FCFS branch still ORs the lane's fire into the push, and `mc_dfi_cmd_path` still drives nothing for a main `OP_NOP`; since MC-028 no core produces such a word. `CMD_DELAY` and `FAST_RD_RELEASE` treat the word as one command. The `extra` field carries the maintenance value for generic maintenance commands; otherwise it is zero. This is the scheduler-side seam; DFI-generation packing is described in [DFI Boundary Lineage](../../03_dfi_boundary_lineage.md).
+The FIFO write data is packed `{ap, col, row, bg, bank, rank, extra, op}` and unpacked in the same order at the output. A `DUAL_ISSUE` build prepends the row lane, `{act, pre, bank, row, ...}`. Both cores fire the lane only beside a main-lane column (section 8.1), so every word that carries a row command also carries a column. The per-entry branch still ORs the lane's fire into the push, and `mc_dfi_cmd_path` still drives nothing for a main `OP_NOP`; since MC-028 no core produces such a word. `CMD_DELAY` and `FAST_RD_RELEASE` treat the word as one command. The `extra` field carries the maintenance value for generic maintenance commands; otherwise it is zero. This is the scheduler-side seam; DFI-generation packing is described in [DFI Boundary Lineage](../../03_dfi_boundary_lineage.md).
 
 ## 8. Fire-stage authority
 
@@ -214,7 +224,11 @@ The PHY takes a command on each DFI phase, so the second phase is free. Both
 pick cores fill it through one block, `fub/mc_row_lane.sv` (memory-controllers
 MC-014, pumice TASK-047; one block since MC-028). It has four stages.
 
+#### Waveform 4.1: Row lane, one 8-column row at the board geometry, lane off and on
+
 ![Row lane: one 8-column row at the board geometry, lane off and on](../assets/wavedrom/01_row_lane_slots.png)
+
+**Source:** [01_row_lane_slots.json](../assets/wavedrom/01_row_lane_slots.json)
 
 The waveform shows one bank-interleaved row at the board geometry. With the
 lane off, the next row's ACT takes a phase-0 slot of its own, so the row costs 9
@@ -229,8 +243,8 @@ row costs 8. The row's eight columns fill phase 0 either way.
 | Fire | On the live bank image: an ACT needs the bank closed, `bank_act_ready_i`, tFAW, tRRD and no tRFC; a PRE needs the bank open and `bank_pre_ready_i`; then the core's terms (`core_ok_i`, `core_fire_i`). A blocked command holds while the core still wants it (`core_ok_i`, and no tRFC for an ACT) and its bank is in the state it needs (closed or `closing_i` for an ACT, open for a PRE), and is dropped otherwise. Row commands consume no pool entry, so a drop is lossless. |
 
 Everything into the candidate and pick stages is a register: neither core's
-lane pick reads the main select. The row address is not the lane's. The FR-FCFS
-core latches it with the pick (`r2_row`); the bank core looks it up from the
+lane pick reads the main select. The row address is not the lane's. The per-entry
+arbiter latches it with the pick (`r2_row`); the bank core looks it up from the
 held pair's head slot at the fire, because a bank head can move while the lane
 holds and a latched row would open a stale one.
 
@@ -255,12 +269,12 @@ touch one bank in one word. The lane never blocks the main lane.
 had done differently on both perf proxies (`ddr2_char_framework`, mixed,
 `col_ilv` and `col_major`, 4 threads, 8,000 transactions each). Every rule
 measured neutral on one core or both, and became common, except the ACT
-direction. The FR-FCFS core's pool, then 8 entries per direction (16 since MC-031), cannot see the other direction's
+direction. The per-entry arbiter's pool, then 8 entries per direction (16 since MC-031), cannot see the other direction's
 coming stream, so an ACT for it opens a row the core closes again: mixed fell
 20.8 % (367.5 to 291.2 MB/s) and PREs rose 59 %. The bank core's per-bank
 queues do see that stream, and gating its ACTs to one direction cost it the open
 row at the batch flip: mixed fell 4.8 % (557.1 to 530.3 MB/s). A PRE in either
-direction cost the FR-FCFS core 1.8 % on mixed and the bank core nothing, so the
+direction cost the per-entry arbiter 1.8 % on mixed and the bank core nothing, so the
 PRE rule is common. `col_ilv` and `col_major` were identical under every
 variant, with 0 mismatches.
 
@@ -274,7 +288,7 @@ had taken, until the bank changed state. The proxy in that config
 to 1 MB/s; with `core_ok_i` in the hold it is the pre-MC-028 core cycle for
 cycle, as are both cores on the default config.
 
-**Around the lane.** In the FR-FCFS core the lane's register counts as a row
+**Around the lane.** In the per-entry arbiter the lane's register counts as a row
 command in flight for every shadow the main lane's does (`w_inflight_preact`,
 `w_if_preact_out`, `w_act_guard`, the speculative-hit and early-ACT forward
 terms), and its fires feed `r_guard0`, `r_actg0`, `r_actsh_*`, `r_pre_closing`
@@ -297,9 +311,9 @@ lane-off build to the cores before MC-028, cycle for cycle. The bench
 the scheduler-side and DFI-wire command-history checkers, the Ocelus accept tap,
 and the DDR4 L/S windows (`NUM_BG > 1` builds leave the lane off).
 
-### 8.2 FR-FCFS pick options (`mc_cmd_arb_frfcfs`)
+### 8.2 Per-entry arbiter pick options (`mc_cmd_arb_frfcfs`)
 
-Between 2026-11-29 and 2026-12-05 the FR-FCFS core gained the options below, to bring pumice level with granite's BANK_PICK core on the same workloads (memory-controllers MC-031, MC-032, MC-033 cut 1, BUG-007, ISSUE-012). Each is a build parameter; 0 is the arbiter before, cycle for cycle. The common default leaves every one off except `CLOSE_ON_DRAIN` and `PREPICK_AP_LAST`, so scoria and andesite are unchanged; `pumice_core` sets them as below. The plane passes them through under the names in section 1 (`FR_*` where BANK_PICK has a parameter of the same name). The BANK_PICK core ignores them.
+Between 2026-11-29 and 2026-12-05 the per-entry arbiter gained the options below, to bring pumice level with granite's BANK_PICK core on the same workloads (memory-controllers MC-031, MC-032, MC-033 cut 1, BUG-007, ISSUE-012). Each is a build parameter; 0 is the arbiter before, cycle for cycle. The common default leaves every one off except `CLOSE_ON_DRAIN` and `PREPICK_AP_LAST`, so scoria and andesite are unchanged; `pumice_core` sets them as below. The plane passes them through under the names in section 1 (`FR_*` where BANK_PICK has a parameter of the same name). The BANK_PICK core ignores them.
 
 | Option (arbiter name) | Default | Pumice | Item | Rule |
 |------------------------|-------------|-------------|----------------|--------------------------------------|
@@ -316,7 +330,7 @@ Between 2026-11-29 and 2026-12-05 the FR-FCFS core gained the options below, to 
 | `RD_PRIO` + three limits | 0 | 1 | BUG-007 gap 4 | A direction register owns the column bus in place of the write-drain watermarks (below). |
 | `ROW_HIT_HELD` | 0 | 1 | MC-033 cut 1 | The row hit is the held per-slot bit (section 4). |
 
-: FR-FCFS pick options, defaults and pumice's build
+: Per-entry arbiter pick options, defaults and pumice's build
 
 **Auto-precharge and the AP column guard.** Under an auto-precharge page mode the AP column guard keeps a column away from a bank whose earlier column may close the row. Before `AP_GUARD_SAME_ROW` it refused every column while another column to the bank was in the pick pipeline, so a row's columns went one pipeline transit (4 cycles) apart. The fire stage drops the AP whenever a same-row sibling is live, and the refused candidate is that sibling, so the guard now applies only across rows, by a direct row compare against the pre-pick columns and the output register. `AP_ON_CONFLICT` makes the close that a queued row miss needs anyway at tRTP / tWR + tRP_AP instead of a demand PRE through the pick. A drained queue still leaves the row open, the open-page promise to a late same-row access. `AP_DRAIN_OPEN` would close on drain as well; it gained a little on random traffic but failed eight `pumice_core` cells, because a page-hit read stream under a 200-cycle read latency closes its row whenever the window runs dry, and `mc_page_policy` records a mode-0 auto-precharge as a predicted close and then vetoes the mode-3 timeout. Page mode 0's drain close is instead the page policy's predictor (`PP_OPEN_DRAIN_ARM`, MC-035).
 
@@ -328,19 +342,113 @@ Between 2026-11-29 and 2026-12-05 the FR-FCFS core gained the options below, to 
 
 `PRE_HOLD_HIT` is the rule that keeps the early PRE from closing a row that is still wanted. The fire stage already demotes a column's auto-precharge while a same-row sibling is live, but the plain PRE classify checked only the column guards, so a younger row miss on the bank could take a PRE, usually on the row lane, while the sibling waited its turn in age order, and the sibling then re-opened the same row. On `bank_interleave` col_major AxLEN 16 the proxy showed 568 write-phase and 760 read-phase PREs each followed two cycles later by an ACT to the row they closed. The hold uses the same per-bank scan as `PRE_EARLY` (`w_bk_open_own`). A per-bank in-order core cannot make this mistake, because the miss queues behind the row's entries.
 
-**The refresh turn.** `REF_EARLY` removes the four cycles a refresh cost FR-FCFS over BANK_PICK on a streaming row: the drain PRE is held at the fire stage for tWR / tRTP instead of being re-guarded behind the last column, and the ACT behind the REF classifies at three cycles of tRFC to go and is held for the rest. The fire stage checks tRFC itself. It needs `PRE_EARLY` for the PRE hold.
+**The refresh turn.** `REF_EARLY` removes the four cycles a refresh cost the per-entry arbiter over BANK_PICK on a streaming row: the drain PRE is held at the fire stage for tWR / tRTP instead of being re-guarded behind the last column, and the ACT behind the REF classifies at three cycles of tRFC to go and is held for the rest. The fire stage checks tRFC itself. It needs `PRE_EARLY` for the PRE hold.
 
 The row lane drops a held command when a refresh or ZQ request is pending (`w2_core_ok`, memory-controllers BUG-006). A refresh issues no columns, so a lane command held through it could never fire, and because the held command counts as a row command in flight it kept the refresh from ever becoming safe. The bank core already dropped its hold on refresh.
 
-**Read priority.** `RD_PRIO` is BANK_PICK's MC-024 direction register on the FR-FCFS pick. Only the owning direction's columns enter the pre-pick and fire; the other direction's ACT and PRE run only on banks where the owner has no live entry (`r_bk_rd_dmd`, `r_bk_wr_dmd`), so they prepare idle banks and never close the owner's rows. Reads own by default and run uncapped. The writes take the bus when a write has waited `RD_PRIO_WR_STARVE` cycles with no write column fired, when the reads run dry, or when the owner has fired no column for `RD_PRIO_IDLE` cycles with the other side queued. A write hold ends after `RD_PRIO_WR_BURST` columns (0 = no cap) with reads queued, or when the writes run dry. With it on the write-drain watermark CSRs (`sched_wr_*_wm_i`, `sched_wr_batch_max_i`) are inert. Before it a read whose row was closed needed a PRE on a bank the writers kept hitting, row hits beat it every cycle, and on a four-generator mixed run the reads waited out the whole write stream (read latency up to 2,960 cycles).
+**Read priority.** `RD_PRIO` is BANK_PICK's MC-024 direction register on the per-entry pick. Only the owning direction's columns enter the pre-pick and fire; the other direction's ACT and PRE run only on banks where the owner has no live entry (`r_bk_rd_dmd`, `r_bk_wr_dmd`), so they prepare idle banks and never close the owner's rows. Reads own by default and run uncapped. The writes take the bus when a write has waited `RD_PRIO_WR_STARVE` cycles with no write column fired, when the reads run dry, or when the owner has fired no column for `RD_PRIO_IDLE` cycles with the other side queued. A write hold ends after `RD_PRIO_WR_BURST` columns (0 = no cap) with reads queued, or when the writes run dry. With it on the write-drain watermark CSRs (`sched_wr_*_wm_i`, `sched_wr_batch_max_i`) are inert. Before it a read whose row was closed needed a PRE on a bank the writers kept hitting, row hits beat it every cycle, and on a four-generator mixed run the reads waited out the whole write stream (read latency up to 2,960 cycles).
 
 **Verification.** The arbiter's formal wrapper (`formal/mc_common/mc_cmd_arb_frfcfs`) builds each option set as a task: `prove_pal0` (`PREPICK_AP_LAST = 0`), `prove_anre` (MC-032), `prove_rhh` (MC-033), `prove_agsr` / `cover_agsr` (`AP_GUARD_SAME_ROW`), `prove_fr36` / `cover_fr36` (the BUG-007 set) and `prove_fr38` / `cover_fr38` (that set plus `PRE_HOLD_HIT`, pumice's build). `a_no_col_after_ap` (no column to a bank its auto-precharge closed until an ACT), `a_pre_live` and `a_ap_no_sibling` run in every task. `make equiv` and `make equiv_pumice` prove the MC-032 per-bank fold of the classify terms equal to a golden copy (yosys `equiv_induct`).
+
+### 8.3 BANK_PICK on the head-record CAM store (`mc_cmd_arb_bank`)
+
+BANK_PICK is the FR-FCFS pick over per-bank head records: per (bank, direction) pair it forms one candidate from the storage plane's registered records, classifies it against the bank image (column, ACT or PRE), picks one winner a cycle ahead of its fire, and re-qualifies it at the fire stage against the live timers. On granite and gabbro the records come from the per-bank FIFO store. Pumice TASK-063 put BANK_PICK on the head-record CAM store (chapter 3) and added two CAM-side features behind parameters that default off, so granite, gabbro and pumice's default build are bit-identical (formal `equiv` against the reference passes): the CAM lookup consumer (`CAM_LOOKUP`) and the adaptive read / write switch (`DIR_ADAPT`).
+
+### Figure 4.2: BANK_PICK on the head-record CAM store
+
+![BANK_PICK on the head-record CAM store](../assets/graphviz/10_mc_cmd_arb_bank.png)
+
+**Source:** [10_mc_cmd_arb_bank.dot](../assets/graphviz/10_mc_cmd_arb_bank.dot)
+
+| Parameter (`mc_cmd_arb_bank`) | Plane parameter | Default | Meaning |
+|---|---|---|---|
+| `EXACT_REC` | `HEAD_EXACT` | 0 | The records carry no one-cycle lag, so the pop shadow is not built: the candidate is always the head record (`cand_second_o` reads 0) |
+| `CAM_LOOKUP` | `CAM_LOOKUP` | `'0` | Lookup kinds consumed from `wr_lu_i` / `rd_lu_i`; each kind is one override of the pair candidate |
+| `DIR_ADAPT` | `DIR_ADAPT` | 0 | The adaptive read / write switch; runtime thresholds on the `dir_*` ports |
+
+: BANK_PICK head-record CAM store parameters
+
+*Parameter block:* `fub/mc_cmd_arb_bank.sv:238-298`.
+
+#### The pair candidate
+
+Stage 0 forms each pair's candidate from flops only (`fub/mc_cmd_arb_bank.sv:526-580`):
+
+- **Lagged records** (`EXACT_REC = 0`, the per-bank FIFO store and pumice's board configuration). A record still shows a popped entry the cycle after its column fired. The pop shadow `r_shadow` (one-hot, the pair whose column fired last cycle) makes that pair's candidate `head2` for one cycle; no slot compare sits at the head of the fire cone.
+- **Exact records** (`EXACT_REC = 1`). The record has already moved on, so `r_shadow` is never set and the candidate is always `head`.
+- **Row-hit lookup** (`CAM_LOOKUP` with `MC_LU_ROW_HIT`). When the bank's lookup lane holds a row hit and the pair's head is either absent or neither a row hit nor age-exceeded, the lane's entry becomes the candidate (`w_cand_lu`): a column instead of a PRE, FR-FCFS inside the bank. An age-exceeded head is never overtaken, which is the starvation bound. The head-valid term matters: a record can carry `hit` or `age_exceed` with `vld = 0` (a resync, or the plane's streak mask), and must not then block the lane. The lane's hit is the record's (registered row image, one cycle stale); the fire stage re-qualifies it against the live bank timers exactly as it does the head's.
+- **Lane re-take on a lagged store.** The cycle after a column fired from a lookup lane (`r_shadow_lu`, one-hot), the pair takes the lane again if it is valid, otherwise its head, never `head2`: the pop shadow's `head2` can be the entry just fired. This is correct because the lagged lane registered at the fire's edge already excludes the popped slot (`mc_bank_head_records` A/B select, chapter 3). The earlier guard left the pair with no candidate for that cycle, so lane columns issued every other cycle; the re-take took multigen incremental from 0.825 / 0.840 to 0.978 / 0.984 of the per-entry arbiter (pumice TASK-063 tweak 1). With the pop select removed from the lane, the `bank_mix` cells hang on both lagged builds (the mutant check).
+
+| Case (per pair) | `r_shadow` | `r_shadow_lu` | Head record | Lane valid | Candidate |
+|---|---|---|---|---|---|
+| head is a hit or aged | 0 | 0 | valid, and `hit` or `age_exceed` | x | `head` |
+| no lane | 0 | 0 | x | 0 | `head` (possibly invalid) |
+| row-hit lookup | 0 | 0 | invalid, or valid with no hit and not aged | 1 | lane (`w_cand_lu = 1`) |
+| pop shadow (lagged) | 1 | 0 | x | x | `head2` |
+| re-take after a lane column (lagged) | x | 1 | x | 1 | lane |
+| re-take, lane empty | x | 1 | x | 0 | `head` |
+
+: BANK_PICK pair candidate (CAM_LOOKUP with MC_LU_ROW_HIT)
+
+`r_shadow_lu` implies `r_shadow` (both mark the pair that fired last cycle), so the re-take row overrides the pop shadow. `r_shadow_lu` is set only on a lagged build with lookups (`(CAM_LOOKUP != 0) && !EXACT_REC`) when the fired pair's candidate was a lane's (`fub/mc_cmd_arb_bank.sv:2075-2082`). The decision table with its invariants is computed in the pumice signal-contracts workbook.
+
+#### Waveform 4.2: CAM_LOOKUP lane fire and re-take on a lagged store (simulated)
+
+![CAM_LOOKUP lane fire and re-take](../assets/wavedrom/04_cam_lookup_lane_retake.png)
+
+**Source:** [04_cam_lookup_lane_retake.json](../assets/wavedrom/04_cam_lookup_lane_retake.json). Captured from a Verilator run of the real `mc_bank_head_records` (lagged, `CAM_LOOKUP` = `MC_LU_ROW_HIT`), `mc_bank_timers` and `mc_cmd_arb_bank` (`EXACT_REC` 0, `CAM_LOOKUP` 1, `DIR_ADAPT` 1, `CLOSE_ON_DRAIN` 1, tRCD 3, tRP 3) fed by a behavioural CAM; the head and foot of the figure carry the full settings.
+
+Reads to bank 0 arrive at cycles 2-6: slot 0 on row 5, slot 1 on row 7, slots 2-4 on row 5. The ACT of row 5 fires at 6 and the head record shows "s0 hit" from 8; the lane shows s0 from 9, a cycle behind the head's `hit` because it ranks on the held per-slot hit. RD s0 fires at 10 from the head. At 11 the pop shadow (`r_shadow`) makes the candidate `head2` = s1, a miss, so nothing fires; the lane has already moved to s2 (formed without the popped s0), but the override is gated by `!r_shadow`. At 12 the head is "s1 miss", not age-exceeded, and the lane overrides it: RD s2 fires (`w_cand_lu` = 1). At 13 and 14 `r_shadow_lu` re-takes the fresh lane: RD s3, then RDA s4 (auto-precharged, nothing on row 5 behind it). Three lane columns issue on consecutive cycles; before the re-take the pair idled a cycle after each. Row 7 is then opened (ACT at 19) and RDA s1 fires at 23.
+
+#### The adaptive read / write switch (`DIR_ADAPT`)
+
+Without it BANK_PICK turns the bus the moment the current direction has no column pending, or holds a fixed `DIR_HOLD_IDLE`. On pumice's concurrent `col_major_interleaved` cell that rule turned the bus 97 times where the per-entry arbiter turned 10, and a fixed hold of 8 fixed that one cell only. The Micro Architect asked for an adaptive mechanism; `DIR_ADAPT` ports the per-entry arbiter's `RD_PRIO` register and its write-drain watermarks to BANK_PICK (`fub/mc_cmd_arb_bank.sv:261-298`, `:1855-1915`).
+
+The bus leaves the owning direction `r_dir` only when the other side has a live head and one of the terms below holds (`w_adapt_go`). Every term is a flop or a registered compare, so nothing on the fire cone feeds it:
+
+| Term | Register | Set when |
+|---|---|---|
+| owner dry | (records) | no schedulable head of the owner's direction in any bank (`!w_cur_live`) |
+| owner stalled | `r_stalled` | `r_cur_idle >= max(dir_idle_i, turnaround)`: no column of its own for that many cycles; the turnaround is `dir_t_rtw_i` (tRTW) leaving reads, `dir_t_wtr_i` (tWTR) leaving writes, so a drought shorter than the switch would cost is waited out |
+| other side starves | `r_starved` | `dir_starve_i != 0` and `r_oth_wait >= dir_starve_i`: the other side has waited that many cycles with no column of its own |
+| write pressure (reads own) | `r_drain` | the write depth (schedulable `head` + `head2` records over all banks, the same measure on the CAM and the FIFO store) reached `dir_wr_hi_i` (0 = off); it releases at `dir_wr_lo_i` |
+| batch cap (writes own, no pressure) | `r_batch_done` | the write hold reached `dir_batch_max` / the write burst, with no write pressure left |
+
+: DIR_ADAPT switch terms
+
+`r_cur_idle` clears on a turn and on a column fire of the owner's direction; `r_oth_wait` clears on a turn, when the other side has no live head, and on a column fire of the other direction. With `dir_adapt_en_i = 1` the permission replaces the old rule in `w_xdir_ok` and in the direction next state, where a turn needs `w_adapt_go` and a column of the other direction ready (`fub/mc_cmd_arb_bank.sv:1057-1059`, `:1930-1938`). Two branches still come first: a column fire of the other direction turns the bus (unless it is the leftover right after a turn), and the read-priority write-starvation term (`HAS_RD_PRIO`) hands the writes the bus. With `dir_adapt_en_i = 0` the register runs as before.
+
+**The owner's close.** BANK_PICK's precharge courtesy withholds a PRE on a row the other direction's head hits. With the switch alone, concurrent `col_major_interleaved` ran exactly 64 columns per direction and turned 58 times: the injector's 8-burst window wraps to bank 0 after one bank pass, the waiting side has opened bank 0 for its queued hits, and the owner's only heads (banks 0 and 1) are misses on those rows, so the courtesy parked the owner until the stall term turned the bus. `DIR_ADAPT` lets a blocked owner close such a row: `w_own_blk` is set when the owner has had no column of its own for `dir_close_i` cycles while it has a live head, and, with `dir_close_excl_i`, only while it has no column request in any bank; the PRE classify then ignores the courtesy for the owner's pairs (`fub/mc_cmd_arb_bank.sv:757-762`, `:1903-1906`). `dir_close_i = 0` closes at once, as the per-entry arbiter's owner does: 9 turns where the per-entry arbiter turned 10, with read runs of 434-494 columns. One, two or four idle cycles first turned 19 times (0.89 / 0.85 / 0.81x). `dir_close_excl_i` helped windows mixed (0.889 to 0.915) but cost concurrent `col_major_interleaved` 0.980 to 0.933, so it resets off.
+
+| Port | Pumice CSR field | Reset | Meaning |
+|---|---|---|---|
+| `dir_adapt_en_i` | `SCHED_DIR_ADAPT.en` (0x1D0 bit 0) | 1 | 1 = the adaptive switch; 0 = the register as before |
+| `dir_close_excl_i` | `SCHED_DIR_ADAPT.close_excl` (bit 1) | 0 | close only while the owner has no column request anywhere |
+| `dir_close_i` | `SCHED_DIR_ADAPT.close` (bits 7:4) | 0 | own-column drought before a blocked owner may close the other side's row |
+| `dir_wr_hi_i` | `SCHED_DIR_ADAPT.wr_hi` (bits 13:8) | 0 | write depth that forces the writes; 0 = no watermark (pumice runs read priority) |
+| `dir_wr_lo_i` | `SCHED_DIR_ADAPT.wr_lo` (bits 21:16) | 4 | write depth that releases a watermark drain |
+| `dir_idle_i` | `SCHED_DIR_ADAPT.idle` (bits 31:24) | 32 | own-column drought before the switch (at least the turnaround) |
+| `dir_starve_i` | `SCHED_DIR_STARVE.starve` (0x1D4) | 512 | the other side's wait bound; 0 = off |
+
+: DIR_ADAPT ports and the pumice CSRs (resets are the measured recommended values)
+
+The resets are the per-entry arbiter's values (`FR_DIR_IDLE` 32, `FR_WR_STARVE` 512). A `wr_hi` of 12 turned the bus every ~100 cycles on concurrent `col_major_interleaved` (0.69x in the proxy) and cost multigen 0.85x, so the watermark resets off. On the flip-bound test (`test_ddr2_char_perf_dir_flip`: one writer and one reader on the same banks, at most 16 turns per mixed segment, at most one per 8 columns, no same-direction gap over 768 cycles) the per-entry arbiter turns 10 times, BANK_PICK with exact records 11 and with lagged records 9; with `SCHED_DIR_ADAPT.en = 0` it turns 91 times and fails. The switch decision is mapped in the pumice signal-contracts workbook.
+
+#### Waveform 4.3: DIR_ADAPT turn on a stalled owner, then on a dry owner (simulated)
+
+![DIR_ADAPT turn on a stalled owner](../assets/wavedrom/03_dir_adapt_stall_turn.png)
+
+**Source:** [03_dir_adapt_stall_turn.json](../assets/wavedrom/03_dir_adapt_stall_turn.json). The same bench as Waveform 4.2 with `CLOSE_ON_DRAIN` 0, tRP 6, tRCD 6 and runtime `dir_idle_i` 2, `dir_t_rtw_i` 6, `dir_t_wtr_i` 4, `dir_starve_i` 512, `dir_wr_hi_i` 0; the bench ties `twtr_ok` / `trtw_ok` high, so the turnaround appears only through the threshold.
+
+Reads own the bus. RD s0 and RD s1 (bank 0, row 5) fire at 24 and 25 and clear `r_cur_idle`; the next read (slot 2, row 9) is a conflict, so the owner fires a PRE at 27 and then no column. Writes to bank 1 have been live since 25. `r_cur_idle` counts to 6 at 32; the threshold is max(`dir_idle_i` 2, tRTW 6) = 6, so `r_stalled` rises at 33 and `w_adapt_go` with it (the other side has a column ready). The owner's ACT of row 9 still fires at 33. `r_dir` turns to writes at 34; WR s0 and WR s1 fire at 34 and 35 (threshold now tWTR 4). The write queue empties, the owner is dry from 37 (`w_cur_live` low, one cycle of record lag), and when the read column is ready after tRCD the bus turns back at 39 and RD s2 fires. Because `r_stalled` is a register of last cycle's count, it stays high for one cycle after the owner resumes; at 25 it caused no turn only because no write column was ready that cycle. The lag is the design's (every term is a flop or a registered compare).
 
 ## 9. Page-policy context
 
 The auto-precharge decision is `w_ap = (page_policy_i == PAGE_POLICY_CLOSE)` unless the runtime engine is enabled, in which case it is per-bank via `ap_close_i[b]`; both fold into the per-bank vector `w_ap_bank` (`fub/mc_cmd_arb_frfcfs.sv:446-454`). `PAGE_POLICY_HAPPY_HYBRID` was retired on 2026-08-25 and is no longer in `page_policy_e`: encoding `2'h2` is unnamed, and both cores test only `== PAGE_POLICY_CLOSE`, so `2'h2` gives no build-policy auto-precharge, the same as OPEN (`includes/mc_common_pkg.sv:97-105`; `fub/mc_cmd_arb_frfcfs.sv:448`; `fub/mc_cmd_arb_bank.sv:1118`, `1568`). The one difference is FR-FCFS `AP_DRAIN_OPEN`, which tests `== PAGE_POLICY_OPEN` exactly (`fub/mc_cmd_arb_frfcfs.sv:1089`); pumice builds it 0. With `HAS_PAGE_POLICY=1` the built-in `mc_page_policy` child supplies the AP-mode enable, per-bank close, and timeout-PRE controls; with it at 0 they come from `ap_mode_en_i`, `ap_close_i`, `timeout_pre_req_i`, and `timeout_pre_bank_i`.
 
-On the FR-FCFS core that is the policy's part of the decision. `CLOSE_ON_DRAIN`, `AP_ON_CONFLICT` and the same-row sibling demotion decide which column carries the AP (section 8.2).
+**Open-row demand and `DEMAND_PIPE`.** The page policy's idle-timeout close is vetoed for a bank that still has queued demand for its open row (`w_open_row_demand`, registered once as `r_open_row_demand` before it reaches the policy). On BANK_PICK the demand is the head records' `hit` bits (`g_demand_rec`). On the per-entry arbiter it is every entry's row compared against its bank's open row (or the held hit with `ROW_HIT_HELD`) and OR-reduced per bank (`g_demand_vec`), a fan-out of the open-row image to 2 x `NUM_ENTRIES` compares in one cycle. With the per-AXI-ID return ring that cone became the pumice 75 MHz board build's worst path (+0.009 ns). `DEMAND_PIPE = 1` registers the per-entry demand bits together with their bank, then ORs them per bank, so the veto is two cycles old instead of one, which is as good for an idle timer (`macro/mc_scheduler_plane.sv:596-656`). Pumice builds it (round 7): the default bitstream closed at +0.169 ns, then +0.111 ns with the ring's release a cycle sooner, and the proxy is cycle-identical to the build without it on every cell. The default is 0, bit-identical; it has no effect on a BANK_PICK build.
+
+On the per-entry arbiter that is the policy's part of the decision. `CLOSE_ON_DRAIN`, `AP_ON_CONFLICT` and the same-row sibling demotion decide which column carries the AP (section 8.2).
 
 ## 10. P1 init accept/ack gating
 
