@@ -68,6 +68,13 @@ Both splitters emit an aggregation sideband: `m_ax_agg` is high when the host co
 5. **`RET_BYPASS` keeps the order.** A return beat is written into the output skid directly only when it is the beat the fetch pointer would read next (its ticket is the fetch slot, its beat the fetch beat, the slot not a shadow), no BRAM beat enters the skid that cycle, and the skid has room. It advances the fetch pointer exactly as a fetch does, and the BRAM write still happens, so a beat that misses the bypass is fetched as before. Drain-valid lands one cycle after the return instead of three.
 6. **`RET_FALLTHRU` keeps it too.** With `RET_BYPASS`, a bypass beat that finds the output skid empty is also offered on the drain port in its own cycle; if the drain takes it, it never enters the skid, otherwise it is written as a plain bypass beat. Its room term is the skid credits alone, so the drain handshake never feeds the condition that drives it. Drain-valid lands in the return cycle.
 
+These rules are the module default (`PER_ID = 0`, the plane's `RD_PER_ID = 0`), which granite, gabbro and scoria build. With `PER_ID = 1` (`mc_rd_return_ring_id`; pumice's default since TASK-063 round 7) allocation and the issue-order fill are unchanged, but a read is released as soon as its data is complete and every OLDER read of its AXI ID has been released:
+
+- **Per-ID order is exact**, and so is the order of one burst's sub-reads (same ID, consecutive tickets).
+- **Sub-reads of reads with different IDs may interleave on R** (AXI4 allows read data of different IDs to interleave); one sub-read's beats stay contiguous, and `RLAST` rides each burst's last sub-read. The no-interleave property above holds only with `PER_ID = 0`.
+- `mc_rd_intake` (`RD_PER_ID`) frames R from the per-read metadata the ring drains with each beat; the AR-order FIFO is not used. Needs `HAS_SNARF = 0`; `RET_BYPASS` / `RET_FALLTHRU` are not built in this mode.
+- Slots free out of order; the head advances over consumed slots.
+
 The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwidth ceiling: with the CAM holding reads for the full DRAM round trip, eight entries over a ~27-cycle round trip bounded board reads to about 180 MB/s; the ring fix took board reads to ~572 MB/s (`research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/ch02_blocks/22_rd_return_ring.md:34-44`, inherited from the pumice measured history).
 
 ## Parameters

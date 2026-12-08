@@ -618,6 +618,13 @@ _SNAP = [
     ("ring.r_tail", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "r_tail")),
     ("ring.r_occ", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "r_occ")),
     ("ring.iq_rd_valid", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "w_iq_rd_valid")),
+    # the per-AXI-id ring (RD_PER_ID, pumice's default since TASK-063 round 7):
+    # the AR-order logic above is then tied off and reads 0, this is the live one
+    ("ring_id.r_head", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "r_head")),
+    ("ring_id.r_tail", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "r_tail")),
+    ("ring_id.r_occ", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "r_occ")),
+    ("ring_id.iq_rd_valid", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "w_iq_rd_valid")),
+    ("ring_id.r_pend", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "r_pend")),
     ("aligner.r_outstanding", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_outstanding")),
     ("aligner.r_credit", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_credit")),
     ("aligner.r_rcnt", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_rcnt")),

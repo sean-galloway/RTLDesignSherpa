@@ -173,6 +173,15 @@ module mc_scheduler_plane
     // switch (dry / stalled-past-turnaround / starving / write watermarks),
     // thresholds on the dir_* ports below. BANK_PICK only. 0 = bit-identical.
     parameter bit DIR_ADAPT = 1'b0,
+    // DEMAND_PIPE (pumice TASK-063 round 7): the per-entry open-row demand
+    // vector (the page policy's idle-timeout veto, FR-FCFS core) takes one
+    // more register stage -- per-entry "wants its bank's open row" bits with
+    // their bank, then the per-bank OR. The open-row image fanned out to every
+    // entry's 13-bit row compare and OR-reduced per bank in one cycle: the
+    // pumice 75 MHz board build's worst path (+0.009 ns with the per-id ring,
+    // +0.037 without). A two-cycle-old veto is as good as one for an idle
+    // timer. 0 = as before, bit-identical.
+    parameter bit DEMAND_PIPE = 1'b0,
     parameter bit HAS_CMD_HISTORY    = 1'b0,
     // refresh feature reduction (passed to mc_xddr2_refresh_ctrl)
     parameter bit REF_HAS_POSTPONE    = 1'b1,
@@ -586,6 +595,39 @@ module mc_scheduler_plane
         end
     end else begin : g_demand_vec
         assign w_demand = |rd_sch_valid_i || |wr_sch_valid_i;
+        // per entry: this entry's column wants its bank's open row
+        logic [NUM_ENTRIES-1:0] w_rd_edem, w_wr_edem;
+        always_comb begin
+            for (int e = 0; e < NUM_ENTRIES; e++) begin
+                automatic logic [BKW-1:0]       rb = rd_sch_bank_i[e*BKW +: BKW];
+                automatic logic [BKW-1:0]       wb = wr_sch_bank_i[e*BKW +: BKW];
+                automatic logic [ROW_WIDTH-1:0] rr = rd_sch_row_i[e*ROW_WIDTH +: ROW_WIDTH];
+                automatic logic [ROW_WIDTH-1:0] wrw = wr_sch_row_i[e*ROW_WIDTH +: ROW_WIDTH];
+                w_rd_edem[e] = rd_sch_valid_i[e] && (ROW_HIT_HELD_EFF ? w_rd_hit_next[e]
+                        : (w_bank_row_active[0][rb] && (rr == w_bank_open_row[0][rb])));
+                w_wr_edem[e] = (wr_sch_valid_i[e] || wr_sch_pend_i[e]) && (ROW_HIT_HELD_EFF ? w_wr_hit_next[e]
+                        : (w_bank_row_active[0][wb] && (wrw == w_bank_open_row[0][wb])));
+            end
+        end
+        if (DEMAND_PIPE) begin : g_demand_pipe
+            logic [NUM_ENTRIES-1:0]     r_rd_edem, r_wr_edem;
+            logic [NUM_ENTRIES*BKW-1:0] r_rd_ebank, r_wr_ebank;
+            `ALWAYS_FF_RST(aclk, aresetn,
+                if (`RST_ASSERTED(aresetn)) begin
+                    r_rd_edem <= '0; r_wr_edem <= '0; r_rd_ebank <= '0; r_wr_ebank <= '0;
+                end else begin
+                    r_rd_edem <= w_rd_edem; r_wr_edem <= w_wr_edem;
+                    r_rd_ebank <= rd_sch_bank_i; r_wr_ebank <= wr_sch_bank_i;
+                end
+            )
+            always_comb begin
+                w_open_row_demand = '0;
+                for (int e = 0; e < NUM_ENTRIES; e++) begin
+                    if (r_rd_edem[e]) w_open_row_demand[r_rd_ebank[e*BKW +: BKW]] = 1'b1;
+                    if (r_wr_edem[e]) w_open_row_demand[r_wr_ebank[e*BKW +: BKW]] = 1'b1;
+                end
+            end
+        end else begin : g_demand_direct
         always_comb begin
             w_open_row_demand = '0;
             for (int e = 0; e < NUM_ENTRIES; e++) begin
@@ -608,6 +650,8 @@ module mc_scheduler_plane
                         : (w_bank_row_active[0][wb] && (wrw == w_bank_open_row[0][wb]))))
                     w_open_row_demand[wb] = 1'b1;
             end
+        end
+            wire _unused_edem = &{1'b0, w_rd_edem, w_wr_edem};
         end
     end endgenerate
 

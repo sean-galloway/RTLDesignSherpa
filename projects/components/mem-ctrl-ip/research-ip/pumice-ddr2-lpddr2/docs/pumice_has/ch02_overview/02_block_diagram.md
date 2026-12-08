@@ -43,8 +43,12 @@ scheduler or training wrapper any more. The `mc_dfi_2p1_plane` (common-ip) cross
 controller-to-PHY clock boundary and formats the chosen command into DFI v2.1
 wires, while its write serializer and read aligner move write beats out and
 return read beats in alignment with the scheduled commands. Returned read data
-lands in `mc_rd_return_ring` by ticket in issue order and drains to the AXI R
-channel in AR order. `pumice_top`
+lands in `mc_rd_return_ring` by ticket in issue order and leaves on the AXI R
+channel as soon as it is complete and every older read of its AXI ID has left
+(per-ID order, `RD_PER_ID = 1`, the default since TASK-063 round 7; reads of
+different IDs may interleave on R at DRAM-burst granularity -- AXI4-legal).
+With `RD_PER_ID = 0` (and in the snarf research configuration) the ring drains
+in AR order and R never interleaves. `pumice_top`
 instantiates `pumice_core` (these five planes) plus the PeakRDL `pumice_csr`
 block that drives all configuration by name.
 
@@ -93,8 +97,10 @@ the pumice-specific wrappers and children are covered in the pumice MAS
 5. The read-command CAM entry was freed at issue; the read's ticket (a
    `mc_rd_return_ring` slot handed out at insert, in AR order) follows it.
    Returned beats land in the ticket's slot in issue order, and the ring
-   drains its head in AR order into `mc_rd_intake`, which drives the R
-   channel with the original AXI ID.
+   releases each read once its data is complete and every older read of its
+   AXI ID has been released (`RD_PER_ID = 1`, the default; AR order with
+   `RD_PER_ID = 0`), into `mc_rd_intake`, which drives the R channel with the
+   original AXI ID and RLAST from the metadata drained with the read.
 
 **Refresh path:**
 1. `refresh_ctrl`'s tREFI counter elapses, incrementing the

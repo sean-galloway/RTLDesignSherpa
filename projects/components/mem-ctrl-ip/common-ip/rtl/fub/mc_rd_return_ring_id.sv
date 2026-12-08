@@ -44,9 +44,13 @@
 //          rides the burst's last sub-read (mc_rd_intake RD_PER_ID). AXI4
 //          allows read data of different ids to interleave; the char
 //          harness's reader matches by RID (rtl/amba BUG-043).
+//          Data complete: a slot counts as complete from the cycle its LAST
+//          beat is written (registered terms only), so it can be chosen at
+//          the edge the data lands and fetch the cycle after (round 7).
 //          Free: the drain marks a slot done when its last beat is consumed;
-//          the head advances over done slots (one a cycle) and the occupancy
-//          (head .. tail) gates allocation as before.
+//          the head advances over done slots (one a cycle) -- in the same
+//          cycle when the head's own last beat is consumed (round 7) -- and
+//          the occupancy (head .. tail) gates allocation as before.
 //
 //          Not built: RET_BYPASS / RET_FALLTHRU (pumice builds neither).
 //          MERGE_MARK_REG is supported.
@@ -139,12 +143,22 @@ module mc_rd_return_ring_id #(
 
     // ---- the choice: oldest eligible slot, from registers ------------------
     // A shadow's data is its source's.
+    logic          w_iq_wr_ready, w_iq_rd_valid, w_iq_rd_ready;
+    logic [TW-1:0] w_iq_rd_ticket;
+    logic          w_ret_fire;
     logic [DEPTH-1:0] w_rdy, w_elig;
     logic             w_sel_vld;
     logic [TW-1:0]    w_sel;
     always_comb begin
         for (int i = 0; i < DEPTH; i++) begin
-            w_rdy[i]  = r_shadow[i] ? r_ready[r_src[i]] : r_ready[i];
+            // ready from the cycle its LAST beat is being written (round 7):
+            // the choice then lands in r_fptr at the edge the data is
+            // complete and the fetch starts that cycle -- a cycle sooner
+            // than waiting for r_ready, from registers only (the BRAM read
+            // issued that cycle sees the beat written at the edge before).
+            // A shadow waits for its source's flag as before.
+            w_rdy[i]  = r_shadow[i] ? r_ready[r_src[i]]
+                      : (r_ready[i] || (w_ret_fire && dfi_ret_last_i && (w_iq_rd_ticket == TW'(i))));
             w_elig[i] = r_pend[i] && w_rdy[i] && !r_pnew[i]
                      && !(r_pred_vld[i] && !(r_tk_vld && (r_pred[i] == r_tk)));
         end
@@ -198,8 +212,6 @@ module mc_rd_return_ring_id #(
     assign w_pred_live = w_pred_vld;   // a predecessor chosen this cycle is cleared by next edge's broadcast
 
     // ---- issue-order ticket FIFO and return fill (as mc_rd_return_ring) ----
-    logic          w_iq_wr_ready, w_iq_rd_valid, w_iq_rd_ready;
-    logic [TW-1:0] w_iq_rd_ticket;
     assign issue_ready_o = w_iq_wr_ready;
 
     gaxi_fifo_sync #(.DATA_WIDTH(TW), .DEPTH(DEPTH)) u_issue_q (
@@ -215,7 +227,6 @@ module mc_rd_return_ring_id #(
     );
 
     logic [BCW-1:0] r_ret_beat;
-    logic           w_ret_fire;
     assign dfi_ret_ready_o = w_iq_rd_valid;
     assign w_ret_fire      = dfi_ret_valid_i && dfi_ret_ready_o;
     assign w_iq_rd_ready   = w_ret_fire && dfi_ret_last_i;
@@ -273,7 +284,8 @@ module mc_rd_return_ring_id #(
 
     // the head advances over done slots, one a cycle
     logic w_head_adv;
-    assign w_head_adv = !w_empty && r_done[r_head];
+    // ... or in the very cycle the head's last beat is consumed (round 7)
+    assign w_head_adv = !w_empty && (r_done[r_head] || (w_free_slot_vld && (w_free_slot == r_head)));
 
     assign occ_o  = r_occ;
     assign busy_o = !w_empty || w_iq_rd_valid || (r_sk_cnt != 2'd0) || r_if_valid;

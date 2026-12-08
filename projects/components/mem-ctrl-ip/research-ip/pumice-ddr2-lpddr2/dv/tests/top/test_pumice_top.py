@@ -1832,7 +1832,7 @@ def test_pumice_top_concurrent_rw(request, geom, rd_gap, rdlat, trefi, depth):
          params_over=params)
 
 
-# pumice TASK-063 round 6: the read return released in order PER AXI ID
+# pumice TASK-063 round 6 (the default since round 7): the read return released in order PER AXI ID
 # (RD_PER_ID, mc_rd_return_ring_id). A returned read leaves as soon as every
 # older read of its id has left, so reads -- and, on a geometry where a burst
 # is several DRAM bursts, the sub-reads of different ids -- reach R out of AR
@@ -1845,7 +1845,11 @@ def test_pumice_top_concurrent_rw(request, geom, rd_gap, rdlat, trefi, depth):
 _PER_ID_TYPES = ["random_soak", "wr_rd_ooo_multi_id", "wr_rd_b2b_multi", "workload_mix"]
 _PER_ID_CORES = {"per_entry": {},
                  "bank_pick": {"HEAD_REC_STORE": "1", "HEAD_REC_EXACT": "0"},
-                 "combiner":  {"RD_MERGE_EN": "1"}}
+                 "combiner":  {"RD_MERGE_EN": "1"},
+                 # the AR-order ring (RD_PER_ID = 0): pumice's research
+                 # configuration and granite / gabbro run it, so the same
+                 # cells keep it covered now that pumice defaults to per-id
+                 "ar_order":  {"RD_PER_ID": "0"}}
 
 
 @pytest.mark.parametrize("test_type", _PER_ID_TYPES)

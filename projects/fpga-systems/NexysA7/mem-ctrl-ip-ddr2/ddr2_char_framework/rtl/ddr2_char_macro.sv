@@ -120,7 +120,7 @@ module ddr2_char_macro
     // was NOT threaded through here until 2026-09-10, so every board build ran
     // the controller default whatever this file said.
     parameter int RD_RET_DEPTH     = 32,
-    parameter bit RD_PER_ID        = 1'b0,  // pumice TASK-063 round 5: read return per AXI id
+    parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
     parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
     parameter int W_BUF_DEPTH      = 128,

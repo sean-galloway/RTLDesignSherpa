@@ -76,6 +76,17 @@ equal streaming bandwidth. That is the deliberate research-controller trade.
    counted those closes as conflict MISSES. Any "the policy is not it" claim
    needs the ACT count with `TEST_TR_INIT=0` beside it.
 
+7. **R interleaves across ids by default (TASK-063 round 7).** `RD_PER_ID`
+   defaults to `!HAS_SNARF`: the read return ring releases a read as soon as
+   its data is back and every older read of its AXI id has left, so DRAM-burst
+   sub-reads of DIFFERENT ids interleave on R (AXI4-legal; same-id order and
+   each burst's order are exact). Anything that assumes AR-order, uninterleaved
+   R from pumice is wrong at the default: use an id-matched reader (the char
+   harness's hash mode, the golden `_wr_rd_check`). The AR-order ring's
+   internals (`u_rd_ring.r_head` ...) are tied off and read 0; the live ring is
+   `u_rd_ring.g_per_id.u_id`. `RD_PER_ID = 0` (and the snarf research
+   configuration) restores the AR-order ring and the no-interleave R.
+
 ## Scheduler shape
 
 Two pick cores behind `pumice_core`'s `SCHED_CORE` parameter (mc_common_pkg

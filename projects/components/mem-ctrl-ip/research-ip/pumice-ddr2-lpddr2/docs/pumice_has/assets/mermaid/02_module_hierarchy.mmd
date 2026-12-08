@@ -19,7 +19,7 @@ graph TD
 
     axi --> wr_intake["mc_wr_intake<br/><i>axi4_slave_wr + AW-meta FIFO + wr-data FIFO + mc_addr_mapper</i>"]
     axi --> rd_intake["mc_rd_intake<br/><i>axi4_slave_rd + mc_addr_mapper + snarf probe</i>"]
-    axi --> rd_ring["mc_rd_return_ring<br/><i>read return in AR order</i>"]
+    axi --> rd_ring["mc_rd_return_ring<br/><i>read return, per-ID order (RD_PER_ID)</i>"]
 
     stor --> wr_data_cam["mc_wr_data_cam<br/><i>WR CAM + wr-data SRAM; fill/commit-drain/snarf</i>"]
     stor --> rd_cmd_cam["mc_rd_cmd_cam<br/><i>RD CAM + rd SRAM; return-fill/drain</i>"]

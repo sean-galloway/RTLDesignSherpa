@@ -19,6 +19,7 @@ cover: smtbmc bitwuzla
 read_verilog -formal ring_id_flat.v
 read -formal -sv formal_rd_return_ring_id.sv
 prep -top formal_rd_return_ring_id
+memory_map
 
 [files]
 formal_rd_return_ring_id.sv

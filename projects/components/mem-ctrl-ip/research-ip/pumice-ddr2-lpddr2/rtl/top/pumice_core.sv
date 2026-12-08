@@ -57,7 +57,6 @@ module pumice_core
     parameter int NUM_ENTRIES    = 16,   // per direction (MC-031)
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // reads in flight (return ring), power of 2
-    parameter bit RD_PER_ID      = 1'b0,  // pumice TASK-063 round 5: read return released in order per AXI id (mc_axi4_plane)
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
     parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
     // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK = the per-bank
@@ -149,6 +148,7 @@ module pumice_core
     // on so the research configuration is unchanged; the board build turns
     // them off with PUMICE_FPGA_SKU.
     parameter bit HAS_SNARF   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
     parameter bit NARROW_EN   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // 0 on the FPGA SKU: the SCHED_POLICY pick knobs fold to their reset values (MC-009 c)
     parameter bit RD_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // read combining in the rd CAM: two reads of one unissued DRAM burst issue once, the ring returns it twice (pumice TASK-060)
@@ -1085,6 +1085,7 @@ module pumice_core
         .DIR_OWNS_ROWS     (BANK_DIR_OWNS_ROWS),   // not taken: the adaptive switch's blocked-owner close replaces it
         .DIR_HOLD_IDLE     (BANK_DIR_HOLD_IDLE),
         .DIR_ADAPT         (BP_DIR_ADAPT),     // pumice TASK-063
+        .DEMAND_PIPE       (1'b1),             // pumice TASK-063 round 7: the open-row demand veto one stage later (75 MHz)
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
         .AP_GUARD_SAME_ROW (AP_GUARD_SAME_ROW),

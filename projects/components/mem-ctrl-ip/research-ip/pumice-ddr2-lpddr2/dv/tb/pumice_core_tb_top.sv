@@ -38,6 +38,7 @@ module pumice_core_tb_top
     parameter bit BANK_MC034     = 1'b0, // -G from DV: BANK_PICK with the memory-controllers MC-034 knobs on
     parameter int BANK_CAM_DEPTH = 0,
     parameter bit HEAD_REC_STORE = 1'b0, // -G from DV: the head-record CAM store (pumice TASK-063; forces BANK_PICK)
+    parameter bit RD_PER_ID      = 1'b1, // -G from DV: read return per AXI id (pumice's default since TASK-063 round 7; 0 = the AR-order ring)
     parameter int CAM_LOOKUP     = 1,    // -G from DV: its CAM lookup mask (mc_common_pkg MC_LU_*)
     parameter bit HEAD_REC_EXACT = 1'b1, // -G from DV: exact (1) or lagged (0) records on the pooled store    // -G from DV: the per-bank CAM store, N slots per bank (memory-controllers MC-034); 0 = the pooled CAM store
     // -G from DV (PUMICE_FPGA_SKU=1): the board SKU's build knobs, all off there (memory-controllers MC-006)
@@ -203,6 +204,7 @@ module pumice_core_tb_top
         .BANK_RD_PRIO(BANK_MC034),
         .BANK_CAM_DEPTH(BANK_CAM_DEPTH),
         .HEAD_REC_STORE(HEAD_REC_STORE),
+        .RD_PER_ID(RD_PER_ID),
         .HEAD_REC_EXACT(HEAD_REC_EXACT),
         .CAM_LOOKUP    (mc_common_pkg::MC_LU_N'(CAM_LOOKUP)),
         .WR_MERGE_EN   (WR_MERGE_EN),

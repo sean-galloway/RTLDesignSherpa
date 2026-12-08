@@ -15,7 +15,7 @@ digraph pumice_whole_unit {
     axi_rd [label="AXI Read Channel\n(AR in / R out)", fillcolor="white", group=R, style="rounded,filled", fillcolor="#E2EFDA"];
 
     wr_pkt [label="Write Request Packetizer\nmc_axi4_plane - mc_wr_splitter + mc_wr_intake\n(address map: mc_addr_mapper)", group=W, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    rd_pkt [label="Read Request Packetizer + R Return\nmc_axi4_plane - mc_axi_burst_chopper + mc_rd_intake\n(address map, snarf probe, R in AR order)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    rd_pkt [label="Read Request Packetizer + R Return\nmc_axi4_plane - mc_axi_burst_chopper + mc_rd_intake\n(address map, snarf probe, R in per-ID order)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
     cfg    [label="Configuration Registers\npumice_csr (PeakRDL)\nsideband config to all planes", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     wr_pool [label="DDR Write Command Pool + Write Data Buffer\nmc_storage_plane - mc_wr_data_cam", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
@@ -88,7 +88,7 @@ mc_dfi_cdc (the one ctl_clk / dfi_clk crossing) + mc_dfi_cmd_path
     // ---- read return: up the right edge ----
     rbuf -> s_rd [dir=back, xlabel="Read data\n(issue order)"];
     s_rd -> dfi  [dir=none];
-    rd_pkt -> rbuf [dir=back, xlabel="drain\n(AR order)"];
+    rd_pkt -> rbuf [dir=back, xlabel="drain\n(per-ID order)"];
 
     // ---- ranks ----
     { rank=same; axi_wr; axi_rd; }

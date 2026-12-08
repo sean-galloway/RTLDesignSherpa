@@ -681,6 +681,145 @@ BANK_PICK build. (3) Single-id streams keep their BANK_PICK wait (same-id
 out-of-order issue), which only an issue-side rule removes, at a bandwidth
 cost measured here as 0.29x.
 
+## Round 7: the per-id return ring becomes pumice's default (2026-12-08)
+
+> Micro Architect, 2026-12-07: approved making `RD_PER_ID = 1` the pumice
+> default; interleaving ids on R is legal AXI4.
+
+**Default.** `RD_PER_ID = !HAS_SNARF` in `pumice_core`, `pumice_top`,
+`pumice_top_geared`, `ddr2_char_macro`, `ddr2_char_harness` and
+`ddr2_char_uart_tb_top` (so `TEST_RD_PER_ID` / `PUMICE_RD_PER_ID` unset =
+per-id; `=0` = the AR-order ring); `pumice_top_csr_tb_top` 1. Derived rather
+than a bare 1 so the research configuration (`HAS_SNARF = 1`) keeps the
+AR-order ring with no change; an explicit `RD_PER_ID = 1` with snarf still
+hits `mc_rd_intake`'s `$error`. Granite, gabbro and scoria never pass it.
+
+**Timing.** The default board build (the per-entry arbiter) with the per-id
+ring closed at +0.009 ns; its worst paths were NOT the ring but the
+scheduler plane's open-row demand vector (the page policy's idle-timeout
+veto: the open-row image fanned out to 32 entry row compares and OR-reduced
+per bank in one cycle, 14-16 levels). Fix: `mc_scheduler_plane`
+`DEMAND_PIPE` (default 0; pumice 1) -- per-entry demand bits with their
+bank registered, then the per-bank OR (a two-cycle-old veto for an idle
+timer). Proxy: cycle-identical to the per-entry baseline on the full set
+(every cell 1.000, turns identical, 0 mismatched).
+
+| build (75 MHz, Nexys A7, the default pumice SKU = per-entry arbiter) | WNS / WHS (ns) | LUT / FF |
+|---|---|---|
+| fr38 (committed default, AR-order ring) | +0.037 / +0.018 | 44,392 / 34,714 |
+| fr38 + per-id ring (round 6) | +0.009 / +0.010 | -- |
+| **fr38r7: per-id ring default + `DEMAND_PIPE`** | **+0.169 / +0.011** | see below |
+
+The remaining worst paths are inside the per-entry arbiter (the column pick
+registers `wr_col_f` / `wr_col_row` into the per-entry column requests
+`r_rd_col_q` / `r_wr_col_q`), at +0.169 .. +0.29.
+
+**On the 0.2 ns budget**: `build-perf/fpga/constraints/ddr2_char_top.xdc`
+already carries it -- `set_clock_uncertainty -setup 0.200` on the sys clock,
+with the Micro Architect's 2026-11-08 rule in the comment: a report is
+"closed" only when WNS >= 0 UNDER this uncertainty (the path reports show
+0.286 ns of clock uncertainty: the 0.2 ns budget plus jitter). By that
+definition every build above is inside the budget and fr38r7 has 0.169 ns
+of margin on top of it; reading the budget as WNS >= 0.2 on the report
+counts the spread twice. The Micro Architect's call which reading holds.
+
+Proxy, the new default (per-entry arbiter + per-id ring + `DEMAND_PIPE`),
+return -> R median / p95: windows random 6 / 7 (was 9 / 10), mixed 6 / 7
+(5 / 13), single-id concurrent col_major_interleaved 8 / 9 (7 / 8);
+bandwidth 1.000 on every cell of the full set.
+
+Equivalence (Yosys, committed HEAD against the new RTL at default
+parameters): `mc_scheduler_plane` on the BANK_PICK core (granite, gabbro)
+12,517 / 12,517 cells and on the per-entry core (scoria) 7,585 / 7,585
+(the init sequencer off and the unchanged `mc_cmd_arb_frfcfs` black-boxed
+on both sides: sv2v / Yosys cannot read them). The ring and intake are
+unchanged since round 6 (proven then).
+
+Tests at the new default: `test_ddr2_char_perf`'s hang snapshot also reads
+the per-id core (`u_rd_ring.g_per_id.u_id.*`; the AR-order fields read 0
+when it is built); `test_pumice_top_rd_per_id` gains an `ar_order` variant
+(`RD_PER_ID = 0`) so pumice keeps covering the AR-order ring; every other
+pumice test now runs the per-id ring. Docs: pumice HAS (block diagram, AXI
+front end, the two diagram sources -- the rendered SVG / PDF not
+regenerated), common MAS (the `PER_ID` section of the ring's ordering
+contract), pumice CLAUDE.md (trap 7).
+
+### Round 7, second pass: the read in-flight cell (2026-12-08)
+
+The first pumice gate at the new default failed one cell:
+`test_pumice_core_perf_read_inflight` (200-cycle strict DFI read latency,
+page-hit stream, b2b sink) measured 0.84 beats/cycle against its 0.85
+Little's-law floor; the same cell on the AR-order ring passes (the core TB
+gained a `RD_PER_ID` parameter, default 1, to run it both ways). The floor
+was not touched. Mechanism: the per-id ring held each read's slot two
+cycles longer than the AR-order ring did -- a slot became choosable only
+the cycle after its last beat landed (`r_ready`), and the head advanced over
+it only the cycle after its last beat drained (`r_done`). With the issue
+window bounded by ring occupancy, that is fewer reads in flight.
+
+| variant | in-flight cell | 75 MHz WNS / WHS (ns) | kept |
+|---|---|---|---|
+| r7 first cut (round-6 ring) | 0.84, FAIL | +0.169 / +0.011 | -- |
+| same-cycle fetch on idle (`w_cur` = in-progress slot or this cycle's choice) + same-cycle head free | PASS | +0.052: the choice drives the BRAM read address in one cycle (`r_tk` -> `r_mem` ADDRARDADDR, the six worst paths) | rejected (timing) |
+| same-cycle head free only | 0.85 vs 0.85 floor, FAIL (rounding) | -- | rejected |
+| **same-cycle head free + data-complete from the cycle the last beat is WRITTEN (registered terms only: `w_ret_fire && dfi_ret_last_i && issue-queue ticket == i`)** | **PASS** | **+0.111 / +0.011** | **yes** |
+
+The kept form chooses a slot at the edge its data lands and fetches the
+cycle after: the BRAM read sees the beat written at the edge before. Its
+own new path (issue-queue read pointer -> `r_fptr`) has +0.134 ns of slack;
+the worst paths are back in the per-entry arbiter and the page policy. The
++0.111 ns is on top of the 0.2 ns `set_clock_uncertainty` in the XDC (see
+the budget note above).
+
+Final default bitstream: `ddr2_char_pumice_sku75_fr38r7c_2026-12-08.bit`
+(47,432 LUT / 39,388 FF; fr38 44,392 / 34,714: +3,040 LUT / +4,674 FF for
+the per-id ring and `DEMAND_PIPE`). The intermediate fr38r7 / fr38r7b
+bitstreams were deleted (superseded, never board-run).
+
+Proxy, final RTL: return -> R median / p95 windows random 5 / 6, mixed
+5 / 6, single-id concurrent col_major_interleaved 7 / 8 (the first cut:
+6 / 7, 6 / 7, 8 / 9; head-of-line 2 -> 1 cycle, the 4-cycle fetch->R floor
+unchanged); bandwidth 1.000 on every cell of windows / concurrent /
+multigen against the first cut (itself 1.000 against the per-entry
+AR-order baseline), 0 mismatched.
+
+Board (Nexys A7, 75 MHz, same `--txn-scale` and level cache as fr38r),
+fr38r7c against fr38r, 8 profiles: every 1.000, half_threads 1.000,
+concurrent 1.000, multigen 1.000, windows 1.000, half_burst 1.000,
+half_burst8 1.000 (min 0.992), half_gap 1.000; ALL 189 cells 1.000,
+189 / 189 integrity ok, 0 txn mismatches. CSVs in
+`ddr2-characterization/char_results/csv/char_pumice_sku75fr38r7c_*_2026-12-08.csv`.
+(A first attempt programmed a mistyped bitstream tag, failed to program
+and ran on the previous FPGA image; it was discarded and the runner now
+aborts when programming fails.)
+
+Formal, `mc_rd_return_ring_id` on the final RTL: cover PASS (step 8, was
+9); BMC holds through step 20 (round 6's depth; step 21 was in progress
+when the 60-minute box hit under full machine load); the same-id release
+mutant fails at step 8. The `.sby` gained `memory_map` (the earlier ring
+form tripped a smt2 logic-loop report on the `r_src` memory without it).
+
+Regressions from clean, final RTL:
+
+| suite | result |
+|---|---|
+| pumice run-all-gate | top 278 + 4 skipped, macro 39, fub 32, phy 16 + 2 skipped; 0 reruns |
+| pumice run-all-func | top 302 + 4 skipped (default and board geometry), macro 78, fub 32, phy 32 + 4 skipped; 0 reruns |
+| `test_pumice_top_rd_per_id` (func) | 32 passed (4 types x 4 cores incl. `ar_order` x 2 geometries) |
+| common-ip fub / macro, func | 141 / 55 + 6 xfail |
+| gabbro gate / granite gate | 5 / 21 + 5 skipped + 1 xfail |
+| ddr2-char gate | 224 passed, 5 skipped, 2 xfail, 0 reruns |
+
+Formal suite, once at the end (final RTL): `mc_rd_return_ring` prove / data
+/ cover PASS; `mc_rd_cmd_cam` prove, cover, prove_bank, cover_bank PASS
+(its bounded twin `prove_bmc` hit the 45-minute box; the unbounded `prove`
+passed); `mc_head_rec_store` prove / bmc / cover PASS; `mc_cmd_arb_bank`
+equiv, equiv_n4, cover, dual, dual_mc034, zq, dual_cover, rdprio,
+rdprio_cover and **restart** all PASS -- restart, the known pre-existing
+failure in the round-4..6 runs, now passes (round 7 does not touch
+`mc_cmd_arb_bank`; it was fixed elsewhere). `mc_rd_return_ring_id` as
+above.
+
 ## Budget-product notes (Micro Architect roadmap, 2026-12-07; notes only)
 
 What a single-threaded store under the same BANK_PICK would drop, from this
@@ -754,3 +893,7 @@ TB / host regmap copy `dv/tbclasses/pumice_regmap.py` re-synced; read-only so
   built. Final bitstream hrcam13 +0.386 ns; board 0.995 vs fr38, 189 / 189
   clean. Regressions, formal, CSR parity, ddr2-char gate (224 / 5 / 2 xfail,
   0 reruns) and the flip test (3 / 3) all pass on the final RTL. Not committed.
+- 2026-12-08: round 7. `RD_PER_ID = !HAS_SNARF` default, `DEMAND_PIPE`,
+  ring release a cycle sooner (head free + data-complete at write);
+  fr38r7c +0.111 ns, board 1.000 vs fr38r on 189 / 189 cells; every
+  regression and the formal suite green. Not committed.

@@ -26,7 +26,7 @@ module pumice_top_csr_tb_top
     parameter bit HEAD_REC_STORE = 1'b0,  // -G from DV: the head-record CAM store (pumice TASK-063)
     parameter bit HEAD_REC_EXACT = 1'b1,  // -G from DV: exact (1) or lagged (0) head records (pumice TASK-063)
     parameter bit RD_MERGE_EN    = 1'b0,  // -G from DV: read combining (pumice TASK-060)
-    parameter bit RD_PER_ID      = 1'b0,  // -G from DV: read return released per AXI id (pumice TASK-063 round 6)
+    parameter bit RD_PER_ID      = 1'b1,  // -G from DV: read return released per AXI id (pumice's default since TASK-063 round 7; 0 = the AR-order ring)
     parameter int HIST_T_RFC_CORE = 0,   // DV: DFI-WIRE checker windows; the
     parameter int HIST_T_RTW_CORE = 0,   // scheduler-side checker is blind to
     parameter int HIST_T_WTR_CORE = 0,   // spacing changed below its own output

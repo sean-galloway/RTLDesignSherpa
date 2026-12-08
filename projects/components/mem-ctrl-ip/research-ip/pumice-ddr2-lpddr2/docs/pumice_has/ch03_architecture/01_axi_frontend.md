@@ -33,7 +33,7 @@ Until 2026-10-09 this functionality lived in the pumice-local `pumice_axi4_plane
 
 - host AXI4 slave termination and burst chop/split (`mc_wr_splitter`, `mc_axi_burst_chopper`);
 - write and read intakes (`mc_wr_intake`, `mc_rd_intake`) that push decoded descriptors into the storage plane;
-- the read-return ring (`mc_rd_return_ring`) that decouples in-flight read count from CAM depth and enforces AXI per-ID ordering;
+- the read-return ring (`mc_rd_return_ring`) that decouples in-flight read count from CAM depth and enforces AXI per-ID ordering -- by default releasing a read as soon as its data is back and every older read of its ID has left (`RD_PER_ID = 1`, reads of different IDs may interleave on R), or in AR order with `RD_PER_ID = 0`;
 - the snarf probe path that lets reads hit unscheduled writes in the write-data CAM.
 
 Pumice instantiates this plane with `DRAM_BEAT_WIDTH = DW` (the DFI word width) and `AXI_BEATS_PER_BURST = BURST_WORDS`, so one AXI beat equals one DFI word and the front end remains DFI-word granular. Sub-DFI-word burst expansion is handled downstream in `mc_dfi_2p1_plane`.

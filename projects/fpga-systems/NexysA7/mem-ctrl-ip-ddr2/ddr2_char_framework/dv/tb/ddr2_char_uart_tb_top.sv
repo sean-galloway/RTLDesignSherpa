@@ -41,7 +41,6 @@ module ddr2_char_uart_tb_top
     // pumice TASK-063 round 5, so every proxy run had half the board's ring
     // (TEST_RD_RET_DEPTH overrides).
     parameter int RD_RET_DEPTH    = 64,
-    parameter bit RD_PER_ID       = 1'b0,  // pumice TASK-063 round 5/6 (TEST_RD_PER_ID)
     parameter bit RD_RET_BYPASS   = 1'b0,  // pumice TASK-063 round 6 (TEST_RD_RET_BYPASS)
     parameter bit RD_RET_FALLTHRU = 1'b0,  // pumice TASK-063 round 6 (TEST_RD_RET_FALLTHRU)
     parameter int WR_CAM_DEPTH    = 16,   // -G from DV: pumice pool per direction (TEST_WR_CAM_DEPTH; 16 = the SKU since MC-031)
@@ -49,6 +48,7 @@ module ddr2_char_uart_tb_top
     parameter bit WR_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RD_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit HAS_SNARF       = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
     parameter bit NARROW_EN       = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter int HIST_T_RFC_CORE = 0,
