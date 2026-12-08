@@ -12,21 +12,21 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 3 | in progress right now |
 | [closed/](closed/) | 2 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **TASK-005** ([page](open/TASK-005.md)) — over-capacity read misses (rd2) are 1.35-1.46x the bypass on the board: about +12.4 cycles of miss latency at depth 1-4, the MSHR bound at depth 16, and one read per ID on fixed rows. Budget the miss path, then recommend. Filed 2026-12-07 from TASK-004.
-
 ## Active
 
 - **TASK-001** ([page](active/TASK-001.md)) — basalt v1, the memory-side write-back L2 per the D rulings (PRD v0.4, 2026-12-01): RTL, standalone transparency test, D9 observer, cache_sim parity, formal, onyx pair-rig, the Genesys2 reference rig with a latency stage and the Nexys A7 with granite. Done when PRD criteria 1-6 hold. Filed and started 2026-12-02; steps 1-5 done (RTL core and transparency test, D9 observer, cache_sim parity, formal, onyx pair rig).
 
 - **TASK-002** ([page](active/TASK-002.md)) — cache-ip board work moves to the Genesys2 with gabbro DDR3: basalt at an EXT_AXI insertion point in gabbro's rig, a gabbro 1x4 bridge, 64-bit engines geared by gabbro. Filed 2026-12-04; started 2026-12-05.
+
+- **TASK-005** ([page](active/TASK-005.md)) — over-capacity read misses (rd2) are 1.35-1.46x the bypass on the board: about +12.4 cycles of miss latency at depth 1-4, the MSHR bound at depth 16, and one read per ID on fixed rows. Budget the miss path, then recommend. Filed 2026-12-07 from TASK-004; started 2026-12-07.
 
 ## Closed
 

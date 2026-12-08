@@ -31,6 +31,11 @@ compares every kind's value against the expectation in LATENCY (exact: the
 profile has no randomness), so a change to a path shows up as a changed
 number here before it shows up on a rig.
 
+A read also records its path's stages (basalt TASK-005): AR to the
+verdict, then for a hit the verdict to the first R, for a miss the fill AR
+at the controller and at the pin, memory's first R beat and the first R
+upstream; each is held to its count like the totals.
+
 The dirty stream (run_dirty, basalt TASK-004) measures the steady rate of
 allocating writes that each evict a dirty line, against a clean control
 stream of the same shape, and logs the occupancy of the array write port,
@@ -57,9 +62,15 @@ LATENCY = {
     'wr_line_alloc': {'aw_b': 20, 'wl_b': 12},
     'wr_line_hit':   {'aw_b': 12, 'wl_b': 4},
     'wr_part_hit':   {'aw_b': 5,  'wl_b': 4},
-    'rd_line_hit':   {'ar_rl': 16},
+    'rd_line_hit':   {'ar_rl': 16, 'ar_r0': 9, 'ar_v': 4, 'v_r0': 5},
     'wr_dev_pass':   {'aw_b': 21, 'wl_b': 13, 'mem_aw_b': 10},
-    'rd_line_miss':  {'ar_rl': 21},
+    # the read path's stages (basalt TASK-005): ar_r0 AR to the first R;
+    # ar_v AR to the verdict; v_r0 a hit's verdict to its first R; a miss's
+    # v_far verdict to the fill AR at the controller, far_mar that AR to the
+    # pin, mar_mr0 memory's own AR to first R, mr0_r0 memory's first R to
+    # the first R upstream
+    'rd_line_miss':  {'ar_rl': 21, 'ar_r0': 14, 'ar_v': 4, 'v_far': 3, 'far_mar': 1,
+                      'mar_mr0': 2, 'mr0_r0': 4},
     # 16 allocating line writes, 4 writers: 351 with one write slot (each
     # write to its B before the next AW), 183 with two (ISSUE-005), 175 with
     # the copy starting at the verdict; 128 of it is the 16 x 8 W beats
@@ -148,6 +159,15 @@ class BasaltLatencyTB(BasaltTopTB):
             'rl': (d.s_axi_rvalid, d.s_axi_rready, d.s_axi_rlast),
             'm_aw': (d.m_axi_awvalid, d.m_axi_awready, None),
             'm_b': (d.m_axi_bvalid, d.m_axi_bready, None),
+            # the read path's stages (basalt TASK-005): any R beat at the
+            # slave, the verdict, the fill AR at the controller's skid and at
+            # the pin, any memory R beat
+            'r': (d.s_axi_rvalid, d.s_axi_rready, None),
+            'v_hit': (d.ev_rd_hit, None, None),
+            'v_miss': (d.ev_rd_miss, None, None),
+            'f_ar': (d.f_arvalid, d.f_arready, None),
+            'm_ar': (d.m_axi_arvalid, d.m_axi_arready, None),
+            'm_r': (d.m_axi_rvalid, d.m_axi_rready, None),
         }
         # engine occupancy (the dirty stream's bound): the array write port,
         # the victim copy engine's captures, the W channel
@@ -191,6 +211,26 @@ class BasaltLatencyTB(BasaltTopTB):
                 self._fail(f"{kind}: expected one AR/RLAST, saw {len(ar)}/{len(rl)}")
                 return
             s['ar_rl'] = rl[0] - ar[0]
+            r = self._since(mark, 'r')
+            s['ar_r0'] = r[0] - ar[0]
+            vh, vm = self._since(mark, 'v_hit'), self._since(mark, 'v_miss')
+            v = (vh or vm or [None])[0]
+            if v is None:
+                self._fail(f"{kind}: no read verdict")
+                return
+            s['ar_v'] = v - ar[0]
+            if vm:
+                far, mar, mr = (self._since(mark, k) for k in ('f_ar', 'm_ar', 'm_r'))
+                if len(far) != 1 or len(mar) != 1 or not mr:
+                    self._fail(f"{kind}: expected one fill AR and its beats, saw "
+                               f"{len(far)}/{len(mar)}/{len(mr)}")
+                    return
+                s['v_far'] = far[0] - v
+                s['far_mar'] = mar[0] - far[0]
+                s['mar_mr0'] = mr[0] - mar[0]
+                s['mr0_r0'] = r[0] - mr[0]
+            else:
+                s['v_r0'] = r[0] - v
         self.samples.setdefault(kind, []).append(s)
 
     async def _settle(self):
