@@ -92,11 +92,17 @@ equal streaming bandwidth. That is the deliberate research-controller trade.
 Two pick cores behind `pumice_core`'s `SCHED_CORE` parameter (mc_common_pkg
 `MC_SCHED_*`; the tb tops, `pumice_top_geared` and the ddr2_char harness
 forward it; the perf proxy takes `TEST_SCHED_CORE`). **Micro Architect ruling,
-2026-10-22: pumice (research) carries FR-FCFS by default; granite (the
-product) carries BANK_PICK.** The Phase 2 default of BANK_PICK on pumice
-lasted one day; every harness / tb / proxy default followed the flip.
+2026-12-08: pumice's default is BANK_PICK on the head-record CAM store**
+(`SCHED_CORE = 1`; `HEAD_REC_STORE` defaults to `SCHED_CORE == 1`; lagged
+records, `HEAD_REC_EXACT = 0`; the row-hit lookup lane; the pooled store --
+the `hrcam13` board configuration). The per-entry FR-FCFS arbiter, pumice's
+default from 2026-10-22 to 12-08, stays selectable as the A/B reference:
+`SCHED_CORE = 0` alone builds it (the store follows to 0). Every harness /
+tb / proxy default followed the flip; a test that needs the per-entry
+arbiter or plain BANK_PICK without the store PINS it (`SCHED_CORE = 0`,
+or `SCHED_CORE = 1, HEAD_REC_STORE = 0`).
 
-- **BANK_PICK (`SCHED_CORE=1`; granite's default, selectable here):**
+- **BANK_PICK (`SCHED_CORE=1`; pumice's and granite's default):**
   `mc_cmd_arb_bank` on the storage plane's REGISTERED per-bank head records.
   Decode (per bank) -> round-robin arbiter -> fire, every stage fed by flops;
   `BANK_LA` = 2 = the pipe depth, so a request reaches the fire stage the
@@ -114,7 +120,7 @@ lasted one day; every harness / tb / proxy default followed the flip.
   idle-timeout close of another generator's row, 461 vs 567 MB/s with four
   generators per direction).
   The order modes / row-col selectors / QoS CSRs are no-ops on this core.
-- **FRFCFS (`SCHED_CORE=0`, pumice's DEFAULT):** flat FR-FCFS arbiter with a
+- **FRFCFS (`SCHED_CORE=0`, the per-entry arbiter; pumice's default until 2026-12-08):** flat FR-FCFS arbiter with a
   3-stage pick pipeline (STAGE-1a snapshot -> STAGE-1b arg_sel -> pre-pick
   -> output); select-to-fire is 4 registered stages. The pre-pick is in-order
   (speculative issue blocks the command behind it, [[BUG-002]]). Dependent

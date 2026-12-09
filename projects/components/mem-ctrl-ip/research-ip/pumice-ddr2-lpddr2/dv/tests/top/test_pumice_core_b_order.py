@@ -276,22 +276,25 @@ async def cocotb_test_pumice_core_b_order(dut):
                   vac_inv, vac_total)
 
 
-# store: the pooled CAM store (pumice's FR-FCFS default), or the per-bank CAM
+# store: the pooled CAM store under the per-entry FR-FCFS arbiter (pumice's
+# default until 2026-12-08), the default (BANK_PICK on the head-record CAM
+# store, lagged records, since 2026-12-08), or the per-bank CAM
 # store (memory-controllers MC-034 step 2: BANK_PICK with its MC-034 knobs on
 # per-bank CAMs of 4 slots). The same-id B order is a cross-bank invariant the
 # per-bank CAM store inherits from BUG-034's release queue; this is its check.
 _STORE_PARAMS = {
-    "pooled": {},
-    "bank_cam": {"SCHED_CORE": "1", "BANK_CAM_DEPTH": "4", "HEAD_HIT_FIRST": "1",
+    "pooled": {"SCHED_CORE": "0"},
+    "default": {},
+    "bank_cam": {"SCHED_CORE": "1", "HEAD_REC_STORE": "0", "BANK_CAM_DEPTH": "4", "HEAD_HIT_FIRST": "1",
                  "BANK_AP_DRAIN_ARMED": "1", "BANK_AP_SIBLING_HOLD": "1",
                  "BANK_ROW_FIRE_STALE": "1", "BANK_RD_PRIO": "1"},
-    # pumice TASK-063: the head-record CAM store (BANK_PICK forced, exact
-    # records, the row-hit CAM lookup)
-    "head_rec": {"HEAD_REC_STORE": "1"},
+    # pumice TASK-063: the head-record CAM store with EXACT records (the
+    # default is lagged) and the row-hit CAM lookup
+    "head_rec": {"HEAD_REC_STORE": "1", "HEAD_REC_EXACT": "1"},
 }
 
 
-@pytest.mark.parametrize("store", ["pooled", "bank_cam", "head_rec"])
+@pytest.mark.parametrize("store", ["pooled", "default", "bank_cam", "head_rec"])
 @pytest.mark.parametrize("aw_profile", ["backtoback", "constrained"])
 def test_pumice_core_b_order(request, aw_profile, store):
     """pumice BUG-034: same-id write Bs in AW order across banks (FUNC level)."""

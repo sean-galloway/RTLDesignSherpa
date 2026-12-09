@@ -40,8 +40,8 @@ module pumice_top
     // HEAD_REC_STORE; forces BANK_PICK) and its CAM lookups; the store's
     // per-bank counts read through SCHED_BANK_CNT_*. BANK_CAM_DEPTH > 0 puts
     // it on the per-bank CAM store (memory-controllers MC-034). 0 / 0 = as before.
-    parameter bit HEAD_REC_STORE = 1'b0,
-    parameter bit HEAD_REC_EXACT  = 1'b1,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
+    parameter bit HEAD_REC_STORE = (SCHED_CORE == 1),
+    parameter bit HEAD_REC_EXACT  = 1'b0,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
     parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(1) << mc_common_pkg::MC_LU_ROW_HIT,
     parameter int BANK_CAM_DEPTH = 0,
     parameter bit CLOSE_ON_DRAIN = 1'b1, // last same-row column carries auto-precharge (pumice_core; TASK-044)

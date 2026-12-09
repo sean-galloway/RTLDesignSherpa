@@ -63,9 +63,12 @@ module pumice_core
     // core on the storage plane's head records (recovery Phase 2, the family
     // design); FRFCFS = the research arbiter on the CAM per-entry vectors
     // (order modes, row/col selectors, QoS). DV overrides per test.
-    // Micro Architect, 2026-10-22: pumice (research) carries the FR-FCFS core;
-    // granite (the product) carries BANK_PICK. Both stay selectable.
-    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_FRFCFS,
+    // Micro Architect, 2026-12-08: pumice's default is BANK_PICK on the
+    // head-record CAM store (HEAD_REC_STORE follows SCHED_CORE, lagged
+    // records): the hrcam13 board configuration. The per-entry arbiter
+    // (FRFCFS, mc_cmd_arb_frfcfs; pumice's default 2026-10-22 .. 12-08) stays
+    // selectable: SCHED_CORE = 0 builds it on the pooled CAM store as before.
+    parameter int SCHED_CORE     = 1,
     // LPDDR2 training plane (ZQ calibration, DQ calibration) built in. 1 =
     // the research default; a DDR2-only build sets 0 and the plane's generate
     // branches tie the LPDDR2 machinery off (231 LUT / 518 FF on the board,
@@ -124,16 +127,25 @@ module pumice_core
     //   - MC-034's BANK_PICK knobs (BANK_AP_DRAIN_ARMED, BANK_AP_SIBLING_HOLD,
     //     BANK_ROW_FIRE_STALE, BANK_RD_PRIO) on: the configuration that took
     //     BANK_PICK level with FR-FCFS on pumice (MC-034's "rf").
-    // 0 = pumice as before (FR-FCFS on the pooled CAM store), bit for bit;
-    // the counts read 0.
-    parameter bit HEAD_REC_STORE = 1'b0,
+    // 0 = the per-entry store (FR-FCFS on the pooled CAM store), bit for bit;
+    // the counts read 0. Defaults to SCHED_CORE == BANK_PICK (2026-12-08), so
+    // SCHED_CORE = 0 alone selects the per-entry arbiter.
+    parameter bit HEAD_REC_STORE = (SCHED_CORE == 1),
     // pumice TASK-063: with HEAD_REC_STORE on the pooled CAM store, 1 = the
     // EXACT records (the CAM's next-edge events, no lag; scoria TASK-013), 0 =
     // the lagged records (registered from the CAM flops alone, one cycle
     // behind; the pick core's pop shadow and lookup shadow cover the lag).
     // The exact form puts the scheduler's fire -> CAM pop -> record next state
     // in one cycle: 19 levels, -1.13 ns at 75 MHz on the Nexys A7 (2026-12-06).
-    parameter bit HEAD_REC_EXACT = 1'b1,
+    // 0 (lagged) is the default since 2026-12-08: the board configuration.
+    parameter bit HEAD_REC_EXACT = 1'b0,
+    // memory-controllers MC-037 row-hit streak cap with AXI-id batch fairness
+    // (mc_scheduler_plane HAS_STREAK_CAP), as scoria builds it. pumice does
+    // not ship it (0 = not built, bit-identical); it is here so the cap can
+    // be exercised on BANK_PICK with the LAGGED head-record store and its
+    // lookup lanes, the one combination no product builds
+    // (memory-controllers BUG-009 follow-up). fair_en_i / fair_cap_i shape it.
+    parameter bit HAS_STREAK_CAP = 1'b0,
     // pumice TASK-063: the CAM lookups the head-record CAM store builds and
     // BANK_PICK consumes (mc_common_pkg MC_LU_* bit mask; MC_LU_ROW_HIT = the
     // per-bank oldest row hit, FR-FCFS inside the bank). Read only with
@@ -425,6 +437,8 @@ module pumice_core
     input  logic                       dual_issue_en_i, // SCHED_POLICY.dual_issue (DUAL_ISSUE builds)
     input  logic                       fast_rd_en_i,    // SCHED_POLICY.fast_rd_release (FAST_RD_RELEASE builds)
     input  logic                       fast_rearm_span_i, // SCHED_POLICY.fast_rearm_span (FAST_REARM_SPAN builds; BUG-009)
+    input  wire logic                  fair_en_i  = 1'b0,  // HAS_STREAK_CAP runtime enable (MC-037)
+    input  wire logic [7:0]            fair_cap_i = 8'd0,  // HAS_STREAK_CAP: the row-hit streak cap, column commands
     input  logic [7:0]                 t_phy_wrlat_i, t_rddata_en_i,
     // Active DFI gear = log2(active DFI rate). DFI_RATE is the compile-time MAX
     // that sizes all buses; gear_i selects the active phase count at runtime.
@@ -527,6 +541,9 @@ module pumice_core
     localparam int CAM_N      = (BANK_CAM_DEPTH > 0) ? (NUM_BANKS * BANK_CAM_DEPTH) : NUM_ENTRIES;
     localparam int CAM_SRAM_N = (BANK_CAM_DEPTH > 0) ? ((BANK_CAM_WR_POOL > 0) ? BANK_CAM_WR_POOL : CAM_N)
                                                      : N_SRAM_SLOTS;
+    // the plane's MC-037 streak-block mask (HAS_STREAK_CAP; all 0 without it)
+    logic [CAM_N-1:0]       w_wr_sch_blk, w_rd_sch_blk;
+    logic                   w_sch_blk_act, w_sch_blk_chg;
     localparam int PTRW = $clog2(CAM_N);
     // pumice TASK-063: the head-record CAM store configuration (see the
     // parameter). The effective core and knobs; every one equals its
@@ -887,6 +904,11 @@ module pumice_core
     ) u_store_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
+        // HAS_STREAK_CAP: an exact store applies the plane's block itself
+        .wr_sch_blk_i       (HR_EXACT ? w_wr_sch_blk : '0),
+        .rd_sch_blk_i       (HR_EXACT ? w_rd_sch_blk : '0),
+        .sch_blk_act_i      (HR_EXACT && w_sch_blk_act),
+        .sch_blk_chg_i      (HR_EXACT && w_sch_blk_chg),
         // WR intake push
         .aw_push_valid_i    (aw_push_valid),
         .aw_push_ready_o    (aw_push_ready),
@@ -1108,6 +1130,7 @@ module pumice_core
         .DUAL_ISSUE        (DUAL_ISSUE),
         .SCHED_CORE        (SCHED_CORE_EFF),
         .HEAD_EXACT        (HR_EXACT),        // pumice TASK-063
+        .HAS_STREAK_CAP    (HAS_STREAK_CAP),
         .CAM_LOOKUP        (HR_LOOKUP),
         .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
         .RESTART_QUIESCE   (RESTART_QUIESCE)
@@ -1118,6 +1141,10 @@ module pumice_core
         .dual_issue_en_i    (w_dual_en),
         .fast_rd_en_i       (fast_rd_en_i),
         .fast_rearm_span_i  (fast_rearm_span_i),
+        .fair_en_i          (fair_en_i),
+        .fair_cap_i         (fair_cap_i),
+        .rd_push_id_i       (ar_push_id),
+        .wr_push_id_i       (aw_push_id),
         .restart_quiesce_en_i(r_rq_en),          // RESTART_QUIESCE (latched at the restart edge)
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),
@@ -1234,10 +1261,10 @@ module pumice_core
         .dir_starve_i       (dir_starve_i),
         .dir_close_i        (dir_close_i),
         .dir_close_excl_i   (dir_close_excl_i),
-        .wr_sch_blk_o       (),   // streak-block export (pumice builds no MC-037 streak cap: all 0)
-        .rd_sch_blk_o       (),
-        .sch_blk_act_o      (),
-        .sch_blk_chg_o      (),
+        .wr_sch_blk_o       (w_wr_sch_blk),   // streak-block export (HAS_STREAK_CAP; all 0 without it)
+        .rd_sch_blk_o       (w_rd_sch_blk),
+        .sch_blk_act_o      (w_sch_blk_act),
+        .sch_blk_chg_o      (w_sch_blk_chg),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),

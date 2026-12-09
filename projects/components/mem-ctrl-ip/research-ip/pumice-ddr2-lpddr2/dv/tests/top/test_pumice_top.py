@@ -1731,7 +1731,7 @@ def _run(request, testcase, extra_env=None, params_over=None):
                  # netlist knobs a cell may set (pumice TASK-063 round 6);
                  # absent from every other cell, so their keys are unchanged
                  + "".join(f"_{k.lower()}{params[k]}" for k in
-                           ("RD_PER_ID", "HEAD_REC_STORE", "HEAD_REC_EXACT", "RD_MERGE_EN")
+                           ("RD_PER_ID", "SCHED_CORE", "HEAD_REC_STORE", "HEAD_REC_EXACT", "RD_MERGE_EN")
                            if k in params)
                  + (f"_{_worker}" if _worker else ""))
     sim_build = sim_build_path(tests_dir, "shared_" + build_key)
@@ -1843,9 +1843,11 @@ def test_pumice_top_concurrent_rw(request, geom, rd_gap, rdlat, trefi, depth):
 # arbiter, on BANK_PICK on the head-record CAM store, and with read combining
 # (shadow tickets and their pinned source slot through the per-id release).
 _PER_ID_TYPES = ["random_soak", "wr_rd_ooo_multi_id", "wr_rd_b2b_multi", "workload_mix"]
-_PER_ID_CORES = {"per_entry": {},
-                 "bank_pick": {"HEAD_REC_STORE": "1", "HEAD_REC_EXACT": "0"},
-                 "combiner":  {"RD_MERGE_EN": "1"},
+# pumice's default is BANK_PICK on the lagged head-record CAM store since
+# 2026-12-08 ("bank_pick" = the defaults); the per-entry arbiter is pinned.
+_PER_ID_CORES = {"per_entry": {"SCHED_CORE": "0"},
+                 "bank_pick": {},
+                 "combiner":  {"SCHED_CORE": "0", "RD_MERGE_EN": "1"},
                  # the AR-order ring (RD_PER_ID = 0): pumice's research
                  # configuration and granite / gabbro run it, so the same
                  # cells keep it covered now that pumice defaults to per-id

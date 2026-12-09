@@ -248,6 +248,14 @@ module mc_axi4_plane #(
     logic [3:0]    na_arqos;  logic [3:0] na_arregion; logic [UW-1:0] na_aruser; logic na_arvalid, na_arready;
     logic [IW-1:0] na_rid;    logic [DW-1:0] na_rdata; logic [1:0] na_rresp; logic na_rlast; logic [UW-1:0] na_ruser; logic na_rvalid, na_rready;
 
+    // mc_axi4_narrow_pack replays R in AR order (it re-frames each narrow
+    // burst from an AR-order queue), so it cannot sit in front of the per-id
+    // return ring, whose R interleaves the sub-reads of different ids
+    // (Micro Architect 2026-12-08: make it an elaboration error).
+    generate if (NARROW_EN && RD_PER_ID) begin : g_bad_narrow_per_id
+        $error("mc_axi4_plane: NARROW_EN = 1 needs RD_PER_ID = 0 -- mc_axi4_narrow_pack replays R in AR order and the per-id return ring interleaves ids on R (pumice: RD_PER_ID defaults to !HAS_SNARF, so the research configuration with NARROW_EN = 1 also sets HAS_SNARF = 1)");
+    end endgenerate
+
     generate
     if (NARROW_EN) begin : g_narrow
         mc_axi4_narrow_pack #(

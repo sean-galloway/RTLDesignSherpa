@@ -32,15 +32,16 @@ module pumice_core_tb_top
     parameter int N_SRAM_SLOTS   = 8,
     parameter int RD_RET_DEPTH   = 32,  // -G from DV: reads in flight (return ring)
     parameter int CMD_HISTORY_EN = 0,  // -G from DV: arm the history scoreboard
-    parameter int SCHED_CORE     = 0,  // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (default), 0 = FRFCFS research core
+    parameter int SCHED_CORE     = 1,  // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (default), 0 = FRFCFS research core
     parameter bit CLOSE_ON_DRAIN = 1'b1, // -G from DV: pumice close-on-drain A/B (TASK-044)
     parameter bit DUAL_ISSUE     = 1'b0, // -G from DV: build the row lane (TASK-047)
     parameter bit BANK_MC034     = 1'b0, // -G from DV: BANK_PICK with the memory-controllers MC-034 knobs on
     parameter int BANK_CAM_DEPTH = 0,
-    parameter bit HEAD_REC_STORE = 1'b0, // -G from DV: the head-record CAM store (pumice TASK-063; forces BANK_PICK)
+    parameter bit HEAD_REC_STORE = (SCHED_CORE == 1), // -G from DV: the head-record CAM store (pumice TASK-063; forces BANK_PICK)
     parameter bit RD_PER_ID      = 1'b1, // -G from DV: read return per AXI id (pumice's default since TASK-063 round 7; 0 = the AR-order ring)
     parameter int CAM_LOOKUP     = 1,    // -G from DV: its CAM lookup mask (mc_common_pkg MC_LU_*)
-    parameter bit HEAD_REC_EXACT = 1'b1, // -G from DV: exact (1) or lagged (0) records on the pooled store    // -G from DV: the per-bank CAM store, N slots per bank (memory-controllers MC-034); 0 = the pooled CAM store
+    parameter bit HAS_STREAK_CAP = 1'b0, // -G from DV: the MC-037 streak cap (memory-controllers BUG-009 follow-up)
+    parameter bit HEAD_REC_EXACT = 1'b0, // -G from DV: exact (1) or lagged (0) records on the pooled store    // -G from DV: the per-bank CAM store, N slots per bank (memory-controllers MC-034); 0 = the pooled CAM store
     // -G from DV (PUMICE_FPGA_SKU=1): the board SKU's build knobs, all off there (memory-controllers MC-006)
     parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
@@ -103,6 +104,8 @@ module pumice_core_tb_top
     input  logic             dual_issue_en_i,
     input  logic             fast_rd_en_i,
     input  logic             fast_rearm_span_i,   // SCHED_POLICY.fast_rearm_span (BUG-009)
+    input  logic             fair_en_i,           // HAS_STREAK_CAP (MC-037)
+    input  logic [7:0]       fair_cap_i,
     input  logic [7:0]       t_phy_wrlat_i, t_rddata_en_i,
     output logic [3:0]       cl_o, cwl_o, bl_o,
     output logic             init_done_o,
@@ -207,6 +210,7 @@ module pumice_core_tb_top
         .HEAD_REC_STORE(HEAD_REC_STORE),
         .RD_PER_ID(RD_PER_ID),
         .HEAD_REC_EXACT(HEAD_REC_EXACT),
+        .HAS_STREAK_CAP(HAS_STREAK_CAP),
         .CAM_LOOKUP    (mc_common_pkg::MC_LU_N'(CAM_LOOKUP)),
         .WR_MERGE_EN   (WR_MERGE_EN),
         .RD_MERGE_EN   (RD_MERGE_EN),
@@ -287,6 +291,8 @@ module pumice_core_tb_top
         .row_phase_i(row_phase_i), .dual_issue_en_i(dual_issue_en_i),
         .fast_rd_en_i(fast_rd_en_i),
         .fast_rearm_span_i(fast_rearm_span_i),
+        .fair_en_i(fair_en_i),
+        .fair_cap_i(fair_cap_i),
         .t_phy_wrlat_i(t_phy_wrlat_i), .t_rddata_en_i(t_rddata_en_i),
         // gear_i = log2(DFI_RATE) so the ACTIVE DFI rate == the build DFI_RATE
         // (full rate, all phases active) — bit-identical to the pre-gear

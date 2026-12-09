@@ -348,11 +348,12 @@ module ddr2_char_top #(
 `ifdef PUMICE_SCHED_CORE
         .SCHED_CORE      (`PUMICE_SCHED_CORE),
 `else
-        .SCHED_CORE      (0),   // pumice is FR-FCFS (Micro Architect, 2026-10-22); BANK_PICK is granite's
+        .SCHED_CORE      (1),   // BANK_PICK on the head-record CAM store (Micro Architect, 2026-12-08; the harness derives HEAD_REC_STORE from it). `PUMICE_SCHED_CORE=0 builds the per-entry arbiter
 `endif
-        // pumice TASK-063: the head-record CAM store (BANK_PICK forced, exact
-        // records, the CAM lookups, the per-bank count CSRs). Off unless
-        // `PUMICE_HEAD_REC (create_project.tcl env PUMICE_HEAD_REC=1);
+        // pumice TASK-063: the head-record CAM store (BANK_PICK forced, the
+        // CAM lookups, the per-bank count CSRs). ON by default since
+        // 2026-12-08 (follows SCHED_CORE, lagged records); `PUMICE_HEAD_REC
+        // (create_project.tcl env PUMICE_HEAD_REC=1) forces it;
         // `PUMICE_CAM_LOOKUP overrides the lookup mask (0 = ablation) and
         // `PUMICE_BANK_CAM_DEPTH puts it on the per-bank CAM store (MC-034).
 `ifdef PUMICE_HEAD_REC

@@ -45,7 +45,7 @@ module pumice_top_tb_top
 
     parameter int DFI_RATE         = 2,
 
-    parameter int SCHED_CORE     = 0,   // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (default), 0 = FRFCFS
+    parameter int SCHED_CORE     = 1,   // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (default), 0 = FRFCFS
 
     parameter bit CLOSE_ON_DRAIN = 1'b1, // -G from DV: pumice close-on-drain A/B (TASK-044)
     // DFI widths derive from the DRAM beat width (not AXI): the DFI carries

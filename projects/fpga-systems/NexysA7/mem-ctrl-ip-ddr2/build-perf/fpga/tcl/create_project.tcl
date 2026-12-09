@@ -193,21 +193,23 @@ if {$_sys100} {
     set _freq_note "66.67 MHz (PUMICE_SYS_75=0 -- NOT the board design point)"
 }
 # PUMICE_SCHED_CORE=0|1: pumice pick core for A/B timing builds. Unset, the
-# top binds SCHED_CORE 0 = FRFCFS (ddr2_char_top.sv; Micro Architect 2026-10-22); 1 =
-# BANK_PICK is granite's core. The banner used to claim the default was 1
-# while the elaboration log bound 0 (caught 2026-10-27).
+# top binds SCHED_CORE 1 = BANK_PICK on the head-record CAM store (lagged
+# records; ddr2_char_top.sv; Micro Architect 2026-12-08); 0 = the per-entry
+# FR-FCFS arbiter on the pooled CAM store (pumice's default 2026-10-22 .. 12-08).
 if {[info exists ::env(PUMICE_SCHED_CORE)] && $::env(PUMICE_SCHED_CORE) ne ""} {
     lappend current_defines "PUMICE_SCHED_CORE=$::env(PUMICE_SCHED_CORE)"
     set _freq_note "$_freq_note, SCHED_CORE=$::env(PUMICE_SCHED_CORE)"
 } else {
-    set _freq_note "$_freq_note, SCHED_CORE=0 (FRFCFS, the top's default)"
+    set _freq_note "$_freq_note, SCHED_CORE=1 (BANK_PICK on the head-record CAM store, lagged: the top's default)"
 }
 # PUMICE_HEAD_REC=1: the head-record CAM store configuration (pumice TASK-063;
-# pumice_core HEAD_REC_STORE: BANK_PICK forced, exact per-bank records, the CAM
-# lookups, the SCHED_BANK_CNT_* CSRs). PUMICE_CAM_LOOKUP=<mask> overrides the
-# lookup mask (0 = the store without lookups); PUMICE_BANK_CAM_DEPTH=<n> puts it
-# on the per-bank CAM store (memory-controllers MC-034); PUMICE_HEAD_REC_EXACT=0
-# builds the lagged records (no fire -> pop -> record cone). Unset = pumice FR-FCFS.
+# pumice_core HEAD_REC_STORE: BANK_PICK forced, per-bank records, the CAM
+# lookups, the SCHED_BANK_CNT_* CSRs). Since 2026-12-08 the store is the
+# default (it follows SCHED_CORE, lagged records), so this only forces it.
+# PUMICE_CAM_LOOKUP=<mask> overrides the lookup mask (0 = the store without
+# lookups); PUMICE_BANK_CAM_DEPTH=<n> puts it on the per-bank CAM store
+# (memory-controllers MC-034); PUMICE_HEAD_REC_EXACT=1 builds the exact records
+# (the fire -> pop -> record cone; misses 75 MHz).
 if {[info exists ::env(PUMICE_HEAD_REC)] && $::env(PUMICE_HEAD_REC) ne "" && $::env(PUMICE_HEAD_REC) ne "0"} {
     lappend current_defines "PUMICE_HEAD_REC"
     set _freq_note "$_freq_note, HEAD-RECORD CAM STORE (BANK_PICK)"

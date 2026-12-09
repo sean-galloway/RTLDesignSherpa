@@ -435,7 +435,8 @@ async def cocotb_test_pumice_core_bank_mix(dut):
     # the cocotb log is pytest-captured; leave the counts beside the build
     with open("lookup_fires.txt", "w") as fh:
         fh.write(f"columns {cnt['col']} lookup {cnt['lu']}\n")
-    if (os.environ.get("HEAD_REC_STORE", "0") == "1"
+    # the store follows SCHED_CORE when not passed (the default since 2026-12-08)
+    if (os.environ.get("HEAD_REC_STORE", "0" if os.environ.get("SCHED_CORE", "1") == "0" else "1") == "1"
             and int(os.environ.get("CAM_LOOKUP", "1")) & 1):
         assert cnt["lu"] > 0, "vacuity: no column fired from the row-hit CAM lookup"
 
@@ -2556,25 +2557,36 @@ def test_pumice_core_refresh_credit(request):
 
 # FRFCFS research-core cells. The order modes, row/col selectors, access
 # preference and QoS are features of mc_cmd_arb_frfcfs, which the BANK_PICK core
-# does not implement. pumice's default core is FR-FCFS again (Micro Architect,
-# 2026-10-22: pumice is the research controller and carries FR-FCFS; granite,
-# the product, carries BANK_PICK), so the pin below is redundant but kept: it
-# states the dependency where the cell is, and survives a default flip.
+# does not implement. pumice's default is BANK_PICK on the head-record CAM
+# store since 2026-12-08 (Micro Architect; FR-FCFS was the default 2026-10-22
+# .. 12-08), so the pin is what builds the per-entry arbiter: SCHED_CORE = 0
+# alone does it (HEAD_REC_STORE follows SCHED_CORE).
 _FRFCFS = {"SCHED_CORE": "0"}
+
+
+# The per-entry FR-FCFS arbiter on the basic core cells: they ran on it by
+# default until 2026-12-08, and it stays selectable, so it keeps this cover.
+@pytest.mark.parametrize("testcase", ["cocotb_test_pumice_core_dfi", "cocotb_test_pumice_core_close",
+                                      "cocotb_test_pumice_core_waw", "cocotb_test_pumice_core_b2b",
+                                      "cocotb_test_pumice_core_refresh_collide",
+                                      "cocotb_test_pumice_core_refresh_credit"])
+def test_pumice_core_frfcfs(request, testcase):
+    _run(request, testcase, params_over=_FRFCFS, tag_sfx="_frfcfs")
 
 
 # BANK_PICK cells (memory-controllers MC-034): the per-bank core with the row
 # lane and every MC-034 knob on (hit-first records, the armed and sibling-held
 # auto-precharge, the row-fire stale mask, read priority), the command-history
-# scoreboard armed. pumice's default core is FR-FCFS, so without these its
-# regression never built BANK_PICK; the perf proxy was the only cover.
+# scoreboard armed, on the store WITHOUT head records (HEAD_REC_STORE pinned 0:
+# it follows SCHED_CORE since 2026-12-08, and these cells are the plain
+# BANK_PICK cover).
 # Not fixed_open: its arm A runs under the build policy, where BANK_PICK's
 # exact close-on-drain auto-precharges the test row, and arm B reopens that
 # same row -- so the page policy marks the bank keep-open ("we closed a row
 # we needed", mc_page_policy r_keep_open) and correctly never times it out.
 # The cell is written around FR-FCFS, which does not close in arm A; plain
 # BANK_PICK fails it the same way, without any MC-034 knob.
-_BANK_MC034 = {"SCHED_CORE": "1", "DUAL_ISSUE": "1", "BANK_MC034": "1", "CMD_HISTORY_EN": "1"}
+_BANK_MC034 = {"SCHED_CORE": "1", "HEAD_REC_STORE": "0", "DUAL_ISSUE": "1", "BANK_MC034": "1", "CMD_HISTORY_EN": "1"}
 
 
 @pytest.mark.parametrize("testcase", ["cocotb_test_pumice_core_dfi", "cocotb_test_pumice_core_close",
@@ -2603,12 +2615,13 @@ def test_pumice_core_bank_cam(request, testcase):
 # The head-record CAM store (pumice TASK-063): HEAD_REC_STORE forces BANK_PICK
 # with the MC-034 knobs, exact per-bank records off flops and the MC_LU_ROW_HIT
 # CAM lookup (FR-FCFS inside a bank); the command-history scoreboard armed.
-# "head_rec": the pooled CAM store (exact records, no pop shadow).
+# "head_rec": the pooled CAM store with EXACT records (no pop shadow; pinned:
+# the default is the lagged records since 2026-12-08).
 # "head_rec_bank_cam": the per-bank CAM store of 4 slots (lagged records and a
 # lagged lookup lane: the pick core's lookup shadow keeps the fired entry from
 # issuing twice -- a double column breaks the read-back data compare).
 # "head_rec_nolu": the store without lookups (CAM_LOOKUP 0, the ablation).
-_HEAD_REC = {"HEAD_REC_STORE": "1", "DUAL_ISSUE": "1", "CMD_HISTORY_EN": "1"}
+_HEAD_REC = {"HEAD_REC_STORE": "1", "HEAD_REC_EXACT": "1", "DUAL_ISSUE": "1", "CMD_HISTORY_EN": "1"}
 _HEAD_REC_CELLS = {
     "head_rec":          _HEAD_REC,
     "head_rec_bank_cam": {**_HEAD_REC, "BANK_CAM_DEPTH": "4"},
@@ -2672,14 +2685,19 @@ def test_pumice_core_perf_read_ceiling(request):
     _run(request, "cocotb_test_pumice_core_perf_read_ceiling")
 def test_pumice_core_perf_intake_admit_rate(request):
     _run(request, "cocotb_test_pumice_core_perf_intake_admit_rate")
+# Floors measured on the per-entry arbiter (pumice's default until 2026-12-08):
+# pinned there. On BANK_PICK with the head-record CAM store these three miss
+# (pumice ISSUE filed 2026-12-08, see TASK-063): write ceiling W stalled 328
+# cycles (budget 16), read in-flight 0.83 / 0.85 (default geometry) and 0.23 /
+# 0.24 (board geometry), paging sweep W runs chopped (36 of 192 beats).
 def test_pumice_core_perf_write_ceiling(request):
-    _run(request, "cocotb_test_pumice_core_perf_write_ceiling")
+    _run(request, "cocotb_test_pumice_core_perf_write_ceiling", params_over=_FRFCFS)
 def test_pumice_core_perf_read_inflight(request):
-    _run(request, "cocotb_test_pumice_core_perf_read_inflight")
+    _run(request, "cocotb_test_pumice_core_perf_read_inflight", params_over=_FRFCFS)
 def test_pumice_core_perf_refresh_bubbles(request):
     _run(request, "cocotb_test_pumice_core_perf_refresh_bubbles")
 def test_pumice_core_perf_paging_sweep(request):
-    _run(request, "cocotb_test_pumice_core_perf_paging_sweep")
+    _run(request, "cocotb_test_pumice_core_perf_paging_sweep", params_over=_FRFCFS)
 def test_pumice_core_perf_paging_sched_cross(request):
     # Sweeps the SCHED_POLICY pick knobs through the arbiter's CSR inputs.
     # The FPGA SKU (the default) builds RUNTIME_PICK_MODES=0: the knobs are

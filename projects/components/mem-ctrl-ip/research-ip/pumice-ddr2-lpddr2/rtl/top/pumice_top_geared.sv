@@ -67,8 +67,8 @@ module pumice_top_geared
     // defects lived and where the scheduler-side checker cannot see.
     parameter int CMD_HISTORY_EN  = 0,
     parameter int SCHED_CORE      = 1,    // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK, 0 = FRFCFS
-    parameter bit HEAD_REC_STORE  = 1'b0,  // pumice TASK-063: the head-record CAM store (pumice_core; forces BANK_PICK)
-    parameter bit HEAD_REC_EXACT  = 1'b1,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
+    parameter bit HEAD_REC_STORE  = (SCHED_CORE == 1),  // pumice TASK-063: the head-record CAM store (pumice_core; forces BANK_PICK)
+    parameter bit HEAD_REC_EXACT  = 1'b0,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
     parameter int CAM_LOOKUP      = 1,     // pumice TASK-063: CAM lookup mask (mc_common_pkg MC_LU_*), read with the store on
     parameter int BANK_CAM_DEPTH  = 0,     // memory-controllers MC-034: > 0 = the per-bank CAM store (needs BANK_PICK)
     parameter bit CLOSE_ON_DRAIN  = 1'b1, // last same-row column carries auto-precharge (pumice_core; TASK-044)

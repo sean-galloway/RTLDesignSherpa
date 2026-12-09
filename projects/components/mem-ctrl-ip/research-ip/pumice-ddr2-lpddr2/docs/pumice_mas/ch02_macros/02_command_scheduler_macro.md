@@ -48,8 +48,8 @@ The common scheduler microarchitecture is documented in [Chapter 4 of the common
 | `u_bank_timers` | `mc_bank_timers` | always | One FSM-free `mc_bank_timer` per (rank, bank). |
 | `u_global_timers` | `mc_global_timers` | always | tFAW / tRRD / tWTR / tRTW / tCCD. |
 | `u_hit_track` | `mc_row_hit_track` | `ROW_HIT_HELD = 1` (pumice passes `ROW_HIT_HELD && !WR_MERGE_EN`) | Row hit held per CAM slot, fed to the arbiter as `rd_sch_hit_i` / `wr_sch_hit_i`. |
-| `u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE = FRFCFS` (pumice default) | The per-entry arbiter, pumice's FR-FCFS pick core. `SCHED_CORE = BANK_PICK`, or `HEAD_REC_STORE = 1` which forces it, builds BANK_PICK (`g_bank_pick.u_bank_pick`, `mc_cmd_arb_bank`) instead ([ch02/26](../ch02_blocks/26_cmd_arb_bank.md)). |
-| `u_cmd_fifo` | `gaxi_fifo_sync` | always | Scheduler-to-DFI command FIFO (`CMD_FIFO_DEPTH`, default 16). |
+| `u_arbiter` | `mc_cmd_arb_frfcfs` | `SCHED_CORE = FRFCFS` (0) | The per-entry arbiter, the A/B reference. The default is `SCHED_CORE = BANK_PICK` with `HEAD_REC_STORE = 1` (since 2026-12-08), which builds BANK_PICK (`g_bank_pick.u_bank_pick`, `mc_cmd_arb_bank`) instead ([ch02/26](../ch02_blocks/26_cmd_arb_bank.md)). |
+| `u_cmd_release` | `mc_cmd_release` | always | Scheduler-to-DFI command FIFO (`CMD_FIFO_DEPTH`, default 16), the `CMD_DELAY` release and the fast read release with its re-arm (`FAST_REARM_SPAN`, `SCHED_POLICY.fast_rearm_span`; memory-controllers BUG-009). |
 
 `HAS_CMD_HISTORY` stays 0, so the scheduler-side `mc_cmd_history_checker` (`u_cmd_history`) is not built in pumice; pumice's `CMD_HISTORY_EN` arms the DFI-wire checker inside `mc_dfi_cmd_path` instead. Init comes from outside the plane: `init_done_i` is `u_init_plane`'s `init_done_o`, `init_cmd_{valid,op,bank,row}_i` carry `u_init_plane`'s commands into the arbiter, and the plane's own `dfi_init_start_o`, `init_done_o`, `cl_o`, `cwl_o` and `bl_o` are left open (`dfi_init_complete_i = 0`). Refresh and the page policy are internal, so their override inputs are tied off: `refresh_req_i = 0`, `ap_mode_en_i = 0`, `timeout_pre_req_i = 0`, and the rest to zero.
 

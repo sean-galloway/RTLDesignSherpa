@@ -41,7 +41,7 @@ TEST_ACCESS_PREF (SCHED_POLICY.access_pref, FR-FCFS core), TEST_DUAL (default 1,
 FPGA SKU since 2026-11-27: pumice's TASK-047 row lane built and run, SCHED_POLICY.dual_issue,
 row_phase 1; 0 = built out, the control), TEST_WR_CAM_DEPTH
 (the pool per direction, macro default 16 since MC-031, 8 before; MC-015; its own sim_build tag), TEST_SCHED_CORE
-(1 = BANK_PICK, 0 = FRFCFS). TEST_FAMILIES may include `mixed` (perf_mixed_family.py:
+(1 = BANK_PICK on the head-record CAM store, the default since 2026-12-08; 0 = the per-entry FR-FCFS arbiter). TEST_FAMILIES may include `mixed` (perf_mixed_family.py:
 bank-paired threads one row apart, reads and writes concurrent; needs TEST_NUM_GEN >= 2).
 Geometry defaults to the BOARD: rate-2 / 32b beat / x16 / BL4
 (TEST_DFI_RATE, TEST_DRAM_BEAT_BYTES, TEST_DRAM_DEVICE_BYTES, TEST_DRAM_BL).
@@ -1143,10 +1143,12 @@ _DIR_FLIP_CELL = {"PERF_PROFILE": "concurrent", "CHAR_CONFIGS": "defaults",
 @pytest.mark.parametrize("store", ["frfcfs", "head_rec", "head_rec_lag"])
 def test_ddr2_char_perf_dir_flip(request, store):
     over = dict(_DIR_FLIP_CELL)
-    if store != "frfcfs":
+    # every cell spelled out: the default is the lagged store since 2026-12-08
+    if store == "frfcfs":
+        over["TEST_SCHED_CORE"] = "0"
+    else:
         over["TEST_HEAD_REC"] = "1"
-    if store == "head_rec_lag":
-        over["TEST_HEAD_REC_EXACT"] = "0"
+        over["TEST_HEAD_REC_EXACT"] = "1" if store == "head_rec" else "0"
     _run_pumice_perf(request, over)
 
 
@@ -1250,17 +1252,20 @@ def _run_pumice_perf(request, over=None):
         "TEST_READ_LATENCY": os.environ.get("TEST_READ_LATENCY", "8"),
     }
     params = {"FPGA_CLK_HZ": str(FPGA_CLK_HZ),
-              # pumice pick core A/B: 1 = BANK_PICK (default), 0 = FRFCFS research core
-              "SCHED_CORE": os.environ.get("TEST_SCHED_CORE", "0"),  # pumice is FR-FCFS (Micro Architect, 2026-10-22)
+              # pumice pick core A/B: 1 = BANK_PICK on the head-record CAM store
+              # (pumice's default since 2026-12-08, the store following the core),
+              # 0 = the per-entry FR-FCFS arbiter
+              "SCHED_CORE": os.environ.get("TEST_SCHED_CORE", "1"),
               # TEST_CLOSE_ON_DRAIN=0/1 overrides pumice's close-on-drain (TASK-044 A/B); unset = the RTL default
               **({"CLOSE_ON_DRAIN": os.environ["TEST_CLOSE_ON_DRAIN"]} if os.environ.get("TEST_CLOSE_ON_DRAIN") else {}),
               # Explicit, not inherited (memory-controllers MC-028): with only the
               # "0" case passed, a stale 0 default on ddr2_char_uart_tb_top built
               # the lane out of every "lane on" run from 2026-11-27 to 11-28.
               "DUAL_ISSUE": "1" if os.environ.get("TEST_DUAL", "1") == "1" else "0",
-              # pumice TASK-063: TEST_HEAD_REC=1 the head-record CAM store (BANK_PICK
-              # forced), TEST_CAM_LOOKUP its lookup mask, TEST_BANK_CAM_DEPTH the
-              # per-bank CAM store; unset = the RTL defaults (pumice FR-FCFS)
+              # pumice TASK-063: TEST_HEAD_REC=0/1 the head-record CAM store (BANK_PICK
+              # forced; default: follows SCHED_CORE), TEST_CAM_LOOKUP its lookup mask,
+              # TEST_BANK_CAM_DEPTH the per-bank CAM store, TEST_HEAD_REC_EXACT the
+              # exact records (default 0, lagged); unset = the RTL defaults
               **({"HEAD_REC_STORE": _ev("TEST_HEAD_REC")} if _ev("TEST_HEAD_REC") else {}),
               **({"CAM_LOOKUP": _ev("TEST_CAM_LOOKUP")} if _ev("TEST_CAM_LOOKUP") else {}),
               **({"BANK_CAM_DEPTH": _ev("TEST_BANK_CAM_DEPTH")} if _ev("TEST_BANK_CAM_DEPTH") else {}),

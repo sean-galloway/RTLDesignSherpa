@@ -474,6 +474,7 @@ module mc_scheduler_plane
     // the store vectors / head records as the pick core sees them
     logic [NUM_ENTRIES-1:0]       c_rd_sch_valid, c_rd_sch_pend, c_wr_sch_valid, c_wr_sch_pend;
     mc_head_rec_t [NUM_BANKS-1:0] c_wr_head, c_wr_head2, c_rd_head, c_rd_head2;
+    mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] c_wr_lu, c_rd_lu;   // the lookup lanes after the streak block
 
     // ---- internal nets ----
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                 w_bank_act_ready_la;
@@ -1228,17 +1229,22 @@ module mc_scheduler_plane
         assign rd_sch_blk_o  = w_rd_blk;
         assign sch_blk_act_o = r_act;
         assign sch_blk_chg_o = w_trig || w_done;
-        always_comb begin
-            c_wr_head = wr_head_i; c_wr_head2 = wr_head2_i;
-            c_rd_head = rd_head_i; c_rd_head2 = rd_head2_i;
-            // HEAD_EXACT: the store already left the blocked entries out
-            if (!HEAD_EXACT) for (int b = 0; b < NUM_BANKS; b++) begin
-                if (w_wr_blk[PTRW'(wr_head_i[b].slot)])  c_wr_head[b].vld  = 1'b0;
-                if (w_wr_blk[PTRW'(wr_head2_i[b].slot)]) c_wr_head2[b].vld = 1'b0;
-                if (w_rd_blk[PTRW'(rd_head_i[b].slot)])  c_rd_head[b].vld  = 1'b0;
-                if (w_rd_blk[PTRW'(rd_head2_i[b].slot)]) c_rd_head2[b].vld = 1'b0;
-            end
-        end
+        // the block on the records the BANK_PICK core reads: heads AND the
+        // lookup lanes (memory-controllers BUG-009 follow-up: the lanes went
+        // through unmasked, so on a lagged store a blocked entry could win as
+        // the lane's row-hit candidate). HEAD_EXACT: the store already left
+        // the blocked entries out, so nothing is applied here.
+        mc_sched_blk_mask #(
+            .NUM_BANKS(NUM_BANKS), .NUM_ENTRIES(NUM_ENTRIES), .APPLY(!HEAD_EXACT)
+        ) u_blk_mask (
+            .wr_blk_i  (w_wr_blk),    .rd_blk_i   (w_rd_blk),
+            .wr_head_i (wr_head_i),   .wr_head2_i (wr_head2_i),
+            .rd_head_i (rd_head_i),   .rd_head2_i (rd_head2_i),
+            .wr_lu_i   (wr_lu_i),     .rd_lu_i    (rd_lu_i),
+            .wr_head_o (c_wr_head),   .wr_head2_o (c_wr_head2),
+            .rd_head_o (c_rd_head),   .rd_head2_o (c_rd_head2),
+            .wr_lu_o   (c_wr_lu),     .rd_lu_o    (c_rd_lu)
+        );
     end else begin : g_no_streak_cap
         assign c_rd_sch_valid = rd_sch_valid_i;
         assign c_rd_sch_pend  = rd_sch_pend_i;
@@ -1246,6 +1252,7 @@ module mc_scheduler_plane
         assign c_wr_sch_pend  = wr_sch_pend_i;
         assign c_wr_head  = wr_head_i;  assign c_wr_head2 = wr_head2_i;
         assign c_rd_head  = rd_head_i;  assign c_rd_head2 = rd_head2_i;
+        assign c_wr_lu    = wr_lu_i;    assign c_rd_lu    = rd_lu_i;
         assign wr_sch_blk_o  = '0;
         assign rd_sch_blk_o  = '0;
         assign sch_blk_act_o = 1'b0;
@@ -1294,8 +1301,8 @@ module mc_scheduler_plane
             .wr_head2_i         (c_wr_head2),
             .rd_head_i          (c_rd_head),
             .rd_head2_i         (c_rd_head2),
-            .wr_lu_i            (wr_lu_i),
-            .rd_lu_i            (rd_lu_i),
+            .wr_lu_i            (c_wr_lu),
+            .rd_lu_i            (c_rd_lu),
             .dir_adapt_en_i     (dir_adapt_en_i),
             .dir_wr_hi_i        (dir_wr_hi_i),
             .dir_wr_lo_i        (dir_wr_lo_i),

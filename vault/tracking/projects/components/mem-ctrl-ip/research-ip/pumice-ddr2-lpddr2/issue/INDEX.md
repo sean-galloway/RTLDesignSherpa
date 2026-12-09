@@ -2,7 +2,7 @@
 
 # pumice — issues
 
-**Next ID: ISSUE-029** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-030** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed. It RESOLVES INTO a bug, a task, or a recorded no-action.
 
@@ -12,7 +12,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 25 | done (kept for history) |
 | [dropped/](dropped/) | 3 | ended without completing |
@@ -20,7 +20,9 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
-(none)
+- **ISSUE-029** -- BANK_PICK on the head-record CAM store misses three core perf floors the
+  per-entry arbiter meets (write ceiling, read in-flight, paging sweep); the cells are pinned
+  to the per-entry arbiter meanwhile. [open/ISSUE-029.md](open/ISSUE-029.md).
 
 ## Closed
 

@@ -33,7 +33,7 @@
 
 ## Purpose
 
-Pumice carries two implementations of FR-FCFS: the per-entry arbiter (`mc_cmd_arb_frfcfs`, [ch02/07](07_scheduler.md)), the default and the A/B reference, and BANK_PICK on the head-record CAM store, the target of pumice TASK-063. BANK_PICK picks once per cycle among per-(bank, direction) candidates formed from the registered head records ([ch02/25](25_head_rec_store.md)), classifies each against the bank image, registers the winner and re-checks it at the fire stage on the live timers. On the CAM store it adds two features, each behind a parameter that defaults off (granite and gabbro are bit-identical; formal `equiv` passes):
+Pumice carries two implementations of FR-FCFS: BANK_PICK on the head-record CAM store, the default since 2026-12-08 (the Micro Architect; pumice TASK-063's target), and the per-entry arbiter (`mc_cmd_arb_frfcfs`, [ch02/07](07_scheduler.md)), the A/B reference, `SCHED_CORE = 0`. BANK_PICK picks once per cycle among per-(bank, direction) candidates formed from the registered head records ([ch02/25](25_head_rec_store.md)), classifies each against the bank image, registers the winner and re-checks it at the fire stage on the live timers. On the CAM store it adds two features, each behind a parameter that defaults off (granite and gabbro are bit-identical; formal `equiv` passes):
 
 - **`CAM_LOOKUP`**: the row-hit lookup lane overrides a pair's candidate when its head is absent or neither a row hit nor age-exceeded, a column instead of a PRE; after a column fired from the lane, the pair re-takes the lane the next cycle.
 - **`DIR_ADAPT`**: the adaptive read / write switch, with its thresholds in `SCHED_DIR_ADAPT` / `SCHED_DIR_STARVE`.

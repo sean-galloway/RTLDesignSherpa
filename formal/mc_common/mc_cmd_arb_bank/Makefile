@@ -6,7 +6,8 @@
 REPO_ROOT ?= $(shell git rev-parse --show-toplevel)
 SV2V      ?= sv2v
 FLAT            := cmd_arb_bank_flat.v
-FLAT_FILELIST   := $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_cmd_arb_bank.f
+FLAT_FILELIST   := $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_cmd_arb_bank.f \
+                   $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_sched_blk_mask.f
 include $(REPO_ROOT)/make/formal_flat.mk
 
 # The golden copy (mc_cmd_arb_bank_gold.sv) flattened the same way from its own .f.
@@ -19,8 +20,8 @@ $(GOLD_FLAT): mc_cmd_arb_bank_gold.sv filelists/gold.f
 		$$(grep -v '^+incdir+' $(FLAT_BUILD)/gold.f) > $@.tmp
 	@mv $@.tmp $@
 
-.PHONY: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart all clean
-all: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart
+.PHONY: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart blk_lane blk_lane_cover all clean
+all: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart blk_lane blk_lane_cover
 equiv: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby equiv
 equiv_n4: $(FLAT) $(GOLD_FLAT)
@@ -45,5 +46,12 @@ rdprio_cover: $(FLAT) $(GOLD_FLAT)
 # gabbro TASK-001: the runtime-restart quiesce, no demand while init_done is low, + cover
 restart: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby restart restart_cover
+# The MC-037 streak block and the pick core together (BUG-009 follow-up): a
+# slot blocked W cycles never fires, lanes included
+blk_lane: $(FLAT) $(GOLD_FLAT)
+	sby -f cmd_arb_bank.sby blk_lane
+blk_lane_cover: $(FLAT) $(GOLD_FLAT)
+	sby -f cmd_arb_bank.sby blk_lane_cover
+
 clean:
-	rm -rf *_flat.v .flat_build cmd_arb_bank_equiv cmd_arb_bank_equiv_n4 cmd_arb_bank_cover cmd_arb_bank_dual cmd_arb_bank_dual_mc034 cmd_arb_bank_zq cmd_arb_bank_zq_cover cmd_arb_bank_dual_cover cmd_arb_bank_rdprio cmd_arb_bank_rdprio_cover cmd_arb_bank_restart cmd_arb_bank_restart_cover
+	rm -rf *_flat.v .flat_build cmd_arb_bank_equiv cmd_arb_bank_equiv_n4 cmd_arb_bank_cover cmd_arb_bank_dual cmd_arb_bank_dual_mc034 cmd_arb_bank_zq cmd_arb_bank_zq_cover cmd_arb_bank_dual_cover cmd_arb_bank_rdprio cmd_arb_bank_rdprio_cover cmd_arb_bank_restart cmd_arb_bank_restart_cover cmd_arb_bank_blk_lane cmd_arb_bank_blk_lane_cover

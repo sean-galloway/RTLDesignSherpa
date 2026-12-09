@@ -1,4 +1,6 @@
 [tasks]
+blk_lane
+blk_lane_cover
 equiv
 equiv_n4
 cover
@@ -59,7 +61,15 @@ restart: depth 8
 restart_cover: mode cover
 restart_cover: depth 16
 
+# blk_lane: the streak block + the pick core (BUG-009 follow-up), unbounded
+blk_lane: mode prove
+blk_lane: depth 10
+blk_lane_cover: mode cover
+blk_lane_cover: depth 16
+
 [engines]
+blk_lane: smtbmc bitwuzla
+blk_lane_cover: smtbmc bitwuzla
 equiv: smtbmc bitwuzla
 equiv_n4: smtbmc bitwuzla
 cover: smtbmc bitwuzla
@@ -79,6 +89,8 @@ read_verilog -formal cmd_arb_bank_gold_flat.v
 equiv: read -formal -sv formal_cmd_arb_bank_equiv.sv
 equiv_n4: read -formal -sv formal_cmd_arb_bank_equiv.sv
 cover: read -formal -sv formal_cmd_arb_bank_equiv.sv
+blk_lane: read -formal -sv formal_cmd_arb_bank_blk.sv
+blk_lane_cover: read -formal -sv formal_cmd_arb_bank_blk.sv
 dual: read -formal -sv formal_cmd_arb_bank_dual.sv
 dual_mc034: read -formal -sv formal_cmd_arb_bank_dual.sv
 dual_cover: read -formal -sv formal_cmd_arb_bank_dual.sv
@@ -106,9 +118,12 @@ rdprio: prep -top formal_cmd_arb_bank_rdprio
 rdprio_cover: prep -top formal_cmd_arb_bank_rdprio
 restart: prep -top formal_cmd_arb_bank_dual
 restart_cover: prep -top formal_cmd_arb_bank_dual
+blk_lane: prep -top formal_cmd_arb_bank_blk
+blk_lane_cover: prep -top formal_cmd_arb_bank_blk
 
 [files]
 formal_cmd_arb_bank_equiv.sv
+formal_cmd_arb_bank_blk.sv
 formal_cmd_arb_bank_dual.sv
 formal_cmd_arb_bank_rdprio.sv
 cmd_arb_bank_flat.v

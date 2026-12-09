@@ -820,6 +820,149 @@ failure in the round-4..6 runs, now passes (round 7 does not touch
 `mc_cmd_arb_bank`; it was fixed elsewhere). `mc_rd_return_ring_id` as
 above.
 
+## Round 8: three Micro Architect rulings (2026-12-08)
+
+The fast-read re-arm fix that came first is memory-controllers BUG-009 (its
+own file). The three rulings below followed it.
+
+### A. "Fix the latent bug": the streak block on the lookup lanes
+
+The defect: on a lagged store with `HAS_STREAK_CAP` and `CAM_LOOKUP`
+together, `mc_scheduler_plane` masked the MC-037 streak block onto the
+head / head2 records but passed `wr_lu_i` / `rd_lu_i` straight to
+`mc_cmd_arb_bank`, so a streak-blocked entry could win as the lane's row-hit
+candidate. No build sets the combination (scoria builds the cap on an EXACT
+store; pumice never built the cap).
+
+**Test first.** `pumice_core` gained `HAS_STREAK_CAP` (default 0, not
+built) so it can be exercised. The new `test_pumice_core_streak_lane.py`
+runs one id (A) streaming 64 reads to a row while two reads of another id
+(B) to another row of the same bank wait behind A's first reads (cap 4).
+
+| cell | today's RTL | fixed |
+|---|---|---|
+| lagged (the bug) | B's last R at cycle 309, A's at 296: B waited for the whole stream; FAIL | B 70, A 315 |
+| exact (control) | B 67, A 316 | -- |
+
+**Fix.** The block moved into a new fub, `mc_sched_blk_mask` (heads AND
+every lookup lane; `APPLY = !HEAD_EXACT`, as before for the heads).
+
+**Proof.** `formal/mc_common/mc_cmd_arb_bank`, new task `blk_lane`:
+`mc_sched_blk_mask` feeds a lagged-store (`EXACT_REC 0`) `mc_cmd_arb_bank`
+with the row-hit lane.
+- `a_blk_masked_*`: no record the core reads -- head, head2 or lane -- is
+  valid for a blocked slot. PASS (unbounded).
+- The lane-unmasked mutant fails at step 1.
+- The cover reaches a column under a block.
+- Not asserted: the end-to-end form ("blocked for W cycles never fires").
+  With fully free records a held winner can fire after its record drops
+  `vld`; the trace is the same with or without the lanes. It is kept as a
+  cover, and a store-contract environment would be needed to assert it.
+
+**Visibility.** Plane equivalence at every current configuration, including
+scoria's streak cap on the exact store with lookup (13,631 cells), is
+PROVEN: the fix changes no build.
+
+### B. "Make it error": `NARROW_EN = 1` with `RD_PER_ID = 1`
+
+`mc_axi4_plane` now has an elaboration `$error` when both are set:
+`mc_axi4_narrow_pack` replays R in AR order. It is visible to every
+controller.
+- The research configuration (`NARROW_EN = 1`, `HAS_SNARF = 1`, so
+  `RD_PER_ID` derives to 0) and the default both elaborate clean.
+- The new `test_pumice_core_elab_guards.py` (Verilator lint, 3 cells) passes
+  3 / 3.
+- With the guard removed, the bad pair elaborates (rc 0), so the test's bad
+  cell would fail.
+
+### C. pumice's default: BANK_PICK on the head-record CAM store
+
+**Defaults** in `pumice_core`, `pumice_top`, `pumice_top_geared`,
+`ddr2_char_macro`, `ddr2_char_harness`, `ddr2_char_uart_tb_top`, the core /
+top / CSR TB tops and the board top:
+- `SCHED_CORE = 1`;
+- `HEAD_REC_STORE = (SCHED_CORE == 1)`;
+- `HEAD_REC_EXACT = 0` (lagged, as on the board);
+- `CAM_LOOKUP` = row hit and `BANK_CAM_DEPTH = 0` (unchanged).
+
+That is the hrcam13 configuration with the per-id ring.
+
+The store follows the core on purpose: `SCHED_CORE = 0` alone builds the
+per-entry arbiter, so every existing per-entry pin keeps its meaning. A
+plain-BANK_PICK cell (MC-034, the per-bank CAM store) must pin
+`HEAD_REC_STORE = 0`. `create_project.tcl`'s banner and comments now name
+the new default.
+
+**Tests.**
+- `_BANK_MC034` and `b_order`'s `bank_cam` pin `HEAD_REC_STORE = 0`.
+- The head-record exact cells pin `HEAD_REC_EXACT = 1`.
+- New `test_pumice_core_frfcfs` (6 basic core cells on the per-entry
+  arbiter) and a `b_order` "default" cell.
+- `test_pumice_top_rd_per_id`: `per_entry` and `combiner` pinned to
+  `SCHED_CORE = 0`; `bank_pick` is now the default. The CSR TB gained a
+  `SCHED_CORE` parameter, without which the pin did not elaborate (16 cells).
+- The perf proxy defaults to `TEST_SCHED_CORE = 1`, and `dir_flip` spells
+  out its three stores.
+- Three core perf cells miss their floors on the new default and are pinned
+  to the per-entry arbiter, where their floors were measured. The shortfall
+  is pumice ISSUE-029:
+  - write ceiling: W stalled 328 cycles against a budget of 16;
+  - read in-flight: 0.83 / 0.85 at the default geometry, 0.23 / 0.24 at the
+    board geometry;
+  - paging sweep: W runs of 36 of 192 beats.
+
+**Timing.** `ddr2_char_pumice_sku75_bpdef_2026-12-08.bit` (the default
+configuration, with BUG-009 and A / B in):
+- WNS +0.291 / WHS +0.019 ns, under the XDC's 0.2 ns uncertainty.
+- 51,922 LUT / 39,726 FF (fr38r7c 47,432 / 39,388; hrcam13 50,050).
+
+**Docs** (not re-rendered): pumice HAS ch03 scheduler (pick-core table,
+`mc_cmd_release`) and ch05 parameters; MAS 26_cmd_arb_bank and the
+scheduler macro (also `u_cmd_release`); pumice CLAUDE.md "Scheduler shape".
+
+**Board** (Nexys A7, 75 MHz, `--txn-scale` 4000, the same level cache):
+bpdef against fr38r7c (the per-entry default it replaces).
+
+| profile | ratio | profile | ratio |
+|---|---|---|---|
+| every | 0.996 | half_threads | 0.996 |
+| concurrent | 1.000 | multigen | 0.996 |
+| windows | 0.959 | half_burst | 0.999 |
+| half_burst8 | 0.996 | half_gap | 1.000 |
+
+- ALL 189 cells 0.995, 189 / 189 integrity ok, 0 txn mismatches (hrcam13
+  was also 0.995).
+- Worst cells: windows mixed thr 4 at 0.889 / 0.891 / 0.927, the known open
+  gap.
+- CSVs: `char_pumice_sku75bpdef_*_2026-12-08.csv`.
+
+**Regressions from clean** (the main tree with A + B + C and BUG-009, now
+committed as 93c66f435; 0 failures, 0 reruns):
+
+| suite | result |
+|---|---|
+| pumice gate | top 292 + 4 skipped (default and board geometry), macro 39, fub 32, phy 16 + 2 skipped |
+| pumice func | top 316 + 4 skipped, macro 78, fub 32, phy 32 + 4 skipped |
+| pumice full | top 621 + 4 skipped, macro 117, fub 32, phy 48 + 6 skipped |
+| common-ip fub / macro (func) | 141 / 55 + 6 xfail |
+| gabbro gate / granite gate | 7 / 23 + 5 skipped + 1 xfail (unchanged by C) |
+| ddr2-char gate / full | 224 + 5 skipped + 2 xfail / 233 + 2 xfail |
+
+The first pumice pass failed 19 cells: 16 per-id cells whose
+`SCHED_CORE = 0` pin did not elaborate (the CSR TB had no `SCHED_CORE`;
+fixed) and the 3 perf cells now pinned (ISSUE-029). The pumice numbers above
+are the second pass, from clean.
+
+**Formal, once at the end:**
+- `mc_cmd_arb_bank`: equiv, equiv_n4, cover, dual, dual_mc034, zq,
+  dual_cover, rdprio, rdprio_cover, restart, blk_lane and blk_lane_cover all
+  PASS.
+- `mc_cmd_release`: span, span_ready1, span_cover, idle, idle_ready1 PASS.
+- `mc_rd_cmd_cam` (prove, cover, prove_bank, cover_bank), `mc_head_rec_store`
+  (prove, bmc, cover) and `mc_rd_return_ring` (prove, data, cover) PASS.
+- `mc_rd_return_ring_id`: cover PASS; prove_bmc hit its 60-minute box (as
+  in round 7; clean through depth 20 there).
+
 ## Budget-product notes (Micro Architect roadmap, 2026-12-07; notes only)
 
 What a single-threaded store under the same BANK_PICK would drop, from this
@@ -897,3 +1040,10 @@ TB / host regmap copy `dv/tbclasses/pumice_regmap.py` re-synced; read-only so
   ring release a cycle sooner (head free + data-complete at write);
   fr38r7c +0.111 ns, board 1.000 vs fr38r on 189 / 189 cells; every
   regression and the formal suite green. Not committed.
+- 2026-12-08: round 8. A (the streak block on the lookup lanes:
+  `mc_sched_blk_mask`, test + formal + mutant), B (the NARROW_EN /
+  RD_PER_ID elaboration error + test), C (BANK_PICK on the head-record CAM
+  store is pumice's default: bpdef +0.291 ns, board 0.995 vs fr38r7c on
+  189 / 189 clean cells, regressions green, ISSUE-029 filed for three core
+  perf floors). BUG-009 committed first, on its own (93c66f435). A / B / C
+  not committed.
