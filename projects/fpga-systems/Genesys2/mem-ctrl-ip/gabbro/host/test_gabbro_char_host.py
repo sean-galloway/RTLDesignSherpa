@@ -293,3 +293,62 @@ def test_compare_ratios_and_fraction_of_peak(tmp_path):
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+# ---- PERF_* counters (gabbro_perf) ------------------------------------------
+import gabbro_perf as gp  # noqa: E402
+
+
+def test_perf_registers_are_in_the_regmap():
+    """Every counter the host reads exists by name, at the shared 0x300 block."""
+    c = _ctrl()
+    for lo, hi in gp.PERF_REGS.values():
+        assert c.has(lo) and (hi is None or c.has(hi))
+    assert c.has("PERF_CTRL") and c.has("PERF_INFO")
+    assert c.addr("PERF_CTRL") == 0x300
+
+
+def test_perf_derived_figures():
+    c = {k: 0 for k in gp.PERF_REGS}
+    c.update(cycles=1000, cmd_rd=40, cmd_wr=40, cmd_act=10, cmd_pre=10,
+             row_hit=30, row_empty=6, row_conflict=4, rd_lat_sum=800,
+             rd_lat_cnt=20, rdq_occ_sum=2500)
+    d = gp.derived(c, span=500)     # depth over the engine span, not cycles
+    assert d["row_hit_pct"] == pytest.approx(75.0)
+    assert d["row_conflict_pct"] == pytest.approx(10.0)
+    assert d["rd_lat_avg_cyc"] == pytest.approx(40.0)
+    assert d["rdq_depth_avg"] == pytest.approx(5.0)
+    assert d["act_per_col"] == pytest.approx(10 / 80)
+    assert d["mix_rd_pct"] == pytest.approx(40.0)
+    empty = gp.derived({k: 0 for k in gp.PERF_REGS})
+    assert empty["rd_lat_avg_cyc"] is None and empty["row_hit_pct"] is None
+    assert empty["rdq_depth_avg"] is None            # no span given
+    assert gp.fmt(empty["row_hit_pct"]) == "N/A" and gp.fmt(75.0) == "75.0"
+
+
+class _FakeCtrl:
+    def __init__(self, built: int):
+        self.built, self.writes = built, []
+
+    def has(self, reg):
+        return True
+
+    def field(self, reg, name):
+        return self.built if reg == "PERF_INFO" else 7
+
+    def write(self, reg, **kw):
+        self.writes.append((reg, kw))
+
+
+def test_perf_tracker_windows_and_no_op_without_counters():
+    t = gp.PerfTracker(_FakeCtrl(built=1))
+    t.cell, t.phase = 3, "rd"
+    t.open()
+    w = t.close()
+    assert w is not None and (w.cell, w.phase) == (3, "rd")
+    assert w.counters["cycles"] == 7 | (7 << 32)
+    assert t.ctrl.writes == [("PERF_CTRL", {"snap": 1})] * 2
+    assert t.close() is None            # a close with no open window
+    off = gp.PerfTracker(_FakeCtrl(built=0))
+    off.open()
+    assert off.close() is None and off.ctrl.writes == []

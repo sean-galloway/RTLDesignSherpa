@@ -1,12 +1,12 @@
 # memory-controllers — task lane
 
-**Next ID: MC-042** — never recycle a number.
+**Next ID: MC-043** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 6 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 31 | done (kept for history) |
+| [closed/](closed/) | 32 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
@@ -75,6 +75,11 @@ None.
 
 ## Closed
 
+- **MC-042** -- performance counters: `mc_perf_counters` (common-ip fub),
+  `PERF_*` at 0x300 in gabbro / granite / pumice, default off behind
+  `<PRODUCT>_PERF_CNT`; row outcome at the pick; snap-and-clear from
+  `PERF_CTRL.snap`. CLOSED 2026-12-09: gabbro board run clean, counters exact
+  against the traffic in 360 windows. [closed/MC-042.md](closed/MC-042.md).
 - **MC-034** -- pumice's per-bank CAM store (`BANK_CAM_DEPTH`, BANK_PICK). CLOSED 2026-12-05, built and
   not taken (default 0, identical to the pooled CAM store): depth 4 / 6 lose, 8-16 level; the cells left are
   row-switch / DRAM bound. [closed/MC-034.md](closed/MC-034.md).

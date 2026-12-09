@@ -253,6 +253,8 @@ module pumice_core_tb_top
         .stat_ref_busy_o(stat_ref_busy),
         .stat_merge_o       (stat_merge),      // write merges (pumice TASK-060)
         .stat_rd_merge_o    (stat_rd_merge),   // read merges (pumice TASK-060)
+        .perf_snap_i        (1'b0),            // PUMICE_PERF_CNT = 0 here
+        .perf_stat_o        (),
         .stat_bank_cnt_wr_o (stat_bank_cnt_wr),
         .stat_bank_cnt_rd_o (stat_bank_cnt_rd),
         .stat_row_hit_o(stat_row_hit),

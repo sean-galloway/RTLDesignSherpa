@@ -26,6 +26,10 @@
 //     (GABBRO_EXT_CLIENT) sets 64: basalt elaborates only at BUS_WIDTH 64,
 //     and gabbro_top_geared's converters gear 64 -> 256 on both A/B sides.
 //   - NARROW_EN: mc_axi4_narrow_pack in the controller (harness default 1).
+//   - GABBRO_PERF_CNT: the controller's PERF_* counters. 0 here; the gabbro
+//     build sets 1 through its generic (build Makefile GABBRO_PERF_CNT,
+//     create_project.tcl). basalt's build of this top sets its own generic
+//     list, so it stays 0 there.
 //   - GABBRO_EXT_CLIENT (define, default off): builds a module named
 //     gabbro_ext_client, supplied by the client's own filelist, at the
 //     harness's EXT_AXI insertion point with the bridge's obs_apb window
@@ -64,7 +68,8 @@ module gabbro_char_top #(
     parameter int DRAM_BEAT_WIDTH   = 64,   // DFI data per phase (2 x DQ)
     parameter int DRAM_DEVICE_WIDTH = 32,   // the DQ bus
     parameter int AXI_DATA_WIDTH = 256,
-    parameter bit NARROW_EN      = 1'b1
+    parameter bit NARROW_EN      = 1'b1,
+    parameter bit GABBRO_PERF_CNT = 1'b0
 ) (
     // ---- board ------------------------------------------------------------
     input  wire        clk200_p,
@@ -480,6 +485,7 @@ module gabbro_char_top #(
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
         .AXI_DATA_WIDTH    (AXI_DATA_WIDTH),
         .NARROW_EN         (NARROW_EN),
+        .GABBRO_PERF_CNT   (GABBRO_PERF_CNT),
         .EXT_AXI           (EXT_CLIENT),
         .CLK_HZ            (CLK_HZ)
     ) u_harness (

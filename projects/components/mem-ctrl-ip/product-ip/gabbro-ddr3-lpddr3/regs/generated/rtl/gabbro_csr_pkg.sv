@@ -221,6 +221,158 @@ package gabbro_csr_pkg;
     } gabbro_csr__MON_CORE_STATS__in_t;
 
     typedef struct {
+        logic next;
+    } gabbro_csr__PERF_INFO__built__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_INFO__built__in_t built;
+    } gabbro_csr__PERF_INFO__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_CYCLES_LO__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CYCLES_LO__VAL__in_t VAL;
+    } gabbro_csr__PERF_CYCLES_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } gabbro_csr__PERF_CYCLES_HI__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CYCLES_HI__VAL__in_t VAL;
+    } gabbro_csr__PERF_CYCLES_HI__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_CMD_RD__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CMD_RD__VAL__in_t VAL;
+    } gabbro_csr__PERF_CMD_RD__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_CMD_RDA__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CMD_RDA__VAL__in_t VAL;
+    } gabbro_csr__PERF_CMD_RDA__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_CMD_WR__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CMD_WR__VAL__in_t VAL;
+    } gabbro_csr__PERF_CMD_WR__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_CMD_WRA__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CMD_WRA__VAL__in_t VAL;
+    } gabbro_csr__PERF_CMD_WRA__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_CMD_ACT__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CMD_ACT__VAL__in_t VAL;
+    } gabbro_csr__PERF_CMD_ACT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_CMD_PRE__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CMD_PRE__VAL__in_t VAL;
+    } gabbro_csr__PERF_CMD_PRE__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_ROW_HIT__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_ROW_HIT__VAL__in_t VAL;
+    } gabbro_csr__PERF_ROW_HIT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_ROW_EMPTY__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_ROW_EMPTY__VAL__in_t VAL;
+    } gabbro_csr__PERF_ROW_EMPTY__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_ROW_CONFLICT__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_ROW_CONFLICT__VAL__in_t VAL;
+    } gabbro_csr__PERF_ROW_CONFLICT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AR_STALL__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AR_STALL__VAL__in_t VAL;
+    } gabbro_csr__PERF_AR_STALL__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_RDQ_OCC_SUM_LO__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_RDQ_OCC_SUM_LO__VAL__in_t VAL;
+    } gabbro_csr__PERF_RDQ_OCC_SUM_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } gabbro_csr__PERF_RDQ_OCC_SUM_HI__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_RDQ_OCC_SUM_HI__VAL__in_t VAL;
+    } gabbro_csr__PERF_RDQ_OCC_SUM_HI__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } gabbro_csr__PERF_RDQ_OCC_MAX__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_RDQ_OCC_MAX__VAL__in_t VAL;
+    } gabbro_csr__PERF_RDQ_OCC_MAX__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_RD_LAT_SUM_LO__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_RD_LAT_SUM_LO__VAL__in_t VAL;
+    } gabbro_csr__PERF_RD_LAT_SUM_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } gabbro_csr__PERF_RD_LAT_SUM_HI__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_RD_LAT_SUM_HI__VAL__in_t VAL;
+    } gabbro_csr__PERF_RD_LAT_SUM_HI__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_RD_LAT_CNT__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_RD_LAT_CNT__VAL__in_t VAL;
+    } gabbro_csr__PERF_RD_LAT_CNT__in_t;
+
+    typedef struct {
         gabbro_csr__STATUS__in_t STATUS;
         gabbro_csr__TIMINGS_CL_CWL_WR__in_t TIMINGS_CL_CWL_WR;
         gabbro_csr__ZQ_STATUS__in_t ZQ_STATUS;
@@ -237,6 +389,25 @@ package gabbro_csr_pkg;
         gabbro_csr__MON_RD_STATS__in_t MON_RD_STATS;
         gabbro_csr__MON_WR_STATS__in_t MON_WR_STATS;
         gabbro_csr__MON_CORE_STATS__in_t MON_CORE_STATS;
+        gabbro_csr__PERF_INFO__in_t PERF_INFO;
+        gabbro_csr__PERF_CYCLES_LO__in_t PERF_CYCLES_LO;
+        gabbro_csr__PERF_CYCLES_HI__in_t PERF_CYCLES_HI;
+        gabbro_csr__PERF_CMD_RD__in_t PERF_CMD_RD;
+        gabbro_csr__PERF_CMD_RDA__in_t PERF_CMD_RDA;
+        gabbro_csr__PERF_CMD_WR__in_t PERF_CMD_WR;
+        gabbro_csr__PERF_CMD_WRA__in_t PERF_CMD_WRA;
+        gabbro_csr__PERF_CMD_ACT__in_t PERF_CMD_ACT;
+        gabbro_csr__PERF_CMD_PRE__in_t PERF_CMD_PRE;
+        gabbro_csr__PERF_ROW_HIT__in_t PERF_ROW_HIT;
+        gabbro_csr__PERF_ROW_EMPTY__in_t PERF_ROW_EMPTY;
+        gabbro_csr__PERF_ROW_CONFLICT__in_t PERF_ROW_CONFLICT;
+        gabbro_csr__PERF_AR_STALL__in_t PERF_AR_STALL;
+        gabbro_csr__PERF_RDQ_OCC_SUM_LO__in_t PERF_RDQ_OCC_SUM_LO;
+        gabbro_csr__PERF_RDQ_OCC_SUM_HI__in_t PERF_RDQ_OCC_SUM_HI;
+        gabbro_csr__PERF_RDQ_OCC_MAX__in_t PERF_RDQ_OCC_MAX;
+        gabbro_csr__PERF_RD_LAT_SUM_LO__in_t PERF_RD_LAT_SUM_LO;
+        gabbro_csr__PERF_RD_LAT_SUM_HI__in_t PERF_RD_LAT_SUM_HI;
+        gabbro_csr__PERF_RD_LAT_CNT__in_t PERF_RD_LAT_CNT;
     } gabbro_csr__in_t;
 
     typedef struct {
@@ -817,6 +988,14 @@ package gabbro_csr_pkg;
     } gabbro_csr__MON_WATERMARK__out_t;
 
     typedef struct {
+        logic value;
+    } gabbro_csr__PERF_CTRL__snap__out_t;
+
+    typedef struct {
+        gabbro_csr__PERF_CTRL__snap__out_t snap;
+    } gabbro_csr__PERF_CTRL__out_t;
+
+    typedef struct {
         gabbro_csr__CTRL__out_t CTRL;
         gabbro_csr__TIMINGS_RC_RCD_RP_RAS__out_t TIMINGS_RC_RCD_RP_RAS;
         gabbro_csr__TIMINGS_RFC_REFI__out_t TIMINGS_RFC_REFI;
@@ -856,5 +1035,6 @@ package gabbro_csr_pkg;
         gabbro_csr__MON_ERR_BASE_ADDR__out_t MON_ERR_BASE_ADDR;
         gabbro_csr__MON_ERR_LIMIT_ADDR__out_t MON_ERR_LIMIT_ADDR;
         gabbro_csr__MON_WATERMARK__out_t MON_WATERMARK;
+        gabbro_csr__PERF_CTRL__out_t PERF_CTRL;
     } gabbro_csr__out_t;
 endpackage

@@ -450,6 +450,9 @@ module mc_scheduler_plane
     // Pre-FIFO command accept (arbiter-side).
     output logic                      cmd_accept_o,
     output dram_op_e                  cmd_accept_op_o,
+    // The fired command at the pick, with its bank / row and the row lane
+    // (mc_perf_counters' row outcome; MC-042). Unconnected = pruned.
+    output mc_pick_evt_t              pick_evt_o,
 
     // Debug taps for mc_monlite (unconnected = pruned)
     output logic                      dbg_dir_flip_o,      // MC_BANK_PICK only; 0 on FRFCFS
@@ -1695,6 +1698,18 @@ module mc_scheduler_plane
 
     assign cmd_accept_o    = a_cmd_valid && a_cmd_ready;
     assign cmd_accept_op_o = a_cmd_op;
+    always_comb begin
+        pick_evt_o       = '0;
+        pick_evt_o.vld   = a_cmd_valid && a_cmd_ready;
+        pick_evt_o.op    = a_cmd_op;
+        pick_evt_o.ap    = a_cmd_ap;
+        pick_evt_o.bank  = MC_HEAD_BANK_W'(a_cmd_bank);
+        pick_evt_o.row   = MC_HEAD_ROW_W'(a_cmd_row);
+        pick_evt_o.act2  = a2_act;
+        pick_evt_o.pre2  = a2_pre;
+        pick_evt_o.bank2 = MC_HEAD_BANK_W'(a2_bank);
+        pick_evt_o.row2  = MC_HEAD_ROW_W'(a2_row);
+    end
     assign dbg_accept_to_pre_o = a_cmd_valid && a_cmd_ready && a_cmd_to_pre;
 
     // ---- optional command-history scoreboard -------------------------------

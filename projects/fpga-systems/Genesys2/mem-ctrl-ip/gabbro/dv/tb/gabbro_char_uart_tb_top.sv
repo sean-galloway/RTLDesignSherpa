@@ -27,6 +27,8 @@ module gabbro_char_uart_tb_top
     parameter int CLK_HZ            = 100_000_000,
     parameter int AXI_DATA_WIDTH    = 256,
     parameter int NUM_GEN           = 4,
+    // the board build's value (build-gabbro/Makefile GABBRO_PERF_CNT ?= 1)
+    parameter bit GABBRO_PERF_CNT   = 1'b1,
     parameter int NUM_RANKS         = GABBRO_NUM_RANKS,
     parameter int NUM_BANKS         = GABBRO_NUM_BANKS,
     parameter int ROW_WIDTH         = GABBRO_ROW_WIDTH,
@@ -97,6 +99,7 @@ module gabbro_char_uart_tb_top
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
         .AXI_DATA_WIDTH    (AXI_DATA_WIDTH),
         .CLK_HZ            (CLK_HZ),
+        .GABBRO_PERF_CNT   (GABBRO_PERF_CNT),
         .NUM_GEN           (NUM_GEN)
     ) u_dut (
         .aclk              (aclk),

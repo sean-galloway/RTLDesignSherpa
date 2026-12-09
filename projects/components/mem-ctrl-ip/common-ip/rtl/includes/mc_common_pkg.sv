@@ -323,6 +323,47 @@ package mc_common_pkg;
     } mc_mon_stat_t;
 
     //=========================================================================
+    // Performance counters (mc_perf_counters; Micro Architect 2026-12-09)
+    //=========================================================================
+    // The snapped shadows a product core hands to its PERF_* CSRs, at
+    // mc_perf_counters' default widths (WIDE_W 48, CNT_W 32, OCC_W 16). A core
+    // built without its <PRODUCT>_PERF_CNT parameter drives it '0.
+    typedef struct packed {
+        logic [47:0] cycles;
+        logic [31:0] cmd_rd;
+        logic [31:0] cmd_rda;
+        logic [31:0] cmd_wr;
+        logic [31:0] cmd_wra;
+        logic [31:0] cmd_act;
+        logic [31:0] cmd_pre;
+        logic [31:0] row_hit;
+        logic [31:0] row_empty;
+        logic [31:0] row_conflict;
+        logic [31:0] ar_stall;
+        logic [47:0] rdq_occ_sum;
+        logic [15:0] rdq_occ_max;
+        logic [47:0] rd_lat_sum;
+        logic [31:0] rd_lat_cnt;
+    } mc_perf_stat_t;
+
+    // The command the scheduler fired, AT ITS PICK (mc_scheduler_plane
+    // pick_evt_o): the main lane's accept into the release FIFO and the row
+    // lane beside it. Observers that classify against the pick core's state
+    // (mc_perf_counters' row outcome) read this, not the FIFO's output, which
+    // trails the pick by the release delay (MC-042 review HIGH-1).
+    typedef struct packed {
+        logic                      vld;     // main lane accepted this cycle
+        dram_op_e                  op;
+        logic                      ap;      // the column's auto-precharge
+        logic [MC_HEAD_BANK_W-1:0] bank;
+        logic [MC_HEAD_ROW_W-1:0]  row;
+        logic                      act2;    // row lane ACT this cycle
+        logic                      pre2;    // row lane PRE this cycle
+        logic [MC_HEAD_BANK_W-1:0] bank2;
+        logic [MC_HEAD_ROW_W-1:0]  row2;
+    } mc_pick_evt_t;
+
+    //=========================================================================
     // Helpers
     //=========================================================================
     // Each return is ONE LINE, deliberately: a multi-line return expression

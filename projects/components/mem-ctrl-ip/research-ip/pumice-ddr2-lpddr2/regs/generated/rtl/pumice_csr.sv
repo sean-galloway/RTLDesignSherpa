@@ -152,6 +152,26 @@ module pumice_csr (
         logic MON_RD_STATS;
         logic MON_WR_STATS;
         logic MON_CORE_STATS;
+        logic PERF_CTRL;
+        logic PERF_INFO;
+        logic PERF_CYCLES_LO;
+        logic PERF_CYCLES_HI;
+        logic PERF_CMD_RD;
+        logic PERF_CMD_RDA;
+        logic PERF_CMD_WR;
+        logic PERF_CMD_WRA;
+        logic PERF_CMD_ACT;
+        logic PERF_CMD_PRE;
+        logic PERF_ROW_HIT;
+        logic PERF_ROW_EMPTY;
+        logic PERF_ROW_CONFLICT;
+        logic PERF_AR_STALL;
+        logic PERF_RDQ_OCC_SUM_LO;
+        logic PERF_RDQ_OCC_SUM_HI;
+        logic PERF_RDQ_OCC_MAX;
+        logic PERF_RD_LAT_SUM_LO;
+        logic PERF_RD_LAT_SUM_HI;
+        logic PERF_RD_LAT_CNT;
         logic ID;
         logic BUILD;
     } decoded_reg_strb_t;
@@ -248,6 +268,26 @@ module pumice_csr (
         decoded_reg_strb.MON_RD_STATS = cpuif_req_masked & (cpuif_addr == 12'h228);
         decoded_reg_strb.MON_WR_STATS = cpuif_req_masked & (cpuif_addr == 12'h22c);
         decoded_reg_strb.MON_CORE_STATS = cpuif_req_masked & (cpuif_addr == 12'h230);
+        decoded_reg_strb.PERF_CTRL = cpuif_req_masked & (cpuif_addr == 12'h300);
+        decoded_reg_strb.PERF_INFO = cpuif_req_masked & (cpuif_addr == 12'h304);
+        decoded_reg_strb.PERF_CYCLES_LO = cpuif_req_masked & (cpuif_addr == 12'h308);
+        decoded_reg_strb.PERF_CYCLES_HI = cpuif_req_masked & (cpuif_addr == 12'h30c);
+        decoded_reg_strb.PERF_CMD_RD = cpuif_req_masked & (cpuif_addr == 12'h310);
+        decoded_reg_strb.PERF_CMD_RDA = cpuif_req_masked & (cpuif_addr == 12'h314);
+        decoded_reg_strb.PERF_CMD_WR = cpuif_req_masked & (cpuif_addr == 12'h318);
+        decoded_reg_strb.PERF_CMD_WRA = cpuif_req_masked & (cpuif_addr == 12'h31c);
+        decoded_reg_strb.PERF_CMD_ACT = cpuif_req_masked & (cpuif_addr == 12'h320);
+        decoded_reg_strb.PERF_CMD_PRE = cpuif_req_masked & (cpuif_addr == 12'h324);
+        decoded_reg_strb.PERF_ROW_HIT = cpuif_req_masked & (cpuif_addr == 12'h328);
+        decoded_reg_strb.PERF_ROW_EMPTY = cpuif_req_masked & (cpuif_addr == 12'h32c);
+        decoded_reg_strb.PERF_ROW_CONFLICT = cpuif_req_masked & (cpuif_addr == 12'h330);
+        decoded_reg_strb.PERF_AR_STALL = cpuif_req_masked & (cpuif_addr == 12'h334);
+        decoded_reg_strb.PERF_RDQ_OCC_SUM_LO = cpuif_req_masked & (cpuif_addr == 12'h338);
+        decoded_reg_strb.PERF_RDQ_OCC_SUM_HI = cpuif_req_masked & (cpuif_addr == 12'h33c);
+        decoded_reg_strb.PERF_RDQ_OCC_MAX = cpuif_req_masked & (cpuif_addr == 12'h340);
+        decoded_reg_strb.PERF_RD_LAT_SUM_LO = cpuif_req_masked & (cpuif_addr == 12'h344);
+        decoded_reg_strb.PERF_RD_LAT_SUM_HI = cpuif_req_masked & (cpuif_addr == 12'h348);
+        decoded_reg_strb.PERF_RD_LAT_CNT = cpuif_req_masked & (cpuif_addr == 12'h34c);
         decoded_reg_strb.ID = cpuif_req_masked & (cpuif_addr == 12'hff0);
         decoded_reg_strb.BUILD = cpuif_req_masked & (cpuif_addr == 12'hff4);
     end
@@ -798,6 +838,12 @@ module pumice_csr (
                 logic load_next;
             } ERR_FLUSH;
         } MON_WATERMARK;
+        struct {
+            struct {
+                logic next;
+                logic load_next;
+            } snap;
+        } PERF_CTRL;
     } field_combo_t;
     field_combo_t field_combo;
 
@@ -1226,6 +1272,11 @@ module pumice_csr (
                 logic [15:0] value;
             } ERR_FLUSH;
         } MON_WATERMARK;
+        struct {
+            struct {
+                logic value;
+            } snap;
+        } PERF_CTRL;
     } field_storage_t;
     field_storage_t field_storage;
 
@@ -3810,6 +3861,32 @@ module pumice_csr (
         end
     end
     assign hwif_out.MON_WATERMARK.ERR_FLUSH.value = field_storage.MON_WATERMARK.ERR_FLUSH.value;
+    // Field: pumice_csr.PERF_CTRL.snap
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PERF_CTRL.snap.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PERF_CTRL && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PERF_CTRL.snap.value & ~decoded_wr_biten[0:0]) | (decoded_wr_data[0:0] & decoded_wr_biten[0:0]);
+            load_next_c = '1;
+        end else begin // singlepulse clears back to 0
+            next_c = '0;
+            load_next_c = '1;
+        end
+        field_combo.PERF_CTRL.snap.next = next_c;
+        field_combo.PERF_CTRL.snap.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PERF_CTRL.snap.value <= 1'h0;
+        end else begin
+            if(field_combo.PERF_CTRL.snap.load_next) begin
+                field_storage.PERF_CTRL.snap.value <= field_combo.PERF_CTRL.snap.next;
+            end
+        end
+    end
+    assign hwif_out.PERF_CTRL.snap.value = field_storage.PERF_CTRL.snap.value;
 
     //--------------------------------------------------------------------------
     // Write response
@@ -3827,7 +3904,7 @@ module pumice_csr (
     logic [31:0] readback_data;
 
     // Assign readback values to a flattened array
-    logic [31:0] readback_array[95];
+    logic [31:0] readback_array[115];
     assign readback_array[0][0:0] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.init_start.value : '0;
     assign readback_array[0][1:1] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.init_force_restart.value : '0;
     assign readback_array[0][3:2] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? 2'h0 : '0;
@@ -4076,11 +4153,37 @@ module pumice_csr (
     assign readback_array[91][31:16] = (decoded_reg_strb.MON_WR_STATS && !decoded_req_is_wr) ? hwif_in.MON_WR_STATS.COMPLETIONS.next : '0;
     assign readback_array[92][15:0] = (decoded_reg_strb.MON_CORE_STATS && !decoded_req_is_wr) ? hwif_in.MON_CORE_STATS.ERRORS.next : '0;
     assign readback_array[92][31:16] = (decoded_reg_strb.MON_CORE_STATS && !decoded_req_is_wr) ? 16'h0 : '0;
-    assign readback_array[93][7:0] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h1 : '0;
-    assign readback_array[93][15:8] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[93][23:16] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h2 : '0;
-    assign readback_array[93][31:24] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'hd2 : '0;
-    assign readback_array[94][31:0] = (decoded_reg_strb.BUILD && !decoded_req_is_wr) ? 32'h0 : '0;
+    assign readback_array[93][0:0] = '0;
+    assign readback_array[93][31:1] = (decoded_reg_strb.PERF_CTRL && !decoded_req_is_wr) ? 31'h0 : '0;
+    assign readback_array[94][0:0] = (decoded_reg_strb.PERF_INFO && !decoded_req_is_wr) ? hwif_in.PERF_INFO.built.next : '0;
+    assign readback_array[94][31:1] = (decoded_reg_strb.PERF_INFO && !decoded_req_is_wr) ? 31'h0 : '0;
+    assign readback_array[95][31:0] = (decoded_reg_strb.PERF_CYCLES_LO && !decoded_req_is_wr) ? hwif_in.PERF_CYCLES_LO.VAL.next : '0;
+    assign readback_array[96][15:0] = (decoded_reg_strb.PERF_CYCLES_HI && !decoded_req_is_wr) ? hwif_in.PERF_CYCLES_HI.VAL.next : '0;
+    assign readback_array[96][31:16] = (decoded_reg_strb.PERF_CYCLES_HI && !decoded_req_is_wr) ? 16'h0 : '0;
+    assign readback_array[97][31:0] = (decoded_reg_strb.PERF_CMD_RD && !decoded_req_is_wr) ? hwif_in.PERF_CMD_RD.VAL.next : '0;
+    assign readback_array[98][31:0] = (decoded_reg_strb.PERF_CMD_RDA && !decoded_req_is_wr) ? hwif_in.PERF_CMD_RDA.VAL.next : '0;
+    assign readback_array[99][31:0] = (decoded_reg_strb.PERF_CMD_WR && !decoded_req_is_wr) ? hwif_in.PERF_CMD_WR.VAL.next : '0;
+    assign readback_array[100][31:0] = (decoded_reg_strb.PERF_CMD_WRA && !decoded_req_is_wr) ? hwif_in.PERF_CMD_WRA.VAL.next : '0;
+    assign readback_array[101][31:0] = (decoded_reg_strb.PERF_CMD_ACT && !decoded_req_is_wr) ? hwif_in.PERF_CMD_ACT.VAL.next : '0;
+    assign readback_array[102][31:0] = (decoded_reg_strb.PERF_CMD_PRE && !decoded_req_is_wr) ? hwif_in.PERF_CMD_PRE.VAL.next : '0;
+    assign readback_array[103][31:0] = (decoded_reg_strb.PERF_ROW_HIT && !decoded_req_is_wr) ? hwif_in.PERF_ROW_HIT.VAL.next : '0;
+    assign readback_array[104][31:0] = (decoded_reg_strb.PERF_ROW_EMPTY && !decoded_req_is_wr) ? hwif_in.PERF_ROW_EMPTY.VAL.next : '0;
+    assign readback_array[105][31:0] = (decoded_reg_strb.PERF_ROW_CONFLICT && !decoded_req_is_wr) ? hwif_in.PERF_ROW_CONFLICT.VAL.next : '0;
+    assign readback_array[106][31:0] = (decoded_reg_strb.PERF_AR_STALL && !decoded_req_is_wr) ? hwif_in.PERF_AR_STALL.VAL.next : '0;
+    assign readback_array[107][31:0] = (decoded_reg_strb.PERF_RDQ_OCC_SUM_LO && !decoded_req_is_wr) ? hwif_in.PERF_RDQ_OCC_SUM_LO.VAL.next : '0;
+    assign readback_array[108][15:0] = (decoded_reg_strb.PERF_RDQ_OCC_SUM_HI && !decoded_req_is_wr) ? hwif_in.PERF_RDQ_OCC_SUM_HI.VAL.next : '0;
+    assign readback_array[108][31:16] = (decoded_reg_strb.PERF_RDQ_OCC_SUM_HI && !decoded_req_is_wr) ? 16'h0 : '0;
+    assign readback_array[109][15:0] = (decoded_reg_strb.PERF_RDQ_OCC_MAX && !decoded_req_is_wr) ? hwif_in.PERF_RDQ_OCC_MAX.VAL.next : '0;
+    assign readback_array[109][31:16] = (decoded_reg_strb.PERF_RDQ_OCC_MAX && !decoded_req_is_wr) ? 16'h0 : '0;
+    assign readback_array[110][31:0] = (decoded_reg_strb.PERF_RD_LAT_SUM_LO && !decoded_req_is_wr) ? hwif_in.PERF_RD_LAT_SUM_LO.VAL.next : '0;
+    assign readback_array[111][15:0] = (decoded_reg_strb.PERF_RD_LAT_SUM_HI && !decoded_req_is_wr) ? hwif_in.PERF_RD_LAT_SUM_HI.VAL.next : '0;
+    assign readback_array[111][31:16] = (decoded_reg_strb.PERF_RD_LAT_SUM_HI && !decoded_req_is_wr) ? 16'h0 : '0;
+    assign readback_array[112][31:0] = (decoded_reg_strb.PERF_RD_LAT_CNT && !decoded_req_is_wr) ? hwif_in.PERF_RD_LAT_CNT.VAL.next : '0;
+    assign readback_array[113][7:0] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h1 : '0;
+    assign readback_array[113][15:8] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[113][23:16] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h2 : '0;
+    assign readback_array[113][31:24] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'hd2 : '0;
+    assign readback_array[114][31:0] = (decoded_reg_strb.BUILD && !decoded_req_is_wr) ? 32'h0 : '0;
 
     // Reduce the array
     always_comb begin
@@ -4088,7 +4191,7 @@ module pumice_csr (
         readback_done = decoded_req & ~decoded_req_is_wr;
         readback_err = '0;
         readback_data_var = '0;
-        for(int i=0; i<95; i++) readback_data_var |= readback_array[i];
+        for(int i=0; i<115; i++) readback_data_var |= readback_array[i];
         readback_data = readback_data_var;
     end
 

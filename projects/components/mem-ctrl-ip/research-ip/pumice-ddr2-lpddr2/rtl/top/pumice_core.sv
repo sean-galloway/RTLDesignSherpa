@@ -162,6 +162,10 @@ module pumice_core
     parameter bit HAS_SNARF   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
     parameter bit NARROW_EN   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    // Performance counters (mc_perf_counters; Micro Architect 2026-12-09):
+    // 1 builds them and drives perf_stat_o, the PERF_* CSRs. 0 (default) = no
+    // counter logic, perf_stat_o reads 0, the core bit-identical to before.
+    parameter bit PUMICE_PERF_CNT = 1'b0,
     parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // 0 on the FPGA SKU: the SCHED_POLICY pick knobs fold to their reset values (MC-009 c)
     parameter bit RD_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // read combining in the rd CAM: two reads of one unissued DRAM burst issue once, the ring returns it twice (pumice TASK-060)
     parameter bit DFI_CDC_EN = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing, synchronous FIFOs
@@ -384,6 +388,9 @@ module pumice_core
     output logic [31:0]                stat_pre_o,
     output logic [31:0]                stat_ref_o,
     output logic [31:0]                stat_ref_busy_o,   // TASK-012
+    // performance counters (PUMICE_PERF_CNT; '0 and snap unread otherwise)
+    input  logic                       perf_snap_i,       // PERF_CTRL.snap
+    output mc_perf_stat_t              perf_stat_o,
     output logic [31:0]                stat_merge_o,      // TASK-060: write merges
     output logic [31:0]                stat_rd_merge_o,   // TASK-060: read merges
     // pumice TASK-063: allocated entries per bank in the write / read CAM,
@@ -664,6 +671,10 @@ module pumice_core
     logic                      w_cmd2_act, w_cmd2_pre;
     logic [BKW-1:0]            w_cmd2_bank;
     logic [ROW_WIDTH-1:0]      w_cmd2_row;
+    // the scheduler's fired command AT THE PICK (mc_scheduler_plane
+    // pick_evt_o): the perf counters' row outcome reads it, not w_cmd_*,
+    // which trail the pick by the release delay (MC-042)
+    mc_pick_evt_t              w_pick_evt;
     generate if (DUAL_ISSUE) begin : g_cmd2_word
         assign w_cmd_data = {w_cmd2_act, w_cmd2_pre, w_cmd2_bank, w_cmd2_row,
                              w_cmd_mrr, w_cmd_ap, w_cmd_col, w_cmd_row, w_cmd_bank, w_cmd_rank, w_cmd_op};
@@ -1324,6 +1335,7 @@ module pumice_core
         .bank_row_active_o  (w_bank_row_active),
         .bank_open_row_o    (w_bank_open_row),
         .cmd_accept_o       (w_ev_accept),
+        .pick_evt_o         (w_pick_evt),     // the pick (PERF row outcome)
         .cmd_accept_op_o    (w_ev_accept_op),
         .dbg_dir_flip_o     (w_ev_dir_flip),
         .dbg_dir_o          (w_ev_dir),
@@ -1461,6 +1473,76 @@ module pumice_core
         .dfi_init_start_o   (dfi_init_start_o),
         .dfi_init_complete_i(dfi_init_complete_i)
     );
+
+    // ======================================================================
+    // Performance counters (PUMICE_PERF_CNT): mc_perf_counters
+    // ======================================================================
+    // Taps, as gabbro_core's and granite_core's (all aclk, all already nets of
+    // this core):
+    //   commands   the scheduler's command stream at its accept into the DFI
+    //              plane (w_cmd_v && w_cmd_rdy), plus the row lane (w_cmd2_*)
+    //              that rides the same word; before the DDR2 / LPDDR2 formatter
+    //   row class  at the PICK: the plane's pick_evt_o (the command as the
+    //              pick core fires it, before the release delay), the
+    //              read issue (w_rd_issue_v / slot), the bank image, and (w_rd_head) and the
+    //              store's per-slot rows (w_rd_sch_row). Only the BANK_PICK
+    //              core (SCHED_CORE_EFF, pumice's default) has head records;
+    //              the per-entry FR-FCFS build (SCHED_CORE = 0) builds the
+    //              row-outcome counters out (ROW_CLASS_EN 0, they read 0).
+    //   AXI read   s_axi_ar* / s_axi_r* at the core. R interleaves across ids
+    //              at the default (RD_PER_ID, the per-id return ring), so the
+    //              first-beat tracking is per id: R_PER_ID = RD_PER_ID.
+    generate if (PUMICE_PERF_CNT) begin : g_perf
+        mc_perf_counters #(
+            .NUM_BANKS    (NUM_BANKS),
+            .ROW_WIDTH    (ROW_WIDTH),
+            .NUM_ENTRIES  (NUM_ENTRIES),
+            .AXI_ID_WIDTH (IW),
+            .HEAD_LAG     (!HR_EXACT),
+            .R_PER_ID     (RD_PER_ID),
+            .ROW_CLASS_EN (SCHED_CORE_EFF == mc_common_pkg::MC_SCHED_BANK_PICK)
+        ) u_perf (
+            .aclk          (aclk),
+            .aresetn       (aresetn),
+            .snap_i        (perf_snap_i),
+            .cmd_fire_i    (w_cmd_v && w_cmd_rdy),
+            .cmd_op_i      (w_cmd_op),
+            .cmd_ap_i      (w_cmd_ap),
+            .cmd2_act_i    (DUAL_ISSUE && w_cmd2_act),
+            .cmd2_pre_i    (DUAL_ISSUE && w_cmd2_pre),
+            .pick_i        (w_pick_evt),
+            .rd_head_i     (w_rd_head),
+            .rd_head2_i    (w_rd_head2),
+            .rd_slot_row_i (w_rd_sch_row),
+            .rd_issue_i    (w_rd_issue_v && w_rd_issue_rdy),
+            .rd_issue_slot_i(w_rd_issue_slot),
+            .bank_open_i   (w_bank_row_active[0]),
+            .arvalid_i     (s_axi_arvalid),
+            .arready_i     (s_axi_arready),
+            .rvalid_i      (s_axi_rvalid),
+            .rready_i      (s_axi_rready),
+            .rlast_i       (s_axi_rlast),
+            .rid_i         (s_axi_rid),
+            .cycles_o      (perf_stat_o.cycles),
+            .cmd_rd_o      (perf_stat_o.cmd_rd),
+            .cmd_rda_o     (perf_stat_o.cmd_rda),
+            .cmd_wr_o      (perf_stat_o.cmd_wr),
+            .cmd_wra_o     (perf_stat_o.cmd_wra),
+            .cmd_act_o     (perf_stat_o.cmd_act),
+            .cmd_pre_o     (perf_stat_o.cmd_pre),
+            .row_hit_o     (perf_stat_o.row_hit),
+            .row_empty_o   (perf_stat_o.row_empty),
+            .row_conflict_o(perf_stat_o.row_conflict),
+            .ar_stall_o    (perf_stat_o.ar_stall),
+            .rdq_occ_sum_o (perf_stat_o.rdq_occ_sum),
+            .rdq_occ_max_o (perf_stat_o.rdq_occ_max),
+            .rd_lat_sum_o  (perf_stat_o.rd_lat_sum),
+            .rd_lat_cnt_o  (perf_stat_o.rd_lat_cnt)
+        );
+    end else begin : g_no_perf
+        assign perf_stat_o = '0;
+        wire _unused_perf = &{1'b0, perf_snap_i, w_pick_evt};
+    end endgenerate
 
     // ======================================================================
     // Ocelus observability plane (HAS_MON): port monitors on s_axi_*, the

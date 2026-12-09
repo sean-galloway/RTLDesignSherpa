@@ -11,6 +11,13 @@ Only txn_scale (1) and the UART divisor differ from the board run; the cell
 narrows a profile with pumice_char's own CHAR_CONFIGS / CHAR_FAMILIES knobs,
 passed explicitly through the runner's environment.
 
+PERF_* counters (the board build's GABBRO_PERF_CNT = 1, so this gate too):
+every timed phase has a window, and in every window hit + empty + conflict ==
+RD. On `every` (sequential phases, full 32-byte beats, one DRAM burst a beat)
+the counters must also agree with the cell's own transfer counts: write phase
+WR x 32 B == bytes written and no RD; read phase RD x 32 B == bytes read, one
+AR per transaction (PERF_RD_LAT_CNT == txn_count) and no WR.
+
 Pass, per cell: every record ok with 0 mismatched beats; both directions
 timed by the harness timer (wr / rd cycles > 0) and no faster than the port
 (one full AXI beat -- 32 bytes on the 256-bit build -- per clock); the clock the records were scaled by is
@@ -76,6 +83,39 @@ _CELLS = {
 }
 
 
+def _check_perf(drv, recs_by_prof, log):
+    """The PERF_* windows against each cell's transfer counts (module doc)."""
+    fails, n = [], 0
+    burst = 32                     # BL8 on the 32-bit DQ: one full 256-bit beat
+    for prof, rows in drv.perf_rows.items():
+        recs = recs_by_prof[prof]
+        if len(rows) < len(recs):
+            fails.append(f"{prof}: {len(rows)} PERF windows for {len(recs)} cells")
+        for row in rows:
+            n += 1
+            tag = f"{prof}/{row['config']}/{row['scenario']}/{row['phase']}"
+            rd, wr = int(row["cmd_rd"]), int(row["cmd_wr"])
+            rows_sum = int(row["row_hit"]) + int(row["row_empty"]) + int(row["row_conflict"])
+            if rows_sum != rd:
+                fails.append(f"{tag}: hit + empty + conflict {rows_sum} != RD {rd}")
+            if prof != "every":
+                continue
+            nbytes, txns = int(row["bytes_moved"]), int(row["txn_count"])
+            if row["phase"] == "wr" and (wr * burst != nbytes or rd):
+                fails.append(f"{tag}: WR {wr} x {burst} B != {nbytes} B written (RD {rd})")
+            if row["phase"] == "rd" and (rd * burst != nbytes or wr
+                                         or int(row["rd_lat_cnt"]) != txns):
+                fails.append(f"{tag}: RD {rd} x {burst} B != {nbytes} B read, or "
+                             f"{row['rd_lat_cnt']} ARs for {txns} transactions (WR {wr})")
+            log(f"[perf] {tag}: RD {rd} WR {wr} ACT {row['cmd_act']} PRE "
+                f"{row['cmd_pre']} hit/empty/conf {row['row_hit']}/{row['row_empty']}/"
+                f"{row['row_conflict']} lat {row['rd_lat_avg_cyc']} q "
+                f"{row['rdq_depth_avg']} bytes {nbytes}")
+    if n == 0:
+        fails.append("no PERF_* windows: the counters are not built or never read")
+    return n, fails
+
+
 def _check(recs_by_prof, csv_paths, log):
     fails = []
     peak = (AXI_DATA_WIDTH // 8) * CLK_HZ / 1e6
@@ -137,6 +177,9 @@ async def cocotb_test_gabbro_char_profiles(dut):
     dut._log.info(f"BRING-UP {cell}: {info}")
     n, fails = _check(recs, {p: csv_template.format(profile=p) for p in profiles},
                       dut._log.info)
+    npw, pfails = _check_perf(drv, recs, dut._log.info)
+    fails += pfails
+    dut._log.info(f"{cell}: {npw} PERF windows checked")
     dut._log.info(f"{cell}: {n} records over {profiles}")
     assert not fails, "\n  ".join(fails)
 

@@ -29,5 +29,7 @@
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_xddr3_training_plane.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_dfi_3p1_plane.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_ocelus_plane.f
+# generate-gated (GABBRO_PERF_CNT): listed unconditionally, see the filelists note
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_perf_counters.f
 # product top
 $REPO_ROOT/projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv

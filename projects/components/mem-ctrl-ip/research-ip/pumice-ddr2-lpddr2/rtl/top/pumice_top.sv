@@ -58,6 +58,8 @@ module pumice_top
     parameter bit HAS_SNARF      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
     parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
+    parameter bit PUMICE_PERF_CNT = 1'b0,
     parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter int HIST_T_RFC_CORE = 0,   // DV: DFI-WIRE checker windows; the
     parameter int HIST_T_RTW_CORE = 0,   // scheduler-side checker is blind to
@@ -170,6 +172,7 @@ module pumice_top
     logic [31:0] w_stat_ref_busy;   // TASK-012: REFs with work pending
     logic [31:0] w_stat_merge;      // TASK-060: write merges in the wr CAM
     logic [31:0] w_stat_rd_merge;   // TASK-060: read merges in the rd CAM
+    mc_perf_stat_t w_perf;           // PUMICE_PERF_CNT shadows ('0 when not built)
     logic [7:0]  w_bank_cnt_wr [NUM_BANKS];   // TASK-063: per-bank CAM entries
     logic [7:0]  w_bank_cnt_rd [NUM_BANKS];
 
@@ -220,6 +223,26 @@ module pumice_top
         hwif_in.PAGE_STATS_HIT.VAL.next    = w_stat_page_hit;
         hwif_in.STORE_STATS_MERGE.VAL.next = w_stat_merge;
         hwif_in.STORE_STATS_RD_MERGE.VAL.next = w_stat_rd_merge;
+        // performance counters: the snapped shadows (all 0 when not built)
+        hwif_in.PERF_INFO.built.next          = PUMICE_PERF_CNT;
+        hwif_in.PERF_CYCLES_LO.VAL.next       = w_perf.cycles[31:0];
+        hwif_in.PERF_CYCLES_HI.VAL.next       = w_perf.cycles[47:32];
+        hwif_in.PERF_CMD_RD.VAL.next          = w_perf.cmd_rd;
+        hwif_in.PERF_CMD_RDA.VAL.next         = w_perf.cmd_rda;
+        hwif_in.PERF_CMD_WR.VAL.next          = w_perf.cmd_wr;
+        hwif_in.PERF_CMD_WRA.VAL.next         = w_perf.cmd_wra;
+        hwif_in.PERF_CMD_ACT.VAL.next         = w_perf.cmd_act;
+        hwif_in.PERF_CMD_PRE.VAL.next         = w_perf.cmd_pre;
+        hwif_in.PERF_ROW_HIT.VAL.next         = w_perf.row_hit;
+        hwif_in.PERF_ROW_EMPTY.VAL.next       = w_perf.row_empty;
+        hwif_in.PERF_ROW_CONFLICT.VAL.next    = w_perf.row_conflict;
+        hwif_in.PERF_AR_STALL.VAL.next        = w_perf.ar_stall;
+        hwif_in.PERF_RDQ_OCC_SUM_LO.VAL.next  = w_perf.rdq_occ_sum[31:0];
+        hwif_in.PERF_RDQ_OCC_SUM_HI.VAL.next  = w_perf.rdq_occ_sum[47:32];
+        hwif_in.PERF_RDQ_OCC_MAX.VAL.next     = w_perf.rdq_occ_max;
+        hwif_in.PERF_RD_LAT_SUM_LO.VAL.next   = w_perf.rd_lat_sum[31:0];
+        hwif_in.PERF_RD_LAT_SUM_HI.VAL.next   = w_perf.rd_lat_sum[47:32];
+        hwif_in.PERF_RD_LAT_CNT.VAL.next      = w_perf.rd_lat_cnt;
         // per-bank CAM occupancy (pumice TASK-063): 8-bit lane per bank, four
         // banks per register; banks at or above NUM_BANKS read 0. Same clock
         // as the store (aclk): no crossing. Status, timed.
@@ -417,6 +440,7 @@ module pumice_top
         .RD_MERGE_EN      (RD_MERGE_EN),
         .HAS_SNARF        (HAS_SNARF),
         .NARROW_EN        (NARROW_EN),
+        .PUMICE_PERF_CNT  (PUMICE_PERF_CNT),
         .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
         .HAS_MON           (HAS_MON),
         .MON_ACLK_MHZ      (MON_ACLK_MHZ),
@@ -463,6 +487,8 @@ module pumice_top
         .stat_ref_busy_o    (w_stat_ref_busy),
         .stat_merge_o       (w_stat_merge),
         .stat_rd_merge_o    (w_stat_rd_merge),
+        .perf_snap_i        (hwif_out.PERF_CTRL.snap.value),
+        .perf_stat_o        (w_perf),
         .stat_bank_cnt_wr_o (w_bank_cnt_wr),
         .stat_bank_cnt_rd_o (w_bank_cnt_rd),
         // pumice TASK-063: the adaptive read / write switch (HEAD_REC_STORE)

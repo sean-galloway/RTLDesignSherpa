@@ -85,6 +85,8 @@ module gabbro_top_geared
     parameter bit BANK_EVT_REG     = 1'b1,
     parameter bit STORE_MERGE_EN   = 1'b0,
     parameter bit NARROW_EN        = 1'b0,
+    // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
+    parameter bit GABBRO_PERF_CNT  = 1'b0,
     // Ocelus observability (mc_ocelus_plane in the core; MON_* CSRs at 0x200)
     parameter bit          HAS_MON        = 1'b0,
     parameter int          MON_ACLK_MHZ   = GABBRO_ACLK_MHZ,
@@ -295,6 +297,7 @@ module gabbro_top_geared
     logic [15:0] w_wl_attempts, w_wl_flips;
     logic [2:0]  w_wl_state;
     logic [31:0] w_stat_wr_merge, w_stat_rd_merge;
+    mc_perf_stat_t w_perf;
 
     // ---- Ocelus: MON_* CSRs -> the core's config struct, status back ----
     mc_mon_cfg_t  w_mon_cfg;
@@ -535,6 +538,26 @@ module gabbro_top_geared
         // store combining
         hwif_in.STORE_STATS_MERGE.VAL.next             = w_stat_wr_merge;
         hwif_in.STORE_STATS_RD_MERGE.VAL.next          = w_stat_rd_merge;
+        // performance counters: the snapped shadows (all 0 when not built)
+        hwif_in.PERF_INFO.built.next                   = GABBRO_PERF_CNT;
+        hwif_in.PERF_CYCLES_LO.VAL.next                = w_perf.cycles[31:0];
+        hwif_in.PERF_CYCLES_HI.VAL.next                = w_perf.cycles[47:32];
+        hwif_in.PERF_CMD_RD.VAL.next                   = w_perf.cmd_rd;
+        hwif_in.PERF_CMD_RDA.VAL.next                  = w_perf.cmd_rda;
+        hwif_in.PERF_CMD_WR.VAL.next                   = w_perf.cmd_wr;
+        hwif_in.PERF_CMD_WRA.VAL.next                  = w_perf.cmd_wra;
+        hwif_in.PERF_CMD_ACT.VAL.next                  = w_perf.cmd_act;
+        hwif_in.PERF_CMD_PRE.VAL.next                  = w_perf.cmd_pre;
+        hwif_in.PERF_ROW_HIT.VAL.next                  = w_perf.row_hit;
+        hwif_in.PERF_ROW_EMPTY.VAL.next                = w_perf.row_empty;
+        hwif_in.PERF_ROW_CONFLICT.VAL.next             = w_perf.row_conflict;
+        hwif_in.PERF_AR_STALL.VAL.next                 = w_perf.ar_stall;
+        hwif_in.PERF_RDQ_OCC_SUM_LO.VAL.next           = w_perf.rdq_occ_sum[31:0];
+        hwif_in.PERF_RDQ_OCC_SUM_HI.VAL.next           = w_perf.rdq_occ_sum[47:32];
+        hwif_in.PERF_RDQ_OCC_MAX.VAL.next              = w_perf.rdq_occ_max;
+        hwif_in.PERF_RD_LAT_SUM_LO.VAL.next            = w_perf.rd_lat_sum[31:0];
+        hwif_in.PERF_RD_LAT_SUM_HI.VAL.next            = w_perf.rd_lat_sum[47:32];
+        hwif_in.PERF_RD_LAT_CNT.VAL.next               = w_perf.rd_lat_cnt;
         // Ocelus
         hwif_in.MON_ERR_STATUS.REC_COUNT.next          = w_mon_stat.err_rec_count;
         hwif_in.MON_ERR_STATUS.DROPPED.next            = w_mon_stat.dropped_count;
@@ -650,6 +673,7 @@ module gabbro_top_geared
         .BANK_EVT_REG      (BANK_EVT_REG),
         .STORE_MERGE_EN    (STORE_MERGE_EN),
         .NARROW_EN         (NARROW_EN),
+        .GABBRO_PERF_CNT   (GABBRO_PERF_CNT),
         .HAS_MON           (HAS_MON),
         .MON_ACLK_MHZ      (MON_ACLK_MHZ),
         .MON_UNIT_ID       (MON_UNIT_ID),
@@ -777,6 +801,8 @@ module gabbro_top_geared
         .wrlvl_ever_done_o           (w_wl_ever_done),
         .wrlvl_state_o               (w_wl_state),
         // store combining telemetry
+        .perf_snap_i                 (hwif_out.PERF_CTRL.snap.value),
+        .perf_stat_o                 (w_perf),
         .stat_wr_merge_o             (w_stat_wr_merge),
         .stat_rd_merge_o             (w_stat_rd_merge),
         // Ocelus

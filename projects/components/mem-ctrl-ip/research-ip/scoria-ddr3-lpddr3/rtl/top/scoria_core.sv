@@ -1292,6 +1292,7 @@ module scoria_core
         .busy_o             (),
         .cmd_accept_o       (w_ev_accept),
         .cmd_accept_op_o    (w_ev_accept_op),
+        .pick_evt_o         (),               // MC-042 perf pick tap: unused here
         .dbg_dir_flip_o     (w_ev_dir_flip),
         .dbg_dir_o          (w_ev_dir),
         .dbg_dir_cause_o    (w_ev_dir_cause),

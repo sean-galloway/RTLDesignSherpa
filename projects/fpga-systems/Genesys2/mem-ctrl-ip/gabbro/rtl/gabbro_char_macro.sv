@@ -22,6 +22,9 @@
 //     converters (the board build, as granite's 64-bit board). Any other
 //     power-of-two ratio is geared by axi4_dwidth_converter_wr / _rd, whose
 //     read side holds one burst per ID in flight.
+//   - GABBRO_PERF_CNT: the controller's performance counters (PERF_* CSRs,
+//     mc_perf_counters); 0 (default) = not built. The gabbro board build and
+//     its UART sim gate set 1 (gabbro_char_top / gabbro_char_uart_tb_top).
 //   - NARROW_EN: mc_axi4_narrow_pack behind the host edge (narrow INCR
 //     bursts, e.g. the 16-byte half-burst char families on the 32-byte port).
 //   - DUAL_ISSUE: the controller's row lane (gabbro TASK-001), built by
@@ -86,6 +89,7 @@ module gabbro_char_macro
     parameter bit HAS_MON          = 1'b0,
     parameter bit FIXED_TIMINGS    = 1'b0,
     parameter bit NARROW_EN        = 1'b1,
+    parameter bit GABBRO_PERF_CNT  = 1'b0,
     // the pick core's row lane (gabbro TASK-001); 1 = the FPGA SKU. Runtime
     // enable SCHED_POLICY.dual_issue + DFI_PHASE.row_phase (the host's).
     parameter bit DUAL_ISSUE       = 1'b1,
@@ -678,6 +682,7 @@ module gabbro_char_macro
         .HAS_MON             (HAS_MON),
         .FIXED_TIMINGS       (FIXED_TIMINGS),
         .NARROW_EN           (NARROW_EN),
+        .GABBRO_PERF_CNT     (GABBRO_PERF_CNT),
         .DUAL_ISSUE          (DUAL_ISSUE),
         .CSR_ADDR_W          (APB_ADDR_WIDTH)
     ) u_ctrl (

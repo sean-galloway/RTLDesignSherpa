@@ -640,6 +640,7 @@ module andesite_scheduler_plane
         .busy_o             (busy_o),
         .cmd_accept_o       (w_cmd_accept),
         .cmd_accept_op_o    (w_cmd_accept_op),
+        .pick_evt_o         (),               // MC-042 perf pick tap: unused here
         .dbg_dir_flip_o      (),
         .dbg_dir_o           (),
         .dbg_dir_cause_o     (),

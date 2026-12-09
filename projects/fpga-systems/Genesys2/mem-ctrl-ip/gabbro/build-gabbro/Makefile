@@ -42,6 +42,12 @@ lint flat-filelist lint-decl-order lint-call-select: FILELIST := $(SELF_DIR)/rtl
 SYS_CLK_HZ ?= 100000000
 export SYS_CLK_HZ
 
+# The controller's performance counters (PERF_* CSRs, mc_perf_counters):
+# built in this board build (gabbro_char_top's GABBRO_PERF_CNT generic,
+# create_project.tcl; lint: LINT_GENERICS). 0 = the counter-free core.
+GABBRO_PERF_CNT ?= 1
+export GABBRO_PERF_CNT
+
 # CHECK gabbro's generated config bridge (rtl/bridges, 1x4 since basalt
 # TASK-002) against its .toml; never regenerate it from a build -- run
 # bin/regen_bridges.sh deliberately.
@@ -50,7 +56,7 @@ PREBUILD := bash $(AREA_DIR)/bin/regen_bridges.sh --check
 include $(RDS_ROOT)/make/fpga_flow.mk
 
 # Lint the clock this build synthesizes (fpga_lint.mk: lint what is built).
-LINT_GENERICS += -GCLK_HZ=$(SYS_CLK_HZ)
+LINT_GENERICS += -GCLK_HZ=$(SYS_CLK_HZ) -GGABBRO_PERF_CNT=$(GABBRO_PERF_CNT)
 
 # ---- the generated PHY: gabbro's own, one directory per clock --------------
 # bin/gen_k7ddrphy.py (scoria's generator, used by reference) emits a PHY that

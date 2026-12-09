@@ -68,6 +68,26 @@ Don't override. Generated from: $root
 | 0x228|      MON_RD_STATS     |         Ocelus: Read Monitor Stats        |
 | 0x22C|      MON_WR_STATS     |        Ocelus: Write Monitor Stats        |
 | 0x230|     MON_CORE_STATS    |        Ocelus: Internal Event Stats       |
+| 0x300|       PERF_CTRL       |        Performance Counter Control        |
+| 0x304|       PERF_INFO       |         Performance Counter Build         |
+| 0x308|     PERF_CYCLES_LO    |               PERF_CYCLES_LO              |
+| 0x30C|     PERF_CYCLES_HI    |               PERF_CYCLES_HI              |
+| 0x310|      PERF_CMD_RD      |                PERF_CMD_RD                |
+| 0x314|      PERF_CMD_RDA     |                PERF_CMD_RDA               |
+| 0x318|      PERF_CMD_WR      |                PERF_CMD_WR                |
+| 0x31C|      PERF_CMD_WRA     |                PERF_CMD_WRA               |
+| 0x320|      PERF_CMD_ACT     |                PERF_CMD_ACT               |
+| 0x324|      PERF_CMD_PRE     |                PERF_CMD_PRE               |
+| 0x328|      PERF_ROW_HIT     |                PERF_ROW_HIT               |
+| 0x32C|     PERF_ROW_EMPTY    |               PERF_ROW_EMPTY              |
+| 0x330|   PERF_ROW_CONFLICT   |             PERF_ROW_CONFLICT             |
+| 0x334|     PERF_AR_STALL     |               PERF_AR_STALL               |
+| 0x338|  PERF_RDQ_OCC_SUM_LO  |            PERF_RDQ_OCC_SUM_LO            |
+| 0x33C|  PERF_RDQ_OCC_SUM_HI  |            PERF_RDQ_OCC_SUM_HI            |
+| 0x340|    PERF_RDQ_OCC_MAX   |              PERF_RDQ_OCC_MAX             |
+| 0x344|   PERF_RD_LAT_SUM_LO  |             PERF_RD_LAT_SUM_LO            |
+| 0x348|   PERF_RD_LAT_SUM_HI  |             PERF_RD_LAT_SUM_HI            |
+| 0x34C|    PERF_RD_LAT_CNT    |              PERF_RD_LAT_CNT              |
 | 0xFF0|           ID          |                 Module ID                 |
 | 0xFF4|         BUILD         |                 Build Hash                |
 
@@ -1644,6 +1664,357 @@ outstanding-transaction threshold.</p>
 #### RSVD field
 
 <p>reserved</p>
+
+### PERF_CTRL register
+
+- Absolute Address: 0x300
+- Base Offset: 0x300
+- Size: 0x4
+
+<p>Write 1 to snap: every live counter is copied to its PERF_*
+shadow and restarted from zero in the same cycle.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|  0 |   snap   |   w  | 0x0 |  — |
+|31:1|   RSVD   |   r  | 0x0 |  — |
+
+#### snap field
+
+<p>pulse: snapshot and clear the performance counters</p>
+
+#### RSVD field
+
+<p>Reserved</p>
+
+### PERF_INFO register
+
+- Absolute Address: 0x304
+- Base Offset: 0x304
+- Size: 0x4
+
+<p>Whether this build carries the counters.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|  0 |   built  |   r  |  —  |  — |
+|31:1|   RSVD   |   r  | 0x0 |  — |
+
+#### built field
+
+<p>1 = the counters are built (<PRODUCT><em>PERF_CNT = 1); 0 = every PERF</em>* register reads 0</p>
+
+#### RSVD field
+
+<p>Reserved</p>
+
+### PERF_CYCLES_LO register
+
+- Absolute Address: 0x308
+- Base Offset: 0x308
+- Size: 0x4
+
+<p>Cycles between the last two snaps, bits 31:0 (saturates at 2^48-1). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Cycles between the last two snaps, bits 31:0 (saturates at 2^48-1)</p>
+
+### PERF_CYCLES_HI register
+
+- Absolute Address: 0x30C
+- Base Offset: 0x30C
+- Size: 0x4
+
+<p>Cycles between the last two snaps, bits 47:32. Snapped by PERF_CTRL.snap.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 15:0|    VAL   |   r  |  —  |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
+
+#### VAL field
+
+<p>Cycles between the last two snaps, bits 47:32</p>
+
+#### RSVD field
+
+<p>Reserved</p>
+
+### PERF_CMD_RD register
+
+- Absolute Address: 0x310
+- Base Offset: 0x310
+- Size: 0x4
+
+<p>Read columns issued (RD + RDA). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Read columns issued (RD + RDA)</p>
+
+### PERF_CMD_RDA register
+
+- Absolute Address: 0x314
+- Base Offset: 0x314
+- Size: 0x4
+
+<p>Read columns with auto-precharge (RDA; also in PERF_CMD_RD). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Read columns with auto-precharge (RDA; also in PERF_CMD_RD)</p>
+
+### PERF_CMD_WR register
+
+- Absolute Address: 0x318
+- Base Offset: 0x318
+- Size: 0x4
+
+<p>Write columns issued (WR + WRA). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Write columns issued (WR + WRA)</p>
+
+### PERF_CMD_WRA register
+
+- Absolute Address: 0x31C
+- Base Offset: 0x31C
+- Size: 0x4
+
+<p>Write columns with auto-precharge (WRA; also in PERF_CMD_WR). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Write columns with auto-precharge (WRA; also in PERF_CMD_WR)</p>
+
+### PERF_CMD_ACT register
+
+- Absolute Address: 0x320
+- Base Offset: 0x320
+- Size: 0x4
+
+<p>ACTs issued, both command lanes. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>ACTs issued, both command lanes</p>
+
+### PERF_CMD_PRE register
+
+- Absolute Address: 0x324
+- Base Offset: 0x324
+- Size: 0x4
+
+<p>Precharges: PRE + PREA + every auto-precharge (RDA, WRA), both lanes. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Precharges: PRE + PREA + every auto-precharge (RDA, WRA), both lanes</p>
+
+### PERF_ROW_HIT register
+
+- Absolute Address: 0x328
+- Base Offset: 0x328
+- Size: 0x4
+
+<p>Read columns whose first command at the pick was the column itself (row open). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Read columns whose first command at the pick was the column itself (row open)</p>
+
+### PERF_ROW_EMPTY register
+
+- Absolute Address: 0x32C
+- Base Offset: 0x32C
+- Size: 0x4
+
+<p>Read columns whose first command at the pick was an ACT of their row (bank closed). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Read columns whose first command at the pick was an ACT of their row (bank closed)</p>
+
+### PERF_ROW_CONFLICT register
+
+- Absolute Address: 0x330
+- Base Offset: 0x330
+- Size: 0x4
+
+<p>Read columns whose first command at the pick was a PRE of another open row. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Read columns whose first command at the pick was a PRE of another open row</p>
+
+### PERF_AR_STALL register
+
+- Absolute Address: 0x334
+- Base Offset: 0x334
+- Size: 0x4
+
+<p>Cycles with arvalid high and arready low at the core's AXI port. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Cycles with arvalid high and arready low at the core's AXI port</p>
+
+### PERF_RDQ_OCC_SUM_LO register
+
+- Absolute Address: 0x338
+- Base Offset: 0x338
+- Size: 0x4
+
+<p>Sum over cycles of the read bursts outstanding (AR handshake to RLAST), bits 31:0. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Sum over cycles of the read bursts outstanding (AR handshake to RLAST), bits 31:0</p>
+
+### PERF_RDQ_OCC_SUM_HI register
+
+- Absolute Address: 0x33C
+- Base Offset: 0x33C
+- Size: 0x4
+
+<p>Same sum, bits 47:32. Snapped by PERF_CTRL.snap.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 15:0|    VAL   |   r  |  —  |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
+
+#### VAL field
+
+<p>Same sum, bits 47:32</p>
+
+#### RSVD field
+
+<p>Reserved</p>
+
+### PERF_RDQ_OCC_MAX register
+
+- Absolute Address: 0x340
+- Base Offset: 0x340
+- Size: 0x4
+
+<p>Most read bursts outstanding in any cycle. Snapped by PERF_CTRL.snap.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 15:0|    VAL   |   r  |  —  |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
+
+#### VAL field
+
+<p>Most read bursts outstanding in any cycle</p>
+
+#### RSVD field
+
+<p>Reserved</p>
+
+### PERF_RD_LAT_SUM_LO register
+
+- Absolute Address: 0x344
+- Base Offset: 0x344
+- Size: 0x4
+
+<p>Sum over cycles of the read bursts with an AR handshake and no R beat yet, bits 31:0 (Little's law: / PERF_RD_LAT_CNT = mean AR-to-first-R cycles). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Sum over cycles of the read bursts with an AR handshake and no R beat yet, bits 31:0 (Little's law: / PERF_RD_LAT_CNT = mean AR-to-first-R cycles)</p>
+
+### PERF_RD_LAT_SUM_HI register
+
+- Absolute Address: 0x348
+- Base Offset: 0x348
+- Size: 0x4
+
+<p>Same sum, bits 47:32. Snapped by PERF_CTRL.snap.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 15:0|    VAL   |   r  |  —  |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
+
+#### VAL field
+
+<p>Same sum, bits 47:32</p>
+
+#### RSVD field
+
+<p>Reserved</p>
+
+### PERF_RD_LAT_CNT register
+
+- Absolute Address: 0x34C
+- Base Offset: 0x34C
+- Size: 0x4
+
+<p>AR handshakes. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>AR handshakes</p>
 
 ### ID register
 

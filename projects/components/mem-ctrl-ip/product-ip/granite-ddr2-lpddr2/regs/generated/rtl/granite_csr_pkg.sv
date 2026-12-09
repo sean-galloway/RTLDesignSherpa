@@ -161,6 +161,158 @@ package granite_csr_pkg;
     } granite_csr__MON_CORE_STATS__in_t;
 
     typedef struct {
+        logic next;
+    } granite_csr__PERF_INFO__built__in_t;
+
+    typedef struct {
+        granite_csr__PERF_INFO__built__in_t built;
+    } granite_csr__PERF_INFO__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_CYCLES_LO__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_CYCLES_LO__VAL__in_t VAL;
+    } granite_csr__PERF_CYCLES_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } granite_csr__PERF_CYCLES_HI__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_CYCLES_HI__VAL__in_t VAL;
+    } granite_csr__PERF_CYCLES_HI__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_CMD_RD__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_CMD_RD__VAL__in_t VAL;
+    } granite_csr__PERF_CMD_RD__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_CMD_RDA__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_CMD_RDA__VAL__in_t VAL;
+    } granite_csr__PERF_CMD_RDA__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_CMD_WR__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_CMD_WR__VAL__in_t VAL;
+    } granite_csr__PERF_CMD_WR__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_CMD_WRA__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_CMD_WRA__VAL__in_t VAL;
+    } granite_csr__PERF_CMD_WRA__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_CMD_ACT__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_CMD_ACT__VAL__in_t VAL;
+    } granite_csr__PERF_CMD_ACT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_CMD_PRE__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_CMD_PRE__VAL__in_t VAL;
+    } granite_csr__PERF_CMD_PRE__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_ROW_HIT__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_ROW_HIT__VAL__in_t VAL;
+    } granite_csr__PERF_ROW_HIT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_ROW_EMPTY__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_ROW_EMPTY__VAL__in_t VAL;
+    } granite_csr__PERF_ROW_EMPTY__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_ROW_CONFLICT__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_ROW_CONFLICT__VAL__in_t VAL;
+    } granite_csr__PERF_ROW_CONFLICT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AR_STALL__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AR_STALL__VAL__in_t VAL;
+    } granite_csr__PERF_AR_STALL__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_RDQ_OCC_SUM_LO__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_RDQ_OCC_SUM_LO__VAL__in_t VAL;
+    } granite_csr__PERF_RDQ_OCC_SUM_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } granite_csr__PERF_RDQ_OCC_SUM_HI__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_RDQ_OCC_SUM_HI__VAL__in_t VAL;
+    } granite_csr__PERF_RDQ_OCC_SUM_HI__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } granite_csr__PERF_RDQ_OCC_MAX__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_RDQ_OCC_MAX__VAL__in_t VAL;
+    } granite_csr__PERF_RDQ_OCC_MAX__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_RD_LAT_SUM_LO__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_RD_LAT_SUM_LO__VAL__in_t VAL;
+    } granite_csr__PERF_RD_LAT_SUM_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } granite_csr__PERF_RD_LAT_SUM_HI__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_RD_LAT_SUM_HI__VAL__in_t VAL;
+    } granite_csr__PERF_RD_LAT_SUM_HI__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_RD_LAT_CNT__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_RD_LAT_CNT__VAL__in_t VAL;
+    } granite_csr__PERF_RD_LAT_CNT__in_t;
+
+    typedef struct {
         granite_csr__STATUS__in_t STATUS;
         granite_csr__CAL_MRR32_DATA__in_t CAL_MRR32_DATA[4];
         granite_csr__CAL_MRR40_DATA__in_t CAL_MRR40_DATA[4];
@@ -171,6 +323,25 @@ package granite_csr_pkg;
         granite_csr__MON_RD_STATS__in_t MON_RD_STATS;
         granite_csr__MON_WR_STATS__in_t MON_WR_STATS;
         granite_csr__MON_CORE_STATS__in_t MON_CORE_STATS;
+        granite_csr__PERF_INFO__in_t PERF_INFO;
+        granite_csr__PERF_CYCLES_LO__in_t PERF_CYCLES_LO;
+        granite_csr__PERF_CYCLES_HI__in_t PERF_CYCLES_HI;
+        granite_csr__PERF_CMD_RD__in_t PERF_CMD_RD;
+        granite_csr__PERF_CMD_RDA__in_t PERF_CMD_RDA;
+        granite_csr__PERF_CMD_WR__in_t PERF_CMD_WR;
+        granite_csr__PERF_CMD_WRA__in_t PERF_CMD_WRA;
+        granite_csr__PERF_CMD_ACT__in_t PERF_CMD_ACT;
+        granite_csr__PERF_CMD_PRE__in_t PERF_CMD_PRE;
+        granite_csr__PERF_ROW_HIT__in_t PERF_ROW_HIT;
+        granite_csr__PERF_ROW_EMPTY__in_t PERF_ROW_EMPTY;
+        granite_csr__PERF_ROW_CONFLICT__in_t PERF_ROW_CONFLICT;
+        granite_csr__PERF_AR_STALL__in_t PERF_AR_STALL;
+        granite_csr__PERF_RDQ_OCC_SUM_LO__in_t PERF_RDQ_OCC_SUM_LO;
+        granite_csr__PERF_RDQ_OCC_SUM_HI__in_t PERF_RDQ_OCC_SUM_HI;
+        granite_csr__PERF_RDQ_OCC_MAX__in_t PERF_RDQ_OCC_MAX;
+        granite_csr__PERF_RD_LAT_SUM_LO__in_t PERF_RD_LAT_SUM_LO;
+        granite_csr__PERF_RD_LAT_SUM_HI__in_t PERF_RD_LAT_SUM_HI;
+        granite_csr__PERF_RD_LAT_CNT__in_t PERF_RD_LAT_CNT;
     } granite_csr__in_t;
 
     typedef struct {
@@ -763,6 +934,14 @@ package granite_csr_pkg;
     } granite_csr__MON_WATERMARK__out_t;
 
     typedef struct {
+        logic value;
+    } granite_csr__PERF_CTRL__snap__out_t;
+
+    typedef struct {
+        granite_csr__PERF_CTRL__snap__out_t snap;
+    } granite_csr__PERF_CTRL__out_t;
+
+    typedef struct {
         granite_csr__CTRL__out_t CTRL;
         granite_csr__TIMINGS_RC_RCD_RP_RAS__out_t TIMINGS_RC_RCD_RP_RAS;
         granite_csr__TIMINGS_RFC_REFI__out_t TIMINGS_RFC_REFI;
@@ -801,5 +980,6 @@ package granite_csr_pkg;
         granite_csr__MON_ERR_BASE_ADDR__out_t MON_ERR_BASE_ADDR;
         granite_csr__MON_ERR_LIMIT_ADDR__out_t MON_ERR_LIMIT_ADDR;
         granite_csr__MON_WATERMARK__out_t MON_WATERMARK;
+        granite_csr__PERF_CTRL__out_t PERF_CTRL;
     } granite_csr__out_t;
 endpackage

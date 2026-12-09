@@ -83,6 +83,8 @@ module pumice_top_geared
     parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit HAS_SNARF      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
+    parameter bit PUMICE_PERF_CNT = 1'b0,
     parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     // Ocelus observability (passed to pumice_top; MON_* CSRs at 0x200)
     parameter bit          HAS_MON        = 1'b0,
@@ -400,6 +402,7 @@ module pumice_top_geared
         .RD_MERGE_EN      (RD_MERGE_EN),
         .HAS_SNARF        (HAS_SNARF),
         .NARROW_EN        (NARROW_EN),
+        .PUMICE_PERF_CNT  (PUMICE_PERF_CNT),
         .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
         .HAS_MON          (HAS_MON),
         .MON_ACLK_MHZ     (MON_ACLK_MHZ),

@@ -66,9 +66,18 @@ if {[llength $defines] > 0} { set_property verilog_define $defines $src_fs }
 set_property top $top_name $src_fs
 # The controller clock (build Makefile SYS_CLK_HZ) as gabbro_char_top's CLK_HZ
 # generic: the MMCM dividers, the UART divisor and BUILD_CLK_HZ follow it.
+# GABBRO_PERF_CNT (build Makefile, default 1): the controller's PERF_*
+# counters. One generic list: a second set_property would replace the first.
+set _gen {}
 if {[info exists ::env(SYS_CLK_HZ)]} {
-    set_property generic "CLK_HZ=$::env(SYS_CLK_HZ)" $src_fs
-    puts "  generic CLK_HZ=$::env(SYS_CLK_HZ)"
+    lappend _gen "CLK_HZ=$::env(SYS_CLK_HZ)"
+}
+if {[info exists ::env(GABBRO_PERF_CNT)]} {
+    lappend _gen "GABBRO_PERF_CNT=$::env(GABBRO_PERF_CNT)"
+}
+if {[llength $_gen] > 0} {
+    set_property generic [join $_gen " "] $src_fs
+    puts "  generic [join $_gen " "]"
 }
 update_compile_order -fileset sources_1
 

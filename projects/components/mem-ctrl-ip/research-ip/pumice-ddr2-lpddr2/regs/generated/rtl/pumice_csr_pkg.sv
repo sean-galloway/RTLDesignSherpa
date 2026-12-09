@@ -332,6 +332,158 @@ package pumice_csr_pkg;
     } pumice_csr__MON_CORE_STATS__in_t;
 
     typedef struct {
+        logic next;
+    } pumice_csr__PERF_INFO__built__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_INFO__built__in_t built;
+    } pumice_csr__PERF_INFO__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_CYCLES_LO__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_CYCLES_LO__VAL__in_t VAL;
+    } pumice_csr__PERF_CYCLES_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } pumice_csr__PERF_CYCLES_HI__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_CYCLES_HI__VAL__in_t VAL;
+    } pumice_csr__PERF_CYCLES_HI__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_CMD_RD__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_CMD_RD__VAL__in_t VAL;
+    } pumice_csr__PERF_CMD_RD__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_CMD_RDA__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_CMD_RDA__VAL__in_t VAL;
+    } pumice_csr__PERF_CMD_RDA__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_CMD_WR__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_CMD_WR__VAL__in_t VAL;
+    } pumice_csr__PERF_CMD_WR__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_CMD_WRA__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_CMD_WRA__VAL__in_t VAL;
+    } pumice_csr__PERF_CMD_WRA__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_CMD_ACT__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_CMD_ACT__VAL__in_t VAL;
+    } pumice_csr__PERF_CMD_ACT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_CMD_PRE__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_CMD_PRE__VAL__in_t VAL;
+    } pumice_csr__PERF_CMD_PRE__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_ROW_HIT__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_ROW_HIT__VAL__in_t VAL;
+    } pumice_csr__PERF_ROW_HIT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_ROW_EMPTY__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_ROW_EMPTY__VAL__in_t VAL;
+    } pumice_csr__PERF_ROW_EMPTY__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_ROW_CONFLICT__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_ROW_CONFLICT__VAL__in_t VAL;
+    } pumice_csr__PERF_ROW_CONFLICT__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_AR_STALL__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_AR_STALL__VAL__in_t VAL;
+    } pumice_csr__PERF_AR_STALL__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_RDQ_OCC_SUM_LO__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_RDQ_OCC_SUM_LO__VAL__in_t VAL;
+    } pumice_csr__PERF_RDQ_OCC_SUM_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } pumice_csr__PERF_RDQ_OCC_SUM_HI__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_RDQ_OCC_SUM_HI__VAL__in_t VAL;
+    } pumice_csr__PERF_RDQ_OCC_SUM_HI__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } pumice_csr__PERF_RDQ_OCC_MAX__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_RDQ_OCC_MAX__VAL__in_t VAL;
+    } pumice_csr__PERF_RDQ_OCC_MAX__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_RD_LAT_SUM_LO__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_RD_LAT_SUM_LO__VAL__in_t VAL;
+    } pumice_csr__PERF_RD_LAT_SUM_LO__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+    } pumice_csr__PERF_RD_LAT_SUM_HI__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_RD_LAT_SUM_HI__VAL__in_t VAL;
+    } pumice_csr__PERF_RD_LAT_SUM_HI__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } pumice_csr__PERF_RD_LAT_CNT__VAL__in_t;
+
+    typedef struct {
+        pumice_csr__PERF_RD_LAT_CNT__VAL__in_t VAL;
+    } pumice_csr__PERF_RD_LAT_CNT__in_t;
+
+    typedef struct {
         pumice_csr__STATUS__in_t STATUS;
         pumice_csr__STATUS_HISTORY__in_t STATUS_HISTORY;
         pumice_csr__TEMP_DERATE_RANK0__in_t TEMP_DERATE_RANK0;
@@ -368,6 +520,25 @@ package pumice_csr_pkg;
         pumice_csr__MON_RD_STATS__in_t MON_RD_STATS;
         pumice_csr__MON_WR_STATS__in_t MON_WR_STATS;
         pumice_csr__MON_CORE_STATS__in_t MON_CORE_STATS;
+        pumice_csr__PERF_INFO__in_t PERF_INFO;
+        pumice_csr__PERF_CYCLES_LO__in_t PERF_CYCLES_LO;
+        pumice_csr__PERF_CYCLES_HI__in_t PERF_CYCLES_HI;
+        pumice_csr__PERF_CMD_RD__in_t PERF_CMD_RD;
+        pumice_csr__PERF_CMD_RDA__in_t PERF_CMD_RDA;
+        pumice_csr__PERF_CMD_WR__in_t PERF_CMD_WR;
+        pumice_csr__PERF_CMD_WRA__in_t PERF_CMD_WRA;
+        pumice_csr__PERF_CMD_ACT__in_t PERF_CMD_ACT;
+        pumice_csr__PERF_CMD_PRE__in_t PERF_CMD_PRE;
+        pumice_csr__PERF_ROW_HIT__in_t PERF_ROW_HIT;
+        pumice_csr__PERF_ROW_EMPTY__in_t PERF_ROW_EMPTY;
+        pumice_csr__PERF_ROW_CONFLICT__in_t PERF_ROW_CONFLICT;
+        pumice_csr__PERF_AR_STALL__in_t PERF_AR_STALL;
+        pumice_csr__PERF_RDQ_OCC_SUM_LO__in_t PERF_RDQ_OCC_SUM_LO;
+        pumice_csr__PERF_RDQ_OCC_SUM_HI__in_t PERF_RDQ_OCC_SUM_HI;
+        pumice_csr__PERF_RDQ_OCC_MAX__in_t PERF_RDQ_OCC_MAX;
+        pumice_csr__PERF_RD_LAT_SUM_LO__in_t PERF_RD_LAT_SUM_LO;
+        pumice_csr__PERF_RD_LAT_SUM_HI__in_t PERF_RD_LAT_SUM_HI;
+        pumice_csr__PERF_RD_LAT_CNT__in_t PERF_RD_LAT_CNT;
     } pumice_csr__in_t;
 
     typedef struct {
@@ -1068,6 +1239,14 @@ package pumice_csr_pkg;
     } pumice_csr__MON_WATERMARK__out_t;
 
     typedef struct {
+        logic value;
+    } pumice_csr__PERF_CTRL__snap__out_t;
+
+    typedef struct {
+        pumice_csr__PERF_CTRL__snap__out_t snap;
+    } pumice_csr__PERF_CTRL__out_t;
+
+    typedef struct {
         pumice_csr__CTRL__out_t CTRL;
         pumice_csr__TIMINGS_RC_RCD_RP_RAS__out_t TIMINGS_RC_RCD_RP_RAS;
         pumice_csr__TIMINGS_RFC_REFI__out_t TIMINGS_RFC_REFI;
@@ -1112,5 +1291,6 @@ package pumice_csr_pkg;
         pumice_csr__MON_ERR_BASE_ADDR__out_t MON_ERR_BASE_ADDR;
         pumice_csr__MON_ERR_LIMIT_ADDR__out_t MON_ERR_LIMIT_ADDR;
         pumice_csr__MON_WATERMARK__out_t MON_WATERMARK;
+        pumice_csr__PERF_CTRL__out_t PERF_CTRL;
     } pumice_csr__out_t;
 endpackage

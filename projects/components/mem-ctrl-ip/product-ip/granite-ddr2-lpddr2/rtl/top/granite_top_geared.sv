@@ -59,6 +59,8 @@ module granite_top_geared
     parameter bit BANK_EVT_REG      = 1'b1, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
     parameter bit STORE_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; GRANITE_RESEARCH_CFG=1 builds the research value (1) // FIFO-store combining (TASK-006, default ON); 0 = none
     parameter bit NARROW_EN         = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; GRANITE_RESEARCH_CFG=1 builds the research value (1) // 0 on the FPGA SKU (GRANITE_FPGA_SKU)
+    // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
+    parameter bit GRANITE_PERF_CNT  = 1'b0,
     // Ocelus observability (mc_ocelus_plane in the core; MON_* CSRs at 0x200)
     parameter bit          HAS_MON        = 1'b0,
     parameter int          MON_ACLK_MHZ   = 100,
@@ -364,6 +366,7 @@ module granite_top_geared
     logic                      w_zq_busy, w_zq_overdue;
     logic [15:0]               w_zqcs_total;
     logic [31:0]               w_stat_wr_merge, w_stat_rd_merge;
+    mc_perf_stat_t             w_perf;
 
     // ---- Ocelus: MON_* CSRs -> the core's config struct, status back ----
     mc_common_pkg::mc_mon_cfg_t  w_mon_cfg;
@@ -403,6 +406,26 @@ module granite_top_geared
         hwif_in.CAL_STATUS.zqcs_total.next = w_zqcs_total;
         hwif_in.STORE_STATS_MERGE.VAL.next    = w_stat_wr_merge;
         hwif_in.STORE_STATS_RD_MERGE.VAL.next = w_stat_rd_merge;
+        // performance counters: the snapped shadows (all 0 when not built)
+        hwif_in.PERF_INFO.built.next          = GRANITE_PERF_CNT;
+        hwif_in.PERF_CYCLES_LO.VAL.next       = w_perf.cycles[31:0];
+        hwif_in.PERF_CYCLES_HI.VAL.next       = w_perf.cycles[47:32];
+        hwif_in.PERF_CMD_RD.VAL.next          = w_perf.cmd_rd;
+        hwif_in.PERF_CMD_RDA.VAL.next         = w_perf.cmd_rda;
+        hwif_in.PERF_CMD_WR.VAL.next          = w_perf.cmd_wr;
+        hwif_in.PERF_CMD_WRA.VAL.next         = w_perf.cmd_wra;
+        hwif_in.PERF_CMD_ACT.VAL.next         = w_perf.cmd_act;
+        hwif_in.PERF_CMD_PRE.VAL.next         = w_perf.cmd_pre;
+        hwif_in.PERF_ROW_HIT.VAL.next         = w_perf.row_hit;
+        hwif_in.PERF_ROW_EMPTY.VAL.next       = w_perf.row_empty;
+        hwif_in.PERF_ROW_CONFLICT.VAL.next    = w_perf.row_conflict;
+        hwif_in.PERF_AR_STALL.VAL.next        = w_perf.ar_stall;
+        hwif_in.PERF_RDQ_OCC_SUM_LO.VAL.next  = w_perf.rdq_occ_sum[31:0];
+        hwif_in.PERF_RDQ_OCC_SUM_HI.VAL.next  = w_perf.rdq_occ_sum[47:32];
+        hwif_in.PERF_RDQ_OCC_MAX.VAL.next     = w_perf.rdq_occ_max;
+        hwif_in.PERF_RD_LAT_SUM_LO.VAL.next   = w_perf.rd_lat_sum[31:0];
+        hwif_in.PERF_RD_LAT_SUM_HI.VAL.next   = w_perf.rd_lat_sum[47:32];
+        hwif_in.PERF_RD_LAT_CNT.VAL.next      = w_perf.rd_lat_cnt;
         hwif_in.MON_ERR_STATUS.REC_COUNT.next  = w_mon_stat.err_rec_count;
         hwif_in.MON_ERR_STATUS.DROPPED.next    = w_mon_stat.dropped_count;
         hwif_in.MON_RD_STATS.ERRORS.next       = w_mon_stat.rd_error_count;
@@ -490,6 +513,7 @@ module granite_top_geared
         .BANK_EVT_REG      (BANK_EVT_REG),
         .STORE_MERGE_EN    (STORE_MERGE_EN),
         .NARROW_EN         (NARROW_EN),
+        .GRANITE_PERF_CNT  (GRANITE_PERF_CNT),
         .HAS_MON           (HAS_MON),
         .MON_ACLK_MHZ      (MON_ACLK_MHZ),
         .MON_UNIT_ID       (MON_UNIT_ID),
@@ -602,6 +626,8 @@ module granite_top_geared
         .zq_busy_o          (w_zq_busy),
         .zq_overdue_o       (w_zq_overdue),
         .zqcs_total_o       (w_zqcs_total),
+        .perf_snap_i        (hwif_out.PERF_CTRL.snap.value),
+        .perf_stat_o        (w_perf),
         .stat_wr_merge_o    (w_stat_wr_merge),
         .stat_rd_merge_o    (w_stat_rd_merge),
         .mon_cfg_i          (w_mon_cfg),

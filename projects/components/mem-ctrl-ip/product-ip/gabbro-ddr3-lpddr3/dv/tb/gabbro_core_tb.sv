@@ -219,6 +219,10 @@ module gabbro_core_tb
     logic [2:0] wrlvl_state_o;
     logic [31:0] stat_wr_merge_o;
     logic [31:0] stat_rd_merge_o;
+    // performance counters (GABBRO_PERF_CNT = 0 here: snap tied low, shadows read 0)
+    logic          perf_snap_i;
+    mc_perf_stat_t perf_stat_o;
+    assign perf_snap_i = 1'b0;
     logic [NUM_CS-1:0] dfi_phylvl_req_cs_n_o;
     logic [NUM_CS-1:0] dfi_phy_wrlvl_cs_n_o;
     logic dfi_wrlvl_strobe_o;

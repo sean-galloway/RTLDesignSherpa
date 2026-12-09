@@ -85,6 +85,10 @@ module granite_core
     parameter bit BANK_EVT_REG      = 1'b1, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
     parameter bit STORE_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; GRANITE_RESEARCH_CFG=1 builds the research value (1) // FIFO-store combining (TASK-006, default ON since 2026-10-29): a write into a live uncommitted same-{bank,row,col} write entry, a read as a shadow of a live unissued same-key read ticket; 0 = every access its own entry
     parameter bit NARROW_EN         = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; GRANITE_RESEARCH_CFG=1 builds the research value (1) // mc_axi4_plane narrow-transfer pack behind the host edge; 0 on the FPGA SKU (GRANITE_FPGA_SKU), where the board never issues a narrow burst
+    // Performance counters (mc_perf_counters; Micro Architect 2026-12-09):
+    // 1 builds them and drives perf_stat_o, the PERF_* CSRs. 0 (default) = no
+    // counter logic, perf_stat_o reads 0, the core bit-identical to before.
+    parameter bit GRANITE_PERF_CNT  = 1'b0,
     // Ocelus observability (mc_ocelus_plane): lite monitors on the AXI port,
     // mc_monlite on internal events, one AXI-Lite master writing packets to
     // memory (m_axil_mon_*). 0 = not built: the m_axil port idles, status 0.
@@ -215,6 +219,9 @@ module granite_core
     output logic                       zq_busy_o,
     output logic                       zq_overdue_o,
     output logic [15:0]                zqcs_total_o,
+    // performance counters (GRANITE_PERF_CNT; '0 and snap unread otherwise)
+    input  logic                       perf_snap_i,     // PERF_CTRL.snap
+    output mc_perf_stat_t              perf_stat_o,
     // store combining telemetry (STORE_MERGE_EN; constant 0 otherwise)
     output logic [31:0]                stat_wr_merge_o,
     output logic [31:0]                stat_rd_merge_o,
@@ -376,6 +383,10 @@ module granite_core
     logic                      w_cmd2_act, w_cmd2_pre;
     logic [BKW-1:0]            w_cmd2_bank;
     logic [ROW_WIDTH-1:0]      w_cmd2_row;
+    // the scheduler's fired command AT THE PICK (mc_scheduler_plane
+    // pick_evt_o): the perf counters' row outcome reads it, not w_cmd_*,
+    // which trail the pick by the release delay (MC-042)
+    mc_pick_evt_t              w_pick_evt;
     generate if (DUAL_ISSUE) begin : g_cmd2_word
         assign w_cmd_data = {w_cmd2_act, w_cmd2_pre, w_cmd2_bank, w_cmd2_row,
                              w_cmd_mrr, w_cmd_ap, w_cmd_col, w_cmd_row, w_cmd_bank, w_cmd_rank, w_cmd_op};
@@ -1079,6 +1090,7 @@ module granite_core
         .bank_open_row_o    (w_bank_open_row),
         .busy_o             (),
         .cmd_accept_o       (w_ev_accept),
+        .pick_evt_o         (w_pick_evt),     // the pick (PERF row outcome)
         .cmd_accept_op_o    (w_ev_accept_op),
         .dbg_dir_flip_o     (w_ev_dir_flip),
         .dbg_dir_o          (w_ev_dir),
@@ -1243,6 +1255,72 @@ module granite_core
         .dfi_init_start_o   (dfi_init_start_o),
         .dfi_init_complete_i(dfi_init_complete_i)
     );
+
+    // ======================================================================
+    // Performance counters (GRANITE_PERF_CNT): mc_perf_counters
+    // ======================================================================
+    // Taps, as gabbro_core's (all aclk, all already nets of this core):
+    //   commands   the scheduler's command stream at its accept into the DFI
+    //              plane (w_cmd_v && w_cmd_rdy), plus the row lane (w_cmd2_*)
+    //              that rides the same word. Counted before the DDR2 / LPDDR2
+    //              formatter, so the same count holds for both memtypes, and
+    //              in aclk whatever DFI_CDC_EN is.
+    //   row class  at the PICK: the plane's pick_evt_o (the command as the
+    //              pick core fires it, before the release delay), the
+    //              read issue (w_rd_issue_v / slot), the bank image, and (w_rd_head, either
+    //              storage backend) and the store's per-slot rows (w_rd_sch_row)
+    //   AXI read   s_axi_ar* / s_axi_r* at the core. R is in AR order on granite
+    //              (mc_rd_return_ring, no per-id release): R_PER_ID = 0.
+    generate if (GRANITE_PERF_CNT) begin : g_perf
+        mc_perf_counters #(
+            .NUM_BANKS    (NUM_BANKS),
+            .ROW_WIDTH    (ROW_WIDTH),
+            .NUM_ENTRIES  (NUM_ENTRIES),
+            .AXI_ID_WIDTH (IW),
+            .HEAD_LAG     (1'b1),
+            .R_PER_ID     (1'b0)
+        ) u_perf (
+            .aclk          (aclk),
+            .aresetn       (aresetn),
+            .snap_i        (perf_snap_i),
+            .cmd_fire_i    (w_cmd_v && w_cmd_rdy),
+            .cmd_op_i      (w_cmd_op),
+            .cmd_ap_i      (w_cmd_ap),
+            .cmd2_act_i    (DUAL_ISSUE && w_cmd2_act),
+            .cmd2_pre_i    (DUAL_ISSUE && w_cmd2_pre),
+            .pick_i        (w_pick_evt),
+            .rd_head_i     (w_rd_head),
+            .rd_head2_i    (w_rd_head2),
+            .rd_slot_row_i (w_rd_sch_row),
+            .rd_issue_i    (w_rd_issue_v && w_rd_issue_rdy),
+            .rd_issue_slot_i(w_rd_issue_slot),
+            .bank_open_i   (w_bank_row_active[0]),
+            .arvalid_i     (s_axi_arvalid),
+            .arready_i     (s_axi_arready),
+            .rvalid_i      (s_axi_rvalid),
+            .rready_i      (s_axi_rready),
+            .rlast_i       (s_axi_rlast),
+            .rid_i         (s_axi_rid),
+            .cycles_o      (perf_stat_o.cycles),
+            .cmd_rd_o      (perf_stat_o.cmd_rd),
+            .cmd_rda_o     (perf_stat_o.cmd_rda),
+            .cmd_wr_o      (perf_stat_o.cmd_wr),
+            .cmd_wra_o     (perf_stat_o.cmd_wra),
+            .cmd_act_o     (perf_stat_o.cmd_act),
+            .cmd_pre_o     (perf_stat_o.cmd_pre),
+            .row_hit_o     (perf_stat_o.row_hit),
+            .row_empty_o   (perf_stat_o.row_empty),
+            .row_conflict_o(perf_stat_o.row_conflict),
+            .ar_stall_o    (perf_stat_o.ar_stall),
+            .rdq_occ_sum_o (perf_stat_o.rdq_occ_sum),
+            .rdq_occ_max_o (perf_stat_o.rdq_occ_max),
+            .rd_lat_sum_o  (perf_stat_o.rd_lat_sum),
+            .rd_lat_cnt_o  (perf_stat_o.rd_lat_cnt)
+        );
+    end else begin : g_no_perf
+        assign perf_stat_o = '0;
+        wire _unused_perf = &{1'b0, perf_snap_i, w_pick_evt};
+    end endgenerate
 
     // ======================================================================
     // Ocelus observability plane (HAS_MON): port monitors on s_axi_*, the

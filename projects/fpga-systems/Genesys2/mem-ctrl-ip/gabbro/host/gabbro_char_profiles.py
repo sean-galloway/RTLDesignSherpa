@@ -49,6 +49,16 @@ Output: one CSV per profile with granite's columns (pumice_char.write_csv),
 default results/csv/char_gabbro_<tag>_<profile>_<date>.csv -- the naming
 compare_gabbro_granite.py reads.
 
+PERF_* counters (a bitstream built with GABBRO_PERF_CNT = 1; the board build's
+default): every timed phase of every cell is a counter window -- snapped and
+discarded where pumice_char clears the harness timer, snapped and read where it
+reads the timer back (GabbroCharDriver.timer_clear / timer, gabbro_perf). Each
+window prints as a `[perf]` line beside the phase's MB/s and lands in a
+companion CSV, <profile CSV>_perf.csv: the raw counters plus row-hit / empty /
+conflict %, mean AR-to-first-R latency, mean read-queue depth and the command
+mix. The profile CSV itself keeps granite's columns exactly. A bitstream
+without the counters skips all of it.
+
 Bring-up before the first profile: the saved k7ddrphy leveling is applied
 (host_level.py's results/k7_leveling.json; refused if it was levelled at
 another clock), the controller is soft-reset and initialised, the DDR3 init
@@ -58,6 +68,7 @@ the alignment is programmed and checked.
 from __future__ import annotations
 
 import argparse
+import csv as _csv
 import datetime
 import os
 import sys
@@ -69,6 +80,7 @@ if _HERE not in sys.path:
 
 from gabbro_char import GabbroCharDriver  # noqa: E402  (sets the scoria / DDR2 host paths)
 from gabbro_device import _REPO, Gabbro  # noqa: E402
+import gabbro_perf as gp  # noqa: E402
 
 _DDR2_HOST = os.path.join(
     _REPO, "projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/host")
@@ -195,6 +207,51 @@ def csv_path(template: str, profile: str) -> str:
     return template.format(profile=profile)
 
 
+def perf_csv_path(path: str) -> str:
+    """The PERF_* companion of a profile CSV: <name>_perf.csv beside it (the
+    profile CSV keeps granite's columns exactly)."""
+    root, ext = os.path.splitext(path)
+    return f"{root}_perf{ext or '.csv'}"
+
+
+def attach_perf(recs: List["pc.CharRecord"],
+                windows: Dict[int, List["gp.PerfWindow"]], first_cell: int
+                ) -> List[Dict[str, object]]:
+    """One row per (cell, timed phase): the cell's MB/s beside the PERF_*
+    window that phase ran in. run_matrix calls progress once per cell, in
+    record order, so record k is cell first_cell + k."""
+    rows = []
+    for k, r in enumerate(recs):
+        for w in windows.get(first_cell + k, []):
+            bw = {"wr": r.wr_bw_mb_s, "rd": r.rd_bw_mb_s}.get(w.phase)
+            # the phase's timed engine span: the queue depth's denominator
+            span = {"wr": r.wr_cycles, "rd": r.rd_cycles}.get(w.phase, r.rd_cycles)
+            w.derived = gp.derived(w.counters, span)
+            rows.append({"config": r.config, "scenario": r.scenario.name,
+                         "phase": w.phase, "burst_len": r.scenario.burst_len,
+                         "txn_count": r.scenario.txn_count,
+                         "bytes_moved": r.bytes_moved,
+                         "wr_bw_mb_s": f"{r.wr_bw_mb_s:.2f}",
+                         "rd_bw_mb_s": f"{r.rd_bw_mb_s:.2f}",
+                         "phase_bw_mb_s": "" if bw is None else f"{bw:.2f}",
+                         **w.counters,
+                         "engine_span_cyc": span,
+                         **{k2: ("" if v is None else f"{v:.3f}")
+                            for k2, v in w.derived.items()}})
+    return rows
+
+
+def write_perf_csv(rows: List[Dict[str, object]], path: str) -> None:
+    cols = ["config", "scenario", "phase", "burst_len", "txn_count", "bytes_moved",
+            "wr_bw_mb_s", "rd_bw_mb_s", "phase_bw_mb_s", "engine_span_cyc",
+            *gp.RAW_COLS, *gp.DERIVED_COLS]
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", newline="") as fh:
+        w = _csv.DictWriter(fh, fieldnames=cols)
+        w.writeheader()
+        w.writerows(rows)
+
+
 def run_profiles(drv: GabbroCharDriver, profiles: Sequence[str], *,
                  txn_scale: int = 1, csv_template: Optional[str] = None,
                  base_addr: int = 0x0, timeout_s: float = 20.0,
@@ -204,10 +261,27 @@ def run_profiles(drv: GabbroCharDriver, profiles: Sequence[str], *,
     a CSV per profile when `csv_template` (with "{profile}") is given."""
     geom = gabbro_geometry(drv)
     out: Dict[str, List[pc.CharRecord]] = {}
+    drv.perf_rows = {}
+
+    # every cell's PERF_* windows: the progress callback numbers the cells
+    def _progress(name: str, i: int, n: int) -> None:
+        drv.perf.cell = _cell[0] = _cell[0] + 1
+        if progress:
+            progress(name, i, n)
+    _cell = [drv.perf.cell]
+
     for prof in profiles:
+        first = _cell[0] + 1
         recs = gabbro_run_profile(drv, prof, txn_scale=txn_scale, base_addr=base_addr,
-                                  timeout_s=timeout_s, geom=geom, progress=progress)
+                                  timeout_s=timeout_s, geom=geom, progress=_progress)
         out[prof] = recs
+        drv.perf_rows[prof] = attach_perf(recs, drv.perf.by_cell(), first)
+        for row in drv.perf_rows[prof] if report else ():
+            w = gp.PerfWindow(0, str(row["phase"]),
+                              {k: int(row[k]) for k in gp.RAW_COLS})
+            w.derived = gp.derived(w.counters, int(row["engine_span_cyc"]))
+            print(f"[perf] {row['config']}/{row['scenario']} "
+                  f"{row['phase_bw_mb_s'] or '-'} MB/s  {gp.describe(w)}", flush=True)
         untimed = [r.scenario.name for r in recs if r.wr_cycles <= 0 or r.rd_cycles <= 0]
         if untimed:
             # A bitstream built before gabbro_char_harness carried the
@@ -225,6 +299,11 @@ def run_profiles(drv: GabbroCharDriver, profiles: Sequence[str], *,
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             pc.write_csv(recs, path)
             print(f"[csv] {prof}: {len(recs)} records -> {path}", flush=True)
+            if drv.perf_rows[prof]:
+                ppath = perf_csv_path(path)
+                write_perf_csv(drv.perf_rows[prof], ppath)
+                print(f"[csv] {prof}: {len(drv.perf_rows[prof])} PERF windows -> "
+                      f"{ppath}", flush=True)
     return out
 
 

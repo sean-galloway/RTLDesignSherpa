@@ -60,6 +60,7 @@ from ddr3_char import (  # noqa: E402  (scoria/host, shared DDR3 harness driver)
     AXI_BURST_INCR, DDR3CharDriver, SCORIA_APB_BASE)
 import ddr2_char as dc  # noqa: E402  (granite's host, imported unmodified)
 from ddr2_char import DDR2CharDriver  # noqa: E402
+from gabbro_perf import PerfTracker  # noqa: E402
 
 #: ControllerConfig environment knobs that tune the DDR2 board's a7ddrphy
 #: alignment or a granite / pumice-only field. gabbro derives its alignment
@@ -119,8 +120,6 @@ class GabbroCharDriver(DDR3CharDriver):
     clk_mhz = DDR2CharDriver.clk_mhz
     describe_build = DDR2CharDriver.describe_build
     freeze_trace = DDR2CharDriver.freeze_trace
-    timer_clear = DDR2CharDriver.timer_clear
-    timer = DDR2CharDriver.timer
     perf_meters = DDR2CharDriver.perf_meters
     _write_hist_sel = DDR2CharDriver._write_hist_sel
     perf_hist_stats = DDR2CharDriver.perf_hist_stats
@@ -139,9 +138,30 @@ class GabbroCharDriver(DDR3CharDriver):
     gen_config = DDR2CharDriver.gen_config
     status = DDR2CharDriver.status          # harness STATUS (wait_engine reads it)
     set_ref_align = DDR2CharDriver.set_ref_align
-    start_wr = DDR2CharDriver.start_wr
-    start_both = DDR2CharDriver.start_both
     scratch = DDR2CharDriver.scratch
+
+    # ----- the controller's PERF_* counters around every timed phase -------
+    # pumice_char clears the harness timer right before it starts a phase's
+    # engines and reads it back right after they finish; those two calls open
+    # and close a PERF window (gabbro_perf), so every phase of every cell has
+    # its counters beside its MB/s. A bitstream without the counters
+    # (PERF_INFO.built 0) makes both no-ops.
+    def timer_clear(self) -> None:
+        DDR2CharDriver.timer_clear(self)
+        self.perf.open()
+
+    def timer(self):
+        t = DDR2CharDriver.timer(self)
+        self.perf.close()
+        return t
+
+    def start_wr(self, *a, **kw):
+        self.perf.phase = "wr"
+        return DDR2CharDriver.start_wr(self, *a, **kw)
+
+    def start_both(self, *a, **kw):
+        self.perf.phase = "both"
+        return DDR2CharDriver.start_both(self, *a, **kw)
 
     def __init__(self, port: str = "/dev/ttyUSB0", baudrate: int = 115200,
                  timeout: float = 1.0, bridge=None,
@@ -167,6 +187,8 @@ class GabbroCharDriver(DDR3CharDriver):
         self.row_phase: int = GABBRO_ROW_PHASE
         self._said: set = set()
         self.env: Dict[str, str] = os.environ if env is None else env
+        #: PERF_* windows, one per timed phase (gabbro_perf.PerfTracker)
+        self.perf = PerfTracker(self.ctrl)
 
     def _say_once(self, key: str, msg: str) -> None:
         if key not in self._said:
@@ -289,6 +311,7 @@ class GabbroCharDriver(DDR3CharDriver):
         self._program_engine("RD", **kw)
 
     def start_rd(self, mask: int = 0x01) -> None:
+        self.perf.phase = "rd"
         self.go(rd_mask=mask)
 
     # ----- alignment --------------------------------------------------------

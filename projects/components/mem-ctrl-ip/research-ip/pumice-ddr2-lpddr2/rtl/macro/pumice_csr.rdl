@@ -1205,6 +1205,145 @@ addrmap pumice_csr {
     } LP_MR3_OP @ 0x188;
 
     //=========================================================================
+    // Performance counters (0x300 - 0x34F): mc_perf_counters (common-ip).
+    // The same block, at the same addresses, in gabbro_csr, granite_csr and
+    // pumice_csr. Built only with the core's <PRODUCT>_PERF_CNT parameter; a
+    // build without it reads every PERF_* register as 0 (PERF_INFO.built = 0).
+    // Software: write PERF_CTRL.snap, then read. The snap copies every live
+    // counter into these read-only shadows and clears the live counters in
+    // one cycle, so the shadows hold one coherent window until the next snap
+    // (a _LO / _HI pair cannot tear). Every counter saturates. Snap once to
+    // start a window (and discard what it returns), snap again to end it.
+    //=========================================================================
+
+    reg {
+        name = "Performance Counter Control";
+        desc = "Write 1 to snap: every live counter is copied to its PERF_*
+                shadow and restarted from zero in the same cycle.";
+        field { sw = w; hw = r; singlepulse; desc = "pulse: snapshot and clear the performance counters"; } snap[0:0] = 1'b0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:1] = 31'h0;
+    } PERF_CTRL @ 0x300;
+
+    reg {
+        name = "Performance Counter Build";
+        desc = "Whether this build carries the counters.";
+        field { sw = r; hw = w; desc = "1 = the counters are built (<PRODUCT>_PERF_CNT = 1); 0 = every PERF_* register reads 0"; } built[0:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:1] = 31'h0;
+    } PERF_INFO @ 0x304;
+
+    reg {
+        name = "PERF_CYCLES_LO";
+        desc = "Cycles between the last two snaps, bits 31:0 (saturates at 2^48-1). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Cycles between the last two snaps, bits 31:0 (saturates at 2^48-1)"; } VAL[31:0];
+    } PERF_CYCLES_LO @ 0x308;
+
+    reg {
+        name = "PERF_CYCLES_HI";
+        desc = "Cycles between the last two snaps, bits 47:32. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Cycles between the last two snaps, bits 47:32"; } VAL[15:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } PERF_CYCLES_HI @ 0x30C;
+
+    reg {
+        name = "PERF_CMD_RD";
+        desc = "Read columns issued (RD + RDA). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Read columns issued (RD + RDA)"; } VAL[31:0];
+    } PERF_CMD_RD @ 0x310;
+
+    reg {
+        name = "PERF_CMD_RDA";
+        desc = "Read columns with auto-precharge (RDA; also in PERF_CMD_RD). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Read columns with auto-precharge (RDA; also in PERF_CMD_RD)"; } VAL[31:0];
+    } PERF_CMD_RDA @ 0x314;
+
+    reg {
+        name = "PERF_CMD_WR";
+        desc = "Write columns issued (WR + WRA). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Write columns issued (WR + WRA)"; } VAL[31:0];
+    } PERF_CMD_WR @ 0x318;
+
+    reg {
+        name = "PERF_CMD_WRA";
+        desc = "Write columns with auto-precharge (WRA; also in PERF_CMD_WR). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Write columns with auto-precharge (WRA; also in PERF_CMD_WR)"; } VAL[31:0];
+    } PERF_CMD_WRA @ 0x31C;
+
+    reg {
+        name = "PERF_CMD_ACT";
+        desc = "ACTs issued, both command lanes. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "ACTs issued, both command lanes"; } VAL[31:0];
+    } PERF_CMD_ACT @ 0x320;
+
+    reg {
+        name = "PERF_CMD_PRE";
+        desc = "Precharges: PRE + PREA + every auto-precharge (RDA, WRA), both lanes. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Precharges: PRE + PREA + every auto-precharge (RDA, WRA), both lanes"; } VAL[31:0];
+    } PERF_CMD_PRE @ 0x324;
+
+    reg {
+        name = "PERF_ROW_HIT";
+        desc = "Read columns whose first command at the pick was the column itself (row open). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Read columns whose first command at the pick was the column itself (row open)"; } VAL[31:0];
+    } PERF_ROW_HIT @ 0x328;
+
+    reg {
+        name = "PERF_ROW_EMPTY";
+        desc = "Read columns whose first command at the pick was an ACT of their row (bank closed). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Read columns whose first command at the pick was an ACT of their row (bank closed)"; } VAL[31:0];
+    } PERF_ROW_EMPTY @ 0x32C;
+
+    reg {
+        name = "PERF_ROW_CONFLICT";
+        desc = "Read columns whose first command at the pick was a PRE of another open row. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Read columns whose first command at the pick was a PRE of another open row"; } VAL[31:0];
+    } PERF_ROW_CONFLICT @ 0x330;
+
+    reg {
+        name = "PERF_AR_STALL";
+        desc = "Cycles with arvalid high and arready low at the core's AXI port. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Cycles with arvalid high and arready low at the core's AXI port"; } VAL[31:0];
+    } PERF_AR_STALL @ 0x334;
+
+    reg {
+        name = "PERF_RDQ_OCC_SUM_LO";
+        desc = "Sum over cycles of the read bursts outstanding (AR handshake to RLAST), bits 31:0. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Sum over cycles of the read bursts outstanding (AR handshake to RLAST), bits 31:0"; } VAL[31:0];
+    } PERF_RDQ_OCC_SUM_LO @ 0x338;
+
+    reg {
+        name = "PERF_RDQ_OCC_SUM_HI";
+        desc = "Same sum, bits 47:32. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Same sum, bits 47:32"; } VAL[15:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } PERF_RDQ_OCC_SUM_HI @ 0x33C;
+
+    reg {
+        name = "PERF_RDQ_OCC_MAX";
+        desc = "Most read bursts outstanding in any cycle. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Most read bursts outstanding in any cycle"; } VAL[15:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } PERF_RDQ_OCC_MAX @ 0x340;
+
+    reg {
+        name = "PERF_RD_LAT_SUM_LO";
+        desc = "Sum over cycles of the read bursts with an AR handshake and no R beat yet, bits 31:0 (Little's law: / PERF_RD_LAT_CNT = mean AR-to-first-R cycles). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Sum over cycles of the read bursts with an AR handshake and no R beat yet, bits 31:0 (Little's law: / PERF_RD_LAT_CNT = mean AR-to-first-R cycles)"; } VAL[31:0];
+    } PERF_RD_LAT_SUM_LO @ 0x344;
+
+    reg {
+        name = "PERF_RD_LAT_SUM_HI";
+        desc = "Same sum, bits 47:32. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Same sum, bits 47:32"; } VAL[15:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } PERF_RD_LAT_SUM_HI @ 0x348;
+
+    reg {
+        name = "PERF_RD_LAT_CNT";
+        desc = "AR handshakes. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "AR handshakes"; } VAL[31:0];
+    } PERF_RD_LAT_CNT @ 0x34C;
+
+    //=========================================================================
     // Module Identification (0xFF0 – 0xFFC)
     //=========================================================================
 
