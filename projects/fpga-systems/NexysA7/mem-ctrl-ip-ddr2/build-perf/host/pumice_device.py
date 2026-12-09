@@ -636,7 +636,8 @@ class Pumice(Device):
                          access_pref: Optional[int] = None,
                          qos_en: Optional[bool] = None,
                          dual_issue: Optional[bool] = None,
-                         fast_rd_release: Optional[bool] = None) -> None:
+                         fast_rd_release: Optional[bool] = None,
+                         fast_rearm_span: Optional[bool] = None) -> None:
         """SCHED_POLICY (Axis 1). order_mode: 0=build default (FR-FCFS),
         1=in_order, 3=age_threshold; age_thresh in MC cycles/16 (0 = off).
         On a BASE bitstream in_order is per-channel FIFO (each CAM issues its
@@ -670,6 +671,10 @@ class Pumice(Device):
         # one ControllerConfig against both maps).
         if fast_rd_release is not None and self._has_field("SCHED_POLICY", "fast_rd_release"):
             kw["fast_rd_release"] = 1 if fast_rd_release else 0
+        # Its re-arm (memory-controllers BUG-009): 1 = the span rule, 0 = the
+        # idle-run rule (the reset). Skipped on a map without the field.
+        if fast_rearm_span is not None and self._has_field("SCHED_POLICY", "fast_rearm_span"):
+            kw["fast_rearm_span"] = 1 if fast_rearm_span else 0
         if kw:
             self._wr("SCHED_POLICY", **kw)
 

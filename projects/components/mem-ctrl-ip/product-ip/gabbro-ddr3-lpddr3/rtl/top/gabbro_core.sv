@@ -72,6 +72,7 @@ module gabbro_core
     parameter int AGE_WIDTH      = 16,
     // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK, as granite.
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
+    parameter bit FAST_REARM_SPAN = GABBRO_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; gabbro's default 1 = the span rule, 0 = the idle-run rule)
     // DUAL_ISSUE (gabbro TASK-001; granite's MC-014 lane on DDR3): the pick
     // core's row lane -- a demand ACT / PRE to another bank in the same DFI
     // word as a column, on DFI_PHASE.row_phase. Runtime enable
@@ -1125,6 +1126,7 @@ module gabbro_core
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_DELAY     (CMD_DELAY_EFF),
         .FAST_RD_RELEASE(GABBRO_FAST_RD_RELEASE),
+        .FAST_REARM_SPAN(FAST_REARM_SPAN),
         .DIR_OWNS_ROWS (GABBRO_SCHED_DIR_OWNS_ROWS),
         .DIR_HOLD_IDLE (GABBRO_SCHED_DIR_HOLD_IDLE),
         .HAS_RD_PRIO   (GABBRO_SCHED_RD_PRIO),
@@ -1145,6 +1147,7 @@ module gabbro_core
         .dual_issue_en_i    (w_dual_en),      // the pick core's row lane (granite MC-014)
         // FAST_RD_RELEASE always on when built (GABBRO_FAST_RD_RELEASE)
         .fast_rd_en_i       (1'b1),
+        .fast_rearm_span_i  (1'b1),           // selected whenever FAST_REARM_SPAN builds it
         .memtype_i          (MEMTYPE),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),

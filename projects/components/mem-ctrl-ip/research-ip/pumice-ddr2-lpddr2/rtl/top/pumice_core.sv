@@ -164,6 +164,7 @@ module pumice_core
     // check that it never fills.
     parameter int DFI_CMD_FIFO_DEPTH = 32,
     parameter bit FAST_RD_RELEASE = 1'b1, // build the mc_scheduler_plane fast release (commands skip the CMD_DELAY write-data lead while no write is in the line); runtime enable SCHED_POLICY.fast_rd_release (reset ON since 2026-11-07; it was reset OFF 11-04..11-07 as the pumice BUG-033 workaround)
+    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm of the fast release (memory-controllers BUG-009, mc_cmd_release); runtime select SCHED_POLICY.fast_rearm_span (reset OFF = the idle-run rule)
     parameter bit CLOSE_ON_DRAIN = 1'b1, // last same-row column carries auto-precharge.
     // PREPICK_AP_LAST (memory-controllers MC-031): 0 = the FR-FCFS core decides
     // close-on-drain at the fire stage alone (w_ap_last && !w_ap_sibling on the
@@ -423,6 +424,7 @@ module pumice_core
     input  logic [PHW-1:0]             row_phase_i,     // DFI_PHASE.row_phase: every non-column command
     input  logic                       dual_issue_en_i, // SCHED_POLICY.dual_issue (DUAL_ISSUE builds)
     input  logic                       fast_rd_en_i,    // SCHED_POLICY.fast_rd_release (FAST_RD_RELEASE builds)
+    input  logic                       fast_rearm_span_i, // SCHED_POLICY.fast_rearm_span (FAST_REARM_SPAN builds; BUG-009)
     input  logic [7:0]                 t_phy_wrlat_i, t_rddata_en_i,
     // Active DFI gear = log2(active DFI rate). DFI_RATE is the compile-time MAX
     // that sizes all buses; gear_i selects the active phase count at runtime.
@@ -1102,6 +1104,7 @@ module pumice_core
         .FR_DIR_IDLE       (FR_DIR_IDLE),
         .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
+        .FAST_REARM_SPAN   (FAST_REARM_SPAN),
         .DUAL_ISSUE        (DUAL_ISSUE),
         .SCHED_CORE        (SCHED_CORE_EFF),
         .HEAD_EXACT        (HR_EXACT),        // pumice TASK-063
@@ -1114,6 +1117,7 @@ module pumice_core
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),
         .fast_rd_en_i       (fast_rd_en_i),
+        .fast_rearm_span_i  (fast_rearm_span_i),
         .restart_quiesce_en_i(r_rq_en),          // RESTART_QUIESCE (latched at the restart edge)
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),

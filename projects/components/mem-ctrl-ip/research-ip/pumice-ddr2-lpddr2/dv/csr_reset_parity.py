@@ -179,6 +179,7 @@ FIELDS = {
 
     "SCHED_POLICY.dual_issue": dict(ships=0x0, note="TASK-047 row lane: resets OFF (power up is the generic setting); the lane is BUILT by default since 2026-11-27 and the host turns it on with DFI_PHASE.row_phase 1, as granite does"),
     "SCHED_POLICY.fast_rd_release": dict(ships=0x1, note="fast read release ON again (2026-11-07): BUG-033 was a lost release token in the scheduler plane (e91fb524e), 24 interleaved board runs clean since; the bit is 6 cycles of read latency"),
+    "SCHED_POLICY.fast_rearm_span": dict(ships=0x0, note="memory-controllers BUG-009: the span re-arm of the fast release resets OFF (the idle-run rule) until the Micro Architect makes it the default; proved in formal/mc_common/mc_cmd_release, measured in test_pumice_core_fast_rearm"),
     "SCHED_POLICY.order_mode": dict(ships=0x0, note="FR-FCFS. TASK-002 measured reordering worth 3.9x, so this is the shipping choice"),
     "SCHED_POLICY.prio_sub": dict(ships=0x0, note="no sub-priority within a pick"),
     "SCHED_POLICY.row_sel": dict(ships=0x0, note="default row selector"),

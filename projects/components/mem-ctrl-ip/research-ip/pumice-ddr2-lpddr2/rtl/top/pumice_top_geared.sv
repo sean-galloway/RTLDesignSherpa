@@ -75,6 +75,7 @@ module pumice_top_geared
     parameter bit RESTART_QUIESCE = 1'b0, // pumice_top: the quiescing runtime restart (MC-041); 0 = not built
     parameter bit DUAL_ISSUE      = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets off)
     parameter bit FAST_RD_RELEASE = 1'b1, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset OFF for pumice BUG-033
+    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset OFF
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
     parameter bit DFI_CDC_EN     = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing
     // FPGA SKU knobs (pumice_top -> pumice_core; memory-controllers MC-006)
@@ -392,6 +393,7 @@ module pumice_top_geared
         .DUAL_ISSUE       (DUAL_ISSUE),
         .RESTART_QUIESCE  (RESTART_QUIESCE),
         .FAST_RD_RELEASE  (FAST_RD_RELEASE),
+        .FAST_REARM_SPAN  (FAST_REARM_SPAN),
         .HAS_LPDDR2       (HAS_LPDDR2),
         .DFI_CDC_EN       (DFI_CDC_EN),
         .WR_MERGE_EN      (WR_MERGE_EN),

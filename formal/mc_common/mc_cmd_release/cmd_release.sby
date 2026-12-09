@@ -1,0 +1,47 @@
+[tasks]
+span
+span_ready1
+span_cover
+idle
+idle_ready1
+idle_free
+
+[options]
+# span*: the span re-arm selected. A delayed command reaches the DFI CMD_DELAY
+# (3) after its push; the longest span is ~15 (tRAS + tRP_AP at 7 + 7, tRFC /
+# tZQCS up to 15) plus the 3-cycle re-arm, so a seam pair needs ~25 cycles.
+span: mode bmc
+span: depth 28
+span_ready1: mode bmc
+span_ready1: depth 28
+span_cover: mode cover
+span_cover: depth 28
+# idle*: the idle-run rule. r_smax is valid only after the 16-cycle CSR scan,
+# then the line must idle r_smax = max(CSR) + CMD_DELAY before re-arming.
+idle: mode bmc
+idle: depth 44
+idle_ready1: mode bmc
+idle_ready1: depth 44
+# idle_free: the idle-run rule WITHOUT tRFC dominating -- EXPECTED TO FAIL
+# (a_rda_ap / a_wra_ap / a_zq): the rule waits max(CSR) + CMD_DELAY, and the
+# chains tRTP + tRP_AP_RD, tWR + tRP_AP_WR and tZQCS are not in that max. Safe
+# on real parts only because tRFC exceeds all three (BUG-009).
+idle_free: mode bmc
+idle_free: depth 30
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal cmd_release_flat.v
+read -formal -sv formal_cmd_release.sv
+span_ready1: chparam -set READY1 1 formal_cmd_release
+idle: chparam -set SPAN 0 -set LEGAL 1 -set RFC_DOM 1 formal_cmd_release
+idle_ready1: chparam -set SPAN 0 -set LEGAL 1 -set RFC_DOM 1 -set READY1 1 formal_cmd_release
+idle_free: chparam -set SPAN 0 -set LEGAL 1 formal_cmd_release
+prep -top formal_cmd_release
+memory_map
+
+[files]
+cmd_release_flat.v
+formal_cmd_release.sv

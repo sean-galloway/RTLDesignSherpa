@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-009** — never recycle a number, even when its item closed.
+**Next ID: BUG-010** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 1 | accepted, not started (the BUG-000 template is not counted) |
-| [active/](active/) | 0 | in progress right now |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
@@ -28,7 +28,9 @@ exactly one state by construction rather than by discipline.
 
 ## Active
 
-None.
+- **BUG-009** -- the fast-read release re-arms only after the line idles for the largest timing
+  CSR + `CMD_DELAY`; a single-read stream after a write phase can stay slow for the whole phase
+  (basalt TASK-005 on gabbro). pumice, scoria, granite, gabbro. [active/BUG-009.md](active/BUG-009.md).
 
 ## Closed
 

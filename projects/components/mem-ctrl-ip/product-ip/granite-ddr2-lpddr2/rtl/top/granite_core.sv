@@ -46,6 +46,7 @@ module granite_core
     // Micro Architect, 2026-10-22: granite (the product) carries the BANK_PICK core;
     // pumice (research) carries FR-FCFS. Both stay selectable.
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
+    parameter bit FAST_REARM_SPAN = GRANITE_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; 0 = the idle-run rule)
     // Storage backend (recovery plan 2.4, Phase 4 -- pumice TASK-050):
     //   1 = mc_bank_fifo_store: per-bank FIFOs of slots, records read off the
     //       FIFO fronts; linear in NUM_ENTRIES, and the same-row-behind flag
@@ -903,6 +904,7 @@ module granite_core
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_DELAY     (CMD_DELAY_EFF),
         .FAST_RD_RELEASE(GRANITE_FAST_RD_RELEASE),
+        .FAST_REARM_SPAN(FAST_REARM_SPAN),
         .DIR_OWNS_ROWS (GRANITE_SCHED_DIR_OWNS_ROWS),
         .DIR_HOLD_IDLE (GRANITE_SCHED_DIR_HOLD_IDLE),
         .HAS_RD_PRIO   (GRANITE_SCHED_RD_PRIO),
@@ -926,6 +928,7 @@ module granite_core
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),      // the pick core's row lane (MC-014)
         .fast_rd_en_i       (1'b1),           // FAST_RD_RELEASE always on when built (GRANITE_FAST_RD_RELEASE)
+        .fast_rearm_span_i  (1'b1),           // selected whenever FAST_REARM_SPAN builds it
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),

@@ -50,6 +50,10 @@ module mc_scheduler_plane
     // (enable low = the uniform delay, bit-identical). See the fixed-delay
     // release block below.
     parameter bit FAST_RD_RELEASE = 1'b0,
+    // FAST_REARM_SPAN: build the span re-arm of the fast release
+    // (memory-controllers BUG-009, mc_cmd_release g_span); fast_rearm_span_i
+    // selects it at run time. 0 / unselected = the idle-run rule, bit-identical.
+    parameter bit FAST_REARM_SPAN = 1'b0,
     parameter bit HAS_ZQ      = 1'b0,
     parameter int MAINT_EXTRA_WIDTH = 1,
     parameter bit CLOSE_ON_DRAIN = 1'b1,
@@ -205,6 +209,7 @@ module mc_scheduler_plane
     input  page_policy_e              page_policy_i,
     input  logic                      dual_issue_en_i,   // DUAL_ISSUE runtime enable
     input  logic                      fast_rd_en_i,      // FAST_RD_RELEASE runtime enable
+    input  wire logic                 fast_rearm_span_i = 1'b0, // FAST_REARM_SPAN runtime select (BUG-009)
     // RUNTIME_POLICY_KNOBS: the pick cores' policy knobs (unread otherwise)
     input  wire mc_sched_knobs_t      knobs_i = '0,
     // RESTART_QUIESCE runtime enable; hold it stable across a restart (a core
@@ -1619,163 +1624,56 @@ module mc_scheduler_plane
         assign cmd2_row_o  = '0;
     end endgenerate
 
-    logic w_cmd_rd_valid, w_cmd_pop;
+    // ---- command release line (mc_cmd_release) --------------------------------
+    // The in-order command FIFO, the CMD_DELAY release and the FAST_RD_RELEASE
+    // bypass (memory-controllers BUG-009 moved them into their own block,
+    // unchanged; FAST_REARM_SPAN adds the span re-arm there).
+    logic w_cmd_rd_valid;
     dram_op_e w_rd_op;
-    logic [$clog2(CMD_FIFO_DEPTH+1)-1:0] w_cmd_fifo_count;   // entries, for the token-balance check below
-    gaxi_fifo_sync #(.DATA_WIDTH(CMD_W), .DEPTH(CMD_FIFO_DEPTH)) u_cmd_fifo (
-        .axi_aclk   (aclk),
-        .axi_aresetn(aresetn),
-        .wr_valid   (w_push_valid),
-        .wr_ready   (a_cmd_ready),
-        .wr_data    (w_cmd_wr_data),
-        .rd_ready   (w_cmd_pop),
-        .count      (w_cmd_fifo_count),
-        .rd_valid   (w_cmd_rd_valid),
-        .rd_data    (w_cmd_rd_data)
+    dram_op_e w_head_op;
+    logic     w_head_act2, w_head_pre2;
+    assign w_head_op = dram_op_e'(w_cmd_rd_data[$bits(dram_op_e)-1:0]);
+    generate if (DUAL_ISSUE) begin : g_head2
+        assign w_head_act2 = w_cmd_rd_data[CMD_W-1];
+        assign w_head_pre2 = w_cmd_rd_data[CMD_W-2];
+    end else begin : g_head1
+        assign w_head_act2 = 1'b0;
+        assign w_head_pre2 = 1'b0;
+    end endgenerate
+    mc_cmd_release #(
+        .CMD_W          (CMD_W),
+        .CMD_FIFO_DEPTH (CMD_FIFO_DEPTH),
+        .CMD_DELAY      (CMD_DELAY),
+        .FAST_RD_RELEASE(FAST_RD_RELEASE),
+        .FAST_REARM_SPAN(FAST_REARM_SPAN)
+    ) u_cmd_release (
+        .aclk           (aclk),
+        .aresetn        (aresetn),
+        .push_valid_i   (w_push_valid),
+        .push_ready_o   (a_cmd_ready),
+        .push_data_i    (w_cmd_wr_data),
+        .push_op_i      (w_push_op),
+        .cmd_valid_o    (cmd_valid_o),
+        .cmd_ready_i    (cmd_ready_i),
+        .cmd_data_o     (w_cmd_rd_data),
+        .head_valid_o   (w_cmd_rd_valid),
+        .head_op_i      (w_head_op),
+        .head_act2_i    (w_head_act2),
+        .head_pre2_i    (w_head_pre2),
+        .push_fast_o    (),
+        .init_done_i    (init_done),
+        .fast_rd_en_i   (fast_rd_en_i),
+        .fast_rearm_span_i(fast_rearm_span_i),
+        .t_rfc_i        (t_rfc_i),
+        .t_rcd_i        (t_rcd_i),   .t_rp_i     (t_rp_i),     .t_ras_i   (t_ras_i),
+        .t_rc_i         (t_rc_i),    .t_wr_i     (t_wr_i),     .t_rtp_i   (t_rtp_i),
+        .t_faw_i        (t_faw_i),   .t_rrd_i    (t_rrd_i),    .t_wtr_i   (t_wtr_i),
+        .t_rtw_i        (t_rtw_i),   .t_ccd_i    (t_ccd_i),    .t_ccd_l_i (t_ccd_l_i),
+        .t_ccd_s_i      (t_ccd_s_i), .t_rrd_l_i  (t_rrd_l_i),  .t_rrd_s_i (t_rrd_s_i),
+        .t_rp_ap_rd_i   (t_rp_ap_rd_i), .t_rp_ap_wr_i(t_rp_ap_wr_i),
+        .t_rfc_pb_i     (ref_trfc_pb_i),
+        .t_zqcs_i       (t_zqcs_i)
     );
-
-    // ---- fixed-delay release (CMD_DELAY) ------------------------------------
-    // Every command leaves CMD_DELAY cycles after the pick fires it, so a WR's
-    // data (drained from the write CAM ~5 + BURST_WORDS cycles after commit)
-    // reaches the DFI ahead of its command. A uniform shift keeps the pick's
-    // fire-time JEDEC spacing exactly. Reads pay the lead without needing it.
-    //
-    // FAST_RD_RELEASE: a command may skip the delay (release on push) while
-    // r_fast is set. r_fast is SET only after the line has been empty (no push,
-    // FIFO empty, no token in the shift) for CMD_DELAY + S_MAX cycles, S_MAX the
-    // largest programmed spacing: every command already sent has reached the
-    // DFI and every constraint it started has expired in DRAM time, so a
-    // zero-delay command cannot land inside one. It is CLEARED by a WR push,
-    // and that WR takes the full delay: raising the delay only widens gaps,
-    // and from that WR on the stream is the uniform-delay stream, so nothing
-    // after it is later than without this option. Tokens never overtake: in
-    // fast mode the shift register is empty and every token matures on push.
-    // fast_rd_en_i gates the SET and forces a CLEAR, so dropping it mid-traffic
-    // only returns the stream to the uniform delay; with it held low r_fast
-    // never sets and the stream is the uniform-delay stream.
-    localparam int TOKW = $clog2(CMD_FIFO_DEPTH + 1);
-    logic            w_cmd_push, w_tok_mature, w_fast_now, w_tok_in;
-    logic [1:0]      w_tok_matured;   // tokens maturing THIS cycle: 0, 1 or 2 (see g_cmd_delay)
-    logic [TOKW-1:0] r_tok_cnt;
-    assign w_cmd_push = w_push_valid && a_cmd_ready;
-    generate if (CMD_DELAY > 0) begin : g_cmd_delay
-        logic [CMD_DELAY-1:0] r_tok_shift;
-        assign w_tok_in = w_cmd_push && !w_fast_now;
-        `ALWAYS_FF_RST(aclk, aresetn,
-            if (`RST_ASSERTED(aresetn)) r_tok_shift <= '0;
-            else if (CMD_DELAY > 1)     r_tok_shift <= {r_tok_shift[CMD_DELAY-2:0], w_tok_in};
-            else                        r_tok_shift <= CMD_DELAY'(w_tok_in);
-        )
-        // Two tokens can mature in ONE cycle: the shift's output (a slow push
-        // from CMD_DELAY cycles ago) and a fast push now. They were ORed here,
-        // and the lost token left one command in the FIFO with no token for
-        // the rest of the run: every command after it was released only by
-        // the NEXT command's push, so a REF with nothing behind it waited for
-        // the ACT that followed and the two left one cycle apart (pumice
-        // BUG-033, 2026-11-07: board ILA, r_tok_cnt reading 0 through whole
-        // bursts where a healthy run reads 1). Count them separately; the
-        // consumer takes at most one per cycle through r_tok_cnt.
-        assign w_tok_mature  = r_tok_shift[CMD_DELAY-1] || (w_cmd_push && w_fast_now);
-        assign w_tok_matured = 2'(r_tok_shift[CMD_DELAY-1]) + 2'(w_cmd_push && w_fast_now);
-
-        if (FAST_RD_RELEASE) begin : g_fast
-            // S_MAX + CMD_DELAY from the (static, host-written) timing CSRs,
-            // by a SERIAL SCAN (memory-controllers MC-007, ISSUE-001 row 8,
-            // 2026-11-07): one CSR per cycle through a 16:1 mux and one
-            // compare, the pass result latched every 16 cycles. The earlier
-            // form was a two-stage 16-input max tree (~180 LUT / 98 FF) for
-            // a value that never changes during traffic; before that, a
-            // one-cycle tree was a 17-level CSR path at 100 MHz. The lag
-            // (at most 32 cycles after a CSR write) is invisible: r_gm resets
-            // to all-ones (never fast) until the first pass completes.
-            // The self-close's tRP_AP_RD / tRP_AP_WR are not scanned: a legal
-            // set has each at most tRC - tRAS (the close's ACT distance is
-            // tRC), so tRC bounds them.
-            logic [15:0] w_tv [16];
-            logic [3:0]  r_scan_idx;
-            logic [15:0] r_scan_max, r_gm;
-            logic [16:0] r_smax, r_idle;
-            logic        r_fast, w_line_empty;
-            assign w_tv = '{t_rfc_i, 16'(t_rcd_i), 16'(t_rp_i), 16'(t_ras_i),
-                            16'(t_rc_i), 16'(t_wr_i), 16'(t_rtp_i), 16'(t_faw_i),
-                            16'(t_rrd_i), 16'(t_wtr_i), 16'(t_rtw_i), 16'(t_ccd_i),
-                            16'(t_ccd_l_i), 16'(t_ccd_s_i), 16'(t_rrd_l_i), 16'(t_rrd_s_i)};
-            logic [15:0] w_scan_cur, w_scan_nxt;
-            assign w_scan_cur = w_tv[r_scan_idx];
-            assign w_scan_nxt = (r_scan_idx == 4'd0) ? w_scan_cur
-                              : ((w_scan_cur > r_scan_max) ? w_scan_cur : r_scan_max);
-            `ALWAYS_FF_RST(aclk, aresetn,
-                if (`RST_ASSERTED(aresetn)) begin
-                    r_scan_idx <= '0; r_scan_max <= '0; r_gm <= '1;
-                end else begin
-                    r_scan_idx <= r_scan_idx + 4'd1;
-                    r_scan_max <= w_scan_nxt;
-                    if (r_scan_idx == 4'd15) r_gm <= w_scan_nxt;
-                end
-            )
-            logic [15:0] w_gm;
-            assign w_gm = r_gm;
-            assign w_line_empty = !w_cmd_push && !w_cmd_rd_valid && (r_tok_shift == '0);
-            assign w_fast_now   = r_fast && !(w_cmd_push && is_write_op(w_push_op));
-            `ALWAYS_FF_RST(aclk, aresetn,
-                if (`RST_ASSERTED(aresetn)) begin
-                    r_smax <= '1; r_idle <= '0; r_fast <= 1'b0;
-                end else begin
-                    r_smax <= 17'(w_gm) + 17'(CMD_DELAY);
-                    r_idle <= w_line_empty ? ((r_idle == '1) ? r_idle : r_idle + 17'd1) : '0;
-                    if (!fast_rd_en_i || (w_cmd_push && is_write_op(w_push_op)))
-                        r_fast <= 1'b0;
-                    // SET only on an idle cycle. r_idle crossing r_smax says
-                    // the line WAS empty for r_smax cycles; a push in this very
-                    // cycle is a slow push whose token enters the shift, and
-                    // fast mode one cycle later would put that slow token in
-                    // flight beside fast pushes -- the state "the shift is
-                    // empty in fast mode" above assumes away, and the one that
-                    // let the ORed maturity drop a token (pumice BUG-033).
-                    else if (init_done && (r_idle >= r_smax) && w_line_empty) r_fast <= 1'b1;
-                end
-            )
-        end else begin : g_no_fast
-            assign w_fast_now = 1'b0;
-            wire _unused_fast = &{1'b0, fast_rd_en_i};
-        end
-    end else begin : g_cmd_nodelay
-        assign w_fast_now   = 1'b0;
-        wire _unused_fast = &{1'b0, fast_rd_en_i};
-        assign w_tok_in      = 1'b0;
-        assign w_tok_mature  = w_cmd_push;
-        assign w_tok_matured = 2'(w_cmd_push);
-    end endgenerate
-
-    assign cmd_valid_o = w_cmd_rd_valid && ((r_tok_cnt != '0) || w_tok_mature);
-    assign w_cmd_pop   = cmd_valid_o && cmd_ready_i;
-    `ALWAYS_FF_RST(aclk, aresetn,
-        if (`RST_ASSERTED(aresetn)) r_tok_cnt <= '0;
-        else r_tok_cnt <= r_tok_cnt + TOKW'(w_tok_matured)
-                                    - (w_cmd_pop    ? TOKW'(1) : TOKW'(0));
-    )
-
-    // Token balance: every entry in the FIFO owns exactly one token, pending
-    // in r_tok_cnt or travelling in the shift. An entry without a token is the
-    // pumice BUG-033 orphan (released only by the NEXT push's token, so every
-    // command leaves a push late and a REF waits for the ACT behind it). The
-    // count is sim-visible like the DFI planes' hold counters; a non-zero
-    // total is an accounting defect, whatever the data check says.
-`ifdef VERILATOR
-    logic [31:0] r_tok_orphan_cycles;
-    logic [TOKW-1:0] w_tok_pending;
-    generate if (CMD_DELAY > 0) begin : g_tok_bal
-        assign w_tok_pending = r_tok_cnt + TOKW'($countones(g_cmd_delay.r_tok_shift));
-    end else begin : g_tok_bal_nodelay
-        assign w_tok_pending = r_tok_cnt;
-    end endgenerate
-    `ALWAYS_FF_RST(aclk, aresetn,
-        if (`RST_ASSERTED(aresetn)) r_tok_orphan_cycles <= '0;
-        else if (TOKW'(w_cmd_fifo_count) != w_tok_pending) r_tok_orphan_cycles <= r_tok_orphan_cycles + 1;
-    )
-    final $display("MC_SCHEDULER_PLANE: command FIFO entries != pending release tokens for %0d cycles (0 = balanced)",
-                   r_tok_orphan_cycles);
-`endif
 
     assign {cmd_ap_o, cmd_col_o, cmd_row_o, cmd_bg_o, cmd_bank_o, cmd_rank_o, w_maint_extra_out, w_rd_op} = w_cmd_rd_data[CMD_W1-1:0];
     assign cmd_op_o    = w_rd_op;

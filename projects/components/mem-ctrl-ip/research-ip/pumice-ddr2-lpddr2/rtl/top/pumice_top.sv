@@ -48,6 +48,7 @@ module pumice_top
     parameter bit RESTART_QUIESCE = 1'b0, // build the quiescing runtime restart (pumice_core; memory-controllers MC-041); runtime CTRL.restart_quiesce_en (reset off). 0 = not built
     parameter bit DUAL_ISSUE     = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets off)
     parameter bit FAST_RD_RELEASE = 1'b1, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset OFF for pumice BUG-033
+    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset OFF
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
     parameter bit DFI_CDC_EN     = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing
     // FPGA SKU knobs (pumice_core; memory-controllers MC-006): combiners,
@@ -409,6 +410,7 @@ module pumice_top
         .DUAL_ISSUE       (DUAL_ISSUE),
         .RESTART_QUIESCE  (RESTART_QUIESCE),
         .FAST_RD_RELEASE  (FAST_RD_RELEASE),
+        .FAST_REARM_SPAN  (FAST_REARM_SPAN),
         .HAS_LPDDR2       (HAS_LPDDR2),
         .DFI_CDC_EN       (DFI_CDC_EN),
         .WR_MERGE_EN      (WR_MERGE_EN),
@@ -517,6 +519,7 @@ module pumice_top
         .row_phase_i        (hwif_out.DFI_PHASE.row_phase.value[PHW-1:0]),
         .dual_issue_en_i    (hwif_out.SCHED_POLICY.dual_issue.value),
         .fast_rd_en_i       (hwif_out.SCHED_POLICY.fast_rd_release.value),
+        .fast_rearm_span_i  (hwif_out.SCHED_POLICY.fast_rearm_span.value),
         .t_phy_wrlat_i      (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i      (hwif_out.PHY_TIMING.t_rddata_en.value),
         .gear_i             (hwif_out.DFI_PHASE.gear_ratio.value),

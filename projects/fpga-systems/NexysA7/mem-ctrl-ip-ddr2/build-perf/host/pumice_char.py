@@ -458,6 +458,11 @@ class ControllerConfig:
     # else leaves it on. Written explicitly either way so the run's state does
     # not depend on the register's reset value.
     fast_rd:       bool = os.environ.get("TEST_FAST_RD", "1") != "0"
+    # SCHED_POLICY.fast_rearm_span (memory-controllers BUG-009): the fast
+    # release's re-arm. Unset = left at its reset (the idle-run rule);
+    # TEST_FAST_REARM=1 selects the span rule, =0 forces the idle-run rule.
+    fast_rearm:    Optional[bool] = (None if os.environ.get("TEST_FAST_REARM") in (None, "")
+                                     else os.environ.get("TEST_FAST_REARM") != "0")
     # SCHED_POLICY.dir_mode (granite, memory-controllers MC-024): False = the
     # symmetric direction register (the reset, the Micro Architect's "power up is the
     # most generic setting"), True = read priority with SCHED_DIR_RP's
@@ -621,7 +626,8 @@ class ControllerConfig:
             access_pref=self.access_pref if self.access_pref is not None else 0,
             qos_en=bool(self.qos_en) if self.qos_en is not None else False,
             dual_issue=lane if (lane or self.dual_issue is not None) else None,
-            fast_rd_release=bool(self.fast_rd))
+            fast_rd_release=bool(self.fast_rd),
+            fast_rearm_span=self.fast_rearm)
         drv.set_dir_mode(read_priority=self.read_priority,
                          wr_starve=self.wr_starve if self.wr_starve is not None else 512,
                          wr_burst=self.wr_burst if self.wr_burst is not None else 128)

@@ -75,6 +75,12 @@ package gabbro_pkg;
     // mc_dfi_3p1_plane is wired as on granite; BANK_PICK reads it only under
     // REF_WAIT_RD_RETURN, which is off.)
     parameter bit GABBRO_FAST_RD_RELEASE    = 1'b1;
+    // The fast release's span re-arm (memory-controllers BUG-009): the release
+    // re-arms once every spacing an earlier delayed command started has expired
+    // at the DFI, not after the line idles max(CSR) + CMD_DELAY. ON by default
+    // (the Micro Architect, 2026-12-08; basalt TASK-005 found the idle-run
+    // rule's lockout here). 0 = the idle-run rule.
+    parameter bit GABBRO_FAST_REARM_SPAN = 1'b1;
     parameter bit GABBRO_RD_RET_BYPASS      = 1'b1;  // mc_rd_return_ring RET_BYPASS
     parameter bit GABBRO_RD_RET_FALLTHRU    = 1'b1;  // mc_rd_return_ring RET_FALLTHRU
     parameter bit GABBRO_STORE_HEAD_BYPASS  = 1'b1;  // mc_bank_fifo_store HEAD_BYPASS
