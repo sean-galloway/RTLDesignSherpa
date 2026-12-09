@@ -62,7 +62,7 @@ LATENCY = {
     'wr_line_alloc': {'aw_b': 20, 'wl_b': 12},
     'wr_line_hit':   {'aw_b': 12, 'wl_b': 4},
     'wr_part_hit':   {'aw_b': 5,  'wl_b': 4},
-    'rd_line_hit':   {'ar_rl': 16, 'ar_r0': 9, 'ar_v': 4, 'v_r0': 5},
+    'rd_line_hit':   {'ar_rl': 16, 'ar_r0': 9, 'ar_v': 4, 'v_r0': 5, 'ar_pk': 2},
     'wr_dev_pass':   {'aw_b': 21, 'wl_b': 13, 'mem_aw_b': 10},
     # the read path's stages (basalt TASK-005): ar_r0 AR to the first R;
     # ar_v AR to the verdict; v_r0 a hit's verdict to its first R; a miss's
@@ -72,12 +72,16 @@ LATENCY = {
     # TASK-005 (2026-12-08): a clean fill's AR leaves a cycle after its
     # verdict (v_far 3, ar_r0 14, ar_rl 21 before)
     'rd_line_miss':  {'ar_rl': 19, 'ar_r0': 12, 'ar_v': 4, 'v_far': 1, 'far_mar': 1,
-                      'mar_mr0': 2, 'mr0_r0': 4},
+                      'mar_mr0': 2, 'mr0_r0': 4, 'ar_pk': 2},
     # 16 allocating line writes, 4 writers: 351 with one write slot (each
     # write to its B before the next AW), 183 with two (ISSUE-005), 175 with
     # the copy starting at the verdict; 128 of it is the 16 x 8 W beats
     'wr_alloc_stream': {'aw_b_total': 175},
 }
+# basalt's own part of a read miss, AR to first R less memory's AR to first R
+# (basalt TASK-006): 12 - 2 at the fast profile, and the same at any memory
+# delay, which test_basalt_latency_read_sweep checks.
+MISS_OWN = 10
 # The stream by write slots (basalt TASK-003); every one-at-a-time kind above
 # is the same at any slot count.
 STREAM_BY_SLOTS = {2: 175, 3: 140, 4: 140}
@@ -170,6 +174,9 @@ class BasaltLatencyTB(BasaltTopTB):
             'f_ar': (d.f_arvalid, d.f_arready, None),
             'm_ar': (d.m_axi_arvalid, d.m_axi_arready, None),
             'm_r': (d.m_axi_rvalid, d.m_axi_rready, None),
+            # the lookup's pick (basalt TASK-006): the earliest cycle the
+            # line address is known, where a speculative memory AR could leave
+            'pick': (d.u_ctrl.w_pick, None, None),
         }
         # engine occupancy (the dirty stream's bound): the array write port,
         # the victim copy engine's captures, the W channel
@@ -221,6 +228,11 @@ class BasaltLatencyTB(BasaltTopTB):
                 self._fail(f"{kind}: no read verdict")
                 return
             s['ar_v'] = v - ar[0]
+            pk = self._since(mark, 'pick')
+            if not pk:
+                self._fail(f"{kind}: no lookup pick")
+                return
+            s['ar_pk'] = pk[0] - ar[0]
             if vm:
                 far, mar, mr = (self._since(mark, k) for k in ('f_ar', 'm_ar', 'm_r'))
                 if len(far) != 1 or len(mar) != 1 or not mr:
@@ -264,6 +276,21 @@ class BasaltLatencyTB(BasaltTopTB):
             await self._one('rd_line_miss', ('line', cold[k], 7, 3, INCR, CACHE_WB), False)
         await self._stream(sets)
         await self._readback()
+        return not self.errors and self.mismatches == 0
+
+    async def run_reads(self) -> bool:
+        """The read sweep (basalt TASK-006): one read miss to a cold line,
+        then a hit to the same line, LINES times, at TEST_MEM_DELAY. Only the
+        read path, so the samples hold for any memory response delay."""
+        sets = self.cache_kb * 1024 // (LINE * self.ways)
+        cold = [(11 + 5 * k) % sets * LINE + 2 * sets * LINE for k in range(self.LINES)]
+        # the tag array's reset walk (one set a cycle) holds every pick; the
+        # first read would time it, not the read path
+        while not int(self.dut.u_ctrl.r_init_done.value):
+            await RisingEdge(self.dut.aclk)
+        for x in cold:
+            await self._one('rd_line_miss', ('line', x, 7, 3, INCR, CACHE_WB), False)
+            await self._one('rd_line_hit', ('line', x, 7, 3, INCR, CACHE_WB), False)
         return not self.errors and self.mismatches == 0
 
     async def _stream(self, sets):

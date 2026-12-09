@@ -12,6 +12,12 @@ GATE, FUNC and FULL run the same cell: the default geometry (128 KB / 8
 ways), MSHR 8, VICTIM 2, LRU. The numbers are exact, so more runs add
 nothing.
 
+The read sweep (basalt TASK-006; test_basalt_latency_read_sweep) times a
+read miss and a hit at memory delays 1 to 24. It checks that basalt's own part
+of a miss (AR to first R less memory's AR to first R) does not change with the
+delay, so a memory read started earlier saves its head start in full, and logs
+that head start for an AR issued at the lookup's pick.
+
 The dirty stream (basalt TASK-004; test_basalt_latency_dirty) runs over
 write slots 2 to 4, victim depth 2 / 4 / 8 and memory delay 1 (the fast
 profile's) and 16 (a DRAM-like write response): a clean control stream, then
@@ -32,7 +38,7 @@ from TBClasses.shared.utilities import create_view_cmd, get_paths, get_repo_root
 repo_root = get_repo_root()
 sys.path.insert(0, repo_root)
 from projects.components.cache_ip.basalt_wb_l2.dv.tbclasses.basalt_latency_tb import (  # noqa: E402
-    BasaltLatencyTB, LATENCY, STREAM_BY_SLOTS, DIRTY_STREAM,
+    BasaltLatencyTB, LATENCY, STREAM_BY_SLOTS, DIRTY_STREAM, MISS_OWN,
 )
 
 FILELIST = 'projects/components/cache-ip/basalt-wb-l2/rtl/filelists/basalt_top.f'
@@ -82,6 +88,40 @@ async def cocotb_test_basalt_dirty_stream(dut):
     assert got == exp, f"wr_dirty_stream {key}: got {got}, expected {exp}"
 
 
+@cocotb.test(timeout_time=200, timeout_unit="ms")
+async def cocotb_test_basalt_read_sweep(dut):
+    tb = BasaltLatencyTB(dut)
+    await tb.setup_clocks_and_reset()
+    ok = await tb.run_reads()
+    assert ok, f"basalt_read_sweep: data or handshake errors; first: {tb.errors[:3]}"
+    delay = int(os.environ['TEST_MEM_DELAY'])
+    bad = []
+    for s in tb.samples.get('rd_line_miss', []):
+        own = s['ar_r0'] - s['mar_mr0']
+        # the head start of a memory AR registered at the pick (at the pin a
+        # cycle after it, as the fill AR is today) over the fill AR's pin cycle
+        head = (s['ar_v'] + s['v_far'] + s['far_mar']) - (s['ar_pk'] + 1)
+        tb.log.info("SWEEP mem_delay %2d miss: ar_pk %d ar_v %d mar_mr0 %d ar_r0 %d own %d "
+                    "pick-AR head start %d -> ar_r0 %d"
+                    % (delay, s['ar_pk'], s['ar_v'], s['mar_mr0'], s['ar_r0'], own, head,
+                       s['ar_r0'] - head))
+        if own != MISS_OWN:
+            bad.append(f"miss: basalt's own part {own} at mem_delay {delay}, expected {MISS_OWN}")
+    for s in tb.samples.get('rd_line_hit', []):
+        tb.log.info("SWEEP mem_delay %2d hit: ar_pk %d ar_v %d ar_r0 %d"
+                    % (delay, s['ar_pk'], s['ar_v'], s['ar_r0']))
+        if s['ar_r0'] != LATENCY['rd_line_hit']['ar_r0']:
+            bad.append(f"hit: ar_r0 {s['ar_r0']} at mem_delay {delay}")
+    if not tb.samples.get('rd_line_miss') or not tb.samples.get('rd_line_hit'):
+        bad.append("no read samples")
+    assert not bad, "; ".join(bad)
+
+
+@pytest.mark.parametrize("test_level, mem_delay", [('gate', d) for d in (1, 4, 8, 16, 24)])
+def test_basalt_latency_read_sweep(request, test_level, mem_delay):
+    _run_latency(test_level, 2, 2, mem_delay, "cocotb_test_basalt_read_sweep")
+
+
 @pytest.mark.parametrize("test_level, wr_slots", [('gate', 2), ('gate', 3), ('gate', 4)])
 def test_basalt_latency(request, test_level, wr_slots):
     _run_latency(test_level, wr_slots, 2, None, "cocotb_test_basalt_latency")
@@ -108,6 +148,9 @@ def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase):
     ws_tag = f"_s{wr_slots}" if wr_slots != 2 else ''
     if mem_delay is None:
         name = f"test_basalt_latency_k128w8_m08v2{ws_tag}_lru_fast_{test_level}_{reg_level}"
+    elif testcase == "cocotb_test_basalt_read_sweep":
+        name = (f"test_basalt_latency_read_sweep_k128w8_m08v2"
+                f"_md{mem_delay:02d}_lru_fast_{test_level}_{reg_level}")
     else:
         name = (f"test_basalt_latency_dirty_k128w8_m08v{victim_depth}_s{wr_slots}"
                 f"_md{mem_delay:02d}_lru_fast_{test_level}_{reg_level}")

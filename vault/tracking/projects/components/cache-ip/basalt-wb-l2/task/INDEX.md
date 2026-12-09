@@ -12,17 +12,17 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 3 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **TASK-006** ([page](open/TASK-006.md)) — investigate a memory AR issued in parallel with the lookup, to hide the 4 lookup cycles in front of every read miss (rd2 1m d4 counter 1.277x the bypass; projected about 1.17x). Stale data against victims and write slots, Device gating, the memory ID, early beats, the cost on hits, merges, T3; measure, then recommend. Filed 2026-12-09 when TASK-005 closed.
-
 ## Active
+
+- **TASK-006** ([page](active/TASK-006.md)) — investigate a memory AR issued in parallel with the lookup, to hide the 4 lookup cycles in front of every read miss (rd2 1m d4 counter 1.277x the bypass; first projected about 1.17x). Stale data against victims and write slots, Device gating, the memory ID, early beats, the cost on hits, merges, T3; measure, then recommend. Filed and started 2026-12-09 when TASK-005 closed. Step 1: a pick AR starts 3 cycles ahead at every memory delay (basalt's own part constant at 10); projected rd2 1m d4 counter about 1.19x.
 
 - **TASK-001** ([page](active/TASK-001.md)) — basalt v1, the memory-side write-back L2 per the D rulings (PRD v0.4, 2026-12-01): RTL, standalone transparency test, D9 observer, cache_sim parity, formal, onyx pair-rig, the Genesys2 reference rig with a latency stage and the Nexys A7 with granite. Done when PRD criteria 1-6 hold. Filed and started 2026-12-02; steps 1-5 done (RTL core and transparency test, D9 observer, cache_sim parity, formal, onyx pair rig).
 

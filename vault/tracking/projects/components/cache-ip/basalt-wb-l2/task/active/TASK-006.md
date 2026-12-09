@@ -1,7 +1,7 @@
 # TASK-006: investigate a memory AR issued in parallel with the lookup
 
 **Priority:** P3
-**Status:** open (filed 2026-12-09)
+**Status:** active (filed and started 2026-12-09)
 **Owner:** TBD
 
 Filed 2026-12-09 at the Micro Architect's request, when TASK-005 closed.
@@ -88,3 +88,66 @@ Output: the write-up in this file and a recommendation for the Micro
 Architect: take it (with which mode default), take it gated, or drop it.
 The alternative also raised on 2026-12-09, a streaming / no-allocate read
 policy for reads that miss with no reuse, is not part of this task.
+
+## Step 1: the head start, measured (2026-12-09)
+
+`test_basalt_latency` now records the lookup's pick (`ar_pk`, AR to the
+`w_pick` cycle; 2 for a hit and a miss) and has a read sweep,
+`test_basalt_latency_read_sweep`: a miss to a cold line, then a hit to it,
+at memory delays 1, 4, 8, 16 and 24. Each cell checks that basalt's own
+part of a miss (AR to first R, less memory's AR to first R) is
+`MISS_OWN` = 10. Latency file at gate level: 26/26, clean build, no
+reruns.
+
+| mem delay | memory AR to first R | miss AR to first R | basalt's part | with a pick AR |
+|---|---|---|---|---|
+| 1 | 2 | 12 | 10 | 9 |
+| 4 | 5 | 15 | 10 | 12 |
+| 8 | 9 | 19 | 10 | 16 |
+| 16 | 17 | 27 | 10 | 24 |
+| 24 | 25 | 35 | 10 | 32 |
+
+- basalt's part does not depend on the memory delay, so a memory read that
+  starts earlier saves its head start in full.
+- An AR registered in the pick cycle reaches the pin at AR + 3, where the
+  fill AR reaches it at AR + 6 (verdict 4, fill AR at the controller 5,
+  pin 6). Head start: **3 cycles a miss**, at every delay. The lookup's
+  4 cycles are not all hidden, because the pick itself is cycle 2.
+- **No early beats.** At the shortest memory delay (1), the first beat of
+  a pick AR lands at AR + 5, after the verdict at AR + 4. Question 4
+  (data before the verdict) does not arise for an AR at the pick. It
+  would for an AR taken straight from the AR skid (head start 4 to 5),
+  which also skips the read table's slot pick.
+
+**Board projection from the measured head start.** The 2026-12-09 rows,
+`build-gabbro/results/gabbrofix_2026-12-09/` (bypass rd2 cycles per line
+in brackets):
+
+| rd2 row | now | with a 3-cycle head start |
+|---|---|---|
+| 1m d1 counter (34.7) | 1.286x | about 1.20x |
+| 1m d4 counter (8.9) | 1.277x | about 1.19x (3 / 4 a line at depth 4) |
+| 1m d4 fixed (28.4) | 1.375x | about 1.27x |
+
+Still above the bypass: the 2 cycles before the pick, and the 4-cycle
+return path, remain.
+
+**Stale data (question 1) must be settled at issue, not at the verdict.**
+The compare cycle already registers the line against the MSHRs
+(`r_c_meq`), victim entries (`r_c_veq`) and write slots (`r_c_inws`), but
+that is too late. AXI orders a read behind a write to the same address
+only once the write's BRESP is back. A victim whose write-back is
+outstanding when the speculative AR leaves can make memory return the old
+line, even if the victim has drained by the verdict. The cheapest correct
+gate needs no address compare: issue only while no victim write-back and
+no write-through is outstanding to memory at all. In the over-capacity
+re-read (rd2), the victims are clean and nothing is written to memory, so
+the gate is open there. In rd1, where every miss evicts a dirty line, it
+is mostly closed. A per-line compare at the pick would recover rd1. That
+compare is the timing path ISSUE-003/004 split off for 75 MHz, so it
+needs a timing check first.
+
+**Next:** the cost side. Every hit wastes a speculative line read. Using
+the board rows' `rd_hit` / `rd_miss` counters, and the onyx pair-rig
+traffic, measure how often each mode setting (always, on recent misses)
+speculates on a read that hits.
