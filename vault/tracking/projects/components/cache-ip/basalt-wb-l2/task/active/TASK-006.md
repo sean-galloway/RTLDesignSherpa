@@ -151,3 +151,77 @@ needs a timing check first.
 the board rows' `rd_hit` / `rd_miss` counters, and the onyx pair-rig
 traffic, measure how often each mode setting (always, on recent misses)
 speculates on a read that hits.
+
+## Step 2: the cost side, measured (2026-12-09)
+
+**Board rows: all or nothing.** The 2026-12-09 A/B counters
+(`gabbrofix_2026-12-09/`) show every fit row (16k to 128k) reading with
+100% hits and no memory reads. Every over-capacity row (256k, 1m) reads
+with 100% misses. "Always speculate" would add one memory line read per
+read on the fit rows, where today there are none. On the over-capacity
+rows every speculative read is useful. A miss-history policy gets both
+shapes almost exactly right; the board cannot tell the policies apart.
+
+**onyx pair rig: the mixed case.** `basalt_spec_trace.py` (new, passive,
+logs only) records every LINE class read lookup in the rig: its verdict
+(hit, miss, wait on MSHR full, other wait) and, at its pick, the
+stale-data gate (no victim entry busy, no memory write outstanding) and
+whether an MSHR was free. `BasaltOnyxRigTB` starts it and logs `SPEC`
+lines and `report['basalt_spec']`. Full level, clean build: 34/34 pass;
+26 full cells, 198,599 lookups: 38,266 hits, 122,905 misses, 13,345 MSHR
+full waits, 24,083 other waits (an owner of the line, T5).
+
+A policy decides at the pick whether to send the line AR early. A covered
+miss is a useful read. A hit or a wait is a wasted line read.
+
+| Policy (all cells) | misses covered | wasted reads per lookup |
+|---|---|---|
+| always | 1.00 | 0.38 |
+| always + gate | 0.69 | 0.15 |
+| always + gate + MSHR free | 0.67 | 0.12 |
+| any miss in the last 4 + gate + MSHR free | 0.66 | 0.07 |
+| 2-bit saturating counter + gate + MSHR free | 0.60 | 0.05 |
+| last read missed + gate + MSHR free | 0.55 | 0.04 |
+
+The hit-heavy cells set the policy (onyx geometry 16 sets x 2 ways with
+basalt `mid` or `dflt`: about 88% hits):
+
+| Policy | coverage / waste, s016 dflt | s128 dflt |
+|---|---|---|
+| always + gate + MSHR free | 0.86 / 0.82 | 0.90 / 0.46 |
+| any of last 4 + gate + MSHR free | 0.62 / 0.16 | 0.86 / 0.21 |
+| 2-bit counter + gate + MSHR free | 0.33 / 0.02 | 0.71 / 0.12 |
+
+What this says:
+- **The stale-data gate is the coverage ceiling: 69% of misses.** The rig
+  is write-back heavy, so a dirty victim or a memory write is often in
+  flight at a pick. A per-line compare (the victim lines and memory writes
+  against the picked line) would recover most of the other 31%. That
+  compare is the ISSUE-003/004 timing path. The global gate costs nothing
+  in area.
+- **MSHR free is nearly free.** It removes the MSHR-full waits (the
+  blocking `blk` cells: waste 0.15 -> 0.03 to 0.04) for 2 points of
+  coverage.
+- **Without a predictor, hit-heavy traffic wastes most reads** (0.82 a
+  lookup). "Any miss in the last 4" keeps almost the gate's full coverage
+  (0.66 of 0.67) at about half the waste of no predictor. The 2-bit
+  counter wastes least, but loses coverage on hit-heavy traffic.
+- **Other waits (T5, the line already has an owner) are 12% of lookups**,
+  and every one is a wasted read. A line already being filled can never
+  use a second read. Only a compare against the MSHR lines (`r_c_meq`, at
+  the pick instead of the compare cycle) removes them, and that is the
+  same timing path as the per-line gate.
+
+**Draft recommendation** (pending area, timing and formal; step 3):
+speculate at the pick when (a) a LINE class read, (b) the global gate is
+open, (c) an MSHR is free, and (d) a miss in the last 4 read verdicts.
+Make the mode a CSR field (off / predicted / always), default predicted.
+Expected: about 2/3 of misses start 3 cycles early, for about 0.07 wasted
+line reads per lookup on the onyx rig's mix. On the board, every rd2
+over-capacity miss is covered (clean victims, nothing written to memory),
+and rd1's dirty pass is not.
+
+**Next (step 3):** the AR side's cost: the speculative ID (an MSHR held
+at the pick, or a spare ID); dropping the beats of a wasted read on
+memory R against `ap_mem_r_free`; area and timing on both rigs; and which
+formal properties change.

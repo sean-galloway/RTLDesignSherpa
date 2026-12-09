@@ -32,6 +32,8 @@ from projects.components.cache_ip.onyx_ace_ccu.dv.tbclasses.onyx_pair_rig_tb imp
     OnyxPairRigTB,
 )
 
+from .basalt_spec_trace import BasaltSpecTrace
+
 BASALT_LINE = 64
 BASALT_BEATS = 8          # 64-byte lines on a 64-bit bus (HAS Table 5.1)
 BASALT_LINE_W = 26        # ADDR_WIDTH 32 - 6
@@ -53,6 +55,8 @@ class BasaltOnyxRigTB(OnyxPairRigTB):
         self.l2 = dut.g_l2.u_l2
         self.l2_peeks = {'array': 0, 'victim': 0, 'memory': 0}
         self.l2_cnt = {}
+        self.l2_spec = BasaltSpecTrace(self.l2, dut.clk, self.log)
+        self.l2_spec_scores = {}
 
     # ------------------------------------------------------------------
     # basalt's state, read through the hierarchy
@@ -135,8 +139,13 @@ class BasaltOnyxRigTB(OnyxPairRigTB):
                     int(self.l2.u_victim.r_set[v].value), int(self.l2.u_victim.r_way[v].value)), data)
 
     # ------------------------------------------------------------------
+    async def setup_clocks_and_reset(self):
+        await super().setup_clocks_and_reset()
+        self.l2_spec.start()
+
     async def run(self):
         ok = await super().run()
+        self.l2_spec_scores = self.l2_spec.log_summary()
         await RisingEdge(self.dut.clk)
         self.l2_cnt = {n: int(getattr(self.l2, f'cnt_{n}').value) for n in BASALT_CNT}
         self.log.info(f"basalt counters: {self.l2_cnt}; backdoor peeks: {self.l2_peeks}")
@@ -146,4 +155,5 @@ class BasaltOnyxRigTB(OnyxPairRigTB):
         rep = super().get_test_report()
         rep['basalt_cnt'] = dict(self.l2_cnt)
         rep['basalt_peeks'] = dict(self.l2_peeks)
+        rep['basalt_spec'] = dict(self.l2_spec_scores)
         return rep
