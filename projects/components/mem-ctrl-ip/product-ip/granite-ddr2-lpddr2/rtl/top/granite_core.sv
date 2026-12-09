@@ -46,7 +46,7 @@ module granite_core
     // Micro Architect, 2026-10-22: granite (the product) carries the BANK_PICK core;
     // pumice (research) carries FR-FCFS. Both stay selectable.
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
-    parameter bit FAST_REARM_SPAN = GRANITE_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; 0 = the idle-run rule)
+    parameter bit FAST_REARM_SPAN = GRANITE_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; granite's default 1 = the span rule, 0 = the idle-run rule)
     // Storage backend (recovery plan 2.4, Phase 4 -- pumice TASK-050):
     //   1 = mc_bank_fifo_store: per-bank FIFOs of slots, records read off the
     //       FIFO fronts; linear in NUM_ENTRIES, and the same-row-behind flag

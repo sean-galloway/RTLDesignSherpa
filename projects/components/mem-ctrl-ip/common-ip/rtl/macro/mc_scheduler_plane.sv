@@ -58,6 +58,7 @@ module mc_scheduler_plane
     parameter int MAINT_EXTRA_WIDTH = 1,
     parameter bit CLOSE_ON_DRAIN = 1'b1,
     parameter bit BANK_AP_DRAIN_ARMED = 1'b0,  // mc_cmd_arb_bank AP_DRAIN_ARMED (memory-controllers MC-034)
+    parameter bit BANK_DRAIN_CLOSE_ARMED = 1'b0, // mc_cmd_arb_bank DRAIN_CLOSE_ARMED (pumice ISSUE-029; 0 = bit-identical)
     parameter bit BANK_AP_SIBLING_HOLD = 1'b0, // mc_cmd_arb_bank AP_SIBLING_HOLD (memory-controllers MC-034)
     parameter bit BANK_ROW_FIRE_STALE = 1'b0,  // mc_cmd_arb_bank ROW_FIRE_STALE (memory-controllers MC-034)
     parameter bit PREPICK_AP_LAST = 1'b1,  // FR-FCFS: the pre-pick close-on-drain hint (MC-031; 0 = the fire stage's live check alone)
@@ -1269,6 +1270,7 @@ module mc_scheduler_plane
             .NUM_ENTRIES (NUM_ENTRIES),
             .HAS_ZQ      (HAS_ZQ),
             .AP_DRAIN_ARMED(BANK_AP_DRAIN_ARMED),
+            .DRAIN_CLOSE_ARMED(BANK_DRAIN_CLOSE_ARMED),
             .AP_SIBLING_HOLD(BANK_AP_SIBLING_HOLD),
             .ROW_FIRE_STALE(BANK_ROW_FIRE_STALE),
             .CLOSE_ON_DRAIN(CLOSE_ON_DRAIN),

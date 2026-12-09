@@ -12,19 +12,19 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 25 | done (kept for history) |
+| [closed/](closed/) | 26 | done (kept for history) |
 | [dropped/](dropped/) | 3 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-029** -- BANK_PICK on the head-record CAM store misses three core perf floors the
-  per-entry arbiter meets (write ceiling, read in-flight, paging sweep); the cells are pinned
-  to the per-entry arbiter meanwhile. [open/ISSUE-029.md](open/ISSUE-029.md).
+None.
 
 ## Closed
+
+- **ISSUE-029** — CLOSED 2026-12-09 (fixed): BANK_PICK on the head-record CAM store missed three core perf floors (write ceiling, read in-flight, paging sweep) because it closed every drained bank with the page policy off; `mc_cmd_arb_bank` `DRAIN_CLOSE_ARMED` (pumice with the store; granite/gabbro/scoria 0, equivalence proven) gates that close on `drain_close_ok_i`. Cells un-pinned, original floors met; board i29 1.000 vs bpdef. [closed/ISSUE-029.md](closed/ISSUE-029.md).
 
 - **ISSUE-028** — CLOSED 2026-12-04 (test fixed): `test_pumice_core_refresh_credit` arm B's demand batches now overlap (next batch issued before the previous one's Bs return, disjoint id halves), and the arm fails if the refresh controller confirms idle inside the stretch; the zero-REF assertion is kept. Passes with `PP_OPEN_DRAIN_ARM` at both geometries; a removed postpone gate fails it at both. [closed/ISSUE-028.md](closed/ISSUE-028.md).
 

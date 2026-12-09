@@ -34,7 +34,11 @@ module formal_cmd_arb_bank_dual #(
     // gabbro TASK-001: the runtime-restart quiesce (the restart task): while
     // init_done is low nothing fires but the init sequencer's command or a
     // close PRE to a bank whose live pre-ready gate is open
-    parameter bit RESTART_QUIESCE = 1'b0
+    parameter bit RESTART_QUIESCE = 1'b0,
+    // pumice ISSUE-029 (the drain_armed task): with the runtime page policy
+    // off and the page policy not CLOSE, a column auto-precharges only where
+    // the policy's predictor has armed its bank
+    parameter bit DRAIN_CLOSE_ARMED = 1'b0
 ) (
     input logic clk,
     input logic rst_n
@@ -87,7 +91,7 @@ module formal_cmd_arb_bank_dual #(
                    .NUM_ENTRIES(NUM_ENTRIES), .LA(LA), .DUAL_ISSUE(1'b1),
                    .AP_DRAIN_ARMED(AP_DRAIN_ARMED), .AP_SIBLING_HOLD(AP_SIBLING_HOLD),
                    .ROW_FIRE_STALE(ROW_FIRE_STALE), .HAS_ZQ(HAS_ZQ),
-                   .RESTART_QUIESCE(RESTART_QUIESCE)) dut (
+                   .RESTART_QUIESCE(RESTART_QUIESCE), .DRAIN_CLOSE_ARMED(DRAIN_CLOSE_ARMED)) dut (
         .aclk(clk), .aresetn(rst_n), .page_policy_i(page_policy), .dual_issue_en_i(dual_issue_en),
         .ap_mode_en_i(ap_mode_en), .ap_close_i(ap_close), .ap_conflict_only_i(ap_conflict_only),
         .drain_close_ok_i(drain_close_ok), .timeout_pre_req_i(timeout_pre_req), .timeout_pre_bank_i(timeout_pre_bank),
@@ -144,6 +148,15 @@ module formal_cmd_arb_bank_dual #(
         // the main lane's own column / row rules are untouched by the lane
         a_main_act_gate: assert (!evt_act || (act_rdy[evt_bank] && tfaw_ok && trrd_ok));
     end
+
+    // ---- DRAIN_CLOSE_ARMED (pumice ISSUE-029) ------------------------------
+    generate if (DRAIN_CLOSE_ARMED) begin : g_drain_armed_prop
+        always @(posedge clk) if (rst_n) begin
+            a_drain_armed: assert (!(main_col && cmd_ap && !ap_mode_en && (page_policy != 2'd1))
+                                   || drain_close_ok[cmd_bank]);
+            c_drain_armed_ap: cover (main_col && cmd_ap && !ap_mode_en && (page_policy != 2'd1));
+        end
+    end endgenerate
 
     // ---- tZQCS (HAS_ZQ): a reference window kept from the ports ----------
     // runtime ZQCS only: init done from reset (the init sequencer owns its

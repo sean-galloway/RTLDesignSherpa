@@ -6,6 +6,7 @@ cover
 [options]
 prove: mode prove
 prove_bmc: mode bmc
+# accepted bounded: clean through depth 20 (pumice TASK-063, 2026-12-09); not run in the suite
 prove_bmc: depth 24
 cover: mode cover
 cover: depth 24

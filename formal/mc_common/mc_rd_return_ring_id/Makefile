@@ -9,6 +9,10 @@ include $(REPO_ROOT)/make/formal_flat.mk
 all: prove cover
 prove: ring_id_flat.v
 	sby -f mc_rd_return_ring_id.sby prove
+# prove_bmc: ACCEPTED at its reached depth, no longer run in the suite (the
+# Micro Architect, 2026-12-09): BMC clean through step 20 on the final round-7
+# RTL (pumice TASK-063); step 21 does not finish inside a 60-minute box. `all`
+# runs prove (where it converges) and cover; the mutant check uses depth 14.
 prove_bmc: ring_id_flat.v
 	sby -f mc_rd_return_ring_id.sby prove_bmc
 cover: ring_id_flat.v

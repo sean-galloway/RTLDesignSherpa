@@ -552,6 +552,10 @@ module pumice_core
     localparam bit  HR_EXACT   = HEAD_REC_STORE && HEAD_REC_EXACT && (BANK_CAM_DEPTH == 0) && !HEAD_HIT_FIRST;
     localparam logic [MC_LU_N-1:0] HR_LOOKUP = HEAD_REC_STORE ? CAM_LOOKUP : '0;
     localparam bit  BP_AP_DRAIN_ARMED  = BANK_AP_DRAIN_ARMED  || HEAD_REC_STORE;
+    // pumice ISSUE-029: with the head-record store, page mode 0 keeps pumice's
+    // open-page build default -- a drained bank closes only where the page
+    // policy's predictor arms it, as on the per-entry arbiter
+    localparam bit  BP_DRAIN_CLOSE_ARMED = HEAD_REC_STORE;
     localparam bit  BP_AP_SIBLING_HOLD = BANK_AP_SIBLING_HOLD || HEAD_REC_STORE;
     localparam bit  BP_ROW_FIRE_STALE  = BANK_ROW_FIRE_STALE  || HEAD_REC_STORE;
     localparam bit  BP_RD_PRIO         = BANK_RD_PRIO         || HEAD_REC_STORE;
@@ -1103,6 +1107,7 @@ module pumice_core
         .HAS_MODE_REGISTER (1'b0),
         .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
         .BANK_AP_DRAIN_ARMED(BP_AP_DRAIN_ARMED),
+        .BANK_DRAIN_CLOSE_ARMED(BP_DRAIN_CLOSE_ARMED),
         .BANK_AP_SIBLING_HOLD(BP_AP_SIBLING_HOLD),
         .BANK_ROW_FIRE_STALE(BP_ROW_FIRE_STALE),
         .HAS_RD_PRIO       (BP_RD_PRIO),

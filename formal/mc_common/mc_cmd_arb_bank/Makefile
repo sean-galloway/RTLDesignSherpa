@@ -20,8 +20,8 @@ $(GOLD_FLAT): mc_cmd_arb_bank_gold.sv filelists/gold.f
 		$$(grep -v '^+incdir+' $(FLAT_BUILD)/gold.f) > $@.tmp
 	@mv $@.tmp $@
 
-.PHONY: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart blk_lane blk_lane_cover all clean
-all: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart blk_lane blk_lane_cover
+.PHONY: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart blk_lane blk_lane_cover drain_armed drain_armed_cover all clean
+all: equiv equiv_n4 cover dual dual_mc034 zq dual_cover rdprio rdprio_cover restart blk_lane blk_lane_cover drain_armed drain_armed_cover
 equiv: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby equiv
 equiv_n4: $(FLAT) $(GOLD_FLAT)
@@ -53,5 +53,12 @@ blk_lane: $(FLAT) $(GOLD_FLAT)
 blk_lane_cover: $(FLAT) $(GOLD_FLAT)
 	sby -f cmd_arb_bank.sby blk_lane_cover
 
+# pumice ISSUE-029: DRAIN_CLOSE_ARMED -- with the runtime policy off, a drain
+# auto-precharge only on an armed bank
+drain_armed: $(FLAT) $(GOLD_FLAT)
+	sby -f cmd_arb_bank.sby drain_armed
+drain_armed_cover: $(FLAT) $(GOLD_FLAT)
+	sby -f cmd_arb_bank.sby drain_armed_cover
+
 clean:
-	rm -rf *_flat.v .flat_build cmd_arb_bank_equiv cmd_arb_bank_equiv_n4 cmd_arb_bank_cover cmd_arb_bank_dual cmd_arb_bank_dual_mc034 cmd_arb_bank_zq cmd_arb_bank_zq_cover cmd_arb_bank_dual_cover cmd_arb_bank_rdprio cmd_arb_bank_rdprio_cover cmd_arb_bank_restart cmd_arb_bank_restart_cover cmd_arb_bank_blk_lane cmd_arb_bank_blk_lane_cover
+	rm -rf *_flat.v .flat_build cmd_arb_bank_equiv cmd_arb_bank_equiv_n4 cmd_arb_bank_cover cmd_arb_bank_dual cmd_arb_bank_dual_mc034 cmd_arb_bank_zq cmd_arb_bank_zq_cover cmd_arb_bank_dual_cover cmd_arb_bank_rdprio cmd_arb_bank_rdprio_cover cmd_arb_bank_restart cmd_arb_bank_restart_cover cmd_arb_bank_blk_lane cmd_arb_bank_blk_lane_cover cmd_arb_bank_drain_armed cmd_arb_bank_drain_armed_cover

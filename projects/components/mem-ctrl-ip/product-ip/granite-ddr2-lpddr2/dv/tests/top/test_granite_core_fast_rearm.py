@@ -2,17 +2,18 @@
 
 granite builds FAST_RD_RELEASE with the enable tied on. The release re-arms
 behind a write by the idle-run rule (the default) or, with the core parameter
-FAST_REARM_SPAN = 1, by the span rule. The sweep is shared with pumice and
-gabbro (common-ip/dv/tbclasses/mc_fast_rearm.py): single reads, open loop, a
-fixed AR period, behind a write phase and after an idle. Sim only -- granite's
-default stays the idle-run rule until the Micro Architect changes it.
+FAST_REARM_SPAN = 1 (granite's default since 2026-12-09, the Micro
+Architect), by the span rule. The sweep is shared with pumice and gabbro
+(common-ip/dv/tbclasses/mc_fast_rearm.py): single reads, open loop, a fixed AR
+period, behind a write phase and after an idle.
 
 Knobs (environment):
   TEST_PERIODS   comma list of AR periods (default 16..56 step 4)
   TEST_NREADS    reads per phase (default 24)
   TEST_T_RFC     tRFC after bring-up (default: the bench's 8)
   TEST_LABEL     output label (<label>.json beside the build)
-The pytest cell builds both rules: fast_rearm[idle] and fast_rearm[span].
+The pytest cell builds both: fast_rearm[default] (the parameter not passed:
+the span rule, re-arm asserted) and fast_rearm[idle] (FAST_REARM_SPAN = 0).
 """
 import json
 import os
@@ -98,11 +99,11 @@ async def cocotb_test_granite_core_fast_rearm(dut):
     with open(f"{label}.json", "w") as fh:
         json.dump(out, fh, indent=1)
     dut._log.info("FAST_REARM r_smax %s", out["r_smax"])
-    if os.environ.get("FAST_REARM_SPAN", "0") == "1":
+    if os.environ.get("FAST_REARM_RULE", "default") == "default":
         mc_fast_rearm.assert_rearm(out, int(os.environ.get("TEST_REARM_MIN_P", "32")))
 
 
-@pytest.mark.parametrize("rule", ["idle", "span"])
+@pytest.mark.parametrize("rule", ["default", "idle"])
 def test_granite_core_fast_rearm(request, rule):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_core"
@@ -114,9 +115,10 @@ def test_granite_core_fast_rearm(request, rule):
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     params = dict(granite._core_params())
-    params["FAST_REARM_SPAN"] = "1" if rule == "span" else "0"
+    if rule == "idle":          # the default cell passes nothing: granite's own default
+        params["FAST_REARM_SPAN"] = "0"
     extra_env = {"DUT": dut_name, "LOG_PATH": os.path.join(log_dir, f"{test_name}.log"),
-                 "COCOTB_LOG_LEVEL": "INFO", "TEST_LABEL": label,
+                 "COCOTB_LOG_LEVEL": "INFO", "TEST_LABEL": label, "FAST_REARM_RULE": rule,
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{test_name}.xml"),
                  **level_env("func")}
     extra_env.update(params)

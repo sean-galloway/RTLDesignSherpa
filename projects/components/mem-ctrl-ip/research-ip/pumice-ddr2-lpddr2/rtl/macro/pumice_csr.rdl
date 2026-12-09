@@ -730,8 +730,8 @@ addrmap pumice_csr {
 
         field {
             sw = rw; hw = r;
-            desc = "Fast read release re-arm (memory-controllers BUG-009; mc_cmd_release FAST_REARM_SPAN). 0 = the idle-run rule: after a WRITE the release re-arms only once the command line has been idle CMD_DELAY plus the largest programmed timing (tRFC-class), so single reads spaced closer than that stay on the full delay for the whole read phase. 1 = the span rule: it re-arms as soon as every spacing an earlier delayed command started has expired at the DFI (ACT tRCD / tRAS / tRC / tRRD / tFAW and its auto-precharge close, RD tRTP / tCCD, WR tWTR / tWR, PRE tRP, REF tRFC, ZQCS tZQCS) and the line is empty. Both are proved in formal/mc_common/mc_cmd_release. Takes effect only on a FAST_REARM_SPAN build with fast_rd_release set; safe to change at any time.";
-        } fast_rearm_span[14:14] = 1'b0;
+            desc = "Fast read release re-arm (memory-controllers BUG-009; mc_cmd_release FAST_REARM_SPAN). 0 = the idle-run rule (the reset until 2026-12-09): after a WRITE the release re-arms only once the command line has been idle CMD_DELAY plus the largest programmed timing (tRFC-class), so single reads spaced closer than that stay on the full delay for the whole read phase. 1 = the span rule: it re-arms as soon as every spacing an earlier delayed command started has expired at the DFI (ACT tRCD / tRAS / tRC / tRRD / tFAW and its auto-precharge close, RD tRTP / tCCD, WR tWTR / tWR, PRE tRP, REF tRFC, ZQCS tZQCS) and the line is empty. Both are proved in formal/mc_common/mc_cmd_release. Reset ON since 2026-12-09 (the Micro Architect). Takes effect only on a FAST_REARM_SPAN build with fast_rd_release set; safe to change at any time.";
+        } fast_rearm_span[14:14] = 1'b1;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_15[15:15] = 1'b0;
 
         field {

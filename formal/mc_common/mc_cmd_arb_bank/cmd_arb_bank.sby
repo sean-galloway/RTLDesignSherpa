@@ -1,4 +1,6 @@
 [tasks]
+drain_armed
+drain_armed_cover
 blk_lane
 blk_lane_cover
 equiv
@@ -67,7 +69,15 @@ blk_lane: depth 10
 blk_lane_cover: mode cover
 blk_lane_cover: depth 16
 
+# drain_armed: DRAIN_CLOSE_ARMED (pumice ISSUE-029), unbounded like dual
+drain_armed: mode prove
+drain_armed: depth 8
+drain_armed_cover: mode cover
+drain_armed_cover: depth 24
+
 [engines]
+drain_armed: smtbmc bitwuzla
+drain_armed_cover: smtbmc bitwuzla
 blk_lane: smtbmc bitwuzla
 blk_lane_cover: smtbmc bitwuzla
 equiv: smtbmc bitwuzla
@@ -91,6 +101,10 @@ equiv_n4: read -formal -sv formal_cmd_arb_bank_equiv.sv
 cover: read -formal -sv formal_cmd_arb_bank_equiv.sv
 blk_lane: read -formal -sv formal_cmd_arb_bank_blk.sv
 blk_lane_cover: read -formal -sv formal_cmd_arb_bank_blk.sv
+drain_armed: read -formal -sv formal_cmd_arb_bank_dual.sv
+drain_armed_cover: read -formal -sv formal_cmd_arb_bank_dual.sv
+drain_armed: chparam -set DRAIN_CLOSE_ARMED 1 formal_cmd_arb_bank_dual
+drain_armed_cover: chparam -set DRAIN_CLOSE_ARMED 1 formal_cmd_arb_bank_dual
 dual: read -formal -sv formal_cmd_arb_bank_dual.sv
 dual_mc034: read -formal -sv formal_cmd_arb_bank_dual.sv
 dual_cover: read -formal -sv formal_cmd_arb_bank_dual.sv
@@ -119,6 +133,8 @@ rdprio_cover: prep -top formal_cmd_arb_bank_rdprio
 restart: prep -top formal_cmd_arb_bank_dual
 restart_cover: prep -top formal_cmd_arb_bank_dual
 blk_lane: prep -top formal_cmd_arb_bank_blk
+drain_armed: prep -top formal_cmd_arb_bank_dual
+drain_armed_cover: prep -top formal_cmd_arb_bank_dual
 blk_lane_cover: prep -top formal_cmd_arb_bank_blk
 
 [files]

@@ -442,6 +442,19 @@ module mc_dfi_cmd_path
     // spacing the DRAM sees (the formatter below adds a constant register
     // delay, which shifts every command equally and cannot hide a violation).
     generate if (CMD_HISTORY_EN != 0) begin : g_dfi_cmd_history
+        // the DUAL_ISSUE row lane of the accepted word, {act, pre, bank, ...}
+        // in its top bits (pumice ISSUE-029: a lane PRE closes a row too)
+        logic           w_h2_act, w_h2_pre;
+        logic [BKW-1:0] w_h2_bank;
+        if (DUAL_ISSUE) begin : g_h2
+            assign w_h2_act  = cmd_data_i[CMD_DW-1];
+            assign w_h2_pre  = cmd_data_i[CMD_DW-2];
+            assign w_h2_bank = cmd_data_i[CMD_DW-3 -: BKW];
+        end else begin : g_h2_none
+            assign w_h2_act  = 1'b0;
+            assign w_h2_pre  = 1'b0;
+            assign w_h2_bank = '0;
+        end
         mc_cmd_history_checker #(
             .NUM_RANKS(NUM_RANKS),
             .NUM_BANKS(NUM_BANKS),
@@ -458,7 +471,10 @@ module mc_dfi_cmd_path
             .cmd_valid_i(w_fire),
             .cmd_op_i   (w_op),
             .cmd_rank_i (w_rank),
-            .cmd_bank_i (w_bank)
+            .cmd_bank_i (w_bank),
+            .cmd2_valid_i(w_h2_act || w_h2_pre),
+            .cmd2_op_i   (w_h2_act ? OP_ACT : OP_PRE),
+            .cmd2_bank_i (w_h2_bank)
         );
     end endgenerate
 

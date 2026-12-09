@@ -68,7 +68,16 @@ module mc_cmd_history_checker
     input  logic       cmd_valid_i,
     input  dram_op_e   cmd_op_i,
     input  logic [($clog2(NUM_RANKS < 2 ? 2 : NUM_RANKS))-1:0] cmd_rank_i,
-    input  logic [($clog2(NUM_BANKS))-1:0]                     cmd_bank_i
+    input  logic [($clog2(NUM_BANKS))-1:0]                     cmd_bank_i,
+    // the DUAL_ISSUE row lane: an ACT or PRE riding the same word as a column,
+    // always to ANOTHER bank (formal cmd_arb_bank dual a_other_bank), same
+    // rank. Recorded beside the main command so the row-open scan sees a lane
+    // PRE (pumice ISSUE-029: with rows kept open a lane PRE can be the close
+    // before a REFab; without this port the checker called it "no PRE").
+    // Tied off = the checker as before.
+    input  wire logic                                          cmd2_valid_i = 1'b0,
+    input  wire dram_op_e                                      cmd2_op_i    = OP_NOP,
+    input  wire logic [($clog2(NUM_BANKS))-1:0]                cmd2_bank_i  = '0
 );
 
     // WINDOW BOUND: `d < T_x - 1`, not `d < T_x`.
@@ -125,6 +134,9 @@ module mc_cmd_history_checker
                     else if (cmd_valid_i && (int'(cmd_rank_i) == r)
                                          && (int'(cmd_bank_i) == b))
                         r_hist[r][b][0] <= cmd_op_i;
+                    else if (cmd_valid_i && cmd2_valid_i && (int'(cmd_rank_i) == r)
+                                         && (int'(cmd2_bank_i) == b))
+                        r_hist[r][b][0] <= cmd2_op_i;
                     else
                         r_hist[r][b][0] <= OP_NOP;
                 end
@@ -165,8 +177,8 @@ module mc_cmd_history_checker
         end else begin
             for (int r = 0; r < NUM_RANKS; r++) begin
                 for (int d = DEPTH - 1; d > 0; d--) r_gact[r][d] <= r_gact[r][d-1];
-                r_gact[r][0] <= cmd_valid_i && opens_row(cmd_op_i)
-                             && (int'(cmd_rank_i) == r);
+                r_gact[r][0] <= cmd_valid_i && (int'(cmd_rank_i) == r)
+                             && (opens_row(cmd_op_i) || (cmd2_valid_i && opens_row(cmd2_op_i)));
             end
         end
     )

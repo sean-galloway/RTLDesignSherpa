@@ -2685,19 +2685,17 @@ def test_pumice_core_perf_read_ceiling(request):
     _run(request, "cocotb_test_pumice_core_perf_read_ceiling")
 def test_pumice_core_perf_intake_admit_rate(request):
     _run(request, "cocotb_test_pumice_core_perf_intake_admit_rate")
-# Floors measured on the per-entry arbiter (pumice's default until 2026-12-08):
-# pinned there. On BANK_PICK with the head-record CAM store these three miss
-# (pumice ISSUE filed 2026-12-08, see TASK-063): write ceiling W stalled 328
-# cycles (budget 16), read in-flight 0.83 / 0.85 (default geometry) and 0.23 /
-# 0.24 (board geometry), paging sweep W runs chopped (36 of 192 beats).
+# These three ran pinned to the per-entry arbiter 2026-12-08 .. 12-09 (pumice
+# ISSUE-029): on the default they now meet the same floors (mc_cmd_arb_bank
+# DRAIN_CLOSE_ARMED keeps page mode 0 open-page on BANK_PICK).
 def test_pumice_core_perf_write_ceiling(request):
-    _run(request, "cocotb_test_pumice_core_perf_write_ceiling", params_over=_FRFCFS)
+    _run(request, "cocotb_test_pumice_core_perf_write_ceiling")
 def test_pumice_core_perf_read_inflight(request):
-    _run(request, "cocotb_test_pumice_core_perf_read_inflight", params_over=_FRFCFS)
+    _run(request, "cocotb_test_pumice_core_perf_read_inflight")
 def test_pumice_core_perf_refresh_bubbles(request):
     _run(request, "cocotb_test_pumice_core_perf_refresh_bubbles")
 def test_pumice_core_perf_paging_sweep(request):
-    _run(request, "cocotb_test_pumice_core_perf_paging_sweep", params_over=_FRFCFS)
+    _run(request, "cocotb_test_pumice_core_perf_paging_sweep")
 def test_pumice_core_perf_paging_sched_cross(request):
     # Sweeps the SCHED_POLICY pick knobs through the arbiter's CSR inputs.
     # The FPGA SKU (the default) builds RUNTIME_PICK_MODES=0: the knobs are

@@ -1047,3 +1047,19 @@ TB / host regmap copy `dv/tbclasses/pumice_regmap.py` re-synced; read-only so
   189 / 189 clean cells, regressions green, ISSUE-029 filed for three core
   perf floors). BUG-009 committed first, on its own (93c66f435). A / B / C
   not committed.
+- 2026-12-09: the Micro Architect accepts `mc_rd_return_ring_id` prove_bmc at
+  its reached depth: BMC clean through step 20 on the final round-7 RTL
+  (step 21 does not finish inside a 60-minute box). Recorded in the formal
+  dir's Makefile and .sby; no longer run in the suite (`all` = prove,
+  cover).
+- 2026-12-09: Micro Architect rulings. ISSUE-029 fixed (ruling a: the
+  floors kept). Mode-0 close-on-drain on BANK_PICK now needs the
+  predictor's arming (`mc_cmd_arb_bank` DRAIN_CLOSE_ARMED, pumice only;
+  equivalence proven at the granite / gabbro / scoria configurations). The
+  three perf cells are un-pinned and pass on the default. The full level
+  exposed a lane-blind `mc_cmd_history_checker` (a lane PRE before REF read
+  as "no PRE"); the checker now takes the lane. The span rule is on by
+  default for granite and pumice (CSR reset 1). Board: i29 vs fr38r7c 0.995,
+  vs bpdef 1.000; granite n8rearm vs n8s4k 1.000. Regressions and the
+  affected formal suite all green. Windows mixed thr 4 vs fr38r7c: 0.889 /
+  0.923 / 0.927, unchanged as the next perf target. Not committed.

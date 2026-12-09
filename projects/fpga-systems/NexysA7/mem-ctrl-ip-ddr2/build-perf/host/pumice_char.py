@@ -459,8 +459,8 @@ class ControllerConfig:
     # not depend on the register's reset value.
     fast_rd:       bool = os.environ.get("TEST_FAST_RD", "1") != "0"
     # SCHED_POLICY.fast_rearm_span (memory-controllers BUG-009): the fast
-    # release's re-arm. Unset = left at its reset (the idle-run rule);
-    # TEST_FAST_REARM=1 selects the span rule, =0 forces the idle-run rule.
+    # release's re-arm. Unset = left at its reset (the span rule, reset ON
+    # since 2026-12-09); TEST_FAST_REARM=0 forces the idle-run rule, =1 the span rule.
     fast_rearm:    Optional[bool] = (None if os.environ.get("TEST_FAST_REARM") in (None, "")
                                      else os.environ.get("TEST_FAST_REARM") != "0")
     # SCHED_POLICY.dir_mode (granite, memory-controllers MC-024): False = the

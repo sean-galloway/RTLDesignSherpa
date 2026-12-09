@@ -151,6 +151,16 @@ module mc_cmd_arb_bank
     // with HIT_FIRST records, where a bank's head is a hit whenever any of
     // its entries is). 0 = the policy's ap_close_i alone, bit-identical.
     parameter bit AP_DRAIN_ARMED = 1'b0,
+    // DRAIN_CLOSE_ARMED (pumice ISSUE-029): with the runtime page policy OFF
+    // (ap_mode_en_i = 0, page mode 0 "build default"), the close-on-drain
+    // auto-precharge ALSO needs the policy's predictor to have armed the bank
+    // (drain_close_ok_i) -- the FR-FCFS core's rule. Without it every drained
+    // bank closed: a page-hit stream spread across banks through the CAM never
+    // shows a same-row entry behind a column, so every burst auto-precharged
+    // and the next one to the bank paid ACT + tRCD (the write ceiling stalled
+    // W 328 cycles at the board geometry, 256 ACTs for 256 bursts against the
+    // per-entry arbiter's 8). 0 = bit-identical.
+    parameter bit DRAIN_CLOSE_ARMED = 1'b0,
     // AP_SIBLING_HOLD (memory-controllers MC-034): a close-page auto-precharge
     // (the runtime policy's ap_close_i, or the build PAGE_POLICY_CLOSE) is
     // withheld while a same-row entry is live behind the column in either
@@ -1251,6 +1261,7 @@ module mc_cmd_arb_bank
                         : (((page_policy_i == PAGE_POLICY_CLOSE)
                             && !(k_ap_sibling_hold && (w_win_bsr || w_hit[w_win_pair ^ 1])))
                            || (k_close_on_drain && !w_win_bsr
+                               && (!DRAIN_CLOSE_ARMED || drain_close_ok_i[BKW'(w_win_pair >> 1)])
                                && !(ap_conflict_only_i && w_win_bempty
                                     && !drain_close_ok_i[BKW'(w_win_pair >> 1)])));
         // Only when the current winner CAN be accepted now as far as the
@@ -1700,6 +1711,7 @@ module mc_cmd_arb_bank
                                           && !w_hit[w_win_pair ^ 1]))
                     : (((page_policy_i == PAGE_POLICY_CLOSE) && !(k_ap_sibling_hold && w_sel_sib))
                        || (k_close_on_drain && !w_sel_cand.behind_same_row
+                           && (!DRAIN_CLOSE_ARMED || drain_close_ok_i[w_sel_bank])
                            && !(ap_conflict_only_i && w_sel_cand.behind_empty
                                 && !drain_close_ok_i[w_sel_bank])));
 

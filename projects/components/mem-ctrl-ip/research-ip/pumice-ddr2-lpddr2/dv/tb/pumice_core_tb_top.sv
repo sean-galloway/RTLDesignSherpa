@@ -368,7 +368,11 @@ module pumice_core_tb_top
         .cmd_valid_i(u_core.w_cmd_v && u_core.w_cmd_rdy),
         .cmd_op_i   (u_core.w_cmd_op),
         .cmd_rank_i (u_core.w_cmd_rank),
-        .cmd_bank_i (u_core.w_cmd_bank)
+        .cmd_bank_i (u_core.w_cmd_bank),
+        // the DUAL_ISSUE row lane rides the accepted word (pumice ISSUE-029)
+        .cmd2_valid_i(u_core.w_cmd2_act || u_core.w_cmd2_pre),
+        .cmd2_op_i   (u_core.w_cmd2_act ? mc_common_pkg::OP_ACT : mc_common_pkg::OP_PRE),
+        .cmd2_bank_i (u_core.w_cmd2_bank)
     );
 
     // ---- param-gated DFI read-return scoreboard (data-path debug tooling) ----

@@ -857,7 +857,7 @@ request. All hw-readable so they drive the controller core.</p>
 |  11 |     qos_en    |  rw  | 0x0 |  — |
 |  12 |   dual_issue  |  rw  | 0x0 |  — |
 |  13 |fast_rd_release|  rw  | 0x1 |  — |
-|  14 |fast_rearm_span|  rw  | 0x0 |  — |
+|  14 |fast_rearm_span|  rw  | 0x1 |  — |
 |  15 |    RSVD_15    |   r  | 0x0 |  — |
 |23:16|   age_thresh  |  rw  | 0x0 |  — |
 |31:24|   RSVD_31_24  |   r  | 0x0 |  — |
@@ -900,7 +900,7 @@ request. All hw-readable so they drive the controller core.</p>
 
 #### fast_rearm_span field
 
-<p>Fast read release re-arm (memory-controllers BUG-009; mc_cmd_release FAST_REARM_SPAN). 0 = the idle-run rule: after a WRITE the release re-arms only once the command line has been idle CMD_DELAY plus the largest programmed timing (tRFC-class), so single reads spaced closer than that stay on the full delay for the whole read phase. 1 = the span rule: it re-arms as soon as every spacing an earlier delayed command started has expired at the DFI (ACT tRCD / tRAS / tRC / tRRD / tFAW and its auto-precharge close, RD tRTP / tCCD, WR tWTR / tWR, PRE tRP, REF tRFC, ZQCS tZQCS) and the line is empty. Both are proved in formal/mc_common/mc_cmd_release. Takes effect only on a FAST_REARM_SPAN build with fast_rd_release set; safe to change at any time.</p>
+<p>Fast read release re-arm (memory-controllers BUG-009; mc_cmd_release FAST_REARM_SPAN). 0 = the idle-run rule (the reset until 2026-12-09): after a WRITE the release re-arms only once the command line has been idle CMD_DELAY plus the largest programmed timing (tRFC-class), so single reads spaced closer than that stay on the full delay for the whole read phase. 1 = the span rule: it re-arms as soon as every spacing an earlier delayed command started has expired at the DFI (ACT tRCD / tRAS / tRC / tRRD / tFAW and its auto-precharge close, RD tRTP / tCCD, WR tWTR / tWR, PRE tRP, REF tRFC, ZQCS tZQCS) and the line is empty. Both are proved in formal/mc_common/mc_cmd_release. Reset ON since 2026-12-09 (the Micro Architect). Takes effect only on a FAST_REARM_SPAN build with fast_rd_release set; safe to change at any time.</p>
 
 #### RSVD_15 field
 

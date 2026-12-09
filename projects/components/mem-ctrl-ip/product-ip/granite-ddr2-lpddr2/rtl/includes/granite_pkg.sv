@@ -62,9 +62,11 @@ package granite_pkg;
     // AR->R of which 7 were that lead (2026-10-31, granite TASK-003).
     // ------------------------------------------------------------------
     parameter bit GRANITE_FAST_RD_RELEASE = 1'b1;
-    // The fast release's span re-arm (memory-controllers BUG-009). 0 = the idle-run
-    // rule, unchanged; the Micro Architect decides when a product turns it on.
-    parameter bit GRANITE_FAST_REARM_SPAN = 1'b0;
+    // The fast release's span re-arm (memory-controllers BUG-009): the release
+    // re-arms once every spacing an earlier delayed command started has expired
+    // at the DFI, not after the line idles max(CSR) + CMD_DELAY. ON by default
+    // (the Micro Architect, 2026-12-09). 0 = the idle-run rule.
+    parameter bit GRANITE_FAST_REARM_SPAN = 1'b1;
 
     // Read-return head bypass (mc_rd_return_ring RET_BYPASS): the next beat
     // in AR order goes from the DFI return straight into the ring's output
