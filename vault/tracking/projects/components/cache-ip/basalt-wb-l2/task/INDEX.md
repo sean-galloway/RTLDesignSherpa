@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/basalt-wb-l2 — tasks
 
-**Next ID: TASK-006** — never recycle a number, even when its item closed.
+**Next ID: TASK-007** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,13 +12,15 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 3 | in progress right now |
-| [closed/](closed/) | 2 | done (kept for history) |
+| [open/](open/) | 1 | accepted, not started |
+| [active/](active/) | 2 | in progress right now |
+| [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
+
+- **TASK-006** ([page](open/TASK-006.md)) — investigate a memory AR issued in parallel with the lookup, to hide the 4 lookup cycles in front of every read miss (rd2 1m d4 counter 1.277x the bypass; projected about 1.17x). Stale data against victims and write slots, Device gating, the memory ID, early beats, the cost on hits, merges, T3; measure, then recommend. Filed 2026-12-09 when TASK-005 closed.
 
 ## Active
 
@@ -26,9 +28,9 @@ by construction rather than by discipline.
 
 - **TASK-002** ([page](active/TASK-002.md)) — cache-ip board work moves to the Genesys2 with gabbro DDR3: basalt at an EXT_AXI insertion point in gabbro's rig, a gabbro 1x4 bridge, 64-bit engines geared by gabbro. Filed 2026-12-04; started 2026-12-05.
 
-- **TASK-005** ([page](active/TASK-005.md)) — over-capacity read misses (rd2) are 1.35-1.46x the bypass on the board: about +12.4 cycles of miss latency at depth 1-4, the MSHR bound at depth 16, and one read per ID on fixed rows. Budget the miss path, then recommend. Filed 2026-12-07 from TASK-004; started 2026-12-07.
-
 ## Closed
+
+- **TASK-005** ([page](closed/TASK-005.md)) — over-capacity read misses vs the bypass. Filed and started 2026-12-07 from TASK-004. Closed 2026-12-09: (a)+(b) taken (miss AR to first R 14 -> 12); on the board with gabbro's fast-read release fix, rd2 1.277x the bypass at 1m d4 counter and 1.375x on fixed rows, rd1 fixed rows faster than before the task. (c)-(f) not taken; the lookup itself goes to TASK-006.
 
 - **TASK-004** ([page](closed/TASK-004.md)) — write path to 8 cycles a line over capacity. Filed 2026-12-06 from ISSUE-006. Closed 2026-12-07: the write copy follows the victim copy-out, back-to-back copy engine, pipelined drain, VICTIM_DEPTH 1..8. Board 8.07-8.12 a line (0.96-1.01x the bypass); the Micro Architect confirmed 3 slots with victim 8 on the rig.
 

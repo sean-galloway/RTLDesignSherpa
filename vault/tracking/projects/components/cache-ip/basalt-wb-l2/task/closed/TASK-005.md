@@ -1,7 +1,7 @@
 # TASK-005: over-capacity read misses: close the gap to the bypass
 
 **Priority:** P3
-**Status:** active (2026-12-07); board re-run on gabbro BUG-009 done 2026-12-09, regression gone
+**Status:** closed (2026-12-09)
 **Owner:** TBD
 
 Filed 2026-12-07 by the Micro Architect's request, from TASK-004's board
@@ -250,3 +250,27 @@ On flat 41e26be7: `cover` PASS 28/28 (deepest step 44, 14032 s),
 `ap_fence` at step 27 (11615 s). Both killed by non-helper properties;
 the sim regression catches neither, so formal is this term's only gate.
 The run finished in under 4 h of the day.
+
+## Closed (2026-12-09)
+
+The Micro Architect followed the recommendation:
+- (a)+(b) are kept: miss AR to first R 14 -> 12 in sim. On the board,
+  with gabbro's fast-read release fix (memory-controllers BUG-009), rd2
+  is 1.277x the bypass at 1m d4 counter and 1.375x on fixed-ID rows, and
+  rd1 fixed rows are faster than before this task (1m d4 fixed 710,381 ->
+  675,191).
+- (c) and (d) are not taken: each saves 1-2 cycles a miss but reopens
+  the Nexys A7 75 MHz paths that ISSUE-003/004 closed, or unregisters
+  the memory-side pins.
+- (e) is not taken: fixed-ID traffic is the rig engine's shape, and onyx
+  presents its slots on separate IDs.
+- (f) is not needed: depth 16 is 1.07x.
+- The counter rows at depth 1-4 stay above the bypass. The lookup in
+  front of every miss is the cost of the cache, and those rows are 8x
+  the cache with no reuse.
+
+Hiding the lookup itself is filed as TASK-006: the memory AR issued in
+parallel with the lookup.
+
+Committed 0c5797708 (RTL), 64b103f66 (formal), 32bc14272 (the board
+re-run on gabbro's fix).
