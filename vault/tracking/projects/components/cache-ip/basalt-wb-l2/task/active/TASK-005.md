@@ -1,7 +1,7 @@
 # TASK-005: over-capacity read misses: close the gap to the bypass
 
 **Priority:** P3
-**Status:** active (2026-12-07)
+**Status:** active (2026-12-07); board re-run on gabbro BUG-009 done 2026-12-09, regression gone
 **Owner:** TBD
 
 Filed 2026-12-07 by the Micro Architect's request, from TASK-004's board
@@ -224,6 +224,22 @@ remedies (not basalt's to make; mem-ctrl owns gabbro):
 
 Both are mem-ctrl's design decisions. A gabbro issue is filed only with
 the Micro Architect's OK.
+
+## Board re-run on gabbro's fix (2026-12-09)
+
+memory-controllers BUG-009 (93c66f435) moved gabbro's fast-read release to
+a span re-arm (`mc_cmd_release`, `FAST_REARM_SPAN`, gabbro default 1).
+Rebuilt t5v8 from clean worktrees of 93c66f435 with basalt unchanged
+(`build-gabbro/results/gabbrofix_2026-12-09/`, t5v8g). 30/30 rows, all
+sequences pass. Timing: AltSpreadLogic_high +0.585 / +0.011 (board),
+Explore +0.885 / +0.032, ExtraNetDelay_high +0.966 / +0.034.
+
+The rd1 fixed-ID regression is gone, and those rows are now faster than
+before TASK-005: 1m d4 fixed 710,381 (t4v8) -> 755,179 (t5v8) -> 675,191
+(t5v8g); 256k d4 fixed 201,089 -> 207,465 -> 190,737. rd1 1m d4 counter
+229,852 -> 206,297. rd2 ratios to the bypass are unchanged from t5v8
+(1m d4 counter 1.277, 1m d4 fixed 1.375); rd2 already ran fast-armed.
+Writes and every bypass row are unchanged (within 0.1%).
 
 ## Final formal run (2026-12-08, one-day box)
 
