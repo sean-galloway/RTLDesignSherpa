@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/basalt-wb-l2 — tasks
 
-**Next ID: TASK-007** — never recycle a number, even when its item closed.
+**Next ID: TASK-008** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,13 +12,15 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 3 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
+
+- **TASK-007** ([page](open/TASK-007.md)) — investigate the DRAM row cost of dirty write-backs interleaved with read fills: on the board rd1 opens 3-9x the bypass's rows (gabbro PERF counters, 2026-12-09) and is the slowest basalt pass; TASK-006's parallel AR cannot reach it. Row cost vs victim path, batched drain, gabbro's share. Filed 2026-12-09.
 
 ## Active
 
