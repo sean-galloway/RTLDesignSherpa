@@ -263,5 +263,44 @@ basalt's rd1). This is the row cost the speculative read would add to, and
 the rd1 dirty pass is the one speculation cannot cover (the gate is shut
 while a write is outstanding).
 
-**Next:** a baseline board run with the counters (one bitstream from a
-clean worktree, t5v8 geometry), then step 3.
+### On the board (2026-12-09)
+
+One bitstream from a clean worktree of d840adf97 (t5v8, Explore, +1.020 /
++0.034 ns), 30/30 rows, every counter window consistent (hit + empty +
+conflict = RD; RD = 2 x port line reads). Cycles repeat the gabbro-fix run
+within 3%. Results: Genesys2 basalt build-gabbro
+`results/perfcnt_2026-12-09/` (q = mean read-queue depth at gabbro over
+the pass; lat = gabbro's AR-to-first-R mean, cycles):
+
+| row, pass | ratio | q basalt | q bypass | lat basalt | lat bypass | ACT basalt / bypass |
+|---|---|---|---|---|---|---|
+| 1m d1, rd2 | 1.286 | 0.44 | 0.57 | 18.6 | 18.7 | 1.22 |
+| 1m d4 counter, rd2 | 1.277 | 1.77 | 2.28 | 18.9 | 19.0 | 1.07 |
+| 1m d16 counter, rd2 | 1.066 | 5.33 | 13.74 | 41.5 | 106.0 | 1.04 |
+| 1m d4 fixed, rd2 | 1.375 | 0.51 | 0.68 | 19.0 | 18.4 | 1.31 |
+| 256k d4 counter, rd1 | 1.833 | 2.07 | 2.27 | 31.8 | 19.0 | 9.05 |
+| 1m d4 counter, rd1 | 1.414 | 1.86 | 2.28 | 22.1 | 19.0 | 3.10 |
+
+What it settles for this task:
+
+- **rd2, the pass speculation targets, loses nothing at the DRAM.**
+  gabbro serves basalt's fills as fast as the bypass's reads (latency
+  within 0.6 cycles, row hits within 2 points). The whole rd2 gap is time
+  inside basalt before the AR and after the R, which gabbro sees as fewer
+  reads in flight (1.77 vs 2.28 at d4). That is the time an AR at the pick
+  takes back, so the step 1 projection stands. At d1, where every read is
+  on the critical path, 3 of basalt's 5 extra cycles a line (22.3 vs 17.3)
+  is about 1.29x -> 1.11x.
+- **rd1's dirty pass has a DRAM cost the lookup has nothing to do with.**
+  3-9x the bypass's ACTs, gabbro's read latency up to 1.7x, and at d16
+  gabbro back-pressures basalt's AR (6,581-6,974 stall cycles). The
+  write-backs interleaved with the fills close rows. Speculation cannot
+  fire there (gate shut) and would not fix it. If that pass matters, it is
+  a write-back scheduling question (hold victims and drain them in
+  batches), not TASK-006's. Not filed; the Micro Architect's call.
+- **The counters give step 3 its cost measure.** A wasted speculative read
+  is one more RD pair and, off an open row, an ACT. Those are now counted
+  per pass, so the on/off A/B can price them directly.
+
+**Next (step 3):** unchanged: the speculative ID, dropping a wasted read's
+beats, area and timing on both rigs, formal.
