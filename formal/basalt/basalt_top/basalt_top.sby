@@ -32,7 +32,7 @@ init
 # neither reserved nor dropping) in place of x_m_busy wherever a property or
 # helper means "owns the line", and ap_inv_nosp (FSPEC 0 only): induction
 # began with the never-set sp / drop registers set and failed ap_inv_tag /
-# ap_inv_fst until it was added. Flat md5 195d24aa, harness md5 db673933,
+# ap_inv_fst until it was added. Flat md5 d08c294c (the masked-read RTL; first 195d24aa proved the same), harness md5 db673933,
 # basalt_fws.vh md5 75e185e2. One invocation, fresh task dirs.
 #   p_proto           PROVED k-ind   459 s  rc=0
 #   p_proto_exokay    PROVED abc pdr  57 s  rc=0   (warm)

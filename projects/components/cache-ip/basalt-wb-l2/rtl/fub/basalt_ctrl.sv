@@ -344,6 +344,13 @@ module basalt_ctrl
     // verdict did not adopt, whose beats are taken and discarded. Neither is
     // an owner of a line or a way; both hold the MSHR's ID.
     logic [M-1:0]      r_m_sp, r_m_drop;
+    // what the logic reads: constant 0 at elaboration without SPEC_EN, so a
+    // build without speculation maps none of it. (Reading the registers
+    // directly left ~240 LUTs on the Genesys2: Vivado folded them only late,
+    // as "constant across a sequential element", after the logic reading
+    // them was mapped.)
+    wire  [M-1:0]      w_m_sp   = (SPEC_EN != 0) ? r_m_sp   : '0;
+    wire  [M-1:0]      w_m_drop = (SPEC_EN != 0) ? r_m_drop : '0;
 
     // the write slots (index 0 .. WS-1; basalt ISSUE-005, TASK-003)
     typedef enum logic [2:0] {
@@ -537,6 +544,7 @@ module basalt_ctrl
     logic [1:0]    r_lk_turn;
     logic          r_lk_sp;          // this lookup reserved MSHR r_lk_sm at its pick (SPEC_EN)
     logic [MW-1:0] r_lk_sm;
+    wire           w_lk_sp = (SPEC_EN != 0) && r_lk_sp;
 
     // a registered tag write lands this cycle: no pick (see the tag write)
     wire w_tw_pend   = |tg_wr_mask;
@@ -609,8 +617,8 @@ module basalt_ctrl
         b_own = '0; b_resown = '0; b_res = '0;
         for (int m = 0; m < M; m++) begin
             // a reserved or dropping MSHR (speculation) writes no way: no owner
-            b_own[m] = r_m_busy[m] && !r_m_sp[m] && !r_m_drop[m] && r_c_meq[m];
-            if (r_m_busy[m] && !r_m_sp[m] && !r_m_drop[m] && r_c_mset[m]) begin
+            b_own[m] = r_m_busy[m] && !w_m_sp[m] && !w_m_drop[m] && r_c_meq[m];
+            if (r_m_busy[m] && !w_m_sp[m] && !w_m_drop[m] && r_c_mset[m]) begin
                 b_resown[m]      = 1'b1;
                 b_res[r_m_way[m]] = 1'b1;
             end
@@ -758,7 +766,7 @@ module basalt_ctrl
     // as they arrive. Otherwise the speculative read is dropped and the
     // fill takes another free MSHR, its AR after the victim as always, so
     // memory R never waits on a victim copy (ap_mem_r_free).
-    wire             w_sp_adopt_ok = r_lk_sp && w_m_vd0;
+    wire             w_sp_adopt_ok = w_lk_sp && w_m_vd0;
     wire             w_m_free = b_m_free || w_sp_adopt_ok;
     wire [MW-1:0]    w_m_idx  = w_sp_adopt_ok ? r_lk_sm : b_m_idx;
     wire [VW-1:0]    w_v_idx  = b_v_idx;
@@ -1004,7 +1012,7 @@ module basalt_ctrl
             end else begin
                 if (w_sp_learn) r_sp_hist <= {r_sp_hist[2:0], (w_act == A_ALLOC)};
                 if (w_rt_b)
-                    r_sp_tried[r_lk_e] <= (w_act == A_WAIT) && (r_lk_sp || r_sp_tried[r_lk_e]);
+                    r_sp_tried[r_lk_e] <= (w_act == A_WAIT) && (w_lk_sp || r_sp_tried[r_lk_e]);
             end
         )
         always_comb begin
@@ -1028,7 +1036,7 @@ module basalt_ctrl
     end endgenerate
     // the verdict of a lookup that speculated: adopted on an A_ALLOC with no
     // victim job, else dropped
-    wire w_sp_res   = w_rt_b && r_lk_sp;
+    wire w_sp_res   = w_rt_b && w_lk_sp;
     wire w_sp_adopt = w_rt_alloc && w_sp_adopt_ok;
     wire w_sp_drop  = w_sp_res && !w_sp_adopt;
     // the read verdicts the predictor learns from (LINE class hit or miss)
@@ -1100,8 +1108,8 @@ module basalt_ctrl
     // A speculative read's beat waits while its MSHR is reserved (to the
     // verdict, at most one cycle; an adopted read has no victim job); a
     // dropped read's beats are taken and written nowhere.
-    wire           w_r_drop  = w_r_fill && r_m_drop[w_r_m];
-    wire           w_r_fok   = w_r_fill && !r_m_drop[w_r_m] && !r_m_sp[w_r_m];
+    wire           w_r_drop  = w_r_fill && w_m_drop[w_r_m];
+    wire           w_r_fok   = w_r_fill && !w_m_drop[w_r_m] && !w_m_sp[w_r_m];
     wire           w_gnt_ws  = w_ws_wreq && (r_wp_prio || !w_r_fok);
     wire           w_gnt_fill = w_r_fok && !w_gnt_ws;
     wire           w_ws_wlast = w_gnt_ws && (8'(r_ws_k[r_wd]) == r_ws_len[r_wd]);
@@ -1334,7 +1342,7 @@ module basalt_ctrl
 
             // ----- MSHR allocation and vic_done -----
             for (int m = 0; m < M; m++)
-                if (r_m_busy[m] && !r_m_vd[m] && !r_m_sp[m] && !r_m_drop[m]
+                if (r_m_busy[m] && !r_m_vd[m] && !w_m_sp[m] && !w_m_drop[m]
                         && (!r_m_vh[m] || vic_copied_i[r_m_vi[m]])
                         && !f_fence(r_m_set[m], r_m_way[m]))
                     r_m_vd[m] <= 1'b1;
