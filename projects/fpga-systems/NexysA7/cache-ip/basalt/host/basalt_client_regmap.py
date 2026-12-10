@@ -18,8 +18,9 @@ top_block = {
         # write-back, allocate). Request a change with the engines idle and
         # basalt flushed (a Device read pass, cache_ovr 0).
         # spec_mode: basalt's cfg_spec_mode (TASK-006, the speculative memory
-        # AR; acts only in a GEOM2.spec_en build): 0 off, 1 predicted (reset),
-        # 2 or 3 always.
+        # AR; acts only in a GEOM2.spec_en build): 0 off, 1 predicted (reset;
+        # no victim job among the last four verdicts), 2 always, 3 predicted
+        # on misses alone.
         'address': '0x004', 'default': '0x00001F10', 'name': 'CTRL', 'offset': '0x004',
         'size': 4, 'sw': 'rw', 'type': 'reg',
         'l2_en': {'default': '0x0', 'offset': '0', 'sw': 'rw', 'type': 'field'},

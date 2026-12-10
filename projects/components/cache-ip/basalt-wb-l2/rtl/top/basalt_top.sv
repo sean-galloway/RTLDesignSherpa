@@ -196,8 +196,10 @@ module basalt_top
     input  logic [AW-1:0]   mon_cfg_addr_win_low,
     input  logic [AW-1:0]   mon_cfg_addr_win_high,
 
-    // the speculative memory AR (SPEC_EN; basalt TASK-006): 0 off, 1 a miss
-    // among the last four read verdicts, 2 or 3 always. Static configuration.
+    // the speculative memory AR (SPEC_EN; basalt TASK-006): 0 off; 1
+    // predicted (a miss among the last four read verdicts, none of them a
+    // miss whose victim needed a job); 2 always; 3 predicted on misses
+    // alone. Static configuration.
     input  logic [1:0]      cfg_spec_mode,
 
     // counters (MAS 4.2)

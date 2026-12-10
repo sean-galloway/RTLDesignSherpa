@@ -280,9 +280,11 @@ module basalt_ctrl
     output logic [7:0]           ev_fill_id_o,
     output logic [M-1:0]         mshr_busy_o,
 
-    // the speculative memory AR (SPEC_EN; TASK-006): 0 off, 1 predicted (a
-    // miss among the last four read verdicts), 2 or 3 always. Static
-    // configuration; a change takes effect at the next pick.
+    // the speculative memory AR (SPEC_EN; TASK-006): 0 off; 1 predicted (a
+    // miss among the last four read verdicts and none of them a miss whose
+    // victim needed a job); 2 always; 3 predicted on misses alone (the
+    // victim filter off). Static configuration; a change takes effect at
+    // the next pick.
     input  logic [1:0]           cfg_spec_mode_i
 );
 
@@ -1006,6 +1008,11 @@ module basalt_ctrl
         logic          w_gate, w_pk_free;
         logic [MW-1:0] w_pk_m;
         logic [3:0]    r_sp_hist;          // the last four read verdicts, 1 = miss
+        // ... 1 = a miss whose victim needed a job (dirty or fenced way).
+        // There the adopted read's burst is skipped and its AR waits for
+        // it, so a pass of dirty victims is slower speculating than not
+        // (TASK-006 board, rd1): mode 1 holds off while any is in view.
+        logic [3:0]    r_sp_vhist;
         // Forward progress: a read-table entry whose speculating lookup was
         // told to wait (an owner, no way, or no MSHR once its dirty victim
         // ruled the reserved one out) does not speculate again until its
@@ -1016,9 +1023,13 @@ module basalt_ctrl
         `ALWAYS_FF_RST(clk, rst_n,
             if (`RST_ASSERTED(rst_n)) begin
                 r_sp_hist  <= '0;
+                r_sp_vhist <= '0;
                 r_sp_tried <= '0;
             end else begin
-                if (w_sp_learn) r_sp_hist <= {r_sp_hist[2:0], (w_act == A_ALLOC)};
+                if (w_sp_learn) begin
+                    r_sp_hist  <= {r_sp_hist[2:0],  (w_act == A_ALLOC)};
+                    r_sp_vhist <= {r_sp_vhist[2:0], (w_act == A_ALLOC) && !w_m_vd0};
+                end
                 if (w_rt_b)
                     r_sp_tried[r_lk_e] <= (w_act == A_WAIT) && (w_lk_sp || r_sp_tried[r_lk_e]);
             end
@@ -1031,7 +1042,9 @@ module basalt_ctrl
             for (int m = M - 1; m >= 0; m--)
                 if (!r_m_busy[m]) begin w_pk_free = 1'b1; w_pk_m = MW'(m); end
         end
-        wire w_mode_on = (cfg_spec_mode_i[1]) || (cfg_spec_mode_i[0] && (|r_sp_hist));
+        wire w_mode_on = (cfg_spec_mode_i == 2'd2)
+                      || ((cfg_spec_mode_i != 2'd0) && (|r_sp_hist)
+                          && (cfg_spec_mode_i[1] || !(|r_sp_vhist)));
         assign w_sp_go = w_pick && (w_pick_kind == K_RT) && (e_cls_i[w_rt_e] == BASALT_CL_LINE)
                       && !r_sp_tried[w_rt_e] && w_mode_on && w_gate && w_pk_free && !r_ar_vld;
         assign w_sp_m  = w_pk_m;

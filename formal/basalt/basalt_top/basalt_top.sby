@@ -61,6 +61,11 @@ init
 # the depth-20 BMC stops short of the first skip; the skip path's checks are
 # bounded by the deeper run in TASK-006 and by DV (spec_skip 10..20 per
 # spec cell, data compared).
+# Later the same day, the mode 1 victim filter (r_sp_vhist; mode 3 = the
+# old mode 1): flat md5 3451b945. Against b41923e6 only $display line
+# numbers and the text of the g_spec generate block (not elaborated at
+# SPEC_EN 0) change, so the FSPEC 0 model and the results above stand.
+# FSPEC 1 BMC on it: TASK-006.
 # Previous (the first step 3 design, below).
 #
 # 2026-12-09, basalt TASK-006 step 3 (the speculative memory AR, SPEC_EN;

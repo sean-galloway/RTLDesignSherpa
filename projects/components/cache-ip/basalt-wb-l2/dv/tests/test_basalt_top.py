@@ -82,8 +82,10 @@ def generate_params():
                    _cell(128, 8, 8, 4, 'lru', 'stress', 'func', '', 3),
                    _cell(2, 2, 1, 1, 'fifo', 'stress', 'func', '', 4),
                    _cell(128, 8, 16, 4, 'lru', 'fast', 'func', '', 4),
-                   # the speculative memory AR (TASK-006)
+                   # the speculative memory AR (TASK-006); mode 3 is the
+                   # predictor without its victim filter
                    _cell(128, 8, 8, 2, 'lru', 'normal', 'func', sp=1),
+                   _cell(32, 4, 8, 2, 'lru', 'stress', 'func', sp=3),
                    _cell(128, 8, 8, 2, 'lru', 'stress', 'func', sp=2),
                    _cell(2, 2, 1, 1, 'lru', 'stress', 'func', sp=2),
                    _cell(2, 2, 2, 2, 'random', 'stress', 'func', sp=2),

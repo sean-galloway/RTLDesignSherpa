@@ -52,7 +52,9 @@
 //                     [13:12] spec_mode (reset 1): basalt's cfg_spec_mode,
 //                     the speculative memory AR at the lookup's pick (basalt
 //                     TASK-006): 0 off, 1 predicted (a miss among the last
-//                     four read verdicts), 2 or 3 always. Acts only in a
+//                     four read verdicts, none of them a miss whose victim
+//                     needed a job), 2 always, 3 predicted on misses
+//                     alone. Acts only in a
 //                     BASALT_SPEC_EN build (GEOM2.spec_en); change it with
 //                     basalt idle.
 //   0x08 CNT_SEL  RW  [3:0] which basalt counter CNT reads (MAS 4.2 order:

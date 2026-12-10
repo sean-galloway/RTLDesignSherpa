@@ -68,11 +68,12 @@ class BasaltClient(Device):
         return bool(self.field("GEOM2", "spec_en", self.read("GEOM2")))
 
     def set_spec_mode(self, mode: int) -> None:
-        """CTRL.spec_mode: 0 off, 1 predicted (reset), 2 always. Set it with
+        """CTRL.spec_mode: 0 off, 1 predicted (reset), 2 always, 3 predicted
+        on misses alone (the victim filter off). Set it with
         basalt idle; restore SPEC_MODE_RESET afterwards so a later register
         walk on the same programming finds the reset value."""
         if mode not in (0, 1, 2, 3):
-            raise ValueError(f"spec_mode {mode}: 0 off, 1 predicted, 2 or 3 always")
+            raise ValueError(f"spec_mode {mode}: 0 off, 1 predicted, 2 always, 3 misses only")
         self.write("CTRL", rmw=True, spec_mode=mode)
 
     def spec_mode(self) -> int:

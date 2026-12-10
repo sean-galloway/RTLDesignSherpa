@@ -18,7 +18,8 @@ tally bins read in the frozen window beside basalt's counters.
 Params: regions ([(name, lines)], 64 B lines), depths ([read max outstanding]),
 id_modes (["counter", "fixed"]: each burst its own AXI ID, or one ID),
 mon_classes, seed, timeout_s, sink (a list), spec_modes (basalt TASK-006: a
-list of CTRL.spec_mode values -- 0 off, 1 predicted, 2 always -- each row runs
+list of CTRL.spec_mode values -- 0 off, 1 predicted, 2 always, 3 predicted on
+misses alone -- each row runs
 once per mode and is named <row>_sp<mode>; the bitstream must build the
 speculative AR, GEOM2.spec_en. None, the default, leaves the mode alone and
 names rows as before). The reset mode is restored at the end.

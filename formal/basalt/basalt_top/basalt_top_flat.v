@@ -1477,17 +1477,17 @@ module basalt_ctrl (
 	localparam signed [31:0] basalt_pkg_BASALT_AW = 32;
 	initial begin
 		if (AW != basalt_pkg_BASALT_AW)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:297:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: ADDR_WIDTH is 32 (HAS Table 5.1)");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:299:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: ADDR_WIDTH is 32 (HAS Table 5.1)");
 		if (((SETS & (SETS - 1)) != 0) || (SETS < 2))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:299:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SETS must be a power of two >= 2");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:301:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SETS must be a power of two >= 2");
 		if (DW != 64)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:301:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: the bus is the family's 64 bits");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:303:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: the bus is the family's 64 bits");
 		if (((1 << IW) < (M + 1)) || ((1 << IW) < (V + 1)))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:303:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: AXI_ID_WIDTH must hold MSHR_COUNT + 1 and VICTIM_DEPTH + 1 IDs");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:305:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: AXI_ID_WIDTH must hold MSHR_COUNT + 1 and VICTIM_DEPTH + 1 IDs");
 		if (SLOT_PICK_T < 1)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:305:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SLOT_PICK_T must be >= 1");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:307:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SLOT_PICK_T must be >= 1");
 		if ((WS < 2) || (WS > 4))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:307:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: WR_SLOTS is 2 to 4");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:309:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: WR_SLOTS is 2 to 4");
 	end
 	function automatic [31:0] sv2v_cast_32;
 		input reg [31:0] inp;
@@ -2250,15 +2250,19 @@ module basalt_ctrl (
 			reg w_pk_free;
 			reg [MW - 1:0] w_pk_m;
 			reg [3:0] r_sp_hist;
+			reg [3:0] r_sp_vhist;
 			reg [NR - 1:0] r_sp_tried;
 			always @(posedge clk or negedge rst_n)
 				if (!rst_n) begin
 					r_sp_hist <= 1'sb0;
+					r_sp_vhist <= 1'sb0;
 					r_sp_tried <= 1'sb0;
 				end
 				else begin
-					if (w_sp_learn)
+					if (w_sp_learn) begin
 						r_sp_hist <= {r_sp_hist[2:0], w_act == 4'd3};
+						r_sp_vhist <= {r_sp_vhist[2:0], (w_act == 4'd3) && !w_m_vd0};
+					end
 					if (w_rt_b)
 						r_sp_tried[r_lk_e] <= (w_act == 4'd1) && (w_lk_sp || r_sp_tried[r_lk_e]);
 				end
@@ -2283,7 +2287,7 @@ module basalt_ctrl (
 						end
 				end
 			end
-			wire w_mode_on = cfg_spec_mode_i[1] || (cfg_spec_mode_i[0] && |r_sp_hist);
+			wire w_mode_on = (cfg_spec_mode_i == 2'd2) || (((cfg_spec_mode_i != 2'd0) && |r_sp_hist) && (cfg_spec_mode_i[1] || !(|r_sp_vhist)));
 			assign w_sp_go = ((((((w_pick && (w_pick_kind == 2'd0)) && (e_cls_i[((NR - 1) - w_rt_e) * 2+:2] == 2'd0)) && !r_sp_tried[w_rt_e]) && w_mode_on) && w_gate) && w_pk_free) && !r_ar_vld;
 			assign w_sp_m = w_pk_m;
 		end
@@ -4729,19 +4733,19 @@ module basalt_top (
 	output wire [31:0] cnt_mshr_occ_max;
 	initial begin
 		if (((32 != 32) || (64 != 64)) || (64 != 64))
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:225:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 32 32, 64 64, 64 64 (HAS Table 5.1)");
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:227:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 32 32, 64 64, 64 64 (HAS Table 5.1)");
 		if (1 != 1)
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:227:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 1 = 1 until banking is built (PRD D5)");
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:229:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 1 = 1 until banking is built (PRD D5)");
 		if ((2 < 1) || (2 > 16))
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:229:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 2 is 1 to 16");
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:231:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 2 is 1 to 16");
 		if ((1 < 1) || (1 > 8))
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:231:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 1 is 1 to 8");
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:233:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 1 is 1 to 8");
 		if ((3 < 2) || (3 > 4))
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:233:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 3 is 2 to 4");
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:235:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 3 is 2 to 4");
 		if (3 < 2)
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:235:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 3 must be >= 2");
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:237:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 3 must be >= 2");
 		if ((2 < 2) || ((2 & (2 - 1)) != 0))
-			$display("Error [%0t] .flat_build/prep/basalt_top.sv:237:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 2 must be a power of two >= 2");
+			$display("Error [%0t] .flat_build/prep/basalt_top.sv:239:13 - basalt_top.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_top: 2 must be a power of two >= 2");
 	end
 	wire en;
 	wire [NB - 1:0] busy;
