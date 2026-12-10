@@ -1,7 +1,7 @@
 # TASK-006: investigate a memory AR issued in parallel with the lookup
 
 **Priority:** P3
-**Status:** active (filed and started 2026-12-09)
+**Status:** closed (2026-12-10; filed and started 2026-12-09)
 **Owner:** TBD
 
 Filed 2026-12-09 at the Micro Architect's request, when TASK-005 closed.
@@ -504,6 +504,7 @@ Harness changes with the restructure (md5 9a528d46): `x_m_skip` /
   formal. Closing it would need a warm start with valid dirty lines, or
   k-induction with the skip invariants strengthened. That is a follow-up
   if the Micro Architect wants the skip path proved.
+  (Closed below: proved by k-induction with three harness fixes.)
 
 ## Recommendation to the Micro Architect (2026-12-10)
 
@@ -529,3 +530,88 @@ If the Micro Architect agrees: flip `SPEC_EN` to 1 in basalt_top and both
 rigs (the rigs' CTRL.spec_mode already resets to 1), rerun FUNC and the FSPEC 0 suite on
 the SPEC_EN 1 default (the committed flat becomes FSPEC 1), and close this
 task.
+
+## Closed (2026-12-10): taken, SPEC_EN 1 and mode 1 are the defaults
+
+The Micro Architect agreed with the recommendation on 2026-12-10.
+
+### The default flip
+
+- `basalt_top` and `basalt_ctrl`: `SPEC_EN` defaults to 1. `cfg_spec_mode`
+  resets to 1 (filtered predicted) as before; 0 turns it off at run time.
+- Rigs: gabbro_ext_client `BASALT_SPEC_EN` 1, granite_ext_client
+  `BASALT_SPEC_EN` 1; the Nexys A7 host regmap's GEOM2 reset reads
+  spec_en 1. CTRL.spec_mode already reset to 1 on both.
+- Kept at 0 on purpose: the Genesys2 ref rig's `ref_harness` passes
+  `SPEC_EN (0)`, since its stored results predate this task; the onyx pair
+  rig TB keeps `cfg_spec_mode` 0 (the step 2 trace rig).
+- No rebuild: the step 3 board bitstream (6696f3354) and the Nexys A7
+  timing builds were already SPEC_EN 1 from this RTL.
+- DV: the basalt GATE cell is now the shipped default (SPEC_EN 1, mode 1).
+  FUNC keeps one SPEC_EN 0 cell so a build without the logic stays covered.
+
+### Regressions on the new default (make clean-all first)
+
+- basalt-wb-l2 FUNC: 79/79 PASS (191 s).
+- Genesys2 basalt rig (test_basalt_gabbro gate + func): 2/2 PASS (2283 s).
+- Nexys A7 basalt rig (test_basalt_granite gate + func): 2/2 PASS (4413 s; the make wrapper was cut off by the shell after the gate cell, and the pytest run finished and wrote both results).
+- None of the three needed a rerun (the suites run pytest with --reruns 3).
+
+### Formal: the skip path is now proved
+
+The committed flat is FSPEC 1 (Makefile `FSPEC ?= 1`; `make prove FSPEC=0`
+rebuilds the SPEC_EN 0 flat). The gap above was a depth problem, so the
+fix went to the harness: it is proved by k-induction now, not reached by
+BMC. Three harness changes, each found as an induction counterexample:
+
+- `ap_inv_rb`: the RTL does not count a skipped burst's beats in
+  `r_m_beat` (the read table's mcnt invariant depends on that). The harness
+  counts them in its own `r_skb`, and `ap_sp_skb` ties it down: zero unless
+  skipping, and while skipping `r_m_beat` is 0 and `r_skb` < 8.
+- `ap_fill_ar_after_vic`: the ghost that records "the victim copy is out"
+  started at busy rise (the pick, before the verdict sets vh). It starts at
+  the owner rise now, the first cycle the MSHR owns the line. The check
+  excludes the early skipped burst's AR, which can legitimately still be
+  pending at the verdict.
+- `ap_sp_novh`: a reserved or dropping MSHR carries no victim state (vh,
+  vd, inv). Without it the induction could start from a drop holding vh.
+
+Mutation check, two flat edits on the skip path:
+- A: the reissue no longer waits for the victim copy while skipping
+  (`|| r_m_skip` in the fill AR's victim test). Induction FAILS on
+  `ap_inv_far`.
+- B: the skip ends on the first skipped beat instead of `m_rlast`.
+  Induction FAILS on `ap_sp_skb` and `ap_inv_mrd`.
+
+The new checks are not vacuous.
+
+The FSPEC 0 model is unchanged by these edits: skip, sp and drop are 0
+there, so the owner rise is the busy rise. The select-count guards in the
+sby are now computed from `basalt_fws.vh` (+8 assertions at FSPEC 1).
+
+Results (`make all`, fresh task dirs; flat md5 0b148657, harness
+76903b97):
+
+| task | result | time |
+|---|---|---|
+| init | PASS, depth 22 | 12 s |
+| p_proto, p_t3, p_t5, p_t2, p_dev, p_fence, p_memr, p_park, p_verr | PROVED, k-induction | 372..443 s |
+| p_proto_exokay | PROVED, abc pdr | 71 s |
+| prove_cold, prove_cold_exokay | PROVED, k-induction | 732 / 702 s |
+| cover (warm) | TIMEOUT 26/33 at step 24 | 5400 s box |
+| cover_cold | TIMEOUT 29/33 at step 43 | 5400 s box |
+
+All five speculation covers are reached, at warm steps 7 / 9 / 10 / 11 / 23
+(reserve, adopt, drop, drop beat, skip). The four covers that neither task
+reaches are cp_fill_stall, cp_long_pass_hold, cp_ovt_max and
+cp_vict_err. These are the deepest covers, none involves speculation, and
+the FSPEC 0 runs reach all of them (28/28 on 2026-12-08; cold up to step
+60). The larger FSPEC 1 model puts them past the 5400 s box, and the box
+was not extended.
+
+### Left open (not proposed)
+
+- The per-line stale-data compare from the step 2 projection, which would
+  lift the onyx rig's 69% coverage ceiling (the ISSUE-003/004 timing path).
+- The streaming / no-allocate read policy, deliberately left out of this
+  task.

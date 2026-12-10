@@ -24,9 +24,11 @@ FWS    ?= 3
 FWS_VH := basalt_fws.vh
 # FSPEC: 1 builds the flat with SPEC_EN 1 (basalt TASK-006, the speculative
 # memory AR) and turns on the harness's ap_sp_* properties (BASALT_FSPEC);
-# cfg_spec_mode is anyconst, so one run covers every mode. Default 0. Like
-# FWS it rewrites basalt_fws.vh, so "make prove FSPEC=1" rebuilds the flat.
-FSPEC  ?= 0
+# cfg_spec_mode is anyconst, so one run covers every mode. Default 1, the
+# shipped basalt (TASK-006 closed with SPEC_EN 1); FSPEC=0 checks a build
+# without it. Like FWS it rewrites basalt_fws.vh, so "make prove FSPEC=0"
+# rebuilds the flat.
+FSPEC  ?= 1
 
 FLAT            := basalt_top_flat.v
 FLAT_FILELIST   := $(REPO_ROOT)/projects/components/cache-ip/basalt-wb-l2/rtl/filelists/basalt_top.f

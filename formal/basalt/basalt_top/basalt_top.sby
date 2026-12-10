@@ -27,6 +27,49 @@ init
 
 [options]
 # --- unbounded results (begin) ---
+# 2026-12-10, basalt TASK-006 closed: SPEC_EN 1 is the default, so the
+# committed flat is FSPEC 1 now (Makefile FSPEC ?= 1; "make prove FSPEC=0"
+# rebuilds a SPEC_EN 0 flat). f_spec_mode is anyconst over all four modes.
+# The skip path, unreachable by BMC at the depths that finish (below), is
+# proved by k-induction after three harness fixes: r_skb counts a skipped
+# burst's beats (the RTL leaves them out of r_m_beat) for ap_inv_rb, with
+# ap_sp_skb tying it down; the ap_fill_ar_after_vic ghost starts at the
+# owner rise, not the busy rise, and excludes the early skipped burst's AR;
+# ap_sp_novh (a reserved or dropping MSHR holds no victim state). ap_sp_*
+# are helpers in every unbounded group; the select-count guards come from
+# basalt_fws.vh (pycode, +8 at FSPEC 1). Flat md5 0b148657 (04419bdb5),
+# harness md5 76903b97, basalt_fws.vh md5 66d9e546. make all, fresh task
+# dirs (make stopped at cover's timeout; prove-cold and cover-cold were then
+# run by hand):
+#   init              PASS   depth 22    12 s  rc=0
+#   p_proto           PROVED k-ind     420 s  rc=0
+#   p_proto_exokay    PROVED abc pdr    71 s  rc=0
+#   p_t3              PROVED k-ind     372 s  rc=0
+#   p_t5              PROVED k-ind     403 s  rc=0
+#   p_t2              PROVED k-ind     416 s  rc=0
+#   p_dev             PROVED k-ind     431 s  rc=0
+#   p_fence           PROVED k-ind     421 s  rc=0
+#   p_memr            PROVED k-ind     414 s  rc=0
+#   p_park            PROVED k-ind     424 s  rc=0
+#   p_verr            PROVED k-ind     443 s  rc=0
+#   prove_cold        PROVED k-ind     732 s  rc=0
+#   prove_cold_exokay PROVED k-ind     702 s  rc=0
+#   cover             TIMEOUT 26/33 in 5400 s, at step 24  rc=8; every
+#                     cp_sp_* reached: res 7, adopt 9, drop 10, dbeat 11,
+#                     skip 23
+#   cover_cold        TIMEOUT 29/33 in 5400 s, at step 43  rc=8 (cp_sp_skip
+#                     at step 37)
+# Unreached by either: cp_fill_stall, cp_long_pass_hold, cp_ovt_max,
+# cp_vict_err, the four deepest covers. None involves speculation, and the
+# FSPEC 0 runs reach them (cold up to step 60; 28/28 on 2026-12-08). At
+# FSPEC 1 each step costs more and they lie past what the 5400 s box
+# reaches. Left at the box (time-boxed, not extended).
+# Mutants on the skip path (scratch flat edits): A, the reissue stops
+# waiting for the victim copy while skipping -> induction FAILS ap_inv_far;
+# B, the skip ends on its first beat instead of RLAST -> FAILS ap_sp_skb
+# and ap_inv_mrd.
+# Previous (FSPEC 0, below).
+#
 # 2026-12-10, basalt TASK-006 step 3, the 75 MHz restructure: adoption no
 # longer reads the victim test in the free path (a verdict adopts any
 # reserved MSHR; with a victim job it marks the early burst skip, takes and
@@ -381,35 +424,34 @@ p_verr_bmc: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/
 p_verr_bmc: select -assert-count 1 formal_basalt_top/t:$check r:FLAVOR=assert %i
 # unbounded tasks: each keeps its own properties plus every helper
 # invariant (ap_inv_*), which k-induction proves together with them
-p_proto: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_mem_arid formal_basalt_top/c:ap_mem_ar_one %u formal_basalt_top/c:ap_mem_awid %u formal_basalt_top/c:ap_mem_aw_one %u formal_basalt_top/c:ap_one_write %u formal_basalt_top/c:ap_b_after_w %u formal_basalt_top/c:ap_bid %u formal_basalt_top/c:ap_rid_out %u formal_basalt_top/c:ap_r_stable %u formal_basalt_top/c:ap_b_stable %u formal_basalt_top/c:ap_mar_stable %u formal_basalt_top/c:ap_maw_stable %u formal_basalt_top/c:ap_mw_stable %u formal_basalt_top/c:ap_inv_* %u %d
-p_proto: select -assert-count 39 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_t3: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t3_order formal_basalt_top/c:ap_inv_* %u %d
-p_t3: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_t5: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t5_mm formal_basalt_top/c:ap_t5_mv %u formal_basalt_top/c:ap_t5_wsrs %u formal_basalt_top/c:ap_t5_ww %u formal_basalt_top/c:ap_t5_alloc %u formal_basalt_top/c:ap_inv_* %u %d
-p_t5: select -assert-count 31 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_t2: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t2_dirty formal_basalt_top/c:ap_t2_rsv %u formal_basalt_top/c:ap_inv_* %u %d
-p_t2: select -assert-count 28 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_dev: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_dev_endpoint formal_basalt_top/c:ap_inv_* %u %d
-p_dev: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_fence: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_fence formal_basalt_top/c:ap_fill_after_vic %u formal_basalt_top/c:ap_fill_ar_after_vic %u formal_basalt_top/c:ap_wr_after_vic %u formal_basalt_top/c:ap_inv_* %u %d
-p_fence: select -assert-count 30 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_memr: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_mem_r_why formal_basalt_top/c:ap_mem_r_free %u formal_basalt_top/c:ap_inv_* %u %d
-p_memr: select -assert-count 28 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_park: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_park_ovt formal_basalt_top/c:ap_inv_* %u %d
-p_park: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
-p_verr: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_vict_err formal_basalt_top/c:ap_inv_* %u %d
-p_verr: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_proto: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_mem_arid formal_basalt_top/c:ap_mem_ar_one %u formal_basalt_top/c:ap_mem_awid %u formal_basalt_top/c:ap_mem_aw_one %u formal_basalt_top/c:ap_one_write %u formal_basalt_top/c:ap_b_after_w %u formal_basalt_top/c:ap_bid %u formal_basalt_top/c:ap_rid_out %u formal_basalt_top/c:ap_r_stable %u formal_basalt_top/c:ap_b_stable %u formal_basalt_top/c:ap_mar_stable %u formal_basalt_top/c:ap_maw_stable %u formal_basalt_top/c:ap_mw_stable %u formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
+p_t3: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t3_order formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
+p_t5: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t5_mm formal_basalt_top/c:ap_t5_mv %u formal_basalt_top/c:ap_t5_wsrs %u formal_basalt_top/c:ap_t5_ww %u formal_basalt_top/c:ap_t5_alloc %u formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
+p_t2: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t2_dirty formal_basalt_top/c:ap_t2_rsv %u formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
+p_dev: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_dev_endpoint formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
+p_fence: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_fence formal_basalt_top/c:ap_fill_after_vic %u formal_basalt_top/c:ap_fill_ar_after_vic %u formal_basalt_top/c:ap_wr_after_vic %u formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
+p_memr: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_mem_r_why formal_basalt_top/c:ap_mem_r_free %u formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
+p_park: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_park_ovt formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
+p_verr: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_vict_err formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
 # ap_no_exokay reads the response table's memory buffer; abc pdr proves it
 # prove_cold: every control property except ap_no_exokay (its own task),
 # with every helper, on the unmodified reset (requests during the sweep)
 prove_cold: chformal -assert -remove formal_basalt_top/c:ap_no_exokay
-prove_cold: select -assert-count 56 formal_basalt_top/t:$check r:FLAVOR=assert %i
 # prove_cold_exokay: ap_no_exokay with every helper (mramx: the response
 # table's memory buffer as flops, for ap_inv_resp), unmodified reset
-prove_cold_exokay: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_no_exokay formal_basalt_top/c:ap_inv_* %u %d
-prove_cold_exokay: select -assert-count 28 formal_basalt_top/t:$check r:FLAVOR=assert %i
+prove_cold_exokay: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_no_exokay formal_basalt_top/c:ap_inv_* %u formal_basalt_top/c:ap_sp_* %u %d
 p_proto_exokay: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_no_exokay %d
 p_proto_exokay: select -assert-count 1 formal_basalt_top/t:$check r:FLAVOR=assert %i
+
+# each unbounded task asserts how many properties it kept. FSPEC 1
+# (basalt_fws.vh defines BASALT_FSPEC) adds the nine ap_sp_* properties,
+# kept in every task as helpers like ap_inv_*, and drops ap_inv_nosp: +8
+--pycode-begin--
+fspec = '`define BASALT_FSPEC' in open('basalt_fws.vh').read()
+n0 = {'p_proto': 39, 'p_t3': 27, 'p_t5': 31, 'p_t2': 28, 'p_dev': 27, 'p_fence': 30, 'p_memr': 28, 'p_park': 27, 'p_verr': 27, 'prove_cold': 56, 'prove_cold_exokay': 28}
+if task in n0:
+    output("select -assert-count %d formal_basalt_top/t:$check r:FLAVOR=assert %%i" % (n0[task] + (8 if fspec else 0)))
+--pycode-end--
 
 [files]
 formal_basalt_top.sv

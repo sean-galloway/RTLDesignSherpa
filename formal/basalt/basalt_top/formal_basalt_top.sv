@@ -946,6 +946,14 @@ module formal_basalt_top (
             end
         end
     end
+    // a skipping MSHR's beats taken (TASK-006): the RTL counts none of them
+    // (r_m_beat stays the fill's count); the memory-read invariant does
+    logic [3:0] r_skb [2];
+    always_ff @(posedge clk)
+        for (int m = 0; m < 2; m++)
+            if (!aresetn) r_skb[m] <= '0;
+            else if (x_f_rvalid && x_f_rready && (x_f_rid == IW'(m)) && x_m_skip[m])
+                r_skb[m] <= x_f_rlast ? 4'd0 : r_skb[m] + 4'd1;
     wire [AW-1:0] w_mr_beat = f_beat(r_mr_addr[m_rid], r_mr_len[m_rid], r_mr_size[m_rid],
                                      r_mr_burst[m_rid], r_mr_k[m_rid]);
 
@@ -1096,14 +1104,17 @@ module formal_basalt_top (
 
     // each MSHR's own victim (MAS 2.4: the fill AR is offered once its
     // victim is copied): g_mv -- the victim entry still holds this MSHR's
-    // victim; g_mvc -- that victim has been copied (or there was none)
+    // victim; g_mvc -- that victim has been copied (or there was none).
+    // Both start when the MSHR becomes an owner: its allocation, or the
+    // verdict that adopts a reserved MSHR (TASK-006: busy rises at the pick,
+    // before the verdict has chosen a victim)
     logic [1:0] r_mb_d, g_mv, g_mvc;
     always_ff @(posedge clk) begin
-        r_mb_d <= aresetn ? x_m_busy : 2'b00;
+        r_mb_d <= aresetn ? x_m_own : 2'b00;
         for (int m = 0; m < 2; m++)
             if (!aresetn) begin
                 g_mv[m] <= 1'b0; g_mvc[m] <= 1'b1;
-            end else if (x_m_busy[m] && !r_mb_d[m]) begin
+            end else if (x_m_own[m] && !r_mb_d[m]) begin
                 g_mv[m]  <= x_m_vh[m];
                 g_mvc[m] <= !x_m_vh[m];
             end else begin
@@ -1866,7 +1877,7 @@ module formal_basalt_top (
             logic [8:0] base, len;
             logic [3:0] jn;
             own  = (i < 2) ? (x_m_busy[i] && (x_m_ar[i] || x_m_skip[i]) && !x_m_inv[i]) : (x_rs_st == 2'd3);
-            base = (i < 2) ? 9'(x_m_beat[i]) : x_rt_mcnt[x_rs_ent];
+            base = (i < 2) ? (x_m_skip[i] ? 9'(r_skb[i]) : 9'(x_m_beat[i])) : x_rt_mcnt[x_rs_ent];
             len  = (i < 2) ? 9'd7 : 9'(x_rt_len[x_rs_ent]);
             jn = '0;
             if (own) begin
@@ -2358,7 +2369,10 @@ module formal_basalt_top (
         // MAS 2.4 / 5.2: a fill AR is never issued before ITS victim is
         // copied (with one victim entry the entry may already hold the next
         // eviction's line; that is not this fill's victim)
-        if (m_ar_hs && (m_arid < 2'd2) && x_m_vh[m_arid[0]])
+        // (TASK-006: not the early burst of a skipping MSHR, whose
+        // speculative AR can still be waiting at its verdict; it is
+        // discarded, and the fill's own AR follows the victim)
+        if (m_ar_hs && (m_arid < 2'd2) && x_m_vh[m_arid[0]] && !x_m_skip[m_arid[0]])
             ap_fill_ar_after_vic: assert(g_mvc[m_arid[0]]);
         // memory R: behind the house R skid, a fill beat waits only on the
         // write slot's array write; at the port (the skid's ready lags its
@@ -2379,6 +2393,14 @@ module formal_basalt_top (
         // reserved and dropping are exclusive, and both hold a busy MSHR
         ap_sp_excl: assert(((x_m_sp & x_m_drop) == 2'b00)
                            && (((x_m_sp | x_m_drop) & ~x_m_busy) == 2'b00));
+        // a reserved or dropping MSHR has no victim and no error state: the
+        // reservation clears them and the drop does not set them
+        ap_sp_novh: assert(((x_m_sp | x_m_drop) & (x_m_vh | x_m_vd | x_m_inv)) == 2'b00);
+        // a skipping MSHR has taken no fill beat yet, and its skipped beats
+        // taken are fewer than a burst
+        ap_sp_skb:  assert(((x_m_skip[0] || (r_skb[0] == 4'd0)) && (x_m_skip[1] || (r_skb[1] == 4'd0)))
+                           && (!x_m_skip[0] || ((x_m_beat[0] == '0) && (r_skb[0] < 4'd8)))
+                           && (!x_m_skip[1] || ((x_m_beat[1] == '0) && (r_skb[1] < 4'd8))));
         // a dropped or skipped burst's beat is taken at once and written nowhere
         if (x_f_rvalid && (x_f_rid < 2'd2) && (x_m_drop[x_f_rid[0]] || x_m_skip[x_f_rid[0]]))
             ap_sp_drop_take: assert(x_f_rready && !(x_da_en && !x_gnt_ws));

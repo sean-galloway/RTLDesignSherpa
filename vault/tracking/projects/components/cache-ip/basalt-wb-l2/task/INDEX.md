@@ -13,8 +13,8 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 3 | in progress right now |
-| [closed/](closed/) | 3 | done (kept for history) |
+| [active/](active/) | 2 | in progress right now |
+| [closed/](closed/) | 4 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -24,13 +24,13 @@ by construction rather than by discipline.
 
 ## Active
 
-- **TASK-006** ([page](active/TASK-006.md)) — investigate a memory AR issued in parallel with the lookup, to hide the 4 lookup cycles in front of every read miss (rd2 1m d4 counter 1.277x the bypass; first projected about 1.17x). Stale data against victims and write slots, Device gating, the memory ID, early beats, the cost on hits, merges, T3; measure, then recommend. Filed and started 2026-12-09 when TASK-005 closed. Step 1: a pick AR starts 3 cycles ahead at every memory delay (basalt's own part constant at 10); projected rd2 1m d4 counter about 1.19x.
-
 - **TASK-001** ([page](active/TASK-001.md)) — basalt v1, the memory-side write-back L2 per the D rulings (PRD v0.4, 2026-12-01): RTL, standalone transparency test, D9 observer, cache_sim parity, formal, onyx pair-rig, the Genesys2 reference rig with a latency stage and the Nexys A7 with granite. Done when PRD criteria 1-6 hold. Filed and started 2026-12-02; steps 1-5 done (RTL core and transparency test, D9 observer, cache_sim parity, formal, onyx pair rig).
 
 - **TASK-002** ([page](active/TASK-002.md)) — cache-ip board work moves to the Genesys2 with gabbro DDR3: basalt at an EXT_AXI insertion point in gabbro's rig, a gabbro 1x4 bridge, 64-bit engines geared by gabbro. Filed 2026-12-04; started 2026-12-05.
 
 ## Closed
+
+- **TASK-006** ([page](closed/TASK-006.md)) — a memory AR issued in parallel with the lookup, to hide the 4 lookup cycles in front of every read miss. Filed and started 2026-12-09 when TASK-005 closed. Closed 2026-12-10, taken: SPEC_EN 1 and cfg_spec_mode 1 (predicted, victim-filtered) are the defaults. On the Genesys2 board rd2 drops 4-6% (1m d4 counter 1.277x -> 1.228x the bypass) with no wasted read, and rd1 is never slower. Builds close 100 MHz on the Genesys2 and 75 MHz on the Nexys A7, for about +270 LUT. The skip path is proved by k-induction (12/12 unbounded at FSPEC 1).
 
 - **TASK-005** ([page](closed/TASK-005.md)) — over-capacity read misses vs the bypass. Filed and started 2026-12-07 from TASK-004. Closed 2026-12-09: (a)+(b) taken (miss AR to first R 14 -> 12); on the board with gabbro's fast-read release fix, rd2 1.277x the bypass at 1m d4 counter and 1.375x on fixed rows, rd1 fixed rows faster than before the task. (c)-(f) not taken; the lookup itself goes to TASK-006.
 
