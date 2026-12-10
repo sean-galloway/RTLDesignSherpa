@@ -1,0 +1,5 @@
+clk200                                   setup      n/a  hold      n/a  uncertainty_setup 
+w_clkfb_i                                setup      n/a  hold      n/a  uncertainty_setup 
+w_sys4x_i                                setup           hold           uncertainty_setup 
+w_sys_i                                  setup    0.682  hold    0.023  uncertainty_setup 
+w_idelay_i                               setup      n/a  hold      n/a  uncertainty_setup 

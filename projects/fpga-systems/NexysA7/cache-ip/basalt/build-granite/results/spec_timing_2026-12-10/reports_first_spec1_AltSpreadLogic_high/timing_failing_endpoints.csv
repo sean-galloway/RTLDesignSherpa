@@ -1,0 +1,8 @@
+slack_ns,levels,startpoint,endpoint
+-0.221,15,u_client/u_l2/u_victim/r_way_reg[1][1]/C,u_client/u_l2/u_ctrl/r_ws_go_reg[1]/D
+-0.208,15,u_client/u_l2/u_victim/r_way_reg[1][1]/C,u_client/u_l2/u_ctrl/r_ws_go_reg[0]/D
+-0.150,14,u_client/u_l2/u_ctrl/r_c_mset_reg[4]/C,u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[0][1]/D
+-0.116,15,u_client/u_l2/u_ctrl/r_m_sp_reg[6]/C,u_client/u_l2/u_ctrl/r_rs_st_reg[1]/D
+-0.062,13,u_client/u_l2/u_rtab/r_wv_reg[2][0]/C,u_client/u_l2/u_ctrl/r_m_busy_reg[5]/D
+-0.016,14,u_client/u_l2/u_rtab/r_wv_reg[2][0]/C,u_client/u_l2/u_ctrl/r_m_busy_reg[7]/D
+-0.013,15,u_client/u_l2/u_ctrl/r_m_sp_reg[6]/C,u_client/u_l2/u_ctrl/r_rs_st_reg[0]/D

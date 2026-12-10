@@ -1,0 +1,135 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec 10 01:11:15 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /mnt/data/github/RTLDesignSherpa-basalt-spg0/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/timing_worst.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[12]/D
+                                                              1.103         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[10]/D
+                                                              1.109         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[13]/D
+                                                              1.121         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[11]/D
+                                                              1.127         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_ar_side_fifo/write_pointer_inst/counter_bin_curr_reg[0]/CLR
+                                                              1.137         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[14]/D
+                                                              1.158         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[14]/D
+                                                              1.162         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/r_fwd_reg[3]/CLR
+                                                              1.168         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/r_fwd_reg[4]/CLR
+                                                              1.168         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/r_fwd_reg[5]/CLR
+                                                              1.168         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_ar_side_fifo/read_pointer_inst/counter_bin_curr_reg[3]/CLR
+                                                              1.170         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_ar_side_fifo/write_pointer_inst/counter_bin_curr_reg[3]/CLR
+                                                              1.170         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[15]/D
+                                                              1.176         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[15]/D
+                                                              1.176         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[8]/D
+                                                              1.184         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[22]/D
+                                                              1.187         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[20]/D
+                                                              1.189         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[6]/D
+                                                              1.191         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[18]/D
+                                                              1.194         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[16]/D
+                                                              1.196         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_ar_side_fifo/read_pointer_inst/counter_bin_curr_reg[0]/CLR
+                                                              1.197         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_ar_side_fifo/read_pointer_inst/counter_bin_curr_reg[1]/CLR
+                                                              1.197         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_ar_side_fifo/read_pointer_inst/counter_bin_curr_reg[2]/CLR
+                                                              1.197         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[9]/D
+                                                              1.198         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[8]/D
+                                                              1.199         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[23]/D
+                                                              1.201         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_order_fifo/write_pointer_inst/counter_bin_curr_reg[0]/CLR
+                                                              1.202         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_order_fifo/write_pointer_inst/counter_bin_curr_reg[1]/CLR
+                                                              1.202         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[26]/D
+                                                              1.205         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[7]/D
+                                                              1.206         
+u_harness/u_macro/u_ctrl/u_core/g_fifo_store.u_fifo_store/rd_head_o_reg[1][vld]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_act_reg[21]/D
+                                                              1.207         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_order_fifo/read_pointer_inst/counter_bin_curr_reg[2]/CLR
+                                                              1.214         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_order_fifo/read_pointer_inst/counter_bin_curr_reg[1]/CLR
+                                                              1.247         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_order_fifo/read_pointer_inst/counter_bin_curr_reg[6]/CLR
+                                                              1.247         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/u_order_fifo/read_pointer_inst/counter_bin_curr_reg[0]/CLR
+                                                              1.286         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[1].u_rd_engine/r_t_vld_reg[4]/CLR
+                                                              1.291         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[1].u_rd_engine/r_t_vld_reg[6]/CLR
+                                                              1.291         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[1].u_rd_engine/r_t_vld_reg[0]/CLR
+                                                              1.293         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[1].u_rd_engine/r_t_vld_reg[1]/CLR
+                                                              1.293         
+u_harness/u_macro/u_ctrl/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_intake/r_fwd_reg[6]/CLR
+                                                              1.340         
+
+
+

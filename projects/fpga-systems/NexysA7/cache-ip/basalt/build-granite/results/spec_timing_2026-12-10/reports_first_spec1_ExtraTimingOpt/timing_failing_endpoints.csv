@@ -1,0 +1,4 @@
+slack_ns,levels,startpoint,endpoint
+-0.025,15,u_client/u_l2/u_ctrl/r_m_drop_reg[6]/C,u_client/u_l2/u_ctrl/r_ws_go_reg[1]/D
+-0.018,15,u_client/u_l2/u_ctrl/r_m_drop_reg[6]/C,u_client/u_l2/u_ctrl/r_ws_go_reg[0]/D
+-0.010,15,u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[0][1]/C,u_client/u_l2/u_ctrl/r_m_ar_reg[2]/D
