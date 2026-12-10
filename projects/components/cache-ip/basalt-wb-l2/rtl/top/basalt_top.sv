@@ -41,6 +41,9 @@
 //   USE_MONITOR    -- build the D9 MonBus observer (basalt_monlite); the
 //                     counters are always built
 //   MON_OUT_DEPTH  -- the observer's output queue depth
+//   SPEC_EN        -- 1 builds the speculative memory AR at the lookup's pick
+//                     (basalt TASK-006; cfg_spec_mode selects it at run time);
+//                     0 (default) builds none of it and ignores cfg_spec_mode
 //==============================================================================
 
 module basalt_top
@@ -63,6 +66,7 @@ module basalt_top
     parameter int RD_INFLIGHT    = MSHR_COUNT + 4,
     parameter int USE_MONITOR    = 1,
     parameter int MON_OUT_DEPTH  = 16,
+    parameter int SPEC_EN        = 0,
     localparam int AW     = ADDR_WIDTH,
     localparam int DW     = BUS_WIDTH,
     localparam int IW     = AXI_ID_WIDTH,
@@ -191,6 +195,10 @@ module basalt_top
     input  logic            mon_cfg_addr_win_enable,
     input  logic [AW-1:0]   mon_cfg_addr_win_low,
     input  logic [AW-1:0]   mon_cfg_addr_win_high,
+
+    // the speculative memory AR (SPEC_EN; basalt TASK-006): 0 off, 1 a miss
+    // among the last four read verdicts, 2 or 3 always. Static configuration.
+    input  logic [1:0]      cfg_spec_mode,
 
     // counters (MAS 4.2)
     input  logic            cnt_clear,
@@ -351,7 +359,8 @@ module basalt_top
 
     basalt_ctrl #(
         .AW(AW), .IW(IW), .UW(UW), .DW(DW), .SETS(SETS), .WAYS(WAYS),
-        .M(M), .V(V), .WS(WR_SLOTS), .NR(NR), .SLOT_PICK_T(SLOT_PICK_T)
+        .M(M), .V(V), .WS(WR_SLOTS), .NR(NR), .SLOT_PICK_T(SLOT_PICK_T),
+        .SPEC_EN(SPEC_EN)
     ) u_ctrl (
         .clk(aclk), .rst_n(aresetn),
         .s_axi_awid, .s_axi_awaddr, .s_axi_awlen, .s_axi_awsize, .s_axi_awburst,
@@ -389,7 +398,8 @@ module basalt_top
         .ev_mem_rd_o(ev_mem_rd), .mshr_busy_o(mshr_busy),
         .ev_line_o(ev_line), .ev_aux_o(ev_aux), .ev_whole_o(ev_whole), .ev_write_o(ev_write),
         .ev_ep_o(ev_ep), .ev_dirty_o(ev_dirty), .ev_fill_o(ev_fill),
-        .ev_fill_line_o(ev_fill_line), .ev_fill_id_o(ev_fill_id)
+        .ev_fill_line_o(ev_fill_line), .ev_fill_id_o(ev_fill_id),
+        .cfg_spec_mode_i(cfg_spec_mode)
     );
 
     basalt_tag_array #(.SETS(SETS), .WAYS(WAYS), .TAG_W(TAG_W)) u_tags (

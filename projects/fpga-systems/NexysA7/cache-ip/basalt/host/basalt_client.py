@@ -60,6 +60,24 @@ class BasaltClient(Device):
         self.write("CTRL", rmw=True, cache_ovr_en=1 if override else 0,
                    cache_ovr=value & 0xF)
 
+    SPEC_MODE_RESET = 1
+
+    def spec_built(self) -> bool:
+        """basalt's speculative memory AR is in this bitstream (GEOM2.spec_en;
+        TASK-006)."""
+        return bool(self.field("GEOM2", "spec_en", self.read("GEOM2")))
+
+    def set_spec_mode(self, mode: int) -> None:
+        """CTRL.spec_mode: 0 off, 1 predicted (reset), 2 always. Set it with
+        basalt idle; restore SPEC_MODE_RESET afterwards so a later register
+        walk on the same programming finds the reset value."""
+        if mode not in (0, 1, 2, 3):
+            raise ValueError(f"spec_mode {mode}: 0 off, 1 predicted, 2 or 3 always")
+        self.write("CTRL", rmw=True, spec_mode=mode)
+
+    def spec_mode(self) -> int:
+        return self.field("CTRL", "spec_mode", self.read("CTRL"))
+
     def clear(self) -> None:
         self.write("CNT_CLEAR", clear=1)
 

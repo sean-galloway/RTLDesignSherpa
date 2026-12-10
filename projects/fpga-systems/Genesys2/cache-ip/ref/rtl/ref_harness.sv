@@ -1998,6 +1998,7 @@ module ref_harness
                 .mon_cfg_error_mask(l2_mon_mask[31:16]),
                 .mon_cfg_addr_win_low(ADDR_WIDTH'(onyx_mon_win_low)),
                 .mon_cfg_addr_win_high(ADDR_WIDTH'(onyx_mon_win_high)),
+                .cfg_spec_mode(2'd0),   // SPEC_EN 0 here (basalt TASK-006)
                 .cnt_clear(hcsr_ctrl[0]),
                 .cnt_rd_hit(l2c[0]), .cnt_rd_miss(l2c[1]), .cnt_wr_alloc(l2c[2]), .cnt_wr_hit(l2c[3]),
                 .cnt_wr_merge(l2c[4]), .cnt_pass_rd(l2c[5]), .cnt_pass_wr(l2c[6]), .cnt_evict_dev(l2c[7]),

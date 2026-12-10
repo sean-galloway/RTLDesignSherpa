@@ -14,7 +14,10 @@ Cells: onyx's two geometries, crossed with basalt configurations --
   blk   2 KiB / 2 ways, MSHR 1 (the blocking configuration)
   mid   32 KiB / 4 ways, MSHR 8, VICTIM 2
   dflt  128 KiB / 8 ways, MSHR 8, VICTIM 2 (the PRD default)
-gate: tiny; func: tiny, blk, mid; full: all four, plus onyx's L1 knob sweep
+and with basalt's speculative memory AR built (SPEC_EN, basalt TASK-006) at
+cfg_spec_mode 1 (predicted) or 2 (always): mid_sp1, tiny_sp2, dflt_sp1,
+blk_sp2.
+gate: tiny; func: tiny, blk, mid, mid_sp1, tiny_sp2; full: all of them, plus onyx's L1 knob sweep
 (MSHR {2,16} x VICTIM {1,4} x {LRU, FIFO}, and the two interior samples at
 the larger geometry) against tiny.
 """
@@ -47,14 +50,18 @@ HARNESS = 'projects/components/cache-ip/onyx-ace-ccu/dv/tb/onyx_pair_rig_tb.sv'
 
 GEOMS = [(16, 2), (128, 4)]                       # onyx's rig geometries, 64 B / 64-bit
 L1_DEFAULT = (8, 2, 0)                            # onyx's default knob cell
-L2_CFGS = {                                       # name: (CACHE_KB, WAYS, MSHR, VICTIM)
-    'tiny': (2, 2, 2, 1),
-    'blk':  (2, 2, 1, 1),
-    'mid':  (32, 4, 8, 2),
-    'dflt': (128, 8, 8, 2),
+L2_CFGS = {                                       # name: (CACHE_KB, WAYS, MSHR, VICTIM, spec mode)
+    'tiny': (2, 2, 2, 1, 0),
+    'blk':  (2, 2, 1, 1, 0),
+    'mid':  (32, 4, 8, 2, 0),
+    'dflt': (128, 8, 8, 2, 0),
+    'mid_sp1':  (32, 4, 8, 2, 1),
+    'tiny_sp2': (2, 2, 2, 1, 2),
+    'dflt_sp1': (128, 8, 8, 2, 1),
+    'blk_sp2':  (2, 2, 1, 1, 2),
 }
-LEVEL_L2 = {'gate': ('tiny',), 'func': ('tiny', 'blk', 'mid'),
-            'full': ('tiny', 'blk', 'mid', 'dflt')}
+LEVEL_L2 = {'gate': ('tiny',), 'func': ('tiny', 'blk', 'mid', 'mid_sp1', 'tiny_sp2'),
+            'full': ('tiny', 'blk', 'mid', 'dflt', 'mid_sp1', 'tiny_sp2', 'dflt_sp1', 'blk_sp2')}
 L1_CORNERS = [(m, v, r) for r in (0, 2) for m in (2, 16) for v in (1, 4)]
 L1_INTERIOR = [(4, 2, 0), (8, 2, 2)]
 
@@ -90,7 +97,7 @@ def _id(c):
 @pytest.mark.parametrize("cell", _cells(), ids=[_id(c) for c in _cells()])
 def test_basalt_onyx_rig(request, cell):
     sets, ways, (mshr, victim, repl), l2, test_level = cell
-    l2_kb, l2_ways, l2_mshr, l2_victim = L2_CFGS[l2]
+    l2_kb, l2_ways, l2_mshr, l2_victim, l2_spec = L2_CFGS[l2]
     module, repo_root, tests_dir, log_dir, rtl_dict = get_paths({})
 
     verilog_sources, includes = [], []
@@ -116,6 +123,7 @@ def test_basalt_onyx_rig(request, cell):
         'VICTIM_DEPTH': str(victim), 'REPL_POLICY': str(repl), 'MEM_DEPTH': str(mem_depth),
         'L2_SEL': '1', 'L2_CACHE_KB': str(l2_kb), 'L2_WAYS': str(l2_ways),
         'L2_MSHR': str(l2_mshr), 'L2_VICTIM': str(l2_victim),
+        'L2_SPEC_EN': '1' if l2_spec else '0', 'L2_SPEC_MODE': str(l2_spec),
     }
     extra_env = level_env(test_level, SETS=sets, WAYS=ways, LINE_BYTES=line_bytes,
                           BUS_WIDTH=bus_width, USE_MONITOR='1', MSHR_COUNT=mshr,

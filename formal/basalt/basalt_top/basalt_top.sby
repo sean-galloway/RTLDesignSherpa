@@ -27,6 +27,33 @@ init
 
 [options]
 # --- unbounded results (begin) ---
+# 2026-12-09, basalt TASK-006 step 3 (the speculative memory AR, SPEC_EN;
+# built 0 here: FSPEC 0). The harness gained the owner view x_m_own (busy and
+# neither reserved nor dropping) in place of x_m_busy wherever a property or
+# helper means "owns the line", and ap_inv_nosp (FSPEC 0 only): induction
+# began with the never-set sp / drop registers set and failed ap_inv_tag /
+# ap_inv_fst until it was added. Flat md5 195d24aa, harness md5 db673933,
+# basalt_fws.vh md5 75e185e2. One invocation, fresh task dirs.
+#   p_proto           PROVED k-ind   459 s  rc=0
+#   p_proto_exokay    PROVED abc pdr  57 s  rc=0   (warm)
+#   p_t3              PROVED k-ind   436 s  rc=0
+#   p_t5              PROVED k-ind   437 s  rc=0
+#   p_t2              PROVED k-ind   472 s  rc=0
+#   p_dev             PROVED k-ind   474 s  rc=0
+#   p_fence           PROVED k-ind   462 s  rc=0
+#   p_memr            PROVED k-ind   448 s  rc=0
+#   p_park            PROVED k-ind   475 s  rc=0
+#   p_verr            PROVED k-ind   468 s  rc=0
+#   prove_cold        PROVED k-ind   393 s  rc=0
+#   prove_cold_exokay PROVED k-ind   440 s  rc=0
+# FSPEC 1 (SPEC_EN 1, cfg_spec_mode anyconst): bounded only so far, in a
+# scratch copy (the committed flat stays FSPEC 0) -- every property at once
+# from the warm start (a task with no group pruning), BMC depth 24, and the
+# cover task at depth 30: cp_sp_res step 7, cp_sp_adopt 9, cp_sp_drop 10,
+# cp_sp_dbeat 11. Results in TASK-006. The ap_sp_* properties and the
+# speculation covers are under BASALT_FSPEC.
+# Previous (TASK-005, below).
+#
 # 2026-12-08, basalt TASK-005 (a fill's AR leaves the cycle after its
 # verdict: r_m_vd set at allocation when the victim is clean and the way is
 # not fenced, and the allocating fill is an AR candidate in its verdict
@@ -251,7 +278,7 @@ hierarchy -top basalt_top
 proc
 flatten
 # plain wires are exposed straight after flatten: a register a mutant leaves dead would be swept by the memory passes
-expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_lk_ws basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line basalt_top/b_addr basalt_top/u_victim.r_ce_act basalt_top/u_victim.r_ce_cap basalt_top/u_victim.r_ce_k basalt_top/u_victim.r_ce_cap_k
+expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/u_ctrl.r_m_sp basalt_top/u_ctrl.r_m_drop basalt_top/u_ctrl.r_lk_sp basalt_top/u_ctrl.r_lk_sm basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_lk_ws basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line basalt_top/b_addr basalt_top/u_victim.r_ce_act basalt_top/u_victim.r_ce_cap basalt_top/u_victim.r_ce_k basalt_top/u_victim.r_ce_cap_k
 # the helper invariants (ind tasks) read further internals
 ind: expose basalt_top/u_cnt.r_ev basalt_top/u_ctrl.r_init_set basalt_top/u_ctrl.r_wp_prio basalt_top/u_rtab.u_ar_skid.r_data_count basalt_top/u_rtab.u_ar_skid.rd_valid basalt_top/u_rtab.u_ar_skid.wr_ready basalt_top/u_rtab.u_r_skid.r_data_count basalt_top/u_rtab.u_r_skid.rd_valid basalt_top/u_rtab.u_r_skid.wr_ready basalt_top/u_mrd.ar_channel.r_data_count basalt_top/u_mrd.ar_channel.rd_valid basalt_top/u_mrd.ar_channel.wr_ready basalt_top/u_mrd.r_channel.r_data_count basalt_top/u_mrd.r_channel.rd_valid basalt_top/u_mrd.r_channel.wr_ready basalt_top/u_mwr.aw_channel.r_data_count basalt_top/u_mwr.aw_channel.rd_valid basalt_top/u_mwr.aw_channel.wr_ready basalt_top/u_mwr.w_channel.r_data_count basalt_top/u_mwr.w_channel.rd_valid basalt_top/u_mwr.w_channel.wr_ready basalt_top/u_mwr.b_channel.r_data_count basalt_top/u_mwr.b_channel.rd_valid basalt_top/u_mwr.b_channel.wr_ready basalt_top/u_ctrl.r_rt_ptr basalt_top/u_ctrl.r_rt_ovt basalt_top/u_ctrl.r_ar_vld basalt_top/u_ctrl.r_ar_pass basalt_top/u_ctrl.r_ar_m basalt_top/u_ctrl.r_m_inv basalt_top/u_ctrl.r_wa basalt_top/u_ctrl.r_ww basalt_top/u_ctrl.r_wd basalt_top/u_ctrl.r_wb basalt_top/u_ctrl.r_w_lastin basalt_top/u_victim.r_sq basalt_top/u_victim.r_sq_pass basalt_top/u_victim.r_sq_e basalt_top/u_victim.r_wr basalt_top/u_victim.r_cp basalt_top/u_victim.r_dr basalt_top/u_victim.r_cpp basalt_top/u_victim.r_wq_v basalt_top/u_victim.r_wq_pass basalt_top/u_victim.r_wq_e basalt_top/u_ctrl.u_wbuf.r_wr_ptr_bin basalt_top/u_ctrl.u_wbuf.r_rd_ptr_bin basalt_top/u_ctrl.u_wbuf.fifo_control_inst.wr_full basalt_top/u_ctrl.u_wbuf.fifo_control_inst.rd_empty basalt_top/u_ctrl.w_wf_pop basalt_top/u_ctrl.r_ws_ep basalt_top/u_ctrl.r_ws_whole basalt_top/u_rtab.r_s2_v basalt_top/u_rtab.r_s2_e basalt_top/u_rtab.r_s2_last basalt_top/u_ctrl.r_lk_c basalt_top/u_ctrl.r_lk_e basalt_top/u_rtab.r_rp_act basalt_top/u_rtab.r_pass basalt_top/u_rtab.r_mcnt* basalt_top/u_ctrl.r_rs_ent basalt_top/u_rtab.r_rp_e basalt_top/u_rtab.r_act basalt_top/u_rtab.r_done basalt_top/u_rtab.u_ar_skid.r_data* basalt_top/u_rtab.u_r_skid.r_data* basalt_top/u_ctrl.r_c_rvw basalt_top/u_ctrl.r_c_meq basalt_top/u_ctrl.r_c_mset basalt_top/u_ctrl.r_c_veq basalt_top/u_ctrl.r_c_vset basalt_top/u_ctrl.r_c_inws basalt_top/u_ctrl.r_c_wsset basalt_top/u_ctrl.r_c_ovws_rt basalt_top/u_ctrl.r_c_inrs basalt_top/u_ctrl.r_c_ovws_rs basalt_top/u_ctrl.r_c_ovws_ws basalt_top/u_ctrl.r_c_hit basalt_top/u_ctrl.r_c_hdirty basalt_top/u_ctrl.r_c_hway basalt_top/u_ctrl.r_c_tv basalt_top/u_ctrl.r_c_td basalt_top/u_ctrl.r_c_tags basalt_top/u_ctrl.r_c_cls basalt_top/u_ctrl.r_c_lo basalt_top/u_ctrl.r_c_hi basalt_top/u_ctrl.r_m_vd basalt_top/u_ctrl.r_ws_vh basalt_top/u_ctrl.r_ws_go basalt_top/u_ctrl.r_rs_cur basalt_top/u_ctrl.r_rs_wt basalt_top/u_tags.gen_way[*].r_q basalt_top/u_ctrl.r_ws_cur* basalt_top/u_ctrl.r_ws_way* basalt_top/u_ctrl.r_ws_vi* basalt_top/u_rtab.r_src_hit basalt_top/u_rtab.r_hs basalt_top/u_rtab.r_he_act basalt_top/u_rtab.r_he_e basalt_top/u_rtab.r_he_k basalt_top/u_rtab.r_he_cap basalt_top/u_rtab.r_he_cap_e basalt_top/u_rtab.r_he_cap_k basalt_top/u_rtab.r_he_cap_last basalt_top/u_rtab.r_hcnt* basalt_top/u_ctrl.r_m_beat* basalt_top/u_ctrl.r_m_err basalt_top/u_rtab.r_wd*
 # Small register arrays become flops (the smt2 backend sees a false logic
@@ -312,32 +339,32 @@ p_verr_bmc: select -assert-count 1 formal_basalt_top/t:$check r:FLAVOR=assert %i
 # unbounded tasks: each keeps its own properties plus every helper
 # invariant (ap_inv_*), which k-induction proves together with them
 p_proto: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_mem_arid formal_basalt_top/c:ap_mem_ar_one %u formal_basalt_top/c:ap_mem_awid %u formal_basalt_top/c:ap_mem_aw_one %u formal_basalt_top/c:ap_one_write %u formal_basalt_top/c:ap_b_after_w %u formal_basalt_top/c:ap_bid %u formal_basalt_top/c:ap_rid_out %u formal_basalt_top/c:ap_r_stable %u formal_basalt_top/c:ap_b_stable %u formal_basalt_top/c:ap_mar_stable %u formal_basalt_top/c:ap_maw_stable %u formal_basalt_top/c:ap_mw_stable %u formal_basalt_top/c:ap_inv_* %u %d
-p_proto: select -assert-count 38 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_proto: select -assert-count 39 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_t3: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t3_order formal_basalt_top/c:ap_inv_* %u %d
-p_t3: select -assert-count 26 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_t3: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_t5: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t5_mm formal_basalt_top/c:ap_t5_mv %u formal_basalt_top/c:ap_t5_wsrs %u formal_basalt_top/c:ap_t5_ww %u formal_basalt_top/c:ap_t5_alloc %u formal_basalt_top/c:ap_inv_* %u %d
-p_t5: select -assert-count 30 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_t5: select -assert-count 31 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_t2: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_t2_dirty formal_basalt_top/c:ap_t2_rsv %u formal_basalt_top/c:ap_inv_* %u %d
-p_t2: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_t2: select -assert-count 28 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_dev: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_dev_endpoint formal_basalt_top/c:ap_inv_* %u %d
-p_dev: select -assert-count 26 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_dev: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_fence: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_fence formal_basalt_top/c:ap_fill_after_vic %u formal_basalt_top/c:ap_fill_ar_after_vic %u formal_basalt_top/c:ap_wr_after_vic %u formal_basalt_top/c:ap_inv_* %u %d
-p_fence: select -assert-count 29 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_fence: select -assert-count 30 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_memr: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_mem_r_why formal_basalt_top/c:ap_mem_r_free %u formal_basalt_top/c:ap_inv_* %u %d
-p_memr: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_memr: select -assert-count 28 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_park: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_park_ovt formal_basalt_top/c:ap_inv_* %u %d
-p_park: select -assert-count 26 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_park: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_verr: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_vict_err formal_basalt_top/c:ap_inv_* %u %d
-p_verr: select -assert-count 26 formal_basalt_top/t:$check r:FLAVOR=assert %i
+p_verr: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
 # ap_no_exokay reads the response table's memory buffer; abc pdr proves it
 # prove_cold: every control property except ap_no_exokay (its own task),
 # with every helper, on the unmodified reset (requests during the sweep)
 prove_cold: chformal -assert -remove formal_basalt_top/c:ap_no_exokay
-prove_cold: select -assert-count 55 formal_basalt_top/t:$check r:FLAVOR=assert %i
+prove_cold: select -assert-count 56 formal_basalt_top/t:$check r:FLAVOR=assert %i
 # prove_cold_exokay: ap_no_exokay with every helper (mramx: the response
 # table's memory buffer as flops, for ap_inv_resp), unmodified reset
 prove_cold_exokay: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_no_exokay formal_basalt_top/c:ap_inv_* %u %d
-prove_cold_exokay: select -assert-count 27 formal_basalt_top/t:$check r:FLAVOR=assert %i
+prove_cold_exokay: select -assert-count 28 formal_basalt_top/t:$check r:FLAVOR=assert %i
 p_proto_exokay: chformal -assert -remove formal_basalt_top/c:ap_* formal_basalt_top/c:ap_no_exokay %d
 p_proto_exokay: select -assert-count 1 formal_basalt_top/t:$check r:FLAVOR=assert %i
 

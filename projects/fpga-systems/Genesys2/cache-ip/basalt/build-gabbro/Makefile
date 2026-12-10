@@ -91,7 +91,7 @@ LINT_GENERICS += -GCLK_HZ=$(SYS_CLK_HZ) -GAXI_DATA_WIDTH=$(BASALT_AXI_DATA_WIDTH
 # any of them set is a different bitstream: give it its own results directory.
 #   make bitstream BASALT_VICTIM_DEPTH=4
 BASALT_GEOM_VARS := BASALT_CACHE_KB BASALT_WAYS BASALT_MSHR_COUNT BASALT_VICTIM_DEPTH \
-                    BASALT_WR_SLOTS
+                    BASALT_WR_SLOTS BASALT_SPEC_EN
 export $(BASALT_GEOM_VARS)
 LINT_DEFINES += $(foreach v,$(BASALT_GEOM_VARS),$(if $($(v)),+define+$(v)=$($(v))))
 

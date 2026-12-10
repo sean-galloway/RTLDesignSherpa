@@ -49,6 +49,12 @@
 //                     the host flushes basalt.
 //                     Request a change with the engines idle and basalt
 //                     flushed; STATUS shows when it took effect.
+//                     [13:12] spec_mode (reset 1): basalt's cfg_spec_mode,
+//                     the speculative memory AR at the lookup's pick (basalt
+//                     TASK-006): 0 off, 1 predicted (a miss among the last
+//                     four read verdicts), 2 or 3 always. Acts only in a
+//                     BASALT_SPEC_EN build (GEOM2.spec_en); change it with
+//                     basalt idle.
 //   0x08 CNT_SEL  RW  [3:0] which basalt counter CNT reads (MAS 4.2 order:
 //                     rd_hit, rd_miss, wr_alloc, wr_hit, wr_merge, pass_rd,
 //                     pass_wr, evict_dev, mem_rd, mem_wr, mshr_full,
@@ -78,7 +84,7 @@
 //                     [1] freeze, a level (reset 0)
 //   0x40 GEOM     RO  basalt's build geometry: [31:20] CACHE_KB, [19:12]
 //                     WAYS, [11:6] MSHR_COUNT, [5:0] VICTIM_DEPTH
-//   0x44 GEOM2    RO  [3:0] WR_SLOTS
+//   0x44 GEOM2    RO  [3:0] WR_SLOTS, [4] SPEC_EN (the speculative AR is built)
 //   0x400-0x7FF TALLY_CNT  RO  monbus_tally_axil count port: bin n at
 //                     0x400 + 8n (N_PROFILE 16), UNEXPECTED at 0x480
 //   0x800-0xBFF TALLY_CFG  writes -> the tally's cfgw port, reads -> its cfgr
@@ -104,7 +110,8 @@ module granite_ext_client #(
     parameter int BASALT_WAYS         = 8,
     parameter int BASALT_MSHR_COUNT   = 8,
     parameter int BASALT_VICTIM_DEPTH = 2,
-    parameter int BASALT_WR_SLOTS     = 2
+    parameter int BASALT_WR_SLOTS     = 2,
+    parameter int BASALT_SPEC_EN      = 0
 ) (
     input  logic           aclk,
     input  logic           aresetn,
@@ -226,6 +233,7 @@ module granite_ext_client #(
     logic        r_l2_req, r_l2_en, r_cache_ovr_en, r_cnt_clear;
     logic [7:0]  w_eng_out_q, w_ctl_out_q;     // STATUS: transactions in flight
     logic [3:0]  r_cache_ovr, r_cnt_sel;
+    logic [1:0]  r_spec_mode;
     logic [31:0] r_mem_rd, r_mem_wr;
     logic [31:0] w_cnt [16];
     logic        w_wr;
@@ -254,6 +262,7 @@ module granite_ext_client #(
             r_l2_req       <= 1'b0;
             r_cache_ovr_en <= 1'b1;
             r_cache_ovr    <= 4'b1111;
+            r_spec_mode    <= 2'd1;
             r_cnt_sel      <= '0;
             r_cnt_clear    <= 1'b0;
         end else begin
@@ -263,7 +272,10 @@ module granite_ext_client #(
                     r_l2_req       <= s_apb_pwdata[0];
                     r_cache_ovr_en <= s_apb_pwdata[4];
                 end
-                if (s_apb_pstrb[1]) r_cache_ovr <= s_apb_pwdata[11:8];
+                if (s_apb_pstrb[1]) begin
+                    r_cache_ovr <= s_apb_pwdata[11:8];
+                    r_spec_mode <= s_apb_pwdata[13:12];
+                end
             end
             if (w_wr && (w_off == 12'h018) && s_apb_pstrb[0])
                 r_cnt_clear <= s_apb_pwdata[0];
@@ -309,7 +321,8 @@ module granite_ext_client #(
     always_comb begin
         case (w_off)
             12'h000: w_reg_rdata = ID_VALUE;
-            12'h004: w_reg_rdata = {20'b0, r_cache_ovr, 3'b0, r_cache_ovr_en, 3'b0, r_l2_req};
+            12'h004: w_reg_rdata = {18'b0, r_spec_mode, r_cache_ovr, 3'b0, r_cache_ovr_en,
+                                    3'b0, r_l2_req};
             12'h01C: w_reg_rdata = {8'b0, w_ctl_out_q, w_eng_out_q, 7'b0, r_l2_en};
             12'h008: w_reg_rdata = {28'b0, r_cnt_sel};
             12'h00C: w_reg_rdata = w_cnt[r_cnt_sel];
@@ -326,7 +339,7 @@ module granite_ext_client #(
             12'h03C: w_reg_rdata = {30'b0, r_tally_freeze, 1'b0};
             12'h040: w_reg_rdata = {12'(BASALT_CACHE_KB), 8'(BASALT_WAYS),
                                     6'(BASALT_MSHR_COUNT), 6'(BASALT_VICTIM_DEPTH)};
-            12'h044: w_reg_rdata = {28'b0, 4'(BASALT_WR_SLOTS)};
+            12'h044: w_reg_rdata = {27'b0, (BASALT_SPEC_EN != 0), 4'(BASALT_WR_SLOTS)};
             default: w_reg_rdata = 32'h0;
         endcase
     end
@@ -543,6 +556,7 @@ module granite_ext_client #(
         .MSHR_COUNT     (BASALT_MSHR_COUNT),
         .VICTIM_DEPTH   (BASALT_VICTIM_DEPTH),
         .WR_SLOTS       (BASALT_WR_SLOTS),
+        .SPEC_EN        (BASALT_SPEC_EN),
         .USE_MONITOR    (1)
     ) u_l2 (
         .aclk(aclk), .aresetn(aresetn),
@@ -576,6 +590,7 @@ module granite_ext_client #(
         .mon_cfg_error_mask(r_mon_error_mask),
         .mon_cfg_addr_win_enable(r_mon_win_enable), .mon_cfg_addr_win_low(r_mon_win_lo),
         .mon_cfg_addr_win_high(r_mon_win_hi),
+        .cfg_spec_mode(r_spec_mode),
         .cnt_clear(r_cnt_clear),
         .cnt_rd_hit(w_cnt[0]), .cnt_rd_miss(w_cnt[1]), .cnt_wr_alloc(w_cnt[2]), .cnt_wr_hit(w_cnt[3]),
         .cnt_wr_merge(w_cnt[4]), .cnt_pass_rd(w_cnt[5]), .cnt_pass_wr(w_cnt[6]), .cnt_evict_dev(w_cnt[7]),

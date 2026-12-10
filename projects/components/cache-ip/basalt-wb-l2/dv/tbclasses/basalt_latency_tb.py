@@ -82,6 +82,12 @@ LATENCY = {
 # (basalt TASK-006): 12 - 2 at the fast profile, and the same at any memory
 # delay, which test_basalt_latency_read_sweep checks.
 MISS_OWN = 10
+# the speculative AR's head start over the fill AR (TASK-006): both go through
+# the AR register and the master port's skid, so the head start is the
+# verdict + 1 less the pick + 1: 2 cycles. (Step 1 projected 3: it counted
+# the speculative AR at the pin a cycle after the pick, without the skid the
+# fill AR's time includes; the sweep measured 2 at every memory delay.)
+SPEC_HEAD = 2
 # The stream by write slots (basalt TASK-003); every one-at-a-time kind above
 # is the same at any slot count.
 STREAM_BY_SLOTS = {2: 175, 3: 140, 4: 140}

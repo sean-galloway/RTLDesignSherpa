@@ -147,6 +147,14 @@ module formal_basalt_top (
     logic [3:0] x_hset [3];
     logic       x_hway [3];
     logic [1:0] x_m_busy, x_m_vh, x_m_ar;
+    // speculation (SPEC_EN, basalt TASK-006): an MSHR reserved at a pick
+    // (sp) or holding a dropped read (drop) holds an ID and a read at
+    // memory but owns no line or way; x_m_own is the owner view. In a flat
+    // without SPEC_EN both are 0 and x_m_own is x_m_busy.
+    logic [1:0] x_m_sp, x_m_drop;
+    logic       x_lk_sp, x_lk_sm;
+    wire  [1:0] x_m_own = x_m_busy & ~x_m_sp & ~x_m_drop;
+    (* anyconst *) logic [1:0] f_spec_mode;
     logic [25:0] x_m_line [2];
     logic [3:0] x_m_set [2];
     logic       x_m_way [2];
@@ -304,7 +312,7 @@ module formal_basalt_top (
         .mon_cfg_enable(1'b0), .mon_cfg_perf_enable(1'b0), .mon_cfg_error_enable(1'b0),
         .mon_cfg_pkt_mask(16'd0), .mon_cfg_perf_mask(16'd0), .mon_cfg_error_mask(16'd0),
         .mon_cfg_addr_win_enable(1'b0), .mon_cfg_addr_win_low('0),
-        .mon_cfg_addr_win_high('0),
+        .mon_cfg_addr_win_high('0), .cfg_spec_mode(f_spec_mode),
         .cnt_clear(1'b0),
         .cnt_rd_hit(), .cnt_rd_miss(), .cnt_wr_alloc(), .cnt_wr_hit(), .cnt_wr_merge(),
         .cnt_pass_rd(), .cnt_pass_wr(), .cnt_evict_dev(), .cnt_mem_rd(), .cnt_mem_wr(),
@@ -321,6 +329,8 @@ module formal_basalt_top (
         .\u_rtab.r_hset[0] (x_hset[0]), .\u_rtab.r_hset[1] (x_hset[1]), .\u_rtab.r_hset[2] (x_hset[2]),
         .\u_rtab.r_hway[0] (x_hway[0]), .\u_rtab.r_hway[1] (x_hway[1]), .\u_rtab.r_hway[2] (x_hway[2]),
         .\u_ctrl.r_m_busy (x_m_busy), .\u_ctrl.r_m_vh (x_m_vh), .\u_ctrl.r_m_ar (x_m_ar),
+        .\u_ctrl.r_m_sp (x_m_sp), .\u_ctrl.r_m_drop (x_m_drop),
+        .\u_ctrl.r_lk_sp (x_lk_sp), .\u_ctrl.r_lk_sm (x_lk_sm),
         .\u_ctrl.r_m_line[0] (x_m_line[0]), .\u_ctrl.r_m_line[1] (x_m_line[1]),
         .\u_ctrl.r_m_set[0] (x_m_set[0]), .\u_ctrl.r_m_set[1] (x_m_set[1]),
         .\u_ctrl.r_m_way[0] (x_m_way[0]), .\u_ctrl.r_m_way[1] (x_m_way[1]),
@@ -733,6 +743,21 @@ module formal_basalt_top (
         if (s_arvalid) assume(f_legal(s_araddr, s_arlen, s_arsize, s_arburst));
         if (s_awvalid) assume(f_legal(s_awaddr, s_awlen, s_awsize, s_awburst));
     end
+`ifdef BASALT_FSPEC
+    // the stale-data gate (basalt TASK-006): an MSHR is reserved only from a
+    // pick at which no victim entry was busy and no write slot was bound for
+    // memory (W_ISSUE 4, W_MEMB 5)
+    logic r_gate_d;
+    always_ff @(posedge clk) begin
+        r_gate_d <= !x_vic_busy;
+        for (int q = 0; q < FWS; q++)
+            if ((x_ws_st[q] == 3'd4) || (x_ws_st[q] == 3'd5)) r_gate_d <= 1'b0;
+    end
+    logic [1:0] r_sp_d;
+    always_ff @(posedge clk) r_sp_d <= aresetn ? x_m_sp : 2'b00;
+    always_ff @(posedge clk) if (f_past_valid && aresetn && $past(aresetn))
+        if ((x_m_sp & ~r_sp_d) != 2'b00) ap_sp_gate: assert(r_gate_d);
+`endif
     always_ff @(posedge clk) if (f_past_valid && aresetn && $past(aresetn)) begin
         if ($past(s_arvalid && !s_arready))
             assume(s_arvalid && $stable({s_arid, s_araddr, s_arlen, s_arsize, s_arburst,
@@ -1055,8 +1080,8 @@ module formal_basalt_top (
             w_own_wsq[q] = w_wsq_own[q] && (x_ws_lo[q] <= LA) && (LA <= x_ws_hi[q]);
         end
     wire w_rs_own = (x_rs_st != 2'd0);
-    wire w_own_m0 = x_m_busy[0] && (x_m_line[0] == LA);
-    wire w_own_m1 = x_m_busy[1] && (x_m_line[1] == LA);
+    wire w_own_m0 = x_m_own[0] && (x_m_line[0] == LA);
+    wire w_own_m1 = x_m_own[1] && (x_m_line[1] == LA);
     wire w_own_v  = x_vic_busy && (x_vic_line == LA);
     wire w_own_ws = |w_own_wsq;
     wire w_own_rs = w_rs_own && (x_rs_lo <= LA) && (LA <= x_rs_hi);
@@ -1605,18 +1630,21 @@ module formal_basalt_top (
         // a busy MSHR: its {set, way} holds its line, valid and clean; two
         // busy MSHRs hold different lines
         for (int m = 0; m < 2; m++)
-            if (x_m_busy[m]) begin
+            if (x_m_own[m]) begin
                 if (x_m_set[m] != x_m_line[m][3:0]) w_tag_why[3] = 1'b1;
                 if ((x_m_way[m] ? w_eff1[x_m_set[m]] : w_eff0[x_m_set[m]]) != {2'b10, x_m_line[m][25:4]})
                     w_tag_why[4] = 1'b1;
             end
-        if ((x_m_busy == 2'b11) && (x_m_line[0] == x_m_line[1])) w_tag_why[8] = 1'b1;
+        if ((x_m_own == 2'b11) && (x_m_line[0] == x_m_line[1])) w_tag_why[8] = 1'b1;
         // an errored fill waits for its invalidation, busy, with its AR
         // issued and its victim job done; a fill's AR follows its victim job
         for (int m = 0; m < 2; m++) begin
-            if (x_m_inv[m] && !(x_m_busy[m] && x_m_ar[m] && x_m_vd[m])) w_tag_why[12] = 1'b1;
-            if (x_m_busy[m] && x_m_ar[m] && !x_m_vd[m]) w_tag_why[12] = 1'b1;
+            if (x_m_inv[m] && !(x_m_own[m] && x_m_ar[m] && x_m_vd[m])) w_tag_why[12] = 1'b1;
+            if (x_m_own[m] && x_m_ar[m] && !x_m_vd[m]) w_tag_why[12] = 1'b1;
             if (x_m_busy[m] && !x_m_ar[m] && (x_m_beat[m] != 3'd0)) w_tag_why[12] = 1'b1;
+            // a reserved or dropping MSHR: its AR is out, it is never invalidated
+            if ((x_m_sp[m] || x_m_drop[m]) && !(x_m_busy[m] && x_m_ar[m] && !x_m_inv[m]))
+                w_tag_why[12] = 1'b1;
         end
         // a victim entry: its line is held nowhere
         if (x_vic_busy) begin
@@ -1637,7 +1665,7 @@ module formal_basalt_top (
                     if (!(ent[23] && (ent[21:0] == x_ws_lo[q][25:4]))) w_tag_why[10] = 1'b1;
                 end
                 for (int m = 0; m < 2; m++)
-                    if (x_m_busy[m] && (x_m_line[m] == x_ws_lo[q])) w_tag_why[11] = 1'b1;
+                    if (x_m_own[m] && (x_m_line[m] == x_ws_lo[q])) w_tag_why[11] = 1'b1;
             end
         // a pending tag write is the reset sweep or a verdict's: never both
         // (warm start: the sweep is done)
@@ -1784,12 +1812,12 @@ module formal_basalt_top (
             w_ent_why[9] = 1'b1;
         if (x_he_act && x_he_cap && (x_he_cap_e != x_he_e)) w_ent_why[9] = 1'b1;
         for (int m = 0; m < 2; m++)
-            if (x_m_busy[m] && !x_m_inv[m]) begin
+            if (x_m_own[m] && !x_m_inv[m]) begin
                 logic [1:0] ent;
                 ent = x_m_ent[m];
                 if ((ent > 2'd2) || !x_rt_vld[ent] || !x_rt_act[ent] || x_rt_src[ent] || x_rt_pass[ent]) w_ent_why[10] = 1'b1;
                 if (x_rt_mcnt[ent] != 9'(x_m_beat[m])) w_ent_why[11] = 1'b1;
-                if (x_m_busy[!m] && !x_m_inv[!m] && (x_m_ent[!m] == ent)) w_ent_why[12] = 1'b1;
+                if (x_m_own[!m] && !x_m_inv[!m] && (x_m_ent[!m] == ent)) w_ent_why[12] = 1'b1;
             end
         for (int e = 0; e < 3; e++)
             if (x_rt_vld[e]) begin
@@ -1817,8 +1845,8 @@ module formal_basalt_top (
         // a fill entry still taking beats has its MSHR
         for (int e = 0; e < 3; e++)
             if (x_rt_vld[e] && x_rt_act[e] && !x_rt_src[e] && !x_rt_pass[e] && (x_rt_mcnt[e] < 9'd8)
-                && !((x_m_busy[0] && !x_m_inv[0] && (x_m_ent[0] == 2'(e)))
-                     || (x_m_busy[1] && !x_m_inv[1] && (x_m_ent[1] == 2'(e)))))
+                && !((x_m_own[0] && !x_m_inv[0] && (x_m_ent[0] == 2'(e)))
+                     || (x_m_own[1] && !x_m_inv[1] && (x_m_ent[1] == 2'(e)))))
                 w_ent_why[13] = 1'b1;
     end
 
@@ -1902,8 +1930,8 @@ module formal_basalt_top (
     always_comb begin
         logic none, cov;
         logic [FWW-1:0] qs;
-        none = (w_held_eff == 2'b00) && !(x_m_busy[0] && (x_m_line[0] == LA))
-            && !(x_m_busy[1] && (x_m_line[1] == LA)) && !(x_vic_busy && (x_vic_line == LA));
+        none = (w_held_eff == 2'b00) && !(x_m_own[0] && (x_m_line[0] == LA))
+            && !(x_m_own[1] && (x_m_line[1] == LA)) && !(x_vic_busy && (x_vic_line == LA));
         w_dev_why = '0;
         if ((x_rs_st != 2'd0) && ((x_rs_lo != x_rt_lo[x_rs_ent]) || (x_rs_hi != x_rt_hi[x_rs_ent])))
             w_dev_why[0] = 1'b1;
@@ -1944,7 +1972,7 @@ module formal_basalt_top (
         for (int e = 0; e < 3; e++)
             if (x_hq[e]) begin
                 for (int m = 0; m < 2; m++)
-                    if (x_m_busy[m] && x_m_vd[m] && (x_hset[e] == x_m_set[m]) && (x_hway[e] == x_m_way[m]))
+                    if (x_m_own[m] && x_m_vd[m] && (x_hset[e] == x_m_set[m]) && (x_hway[e] == x_m_way[m]))
                         w_fen_why[0] = 1'b1;
                 for (int q = 0; q < FWS; q++)
                     if ((x_ws_st[q] == 3'd3) && x_ws_go[q] && (x_hset[e] == x_ws_set[q]) && (x_hway[e] == x_ws_way[q]))
@@ -1952,7 +1980,7 @@ module formal_basalt_top (
             end
         if (x_vic_busy && !x_vic_copied) begin
             for (int m = 0; m < 2; m++)
-                if (x_m_busy[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way) && !(x_m_vh[m] && !x_m_vd[m]))
+                if (x_m_own[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way) && !(x_m_vh[m] && !x_m_vd[m]))
                     w_fen_why[2] = 1'b1;
             for (int q = 0; q < FWS; q++)
                 if ((x_ws_st[q] == 3'd3) && (x_ws_set[q] == x_vic_set) && (x_ws_way[q] == x_vic_way)
@@ -1966,7 +1994,7 @@ module formal_basalt_top (
                 ent = x_vic_way ? w_eff1[x_vic_set] : w_eff0[x_vic_set];
                 own = 1'b0;
                 for (int m = 0; m < 2; m++)
-                    if (x_m_busy[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way)) own = 1'b1;
+                    if (x_m_own[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way)) own = 1'b1;
                 for (int q = 0; q < FWS; q++)
                     if ((x_ws_st[q] == 3'd3) && (x_ws_set[q] == x_vic_set) && (x_ws_way[q] == x_vic_way)) own = 1'b1;
                 if (ent[23] && !own) w_fen_why[4] = 1'b1;
@@ -2048,7 +2076,7 @@ module formal_basalt_top (
     always_comb begin
         w_far_ok = 1'b1;
         for (int m = 0; m < 2; m++)
-            if (x_m_busy[m] && x_m_vh[m] && r_mb_d[m]) begin   // (the ghost follows the allocation by a cycle)
+            if (x_m_own[m] && x_m_vh[m] && r_mb_d[m]) begin   // (the ghost follows the allocation by a cycle)
                 if (x_m_vd[m] && !g_mvc[m]) w_far_ok = 1'b0;
                 if (!x_m_vd[m] && !(g_mv[m] && x_vic_busy) && !g_mvc[m]) w_far_ok = 1'b0;
             end
@@ -2335,8 +2363,28 @@ module formal_basalt_top (
         // write slot's array write; at the port (the skid's ready lags its
         // drain by a cycle) a fill beat waits at most FILL_BEATS cycles,
         // except behind a pass read longer than 8 beats (the v1 limit)
-        if (x_f_rvalid && (x_f_rid < 2'd2) && !x_f_rready) ap_mem_r_why: assert(x_gnt_ws);
+        // (or, with speculation, a reserved MSHR's beat waits for its verdict)
+        if (x_f_rvalid && (x_f_rid < 2'd2) && !x_f_rready)
+            ap_mem_r_why: assert(x_gnt_ws || x_m_sp[x_f_rid[0]]);
         ap_mem_r_free: assert(r_fstall <= 5'd8);
+`ifdef BASALT_FSPEC
+        // ---- speculation (SPEC_EN; basalt TASK-006) ----
+        // a reserved MSHR belongs to the lookup in flight, which picked it,
+        // and is resolved by that lookup's verdict (the verdict cycle is the
+        // one with an action: x_lk_c is bound only under PROVE_IND)
+        if (x_m_sp != 2'b00)
+            ap_sp_lk: assert((x_lk_b || (x_act != 4'd0)) && x_lk_sp && (x_lk_kind == 2'd0)
+                             && (x_m_sp == (2'b01 << x_lk_sm)));
+        // reserved and dropping are exclusive, and both hold a busy MSHR
+        ap_sp_excl: assert(((x_m_sp & x_m_drop) == 2'b00)
+                           && (((x_m_sp | x_m_drop) & ~x_m_busy) == 2'b00));
+        // a dropped read's beat is taken at once and written nowhere
+        if (x_f_rvalid && (x_f_rid < 2'd2) && x_m_drop[x_f_rid[0]])
+            ap_sp_drop_take: assert(x_f_rready && !(x_da_en && !x_gnt_ws));
+        // a reserved MSHR's beat is not taken (its verdict is pending)
+        if (x_f_rvalid && (x_f_rid < 2'd2) && x_m_sp[x_f_rid[0]])
+            ap_sp_hold: assert(!x_f_rready);
+`endif
         // the read table's hybrid pick: an eligible entry is passed at most
         // (SLOT_PICK_T + 1)(RD_INFLIGHT - 1) times
         ap_park_ovt: assert((r_ovt[0] <= 4'(OVT_MAX)) && (r_ovt[1] <= 4'(OVT_MAX))
@@ -2415,6 +2463,12 @@ module formal_basalt_top (
 `endif
         // the reset window: nothing owned or in flight, only the sweep's tag writes, swept sets invalid
         ap_inv_rst:  assert(w_cold_ok);
+`ifndef BASALT_FSPEC
+        // a flat without SPEC_EN never reserves or drops an MSHR (its sp /
+        // drop / lk_sp registers reset to 0 and are never set): induction
+        // must not start with them set
+        ap_inv_nosp: assert((x_m_sp == 2'b00) && (x_m_drop == 2'b00) && !x_lk_sp);
+`endif
     end
 `endif
 
@@ -2422,6 +2476,12 @@ module formal_basalt_top (
     // covers
     // ==================================================================
 `ifdef COVER
+    // an ALLOC verdict of a lookup that speculated, a cycle ago
+    logic r_sp_alloc_d, r_sp_sm_d;
+    always_ff @(posedge clk) begin
+        r_sp_alloc_d <= aresetn && x_lk_sp && (x_lk_kind == 2'd0) && (x_act == 4'd3);
+        r_sp_sm_d    <= x_lk_sm;
+    end
     logic w_ws_all;
     always_comb begin
         w_ws_all = 1'b1;
@@ -2431,6 +2491,15 @@ module formal_basalt_top (
     //        A_WALK_CLEAN 6, A_WALK_DIRTY 7, A_WALK_NEXT 8
     always_ff @(posedge clk) if (aresetn) begin
         cp_init:       cover(x_init_done);
+`ifdef BASALT_FSPEC
+        // speculation (basalt TASK-006): an MSHR reserved at a pick, a read
+        // adopted by its verdict (reserved -> owner), one dropped, and a
+        // dropped read's beat taken
+        cp_sp_res:     cover(x_m_sp != 2'b00);
+        cp_sp_adopt:   cover(r_sp_alloc_d && x_m_own[r_sp_sm_d]);
+        cp_sp_drop:    cover(x_m_drop != 2'b00);
+        cp_sp_dbeat:   cover(x_f_rvalid && x_f_rready && (x_f_rid < 2'd2) && x_m_drop[x_f_rid[0]]);
+`endif
         cp_rt_hit:     cover(x_act == 4'd2 && x_lk_kind == 2'd0);
         cp_rt_alloc:   cover(x_act == 4'd3 && x_lk_kind == 2'd0);
         cp_ws_alloc:   cover(x_act == 4'd3 && x_lk_kind == 2'd1);

@@ -17,7 +17,9 @@ covers is a useful read; a hit, or a lookup that waits, is a wasted line
 read. Only LINE class reads are candidates: PART and end-point reads pass
 through to memory, and a Device read must never be speculated.
 
-It checks nothing and changes nothing; it logs and returns the scores.
+It checks nothing and changes nothing; it logs and returns the scores. In a
+SPEC_EN build it also counts what the hardware did: speculative ARs (an MSHR
+reserved, r_m_sp rising) and the drops among them (r_m_drop rising).
 """
 from collections import deque
 from dataclasses import dataclass
@@ -65,6 +67,8 @@ class BasaltSpecTrace:
         self.l2, self.clk, self.log = l2, clk, log
         self.lookups = []
         self._cycle = 0
+        self.hw_spec = 0
+        self.hw_drop = 0
 
     def start(self):
         cocotb.start_soon(self._run())
@@ -75,9 +79,14 @@ class BasaltSpecTrace:
         frees = deque(maxlen=PICK_TO_VERDICT + 1)
         m_all = (1 << len(u.r_m_busy)) - 1
         mem_wr_out = 0
+        sp_prev = drop_prev = 0
         while True:
             await RisingEdge(self.clk)
             self._cycle += 1
+            sp, drop = int(u.r_m_sp.value), int(u.r_m_drop.value)
+            self.hw_spec += bin(sp & ~sp_prev).count('1')
+            self.hw_drop += bin(drop & ~drop_prev).count('1')
+            sp_prev, drop_prev = sp, drop
             l2 = self.l2
             if int(l2.m_axi_awvalid.value) and int(l2.m_axi_awready.value):
                 mem_wr_out += 1
@@ -112,6 +121,7 @@ class BasaltSpecTrace:
             'wait_mshr': sum(1 for x in lk if x.verdict == 'wait_mshr'),
             'wait_other': sum(1 for x in lk if x.verdict == 'wait_other'),
             'misses_gate_open': sum(1 for x in lk if x.verdict == 'miss' and x.gate_open),
+            'hw_spec': self.hw_spec, 'hw_drop': self.hw_drop,
             'policies': {},
         }
         for name, decide in _policies().items():
@@ -140,6 +150,11 @@ class BasaltSpecTrace:
                       "misses with the gate open %d"
                       % (s['lookups'], s['hits'], s['misses'], s['wait_mshr'], s['wait_other'],
                          s['misses_gate_open']))
+        if s['hw_spec']:
+            self.log.info("SPEC hardware: %d speculative ARs, %d dropped, %d adopted "
+                          "(%.3f of the misses)"
+                          % (s['hw_spec'], s['hw_drop'], s['hw_spec'] - s['hw_drop'],
+                             (s['hw_spec'] - s['hw_drop']) / s['misses'] if s['misses'] else 0.0))
         for name, p in s['policies'].items():
             self.log.info("SPEC policy %-23s useful %6d wasted %6d coverage %s waste/lookup %s"
                           % (name, p['useful'], p['wasted'], p['coverage'], p['waste_per_lookup']))

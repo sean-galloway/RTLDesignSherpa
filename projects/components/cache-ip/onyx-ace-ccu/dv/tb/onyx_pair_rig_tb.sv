@@ -108,6 +108,8 @@ module onyx_pair_rig_tb
     parameter int L2_MSHR        = 2,
     parameter int L2_VICTIM      = 1,
     parameter int L2_REPL        = int'(AMBER_REPL_LRU),
+    parameter int L2_SPEC_EN     = 0,   // basalt's speculative memory AR (basalt TASK-006)
+    parameter int L2_SPEC_MODE   = 0,   // its cfg_spec_mode: 0 off, 1 predicted, 2 always
     localparam int STRB_W       = BUS_WIDTH / 8,
     localparam int IW           = AXI_ID_WIDTH,
     localparam int UW           = AXI_USER_WIDTH,
@@ -928,7 +930,7 @@ module onyx_pair_rig_tb
             .ADDR_WIDTH(ADDR_WIDTH), .BUS_WIDTH(BUS_WIDTH), .LINE_BYTES(LINE_BYTES),
             .AXI_ID_WIDTH(IW), .AXI_USER_WIDTH(UW), .CACHE_KB(L2_CACHE_KB),
             .WAYS(L2_WAYS), .MSHR_COUNT(L2_MSHR), .VICTIM_DEPTH(L2_VICTIM),
-            .REPL_POLICY(L2_REPL), .USE_MONITOR(0)
+            .REPL_POLICY(L2_REPL), .USE_MONITOR(0), .SPEC_EN(L2_SPEC_EN)
         ) u_l2 (
             .aclk(clk), .aresetn(rst_n),
             .s_axi_arid(mem_arid), .s_axi_araddr(mem_araddr), .s_axi_arlen(mem_arlen),
@@ -967,7 +969,7 @@ module onyx_pair_rig_tb
             .mon_cfg_perf_enable(1'b0), .mon_cfg_error_enable(1'b0),
             .mon_cfg_pkt_mask('0), .mon_cfg_perf_mask('0), .mon_cfg_error_mask('0),
             .mon_cfg_addr_win_enable(1'b0), .mon_cfg_addr_win_low('0),
-            .mon_cfg_addr_win_high('0), .cnt_clear(1'b0),
+            .mon_cfg_addr_win_high('0), .cfg_spec_mode(2'(L2_SPEC_MODE)), .cnt_clear(1'b0),
             .cnt_rd_hit(), .cnt_rd_miss(), .cnt_wr_alloc(), .cnt_wr_hit(), .cnt_wr_merge(),
             .cnt_pass_rd(), .cnt_pass_wr(), .cnt_evict_dev(), .cnt_mem_rd(), .cnt_mem_wr(),
             .cnt_mshr_full(), .cnt_vict_full(), .cnt_repl_fallback(), .cnt_vict_err(),

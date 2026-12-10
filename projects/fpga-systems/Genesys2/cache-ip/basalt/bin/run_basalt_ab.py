@@ -92,7 +92,7 @@ def _read_geom(drv) -> dict:
     raw2 = drv.bridge.read(basalt_env.CLIENT_BASE + 0x044) or 0
     return {"cache_kb": (raw >> 20) & 0xFFF, "ways": (raw >> 12) & 0xFF,
             "mshr_count": (raw >> 6) & 0x3F, "victim_depth": raw & 0x3F,
-            "wr_slots": raw2 & 0xF}
+            "wr_slots": raw2 & 0xF, "spec_en": (raw2 >> 4) & 1}
 
 
 def main(argv=None) -> int:
@@ -119,6 +119,10 @@ def main(argv=None) -> int:
                     help="basalt observer perf classes open for basalt_ab: "
                          + ", ".join(MON_SELECTIONS) + " (reset = the reset masks), "
                          "or a comma list of " + ",".join(MON_CLASSES))
+    ap.add_argument("--spec-modes", default="",
+                    help="basalt TASK-006: comma list of CTRL.spec_mode values (0 off, 1 "
+                         "predicted, 2 always); each row runs once per mode, named _sp<mode>. "
+                         "Needs a BASALT_SPEC_EN build. Empty (default): the mode is left alone")
     ap.add_argument("--tag", default="")
     args = ap.parse_args(argv)
 
@@ -160,6 +164,7 @@ def main(argv=None) -> int:
         "id_modes": [m for m in args.id_modes.split(",") if m],
         "mon_classes": args.mon_classes,
         "seed": DEFAULT_SEED, "sink": rows,
+        "spec_modes": [int(m) for m in args.spec_modes.split(",") if m] or None,
     }
     started = _dt.datetime.now()
     geom = None
@@ -180,6 +185,7 @@ def main(argv=None) -> int:
             json.dump({"board": args.board, "started": started.isoformat(timespec="seconds"),
                        "sequences": args.sequences, "ok": report.ok,
                        "mon_classes": args.mon_classes, "geom": geom,
+                       "spec_modes": args.spec_modes,
                        "init": runner.ctx.results.get("init") and str(runner.ctx.results.get("init")),
                        "rows": rows}, fh, indent=1, default=str)
         print(f"[result] {path}")

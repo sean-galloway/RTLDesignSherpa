@@ -38,7 +38,7 @@ from TBClasses.shared.utilities import create_view_cmd, get_paths, get_repo_root
 repo_root = get_repo_root()
 sys.path.insert(0, repo_root)
 from projects.components.cache_ip.basalt_wb_l2.dv.tbclasses.basalt_latency_tb import (  # noqa: E402
-    BasaltLatencyTB, LATENCY, STREAM_BY_SLOTS, DIRTY_STREAM, MISS_OWN,
+    BasaltLatencyTB, LATENCY, STREAM_BY_SLOTS, DIRTY_STREAM, MISS_OWN, SPEC_HEAD,
 )
 
 FILELIST = 'projects/components/cache-ip/basalt-wb-l2/rtl/filelists/basalt_top.f'
@@ -95,18 +95,24 @@ async def cocotb_test_basalt_read_sweep(dut):
     ok = await tb.run_reads()
     assert ok, f"basalt_read_sweep: data or handshake errors; first: {tb.errors[:3]}"
     delay = int(os.environ['TEST_MEM_DELAY'])
+    spec = int(os.environ.get('TEST_SPEC_MODE', '0'))
+    # with the speculative AR (TASK-006) the memory read leaves at the pick,
+    # SPEC_HEAD cycles before the fill AR would: basalt's own part shrinks by it
+    own_exp = MISS_OWN - (SPEC_HEAD if spec else 0)
     bad = []
     for s in tb.samples.get('rd_line_miss', []):
         own = s['ar_r0'] - s['mar_mr0']
-        # the head start of a memory AR registered at the pick (at the pin a
-        # cycle after it, as the fill AR is today) over the fill AR's pin cycle
-        head = (s['ar_v'] + s['v_far'] + s['far_mar']) - (s['ar_pk'] + 1)
+        # the head start of a memory AR registered at the pick over the fill
+        # AR (both through the AR register and the skid); meaningful in a
+        # run without speculation, where the fill AR follows the verdict
+        head = (s['ar_v'] + s['v_far']) - (s['ar_pk'] + 1)
         tb.log.info("SWEEP mem_delay %2d miss: ar_pk %d ar_v %d mar_mr0 %d ar_r0 %d own %d "
                     "pick-AR head start %d -> ar_r0 %d"
                     % (delay, s['ar_pk'], s['ar_v'], s['mar_mr0'], s['ar_r0'], own, head,
                        s['ar_r0'] - head))
-        if own != MISS_OWN:
-            bad.append(f"miss: basalt's own part {own} at mem_delay {delay}, expected {MISS_OWN}")
+        if own != own_exp:
+            bad.append(f"miss: basalt's own part {own} at mem_delay {delay} (spec mode {spec}), "
+                       f"expected {own_exp}")
     for s in tb.samples.get('rd_line_hit', []):
         tb.log.info("SWEEP mem_delay %2d hit: ar_pk %d ar_v %d ar_r0 %d"
                     % (delay, s['ar_pk'], s['ar_v'], s['ar_r0']))
@@ -117,9 +123,11 @@ async def cocotb_test_basalt_read_sweep(dut):
     assert not bad, "; ".join(bad)
 
 
-@pytest.mark.parametrize("test_level, mem_delay", [('gate', d) for d in (1, 4, 8, 16, 24)])
-def test_basalt_latency_read_sweep(request, test_level, mem_delay):
-    _run_latency(test_level, 2, 2, mem_delay, "cocotb_test_basalt_read_sweep")
+@pytest.mark.parametrize("test_level, mem_delay, spec",
+                         [('gate', d, 0) for d in (1, 4, 8, 16, 24)]
+                         + [('gate', d, 2) for d in (1, 4, 16, 24)])
+def test_basalt_latency_read_sweep(request, test_level, mem_delay, spec):
+    _run_latency(test_level, 2, 2, mem_delay, "cocotb_test_basalt_read_sweep", spec)
 
 
 @pytest.mark.parametrize("test_level, wr_slots", [('gate', 2), ('gate', 3), ('gate', 4)])
@@ -139,7 +147,7 @@ def test_basalt_latency_dirty(request, test_level, wr_slots, victim_depth, mem_d
     _run_latency(test_level, wr_slots, victim_depth, mem_delay, "cocotb_test_basalt_dirty_stream")
 
 
-def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase):
+def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase, spec=0):
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
     module, repo_root, tests_dir, log_dir, _rtl_dict = get_paths({})
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=FILELIST)
@@ -149,8 +157,9 @@ def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase):
     if mem_delay is None:
         name = f"test_basalt_latency_k128w8_m08v2{ws_tag}_lru_fast_{test_level}_{reg_level}"
     elif testcase == "cocotb_test_basalt_read_sweep":
+        sp_tag = f"_sp{spec}" if spec else ''
         name = (f"test_basalt_latency_read_sweep_k128w8_m08v2"
-                f"_md{mem_delay:02d}_lru_fast_{test_level}_{reg_level}")
+                f"_md{mem_delay:02d}{sp_tag}_lru_fast_{test_level}_{reg_level}")
     else:
         name = (f"test_basalt_latency_dirty_k128w8_m08v{victim_depth}_s{wr_slots}"
                 f"_md{mem_delay:02d}_lru_fast_{test_level}_{reg_level}")
@@ -162,7 +171,7 @@ def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase):
 
     rtl_parameters = {'CACHE_KB': '128', 'WAYS': '8', 'MSHR_COUNT': '8',
                       'VICTIM_DEPTH': str(victim_depth), 'WR_SLOTS': str(wr_slots), 'REPL_POLICY': '0',
-                      'AXI_ID_WIDTH': '8'}
+                      'AXI_ID_WIDTH': '8', 'SPEC_EN': '1' if spec else '0'}
     extra_env = {
         'TRACE_FILE': f"{sim_build}/dump.fst",
         'VERILATOR_TRACE': '1' if enable_waves else '0',
@@ -179,6 +188,7 @@ def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase):
         'TEST_WR_SLOTS': str(wr_slots),
         'TEST_VICTIM_DEPTH': str(victim_depth),
         'TEST_MEM_DELAY': '' if mem_delay is None else str(mem_delay),
+        'TEST_SPEC_MODE': str(spec),
     }
     compile_args = ["-Wall", "-Wno-SYNCASYNCNET", "-DUSE_ASYNC_RESET", "-Wno-UNUSED",
                     "-Wno-DECLFILENAME", "-Wno-PINCONNECTEMPTY"]

@@ -44,6 +44,8 @@
 //       - 3 write slots (TASK-003: write passes reach the W channel's 8
 //         cycles a line where the region fits, -27..-29% over capacity, for
 //         +492 LUTs; a fourth slot adds only 1-3%).
+//   - BASALT_SPEC_EN: basalt's speculative memory AR (basalt TASK-006),
+//     default 0 (not built); CTRL.spec_mode selects it at run time.
 //     The sim gate builds the same. The client's GEOM and GEOM2 registers
 //     (0x40, 0x44) report what was built.
 
@@ -64,6 +66,9 @@
 `ifndef BASALT_WR_SLOTS
 `define BASALT_WR_SLOTS 3
 `endif
+`ifndef BASALT_SPEC_EN
+`define BASALT_SPEC_EN 0
+`endif
 
 module gabbro_ext_client #(
     parameter int AXI_DATA_WIDTH = 64,
@@ -76,7 +81,8 @@ module gabbro_ext_client #(
     parameter int BASALT_WAYS         = `BASALT_WAYS,
     parameter int BASALT_MSHR_COUNT   = `BASALT_MSHR_COUNT,
     parameter int BASALT_VICTIM_DEPTH = `BASALT_VICTIM_DEPTH,
-    parameter int BASALT_WR_SLOTS     = `BASALT_WR_SLOTS
+    parameter int BASALT_WR_SLOTS     = `BASALT_WR_SLOTS,
+    parameter int BASALT_SPEC_EN      = `BASALT_SPEC_EN
 ) (
     input  logic           aclk,
     input  logic           aresetn,
@@ -192,7 +198,8 @@ module gabbro_ext_client #(
         .BASALT_WAYS         (BASALT_WAYS),
         .BASALT_MSHR_COUNT   (BASALT_MSHR_COUNT),
         .BASALT_VICTIM_DEPTH (BASALT_VICTIM_DEPTH),
-        .BASALT_WR_SLOTS     (BASALT_WR_SLOTS)
+        .BASALT_WR_SLOTS     (BASALT_WR_SLOTS),
+        .BASALT_SPEC_EN      (BASALT_SPEC_EN)
     ) u_client (.*);
 
 endmodule : gabbro_ext_client

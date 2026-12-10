@@ -17,7 +17,11 @@ tally bins read in the frozen window beside basalt's counters.
 
 Params: regions ([(name, lines)], 64 B lines), depths ([read max outstanding]),
 id_modes (["counter", "fixed"]: each burst its own AXI ID, or one ID),
-mon_classes, seed, timeout_s, sink (a list).
+mon_classes, seed, timeout_s, sink (a list), spec_modes (basalt TASK-006: a
+list of CTRL.spec_mode values -- 0 off, 1 predicted, 2 always -- each row runs
+once per mode and is named <row>_sp<mode>; the bitstream must build the
+speculative AR, GEOM2.spec_en. None, the default, leaves the mode alone and
+names rows as before). The reset mode is restored at the end.
 """
 
 from __future__ import annotations
@@ -58,22 +62,41 @@ class BasaltAB(Sequence):
         mon.load_profile()
         mon.open_classes(parse_classes(ctx.param("mon_classes", DEFAULT_MON_CLASSES)))
         rows = sink if sink is not None else []
-        for id_mode in id_modes:
-          for rname, lines in regions:
-            for depth in depths:
-                name = f"{rname}_d{depth}_{id_mode}"
-                row = run_row(ctx.bus, client, name=name, base=0, lines=lines,
-                              seed=seed, depth=depth, timeout_s=timeout_s, id_mode=id_mode,
-                              mon=mon)
-                row["failures"] = row_failures(row) + list(ctx.param("row_checks", lambda r: [])(row))
-                rows.append(row)
-                l2, by = row["l2"], row["bypass"]
-                ctx.say(f"[basalt_ab] {name:10s} rd2 cycles l2 {l2['rd2']['cycles']} "
-                        f"bypass {by['rd2']['cycles']}; rd2 lat l2 {l2['rd2'].get('rd_lat_exact')} "
-                        f"bypass {by['rd2'].get('rd_lat_exact')}; controller reads "
-                        f"l2 {l2['rd2']['mem_rd']} bypass {by['rd2']['mem_rd']}"
-                        f"{'; FAIL ' + str(row['failures']) if row['failures'] else ''}")
+        spec_modes = ctx.param("spec_modes", None)
+        if spec_modes and not client.spec_built():
+            raise RuntimeError("spec_modes given, but this bitstream does not build basalt's "
+                               "speculative AR (GEOM2.spec_en 0)")
+        try:
+            self._rows(ctx, client, mon, rows, regions, depths, id_modes, seed, timeout_s,
+                       spec_modes or [None])
+        finally:
+            if spec_modes:
+                client.set_spec_mode(client.SPEC_MODE_RESET)
         bad = {r["row"]: r["failures"] for r in rows if r["failures"]}
         if bad:
             raise RuntimeError(f"basalt_ab: {len(bad)} row(s) failed: {bad}")
         return {"rows": len(rows)}
+
+    @staticmethod
+    def _rows(ctx, client, mon, rows, regions, depths, id_modes, seed, timeout_s, spec_modes):
+        cells = [(spec, id_mode, rname, lines, depth)
+                 for spec in spec_modes for id_mode in id_modes
+                 for rname, lines in regions for depth in depths]
+        for spec, id_mode, rname, lines, depth in cells:
+            if spec is not None and client.spec_mode() != spec:
+                client.set_spec_mode(spec)
+            sp_tag = "" if spec is None else f"_sp{spec}"
+            name = f"{rname}_d{depth}_{id_mode}{sp_tag}"
+            row = run_row(ctx.bus, client, name=name, base=0, lines=lines,
+                          seed=seed, depth=depth, timeout_s=timeout_s, id_mode=id_mode,
+                          mon=mon)
+            if spec is not None:
+                row["spec_mode"] = spec
+            row["failures"] = row_failures(row) + list(ctx.param("row_checks", lambda r: [])(row))
+            rows.append(row)
+            l2, by = row["l2"], row["bypass"]
+            ctx.say(f"[basalt_ab] {name:10s} rd2 cycles l2 {l2['rd2']['cycles']} "
+                    f"bypass {by['rd2']['cycles']}; rd2 lat l2 {l2['rd2'].get('rd_lat_exact')} "
+                    f"bypass {by['rd2'].get('rd_lat_exact')}; controller reads "
+                    f"l2 {l2['rd2']['mem_rd']} bypass {by['rd2']['mem_rd']}"
+                    f"{'; FAIL ' + str(row['failures']) if row['failures'] else ''}")

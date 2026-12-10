@@ -17,11 +17,15 @@ top_block = {
         # cache_ovr_en / cache_ovr: the AxCACHE basalt sees (reset 1 / 0xF:
         # write-back, allocate). Request a change with the engines idle and
         # basalt flushed (a Device read pass, cache_ovr 0).
-        'address': '0x004', 'default': '0x00000F10', 'name': 'CTRL', 'offset': '0x004',
+        # spec_mode: basalt's cfg_spec_mode (TASK-006, the speculative memory
+        # AR; acts only in a GEOM2.spec_en build): 0 off, 1 predicted (reset),
+        # 2 or 3 always.
+        'address': '0x004', 'default': '0x00001F10', 'name': 'CTRL', 'offset': '0x004',
         'size': 4, 'sw': 'rw', 'type': 'reg',
         'l2_en': {'default': '0x0', 'offset': '0', 'sw': 'rw', 'type': 'field'},
         'cache_ovr_en': {'default': '0x1', 'offset': '4', 'sw': 'rw', 'type': 'field'},
         'cache_ovr': {'default': '0xF', 'offset': '11:8', 'sw': 'rw', 'type': 'field'},
+        'spec_mode': {'default': '0x1', 'offset': '13:12', 'sw': 'rw', 'type': 'field'},
     },
     'CNT_SEL': {
         # which basalt counter CNT reads (basalt MAS 4.2 order)
@@ -125,8 +129,11 @@ top_block = {
     },
     'GEOM2': {
         # basalt's write slots (granite_ext_client BASALT_WR_SLOTS; TASK-003)
+        # and whether the speculative memory AR is built (BASALT_SPEC_EN;
+        # TASK-006)
         'address': '0x044', 'default': '0x00000002', 'name': 'GEOM2', 'offset': '0x044',
         'size': 4, 'sw': 'r', 'type': 'reg',
         'wr_slots': {'default': '0x2', 'offset': '3:0', 'sw': 'r', 'type': 'field'},
+        'spec_en': {'default': '0x0', 'offset': '4', 'sw': 'r', 'type': 'field'},
     },
 }

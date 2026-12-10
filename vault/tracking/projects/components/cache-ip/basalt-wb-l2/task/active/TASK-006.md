@@ -304,3 +304,81 @@ What it settles for this task:
 
 **Next (step 3):** unchanged: the speculative ID, dropping a wasted read's
 beats, area and timing on both rigs, formal.
+
+## Step 3: the AR side, design (2026-12-09)
+
+Read from basalt_ctrl as it stands (d840adf97). The lookup pipeline holds
+one lookup at a time (a pick needs `!r_lk_b && !r_lk_c`), so a speculative
+read at the pick always belongs to the one lookup in flight and is
+resolved by that lookup's own verdict two cycles later.
+
+**The ID: an MSHR reserved at the pick, not a spare ID.** At a speculating
+pick, a free MSHR `s` is reserved (busy, `r_m_sp`), its line written, and
+its AR loaded straight into the AR register (`r_ar_vld`, ID = `s`), so
+`m_arvalid` rises the cycle after the pick: the 3-cycle head start of step 1.
+A spare-ID scheme would need its own R routing and an adoption map from the
+spare ID to the MSHR the verdict allocates; the reserved MSHR needs neither.
+Memory's R routing is unchanged (ID = MSHR). The cost is that a wasted read
+holds an MSHR until its last beat drains (about 20 cycles on the rig); at
+0.07 wasted reads a lookup that is small, and the counters price it.
+
+**At the verdict** (the lookup's own, `r_lk_sp` set; as built):
+- `A_ALLOC` whose fill needs no victim job (`w_m_vd0`: the victim way is
+  clean and no hit job is reading it): the verdict allocates into `s`
+  (adopted); set, way, entry and victim are written as for any fill, and
+  its AR is already out.
+- `A_ALLOC` with a dirty or fenced victim: the speculative read is dropped
+  and the fill takes another free MSHR, its AR after the victim job as
+  today; with no other MSHR free the lookup waits. (First design: adopt
+  and hold memory R until the victim is copied. Rejected while writing the
+  formal properties: a fenced way clears only as upstream drains a hit, so
+  memory R would wait on upstream's RREADY, breaking `ap_mem_r_free`.)
+- anything else (hit, wait, pass): `s` becomes a drop (`r_m_drop`): its
+  beats are taken and written nowhere, counted in `r_m_beat`, and it frees
+  at RLAST. The AR always left (it is loaded at the pick), so there is no
+  never-issued case.
+
+**Forward progress.** A read-table entry whose speculating lookup got a
+WAIT does not speculate again until its lookup completes; its retry takes
+today's path. Without this, one MSHR livelocks: reserve, dirty victim,
+drop, wait for the drop to free the MSHR, reserve again (found by the DV
+regression: 2 KB / MSHR 1 / mode 2, 4,962 speculative reads, 4,948 dropped,
+four reads timed out; the onyx rig's tiny cache hung the same way).
+
+**Memory R.** A reserved MSHR's beat waits for the verdict (rready low, at
+most one cycle); an adopted read has no victim job, so its beats land as
+they arrive. A drop's beats take rready 1. They still occupy memory R for 8
+beats: the `ap_mem_r_free` cost, counted by gabbro as one more RD pair.
+
+**MonBus.** FILL stays "a line read sent to memory": a dropped speculative
+read is a FILL with no RD_MISS. The DV check is FILL = RD_MISS + drops.
+
+**What speculation must not disturb.** A reserved or dropping MSHR is no
+owner: it is left out of the line and set compares (`b_own`, `b_resown`),
+since it writes no way. Its busy bit stays in the wait vectors and in the
+MSHR-full test, which is right (it does hold an ID).
+
+**Stale data.** The verdict's owner checks are live, but the AR left a cycle
+earlier. Gate at the pick: no victim entry busy (`vic_busy` clears at the
+victim's memory B) and no write slot in W_ISSUE or W_MEMB. Then every write
+that reaches memory after the AR was decided after this lookup's verdict:
+it is younger, and an older read may miss it. A line still in basalt hits,
+and the read is dropped.
+
+**Policy and mode.** Speculate when the pick is a read-table lookup of a
+LINE class request, the gate is open, an MSHR is free, the AR register is
+free (or leaving), and the mode says so: `cfg_spec_mode` 0 off, 1 predicted
+(a miss among the last 4 read verdicts), 2 always. Build parameter
+`SPEC_EN` (default 0: no logic) until the Micro Architect decides; the mode
+is a basalt_top port the rigs drive from a client CSR.
+
+**Timing risk.** The class read (`e_cls_i[w_rt_e]`) and the gate join the
+pick path. If that path breaks 75 MHz on the Nexys A7, the fallback is to
+reserve one cycle later (the compare cycle, registered class): a 2-cycle
+head start instead of 3.
+
+**Formal (basalt_top).** Properties that change or are added: an MSHR ID is
+outstanding at most once (unchanged, now covering drops); a drop never
+writes the data array or the read table; an adopted MSHR's line equals its
+lookup's; a speculative AR is issued only with the gate open; every
+reserved MSHR is resolved by the verdict two cycles after its pick.

@@ -42,7 +42,7 @@ puts "  generic $_gen"
 # defines gabbro's script set (GABBRO_EXT_CLIENT, ...), never replacing them.
 # Unset = the PRD default the client falls back to.
 set _defs [get_property verilog_define [get_filesets sources_1]]
-foreach v {BASALT_CACHE_KB BASALT_WAYS BASALT_MSHR_COUNT BASALT_VICTIM_DEPTH BASALT_WR_SLOTS} {
+foreach v {BASALT_CACHE_KB BASALT_WAYS BASALT_MSHR_COUNT BASALT_VICTIM_DEPTH BASALT_WR_SLOTS BASALT_SPEC_EN} {
     if {[info exists ::env($v)] && $::env($v) ne ""} { lappend _defs "$v=$::env($v)" }
 }
 set_property verilog_define $_defs [get_filesets sources_1]
