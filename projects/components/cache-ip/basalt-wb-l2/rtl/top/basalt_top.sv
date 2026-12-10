@@ -41,9 +41,10 @@
 //   USE_MONITOR    -- build the D9 MonBus observer (basalt_monlite); the
 //                     counters are always built
 //   MON_OUT_DEPTH  -- the observer's output queue depth
-//   SPEC_EN        -- 1 builds the speculative memory AR at the lookup's pick
-//                     (basalt TASK-006; cfg_spec_mode selects it at run time);
-//                     0 (default) builds none of it and ignores cfg_spec_mode
+//   SPEC_EN        -- 1 (default) builds the speculative memory AR at the
+//                     lookup's pick (basalt TASK-006; cfg_spec_mode selects it
+//                     at run time, 1 recommended); 0 builds none of it and
+//                     ignores cfg_spec_mode
 //==============================================================================
 
 module basalt_top
@@ -66,7 +67,7 @@ module basalt_top
     parameter int RD_INFLIGHT    = MSHR_COUNT + 4,
     parameter int USE_MONITOR    = 1,
     parameter int MON_OUT_DEPTH  = 16,
-    parameter int SPEC_EN        = 0,
+    parameter int SPEC_EN        = 1,
     localparam int AW     = ADDR_WIDTH,
     localparam int DW     = BUS_WIDTH,
     localparam int IW     = AXI_ID_WIDTH,
@@ -198,8 +199,9 @@ module basalt_top
 
     // the speculative memory AR (SPEC_EN; basalt TASK-006): 0 off; 1
     // predicted (a miss among the last four read verdicts, none of them a
-    // miss whose victim needed a job); 2 always; 3 predicted on misses
-    // alone. Static configuration.
+    // miss whose victim needed a job; the recommended setting, basalt
+    // TASK-006); 2 always; 3 predicted on misses alone. Static
+    // configuration.
     input  logic [1:0]      cfg_spec_mode,
 
     // counters (MAS 4.2)

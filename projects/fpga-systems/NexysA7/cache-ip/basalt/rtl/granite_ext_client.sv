@@ -113,7 +113,7 @@ module granite_ext_client #(
     parameter int BASALT_MSHR_COUNT   = 8,
     parameter int BASALT_VICTIM_DEPTH = 2,
     parameter int BASALT_WR_SLOTS     = 2,
-    parameter int BASALT_SPEC_EN      = 0
+    parameter int BASALT_SPEC_EN      = 1
 ) (
     input  logic           aclk,
     input  logic           aresetn,

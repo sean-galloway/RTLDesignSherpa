@@ -109,7 +109,7 @@ module onyx_pair_rig_tb
     parameter int L2_VICTIM      = 1,
     parameter int L2_REPL        = int'(AMBER_REPL_LRU),
     parameter int L2_SPEC_EN     = 0,   // basalt's speculative memory AR (basalt TASK-006)
-    parameter int L2_SPEC_MODE   = 0,   // its cfg_spec_mode: 0 off, 1 predicted, 2 always
+    parameter int L2_SPEC_MODE   = 0,   // its cfg_spec_mode: 0 off, 1 predicted, 2 always, 3 misses only
     localparam int STRB_W       = BUS_WIDTH / 8,
     localparam int IW           = AXI_ID_WIDTH,
     localparam int UW           = AXI_USER_WIDTH,

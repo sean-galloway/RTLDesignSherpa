@@ -45,7 +45,8 @@
 //         cycles a line where the region fits, -27..-29% over capacity, for
 //         +492 LUTs; a fourth slot adds only 1-3%).
 //   - BASALT_SPEC_EN: basalt's speculative memory AR (basalt TASK-006),
-//     default 0 (not built); CTRL.spec_mode selects it at run time.
+//     default 1 (built; TASK-006 closed with it on); CTRL.spec_mode
+//     selects it at run time (reset 1, predicted).
 //     The sim gate builds the same. The client's GEOM and GEOM2 registers
 //     (0x40, 0x44) report what was built.
 
@@ -67,7 +68,7 @@
 `define BASALT_WR_SLOTS 3
 `endif
 `ifndef BASALT_SPEC_EN
-`define BASALT_SPEC_EN 0
+`define BASALT_SPEC_EN 1
 `endif
 
 module gabbro_ext_client #(

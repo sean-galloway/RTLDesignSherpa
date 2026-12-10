@@ -103,7 +103,7 @@ module basalt_ctrl
     parameter int WS          = 2,
     parameter int NR          = 12,
     parameter int SLOT_PICK_T = 64,
-    parameter int SPEC_EN     = 0,     // the speculative memory AR at the pick (TASK-006)
+    parameter int SPEC_EN     = 1,     // the speculative memory AR at the pick (TASK-006)
     localparam int SET_W  = $clog2(SETS),
     localparam int WAY_W  = $clog2(WAYS),
     localparam int LINE_W = AW - BASALT_OFF_W,

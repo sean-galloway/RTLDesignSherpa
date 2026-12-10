@@ -15,8 +15,9 @@ FULL:  geometry {2 KB/2, 32 KB/4, 128 KB/8} x MSHR {1, 2, 8, 16} x
          VICTIM {1, 2, 4} x policy {LRU, FIFO, RANDOM} at the stress profile
 
 Speculation (basalt TASK-006): a cell's `sp` is cfg_spec_mode in a SPEC_EN
-build (1 predicted, 2 always); 0 builds without it (the name carries no tag).
-FUNC runs it at the default geometry (both modes), the thrashing tiny cache
+build (1 predicted, 2 always, 3 predicted on misses alone); 0 builds without
+it (the name carries no tag). GATE runs the shipped default, SPEC_EN 1 at
+mode 1. FUNC runs it at the default geometry (both modes), the thrashing tiny cache
 and one MSHR (always: every pick that can speculates), and three write slots;
 FULL sweeps geometry x MSHR x VICTIM in mode 2.
 """
@@ -63,10 +64,11 @@ def _cell(kb, w, m, v, p, prof, lvl, mr='', ws=2, sp=0):
 
 def generate_params():
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
-    gate = [_cell(128, 8, 8, 2, 'lru', 'normal', 'gate')]
+    gate = [_cell(128, 8, 8, 2, 'lru', 'normal', 'gate', sp=1)]
     if reg_level == 'GATE':
         return gate
-    func = gate + [_cell(2, 2, 1, 1, 'lru', 'stress', 'func'),
+    func = gate + [_cell(128, 8, 8, 2, 'lru', 'normal', 'func'),   # SPEC_EN 0
+                   _cell(2, 2, 1, 1, 'lru', 'stress', 'func'),
                    _cell(2, 2, 2, 1, 'fifo', 'stress', 'func'),
                    _cell(2, 2, 2, 2, 'random', 'normal', 'func'),
                    _cell(32, 4, 8, 2, 'lru', 'stress', 'func'),
@@ -84,7 +86,6 @@ def generate_params():
                    _cell(128, 8, 16, 4, 'lru', 'fast', 'func', '', 4),
                    # the speculative memory AR (TASK-006); mode 3 is the
                    # predictor without its victim filter
-                   _cell(128, 8, 8, 2, 'lru', 'normal', 'func', sp=1),
                    _cell(32, 4, 8, 2, 'lru', 'stress', 'func', sp=3),
                    _cell(128, 8, 8, 2, 'lru', 'stress', 'func', sp=2),
                    _cell(2, 2, 1, 1, 'lru', 'stress', 'func', sp=2),

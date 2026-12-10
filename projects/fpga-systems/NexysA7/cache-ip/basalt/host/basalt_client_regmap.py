@@ -132,9 +132,9 @@ top_block = {
         # basalt's write slots (granite_ext_client BASALT_WR_SLOTS; TASK-003)
         # and whether the speculative memory AR is built (BASALT_SPEC_EN;
         # TASK-006)
-        'address': '0x044', 'default': '0x00000002', 'name': 'GEOM2', 'offset': '0x044',
+        'address': '0x044', 'default': '0x00000012', 'name': 'GEOM2', 'offset': '0x044',
         'size': 4, 'sw': 'r', 'type': 'reg',
         'wr_slots': {'default': '0x2', 'offset': '3:0', 'sw': 'r', 'type': 'field'},
-        'spec_en': {'default': '0x0', 'offset': '4', 'sw': 'r', 'type': 'field'},
+        'spec_en': {'default': '0x1', 'offset': '4', 'sw': 'r', 'type': 'field'},
     },
 }
