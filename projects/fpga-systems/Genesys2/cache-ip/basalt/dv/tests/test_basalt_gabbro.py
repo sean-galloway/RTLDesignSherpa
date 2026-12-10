@@ -24,7 +24,11 @@ and the flush evicts every line; through the bypass every read pass reaches
 it once per line. basalt's MonBus observer: basalt_mon_reset (sim-only,
 before basalt_ab) runs one basalt side at the RESET masks and checks no
 per-transaction bin counts and UNEXPECTED is 0; basalt_ab then runs with every
-class open and each row must show basalt's bins counting. REG_LEVEL selects
+class open and each row must show basalt's bins counting. gabbro's PERF_*
+counters are built (GABBRO_PERF_CNT 1, the board default): every pass records
+a window, hit + empty + conflict = RD, and RD (and the bypass write pass's WR)
+= the lines that crossed the controller port x the DRAM bursts in a line.
+REG_LEVEL selects
 the cells (GATE: gate; FUNC: gate, func; FULL: all three).
 Levels: gate 16 KB at read depths 1 and 8; func adds a 192 KB region (larger
 than basalt); full doubles the fitting region.
@@ -56,7 +60,8 @@ from sequence import Sequence, SequenceContext, SequenceRunner  # noqa: E402
 import ddr2_char as dc  # noqa: E402
 from basalt_client import BasaltClient  # noqa: E402
 from basalt_mon import BasaltMon, PER_TXN, CLASSES as MON_CLASSES  # noqa: E402
-from basalt_ab import run_side  # noqa: E402
+from basalt_ab import run_side, LINE  # noqa: E402
+import gabbro_perf  # noqa: E402
 
 ORDER = ["basalt_regs", "init", "write_read", "basalt_mon_reset", "basalt_ab"]
 AXI_DATA_WIDTH = 64      # the board build's generic (build-gabbro/Makefile)
@@ -130,6 +135,34 @@ def _sim_row_checks(row):
     return bad
 
 
+def _perf_row_checks(cmds_per_line):
+    """gabbro's PERF_* window on every pass (GABBRO_PERF_CNT 1, as the board):
+    present; hit + empty + conflict = RD; RD = the reads that crossed the
+    controller port x the DRAM bursts in a line. Writes the same on the bypass
+    write pass (basalt's own writes reach memory later, as victims)."""
+    def check(row):
+        bad = []
+        passes = [(s, p, row[s][p]) for s in ("l2", "bypass") for p in ("wr", "rd1", "rd2")]
+        passes.append(("l2", "flush", row["l2"]["flush"]))
+        for side, name, p in passes:
+            c = p.get("mc_perf")
+            if c is None:
+                bad.append(f"{side}.{name}: no PERF window")
+                continue
+            rows = c["row_hit"] + c["row_empty"] + c["row_conflict"]
+            if rows != c["cmd_rd"]:
+                bad.append(f"{side}.{name}: hit+empty+conflict {rows} != RD {c['cmd_rd']}")
+            # the flush pass has no port count (run_side counts wr/rd1/rd2)
+            if (name != "wr" and "mem_rd" in p
+                    and c["cmd_rd"] != p["mem_rd"] * cmds_per_line):
+                bad.append(f"{side}.{name}: RD {c['cmd_rd']} for {p['mem_rd']} line reads")
+        by = row["bypass"]["wr"]
+        if by.get("mc_perf") is not None and by["mc_perf"]["cmd_wr"] != by["mem_wr"] * cmds_per_line:
+            bad.append(f"bypass.wr: WR {by['mc_perf']['cmd_wr']} for {by['mem_wr']} line writes")
+        return bad
+    return check
+
+
 @cocotb.test(timeout_time=20000, timeout_unit="ms")
 async def cocotb_test_basalt_gabbro(dut):
     level = os.environ.get("TEST_LEVEL", "gate")
@@ -142,6 +175,10 @@ async def cocotb_test_basalt_gabbro(dut):
         if tb.gabbro.axi_beat_bytes() * 8 != AXI_DATA_WIDTH:
             raise RuntimeError(f"harness BUILD_DATA_CFG says {tb.gabbro.axi_beat_bytes()} B "
                                f"beats; the basalt build is {AXI_DATA_WIDTH}-bit")
+        if not gabbro_perf.built(tb.gabbro.ctrl):
+            raise RuntimeError("PERF_INFO.built 0: the TB top must build gabbro's counters")
+        per_line = LINE // tb.gabbro.geometry_fields()["dram_burst_bytes"]
+        perf_checks = _perf_row_checks(per_line)
         ctx = SequenceContext(
             bus=tb.gabbro,
             board=None,                       # sim: no board, the same sequences
@@ -151,7 +188,7 @@ async def cocotb_test_basalt_gabbro(dut):
                 "regions": cfg["regions"],
                 "depths": cfg["depths"],
                 "timeout_s": 600.0,
-                "row_checks": _sim_row_checks,
+                "row_checks": lambda r: _sim_row_checks(r) + perf_checks(r),
                 "mon_classes": "all",
                 "sink": rows,
             },

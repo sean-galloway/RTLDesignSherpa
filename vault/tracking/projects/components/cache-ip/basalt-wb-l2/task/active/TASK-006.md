@@ -225,3 +225,43 @@ and rd1's dirty pass is not.
 at the pick, or a spare ID); dropping the beats of a wasted read on
 memory R against `ap_mem_r_free`; area and timing on both rigs; and which
 formal properties change.
+
+## gabbro's counters on the Genesys2 rig (2026-12-09)
+
+memory-controllers MC-042 (4f151edb5) gave gabbro PERF_* counters at the
+Micro Architect's request for this task: commands (RD / WR / ACT / PRE),
+row hit / empty / conflict per read, AR stall, read queue occupancy and read
+latency. They are what the speculation on/off board A/B is differenced on:
+a wasted speculative read shows up as extra RD and ACT, and one that breaks
+a row as extra conflicts, without gabbro knowing which reads were
+speculative.
+
+The rig builds them now (build-gabbro `GABBRO_PERF_CNT ?= 1`; the rig's
+create_project.tcl replaced gabbro's generic list and had dropped it), and
+every basalt_ab pass records its window as `mc_perf` (rig (b)'s
+host/basalt_ab.py: gabbro's driver opens the window at timer_clear and
+closes it at timer, which bracket the pass; granite's driver has none and
+records nothing). The rig sim builds them as the board does and checks, on
+every pass: a window is there, hit + empty + conflict = RD, and RD (and the
+bypass write pass's WR) = the lines across the controller port x 2 DRAM
+bursts. FUNC 12/12 rows clean.
+
+What the sim already shows (192 KB, over capacity, d1 counter):
+
+| pass | side | RD | ACT | row hit | empty | conflict |
+|---|---|---|---|---|---|---|
+| rd1 | basalt | 6,144 | 4,268 | 3,924 | 2,017 | 203 |
+| rd1 | bypass | 6,144 | 428 | 5,716 | 428 | 0 |
+| rd2 | basalt | 6,144 | 515 | 5,629 | 515 | 0 |
+| rd2 | bypass | 6,144 | 426 | 5,718 | 426 | 0 |
+
+rd1 through basalt opens about 10x the bypass's rows: its fills
+interleave with the dirty victims' write-backs (4,096 WR in the window),
+which close the open rows. rd2 (clean victims) is within 21% of the
+bypass. d8 shows the same shape (907 vs 168 ACT, 6,926 AR stall cycles on
+basalt's rd1). This is the row cost the speculative read would add to, and
+the rd1 dirty pass is the one speculation cannot cover (the gate is shut
+while a write is outstanding).
+
+**Next:** a baseline board run with the counters (one bitstream from a
+clean worktree, t5v8 geometry), then step 3.

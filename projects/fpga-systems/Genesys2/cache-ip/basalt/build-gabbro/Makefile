@@ -68,6 +68,13 @@ export BASALT_NARROW_EN := 0
 # it from a build).
 PREBUILD := bash $(GABBRO_AREA)/bin/regen_bridges.sh --check
 
+# gabbro's PERF_* counters (memory-controllers MC-042): each basalt_ab pass
+# records the controller's window (commands, row hit / empty / conflict per
+# read; basalt TASK-006). 0 builds them out (PERF_INFO.built 0; the host then
+# records nothing).
+GABBRO_PERF_CNT ?= 1
+export GABBRO_PERF_CNT
+
 SMOKE_SEQUENCES ?= basalt_regs init write_read
 
 include $(RDS_ROOT)/make/fpga_flow.mk
@@ -75,6 +82,7 @@ include $(RDS_ROOT)/make/fpga_flow.mk
 # Lint the configuration this build synthesizes (create_project.tcl sets the
 # same generics in Vivado).
 LINT_GENERICS += -GCLK_HZ=$(SYS_CLK_HZ) -GAXI_DATA_WIDTH=$(BASALT_AXI_DATA_WIDTH) \
+                 -GGABBRO_PERF_CNT=$(GABBRO_PERF_CNT) \
                  -GNARROW_EN=$(BASALT_NARROW_EN)
 
 # basalt's geometry (gabbro_ext_client BASALT_* defines; basalt TASK-002).

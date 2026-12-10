@@ -28,6 +28,7 @@ module basalt_gabbro_tb_top
     parameter int CLK_HZ            = 100_000_000,
     parameter int AXI_DATA_WIDTH    = 64,
     parameter int NUM_GEN           = 4,
+    parameter bit GABBRO_PERF_CNT   = 1'b1,   // the board build's default (build-gabbro/Makefile)
     parameter int NUM_RANKS         = GABBRO_NUM_RANKS,
     parameter int NUM_BANKS         = GABBRO_NUM_BANKS,
     parameter int ROW_WIDTH         = GABBRO_ROW_WIDTH,
@@ -197,6 +198,7 @@ module basalt_gabbro_tb_top
         .NARROW_EN         (1'b0),
         .EXT_AXI           (1'b1),
         .CLK_HZ            (CLK_HZ),
+        .GABBRO_PERF_CNT   (GABBRO_PERF_CNT),
         .NUM_GEN           (NUM_GEN)
     ) u_dut (
         .aclk              (aclk),

@@ -32,6 +32,9 @@ foreach v {BASALT_AXI_DATA_WIDTH BASALT_NARROW_EN} {
 }
 set _gen "AXI_DATA_WIDTH=$::env(BASALT_AXI_DATA_WIDTH) NARROW_EN=$::env(BASALT_NARROW_EN)"
 if {[info exists ::env(SYS_CLK_HZ)]} { set _gen "CLK_HZ=$::env(SYS_CLK_HZ) $_gen" }
+# gabbro's PERF_* counters (build Makefile GABBRO_PERF_CNT). gabbro's script
+# set it in the generic list this set_property replaces, so it is set again.
+if {[info exists ::env(GABBRO_PERF_CNT)]} { append _gen " GABBRO_PERF_CNT=$::env(GABBRO_PERF_CNT)" }
 set_property generic $_gen [get_filesets sources_1]
 puts "  generic $_gen"
 

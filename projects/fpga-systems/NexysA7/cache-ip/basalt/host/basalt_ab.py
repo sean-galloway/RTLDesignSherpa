@@ -47,6 +47,13 @@ granite's harness timer), the exact mean / min / max read latency (AR to first
 R, the read histogram), and the controller port's AR / AW counts. basalt's
 side adds its sixteen counters, snapshotted after rd2 and after the flush.
 
+When the driver keeps controller performance windows (GabbroCharDriver.perf:
+gabbro's PERF_* counters, opened at timer_clear and closed at timer, so the
+window is the pass), each pass also records that window's raw counters as
+"mc_perf": commands, row hit / empty / conflict per read, AR stall, read
+queue occupancy, read latency. A driver or bitstream without them records
+nothing.
+
 basalt's MonBus observer (USE_MONITOR=1) runs on basalt's side: when a
 BasaltMon is passed, the tally window opens with basalt's counters (after the
 side's selection) and closes, frozen, beside each counter snapshot -- after
@@ -93,9 +100,13 @@ def _pass(drv, kind: str, *, base: int, lines: int, seed: int, depth: int,
     (drv.start_wr if kind == "wr" else drv.start_rd)()
     if not pm.wait_engine(drv, kind, timeout_s=timeout_s, ignore_error=True):
         raise RuntimeError(f"{kind} engine did not finish")
+    perf = getattr(drv, "perf", None)       # the controller's PERF_* windows, if any
+    n_win = len(perf.windows) if perf is not None else 0
     t = drv.timer()
     first, last = (t.w_first, t.w_last) if kind == "wr" else (t.r_first, t.r_last)
     out: Dict[str, object] = {"cycles": (last - first + 1) if last >= first else None}
+    if perf is not None and len(perf.windows) > n_win:
+        out["mc_perf"] = dict(perf.windows[-1].counters)
     if kind == "wr":
         out["bresp_ok"] = drv.chargen.field("ERRORS", "wr_bresp_error",
                                             drv.chargen.read("ERRORS")) == 0
