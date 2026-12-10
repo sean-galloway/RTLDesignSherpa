@@ -31,9 +31,10 @@ TEST_MON_READY (the MonBus ready probability; default the profile's), TEST_MEM_D
 default 0; it acts only in a SPEC_EN build: basalt TASK-006).
 
 Speculation: a speculative memory read the verdict does not adopt is dropped
-(its beats discarded). It is still a line read sent to memory, so it is a
-MonBus FILL: FILL is checked against read misses plus the drops, counted from
-basalt_ctrl's r_m_drop rising.
+(its beats discarded); one it adopts whose victim needs a job is skipped (its
+beats discarded, the fill AR issued again). Each is a line read sent to memory
+beyond the miss's own, so a MonBus FILL: FILL is checked against read misses
+plus drops plus skips, counted from basalt_ctrl's r_m_drop / r_m_skip rising.
 """
 import os
 import random
@@ -153,6 +154,7 @@ class BasaltTopTB(TBBase):
         self.spec_mode = int(env.get('TEST_SPEC_MODE', '0'))
         self.spec_ar = 0          # speculative ARs (r_m_sp rising)
         self.spec_drop = 0        # of those, dropped (r_m_drop rising)
+        self.spec_skip = 0        # adopted with a victim job: burst skipped (r_m_skip rising)
 
     # ------------------------------------------------------------------
     # setup
@@ -223,15 +225,16 @@ class BasaltTopTB(TBBase):
 
     async def _ticker(self):
         c = self.dut.u_ctrl
-        sp_prev = drop_prev = 0
+        sp_prev = drop_prev = skip_prev = 0
         while True:
             await RisingEdge(self.dut.aclk)
             self.now += 1
             self.dut.i_mon_time.value = self.now
-            sp, drop = int(c.r_m_sp.value), int(c.r_m_drop.value)
+            sp, drop, skip = int(c.r_m_sp.value), int(c.r_m_drop.value), int(c.r_m_skip.value)
             self.spec_ar += bin(sp & ~sp_prev).count('1')
             self.spec_drop += bin(drop & ~drop_prev).count('1')
-            sp_prev, drop_prev = sp, drop
+            self.spec_skip += bin(skip & ~skip_prev).count('1')
+            sp_prev, drop_prev, skip_prev = sp, drop, skip
 
     async def _watch_w(self):
         """The slave port's W stream against its AWs: every burst's WLAST on
@@ -521,7 +524,7 @@ class BasaltTopTB(TBBase):
             'vict_err', 'mshr_occ_max')}
         self.log.info(f"counters: {c}")
         self.log.info(f"speculation (mode {self.spec_mode}): {self.spec_ar} ARs, "
-                      f"{self.spec_drop} dropped")
+                      f"{self.spec_drop} dropped, {self.spec_skip} skipped")
         rd = c['rd_hit'] + c['rd_miss'] + c['pass_rd']
         wr = c['wr_alloc'] + c['wr_hit'] + c['wr_merge'] + c['pass_wr']
         self.checks += 2
@@ -546,7 +549,7 @@ class BasaltTopTB(TBBase):
         c = self.counters
         exp = {'RD_HIT': c['rd_hit'], 'RD_MISS': c['rd_miss'], 'WR_ALLOC': c['wr_alloc'],
                'WR_MERGE': c['wr_hit'] + c['wr_merge'], 'PASS': c['pass_rd'] + c['pass_wr'],
-               'EVICT': c['evict_dev'], 'FILL': c['rd_miss'] + self.spec_drop,
+               'EVICT': c['evict_dev'], 'FILL': c['rd_miss'] + self.spec_drop + self.spec_skip,
                'VICTIM': c['mem_wr'] - c['pass_wr'], 'VICT_ERR': c['vict_err'],
                'MSHR_FULL': c['mshr_full'], 'VICT_FULL': c['vict_full']}
         self.log.info(f"monbus: {self.mon} lost {self.mon_lost} bad {self.mon_bad}")
@@ -568,5 +571,5 @@ class BasaltTopTB(TBBase):
     def get_test_report(self) -> dict:
         return {'checks': self.checks, 'mismatches': self.mismatches,
                 'reads': self.n_reads, 'writes': self.n_writes, 'cycles': self.now,
-                'spec_ar': self.spec_ar, 'spec_drop': self.spec_drop,
+                'spec_ar': self.spec_ar, 'spec_drop': self.spec_drop, 'spec_skip': self.spec_skip,
                 'seed': self.seed}

@@ -27,6 +27,42 @@ init
 
 [options]
 # --- unbounded results (begin) ---
+# 2026-12-10, basalt TASK-006 step 3, the 75 MHz restructure: adoption no
+# longer reads the victim test in the free path (a verdict adopts any
+# reserved MSHR; with a victim job it marks the early burst skip, takes and
+# discards it, and reissues the AR when the victim is out), and the owner
+# compares read a registered owner vector r_m_own. Harness: r_m_skip and
+# r_m_own exposed, skip counted as a read at memory in the mrd / rb
+# helpers, ap_sp_own / ap_sp_skip and cover cp_sp_skip (FSPEC 1),
+# ap_inv_nosp covers skip. Flat md5 b41923e6 (FSPEC 0), harness md5
+# 9a528d46 (cp_sp_skip settled after the FSPEC 0 run; it is under
+# BASALT_FSPEC, so the FSPEC 0 model is unchanged), basalt_fws.vh md5
+# 75e185e2. One invocation of the 12 unbounded tasks, fresh task dirs, on a
+# host shared with the DV regression and the FSPEC 1 BMC below:
+#   p_proto           PROVED k-ind   407 s  rc=0
+#   p_proto_exokay    TIMEOUT        3601 s rc=8  in that invocation; rerun
+#                     alone on the same files: PROVED abc pdr 112 s rc=0
+#                     (pdr wall time swings with host load: 57 / 85 / 358 s
+#                     before)
+#   p_t3              PROVED k-ind   439 s  rc=0
+#   p_t5              PROVED k-ind   484 s  rc=0
+#   p_t2              PROVED k-ind   459 s  rc=0
+#   p_dev             PROVED k-ind   426 s  rc=0
+#   p_fence           PROVED k-ind   471 s  rc=0
+#   p_memr            PROVED k-ind   411 s  rc=0
+#   p_park            PROVED k-ind   475 s  rc=0
+#   p_verr            PROVED k-ind   421 s  rc=0
+#   prove_cold        PROVED k-ind   403 s  rc=0
+#   prove_cold_exokay PROVED k-ind   393 s  rc=0
+# FSPEC 1, scratch copy: every property at once from the warm start, BMC
+# depth 20, PASS (3234 s); cover depth 14: cp_sp_res step 7, cp_sp_adopt 9,
+# cp_sp_drop 10, cp_sp_dbeat 11. cp_sp_skip, alone at depth 34: step 23
+# (a dirty line has to be built from the all-invalid warm start first), so
+# the depth-20 BMC stops short of the first skip; the skip path's checks are
+# bounded by the deeper run in TASK-006 and by DV (spec_skip 10..20 per
+# spec cell, data compared).
+# Previous (the first step 3 design, below).
+#
 # 2026-12-09, basalt TASK-006 step 3 (the speculative memory AR, SPEC_EN;
 # built 0 here: FSPEC 0). The harness gained the owner view x_m_own (busy and
 # neither reserved nor dropping) in place of x_m_busy wherever a property or
@@ -278,7 +314,7 @@ hierarchy -top basalt_top
 proc
 flatten
 # plain wires are exposed straight after flatten: a register a mutant leaves dead would be swept by the memory passes
-expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/u_ctrl.r_m_sp basalt_top/u_ctrl.r_m_drop basalt_top/u_ctrl.r_lk_sp basalt_top/u_ctrl.r_lk_sm basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_lk_ws basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line basalt_top/b_addr basalt_top/u_victim.r_ce_act basalt_top/u_victim.r_ce_cap basalt_top/u_victim.r_ce_k basalt_top/u_victim.r_ce_cap_k
+expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/u_ctrl.r_m_sp basalt_top/u_ctrl.r_m_drop basalt_top/u_ctrl.r_m_skip basalt_top/u_ctrl.r_m_own basalt_top/u_ctrl.r_lk_sp basalt_top/u_ctrl.r_lk_sm basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_lk_ws basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line basalt_top/b_addr basalt_top/u_victim.r_ce_act basalt_top/u_victim.r_ce_cap basalt_top/u_victim.r_ce_k basalt_top/u_victim.r_ce_cap_k
 # the helper invariants (ind tasks) read further internals
 ind: expose basalt_top/u_cnt.r_ev basalt_top/u_ctrl.r_init_set basalt_top/u_ctrl.r_wp_prio basalt_top/u_rtab.u_ar_skid.r_data_count basalt_top/u_rtab.u_ar_skid.rd_valid basalt_top/u_rtab.u_ar_skid.wr_ready basalt_top/u_rtab.u_r_skid.r_data_count basalt_top/u_rtab.u_r_skid.rd_valid basalt_top/u_rtab.u_r_skid.wr_ready basalt_top/u_mrd.ar_channel.r_data_count basalt_top/u_mrd.ar_channel.rd_valid basalt_top/u_mrd.ar_channel.wr_ready basalt_top/u_mrd.r_channel.r_data_count basalt_top/u_mrd.r_channel.rd_valid basalt_top/u_mrd.r_channel.wr_ready basalt_top/u_mwr.aw_channel.r_data_count basalt_top/u_mwr.aw_channel.rd_valid basalt_top/u_mwr.aw_channel.wr_ready basalt_top/u_mwr.w_channel.r_data_count basalt_top/u_mwr.w_channel.rd_valid basalt_top/u_mwr.w_channel.wr_ready basalt_top/u_mwr.b_channel.r_data_count basalt_top/u_mwr.b_channel.rd_valid basalt_top/u_mwr.b_channel.wr_ready basalt_top/u_ctrl.r_rt_ptr basalt_top/u_ctrl.r_rt_ovt basalt_top/u_ctrl.r_ar_vld basalt_top/u_ctrl.r_ar_pass basalt_top/u_ctrl.r_ar_m basalt_top/u_ctrl.r_m_inv basalt_top/u_ctrl.r_wa basalt_top/u_ctrl.r_ww basalt_top/u_ctrl.r_wd basalt_top/u_ctrl.r_wb basalt_top/u_ctrl.r_w_lastin basalt_top/u_victim.r_sq basalt_top/u_victim.r_sq_pass basalt_top/u_victim.r_sq_e basalt_top/u_victim.r_wr basalt_top/u_victim.r_cp basalt_top/u_victim.r_dr basalt_top/u_victim.r_cpp basalt_top/u_victim.r_wq_v basalt_top/u_victim.r_wq_pass basalt_top/u_victim.r_wq_e basalt_top/u_ctrl.u_wbuf.r_wr_ptr_bin basalt_top/u_ctrl.u_wbuf.r_rd_ptr_bin basalt_top/u_ctrl.u_wbuf.fifo_control_inst.wr_full basalt_top/u_ctrl.u_wbuf.fifo_control_inst.rd_empty basalt_top/u_ctrl.w_wf_pop basalt_top/u_ctrl.r_ws_ep basalt_top/u_ctrl.r_ws_whole basalt_top/u_rtab.r_s2_v basalt_top/u_rtab.r_s2_e basalt_top/u_rtab.r_s2_last basalt_top/u_ctrl.r_lk_c basalt_top/u_ctrl.r_lk_e basalt_top/u_rtab.r_rp_act basalt_top/u_rtab.r_pass basalt_top/u_rtab.r_mcnt* basalt_top/u_ctrl.r_rs_ent basalt_top/u_rtab.r_rp_e basalt_top/u_rtab.r_act basalt_top/u_rtab.r_done basalt_top/u_rtab.u_ar_skid.r_data* basalt_top/u_rtab.u_r_skid.r_data* basalt_top/u_ctrl.r_c_rvw basalt_top/u_ctrl.r_c_meq basalt_top/u_ctrl.r_c_mset basalt_top/u_ctrl.r_c_veq basalt_top/u_ctrl.r_c_vset basalt_top/u_ctrl.r_c_inws basalt_top/u_ctrl.r_c_wsset basalt_top/u_ctrl.r_c_ovws_rt basalt_top/u_ctrl.r_c_inrs basalt_top/u_ctrl.r_c_ovws_rs basalt_top/u_ctrl.r_c_ovws_ws basalt_top/u_ctrl.r_c_hit basalt_top/u_ctrl.r_c_hdirty basalt_top/u_ctrl.r_c_hway basalt_top/u_ctrl.r_c_tv basalt_top/u_ctrl.r_c_td basalt_top/u_ctrl.r_c_tags basalt_top/u_ctrl.r_c_cls basalt_top/u_ctrl.r_c_lo basalt_top/u_ctrl.r_c_hi basalt_top/u_ctrl.r_m_vd basalt_top/u_ctrl.r_ws_vh basalt_top/u_ctrl.r_ws_go basalt_top/u_ctrl.r_rs_cur basalt_top/u_ctrl.r_rs_wt basalt_top/u_tags.gen_way[*].r_q basalt_top/u_ctrl.r_ws_cur* basalt_top/u_ctrl.r_ws_way* basalt_top/u_ctrl.r_ws_vi* basalt_top/u_rtab.r_src_hit basalt_top/u_rtab.r_hs basalt_top/u_rtab.r_he_act basalt_top/u_rtab.r_he_e basalt_top/u_rtab.r_he_k basalt_top/u_rtab.r_he_cap basalt_top/u_rtab.r_he_cap_e basalt_top/u_rtab.r_he_cap_k basalt_top/u_rtab.r_he_cap_last basalt_top/u_rtab.r_hcnt* basalt_top/u_ctrl.r_m_beat* basalt_top/u_ctrl.r_m_err basalt_top/u_rtab.r_wd*
 # Small register arrays become flops (the smt2 backend sees a false logic

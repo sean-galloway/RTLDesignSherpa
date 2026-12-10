@@ -344,6 +344,12 @@ module basalt_ctrl
     // verdict did not adopt, whose beats are taken and discarded. Neither is
     // an owner of a line or a way; both hold the MSHR's ID.
     logic [M-1:0]      r_m_sp, r_m_drop;
+    // r_m_skip: an adopted speculative read whose victim needed a job (dirty
+    // or fenced): its burst is taken and discarded, and the MSHR issues its
+    // fill AR again once the victim job is done and that burst has ended.
+    // r_m_own: the owner view, busy and neither reserved nor dropping, kept
+    // as its own register so the verdict's owner compares read one flop.
+    logic [M-1:0]      r_m_skip, r_m_own;
     // what the logic reads: constant 0 at elaboration without SPEC_EN, so a
     // build without speculation maps none of it. (Reading the registers
     // directly left ~240 LUTs on the Genesys2: Vivado folded them only late,
@@ -351,6 +357,8 @@ module basalt_ctrl
     // them was mapped.)
     wire  [M-1:0]      w_m_sp   = (SPEC_EN != 0) ? r_m_sp   : '0;
     wire  [M-1:0]      w_m_drop = (SPEC_EN != 0) ? r_m_drop : '0;
+    wire  [M-1:0]      w_m_skip = (SPEC_EN != 0) ? r_m_skip : '0;
+    wire  [M-1:0]      w_m_own  = (SPEC_EN != 0) ? r_m_own  : r_m_busy;
 
     // the write slots (index 0 .. WS-1; basalt ISSUE-005, TASK-003)
     typedef enum logic [2:0] {
@@ -617,8 +625,8 @@ module basalt_ctrl
         b_own = '0; b_resown = '0; b_res = '0;
         for (int m = 0; m < M; m++) begin
             // a reserved or dropping MSHR (speculation) writes no way: no owner
-            b_own[m] = r_m_busy[m] && !w_m_sp[m] && !w_m_drop[m] && r_c_meq[m];
-            if (r_m_busy[m] && !w_m_sp[m] && !w_m_drop[m] && r_c_mset[m]) begin
+            b_own[m] = w_m_own[m] && r_c_meq[m];
+            if (w_m_own[m] && r_c_mset[m]) begin
                 b_resown[m]      = 1'b1;
                 b_res[r_m_way[m]] = 1'b1;
             end
@@ -762,13 +770,13 @@ module basalt_ctrl
     // still reading the way, so nothing to wait for
     wire             w_m_vd0  = !w_vdirty && !f_fence(S, w_vw);
     // A lookup that reserved an MSHR at its pick (SPEC_EN) allocates into
-    // it only when the fill needs no victim job: its beats may then land
-    // as they arrive. Otherwise the speculative read is dropped and the
-    // fill takes another free MSHR, its AR after the victim as always, so
-    // memory R never waits on a victim copy (ap_mem_r_free).
-    wire             w_sp_adopt_ok = w_lk_sp && w_m_vd0;
-    wire             w_m_free = b_m_free || w_sp_adopt_ok;
-    wire [MW-1:0]    w_m_idx  = w_sp_adopt_ok ? r_lk_sm : b_m_idx;
+    // that one. When the fill needs a victim job, the speculative burst is
+    // discarded and the fill AR issued again after it (r_m_skip), so memory
+    // R never waits on a victim copy (ap_mem_r_free). Adoption is not part
+    // of the free test: that put the victim-choice cone in front of every
+    // verdict and broke 75 MHz on the Artix-7 (-0.221 ns, TASK-006).
+    wire             w_m_free = b_m_free || w_lk_sp;
+    wire [MW-1:0]    w_m_idx  = w_lk_sp ? r_lk_sm : b_m_idx;
     wire [VW-1:0]    w_v_idx  = b_v_idx;
 
     wire [NB-1:0] W_MSHRS = NB'({M{1'b1}});
@@ -1034,11 +1042,11 @@ module basalt_ctrl
         wire w_unused_sp = (|cfg_spec_mode_i) ^ w_sp_learn;
         /* verilator lint_on UNUSEDSIGNAL */
     end endgenerate
-    // the verdict of a lookup that speculated: adopted on an A_ALLOC with no
-    // victim job, else dropped
+    // the verdict of a lookup that speculated: adopted on an A_ALLOC (its
+    // burst skipped when the victim needs a job), else dropped
     wire w_sp_res   = w_rt_b && w_lk_sp;
-    wire w_sp_adopt = w_rt_alloc && w_sp_adopt_ok;
-    wire w_sp_drop  = w_sp_res && !w_sp_adopt;
+    wire w_sp_adopt = w_rt_alloc && w_lk_sp;
+    wire w_sp_drop  = w_sp_res && !w_rt_alloc;
     // the read verdicts the predictor learns from (LINE class hit or miss)
     assign w_sp_learn = w_rt_b && (r_c_cls == BASALT_CL_LINE)
                      && ((w_act == A_HIT) || (w_act == A_ALLOC));
@@ -1053,7 +1061,7 @@ module basalt_ctrl
             // fenced (TASK-005: the AR leaves a cycle after the verdict)
             // (an adopted speculative read's AR left at its pick)
             el = (c == M) ? (r_rs_st == R_ISSUE)
-                          : ((r_m_busy[c] && r_m_vd[c] && !r_m_ar[c] && !r_m_inv[c])
+                          : ((r_m_busy[c] && r_m_vd[c] && !r_m_ar[c] && !r_m_inv[c] && !w_m_skip[c])
                              || (w_rt_alloc && !w_sp_adopt && (MW'(c) == w_m_idx) && w_m_vd0));
             if (el) begin
                 lo_v = 1'b1; lo_i = (MW+1)'(c);
@@ -1106,15 +1114,16 @@ module basalt_ctrl
                              || ((vic_rd_e_i == r_ws_vi[r_wd]) && ((BW+1)'(w_ws_beat) < vic_rd_n_i));
     wire           w_ws_wreq = (r_ws_st[r_wd] == W_ARR) && r_ws_go[r_wd] && w_wf_vld && w_ws_vsafe;
     // A speculative read's beat waits while its MSHR is reserved (to the
-    // verdict, at most one cycle; an adopted read has no victim job); a
-    // dropped read's beats are taken and written nowhere.
+    // verdict, at most one cycle); a dropped or skipped burst's beats are
+    // taken and written nowhere.
     wire           w_r_drop  = w_r_fill && w_m_drop[w_r_m];
-    wire           w_r_fok   = w_r_fill && !w_m_drop[w_r_m] && !w_m_sp[w_r_m];
+    wire           w_r_skip  = w_r_fill && w_m_skip[w_r_m];
+    wire           w_r_fok   = w_r_fill && !w_m_drop[w_r_m] && !w_m_sp[w_r_m] && !w_m_skip[w_r_m];
     wire           w_gnt_ws  = w_ws_wreq && (r_wp_prio || !w_r_fok);
     wire           w_gnt_fill = w_r_fok && !w_gnt_ws;
     wire           w_ws_wlast = w_gnt_ws && (8'(r_ws_k[r_wd]) == r_ws_len[r_wd]);
 
-    assign m_rready = w_r_fill ? (w_gnt_fill || w_r_drop)
+    assign m_rready = w_r_fill ? (w_gnt_fill || w_r_drop || w_r_skip)
                     : w_r_pass ? pass_space_i[r_rs_ent]
                     : 1'b1;
     wire w_fill_hs = w_r_fill && w_gnt_fill;
@@ -1273,6 +1282,8 @@ module basalt_ctrl
             r_m_inv     <= '0;
             r_m_sp      <= '0;
             r_m_drop    <= '0;
+            r_m_skip    <= '0;
+            r_m_own     <= '0;
             r_lk_sp     <= 1'b0;
             r_lk_sm     <= '0;
             for (int m = 0; m < M; m++) r_m_beat[m] <= '0;
@@ -1338,11 +1349,12 @@ module basalt_ctrl
             if (w_do_inv) begin
                 r_m_inv[w_inv_m]  <= 1'b0;
                 r_m_busy[w_inv_m] <= 1'b0;
+                r_m_own[w_inv_m]  <= 1'b0;
             end
 
             // ----- MSHR allocation and vic_done -----
             for (int m = 0; m < M; m++)
-                if (r_m_busy[m] && !r_m_vd[m] && !w_m_sp[m] && !w_m_drop[m]
+                if (w_m_own[m] && !r_m_vd[m]
                         && (!r_m_vh[m] || vic_copied_i[r_m_vi[m]])
                         && !f_fence(r_m_set[m], r_m_way[m]))
                     r_m_vd[m] <= 1'b1;
@@ -1350,8 +1362,12 @@ module basalt_ctrl
                 r_m_busy[w_m_idx] <= 1'b1;
                 r_m_vh[w_m_idx]   <= w_vdirty;
                 r_m_vd[w_m_idx]   <= w_m_vd0;
-                r_m_ar[w_m_idx]   <= w_sp_adopt;   // an adopted read's AR is out
+                // an adopted read's AR is out; with a victim job its burst is
+                // skipped and the AR issued again after the job
+                r_m_ar[w_m_idx]   <= w_sp_adopt && w_m_vd0;
+                r_m_skip[w_m_idx] <= w_sp_adopt && !w_m_vd0;
                 r_m_sp[w_m_idx]   <= 1'b0;
+                r_m_own[w_m_idx]  <= 1'b1;
                 r_m_err[w_m_idx]  <= 1'b0;
                 r_m_inv[w_m_idx]  <= 1'b0;
                 r_m_beat[w_m_idx] <= '0;
@@ -1372,7 +1388,11 @@ module basalt_ctrl
                 r_m_err[w_sp_m]  <= 1'b0;
                 r_m_inv[w_sp_m]  <= 1'b0;
                 r_m_beat[w_sp_m] <= '0;
+                r_m_own[w_sp_m]  <= 1'b0;
+                r_m_skip[w_sp_m] <= 1'b0;
             end
+            // a skipped burst: its beats taken, the MSHR's fill to follow
+            if (w_r_skip && m_rlast) r_m_skip[w_r_m] <= 1'b0;
             // a dropped read's beats: counted (r_m_beat is the beats taken),
             // written nowhere; RLAST frees the MSHR
             if (w_r_drop) begin
@@ -1405,7 +1425,10 @@ module basalt_ctrl
                 r_m_beat[w_r_m] <= r_m_beat[w_r_m] + BW'(1);
                 if (m_rlast) begin
                     if (r_m_err[w_r_m] || w_r_resp[1]) r_m_inv[w_r_m]  <= 1'b1;
-                    else                                r_m_busy[w_r_m] <= 1'b0;
+                    else begin
+                        r_m_busy[w_r_m] <= 1'b0;
+                        r_m_own[w_r_m]  <= 1'b0;
+                    end
                 end else if (w_r_resp[1]) begin
                     r_m_err[w_r_m] <= 1'b1;
                 end

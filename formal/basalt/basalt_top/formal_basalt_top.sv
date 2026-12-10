@@ -151,7 +151,7 @@ module formal_basalt_top (
     // (sp) or holding a dropped read (drop) holds an ID and a read at
     // memory but owns no line or way; x_m_own is the owner view. In a flat
     // without SPEC_EN both are 0 and x_m_own is x_m_busy.
-    logic [1:0] x_m_sp, x_m_drop;
+    logic [1:0] x_m_sp, x_m_drop, x_m_skip, x_m_ownr;
     logic       x_lk_sp, x_lk_sm;
     wire  [1:0] x_m_own = x_m_busy & ~x_m_sp & ~x_m_drop;
     (* anyconst *) logic [1:0] f_spec_mode;
@@ -330,6 +330,7 @@ module formal_basalt_top (
         .\u_rtab.r_hway[0] (x_hway[0]), .\u_rtab.r_hway[1] (x_hway[1]), .\u_rtab.r_hway[2] (x_hway[2]),
         .\u_ctrl.r_m_busy (x_m_busy), .\u_ctrl.r_m_vh (x_m_vh), .\u_ctrl.r_m_ar (x_m_ar),
         .\u_ctrl.r_m_sp (x_m_sp), .\u_ctrl.r_m_drop (x_m_drop),
+        .\u_ctrl.r_m_skip (x_m_skip), .\u_ctrl.r_m_own (x_m_ownr),
         .\u_ctrl.r_lk_sp (x_lk_sp), .\u_ctrl.r_lk_sm (x_lk_sm),
         .\u_ctrl.r_m_line[0] (x_m_line[0]), .\u_ctrl.r_m_line[1] (x_m_line[1]),
         .\u_ctrl.r_m_set[0] (x_m_set[0]), .\u_ctrl.r_m_set[1] (x_m_set[1]),
@@ -1209,7 +1210,7 @@ module formal_basalt_top (
                 n = n + 4'((4'(k) < x_sk_cnt[2]) && (32'(x_arsk[k][63:62]) == i));
             for (int k = 0; k < 4; k++)
                 n = n + 4'((4'(k) < x_sk_cnt[3]) && (32'(x_rsk[k][69:68]) == i) && x_rsk[k][1]);
-            own = (i < 2) ? (x_m_busy[i] && x_m_ar[i] && !x_m_inv[i]) : (x_rs_st == 2'd3);
+            own = (i < 2) ? (x_m_busy[i] && (x_m_ar[i] || x_m_skip[i]) && !x_m_inv[i]) : (x_rs_st == 2'd3);
             if (n != 4'(own)) w_mrd_ok = 1'b0;
             // a beat in the R skid: its read is at memory, or its last
             // beat is behind it; nothing of the read behind its last beat
@@ -1864,7 +1865,7 @@ module formal_basalt_top (
             logic       own;
             logic [8:0] base, len;
             logic [3:0] jn;
-            own  = (i < 2) ? (x_m_busy[i] && x_m_ar[i] && !x_m_inv[i]) : (x_rs_st == 2'd3);
+            own  = (i < 2) ? (x_m_busy[i] && (x_m_ar[i] || x_m_skip[i]) && !x_m_inv[i]) : (x_rs_st == 2'd3);
             base = (i < 2) ? 9'(x_m_beat[i]) : x_rt_mcnt[x_rs_ent];
             len  = (i < 2) ? 9'd7 : 9'(x_rt_len[x_rs_ent]);
             jn = '0;
@@ -2378,9 +2379,13 @@ module formal_basalt_top (
         // reserved and dropping are exclusive, and both hold a busy MSHR
         ap_sp_excl: assert(((x_m_sp & x_m_drop) == 2'b00)
                            && (((x_m_sp | x_m_drop) & ~x_m_busy) == 2'b00));
-        // a dropped read's beat is taken at once and written nowhere
-        if (x_f_rvalid && (x_f_rid < 2'd2) && x_m_drop[x_f_rid[0]])
+        // a dropped or skipped burst's beat is taken at once and written nowhere
+        if (x_f_rvalid && (x_f_rid < 2'd2) && (x_m_drop[x_f_rid[0]] || x_m_skip[x_f_rid[0]]))
             ap_sp_drop_take: assert(x_f_rready && !(x_da_en && !x_gnt_ws));
+        // the owner register mirrors busy, not reserved, not dropping; a
+        // skipping MSHR is an owner with no AR of its own yet
+        ap_sp_own:  assert(x_m_ownr == x_m_own);
+        ap_sp_skip: assert(((x_m_skip & ~x_m_ownr) == 2'b00) && ((x_m_skip & x_m_ar) == 2'b00));
         // a reserved MSHR's beat is not taken (its verdict is pending)
         if (x_f_rvalid && (x_f_rid < 2'd2) && x_m_sp[x_f_rid[0]])
             ap_sp_hold: assert(!x_f_rready);
@@ -2467,7 +2472,8 @@ module formal_basalt_top (
         // a flat without SPEC_EN never reserves or drops an MSHR (its sp /
         // drop / lk_sp registers reset to 0 and are never set): induction
         // must not start with them set
-        ap_inv_nosp: assert((x_m_sp == 2'b00) && (x_m_drop == 2'b00) && !x_lk_sp);
+        ap_inv_nosp: assert((x_m_sp == 2'b00) && (x_m_drop == 2'b00) && (x_m_skip == 2'b00)
+                            && !x_lk_sp);
 `endif
     end
 `endif
@@ -2494,11 +2500,13 @@ module formal_basalt_top (
 `ifdef BASALT_FSPEC
         // speculation (basalt TASK-006): an MSHR reserved at a pick, a read
         // adopted by its verdict (reserved -> owner), one dropped, and a
-        // dropped read's beat taken
+        // dropped read's beat taken, and an adoption with a victim job (its
+        // early burst is skipped: taken and discarded; the AR reissues)
         cp_sp_res:     cover(x_m_sp != 2'b00);
         cp_sp_adopt:   cover(r_sp_alloc_d && x_m_own[r_sp_sm_d]);
         cp_sp_drop:    cover(x_m_drop != 2'b00);
         cp_sp_dbeat:   cover(x_f_rvalid && x_f_rready && (x_f_rid < 2'd2) && x_m_drop[x_f_rid[0]]);
+        cp_sp_skip:    cover(x_m_skip != 2'b00);
 `endif
         cp_rt_hit:     cover(x_act == 4'd2 && x_lk_kind == 2'd0);
         cp_rt_alloc:   cover(x_act == 4'd3 && x_lk_kind == 2'd0);
