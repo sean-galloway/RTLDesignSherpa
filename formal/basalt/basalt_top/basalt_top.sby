@@ -58,14 +58,16 @@ init
 # depth 20, PASS (3234 s); cover depth 14: cp_sp_res step 7, cp_sp_adopt 9,
 # cp_sp_drop 10, cp_sp_dbeat 11. cp_sp_skip, alone at depth 34: step 23
 # (a dirty line has to be built from the all-invalid warm start first), so
-# the depth-20 BMC stops short of the first skip; the skip path's checks are
-# bounded by the deeper run in TASK-006 and by DV (spec_skip 10..20 per
-# spec cell, data compared).
+# the depth-20 BMC stops short of the first skip. A depth-36 BMC was
+# stopped at its 3 h box having checked steps 0-19 (about 1 h a step past
+# 18), so no BMC reaches a skip: the skip path is covered by DV only
+# (spec_skip 10..20 per spec cell, data compared) and the board.
 # Later the same day, the mode 1 victim filter (r_sp_vhist; mode 3 = the
 # old mode 1): flat md5 3451b945. Against b41923e6 only $display line
 # numbers and the text of the g_spec generate block (not elaborated at
 # SPEC_EN 0) change, so the FSPEC 0 model and the results above stand.
-# FSPEC 1 BMC on it: TASK-006.
+# FSPEC 1 BMC on it (depth 20): steps 0-18 pass, step 19 still in the
+# solver at sby's 5400 s timeout on a shared host (rc=8, no trace).
 # Previous (the first step 3 design, below).
 #
 # 2026-12-09, basalt TASK-006 step 3 (the speculative memory AR, SPEC_EN;

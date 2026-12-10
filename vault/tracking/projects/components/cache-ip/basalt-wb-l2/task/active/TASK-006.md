@@ -382,3 +382,150 @@ outstanding at most once (unchanged, now covering drops); a drop never
 writes the data array or the read table; an adopted MSHR's line equals its
 lookup's; a speculative AR is issued only with the gate open; every
 reserved MSHR is resolved by the verdict two cycles after its pick.
+
+## Step 3: built, measured, corrected (2026-12-09 .. 12-10)
+
+Three designs went to the board, one programming each. They all use the
+same reserved-MSHR ID and the same stale-data gate (above). They differ in
+what the verdict does with a speculative read when the fill needs a
+victim job, and in what mode 1 predicts.
+
+| design | commit | dirty-victim verdict | mode 1 predicts |
+|---|---|---|---|
+| first | a8e436c84 / 724c41fa9 | drop it; the fill takes another MSHR | a miss in the last 4 |
+| restructure | 5144a61de | adopt; skip the early burst, reissue the AR after the victim job | a miss in the last 4 |
+| victim filter | ca6ca172e | as 5144a61de | a miss in the last 4, and none of them a miss whose victim needed a job |
+
+**Why the restructure.** The first design missed 75 MHz on the Nexys A7
+(worst -0.221 ns), on paths from `r_m_drop` / `r_ws_st` into `r_m_ar`: the
+adoption test sat in the MSHR-free path. 5144a61de always adopts: with a
+victim job, the early burst is skipped (`r_m_skip`: its beats are taken and
+discarded). The AR reissues on the same MSHR once the victim is out and
+the skipped burst's RLAST has passed. The owner compares read a registered
+owner vector (`r_m_own`) instead of decoding busy, speculative and drop
+state. That closes 75 MHz. But on the board, rd1 rows where every miss
+evicts a dirty line got slower than mode 0: 256k d1 1.543 -> 1.895,
+256k d4 fixed 1.687 -> 2.114. The fill's own AR now waits for the skipped
+burst to come back from memory, where the first design's fill took another
+MSHR at once.
+
+**The victim filter (ca6ca172e).** `r_sp_vhist[3:0]` records, for each of
+the last four read verdicts, a miss whose victim needed a job (`A_ALLOC &&
+!w_m_vd0`). Mode 1 now requires a miss in the last four AND no such miss
+among them. Dirty-victim streams stop speculating; clean-victim streams
+are unaffected. Modes: 0 off; 1 predicted (filtered); 2 always; 3
+predicted on misses alone (the filter off, the old mode 1, kept for A/B).
+DV FUNC 79/79 (a mode 3 cell added; every mode exercised: e.g. mode 3
+cell 336 speculative ARs, 66 dropped, 6 skipped).
+
+### Board (Genesys2, gabbro, 100 MHz; basalt / bypass time per pass)
+
+`build-gabbro/results/spec_2026-12-09/` (first), `spec_2026-12-10/`
+(restructure), `spec_2026-12-10b/` (victim filter, modes 0..3, 120 rows,
+all pass). memrd = basalt's line reads at the controller port.
+
+| row, pass | mode 0 | first, m1 | restructure, m1 | filter, m1 | filter, m3 (= m2) | memrd filter m1 / m3 |
+|---|---|---|---|---|---|---|
+| 256k d1 counter, rd2 | 1.286 | 1.218 | 1.219 | 1.219 | 1.219 | 4096 / 4096 |
+| 1m d4 counter, rd2 | 1.277 | 1.228 | 1.228 | 1.228 | 1.228 | 16384 / 16384 |
+| 1m d4 fixed, rd2 | 1.375 | 1.294 | 1.294 | 1.294 | 1.294 | 16384 / 16384 |
+| 256k d1 counter, rd1 | 1.543 | 1.487 | 1.895 | 1.510 | 1.895 | 4096 / 6143 |
+| 256k d4 fixed, rd1 | 1.647 | 1.603 | 2.114 | 1.647 | 2.113 | 4097 / 6144 |
+| 1m d1 counter, rd1 | 1.350 | - | - | 1.291 | 1.388 | 16385 / 18432 |
+| 1m d4 fixed, rd1 | 1.442 | 1.372 | 1.499 | 1.372 | 1.499 | 16385 / 18432 |
+| 256k d16 counter, rd1 | 1.465 | 1.346 | 1.360 | 1.468 | 1.356 | 4097 / 4196 |
+| 1m d16 counter, rd1 | 1.169 | - | - | 1.171 | 1.143 | 16386 / 16489 |
+
+(mode 0 is the victim-filter run's own; the earlier runs' mode 0 agree
+within 3%.)
+
+- **rd2, the target**: every design takes 4-6% of the pass back (1m d4
+  counter 1.277 -> 1.228, 1m d4 fixed 1.375 -> 1.294), with no wasted read.
+  This is the step 1 projection's direction, at about half its size: the
+  head start is 2 cycles at the pick (step 1 measured 3 for an AR in the
+  pick cycle; the reserved MSHR's AR register adds one), and the 4-cycle
+  return path is untouched.
+- **rd1 with the filter**: never measurably slower than mode 0 on an
+  over-capacity row (worst +0.005), and at most 2 line reads more in a
+  pass. Where the victims turn clean partway through a pass (1m rows: only
+  the last 128 KB written is still in the cache), mode 1 speculates on the
+  clean stretch: 1m d4 fixed 1.442 -> 1.372, which is the first design's
+  number without its +12.5% line reads.
+- **What the filter gives up**: the partly-dirty d16 counter rows, where
+  mode 3 gains (256k 1.465 -> 1.356) and mode 1 holds off (1.468).
+- **Fit rows (all hits)**: mode 1 reads 0..4 lines a pass; mode 2 reads
+  every hit's line, at no time cost on this rig.
+- gabbro ACT tracks memrd: mode 1 within 1-3% of mode 0 on every
+  over-capacity row, and lower where it gains.
+
+### Area and timing
+
+| rig, build | SPEC_EN 0 | first | restructure | victim filter |
+|---|---|---|---|---|
+| Nexys A7 75 MHz, AltSpreadLogic_high | - | -0.221 | +0.296 | +0.290 |
+| Nexys A7 75 MHz, Explore | +0.019 | -0.162 | +0.053 | +0.172 |
+| Nexys A7 75 MHz, ExtraTimingOpt | - | -0.025 | +0.230 | +0.027 |
+| Genesys2 100 MHz, AltSpreadLogic_high | - | +0.840 | +0.090 | +0.736 |
+| Genesys2 100 MHz, Explore | +1.103 | +0.846 | +0.682 | +0.655 |
+| Genesys2 100 MHz, ExtraNetDelay_high | - | +0.765 | +0.755 | +0.917 |
+
+Setup WNS, ns; 0 failing endpoints in every positive build; the 0.2 ns
+uncertainty budget is in. Nexys A7 reports:
+`NexysA7/cache-ip/basalt/build-granite/results/spec_timing_2026-12-10/`
+(build only, no board run).
+SPEC_EN 1 costs, at Explore: Genesys2 +280 LUT / +120 FF (63,623 vs
+63,343); Nexys A7 +261 LUT / +144 FF (52,413 vs 52,152). The Nexys A7's
+worst SPEC_EN 1 paths are `r_m_way` -> `r_m_ar` and `r_m_busy` ->
+`r_m_line` CE. ExtraTimingOpt's +0.027 is inside the placement spread,
+but Explore (the rig's directive) has +0.172.
+
+### Formal (basalt_top)
+
+Harness changes with the restructure (md5 9a528d46): `x_m_skip` /
+`x_m_ownr` bound; the owner terms include the skip; `ap_sp_own`
+(registered owner vector = its decode), `ap_sp_skip`, and `cp_sp_skip`.
+
+- **FSPEC 0 (SPEC_EN 0, the committed flat)**: all 12 tasks PROVED on
+  5144a61de. p_proto_exokay timed out at 3601 s under host load and
+  PROVED alone in 112 s. The victim filter's flat (3451b945) changes only
+  `$display` line numbers and the un-elaborated g_spec text, so those
+  results stand.
+- **FSPEC 1 (SPEC_EN 1, scratch; `f_spec_mode` anyconst over all four
+  modes)**: BMC depth 20 PASS on 5144a61de (3234 s). On ca6ca172e, steps
+  0-18 pass; step 19 was still in the solver when sby's 5400 s timeout
+  hit (other formal runs shared the host), so depth 19, no counterexample. Covers: reserve at step 7, adopt 9, drop 10, drop beat 11,
+  skip 23 (cp_sp_skip alone, depth 34).
+- **The gap**: the first skip is reachable only at step 23 (the warm start
+  has every tag invalid, so a dirty victim needs a fill and a write first).
+  BMC at depth 20 therefore never checks a skip, and the deep BMC (depth
+  36, 3 h box) checked only steps 0-19 (about 1 h a step past 18) before it
+  was stopped. The skip path's safety rests on DV (79/79, skips counted
+  and scoreboarded) and the board (120 rows, every read checked), not
+  formal. Closing it would need a warm start with valid dirty lines, or
+  k-induction with the skip invariants strengthened. That is a follow-up
+  if the Micro Architect wants the skip path proved.
+
+## Recommendation to the Micro Architect (2026-12-10)
+
+**Take it, with SPEC_EN 1 and cfg_spec_mode 1 (filtered predicted) as the
+reset default.**
+
+- It recovers 4-6% of every over-capacity re-read (rd2) on the board, the
+  time inside basalt that the step 2 counters located, with no wasted read.
+- With the victim filter, it costs nothing measurable on any other row:
+  rd1 dirty passes run at mode 0 speed or better, fit rows read at most 4
+  extra lines a pass, and gabbro's ACT and RD are unchanged within 3%.
+- It closes 100 MHz on the Genesys2 and 75 MHz on the Nexys A7, for about
+  +270 LUT / +130 FF.
+- Mode 3 (no filter) is better only on partly-dirty d16 rows, and much
+  worse on all-dirty ones. Mode 2 (always) wastes a line a hit. Keep both
+  as CSR values for A/B, not as defaults.
+- Open: the skip path is not reached by formal at the depths that finish
+  (above). Also open: the step 2 projection's per-line stale-data compare,
+  which would lift the onyx rig's 69% coverage ceiling. It is the
+  ISSUE-003/004 timing path and is not proposed here.
+
+If the Micro Architect agrees: flip `SPEC_EN` to 1 in basalt_top and both
+rigs (the rigs' CTRL.spec_mode already resets to 1), rerun FUNC and the FSPEC 0 suite on
+the SPEC_EN 1 default (the committed flat becomes FSPEC 1), and close this
+task.
