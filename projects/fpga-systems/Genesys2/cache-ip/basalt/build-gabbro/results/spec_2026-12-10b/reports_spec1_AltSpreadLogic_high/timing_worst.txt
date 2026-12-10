@@ -1,0 +1,115 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec 10 02:30:52 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /mnt/data/github/RTLDesignSherpa-basalt-spga/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/timing_worst.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[144]/CLR
+                                                              0.736         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[146]/CLR
+                                                              0.736         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[153]/CLR
+                                                              0.736         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[157]/CLR
+                                                              0.736         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[133]/CLR
+                                                              0.739         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[136]/CLR
+                                                              0.739         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[137]/CLR
+                                                              0.739         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[140]/CLR
+                                                              0.739         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[18]/CLR
+                                                              0.745         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[19]/CLR
+                                                              0.745         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[31]/CLR
+                                                              0.745         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][16]/CE
+                                                              0.746         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[64]/CLR
+                                                              0.749         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[67]/CLR
+                                                              0.749         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[74]/CLR
+                                                              0.749         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[79]/CLR
+                                                              0.749         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[211]/CLR
+                                                              0.772         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[214]/CLR
+                                                              0.772         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[218]/CLR
+                                                              0.772         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[219]/CLR
+                                                              0.772         
+r_rst_sync_reg[7]/C            u_client/u_client/u_l2/u_repl/gen_lru.rank_vld_reg[16]/CLR
+                                                              0.774         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline0_reg/R
+                                                              0.799         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_ar_reg[5]/D
+                                                              0.817         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][20]/CE
+                                                              0.881         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][22]/CE
+                                                              0.881         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][12]/CE
+                                                              0.882         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][18]/CE
+                                                              0.882         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][21]/CE
+                                                              0.882         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][17]/CE
+                                                              0.883         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][10]/CE
+                                                              0.894         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][14]/CE
+                                                              0.894         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][15]/CE
+                                                              0.894         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][9]/CE
+                                                              0.894         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline1_reg/R
+                                                              0.916         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline2_reg/R
+                                                              0.916         
+r_rst_sync_reg[7]/C            u_k7ddrphy/k7ddrphy_rddata_en_tappeddelayline3_reg/R
+                                                              0.916         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][13]/CE
+                                                              0.917         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][24]/CE
+                                                              0.917         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][11]/CE
+                                                              0.924         
+u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][0]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][8]/CE
+                                                              0.924         
+
+
+
