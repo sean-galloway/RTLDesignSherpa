@@ -113,7 +113,15 @@ with onyx D4 and keeps the gather logic simple to verify.
 
 **Snoop-response sourcing (decided, amber BUG-009, 2026-12-10).** When a snoop address matches a pending fill, the coherence FSM responds from the fill once fill data has arrived (it may wait for the remaining beats, which the book allows), and responds not-present while no beat has arrived (`PF_GUARD`, on in every build that faces a fabric: `amber_top`, `amber_ace_top`). The snoop is never delayed waiting for unrelated resources such as victim buffers or write buffers; making the snoop response dependent on an event that may never occur breaks forward progress and can deadlock the system (Chinnakonda, §7.8, §8.2). amber's pending-fill bypass carries the state and the per-beat data-availability the rule needs. It is covered in simulation (the pair rig and the ACE rig model the answer); a formal target for it is still open.
 
-**The commit window: a bounded snoop hold once the line is this cache's (decided, amber TASK-009, 2026-12-11).** Once a request's fill has been ordered first and its data has started arriving (the first landed beat, in every build that faces a fabric), or once an upgrade's response is complete, the request commits before an incoming snoop can take the line (Chinnakonda §8.1 items 1, 4 and 6, §10.11). This covers ordinary stores and `CleanUnique` upgrades (items 1 and 4) and loads (item 6), not only exclusives.
+**The commit window: a bounded snoop hold once the fill has completed (decided, amber TASK-009, 2026-12-11).** Once a request's fill response is complete, the line is this cache's, and the request commits before an incoming snoop can take it (Chinnakonda §8.1 items 1, 4 and 6, §10.11). This covers ordinary stores and `CleanUnique` upgrades (items 1 and 4) and loads (item 6), not only exclusives.
+
+Without the window, a store whose `ReadUnique` or `CleanUnique` had completed could lose the line to a snoop in the cycles before it wrote, then replay and fetch again. Repeated, that is a livelock. The hold is permissible because the commit is guaranteed and its length is fixed: the install, the replayed lookup and the hit, at most 6 cycles to the granting idle cycle, never dependent on an outside event (§8.2).
+
+The window opens where ACE first lets a same-line snoop in, after RACK (IHI0022E §C6). A snoop granted before the completion was ordered before the fill:
+- An upgrade gives up the line and fetches again.
+- A true fill with no beat landed is answered not present and installs normally (BUG-009).
+
+Exclusive stores (`LR`/`SC`, not in amber v1.0) would use the same window.
 
 Without the window, a store whose `ReadUnique` or `CleanUnique` had been granted could lose the line to a snoop in the cycles before it wrote, then replay and fetch again; repeated, that is a livelock. The hold is permissible because the commit is guaranteed and its length is fixed: the rest of an owed burst, then the install, the replayed lookup and the hit, 6 cycles from the fill's completion to the granting idle cycle. It never depends on any outside event other than beats already owed (§8.2).
 

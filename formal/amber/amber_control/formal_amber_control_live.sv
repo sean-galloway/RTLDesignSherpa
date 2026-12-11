@@ -26,8 +26,9 @@
 // assumption set unsatisfiable and vacates the proof (caught by cover).
 
 module formal_amber_control_live #(
-    // 1 = the PF_GUARD=1 flat (amber_top / amber_ace_top): the commit
-    // window opens at a true fill's first landed beat (TASK-009)
+    // 1 = run on the PF_GUARD=1 flat (amber_top / amber_ace_top build it;
+    // amber TASK-009 proves the commit window on both). No property
+    // depends on it; it names the configuration in the task's log.
     parameter bit F_PFG = 1'b0
 ) (
     input  logic        clk,
@@ -451,36 +452,26 @@ module formal_amber_control_live #(
     // first (it was ordered before ownership). And a snoop held at the
     // port is granted within a fixed bound whatever the CPU does.
     // ------------------------------------------------------------------
-    // f_hold: the line is held (no grant may happen): from a true fill's
-    // first landed beat under PF_GUARD (pf_data_valid is set at the beat's
-    // edge, so from the next cycle), or from fill_done, to the response.
-    // f_cw_len: non-snoop cycles from fill_done to the response.
-    // f_hold_len: non-snoop cycles of the whole hold.
-    reg       f_hold, f_cw;
+    // f_cw: the commit window, from fill_done to the request's response
+    // (the line is this cache's from the completion). A request killed by
+    // a snoop ordered before the completion installs I and misses on its
+    // replay; its window ends there, at the re-miss, so the claims below
+    // do not lean on as_replay_hits (they hold on the kill path too).
+    // f_cw_len: non-snoop cycles in the window.
+    reg       f_cw;
     reg [3:0] f_cw_len;
-    reg [4:0] f_hold_len;
     always @(posedge clk) begin
         if (!rst_n) begin
-            f_hold <= 1'b0; f_cw <= 1'b0; f_cw_len <= 4'd0;
-            f_hold_len <= 5'd0;
-        end else begin
-            if (ctrl_rsp_valid) begin
-                f_hold <= 1'b0; f_cw <= 1'b0; f_cw_len <= 4'd0;
-                f_hold_len <= 5'd0;
-            end else begin
-                if (fill_done) begin
-                    f_cw <= 1'b1; f_cw_len <= 4'd1; f_hold <= 1'b1;
-                end else if (f_cw && (ctrl_state != CS_SNOOP)
-                             && (f_cw_len != 4'hF)) begin
-                    f_cw_len <= f_cw_len + 4'd1;
-                end
-                if (F_PFG && fill_beat_valid && !f_no_data_fill)
-                    f_hold <= 1'b1;
-                if ((f_hold || fill_done
-                     || (F_PFG && fill_beat_valid && !f_no_data_fill))
-                    && (ctrl_state != CS_SNOOP) && (f_hold_len != 5'h1F))
-                    f_hold_len <= f_hold_len + 5'd1;
-            end
+            f_cw <= 1'b0; f_cw_len <= 4'd0;
+        end else if (ctrl_rsp_valid
+                     || (f_replay_lookup && (ctrl_state != 4'd3)
+                         && (ctrl_state != 4'd4))) begin
+            f_cw <= 1'b0; f_cw_len <= 4'd0;
+        end else if (fill_done) begin
+            f_cw <= 1'b1; f_cw_len <= 4'd1;
+        end else if (f_cw && (ctrl_state != CS_SNOOP)
+                     && (f_cw_len != 4'hF)) begin
+            f_cw_len <= f_cw_len + 4'd1;
         end
     end
 
@@ -519,40 +510,19 @@ module formal_amber_control_live #(
 
     always @(posedge clk) begin
         if (rst_n) begin
-            ap_cw_no_grant: assert (!((f_hold || fill_done) && ctrl_snoop_ready));
+            ap_cw_no_grant: assert (!((f_cw || fill_done) && ctrl_snoop_ready));
             ap_cw_bounded: assert (f_cw_len < 6);
-            // the whole hold: the owed beats (fill fairness: done within
-            // 12 cycles of the start) plus the done-to-response window;
-            // worst case 17 at PF_GUARD 1 (cover; 18 unreachable)
-            ap_hold_bounded: assert (f_hold_len < (F_PFG ? 5'd18 : 5'd6));
-            // worst case 24 at PF_GUARD 0 (cover below; 25 is
-            // unreachable): the commit window, a HIT_RUN_MAX run, a miss
-            // accepted from HIT_RD and its victim gather, then the
-            // MISS_DRAIN grant. At PF_GUARD 1 the owed beats add to it:
-            // worst case 35 (cover; 36 unreachable).
-            ap_sn_wait_bounded: assert (f_sn_wait < (F_PFG ? 6'd36 : 6'd25));
+            // worst case 24 (cover below; 25 is unreachable): the commit
+            // window, a HIT_RUN_MAX run, a miss accepted from HIT_RD and
+            // its victim gather, then the MISS_DRAIN grant
+            ap_sn_wait_bounded: assert (f_sn_wait < 25);
+            cp_cw_len_max: cover (f_cw && (f_cw_len == 4'd5));
+            cp_sn_wait_max: cover (f_sn_wait == 6'd24);
             cp_cw_held_snoop: cover (f_cw && snoop_req && (f_cw_len == 4'd4));
             cp_cw_store: cover (f_cw && ctrl_rsp_valid && (ctrl_state == 4'd4));
         end
     end
 
-    // covers whose target differs with F_PFG (a PF_GUARD-only cover would
-    // be unreachable on the PF_GUARD 0 flat)
-    generate if (F_PFG) begin : g_cov_pfg
-        always @(posedge clk) begin
-            if (rst_n) begin
-                cp_hold_beats: cover (f_hold && !f_cw && snoop_req);
-                cp_hold_long: cover (f_hold_len == 5'd17);
-                cp_sn_wait_max: cover (f_sn_wait == 6'd35);
-            end
-        end
-    end else begin : g_cov_nopfg
-        always @(posedge clk) begin
-            if (rst_n) begin
-                cp_sn_wait_max: cover (f_sn_wait == 6'd24);
-            end
-        end
-    end endgenerate
 
     // ------------------------------------------------------------------
     // Cover: the bound is not vacuous -- a deep request really completes

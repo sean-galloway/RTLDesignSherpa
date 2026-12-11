@@ -268,17 +268,18 @@ scenarios:
   - name: CommitWindowHoldsSnoop
     level: func
     what: >
-      amber TASK-009 (Chinnakonda 8.1 items 1, 4, 6; 10.11): once the line
-      is this cache's, the request commits before a snoop may take it. A
-      store miss (READ_UNIQUE) and an S-write upgrade (CLEAN_UNIQUE), each
-      with a READ_UNIQUE snoop raised the cycle after fill_done (held by
-      fill_done_q) and in the fill_done cycle itself (held by
-      ctrl_fill_done); in the _pfg cells (PF_GUARD 1) also a store with the
-      snoop raised after the first landed beat. Asserted: one fill, the
-      fill installs M, the response before the grant, no grant inside the
-      window, the window's bound, the snoop answered at M with the stored
-      bytes and the line left I. Mutants killed: the gate removed, the gate
-      on the latch only, the PF_GUARD beat term removed.
+      amber TASK-009 (Chinnakonda 8.1 items 1, 4, 6; 10.11): once the fill
+      has completed, the request commits before a snoop may take the line.
+      A store miss (READ_UNIQUE), an S-write upgrade (CLEAN_UNIQUE) and a
+      load miss (READ_NOT_SHARED_DIRTY), with a READ_UNIQUE snoop raised in
+      the fill_done cycle (held by ctrl_fill_done) or the cycle after (held
+      by fill_done_q), to the same line or to an absent one (the hold does
+      not look at the address). Run at PF_GUARD 0 and, in the _pfg cells,
+      1. Asserted: one fill, the post-fill install state, the response
+      before the grant, no grant inside the window, the window at most 6
+      cycles from the done cycle, the same-line snoop answered with the
+      committed bytes and the line left I. Mutants killed: the gate
+      removed, the gate on the latch only.
     status: covered
   - name: SnoopDrainingVictim
     level: func

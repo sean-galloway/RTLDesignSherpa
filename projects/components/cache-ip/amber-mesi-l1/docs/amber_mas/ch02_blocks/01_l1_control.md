@@ -279,21 +279,12 @@ on an installed line it is written on port A inside the service. CR
 presentation after CDLAST is `l1_snoop_resp`'s contract, not control's.
 
 **The commit window (amber TASK-009; Chinnakonda §8.1 items 1, 4 and 6,
-§8.2, §10.11).** Once the line is this cache's, the request commits before
-a snoop may take it. The line becomes this cache's at:
+§8.2, §10.11).** Once the fill's response is complete, the line is this
+cache's, and the request commits before a snoop may take it. Completion
+is `ctrl_fill_done` (l1_fill's `F_DONE`, one cycle after RLAST) or its
+latch `fill_done_q`.
 
-- **PF_GUARD = 1, a true fill** (`amber_top`, `amber_ace_top`): the first
-  landed beat (`|pf_data_valid`). From that beat on, the bypass would answer
-  at the post-fill state, so the fabric has ordered this fill first. The
-  rest of the burst is owed whatever the snoop does (§7.8: once data has
-  arrived the snoop may be held). BUG-009's CD stall already relied on that.
-- **An upgrade (`CleanUnique`), or PF_GUARD = 0:** the fill's completion,
-  `ctrl_fill_done` (l1_fill's `F_DONE`, one cycle after RLAST) or its latch
-  `fill_done_q`. PF_GUARD = 0 must not hold earlier: its bypass answers
-  before any data has arrived, and a hold there would wait on beats the
-  fabric may not send (BUG-002).
-
-From that point `sn_fill_ok` drops for the rest of `CTRL_MISS_FILL`, and
+From then on, `sn_fill_ok` drops for the rest of `CTRL_MISS_FILL`, and
 `CTRL_FILL_WRITE`, `CTRL_REPLAY`, `CTRL_LOOKUP` and `CTRL_HIT_WR` /
 `CTRL_HIT_RD` grant none. The snoop is granted at the `CTRL_IDLE` that
 follows, against the installed line. A store is answered at M with its own
@@ -301,67 +292,77 @@ bytes in the CD beats, instead of being killed and fetched again. The rule
 covers stores and `CleanUnique` upgrades (§8.1 items 1 and 4) and loads
 (item 6) alike, as jet's commit-window gate does.
 
-The hold has a fixed length and depends on no outside event except beats
-already owed (§8.2):
+The hold has a fixed length and waits on no outside event (§8.2). The
+granting `CTRL_IDLE` is at most 6 cycles after the done cycle. When the
+replay is a read hit, at most `HIT_RUN_MAX` back-to-back accepts can come
+first, and the run cap already bounds those. The hold does not look at the
+snoop's address, so a snoop to another line waits with it (jet's gate does
+the same). A blocking cache completes one fill at a time, so jet's
+pending-snoop throttle has no counterpart here.
 
-- 6 cycles from the done cycle to the granting `CTRL_IDLE`;
-- at PF_GUARD = 1, the rest of the burst before that;
-- when the replay is a read hit, at most `HIT_RUN_MAX` back-to-back accepts,
-  which the run cap already bounds.
+**Why the completion, and not earlier.** Two reasons:
 
-The hold does not look at the snoop's address, so a snoop to another line
-waits with it (jet's gate does the same). A blocking cache completes one
-fill at a time, so jet's pending-snoop throttle has no counterpart here.
+- ACE forbids a same-line snoop from the first response beat until RACK,
+  which goes out one cycle after RLAST (IHI0022E §C6). A same-line snoop
+  therefore first reaches the cache in the `F_DONE` cycle: `l1_snoop_resp`
+  pins its AC skid at depth 2, which delays it by one registered cycle. The
+  window opens exactly where the protocol lets such a snoop in. A
+  pass-through AC skid, or an extra register on the R path, would open a
+  one-cycle gap.
+- An earlier hold, from the first landed beat, would buy nothing under that
+  rule. On a fabric that holds its shared R channel behind a pending CR
+  (onyx, the jet-prime pair fabric) it would also make the owed beats wait
+  on this cache's grant. It was tried and withdrawn (TASK-009, second
+  review).
 
-A snoop granted before that point was ordered before this fill: an upgrade
-answers it from the installed S entry, and at PF_GUARD = 1 a true fill with
-no beat landed answers it not present. Its invalidation is recorded, the fill
-installs I, and the request replays and fetches again
-(`UpgradeKilledByInvalidatingSnoop`). At PF_GUARD = 0 the bypass also answers
-such a snoop at the post-fill state before the completion. That ordering is
-the PF_GUARD = 0 build's own, and the request is likewise fetched again.
+**A snoop granted before the completion** was ordered before the fill, and
+is answered as follows:
 
-An upgrade's hold starts at `F_DONE`, but the fabric may snoop the line once
-RACK goes out, one cycle after RLAST at the pins. `l1_snoop_resp` pins its AC
-skid at depth 2, which brings such a snoop to `l1_control` in the `F_DONE`
-cycle at the earliest. A pass-through AC skid, or an extra register on the R
-path, would open a one-cycle gap.
+- **An upgrade:** from the installed S entry. Its invalidation is recorded,
+  the upgrade installs I, and the request replays and fetches again
+  (`UpgradeKilledByInvalidatingSnoop`).
+- **A true fill with a beat landed:** by the pending-fill bypass at the
+  post-fill state, with the same recorded invalidation and refetch. At
+  PF_GUARD 0 this applies with or without a beat. An ACE interconnect never
+  sends a same-line snoop there, and amber's pair fabric never snoops a cache
+  whose fill is in flight, so the case is a PF_GUARD 0 / non-ACE one.
+- **PF_GUARD 1, a true fill with no beat landed:** not present (amber
+  BUG-009). Nothing is recorded, and the fill installs normally.
 
 **Proof** (`formal/amber/amber_control`). In the liveness harness, run on
 both flats (PF_GUARD 0 and 1, depth 126):
 
-- `ap_cw_no_grant`: no grant while the line is held.
+- `ap_cw_no_grant`: no grant in the window.
 - `ap_cw_bounded`: at most 5 non-snoop cycles from the done pulse to the
-  response.
-- `ap_hold_bounded`: the whole hold.
+  response. For a request whose line a snoop took before the completion,
+  the window ends at its re-miss. Neither claim leans on the harness's
+  replay-hit assumption.
 - `ap_sn_wait_bounded`: a snoop held at the port waits at most 24 CPU-side
-  cycles at PF_GUARD 0. The worst case, reached by a cover, is the window, a
-  hit run, a miss accepted from `CTRL_HIT_RD` and its victim gather. At
-  PF_GUARD 1 it is 35, because the owed beats come first. The whole hold
-  is at most 17 there. Covers reach both maxima.
+  cycles. The worst case is the window, a hit run, a miss accepted from
+  `CTRL_HIT_RD` and its victim gather.
 
-In the safety harness (exact tag model): `ap_cw_owned_store_hits` and
-`ap_cw_owned_no_refill`. A write whose fill commits with no snoop effect
-recorded is answered by a write hit and never fetches again. The liveness
-harness cannot prove this, because it assumes the replay hits.
+Covers reach the 5 and the 24. Mutants killed: the gate removed and the gate
+on the latch only (`ap_cw_no_grant`), and a stuck replay (`ap_cw_bounded`).
 
-Mutants killed: the gate removed, the gate on the latch only, a stuck replay.
+The safety harness (exact tag model, PF_GUARD 0, depth 48) adds
+`ap_cw_owned_store_hits` and `ap_cw_owned_no_refill`. A write whose fill
+commits with no snoop effect recorded is answered by a write hit and never
+fetches again. That is the "owned, therefore commits" half. The
+no-grant half, which is what the mutants break, is the liveness harness's.
 
-**Test:** `CommitWindowHoldsSnoop` in `test_l1_control`, and its `_pfg` cells
-at PF_GUARD 1. It covers a store miss and an upgrade, each with an
-invalidating snoop presented after `fill_done` and in the `fill_done` cycle
-itself. At PF_GUARD 1 it adds a store with the snoop presented after the
-first beat. The checks:
+**Test:** `CommitWindowHoldsSnoop` in `test_l1_control`, plus its `_pfg`
+cells at PF_GUARD 1. It runs a store miss, an upgrade and a load miss, with
+a `ReadUnique` snoop raised in the `fill_done` cycle or the cycle after, to
+the same line or to an absent one. Checks:
 
 - one fill;
-- the line installs M;
-- the response comes before the grant;
-- no grant inside the window;
-- the window's bound holds;
-- the snoop is answered at M with the stored bytes.
+- the post-fill install state;
+- the response before the grant;
+- no grant in the window;
+- at most 6 cycles from the done cycle;
+- the same-line snoop answered with the committed bytes.
 
-DV mutants killed: the gate on the latch only, and the PF_GUARD beat term
-removed.
+DV mutants killed: the gate removed, and the gate on the latch only.
 
 **Grant-cycle timing (amber TASK-007, 75 MHz).** CRRESP is combinational
 in the grant cycle, so its cone is the whole snoop resolution: the snoop

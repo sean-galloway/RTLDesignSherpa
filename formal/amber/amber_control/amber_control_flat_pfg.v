@@ -566,10 +566,8 @@ module l1_control (
 	wire snoop_gnt;
 	assign sn_idle_ok = state_q == OH_IDLE;
 	wire fill_resp_done;
-	wire line_held;
 	assign fill_resp_done = fill_done_q || ctrl_fill_done;
-	assign line_held = fill_resp_done || ((1 && !upgr_q) && |pf_data_valid);
-	assign sn_fill_ok = ((state_q == OH_MISS_FILL) && (upgr_q || pf_active)) && !line_held;
+	assign sn_fill_ok = ((state_q == OH_MISS_FILL) && (upgr_q || pf_active)) && !fill_resp_done;
 	assign sn_drain_ok = state_q == OH_MISS_DRAIN;
 	assign sn_clean_ok = state_q == OH_CLEAN_SCAN;
 	assign snoop_gnt = ctrl_snoop_req && (((sn_idle_ok || sn_fill_ok) || sn_drain_ok) || sn_clean_ok);

@@ -37,10 +37,10 @@ Directed pins:
                                no fill data in flight; MINOR 1)
   UpgradeKilledByInvalidatingSnoop  SM x Inv -> IM conversion realized as
                                commit-I + replay re-fetch (gem5 .sm:1526)
-  CommitWindowHoldsSnoop       amber TASK-009: a snoop raised once the line
-                               is held (after / in the fill_done cycle; at
-                               PF_GUARD 1 after the first beat) waits for the
-                               request's commit, then takes the line at M
+  CommitWindowHoldsSnoop       amber TASK-009: a snoop raised in or after
+                               the fill_done cycle waits for the request's
+                               commit (store, upgrade, load; same or another
+                               line), then takes the line
   SnoopDrainingVictim          snoop hits the in-flight dirty victim:
                                served from the staged line at M (SINK_WB_ACK)
   SnoopStaleVictimMidFill      snoop for the already-drained victim during
@@ -179,7 +179,8 @@ class L1ControlTB(TBBase):
         self.SETS = int(os.environ.get('SETS', '128'))
         self.WAYS = int(os.environ.get('WAYS', '4'))
         # the DUT's PF_GUARD (the _pfg cells): only the commit-window
-        # scenario runs there, the rest of the suite models PF_GUARD 0
+        # scenario runs there (the rest of the suite models PF_GUARD 0's
+        # pending-fill answer)
         self.PF_GUARD = bool(int(os.environ.get('PF_GUARD', '0')))
         self.ADDR_WIDTH = 32
         self.LINE_BYTES = 64
@@ -1694,54 +1695,62 @@ class L1ControlTB(TBBase):
         self.log.info("Upgrade snoop suite directed done")
 
     async def _commit_window(self):
-        """amber TASK-009 (Chinnakonda §8.1 items 1 and 4, §10.11): once
-        the fill has completed (fill_done) the line's ownership is held and
-        the request commits before a snoop may take it. An invalidating
-        snoop presented the cycle after fill_done is held through FILL_WRITE
-        -> REPLAY -> LOOKUP -> HIT_WR and granted at the IDLE that follows:
-        the store is not killed (one fill, the line installs M), and the
-        snoop then takes the line at M with the stored bytes. Run for a
-        write miss (READ_UNIQUE) and for an S-write upgrade (CLEAN_UNIQUE)."""
+        """amber TASK-009 (Chinnakonda §8.1 items 1, 4 and 6, §10.11): once
+        the fill has completed (fill_done) the line is this cache's and the
+        request commits before a snoop may take it. A snoop raised in the
+        fill_done cycle or the cycle after is held through FILL_WRITE ->
+        REPLAY -> LOOKUP -> HIT and granted at the IDLE that follows: the
+        request is not killed (one fill, the line installs its post-fill
+        state), and a same-line invalidating snoop then takes the line with
+        the committed bytes. The hold does not look at the address, so a
+        snoop to another line waits too. Runs at PF_GUARD 0 and (the _pfg
+        cells) 1."""
         full_be = (1 << self.STRB_W) - 1
-        # (tag, line tag, set, upgrade, wdata, class, when the snoop rises)
-        #   'after' : the cycle after fill_done (fill_done_q holds it)
-        #   'done'  : in the fill_done cycle itself (ctrl_fill_done holds it)
-        #   'beat'  : after the first landed beat (PF_GUARD only: the line is
-        #             held from there; at PF_GUARD 0 the snoop is ordered
-        #             before the ownership and kills the store, as designed)
+        # (tag, line tag, set, kind, wdata, fill class, when, snoop target)
+        #   kind  : 'store' (write miss), 'upgrade' (S write), 'load'
+        #   when  : 'after' -- the cycle after fill_done (fill_done_q holds
+        #           it); 'done' -- the fill_done cycle itself
+        #           (ctrl_fill_done holds it)
+        #   target: 'same' line, or 'other' (an absent line)
         cases = [
-            ('cww', 0x7A, min(10, self.SETS - 1), False,
-             0x0123456789ABCDEF, ACE_READ_UNIQUE, 'after'),
-            ('cwu', 0x7B, min(11, self.SETS - 1), True,
-             0xFEDCBA9876543210, ACE_CLEAN_UNIQUE, 'after'),
-            ('cwd', 0x7C, min(9, self.SETS - 1), False,
-             0x1122334455667788, ACE_READ_UNIQUE, 'done'),
-            ('cud', 0x7D, min(8, self.SETS - 1), True,
-             0x8877665544332211, ACE_CLEAN_UNIQUE, 'done'),
+            ('cww', 0x7A, min(10, self.SETS - 1), 'store',
+             0x0123456789ABCDEF, ACE_READ_UNIQUE, 'after', 'same'),
+            ('cwu', 0x7B, min(11, self.SETS - 1), 'upgrade',
+             0xFEDCBA9876543210, ACE_CLEAN_UNIQUE, 'after', 'same'),
+            ('cwd', 0x7C, min(9, self.SETS - 1), 'store',
+             0x1122334455667788, ACE_READ_UNIQUE, 'done', 'same'),
+            ('cud', 0x7D, min(8, self.SETS - 1), 'upgrade',
+             0x8877665544332211, ACE_CLEAN_UNIQUE, 'done', 'same'),
+            ('cwl', 0x7E, min(5, self.SETS - 1), 'load',
+             0, ACE_READ_NOT_SHARED_DIRTY, 'after', 'same'),
+            ('cwo', 0x7F, min(6, self.SETS - 1), 'store',
+             0x0F1E2D3C4B5A6978, ACE_READ_UNIQUE, 'done', 'other'),
         ]
-        if self.PF_GUARD:
-            cases.append(('cwb', 0x7E, min(5, self.SETS - 1), False,
-                          0x0F1E2D3C4B5A6978, ACE_READ_UNIQUE, 'beat'))
-        for tag, ltag, set_idx, upgrade, wdata, cls, when in cases:
+        for tag, ltag, set_idx, kind, wdata, cls, when, target in cases:
             wdata &= (1 << (self.STRB_W * 8)) - 1
+            we = 0 if kind == 'load' else 1
             addr = self._compose_addr(ltag, set_idx)
             line = self._line_of(addr)
-            if upgrade:
+            if kind == 'upgrade':
                 await self._txn(addr, 0, label=f'{tag}:rd')        # -> S
                 base = bytearray(self.cache_data[line])
             else:
                 base = bytearray(self._mem_line(line))
             merged = bytearray(base)
-            for i in range(self.STRB_W):
-                merged[i] = (wdata >> (8 * i)) & 0xFF
+            if we:
+                for i in range(self.STRB_W):
+                    merged[i] = (wdata >> (8 * i)) & 0xFF
+            post = 'S' if kind == 'load' else 'M'
+            if target == 'same':
+                sn_line = line
+            else:
+                # an absent line in another set: answered not present
+                sn_line = self._line_of(self._compose_addr(
+                    0x6F, (set_idx + 1) % self.SETS))
             accept, p = await self._start_miss(
-                addr, 1, be=full_be, wdata=wdata, label=f'{tag}:miss',
-                wait_beats=1 if when == 'beat' else 0)
+                addr, we, be=full_be, wdata=wdata, label=f'{tag}:miss')
             self._score(f"{tag}: fill class", p['class'], cls)
-            if when == 'beat':
-                # held from the cycle after the first beat's edge
-                done_cyc = self.cyc + 1
-            elif when == 'done':
+            if when == 'done':
                 # raise the snoop in the cycle fill_done is high: the stub
                 # drives it at a falling edge, so look just after one
                 d = self.dut
@@ -1752,43 +1761,47 @@ class L1ControlTB(TBBase):
                         break
                 d.snoop_req.value = 1
                 d.snoop_type.value = SNOOP_CODES['SNOOP_READ_UNIQUE']
-                d.snoop_addr.value = (line & self.LINE_MASK) << self.OFFSET_BITS
+                d.snoop_addr.value = ((sn_line & self.LINE_MASK)
+                                      << self.OFFSET_BITS)
                 done_cyc = self.cyc   # the monitor (+100 ps) stamped it
             else:
                 done_cyc, _ = await self._wait_tap('fill_done')
-            sn = cocotb.start_soon(self._snoop(
-                line, 'SNOOP_READ_UNIQUE', f'{tag}:ru', exp_ref='M',
-                exp_line=bytes(merged), exp_tag_write=True))
+            if target == 'same':
+                sn = cocotb.start_soon(self._snoop(
+                    line, 'SNOOP_READ_UNIQUE', f'{tag}:ru', exp_ref=post,
+                    exp_line=bytes(merged), exp_tag_write=True))
+            else:
+                sn = cocotb.start_soon(self._snoop(
+                    sn_line, 'SNOOP_READ_UNIQUE', f'{tag}:ru'))
             accept, rsp_cyc, rsp_data = await self._req_await_rsp(
                 accept, f'{tag}:rsp')
             sl = self._slice(accept, rsp_cyc)
-            self._replay_models(sl, set_idx, line, merge_be=full_be,
-                                merge_wdata=wdata, label=tag)
+            self._replay_models(sl, set_idx, line,
+                                merge_be=full_be if we else None,
+                                merge_wdata=wdata if we else None,
+                                label=tag)
             grant = await sn
             fills = [q for _, k, q in sl if k == 'fill_start']
-            self._score(f"{tag}: one fill (the store was not killed)",
+            self._score(f"{tag}: one fill (the request was not killed)",
                         len(fills), 1)
             wr = self._tag_wr_for(sl, line)
-            self._score(f"{tag}: the fill installs M",
+            self._score(f"{tag}: the fill installs {post}",
                         None if wr is None else wr['tag_state'] & 0x7,
-                        STATE_CODE['M'])
-            self._score(f"{tag}: rsp data", rsp_data, wdata)
-            self._score(f"{tag}: snoop granted after the store's response",
+                        STATE_CODE[post])
+            self._score(f"{tag}: rsp data", rsp_data,
+                        wdata if we else self._beat_of_line(bytes(base), 0))
+            self._score(f"{tag}: snoop granted after the response",
                         grant > rsp_cyc, True)
             held = [c for c, k, _ in self.events
                     if k == 'snoop_ready' and done_cyc <= c <= rsp_cyc]
             self._score(f"{tag}: no grant inside the window", held, [])
-            # the window is fixed: done + FILL_WRITE, REPLAY, LOOKUP,
-            # HIT_WR, then the granting IDLE
             # from the done cycle: MISS_FILL, FILL_WRITE, REPLAY, LOOKUP,
-            # HIT_WR, then the granting IDLE (the beat case adds the rest
-            # of the burst and FILL_DONE_DELAY)
-            bound = 6 + (self.FILL_BEATS + FILL_DONE_DELAY + 2
-                         if when == 'beat' else 0)
-            self._score(f"{tag}: window bounded",
-                        grant - done_cyc <= bound, True)
-            self._score(f"{tag}: snoop took the line",
-                        self.line_state.get(line), 'I')
+            # HIT, then the granting IDLE
+            self._score(f"{tag}: window bounded", grant - done_cyc <= 6,
+                        True)
+            self._score(f"{tag}: line state after the snoop",
+                        self.line_state.get(line),
+                        'I' if target == 'same' else post)
             self.txns += 1
         self.log.info("CommitWindowHoldsSnoop directed done")
 

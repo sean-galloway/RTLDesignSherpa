@@ -26,81 +26,80 @@ Validated in a small batch by a fresh reviewer given the book sections and the c
 
 ## Work (2026-12-11)
 
-**RTL** (`common-ip/rtl/fub/l1_control.sv`): `sn_fill_ok` drops once the line is this cache's (`line_held`). From then on MISS_FILL grants nothing. FILL_WRITE, REPLAY, LOOKUP and HIT_* already granted nothing, so the snoop waits for the IDLE that follows the commit.
+**RTL** (`common-ip/rtl/fub/l1_control.sv`). `sn_fill_ok` drops once the fill's response is complete (`fill_resp_done = fill_done_q || ctrl_fill_done`; `fill_done` is l1_fill's F_DONE, one cycle after RLAST). FILL_WRITE, REPLAY, LOOKUP and HIT_* already granted nothing, so a snoop waits for the IDLE after the commit: at most 6 cycles from the done cycle.
 
-"This cache's" depends on the build:
-- **PF_GUARD 1, true fill** (amber_top and amber_ace_top): from the first landed beat. From that beat on the bypass would answer at the post-fill state, so the fabric has ordered this fill first. The remaining beats are owed (§7.8), and BUG-009's CD stall already relied on that.
-- **Upgrade, or PF_GUARD 0:** from the fill's completion (`ctrl_fill_done` = F_DONE, or `fill_done_q`).
+The window covers stores, upgrades and loads, as jet's gate does. It does not look at the snoop's address. Jet's pending-snoop throttle has no counterpart here, because a blocking cache completes one fill at a time.
 
-The window covers stores, upgrades and loads, as jet's gate does. The hold does not look at the snoop's address. Jet's pending-snoop throttle has no counterpart here, because a blocking cache completes one fill at a time. `l1_snoop_resp` pins SKID_DEPTH_AC to 2: an upgrade's window starts at F_DONE, and the registered AC skid is what keeps a post-RACK snoop from arriving earlier.
+The window opens where ACE first lets a same-line snoop in: after RACK, one cycle after RLAST (IHI0022E §C6). `l1_snoop_resp` pins SKID_DEPTH_AC to 2, the registered AC skid that brings such a snoop to control no earlier than F_DONE.
+
+**Withdrawn: a hold from the first landed beat (PF_GUARD 1).** It was added in answer to the first review's G1 and committed in dc2c85806. The second review showed it bought nothing:
+- ACE sends no same-line snoop between the first beat and RACK.
+- amber's pair fabric never snoops a cache whose fill is in flight.
+
+It also cost something. On fabrics that hold the shared R channel behind a pending CR (onyx, the jet-prime pair fabric), it made the owed beats wait on this cache's grant: a deadlock if memory reorders across IDs. And it made BUG-009's pending-fill answer path dead at PF_GUARD 1. It was removed.
 
 **Formal** (`formal/amber/amber_control`).
 
-The liveness harness runs on both flats (PF_GUARD 0 and 1; new `_pfg` tasks and a `cover-live` target), depth 126, and both pass:
-- `ap_cw_no_grant`: no grant while the line is held.
-- `ap_cw_bounded`: done to response is at most 5 non-snoop cycles.
-- `ap_hold_bounded`: the whole hold is at most 5 at PF_GUARD 0 and at most 17 at PF_GUARD 1 (reached).
-- `ap_sn_wait_bounded`: a held snoop waits at most 24 CPU-side cycles at PF_GUARD 0 and 35 at PF_GUARD 1. Both maxima are reached, and 25 and 36 are unreachable.
-- New assumption `as_acc_lookup_same_tags`: the LOOKUP after a non-fast accept sees the accept's tags. It is sound for the real array, which is not written between the two, and the reviewer confirmed that. Without it, free tags alternate HIT_RD -> LOOKUP -> HIT_RD forever.
-
-The safety harness (exact tag model) gets:
-- `ap_cw_owned_store_hits`: a write whose fill commits with no snoop effect recorded is answered by HIT_WR.
-- `ap_cw_owned_no_refill`: such a write never fetches again.
-
-These replace `ap_cw_store_commits`, which the review showed was implied by the liveness harness's `as_replay_hits`.
+The liveness harness runs on the PF_GUARD 0 and 1 flats (`_pfg` tasks, plus the `cover-live` target), depth 126, and passes:
+- `ap_cw_no_grant`: no grant from the completion to the response.
+- `ap_cw_bounded`: at most 5 non-snoop cycles.
+- `ap_sn_wait_bounded`: a held snoop's CPU-side wait is at most 24.
+- Both maxima are reached by covers, and 25 is unreachable.
+- The window of a request killed by a snoop ordered earlier ends at its re-miss. So the two claims no longer lean on `as_replay_hits` (second review, G3).
+- New assumption `as_acc_lookup_same_tags`: the LOOKUP after a non-fast accept sees the accept's tags. It is sound for the real array, which is not written between the two, and both reviews confirmed that. Without it, free tags alternate HIT_RD -> LOOKUP -> HIT_RD forever.
 
 Mutants killed:
 - the gate removed (`ap_cw_no_grant`);
 - the gate on the latch only (`ap_cw_no_grant`);
 - a stuck REPLAY (`ap_cw_bounded`).
 
-**DV.** `CommitWindowHoldsSnoop` in `test_l1_control` runs at func and full. The new `_pfg` cells run it at PF_GUARD 1, and the harness gained a PF_GUARD parameter for them.
+The safety harness (exact tag model, PF_GUARD 0) adds `ap_cw_owned_store_hits` and `ap_cw_owned_no_refill`: a write whose fill commits with no snoop effect recorded is answered by HIT_WR and never refetches. This is the "owned, therefore commits" half. It does not by itself catch the bug, because on the old RTL the post-done grant records a pend and so removes the trigger. The no-grant half is the liveness harness's. The BMC passes at depth 48 (1 h 04 min).
 
-Cases:
-- a store miss and an upgrade, with the snoop raised the cycle after `fill_done`;
-- the same two, with the snoop raised in the `fill_done` cycle itself;
-- at PF_GUARD 1, a store with the snoop raised after the first beat.
+**DV.** `CommitWindowHoldsSnoop` in `test_l1_control` runs at func and full. The `_pfg` cells run it at PF_GUARD 1, and the harness gained a PF_GUARD parameter for them.
 
-Each case checks:
-- one fill, and the line installs M;
-- the response comes before the grant, with no grant inside the window;
-- the window's bound;
-- the snoop is answered at M with the stored bytes.
+Cases: a store miss, an upgrade and a load miss, each with a READ_UNIQUE snoop raised in the `fill_done` cycle or the cycle after, to the same line or to an absent one.
 
-DV mutants killed:
-- the gate removed (the store is killed and fetched again);
-- the gate on the latch only (the done-cycle cases);
-- the beat term removed (the `_pfg` cells).
+Checks:
+- one fill, and the post-fill install state;
+- the response before the grant;
+- no grant in the window;
+- at most 6 cycles from the done cycle;
+- the same-line snoop answered with the committed bytes.
 
-**Review** (fresh rds-rtl-review, given the book's §8.1, §8.2 and §10.11 and the diff). The gate was found correct and complete on every path asked about:
-- an upgrade;
-- a fill completing during a snoop;
-- a bus-error fill;
-- READ_FILL_E;
-- the clean-all walk;
-- the refetch after a killed request;
-- no deadlock with `l1_snoop_resp` or a fabric.
+Mutants killed: the gate removed, and the gate on the latch only.
 
-Its findings, all taken:
-- (G1) PF_GUARD fills were held only from F_DONE, while the bypass treated the fill as ordered first from the first beat. The hold now starts at the first beat.
-- (G2) The upgrade window relied on the AC skid latency. It is pinned now, with a comment.
-- (G3) `ap_cw_store_commits` was implied by an assumption. It moved to the safety harness.
-- (G4) The live covers were not in the flow (`cover-live` added), and the safety proof had to be re-run.
-- (G5) DV did not test the `ctrl_fill_done` half of the gate. The done-cycle cases were added.
-- Doc nits: the off-by-one, the citations (§8.1 item 6 for loads), the stale grant lists, and the flat path churn (regenerated against the canonical root).
+**Reviews** (fresh rds-rtl-review, given the book's §7.8, §8.1, §8.2 and §10.11).
 
-Known limit: the proofs show a bounded hold. They do not show forward progress for a request whose line is repeatedly taken by snoops ordered before it, which is the fabric's arbitration, outside a blocking L1's control.
+Round 1 found the gate correct on every path asked about (upgrade, done-during-snoop, bus error, READ_FILL_E, clean-all, refetch, `snoop_safe`). It raised:
+- G1, the beat-level hold: taken, then withdrawn after round 2.
+- G2, the AC skid: pinned.
+- G3, an assumption-implied property: moved to the safety harness.
+- G4, covers not in the flow and the safety proof not re-run: both done.
+- G5, the done-cycle DV: added.
+- Doc nits: fixed.
+
+Round 2 found the beat hold's deadlock and dead-path cost, and several more problems:
+- B1, the docs misstated a pre-window same-line snoop at PF_GUARD 1 with no beat landed. In fact it is answered not present, with no pend, and the fill installs normally. Fixed.
+- G3, the window claims leaned on `as_replay_hits`. Fixed by ending the window at the re-miss.
+- G4, the safety properties' limit and their cover evidence. The limit is stated above, and `cp_cw_owned_store` is reached in the repo's cover run.
+- G5, no load case and no other-line case in DV. Both added.
+- Nits: a cover at the 5-cycle maximum, and the README depth and cover list.
+
+Known limit: the proofs show a bounded hold. Forward progress for a request whose line is repeatedly taken by snoops ordered before it is the fabric's arbitration, outside a blocking L1's control.
 
 **Regressions on the final RTL** (each after clean-all):
 - amber FULL 127/127.
-- common-ip FULL 271/271, including the four new `_pfg` cells.
+- common-ip FULL 271/271.
 - onyx FULL 75/75.
 - peregrine FUNC 82/82.
 - gyrfalcon FUNC 266/266.
 - Genesys2 amber rig FUNC 4/4.
 
-The safety harness's cover passes. `cp_cw_owned_store` is reached at step 27, and the pending-fill grant covers are still reached. The safety BMC (depth 48, about 4.5 h) was started on the final flat and was still running at commit time.
+Formal:
+- Live prove, cover, prove_pfg and cover_pfg: PASS.
+- Safety BMC, depth 48: PASS.
+- Safety cover: PASS, `cp_cw_owned_store` reached at step 27.
 
-Not done: a Vivado re-time. The change adds two registered terms to the snoop-grant AND. peregrine and gyrfalcon tie the snoop port idle, so it folds away there. The coherent Genesys2 builds were not rebuilt.
+Not done: a Vivado re-time. The change adds two registered terms to the snoop-grant AND. peregrine and gyrfalcon tie the snoop port idle, and the coherent Genesys2 builds were not rebuilt.
 
-Remaining: the safety BMC verdict, the Micro Architect's word to close, and a fresh-reviewer pass on the fixes to the review's findings.
+Ready to close on the Micro Architect's word.
