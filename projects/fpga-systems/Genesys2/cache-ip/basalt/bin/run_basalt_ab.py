@@ -15,6 +15,7 @@ sequences (init, write_read):
     ./run_basalt_ab.py --regions 16k,64k --depths 1,16
     ./run_basalt_ab.py --mon-classes rd_hit,rd_miss,evict   # basalt observer classes
     ./run_basalt_ab.py --mc-cfgs base,hash        # each row per gabbro setting (gabbro_cfgs.py)
+    ./run_basalt_ab.py --mc-cfg base              # init leaves gabbro's reset map (default: hash)
     ./run_basalt_ab.py --list
 
 The k7ddrphy must be levelled after every programming: --level-json applies a
@@ -128,6 +129,9 @@ def main(argv=None) -> int:
     ap.add_argument("--mc-cfgs", default="",
                     help="comma list of gabbro settings (gabbro_cfgs.py: "
                          + ",".join(gabbro_cfgs.CFGS) + "); each row runs once per setting")
+    ap.add_argument("--mc-cfg", default=gabbro_cfgs.RIG_DEFAULT,
+                    help="the gabbro setting init writes and an --mc-cfgs sweep restores "
+                         f"(default {gabbro_cfgs.RIG_DEFAULT}: the bank hash, basalt TASK-007)")
     ap.add_argument("--tag", default="")
     args = ap.parse_args(argv)
 
@@ -150,6 +154,7 @@ def main(argv=None) -> int:
     try:
         parse_classes(args.mon_classes)
         mc_cfgs = gabbro_cfgs.parse(args.mc_cfgs) or None
+        mc_cfg_reset = gabbro_cfgs.one(args.mc_cfg)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -171,7 +176,7 @@ def main(argv=None) -> int:
         "mon_classes": args.mon_classes,
         "seed": DEFAULT_SEED, "sink": rows,
         "spec_modes": [int(m) for m in args.spec_modes.split(",") if m] or None,
-        "mc_cfgs": mc_cfgs, "mc_cfg_reset": gabbro_cfgs.reset,
+        "mc_cfg": args.mc_cfg, "mc_cfgs": mc_cfgs, "mc_cfg_reset": mc_cfg_reset,
     }
     started = _dt.datetime.now()
     geom = None
@@ -192,7 +197,8 @@ def main(argv=None) -> int:
             json.dump({"board": args.board, "started": started.isoformat(timespec="seconds"),
                        "sequences": args.sequences, "ok": report.ok,
                        "mon_classes": args.mon_classes, "geom": geom,
-                       "spec_modes": args.spec_modes, "mc_cfgs": args.mc_cfgs,
+                       "spec_modes": args.spec_modes, "mc_cfg": args.mc_cfg,
+                       "mc_cfgs": args.mc_cfgs,
                        "init": runner.ctx.results.get("init") and str(runner.ctx.results.get("init")),
                        "rows": rows}, fh, indent=1, default=str)
         print(f"[result] {path}")

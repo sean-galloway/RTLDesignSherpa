@@ -13,7 +13,8 @@ basalt_ab ([[uart-harness]], [[sequences]]).
 Sim deviations from the board, each with its reason:
   - no k7ddrphy: the DFI model is gabbro's gate's k7ddrphy contract at the
     100 MHz board point, so `init` runs without leveling (there are no taps or
-    bitslips to set); everything else in init is the board's;
+    bitslips to set); everything else in init is the board's, the rig's gabbro
+    setting included (gabbro_cfgs.RIG_DEFAULT, the bank hash, basalt TASK-007);
   - UART at 4 clocks per bit (only the divisor sees it);
   - smaller regions and fewer rows (transfer lengths only).
 

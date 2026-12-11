@@ -446,9 +446,10 @@ p_proto_exokay: select -assert-count 1 formal_basalt_top/t:$check r:FLAVOR=asser
 # each unbounded task asserts how many properties it kept. FSPEC 1
 # (basalt_fws.vh defines BASALT_FSPEC) adds the nine ap_sp_* properties,
 # kept in every task as helpers like ap_inv_*, and drops ap_inv_nosp: +8
+# (basalt TASK-007 added ap_inv_evd to every task: +1 on each count)
 --pycode-begin--
 fspec = '`define BASALT_FSPEC' in open('basalt_fws.vh').read()
-n0 = {'p_proto': 39, 'p_t3': 27, 'p_t5': 31, 'p_t2': 28, 'p_dev': 27, 'p_fence': 30, 'p_memr': 28, 'p_park': 27, 'p_verr': 27, 'prove_cold': 56, 'prove_cold_exokay': 28}
+n0 = {'p_proto': 40, 'p_t3': 28, 'p_t5': 32, 'p_t2': 29, 'p_dev': 28, 'p_fence': 31, 'p_memr': 29, 'p_park': 28, 'p_verr': 28, 'prove_cold': 57, 'prove_cold_exokay': 29}
 if task in n0:
     output("select -assert-count %d formal_basalt_top/t:$check r:FLAVOR=assert %%i" % (n0[task] + (8 if fspec else 0)))
 --pycode-end--

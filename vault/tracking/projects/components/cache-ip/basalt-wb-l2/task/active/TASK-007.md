@@ -218,3 +218,60 @@ stream probe) and about 2.7 the DRAM's (read latency 23.1 vs 19.1).
   with the hash 1.427 -> about 1.27; about 2.6 cycles a line at depth 4.
   This would be step 2 (design, DV, formal, area/timing, board).
 - (c) **Batched drains.** Not recommended (answer 2).
+
+## The Micro Architect's decision (2026-12-10)
+
+"a: turn it on. b: yes. c: ok, don't batch."
+
+- (a) Done in the host, no RTL: `Genesys2/cache-ip/basalt/bin/gabbro_cfgs.py`
+  RIG_DEFAULT = hash. `init` writes it after the soft reset and records it.
+  `run_basalt_ab.py --mc-cfg base` keeps gabbro's reset map. An `--mc-cfgs`
+  sweep restores the init setting at its end. The proposal to make it
+  gabbro's reset value went to memory-controllers as
+  `memory-controllers ISSUE-014` (open, the owner's call).
+- (b) Step 2, below.
+- (c) Dropped: no batched drain.
+
+## Step 2: the early victim job (2026-12-10)
+
+### Design
+
+The fill-beat gate in option (b) turned out to be unnecessary. The copy
+engine never stalls: it presents beat k of the head uncopied entry on
+consecutive cycles, and port B is its own. So the fill's AR only has to wait
+for the copy-out of its victim to **start**, not to finish:
+
+- **At the verdict, copy engine idle** (`vic_cp_idle`: nothing reserved
+  ahead). The victim is reserved in the verdict cycle t, and its beat k is
+  presented at t+1+k. The fill AR leaves at t+1 at the earliest, so its beat k
+  reaches the write port at t+2+k or later. The fill takes `vic_done` at the
+  verdict (`w_m_vde`).
+- **Copy engine busy with an earlier victim.** `vic_done` rises once the copy
+  engine has presented the victim's beat 0 (`vic_rd_e == r_m_vi`,
+  `vic_rd_n != 0`), so it lands a cycle later still.
+
+The copy-out therefore reads every beat at least one cycle before the fill
+can write it, by construction. Memory R waits on nothing new: `ap_mem_r_free`
+is unchanged (at most FILL_BEATS cycles), and no gate sits on `m_rready`.
+One exception keeps the old rule: an adopted speculative read (SPEC_EN). Its
+AR left at the pick, ahead of the copy, so it still skips and reissues
+(`w_m_vd0`). The change is 3 files and about 25 lines (`basalt_victim`
+`vic_cp_idle_o`; `basalt_ctrl` `w_m_vde` and the vic_done loop;
+`basalt_top` wiring).
+
+### DV: the read-victim probe (exact, no DRAM)
+
+| | before | after | clean victim |
+|---|---|---|---|
+| single dirty miss, md 1: ar_r0 / v_far | 23 / 12 | 12 / 1 | 12 / 1 |
+| single dirty miss, md 16: ar_r0 | 38 | 27 | 27 |
+| stream q1 md1, per line x100 | 3200 | 2100 | 2100 |
+| stream q1 md16 | 4700 | 3600 | 3600 |
+| stream q4 md1 | 800 | 800 | 800 |
+| stream q4 md16 | 1151 | 934 | 894 |
+
+A dirty victim now costs what a clean one does, except for 4 readers at
+memory delay 16. There the copy engine is often still busy with an earlier
+victim, so the fill waits for its own copy to start (0.4 cycles a line, down
+from 2.6). Starting from the verdict alone (the idle case only) left that
+cell at 1087.

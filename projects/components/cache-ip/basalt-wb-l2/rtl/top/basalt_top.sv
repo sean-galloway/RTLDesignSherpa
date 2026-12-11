@@ -300,6 +300,7 @@ module basalt_top
     logic [V-1:0]        vic_busy, vic_copied;
     logic [VW-1:0]       vic_rd_e;
     logic [basalt_pkg::BASALT_BEAT_W:0] vic_rd_n;
+    logic                vic_cp_idle;
     logic [LINE_W-1:0]   vic_line [V];
     logic [SET_W-1:0]    vic_set  [V];
     logic [WAY_W-1:0]    vic_way  [V];
@@ -384,7 +385,7 @@ module basalt_top
         .repl_req, .repl_set, .repl_victim_way, .repl_hit, .repl_update, .repl_hit_way,
         .da_wr_en, .da_wr_way_onehot, .da_wr_addr, .da_wr_wdata, .da_wr_be,
         .rsv_valid, .rsv_idx, .rsv_line, .rsv_set, .rsv_way,
-        .vic_busy_i(vic_busy), .vic_copied_i(vic_copied), .vic_rd_e_i(vic_rd_e), .vic_rd_n_i(vic_rd_n), .vic_line_i(vic_line),
+        .vic_busy_i(vic_busy), .vic_copied_i(vic_copied), .vic_rd_e_i(vic_rd_e), .vic_rd_n_i(vic_rd_n), .vic_cp_idle_i(vic_cp_idle), .vic_line_i(vic_line),
         .vic_set_i(vic_set), .vic_way_i(vic_way),
         .pw_valid, .pw_addr, .pw_len, .pw_size, .pw_burst, .pw_cache, .pw_prot,
         .pw_qos, .pw_region, .pw_user, .pw_take,
@@ -435,7 +436,7 @@ module basalt_top
     ) u_victim (
         .clk(aclk), .rst_n(aresetn),
         .rsv_valid, .rsv_idx, .rsv_line, .rsv_set, .rsv_way,
-        .vic_busy_o(vic_busy), .vic_copied_o(vic_copied), .vic_rd_e_o(vic_rd_e), .vic_rd_n_o(vic_rd_n), .vic_line_o(vic_line),
+        .vic_busy_o(vic_busy), .vic_copied_o(vic_copied), .vic_rd_e_o(vic_rd_e), .vic_rd_n_o(vic_rd_n), .vic_cp_idle_o(vic_cp_idle), .vic_line_o(vic_line),
         .vic_set_o(vic_set), .vic_way_o(vic_way),
         .b_addr, .b_way, .b_rdata,
         .pw_valid, .pw_addr, .pw_len, .pw_size, .pw_burst, .pw_cache, .pw_prot,

@@ -9,7 +9,9 @@ the bring-up traffic; init refuses to start otherwise.
 init: the harness and controller identities, a soft reset (the controller
 re-runs its JEDEC init from the CSR resets, which are the Genesys2 board
 point), the k7ddrphy alignment derived from the bitstream's BUILD_CLK_HZ, and
-the mode-register decode check. On the board the PHY must also be levelled
+the mode-register decode check, then the rig's gabbro setting (param mc_cfg,
+default gabbro_cfgs.RIG_DEFAULT: the bank hash, basalt TASK-007; "base" keeps
+gabbro's reset map). On the board the PHY must also be levelled
 before any read means anything: param level_json applies a host_level.py
 result (gabbro's results/k7_leveling.json, or this area's), param leveling
 runs gabbro's K7Leveling here and saves the result to
@@ -19,7 +21,7 @@ write_read: the engines write then read txn_count bursts of burst_len full
 beats (8 B at this rig's 64-bit port) through the bypass; the CRC, the per-beat
 compare and the engines' error flags must be clean.
 
-Params: level_json, leveling (bool), burst_len, txn_count, base_addr.
+Params: mc_cfg, level_json, leveling (bool), burst_len, txn_count, base_addr.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ import os
 from dataclasses import asdict
 
 import basalt_env  # noqa: F401  (import side effect: sys.path setup)
+import gabbro_cfgs
 
 from sequence import Sequence
 
@@ -63,11 +66,13 @@ class GabbroInit(Sequence):
         out["alignment"] = drv.program_alignment(a)
         out["mode_decode"] = drv.ctrl.check_mode_decode(a)
         out["gen_config"] = drv.sync_gen_config()
+        out["mc_cfg"] = ctx.param("mc_cfg", gabbro_cfgs.RIG_DEFAULT)
+        gabbro_cfgs.apply_named(drv, out["mc_cfg"])
         if ctx.board is not None and not level_json and ctx.param("leveling", True):
             out["leveling"] = self._level(ctx, drv)
         ctx.say(f"[init] BUILD_ID {out['build_id']}, {out['clk_hz'] / 1e6:.1f} MHz, "
                 f"{out['beat_bytes']} B beat; init after {out['init_polls']} polls; "
-                f"{Gabbro.describe(a)}")
+                f"{Gabbro.describe(a)}; gabbro setting {out['mc_cfg']}")
         return out
 
     @staticmethod

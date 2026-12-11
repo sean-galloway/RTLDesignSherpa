@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-014** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-015** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 1 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 13 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -23,7 +23,9 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
-None.
+- **ISSUE-014** -- proposal from basalt TASK-007: reset `ADDR_MAP.hash_en` to 1. Under the row-major reset
+  map an L2's write-backs land in its fills' bank; the hash cut basalt's dirty-victim read pass 1.801 -> 1.523
+  (256k depth 4) on the Genesys2, no row worse. Owner's decision. [open/ISSUE-014.md](open/ISSUE-014.md).
 
 ## Active
 

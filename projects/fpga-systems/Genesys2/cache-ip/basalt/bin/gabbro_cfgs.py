@@ -15,6 +15,11 @@ reads data written under another one.
   rdprio       SCHED_POLICY.dir_mode 1: read priority, writes held to
                SCHED_DIR_RP's starvation bound / hold cap (resets 512 / 128)
   hash_rdprio  both
+
+RIG_DEFAULT is what the rig's init (seq_gabbro_bringup.py) writes after the
+soft reset, and what a sweep restores at its end: the hash, from TASK-007
+(the Micro Architect, 2026-12-10). gabbro's own reset stays base (row-major);
+making the hash gabbro's reset is a proposal to memory-controllers, not ours.
 """
 
 from __future__ import annotations
@@ -46,4 +51,19 @@ def parse(names: str) -> List[Tuple[str, Callable]]:
     return [(n, _apply(*CFGS[n])) for n in want]
 
 
-reset = _apply(*CFGS["base"])
+RIG_DEFAULT = "hash"
+
+
+def one(name: str) -> Callable:
+    """The apply(drv) of exactly one named setting; ValueError otherwise."""
+    got = parse(name)
+    if len(got) != 1:
+        raise ValueError(f"want one gabbro config, got {name!r}")
+    return got[0][1]
+
+
+def apply_named(drv, name: str) -> None:
+    one(name)(drv)
+
+
+reset = _apply(*CFGS[RIG_DEFAULT])  # a sweep's finally: back to the rig default

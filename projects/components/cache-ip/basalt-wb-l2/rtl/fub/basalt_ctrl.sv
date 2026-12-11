@@ -76,7 +76,11 @@
 //   while a hit job naming it has not finished reading (the fence): a
 //   write hit checks before its first beat, an allocation before its
 //   vic_done, and a fill's AR waits for vic_done. A dirty victim is
-//   copied out through port B before vic_done.
+//   copied out through port B before vic_done, except that vic_done
+//   comes once the copy-out has started on the victim, and at the verdict
+//   when the copy engine is idle (TASK-007): the copy-out then reads each
+//   beat at least a cycle before the fill can write it, so memory R
+//   still waits on nothing but the write slot.
 //
 //   The write port. Fill beats take it first; a write waiting for it gets
 //   it after FILL_BEATS fill beats and keeps it for its piece, so a write
@@ -212,6 +216,7 @@ module basalt_ctrl
     input  logic [V-1:0]         vic_copied_i,
     input  logic [VW-1:0]        vic_rd_e_i,
     input  logic [BW:0]          vic_rd_n_i,
+    input  logic                 vic_cp_idle_i,
     input  logic [LINE_W-1:0]    vic_line_i [V],
     input  logic [SET_W-1:0]     vic_set_i  [V],
     input  logic [WAY_W-1:0]     vic_way_i  [V],
@@ -771,6 +776,15 @@ module basalt_ctrl
     // vic_done at allocation (TASK-005): no dirty victim and no hit job
     // still reading the way, so nothing to wait for
     wire             w_m_vd0  = !w_vdirty && !f_fence(S, w_vw);
+    // ... and for a dirty victim when the copy engine is idle (TASK-007):
+    // the victim is reserved in this cycle and its beat k is presented on
+    // port B at +1+k, while the fill's AR leaves at +1 at the earliest and
+    // its beat k can reach the write port at +2+k. The copy-out reads each
+    // beat a cycle before the fill can write it, by construction, so the
+    // AR need not wait for vic_done and memory R waits on nothing new
+    // (ap_mem_r_free unchanged). An adopted speculative read's AR left at
+    // its pick, ahead of the copy: it still skips (w_m_vd0).
+    wire             w_m_vde  = (!w_vdirty || vic_cp_idle_i) && !f_fence(S, w_vw);
     // A lookup that reserved an MSHR at its pick (SPEC_EN) allocates into
     // that one. When the fill needs a victim job, the speculative burst is
     // discarded and the fill AR issued again after it (r_m_skip), so memory
@@ -1075,7 +1089,7 @@ module basalt_ctrl
             // (an adopted speculative read's AR left at its pick)
             el = (c == M) ? (r_rs_st == R_ISSUE)
                           : ((r_m_busy[c] && r_m_vd[c] && !r_m_ar[c] && !r_m_inv[c] && !w_m_skip[c])
-                             || (w_rt_alloc && !w_sp_adopt && (MW'(c) == w_m_idx) && w_m_vd0));
+                             || (w_rt_alloc && !w_sp_adopt && (MW'(c) == w_m_idx) && w_m_vde));
             if (el) begin
                 lo_v = 1'b1; lo_i = (MW+1)'(c);
                 if ((MW+1)'(c) >= r_ar_ptr) begin
@@ -1366,15 +1380,20 @@ module basalt_ctrl
             end
 
             // ----- MSHR allocation and vic_done -----
+            // vic_done once the victim is copied, or (TASK-007) once the
+            // copy engine has presented its beat 0: beat k then went out by
+            // a cycle ago + k, and the AR, offered from the next cycle,
+            // brings beat k to the write port two cycles after that + k
             for (int m = 0; m < M; m++)
                 if (w_m_own[m] && !r_m_vd[m]
-                        && (!r_m_vh[m] || vic_copied_i[r_m_vi[m]])
+                        && (!r_m_vh[m] || vic_copied_i[r_m_vi[m]]
+                            || ((vic_rd_e_i == r_m_vi[m]) && (vic_rd_n_i != '0)))
                         && !f_fence(r_m_set[m], r_m_way[m]))
                     r_m_vd[m] <= 1'b1;
             if (w_rt_alloc) begin
                 r_m_busy[w_m_idx] <= 1'b1;
                 r_m_vh[w_m_idx]   <= w_vdirty;
-                r_m_vd[w_m_idx]   <= w_m_vd0;
+                r_m_vd[w_m_idx]   <= w_sp_adopt ? w_m_vd0 : w_m_vde;
                 // an adopted read's AR is out; with a victim job its burst is
                 // skipped and the AR issued again after the job
                 r_m_ar[w_m_idx]   <= w_sp_adopt && w_m_vd0;

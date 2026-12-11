@@ -30,7 +30,7 @@
 //   collected by ID with BREADY high, so up to V drains and the pass
 //   write are outstanding (AWID = entry for a drain, V for the pass
 //   write). A drain answered with an error is released and reported
-//   (ev_vict_err_o), never retried (Chinnakonda 10.13.3).
+//   (ev_vict_err_o), never retried (Chinnakonda §10.13.4).
 //   Drain attributes: AWCACHE 1111, AWPROT 000, the rest zero, INCR,
 //   full width (MAS 3.2).
 // Parameters:
@@ -72,6 +72,9 @@ module basalt_victim
     // allocating write into the victim's way may write any beat below it
     output logic [VW-1:0]        vic_rd_e_o,
     output logic [BW:0]          vic_rd_n_o,
+    // the copy engine has nothing reserved ahead (TASK-007): a line reserved
+    // this cycle is presented from the next cycle on, beat k at +1+k
+    output logic                 vic_cp_idle_o,
     output logic [LINE_W-1:0]    vic_line_o [V],
     output logic [SET_W-1:0]     vic_set_o  [V],
     output logic [WAY_W-1:0]     vic_way_o  [V],
@@ -155,7 +158,8 @@ module basalt_victim
     wire [VW-1:0] w_cp_e = r_ring[r_cpp[VW-1:0]];
     wire [VW-1:0] w_dr_e = r_ring[r_dr[VW-1:0]];
 
-    assign vic_busy_o   = r_busy;
+    assign vic_busy_o    = r_busy;
+    assign vic_cp_idle_o = !w_copy_pend;
     assign vic_copied_o = r_copied;
     for (genvar v = 0; v < V; v++) begin : gen_line
         assign vic_line_o[v] = r_line[v];

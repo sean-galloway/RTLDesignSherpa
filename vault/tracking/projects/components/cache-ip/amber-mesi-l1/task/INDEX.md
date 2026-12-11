@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/amber-mesi-l1 — tasks
 
-**Next ID: TASK-009** — never recycle a number, even when its item closed.
+**Next ID: TASK-011** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a
 cleanup. It starts from intent, not from a failure.
@@ -11,7 +11,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 8 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -19,6 +19,8 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Open
 
+- **TASK-009** -- a bounded post-ownership store commit window (Chinnakonda §8.1, §10.11). [open/TASK-009.md](open/TASK-009.md).
+- **TASK-010** -- state the CPU interface's memory-type contract; book citations to print numbering. [open/TASK-010.md](open/TASK-010.md).
 
 ## Active
 

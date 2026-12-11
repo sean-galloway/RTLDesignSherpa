@@ -161,25 +161,27 @@ RV_N = 64
 RV_WARM = 16
 RV_PROBES = 4
 # Exact per memory delay (the probes) and per (readers, memory delay) (the
-# streams); the rig's geometry: 3 write slots, victim depth 8. A dirty
-# victim holds the fill AR for its copy-out: v_far 12 against 1, +11 cycles
-# a miss at any memory delay. One reader pays it in full; four readers hide
-# it at memory delay 1 (the R channel's 8 beats a line bind) and not at 16.
+# streams); the rig's geometry: 3 write slots, victim depth 8.
 _RV_PROBE = {'ar_pk': 2, 'ar_v': 4, 'far_mar': 1, 'mr0_r0': 4}
+# TASK-007 step 2: a dirty victim no longer holds its fill's AR for the
+# copy-out (11 cycles at every memory delay before: v_far 12, the serial
+# streams 3200 / 4700 per line); it now costs what a clean one does. The one
+# remaining gap is 4 readers at delay 16, where the copy engine is often busy
+# with an earlier victim (its fill's AR waits for its own copy to start).
 RV_PROBE = {
     d: {'rd_miss_clean_vic': dict(_RV_PROBE, ar_r0=11 + m, ar_rl=18 + m, mar_mr0=1 + m, v_far=1),
-        'rd_miss_dirty_vic': dict(_RV_PROBE, ar_r0=22 + m, ar_rl=29 + m, mar_mr0=1 + m, v_far=12)}
+        'rd_miss_dirty_vic': dict(_RV_PROBE, ar_r0=11 + m, ar_rl=18 + m, mar_mr0=1 + m, v_far=1)}
     for d, m in ((1, 1), (16, 16))
 }
 RV_STREAM = {
     (1, 1): {'rd_clean_stream': {'ar_rl': 19, 'per_line': 2100, 'total': 1342},
-             'rd_dirty_stream': {'ar_rl': 30, 'per_line': 3200, 'total': 2046}},
+             'rd_dirty_stream': {'ar_rl': 19, 'per_line': 2100, 'total': 1342}},
     (1, 16): {'rd_clean_stream': {'ar_rl': 34, 'per_line': 3600, 'total': 2302},
-              'rd_dirty_stream': {'ar_rl': 45, 'per_line': 4700, 'total': 3006}},
+              'rd_dirty_stream': {'ar_rl': 34, 'per_line': 3600, 'total': 2302}},
     (4, 1): {'rd_clean_stream': {'ar_rl': 30, 'per_line': 800, 'total': 523},
-             'rd_dirty_stream': {'ar_rl': 31, 'per_line': 800, 'total': 534}},
+             'rd_dirty_stream': {'ar_rl': 30, 'per_line': 800, 'total': 526}},
     (4, 16): {'rd_clean_stream': {'ar_rl': 35, 'per_line': 894, 'total': 598},
-              'rd_dirty_stream': {'ar_rl': 46, 'per_line': 1151, 'total': 774}},
+              'rd_dirty_stream': {'ar_rl': 36, 'per_line': 934, 'total': 625}},
 }
 
 

@@ -1973,7 +1973,8 @@ module formal_basalt_top (
     // the fence and the victim copy: an MSHR past its victim job, or a
     // write slot allowed to write (go), has no hit job naming its {set,
     // way}; a victim entry not yet copied shares its {set, way} only with
-    // the MSHR whose verdict evicted it, before its victim job, or the
+    // the MSHR whose verdict evicted it (its own victim, not yet seen
+    // copied; TASK-007: before or after its early victim job), or the
     // write slot that evicted it, still holding it (vh; its beats follow
     // the copy-out, TASK-004)
     logic [7:0] w_fen_why;
@@ -1992,7 +1993,8 @@ module formal_basalt_top (
             end
         if (x_vic_busy && !x_vic_copied) begin
             for (int m = 0; m < 2; m++)
-                if (x_m_own[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way) && !(x_m_vh[m] && !x_m_vd[m]))
+                if (x_m_own[m] && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way)
+                    && !(x_m_vh[m] && (!r_mb_d[m] || (g_mv[m] && !g_mvc[m]))))
                     w_fen_why[2] = 1'b1;
             for (int q = 0; q < FWS; q++)
                 if ((x_ws_st[q] == 3'd3) && (x_ws_set[q] == x_vic_set) && (x_ws_way[q] == x_vic_way)
@@ -2089,8 +2091,44 @@ module formal_basalt_top (
         w_far_ok = 1'b1;
         for (int m = 0; m < 2; m++)
             if (x_m_own[m] && x_m_vh[m] && r_mb_d[m]) begin   // (the ghost follows the allocation by a cycle)
-                if (x_m_vd[m] && !g_mvc[m]) w_far_ok = 1'b0;
+                if (x_m_vd[m] && !g_mvc[m] && !(g_mv[m] && x_vic_busy)) w_far_ok = 1'b0;   // (g_mvc follows copied by a cycle)
+                // the entry still holds this MSHR's victim and the ghost saw
+                // it copied: it is copied (copied holds until the release,
+                // which clears g_mv)
+                if (g_mv[m] && g_mvc[m] && x_vic_busy && !x_vic_copied) w_far_ok = 1'b0;
                 if (!x_m_vd[m] && !(g_mv[m] && x_vic_busy) && !g_mvc[m]) w_far_ok = 1'b0;
+            end
+    end
+
+    // the early victim job (basalt TASK-007): an MSHR past its victim job
+    // whose victim (the uncopied entry on its {set, way}) is not yet copied
+    // has had fewer of its fill's beats come from memory than the copy-out
+    // has presented on port B before this cycle (pres): beat k leaves
+    // memory only after the copy-out presented it, so the fill can write it
+    // only once the copy-out has read it. Before beat 0 is presented the
+    // AR has not reached memory. A skipping MSHR (its speculative burst is
+    // discarded) took its victim job only once the copy-out had started.
+    logic [3:0] w_evd_why;
+    logic       w_evd_ok;
+    assign w_evd_ok = (w_evd_why == '0);
+    always_comb begin
+        logic [3:0] pres, got;
+        w_evd_why = '0;
+        got = '0;
+        pres = x_ce_act ? 4'(x_ce_k) : (x_ce_cap ? 4'd8 : 4'd0);
+        for (int m = 0; m < 2; m++)
+            if (x_m_own[m] && x_m_vh[m] && x_m_vd[m] && x_vic_busy && !x_vic_copied
+                && (x_m_set[m] == x_vic_set) && (x_m_way[m] == x_vic_way)) begin
+                got = 4'(x_m_beat[m]);
+                for (int k = 0; k < 4; k++)
+                    if ((4'(k) < x_sk_cnt[3]) && (32'(x_rsk[k][69:68]) == m)) got = got + 4'd1;
+                if (x_m_skip[m]) begin
+                    if (pres == 4'd0) w_evd_why[0] = 1'b1;
+                end else if (pres == 4'd0) begin
+                    if (r_mr_act[m] || (got != 4'd0)) w_evd_why[1] = 1'b1;
+                end else if (got > pres - 4'd1) begin
+                    w_evd_why[2] = 1'b1;
+                end
             end
     end
 
@@ -2355,10 +2393,13 @@ module formal_basalt_top (
         // the fence: no array write to {set, way} while a hit job naming it
         // has not finished reading
         ap_fence: assert(!w_fence_bad);
-        // a fill never writes a way whose victim has not been copied out
-        if (x_da_en && !x_gnt_ws && x_vic_busy && !x_vic_copied
+        // a fill writes a way whose victim has not been copied out only at
+        // a beat the copy-out has already read (TASK-007: the fill AR no
+        // longer waits for the whole copy, only for it to start)
+        if (x_da_en && !x_gnt_ws && x_vic_busy && !x_vic_copied && x_da_way[x_vic_way]
             && (x_vic_set == x_da_addr[6:3]))
-            ap_fill_after_vic: assert(!x_da_way[x_vic_way]);
+            ap_fill_after_vic: assert(g_vrd[x_da_addr[2:0]]
+                                      || (x_ce_cap && (r_bad_d == x_da_addr)));
         // TASK-004: a write slot's array write into an uncopied victim's
         // {set, way} only rewrites a beat the copy-out has already read
         // (on an earlier cycle: captured, or captured this cycle)
@@ -2366,14 +2407,18 @@ module formal_basalt_top (
             && (x_vic_set == x_da_addr[6:3]))
             ap_wr_after_vic: assert(g_vrd[x_da_addr[2:0]]
                                     || (x_ce_cap && (r_bad_d == x_da_addr)));
-        // MAS 2.4 / 5.2: a fill AR is never issued before ITS victim is
-        // copied (with one victim entry the entry may already hold the next
-        // eviction's line; that is not this fill's victim)
+        // MAS 2.4 / 5.2: a fill AR is never issued before the copy-out of
+        // ITS victim has started (TASK-007: before, before it was copied;
+        // with one victim entry the entry may already hold the next
+        // eviction's line; that is not this fill's victim). g_mv follows
+        // the allocation by a cycle; in the cycle after the verdict the
+        // victim was reserved in it.
         // (TASK-006: not the early burst of a skipping MSHR, whose
         // speculative AR can still be waiting at its verdict; it is
         // discarded, and the fill's own AR follows the victim)
         if (m_ar_hs && (m_arid < 2'd2) && x_m_vh[m_arid[0]] && !x_m_skip[m_arid[0]])
-            ap_fill_ar_after_vic: assert(g_mvc[m_arid[0]]);
+            ap_fill_ar_after_vic: assert(g_mvc[m_arid[0]] || !r_mb_d[m_arid[0]]
+                                         || (g_mv[m_arid[0]] && x_vic_busy));
         // memory R: behind the house R skid, a fill beat waits only on the
         // write slot's array write; at the port (the skid's ready lags its
         // drain by a cycle) a fill beat waits at most FILL_BEATS cycles,
@@ -2482,8 +2527,10 @@ module formal_basalt_top (
         ap_inv_vce:  assert(w_vce_ok);
         // a refused run of fill beats is one write piece (<= 8); a port stall is bounded by the last cycle's run
         ap_inv_fst:  assert(w_fst_ok);
-        // an MSHR past its victim job has seen its own victim copied
+        // an MSHR past its victim job has seen its own victim copied, or the copy-out of it is under way
         ap_inv_far:  assert(w_far_ok);
+        // TASK-007: an early victim job's fill beats leave memory behind the copy-out
+        ap_inv_evd:  assert(w_evd_ok);
 `ifdef MRAM_X
         // no response-table buffer or upstream R skid beat holds EXOKAY
         ap_inv_resp: assert(w_resp_ok);

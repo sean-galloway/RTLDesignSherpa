@@ -1233,6 +1233,7 @@ module basalt_ctrl (
 	vic_copied_i,
 	vic_rd_e_i,
 	vic_rd_n_i,
+	vic_cp_idle_i,
 	vic_line_i,
 	vic_set_i,
 	vic_way_i,
@@ -1407,6 +1408,7 @@ module basalt_ctrl (
 	input wire [V - 1:0] vic_copied_i;
 	input wire [VW - 1:0] vic_rd_e_i;
 	input wire [BW:0] vic_rd_n_i;
+	input wire vic_cp_idle_i;
 	input wire [(V * LINE_W) - 1:0] vic_line_i;
 	input wire [(V * SET_W) - 1:0] vic_set_i;
 	input wire [(V * WAY_W) - 1:0] vic_way_i;
@@ -1477,17 +1479,17 @@ module basalt_ctrl (
 	localparam signed [31:0] basalt_pkg_BASALT_AW = 32;
 	initial begin
 		if (AW != basalt_pkg_BASALT_AW)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:299:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: ADDR_WIDTH is 32 (HAS Table 5.1)");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:304:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: ADDR_WIDTH is 32 (HAS Table 5.1)");
 		if (((SETS & (SETS - 1)) != 0) || (SETS < 2))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:301:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SETS must be a power of two >= 2");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:306:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SETS must be a power of two >= 2");
 		if (DW != 64)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:303:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: the bus is the family's 64 bits");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:308:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: the bus is the family's 64 bits");
 		if (((1 << IW) < (M + 1)) || ((1 << IW) < (V + 1)))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:305:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: AXI_ID_WIDTH must hold MSHR_COUNT + 1 and VICTIM_DEPTH + 1 IDs");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:310:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: AXI_ID_WIDTH must hold MSHR_COUNT + 1 and VICTIM_DEPTH + 1 IDs");
 		if (SLOT_PICK_T < 1)
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:307:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SLOT_PICK_T must be >= 1");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:312:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: SLOT_PICK_T must be >= 1");
 		if ((WS < 2) || (WS > 4))
-			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:309:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: WR_SLOTS is 2 to 4");
+			$display("Error [%0t] .flat_build/prep/basalt_ctrl.sv:314:13 - basalt_ctrl.<unnamed_block>.<unnamed_block>\n msg: ", $time, "basalt_ctrl: WR_SLOTS is 2 to 4");
 	end
 	function automatic [31:0] sv2v_cast_32;
 		input reg [31:0] inp;
@@ -2020,6 +2022,7 @@ module basalt_ctrl (
 	wire [NB - 1:0] w_own = b_own;
 	wire [NB - 1:0] w_resown = b_resown;
 	wire w_m_vd0 = !w_vdirty && !f_fence(S, w_vw);
+	wire w_m_vde = (!w_vdirty || vic_cp_idle_i) && !f_fence(S, w_vw);
 	wire w_m_free = b_m_free || w_lk_sp;
 	wire [MW - 1:0] w_m_idx = (w_lk_sp ? r_lk_sm : b_m_idx);
 	wire [VW - 1:0] w_v_idx = b_v_idx;
@@ -2322,7 +2325,7 @@ module basalt_ctrl (
 			for (c = M; c >= 0; c = c - 1)
 				begin : sv2v_autoblock_29
 					reg el;
-					el = (c == M ? r_rs_st == 2'd2 : ((((r_m_busy[c] && r_m_vd[c]) && !r_m_ar[c]) && !r_m_inv[c]) && !w_m_skip[c]) || (((w_rt_alloc && !w_sp_adopt) && (sv2v_cast_73DDD_signed(c) == w_m_idx)) && w_m_vd0));
+					el = (c == M ? r_rs_st == 2'd2 : ((((r_m_busy[c] && r_m_vd[c]) && !r_m_ar[c]) && !r_m_inv[c]) && !w_m_skip[c]) || (((w_rt_alloc && !w_sp_adopt) && (sv2v_cast_73DDD_signed(c) == w_m_idx)) && w_m_vde));
 					if (el) begin
 						lo_v = 1'b1;
 						lo_i = sv2v_cast_5C329_signed(c);
@@ -2634,13 +2637,13 @@ module basalt_ctrl (
 			begin : sv2v_autoblock_36
 				reg signed [31:0] m;
 				for (m = 0; m < M; m = m + 1)
-					if (((w_m_own[m] && !r_m_vd[m]) && (!r_m_vh[m] || vic_copied_i[r_m_vi[m]])) && !f_fence(r_m_set[m], r_m_way[m]))
+					if (((w_m_own[m] && !r_m_vd[m]) && ((!r_m_vh[m] || vic_copied_i[r_m_vi[m]]) || ((vic_rd_e_i == r_m_vi[m]) && (vic_rd_n_i != {4 {1'sb0}})))) && !f_fence(r_m_set[m], r_m_way[m]))
 						r_m_vd[m] <= 1'b1;
 			end
 			if (w_rt_alloc) begin
 				r_m_busy[w_m_idx] <= 1'b1;
 				r_m_vh[w_m_idx] <= w_vdirty;
-				r_m_vd[w_m_idx] <= w_m_vd0;
+				r_m_vd[w_m_idx] <= (w_sp_adopt ? w_m_vd0 : w_m_vde);
 				r_m_ar[w_m_idx] <= w_sp_adopt && w_m_vd0;
 				r_m_skip[w_m_idx] <= w_sp_adopt && !w_m_vd0;
 				r_m_sp[w_m_idx] <= 1'b0;
@@ -2960,6 +2963,7 @@ module basalt_victim (
 	vic_copied_o,
 	vic_rd_e_o,
 	vic_rd_n_o,
+	vic_cp_idle_o,
 	vic_line_o,
 	vic_set_o,
 	vic_way_o,
@@ -3037,6 +3041,7 @@ module basalt_victim (
 	output wire [V - 1:0] vic_copied_o;
 	output wire [VW - 1:0] vic_rd_e_o;
 	output wire [BW:0] vic_rd_n_o;
+	output wire vic_cp_idle_o;
 	output wire [(V * LINE_W) - 1:0] vic_line_o;
 	output wire [(V * SET_W) - 1:0] vic_set_o;
 	output wire [(V * WAY_W) - 1:0] vic_way_o;
@@ -3121,6 +3126,7 @@ module basalt_victim (
 	wire [VW - 1:0] w_cp_e = r_ring[r_cpp[VW - 1:0]];
 	wire [VW - 1:0] w_dr_e = r_ring[r_dr[VW - 1:0]];
 	assign vic_busy_o = r_busy;
+	assign vic_cp_idle_o = !w_copy_pend;
 	assign vic_copied_o = r_copied;
 	genvar _gv_v_1;
 	generate
@@ -4812,6 +4818,7 @@ module basalt_top (
 	wire [VW - 1:0] vic_rd_e;
 	localparam signed [31:0] basalt_pkg_BASALT_BEAT_W = 3;
 	wire [basalt_pkg_BASALT_BEAT_W:0] vic_rd_n;
+	wire vic_cp_idle;
 	wire [(V * LINE_W) - 1:0] vic_line;
 	wire [(V * SET_W) - 1:0] vic_set;
 	wire [(V * WAY_W) - 1:0] vic_way;
@@ -5067,6 +5074,7 @@ module basalt_top (
 		.vic_copied_i(vic_copied),
 		.vic_rd_e_i(vic_rd_e),
 		.vic_rd_n_i(vic_rd_n),
+		.vic_cp_idle_i(vic_cp_idle),
 		.vic_line_i(vic_line),
 		.vic_set_i(vic_set),
 		.vic_way_i(vic_way),
@@ -5201,6 +5209,7 @@ module basalt_top (
 		.vic_copied_o(vic_copied),
 		.vic_rd_e_o(vic_rd_e),
 		.vic_rd_n_o(vic_rd_n),
+		.vic_cp_idle_o(vic_cp_idle),
 		.vic_line_o(vic_line),
 		.vic_set_o(vic_set),
 		.vic_way_o(vic_way),
