@@ -23,6 +23,13 @@ write slots 2 to 4, victim depth 2 / 4 / 8 and memory delay 1 (the fast
 profile's) and 16 (a DRAM-like write response): a clean control stream, then
 allocating writes that each evict a dirty line, each checked exactly against
 DIRTY_STREAM, with the engines' occupancy logged.
+
+The read-victim probe (basalt TASK-007; test_basalt_latency_rd_victims): read
+misses whose victim is clean against misses whose victim is dirty, one at a
+time and as a stream from one or four readers, at memory delay 1 and 16,
+checked exactly against RV_PROBE / RV_STREAM. The memory BFM has no DRAM rows,
+so this is basalt's own victim-path cost on a read, apart from the row cost
+a controller adds.
 """
 import os
 import random
@@ -39,6 +46,7 @@ repo_root = get_repo_root()
 sys.path.insert(0, repo_root)
 from projects.components.cache_ip.basalt_wb_l2.dv.tbclasses.basalt_latency_tb import (  # noqa: E402
     BasaltLatencyTB, LATENCY, STREAM_BY_SLOTS, DIRTY_STREAM, MISS_OWN, SPEC_HEAD,
+    RV_PROBE, RV_STREAM,
 )
 
 FILELIST = 'projects/components/cache-ip/basalt-wb-l2/rtl/filelists/basalt_top.f'
@@ -123,6 +131,33 @@ async def cocotb_test_basalt_read_sweep(dut):
     assert not bad, "; ".join(bad)
 
 
+@cocotb.test(timeout_time=400, timeout_unit="ms")
+async def cocotb_test_basalt_rd_victims(dut):
+    """basalt TASK-007: read misses evicting clean vs dirty lines."""
+    tb = BasaltLatencyTB(dut)
+    await tb.setup_clocks_and_reset()
+    ok = await tb.run_rd_victims(int(os.environ['TEST_RD_Q']))
+    rows = tb.table()
+    for kind, vals in rows:
+        tb.log.info("RDVIC %-18s %s" % (kind, "  ".join(
+            f"{k} {lo}" if lo == hi else f"{k} {lo}..{hi}" for k, (lo, hi) in sorted(vals.items()))))
+    assert ok, f"basalt_rd_victims: data or handshake errors; first: {tb.errors[:3]}"
+    q, d = int(os.environ['TEST_RD_Q']), int(os.environ['TEST_MEM_DELAY'])
+    exp = dict(RV_PROBE[d], **RV_STREAM[(q, d)])
+    bad = []
+    for kind, vals in rows:
+        for k, (lo, hi) in vals.items():
+            want = exp.get(kind, {}).get(k)
+            if lo != hi:
+                bad.append(f"{kind}.{k} varies {lo}..{hi}")
+            elif want != lo:
+                bad.append(f"{kind}.{k} = {lo}, expected {want}")
+    missing = set(exp) - {kind for kind, _ in rows}
+    if missing:
+        bad.append(f"no samples for {sorted(missing)}")
+    assert not bad, f"rd_victims q{q} md{d}: " + "; ".join(bad)
+
+
 @pytest.mark.parametrize("test_level, mem_delay, spec",
                          [('gate', d, 0) for d in (1, 4, 8, 16, 24)]
                          + [('gate', d, 2) for d in (1, 4, 16, 24)])
@@ -147,7 +182,15 @@ def test_basalt_latency_dirty(request, test_level, wr_slots, victim_depth, mem_d
     _run_latency(test_level, wr_slots, victim_depth, mem_delay, "cocotb_test_basalt_dirty_stream")
 
 
-def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase, spec=0):
+# basalt TASK-007: the rig's geometry (3 write slots, victim depth 8), one
+# reader and four, memory delay 1 and 16
+@pytest.mark.parametrize("test_level, rd_q, mem_delay",
+                         [('gate', q, d) for q in (1, 4) for d in (1, 16)])
+def test_basalt_latency_rd_victims(request, test_level, rd_q, mem_delay):
+    _run_latency(test_level, 3, 8, mem_delay, "cocotb_test_basalt_rd_victims", rd_q=rd_q)
+
+
+def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase, spec=0, rd_q=1):
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
     module, repo_root, tests_dir, log_dir, _rtl_dict = get_paths({})
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=FILELIST)
@@ -160,6 +203,9 @@ def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase, spec=0
         sp_tag = f"_sp{spec}" if spec else ''
         name = (f"test_basalt_latency_read_sweep_k128w8_m08v2"
                 f"_md{mem_delay:02d}{sp_tag}_lru_fast_{test_level}_{reg_level}")
+    elif testcase == "cocotb_test_basalt_rd_victims":
+        name = (f"test_basalt_latency_rd_victims_k128w8_m08v{victim_depth}_s{wr_slots}"
+                f"_q{rd_q}_md{mem_delay:02d}_lru_fast_{test_level}_{reg_level}")
     else:
         name = (f"test_basalt_latency_dirty_k128w8_m08v{victim_depth}_s{wr_slots}"
                 f"_md{mem_delay:02d}_lru_fast_{test_level}_{reg_level}")
@@ -189,6 +235,7 @@ def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase, spec=0
         'TEST_VICTIM_DEPTH': str(victim_depth),
         'TEST_MEM_DELAY': '' if mem_delay is None else str(mem_delay),
         'TEST_SPEC_MODE': str(spec),
+        'TEST_RD_Q': str(rd_q),
     }
     compile_args = ["-Wall", "-Wno-SYNCASYNCNET", "-DUSE_ASYNC_RESET", "-Wno-UNUSED",
                     "-Wno-DECLFILENAME", "-Wno-PINCONNECTEMPTY"]

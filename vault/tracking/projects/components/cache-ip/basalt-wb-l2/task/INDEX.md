@@ -12,17 +12,19 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 3 | in progress right now |
 | [closed/](closed/) | 4 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **TASK-007** ([page](open/TASK-007.md)) — investigate the DRAM row cost of dirty write-backs interleaved with read fills: on the board rd1 opens 3-9x the bypass's rows (gabbro PERF counters, 2026-12-09) and is the slowest basalt pass; TASK-006's parallel AR cannot reach it. Row cost vs victim path, batched drain, gabbro's share. Filed 2026-12-09.
+(none)
 
 ## Active
+
+- **TASK-007** ([page](active/TASK-007.md)) — investigate the DRAM row cost of dirty write-backs interleaved with read fills: on the board rd1 opens 3-9x the bypass's rows (gabbro PERF counters, 2026-12-09) and is the slowest basalt pass; TASK-006's parallel AR cannot reach it. Row cost vs victim path, batched drain, gabbro's share. Filed 2026-12-09. Started 2026-12-10. Step 1: the DRAM part is gabbro's row-major map putting every victim in its fill's bank; gabbro's ADDR_MAP.hash_en cuts rd1 ACT 2.5-4.7x on the board (256k d4 counter rd1 1.801 -> 1.523, no row worse); basalt's own part is the 11-cycle copy wait before a dirty fill's AR.
 
 - **TASK-001** ([page](active/TASK-001.md)) — basalt v1, the memory-side write-back L2 per the D rulings (PRD v0.4, 2026-12-01): RTL, standalone transparency test, D9 observer, cache_sim parity, formal, onyx pair-rig, the Genesys2 reference rig with a latency stage and the Nexys A7 with granite. Done when PRD criteria 1-6 hold. Filed and started 2026-12-02; steps 1-5 done (RTL core and transparency test, D9 observer, cache_sim parity, formal, onyx pair rig).
 

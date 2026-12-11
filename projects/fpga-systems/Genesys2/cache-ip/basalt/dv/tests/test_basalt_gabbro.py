@@ -31,7 +31,10 @@ a window, hit + empty + conflict = RD, and RD (and the bypass write pass's WR)
 REG_LEVEL selects
 the cells (GATE: gate; FUNC: gate, func; FULL: all three).
 Levels: gate 16 KB at read depths 1 and 8; func adds a 192 KB region (larger
-than basalt); full doubles the fitting region.
+than basalt); full doubles the fitting region. FULL also runs
+test_basalt_gabbro_victim (basalt TASK-007): the 192 KB region at read depths
+1 and 4, one cell per gabbro setting in gabbro_cfgs.py (address hash, read
+priority), rows named <row>_<setting>.
 """
 
 from __future__ import annotations
@@ -62,6 +65,7 @@ from basalt_client import BasaltClient  # noqa: E402
 from basalt_mon import BasaltMon, PER_TXN, CLASSES as MON_CLASSES  # noqa: E402
 from basalt_ab import run_side, LINE  # noqa: E402
 import gabbro_perf  # noqa: E402
+import gabbro_cfgs  # noqa: E402
 
 ORDER = ["basalt_regs", "init", "write_read", "basalt_mon_reset", "basalt_ab"]
 AXI_DATA_WIDTH = 64      # the board build's generic (build-gabbro/Makefile)
@@ -105,6 +109,9 @@ LEVELS = {
     "gate": {"regions": [("16k", 256)], "depths": [1, 8]},
     "func": {"regions": [("16k", 256), ("192k", 3072)], "depths": [1, 8]},
     "full": {"regions": [("32k", 512), ("192k", 3072)], "depths": [1, 8]},
+    # basalt TASK-007: the over-capacity region alone, at read depths 1 and 4,
+    # one cell per gabbro setting (TEST_MC_CFG, gabbro_cfgs.py)
+    "victim": {"regions": [("192k", 3072)], "depths": [1, 4]},
 }
 BASALT_BYTES = 128 * 1024        # basalt_top's default geometry (the PRD default)
 
@@ -191,6 +198,8 @@ async def cocotb_test_basalt_gabbro(dut):
                 "row_checks": lambda r: _sim_row_checks(r) + perf_checks(r),
                 "mon_classes": "all",
                 "sink": rows,
+                "mc_cfgs": gabbro_cfgs.parse(os.environ.get("TEST_MC_CFG", "")) or None,
+                "mc_cfg_reset": gabbro_cfgs.reset,
             },
             log=dut._log.info,
         )
@@ -222,18 +231,31 @@ def _test_levels():
 
 @pytest.mark.parametrize("level", _test_levels())
 def test_basalt_gabbro(request, level):
+    _run_rig(level)
+
+
+if os.environ.get("REG_LEVEL", "FUNC").upper() == "FULL":
+    # basalt TASK-007's cells, FULL only: the 192 KB region under each gabbro
+    # setting, one cell apiece so they run in parallel
+    @pytest.mark.parametrize("mc_cfg", list(gabbro_cfgs.CFGS))
+    def test_basalt_gabbro_victim(request, mc_cfg):
+        _run_rig("victim", mc_cfg)
+
+
+def _run_rig(level, mc_cfg=""):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "basalt_gabbro_tb_top"
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
         filelist_path="projects/fpga-systems/Genesys2/cache-ip/basalt/dv/filelists/basalt_gabbro_tb_top.f")
-    tag = f"test_basalt_gabbro_{level}"
+    tag = f"test_basalt_gabbro_{level}" + (f"_{mc_cfg}" if mc_cfg else "")
     sim_build = sim_build_path(tests_dir, tag)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     extra_env = {
         "DUT": dut_name,
         "TEST_LEVEL": level,
+        "TEST_MC_CFG": mc_cfg,
         "COCOTB_LOG_LEVEL": "INFO",
         "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
         "RESULT_JSON": os.path.join(log_dir, f"{tag}_result.json"),

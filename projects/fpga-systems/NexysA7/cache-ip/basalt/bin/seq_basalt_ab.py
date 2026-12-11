@@ -23,6 +23,11 @@ misses alone -- each row runs
 once per mode and is named <row>_sp<mode>; the bitstream must build the
 speculative AR, GEOM2.spec_en. None, the default, leaves the mode alone and
 names rows as before). The reset mode is restored at the end.
+mc_cfgs (basalt TASK-007): a list of (tag, apply) pairs, each a controller
+setting the rig's own driver knows how to make; apply(bus) programs it
+while the controller is idle, between rows. Each row runs once per entry
+(outermost) and is named <row>_<tag>; mc_cfg_reset(bus), if given, runs at
+the end. None, the default, leaves the controller alone.
 """
 
 from __future__ import annotations
@@ -67,32 +72,44 @@ class BasaltAB(Sequence):
         if spec_modes and not client.spec_built():
             raise RuntimeError("spec_modes given, but this bitstream does not build basalt's "
                                "speculative AR (GEOM2.spec_en 0)")
+        mc_cfgs = ctx.param("mc_cfgs", None)
         try:
             self._rows(ctx, client, mon, rows, regions, depths, id_modes, seed, timeout_s,
-                       spec_modes or [None])
+                       spec_modes or [None], mc_cfgs or [(None, None)])
         finally:
             if spec_modes:
                 client.set_spec_mode(client.SPEC_MODE_RESET)
+            reset = ctx.param("mc_cfg_reset", None)
+            if mc_cfgs and reset is not None:
+                reset(ctx.bus)
         bad = {r["row"]: r["failures"] for r in rows if r["failures"]}
         if bad:
             raise RuntimeError(f"basalt_ab: {len(bad)} row(s) failed: {bad}")
         return {"rows": len(rows)}
 
     @staticmethod
-    def _rows(ctx, client, mon, rows, regions, depths, id_modes, seed, timeout_s, spec_modes):
-        cells = [(spec, id_mode, rname, lines, depth)
-                 for spec in spec_modes for id_mode in id_modes
+    def _rows(ctx, client, mon, rows, regions, depths, id_modes, seed, timeout_s, spec_modes,
+              mc_cfgs):
+        cells = [(mc, spec, id_mode, rname, lines, depth)
+                 for mc in mc_cfgs for spec in spec_modes for id_mode in id_modes
                  for rname, lines in regions for depth in depths]
-        for spec, id_mode, rname, lines, depth in cells:
+        cur_mc = None
+        for (mc_tag, mc_apply), spec, id_mode, rname, lines, depth in cells:
+            if mc_apply is not None and mc_tag != cur_mc:
+                mc_apply(ctx.bus)
+                cur_mc = mc_tag
             if spec is not None and client.spec_mode() != spec:
                 client.set_spec_mode(spec)
             sp_tag = "" if spec is None else f"_sp{spec}"
-            name = f"{rname}_d{depth}_{id_mode}{sp_tag}"
+            mc_sfx = "" if mc_tag is None else f"_{mc_tag}"
+            name = f"{rname}_d{depth}_{id_mode}{sp_tag}{mc_sfx}"
             row = run_row(ctx.bus, client, name=name, base=0, lines=lines,
                           seed=seed, depth=depth, timeout_s=timeout_s, id_mode=id_mode,
                           mon=mon)
             if spec is not None:
                 row["spec_mode"] = spec
+            if mc_tag is not None:
+                row["mc_cfg"] = mc_tag
             row["failures"] = row_failures(row) + list(ctx.param("row_checks", lambda r: [])(row))
             rows.append(row)
             l2, by = row["l2"], row["bypass"]

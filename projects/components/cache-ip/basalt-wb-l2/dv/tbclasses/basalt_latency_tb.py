@@ -148,6 +148,41 @@ DIRTY_STREAM = {
 }
 
 
+# The read-victim probe (basalt TASK-007): read misses whose victim is clean
+# (the set was filled by reads) against misses whose victim is dirty (filled
+# by writes), so basalt's own victim-path cost on a read is measured apart
+# from any DRAM row effect (the memory BFM has none). One probe read at a
+# time (the read path's stages), then a stream of RV_N misses from
+# TEST_RD_Q readers, one ID each (the board's counter rows), over RV_SETS sets, every miss evicting a
+# filled line. Samples (stream): total first AR to last RLAST; per_line x100
+# from RLAST[RV_WARM] to the last; ar_rl the mean AR-to-RLAST.
+RV_SETS = 8
+RV_N = 64
+RV_WARM = 16
+RV_PROBES = 4
+# Exact per memory delay (the probes) and per (readers, memory delay) (the
+# streams); the rig's geometry: 3 write slots, victim depth 8. A dirty
+# victim holds the fill AR for its copy-out: v_far 12 against 1, +11 cycles
+# a miss at any memory delay. One reader pays it in full; four readers hide
+# it at memory delay 1 (the R channel's 8 beats a line bind) and not at 16.
+_RV_PROBE = {'ar_pk': 2, 'ar_v': 4, 'far_mar': 1, 'mr0_r0': 4}
+RV_PROBE = {
+    d: {'rd_miss_clean_vic': dict(_RV_PROBE, ar_r0=11 + m, ar_rl=18 + m, mar_mr0=1 + m, v_far=1),
+        'rd_miss_dirty_vic': dict(_RV_PROBE, ar_r0=22 + m, ar_rl=29 + m, mar_mr0=1 + m, v_far=12)}
+    for d, m in ((1, 1), (16, 16))
+}
+RV_STREAM = {
+    (1, 1): {'rd_clean_stream': {'ar_rl': 19, 'per_line': 2100, 'total': 1342},
+             'rd_dirty_stream': {'ar_rl': 30, 'per_line': 3200, 'total': 2046}},
+    (1, 16): {'rd_clean_stream': {'ar_rl': 34, 'per_line': 3600, 'total': 2302},
+              'rd_dirty_stream': {'ar_rl': 45, 'per_line': 4700, 'total': 3006}},
+    (4, 1): {'rd_clean_stream': {'ar_rl': 30, 'per_line': 800, 'total': 523},
+             'rd_dirty_stream': {'ar_rl': 31, 'per_line': 800, 'total': 534}},
+    (4, 16): {'rd_clean_stream': {'ar_rl': 35, 'per_line': 894, 'total': 598},
+              'rd_dirty_stream': {'ar_rl': 46, 'per_line': 1151, 'total': 774}},
+}
+
+
 class BasaltLatencyTB(BasaltTopTB):
 
     LINES = 4
@@ -378,6 +413,66 @@ class BasaltLatencyTB(BasaltTopTB):
         self.log.info("OCCUPANCY %s steady window %d cycles: array write port %.2f, "
                       "victim copy %.2f, W channel %.2f"
                       % (kind, hi - lo, occ['u_wp'], occ['u_vc'], occ['u_w']))
+        return True
+
+    async def run_rd_victims(self, readers: int) -> bool:
+        """basalt TASK-007: read misses evicting clean vs dirty lines."""
+        sets = self.cache_kb * 1024 // (LINE * self.ways)
+        stride = sets * LINE
+        while not int(self.dut.u_ctrl.r_init_done.value):
+            await RisingEdge(self.dut.aclk)
+        for kind, base, dirty in (('clean', 31, False), ('dirty', 131, True)):
+            ps = [(base + 3 * k) % sets for k in range(RV_PROBES)]
+            ss = [(base + 50 + 5 * k) % sets for k in range(RV_SETS)]
+            # fill every way of the probe and stream sets (untimed)
+            for t in range(self.ways):
+                for st in ps + ss:
+                    shape = ('line', st * LINE + t * stride, 7, 3, INCR, CACHE_WB)
+                    if dirty:
+                        await self._write(1, shape=shape, strb=0xFF)
+                    else:
+                        await self._read(1, shape=shape)
+            await self._settle()
+            await self._settle()
+            for k, st in enumerate(ps):
+                await self._one(f'rd_miss_{kind}_vic',
+                                ('line', st * LINE + (self.ways + k) * stride, 7, 3, INCR, CACHE_WB),
+                                False)
+            lines = [ss[k % RV_SETS] * LINE + (self.ways + k // RV_SETS) * stride
+                     for k in range(RV_N)]
+            if not await self._rd_stream(f'rd_{kind}_stream', lines, readers,
+                                         RV_N if dirty else 0):
+                return False
+        await self._readback()
+        return not self.errors and self.mismatches == 0
+
+    async def _rd_stream(self, kind, lines, readers, drains) -> bool:
+        await self._settle()
+        mark = self._mark()
+
+        async def reader(q):
+            for k in range(q, RV_N, readers):
+                await self._read(1 + q, shape=('line', lines[k], 7, 3, INCR, CACHE_WB))
+
+        tasks = [cocotb.start_soon(reader(q)) for q in range(readers)]
+        for t in tasks:
+            await t
+        await self._settle()
+        await self._settle()
+        ar, rl = self._since(mark, 'ar'), self._since(mark, 'rl')
+        maw = self._since(mark, 'm_aw')
+        if len(ar) != RV_N or len(rl) != RV_N:
+            self._fail(f"{kind}: expected {RV_N} AR / RLAST, saw {len(ar)}/{len(rl)}")
+            return False
+        if len(maw) != drains:
+            self._fail(f"{kind}: expected {drains} drains, saw {len(maw)}")
+            return False
+        n = RV_N - 1 - RV_WARM
+        self.samples.setdefault(kind, []).append({
+            'total': rl[-1] - ar[0],
+            'per_line': round(100 * (rl[-1] - rl[RV_WARM]) / n),
+            'ar_rl': round(sum(y - x for x, y in zip(ar, rl)) / RV_N),
+        })
         return True
 
     def table(self):

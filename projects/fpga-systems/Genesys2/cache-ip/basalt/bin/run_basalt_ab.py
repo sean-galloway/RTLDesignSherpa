@@ -14,6 +14,7 @@ sequences (init, write_read):
     ./run_basalt_ab.py --sequences basalt_regs init write_read
     ./run_basalt_ab.py --regions 16k,64k --depths 1,16
     ./run_basalt_ab.py --mon-classes rd_hit,rd_miss,evict   # basalt observer classes
+    ./run_basalt_ab.py --mc-cfgs base,hash        # each row per gabbro setting (gabbro_cfgs.py)
     ./run_basalt_ab.py --list
 
 The k7ddrphy must be levelled after every programming: --level-json applies a
@@ -38,6 +39,7 @@ from boards import get_board
 from sequence import SequenceContext, SequenceError, SequenceRunner
 from gabbro_char import GabbroCharDriver
 from basalt_mon import CLASSES as MON_CLASSES, SELECTIONS as MON_SELECTIONS, parse_classes
+import gabbro_cfgs
 
 DEFAULT_ORDER = ["basalt_regs", "init", "write_read", "basalt_ab"]
 
@@ -123,6 +125,9 @@ def main(argv=None) -> int:
                     help="basalt TASK-006: comma list of CTRL.spec_mode values (0 off, 1 "
                          "predicted, 2 always); each row runs once per mode, named _sp<mode>. "
                          "Needs a BASALT_SPEC_EN build. Empty (default): the mode is left alone")
+    ap.add_argument("--mc-cfgs", default="",
+                    help="comma list of gabbro settings (gabbro_cfgs.py: "
+                         + ",".join(gabbro_cfgs.CFGS) + "); each row runs once per setting")
     ap.add_argument("--tag", default="")
     args = ap.parse_args(argv)
 
@@ -144,6 +149,7 @@ def main(argv=None) -> int:
         return 2
     try:
         parse_classes(args.mon_classes)
+        mc_cfgs = gabbro_cfgs.parse(args.mc_cfgs) or None
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -165,6 +171,7 @@ def main(argv=None) -> int:
         "mon_classes": args.mon_classes,
         "seed": DEFAULT_SEED, "sink": rows,
         "spec_modes": [int(m) for m in args.spec_modes.split(",") if m] or None,
+        "mc_cfgs": mc_cfgs, "mc_cfg_reset": gabbro_cfgs.reset,
     }
     started = _dt.datetime.now()
     geom = None
@@ -185,7 +192,7 @@ def main(argv=None) -> int:
             json.dump({"board": args.board, "started": started.isoformat(timespec="seconds"),
                        "sequences": args.sequences, "ok": report.ok,
                        "mon_classes": args.mon_classes, "geom": geom,
-                       "spec_modes": args.spec_modes,
+                       "spec_modes": args.spec_modes, "mc_cfgs": args.mc_cfgs,
                        "init": runner.ctx.results.get("init") and str(runner.ctx.results.get("init")),
                        "rows": rows}, fh, indent=1, default=str)
         print(f"[result] {path}")
