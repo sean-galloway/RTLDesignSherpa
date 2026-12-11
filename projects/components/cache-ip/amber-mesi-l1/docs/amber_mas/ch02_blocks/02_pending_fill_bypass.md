@@ -62,7 +62,7 @@ never set. The load is qualified `!upgr_q` in `l1_control`.
 
 `pf_data_valid` is updated as each R beat is accepted by `l1_fill` (the
 `ctrl_fill_beat_valid`/`ctrl_fill_beat_idx` strobe, MAS ch02/06). The
-snoop responder can forward fill beats whose `pf_data_valid` bit is set; beats not yet received stall the CD channel until they arrive.
+snoop responder can forward fill beats whose `pf_data_valid` bit is set; beats not yet received stall the CD channel until they arrive. With `PF_GUARD=1` that wait only happens once at least one beat has landed (below), which the book allows; with no beat in, the snoop is answered not present.
 
 ---
 
@@ -79,15 +79,20 @@ The line address is `{tag, set_index}`; the line offset is ignored. The kmap wor
 
 ### PF_GUARD: grant against the fill only when the fill is real
 
-`l1_control` grants a matching snoop against the pending fill only when the
-fill is actually in flight (`PF_GUARD=1`, default `1'b0`; parameter on both
-`l1_control` and `l1_core`; `amber_top` sets `1'b1`). A fill whose AR is
-still seeking acceptance can never produce beats while a fabric parks in its
-response state waiting for this very snoop — promising data from it
-deadlocked the pair rig (amber BUG-002, commit `ab308d108`). With the guard
-enabled, a pre-acceptance match is answered from the installed tag state
-instead, and the fabric serializes the two fills. Standalone benches without
-such a fabric leave `PF_GUARD=0` and keep the classic behavior.
+`l1_control` grants a matching snoop against the pending fill only once a
+fill beat has landed (`PF_GUARD=1`, default `1'b0`; parameter on both
+`l1_control` and `l1_core`; `amber_top` and `amber_ace_top` set `1'b1`).
+Until then the match is answered from the installed tag state (not present,
+no transfer), and the fabric serializes the two fills. This is Chinnakonda
+§7.8's rule: with no fill data received, answer not present; once data has
+arrived, the snoop may wait for the rest; never make the answer depend on
+another event. It began as amber BUG-002 (`ab308d108`), where a fill whose
+AR was still seeking acceptance could never produce beats while the pair
+fabric waited for this very snoop, and the guard was then "AR accepted".
+amber BUG-009 (2026-12-10) widened it to "a beat landed", because an
+interconnect such as onyx's POS can accept the fill's AR and still hold its
+data behind the snooping transaction. Standalone benches without such a
+fabric leave `PF_GUARD=0` and keep the classic behavior.
 
 ---
 
@@ -110,7 +115,7 @@ The critical correctness property is **state-accuracy**: the bypass register mus
 If a snoop arrives for the pending line and requires data transfer, the CD beats are sourced from whichever copy is available:
 
 - If the beat has already been received (`pf_data_valid[i] == 1`), it is forwarded directly from the fill-path register.
-- If the beat has not yet arrived, the snoop responder stalls on `cd_ready` until the beat arrives, then forwards it.
+- If the beat has not yet arrived, the snoop responder stalls on `cd_ready` until the beat arrives, then forwards it. With `PF_GUARD=1` this applies only once a beat has landed; with none in, the match is answered not present (PF_GUARD, above).
 
 The fill still completes normally into the arrays after `RLAST`. The snoop does not cancel the fill; any state change caused by the snoop is applied after the fill commits.
 

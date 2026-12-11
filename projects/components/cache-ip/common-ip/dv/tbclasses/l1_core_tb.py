@@ -206,6 +206,9 @@ def _parse_packet(pkt):
 class L1CoreTB(TBBase):
     """Scores the l1_core integration against the oracle + content models."""
 
+    # the DUT's PF_GUARD build parameter (amber BUG-009); subclasses set it
+    PF_GUARD = False
+
     FULL_TXN = {'gate': 0, 'func': 400, 'full': 5000}
     RSP_TIMEOUT_CYCLES = 3000
 
@@ -772,11 +775,20 @@ class L1CoreTB(TBBase):
         line = self._line_of(int(self._snoop_tap.ctrl_snoop_addr.value))
         name = NAME_BY_CODE[int(self._snoop_tap.ctrl_snoop_type.value)]
         st = self._cur_state(line)
-        fill = 'S' if st in ('IS', 'IS_I') else None
-        pend = self.pend_eff if self.pend_line == line else None
-        res = oracle_step(st, name, fill=fill, pending=pend)
-        if res.pending is not None:
-            self.pend_line, self.pend_eff = line, res.pending
+        # PF_GUARD (amber BUG-009, Chinnakonda §7.8): a snoop that matches
+        # a pending fill with no beat landed is answered from the installed
+        # tag state (I, no transfer) and leaves the fill alone; 'SM'
+        # (upgrade) answers from the installed S line either way
+        pf_no_beat = (self.PF_GUARD and st in ('IS', 'IM', 'IS_I')
+                      and int(self._core_tap.u_control.pf_data_valid.value) == 0)
+        if pf_no_beat:
+            res = oracle_step('I', name)
+        else:
+            fill = 'S' if st in ('IS', 'IS_I') else None
+            pend = self.pend_eff if self.pend_line == line else None
+            res = oracle_step(st, name, fill=fill, pending=pend)
+            if res.pending is not None:
+                self.pend_line, self.pend_eff = line, res.pending
         # expected CD content for DataTransfer responses
         exp_line = None
         if (res.crresp >> CRRESP_DT) & 1:
@@ -805,12 +817,12 @@ class L1CoreTB(TBBase):
                 way = self._hit_way(set_idx, line)
                 if way is not None:
                     self.slot_state[(set_idx, way)] = res.next_state
-        else:
+        elif not pf_no_beat:
             self.obs[line] = res.next_state
         # kill bookkeeping: a snoop whose effect invalidates the pending
         # install (the pass commits Invalid and the pipeline re-fetches)
         txn = self.cur_txn
-        if txn is not None and line == txn['line'] \
+        if not pf_no_beat and txn is not None and line == txn['line'] \
                 and st in ('IS', 'IM', 'SM', 'IS_I'):
             if (st == 'SM' and res.next_state == 'IM') \
                     or (st in ('IS', 'IM') and res.pending == 'I') \

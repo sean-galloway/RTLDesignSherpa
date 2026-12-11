@@ -12,19 +12,19 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 8 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-009** -- a pending-fill snoop with no beats landed still promises data (Chinnakonda §7.8); the guard is off in amber_ace_top. [open/BUG-009.md](open/BUG-009.md).
+(none)
 
 ## Active
 
-(none)
+- **BUG-009** -- pending-fill snoop with no beat landed answered not present (Chinnakonda §7.8); `PF_GUARD` gated on a landed beat and on in `amber_ace_top`; FULL clean (amber, common-ip, onyx). Open: a formal target and onyx N3. [active/BUG-009.md](active/BUG-009.md).
 
 ## Closed
 

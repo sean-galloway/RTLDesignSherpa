@@ -120,6 +120,9 @@ class AmberAceTopTB(L1CoreTB):
     model, scoring the inherited integration contract plus the Table 2.8.1
     master-pin behavior."""
 
+    # amber_ace_top builds PF_GUARD 1 (amber BUG-009)
+    PF_GUARD = True
+
     # the rig top speaks the MAS ch01/02 port names
     CLK_PORT = 'aclk'
     RST_PORT = 'aresetn'

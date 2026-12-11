@@ -1022,8 +1022,10 @@ class AmberPairRigTB(TBBase):
         # The fill itself is untouched, so the model must leave its
         # transient obs and kill state alone. 'SM' (upgrade) answers from
         # the installed S line either way and stays on the old path.
+        # amber BUG-009 widened it (Chinnakonda §7.8): not until a fill
+        # beat has landed, whether or not the AR was accepted.
         pf_pre_ar = (st in ('IS', 'IM', 'IS_I')
-                     and int(core.u_fill.fill_inflight.value) == 0)
+                     and int(core.u_control.pf_data_valid.value) == 0)
         if pf_pre_ar:
             res = oracle_step('I', name)
         else:

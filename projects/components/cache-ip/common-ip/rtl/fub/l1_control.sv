@@ -738,9 +738,18 @@ module l1_control
     // instead; the fabric then passes the requester to memory and
     // serializes the two fills through its pending/kill logic. Environments
     // without such a fabric (PF_GUARD=0) keep the classic behavior.
+    // amber BUG-009 (Chinnakonda §7.8): an accepted AR is not enough either.
+    // Until a fill beat has landed the snoop is answered not present; once
+    // one has, it may wait for the rest (the book allows that hold). With
+    // the AR accepted and no beat in, the interconnect may still hold the
+    // fill behind the snooping transaction.
     logic sn_pf_gnt_match;
     assign sn_pf_gnt_match = pf_match && (state_q == OH_MISS_FILL)
-                             && (!PF_GUARD || ctrl_fill_inflight);
+                             && (!PF_GUARD || (|pf_data_valid));
+    // the response phase no longer gates the guard (BUG-009); the port stays
+    // so the plane wiring (l1_coh_core) is unchanged
+    logic w_fill_inflight_unused;
+    assign w_fill_inflight_unused = ctrl_fill_inflight;
 
     // stale victim entry: during a fill the tag still shows the evicted
     // victim at the fill way, and the fill beats are overwriting its data

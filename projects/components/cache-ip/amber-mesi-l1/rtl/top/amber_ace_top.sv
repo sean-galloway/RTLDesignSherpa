@@ -385,11 +385,12 @@ module amber_ace_top
         .REPL_POLICY    (REPL_POLICY),
         .AXI_ID_WIDTH   (AXI_ID_WIDTH),
         .AXI_USER_WIDTH (AXI_USER_WIDTH),
-        .USE_MONITOR    (USE_MONITOR)
-        // PF_GUARD stays 0 here: the ACE rig's TB interconnect never
-        // blocks fill ARs on snoop responses, and its directed snoop
-        // scenarios encode the classic bypass answer. Enable the guard
-        // when a real ACE fabric integration appears (BUG-002).
+        .USE_MONITOR    (USE_MONITOR),
+        // amber BUG-009: the guard is on wherever amber faces a fabric
+        // (onyx's POS can hold a fill behind the snooping transaction): a
+        // snoop that matches a pending fill with no beat landed is answered
+        // not present (Chinnakonda §7.8)
+        .PF_GUARD       (1'b1)
     ) u_coh (
         .clk               (aclk),
         .rst_n             (w_aresetn),
