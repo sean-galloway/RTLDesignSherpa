@@ -293,3 +293,35 @@ Mutation checks (p_fence):
 - **C**, an adopted speculative read keeps its early burst with a dirty victim: KILLED by `ap_inv_evd`.
 - **D**, the copy engine starts 1 cycle late: survives. Not a hazard: the AR and R skids leave at least two cycles between the fill AR and its first beat at the write port.
 - **D4**, the copy engine starts 4 cycles late: KILLED by `ap_inv_evd`.
+
+### Board A/B (Genesys2, 2026-12-10)
+
+`Genesys2/cache-ip/basalt/build-gabbro/results/task007b_2026-12-10/`. The new bitstream is from a clean worktree of 4f70828ce: WNS +0.175 ns, and basalt_top's area is unchanged (9,971 vs 9,978 LUTs). The host turns the bank hash on for both bitstreams. One session, A-B-A: new, then TASK-006's shipped bitstream, then new again. Same rows, all passing.
+
+| row | rd1 old | new / new2 | whole sequence old | new |
+|---|---|---|---|---|
+| 256k d1 counter | 1.427 | 1.255 / 1.256 | 1.200 | 1.139 |
+| 256k d4 counter | 1.526 | 1.434 / 1.434 | 1.242 | 1.211 |
+| 256k d4 fixed | 1.563 | 1.335 / 1.335 | 1.368 | 1.268 |
+| 256k d16 fixed | 1.564 | 1.336 / 1.335 | 1.377 | 1.277 |
+| 1m d1 counter | 1.271 | 1.228 / 1.228 | 1.148 | 1.133 |
+| 1m d4 fixed | 1.361 | 1.304 / 1.304 | 1.281 | 1.256 |
+
+- No pass of any row is more than 0.5% worse in both new runs. rd2 and the rows that fit are unchanged.
+- 256k d1 matches the projection (about 1.27).
+- The d4 counter row gains less, because the copy engine is often busy there (as in simulation).
+
+Nexys A7 (build only): 75 MHz met at WNS +0.085 ns, 52,658 LUTs (`NexysA7/cache-ip/basalt/build-granite/results/task007b_timing_2026-12-10/`).
+
+Rig sims on the final RTL: Genesys2 2/2 PASS. The Nexys A7 rig was still running when this was written.
+
+## Status (2026-12-10)
+
+Every "Done when" item has an answer:
+- (1) The row cost is measured, along with basalt's part of it.
+- (2) Batched drains are not recommended, and the Micro Architect dropped them.
+- (3) gabbro's hash is the fix: on for the rig, with the reset-value proposal filed as memory-controllers ISSUE-014.
+- (4) The Nexys A7 is not board-measured (build only by rule); granite has the same map and CSR.
+- The recommended change (b) is board-A/B'd.
+
+Ready to close on the Micro Architect's word.
