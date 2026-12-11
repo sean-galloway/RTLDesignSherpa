@@ -41,6 +41,10 @@
 
 **Allocating write.** The AW is taken at cycle 0; with W beats back to back the eighth is in at 8; the write is picked at 9, compared at 10 and decided at 11; with no dirty victim and no fence the copy may start at the verdict, so the beats are written from 12 to 19 (later only if a fill holds the write port), and `BRESP` presents the cycle after the last. A dirty victim or a fence holds the copy until it clears.
 
+**Read miss with a dirty victim (TASK-007).** The same cycles as a clean victim when the copy engine is idle and no speculative AR was adopted: the fill AR is in the AR register the cycle after the verdict and the victim's copy-out runs beside the fill (MAS 2.4). Before TASK-007 the AR waited for the copy-out, 11 cycles later.
+
+Every figure here is a handshake latency at basalt's slave port, from the request's handshake to the response's. It is not the load-to-use latency Chinnakonda §9.10.3 asks a CPU designer to quote: Load-to-use runs from an L1's access, and basalt's rigs have no L1; these L2-only figures are for comparing basalt configurations, the use the book allows (HAS 6.4).
+
 These are the RTL's paths at the default parameters, read from the design. `test_basalt_latency` measures them one transaction at a time with every BFM delay at 0 and memory's response delay at 1, and holds each to its count:
 
 | Transaction | Handshakes | Cycles |

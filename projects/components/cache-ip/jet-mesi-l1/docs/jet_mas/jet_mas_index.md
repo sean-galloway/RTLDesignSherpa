@@ -124,7 +124,7 @@ for the landing implementation.
 | onyx PRD | [../../../onyx-ace-ccu/PRD.md](../../../onyx-ace-ccu/PRD.md) | onyx D7 defines the snoop port |
 | AMBA ACE Interface Definition | [../../../References/AMBA_ACE_Interface_Definition.md](../../../References/AMBA_ACE_Interface_Definition.md) | in-repo ACE contract, verified against IHI 0022H |
 | gem5 Ruby protocols | [../../../References/gem5-ruby-protocols/README.md](../../../References/gem5-ruby-protocols/README.md) | golden-protocol source for the oracle |
-| Chinnakonda | local Calibre conversion (`/mnt/data/github/calibre/books/designing-a-multiprocessor-cache-subsystem/`) | micro-architecture playbook this design follows (§9.8, §10.6–10.12, §8) |
+| Chinnakonda | local Calibre conversion (`/mnt/data/github/calibre/books/designing-a-multiprocessor-cache-subsystem/`) | micro-architecture playbook this design follows (§9.10, §10.8–10.14, §8) |
 | Global Requirements | [../../../../../../GLOBAL_REQUIREMENTS.md](../../../../../../GLOBAL_REQUIREMENTS.md) | reset macros, array syntax, no bespoke SRAM, filelist registry |
 
 **Last Updated:** 2026-10-28

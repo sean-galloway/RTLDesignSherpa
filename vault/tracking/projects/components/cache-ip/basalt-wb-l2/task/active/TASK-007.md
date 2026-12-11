@@ -275,3 +275,21 @@ memory delay 16. There the copy engine is often still busy with an earlier
 victim, so the fill waits for its own copy to start (0.4 cycles a line, down
 from 2.6). Starting from the verdict alone (the idle case only) left that
 cell at 1087.
+
+### Formal (basalt_top, FSPEC 1, FWS 3)
+
+The harness changes, committed in 4f70828ce:
+- `ap_fill_after_vic` is now beat-granular, like the write slot's `ap_wr_after_vic`: a fill may write an uncopied victim's way only at a beat the copy-out has read.
+- `ap_fill_ar_after_vic` now only requires the copy-out to have started.
+- New invariant `ap_inv_evd`: while an early victim job's victim is uncopied, fewer of its fill's beats have left memory than the copy-out has presented. Before beat 0 the AR is not at memory, and a skipping MSHR took its job only after the copy-out started.
+- Helper fixes: `ap_inv_far` (g_mvc lags copied by a cycle), `ap_inv_fen` (an uncopied victim on an owner's {set, way} is that owner's, not yet seen copied).
+- Assertion counts +1 in every task.
+
+Results:
+- All 10 warm proofs PASS, both cold proofs PASS.
+- Timing: prove_cold 605 s, prove_cold_exokay 722 s, warm tasks about 6 to 7 min each.
+
+Mutation checks (p_fence):
+- **C**, an adopted speculative read keeps its early burst with a dirty victim: KILLED by `ap_inv_evd`.
+- **D**, the copy engine starts 1 cycle late: survives. Not a hazard: the AR and R skids leave at least two cycles between the fill AR and its first beat at the write port.
+- **D4**, the copy engine starts 4 cycles late: KILLED by `ap_inv_evd`.

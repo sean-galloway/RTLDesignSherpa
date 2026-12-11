@@ -23,35 +23,35 @@
 
 # Lookup, Hazards and the One-Owner Rule
 
-## One lookup per cycle
+## One lookup at a time
 
-All requests reach the tags through one lookup stage, the point of serialization (Chinnakonda §10.9: the point of serialization is in the bank). Its candidates, in the order they are favoured:
+All requests reach the tags through one lookup stage, the point of serialization (Chinnakonda §10.9: the point of serialization is in the bank). A lookup takes three cycles: the pick (the set goes to the tag array), the compare (the hit compare and the replacement's choice) and the verdict (the owners' busy bits, the reserved ways, the final victim way and the verdict). The verdict's tag write lands the cycle after, and no pick is taken then, so there is one lookup per three cycles, or four after a tag write: still at least two per line transfer at the slave port (MAS 1.1). In each pick cycle (MAS 2.2):
 
-1. **Retires** -- an MSHR's install, a victim entry's release, a pass-through's end, a write hit's end. These are what every waiter waits for, and there are at most as many as there are owners.
-2. **Replays** -- requests that waited on an owner and are now free to look up again. Several can be ready together; the choice among them is onyx's hybrid slot pick (`SLOT_PICK_T`), so a waiter is passed at most `(T + 1)(W - 1)` times while it stays ready, `W` the number of waiting entries. The book asks for oldest-first (§9.3); this is the bounded form the family already proves.
-3. **New requests** -- the front end's AR and AW pieces, alternating when both are present. A read is offered only when a hit buffer is free for it (MAS 2.1).
+1. **An errored fill's invalidation** takes the cycle first: one tag write, no lookup.
+2. Otherwise the pick goes **round robin by class** among the read table, the write slots (the oldest write without a verdict: its first lookup from the cycle after its AW, a deferred lookup once its `WLAST` is in, or a step of its walk), and the read slot's walk.
+3. **Within the read table**, onyx's hybrid slot pick (`SLOT_PICK_T`): the lowest eligible entry, or the turn-holder once the overtake count reaches `SLOT_PICK_T`, so an eligible entry is passed at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` times while it stays eligible. The book asks for the oldest ready entry (§9.3); this is a bounded form, not oldest-first: a read in a freed low entry can be looked up ahead of older waiting reads (AXI allows it across IDs).
 
-The tag array is read in the lookup cycle; the owner CAMs compare in the same cycle; the verdict and the victim way are formed one cycle later (MAS 1.1).
+An owner's release needs no lookup: the tag was written at the verdict, so a retire touches no tag and only clears the owner's busy bit, which offers its waiters to the pick again. 
 
-## The one-Micro Architect rule (T5)
+## The one-owner rule (T5)
 
 At any time a line has at most one owner among:
 
 - **an MSHR** (a fill in flight),
 - **a victim-buffer entry** (a dirty line on its way to memory, until memory's `BRESP`),
-- **the write slot** (the one upstream write in flight: a hit or allocation until its last array beat, a pass-through or Device write until memory's `BRESP`; a Device or odd-shaped write owns every line it touches),
-- **the read slot** (a pass-through or Device read, until memory's last beat; likewise over every line it touches).
+- **a write slot** (`WR_SLOTS` upstream writes in flight: a hit or allocation until its last array beat, a pass-through until memory's `BRESP`; an end-point write owns every line it touches until memory's `BRESP`),
+- **the read slot** (a pass-through or end-point read, until memory's last beat; an end-point read over every line it touches).
 
-A request that finds its line owned waits and is looked up again when the owner releases it. No two structures can hold different versions of the same bytes, and no read can overtake a write to the same line in basalt. The read-after-write check against an outstanding write is made here, in the L2, not in the bus interface, which stays shallow and posted (Chinnakonda §10.12.1, §10.10.1).
+A request that finds its line owned waits and is looked up again when the owner releases it. No two structures can hold different versions of the same bytes, and no read can overtake a write to the same line in basalt. Writes reach the lookup in AW order, so a younger write to a line waits for the older one. The read-after-write check against an outstanding write is made here, in the L2, not in the bus interface, which stays shallow and posted (Chinnakonda §10.12.1, §10.10.1). The rule serializes accesses to one line, as the book asks (§10.9: different addresses may be picked in any order). It does not order waiters by age: writes reach the lookup in AW order, but when an owner releases a line, the reads waiting on it are offered again together and the read table's index pick, not age, chooses which goes first.
 
 ## Way reservation
 
-An allocation picks a victim way and reserves it until the MSHR retires; the replacement choice for any later miss in that set skips reserved ways. If every way of a set is reserved, a miss to that set waits until one retires (Chinnakonda §10.10.3.2).
+An allocation picks a victim way and reserves it until its owner (an MSHR or a write slot) has the line's data in, and a dirty victim keeps its way reserved until it is copied out; the replacement choice for any later miss in that set skips reserved ways. If every way of a set is reserved, a miss to that set waits until one is released (Chinnakonda §10.10.3.2).
 
 ## Why a second read waits rather than merges
 
-jet J3 merges same-line misses. basalt's upstream is onyx, which never has two reads of one line in flight (onyx's per-line lock), so a same-line second request is rare: an IO access, or a write behind a read. Waiting keeps the one-Micro Architect rule exact and the formal surface small; a merge can be added if the counters show the waits matter.
+jet J3 merges same-line misses. basalt's upstream is onyx, which never has two reads of one line in flight (onyx's per-line lock), so a same-line second request is rare: an IO access, or a write behind a read. Waiting keeps the one-owner rule exact and the formal surface small; a merge can be added if the counters show the waits matter.
 
-## When the park list is full
+## When the read table is full
 
-New pieces stop, reads and writes alike, until replays drain it. At the defaults the list (`MSHR_COUNT + 2` = 10) is sized to the waiters onyx can create; "MSHR full stalls only new misses" (Chapter 3.3) holds while the list has room.
+Every accepted read holds a read-table entry (`RD_INFLIGHT`, default `MSHR_COUNT + 4`) from its AR until its last beat leaves, and the table is also where reads wait (MAS 2.1). When it is full, new ARs wait in the skid; writes are unaffected (they wait in their slots). "MSHR full stalls only new misses" (Chapter 3.3) holds while the table has room.

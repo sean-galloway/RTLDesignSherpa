@@ -35,7 +35,7 @@ Chapter 3.2 waits instead of merging. If the counters show replays matter (IO tr
 
 ## Several upstream writes in flight
 
-basalt accepts one write at a time because onyx issues one. A manager that issues several would want write IDs tracked per entry.
+Done: basalt holds `WR_SLOTS` upstream writes (2 to 4; ISSUE-005, TASK-003), taken and answered in AW order, so `B` order holds for every ID (Chapter 3.4). onyx still issues one at a time; a manager that issues several, on several IDs, gains from it.
 
 ## Freeing victim data at W acceptance
 

@@ -85,7 +85,7 @@
 
 | Figure | Source | Subject |
 |---|---|---|
-| 2.1 | `assets/graphviz/01_block_diagram.dot` | the whole unit as planned ([Chapter 2.4](ch02_overview/04_block_diagram.md)) |
+| 2.1 | `assets/graphviz/01_block_diagram.dot` | the whole unit as built ([Chapter 2.4](ch02_overview/04_block_diagram.md)) |
 
 : Table 0.0: Figures and their sources
 

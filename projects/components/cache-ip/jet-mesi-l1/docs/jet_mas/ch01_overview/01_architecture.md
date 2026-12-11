@@ -108,7 +108,7 @@ cannot occur before its tag installs at commit (an access to a pending line
 is the merge case). The forwarding path is the regular array read path —
 no fill-buffer forwarding mux.
 
-### 3. Point of serialization at lookup (Chinnakonda §10.7)
+### 3. Point of serialization at lookup (Chinnakonda §10.9)
 
 Accesses to the same line serialize through the MSHR entry (merge list);
 accesses to different lines proceed in any order. The lookup stage is the
@@ -128,7 +128,7 @@ A snoop is answered from the arrays (port B), from the pending-fill bypass
 at the post-fill state (per MSHR entry, PF_GUARD), or from the writeback
 buffer (snarf) — never stalled behind a fill or a drain. The one permitted
 hold-off is the bounded anti-livelock window after an upgrade grant
-(§10.9), which expires with the granted write's commit.
+(§10.11), which expires with the granted write's commit.
 
 ### 6. The measurement is a first-class output (J7)
 

@@ -23,7 +23,7 @@
 
 # Architecture and the Lookup
 
-basalt is one clock domain (`aclk`) and one bank. Every access is looked up once (a Device or odd-shaped access once per line it touches); its verdict starts one action, and the actions run concurrently under the one-Micro Architect rule (T5).
+basalt is one clock domain (`aclk`) and one bank. Every access is looked up once (a Device or odd-shaped access once per line it touches); its verdict starts one action, and the actions run concurrently under the one-owner rule (T5).
 
 ### Figure 1.1: The lookup and the actions it starts
 

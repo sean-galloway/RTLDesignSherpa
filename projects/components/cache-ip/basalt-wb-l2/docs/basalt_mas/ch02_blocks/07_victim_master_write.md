@@ -31,7 +31,7 @@
 - **Copy** in reservation order: 8 beats through data-array port B, one per cycle, back to back across entries. The copy engine's read pointer passes an entry as its eighth beat goes out, so the next entry's first beat goes out in that beat's capture cycle: 8 cycles a line, not 9 (TASK-004). `copied` sets after the eighth capture. Until then the way stays reserved (Chapter 2.2): no fill writes it, and the allocating write that evicted the line writes only beats the copy has already read (Chapter 2.6). The engine reports the entry it is reading and how many of its beats went out on earlier cycles (`vic_rd_e`, `vic_rd_n`, 0 to 8).
 - **Drain** oldest first once `copied`: AW then 8 W beats to the master write side.
 - **Release** at memory's `BRESP` for that entry (Chinnakonda §10.10.1: the address stays until the response), which clears its busy bit and so wakes whatever waits on it.
-- **A drain error** (`BRESP` not `OKAY`): the entry is released, not retried; `cnt_vict_err` counts it. The upstream write that made the line dirty was answered `OKAY` long before, so the error is reportable only asynchronously (Chinnakonda §10.13.3); a retry would loop on a persistent error.
+- **A drain error** (`BRESP` not `OKAY`): the entry is released, not retried; `cnt_vict_err` counts it. The upstream write that made the line dirty was answered `OKAY` long before, so the error is reportable only asynchronously (Chinnakonda §10.13.4); a retry would loop on a persistent error.
 
 A reservation-order ring of entry indices keeps the copy and the drain in order.
 

@@ -62,10 +62,10 @@ NOT the fill data — fill beats write straight into the data array.
 
 **Merge list**
 The per-MSHR-entry list of requester sequence tags waiting on that entry's
-fill (Chinnakonda's Pause Q entries, §9.8).
+fill (Chinnakonda's Pause Q entries, §9.10).
 
 **PoS**
-Point of serialization (Chinnakonda §10.7): the pipeline point where
+Point of serialization (Chinnakonda §10.9): the pipeline point where
 same-line accesses serialize. In jet, the lookup stage (tag read + MSHR CAM
 match in the same window).
 
@@ -85,7 +85,7 @@ outstanding.
 
 **Anti-livelock hold-off**
 Bounded snoop hold-off on a line whose upgrade (CleanUnique) was just
-granted, until the write commits (Chinnakonda §10.9 / §8.1).
+granted, until the write commits (Chinnakonda §10.11 / §8.1).
 
 **WB buffer**
 `jet_wb_buffer`, the decoupled writeback buffer (J5), `VICTIM_DEPTH` 1–4,

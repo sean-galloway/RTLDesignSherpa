@@ -59,7 +59,7 @@ independently of any fill.** Buffer depth `VICTIM_DEPTH` ∈ 1–4, default 2.
   (the memory write path is always drainable), so the §8.2 victim-buffer
   deadlock is closed by construction.
 
-## The anti-livelock rule (book §10.9 / §8.1, recorded with J4)
+## The anti-livelock rule (book §10.11 / §8.1, recorded with J4)
 
 After an upgrade (CLEAN_UNIQUE) for line L is granted, snoops to L are held
 off — briefly and finitely — until the write completes its commit. Once the

@@ -18,6 +18,21 @@ Verified findings of the review against `basalt_has/ch06_integration/04_book_con
 - The 2026-12 "Micro Architect" rename turned "one-owner rule" into "one-Micro Architect rule" in five places (HAS 3.2 x2, HAS 3.6, HAS 6.4, MAS 1.1).
 - TASK-007 changed §9.10.2 / §10.10.4 (fill AR once the copy-out has started); that row is already rewritten in TASK-007.
 
+## Progress (2026-12-10)
+
+Three rounds of fresh-reviewer validation against the RTL, the MAS and the book. The rewrite now covers:
+- the conformance chapter, with a "Followed in part" table;
+- the HAS request flows, lookup and hazards, write path, slave port, miss file, replacement and invariants, brought to the MAS and RTL;
+- a MAS 2.4 section on the speculative AR (missing since TASK-006);
+- the parameter table;
+- the PRD D7 and D9 notes;
+- the owner-rule repair;
+- the block diagram redrawn as built.
+
+Still open:
+- **Diagram layout.** Four labels touch lines (fill AR, all memory R beats, fill beats, pass / EP write). House-style rules 1, 2 and 6 are not met: separate command and data arrows, return data running upward, no same-rank edges. That needs a layout pass, not a content one.
+- **One more validation round** after that.
+
 ## Done when
 
 Every row matches the current MAS and RTL, divergences are in the divergence table with reasons, the HAS chapters that drifted match the MAS, and the owner rule is restored.

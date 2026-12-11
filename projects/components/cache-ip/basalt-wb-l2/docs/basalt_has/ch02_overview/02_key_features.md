@@ -33,10 +33,10 @@
 | Misses | `MSHR_COUNT` 1 to 16 (default 8), CAM by line, hits under misses, one back-side ID per MSHR | D6, D10 |
 | Writes | Write-back; full-line writes allocate without a fetch; partial writes merge on a hit and pass through on a miss | D7 |
 | Attributes | Only write-back-allocate traffic allocates; Device accesses evict and complete at memory | D7 |
-| Victims | Read out before the fill is sent, drained oldest-first, several outstanding, `VICTIM_DEPTH` 1 to 4 (default 2) | D7 |
+| Victims | Copied out of the array beside the fill (each beat before the fill can overwrite it), drained oldest-first, several outstanding, `VICTIM_DEPTH` 1 to 8 (default 2) | D7 |
 | Completion | Allocating writes: `BRESP` at the last array beat (basalt is the point of coherency); pass-through and Device writes: memory's `BRESP` | D7 |
 | Return path | Every upstream R source lands in a line buffer, so memory's R channel and every write's `BRESP` are independent of upstream R | D6, D7 |
 | Replacement | LRU (default), tree-PLRU, FIFO, RANDOM via `l1_repl` | D8 |
-| Observation | `basalt_monlite` and `basalt_counters` behind `USE_MONITOR` | D9 |
+| Observation | `basalt_counters` always built; the `basalt_monlite` MonBus observer behind `USE_MONITOR` | D9 |
 
 : Table 2.1: Key features

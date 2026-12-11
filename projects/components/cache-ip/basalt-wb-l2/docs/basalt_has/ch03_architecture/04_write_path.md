@@ -23,17 +23,17 @@
 
 # Write Path, Victims and Completion
 
-## One upstream write at a time
+## Upstream writes in flight
 
-basalt accepts one write burst at a time, from AW to `BRESP`. onyx never presents more than one, so nothing is lost on the measured system, and per-ID `B` order (T3) holds trivially.
+basalt holds `WR_SLOTS` upstream writes at a time (2 to 4, a build parameter; 3 on the Genesys2 rig), each from its AW to its `BRESP`. Writes are taken, fed and answered in AW order, so `B` order (T3) holds for every ID; a younger write to a line an older one owns waits for it (MAS 2.6). onyx's write port carries one write at a time, so on the onyx rig basalt never holds two.
 
 ## Allocating writes
 
-A `WR_LINE` that hits overwrites the line; one that misses allocates a way (capturing a dirty victim first) and needs no fetch, because every byte is overwritten (Chinnakonda §7.4: a whole-line write has no reason to fetch the line). In both cases `BRESP` returns once the last beat is in the array. Early completion is safe because basalt is the point of coherency (Chapter 2.3): every later read of the line passes through basalt, which then holds the newest bytes (T4).
+A `LINE` write that hits overwrites the line; one that misses allocates a way (a dirty victim takes a victim entry, and the beats follow its copy-out beat by beat) and needs no fetch, because every byte is overwritten (Chinnakonda §7.4: a whole-line write has no reason to fetch the line). In both cases `BRESP` returns once the last beat is in the array. Early completion is safe because basalt is the point of coherency (Chapter 2.3): every later read of the line passes through basalt, which then holds the newest bytes (T4).
 
 ## Partial and non-allocating writes
 
-A `WR_PART` or `WR_NA` that hits merges under its strobes and sets Dirty; one that misses passes through to memory unchanged and returns memory's `BRESP`. A `WR_DEV` evicts the line if basalt holds it (a dirty one drains first) and then goes to memory whole; its `BRESP` is memory's (Chinnakonda §9.10.7: a device write completes only with the end point's response).
+A `PART` write that hits merges under its strobes and sets Dirty; one that misses passes through to memory unchanged and returns memory's `BRESP`. An `EP` write (Device, or not regular) walks its lines, evicting any basalt holds (a dirty one drains first), and then goes to memory whole; its `BRESP` is memory's (Chinnakonda §9.10.7: a device write completes only with the end point's response).
 
 ## What a write waits on
 
@@ -47,6 +47,6 @@ Victims drain oldest-first, and **several drains are outstanding at once** (up t
 
 Victim buffer full stalls only allocating misses that need a dirty victim (jet J5).
 
-**A drain answered with an error** is released, counted and reported on MonBus; it is not retried. The upstream write that dirtied the line was answered long before, so the error can only be reported asynchronously (Chinnakonda §10.13.3).
+**A drain answered with an error** is released, counted and reported on MonBus; it is not retried. The upstream write that dirtied the line was answered long before, so the error can only be reported asynchronously (Chinnakonda §10.13.4).
 
 **Drain attributes.** A drain carries `AWCACHE = 4'b1111` and `AWPROT = 3'b000`: basalt does not store the protection of a line's writers, so memory behind basalt must not filter on `AWPROT` (Chinnakonda §14.38).

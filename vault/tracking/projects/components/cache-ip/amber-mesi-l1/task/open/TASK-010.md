@@ -12,6 +12,17 @@ The GAXI CPU interface carries `{addr, we, be, wdata}` and no memory type (`ambe
 
 Also: amber's docs cite the converted files' section numbers (e.g. "§7.7" for print §7.8); the family convention (basalt's conformance chapter) is the book's print headings.
 
+## Progress (2026-12-10)
+
+- amber HAS 4.1 states the contract (proposed, awaiting a PRD D2 ruling), and jet HAS 4.1 points at it.
+- Re-cited to print numbers:
+  - amber HAS 3.4, 4.3 and 4.4, and the alignment memo.
+  - jet HAS 3.2 and 4.1; jet MAS 0, 1.1, 2.1 and the index.
+  - Improvement-plan A8.
+- Validated in two review rounds.
+- Still open: `docs/amber-jet-improvement-plan.md` keeps about 20 file-numbered citations. These are at lines 43, 44, 47, 49, 75, 87, 111, 123, 165, 177, 213 and 252; the three §7.9-7.10 uses are ambiguous.
+- Still open: the Micro Architect's PRD D2 ruling on the contract.
+
 ## Done when
 
 amber's HAS (and jet's inherited-contract chapter) state that the attached core/LSU owns non-cacheable and Device semantics and amber accepts only normal write-back cacheable requests; every Chinnakonda citation in amber's docs uses print numbering.

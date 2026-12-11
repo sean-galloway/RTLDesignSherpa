@@ -78,7 +78,7 @@ read ID):
 4. **Retire E** and hand the response data to `jet_rsp_seq` for every
    sequence tag on E's merge list.
 
-## The anti-livelock hold-off (J4/Chinnakonda §10.9)
+## The anti-livelock hold-off (J4/Chinnakonda §10.11)
 
 When an upgrade (CLEAN_UNIQUE) for line L completes, `jet_control` holds
 off snoop service to L until the granted write's commit lands — a fixed,

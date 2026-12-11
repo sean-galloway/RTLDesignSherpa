@@ -25,7 +25,7 @@
 
 jet inherits the following interface contracts unchanged from the [amber HAS](../../../../amber-mesi-l1/docs/amber_has/amber_has_index.md):
 
-- **CPU-side GAXI slave.** The request/response pin names, valid/ready handshake, and ordering rules are the same as amber ch04 `01_cpu_gaxi.md`. The lockup-free delta appears as additional latency tolerance on the response path, not as a pin change.
+- **CPU-side GAXI slave.** The request/response pin names, valid/ready handshake, and ordering rules are the same as amber ch04 `01_cpu_gaxi.md`. The lockup-free delta appears as additional latency tolerance on the response path, not as a pin change. The memory-type contract is inherited too, with its status (proposed, awaiting amber PRD D2): every request is treated as Normal, write-back cacheable, and Device and non-cacheable accesses belong to the requester (a core or a DMA engine) and must not be sent to jet (amber ch04 `01_cpu_gaxi.md`).
 - **Fabric-side AXI4 masters.** The pair-rig read/write master pins, ID usage, and ordering obligations are the same as amber ch04 `02_fabric_axi4.md`. jet will issue multiple outstanding read/write transactions through these masters; the in-order-per-ID rules still apply.
 - **Fabric-side ACE masters.** The onyx-rig coherent transaction issuer is the same as amber ch04 `03_fabric_ace.md`. `ReadShared`, `ReadUnique`, `CleanUnique`, `MakeUnique`, `WriteBack`, and `Evict` still issue from the same pin contract.
 - **ACE-shaped snoop port (AC/CD/CR).** The snoop responder contract is the same as amber ch04 `04_snoop_accdcr.md` and is defined by onyx D7. The data/response channels use the same no-ID in-order CR/CD obligations.
@@ -34,7 +34,7 @@ jet inherits the following interface contracts unchanged from the [amber HAS](..
 
 Ruling 2026-10-11 (Sean): the inherited ACE contract omits RACK/WACK
 (the D7 port guarantees ordered data-return and snoop paths to the
-coherency point, which is the condition Chinnakonda §7.20/§14.39 gives
+coherency point, which is the condition Chinnakonda §7.22/§14.39 gives
 for omitting them). The CD-before-CR snoop-response ordering remains the
 binding family convention; the ACE spec only requires per-channel ordering.
 

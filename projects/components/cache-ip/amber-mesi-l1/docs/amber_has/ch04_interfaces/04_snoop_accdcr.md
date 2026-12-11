@@ -39,13 +39,13 @@ at the `fub_acvalid/fub_acready` grant and sources CD beats on
 
 ## Ordering and the family convention
 
-Per the in-repo ACE definition, CR and CD must not be asserted before the AC handshake, and responses are returned in the order of the AC addresses. The book reinforces that ACE snoops carry no ID and the snoop channels are strictly in-order, so the adapter's CR+CD ordering obligation is absolute (Chinnakonda, §7.1, §14.18). amber strengthens this: CD beats complete before CR is asserted for the same transaction, giving onyx a single closed response at a time. Multiple outstanding snoops are buffered by the skid FIFOs inside the adapter; the cache core processes them one at a time because `l1_control` is a single FSM. The response bound is therefore one snoop at a time through the core; the adapter FIFOs absorb any back-pressure.
+Per the in-repo ACE definition, CR and CD must not be asserted before the AC handshake, and responses are returned in the order of the AC addresses. The book reinforces that ACE snoops carry no ID and the snoop channels are strictly in-order, so the adapter's CR+CD ordering obligation is absolute (Chinnakonda, §7.2, §14.18). amber strengthens this: CD beats complete before CR is asserted for the same transaction, giving onyx a single closed response at a time. Multiple outstanding snoops are buffered by the skid FIFOs inside the adapter; the cache core processes them one at a time because `l1_control` is a single FSM. The response bound is therefore one snoop at a time through the core; the adapter FIFOs absorb any back-pressure.
 
 ## RACK/WACK (resolved 2026-10-11)
 
 Ruling 2026-10-11 (Sean): the family ACE contract omits RACK/WACK. The
 D7 port guarantees ordered data-return and snoop paths to the coherency
-point, which is the condition Chinnakonda §7.20/§14.39 gives for omitting
+point, which is the condition Chinnakonda §7.22/§14.39 gives for omitting
 them. The house `axi4ace_master_rd/wr` and `axi4ace_snoop_slave` wrappers
 still auto-pulse RACK/WACK; that behavior is deprecated for family contract
 use, and its removal is tracked as amber RTL follow-up A5. Amber's existing

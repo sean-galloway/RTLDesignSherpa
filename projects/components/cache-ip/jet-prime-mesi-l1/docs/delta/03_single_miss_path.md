@@ -54,6 +54,16 @@ The pair-rig gate cell at the default geometry with a waveform dump
 The step-4 RTL; the memory is the rig's `sdpram_slave_axi4_axi4`, four
 cycles from AR to the first R beat, eight beats per line.
 
+These are handshake latencies at the cache's CPU port, from the request's
+handshake to the response's. They are not the load-to-use latency
+Chinnakonda §9.10.3 asks to be quoted (address generation to usable data),
+which this rig cannot measure: it has no core. The table compares misses
+inside jet-prime. The HPDcache comparison above is between two designs. The
+book allows such latencies only "when comparing two different L2
+configurations" of one design, so that comparison is outside its allowance:
+one rig removes the differences in memory and harness, not the difference
+in what each design counts as the miss.
+
 | cycle | clean read miss (23) | dirty-victim miss (33) |
 |---|---|---|
 | +0 | lookup capture | lookup capture |

@@ -50,7 +50,7 @@ What onyx guarantees on basalt's port, and what basalt may rely on only as a per
 
 | onyx behaviour | basalt's use |
 |---|---|
-| At most one write burst in flight | basalt processes one upstream write at a time anyway (Chapter 3.4) |
+| At most one write burst in flight | basalt holds up to `WR_SLOTS` writes (Chapter 3.4); onyx's one at a time uses one slot |
 | Reads carry distinct IDs per slot | hits may pass misses without an ID-order stall |
 | No read to a line while a write to it is in flight | basalt still orders same-line read after write itself (T5) |
 | Per-line serialization: no two reads of one line in flight | an MSHR hit by a second read is rare; it waits rather than merges (Chapter 3.3) |

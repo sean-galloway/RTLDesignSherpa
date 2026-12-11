@@ -27,7 +27,7 @@
 
 ## Skids and the W line buffer
 
-AR enters through `gaxi_skid_buffer` (depth 2). AW is taken directly into a write slot: `s_axi_awready` is high while the slot the next AW goes to is idle (two upstream writes at a time, Chapter 2.6). W enters the **W line buffer**, a `gaxi_fifo_sync` of 8 entries of data, strobes and `WLAST`; `s_axi_wready` is high only for the current write and only until its `WLAST`, so the buffer holds one write's beats.
+AR enters through `gaxi_skid_buffer` (depth 2). AW is taken directly into a write slot: `s_axi_awready` is high while the slot the next AW goes to is idle (`WR_SLOTS` upstream writes at a time, Chapter 2.6). W enters the **W line buffer**, a `gaxi_fifo_sync` of `WR_SLOTS` lines (rounded up to a power of two: 16 beats at 2 slots, 32 at 3 or 4) of data, strobes and `WLAST`; `s_axi_wready` is high while it has room and a write is still receiving beats (W in AW order, each write until its `WLAST`), so the buffer holds the beats of up to `WR_SLOTS` writes.
 
 ## One lookup per burst
 
@@ -43,7 +43,7 @@ A burst is not split. A full-width INCR or WRAP burst that lies inside one line 
 
 : Table 2.1: Classes by AxCACHE and shape
 
-A read is classified when it enters the read table. A write is classified once its last beat is in the W line buffer, because `LINE` needs every strobe; an EP write needs no data to start its walk and streams its beats to memory after it. The caches' fills and write-backs carry `4'b1111` and are `LINE`. onyx's absorptions carry `4'b0000` today, so they are `EP`; onyx BUG-009 changes them to the line's own attributes.
+A read is classified when it enters the read table. A write is classified once its last beat is in the W line buffer, because `LINE` needs every strobe; an EP write needs no data to start its walk and streams its beats to memory after it. The caches' fills and write-backs carry `4'b1111` and are `LINE`. onyx's absorptions carry `4'b1111` since onyx BUG-009 (2026-12-03) and are `LINE`; before it they carried `4'b0000` and were `EP`.
 
 ## The read table
 

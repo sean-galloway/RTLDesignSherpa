@@ -33,12 +33,15 @@
 | `CACHE_KB` | 128 | 32 to 512, power of 2 | capacity |
 | `WAYS` | 8 | 4 to 16 (2 for the formal configuration) | associativity |
 | `SETS` | derived | `CACHE_KB x 1024 / (LINE_BYTES x WAYS)` | 256 at the default; 16 in the formal configuration |
-| `BANKS` | 1 | 1, 2, 4 | set-interleaved banks (PRD D5) |
+| `BANKS` | 1 | 1 (2 and 4 reserved; elaboration rejects them) | set-interleaved banks (PRD D5) |
 | `MSHR_COUNT` | 8 | 1 to 16 | miss file entries (PRD D6) |
-| `VICTIM_DEPTH` | 2 | 1 to 4 | victim buffer entries (PRD D7) |
+| `VICTIM_DEPTH` | 2 | 1 to 8 | victim buffer entries (PRD D7) |
 | `WR_SLOTS` | 2 | 2 to 4 | upstream writes in flight at once (TASK-003) |
 | `REPL_POLICY` | LRU | LRU, PLRU, FIFO, RANDOM | `l1_repl` policy (PRD D8) |
 | `SLOT_PICK_T` | 64 | 1 to 255 | overtake limit of the replay pick (onyx's) |
-| `USE_MONITOR` | 1 | 0, 1 | build the observer (PRD D9) |
+| `RD_INFLIGHT` | `MSHR_COUNT + 4` | 1 and up | read-table entries: reads accepted at once (MAS 2.1) |
+| `SPEC_EN` | 1 | 0, 1 | build the speculative memory AR at the pick (TASK-006; MAS 2.4) |
+| `USE_MONITOR` | 1 | 0, 1 | build the MonBus observer; the counters are always built (PRD D9) |
+| `MON_OUT_DEPTH` | 16 | 1 and up | the observer's output queue depth |
 
 : Table 5.1: Build-time parameters
