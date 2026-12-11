@@ -142,9 +142,20 @@ module l1_snoop_resp
     logic                  fub_cdready;
     logic                  w_busy;
 
+    // SKID_DEPTH_AC is pinned, not left to the default, because the commit
+    // window depends on it (amber TASK-009). An upgrade's (CleanUnique) hold
+    // starts at l1_fill's F_DONE, which is RLAST at the pins + the R skid
+    // (1 cycle) + 1. The fabric may snoop the line once RACK goes out, one
+    // cycle after RLAST. The registered AC skid brings that snoop to
+    // l1_control in the F_DONE cycle at the earliest, where ctrl_fill_done
+    // holds it. A pass-through AC skid (DEPTH 0), or an extra register on the
+    // R path, would let it in one cycle early and take the upgrade's line.
+    // A true fill is not exposed: at PF_GUARD 1 its hold starts at the first
+    // landed beat.
     axi4ace_snoop_slave #(
-        .ADDR_WIDTH (ADDR_WIDTH),
-        .DATA_WIDTH (DATA_WIDTH)
+        .SKID_DEPTH_AC (2),
+        .ADDR_WIDTH    (ADDR_WIDTH),
+        .DATA_WIDTH    (DATA_WIDTH)
     ) u_transport (
         .aclk           (aclk),
         .aresetn        (aresetn),
@@ -207,8 +218,9 @@ module l1_snoop_resp
     logic [2:0]              r_snoop_type;
 
     // Accept the AC only when l1_control is in a snoop-grantable state
-    // (IDLE, MISS_FILL with the bypass armed / an upgrade in flight, or
-    // MISS_DRAIN). The ACE snoop transport's skid buffer otherwise
+    // (IDLE, MISS_FILL with the bypass armed / an upgrade in flight and
+    // the line not yet held -- l1_control's commit window, amber TASK-009
+    // -- MISS_DRAIN, or the clean-all walk's CLEAN_SCAN). The ACE snoop transport's skid buffer otherwise
     // decouples the AC handshake from the control FSM, allowing the peer
     // to enter MISS_FILL with the bypass armed before the skidded snoop
     // is granted -- a data-expecting snoop on that line then deadlocks

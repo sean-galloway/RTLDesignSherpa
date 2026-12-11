@@ -265,6 +265,21 @@ scenarios:
       merges. Asserted: two fills (CLEAN_UNIQUE then READ_UNIQUE), the
       I-then-M install pair, response data.
     status: covered
+  - name: CommitWindowHoldsSnoop
+    level: func
+    what: >
+      amber TASK-009 (Chinnakonda 8.1 items 1, 4, 6; 10.11): once the line
+      is this cache's, the request commits before a snoop may take it. A
+      store miss (READ_UNIQUE) and an S-write upgrade (CLEAN_UNIQUE), each
+      with a READ_UNIQUE snoop raised the cycle after fill_done (held by
+      fill_done_q) and in the fill_done cycle itself (held by
+      ctrl_fill_done); in the _pfg cells (PF_GUARD 1) also a store with the
+      snoop raised after the first landed beat. Asserted: one fill, the
+      fill installs M, the response before the grant, no grant inside the
+      window, the window's bound, the snoop answered at M with the stored
+      bytes and the line left I. Mutants killed: the gate removed, the gate
+      on the latch only, the PF_GUARD beat term removed.
+    status: covered
   - name: SnoopDrainingVictim
     level: func
     what: >

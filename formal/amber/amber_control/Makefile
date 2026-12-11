@@ -30,19 +30,34 @@ FLAT_SV2V_FLAGS := --define=FORMAL --exclude=Assert
 FLAT_POST       := python3 ../specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param SETS=16 --param WAYS=2 --param LINE_BYTES=64 --param BUS_WIDTH=64 --param PF_GUARD=0 --param DATA_SYNC_READ=1 --param HIT_RUN_MAX=8 --param READ_FILL_E=0 --param BUS_ERR_EN=0 --module l1_control
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove prove-live cover all clean
+.PHONY: prove prove-live cover cover-live all clean
 
-all: prove prove-live cover
+all: prove prove-live cover cover-live
 
 prove: amber_control_flat.v
 	sby -f amber_control.sby prove
 
-# bounded-liveness (no deadlock/livelock) -- model-free wrapper, BMC
-prove-live: amber_control_flat.v
-	sby -f amber_control_live.sby prove
+# the same flat with PF_GUARD=1 (the build amber_top / amber_ace_top use):
+# the liveness harness's _pfg tasks read it (amber TASK-009)
+# (the sub-make builds it through formal_flat.mk's own $(FLAT) rule, so
+# this rule exists only in the top-level make)
+ifeq ($(FLAT),amber_control_flat.v)
+FLAT_POST_PFG := $(subst PF_GUARD=0,PF_GUARD=1,$(FLAT_POST))
+amber_control_flat_pfg.v: $(FLAT_FILELIST)
+	$(MAKE) FLAT=amber_control_flat_pfg.v FLAT_POST="$(FLAT_POST_PFG)" amber_control_flat_pfg.v
+endif
+
+# bounded-liveness (no deadlock/livelock) -- model-free wrapper, BMC; the
+# _pfg tasks and the live covers (amber TASK-009) alongside
+prove-live: amber_control_flat.v amber_control_flat_pfg.v
+	sby -f amber_control_live.sby prove prove_pfg
+
+cover-live: amber_control_flat.v amber_control_flat_pfg.v
+	sby -f amber_control_live.sby cover cover_pfg
 
 cover: amber_control_flat.v
 	sby -f amber_control.sby cover
 
 clean:
-	rm -rf amber_control_prove amber_control_cover amber_control_live_prove
+	rm -rf amber_control_prove amber_control_cover amber_control_live_prove \
+	       amber_control_live_prove_pfg amber_control_live_cover amber_control_live_cover_pfg

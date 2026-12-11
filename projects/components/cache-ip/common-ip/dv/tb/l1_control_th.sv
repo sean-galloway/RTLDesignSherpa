@@ -63,6 +63,9 @@ module l1_control_th
     parameter int WAYS       = AMBER_WAYS,
     parameter int LINE_BYTES = AMBER_LINE_BYTES,
     parameter int BUS_WIDTH  = AMBER_BUS_WIDTH,
+    // l1_control's PF_GUARD (amber BUG-009 / TASK-009); the _pfg cells
+    // of test_l1_control set it
+    parameter bit PF_GUARD   = 1'b0,
     localparam int SET_INDEX_WIDTH   = $clog2(SETS),
     localparam int LINE_OFFSET_WIDTH = $clog2(LINE_BYTES),
     localparam int TAG_WIDTH         = ADDR_WIDTH - SET_INDEX_WIDTH - LINE_OFFSET_WIDTH,
@@ -177,7 +180,8 @@ module l1_control_th
         .SETS       (SETS),
         .WAYS       (WAYS),
         .LINE_BYTES (LINE_BYTES),
-        .BUS_WIDTH  (BUS_WIDTH)
+        .BUS_WIDTH  (BUS_WIDTH),
+        .PF_GUARD   (PF_GUARD)
     ) u_control (
         .clk                     (clk),
         .rst_n                   (rst_n),

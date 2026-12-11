@@ -87,7 +87,8 @@
 //
 //   Snoop service (CTRL_SNOOP, MAS ch02/01 + ch02_blocks/02):
 //     A snoop is granted at safe boundaries only -- IDLE, MISS_FILL (with
-//     the bypass armed or an upgrade in flight), MISS_DRAIN -- never
+//     the bypass armed or an upgrade in flight, and only until the line is
+//     held: the commit window, sn_fill_ok), MISS_DRAIN -- never
 //     mid-burst; l1_snoop_resp holds ctrl_snoop_req until
 //     ctrl_snoop_ready and latches ctrl_crresp in the grant cycle, so the
 //     response is combinational on the port-B tag lookup. The reference
@@ -822,7 +823,35 @@ module l1_control
     logic sn_idle_ok, sn_fill_ok, sn_drain_ok, sn_clean_ok, snoop_gnt;
 
     assign sn_idle_ok  = (state_q == OH_IDLE);
-    assign sn_fill_ok  = (state_q == OH_MISS_FILL) && (upgr_q || pf_active);
+    // The commit window (amber TASK-009, Chinnakonda §8.1 items 1, 4 and
+    // 6, §10.11): once the line is this cache's, the request commits
+    // before a snoop may take it. "This cache's" is:
+    //   - PF_GUARD=1, a true fill: the first landed beat. From there the
+    //     bypass would answer at the post-fill state, i.e. the fabric has
+    //     ordered this fill first, and the rest of the burst is owed
+    //     whatever the snoop does (§7.8: once data has arrived the snoop
+    //     may be held; BUG-009 already relied on that by stalling CD on
+    //     the remaining beats).
+    //   - otherwise (an upgrade, or PF_GUARD=0): the fill's response is
+    //     complete -- ctrl_fill_done (F_DONE, one cycle after RLAST at
+    //     l1_fill) or its latch fill_done_q. PF_GUARD=0 must not hold
+    //     earlier: its bypass answers before any data has arrived, and a
+    //     hold there would wait on beats the fabric may not send (BUG-002).
+    // From that point MISS_FILL grants nothing, and FILL_WRITE -> REPLAY ->
+    // LOOKUP -> HIT_WR / HIT_RD grant none, so the snoop is granted at the
+    // IDLE that follows, against the installed line. The hold is the rest
+    // of the burst (PF_GUARD, true fill) plus at most 6 cycles from the
+    // done cycle to the granting IDLE (MISS_FILL, FILL_WRITE, REPLAY,
+    // LOOKUP, HIT_*); nothing in it waits on an outside event except the
+    // owed beats. Stores, upgrades and loads alike, as jet's gate does; a
+    // blocking cache completes one fill at a time, so jet's pending-snoop
+    // throttle has no counterpart here.
+    logic fill_resp_done, line_held;
+    assign fill_resp_done = fill_done_q || ctrl_fill_done;
+    assign line_held      = fill_resp_done
+                            || (PF_GUARD && !upgr_q && (|pf_data_valid));
+    assign sn_fill_ok  = (state_q == OH_MISS_FILL) && (upgr_q || pf_active)
+                         && !line_held;
     assign sn_drain_ok = (state_q == OH_MISS_DRAIN);
     // the clean-all walk's snoop-safe point (no fill, no bypass)
     assign sn_clean_ok = (state_q == OH_CLEAN_SCAN);

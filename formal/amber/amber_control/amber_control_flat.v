@@ -304,17 +304,17 @@ module l1_control (
 	output reg [3:0] ctrl_state;
 	initial begin
 		if ((16 & (16 - 1)) != 0)
-			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:365:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 16 must be a power of two");
+			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:366:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 16 must be a power of two");
 		if ((64 & (64 - 1)) != 0)
-			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:367:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 64 must be a power of two");
+			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:368:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 64 must be a power of two");
 		if ((FILL_BEATS & (FILL_BEATS - 1)) != 0)
-			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:369:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 64 / 64*8 must be a power of two");
+			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:370:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 64 / 64*8 must be a power of two");
 		if ((64 % 8) != 0)
-			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:371:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 64 must be a multiple of 8");
+			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:372:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 64 must be a multiple of 8");
 		if (2 < 2)
-			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:373:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 2 must be >= 2");
+			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:374:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 2 must be >= 2");
 		if (8 < 1)
-			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:375:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 8 must be >= 1");
+			$display("Error [%0t] /tmp/rds-canonical-repo-root/projects/components/cache-ip/common-ip/rtl/fub/l1_control.sv:376:13 - l1_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "l1_control: 8 must be >= 1");
 	end
 	localparam signed [31:0] CTRL_BITS = 16;
 	localparam [15:0] OH_IDLE = 16'h0001;
@@ -548,7 +548,9 @@ module l1_control (
 		end
 	end
 	wire sn_pf_gnt_match;
-	assign sn_pf_gnt_match = (pf_match && (state_q == OH_MISS_FILL)) && (!0 || ctrl_fill_inflight);
+	assign sn_pf_gnt_match = (pf_match && (state_q == OH_MISS_FILL)) && (!0 || |pf_data_valid);
+	wire w_fill_inflight_unused;
+	assign w_fill_inflight_unused = ctrl_fill_inflight;
 	wire sn_stale_gnt;
 	assign sn_stale_gnt = (((((state_q == OH_MISS_FILL) && !upgr_q) && sn_hit_any) && (sn_set_grant == req_set)) && (sn_hit_way == victim_way_q)) && (sn_tag_grant == victim_tag_q);
 	wire victim_match;
@@ -563,7 +565,11 @@ module l1_control (
 	wire sn_clean_ok;
 	wire snoop_gnt;
 	assign sn_idle_ok = state_q == OH_IDLE;
-	assign sn_fill_ok = (state_q == OH_MISS_FILL) && (upgr_q || pf_active);
+	wire fill_resp_done;
+	wire line_held;
+	assign fill_resp_done = fill_done_q || ctrl_fill_done;
+	assign line_held = fill_resp_done || ((0 && !upgr_q) && |pf_data_valid);
+	assign sn_fill_ok = ((state_q == OH_MISS_FILL) && (upgr_q || pf_active)) && !line_held;
 	assign sn_drain_ok = state_q == OH_MISS_DRAIN;
 	assign sn_clean_ok = state_q == OH_CLEAN_SCAN;
 	assign snoop_gnt = ctrl_snoop_req && (((sn_idle_ok || sn_fill_ok) || sn_drain_ok) || sn_clean_ok);

@@ -1,18 +1,36 @@
 [tasks]
 prove
+prove_pfg
+cover
+cover_pfg
 
 [options]
 prove: mode bmc
 prove: depth 126
+prove_pfg: mode bmc
+prove_pfg: depth 126
+# covers: the deepest (cp_sn_wait_max, cp_deep_txn) are reached by ~step
+# 60; 80 leaves margin
+cover: mode cover
+cover: depth 80
+cover_pfg: mode cover
+cover_pfg: depth 80
 
 [engines]
 # Engine: boolector, not the house-default z3 -- see l1_control.sby and
 # the Task 13 report (Toolchain findings) for the measured rationale.
-prove: smtbmc boolector
+smtbmc boolector
 
 [script]
-read_verilog -formal -sv amber_control_flat.v
+# the _pfg tasks read the PF_GUARD=1 flat (amber_top / amber_ace_top build
+# it): amber TASK-009's commit window opens at a true fill's first beat
+prove:     read_verilog -formal -sv amber_control_flat.v
+cover:     read_verilog -formal -sv amber_control_flat.v
+prove_pfg: read_verilog -formal -sv amber_control_flat_pfg.v
+cover_pfg: read_verilog -formal -sv amber_control_flat_pfg.v
 read -formal -sv formal_amber_control_live.sv
+prove_pfg: chparam -set F_PFG 1 formal_amber_control_live
+cover_pfg: chparam -set F_PFG 1 formal_amber_control_live
 prep -top formal_amber_control_live
 memory_map
 # sv2v keeps the RTL's elaboration-time $error guards as $print cells
@@ -21,4 +39,5 @@ delete t:$print
 [files]
 formal_amber_control_live.sv
 amber_control_flat.v
+amber_control_flat_pfg.v
 includes/reset_defs.svh ../../../rtl/amba/includes/reset_defs.svh

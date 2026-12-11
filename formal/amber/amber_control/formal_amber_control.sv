@@ -435,6 +435,33 @@ module formal_amber_control (
     end
 
     // ------------------------------------------------------------------
+    // amber TASK-009, the commit window on the exact tag model: a write
+    // whose fill commits with no snoop effect recorded against it (no
+    // pend at FILL_WRITE, so the line installs owned) is answered by a
+    // write hit on its replay -- the store performs on the line it was
+    // granted, never misses and fetches again. The liveness harness
+    // proves no snoop is granted from the completion to the response;
+    // this is the half it cannot prove (its replay is assumed to hit).
+    // ------------------------------------------------------------------
+    localparam [3:0] W_CS_FILL_WRITE = 4'd8;
+    reg f_own_wr;
+    always @(posedge clk) begin
+        if (!rst_n) f_own_wr <= 1'b0;
+        else if (ctrl_rsp_valid) f_own_wr <= 1'b0;
+        else if ((ctrl_state == W_CS_FILL_WRITE) && obs_req_we_q
+                 && !obs_pend_vld_q)
+            f_own_wr <= 1'b1;
+    end
+    always @(posedge clk) begin
+        if (rst_n) begin
+            ap_cw_owned_store_hits: assert (!(f_own_wr && ctrl_rsp_valid)
+                                            || (ctrl_state == W_CS_HIT_WR));
+            ap_cw_owned_no_refill: assert (!(f_own_wr && ctrl_fill_start));
+            cp_cw_owned_store: cover (f_own_wr && ctrl_rsp_valid);
+        end
+    end
+
+    // ------------------------------------------------------------------
     // Proof (3), amber TASK-004: the clean-all walk on the exact tag
     // model. Termination is the conjunction of: nothing writes M while the
     // walk runs (ap_clean_no_new_m), every commit leaves the cleaned way

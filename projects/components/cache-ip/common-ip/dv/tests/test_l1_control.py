@@ -61,7 +61,7 @@ async def cocotb_test_l1_control(dut):
     assert ok, f"l1_control: {report['mismatches']} mismatches in {report['checks']} checks"
 
 
-def _run_cell(request, sets, ways, test_level):
+def _run_cell(request, sets, ways, test_level, pf_guard=0):
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
     module, repo_root, tests_dir, log_dir, rtl_dict = get_paths({
         'rtl_common': 'projects/components/cache-ip/common-ip/rtl/fub',
@@ -79,15 +79,18 @@ def _run_cell(request, sets, ways, test_level):
                 verilog_sources.append(s)
     verilog_sources = verilog_sources + [os.path.join(repo_root, HARNESS)]
 
+    pfg = '_pfg' if pf_guard else ''
     test_name_plus_params = (f"test_{TEST_PREFIX}"
-                             f"_s{TBBase.format_dec(sets, 3)}w{ways}_{test_level}")
+                             f"_s{TBBase.format_dec(sets, 3)}w{ways}{pfg}_{test_level}")
     os.makedirs(log_dir, exist_ok=True)   # clean-all removes logs/
     log_path = os.path.join(log_dir, f'{test_name_plus_params}.log')
     sim_build = sim_build_path(tests_dir, test_name_plus_params)
     results_path = os.path.join(log_dir, f'results_{test_name_plus_params}.xml')
 
-    rtl_parameters = {'SETS': str(sets), 'WAYS': str(ways)}
+    rtl_parameters = {'SETS': str(sets), 'WAYS': str(ways),
+                      'PF_GUARD': str(pf_guard)}
     extra_env = level_env(test_level, SETS=sets, WAYS=ways,
+                          PF_GUARD=pf_guard,
                           DUT=TEST_PREFIX, LOG_PATH=log_path,
                           COCOTB_LOG_LEVEL='INFO')
 
@@ -136,6 +139,23 @@ def _generate_cells():
                 return _cell
 
             globals()[name] = make()
+
+            # PF_GUARD 1 (amber TASK-009): the commit window opens at a true
+            # fill's first landed beat; func/full only
+            if test_level == 'gate':
+                continue
+            pname = (f"test_{TEST_PREFIX}"
+                     f"_s{TBBase.format_dec(sets, 3)}w{ways}_pfg_{test_level}")
+
+            def make_pfg(s=sets, w=ways, lvl=test_level, n=pname):
+                def _cell(request):
+                    _run_cell(request, s, w, lvl, pf_guard=1)
+                _cell.__name__ = n
+                _cell.__doc__ = (f"l1_control {n}: the commit window at "
+                                 f"PF_GUARD 1 (geometry s{s}/w{w}, level {lvl})")
+                return _cell
+
+            globals()[pname] = make_pfg()
 
 
 _generate_cells()

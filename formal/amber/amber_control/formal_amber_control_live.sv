@@ -25,7 +25,11 @@
 // (8 in-order beats => earliest done start+9); a smaller window makes the
 // assumption set unsatisfiable and vacates the proof (caught by cover).
 
-module formal_amber_control_live (
+module formal_amber_control_live #(
+    // 1 = the PF_GUARD=1 flat (amber_top / amber_ace_top): the commit
+    // window opens at a true fill's first landed beat (TASK-009)
+    parameter bit F_PFG = 1'b0
+) (
     input  logic        clk,
     input  logic        rst_n,
 
@@ -381,15 +385,18 @@ module formal_amber_control_live (
     // within one line.
     reg [4:0] f_scan_res, f_gather_res;
     reg       f_req_maint_q;
+    reg       f_req_we_q;
     always @(posedge clk) begin
         if (!rst_n) begin
             f_scan_res <= 0; f_gather_res <= 0; f_req_maint_q <= 1'b0;
+            f_req_we_q <= 1'b0;
         end else begin
             if (ctrl_state == 4'd12) f_scan_res <= f_scan_res + 1;
             else f_scan_res <= 0;
             if (ctrl_state == 4'd13) f_gather_res <= f_gather_res + 1;
             else f_gather_res <= 0;
             if (f_req_accept) f_req_maint_q <= req_maint;
+            if (f_req_accept) f_req_we_q    <= req_we;
         end
     end
 
@@ -431,6 +438,121 @@ module formal_amber_control_live (
             ap_txn_bounded: assert (!f_req_pending || f_req_maint_q
                                     || (f_txn_timer < 104));
     end
+
+    // ------------------------------------------------------------------
+    // amber TASK-009: the commit window (Chinnakonda §8.1 items 1 and 4,
+    // §10.11). From the fill's completion (fill_done, one cycle after
+    // RLAST: the line's ownership is held) to the request's response, no
+    // snoop is granted: an owned store commits (HIT_WR, given the replay
+    // hit -- as_replay_hits, the safety wrapper's ap_fill_install) before
+    // an invalidating snoop can take the line. The window is bounded: at
+    // most 5 non-snoop cycles (MISS_FILL, FILL_WRITE, REPLAY, LOOKUP,
+    // HIT_*); a snoop already in service when the fill completes finishes
+    // first (it was ordered before ownership). And a snoop held at the
+    // port is granted within a fixed bound whatever the CPU does.
+    // ------------------------------------------------------------------
+    // f_hold: the line is held (no grant may happen): from a true fill's
+    // first landed beat under PF_GUARD (pf_data_valid is set at the beat's
+    // edge, so from the next cycle), or from fill_done, to the response.
+    // f_cw_len: non-snoop cycles from fill_done to the response.
+    // f_hold_len: non-snoop cycles of the whole hold.
+    reg       f_hold, f_cw;
+    reg [3:0] f_cw_len;
+    reg [4:0] f_hold_len;
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_hold <= 1'b0; f_cw <= 1'b0; f_cw_len <= 4'd0;
+            f_hold_len <= 5'd0;
+        end else begin
+            if (ctrl_rsp_valid) begin
+                f_hold <= 1'b0; f_cw <= 1'b0; f_cw_len <= 4'd0;
+                f_hold_len <= 5'd0;
+            end else begin
+                if (fill_done) begin
+                    f_cw <= 1'b1; f_cw_len <= 4'd1; f_hold <= 1'b1;
+                end else if (f_cw && (ctrl_state != CS_SNOOP)
+                             && (f_cw_len != 4'hF)) begin
+                    f_cw_len <= f_cw_len + 4'd1;
+                end
+                if (F_PFG && fill_beat_valid && !f_no_data_fill)
+                    f_hold <= 1'b1;
+                if ((f_hold || fill_done
+                     || (F_PFG && fill_beat_valid && !f_no_data_fill))
+                    && (ctrl_state != CS_SNOOP) && (f_hold_len != 5'h1F))
+                    f_hold_len <= f_hold_len + 5'd1;
+            end
+        end
+    end
+
+    // The accept-cycle classification and the LOOKUP that follows a
+    // non-fast accept read the same set on port A, and nothing writes port
+    // A between them (IDLE and HIT_RD write no tag; a snoop detours through
+    // CTRL_SNOOP instead of LOOKUP). The real array therefore returns the
+    // same entries in both cycles, so a request the accept found not to
+    // hit does not hit in LOOKUP. With the free tag inputs that consistency
+    // has to be imported, or the HIT_RD -> LOOKUP -> HIT_RD alternation
+    // (which resets the HIT_RUN_MAX run on every LOOKUP) starves a snoop
+    // forever, an artifact of the abstraction (TASK-009, found by
+    // ap_sn_wait_bounded at step 51).
+    reg [1:0][24:0] f_tag_a_q;
+    reg             f_acc_prev;
+    always @(posedge clk) begin
+        f_tag_a_q  <= tag_a_tag_state;
+        f_acc_prev <= f_req_accept;
+    end
+    always @(posedge clk) begin
+        if (rst_n)
+            as_acc_lookup_same_tags: assume (!(f_acc_prev && (ctrl_state == 4'd2))
+                                             || (tag_a_tag_state == f_tag_a_q));
+    end
+
+    reg [5:0] f_sn_wait;
+    always @(posedge clk) begin
+        if (!rst_n) f_sn_wait <= 6'd0;
+        else if (snoop_req && !ctrl_snoop_ready) begin
+            // cycles behind another snoop's service are that service's
+            // (ap_snoop_bounded); this counts the CPU side's share
+            if ((ctrl_state != CS_SNOOP) && (f_sn_wait != 6'h3F))
+                f_sn_wait <= f_sn_wait + 6'd1;
+        end else f_sn_wait <= 6'd0;
+    end
+
+    always @(posedge clk) begin
+        if (rst_n) begin
+            ap_cw_no_grant: assert (!((f_hold || fill_done) && ctrl_snoop_ready));
+            ap_cw_bounded: assert (f_cw_len < 6);
+            // the whole hold: the owed beats (fill fairness: done within
+            // 12 cycles of the start) plus the done-to-response window;
+            // worst case 17 at PF_GUARD 1 (cover; 18 unreachable)
+            ap_hold_bounded: assert (f_hold_len < (F_PFG ? 5'd18 : 5'd6));
+            // worst case 24 at PF_GUARD 0 (cover below; 25 is
+            // unreachable): the commit window, a HIT_RUN_MAX run, a miss
+            // accepted from HIT_RD and its victim gather, then the
+            // MISS_DRAIN grant. At PF_GUARD 1 the owed beats add to it:
+            // worst case 35 (cover; 36 unreachable).
+            ap_sn_wait_bounded: assert (f_sn_wait < (F_PFG ? 6'd36 : 6'd25));
+            cp_cw_held_snoop: cover (f_cw && snoop_req && (f_cw_len == 4'd4));
+            cp_cw_store: cover (f_cw && ctrl_rsp_valid && (ctrl_state == 4'd4));
+        end
+    end
+
+    // covers whose target differs with F_PFG (a PF_GUARD-only cover would
+    // be unreachable on the PF_GUARD 0 flat)
+    generate if (F_PFG) begin : g_cov_pfg
+        always @(posedge clk) begin
+            if (rst_n) begin
+                cp_hold_beats: cover (f_hold && !f_cw && snoop_req);
+                cp_hold_long: cover (f_hold_len == 5'd17);
+                cp_sn_wait_max: cover (f_sn_wait == 6'd35);
+            end
+        end
+    end else begin : g_cov_nopfg
+        always @(posedge clk) begin
+            if (rst_n) begin
+                cp_sn_wait_max: cover (f_sn_wait == 6'd24);
+            end
+        end
+    end endgenerate
 
     // ------------------------------------------------------------------
     // Cover: the bound is not vacuous -- a deep request really completes

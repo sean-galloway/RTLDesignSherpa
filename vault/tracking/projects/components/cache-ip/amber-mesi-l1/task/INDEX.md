@@ -11,19 +11,19 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 1 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 8 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **TASK-009** -- a bounded post-ownership store commit window (Chinnakonda §8.1, §10.11). [open/TASK-009.md](open/TASK-009.md).
 - **TASK-010** -- state the CPU interface's memory-type contract; book citations to print numbering. [open/TASK-010.md](open/TASK-010.md).
 
 ## Active
 
+- **TASK-009** -- a bounded post-ownership store commit window (Chinnakonda §8.1, §10.11). Started 2026-12-11. [active/TASK-009.md](active/TASK-009.md).
 
 ## Closed
 
