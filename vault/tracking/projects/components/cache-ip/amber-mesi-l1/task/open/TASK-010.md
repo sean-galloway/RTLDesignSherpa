@@ -21,7 +21,7 @@ Also: amber's docs cite the converted files' section numbers (e.g. "§7.7" for p
   - Improvement-plan A8.
 - Validated in two review rounds.
 - Still open: `docs/amber-jet-improvement-plan.md` keeps about 20 file-numbered citations. These are at lines 43, 44, 47, 49, 75, 87, 111, 123, 165, 177, 213 and 252; the three §7.9-7.10 uses are ambiguous.
-- Still open: the Micro Architect's PRD D2 ruling on the contract.
+- PRD D2 ruled 2026-12-11 by the Micro Architect: the contract is decided (PRD v0.9); amber HAS 4.1, jet HAS 4.1 and improvement-plan A8 marked decided.
 
 ## Done when
 

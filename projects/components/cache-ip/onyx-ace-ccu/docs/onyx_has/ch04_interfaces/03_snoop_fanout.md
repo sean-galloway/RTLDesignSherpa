@@ -61,13 +61,13 @@ requires per-channel ordering; the book gave no guidance. See
 
 ## Proposed invariants as the binding-forward liveness contract
 
-The PRD §"Design invariants (proposed)" lists seven bedrock liveness rules mined from Chinnakonda Ch. 7/8/10/14. At 0.2 invariant 6 is **DECIDED**; the rest are **PROPOSED** and become binding once the Micro Architect rules.
+The PRD §"Design invariants (proposed)" lists seven bedrock liveness rules mined from Chinnakonda Ch. 7/8/10/14. Invariant 6 is **DECIDED** (2026-10-11) and invariant 5 is **DECIDED** (2026-12-11, PRD v0.9); the rest are **PROPOSED** and become binding once the Micro Architect rules.
 
 1. **Snoop forward progress.** A snoop may wait only on (a) a same-address outstanding WB/Ev/WC/WE, or (b) a guaranteed-to-complete temporary block (e.g. a retired store completing after it has received ownership). It must never wait on an unrelated transaction or an unpredictable buffer-drain event.
 2. **Snoops ignore WLU/WU entirely.** A snoop to the same address as a `WriteLineUnique`/`WriteUnique` is always allowed to make progress; the WLU/WU does not block it.
 3. **Snoop responses never depend on WU/WLU completion.** Otherwise SI buffers full of interdependent WU/WLU traffic can deadlock.
 4. **CD never blocks on WDATA.** The snoop-data return path must have independent forward progress; if it shares resources with ordinary writes, those resources must be credit-reserved for the WB/Ev/WC/WE family.
-5. **Multi-copy-atomic stores.** A store is considered complete only after all ownership invalidations have been performed everywhere.
+5. **Multi-copy-atomic stores (DECIDED).** A store is considered complete only after all ownership invalidations have been performed everywhere.
 6. **CD before CR, CD-before-CDLAST, in-order CR/CD (DECIDED 2026-10-11
    (Sean)).** A snoop transaction's CD beats complete before its CR is
    asserted; CR responses are returned in AC order; CD data is returned in

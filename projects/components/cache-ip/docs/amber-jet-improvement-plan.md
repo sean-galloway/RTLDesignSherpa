@@ -147,6 +147,7 @@ Each item below states the book anchor, the current repo state (with a relative 
 | **Book citation** | Chinnakonda §6.9 (memory types), §9.10.6–9.10.7 (non-cacheable and Device accesses), §10.9.1 (Device accesses at the PoS) |
 | **Current repo state** | The [PRD D2](../amber-mesi-l1/PRD.md) CPU-side interface is a GAXI slave; the [HAS CPU-interface chapter](../amber-mesi-l1/docs/amber_has/ch04_interfaces/01_cpu_gaxi.md) does not carry memory-type or cacheability attributes. There is no mention of device memory, non-cacheable memory, or shareability domains. |
 | **Proposal** | Document that amber v1.0 treats all CPU-side requests as normal write-back cacheable memory. Device-memory ordering, non-cacheable bypass, and shareability-domain interpretation are deferred to the attached CPU core / load-store unit. If the GAXI interface is later extended with memory-type signals, define that device requests bypass the cache (or are treated as non-cacheable) and that the core is responsible for program-order enforcement. |
+| **Status** | Taken: amber PRD D2 decided 2026-12-11 (the Micro Architect); stated in amber HAS 4.1 and inherited by jet HAS 4.1. |
 | **Effort** | S |
 | **Priority** | P3 |
 | **Feeds** | [PRD D2](../amber-mesi-l1/PRD.md); [HAS ch04/01](../amber-mesi-l1/docs/amber_has/ch04_interfaces/01_cpu_gaxi.md); [future hooks](../amber-mesi-l1/docs/amber_has/ch06_integration/04_future_hooks.md) |

@@ -13,8 +13,8 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 3 | in progress right now |
-| [closed/](closed/) | 4 | done (kept for history) |
+| [active/](active/) | 2 | in progress right now |
+| [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -24,13 +24,13 @@ by construction rather than by discipline.
 
 ## Active
 
-- **TASK-007** ([page](active/TASK-007.md)) — investigate the DRAM row cost of dirty write-backs interleaved with read fills: on the board rd1 opens 3-9x the bypass's rows (gabbro PERF counters, 2026-12-09) and is the slowest basalt pass; TASK-006's parallel AR cannot reach it. Row cost vs victim path, batched drain, gabbro's share. Filed 2026-12-09. Started 2026-12-10. Step 1: the DRAM part is gabbro's row-major map putting every victim in its fill's bank; gabbro's ADDR_MAP.hash_en cuts rd1 ACT 2.5-4.7x on the board (256k d4 counter rd1 1.801 -> 1.523, no row worse); basalt's own part is the 11-cycle copy wait before a dirty fill's AR.
-
 - **TASK-001** ([page](active/TASK-001.md)) — basalt v1, the memory-side write-back L2 per the D rulings (PRD v0.4, 2026-12-01): RTL, standalone transparency test, D9 observer, cache_sim parity, formal, onyx pair-rig, the Genesys2 reference rig with a latency stage and the Nexys A7 with granite. Done when PRD criteria 1-6 hold. Filed and started 2026-12-02; steps 1-5 done (RTL core and transparency test, D9 observer, cache_sim parity, formal, onyx pair rig).
 
 - **TASK-002** ([page](active/TASK-002.md)) — cache-ip board work moves to the Genesys2 with gabbro DDR3: basalt at an EXT_AXI insertion point in gabbro's rig, a gabbro 1x4 bridge, 64-bit engines geared by gabbro. Filed 2026-12-04; started 2026-12-05.
 
 ## Closed
+
+- **TASK-007** ([page](closed/TASK-007.md)) — the DRAM row cost of dirty write-backs interleaved with read fills. Filed 2026-12-09, started 2026-12-10. Closed 2026-12-11 by the Micro Architect: gabbro's row-major map put every victim in its fill's bank, fixed by ADDR_MAP.hash_en on the rig (reset-value proposal memory-controllers ISSUE-014); basalt's 11-cycle copy wait removed (a dirty fill's AR leaves once the copy-out started), board rd1 256k d1 1.427 -> 1.255x the bypass, no area change. Batched drains not taken.
 
 - **TASK-006** ([page](closed/TASK-006.md)) — a memory AR issued in parallel with the lookup, to hide the 4 lookup cycles in front of every read miss. Filed and started 2026-12-09 when TASK-005 closed. Closed 2026-12-10, taken: SPEC_EN 1 and cfg_spec_mode 1 (predicted, victim-filtered) are the defaults. On the Genesys2 board rd2 drops 4-6% (1m d4 counter 1.277x -> 1.228x the bypass) with no wasted read, and rd1 is never slower. Builds close 100 MHz on the Genesys2 and 75 MHz on the Nexys A7, for about +270 LUT. The skip path is proved by k-induction (12/12 unbounded at FSPEC 1).
 

@@ -1,7 +1,7 @@
 # TASK-007: investigate the DRAM row cost of dirty write-backs interleaved with read fills
 
 **Priority:** P3
-**Status:** active (filed 2026-12-09, started 2026-12-10)
+**Status:** closed (filed 2026-12-09, started 2026-12-10, closed 2026-12-11)
 **Owner:** TBD
 
 Filed 2026-12-09 at the Micro Architect's request, from TASK-006's board
@@ -313,7 +313,7 @@ Mutation checks (p_fence):
 
 Nexys A7 (build only): 75 MHz met at WNS +0.085 ns, 52,658 LUTs (`NexysA7/cache-ip/basalt/build-granite/results/task007b_timing_2026-12-10/`).
 
-Rig sims on the final RTL: Genesys2 2/2 PASS. The Nexys A7 rig was still running when this was written.
+Rig sims on the final RTL: Genesys2 2/2 PASS, Nexys A7 2/2 PASS.
 
 ## Status (2026-12-10)
 
@@ -325,3 +325,7 @@ Every "Done when" item has an answer:
 - The recommended change (b) is board-A/B'd.
 
 Ready to close on the Micro Architect's word.
+
+## Closed (2026-12-11)
+
+Closed by the Micro Architect, 2026-12-11. Taken: the early victim job (4f70828ce, board A/B aa2cbebfd) and gabbro's bank hash on the rig. Carried elsewhere: memory-controllers ISSUE-014 (hash_en as gabbro's reset value, a proposal to that area) and basalt BUG-002 (the depth-2 flush guard test, pre-existing).
