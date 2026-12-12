@@ -26,3 +26,18 @@ Two paths, both ordered-first snoops in IHI0022 §C6 terms (a same-line snoop th
 2. **Fill (RU/RNSD) with its AR accepted and no beat landed.** jet answers at the post-fill row and records the pend effect; the commit merges the store, installs, then applies the invalidate (C_PEND writes I, no write-back). Lost store, but only where a same-line snoop can follow an accepted AR before the first beat: an ACE interconnect behind `jet_ace_top`. Unreachable on `jet_pair_fabric` (one coherence transaction system-wide; the peer's AR is held until granted) and on onyx (per-line lock until the winner's retire, AR left at the cache). The fix is amber BUG-009's rule (no beat landed: answer not present, record nothing); to be folded into BUG-010's fix.
 
 Once a beat has landed, ACE forbids a same-line snoop until RACK, and both fabrics serialize, so the post-fill no-data answer itself is not a hazard; the formal target's rename stays with the MAS update.
+
+## Fix and simulation (2026-12-12)
+
+Fixed in `jet_control.sv` and `jet_prime_control.sv` (the same design in both):
+
+- A killed CU commit no longer merges or acknowledges the store. It sets `r_upgr_replay` and keeps the tracker. The replay allocates a ReadUnique MSHR entry from the tracker fields into the upgrade's own way, which is Invalid and still held by the victim block: no victim, no capture, no replacement update, and the original sequence number. The store then commits through the normal fill path (IHI0022 C4.6.1, "reissue").
+- Classification holds while a replay is pending, and the same-line stall now covers a hit or a miss to the upgrade's line.
+- The pre-AR rule also covers a fill with no beat landed (amber BUG-009): the answer is the Invalid row and no effect is recorded (ISSUE-004 path 2).
+- `jet_pair_fabric` maps CLEAN_UNIQUE to CleanInvalid (was MakeInvalid), as onyx and `jet_prime_pair_fabric` already do; a kill grant still issues MakeInvalid (the peer then holds only a pending miss).
+
+Benches: the pair-rig and core models expect the replay; `SimultaneousUpgrades` added to both pair rigs; the control benches' zero-beat pins (`pfg`, jet-prime `prear2`) now expect the Invalid row.
+
+FULL from clean: jet 149/149, jet-prime 161/161, onyx 75/75, Genesys2 jet rig 6/6, ref rig 30/30. basalt fails only its six depth-2 flush cells (basalt BUG-002, unrelated). Mutation: HEAD `jet_prime_control` fails the jet-prime pair rig (40 checks). The one other FULL failure (`jet_wb_buffer` SEED=25775) was a bench timing defect, jet BUG-011, fixed.
+
+Next: board (timing closure, then every affected rig), then formal.

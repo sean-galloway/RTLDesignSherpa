@@ -561,6 +561,25 @@ module jet_control
     // commit would blindly reinstall M, silently resurrecting a line the
     // peer now owns.  The killed CU commit demotes the install to I.
     logic                    r_upgr_killed;
+    // killed-upgrade replay (jet BUG-010): the killed CU commit does NOT
+    // acknowledge the held store (IHI0022 C4.6.1: a CleanUnique whose
+    // line was invalidated in flight must be reissued before the store).
+    // The tracker stays valid (its line stall and way block hold) and the
+    // store is reissued as a ReadUnique fill allocated straight from the
+    // tracker into its own way, ahead of the classify (which holds), so
+    // no later same-line request can overtake it.  The fill's commit
+    // merges the store and deposits its response under the original seq.
+    logic                    r_upgr_replay;
+    logic                    w_replay_fire;
+    logic                    w_alloc;
+    logic [LINE_W-1:0]       w_al_line;
+    logic [SET_W-1:0]        w_al_set;
+    logic [WAY_W-1:0]        w_al_way;
+    logic [BEAT_W-1:0]       w_al_beat;
+    logic                    w_al_we;
+    logic [STRB_W-1:0]       w_al_be;
+    logic [BUS_WIDTH-1:0]    w_al_wdata;
+    logic [SEQ_W-1:0]        w_al_seq;
     // sticky CTRL_ERROR (MAS ch02/01 "Illegal states")
     logic                    r_ctrl_err;
     // claimed-way scoreboard: which (set, way) each live MSHR entry's fill
@@ -812,8 +831,10 @@ module jet_control
     // Any hit on the in-flight upgrade's own line waits for the CU
     // commit: the held write's data merge lands only there, so a read
     // overtaking it would return stale data (request-order violation).
-    assign w_upgr_line_stall = w_serve_hit & r_upgr_valid
-                               & (r_upgr_line == w_req_line);
+    // Hit or miss: once a snoop has killed the upgrade its line misses,
+    // and a miss allocated ahead of the replay (BUG-010) would order a
+    // later request before the held store.
+    assign w_upgr_line_stall = r_upgr_valid & (r_upgr_line == w_req_line);
 
     // ------------------------------------------------------------------
     // Hit-serve pend register, declarations (ISSUE-001 v2, 2026-11-03):
@@ -964,13 +985,21 @@ module jet_control
     logic [MW-1:0] w_launch_idx;
     logic          w_mshr_pre_ar;
     assign w_launch_idx = r_fill_pend ? r_fill_idx : mshr_alloc_idx_i;
+    // jet ISSUE-004 / BUG-010: an AR already accepted with NO fill beat
+    // landed is the same case to an ACE interconnect -- a same-line snoop
+    // that arrives before the first response beat is ordered first
+    // (IHI0022 C6), so the fill's data post-dates it and the entry must
+    // not take its effect (the commit would merge the store, install,
+    // then apply the invalidate: a lost store).  amber BUG-009's rule.
+    // Unreachable on jet_pair_fabric and onyx (both serialize the line).
     assign w_mshr_pre_ar =
         mshr_sn_match_i
         & ((fill_start_o & (fill_cls_o != JET_CLS_CU)
             & (mshr_sn_match_idx_i == w_launch_idx))
            | ((r_fq_undone != '0) & ~r_ar_done
               & (r_fq_cls[r_fq_done_ptr] != JET_CLS_CU)
-              & (mshr_sn_match_idx_i == r_fq_idx[r_fq_done_ptr])));
+              & (mshr_sn_match_idx_i == r_fq_idx[r_fq_done_ptr]))
+           | ~(|mshr_sn_beats_rcvd_i));
     assign w_src_mshr  = ~w_src_wb & mshr_sn_match_i & ~w_mshr_pre_ar;
     // A pre-AR pending fill to the snoop line supersedes the array: the
     // tag still shows the old (doomed) copy, but the line is being re-
@@ -1183,11 +1212,12 @@ module jet_control
     // port ownership decodes (see the arbitration table in the header)
     assign w_cmt_datwr = ((r_cmt_state == C_MERGE) & ~w_slot_done
                           & w_slot_we & ~fill_beat_valid_i)
-                         | ((r_cmt_state == C_CU_MERGE) & ~fill_beat_valid_i);
+                         | ((r_cmt_state == C_CU_MERGE) & ~fill_beat_valid_i
+                            & ~r_upgr_killed);
     assign w_cmt_datrd = (r_cmt_state == C_MERGE) & ~w_slot_done
                          & ~w_slot_we;
     assign w_cmt_cpl   = (r_cmt_state == C_DEPOSIT)
-                         | (r_cmt_state == C_CU_DEPOSIT);
+                         | ((r_cmt_state == C_CU_DEPOSIT) & ~r_upgr_killed);
     assign w_cmt_tagwr = (r_cmt_state == C_INSTALL)
                          | (r_cmt_state == C_PEND)
                          | (r_cmt_state == C_CU_INSTALL);
@@ -1365,7 +1395,10 @@ module jet_control
                            // must not race a classify firing on the
                            // pre-snoop snapshot (write-hit serve load vs.
                            // the CD stream, alloc vs. the MSHR CAM)
-                           & ~w_sn_gnt;
+                           & ~w_sn_gnt
+                           // a pending killed-upgrade replay owns the
+                           // alloc/launch resources and goes first
+                           & ~r_upgr_replay;
     assign w_cls_fire    = w_cls_advance;
 
     // stall reporting: the classify-stage occupant's stall is the event,
@@ -1389,6 +1422,25 @@ module jet_control
     assign w_accept_upgr  = w_accept & w_hit_upgr;
     assign w_accept_merge = w_accept & ~w_serve_hit & mshr_lkup_reg_match_i;
     assign w_accept_alloc = w_accept & ~w_serve_hit & ~mshr_lkup_reg_match_i;
+
+    // killed-upgrade replay (BUG-010): a ReadUnique allocation sourced
+    // from the tracker.  The way is the upgrade's own (Invalid since the
+    // kill, and kept from every other miss by w_upgr_victim_block), so
+    // there is no victim and no capture.  The MSHR's set-claim count is
+    // probed with the tracker's set while the replay is pending (the
+    // classify holds), so mshr_set_full_i / mshr_full_i are its own.
+    assign w_replay_fire = r_upgr_replay & ~r_init_busy & ~r_fill_pend
+                           & ~mshr_full_i & ~mshr_set_full_i
+                           & (r_sn_state == SN_IDLE) & ~w_sn_gnt;
+    assign w_alloc    = w_accept_alloc | w_replay_fire;
+    assign w_al_line  = r_upgr_replay ? r_upgr_line  : w_req_line;
+    assign w_al_set   = r_upgr_replay ? r_upgr_set   : w_req_set;
+    assign w_al_way   = r_upgr_replay ? r_upgr_way   : repl_victim_way_i;
+    assign w_al_beat  = r_upgr_replay ? r_upgr_beat  : w_req_beat;
+    assign w_al_we    = r_upgr_replay | r_lk_we;
+    assign w_al_be    = r_upgr_replay ? r_upgr_be    : r_lk_be;
+    assign w_al_wdata = r_upgr_replay ? r_upgr_wdata : r_lk_wdata;
+    assign w_al_seq   = r_upgr_replay ? r_upgr_seq   : r_lk_seq;
 
     assign lkup_hit_o        = w_accept_rd | w_accept_wr;
     assign lkup_merge_o      = w_accept_merge;
@@ -1484,10 +1536,10 @@ module jet_control
     logic [ADDR_WIDTH-1:0] w_launch_addr;
     logic [1:0]            w_launch_cls;
 
-    assign w_launch      = w_accept_alloc | w_accept_upgr;
-    assign w_launch_addr = {w_req_line, {OFF_W{1'b0}}};
+    assign w_launch      = w_alloc | w_accept_upgr;
+    assign w_launch_addr = {w_al_line, {OFF_W{1'b0}}};
     assign w_launch_cls  = w_accept_upgr ? JET_CLS_CU
-                           : r_lk_we     ? JET_CLS_RU
+                           : w_al_we     ? JET_CLS_RU
                            :               JET_CLS_RNSD;
 
     assign fill_start_o = r_fill_pend | w_launch;
@@ -1656,15 +1708,15 @@ module jet_control
     // ------------------------------------------------------------------
     // MSHR file
     // ------------------------------------------------------------------
-    assign mshr_alloc_o            = w_accept_alloc;
-    assign mshr_alloc_line_o       = w_req_line;
-    assign mshr_alloc_set_o        = w_req_set;
-    assign mshr_alloc_cls_o        = r_lk_we ? JET_CLS_RU : JET_CLS_RNSD;
-    assign mshr_alloc_install_o    = r_lk_we;
-    assign mshr_alloc_victim_way_o = repl_victim_way_i;
+    assign mshr_alloc_o            = w_alloc;
+    assign mshr_alloc_line_o       = w_al_line;
+    assign mshr_alloc_set_o        = w_al_set;
+    assign mshr_alloc_cls_o        = w_al_we ? JET_CLS_RU : JET_CLS_RNSD;
+    assign mshr_alloc_install_o    = w_al_we;
+    assign mshr_alloc_victim_way_o = w_al_way;
     assign mshr_alloc_wb_slot_o    = wb_cap_slot_i;
-    assign mshr_alloc_wb_valid_o   = w_victim_dirty;
-    assign mshr_alloc_seq_o        = r_lk_seq;
+    assign mshr_alloc_wb_valid_o   = w_victim_dirty & ~r_upgr_replay;
+    assign mshr_alloc_seq_o        = w_al_seq;
     assign mshr_lkup_line_o        = w_req_line;
     assign mshr_cpl_idx_o          = w_cmt_snap ? r_fq_idx[r_fq_head]
                                                 : mshr_lkup_reg_match_idx_i;
@@ -1738,6 +1790,7 @@ module jet_control
             r_upgr_be    <= '0;
             r_upgr_wdata <= '0;
             r_upgr_killed <= 1'b0;
+            r_upgr_replay <= 1'b0;
             r_ctrl_err   <= 1'b0;
             r_claim_vld  <= '0;
             r_efill_done <= '0;
@@ -1844,9 +1897,16 @@ module jet_control
                 r_upgr_be    <= r_lk_be;
                 r_upgr_wdata <= r_lk_wdata;
                 r_upgr_killed <= 1'b0;
+            end else if ((r_cmt_state == C_CU_DEPOSIT) && r_upgr_killed) begin
+                // BUG-010: no acknowledgement; reissue as a ReadUnique
+                r_upgr_replay <= 1'b1;
             end else if (r_cmt_state == C_CU_DEPOSIT) begin
                 r_upgr_valid  <= 1'b0;
                 r_upgr_killed <= 1'b0;
+            end else if (w_replay_fire) begin
+                r_upgr_valid  <= 1'b0;
+                r_upgr_killed <= 1'b0;
+                r_upgr_replay <= 1'b0;
             end
             // killed-upgrade record: a snoop service that resolves an ARRAY
             // hit on the in-flight upgrade's own line to Invalid writes I to
@@ -1868,10 +1928,10 @@ module jet_control
             // alloc, cleared by the commit's retire -- hits on the way
             // stay suppressed until the tag install + pend effect have
             // landed and the entry is gone
-            if (w_accept_alloc) begin
+            if (w_alloc) begin
                 r_claim_vld[mshr_alloc_idx_i] <= 1'b1;
-                r_claim_set[mshr_alloc_idx_i] <= w_req_set;
-                r_claim_way[mshr_alloc_idx_i] <= repl_victim_way_i;
+                r_claim_set[mshr_alloc_idx_i] <= w_al_set;
+                r_claim_way[mshr_alloc_idx_i] <= w_al_way;
             end
             if (w_cmt_retire) begin
                 r_claim_vld[r_cmt_idx]  <= 1'b0;
@@ -1966,7 +2026,7 @@ module jet_control
             // the alloc clears the reused entry's pend shadow (the MSHR
             // clears its own record at the alloc; this module is the only
             // sn_eff driver, so the shadow is exact)
-            if (w_accept_alloc) begin
+            if (w_alloc) begin
                 r_sn_pend[mshr_alloc_idx_i] <= JET_PEND_NONE;
             end
             // commit FSM: the four MAS commit steps in order
@@ -2099,10 +2159,10 @@ module jet_control
     // ------------------------------------------------------------------
     // one write port: the alloc writes slot 0 of the new entry, the merge
     // writes the append slot of the matched entry (never both in a cycle)
-    wire         w_req_st_we = w_accept_alloc | w_accept_merge;
+    wire         w_req_st_we = w_alloc | w_accept_merge;
     logic [31:0] w_req_st_idx;
     always_comb begin
-        if (w_accept_alloc)
+        if (w_alloc)
             w_req_st_idx = 32'(mshr_alloc_idx_i) * MSHR_COUNT;
         else
             w_req_st_idx = 32'(mshr_lkup_reg_match_idx_i) * MSHR_COUNT
@@ -2111,10 +2171,10 @@ module jet_control
 
     always_ff @(posedge clk) begin
         if (w_req_st_we) begin
-            r_req_we[w_req_st_idx]    <= r_lk_we;
-            r_req_beat[w_req_st_idx]  <= w_req_beat;
-            r_req_be[w_req_st_idx]    <= r_lk_be;
-            r_req_wdata[w_req_st_idx] <= r_lk_wdata;
+            r_req_we[w_req_st_idx]    <= w_al_we;
+            r_req_beat[w_req_st_idx]  <= w_al_beat;
+            r_req_be[w_req_st_idx]    <= w_al_be;
+            r_req_wdata[w_req_st_idx] <= w_al_wdata;
         end
         // read slot: the response beat lands at the cursor (same predicate
         // as the cursor advance in C_MERGE above)

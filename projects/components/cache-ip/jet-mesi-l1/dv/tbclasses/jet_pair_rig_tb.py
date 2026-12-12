@@ -130,12 +130,14 @@ ACE_READ_NOT_SHARED_DIRTY = 6
 FAB_SNOOP_RS = 0x1   # SnoopType.READ_SHARED
 FAB_SNOOP_RU = 0x7   # SnoopType.READ_UNIQUE
 FAB_SNOOP_MI = 0xC   # SnoopType.MAKE_INVALID
+FAB_SNOOP_CI = 0x9   # SnoopType.CLEAN_INVALID (CU, jet BUG-010)
 SNOOP_NAME_BY_FAB = {FAB_SNOOP_RS: 'SNOOP_READ_SHARED',
                      FAB_SNOOP_RU: 'SNOOP_READ_UNIQUE',
-                     FAB_SNOOP_MI: 'SNOOP_MAKE_INVALID'}
+                     FAB_SNOOP_MI: 'SNOOP_MAKE_INVALID',
+                     FAB_SNOOP_CI: 'SNOOP_CLEAN_INVALID'}
 FAB_SNOOP_BY_TYPE = {ACE_READ_SHARED: FAB_SNOOP_RS,
                      ACE_READ_UNIQUE: FAB_SNOOP_RU,
-                     ACE_CLEAN_UNIQUE: FAB_SNOOP_MI,
+                     ACE_CLEAN_UNIQUE: FAB_SNOOP_CI,
                      ACE_MAKE_UNIQUE: FAB_SNOOP_MI,
                      ACE_READ_NOT_SHARED_DIRTY: FAB_SNOOP_RS}
 # the fabric's true-miss classes (the kill rule matches these)
@@ -159,6 +161,7 @@ FRAMEWORK_SNOOPS = {
     'SNOOP_READ_SHARED': SnoopType.READ_SHARED,
     'SNOOP_READ_UNIQUE': SnoopType.READ_UNIQUE,
     'SNOOP_MAKE_INVALID': SnoopType.MAKE_INVALID,
+    'SNOOP_CLEAN_INVALID': SnoopType.CLEAN_INVALID,
 }
 
 NAME_BY_CODE = {code: name for name, code in SNOOP_CODES.items()}
@@ -761,7 +764,7 @@ class JetPairRigTB(TBBase):
             side.upgr = {'valid': True, 'line': line, 'set': set_idx,
                          'way': upgr_way,
                          'beat': beat, 'be': be, 'wdata': wdata,
-                         'killed': False}
+                         'killed': False, 'replay': False, 'rsp': rsp}
             rsp['exp'] = wdata
             rsp['ready'] = True
             if self._hit_updates_repl and int(uc.repl_hit_o.value):
@@ -796,6 +799,29 @@ class JetPairRigTB(TBBase):
         way = int(uc.mshr_alloc_victim_way_o.value)
         wb_valid = int(uc.mshr_alloc_wb_valid_o.value)
         idx = int(uc.mshr_alloc_idx_i.value)
+
+        u = side.upgr
+        if u.get('replay') and u['line'] == line:
+            # jet BUG-010 killed-upgrade replay: a ReadUnique allocated
+            # from the tracker into the upgrade's own (Invalid) way --
+            # no victim, no repl update; the held store is slot 0 and
+            # its response is released at this fill's commit
+            self._score(f"replay alloc{c} way line={line:#x}", way, u['way'])
+            self._score(f"replay alloc{c} cls line={line:#x}", cls,
+                        int(uc.mshr_alloc_cls_o.value))
+            slot = {'we': 1, 'beat': u['beat'], 'be': u['be'],
+                    'wdata': u['wdata'], 'rsp': u['rsp']}
+            side.replays = getattr(side, 'replays', 0) + 1
+            side.upgr = {'valid': False, 'line': None, 'set': 0, 'way': 0,
+                         'killed': False}
+            e = {'line': line, 'set': set_idx, 'cls': cls, 'way': way,
+                 'idx': idx, 'pend': None, 'beats': set(), 'done': False,
+                 'ar': False, 'src': None, 'slots': [slot],
+                 'alloc_cyc': self.cyc, 'launch_cyc': None}
+            side.entries[line] = e
+            side.entry_by_idx[idx] = line
+            side.unlaunched.append(e)
+            return
 
         # victim-way parity with the repl engine, then the update-at-alloc
         self._score(f"alloc{c} victim way line={line:#x}", way,
@@ -868,7 +894,9 @@ class JetPairRigTB(TBBase):
                 self._dbg(line, f"wb entry ended c{c} (no drain)")
         elif line in side.entries:
             e = side.entries[line]
-            if not e['ar']:
+            if not e['ar'] or not e['beats']:
+                # (no beat landed is the same case: ordered first by
+                # IHI0022 C6 -- jet ISSUE-004 / BUG-010)
                 # the Task-9 pre-AR rule: the fill's AR has not been
                 # accepted (it is unlaunched, or the fabric itself holds
                 # it) -- the fill's data necessarily post-dates this
@@ -1108,8 +1136,9 @@ class JetPairRigTB(TBBase):
                         f"(killed={u['killed']})", state, exp)
             side.slot_state[(u['set'], way)] = 'I' if u['killed'] else 'M'
             if u['killed']:
-                # the held write's data drops with the invalidated line
-                # (the fabric-contract demote corner)
+                # jet BUG-010: the killed CU acknowledges nothing; the
+                # held store is reissued as a ReadUnique allocated from
+                # the tracker into its own way (_mon_alloc picks it up)
                 side.cache_data.pop((u['set'], way), None)
             else:
                 # the held write merged at the CU commit
@@ -1118,8 +1147,11 @@ class JetPairRigTB(TBBase):
                         self._mem_line(u['line']))
                 self._merge_into(side.cache_data[(u['set'], way)],
                                  u['beat'], u['be'], u['wdata'])
-            side.upgr = {'valid': False, 'line': None, 'set': 0, 'way': 0,
-                         'killed': False}
+            if u['killed']:
+                side.upgr = dict(u, replay=True)
+            else:
+                side.upgr = {'valid': False, 'line': None, 'set': 0,
+                             'way': 0, 'killed': False}
             if side.launch_q and side.launch_q[0]['kind'] == 'cu':
                 side.launch_q.popleft()
             else:
@@ -1325,19 +1357,17 @@ class JetPairRigTB(TBBase):
                         int(self._jet(c).coh_req_addr.value))})
                 kill_pred = any(e['line'] == ft['line'] for e in live)
                 rtl_kill = bool(int(d.u_fabric.dbg_kill.value))
-                if ft['type'] == ACE_CLEAN_UNIQUE:
-                    # CU maps to MakeInvalid by construction; the kill
-                    # bit is don't-care
-                    exp_snoop = FAB_SNOOP_MI
+                # a CU maps to CleanInvalid (BUG-010) unless it is a
+                # kill: the peer then holds only a pending true miss on
+                # the line, no copy, so the MakeInvalid loses nothing
+                if rtl_kill != kill_pred:
+                    self.stats['kill_pred_bad'] += 1
                 else:
-                    if rtl_kill != kill_pred:
-                        self.stats['kill_pred_bad'] += 1
-                    else:
-                        self.stats['kill_pred_ok'] += 1
-                    if kill_pred:
-                        self.stats['kills'] += 1
-                    exp_snoop = FAB_SNOOP_MI if kill_pred \
-                        else FAB_SNOOP_BY_TYPE[ft['type']]
+                    self.stats['kill_pred_ok'] += 1
+                if kill_pred:
+                    self.stats['kills'] += 1
+                exp_snoop = FAB_SNOOP_MI if kill_pred \
+                    else FAB_SNOOP_BY_TYPE[ft['type']]
                 self._score(f"ft{ft['cyc']}: acsnoop", snoop, exp_snoop)
                 self._score(f"ft{ft['cyc']}: acaddr line-aligned",
                             acaddr & (self.LINE_BYTES - 1), 0)
@@ -1726,6 +1756,57 @@ class JetPairRigTB(TBBase):
         self._score("e: grants happened",
                     sum(self.stats['grants']) >= 2, True)
         self._scenario('SimultaneousSameLineMisses')
+
+    async def _s_simultaneous_upgrades(self):
+        """(e2) both caches hold a line S and store to distinct beats at
+        nearly the same time (jet ISSUE-004).  Each store is an S->M
+        upgrade (CLEAN_UNIQUE).  Whatever the fabric's order, the line
+        must end up carrying BOTH stores: every later read, from either
+        cache, returns each store's data.  Read back through the caches,
+        so the check is independent of the scoreboard's own model."""
+        sset = 6 % self.SETS
+        full_be = (1 << self.STRB_W) - 1
+        # one line for every iteration (the directed tag budget is shared
+        # with later scenarios); each iteration rewrites both beats
+        t0 = self._dtag()
+        line_base = (t0 << (self.SET_BITS + self.OFFSET_BITS)) \
+            | ((sset & self.SET_MASK) << self.OFFSET_BITS)
+        line = self._line_of(line_base)
+        for it, skew in enumerate((0, 0, 1, 1, 2, 3, 4, 6, 300, 300)):
+            a0 = line_base + (0 % self.FILL_BEATS) * self.STRB_W
+            a1 = line_base + (1 % self.FILL_BEATS) * self.STRB_W
+            d0 = (0xC0C0_0000_0000_0000 | (it + 1)) \
+                & ((1 << self.BUS_WIDTH) - 1)
+            d1 = (0xD1D1_0000_0000_0000 | (it + 1)) \
+                & ((1 << self.BUS_WIDTH) - 1)
+            await self._txn(0, a0, 0, label=f'e2{it}_r0')
+            await self._txn(1, a0, 0, label=f'e2{it}_r1')
+            self._score(f"e2{it}: both S",
+                        (self._installed_state(self.sides[0], line),
+                         self._installed_state(self.sides[1], line)),
+                        ('S', 'S'))
+            first, second = (0, 1) if it % 2 == 0 else (1, 0)
+            addr = {0: a0, 1: a1}
+            data = {0: d0, 1: d1}
+
+            async def _late(c, n):
+                for _ in range(n):
+                    await self._negedge_settled()
+                await self._txn(c, addr[c], 1, be=full_be, wdata=data[c],
+                                label=f'e2{it}_w{c}')
+            tasks = [cocotb.start_soon(_late(first, 0)),
+                     cocotb.start_soon(_late(second, skew))]
+            for t in tasks:
+                await t
+            for _ in range(4):
+                await self._negedge_settled()
+            for c in (0, 1):
+                for wc, a in ((0, a0), (1, a1)):
+                    await self._txn(c, a, 0, label=f'e2{it}_rb{c}{wc}')
+                    got = self.rsp_log[c][-1][1]
+                    self._score(f"e2{it} skew={skew}: cache{c} reads "
+                                f"cache{wc}'s store", got, data[wc])
+        self._scenario('SimultaneousUpgrades')
 
     async def _s_ships_in_the_night(self):
         """(f) jet0's pre-BRESP WriteBack + jet1's same-line read: the
@@ -2328,6 +2409,8 @@ class JetPairRigTB(TBBase):
         await self._s_deep_pipelined_misses()
         await self._s_wb_same_line_order()
         await self._s_wb_grant_vs_absorb_kick()
+        # last directed scenario: (j) needs the tag budget it was sized for
+        await self._s_simultaneous_upgrades()
 
         if self.TEST_LEVEL in ('func', 'full'):
             await self._random_lockstep(self.FULL_TXN[self.TEST_LEVEL])

@@ -2028,7 +2028,7 @@ class JetControlTB(TBBase):
         """snoop_pf_guard (Review Focus 4): a snoop matching a pending
         entry presents CD ONLY for beats the fill has landed -- with beats
         outstanding, DataTransfer and PassDirty are suppressed and no beat
-        is ever presented -- and the answer is never the Invalid row."""
+        is ever presented; with no beat landed it answers the Invalid row."""
         r0 = self.release_count
         saved = self.fill_done_latency
         self.fill_done_latency = 14
@@ -2065,8 +2065,9 @@ class JetControlTB(TBBase):
         self.fill_done_latency = saved
         await self._await_commit(entry, label='pfg:commit')
         # (c) RNSD fill launched with ZERO beats landed: ReadShared
-        # answers the post-fill S row ({IS}) -- never the Invalid row --
-        # with no effect (a fixed-point snoop).  The wait for the fill
+        # answers the Invalid row with no effect -- no beat has landed,
+        # so the snoop is ordered before the fill (IHI0022 C6; jet
+        # BUG-010 / amber BUG-009), exactly as the pre-AR case.  The wait for the fill
         # accept makes the case post-AR (the Task-9 pre-AR rule answers
         # an unlaunched fill at the Invalid row -- pinned by
         # snoop_pre_ar_entry); the zero-beat post-fill row is this pin.
@@ -2082,10 +2083,9 @@ class JetControlTB(TBBase):
         else:
             raise RuntimeError("pfg: the fill was never accepted")
         res = await self._snoop(entry2['line'], SN_READ_SHARED, 'pfg:rs0',
-                                ref='S', deliver=False)
-        self._score("pfg: zero-beat answer is the S row (never Invalid)",
-                    res['crresp'], 0b01000)
-        self._snoop_eff_model(entry2, 'S', SN_READ_SHARED)
+                                ref='I', deliver=False)
+        self._score("pfg: zero-beat answer is the Invalid row",
+                    res['crresp'], _sn_crresp('I', SN_READ_SHARED))
         self._score("pfg: fixed point records no effect",
                     entry2['pend'], None)
         await self._await_commit(entry2, label='pfg:commit2')

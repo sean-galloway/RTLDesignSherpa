@@ -633,7 +633,8 @@ class JetCoreTB(L1ControlTB):
                 if cls_upgr:
                     self.upgr = {'valid': True, 'line': line,
                                  'set': set_idx, 'way': way,
-                                 'killed': False}
+                                 'killed': False, 'replay': False,
+                                 'beat': beat, 'be': be, 'wdata': wdata}
 
             # 2. MSHR alloc -- AFTER the classify pulse (v3: the alloc
             #    strobe fires in the classify cycle, and the requester slot
@@ -866,6 +867,26 @@ class JetCoreTB(L1ControlTB):
         self._tr('alloc', line=line, set=set_idx, idx=idx, way=way,
                  wb_valid=wb_valid, cls=cls)
 
+        u = self.upgr
+        if u.get('replay') and u['line'] == line:
+            # BUG-007 killed-upgrade replay: a ReadUnique allocated from
+            # the tracker into the upgrade's own (Invalid) way -- no
+            # victim, no repl update; the held store is slot 0
+            self._score(f"replay alloc way line={line:#x}", way, u['way'])
+            slot = {'we': 1, 'beat': u['beat'], 'be': u['be'],
+                    'wdata': u['wdata'], 'rsp': None}
+            self.upgr = {'valid': False, 'line': None, 'set': 0, 'way': 0,
+                         'killed': False}
+            e = {'line': line, 'set': set_idx, 'cls': cls, 'way': way,
+                 'idx': idx, 'pend': None, 'beats': set(), 'done': False,
+                 'pd': False, 'ar': False, 'src': None,
+                 'slots': [slot], 'alloc_cyc': self.cyc,
+                 'launch_cyc': None}
+            self.entries[line] = e
+            self.entry_by_idx[idx] = line
+            self.unlaunched.append(e)
+            return
+
         # victim-way parity with the repl engine, then the update-at-alloc
         self._score(f"alloc victim way line={line:#x}", way,
                     self.lru.victim(set_idx))
@@ -1031,9 +1052,13 @@ class JetCoreTB(L1ControlTB):
             self.slot_state[(u['set'], way)] = (
                 'I' if u['killed'] else 'M')
             if u['killed']:
+                # BUG-007: no acknowledgement; the held store is reissued
+                # as a ReadUnique from the tracker (_mon_alloc)
                 self.way_data.pop((u['set'], way), None)
-            self.upgr = {'valid': False, 'line': None, 'set': 0, 'way': 0,
-                         'killed': False}
+                self.upgr = dict(u, replay=True)
+            else:
+                self.upgr = {'valid': False, 'line': None, 'set': 0,
+                             'way': 0, 'killed': False}
             if self.done_q and self.done_q[0]['kind'] == 'cu':
                 self.done_q.popleft()
             else:
@@ -1088,7 +1113,9 @@ class JetCoreTB(L1ControlTB):
                 self.wb_ended += 1
         elif line in self.entries:
             e = self.entries[line]
-            if not e['ar']:
+            if not e['ar'] or not e['beats']:
+                # (no beat landed is the same case: ordered first by
+                # IHI0022 C6 -- jet ISSUE-004 / jet-prime BUG-007)
                 # the Task-9 pre-AR rule (the amber BUG-002 analog): the
                 # entry's fill AR has not been accepted, so the fill's
                 # data necessarily post-dates this snoop -- the answer is
@@ -1359,7 +1386,7 @@ class JetCoreTB(L1ControlTB):
         # the window at the tiny geometry under RANDOM)
         for _ in range(self.RSP_TIMEOUT_CYCLES):
             e = self.entries.get(line_x)
-            if e is not None and e['ar']:
+            if e is not None and e['ar'] and e['beats']:
                 break
             await self._negedge_settled()
         else:
@@ -1394,7 +1421,7 @@ class JetCoreTB(L1ControlTB):
         # RS arms DOWNGRADE_S; RO must leave the armed downgrade alone
         for _ in range(self.RSP_TIMEOUT_CYCLES):
             e = self.entries.get(line_x)
-            if e is not None and e['ar']:
+            if e is not None and e['ar'] and e['beats']:
                 break
             await self._negedge_settled()
         else:
@@ -1611,10 +1638,17 @@ class JetCoreTB(L1ControlTB):
         self.set_profile('fast')
         self._score("ku: the corner was exercised (kill recorded)",
                     self.kill_count > kills0, True)
-        self._score("ku: line ends Invalid",
-                    self._slot_state_of(line_a), 'I')
-        # a later read misses and re-fetches from memory
-        await self._txn(self._compose_addr(0x78, su), 0, label='ku:refetch')
+        # BUG-007: the killed CU is reissued as a ReadUnique, so the line
+        # ends M holding the store (it used to end I, store dropped)
+        for _ in range(self.RSP_TIMEOUT_CYCLES):
+            if not self.upgr['valid'] and line_a not in self.entries:
+                break
+            await self._negedge_settled()
+        self._score("ku: line ends M (store reissued)",
+                    self._slot_state_of(line_a), 'M')
+        await self._txn(self._compose_addr(0x78, su), 0, label='ku:readback')
+        self._score("ku: readback hits the replayed store",
+                    self.accept_log[-1], 'hit')
         self._scenario('KilledUpgrade')
 
     def _slot_state_of(self, line):

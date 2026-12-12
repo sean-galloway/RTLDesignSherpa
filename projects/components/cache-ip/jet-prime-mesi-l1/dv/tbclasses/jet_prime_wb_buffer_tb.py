@@ -13,7 +13,7 @@ Created: 2026-10-28
 import os
 import random
 
-from cocotb.triggers import RisingEdge, Timer
+from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
 from TBClasses.shared.tbbase import TBBase
 
@@ -202,8 +202,14 @@ class JetWbBufferTB(TBBase):
         self.model.head_draining = True
 
     async def _do_sn_eff(self, line, eff, note=""):
-        """One snoop-effect cycle on `line`, then let ended heads retire."""
+        """One snoop-effect cycle on `line`, then let ended heads retire.
+
+        Drive from the falling edge: the hit is sampled after a settle and
+        must be the PRE-effect state. Random ops that never await a clock
+        accumulate 1 ns settles; unaligned, the settle could straddle the
+        rising edge that applies the effect (seed 25775, rnd3039)."""
         d = self.dut
+        await FallingEdge(d.clk)
         d.sn_line_i.value = line
         d.sn_eff_i.value = eff
         await self._settle()

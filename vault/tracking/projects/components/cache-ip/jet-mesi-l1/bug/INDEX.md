@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/jet-mesi-l1 — bugs
 
-**Next ID: BUG-011** — never recycle a number, even when its item closed.
+**Next ID: BUG-012** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what
 correct looks like. If you cannot state the expected behaviour, it is an
@@ -14,7 +14,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 |---|---|---|
 | [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 8 | done (kept for history) |
+| [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -38,6 +38,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 - **BUG-007** ([page](closed/BUG-007.md)) — the Genesys2 jet pair harness decoded 64 B of its 4 KB harness_csr window (addr[5:2]): every offset aliased onto five registers, so the shared host's io sequence read IO_STATUS (0x050) as FABRIC_DBG, saw "IO port present" and wrote CTRL through IO_ADDR (0x040). P3. Filed and closed 2026-11-26: decode addr[11:2]; probe test pins it; board io now skips itself, bin 19 sweeps CRC-identical.
 
 - **BUG-008** ([page](closed/BUG-008.md)) — jet_pair_fabric's safe-peer wait counted the peer's LOOKUP / HIT states as unsafe: a miss waited for as long as the peer hit back to back (board r4k_we0 depth >= 2: one injector ran after the other). P1. Filed and fixed 2026-11-27 (the wait holds only in INIT and the miss states; pinned by `hit_stream_snoop_liveness_test`; jet full 149/149; board bin 21: every dual cell overlaps).
+- **BUG-011** ([page](closed/BUG-011.md)) — the wb-buffer bench sampled a snoop effect's hit after the edge that applied it (1 ns settles accumulated by clockless random ops; SEED=25775 rnd3039). P3, test only. Filed and closed 2026-12-12: drive from the falling edge (jet and jet-prime benches).
 
 ## Deferred
 

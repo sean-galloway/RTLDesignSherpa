@@ -2166,7 +2166,7 @@ class JetControlTB(TBBase):
         """snoop_pf_guard (Review Focus 4): a snoop matching a pending
         entry presents CD ONLY for beats the fill has landed -- with beats
         outstanding, DataTransfer and PassDirty are suppressed and no beat
-        is ever presented -- and the answer is never the Invalid row."""
+        is ever presented; with no beat landed it answers the Invalid row."""
         r0 = self.release_count
         saved = self.fill_done_latency
         self.fill_done_latency = 14
@@ -2203,8 +2203,9 @@ class JetControlTB(TBBase):
         self.fill_done_latency = saved
         await self._await_commit(entry, label='pfg:commit')
         # (c) RNSD fill launched with ZERO beats landed: ReadShared
-        # answers the post-fill S row ({IS}) -- never the Invalid row --
-        # with no effect (a fixed-point snoop).  The wait for the fill's
+        # answers the Invalid row with no effect -- no beat has landed,
+        # so the snoop is ordered before the fill (IHI0022 C6; jet
+        # BUG-010 / amber BUG-009), exactly as the pre-AR case.  The wait for the fill's
         # AR handshake makes the case post-AR (the Task-9 pre-AR rule
         # answers a fill whose AR has not been accepted at the Invalid row
         # -- pinned by snoop_pre_ar_entry / snoop_pre_ar_per_entry); the
@@ -2221,10 +2222,9 @@ class JetControlTB(TBBase):
         else:
             raise RuntimeError("pfg: the fill's AR never issued")
         res = await self._snoop(entry2['line'], SN_READ_SHARED, 'pfg:rs0',
-                                ref='S', deliver=False)
-        self._score("pfg: zero-beat answer is the S row (never Invalid)",
-                    res['crresp'], 0b01000)
-        self._snoop_eff_model(entry2, 'S', SN_READ_SHARED)
+                                ref='I', deliver=False)
+        self._score("pfg: zero-beat answer is the Invalid row",
+                    res['crresp'], _sn_crresp('I', SN_READ_SHARED))
         self._score("pfg: fixed point records no effect",
                     entry2['pend'], None)
         await self._await_commit(entry2, label='pfg:commit2')
@@ -2332,10 +2332,11 @@ class JetControlTB(TBBase):
         """snoop_pre_ar_per_entry (TASK-001 step 2): the pre-AR rule is
         per entry.  Two read misses launch; entry A's AR issues, entry B's
         is held in the transport.  A snoop to B's line is answered at the
-        Invalid row with no effect (pre-AR), while a snoop to A's line in
-        the same window is answered from the pending fill (the post-fill S
-        row, PF_GUARD-masked with no beat landed).  Releasing B's AR lets
-        both fills complete and install."""
+        Invalid row with no effect (pre-AR).  A's AR has issued but no beat
+        has landed (the bursts are held), so a snoop to A's line is also
+        answered at the Invalid row with no effect (IHI0022 C6; jet
+        BUG-010 / amber BUG-009).  Releasing B's AR lets both fills
+        complete and install."""
         r0 = self.release_count
         saved = (self.fill_burst_hold,)
         self.fill_burst_hold = True   # no beats land during the window
@@ -2362,12 +2363,13 @@ class JetControlTB(TBBase):
         self._score("prear2: B answered at the Invalid row",
                     res['crresp'], _sn_crresp('I', SN_READ_UNIQUE))
         self._score("prear2: B records no effect", eb['pend'], None)
-        # A: post-AR -> the pending-fill S row (no beat landed: guarded)
+        # A: post-AR but no beat landed -> also the Invalid row, no
+        # effect (IHI0022 C6; jet BUG-010 / amber BUG-009)
         res = await self._snoop(ea['line'], SN_READ_SHARED, 'prear2:rs_A',
-                                ref='S', deliver=False)
-        self._score("prear2: A answered at the post-fill S row",
-                    res['crresp'], 0b01000)
-        self._snoop_eff_model(ea, 'S', SN_READ_SHARED)
+                                ref='I', deliver=False)
+        self._score("prear2: A (no beat landed) answered at the Invalid row",
+                    res['crresp'], _sn_crresp('I', SN_READ_SHARED))
+        self._score("prear2: A records no effect", ea['pend'], None)
         # release B's AR and the bursts; both commit and install
         self.fill_ar_hold.discard(eb['line'])
         self.fill_burst_hold = False

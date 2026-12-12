@@ -48,7 +48,8 @@
 //
 //   Snoop map (IHI0022 ACSNOOP[3:0]): READ_SHARED /
 //   READ_NOT_SHARED_DIRTY -> SNOOP_READ_SHARED (4'h1), READ_UNIQUE ->
-//   SNOOP_READ_UNIQUE (4'h7), CLEAN_UNIQUE -> SNOOP_MAKE_INVALID (4'hC).
+//   SNOOP_READ_UNIQUE (4'h7), CLEAN_UNIQUE -> SNOOP_CLEAN_INVALID (4'h9,
+//   jet BUG-010: a dirty peer passes the line and it is absorbed).
 //
 //   Kill rule: while a coherence transaction is in flight the peer's own
 //   same-line fill request stays pending (its AR is held).  In amber this
@@ -376,6 +377,7 @@ module jet_pair_fabric
     localparam logic [3:0] ACSNOOP_READ_SHARED  = 4'h1;   // IHI0022
     localparam logic [3:0] ACSNOOP_READ_UNIQUE  = 4'h7;
     localparam logic [3:0] ACSNOOP_MAKE_INVALID = 4'hC;
+    localparam logic [3:0] ACSNOOP_CLEAN_INVALID = 4'h9;
     // ReadNotSharedDirty is issued on the upstream AR channel, but the
     // fabric still probes the peer with a READ_SHARED snoop (the two
     // request classes differ only in upstream ARSNOOP; peer resolution
@@ -397,6 +399,11 @@ module jet_pair_fabric
             AMBER_ACE_READ_SHARED,
             AMBER_ACE_READ_NOT_SHARED_DIRTY: return ACSNOOP_READ_SHARED;
             AMBER_ACE_READ_UNIQUE:           return ACSNOOP_READ_UNIQUE;
+            // jet BUG-010 (onyx BUG-001's rule, IHI0022's own mapping): a
+            // CleanUnique's peer may hold the line dirty -- a killed
+            // upgrade granted after the peer's store -- so it must pass
+            // the line (DT + PassDirty, absorbed below), never drop it
+            AMBER_ACE_CLEAN_UNIQUE:          return ACSNOOP_CLEAN_INVALID;
             default:                         return ACSNOOP_MAKE_INVALID;
         endcase
     endfunction
@@ -910,7 +917,7 @@ module jet_pair_fabric
     // arbiter registers its grant from THIS cycle's requests, so a
     // write-back to that line drops its request now rather than a cycle
     // late, when abs_match would catch it (jet BUG-006).
-    wire w_abs_kick = snoop_cr_accept && !no_data_txn_q
+    wire w_abs_kick = snoop_cr_accept
                       && crresp_w[1'(1 - grant_q)][AMBER_CRRESP_DT]
                       && crresp_w[1'(1 - grant_q)][AMBER_CRRESP_PD];
     function automatic logic abs_kick_match(input logic [ADDR_WIDTH-1:0] addr);
@@ -1194,7 +1201,15 @@ module jet_pair_fabric
                         if (no_data_txn_q) begin
                             // CleanUnique / MakeUnique are no-data AR
                             // transactions: accept the AR and return a
-                            // single RLAST beat, then finish.
+                            // single RLAST beat, then finish.  A dirty
+                            // peer's CleanInvalid answer (BUG-010) is
+                            // absorbed into memory like any PassDirty.
+                            if (crresp_w[1'(1 - grant_q)][AMBER_CRRESP_DT]
+                                && crresp_w[1'(1 - grant_q)][AMBER_CRRESP_PD]) begin
+                                abs_req_q[1'(grant_q)]       <= 1'b1;
+                                abs_pend_vld_q[1'(grant_q)]  <= 1'b1;
+                                abs_pend_addr_q[1'(grant_q)] <= grant_addr_q;
+                            end
                             state_q <= F_NODATA_AR;
                         end else if (crresp_w[1'(1 - grant_q)][AMBER_CRRESP_DT]) begin
                             if (crresp_w[1'(1 - grant_q)][AMBER_CRRESP_PD]) begin
