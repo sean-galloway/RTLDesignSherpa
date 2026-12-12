@@ -113,6 +113,7 @@ module ddr2_char_macro
     // the Nexys A7 can show, and a default of 16 was the trap for any build
     // that forgot to pass the depth. The harness passes 8 explicitly as well.
     parameter int WR_CAM_DEPTH     = 16,   // the pool per direction (MC-031)
+    parameter int N_SRAM_SLOTS     = WR_CAM_DEPTH, // write-data slots (memory-controllers MC-043: records and data slots are separate sizes; NQ5 perf cell 32)
     parameter int RD_CAM_DEPTH     = 16,
     // Reads in flight (pumice_rd_return_ring ticket space). The sustained read
     // rate cannot exceed RD_RET_DEPTH / (alloc-to-R-drain latency), so on a
@@ -570,7 +571,7 @@ module ddr2_char_macro
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
         .DRAM_BL         (DRAM_BL),
         .NUM_ENTRIES     (WR_CAM_DEPTH),
-        .N_SRAM_SLOTS    (WR_CAM_DEPTH),
+        .N_SRAM_SLOTS    (N_SRAM_SLOTS),
         .RD_RET_DEPTH    (RD_RET_DEPTH),
         .RD_PER_ID       (RD_PER_ID),
         .RD_RET_BYPASS    (RD_RET_BYPASS),

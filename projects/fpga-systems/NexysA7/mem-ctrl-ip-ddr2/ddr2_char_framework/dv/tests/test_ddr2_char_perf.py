@@ -566,12 +566,14 @@ def _calibrated_checker(dut, slave):
 
 # RTL snapshot paths for a stalled engine (logged, never asserted).
 _SNAP = [
-    ("store.wr_sch_valid", _SCHED_PATH[:-1] + ("u_store_plane", "wr_sch_valid_o")),
-    ("store.rd_sch_valid", _SCHED_PATH[:-1] + ("u_store_plane", "rd_sch_valid_o")),
-    ("store.wr_commit_ready", _SCHED_PATH[:-1] + ("u_store_plane", "wr_commit_ready_o")),
-    ("store.aw_push_ready", _SCHED_PATH[:-1] + ("u_store_plane", "aw_push_ready_o")),
-    ("store.wd_ready", _SCHED_PATH[:-1] + ("u_store_plane", "wd_ready_o")),
-    ("store.busy", _SCHED_PATH[:-1] + ("u_store_plane", "busy_o")),
+    # memory-controllers MC-043: pumice's AXI side is the record plane
+    # (mc_axi4_rec_plane, u_rec_plane), replacing u_axi_plane + u_store_plane
+    ("rec.wr_sch_valid", _SCHED_PATH[:-1] + ("u_rec_plane", "wr_sch_valid_o")),
+    ("rec.rd_sch_valid", _SCHED_PATH[:-1] + ("u_rec_plane", "rd_sch_valid_o")),
+    ("rec.wr_commit_ready", _SCHED_PATH[:-1] + ("u_rec_plane", "wr_commit_ready_o")),
+    ("rec.wd_valid", _SCHED_PATH[:-1] + ("u_rec_plane", "w_wd_valid")),
+    ("rec.wd_ready", _SCHED_PATH[:-1] + ("u_rec_plane", "w_wd_ready")),
+    ("rec.busy", _SCHED_PATH[:-1] + ("u_rec_plane", "busy_o")),
     ("sched.refresh_req", _SCHED_PATH + ("refresh_req",)),
     ("sched.refresh_drain", _SCHED_PATH + ("refresh_drain",)),
     ("sched.a_cmd_valid", _SCHED_PATH + ("a_cmd_valid",)),
@@ -614,17 +616,14 @@ _SNAP = [
     ("arb.w_zq_busy", _SCHED_PATH + ("g_arbiter", "u_arbiter", "w_zq_busy")),
     ("arb.r_wr_drain", _SCHED_PATH + ("g_arbiter", "u_arbiter", "r_wr_drain")),
     # read return path (the 2026-10-21 col_major one-beat shift)
-    ("ring.r_head", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "r_head")),
-    ("ring.r_tail", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "r_tail")),
-    ("ring.r_occ", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "r_occ")),
-    ("ring.iq_rd_valid", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "w_iq_rd_valid")),
-    # the per-AXI-id ring (RD_PER_ID, pumice's default since TASK-063 round 7):
-    # the AR-order logic above is then tied off and reads 0, this is the live one
-    ("ring_id.r_head", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "r_head")),
-    ("ring_id.r_tail", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "r_tail")),
-    ("ring_id.r_occ", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "r_occ")),
-    ("ring_id.iq_rd_valid", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "w_iq_rd_valid")),
-    ("ring_id.r_pend", _SCHED_PATH[:-1] + ("u_axi_plane", "u_rd_ring", "g_per_id", "u_id", "r_pend")),
+    # read return path: the record plane's return FIFO (mc_rec_rd_return,
+    # issue order; ruling 2026-12-10): burst entries held, bursts owing DFI
+    # beats, the block RAM's skid credit and the window's beat counter
+    ("ret.r_occ", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_occ")),
+    ("ret.r_owe", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_owe")),
+    ("ret.r_cred", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_cred")),
+    ("ret.r_pend", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_pend")),
+    ("ret.r_beat", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_beat")),
     ("aligner.r_outstanding", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_outstanding")),
     ("aligner.r_credit", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_credit")),
     ("aligner.r_rcnt", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_rcnt")),
@@ -1140,16 +1139,14 @@ _DIR_FLIP_CELL = {"PERF_PROFILE": "concurrent", "CHAR_CONFIGS": "defaults",
                   "PERF_DIR_MAX_TURNS": "16"}
 
 
-@pytest.mark.parametrize("store", ["frfcfs", "head_rec", "head_rec_lag"])
-def test_ddr2_char_perf_dir_flip(request, store):
-    over = dict(_DIR_FLIP_CELL)
-    # every cell spelled out: the default is the lagged store since 2026-12-08
-    if store == "frfcfs":
-        over["TEST_SCHED_CORE"] = "0"
-    else:
-        over["TEST_HEAD_REC"] = "1"
-        over["TEST_HEAD_REC_EXACT"] = "1" if store == "head_rec" else "0"
-    _run_pumice_perf(request, over)
+# memory-controllers MC-043: pumice is on the record store outright, so the
+# three store cells (frfcfs / head_rec / head_rec_lag) collapse to one. The
+# frfcfs cell's TEST_SCHED_CORE=0 never reached the build (the parameter read
+# the environment, not the cell) and HEAD_REC_EXACT is unread on records:
+# all three built the same netlist. SCHED_CORE != 1 is now an elaboration
+# error in pumice_core.
+def test_ddr2_char_perf_dir_flip(request):
+    _run_pumice_perf(request, dict(_DIR_FLIP_CELL))
 
 
 def _run_pumice_perf(request, over=None):
@@ -1169,6 +1166,8 @@ def _run_pumice_perf(request, over=None):
         tag += "_nodual"      # the lane built out: a different netlist, its own build tree
     if os.environ.get("TEST_WR_CAM_DEPTH"):
         tag += "_wc" + os.environ["TEST_WR_CAM_DEPTH"]   # another netlist: the write pool size
+    if os.environ.get("TEST_N_SRAM_SLOTS"):
+        tag += "_ns" + os.environ["TEST_N_SRAM_SLOTS"]   # another netlist: the record store's write-data slots (MC-043)
     if os.environ.get("TEST_RD_RET_DEPTH"):
         tag += "_rr" + os.environ["TEST_RD_RET_DEPTH"]   # another netlist: the return ring (64 = board, the TB default)
     for k, sfx in (("TEST_RD_PER_ID", "_pid"), ("TEST_RD_RET_BYPASS", "_byp"), ("TEST_RD_RET_FALLTHRU", "_ft"),
@@ -1252,10 +1251,11 @@ def _run_pumice_perf(request, over=None):
         "TEST_READ_LATENCY": os.environ.get("TEST_READ_LATENCY", "8"),
     }
     params = {"FPGA_CLK_HZ": str(FPGA_CLK_HZ),
-              # pumice pick core A/B: 1 = BANK_PICK on the head-record CAM store
-              # (pumice's default since 2026-12-08, the store following the core),
-              # 0 = the per-entry FR-FCFS arbiter
-              "SCHED_CORE": os.environ.get("TEST_SCHED_CORE", "1"),
+              # pumice pick core: 1 = BANK_PICK, the only value since the record
+              # store (memory-controllers MC-043; 0, the per-entry FR-FCFS arbiter,
+              # is an elaboration error in pumice_core now). Kept as a knob so a
+              # cell that asks for a retired core fails at build, not silently.
+              "SCHED_CORE": _ev("TEST_SCHED_CORE") or "1",   # a named cell's knob wins (it did not before MC-043)
               # TEST_CLOSE_ON_DRAIN=0/1 overrides pumice's close-on-drain (TASK-044 A/B); unset = the RTL default
               **({"CLOSE_ON_DRAIN": os.environ["TEST_CLOSE_ON_DRAIN"]} if os.environ.get("TEST_CLOSE_ON_DRAIN") else {}),
               # Explicit, not inherited (memory-controllers MC-028): with only the
@@ -1274,6 +1274,8 @@ def _run_pumice_perf(request, over=None):
               **({"WR_CAM_DEPTH": os.environ["TEST_WR_CAM_DEPTH"]} if os.environ.get("TEST_WR_CAM_DEPTH") else {}),
               # TEST_RD_RET_DEPTH: the return ring; unset = the TB default, 64 = the board build
               **({"RD_RET_DEPTH": os.environ["TEST_RD_RET_DEPTH"]} if os.environ.get("TEST_RD_RET_DEPTH") else {}),
+              # TEST_N_SRAM_SLOTS: the record store's write-data slots (MC-043 NQ5); unset = WR_CAM_DEPTH
+              **({"N_SRAM_SLOTS": os.environ["TEST_N_SRAM_SLOTS"]} if os.environ.get("TEST_N_SRAM_SLOTS") else {}),
               **{p: os.environ[k] for k, p in (("TEST_RD_PER_ID", "RD_PER_ID"), ("TEST_RD_RET_BYPASS", "RD_RET_BYPASS"),
                                                ("TEST_RD_RET_FALLTHRU", "RD_RET_FALLTHRU"), ("TEST_RD_RET_ORDER", "RD_RET_ORDER"))
                  if os.environ.get(k)},

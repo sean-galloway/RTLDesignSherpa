@@ -41,6 +41,7 @@ module ddr2_char_harness
     parameter bit CLOSE_ON_DRAIN  = 1'b1, // pumice: last same-row column carries auto-precharge (TASK-044; 0 = the BUG-027-era A/B)
     parameter bit DUAL_ISSUE      = 1'b1, // pumice: the scheduler's row lane (TASK-047); the FPGA SKU since 2026-11-27
     parameter int WR_CAM_DEPTH    = 16,   // pumice: CAM / store entries per direction (the pool; 16 since 2026-11-30, memory-controllers MC-031; MC-015 sized it)
+    parameter int N_SRAM_SLOTS    = WR_CAM_DEPTH, // pumice: record store write-data slots (memory-controllers MC-043; records and data slots are separate sizes)
     // pumice FPGA SKU knobs (memory-controllers MC-006): combiners, snarf
     // forward, narrow pack. Default on (research configuration); the board
     // top sets all four off under PUMICE_FPGA_SKU, the sim under CHAR_FPGA_SKU.
@@ -762,6 +763,7 @@ module ddr2_char_harness
         // reorder-depth-limited, so shallow reorder is the right lean-tier point;
         // deep reorder belongs to an enhanced variant.
         .WR_CAM_DEPTH     (WR_CAM_DEPTH),
+        .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
         .RD_PER_ID        (RD_PER_ID),
         .RD_RET_BYPASS    (RD_RET_BYPASS),

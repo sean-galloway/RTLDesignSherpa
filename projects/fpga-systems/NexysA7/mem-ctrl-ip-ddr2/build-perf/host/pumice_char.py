@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import csv as _csv
 import os
+import re
 import io
 import sys
 from dataclasses import dataclass, replace
@@ -1756,7 +1757,7 @@ def measure_half_burst(drv: DDR2CharDriver, sc: Scenario, *,
                      f"(build has {drv.num_gen} injectors per direction)")
     prog = hbf.programs(sc.family, n_bursts, geom, dc, burst_bytes=burst_bytes,
                         threads=threads, line_base=base_addr, seed=seed,
-                        gap=sc.gap)
+                        gap=sc.gap, id_mode=sc.id_mode)
     for p in prog:
         p["max_outstanding"] = sc.max_outstanding
     txn_total = sum(p["txn_count"] for p in prog)
@@ -1768,7 +1769,7 @@ def measure_half_burst(drv: DDR2CharDriver, sc: Scenario, *,
     # ---- write phase (the merge happens here) ----
     drv.freeze_trace(True)
     for p in prog:
-        drv.program_wr_engine(**dict(p, id_mode=hbf.id_mode_for("wr", dc)))
+        drv.program_wr_engine(**dict(p, id_mode=hbf.id_mode_for("wr", dc, sc.id_mode)))
     drv.clear_stats()
     _ps_wr0 = _try_page_stats(drv)
     drv.timer_clear()
@@ -1783,7 +1784,7 @@ def measure_half_burst(drv: DDR2CharDriver, sc: Scenario, *,
 
     # ---- read phase ----
     for p in prog:
-        drv.program_rd_engine(**dict(p, id_mode=hbf.id_mode_for("rd", dc)))
+        drv.program_rd_engine(**dict(p, id_mode=hbf.id_mode_for("rd", dc, sc.id_mode)))
     drv.clear_stats()
     _ps_rd0 = _try_page_stats(drv)
     _st_rd0 = _try_stalls(drv)
@@ -2368,6 +2369,65 @@ def build_suite(level: str = "medium", txn_scale: int = 1,
     return suite
 
 
+def scenario_suite(level: str = "medium", txn_scale: int = 1,
+                   families: Optional[Tuple[str, ...]] = None,
+                   sc_over: Optional[Dict[str, object]] = None,
+                   sc_sweep: Optional[Dict[str, Tuple[object, ...]]] = None,
+                   id_axis: bool = False) -> List[Scenario]:
+    """The scenario list a profile runs under each config (run_matrix's,
+    exposed so a driver can enumerate the cells without a device).
+
+    Profile-level Scenario override (`sc_over`): the suite builds with library
+    defaults (max_outstanding=0, i.e. whatever the engine comes up with), which
+    is right for a bandwidth matrix and WRONG for anything measuring the
+    arbiter: with near-zero CAM occupancy there are 0 or 1 eligible
+    candidates, every sub-policy picks the same command, and the sweep reads
+    flat no matter what the knobs do. A profile that needs the controller
+    SATURATED says so here.
+
+    Profile-level Scenario SWEEP (`sc_sweep`): one field, several values, every
+    scenario repeated per value with the value in its name (`half_pair_thr3`).
+    The thread sweep (TASK-060, Micro Architect 2026-10-27) is the use: the
+    same walk on 1..8 threads at once, to find where the combiners' merge
+    window closes.
+
+    The id axis (`id_axis`, Micro Architect 2026-12-11): "If a single agent
+    sends half bursts, they will almost always be from the same id." Every
+    half-burst scenario keeps its rotating-id cell (COUNTER, name unchanged)
+    and gains a fixed-id twin, `<name>_fid`: thread k issues every transaction
+    of both passes on id k (FIXED), so each thread's halves form one same-id
+    chain. The twins come AFTER every rotating cell, so the rotating cells keep
+    their place in the run order (and, on a host that carries controller state
+    from cell to cell, their history)."""
+    suite = build_suite(level, txn_scale=txn_scale, families=families)
+    if sc_over:
+        suite = [replace(sc, **sc_over) for sc in suite]
+    if sc_sweep:
+        for field, values in sc_sweep.items():
+            tag = _SWEEP_TAG.get(field, field)
+            suite = [replace(sc, **{field: v}, name=f"{sc.name}_{tag}{v}")
+                     for sc in suite for v in values]
+    if id_axis:
+        suite = suite + [replace(sc, id_mode=dc.ID_MODE_FIXED, name=f"{sc.name}{FIXED_ID_SUFFIX}")
+                         for sc in suite if hbf.is_half_family(sc.family)]
+    return suite
+
+
+def _ordered_cells(cfgs, suite, cell_filter: Optional[str] = None):
+    """(config, scenario) in run order: every config's suite, then every
+    fixed-id twin (`_fid`) last, so adding the id axis leaves the rotating
+    cells' order -- and on a host that carries controller state from cell to
+    cell, what ran before each of them -- exactly as it was. `cell_filter` is
+    a regex on "<config>/<scenario>" (CHAR_CELLS)."""
+    def keep(c, sc):
+        return cell_filter is None or re.search(cell_filter, f"{c.name}/{sc.name}")
+    rot = [(c, sc) for c in cfgs for sc in suite
+           if not sc.name.endswith(FIXED_ID_SUFFIX) and keep(c, sc)]
+    fid = [(c, sc) for c in cfgs for sc in suite
+           if sc.name.endswith(FIXED_ID_SUFFIX) and keep(c, sc)]
+    return rot + fid
+
+
 def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
                txn_scale: int = 1, families: Optional[Tuple[str, ...]] = None,
                base_addr: int = 0x0, timeout_s: float = 20.0,
@@ -2382,6 +2442,8 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
                bank_spread: int = 1,
                cold_blen: int = 2,
                do_leveling: bool = True, level_cache: Optional[str] = None,
+               id_axis: bool = False,
+               cell_filter: Optional[str] = None,
                ) -> List[CharRecord]:
     """Run the scenario suite under EACH controller config -- the full
     (config x generator) matrix. Returns a flat list, each record tagged with
@@ -2408,7 +2470,8 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
     clk_mhz = resolve_clk_mhz(drv, clk_mhz)
 
     cfgs = resolve_configs(configs if configs is not None else [CLOSE_PAGE])
-    suite = build_suite(level, txn_scale=txn_scale, families=families)
+    suite = scenario_suite(level, txn_scale=txn_scale, families=families,
+                           sc_over=sc_over, sc_sweep=sc_sweep, id_axis=id_axis)
     # Refresh alignment (MC-025): TEST_REF_ALIGN=<offset> reloads the
     # controller's tREFI countdown that many cycles after every launch, so
     # passes compare at one refresh phase. Written only when set: an
@@ -2416,29 +2479,14 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
     ref_align = os.environ.get("TEST_REF_ALIGN")
     if ref_align is not None and ref_align != "":
         drv.set_ref_align(int(ref_align, 0))
-    # Profile-level Scenario override. The suite builds with library defaults
-    # (max_outstanding=0, i.e. whatever the engine comes up with), which is
-    # right for a bandwidth matrix and WRONG for anything measuring the
-    # arbiter: with near-zero CAM occupancy there are 0 or 1 eligible
-    # candidates, every sub-policy picks the same command, and the sweep reads
-    # flat no matter what the knobs do. A profile that needs the controller
-    # SATURATED says so here.
-    if sc_over:
-        suite = [replace(sc, **sc_over) for sc in suite]
-    # Profile-level Scenario SWEEP: one field, several values, every scenario
-    # repeated per value with the value in its name (`half_pair_thr3`). The
-    # thread sweep (TASK-060, Micro Architect 2026-10-27) is the use: the same walk on
-    # 1..8 threads at once, to find where the combiners' merge window closes.
-    if sc_sweep:
-        for field, values in sc_sweep.items():
-            tag = _SWEEP_TAG.get(field, field)
-            suite = [replace(sc, **{field: v}, name=f"{sc.name}_{tag}{v}")
-                     for sc in suite for v in values]
+    # cell_filter: a regex on "<config>/<scenario>" (CHAR_CELLS); the cells it
+    # rejects are not run at all.
+    cells = _ordered_cells(cfgs, suite, cell_filter)
     recs: List[CharRecord] = []
-    total = len(cfgs) * len(suite)
+    total = len(cells)
     i = 0
-    for cfg in cfgs:
-        for sc in suite:
+    for cfg, sc in cells:
+        if True:
             i += 1
             if progress:
                 progress(f"{cfg.name}/{sc.name}", i, total)
@@ -2492,6 +2540,8 @@ def run_suite(drv: DDR2CharDriver, *, level: str = "medium", txn_scale: int = 1,
 # here once; both targets pick it up.
 # Scenario-name tag per swept field (run_matrix sc_sweep).
 _SWEEP_TAG: Dict[str, str] = {"threads": "thr", "gap": "gap"}
+# the fixed-id twin of a half-burst cell (the id axis, scenario_suite)
+FIXED_ID_SUFFIX = "_fid"
 
 RUN_PROFILES: Dict[str, dict] = {
     # pumice TASK-060: the four half-burst patterns (pair / oct, plain / gap
@@ -2499,9 +2549,9 @@ RUN_PROFILES: Dict[str, dict] = {
     # and the open-page config. `half_burst8` is the same four with all eight
     # threads (the port mux then interleaves the threads' halves).
     "half_burst": dict(configs=["defaults", "close_page", "open_page"], level="basic",
-                       families=hbf.FAMILIES),
+                       families=hbf.FAMILIES, id_axis=True),
     "half_burst8": dict(configs=["defaults", "close_page", "open_page"], level="basic",
-                        families=hbf.FAMILIES, sc_over=dict(threads=8)),
+                        families=hbf.FAMILIES, sc_over=dict(threads=8), id_axis=True),
     # The thread sweep (Micro Architect 2026-10-27): the pair walk (l0 h0 l1 h1 ...) and
     # the oct walk on 1..8 threads at once, each thread in its own region of
     # the line, to find where pumice's combiners stop merging as the threads'
@@ -2511,7 +2561,7 @@ RUN_PROFILES: Dict[str, dict] = {
     # aggregation; the merge counters say so directly where the build has them.
     "half_threads": dict(configs=["defaults", "close_page", "open_page"], level="basic",
                          families=(hbf.FAM_HALF_PAIR, hbf.FAM_HALF_OCT),
-                         sc_sweep=dict(threads=tuple(range(1, 9)))),
+                         sc_sweep=dict(threads=tuple(range(1, 9))), id_axis=True),
     # The gap sweep (Micro Architect 2026-10-29): the pair walk (l0 h0 l1 h1 ...), 512
     # pairs (1024 half transactions) on one thread, with a FIXED idle gap of
     # 0 clocks between consecutive transactions, then the same walk again at
@@ -2524,7 +2574,7 @@ RUN_PROFILES: Dict[str, dict] = {
     "half_gap": dict(configs=["defaults", "close_page", "open_page"], level="basic",
                      families=(hbf.FAM_HALF_PAIR,),
                      sc_over=dict(txn_count=1024),
-                     sc_sweep=dict(gap=tuple(range(0, 8)))),
+                     sc_sweep=dict(gap=tuple(range(0, 8))), id_axis=True),
     # Sim CI + quick board check: covers the config-apply path (scheme switch +
     # scheduler CSRs) and the best-case/worst-case access patterns. Small.
     "smoke": dict(configs=["close_page", "bank_interleave", "open_page", "inorder"],
@@ -2796,21 +2846,16 @@ RUN_PROFILES: Dict[str, dict] = {
 }
 
 
-def run_profile(drv: DDR2CharDriver, profile: str = "smoke", *,
-                txn_scale: int = 1, base_addr: int = 0x0, timeout_s: float = 20.0,
-                geom: Geometry = DEFAULT_GEOM, clk_mhz: "Optional[float]" = None,
-                progress: Optional[Callable[[str, int, int], None]] = None,
-                do_leveling: bool = True,
-                ) -> List[CharRecord]:
-    """Run a named RUN_PROFILES matrix. This is the entry both the sim test and
-    the board CLI call, so `run_profile(drv, "smoke")` is the SAME program in
-    both -- pass txn_scale=1 in sim, ~1000 on the FPGA."""
+def _profile_args(profile: str) -> dict:
+    """A RUN_PROFILES entry resolved the way run_profile runs it, with the
+    environment's narrowing applied: CHAR_CONFIGS / CHAR_FAMILIES narrow the
+    lists, CHAR_THREADS narrows a threads sweep (comma-separated),
+    CHAR_SC_OVER adds scenario field overrides, CHAR_CELLS is a regex on
+    "<config>/<scenario>" that drops every cell it does not match."""
     if profile not in RUN_PROFILES:
         raise ValueError(f"unknown run profile {profile!r}; "
                          f"available: {sorted(RUN_PROFILES)}")
     p = RUN_PROFILES[profile]
-    # One cell of a profile, for a repro: CHAR_CONFIGS / CHAR_FAMILIES narrow
-    # the lists, CHAR_THREADS narrows a threads sweep (comma-separated).
     configs = p["configs"]
     families = p["families"]
     sc_sweep = p.get("sc_sweep")
@@ -2832,18 +2877,40 @@ def run_profile(drv: DDR2CharDriver, profile: str = "smoke", *,
     for kv in filter(None, os.environ.get("CHAR_SC_OVER", "").split(",")):
         k, v = kv.split("=", 1)
         sc_over[k.strip()] = int(v, 0)
-    return run_matrix(drv, configs=configs, level=p["level"],
-                      families=families, txn_scale=txn_scale,
-                      base_addr=base_addr, timeout_s=timeout_s, geom=geom,
-                      clk_mhz=clk_mhz, progress=progress,
-                      concurrent=p.get("concurrent"),
-                      gen_mix=p.get("gen_mix"), sc_over=sc_over or None,
-                      do_leveling=do_leveling,
-                      sc_sweep=sc_sweep,
-                      same_bank_rows=p.get("same_bank_rows", 8),
-                      n_hot=p.get("n_hot"),
-                      bank_spread=p.get("bank_spread", 1),
-                      cold_blen=p.get("cold_blen", 2))
+    return dict(configs=configs, level=p["level"], families=families,
+                sc_over=sc_over or None, sc_sweep=sc_sweep,
+                id_axis=bool(p.get("id_axis", False)),
+                cell_filter=(os.environ.get("CHAR_CELLS") or None),
+                concurrent=p.get("concurrent"), gen_mix=p.get("gen_mix"),
+                same_bank_rows=p.get("same_bank_rows", 8), n_hot=p.get("n_hot"),
+                bank_spread=p.get("bank_spread", 1), cold_blen=p.get("cold_blen", 2))
+
+
+def profile_cells(profile: str, txn_scale: int = 1) -> List[str]:
+    """The "<config>/<scenario>" cells run_profile would run, in order, with
+    the same environment narrowing -- no device needed."""
+    a = _profile_args(profile)
+    cfgs = resolve_configs(a["configs"] if a["configs"] is not None else [CLOSE_PAGE])
+    suite = scenario_suite(a["level"], txn_scale=txn_scale, families=a["families"],
+                           sc_over=a["sc_over"], sc_sweep=a["sc_sweep"], id_axis=a["id_axis"])
+    return [f"{c.name}/{sc.name}" for c, sc in _ordered_cells(cfgs, suite, a["cell_filter"])]
+
+
+def run_profile(drv: DDR2CharDriver, profile: str = "smoke", *,
+                txn_scale: int = 1, base_addr: int = 0x0, timeout_s: float = 20.0,
+                geom: Geometry = DEFAULT_GEOM, clk_mhz: "Optional[float]" = None,
+                progress: Optional[Callable[[str, int, int], None]] = None,
+                do_leveling: bool = True,
+                ) -> List[CharRecord]:
+    """Run a named RUN_PROFILES matrix. This is the entry both the sim test and
+    the board CLI call, so `run_profile(drv, "smoke")` is the SAME program in
+    both -- pass txn_scale=1 in sim, ~1000 on the FPGA. Narrowing: see
+    _profile_args (CHAR_CONFIGS / CHAR_FAMILIES / CHAR_THREADS / CHAR_SC_OVER /
+    CHAR_CELLS)."""
+    return run_matrix(drv, txn_scale=txn_scale, base_addr=base_addr,
+                      timeout_s=timeout_s, geom=geom, clk_mhz=clk_mhz,
+                      progress=progress, do_leveling=do_leveling,
+                      **_profile_args(profile))
 
 
 # =============================================================================

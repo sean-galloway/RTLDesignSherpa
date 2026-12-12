@@ -44,6 +44,7 @@ module ddr2_char_uart_tb_top
     parameter bit RD_RET_BYPASS   = 1'b0,  // pumice TASK-063 round 6 (TEST_RD_RET_BYPASS)
     parameter bit RD_RET_FALLTHRU = 1'b0,  // pumice TASK-063 round 6 (TEST_RD_RET_FALLTHRU)
     parameter int WR_CAM_DEPTH    = 16,   // -G from DV: pumice pool per direction (TEST_WR_CAM_DEPTH; 16 = the SKU since MC-031)
+    parameter int N_SRAM_SLOTS    = WR_CAM_DEPTH, // -G from DV: pumice write-data slots (TEST_N_SRAM_SLOTS; memory-controllers MC-043)
     // -G from DV (CHAR_FPGA_SKU=1): pumice FPGA SKU knobs, all off on the board SKU (MC-006)
     parameter bit WR_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RD_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
@@ -169,6 +170,7 @@ module ddr2_char_uart_tb_top
         .CLOSE_ON_DRAIN   (CLOSE_ON_DRAIN),
         .DUAL_ISSUE       (DUAL_ISSUE),
         .WR_CAM_DEPTH     (WR_CAM_DEPTH),
+        .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
         .RD_PER_ID        (RD_PER_ID),
         .RD_RET_BYPASS    (RD_RET_BYPASS),

@@ -25,9 +25,20 @@ burst is one 4-byte narrow beat with strobes (AxSIZE 4). Every byte of the
 line is written exactly once over the two passes, so the per-32-bit-slice
 address hash checks the read-back exactly.
 
-IDs rotate per transaction (COUNTER mode, a disjoint 32-id base per thread):
-a merged write's B must not pass an older same-id write's B, so with FIXED
-ids the combiner would refuse every merge beyond the first.
+Ids are a cell axis (Micro Architect 2026-12-11; pumice_char.scenario_suite):
+  rotating (the default, COUNTER mode): the id steps per transaction from a
+    disjoint 32-id base per thread;
+  fixed (the `_fid` cells, FIXED mode): thread k issues every transaction of
+    both passes on id k -- "if a single agent sends half bursts, they will
+    almost always be from the same id". Each thread's halves form one same-id
+    chain, which is the controller's same-id ordering path (B in AW order,
+    per-id R order); a merged write's B must not pass an older same-id
+    write's B. The id is the injector's raw id; char_gen_unit puts the
+    generator index in the top id bits on the controller side, so threads
+    never share a bus id either way. With 4 injectors per direction the raw
+    field is 6 bits (8 injectors: 5), so ids 0..7 always fit.
+HALF_ID_FIXED=1 / HALF_ID_FIXED_WR / HALF_ID_FIXED_RD remain as repro
+overrides of the mode for either axis value (granite TASK-005 / TASK-006).
 
 What to read off a run: pumice's write combiner merges the high half into the
 low half while the low half has not committed (`STORE_STATS_MERGE`), so
@@ -79,7 +90,7 @@ def half_bytes(burst_bytes: int) -> int:
 
 def programs(fam: str, n_bursts: int, geom, dc, *, burst_bytes: int, threads: int = 1,
              line_base: int = 0, seed: int = 0x5EED_0060, seed_fields=None,
-             gap: int = 0) -> List[dict]:
+             gap: int = 0, id_mode: Optional[int] = None) -> List[dict]:
     """Per-thread engine programs for one direction.
 
     `n_bursts` DRAM bursts per thread (2 x n_bursts host transactions);
@@ -87,6 +98,10 @@ def programs(fam: str, n_bursts: int, geom, dc, *, burst_bytes: int, threads: in
     bytes; thread t owns the contiguous region t of the line. `seed_fields`
     (thread -> dict of lfsr/hash seeds) lets a caller share its seeding
     convention; without it a stable per-thread derivation of `seed` is used.
+    `id_mode` is the cell's id axis: dc.ID_MODE_FIXED puts thread k on id k,
+    dc.ID_MODE_COUNTER (rotating) starts thread k at k * IDS_PER_THREAD.
+    None keeps the historical behaviour (HALF_ID_FIXED picks the mode, the
+    base stays k * IDS_PER_THREAD).
     """
     k, sweep = spec(fam)
     bb = burst_bytes
@@ -104,6 +119,13 @@ def programs(fam: str, n_bursts: int, geom, dc, *, burst_bytes: int, threads: in
                                    f"beat (board geometry); burst {bb} B, beat {geom.beat_bytes} B")
     assert n_bursts >= (1 << k), f"{fam}: need at least {1 << k} bursts per thread, got {n_bursts}"
     size = int(math.log2(half))
+    if id_mode is None:
+        mode = (dc.ID_MODE_FIXED if os.environ.get("HALF_ID_FIXED", "0") not in ("", "0")
+                else dc.ID_MODE_COUNTER)
+        fixed_axis = False
+    else:
+        mode = id_mode
+        fixed_axis = id_mode == dc.ID_MODE_FIXED
     out = []
     for t in range(threads):
         fields = (seed_fields(t) if seed_fields is not None
@@ -113,24 +135,27 @@ def programs(fam: str, n_bursts: int, geom, dc, *, burst_bytes: int, threads: in
                         stride_1=half, wrap_mask_1=0,
                         idx1_shift=k, idx1_bit=True, addr_lfsr=False,
                         burst_len=1, txn_count=2 * n_bursts, gap=gap, gap_sweep=sweep,
-                        # HALF_ID_FIXED=1: one ID per thread (a single in-order master's
-                        # halves); default COUNTER (distinct IDs). granite TASK-005.
-                        id_mode=(dc.ID_MODE_FIXED if os.environ.get("HALF_ID_FIXED", "0") not in ("", "0")
-                                 else dc.ID_MODE_COUNTER),
-                        axi_id=(t * IDS_PER_THREAD) & 0xFF,
+                        # fixed axis: thread t on id t; rotating: a disjoint
+                        # IDS_PER_THREAD base per thread (see the module doc)
+                        id_mode=mode,
+                        axi_id=(t if fixed_axis else t * IDS_PER_THREAD) & 0xFF,
                         axi_size=size, data_mode=True, gen=t, **fields))
     return out
 
 
-def id_mode_for(direction: str, dc) -> int:
-    """The id mode for one pass: HALF_ID_FIXED covers both passes (one
-    in-order master's halves); HALF_ID_FIXED_WR / HALF_ID_FIXED_RD pin one
-    direction, to split a combiner fault between the write and the read
-    merge (granite TASK-006, 2026-10-29). Default COUNTER (distinct ids)."""
-    both = os.environ.get("HALF_ID_FIXED", "0") not in ("", "0")
+def id_mode_for(direction: str, dc, default: Optional[int] = None) -> int:
+    """The id mode for one pass: the cell's own (`default`, the id axis), or
+    COUNTER when the caller has none. Repro overrides win when set:
+    HALF_ID_FIXED covers both passes (one in-order master's halves);
+    HALF_ID_FIXED_WR / HALF_ID_FIXED_RD pin one direction, to split a
+    combiner fault between the write and the read merge (granite TASK-006,
+    2026-10-29)."""
     one = os.environ.get(f"HALF_ID_FIXED_{direction.upper()}", "")
-    fixed = both if one == "" else one not in ("", "0")
-    return dc.ID_MODE_FIXED if fixed else dc.ID_MODE_COUNTER
+    if one != "":                                   # a direction pin, either way
+        return dc.ID_MODE_FIXED if one != "0" else dc.ID_MODE_COUNTER
+    if os.environ.get("HALF_ID_FIXED", "0") not in ("", "0"):
+        return dc.ID_MODE_FIXED
+    return dc.ID_MODE_COUNTER if default is None else default
 
 
 def _default_seed_fields(t: int, seed: int) -> dict:
