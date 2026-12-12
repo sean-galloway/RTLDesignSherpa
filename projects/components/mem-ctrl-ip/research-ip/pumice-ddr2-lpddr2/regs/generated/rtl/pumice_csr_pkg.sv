@@ -1072,6 +1072,19 @@ package pumice_csr_pkg;
 
     typedef struct {
         logic value;
+    } pumice_csr__SCHED_FAIR_CFG__streak_en__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } pumice_csr__SCHED_FAIR_CFG__streak_cap__out_t;
+
+    typedef struct {
+        pumice_csr__SCHED_FAIR_CFG__streak_en__out_t streak_en;
+        pumice_csr__SCHED_FAIR_CFG__streak_cap__out_t streak_cap;
+    } pumice_csr__SCHED_FAIR_CFG__out_t;
+
+    typedef struct {
+        logic value;
     } pumice_csr__SCHED_DIR_ADAPT__en__out_t;
 
     typedef struct {
@@ -1280,6 +1293,7 @@ package pumice_csr_pkg;
         pumice_csr__LP_MR1_OP__out_t LP_MR1_OP;
         pumice_csr__LP_MR2_OP__out_t LP_MR2_OP;
         pumice_csr__LP_MR3_OP__out_t LP_MR3_OP;
+        pumice_csr__SCHED_FAIR_CFG__out_t SCHED_FAIR_CFG;
         pumice_csr__SCHED_DIR_ADAPT__out_t SCHED_DIR_ADAPT;
         pumice_csr__SCHED_DIR_STARVE__out_t SCHED_DIR_STARVE;
         pumice_csr__MON_CTRL__out_t MON_CTRL;

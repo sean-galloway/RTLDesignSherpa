@@ -2,7 +2,24 @@
 # SPDX-FileCopyrightText: 2026 sean galloway
 
 """
-Directed probe for CLOSE_ON_DRAIN (common-ip mc_cmd_arb_frfcfs; built with SCHED_CORE=0).
+Directed probe for CLOSE_ON_DRAIN. Until memory-controllers MC-043 package 5 it
+probed mc_cmd_arb_frfcfs (built with SCHED_CORE=0); pumice is now on the record
+store (BANK_PICK, exact head records, the record lock), so it watches the
+scheduler plane's command stream instead of the per-entry arbiter's internals,
+and phase 3 adds the record rule (spec section 10, property 9): an
+auto-precharge rides only a record's LAST burst -- never a burst with more of
+its record behind it.
+
+Phase 4: close-on-drain against a same-row SUCCESSOR record. Pairs of
+records A, B on one row of the armed bank (B the next AW / AR, the columns
+right after A's). Writes: both AWs queued, A's W beats, B's only after A's
+last column has fired, so B's first burst has no data when A's last burst
+issues: A's last burst must NOT carry auto-precharge -- an admitted write
+record still waiting for its data holds the row (BUG-027 on records; the MC-043
+fix round had made it carry the AP, which cost close_page half_threads 8%: the
+bank closed and re-opened its row every few columns while the next half's data
+was in flight). Reads, both ARs back to back so B is schedulable when A
+drains: A's last burst must NOT carry auto-precharge either.
 
 Stimulus: one write (so the DFI read model has data to return), then 8 reads
 to the SAME {bank,row,col} (a same-row group that fully drains), then 1 read
@@ -163,40 +180,30 @@ async def cocotb_test_close_drain(dut):
             break
     assert int(dut.init_done_o.value) == 1, "init never completed"
 
-    arb = dut.u_sched_plane.g_arbiter.u_arbiter
+    sp = dut.u_sched_plane
     ap_emits = []
     ops = []
+    cols4 = []        # phase 4: (op, bank, row, col, ap) per column command
     OP_NAMES = {0: "NOP", 1: "ACT", 2: "RD", 3: "RDA", 4: "WR", 5: "WRA",
                 6: "PRE", 7: "PREA", 8: "REF"}
     cyc = {"n": 0}
-    bt = dut.u_sched_plane.u_bank_timers.g_rank[0].g_bank[0].u_bt
+
     async def _tick():
-        prev = None
         while True:
             await RisingEdge(dut.aclk)
             cyc["n"] += 1
-            if cyc["n"] >= 30 and cyc["n"] <= 80:
-                cur = (int(bt.r_row_valid.value), int(bt.r_ap_pending.value),
-                       int(bt.r_rp.value), int(bt.r_ras.value), int(bt.r_preblk.value),
-                       int(arb.r_pick_valid.value), int(arb.r_op.value),
-                       int(arb.r_bank.value), int(arb.r_row.value),
-                       int(arb.r_ap_out.value), int(arb.w_ap_sibling.value),
-                       int(arb.w_ap_fire.value), int(arb.w_out_hold.value),
-                       int(arb.w_out_safe.value), int(arb.r_do_act.value))
-                if cur != prev:
-                    dut._log.info("c%0d bt(v,ap,rp,ras,pblk)=(%d,%d,%d,%d,%d) "
-                                  "out(pv,op,bk,rw,ap,sib,fire,hold,safe,act)=(%d,%02x,%d,%04x,%d,%d,%d,%d,%d,%d)",
-                                  cyc["n"], *cur)
-                    prev = cur
     cocotb.start_soon(_tick())
     async def _ap_monitor():
         while True:
             await RisingEdge(dut.aclk)
-            if int(arb.cmd_valid_o.value):
-                op = int(arb.cmd_op_o.value)
+            if int(sp.cmd_valid_o.value) and int(sp.cmd_ready_i.value):
+                op = int(sp.cmd_op_o.value)
                 ops.append(f"{cyc['n']}:{OP_NAMES.get(op, str(op))}")
-                if int(arb.cmd_ap_o.value):
-                    ap_emits.append(int(arb.cmd_bank_o.value))
+                if int(sp.cmd_ap_o.value) and op in (3, 5):
+                    ap_emits.append(int(sp.cmd_bank_o.value))
+                if op in (2, 3, 4, 5):
+                    cols4.append((op, int(sp.cmd_bank_o.value), int(sp.cmd_row_o.value),
+                                  int(sp.cmd_col_o.value), op in (3, 5)))
     cocotb.start_soon(_ap_monitor())
 
     # seed the read model (its own row closes via WRA -- outside the window)
@@ -281,6 +288,112 @@ async def cocotb_test_close_drain(dut):
                       f"(explicit PRE), got {pre}")
     assert act == 2, f"expected 2 ACTs, got {act}"
 
+    # Phase 3 (MC-043): records. Each AR is ONE record of 8 DRAM bursts in
+    # one row; consecutive ARs walk rows of one bank, so every record's row
+    # closes once it drains. The close may ride only the record's last burst:
+    # in each group of 8 columns no RDA before the 8th.
+    R_BURSTS = 8
+    ops.clear()
+    addrs3 = [0x200000 + k * 0x10000 for k in range(16)]
+    await bfm.read_many(addrs3, axid_fn=lambda k: (k & 0xF) or 1, length=R_BURSTS * BL_WORDS)
+    for _ in range(400):
+        await RisingEdge(dut.aclk)
+    cols = [o.split(":")[1] for o in ops if o.endswith(":RD") or o.endswith(":RDA")]
+    assert len(cols) == len(addrs3) * R_BURSTS, f"{len(cols)} read columns for {len(addrs3)} x {R_BURSTS}"
+    mid_ap = [k for k, c in enumerate(cols) if c == "RDA" and (k % R_BURSTS) != R_BURSTS - 1]
+    n_rda3 = sum(1 for c in cols if c == "RDA")
+    dut._log.info("RECORDS: %d columns, %d RDA, %d mid-record RDA", len(cols), n_rda3, len(mid_ap))
+    assert not mid_ap, f"auto-precharge on a burst with more of its record behind it: columns {mid_ap[:8]}"
+    assert n_rda3 >= len(addrs3) // 2, f"vacuity: only {n_rda3} RDA in a 16-row walk"
+
+    # Phase 4 (MC-043 fix round): a same-row successor record. N_PAIRS rows of
+    # the walked (armed) bank, two 8-burst records per row: A at the row's
+    # column 0, B right after A's last column (+ R_BURSTS bursts of bytes).
+    N_PAIRS = 8
+    REC_BYTES = R_BURSTS * BL_WORDS * (DW // 8)
+
+    def _pairs(base):
+        return [(base + k * 0x10000, base + k * 0x10000 + REC_BYTES) for k in range(N_PAIRS)]
+
+    def _a_last(kind_ops, rows_seen):
+        """per row (in first-seen order): (A's last column's AP, B's last's AP)
+        -- A = the row's R_BURSTS lowest columns, B the next R_BURSTS."""
+        out = []
+        for r in rows_seen:
+            cs = sorted((c, ap) for (o, b, rr, c, ap) in kind_ops if rr == r)
+            if len(cs) != 2 * R_BURSTS:
+                out.append(None)
+                continue
+            out.append((cs[R_BURSTS - 1][1], cs[2 * R_BURSTS - 1][1]))
+        return out
+
+    # writes: both AWs of a pair queued back to back (B allocated, pending),
+    # A's W beats, then B's W beats only once A's last column has fired --
+    # so B's first burst has no data when A's last burst issues
+    cols4.clear()
+    wpairs = _pairs(0x400000)
+    wr = bfm.wr
+    n_beats = R_BURSTS * BL_WORDS
+    size = (DW // 8).bit_length() - 1
+    for k, (a_addr, b_addr) in enumerate(wpairs):
+        for j, addr in enumerate((a_addr, b_addr)):
+            await wr.aw_channel._driver_send(wr.aw_channel.create_packet(
+                addr=addr, len=n_beats - 1, id=(2 * k + j) & 0xF, size=size, burst=1, qos=0))
+        a_cols = lambda: sum(1 for c in cols4 if c[0] in (4, 5) and c[2] == ((a_addr >> 16) & 0x3FFF))
+        for half in range(2):
+            for i in range(n_beats):
+                await wr.w_channel._driver_send(wr.w_channel.create_packet(
+                    data=0xA000_0000 + k * 256 + half * 64 + i, last=int(i == n_beats - 1),
+                    strb=(1 << (DW // 8)) - 1))
+            if half == 0:
+                for _ in range(2000):
+                    await RisingEdge(dut.aclk)
+                    if a_cols() >= R_BURSTS:
+                        break
+                for _ in range(4):
+                    await RisingEdge(dut.aclk)
+        for _ in range(2000):
+            await RisingEdge(dut.aclk)
+            if a_cols() >= 2 * R_BURSTS:
+                break
+    for _ in range(400):
+        await RisingEdge(dut.aclk)
+    wops = [c for c in cols4 if c[0] in (4, 5)]
+    wrows = list(dict.fromkeys(c[2] for c in wops))
+    w_res = _a_last(wops, wrows)
+    # reads: both ARs of a pair back to back
+    cols4.clear()
+    rpairs = _pairs(0x600000)
+    await bfm.read_many([a for ab in rpairs for a in ab], axid_fn=lambda k: (k & 0xF) or 1,
+                        length=R_BURSTS * BL_WORDS)
+    for _ in range(400):
+        await RisingEdge(dut.aclk)
+    rops = [c for c in cols4 if c[0] in (2, 3)]
+    rrows = list(dict.fromkeys(c[2] for c in rops))
+    r_res = _a_last(rops, rrows)
+    dut._log.info("CLOSE_DRAIN_SUCC: writes per row (A last AP, B last AP) %s; "
+                  "reads %s", w_res, r_res)
+    assert len(wrows) == N_PAIRS and None not in w_res, f"write pairs not formed: rows {wrows}, {w_res}"
+    assert len(rrows) == N_PAIRS and None not in r_res, f"read pairs not formed: rows {rrows}, {r_res}"
+    # The predictor arms per bank on row-change evidence (the walks above
+    # armed this bank; each new row's ACT re-arms it). A's close is the
+    # positive claim, so it is not vacuous. B's own last burst then shows no
+    # AP: B re-opened A's row, which the predictor reads as "rows here are
+    # reused" and disarms until the next row change (mc_page_policy).
+    early_w = [k for k, (a, _b) in enumerate(w_res) if a]
+    assert not early_w, (f"write rows {early_w}: A's last burst auto-precharged with an admitted "
+                         f"same-row record behind it (its data not in yet)")
+    # Not vacuous: up to A's last burst the run is the same as on the fix
+    # round's RTL, where all 8 A's carried the AP (bank armed, B pending); that
+    # RTL fails the check above on every row. B's own last write carries no
+    # AP on either RTL (the bank's close predictor is not armed there); it is
+    # not part of this check.
+    armed_r = [k for k, (a, b) in enumerate(r_res) if b]
+    assert len(armed_r) >= N_PAIRS // 2, f"vacuity: close-on-drain armed on only {armed_r} of the read rows"
+    early_r = [k for k, (a, b) in enumerate(r_res) if a]
+    assert not early_r, (f"read rows {early_r}: A's last burst auto-precharged with a schedulable "
+                         f"same-row record behind it")
+
 
 def test_pumice_close_drain(request):
     # CLOSE_ON_DRAIN is pumice's default again (TASK-044, 2026-10-23: the exact
@@ -302,9 +415,7 @@ def test_pumice_close_drain(request):
               "DFI_RATE": str(DFI_RATE), "DRAM_BEAT_WIDTH": str(DRAM_BEAT), "DRAM_BL": str(BL),
               "NUM_ENTRIES": os.environ.get("PUMICE_NUM_ENTRIES", "8"),
               "N_SRAM_SLOTS": os.environ.get("PUMICE_NUM_ENTRIES", "8"),
-              "CLOSE_ON_DRAIN": os.environ.get("PUMICE_CLOSE_ON_DRAIN", "1"),
-              # this probe reads mc_cmd_arb_frfcfs internals (g_arbiter.u_arbiter)
-              "SCHED_CORE": "0"}
+              "CLOSE_ON_DRAIN": os.environ.get("PUMICE_CLOSE_ON_DRAIN", "1")}
     extra_env = {"DUT": dut_name, "LOG_PATH": os.path.join(log_dir, f"{test_name}.log"),
                  "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{test_name}.xml")}

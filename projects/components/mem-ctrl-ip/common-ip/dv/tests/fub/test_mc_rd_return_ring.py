@@ -37,7 +37,7 @@ with the shadow unfetched). Production change that fails `random`: a shadow
 that fetches its own empty slot, a shadow that never becomes ready, a merge
 that pushes the shadow into the issue FIFO, AR order broken by a merge.
 
-Levels: TEST_LEVEL gate = 150 allocs, func = 1500, full = 6000; two
+Levels (REG_LEVEL from make, else TEST_LEVEL): gate = 150 allocs, func = 1500, full = 6000; two
 geometries (1 and 4 beats per burst).
 """
 import os
@@ -258,7 +258,7 @@ async def cocotb_test_ring_pin(dut):
 @cocotb.test(timeout_time=400, timeout_unit="ms")
 async def cocotb_test_ring_random(dut):
     bpb = _bpb()
-    level = os.environ.get("TEST_LEVEL", "gate").lower()
+    level = os.environ.get("TEST_LEVEL", "gate").lower()   # stamped by the runner from REG_LEVEL
     n_alloc = {"gate": 150, "func": 1500, "full": 6000}.get(level, 150)
     rng = random.Random(int(os.environ.get("SEED", "11")))
     await _reset(dut)
@@ -291,8 +291,23 @@ async def cocotb_test_ring_random(dut):
             # final assertion turned a stimulus gap into a red test. Past the
             # half-way point a candidate is taken whenever one exists, so every
             # seed exercises the combiner path at least once.
+            #
+            # Forcing alone was not enough (SEED=29, random-4-1-1, 2026-12-10:
+            # 150 allocs, 0 shadows): a forced shadow decided while the ring
+            # was full waited for room, its source issued meanwhile, and the
+            # request fell back to a plain read; the plain alloc then landed
+            # into a full ring again, every time. So in the forced phase a
+            # shadow is only decided when the ring has room (alloc_ready_o is
+            # the ring's occupancy, not a function of alloc_valid_i), and a
+            # full ring defers the decision rather than committing a plain
+            # read; and the last unissued source (never the ring head) is held
+            # back from issue, so a candidate survives until the ring has room.
+            # The check below is not loosened.
             force = (merges == 0 and allocs >= n_alloc // 2)
-            if cands and (force or rng.random() < 0.3):
+            room = int(dut.alloc_ready_o.value)
+            if force and cands and not room:
+                pass                                   # decide next cycle
+            elif cands and ((force and room) or rng.random() < 0.3):
                 pending_alloc = (1, rng.choice(cands))
             else:
                 pending_alloc = (0, None)
@@ -312,6 +327,12 @@ async def cocotb_test_ring_random(dut):
         # ---- issue: a random unissued non-shadow entry allocated earlier ----
         if pending_issue is None and rng.random() < 0.5:
             cands = [e for e in live if not e.shadow and not e.issued]
+            # forced phase: keep the last unissued source alive for the shadow
+            # decision. Never the ring head: the head must issue to drain, and
+            # a full ring waits on that drain.
+            if (merges == 0 and n_alloc // 2 <= allocs < n_alloc and len(cands) == 1
+                    and cands[0] is not ring[0]):
+                cands = []
             if cands:
                 pending_issue = rng.choice(cands)
         if pending_issue is not None:
@@ -412,7 +433,11 @@ def test_mc_rd_return_ring(request, bpb, cell, mark, byp):
     extra_env = {"DUT": dut_name,
                  "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
-                 "TEST_LEVEL": os.environ.get("TEST_LEVEL", "gate"),
+                 # make sets REG_LEVEL only and this area has no conftest that
+                 # stamps TEST_LEVEL, so REG_LEVEL must win here or every make
+                 # level runs the gate walk (test_mc_bank_timers does the same)
+                 "TEST_LEVEL": (os.environ.get("REG_LEVEL")
+                                or os.environ.get("TEST_LEVEL") or "gate").lower(),
                  "SEED": os.environ.get("SEED", "11"),
                  "RING_BPB": str(bpb)}
     run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,

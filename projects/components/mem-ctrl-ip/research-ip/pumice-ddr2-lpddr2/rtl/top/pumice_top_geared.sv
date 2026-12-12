@@ -110,6 +110,11 @@ module pumice_top_geared
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,  // physical device word (x16 => 16)
     parameter int DRAM_BL              = 8,
     parameter int NUM_ENTRIES     = 16,  // per direction (MC-031)
+    // REC_MAX_BURSTS: the record store's longest record in DRAM bursts
+    // (mc_axi4_rec_plane; MC-043 width ruling 2026-12-11). Longer AXI bursts
+    // are cut into more records, so this only sizes counters. 255 = the
+    // longest burst the host side issues at the shipping geometry.
+    parameter int REC_MAX_BURSTS = 255,
     parameter int N_SRAM_SLOTS    = NUM_ENTRIES,
     parameter int RD_RET_DEPTH    = 32,   // reads in flight (return ring)
     parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
@@ -424,6 +429,7 @@ module pumice_top_geared
         .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH),
         .DRAM_BL               (DRAM_BL),
         .NUM_ENTRIES      (NUM_ENTRIES),
+        .REC_MAX_BURSTS   (REC_MAX_BURSTS),
         .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
         .RD_PER_ID        (RD_PER_ID),

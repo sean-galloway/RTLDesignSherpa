@@ -98,6 +98,16 @@ summary: Stability rules; observers gate commands only, never responses.
   apb4_monitor, apb5_monitor and axi_monitor_reporter shared the wiring
   and were switched to mux mode on 2026-09-10, each with a directed
   three-events-on-consecutive-clocks witness (TASK-086, closed).*
+  When the storage must be block RAM (`MEM_STYLE FIFO_BRAM`, always a
+  registered read), put a small mux-read FIFO after it and pop the RAM
+  only against a credit counter (credits = skid entries not yet claimed,
+  returned when the skid drains). Size the credits to the loop, not to
+  one: pop -> data a clock later -> skid write -> skid `rd_valid` a clock
+  after that is a two-cycle loop, so four credits stream one beat a clock
+  with no combinational path from the consumer's ready into the RAM read.
+  *Case (2026-12-10, memory-controllers MC-043): the record store's read
+  return (`mc_rec_rd_return`), formally checked with a progress property
+  that kills a lost-credit mutant.*
 - **A response channel with no ready forces the REQUESTER to reserve space
   before it launches.** If a protocol's completion cannot be back-pressured
   -- Wishbone terminates with ACK/ERR/RTY and the master has no way to stall

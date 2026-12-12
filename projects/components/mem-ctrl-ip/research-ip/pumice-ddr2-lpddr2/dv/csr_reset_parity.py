@@ -27,7 +27,7 @@ OBS_* registers, +10 writable fields with the 2026-10-07 LPDDR2 calibration
 block, 78 by 2026-11-01 (three added without the count moving), +20 with
 the MON_* Ocelus block that day; 101 by 2026-11-30 with the count left at 98 (three
 more added without it moving), 103 with TIMINGS_RP_AP that day (MC-031). 111 on 2026-12-06 (pumice TASK-063: the seven SCHED_DIR_* fields, and the
-count re-based from 103 to the 104 already listed). DOCUMENTED_FIELD_COUNT below must always
+count re-based from 103 to the 104 already listed). 114 on 2026-12-10 (memory-controllers MC-043: SCHED_FAIR_CFG.streak_en / streak_cap, and the count re-based from 111 to the 112 already listed). DOCUMENTED_FIELD_COUNT below must always
 equal len(FIELDS) --
 bin/tests/test_check_csr_reset_parity.py enforces it, because a count pinned
 anywhere else went stale and red for ten days (BUG-023).
@@ -71,7 +71,7 @@ _JEDEC = ("the JEDEC command-stream checker (dv/tbclasses/pumice_cmd_stream_chec
 # asserts len(FIELDS) == this number; the tripwire only works if the count
 # moves in the SAME commit as the fields. BUG-023: the old floor (>= 70) lived
 # in bin/tests, was never re-based at BUG-020, and was red for ten days.
-DOCUMENTED_FIELD_COUNT = 111
+DOCUMENTED_FIELD_COUNT = 114
 
 _MON_TEST = "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/dv/tbclasses/mc_ocelus_tb.py"  # run by dv/tests/top/test_pumice_ocelus.py
 _MON_ORACLE = "packets land in the programmed windows with the expected types and counts; with a source off, none do"
@@ -275,6 +275,10 @@ FIELDS = {
     "SCHED_DIR_ADAPT.close": dict(ships=0x0, note="the owner closes the other side's open row at once (the 64-column-run fix; 1/2/4 measured worse)"),
     "SCHED_DIR_ADAPT.close_excl": dict(ships=0x0, note="tweak 2 candidate; reset per the TASK-063 measurement"),
     "SCHED_DIR_STARVE.starve": dict(ships=0x200, note="512-cycle starvation bound (FR-FCFS FR_WR_STARVE)"),
+    # ---- memory-controllers MC-043: the MC-037 streak cap, always built on
+    #      the record store; the resets are the Micro Architect's rulings ----
+    "SCHED_FAIR_CFG.streak_en": dict(ships=0x1, note="streak cap on under records (MC-043 ruled Q6)"),
+    "SCHED_FAIR_CFG.streak_cap": dict(ships=0x20, note="32 consecutive column commands per (bank, row) (MC-043 ruled NQ3; tuned in the perf gate)"),
 }
 
 # OBS_ROW_HIT[8] used to appear here as eight sw=rw waivers ("write clears").

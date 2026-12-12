@@ -84,6 +84,7 @@ Don't override. Generated from: $root
 | 0x188|       LP_MR3_OP       |              LPDDR2 MR3 OP Data              |
 | 0x18C|   STORE_STATS_MERGE   |           Store Stats: Write Merges          |
 | 0x190|  STORE_STATS_RD_MERGE |           Store Stats: Read Merges           |
+| 0x1AC|     SCHED_FAIR_CFG    |          Scheduler Fairness (MC-037)         |
 | 0x1B0|   SCHED_BANK_CNT_RD0  |        Scheduler: Per-Bank CAM Entries       |
 | 0x1B4|   SCHED_BANK_CNT_RD1  |        Scheduler: Per-Bank CAM Entries       |
 | 0x1B8|   SCHED_BANK_CNT_RD2  |        Scheduler: Per-Bank CAM Entries       |
@@ -2194,6 +2195,41 @@ op. 0 when RD_MERGE_EN = 0.</p>
 #### VAL field
 
 <p>read merges performed</p>
+
+### SCHED_FAIR_CFG register
+
+- Absolute Address: 0x1AC
+- Base Offset: 0x1AC
+- Size: 0x4
+
+<p>Row-hit streak cap + batch fairness by AXI id. Once one (bank,
+row) has taken streak_cap consecutive column commands while
+records of other AXI ids wait, the waiting records are served
+as a batch before the stream's next column (the batch also ends
+the record lock). Takes effect immediately.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+|  0  | streak_en|  rw  | 0x1 |  — |
+| 7:1 | RSVD_7_1 |   r  | 0x0 |  — |
+| 15:8|streak_cap|  rw  | 0x20|  — |
+|31:16|RSVD_31_16|   r  | 0x0 |  — |
+
+#### streak_en field
+
+<p>streak cap enable</p>
+
+#### RSVD_7_1 field
+
+<p>Reserved</p>
+
+#### streak_cap field
+
+<p>row-hit streak cap, consecutive column commands to one (bank, row) (0 = off)</p>
+
+#### RSVD_31_16 field
+
+<p>Reserved</p>
 
 ### SCHED_BANK_CNT_RD0 register
 

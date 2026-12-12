@@ -89,6 +89,21 @@ equal streaming bandwidth. That is the deliberate research-controller trade.
 
 ## Scheduler shape
 
+**memory-controllers MC-043 package 5 (2026-12-10): pumice is on the RECORD
+STORE, outright.** `pumice_core` builds `mc_axi4_rec_plane` (common-ip) in
+place of `mc_axi4_plane` + `mc_storage_plane`: one CAM record per page chunk
+of an AR / AW (16 per direction), the pooled exact head records, BANK_PICK
+with the record lock (`REC_LOCK`) and the MC-037 streak cap
+(`SCHED_FAIR_CFG`, reset on / 32), per-id read return with tickets taken at
+issue. The parameters that selected the per-entry arbiter, the lagged /
+per-bank stores, combining, snarf and narrow are kept only so instantiations
+elaborate; a value that asks for the retired path is an elaboration
+`$error` (`test_pumice_core_elab_guards.py`). The text below describes the
+pre-record cores and is history until the record store is written up here.
+The live structure is `u_core.u_rec_plane.{u_rd_intake, u_wr_intake,
+u_rd_cam, u_wr_cam, u_rd_ret, u_rd_heads, u_wr_heads}`; `u_axi_plane` /
+`u_store_plane` (and the curated GTKW views naming them) are gone.
+
 Two pick cores behind `pumice_core`'s `SCHED_CORE` parameter (mc_common_pkg
 `MC_SCHED_*`; the tb tops, `pumice_top_geared` and the ddr2_char harness
 forward it; the perf proxy takes `TEST_SCHED_CORE`). **Micro Architect ruling,

@@ -299,8 +299,8 @@ async def _bring_up(dut, page_policy=0, read_latency=0, strict_read=False):
             "refr":    "u_core.u_sched_plane.g_refresh.u_refresh",
             "pgpol":   "u_core.u_sched_plane.g_page_policy.u_page_policy",
             "init":    "u_core.u_sched_plane.g_init.u_init",
-            "camrd":   "u_core.u_store_plane.u_rd_cam",
-            "camwr":   "u_core.u_store_plane.u_wr_cam",
+            "camrd":   "u_core.u_rec_plane.u_rd_cam",
+            "camwr":   "u_core.u_rec_plane.u_wr_cam",
             "dficmd":  "u_core.u_dfi_plane.u_cmd",
             "wrbeat":  "u_core.u_dfi_plane.u_wr",
             "rdalign": "u_core.u_dfi_plane.u_rd",
@@ -435,9 +435,8 @@ async def cocotb_test_pumice_core_bank_mix(dut):
     # the cocotb log is pytest-captured; leave the counts beside the build
     with open("lookup_fires.txt", "w") as fh:
         fh.write(f"columns {cnt['col']} lookup {cnt['lu']}\n")
-    # the store follows SCHED_CORE when not passed (the default since 2026-12-08)
-    if (os.environ.get("HEAD_REC_STORE", "0" if os.environ.get("SCHED_CORE", "1") == "0" else "1") == "1"
-            and int(os.environ.get("CAM_LOOKUP", "1")) & 1):
+    # the record store always builds the head records (MC-043); the lane only with CAM_LOOKUP
+    if int(os.environ.get("CAM_LOOKUP", "1")) & 1:
         assert cnt["lu"] > 0, "vacuity: no column fired from the row-hit CAM lookup"
 
 
@@ -1201,7 +1200,7 @@ async def _pick_trace(dut, start, n, tag=""):
         return
     try:
         pk = dut.u_core.u_sched_plane.g_bank_pick.u_bank_pick
-        cam = dut.u_core.u_store_plane.u_wr_cam
+        cam = dut.u_core.u_rec_plane.u_wr_cam
         sp = dut.u_core.u_sched_plane
     except AttributeError as e:
         dut._log.info("PICK_TRACE: pick core absent (%r)", e)
@@ -1728,17 +1727,21 @@ async def cocotb_test_pumice_core_perf_intake_admit_rate(dut):
     no arm stage and is the control.
     """
     _memory, _slave = await _bring_up(dut, page_policy=1)
-    rd_i = dut.u_core.u_axi_plane.u_rd_intake
-    wr_i = dut.u_core.u_axi_plane.u_wr_intake
+    # memory-controllers MC-043: the record intakes. One record per AR / AW
+    # here (every request is one DRAM burst inside one page), so a record
+    # admit is still one DRAM burst; the read side has no snarf arm stage, so
+    # it is measured exactly as the write control is.
+    rd_i = dut.u_core.u_rec_plane.u_rd_intake
+    wr_i = dut.u_core.u_rec_plane.u_wr_intake
 
     wr_task = cocotb.start_soon(_admit_when_ready(
-        dut, wr_i.aw_push_valid_o, wr_i.aw_push_ready_i, wr_i.aw_push_valid_o))
+        dut, wr_i.rec_valid_o, wr_i.rec_ready_i, wr_i.rec_valid_o))
     await _write_many(dut, [(_mkaddr(b % NUM_BANKS, 0x11, (b // NUM_BANKS) * BL),
                              [0xA5A5_0000 + b] * BL_WORDS) for b in range(256)])
     wr_rate = await with_timeout(wr_task, 20, 'ms')
 
     rd_task = cocotb.start_soon(_admit_when_ready(
-        dut, rd_i.fub_arvalid, rd_i.w_can_admit, rd_i.w_admit))
+        dut, rd_i.rec_valid_o, rd_i.rec_ready_i, rd_i.rec_valid_o))
     await _read_many(dut, [_mkaddr(b % NUM_BANKS, 0x11, (b // NUM_BANKS) * BL)
                            for b in range(256)])
     rd_rate = await with_timeout(rd_task, 20, 'ms')
@@ -2556,77 +2559,31 @@ def test_pumice_core_refresh_credit(request):
 
 
 # FRFCFS research-core cells. The order modes, row/col selectors, access
-# preference and QoS are features of mc_cmd_arb_frfcfs, which the BANK_PICK core
-# does not implement. pumice's default is BANK_PICK on the head-record CAM
-# store since 2026-12-08 (Micro Architect; FR-FCFS was the default 2026-10-22
-# .. 12-08), so the pin is what builds the per-entry arbiter: SCHED_CORE = 0
-# alone does it (HEAD_REC_STORE follows SCHED_CORE).
+# preference and QoS were features of mc_cmd_arb_frfcfs. memory-controllers
+# MC-043 package 5 retired the per-entry arbiter for pumice (pumice is on the
+# record store outright); _FRFCFS stays only for the research-configuration
+# cells below, which skip on the default and no longer elaborate (pumice_core
+# refuses SCHED_CORE 0 and the research knobs).
 _FRFCFS = {"SCHED_CORE": "0"}
 
-
-# The per-entry FR-FCFS arbiter on the basic core cells: they ran on it by
-# default until 2026-12-08, and it stays selectable, so it keeps this cover.
-@pytest.mark.parametrize("testcase", ["cocotb_test_pumice_core_dfi", "cocotb_test_pumice_core_close",
-                                      "cocotb_test_pumice_core_waw", "cocotb_test_pumice_core_b2b",
-                                      "cocotb_test_pumice_core_refresh_collide",
-                                      "cocotb_test_pumice_core_refresh_credit"])
-def test_pumice_core_frfcfs(request, testcase):
-    _run(request, testcase, params_over=_FRFCFS, tag_sfx="_frfcfs")
-
-
-# BANK_PICK cells (memory-controllers MC-034): the per-bank core with the row
-# lane and every MC-034 knob on (hit-first records, the armed and sibling-held
-# auto-precharge, the row-fire stale mask, read priority), the command-history
-# scoreboard armed, on the store WITHOUT head records (HEAD_REC_STORE pinned 0:
-# it follows SCHED_CORE since 2026-12-08, and these cells are the plain
-# BANK_PICK cover).
-# Not fixed_open: its arm A runs under the build policy, where BANK_PICK's
-# exact close-on-drain auto-precharges the test row, and arm B reopens that
-# same row -- so the page policy marks the bank keep-open ("we closed a row
-# we needed", mc_page_policy r_keep_open) and correctly never times it out.
-# The cell is written around FR-FCFS, which does not close in arm A; plain
-# BANK_PICK fails it the same way, without any MC-034 knob.
-_BANK_MC034 = {"SCHED_CORE": "1", "HEAD_REC_STORE": "0", "DUAL_ISSUE": "1", "BANK_MC034": "1", "CMD_HISTORY_EN": "1"}
-
-
-@pytest.mark.parametrize("testcase", ["cocotb_test_pumice_core_dfi", "cocotb_test_pumice_core_close",
-                                      "cocotb_test_pumice_core_waw", "cocotb_test_pumice_core_b2b",
-                                      "cocotb_test_pumice_core_refresh_collide"])
-def test_pumice_core_bank_mc034(request, testcase):
-    _run(request, testcase, params_over=_BANK_MC034, tag_sfx="_bank_mc034")
-
-
-# The per-bank CAM store (memory-controllers MC-034 step 2): BANK_PICK with the
-# MC-034 knobs on per-bank CAMs of 4 slots, the command-history scoreboard
-# armed. Depth 4 is the shallow end the Micro Architect asked to measure: an 8-beat
-# burst then fills its bank's CAM half way, so per-bank admission holds the
-# AW / AR channel on every such burst -- the case the depth costs.
-_BANK_CAM = {**_BANK_MC034, "BANK_CAM_DEPTH": "4"}
-
-
-@pytest.mark.parametrize("testcase", ["cocotb_test_pumice_core_dfi", "cocotb_test_pumice_core_close",
-                                      "cocotb_test_pumice_core_waw", "cocotb_test_pumice_core_b2b",
-                                      "cocotb_test_pumice_core_refresh_collide",
-                                      "cocotb_test_pumice_core_refresh_credit"])
-def test_pumice_core_bank_cam(request, testcase):
-    _run(request, testcase, params_over=_BANK_CAM, tag_sfx="_bank_cam")
-
-
-# The head-record CAM store (pumice TASK-063): HEAD_REC_STORE forces BANK_PICK
-# with the MC-034 knobs, exact per-bank records off flops and the MC_LU_ROW_HIT
-# CAM lookup (FR-FCFS inside a bank); the command-history scoreboard armed.
-# "head_rec": the pooled CAM store with EXACT records (no pop shadow; pinned:
-# the default is the lagged records since 2026-12-08).
-# "head_rec_bank_cam": the per-bank CAM store of 4 slots (lagged records and a
-# lagged lookup lane: the pick core's lookup shadow keeps the fired entry from
-# issuing twice -- a double column breaks the read-back data compare).
-# "head_rec_nolu": the store without lookups (CAM_LOOKUP 0, the ablation).
-_HEAD_REC = {"HEAD_REC_STORE": "1", "HEAD_REC_EXACT": "1", "DUAL_ISSUE": "1", "CMD_HISTORY_EN": "1"}
+# MC-043 package 5: the per-entry FR-FCFS cells (test_pumice_core_frfcfs), the
+# plain-BANK_PICK cells without head records (test_pumice_core_bank_mc034,
+# HEAD_REC_STORE 0), the per-bank CAM store cells (test_pumice_core_bank_cam)
+# and the lagged / banked head-record cells all built a store or core that is
+# retired for pumice (ruled Q5 / Q12 / Q13). Their testcases run on the
+# record store below, with the same knobs those cells armed (the row lane and
+# the command-history scoreboard), so the cover moves rather than goes:
+#   rec       : the record store, row lane + history scoreboard (was head_rec,
+#               bank_mc034, bank_cam, frfcfs)
+#   rec_nolu  : the same without the row-hit lookup lane (CAM_LOOKUP 0, the
+#               ablation; was head_rec_nolu)
+#   rec_pool32: the write data pool at 32 slots (N_SRAM_SLOTS is kept as a
+#               parameter for the perf gate's 32-slot cell, ruled NQ5)
+_REC = {"DUAL_ISSUE": "1", "CMD_HISTORY_EN": "1"}
 _HEAD_REC_CELLS = {
-    "head_rec":          _HEAD_REC,
-    "head_rec_bank_cam": {**_HEAD_REC, "BANK_CAM_DEPTH": "4"},
-    "head_rec_nolu":     {**_HEAD_REC, "CAM_LOOKUP": "0"},
-    "head_rec_lag":      {**_HEAD_REC, "HEAD_REC_EXACT": "0"},
+    "rec":        _REC,
+    "rec_nolu":   {**_REC, "CAM_LOOKUP": "0"},
+    "rec_pool32": {**_REC, "N_SRAM_SLOTS": "32"},
 }
 
 

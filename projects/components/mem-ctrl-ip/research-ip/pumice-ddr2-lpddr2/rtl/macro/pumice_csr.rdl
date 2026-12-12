@@ -1087,6 +1087,27 @@ addrmap pumice_csr {
     } SCHED_DIR_STARVE @ 0x1D4;
 
     //=========================================================================
+    // Row-hit streak cap with AXI-id batch fairness (memory-controllers
+    // MC-037; scoria's SCHED_FAIR_CFG at the same address, without its BC4
+    // mode). Always built on the record store (MC-043, ruled Q6): with no
+    // burst cap a record streams to the end of its page chunk, and this cap
+    // is the only bound inside a page. Reset values are the Micro
+    // Architect's rulings (on, cap 32, NQ3). Config: false-path eligible.
+    //=========================================================================
+    reg {
+        name = "Scheduler Fairness (MC-037)";
+        desc = "Row-hit streak cap + batch fairness by AXI id. Once one (bank,
+                row) has taken streak_cap consecutive column commands while
+                records of other AXI ids wait, the waiting records are served
+                as a batch before the stream's next column (the batch also ends
+                the record lock). Takes effect immediately.";
+        field { sw = rw; hw = r; desc = "streak cap enable"; } streak_en[0:0] = 1'b1;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_7_1[7:1] = 7'h0;
+        field { sw = rw; hw = r; desc = "row-hit streak cap, consecutive column commands to one (bank, row) (0 = off)"; } streak_cap[15:8] = 8'd32;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_16[31:16] = 16'h0;
+    } SCHED_FAIR_CFG @ 0x1AC;
+
+    //=========================================================================
     // Ocelus observability (mc_ocelus_plane, HAS_MON). The same block at the
     // same addresses on granite and pumice. Lite monitors on the AXI port and
     // mc_monlite on internal events write 128-bit packets to memory over the

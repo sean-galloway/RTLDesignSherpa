@@ -128,6 +128,29 @@
 //   At power-up nothing is open and nothing is queued, so both are no-ops
 //   there. The init sequencer (mc_xddr3_init_sequencer RESTART_QUIESCE) holds
 //   RESET# until every bank is closed. 0 = bit-identical (formal equiv).
+//
+//   RECORD LOCK (REC_LOCK, memory-controllers MC-043; design
+//   common-ip/docs/mc_record_store.md section 5). On the record store a
+//   candidate is a RECORD: the part of one AR / AW in one page chunk, issued
+//   one burst per column and stepped in place (it pops only at its last
+//   burst). Round 10 measured the pick handing out columns one at a time,
+//   alternating pairs (search past the fired pair, :w_rotor_eff), about 6 500
+//   single-column runs against the per-entry arbiter's 1 240 eight-column
+//   runs. With the lock a record streams:
+//     * the next search starts AT the pair whose record keeps going (the
+//       registered r_lk_* below, decided at the fire from the record's left);
+//     * the COL -> COL speculation fires for that record whatever else
+//       requests, so one record issues one column per cycle at tCCD 1;
+//     * the row lane keeps opening other banks' rows beside those columns;
+//     * a column needs the record's COLOK (the read CAM's same-id gate); a
+//       gated record is still a row candidate (ACT / PRE);
+//     * no column of a record with a burst behind it carries auto-precharge,
+//       under any page policy.
+//   The lock ends at the record's last burst, the direction batch cap (when
+//   the other direction has a column), an aged request elsewhere, refresh /
+//   maintenance, and the MC-037 streak cap (rec_lock_brk_i). Another pair's
+//   column therefore waits at most min(the record's remaining run, fair_cap,
+//   batch cap) columns plus the pipe.
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
@@ -306,6 +329,16 @@ module mc_cmd_arb_bank
     // dir_adapt_en_i = 0 runs the register as before. Every term is a flop or
     // a registered compare. 0 = not built, bit-identical.
     parameter bit DIR_ADAPT = 1'b0,
+    // REC_LOCK (memory-controllers MC-043, the record store; see "RECORD
+    // LOCK" in the header): the candidates are RECORDS (mc_bank_head_records
+    // RECORD), whose per-slot facts arrive on rd/wr_slot_x_i (the CAM's
+    // flops, mc_common_pkg MC_HX_*) and are read by the candidate's slot. A record streams: after a column of a record
+    // with more bursts the next search starts at the SAME pair, the COL -> COL
+    // speculation fires for it whatever else requests, a column needs the
+    // record's COLOK (the read same-id gate) and no column with MORE carries
+    // auto-precharge. Needs EXACT_REC. 0 = not built, bit-identical (the
+    // extension inputs and rec_lock_brk_i are unread).
+    parameter bit REC_LOCK = 1'b0,
 
     parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -353,6 +386,14 @@ module mc_cmd_arb_bank
     input  wire logic                 dir_close_excl_i = 1'b0, // ... and only while it has no column request in any bank
     input  wire logic [7:0]           dir_t_rtw_i    = '0,   // turnaround costs: leaving reads ...
     input  wire logic [7:0]           dir_t_wtr_i    = '0,   // ... and leaving writes
+    // ---- REC_LOCK: the record CAMs' per-slot facts, flops (mc_common_pkg
+    //      MC_HX_*: left > 1, left > 2, the read same-id gate open; a write
+    //      CAM ties COLOK 1), read like the payload, by the candidate's slot;
+    //      and the streak-cap break (mc_scheduler_plane: its MC-037 block
+    //      changes at the next edge) ----
+    input  wire logic [NUM_ENTRIES-1:0][MC_HX_W-1:0] rd_slot_x_i = '0,
+    input  wire logic [NUM_ENTRIES-1:0][MC_HX_W-1:0] wr_slot_x_i = '0,
+    input  wire logic                 rec_lock_brk_i = 1'b0,
     // ---- command payload by slot (2026-10-24) -----------------------------
     // The records name a slot; the row and column of the command come from
     // the backend's slot fields through ONE lookup per direction here, not
@@ -566,8 +607,14 @@ module mc_cmd_arb_bank
             w_cand_lu[p] = 1'b0;
             // MC_LU_ROW_HIT: the younger row hit when the head is no hit
             // (r_shadow is constant 0 on an EXACT_REC build)
+            // REC_LOCK (MC-043 review finding 2): a same-id-gated hit head
+            // requests nothing (w_cok), so it must not hide the lane; the
+            // record's gated hint lets the lane past it (w_cok stays the
+            // authority: a stale hint costs at most one pick). Folds away
+            // without REC_LOCK.
             if (LU_ROW_HIT && w_rech[p].vld && !r_shadow[p]
-                && !(w_rec1[p].vld && (w_rec1[p].hit || w_rec1[p].age_exceed))) begin
+                && !(w_rec1[p].vld && ((w_rec1[p].hit && !(REC_LOCK && w_rec1[p].gated))
+                                       || w_rec1[p].age_exceed))) begin
                 w_cand[p]    = w_rech[p];
                 w_cand_lu[p] = 1'b1;
             end
@@ -587,6 +634,56 @@ module mc_cmd_arb_bank
             w_hit [p] = w_cand[p].vld && w_cand[p].hit;
         end
     end
+
+    // ---- REC_LOCK: each pair's candidate record's per-slot facts ------------
+    // The CAM's flops at the candidate's slot (a record is registered with
+    // its post-edge slot and the CAM's flops move at the same edge, so this is
+    // the record's state now, exact). One slot lookup per pair, in parallel
+    // with w_cand's other fields. w_cmore: the candidate has bursts after its
+    // next one; w_cmore2: ... and after the one behind it; w_cok: a column
+    // candidate (the read same-id gate open). Constant (0 / 0 / 1) without
+    // REC_LOCK.
+    // w_cgs: the decode's column permission, COLOK or the read CAM's
+    // gate-soon hint (MC-043 fix round, round 11 cause 2): a same-id-gated
+    // successor requests its column the cycle before its gate opens, so it
+    // follows its predecessor's last burst at tCCD. Only the decode reads
+    // it; the fire (w_class_ok) and the lock (w_lk_spec) keep w_cok.
+    logic [NPAIR-1:0] w_cmore, w_cmore2, w_cok, w_cgs;
+    // w_lane_held: the pair's candidate is the row-hit lane's, taken past a
+    // gated HIT head (the review finding 2 bypass) -- so an older record of
+    // the bank waits on this very row. Such a column never auto-precharges:
+    // the lane record's behind_same_row counts only YOUNGER records, and an
+    // AP closed the row under the older one, which re-opened it (pumice
+    // test_pumice_top_perf seeds 27 / 35, MC-043 fix round). 0 without
+    // REC_LOCK.
+    logic [NPAIR-1:0] w_lane_held;
+    always_comb
+        for (int p = 0; p < NPAIR; p++)
+            w_lane_held[p] = REC_LOCK && w_cand_lu[p] && w_rec1[p].vld && w_rec1[p].hit;
+    generate if (REC_LOCK) begin : g_rec_x
+        if (!EXACT_REC) begin : g_bad_rec_lock
+            $error("mc_cmd_arb_bank: REC_LOCK needs EXACT_REC (the record store's exact records)");
+        end
+        // MC-043 timing round 1: from the candidate RECORD (its post-edge
+        // gated / more / more2 / gsoon flops, mc_bank_head_records RECORD),
+        // not by slot from the CAM: the 16-way slot lookup sat between the
+        // record select and the fire's class check. Same values: the record
+        // and the CAM's flops describe the same post-edge state.
+        always_comb
+            for (int p = 0; p < NPAIR; p++) begin
+                w_cmore [p] = w_cand[p].more;
+                w_cmore2[p] = w_cand[p].more2;
+                w_cok   [p] = !w_cand[p].gated;
+                w_cgs   [p] = !w_cand[p].gated || w_cand[p].gsoon;
+            end
+        wire _unused_slot_x = &{1'b0, rd_slot_x_i, wr_slot_x_i};
+    end else begin : g_no_rec_x
+        assign w_cmore  = '0;
+        assign w_cmore2 = '0;
+        assign w_cok    = '1;
+        assign w_cgs    = '1;
+        wire _unused_rec_x = &{1'b0, rd_slot_x_i, wr_slot_x_i, rec_lock_brk_i};
+    end endgenerate
 
     // ======================================================================
     // tRFC / tZQCS recovery counters and the refresh demand blocks
@@ -727,6 +824,7 @@ module mc_cmd_arb_bank
     // Stage 1: per-pair decode -> registered request / class
     // ======================================================================
     logic [NPAIR-1:0] r_req, r_aged;
+    logic [NPAIR-1:0] r_oact;            // REC_LOCK: the oldest read record's ACT request (row tie-break)
     cls_e             r_cls [NPAIR];
     logic [NPAIR-1:0] r_is_col;          // r_cls == CL_COL, registered with it (MC-011: the compare was a level on every request bit)
     // the direction register (loaded below with the winner); declared here
@@ -741,6 +839,7 @@ module mc_cmd_arb_bank
         if (`RST_ASSERTED(aresetn)) begin
             r_req    <= '0;
             r_aged   <= '0;
+            r_oact   <= '0;
             r_is_col <= '0;
             for (int p = 0; p < NPAIR; p++) r_cls[p] <= CL_NONE;
         end else begin
@@ -758,7 +857,11 @@ module mc_cmd_arb_bank
                         // the rate-matched commit predicate, halved the
                         // single-beat write stream (board geometry, 1 commit
                         // per 2 cycles).
-                        if (bank_rdwr_ready_la_i[RK0][pb]) begin
+                        // REC_LOCK: a same-id-gated read record is no column
+                        // candidate (and, a hit, wants no row command either)
+                        // until its gate opens -- or opens soon (w_cgs: the
+                        // fire re-checks the gate itself)
+                        if (bank_rdwr_ready_la_i[RK0][pb] && w_cgs[p]) begin
                             req = 1'b1; cls = CL_COL;
                         end
                     end else if (bank_row_active_i[RK0][pb]) begin
@@ -798,6 +901,16 @@ module mc_cmd_arb_bank
                 r_cls   [p] <= cls;
                 r_is_col[p] <= (cls == CL_COL);
                 r_aged  [p] <= req && w_cand[p].age_exceed;
+                // REC_LOCK: the oldest live read record's ACT leads the row
+                // tie-break (first-come among equals; MC-043 REF recovery:
+                // after a REF every bank's ACT asks at once and the rotor
+                // handed the ACTs to younger, same-id-gated records first --
+                // 327 of them ahead of the chain head on defaults
+                // col_major_interleaved_bl16). Row set and lane pick only:
+                // the class order, the column sets and the record lock's
+                // aged break are untouched.
+                r_oact  [p] <= REC_LOCK && !p[0] && req && (cls == CL_ACT)
+                               && rd_slot_x_i[PTRW'(w_cand[p].slot)][MC_HX_OLDEST];
             end
         end
     )
@@ -834,6 +947,7 @@ module mc_cmd_arb_bank
 
     // next-op hint from the fire stage (one-cycle pulse)
     logic             r_hint_vld;
+    logic             r_hint_weak;   // REC_LOCK: a column hint for a same-id-gated record
     logic [PAIRW-1:0] r_hint_pair;
     cls_e             r_hint_cls;
 
@@ -873,6 +987,7 @@ module mc_cmd_arb_bank
     logic         w_other_req;               // some pair other than the winner is requesting
 
     logic [NPAIR-1:0] w_req_ok, w_req_col, w_req_col_dir, w_req_row, w_req_aged;
+    logic [NPAIR-1:0] w_req_aged_row;    // the row sets' tie-break: aged, or the oldest read record's ACT
     logic [NPAIR-1:0] w_sel, w_below_mask, w_hint_vec;
     logic             w_sel_is_hint;
     logic [NPAIR-1:0] w_pick_onehot;
@@ -931,7 +1046,17 @@ module mc_cmd_arb_bank
     // 1-3's first, +20 cycles on the return ring. A rotor that only moved on
     // a fire re-picked the fired pair in the fire cycle, before anything
     // registered could mask it.)
-    assign w_rotor_eff = w_win_vld ? (w_win_pair + PAIRW'(1)) : r_rotor;
+    // REC_LOCK: the RECORD LOCK (see the header). r_win_lock is a register
+    // loaded WITH the winner, decided a cycle ahead (registered form,
+    // mc_record_store.md section 9 timing item 1): "the held winner is a
+    // column of a record that has a burst after it". The lock adds one 2:1
+    // mux with a FLOP select at the root of this cone: the search starts at
+    // the winner's pair instead of past it.
+    logic             r_win_lock;
+    logic             w_lk_spec;     // the held winner's record keeps its stream (driven below)
+    assign w_rotor_eff = w_win_vld ? (((REC_LOCK && r_win_lock) ? w_win_pair
+                                                                : (w_win_pair + PAIRW'(1))))
+                                   : r_rotor;
     // the write sink's room, registers only (see the port note)
     logic w_wr_sink_ok;
     assign w_wr_sink_ok = wr_commit_ready_now_i;
@@ -1013,10 +1138,19 @@ module mc_cmd_arb_bank
             automatic logic sink_ok = !r_is_col[p]
                                    || (p[0] ? w_wr_sink_ok : rd_issue_ready_i);
             w_req_ok     [p] = r_req[p] && sink_ok && !w_self_stale[p];
-            w_req_col    [p] = w_req_ok[p] && r_is_col[p];
+            // REC_LOCK (MC-043 multi-id failed picks): a column request is the
+            // decode's, for the record the pair held two cycles ago; it stands
+            // only while the pair's CURRENT candidate may take a column (gate
+            // open, or opening soon: w_cgs). After a record switch onto a
+            // still-gated record the leftover request won the select and failed
+            // COLOK at the fire with an open column waiting
+            // (bank_interleave col_major_interleaved_bl8_multiid: 919 of 1,209
+            // failed picks). The fire still re-checks COLOK.
+            w_req_col    [p] = w_req_ok[p] && r_is_col[p] && (!REC_LOCK || w_cgs[p]);
             w_req_col_dir[p] = w_req_col[p] && (p[0] == r_dir);
             w_req_row    [p] = w_req_ok[p] && !r_is_col[p];
             w_req_aged   [p] = w_req_ok[p] && r_aged[p];
+            w_req_aged_row[p] = w_req_ok[p] && (r_aged[p] || r_oact[p]);
         end
         w_rd_row_any = 1'b0; w_wr_row_any = 1'b0;
         for (int b = 0; b < NUM_BANKS; b++) begin
@@ -1112,6 +1246,10 @@ module mc_cmd_arb_bank
         w_hint_is_col = (r_hint_cls == CL_COL);
         w_hint_ok     = r_hint_vld && (!w_hint_is_col
                                        || (r_hint_pair[0] ? w_wr_sink_ok : rd_issue_ready_i))
+                        // REC_LOCK: a gated record's column hint does not
+                        // outrank another pair's column request
+                        && !(w_hint_is_col && r_hint_weak
+                             && |(w_req_col_dir & ~(NPAIR'(1) << r_hint_pair)))
                         // the short-hop hint (PRE -> ACT -> COL on one pair)
                         // yields at the batch cap when the other direction
                         // is waiting; it would otherwise chain one
@@ -1154,7 +1292,7 @@ module mc_cmd_arb_bank
         for (int p = 0; p < NPAIR; p++) w_below_mask[p] = (PAIRW'(p) < w_rotor_eff);
         w_oh_cdir = rr_onehot(w_req_col_dir,  w_req_aged, w_below_mask);
         w_oh_col  = rr_onehot(w_req_col,      w_req_aged, w_below_mask);
-        w_oh_row  = rr_onehot(w_req_row_pref, w_req_aged, w_below_mask);
+        w_oh_row  = rr_onehot(w_req_row_pref, w_req_aged_row, w_below_mask);
         // DUAL_ISSUE: a row request that can ride the lane does not take the
         // column's slot -- the select behaves as it does after a row command
         // (columns first). One that cannot ride still takes the slot below.
@@ -1239,7 +1377,7 @@ module mc_cmd_arb_bank
             SRC_HINT: w_sel_is_hint = 1'b1;
             SRC_CDIR: w_sel_is_hint = (age_refine(w_req_col_dir,  w_req_aged) == w_hint_vec);
             SRC_COL:  w_sel_is_hint = (age_refine(w_req_col,      w_req_aged) == w_hint_vec);
-            SRC_ROW:  w_sel_is_hint = (age_refine(w_req_row_pref, w_req_aged) == w_hint_vec);
+            SRC_ROW:  w_sel_is_hint = (age_refine(w_req_row_pref, w_req_aged_row) == w_hint_vec);
             default:  w_sel_is_hint = 1'b0;
         endcase
         if (w_hint_ok && w_sel_is_hint) w_pick_cls = r_hint_cls;
@@ -1253,7 +1391,7 @@ module mc_cmd_arb_bank
         w_win_bempty    = w_sel_cand.behind_empty;
         w_win_hit       = w_sel_cand.hit;
         w_other_req     = |(w_req_ok & ~(NPAIR'(1) << w_win_pair));
-        w_win_ap_policy = ap_mode_en_i ? ((ap_close_i[BKW'(w_win_pair >> 1)]
+        w_win_ap_policy = !w_cmore[w_win_pair] && !w_lane_held[w_win_pair] && (ap_mode_en_i ? ((ap_close_i[BKW'(w_win_pair >> 1)]
                                            && !(k_ap_sibling_hold && (w_win_bsr || w_hit[w_win_pair ^ 1])))
                                           || (k_ap_drain_armed && k_close_on_drain
                                               && drain_close_ok_i[BKW'(w_win_pair >> 1)]
@@ -1263,7 +1401,7 @@ module mc_cmd_arb_bank
                            || (k_close_on_drain && !w_win_bsr
                                && (!DRAIN_CLOSE_ARMED || drain_close_ok_i[BKW'(w_win_pair >> 1)])
                                && !(ap_conflict_only_i && w_win_bempty
-                                    && !drain_close_ok_i[BKW'(w_win_pair >> 1)])));
+                                    && !drain_close_ok_i[BKW'(w_win_pair >> 1)]))));
         // Only when the current winner CAN be accepted now as far as the
         // registered facts go (sink room): a column blocked by a full return
         // ring or drain queue must not be followed by a speculated PRE, which
@@ -1272,18 +1410,36 @@ module mc_cmd_arb_bank
         w_spec_cls = CL_NONE;
         if ((LA > 0) && w_win_vld
             && ((w_win_cls != CL_COL) || (w_win_pair[0] ? w_wr_sink_ok : rd_issue_ready_i))) begin
-            if ((w_win_cls == CL_ACT) && (t_rcd_i <= 8'(LA_SHORT))) begin
+            // ACT -> COL and PRE -> ACT: never under REC_LOCK (MC-043, the
+            // no-speculation ruling). Measured dead on the whole char suite
+            // (285 cells cycle-identical with and without: tRCD and tRP are
+            // 2 clocks at 75 MHz, above LA_SHORT = 1); the decode requests
+            // the next command itself. REC_LOCK = 0 keeps both.
+            if (!REC_LOCK && (w_win_cls == CL_ACT) && (t_rcd_i <= 8'(LA_SHORT))) begin
                 w_spec_vld = 1'b1; w_spec_cls = CL_COL;
-            end else if ((w_win_cls == CL_PRE) && (t_rp_i <= 8'(LA_SHORT))) begin
+            end else if (!REC_LOCK && (w_win_cls == CL_PRE) && (t_rp_i <= 8'(LA_SHORT))) begin
                 w_spec_vld = 1'b1; w_spec_cls = CL_ACT;
-            end else if ((w_win_cls == CL_COL) && !w_win_ap_policy
+            // last COL -> PRE: never under REC_LOCK (MC-043, the Micro
+            // Architect's no-speculation ruling for the record uarch). The
+            // speculated PRE took the MAIN slot the cycle after the column,
+            // ahead of the columns waiting there (defaults
+            // col_major_interleaved_bl8: 214 such PREs, every one with a
+            // column available). Under the records the PRE is the decode's
+            // own request once the bank's head record is a miss, and it rides
+            // the row lane beside a column like any row command. REC_LOCK = 0
+            // keeps it (bit-identical to the per-burst cores).
+            end else if (!REC_LOCK && (w_win_cls == CL_COL) && !w_win_ap_policy
                          && !w_win_bsr && !w_win_bempty
                          && !w_hit[w_win_pair ^ 1]
                          && ((w_win_pair[0] ? t_wr_i : t_rtp_i) <= 8'(LA_SHORT))) begin
                 w_spec_vld = 1'b1; w_spec_cls = CL_PRE;
             end else if ((w_win_cls == CL_COL) && w_win_bsr && w_win_hit
+                         // REC_LOCK: only a column that can fire (its gate
+                         // open): a gate-soon winner whose gate stayed shut
+                         // was re-speculated forever (bound test, SEED 34418)
+                         && w_cok[w_win_pair]
                          && !w_win_ap_policy
-                         && (t_ccd_i <= 8'(LA_SHORT)) && !w_other_req) begin
+                         && (t_ccd_i <= 8'(LA_SHORT)) && (!w_other_req || w_lk_spec)) begin
                 // COL -> COL on the same row, same pair, when nobody else is
                 // asking: covers the cycle in which the record's hit is still
                 // stale after the ACT (decode cannot request yet) and the
@@ -1366,12 +1522,21 @@ module mc_cmd_arb_bank
     // ---- maintenance / refresh / init override (verbatim from mc_bank_sched)
     logic w_any_active, w_rfsh_pre_found;
     logic [BKW-1:0] w_rfsh_pre_bank;
+    // REC_LOCK, the refresh drain (MC-043 col_major_interleaved read loss):
+    // banks this refresh episode's override PREs have closed, or the one the
+    // registered override PRE is closing now. The drain search and the
+    // "any bank open" test skip them: the registered row image lags a PRE by
+    // a cycle, so the search re-found the bank it had just closed and the
+    // drain spent ~3 cycles per bank (25 per REF with the record store's 8
+    // pre-opened rows, against i29's 5 with 2.4). Driven in g_ovr_reg; '0
+    // without REC_LOCK.
+    logic [NUM_BANKS-1:0] w_drn_excl;
     always_comb begin
-        w_any_active     = |r_row_act[RK0];
+        w_any_active     = |(r_row_act[RK0] & ~w_drn_excl);
         w_rfsh_pre_found = 1'b0;
         w_rfsh_pre_bank  = '0;
         for (int j = NUM_BANKS-1; j >= 0; j--)
-            if (r_row_act[RK0][j] && r_pre_rdy[RK0][j]) begin
+            if (r_row_act[RK0][j] && r_pre_rdy[RK0][j] && !w_drn_excl[j]) begin
                 w_rfsh_pre_found = 1'b1;
                 w_rfsh_pre_bank  = BKW'(j);
             end
@@ -1411,65 +1576,166 @@ module mc_cmd_arb_bank
                        && !(r_actfire0 && (r_actfire0_bank == refresh_bank_i));
     assign w_maint_safe = w_all_act_ready && !w_rfc_busy && !w_zq_busy && !maint_busy_i;
 
-    logic        w_ovr_vld;
-    dram_op_e    w_ovr_op;
-    logic [BKW-1:0] w_ovr_bank;
-    logic [ROW_WIDTH-1:0] w_ovr_row;
-    logic [COL_WIDTH-1:0] w_ovr_col;
+    logic        c_ovr_vld;
+    dram_op_e    c_ovr_op;
+    logic [BKW-1:0] c_ovr_bank;
+    logic [ROW_WIDTH-1:0] c_ovr_row;
+    logic [COL_WIDTH-1:0] c_ovr_col;
     always_comb begin
-        w_ovr_vld  = 1'b0;
-        w_ovr_op   = OP_NOP;
-        w_ovr_bank = '0;
-        w_ovr_row  = '0;
-        w_ovr_col  = '0;
+        c_ovr_vld  = 1'b0;
+        c_ovr_op   = OP_NOP;
+        c_ovr_bank = '0;
+        c_ovr_row  = '0;
+        c_ovr_col  = '0;
         if (!init_done_i) begin
             if (init_cmd_valid_i) begin
-                w_ovr_vld  = 1'b1;
-                w_ovr_op   = init_cmd_op_i;
-                w_ovr_bank = init_cmd_bank_i;
-                w_ovr_row  = init_cmd_row_i;
+                c_ovr_vld  = 1'b1;
+                c_ovr_op   = init_cmd_op_i;
+                c_ovr_bank = init_cmd_bank_i;
+                c_ovr_row  = init_cmd_row_i;
             end else if (w_rq_en && w_rfsh_pre_found && !w_rank_busy) begin
                 // restart quiesce: close the open banks (the refresh drain's
                 // pick: an open bank whose registered pre-ready is up; the
-                // fire re-checks the live one, w_ovr_safe)
-                w_ovr_vld  = 1'b1;
-                w_ovr_op   = OP_PRE;
-                w_ovr_bank = w_rfsh_pre_bank;
+                // fire re-checks the live one, c_ovr_safe)
+                c_ovr_vld  = 1'b1;
+                c_ovr_op   = OP_PRE;
+                c_ovr_bank = w_rfsh_pre_bank;
             end
         end else if (refresh_req_i || refresh_drain_i) begin
             if (refresh_kind_i) begin
                 if (r_row_act[RK0][refresh_bank_i]) begin
                     if (r_pre_rdy[RK0][refresh_bank_i]) begin
-                        w_ovr_vld  = 1'b1;
-                        w_ovr_op   = OP_PRE;
-                        w_ovr_bank = refresh_bank_i;
+                        c_ovr_vld  = 1'b1;
+                        c_ovr_op   = OP_PRE;
+                        c_ovr_bank = refresh_bank_i;
                     end
                 end else if (w_refpb_safe) begin
-                    w_ovr_vld  = 1'b1;
-                    w_ovr_op   = OP_REFPB;
-                    w_ovr_bank = refresh_bank_i;
+                    c_ovr_vld  = 1'b1;
+                    c_ovr_op   = OP_REFPB;
+                    c_ovr_bank = refresh_bank_i;
                 end
             end else if (w_any_active) begin
                 if (w_rfsh_pre_found) begin
-                    w_ovr_vld  = 1'b1;
-                    w_ovr_op   = OP_PRE;
-                    w_ovr_bank = w_rfsh_pre_bank;
+                    c_ovr_vld  = 1'b1;
+                    c_ovr_op   = OP_PRE;
+                    c_ovr_bank = w_rfsh_pre_bank;
                 end
             end else if (w_ref_safe) begin
-                w_ovr_vld = 1'b1;
-                w_ovr_op  = OP_REF;
+                c_ovr_vld = 1'b1;
+                c_ovr_op  = OP_REF;
             end
         end else if (HAS_ZQ && zq_req_i && w_maint_safe) begin
-            w_ovr_vld = 1'b1;
-            w_ovr_op  = OP_ZQCS;
+            c_ovr_vld = 1'b1;
+            c_ovr_op  = OP_ZQCS;
         end else if (maint_req_i && w_maint_safe) begin
-            w_ovr_vld  = 1'b1;
-            w_ovr_op   = maint_op_i;
-            w_ovr_bank = maint_bank_i;
-            w_ovr_row  = maint_row_i;
-            w_ovr_col  = maint_col_i;
+            c_ovr_vld  = 1'b1;
+            c_ovr_op   = maint_op_i;
+            c_ovr_bank = maint_bank_i;
+            c_ovr_row  = maint_row_i;
+            c_ovr_col  = maint_col_i;
         end
     end
+
+    // ---- the override the fire stage serves (MC-043 timing round 5) -------
+    // REC_LOCK: the refresh / ZQ / maintenance / restart-quiesce override is
+    // decided a cycle AHEAD (c_ovr_* above, registered into r_ovr_*) and the
+    // fire stage serves the register, re-checking only its LIVE safety
+    // (w_ovr_safe: the bank still open and pre-ready for a PRE, every bank
+    // activate-ready and no ACT in flight for a REF, the bank for a REFPB,
+    // w_maint_safe for ZQ / maintenance). The refresh-bank muxes, the
+    // open-bank search and the request priority leave the fire cone, which
+    // ends in the record store's issue-version select. Cost: an override
+    // fires one cycle after its condition holds, and the candidate formed in
+    // the cycle an override fires is dropped (it saw the pre-fire state), so
+    // back-to-back overrides (the refresh drain's PREs, PRE -> REF) are one
+    // cycle further apart. A registered override that is no longer safe
+    // holds the slot for that cycle (no demand fire), as an unsafe PRE
+    // already did. The init sequencer's own commands stay combinational
+    // (init_cmd_valid_i, its handshake is the fire). 0 = the combinational
+    // override, bit for bit.
+    typedef enum logic [2:0] {OK_NONE, OK_PRE, OK_REF, OK_REFPB, OK_ZQ, OK_MAINT} ovr_kind_e;
+    logic           w_fire;          // the command fire (driven in the fire stage below)
+    logic           w_ovr_vld;
+    dram_op_e       w_ovr_op;
+    logic [BKW-1:0] w_ovr_bank;
+    logic [ROW_WIDTH-1:0] w_ovr_row;
+    logic [COL_WIDTH-1:0] w_ovr_col;
+    logic           w_ovr_reg;       // the override this cycle is the registered one (REC_LOCK)
+    ovr_kind_e      r_ovr_kind;
+    generate if (REC_LOCK) begin : g_ovr_reg
+        logic                 r_ovr_vld;
+        dram_op_e             r_ovr_op;
+        logic [BKW-1:0]       r_ovr_bank;
+        logic [ROW_WIDTH-1:0] r_ovr_row;
+        logic [COL_WIDTH-1:0] r_ovr_col;
+        logic                 w_init_ovr;
+        ovr_kind_e            w_c_kind;
+        logic                 w_drn_ep;     // a REFab episode (refresh requested or draining)
+        logic [NUM_BANKS-1:0] r_dmask;      // banks its override PREs have closed
+        assign w_init_ovr = !init_done_i && init_cmd_valid_i;
+        always_comb begin
+            w_c_kind = OK_NONE;
+            if (c_ovr_vld) begin
+                if (!init_done_i)                              w_c_kind = OK_PRE;   // restart quiesce
+                else if (refresh_req_i || refresh_drain_i)
+                    w_c_kind = (c_ovr_op == OP_PRE) ? OK_PRE : (c_ovr_op == OP_REFPB) ? OK_REFPB : OK_REF;
+                else if (HAS_ZQ && zq_req_i)                   w_c_kind = OK_ZQ;
+                else                                           w_c_kind = OK_MAINT;
+            end
+        end
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_ovr_vld  <= 1'b0;
+                r_ovr_op   <= OP_NOP;
+                r_ovr_bank <= '0;
+                r_ovr_row  <= '0;
+                r_ovr_col  <= '0;
+                r_ovr_kind <= OK_NONE;
+            end else begin
+                // the candidate formed while the registered override fires
+                // saw the state before it: drop it, re-decide next cycle --
+                // except a refresh drain's next PRE or its REF, formed with
+                // the firing PRE's bank excluded (w_drn_excl): it stands, so
+                // the drain issues one PRE per cycle (the fire re-checks the
+                // live safety, w_ovr_safe, as for any registered override)
+                r_ovr_vld  <= c_ovr_vld && !w_init_ovr
+                              && !(w_fire && w_ovr_reg
+                                   && !(w_drn_ep && (r_ovr_kind == OK_PRE)
+                                        && ((c_ovr_op == OP_PRE) || (c_ovr_op == OP_REF))));
+                r_ovr_op   <= (c_ovr_op == OP_NOP) ? OP_NOP : c_ovr_op;
+                r_ovr_bank <= c_ovr_bank;
+                r_ovr_row  <= c_ovr_row;
+                r_ovr_col  <= c_ovr_col;
+                r_ovr_kind <= w_c_kind;
+            end
+        )
+        assign w_ovr_reg  = !w_init_ovr && r_ovr_vld;
+        // the refresh episode's drained banks (see w_drn_excl)
+        assign w_drn_ep = init_done_i && (refresh_req_i || refresh_drain_i) && !refresh_kind_i;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) r_dmask <= '0;
+            else if (!w_drn_ep)         r_dmask <= '0;
+            else if (w_fire && w_ovr_reg && (r_ovr_kind == OK_PRE))
+                r_dmask <= r_dmask | (NUM_BANKS'(1) << r_ovr_bank);
+        )
+        assign w_drn_excl = w_drn_ep ? (r_dmask | ((r_ovr_vld && (r_ovr_kind == OK_PRE))
+                                                   ? (NUM_BANKS'(1) << r_ovr_bank) : '0))
+                                     : '0;
+        assign w_ovr_vld  = w_init_ovr || r_ovr_vld;
+        assign w_ovr_op   = w_init_ovr ? init_cmd_op_i   : r_ovr_op;
+        assign w_ovr_bank = w_init_ovr ? init_cmd_bank_i : r_ovr_bank;
+        assign w_ovr_row  = w_init_ovr ? init_cmd_row_i  : r_ovr_row;
+        assign w_ovr_col  = w_init_ovr ? '0              : r_ovr_col;
+    end else begin : g_ovr_now
+        assign w_drn_excl = '0;
+        assign w_ovr_reg  = 1'b0;
+        assign w_ovr_vld  = c_ovr_vld;
+        assign w_ovr_op   = c_ovr_op;
+        assign w_ovr_bank = c_ovr_bank;
+        assign w_ovr_row  = c_ovr_row;
+        assign w_ovr_col  = c_ovr_col;
+        assign r_ovr_kind = OK_NONE;
+    end endgenerate
 
     // ---- the winner's live view -----------------------------------------
     logic [BKW-1:0]  w_sel_bank;
@@ -1492,7 +1758,7 @@ module mc_cmd_arb_bank
 
     // FORWARD tCCD counter (see the t_ccd_i port note)
     logic [7:0] r_tccd_fwd;
-    logic       w_tccd_fwd_ok, w_fire, w_dmd_fire, w_col_fire_now;
+    logic       w_tccd_fwd_ok, w_dmd_fire, w_col_fire_now;
     assign w_tccd_fwd_ok  = (r_tccd_fwd == 8'd0);
     assign w_col_fire_now = w_dmd_fire && w_fis_col;
     `ALWAYS_FF_RST(aclk, aresetn,
@@ -1518,8 +1784,18 @@ module mc_cmd_arb_bank
             // No live store state here: a merge target is never a
             // schedulable record (the store admits merges only into
             // entries still filling), so the record is the whole truth.
-            w_class_ok = w_sel_cand.vld && w_sel_hit
-                      && (!w_sel_is_wr || wr_commit_ready_now_i);
+            w_class_ok = w_sel_cand.vld && w_sel_hit && w_cok[w_win_pair]
+                      && (!w_sel_is_wr || wr_commit_ready_now_i)
+                      // REC_LOCK (MC-043 package 5): the read sink re-check.
+                      // On the record store a read's return ticket is taken
+                      // AT ISSUE, so rd_issue_ready_i is the return ring's
+                      // room and can close between the request stage's sink
+                      // check and the fire (a held winner, a COL -> COL
+                      // speculation). Without this a read column reached the
+                      // DRAM with no ticket ("DFI return beat with NO ticket
+                      // in flight"). Off the record store the ready is the
+                      // issue FIFO's room, never closed: bit-identical.
+                      && (!REC_LOCK || w_sel_is_wr || rd_issue_ready_i);
             w_timer_ok = bank_rdwr_ready_i[RK0][w_sel_bank] && w_tccd_fwd_ok
                       && (w_sel_is_wr ? (trtw_ok_i && !r_rdfire0)
                                       : (twtr_ok_i && !r_wrfire0));
@@ -1567,7 +1843,20 @@ module mc_cmd_arb_bank
                       && !w_win_xdir_col;
 
     logic w_ovr_safe;
-    assign w_ovr_safe = (w_ovr_op == OP_PRE) ? bank_pre_ready_i[RK0][w_ovr_bank] : 1'b1;
+    // REC_LOCK: the registered override re-checks its live safety (see the
+    // override block); otherwise only a PRE's pre-ready, as before
+    always_comb begin
+        if (!w_ovr_reg)
+            w_ovr_safe = (w_ovr_op == OP_PRE) ? bank_pre_ready_i[RK0][w_ovr_bank] : 1'b1;
+        else
+            case (r_ovr_kind)
+                OK_PRE:   w_ovr_safe = bank_row_active_i[RK0][w_ovr_bank] && bank_pre_ready_i[RK0][w_ovr_bank];
+                OK_REF:   w_ovr_safe = w_ref_safe;
+                OK_REFPB: w_ovr_safe = bank_act_ready_i[RK0][w_ovr_bank] && !w_rank_busy && !w_rdret_gate
+                                    && !(r_actfire0 && (r_actfire0_bank == w_ovr_bank));
+                default:  w_ovr_safe = w_maint_safe;   // ZQ / maintenance
+            endcase
+    end
 
     // Background idle-timeout close (mc_page_policy fixed_open): the lowest
     // priority command -- fires only when neither the override nor the demand
@@ -1623,7 +1912,7 @@ module mc_cmd_arb_bank
             .col_pend_i          (w2_col_pend),
             .ride_wr_i           (r_dir),        // the batch direction
             .load_en_i           (w_dual),
-            .aged_i              (w_req_aged),
+            .aged_i              (w_req_aged_row),
             .below_i             (w_below_mask),
             .upd_i               (1'b1),
             .bank_row_active_i   (bank_row_active_i[RK0]),
@@ -1699,12 +1988,16 @@ module mc_cmd_arb_bank
     // Auto-precharge: the runtime page policy owns it when enabled (static
     // open / close / fixed_open); otherwise the build policy, or the exact
     // close-on-drain term.
-    logic w_sel_ap;
+    logic w_sel_ap, w_sel_ap_pol;
     // the column's same-row siblings: its own direction behind it, the other
     // direction's head (AP_DRAIN_ARMED / AP_SIBLING_HOLD)
     logic w_sel_sib;
     assign w_sel_sib = w_sel_cand.behind_same_row || w_hit[w_win_pair ^ 1];
-    assign w_sel_ap = ap_mode_en_i ? ((ap_close_i[w_sel_bank] && !(k_ap_sibling_hold && w_sel_sib))
+    // REC_LOCK: never on a burst with more of its record behind it (spec
+    // section 10 item 9), whatever the page policy: a close-page AP would
+    // otherwise close the row under the record's own next burst
+    assign w_sel_ap = w_sel_ap_pol && !w_cmore[w_win_pair] && !w_lane_held[w_win_pair];
+    assign w_sel_ap_pol = ap_mode_en_i ? ((ap_close_i[w_sel_bank] && !(k_ap_sibling_hold && w_sel_sib))
                                       || (k_ap_drain_armed && k_close_on_drain
                                           && drain_close_ok_i[w_sel_bank]
                                           && !w_sel_cand.behind_same_row
@@ -1773,9 +2066,11 @@ module mc_cmd_arb_bank
     assign refresh_grant_o = w_fire && w_ovr_vld && init_done_i
                           && ((w_ovr_op == OP_REF) || (w_ovr_op == OP_REFPB));
     assign zq_grant_o      = w_fire && w_ovr_vld && (w_ovr_op == OP_ZQCS);
-    assign maint_grant_o   = w_fire && w_ovr_vld && maint_req_i
-                          && !refresh_req_i && !refresh_drain_i
-                          && !(HAS_ZQ && zq_req_i);
+    // REC_LOCK: the registered override's kind names the requester it serves
+    assign maint_grant_o   = w_ovr_reg ? (w_fire && (r_ovr_kind == OK_MAINT))
+                                       : (w_fire && w_ovr_vld && maint_req_i
+                                          && !refresh_req_i && !refresh_drain_i
+                                          && !(HAS_ZQ && zq_req_i));
 
     assign evt_act_o  = w_dmd_fire && w_fis_act;
     assign evt_rd_o   = w_dmd_fire && w_fis_col && !w_sel_is_wr;
@@ -1803,6 +2098,11 @@ module mc_cmd_arb_bank
         if (w_dmd_fire) begin
             if (w_fis_act) begin
                 w_hop_t = t_rcd_i;
+                // REC_LOCK: no column hint for a record whose column the
+                // decode would not request (same-id gated, gate not soon):
+                // the hint outranks the column set, so it took the pick from
+                // the chain's next record and failed COLOK at the fire (one
+                // idle column slot per record on col_major_interleaved bl4)
                 if (w_hop_t <= 8'(LA)) begin w_hint_vld = 1'b1; w_hint_cls = CL_COL; end
             end else if (w_fis_pre) begin
                 w_hop_t = t_rp_i;
@@ -1992,6 +2292,101 @@ module mc_cmd_arb_bank
                  || (w_dmd_fire && (w_sel_is_wr == r_dir))) r_dir_idle <= '0;
         else if (r_dir_idle != 8'hFF)                       r_dir_idle <= r_dir_idle + 8'd1;
     )
+    // ---- REC_LOCK: the record lock ------------------------------------------
+    // r_win_lock is loaded with the winner, from the same three sources:
+    //   hold : the held winner did not fire, so its record did not step: the
+    //          lock is re-read from its candidate now (left > 1), which also
+    //          follows a candidate that changed record while held;
+    //   spec : a column speculated on the held winner's pair: after a COL ->
+    //          COL whose column fires now the record has a burst after the
+    //          NEXT one iff its left > 2 (w_cmore2); after ACT -> COL (or a
+    //          column that did not fire) nothing stepped, left > 1 (w_cmore)
+    //          -- formal mc_rec_pick lock caught the ACT -> COL case taking
+    //          left > 2;
+    //   pick : the picked pair's record, as it will be after this edge: left
+    //          > 2 if that pair's column fires now, else left > 1.
+    // So in the cycle a record's LAST burst is the winner the lock is clear
+    // and the search starts past the pair, as without the lock: a younger
+    // record on the same row never inherits the stream. The lock ends, at
+    // the load, on:
+    //   - the direction batch cap (ruled Q8: the cap wins), through the
+    //     direction register: the lock is kept only in the direction that
+    //     holds the bus next cycle (w_dir_nxt), and the speculation only in
+    //     the one holding it now (r_dir), so the cap's flip ends both. (An
+    //     explicit "cap reached with the other side waiting" term was
+    //     redundant with that -- its mutant survived every test -- and was
+    //     dropped.)
+    //   - an aged request of another pair (it wins the age tie-break);
+    //   - refresh / maintenance / ZQ / init (the override's demand);
+    //   - the MC-037 streak cap (rec_lock_brk_i: the plane's block changes).
+    // The COL -> COL speculation (stage 2) keeps the record streaming one
+    // column per cycle under the same terms (w_lk_spec): the held winner's
+    // record has a burst after this one (w_cmore) and is a column candidate.
+    // Every term is a flop, a registered request, an input or the fire
+    // (which already selects the winner register's D input).
+    // The prediction assumes the pair's candidate stays the same record
+    // across the edge. It does except when the pair's candidate moves between
+    // the bank's head and its row-hit lane in that very edge (the lane's held
+    // hit appears a cycle after the row opens; the head ages): the lock then
+    // describes the other record for one cycle, which at worst starts one
+    // search at the pair, and the class check drops a stale column pick at
+    // the fire (formal mc_rec_pick LOCK_END states the property without that
+    // edge; with it, it fails by exactly that one pick).
+    // A record lock ends only where the bus direction holds it (w_dir_nxt):
+    // a column of the other direction never locks.
+    logic             w_lk_aged_win, w_lk_aged_pick, w_lk_end_core;
+    logic [NPAIR-1:0] w_lk_after;    // per pair: its record has a burst after its next, after this edge
+    logic             w_win_lock_nxt;
+    // a locked winner fired a record's last burst: its candidate switched
+    // under the lock (package 4 gap (a); see the winner load). Fire cone,
+    // read only at the winner's D-input select.
+    logic             w_lk_mis;
+    assign w_lk_mis = REC_LOCK && w_win_vld && r_win_lock && w_col_fire_now && !w_cmore[w_win_pair];
+    always_comb begin
+        // r_aged: the registered aged requests (a request the stale mask or a
+        // full sink holds back still ends the lock: the lock only yields)
+        w_lk_aged_win  = |(r_aged & ~(NPAIR'(1) << w_win_pair));
+        w_lk_end_core  = rec_lock_brk_i || refresh_req_i || refresh_drain_i || w_ovr_vld
+                      || maint_req_i || (HAS_ZQ && zq_req_i);
+        // ... and only in the direction that holds the bus: a column of the
+        // other direction (the leftover of a turn, or the first fire that
+        // turns it) streams nothing -- a locked stream of the old direction
+        // after a cap flip turned the bus straight back (bound test, cap 8)
+        w_lk_spec      = REC_LOCK && w_cmore[w_win_pair] && w_cok[w_win_pair]
+                      && (w_win_pair[0] == r_dir)
+                      && !w_lk_end_core && !w_lk_aged_win;
+    end
+    // (a block of its own: it reads the pick, which reads w_lk_spec)
+    always_comb begin
+        w_lk_aged_pick = |(r_aged & ~w_pick_onehot);
+        for (int p = 0; p < NPAIR; p++)
+            w_lk_after[p] = (w_col_fire_now && (w_win_pair == PAIRW'(p))) ? w_cmore2[p] : w_cmore[p];
+        if (w_hold_next)
+            w_win_lock_nxt = w_cmore[w_win_pair] && (w_win_pair[0] == w_dir_nxt)
+                          && !w_lk_end_core && !w_lk_aged_win;
+        else if (w_spec_vld)
+            w_win_lock_nxt = (w_spec_cls == CL_COL) && w_lk_after[w_win_pair]
+                          && (w_win_pair[0] == w_dir_nxt)
+                          && !w_lk_end_core && !w_lk_aged_win;
+        // a fresh pick locks only a record whose gate is OPEN (w_cok): the
+        // decode may request a gate-soon record's column (w_cgs), and a lock
+        // on one whose gate then stays shut re-picked it every cycle while
+        // its predecessor never fired (bound test, SEED 34418)
+        else
+            w_win_lock_nxt = w_pick_vld && (w_pick_cls == CL_COL) && |(w_pick_onehot & w_lk_after & w_cok)
+                          && (w_pick_pair[0] == w_dir_nxt)
+                          && !w_lk_end_core && !w_lk_aged_pick;
+    end
+    generate if (REC_LOCK) begin : g_rec_lock
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) r_win_lock <= 1'b0;
+            else                        r_win_lock <= w_win_lock_nxt;
+        )
+    end else begin : g_no_rec_lock
+        assign r_win_lock = 1'b0;
+        wire _unused_lk = &{1'b0, w_win_lock_nxt, w_lk_spec, w_lk_after};
+    end endgenerate
+
     // ---- registered state: winner, rotor, direction, shadow, hint, history --
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
@@ -2009,6 +2404,7 @@ module mc_cmd_arb_bank
             r_hint_vld  <= 1'b0;
             r_hint_pair <= '0;
             r_hint_cls  <= CL_NONE;
+            r_hint_weak <= 1'b0;
             r_last_was_row <= 1'b0;
             r_wrfire0   <= 1'b0;
             r_rdfire0   <= 1'b0;
@@ -2029,7 +2425,15 @@ module mc_cmd_arb_bank
                 r_win_pair  <= w_win_pair;
                 r_win_cls   <= w_spec_cls;
             end else begin
-                r_win_vld   <= w_pick_vld;
+                // REC_LOCK: a locked pair that fired a record's LAST burst
+                // had its candidate switch under the lock (the lock is set
+                // only for a record with a burst after the next one); its
+                // fresh pick searched from that pair and would chain the
+                // pair's next record past every waiting pair. Drop such a
+                // pick: the rotor already moved past the pair (the fire), so
+                // the search resumes there next cycle -- one idle pick, only
+                // on a switch.
+                r_win_vld   <= w_pick_vld && !(w_lk_mis && (w_pick_pair == w_win_pair));
                 r_win_pair  <= w_pick_pair;
                 r_win_cls   <= w_pick_cls;
             end
@@ -2097,6 +2501,15 @@ module mc_cmd_arb_bank
             r_hint_vld  <= w_hint_vld || w2_hint_vld;
             r_hint_pair <= w_hint_vld ? w_win_pair : w2_hint_vld ? r2_pair : w_win_pair;
             r_hint_cls  <= w_hint_vld ? w_hint_cls : w2_hint_vld ? w2_hint_cls : w_hint_cls;
+            // REC_LOCK: the hinted record cannot take its column yet (its
+            // same-id gate is shut and not soon): the hint yields to any
+            // other column request (w_hint_ok)
+            // a column hint for a same-id-GATED record is weak whether or not its
+            // gate opens soon (MC-043 multi-id failed picks): a strong gate-soon
+            // hint outranked the open columns and failed COLOK when the
+            // predecessor's last burst lost its slot to another id. Weak, it
+            // still leads when no other column can go (the same-id chain's hop).
+            r_hint_weak <= REC_LOCK && (w_hint_vld ? !w_cok[w_win_pair] : !w_cok[r2_pair]);
 
             r_wrfire0 <= w_col_fire_now &&  w_sel_is_wr;
             r_rdfire0 <= w_col_fire_now && !w_sel_is_wr;

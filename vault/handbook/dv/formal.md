@@ -1175,3 +1175,24 @@ cover ran an hour and stalled at step 49. Single-target runs got to step
 57 (boolector) and bound 54 (btormc) without reaching it. Pinned to the
 `cp_replay_alloc` witness (step 43 / 39), it was reached at step 69 on jet
 and step 50 on jet-prime, within 70 s.
+
+## A scheduler stream property needs a still row image (2026-12-10)
+
+A pick-core property about a STREAM (one record's bursts back to back, the
+lock ending at its last burst) does not hold against a free row image. With
+`bank_row_active` / `bank_open_row` as `anyseq`, a record's hit flag flips
+with no ACT or PRE between, so a pair's candidate moves between the bank's
+head and its row-hit lane mid-stream: a world in which no open row can be
+streamed. The first counterexamples of the MC-043 lock proof were all that.
+Hold the image still (`assume (x == $past(x))`) for stream properties, and
+state separately what the core does when the candidate does change record
+(there: one stale pick, by design). The same harness then found a real bug
+the sim had not: an ACT -> COL speculation took the lock from left > 2, a
+rule meant for COL -> COL after a step.
+
+A property spliced into the core (FLAT_SPLICE) runs in EVERY task of the
+unit. In a task that drives the core's inputs in a way its contract does
+not allow (there: the CAM issued from free inputs, not from the core),
+mute the core (`cmd_ready` 0) or the spliced property fails for nothing --
+and put its covers in a task where the core runs, or they read unreachable.
+Case: formal/mc_common/mc_rec_pick.

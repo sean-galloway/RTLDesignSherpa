@@ -1,0 +1,34 @@
+[tasks]
+exact
+noap
+lock
+cover
+
+[options]
+# BMC from reset (not induction). A record is 1..3 bursts and the CAM holds 4:
+# an insert is visible the cycle after, a record streams its bursts in 3
+# cycles, so a few records' whole lives fit the depth.
+exact: mode bmc
+exact: depth 20
+noap: mode bmc
+noap: depth 20
+lock: mode bmc
+lock: depth 20
+cover: mode cover
+cover: depth 20
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal rec_pick_flat.v
+read -formal -sv formal_rec_pick.sv
+exact: chparam -set F_EXACT 1 -set F_FREE 1 formal_rec_pick
+noap:  chparam -set F_NOAP 1 -set F_EXACT 1 formal_rec_pick
+lock:  chparam -set F_LOCK 1 formal_rec_pick
+cover: chparam -set F_EXACT 1 -set F_NOAP 1 formal_rec_pick
+prep -top formal_rec_pick
+
+[files]
+formal_rec_pick.sv
+rec_pick_flat.v

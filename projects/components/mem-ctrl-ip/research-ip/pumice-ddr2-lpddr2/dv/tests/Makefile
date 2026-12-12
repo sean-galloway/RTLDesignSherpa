@@ -126,6 +126,8 @@ help:
 	@echo "This level only:"
 	@echo "  make help                      this text"
 	@echo "  make areas                     list areas and test-root counts"
+	@echo "  make perf [PROFILE=every] [CONFIGS=..] [CELLS=regex] [PERF_RTL_ROOT=..]"
+	@echo "                                 char perf suite, parallel, CSV in perf/csv/"
 	@echo ""
 	@echo "AREAS = $(AREAS)"
 	@echo "================================================================================"
@@ -176,6 +178,38 @@ areas:
 	    printf "%-16s %s\n" "$$area" "$$n"; \
 	done
 
+# ------------------------------------------------------------------------------
+# CHAR PERF SUITE (Micro Architect 2026-12-10): the ddr2_char proxy's profiles,
+# every cell, at component-sim speed -- the harness injectors + pumice with the
+# UART replaced by a direct AXIL host (dv/tests/perf/test_pumice_char_perf.py).
+# Not part of run-all-*: it is a measurement, run on demand.
+#   make perf                                   all 8 profiles, parallel
+#   make perf PROFILE=every                     one profile (comma list ok)
+#   make perf PROFILE=every CONFIGS=bank_interleave CELLS='col_major_bl16'
+#   make perf CELLS='_fid'                      only the fixed-id half-burst cells
+#     (CELLS is a regex on <config>/<scenario> and narrows what RUNS; write a
+#      regex `$` as `$$` -- make expands `$|`, `$)` ... before the shell sees it)
+#   make perf PERF_RTL_ROOT=/path/to/other/worktree PERF_TAG=base   (A/B)
+#   make perf PERF_ARGS="--compare csv/pumice_char_perf.csv"
+# CSV: perf/csv/pumice_char_perf[_<tag>].csv. Model: perf/local_sim_build/.
+# ------------------------------------------------------------------------------
+PROFILE       ?=
+CONFIGS       ?=
+CELLS         ?=
+PERF_RTL_ROOT ?=
+PERF_TAG      ?=
+PERF_ARGS     ?=
+
+.PHONY: perf perf-clean
+perf:               ## char perf suite -> perf/csv/pumice_char_perf*.csv
+	@python3 ../scripts/pumice_char_perf.py \
+	    $(if $(PROFILE),--profiles $(PROFILE)) $(if $(CONFIGS),--configs $(CONFIGS)) \
+	    $(if $(CELLS),--cells '$(CELLS)') $(if $(PERF_RTL_ROOT),--rtl-root $(PERF_RTL_ROOT)) \
+	    $(if $(PERF_TAG),--tag $(PERF_TAG)) $(PERF_ARGS)
+
+perf-clean:         ## remove the perf suite's models and run dirs (skips any a live run marks busy)
+	@python3 $(RDS_ROOT)/bin/clean_sim_builds.py perf
+
 # Forward any goal not defined above. Must stay LAST: a match-anything rule
 # shadows anything defined after it.
 # ------------------------------------------------------------------------------
@@ -199,9 +233,26 @@ areas:
 # default suite could not express the shape that ships, so a 2x read throttle
 # shipped green (pumice BUG-011 (was PUMICE-025)) and a pinned burst length went unnoticed
 # (pumice BUG-016 (was PUMICE-041)). Use run-all-gate for the quick loop.
-.PHONY: run-all-gate run-all-func run-all-full
-run-all-gate run-all-func run-all-full:
+# Every regression spelling -- level x {plain, -parallel, -serial} and the
+# run-all / run-all-parallel / run-all-serial aliases -- takes both passes.
+# Until 2026-12-10 only the three plain names did, so the standard
+# `make clean-all && make run-all-func-parallel` ran the default geometry
+# alone and two board-geometry failures went unseen (pumice BUG-036).
+DUAL_GEOM_TARGETS := $(foreach l,gate func full,run-all-$(l) run-all-$(l)-parallel run-all-$(l)-serial) \
+                     run-all run-all-parallel run-all-serial
+.PHONY: $(DUAL_GEOM_TARGETS)
+$(DUAL_GEOM_TARGETS):
 	@rc=0; 	echo "==== 1/2 default geometry ($@) ===="; 	$(MAKE) --no-print-directory _dispatch TARGET=$@ || rc=1; 	echo "==== 2/2 board geometry ($@, top only): $(BOARD_GEOM) ===="; 	$(BOARD_GEOM) $(MAKE) --no-print-directory -C top $@ || rc=1; 	if [ $$rc -ne 0 ]; then 	    echo -e "$(RED)FAILED: at least one geometry$(RESET)"; exit 1; fi; 	echo -e "$(GREEN)OK: $@ passed at BOTH geometries$(RESET)"
+
+# clean-all / clean-build reach every build root this level creates: the
+# areas' own (dispatched), the board-geometry root (SIM_BUILD_ROOT above --
+# its trees are NOT under any area, so the areas' cleans never saw them and a
+# board pass could reuse a stale model), and the perf suite's models.
+# bin/clean_sim_builds.py is marker-aware: a live run's build is skipped.
+.PHONY: clean-all clean-build
+clean-all clean-build:
+	@$(MAKE) --no-print-directory _dispatch TARGET=$@
+	@python3 $(RDS_ROOT)/bin/clean_sim_builds.py $(CURDIR)/local_sim_build_board perf
 
 %:
 	@$(MAKE) --no-print-directory _dispatch TARGET=$@

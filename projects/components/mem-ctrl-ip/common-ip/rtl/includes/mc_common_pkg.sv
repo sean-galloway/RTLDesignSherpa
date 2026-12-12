@@ -164,6 +164,23 @@ package mc_common_pkg;
         // its 16-way open-row fan-in stay out of the scheduler's fire cone
         // (Phase 3 measurement: that cone was the 75 MHz miss).
         logic                      hit;
+        // RECORD store only (memory-controllers MC-043). Constant 0 in every
+        // other build (pruned). The LSBs, so vld and slot keep their places
+        // counted from the MSB. Each is the record's POST-EDGE value, exact
+        // like the rest of an exact record (MC-043 timing round 1: the pick
+        // core reads them from here, so no slot-indexed CAM lookup sits on
+        // its fire cone):
+        //   gated : a same-id-gated read (the read CAM's same-id gate closed):
+        //           a row candidate, never a column (review finding 2 put it
+        //           here as a hint; it is the authority now)
+        //   more  : bursts after the record's next one (left > 1)
+        //   more2 : ... and after the one behind that (left > 2)
+        //   gsoon : a gated read whose gate opens soon (the read CAM's
+        //           r_gsoon, mc_common_pkg MC_HX_GSOON): a decode hint only
+        logic                      gated;
+        logic                      more;
+        logic                      more2;
+        logic                      gsoon;
     } mc_head_rec_t;
 
     //=========================================================================
@@ -207,6 +224,37 @@ package mc_common_pkg;
     //                   age-exceeded): FR-FCFS inside the bank.
     parameter int MC_LU_ROW_HIT = 0;
     parameter int MC_LU_N       = 1;    // kinds defined (the lane count)
+
+    //=========================================================================
+    // Record-store extension bits beside a head record (memory-controllers
+    // MC-043; mc_bank_head_records RECORD -> mc_cmd_arb_bank REC_LOCK)
+    //=========================================================================
+    // Per SLOT, from the CAM's flops (rd/wr_slot_x): the scheduler plane's
+    // streak cap reads COLOK per entry. The pick core reads the same facts
+    // from the head record's gated / more / more2 / gsoon fields (MC-043
+    // timing round 1), not by slot. Bit index:
+    //   MC_HX_MORE  : the record has bursts after its next one (left > 1)
+    //   MC_HX_MORE2 : ... and after the one behind that (left > 2): the pick
+    //                 core decides its record lock a cycle ahead on it
+    //   MC_HX_COLOK : a COLUMN candidate (the read CAM's same-id gate open);
+    //                 a record without it is a row candidate only
+    //   MC_HX_GSOON : (MC-043 fix round, round 11 cause 2) a gated read whose
+    //                 gate opens soon: its predecessor, the ungated older
+    //                 record of its id, had at most 3 bursts left a cycle ago.
+    //                 A HINT for the decode only (the pick may request the
+    //                 record's column a cycle ahead of the gate, so the
+    //                 column can follow the predecessor's last burst at
+    //                 tCCD); COLOK stays the authority at the fire
+    // Parameters only, no type: nothing reads them unless a record build does.
+    parameter int MC_HX_MORE  = 0;
+    parameter int MC_HX_MORE2 = 1;
+    parameter int MC_HX_COLOK = 2;
+    parameter int MC_HX_GSOON = 3;
+    //   MC_HX_OLDEST: (MC-043 REF recovery) the oldest live read record of the
+    //                 CAM (no live record inserted before it): first-come
+    //                 among equals, the pick core's within-class tie-break
+    parameter int MC_HX_OLDEST = 4;
+    parameter int MC_HX_W     = 5;
 
     typedef struct packed {
         logic                      ins;

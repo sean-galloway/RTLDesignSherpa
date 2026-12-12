@@ -276,31 +276,86 @@ async def cocotb_test_pumice_core_b_order(dut):
                   vac_inv, vac_total)
 
 
-# store: the pooled CAM store under the per-entry FR-FCFS arbiter (pumice's
-# default until 2026-12-08), the default (BANK_PICK on the head-record CAM
-# store, lagged records, since 2026-12-08), or the per-bank CAM
-# store (memory-controllers MC-034 step 2: BANK_PICK with its MC-034 knobs on
-# per-bank CAMs of 4 slots). The same-id B order is a cross-bank invariant the
-# per-bank CAM store inherits from BUG-034's release queue; this is its check.
+@cocotb.test(timeout_time=40000, timeout_unit="us")
+async def cocotb_test_pumice_core_b_split(dut):
+    """memory-controllers MC-043: ONE B per AW across a page split.
+
+    On the record store an AW that crosses a page chunk becomes k records;
+    the AW still owes exactly one B, released from the AW-order queue only
+    after every one of its records drained (spec section 3, ruled Q11). Every
+    AW here crosses a page chunk end (bank_lsb 7, 1 KB chunks: the next chunk is
+    the next bank), some burst-unaligned at both ends, ids drawn from a small
+    set so same-id pairs are common. Checks: exactly one B per AW, the B id
+    sequence equals the AW id sequence (one B each, AW order), every B OKAY.
+    Data across a split is test_pumice_top_unaligned's (an addressed DFI
+    memory); this bench's DFI model replays captured writes and is no memory."""
+    if os.environ.get("LOG_PATH"):
+        open(os.environ["LOG_PATH"], "w").close()
+    cocotb.start_soon(Clock(dut.aclk, _ACLK_NS, units='ns').start())
+    cocotb.start_soon(Clock(dut.dfi_clk, _DFI_NS, units='ns').start())
+    _idle(dut)
+    _csr_resets(dut)
+    # interleaved map, 1 KB chunks: the row-major page (8 KB at this geometry)
+    # cannot be crossed by a legal AXI burst, a 1 KB chunk can
+    dut.bank_lsb_i.value = 7
+    dut.aresetn.value = 0
+    dut.dfi_rstn.value = 0
+    for _ in range(10):
+        await RisingEdge(dut.aclk)
+    dut.aresetn.value = 1
+    dut.dfi_rstn.value = 1
+    bfm = PumiceAxiBfm(dut, data_width=DW, bl_words=BL_WORDS)
+    bfm.set_profile(os.environ.get("AW_PROFILE", "backtoback"), channels=["aw", "w", "b"])
+    cocotb.start_soon(_dfi_model(dut, {"cap": []}))
+    b_log = []
+    bfm.wr.b_channel.add_callback(
+        lambda pkt: b_log.append((int(getattr(pkt, 'id', 0)), int(getattr(pkt, 'resp', 0)))))
+    for _ in range(400):
+        await RisingEdge(dut.aclk)
+        if int(dut.init_done_o.value):
+            break
+    assert int(dut.init_done_o.value) == 1, "init never completed"
+
+    rng = random.Random(int(os.environ.get("SEED", "1")))
+    bpb = DW // 8                         # bytes per AXI beat
+    page = (1 << 7) * (DRAM_BEAT // 8)    # the chunk at bank_lsb 7 (1 KB): a split inside 4 KB
+    n_aw = 24
+    reqs, ids = [], []
+    for k in range(n_aw):
+        base = 0x40000 + k * 0x1000       # each AW in its own 4 KB window, crossing its first chunk end
+        before = rng.randint(1, 3 * BL_WORDS)          # beats before the boundary
+        after = rng.randint(1, 3 * BL_WORDS)           # beats after it
+        start = base + page - before * bpb
+        reqs.append((start, [rng.randrange(1 << DW) for _ in range(before + after)]))
+        ids.append(rng.choice((1, 2, 3)))
+    await with_timeout(bfm.write_many(reqs, axid_fn=lambda k: ids[k]), _PHASE_TIMEOUT_US, "us")
+    for _ in range(200):
+        await RisingEdge(dut.aclk)
+    _note(dut, "BSPLIT: %d AWs (ids %s), %d Bs %s", n_aw, ids, len(b_log), b_log)
+    assert len(b_log) == n_aw, f"{len(b_log)} Bs for {n_aw} page-crossing AWs (one each expected)"
+    assert [b for b, _ in b_log] == ids, f"B ids {[b for b, _ in b_log]} != AW ids {ids} (one B per AW, AW order)"
+    assert all(r == 0 for _, r in b_log), f"a B was not OKAY: {b_log}"
+    _note(dut, "PASS: one B per page-crossing AW, AW order")
+
+
+# store: pumice is on the record store outright since memory-controllers MC-043
+# package 5. The cells that built the per-entry FR-FCFS arbiter on the pooled
+# CAM store ("pooled"), the per-bank CAM store ("bank_cam") and the exact
+# head-record store ("head_rec", now the only store) are retired for pumice;
+# "default" is the record store, where BUG-034's same-id B order is the
+# release queue of mc_rec_wr_cam (one B per AW, AW order, ruled Q11).
 _STORE_PARAMS = {
-    "pooled": {"SCHED_CORE": "0"},
     "default": {},
-    "bank_cam": {"SCHED_CORE": "1", "HEAD_REC_STORE": "0", "BANK_CAM_DEPTH": "4", "HEAD_HIT_FIRST": "1",
-                 "BANK_AP_DRAIN_ARMED": "1", "BANK_AP_SIBLING_HOLD": "1",
-                 "BANK_ROW_FIRE_STALE": "1", "BANK_RD_PRIO": "1"},
-    # pumice TASK-063: the head-record CAM store with EXACT records (the
-    # default is lagged) and the row-hit CAM lookup
-    "head_rec": {"HEAD_REC_STORE": "1", "HEAD_REC_EXACT": "1"},
 }
 
 
-@pytest.mark.parametrize("store", ["pooled", "default", "bank_cam", "head_rec"])
+@pytest.mark.parametrize("store", list(_STORE_PARAMS))
 @pytest.mark.parametrize("aw_profile", ["backtoback", "constrained"])
 def test_pumice_core_b_order(request, aw_profile, store):
     """pumice BUG-034: same-id write Bs in AW order across banks (FUNC level)."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "pumice_core"
-    test_name = f"cocotb_test_pumice_core_b_order_{aw_profile}" + ("" if store == "pooled" else f"_{store}")
+    test_name = f"cocotb_test_pumice_core_b_order_{aw_profile}_{store}"
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=_FILELIST)
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True)
@@ -320,6 +375,33 @@ def test_pumice_core_b_order(request, aw_profile, store):
     extra_env.update(params)
     run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,
         toplevel=dut_name, module=module, testcase="cocotb_test_pumice_core_b_order",
+        sim_build=sim_build, simulator="verilator", extra_env=extra_env, parameters=params,
+        compile_args=["+define+USE_ASYNC_RESET", "--assert"],
+        waves=bool(int(os.environ.get("WAVES", "0"))),
+        plus_args=(["--trace"] if int(os.environ.get("WAVES", "0")) else []),
+        keep_files=True, timescale="1ns/1ps")
+
+
+@pytest.mark.parametrize("aw_profile", ["backtoback", "constrained"])
+def test_pumice_core_b_split(request, aw_profile):
+    """memory-controllers MC-043: one B per AW across a page split (FUNC level)."""
+    module, repo_root, tests_dir, log_dir, _ = get_paths({})
+    dut_name = "pumice_core"
+    test_name = f"cocotb_test_pumice_core_b_split_{aw_profile}"
+    verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=_FILELIST)
+    sim_build = sim_build_path(tests_dir, test_name)
+    os.makedirs(sim_build, exist_ok=True)
+    os.makedirs(log_dir, exist_ok=True)
+    params = {"AXI_ID_WIDTH": "8", "AXI_ADDR_WIDTH": "32", "NUM_RANKS": "1",
+              "NUM_BANKS": "8", "ROW_WIDTH": "14", "COL_WIDTH": "10",
+              "DFI_RATE": str(DFI_RATE), "DRAM_BEAT_WIDTH": str(DRAM_BEAT), "DRAM_BL": str(BL)}
+    extra_env = {"DUT": dut_name, "LOG_PATH": os.path.join(log_dir, f"{test_name}.log"),
+                 "COCOTB_LOG_LEVEL": "INFO", "AW_PROFILE": aw_profile,
+                 "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{test_name}.xml"),
+                 **level_env("func")}
+    extra_env.update(params)
+    run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,
+        toplevel=dut_name, module=module, testcase="cocotb_test_pumice_core_b_split",
         sim_build=sim_build, simulator="verilator", extra_env=extra_env, parameters=params,
         compile_args=["+define+USE_ASYNC_RESET", "--assert"],
         waves=bool(int(os.environ.get("WAVES", "0"))),

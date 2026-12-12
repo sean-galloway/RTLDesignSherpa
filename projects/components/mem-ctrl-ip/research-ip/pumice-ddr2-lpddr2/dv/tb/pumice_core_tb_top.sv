@@ -31,6 +31,7 @@ module pumice_core_tb_top
     parameter int NUM_ENTRIES    = 16,   // the RTL default (MC-031)
     parameter int N_SRAM_SLOTS   = 8,
     parameter int RD_RET_DEPTH   = 32,  // -G from DV: reads in flight (return ring)
+    parameter int REC_MAX_BURSTS = 255, // -G from DV: the record length cap (MC-043 width ruling)
     parameter int CMD_HISTORY_EN = 0,  // -G from DV: arm the history scoreboard
     parameter int SCHED_CORE     = 1,  // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (default), 0 = FRFCFS research core
     parameter bit CLOSE_ON_DRAIN = 1'b1, // -G from DV: pumice close-on-drain A/B (TASK-044)
@@ -41,6 +42,10 @@ module pumice_core_tb_top
     parameter bit RD_PER_ID      = 1'b1, // -G from DV: read return per AXI id (pumice's default since TASK-063 round 7; 0 = the AR-order ring)
     parameter int CAM_LOOKUP     = 1,    // -G from DV: its CAM lookup mask (mc_common_pkg MC_LU_*)
     parameter bit HAS_STREAK_CAP = 1'b0, // -G from DV: the MC-037 streak cap (memory-controllers BUG-009 follow-up)
+    // -G from DV: 1 = the streak cap's enable / cap come from the fair_en_i /
+    // fair_cap_i pins; 0 (default) = the core sees SCHED_FAIR_CFG's reset values
+    // (on, 32: memory-controllers MC-043, the record store always builds the cap)
+    parameter bit FAIR_PIN       = 1'b0,
     parameter bit HEAD_REC_EXACT = 1'b0, // -G from DV: exact (1) or lagged (0) records on the pooled store    // -G from DV: the per-bank CAM store, N slots per bank (memory-controllers MC-034); 0 = the pooled CAM store
     // -G from DV (PUMICE_FPGA_SKU=1): the board SKU's build knobs, all off there (memory-controllers MC-006)
     parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
@@ -201,6 +206,7 @@ module pumice_core_tb_top
         .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
         .DFI_RATE(DFI_RATE), .DRAM_BEAT_WIDTH(DRAM_BEAT_WIDTH), .DRAM_BL(DRAM_BL), .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH),
         .NUM_ENTRIES(NUM_ENTRIES), .N_SRAM_SLOTS(N_SRAM_SLOTS), .RD_RET_DEPTH(RD_RET_DEPTH),
+        .REC_MAX_BURSTS(REC_MAX_BURSTS),
         .CMD_HISTORY_EN(CMD_HISTORY_EN), .SCHED_CORE(SCHED_CORE), .CLOSE_ON_DRAIN(CLOSE_ON_DRAIN),
         .DUAL_ISSUE(DUAL_ISSUE),
         .HEAD_HIT_FIRST(BANK_MC034), .BANK_AP_DRAIN_ARMED(BANK_MC034),
@@ -293,8 +299,8 @@ module pumice_core_tb_top
         .row_phase_i(row_phase_i), .dual_issue_en_i(dual_issue_en_i),
         .fast_rd_en_i(fast_rd_en_i),
         .fast_rearm_span_i(fast_rearm_span_i),
-        .fair_en_i(fair_en_i),
-        .fair_cap_i(fair_cap_i),
+        .fair_en_i(FAIR_PIN ? fair_en_i : 1'b1),
+        .fair_cap_i(FAIR_PIN ? fair_cap_i : 8'd32),
         .t_phy_wrlat_i(t_phy_wrlat_i), .t_rddata_en_i(t_rddata_en_i),
         // gear_i = log2(DFI_RATE) so the ACTIVE DFI rate == the build DFI_RATE
         // (full rate, all phases active) — bit-identical to the pre-gear

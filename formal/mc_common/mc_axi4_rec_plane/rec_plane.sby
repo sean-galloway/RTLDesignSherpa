@@ -1,0 +1,41 @@
+[tasks]
+rd
+wr
+cover_rd
+cover_wr
+
+[options]
+# BMC from reset. An AR of up to 4 beats reaches R ~10 cycles after its
+# handshake (skid, record, CAM, issue, DFI, return FIFO + its skid, R skid).
+# MC-043 read return as a plain FIFO (2026-12-10): rd covers reached at steps
+# 5 / 13 / 14, so depth 17 still clears every rd cover.
+# Depths are what bitwuzla closed in a 30-40 min box (2026-12-10): every
+# cover is reached by step 15; the rd mutants fail by step 13, the W pad
+# mutant by step 10. The B-without-closed mutant (B at the first record's
+# drain) survives depth 18 here: it needs the CAM full between an AW's two
+# records; mc_rec_wr_cam prove_b kills it at the CAM.
+rd: mode bmc
+rd: depth 17
+wr: mode bmc
+wr: depth 18
+cover_rd: mode cover
+cover_rd: depth 20
+cover_wr: mode cover
+cover_wr: depth 20
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal rec_plane_flat.v
+read -formal -sv formal_rec_plane.sv
+rd:       chparam -set F_RD 1 formal_rec_plane
+cover_rd: chparam -set F_RD 1 formal_rec_plane
+wr:       chparam -set F_WR 1 formal_rec_plane
+cover_wr: chparam -set F_WR 1 formal_rec_plane
+prep -top formal_rec_plane
+memory_map
+
+[files]
+formal_rec_plane.sv
+rec_plane_flat.v

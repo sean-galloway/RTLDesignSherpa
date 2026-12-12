@@ -263,7 +263,12 @@ def test_pumice_core_bankprep(request):
               "NUM_ENTRIES": os.environ.get("PUMICE_NUM_ENTRIES", "16"),
               "N_SRAM_SLOTS": os.environ.get("PUMICE_NUM_ENTRIES", "16"),
               "RD_RET_DEPTH": os.environ.get("PUMICE_RD_RET_DEPTH", "64"),
-              "SCHED_CORE": os.environ.get("TEST_SCHED_CORE", "0"),
+              # memory-controllers MC-043: pumice is on the record store
+              # (BANK_PICK) outright; the per-entry arbiter this bench
+              # defaulted to is retired for pumice (SCHED_CORE 0 no longer
+              # elaborates), so only an explicit TEST_SCHED_CORE is passed
+              **({"SCHED_CORE": os.environ["TEST_SCHED_CORE"]}
+                 if os.environ.get("TEST_SCHED_CORE") else {}),
               "DUAL_ISSUE": "1" if os.environ.get("TEST_DUAL", "0") == "1" else "0",
               **({"CLOSE_ON_DRAIN": os.environ["PUMICE_CLOSE_ON_DRAIN"]}
                  if os.environ.get("PUMICE_CLOSE_ON_DRAIN") else {})}

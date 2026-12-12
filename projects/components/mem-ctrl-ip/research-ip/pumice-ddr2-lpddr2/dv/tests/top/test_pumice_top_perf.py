@@ -29,8 +29,14 @@ default): the block's per-id first-beat tracking is what the storm checks.
           (itself checked against the DFI pins)
   idle    a second snap right after: every counter 0 but cycles
 
-  perf_frfcfs  the same on the per-entry FR-FCFS core (SCHED_CORE 0): no head
-               records, so the row-outcome counters are built out and read 0
+memory-controllers MC-043 (package 5): pumice is on the record store, so the
+perf_frfcfs cell (the per-entry FR-FCFS core, SCHED_CORE 0, row-outcome
+counters built out) retired with that core. On records the row outcome is
+classified per read COLUMN (one DRAM burst): a record's first burst takes the
+empty / conflict / hit of its row command, and its later bursts are hits (the
+counters' per-slot "classified" bit clears at each column). Every read here is
+one DRAM burst, one record, so the model below is unchanged except for the
+insert-to-record lag (1: the record store's head records are exact).
 
 Pattern B: cocotb_test_* function, pytest wrapper launches it.
 """
@@ -102,6 +108,11 @@ def _compare(chk, log, what, got, exp, keys):
 @cocotb.test(timeout_time=300, timeout_unit="ms")
 async def cocotb_test_pumice_top_perf(dut):
     seed = int(os.environ.get("SEED", "1"))
+    # both seeds, so a failure replays exactly: SEED drives the stimulus
+    # (rng below), RANDOM_SEED cocotb's own random module (the BFM timing)
+    dut._log.info(f"SEEDS: SEED={seed} RANDOM_SEED={os.environ.get('RANDOM_SEED', '?')} "
+                  f"(replay: SEED={seed} RANDOM_SEED={os.environ.get('RANDOM_SEED', '?')} "
+                  f"pytest test_pumice_top_perf.py)")
     rows_built = os.environ.get("TEST_CELL", "perf") == "perf"   # BANK_PICK
     rng = random.Random(seed)
     fails = []
@@ -128,11 +139,20 @@ async def cocotb_test_pumice_top_perf(dut):
                        "cas_n": dut.phy_dfi_cas_n, "we_n": dut.phy_dfi_we_n,
                        "bank": dut.phy_dfi_bank, "address": dut.phy_dfi_address},
                       dfi_rate=DFI_RATE, row_width=ROW_WIDTH, num_banks=NUM_BANKS)
-    probe.watch_pick(dut.u_top.u_core.u_sched_plane,
-                      {"valid": dut.u_top.u_core.ar_push_valid,
-                       "ready": dut.u_top.u_core.ar_push_ready,
-                       "bank": dut.u_top.u_core.ar_push_bank,
-                       "row": dut.u_top.u_core.ar_push_row})
+    core = dut.u_top.u_core
+    rcam = core.u_rec_plane.u_rd_cam                   # the read record CAM's insert
+    # slot identity (MC-043 r12): the insert's slot and the read issue's slot,
+    # so a read column retires the record that issued, not the oldest of the
+    # open row (the row-hit lane may pass a gated head)
+    probe.watch_pick(core.u_sched_plane,
+                      {"valid": rcam.ins_valid_i,
+                       "ready": rcam.ins_ready_o,
+                       "bank": rcam.w_in_bank,
+                       "row": rcam.w_in_row,
+                       "slot": rcam.w_free_slot,
+                       "iss_valid": core.w_rd_issue_v,
+                       "iss_ready": core.w_rd_issue_rdy,
+                       "iss_slot": core.w_rd_issue_slot})
     if os.environ.get("PERF_DEBUG"):
         probe.watch_rtl_classes(dut.u_top.u_core.g_perf.u_perf)
     probe.start(same_clock=False)
@@ -208,10 +228,13 @@ async def cocotb_test_pumice_top_perf(dut):
     _compare(chk, dut._log, "mixed", got, exp, _COUNTERS)
     for m in probe.check_pick_vs_pins(s2, s3m):
         chk(False, f"mixed: {m}")
-    # lag 2: the pooled CAM store's lagged head records (mc_perf_model)
-    want = (probe.row_classes_pick(s2, s3m, lag=2) if rows_built
+    # lag 1: the record store's EXACT head records show an insert the next
+    # cycle (mc_perf_model; lag 2 was the lagged pooled CAM store)
+    want = (probe.row_classes_pick(s2, s3m, lag=1) if rows_built
             else {"row_hit": 0, "row_empty": 0, "row_conflict": 0})
     _compare(chk, dut._log, "mixed rows", got, want, ("row_hit", "row_empty", "row_conflict"))
+    chk(not probe.slot_miss, f"mixed: read issues the row model never saw inserted "
+                             f"{probe.slot_miss[:4]}")
     if os.environ.get("PERF_DEBUG"):
         for d in probe.class_diff(s2, s3m):
             dut._log.info(f"PERF_DEBUG {d}")
@@ -234,10 +257,9 @@ async def cocotb_test_pumice_top_perf(dut):
     assert not fails, f"{len(fails)} check(s) failed:\n  " + "\n  ".join(fails[:16])
 
 
-# perf: the default BANK_PICK core; perf_frfcfs: the per-entry FR-FCFS core
-# (SCHED_CORE 0), which has no head records, so the row-outcome counters are
-# built out and must read 0 while every other counter still matches
-_CELLS = {"perf": {}, "perf_frfcfs": {"SCHED_CORE": "0"}}
+# perf: the record store (BANK_PICK, exact head records); perf_frfcfs retired
+# with the per-entry core (MC-043)
+_CELLS = {"perf": {}}
 
 
 @pytest.mark.parametrize("cell", list(_CELLS))
@@ -250,6 +272,11 @@ def test_pumice_top_perf(request, cell):
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
+    seed = os.environ.get("SEED", str(random.randint(0, 99999)))
+    # cocotb seeds its random module (the BFMs' timing) from RANDOM_SEED, or
+    # from the clock when unset: pin it to SEED unless given, so the printed
+    # pair replays the run
+    random_seed = os.environ.get("RANDOM_SEED", seed)
     params = {"AXI_ID_WIDTH": "8", "AXI_ADDR_WIDTH": "32", "NUM_RANKS": "1",
               "NUM_BANKS": str(NUM_BANKS), "ROW_WIDTH": str(ROW_WIDTH),
               "COL_WIDTH": str(COL_WIDTH), "DFI_RATE": str(DFI_RATE),
@@ -260,7 +287,7 @@ def test_pumice_top_perf(request, cell):
         toplevel=dut_name, module=module, testcase="cocotb_test_pumice_top_perf",
         sim_build=sim_build, simulator="verilator", parameters=params,
         extra_env={"DUT": dut_name, "COCOTB_LOG_LEVEL": "INFO", "TEST_CELL": cell,
-                   "SEED": os.environ.get("SEED", str(random.randint(0, 99999))),
+                   "SEED": seed, "RANDOM_SEED": random_seed,
                    "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{test_name}.xml")},
         compile_args=["+define+USE_ASYNC_RESET", "--public-flat-rw", FIELD_COMBO_VLT],
         waves=False, keep_files=True, timescale="1ns/1ps")

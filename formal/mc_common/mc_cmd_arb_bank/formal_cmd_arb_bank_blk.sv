@@ -36,7 +36,7 @@ module formal_cmd_arb_bank_blk #(
     localparam int RKW  = 1;
     localparam int BKW  = $clog2(NUM_BANKS);
     localparam int PTRW = $clog2(NUM_ENTRIES);
-    localparam int RECW = 13;// mc_head_rec_t, packed: vld, slot[8], 4 flags (row / col removed, pumice TASK-063)
+    localparam int RECW = 17;// mc_head_rec_t, packed: vld, slot[8], 8 flags (row / col removed, pumice TASK-063; gated, more, more2, gsoon, MC-043)
     localparam int MEW  = 1;
     // dram_op_e encodings (mc_common_pkg)
     localparam [4:0] OP_RD = 5'h02, OP_RDA = 5'h03, OP_WR = 5'h04, OP_WRA = 5'h05;
@@ -148,7 +148,7 @@ module formal_cmd_arb_bank_blk #(
             f_any_blk = 1'b0;
             for (b = 0; b < NUM_BANKS; b = b + 1) begin
                 r = recs[b*RECW +: RECW];
-                if (r[RECW-1] && blk[r[RECW-1-8 +: PTRW]]) f_any_blk = 1'b1;   // {vld, slot[7:0], 4 flags}: the slot's low PTRW bits, as the mask reads them
+                if (r[RECW-1] && blk[r[RECW-1-8 +: PTRW]]) f_any_blk = 1'b1;   // {vld, slot[7:0], 8 flags}: the slot's low PTRW bits, as the mask reads them
             end
         end
     endfunction

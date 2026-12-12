@@ -1,0 +1,39 @@
+[tasks]
+prove_elig
+prove_data
+prove_pool
+prove_b
+cover
+
+[options]
+# Geometry in the wrapper: 2 entries, 2 beats per burst, records up to 3
+# bursts, 2 pool slots. A record's first burst drains about 8 cycles after
+# its insert; two records of one AW and a pool wrap need ~20.
+# prove_elig: step 19 alone runs past the 20-minute time-box (step 18 closes
+# at 12 min); its mutant fails at step 4
+prove_elig: mode bmc
+prove_elig: depth 19
+prove_data: mode bmc
+prove_data: depth 20
+prove_pool: mode bmc
+prove_pool: depth 20
+prove_b: mode bmc
+prove_b: depth 22
+cover: mode cover
+cover: depth 24
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal rec_wr_flat.v
+read -formal -sv formal_rec_wr_cam.sv
+prove_elig: chparam -set F_ELIG 1 formal_rec_wr_cam
+prove_data: chparam -set F_DATA 1 formal_rec_wr_cam
+prove_pool: chparam -set F_POOL 1 formal_rec_wr_cam
+prove_b:    chparam -set F_B 1 formal_rec_wr_cam
+prep -top formal_rec_wr_cam
+
+[files]
+formal_rec_wr_cam.sv
+rec_wr_flat.v

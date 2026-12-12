@@ -1,0 +1,38 @@
+[tasks]
+prove
+prove_pdr
+prove_bmc
+bmc_mut
+cover
+
+[options]
+# abc pdr did not converge in 10 min (2026-12-10), so prove is BMC. Depth
+# 13 is what bitwuzla closed in 25 min under load; every cover is reached by
+# step 10 and every mutant fails by step 8.
+prove: mode bmc
+prove: depth 13
+prove_pdr: mode prove
+prove_bmc: mode bmc
+prove_bmc: depth 13
+# shallow bounded run for the mutant check
+bmc_mut: mode bmc
+bmc_mut: depth 12
+cover: mode cover
+cover: depth 16
+
+[engines]
+prove: smtbmc bitwuzla
+prove_pdr: abc pdr
+prove_bmc: smtbmc bitwuzla
+bmc_mut: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+read_verilog -formal rec_wr_intake_flat.v
+read -formal -sv formal_rec_wr_intake.sv
+prep -top formal_rec_wr_intake
+memory_map
+
+[files]
+formal_rec_wr_intake.sv
+rec_wr_intake_flat.v

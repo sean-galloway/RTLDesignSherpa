@@ -260,7 +260,9 @@ async def cocotb_test_pumice_top_bank_cnt(dut):
     count on the wrong bank / lane / direction, a write counted only once its
     data lands, a count that never decrements, or lanes that leak on the
     default build."""
-    store = os.environ.get("HEAD_REC_STORE", "0") == "1"
+    # memory-controllers MC-043: the record store always builds the counts
+    # (a record per AR / AW chunk; each request here is one record)
+    store = os.environ.get("HEAD_REC_STORE", "1") == "1"
     bfm, _slave = await _setup(dut)
     await _complete_init(dut)
     rmap = _regmap()
@@ -311,9 +313,11 @@ async def cocotb_test_pumice_top_bank_cnt(dut):
                   "on" if store else "off")
 
 
-@pytest.mark.parametrize("store", [0, 1])
+# memory-controllers MC-043: the store-off cell (HEAD_REC_STORE 0) retired with
+# the per-entry store; pumice_core refuses it at elaboration
+@pytest.mark.parametrize("store", [1])
 def test_pumice_top_bank_cnt(request, store):
-    """pumice TASK-063: SCHED_BANK_CNT_* by name, store built and not."""
+    """pumice TASK-063: SCHED_BANK_CNT_* by name on the record store."""
     _run_csr(request, "cocotb_test_pumice_top_bank_cnt", {"HEAD_REC_STORE": str(store)},
              f"_store{store}")
 

@@ -1731,7 +1731,8 @@ def _run(request, testcase, extra_env=None, params_over=None):
                  # netlist knobs a cell may set (pumice TASK-063 round 6);
                  # absent from every other cell, so their keys are unchanged
                  + "".join(f"_{k.lower()}{params[k]}" for k in
-                           ("RD_PER_ID", "SCHED_CORE", "HEAD_REC_STORE", "HEAD_REC_EXACT", "RD_MERGE_EN")
+                           ("RD_PER_ID", "SCHED_CORE", "HEAD_REC_STORE", "HEAD_REC_EXACT", "RD_MERGE_EN",
+                            "N_SRAM_SLOTS")
                            if k in params)
                  + (f"_{_worker}" if _worker else ""))
     sim_build = sim_build_path(tests_dir, "shared_" + build_key)
@@ -1832,26 +1833,26 @@ def test_pumice_top_concurrent_rw(request, geom, rd_gap, rdlat, trefi, depth):
          params_over=params)
 
 
-# pumice TASK-063 round 6 (the default since round 7): the read return released in order PER AXI ID
-# (RD_PER_ID, mc_rd_return_ring_id). A returned read leaves as soon as every
-# older read of its id has left, so reads -- and, on a geometry where a burst
-# is several DRAM bursts, the sub-reads of different ids -- reach R out of AR
-# order and interleave. The cells: 8-id random soak (random lengths, ids,
+# pumice TASK-063 round 6 (the default since round 7): R released in order PER AXI ID,
+# interleaving ids. On the record store (MC-043, ruling 2026-12-10) the return
+# is a plain FIFO in ISSUE order: the scheduler issues ids out of AR order and
+# the CAM's same-id gate keeps each id in AR order, so reads -- and, on a
+# geometry where a burst is several DRAM bursts, the bursts of different ids
+# -- reach R out of AR order and interleave. The cells: 8-id random soak (random lengths, ids,
 # QoS, delays and the profile's R backpressure), distinct-id out-of-order
 # reads, back-to-back bursts and the mixed workload, each read checked against
-# the golden model by its own address and id (_wr_rd_check), on the per-entry
-# arbiter, on BANK_PICK on the head-record CAM store, and with read combining
-# (shadow tickets and their pinned source slot through the per-id release).
+# the golden model by its own address and id (_wr_rd_check), on the record
+# store (below).
 _PER_ID_TYPES = ["random_soak", "wr_rd_ooo_multi_id", "wr_rd_b2b_multi", "workload_mix"]
-# pumice's default is BANK_PICK on the lagged head-record CAM store since
-# 2026-12-08 ("bank_pick" = the defaults); the per-entry arbiter is pinned.
-_PER_ID_CORES = {"per_entry": {"SCHED_CORE": "0"},
-                 "bank_pick": {},
-                 "combiner":  {"SCHED_CORE": "0", "RD_MERGE_EN": "1"},
-                 # the AR-order ring (RD_PER_ID = 0): pumice's research
-                 # configuration and granite / gabbro run it, so the same
-                 # cells keep it covered now that pumice defaults to per-id
-                 "ar_order":  {"RD_PER_ID": "0"}}
+# memory-controllers MC-043 package 5: pumice is on the record store
+# outright. "bank_pick" is the default (the record store: BANK_PICK, exact
+# head records, the record lock). The per-entry arbiter ("per_entry"), read
+# combining ("combiner") and the AR-order ring ("ar_order") are retired for
+# pumice and no longer elaborate in pumice_core; granite / gabbro keep the
+# AR-order ring covered in their own suites. "pool32" is the write data pool
+# at 32 slots (N_SRAM_SLOTS kept as a parameter for the perf gate, NQ5).
+_PER_ID_CORES = {"bank_pick": {},
+                 "pool32":    {"N_SRAM_SLOTS": "32"}}
 
 
 @pytest.mark.parametrize("test_type", _PER_ID_TYPES)

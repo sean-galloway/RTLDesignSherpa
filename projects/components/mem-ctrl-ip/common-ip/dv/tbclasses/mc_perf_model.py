@@ -91,12 +91,13 @@ class PerfProbe:
         self.r_first: List[Tuple[int, int]] = []     # (cycle, id)
         self.r_last: List[Tuple[int, int]] = []      # (cycle, id)
         self.wire: List[tuple] = []                  # (cycle, cmd, bank, addr, a10)
-        self.picks: List[tuple] = []                 # (cycle, cmd, bank, row, ap)
-        self.pushes: List[tuple] = []                # (cycle, bank, row)
+        self.picks: List[tuple] = []                 # (cycle, cmd, bank, row, ap, rd slot|None)
+        self.pushes: List[tuple] = []                # (cycle, bank, row, slot|None)
         self._pick = None
         self._dbg_perf = None
         self.rtl_cls: List[tuple] = []               # diagnostics only
         self.model_cls: List[tuple] = []
+        self.slot_miss: List[tuple] = []             # RD with a slot the row model never saw pushed
         self._mid = defaultdict(bool)
 
     def start(self, same_clock: bool = True):
@@ -165,7 +166,15 @@ class PerfProbe:
         ready). Read through the hierarchy (--public-flat-rw), not through
         any port the counters use: the row model below replays this stream,
         and check_pick_vs_pins() ties the pick stream to the DFI pins (same
-        commands, same banks, same ACT rows)."""
+        commands, same banks, same ACT rows).
+
+        Optional SLOT keys (a store with slot identity: pumice's record
+        store): "slot" is the insert's store slot (with the push), and
+        "iss_valid" / "iss_ready" / "iss_slot" name the read issue the pick
+        core fires with a read column. With them, a read column retires the
+        read that ACTUALLY issued (row_classes_pick), as the counters' per-slot
+        classification does; without them, the oldest waiting read of the
+        open row (a store with no lane past a gated head)."""
         self._pick = (plane, entry)
 
     def _sample_pick(self, t):
@@ -175,14 +184,20 @@ class PerfProbe:
             name = self._OPS.get(op)
             if name:
                 ap = int(op in (3, 5)) | int(pl.a_cmd_ap.value)
+                slot = None
+                if name == "RD" and "iss_slot" in co:
+                    if int(co["iss_valid"].value) and int(co["iss_ready"].value):
+                        slot = int(co["iss_slot"].value)
                 self.picks.append((t, name, int(pl.a_cmd_bank.value),
-                                   int(pl.a_cmd_row.value), ap if name in ("RD", "WR") else 0))
+                                   int(pl.a_cmd_row.value), ap if name in ("RD", "WR") else 0,
+                                   slot))
         if int(pl.a2_act.value):
-            self.picks.append((t, "ACT", int(pl.a2_bank.value), int(pl.a2_row.value), 0))
+            self.picks.append((t, "ACT", int(pl.a2_bank.value), int(pl.a2_row.value), 0, None))
         if int(pl.a2_pre.value):
-            self.picks.append((t, "PRE", int(pl.a2_bank.value), int(pl.a2_row.value), 0))
+            self.picks.append((t, "PRE", int(pl.a2_bank.value), int(pl.a2_row.value), 0, None))
         if int(co["valid"].value) and ("ready" not in co or int(co["ready"].value)):
-            self.pushes.append((t, int(co["bank"].value), int(co["row"].value)))
+            self.pushes.append((t, int(co["bank"].value), int(co["row"].value),
+                                int(co["slot"].value) if "slot" in co else None))
 
     def watch_rtl_classes(self, perf_inst):
         """DIAGNOSTICS ONLY (never a reference): the counters' own stage-2
@@ -208,7 +223,7 @@ class PerfProbe:
         and the pins after them (the release delay), on a quiet window."""
         from collections import Counter
         pk = Counter((c, b, r if c == "ACT" else 0)
-                     for t, c, b, r, _ in self.picks if s0 <= t < s1 and c != "PREA")
+                     for t, c, b, r, *_ in self.picks if s0 <= t < s1 and c != "PREA")
         pk.update(("PRE", -1, 0) for t, c, *_ in self.picks if s0 <= t < s1 and c == "PREA")
         wn = Counter()
         for t, c, b, a, a10 in self.wire:
@@ -235,8 +250,12 @@ class PerfProbe:
         missed the store's AR hold (granite), and lag 1 on pumice let a WRA
         picked the cycle after an insert classify a read the core had not yet
         been shown. The queue is oldest first. Replaying the pick stream:
-          RD   takes the oldest waiting read of the open row (the head, or a
-               row-hit lookup past it); not yet classified -> hit
+          RD   takes the read that issued when the pick names its slot (the
+               record store: a row-hit lane may pass a GATED head, and the
+               head keeps its own classification -- MC-043 r12, seed 27 /
+               RANDOM_SEED 1796912824), else the oldest waiting read of the
+               open row (the head, or a row-hit lookup past it); not yet
+               classified -> hit
           ACT  of the head's row, head not classified -> empty
           PRE  (PREA: every open bank; a WRA: its bank) of an open row that is
                not the head's, head not classified -> conflict
@@ -245,17 +264,25 @@ class PerfProbe:
         open_row: Dict[int, Optional[int]] = {b: None for b in range(self.num_banks)}
         out = {"row_hit": 0, "row_empty": 0, "row_conflict": 0}
         q: Dict[int, deque] = defaultdict(deque)
-        pushes = sorted(self.pushes)
+        pushes = sorted(self.pushes, key=lambda p: p[0])
         pi = 0
         evs = sorted(self.picks, key=lambda e: e[0])
-        for t, cmd, b, row, ap in evs:
+        for t, cmd, b, row, ap, rslot in evs:
             while pi < len(pushes) and pushes[pi][0] + lag <= t:
-                _, pb, pr = pushes[pi]
-                q[pb].append({"row": pr, "done": False})
+                _, pb, pr, ps = pushes[pi]
+                q[pb].append({"row": pr, "done": False, "slot": ps})
                 pi += 1
             inw = s0 <= t < s1
             if cmd == "RD":
-                pick = next((e for e in q[b] if e["row"] == open_row[b]), None)
+                pick = None
+                if rslot is not None:
+                    # the read that issued (a lane may pass a gated head):
+                    # its own classification, as the counters' per-slot bit
+                    pick = next((e for e in q[b] if e["slot"] == rslot), None)
+                    if pick is None:
+                        self.slot_miss.append((t, b, rslot))
+                if pick is None:
+                    pick = next((e for e in q[b] if e["row"] == open_row[b]), None)
                 if pick is None and q[b]:
                     pick = q[b][0]
                 if pick is not None:

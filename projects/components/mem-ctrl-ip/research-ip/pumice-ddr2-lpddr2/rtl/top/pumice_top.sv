@@ -29,6 +29,11 @@ module pumice_top
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,  // physical device word (x16 => 16)
     parameter int DRAM_BL             = 8,
     parameter int NUM_ENTRIES    = 16,   // per direction; 16 since 2026-11-30 (memory-controllers MC-031; MC-015 sized it, granite's SKU since 11-16)
+    // REC_MAX_BURSTS: the record store's longest record in DRAM bursts
+    // (mc_axi4_rec_plane; MC-043 width ruling 2026-12-11). Longer AXI bursts
+    // are cut into more records, so this only sizes counters. 255 = the
+    // longest burst the host side issues at the shipping geometry.
+    parameter int REC_MAX_BURSTS = 255,
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // reads in flight (return ring), power of 2
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
@@ -417,6 +422,7 @@ module pumice_top
         .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH),
         .DRAM_BL               (DRAM_BL),
         .NUM_ENTRIES      (NUM_ENTRIES),
+        .REC_MAX_BURSTS   (REC_MAX_BURSTS),
         .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
         .RD_PER_ID        (RD_PER_ID),
@@ -492,6 +498,8 @@ module pumice_top
         .stat_bank_cnt_wr_o (w_bank_cnt_wr),
         .stat_bank_cnt_rd_o (w_bank_cnt_rd),
         // pumice TASK-063: the adaptive read / write switch (HEAD_REC_STORE)
+        .fair_en_i          (hwif_out.SCHED_FAIR_CFG.streak_en.value),   // MC-037 streak cap (MC-043: always built)
+        .fair_cap_i         (hwif_out.SCHED_FAIR_CFG.streak_cap.value),
         .dir_adapt_en_i     (hwif_out.SCHED_DIR_ADAPT.en.value),
         .dir_wr_hi_i        (hwif_out.SCHED_DIR_ADAPT.wr_hi.value),
         .dir_wr_lo_i        (hwif_out.SCHED_DIR_ADAPT.wr_lo.value),

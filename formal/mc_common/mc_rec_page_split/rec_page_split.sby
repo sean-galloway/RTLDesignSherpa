@@ -1,0 +1,48 @@
+[tasks]
+prove
+prove_bmc
+bmc_mut
+cover
+prove_cap
+prove_bmc_cap
+cover_cap
+
+[options]
+# the free instance alone (F_WALK 0), abc pdr: unbounded
+prove: mode prove
+# the walk too: complete at depth 20 (a walk ends within 19 steps of reset)
+prove_bmc: mode bmc
+prove_bmc: depth 20
+# shallow bounded run for the mutant check
+bmc_mut: mode bmc
+bmc_mut: depth 8
+cover: mode cover
+cover: depth 20
+# the record length cap (MC-043 width ruling): F_CAP 3 bursts, below the page
+prove_cap: mode prove
+prove_bmc_cap: mode bmc
+prove_bmc_cap: depth 20
+cover_cap: mode cover
+cover_cap: depth 20
+
+[engines]
+prove: abc pdr
+prove_cap: abc pdr
+prove_bmc: smtbmc bitwuzla
+prove_bmc_cap: smtbmc bitwuzla
+cover_cap: smtbmc bitwuzla
+bmc_mut: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+read_verilog -formal rec_page_split_flat.v
+read -formal -sv formal_rec_page_split.sv
+prove: chparam -set F_WALK 0 formal_rec_page_split
+prove_cap: chparam -set F_WALK 0 -set F_CAP 3 formal_rec_page_split
+prove_bmc_cap: chparam -set F_CAP 3 formal_rec_page_split
+cover_cap: chparam -set F_CAP 3 formal_rec_page_split
+prep -top formal_rec_page_split
+
+[files]
+formal_rec_page_split.sv
+rec_page_split_flat.v

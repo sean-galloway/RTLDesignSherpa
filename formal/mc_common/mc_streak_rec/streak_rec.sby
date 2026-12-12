@@ -1,0 +1,24 @@
+[tasks]
+prove
+cover
+
+[options]
+# BMC from reset with every plane input free (records, ids, the CAMs' per-slot
+# COLOK flops under the gate's environment below). A batch forms after
+# fair_cap same-row columns; the harness keeps fair_cap small (anyconst 1..2)
+# so triggers land well inside the depth.
+prove: mode bmc
+prove: depth 14
+cover: mode cover
+cover: depth 14
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal streak_rec_flat.v
+chparam -set NUM_BANKS 2 -set NUM_ENTRIES 4 -set ROW_WIDTH 2 -set COL_WIDTH 4 -set AXI_ID_WIDTH 2 -set CMD_FIFO_DEPTH 4 -set HEAD_EXACT 1 -set HAS_STREAK_CAP 1 -set REC_LOCK 1 -set CAM_LOOKUP 1 -set HAS_INIT_SEQUENCER 0 -set HAS_MODE_REGISTER 0 -set HAS_REFRESH_CTRL 0 -set HAS_PAGE_POLICY 0 -set HAS_STALL_STATS 0 -set PP_TELEMETRY 0 mc_scheduler_plane
+prep -top mc_scheduler_plane
+
+[files]
+streak_rec_flat.v
