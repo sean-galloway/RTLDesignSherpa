@@ -301,8 +301,9 @@ class JetCoreTB(L1ControlTB):
         return False
 
     def _hit_way(self, set_idx, line):
-        # Mirror the RTL's w_hit_claimed suppression: a live MSHR entry's
-        # claim on (set, way) makes the tag stale, so the hit is not served.
+        # Mirror the RTL's decode (w_req_claimed, jet BUG-009): a live MSHR
+        # entry's claim on (set, way) makes the tag stale, so that way is
+        # skipped and a live copy in another way is the one found.
         for w in range(self.WAYS):
             if (self.tags.get((set_idx, w)) == line
                     and self.slot_state.get((set_idx, w), 'I') != 'I'
@@ -342,7 +343,7 @@ class JetCoreTB(L1ControlTB):
 
     def _hit_way_from_snapshot(self, set_idx, line, snap):
         # Combine the captured tag snapshot with the CURRENT claim state:
-        # the RTL's w_hit_claimed is evaluated at classify time from the
+        # the RTL's w_req_claimed is evaluated at classify time from the
         # live claim scoreboard, not from the snapshot.
         for w in range(self.WAYS):
             if (snap['tags'].get(w) == line

@@ -18,7 +18,7 @@ here.
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
 | [task/](task/INDEX.md) | 0 | 0 | 3 | 0 | 0 |
-| [bug/](bug/INDEX.md) | 2 | 0 | 8 | 0 | 0 |
+| [bug/](bug/INDEX.md) | 2 | 1 | 10 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 0 | 1 | 3 | 0 | 0 |
 
 Counts exclude the reserved `-000` template in each lane. **Each lane

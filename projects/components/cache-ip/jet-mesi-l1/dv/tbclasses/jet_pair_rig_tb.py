@@ -301,7 +301,7 @@ class JetPairRigTB(TBBase):
         self._mon_pkts = [0, 0]
 
         # directed-scenario tag allocator (tags map inside the pre-filled span)
-        self._tag_next = 0
+        self._tag_next = {}   # per set: a tag is unique only within its set
 
         self.log.info(f"JetPairRigTB sets={self.SETS} ways={self.WAYS} "
                       f"line={self.LINE_BYTES} bus={self.BUS_WIDTH} "
@@ -344,11 +344,16 @@ class JetPairRigTB(TBBase):
         return line \
             | ((beat & (self.FILL_BEATS - 1)) << (self.STRB_W.bit_length() - 1))
 
-    def _dtag(self):
-        self._tag_next += 1
-        if self._tag_next > self.MAX_TAG:
-            raise RuntimeError("directed scenario tag budget exhausted")
-        return self._tag_next
+    def _dtag(self, sset):
+        """A tag fresh to set `sset`: lines are (tag, set) pairs, so each
+        set draws from its own counter and one scenario's retries cannot
+        starve another scenario's sets."""
+        t = self._tag_next.get(sset, 0) + 1
+        if t > self.MAX_TAG:
+            raise RuntimeError(f"directed scenario tag budget exhausted "
+                               f"in set {sset}")
+        self._tag_next[sset] = t
+        return t
 
     def _default_line(self, line):
         return bytearray(((line + 0x11 * i) & 0xFF)
@@ -362,10 +367,9 @@ class JetPairRigTB(TBBase):
         return int.from_bytes(bytes(line_data[lo:lo + self.STRB_W]), 'little')
 
     def _hit_way(self, side, set_idx, line):
-        # skip ways claimed by a live MSHR entry: the RTL suppresses those
-        # hits via w_hit_claimed (the doomed victim's stale tag), and the
-        # model must mirror that suppression or it sees a resident copy that
-        # the RTL does not serve.
+        # skip ways claimed by a live MSHR entry: the RTL's decodes skip
+        # them (w_req_claimed / w_sn_claimed: the doomed victim's stale tag,
+        # jet BUG-009), so a live copy in another way is the one found.
         for w in range(self.WAYS):
             if (side.tags.get((set_idx, w)) == line
                     and side.slot_state.get((set_idx, w), 'I') != 'I'
@@ -403,7 +407,7 @@ class JetPairRigTB(TBBase):
 
     def _hit_way_from_snapshot(self, side, set_idx, line, snap):
         # Combine the captured tag snapshot with the CURRENT claim state:
-        # the RTL's w_hit_claimed is evaluated at classify time from the
+        # the RTL's w_req_claimed is evaluated at classify time from the
         # live claim scoreboard, not from the snapshot.
         for w in range(self.WAYS):
             if (snap['tags'].get(w) == line
@@ -1554,7 +1558,7 @@ class JetPairRigTB(TBBase):
     async def _s_pass_dirty_forwarding(self):
         """(a) M -> remote-fill PassDirty forwarding; stale memory behind."""
         sset = 1 % self.SETS
-        t0 = self._dtag()
+        t0 = self._dtag(sset)
         addr = self._compose_addr(t0, sset)
         line = self._line_of(addr)
         # cache1 write miss -> fill from memory, merge, M
@@ -1601,7 +1605,7 @@ class JetPairRigTB(TBBase):
     async def _s_upgrade_invalidates_peer(self):
         """(b) S->M upgrade invalidates the peer; peer re-read forwards."""
         sset = 2 % self.SETS
-        t0 = self._dtag()
+        t0 = self._dtag(sset)
         addr = self._compose_addr(t0, sset)
         line = self._line_of(addr)
         await self._txn(0, addr, 0, label='b_r0')   # cache0 S
@@ -1634,7 +1638,7 @@ class JetPairRigTB(TBBase):
     async def _s_dirty_eviction_writeback(self):
         """(c) dirty eviction WriteBack visible to memory AND peers."""
         sset = 3 % self.SETS
-        t0 = self._dtag()
+        t0 = self._dtag(sset)
         addr = self._compose_addr(t0, sset)
         line = self._line_of(addr)
         wdata = 0xDEAD_0000_0000_BEEF & ((1 << self.BUS_WIDTH) - 1)
@@ -1643,7 +1647,7 @@ class JetPairRigTB(TBBase):
         s0 = self.sides[0]
         self._score("c: cache0 M", self._installed_state(s0, line), 'M')
         # fill the whole set to evict the dirty line
-        vtags = [self._dtag() for _ in range(self.WAYS)]
+        vtags = [self._dtag(sset) for _ in range(self.WAYS)]
         for w, tag in enumerate(vtags):
             a = self._compose_addr(tag, sset)
             await self._txn(0, a, 0, label=f'c_f{w}')
@@ -1661,7 +1665,7 @@ class JetPairRigTB(TBBase):
     async def _s_e_downgrade_read_shared(self):
         """(d) E->S downgrade on ReadShared (tag promotion backdoor)."""
         sset = 4 % self.SETS
-        t0 = self._dtag()
+        t0 = self._dtag(sset)
         addr = self._compose_addr(t0, sset)
         line = self._line_of(addr)
         await self._txn(0, addr, 0, label='d_r0')
@@ -1700,7 +1704,7 @@ class JetPairRigTB(TBBase):
                  (1, 0)]
         full_be = (1 << self.STRB_W) - 1
         for it, (w0, w1) in enumerate(mixes):
-            t0 = self._dtag()
+            t0 = self._dtag(sset)
             line_base = (t0 << (self.SET_BITS + self.OFFSET_BITS)) \
                 | ((sset & self.SET_MASK) << self.OFFSET_BITS)
             line = self._line_of(line_base)
@@ -1768,7 +1772,7 @@ class JetPairRigTB(TBBase):
         full_be = (1 << self.STRB_W) - 1
         # one line for every iteration (the directed tag budget is shared
         # with later scenarios); each iteration rewrites both beats
-        t0 = self._dtag()
+        t0 = self._dtag(sset)
         line_base = (t0 << (self.SET_BITS + self.OFFSET_BITS)) \
             | ((sset & self.SET_MASK) << self.OFFSET_BITS)
         line = self._line_of(line_base)
@@ -1827,7 +1831,7 @@ class JetPairRigTB(TBBase):
         full_be = (1 << self.STRB_W) - 1
         hit = False
         for attempt in range(3):
-            t0 = self._dtag()
+            t0 = self._dtag(sset)
             addr = self._compose_addr(t0, sset)
             line = self._line_of(addr)
             # jet0: write miss -> M with a recognizable pattern
@@ -1840,7 +1844,7 @@ class JetPairRigTB(TBBase):
                         self._installed_state(s0, line), 'M')
             exp_line = self._content(s0, line)
 
-            vtags = [self._dtag() for _ in range(self.WAYS)]
+            vtags = [self._dtag(sset) for _ in range(self.WAYS)]
             wb_grants0 = s0.wb_grants
             for w, tag in enumerate(vtags[:-1]):
                 await self._txn(0, self._compose_addr(tag, sset), 0,
@@ -2047,9 +2051,11 @@ class JetPairRigTB(TBBase):
         d = self.dut
         o, n = 1, 0
         Wn = self.WAYS
-        base = self._tag_next + 1
+        # (j) and (k) own sets 10..14; scenario (i) put tags 1..8 there,
+        # so the block starts just above them (a fixed block: the earlier
+        # scenarios' draws -- (f)'s retries among them -- are in other sets)
+        base = 9
         assert base + 2 * Wn <= self.MAX_TAG - 1, "scenario (j) tag budget"
-        self._tag_next = base + 2 * Wn
         self._wb_tag_base = base     # (k) reuses the block in its own sets
         e_tags = list(range(base + 1, base + 1 + Wn))
         f_tags = list(range(base + 1 + Wn, base + 1 + 2 * Wn))

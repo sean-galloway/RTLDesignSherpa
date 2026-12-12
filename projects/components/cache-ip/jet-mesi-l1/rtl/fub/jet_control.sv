@@ -122,9 +122,11 @@
 //   the tracker -- the tracker clear is qualified by the completing
 //   fill's identity through the completion queue.  A snoop that
 //   invalidated the upgrade's line before the CU grant marks the tracker
-//   killed; the killed commit installs I instead of resurrecting M
-//   (Task 8; the pair fabric's same-line serialization keeps the corner
-//   off the rig -- this is the defensive contract).
+//   killed; the killed commit installs I instead of resurrecting M,
+//   writes no store and acknowledges nothing, and the store reissues as a
+//   ReadUnique into the tracker's own way with its original seq (the
+//   replay; IHI0022 C4.6.1, jet BUG-010 -- the corner is reachable on the
+//   pair rig, scenario SimultaneousUpgrades).
 //
 //   Port arbitration (all holds bounded; commit progress is the liveness
 //   anchor -- fills retiring is what frees MSHR entries):
@@ -149,8 +151,8 @@
 //   MSHR snoop probe, tag port B -- in the fixed match order WB > MSHR >
 //   array).  A WB match answers at M from a grant-cycle snapshot of the
 //   buffer line (the BRESP-cycle ships-in-the-night corner).  An MSHR
-//   match answers at the entry's post-fill install state (M for an RU
-//   fill, S for RNSD -- never the Invalid row) with PF_GUARD:
+//   match with a fill beat landed answers at the entry's post-fill
+//   install state (M for an RU fill, S for RNSD) with PF_GUARD:
 //   DataTransfer/PassDirty are promised only when every fill beat has
 //   landed at the grant (a snoop never waits on a fill), and the state
 //   effect is recorded in the entry's pend_eff.  Repeat snoops chain
@@ -162,11 +164,12 @@
 //   answer (the amber BUG-002 analog): an entry whose fill AR has not
 //   been accepted yet -- launch unaccepted, or the engine's AR
 //   outstanding (fill_ar_done_i low) -- is answered at the Invalid row
-//   with no data and no effect.  On the pair rig the fabric holds such an
-//   AR until the snooping transaction completes, so the fill's data
-//   necessarily post-dates the snoop; since jet has no replay path, the
-//   no-effect answer is what keeps the fabric's same-line kill from
-//   dropping a write fill's merge at the commit.  An array hit answers
+//   with no data and no effect, and so is an entry whose AR was accepted
+//   but no beat has landed (jet ISSUE-004: IHI0022 C6 orders a snoop that
+//   arrives before the first response beat ahead of the transaction).
+//   The fill's data then post-dates the snoop; jet replays no fill, so
+//   the no-effect answer is what keeps a same-line kill from dropping a
+//   write fill's merge at the commit.  An array hit answers
 //   at the installed state with the downgrade/invalidate on the tag write
 //   port at the end of the service; a tag hit on a claimed way is the
 //   doomed victim's stale tag (amber's stale-victim rule: the Invalid
@@ -505,7 +508,8 @@ module jet_control
     localparam logic [1:0] SRC_MSHR  = 2'd2;
     localparam logic [1:0] SRC_ARRAY = 2'd3;
     // PF_GUARD: a pending-fill answer suppresses DataTransfer and PassDirty
-    // (keeps IsShared/WasUnique -- the post-fill row, never the Invalid row)
+    // (keeps IsShared/WasUnique -- the post-fill row; a pre-fill entry,
+    // pre-AR or zero beats, answers the Invalid row instead)
     localparam logic [AMBER_CRRESP_WIDTH-1:0] CRRESP_NO_DT = 5'b11000;
 
     // ------------------------------------------------------------------
@@ -714,14 +718,28 @@ module jet_control
     logic [WAY_W-1:0]    w_hit_way;
     logic [2:0]          w_hit_state;
     logic [WAYS-1:0]     w_hit_way_onehot;
-    logic                w_hit_claimed;
+
+    // Ways claimed by a live MSHR entry of the request's set: each holds a
+    // doomed victim's stale tag until that entry's fill commits, so no hit
+    // decode may match one. The same line can also sit LIVE in another way
+    // of the set (evicted by the claiming miss, then refetched by a later
+    // one whose fill landed first -- a memory that completes fills out of
+    // order), and that copy is the one a lookup must find (jet BUG-009,
+    // jet-prime BUG-006's rule).
+    logic [WAYS-1:0] w_req_claimed;
+    always_comb begin
+        w_req_claimed = '0;
+        for (int e = 0; e < MSHR_COUNT; e++)
+            if (r_claim_vld[e] && (r_claim_set[e] == w_req_set))
+                w_req_claimed[r_claim_way[e]] = 1'b1;
+    end
 
     always_comb begin
         w_hit       = 1'b0;
         w_hit_way   = '0;
         w_hit_state = AMBER_STATE_I;
         for (int w = 0; w < WAYS; w++) begin
-            if (!w_hit
+            if (!w_hit && !w_req_claimed[w]
                 && (r_lk_tagstate[w][TSW-1 -: TAG_W] == w_req_tag)
                 && (r_lk_tagstate[w][2:0] == AMBER_STATE_S
                     || r_lk_tagstate[w][2:0] == AMBER_STATE_E
@@ -736,19 +754,6 @@ module jet_control
     always_comb begin
         for (int w = 0; w < WAYS; w++) begin
             w_hit_way_onehot[w] = (w_hit_way == WAY_W'(w));
-        end
-    end
-
-    // Pending-fill hazard: the hit way is claimed by an outstanding MSHR
-    // entry of this set -- the tag is the doomed victim's and the data is
-    // being captured/overwritten, so the hit is illusory.
-    always_comb begin
-        w_hit_claimed = 1'b0;
-        for (int e = 0; e < MSHR_COUNT; e++) begin
-            if (r_claim_vld[e] && (r_claim_set[e] == w_req_set)
-                && (r_claim_way[e] == w_hit_way)) begin
-                w_hit_claimed = 1'b1;
-            end
         end
     end
 
@@ -770,7 +775,7 @@ module jet_control
     logic           w_upgr_victim_block;
     logic           w_upgr_line_stall;
 
-    assign w_serve_hit = w_hit & ~w_hit_claimed;
+    assign w_serve_hit = w_hit;
     assign w_hit_rd    = w_serve_hit & ~r_lk_we;
     assign w_hit_wr    = w_serve_hit & r_lk_we
                          & (w_hit_state != AMBER_STATE_S);
@@ -897,7 +902,6 @@ module jet_control
     logic               w_sn_thit;
     logic [WAY_W-1:0]   w_sn_tway;
     logic [2:0]         w_sn_tstate;
-    logic               w_sn_tclaimed;
     logic               w_src_wb;
     logic               w_sn_wb_live;   // a WB-sourced snoop granted / in service
     logic               w_src_mshr;
@@ -932,13 +936,27 @@ module jet_control
                             : w_req_line;
     assign mshr_sn_line_o = sn_req_i ? w_sn_line : r_sn_line;
 
-    // port-B tag hit decode (the amber LOOKUP compare on the snoop set)
+    // port-B tag hit decode (the amber LOOKUP compare on the snoop set),
+    // skipping claimed ways exactly as the request decode does: a claimed
+    // way's tag is a doomed victim's (amber's stale-victim rule -- the line
+    // is dead: a dirty victim matched the WB first, a clean one is current
+    // in memory), and a live copy of the same line in another way must
+    // answer the snoop (jet BUG-009).  The upgrade's way is never claimed:
+    // its line is legitimately resident S until the CU commit.
+    logic [WAYS-1:0] w_sn_claimed;
+    always_comb begin
+        w_sn_claimed = '0;
+        for (int e = 0; e < MSHR_COUNT; e++)
+            if (r_claim_vld[e] && (r_claim_set[e] == w_sn_set))
+                w_sn_claimed[r_claim_way[e]] = 1'b1;
+    end
+
     always_comb begin
         w_sn_thit   = 1'b0;
         w_sn_tway   = '0;
         w_sn_tstate = AMBER_STATE_I;
         for (int w = 0; w < WAYS; w++) begin
-            if (!w_sn_thit
+            if (!w_sn_thit && !w_sn_claimed[w]
                 && (tag_b_tag_state_i[w][TSW-1 -: TAG_W] == w_sn_tag)
                 && (tag_b_tag_state_i[w][2:0] == AMBER_STATE_S
                     || tag_b_tag_state_i[w][2:0] == AMBER_STATE_E
@@ -946,22 +964,6 @@ module jet_control
                 w_sn_thit   = 1'b1;
                 w_sn_tway   = WAY_W'(w);
                 w_sn_tstate = tag_b_tag_state_i[w][2:0];
-            end
-        end
-    end
-
-    // claimed-way suppression (amber's stale-victim rule): a tag hit on a
-    // way claimed by a live MSHR entry of the set is the doomed victim's
-    // stale tag -- the line is dead (a dirty victim matched the WB first;
-    // a clean one is current in memory), so the answer is the Invalid row
-    // with no effect.  The upgrade's way is NOT here: its line is
-    // legitimately resident S until the CU commit.
-    always_comb begin
-        w_sn_tclaimed = 1'b0;
-        for (int e = 0; e < MSHR_COUNT; e++) begin
-            if (r_claim_vld[e] && (r_claim_set[e] == w_sn_set)
-                && (r_claim_way[e] == w_sn_tway)) begin
-                w_sn_tclaimed = 1'b1;
             end
         end
     end
@@ -976,9 +978,10 @@ module jet_control
     // fabric holds that AR until the snooping transaction completes, so
     // the fill's data necessarily post-dates the snoop, and the entry's
     // own grant re-resolves it against the winner's committed line.  jet
-    // has no replay path, so recording a pend_eff here would silently
-    // drop a write fill's merge at the commit (the killed-write-fill
-    // demote corner) -- answering I keeps the corner off the rig.  An
+    // replays no fill (its one replay is the killed upgrade's ReadUnique),
+    // so recording a pend_eff here would silently drop a write fill's
+    // merge at the commit (the killed-write-fill demote corner) --
+    // answering I keeps it correct.  An
     // entry is pre-AR while its launch is unaccepted (the hold register
     // or the presenting fast path) and while the engine's AR for it is
     // outstanding (the oldest un-done completion-queue fill).
@@ -1007,7 +1010,7 @@ module jet_control
     // match order would fall through to SRC_ARRAY and answer from the
     // stale tag (Issue-001 v3 find).
     assign w_src_array = ~w_src_wb & ~w_src_mshr & ~w_mshr_pre_ar
-                         & w_sn_thit & ~w_sn_tclaimed;
+                         & w_sn_thit;
     assign w_sn_src    = w_src_wb    ? SRC_WB
                          : w_src_mshr  ? SRC_MSHR
                          : w_src_array ? SRC_ARRAY
@@ -1041,7 +1044,8 @@ module jet_control
     // PF_GUARD: the bypass promises data only when the fill can actually
     // deliver it -- every beat landed at the grant (a snoop never waits
     // on a fill, HAS J4); the guarded answer keeps the post-fill row's
-    // IsShared/WasUnique (never the Invalid row).
+    // IsShared/WasUnique (a matched entry with no beat landed is not an
+    // MSHR source at all: it answers the Invalid row).
     assign w_sn_deliver = w_src_wb | w_src_array
                           | (w_src_mshr & (&mshr_sn_beats_rcvd_i));
     assign w_crresp_raw = amber_snoop_crresp(w_sn_ref, sn_type_i);

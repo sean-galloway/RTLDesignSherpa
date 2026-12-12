@@ -59,8 +59,9 @@
 //   pipeline replayed the killed pass.  The rule is kept verbatim here;
 //   on jet it is ANSWER-NEUTRAL by construction: a queued peer fill is
 //   always pre-AR (this fabric itself holds its AR), and jet_control's
-//   pre-AR rule (Task 9, the amber BUG-002 analog -- jet has no replay
-//   path, so a kill must never invalidate an in-flight fill) answers any
+//   pre-AR rule (Task 9, the amber BUG-002 analog -- jet replays no
+//   fill, so a kill must never invalidate an in-flight fill; its one
+//   replay is a killed upgrade's ReadUnique, jet BUG-010) answers any
 //   snoop to such an entry at the Invalid row with no effect and no
 //   data, whatever the ACSNOOP encoding.  The loser's own grant then
 //   re-resolves against the winner's committed line.

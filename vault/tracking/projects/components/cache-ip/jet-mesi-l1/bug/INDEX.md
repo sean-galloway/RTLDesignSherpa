@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/jet-mesi-l1 — bugs
 
-**Next ID: BUG-012** — never recycle a number, even when its item closed.
+**Next ID: BUG-014** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what
 correct looks like. If you cannot state the expected behaviour, it is an
@@ -13,19 +13,19 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 2 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 9 | done (kept for history) |
+| [active/](active/) | 1 | in progress right now |
+| [closed/](closed/) | 10 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
+- **BUG-013** ([page](open/BUG-013.md)) — while a killed upgrade's replay is pending, the held request's stall reason reads the replay's set, and the replay is invisible to the monitor (P3, observability; jet-prime has the same code). Filed 2026-12-12 from the BUG-010 review
 - **BUG-010** ([page](open/BUG-010.md)) — a killed upgrade acknowledges its store and drops it; on the pair rig both racing stores are lost (P1, reproduced in sim). Filed 2026-12-11 from ISSUE-004
-- **BUG-009** ([page](open/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02
 
 ## Active
 
-(none)
+- **BUG-009** ([page](active/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board next
 
 ## Closed
 
@@ -39,6 +39,8 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 - **BUG-008** ([page](closed/BUG-008.md)) — jet_pair_fabric's safe-peer wait counted the peer's LOOKUP / HIT states as unsafe: a miss waited for as long as the peer hit back to back (board r4k_we0 depth >= 2: one injector ran after the other). P1. Filed and fixed 2026-11-27 (the wait holds only in INIT and the miss states; pinned by `hit_stream_snoop_liveness_test`; jet full 149/149; board bin 21: every dual cell overlaps).
 - **BUG-011** ([page](closed/BUG-011.md)) — the wb-buffer bench sampled a snoop effect's hit after the edge that applied it (1 ns settles accumulated by clockless random ops; SEED=25775 rnd3039). P3, test only. Filed and closed 2026-12-12: drive from the falling edge (jet and jet-prime benches).
+
+- **BUG-012** ([page](closed/BUG-012.md)) — the pair-rig bench's directed tag budget was one global counter: a retry in scenario (f) starved (j) (SEED=91178 s128w4). P3, test only. Filed and closed 2026-12-12: a counter per set.
 
 ## Deferred
 

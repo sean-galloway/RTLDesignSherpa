@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/common-ip — issues
 
-**Next ID: ISSUE-002** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-003** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed: it resolves INTO a bug, a task, or a recorded no-action.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 1 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-(none)
+- **ISSUE-002** ([page](open/ISSUE-002.md)) -- Table 3.0 answers CleanInvalid on a Modified line with IsShared set while the next state is I (and never WasUnique on M); now reached on jet_pair_fabric since jet BUG-010. A Table 3.0 decision for the Micro Architect. Filed 2026-12-12.
 
 ## Active
 

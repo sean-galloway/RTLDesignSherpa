@@ -284,10 +284,19 @@ class JetControlTB(TBBase):
     def _line_int(self, line_data):
         return int.from_bytes(bytes(line_data), 'little')
 
+    def _claimed(self, set_idx, way):
+        """A live (uncommitted) entry claims (set, way): its tag is a
+        doomed victim's until the commit installs the entry's own."""
+        return any(e['set'] == set_idx and e['way'] == way
+                   and not e['committed'] for e in self.entries)
+
     def _hit_way(self, set_idx, line):
+        # the RTL's decodes skip claimed ways (w_req_claimed / w_sn_claimed,
+        # jet BUG-009): a live copy in another way is the one found
         for w in range(self.WAYS):
             if (self.tags.get((set_idx, w)) == line
-                    and self.slot_state.get((set_idx, w), 'I') != 'I'):
+                    and self.slot_state.get((set_idx, w), 'I') != 'I'
+                    and not self._claimed(set_idx, w)):
                 return w
         return None
 
@@ -2131,6 +2140,68 @@ class JetControlTB(TBBase):
         await self._wait_releases(r0, 2)
         self.scenarios['snoop_pre_ar_entry'] = True
 
+    async def _scen_claimed_way_live_copy(self):
+        """claimed_way_live_copy (jet BUG-009, jet-prime BUG-006's rule):
+        line X is the clean victim of a pending miss (its way claimed, its
+        stale tag still in the array) and a live copy of X sits in a HIGHER
+        way of the same set -- refetched by a later miss whose fill landed
+        first, which a memory that completes fills out of order produces
+        (planted here by backdoor).  Both decodes must skip the claimed way
+        and find the live copy: a read hits it and gets ITS data, and a
+        snoop is answered from it at the E row.  A first-match decode with
+        a separate claimed suppression misses the read and answers the
+        snoop Invalid with no effect."""
+        r0 = self.release_count
+        set_c = 36
+        saved = self.fill_done_latency
+        self.fill_done_latency = 60    # keep the claim live
+        tags = [0x740 + w for w in range(self.WAYS)]
+        for w, t in enumerate(tags):
+            await self._install_line((t << self.SET_BITS) | set_c, 'E',
+                                     way=w)
+        # touch ways WAYS-1..1 so way 0 is the LRU victim (the stale copy
+        # must sit BELOW the live one to defeat a first-match decode)
+        for w in range(self.WAYS - 1, 0, -1):
+            rec = await self._req(self._compose_addr(tags[w], set_c), 0,
+                                  0xFF, 0, label=f'cwl:touch[{w}]')
+            self._score(f"cwl: touch[{w}] hits", rec['cls']['hit'], 1)
+        self._ev_pos = len(self.events)
+        miss = await self._req(self._compose_addr(0x760, set_c), 0, 0xFF, 0,
+                               label='cwl:miss')
+        self._score("cwl: miss allocs", miss['cls']['alloc'], 1)
+        entry = self.entries[-1]
+        v = entry['way']
+        self._score("cwl: victim is way 0", v, 0)
+        x_line = self.tags[(set_c, v)]
+        x_tag = x_line >> self.SET_BITS
+        o = self.WAYS - 1
+        # the backdoor shares the fill-beat port with the fill stub: plant
+        # the live copy after the miss's last beat (its claim stays live
+        # until the delayed fill-done and commit)
+        await self._wait_event('fill_beat',
+                               pred=lambda p: p['line'] == entry['line']
+                               and p['beat'] == self.FILL_BEATS - 1)
+        live = bytes((0xA5 ^ i) & 0xFF for i in range(self.LINE_BYTES))
+        await self._install_line(x_line, 'E', data=live, way=o)
+        self._score("cwl: model finds the live copy", self._hit_way(set_c,
+                    x_line), o)
+        # (a) a read of X hits the live copy and returns its data
+        rd = await self._req(self._compose_addr(x_tag, set_c, 3), 0, 0xFF, 0,
+                             label='cwl:rd')
+        self._score("cwl: read hits the live copy beside the claimed one",
+                    rd['cls']['hit'], 1)
+        # (b) a snoop is answered from the live copy at the E row
+        exp_cd = [self._beat_of(live, b) for b in range(self.FILL_BEATS)]
+        res = await self._snoop(x_line, SN_READ_SHARED, 'cwl:rs',
+                                ref='E', deliver=True, exp_cd=exp_cd)
+        self._score("cwl: snoop answered at the E row, not Invalid",
+                    res['crresp'], _sn_crresp('E', SN_READ_SHARED))
+        self.slot_state[(set_c, o)] = 'S'   # model: E -> S downgrade
+        self.fill_done_latency = saved
+        await self._await_commit(entry, label='cwl:commit')
+        await self._wait_releases(r0, self.WAYS + 1)
+        self.scenarios['claimed_way_live_copy'] = True
+
     async def _scen_snoop_snarf_bresp_race(self):
         """snoop_snarf_bresp_race (Review Focus 3): a snoop matching a WB
         entry is answered from the buffer (SINK_WB_ACK semantics) -- even
@@ -2644,6 +2715,7 @@ class JetControlTB(TBBase):
         await self._scen_snoop_hit_pending_entry()
         await self._scen_snoop_pf_guard()
         await self._scen_snoop_pre_ar_entry()
+        await self._scen_claimed_way_live_copy()
         await self._scen_snoop_snarf_bresp_race()
         await self._scen_drain_not_held_off_head()
         await self._scen_snoop_priority()
