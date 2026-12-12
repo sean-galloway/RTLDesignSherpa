@@ -41,3 +41,30 @@ state the same limit.
   upstream W fairness bound of 1 and memory `E = 1` minimise the bound.
 - Or close it by measurement instead: the rig sweeps' per-transaction
   latency histograms (step 6) give the observed tails.
+
+## Progress (2026-12-12): write-response bound, partly proven
+
+A data-free harness, `formal/basalt/basalt_top_bounds`, uses the same flat as `basalt_top` (md5 a7e5cd97). Its sby header holds every run, the derivation of N with file:line references, and the mutants. All proofs are k-induction (smtbmc bitwuzla, depth 4), run together with every basalt_top helper invariant.
+
+Environment (BOUND section):
+- Upstream reads are at most 8 beats (the MAS 2.8 limit).
+- Upstream W and BREADY are fair with bound 1.
+- Memory is fair with E = 1, and R and B come back in AR and AW order. In-order R and B is a restriction beyond plain fairness.
+- The environment is not vacuous: cp_b is reached at step 13 and cp_b_lat at step 20.
+
+**Proven, unbounded:**
+- **The reduction (b_red).** If P1 holds (the oldest write's own service time is at most T1), every write's BRESP is within N = 3·T1 − 2. Proven at T1 = 100, where N = 298 passes and N = 297 fails the induction. The argument does not depend on T1 while the 9-bit counters do not saturate.
+- **P1's post-verdict stages for a pass write (b_tail).** W_ISSUE ≤ 10, M1 ≤ 5, a memory W beat at least every 3 cycles with at most 24 beats (M2 ≤ 75), M3 ≤ 7, and W_B ≤ 4. That is about 101 cycles in all. Each stage is asserted; the sum is not.
+- **Strengthening invariants S1 to S10a,** each proven: W order, queue equivalence, skid ready equals not full, and W beat accounting through the skid.
+
+**Open: P1 itself.** It needs:
+1. A stage-composition invariant.
+2. Stage bounds for W_ARR (the hit-job fence, the copy-out follow, the write port against fills) and for W_LOOK / W_WALK (MSHR-retire and victim-drain time-to-go, the other two bounds in this issue).
+3. A bound on lookup re-blocking. **This is the real risk.** `cp_ws_relost` is reached at step 17: a read wins the lookup race against a waiting write, allocates in that write's set, and the write gets WAIT again. Only reads and the read-slot turn can keep winning that race. Whether the number of WAIT rounds is bounded at all is a design question for the Micro Architect, and it should be answered before more invariant work is done.
+
+With one WAIT round, T1 is about 350 and N about 1048 by hand. That is beyond the 9-bit counters, so no single N is proven yet.
+
+Mutants:
+- Killed: BVALID withheld in lookup cycles (ab_lb fails at step 17), and the pass write's W withheld in compare cycles (ab_lm_gap fails at step 23).
+- Not killed, because the bound has slack or the case is not reached within depth 24: W_B tightened to 3, the B handoff one cycle late, and the held hit event waiting out the compare cycle.
+- W_ISSUE and M1 are not mutation-checked.

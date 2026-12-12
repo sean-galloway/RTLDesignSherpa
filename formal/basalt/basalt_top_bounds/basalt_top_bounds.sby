@@ -1,0 +1,184 @@
+[tasks]
+b_ind: ind prv kind
+b_red: ind prv kind red
+b_tail: ind prv kind tail
+b_pdr: ind prv pdr
+b_bmc: ind prv bmc
+b_cover: ind cover
+
+[options]
+# --- write-response time bound (basalt ISSUE-001; PRD criterion 3 / T6) ---
+# Goal: an upstream write whose AW and last W beat were accepted gets its
+# BRESP within N cycles (ab_bresp0..2), s_axi_bready free but fair.
+# Configuration: the flat is basalt_top's (md5 a7e5cd97, identical):
+# VICTIM_DEPTH 1, WR_SLOTS 3, MSHR_COUNT 2, RD_INFLIGHT 3, SPEC_EN 1.
+# Environment added (harness, BOUND section): R8 upstream reads <= 8 beats
+# (rready free; MAS 2.8's long-pass limit); FW upstream W fair, bound 1;
+# FB upstream BREADY fair, bound 1; EM memory fair, E = 1 (ready waits <= 1,
+# R in AR order with RVALID gaps <= 1, B in AW order with BVALID gaps <= 1).
+#
+# STATUS: NOT PROVEN. What is proven (k-induction, smtbmc bitwuzla, depth 4,
+# unbounded; each together with every basalt_top helper, ap_inv_* / ap_sp_*):
+#  (1) b_red, the reduction ab_red: with P1 (the oldest write's phase <= T1)
+#      ASSUMED, every waiting write satisfies
+#        age(q) + T1 * (pos(q) + 1) <= phase + N,   N = FWS * T1 - 2,
+#      so ab_bresp holds with N = 3 * T1 - 2. Proven at T1 = 100 (N = 298);
+#      the argument is T1-independent while the 9-bit counters do not
+#      saturate (N + T1 < 511). N - 1 = 297 fails the induction (ab_red).
+#  (2) b_tail, P1's post-verdict stages for the PASS path, each for the
+#      oldest write during its phase:
+#        L_I  W_ISSUE <= 10 cycles (ranking S9 gives <= 8)       ab_li
+#        L_M  M1 (AW in the AW skid) <= 5 (S5 gives <= 4)        ab_lm1
+#             M2 (W owed at memory): a memory W beat at least
+#                every 3 cycles (attained: cp_lm_gap)            ab_lm_gap
+#             M3 (B at memory / in the B skid) <= 7 (S8: <= 6)   ab_lm3
+#        L_B  W_B <= 4 cycles                                    ab_lb
+#      with strengthening invariants S1-S9 (harness, ab_ord / ab_fair /
+#      ab_s3_* / ab_s4_fair / ab_s6_* / ab_s7_word / ab_*_rk / ab_lb_*).
+#      M2's beat count (ab_lm_beats: <= 24, AxLEN <= 15 plus one 8-beat
+#      drain ahead in W order) with S10 / S10a (the W beat accounting through
+#      the W skid; BOUND_BEATS, on in b_tail), so M2 <= 3 * 24 + 3 = 75.
+#      Together: from the PASS verdict, the oldest's BRESP within
+#      ISSUE 10 + M1 5 + M2 75 + M3 7 + B 4 = 101 cycles of its phase
+#      (stage sum; the composition itself is not asserted).
+# What is open: P1 -- the oldest write's own service bound T1. b_ind's
+# counterexample: the oldest leaves W_MEMB at phase T1 + 1. P1 needs the
+# stage composition (phase <= budget of the stages before + time in this
+# one) and stage bounds for W_LOOK / W_WALK (the lookup: pick round robin,
+# WAITs on MSHRs, the victim entry, the read slot) and W_ARR (fence = hit
+# jobs, copy-out follow, write port vs fills). cp_ws_relost shows a read
+# can win the lookup race against a waiting write and block it again, so
+# the number of WAIT rounds R has no short bound.
+#
+# N, derived (upper bound, E = 1, FW = FB = 1; ctrl = basalt_ctrl.sv,
+# victim = basalt_victim.sv):
+#   N  = 3 * T1 - 2                                   (ab_red, proven)
+#   T1 = T_look + T_post
+#   T_look <= L + R * (W + L)
+#     L  <= 18: a lookup is pick, compare, verdict (ctrl:566, 1358-1359)
+#           plus a blocked cycle for the registered tag write (ctrl:565);
+#           the kind round robin (ctrl:575-580, turn ctrl:1366) puts at
+#           most one RT and one RS lookup ahead: 3 + 2*4 + 4 + 3.
+#     W  <= max(T_fill ~ 63, T_drain ~ 32, T_rs): an owner's completion
+#           (verdict waits ctrl:861-875). T_fill: copy-out start, AR,
+#           24 beats at 2 cycles behind the other MSHR and a pass read in
+#           AR order; T_drain: copy 10, AW, 8 beats x 2, B.
+#     R  : WAIT rounds -- NOT bounded here (cp_ws_relost).
+#   T_post (by verdict):
+#     PASS: ISSUE <= ~8 (one drain ahead: victim:215, 303) + MEMB
+#           (M1 <= 5, M2 <= 3 * 24 + 3, M3 <= 7) + B <= 4 (L_B) ~ 101.
+#     HIT/ALLOC (W_ARR): fence <= 3 hit jobs x 10, copy-out <= 10
+#           (ctrl:1140), 8 beats + at most 8 fill beats before the write
+#           port's priority (ctrl:1149, 1474) + B 4 ~ 51.
+#     TAKE_EP: walk <= 3 lines x (L + T_drain) + the PASS tail ~ 251.
+#   => T1 ~ 18 + R * 81 + 251; N = 3 * T1 - 2 (R = 1: T1 ~ 350, N ~ 1048,
+#      past the 9-bit counters: the proven instance is T1 = 100).
+#
+# Runs 2026-12-12 (flat md5 a7e5cd97 = basalt_top's; shared host, load 70-95;
+# at most 4 sby jobs). k-ind = smtbmc bitwuzla prove depth 4.
+#   b_pdr  first harness (N = 200, no S*): abc pdr, stopped at 1956 s,
+#          frame 17, 2 of 10 outputs proved (bookkeeping), no verdict
+#   b_ind  first harness: FAIL induction ab_bresp2 (ages unrelated)  279 s rc=4
+#          + S1 ordering: FAIL ab_fair (queue bookkeeping)           133 s rc=4
+#          + queues, reduction, P1 asserted: FAIL ab_p1 (oldest in
+#            W_MEMB at phase T1)                                     252 s rc=4
+#          final files (harness md5 c1186fa8; comments since: md5 a37f6a25): FAIL ab_p1, ab_bresp2 --
+#            the oldest enters W_MEMB at phase 98 and leaves it at 101:
+#            nothing bounds the phase spent before W_MEMB      73 s rc=4
+#   b_red  T1 100, N 300: PASS 592 s; N 299: PASS 808 s; N 298: PASS 917 s;
+#          N 297: FAIL induction ab_red 177 s rc=4 (tight at 298);
+#          N 298 default, harness before S5..S10: PASS 564 s rc=0;
+#          final files (harness md5 c1186fa8; comments since: md5 a37f6a25): PASS 491 s rc=0
+#   b_tail tail1 FAIL ab_lb 97 s -> S2 (W_B ranking); tail2 PASS L_B 750 s;
+#          tail3..14 FAIL in turn: ab_lm_beats (needs S10, dropped),
+#          ab_li, ab_lm1 (-> S5 ranking, S4 fairness counters), ab_s3_wsk
+#          (-> S3b), ab_lm_sum (timer wrap, then 8-bit overflow: harness
+#          fixes), ab_li, ab_lm_gap (-> S6 skid ready, S6 first cycle out of
+#          reset), ab_lm3 (-> S7 W/AW order), ab_s7_word (-> S7 queues),
+#          ab_lm3 (-> S8 ranking), each 71..340 s rc=4;
+#          tail15 PASS L_B + L_M 475 s rc=0; tail16 PASS L_B + L_M + L_I
+#          (S9) 449 s rc=0; with BOUND_BEATS: beats1 FAIL ab_s10_mwk 58 s
+#          (-> S10a accounting, r_w_k exposed), beats2 FAIL ab_s10a_acct
+#          113 s (-> W-stage counter facts), beats3 FAIL ab_s10a_acct (->
+#          pass burst queued / AxLEN facts), beats4 PASS 536 s rc=0 (the
+#          final b_tail: these files, harness md5 c1186fa8; comments since: md5 a37f6a25)
+#   b_cover depth 32 (cov3), stopped at 3420 s in step 28: cp_b step 13,
+#          cp_ws_relost 17, cp_b_lat (a write >= 16 cycles WLAST to B) 20,
+#          cp_lm_gap (memory W gap = LM_G) 22; unreached through step 27:
+#          cp_lb_max, cp_li_near, cp_lm3_near (so L_B, L_I, M3 are upper
+#          bounds not shown attained). cp_b_near (age >= N - 2 = 296) is not
+#          in the task: no feasible depth reaches it.
+# Mutants (scratch copies; BMC keeps only the lemma under test):
+#   A  L_B tightened to 3: BMC depth 24 PASS (1409 s) -- not killed: the
+#      W_B bound is 3 in reachable states as far as BMC reaches (S2 allows
+#      4); slack, not vacuity
+#   B  RTL: the held hit event also waits out the compare cycle: BMC 24
+#      PASS (2024 s) -- not reached within 24 steps
+#   C  RTL: BVALID withheld in lookup cycles (ctrl:1210 && !r_lk_b &&
+#      !r_lk_c): BMC FAIL ab_lb_hev step 14 (47 s); ab_lb alone FAIL step
+#      17 (81 s) -- L_B killed
+#   D  RTL: the victim sequencer's B handoff one cycle late (pw_bvalid
+#      registered, victim:245): BMC 24 PASS (515 s) -- not killed: L_M's M3
+#      bound (7) has slack over the reachable M3 time
+#   E  RTL: the pass write's W withheld in compare cycles (ctrl:1201 &&
+#      !r_lk_b): BMC FAIL ab_lm_gap step 23 (615 s) -- L_M killed
+#   N-1 for the reduction: FAIL (above)
+kind: mode prove
+kind: depth 4
+kind: timeout 3600
+pdr: mode prove
+pdr: timeout 3600
+bmc: mode bmc
+bmc: depth 30
+bmc: timeout 3600
+cover: mode cover
+cover: depth 32
+cover: timeout 3600
+
+[engines]
+kind: smtbmc bitwuzla
+pdr: abc pdr
+bmc: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+read_verilog -formal -sv basalt_top_flat.v
+hierarchy -top basalt_top
+proc
+flatten
+expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/u_ctrl.r_m_sp basalt_top/u_ctrl.r_m_drop basalt_top/u_ctrl.r_m_skip basalt_top/u_ctrl.r_m_own basalt_top/u_ctrl.r_lk_sp basalt_top/u_ctrl.r_lk_sm basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_lk_ws basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line basalt_top/b_addr basalt_top/u_victim.r_ce_act basalt_top/u_victim.r_ce_cap basalt_top/u_victim.r_ce_k basalt_top/u_victim.r_ce_cap_k
+ind: expose basalt_top/u_cnt.r_ev basalt_top/u_ctrl.r_init_set basalt_top/u_ctrl.r_wp_prio basalt_top/u_rtab.u_ar_skid.r_data_count basalt_top/u_rtab.u_ar_skid.rd_valid basalt_top/u_rtab.u_ar_skid.wr_ready basalt_top/u_rtab.u_r_skid.r_data_count basalt_top/u_rtab.u_r_skid.rd_valid basalt_top/u_rtab.u_r_skid.wr_ready basalt_top/u_mrd.ar_channel.r_data_count basalt_top/u_mrd.ar_channel.rd_valid basalt_top/u_mrd.ar_channel.wr_ready basalt_top/u_mrd.r_channel.r_data_count basalt_top/u_mrd.r_channel.rd_valid basalt_top/u_mrd.r_channel.wr_ready basalt_top/u_mwr.aw_channel.r_data_count basalt_top/u_mwr.aw_channel.rd_valid basalt_top/u_mwr.aw_channel.wr_ready basalt_top/u_mwr.w_channel.r_data_count basalt_top/u_mwr.w_channel.rd_valid basalt_top/u_mwr.w_channel.wr_ready basalt_top/u_mwr.b_channel.r_data_count basalt_top/u_mwr.b_channel.rd_valid basalt_top/u_mwr.b_channel.wr_ready basalt_top/u_ctrl.r_rt_ptr basalt_top/u_ctrl.r_rt_ovt basalt_top/u_ctrl.r_ar_vld basalt_top/u_ctrl.r_ar_pass basalt_top/u_ctrl.r_ar_m basalt_top/u_ctrl.r_m_inv basalt_top/u_ctrl.r_wa basalt_top/u_ctrl.r_ww basalt_top/u_ctrl.r_wd basalt_top/u_ctrl.r_wb basalt_top/u_ctrl.r_w_lastin basalt_top/u_victim.r_sq basalt_top/u_victim.r_sq_pass basalt_top/u_victim.r_sq_e basalt_top/u_victim.r_wr basalt_top/u_victim.r_cp basalt_top/u_victim.r_dr basalt_top/u_victim.r_cpp basalt_top/u_victim.r_wq_v basalt_top/u_victim.r_wq_pass basalt_top/u_victim.r_wq_e basalt_top/u_victim.r_w_k basalt_top/u_ctrl.u_wbuf.r_wr_ptr_bin basalt_top/u_ctrl.u_wbuf.r_rd_ptr_bin basalt_top/u_ctrl.u_wbuf.fifo_control_inst.wr_full basalt_top/u_ctrl.u_wbuf.fifo_control_inst.rd_empty basalt_top/u_ctrl.w_wf_pop basalt_top/u_ctrl.r_ws_ep basalt_top/u_ctrl.r_ws_whole basalt_top/u_rtab.r_s2_v basalt_top/u_rtab.r_s2_e basalt_top/u_rtab.r_s2_last basalt_top/u_ctrl.r_lk_c basalt_top/u_ctrl.r_lk_e basalt_top/u_rtab.r_rp_act basalt_top/u_rtab.r_pass basalt_top/u_rtab.r_mcnt* basalt_top/u_ctrl.r_rs_ent basalt_top/u_rtab.r_rp_e basalt_top/u_rtab.r_act basalt_top/u_rtab.r_done basalt_top/u_rtab.u_ar_skid.r_data* basalt_top/u_rtab.u_r_skid.r_data* basalt_top/u_ctrl.r_c_rvw basalt_top/u_ctrl.r_c_meq basalt_top/u_ctrl.r_c_mset basalt_top/u_ctrl.r_c_veq basalt_top/u_ctrl.r_c_vset basalt_top/u_ctrl.r_c_inws basalt_top/u_ctrl.r_c_wsset basalt_top/u_ctrl.r_c_ovws_rt basalt_top/u_ctrl.r_c_inrs basalt_top/u_ctrl.r_c_ovws_rs basalt_top/u_ctrl.r_c_ovws_ws basalt_top/u_ctrl.r_c_hit basalt_top/u_ctrl.r_c_hdirty basalt_top/u_ctrl.r_c_hway basalt_top/u_ctrl.r_c_tv basalt_top/u_ctrl.r_c_td basalt_top/u_ctrl.r_c_tags basalt_top/u_ctrl.r_c_cls basalt_top/u_ctrl.r_c_lo basalt_top/u_ctrl.r_c_hi basalt_top/u_ctrl.r_m_vd basalt_top/u_ctrl.r_ws_vh basalt_top/u_ctrl.r_ws_go basalt_top/u_ctrl.r_rs_cur basalt_top/u_ctrl.r_rs_wt basalt_top/u_tags.gen_way[*].r_q basalt_top/u_ctrl.r_ws_cur* basalt_top/u_ctrl.r_ws_way* basalt_top/u_ctrl.r_ws_vi* basalt_top/u_rtab.r_src_hit basalt_top/u_rtab.r_hs basalt_top/u_rtab.r_he_act basalt_top/u_rtab.r_he_e basalt_top/u_rtab.r_he_k basalt_top/u_rtab.r_he_cap basalt_top/u_rtab.r_he_cap_e basalt_top/u_rtab.r_he_cap_k basalt_top/u_rtab.r_he_cap_last basalt_top/u_rtab.r_hcnt* basalt_top/u_ctrl.r_m_beat* basalt_top/u_ctrl.r_m_err basalt_top/u_rtab.r_wd*
+memory -nomap
+memory_map basalt_top/u_rtab.r_* basalt_top/u_ctrl.r_m_* basalt_top/u_ctrl.r_ws_* basalt_top/u_victim.r_* basalt_top/u_repl.* basalt_top/u_tags.*
+ind: memory_map basalt_top/u_ctrl.u_wbuf.genblk1.gen_auto.mem
+expose basalt_top/u_rtab.r_hset[*] basalt_top/u_rtab.r_hway[*] basalt_top/u_ctrl.r_m_line[*] basalt_top/u_ctrl.r_m_set[*] basalt_top/u_ctrl.r_m_way[*] basalt_top/u_victim.r_line[*] basalt_top/u_victim.r_set[*] basalt_top/u_victim.r_way[*] basalt_top/u_ctrl.r_ws_st[*] basalt_top/u_ctrl.r_ws_lo[*] basalt_top/u_ctrl.r_ws_hi[*]
+ind: expose basalt_top/u_mwr.b_channel.r_data[*] basalt_top/u_mwr.aw_channel.r_data[*] basalt_top/u_mrd.ar_channel.r_data[*] basalt_top/u_mrd.r_channel.r_data[*] basalt_top/u_mwr.w_channel.r_data[*] basalt_top/u_ctrl.u_wbuf.genblk1.gen_auto.mem[*] basalt_top/u_ctrl.r_ws_k[*] basalt_top/u_ctrl.r_ws_len[*] basalt_top/u_ctrl.r_ws_addr[*] basalt_top/u_ctrl.r_ws_size[*] basalt_top/u_ctrl.r_ws_burst[*] basalt_top/u_ctrl.r_ws_cache[*] basalt_top/u_rtab.r_id[*] basalt_top/u_rtab.r_len[*] basalt_top/u_rtab.r_lo[*] basalt_top/u_rtab.r_addr[*] basalt_top/u_rtab.r_size[*] basalt_top/u_rtab.r_burst[*] basalt_top/u_rtab.r_cache[*] basalt_top/u_rtab.r_hi[*] basalt_top/u_rtab.r_cls[*] basalt_top/u_ctrl.r_m_vi[*] basalt_top/u_ctrl.r_m_ent[*] basalt_top/u_ctrl.r_ws_set[*] basalt_top/u_rtab.r_kout* basalt_top/u_ctrl.r_ws_id[*] basalt_top/u_victim.r_ring[*]
+opt_clean
+setparam -set ARST_VALUE 1'1 basalt_top/w:u_ctrl.r_init_done %ci1:+$adff[Q] t:$adff %i
+setundef -zero -init basalt_top/w:u_tags.gen_way*
+ind: expose basalt_top/u_tags.gen_way*
+red: verilog_defines -DBOUND_P1_ASSUME
+tail: verilog_defines -DBOUND_P1_OFF -DBOUND_BEATS
+prv: read -formal -sv -DPROVE_CORE -DPROVE_IND -DX_TAGS -DBOUND formal_basalt_top_bounds.sv
+cover: read -formal -sv -DCOVER -DPROVE_IND -DX_TAGS -DBOUND formal_basalt_top_bounds.sv
+prep -top formal_basalt_top_bounds
+memory_map formal_basalt_top_bounds/*
+delete t:$print
+# keep the bound (ab_*) and the helper invariants (ap_inv_*, ap_sp_*); the
+# basalt_top property groups are proven there
+prv: chformal -assert -remove formal_basalt_top_bounds/c:ap_* formal_basalt_top_bounds/c:ap_inv_* formal_basalt_top_bounds/c:ap_sp_* %u %d
+# red: the reduction alone (the stage lemmas are b_tail's)
+red: chformal -assert -remove formal_basalt_top_bounds/c:ab_l* formal_basalt_top_bounds/c:ab_s* %u
+# tail: the stage lemmas alone (ab_l*), with the helpers
+tail: chformal -assert -remove formal_basalt_top_bounds/c:ab_* formal_basalt_top_bounds/c:ab_l* formal_basalt_top_bounds/c:ab_fair %u formal_basalt_top_bounds/c:ab_ord %u formal_basalt_top_bounds/c:ab_bage* %u formal_basalt_top_bounds/c:ab_ph* %u formal_basalt_top_bounds/c:ab_s* %u %d
+# pdr: the helpers become assumptions (each is proven unbounded, by b_ind
+# and by basalt_top's groups, in an environment that contains this one)
+pdr: chformal -assert2assume formal_basalt_top_bounds/c:ap_inv_* formal_basalt_top_bounds/c:ap_sp_* %u
+# cover: no assertions; the bound's covers only
+cover: chformal -assert -remove
+cover: chformal -cover -remove formal_basalt_top_bounds/c:cp_* formal_basalt_top_bounds/c:cp_b formal_basalt_top_bounds/c:cp_b_lat %u formal_basalt_top_bounds/c:cp_ws_relost %u formal_basalt_top_bounds/c:cp_lb_max %u formal_basalt_top_bounds/c:cp_li_near %u formal_basalt_top_bounds/c:cp_lm_gap %u formal_basalt_top_bounds/c:cp_lm3_near %u %d
+
+[files]
+formal_basalt_top_bounds.sv
+basalt_fws.vh
+basalt_top_flat.v
