@@ -30,7 +30,13 @@
 // victim-CD check keeps port-A read data free because it compares against
 // the gathered line).
 
-module formal_amber_control (
+module formal_amber_control #(
+    // 1 = the DUT is the PF_GUARD=1 flat (amber_top / amber_ace_top build
+    // it; the _pfg tasks of amber_control.sby set it by chparam). It
+    // enables only the amber BUG-009 zero-beat block below; every other
+    // property is the same on both flats.
+    parameter bit F_PFG = 1'b0
+) (
     input  logic        clk,
     input  logic        rst_n,
 
@@ -517,10 +523,134 @@ module formal_amber_control (
         end
     end
 
+    // ------------------------------------------------------------------
+    // amber BUG-009 (Chinnakonda §7.8; IHI0022 C6: a snoop that arrives
+    // before a transaction's first response beat is ordered ahead of it),
+    // PF_GUARD=1 only. A snoop granted in MISS_FILL on the line of the
+    // true fill in flight, before any of that fill's beats has landed, is
+    // answered not present -- the Invalid row (CRRESP 0: no DataTransfer,
+    // no PassDirty, no IsShared, no WasUnique), no CD beat -- and leaves
+    // no effect recorded against the pending fill, which then installs its
+    // own state.
+    //
+    // "No beat landed" is the HARNESS's count of this fill's R beats (the
+    // fill_beat_valid strobes since ctrl_fill_start), never the DUT's
+    // pf_data_valid: reading the gate's own operand would make the
+    // property a tautology. The fill's line is latched from the AR the
+    // DUT presents (ctrl_fill_addr at ctrl_fill_start). A beat strobed in
+    // the grant cycle itself has not landed (it is written at that edge).
+    // True fills only: the no-data CleanUnique upgrade keeps the line
+    // installed S and is answered from the tag hit (sn_upgr_line).
+    // ------------------------------------------------------------------
+    localparam [3:0] W_CS_MISS_FILL = 4'd7;
+    localparam [2:0] W_ST_S         = 3'b001;
+    localparam [2:0] W_RC_CLEAN_UNIQUE = 3'd2;   // amber_ace_req_t
+    localparam [2:0] W_RC_MAKE_UNIQUE  = 3'd3;
+    localparam [2:0] W_RC_RNSD         = 3'd6;
+
+    reg [3:0]           f_zb_beats;     // this fill's landed beats (harness)
+    reg [TAG_WIDTH+SET_INDEX_WIDTH-1:0] f_zb_line;  // this fill's line
+    reg                 f_zb_pd;        // PassDirty seen on this fill
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_zb_beats <= 4'd0;
+            f_zb_line  <= '0;
+            f_zb_pd    <= 1'b0;
+        end else if (ctrl_fill_start) begin
+            f_zb_beats <= 4'd0;
+            f_zb_line  <= ctrl_fill_addr[ADDR_WIDTH-1:6];
+            f_zb_pd    <= 1'b0;
+        end else begin
+            if (fill_beat_valid && (f_zb_beats != 4'hF))
+                f_zb_beats <= f_zb_beats + 4'd1;
+            // the RTL samples RRESP[2] in MISS_FILL past its first cycle
+            // (the start cycle, excluded by this branch)
+            if (fill_pass_dirty && (ctrl_state == W_CS_MISS_FILL))
+                f_zb_pd <= 1'b1;
+        end
+    end
+    wire [3:0] f_zb_beats_now = ctrl_fill_start ? 4'd0 : f_zb_beats;
+    wire [TAG_WIDTH+SET_INDEX_WIDTH-1:0] f_zb_line_now =
+        ctrl_fill_start ? ctrl_fill_addr[ADDR_WIDTH-1:6] : f_zb_line;
+    wire f_zb_true_fill = (ctrl_req_class != W_RC_CLEAN_UNIQUE)
+                       && (ctrl_req_class != W_RC_MAKE_UNIQUE);
+    wire f_zb_on_line = (ctrl_state == W_CS_MISS_FILL) && f_zb_true_fill
+                     && (snoop_addr[ADDR_WIDTH-1:6] == f_zb_line_now);
+    // the zero-beat grant, and a later grant on the line once beats landed
+    wire f_zb_gnt   = ctrl_snoop_ready && f_zb_on_line && (f_zb_beats_now == 4'd0);
+    wire f_zb_beatd = ctrl_snoop_ready && f_zb_on_line && (f_zb_beats_now != 4'd0);
+
+    // service window: from the cycle after the grant through the first
+    // cycle back out of CTRL_SNOOP (the pend register is written at the
+    // completing edge, so the return cycle is where an effect shows)
+    reg       f_zb_live;
+    reg       f_zb_pv;      // pend_vld_q at the grant
+    reg [2:0] f_zb_ps;      // pend_state_q at the grant
+    // this fill saw a zero-beat grant / a beat-landed grant on its line
+    reg       f_zb_fill, f_zb_later;
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_zb_live <= 1'b0; f_zb_pv <= 1'b0; f_zb_ps <= 3'd0;
+            f_zb_fill <= 1'b0; f_zb_later <= 1'b0;
+        end else begin
+            if (f_zb_gnt) begin
+                f_zb_live <= 1'b1;
+                f_zb_pv   <= obs_pend_vld_q;
+                f_zb_ps   <= obs_pend_state_q;
+            end else if (ctrl_state != W_CS_SNOOP) begin
+                f_zb_live <= 1'b0;
+            end
+            if (ctrl_state == W_CS_FILL_WRITE) begin
+                f_zb_fill <= 1'b0; f_zb_later <= 1'b0;
+            end else begin
+                if (f_zb_gnt)   f_zb_fill  <= 1'b1;
+                if (f_zb_beatd) f_zb_later <= 1'b1;
+            end
+        end
+    end
+
+    // the fill's own install state (MAS ch03/03, as S3b): ReadNotShared-
+    // Dirty without PassDirty installs Shared (READ_FILL_E=0), every other
+    // true fill installs Modified
+    wire [2:0] f_zb_own_state =
+        ((ctrl_req_class == W_RC_RNSD) && !f_zb_pd) ? W_ST_S : W_ST_M;
+
+    generate if (F_PFG) begin : g_zb
+        always @(posedge clk) begin
+            if (rst_n) begin
+                // (a) the grant-cycle answer is the Invalid row
+                ap_zb_not_present: assert (!f_zb_gnt || (ctrl_crresp == 5'b00000));
+                // (b) the service is not a bypass service and moves no data
+                ap_zb_no_bypass: assert (!(f_zb_live && (ctrl_state == W_CS_SNOOP))
+                    || (!obs_sn_pf_q && !ctrl_cdvalid));
+                // (c) no effect recorded against the pending fill
+                ap_zb_no_pend: assert (!f_zb_live
+                    || ((obs_pend_vld_q == f_zb_pv) && (obs_pend_state_q == f_zb_ps)));
+                // (d) the fill installs its own state, unaffected (when no
+                // snoop found a landed beat on the line -- that one may
+                // legitimately arm an effect)
+                ap_zb_fill_own: assert (!((ctrl_state == W_CS_FILL_WRITE)
+                                          && f_zb_fill && !f_zb_later)
+                    || (ctrl_tag_a_wr_en && !obs_pend_vld_q
+                        && (ctrl_tag_a_wr_set == f_zb_line[SET_INDEX_WIDTH-1:0])
+                        && (ctrl_tag_a_wr_tag_state
+                            == {f_zb_line[TAG_WIDTH+SET_INDEX_WIDTH-1:SET_INDEX_WIDTH],
+                                f_zb_own_state})));
+                cp_zb_gnt: cover (f_zb_gnt);
+                cp_zb_fill_own: cover ((ctrl_state == W_CS_FILL_WRITE)
+                                       && f_zb_fill && !f_zb_later);
+            end
+        end
+    end endgenerate
+
     amber_control_props props (
         .clk                      (clk),
         .rst_n                    (rst_n),
         .ctrl_state               (ctrl_state),
+        // the DUT's request class: unconnected before 2026-12-12, which left
+        // the class-dependent assumptions (f_no_data_fill and its beat
+        // rules, as_pass_dirty_scope) on a free input -- sound but loose
+        .ctrl_req_class           (ctrl_req_class),
         .state_q                  (obs_state_q),
         .req_valid                (req_valid),
         .ctrl_req_ready           (ctrl_req_ready),

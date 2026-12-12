@@ -1,6 +1,10 @@
 [tasks]
 prove
 cover
+# the PF_GUARD=1 flat (amber_top / amber_ace_top): the same harness plus
+# the amber BUG-009 zero-beat block (F_PFG=1)
+prove_pfg
+cover_pfg
 
 [options]
 # BMC depth 48, a BUDGET bound, not a derived one. The derived worst-case
@@ -17,12 +21,33 @@ cover
 # ~113-step arc is NOT covered by BMC on this model and needs an unbounded
 # engine (abc pdr and aiger suprove both time out here; rIC3 untried -- see
 # vault/handbook/dv/formal.md).
+# Run record 2026-12-12 (harness with the props ctrl_req_class connection;
+# before it the class-dependent assumptions sat on a free input):
+#   prove      PASS depth 48, 17m48s
+#   cover      PASS 13/13 reached, deepest @67, 2m45s
+#   prove_pfg  PASS depth 48, 21m12s
+#   cover_pfg  PASS 15/15 reached, deepest @67, 2m35s
+# (depth 48 now finishes in ~20 min against 4h29m on 2026-11-09; the cause
+# was not investigated, so the cost notes above are not withdrawn.)
+# BUG-009 mutants on prove_pfg, same harness, each one killed:
+#   guard removed in the flat (sn_pf_gnt_match without |pf_data_valid):
+#     ap_zb_not_present fails @22
+#   ... and ap_zb_not_present disabled:  ap_zb_no_bypass fails @23
+#   ... and ap_zb_no_bypass disabled:    ap_zb_no_pend fails @24
+#   ... and ap_zb_no_pend disabled:      ap_zb_fill_own fails @32
 prove: mode bmc
 prove: depth 48
+prove_pfg: mode bmc
+prove_pfg: depth 48
 cover: mode cover
-# 80: all seven covers are witnessed by step 49 (deepest: cp_detour_drain
-# @49); 80 leaves margin without paying for the tag store chains.
+# 80: every cover is witnessed by step 67 (deepest: cp_clean_rsp_after_wr
+# @67 since the 2026-12-12 ctrl_req_class connection, @59 before); 80 leaves
+# margin without paying for the tag store chains.
 cover: depth 80
+cover_pfg: mode cover
+# cover_pfg adds cp_zb_gnt @22 / cp_zb_fill_own @32 (amber BUG-009), both
+# well inside the deepest cover (cp_clean_rsp_after_wr @67)
+cover_pfg: depth 80
 
 # Engine: boolector, not the house-default z3. Measured on this model:
 # z3 4.15.5 incremental exhibits exponential per-step growth (0.09s/0.47s/33.6s
@@ -32,10 +57,17 @@ cover: depth 80
 [engines]
 prove: smtbmc boolector
 cover: smtbmc boolector
+prove_pfg: smtbmc boolector
+cover_pfg: smtbmc boolector
 
 [script]
-read_verilog -formal -sv amber_control_flat.v
+prove:     read_verilog -formal -sv amber_control_flat.v
+cover:     read_verilog -formal -sv amber_control_flat.v
+prove_pfg: read_verilog -formal -sv amber_control_flat_pfg.v
+cover_pfg: read_verilog -formal -sv amber_control_flat_pfg.v
 read -formal -sv formal_amber_control.sv
+prove_pfg: chparam -set F_PFG 1 formal_amber_control
+cover_pfg: chparam -set F_PFG 1 formal_amber_control
 expose l1_control/state_q l1_control/req_maint_q l1_control/req_set l1_control/req_tag l1_control/req_we_q l1_control/req_be_q l1_control/req_wdata_q l1_control/upgr_q l1_control/hit_state_q l1_control/hit_way_q l1_control/hit_way_onehot l1_control/victim_way_q l1_control/victim_tag_q l1_control/victim_way_onehot l1_control/victim_valid l1_control/victim_buf_addr l1_control/victim_sn_word l1_control/sn_set_q l1_control/sn_hit_tag_q l1_control/sn_hit_way_q l1_control/sn_hit_way_onehot l1_control/sn_hit_any_q l1_control/sn_pf_q l1_control/sn_stale_q l1_control/sn_victim_q l1_control/sn_upgr_line_q l1_control/sn_beat_q l1_control/sn_beat_gated l1_control/sn_complete l1_control/sn_wr_tag l1_control/sn_ref_q l1_control/sn_ref_grant l1_control/sn_type_q l1_control/w_sn_nxt l1_control/sn_pf_gnt_match l1_control/sn_stale_gnt l1_control/sn_upgr_line_gnt l1_control/victim_match l1_control/sn_hit_any l1_control/sn_hit_state l1_control/pf_active l1_control/pf_addr l1_control/pf_state l1_control/pf_match l1_control/pf_data_valid l1_control/pend_vld_q l1_control/pend_state_q l1_control/install_state_eff l1_control/req_class_q l1_control/fill_pass_dirty_q l1_control/sn_return_q l1_control/fill_seen_q l1_control/fill_done_q l1_control/drain_seen_q l1_control/drain_done_q
 prep -top formal_amber_control
 # memories -> discrete FFs: the tag model as an SMT array grows a store chain
@@ -49,4 +81,5 @@ delete t:$print
 [files]
 formal_amber_control.sv
 amber_control_flat.v
+amber_control_flat_pfg.v
 includes/reset_defs.svh ../../../rtl/amba/includes/reset_defs.svh
