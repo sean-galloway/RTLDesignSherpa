@@ -11,21 +11,22 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 9 | done (kept for history) |
+| [closed/](closed/) | 10 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **TASK-010** -- state the CPU interface's memory-type contract; book citations to print numbering. [open/TASK-010.md](open/TASK-010.md).
+(none)
 
 ## Active
 
 
 ## Closed
 
+- **TASK-010** — the CPU interface's memory-type contract (PRD D2, decided 2026-12-11) and Chinnakonda citations to print numbering across amber/jet docs and the improvement plan (66 citations fresh-reviewer verified). Closed 2026-12-12 on the Micro Architect's word. [closed/TASK-010.md](closed/TASK-010.md).
 - **TASK-009** — a bounded post-ownership store commit window (Chinnakonda §8.1, §10.11): no snoop grant from the fill's completion to the request's commit, at most 6 cycles; covers stores, upgrades and loads. Formal and directed test; board bin16 55/55 identical to bin15, WNS +0.656. Closed 2026-12-11. [closed/TASK-009.md](closed/TASK-009.md).
 - **TASK-008** — bus error reporting: a failed fill answers the CPU request with an error bit and installs nothing; a failed dirty write-back drops the line and latches its address in a sticky status (`wb_err_*`), behind `BUS_ERR_EN` (default 0). Filed 2026-11-27 from riscv-ip/peregrine-rv32im TASK-005. Closed 2026-11-27.
 - **TASK-006** — read fills install E behind `READ_FILL_E` (default 0; peregrine sets 1, as the only coherent master). The fabrics return no IsShared, so the rule is not unconditional. Formal `ap_fill_install_rule`; peregrine kernels -0.08% cycles. Closed 2026-11-26.

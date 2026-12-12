@@ -12,16 +12,15 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 1 | done (kept for history) |
+| [closed/](closed/) | 2 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-002** -- test_basalt_flush's reordering guard fails all six FULL depth-2 counter-ID cells (0 mismatches;
-  fails the same on the commit that added the test). Test bound or read-table pick. [open/BUG-002.md](open/BUG-002.md).
+(none)
 
 ## Active
 
@@ -29,4 +28,5 @@ by construction rather than by discipline.
 
 ## Closed
 
+- **BUG-002** ([page](closed/BUG-002.md)) — the flush reordering guard demanded overtakes at depth 2, where the read slot's single waiter makes AR order inevitable; the guard now applies from depth 3 (test defect, basalt FULL 396/396). Closed 2026-12-12 on the Micro Architect's word.
 - **BUG-001** ([page](closed/BUG-001.md)) — the flush read 1,984 of 2,048 beats "wrong" with depth 8 and counter IDs. Not a basalt defect: the engines' read checker matched R in AR order against basalt's legal cross-ID reorder; fixed as rtl/amba BUG-043. Closed 2026-12-06.

@@ -3,7 +3,7 @@
 > Source: the Chinnakonda conformance review of the cache-ip HAS/MAS (external review, 2026-12-10), each finding verified against the book (print section numbers) and the docs/RTL by the cache-ip session the same day.
 
 **Priority:** P2
-**Status:** open
+**Status:** closed 2026-12-12 (the Micro Architect's word; the diagram's remaining layout judgements accepted as drawn)
 **Owner:** cache-ip
 
 ## Why
