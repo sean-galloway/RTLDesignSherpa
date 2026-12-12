@@ -41,3 +41,30 @@ Benches: the pair-rig and core models expect the replay; `SimultaneousUpgrades` 
 FULL from clean: jet 149/149, jet-prime 161/161, onyx 75/75, Genesys2 jet rig 6/6, ref rig 30/30. basalt fails only its six depth-2 flush cells (basalt BUG-002, unrelated). Mutation: HEAD `jet_prime_control` fails the jet-prime pair rig (40 checks). The one other FULL failure (`jet_wb_buffer` SEED=25775) was a bench timing defect, jet BUG-011, fixed.
 
 Next: board (timing closure, then every affected rig), then formal.
+
+## Board (2026-12-12)
+
+Built from a clean worktree at 567cc1e22 (one worktree per build; gitignored `vendor/` sources copied from the main tree, unchanged third-party). Timing met with the 0.2 ns setup uncertainty in both XDCs, hold positive:
+
+| Build | Bitstream | WNS | WHS |
+|---|---|---|---|
+| jet | `jet_bin23_2026-12-12.bit` | +0.051 | +0.037 |
+| ref SEL 2 jetp | `ref_jetp_bin4_2026-12-12.bit` | +1.025 | +0.059 |
+| ref SEL 3 jetpp | `ref_jetpp_b006_2026-12-12.bit` | +0.590 | +0.057 |
+| ref SEL 4 onyx | `ref_onyx_i4_2026-12-12.bit` | +0.562 | +0.049 |
+| ref SEL 5 onyxd | `ref_onyxd_b15_2026-12-12.bit` | +0.706 | +0.052 |
+| ref SEL 6 onyxl2 | `ref_onyxl2_i4_2026-12-12.bit` | +0.595 | +0.054 |
+
+jet's worst path is the bin22 family (`r_fq_cls` -> data-array ADDRB), one LUT level deeper (20 vs 19) with a shorter data path (9.03 vs 9.16 ns): the slack moved on the clock side.
+
+Genesys2, one session (`board_lock.sh`), each rig in its last run's recipe: 60 steps rc=0 (6 programs identity-verified, every init/smoke/io/sweep). 1,140 sweep cells, 0 errors, 0 UNEXPECTED, every request completed.
+
+Against the last runs (TS 20261212T090416Z):
+
+- jet bin23 vs bin22 (the clean A/B: no other jet RTL since): single 55/55 cycle- and CRC-identical. Dual 40/55 cycle-identical; the cycle changes concentrate in `r64b_we64` (one line, both cores storing: the upgrade race), +3.58% at depth 1 down to +0.33% at 16 -- the reissued ReadUnique; otherwise -3.48% (r4k_we255 d8) to +7.61% (r16k_we64 d8). CRC-only differences are cells entered with a memory image the timing-changed cells wrote.
+- jetp bin4 vs bin3 (single core, no peer): 55/55 identical.
+- jetpp b006 vs b005: single 55/55 cycle-identical (6 depth-1 CRCs differ: it starts from the dual sweep's memory); dual 32/55 cycle-identical, -1.66%..+9.72% (r64b_we64 d2 the top).
+- onyx i4 vs onyx_l2b: dfirst and single 55/55 identical at every latency; dual and hot change (two cores contending).
+- onyxd b15 vs b14 and onyxl2 i4 vs l2h: changed in dual/hot; both baselines predate other RTL (jet-prime BUG-006, onyx BUG-009; basalt TASK-002..007 for onyxl2, whose single-core cycles also move with CRCs identical), so only correctness is compared there.
+
+Next: formal.
