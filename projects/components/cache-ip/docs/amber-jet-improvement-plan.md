@@ -38,16 +38,18 @@ and A6 below are updated in place to reflect these rulings.
 
 This plan mines the local Calibre conversion of Chinnakonda's book (`/mnt/data/github/calibre/books/designing-a-multiprocessor-cache-subsystem/index.md`) for topics that touch the amber/jet boundary, then validates each candidate against the current repo state.
 
+Section numbers are the book's print headings (the family convention, as in basalt's conformance chapter). The converted files number some sections differently from chapter 7 on (a file named 7.7 holds print section 7.8), so a citation is checked against the heading inside the file, not its file name.
+
 Chapters read in full for citations used here:
 
-- ch06 Arm memory instruction set: §6.3 (exclusive loads/stores), §6.4–6.5 (consistency/barriers/multi-copy atomicity), §6.8–6.9 (memory types/device vs normal)
-- ch07 Multi-processing: §7.4 (WriteBack/Evict), §7.7 (forward-progress guarantees), §7.9–7.10 (store-exclusive livelock), §7.20 (RACK/WACK)
+- ch06 Arm memory instruction set: §6.3 (exclusive loads/stores), §6.4–6.5 (consistency/barriers/multi-copy atomicity), §6.9 (memory types/device vs normal)
+- ch07 Multi-processing: §7.5 (WriteBack/Evict), §7.8 (forward-progress guarantees), §7.9–7.10 (store-exclusive livelock), §7.22 (RACK/WACK)
 - ch08 Livelocks/deadlocks/starvation: §8.1 (livelocks), §8.2 (deadlocks), §8.3 (starvation)
-- ch09 Load-store section: §9.12–9.14 (hit predictor/tag-less cache)
-- ch10 Level-2 cache: §10.5 (implementing inclusivity), §10.6 (forward progress / snarfing), §10.7 (POS / device accesses)
-- ch11 Mem-copy: §11.1–11.3 (stream detection / L1 behavior)
-- ch13 Hardware prefetching: §13.3–13.4 (training discipline / start-maintenance-end)
-- ch14 ACE Q&A: §14.18 (channel dependencies / in-order snoop responses), §14.33 (multi-copy atomicity), §14.39 (RACK/WACK)
+- ch09 Load-store section: §9.13–9.14 (tag-less cache/hit predictor)
+- ch10 Level-2 cache: §10.5 (implementing inclusivity), §10.8 (forward progress / snarfing), §10.9 (POS / device accesses)
+- ch11 Mem-copy: §11.1 (allocation in mem-copy mode), §11.4.1 (mem-copy detection)
+- ch13 Hardware prefetching: §13.4–13.5 (training discipline / start-maintenance-end)
+- ch14 ACE Q&A: §14.18 (channel dependencies), §14.24 (in-order snoop responses), §14.33 (multi-copy atomicity), §14.39 (RACK/WACK)
 
 Each item below states the book anchor, the current repo state (with a relative doc link), the proposed improvement, an effort estimate, a priority, and the repo row or chapter it feeds. Items that are already handled or are out of scope for an L1 cache are listed in §4 with a one-line reason.
 
@@ -72,7 +74,7 @@ Each item below states the book anchor, the current repo state (with a relative 
 | Field | Value |
 |---|---|
 | **Area** | Snoop responder / pending-fill bypass |
-| **Book citation** | Chinnakonda §7.7 (forward-progress guarantees), §10.6 (forward progress of snoop responses) |
+| **Book citation** | Chinnakonda §7.8 (forward-progress guarantees), §10.8 (forward progress of snoop responses) |
 | **Current repo state** | The [coherence FSM chapter](../amber-mesi-l1/docs/amber_has/ch03_architecture/04_coherence_fsm.md) shows a pending-fill bypass: a snoop that matches a pending fill reads "post-fill state" from a bypass register. It does not explicitly state the rule that the snoop must respond immediately with "not present" when the fill data has not yet arrived, nor does it forbid stalling the snoop on unrelated resources such as a full victim buffer or a blocked write-back. |
 | **Proposal** | Harden the pending-fill bypass into a documented and formally proven rule. If a snoop hits a pending fill and the fill data has arrived, source the response from the fill buffer; if the fill data has not arrived, respond DataTransfer=0/PassDirty=0/IsShared=0 immediately. The snoop must never wait for an unrelated victim buffer, write buffer, or MSHR entry. Add this rule to the SymbiYosys no-deadlock proof set in [PRD D9](../amber-mesi-l1/PRD.md). |
 | **Effort** | M |
@@ -84,7 +86,7 @@ Each item below states the book anchor, the current repo state (with a relative 
 | Field | Value |
 |---|---|
 | **Area** | Memory-side ACE transaction issue |
-| **Book citation** | Chinnakonda §7.4, §10.5 |
+| **Book citation** | Chinnakonda §7.5, §10.6 (10.6.3, clean-victim Evict) |
 | **Current repo state** | The [fabric ACE chapter](../amber-mesi-l1/docs/amber_has/ch04_interfaces/03_fabric_ace.md) already maps "clean eviction → `Evict`" in Table 4.2. The [alignment memo](../amber-mesi-l1/docs/amber-cache-decisions-alignment.md) records this mapping. However, the [PRD D5](../amber-mesi-l1/PRD.md) rationale focuses on dirty WriteBack traffic; it does not explicitly require that every clean victim emit an `Evict` rather than being dropped silently. |
 | **Proposal** | Verify in RTL and testbench that `amber_ace_issue` emits an `Evict` transaction for every clean victim (not merely that the encoding exists). Add a MonBus event for clean evictions per [PRD D8](../amber-mesi-l1/PRD.md) so that a future [onyx D3](../onyx-ace-ccu/PRD.md) snoop filter can stay accurate. Document that `Evict` is the L1's way of telling the system interconnect the line is no longer resident. |
 | **Effort** | S–M |
@@ -108,7 +110,7 @@ Each item below states the book anchor, the current repo state (with a relative 
 | Field | Value |
 |---|---|
 | **Area** | ACE master acknowledge signals / adapter cleanup |
-| **Book citation** | Chinnakonda §7.20, §14.39 |
+| **Book citation** | Chinnakonda §7.22, §14.39 |
 | **Current repo state** | Ruling 2026-10-11 (Sean): the family ACE contract omits RACK/WACK. The generic house `axi4ace_master_rd/wr` wrappers still auto-pulse the pins, and the onyx-facing amber adapter path still instantiates those wrappers. |
 | **Proposal** | Remove/retire the wrapper auto-pulse from the onyx-facing amber adapter path per the contract. Keep the pins on the generic house wrappers so non-family consumers are unaffected. Update the MAS/HAS timing chapters and the alignment memo to record that the auto-pulse is deprecated and removed for family use. |
 | **Effort** | S |
@@ -120,7 +122,7 @@ Each item below states the book anchor, the current repo state (with a relative 
 | Field | Value |
 |---|---|
 | **Area** | ACE snoop response ordering |
-| **Book citation** | Chinnakonda §7.1, §14.18 (ACE snoops carry no ID; responses must be in order) |
+| **Book citation** | Chinnakonda §7.2, §14.24 (ACE snoops carry no ID; responses must be in order) |
 | **Current repo state** | The [snoop adapter chapter](../amber-mesi-l1/docs/amber_has/ch04_interfaces/04_snoop_accdcr.md) says "responses are returned in the order of the AC addresses" and that amber strengthens this by completing CD beats before asserting CR. The [onyx D4](../onyx-ace-ccu/PRD.md) row still calls the response-gather mechanism OPEN. |
 | **Proposal** | Move the no-ID in-order obligation from an adapter implementation detail into the onyx-facing port contract. Add a compliance assertion that CR responses are strictly in AC order and that CDLAST for transaction N is asserted before CR for transaction N. This protects both amber and jet, because jet's MSHRs make out-of-order internal snoop handling tempting. |
 | **Effort** | S |
@@ -163,7 +165,7 @@ IDs use `JI` to avoid colliding with the jet PRD rows J1–J7.
 | Field | Value |
 |---|---|
 | **Area** | Lockup-free snoop-against-pending-miss handling |
-| **Book citation** | Chinnakonda §7.7, §8.2, §10.6 |
+| **Book citation** | Chinnakonda §7.8, §8.2, §10.8 |
 | **Current repo state** | The [jet PRD J4](../jet-mesi-l1/PRD.md) says a probe against a pending line "must see the post-fill state or stall cleanly." The [amber HAS](../amber-mesi-l1/docs/amber_has/ch03_architecture/04_coherence_fsm.md) has a single pending-fill bypass; jet has no detailed architecture yet. |
 | **Proposal** | Define the MSHR-visible snoop rule: every MSHR exposes its target address and a `fill_arrived` flag. A matching snoop with arrived data sources the response from the fill buffer (or merged data) and updates MSHR state if the snoop invalidates the line; a matching snoop without arrived data responds "not present" immediately. The response must not stall waiting for MSHR allocation, victim-buffer space, or write-buffer drainage. Document the interaction with [onyx D4](../onyx-ace-ccu/PRD.md) response gather and [onyx D5](../onyx-ace-ccu/PRD.md) same-address serialization. |
 | **Effort** | M–L |
@@ -175,7 +177,7 @@ IDs use `JI` to avoid colliding with the jet PRD rows J1–J7.
 | Field | Value |
 |---|---|
 | **Area** | Dirty-victim handling under outstanding fills |
-| **Book citation** | Chinnakonda §10.6 mechanism 1 (snarfing data from write/victim buffers) |
+| **Book citation** | Chinnakonda §10.8 mechanism 1 (snarfing data from write/victim buffers) |
 | **Current repo state** | The [jet PRD J5](../jet-mesi-l1/PRD.md) says a dirty victim behind an outstanding fill must write back without deadlocking and proposes victim-buffer depth 0–4. It does not mention forwarding snoop data from the victim buffer or killing the pending WriteBack. |
 | **Proposal** | Extend J5 with victim-buffer snarfing: when a snoop arrives for a line that is sitting in the victim buffer awaiting WriteBack, the snoop response sources the data directly from the victim buffer and the pending WriteBack entry is killed or marked complete. This breaks the classic deadlock where the WriteBack cannot drain because downstream buffers are full waiting for the very snoop response that the victim buffer could have supplied. |
 | **Effort** | M |
@@ -211,7 +213,7 @@ IDs use `JI` to avoid colliding with the jet PRD rows J1–J7.
 | Field | Value |
 |---|---|
 | **Area** | Hardware prefetching constraints |
-| **Book citation** | Chinnakonda §13.3 (train on misses, loads only, no store prefetches that invalidate), §13.4 (start/maintenance/end) |
+| **Book citation** | Chinnakonda §13.4 (train on misses, loads only, no store prefetches that invalidate), §13.5 (start/maintenance/end) |
 | **Current repo state** | The [jet PRD](../jet-mesi-l1/PRD.md) lists "Speculative prefetching" as a non-goal. There is no prefetch architecture. |
 | **Proposal** | If prefetch is ever added as a future hook, constrain it up front: train only on cache misses (not hits), issue only for load streams, never issue store-ownership prefetches that would invalidate peer lines, mark prefetched lines so their utility can be measured, and stop a stream when demand hits against it disappear. Keep this as documentation only for jet v1.0. |
 | **Effort** | S (documentation) / M (if implemented) |
@@ -223,7 +225,7 @@ IDs use `JI` to avoid colliding with the jet PRD rows J1–J7.
 | Field | Value |
 |---|---|
 | **Area** | Micro-architectural timing/power ideas |
-| **Book citation** | Chinnakonda §9.12–9.14 |
+| **Book citation** | Chinnakonda §9.13–9.14 |
 | **Current repo state** | The [jet PRD](../jet-mesi-l1/PRD.md) non-goals include "adaptive replacement" but do not mention hit predictors or tag-less caches. The [amber HAS future-hooks](../amber-mesi-l1/docs/amber_has/ch06_integration/04_future_hooks.md) table does not list them. |
 | **Proposal** | Record hit predictor and tag-less cache as future hooks only; do not implement in jet v1.0. Tag-less cache requires TLB integration, which is an amber non-goal. Hit predictor requires an extra array, power accounting, and aliasing analysis. Add one paragraph to the jet future-hooks section describing why each is deferred. |
 | **Effort** | S |
@@ -235,7 +237,7 @@ IDs use `JI` to avoid colliding with the jet PRD rows J1–J7.
 | Field | Value |
 |---|---|
 | **Area** | Mem-copy read/write stream handling |
-| **Book citation** | Chinnakonda §11.1–11.3 |
+| **Book citation** | Chinnakonda §11.1, §11.4.1 |
 | **Current repo state** | Neither the [amber PRD](../amber-mesi-l1/PRD.md) nor the [jet PRD](../jet-mesi-l1/PRD.md) mentions mem-copy streams. [Amber D5](../amber-mesi-l1/PRD.md) decided write-back + write-allocate for all stores. |
 | **Proposal** | Record mem-copy stream detection as a future hook: when a read stream paired with a write stream is detected, switch store misses to no-write-allocate and restrict read allocation to dedicated ways to avoid strip-mining useful data. This is explicitly beyond jet v1.0 and depends on a CPU core that can signal stream hints or on heuristics in the cache itself. |
 | **Effort** | S |
@@ -250,13 +252,13 @@ These book topics were evaluated and deliberately excluded from the amber/jet im
 
 | Book topic | Section | Reason for exclusion |
 |---|---|---|
-| L2 inclusivity / directory construction | §10.3–10.4 | This is [onyx D3](../onyx-ace-ccu/PRD.md) material (snoop filter / directory-lite), not an L1 cache responsibility. |
+| L2 inclusivity / directory construction | §10.4–10.5 | This is [onyx D3](../onyx-ace-ccu/PRD.md) material (snoop filter / directory-lite), not an L1 cache responsibility. |
 | LSU pipeline internals | ch09 | Core-side load/store scheduler and pipeline design; outside the cache boundary. |
 | TLB and walk unit | ch12 | Out of scope per [amber PRD non-goals](../amber-mesi-l1/PRD.md) (virtual memory / TLB interaction). |
-| DRAM buffer sizing for mem-copy | §11.6–11.7 | Memory-controller domain; the cache does not size DRAM buffers. |
+| DRAM buffer sizing for mem-copy | §11.7 | Memory-controller domain; the cache does not size DRAM buffers. |
 | Banking beyond what MSHRs imply | §9.15 | Listed as a jet non-goal (multi-banked parallelism beyond MSHRs). |
 | Software prefetch instructions | §6.11 | Opcode decode / CPU-core feature; the cache only sees the resulting demand requests. |
-| DVM / barrier propagation | §6.6–6.7, §7.18 | Out of scope per [onyx D8](../onyx-ace-ccu/PRD.md). |
+| DVM / barrier propagation | §6.5, §7.18 | Out of scope per [onyx D8](../onyx-ace-ccu/PRD.md). |
 | Non-temporal / mem-copy allocation heuristics | §11.1 detail | Beyond v1.0; only stream detection is recorded as a future hook. |
 
 ---
