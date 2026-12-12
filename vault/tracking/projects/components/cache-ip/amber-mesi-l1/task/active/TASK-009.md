@@ -100,6 +100,16 @@ Formal:
 - Safety BMC, depth 48: PASS.
 - Safety cover: PASS, `cp_cw_owned_store` reached at step 27.
 
-Not done: a Vivado re-time. The change adds two registered terms to the snoop-grant AND. peregrine and gyrfalcon tie the snoop port idle, and the coherent Genesys2 builds were not rebuilt.
+## Sim harness and board (2026-12-11)
+
+The Micro Architect's order: all simulation (component, then the FPGA sim harness), then the board with timing closed, and only then formal. The formal above was run before the board step; the board step closes the gap.
+
+Only one board rig builds `l1_control`: the Genesys2 amber pair rig. The ref rig (jet-prime, onyx, basalt) and the basalt rig do not. peregrine and gyrfalcon tie the snoop port idle, so the gate folds away there.
+
+- Sim harness: Genesys2 amber rig FULL 6/6 (clean build, worktree at 13498fc0f).
+- Build: bin16, from a clean worktree at 13498fc0f (TASK-009 plus BUG-009). Timing met at 100 MHz under the 0.2 ns uncertainty: WNS +0.656 (bin15 +0.463), WHS +0.056, 0 failing endpoints. 18,490 LUT.
+- Board, Genesys 2: program (identity verified), init and smoke PASS, dual and single sweeps rc=0, each from a fresh programming. Both sweeps are 55/55 cells identical to bin15 (2026-12-01): cycles, response CRCs, counters, histograms and tally bins. The latch banks match 55/55 except for the free-running timestamp. 0 errors, 0 UNEXPECTED.
+
+The cycle-identical result also means the rig's stimulus never puts a snoop into a commit window. The board shows the change costs nothing and breaks nothing; the window itself is exercised by the l1_control directed test and the formal, not by the board.
 
 Ready to close on the Micro Architect's word.
