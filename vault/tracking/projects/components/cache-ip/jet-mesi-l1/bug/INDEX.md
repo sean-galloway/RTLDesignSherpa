@@ -25,7 +25,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Active
 
-- **BUG-009** ([page](active/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board next
+- **BUG-009** ([page](active/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board bin24 110/110 identical to bin23; formal next
 
 ## Closed
 
