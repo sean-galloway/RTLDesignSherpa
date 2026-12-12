@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/jet-prime-mesi-l1 — bugs
 
-**Next ID: BUG-007** — never recycle a number, even when its item closed.
+**Next ID: BUG-008** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what
 correct looks like. If you cannot state the expected behaviour, it is an
@@ -12,13 +12,15 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 6 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
+
+- **BUG-007** ([page](open/BUG-007.md)) — a killed upgrade acknowledges its store and drops it (jet BUG-010 in jet-prime; P1). Filed 2026-12-11
 
 (none)
 

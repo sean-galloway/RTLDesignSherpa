@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/jet-mesi-l1 — bugs
 
-**Next ID: BUG-010** — never recycle a number, even when its item closed.
+**Next ID: BUG-011** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what
 correct looks like. If you cannot state the expected behaviour, it is an
@@ -12,7 +12,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 8 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,6 +20,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Open
 
+- **BUG-010** ([page](open/BUG-010.md)) — a killed upgrade acknowledges its store and drops it; on the pair rig both racing stores are lost (P1, reproduced in sim). Filed 2026-12-11 from ISSUE-004
 - **BUG-009** ([page](open/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02
 
 ## Active

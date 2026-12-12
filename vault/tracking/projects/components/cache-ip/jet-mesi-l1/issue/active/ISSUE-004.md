@@ -17,3 +17,12 @@ Open: when the interconnect ordered the snooping transaction before this fill, t
 A recorded no-action with the argument written into the MAS (and the formal target renamed to what it proves), or a bug if a lost store or an unbounded ownership loss is reachable.
 
 Validated in a small batch by a fresh reviewer given the book sections and the changed files, not this item's conclusions; the verdict is recorded here.
+
+## Trace (2026-12-11)
+
+Two paths, both ordered-first snoops in IHI0022 §C6 terms (a same-line snoop that arrives before the response to the cache's own transaction is ordered first):
+
+1. **Upgrade (CLEAN_UNIQUE) outstanding.** The snoop invalidates the S copy and marks the tracker killed; the CU commit merges the held write, installs I and acknowledges the store. Lost store, reachable on `jet_pair_fabric` (no ACE needed) and on any ACE interconnect. Reproduced: `SimultaneousUpgrades`, both stores lost at skews 0..3. Filed as **BUG-010** (jet) and **jet-prime BUG-007**.
+2. **Fill (RU/RNSD) with its AR accepted and no beat landed.** jet answers at the post-fill row and records the pend effect; the commit merges the store, installs, then applies the invalidate (C_PEND writes I, no write-back). Lost store, but only where a same-line snoop can follow an accepted AR before the first beat: an ACE interconnect behind `jet_ace_top`. Unreachable on `jet_pair_fabric` (one coherence transaction system-wide; the peer's AR is held until granted) and on onyx (per-line lock until the winner's retire, AR left at the cache). The fix is amber BUG-009's rule (no beat landed: answer not present, record nothing); to be folded into BUG-010's fix.
+
+Once a beat has landed, ACE forbids a same-line snoop until RACK, and both fabrics serialize, so the post-fill no-data answer itself is not a hazard; the formal target's rename stays with the MAS update.

@@ -12,18 +12,18 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-004** -- pending-fill snoop answer: post-fill state without data, and an invalidate applied after the fill installs. [open/ISSUE-004.md](open/ISSUE-004.md).
 
 ## Active
 
+- **ISSUE-004** -- pending-fill snoop answer: post-fill state without data, and an invalidate applied after the fill installs. Started 2026-12-11; resolved into BUG-010. [active/ISSUE-004.md](active/ISSUE-004.md).
 (none)
 
 ## Closed
