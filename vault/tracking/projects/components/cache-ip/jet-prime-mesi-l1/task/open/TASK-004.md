@@ -10,6 +10,10 @@
 
 `docs/delta/03_single_miss_path.md:53` measures "request handshake to response handshake". Chinnakonda §9.10.3 asks for load-to-use latency (address calculation to data usable), but allows other measures "when comparing two different configurations", which this doc does (jet-prime against HPDcache on one rig). There is no core here, so load-to-use cannot be measured.
 
+## Progress (2026-12-12)
+
+Done in eaa6135c8 (conformance batches 1-2, validated in those review rounds); the tracker was not updated then. `docs/delta/03_single_miss_path.md` "The anatomy, measured" names the metric as handshake latency at the cache's CPU port, says why it is not §9.10.3's load-to-use (no core on the rig), and that the HPDcache comparison is between two designs, outside the book's "two different L2 configurations" allowance. Re-checked against §9.10.3's text 2026-12-12: the quote and the reading hold. No re-measurement. Ready to close on the Micro Architect's word.
+
 ## Done when
 
 The doc names its metric as handshake latency at the cache's CPU port and says why it is not load-to-use; no re-measurement.
