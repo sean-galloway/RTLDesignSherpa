@@ -1074,6 +1074,17 @@ module jet_prime_control (
 	reg [STRB_W - 1:0] r_upgr_be;
 	reg [64 - 1:0] r_upgr_wdata;
 	reg r_upgr_killed;
+	reg r_upgr_replay;
+	wire w_replay_fire;
+	wire w_alloc;
+	wire [LINE_W - 1:0] w_al_line;
+	wire [SET_W - 1:0] w_al_set;
+	wire [WAY_W - 1:0] w_al_way;
+	wire [BEAT_W - 1:0] w_al_beat;
+	wire w_al_we;
+	wire [STRB_W - 1:0] w_al_be;
+	wire [64 - 1:0] w_al_wdata;
+	wire [SEQ_W - 1:0] w_al_seq;
 	reg r_ctrl_err;
 	reg [2 - 1:0] r_claim_vld;
 	reg [SET_W - 1:0] r_claim_set [0:2 - 1];
@@ -1223,7 +1234,7 @@ module jet_prime_control (
 	assign w_wb_race = wb_sn_hit_i | (w_cap_active & (r_cap_line == w_req_line));
 	assign w_wb_block = w_victim_dirty & (wb_full_i | w_cap_active);
 	assign w_upgr_victim_block = (r_upgr_valid & (r_upgr_set == w_req_set)) & (r_upgr_way == repl_victim_way_i);
-	assign w_upgr_line_stall = (w_serve_hit & r_upgr_valid) & (r_upgr_line == w_req_line);
+	assign w_upgr_line_stall = r_upgr_valid & (r_upgr_line == w_req_line);
 	reg r_srv_vld;
 	reg r_srv_we;
 	reg [SEQ_W - 1:0] r_srv_seq;
@@ -1305,7 +1316,7 @@ module jet_prime_control (
 	wire [MW - 1:0] w_launch_idx;
 	wire w_mshr_pre_ar;
 	assign w_launch_idx = (r_fill_pend ? r_fill_idx : mshr_alloc_idx_i);
-	assign w_mshr_pre_ar = mshr_sn_match_i & ~r_ar_done[mshr_sn_match_idx_i];
+	assign w_mshr_pre_ar = mshr_sn_match_i & (~r_ar_done[mshr_sn_match_idx_i] | ~(|mshr_sn_beats_rcvd_i));
 	assign w_src_mshr = (~w_src_wb & mshr_sn_match_i) & ~w_mshr_pre_ar;
 	assign w_src_array = ((~w_src_wb & ~w_src_mshr) & ~w_mshr_pre_ar) & w_sn_thit;
 	assign w_sn_src = (w_src_wb ? SRC_WB : (w_src_mshr ? SRC_MSHR : (w_src_array ? SRC_ARRAY : SRC_NONE)));
@@ -1489,9 +1500,9 @@ module jet_prime_control (
 	assign w_slot_beat = r_req_beat[(sv2v_cast_32(r_cmt_idx) * 2) + sv2v_cast_32(r_cmt_k[MW - 1:0])];
 	assign w_slot_be = r_req_be[(sv2v_cast_32(r_cmt_idx) * 2) + sv2v_cast_32(r_cmt_k[MW - 1:0])];
 	assign w_slot_wdata = r_req_wdata[(sv2v_cast_32(r_cmt_idx) * 2) + sv2v_cast_32(r_cmt_k[MW - 1:0])];
-	assign w_cmt_datwr = ((((r_cmt_state == C_MERGE) & ~w_slot_done) & w_slot_we) & ~fill_beat_valid_i) | ((r_cmt_state == C_CU_MERGE) & ~fill_beat_valid_i);
+	assign w_cmt_datwr = ((((r_cmt_state == C_MERGE) & ~w_slot_done) & w_slot_we) & ~fill_beat_valid_i) | (((r_cmt_state == C_CU_MERGE) & ~fill_beat_valid_i) & ~r_upgr_killed);
 	assign w_cmt_datrd = ((r_cmt_state == C_MERGE) & ~w_slot_done) & ~w_slot_we;
-	assign w_cmt_cpl = ((r_cmt_state == C_INSTALL) | (r_cmt_state == C_DEPOSIT)) | (r_cmt_state == C_CU_DEPOSIT);
+	assign w_cmt_cpl = ((r_cmt_state == C_INSTALL) | (r_cmt_state == C_DEPOSIT)) | ((r_cmt_state == C_CU_DEPOSIT) & ~r_upgr_killed);
 	assign w_cmt_tagwr = ((r_cmt_state == C_INSTALL) | (r_cmt_state == C_PEND)) | (r_cmt_state == C_CU_INSTALL);
 	assign w_cmt_retire = r_cmt_state == C_RETIRE;
 	assign w_install_state = ((r_cmt_cls == 2'b00) && !r_cmt_pd ? 3'b001 : 3'b011);
@@ -1598,7 +1609,7 @@ module jet_prime_control (
 	assign tag_req_o = (((lkup_valid_i & ~r_init_busy) & w_pipe_room) & ~r_ctrl_err) & ~w_sn_block_cpu;
 	assign w_lk_capture = tag_req_o & tag_gnt_i;
 	assign lkup_ready_o = w_lk_capture;
-	assign w_cls_advance = (((r_lk_valid & ~r_lk_dirty) & w_acceptable) & (r_sn_state == SN_IDLE)) & ~w_sn_gnt;
+	assign w_cls_advance = ((((r_lk_valid & ~r_lk_dirty) & w_acceptable) & (r_sn_state == SN_IDLE)) & ~w_sn_gnt) & ~r_upgr_replay;
 	assign w_cls_fire = w_cls_advance;
 	assign lkup_stall_o = ((r_lk_valid & w_stall) & (r_sn_state == SN_IDLE)) | (tag_req_o & ~tag_gnt_i);
 	assign lkup_stall_reason_o = (r_lk_valid & w_stall ? w_reason : STALL_TAG_FULL);
@@ -1609,6 +1620,16 @@ module jet_prime_control (
 	assign w_accept_upgr = w_accept & w_hit_upgr;
 	assign w_accept_merge = (w_accept & ~w_serve_hit) & mshr_lkup_reg_match_i;
 	assign w_accept_alloc = (w_accept & ~w_serve_hit) & ~mshr_lkup_reg_match_i;
+	assign w_replay_fire = (((((r_upgr_replay & ~r_init_busy) & ~r_fill_pend) & ~mshr_full_i) & ~mshr_set_full_i) & (r_sn_state == SN_IDLE)) & ~w_sn_gnt;
+	assign w_alloc = w_accept_alloc | w_replay_fire;
+	assign w_al_line = (r_upgr_replay ? r_upgr_line : w_req_line);
+	assign w_al_set = (r_upgr_replay ? r_upgr_set : w_req_set);
+	assign w_al_way = (r_upgr_replay ? r_upgr_way : repl_victim_way_i);
+	assign w_al_beat = (r_upgr_replay ? r_upgr_beat : w_req_beat);
+	assign w_al_we = r_upgr_replay | r_lk_we;
+	assign w_al_be = (r_upgr_replay ? r_upgr_be : r_lk_be);
+	assign w_al_wdata = (r_upgr_replay ? r_upgr_wdata : r_lk_wdata);
+	assign w_al_seq = (r_upgr_replay ? r_upgr_seq : r_lk_seq);
 	assign lkup_hit_o = w_accept_rd | w_accept_wr;
 	assign lkup_merge_o = w_accept_merge;
 	assign lkup_miss_alloc_o = w_accept_alloc;
@@ -1685,15 +1706,15 @@ module jet_prime_control (
 	wire w_launch;
 	wire [32 - 1:0] w_launch_addr;
 	wire [1:0] w_launch_cls;
-	assign w_launch = w_accept_alloc | w_accept_upgr;
-	assign w_launch_addr = {w_req_line, {OFF_W {1'b0}}};
-	assign w_launch_cls = (w_accept_upgr ? 2'b10 : (r_lk_we ? 2'b01 : 2'b00));
+	assign w_launch = w_alloc | w_accept_upgr;
+	assign w_launch_addr = {w_al_line, {OFF_W {1'b0}}};
+	assign w_launch_cls = (w_accept_upgr ? 2'b10 : (w_al_we ? 2'b01 : 2'b00));
 	assign fill_start_o = r_fill_pend | w_launch;
 	assign fill_addr_o = (r_fill_pend ? r_fill_addr : w_launch_addr);
 	assign fill_cls_o = (r_fill_pend ? r_fill_cls : w_launch_cls);
 	assign fill_idx_o = w_launch_idx;
-	assign fill_set_o = (r_fill_pend ? r_claim_set[r_fill_idx] : w_req_set);
-	assign fill_way_o = (r_fill_pend ? r_claim_way[r_fill_idx] : repl_victim_way_i);
+	assign fill_set_o = (r_fill_pend ? r_claim_set[r_fill_idx] : w_al_set);
+	assign fill_way_o = (r_fill_pend ? r_claim_way[r_fill_idx] : w_al_way);
 	assign w_fq_push = fill_done_i;
 	assign w_fq_pop = w_cmt_retire | (r_cmt_state == C_CU_DEPOSIT);
 	assign cpl_valid_o = ((w_cmt_cpl | w_srv_cpl) | w_direct_fire) | w_direct_ack;
@@ -1745,15 +1766,15 @@ module jet_prime_control (
 	assign repl_hit_o = (w_accept_rd | w_accept_wr) | w_accept_upgr;
 	assign repl_update_o = w_accept_alloc;
 	assign repl_hit_way_o = (w_accept_alloc ? repl_victim_way_i : w_hit_way);
-	assign mshr_alloc_o = w_accept_alloc;
-	assign mshr_alloc_line_o = w_req_line;
-	assign mshr_alloc_set_o = w_req_set;
-	assign mshr_alloc_cls_o = (r_lk_we ? 2'b01 : 2'b00);
-	assign mshr_alloc_install_o = r_lk_we;
-	assign mshr_alloc_victim_way_o = repl_victim_way_i;
+	assign mshr_alloc_o = w_alloc;
+	assign mshr_alloc_line_o = w_al_line;
+	assign mshr_alloc_set_o = w_al_set;
+	assign mshr_alloc_cls_o = (w_al_we ? 2'b01 : 2'b00);
+	assign mshr_alloc_install_o = w_al_we;
+	assign mshr_alloc_victim_way_o = w_al_way;
 	assign mshr_alloc_wb_slot_o = wb_cap_slot_i;
-	assign mshr_alloc_wb_valid_o = w_victim_dirty;
-	assign mshr_alloc_seq_o = r_lk_seq;
+	assign mshr_alloc_wb_valid_o = w_victim_dirty & ~r_upgr_replay;
+	assign mshr_alloc_seq_o = w_al_seq;
 	assign mshr_lkup_line_o = w_req_line;
 	assign mshr_cpl_idx_o = (w_cmt_snap ? w_cmt_hd_idx : mshr_lkup_reg_match_idx_i);
 	assign mshr_merge_o = w_accept_merge;
@@ -1804,6 +1825,7 @@ module jet_prime_control (
 			r_upgr_be <= 1'sb0;
 			r_upgr_wdata <= 1'sb0;
 			r_upgr_killed <= 1'b0;
+			r_upgr_replay <= 1'b0;
 			r_ctrl_err <= 1'b0;
 			r_claim_vld <= 1'sb0;
 			r_efill_done <= 1'sb0;
@@ -1898,18 +1920,25 @@ module jet_prime_control (
 				r_upgr_wdata <= r_lk_wdata;
 				r_upgr_killed <= 1'b0;
 			end
+			else if ((r_cmt_state == C_CU_DEPOSIT) && r_upgr_killed)
+				r_upgr_replay <= 1'b1;
 			else if (r_cmt_state == C_CU_DEPOSIT) begin
 				r_upgr_valid <= 1'b0;
 				r_upgr_killed <= 1'b0;
+			end
+			else if (w_replay_fire) begin
+				r_upgr_valid <= 1'b0;
+				r_upgr_killed <= 1'b0;
+				r_upgr_replay <= 1'b0;
 			end
 			if (((((r_sn_state == SN_EFFECT) && (r_sn_src == SRC_ARRAY)) && r_upgr_valid) && (r_sn_line == r_upgr_line)) && (r_sn_nxt == 3'b000))
 				r_upgr_killed <= 1'b1;
 			if ((r_cmt_state > C_CU_DEPOSIT) || (r_sn_state == 2'd3))
 				r_ctrl_err <= 1'b1;
-			if (w_accept_alloc) begin
+			if (w_alloc) begin
 				r_claim_vld[mshr_alloc_idx_i] <= 1'b1;
-				r_claim_set[mshr_alloc_idx_i] <= w_req_set;
-				r_claim_way[mshr_alloc_idx_i] <= repl_victim_way_i;
+				r_claim_set[mshr_alloc_idx_i] <= w_al_set;
+				r_claim_way[mshr_alloc_idx_i] <= w_al_way;
 			end
 			if (w_cmt_retire) begin
 				r_claim_vld[r_cmt_idx] <= 1'b0;
@@ -1969,7 +1998,7 @@ module jet_prime_control (
 				if (((r_sn_src == SRC_MSHR) && (r_sn_nxt != r_sn_ref)) && (r_sn_pend[r_sn_idx] != 2'b10))
 					r_sn_pend[r_sn_idx] <= w_sn_eff_new;
 			end
-			if (w_accept_alloc)
+			if (w_alloc)
 				r_sn_pend[mshr_alloc_idx_i] <= 2'b00;
 			case (r_cmt_state)
 				C_IDLE:
@@ -2053,22 +2082,22 @@ module jet_prime_control (
 			r_cmt_rd_d1 <= 0 & w_cmt_datrd;
 			r_cmt_rd_k_d1 <= r_cmt_k[MW - 1:0];
 		end
-	wire w_req_st_we = w_accept_alloc | w_accept_merge;
+	wire w_req_st_we = w_alloc | w_accept_merge;
 	reg [31:0] w_req_st_idx;
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		if (w_accept_alloc)
+		if (w_alloc)
 			w_req_st_idx = sv2v_cast_32(mshr_alloc_idx_i) * 2;
 		else
 			w_req_st_idx = (sv2v_cast_32(mshr_lkup_reg_match_idx_i) * 2) + sv2v_cast_32(mshr_cpl_merge_count_i[MW - 1:0]);
 	end
 	always @(posedge clk) begin
 		if (w_req_st_we) begin
-			r_req_we[w_req_st_idx] <= r_lk_we;
-			r_req_beat[w_req_st_idx] <= w_req_beat;
-			r_req_be[w_req_st_idx] <= r_lk_be;
-			r_req_wdata[w_req_st_idx] <= r_lk_wdata;
+			r_req_we[w_req_st_idx] <= w_al_we;
+			r_req_beat[w_req_st_idx] <= w_al_beat;
+			r_req_be[w_req_st_idx] <= w_al_be;
+			r_req_wdata[w_req_st_idx] <= w_al_wdata;
 		end
 		if (0) begin
 			if (r_cmt_rd_d1)

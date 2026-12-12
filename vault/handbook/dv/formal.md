@@ -1142,3 +1142,36 @@ block that needs a certificate, not for speed.
 
 Case: the 2026-12-04 pdr sweep (riscv-ip session); the sync_pulse and
 uart_axil_bridge fixes are in the same commit.
+
+## A deep cover: pin a reached cover's witness as the prefix (2026-12-12)
+
+A cover that sits past the step where boolector's step time explodes is
+not out of reach. Extend from a cover the run already reached, instead of
+re-searching from reset. `yosys-smtbmc --yw <traceN.yw>` constrains the
+first steps to that witness, and the solver searches only the steps after
+it. Each step costs seconds where it had cost tens of minutes. The result
+is still a reachability witness: the prefix is a real trace, and the
+extension is a solver-found continuation of it.
+
+- **Use the model the trace came from.** Run against
+  `<task>_cover/model/design_smt2.smt2` of the SAME run. A witness names
+  the `$anyseq`/`setundef` cells by generated id. A model rebuilt with a
+  different cover set renumbers them, and the run stops with
+  `Yosys witness signal mismatch ... signal not found in design`.
+- **Pick the prefix nearest the target.** For a chain A -> B -> C, pin
+  the trace of B, the deepest cover on the way to C. Find its
+  `traceN.yw` in `engine_0/logfile.txt`: the `Writing trace` lines follow
+  each `Reached cover` line.
+- **`--dump-vcd`/`--dump-yw` hold only the LAST cover reached.** Take
+  the target's step from the log line. To keep its trace, re-run with
+  only the target cover enabled.
+
+Command shape:
+`yosys-smtbmc -s boolector --presat -c -t 80 --yw <cover>/engine_0/traceN.yw --dump-yw out.yw <cover>/model/design_smt2.smt2`
+
+Case: jet BUG-010 / jet-prime BUG-007, cover `cp_ku_ack` (the store of a
+killed upgrade, acknowledged after its ReadUnique replay). A from-reset
+cover ran an hour and stalled at step 49. Single-target runs got to step
+57 (boolector) and bound 54 (btormc) without reaching it. Pinned to the
+`cp_replay_alloc` witness (step 43 / 39), it was reached at step 69 on jet
+and step 50 on jet-prime, within 70 s.

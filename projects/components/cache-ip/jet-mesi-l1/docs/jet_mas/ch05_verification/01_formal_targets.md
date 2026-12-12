@@ -50,8 +50,24 @@ exactly there.
   Table 3.0 decode at the resolved reference state (now with three answer
   sources: array / pending-fill / WB).
 - BypassNeverAnswersInvalid, generalized per entry: a pending-fill answer
-  is never at the Invalid row, and no CD beat is presented before its fill
-  beat landed (PF_GUARD).
+  with at least one beat landed is never at the Invalid row
+  (`ap_landed_fill_never_i`, renamed from `ap_bypass_never_i`), and no CD
+  beat is presented before its fill beat landed (PF_GUARD).
+- The zero-beat rule (jet ISSUE-004 path 2, 2026-12-12): a granted snoop
+  on a matched entry with no beat landed, pre-AR or post-AR, answers the
+  Invalid row (`ap_zero_beat_i`); cover `cp_zero_beat_post_ar`.
+- The killed-upgrade replay (jet BUG-010, 2026-12-12): the replay
+  allocates a ReadUnique into the upgrade's own line, way and seq, with no
+  write-back capture (`ap_replay_shape`); the killed store is acknowledged
+  only with its line owned at M (`ap_killed_store_owned`, on a shadow of
+  the killed tracker). Covers `cp_killed`, `cp_replay_alloc` and
+  `cp_ku_ack`. The acknowledgement first occurs at step 69, past the
+  64-step BMC from reset (and the 2026-12-12 prove cleared step 56 in
+  its 6 h box), so the BMC alone does not exercise
+  `ap_killed_store_owned`. `make cover-ku` reaches it by pinning the
+  `cp_replay_alloc` witness. Each new assertion is mutation-checked: the
+  old acknowledge-at-kill, a replay into the victim way, and a dropped
+  zero-beat term each fail it (steps 42, 43, 21).
 - No two valid MSHR entries share a line (merge, never duplicate fetch).
 - No two in-flight misses in one set claim the same victim way (set
   oversubscription).

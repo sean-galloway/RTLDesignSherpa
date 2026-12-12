@@ -106,20 +106,34 @@ an unreachable transition drops the pipeline to ERROR, exactly as amber's
 - **Killed-upgrade demote, landed** (closes the Task-7 known gap below):
   a snoop service that resolves an array hit on the in-flight upgrade's
   own line to Invalid now sets `r_upgr_killed`, and the CU commit
-  installs I instead of blindly resurrecting M (`C_CU_INSTALL`).  The
-  held write's response still echoes (the response tag was spent at the
-  accept); the write's data is dropped with the invalidated line.  That
-  last part is a fabric-contract corner, not a jet corner: the pair
-  fabric's same-line serialization (the peer's snoop and our CLEAN_UNIQUE
-  cannot interleave) keeps it off the rig — the demote is the defensive
-  contract that turns a would-be silent M resurrection into a clean,
-  visible Invalid.  `test_jet_core.py::KilledUpgrade` drives the corner
-  through the real ACE port and scores the demoted install.  The same
-  fabric argument covers the analogous killed-write-fill shape (a
-  write-class fill whose pend_eff invalidates: responses echo, the merge
-  data drops with the I install) — jet has no replay path by design
-  (J4 re-sequencing replaces amber's replay), so these corners are
-  documented demotes, not refetches.
+  installs I instead of blindly resurrecting M (`C_CU_INSTALL`).
+- **Killed-upgrade replay (jet BUG-010, 2026-12-12; supersedes the
+  Task-8 "data dropped" contract).**  IHI0022 C4.6.1: a CleanUnique whose
+  line was invalidated before its response must be reissued.  The killed
+  CU commit skips the merge and the deposit, sends no response, and sets
+  `r_upgr_replay`; the upgrade tracker stays live.  The replay
+  (`w_replay_fire`) allocates a **ReadUnique** MSHR entry from the
+  tracker fields — line, set, beat, byte enables, write data and the
+  original `seq` — into the upgrade's **own way**, which is Invalid since
+  the kill and kept from every other miss by `w_upgr_victim_block`.  So
+  there is no victim, no write-back capture
+  (`mshr_alloc_wb_valid_o` is gated) and no replacement update.  It fires
+  when the controller is out of init, no fill launch is pending, the MSHR
+  and the set have room, and no snoop is in service.  The store then
+  commits on the normal fill path and completes under its original tag,
+  owned at M.  While a replay is pending, classification holds
+  (`w_cls_advance` is gated by `~r_upgr_replay`): the replay owns the
+  alloc/launch resources and goes first, and the same-line stall covers a
+  hit or a miss to the upgrade's line.  The pair fabric reaches this
+  corner: two simultaneous upgrades to one S line
+  (`SimultaneousUpgrades`, skews 0..3, both pair rigs) lost both stores
+  before the fix.  Formal (ch05/01): `ap_replay_shape` pins the
+  allocation; `ap_killed_store_owned` requires the killed store's
+  acknowledgement to find its line at M; `make cover-ku` shows that
+  acknowledgement is reached (step 69).  The killed-write-fill shape (a
+  write-class fill whose pend_eff invalidates) cannot arise any more:
+  a snoop that reaches a fill before its first beat takes no effect (the
+  zero-beat rule, [ch02/05](05_snoop_path.md)).
 - **The fill-engine contract moved to the launch level.**  The MAS text
   below assigns "start no beat stream while `cap_busy_o` is high" to the
   engine; the real `l1_fill` (single-outstanding
@@ -339,10 +353,10 @@ Where the contract text was silent, the landing pinned:
 - **Known gap — RESOLVED in Task 8** (kept for the record): a snoop to
   the *in-flight upgrade's own line* before the CU grant is served at
   the installed S; the effect is now carried by `r_upgr_killed` and the
-  CU commit demotes to I (see the Task-8 notes above).  The pair
-  fabric's same-line serialization keeps the corner off the rig; the
-  demote is the defensive contract, pinned by `KilledUpgrade` in the
-  core TB.
+  CU commit demotes to I (see the Task-8 notes above).  The corner is
+  on the pair rig after all, and the demote alone lost the store: the
+  killed upgrade now replays as a ReadUnique (jet BUG-010, above).
+  `KilledUpgrade` in the core TB expects the replay.
 
 
 ## v3 implementation notes (lookup pipeline and FPGA review, as landed 2026-11-07)

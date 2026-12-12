@@ -45,9 +45,9 @@ FLAT_PREP       := /pragma translate_off/,/pragma translate_on/d
 FLAT_POST       := python3 $(REPO_ROOT)/formal/amber/specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param SETS=16 --param WAYS=2 --param LINE_BYTES=64 --param BUS_WIDTH=64 --param MSHR_COUNT=2 --param VICTIM_DEPTH=2 --param DATA_SYNC_READ=0 --module jet_control
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove prove-live cover all clean
+.PHONY: prove prove-live cover cover-ku all clean
 
-all: prove prove-live cover
+all: prove prove-live cover cover-ku
 
 prove: jet_control_flat.v
 	sby -f jet_control.sby prove
@@ -60,5 +60,18 @@ cover: jet_control_flat.v
 	sby -f jet_control.sby cover
 	sby -f jet_control_live.sby cover
 
+# jet BUG-010 reachability: cp_ku_ack is past the from-reset solver's
+# reach.  cover_ku covers to cp_replay_alloc (and ends at its depth with
+# cp_ku_ack open, hence the '-'); the pinned yosys-smtbmc run then extends
+# that witness (vault/handbook/dv/formal.md, "A deep cover").
+KU_DIR := jet_control_cover_ku
+cover-ku: jet_control_flat.v
+	-sby -f jet_control.sby cover_ku
+	t=$$(grep -A1 'cover statement.*cp_replay_alloc' $(KU_DIR)/engine_0/logfile.txt | grep -o 'trace[0-9][0-9]*\.vcd' | head -n 1 | sed 's/\.vcd//'); \
+	test -n "$$t" || { echo 'cover-ku: cp_replay_alloc not reached'; exit 1; }; \
+	yosys-smtbmc -s boolector --presat -c -t 80 --yw $(KU_DIR)/engine_0/$$t.yw \
+	    --dump-yw $(KU_DIR)/pinned.yw $(KU_DIR)/model/design_smt2.smt2 > $(KU_DIR)/pinned.log 2>&1; \
+	grep 'cover statement.*cp_ku_ack' $(KU_DIR)/pinned.log || { echo 'cover-ku: cp_ku_ack NOT reached'; exit 1; }
+
 clean:
-	rm -rf jet_control_prove jet_control_cover jet_control_live_prove jet_control_live_cover
+	rm -rf jet_control_prove jet_control_cover jet_control_cover_ku jet_control_live_prove jet_control_live_cover

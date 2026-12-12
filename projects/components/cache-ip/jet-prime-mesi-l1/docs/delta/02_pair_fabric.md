@@ -183,7 +183,23 @@ Same-line conflicts are therefore still grant-after-completion, where
 completion now means the winner's retire. The cost is that the loser's
 cache holds its AR register behind the conflict for the winner's lifetime,
 which also holds that cache's later launches -- bounded, and the price of
-keeping the loser pre-AR without a replay path.
+keeping the loser pre-AR without a fill replay path.
+
+Two related rules landed with jet-prime BUG-007 (2026-12-12; jet MAS
+ch02/01 and ch02/05 carry the detail, and the RTL is shared in design):
+
+- The no-effect answer also covers a fill whose AR was taken but whose
+  first R beat has not landed (IHI0022 C6; jet ISSUE-004 path 2). This
+  fabric holds the loser pre-AR, so here it is defensive.
+- A CLEAN_UNIQUE killed before its response (its S line invalidated by
+  a snoop) is not acknowledged to the CPU. Its fabric transaction is
+  complete, so `cu_done_o` still pulses at the deposit cycle and the
+  upgrade slot's ID retires. The store then replays as a new ReadUnique
+  request into its own way, and that MSHR entry's retire pulses
+  `coh_done` like any other. The store commits on the fill and is
+  acknowledged under its original sequence tag. This fabric
+  already probed a CLEAN_UNIQUE's peer with CleanInvalid, so the
+  competing store survives; `SimultaneousUpgrades` pins both.
 
 ## Liveness
 

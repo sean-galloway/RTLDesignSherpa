@@ -38,8 +38,8 @@ answers.
 | Match | Answer | State effect |
 |---|---|---|
 | WB entry (captured victim, not passed on) | snarf: CR/CD from the buffer at M, amber's SINK_WB_ACK semantics | the entry ends (out of the CAM, retired undrained); a head whose drain had started drains and answers no further snoop (jet BUG-005, [ch02/03](03_jet_wb_buffer.md)) |
-| MSHR entry (pending fill, AR accepted) | the post-fill state, per amber's pending-fill bypass generalized per entry; CD beats only for beats the fill has landed (PF_GUARD: `beats_rcvd`) | recorded in `pend_eff`, applied at commit (amber's `pending` semantics) |
-| MSHR entry (pending fill, **pre-AR**, Task 9) | the **Invalid row** — no data, and **no effect** (the amber BUG-002 analog) | none |
+| MSHR entry (pending fill, at least one beat landed) | the post-fill state, per amber's pending-fill bypass generalized per entry; CD beats only for beats the fill has landed (PF_GUARD: `beats_rcvd`) | recorded in `pend_eff`, applied at commit (amber's `pending` semantics) |
+| MSHR entry (pending fill, **pre-AR** (Task 9) or **no beat landed** (jet ISSUE-004)) | the **Invalid row** — no data, and **no effect** (the amber BUG-002 / BUG-009 analog) | none |
 | Tag array | amber's Table 3.0 decode, unchanged | tag downgrade/invalidate on port B, as amber |
 
 **The pre-AR rule (Task 9).** A snoop matching an entry whose fill AR has
@@ -49,15 +49,27 @@ low for the oldest un-done completion-queue fill) — is answered at the
 Invalid row with no effect recorded. On the pair rig the fabric holds
 such a fill's AR until the snooping transaction completes, so the fill's
 data necessarily post-dates the snoop and the entry's own grant
-re-resolves it against the winner's committed line. jet has no replay
-path (J4 re-sequencing replaces it), so recording a pend_eff there would
-silently drop a write fill's merge at the commit — the no-effect answer
-is what keeps the fabric's same-line kill answer-neutral instead of
-lossy. (amber's blocking pipeline replays a killed pass; jet's contract
-is that the kill never invalidates an in-flight fill.) Unit pin:
+re-resolves it against the winner's committed line. Recording a
+pend_eff there would silently drop a write fill's merge at the commit —
+the no-effect answer is what keeps the fabric's same-line kill
+answer-neutral instead of lossy. (amber's blocking pipeline replays a
+killed pass; jet's contract is that the kill never invalidates an
+in-flight fill. The one replay jet has is the killed upgrade's
+ReadUnique, [ch02/01](01_jet_control.md).) Unit pin:
 `snoop_pre_ar_entry` (the launch held by the stub → Invalid row, no
 pend, the fill then installs M normally); pair-rig coverage: the
 simultaneous-same-line-misses stress exercises it on every loser's fill.
+
+**The zero-beat rule (jet ISSUE-004 path 2, 2026-12-12).** The same
+answer applies once the AR is accepted but before any R beat has landed
+(`mshr_sn_beats_rcvd_i` all zero): IHI0022 C6 orders a snoop that
+arrives before a transaction's first response beat ahead of that
+transaction, so the fill's data post-dates the snoop and the entry must
+not take its effect. `w_mshr_pre_ar` carries the term; amber BUG-009 is
+the same rule. Formal (ch05/01): `ap_zero_beat_i` (a granted snoop on a
+matched entry with no beat answers Invalid) and `ap_landed_fill_never_i`
+(a landed fill never does), with `cp_zero_beat_post_ar` showing the
+post-AR case is reached.
 
 **PassDirty and the pre-RRESP answer (inherited amber semantic, Task 8
 integration note).**  A pending RNSD fill is answered at the
@@ -116,10 +128,18 @@ consult. The fabric's deadlock-freedom argument (amber's ctrl_snoop_safe
 gating) simplifies in jet to: snoop service never allocates, never waits
 on a fill, and never waits on a drain — so it always completes. The one
 place jet's no-replay design needed new semantics was the fabric's
-same-line kill: amber replays a killed pass, jet cannot, so the pre-AR
-rule (above) makes the kill answer-neutral. The pair rig's
-`SimultaneousSameLineMisses` and `PairShipsInTheNight` scenarios pin both
-ends of that contract.
+same-line kill: amber replays a killed pass, jet does not replay a
+fill, so the pre-AR rule (above) makes the kill answer-neutral. The pair
+rig's `SimultaneousSameLineMisses` and `PairShipsInTheNight` scenarios
+pin both ends of that contract.
+
+The fabric's snoop map changed with jet BUG-010 (2026-12-12): a
+CLEAN_UNIQUE now probes the peer with **CleanInvalid** (4'h9), not
+MakeInvalid. The peer of a killed upgrade's competitor may hold the
+line dirty (it stored first), so it must pass the line (DT + PassDirty,
+absorbed by the fabric) rather than drop it; IHI0022's own mapping,
+and onyx's and jet_prime_pair_fabric's already. A kill grant still
+issues MakeInvalid. `SimultaneousUpgrades` (skews 0..3) pins it.
 
 The fabric's own safe-peer wait had to learn item 1 as well (jet BUG-004,
 2026-11-11). Its data-snoop term waited for the peer's lookup to be idle

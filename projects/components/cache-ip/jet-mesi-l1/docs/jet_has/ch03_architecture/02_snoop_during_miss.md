@@ -69,6 +69,14 @@ incessantly. The hold-off is a temporary block bounded by the commit
 latency of an already-granted write — the one block §8.2 explicitly
 permits; never event-dependent or indefinite.
 
+Before the grant, the snoop wins. A snoop that invalidates L while the
+upgrade is still waiting for its response kills the upgrade. The store is
+not acknowledged; it reissues as a ReadUnique that fetches the line it
+lost, then commits (IHI0022 C4.6.1; jet BUG-010, 2026-12-12, MAS
+ch02/01). The same ordering gives a fill whose first response beat has
+not landed no claim on the line: a snoop then is answered as Invalid and
+takes no effect (IHI0022 C6; MAS ch02/05).
+
 ## What these decisions drive
 
 - a response-sequence queue between the MSHRs and the GAXI response port;

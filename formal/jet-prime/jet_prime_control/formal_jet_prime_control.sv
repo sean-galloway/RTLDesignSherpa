@@ -233,6 +233,8 @@ module formal_jet_prime_control (
     logic [2:0]  obs_sn_ref;
     logic        obs_sn_deliver;
     logic        obs_mshr_pre_ar;
+    logic [1:0]  obs_upgr_seq;
+    logic        obs_upgr_replay;
 
     // ------------------------------------------------------------------
     // Leaf wiring
@@ -471,7 +473,9 @@ module formal_jet_prime_control (
         .w_src_array             (obs_src_array),
         .w_sn_ref                (obs_sn_ref),
         .w_sn_deliver            (obs_sn_deliver),
-        .w_mshr_pre_ar           (obs_mshr_pre_ar)
+        .w_mshr_pre_ar           (obs_mshr_pre_ar),
+        .r_upgr_seq              (obs_upgr_seq),
+        .r_upgr_replay           (obs_upgr_replay)
     );
 
     // ------------------------------------------------------------------
@@ -891,10 +895,17 @@ module formal_jet_prime_control (
     wire       f_tway   = f_h0 ? 1'b0 : 1'b1;   // way0 first, like the RTL loop
     wire [2:0] f_tstate = f_h0 ? f_ts0[2:0] : f_ts1[2:0];
 
+    // the "not yet the fill's" suppression: the DUT's pre-AR term, plus
+    // the wrapper's OWN zero-beat term -- an accepted AR with no beat
+    // landed is ordered after a same-line snoop (IHI0022 C6; jet-prime
+    // BUG-007 / jet ISSUE-004, amber BUG-009), so the entry answers I and
+    // takes no effect.  Kept independent: a DUT without the beat term
+    // disagrees with these pins.
+    wire f_pre_fill   = mshr_sn_match & (obs_mshr_pre_ar | ~(|mshr_sn_beats));
     wire f_xsrc_wb    = wb_sn_hit & ~wb_sn_passed;
-    wire f_xsrc_mshr  = ~f_xsrc_wb & mshr_sn_match & ~obs_mshr_pre_ar;
+    wire f_xsrc_mshr  = ~f_xsrc_wb & mshr_sn_match & ~f_pre_fill;
     wire f_xsrc_array = ~f_xsrc_wb & ~f_xsrc_mshr & f_thit
-                        & ~obs_mshr_pre_ar;
+                        & ~f_pre_fill;
     wire [2:0] f_xref = f_xsrc_wb    ? ST_M
                         : f_xsrc_mshr  ? (mshr_sn_install ? ST_M : ST_S)
                         : f_xsrc_array ? f_tstate
@@ -968,6 +979,36 @@ module formal_jet_prime_control (
         end
     end
 
+    // ------------------------------------------------------------------
+    // Killed-upgrade shadow (jet-prime BUG-007, jet BUG-010): a CLEAN_UNIQUE whose S line a
+    // snoop invalidated in flight must not acknowledge its store until the
+    // store is in a line this cache owns (IHI0022 C4.6.1: reissue).  Armed
+    // at the kill with the tracker's seq and line; the acknowledgement of
+    // that seq must find the line M in the (exact) tag model.
+    // ------------------------------------------------------------------
+    reg        f_ku_armed;
+    reg [1:0]  f_ku_seq;
+    reg [25:0] f_ku_line;
+    wire       f_ku_ack = dut_cpl_valid & f_ku_armed & (dut_cpl_tag == f_ku_seq);
+    wire [24:0] f_ku_ts0 = tag_model[f_ku_line[3:0]];
+    wire [24:0] f_ku_ts1 = tag_model[16 + f_ku_line[3:0]];
+    wire       f_ku_owned =
+        ((f_ku_ts0[24:3] == f_ku_line[25:4]) && (f_ku_ts0[2:0] == ST_M))
+        || ((f_ku_ts1[24:3] == f_ku_line[25:4]) && (f_ku_ts1[2:0] == ST_M));
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_ku_armed <= 1'b0;
+            f_ku_seq   <= 2'd0;
+            f_ku_line  <= 26'd0;
+        end else if (f_ku_ack) begin
+            f_ku_armed <= 1'b0;
+        end else if (obs_upgr_valid && obs_upgr_killed && !f_ku_armed) begin
+            f_ku_armed <= 1'b1;
+            f_ku_seq   <= obs_upgr_seq;
+            f_ku_line  <= obs_upgr_line;
+        end
+    end
+
     // =========================================================================
     // Safety properties (MAS ch05/01)
     // =========================================================================
@@ -1007,10 +1048,27 @@ module formal_jet_prime_control (
                 || (dut_sn_crresp
                     == (obs_sn_deliver ? exp_crresp(obs_sn_ref, sn_type)
                         : (exp_crresp(obs_sn_ref, sn_type) & CRRESP_NO_DT))));
-            // BypassNeverAnswersInvalid, per entry: a pending-fill answer
-            // is never at the Invalid row
-            ap_bypass_never_i: assert (!(w_sn_gnt && f_xsrc_mshr)
-                                       || (obs_sn_ref != ST_I));
+            // a pending fill with at least one beat landed answers its
+            // post-fill row, never the Invalid row (was "pending-fill
+            // answer is never at the Invalid row"; jet ISSUE-004)
+            ap_landed_fill_never_i: assert (!(w_sn_gnt && f_xsrc_mshr)
+                                            || (obs_sn_ref != ST_I));
+            // ... and a matched entry with NO beat landed answers the
+            // Invalid row (pre-AR or AR accepted; jet ISSUE-004 path 2)
+            ap_zero_beat_i: assert (!(w_sn_gnt && mshr_sn_match && !f_xsrc_wb
+                                      && !(|mshr_sn_beats))
+                                    || (obs_sn_ref == ST_I));
+            // jet-prime BUG-007 (jet BUG-010): a killed upgrade's store is acknowledged only
+            // once its line is M here (the replayed ReadUnique installed it)
+            ap_killed_store_owned: assert (!f_ku_ack || f_ku_owned);
+            // the replay is a ReadUnique of the tracker's own line into the
+            // tracker's own way, with the original seq and no victim
+            ap_replay_shape: assert (!(obs_upgr_replay && dut_mshr_alloc)
+                || ((dut_alloc_cls == CLS_RU)
+                    && (dut_alloc_line == obs_upgr_line)
+                    && (dut_alloc_vway == obs_upgr_way)
+                    && (dut_alloc_seq == obs_upgr_seq)
+                    && !dut_alloc_wb_valid));
             // PF_GUARD: without every fill beat landed, the answer carries
             // neither DataTransfer nor PassDirty
             ap_pf_guard: assert (!(w_sn_gnt && f_xsrc_mshr
@@ -1124,6 +1182,20 @@ module formal_jet_prime_control (
             cp_cu_commit: cover (obs_cmt_state == C_CU_INSTALL);
             cp_killed:    cover ((obs_cmt_state == C_CU_INSTALL)
                                  && obs_upgr_killed);
+            // jet-prime BUG-007 reachability: the replay allocates, and the
+            // killed store is acknowledged (the property is not vacuous)
+            cp_replay_alloc: cover (obs_upgr_replay && dut_mshr_alloc);
+            // cp_ku_ack sits past the from-reset solver's reach (step 50):
+            // its own task, cover_ku / `make cover-ku`, extends the
+            // cp_replay_alloc witness (vault/handbook/dv/formal.md)
+`ifdef KU_COVER
+            cp_ku_ack:       cover (f_ku_ack);
+`endif
+            // ISSUE-004 path 2: a snoop granted on a pending fill whose AR
+            // the transport has accepted with no beat landed
+            cp_zero_beat_post_ar: cover (w_sn_gnt && mshr_sn_match && !wb_sn_hit
+                                         && obs_ar_done[mshr_sn_match_idx]
+                                         && !(|mshr_sn_beats));
             // merge and write-hit yield
             cp_merge:    cover (dut_lkup_merge);
             cp_wr_yield: cover (dut_wr_yield);

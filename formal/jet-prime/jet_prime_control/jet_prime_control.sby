@@ -1,8 +1,21 @@
 [tasks]
 prove
 cover
+cover_ku
 
 [options]
+# --- BUG-007 rerun (2026-12-12) ---
+# Killed-upgrade replay + zero-beat rule (jet-prime BUG-007, jet ISSUE-004)
+# on the regenerated flat; full prove, depth 64, 6 h box:
+#   prove     TIMEOUT clean through step 48   21600 s  rc=124
+#   cover     PASS, all 27 covers reached (cp_ku_ack is cover_ku's)
+#   cover_ku  PASS via `make cover-ku`: cp_ku_ack at step 50
+# The first killed-store acknowledgement is at step 50, past the 48 steps
+# the prove cleared, so ap_killed_store_owned was not exercised by this
+# run. Its evidence: the mutation run (acknowledge-at-kill fails it),
+# cover-ku reaching the ack, ap_replay_shape holding through 48, and the
+# pair rig plus board runs (a14913b5c).
+# --- BUG-007 rerun (end) ---
 # --- BUG-006 rerun (2026-12-02) ---
 # jet_prime_control's hit decodes now skip claimed ways (jet-prime BUG-006),
 # and this harness's independent answer-source model skips them too. Rerun
@@ -29,6 +42,11 @@ prove: mode bmc
 prove: depth 64
 cover: mode cover
 cover: depth 112
+# cover_ku: covers through the killed-upgrade replay alloc (step 39) and
+# ends at its depth with cp_ku_ack open; `make cover-ku` then pins that
+# witness and extends it until cp_ku_ack (jet-prime BUG-007) is reached.
+cover_ku: mode cover
+cover_ku: depth 44
 
 # Engine: boolector, not the house-default z3 (the amber Task 13 finding:
 # z3 incremental grows exponentially per step on this model family;
@@ -36,11 +54,13 @@ cover: depth 112
 [engines]
 prove: smtbmc boolector
 cover: smtbmc boolector
+cover_ku: smtbmc boolector
 
 [script]
 read_verilog -formal -sv jet_prime_control_flat.v
-read -formal -sv formal_jet_prime_control.sv
-expose jet_prime_control/r_cmt_state jet_prime_control/r_sn_state jet_prime_control/r_sn_src jet_prime_control/r_sn_allb jet_prime_control/r_upgr_valid jet_prime_control/r_upgr_line jet_prime_control/r_upgr_set jet_prime_control/r_upgr_way jet_prime_control/r_upgr_killed jet_prime_control/r_fill_pend jet_prime_control/r_fill_idx jet_prime_control/r_ar_done jet_prime_control/r_claim_vld jet_prime_control/r_fq_cnt jet_prime_control/w_src_wb jet_prime_control/w_src_mshr jet_prime_control/w_src_array jet_prime_control/w_sn_ref jet_prime_control/w_sn_deliver jet_prime_control/w_mshr_pre_ar
+~cover_ku: read -formal -sv formal_jet_prime_control.sv
+cover_ku: read -formal -sv -DKU_COVER formal_jet_prime_control.sv
+expose jet_prime_control/r_cmt_state jet_prime_control/r_sn_state jet_prime_control/r_sn_src jet_prime_control/r_sn_allb jet_prime_control/r_upgr_valid jet_prime_control/r_upgr_line jet_prime_control/r_upgr_set jet_prime_control/r_upgr_way jet_prime_control/r_upgr_killed jet_prime_control/r_fill_pend jet_prime_control/r_fill_idx jet_prime_control/r_ar_done jet_prime_control/r_claim_vld jet_prime_control/r_fq_cnt jet_prime_control/w_src_wb jet_prime_control/w_src_mshr jet_prime_control/w_src_array jet_prime_control/w_sn_ref jet_prime_control/w_sn_deliver jet_prime_control/w_mshr_pre_ar jet_prime_control/r_upgr_seq jet_prime_control/r_upgr_replay
 prep -top formal_jet_prime_control
 # memories -> discrete FFs: the tag model / leaf arrays as SMT arrays grow
 # a store chain per step and collapse solver throughput at depth (the
