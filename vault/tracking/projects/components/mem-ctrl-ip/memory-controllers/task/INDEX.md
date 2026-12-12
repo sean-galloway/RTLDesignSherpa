@@ -1,10 +1,10 @@
 # memory-controllers — task lane
 
-**Next ID: MC-043** — never recycle a number.
+**Next ID: MC-045** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 6 | accepted, not started |
+| [open/](open/) | 8 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 32 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
@@ -12,6 +12,14 @@
 
 ## Open
 
+- **MC-044** -- AXI4-plane aggregation CAM: about 8 entries per direction, the
+  record-CAM structure scaled down, gathers sub-burst AXI reads and writes
+  (half today, 1/4 and 1/8 later) into full DRAM transfers; entries age and
+  are evicted to the storage plane at 0. Waits on MC-043. [open/MC-044.md](open/MC-044.md).
+- **MC-043** -- record store: one CAM record per AR and per AW, no splitting
+  in the AXI plane, reads and writes; not a parameter (every controller moves
+  once pumice proves it). Waiting on pumice TASK-063 round 10 (`NUM_ENTRIES`
+  sweep). [open/MC-043.md](open/MC-043.md).
 - **MC-041** -- quiescing runtime restart on the FR-FCFS core and in
   `mc_xddr2_init_sequencer` (pumice parity, default off), plus the default-off
   runtime pick-core knobs (`RUNTIME_POLICY_KNOBS`) and the MC-037 plane hook.

@@ -2,7 +2,7 @@
 
 # pumice — issues
 
-**Next ID: ISSUE-030** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-031** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed. It RESOLVES INTO a bug, a task, or a recorded no-action.
 
@@ -12,7 +12,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 26 | done (kept for history) |
 | [dropped/](dropped/) | 3 | ended without completing |
@@ -20,7 +20,7 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
-None.
+- **ISSUE-030** — BANK_PICK on the head-record CAM store stops issuing at `NUM_ENTRIES` 64 (windows mixed, open_page; TASK-063 round 10): no AR after cycle 246,651, killed at 2 h. Undiagnosed; MC-043 must not inherit it. [open/ISSUE-030.md](open/ISSUE-030.md).
 
 ## Closed
 

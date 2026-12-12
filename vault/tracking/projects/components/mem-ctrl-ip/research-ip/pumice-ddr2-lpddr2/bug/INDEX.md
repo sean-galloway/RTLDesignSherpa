@@ -2,7 +2,7 @@
 
 # pumice — bugs
 
-**Next ID: BUG-036** — never recycle a number, even when its item closed.
+**Next ID: BUG-037** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,7 +12,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 32 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
@@ -20,7 +20,10 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
-None.
+- **BUG-036** — OPEN 2026-12-10: W data stalls at board geometry on the
+  record store; `test_pumice_core_perf_write_ceiling` and
+  `test_pumice_core_perf_paging_sweep` fail, unseen because run-all-func
+  skips board geometry. [open/BUG-036.md](open/BUG-036.md).
 
 ## Active
 

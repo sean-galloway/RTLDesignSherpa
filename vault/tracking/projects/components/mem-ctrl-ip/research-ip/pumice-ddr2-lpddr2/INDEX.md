@@ -27,7 +27,7 @@ filing; IDs are per-lane sequences.
 | Lane | For | open | active | closed | dropped |
 |---|---|---|---|---|---|
 | [task/](task/INDEX.md) | planned work we decided to do | 1 | 0 | 53 | 4 |
-| [bug/](bug/INDEX.md) | a defect with a reproduction | 1 | 1 | 29 | 2 |
+| [bug/](bug/INDEX.md) | a defect with a reproduction | 2 | 1 | 29 | 2 |
 | [issue/](issue/INDEX.md) | an anomaly/risk/question not yet diagnosed | 1 | 0 | 24 | 3 |
 
 Counts INCLUDE each lane's `NNN-000` template, which lives in `open/` -- that is
@@ -36,7 +36,7 @@ area's counts went wrong on 2026-09-27.
 
 ## What is actually open
 
-**Bug lane: empty again (2026-11-07).** BUG-033, the board read corruption
+**Bug lane: BUG-036 (2026-12-10)**, W data stalls at board geometry on the record store ([bug/open/BUG-036.md](bug/open/BUG-036.md)). Before it, the lane was empty from 2026-11-07: BUG-033, the board read corruption
 under the fast read release, closed today: a lost release token in the
 scheduler plane (`e91fb524e`), 16 / 16 interleaved board runs clean on the
 fixed bitstream. Before it, BUG-022 (the `ADDR_MAP.bank_lsb` documented bound)
