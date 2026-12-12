@@ -104,7 +104,12 @@ def _filelist_index(root: Path) -> dict[str, list[Path]]:
     for pat in ("**/filelists/**/*.f", "**/flists/**/*.f",
                 "**/lint_reports/verilator/*.f"):
         for f in root.glob(pat):
-            if ".claude" in f.parts or ".git" in f.parts:
+            # Judge parts RELATIVE to the root: run from inside a worktree
+            # (root = <repo>/.claude/worktrees/<name>), the absolute path
+            # always contains ".claude", so every filelist was skipped and
+            # the retry never fired for any macro-using file.
+            rel_parts = f.relative_to(root).parts
+            if ".claude" in rel_parts or ".git" in rel_parts:
                 continue
             try:
                 body = f.read_text(errors="ignore")
