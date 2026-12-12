@@ -8,9 +8,10 @@ at once, each burst on a new AXI ID, so every read's walk evicts a dirty
 line and passes to memory while the other reads wait in the read table.
 Every beat against the shadow, matched to its read by RID; one evict_dev and
 one pass_rd per line. The return order is checked as well: on counter IDs
-deeper than 1 the flush must come back out of AR order (the case the rigs'
-in-order read checker miscounted as 1,984 bad beats, BUG-001), and on one
-ID it must come back in order (AXI same-ID order).
+at depth 3 or more the flush must come back out of AR order (the case the
+rigs' in-order read checker miscounted as 1,984 bad beats, BUG-001), and on
+one ID it must come back in order (AXI same-ID order). Depth 2 completes in
+AR order by construction (basalt BUG-002; the bench docstring says why).
 
 GATE:  64 lines, depth 8, counter IDs, normal profile (memory out of order)
 FUNC:  + 256 lines (the rigs' 16k region) at depth 8 counter IDs under the

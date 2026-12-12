@@ -1,96 +1,156 @@
 // basalt shared memory-side L2 - whole unit AS BUILT (redrawn 2026-12-10,
-// basalt TASK-008, from basalt_top's instances; it was the HAS 0.1 plan).
+// basalt TASK-008, from basalt_top's instances; it was the HAS 0.1 plan;
+// re-ranked 2026-12-12 for house-style rules 1, 2, 6 and 10; redrawn again
+// 2026-12-12 after a fresh review: data array to the centre, pass / EP
+// BRESP return, memory AR mux, read slot FSM, split sidebands, W buffer).
 // House style per vault/handbook/authoring/block-diagrams.md. Classes from
-// the RTL: the read table (with its AR skid), the tag / data arrays, the
-// MSHRs and the victim buffer are Storage; the write slots and the victim
-// side's burst sequencer are FSMs (so is the read slot inside the verdict
-// logic, which is Registered); the request pick and the upstream R pick are
-// picks. The counters are
-// always built; only the MonBus observer is optional (USE_MONITOR).
+// the RTL: the read table (with its AR skid), the W line buffer (u_wbuf,
+// gaxi_fifo_sync, read by both the write slots and basalt_victim's
+// sequencer), the tag array (drawn with l1_repl merged into it: both are
+// per-set state the lookup reads and writes together), the data array, the
+// MSHRs and the victim buffer are Storage; the write slots, the read slot
+// (rs_t: R_IDLE, R_WALK, R_ISSUE, R_DATA) and the victim side's burst
+// sequencer are FSMs; the lookup / verdict logic and the counters are
+// Registered. Three picks: the lookup pick and the memory AR mux on the
+// downward request flow (drawn as flat 4-sided polygons with distortion,
+// the handbook's form for a pick whose contenders span its whole width, so
+// arrows near the corners still land on the shape), and the upstream R pick
+// on the upward return (plain trapezium, wide edge down, toward its
+// contender). The counters are always built; only the MonBus observer is
+// optional (USE_MONITOR).
+//
+// Geography: the write side (forward data) runs down the LEFT columns, the
+// lookup (request) down the CENTRE (read table, lookup pick, verdict, tag
+// array, data array), and the miss side (MSHRs, read slot, memory AR mux)
+// on the RIGHT. The data array sits in the centre so its four lanes are
+// short: write beats in from the W line buffer (left), copy-out down-left to
+// the victim buffer, fill beats up from the MSHR router (right), and hit
+// beats up to the read table. Two returns climb, one per side: the READ
+// return climbs the right / centre - memory's R beats enter at the bar and
+// climb to the MSHR router, fill beats climb into the data array, fill /
+// pass beats climb the right edge into the read table's line buffers, hit
+// beats climb from the data array to the read table, and the read table
+// hands up through the R pick to the slave R port. The WRITE return climbs
+// the LEFT edge: memory's B enters basalt_victim's sequencer, the pass / EP
+// write's BRESP (pw_bvalid / pw_bresp) climbs to the write slots, and the
+// write slots answer up on s_axi_b. Feedback contenders into the lookup
+// pick from below (the read slot's walk, an errored fill's invalidation)
+// are dashed. The two node pairs with traffic both ways (read table <->
+// verdict, verdict <-> victim buffer) are one dir=both edge each with a
+// "down / up" label: two parallel edges were routed 4 px apart and their
+// labels could not be told apart (handbook: never two parallel edges
+// between one node pair). sp7 / sp8 are invisible centre-spine points that
+// hold the miss side right of the centre column; no edge is drawn through
+// them.
 digraph basalt_whole_unit {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
-           nodesep="1.0", ranksep="0.75", splines=ortho,
+           nodesep="0.8", ranksep="0.95", splines=ortho, newrank=true,
            label=<<B>basalt shared L2 - whole unit as built (one clock with onyx; one AXI4 slave, one AXI4 master)</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
-    // ---- slave-port interfaces (from onyx) ---------------------------------
-    s_b  [group=B, label="Write response B\ns_axi_b* (flopped; AW order)", style="rounded,filled", fillcolor="#E2EFDA"];
-    s_aw [group=F, label="Write AW / W\ns_axi_aw*, s_axi_w* (ready decoded\nfrom slot state and W buffer room)", style="rounded,filled", fillcolor="#E2EFDA"];
+    // ---- rank 0: slave-port interfaces (from onyx) --------------------------
+    s_b  [group=L0, label="Write response B\ns_axi_b* (bid / bresp flopped;\nAW order)", style="rounded,filled", fillcolor="#E2EFDA"];
+    s_aw [group=L1, label="Write AW / W\ns_axi_aw*, s_axi_w* (ready decoded\nfrom slot state and W buffer room)", style="rounded,filled", fillcolor="#E2EFDA"];
     s_ar [group=A, label="Read AR\ns_axi_ar*\n(ready from skid)", style="rounded,filled", fillcolor="#E2EFDA"];
-    s_r  [group=R, label="Read data R\ns_axi_r* (flopped)", style="rounded,filled", fillcolor="#E2EFDA"];
+    s_r  [group=C, label="Read data R\ns_axi_r* (flopped)", style="rounded,filled", fillcolor="#E2EFDA"];
+
+    // ---- rank 1: the upstream R pick, under the R port ----------------------
+    rpick [group=C, label="Upstream R pick + R skid (basalt_rtab)\nreads on different IDs may interleave", shape=trapezium, fillcolor="#FFF2CC", width=3.0, height=0.55];
+
+    // ---- rank 2: front end ----------------------------------------------------
+    wslot [group=L0, label="Write slots (basalt_ctrl)\nWR_SLOTS writes, taken and answered in AW order;\nlooked up at AW; a miss before WLAST defers", width=5.0, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    rtab  [group=C, label="Read table basalt_rtab\nAR skid (gaxi_skid_buffer); RD_INFLIGHT entries:\nfields, class LINE / PART / EP, wait vector,\ntwo line buffers each; hit engine on port A", height=1.3, shape=cylinder, fillcolor="#E8DFF5"];
+
+    // ---- rank 3 / 4: lookup ---------------------------------------------------
+    wbuf  [group=L1, label="W line buffer\ngaxi_fifo_sync - u_wbuf\nWR_SLOTS lines, beats in AW order;\npopped to the array or to memory", shape=cylinder, fillcolor="#E8DFF5"];
+    pick  [group=C, label="Lookup pick: errored fill's invalidation first,\nthen round robin over the other three", shape=polygon, sides=4, distortion=0.12, fillcolor="#FFF2CC", width=6.6, height=0.55];
+    ctrl  [group=C, label="Lookup and verdict (basalt_ctrl), three cycles:\ntag read; hit compare + replacement choice;\nowner busy bits (MSHRs, victims, slots) and the verdict:\nHIT, ALLOC, PASS, TAKE (walk), DEFER or WAIT (T5)", peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- rank 5: tags ---------------------------------------------------------
+    tags  [group=C, label="Tag array basalt_tag_array + replacement l1_repl (reused)\nValid / Dirty / tag per way; LRU / PLRU / FIFO / RANDOM,\nreserved ways skipped", shape=cylinder, fillcolor="#E8DFF5"];
+
+    // ---- rank 6: data array ----------------------------------------------------
+    data  [group=C, label="Data array l1_data_array (reused)\nSETS x WAYS lines at the bus width;\nport A (hits), port B (victim copy-out),\none write port (fills first)", shape=cylinder, fillcolor="#E8DFF5"];
+
+    // ---- rank 7: miss handling --------------------------------------------------
+    vict  [group=L1, label="Victim buffer basalt_victim\nVICTIM_DEPTH entries reserved at the verdict;\ncopy engine, drained oldest first,\neach held until memory's BRESP;\nstatus to the verdict and fill AR:\nbusy, copied, copy-out progress", shape=cylinder, fillcolor="#E8DFF5"];
+    rslot [group=RR, label="Read slot (basalt_ctrl)\nR_IDLE, R_WALK, R_ISSUE, R_DATA:\nPASS / EP read, one at a time", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    mshr  [group=R, label="MSHRs + memory-R router (basalt_ctrl)\nMSHR_COUNT entries, CAM by line;\nfill AR once the victim copy-out started;\nARID = entry; R beats routed by RID;\nspeculative AR: entry reserved at the\nlookup pick, AR before the verdict", shape=cylinder, fillcolor="#E8DFF5"];
+
+    // ---- rank 8: memory-side issue and observation -------------------------------
+    wseq  [group=L0, label="Master write sequencer (basalt_victim)\nAW stage + two-deep W queue:\nvictim drains and the pass-through write,\nup to VICTIM_DEPTH + 1 outstanding", width=4.4, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    mon   [label="basalt_monlite\nverdict and victim-drain taps\n-> MonBus packets (USE_MONITOR)", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    cnt   [label="basalt_counters\nexact event counters from\nthe verdict and victim taps\n(always built)", peripheries=2, fillcolor="#D6E4F0"];
+    arpick [group=RA, label="Memory AR mux (basalt_ctrl)\nspeculative AR first, then round robin", shape=polygon, sides=4, distortion=0.12, fillcolor="#FFF2CC", width=4.0, height=0.45];
+
+    bar   [label="basalt boundary - master port m_axi_*  (axi4_master_rd / axi4_master_wr skids)  to the memory controller  |  MonBus out  |  cnt_* out  |  cfg_spec_mode in (to the speculative AR)",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=24.5, height=0.5, fontsize=11];
+
     { rank=same; s_b; s_aw; s_ar; s_r; }
-    s_b -> s_aw -> s_ar -> s_r [style=invis];
-
-    // ---- front end ----------------------------------------------------------
-    wslot [group=F, label="Write slots (basalt_ctrl)\nWR_SLOTS writes, taken and answered in AW order;\nW line buffer gaxi_fifo_sync (WR_SLOTS lines);\nEP at AW; LINE / PART at WLAST", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
-    rtab  [group=A, label="Read table basalt_rtab\nAR skid (gaxi_skid_buffer); RD_INFLIGHT entries:\nfields, class LINE / PART / EP, wait vector,\ntwo line buffers each; hit engine on port A", shape=cylinder, fillcolor="#E8DFF5"];
     { rank=same; wslot; rtab; }
-
-    // ---- lookup -------------------------------------------------------------
-    pick  [group=F, label="Lookup pick: an errored fill's invalidation first, then round robin:\nread table (hybrid slot pick), oldest write slot, read slot's walk", shape=invtrapezium, fillcolor="#FFF2CC", width=5.4, height=0.55];
-    ctrl  [group=F, label="Lookup and verdict (basalt_ctrl), three cycles:\ntag read; hit compare + replacement choice;\nowner busy bits (MSHRs, victims, slots) and the verdict:\nHIT, ALLOC, PASS, TAKE (walk), or WAIT (T5); the read slot", peripheries=2, fillcolor="#D6E4F0"];
-    tags  [label="Tag array basalt_tag_array\nValid / Dirty / tag per way", shape=cylinder, fillcolor="#E8DFF5"];
-    repl  [label="Replacement l1_repl (reused)\nLRU / PLRU / FIFO / RANDOM;\nreserved ways skipped", shape=cylinder, fillcolor="#E8DFF5"];
-
-    // ---- storage and miss handling -----------------------------------------
-    data  [label="Data array l1_data_array (reused)\nSETS x WAYS lines at the bus width;\nport A (hits), port B (victim copy-out),\none write port (fills first)", shape=cylinder, fillcolor="#E8DFF5"];
-    mshr  [label="MSHRs + memory-R router (basalt_ctrl)\nMSHR_COUNT entries, CAM by line;\nfill AR once the victim copy-out started;\nARID = entry; R beats routed by RID", shape=cylinder, fillcolor="#E8DFF5"];
-    vict  [group=V, label="Victim buffer basalt_victim\nVICTIM_DEPTH entries reserved at the verdict;\ncopy engine, drained oldest first,\neach held until memory's BRESP", shape=cylinder, fillcolor="#E8DFF5"];
-
-    // ---- return and write sequencing ---------------------------------------
-    rpick [group=R, label="R skid + upstream R pick (basalt_rtab)\nreads on different IDs may interleave", shape=invtrapezium, fillcolor="#FFF2CC", width=4.0, height=0.55];
-    wseq  [group=V, label="Master write sequencer (basalt_victim)\nAW stage + two-deep W queue:\nvictim drains and the pass-through write,\nup to VICTIM_DEPTH + 1 outstanding", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
-
-    cnt   [label="basalt_counters\nexact event counters\n(always built)", peripheries=2, fillcolor="#D6E4F0"];
-    mon   [label="basalt_monlite\nevent taps -> MonBus packets\n(USE_MONITOR)", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
-
-    bar   [label="basalt boundary - master port m_axi_*  (axi4_master_rd / axi4_master_wr skids)  to the memory controller  |  MonBus out  |  cnt_* out, cfg_spec_mode in",
-           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=11];
-
-    { rank=same; repl; ctrl; tags; }
-    repl -> ctrl -> tags [style=invis];
-    { rank=same; vict; mshr; data; }
-    vict -> mshr -> data [style=invis];
-    { rank=same; rpick; wseq; mon; cnt; }
-
-    // ---- request flow --------------------------------------------------------
-    s_aw  -> wslot [xlabel="AW fields,\nW beats + strobes"];
-    s_ar  -> rtab  [xlabel="AR\nfields"];
+    { rank=same; wbuf; ctrl; }
+    sp7 [shape=point, style=invis, group=C, width=0.01, label=""];
+    sp8 [shape=point, style=invis, group=C, width=0.01, label=""];
+    { rank=same; vict; sp7; mshr; rslot; }
+    { rank=same; wseq; mon; cnt; sp8; arpick; }
+    s_b -> s_aw -> s_ar -> s_r [style=invis];
+    wslot -> rtab [style=invis];
+    wbuf -> ctrl [style=invis];
+    vict -> sp7 -> mshr -> rslot [style=invis];
+    data -> sp7 -> sp8 [style=invis, weight=10];
+    wseq -> mon -> cnt -> sp8 -> arpick [style=invis];
+    // column spines
     s_r -> rpick [style=invis, weight=10];
-    wslot -> pick  [penwidth=1.8, xlabel="oldest write\nwithout a verdict"];
-    rtab  -> pick  [penwidth=1.8, headlabel="eligible\nreads", labelangle=30, labeldistance=3.5];
-    pick  -> ctrl  [penwidth=1.8, xlabel="one lookup\nper pick cycle"];
-    ctrl  -> tags  [dir=both, xlabel="read;\nwrite"];
-    ctrl  -> repl  [dir=both, headlabel="victim way;\nupdate on hit", labelangle=-35, labeldistance=6];
-    ctrl  -> mshr  [xlabel="allocate\n{line, set, way}"];
-    ctrl  -> vict  [xlabel="reserve entry\n(dirty victim)"];
-    ctrl  -> rtab  [dir=both, style=dashed, color="#777777", constraint=false, xlabel="verdicts, busy bits;\nhit jobs (fence)"];
-    wslot -> data  [constraint=false, xlabel="write beats\n(write port)"];
-    data  -> vict  [headlabel="copy-out\n(port B)", labelangle=-50, labeldistance=4];
+    s_b -> wslot [style=invis, weight=5];
+    wslot -> wseq [style=invis, weight=5];
+    wbuf -> vict [style=invis, weight=5];
+    tags -> data [style=invis, weight=10];
 
-    // ---- to memory -----------------------------------------------------------
-    mshr  -> bar   [penwidth=1.8, taillabel="fill AR (also the\nspeculative AR)", labelangle=-25, labeldistance=6];
-    wslot -> wseq  [constraint=false, xlabel="pass / EP write:\nAW fields + W beats"];
-    vict  -> wseq  [weight=10, xlabel="drain oldest\ncopied"];
-    wseq  -> bar   [dir=both, penwidth=1.8, xlabel="AW / W out,\nB in"];
-    ctrl  -> bar   [constraint=false, headlabel="pass-through read\nARID = MSHR_COUNT  ", labelangle=0, labeldistance=4];
+    // ---- request flow (center, down) -------------------------------------------
+    s_ar  -> rtab  [weight=1, xlabel="AR   \nfields   "];
+    s_aw  -> wslot [xlabel="AW fields   "];
+    wslot -> pick  [penwidth=1.8, taillabel="oldest write\nto look up", labelangle=15, labeldistance=9];
+    rtab  -> pick  [penwidth=1.8, weight=10, xlabel="eligible   \nreads   "];
+    pick  -> ctrl  [penwidth=1.8, weight=10, xlabel="one lookup   \nper pick cycle   "];
+    ctrl  -> tags  [dir=both, weight=10, xlabel="tag read, tag write;   \nvictim way, update on hit   "];
+    ctrl  -> vict  [dir=both, taillabel="reserve\nentry (down);\nvictim status\n(up)", labelangle=45, labeldistance=5];
+    ctrl  -> rslot [xlabel="PASS / EP read:   \nread-table entry   "];
+    ctrl  -> mshr  [xlabel="allocate   \n{line, set, way}   "];
+    rslot -> pick  [style=dashed, constraint=false, headlabel="read slot's walk", labelangle=12, labeldistance=13];
+    mshr  -> pick  [style=dashed, constraint=false, headlabel="errored fill's\ninvalidation", labelangle=-45, labeldistance=6];
 
-    // ---- return data (green) ---------------------------------------------------
-    bar   -> mshr  [color="#1A7A1A", style=dashed, constraint=false, headlabel="all memory\nR beats", labelangle=60, labeldistance=5];
-    mshr  -> data  [color="#1A7A1A", headlabel="fill beats\n(write port)", labelangle=-30, labeldistance=5];
-    mshr  -> rtab  [color="#1A7A1A", constraint=false, headlabel="fill / pass beats\n(line buffer)", labelangle=-40, labeldistance=4];
-    data  -> rtab  [color="#1A7A1A", constraint=false, taillabel="hit beats\n(port A)", labelangle=-60, labeldistance=3];
-    rtab  -> rpick [color="#1A7A1A", constraint=false, xlabel="line-buffer\nbeats"];
-    s_r   -> rpick [dir=back, color="#1A7A1A", penwidth=1.8, xlabel="R beats\n{requester ID}"];
-    s_b   -> wslot [dir=back, style=dashed, color="#777777", constraint=false, xlabel="BRESP: array done,\nor memory's"];
+    // ---- forward write data (left, down) ------------------------------------
+    s_aw  -> wbuf  [xlabel="W beats   \n+ strobes   "];
+    wbuf  -> data  [taillabel="write beats\n(write port)", labelangle=55, labeldistance=4];
+    data  -> vict  [headlabel="copy-out\n(port B)", labelangle=-30, labeldistance=5];
+    vict  -> wseq  [xlabel="drain oldest   \ncopied   "];
+    wslot -> wseq  [xlabel="pass / EP   \nAW   "];
+    wbuf  -> wseq  [headlabel="pass / EP\nW beats", labelangle=-60, labeldistance=4];
+
+    // ---- to memory (down to the bar) --------------------------------------------
+    wseq   -> bar    [penwidth=1.8, weight=3, xlabel="AW / W out   "];
+    mshr   -> arpick [xlabel="fill AR (and the   \nspeculative AR)   "];
+    rslot  -> arpick [xlabel="pass-through read AR   \n(ARID = MSHR_COUNT)   "];
+    arpick -> bar    [penwidth=1.8, weight=3, xlabel="AR   "];
+
+    // ---- return (green, climbing) --------------------------------------------
+    bar   -> mshr  [color="#1A7A1A", penwidth=1.8, xlabel="all memory   \nR beats   "];
+    bar   -> wseq  [color="#1A7A1A", xlabel="B in   "];
+    mshr  -> data  [color="#1A7A1A", xlabel="fill beats   \n(write port)   "];
+    mshr  -> rtab  [color="#1A7A1A", constraint=false, headlabel="fill / pass beats\n(line buffer)", labelangle=-40, labeldistance=6];
+    data  -> rtab  [color="#1A7A1A", constraint=false, taillabel="hit beats\n(port A)", labelangle=-40, labeldistance=5];
+    rpick -> rtab  [color="#1A7A1A", penwidth=1.8, dir=back, weight=10, xlabel="line-buffer   \nbeats   "];
+    rpick -> s_r   [color="#1A7A1A", penwidth=1.8, weight=10, xlabel="R beats   \n{requester ID}   "];
+    wseq  -> wslot [color="#1A7A1A", constraint=false, headlabel="memory's BRESP\n(pass / EP)", labelangle=60, labeldistance=5];
+    wslot -> s_b   [color="#1A7A1A", xlabel="BRESP: array done,   \nor memory's   "];
+
+    // ---- sideband -------------------------------------------------------------
+    rtab -> ctrl [style=dashed, color="#777777", dir=both, constraint=false, headlabel="down: hit jobs,\npass_space;\nup: verdicts,\nbusy bits", labelangle=-40, labeldistance=5];
 
     // ---- observation -------------------------------------------------------------
-    ctrl -> mon [style=dashed, color="#777777", xlabel="taps"];
-    cnt  -> bar [style=dashed, color="#777777", xlabel="cnt_*"];
-    ctrl -> cnt [style=dashed, color="#777777", headlabel="events", labelangle=30, labeldistance=3];
-    vict -> mon [style=dashed, color="#777777", constraint=false, xlabel="drain\ntaps"];
-    mon  -> bar [style=dashed, color="#777777", xlabel="MonBus"];
+    mon  -> bar [style=dashed, color="#777777", xlabel="MonBus   "];
+    cnt  -> bar [style=dashed, color="#777777", xlabel="cnt_*   "];
 }

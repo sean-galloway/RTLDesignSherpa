@@ -22,9 +22,19 @@ depth-8 counter-ID flush 248 of the 256 bursts complete ahead of an older
 AR. BUG-001 was exactly this: the rigs' read checker attributes R bursts to
 ARs in AR order (its CRC and its per-beat compare alike), so it counted
 8 x 248 = 1,984 correct beats as wrong. The test therefore requires the
-reordering (a counter-ID cell deeper than 1 that returned everything in
-order would no longer cover the case) and requires none on one ID (AXI
-same-ID order).
+reordering on a counter-ID cell at depth 3 or more (one that returned
+everything in order would no longer cover the case) and requires none on
+one ID (AXI same-ID order).
+
+Why not depth 2 (basalt BUG-002): an overtake needs a newer read to land in
+a freed lower entry while an OLDER read is still waiting for the read slot.
+At depth 2 the only other read is the one waiting: when the slot's read
+completes, that waiting read is the sole eligible entry and the next pick
+takes it, and the worker issues its next AR only after it sees the
+completed read's last R beat, so the newcomer always arrives after the
+slot is taken. Depth 2 therefore completes in AR order by construction
+(0 overtakes on all six FULL depth-2 counter-ID cells, every beat clean);
+from depth 3 two reads can wait at once and the newcomer overtakes.
 Environment (set by the runner): as BasaltTopTB, plus TEST_LINES (the
 region), TEST_DEPTH (reads outstanding), TEST_IDMODE (counter | fixed).
 """
@@ -143,7 +153,7 @@ class BasaltFlushTB(BasaltTopTB):
         self.log.info(f"flush: {flush_ooo} of {n} bursts completed ahead of an older AR")
         if self.idmode == 'fixed' and self.ooo:
             self._fail(f"{self.ooo} bursts on one ID completed out of AR order (AXI same-ID order)")
-        if self.idmode == 'counter' and self.depth > 1 and flush_ooo == 0:
+        if self.idmode == 'counter' and self.depth > 2 and flush_ooo == 0:
             self._fail("counter-ID flush returned every burst in AR order: the reordering "
                        "case BUG-001 needs is no longer exercised")
         # the region is clean in memory: a write-back read of it now misses

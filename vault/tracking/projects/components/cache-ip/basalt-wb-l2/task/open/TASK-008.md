@@ -33,6 +33,18 @@ Still open:
 - **Diagram layout.** Four labels touch lines (fill AR, all memory R beats, fill beats, pass / EP write). House-style rules 1, 2 and 6 are not met: separate command and data arrows, return data running upward, no same-rank edges. That needs a layout pass, not a content one.
 - **One more validation round** after that.
 
+## Progress (2026-12-12): diagram layout
+
+The block diagram was redrawn for house-style rules 1, 2, 6 and 10, then reviewed by two fresh reviewers (RTL + handbook, full-resolution crops):
+- Round 1 found the write-side data lanes crossing the request column, the pass / EP write's BRESP path missing, the memory AR mux and the read slot not drawn, and a sideband claiming one direction for a two-way path. Redrawn: the data array in the centre column (all four lanes short), `wseq -> wslot` memory BRESP, the memory AR mux (invtrapezium-like polygon), the read slot as its own FSM with the lookup pick's four contenders all drawn, the W line buffer `u_wbuf` as its own cylinder (child-instance rule), two-way sidebands labelled per direction.
+- Round 2: every box, class and arrow direction verified against basalt_top / basalt_ctrl / basalt_rtab / basalt_victim; no text on a line, no edge ending in space. Two content errors fixed: the write slots are looked up at AW with a pre-WLAST miss deferred (not "EP at AW; LINE / PART at WLAST"), and DEFER added to the verdict list; the speculative AR is now stated as reserved at the lookup pick, its AR sent before the verdict. Also: the R pick label order (pick, then skid), "hit jobs" for the fence inputs, "oldest write to look up".
+
+Left for the Micro Architect (layout judgement, not errors):
+- the hit-beat and fill-beat returns climb through the centre band to the centre data array / read table rather than at the right edge, and the write side's B return runs between its two forward lanes: about 8 right-angle crossings, each forced by the node placement;
+- the upstream R pick sits on the return flow, drawn as a plain trapezium (wide edge toward its contenders below); the handbook has no ruling for a return-flow pick, and it folds in the R skid (`u_r_skid`);
+- the observers' input taps are not drawn as edges (their labels name the taps), and `cnt_clear`, `mon_cfg_*`, `i_mon_time` are not named on the bar;
+- boundary labels "AR", "B in", "AW / W out" are channel names.
+
 ## Done when
 
 Every row matches the current MAS and RTL, divergences are in the divergence table with reasons, the HAS chapters that drifted match the MAS, and the owner rule is restored.
