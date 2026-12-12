@@ -3,7 +3,7 @@
 > Source: the Chinnakonda conformance review of the cache-ip HAS/MAS (external review, 2026-12-10), each finding verified against the book (print section numbers) and the docs/RTL by the cache-ip session the same day.
 
 **Priority:** P1
-**Status:** active (started 2026-12-11)
+**Status:** closed (started and closed 2026-12-11)
 **Owner:** cache-ip
 
 ## Why
@@ -112,4 +112,6 @@ Only one board rig builds `l1_control`: the Genesys2 amber pair rig. The ref rig
 
 The cycle-identical result also means the rig's stimulus never puts a snoop into a commit window. The board shows the change costs nothing and breaks nothing; the window itself is exercised by the l1_control directed test and the formal, not by the board.
 
-Ready to close on the Micro Architect's word.
+## Closed (2026-12-11)
+
+Closed on the Micro Architect's word, after the board step: rig sim FULL 6/6, bin16 timing met (WNS +0.656), board 55/55 identical to bin15 in both sweeps (4fc50f845).

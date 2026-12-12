@@ -12,8 +12,8 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 8 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -23,10 +23,10 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Active
 
-- **TASK-009** -- a bounded post-ownership store commit window (Chinnakonda §8.1, §10.11). Started 2026-12-11. [active/TASK-009.md](active/TASK-009.md).
 
 ## Closed
 
+- **TASK-009** — a bounded post-ownership store commit window (Chinnakonda §8.1, §10.11): no snoop grant from the fill's completion to the request's commit, at most 6 cycles; covers stores, upgrades and loads. Formal and directed test; board bin16 55/55 identical to bin15, WNS +0.656. Closed 2026-12-11. [closed/TASK-009.md](closed/TASK-009.md).
 - **TASK-008** — bus error reporting: a failed fill answers the CPU request with an error bit and installs nothing; a failed dirty write-back drops the line and latches its address in a sticky status (`wb_err_*`), behind `BUS_ERR_EN` (default 0). Filed 2026-11-27 from riscv-ip/peregrine-rv32im TASK-005. Closed 2026-11-27.
 - **TASK-006** — read fills install E behind `READ_FILL_E` (default 0; peregrine sets 1, as the only coherent master). The fabrics return no IsShared, so the rule is not unconditional. Formal `ap_fill_install_rule`; peregrine kernels -0.08% cycles. Closed 2026-11-26.
 - **TASK-007** — amber closes 75 MHz on xc7a100t-1: `amber_top` +0.560 at 13.333 ns (+0.100 at 13.0), `peregrine_top` 13.333 ns; five timing changes in `l1_control` / `l1_snoop_resp`, 1-cycle hit kept. Closed 2026-11-26.

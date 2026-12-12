@@ -17,7 +17,7 @@ work for the siblings gets its own area under cache-ip/ when it starts.
 
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
-| [task/](task/INDEX.md) | 2 | 0 | 8 | 0 | 0 |
+| [task/](task/INDEX.md) | 1 | 0 | 9 | 0 | 0 |
 | [bug/](bug/INDEX.md) | 0 | 1 | 8 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 0 | 0 | 0 | 0 | 0 |
 
