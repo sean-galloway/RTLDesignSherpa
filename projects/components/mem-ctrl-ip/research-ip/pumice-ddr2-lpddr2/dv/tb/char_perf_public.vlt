@@ -1,0 +1,12 @@
+`verilator_config
+// pumice char perf suite (dv/tests/perf): VPI visibility for exactly what the
+// testbench touches -- the TB top's ports and phy_dfi_* nets (DFISlavePHY,
+// reset, clock) and the host port's tb_m_axil_* (the AXIL4 master BFM).
+// Replaces cocotb-test's blanket --public-flat-rw, which keeps every signal of
+// the harness and controller observable and slows the model several-fold.
+public_flat_rw -module "ddr2_char_uart_tb_top" -var "*"
+public_flat_rw -module "uart_axil_bridge" -var "tb_m_axil_*"
+// Read-only: the controller-side AW / AR handshake and id, sampled only by the
+// opt-in id trace (PERF_ID_TRACE=1) to show which ids a cell put on the bus.
+public_flat_rd -module "ddr2_char_macro" -var "wr_aw*"
+public_flat_rd -module "ddr2_char_macro" -var "rd_ar*"

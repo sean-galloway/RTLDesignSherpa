@@ -29,6 +29,10 @@ summary: Verification practice - frameworks, determinism, coverage, formal.
 - [[registers-by-name]] - PeakRDL regmaps; offsets are forbidden
 - [[seeds-and-determinism]] - random seed per run, recorded and overridable;
   there is no such thing as a failing seed
+- [[char-perf-at-component-speed]] - the board char profiles at component sim
+  speed (`make perf`): harness injectors behind a direct AXIL host; the four
+  things (BFM delays, seeds, refresh phase at launch, cell history) that made
+  the same RTL measure differently every run
 - [[tb-structure]] - how one module's verification is composed: runner holds the
   grid, a separate TB holds the stimulus; params make the matrix; gate/func/full
   as val/common actually uses them (77 / 220 / 945 cells)

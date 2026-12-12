@@ -1,0 +1,438 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 sean galloway
+"""pumice char perf suite at component-sim speed (Micro Architect, 2026-12-10).
+
+The SAME cells as the ddr2_char harness proxy (test_ddr2_char_perf.py,
+PERF_PROFILE=<profile>), without the UART. Every profile, config and scenario
+comes from the board host program, unmodified: pumice_char.run_profile drives
+the harness's own traffic generators, programs the controller CSRs and reads
+the harness_csr first/last stamps, exactly as on the board. What changes is
+the host link only -- the UART bridge in ddr2_char_harness is replaced (by
+source swap, in this file) with a TB port that the RDS-DV AXIL4 master BFM
+drives, one AXIL transaction per host access (dv/tbclasses/pumice_char_perf_host.py).
+
+Why the harness RTL and not Python sequences on pumice_top's AXI port: the
+cells are defined by what the char_gen_unit injectors put on the bus (issue
+cadence, outstanding limits, id modes, the hash data and its per-reader
+integrity check) and by where the harness's timers stamp first/last beat.
+A Python re-implementation would have to reproduce all of that to the cycle
+to land within 1-2 % per cell; the injectors and timers ARE that definition,
+so reusing them gets fidelity by construction. The proxy's cost was the UART
+(about 900 cycles and a per-cycle Python byte monitor per register access,
+thousands of accesses per cell) and cocotb-test's blanket --public-flat-rw
+(the model ran ~8x slower; this build scopes VPI to dv/tb/char_perf_public.vlt),
+not the traffic.
+
+Determinism (Micro Architect, 2026-12-10: the same RTL gives the same numbers
+on every run, from any tree path and any job split). Three things moved cells
+between reruns, and each is pinned:
+  1. the AXIL BFM's random valid / ready delays (seeded from the wall clock):
+     zero delay on every channel (pumice_char_perf_host.py);
+  2. Python / cocotb seeds: COCOTB_RANDOM_SEED and PYTHONHASHSEED fixed;
+  3. the refresh phase at each launch: every write of the chargen GO
+     register waits for the controller's next REF on the DFI pins and is
+     issued PERF_REF_ALIGN cycles after it (default 16; `off` disables). The
+     controller is idle there (the previous phase has drained), so the
+     refresh grid relative to the launch is the same on every run and does
+     not drift with how many cycles the previous phase took -- which is what
+     an A/B of two RTL trees needs. Refresh itself is untouched (tREFI 585,
+     as the board); pumice has no refi_reload input, so the harness's own
+     REF_ALIGN (MC-025, granite only) is not available and the TB aligns the
+     launch to the controller instead.
+Against the UART proxy, whose launches land at an arbitrary refresh phase,
+cells whose window is a few hundred cycles (half_burst / half_burst8 /
+half_threads thr1..4, ~280 cycles against tREFI 585) differ by one refresh
+(+-20 cycles, ~+-7 %); the proxy itself flips the same way between configs
+that are identical (defaults vs open_page). Longer cells agree to ~0.1 %.
+
+Same controller config as the proxy: the board geometry (DFI rate 2, 32-bit
+DRAM beat, x16, BL4), 75 MHz period and JEDEC CSRs derived at 75 MHz, tREFI
+585, dual issue, the profile's own ControllerConfig per config (page policy,
+ADDR_MAP.bank_lsb, ...), NUM_GEN 4 injectors per direction as the board.
+
+Knobs (the Makefile `perf` target and dv/scripts/pumice_char_perf.py set them):
+  PERF_PROFILE      one RUN_PROFILES name (required)
+  CHAR_CONFIGS / CHAR_FAMILIES / CHAR_THREADS / CHAR_CELLS   narrow the profile
+                    (host's own; CHAR_CELLS is a regex on <config>/<scenario>)
+  PERF_TXN_SCALE    32 (the proxy's scale)
+  PERF_HOST_CLKS_PER_BIT  host spacing per access, in UART clocks per bit:
+                    0.25 (default, ~55 cycles per access) is the fastest wall
+                    clock; 4 reproduces the proxy's UART spacing (~900 cycles,
+                    several times slower, no closer to the proxy: see below)
+  PERF_DUMP         JSON results path
+  PERF_SIM_BUILD    build dir; PERF_BUILD_ONLY=1 compiles only, PERF_PREBUILT=1
+                    runs an existing build without re-invoking Verilator
+  PERF_RTL_ROOT     tree whose RTL is compiled (A/B); default REPO_ROOT
+  PERF_REF_ALIGN    cycles after the controller's REF at which each GO lands
+                    (default 16; `off` = no alignment)
+  PERF_ID_TRACE     1: record the AW / AR ids each cell put on the bus (slow)
+  PERF_CELL_RESET   1 (default): soft reset + the same setup before EVERY
+                    cell, so a cell does not depend on the cells before it
+                    (nor on the job split); 0 = the proxy's carried history
+Skipped at TEST_LEVEL=GATE.
+"""
+
+import json
+import os
+import sys
+import time
+
+import pytest
+import cocotb
+from cocotb._bridge import bridge
+from cocotb.clock import Clock
+from cocotb.triggers import ClockCycles, ReadOnly, RisingEdge, Timer
+from cocotb_test.simulator import Verilator
+
+from TBClasses.shared.utilities import get_paths
+from TBClasses.shared.filelist_utils import get_sources_from_filelist
+from TBClasses.shared.verilator_cfg import FIELD_COMBO_VLT
+
+_REPO = os.environ["REPO_ROOT"]
+_HARNESS_TESTS = os.path.join(_REPO, "projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/"
+                                     "ddr2_char_framework/dv/tests")
+_PUMICE_DV = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+for _p in (_HARNESS_TESTS, os.path.join(_PUMICE_DV, "tbclasses")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+# The proxy's own helpers and constants (one copy): the 75 MHz period, the
+# DFISlavePHY + MC-cycle calibrated JEDEC checker, the harness host modules.
+import test_ddr2_char_perf as hp                       # noqa: E402
+from pumice_char_perf_host import DirectAxilHost       # noqa: E402
+
+dc, pc = hp.dc, hp.pc
+
+_FILELIST = ("projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/"
+             "ddr2_char_framework/dv/filelists/ddr2_char_uart_tb_top.f")
+_TOP = "ddr2_char_uart_tb_top"
+# The TB host port's own filelist (registered: pumice's dv/filelists dir in
+# bin/filelists.toml); always resolved from THIS tree, never the A/B tree.
+_HOST_PORT_F = ("projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/"
+                "dv/filelists/char_host_axil_port.f")
+_PUBLIC_VLT = os.path.join(_PUMICE_DV, "tb", "char_perf_public.vlt")
+_UART_BRIDGE_SV = "/uart_to_axil4/uart_axil_bridge.sv"
+_FPGA_CLK_HZ = 75_000_000
+
+
+def _progress_line(msg: str) -> None:
+    path = os.environ.get("PERF_PROGRESS", "")
+    if path:
+        with open(path, "a") as fh:
+            fh.write(f"{time.strftime('%H:%M:%S')} {msg}\n")
+
+
+# =============================================================================
+# cocotb side
+# =============================================================================
+_REF_TIMEOUT_CYCLES = 1 << 17      # far beyond any tREFI the profiles program
+
+
+def _is_ref(cs_n: int, ras_n: int, cas_n: int, we_n: int, rate: int) -> bool:
+    """A DDR2 REFRESH on any DFI phase: CS# RAS# CAS# low, WE# high."""
+    for p in range(rate):
+        if not (cs_n >> p & 1) and not (ras_n >> p & 1) and not (cas_n >> p & 1) \
+                and (we_n >> p & 1):
+            return True
+    return False
+
+
+def _make_ref_align(dut, offset: int):
+    """Pre-write hook for GO: wait for the controller's next REFRESH on the
+    DFI command pins, then `offset` more cycles. Sampled only inside the hook
+    (at most one tREFI per launch), so it costs nothing while traffic runs."""
+    rate = hp.DFI_RATE
+
+    async def _align():
+        for _ in range(_REF_TIMEOUT_CYCLES):
+            await RisingEdge(dut.aclk)
+            await ReadOnly()
+            if _is_ref(int(dut.phy_dfi_cs_n.value), int(dut.phy_dfi_ras_n.value),
+                       int(dut.phy_dfi_cas_n.value), int(dut.phy_dfi_we_n.value), rate):
+                await ClockCycles(dut.aclk, max(1, offset))   # >= 1: leave ReadOnly
+                return
+        raise AssertionError(f"refresh alignment: no REFRESH in {_REF_TIMEOUT_CYCLES} cycles "
+                             "(refresh off in this config? set PERF_REF_ALIGN=off)")
+    return _align
+
+
+class _IdTrace:
+    """PERF_ID_TRACE=1: the AXI ids each cell put on the controller's AW / AR
+    (ddr2_char_macro wr_aw* / rd_ar*, read-only VPI). Per-cycle sampling, so
+    opt-in: it shows an id axis reached the bus, it is not a measurement."""
+
+    def __init__(self, dut):
+        self.m = dut.u_dut.u_dut
+        self.aw, self.ar = {}, {}
+        self.n_aw = self.n_ar = 0
+        cocotb.start_soon(self._run(dut.aclk))
+
+    def take(self) -> dict:
+        out = {"aw_ids": {f"{k:#04x}": v for k, v in sorted(self.aw.items())},
+               "ar_ids": {f"{k:#04x}": v for k, v in sorted(self.ar.items())}}
+        self.aw, self.ar = {}, {}
+        return out
+
+    async def _run(self, clk):
+        m = self.m
+        while True:
+            await RisingEdge(clk)
+            await ReadOnly()
+            if int(m.wr_awvalid.value) and int(m.wr_awready.value):
+                i = int(m.wr_awid.value)
+                self.aw[i] = self.aw.get(i, 0) + 1
+            if int(m.rd_arvalid.value) and int(m.rd_arready.value):
+                i = int(m.rd_arid.value)
+                self.ar[i] = self.ar.get(i, 0) + 1
+
+
+async def _bringup(dut):
+    """Clock, idle inputs, reset (as UartSimHarness.start does), DFI slave,
+    then the direct AXIL host on the TB port that replaced the UART bridge."""
+    cocotb.start_soon(Clock(dut.aclk, hp.CLK_PERIOD_NS, unit="ns").start())
+    dut.i_uart_rx.value = 1
+    for name in ("phy_dfi_init_complete", "phy_dfi_ctrlupd_ack",
+                 "phy_dfi_phyupd_req", "phy_dfi_phyupd_type"):
+        getattr(dut, name).value = 0
+    dut.aresetn.value = 0
+    await Timer(100, unit="ns")
+    dut.aresetn.value = 1
+    await ClockCycles(dut.aclk, 10)
+
+    dfi_slave, memory = hp._make_dfi_slave(dut)
+    hp._calibrated_checker(dut, dfi_slave)
+
+    async def _assert_init_complete():
+        await ClockCycles(dut.aclk, 20)
+        dut.phy_dfi_init_complete.value = 1
+    cocotb.start_soon(_assert_init_complete())
+
+    host = DirectAxilHost(dut.u_dut.u_uart, dut.aclk,
+                          host_clks_per_bit=float(os.environ.get("PERF_HOST_CLKS_PER_BIT", "0.25")),
+                          log=dut._log)
+    drv = dc.DDR2CharDriver(bridge=host)
+    ra = os.environ.get("PERF_REF_ALIGN", "16").strip().lower()
+    if ra not in ("off", "none", ""):
+        host.pre_write[drv.chargen.addr("GO")] = _make_ref_align(dut, int(ra, 0))
+    return drv, host, dfi_slave
+
+
+def _configure(drv, dfi):
+    """The proxy's controller setup ahead of run_profile, at its defaults
+    (test_ddr2_char_perf.cocotb_test_pumice_perf, prog()): soft reset, DFI
+    cmd delay 0, DDR2 + read-path pair, dual issue + DFI phases, the
+    part-derived JEDEC timings at 75 MHz, tREFI 585."""
+    drv.soft_reset()
+    drv.set_dfi_cmd_delay(0)
+    drv.set_controller_cfg(memtype=dc.MEMTYPE_DDR2, t_phy_wrlat=0, t_rddata_en=4,
+                           rd_in_order=True)
+    drv.set_sched_policy(dual_issue=True)
+    drv.set_dfi_phase(rd_phase=0, wr_phase=0, gear_ratio=hp.GEAR_RATIO,
+                      bl=hp.DRAM_BL, row_phase=1)
+    timings = drv.set_jedec_timings(float(_FPGA_CLK_HZ), t_rddata_en=4,
+                                    rddata_delay=0, t_phy_wrlat=0)
+    dfi.dram.wr_to_pre_cycles = int(timings["tWR"])
+    drv.set_refresh_interval(int(os.environ.get("TEST_TREFI", "585"), 0))
+    return timings
+
+
+def _record(rec) -> dict:
+    return {
+        "family": rec.scenario.family, "burst_len": rec.scenario.burst_len,
+        "txn": rec.scenario.txn_count, "bytes_moved": int(rec.bytes_moved),
+        "ok": bool(rec.ok), "mismatched": int(rec.mismatched),
+        "wr_cycles": int(rec.wr_cycles), "rd_cycles": int(rec.rd_cycles),
+        "wr_bw_mb_s": round(rec.wr_bw_mb_s, 1), "rd_bw_mb_s": round(rec.rd_bw_mb_s, 1),
+        "rd_lat_max": (rec.rd_lat.max if rec.rd_lat is not None else 0),
+        "notes": list(rec.notes),
+    }
+
+
+@cocotb.test(timeout_time=60000, timeout_unit="ms")
+async def cocotb_test_pumice_char_perf(dut):
+    drv, host, dfi = await _bringup(dut)
+    prof = os.environ["PERF_PROFILE"]
+    clk_mhz = hp.CLK_ACTUAL_HZ / 1e6
+    job = os.environ.get("PERF_JOB", prof)
+    t0 = time.monotonic()
+
+    cell_reset = os.environ.get("PERF_CELL_RESET", "1") == "1"
+    id_trace = _IdTrace(dut) if os.environ.get("PERF_ID_TRACE", "0") == "1" else None
+    id_seen = {}
+    cur = {"name": None}
+
+    def _progress(name, i, n):
+        if id_trace is not None:
+            if cur["name"] is not None:
+                id_seen[cur["name"]] = id_trace.take()
+            else:
+                id_trace.take()
+            cur["name"] = name
+        msg = f"[{job}] cell {i}/{n} {name} (+{time.monotonic() - t0:.0f}s)"
+        dut._log.info("%s", msg)
+        _progress_line(msg)
+        # Every cell starts from the same controller state, whatever ran
+        # before it in this job: soft reset (datapath re-init, CSRs to reset)
+        # and the same setup as the job start. Without it a cell depends on
+        # the cells before it (every bank_interleave/col_major_bl4 read
+        # 15 % slower as a job's first cell than after the row_major cells),
+        # so the job split would change the numbers.
+        if cell_reset:
+            _configure(drv, dfi)
+
+    def prog():
+        timings = _configure(drv, dfi)
+        recs = pc.run_profile(drv, prof,
+                              txn_scale=int(os.environ.get("PERF_TXN_SCALE", "32"), 0),
+                              clk_mhz=clk_mhz, do_leveling=False, timeout_s=600.0,
+                              progress=_progress)
+        return timings, recs
+
+    timings, recs = await bridge(prog)()
+    _svc = getattr(dfi.dram.policy, "soft_violation_counts", {})
+    viol = {k: v for k, v in dict(_svc() if callable(_svc) else _svc).items() if v}
+    cells = {f"{r.config}/{r.scenario.name}": _record(r) for r in recs}
+    if id_trace is not None and cur["name"] is not None:
+        id_seen[cur["name"]] = id_trace.take()
+        for name, ids in id_seen.items():
+            if name in cells:
+                cells[name]["ids"] = ids
+    out = {"profile": prof, "job": job, "clk_mhz": round(clk_mhz, 4),
+           "ref_align": os.environ.get("PERF_REF_ALIGN", "16"),
+           "host_clks_per_bit": float(os.environ.get("PERF_HOST_CLKS_PER_BIT", "0.25")),
+           "host_accesses": {"wr": host.n_writes, "rd": host.n_reads},
+           "timings": timings, "model_violations": viol, "cells": cells}
+    dump = os.environ.get("PERF_DUMP", "")
+    if dump:
+        with open(dump, "w") as fh:
+            json.dump(out, fh, indent=2)
+    _progress_line(f"[{job}] done {len(cells)} cells in {time.monotonic() - t0:.0f}s")
+    for name, c in cells.items():
+        dut._log.info("%-40s wr %7.1f rd %7.1f mism %d %s", name, c["wr_bw_mb_s"],
+                      c["rd_bw_mb_s"], c["mismatched"], "" if c["ok"] else "NOT OK")
+
+    # Throughput without checked data is not a result.
+    assert cells or os.environ.get("CHAR_CELLS"), f"{prof}: the profile produced no cells"
+    assert not viol, f"DRAM model violations at the programmed timings: {viol}"
+    bad = {n: (c["mismatched"], c["notes"]) for n, c in cells.items()
+           if c["mismatched"] or not c["ok"]}
+    assert not bad, f"cells with mismatches / incomplete engines: {bad}"
+
+
+# =============================================================================
+# pytest side
+# =============================================================================
+class _ScopedVerilator(Verilator):
+    """cocotb-test's Verilator flow minus its blanket --public-flat-rw: VPI
+    visibility comes from dv/tb/char_perf_public.vlt (the TB top and the host
+    port only), so the harness and controller compile fully optimized."""
+
+    def build_command(self):
+        cmds = super().build_command()
+        cmds[0] = [a for a in cmds[0] if a != "--public-flat-rw"]
+        return cmds
+
+
+class _PrebuiltVerilator(Verilator):
+    """Runs an existing build without re-invoking Verilator / make, so many
+    jobs can share one compiled model concurrently."""
+
+    def build_command(self):
+        return [[os.path.join(self.sim_dir, self.toplevel_module)] + self.plus_args]
+
+
+def _sources(rtl_root: str):
+    """The harness TB's filelist from `rtl_root`, with the UART bridge swapped
+    for the TB host port. The filelist stays the harness's own closure.
+
+    For an A/B tree every root variable env_python exported for THIS tree
+    (CONVERTERS_ROOT, ...) is re-pointed at `rtl_root` for the resolution, so
+    no source of the other design leaks in from here."""
+    here = os.path.abspath(os.environ["REPO_ROOT"])
+    rtl_root = os.path.abspath(rtl_root)
+    saved = dict(os.environ)
+    try:
+        if rtl_root != here:
+            for k, v in saved.items():
+                if k.endswith("_ROOT") and (v == here or v.startswith(here + os.sep)):
+                    os.environ[k] = rtl_root + v[len(here):]
+        srcs, incs = get_sources_from_filelist(repo_root=rtl_root, filelist_path=_FILELIST)
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)     # the util also sets REPO_ROOT = rtl_root
+    n_before = len(srcs)
+    srcs = [s for s in srcs if not s.endswith(_UART_BRIDGE_SV)]
+    assert len(srcs) == n_before - 1, "uart_axil_bridge.sv not found exactly once in the filelist"
+    leaked = [s for s in srcs if not s.startswith(rtl_root + os.sep)]
+    assert not leaked, f"sources outside the RTL root {rtl_root}: {leaked[:4]}"
+    port, _ = get_sources_from_filelist(repo_root=here, filelist_path=_HOST_PORT_F)
+    os.environ["REPO_ROOT"] = saved["REPO_ROOT"]
+    return srcs + port, incs
+
+
+def test_pumice_char_perf(request):
+    if os.environ.get("TEST_LEVEL", "FUNC").upper() == "GATE":
+        pytest.skip("perf suite: FUNC/FULL only")
+    build_only = os.environ.get("PERF_BUILD_ONLY", "0") == "1"
+    prof = os.environ.get("PERF_PROFILE", "")
+    if not prof and not build_only:
+        pytest.skip("set PERF_PROFILE (make perf runs every profile)")
+    module, repo_root, tests_dir, log_dir, _ = get_paths({})
+    rtl_root = os.path.abspath(os.environ.get("PERF_RTL_ROOT") or repo_root)
+    sim_build = os.environ.get("PERF_SIM_BUILD") or os.path.join(tests_dir, "local_sim_build",
+                                                                 "pumice_char_perf")
+    os.makedirs(sim_build, exist_ok=True)
+    os.makedirs(log_dir, exist_ok=True)
+    srcs, incs = _sources(rtl_root)
+    print(f"RTL root {rtl_root}: {len(srcs) - 1} sources from it + the TB host port")
+
+    job = os.environ.get("PERF_JOB", prof or "build")
+    extra_env = {
+        "DUT": _TOP,
+        "COCOTB_LOG_LEVEL": os.environ.get("COCOTB_LOG_LEVEL", "INFO"),
+        "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_perf_{job}.xml"),
+        "PERF_PROFILE": prof, "PERF_JOB": job,
+        "PERF_TXN_SCALE": os.environ.get("PERF_TXN_SCALE", "32"),
+        "PERF_HOST_CLKS_PER_BIT": os.environ.get("PERF_HOST_CLKS_PER_BIT", "0.25"),
+        "PERF_DUMP": os.environ.get("PERF_DUMP", os.path.join(log_dir, f"perf_{job}.json")),
+        "PERF_PROGRESS": os.environ.get("PERF_PROGRESS", ""),
+        "PERF_REF_ALIGN": os.environ.get("PERF_REF_ALIGN", "16"),
+        "PERF_ID_TRACE": os.environ.get("PERF_ID_TRACE", "0"),
+        # fixed seeds: nothing in a cell may depend on the run (see module doc)
+        "COCOTB_RANDOM_SEED": "1", "RANDOM_SEED": "1", "PYTHONHASHSEED": "0",
+        "CHAR_CONFIGS": os.environ.get("CHAR_CONFIGS", ""),
+        "CHAR_FAMILIES": os.environ.get("CHAR_FAMILIES", ""),
+        "CHAR_THREADS": os.environ.get("CHAR_THREADS", ""),
+        "CHAR_CELLS": os.environ.get("CHAR_CELLS", ""),
+        "TEST_TREFI": os.environ.get("TEST_TREFI", "585"),
+        # the profile path's ControllerConfig re-programs the read-path pair and
+        # the JEDEC derivation from these (as the proxy pins them)
+        "TEST_RDDATA_DELAY": "0",
+        "PUMICE_MC_CLK_HZ": str(_FPGA_CLK_HZ),
+        # board geometry, read at import by the harness test modules (DFI BFM)
+        "TEST_FPGA_CLK_HZ": str(_FPGA_CLK_HZ),
+        "TEST_DFI_RATE": "2", "TEST_DRAM_BL": "4",
+        "TEST_DRAM_BEAT_BYTES": "4", "TEST_DRAM_DEVICE_BYTES": "2",
+        "TEST_STRICT_WRITE_TIMING": "0", "TEST_WRITE_LATENCY": "0",
+        "TEST_STRICT_READ_TIMING": "0", "TEST_READ_LATENCY": "8",
+    }
+    # The proxy's elaboration at its defaults: the shipping SKU (record store,
+    # BANK_PICK, dual issue, pool 16), 4 injectors per direction, board geometry.
+    params = {"FPGA_CLK_HZ": str(_FPGA_CLK_HZ), "SCHED_CORE": "1", "DUAL_ISSUE": "1",
+              "NUM_GEN": "4", "UART_BAUD": str(_FPGA_CLK_HZ // 4),
+              "DFI_RATE": "2", "DRAM_BL": "4", "DRAM_BEAT_WIDTH": "32",
+              "DRAM_DEVICE_WIDTH": "16"}
+    compile_args = [
+        "+define+USE_ASYNC_RESET", FIELD_COMBO_VLT, _PUBLIC_VLT,
+        "-Wno-UNUSED", "-Wno-UNDRIVEN", "-Wno-WIDTH", "-Wno-CASEINCOMPLETE",
+        "-Wno-SELRANGE", "-Wno-DECLFILENAME", "-Wno-UNUSEDSIGNAL", "-Wno-VARHIDDEN",
+        "-Wno-IMPLICIT", "-Wno-CASEOVERLAP", "-Wno-MODDUP", "-Wno-PINMISSING",
+        "-Wno-MULTITOP",
+    ]
+    cls = _PrebuiltVerilator if os.environ.get("PERF_PREBUILT", "0") == "1" else _ScopedVerilator
+    cls(python_search=[tests_dir], verilog_sources=srcs, includes=incs,
+        toplevel=_TOP, module=module, testcase="cocotb_test_pumice_char_perf",
+        sim_build=sim_build, extra_env=extra_env, parameters=params,
+        compile_args=compile_args, compile_only=build_only,
+        waves=False, keep_files=True, timescale="1ns/1ps",
+        make_args=["-j", str(min(16, os.cpu_count() or 1))]).run()

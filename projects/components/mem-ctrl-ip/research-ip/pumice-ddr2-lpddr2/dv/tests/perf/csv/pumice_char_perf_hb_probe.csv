@@ -1,0 +1,2 @@
+profile,cell,wr_mbs,rd_mbs,union_mbs,mismatches,ok,wr_cycles,rd_cycles,job
+half_threads,close_page/half_pair_thr4,286.6,285.5,572.1,0,1,1072,1076,half_threads.close_page.half_pair

@@ -1,0 +1,7 @@
+profile,cell,wr_mbs,rd_mbs,union_mbs,mismatches,ok,wr_cycles,rd_cycles,job
+half_threads,defaults/half_pair_thr1,285.2,285.2,570.4,0,1,33660,33666,half_threads.defaults.half_pair
+half_threads,defaults/half_oct_thr1,285.2,285.2,570.4,0,1,33660,33666,half_threads.defaults.half_oct
+half_threads,close_page/half_pair_thr1,284.8,285.6,570.4,0,1,33709,33608,half_threads.close_page.half_pair
+half_threads,close_page/half_oct_thr1,284.8,285.6,570.4,0,1,33709,33608,half_threads.close_page.half_oct
+half_threads,open_page/half_pair_thr1,285.2,285.2,570.4,0,1,33660,33666,half_threads.open_page.half_pair
+half_threads,open_page/half_oct_thr1,285.2,285.2,570.4,0,1,33660,33666,half_threads.open_page.half_oct
