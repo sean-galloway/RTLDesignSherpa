@@ -1356,8 +1356,16 @@ module jet_control
                     // pended read serve fires.  Bounded by the pend drain.
                     w_stall  = 1'b1;
                     w_reason = STALL_COMMIT;
-                end else if (mshr_set_full_i | w_upgr_victim_block
-                             | w_victim_claimed) begin
+                end else if ((mshr_set_full_i
+                              // while a killed-upgrade replay is pending the
+                              // MSHR's set probe carries the tracker's set
+                              // (w_al_set): it is this occupant's own only
+                              // when the sets match (jet BUG-013 L1).  A
+                              // full set of its own shows here once the
+                              // replay has fired; until then the occupant
+                              // is held by the replay (not a stall).
+                              & (~r_upgr_replay | (r_upgr_set == w_req_set)))
+                             | w_upgr_victim_block | w_victim_claimed) begin
                     w_stall  = 1'b1;
                     w_reason = STALL_SET_OVERSUB;
                 end else if (w_wb_block) begin

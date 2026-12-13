@@ -1539,7 +1539,7 @@ module jet_control (
 				w_stall = 1'b1;
 				w_reason = STALL_COMMIT;
 			end
-			else if ((mshr_set_full_i | w_upgr_victim_block) | w_victim_claimed) begin
+			else if (((mshr_set_full_i & (~r_upgr_replay | (r_upgr_set == w_req_set))) | w_upgr_victim_block) | w_victim_claimed) begin
 				w_stall = 1'b1;
 				w_reason = STALL_SET_OVERSUB;
 			end

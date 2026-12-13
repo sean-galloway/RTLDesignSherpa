@@ -115,6 +115,9 @@ SN_IDLE, SN_DATA, SN_EFFECT = 0, 1, 2
 # l1_pkg
 AMBER_STATE_I, AMBER_STATE_S, AMBER_STATE_E, AMBER_STATE_M = 0, 1, 2, 3
 AMBER_CTRL_ERROR = 0xB
+AMBER_CTRL_MISS_VICTIM = 0x5
+# jet_control stall reasons
+STALL_SET_OVERSUB = 3
 STATE_CODE = {'I': 0, 'S': 1, 'E': 2, 'M': 3}
 CRRESP_DT = 0
 CRRESP_PD = 2
@@ -280,7 +283,12 @@ class JetPairRigTB(TBBase):
             'kill_pred_bad': 0, 'dt_forwards': 0, 'pass_throughs': 0,
             'absorbs': 0, 'mem_ar': 0, 'wb_bursts': 0, 'upgrades': 0,
             'first_grant': [], 'wb_same_line': 0, 'w_grants': 0,
+            # jet BUG-013 observability: replay allocs and stalls of the
+            # classify occupant held behind a pending replay
+            'replay_miss_shown': 0, 'replay_miss_masked': 0,
+            'replay_win_stalls': 0,
         }
+        self._mon_set_chk = [None, None]
 
         # observation
         self.cyc = 0
@@ -637,6 +645,10 @@ class JetPairRigTB(TBBase):
                 if int(uc.mshr_alloc_o.value) and int(uc.mshr_alloc_gnt_i.value):
                     self._mon_alloc(c, uc)
 
+                # 2b. jet BUG-013: the monitor's view of the killed-upgrade
+                #     replay, and the stall reason while one is pending
+                self._mon_replay_obs(c, a, uc)
+
                 # 1b. capture the raw request at the interface accept; push
                 #     AFTER the classify so a same-cycle capture does not
                 #     overtake the already-queued request being classified.
@@ -795,6 +807,55 @@ class JetPairRigTB(TBBase):
             self._score(f"accept{c}: unclassified accept "
                         f"(line={line:#x})", 1, 0)
 
+    def _replay_shown_as_miss(self, c, set_idx):
+        """jet BUG-013 L2: the replay alloc is a miss (ReadUnique, no
+        victim) to the observer: the MISS_VICTIM pseudo-state, unless a
+        higher-priority view owns the cycle (the coh_core priority order:
+        error, init, snoop, commit install, fill launch, drain start), and
+        the miss set held for the deferred MISS packet."""
+        co = self._jet(c).u_coh
+        if int(co.mon_state.value) == AMBER_CTRL_MISS_VICTIM:
+            self.stats['replay_miss_shown'] += 1
+            # r_mon_miss_set loads at the next rising edge: compare on the
+            # following cycle's sample, not this one
+            self._mon_set_chk[c] = (set_idx, self.cyc)
+            return
+        masked = (int(co.ctrl_error.value) or int(co.ctrl_init_busy.value)
+                  or int(co.w_sn_active.value) or int(co.w_cmt_install.value)
+                  or int(co.w_fill_accept.value)
+                  or int(co.ctrl_drain_start.value))
+        self._score(f"replay alloc{c} shown as MISS_VICTIM (or masked by "
+                    f"a higher-priority view)", bool(masked), True)
+        if masked:
+            self.stats['replay_miss_masked'] += 1
+
+    def _mon_replay_obs(self, c, a, uc):
+        # the deferred MISS packet's set: loaded at the replay alloc's edge
+        chk = self._mon_set_chk[c]
+        if chk is not None and self.cyc > chk[1]:
+            self._score(f"replay MISS set{c}",
+                        int(a.u_coh.r_mon_miss_set.value), chk[0])
+            self._mon_set_chk[c] = None
+        # L1: while a replay is pending the MSHR's set probe carries the
+        # tracker's set.  The occupant may report SET_OVERSUB only for its
+        # own set: its victim way blocked/claimed, or the same set as the
+        # tracker (then the probe IS its own).
+        if not (int(uc.r_upgr_replay.value) and int(uc.r_lk_valid.value)
+                and int(uc.r_sn_state.value) == 0
+                and int(uc.lkup_stall_o.value)):
+            return
+        self.stats['replay_win_stalls'] += 1
+        if int(uc.lkup_stall_reason_o.value) != STALL_SET_OVERSUB:
+            return
+        occ_set = self._set_of_line(self._line_of(int(uc.r_lk_addr.value)))
+        own = (int(uc.w_upgr_victim_block.value)
+               or int(uc.w_victim_claimed.value)
+               or (occ_set == int(uc.r_upgr_set.value)
+                   and int(uc.mshr_set_full_i.value)))
+        self._score(f"replay-window stall{c}: SET_OVERSUB is the occupant's "
+                    f"own set (occ set {occ_set}, tracker set "
+                    f"{int(uc.r_upgr_set.value)})", bool(own), True)
+
     def _mon_alloc(self, c, uc):
         side = self.sides[c]
         line = int(uc.mshr_alloc_line_o.value) & self.LINE_MASK
@@ -816,6 +877,7 @@ class JetPairRigTB(TBBase):
             slot = {'we': 1, 'beat': u['beat'], 'be': u['be'],
                     'wdata': u['wdata'], 'rsp': u['rsp']}
             side.replays = getattr(side, 'replays', 0) + 1
+            self._replay_shown_as_miss(c, set_idx)
             side.upgr = {'valid': False, 'line': None, 'set': 0, 'way': 0,
                          'killed': False}
             e = {'line': line, 'set': set_idx, 'cls': cls, 'way': way,
@@ -826,6 +888,13 @@ class JetPairRigTB(TBBase):
             side.entry_by_idx[idx] = line
             side.unlaunched.append(e)
             return
+
+        # jet BUG-014 measurement: how often a normal alloc's MISS_VICTIM
+        # view is masked by a higher-priority view (the same-cycle launch)
+        if int(self._jet(c).u_coh.mon_state.value) == AMBER_CTRL_MISS_VICTIM:
+            self.stats['alloc_miss_shown'] = self.stats.get('alloc_miss_shown', 0) + 1
+        else:
+            self.stats['alloc_miss_masked'] = self.stats.get('alloc_miss_masked', 0) + 1
 
         # victim-way parity with the repl engine, then the update-at-alloc
         self._score(f"alloc{c} victim way line={line:#x}", way,
@@ -1138,6 +1207,12 @@ class JetPairRigTB(TBBase):
             # resurrect M
             self._score(f"CU install{c} state line={u['line']:#x} "
                         f"(killed={u['killed']})", state, exp)
+            # jet BUG-013 L2: the TRANSITION payload's old state is the
+            # line's state before this write -- I once a snoop killed it
+            mon_old = int(self._jet(c).u_coh.mon_state_old.value)
+            self._score(f"CU install{c} monitor old state line="
+                        f"{u['line']:#x} (killed={u['killed']})", mon_old,
+                        AMBER_STATE_I if u['killed'] else AMBER_STATE_S)
             side.slot_state[(u['set'], way)] = 'I' if u['killed'] else 'M'
             if u['killed']:
                 # jet BUG-010: the killed CU acknowledges nothing; the

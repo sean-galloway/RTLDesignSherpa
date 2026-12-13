@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/jet-mesi-l1 — bugs
 
-**Next ID: BUG-014** — never recycle a number, even when its item closed.
+**Next ID: BUG-015** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what
 correct looks like. If you cannot state the expected behaviour, it is an
@@ -13,19 +13,20 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 2 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
+| [active/](active/) | 2 | in progress right now |
 | [closed/](closed/) | 10 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-013** ([page](open/BUG-013.md)) — while a killed upgrade's replay is pending, the held request's stall reason reads the replay's set, and the replay is invisible to the monitor (P3, observability; jet-prime has the same code). Filed 2026-12-12 from the BUG-010 review
+- **BUG-014** ([page](open/BUG-014.md)) — about half of jet's misses produce no MISS monitor packet: the alloc and its same-cycle fill launch share one observer view and the launch wins (P3, observability; jet-prime has the same structure). Filed 2026-12-12 from BUG-013; the observer shape is the Micro Architect's call
 - **BUG-010** ([page](open/BUG-010.md)) — a killed upgrade acknowledges its store and drops it; on the pair rig both racing stores are lost (P1, reproduced in sim). Filed 2026-12-11 from ISSUE-004
 
 ## Active
 
-- **BUG-009** ([page](active/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board bin24 110/110 identical to bin23; formal next
+- **BUG-013** ([page](active/BUG-013.md)) — while a killed upgrade's replay is pending, the held request's stall reason reads the replay's set, and the replay is invisible to the monitor (P3, observability; jet-prime has the same code). Filed 2026-12-12 from the BUG-010 review; fixed in RTL, FULL green 2026-12-12; boards next
+- **BUG-009** ([page](active/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board bin24 110/110 identical to bin23, formal done; awaiting closure
 
 ## Closed
 

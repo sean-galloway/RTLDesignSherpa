@@ -1040,6 +1040,12 @@ module jet_coh_core
     logic [3:0] mon_state;
     logic       w_cmt_install;
     logic       w_sn_active;
+    logic       w_mon_alloc;
+
+    // a miss to the observer: a lookup's alloc, or a killed upgrade's
+    // ReadUnique replay (allocated from the tracker, no lookup, no victim;
+    // jet BUG-013 L2).  ctrl_mshr_alloc_set carries the replay's set then.
+    assign w_mon_alloc   = ctrl_lkup_miss_alloc | u_control.w_replay_fire;
 
     assign w_cmt_install = (u_control.r_cmt_state == 4'd2)    // C_INSTALL
                            | (u_control.r_cmt_state == 4'd3)  // C_PEND
@@ -1059,7 +1065,7 @@ module jet_coh_core
             mon_state = 4'(AMBER_CTRL_MISS_FILL);
         end else if (ctrl_drain_start) begin
             mon_state = 4'(AMBER_CTRL_MISS_DRAIN);
-        end else if (ctrl_lkup_miss_alloc) begin
+        end else if (w_mon_alloc) begin
             mon_state = 4'(AMBER_CTRL_MISS_VICTIM);
         end else if (ctrl_lkup_hit & lkup_we) begin
             mon_state = 4'(AMBER_CTRL_HIT_WR);
@@ -1078,7 +1084,7 @@ module jet_coh_core
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
             r_mon_miss_set <= '0;
-        end else if (ctrl_lkup_miss_alloc) begin
+        end else if (w_mon_alloc) begin
             r_mon_miss_set <= ctrl_mshr_alloc_set;
         end
     )
@@ -1087,7 +1093,11 @@ module jet_coh_core
     logic [2:0] mon_state_old;
     always_comb begin
         if (u_control.r_cmt_state == 4'd7) begin
-            mon_state_old = AMBER_STATE_S;        // CU commit: S -> M (or I)
+            // CU commit: S -> M; a killed upgrade's line was invalidated
+            // by the snoop that killed it, so its install is I -> I
+            // (jet BUG-013 L2)
+            mon_state_old = u_control.r_upgr_killed ? AMBER_STATE_I
+                                                    : AMBER_STATE_S;
         end else if (u_control.r_cmt_state == 4'd3) begin
             mon_state_old = u_control.r_cmt_cls == JET_CLS_RNSD
                             ? AMBER_STATE_S : AMBER_STATE_M;

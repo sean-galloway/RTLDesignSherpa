@@ -144,9 +144,10 @@
 //   the tracker -- the tracker clear is qualified by the completing
 //   fill's identity through the completion queue.  A snoop that
 //   invalidated the upgrade's line before the CU grant marks the tracker
-//   killed; the killed commit installs I instead of resurrecting M
-//   (Task 8; the pair fabric's same-line serialization keeps the corner
-//   off the rig -- this is the defensive contract).
+//   killed; the killed commit installs I instead of resurrecting M,
+//   writes no store and acknowledges nothing, and the store reissues as a
+//   ReadUnique into the tracker's own way with its original seq (the
+//   replay; IHI0022 C4.6.1, jet-prime BUG-007 / jet BUG-010).
 //
 //   Port arbitration (all holds bounded; commit progress is the liveness
 //   anchor -- fills retiring is what frees MSHR entries):
@@ -177,8 +178,8 @@
 //   MSHR snoop probe, tag port B -- in the fixed match order WB > MSHR >
 //   array).  A WB match answers at M from a grant-cycle snapshot of the
 //   buffer line (the BRESP-cycle ships-in-the-night corner).  An MSHR
-//   match answers at the entry's post-fill install state (M for an RU
-//   fill, S for RNSD -- never the Invalid row) with PF_GUARD:
+//   match with a fill beat landed answers at the entry's post-fill
+//   install state (M for an RU fill, S for RNSD) with PF_GUARD:
 //   DataTransfer/PassDirty are promised only when every fill beat has
 //   landed at the grant (a snoop never waits on a fill), and the state
 //   effect is recorded in the entry's pend_eff.  Repeat snoops chain
@@ -191,10 +192,11 @@
 //   been accepted on the memory side yet -- launch unaccepted, or its AR
 //   still in the transport (per-entry r_ar_done low; the AR handshake
 //   carries the entry's read ID) -- is answered at the Invalid row
-//   with no data and no effect.  On the pair rig the fabric holds such an
-//   AR until the snooping transaction completes, so the fill's data
-//   necessarily post-dates the snoop; since jet has no replay path, the
-//   no-effect answer is what keeps the fabric's same-line kill from
+//   with no data and no effect, and so is an entry whose AR was accepted
+//   but no beat has landed (jet ISSUE-004: IHI0022 C6 orders a snoop that
+//   arrives before the first response beat ahead of the transaction).
+//   The fill's data then post-dates the snoop; jet-prime replays no
+//   fill, so the no-effect answer is what keeps a same-line kill from
 //   dropping a write fill's merge at the commit.  An array hit answers
 //   at the installed state with the downgrade/invalidate on the tag write
 //   port at the end of the service; a way claimed by a live MSHR entry
@@ -558,7 +560,8 @@ module jet_prime_control
     localparam logic [1:0] SRC_MSHR  = 2'd2;
     localparam logic [1:0] SRC_ARRAY = 2'd3;
     // PF_GUARD: a pending-fill answer suppresses DataTransfer and PassDirty
-    // (keeps IsShared/WasUnique -- the post-fill row, never the Invalid row)
+    // (keeps IsShared/WasUnique -- the post-fill row; a pre-fill entry,
+    // pre-AR or zero beats, answers the Invalid row instead)
     localparam logic [AMBER_CRRESP_WIDTH-1:0] CRRESP_NO_DT = 5'b11000;
 
     // ------------------------------------------------------------------
@@ -1033,10 +1036,11 @@ module jet_prime_control
     // the Invalid row with no data and NO effect -- on the pair rig the
     // fabric holds that AR until the snooping transaction completes, so
     // the fill's data necessarily post-dates the snoop, and the entry's
-    // own grant re-resolves it against the winner's committed line.  jet
-    // has no replay path, so recording a pend_eff here would silently
-    // drop a write fill's merge at the commit (the killed-write-fill
-    // demote corner) -- answering I keeps the corner off the rig.  An
+    // own grant re-resolves it against the winner's committed line.
+    // jet-prime replays no fill (its one replay is the killed upgrade's
+    // ReadUnique), so recording a pend_eff here would silently drop a
+    // write fill's merge at the commit (the killed-write-fill demote
+    // corner) -- answering I keeps it correct.  An
     // entry is pre-AR until its own AR handshakes on the memory side
     // (per-entry r_ar_done, set by the ID-decoded handshake, cleared at
     // the retire): that covers the unaccepted launch (hold register or
@@ -1092,7 +1096,8 @@ module jet_prime_control
     // PF_GUARD: the bypass promises data only when the fill can actually
     // deliver it -- every beat landed at the grant (a snoop never waits
     // on a fill, HAS J4); the guarded answer keeps the post-fill row's
-    // IsShared/WasUnique (never the Invalid row).
+    // IsShared/WasUnique (a matched entry with no beat landed is not an
+    // MSHR source at all: it answers the Invalid row).
     assign w_sn_deliver = w_src_wb | w_src_array
                           | (w_src_mshr & (&mshr_sn_beats_rcvd_i));
     assign w_crresp_raw = amber_snoop_crresp(w_sn_ref, sn_type_i);
@@ -1445,8 +1450,16 @@ module jet_prime_control
                     // pended read serve fires.  Bounded by the pend drain.
                     w_stall  = 1'b1;
                     w_reason = STALL_COMMIT;
-                end else if (mshr_set_full_i | w_upgr_victim_block
-                             | w_victim_claimed) begin
+                end else if ((mshr_set_full_i
+                              // while a killed-upgrade replay is pending the
+                              // MSHR's set probe carries the tracker's set
+                              // (w_al_set): it is this occupant's own only
+                              // when the sets match (jet BUG-013 L1).  A
+                              // full set of its own shows here once the
+                              // replay has fired; until then the occupant
+                              // is held by the replay (not a stall).
+                              & (~r_upgr_replay | (r_upgr_set == w_req_set)))
+                             | w_upgr_victim_block | w_victim_claimed) begin
                     w_stall  = 1'b1;
                     w_reason = STALL_SET_OVERSUB;
                 end else if (w_wb_block) begin
