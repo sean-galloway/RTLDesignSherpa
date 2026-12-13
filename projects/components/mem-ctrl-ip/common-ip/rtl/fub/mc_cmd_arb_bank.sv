@@ -365,6 +365,11 @@ module mc_cmd_arb_bank
     // different row, and no close there has re-opened the same row since)
     input  logic                      ap_conflict_only_i,
     input  logic [NUM_BANKS-1:0]      drain_close_ok_i,
+    // REC_LOCK (MC-043 B1): the bank is NOT drained -- a live record of it is
+    // held back by the streak-cap batch, or a request for its open row waits
+    // at the record insert (a full store). Registered (mc_scheduler_plane).
+    // Close-on-drain does not close such a bank's row. 0 = as before
+    input  wire logic [NUM_BANKS-1:0] drain_hold_i = '0,
     input  logic                      timeout_pre_req_i,
     input  logic [BKW-1:0]            timeout_pre_bank_i,
 
@@ -824,6 +829,7 @@ module mc_cmd_arb_bank
     // Stage 1: per-pair decode -> registered request / class
     // ======================================================================
     logic [NPAIR-1:0] r_req, r_aged;
+    logic [NPAIR-1:0][MC_HEAD_SLOT_W-1:0] r_rslot;   // REC_LOCK: the record slot each request was decoded for
     logic [NPAIR-1:0] r_oact;            // REC_LOCK: the oldest read record's ACT request (row tie-break)
     cls_e             r_cls [NPAIR];
     logic [NPAIR-1:0] r_is_col;          // r_cls == CL_COL, registered with it (MC-011: the compare was a level on every request bit)
@@ -901,6 +907,7 @@ module mc_cmd_arb_bank
                 r_cls   [p] <= cls;
                 r_is_col[p] <= (cls == CL_COL);
                 r_aged  [p] <= req && w_cand[p].age_exceed;
+                r_rslot [p] <= w_cand[p].slot;
                 // REC_LOCK: the oldest live read record's ACT leads the row
                 // tie-break (first-come among equals; MC-043 REF recovery:
                 // after a REF every bank's ACT asks at once and the rotor
@@ -1146,7 +1153,12 @@ module mc_cmd_arb_bank
             // COLOK at the fire with an open column waiting
             // (bank_interleave col_major_interleaved_bl8_multiid: 919 of 1,209
             // failed picks). The fire still re-checks COLOK.
-            w_req_col    [p] = w_req_ok[p] && r_is_col[p] && (!REC_LOCK || w_cgs[p]);
+            // ... and (MC-043 multi-id) after a record switch since the
+            // decode (the request is the previous record's), only a gate that
+            // is already open: a gate-soon hint is about a predecessor whose
+            // last burst may lose its slot to another id
+            w_req_col    [p] = w_req_ok[p] && r_is_col[p]
+                            && (!REC_LOCK || (r_rslot[p] != w_cand[p].slot ? w_cok[p] : w_cgs[p]));
             w_req_col_dir[p] = w_req_col[p] && (p[0] == r_dir);
             w_req_row    [p] = w_req_ok[p] && !r_is_col[p];
             w_req_aged   [p] = w_req_ok[p] && r_aged[p];
@@ -1395,10 +1407,12 @@ module mc_cmd_arb_bank
                                            && !(k_ap_sibling_hold && (w_win_bsr || w_hit[w_win_pair ^ 1])))
                                           || (k_ap_drain_armed && k_close_on_drain
                                               && drain_close_ok_i[BKW'(w_win_pair >> 1)]
+                                              && !(REC_LOCK && drain_hold_i[BKW'(w_win_pair >> 1)])
                                               && !w_win_bsr && !w_hit[w_win_pair ^ 1]))
                         : (((page_policy_i == PAGE_POLICY_CLOSE)
                             && !(k_ap_sibling_hold && (w_win_bsr || w_hit[w_win_pair ^ 1])))
                            || (k_close_on_drain && !w_win_bsr
+                               && !(REC_LOCK && drain_hold_i[BKW'(w_win_pair >> 1)])
                                && (!DRAIN_CLOSE_ARMED || drain_close_ok_i[BKW'(w_win_pair >> 1)])
                                && !(ap_conflict_only_i && w_win_bempty
                                     && !drain_close_ok_i[BKW'(w_win_pair >> 1)]))));
@@ -2000,10 +2014,12 @@ module mc_cmd_arb_bank
     assign w_sel_ap_pol = ap_mode_en_i ? ((ap_close_i[w_sel_bank] && !(k_ap_sibling_hold && w_sel_sib))
                                       || (k_ap_drain_armed && k_close_on_drain
                                           && drain_close_ok_i[w_sel_bank]
+                                          && !(REC_LOCK && drain_hold_i[w_sel_bank])
                                           && !w_sel_cand.behind_same_row
                                           && !w_hit[w_win_pair ^ 1]))
                     : (((page_policy_i == PAGE_POLICY_CLOSE) && !(k_ap_sibling_hold && w_sel_sib))
                        || (k_close_on_drain && !w_sel_cand.behind_same_row
+                           && !(REC_LOCK && drain_hold_i[w_sel_bank])
                            && (!DRAIN_CLOSE_ARMED || drain_close_ok_i[w_sel_bank])
                            && !(ap_conflict_only_i && w_sel_cand.behind_empty
                                 && !drain_close_ok_i[w_sel_bank])));

@@ -75,6 +75,11 @@ module mc_rec_rd_cam
     parameter int COL_WIDTH           = 10,
     parameter int AXI_ID_WIDTH        = 8,
     parameter int AGE_WIDTH           = 16,
+    // OLD_AGE (MC-043 fairness age gate, Micro Architect 2026-12-12): a
+    // power of 2, or 0 = off. sch_old_o[i]: the record has been in the store
+    // at least OLD_AGE cycles -- registered, sticky while the record lives
+    // (the 16-bit age counter's wrap cannot clear it), cleared at its insert
+    parameter int OLD_AGE              = 0,
     parameter int AXI_BEATS_PER_BURST = 4,    // AXI beats per DRAM burst
     parameter int COL_STRIDE          = 8,    // columns per DRAM burst (pumice SUB_COL_STRIDE)
 
@@ -150,6 +155,7 @@ module mc_rec_rd_cam
     output logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  sch_older_o,
     input  logic [7:0]                          age_thresh_i,    // MC cycles / 16; 0 = off
     output logic [NUM_ENTRIES-1:0]              sch_age_exceed_o,
+    output logic [NUM_ENTRIES-1:0]              sch_old_o,       // OLD_AGE: in the store >= OLD_AGE cycles
     output logic [NUM_ENTRIES*4-1:0]            sch_qos_o,
 
     //=========================================================================
@@ -194,6 +200,7 @@ module mc_rec_rd_cam
                 if (r_valid[j] && r_older[j][i]) sch_oldest_o[i] = 1'b0;
         end
     logic [NUM_ENTRIES-1:0] r_age_exceed;
+    logic [NUM_ENTRIES-1:0] r_old;              // OLD_AGE (see the parameter)
     logic [AGE_WIDTH-1:0]   r_age_ctr;
 
     logic [BKW-1:0]         r_bank  [NUM_ENTRIES];
@@ -392,6 +399,7 @@ module mc_rec_rd_cam
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             w_rel[i] = r_age_ctr - r_age[i];
             sch_valid_o[i]                          = r_valid[i];
+            sch_old_o[i]                            = r_valid[i] && r_old[i];
             sch_sid_o[i]                            = r_valid[i] && r_sid[i];
             sch_col_ok_o[i]                         = r_valid[i] && !r_sid[i];
             sch_gsoon_o[i]                          = r_valid[i] && r_sid[i] && r_gsoon[i];
@@ -475,6 +483,7 @@ module mc_rec_rd_cam
             r_sid        <= '0;
             r_gsoon      <= '0;
             r_age_exceed <= '0;
+            r_old        <= '0;
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 r_ahead[i] <= '0;
                 r_tot[i]   <= '0;
@@ -485,9 +494,13 @@ module mc_rec_rd_cam
             for (int i = 0; i < NUM_ENTRIES; i++) r_older[i] <= '0;
         end else begin
             r_age_ctr <= r_age_ctr + 1'b1;
-            for (int i = 0; i < NUM_ENTRIES; i++)
+            for (int i = 0; i < NUM_ENTRIES; i++) begin
                 r_age_exceed[i] <= r_valid[i] && (age_thresh_i != 8'd0)
                                 && (w_rel[i] >= AGE_WIDTH'({age_thresh_i, 4'h0}));
+                // a power of 2: >= OLD_AGE is any bit at or above log2(OLD_AGE)
+                r_old[i] <= (OLD_AGE != 0) && r_valid[i]
+                         && (r_old[i] || ((w_rel[i] >> $clog2(OLD_AGE > 0 ? OLD_AGE : 1)) != '0));
+            end
 
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 r_ahead[i] <= w_dec[i]                ? w_ahead_m1[i] : r_ahead[i];

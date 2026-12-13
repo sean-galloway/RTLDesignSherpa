@@ -1243,6 +1243,8 @@ module scoria_core
         .rd_sch_blk_o       (w_rd_sch_blk),
         .sch_blk_act_o      (w_sch_blk_act),
         .sch_blk_chg_o      (w_sch_blk_chg),
+        .sch_blk_chg_rd_bank_o (),
+        .sch_blk_chg_wr_bank_o (),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),

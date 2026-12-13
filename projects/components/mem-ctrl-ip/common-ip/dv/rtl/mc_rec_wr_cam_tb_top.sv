@@ -166,7 +166,7 @@ module mc_rec_wr_cam_tb_top
         .sch_col_o          (sch_col),
         .sch_older_o        (sch_older),
         .age_thresh_i       (age_thresh),
-        .sch_age_exceed_o   (sch_age_exceed),
+        .sch_age_exceed_o   (sch_age_exceed), .sch_old_o (),
         .sch_qos_o          (sch_qos),
         .sch_left_o         (sch_left),
         .sch_more_o         (sch_more),

@@ -110,6 +110,11 @@ module mc_rec_wr_cam
     parameter int COL_STRIDE           = 8,   // column step per burst (SUB_COL_STRIDE)
     parameter int MAX_BURSTS           = 256, // longest record, bursts
     parameter int AGE_WIDTH            = 16,
+    // OLD_AGE (MC-043 fairness age gate, Micro Architect 2026-12-12): a
+    // power of 2, or 0 = off. sch_old_o[i]: the record has been in the store
+    // at least OLD_AGE cycles -- registered, sticky while the record lives
+    // (the 16-bit age counter's wrap cannot clear it), cleared at its insert
+    parameter int OLD_AGE              = 0,
     parameter int N_SRAM_SLOTS         = 16,  // burst slots in the pool, power of 2
     parameter int WR_DRAIN_AHEAD       = 2,
     parameter int B_Q_DEPTH            = NUM_ENTRIES,
@@ -156,6 +161,7 @@ module mc_rec_wr_cam
     output logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  sch_older_o,   // [i*N+j]: i older than j
     input  logic [7:0]                          age_thresh_i,
     output logic [NUM_ENTRIES-1:0]              sch_age_exceed_o,
+    output logic [NUM_ENTRIES-1:0]              sch_old_o,      // OLD_AGE: in the store >= OLD_AGE cycles
     output logic [NUM_ENTRIES*4-1:0]            sch_qos_o,
     output logic [NUM_ENTRIES*LW-1:0]           sch_left_o,    // bursts not yet issued
     output logic [NUM_ENTRIES-1:0]              sch_more_o,    // left > 1 (no AP on this burst)
@@ -255,6 +261,7 @@ module mc_rec_wr_cam
     logic [AGE_WIDTH-1:0]    r_age   [NUM_ENTRIES];
     logic [NUM_ENTRIES-1:0]  r_older [NUM_ENTRIES];   // [i][j]: i inserted before j
     logic [NUM_ENTRIES-1:0]  r_age_exceed;
+    logic [NUM_ENTRIES-1:0]  r_old;             // OLD_AGE (see the parameter)
     logic [AGE_WIDTH-1:0]    r_age_ctr;
 
     // ---- stream positions ----------------------------------------------------
@@ -535,6 +542,7 @@ module mc_rec_wr_cam
             sch_qos_o  [i*4         +: 4]         = r_qos[i];
             sch_older_o[i*NUM_ENTRIES +: NUM_ENTRIES] = r_older[i];
             sch_age_exceed_o[i] = r_valid[i] && r_din[i] && r_age_exceed[i];
+            sch_old_o[i]        = r_valid[i] && r_old[i];
         end
     end
 
@@ -598,6 +606,7 @@ module mc_rec_wr_cam
         if (`RST_ASSERTED(aresetn)) begin
             r_age_ctr    <= '0;
             r_age_exceed <= '0;
+            r_old        <= '0;
             r_pr_vld     <= 1'b0;
             r_pr_young   <= 1'b0;
             r_pr_slot    <= '0;
@@ -648,9 +657,13 @@ module mc_rec_wr_cam
             r_pr_slot  <= w_pr_slot;
             r_pr_bank  <= r_bank[w_pr_slot];
             r_pr_row   <= r_row[w_pr_slot];
-            for (int i = 0; i < NUM_ENTRIES; i++)
+            for (int i = 0; i < NUM_ENTRIES; i++) begin
+                automatic logic [AGE_WIDTH-1:0] rel = r_age_ctr - r_age[i];
                 r_age_exceed[i] <= r_valid[i] && (age_thresh_i != 8'd0)
-                                && ((r_age_ctr - r_age[i]) >= AGE_WIDTH'({age_thresh_i, 4'h0}));
+                                && (rel >= AGE_WIDTH'({age_thresh_i, 4'h0}));
+                r_old[i] <= (OLD_AGE != 0) && r_valid[i]
+                         && (r_old[i] || ((rel >> $clog2(OLD_AGE > 0 ? OLD_AGE : 1)) != '0));
+            end
 
             // ---- entries ------------------------------------------------------
             for (int i = 0; i < NUM_ENTRIES; i++) begin

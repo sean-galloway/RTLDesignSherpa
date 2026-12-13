@@ -32,6 +32,7 @@ module pumice_core_tb_top
     parameter int N_SRAM_SLOTS   = 8,
     parameter int RD_RET_DEPTH   = 32,  // -G from DV: reads in flight (return ring)
     parameter int REC_MAX_BURSTS = 255, // -G from DV: the record length cap (MC-043 width ruling)
+    parameter int REC_FAIR_AGE   = 2048, // -G from DV: the streak cap's age gate (MC-043, pumice_core default)
     parameter int CMD_HISTORY_EN = 0,  // -G from DV: arm the history scoreboard
     parameter int SCHED_CORE     = 1,  // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (default), 0 = FRFCFS research core
     parameter bit CLOSE_ON_DRAIN = 1'b1, // -G from DV: pumice close-on-drain A/B (TASK-044)
@@ -207,6 +208,7 @@ module pumice_core_tb_top
         .DFI_RATE(DFI_RATE), .DRAM_BEAT_WIDTH(DRAM_BEAT_WIDTH), .DRAM_BL(DRAM_BL), .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH),
         .NUM_ENTRIES(NUM_ENTRIES), .N_SRAM_SLOTS(N_SRAM_SLOTS), .RD_RET_DEPTH(RD_RET_DEPTH),
         .REC_MAX_BURSTS(REC_MAX_BURSTS),
+        .REC_FAIR_AGE  (REC_FAIR_AGE),
         .CMD_HISTORY_EN(CMD_HISTORY_EN), .SCHED_CORE(SCHED_CORE), .CLOSE_ON_DRAIN(CLOSE_ON_DRAIN),
         .DUAL_ISSUE(DUAL_ISSUE),
         .HEAD_HIT_FIRST(BANK_MC034), .BANK_AP_DRAIN_ARMED(BANK_MC034),

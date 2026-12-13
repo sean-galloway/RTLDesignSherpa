@@ -147,7 +147,7 @@ module mc_rec_rd_tb_top
         .sch_left_o       (sch_left),
         .sch_older_o      (sch_older),
         .age_thresh_i     (8'd0),
-        .sch_age_exceed_o (),
+        .sch_age_exceed_o (), .sch_old_o (),
         .sch_qos_o        (),
         .issue_valid_i    (issue_valid),
         .issue_ready_o    (issue_ready),

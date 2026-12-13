@@ -11,7 +11,10 @@ same-id-gated read record is valid, so it joins the batch; the older record
 of its id that gates it sits on the streaming row, so it is left out of the
 batch and blocked. The gated member cannot issue a column until the blocked
 one retires, so the batch can only end on FAIR_ESCAPE (r_esc == 0x3FF).
-  A (id 1): one 64-burst record on bank 0 / row 0x31 (the stream).
+  A (id 1): 40 one-burst records on bank 0 / row 0x31 (the stream; MC-043:
+            the cap counts serviced records under the record lock, so the
+            streak reaches 32 at A's 32nd record -- one long record no
+            longer forms it).
   P (id 2): 32 bursts on bank 0 / row 0x31 (older X record, streaming row).
   G (id 2): 1 burst on bank 3 / row 0x52 (gated behind P).
 Formed: the streak at or over fair_cap with a same-id-gated read of another
@@ -188,7 +191,8 @@ async def cocotb_test_pumice_core_rec_gate_batch(dut):
     cap = int(os.environ.get("TEST_FAIR_CAP", "32"))
     slave = await _prep(dut, 1, cap)
     ID_A, ID_X = 1, 2
-    reqs = [(core._mkaddr(0, 0x31, 0), 64, ID_A),        # A: the stream
+    reqs = [(core._mkaddr(0, 0x31, 8 * k), 1, ID_A) for k in range(40)]   # A: the stream, 40 records
+    reqs += [
             (core._mkaddr(0, 0x31, 512), 32, ID_X),      # P: older X, streaming row
             (core._mkaddr(3, 0x52, 0), 1, ID_X)]         # G: gated behind P
     seq, data = await _load_and_read(dut, reqs)

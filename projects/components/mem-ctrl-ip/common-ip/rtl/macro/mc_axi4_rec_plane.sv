@@ -96,6 +96,9 @@ module mc_axi4_rec_plane
     // shipping geometry (8-bit burst_len on the char generators, one AXI beat
     // per DRAM burst); 256 = no cap.
     parameter int REC_MAX_BURSTS = 255,
+    // MC-043 fairness age gate: the CAMs' "in the store >= FAIR_OLD_AGE
+    // cycles" flags (a power of 2; 0 = off)
+    parameter int FAIR_OLD_AGE   = 0,
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
     parameter int AW   = AXI_ADDR_WIDTH,
@@ -153,6 +156,7 @@ module mc_axi4_rec_plane
     output logic [NUM_ENTRIES*COL_WIDTH-1:0]    wr_sch_col_o,     // the next burst's column
     output logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  wr_sch_older_o,
     output logic [NUM_ENTRIES-1:0]              wr_sch_age_exceed_o,
+    output logic [NUM_ENTRIES-1:0]              wr_sch_old_o,     // FAIR_OLD_AGE (age gate)
     output logic [NUM_ENTRIES*4-1:0]            wr_sch_qos_o,
     output logic [NUM_ENTRIES-1:0]              rd_sch_valid_o,   // live: a row candidate
     output logic [NUM_ENTRIES*BKW-1:0]          rd_sch_bank_o,
@@ -160,6 +164,7 @@ module mc_axi4_rec_plane
     output logic [NUM_ENTRIES*COL_WIDTH-1:0]    rd_sch_col_o,
     output logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  rd_sch_older_o,
     output logic [NUM_ENTRIES-1:0]              rd_sch_age_exceed_o,
+    output logic [NUM_ENTRIES-1:0]              rd_sch_old_o,     // FAIR_OLD_AGE (age gate)
     output logic [NUM_ENTRIES*4-1:0]            rd_sch_qos_o,
     // the record lock's per-slot facts (mc_common_pkg MC_HX_*), from flops
     output logic [NUM_ENTRIES-1:0][MC_HX_W-1:0] rd_slot_x_o,
@@ -187,6 +192,12 @@ module mc_axi4_rec_plane
     input  logic [NUM_ENTRIES-1:0]              rd_sch_blk_i,
     input  logic                                sch_blk_act_i,
     input  logic                                sch_blk_chg_i,
+    // MC-043 B2: the banks the block change resyncs, per direction
+    input  wire logic [NUM_BANKS-1:0]           sch_blk_chg_rd_bank_i = '1,
+    input  wire logic [NUM_BANKS-1:0]           sch_blk_chg_wr_bank_i = '1,
+    // MC-043 B1: per bank, a request for the bank's open row waits at the
+    // record insert (registered from the insert registers and the row image)
+    output logic [NUM_BANKS-1:0]                ins_hold_o,
     // the pick core's winner bank (mc_scheduler_plane cand_bank_o, a flop):
     // the head records derive the issuing record from it (MC-043 timing
     // round 4, mc_bank_head_records iss_bank_i)
@@ -362,6 +373,7 @@ module mc_axi4_rec_plane
         .COL_STRIDE         (COL_STRIDE),
         .MAX_BURSTS         (REC_MAX_BURSTS),
         .AGE_WIDTH          (AGE_WIDTH),
+        .OLD_AGE            (FAIR_OLD_AGE),
         .N_SRAM_SLOTS       (N_SRAM_SLOTS)
     ) u_wr_cam (
         .aclk               (aclk),
@@ -384,6 +396,7 @@ module mc_axi4_rec_plane
         .sch_older_o        (wr_sch_older_o),
         .age_thresh_i       (sched_age_thresh_i),
         .sch_age_exceed_o   (wr_sch_age_exceed_o),
+        .sch_old_o          (wr_sch_old_o),
         .sch_qos_o          (wr_sch_qos_o),
         .sch_left_o         (w_wr_left),
         .sch_more_o         (),
@@ -508,6 +521,7 @@ module mc_axi4_rec_plane
         .COL_WIDTH          (COL_WIDTH),
         .AXI_ID_WIDTH       (IW),
         .AGE_WIDTH          (AGE_WIDTH),
+        .OLD_AGE            (FAIR_OLD_AGE),
         .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
         .COL_STRIDE         (COL_STRIDE),
         .LW                 (LW),
@@ -545,6 +559,7 @@ module mc_axi4_rec_plane
         .sch_older_o     (rd_sch_older_o),
         .age_thresh_i    (sched_age_thresh_i),
         .sch_age_exceed_o(rd_sch_age_exceed_o),
+        .sch_old_o       (rd_sch_old_o),
         .sch_qos_o       (rd_sch_qos_o),
         .issue_valid_i   (rd_issue_valid_i),
         .issue_ready_o   (rd_issue_ready_o),
@@ -670,6 +685,7 @@ module mc_axi4_rec_plane
         .blk_i            (wr_sch_blk_i),
         .blk_act_i        (sch_blk_act_i),
         .blk_chg_i        (sch_blk_chg_i),
+        .blk_chg_bank_i   (sch_blk_chg_wr_bank_i),
         .step_i           (w_wr_ev.step),
         .step_slot_i      (w_wr_ev.step_slot),
         .sch_col_ok_i     ('1),
@@ -728,6 +744,7 @@ module mc_axi4_rec_plane
         .blk_i            (rd_sch_blk_i),
         .blk_act_i        (sch_blk_act_i),
         .blk_chg_i        (sch_blk_chg_i),
+        .blk_chg_bank_i   (sch_blk_chg_rd_bank_i),
         .step_i           (w_rd_ev.step),
         .step_slot_i      (w_rd_ev.step_slot),
         .sch_col_ok_i     (w_rd_col_ok),
@@ -764,5 +781,27 @@ module mc_axi4_rec_plane
                  || r_aw_rec_valid || r_ar_rec_valid;
 
     wire _unused = &{1'b0, w_wr_ev.step_bank, w_rd_ev.step_bank};
+
+    // ---- MC-043 B1: a request for a bank's open row REFUSED at the insert ----
+    // (the CAM full) while a streak-cap batch holds the store's records back
+    // (sch_blk_act_i): the request is late only because of the batch. A
+    // request merely passing the insert register shows in behind_same_row
+    // a cycle later and must not hold the row (multigen / windows mixed)
+    // (the insert registers r_ar_rec / r_aw_rec and the row image, all flops;
+    // registered once more so nothing here reaches the pick core's AP term)
+    logic [NUM_BANKS-1:0] r_ins_hold;
+    logic [NUM_BANKS-1:0] w_ins_hold;
+    always_comb
+        for (int b = 0; b < NUM_BANKS; b++)
+            w_ins_hold[b] = bank_row_active_i[b] && sch_blk_act_i
+                && ((r_ar_rec_valid && !w_ar_rec_ready && (int'(r_ar_rec.bank) == b)
+                     && (ROW_WIDTH'(r_ar_rec.row) == bank_open_row_i[b*ROW_WIDTH +: ROW_WIDTH]))
+                 || (r_aw_rec_valid && !w_aw_rec_ready && (int'(r_aw_rec.bank) == b)
+                     && (ROW_WIDTH'(r_aw_rec.row) == bank_open_row_i[b*ROW_WIDTH +: ROW_WIDTH])));
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) r_ins_hold <= '0;
+        else                        r_ins_hold <= w_ins_hold;
+    )
+    assign ins_hold_o = r_ins_hold;
 
 endmodule : mc_axi4_rec_plane

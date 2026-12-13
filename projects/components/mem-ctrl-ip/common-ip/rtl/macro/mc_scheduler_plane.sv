@@ -162,6 +162,13 @@ module mc_scheduler_plane
     // is kept beside the slot on mc_row_hit_track's load contract).
     // fair_en_i is the runtime enable. 0 = not built, bit-identical.
     parameter bit HAS_STREAK_CAP     = 1'b0,
+    // REC_LOCK (MC-043): the streak cap counts serviced RECORDS; beside it a
+    // column backstop also triggers once the streaming (bank, row) has taken
+    // STREAK_COL_N columns while other ids wait -- the bound on a starved
+    // request's wait whatever the record length. A power of 2, sized above
+    // the longest waiter-present same-row column streak of the perf suite
+    // (Micro Architect 2026-12-12), so no suite cell triggers it
+    parameter int STREAK_COL_N       = 2048,   // suite max 1,540 (MC-043, 2026-12-12)
     // The head-record CAM store (scoria TASK-013). HEAD_EXACT: the store's
     // records are exact (mc_bank_head_records HEAD_EXACT) -- mc_cmd_arb_bank
     // EXACT_REC, and the MC-037 streak block is applied INSIDE the store
@@ -383,6 +390,11 @@ module mc_scheduler_plane
     input  logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  rd_sch_older_i,
     input  logic [NUM_ENTRIES-1:0]              rd_sch_pend_i,
     input  logic [NUM_ENTRIES-1:0]              rd_sch_age_exceed_i,
+    // REC_LOCK (MC-043 age gate): the record has been in the store at least
+    // the build's FAIR_OLD_AGE cycles (the CAMs' registered flags). Default
+    // all ones = no gate
+    input  wire logic [NUM_ENTRIES-1:0]         rd_sch_old_i = '1,
+    input  wire logic [NUM_ENTRIES-1:0]         wr_sch_old_i = '1,
     input  logic [NUM_ENTRIES*4-1:0]            rd_sch_qos_i,
     input  logic [15:0]                         rd_sch_head_rel_i,
     // ROW_HIT_HELD: the store's push fields (bank / row of an AR / AW
@@ -421,6 +433,15 @@ module mc_scheduler_plane
     output logic [NUM_ENTRIES-1:0]              rd_sch_blk_o,
     output logic                                sch_blk_act_o,
     output logic                                sch_blk_chg_o,
+    // REC_LOCK (MC-043 B2): the banks whose head records must resync at the
+    // block change (sch_blk_chg_o): a bank whose live entries keep their
+    // block bit keeps its records. Always holds the streaming bank (the
+    // record lock's break relies on its resync). All ones otherwise
+    output logic [NUM_BANKS-1:0]                sch_blk_chg_rd_bank_o,
+    output logic [NUM_BANKS-1:0]                sch_blk_chg_wr_bank_o,
+    // REC_LOCK (MC-043 B1): per bank, a request for the bank's open row waits
+    // at the record insert (mc_axi4_rec_plane, registered)
+    input  wire logic [NUM_BANKS-1:0]           ins_hold_i = '0,
     input  logic                                rd_issue_ready_i,
     output logic                                rd_issue_valid_o,
     output logic [PTRW-1:0]                     rd_issue_slot_o,
@@ -487,6 +508,7 @@ module mc_scheduler_plane
         $error("mc_scheduler_plane: REC_LOCK needs the BANK_PICK core, HEAD_EXACT and HAS_STREAK_CAP");
     end endgenerate
     logic w_rec_lock_brk;   // REC_LOCK: the streak block changes at the next edge
+    logic [NUM_BANKS-1:0] w_drn_hold;   // REC_LOCK B1: close-on-drain holds (to the BANK_PICK core)
 
     // ---- RUNTIME_POLICY_KNOBS / HAS_STREAK_CAP nets (logic before the cores) ----
     mc_sched_knobs_t              w_knobs;        // the latched knobs (RUNTIME_POLICY_KNOBS)
@@ -1167,6 +1189,10 @@ module mc_scheduler_plane
         // the earliest two edges later; a write slot stays to its drain).
         // The cap then sees each column one cycle late. 0 = as before.
         logic                 r_ff_vld, r_ff_rd;
+        // REC_LOCK (MC-043, Micro Architect: "count it differently"): the
+        // registered fire was its record's LAST burst (the slot's MORE flop,
+        // indexed by the registered winner slot; the fire only enables)
+        logic                 r_ff_last;
         logic [PTRW-1:0]      r_ff_slot;
         logic                 w_st_fire, w_st_rd;
         logic [PTRW-1:0]      w_st_slot;
@@ -1175,10 +1201,13 @@ module mc_scheduler_plane
             `ALWAYS_FF_RST(aclk, aresetn,
                 if (`RST_ASSERTED(aresetn)) begin
                     r_ff_vld <= 1'b0; r_ff_rd <= 1'b0; r_ff_slot <= '0;
+                    r_ff_last <= 1'b0;
                 end else begin
                     r_ff_vld  <= w_fire;
                     r_ff_rd   <= w_rd_fire;
                     r_ff_slot <= w_rd_fire ? rd_issue_slot_o : wr_commit_slot_o;
+                    r_ff_last <= w_rd_fire ? !rd_slot_x_i[rd_issue_slot_o][MC_HX_MORE]
+                                           : !wr_slot_x_i[wr_commit_slot_o][MC_HX_MORE];
                 end
             )
             assign w_st_fire = r_ff_vld;
@@ -1186,6 +1215,7 @@ module mc_scheduler_plane
             assign w_st_slot = r_ff_slot;
         end else begin : g_ff_now
             assign r_ff_vld  = 1'b0; assign r_ff_rd = 1'b0; assign r_ff_slot = '0;
+            assign r_ff_last = 1'b0;
             assign w_st_fire = w_fire;
             assign w_st_rd   = w_rd_fire;
             assign w_st_slot = w_rd_fire ? rd_issue_slot_o : wr_commit_slot_o;
@@ -1209,6 +1239,11 @@ module mc_scheduler_plane
         logic [ROW_WIDTH-1:0]   r_lrow;
         logic [IW-1:0]          r_sid;
         logic [7:0]             r_streak;
+        // REC_LOCK: the column backstop's count (saturates at STREAK_COL_N)
+        localparam int SCW = $clog2(STREAK_COL_N) + 1;
+        logic [SCW-1:0]         r_cstreak;
+        logic                   w_cstreak_hit;
+        assign w_cstreak_hit = REC_LOCK && r_cstreak[SCW-1];   // >= STREAK_COL_N (a power of 2)
         logic [9:0]             r_esc;
         logic [NUM_ENTRIES-1:0] r_bat_rd, r_bat_wr, w_oth_rd, w_oth_wr, w_rd_blk, w_wr_blk;
         logic                   w_en, w_trig, w_done;
@@ -1257,21 +1292,45 @@ module mc_scheduler_plane
             assign w_rd_blk = {NUM_ENTRIES{r_act}} & ~r_bat_rd;
             assign w_wr_blk = {NUM_ENTRIES{r_act}} & ~r_bat_wr;
         end
-        assign w_trig = w_en && !r_act && r_lvld && (r_streak >= fair_cap_i)
+        // REC_LOCK (MC-043 age gate, Micro Architect 2026-12-12): the record
+        // streak at the cap triggers only once a waiting other-id record has
+        // been in the store FAIR_OLD_AGE cycles (rd/wr_sch_old_i, registered);
+        // the column backstop triggers on any waiter, as the starvation bound
+        assign w_trig = w_en && !r_act && r_lvld
+                     && ((REC_LOCK ? ((r_streak >= fair_cap_i)
+                                      && ((|(w_oth_rd & rd_sch_old_i)) || (|(w_oth_wr & wr_sch_old_i))))
+                                   : (r_streak >= fair_cap_i))
+                         || w_cstreak_hit)
                      && ((|w_oth_rd) || (|w_oth_wr));
+        // REC_LOCK (MC-043 B2): a batch member firing its LAST column this
+        // cycle counts as gone, so the batch ends at that column's edge
+        // instead of the edge after (the dead cycle with every record
+        // blocked). The members' masks and the last flags are flops; the
+        // fire only selects (w_bat_rd_nf / w_bat_rd_f).
+        logic [NUM_ENTRIES-1:0] w_lpop_rd, w_lpop_wr;
+        always_comb begin
+            w_lpop_rd = '0; w_lpop_wr = '0;
+            if (REC_LOCK) begin
+                for (int e = 0; e < NUM_ENTRIES; e++) begin
+                    w_lpop_rd[e] = w_rd_fire && (rd_issue_slot_o  == PTRW'(e)) && !rd_slot_x_i[e][MC_HX_MORE];
+                    w_lpop_wr[e] = w_wr_fire && (wr_commit_slot_o == PTRW'(e)) && !wr_slot_x_i[e][MC_HX_MORE];
+                end
+            end
+        end
         assign w_done = r_act && (!w_en || (r_esc == 10'h3FF)   // FAIR_ESCAPE: a batch never holds the stream longer
 
-                                  || (((r_bat_rd & rd_sch_valid_i) == '0)
-                                      && ((r_bat_wr & wr_sch_valid_i) == '0)));
+                                  || (((r_bat_rd & rd_sch_valid_i & ~w_lpop_rd) == '0)
+                                      && ((r_bat_wr & wr_sch_valid_i & ~w_lpop_wr) == '0)));
         `ALWAYS_FF_RST(aclk, aresetn,
             if (`RST_ASSERTED(aresetn)) begin
                 r_lvld <= 1'b0; r_act <= 1'b0; r_lbank <= '0; r_lrow <= '0;
-                r_sid <= '0; r_streak <= '0; r_esc <= '0;
+                r_sid <= '0; r_streak <= '0; r_esc <= '0; r_cstreak <= '0;
                 r_bat_rd <= '0; r_bat_wr <= '0;
             end else begin
                 if (w_done) begin
                     r_act    <= 1'b0;
                     r_streak <= 8'd0;
+                    r_cstreak <= '0;
                     r_lvld   <= 1'b0;
                 end else if (w_trig) begin
                     r_act    <= 1'b1;
@@ -1286,9 +1345,16 @@ module mc_scheduler_plane
                     end
                     if (w_st_fire) begin
                         if (r_lvld && (w_fbank == r_lbank) && (w_frow == r_lrow)) begin
-                            if (r_streak != 8'hFF) r_streak <= r_streak + 8'd1;
+                            // REC_LOCK: the streak counts serviced RECORDS (the
+                            // streaming row's completed transactions), so the
+                            // cap means "N same-row transactions in a row" and a
+                            // record build triggers where a per-burst store
+                            // would; otherwise one per column, as before
+                            if ((!REC_LOCK || r_ff_last) && (r_streak != 8'hFF)) r_streak <= r_streak + 8'd1;
+                            if (REC_LOCK && !r_cstreak[SCW-1]) r_cstreak <= r_cstreak + SCW'(1);
                         end else begin
-                            r_streak <= 8'd1;
+                            r_streak <= (!REC_LOCK || r_ff_last) ? 8'd1 : 8'd0;
+                            r_cstreak <= REC_LOCK ? SCW'(1) : '0;
                         end
                         r_lvld  <= 1'b1;
                         r_lbank <= w_fbank;
@@ -1308,7 +1374,48 @@ module mc_scheduler_plane
         assign wr_sch_blk_o  = w_wr_blk;
         assign rd_sch_blk_o  = w_rd_blk;
         assign sch_blk_act_o = r_act;
-        assign sch_blk_chg_o = w_trig || w_done;
+        // REC_LOCK (MC-043 B2): a trigger resyncs its banks in the store (it
+        // is formed from flops); a release does NOT resync at all: w_done
+        // carries the fire (the early end above), which must not reach the
+        // head records, and a release only ADDS candidates. For the one cycle
+        // after the release edge the released banks' records are a subset
+        // (formed under the old mask, the just-unblocked entries missing):
+        // every record shown is still issuable; a close-on-drain on a stale
+        // behind_empty is held by B1's registered r_blk_live_bank, still set
+        // that cycle; the batch's blocked stream record is not shown, and the
+        // registered lock break lands that cycle. (A blank at the pick core's
+        // input, rt3, put a gate in front of every pick path: routed -0.015.)
+        assign sch_blk_chg_o = REC_LOCK ? w_trig : (w_trig || w_done);
+        // REC_LOCK (MC-043 B2): the banks a block change touches. A release
+        // (w_done) unblocks every blocked live entry: their banks. A trigger
+        // blocks every live entry outside the batch (~w_oth): their banks.
+        // Both from flops; the late w_done only selects. Plus the streaming
+        // bank (r_lbank: the locked record's), whose resync ends the lock.
+        // B1: the banks holding a blocked live record (registered).
+        logic [NUM_BANKS-1:0] w_cb_rd_rel, w_cb_wr_rel, w_cb_rd_trg, w_cb_wr_trg, w_blk_live_bank;
+        logic [NUM_BANKS-1:0] r_blk_live_bank;
+        always_comb begin
+            w_cb_rd_rel = '0; w_cb_wr_rel = '0; w_cb_rd_trg = '0; w_cb_wr_trg = '0;
+            for (int e = 0; e < NUM_ENTRIES; e++) begin
+                automatic logic rl = rd_sch_valid_i[e];
+                automatic logic wl = wr_sch_valid_i[e] || wr_sch_pend_i[e];
+                automatic int rb = int'(rd_sch_bank_i[e*BKW +: BKW]);
+                automatic int wb = int'(wr_sch_bank_i[e*BKW +: BKW]);
+                if (rl && w_rd_blk[e])  w_cb_rd_rel[rb] = 1'b1;
+                if (wl && w_wr_blk[e])  w_cb_wr_rel[wb] = 1'b1;
+                if (rl && !w_oth_rd[e]) w_cb_rd_trg[rb] = 1'b1;
+                if (wl && !w_oth_wr[e]) w_cb_wr_trg[wb] = 1'b1;
+            end
+            w_blk_live_bank = w_cb_rd_rel | w_cb_wr_rel;
+        end
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) r_blk_live_bank <= '0;
+            else                        r_blk_live_bank <= REC_LOCK ? w_blk_live_bank : '0;
+        )
+        assign sch_blk_chg_rd_bank_o = !REC_LOCK ? '1 : (w_cb_rd_trg | (NUM_BANKS'(1) << r_lbank));
+        assign sch_blk_chg_wr_bank_o = !REC_LOCK ? '1 : (w_cb_wr_trg | (NUM_BANKS'(1) << r_lbank));
+
+        assign w_drn_hold = REC_LOCK ? (r_blk_live_bank | ins_hold_i) : '0;
         // REC_LOCK: the record lock's break is the block change REGISTERED
         // (MC-043 timing round 1): the trigger's id / bank / row compares
         // ran on into the pick core's decode. One cycle late is harmless:
@@ -1357,6 +1464,9 @@ module mc_scheduler_plane
         assign rd_sch_blk_o  = '0;
         assign sch_blk_act_o = 1'b0;
         assign sch_blk_chg_o = 1'b0;
+        assign sch_blk_chg_rd_bank_o = '1;
+        assign sch_blk_chg_wr_bank_o = '1;
+        assign w_drn_hold = REC_LOCK ? ins_hold_i : '0;
         assign w_rec_lock_brk = 1'b0;
         wire _unused_fair = &{1'b0, fair_en_i, fair_cap_i, rd_push_id_i, wr_push_id_i};
     end endgenerate
@@ -1398,6 +1508,7 @@ module mc_scheduler_plane
             .ap_close_i         (w_pp_ap_close),
             .ap_conflict_only_i (w_pp_ap_conflict),
             .drain_close_ok_i   (w_pp_drain_ok),
+            .drain_hold_i       (w_drn_hold),
             .timeout_pre_req_i  (w_pp_to_req),
             .timeout_pre_bank_i (w_pp_to_bank),
             .wr_head_i          (c_wr_head),

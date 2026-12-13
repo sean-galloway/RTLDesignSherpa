@@ -197,6 +197,9 @@ module mc_bank_head_records
     input  wire logic [NUM_ENTRIES-1:0]         blk_i      = '0,
     input  wire logic                           blk_act_i  = 1'b0,
     input  wire logic                           blk_chg_i  = 1'b0,
+    // MC-043 B2: the banks blk_chg_i resyncs (the plane's per-bank mask; a
+    // bank whose entries keep their block bit keeps its records)
+    input  wire logic [NUM_BANKS-1:0]           blk_chg_bank_i = '1,
     // ---- RECORD: the record CAM's extra event and per-record fields ----
     //   step_i / step_slot_i : mc_rec_pkg mc_rec_ev_t step / step_slot (a
     //                          non-last burst issues; the record stays)
@@ -740,7 +743,7 @@ module mc_bank_head_records
                         hr.vld          = hr.vld && hr.hit;     // still a hit now
                         hr.behind_empty = hr.vld && e1;
                         // resync: unmodelled candidacy change -> nothing shown
-                        rs = blk_chg_i || (ev_i.rsync && (ev_i.rsync_bank == MC_HEAD_BANK_W'(b)));
+                        rs = (blk_chg_i && blk_chg_bank_i[b]) || (ev_i.rsync && (ev_i.rsync_bank == MC_HEAD_BANK_W'(b)));
                         if (rs) begin
                             h.vld  = 1'b0;
                             h2.vld = 1'b0;
@@ -814,7 +817,7 @@ module mc_bank_head_records
                     h2.behind_empty = h2.vld && e2;
                     hr.vld          = hr.vld && hr.hit;
                     hr.behind_empty = hr.vld && e1;
-                    rs = blk_chg_i || (ev_i.rsync && (ev_i.rsync_bank == MC_HEAD_BANK_W'(b)));
+                    rs = (blk_chg_i && blk_chg_bank_i[b]) || (ev_i.rsync && (ev_i.rsync_bank == MC_HEAD_BANK_W'(b)));
                     if (rs) begin
                         h.vld  = 1'b0;
                         h2.vld = 1'b0;
@@ -845,7 +848,7 @@ module mc_bank_head_records
                 h2.behind_empty = h2.vld && e2;
                 hr.vld          = hr.vld && hr.hit;
                 hr.behind_empty = hr.vld && e1;
-                rs = blk_chg_i || (ev_i.rsync && (ev_i.rsync_bank == MC_HEAD_BANK_W'(w_ibank)));
+                rs = (blk_chg_i && blk_chg_bank_i[w_ibank]) || (ev_i.rsync && (ev_i.rsync_bank == MC_HEAD_BANK_W'(w_ibank)));
                 if (rs) begin
                     h.vld  = 1'b0;
                     h2.vld = 1'b0;

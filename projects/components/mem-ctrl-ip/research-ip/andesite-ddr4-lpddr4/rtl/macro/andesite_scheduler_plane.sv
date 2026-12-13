@@ -613,6 +613,8 @@ module andesite_scheduler_plane
         .rd_sch_blk_o       (),
         .sch_blk_act_o      (),
         .sch_blk_chg_o      (),
+        .sch_blk_chg_rd_bank_o (),
+        .sch_blk_chg_wr_bank_o (),
         .rd_issue_ready_i   (rd_issue_ready_i),
         .rd_issue_valid_o   (rd_issue_valid_o),
         .rd_issue_slot_o    (rd_issue_slot_o),

@@ -1045,6 +1045,8 @@ module granite_core
         .rd_sch_blk_o       (),
         .sch_blk_act_o      (),
         .sch_blk_chg_o      (),
+        .sch_blk_chg_rd_bank_o (),
+        .sch_blk_chg_wr_bank_o (),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),

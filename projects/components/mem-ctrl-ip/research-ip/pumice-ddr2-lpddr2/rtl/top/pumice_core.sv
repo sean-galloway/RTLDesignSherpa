@@ -63,6 +63,10 @@ module pumice_core
     // are cut into more records, so this only sizes counters. 255 = the
     // longest burst the host side issues at the shipping geometry.
     parameter int REC_MAX_BURSTS = 255,
+    // MC-043 fairness age gate: the streak cap triggers only once a waiting
+    // other-id record has been in the store REC_FAIR_AGE cycles (a power of
+    // 2; sized above the suite's longest normal wait, 2026-12-12)
+    parameter int REC_FAIR_AGE   = 2048,   // suite max normal wait 1,303 cycles (2026-12-12)
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // read bursts in flight, issue to R (the return FIFO), power of 2
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
@@ -596,6 +600,7 @@ module pumice_core
     // the plane's MC-037 streak-block mask
     logic [CAM_N-1:0]       w_wr_sch_blk, w_rd_sch_blk;
     logic                   w_sch_blk_act, w_sch_blk_chg;
+    logic [NUM_BANKS-1:0]   w_sch_blk_chg_rd_bank, w_sch_blk_chg_wr_bank, w_ins_hold;   // MC-043 B1/B2
     logic [$clog2(NUM_BANKS)-1:0] w_cand_bank;   // MC-043 timing round 4: the pick core's winner bank -> the record head records
     localparam int PTRW = $clog2(CAM_N);
     // The effective core and knobs: BANK_PICK on exact records, with the
@@ -682,6 +687,7 @@ module pumice_core
     logic [CAM_N*CAM_N-1:0] w_wr_sch_older, w_rd_sch_older;
     logic [CAM_N-1:0]             w_wr_sch_pend;   // allocated, data not landed
     logic [CAM_N-1:0]             w_wr_sch_agex,  w_rd_sch_agex;
+    logic [CAM_N-1:0]             w_wr_sch_old,   w_rd_sch_old;    // MC-043 age gate
     logic [CAM_N*4-1:0]           w_wr_sch_qos,   w_rd_sch_qos;
     logic                      w_wr_commit_v, w_wr_commit_rdy;
     logic w_wr_commit_rdy_now;
@@ -798,6 +804,7 @@ module pumice_core
         .COL_STRIDE         (REC_COL_STRIDE),
         .NUM_ENTRIES        (CAM_N),
         .REC_MAX_BURSTS     (REC_MAX_BURSTS),
+        .FAIR_OLD_AGE       (REC_FAIR_AGE),
         .N_SRAM_SLOTS       (CAM_SRAM_N),
         .RD_RET_DEPTH       (RD_RET_DEPTH),
         .AGE_WIDTH          (AGE_WIDTH),
@@ -836,6 +843,7 @@ module pumice_core
         .wr_sch_col_o       (w_wr_sch_col),
         .wr_sch_older_o     (w_wr_sch_older),
         .wr_sch_age_exceed_o(w_wr_sch_agex),
+        .wr_sch_old_o       (w_wr_sch_old),
         .wr_sch_qos_o       (w_wr_sch_qos),
         .rd_sch_valid_o     (w_rd_sch_v),
         .rd_sch_bank_o      (w_rd_sch_bank),
@@ -843,6 +851,7 @@ module pumice_core
         .rd_sch_col_o       (w_rd_sch_col),
         .rd_sch_older_o     (w_rd_sch_older),
         .rd_sch_age_exceed_o(w_rd_sch_agex),
+        .rd_sch_old_o       (w_rd_sch_old),
         .rd_sch_qos_o       (w_rd_sch_qos),
         .rd_slot_x_o        (w_rd_slot_x),
         .wr_slot_x_o        (w_wr_slot_x),
@@ -863,6 +872,9 @@ module pumice_core
         .rd_sch_blk_i       (w_rd_sch_blk),
         .sch_blk_act_i      (w_sch_blk_act),
         .sch_blk_chg_i      (w_sch_blk_chg),
+        .sch_blk_chg_rd_bank_i (w_sch_blk_chg_rd_bank),
+        .sch_blk_chg_wr_bank_i (w_sch_blk_chg_wr_bank),
+        .ins_hold_o         (w_ins_hold),
         .iss_bank_i         (w_cand_bank),        // MC-043 timing round 4: the pick core's winner bank
         // scheduler -> CAMs
         .wr_commit_valid_i  (w_wr_commit_v),
@@ -1119,6 +1131,7 @@ module pumice_core
         .wr_sch_pend_i      (w_wr_sch_pend),
         .rd_sch_pend_i      ('0),
         .wr_sch_age_exceed_i(w_wr_sch_agex),
+        .wr_sch_old_i       (w_wr_sch_old),
         .wr_sch_qos_i       (w_wr_sch_qos),
         .wr_sch_head_rel_i  (16'd0),           // the FR-FCFS core's input; unread on BANK_PICK
         .wr_commit_ready_i  (w_wr_commit_rdy),
@@ -1132,6 +1145,7 @@ module pumice_core
         .rd_sch_col_i       (w_rd_sch_col),
         .rd_sch_older_i     (w_rd_sch_older),
         .rd_sch_age_exceed_i(w_rd_sch_agex),
+        .rd_sch_old_i       (w_rd_sch_old),
         .rd_sch_qos_i       (w_rd_sch_qos),
         .rd_sch_head_rel_i  (16'd0),
         .rd_push_bank_i     ('0),              // ROW_HIT_HELD (FR-FCFS only): unread
@@ -1157,6 +1171,9 @@ module pumice_core
         .rd_sch_blk_o       (w_rd_sch_blk),
         .sch_blk_act_o      (w_sch_blk_act),
         .sch_blk_chg_o      (w_sch_blk_chg),
+        .sch_blk_chg_rd_bank_o (w_sch_blk_chg_rd_bank),
+        .sch_blk_chg_wr_bank_o (w_sch_blk_chg_wr_bank),
+        .ins_hold_i         (w_ins_hold),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),

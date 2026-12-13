@@ -41,6 +41,11 @@ BURSTS = int(os.environ.get("SID_BURSTS", "8"))        # bursts (= AXI beats at 
 # tCCD in MC cycles is BL_WORDS (one DFI word per cycle for the burst: 1 on the
 # board, 4 at the default sim geometry); the limit is half a tCCD over it
 SID_GAP_MAX = float(os.environ.get("SID_GAP_MAX", str(1.5 * core.BL_WORDS)))
+# MC-043 (2026-12-12): the fraction of steady hops slower than tCCD. A median
+# cannot see a bubble on one hop in 16 (the bank_interleave
+# col_major_interleaved_bl4 board loss, -2.8 %); the char cell bounds it
+SID_SLOW_MAX = float(os.environ.get("SID_SLOW_MAX", "1.0"))
+N_GEN = int(os.environ.get("SID_N_GEN", "1"))           # charilv: read generators (one id each)
 TRACE_N = int(os.environ.get("SID_TRACE_N", "40"))     # traced cycles from the first hit-column hop
 # 75 MHz, DDR2 MT47H64M16 (pumice_device.ddr2_timings_mc_cycles(75e6, phase exact):
 # tRCD 2, tRP 2, tRAS 4, tRC 5, tRRD 1, tFAW 4, tRTP 1, tWR 3, tWTR 3, tCCD 1), except
@@ -105,18 +110,33 @@ async def cocotb_test_pumice_core_sid_chain(dut):
     # the board, the every profile's bank_interleave), consecutive addresses;
     # colilv: ROW_MAJOR, AR k on bank k % 8 / row 1 + k // 8 (a new row
     # every AR, banks in turn: the harness's col_major_interleaved)
-    dut.bank_lsb_i.value = BANK_LSB_ILV if mode == "ilv" else 10
+    dut.bank_lsb_i.value = BANK_LSB_ILV if mode in ("ilv", "charilv") else 10
     for k, v in JEDEC75.items():
         getattr(dut, k).value = v
-    dut.t_refi_i.value = 0x3FFF              # no refresh inside the window
+    dut.t_refi_i.value = int(os.environ.get("SID_REFI", str(0x3FFF)))   # default: no refresh inside the window; the char cell runs the board's tREFI
     dut.refi_reload_i.value = 1
     await RisingEdge(dut.aclk)
     dut.refi_reload_i.value = 0
     bfm = core._BFM['b']
     bpb = core.BL_WORDS                      # AXI beats per DRAM burst
     sz = bpb * core.SW * BURSTS              # bytes per AR
+    ids = [1] * N_AR
     if mode == "ilv":
         reqs = [(k * sz, BURSTS) for k in range(N_AR)]
+    elif mode == "charilv":
+        # the char harness's col_major_interleaved walk (pumice_char.strides_for):
+        # generator g issues addr = base_g + i * bank_stride, bank_stride taken
+        # in the DEFAULT row-major map; under the bank_interleave map (bank
+        # every DRAM burst) each AR is BURSTS one-burst records over
+        # successive banks and the walk changes rows as it goes. N_GEN
+        # generators, one AXI id each, their ARs interleaved round robin
+        stride = core._mkaddr(1, 0, 0) - core._mkaddr(0, 0, 0)
+        per = N_AR // N_GEN
+        reqs, ids = [], []
+        for i in range(per):
+            for g in range(N_GEN):
+                reqs.append((core._mkaddr(0, 1 + 256 * g, 0) + i * stride, BURSTS))
+                ids.append(1 + g)
     else:
         nb = core.NUM_BANKS
         reqs = [(core._mkaddr(k % nb, 1 + k // nb, 0), BURSTS) for k in range(N_AR)]
@@ -126,8 +146,8 @@ async def cocotb_test_pumice_core_sid_chain(dut):
     for _ in range(200):
         await RisingEdge(dut.aclk)
     seq = AXI4Sequence("sid", data_width=core.DW)
-    for a, n in reqs:
-        seq.add_read(a, length=bpb * n, axid=1)
+    for (a, n), i in zip(reqs, ids):
+        seq.add_read(a, length=bpb * n, axid=i)
     st = dict(stop=False, ar=[], cols=[], trace=[], rec=False)
     cocotb.start_soon(_probe(dut, st))
     res = [list(d["data"]) for d in await bfm.run(seq, engine=True)]
@@ -145,7 +165,7 @@ async def cocotb_test_pumice_core_sid_chain(dut):
         if len(seen) == nb and first_all is None:
             first_all = i
     hits = cols[(first_all or 0) + 1:]
-    if mode != "ilv":
+    if mode == "colilv":
         hits = cols              # every AR is a row miss: the whole stream
     gaps = [b[0] - a[0] for a, b in zip(hits, hits[1:])]
     hist = {g: gaps.count(g) for g in sorted(set(gaps))}
@@ -179,18 +199,44 @@ async def cocotb_test_pumice_core_sid_chain(dut):
             dut._log.info("SID_TRACE %s", s)
     assert bad == 0 and not viol, f"data mismatches {bad}, JEDEC violations {viol[:3]}"
     assert len(cols) == N_AR * BURSTS, f"{len(cols)} read columns for {N_AR * BURSTS} bursts"
+    slow = (sum(1 for g in gaps if g > core.BL_WORDS) / len(gaps)) if gaps else 0.0
+    dut._log.info("SID_CHAIN: steady hops slower than tCCD %.2f%% (limit %.2f%%)", 100 * slow, 100 * SID_SLOW_MAX)
+    assert slow <= SID_SLOW_MAX, (
+        f"{100 * slow:.2f}% of the steady same-id hops are slower than tCCD ({core.BL_WORDS} cycles; "
+        f"limit {100 * SID_SLOW_MAX:.1f}%); histogram {hist}")
     assert med is not None and med <= SID_GAP_MAX, (
         f"same-id single-burst records stream at a median {med} cycles per column "
         f"(limit {SID_GAP_MAX}); histogram {hist}")
 
 
 _CELLS = {"bank_interleave_bl8": {"SID_MODE": "ilv", "SID_BURSTS": "8"},
+          # the every profile's bank_interleave col_major_interleaved_bl4 walk,
+          # read from the harness (pumice_char.strides_for; the every profile's
+          # single generator): addr = base + i * bank_stride (one page in the
+          # row-major map), the bank_interleave map, and the board's tREFI (585:
+          # without refresh i29 and the record store are cycle-identical). At
+          # most 2 % of the steady hops slower than tCCD. Board geometry
+          # (TEST_DRAM_BEAT=32 TEST_DRAM_BL=4 TEST_DRAM_DEVICE_W=16)
+          "char_col_major_interleaved_bl4": {"SID_MODE": "charilv", "SID_BURSTS": "4", "SID_N_GEN": "1",
+                                             "SID_N_AR": "1024", "SID_SLOW_MAX": "0.02", "SID_REFI": "585"},
           # no gap assert: misses (ACT per AR); a span comparison against i29
           "col_major_interleaved_bl4": {"SID_MODE": "colilv", "SID_BURSTS": "4",
                                         "SID_GAP_MAX": "99"}}
 
 
-@pytest.mark.parametrize("cell", list(_CELLS))
+# memory-controllers MC-043: the record store's same-id chain bubble on the
+# bank-interleaved column-major walk (board: -2.80 % vs i29). Measured at board
+# geometry: i29 1.40 % of the steady hops slower than tCCD (span 4336 cycles),
+# the record store 3.46 % (span 4822). STRICT: it must flip to a pass when the
+# bubble is fixed, which forces this mark off
+_XFAIL = {"char_col_major_interleaved_bl4": pytest.mark.xfail(
+    core.BL_WORDS == 1,      # board geometry (tCCD 1): at the default tCCD 4 the bubble hides inside tCCD and the cell passes
+    strict=True, raises=(AssertionError, SystemExit),
+    reason="MC-043: same-id chain bubble on the bank-interleaved column-major walk "
+           "(i29 1.40 % slow hops vs record store 3.46 %)")}
+
+
+@pytest.mark.parametrize("cell", [pytest.param(c, marks=_XFAIL[c]) if c in _XFAIL else c for c in _CELLS])
 def test_pumice_core_sid_chain(request, cell):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "pumice_core_tb_top"
