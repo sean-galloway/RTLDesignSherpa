@@ -224,6 +224,14 @@ module formal_jet_control (
     logic        obs_mshr_pre_ar;
     logic [1:0]  obs_upgr_seq;
     logic        obs_upgr_replay;
+    logic [2:0]  obs_upgr_beat;
+    logic [7:0]  obs_upgr_be;
+    logic [63:0] obs_upgr_wdata;
+    logic        dut_dat_wr_en;
+    logic [1:0]  dut_dat_wr_way;
+    logic [6:0]  dut_dat_wr_addr;
+    logic [63:0] dut_dat_wr_wdata;
+    logic [7:0]  dut_dat_wr_be;
 
     // ------------------------------------------------------------------
     // Leaf wiring
@@ -334,11 +342,11 @@ module formal_jet_control (
         .dat_a_addr_o            (),
         .dat_a_way_o             (),
         .dat_a_rdata_i           (dat_a_rdata),
-        .dat_a_wr_en_o           (),
-        .dat_a_wr_way_onehot_o   (),
-        .dat_a_wr_addr_o         (),
-        .dat_a_wr_wdata_o        (),
-        .dat_a_wr_be_o           (),
+        .dat_a_wr_en_o           (dut_dat_wr_en),
+        .dat_a_wr_way_onehot_o   (dut_dat_wr_way),
+        .dat_a_wr_addr_o         (dut_dat_wr_addr),
+        .dat_a_wr_wdata_o        (dut_dat_wr_wdata),
+        .dat_a_wr_be_o           (dut_dat_wr_be),
         .dat_b_addr_o            (),
         .dat_b_way_o             (),
         .dat_b_rdata_i           (dat_b_rdata),
@@ -454,7 +462,10 @@ module formal_jet_control (
         .w_sn_deliver            (obs_sn_deliver),
         .w_mshr_pre_ar           (obs_mshr_pre_ar),
         .r_upgr_seq              (obs_upgr_seq),
-        .r_upgr_replay           (obs_upgr_replay)
+        .r_upgr_replay           (obs_upgr_replay),
+        .r_upgr_beat             (obs_upgr_beat),
+        .r_upgr_be               (obs_upgr_be),
+        .r_upgr_wdata            (obs_upgr_wdata)
     );
 
     // ------------------------------------------------------------------
@@ -811,29 +822,35 @@ module formal_jet_control (
     wire [21:0] f_sn_tag = sn_addr[31:10];
     wire [24:0] f_ts0    = tag_model[f_sn_set];
     wire [24:0] f_ts1    = tag_model[16 + f_sn_set];
-    wire f_h0 = (f_ts0[24:3] == f_sn_tag)
+    // a way claimed by a live entry of the snoop set holds a doomed
+    // victim's stale tag: it never answers, and a live copy of the same
+    // line in the other way does (jet BUG-009, jet-prime BUG-006)
+    wire f_c0 = (sh_vld[0] && (sh_cset[0] == f_sn_set) && (sh_cway[0] == 1'b0))
+                || (sh_vld[1] && (sh_cset[1] == f_sn_set) && (sh_cway[1] == 1'b0));
+    wire f_c1 = (sh_vld[0] && (sh_cset[0] == f_sn_set) && (sh_cway[0] == 1'b1))
+                || (sh_vld[1] && (sh_cset[1] == f_sn_set) && (sh_cway[1] == 1'b1));
+    wire f_h0 = !f_c0 && (f_ts0[24:3] == f_sn_tag)
                 && ((f_ts0[2:0] == ST_S) || (f_ts0[2:0] == ST_E)
                     || (f_ts0[2:0] == ST_M));
-    wire f_h1 = (f_ts1[24:3] == f_sn_tag)
+    wire f_h1 = !f_c1 && (f_ts1[24:3] == f_sn_tag)
                 && ((f_ts1[2:0] == ST_S) || (f_ts1[2:0] == ST_E)
                     || (f_ts1[2:0] == ST_M));
     wire       f_thit   = f_h0 | f_h1;
     wire       f_tway   = f_h0 ? 1'b0 : 1'b1;   // way0 first, like the RTL loop
     wire [2:0] f_tstate = f_h0 ? f_ts0[2:0] : f_ts1[2:0];
-    wire f_tclaimed =
-        (sh_vld[0] && (sh_cset[0] == f_sn_set) && (sh_cway[0] == f_tway))
-        || (sh_vld[1] && (sh_cset[1] == f_sn_set) && (sh_cway[1] == f_tway));
 
     // the "not yet the fill's" suppression: the DUT's pre-AR term, plus
     // the wrapper's OWN zero-beat term -- an accepted AR with no beat
     // landed is ordered after a same-line snoop (IHI0022 C6; jet
     // BUG-010 / ISSUE-004, amber BUG-009), so the entry answers I and
-    // takes no effect.  Kept independent: a DUT without the beat term
-    // disagrees with these pins.
+    // takes no effect.  The beat term is the wrapper's own (a DUT with
+    // it dropped fails ap_ref / ap_src_mshr, step 21); the pre-AR term is
+    // read from the DUT (obs_mshr_pre_ar), so it is NOT an independent
+    // check of the pre-AR rule -- that rests on the unit and rig benches.
     wire f_pre_fill   = mshr_sn_match & (obs_mshr_pre_ar | ~(|mshr_sn_beats));
     wire f_xsrc_wb    = wb_sn_hit & ~wb_sn_passed;
     wire f_xsrc_mshr  = ~f_xsrc_wb & mshr_sn_match & ~f_pre_fill;
-    wire f_xsrc_array = ~f_xsrc_wb & ~f_xsrc_mshr & f_thit & ~f_tclaimed
+    wire f_xsrc_array = ~f_xsrc_wb & ~f_xsrc_mshr & f_thit
                         & ~f_pre_fill;
     wire [2:0] f_xref = f_xsrc_wb    ? ST_M
                         : f_xsrc_mshr  ? (mshr_sn_install ? ST_M : ST_S)
@@ -915,9 +932,63 @@ module formal_jet_control (
     // at the kill with the tracker's seq and line; the acknowledgement of
     // that seq must find the line M in the (exact) tag model.
     // ------------------------------------------------------------------
+    // a fill in flight with a beat landed and no F_DONE yet, on the
+    // wanting snoop's own line (IHI0022 C6.2, the as_sn_c6_rack term)
+    wire f_c6_busy = r_eng_busy && (r_beat_cnt != 4'd0)
+                     && sh_vld[r_flight_idx]
+                     && (sh_line[r_flight_idx] == sn_addr[31:6]);
+`ifdef KU_COVER
+    // declared after the shadow MSHR it reads (f_c6_busy), so it sits
+    // here rather than with as_sn_hold / as_sn_stable above
+    always @(posedge clk) begin
+        if (rst_n && (f_past_valid >= 2)) begin
+            // IHI0022 C6.2: once a read's first response beat has gone out,
+            // the interconnect sends no snoop to that line before RACK.
+            // RACK follows RLAST; the control sees such a snoop at F_DONE at
+            // the earliest (l1_snoop_resp's AC skid) and its commit window
+            // holds it from there.  So no snoop is wanted on a line whose
+            // fill is in flight with a beat landed; with as_sn_hold this is
+            // also C6.2's other half: while a snoop to the line waits, no
+            // beat of that line's fill lands
+            as_sn_c6_rack: assume (!(sn_want && f_c6_busy));
+            // Scoped to cover_ku (2026-12-12): in the main prove / cover
+            // this rule makes every pending-fill answer with a beat landed
+            // unreachable (after F_DONE the commit window holds the snoop),
+            // so the bypass / PF_GUARD properties would be vacuous there.
+            // The main tasks keep the permissive environment the control
+            // tolerates; the killed-store checks, which need the legal one,
+            // live in cover_ku (cp_ku_bad_*).
+        end
+    end
+`endif
+`ifdef KU_COVER
+    // cover_ku only: the killed store enables at least one byte, so the
+    // pinned witness carries data a dropped-store mutant would lose (a
+    // be=0 store is a legal no-op and made such a mutant invisible)
+    always @(posedge clk) begin
+        if (rst_n)
+            as_ku_store_be: assume (!(lkup_valid && lkup_we) || (lkup_be != 8'h00));
+    end
+`endif
     reg        f_ku_armed;
     reg [1:0]  f_ku_seq;
     reg [25:0] f_ku_line;
+    reg        f_ku_way;
+    reg [2:0]  f_ku_beat;
+    reg [7:0]  f_ku_be;
+    reg [63:0] f_ku_wdata;
+    reg        f_ku_merged;
+    // the killed store's bytes written into its line's way by the replay's
+    // commit (the data-array write port, end to end): the store survives
+    wire [63:0] f_ku_bm = {{8{f_ku_be[7]}}, {8{f_ku_be[6]}}, {8{f_ku_be[5]}},
+                           {8{f_ku_be[4]}}, {8{f_ku_be[3]}}, {8{f_ku_be[2]}},
+                           {8{f_ku_be[1]}}, {8{f_ku_be[0]}}};
+    wire       f_ku_wr_now = f_ku_armed && dut_dat_wr_en
+                             && dut_dat_wr_way[f_ku_way]
+                             && (dut_dat_wr_addr == {f_ku_line[3:0], f_ku_beat})
+                             && ((dut_dat_wr_be & f_ku_be) == f_ku_be)
+                             && ((dut_dat_wr_wdata & f_ku_bm)
+                                 == (f_ku_wdata & f_ku_bm));
     wire       f_ku_ack = dut_cpl_valid & f_ku_armed & (dut_cpl_tag == f_ku_seq);
     wire [24:0] f_ku_ts0 = tag_model[f_ku_line[3:0]];
     wire [24:0] f_ku_ts1 = tag_model[16 + f_ku_line[3:0]];
@@ -929,12 +1000,24 @@ module formal_jet_control (
             f_ku_armed <= 1'b0;
             f_ku_seq   <= 2'd0;
             f_ku_line  <= 26'd0;
+            f_ku_way   <= 1'b0;
+            f_ku_beat  <= 3'd0;
+            f_ku_be    <= 8'd0;
+            f_ku_wdata <= 64'd0;
+            f_ku_merged <= 1'b0;
         end else if (f_ku_ack) begin
             f_ku_armed <= 1'b0;
         end else if (obs_upgr_valid && obs_upgr_killed && !f_ku_armed) begin
             f_ku_armed <= 1'b1;
             f_ku_seq   <= obs_upgr_seq;
             f_ku_line  <= obs_upgr_line;
+            f_ku_way   <= obs_upgr_way;
+            f_ku_beat  <= obs_upgr_beat;
+            f_ku_be    <= obs_upgr_be;
+            f_ku_wdata <= obs_upgr_wdata;
+            f_ku_merged <= 1'b0;
+        end else if (f_ku_wr_now) begin
+            f_ku_merged <= 1'b1;
         end
     end
 
@@ -989,7 +1072,15 @@ module formal_jet_control (
                                     || (obs_sn_ref == ST_I));
             // jet BUG-010: a killed upgrade's store is acknowledged only
             // once its line is M here (the replayed ReadUnique installed it)
+`ifdef KU_COVER
+            // needs the C6 environment (a snoop after a beat landed would
+            // legally invalidate the replay's line after the merge in an
+            // illegal one); checked in cover_ku as cp_ku_bad_owned / _merged
             ap_killed_store_owned: assert (!f_ku_ack || f_ku_owned);
+            // ... and only after its bytes were written into that line
+            ap_killed_store_merged: assert (!f_ku_ack || f_ku_merged
+                                            || f_ku_wr_now);
+`endif
             // the replay is a ReadUnique of the tracker's own line into the
             // tracker's own way, with the original seq and no victim
             ap_replay_shape: assert (!(obs_upgr_replay && dut_mshr_alloc)
@@ -1109,6 +1200,11 @@ module formal_jet_control (
             // cp_replay_alloc witness (vault/handbook/dv/formal.md)
 `ifdef KU_COVER
             cp_ku_ack:       cover (f_ku_ack);
+            // the two killed-store assertions as covers of their negation:
+            // cover mode strips assertions, so `make cover-ku` checks these
+            // stay UNREACHED on every extension of the pinned prefix
+            cp_ku_bad_owned:  cover (f_ku_ack && !f_ku_owned);
+            cp_ku_bad_merged: cover (f_ku_ack && !(f_ku_merged || f_ku_wr_now));
 `endif
             // ISSUE-004 path 2: a snoop granted on a pending fill whose AR
             // the transport has accepted (the head flight's) with no beat

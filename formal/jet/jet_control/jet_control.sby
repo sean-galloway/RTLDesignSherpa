@@ -4,17 +4,37 @@ cover
 cover_ku
 
 [options]
-# --- BUG-010 rerun (2026-12-12) ---
-# Killed-upgrade replay + zero-beat rule (jet BUG-010 / ISSUE-004) on the
-# regenerated flat; full prove, depth 64, 6 h box:
-#   prove     TIMEOUT clean through step 56   21600 s  rc=124
-#   cover     PASS, all 27 covers reached (cp_ku_ack is cover_ku's)
-#   cover_ku  PASS via `make cover-ku`: cp_ku_ack at step 69
-# The first killed-store acknowledgement is at step 69, past depth 64, so
-# ap_killed_store_owned is vacuous from reset here. Its evidence: the
-# acknowledge-at-kill mutant fails it at step 42 (mutation run), cover-ku
-# reaches the ack, ap_replay_shape holds through 56, and the pair rig
-# plus board runs (a14913b5c).
+# --- BUG-010 rerun (2026-12-12, final) ---
+# Killed-upgrade replay + zero-beat rule (jet BUG-010 / ISSUE-004; BUG-009 answer model) on the
+# regenerated flat. Default build (prove / cover):
+#   prove     TIMEOUT, clean through step 60   (depth 64, 6 h box)
+#   cover     PASS, all 27 covers reached
+# cover_ku (-DKU_COVER, `make cover-ku`): the killed-store properties
+# ap_killed_store_owned / ap_killed_store_merged live here only, as the
+# violation covers cp_ku_bad_owned / cp_ku_bad_merged, which must stay
+# unreached through step 79 of the run pinned to the cp_replay_alloc
+# witness. Two extra assumptions are scoped to KU_COVER:
+#   as_sn_c6_rack   no same-line snoop between the first R beat and RACK
+#                   (IHI0022 C6.2); without it a free snoop steals the
+#                   line mid-fill and the store is (correctly) killed again
+#   as_ku_store_be  a store carries a nonzero byte enable
+# Under C6 the pending-fill bypass with beats landed is unreachable
+# (cp_src_mshr, cp_pf_guard, cp_pf_deliver, cp_pend_armed_s_*), which is
+# why the assumption is not in the default build: there those covers are
+# reached and the bypass stays proven.
+#   cover_ku  no cp_ku_bad reached through step 79; cp_ku_ack at step 59
+# Mutants:
+#   zero-beat term dropped       prove: ap_ref, ap_src_mshr, ap_zero_beat_i fail at step 21
+#   replay into the victim way   prove: ap_replay_shape fails at step 43
+#   acknowledge at the kill      cover_ku: cp_ku_bad_owned and _merged reached
+#                                at step 42, in the base run (before the pin)
+#   store byte enables dropped   cover_ku: cp_ku_bad_merged reached at step 59
+# Cover mode strips assertions, so cover_ku checks the killed-store rules
+# only along the pinned witness's prefix and its extensions to step 79,
+# not for every trace from reset. ap_replay_shape (default build) checks
+# the replay itself on every trace to the prove's depth.
+# These runs used the RTL as committed at 2a3a8cc38, before jet BUG-013;
+# the flat in this commit carries BUG-013 and is rechecked at its formal stage.
 # --- BUG-010 rerun (end) ---
 # Safety BMC depth 64: the deepest safety violation path is the
 # claim-vs-upgrade / dup-claim family (an S line must be installed by a
@@ -45,9 +65,10 @@ cover_ku: smtbmc boolector
 
 [script]
 read_verilog -formal -sv jet_control_flat.v
-~cover_ku: read -formal -sv formal_jet_control.sv
+prove: read -formal -sv formal_jet_control.sv
+cover: read -formal -sv formal_jet_control.sv
 cover_ku: read -formal -sv -DKU_COVER formal_jet_control.sv
-expose jet_control/r_cmt_state jet_control/r_sn_state jet_control/r_sn_src jet_control/r_sn_allb jet_control/r_upgr_valid jet_control/r_upgr_line jet_control/r_upgr_set jet_control/r_upgr_way jet_control/r_upgr_killed jet_control/r_fill_pend jet_control/r_fill_idx jet_control/r_ar_done jet_control/r_claim_vld jet_control/r_fq_undone jet_control/w_src_wb jet_control/w_src_mshr jet_control/w_src_array jet_control/w_sn_ref jet_control/w_sn_deliver jet_control/w_mshr_pre_ar jet_control/r_upgr_seq jet_control/r_upgr_replay
+expose jet_control/r_cmt_state jet_control/r_sn_state jet_control/r_sn_src jet_control/r_sn_allb jet_control/r_upgr_valid jet_control/r_upgr_line jet_control/r_upgr_set jet_control/r_upgr_way jet_control/r_upgr_killed jet_control/r_fill_pend jet_control/r_fill_idx jet_control/r_ar_done jet_control/r_claim_vld jet_control/r_fq_undone jet_control/w_src_wb jet_control/w_src_mshr jet_control/w_src_array jet_control/w_sn_ref jet_control/w_sn_deliver jet_control/w_mshr_pre_ar jet_control/r_upgr_seq jet_control/r_upgr_replay jet_control/r_upgr_beat jet_control/r_upgr_be jet_control/r_upgr_wdata
 prep -top formal_jet_control
 # memories -> discrete FFs: the tag model / leaf arrays as SMT arrays grow
 # a store chain per step and collapse solver throughput at depth (the

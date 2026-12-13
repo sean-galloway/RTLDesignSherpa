@@ -69,9 +69,13 @@ cover-ku: jet_control_flat.v
 	-sby -f jet_control.sby cover_ku
 	t=$$(grep -A1 'cover statement.*cp_replay_alloc' $(KU_DIR)/engine_0/logfile.txt | grep -o 'trace[0-9][0-9]*\.vcd' | head -n 1 | sed 's/\.vcd//'); \
 	test -n "$$t" || { echo 'cover-ku: cp_replay_alloc not reached'; exit 1; }; \
+	if grep 'Reached cover statement.*cp_ku_bad' $(KU_DIR)/engine_0/logfile.txt; then echo 'cover-ku: a killed-store assertion FAILS before the prefix'; exit 1; fi; \
 	yosys-smtbmc -s boolector --presat -c -t 80 --yw $(KU_DIR)/engine_0/$$t.yw \
 	    --dump-yw $(KU_DIR)/pinned.yw $(KU_DIR)/model/design_smt2.smt2 > $(KU_DIR)/pinned.log 2>&1; \
-	grep 'cover statement.*cp_ku_ack' $(KU_DIR)/pinned.log || { echo 'cover-ku: cp_ku_ack NOT reached'; exit 1; }
+	grep 'Reached cover statement.*cp_ku_ack' $(KU_DIR)/pinned.log || { echo 'cover-ku: cp_ku_ack NOT reached'; exit 1; }; \
+	if grep 'Reached cover statement.*cp_ku_bad' $(KU_DIR)/pinned.log; then echo 'cover-ku: a killed-store assertion FAILS on the pinned extension'; exit 1; fi; \
+	grep -a -q 'reachability in step 79' $(KU_DIR)/pinned.log || { echo 'cover-ku: the extension did not search to step 79'; exit 1; }; \
+	echo 'cover-ku: PASS (cp_ku_ack reached; cp_ku_bad_* unreached through step 79)'
 
 clean:
 	rm -rf jet_control_prove jet_control_cover jet_control_cover_ku jet_control_live_prove jet_control_live_cover
