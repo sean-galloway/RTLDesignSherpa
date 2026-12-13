@@ -25,7 +25,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Active
 
-- **BUG-013** ([page](active/BUG-013.md)) — while a killed upgrade's replay is pending, the held request's stall reason reads the replay's set, and the replay is invisible to the monitor (P3, observability; jet-prime has the same code). Filed 2026-12-12 from the BUG-010 review; fixed in RTL, FULL green 2026-12-12; boards next
+- **BUG-013** ([page](active/BUG-013.md)) — while a killed upgrade's replay is pending, the held request's stall reason reads the replay's set, and the replay is invisible to the monitor (P3, observability; jet-prime has the same code). Filed 2026-12-12 from the BUG-010 review; fixed in RTL, FULL green, boards 1,505 cells identical 2026-12-12; formal next
 - **BUG-009** ([page](active/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board bin24 110/110 identical to bin23, formal done; awaiting closure
 
 ## Closed
