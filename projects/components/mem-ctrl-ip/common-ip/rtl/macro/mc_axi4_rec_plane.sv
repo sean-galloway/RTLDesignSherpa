@@ -192,6 +192,7 @@ module mc_axi4_rec_plane
     input  logic [NUM_ENTRIES-1:0]              rd_sch_blk_i,
     input  logic                                sch_blk_act_i,
     input  logic                                sch_blk_chg_i,
+    input  wire logic [NUM_ENTRIES-1:0]         rd_opening_i = '0,   // MC-043: the pick core's rows-being-opened (read slots)
     // MC-043 B2: the banks the block change resyncs, per direction
     input  wire logic [NUM_BANKS-1:0]           sch_blk_chg_rd_bank_i = '1,
     input  wire logic [NUM_BANKS-1:0]           sch_blk_chg_wr_bank_i = '1,
@@ -336,17 +337,47 @@ module mc_axi4_rec_plane
     // insert / allocation compares. Full rate (one record per cycle: the
     // upstream ready is "empty, or the CAM takes it now"); +1 cycle from an
     // AR / AW to its first record in the CAM.
-    logic        r_aw_rec_valid;
-    mc_rec_wr_t  r_aw_rec;
-    assign w_awi_ready    = !r_aw_rec_valid || w_aw_rec_ready;
+    // c24: two deep. While the CAM has no free entry, the record behind the
+    // offered one waits here too, where the write head records can count it
+    // as demand for its row (pins1_*): the same-row record that keeps a row
+    // open was otherwise still in the intake when its row's last column
+    // decided its auto-precharge.
+    logic        r_aw_rec_valid, r_aw_rec1_valid;
+    mc_rec_wr_t  r_aw_rec, r_aw_rec1;
+    logic        w_awr_pop, w_awr_push;
+    assign w_awi_ready    = !r_aw_rec1_valid || w_aw_rec_ready;
     assign w_aw_rec_valid = r_aw_rec_valid;
     assign w_aw_rec       = r_aw_rec;
+    assign w_awr_pop      = r_aw_rec_valid && w_aw_rec_ready;
+    assign w_awr_push     = w_awi_valid && w_awi_ready;
     `ALWAYS_FF_RST(aclk, aresetn,
-        if (`RST_ASSERTED(aresetn)) r_aw_rec_valid <= 1'b0;
-        else if (w_awi_ready)       r_aw_rec_valid <= w_awi_valid;
+        if (`RST_ASSERTED(aresetn)) begin
+            r_aw_rec_valid  <= 1'b0;
+            r_aw_rec1_valid <= 1'b0;
+        end else begin
+            if (r_aw_rec1_valid) begin
+                if (w_awr_pop) r_aw_rec1_valid <= w_awr_push;   // rec1 moves up; a push refills it
+            end else if (r_aw_rec_valid) begin
+                if (w_awr_push && !w_awr_pop) r_aw_rec1_valid <= 1'b1;
+                if (w_awr_pop && !w_awr_push) r_aw_rec_valid  <= 1'b0;
+            end else begin
+                r_aw_rec_valid <= w_awr_push;
+            end
+        end
     )
-    always_ff @(posedge aclk)
-        if (w_awi_ready && w_awi_valid) r_aw_rec <= w_awi_rec;
+    always_ff @(posedge aclk) begin
+        if (r_aw_rec1_valid) begin
+            if (w_awr_pop) begin
+                r_aw_rec <= r_aw_rec1;
+                if (w_awr_push) r_aw_rec1 <= w_awi_rec;
+            end
+        end else if (r_aw_rec_valid) begin
+            if (w_awr_push && w_awr_pop)  r_aw_rec  <= w_awi_rec;
+            if (w_awr_push && !w_awr_pop) r_aw_rec1 <= w_awi_rec;
+        end else if (w_awr_push) begin
+            r_aw_rec <= w_awi_rec;
+        end
+    end
 
     mc_rec_ev_t                 w_wr_ev, w_rd_ev;
     logic [NUM_ENTRIES-1:0]     w_wr_drop;
@@ -704,6 +735,12 @@ module mc_axi4_rec_plane
         // instead, the row lane's PRE closes it.
         .sch_bsr_pend_i   ('1),
         .alloc_bsr_i      (1'b1),
+        .pins_vld_i       (r_aw_rec_valid),             // c23: the record register (a flop)
+        .pins_bank_i      (BKW'(r_aw_rec.bank)),
+        .pins_row_i       (ROW_WIDTH'(r_aw_rec.row)),
+        .pins1_vld_i      (r_aw_rec1_valid),            // c24: the record behind it
+        .pins1_bank_i     (BKW'(r_aw_rec1.bank)),
+        .pins1_row_i      (ROW_WIDTH'(r_aw_rec1.row)),
         .iss_i            (wr_commit_valid_i && wr_commit_ready_now_o),
         .sch_drop_i       (w_wr_drop),
         .sch_colok_nx_i   ('1),
@@ -758,6 +795,7 @@ module mc_axi4_rec_plane
         .sch_colok_iss_i  (w_rd_colok_iss),
         .sch_gsoon_iss_i  ('0),   // the hint rides sch_gp1 (row-hit guarded)
         .sch_gp1_nx_i     (w_rd_gp1_nx),
+        .sch_opening_i    (rd_opening_i),
         .sch_gp2_nx_i     (w_rd_gp2_nx),
         .sch_gp1_iss_i    (w_rd_gp1_iss),
         .sch_gp2_iss_i    (w_rd_gp2_iss),
@@ -778,7 +816,7 @@ module mc_axi4_rec_plane
     assign ev_ar_stall_o  = w_ar_rec_valid && !w_ar_rec_ready;
     assign ev_ring_full_o = !w_iss_ready;
     assign busy_o = w_wri_busy || w_wrc_busy || w_rdi_busy || w_rdc_busy || w_rdr_busy
-                 || r_aw_rec_valid || r_ar_rec_valid;
+                 || r_aw_rec_valid || r_aw_rec1_valid || r_ar_rec_valid;
 
     wire _unused = &{1'b0, w_wr_ev.step_bank, w_rd_ev.step_bank};
 
@@ -789,6 +827,15 @@ module mc_axi4_rec_plane
     // a cycle later and must not hold the row (multigen / windows mixed)
     // (the insert registers r_ar_rec / r_aw_rec and the row image, all flops;
     // registered once more so nothing here reaches the pick core's AP term)
+    // Only the OFFERED write record (r_aw_rec) is checked, not r_aw_rec1
+    // behind it (c24), on purpose: this hold names a request the insert
+    // REFUSED while a batch holds the store back, and only the offered record
+    // is refused; r_aw_rec1 is queued, not refused. Row demand from both is
+    // counted elsewhere -- the write head records' behind_same_row (pins_* /
+    // pins1_*) -- which keeps a row open for its last column's AP decision;
+    // this term instead lifts the row's streak-cap block, and widening it to
+    // a queued record would hold rows for requests that are merely passing
+    // (the multigen / windows mixed loss noted above).
     logic [NUM_BANKS-1:0] r_ins_hold;
     logic [NUM_BANKS-1:0] w_ins_hold;
     always_comb

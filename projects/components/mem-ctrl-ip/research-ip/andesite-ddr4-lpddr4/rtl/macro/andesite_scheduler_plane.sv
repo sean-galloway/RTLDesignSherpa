@@ -474,6 +474,7 @@ module andesite_scheduler_plane
         .HAS_ZQ      (1'b1),
         .MAINT_EXTRA_WIDTH(6)
     ) u_core (
+        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),

@@ -302,6 +302,7 @@ module mc_rec_pick_tb_top
         .NUM_ENTRIES(NUM_ENTRIES), .CLOSE_ON_DRAIN(1'b1), .ROW_FIRE_STALE(1'b1),
         .LA(2), .DUAL_ISSUE(1'b1), .EXACT_REC(1'b1), .CAM_LOOKUP(LU), .REC_LOCK(REC_LOCK)
     ) u_arb (
+        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk(clk), .aresetn(rst_n),
         .page_policy_i(PAGE_POLICY_OPEN), .dual_issue_en_i(dual_issue_en),
         .ap_mode_en_i(ap_mode_en), .ap_close_i(ap_close), .ap_conflict_only_i(1'b0),

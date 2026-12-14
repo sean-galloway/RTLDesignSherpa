@@ -92,6 +92,7 @@ module formal_cmd_arb_bank_dual #(
                    .AP_DRAIN_ARMED(AP_DRAIN_ARMED), .AP_SIBLING_HOLD(AP_SIBLING_HOLD),
                    .ROW_FIRE_STALE(ROW_FIRE_STALE), .HAS_ZQ(HAS_ZQ),
                    .RESTART_QUIESCE(RESTART_QUIESCE), .DRAIN_CLOSE_ARMED(DRAIN_CLOSE_ARMED)) dut (
+        .rd_opening_o(),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk(clk), .aresetn(rst_n), .page_policy_i(page_policy), .dual_issue_en_i(dual_issue_en),
         .ap_mode_en_i(ap_mode_en), .ap_close_i(ap_close), .ap_conflict_only_i(ap_conflict_only),
         .drain_close_ok_i(drain_close_ok), .timeout_pre_req_i(timeout_pre_req), .timeout_pre_bank_i(timeout_pre_bank),

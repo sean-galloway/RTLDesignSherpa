@@ -428,6 +428,11 @@ module mc_cmd_arb_bank
     input  logic                      rd_issue_ready_i,
     output logic                      rd_issue_valid_o,
     output logic [PTRW-1:0]           rd_issue_slot_o,
+    // REC_LOCK (MC-043 hop bubble): per read CAM slot, an ACT for the slot's
+    // row FIRED (main or row lane) within the last two cycles -- its row is
+    // opening and the record's own hit bit has not shown yet (c27: it was
+    // "an ACT is requested", which let successors starve that ACT)
+    output logic [NUM_ENTRIES-1:0]    rd_opening_o,
     // The column the fire stage holds this cycle, whether or not it fires,
     // as COORDINATES: direction (a write / read column), bank, and which of
     // that bank's two head records (cand_second_o = the shadow). All pick
@@ -833,6 +838,15 @@ module mc_cmd_arb_bank
     logic [NPAIR-1:0] r_oact;            // REC_LOCK: the oldest read record's ACT request (row tie-break)
     cls_e             r_cls [NPAIR];
     logic [NPAIR-1:0] r_is_col;          // r_cls == CL_COL, registered with it (MC-011: the compare was a level on every request bit)
+    // REC_LOCK (MC-043 hop bubble): a pair that asked for an ACT last decode,
+    // still on the same record, whose bank's (registered) row image has just
+    // gone active: the ACT that opened it was for this record (or for the
+    // other direction, which the fire stage's live hit check refuses). The
+    // record's own hit bit lags the row image by one more edge; until it
+    // shows, the decode treats the record as the hit it now is. Flops only
+    logic [NUM_BANKS-1:0] r_bank_act_q;
+    logic [NUM_BANKS-1:0] r_act_wr;     // the direction of the bank's last ACT (1 = write; the decode term below)
+    logic [NPAIR-1:0]     w_hit_dec;
     // the direction register (loaded below with the winner); declared here
     // because DIR_OWNS_ROWS reads it in this decode
     logic             r_dir;            // 0 = reads, 1 = writes
@@ -855,7 +869,7 @@ module mc_cmd_arb_bank
                 automatic cls_e cls    = CL_NONE;
                 automatic logic blocked = w_ref_dmd_block[pb] || w_rfc_dmd_block[pb];
                 if (w_cand[p].vld && !blocked) begin
-                    if (w_hit[p]) begin
+                    if (w_hit_dec[p]) begin
                         // row hit: column when tRCD is within the pipe depth.
                         // Sink room (drain FIFO / return ring) is the
                         // ARBITER's check, one cycle before the fire, not
@@ -2605,5 +2619,56 @@ module mc_cmd_arb_bank
     assign dbg_dir_o       = r_dir;
     assign dbg_dir_cause_o = r_dir_cause;
     assign dbg_dir_batch_o = r_dir_end_batch;
+
+    // ---- REC_LOCK (MC-043 hop bubble): the decode's "row just opened" term ----
+    always_comb
+        for (int p = 0; p < NPAIR; p++)
+            w_hit_dec[p] = w_hit[p]
+                        || (REC_LOCK && r_req[p] && (r_cls[p] == CL_ACT) && w_cand[p].vld
+                            && (w_cand[p].slot == r_rslot[p])
+                            && bank_row_active_i[RK0][BKW'(p >> 1)] && !r_bank_act_q[BKW'(p >> 1)]
+                            && (r_act_wr[BKW'(p >> 1)] == p[0]));
+    // r_act_wr (declared with r_bank_act_q): the direction of the bank's
+    // last ACT (main lane or row lane); the decode term above only trusts an
+    // ACT of the pair's own direction (an ACT for the other direction's row
+    // is not this record's)
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_bank_act_q <= '0;
+            r_act_wr     <= '0;
+        end else begin
+            r_bank_act_q <= bank_row_active_i[RK0];
+            for (int b = 0; b < NUM_BANKS; b++) begin
+                if (w2_act_fire && (BKW'(r2_pair >> 1) == BKW'(b)))        r_act_wr[b] <= r2_pair[0];
+                else if (w_dmd_fire && w_fis_act && (w_sel_bank == BKW'(b))) r_act_wr[b] <= w_win_pair[0];
+            end
+        end
+    )
+
+    // ---- REC_LOCK (MC-043): read slots whose row is being opened (see rd_opening_o) ----
+    // c27: a slot's row is "being opened" from the cycle its ACT FIRES (main
+    // or row lane) for two cycles, until the record's own hit bit shows. It
+    // was "the slot's ACT is REQUESTED": a successor then took a gate-soon
+    // column request while its predecessor's ACT had not fired; with two
+    // such successors the column set never emptied, the ACT never won the
+    // select (the row lane rides column fires) and the chain stalled until
+    // a refresh broke it (sid_chain char_col_major_interleaved_bl4: 550-cycle
+    // gaps, span 9,082 vs c10's 4,831).
+    logic [NUM_ENTRIES-1:0] r_rd_opening, r_rd_open1;
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) begin
+            r_rd_opening <= '0;
+            r_rd_open1   <= '0;
+        end else begin
+            automatic logic [NUM_ENTRIES-1:0] v = '0;
+            if (REC_LOCK && w_dmd_fire && w_fis_act && !w_win_pair[0])
+                v[PTRW'(w_sel_cand.slot)] = 1'b1;
+            if (REC_LOCK && w2_act_fire && !r2_pair[0])
+                v[PTRW'(w2_rec.slot)] = 1'b1;
+            r_rd_open1   <= v;
+            r_rd_opening <= v | r_rd_open1;
+        end
+    )
+    assign rd_opening_o = r_rd_opening;
 
 endmodule : mc_cmd_arb_bank

@@ -1153,6 +1153,7 @@ module gabbro_core
         .SCHED_CORE    (SCHED_CORE),
         .HAS_CMD_HISTORY(1'b0)
     ) u_sched_plane (
+        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),

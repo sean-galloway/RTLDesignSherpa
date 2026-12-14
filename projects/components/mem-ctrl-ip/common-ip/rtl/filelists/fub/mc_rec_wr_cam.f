@@ -1,5 +1,5 @@
 # Filelist for mc_rec_wr_cam (common-ip; the record store's write CAM and its
-# circular W data pool, memory-controllers MC-043 package 2).
+# W data pool, slots reclaimed out of order from a free list; MC-043 package 2, c22).
 +incdir+$REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/includes
 +incdir+$REPO_ROOT/rtl/amba/includes
 $REPO_ROOT/rtl/amba/includes/reset_defs.svh

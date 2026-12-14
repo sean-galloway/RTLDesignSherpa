@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-015** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-017** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 3 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 13 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -26,6 +26,11 @@ exactly one state by construction rather than by discipline.
 - **ISSUE-014** -- proposal from basalt TASK-007: reset `ADDR_MAP.hash_en` to 1. Under the row-major reset
   map an L2's write-backs land in its fills' bank; the hash cut basalt's dirty-victim read pass 1.801 -> 1.523
   (256k depth 4) on the Genesys2, no row worse. Owner's decision. [open/ISSUE-014.md](open/ISSUE-014.md).
+- **ISSUE-015** -- mc_cmd_arb_bank `restart` formal: `a_rq_no_dmd` fails at basecase, a timeout PRE fires
+  while `init_done` is low (RESTART_QUIESCE, gabbro's). Predates MC-043; ruling needed on which side moves.
+  [open/ISSUE-015.md](open/ISSUE-015.md).
+- **ISSUE-016** -- mc_rec_pick formal `exact` / `noap` do not reach depth 20 inside 60 min (c30 and c10
+  alike). [open/ISSUE-016.md](open/ISSUE-016.md).
 
 ## Active
 

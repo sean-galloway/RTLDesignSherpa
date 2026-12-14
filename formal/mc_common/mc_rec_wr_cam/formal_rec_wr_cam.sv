@@ -35,9 +35,24 @@
 //                      admitted-burst count, 0 <= fill - head <= N_SRAM_SLOTS,
 //                      fill - head < N_SRAM_SLOTS whenever W is accepted, and
 //                      alloc - fill bounded by the live records.
-//                      a_reclaim : the head never passes P before P has been
-//                      committed (in-order reclaim). Mutants: room at
-//                      N_SRAM_SLOTS + 1; head advance without the done bit.
+//                      Mutant: room at N_SRAM_SLOTS + 1.
+//                      Reclaim (MC-043 c22: out of order from a free list;
+//                      pool_head_o = fill - bursts held, no in-order head):
+//                      the old a_reclaim (pool_head_o <= P while P is
+//                      uncommitted) is FALSE now -- P unfilled while later
+//                      bursts fill, commit and drain moves the head past P.
+//                      Its successor is spliced into the CAM's flat
+//                      (rec_wr_cam_props.svh: a_slot_reuse / a_slot_rsv,
+//                      the RTL carries no assertions): a slot is never
+//                      re-reserved while it holds a filled burst whose last
+//                      beat has not been fetched, so P's slot is not reused
+//                      before P drains. Mutant: free at commit instead of at
+//                      fetch-last. a_data above remains the end-to-end check.
+//                      Run 2026-12-13 (c30): prove_elig/data/pool/b PASS at
+//                      their depths, cover reaches all 4. Mutants: free at
+//                      commit fails a_slot_reuse (step 0..) and, with the
+//                      spliced props removed, a_data; no re-reservation
+//                      after a completed burst fails a_slot_rsv.
 //   B     a_b_*      : one B per AW in AW order -- never more Bs than closed
 //                      AWs; the Q-th B (Q anyconst) carries AW Q's id and
 //                      record count and fires only after every record of AW
@@ -302,7 +317,7 @@ module formal_rec_wr_cam #(
             a_cons_used:  assert (w_used <= PW'(NS));
             a_cons_ahead: assert (w_ahead <= PW'(NE * MAXB));
             if (w_wd) a_cons_room: assert (w_used < PW'(NS));
-            if (f_p_in && !f_p_cm) a_reclaim: assert (pool_head_o <= P);
+            // a_reclaim retired (c22 out-of-order reclaim): see the header
         end
         if (F_B) begin
             if (w_b) begin

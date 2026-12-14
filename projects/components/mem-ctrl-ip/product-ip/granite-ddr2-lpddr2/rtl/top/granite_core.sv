@@ -934,6 +934,7 @@ module granite_core
         .REF_HAS_REFPB   (1'b0),
         .REF_HAS_DRAIN_BURST(1'b0)
     ) u_sched_plane (
+        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),

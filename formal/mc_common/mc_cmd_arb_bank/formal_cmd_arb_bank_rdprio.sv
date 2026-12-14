@@ -97,6 +97,7 @@ module formal_cmd_arb_bank_rdprio #(
     mc_cmd_arb_bank #(.NUM_RANKS(1), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
                    .NUM_ENTRIES(NUM_ENTRIES), .LA(LA), .DIR_OWNS_ROWS(1'b1), .DIR_HOLD_IDLE(8),
                    .HAS_RD_PRIO(1'b1), .DUAL_ISSUE(1'b1)) dut (
+        .rd_opening_o(),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk(clk), .aresetn(rst_n), .page_policy_i(page_policy), .dual_issue_en_i(dual_issue_en),
         .ap_mode_en_i(ap_mode_en), .ap_close_i(ap_close), .ap_conflict_only_i(ap_conflict_only),
         .drain_close_ok_i(drain_close_ok), .timeout_pre_req_i(timeout_pre_req), .timeout_pre_bank_i(timeout_pre_bank),

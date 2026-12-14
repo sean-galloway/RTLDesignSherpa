@@ -45,7 +45,7 @@ module formal_rec_plane #(
     input logic aresetn
 );
     localparam int IW = 1, AW = 10, DW = 16, SW = 2, BPB = 2;
-    localparam int NB = 2, BKW = 1, RW = 5, CW = 3, NE = 2, PTRW = 1, HXW = mc_common_pkg::MC_HX_W;   // the package width, never a copy (MC-043: OLDEST / PSLOT grew it)
+    localparam int NB = 2, BKW = 1, RW = 5, CW = 3, NE = 2, PTRW = 1, HXW = 5;   // = mc_common_pkg::MC_HX_W. yosys reads this harness without the package (the flat is sv2v'd, the package gone), so the reference never elaborated ("Non-constant range", every task ERROR since e16cf6c1d); if the package width moves, the DUT's rd_slot_x port moves with it and the connection below no longer fits
     localparam int QW = $clog2(QD);
     localparam int MC_HX_COLOK = 2;
 

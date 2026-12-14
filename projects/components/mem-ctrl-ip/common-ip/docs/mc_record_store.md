@@ -208,31 +208,50 @@ similar cost per side. Throughput: row-major takes 1 cycle per record,
 
 ## 3. Write data pool
 
-*(ruled, Q2: circular pool, in-order reclaim; per-burst allocation, Q1)*
+*(ruled, Q2: circular pool, in-order reclaim; per-burst allocation, Q1.
+Revised 2026-12-12, Micro Architect ruling on MC-043: slots are reclaimed
+out of order from a free list at 16 slots; W positions still order the
+stream. The text below is the c22+ design.)*
 
-- **Slots.** The data SRAM keeps `N_SRAM_SLOTS` burst-sized slots
-  (`mc_wr_data_cam.sv:242`, `:277`), filled as a **circular stream**:
+- **Slots.** The data SRAM keeps `N_SRAM_SLOTS` burst-sized slots, filled
+  in **W-stream order** into slots taken from a **free list**:
   - W beats arrive in AW order (AXI4 has no W interleave);
-  - each burst takes the slot at the tail;
-  - the W path back-pressures W (wready low) when the tail reaches the
-    head. Admission never waits for slots.
+  - each burst is written into the reserved slot (`r_fslot`: the lowest
+    free slot, re-reserved from flops the cycle the previous burst lands);
+  - the W path back-pressures W (wready low) only while no slot is
+    reserved, i.e. every slot holds a filled, undrained burst. Admission
+    never waits for slots.
 - **A record's data.** At insert the record takes
   `widx = the running burst count of all earlier admitted AWs`, an adder
-  at the intake. Burst k of the record is W-stream position `widx + k`,
-  in slot `(widx + k) mod N_SRAM_SLOTS`. No per-record slot list and no
-  search; this replaces the free-slot search at `mc_wr_data_cam.sv:348-377`.
+  at the intake. Burst k of the record is W-stream position `widx + k`.
+  Positions no longer name the slot: the entry keeps `r_nslot`, the slot
+  of its next burst, loaded by the fill when that burst lands (the fill
+  queue carries the entry) or, at a commit that keeps the record
+  schedulable, from `r_link[r_nslot]` (per slot: the slot of the record's
+  following burst, written by the fill). The commit reads
+  `r_nslot[commit_slot]`, the same select width the position bits had.
 - **Per-burst W eligibility** *(ruled)*. Burst k is eligible when the W
   stream's filled count has passed position `widx + k`. `sch_pend` stays:
   a record whose next burst has not filled is pending, so
   `behind_same_row` still counts it and the BUG-027 rule carries over
   (`common-ip/rtl/fub/mc_bank_head_records.sv:29-37`).
-- **Reclaim.** A slot frees when its burst has drained to DFI. The head
-  advances over drained slots in order (one done bit per slot).
-  - Out-of-order commits across records leave holes until the head passes.
-  - That is capacity head-of-line blocking on W, never on commands: a
-    record whose data is in can always issue.
-  - No deadlock: an un-reclaimed slot's burst is always eligible to issue
-    (its data is in).
+- **Reclaim (out of order).** A slot returns to the free list when its
+  burst's last beat is fetched for the DFI, whatever is still pending
+  ahead of it in the stream.
+  - The in-order head of earlier builds held each drained slot until every
+    older burst drained (windows close_page random_bl8: 731 of 1,145 W
+    stall cycles had drained holes; -1.08 % vs i29). Out-of-order reclaim
+    removes that capacity head-of-line blocking.
+  - No deadlock: with every slot held, each holds a filled burst whose
+    record's earlier bursts have issued (the stream fills in order, a
+    record issues in order), so the oldest record holding a slot is
+    schedulable.
+  - The write intake's record buffer is two deep, and both records count
+    in the write head records' `behind_same_row` as demand for their row:
+    with W no longer throttled, the 16 record entries bind, and the next
+    same-row record otherwise waited at the intake while its row's last
+    column took the AP (every bank_interleave col_major_bl16, 4,105
+    reopens).
 - **Padding.** The fill writes zero strobes for a record's `skip` leading
   beats and for the beats after WLAST in its last burst (section 2.3).
 - **B.** One B per AW *(ruled)*. The `B_AW_ORDER` release queue
@@ -370,6 +389,18 @@ while the older streams.
   for it with the in-order ring.
 - **Flagged: measure on windows random, concurrent and multigen with few
   ids (NQ2).**
+- **Gate-soon (MC-043 builds c13..c27, measured).** A gated read may ask for
+  its column a little early, so it fires the cycle its gate opens: the read
+  CAM's gate-soon hint (one or two bursts ahead), extended by the head
+  records while every older same-id record it waits on is a row hit, or its
+  row's ACT has FIRED within the last two cycles (`rd_opening`). It must be
+  "fired", not "requested": with "requested", two gated successors kept
+  winning the select and failing the gate at the fire while the ACT they
+  waited on never won (the row lane only rides column fires), and the chain
+  stalled until a refresh broke it (550-cycle gaps; the sid_chain liveness
+  cell gates it). The row-change hop is still one cycle longer than i29's on
+  the bank-interleaved column-major chain (i29 1.39 % slow hops, the record
+  store 3.35 %), an open item.
 
 **The R contract** (unchanged from round 6):
 - one burst's beats stay contiguous;
@@ -431,7 +462,7 @@ records per direction, with per-burst allocation.
 | record fields (rd `left` 8 + `skip` / `keep` + `rlast` + `sid` = about +12 b, less `ticket` -5; wr `left` 8 + `skip` / `keep` + `widx` 12 + `bseq` 4 = about +28 b, less `ptr` / `pv` / `fdone` / `agg` / `last` -9) | +50 | +410 | flops, x16 each side |
 | shared stepper (fired slot: `col += stride`, `left -= 1`); no bank carry, since nothing hops | +100..+150 | 0 | one adder writing the registered winner's slot |
 | head records: `STEP` event, `left`-based `behind_same_row` | +100..+200 | +20 | |
-| W circular stream: tail / head / done bits, padding in the fill | +80..+120 | +40 | replaces the per-slot free search (`mc_wr_data_cam.sv:348-377`) |
+| W stream: fill / free list / per-entry next slot + per-slot link, padding in the fill | measured +827 (c24 vs c16r, Vivado OOC) | measured +124 | out-of-order reclaim (2026-12-12); the estimate +80..+120 was for the in-order head |
 | read same-id gate (`sid`, insert-time id compare x15, retire re-evaluation) | +150..+250 | +16 | |
 | read return: plain FIFO (metadata + block-RAM data + 4-entry R skid) replacing the per-id ring | measured -5,146 | measured -2,087 | Yosys, pumice board geometry: ring 5,343 LUT / 2,148 FF, FIFO 197 / 61 (2026-12-10) |
 | B queue: record count per entry; depth 64 to 16 | +20 | -80 | `mc_wr_data_cam.sv:382` |
@@ -496,8 +527,8 @@ New properties, each with a mutant that must fail it:
    inside one page chunk. (Mutant: the boundary one burst late.)
 3. **W eligibility.** No write column issues before its stream position
    has filled. (Mutant: `>=`.)
-4. **W reclaim.** A slot is never refilled before its burst drained.
-   (Mutant: free at issue.)
+4. **W reclaim.** A slot is never re-reserved before its burst's last
+   beat is fetched. (Mutant: free at issue.)
 5. **One B per AW, AW order**, across page-split records. (Mutant: B at
    the first record's drain.)
 6. **Same-id order.** No read record issues while an older same-id record

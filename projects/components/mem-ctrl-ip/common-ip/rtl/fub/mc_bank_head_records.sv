@@ -220,6 +220,21 @@ module mc_bank_head_records
     // (BUG-027); the record store's write side narrows them (see the header).
     input  wire logic [NUM_ENTRIES-1:0]         sch_bsr_pend_i = '1,
     input  wire logic                           alloc_bsr_i    = 1'b1,
+    // RECORD (MC-043 c23): a record waiting at the intake for an entry
+    // (the record register, valid until the CAM takes it). It is known
+    // demand for its row: it counts in behind_same_row like this cycle's
+    // allocation, so a last column does not take the AP while the next
+    // record of the same row waits for the entry that column's fetch frees
+    // (every bank_interleave col_major_bl16 under out-of-order slot reclaim:
+    // 4,105 of 4,105 same-row reopens after a WRA had it waiting there).
+    // Defaults 0: every other instance unchanged.
+    input  wire logic                           pins_vld_i     = 1'b0,
+    input  wire logic [BKW-1:0]                 pins_bank_i    = '0,
+    input  wire logic [ROW_WIDTH-1:0]           pins_row_i     = '0,
+    // c24: the record behind it (a 2-deep intake record buffer)
+    input  wire logic                           pins1_vld_i    = 1'b0,
+    input  wire logic [BKW-1:0]                 pins1_bank_i   = '0,
+    input  wire logic [ROW_WIDTH-1:0]           pins1_row_i    = '0,
     // RECORD (MC-043 timing round 1): the issue as ONE late strobe, split
     // here by flops. The CAM's pop / step split reads the issued slot's left
     // through a slot-indexed mux AFTER the scheduler's fire; here the split is
@@ -257,6 +272,9 @@ module mc_bank_head_records
     // and the older records each needs to be a row hit; folded into gsoon
     // below as hint AND (those records hit now). '0 = not used.
     input  wire logic [NUM_ENTRIES-1:0]         sch_gp1_nx_i   = '0,
+    // MC-043 hop bubble: the entry's row is being opened (an ACT request out
+    // for it): the gate-soon hint's row-hit guard counts it as a hit
+    input  wire logic [NUM_ENTRIES-1:0]         sch_opening_i  = '0,
     input  wire logic [NUM_ENTRIES-1:0]         sch_gp2_nx_i   = '0,
     input  wire logic [NUM_ENTRIES-1:0]         sch_gp1_iss_i  = '0,
     input  wire logic [NUM_ENTRIES-1:0]         sch_gp2_iss_i  = '0,
@@ -527,9 +545,16 @@ module mc_bank_head_records
             w_al_cnt = ev_i.alloc && (!RECORD || alloc_bsr_i);
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 // a write admitted this cycle on the same row (a younger entry)
-                w_bsr_al[i] = w_al_cnt
-                           && (ev_i.alloc_bank == MC_HEAD_BANK_W'(sch_bank_i[i*BKW +: BKW]))
-                           && (ev_i.alloc_row  == MC_HEAD_ROW_W'(sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]));
+                w_bsr_al[i] = (w_al_cnt
+                               && (ev_i.alloc_bank == MC_HEAD_BANK_W'(sch_bank_i[i*BKW +: BKW]))
+                               && (ev_i.alloc_row  == MC_HEAD_ROW_W'(sch_row_i[i*ROW_WIDTH +: ROW_WIDTH])))
+                           // c23: the record waiting at the intake, same row
+                           || (RECORD && pins_vld_i
+                               && (pins_bank_i == sch_bank_i[i*BKW +: BKW])
+                               && (pins_row_i  == sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]))
+                           || (RECORD && pins1_vld_i
+                               && (pins1_bank_i == sch_bank_i[i*BKW +: BKW])
+                               && (pins1_row_i  == sch_row_i[i*ROW_WIDTH +: ROW_WIDTH]));
                 for (int j = 0; j < NUM_ENTRIES; j++) begin
                     // RECORD: the registered pair matrices (round 5)
                     automatic logic sb = RECORD ? r_sb[i][j]
@@ -598,7 +623,7 @@ module mc_bank_head_records
         always_comb
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 // every record named is a row hit
-                w_hok1[i]   = &(~sch_pred_oh_i[i] | w_hit);
+                w_hok1[i]   = &(~sch_pred_oh_i[i] | w_hit | sch_opening_i);
                 w_hok2[i]   = w_hok1[i] && &(~sch_pred2_oh_i[i] | w_hit);
                 w_gs_nx[i]  = sch_gsoon_nx_i[i]  || (sch_gp1_nx_i[i]  && w_hok1[i])
                                                  || (sch_gp2_nx_i[i]  && w_hok2[i]);
@@ -700,6 +725,13 @@ module mc_bank_head_records
                 // IS its insert: same slot, excluded)
                 if (w_al_cnt && (ev_i.alloc_slot != ev_i.ins_slot)
                     && (ev_i.alloc_bank == ev_i.ins_bank) && (ev_i.alloc_row == ev_i.ins_row))
+                    v_irec[v].behind_same_row = 1'b1;
+                // c23: ... or one waiting at the intake
+                if (RECORD && pins_vld_i && (MC_HEAD_BANK_W'(pins_bank_i) == ev_i.ins_bank)
+                    && (MC_HEAD_ROW_W'(pins_row_i) == ev_i.ins_row))
+                    v_irec[v].behind_same_row = 1'b1;
+                if (RECORD && pins1_vld_i && (MC_HEAD_BANK_W'(pins1_bank_i) == ev_i.ins_bank)
+                    && (MC_HEAD_ROW_W'(pins1_row_i) == ev_i.ins_row))
                     v_irec[v].behind_same_row = 1'b1;
                 // RECORD: a write's ins is a pending record coming back (live:
                 // its own fields); a read's is a new record (from the insert)

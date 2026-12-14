@@ -1113,6 +1113,7 @@ module scoria_core
         .HEAD_EXACT        (HR_EXACT),
         .CAM_LOOKUP        (HR_EXACT ? (MC_LU_N'(1) << MC_LU_ROW_HIT) : '0)
     ) u_sched_plane (
+        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),

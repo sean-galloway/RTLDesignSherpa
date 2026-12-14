@@ -445,6 +445,7 @@ module mc_scheduler_plane
     input  logic                                rd_issue_ready_i,
     output logic                                rd_issue_valid_o,
     output logic [PTRW-1:0]                     rd_issue_slot_o,
+    output logic [NUM_ENTRIES-1:0]              rd_opening_o,    // REC_LOCK (MC-043): the BANK_PICK core's rows-being-opened
     // the column candidate's coordinates (BANK_PICK only, registers; see
     // mc_cmd_arb_bank). The FRFCFS core never pairs with the FIFO store: tied 0.
     output logic                                wr_commit_cand_o,
@@ -1327,6 +1328,24 @@ module mc_scheduler_plane
                 r_sid <= '0; r_streak <= '0; r_esc <= '0; r_cstreak <= '0;
                 r_bat_rd <= '0; r_bat_wr <= '0;
             end else begin
+                // the batch members: loaded at the trigger, thinned while the
+                // batch runs. Read only while r_act, so under REC_LOCK their
+                // update takes no w_done term (MC-043 Phase B timing: w_done
+                // carries the live fire -- B2, a member's LAST column counts
+                // as gone -- and as the members' clock enable it was the
+                // routed worst path, fire -> w_lpop -> w_done -> r_bat_rd CE,
+                // 13 levels). trig and done never coincide (trig needs !r_act);
+                // after done r_act is 0 until the next trigger reloads them,
+                // so no cycle of behaviour changes. Without REC_LOCK: as before.
+                if (REC_LOCK || !w_done) begin
+                    if (w_trig) begin
+                        r_bat_rd <= w_oth_rd;
+                        r_bat_wr <= w_oth_wr;
+                    end else if (r_act) begin
+                        r_bat_rd <= r_bat_rd & rd_sch_valid_i;
+                        r_bat_wr <= r_bat_wr & wr_sch_valid_i;
+                    end
+                end
                 if (w_done) begin
                     r_act    <= 1'b0;
                     r_streak <= 8'd0;
@@ -1335,13 +1354,9 @@ module mc_scheduler_plane
                 end else if (w_trig) begin
                     r_act    <= 1'b1;
                     r_esc    <= '0;
-                    r_bat_rd <= w_oth_rd;
-                    r_bat_wr <= w_oth_wr;
                 end else begin
                     if (r_act) begin
                         r_esc    <= r_esc + 10'd1;
-                        r_bat_rd <= r_bat_rd & rd_sch_valid_i;
-                        r_bat_wr <= r_bat_wr & wr_sch_valid_i;
                     end
                     if (w_st_fire) begin
                         if (r_lvld && (w_fbank == r_lbank) && (w_frow == r_lrow)) begin
@@ -1357,10 +1372,22 @@ module mc_scheduler_plane
                             r_cstreak <= REC_LOCK ? SCW'(1) : '0;
                         end
                         r_lvld  <= 1'b1;
-                        r_lbank <= w_fbank;
-                        r_lrow  <= w_frow;
-                        if (!r_act) r_sid <= w_fid;
+                        if (!REC_LOCK) begin
+                            r_lbank <= w_fbank;
+                            r_lrow  <= w_frow;
+                            if (!r_act) r_sid <= w_fid;
+                        end
                     end
+                end
+                // REC_LOCK (MC-043 Phase B timing): the streaming (bank, row,
+                // id) load takes no w_done term (the live fire, as for r_bat):
+                // in a w_done cycle r_lvld clears, so the loaded values are
+                // unread until the next fire reloads them, and r_sid does not
+                // load while r_act. The trigger cycle still skips the load.
+                if (REC_LOCK && w_st_fire && !w_trig) begin
+                    r_lbank <= w_fbank;
+                    r_lrow  <= w_frow;
+                    if (!r_act) r_sid <= w_fid;
                 end
             end
         )
@@ -1539,6 +1566,7 @@ module mc_scheduler_plane
             .rd_issue_ready_i   (rd_issue_ready_i),
             .rd_issue_valid_o   (rd_issue_valid_o),
             .rd_issue_slot_o    (rd_issue_slot_o),
+            .rd_opening_o       (rd_opening_o),
             .wr_commit_cand_o   (wr_commit_cand_o),
             .rd_issue_cand_o    (rd_issue_cand_o),
             .cand_bank_o        (cand_bank_o),
@@ -1636,6 +1664,7 @@ module mc_scheduler_plane
                               wr_sch_pend_i, rd_sch_pend_i, w_pp_drain_ok,
                               c_wr_sch_valid, c_wr_sch_pend, c_rd_sch_valid, c_rd_sch_pend};
     end else begin : g_arbiter
+        assign rd_opening_o = '0;   // MC-043: the FRFCFS core has no record lock
     assign wr_commit_cand_o = 1'b0;
     assign rd_issue_cand_o  = 1'b0;
     assign cand_bank_o      = '0;

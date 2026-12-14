@@ -432,6 +432,7 @@ module mc_store_arbiter_macro_tb_top
             .ROW_FIRE_STALE(PICK_ROW_FIRE_STALE),
             .LA         (0)              // the TB's la twins ARE the live gates
         ) u_pick (
+            .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
             .aclk               (aclk),
             .aresetn            (aresetn),
             .page_policy_i      (PAGE_POLICY_OPEN),

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 sean galloway
 
-"""mc_rec_wr_cam: the record write CAM and its circular W pool (MC-043 pkg 2).
+"""mc_rec_wr_cam: the record write CAM and its W pool (MC-043 pkg 2; c22: slots
+reclaimed out of order from a free list).
 
 Pattern B. The wrapper (dv/rtl/mc_rec_wr_cam_tb_top.sv) flattens the typed
 ports; RDS-DV GAXI masters drive the record insert and the W beats, GAXI
@@ -14,8 +15,16 @@ policies:
   random   any candidate
   stream   keep issuing the record last issued (the record lock), else oldest
   starve   the oldest live record issues only when nothing else can: its data
-           sits at the pool head while later records issue, so the pool fills
-           and W stalls with commands still issuing
+           holds a slot while later records issue and drain, so the slots
+           they free must take new W (out-of-order reclaim) or W stalls
+  flood    withhold every commit until the pool is full (W has filled every
+           slot -- the system case of a read batch keeping writes out), then
+           issue at random for a window, then withhold again: commits issue
+           INTO a full pool, the case the no-deadlock argument rests on
+  hold     pick a victim (the oldest live record) and refuse it for HOLD
+           cycles while everything else issues at random; then the next
+           victim. Finite, so never a deadlock; the victim's filled burst
+           stays undrained while the bursts behind it drain and free slots
 
 The checker (dv/tbclasses/mc_rec_wr_model.py) is written from the spec. Per
 cycle it checks every per-entry vector, every event of the cycle before
@@ -37,7 +46,18 @@ Cells:
   w_early   records slow, W back to back: W waits for its AW
   w_late    records fast, W slow: records wait for their W
   poolfull  starve policy, W back to back, a slow DFI drain, long AWs:
-            pool-full stalls of W with commits still issuing
+            pool-full stalls of W (every slot holds an undrained burst; with
+            out-of-order reclaim a drain frees a slot the cycle it frees a
+            drain-queue place, so commits no longer issue INTO a full pool)
+  fullcm    flood policy, W back to back, a fast drain: commit_in_full > 0
+            (commits issued while every slot holds an undrained burst), with
+            data, padding and B order checked as everywhere
+  ooo       starve policy, W back to back, a fast drain, short AWs over many
+            records: slots drained out of order take new W while an older
+            burst is still pending -- a burst lands at least N_SRAM_SLOTS
+            stream positions past the oldest undrained one (impossible with
+            the in-order reclaim of earlier builds); data, padding and B
+            order checked as in every cell
   slots32   N_SRAM_SLOTS 32 (the NQ5 cell), random profiles
   bpb1      one AXI beat per DRAM burst (the pumice board geometry): no
             padding exists, every record boundary is a beat boundary
@@ -99,6 +119,12 @@ _CELLS = {
     "poolfull": dict(params={}, lens=(24, 64), chunk=8, unaligned=0.2, policy="starve",
                      p_issue=0.9, prof=dict(ins="backtoback", wd="backtoback",
                                             cm="slow_producer", b="fast"), f=1),
+    "fullcm":   dict(params={}, lens=(8, 40), chunk=4, unaligned=0.3, policy="flood",
+                     p_issue=1.0, prof=dict(ins="backtoback", wd="backtoback", cm="fast",
+                                            b="fast"), f=1),
+    "ooo":      dict(params={}, lens=(4, 24), chunk=2, unaligned=0.3, policy="hold",
+                     p_issue=0.9, prof=dict(ins="backtoback", wd="backtoback", cm="fast",
+                                            b="fast"), f=1),
     "slots32":  dict(params={"N_SRAM_SLOTS": 32}, lens=(1, 64), chunk=4, unaligned=0.5,
                      policy="random", p_issue=0.7, prof=None, f=1),
     "bpb1":     dict(params={"AXI_BEATS_PER_BURST": 1, "COL_STRIDE": 4}, lens=(1, 40), chunk=8,
@@ -200,9 +226,25 @@ async def cocotb_test_mc_rec_wr_cam(dut):
     cocotb.start_soon(ins_gen())
     cocotb.start_soon(wd_gen())
 
+    # stream positions (insert order, one per burst) for the out-of-order
+    # reclaim check: a burst that lands N_SRAM_SLOTS or more positions past
+    # the oldest filled, undrained burst took a slot freed out of order
+    pos0, nxt = {}, 0
+    for aw in aws:
+        for r in aw.recs:
+            pos0[id(r)] = nxt
+            nxt += r.left
+    committed = []          # positions committed, drain order
+    undrained = set()       # filled, not yet drained (min = the oldest)
+    filled_n = 0
+    ooo_reuse = 0
+    ooo_span = 0
+
     total_beats = sum(len(r.beats) for aw in aws for r in aw.recs)
     limit = 400 + 60 * total_beats
     last_commit = None
+    hold_victim, hold_rec, hold_t0, HOLD = None, None, 0, 400
+    flood_open, flood_t0, FLOOD_WIN, pool_full_prev = False, 0, 40, False
     steps_pend = 0
     t = 0
     while True:
@@ -218,6 +260,25 @@ async def cocotb_test_mc_rec_wr_cam(dut):
                 pick = last_commit
             elif cell["policy"] in ("stream",):
                 pick = min(cands, key=age_rank)
+            elif cell["policy"] == "flood":
+                if not flood_open and pool_full_prev:
+                    flood_open, flood_t0 = True, t
+                elif flood_open and t - flood_t0 > FLOOD_WIN:
+                    flood_open = False
+                # never withhold forever: with nothing left to fill, issue
+                starved = chk.done_filling() if hasattr(chk, "done_filling") else not chk.fill_q
+                pick = rng.choice(cands) if (flood_open or starved) else None
+            elif cell["policy"] == "hold":
+                live = [i for i in range(ne) if chk.slots[i] is not None
+                        and chk.slots[i].issued < chk.slots[i].left]
+                # a new victim only once the last one has issued everything
+                # (a released victim is never re-held)
+                vr = chk.slots[hold_victim] if hold_victim is not None else None
+                if (vr is None or vr is not hold_rec or vr.issued == vr.left) and live:
+                    hold_victim = min(live, key=lambda i: chk.slots[i].age)
+                    hold_rec, hold_t0 = chk.slots[hold_victim], t
+                rest = [i for i in cands if i != hold_victim or t - hold_t0 > HOLD]
+                pick = rng.choice(rest) if rest else None
             elif cell["policy"] == "starve":
                 # hold the OLDEST live record while anything else can issue:
                 # its data sits at the pool head, the pool fills behind it and
@@ -258,7 +319,21 @@ async def cocotb_test_mc_rec_wr_cam(dut):
         s["pool_fill"] = s["pool_head"] + ((s["pool_fill"] - s["pool_head"]) % (1 << pw))
         if s["commit_fire"]:
             last_commit = s["commit_slot"]
+            rc = chk.slots[s["commit_slot"]]
+            if rc is not None:
+                committed.append(pos0[id(rc)] + rc.issued)
+        if s["cm_valid"] and s["cm_ready"] and s["cm_last"] and committed:
+            undrained.discard(committed.pop(0))
+        while filled_n < s["pool_fill"]:      # bursts that landed since last cycle
+            if undrained:
+                span = filled_n - min(undrained)
+                ooo_span = max(ooo_span, span)
+                if span >= p["N_SRAM_SLOTS"]:
+                    ooo_reuse += 1
+            undrained.add(filled_n)
+            filled_n += 1
         chk.step(s, t)
+        pool_full_prev = (s["pool_fill"] - s["pool_head"]) == p["N_SRAM_SLOTS"]
         steps_pend = chk.stat["step_pend"]
         t += 1
         if chk.fails:
@@ -275,7 +350,8 @@ async def cocotb_test_mc_rec_wr_cam(dut):
         await RisingEdge(dut.aclk)
 
     st = chk.stat
-    dut._log.info(f"{t} cycles; {st}; steps into pending {steps_pend}")
+    dut._log.info(f"{t} cycles; {st}; steps into pending {steps_pend}; "
+                  f"out-of-order slot reuse {ooo_reuse} (max span {ooo_span})")
     assert not chk.fails, "\n  ".join(chk.fails[:20])
     assert st["b"] == n_aw, f"{st['b']} Bs for {n_aw} AWs"
     if bpb > 1:
@@ -290,8 +366,14 @@ async def cocotb_test_mc_rec_wr_cam(dut):
     if cname == "w_early":
         assert st["w_wait_aw"] > 0, "W never arrived ahead of its AW"
     if cname == "poolfull":
+        assert st["pool_full"] > 0, "W never stalled on a full pool"
+    if cname == "fullcm":
         assert st["pool_full"] > 0 and st["commit_in_full"] > 0, (
-            "the pool never filled with commits still issuing")
+            "no commit issued into a full pool")
+    if cname == "ooo":
+        assert ooo_reuse > 0, (
+            f"no burst landed {p['N_SRAM_SLOTS']}+ positions past a pending one "
+            f"(max span {ooo_span}): freed slots never took new W out of order")
 
 
 def _grid():

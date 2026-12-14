@@ -45,6 +45,12 @@ SID_GAP_MAX = float(os.environ.get("SID_GAP_MAX", str(1.5 * core.BL_WORDS)))
 # cannot see a bubble on one hop in 16 (the bank_interleave
 # col_major_interleaved_bl4 board loss, -2.8 %); the char cell bounds it
 SID_SLOW_MAX = float(os.environ.get("SID_SLOW_MAX", "1.0"))
+# MC-043 (2026-12-13) LIVENESS: no gap between two consecutive read columns of
+# the whole stream may exceed this. c13..c24 stalled a same-id chain until a
+# refresh broke it (gated gate-soon successors won the select over the head's
+# ACT; ~550-cycle gaps at tREFI 585); i29 / c10 / c27 never exceed 26 cycles
+# at board geometry (refresh included). Default 64 per tCCD-worth of words.
+SID_LIVE_MAX = int(os.environ.get("SID_LIVE_MAX", str(64 * core.BL_WORDS)))
 N_GEN = int(os.environ.get("SID_N_GEN", "1"))           # charilv: read generators (one id each)
 TRACE_N = int(os.environ.get("SID_TRACE_N", "40"))     # traced cycles from the first hit-column hop
 # 75 MHz, DDR2 MT47H64M16 (pumice_device.ddr2_timings_mc_cycles(75e6, phase exact):
@@ -198,6 +204,12 @@ async def cocotb_test_pumice_core_sid_chain(dut):
         for s in lines:
             dut._log.info("SID_TRACE %s", s)
     assert bad == 0 and not viol, f"data mismatches {bad}, JEDEC violations {viol[:3]}"
+    all_gaps = [b[0] - a[0] for a, b in zip(cols, cols[1:])]
+    live = max(all_gaps) if all_gaps else 0
+    dut._log.info("SID_CHAIN: longest gap between read columns %d cycles (liveness limit %d)", live, SID_LIVE_MAX)
+    assert live <= SID_LIVE_MAX, (
+        f"a {live}-cycle gap between consecutive read columns (limit {SID_LIVE_MAX}): "
+        f"the same-id chain stalled (MC-043 refresh-broken stall, c13..c24)")
     assert len(cols) == N_AR * BURSTS, f"{len(cols)} read columns for {N_AR * BURSTS} bursts"
     slow = (sum(1 for g in gaps if g > core.BL_WORDS) / len(gaps)) if gaps else 0.0
     dut._log.info("SID_CHAIN: steady hops slower than tCCD %.2f%% (limit %.2f%%)", 100 * slow, 100 * SID_SLOW_MAX)
@@ -217,23 +229,30 @@ _CELLS = {"bank_interleave_bl8": {"SID_MODE": "ilv", "SID_BURSTS": "8"},
           # without refresh i29 and the record store are cycle-identical). At
           # most 2 % of the steady hops slower than tCCD. Board geometry
           # (TEST_DRAM_BEAT=32 TEST_DRAM_BL=4 TEST_DRAM_DEVICE_W=16)
+          # the char walk, two cells: the LIVENESS / data / JEDEC gate (must
+          # pass), and the 2 % slow-hop gate (strict xfail at board geometry,
+          # below)
           "char_col_major_interleaved_bl4": {"SID_MODE": "charilv", "SID_BURSTS": "4", "SID_N_GEN": "1",
-                                             "SID_N_AR": "1024", "SID_SLOW_MAX": "0.02", "SID_REFI": "585"},
+                                             "SID_N_AR": "1024", "SID_SLOW_MAX": "1.0", "SID_REFI": "585"},
+          "char_col_major_interleaved_bl4_slowhop": {"SID_MODE": "charilv", "SID_BURSTS": "4", "SID_N_GEN": "1",
+                                                     "SID_N_AR": "1024", "SID_SLOW_MAX": "0.02", "SID_REFI": "585"},
           # no gap assert: misses (ACT per AR); a span comparison against i29
           "col_major_interleaved_bl4": {"SID_MODE": "colilv", "SID_BURSTS": "4",
                                         "SID_GAP_MAX": "99"}}
 
 
-# memory-controllers MC-043: the record store's same-id chain bubble on the
-# bank-interleaved column-major walk (board: -2.80 % vs i29). Measured at board
-# geometry: i29 1.40 % of the steady hops slower than tCCD (span 4336 cycles),
-# the record store 3.46 % (span 4822). STRICT: it must flip to a pass when the
-# bubble is fixed, which forces this mark off
-_XFAIL = {"char_col_major_interleaved_bl4": pytest.mark.xfail(
-    core.BL_WORDS == 1,      # board geometry (tCCD 1): at the default tCCD 4 the bubble hides inside tCCD and the cell passes
+# memory-controllers MC-043: the slow-hop gate on the bank-interleaved
+# column-major walk. OPEN: the record store's row-change hop is 4 cycles
+# where i29 often takes 2 (board geometry: i29 1.39 % of the steady hops
+# slower than tCCD; c10 3.44 %, c27 3.35 %: the same 4-cycle set). No build
+# fixes it; the bl4 PERF cell meets the Micro Architect's 1 % target through
+# the write path, so this stays an honest open item. STRICT: a fix flips it to
+# a pass and forces this mark off.
+_XFAIL = {"char_col_major_interleaved_bl4_slowhop": pytest.mark.xfail(
+    core.BL_WORDS == 1,      # board geometry (tCCD 1): at the default tCCD 4 the bubble hides inside tCCD
     strict=True, raises=(AssertionError, SystemExit),
-    reason="MC-043: same-id chain bubble on the bank-interleaved column-major walk "
-           "(i29 1.40 % slow hops vs record store 3.46 %)")}
+    reason="MC-043: row-change hop of 4 cycles on the same-id chain "
+           "(i29 1.39 % slow hops vs record store 3.35 %), not fixed by any build")}
 
 
 @pytest.mark.parametrize("cell", [pytest.param(c, marks=_XFAIL[c]) if c in _XFAIL else c for c in _CELLS])

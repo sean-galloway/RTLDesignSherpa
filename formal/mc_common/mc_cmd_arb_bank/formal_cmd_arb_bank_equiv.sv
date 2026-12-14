@@ -154,6 +154,7 @@ module formal_cmd_arb_bank_equiv #(
     mc_cmd_arb_bank #(.NUM_RANKS(NUM_RANKS), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
                    .NUM_ENTRIES(NUM_ENTRIES), .LA(LA), .DIR_OWNS_ROWS(DIR_OWNS_ROWS), .DIR_HOLD_IDLE(DIR_HOLD_IDLE),
                    .HAS_RD_PRIO(1'b1)) dut_new (
+        .rd_opening_o(),   // MC-043: the record lock's rows-being-opened (unused here)
         `PICK_PORTS(n_),
         .rd_prio_en_i(1'b0), .wr_starve_i(wr_starve), .wr_burst_i(wr_burst)
     );

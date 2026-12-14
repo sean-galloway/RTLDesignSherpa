@@ -9,8 +9,9 @@
 //          common-ip/docs/mc_record_store.md sections 1, 3 and 4). One entry
 //          per RECORD: the part of one AXI AW that falls in one page chunk,
 //          up to MAX_BURSTS DRAM bursts long. Its write data lives in a
-//          CIRCULAR pool of N_SRAM_SLOTS burst-sized slots, filled in AW
-//          order and reclaimed in order. The pooled CAM store's sibling of
+//          pool of N_SRAM_SLOTS burst-sized slots, filled in AW order
+//          from a free list and reclaimed out of order (c22). The pooled
+//          CAM store's sibling of
 //          mc_wr_data_cam (which granite, gabbro and scoria keep unchanged).
 //
 // The record (mc_rec_pkg mc_rec_wr_t, from the record intake):
@@ -24,28 +25,43 @@
 //   * Positions. r_walloc counts every burst admitted; an insert takes
 //     wpos = r_walloc and adds its left (the spec's widx, "an adder at the
 //     intake", kept here beside the stream it indexes, so the intake's record
-//     carries no position). Burst k of a record is stream position wpos0 + k,
-//     slot (wpos0 + k) mod N_SRAM_SLOTS. No per-record slot list, no search.
+//     carries no position). Burst k of a record is stream position wpos0 + k.
+//     Positions order the stream (fill, eligibility); they no longer name
+//     the data slot (MC-043 c22, out-of-order reclaim: below).
 //   * Fill. Host W beats arrive in AW order; the fill writes the burst at
 //     position r_wfill beat by beat, the record's beat window deciding which
 //     beats are host beats and which are zero-strobe, zero-data filler: the
 //     skip leading beats of its first burst and the beats after keep in its
-//     last. r_wfill counts bursts fully written. W is back-pressured
-//     (wd_ready low) when r_wfill - r_whead == N_SRAM_SLOTS; admission never
-//     waits for a slot.
+//     last. r_wfill counts bursts fully written. Each burst is written into
+//     a slot taken from the free list (r_sfree): r_fslot is the slot
+//     reserved for the burst being filled, re-reserved (lowest free slot,
+//     from flops) the cycle its last beat lands. W is back-pressured
+//     (wd_ready low) only while no slot is reserved -- every slot holds a
+//     filled, undrained burst; admission never waits for a slot.
 //   * Eligibility. A record is schedulable (sch_valid) when its next burst's
 //     position is below r_wfill: that burst's data is in (the registered
 //     count: a burst counts from the cycle after its last beat lands). Otherwise it is
 //     pending (sch_pend), and the head records' behind_same_row still counts
 //     it (BUG-027).
-//   * Reclaim. A slot's done bit sets when its burst's last beat is read out
-//     of the SRAM (fetch-last, as mc_wr_data_cam frees); the head r_whead
-//     steps over done slots one per cycle, in order, clearing the bit.
-//     Out-of-order issue across records leaves holes until the head passes:
-//     capacity head-of-line blocking on W, never on commands, and never a
-//     deadlock: the burst at the head is filled, and the record owning it has
-//     issued every earlier burst of its own (they lie below the head), so it
-//     is schedulable.
+//   * Slots of a record (c22). The entry keeps r_nslot, the slot of its next
+//     burst, valid whenever that burst is filled (sch_valid). It is loaded
+//     by the fill when the burst at the entry's own position completes
+//     (the fill queue carries the entry), and at a commit that keeps the
+//     record schedulable from r_link[r_nslot] -- the per-slot link to the
+//     record's following burst, written by the fill when that burst
+//     completes (the slot of the previous burst of the same record is
+//     r_fprev). Commit reads r_nslot[commit_slot] in place of the old
+//     position bits: the same 16:1 select, no list walk on the fire path.
+//   * Reclaim (c22, Micro Architect ruling 2026-12-12: out of order). A
+//     slot returns to the free list when its burst's last beat is read out
+//     of the SRAM (fetch-last, as mc_wr_data_cam frees). A drained slot is
+//     reusable at once, whatever is still pending ahead of it in the stream:
+//     the in-order head of earlier builds held a hole until every older
+//     burst drained (windows close_page random_bl8: 731 of 1145 W-stall
+//     cycles had drained holes, mean 3.4). No deadlock: with every slot
+//     held, each holds a filled burst whose record's earlier bursts have
+//     issued (positions fill in order and a record issues in order), so
+//     the oldest record holding a slot is schedulable.
 //
 // Issue (the commit port): the scheduler commits a schedulable entry's next
 // burst. The burst joins the drain queue {slot, rec_last, entry, bpos}; the
@@ -193,7 +209,7 @@ module mc_rec_wr_cam
     output mc_rec_ev_t                        ev_o,
 
     // ---- pool positions (observability: formal, tests, perf) ----
-    output logic [PW-1:0]                     pool_head_o,   // oldest unreclaimed burst
+    output logic [PW-1:0]                     pool_head_o,   // fill - bursts held in slots (no in-order head since c22)
     output logic [PW-1:0]                     pool_fill_o,   // bursts fully written
     output logic [PW-1:0]                     pool_alloc_o,  // bursts admitted
 
@@ -265,8 +281,14 @@ module mc_rec_wr_cam
     logic [AGE_WIDTH-1:0]    r_age_ctr;
 
     // ---- stream positions ----------------------------------------------------
-    logic [PW-1:0]           r_walloc, r_wfill, r_whead;
-    logic [N_SRAM_SLOTS-1:0] r_sdone;                 // slot drained, not yet reclaimed
+    logic [PW-1:0]           r_walloc, r_wfill;
+    // ---- out-of-order slot reclaim (c22) ----
+    logic [N_SRAM_SLOTS-1:0] r_sfree;                 // slot free (not reserved, not holding a burst)
+    logic                    r_fsv;                   // r_fslot reserved for the burst being filled
+    logic [SPTRW-1:0]        r_fslot;                 // ... that slot
+    logic [SPTRW-1:0]        r_fprev;                 // the slot of the last completed burst (the record's previous one when r_fburst != 0)
+    logic [SPTRW-1:0]        r_nslot [NUM_ENTRIES];   // the slot of the entry's next burst (valid while it is filled)
+    logic [SPTRW-1:0]        r_link  [N_SRAM_SLOTS];  // slot -> the slot of its record's following burst
 
     // ---- B release queue -----------------------------------------------------
     logic [RQW-1:0]          r_rq_wr, r_rq_rd, r_rq_open;
@@ -307,8 +329,9 @@ module mc_rec_wr_cam
     assign w_b_join    = w_ins_fire && !ins_rec_i.first;
 
     // fill queue: the beat window of each admitted record, AW order
-    localparam int FQW = LW + 2 * BCW;
+    localparam int FQW = PTRW + LW + 2 * BCW;
     logic [FQW-1:0] w_fq_rd_data;
+    logic [PTRW-1:0] w_fq_ent;      // the record's entry (c22: the fill loads its r_nslot)
     logic [LW-1:0]  w_fq_left;
     logic [BCW-1:0] w_fq_skip, w_fq_keep;
     gaxi_fifo_sync #(.DATA_WIDTH(FQW), .DEPTH(NUM_ENTRIES)) u_fill_q (
@@ -316,13 +339,13 @@ module mc_rec_wr_cam
         .axi_aresetn(aresetn),
         .wr_valid   (w_ins_fire),
         .wr_ready   (w_fq_wr_ready),
-        .wr_data    ({w_in_left, w_in_skip, w_in_keep}),
+        .wr_data    ({w_free_slot, w_in_left, w_in_skip, w_in_keep}),
         .rd_ready   (w_fq_rd_ready),
         .count      (),
         .rd_valid   (w_fq_rd_valid),
         .rd_data    (w_fq_rd_data)
     );
-    assign {w_fq_left, w_fq_skip, w_fq_keep} = w_fq_rd_data;
+    assign {w_fq_ent, w_fq_left, w_fq_skip, w_fq_keep} = w_fq_rd_data;
 
     // =========================================================================
     // Fill: the burst at stream position r_wfill, beat by beat
@@ -331,9 +354,9 @@ module mc_rec_wr_cam
     logic [LW-1:0]   r_fburst;
     logic            w_room, w_f_first, w_f_lastb, w_f_pad, w_f_go, w_f_bl;
     logic [PW-1:0]   w_wfill_nx;
-    logic [PW-1:0]   w_fill_used;
-    assign w_fill_used = r_wfill - r_whead;
-    assign w_room      = (w_fill_used != PW'(N_SRAM_SLOTS));
+    // c22: room = a slot is reserved for this burst (a registered flag: the
+    // W ready path reads one flop, as it read one compare of flops before)
+    assign w_room      = r_fsv;
     assign w_f_first   = (r_fburst == '0);
     assign w_f_lastb   = (r_fburst == (w_fq_left - LW'(1)));
     assign w_f_pad     = (w_f_first && (r_fbeat < w_fq_skip))
@@ -345,7 +368,38 @@ module mc_rec_wr_cam
     assign w_wfill_nx  = r_wfill + ((w_f_go && w_f_bl) ? PW'(1) : PW'(0));
 
     logic [31:0] w_fill_idx;
-    assign w_fill_idx = 32'(r_wfill[SPTRW-1:0]) * 32'(BPB) + 32'(r_fbeat);
+    assign w_fill_idx = 32'(r_fslot) * 32'(BPB) + 32'(r_fbeat);
+
+    // c22 slot bookkeeping, all from flops:
+    //   w_fcomp   : the burst being filled completes this cycle (into r_fslot)
+    //   w_pick    : the lowest free slot (the next reservation)
+    //   w_fm0/1[i]: the completing burst is entry i's next burst (position
+    //               r_wpos[i]) / the burst after it (r_wpos[i] + 1: the
+    //               entry commits this cycle and steps onto it)
+    //   w_nnext   : r_link[r_nslot[commit_slot]], the slot after the committing
+    //               entry's next one (one select pair, read only by the
+    //               committing entry's r_nslot; Phase B area: was one per entry)
+    logic                   w_fcomp, w_any_free;
+    logic [SPTRW-1:0]       w_pick;
+    logic [NUM_ENTRIES-1:0] w_fm0, w_fm1;
+    logic [SPTRW-1:0]       w_nnext;
+    assign w_fcomp    = w_f_go && w_f_bl;
+    assign w_any_free = |r_sfree;
+    always_comb begin
+        w_pick = '0;
+        for (int k = N_SRAM_SLOTS - 1; k >= 0; k--)
+            if (r_sfree[k]) w_pick = SPTRW'(k);
+        // the fill entry's position, once (Phase B area: was a compare per entry)
+        begin
+            automatic logic [PW-1:0] fp = r_wpos[w_fq_ent];
+            automatic logic          m0 = (fp == r_wfill);
+            automatic logic          m1 = ((fp + PW'(1)) == r_wfill);
+            for (int i = 0; i < NUM_ENTRIES; i++) begin
+                w_fm0[i] = w_fcomp && (w_fq_ent == PTRW'(i)) && m0;
+                w_fm1[i] = w_fcomp && (w_fq_ent == PTRW'(i)) && m1;
+            end
+        end
+    end
 
     // =========================================================================
     // Commit (issue) and the drain queue
@@ -355,6 +409,7 @@ module mc_rec_wr_cam
     logic            w_commit_fire;
     logic [PTRW-1:0] w_cs;
     assign w_cs = commit_slot_i;
+    assign w_nnext = r_link[r_nslot[w_cs]];   // the committing entry's following slot (see w_fm0/1 above)
     assign commit_ready_now_o = w_dq_wr_ready && (r_dq_occ < (PTRW+1)'(WR_DRAIN_AHEAD));
     assign w_commit_fire      = commit_valid_i && commit_ready_now_o;
     assign w_dq_pop           = w_dq_rd_valid && w_dq_rd_ready;
@@ -379,7 +434,7 @@ module mc_rec_wr_cam
         .axi_aresetn(aresetn),
         .wr_valid   (w_commit_fire),
         .wr_ready   (w_dq_wr_ready),
-        .wr_data    ({r_wpos[w_cs][SPTRW-1:0], w_cm_last_burst, w_cs, r_bpos[w_cs]}),
+        .wr_data    ({r_nslot[w_cs], w_cm_last_burst, w_cs, r_bpos[w_cs]}),
         .rd_ready   (w_dq_rd_ready),
         .count      (),
         .rd_valid   (w_dq_rd_valid),
@@ -508,10 +563,15 @@ module mc_rec_wr_cam
     assign w_rec_done   = w_cm_fire && w_hd_blast && w_hd_rlast;
 
     // =========================================================================
-    // Reclaim: the head steps over drained slots, in order
+    // Reclaim (c22): a drained slot returns to the free list at its
+    // fetch-last (the control block below), out of order
     // =========================================================================
-    logic w_adv;
-    assign w_adv = (r_whead != r_wfill) && r_sdone[r_whead[SPTRW-1:0]];
+    logic [SPTRW:0] w_slots_held;   // slots holding a filled, undrained burst (observability)
+    always_comb begin
+        w_slots_held = (SPTRW+1)'(N_SRAM_SLOTS) - (r_fsv ? (SPTRW+1)'(1) : '0);
+        for (int k = 0; k < N_SRAM_SLOTS; k++)
+            if (r_sfree[k]) w_slots_held = w_slots_held - (SPTRW+1)'(1);
+    end
 
     // =========================================================================
     // B release
@@ -567,13 +627,16 @@ module mc_rec_wr_cam
         ev_o.base.rsync_bank = MC_HEAD_BANK_W'(r_pr_bank);
     end
 
-    assign pool_head_o  = r_whead;
+    // c22: no in-order head; pool_head_o keeps its contract for the tests
+    // and formal (fill - head = bursts held; == N_SRAM_SLOTS when W stalls
+    // on slots; == fill when every slot is free)
+    assign pool_head_o  = r_wfill - PW'(w_slots_held);
     assign pool_fill_o  = r_wfill;
     assign pool_alloc_o = r_walloc;
 
     always_comb begin
         busy_o = w_fq_rd_valid || w_dq_rd_valid || w_hd_vld || r_if_valid
-              || (r_b_outst != '0) || (r_whead != r_walloc);
+              || (r_b_outst != '0) || (r_wfill != r_walloc) || (w_slots_held != '0);
         for (int i = 0; i < NUM_ENTRIES; i++)
             if (r_valid[i]) busy_o = 1'b1;
     end
@@ -590,6 +653,9 @@ module mc_rec_wr_cam
             r_bpos[w_free_slot] <= ins_rec_i.first ? r_rq_wr : r_rq_open;
         end
         if (w_b_alloc) r_rq_id[r_rq_wr] <= w_in_id;
+        // c22: a completing burst that is not its record's first links the
+        // record's previous burst (r_fprev) to it
+        if (w_fcomp && (r_fburst != '0)) r_link[r_fprev] <= r_fslot;
         // the skid tail takes the in-flight beat
         if (r_if_valid) begin
             r_sk_word [r_sk_wr] <= r_rd_q;
@@ -614,8 +680,10 @@ module mc_rec_wr_cam
             r_pr_row     <= '0;
             r_walloc     <= '0;
             r_wfill      <= '0;
-            r_whead      <= '0;
-            r_sdone      <= '0;
+            r_sfree      <= '1;
+            r_fsv        <= 1'b0;
+            r_fslot      <= '0;
+            r_fprev      <= '0;
             r_fbeat      <= '0;
             r_fburst     <= '0;
             r_rq_wr      <= '0;
@@ -644,6 +712,7 @@ module mc_rec_wr_cam
                 r_lgt2[i]  <= 1'b0;
                 r_lgt3[i]  <= 1'b0;
                 r_wpos[i]  <= '0;
+                r_nslot[i] <= '0;
             end
             for (int q = 0; q < B_Q_DEPTH; q++) begin
                 r_rq_k[q]      <= '0;
@@ -708,11 +777,29 @@ module mc_rec_wr_cam
                 r_fbeat <= w_f_bl ? '0 : (r_fbeat + 1'b1);
                 if (w_f_bl) r_fburst <= w_f_lastb ? '0 : (r_fburst + LW'(1));
             end
-            if (w_adv) begin
-                r_sdone[r_whead[SPTRW-1:0]] <= 1'b0;
-                r_whead <= r_whead + PW'(1);
+            // c22: reserve / free. A reservation takes the lowest free slot
+            // (from flops) when none is reserved or the reserved one fills
+            // this cycle; a drained slot is free from the next cycle. The
+            // two never name the same slot (a slot being drained is held,
+            // so its free bit is 0 this cycle).
+            if (!r_fsv || w_fcomp) begin
+                r_fsv <= w_any_free;
+                if (w_any_free) begin
+                    r_fslot          <= w_pick;
+                    r_sfree[w_pick]  <= 1'b0;
+                end
             end
-            if (w_fetch_last) r_sdone[w_dq_sslot] <= 1'b1;
+            if (w_fetch_last) r_sfree[w_dq_sslot] <= 1'b1;
+            if (w_fcomp) r_fprev <= r_fslot;
+            // the entry's next-burst slot (see the header)
+            for (int i = 0; i < NUM_ENTRIES; i++) begin
+                if (w_commit_v[i]) begin
+                    if (w_stay[i])     r_nslot[i] <= w_nnext;
+                    else if (w_fm1[i]) r_nslot[i] <= r_fslot;
+                end else if (w_fm0[i]) begin
+                    r_nslot[i] <= r_fslot;
+                end
+            end
 
             // ---- B release queue ----------------------------------------------
             if (w_ins_fire) r_aw_open <= !ins_rec_i.last;

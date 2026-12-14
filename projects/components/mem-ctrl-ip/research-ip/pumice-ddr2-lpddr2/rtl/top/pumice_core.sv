@@ -694,6 +694,7 @@ module pumice_core
     logic [PTRW-1:0]           w_wr_commit_slot;
     logic                      w_rd_issue_v, w_rd_issue_rdy;
     logic [PTRW-1:0]           w_rd_issue_slot;
+    logic [NUM_ENTRIES-1:0]    w_rd_opening;     // MC-043 hop bubble
 
     // ---- IFC wr commit-data -> DFI wrdata ; DFI rddata -> IFC rd return ----
     logic                      w_cm_v, w_cm_rdy, w_cm_last;
@@ -872,6 +873,7 @@ module pumice_core
         .rd_sch_blk_i       (w_rd_sch_blk),
         .sch_blk_act_i      (w_sch_blk_act),
         .sch_blk_chg_i      (w_sch_blk_chg),
+        .rd_opening_i       (w_rd_opening),
         .sch_blk_chg_rd_bank_i (w_sch_blk_chg_rd_bank),
         .sch_blk_chg_wr_bank_i (w_sch_blk_chg_wr_bank),
         .ins_hold_o         (w_ins_hold),
@@ -1177,6 +1179,7 @@ module pumice_core
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),
+        .rd_opening_o       (w_rd_opening),
         .wr_commit_cand_o   (),
         .rd_issue_cand_o    (),
         .cand_bank_o        (w_cand_bank),

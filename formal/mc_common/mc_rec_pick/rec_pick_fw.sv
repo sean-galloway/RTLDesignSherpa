@@ -158,6 +158,7 @@ module rec_pick_fw
         .CLOSE_ON_DRAIN(1'b1), .LA(2), .DUAL_ISSUE(1'b0), .EXACT_REC(1'b1),
         .CAM_LOOKUP(MC_LU_N'(1) << MC_LU_ROW_HIT), .REC_LOCK(1'b1), .HAS_STALL_STATS(1'b0)
     ) u_arb (
+        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk(aclk), .aresetn(aresetn),
         .page_policy_i(page_policy_e'(page_policy_i)), .dual_issue_en_i(1'b0),
         .ap_mode_en_i(ap_mode_en_i), .ap_close_i(ap_close_i), .ap_conflict_only_i(ap_conflict_only_i),
