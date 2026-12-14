@@ -103,6 +103,16 @@ module sdpram_core #(
     //     28,696, Block RAM idle at 2.6%). With USE_WSTRB=0 both branches are
     //     full-word writes and it infers block RAM.
     parameter bit    USE_WSTRB    = 1'b1,
+    // BYTE_WE_BRAM (only with USE_WSTRB = 1): 1 = the byte-write-enable
+    // block-RAM template. The clear is folded INTO the byte-enabled write --
+    // one address mux, all byte enables set and zero data while clearing --
+    // so port A is a single uniform byte-granular write, which Vivado maps to
+    // block RAM with byte write enables. Same behaviour as the default form
+    // (fub_wstrb honoured, clear zeroes the word); only the inference
+    // differs. 0 (default) keeps the original form bit-identical for every
+    // existing user. First user: the ddr2_char harness's debug SRAM and DFI
+    // monitor RAM (memory-controllers MC-044 option A).
+    parameter bit    BYTE_WE_BRAM = 1'b0,
     // Depth of the per-direction burst command queues (and the B response
     // queue). 2 is the smallest value that makes a burst boundary free:
     // one burst active, one waiting. Deeper adds outstanding coverage at
@@ -489,10 +499,19 @@ module sdpram_core #(
     )
 
     // ---------------------------------------------------------------
-    // BRAM -- inferred dual-port.
+    // BRAM -- inferred dual-port. BYTE_WE_BRAM asks for block RAM outright
+    // (the byte-write template below maps to it); otherwise auto.
     // ---------------------------------------------------------------
+    localparam bit BRAM_BWE = USE_WSTRB && BYTE_WE_BRAM;
+    // r_mem stays at module scope (testbench backdoors read u_core.r_mem);
+    // r_mem_bwe is the BYTE_WE_BRAM array. Only one of the two is ever
+    // written, so synthesis removes the other.
     (* ram_style = "auto" *)
-    logic [DATA_WIDTH-1:0] r_mem [MEM_DEPTH];
+    logic [DATA_WIDTH-1:0] r_mem     [MEM_DEPTH];
+    (* ram_style = "block" *)
+    logic [DATA_WIDTH-1:0] r_mem_bwe [MEM_DEPTH];
+    logic [DATA_WIDTH-1:0] r_bram_rdata;
+    wire  [MEM_AW-1:0]     read_bram_addr = r_rd_addr[ADDR_LSB +: MEM_AW];
 
     // Port A: clear FSM owns port while w_clearing, else byte-enabled
     // write at the active burst's r_wr_addr. The WIDTHTRUNC lint-off
@@ -502,37 +521,50 @@ module sdpram_core #(
     // every index that reaches the array is provably in [0,MEM_DEPTH-1]
     // by tracker construction.
     /* verilator lint_off WIDTHTRUNC */
-    if (USE_WSTRB) begin : g_wstrb
+    if (BRAM_BWE) begin : g_bwe
+        // Port A: one address, one byte-enable vector, one datum. While
+        // clearing every byte is enabled and the datum is zero.
+        wire [MEM_AW-1:0] w_pa_addr = w_clearing ? r_clear_addr : write_bram_addr;
+        wire [STRB_W-1:0] w_pa_be   = w_clearing ? {STRB_W{1'b1}} :
+                                      ((write_fire && write_addr_in_range) ? fub_wstrb : '0);
+        wire [DATA_WIDTH-1:0] w_pa_din = w_clearing ? '0 : fub_wdata;
         always_ff @(posedge aclk) begin
-            if (w_clearing) begin
-                r_mem[r_clear_addr] <= '0;
-            end else if (write_fire && write_addr_in_range) begin
-                for (int b = 0; b < STRB_W; b++) begin
-                    if (fub_wstrb[b]) begin
-                        r_mem[write_bram_addr][8*b +: 8] <= fub_wdata[8*b +: 8];
+            for (int b = 0; b < STRB_W; b++) begin
+                if (w_pa_be[b]) r_mem_bwe[w_pa_addr][8*b +: 8] <= w_pa_din[8*b +: 8];
+            end
+        end
+        // Port B: 1-cycle read latency at the active burst's r_rd_addr.
+        always_ff @(posedge aclk) begin
+            if (read_issue) r_bram_rdata <= r_mem_bwe[read_bram_addr];
+        end
+    end else begin : g_legacy
+        if (USE_WSTRB) begin : g_wstrb
+            always_ff @(posedge aclk) begin
+                if (w_clearing) begin
+                    r_mem[r_clear_addr] <= '0;
+                end else if (write_fire && write_addr_in_range) begin
+                    for (int b = 0; b < STRB_W; b++) begin
+                        if (fub_wstrb[b]) begin
+                            r_mem[write_bram_addr][8*b +: 8] <= fub_wdata[8*b +: 8];
+                        end
                     end
                 end
             end
-        end
-    end else begin : g_fullword
-        // Single write port, one address mux, one full-word datum: the shape
-        // block-RAM inference expects. fub_wstrb is ignored by construction.
-        always_ff @(posedge aclk) begin
-            if (w_clearing || (write_fire && write_addr_in_range)) begin
-                r_mem[w_clearing ? r_clear_addr : write_bram_addr] <=
-                    w_clearing ? '0 : fub_wdata;
+        end else begin : g_fullword
+            // Single write port, one address mux, one full-word datum: the shape
+            // block-RAM inference expects. fub_wstrb is ignored by construction.
+            always_ff @(posedge aclk) begin
+                if (w_clearing || (write_fire && write_addr_in_range)) begin
+                    r_mem[w_clearing ? r_clear_addr : write_bram_addr] <=
+                        w_clearing ? '0 : fub_wdata;
+                end
             end
         end
-    end
-    /* verilator lint_on WIDTHTRUNC */
-
-    // Port B: 1-cycle read latency at the active burst's r_rd_addr.
-    wire [MEM_AW-1:0] read_bram_addr = r_rd_addr[ADDR_LSB +: MEM_AW];
-    logic [DATA_WIDTH-1:0] r_bram_rdata;
-    /* verilator lint_off WIDTHTRUNC */
-    always_ff @(posedge aclk) begin
-        if (read_issue) begin
-            r_bram_rdata <= r_mem[read_bram_addr];
+        // Port B: 1-cycle read latency at the active burst's r_rd_addr.
+        always_ff @(posedge aclk) begin
+            if (read_issue) begin
+                r_bram_rdata <= r_mem[read_bram_addr];
+            end
         end
     end
     /* verilator lint_on WIDTHTRUNC */

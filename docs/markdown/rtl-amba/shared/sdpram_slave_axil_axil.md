@@ -69,6 +69,7 @@ Sometimes you just need a lightweight memory shared between two AXIL agents — 
 | SKID_DEPTH_AR | int | 2 | Read-address skid depth |
 | SKID_DEPTH_R | int | 4 | Read-data skid depth |
 | `USE_WSTRB` | bit | `1'b1` | Honour WSTRB byte enables on writes. 0 = every write commits the full word. |
+| `BYTE_WE_BRAM` | bit | `1'b0` | With `USE_WSTRB` = 1: 1 = the byte-write-enable block-RAM template in `sdpram_core` (the clear folded into one byte-enabled write port). Same behaviour; the array maps to block RAM instead of distributed RAM (a 256 x 64 instance: 1,248 LUT / 712 LUTRAM to 425 LUT / 24 LUTRAM + 1 BRAM, Vivado OOC). 0 keeps the original form. |
 
 **Derived localparams:** `STRB_W = DATA_WIDTH/8`, `FUB_AWSIZE_DEFAULT = $clog2(STRB_W)` (the `awsize`/`arsize` fed to the core), `CORE_ID_WIDTH = 1` (a 1-bit zero ID carried through the core for typing only — AXIL has no transaction ID).
 

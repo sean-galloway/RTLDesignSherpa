@@ -66,15 +66,19 @@ def generate_sdpram_axil_axil_params():
     """
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
     if reg_level == 'GATE':
-        return [('gate', 64, 64, 1)]
-    return [('gate', 64, 64, 1), ('func', 64, 64, 1), ('full', 32, 64, 1),
+        return [('gate', 64, 64, 1, 0)]
+    return [('gate', 64, 64, 1, 0), ('func', 64, 64, 1, 0), ('full', 32, 64, 1, 0),
             # the previously-unbuilt branch
-            ('func', 64, 64, 0)]
+            ('func', 64, 64, 0, 0),
+            # BYTE_WE_BRAM: the byte-write block-RAM template, same behaviour
+            # as USE_WSTRB=1 (memory-controllers MC-044 option A)
+            ('func', 64, 64, 1, 1), ('full', 32, 64, 1, 1)]
 
 
-@pytest.mark.parametrize("test_level,data_width,mem_depth,use_wstrb",
+@pytest.mark.parametrize("test_level,data_width,mem_depth,use_wstrb,byte_we_bram",
                          generate_sdpram_axil_axil_params())
-def test_sdpram_slave_axil_axil(request, test_level, data_width, mem_depth, use_wstrb):
+def test_sdpram_slave_axil_axil(request, test_level, data_width, mem_depth, use_wstrb,
+                                byte_we_bram):
     """Pytest wrapper -- exercises sdpram_slave_axil_axil (AXIL wr / AXIL rd)."""
     worker_id = os.environ.get('PYTEST_XDIST_WORKER', 'gw0')
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
@@ -86,7 +90,7 @@ def test_sdpram_slave_axil_axil(request, test_level, data_width, mem_depth, use_
     # silently reuse the first build -- a different RTL configuration
     # reporting a pass it never simulated.
     tag = (f"{worker_id}_{dut_name}_dw{data_width}_d{mem_depth}"
-           f"_ws{use_wstrb}_{test_level}_{reg_level}")
+           f"_ws{use_wstrb}_bwe{byte_we_bram}_{test_level}_{reg_level}")
     log_path = os.path.join(log_dir, f'test_{tag}.log')
     sim_build = sim_build_path(tests_dir, f'test_{tag}')
     os.makedirs(sim_build, exist_ok=True)
@@ -102,6 +106,7 @@ def test_sdpram_slave_axil_axil(request, test_level, data_width, mem_depth, use_
         "DATA_WIDTH": data_width,
         "MEM_DEPTH":  mem_depth,
         "USE_WSTRB":  use_wstrb,
+        "BYTE_WE_BRAM": byte_we_bram,
     }
 
     extra_env = {

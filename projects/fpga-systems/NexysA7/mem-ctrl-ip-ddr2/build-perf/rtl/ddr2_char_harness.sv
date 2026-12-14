@@ -617,7 +617,10 @@ module ddr2_char_harness
     sdpram_slave_axil_axil #(
         .ADDR_WIDTH (32),
         .DATA_WIDTH (64),
-        .MEM_DEPTH  (DEBUG_SRAM_WORDS / 2)   // 32b->64b halves entries
+        .MEM_DEPTH  (DEBUG_SRAM_WORDS / 2),  // 32b->64b halves entries
+        // block RAM, not LUTRAM (MC-044 option A): the byte-write template,
+        // same behaviour; ~820 LUT back on the routed build
+        .BYTE_WE_BRAM (1'b1)
     ) u_debug_sram (
         .aclk(aclk), .aresetn(unit_aresetn),
         .s_axil_awaddr (s2_awaddr), .s_axil_awprot(s2_awprot),
@@ -663,7 +666,8 @@ module ddr2_char_harness
     sdpram_slave_axil_axil #(
         .ADDR_WIDTH (32),
         .DATA_WIDTH (32),
-        .MEM_DEPTH  (DFI_MON_RAM_WORDS)
+        .MEM_DEPTH  (DFI_MON_RAM_WORDS),
+        .BYTE_WE_BRAM (1'b1)                 // block RAM (MC-044 option A)
     ) u_dfi_mon_ram (
         .aclk(aclk), .aresetn(unit_aresetn),
         .s_axil_awaddr (s3_awaddr), .s_axil_awprot(s3_awprot),

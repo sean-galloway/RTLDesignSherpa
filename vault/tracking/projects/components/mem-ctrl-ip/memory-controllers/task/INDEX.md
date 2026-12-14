@@ -4,18 +4,22 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 8 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 7 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 32 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 2 | parked pending a named condition |
 
+## Active
+
+- **MC-044** -- AXI4-plane aggregation CAM in front of the record store: gathers
+  consecutive same-id sub-burst AXI reads and writes into one DRAM burst
+  (depth 4 per direction, a PRD range 2-8). Ruled 2026-12-14: gate = a BL8 pumice
+  board build, BL4 SKU unchanged. Design: common-ip/docs/mc_agg_cam.md.
+  [active/MC-044.md](active/MC-044.md).
+
 ## Open
 
-- **MC-044** -- AXI4-plane aggregation CAM: about 8 entries per direction, the
-  record-CAM structure scaled down, gathers sub-burst AXI reads and writes
-  (half today, 1/4 and 1/8 later) into full DRAM transfers; entries age and
-  are evicted to the storage plane at 0. Waits on MC-043. [open/MC-044.md](open/MC-044.md).
 - **MC-043** -- record store: one CAM record per AR and per AW, no splitting
   in the AXI plane, reads and writes; not a parameter (every controller moves
   once pumice proves it). Waiting on pumice TASK-063 round 10 (`NUM_ENTRIES`
