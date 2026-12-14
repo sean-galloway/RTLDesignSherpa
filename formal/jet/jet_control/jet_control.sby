@@ -33,9 +33,19 @@ cover_ku
 # only along the pinned witness's prefix and its extensions to step 79,
 # not for every trace from reset. ap_replay_shape (default build) checks
 # the replay itself on every trace to the prove's depth.
-# These runs used the RTL as committed at 2a3a8cc38, before jet BUG-013;
-# the flat in this commit carries BUG-013 and is rechecked at its formal stage.
+# These runs used the RTL as committed at 2a3a8cc38, before jet BUG-013.
 # --- BUG-010 rerun (end) ---
+# --- BUG-013 recheck (2026-12-13) ---
+# BUG-013 flat; harness adds ap_oversub_own (a SET_OVERSUB stall is the
+# occupant's own: its set holds WAYS claims, or its victim way is claimed or
+# upgrade-blocked) and the shadow-claim flags it shares with ap_no_dup_*.
+#   prove     TIMEOUT, clean through step 60   (depth 64, 6 h box)
+#   prove-live TIMEOUT, clean through step 153 (depth 176, 6 h box)
+#   cover     PASS, all 27 covers reached; live cover PASS, 7 reached
+#   cover_ku  no cp_ku_bad reached through step 79; cp_ku_ack at step 60
+# The replay-window term itself never decides at MSHR_COUNT=WAYS=2; see
+# ../jet_control_m3 for the 3-entry variant.
+# --- BUG-013 recheck (end) ---
 # Safety BMC depth 64: the deepest safety violation path is the
 # claim-vs-upgrade / dup-claim family (an S line must be installed by a
 # real RNSD fill before an upgrade accept can collide with a claim):
@@ -68,7 +78,7 @@ read_verilog -formal -sv jet_control_flat.v
 prove: read -formal -sv formal_jet_control.sv
 cover: read -formal -sv formal_jet_control.sv
 cover_ku: read -formal -sv -DKU_COVER formal_jet_control.sv
-expose jet_control/r_cmt_state jet_control/r_sn_state jet_control/r_sn_src jet_control/r_sn_allb jet_control/r_upgr_valid jet_control/r_upgr_line jet_control/r_upgr_set jet_control/r_upgr_way jet_control/r_upgr_killed jet_control/r_fill_pend jet_control/r_fill_idx jet_control/r_ar_done jet_control/r_claim_vld jet_control/r_fq_undone jet_control/w_src_wb jet_control/w_src_mshr jet_control/w_src_array jet_control/w_sn_ref jet_control/w_sn_deliver jet_control/w_mshr_pre_ar jet_control/r_upgr_seq jet_control/r_upgr_replay jet_control/r_upgr_beat jet_control/r_upgr_be jet_control/r_upgr_wdata
+expose jet_control/r_cmt_state jet_control/r_sn_state jet_control/r_sn_src jet_control/r_sn_allb jet_control/r_upgr_valid jet_control/r_upgr_line jet_control/r_upgr_set jet_control/r_upgr_way jet_control/r_upgr_killed jet_control/r_fill_pend jet_control/r_fill_idx jet_control/r_ar_done jet_control/r_claim_vld jet_control/r_fq_undone jet_control/w_src_wb jet_control/w_src_mshr jet_control/w_src_array jet_control/w_sn_ref jet_control/w_sn_deliver jet_control/w_mshr_pre_ar jet_control/r_upgr_seq jet_control/r_upgr_replay jet_control/r_upgr_beat jet_control/r_upgr_be jet_control/r_upgr_wdata jet_control/r_lk_valid jet_control/w_req_set jet_control/w_victim_claimed jet_control/w_upgr_victim_block
 prep -top formal_jet_control
 # memories -> discrete FFs: the tag model / leaf arrays as SMT arrays grow
 # a store chain per step and collapse solver throughput at depth (the

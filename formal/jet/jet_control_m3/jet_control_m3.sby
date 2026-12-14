@@ -1,0 +1,45 @@
+[tasks]
+cover
+bmc
+
+[options]
+# jet BUG-013 L1 variant (2026-12-13): the jet_control safety harness at
+# MSHR_COUNT=3 / WAYS=2 (-DMSHR3), where a set can be full of claims while
+# an MSHR entry is free.  At the default MSHR_COUNT=WAYS=2 a full set means
+# a full file and MSHR_FULL takes the stall first, so the replay-window
+# stall-reason term never decides there.
+#   cover: cp_m3_set_full_free, cp_b13_window, cp_b13_own_full
+#   bmc:   every safety assertion, ap_oversub_own the target (time-boxed;
+#          the default unit's depth-64 prove already times out at 2 entries)
+# Results (2026-12-13, 4 h box per run):
+#   cover  DONE to step 72: cp_m3_set_full_free step 21, cp_b13_own_full
+#          step 43, cp_b13_window UNREACHED (expected FAIL rc=2)
+#   bmc    TIMEOUT, clean through step 54 (step 55 cut)
+#   pre-fix L1 term (bare mshr_set_full_i), bmc: clean through step 54 --
+#          the mutant is equivalent, not merely unkilled in budget:
+#          claims clear at retire with their entry, the hit decode skips
+#          claimed ways, and w_upgr_victim_block keeps new misses off the
+#          upgrade's way while r_upgr_valid holds (through the replay), so
+#          the upgrade's set never holds WAYS claims during a replay and
+#          set_full on it is impossible.  The BUG-013 L1 change is defensive.
+cover: mode cover
+cover: depth 72
+bmc: mode bmc
+bmc: depth 72
+
+[engines]
+cover: smtbmc boolector
+bmc: smtbmc boolector
+
+[script]
+read_verilog -formal -sv jet_control_m3_flat.v
+read -formal -sv -DMSHR3 formal_jet_control.sv
+expose jet_control/r_cmt_state jet_control/r_sn_state jet_control/r_sn_src jet_control/r_sn_allb jet_control/r_upgr_valid jet_control/r_upgr_line jet_control/r_upgr_set jet_control/r_upgr_way jet_control/r_upgr_killed jet_control/r_fill_pend jet_control/r_fill_idx jet_control/r_ar_done jet_control/r_claim_vld jet_control/r_fq_undone jet_control/w_src_wb jet_control/w_src_mshr jet_control/w_src_array jet_control/w_sn_ref jet_control/w_sn_deliver jet_control/w_mshr_pre_ar jet_control/r_upgr_seq jet_control/r_upgr_replay jet_control/r_upgr_beat jet_control/r_upgr_be jet_control/r_upgr_wdata jet_control/r_lk_valid jet_control/w_req_set jet_control/w_victim_claimed jet_control/w_upgr_victim_block
+prep -top formal_jet_control
+memory_map
+delete t:$print
+
+[files]
+formal_jet_control.sv ../jet_control/formal_jet_control.sv
+jet_control_m3_flat.v
+includes/reset_defs.svh ../../../rtl/amba/includes/reset_defs.svh

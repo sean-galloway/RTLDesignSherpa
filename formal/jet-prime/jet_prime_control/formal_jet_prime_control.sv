@@ -62,6 +62,24 @@
 // presenting cycle is an independent request (stalled requests retry --
 // the J6 story -- and nothing is latched before the accept).
 
+// MSHR geometry: the default build runs MSHR_COUNT=2; -DMSHR3 runs the
+// jet-prime BUG-013 L1 variant (jet_prime_control_m3.sby) at MSHR_COUNT=3,
+// where a set can be full of claims while an entry is free.  The flat is
+// specialized to match (formal/jet-prime/jet_prime_control_m3).
+`ifdef MSHR3
+`define F_MN  3
+`define F_MIW 2
+`define F_SW  3
+`define F_RD  5
+`define F_DONE_MAX 32
+`else
+`define F_MN  2
+`define F_MIW 1
+`define F_SW  2
+`define F_RD  4
+`define F_DONE_MAX 24
+`endif
+
 module formal_jet_prime_control (
     input  logic        clk,
     input  logic        rst_n,
@@ -89,13 +107,13 @@ module formal_jet_prime_control (
     input  logic        fill_accept,
     input  logic        fill_pass_dirty,
     input  logic        fill_beat_valid,
-    input  logic        fill_beat_idx,
+    input  logic [`F_MIW-1:0] fill_beat_idx,
     input  logic [2:0]  fill_beat_num,
     input  logic        fill_done,
-    input  logic        fill_done_idx,
+    input  logic [`F_MIW-1:0] fill_done_idx,
     input  logic [1:0]  fill_done_cls,
     input  logic        fill_ar_done,
-    input  logic        fill_ar_done_idx,
+    input  logic [`F_MIW-1:0] fill_ar_done_idx,
 
     // drain engine (free, fair)
     input  logic        drain_done,
@@ -115,6 +133,10 @@ module formal_jet_prime_control (
     localparam TSW        = 25;
     localparam LINE_W     = 26;
     localparam FILL_BEATS = 8;
+    localparam MN         = `F_MN;    // MSHR entries
+    localparam MIW        = `F_MIW;   // MSHR index width
+    localparam SW         = `F_SW;    // response seq width, $clog2(MN+2)
+    localparam RD         = `F_RD;    // response ring depth, MN+2
 
     // MESI (l1_pkg) and jet class encodings (jet_prime_pkg)
     localparam [2:0] ST_I = 3'b000;
@@ -158,7 +180,7 @@ module formal_jet_prime_control (
     logic        dut_cap_way;
     logic        dut_tag_req;
     logic        dut_cpl_valid;
-    logic [1:0]  dut_cpl_tag;
+    logic [SW-1:0] dut_cpl_tag;
     logic [63:0] dut_cpl_data;
     logic [3:0]  dut_tag_a_set;
     logic        dut_tag_a_wr_en;
@@ -175,17 +197,17 @@ module formal_jet_prime_control (
     logic        dut_alloc_vway;
     logic        dut_alloc_wb_slot;
     logic        dut_alloc_wb_valid;
-    logic [1:0]  dut_alloc_seq;
+    logic [SW-1:0] dut_alloc_seq;
     logic [25:0] dut_lkup_line;
-    logic        dut_cpl_idx;
+    logic [MIW-1:0] dut_cpl_idx;
     logic        dut_mshr_merge;
-    logic        dut_mshr_merge_idx;
-    logic [1:0]  dut_mshr_merge_seq;
+    logic [MIW-1:0] dut_mshr_merge_idx;
+    logic [SW-1:0] dut_mshr_merge_seq;
     logic        dut_mshr_beat;
-    logic        dut_mshr_beat_idx;
+    logic [MIW-1:0] dut_mshr_beat_idx;
     logic [2:0]  dut_mshr_beat_num;
     logic        dut_mshr_retire;
-    logic        dut_mshr_retire_idx;
+    logic [MIW-1:0] dut_mshr_retire_idx;
     logic        dut_wb_cap;
     logic [25:0] dut_wb_cap_line;
     logic        dut_wb_cap_beat;
@@ -195,7 +217,7 @@ module formal_jet_prime_control (
     logic        dut_drain_start;
     logic [25:0] dut_mshr_sn_line;
     logic        dut_mshr_sn_eff;
-    logic        dut_mshr_sn_eff_idx;
+    logic [MIW-1:0] dut_mshr_sn_eff_idx;
     logic [1:0]  dut_mshr_sn_eff_value;
     logic        dut_sn_ready;
     logic        dut_sn_safe;
@@ -206,7 +228,7 @@ module formal_jet_prime_control (
     logic        dut_fill_start;
     logic [31:0] dut_fill_addr;
     logic [1:0]  dut_fill_cls;
-    logic        dut_fill_idx;
+    logic [MIW-1:0] dut_fill_idx;
     logic [3:0]  dut_fill_set;
     logic        dut_fill_way;
     logic        dut_cmt_busy;
@@ -223,9 +245,9 @@ module formal_jet_prime_control (
     logic        obs_upgr_way;
     logic        obs_upgr_killed;
     logic        obs_fill_pend;
-    logic        obs_fill_idx;
-    logic [1:0]  obs_ar_done;
-    logic [1:0]  obs_claim_vld;
+    logic [MIW-1:0] obs_fill_idx;
+    logic [MN-1:0] obs_ar_done;
+    logic [MN-1:0] obs_claim_vld;
     logic [2:0]  obs_fq_cnt;
     logic        obs_src_wb;
     logic        obs_src_mshr;
@@ -233,11 +255,15 @@ module formal_jet_prime_control (
     logic [2:0]  obs_sn_ref;
     logic        obs_sn_deliver;
     logic        obs_mshr_pre_ar;
-    logic [1:0]  obs_upgr_seq;
+    logic [SW-1:0] obs_upgr_seq;
     logic        obs_upgr_replay;
     logic [2:0]  obs_upgr_beat;
     logic [7:0]  obs_upgr_be;
     logic [63:0] obs_upgr_wdata;
+    logic        obs_lk_valid;          // jet BUG-013 L1 (the classify occupant)
+    logic [3:0]  obs_lk_set;
+    logic        obs_victim_claimed;
+    logic        obs_upgr_victim_block;
     logic        dut_dat_wr_en;
     logic [1:0]  dut_dat_wr_way;
     logic [6:0]  dut_dat_wr_addr;
@@ -248,23 +274,23 @@ module formal_jet_prime_control (
     // Leaf wiring
     // ------------------------------------------------------------------
     logic        mshr_alloc_gnt;
-    logic        mshr_alloc_idx;
+    logic [MIW-1:0] mshr_alloc_idx;
     logic        mshr_full;
     logic        mshr_set_full;
     logic        mshr_lkup_reg_match;
-    logic        mshr_lkup_reg_match_idx;
+    logic [MIW-1:0] mshr_lkup_reg_match_idx;
     logic [1:0]  mshr_lkup_reg_match_cls;
     logic        mshr_sn_match;
-    logic        mshr_sn_match_idx;
+    logic [MIW-1:0] mshr_sn_match_idx;
     logic [7:0]  mshr_sn_beats;
     logic        mshr_sn_install;
     logic [25:0] mshr_cpl_line;
     logic [1:0]  mshr_cpl_pend_eff;
-    logic [3:0]  mshr_cpl_merge_seqs;
-    logic [1:0]  mshr_cpl_merge_count;
+    logic [MN*SW-1:0] mshr_cpl_merge_seqs;
+    logic [MIW:0] mshr_cpl_merge_count;
     logic        mshr_ev_alloc;    // leaf event taps: the TRUE alloc/retire
     logic        mshr_ev_retire;
-    logic        mshr_ev_retire_idx;
+    logic [MIW-1:0] mshr_ev_retire_idx;
 
     logic        wb_cap_gnt;
     logic [31:0] wb_drain_addr;
@@ -282,7 +308,7 @@ module formal_jet_prime_control (
     logic        wb_sn_bresp_cycle;
 
     logic        seq_tag_gnt;
-    logic [1:0]  seq_tag;
+    logic [SW-1:0] seq_tag;
 
     // ------------------------------------------------------------------
     // Abstract tag-array model (exact at 16x2): reset to Invalid (the D-3
@@ -486,18 +512,22 @@ module formal_jet_prime_control (
         .r_upgr_replay           (obs_upgr_replay),
         .r_upgr_beat             (obs_upgr_beat),
         .r_upgr_be               (obs_upgr_be),
-        .r_upgr_wdata            (obs_upgr_wdata)
+        .r_upgr_wdata            (obs_upgr_wdata),
+        .r_lk_valid              (obs_lk_valid),
+        .w_req_set               (obs_lk_set),
+        .w_victim_claimed        (obs_victim_claimed),
+        .w_upgr_victim_block     (obs_upgr_victim_block)
     );
 
     // ------------------------------------------------------------------
     // Real leaf blocks (the control layer's handshake partners)
     // ------------------------------------------------------------------
     jet_prime_mshr #(
-        .MSHR_COUNT   (2),
+        .MSHR_COUNT   (MN),
         .SETS         (SETS),
         .WAYS         (WAYS),
         .LINE_W       (LINE_W),
-        .SEQ_W        (2),
+        .SEQ_W        (SW),
         .VICTIM_DEPTH (2)
     ) mshr (
         .clk                 (clk),
@@ -594,9 +624,9 @@ module formal_jet_prime_control (
     );
 
     jet_prime_rsp_seq #(
-        .RSP_DEPTH (4),
+        .RSP_DEPTH (RD),
         .BUS_WIDTH (64),
-        .SEQ_W     (2)
+        .SEQ_W     (SW)
     ) rsp (
         .clk        (clk),
         .rst_n      (rst_n),
@@ -626,20 +656,25 @@ module formal_jet_prime_control (
     // ------------------------------------------------------------------
     // Fill-engine model (jet_prime_fill behind jet_prime_coh_core's launch
     // gate: several fills in flight, one read ID per entry, completion in
-    // any order; A-fill-* in the header table).  Slots 0/1 are the two
-    // MSHR entries, slot 2 the no-data CLEAN_UNIQUE upgrade.
+    // any order; A-fill-* in the header table).  Slots 0..MN-1 are the
+    // MSHR entries, slot MN the no-data CLEAN_UNIQUE upgrade.
     // ------------------------------------------------------------------
-    localparam SL_CU = 2'd2;
-    reg [2:0]  r_sl_busy;          // accepted, not done
-    reg [2:0]  r_sl_ar;            // memory-side AR handshake seen
-    reg [1:0]  r_sl_cls  [3];
-    reg [3:0]  r_sl_beats [3];     // beats presented so far
-    reg [4:0]  r_sl_age  [3];      // cycles since the accept (saturating)
+    localparam NSL      = MN + 1;
+    localparam [1:0] SL_CU = MN;
+    // the done bound: the slots' bursts share one beat stream (8 per data
+    // fill plus the CU's, plus the AR waits): 24 at two entries, 32 at three
+    localparam DONE_MAX = `F_DONE_MAX;
+    reg [NSL-1:0] r_sl_busy;       // accepted, not done
+    reg [NSL-1:0] r_sl_ar;         // memory-side AR handshake seen
+    reg [1:0]  r_sl_cls  [NSL];
+    reg [3:0]  r_sl_beats [NSL];   // beats presented so far
+    reg [5:0]  r_sl_age  [NSL];    // cycles since the accept (saturating)
 
-    wire [1:0] w_launch_sl = (dut_fill_cls == CLS_CU) ? SL_CU
-                                                      : {1'b0, dut_fill_idx};
-    wire [1:0] w_done_sl   = (fill_done_cls == CLS_CU) ? SL_CU
-                                                       : {1'b0, fill_done_idx};
+    wire [1:0] w_fill_idx_sl = dut_fill_idx;      // zero-extended
+    wire [1:0] w_done_idx_sl = fill_done_idx;
+    wire [1:0] w_ar_idx_sl   = fill_ar_done_idx;
+    wire [1:0] w_launch_sl = (dut_fill_cls == CLS_CU) ? SL_CU : w_fill_idx_sl;
+    wire [1:0] w_done_sl   = (fill_done_cls == CLS_CU) ? SL_CU : w_done_idx_sl;
     // the launch: accepted combinationally the cycle it is presented
     // (TASK-001 step 5: no launch gate -- the engine's AR register and
     // FILL_INFLIGHT room never hold a launch in this environment, a fast
@@ -649,10 +684,10 @@ module formal_jet_prime_control (
     // models that hold by entry (r_cap_sl, the dirty-victim alloc's
     // index, held while dut_cap_busy).
     wire w_eng_acceptable = dut_fill_start;
-    reg  r_cap_sl;
+    reg  [MIW-1:0] r_cap_sl;
     always @(posedge clk) begin
         if (!rst_n)
-            r_cap_sl <= 1'b0;
+            r_cap_sl <= '0;
         else if (dut_mshr_alloc && dut_alloc_wb_valid)
             r_cap_sl <= mshr_alloc_idx;
     end
@@ -660,17 +695,17 @@ module formal_jet_prime_control (
     integer sl;
     always @(posedge clk) begin
         if (!rst_n) begin
-            r_sl_busy <= 3'b0;
-            r_sl_ar   <= 3'b0;
-            for (sl = 0; sl < 3; sl = sl + 1) begin
+            r_sl_busy <= '0;
+            r_sl_ar   <= '0;
+            for (sl = 0; sl < NSL; sl = sl + 1) begin
                 r_sl_cls[sl]   <= CLS_RNSD;
                 r_sl_beats[sl] <= 4'd0;
-                r_sl_age[sl]   <= 5'd0;
+                r_sl_age[sl]   <= 6'd0;
             end
         end else begin
-            for (sl = 0; sl < 3; sl = sl + 1) begin
-                if (r_sl_busy[sl] && (r_sl_age[sl] != 5'h1F))
-                    r_sl_age[sl] <= r_sl_age[sl] + 5'd1;
+            for (sl = 0; sl < NSL; sl = sl + 1) begin
+                if (r_sl_busy[sl] && (r_sl_age[sl] != 6'h3F))
+                    r_sl_age[sl] <= r_sl_age[sl] + 6'd1;
             end
             if (fill_beat_valid)
                 r_sl_beats[fill_beat_idx] <= r_sl_beats[fill_beat_idx] + 4'd1;
@@ -683,7 +718,7 @@ module formal_jet_prime_control (
                 r_sl_ar[w_launch_sl]    <= 1'b0;
                 r_sl_cls[w_launch_sl]   <= dut_fill_cls;
                 r_sl_beats[w_launch_sl] <= 4'd0;
-                r_sl_age[w_launch_sl]   <= 5'd0;
+                r_sl_age[w_launch_sl]   <= 6'd0;
             end
         end
     end
@@ -718,27 +753,41 @@ module formal_jet_prime_control (
                            && (fill_beat_idx == fill_done_idx)))));
             // the AR: once per data fill, naming an entry in flight
             as_ar_scope: assume (!fill_ar_done
-                || (r_sl_busy[{1'b0, fill_ar_done_idx}]
-                    && !r_sl_ar[{1'b0, fill_ar_done_idx}]
-                    && (r_sl_cls[{1'b0, fill_ar_done_idx}] != CLS_CU)));
-            // fairness per slot: the AR within 4 cycles of the accept, the
-            // done within 24 (three fills' bursts share one beat stream:
-            // 8 + 8 + the CU's beat, plus the AR waits)
-            as_ar_fair0: assume (!r_sl_busy[0] || r_sl_ar[0]
-                || (r_sl_age[0] < 5'd4)
-                || (fill_ar_done && (fill_ar_done_idx == 1'b0)));
-            as_ar_fair1: assume (!r_sl_busy[1] || r_sl_ar[1]
-                || (r_sl_age[1] < 5'd4)
-                || (fill_ar_done && (fill_ar_done_idx == 1'b1)));
-            as_done_fair0: assume (!r_sl_busy[0] || (r_sl_age[0] < 5'd24)
-                || (fill_done && (w_done_sl == 2'd0)));
-            as_done_fair1: assume (!r_sl_busy[1] || (r_sl_age[1] < 5'd24)
-                || (fill_done && (w_done_sl == 2'd1)));
-            as_done_fair2: assume (!r_sl_busy[2] || (r_sl_age[2] < 5'd24)
-                || (fill_done && (w_done_sl == SL_CU)));
+                || (r_sl_busy[w_ar_idx_sl]
+                    && !r_sl_ar[w_ar_idx_sl]
+                    && (r_sl_cls[w_ar_idx_sl] != CLS_CU)));
+            // fairness per slot (as_fill_fair, below): the AR within 4
+            // cycles of the accept, the done within DONE_MAX
             // PassDirty is only meaningful for an RNSD done
             as_pd_scope: assume (!(fill_done && fill_pass_dirty)
                                  || (fill_done_cls == CLS_RNSD));
+        end
+    end
+
+    // fairness per slot: the AR within 4 cycles of the accept (data
+    // slots), the done within DONE_MAX (every slot, the CU's included).
+    // Spelled out per slot: yosys does not scope labels in a generate loop.
+    always @(posedge clk) begin
+        if (rst_n) begin
+            as_ar_fair0: assume (!r_sl_busy[0] || r_sl_ar[0]
+                || (r_sl_age[0] < 6'd4)
+                || (fill_ar_done && (w_ar_idx_sl == 2'd0)));
+            as_ar_fair1: assume (!r_sl_busy[1] || r_sl_ar[1]
+                || (r_sl_age[1] < 6'd4)
+                || (fill_ar_done && (w_ar_idx_sl == 2'd1)));
+            as_done_fair0: assume (!r_sl_busy[0] || (r_sl_age[0] < DONE_MAX)
+                || (fill_done && (w_done_sl == 2'd0)));
+            as_done_fair1: assume (!r_sl_busy[1] || (r_sl_age[1] < DONE_MAX)
+                || (fill_done && (w_done_sl == 2'd1)));
+            as_done_fair2: assume (!r_sl_busy[2] || (r_sl_age[2] < DONE_MAX)
+                || (fill_done && (w_done_sl == 2'd2)));
+`ifdef MSHR3
+            as_ar_fair2: assume (!r_sl_busy[2] || r_sl_ar[2]
+                || (r_sl_age[2] < 6'd4)
+                || (fill_ar_done && (w_ar_idx_sl == 2'd2)));
+            as_done_fair3: assume (!r_sl_busy[3] || (r_sl_age[3] < DONE_MAX)
+                || (fill_done && (w_done_sl == 2'd3)));
+`endif
         end
     end
 
@@ -820,13 +869,13 @@ module formal_jet_prime_control (
     // own event taps (so the shadow is exactly the leaf's state).  An
     // entry's way claim lives precisely from its alloc to its retire.
     // ------------------------------------------------------------------
-    reg [1:0]  sh_vld;
-    reg [25:0] sh_line [0:1];
-    reg [3:0]  sh_cset [0:1];
-    reg        sh_cway [0:1];
+    reg [MN-1:0] sh_vld;
+    reg [25:0] sh_line [0:MN-1];
+    reg [3:0]  sh_cset [0:MN-1];
+    reg        sh_cway [0:MN-1];
     always @(posedge clk) begin
         if (!rst_n) begin
-            sh_vld <= 2'b00;
+            sh_vld <= '0;
         end else begin
             if (mshr_ev_alloc) begin
                 sh_vld[mshr_alloc_idx]  <= 1'b1;
@@ -836,6 +885,33 @@ module formal_jet_prime_control (
             end
             if (mshr_ev_retire) begin
                 sh_vld[mshr_ev_retire_idx] <= 1'b0;
+            end
+        end
+    end
+
+    // pairwise shadow checks over the MN entries (S3 / S4) and the claim
+    // count of the classify occupant's own set (jet BUG-013 L1)
+    reg f_dup_line, f_dup_claim, f_upgr_claimed;
+    reg [MIW:0] f_own_claims;
+    integer sa, sb;
+    always @(*) begin
+        f_dup_line     = 1'b0;
+        f_dup_claim    = 1'b0;
+        f_upgr_claimed = 1'b0;
+        f_own_claims   = '0;
+        for (sa = 0; sa < MN; sa = sa + 1) begin
+            if (sh_vld[sa] && (sh_cset[sa] == obs_upgr_set)
+                    && (sh_cway[sa] == obs_upgr_way))
+                f_upgr_claimed = 1'b1;
+            if (sh_vld[sa] && (sh_cset[sa] == obs_lk_set))
+                f_own_claims = f_own_claims + 1'b1;
+            for (sb = sa + 1; sb < MN; sb = sb + 1) begin
+                if (sh_vld[sa] && sh_vld[sb]) begin
+                    if (sh_line[sa] == sh_line[sb])
+                        f_dup_line = 1'b1;
+                    if ((sh_cset[sa] == sh_cset[sb]) && (sh_cway[sa] == sh_cway[sb]))
+                        f_dup_claim = 1'b1;
+                end
             end
         end
     end
@@ -892,10 +968,18 @@ module formal_jet_prime_control (
     // a way claimed by a live entry of the snoop set holds a doomed
     // victim's stale tag: it never answers, and a live copy of the same
     // line in the other way does (jet-prime BUG-006)
-    wire f_c0 = (sh_vld[0] && (sh_cset[0] == f_sn_set) && (sh_cway[0] == 1'b0))
-                || (sh_vld[1] && (sh_cset[1] == f_sn_set) && (sh_cway[1] == 1'b0));
-    wire f_c1 = (sh_vld[0] && (sh_cset[0] == f_sn_set) && (sh_cway[0] == 1'b1))
-                || (sh_vld[1] && (sh_cset[1] == f_sn_set) && (sh_cway[1] == 1'b1));
+    reg f_c0, f_c1;
+    integer ci;
+    always @(*) begin
+        f_c0 = 1'b0;
+        f_c1 = 1'b0;
+        for (ci = 0; ci < MN; ci = ci + 1) begin
+            if (sh_vld[ci] && (sh_cset[ci] == f_sn_set)) begin
+                if (sh_cway[ci] == 1'b0) f_c0 = 1'b1;
+                else                     f_c1 = 1'b1;
+            end
+        end
+    end
     wire f_h0 = !f_c0 && (f_ts0[24:3] == f_sn_tag)
                 && ((f_ts0[2:0] == ST_S) || (f_ts0[2:0] == ST_E)
                     || (f_ts0[2:0] == ST_M));
@@ -939,14 +1023,15 @@ module formal_jet_prime_control (
     localparam [2:0] SN_RO = 3'b001;
     localparam [2:0] SN_CS = 3'b011;
 
-    reg [1:0] sh_pend [0:1];
+    reg [1:0] sh_pend [0:MN-1];
     reg [2:0] sh_gnt_type;
-    reg       sh_gnt_idx;
+    reg [MIW-1:0] sh_gnt_idx;
+    integer pi;
     reg       sh_gnt_mshr;
     always @(posedge clk) begin
         if (!rst_n) begin
-            sh_pend[0] <= PEND_NONE;
-            sh_pend[1] <= PEND_NONE;
+            for (pi = 0; pi < MN; pi = pi + 1)
+                sh_pend[pi] <= PEND_NONE;
         end else begin
             // mirror the DUT's same-cycle ordering: the alloc clear wins
             if (dut_mshr_sn_eff)
@@ -1001,11 +1086,15 @@ module formal_jet_prime_control (
     // ------------------------------------------------------------------
     // a fill in flight with a beat landed and no F_DONE yet, on the
     // wanting snoop's own line (IHI0022 C6.2, the as_sn_c6_rack term)
-    wire f_c6_busy =
-        (r_sl_busy[0] && (r_sl_beats[0] != 4'd0) && sh_vld[0]
-         && (sh_line[0] == sn_addr[31:6]))
-        || (r_sl_busy[1] && (r_sl_beats[1] != 4'd0) && sh_vld[1]
-            && (sh_line[1] == sn_addr[31:6]));
+    reg f_c6_busy;
+    integer c6;
+    always @(*) begin
+        f_c6_busy = 1'b0;
+        for (c6 = 0; c6 < MN; c6 = c6 + 1)
+            if (r_sl_busy[c6] && (r_sl_beats[c6] != 4'd0) && sh_vld[c6]
+                    && (sh_line[c6] == sn_addr[31:6]))
+                f_c6_busy = 1'b1;
+    end
 `ifdef KU_COVER
     // declared after the shadow MSHR it reads (f_c6_busy), so it sits
     // here rather than with as_sn_hold / as_sn_stable above
@@ -1040,7 +1129,7 @@ module formal_jet_prime_control (
     end
 `endif
     reg        f_ku_armed;
-    reg [1:0]  f_ku_seq;
+    reg [SW-1:0] f_ku_seq;
     reg [25:0] f_ku_line;
     reg        f_ku_way;
     reg [2:0]  f_ku_beat;
@@ -1073,7 +1162,7 @@ module formal_jet_prime_control (
     always @(posedge clk) begin
         if (!rst_n) begin
             f_ku_armed <= 1'b0;
-            f_ku_seq   <= 2'd0;
+            f_ku_seq   <= '0;
             f_ku_line  <= 26'd0;
             f_ku_way   <= 1'b0;
             f_ku_beat  <= 3'd0;
@@ -1176,18 +1265,11 @@ module formal_jet_prime_control (
                                      || obs_sn_allb);
             // S3: no two valid MSHR entries share a line (merge, never
             // duplicate fetch)
-            ap_no_dup_line: assert (!(sh_vld[0] && sh_vld[1]
-                                      && (sh_line[0] == sh_line[1])));
+            ap_no_dup_line: assert (!f_dup_line);
             // S4: no two in-flight misses in a set claim the same way --
             // and the in-flight upgrade's way is never claimed either
-            ap_no_dup_claim: assert (!(sh_vld[0] && sh_vld[1]
-                                       && (sh_cset[0] == sh_cset[1])
-                                       && (sh_cway[0] == sh_cway[1])));
-            ap_claim_vs_upgr: assert (!(obs_upgr_valid
-                && ((sh_vld[0] && (sh_cset[0] == obs_upgr_set)
-                     && (sh_cway[0] == obs_upgr_way))
-                    || (sh_vld[1] && (sh_cset[1] == obs_upgr_set)
-                        && (sh_cway[1] == obs_upgr_way)))));
+            ap_no_dup_claim: assert (!f_dup_claim);
+            ap_claim_vs_upgr: assert (!(obs_upgr_valid && f_upgr_claimed));
             // the DUT's claim scoreboard tracks the real occupancy
             ap_claim_shadow_eq: assert (obs_claim_vld == sh_vld);
             // integration pins (the RTL's own contract checks, re-proven
@@ -1201,10 +1283,10 @@ module formal_jet_prime_control (
             ap_retire_has_claim: assert (!dut_mshr_retire
                                          || obs_claim_vld[dut_mshr_retire_idx]);
             // a data fill's done names a live entry; the done queue never
-            // overflows (two entries + the upgrade)
+            // overflows (the entries + the upgrade)
             ap_done_has_claim: assert (!fill_done || (fill_done_cls == CLS_CU)
                                        || obs_claim_vld[fill_done_idx]);
-            ap_fq_bounded:     assert (obs_fq_cnt <= 3'd3);
+            ap_fq_bounded:     assert (obs_fq_cnt <= (MN + 1));
             // a held launch names the entry whose claim is live (the fast
             // path presents in the alloc cycle, before the claim registers)
             ap_launch_has_claim: assert (!(dut_fill_start
@@ -1230,6 +1312,7 @@ module formal_jet_prime_control (
         end
     end
 
+`ifndef MSHR3
     // =========================================================================
     // Cover properties -- the Step-2 reachability evidence: every stall
     // class and the composed corner must be REACHABLE at the tiny geometry
@@ -1316,5 +1399,47 @@ module formal_jet_prime_control (
                 && (sn_type == SN_RS));
         end
     end
+`endif
+
+    // =========================================================================
+    // jet BUG-013 L1 (jet-prime has the same code): a SET_OVERSUB stall is the occupant's own.  While a
+    // killed-upgrade replay is pending the MSHR's set probe carries the
+    // replay's set (w_al_set), so the leaf's set_full answers for that set,
+    // not the occupant's.  The spec here is independent of that probe: the
+    // set-full flavor of SET_OVERSUB needs WAYS live claims in the
+    // occupant's OWN set, counted on the shadow MSHR; the other two flavors
+    // (the claimed-victim and upgrade-victim blocks) are read from the DUT.
+    // Reachable only where a set can fill while an entry is free, so the
+    // window cover lives in the MSHR3 build; the assertion runs in both.
+    // =========================================================================
+    always @(posedge clk) begin
+        if (rst_n) begin
+            ap_oversub_own: assert (!(dut_lkup_stall
+                                      && (dut_stall_reason == STALL_SET_OVERSUB))
+                                    || (f_own_claims >= WAYS)
+                                    || obs_victim_claimed
+                                    || obs_upgr_victim_block);
+        end
+    end
+`ifdef MSHR3
+    always @(posedge clk) begin
+        if (rst_n) begin
+            // the geometry itself: a full set with an entry free
+            cp_m3_set_full_free: cover (mshr_set_full && !mshr_full);
+            // the BUG-013 L1 window: a replay pending on a full set, an
+            // entry free, and the classify occupant in another set
+            cp_b13_window: cover (obs_upgr_replay && obs_lk_valid
+                                  && mshr_set_full && !mshr_full
+                                  && (obs_lk_set != obs_upgr_set));
+            // the same window with the occupant's own set full too: the
+            // SET_OVERSUB it reports there is its own
+            cp_b13_own_full: cover (obs_upgr_replay && dut_lkup_stall
+                                    && (dut_stall_reason == STALL_SET_OVERSUB)
+                                    && (f_own_claims >= WAYS)
+                                    && (obs_lk_set != obs_upgr_set));
+        end
+    end
+`endif
 
 endmodule
+
