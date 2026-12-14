@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/jet-mesi-l1 — issues
 
-**Next ID: ISSUE-005** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-006** — never recycle a number, even when its item closed.
 
 An observed problem that is not yet a diagnosed defect or a decided piece of
 work: an anomaly, a risk, an open question. It RESOLVES INTO a bug, a task,
@@ -12,7 +12,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,6 +20,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Open
 
+- **ISSUE-005** -- jet's core observer (GROUP_QUEUE=0) saturates on the Genesys2 jet rig: every dual cell drops events, so the rig's MonBus counts are lower bounds; port jet-prime delta 07? Filed 2026-12-14 from the BUG-014 board A/B. [open/ISSUE-005.md](open/ISSUE-005.md).
 
 ## Active
 
