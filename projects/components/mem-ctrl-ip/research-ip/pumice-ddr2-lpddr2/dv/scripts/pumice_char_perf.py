@@ -254,12 +254,19 @@ def main() -> int:
     ap.add_argument("--compare", default="", help="a previous CSV of this script: print deltas")
     ap.add_argument("--status-s", type=float, default=30.0)
     ap.add_argument("--rm-build", action="store_true", help="delete the model when done")
+    ap.add_argument("--dram-bl", default="4", choices=("4", "8"),
+                    help="DDR2 burst length of the build (4 = the SKU; 8 = the MC-044 gate "
+                         "geometry, one DRAM burst = 2 AXI beats)")
     a = ap.parse_args()
 
     repo = _repo_root()
     rtl_root = os.path.abspath(a.rtl_root or repo)
     tag = a.tag or ("" if rtl_root == os.path.abspath(repo)
                     else "ab_" + hashlib.sha1(rtl_root.encode()).hexdigest()[:8])
+    # a non-SKU elaboration is its own model: never reuse another's build dir
+    geo = (f"bl{a.dram_bl}" if a.dram_bl != "4" else "")
+    if geo and geo not in tag:
+        tag = f"{tag}_{geo}" if tag else geo
     sfx = f"_{tag}" if tag else ""
     build = os.path.join(TESTS, "local_sim_build", f"pumice_char_perf{sfx}")
     run_dir = os.path.join(TESTS, "local_sim_build", f"perf_run{sfx}")
@@ -296,7 +303,8 @@ def main() -> int:
                 PERF_TXN_SCALE=a.txn_scale or "32", PERF_HOST_CLKS_PER_BIT=a.host_clks_per_bit,
                 PERF_PROGRESS=progress, TEST_LEVEL="FUNC",
                 PERF_REF_ALIGN=a.ref_align, PERF_CELL_RESET="0" if a.no_cell_reset else "1",
-                CHAR_THREADS=a.threads, CHAR_CELLS=a.cells)
+                CHAR_THREADS=a.threads, CHAR_CELLS=a.cells,
+                PERF_DRAM_BL=a.dram_bl)
     t0 = time.monotonic()
     print(f"==== pumice char perf: {len(jobs)} jobs, {n_par} parallel, RTL {rtl_root}", flush=True)
     print(f"==== [1/3] compiling the model -> {build}", flush=True)

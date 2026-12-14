@@ -284,6 +284,14 @@ if {[info exists ::env(PUMICE_RD_RET_DEPTH)] && $::env(PUMICE_RD_RET_DEPTH) ne "
     lappend current_defines "PUMICE_RD_RET_DEPTH=$::env(PUMICE_RD_RET_DEPTH)"
     puts "verilog_define: PUMICE_RD_RET_DEPTH=$::env(PUMICE_RD_RET_DEPTH) (reads in flight)"
 }
+# memory-controllers MC-044: env PUMICE_DRAM_BL=8 builds the BL8 gate geometry
+# (one DRAM burst = 2 AXI beats; the SKU is BL4), and PUMICE_AGG_DEPTH=<n>
+# builds the aggregation CAM with n entries per direction (0 / unset = not
+# built, the SKU). Value forms. The host reads both back from the bitstream.
+if {[info exists ::env(PUMICE_DRAM_BL)] && $::env(PUMICE_DRAM_BL) ne ""} {
+    lappend current_defines "PUMICE_DRAM_BL=$::env(PUMICE_DRAM_BL)"
+    puts "verilog_define: PUMICE_DRAM_BL=$::env(PUMICE_DRAM_BL) (DDR2 burst length)"
+}
 # Injectors per direction: env CHAR_NUM_GEN=<n> (4 = the shipped build, 8 =
 # the Micro Architect's load point; eight is 91 percent of the part and misses 75 MHz,
 # pumice TASK-043 / TASK-049). Value form, not a bare flag.

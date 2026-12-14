@@ -449,6 +449,20 @@ class DDR2CharDriver:
             "clk_hz":            self.regs.read("BUILD_CLK_HZ"),
         }
 
+    def dram_burst_bytes(self) -> int:
+        """Bytes in one DRAM burst of this bitstream: BUILD_CONFIG.dram_bl x
+        the device width (8 on the BL4 x16 board; 16 on the memory-controllers
+        MC-044 BL8 build). A harness without the build registers is taken as
+        the board's 8."""
+        try:
+            b = self.build_info()
+            bl, dev = int(b["dram_bl"]), int(b["dram_device_width"])
+            if bl in self._MR0_BL_FIELD and dev in (8, 16):
+                return bl * dev // 8
+        except Exception:                                  # noqa: BLE001
+            pass
+        return 8
+
     _clk_mhz_cache: Optional[float] = None
     _clk_mhz_read: bool = False
 

@@ -250,7 +250,15 @@ module ddr2_char_top #(
     // one BL4 burst = 4 device-words*16b = 64b = 1 host-64b beat -> quantum = 1.
     // BL4 is LiteDRAM's proven DDR2 burst length on this board (litedram
     // common.py:26); MR0 is programmed to match (0x0432) by the host.
+    // `PUMICE_DRAM_BL selects the burst length for a non-SKU build (memory-
+    // controllers MC-044: the BL8 gate build, one DRAM burst = 2 AXI beats);
+    // the host reads it back from BUILD_CONFIG.dram_bl and programs MR0, the
+    // DFI phase and the JEDEC timings to match.
+`ifdef PUMICE_DRAM_BL
+    localparam int DRAM_BL         = `PUMICE_DRAM_BL;
+`else
     localparam int DRAM_BL         = 4;
+`endif
     localparam int BURST_LEN_MULTIPLE = (DRAM_BL * DRAM_DEVICE_WIDTH) / AXI_DATA_WIDTH;
     localparam int DFI_ADDR_BUS_W  = ROW_WIDTH * DFI_RATE;         // 26
     localparam int DFI_BANK_BUS_W  = 3 * DFI_RATE;                 // 6

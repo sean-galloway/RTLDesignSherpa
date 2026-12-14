@@ -191,6 +191,7 @@ areas:
 #      regex `$` as `$$` -- make expands `$|`, `$)` ... before the shell sees it)
 #   make perf PERF_RTL_ROOT=/path/to/other/worktree PERF_TAG=base   (A/B)
 #   make perf PERF_ARGS="--compare csv/pumice_char_perf.csv"
+#   make perf DRAM_BL=8           the MC-044 BL8 gate geometry
 # CSV: perf/csv/pumice_char_perf[_<tag>].csv. Model: perf/local_sim_build/.
 # ------------------------------------------------------------------------------
 PROFILE       ?=
@@ -199,13 +200,14 @@ CELLS         ?=
 PERF_RTL_ROOT ?=
 PERF_TAG      ?=
 PERF_ARGS     ?=
+DRAM_BL       ?=
 
 .PHONY: perf perf-clean
 perf:               ## char perf suite -> perf/csv/pumice_char_perf*.csv
 	@python3 ../scripts/pumice_char_perf.py \
 	    $(if $(PROFILE),--profiles $(PROFILE)) $(if $(CONFIGS),--configs $(CONFIGS)) \
 	    $(if $(CELLS),--cells '$(CELLS)') $(if $(PERF_RTL_ROOT),--rtl-root $(PERF_RTL_ROOT)) \
-	    $(if $(PERF_TAG),--tag $(PERF_TAG)) $(PERF_ARGS)
+	    $(if $(PERF_TAG),--tag $(PERF_TAG)) $(if $(DRAM_BL),--dram-bl $(DRAM_BL)) $(PERF_ARGS)
 
 perf-clean:         ## remove the perf suite's models and run dirs (skips any a live run marks busy)
 	@python3 $(RDS_ROOT)/bin/clean_sim_builds.py perf

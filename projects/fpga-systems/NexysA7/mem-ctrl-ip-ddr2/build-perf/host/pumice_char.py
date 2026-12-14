@@ -1733,11 +1733,11 @@ def measure_half_burst(drv: DDR2CharDriver, sc: Scenario, *,
     aggregation figures -- write merges and column ops per host write --
     ride in the notes and in wr_stats."""
     clk_mhz = resolve_clk_mhz(drv, clk_mhz)
-    beat_bytes = 1 << dc.AXI_SIZE_8
-    burst_bytes = getattr(drv, "burst_len_multiple", 1) * beat_bytes   # one DRAM burst
+    burst_bytes = drv.dram_burst_bytes()        # one DRAM burst, from the bitstream
     half = hbf.half_bytes(burst_bytes)
-    assert (1 << sc.axi_size) == half, (
-        f"{sc.name}: axi_size {sc.axi_size} is not half a {burst_bytes}-byte DRAM burst")
+    # the scenario's axi_size names the BL4 board half (a 4-byte narrow beat);
+    # the walk takes the size from the build's burst (hbf.programs), so a BL8
+    # build issues one 8-byte beat per half (memory-controllers MC-044)
     # the generator count is read off the device (num_gen is only a default):
     # the eight-thread profile was silently a one-thread run before this
     try:

@@ -115,10 +115,16 @@ def programs(fam: str, n_bursts: int, geom, dc, *, burst_bytes: int, threads: in
     # the scenario's gap.
     if os.environ.get("HALF_GAP", "") != "":
         gap = int(os.environ["HALF_GAP"], 0)
-    assert bb <= geom.beat_bytes, ("half-burst families assume one DRAM burst per AXI "
-                                   f"beat (board geometry); burst {bb} B, beat {geom.beat_bytes} B")
+    # A half is one narrow beat while the DRAM burst fits one AXI beat (the
+    # BL4 board geometry), and whole beats once the burst is wider than a beat
+    # (memory-controllers MC-044, the BL8 gate build: a 16-byte burst, a half =
+    # one 8-byte beat).
+    beat = geom.beat_bytes
+    assert half <= beat or half % beat == 0, (
+        f"half burst {half} B is neither inside one {beat}-byte beat nor whole beats")
     assert n_bursts >= (1 << k), f"{fam}: need at least {1 << k} bursts per thread, got {n_bursts}"
-    size = int(math.log2(half))
+    size = int(math.log2(min(half, beat)))
+    blen = max(1, half // beat)
     if id_mode is None:
         mode = (dc.ID_MODE_FIXED if os.environ.get("HALF_ID_FIXED", "0") not in ("", "0")
                 else dc.ID_MODE_COUNTER)
@@ -134,7 +140,7 @@ def programs(fam: str, n_bursts: int, geom, dc, *, burst_bytes: int, threads: in
                         stride_0=bb, wrap_mask_0=0,
                         stride_1=half, wrap_mask_1=0,
                         idx1_shift=k, idx1_bit=True, addr_lfsr=False,
-                        burst_len=1, txn_count=2 * n_bursts, gap=gap, gap_sweep=sweep,
+                        burst_len=blen, txn_count=2 * n_bursts, gap=gap, gap_sweep=sweep,
                         # fixed axis: thread t on id t; rotating: a disjoint
                         # IDS_PER_THREAD base per thread (see the module doc)
                         id_mode=mode,

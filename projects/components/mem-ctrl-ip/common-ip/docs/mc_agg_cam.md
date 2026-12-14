@@ -826,3 +826,34 @@ baseline, P4 the aggregation CAM, P5 verification, P6 the board, P7 formal).
   - the 8 half_burst cells pass their data checks;
   - the sdpram family regression (full) is 14 passed, including the new
     `BYTE_WE_BRAM` cells (partial strobes at 32 and 64 bits).
+
+**P2, the host's timings at the build's burst length** (812b20f92).
+`jedec_timings_for()` now takes `dram_bl` from `BUILD_CONFIG`. A BL8 build
+was previously derived as BL4: tRTP, tWR and tWTR were one MC cycle short,
+and the read auto-precharge closed a cycle early. At BL4 the derivation is
+unchanged (host unit test).
+
+**P3, the BL8 build without aggregation (the gate's baseline).**
+- `PUMICE_DRAM_BL=8 make bitstream` builds BL8 (a define read by
+  `ddr2_char_top`). The host takes the DRAM burst size from the bitstream
+  (`DDR2CharDriver.dram_burst_bytes`). The half-burst walk issues one 8-byte
+  beat per half at BL8 and a 4-byte narrow beat at BL4, unchanged.
+- `make perf DRAM_BL=8` runs the suite at that geometry.
+- Result (measured): **285 cells, 0 mismatches, 0 DRAM-model violations**,
+  which is also P2's proof.
+- Union MB/s per profile, mean (min-max):
+
+  | profile | union MB/s, mean (min-max) |
+  |---|---|
+  | every | 1,042.7 (565.6-1,159.4) |
+  | windows | 979.0 |
+  | concurrent | 511.0 |
+  | multigen | 506.4 |
+  | half_burst | 411.0 (242.4-579.8) |
+  | half_burst8 | 577.5 |
+  | half_threads | 578.0 |
+  | half_gap | 297.9 (141.3-575.8) |
+
+- The gap-0 half cells sit at 290 MB/s per direction. That is one 8-byte
+  half per 2-cycle DRAM burst: the data-bus bound that aggregation lifts
+  (section 1.7).

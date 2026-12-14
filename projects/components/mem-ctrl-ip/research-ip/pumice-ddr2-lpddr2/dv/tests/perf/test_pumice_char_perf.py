@@ -66,6 +66,7 @@ Knobs (the Makefile `perf` target and dv/scripts/pumice_char_perf.py set them):
   PERF_REF_ALIGN    cycles after the controller's REF at which each GO lands
                     (default 16; `off` = no alignment)
   PERF_ID_TRACE     1: record the AW / AR ids each cell put on the bus (slow)
+  PERF_DRAM_BL      4 (the SKU) or 8 (memory-controllers MC-044: the BL8 gate geometry)
   PERF_CELL_RESET   1 (default): soft reset + the same setup before EVERY
                     cell, so a cell does not depend on the cells before it
                     (nor on the job split); 0 = the proxy's carried history
@@ -411,7 +412,7 @@ def test_pumice_char_perf(request):
         "PUMICE_MC_CLK_HZ": str(_FPGA_CLK_HZ),
         # board geometry, read at import by the harness test modules (DFI BFM)
         "TEST_FPGA_CLK_HZ": str(_FPGA_CLK_HZ),
-        "TEST_DFI_RATE": "2", "TEST_DRAM_BL": "4",
+        "TEST_DFI_RATE": "2", "TEST_DRAM_BL": os.environ.get("PERF_DRAM_BL", "4"),
         "TEST_DRAM_BEAT_BYTES": "4", "TEST_DRAM_DEVICE_BYTES": "2",
         "TEST_STRICT_WRITE_TIMING": "0", "TEST_WRITE_LATENCY": "0",
         "TEST_STRICT_READ_TIMING": "0", "TEST_READ_LATENCY": "8",
@@ -420,7 +421,7 @@ def test_pumice_char_perf(request):
     # BANK_PICK, dual issue, pool 16), 4 injectors per direction, board geometry.
     params = {"FPGA_CLK_HZ": str(_FPGA_CLK_HZ), "SCHED_CORE": "1", "DUAL_ISSUE": "1",
               "NUM_GEN": "4", "UART_BAUD": str(_FPGA_CLK_HZ // 4),
-              "DFI_RATE": "2", "DRAM_BL": "4", "DRAM_BEAT_WIDTH": "32",
+              "DFI_RATE": "2", "DRAM_BL": os.environ.get("PERF_DRAM_BL", "4"), "DRAM_BEAT_WIDTH": "32",
               "DRAM_DEVICE_WIDTH": "16"}
     compile_args = [
         "+define+USE_ASYNC_RESET", FIELD_COMBO_VLT, _PUBLIC_VLT,
