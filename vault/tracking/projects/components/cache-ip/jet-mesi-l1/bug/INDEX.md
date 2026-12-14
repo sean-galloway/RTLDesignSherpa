@@ -12,19 +12,19 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
+| [open/](open/) | 1 | accepted, not started |
+| [active/](active/) | 3 | in progress right now |
 | [closed/](closed/) | 10 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-014** ([page](open/BUG-014.md)) — about half of jet's misses produce no MISS monitor packet: the alloc and its same-cycle fill launch share one observer view and the launch wins (P3, observability; jet-prime has the same structure). Filed 2026-12-12 from BUG-013; the observer shape is the Micro Architect's call
 - **BUG-010** ([page](open/BUG-010.md)) — a killed upgrade acknowledges its store and drops it; on the pair rig both racing stores are lost (P1, reproduced in sim). Filed 2026-12-11 from ISSUE-004
 
 ## Active
 
+- **BUG-014** ([page](active/BUG-014.md)) — about half of jet's misses produce no MISS monitor packet: the alloc and its same-cycle fill launch share one observer view and the launch wins (P3, observability; jet-prime has the same structure). Filed 2026-12-12 from BUG-013; option 1 (deferred launch view; alloc and launch views queued) in RTL 2026-12-14, FULL green, every miss shown; board next
 - **BUG-013** ([page](active/BUG-013.md)) — while a killed upgrade's replay is pending, the held request's stall reason reads the replay's set, and the replay is invisible to the monitor (P3, observability; jet-prime has the same code). Filed 2026-12-12 from the BUG-010 review; fixed in RTL, FULL green, boards 1,505 cells identical 2026-12-12; formal 2026-12-13: the L1 window is structurally unreachable (3-entry harness, mutant equivalent), change kept as a defensive guard; awaiting closure
 - **BUG-009** ([page](active/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board bin24 110/110 identical to bin23, formal done; awaiting closure
 

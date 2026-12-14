@@ -1056,9 +1056,9 @@ module jet_prime_coh_core
     // FSM, so the observer's amber-style state-entry taps are fed by a
     // pseudo-state synthesized from the jet events.  Priority order when
     // several events coincide (one state per cycle; the dropped views are
-    // measurement-only): ERROR > INIT > snoop service > commit install
-    // (FILL_END) > fill launch > drain start > alloc (MISS) > write hit >
-    // read hit > IDLE.  Read-only hierarchical taps into u_control follow
+    // measurement-only, except the held alloc / launch views below):
+    // ERROR > INIT > snoop service > commit install (FILL_END) > drain
+    // start > alloc (MISS) > fill launch > write hit > read hit > IDLE.  Read-only hierarchical taps into u_control follow
     // the sanctioned l1_core pattern (the observer drives nothing in the
     // datapath).
     // ------------------------------------------------------------------
@@ -1077,6 +1077,66 @@ module jet_prime_coh_core
                            | (u_control.r_cmt_state == 4'd7); // C_CU_INSTALL
     assign w_sn_active   = (u_control.r_sn_state != 2'd0);
 
+    // The alloc (MISS) and fill-launch (FILL_START) views are queued
+    // (jet BUG-014).  l1_monlite emits on a state ENTRY, so a view that
+    // loses its cycle -- to a higher-priority view, to its partner (an
+    // alloc and its own launch share the alloc cycle), or because the
+    // previous cycle showed the same state (back-to-back events) -- waits
+    // in its queue and is shown on a later cycle instead of being dropped.
+    // An alloc is shown before a coincident launch, so MISS precedes its
+    // FILL_START; within a view the oldest is shown first.  A new event
+    // arriving while its queue is full and nothing is shown is the only
+    // loss (the pair-rig benches require none).  jet-prime launches up to FILL_INFLIGHT
+    // fills, on back-to-back cycles, so the launch queue is that deep.
+    // Observation only: nothing here feeds the datapath.
+    localparam int MON_AQ   = 2;
+    localparam int MON_FQ   = FILL_INFLIGHT;
+    localparam int MON_AQ_W = $clog2(MON_AQ + 1);
+    localparam int MON_FQ_W = $clog2(MON_FQ + 1);
+
+    logic                  w_mon_hi;
+    logic                  w_alloc_pend;
+    logic                  w_fill_pend;
+    logic                  w_show_alloc;
+    logic                  w_show_fill;
+    logic [MON_AQ_W-1:0]   r_mon_aq_cnt;
+    logic [SET_W-1:0]      r_mon_aq_set [MON_AQ];
+    logic [MON_FQ_W-1:0]   r_mon_fq_cnt;
+    logic [ADDR_WIDTH-1:0] r_mon_fq_addr [MON_FQ];
+    logic                  w_mon_aq_full;
+    logic                  w_mon_fq_full;
+    logic                  w_aq_pop;
+    logic                  w_aq_push;
+    logic                  w_fq_pop;
+    logic                  w_fq_push;
+    logic [SET_W-1:0]      w_mon_alloc_set;
+    logic [ADDR_WIDTH-1:0] w_mon_fill_addr;
+    logic [3:0]            r_mon_state_q;     // the view shown last cycle
+
+    assign w_mon_hi      = ctrl_error | ctrl_init_busy | w_sn_active
+                           | w_cmt_install;
+    assign w_mon_aq_full = (r_mon_aq_cnt == MON_AQ_W'(MON_AQ));
+    assign w_mon_fq_full = (r_mon_fq_cnt == MON_FQ_W'(MON_FQ));
+    assign w_alloc_pend  = w_mon_alloc   | (r_mon_aq_cnt != '0);
+    assign w_fill_pend   = w_fill_accept | (r_mon_fq_cnt != '0);
+    assign w_show_alloc  = ~w_mon_hi & ~ctrl_drain_start & w_alloc_pend
+                           & (r_mon_state_q != 4'(AMBER_CTRL_MISS_VICTIM));
+    assign w_show_fill   = ~w_mon_hi & ~ctrl_drain_start & ~w_show_alloc
+                           & w_fill_pend
+                           & (r_mon_state_q != 4'(AMBER_CTRL_MISS_FILL));
+    // the queue head (oldest) is shown first; an empty queue shows the
+    // new event directly
+    assign w_mon_alloc_set = (r_mon_aq_cnt != '0) ? r_mon_aq_set[0]
+                                                  : ctrl_mshr_alloc_set;
+    assign w_mon_fill_addr = (r_mon_fq_cnt != '0) ? r_mon_fq_addr[0]
+                                                  : ctrl_fill_addr;
+    assign w_aq_pop  = w_show_alloc & (r_mon_aq_cnt != '0);
+    assign w_aq_push = w_mon_alloc & ~(w_show_alloc & (r_mon_aq_cnt == '0))
+                       & ~(w_mon_aq_full & ~w_show_alloc);
+    assign w_fq_pop  = w_show_fill & (r_mon_fq_cnt != '0);
+    assign w_fq_push = w_fill_accept & ~(w_show_fill & (r_mon_fq_cnt == '0))
+                       & ~(w_mon_fq_full & ~w_show_fill);
+
     always_comb begin
         if (ctrl_error) begin
             mon_state = 4'(AMBER_CTRL_ERROR);
@@ -1086,12 +1146,12 @@ module jet_prime_coh_core
             mon_state = 4'(AMBER_CTRL_SNOOP);
         end else if (w_cmt_install) begin
             mon_state = 4'(AMBER_CTRL_FILL_WRITE);
-        end else if (w_fill_accept) begin
-            mon_state = 4'(AMBER_CTRL_MISS_FILL);
         end else if (ctrl_drain_start) begin
             mon_state = 4'(AMBER_CTRL_MISS_DRAIN);
-        end else if (w_mon_alloc) begin
+        end else if (w_show_alloc) begin
             mon_state = 4'(AMBER_CTRL_MISS_VICTIM);
+        end else if (w_show_fill) begin
+            mon_state = 4'(AMBER_CTRL_MISS_FILL);
         end else if (ctrl_lkup_hit & lkup_we) begin
             mon_state = 4'(AMBER_CTRL_HIT_WR);
         end else if (ctrl_lkup_hit | ctrl_lkup_upgrade) begin
@@ -1104,13 +1164,47 @@ module jet_prime_coh_core
     assign ctrl_state = mon_state;
 
     // the deferred MISS packet samples tap_miss_set one cycle after the
-    // MISS_VICTIM pseudo-state entry -- hold the alloc set for it
+    // MISS_VICTIM pseudo-state entry -- hold the shown alloc's set for it
     logic [SET_W-1:0] r_mon_miss_set;
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
+            r_mon_state_q  <= 4'(AMBER_CTRL_INIT);
             r_mon_miss_set <= '0;
-        end else if (w_mon_alloc) begin
-            r_mon_miss_set <= ctrl_mshr_alloc_set;
+            r_mon_aq_cnt   <= '0;
+            r_mon_fq_cnt   <= '0;
+            for (int i = 0; i < MON_AQ; i++) begin
+                r_mon_aq_set[i] <= '0;
+            end
+            for (int i = 0; i < MON_FQ; i++) begin
+                r_mon_fq_addr[i] <= '0;
+            end
+        end else begin
+            r_mon_state_q <= mon_state;
+            if (w_show_alloc) begin
+                r_mon_miss_set <= w_mon_alloc_set;
+            end
+            if (w_aq_pop) begin
+                for (int i = 0; i < MON_AQ - 1; i++) begin
+                    r_mon_aq_set[i] <= r_mon_aq_set[i + 1];
+                end
+            end
+            if (w_aq_push) begin
+                r_mon_aq_set[int'(r_mon_aq_cnt) - int'(w_aq_pop)]
+                    <= ctrl_mshr_alloc_set;
+            end
+            r_mon_aq_cnt <= r_mon_aq_cnt + MON_AQ_W'(w_aq_push)
+                            - MON_AQ_W'(w_aq_pop);
+            if (w_fq_pop) begin
+                for (int i = 0; i < MON_FQ - 1; i++) begin
+                    r_mon_fq_addr[i] <= r_mon_fq_addr[i + 1];
+                end
+            end
+            if (w_fq_push) begin
+                r_mon_fq_addr[int'(r_mon_fq_cnt) - int'(w_fq_pop)]
+                    <= ctrl_fill_addr;
+            end
+            r_mon_fq_cnt <= r_mon_fq_cnt + MON_FQ_W'(w_fq_push)
+                            - MON_FQ_W'(w_fq_pop);
         end
     )
 
@@ -1248,7 +1342,7 @@ module jet_prime_coh_core
             r_mt_tag_wr_way       <= mon_tag_wr_way;
             r_mt_tag_wr_new_state <= ctrl_tag_a_wr_tag_state[2:0];
             r_mt_state_old        <= mon_state_old;
-            r_mt_fill_addr        <= ctrl_fill_addr;
+            r_mt_fill_addr        <= w_mon_fill_addr;
             r_mt_drain_done       <= eng_drain_done;
             r_jm_alloc            <= mshr_alloc_ev;
             r_jm_alloc_set        <= mshr_alloc_ev_set;

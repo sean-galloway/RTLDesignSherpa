@@ -116,6 +116,7 @@ SN_IDLE, SN_DATA, SN_EFFECT = 0, 1, 2
 AMBER_STATE_I, AMBER_STATE_S, AMBER_STATE_E, AMBER_STATE_M = 0, 1, 2, 3
 AMBER_CTRL_ERROR = 0xB
 AMBER_CTRL_MISS_VICTIM = 0x5
+AMBER_CTRL_MISS_FILL = 0x7    # l1_pkg amber_ctrl_state_t
 # jet_control stall reasons
 STALL_SET_OVERSUB = 3
 STATE_CODE = {'I': 0, 'S': 1, 'E': 2, 'M': 3}
@@ -283,12 +284,21 @@ class JetPairRigTB(TBBase):
             'kill_pred_bad': 0, 'dt_forwards': 0, 'pass_throughs': 0,
             'absorbs': 0, 'mem_ar': 0, 'wb_bursts': 0, 'upgrades': 0,
             'first_grant': [], 'wb_same_line': 0, 'w_grants': 0,
-            # jet BUG-013 observability: replay allocs and stalls of the
-            # classify occupant held behind a pending replay
-            'replay_miss_shown': 0, 'replay_miss_masked': 0,
+            # jet BUG-013: stalls of the classify occupant held behind a
+            # pending replay
             'replay_win_stalls': 0,
+            # jet BUG-014: the observer's MISS (alloc) and FILL_START
+            # (launch) views, per event and as shown
+            'mon_allocs': 0, 'mon_miss_shown': 0, 'mon_miss_drops': 0,
+            'mon_fills': 0, 'mon_fill_shown': 0, 'mon_fill_drops': 0,
         }
-        self._mon_set_chk = [None, None]
+        # jet BUG-014 reference model of the coh_core view queues: events
+        # in arrival order, popped when shown; the shown view's payload is
+        # checked on the following cycle (it reaches its register then)
+        self._mon_q = [{'alloc': deque(), 'fill': deque(),
+                        'set_chk': None, 'addr_chk': None, 'drops': 0,
+                        'prev_state': None}
+                       for _ in range(2)]
 
         # observation
         self.cyc = 0
@@ -807,35 +817,57 @@ class JetPairRigTB(TBBase):
             self._score(f"accept{c}: unclassified accept "
                         f"(line={line:#x})", 1, 0)
 
-    def _replay_shown_as_miss(self, c, set_idx):
-        """jet BUG-013 L2: the replay alloc is a miss (ReadUnique, no
-        victim) to the observer: the MISS_VICTIM pseudo-state, unless a
-        higher-priority view owns the cycle (the coh_core priority order:
-        error, init, snoop, commit install, fill launch, drain start), and
-        the miss set held for the deferred MISS packet."""
-        co = self._jet(c).u_coh
-        if int(co.mon_state.value) == AMBER_CTRL_MISS_VICTIM:
-            self.stats['replay_miss_shown'] += 1
-            # r_mon_miss_set loads at the next rising edge: compare on the
-            # following cycle's sample, not this one
-            self._mon_set_chk[c] = (set_idx, self.cyc)
-            return
-        masked = (int(co.ctrl_error.value) or int(co.ctrl_init_busy.value)
-                  or int(co.w_sn_active.value) or int(co.w_cmt_install.value)
-                  or int(co.w_fill_accept.value)
-                  or int(co.ctrl_drain_start.value))
-        self._score(f"replay alloc{c} shown as MISS_VICTIM (or masked by "
-                    f"a higher-priority view)", bool(masked), True)
-        if masked:
-            self.stats['replay_miss_masked'] += 1
+    def _mon_views(self, c, co):
+        """jet BUG-014: every alloc (lookup miss or killed-upgrade replay)
+        is shown as a MISS_VICTIM entry and every fill launch as a
+        MISS_FILL entry, in arrival order, with the MISS packet's set and
+        the FILL_START address of the event shown.  A new event arriving
+        while the RTL's view queue is full and nothing is shown is a drop."""
+        q = self._mon_q[c]
+        if q['set_chk'] is not None:
+            self._score(f"mon{c}: MISS set of the shown alloc",
+                        int(co.r_mon_miss_set.value), q['set_chk'])
+            q['set_chk'] = None
+        if q['addr_chk'] is not None:
+            self._score(f"mon{c}: FILL_START addr of the shown launch",
+                        int(co.r_mt_fill_addr.value), q['addr_chk'])
+            q['addr_chk'] = None
+        for kind, name, ev, cnt, full, show, val in (
+                ('alloc', 'miss', co.w_mon_alloc, co.r_mon_aq_cnt,
+                 co.w_mon_aq_full, co.w_show_alloc, co.ctrl_mshr_alloc_set),
+                ('fill', 'fill', co.w_fill_accept, co.r_mon_fq_cnt,
+                 co.w_mon_fq_full, co.w_show_fill, co.ctrl_fill_addr)):
+            # the RTL queue holds exactly the model's unshown events
+            self._score(f"mon{c}: {kind} views queued",
+                        int(cnt.value), len(q[kind]))
+            shown = int(show.value)
+            if int(ev.value):
+                self.stats[f'mon_{kind}s'] += 1
+                if int(full.value) and not shown:
+                    self.stats[f'mon_{name}_drops'] += 1
+                    q['drops'] += 1
+                else:
+                    q[kind].append(int(val.value))
+            if shown:
+                self._score(f"mon{c}: {kind} view shown with one pending",
+                            len(q[kind]) > 0, True)
+                # a shown view is a state ENTRY (l1_monlite emits only on
+                # entry): this cycle shows it, the previous cycle did not
+                st = AMBER_CTRL_MISS_VICTIM if kind == 'alloc' \
+                    else AMBER_CTRL_MISS_FILL
+                self._score(f"mon{c}: {kind} view is a state entry",
+                            (int(co.mon_state.value) == st,
+                             q['prev_state'] != st), (True, True))
+                if q[kind]:
+                    self.stats[f'mon_{name}_shown'] += 1
+                    q['set_chk' if kind == 'alloc' else 'addr_chk'] = \
+                        q[kind].popleft()
+            peak = f'mon_{name}_q_peak'
+            self.stats[peak] = max(self.stats.get(peak, 0), len(q[kind]))
+        q['prev_state'] = int(co.mon_state.value)
 
     def _mon_replay_obs(self, c, a, uc):
-        # the deferred MISS packet's set: loaded at the replay alloc's edge
-        chk = self._mon_set_chk[c]
-        if chk is not None and self.cyc > chk[1]:
-            self._score(f"replay MISS set{c}",
-                        int(a.u_coh.r_mon_miss_set.value), chk[0])
-            self._mon_set_chk[c] = None
+        self._mon_views(c, a.u_coh)
         # L1: while a replay is pending the MSHR's set probe carries the
         # tracker's set.  The occupant may report SET_OVERSUB only for its
         # own set: its victim way blocked/claimed, or the same set as the
@@ -877,7 +909,6 @@ class JetPairRigTB(TBBase):
             slot = {'we': 1, 'beat': u['beat'], 'be': u['be'],
                     'wdata': u['wdata'], 'rsp': u['rsp']}
             side.replays = getattr(side, 'replays', 0) + 1
-            self._replay_shown_as_miss(c, set_idx)
             side.upgr = {'valid': False, 'line': None, 'set': 0, 'way': 0,
                          'killed': False}
             e = {'line': line, 'set': set_idx, 'cls': cls, 'way': way,
@@ -888,13 +919,6 @@ class JetPairRigTB(TBBase):
             side.entry_by_idx[idx] = line
             side.unlaunched.append(e)
             return
-
-        # jet BUG-014 measurement: how often a normal alloc's MISS_VICTIM
-        # view is masked by a higher-priority view (the same-cycle launch)
-        if int(self._jet(c).u_coh.mon_state.value) == AMBER_CTRL_MISS_VICTIM:
-            self.stats['alloc_miss_shown'] = self.stats.get('alloc_miss_shown', 0) + 1
-        else:
-            self.stats['alloc_miss_masked'] = self.stats.get('alloc_miss_masked', 0) + 1
 
         # victim-way parity with the repl engine, then the update-at-alloc
         self._score(f"alloc{c} victim way line={line:#x}", way,
@@ -2473,6 +2497,12 @@ class JetPairRigTB(TBBase):
                         side.upgr['valid'], False)
             self._score(f"quiescent: cache{c} no pending snoop effects",
                         len(side.exp_sn_tagwr), 0)
+            # jet BUG-014: every miss and launch reached the observer
+            q = self._mon_q[c]
+            self._score(f"quiescent: cache{c} observer views drained",
+                        (len(q['alloc']), len(q['fill'])), (0, 0))
+            self._score(f"quiescent: cache{c} observer dropped no view",
+                        q['drops'], 0)
             self._score(f"quiescent: cache{c} no launch backlog",
                         len(side.unlaunched), 0)
 
