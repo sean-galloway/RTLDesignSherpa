@@ -36,7 +36,7 @@ area's counts went wrong on 2026-09-27.
 
 ## What is actually open
 
-**Bug lane: BUG-036 (2026-12-10)**, W data stalls at board geometry on the record store ([bug/open/BUG-036.md](bug/open/BUG-036.md)). Before it, the lane was empty from 2026-11-07: BUG-033, the board read corruption
+**Bug lane: empty since 2026-12-13.** BUG-036 (2026-12-10, W data stalls at board geometry on the record store) closed 2026-12-13: the write B release queue refused inserts; depth now 2 x NUM_ENTRIES ([bug/closed/BUG-036.md](bug/closed/BUG-036.md)). Before it, the lane was empty from 2026-11-07: BUG-033, the board read corruption
 under the fast read release, closed today: a lost release token in the
 scheduler plane (`e91fb524e`), 16 / 16 interleaved board runs clean on the
 fixed bitstream. Before it, BUG-022 (the `ADDR_MAP.bank_lsb` documented bound)

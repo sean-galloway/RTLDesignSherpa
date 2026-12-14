@@ -12,18 +12,15 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 32 | done (kept for history) |
+| [closed/](closed/) | 33 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-036** — OPEN 2026-12-10: W data stalls at board geometry on the
-  record store; `test_pumice_core_perf_write_ceiling` and
-  `test_pumice_core_perf_paging_sweep` fail, unseen because run-all-func
-  skips board geometry. [open/BUG-036.md](open/BUG-036.md).
+None.
 
 ## Active
 
@@ -31,6 +28,11 @@ None.
 
 ## Closed
 
+- **BUG-036** — CLOSED 2026-12-13: board-geometry W stalls on the record store
+  were refused inserts -- the write CAM's B release queue (`B_Q_DEPTH` =
+  NUM_ENTRIES) filled, a B entry outliving its record by the DFI write latency
+  and the B channel; default now 2 x NUM_ENTRIES. Both tests pass, perf 12
+  cells up and none down. [closed/BUG-036.md](closed/BUG-036.md).
 - **BUG-035** — CLOSED 2026-12-03: the DFI DRAM model checked tRP after an
   auto-precharge in whole MC cycles and reported pumice's phase-exact
   `tRP_AP_RD = 1`; the model now checks tRP in CK on a `CkGrid` (DV repo), the

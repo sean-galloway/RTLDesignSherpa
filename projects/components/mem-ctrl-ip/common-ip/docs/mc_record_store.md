@@ -261,8 +261,13 @@ stream. The text below is the c22+ design.)*
   - Each record's completion (`left == 0` and its last burst drained)
     decrements it; the B leaves from the queue head when the count is 0
     *(ruled, Q11: after the drain)*.
-  - `DONE_Q_DEPTH = 4 x NUM_ENTRIES` (`:382`) can shrink to NUM_ENTRIES
-    (16): at most one entry per live AW.
+  - The queue depth (`B_Q_DEPTH`) is 2 x NUM_ENTRIES, not NUM_ENTRIES. "At
+    most one entry per live AW" was wrong: an entry lives from the AW's first
+    insert until the host takes its B, past the record's free by the DFI
+    write latency and the B channel. At NUM_ENTRIES the queue filled on a
+    back-to-back single-burst write stream at board geometry and refused
+    inserts (pumice BUG-036: 105 W-stall cycles on 256 bursts). The
+    per-burst CAM's `DONE_Q_DEPTH` is 4 x NUM_ENTRIES (`mc_wr_data_cam.sv:382`).
 
 ## 4. Head records on records
 

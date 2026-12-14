@@ -75,10 +75,15 @@
 // every record of the AW adds one to k and to cnt; the AW's last record sets
 // closed; a record's completion (the last beat of its last burst consumed by
 // the DFI side) takes one from cnt. The head entry leaves when closed and
-// cnt == 0, carrying k (commit_done_nrec_o). B_Q_DEPTH entries (NUM_ENTRIES
-// by default: at most one per live AW, plus AWs whose B the host has not yet
-// taken); a FIRST record is admitted only with a free entry (the BUG-001
-// rule: the bound is applied at admission, the drain never waits for B).
+// cnt == 0, carrying k (commit_done_nrec_o). B_Q_DEPTH entries; a FIRST
+// record is admitted only with a free entry (the BUG-001 rule: the bound is
+// applied at admission, the drain never waits for B). An entry lives from the
+// AW's first insert until its B is taken -- past the record's free (fetch-last)
+// by the DFI write latency and the B channel -- so it outlives the record:
+// 2 x NUM_ENTRIES by default (pumice BUG-036: at NUM_ENTRIES the queue filled
+// on a back-to-back single-burst write stream at BL_WORDS 1 and refused
+// inserts, 105 W-stall cycles on 256 bursts; the per-burst CAM's release queue
+// is 4 x NUM_ENTRIES).
 //
 // Events (mc_rec_pkg mc_rec_ev_t, for mc_bank_head_records HEAD_EXACT): what
 // the next edge does.
@@ -133,7 +138,7 @@ module mc_rec_wr_cam
     parameter int OLD_AGE              = 0,
     parameter int N_SRAM_SLOTS         = 16,  // burst slots in the pool, power of 2
     parameter int WR_DRAIN_AHEAD       = 2,
-    parameter int B_Q_DEPTH            = NUM_ENTRIES,
+    parameter int B_Q_DEPTH            = 2 * NUM_ENTRIES,   // see the B note above (BUG-036)
 
     // Derived
     parameter int IW    = AXI_ID_WIDTH,
