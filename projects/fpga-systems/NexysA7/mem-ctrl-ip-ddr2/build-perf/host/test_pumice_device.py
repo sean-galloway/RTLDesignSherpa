@@ -150,3 +150,35 @@ def test_granite_regmap_resets_the_direction_register_generic():
     assert int(top["SCHED_DIR_RP"]["wr_starve"]["default"], 16) == 512
     assert int(top["SCHED_DIR_RP"]["wr_burst"]["default"], 16) == 128
     assert top["SCHED_DIR_RP"]["address"] == "0x194"
+
+
+class _GeomDriver:
+    """The three things DDR2CharDriver.jedec_timings_for reads off the board."""
+
+    BOARD_MR0 = 0x0432                       # BL4 / CL3 / tWR3, the board default
+    _MR0_BL_FIELD = {4: 0b010, 8: 0b011}
+
+    def __init__(self, dram_bl: int) -> None:
+        self._bl = dram_bl
+
+    def build_info(self) -> dict:
+        return {"dfi_rate": 2, "dram_bl": self._bl}
+
+    def get_dfi_phase(self) -> tuple:
+        return (0, 0, 1)
+
+
+def test_jedec_timings_follow_the_build_burst_length():
+    """memory-controllers MC-044: the derivation takes BL from BUILD_CONFIG.dram_bl. A BL8 build was derived
+    as BL4 (the function's default), its tRTP one cycle short, so the read self-close fired a cycle early (271
+    tRP violations in the DRAM model). BL4 must derive exactly what the default did."""
+    import ddr2_char as dc
+    kw = dict(t_rddata_en=4, rddata_delay=0, t_phy_wrlat=0)
+    bl4 = dc.DDR2CharDriver.jedec_timings_for(_GeomDriver(4), 75e6, **kw)
+    assert bl4 == pd.ddr2_timings_mc_cycles(75e6, ck_per_mc=2, cl=3, rd_phase=0, wr_phase=0,
+                                            row_phase=1, phase_exact=True, **kw)
+    bl8 = dc.DDR2CharDriver.jedec_timings_for(_GeomDriver(8), 75e6, **kw)
+    assert bl8 == pd.ddr2_timings_mc_cycles(75e6, ck_per_mc=2, cl=3, rd_phase=0, wr_phase=0,
+                                            row_phase=1, phase_exact=True, dram_bl=8, **kw)
+    # the BL/2 terms move by one MC cycle (2 CK at 1:2): RD -> PRE, WR -> PRE, WR -> RD
+    assert (bl8["tRTP"], bl8["tWR"], bl8["tWTR"]) == (bl4["tRTP"] + 1, bl4["tWR"] + 1, bl4["tWTR"] + 1)

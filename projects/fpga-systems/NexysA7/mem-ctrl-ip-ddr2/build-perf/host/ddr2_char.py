@@ -673,6 +673,20 @@ class DDR2CharDriver:
             except Exception as exc:              # harness without build regs
                 print(f"[timings] build registers unreadable ({exc!r}); "
                       f"ck_per_mc stays at the 1:2 default")
+        # The burst length is the build's too (BUILD_CONFIG.dram_bl). Every
+        # BL/2 term -- tWR, tWTR, tRTP and with it the auto-precharge close --
+        # follows it; without this a BL8 build was derived as BL4 and its read
+        # self-close fired a cycle early (memory-controllers MC-044: 271 tRP
+        # violations in the DRAM model at DRAM_BL 8). At BL4 the derivation is
+        # unchanged: 4 is the function's own default.
+        if "dram_bl" not in align:
+            try:
+                bl = int(self.build_info()["dram_bl"])
+                if bl in self._MR0_BL_FIELD:
+                    align["dram_bl"] = bl
+            except Exception as exc:              # harness without build regs
+                print(f"[timings] build registers unreadable ({exc!r}); "
+                      f"dram_bl stays at the BL4 default")
         if "cl" not in align:
             align["cl"] = (int(self.BOARD_MR0) >> 4) & 0x7
         # tRTP is counted from the RD's DFI phase, so derive it from the phase
