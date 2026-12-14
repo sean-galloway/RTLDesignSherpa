@@ -229,7 +229,7 @@ module mc_rec_intake_tb_top #(
         .s_axi_rlast(m_rlast), .s_axi_ruser(m_ruser), .s_axi_rvalid(m_rvalid),
         .s_axi_rready(m_rready),
         .rec_valid_o(rrec_valid), .rec_ready_i(rrec_ready),
-        .rec_o(w_rrec), .rec_rank_o(), .rec_first_o(rrec_first),
+        .rec_o(w_rrec), .rec_rank_o(), .rec_first_o(rrec_first), .rec_mlast_o(),
         .ret_valid_i(ret_valid), .ret_ready_o(ret_ready), .ret_data_i(ret_data),
         .ret_resp_i(ret_resp), .ret_id_i(ret_id), .ret_lo_i(ret_lo), .ret_hi_i(ret_hi),
         .ret_rlast_i(ret_rlast),

@@ -99,6 +99,10 @@ module mc_axi4_rec_plane
     // MC-043 fairness age gate: the CAMs' "in the store >= FAIR_OLD_AGE
     // cycles" flags (a power of 2; 0 = off)
     parameter int FAIR_OLD_AGE   = 0,
+    // MC-044 aggregation CAM (common-ip/docs/mc_agg_cam.md): entries per
+    // direction in front of the intakes (PRD range 2..8, 4); 0 = not built,
+    // and the plane is exactly the MC-043 plane.
+    parameter int AGG_DEPTH      = 0,
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
     parameter int AW   = AXI_ADDR_WIDTH,
@@ -238,10 +242,142 @@ module mc_axi4_rec_plane
     output logic                                dbg_aw_slverr_o,   // an AW answered SLVERR (FIXED / WRAP)
     output logic                                dbg_ar_slverr_o,   // an AR answered SLVERR (FIXED / WRAP)
     output logic                                dbg_ret_orphan_o,  // a DFI return with no burst issued
-    output logic                                busy_o
+    output logic                                busy_o,
+
+    //=========================================================================
+    // MC-044 aggregation CAM (AGG_DEPTH > 0): the AGG CSR fields, and a pulse
+    // per member that joins an entry (perf counters)
+    //=========================================================================
+    input  wire logic                           agg_enable_i        = 1'b0,
+    input  wire logic [5:0]                     agg_age_i           = '0,
+    input  wire logic [4:0]                     agg_bypass_thresh_i = '0,
+    output logic                                agg_wr_merge_o,
+    output logic                                agg_rd_merge_o
 );
 
     localparam int BCW = (AXI_BEATS_PER_BURST > 1) ? $clog2(AXI_BEATS_PER_BURST) : 1;
+
+    // ======================================================================
+    // MC-044: the aggregation CAM between the host port and the intakes
+    // ======================================================================
+    // h_axi_* is what the intakes see: the host port itself (AGG_DEPTH 0), or
+    // the aggregation CAM's downstream port.
+    logic [IW-1:0] h_axi_awid;    logic [AW-1:0] h_axi_awaddr;  logic [7:0] h_axi_awlen;
+    logic [2:0]    h_axi_awsize;  logic [1:0]    h_axi_awburst; logic       h_axi_awlock;
+    logic [3:0]    h_axi_awcache; logic [2:0]    h_axi_awprot;  logic [3:0] h_axi_awqos;
+    logic [3:0]    h_axi_awregion;logic [UW-1:0] h_axi_awuser;  logic       h_axi_awvalid;
+    logic          h_axi_awready;
+    logic [DW-1:0] h_axi_wdata;   logic [SW-1:0] h_axi_wstrb;   logic       h_axi_wlast;
+    logic [UW-1:0] h_axi_wuser;   logic          h_axi_wvalid;  logic       h_axi_wready;
+    logic [IW-1:0] h_axi_bid;     logic [1:0]    h_axi_bresp;   logic [UW-1:0] h_axi_buser;
+    logic          h_axi_bvalid;  logic          h_axi_bready;
+    logic [IW-1:0] h_axi_arid;    logic [AW-1:0] h_axi_araddr;  logic [7:0] h_axi_arlen;
+    logic [2:0]    h_axi_arsize;  logic [1:0]    h_axi_arburst; logic       h_axi_arlock;
+    logic [3:0]    h_axi_arcache; logic [2:0]    h_axi_arprot;  logic [3:0] h_axi_arqos;
+    logic [3:0]    h_axi_arregion;logic [UW-1:0] h_axi_aruser;  logic       h_axi_arvalid;
+    logic          h_axi_arready;
+    logic [AXI_BEATS_PER_BURST-1:0] h_ar_mlast;
+    logic          w_agg_busy;
+
+    generate if (AGG_DEPTH > 0) begin : g_agg
+        // backlog (ruled Q5): records of the direction queued, registered,
+        // against AGG.bypass_thresh -- an entry waits only behind older work
+        logic [CNTW-1:0] r_wr_live, r_rd_live;
+        logic            r_wr_backlog, r_rd_backlog;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_wr_live    <= '0;
+                r_rd_live    <= '0;
+                r_wr_backlog <= 1'b0;
+                r_rd_backlog <= 1'b0;
+            end else begin
+                r_wr_live    <= CNTW'($countones(wr_sch_valid_o | wr_sch_pend_o));
+                r_rd_live    <= CNTW'($countones(rd_sch_valid_o));
+                r_wr_backlog <= (6'(r_wr_live) > 6'(agg_bypass_thresh_i));
+                r_rd_backlog <= (6'(r_rd_live) > 6'(agg_bypass_thresh_i));
+            end
+        )
+        logic w_wr_busy, w_rd_busy;
+        mc_agg_wr #(
+            .NUM_ENTRIES        (AGG_DEPTH),
+            .AXI_ID_WIDTH       (IW),
+            .AXI_ADDR_WIDTH     (AW),
+            .AXI_DATA_WIDTH     (DW),
+            .AXI_USER_WIDTH     (UW),
+            .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST)
+        ) u_agg_wr (
+            .aclk(aclk), .aresetn(aresetn),
+            .cfg_enable_i(agg_enable_i), .cfg_age_i(agg_age_i), .backlog_i(r_wr_backlog),
+            .s_axi_awid(s_axi_awid), .s_axi_awaddr(s_axi_awaddr), .s_axi_awlen(s_axi_awlen),
+            .s_axi_awsize(s_axi_awsize), .s_axi_awburst(s_axi_awburst), .s_axi_awlock(s_axi_awlock),
+            .s_axi_awcache(s_axi_awcache), .s_axi_awprot(s_axi_awprot), .s_axi_awqos(s_axi_awqos),
+            .s_axi_awregion(s_axi_awregion), .s_axi_awuser(s_axi_awuser), .s_axi_awvalid(s_axi_awvalid),
+            .s_axi_awready(s_axi_awready),
+            .s_axi_wdata(s_axi_wdata), .s_axi_wstrb(s_axi_wstrb), .s_axi_wlast(s_axi_wlast),
+            .s_axi_wuser(s_axi_wuser), .s_axi_wvalid(s_axi_wvalid), .s_axi_wready(s_axi_wready),
+            .s_axi_bid(s_axi_bid), .s_axi_bresp(s_axi_bresp), .s_axi_buser(s_axi_buser),
+            .s_axi_bvalid(s_axi_bvalid), .s_axi_bready(s_axi_bready),
+            .m_axi_awid(h_axi_awid), .m_axi_awaddr(h_axi_awaddr), .m_axi_awlen(h_axi_awlen),
+            .m_axi_awsize(h_axi_awsize), .m_axi_awburst(h_axi_awburst), .m_axi_awlock(h_axi_awlock),
+            .m_axi_awcache(h_axi_awcache), .m_axi_awprot(h_axi_awprot), .m_axi_awqos(h_axi_awqos),
+            .m_axi_awregion(h_axi_awregion), .m_axi_awuser(h_axi_awuser), .m_axi_awvalid(h_axi_awvalid),
+            .m_axi_awready(h_axi_awready),
+            .m_axi_wdata(h_axi_wdata), .m_axi_wstrb(h_axi_wstrb), .m_axi_wlast(h_axi_wlast),
+            .m_axi_wuser(h_axi_wuser), .m_axi_wvalid(h_axi_wvalid), .m_axi_wready(h_axi_wready),
+            .m_axi_bid(h_axi_bid), .m_axi_bresp(h_axi_bresp), .m_axi_buser(h_axi_buser),
+            .m_axi_bvalid(h_axi_bvalid), .m_axi_bready(h_axi_bready),
+            .dbg_merge_o(agg_wr_merge_o), .busy_o(w_wr_busy)
+        );
+        mc_agg_rd #(
+            .NUM_ENTRIES        (AGG_DEPTH),
+            .AXI_ID_WIDTH       (IW),
+            .AXI_ADDR_WIDTH     (AW),
+            .AXI_DATA_WIDTH     (DW),
+            .AXI_USER_WIDTH     (UW),
+            .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST)
+        ) u_agg_rd (
+            .aclk(aclk), .aresetn(aresetn),
+            .cfg_enable_i(agg_enable_i), .cfg_age_i(agg_age_i), .backlog_i(r_rd_backlog),
+            .s_axi_arid(s_axi_arid), .s_axi_araddr(s_axi_araddr), .s_axi_arlen(s_axi_arlen),
+            .s_axi_arsize(s_axi_arsize), .s_axi_arburst(s_axi_arburst), .s_axi_arlock(s_axi_arlock),
+            .s_axi_arcache(s_axi_arcache), .s_axi_arprot(s_axi_arprot), .s_axi_arqos(s_axi_arqos),
+            .s_axi_arregion(s_axi_arregion), .s_axi_aruser(s_axi_aruser), .s_axi_arvalid(s_axi_arvalid),
+            .s_axi_arready(s_axi_arready),
+            .m_axi_arid(h_axi_arid), .m_axi_araddr(h_axi_araddr), .m_axi_arlen(h_axi_arlen),
+            .m_axi_arsize(h_axi_arsize), .m_axi_arburst(h_axi_arburst), .m_axi_arlock(h_axi_arlock),
+            .m_axi_arcache(h_axi_arcache), .m_axi_arprot(h_axi_arprot), .m_axi_arqos(h_axi_arqos),
+            .m_axi_arregion(h_axi_arregion), .m_axi_aruser(h_axi_aruser), .m_axi_arvalid(h_axi_arvalid),
+            .m_axi_arready(h_axi_arready), .m_ar_mlast_o(h_ar_mlast),
+            .dbg_merge_o(agg_rd_merge_o), .busy_o(w_rd_busy)
+        );
+        assign w_agg_busy = w_wr_busy || w_rd_busy;
+    end else begin : g_noagg
+        assign h_axi_awid = s_axi_awid;       assign h_axi_awaddr = s_axi_awaddr;
+        assign h_axi_awlen = s_axi_awlen;     assign h_axi_awsize = s_axi_awsize;
+        assign h_axi_awburst = s_axi_awburst; assign h_axi_awlock = s_axi_awlock;
+        assign h_axi_awcache = s_axi_awcache; assign h_axi_awprot = s_axi_awprot;
+        assign h_axi_awqos = s_axi_awqos;     assign h_axi_awregion = s_axi_awregion;
+        assign h_axi_awuser = s_axi_awuser;   assign h_axi_awvalid = s_axi_awvalid;
+        assign s_axi_awready = h_axi_awready;
+        assign h_axi_wdata = s_axi_wdata;     assign h_axi_wstrb = s_axi_wstrb;
+        assign h_axi_wlast = s_axi_wlast;     assign h_axi_wuser = s_axi_wuser;
+        assign h_axi_wvalid = s_axi_wvalid;   assign s_axi_wready = h_axi_wready;
+        assign s_axi_bid = h_axi_bid;         assign s_axi_bresp = h_axi_bresp;
+        assign s_axi_buser = h_axi_buser;     assign s_axi_bvalid = h_axi_bvalid;
+        assign h_axi_bready = s_axi_bready;
+        assign h_axi_arid = s_axi_arid;       assign h_axi_araddr = s_axi_araddr;
+        assign h_axi_arlen = s_axi_arlen;     assign h_axi_arsize = s_axi_arsize;
+        assign h_axi_arburst = s_axi_arburst; assign h_axi_arlock = s_axi_arlock;
+        assign h_axi_arcache = s_axi_arcache; assign h_axi_arprot = s_axi_arprot;
+        assign h_axi_arqos = s_axi_arqos;     assign h_axi_arregion = s_axi_arregion;
+        assign h_axi_aruser = s_axi_aruser;   assign h_axi_arvalid = s_axi_arvalid;
+        assign s_axi_arready = h_axi_arready;
+        assign h_ar_mlast = '0;
+        assign w_agg_busy = 1'b0;
+        assign agg_wr_merge_o = 1'b0;
+        assign agg_rd_merge_o = 1'b0;
+        wire _unused_agg = &{1'b0, agg_enable_i, agg_age_i, agg_bypass_thresh_i};
+    end endgenerate
 
     generate if ((REC_MAX_BURSTS < 1) || (REC_MAX_BURSTS > 256)) begin : g_bad_cap
         $error("mc_axi4_rec_plane: REC_MAX_BURSTS must be 1..256");
@@ -283,30 +419,30 @@ module mc_axi4_rec_plane
         .bank_lsb_i     (bank_lsb_i),
         .hash_en_i      (hash_en_i),
         .hash_seed_i    (hash_seed_i),
-        .s_axi_awid     (s_axi_awid),
-        .s_axi_awaddr   (s_axi_awaddr),
-        .s_axi_awlen    (s_axi_awlen),
-        .s_axi_awsize   (s_axi_awsize),
-        .s_axi_awburst  (s_axi_awburst),
-        .s_axi_awlock   (s_axi_awlock),
-        .s_axi_awcache  (s_axi_awcache),
-        .s_axi_awprot   (s_axi_awprot),
-        .s_axi_awqos    (s_axi_awqos),
-        .s_axi_awregion (s_axi_awregion),
-        .s_axi_awuser   (s_axi_awuser),
-        .s_axi_awvalid  (s_axi_awvalid),
-        .s_axi_awready  (s_axi_awready),
-        .s_axi_wdata    (s_axi_wdata),
-        .s_axi_wstrb    (s_axi_wstrb),
-        .s_axi_wlast    (s_axi_wlast),
-        .s_axi_wuser    (s_axi_wuser),
-        .s_axi_wvalid   (s_axi_wvalid),
-        .s_axi_wready   (s_axi_wready),
-        .s_axi_bid      (s_axi_bid),
-        .s_axi_bresp    (s_axi_bresp),
-        .s_axi_buser    (s_axi_buser),
-        .s_axi_bvalid   (s_axi_bvalid),
-        .s_axi_bready   (s_axi_bready),
+        .s_axi_awid     (h_axi_awid),
+        .s_axi_awaddr   (h_axi_awaddr),
+        .s_axi_awlen    (h_axi_awlen),
+        .s_axi_awsize   (h_axi_awsize),
+        .s_axi_awburst  (h_axi_awburst),
+        .s_axi_awlock   (h_axi_awlock),
+        .s_axi_awcache  (h_axi_awcache),
+        .s_axi_awprot   (h_axi_awprot),
+        .s_axi_awqos    (h_axi_awqos),
+        .s_axi_awregion (h_axi_awregion),
+        .s_axi_awuser   (h_axi_awuser),
+        .s_axi_awvalid  (h_axi_awvalid),
+        .s_axi_awready  (h_axi_awready),
+        .s_axi_wdata    (h_axi_wdata),
+        .s_axi_wstrb    (h_axi_wstrb),
+        .s_axi_wlast    (h_axi_wlast),
+        .s_axi_wuser    (h_axi_wuser),
+        .s_axi_wvalid   (h_axi_wvalid),
+        .s_axi_wready   (h_axi_wready),
+        .s_axi_bid      (h_axi_bid),
+        .s_axi_bresp    (h_axi_bresp),
+        .s_axi_buser    (h_axi_buser),
+        .s_axi_bvalid   (h_axi_bvalid),
+        .s_axi_bready   (h_axi_bready),
         .rec_valid_o    (w_awi_valid),
         .rec_ready_i    (w_awi_ready),
         .rec_o          (w_awi_rec),
@@ -471,6 +607,8 @@ module mc_axi4_rec_plane
     // the read record register (see the write side's)
     logic        r_ar_rec_valid;
     mc_rec_rd_t  r_ar_rec;
+    // MC-044: the record's member mask (0 unless AGG_DEPTH > 0)
+    logic [AXI_BEATS_PER_BURST-1:0] w_ari_mlast, r_ar_mlast, w_iss_mlast;
     assign w_ari_ready    = !r_ar_rec_valid || w_ar_rec_ready;
     assign w_ar_rec_valid = r_ar_rec_valid;
     assign w_ar_rec       = r_ar_rec;
@@ -479,7 +617,10 @@ module mc_axi4_rec_plane
         else if (w_ari_ready)       r_ar_rec_valid <= w_ari_valid;
     )
     always_ff @(posedge aclk)
-        if (w_ari_ready && w_ari_valid) r_ar_rec <= w_ari_rec;
+        if (w_ari_ready && w_ari_valid) begin
+            r_ar_rec   <= w_ari_rec;
+            r_ar_mlast <= w_ari_mlast;
+        end
 
     mc_rec_rd_intake #(
         .AXI_ID_WIDTH       (IW),
@@ -494,26 +635,28 @@ module mc_axi4_rec_plane
         .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
         .MAX_BURSTS         (REC_MAX_BURSTS),
         .HAS_ADDR_MAP       (1'b1),
-        .RET_FRAMED         (1'b1)
+        .RET_FRAMED         (1'b1),
+        .HAS_MLAST          (AGG_DEPTH > 0)
     ) u_rd_intake (
         .aclk           (aclk),
         .aresetn        (aresetn),
         .bank_lsb_i     (bank_lsb_i),
         .hash_en_i      (hash_en_i),
         .hash_seed_i    (hash_seed_i),
-        .s_axi_arid     (s_axi_arid),
-        .s_axi_araddr   (s_axi_araddr),
-        .s_axi_arlen    (s_axi_arlen),
-        .s_axi_arsize   (s_axi_arsize),
-        .s_axi_arburst  (s_axi_arburst),
-        .s_axi_arlock   (s_axi_arlock),
-        .s_axi_arcache  (s_axi_arcache),
-        .s_axi_arprot   (s_axi_arprot),
-        .s_axi_arqos    (s_axi_arqos),
-        .s_axi_arregion (s_axi_arregion),
-        .s_axi_aruser   (s_axi_aruser),
-        .s_axi_arvalid  (s_axi_arvalid),
-        .s_axi_arready  (s_axi_arready),
+        .s_axi_arid     (h_axi_arid),
+        .s_axi_araddr   (h_axi_araddr),
+        .s_axi_arlen    (h_axi_arlen),
+        .s_axi_arsize   (h_axi_arsize),
+        .s_axi_arburst  (h_axi_arburst),
+        .s_axi_arlock   (h_axi_arlock),
+        .s_axi_arcache  (h_axi_arcache),
+        .s_axi_arprot   (h_axi_arprot),
+        .s_axi_arqos    (h_axi_arqos),
+        .s_axi_arregion (h_axi_arregion),
+        .s_axi_aruser   (h_axi_aruser),
+        .s_axi_arvalid  (h_axi_arvalid),
+        .s_axi_arready  (h_axi_arready),
+        .s_axi_ar_mlast (h_ar_mlast),
         .s_axi_rid      (s_axi_rid),
         .s_axi_rdata    (s_axi_rdata),
         .s_axi_rresp    (s_axi_rresp),
@@ -526,6 +669,7 @@ module mc_axi4_rec_plane
         .rec_o          (w_ari_rec),
         .rec_rank_o     (),
         .rec_first_o    (),
+        .rec_mlast_o    (w_ari_mlast),
         .ret_valid_i    (w_r_valid),
         .ret_ready_o    (w_r_ready),
         .ret_data_i     (w_r_data),
@@ -556,13 +700,15 @@ module mc_axi4_rec_plane
         .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
         .COL_STRIDE         (COL_STRIDE),
         .LW                 (LW),
-        .ISS_OH             (ISS_FROM_BANK)
+        .ISS_OH             (ISS_FROM_BANK),
+        .HAS_MLAST          (AGG_DEPTH > 0)
     ) u_rd_cam (
         .aclk            (aclk),
         .aresetn         (aresetn),
         .ins_valid_i     (w_ar_rec_valid),
         .ins_ready_o     (w_ar_rec_ready),
         .ins_rec_i       (w_ar_rec),
+        .ins_mlast_i     (r_ar_mlast),
         .sch_valid_o     (rd_sch_valid_o),
         .sch_col_ok_o    (w_rd_col_ok),
         .sch_gsoon_o     (w_rd_gsoon),
@@ -601,6 +747,7 @@ module mc_axi4_rec_plane
         .iss_skip_o      (w_iss_skip),
         .iss_keep_o      (w_iss_keep),
         .iss_last_o      (w_iss_last),
+        .iss_mlast_o     (w_iss_mlast),
         .ev_o            (w_rd_ev),
         .busy_o          (w_rdc_busy)
     );
@@ -609,7 +756,8 @@ module mc_axi4_rec_plane
         .DEPTH              (RD_RET_DEPTH),
         .AXI_DATA_WIDTH     (DW),
         .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
-        .AXI_ID_WIDTH       (IW)
+        .AXI_ID_WIDTH       (IW),
+        .HAS_MLAST          (AGG_DEPTH > 0)
     ) u_rd_ret (
         .aclk           (aclk),
         .aresetn        (aresetn),
@@ -619,6 +767,7 @@ module mc_axi4_rec_plane
         .alloc_skip_i   (w_iss_skip),
         .alloc_keep_i   (w_iss_keep),
         .alloc_last_i   (w_iss_last),
+        .alloc_mlast_i  (w_iss_mlast),
         .dfi_ret_valid_i(rd_dfi_ret_valid_i),
         .dfi_ret_ready_o(rd_dfi_ret_ready_o),
         .dfi_ret_data_i (rd_dfi_ret_data_i),
@@ -816,7 +965,7 @@ module mc_axi4_rec_plane
     assign ev_ar_stall_o  = w_ar_rec_valid && !w_ar_rec_ready;
     assign ev_ring_full_o = !w_iss_ready;
     assign busy_o = w_wri_busy || w_wrc_busy || w_rdi_busy || w_rdc_busy || w_rdr_busy
-                 || r_aw_rec_valid || r_aw_rec1_valid || r_ar_rec_valid;
+                 || r_aw_rec_valid || r_aw_rec1_valid || r_ar_rec_valid || w_agg_busy;
 
     wire _unused = &{1'b0, w_wr_ev.step_bank, w_rd_ev.step_bank};
 

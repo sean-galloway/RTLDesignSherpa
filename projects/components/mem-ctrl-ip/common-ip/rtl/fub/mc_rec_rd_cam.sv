@@ -92,7 +92,11 @@ module mc_rec_rd_cam
     // issuing entry from iss_oh_i (one-hot, from the head records' own
     // flops: mc_bank_head_records iss_oh_o) instead of decoding issue_slot_i.
     // The two agree whenever the issue fires (checked there). 0 = decode.
-    parameter bit ISS_OH = 1'b0
+    parameter bit ISS_OH = 1'b0,
+    // HAS_MLAST (memory-controllers MC-044): each record also keeps the
+    // aggregation CAM's member-boundary mask (a bit per beat of its one
+    // burst) and hands it to the return at issue (iss_mlast_o). 0 = not built.
+    parameter bit HAS_MLAST = 1'b0
 ) (
     input  logic                                aclk,
     input  logic                                aresetn,
@@ -103,6 +107,7 @@ module mc_rec_rd_cam
     input  logic                                ins_valid_i,
     output logic                                ins_ready_o,
     input  mc_rec_rd_t                          ins_rec_i,
+    input  wire logic [AXI_BEATS_PER_BURST-1:0] ins_mlast_i = '0,   // HAS_MLAST: member boundaries
 
     //=========================================================================
     // Per-entry vectors (registered fields), indexed by slot
@@ -170,6 +175,7 @@ module mc_rec_rd_cam
     output logic [BCW-1:0]                      iss_skip_o,
     output logic [BCW-1:0]                      iss_keep_o,
     output logic                                iss_last_o,
+    output logic [AXI_BEATS_PER_BURST-1:0]      iss_mlast_o,     // HAS_MLAST: the record's mask (0 = a plain record)
 
     // head-record events: insert, STEP, pop (mc_rec_pkg mc_rec_ev_t)
     output mc_rec_ev_t                          ev_o,
@@ -299,6 +305,19 @@ module mc_rec_rd_cam
     assign iss_skip_o = r_skip[issue_slot_i];
     assign iss_keep_o = w_iss_lastb ? r_keep[issue_slot_i] : LAST_BEAT;
     assign iss_last_o = w_iss_lastb && r_rlast[issue_slot_i];
+
+    // ---- MC-044: the member-boundary mask of a gathered record ------------------
+    // A gathered record is one burst (left == 1), so its mask rides its only
+    // issue; the field is reset-free payload like r_keep.
+    generate if (HAS_MLAST) begin : g_mlast
+        logic [AXI_BEATS_PER_BURST-1:0] r_mlast [NUM_ENTRIES];
+        always_ff @(posedge aclk)
+            if (w_ins_fire) r_mlast[w_free_slot] <= ins_mlast_i;
+        assign iss_mlast_o = r_mlast[issue_slot_i];
+    end else begin : g_nomlast
+        assign iss_mlast_o = '0;
+        wire _unused_mlast = &{1'b0, ins_mlast_i};
+    end endgenerate
 
     // ---- same-id gate: bursts ahead ------------------------------------------
     // Insert: r_ahead = the left of every live record of the new id (all

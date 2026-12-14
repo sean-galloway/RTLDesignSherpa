@@ -136,6 +136,7 @@ module ddr2_char_harness
     // PHY read latency is long enough for that to bind: with the read intake
     // fixed (pumice BUG-011 (was PUMICE-025)) reads sit at 78.5% of peak while writes reach 95%.
     parameter int RD_RET_DEPTH        = 32,
+    parameter int AGG_DEPTH           = 0,    // MC-044 aggregation CAM entries per direction (0 = not built)
     parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
     parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
@@ -769,6 +770,7 @@ module ddr2_char_harness
         .WR_CAM_DEPTH     (WR_CAM_DEPTH),
         .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
+        .AGG_DEPTH        (AGG_DEPTH),
         .RD_PER_ID        (RD_PER_ID),
         .RD_RET_BYPASS    (RD_RET_BYPASS),
         .RD_RET_FALLTHRU  (RD_RET_FALLTHRU),

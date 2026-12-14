@@ -67,6 +67,7 @@ Knobs (the Makefile `perf` target and dv/scripts/pumice_char_perf.py set them):
                     (default 16; `off` = no alignment)
   PERF_ID_TRACE     1: record the AW / AR ids each cell put on the bus (slow)
   PERF_DRAM_BL      4 (the SKU) or 8 (memory-controllers MC-044: the BL8 gate geometry)
+  PERF_AGG_DEPTH    MC-044 aggregation CAM entries per direction (0 = not built)
   PERF_CELL_RESET   1 (default): soft reset + the same setup before EVERY
                     cell, so a cell does not depend on the cells before it
                     (nor on the job split); 0 = the proxy's carried history
@@ -423,6 +424,9 @@ def test_pumice_char_perf(request):
               "NUM_GEN": "4", "UART_BAUD": str(_FPGA_CLK_HZ // 4),
               "DFI_RATE": "2", "DRAM_BL": os.environ.get("PERF_DRAM_BL", "4"), "DRAM_BEAT_WIDTH": "32",
               "DRAM_DEVICE_WIDTH": "16"}
+    # memory-controllers MC-044: the aggregation CAM (0 = not built, the SKU)
+    if os.environ.get("PERF_AGG_DEPTH", "0") != "0":
+        params["AGG_DEPTH"] = os.environ["PERF_AGG_DEPTH"]
     compile_args = [
         "+define+USE_ASYNC_RESET", FIELD_COMBO_VLT, _PUBLIC_VLT,
         "-Wno-UNUSED", "-Wno-UNDRIVEN", "-Wno-WIDTH", "-Wno-CASEINCOMPLETE",

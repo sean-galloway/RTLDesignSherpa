@@ -66,11 +66,17 @@ module mc_rec_rd_return #(
     parameter int AXI_DATA_WIDTH      = 64,
     parameter int AXI_BEATS_PER_BURST = 4,
     parameter int AXI_ID_WIDTH        = 8,
+    // HAS_MLAST (memory-controllers MC-044, the aggregation CAM): a burst
+    // entry also carries a member-boundary mask, a bit per beat; RLAST rides
+    // every marked beat, so a burst gathered from several ARs answers each AR
+    // with its own beats and its own RLAST. 0 = the mask is not built.
+    parameter bit HAS_MLAST           = 1'b0,
 
     parameter int IW     = AXI_ID_WIDTH,
     parameter int DW     = AXI_DATA_WIDTH,
     parameter int BCW    = (AXI_BEATS_PER_BURST > 1) ? $clog2(AXI_BEATS_PER_BURST) : 1,
-    parameter int META_W = 1 + 2 * BCW + IW,
+    parameter int MLW    = HAS_MLAST ? AXI_BEATS_PER_BURST : 0,
+    parameter int META_W = 1 + 2 * BCW + IW + MLW,
     parameter int TW     = $clog2(DEPTH),
     parameter int OCW    = $clog2(DEPTH + 1)
 ) (
@@ -84,6 +90,7 @@ module mc_rec_rd_return #(
     input  logic [BCW-1:0]      alloc_skip_i,     // leading beats to drop
     input  logic [BCW-1:0]      alloc_keep_i,     // index of the last beat kept
     input  logic                alloc_last_i,     // RLAST rides beat keep
+    input  wire logic [AXI_BEATS_PER_BURST-1:0] alloc_mlast_i = '0,  // HAS_MLAST: RLAST on each set beat
 
     // ---- DFI read return (issue order) ----
     input  logic                dfi_ret_valid_i,
@@ -114,6 +121,12 @@ module mc_rec_rd_return #(
     logic              w_alloc, w_meta_vld, w_meta_pop;
     logic [META_W-1:0] w_meta;
     assign w_alloc = alloc_valid_i && alloc_ready_o;
+    logic [META_W-1:0] w_meta_in;
+    generate if (HAS_MLAST) begin : g_mlast_in
+        assign w_meta_in = {alloc_mlast_i, alloc_last_i, alloc_keep_i, alloc_skip_i, alloc_id_i};
+    end else begin : g_meta_in
+        assign w_meta_in = {alloc_last_i, alloc_keep_i, alloc_skip_i, alloc_id_i};
+    end endgenerate
 
     gaxi_fifo_sync #(
         .MEM_STYLE  (FIFO_AUTO),
@@ -125,7 +138,7 @@ module mc_rec_rd_return #(
         .axi_aresetn (aresetn),
         .wr_valid    (alloc_valid_i),
         .wr_ready    (alloc_ready_o),
-        .wr_data     ({alloc_last_i, alloc_keep_i, alloc_skip_i, alloc_id_i}),
+        .wr_data     (w_meta_in),
         .rd_ready    (w_meta_pop),
         .count       (),
         .rd_valid    (w_meta_vld),
@@ -193,10 +206,19 @@ module mc_rec_rd_return #(
     logic [IW-1:0]  w_m_id;
     logic [BCW-1:0] w_m_skip, w_m_keep;
     logic           w_m_last;
-    assign {w_m_last, w_m_keep, w_m_skip, w_m_id} = w_meta;
+    assign {w_m_last, w_m_keep, w_m_skip, w_m_id} = w_meta[META_W-MLW-1:0];
+
     assign w_dr_last = w_sk_data[BW-1];
 
     logic [BCW-1:0] r_beat;                   // index of the skid head's beat in its burst
+    logic           w_m_mark;                 // HAS_MLAST: a member ends at this beat
+    generate if (HAS_MLAST) begin : g_mlast
+        logic [AXI_BEATS_PER_BURST-1:0] w_m_mlast;
+        assign w_m_mlast = w_meta[META_W-1 -: AXI_BEATS_PER_BURST];
+        assign w_m_mark  = w_m_mlast[r_beat];
+    end else begin : g_nomlast
+        assign w_m_mark  = 1'b0;
+    end endgenerate
     logic           w_in_win;
     assign w_in_win  = (r_beat >= w_m_skip) && (r_beat <= w_m_keep);
     assign w_sk_rdy  = w_in_win ? r_ready_i : 1'b1;
@@ -207,7 +229,7 @@ module mc_rec_rd_return #(
     assign r_data_o  = w_sk_data[DW-1:0];
     assign r_resp_o  = w_sk_data[DW +: 2];
     assign r_id_o    = w_m_id;
-    assign r_last_o  = w_m_last && (r_beat == w_m_keep);
+    assign r_last_o  = (w_m_last && (r_beat == w_m_keep)) || w_m_mark;
 
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn))  r_beat <= '0;

@@ -138,7 +138,7 @@ module formal_rec_rd_intake #(
         .s_axi_rid(s_rid), .s_axi_rdata(s_rdata), .s_axi_rresp(s_rresp), .s_axi_rlast(s_rlast),
         .s_axi_ruser(), .s_axi_rvalid(s_rvalid), .s_axi_rready(f_rready),
         .rec_valid_o(rec_valid), .rec_ready_i(f_rec_rdy), .rec_o(rec), .rec_rank_o(),
-        .rec_first_o(rec_first),
+        .rec_first_o(rec_first), .rec_mlast_o(),
         .ret_valid_i(ret_v), .ret_ready_o(ret_ready), .ret_data_i({s_rtag, 8'h5A}),
         .ret_resp_i(2'b00), .ret_id_i(q_id[p_ret]), .ret_lo_i(1'b0), .ret_hi_i(1'b1),
         .ret_rlast_i(ret_lst),

@@ -137,7 +137,7 @@ module mc_rec_head_records_tb_top
         .age_thresh_i(age_thresh), .sch_age_exceed_o(rd_agex), .sch_old_o(), .sch_qos_o(),
         .issue_valid_i(issue_valid), .issue_ready_o(issue_ready), .issue_slot_i(issue_slot),
         .iss_valid_o(w_iss_valid), .iss_ready_i(iss_ready), .iss_id_o(), .iss_skip_o(),
-        .iss_keep_o(), .iss_last_o(), .ev_o(w_rev), .busy_o(),
+        .iss_keep_o(), .iss_last_o(), .iss_mlast_o(), .ev_o(w_rev), .busy_o(),
         .sch_gsoon_o(rd_gsoon), .sch_colok_nx_o(w_rd_colok_nx),
         .sch_gsoon_nx_o(w_rd_gsoon_nx), .ins_gated_o(w_rd_ins_gated),
         .sch_colok_iss_o(w_rd_colok_iss), .sch_gsoon_iss_o(w_rd_gsoon_iss),

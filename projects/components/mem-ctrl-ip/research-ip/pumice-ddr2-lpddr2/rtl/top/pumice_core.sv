@@ -67,6 +67,11 @@ module pumice_core
     // other-id record has been in the store REC_FAIR_AGE cycles (a power of
     // 2; sized above the suite's longest normal wait, 2026-12-12)
     parameter int REC_FAIR_AGE   = 2048,   // suite max normal wait 1,303 cycles (2026-12-12)
+    // MC-044 aggregation CAM (common-ip/docs/mc_agg_cam.md): entries per
+    // direction in front of the record intakes, PRD range 2..8 (starting
+    // point 4); 0 = not built (the BL4 SKU). Runtime: AGG.enable / age /
+    // bypass_thresh.
+    parameter int AGG_DEPTH      = 0,
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // read bursts in flight, issue to R (the return FIFO), power of 2
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
@@ -404,7 +409,11 @@ module pumice_core
     input  logic                       perf_snap_i,       // PERF_CTRL.snap
     output mc_perf_stat_t              perf_stat_o,
     output logic [31:0]                stat_merge_o,      // TASK-060: write merges
-    output logic [31:0]                stat_rd_merge_o,   // TASK-060: read merges
+    output logic [31:0]                stat_rd_merge_o,   // TASK-060: read merges (MC-044: aggregation joins)
+    // MC-044 aggregation CAM controls (AGG CSR); unread when AGG_DEPTH = 0
+    input  wire logic                  agg_enable_i        = 1'b0,
+    input  wire logic [5:0]            agg_age_i           = '0,
+    input  wire logic [4:0]            agg_bypass_thresh_i = '0,
     // pumice TASK-063: allocated entries per bank in the write / read CAM,
     // 0..entries (HEAD_REC_STORE; 0 otherwise) -- the SCHED_BANK_CNT_* CSRs.
     // Flopped in the store on aclk, the CSR block's clock.
@@ -784,9 +793,27 @@ module pumice_core
         end
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                w_bank_row_active;
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0][ROW_WIDTH-1:0] w_bank_open_row;
-    // no combining under records (spec section 8): the merge counters read 0
-    assign stat_merge_o    = 32'd0;
-    assign stat_rd_merge_o = 32'd0;
+    // No combining in the record store (spec section 8). With the MC-044
+    // aggregation CAM built, the merge counters count the members that joined
+    // an entry (free-running, read as a delta); otherwise they read 0.
+    logic w_agg_wr_merge, w_agg_rd_merge;
+    generate if (AGG_DEPTH > 0) begin : g_agg_cnt
+        logic [31:0] r_agg_wr_merges, r_agg_rd_merges;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_agg_wr_merges <= '0;
+                r_agg_rd_merges <= '0;
+            end else begin
+                r_agg_wr_merges <= r_agg_wr_merges + 32'(w_agg_wr_merge);
+                r_agg_rd_merges <= r_agg_rd_merges + 32'(w_agg_rd_merge);
+            end
+        )
+        assign stat_merge_o    = r_agg_wr_merges;
+        assign stat_rd_merge_o = r_agg_rd_merges;
+    end else begin : g_no_agg_cnt
+        assign stat_merge_o    = 32'd0;
+        assign stat_rd_merge_o = 32'd0;
+    end endgenerate
 
     mc_axi4_rec_plane #(
         .AXI_ID_WIDTH       (IW),
@@ -811,7 +838,8 @@ module pumice_core
         .AGE_WIDTH          (AGE_WIDTH),
         .CAM_LOOKUP         (HR_LOOKUP),
         .BANK_CNT           (1'b1),
-        .ISS_FROM_BANK      (1'b1)                // MC-043 timing round 4: BANK_PICK REC_LOCK drives it
+        .ISS_FROM_BANK      (1'b1),               // MC-043 timing round 4: BANK_PICK REC_LOCK drives it
+        .AGG_DEPTH          (AGG_DEPTH)
     ) u_rec_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
@@ -904,7 +932,12 @@ module pumice_core
         .dbg_aw_slverr_o    (w_ev_aw_ragged),  // the ragged-AW event now means "an AW answered SLVERR" (FIXED / WRAP)
         .dbg_ar_slverr_o    (),
         .dbg_ret_orphan_o   (w_ev_ret_orphan),
-        .busy_o             ()
+        .busy_o             (),
+        .agg_enable_i       (agg_enable_i),
+        .agg_age_i          (agg_age_i),
+        .agg_bypass_thresh_i(agg_bypass_thresh_i),
+        .agg_wr_merge_o     (w_agg_wr_merge),
+        .agg_rd_merge_o     (w_agg_rd_merge)
     );
 
     // ======================================================================

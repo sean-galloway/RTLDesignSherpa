@@ -42,6 +42,7 @@ Don't override. Generated from: $root
 | 0x070|    PAGE_POLICY_CFG    |              Page Policy Config              |
 | 0x074|    PAGE_TIMEOUT_CFG   |              Page Timeout Config             |
 | 0x078|     TIMINGS_RP_AP     |  Timings: auto-precharge tRP per column path |
+| 0x07C|          AGG          |                      AGG                     |
 | 0x080|     OBS_ROW_HIT[0]    |         Per-Bank Row Hit Observation         |
 | 0x084|     OBS_ROW_HIT[1]    |         Per-Bank Row Hit Observation         |
 | 0x088|     OBS_ROW_HIT[2]    |         Per-Bank Row Hit Observation         |
@@ -1096,6 +1097,41 @@ register is the shared tRP of the RTL before the field.</p>
 #### tRP_AP_WR field
 
 <p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
+
+#### RSVD field
+
+<p>Reserved</p>
+
+### AGG register
+
+- Absolute Address: 0x7C
+- Base Offset: 0x7C
+- Size: 0x4
+
+<p>Aggregation CAM in front of the record store (memory-controllers MC-044).
+Consecutive same-id sub-burst AXI transactions to one DRAM burst are
+gathered into one record; each AW still gets its own B and each AR its
+own RLAST. Read by the build only when AGG_DEPTH &gt; 0. Config: false-path
+in the board XDCs.</p>
+
+| Bits|  Identifier |Access|Reset|Name|
+|-----|-------------|------|-----|----|
+|  0  |    enable   |  rw  | 0x1 |  — |
+| 6:1 |     age     |  rw  | 0x10|  — |
+| 11:7|bypass_thresh|  rw  | 0x0 |  — |
+|31:12|     RSVD    |   r  | 0x0 |  — |
+
+#### enable field
+
+<p>1 = gather sub-burst transactions (ruled Q4)</p>
+
+#### age field
+
+<p>Cycles an entry may wait for members, from its allocation (fixed reload; 0 = never wait). Default 16 (ruled Q4)</p>
+
+#### bypass_thresh field
+
+<p>An entry waits only while more than this many records of its direction are queued (backlog-gated wait, ruled Q5). Default 0</p>
 
 #### RSVD field
 
@@ -2165,7 +2201,9 @@ JESD209-2F default 0x02 = DS 40ohm.</p>
 {bank,row,col} in the wr CAM (two partial writes, one DRAM burst, two
 Bs). Free-running; read as a delta around a run. With PAGE_STATS_HIT
 (column ops) the aggregation ratio is (host writes - merges) / host
-writes per column op. 0 when WR_MERGE_EN = 0.</p>
+writes per column op. 0 when WR_MERGE_EN = 0. Under the record store
+(WR_MERGE_EN = 0) with the MC-044 aggregation CAM built (AGG_DEPTH &gt; 0):
+the AWs that joined an aggregation entry.</p>
 
 |Bits|Identifier|Access|Reset|Name|
 |----|----------|------|-----|----|
@@ -2186,7 +2224,9 @@ writes per column op. 0 when WR_MERGE_EN = 0.</p>
 the return ring, each read framed to its own AxLEN). Free-running;
 read as a delta around a run. With PAGE_STATS_HIT (column ops) the
 aggregation ratio is (host reads - merges) / host reads per column
-op. 0 when RD_MERGE_EN = 0.</p>
+op. 0 when RD_MERGE_EN = 0. Under the record store with the MC-044
+aggregation CAM built (AGG_DEPTH &gt; 0): the ARs that joined an
+aggregation entry.</p>
 
 |Bits|Identifier|Access|Reset|Name|
 |----|----------|------|-----|----|

@@ -224,7 +224,8 @@ module formal_rec_plane #(
         .rd_dfi_ret_data_i(DW'(ret_baddr >> 1)), .rd_dfi_ret_resp_i(2'b00),
         .rd_dfi_ret_last_i(r_rbeat == 1'b1),
         .ev_aw_stall_o(), .ev_ar_stall_o(), .ev_ring_full_o(), .dbg_aw_slverr_o(), .dbg_ar_slverr_o(),
-        .dbg_ret_orphan_o(orphan), .busy_o(busy)
+        .dbg_ret_orphan_o(orphan), .busy_o(busy),
+        .agg_wr_merge_o(), .agg_rd_merge_o()
     );
 
     wire aw_f = f_awvalid && s_awready;

@@ -322,6 +322,10 @@ module ddr2_char_top #(
 `else
         .RD_RET_DEPTH    (64),
 `endif
+        // MC-044 aggregation CAM: off in the BL4 SKU; `PUMICE_AGG_DEPTH builds it
+`ifdef PUMICE_AGG_DEPTH
+        .AGG_DEPTH       (`PUMICE_AGG_DEPTH),
+`endif
         // Injectors per direction. Four is the shipped build: eight (the
         // Micro Architect's load point, pumice TASK-043) elaborates and runs in sim, but
         // the eight-engine harness is 91 percent of the xc7a100t and missed

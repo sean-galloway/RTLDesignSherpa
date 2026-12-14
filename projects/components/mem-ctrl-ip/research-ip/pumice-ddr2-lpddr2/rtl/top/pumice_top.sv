@@ -36,6 +36,7 @@ module pumice_top
     parameter int REC_MAX_BURSTS = 255,
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // reads in flight (return ring), power of 2
+    parameter int AGG_DEPTH      = 0,    // MC-044 aggregation CAM entries per direction (0 = not built)
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
     parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
@@ -425,6 +426,7 @@ module pumice_top
         .REC_MAX_BURSTS   (REC_MAX_BURSTS),
         .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
+        .AGG_DEPTH        (AGG_DEPTH),
         .RD_PER_ID        (RD_PER_ID),
         .RD_RET_BYPASS    (RD_RET_BYPASS),
         .RD_RET_FALLTHRU  (RD_RET_FALLTHRU),
@@ -493,6 +495,9 @@ module pumice_top
         .stat_ref_busy_o    (w_stat_ref_busy),
         .stat_merge_o       (w_stat_merge),
         .stat_rd_merge_o    (w_stat_rd_merge),
+        .agg_enable_i       (hwif_out.AGG.enable.value),
+        .agg_age_i          (hwif_out.AGG.age.value),
+        .agg_bypass_thresh_i(hwif_out.AGG.bypass_thresh.value),
         .perf_snap_i        (hwif_out.PERF_CTRL.snap.value),
         .perf_stat_o        (w_perf),
         .stat_bank_cnt_wr_o (w_bank_cnt_wr),

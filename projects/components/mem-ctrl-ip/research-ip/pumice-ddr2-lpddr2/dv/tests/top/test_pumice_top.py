@@ -88,6 +88,9 @@ BASE       = 0x10000                                 # 64 KB-aligned base
 GEOMETRIES = {
     "bl8":   (2, 64, 64, 8),   # historical sim point: one burst = 4 AXI beats
     "bl4x16": (2, 32, 16, 4),  # the Nexys A7 board: one burst = 1 AXI beat
+    # MC-044: one burst = 2 AXI beats, the BL8 board build's beats per burst
+    # (this bench's DFI slave takes device == beat, so BL4 on a 32-bit device)
+    "bl4x32": (2, 32, 32, 4),
 }
 
 

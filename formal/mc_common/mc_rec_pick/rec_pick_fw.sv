@@ -111,7 +111,7 @@ module rec_pick_fw
         .sch_age_exceed_o(w_agex), .sch_qos_o(),
         .issue_valid_i(w_iv), .issue_ready_o(w_cam_iss_ready), .issue_slot_i(w_is),
         .iss_valid_o(), .iss_ready_i(iss_ready_i), .iss_id_o(), .iss_skip_o(), .iss_keep_o(),
-        .iss_last_o(), .ev_o(w_ev), .busy_o(),
+        .iss_last_o(), .iss_mlast_o(), .ev_o(w_ev), .busy_o(),
         .sch_colok_nx_o(w_colok_nx), .sch_gsoon_nx_o(w_gsoon_nx), .ins_gated_o(w_ins_gated),
         .sch_colok_iss_o(w_colok_iss), .sch_gsoon_iss_o(w_gsoon_iss), .ins_gated_iss_o(w_ins_gated_iss),
         .sch_gp1_nx_o(w_gp1_nx), .sch_gp2_nx_o(w_gp2_nx), .sch_gp1_iss_o(w_gp1_iss), .sch_gp2_iss_o(w_gp2_iss),

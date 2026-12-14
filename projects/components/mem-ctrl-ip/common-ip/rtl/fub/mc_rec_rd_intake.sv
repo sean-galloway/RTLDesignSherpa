@@ -89,6 +89,12 @@ module mc_rec_rd_intake #(
     // ret_rlast_i), so every beat is forwarded and ret_lo_i / ret_hi_i are
     // unread. 0 = the burst-beat stream with its window, as before.
     parameter bit RET_FRAMED          = 1'b0,
+    // HAS_MLAST (memory-controllers MC-044): an AR may come from the
+    // aggregation CAM with a member-boundary mask (s_axi_ar_mlast, a bit per
+    // beat of its one burst). The mask rides the AR skid beside AxUSER and
+    // leaves on rec_mlast_o; the AR then owes one RLAST per set bit, which
+    // the in-flight count below follows. 0 = not built.
+    parameter bit HAS_MLAST           = 1'b0,
 
     // Derived
     parameter int IW     = AXI_ID_WIDTH,
@@ -129,6 +135,7 @@ module mc_rec_rd_intake #(
     input  logic [UW-1:0]         s_axi_aruser,
     input  logic                  s_axi_arvalid,
     output logic                  s_axi_arready,
+    input  wire logic [AXI_BEATS_PER_BURST-1:0] s_axi_ar_mlast = '0,   // HAS_MLAST
 
     output logic [IW-1:0]         s_axi_rid,
     output logic [DW-1:0]         s_axi_rdata,
@@ -146,6 +153,7 @@ module mc_rec_rd_intake #(
     output mc_rec_pkg::mc_rec_rd_t rec_o,      // padded: low bits per the parameters
     output logic [RKW-1:0]        rec_rank_o,  // not in mc_rec_rd_t (one rank today)
     output logic                  rec_first_o, // first record of the AR (not in mc_rec_rd_t)
+    output logic [AXI_BEATS_PER_BURST-1:0] rec_mlast_o,  // HAS_MLAST: the AR's member mask (first record)
 
     //=========================================================================
     // Read return in: one beat per DRAM-burst beat, with the burst's
@@ -184,10 +192,25 @@ module mc_rec_rd_intake #(
     logic [2:0]    fub_arsize;  logic [1:0]    fub_arburst; logic       fub_arlock;
     logic [3:0]    fub_arcache; logic [2:0]    fub_arprot;  logic [3:0] fub_arqos;
     logic [3:0]    fub_arregion;logic [UW-1:0] fub_aruser;
+    // HAS_MLAST: the skid's user field is {mask, AxUSER}
+    localparam int MLB = HAS_MLAST ? AXI_BEATS_PER_BURST : 0;
+    localparam int SUW = UW + MLB;
+    logic [SUW-1:0] w_s_aruser_x, w_fub_aruser_x, w_s_ruser_x;
+    logic [AXI_BEATS_PER_BURST-1:0] w_fub_mlast;
+    generate if (HAS_MLAST) begin : g_mlast_skid
+        assign w_s_aruser_x = {s_axi_ar_mlast, s_axi_aruser};
+        assign w_fub_mlast  = w_fub_aruser_x[SUW-1 -: AXI_BEATS_PER_BURST];
+    end else begin : g_skid
+        assign w_s_aruser_x = s_axi_aruser;
+        assign w_fub_mlast  = '0;
+        wire _unused_mlast = &{1'b0, s_axi_ar_mlast};
+    end endgenerate
+    assign fub_aruser  = w_fub_aruser_x[UW-1:0];
+    assign s_axi_ruser = w_s_ruser_x[UW-1:0];
     logic          fub_arvalid; logic          fub_arready;
 
     logic [IW-1:0] fub_rid;     logic [DW-1:0] fub_rdata;   logic [1:0] fub_rresp;
-    logic          fub_rlast;   logic [UW-1:0] fub_ruser;   logic       fub_rvalid;
+    logic          fub_rlast;   logic [SUW-1:0] fub_ruser;    logic       fub_rvalid;
     logic          fub_rready;
     logic          w_slave_busy;
 
@@ -197,7 +220,7 @@ module mc_rec_rd_intake #(
         .AXI_ID_WIDTH  (IW),
         .AXI_ADDR_WIDTH(AW),
         .AXI_DATA_WIDTH(DW),
-        .AXI_USER_WIDTH(UW)
+        .AXI_USER_WIDTH(SUW)
     ) u_slave_rd (
         .aclk            (aclk),
         .aresetn         (aresetn),
@@ -211,14 +234,14 @@ module mc_rec_rd_intake #(
         .s_axi_arprot    (s_axi_arprot),
         .s_axi_arqos     (s_axi_arqos),
         .s_axi_arregion  (s_axi_arregion),
-        .s_axi_aruser    (s_axi_aruser),
+        .s_axi_aruser    (w_s_aruser_x),
         .s_axi_arvalid   (s_axi_arvalid),
         .s_axi_arready   (s_axi_arready),
         .s_axi_rid       (s_axi_rid),
         .s_axi_rdata     (s_axi_rdata),
         .s_axi_rresp     (s_axi_rresp),
         .s_axi_rlast     (s_axi_rlast),
-        .s_axi_ruser     (s_axi_ruser),
+        .s_axi_ruser     (w_s_ruser_x),
         .s_axi_rvalid    (s_axi_rvalid),
         .s_axi_rready    (s_axi_rready),
         .fub_axi_arid    (fub_arid),
@@ -231,7 +254,7 @@ module mc_rec_rd_intake #(
         .fub_axi_arprot  (fub_arprot),
         .fub_axi_arqos   (fub_arqos),
         .fub_axi_arregion(fub_arregion),
-        .fub_axi_aruser  (fub_aruser),
+        .fub_axi_aruser  (w_fub_aruser_x),
         .fub_axi_arvalid (fub_arvalid),
         .fub_axi_arready (fub_arready),
         .fub_axi_rid     (fub_rid),
@@ -343,6 +366,7 @@ module mc_rec_rd_intake #(
 
     assign rec_rank_o  = w_rank;
     assign rec_first_o = !r_rm_valid;
+    assign rec_mlast_o = r_rm_valid ? '0 : w_fub_mlast;
     always_comb begin
         rec_o       = '0;
         rec_o.bank  = mc_rec_pkg::MC_REC_BANK_W'(w_bank);
@@ -381,6 +405,14 @@ module mc_rec_rd_intake #(
     // left. An error AR waits at the skid head until it is 0, so its SLVERR
     // beats cannot overtake an earlier read of the same id.
     logic [OUTST_W-1:0] r_out;
+    // RLASTs the AR at the skid head owes: one, or one per member (HAS_MLAST)
+    logic [OUTST_W-1:0] w_ar_nrl;
+    always_comb begin
+        w_ar_nrl = '0;
+        for (int b = 0; b < AXI_BEATS_PER_BURST; b++)
+            w_ar_nrl = w_ar_nrl + OUTST_W'(w_fub_mlast[b]);
+        if (w_ar_nrl == '0) w_ar_nrl = OUTST_W'(1);
+    end
     logic [7:0]         r_ecnt;
     logic               w_err_go, w_err_last, w_err_fire, w_rlast_fire;
 
@@ -396,7 +428,8 @@ module mc_rec_rd_intake #(
             r_out  <= '0;
             r_ecnt <= '0;
         end else begin
-            r_out <= r_out + OUTST_W'(w_rec_fire && !r_rm_valid) - OUTST_W'(w_rlast_fire);
+            r_out <= r_out + ((w_rec_fire && !r_rm_valid) ? w_ar_nrl : OUTST_W'(0))
+                           - OUTST_W'(w_rlast_fire);
             if (w_err_fire) r_ecnt <= w_err_last ? 8'd0 : (r_ecnt + 8'd1);
         end
     )

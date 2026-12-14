@@ -257,6 +257,8 @@ def main() -> int:
     ap.add_argument("--dram-bl", default="4", choices=("4", "8"),
                     help="DDR2 burst length of the build (4 = the SKU; 8 = the MC-044 gate "
                          "geometry, one DRAM burst = 2 AXI beats)")
+    ap.add_argument("--agg-depth", default="0",
+                    help="MC-044 aggregation CAM entries per direction (0 = not built, the SKU)")
     a = ap.parse_args()
 
     repo = _repo_root()
@@ -264,7 +266,7 @@ def main() -> int:
     tag = a.tag or ("" if rtl_root == os.path.abspath(repo)
                     else "ab_" + hashlib.sha1(rtl_root.encode()).hexdigest()[:8])
     # a non-SKU elaboration is its own model: never reuse another's build dir
-    geo = (f"bl{a.dram_bl}" if a.dram_bl != "4" else "")
+    geo = (f"bl{a.dram_bl}" if a.dram_bl != "4" else "") + (f"agg{a.agg_depth}" if a.agg_depth != "0" else "")
     if geo and geo not in tag:
         tag = f"{tag}_{geo}" if tag else geo
     sfx = f"_{tag}" if tag else ""
@@ -304,7 +306,7 @@ def main() -> int:
                 PERF_PROGRESS=progress, TEST_LEVEL="FUNC",
                 PERF_REF_ALIGN=a.ref_align, PERF_CELL_RESET="0" if a.no_cell_reset else "1",
                 CHAR_THREADS=a.threads, CHAR_CELLS=a.cells,
-                PERF_DRAM_BL=a.dram_bl)
+                PERF_DRAM_BL=a.dram_bl, PERF_AGG_DEPTH=a.agg_depth)
     t0 = time.monotonic()
     print(f"==== pumice char perf: {len(jobs)} jobs, {n_par} parallel, RTL {rtl_root}", flush=True)
     print(f"==== [1/3] compiling the model -> {build}", flush=True)

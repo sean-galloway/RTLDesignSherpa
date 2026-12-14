@@ -292,6 +292,10 @@ if {[info exists ::env(PUMICE_DRAM_BL)] && $::env(PUMICE_DRAM_BL) ne ""} {
     lappend current_defines "PUMICE_DRAM_BL=$::env(PUMICE_DRAM_BL)"
     puts "verilog_define: PUMICE_DRAM_BL=$::env(PUMICE_DRAM_BL) (DDR2 burst length)"
 }
+if {[info exists ::env(PUMICE_AGG_DEPTH)] && $::env(PUMICE_AGG_DEPTH) ne ""} {
+    lappend current_defines "PUMICE_AGG_DEPTH=$::env(PUMICE_AGG_DEPTH)"
+    puts "verilog_define: PUMICE_AGG_DEPTH=$::env(PUMICE_AGG_DEPTH) (aggregation CAM entries)"
+}
 # Injectors per direction: env CHAR_NUM_GEN=<n> (4 = the shipped build, 8 =
 # the Micro Architect's load point; eight is 91 percent of the part and misses 75 MHz,
 # pumice TASK-043 / TASK-049). Value form, not a bare flag.

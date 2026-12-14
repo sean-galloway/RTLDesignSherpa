@@ -80,7 +80,7 @@ module rec_rd_cam_fw
         .sch_qos_o(),
         .issue_valid_i(issue_valid), .issue_ready_o(issue_ready), .issue_slot_i(issue_slot),
         .iss_valid_o(iss_valid), .iss_ready_i(iss_ready), .iss_id_o(iss_id),
-        .iss_skip_o(iss_skip), .iss_keep_o(iss_keep), .iss_last_o(iss_last),
+        .iss_skip_o(iss_skip), .iss_keep_o(iss_keep), .iss_last_o(iss_last), .iss_mlast_o(),
         .ev_o(ev), .busy_o(),
         .sch_gsoon_o()
     );

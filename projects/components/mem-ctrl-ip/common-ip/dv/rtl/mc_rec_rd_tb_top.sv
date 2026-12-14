@@ -158,6 +158,7 @@ module mc_rec_rd_tb_top
         .iss_skip_o       (w_iss_skip),
         .iss_keep_o       (w_iss_keep),
         .iss_last_o       (w_iss_last),
+        .iss_mlast_o      (),
         .ev_o             (w_ev),
         .busy_o           (w_cam_busy),
         .sch_gsoon_o(),

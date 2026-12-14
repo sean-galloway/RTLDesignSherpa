@@ -857,3 +857,59 @@ unchanged (host unit test).
 - The gap-0 half cells sit at 290 MB/s per direction. That is one 8-byte
   half per 2-cycle DRAM burst: the data-bus bound that aggregation lifts
   (section 1.7).
+
+**P4, the aggregation CAM (as built).**
+- **Files.** All in common-ip, new unless marked:
+  - `rtl/fub/mc_agg_cam.sv`, the slot core. Q7: the record CAMs' registered
+    lowest free slot and age matrix, with eviction decided from flops only.
+  - `rtl/fub/mc_agg_wr.sv` (AW / W / B) and `rtl/fub/mc_agg_rd.sv` (AR), one
+    per direction, each instantiating the core.
+  - `mc_axi4_rec_plane` (changed) puts both between the host port and the
+    intakes when `AGG_DEPTH > 0`. Otherwise it is the MC-043 plane, wire
+    for wire.
+- **The read member mask** travels `HAS_MLAST` (built only with the CAM):
+  - `mc_rec_rd_intake` carries it beside AxUSER through the AR skid and
+    counts one RLAST per member;
+  - `mc_rec_rd_cam` keeps it per record;
+  - `mc_rec_rd_return` stores it in the burst entry and puts RLAST on every
+    marked beat.
+- **pumice.**
+  - `AGG_DEPTH` (0 by default and in the BL4 SKU) passes through `pumice_top`
+    / `pumice_top_geared` / the ddr2_char harness (`PUMICE_AGG_DEPTH` on the
+    board).
+  - The AGG CSR at 0x07C holds `enable` (reset 1), `age` (reset 16) and
+    `bypass_thresh` (reset 0). It was regenerated through
+    `peakrdl_generate.py`, both regmaps included.
+  - With the CAM built, `STORE_STATS_MERGE` / `STORE_STATS_RD_MERGE` count the
+    AWs / ARs that joined an entry.
+- **Backlog** (Q5): a registered count of the direction's live records
+  against `bypass_thresh`.
+- **Rules carried from the rulings.**
+  - One open entry per id.
+  - A same-id transaction that cannot join closes the entry and waits for
+    it.
+  - Eligible when closed, at age 0, when full, at the member cap, when
+    disabled, or when there is no backlog.
+  - The downstream AR / AW offer is held until it is taken, so the AXI
+    payload stays stable.
+  - Writes are eligible only once every member's W has landed.
+  - Upstream and downstream W order are kept by two small FIFOs.
+  - B repeats once per member, from a FIFO in downstream AW order.
+- **One narrowing of Q1, for the Micro Architect to confirm.** A read
+  member must start at the entry's next beat (ascending, contiguous). Two
+  reads of the same beat do not merge; the second closes the entry. The
+  return then splits beats between members and never replays a beat, so it
+  needs no new storage. Consequence: at one AXI beat per burst (the BL4
+  SKU), reads never merge. Writes merge by byte at any beat order, as ruled.
+- **Tests.**
+  - `dv/tests/fub/test_mc_agg_cam.py`: 8 cells (2 and 4 beats per burst,
+    depth 2 and 4, back-to-back and `gaxi_realistic`), three levels. Phases:
+    gather, mixed and enable off. Checks: bytes, one B per AW and one RLAST
+    per AR (the BFMs), member + downstream = host counts.
+  - pumice `test_pumice_top_agg.py`: 3 cells, `bl4x32_agg` (2 beats per
+    burst), `bl8_agg` (4) and `bl4x32_off`. Checks: data, the exact R beat
+    count, and the CSR join counts (above 0 with the CAM on, 0 with it off).
+- **Parameter off is bit-identical in behaviour** (measured): `make perf` at
+  BL4, all 285 cells, this tree against c31 (`--rtl-root` A/B):
+  **285 / 285 cycle-identical**. granite, gabbro and scoria build none of
+  these files (`mc_rec_*` and `mc_agg_*` are record-plane only).

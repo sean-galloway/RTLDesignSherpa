@@ -102,6 +102,11 @@ FIELDS = {
     ),
 
     # ---- ships: the reset is the only value anything runs --------------------
+    # MC-044 aggregation CAM: read only when AGG_DEPTH > 0 (not built in the
+    # BL4 SKU); the resets are the ruled defaults (Q4 / Q5, 2026-12-14)
+    "AGG.enable": dict(ships=0x1, note="gather sub-burst transactions when the CAM is built (ruled Q4)"),
+    "AGG.age": dict(ships=0x10, note="16 cycles from allocation, the ruled default (Q4)"),
+    "AGG.bypass_thresh": dict(ships=0x00, note="wait only while any record of the direction is queued (ruled Q5)"),
     "ADDR_MAP.bank_lsb": dict(ships=0x0A, note="bits [12:10] of the AXI address select the bank at the shipping geometry"),
     "ADDR_MAP.hash_en": dict(ships=0x0, note="address hashing OFF; measured inert on this workload and never enabled on the board"),
     "ADDR_MAP.hash_seed": dict(ships=0x00, note="unused while hash_en=0"),

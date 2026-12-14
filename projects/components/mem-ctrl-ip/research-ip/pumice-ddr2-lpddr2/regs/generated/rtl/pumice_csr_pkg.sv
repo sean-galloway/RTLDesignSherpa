@@ -953,6 +953,24 @@ package pumice_csr_pkg;
 
     typedef struct {
         logic value;
+    } pumice_csr__AGG__enable__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } pumice_csr__AGG__age__out_t;
+
+    typedef struct {
+        logic [4:0] value;
+    } pumice_csr__AGG__bypass_thresh__out_t;
+
+    typedef struct {
+        pumice_csr__AGG__enable__out_t enable;
+        pumice_csr__AGG__age__out_t age;
+        pumice_csr__AGG__bypass_thresh__out_t bypass_thresh;
+    } pumice_csr__AGG__out_t;
+
+    typedef struct {
+        logic value;
     } pumice_csr__CAL_CTRL__zq_en__out_t;
 
     typedef struct {
@@ -1284,6 +1302,7 @@ package pumice_csr_pkg;
         pumice_csr__PAGE_POLICY_CFG__out_t PAGE_POLICY_CFG;
         pumice_csr__PAGE_TIMEOUT_CFG__out_t PAGE_TIMEOUT_CFG;
         pumice_csr__TIMINGS_RP_AP__out_t TIMINGS_RP_AP;
+        pumice_csr__AGG__out_t AGG;
         pumice_csr__CAL_CTRL__out_t CAL_CTRL;
         pumice_csr__CAL_ZQ_INTERVAL__out_t CAL_ZQ_INTERVAL;
         pumice_csr__CAL_ZQ_TIMING__out_t CAL_ZQ_TIMING;
