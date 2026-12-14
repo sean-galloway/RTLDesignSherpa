@@ -685,6 +685,11 @@ Each property gets a mutant that must fail it (the handbook's mutation rule):
 10. **Liveness.** With `out_ready` infinitely often, every entry is
     eventually emitted. Time-boxed per the formal rule. (Mutant: age counter
     stuck.)
+11. **Idle evict bound.** With `AGG.idle` = K > 0, once the host channel
+    has carried no request for K cycles, every open entry is eligible, and
+    each is emitted within the downstream backpressure cycles plus its older
+    same-id entries. (Mutant: the idle counter not reset by a request; the
+    idle term dropped.)
 
 ### 9.2 Simulation
 
@@ -739,6 +744,22 @@ Rulings (Micro Architect, 2026-12-14):
 - **Q5 (ruled):** backlog-gated wait, `AGG.bypass_thresh` default 0;
   zero-cycle pass-through for everything that does not wait.
 - **Q8 (ruled):** depth is a PRD range of 2-8, starting point 4.
+- **Depth for the BL8 gate build (ruled 2026-12-14): 8**, inside the 2-8
+  range. Measured reason: at 4, the 4-thread fid cells ran out of slots
+  (half_oct reads -0.38 %, pair writes 1.35x); at 8, every 4-thread cell is
+  within 0.02 % of the baseline and pair writes reach 2x. If the build does
+  not close at 75 MHz with the 0.2 ns uncertainty, fall back to 4 and report.
+- **Idle evict (ruled 2026-12-14).** An entry also leaves once its
+  direction's host channel has carried no request for `AGG.idle` = K cycles.
+  - Exact: it counts cycles that have happened and predicts nothing.
+  - K is a runtime field of AGG, default chosen by measurement; 0 = off.
+  - The age bound stays as it is.
+  - Target: no cell below the BL8 baseline, loss B (the age-long tail on the
+    rotating half_gap writes) and loss A at depth 8 included.
+  - New formal property: an entry leaves within K cycles of idle.
+  - With the build parameter off, the design stays bit-identical to c31 at
+    BL4.
+  - Measured default K = 2 (section 12, P4b).
 
 The revision-1 questions, as asked:
 
@@ -913,3 +934,58 @@ unchanged (host unit test).
   BL4, all 285 cells, this tree against c31 (`--rtl-root` A/B):
   **285 / 285 cycle-identical**. granite, gabbro and scoria build none of
   these files (`mc_rec_*` and `mc_agg_*` are record-plane only).
+
+**P4b, after the first P5 run** (all measured, `make perf` at BL8 against
+the P3 baseline):
+- **First P4 build, depth 4.** Pair cells: reads 2x, writes only
+  1.35-1.66x. half_oct_fid writes lost 15.5 % (290 to 200 MB/s): a same-id
+  arrival that could not join waited for the older entry to leave, and a
+  write entry leaves only after its W lands.
+- **Ordering refinement.** A same-id arrival allocates a new entry behind
+  the ones it closes (parked closed when it cannot wait), and same-id
+  entries leave oldest first. A pass-through still waits until no entry of
+  its id is open. A pass-through goes first unless the offered entry's age
+  has run out, which bounds an entry's wait at age + 1.
+- **Idle evict** (ruled): `AGG.idle` = K, bits [15:12], 0 = off. An entry
+  leaves once its direction's host channel has carried no request for K
+  cycles.
+- **K, measured at depth 8 on the half profiles (192 cells):**
+
+  | K | worst cell | effect on the pair gains |
+  |---|---|---|
+  | 1 | -0.06 % | half_burst best +93.8 % instead of +99.7 % |
+  | **2 (default)** | **-0.07 %** | every gain kept |
+  | 4 | -0.19 % | |
+
+  The worst cells are the rotating half_gap gap 6-7 writes: about K + 1
+  cycles of tail latency on the last write of a 9 k-cycle cell.
+
+**P5, verification.**
+- **BL8 at depth 8, K = 2, all 285 cells:**
+  - every / windows / concurrent / multigen are identical to the baseline;
+  - 0 cells below -0.1 %; the worst is -0.07 % (half_gap gap 6-7 writes,
+    the tail above);
+  - 39 cells better, up to +99.9 %: the pair fid cells at 2x on both
+    directions (for example 290 / 290 to 578 / 580 MB/s), and
+    half_pair_gap0_fid 288 / 287 to 570 / 567.
+- **The depth-8 board build does not place** (P6), so the shipped gate
+  build is depth 4.
+- **BL8 at depth 4, K = 2, all 285 cells:**
+  - 7 cells below -0.1 %: the 4-thread close_page half_oct_fid reads, at
+    -0.38 % (loss A: with 4 ids at depth 4 the slots run out and a
+    pass-through waits behind its own parked id);
+  - the half_gap tail at worst -0.07 %;
+  - the pair cells reach 2x as at depth 8.
+- **BL4, parameter off:** 285 / 285 cycle-identical to c31 (A/B against a
+  c31 tree).
+- **Clean-all regressions, final RTL** (func level):
+  - common-ip fub: 205 passed;
+  - common-ip macro: 55 passed + 6 xfail;
+  - granite top: 28 passed, 5 skipped, 1 xfail;
+  - gabbro top: 21 passed;
+  - pumice: 297 passed + 4 skipped at the default geometry, and 296 passed
+    + 4 skipped + 1 xfail at the board geometry;
+  - 0 failed.
+  - `test_mc_agg_cam`: gate / func / full and 5 extra seeds at full. It
+    gained an idle-evict phase: a lone write leaves K + 1 cycles after its
+    AW, for K = 1, 2, 4.

@@ -964,9 +964,14 @@ package pumice_csr_pkg;
     } pumice_csr__AGG__bypass_thresh__out_t;
 
     typedef struct {
+        logic [3:0] value;
+    } pumice_csr__AGG__idle__out_t;
+
+    typedef struct {
         pumice_csr__AGG__enable__out_t enable;
         pumice_csr__AGG__age__out_t age;
         pumice_csr__AGG__bypass_thresh__out_t bypass_thresh;
+        pumice_csr__AGG__idle__out_t idle;
     } pumice_csr__AGG__out_t;
 
     typedef struct {

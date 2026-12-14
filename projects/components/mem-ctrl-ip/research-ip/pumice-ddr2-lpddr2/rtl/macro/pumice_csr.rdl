@@ -1381,7 +1381,8 @@ addrmap pumice_csr {
         field { sw = rw; hw = r; desc = "1 = gather sub-burst transactions (ruled Q4)"; } enable[0:0] = 1'b1;
         field { sw = rw; hw = r; desc = "Cycles an entry may wait for members, from its allocation (fixed reload; 0 = never wait). Default 16 (ruled Q4)"; } age[6:1] = 6'd16;
         field { sw = rw; hw = r; desc = "An entry waits only while more than this many records of its direction are queued (backlog-gated wait, ruled Q5). Default 0"; } bypass_thresh[11:7] = 5'd0;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:12] = 20'h0;
+        field { sw = rw; hw = r; desc = "Idle evict: an entry leaves once its direction's host channel has carried no request for this many cycles (0 = off). Exact, no prediction (Micro Architect 2026-12-14); default by measurement"; } idle[15:12] = 4'd2;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
     } AGG @ 0x07C;
 
     //=========================================================================

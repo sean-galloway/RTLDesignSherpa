@@ -107,6 +107,7 @@ FIELDS = {
     "AGG.enable": dict(ships=0x1, note="gather sub-burst transactions when the CAM is built (ruled Q4)"),
     "AGG.age": dict(ships=0x10, note="16 cycles from allocation, the ruled default (Q4)"),
     "AGG.bypass_thresh": dict(ships=0x00, note="wait only while any record of the direction is queued (ruled Q5)"),
+    "AGG.idle": dict(ships=0x2, note="idle evict after 2 idle host cycles, the measured default (2026-12-14)"),
     "ADDR_MAP.bank_lsb": dict(ships=0x0A, note="bits [12:10] of the AXI address select the bank at the shipping geometry"),
     "ADDR_MAP.hash_en": dict(ships=0x0, note="address hashing OFF; measured inert on this workload and never enabled on the board"),
     "ADDR_MAP.hash_seed": dict(ships=0x00, note="unused while hash_en=0"),

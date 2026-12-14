@@ -37,6 +37,7 @@ module mc_agg_tb_top #(
     input  logic            aresetn,
     input  logic            cfg_enable,
     input  logic [5:0]      cfg_age,
+    input  logic [3:0]      cfg_idle,
     input  logic            wr_backlog,
     input  logic            rd_backlog,
 
@@ -101,7 +102,7 @@ module mc_agg_tb_top #(
         .BQ_DEPTH(BQ_DEPTH)
     ) u_wr (
         .aclk(aclk), .aresetn(aresetn),
-        .cfg_enable_i(cfg_enable), .cfg_age_i(cfg_age), .backlog_i(wr_backlog),
+        .cfg_enable_i(cfg_enable), .cfg_age_i(cfg_age), .backlog_i(wr_backlog), .cfg_idle_i(cfg_idle),
         .s_axi_awid, .s_axi_awaddr, .s_axi_awlen, .s_axi_awsize, .s_axi_awburst,
         .s_axi_awlock, .s_axi_awcache, .s_axi_awprot, .s_axi_awqos, .s_axi_awregion,
         .s_axi_awuser, .s_axi_awvalid, .s_axi_awready,
@@ -121,7 +122,7 @@ module mc_agg_tb_top #(
         .AXI_DATA_WIDTH(DW), .AXI_USER_WIDTH(UW), .AXI_BEATS_PER_BURST(BEATS)
     ) u_rd (
         .aclk(aclk), .aresetn(aresetn),
-        .cfg_enable_i(cfg_enable), .cfg_age_i(cfg_age), .backlog_i(rd_backlog),
+        .cfg_enable_i(cfg_enable), .cfg_age_i(cfg_age), .backlog_i(rd_backlog), .cfg_idle_i(cfg_idle),
         .s_axi_arid, .s_axi_araddr, .s_axi_arlen, .s_axi_arsize, .s_axi_arburst,
         .s_axi_arlock, .s_axi_arcache, .s_axi_arprot, .s_axi_arqos, .s_axi_arregion,
         .s_axi_aruser, .s_axi_arvalid, .s_axi_arready,

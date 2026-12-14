@@ -624,6 +624,28 @@ class Pumice(Device):
         self._wr("SCHED_WR_WM", wr_high_wm=high_wm & 0xFF,
                  wr_low_wm=low_wm & 0xFF)
 
+    def set_agg(self, *, enable: Optional[int] = None, age: Optional[int] = None,
+                bypass_thresh: Optional[int] = None, idle: Optional[int] = None) -> None:
+        """The MC-044 aggregation CAM's controls (AGG; read only by a build
+        with AGG_DEPTH > 0). enable: gather sub-burst transactions; age:
+        cycles an entry may wait for members from its allocation (0 = never
+        wait); bypass_thresh: an entry waits only while more than this many
+        records of its direction are queued; idle: an entry leaves once its
+        direction's host channel has been idle this many cycles (0 = off).
+        Resets: 1 / 16 / 0 / 2. Fields left None keep their current
+        (shadowed) value."""
+        f = {}
+        if enable is not None:
+            f["enable"] = int(enable) & 0x1
+        if age is not None:
+            f["age"] = int(age) & 0x3F
+        if bypass_thresh is not None:
+            f["bypass_thresh"] = int(bypass_thresh) & 0x1F
+        if idle is not None:
+            f["idle"] = int(idle) & 0xF
+        if f:
+            self._wr("AGG", **f)
+
     # ----- command scheduler ------------------------------------------------
     # (set_scheduler / get_lookahead_max were retired 2026-09-09 with the
     # SCHED_TUNING fields they wrote: the CAM+arbiter scheduler never read

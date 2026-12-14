@@ -251,6 +251,7 @@ module mc_axi4_rec_plane
     input  wire logic                           agg_enable_i        = 1'b0,
     input  wire logic [5:0]                     agg_age_i           = '0,
     input  wire logic [4:0]                     agg_bypass_thresh_i = '0,
+    input  wire logic [3:0]                     agg_idle_i          = '0,
     output logic                                agg_wr_merge_o,
     output logic                                agg_rd_merge_o
 );
@@ -308,6 +309,7 @@ module mc_axi4_rec_plane
         ) u_agg_wr (
             .aclk(aclk), .aresetn(aresetn),
             .cfg_enable_i(agg_enable_i), .cfg_age_i(agg_age_i), .backlog_i(r_wr_backlog),
+            .cfg_idle_i(agg_idle_i),
             .s_axi_awid(s_axi_awid), .s_axi_awaddr(s_axi_awaddr), .s_axi_awlen(s_axi_awlen),
             .s_axi_awsize(s_axi_awsize), .s_axi_awburst(s_axi_awburst), .s_axi_awlock(s_axi_awlock),
             .s_axi_awcache(s_axi_awcache), .s_axi_awprot(s_axi_awprot), .s_axi_awqos(s_axi_awqos),
@@ -338,6 +340,7 @@ module mc_axi4_rec_plane
         ) u_agg_rd (
             .aclk(aclk), .aresetn(aresetn),
             .cfg_enable_i(agg_enable_i), .cfg_age_i(agg_age_i), .backlog_i(r_rd_backlog),
+            .cfg_idle_i(agg_idle_i),
             .s_axi_arid(s_axi_arid), .s_axi_araddr(s_axi_araddr), .s_axi_arlen(s_axi_arlen),
             .s_axi_arsize(s_axi_arsize), .s_axi_arburst(s_axi_arburst), .s_axi_arlock(s_axi_arlock),
             .s_axi_arcache(s_axi_arcache), .s_axi_arprot(s_axi_arprot), .s_axi_arqos(s_axi_arqos),
@@ -376,7 +379,7 @@ module mc_axi4_rec_plane
         assign w_agg_busy = 1'b0;
         assign agg_wr_merge_o = 1'b0;
         assign agg_rd_merge_o = 1'b0;
-        wire _unused_agg = &{1'b0, agg_enable_i, agg_age_i, agg_bypass_thresh_i};
+        wire _unused_agg = &{1'b0, agg_enable_i, agg_age_i, agg_bypass_thresh_i, agg_idle_i};
     end endgenerate
 
     generate if ((REC_MAX_BURSTS < 1) || (REC_MAX_BURSTS > 256)) begin : g_bad_cap

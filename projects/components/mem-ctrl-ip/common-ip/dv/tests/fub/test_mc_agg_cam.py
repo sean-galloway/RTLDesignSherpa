@@ -21,7 +21,10 @@ Phases (each level scales the counts):
   2. mixed: random ids, full-width and single-beat narrow transfers, random
      lengths and offsets (sub-burst, whole-burst and multi-burst), random
      backlog -- correctness under everything the CAM must pass through.
-  3. off: AGG.enable = 0 -- no merge may happen; data still correct.
+  3. idle evict (back-to-back cells): a lone sub-burst write, the age at 63
+     and the backlog held, must leave within AGG.idle + 3 cycles of its AW,
+     for AGG.idle = 1, 2 and 4.
+  4. off: AGG.enable = 0 -- no merge may happen; data still correct.
 Checks: every read byte; one B per AW and one RLAST per AR (the BFMs complete
 each transaction exactly once, a missing or extra response times out or
 mis-frames); merge counts.
@@ -81,11 +84,15 @@ class AggTB(TBBase):
         self.rd_merges = 0
         self.down_aw = 0
         self.down_ar = 0
+        self.cyc = 0
+        self.t_up_aw = []                # cycle of each host AW handshake
+        self.t_dn_aw = []                # cycle of each downstream AW handshake
 
     async def setup_clocks_and_reset(self):
         d = self.dut
         d.cfg_enable.value = 1
         d.cfg_age.value = 16
+        d.cfg_idle.value = 2           # AGG.idle reset
         d.wr_backlog.value = 1
         d.rd_backlog.value = 1
         await self.start_clock("aclk", 10, "ns")
@@ -132,6 +139,11 @@ class AggTB(TBBase):
             await ReadOnly()
             if int(d.aresetn.value) == 0:
                 continue
+            self.cyc += 1
+            if int(d.s_axi_awvalid.value) & int(d.s_axi_awready.value):
+                self.t_up_aw.append(self.cyc)
+            if int(d.m_axi_awvalid.value) & int(d.m_axi_awready.value):
+                self.t_dn_aw.append(self.cyc)
             self.wr_merges += int(d.dbg_wr_merge.value)
             self.rd_merges += int(d.dbg_rd_merge.value)
             self.down_aw += int(d.m_axi_awvalid.value) & int(d.m_axi_awready.value)
@@ -226,20 +238,28 @@ class AggTB(TBBase):
                 self.dut.rd_backlog.value = rng.randint(0, 1)
             cmd = self.rand_cmd(rng)
             tid = rng.randrange(1 << IW)
+            lo, hi = cmd[0] // SW, (cmd[0] + ((cmd[1] + 1) << cmd[2]) - 1) // SW
             if rng.random() < 0.6:
-                live.append(cocotb.start_soon(self.write(rng, *cmd, tid)))
+                # AXI orders writes of one id only: an in-flight write of
+                # ANOTHER id to the same words may legally land after this
+                # one, so the image (issue order) would be wrong. Drain first.
+                if any(i != tid and l <= hi and lo <= h for _, l, h, i in live):
+                    for t, *_ in live:
+                        await t
+                    live = []
+                live.append((cocotb.start_soon(self.write(rng, *cmd, tid)), lo, hi, tid))
             else:
                 # a read checks against the image at issue; drain earlier
                 # writes first (AXI gives a read no order against a write)
-                for t in live:
+                for t, *_ in live:
                     await t
                 live = []
                 bad += await self.read_check(*cmd, tid)
             if len(live) > 6:
-                for t in live:
+                for t, *_ in live:
                     await t
                 live = []
-        for t in live:
+        for t, *_ in live:
             await t
         self.dut.wr_backlog.value = 1
         self.dut.rd_backlog.value = 1
@@ -275,7 +295,25 @@ async def cocotb_test_agg_cam(dut):
                 f"rd {tb.rd_merges - g_rm}")
     assert bad == 0, f"mixed: {bad} bad read bytes"
 
-    # 3. off
+    # 3. idle evict: a lone sub-burst write with the age at its maximum and
+    # the backlog held leaves once the host has been idle AGG.idle cycles
+    # (the age bound alone would hold it 63 cycles)
+    if tb.profile == "backtoback":
+        dut.cfg_age.value = 63
+        for k_idle in (1, 2, 4):
+            dut.cfg_idle.value = k_idle
+            await tb.wait_clocks("aclk", 80)
+            n_up, n_dn = len(tb.t_up_aw), len(tb.t_dn_aw)
+            await tb.write(rng, 0x40 + 64 * k_idle, 0, FULL - 1, 3)
+            up, dn = tb.t_up_aw[n_up], tb.t_dn_aw[n_dn]
+            tb.log.info(f"idle evict K={k_idle}: host AW @ {up}, downstream AW @ {dn} "
+                        f"({dn - up} cycles)")
+            assert dn - up <= k_idle + 3, \
+                f"idle evict K={k_idle}: the lone write left {dn - up} cycles after its AW"
+        dut.cfg_age.value = 16
+        dut.cfg_idle.value = 2
+
+    # 4. off
     dut.cfg_enable.value = 0
     await tb.wait_clocks("aclk", 40)
     m0 = (tb.wr_merges, tb.rd_merges)

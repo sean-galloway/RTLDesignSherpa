@@ -635,6 +635,10 @@ module pumice_csr (
                 logic [4:0] next;
                 logic load_next;
             } bypass_thresh;
+            struct {
+                logic [3:0] next;
+                logic load_next;
+            } idle;
         } AGG;
         struct {
             struct {
@@ -1135,6 +1139,9 @@ module pumice_csr (
             struct {
                 logic [4:0] value;
             } bypass_thresh;
+            struct {
+                logic [3:0] value;
+            } idle;
         } AGG;
         struct {
             struct {
@@ -2940,6 +2947,29 @@ module pumice_csr (
         end
     end
     assign hwif_out.AGG.bypass_thresh.value = field_storage.AGG.bypass_thresh.value;
+    // Field: pumice_csr.AGG.idle
+    always_comb begin
+        automatic logic [3:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.AGG.idle.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.AGG && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.AGG.idle.value & ~decoded_wr_biten[15:12]) | (decoded_wr_data[15:12] & decoded_wr_biten[15:12]);
+            load_next_c = '1;
+        end
+        field_combo.AGG.idle.next = next_c;
+        field_combo.AGG.idle.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.AGG.idle.value <= 4'h2;
+        end else begin
+            if(field_combo.AGG.idle.load_next) begin
+                field_storage.AGG.idle.value <= field_combo.AGG.idle.next;
+            end
+        end
+    end
+    assign hwif_out.AGG.idle.value = field_storage.AGG.idle.value;
     // Field: pumice_csr.CAL_CTRL.zq_en
     always_comb begin
         automatic logic [0:0] next_c;
@@ -4185,7 +4215,8 @@ module pumice_csr (
     assign readback_array[28][0:0] = (decoded_reg_strb.AGG && !decoded_req_is_wr) ? field_storage.AGG.enable.value : '0;
     assign readback_array[28][6:1] = (decoded_reg_strb.AGG && !decoded_req_is_wr) ? field_storage.AGG.age.value : '0;
     assign readback_array[28][11:7] = (decoded_reg_strb.AGG && !decoded_req_is_wr) ? field_storage.AGG.bypass_thresh.value : '0;
-    assign readback_array[28][31:12] = (decoded_reg_strb.AGG && !decoded_req_is_wr) ? 20'h0 : '0;
+    assign readback_array[28][15:12] = (decoded_reg_strb.AGG && !decoded_req_is_wr) ? field_storage.AGG.idle.value : '0;
+    assign readback_array[28][31:16] = (decoded_reg_strb.AGG && !decoded_req_is_wr) ? 16'h0 : '0;
     for(genvar i0=0; i0<8; i0++) begin
         assign readback_array[i0 * 1 + 29][31:0] = (decoded_reg_strb.OBS_ROW_HIT[i0].ROW_HIT && !decoded_req_is_wr) ? hwif_in.OBS_ROW_HIT[i0].ROW_HIT.VAL.next : '0;
     end

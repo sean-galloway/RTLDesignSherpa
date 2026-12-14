@@ -498,6 +498,7 @@ module pumice_top
         .agg_enable_i       (hwif_out.AGG.enable.value),
         .agg_age_i          (hwif_out.AGG.age.value),
         .agg_bypass_thresh_i(hwif_out.AGG.bypass_thresh.value),
+        .agg_idle_i         (hwif_out.AGG.idle.value),
         .perf_snap_i        (hwif_out.PERF_CTRL.snap.value),
         .perf_stat_o        (w_perf),
         .stat_bank_cnt_wr_o (w_bank_cnt_wr),

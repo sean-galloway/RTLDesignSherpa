@@ -62,6 +62,7 @@ module mc_agg_rd #(
     input  logic            cfg_enable_i,
     input  logic [AGEW-1:0] cfg_age_i,
     input  logic            backlog_i,
+    input  logic [3:0]      cfg_idle_i,     // AGG.idle: leave after this many idle host cycles (0 = off)
 
     // host AR
     input  logic [IW-1:0]   s_axi_arid,     input  logic [AW-1:0] s_axi_araddr,
@@ -110,6 +111,18 @@ module mc_agg_rd #(
                        && !((w_sb == '0) && (w_end == 9'(BEATS - 1)));
     assign w_room_after = (w_end < 9'(BEATS - 1));
 
+    // ---- idle evict (Micro Architect 2026-12-14): an entry leaves once the
+    // host AR channel has carried no request for AGG.idle cycles. Exact: it
+    // counts cycles that have happened, it predicts nothing.
+    logic [3:0] r_idle;
+    logic       w_idle;
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn))  r_idle <= '0;
+        else if (s_axi_arvalid)     r_idle <= '0;
+        else if (r_idle != 4'hF)     r_idle <= r_idle + 1'b1;
+    )
+    assign w_idle = (cfg_idle_i != '0) && (r_idle >= cfg_idle_i);
+
     // ---- the slot core -----------------------------------------------------------
     logic                         w_hit, w_sid, w_free;
     logic [PTRW-1:0]              w_hit_slot, w_free_slot, w_ev_slot;
@@ -124,6 +137,8 @@ module mc_agg_rd #(
     logic [PTRW-1:0] r_hold_slot;
     logic            w_off_ev;
     logic [PTRW-1:0] w_off_slot;
+    logic            w_ev_expired;
+    logic            w_pt_raw, w_alloc_open;
 
     mc_agg_cam #(
         .NUM_ENTRIES(NUM_ENTRIES), .IW(IW), .BAW(BAW), .BEATS(BEATS),
@@ -134,6 +149,7 @@ module mc_agg_rd #(
         .cfg_enable_i    (cfg_enable_i),
         .cfg_age_i       (cfg_age_i),
         .backlog_i       (backlog_i),
+        .idle_i          (w_idle),
         .q_valid_i       (s_axi_arvalid),
         .q_id_i          (s_axi_arid),
         .q_ba_i          (s_axi_araddr[AW-1:BBO]),
@@ -147,10 +163,12 @@ module mc_agg_rd #(
         .q_free_slot_o   (w_free_slot),
         .do_merge_i      (w_do_merge),
         .do_alloc_i      (w_do_alloc),
+        .alloc_closed_i  (!w_alloc_open),
         .elig_i          ({NUM_ENTRIES{1'b1}}),
         .full_i          (w_full),
         .ev_valid_o      (w_ev_valid),
         .ev_slot_o       (w_ev_slot),
+        .ev_expired_o    (w_ev_expired),
         .ev_take_i       (w_ev_take),
         .ev_take_slot_i  (w_off_slot),
         .slot_free_i     (w_ev_take),         // a read entry frees as it leaves
@@ -167,7 +185,10 @@ module mc_agg_rd #(
             w_full[k] = w_nb[k*(BW+1) + BW];   // next beat == BEATS: the burst is covered
 
     // ---- the offer: held until taken (AXI: a valid command keeps its payload) ------
-    assign w_off_ev   = r_hold ? r_hold_ev   : w_ev_valid;
+    // A pass-through goes first unless the offered entry's age has run out
+    // (that bounds an entry's wait at its age plus one), so an entry leaving
+    // never costs the host port a cycle it was using.
+    assign w_off_ev   = r_hold ? r_hold_ev   : (w_ev_valid && (w_ev_expired || !w_pt_raw));
     assign w_off_slot = r_hold ? r_hold_slot : w_ev_slot;
 
     // ---- decisions ---------------------------------------------------------------
@@ -175,10 +196,15 @@ module mc_agg_rd #(
     assign w_wait_on  = cfg_enable_i && (cfg_age_i != '0);
     // an entry being offered takes no new member this cycle
     assign w_merge_ok = w_hit && !(w_off_ev && (w_off_slot == w_hit_slot));
-    // a pass-through already offered downstream stays a pass-through
-    assign w_alloc_ok = s_axi_arvalid && !w_hit && !w_sid && w_q_agg && w_room_after
-                     && w_wait_on && backlog_i && w_free && !(r_hold && !r_hold_ev);
-    assign w_pt       = s_axi_arvalid && !w_hit && !w_sid && !w_alloc_ok && !w_off_ev;
+    // Allocate: open (it may gather members) when it can wait; or closed when
+    // an older entry of its id is still parked -- parking behind it keeps the
+    // AXI order without holding the host port. A pass-through already offered
+    // downstream stays a pass-through.
+    assign w_alloc_open = w_room_after && w_wait_on && backlog_i;
+    assign w_alloc_ok = s_axi_arvalid && !w_hit && w_q_agg && w_free && cfg_enable_i
+                     && (w_alloc_open || w_sid) && !(r_hold && !r_hold_ev);
+    assign w_pt_raw   = s_axi_arvalid && !w_hit && !w_sid && !w_alloc_ok;
+    assign w_pt       = w_pt_raw && !w_off_ev;
 
     assign w_do_merge    = w_merge_ok;                 // a merge needs no downstream
     assign w_do_alloc    = w_alloc_ok;

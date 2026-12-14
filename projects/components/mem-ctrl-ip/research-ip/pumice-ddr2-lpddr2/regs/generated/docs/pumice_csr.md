@@ -1119,7 +1119,8 @@ in the board XDCs.</p>
 |  0  |    enable   |  rw  | 0x1 |  — |
 | 6:1 |     age     |  rw  | 0x10|  — |
 | 11:7|bypass_thresh|  rw  | 0x0 |  — |
-|31:12|     RSVD    |   r  | 0x0 |  — |
+|15:12|     idle    |  rw  | 0x2 |  — |
+|31:16|     RSVD    |   r  | 0x0 |  — |
 
 #### enable field
 
@@ -1132,6 +1133,10 @@ in the board XDCs.</p>
 #### bypass_thresh field
 
 <p>An entry waits only while more than this many records of its direction are queued (backlog-gated wait, ruled Q5). Default 0</p>
+
+#### idle field
+
+<p>Idle evict: an entry leaves once its direction's host channel has carried no request for this many cycles (0 = off). Exact, no prediction (Micro Architect 2026-12-14); default by measurement</p>
 
 #### RSVD field
 

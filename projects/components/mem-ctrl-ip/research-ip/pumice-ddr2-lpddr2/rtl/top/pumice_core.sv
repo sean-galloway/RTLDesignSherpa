@@ -414,6 +414,7 @@ module pumice_core
     input  wire logic                  agg_enable_i        = 1'b0,
     input  wire logic [5:0]            agg_age_i           = '0,
     input  wire logic [4:0]            agg_bypass_thresh_i = '0,
+    input  wire logic [3:0]            agg_idle_i          = '0,
     // pumice TASK-063: allocated entries per bank in the write / read CAM,
     // 0..entries (HEAD_REC_STORE; 0 otherwise) -- the SCHED_BANK_CNT_* CSRs.
     // Flopped in the store on aclk, the CSR block's clock.
@@ -936,6 +937,7 @@ module pumice_core
         .agg_enable_i       (agg_enable_i),
         .agg_age_i          (agg_age_i),
         .agg_bypass_thresh_i(agg_bypass_thresh_i),
+        .agg_idle_i         (agg_idle_i),
         .agg_wr_merge_o     (w_agg_wr_merge),
         .agg_rd_merge_o     (w_agg_rd_merge)
     );

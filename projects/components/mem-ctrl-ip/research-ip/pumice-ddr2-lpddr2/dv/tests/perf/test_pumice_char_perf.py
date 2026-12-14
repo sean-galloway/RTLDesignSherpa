@@ -68,6 +68,7 @@ Knobs (the Makefile `perf` target and dv/scripts/pumice_char_perf.py set them):
   PERF_ID_TRACE     1: record the AW / AR ids each cell put on the bus (slow)
   PERF_DRAM_BL      4 (the SKU) or 8 (memory-controllers MC-044: the BL8 gate geometry)
   PERF_AGG_DEPTH    MC-044 aggregation CAM entries per direction (0 = not built)
+  PERF_AGG          "enable=1,age=16,bypass_thresh=0": the AGG CSR (unset = resets)
   PERF_CELL_RESET   1 (default): soft reset + the same setup before EVERY
                     cell, so a cell does not depend on the cells before it
                     (nor on the job split); 0 = the proxy's carried history
@@ -235,6 +236,11 @@ def _configure(drv, dfi):
                                     rddata_delay=0, t_phy_wrlat=0)
     dfi.dram.wr_to_pre_cycles = int(timings["tWR"])
     drv.set_refresh_interval(int(os.environ.get("TEST_TREFI", "585"), 0))
+    # PERF_AGG="enable=1,age=16,bypass_thresh=0": the MC-044 AGG CSR (a build
+    # with AGG_DEPTH > 0); unset keeps the resets, the ruled defaults
+    agg = dict(kv.split("=", 1) for kv in filter(None, os.environ.get("PERF_AGG", "").split(",")))
+    if agg:
+        drv.pumice.set_agg(**{k.strip(): int(v, 0) for k, v in agg.items()})
     return timings
 
 
@@ -400,6 +406,7 @@ def test_pumice_char_perf(request):
         "PERF_PROGRESS": os.environ.get("PERF_PROGRESS", ""),
         "PERF_REF_ALIGN": os.environ.get("PERF_REF_ALIGN", "16"),
         "PERF_ID_TRACE": os.environ.get("PERF_ID_TRACE", "0"),
+        "PERF_AGG": os.environ.get("PERF_AGG", ""),
         # fixed seeds: nothing in a cell may depend on the run (see module doc)
         "COCOTB_RANDOM_SEED": "1", "RANDOM_SEED": "1", "PYTHONHASHSEED": "0",
         "CHAR_CONFIGS": os.environ.get("CHAR_CONFIGS", ""),

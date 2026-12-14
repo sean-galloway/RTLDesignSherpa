@@ -23,8 +23,10 @@
 //                      member room, and for reads (RD = 1) the member starts
 //                      exactly at the entry's next beat (contiguous, ascending)
 //            q_sid_o   a live, unemitted entry of the same id that it may NOT
-//                      join: the transaction must wait until that entry has
-//                      left (same-id order), and the entry is closed now
+//                      join. The entry is closed (it takes no more members).
+//                      The transaction may still ALLOCATE a new entry -- the
+//                      older same-id entries leave first, below -- but it may
+//                      not pass through the CAM until they have all left
 //            q_free_o  a free slot (q_free_slot_o)
 //          The wrapper fires do_merge_i / do_alloc_i with the handshake.
 //
@@ -32,7 +34,10 @@
 //            allocate : age = cfg_age_i, nmem = 1
 //            join     : nmem += 1 (consecutive same-id members only, Q1)
 //            eligible : open && elig_i && (closed || age == 0 || full_i ||
-//                       nmem == max || !enable || !backlog)  [Q4 exits, Q5]
+//                       nmem == max || !enable || !backlog || idle)
+//                       [Q4 exits, Q5; idle evict, ruled 2026-12-14]
+//                       && no OLDER open entry of the same id (same-id
+//                       entries leave in allocation order, the AXI order)
 //            leave    : ev_take_i / ev_take_slot_i (the downstream took the
 //                       merged command; the wrapper holds an offered entry
 //                       until it is taken, so the AXI payload stays stable):
@@ -48,8 +53,10 @@
 //   - RD: 1 = read rule (a member starts at the entry's next beat)
 // Notes:
 //   - q_* must be stable while q_valid_i waits (AXI: a valid AW / AR holds).
-//   - The core never reorders same-id transactions: a same-id transaction
-//     that cannot join closes the open entry and waits for it (q_sid_o).
+//   - The core never reorders same-id transactions: only the youngest open
+//     entry of an id is joinable (a same-id transaction that cannot join
+//     closes it), same-id entries leave oldest first, and a pass-through
+//     waits until no entry of its id is open (q_sid_o).
 //
 // Documentation: common-ip/docs/mc_agg_cam.md
 `timescale 1ns / 1ps
@@ -73,6 +80,7 @@ module mc_agg_cam #(
     input  logic                    cfg_enable_i,
     input  logic [AGEW-1:0]         cfg_age_i,
     input  logic                    backlog_i,      // older work of this direction is queued
+    input  logic                    idle_i,         // the host port has been idle AGG.idle cycles
 
     // ---- query: the host transaction this cycle ----------------------------
     input  logic                    q_valid_i,
@@ -88,12 +96,14 @@ module mc_agg_cam #(
     output logic [PTRW-1:0]         q_free_slot_o,
     input  logic                    do_merge_i,     // join q_hit_slot_o (handshake)
     input  logic                    do_alloc_i,     // allocate q_free_slot_o (handshake)
+    input  logic                    alloc_closed_i, // ... closed: parked only to keep same-id order
 
     // ---- eviction -----------------------------------------------------------
     input  logic [NUM_ENTRIES-1:0]  elig_i,         // payload ready (write: every member's W in)
     input  logic [NUM_ENTRIES-1:0]  full_i,         // the burst is complete
     output logic                    ev_valid_o,
     output logic [PTRW-1:0]         ev_slot_o,
+    output logic                    ev_expired_o,   // the offered entry's age has run out
     input  logic                    ev_take_i,      // the downstream took the offered entry
     input  logic [PTRW-1:0]         ev_take_slot_i, // ... this one (the wrapper holds an offer)
     input  logic                    slot_free_i,    // free slot_free_slot_i (after its drain)
@@ -132,8 +142,9 @@ module mc_agg_cam #(
             w_sid[k]  = w_same[k] && !w_hit[k];
         end
     end
-    // at most one open entry per id exists (a second would need a join or a
-    // close of the first), so w_hit is one-hot or zero
+    // at most one open, unclosed entry per id exists (a new same-id entry is
+    // allocated only after q_sid_o closed the others), so w_hit is one-hot
+    // or zero
     always_comb begin
         q_hit_slot_o = '0;
         for (int k = NUM_ENTRIES - 1; k >= 0; k--)
@@ -145,12 +156,21 @@ module mc_agg_cam #(
     assign q_free_slot_o = r_free;
 
     // ---- eviction: the oldest eligible entry -------------------------------------
+    // w_older_same[k]: an older open entry has k's id (k must wait for it)
+    logic [NUM_ENTRIES-1:0] w_older_same;
+    always_comb
+        for (int k = 0; k < NUM_ENTRIES; k++) begin
+            w_older_same[k] = 1'b0;
+            for (int j = 0; j < NUM_ENTRIES; j++)
+                if (j != k && r_open[j] && r_older[j][k] && (r_id[j] == r_id[k]))
+                    w_older_same[k] = 1'b1;
+        end
     logic [NUM_ENTRIES-1:0] w_elig, w_pick;
     always_comb begin
         for (int k = 0; k < NUM_ENTRIES; k++)
-            w_elig[k] = r_open[k] && elig_i[k]
+            w_elig[k] = r_open[k] && elig_i[k] && !w_older_same[k]
                      && (r_cl[k] || (r_age[k] == '0) || full_i[k] || (r_nmem[k] == NMEM_MAX)
-                         || !cfg_enable_i || !backlog_i);
+                         || !cfg_enable_i || !backlog_i || idle_i);
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             w_pick[i] = w_elig[i];
             for (int j = 0; j < NUM_ENTRIES; j++)
@@ -162,7 +182,8 @@ module mc_agg_cam #(
         for (int k = NUM_ENTRIES - 1; k >= 0; k--)
             if (w_pick[k]) ev_slot_o = PTRW'(k);
     end
-    assign ev_valid_o = |w_pick;
+    assign ev_valid_o   = |w_pick;
+    assign ev_expired_o = (r_age[ev_slot_o] == '0);
 
     // ---- next busy / free slot (registered lowest free, the record CAMs') -------
     logic [NUM_ENTRIES-1:0] w_busy_nx;
@@ -212,7 +233,7 @@ module mc_agg_cam #(
             if (ev_take_i) r_open[ev_take_slot_i] <= 1'b0;
             if (do_alloc_i && r_have_free) begin
                 r_open[r_free] <= 1'b1;
-                r_cl  [r_free] <= 1'b0;
+                r_cl  [r_free] <= alloc_closed_i;
                 for (int j = 0; j < NUM_ENTRIES; j++) begin
                     r_older[r_free][j] <= 1'b0;
                     if (j != int'(r_free)) r_older[j][r_free] <= 1'b1;
@@ -231,14 +252,5 @@ module mc_agg_cam #(
     end
     assign open_o = r_open;
 
-`ifdef FORMAL
-    // the ordering invariant the core relies on: one open entry per id
-    always_comb begin
-        for (int i = 0; i < NUM_ENTRIES; i++)
-            for (int j = 0; j < NUM_ENTRIES; j++)
-                if (i != j && aresetn && r_open[i] && r_open[j])
-                    assert (r_id[i] != r_id[j]);
-    end
-`endif
 
 endmodule : mc_agg_cam
