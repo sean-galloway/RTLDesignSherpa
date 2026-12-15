@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-017** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-018** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 3 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 4 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 13 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -31,6 +31,9 @@ exactly one state by construction rather than by discipline.
   [open/ISSUE-015.md](open/ISSUE-015.md).
 - **ISSUE-016** -- mc_rec_pick formal `exact` / `noap` do not reach depth 20 inside 60 min (c30 and c10
   alike). [open/ISSUE-016.md](open/ISSUE-016.md).
+- **ISSUE-017** -- read-chain slow hops: record store 3.35% vs i29 1.39% on
+  the board-geometry sid_chain cell (strict xfail); accepted cost 2026-12-12,
+  kept visible. [open/ISSUE-017.md](open/ISSUE-017.md).
 
 ## Active
 

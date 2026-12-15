@@ -1,21 +1,26 @@
 # memory-controllers — task lane
 
-**Next ID: MC-045** — never recycle a number.
+**Next ID: MC-049** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 7 | accepted, not started |
+| [open/](open/) | 10 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 32 | done (kept for history) |
+| [closed/](closed/) | 33 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
 
 ## Open
 
-- **MC-043** -- record store: one CAM record per AR and per AW, no splitting
-  in the AXI plane, reads and writes; not a parameter (every controller moves
-  once pumice proves it). Waiting on pumice TASK-063 round 10 (`NUM_ENTRIES`
-  sweep). [open/MC-043.md](open/MC-043.md).
+- **MC-045** -- record store on granite (first migration, Nexys A7, compare
+  with the last granite board CSVs). [open/MC-045.md](open/MC-045.md).
+- **MC-046** -- record store on gabbro (Genesys2), after MC-045.
+  [open/MC-046.md](open/MC-046.md).
+- **MC-047** -- record store on scoria, after MC-046; held, no scoria runs.
+  [open/MC-047.md](open/MC-047.md).
+- **MC-048** -- pipelined head-record lookup behind a switch: the BL4 SKU's
+  +0.056 ns and MC-044's failing paths are both u_rd_heads -> u_rd_cam.
+  [open/MC-048.md](open/MC-048.md).
 - **MC-041** -- quiescing runtime restart on the FR-FCFS core and in
   `mc_xddr2_init_sequencer` (pumice parity, default off), plus the default-off
   runtime pick-core knobs (`RUNTIME_POLICY_KNOBS`) and the MC-037 plane hook.
@@ -85,6 +90,10 @@ None.
 
 ## Closed
 
+- **MC-043** -- record store: one CAM record per AR and per AW. CLOSED
+  2026-12-15: pumice c31 within 1% of i29 on all 285 sim cells and 193 board
+  cells, 0 mismatches; migrations carried to MC-045..047.
+  [closed/MC-043.md](closed/MC-043.md).
 - **MC-042** -- performance counters: `mc_perf_counters` (common-ip fub),
   `PERF_*` at 0x300 in gabbro / granite / pumice, default off behind
   `<PRODUCT>_PERF_CNT`; row outcome at the pick; snap-and-clear from

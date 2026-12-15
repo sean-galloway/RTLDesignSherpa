@@ -1,7 +1,7 @@
 # The record store (MC-043): one CAM record per page chunk of an AR or AW
 
 > Design for memory-controllers MC-043
-> (`vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/open/MC-043.md`).
+> (`vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/closed/MC-043.md`).
 >
 > - Revision 2, 2026-12-09: rewritten on the Micro Architect's
 >   "Design rulings". Records split only on a page boundary, nothing hops,
