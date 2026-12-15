@@ -121,3 +121,18 @@ So the rounds are bounded, and the P1 derivation must count these terms. The rul
   NexysA7 basalt 3/3.
 - Next: board with timing (Genesys2 basalt A-B-A against task007b, ref
   SEL 6 against b14), then the formal bound.
+
+### Board and timing (2026-12-15)
+
+Results: projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/issue001_2026-12-15/README.txt.
+
+- basalt rig (t5v8, Explore): WNS +0.855 ns, WHS +0.008 ns. The worst hold
+  path is the harness engine skid buffer.
+- basalt_top 10,014 LUT / 6,335 FF: +43 LUT and +52 FF against task007b.
+- The basalt A-B-A against task007b is neutral. Every row is within
+  run-to-run spread, with 0 failed rows and 0 mismatched beats.
+- ref SEL 6 onyxl2: WNS +0.402 ns, WHS +0.051 ns.
+- onyxl2 against b14:
+  - 585 cells, every CRC identical, 0 errors.
+  - 21 dual disjoint64k_we64 cells move by at most 0.29% either way.
+- Next: the formal bound.
