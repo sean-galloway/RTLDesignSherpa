@@ -42,6 +42,7 @@ module ddr2_char_uart_tb_top
     // (TEST_RD_RET_DEPTH overrides).
     parameter int RD_RET_DEPTH    = 64,
     parameter int AGG_DEPTH       = 0,    // MC-044 aggregation CAM entries per direction (TEST/PERF knob; 0 = the BL4 SKU)
+    parameter bit RD_ISS_PIPE     = 1'b0, // MC-048 registered read head-record lookup (0 = c31)
     parameter bit RD_RET_BYPASS   = 1'b0,  // pumice TASK-063 round 6 (TEST_RD_RET_BYPASS)
     parameter bit RD_RET_FALLTHRU = 1'b0,  // pumice TASK-063 round 6 (TEST_RD_RET_FALLTHRU)
     parameter int WR_CAM_DEPTH    = 16,   // -G from DV: pumice pool per direction (TEST_WR_CAM_DEPTH; 16 = the SKU since MC-031)
@@ -174,6 +175,7 @@ module ddr2_char_uart_tb_top
         .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
         .AGG_DEPTH        (AGG_DEPTH),
+        .RD_ISS_PIPE      (RD_ISS_PIPE),
         .RD_PER_ID        (RD_PER_ID),
         .RD_RET_BYPASS    (RD_RET_BYPASS),
         .RD_RET_FALLTHRU  (RD_RET_FALLTHRU),

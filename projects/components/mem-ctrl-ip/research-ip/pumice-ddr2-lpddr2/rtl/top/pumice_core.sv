@@ -72,6 +72,11 @@ module pumice_core
     // point 4); 0 = not built (the BL4 SKU). Runtime: AGG.enable / age /
     // bypass_thresh.
     parameter int AGG_DEPTH      = 0,
+    // MC-048: one pipeline stage on the read head-record lookup (the read
+    // issue registered before the record store; mc_axi4_rec_plane
+    // RD_ISS_PIPE, common-ip/docs/mc_record_store.md section 13). 0 = the
+    // c31 controller, cycle for cycle.
+    parameter bit RD_ISS_PIPE    = 1'b0,
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // read bursts in flight, issue to R (the return FIFO), power of 2
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
@@ -840,7 +845,8 @@ module pumice_core
         .CAM_LOOKUP         (HR_LOOKUP),
         .BANK_CNT           (1'b1),
         .ISS_FROM_BANK      (1'b1),               // MC-043 timing round 4: BANK_PICK REC_LOCK drives it
-        .AGG_DEPTH          (AGG_DEPTH)
+        .AGG_DEPTH          (AGG_DEPTH),
+        .RD_ISS_PIPE        (RD_ISS_PIPE)
     ) u_rec_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),

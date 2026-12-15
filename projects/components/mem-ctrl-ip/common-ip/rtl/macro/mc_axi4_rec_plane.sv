@@ -103,6 +103,18 @@ module mc_axi4_rec_plane
     // direction in front of the intakes (PRD range 2..8, 4); 0 = not built,
     // and the plane is exactly the MC-043 plane.
     parameter int AGG_DEPTH      = 0,
+    // RD_ISS_PIPE (memory-controllers MC-048, design
+    // common-ip/docs/mc_record_store.md section 13): one pipeline stage on the
+    // read issue's way into the record store (mc_rec_rd_cam ISS_REG). The read
+    // CAM's same-id counters take each issue a cycle after the scheduler's
+    // fire, the gate's compares become registers loaded at the fire, and
+    // every other CAM load takes the issuing entry from this plane's one-hot
+    // (w_rd_iss_oh, from flops) instead of decoding the late issue slot. The
+    // CAM's outputs, the head records and the scheduler are unchanged cycle
+    // for cycle. A build parameter, not a CSR: a runtime select would keep
+    // the combinational path in the netlist. 0 = the MC-043 plane, wire for
+    // wire.
+    parameter bit RD_ISS_PIPE    = 1'b0,
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
     parameter int AW   = AXI_ADDR_WIDTH,
@@ -704,7 +716,8 @@ module mc_axi4_rec_plane
         .COL_STRIDE         (COL_STRIDE),
         .LW                 (LW),
         .ISS_OH             (ISS_FROM_BANK),
-        .HAS_MLAST          (AGG_DEPTH > 0)
+        .HAS_MLAST          (AGG_DEPTH > 0),
+        .ISS_REG            (RD_ISS_PIPE)
     ) u_rd_cam (
         .aclk            (aclk),
         .aresetn         (aresetn),

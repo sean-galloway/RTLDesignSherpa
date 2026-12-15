@@ -4,8 +4,8 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 9 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
+| [open/](open/) | 8 | accepted, not started |
+| [active/](active/) | 2 | in progress right now |
 | [closed/](closed/) | 33 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
@@ -16,9 +16,6 @@
   [open/MC-046.md](open/MC-046.md).
 - **MC-047** -- record store on scoria, after MC-046; held, no scoria runs.
   [open/MC-047.md](open/MC-047.md).
-- **MC-048** -- pipelined head-record lookup behind a switch: the BL4 SKU's
-  +0.056 ns and MC-044's failing paths are both u_rd_heads -> u_rd_cam.
-  [open/MC-048.md](open/MC-048.md).
 - **MC-041** -- quiescing runtime restart on the FR-FCFS core and in
   `mc_xddr2_init_sequencer` (pumice parity, default off), plus the default-off
   runtime pick-core knobs (`RUNTIME_POLICY_KNOBS`) and the MC-037 plane hook.
@@ -51,6 +48,9 @@
 - **MC-045** -- record store on granite (first migration, Nexys A7, compare
   with the last granite board CSVs). Started 2026-12-15.
   [active/MC-045.md](active/MC-045.md).
+- **MC-048** -- pipelined head-record lookup behind a switch (`RD_ISS_PIPE`,
+  default off = c31): the BL4 SKU's +0.056 ns and MC-044's failing paths are
+  both u_rd_heads -> u_rd_cam. [active/MC-048.md](active/MC-048.md).
 
 ## Deferred
 

@@ -417,7 +417,7 @@ async def cocotb_test_rec_ring_full(dut):
 _RPROFS = ["backtoback", "constrained", "bursty", "stress", "slow"]
 
 
-def _run(request, cell, bpb, extra=None, test_level="gate"):
+def _run(request, cell, bpb, extra=None, test_level="gate", iss_reg=0):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "mc_rec_rd_tb_top"
     verilog_sources, includes = get_sources_from_filelist(
@@ -431,7 +431,8 @@ def _run(request, cell, bpb, extra=None, test_level="gate"):
     params = {"NUM_ENTRIES": c["REC_NE"], "NUM_BANKS": c["REC_NB"], "ROW_WIDTH": c["REC_RW"],
               "COL_WIDTH": c["REC_CW"], "AXI_ID_WIDTH": c["REC_IW"],
               "AXI_DATA_WIDTH": c["REC_DW"], "AXI_BEATS_PER_BURST": c["REC_BPB"],
-              "COL_STRIDE": c["REC_STRIDE"], "RD_RET_DEPTH": c["REC_DEPTH"]}
+              "COL_STRIDE": c["REC_STRIDE"], "RD_RET_DEPTH": c["REC_DEPTH"],
+              "ISS_REG": str(iss_reg)}
     # REG_LEVEL (the Makefile) selects the grid; TEST_LEVEL (per cell) the depth.
     extra_env = {"DUT": dut_name, "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
@@ -463,3 +464,23 @@ def test_mc_rec_rd_cam_random(request, bpb, rprof, test_level):
 @pytest.mark.parametrize("bpb", [4])
 def test_mc_rec_rd_cam_ring_full(request, bpb):
     _run(request, "ring_full", bpb)
+
+
+# memory-controllers MC-048: ISS_REG (the issue applied a cycle late, every
+# output the effective view) must be indistinguishable at the ports -- the same
+# cycle-by-cycle model checks as the cells above, same seeds
+@pytest.mark.parametrize("bpb", [4, 2])
+def test_mc_rec_rd_cam_directed_issreg(request, bpb):
+    _run(request, "directed", bpb, iss_reg=1)
+
+
+@pytest.mark.parametrize("test_level", reg_level_grid())
+@pytest.mark.parametrize("bpb", [4, 1])
+@pytest.mark.parametrize("rprof", _RPROFS)
+def test_mc_rec_rd_cam_random_issreg(request, bpb, rprof, test_level):
+    _run(request, "random", bpb, {"REC_RPROF": rprof}, test_level, iss_reg=1)
+
+
+@pytest.mark.parametrize("bpb", [4])
+def test_mc_rec_rd_cam_ring_full_issreg(request, bpb):
+    _run(request, "ring_full", bpb, iss_reg=1)

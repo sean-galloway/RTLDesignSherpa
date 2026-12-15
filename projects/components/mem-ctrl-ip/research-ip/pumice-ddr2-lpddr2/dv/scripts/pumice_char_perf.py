@@ -262,6 +262,8 @@ def main() -> int:
                          "runs the same profiles and cells); names the model and the CSV")
     ap.add_argument("--agg-depth", default="0",
                     help="MC-044 aggregation CAM entries per direction (0 = not built, the SKU)")
+    ap.add_argument("--rd-iss-pipe", default="0", choices=("0", "1"),
+                    help="MC-048 registered read head-record lookup (0 = the c31 controller)")
     a = ap.parse_args()
 
     repo = _repo_root()
@@ -269,7 +271,8 @@ def main() -> int:
     tag = a.tag or ("" if rtl_root == os.path.abspath(repo)
                     else "ab_" + hashlib.sha1(rtl_root.encode()).hexdigest()[:8])
     # a non-SKU elaboration is its own model: never reuse another's build dir
-    geo = (f"bl{a.dram_bl}" if a.dram_bl != "4" else "") + (f"agg{a.agg_depth}" if a.agg_depth != "0" else "")
+    geo = ((f"bl{a.dram_bl}" if a.dram_bl != "4" else "") + (f"agg{a.agg_depth}" if a.agg_depth != "0" else "")
+           + ("rip" if a.rd_iss_pipe != "0" else ""))
     if geo and geo not in tag:
         tag = f"{tag}_{geo}" if tag else geo
     sfx = f"_{tag}" if tag else ""
@@ -310,7 +313,8 @@ def main() -> int:
                 PERF_REF_ALIGN=a.ref_align, PERF_CELL_RESET="0" if a.no_cell_reset else "1",
                 CHAR_THREADS=a.threads, CHAR_CELLS=a.cells,
                 PERF_DRAM_BL=a.dram_bl, PERF_AGG_DEPTH=a.agg_depth,
-                PERF_CONTROLLER=a.controller)
+                PERF_CONTROLLER=a.controller,
+                PERF_RD_ISS_PIPE=a.rd_iss_pipe)
     t0 = time.monotonic()
     print(f"==== {a.controller} char perf: {len(jobs)} jobs, {n_par} parallel, RTL {rtl_root}", flush=True)
     print(f"==== [1/3] compiling the model -> {build}", flush=True)

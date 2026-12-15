@@ -192,6 +192,7 @@ areas:
 #   make perf PERF_RTL_ROOT=/path/to/other/worktree PERF_TAG=base   (A/B)
 #   make perf PERF_ARGS="--compare csv/pumice_char_perf.csv"
 #   make perf DRAM_BL=8 [AGG_DEPTH=4]           the MC-044 BL8 gate geometry (+ aggregation CAM)
+#   make perf RD_ISS_PIPE=1                     the MC-048 registered read head-record lookup
 # CSV: perf/csv/pumice_char_perf[_<tag>].csv. Model: perf/local_sim_build/.
 # ------------------------------------------------------------------------------
 PROFILE       ?=
@@ -202,6 +203,7 @@ PERF_TAG      ?=
 PERF_ARGS     ?=
 DRAM_BL       ?=
 AGG_DEPTH     ?=
+RD_ISS_PIPE   ?=
 
 .PHONY: perf perf-clean
 perf:               ## char perf suite -> perf/csv/pumice_char_perf*.csv
@@ -209,7 +211,8 @@ perf:               ## char perf suite -> perf/csv/pumice_char_perf*.csv
 	    $(if $(PROFILE),--profiles $(PROFILE)) $(if $(CONFIGS),--configs $(CONFIGS)) \
 	    $(if $(CELLS),--cells '$(CELLS)') $(if $(PERF_RTL_ROOT),--rtl-root $(PERF_RTL_ROOT)) \
 	    $(if $(PERF_TAG),--tag $(PERF_TAG)) $(if $(DRAM_BL),--dram-bl $(DRAM_BL)) \
-	    $(if $(AGG_DEPTH),--agg-depth $(AGG_DEPTH)) $(PERF_ARGS)
+	    $(if $(AGG_DEPTH),--agg-depth $(AGG_DEPTH)) \
+	    $(if $(RD_ISS_PIPE),--rd-iss-pipe $(RD_ISS_PIPE)) $(PERF_ARGS)
 
 perf-clean:         ## remove the perf suite's models and run dirs (skips any a live run marks busy)
 	@python3 $(RDS_ROOT)/bin/clean_sim_builds.py perf

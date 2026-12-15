@@ -296,6 +296,12 @@ if {[info exists ::env(PUMICE_AGG_DEPTH)] && $::env(PUMICE_AGG_DEPTH) ne ""} {
     lappend current_defines "PUMICE_AGG_DEPTH=$::env(PUMICE_AGG_DEPTH)"
     puts "verilog_define: PUMICE_AGG_DEPTH=$::env(PUMICE_AGG_DEPTH) (aggregation CAM entries)"
 }
+# memory-controllers MC-048: env PUMICE_RD_ISS_PIPE=1 builds the registered read
+# head-record lookup (unset / 0 = the c31 controller)
+if {[info exists ::env(PUMICE_RD_ISS_PIPE)] && $::env(PUMICE_RD_ISS_PIPE) ne ""} {
+    lappend current_defines "PUMICE_RD_ISS_PIPE=$::env(PUMICE_RD_ISS_PIPE)"
+    puts "verilog_define: PUMICE_RD_ISS_PIPE=$::env(PUMICE_RD_ISS_PIPE) (registered read issue)"
+}
 # Injectors per direction: env CHAR_NUM_GEN=<n> (4 = the shipped build, 8 =
 # the Micro Architect's load point; eight is 91 percent of the part and misses 75 MHz,
 # pumice TASK-043 / TASK-049). Value form, not a bare flag.

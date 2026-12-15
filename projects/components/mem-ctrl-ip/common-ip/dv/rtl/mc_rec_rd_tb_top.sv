@@ -27,6 +27,7 @@ module mc_rec_rd_tb_top
     parameter int AXI_BEATS_PER_BURST = 4,
     parameter int COL_STRIDE          = 8,
     parameter int RD_RET_DEPTH        = 32,
+    parameter bit ISS_REG             = 1'b0,   // MC-048: the CAM's registered issue
     parameter int IW   = AXI_ID_WIDTH,
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int PTRW = $clog2(NUM_ENTRIES),
@@ -129,7 +130,8 @@ module mc_rec_rd_tb_top
         .COL_WIDTH          (COL_WIDTH),
         .AXI_ID_WIDTH       (AXI_ID_WIDTH),
         .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
-        .COL_STRIDE         (COL_STRIDE)
+        .COL_STRIDE         (COL_STRIDE),
+        .ISS_REG            (ISS_REG)
     ) u_cam (
         .aclk             (aclk),
         .aresetn          (aresetn),

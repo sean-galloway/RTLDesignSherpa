@@ -37,6 +37,7 @@ module pumice_top
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // reads in flight (return ring), power of 2
     parameter int AGG_DEPTH      = 0,    // MC-044 aggregation CAM entries per direction (0 = not built)
+    parameter bit RD_ISS_PIPE    = 1'b0, // MC-048 registered read head-record lookup (0 = c31)
     parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
     parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
@@ -427,6 +428,7 @@ module pumice_top
         .N_SRAM_SLOTS     (N_SRAM_SLOTS),
         .RD_RET_DEPTH     (RD_RET_DEPTH),
         .AGG_DEPTH        (AGG_DEPTH),
+        .RD_ISS_PIPE      (RD_ISS_PIPE),
         .RD_PER_ID        (RD_PER_ID),
         .RD_RET_BYPASS    (RD_RET_BYPASS),
         .RD_RET_FALLTHRU  (RD_RET_FALLTHRU),

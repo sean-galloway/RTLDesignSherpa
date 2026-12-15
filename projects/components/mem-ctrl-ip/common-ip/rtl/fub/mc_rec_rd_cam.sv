@@ -96,7 +96,19 @@ module mc_rec_rd_cam
     // HAS_MLAST (memory-controllers MC-044): each record also keeps the
     // aggregation CAM's member-boundary mask (a bit per beat of its one
     // burst) and hands it to the return at issue (iss_mlast_o). 0 = not built.
-    parameter bit HAS_MLAST = 1'b0
+    parameter bit HAS_MLAST = 1'b0,
+    // ISS_REG (memory-controllers MC-048, mc_axi4_rec_plane RD_ISS_PIPE;
+    // common-ip/docs/mc_record_store.md section 13): one pipeline stage on the
+    // issue's way into the same-id counters. r_ahead and r_tot take each issue
+    // a cycle late, from registers loaded at the fire (r_dd: an older same-id
+    // burst issued, r_do: the record's own); the gate's bursts-ahead compares
+    // are registers too (r_ae, "ahead == 0..3" as the scheduler must see it),
+    // loaded at the fire with one select. Every other update (valid, the
+    // predecessor rows, the stepper) uses the issuing entry from iss_oh_i (the
+    // plane's one-hot, from flops) ANDed with the fire, not a decode of the
+    // late issue slot. The outputs are those of the unregistered CAM, cycle
+    // for cycle. 0 = as before.
+    parameter bit ISS_REG   = 1'b0
 ) (
     input  logic                                aclk,
     input  logic                                aresetn,
@@ -293,11 +305,13 @@ module mc_rec_rd_cam
     always_comb
         for (int k = 0; k < NUM_ENTRIES; k++)
             w_iss_oh[k] = ISS_OH ? iss_oh_i[k] : (issue_slot_i == PTRW'(k));
+    // ISS_REG: the issuing entry from iss_oh_i (flops in the plane) ANDed
+    // with the fire, so every load the fire enables is one gate past it
     always_comb begin
         for (int k = 0; k < NUM_ENTRIES; k++) begin
             w_lst1[k] = (r_left[k] == LW'(1));
-            w_issk[k] = w_iss_fire && (issue_slot_i == PTRW'(k));
-            w_popk[k] = w_iss_fire && (issue_slot_i == PTRW'(k)) && w_lst1[k];
+            w_issk[k] = w_iss_fire && (ISS_REG ? w_iss_oh[k] : (issue_slot_i == PTRW'(k)));
+            w_popk[k] = w_issk[k] && w_lst1[k];
         end
     end
 
@@ -330,6 +344,10 @@ module mc_rec_rd_cam
     // comes off it through a late select between two early values.
     logic [NUM_ENTRIES-1:0] w_ins_m, w_ins_y;
     logic [AHW-1:0]         w_ins_sum, w_ins_sum_m1;
+    // ISS_REG: the counters one issue late (r_dd / r_do, see the parameter);
+    // w_tot_e is r_tot with that issue applied (flops only)
+    logic [NUM_ENTRIES-1:0] r_dd, r_do;
+    logic [AHW-1:0]         w_tot_e [NUM_ENTRIES];
     always_comb begin
         for (int k = 0; k < NUM_ENTRIES; k++)
             w_ins_m[k] = r_valid[k] && (r_id[k] == w_in_id);
@@ -337,7 +355,7 @@ module mc_rec_rd_cam
             w_ins_y[k] = w_ins_m[k] && !(|(w_ins_m & r_older[k]));
         w_ins_sum = '0;
         for (int k = 0; k < NUM_ENTRIES; k++)
-            w_ins_sum = w_ins_sum | (w_ins_y[k] ? r_tot[k] : '0);
+            w_ins_sum = w_ins_sum | (w_ins_y[k] ? w_tot_e[k] : '0);
         w_ins_sum_m1 = w_ins_sum - AHW'(1);
     end
     // every subtract / add runs on flops; the fire only selects (late)
@@ -350,6 +368,7 @@ module mc_rec_rd_cam
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             w_ahead_m1[i] = r_ahead[i] - AHW'(1);
             w_tot_m1[i]   = r_tot[i]   - AHW'(1);
+            w_tot_e[i]    = (ISS_REG && (r_dd[i] || r_do[i])) ? w_tot_m1[i] : r_tot[i];
         end
     end
     // Issue: a burst of an older same-id record comes off r_ahead. Only the
@@ -376,14 +395,21 @@ module mc_rec_rd_cam
     assign ins_gated_o     = |w_ins_m;
     assign ins_gated_iss_o = |w_ins_m && !(w_ins_dec_iss && w_ins_one);
 
-    // r_ahead == 0 / 1 / 2 / 3 (flops)
+    // r_ahead == 0 / 1 / 2 / 3 (flops). ISS_REG: the registered flags r_ae
+    // (the same compares, of the ahead the scheduler sees), and w_eq the
+    // compares of that ahead now (r_ahead less the registered decrement),
+    // 0..4, from which r_ae loads
     logic [NUM_ENTRIES-1:0] w_a0, w_a1, w_a2, w_a3;
+    logic [3:0]             r_ae [NUM_ENTRIES];
+    logic [4:0]             w_eq [NUM_ENTRIES];
     always_comb
         for (int i = 0; i < NUM_ENTRIES; i++) begin
-            w_a0[i] = (r_ahead[i] == AHW'(0));
-            w_a1[i] = (r_ahead[i] == AHW'(1));
-            w_a2[i] = (r_ahead[i] == AHW'(2));
-            w_a3[i] = (r_ahead[i] == AHW'(3));
+            for (int k = 0; k < 5; k++)
+                w_eq[i][k] = (r_ahead[i] == AHW'(k + (r_dd[i] ? 1 : 0)));
+            w_a0[i] = ISS_REG ? r_ae[i][0] : (r_ahead[i] == AHW'(0));
+            w_a1[i] = ISS_REG ? r_ae[i][1] : (r_ahead[i] == AHW'(1));
+            w_a2[i] = ISS_REG ? r_ae[i][2] : (r_ahead[i] == AHW'(2));
+            w_a3[i] = ISS_REG ? r_ae[i][3] : (r_ahead[i] == AHW'(3));
         end
 
     // ---- early request (gate-soon) -----------------------------------------
@@ -413,17 +439,22 @@ module mc_rec_rd_cam
         end
 
     // ---- per-entry vectors ---------------------------------------------------
+    // the gate (r_sid == (r_ahead != 0); ISS_REG: the registered flag)
+    logic [NUM_ENTRIES-1:0] w_sid;
+    always_comb
+        for (int i = 0; i < NUM_ENTRIES; i++)
+            w_sid[i] = ISS_REG ? !r_ae[i][0] : r_sid[i];
     logic [AGE_WIDTH-1:0] w_rel [NUM_ENTRIES];
     always_comb begin
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             w_rel[i] = r_age_ctr - r_age[i];
             sch_valid_o[i]                          = r_valid[i];
             sch_old_o[i]                            = r_valid[i] && r_old[i];
-            sch_sid_o[i]                            = r_valid[i] && r_sid[i];
-            sch_col_ok_o[i]                         = r_valid[i] && !r_sid[i];
-            sch_gsoon_o[i]                          = r_valid[i] && r_sid[i] && r_gsoon[i];
+            sch_sid_o[i]                            = r_valid[i] && w_sid[i];
+            sch_col_ok_o[i]                         = r_valid[i] && !w_sid[i];
+            sch_gsoon_o[i]                          = r_valid[i] && w_sid[i] && r_gsoon[i];
             sch_more_o[i]                           = r_valid[i] && (r_left[i] != LW'(1));
-            sch_colok_nx_o[i]                       = !r_sid[i];
+            sch_colok_nx_o[i]                       = !w_sid[i];
             sch_gsoon_nx_o[i]                       = w_gsoon_nx[i];   // unguarded (see sch_gp1_*)
             sch_bank_o [i*BKW       +: BKW]         = r_bank[i];
             sch_row_o  [i*ROW_WIDTH +: ROW_WIDTH]   = r_row[i];
@@ -507,7 +538,10 @@ module mc_rec_rd_cam
                 r_ahead[i] <= '0;
                 r_tot[i]   <= '0;
                 r_sm[i]    <= '0;
+                r_ae[i]    <= 4'b0001;     // ahead 0
             end
+            r_dd <= '0;
+            r_do <= '0;
             r_have_free  <= 1'b1;
             r_free       <= '0;
             for (int i = 0; i < NUM_ENTRIES; i++) r_older[i] <= '0;
@@ -522,8 +556,17 @@ module mc_rec_rd_cam
             end
 
             for (int i = 0; i < NUM_ENTRIES; i++) begin
-                r_ahead[i] <= w_dec[i]                ? w_ahead_m1[i] : r_ahead[i];
-                r_tot[i]   <= (w_dec[i] || w_issk[i]) ? w_tot_m1[i]   : r_tot[i];
+                if (ISS_REG) begin
+                    // one issue late (r_dd / r_do), the flags at the fire
+                    r_ahead[i] <= r_dd[i] ? w_ahead_m1[i] : r_ahead[i];
+                    r_tot[i]   <= w_tot_e[i];
+                    r_dd[i]    <= w_iss_fire && w_dec_iss[i];
+                    r_do[i]    <= w_issk[i];
+                    r_ae[i]    <= (w_iss_fire && w_dec_iss[i]) ? w_eq[i][4:1] : w_eq[i][3:0];
+                end else begin
+                    r_ahead[i] <= w_dec[i]                ? w_ahead_m1[i] : r_ahead[i];
+                    r_tot[i]   <= (w_dec[i] || w_issk[i]) ? w_tot_m1[i]   : r_tot[i];
+                end
                 r_sid[i]   <= !(w_a0[i] || (w_a1[i] && w_dec[i]));
                 r_gsoon[i] <= w_iss_fire ? w_gsoon_iss[i] : w_gsoon_nx[i];
                 for (int k = 0; k < NUM_ENTRIES; k++)
@@ -535,8 +578,20 @@ module mc_rec_rd_cam
 
             if (w_ins_fire) begin
                 r_valid     [w_free_slot] <= 1'b1;
-                r_ahead     [w_free_slot] <= (w_iss_fire && |(w_ins_m & w_issk)) ? w_ins_sum_m1 : w_ins_sum;
-                r_tot       [w_free_slot] <= (w_iss_fire && |(w_ins_m & w_issk)) ? w_ins_tot_m1 : w_ins_tot;
+                // ISS_REG: the sum with the registered issue applied (w_tot_e);
+                // this cycle's same-id burst comes off a cycle later (r_dd)
+                if (ISS_REG) begin
+                    r_ahead   [w_free_slot] <= w_ins_sum;
+                    r_tot     [w_free_slot] <= w_ins_tot;
+                    r_dd      [w_free_slot] <= w_iss_fire && w_ins_dec_iss;
+                    r_do      [w_free_slot] <= 1'b0;
+                    r_ae      [w_free_slot] <= (w_iss_fire && w_ins_dec_iss)
+                                               ? {w_ins_sum == AHW'(4), w_ins_sum == AHW'(3), w_ins_sum == AHW'(2), w_ins_sum == AHW'(1)}
+                                               : {w_ins_sum == AHW'(3), w_ins_sum == AHW'(2), w_ins_sum == AHW'(1), w_ins_sum == AHW'(0)};
+                end else begin
+                    r_ahead   [w_free_slot] <= (w_iss_fire && |(w_ins_m & w_issk)) ? w_ins_sum_m1 : w_ins_sum;
+                    r_tot     [w_free_slot] <= (w_iss_fire && |(w_ins_m & w_issk)) ? w_ins_tot_m1 : w_ins_tot;
+                end
                 r_sid       [w_free_slot] <= |w_ins_m && !(w_ins_one && w_iss_fire && |(w_ins_m & w_issk));
                 r_sm        [w_free_slot] <= w_ins_m & ~w_popk;
                 r_gsoon     [w_free_slot] <= 1'b0;

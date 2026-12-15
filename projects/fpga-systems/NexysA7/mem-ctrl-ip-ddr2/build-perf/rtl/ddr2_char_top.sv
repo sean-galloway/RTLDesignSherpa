@@ -326,6 +326,11 @@ module ddr2_char_top #(
 `ifdef PUMICE_AGG_DEPTH
         .AGG_DEPTH       (`PUMICE_AGG_DEPTH),
 `endif
+        // MC-048 registered read head-record lookup: off in the SKU (c31);
+        // `PUMICE_RD_ISS_PIPE=1 builds it
+`ifdef PUMICE_RD_ISS_PIPE
+        .RD_ISS_PIPE     (`PUMICE_RD_ISS_PIPE),
+`endif
         // Injectors per direction. Four is the shipped build: eight (the
         // Micro Architect's load point, pumice TASK-043) elaborates and runs in sim, but
         // the eight-engine harness is 91 percent of the xc7a100t and missed

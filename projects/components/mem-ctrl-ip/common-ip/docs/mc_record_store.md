@@ -634,3 +634,93 @@ All five were ruled as recommended (Micro Architect, 2026-12-09; MC-043
   burst, the bp16 window) is a known limit, not sized for.
 - **NQ5 (ruled).** `N_SRAM_SLOTS` stays 16, and the perf gate adds a
   32-slot cell.
+
+## 13. The registered read issue (MC-048, `RD_ISS_PIPE`)
+
+*(Micro Architect ruling 2026-12-15: build one pipeline stage on the read
+head-record lookup behind a switch, measure it on the 285 perf cells and the
+routed SKU before ruling on adoption.)*
+
+**Why.** On the exact store the read issue closes a one-cycle loop: the pick
+core reads the registered head / lane records, fires a column, and that same
+fire must reach every flop the next cycle's state lives in. On the BL8 + AGG
+depth-4 routes every failing endpoint ran either `u_rd_heads` lookup -> pick
+fire -> `u_rd_cam` `r_tot` / `r_ahead` enables (13 levels: after the fire, a
+decode of the late issue slot, the 16-wide same-id AND-OR and a fan-out of
+about 115), or `u_rd_cam` flops -> the head records' rank -> `head_o` D.
+
+**What the switch builds** (`mc_axi4_rec_plane RD_ISS_PIPE` ->
+`mc_rec_rd_cam ISS_REG`; through `pumice_core` / `pumice_top` /
+`pumice_top_geared` / the ddr2_char harness; `PUMICE_RD_ISS_PIPE=1` on the
+board build, `make perf RD_ISS_PIPE=1` in sim). A build parameter, not a CSR:
+a runtime select would leave the combinational path in the netlist, which is
+the thing being removed. 0 is the c31 CAM and plane, wire for wire.
+
+1. **The same-id counters take the issue a cycle late.** At the fire the CAM
+   loads two per-entry bits, `r_dd` (an older same-id burst issued: the
+   plane's precomputed `w_dec_iss`, ANDed with the fire) and `r_do` (the
+   entry's own burst). `r_ahead` and `r_tot` apply them at the next edge,
+   from those flops; their adders and enables leave the fire cone.
+2. **The gate's compares are registers.** `r_ae[i]` holds "ahead == 0 / 1 /
+   2 / 3" for the ahead the scheduler must see (the counters less the
+   registered decrement), loaded at the fire with one select: shifted by one
+   if the fire decrements the entry, else as is; an insert loads it from its
+   sum. The gate, the gate-soon hint and the issue-version terms read these
+   flops instead of compares on `r_ahead`.
+3. **Every other load takes the issuing entry from the plane's one-hot.**
+   `w_rd_iss_oh` (the winner bank's candidate record from the registered head
+   records, `ISS_FROM_BANK`, equal to the fired slot whenever the fire is up)
+   ANDed with the fire drives the stepper, `r_valid`, the `r_sm` column
+   clears and the insert's same-cycle terms, in place of a decode of the late
+   issue slot.
+4. **The insert** sums the youngest same-id record's `r_tot` with the
+   registered issue applied (from flops, beside the id compare), and the
+   cycle's own same-id burst reaches the new record a cycle later through its
+   `r_dd` bit -- the c31 late select is gone from the insert path.
+
+The CAM's outputs are those of c31 at every cycle, so the head records, the
+pick core, the scheduler plane and the return path are untouched and the
+controller is cycle-identical with the switch on.
+
+**Hazards.** None is new, because no consumer sees the late state:
+- an insert and an issue of an older same-id record in the same cycle: the
+  insert takes the post-registered-issue sum and loads `r_dd` = "this
+  cycle's fire is a burst of my id", so `r_ahead` / `r_tot` come off at the
+  next edge and `r_ae` is loaded already shifted -- the c31 total;
+- the stepper, `r_valid` and `r_sm` still update at the fire edge (only
+  their enable term changed), so payload, the free-slot pick and the
+  head-record ranks are untouched;
+- `w_rd_iss_oh` equals the fired slot on every fire (the plane's existing
+  check, and the ISS_REG fub cells, which drive the slot alone, decode it).
+
+**What it does not cut.** The head records still take the fire as their late
+version select (one mux after the fire, as on c31), and the CAM -> head
+records rank is unchanged.
+
+**Two variants, measured and dropped.**
+- *Records one issue behind, patched in front of the pick core.* The plane
+  registered the issue, the whole store (CAM and head records) ran one issue
+  behind, and the plane patched the head / head2 / lane records for the
+  issue in flight (the issued record stepped or removed by a slot compare, a
+  popped head replaced by head2, a successor the pop opens ungated, the
+  gate-soon window one burst wider; without the widening every single-id
+  bank_interleave read cell lost 30-32 %). Correct (285 cells, 0 mismatches,
+  0 DRAM-model violations) and nearly free in sim (226 of 285 cells
+  cycle-identical to c31, mean -0.08 %, worst -10.1 % on the two multigen
+  incremental_bl8 cells, 9 cells below -0.1 %), but the slot compares sat at
+  the ROOT of every pick-core cone: the BL4 SKU routed at WNS -0.259 ns
+  (AltSpreadLogic_high; 80 failing endpoints, `r_ri_slot` -> `r_win_lock` /
+  `r_win_vld` / the page policy's idle counters, 14-16 levels) at 57,893 LUT
+  (+4,053).
+- *The whole CAM one issue late, every output an "effective view".* The CAM
+  applied every update from a registered one-hot and presented valid, left,
+  the gate terms and `r_sm` with that issue applied, combinationally.
+  Cycle-identical (285 / 285), but the effective view put a 16-wide AND-OR
+  and a compare select in front of the head records' rank: BL4 WNS -0.525
+  ns, 166 failing endpoints, all `r_ri_oh` / `r_sm` -> `u_rd_heads` `lu_o` /
+  `head_o`.
+Both are [[resolve-the-select-at-the-load]]: a correction in front of the
+consumer costs every consumer. The built form resolves every fire-dependent
+term at a register's D input, one gate after the fire.
+
+Measurements and the adoption ruling: memory-controllers MC-048.
