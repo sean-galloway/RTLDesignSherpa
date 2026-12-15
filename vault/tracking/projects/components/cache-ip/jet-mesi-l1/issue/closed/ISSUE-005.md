@@ -123,6 +123,6 @@ Sim, board and formal are all done.
 
 Closed on the Micro Architect's word. jet now carries jet-prime's delta 07: both observers use the grouped queue and the top merges through `jet_mon_merge`. The jet rig drains through the tally lanes.
 
-Commits: 0cb331891 (RTL, DV, docs), eca7521e2 (board pass, bin27), a35fc93ca (formal).
+Commits: 0cb331891 (RTL, DV, docs), eca7521e2 (board pass, bin27), 9cd86642c (formal).
 
 Result: every jet rig cell is cycle- and CRC-identical to bin26, with no drop reports. The jet rig's MonBus counts are now exact, not lower bounds.
