@@ -12,24 +12,26 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 3 | in progress right now |
-| [closed/](closed/) | 10 | done (kept for history) |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 14 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-010** ([page](open/BUG-010.md)) — a killed upgrade acknowledges its store and drops it; on the pair rig both racing stores are lost (P1, reproduced in sim). Filed 2026-12-11 from ISSUE-004
+(none)
 
 ## Active
 
-- **BUG-014** ([page](active/BUG-014.md)) — about half of jet's misses produce no MISS monitor packet: the alloc and its same-cycle fill launch share one observer view and the launch wins (P3, observability; jet-prime has the same structure). Filed 2026-12-12 from BUG-013; option 1 (deferred launch view; alloc and launch views queued) in RTL 2026-12-14, FULL green, every miss shown; boards 1,505 cells identical, MISS packets up 26x or more on the jet-prime SELs; awaiting closure
-- **BUG-013** ([page](active/BUG-013.md)) — while a killed upgrade's replay is pending, the held request's stall reason reads the replay's set, and the replay is invisible to the monitor (P3, observability; jet-prime has the same code). Filed 2026-12-12 from the BUG-010 review; fixed in RTL, FULL green, boards 1,505 cells identical 2026-12-12; formal 2026-12-13: the L1 window is structurally unreachable (3-entry harness, mutant equivalent), change kept as a defensive guard; awaiting closure
-- **BUG-009** ([page](active/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 is in jet too (latent: jet's rig answers in order). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board bin24 110/110 identical to bin23, formal done; awaiting closure
+(none)
 
 ## Closed
 
+- **BUG-010** ([page](closed/BUG-010.md)) — a killed upgrade acknowledged its store and dropped it; on the pair rig both racing stores were lost (P1). Filed 2026-12-11 from ISSUE-004; fixed 2026-12-12 (the killed upgrade replays as a ReadUnique), sim, board and formal done. Closed 2026-12-14 on the Micro Architect's word.
+- **BUG-009** ([page](closed/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 was in jet too (latent). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board bin24 110/110 identical to bin23, formal done. Closed 2026-12-14 on the Micro Architect's word.
+- **BUG-013** ([page](closed/BUG-013.md)) — while a killed upgrade's replay was pending, the held request's stall reason read the replay's set and the replay was invisible to the monitor (P3, observability; jet-prime too). Filed 2026-12-12; fixed in RTL, FULL green, boards identical; formal: the L1 window is structurally unreachable, change kept as a defensive guard. Closed 2026-12-14 on the Micro Architect's word.
+- **BUG-014** ([page](closed/BUG-014.md)) — about half of jet's misses produced no MISS monitor packet: the alloc and its same-cycle fill launch shared one observer view (P3, observability; jet-prime too). Filed 2026-12-12 from BUG-013; option 1 (alloc and launch views queued) d463c0bc6, FULL green, every miss shown; boards 1,505 cells identical (70e725266). Closed 2026-12-14 on the Micro Architect's word.
 - **BUG-001** ([page](closed/BUG-001.md)) — jet_mshr `set_full_o` compares claims against WAYS cast to MW+1 bits: constant-true at MSHR_COUNT=2, WAYS=4 (every s128w4_m02 FULL cell fails to build). Filed 2026-11-09 from the first FULL run of the pushed RTL; closed 2026-11-09.
 - **BUG-002** ([page](closed/BUG-002.md)) — jet_wb_buffer indexes `r_data` with `{slot, beat}` into a VICTIM_DEPTH*FILL_BEATS store: one bit too wide at VICTIM_DEPTH=1 (every *_v1 FULL cell fails to build), wrong at non-pow2 depths. Filed 2026-11-09; closed 2026-11-09.
 - **BUG-003** ([page](closed/BUG-003.md)) — jet_pair_fabric loses the buffer-free clear when a trailing absorption's BVALID lands during the peer's F_REPLAY_R (guard not owner-qualified): that direction is never granted again, rig hang (SEED=54355, s128w4 m16v1 fifo). P1. Filed 2026-11-09; closed 2026-11-09.

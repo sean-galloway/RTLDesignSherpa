@@ -1,7 +1,7 @@
 # ISSUE-005: jet's core observer saturates on the Genesys2 jet rig: every dual cell drops events (GROUP_QUEUE=0)
 
 **Priority:** P3 (observability only; no functional effect).
-**Status:** open (needs the Micro Architect's ruling)
+**Status:** active (the Micro Architect ruled option 1, 2026-12-14: port GROUP_QUEUE=1)
 **Owner:** cache-ip
 
 Found 2026-12-14 in the jet BUG-014 board A/B (jet rig bin26 against bin25, TS 20261214T171136Z against 20261213T073123Z).
@@ -33,3 +33,7 @@ So any MonBus event count taken from the jet rig undercounts. Which events are m
 2. Leave jet at GROUP_QUEUE=0 and record that the jet rig's MonBus counts are lower bounds.
 
 Recommendation: option 1. jet-prime already proved it, and BUG-014's MISS packets increase the load on the single-event queue.
+
+## Ruling (2026-12-14)
+
+The Micro Architect: port jet-prime's grouped observer queue (`GROUP_QUEUE=1`, delta 07) to jet. Order: sim, then the jet rig board pass with timing, then formal if any property is touched.

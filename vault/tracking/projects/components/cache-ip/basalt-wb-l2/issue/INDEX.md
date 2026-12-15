@@ -12,19 +12,19 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-001** ([page](open/ISSUE-001.md)) — the MSHR, victim and write-response time bounds (PRD criterion 3, T6) are not yet proven by BMC at the formal geometry; k-induction (onyx ISSUE-003's route) or the rig latency tails. Filed 2026-12-02 from TASK-001 step 4
+(none)
 
 ## Active
 
-(none)
+- **ISSUE-001** ([page](active/ISSUE-001.md)) — the MSHR, victim and write-response time bounds (PRD criterion 3, T6) are not yet proven; a read can re-block a waiting write without limit. Filed 2026-12-02 from TASK-001 step 4; ruled 2026-12-14: a guard bounds re-blocking at one round, then prove N.
 
 ## Closed
 

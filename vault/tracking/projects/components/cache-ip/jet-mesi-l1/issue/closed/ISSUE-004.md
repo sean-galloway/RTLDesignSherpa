@@ -1,14 +1,31 @@
-# BUG-007: a killed upgrade acknowledges its store and drops it (jet BUG-010 in jet-prime)
+# ISSUE-004: pending-fill snoop answer: post-fill state without data, and an invalidate applied after the fill installs
 
-**Priority:** P1
-**Status:** open
+> Source: the Chinnakonda conformance review of the cache-ip HAS/MAS (external review, 2026-12-10), each finding verified against the book (print section numbers) and the docs/RTL by the cache-ip session the same day.
+
+**Priority:** P2
+**Status:** CLOSED 2026-12-14 (on the Micro Architect's word)
 **Owner:** cache-ip
 
-Filed 2026-12-11 from cache-ip/jet-mesi-l1 BUG-010.
+## What was seen
 
-`jet_prime_control.sv` carries jet's killed-upgrade commit unchanged: a CLEAN_UNIQUE whose line a snoop invalidated before its response merges the held write, installs I (`r_upgr_killed`) and acknowledges the store. IHI0022 §C4.6.1 requires a reissue (e.g. ReadUnique) instead. On onyx and `jet_prime_pair_fabric` the CU maps to CleanInvalid (onyx BUG-001), so the first writer's dirty line survives; the killed cache's own store is lost.
+jet answers a snoop that matches a pending fill with the post-fill state's IsShared/WasUnique and no data (`CRRESP_NO_DT`) before every beat has landed, and data only once all beats have (`jet_control.sv:1012-1018`, :2221; `jet_mas/ch02_blocks/01_jet_control.md:263`; `common-ip/docs/l1_shared_core.md:90`). It never stalls the snoop, which the book allows. The answer claims no data it lacks (no DataTransfer, no PassDirty), so it is not the deadlock amber BUG-009 has. It is not the book's literal "not present" either (Chinnakonda §7.8), and the formal target "pending-fill answer is never at the Invalid row" (`jet_mas/ch05_verification/01_formal_targets.md:52`) proves the shape, not §7.8 conformance.
 
-Not yet reproduced in jet-prime's own benches; the jet reproduction is `SimultaneousUpgrades` in the jet pair rig. Fix with jet BUG-010, by the same design.
+Open: when the interconnect ordered the snooping transaction before this fill, the snoop's invalidate is applied after the fill installs (`l1_shared_core.md:90`). That can take away an ownership jet was just granted (a forward-progress risk, interacting with the commit-window gate), and nobody has traced whether a dirty store can be lost.
+
+## Resolves into
+
+A recorded no-action with the argument written into the MAS (and the formal target renamed to what it proves), or a bug if a lost store or an unbounded ownership loss is reachable.
+
+Validated in a small batch by a fresh reviewer given the book sections and the changed files, not this item's conclusions; the verdict is recorded here.
+
+## Trace (2026-12-11)
+
+Two paths, both ordered-first snoops in IHI0022 §C6 terms (a same-line snoop that arrives before the response to the cache's own transaction is ordered first):
+
+1. **Upgrade (CLEAN_UNIQUE) outstanding.** The snoop invalidates the S copy and marks the tracker killed; the CU commit merges the held write, installs I and acknowledges the store. Lost store, reachable on `jet_pair_fabric` (no ACE needed) and on any ACE interconnect. Reproduced: `SimultaneousUpgrades`, both stores lost at skews 0..3. Filed as **BUG-010** (jet) and **jet-prime BUG-007**.
+2. **Fill (RU/RNSD) with its AR accepted and no beat landed.** jet answers at the post-fill row and records the pend effect; the commit merges the store, installs, then applies the invalidate (C_PEND writes I, no write-back). Lost store, but only where a same-line snoop can follow an accepted AR before the first beat: an ACE interconnect behind `jet_ace_top`. Unreachable on `jet_pair_fabric` (one coherence transaction system-wide; the peer's AR is held until granted) and on onyx (per-line lock until the winner's retire, AR left at the cache). The fix is amber BUG-009's rule (no beat landed: answer not present, record nothing); to be folded into BUG-010's fix.
+
+Once a beat has landed, ACE forbids a same-line snoop until RACK, and both fabrics serialize, so the post-fill no-data answer itself is not a hazard; the formal target's rename stays with the MAS update.
 
 ## Fix and simulation (2026-12-12)
 
@@ -88,3 +105,7 @@ Limits:
 - Recorded in both `.sby` headers. The BUG-013 flats get their own formal pass at BUG-013's formal stage.
 
 Next: closure on the Micro Architect's word.
+
+## Closure (2026-12-14)
+
+Closed on the Micro Architect's word, together with BUG-010.

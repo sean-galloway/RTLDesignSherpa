@@ -12,15 +12,14 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 6 | done (kept for history) |
+| [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-007** ([page](open/BUG-007.md)) — a killed upgrade acknowledges its store and drops it (jet BUG-010 in jet-prime; P1). Filed 2026-12-11
 
 (none)
 
@@ -30,6 +29,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Closed
 
+- **BUG-007** ([page](closed/BUG-007.md)) — a killed upgrade acknowledged its store and dropped it (jet BUG-010 in jet-prime; P1). Filed 2026-12-11; fixed with jet BUG-010, sim, board and formal done. Closed 2026-12-14 on the Micro Architect's word.
 - **BUG-006** ([page](closed/BUG-006.md)) — a snoop misses a live line when a stale claimed copy of it sits in a lower way (found by basalt TASK-001 step 5; fixed in jet_prime_control. **Closed 2026-12-02:** both hit decodes skip claimed ways; jet-prime / onyx / basalt FULL clean). Filed 2026-12-02
 - **BUG-005** ([page](closed/BUG-005.md)) — jet_prime_pair_fabric carried onyx BUG-006's replay starvation (reachable at MSHR_COUNT 8) and BUG-005's yield deadlock (latent at two ports). Filed 2026-11-27; both reproduced formally on the pre-fix RTL and fixed 2026-11-28 with onyx's fixes (presentation-age write-back order, K = 4 burst replay priority); new liveness unit jet_prime_pair_fabric_live; safety prove + prove_book + cover re-run; board SEL 3 clean. Closed 2026-11-28.
 - **BUG-004** ([page](closed/BUG-004.md)) — jet_prime_pair_fabric carried onyx BUG-001 / BUG-002: CleanUnique snooped MakeInvalid (a killed upgrade dropped a Modified peer's stores; the golden model scored the loss correct) and no hold of a memory read against an in-flight write to its line. Filed 2026-11-26; fixed and closed 2026-11-27 (CleanInvalid; read hold; reached in 21 of 26 full pair-rig cells; prove 25/25 + prove_book + cover 22/22; board SEL 3 clean).

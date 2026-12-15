@@ -1,7 +1,7 @@
 # ISSUE-001: the MSHR, victim and write-response time bounds (PRD criterion 3, T6) are not yet proven
 
 **Priority:** P2
-**Status:** open
+**Status:** active (the Micro Architect ruled option (a), 2026-12-14: bound the WAIT rounds in RTL)
 **Owner:** TBD
 
 Filed 2026-12-02 from basalt TASK-001 step 4 (`formal/basalt/basalt_top`).
@@ -68,3 +68,7 @@ Mutants:
 - Killed: BVALID withheld in lookup cycles (ab_lb fails at step 17), and the pass write's W withheld in compare cycles (ab_lm_gap fails at step 23).
 - Not killed, because the bound has slack or the case is not reached within depth 24: W_B tightened to 3, the B handoff one cycle late, and the held hit event waiting out the compare cycle.
 - W_ISSUE and M1 are not mutation-checked.
+
+## Ruling (2026-12-14)
+
+The Micro Architect chose option (a): a guard in the RTL so a write that has been sent back to WAIT wins the next lookup, which bounds lookup re-blocking at one round. Then P1 is provable: T1 about 350, N about 1,048 by hand, so the bound counters widen from 9 to 11 bits. Order: sim, then board with timing, then the formal bound.

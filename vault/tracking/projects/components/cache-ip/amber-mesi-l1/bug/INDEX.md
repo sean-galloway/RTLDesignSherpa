@@ -13,8 +13,8 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 8 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -24,10 +24,11 @@ by construction rather than by discipline.
 
 ## Active
 
-- **BUG-009** -- pending-fill snoop with no beat landed answered not present (Chinnakonda §7.8); `PF_GUARD` gated on a landed beat and on in `amber_ace_top`; FULL clean (amber, common-ip, onyx). Open: a formal target and onyx N3. [active/BUG-009.md](active/BUG-009.md).
+(none)
 
 ## Closed
 
+- **BUG-009** ([page](closed/BUG-009.md)) — a pending-fill snoop with no beats landed promised data (Chinnakonda §7.8); `PF_GUARD` gated on a landed beat and on in `amber_ace_top`; FULL clean (amber, common-ip, onyx); formal `prove_pfg` BMC depth 48, every clause mutation-checked. Closed 2026-12-14 on the Micro Architect's word.
 - **BUG-001** — miss_fill FULL soak txn 6040 (oracle miss + dirty-victim
   drain vs DUT hit): TB model bug, the BUG-002 stale-corpse eviction
   clobbering a live duplicate line's state. Masked at HEAD by the #106 RNG

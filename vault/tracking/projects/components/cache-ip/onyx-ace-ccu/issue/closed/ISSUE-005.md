@@ -3,7 +3,7 @@
 > Source: the Chinnakonda conformance review of the cache-ip HAS/MAS (external review, 2026-12-10), each finding verified against the book (print section numbers) and the docs/RTL by the cache-ip session the same day.
 
 **Priority:** P2
-**Status:** open
+**Status:** CLOSED 2026-12-14 (on the Micro Architect's word)
 **Owner:** cache-ip
 
 ## What was seen
@@ -22,3 +22,7 @@ N3 (`PRD.md:154`), the end-to-end pending-fill snoop rule (Chinnakonda §7.8), i
 The Micro Architect ratifies invariant 5 (or D8 is reopened); N3 is decided together with amber BUG-009's fix.
 
 Validated in a small batch by a fresh reviewer given the book sections and the changed files, not this item's conclusions; the verdict is recorded here.
+
+## Closure (2026-12-14)
+
+Closed on the Micro Architect's word. Invariant 5 was ratified 2026-12-11. N3 decided 2026-12-14: the §7.8 rule as implemented in amber, jet and jet-prime (no beat landed answers not present; the answer never depends on another event), cache half proven by amber BUG-009's `prove_pfg` and the jet / jet-prime `ap_zero_beat_i`. PRD N3 row marked DECIDED. The remaining fabric-liveness half is ISSUE-006.

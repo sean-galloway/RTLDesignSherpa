@@ -3,7 +3,7 @@
 > Source: the Chinnakonda conformance review of the cache-ip HAS/MAS (external review, 2026-12-10), each finding verified against the book (print section numbers) and the docs/RTL by the cache-ip session the same day.
 
 **Priority:** P3
-**Status:** open
+**Status:** CLOSED 2026-12-14 (on the Micro Architect's word)
 **Owner:** cache-ip
 
 ## Why
@@ -19,3 +19,7 @@ Done in eaa6135c8 (conformance batches 1-2, validated in those review rounds); t
 The doc names its metric as handshake latency at the cache's CPU port and says why it is not load-to-use; no re-measurement.
 
 Validated in a small batch by a fresh reviewer given the book sections and the changed files, not this item's conclusions; the verdict is recorded here.
+
+## Closure (2026-12-14)
+
+Closed on the Micro Architect's word.
