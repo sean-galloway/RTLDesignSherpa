@@ -28,7 +28,9 @@
 //   start of its walk), or the pass-through read slot (likewise, to
 //   memory's last beat). busy is one bit per owner:
 //     [M-1:0] MSHRs, [M+V-1:M] victim entries, [M+V+WS-1:M+V] the WS
-//     write slots, [M+V+WS] read slot.
+//     write slots, [M+V+WS] read slot. Above the owners, [NB-1:B_WP] one
+//     claim bit per write slot (ISSUE-001): not an owner, set while the
+//     slot waits after a WAIT verdict.
 //
 //   The write slots (WS of them, 2 to 4: basalt ISSUE-005, TASK-003). AW,
 //   W and B each keep a pointer that steps through the slots in turn
@@ -116,7 +118,7 @@ module basalt_ctrl
     localparam int MW     = (M > 1) ? $clog2(M) : 1,
     localparam int VW     = (V > 1) ? $clog2(V) : 1,
     localparam int WSW    = (WS > 1) ? $clog2(WS) : 1,
-    localparam int NB     = M + V + WS + 1,
+    localparam int NB     = M + V + 2 * WS + 1,
     localparam int BW     = BASALT_BEAT_W,
     localparam int SW     = DW / 8
 ) (
@@ -295,6 +297,7 @@ module basalt_ctrl
 
     localparam int B_WS = M + V;          // slot 0; slot q is B_WS + q
     localparam int B_RS = M + V + WS;
+    localparam int B_WP = M + V + WS + 1; // slot q waits again: B_WP + q (ISSUE-001)
     // the W line buffer: WS lines of beats, a power of two (16 at WS = 2)
     localparam int WBUF_DEPTH = 8 * (1 << $clog2(WS));
     localparam int OVTW = $clog2(SLOT_PICK_T + 1);
@@ -423,8 +426,24 @@ module basalt_ctrl
             w_ws_own[q] = (r_ws_st[q] == W_WALK) || (r_ws_st[q] == W_ARR)
                        || (r_ws_st[q] == W_ISSUE) || (r_ws_st[q] == W_MEMB);
     wire w_rs_own = (r_rs_st != R_IDLE);
+    // basalt ISSUE-001: a write slot that has been sent back to WAIT holds
+    // a claim until its next verdict. While it waits in W_LOOK, a
+    // read-table lookup may not reserve a way of its set, take a victim
+    // entry it waits for, or take the read slot over its range (G2, the
+    // verdict), and once its wait clears it takes the next pick (G1).
+    // No claim while it waits on another write slot (that wait ends on the
+    // older write's upstream W, and reads must not wait on upstream W
+    // through it), and an A_DEFER drops it. Only read-table entries wait
+    // on a claim (bit B_WP + q). A parked entry holds nothing, so that wait
+    // cannot close a cycle; no owner (the read slot, a walking write) ever
+    // waits on one. The resulting bound on WAIT rounds is in MAS 2.2.
+    logic [WS-1:0] w_wp;
+    always_comb
+        for (int q = 0; q < WS; q++)
+            w_wp[q] = (r_ws_st[q] == W_LOOK) && r_ws_wt[q]
+                   && !(|r_ws_wv[q][B_WS +: WS]);
     logic [NB-1:0] w_busy;
-    assign w_busy = {w_rs_own, w_ws_own, vic_busy_i, r_m_busy};
+    assign w_busy = {w_wp, w_rs_own, w_ws_own, vic_busy_i, r_m_busy};
     assign busy_o = w_busy;
     assign mshr_busy_o = r_m_busy;
 
@@ -523,6 +542,10 @@ module basalt_ctrl
                          && !older_look;
         end
     wire w_ws_cand = |w_wsq_cand;
+    // G1 (ISSUE-001): a candidate write slot that was sent back to WAIT
+    // takes the pick ahead of the round robin, and the slot picked is that
+    // one (the oldest such), not an older walking slot
+    wire w_ws_pri  = |(w_wsq_cand & w_wp);
     // the slot the pick takes: the oldest candidate (the slot after r_wb when
     // there is none; that value is not used)
     logic [WSW-1:0] w_ws_q;
@@ -531,7 +554,7 @@ module basalt_ctrl
         for (int i = WS - 1; i >= 0; i--) begin
             logic [WSW-1:0] qi;
             qi = (32'(r_wb) + i >= WS) ? WSW'(32'(r_wb) + i - WS) : WSW'(32'(r_wb) + i);
-            if (w_wsq_cand[qi]) w_ws_q = qi;
+            if (w_ws_pri ? (w_wsq_cand[qi] && w_wp[qi]) : w_wsq_cand[qi]) w_ws_q = qi;
         end
     end
     wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || |(r_rs_wv & ~w_busy));
@@ -578,6 +601,7 @@ module basalt_ctrl
             k = (int'(r_lk_turn) + i) % 3;
             if (c[k]) w_pick_kind = lk_t'(k);
         end
+        if (w_ws_pri) w_pick_kind = K_WS;
     end
     logic [LINE_W-1:0] w_pick_line;
     always_comb begin
@@ -611,6 +635,7 @@ module basalt_ctrl
     logic [M-1:0]     r_c_meq, r_c_mset;
     logic [V-1:0]     r_c_veq, r_c_vset;
     logic [WS-1:0]    r_c_inws, r_c_wsset, r_c_ovws_rt;    // per write slot
+    logic [WS-1:0]    r_c_wpset;    // slot q's line is in the looked-up set (ISSUE-001)
     logic [WS-1:0]    r_c_ovws_ws;                         // the looked-up slot's range against each slot's
     logic             r_c_inrs, r_c_ovws_rs;               // the looked-up slot's range
     logic [WAYS-1:0]  b_hv, b_res;
@@ -718,6 +743,7 @@ module basalt_ctrl
             r_c_inws   <= '0;
             r_c_inrs   <= 1'b0;
             r_c_wsset  <= '0;
+            r_c_wpset  <= '0;
             r_c_ovws_rt <= '0;
             r_c_ovws_rs <= 1'b0;
             r_c_ovws_ws <= '0;
@@ -750,6 +776,7 @@ module basalt_ctrl
             for (int q = 0; q < WS; q++) begin
                 r_c_inws[q]    <= (r_lk_line >= r_ws_lo[q]) && (r_lk_line <= r_ws_hi[q]);
                 r_c_wsset[q]   <= (r_ws_set[q] == S);
+                r_c_wpset[q]   <= (r_ws_lo[q][SET_W-1:0] == S);
                 r_c_ovws_rt[q] <= f_overlap(e_lo_i[r_lk_e], e_hi_i[r_lk_e], r_ws_lo[q], r_ws_hi[q]);
                 // the looked-up slot against every other slot (its own bit 0)
                 r_c_ovws_ws[q] <= (WSW'(q) != r_lk_ws)
@@ -806,6 +833,21 @@ module basalt_ctrl
     wire [WS-1:0] w_ows_ws = w_ws_own & r_c_ovws_ws;
     wire [NB-1:0] W_OWS_RT = NB'(w_ows_rt) << B_WS;
     wire [NB-1:0] W_OWS_WS = NB'(w_ows_ws) << B_WS;
+    // G2 (ISSUE-001): the waiting write slots a read's way reservation in
+    // this set (w_wpb_set) or its taking a victim entry (w_wpb_vic) would
+    // re-block
+    logic [WS-1:0] w_wpb_vic;
+    always_comb
+        for (int q = 0; q < WS; q++)
+            w_wpb_vic[q] = w_wp[q] && |(r_ws_wv[q] & W_VICS);
+    wire [WS-1:0] w_wpb_set = w_wp & r_c_wpset;
+    // a read's allocation: its way always, a victim entry only when dirty
+    wire [WS-1:0] w_wpb_rt  = w_wpb_set | (w_wpb_vic & {WS{w_vdirty}});
+    // a read taking the read slot: a pass over the slot's range; an
+    // end-point read also when the slot waits on victims (its walk takes
+    // victim entries)
+    wire [WS-1:0] w_wpb_ovl = w_wp & r_c_ovws_rt;
+    wire [WS-1:0] w_wpb_ep  = w_wpb_ovl | w_wpb_vic;
 
     // the verdict's actions
     typedef enum logic [3:0] {
@@ -846,6 +888,8 @@ module basalt_ctrl
                     end else if (|w_ows_rt) begin
                         w_act = A_WAIT;
                         w_wv  = W_OWS_RT;
+                    end else if (|w_wpb_ep) begin
+                        w_act = A_WAIT; w_wv = NB'(w_wpb_ep) << B_WP;
                     end else begin
                         w_act = A_TAKE_EP;
                     end
@@ -872,12 +916,16 @@ module basalt_ctrl
                     w_act = A_WAIT; w_wv = w_resown;
                 end else if (w_vdirty && !w_v_free) begin
                     w_act = A_WAIT; w_wv = W_VICS; w_why_vic = 1'b1;
+                end else if ((r_lk_kind == K_RT) && |w_wpb_rt) begin
+                    w_act = A_WAIT; w_wv = NB'(w_wpb_rt) << B_WP;
                 end else begin
                     w_act = A_ALLOC;
                 end
             end else begin
                 if ((r_lk_kind == K_RT) && w_rs_own) begin
                     w_act = A_WAIT; w_wv = W_RSB;
+                end else if ((r_lk_kind == K_RT) && |w_wpb_ovl) begin
+                    w_act = A_WAIT; w_wv = NB'(w_wpb_ovl) << B_WP;
                 end else begin
                     w_act = A_PASS;
                 end
@@ -1263,7 +1311,10 @@ module basalt_ctrl
                 r_ws_wt[q] <= 1'b1;
                 r_ws_wv[q] <= w_wv;
             end
-            A_DEFER: r_ws_try[q] <= 1'b1;
+            A_DEFER: begin
+                r_ws_try[q] <= 1'b1;
+                r_ws_wt[q]  <= 1'b0;     // no claim while it waits on W (ISSUE-001)
+            end
             A_HIT, A_ALLOC: begin
                 r_ws_st[q]  <= W_ARR;
                 r_ws_hev[q] <= !r_c_lastin;

@@ -72,3 +72,52 @@ Mutants:
 ## Ruling (2026-12-14)
 
 The Micro Architect chose option (a): a guard in the RTL so a write that has been sent back to WAIT wins the next lookup, which bounds lookup re-blocking at one round. Then P1 is provable: T1 about 350, N about 1,048 by hand, so the bound counters widen from 9 to 11 bits. Order: sim, then board with timing, then the formal bound.
+
+## Work (2026-12-15): the guard
+
+Pick priority alone does not bound re-blocking. `cp_ws_relost` counts a read that allocates in the write's set at any point between two WAIT verdicts, and two cases escape a pick rule:
+- a read can fill the set while the write is still waiting on something else;
+- a read verdict can still be in flight when the write wakes.
+
+So the guard in `basalt_ctrl` has two parts, and the MAS 2.2 text ("A waiting write keeps its claim") matches the RTL:
+- **G1, pick:** a write slot that was told WAIT takes the next pick once its wait clears. The slot picked is that write's own, not an older walking slot's.
+- **G2, verdict:** while that write holds a claim, a read-table lookup that would do any of the following is told WAIT on the write's claim bit instead:
+  - reserve a way in the write's set;
+  - take a victim entry the write waits for;
+  - take the read slot over the write's range;
+  - take the read slot for an end-point read while the write waits for victims.
+
+The busy vector gains one claim bit per write slot: NB = M + V + 2 x WR_SLOTS + 1.
+
+**Rules for the claim:**
+- Only read-table entries wait on a claim. A parked entry holds nothing.
+- No owner ever waits on a claim: not the read slot's walk, not a walking write.
+- No claim is held while the write waits on another write slot, or after a DEFER. Both of those waits end on upstream W, and a claim there would make reads wait on upstream W through the write.
+
+**Independent review:** two rounds by `rds-rtl-review`.
+- Round 1 found a hard deadlock. I had made the read slot's walk wait on a claim while the write waited on the read slot (B_RS). It also found three leaks:
+  - pass and end-point reads re-taking the read slot;
+  - G1 handing the pick to an older walking slot;
+  - a stale claim across a DEFER.
+
+  All four are fixed.
+- Round 2 found no wait cycle inside basalt. It found:
+  - a remaining dependency of reads on an older write's upstream W, fixed by holding no claim during write-slot waits;
+  - two leaks that each cost at most one round: a victim entry needed only after the first wait clears, and a fresh epoch after a DEFER. Both are stated in the bound.
+
+**The bound, as built:** "one round" is too tight a statement. After the claim is taken, every further WAIT comes from one of three sources:
+- an owner, reservation or walk already in place;
+- one victim round;
+- a fresh epoch after the one DEFER, or after a wait on one of at most WR_SLOTS - 1 older slots.
+
+So the rounds are bounded, and the P1 derivation must count these terms. The ruling's T1 of about 350 and N of about 1,048 assumed exactly one round, so the counter width may need more than 11 bits. The formal run will set it.
+
+**Left on purpose:** the guard is conservative. It also holds back reads in the set of a write that will turn out to pass rather than allocate.
+
+### Sim (2026-12-15)
+
+- basalt component suite, FULL from clean: 396 passed, 0 reruns.
+- Rig sims, FULL from clean: Genesys2 basalt 7/7, Genesys2 ref 30/30,
+  NexysA7 basalt 3/3.
+- Next: board with timing (Genesys2 basalt A-B-A against task007b, ref
+  SEL 6 against b14), then the formal bound.

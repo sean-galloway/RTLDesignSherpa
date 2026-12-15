@@ -30,8 +30,9 @@
 In each pick cycle (the cycle after a verdict, or any idle cycle):
 
 1. **An errored fill's invalidation** takes the cycle first: one tag write, no lookup (Chapter 2.4).
-2. Otherwise **round robin by class** among: the read table, the write slot (its first lookup, from the cycle after its AW; a deferred lookup once its WLAST is in; or a step of its walk), and the read slot's walk.
-3. **Within the read table**, onyx's `slot_pick`: the lowest eligible entry, or the turn-holder (first eligible at or after `r_rt_ptr`) once `r_rt_ovt` reaches `SLOT_PICK_T`, so an eligible entry is passed at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` times (Chinnakonda §9.3 asks for oldest-first; this is the bounded form the family uses).
+2. Otherwise **a write slot that was sent back to `WAIT`** takes the cycle once its wait has cleared, ahead of the round robin (ISSUE-001).
+3. Otherwise **round robin by class** among: the read table, the write slot (its first lookup, from the cycle after its AW; a deferred lookup once its WLAST is in; or a step of its walk), and the read slot's walk.
+4. **Within the read table**, onyx's `slot_pick`: the lowest eligible entry, or the turn-holder (first eligible at or after `r_rt_ptr`) once `r_rt_ovt` reaches `SLOT_PICK_T`, so an eligible entry is passed at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` times (Chinnakonda §9.3 asks for oldest-first; this is the bounded form the family uses).
 
 **Reads on different IDs complete out of AR order** (AXI allows it; only same-ID reads are ordered, Chapter 2.1). The pick is by entry index, not by age, so a new read that lands in a freed low entry is looked up ahead of older reads still waiting. Where the reads serialize through one resource the effect is wholesale: in a flush (Device reads over dirty lines, every read an EP access through the one read slot), each read waits on the slot, and when it frees the lowest eligible entry, usually the one just refilled, takes it. With eight reads in flight on distinct IDs, 248 of 256 flush bursts complete ahead of an older AR (`test_basalt_flush`). A master or checker above basalt must match R bursts to its reads by `RID`. The rigs' read checker matched them in AR order and counted the reordered, correct beats as wrong (BUG-001); it now matches by `RID` (rtl/amba BUG-043), and the rigs judge their multi-ID rows with its order-free address-hash compare.
 
@@ -48,6 +49,26 @@ In each pick cycle (the cycle after a verdict, or any idle cycle):
 : Table 2.2: Verdicts
 
 **Resource waits.** An allocating read with no free MSHR waits on every MSHR bit (`MSHR_FULL`); a dirty victim with no free entry waits on every victim bit (`VICT_FULL`); a set whose ways are all reserved waits on the owners that reserve them; a `PASS` or `TAKE` with the slot busy waits on the slot.
+
+**A waiting write keeps its claim** (ISSUE-001). Once a write slot's lookup is told `WAIT`, and until its next verdict, the write holds a claim. The claim stops later lookups from blocking the write again.
+
+- **Reads yield.** While the claim is held, a read-table lookup is told `WAIT` instead if it would:
+  - reserve a way of the write's set;
+  - take a victim entry while the write waits for one;
+  - take the read slot for a pass or end-point read over the write's range;
+  - take the read slot for an end-point read while the write waits for victims.
+
+  The read waits on the write slot's claim bit (busy bit `B_WP + q`). Only read-table entries wait on a claim. A parked entry holds nothing, so the wait cannot close a cycle. No owner ever waits on a claim, neither the read slot's walk nor a walking write.
+- **The write goes first.** Once its wait clears it takes the next pick (the pick, step 2), and the slot picked is that write's, not an older walking slot's.
+
+**No claim** is held while the write waits on another write slot, or after an early lookup's `DEFER` (waiting for its own last W beat). Both waits end on upstream W. A claim held through them would make reads wait on upstream W, through the write. Without the claim, a read waits on a write only when the write owns its line.
+
+**The bound.** Once the write holds a claim, every further `WAIT` comes from one of three sources:
+- an owner, reservation or walk already in place when the claim was taken;
+- the one victim entry it finds it needs only after its earlier wait clears;
+- a fresh epoch after a `DEFER` or a wait on an older write slot.
+
+There is at most one `DEFER` per write, and at most `WR_SLOTS - 1` older slots it can wait on. So the write's lookup rounds are bounded. Without the claim, a read could win the race to a freed way of the write's set, or to the read slot, and send the write back to `WAIT` with no bound on how often (the `cp_ws_relost` cover of `formal/basalt/basalt_top_bounds`).
 
 **The victim way** is `l1_repl`'s choice, as amber's (no invalid-way preference, which keeps the cache_sim parity of PRD criterion 2), unless that way is **reserved**: held by an MSHR or the write slot, or still being copied out by a victim entry. Then the first unreserved way is taken and `cnt_repl_fallback` counts it.
 

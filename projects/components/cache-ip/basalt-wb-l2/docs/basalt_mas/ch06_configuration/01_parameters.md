@@ -33,7 +33,7 @@ The user parameters are HAS Table 5.1, plus `RD_INFLIGHT` (read-table entries). 
 | `SET_W`, `WAY_W` | `clog2(SETS)`, `clog2(WAYS)` |
 | `TAG_W` | `ADDR_WIDTH - clog2(LINE_BYTES) - SET_W` (18) |
 | `RD_INFLIGHT` | parameter, default `MSHR_COUNT + 4` (12) |
-| busy vector | `MSHR_COUNT + VICTIM_DEPTH + WR_SLOTS + 1` bits |
+| busy vector | `MSHR_COUNT + VICTIM_DEPTH + 2 x WR_SLOTS + 1` bits (owners, then a claim bit per write slot, ISSUE-001) |
 | W line buffer | `WR_SLOTS` lines, rounded up to a power of two (16 beats at 2 slots, 32 at 3 or 4) |
 | read line buffers | 2 per read-table entry, 8 beats each, in two distributed RAMs |
 
