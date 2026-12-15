@@ -1,0 +1,33 @@
+# jet_mon_merge: one packet a cycle, round-robin, nothing lost or
+# reordered (jet ISSUE-005, from jet-prime delta 07). Properties: mon_merge_props.svh (spliced
+# into the flat). From reset, BMC.
+#
+# Results 2026-12-15: cover PASS (all covers by step 5); prove BMC PASS
+# through depth 18 (29 min). Mutation: r_last never updated, caught by
+# ap_tagged at step 4 (BMC depth 12), as on jet-prime. jet-prime's run of the same harness
+# (formal/jet-prime/jet_prime_mon_merge) has the history and mutations.
+[tasks]
+prove
+cover
+
+[options]
+prove: mode bmc
+prove: depth 18
+cover: mode cover
+cover: depth 16
+
+[engines]
+smtbmc boolector
+
+[script]
+read_verilog -formal -sv jet_mon_merge_flat.v
+hierarchy -top jet_mon_merge
+proc
+flatten
+memory_map
+async2sync
+opt -full
+delete t:$print
+
+[files]
+jet_mon_merge_flat.v

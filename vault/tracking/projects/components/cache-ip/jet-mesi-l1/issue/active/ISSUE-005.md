@@ -110,3 +110,11 @@ Built from a clean worktree at 68b3a5714.
 The drop counters saturate, so the old reports badly understated the loss: 2.4x more core packets now reach the tally on dual cells. MISS is now 97% to 99.5% of FILL_START, as on the jet-prime rigs.
 
 Next: formal. The `jet_monlite` gq tasks and the new `formal/jet/jet_mon_merge` harness are ported from jet-prime.
+
+### Formal (2026-12-15)
+
+- `formal/jet/jet_monlite`, flat regenerated from the new RTL, with the `prove_gq` and `cover_gq` tasks ported from jet-prime. prove (k-induction, depth 4), cover, prove_gq and cover_gq all PASS.
+- `formal/jet/jet_mon_merge` (new; a copy of jet-prime's harness): cover PASS, every cover point reached by step 5. BMC PASS through depth 18 in 29 minutes; jet-prime's run reached step 17 in 50 minutes.
+- Mutation: `r_last` never updated is caught by `ap_tagged` at step 4, as on jet-prime.
+
+Sim, board and formal are all done. Ready to close on the Micro Architect's word.
