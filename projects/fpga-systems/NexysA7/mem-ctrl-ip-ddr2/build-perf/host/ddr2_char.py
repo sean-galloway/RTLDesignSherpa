@@ -837,9 +837,23 @@ class DDR2CharDriver:
     def get_dfi_phase(self) -> tuple:
         return self.pumice.get_dfi_phase()
 
+    def burst_cols(self) -> int:
+        """One DRAM burst in column-address units = the bitstream's JEDEC BL
+        (BUILD_CONFIG.dram_bl; see BOARD_BURST_COLS). The BOARD_* constant
+        follows TEST_DRAM_BL, which only the sim sets, so on the board a BL8
+        build was given bank_lsb for BL4 and bank_interleave striped every
+        burst across two banks (memory-controllers MC-044 P6: 65,532 of
+        65,532 beats mismatched). Falls back to BOARD_BURST_COLS."""
+        try:
+            bl = int(self.build_info()["dram_bl"])
+            if bl in self._MR0_BL_FIELD:
+                return bl
+        except Exception:                                  # noqa: BLE001
+            pass
+        return max(1, self.BOARD_BURST_COLS)
+
     def set_addr_map_scheme(self, scheme: int) -> None:
-        self.pumice.set_addr_map_scheme(scheme,
-                                        burst_cols=max(1, self.BOARD_BURST_COLS))
+        self.pumice.set_addr_map_scheme(scheme, burst_cols=self.burst_cols())
 
     def get_synth_scheme_mask(self) -> int:
         return self.pumice.get_synth_scheme_mask()

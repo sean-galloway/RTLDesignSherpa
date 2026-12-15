@@ -182,3 +182,15 @@ def test_jedec_timings_follow_the_build_burst_length():
                                             row_phase=1, phase_exact=True, dram_bl=8, **kw)
     # the BL/2 terms move by one MC cycle (2 CK at 1:2): RD -> PRE, WR -> PRE, WR -> RD
     assert (bl8["tRTP"], bl8["tWR"], bl8["tWTR"]) == (bl4["tRTP"] + 1, bl4["tWR"] + 1, bl4["tWTR"] + 1)
+
+
+def test_bank_interleave_bank_lsb_follows_the_build_burst_length():
+    """memory-controllers MC-044 P6: bank_interleave puts the bank field just above one DRAM burst's columns,
+    and a burst is BL columns -- the BUILD's BL, not the TEST_DRAM_BL environment default (4). A BL8 board build
+    got bank_lsb 2 and every burst striped across two banks."""
+    import ddr2_char as dc
+    for bl, lsb in ((4, 2), (8, 3)):
+        drv = _GeomDriver(bl)
+        drv.BOARD_BURST_COLS = 4
+        assert dc.DDR2CharDriver.burst_cols(drv) == bl
+        assert max(0, (bl - 1).bit_length()) == lsb
