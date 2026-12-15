@@ -13,17 +13,17 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 13 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 14 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-014** — dataint_crc accumulator is a Synth 8-7137 register (async reset to the POLY_INIT port): latent sim/synth mismatch (MC-044) -- ACTIVE 2026-12-15
 
 ## Closed
 
+- **BUG-014** — dataint_crc accumulator is a Synth 8-7137 register (async reset to the POLY_INIT port): latent sim/synth mismatch (MC-044) -- RESOLVED 2026-12-15: constant reset, POLY_INIT seeded synchronously (cycle-identical), no 8-7137; pumice / granite / gabbro boards 0 mismatches, same-tree A/B
 - **BUG-013** — non-FIFO reset bodies hardcoded active-low -- CLOSED 2026-09-29: 16 sites in 11 files on RST_ASSERTED; lint both polarities 22/22; sims 33/33 amba, 24/24 common
 - **BUG-001** — ISSUE-001: counter.sv tick not gated during reset
 - **BUG-002** — arbiter_round_robin_simple starved agents (Kimi round_2)

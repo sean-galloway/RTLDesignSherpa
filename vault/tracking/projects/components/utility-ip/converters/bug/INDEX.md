@@ -13,20 +13,20 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 2 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 14 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 15 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-017** — uart_axil_bridge / axi4_to_apb4_convert Synth 8-7137 registers: latent sim/synth mismatch; area-strategy board build answered "0X" and autodetect failed (MC-044) -- ACTIVE 2026-12-15
 - **BUG-010** — peakrdl_to_cmdrsp presents every access to the regblock twice (singlepulse fields fire for 2 cycles)
 - **BUG-016** — axi4_dwidth_to_axil4_wr_chain narrow_within_wide gets 1 narrow beat per wide beat at 128 to 64 (params6/7/8, every level; 64 to 32 and 128 to 32 pass)
 
 
 ## Closed
 
+- **BUG-017** — uart_axil_bridge / axi4_to_apb4_convert Synth 8-7137 registers: latent sim/synth mismatch; area-strategy board build answered "0X" and autodetect failed (MC-044) -- RESOLVED 2026-12-15: constant reset or a clock-only block, no 8-7137; pumice / granite / gabbro boards 0 mismatches, same-tree A/B
 - **BUG-015** — axi4_to_apb4_convert misaddressed every beat after the first of a sub-word burst (start seeded word-aligned) — RESOLVED 2026-10-24: the true start address is seeded; shim test drives sub-word INCR / WRAP; build-mixb narrow / chaos on the board 6/6 (were 0/6)
 
 - **BUG-014** — axil_to_axi4_wide_align_wr deadlocked a slave that waits for WVALID before AWREADY (A3.3.1) — RESOLVED 2026-10-24: AW and W presented together, either handshake first; build-mixb w_first in sim and on the board
