@@ -213,6 +213,22 @@ class GabbroCharDriver(DDR3CharDriver):
             self._build_cache = self.build_info()
         return self._build_cache
 
+    def dram_burst_bytes(self) -> int:
+        """Bytes in one DRAM burst of this bitstream: BUILD_CONFIG.dram_bl x
+        the device width, read off the build registers the way the DDR2
+        driver (DDR2CharDriver.dram_burst_bytes) derives it. pumice_char's
+        half-burst walk calls this on every driver since memory-controllers
+        MC-044 P3; gabbro had no such method, so its half-burst profiles
+        failed (test_gabbro_char_profiles[char_paths], AttributeError).
+        No fallback: a bitstream whose build registers do not decode is an
+        error, not a guess."""
+        b = self.build()
+        bl, dev = int(b["dram_bl"]), int(b["dram_device_width"])
+        if bl not in (4, 8) or dev not in (8, 16, 32):
+            raise ValueError(f"gabbro build registers give dram_bl={bl}, "
+                             f"dram_device_width={dev}: not a DDR3 burst")
+        return bl * dev // 8
+
     def geometry_fields(self) -> Dict[str, int]:
         """This bitstream's DRAM / port shape: rows / banks / data widths / BL
         from harness BUILD_*, the column width from gabbro's own ADDR_MAP.bank_lsb
