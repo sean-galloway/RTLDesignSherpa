@@ -326,6 +326,15 @@ update_compile_order -fileset sources_1
 set cf [get_filesets constrs_1]
 add_files -norecurse -fileset $cf \
     "$project_root/constraints/ddr2_char_top.xdc"
+# Pumice harness only: area-optimized synthesis of the non-controller harness
+# blocks (MC-044). Synthesis-only; see the file's header. Other targets that
+# share this script (granite) are not touched.
+if {[file tail $top_filelist] eq "ddr2_char_harness.f"} {
+    set _area_xdc "$project_root/constraints/ddr2_char_harness_area.xdc"
+    add_files -norecurse -fileset $cf $_area_xdc
+    set_property USED_IN_IMPLEMENTATION false [get_files $_area_xdc]
+    puts "Harness area XDC: $_area_xdc (synthesis only)"
+}
 
 # ----------------------------------------------------------------------------
 # Synthesis / implementation strategy

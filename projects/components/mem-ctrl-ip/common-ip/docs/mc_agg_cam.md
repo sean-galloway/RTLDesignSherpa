@@ -1049,4 +1049,36 @@ the P3 baseline):
   - The failing paths are the existing scheduler, CAM and injector paths
     (88 % route delay); the full part makes routing explode.
   - Not run on the board: a build that misses timing is not evidence.
-- **Depth 2 is next.**
+- **Depth 2: not the target (Micro Architect, 2026-12-14).** The route was
+  stopped in placement. The half-profile sim had under 30 minutes left and
+  finished: 192 cells, 0 below -0.1 % (worst -0.07 %, the `half_pair_gap6/7`
+  cells), pair cells +69 % union against the 2x of depth 8.
+- **Harness area, then depth 4 again.** The ruling: free harness area until
+  BL8 + depth 4 closes 75 MHz under the 0.2 ns uncertainty with real margin,
+  changing how the harness is built and never what it does.
+  - H1, four-slot `chargen_regs`. The board and its sim harness build four
+    injectors, but the regblock carried eight slots per direction; slots
+    4..7 are software-readable, so Vivado could not trim them. The same RDL
+    now generates a four-slot block (same module, same addresses for slots
+    0..3), and the pumice macro filelist takes it. The host gates every
+    generator index on `GEN_CONFIG`, so it never addresses a missing slot.
+    Out of context: -3,438 LUT, -2,975 FF. BL4 perf: 285/285 cells
+    cycle-identical to c31.
+  - H2, area-optimized synthesis of harness blocks: a synthesis-only XDC
+    for the pumice target. Out of context on the engine block it saves
+    -1,641 LUT. The first cut also listed the UART and the bridge, and on
+    the board every read came back as `0X...` instead of `0x...`.
+    AREA_OPTIMIZED dropped two bits of `uart_axil_bridge`'s response
+    buffer, a register Vivado flags as Synth 8-7137 (a set/reset of equal
+    priority that may not match simulation) in every build. The UART and
+    the bridge are now off the list, and so is every `dataint_crc` under
+    the engines (same warning). Filed as converters BUG-017 and rtl/common
+    BUG-014; the RTL fix is the Micro Architect's call. Every number from
+    that first cut is void: depth 4 at +0.026 ns, and the BL4 SKU at
+    +0.007 ns.
+  - BL4 SKU with H1 + the corrected H2: routed WNS +0.056 / WHS +0.013,
+    53,840 LUT, 98.10 % slices. On the board at txn-scale 4000: all 8
+    profiles, 285 rows, 0 mismatches, against the c31 board CSVs. Mean
+    within +0.05 % per profile. Two `half_pair_gap0` cells sit at -0.98 % and
+    -0.70 %, inside the +/-0.9 % those cells moved between the c30 and c31
+    board runs of the same controller; sim is cycle-identical.
