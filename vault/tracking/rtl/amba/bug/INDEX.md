@@ -2,7 +2,7 @@
 
 # amba — bugs
 
-**Next ID: BUG-044** — never recycle a number, even when its item closed.
+**Next ID: BUG-045** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,13 +12,17 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 42 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
+
+- **BUG-044** -- test_gaxi_drop_fifo_sync hangs at depth 8: write_master
+  never sees READY (SEED=91497, reproduces on origin/main f9105846a); the
+  cell has no timeout, so the val/amba regression never completes.
 
 - **BUG-043** -- axi4_master_rd_crc_check ties R bursts to ARs by ordinal, not
   by RID: legal multi-ID reorder counted as wrong data, in hash mode too
