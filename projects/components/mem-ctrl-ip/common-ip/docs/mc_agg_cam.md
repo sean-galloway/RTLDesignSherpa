@@ -989,3 +989,64 @@ the P3 baseline):
   - `test_mc_agg_cam`: gate / func / full and 5 extra seeds at full. It
     gained an idle-evict phase: a lone write leaves K + 1 cycles after its
     AW, for K = 1, 2, 4.
+
+**P7, formal** (`formal/mc_common/mc_agg_rd`, `formal/mc_common/mc_agg_wr`).
+- **How it is run.** The properties are spliced into each block's flat
+  (`agg_*_props.svh`); the RTL carries no assertions. The harnesses drive
+  the AXI channels with legal, holding hosts and a free memory side; AGG
+  enable / age / idle are free constants.
+- **Geometry and depths.** 2 entries, 2-bit id, 2 beats per burst. Time-box
+  20 minutes per task.
+- **Read side.**
+  - **prove (abc pdr): PASS, unbounded.** bmc 20, live 24 and cover (a
+    two-member read reached at step 4) also pass.
+  - Properties: `a_id`, `a_ba`, `a_join_young`, `a_cons`, `a_order` /
+    `a_pt_order`, `a_age`, `a_mask_n` / `a_mask_top` / `a_mask_lo`,
+    `a_off`, `a_idle_exact`, `a_idle`, `a_live`, plus `a_hold` in the
+    harness.
+- **Write side.**
+  - The same families, plus `a_wdata` / `a_wstrb` (a drained byte is the
+    last member's byte with that strobe; the strobe is the OR) and `a_b` /
+    `a_b_rpt` (one B per member).
+  - bmc depth 14, live 16 and cover PASS. Step 16 of bmc closes in about 14
+    minutes; step 17 and the unbounded prove ran past the time-box, so the
+    write side is **bounded**.
+- **Mutants, each killed by the property it targets** (scratch runs; the
+  RTL is never edited):
+
+  | mutant | property that fails |
+  |---|---|
+  | id compare dropped | `a_id` |
+  | burst compare dropped | `a_ba` |
+  | `nmem` not counted | `a_cons` |
+  | close on a same-id arrival dropped | `a_join_young` |
+  | youngest-first pick + the older-same-id term dropped | `a_order` |
+  | mask written instead of ORed | `a_mask` |
+  | alloc with enable off | `a_off` |
+  | age term dropped | `a_age` |
+  | idle counter not reset by a request | `a_idle_exact` |
+  | idle term dropped | `a_idle` |
+  | held offer dropped | `a_hold` |
+  | pass-through always first | `a_live` |
+  | first writer wins (write side) | `a_wdata` |
+  | B released without its repeats (write side) | `a_b` |
+
+- **One equivalent mutant, recorded.** Dropping only the older-same-id
+  eligibility term cannot be reached: W lands in AW order and an older
+  same-id entry is always closed, so it is eligible no later than the
+  younger one. The term stays as defence in depth; `a_order` is killed by
+  the combined mutant above.
+
+**P6, board (in progress).**
+- **BL8 baseline (no CAM): routed WNS 0.000 / WHS +0.015, 58,670 LUT, 99.77 %
+  slices.** On the board, all 8 profiles at txn-scale 4000 pass, 289 rows
+  with 0 mismatches (2ee67ce3c). That run found and fixed the host's
+  bank_interleave burst-length gap.
+- **Depth 8: does not place.** Synthesis gives 62,568 LUT; Place 30-487 is
+  315 slices short.
+- **Depth 4: routes but fails timing.** WNS -3.372 ns, 8,076 failing
+  endpoints, 60,294 LUT, 100 % slices.
+  - The failing paths are the existing scheduler, CAM and injector paths
+    (88 % route delay); the full part makes routing explode.
+  - Not run on the board: a build that misses timing is not evidence.
+- **Depth 2 is next.**

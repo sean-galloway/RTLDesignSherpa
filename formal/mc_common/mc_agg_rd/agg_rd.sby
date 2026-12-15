@@ -1,0 +1,35 @@
+[tasks]
+prove
+bmc
+live
+cover
+
+[options]
+# Geometry in the wrapper: 2 entries, 2-bit id, 2 AXI beats per burst, 8-bit
+# address, AGG.age and AGG.idle free constants (age <= 6 keeps the age bound
+# inside the depth).
+prove: mode prove
+# bounded twin of prove for the mutation checks (names the failing assertion)
+bmc: mode bmc
+bmc: depth 20
+live: mode bmc
+live: depth 24
+cover: mode cover
+cover: depth 20
+
+[engines]
+prove: abc pdr
+bmc: smtbmc bitwuzla
+live: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+read_verilog -formal agg_rd_flat.v
+read -formal -sv formal_agg_rd.sv
+live: chparam -set F_LIVE 1 formal_agg_rd
+prep -top formal_agg_rd
+memory_map
+
+[files]
+formal_agg_rd.sv
+agg_rd_flat.v

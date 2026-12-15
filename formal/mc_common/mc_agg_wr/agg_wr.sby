@@ -1,0 +1,36 @@
+[tasks]
+prove
+bmc
+live
+cover
+
+[options]
+# Geometry in the wrapper: 2 entries, 2-bit id, 2 AXI beats per burst, 16-bit data, 8-bit
+# address, AGG.age and AGG.idle free constants (age <= 6).
+# Time-box (2026-12-14): bmc step 16 closes at 14 min, step 17 ran past 24;
+# the bounded tasks stop at 14 / 16 and every mutant fails inside them.
+prove: mode prove
+# bounded twin of prove for the mutation checks (names the failing assertion)
+bmc: mode bmc
+bmc: depth 14
+live: mode bmc
+live: depth 16
+cover: mode cover
+cover: depth 20
+
+[engines]
+prove: abc pdr
+bmc: smtbmc bitwuzla
+live: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+read_verilog -formal agg_wr_flat.v
+read -formal -sv formal_agg_wr.sv
+live: chparam -set F_LIVE 1 formal_agg_wr
+prep -top formal_agg_wr
+memory_map
+
+[files]
+formal_agg_wr.sv
+agg_wr_flat.v
