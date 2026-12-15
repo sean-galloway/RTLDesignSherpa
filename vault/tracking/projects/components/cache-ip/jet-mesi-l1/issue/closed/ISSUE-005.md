@@ -1,7 +1,7 @@
 # ISSUE-005: jet's core observer saturates on the Genesys2 jet rig: every dual cell drops events (GROUP_QUEUE=0)
 
 **Priority:** P3 (observability only; no functional effect).
-**Status:** active (the Micro Architect ruled option 1, 2026-12-14: port GROUP_QUEUE=1)
+**Status:** CLOSED 2026-12-15 (on the Micro Architect's word)
 **Owner:** cache-ip
 
 Found 2026-12-14 in the jet BUG-014 board A/B (jet rig bin26 against bin25, TS 20261214T171136Z against 20261213T073123Z).
@@ -117,4 +117,12 @@ Next: formal. The `jet_monlite` gq tasks and the new `formal/jet/jet_mon_merge` 
 - `formal/jet/jet_mon_merge` (new; a copy of jet-prime's harness): cover PASS, every cover point reached by step 5. BMC PASS through depth 18 in 29 minutes; jet-prime's run reached step 17 in 50 minutes.
 - Mutation: `r_last` never updated is caught by `ap_tagged` at step 4, as on jet-prime.
 
-Sim, board and formal are all done. Ready to close on the Micro Architect's word.
+Sim, board and formal are all done.
+
+## Closure (2026-12-15)
+
+Closed on the Micro Architect's word. jet now carries jet-prime's delta 07: both observers use the grouped queue and the top merges through `jet_mon_merge`. The jet rig drains through the tally lanes.
+
+Commits: 0cb331891 (RTL, DV, docs), eca7521e2 (board pass, bin27), a35fc93ca (formal).
+
+Result: every jet rig cell is cycle- and CRC-identical to bin26, with no drop reports. The jet rig's MonBus counts are now exact, not lower bounds.
