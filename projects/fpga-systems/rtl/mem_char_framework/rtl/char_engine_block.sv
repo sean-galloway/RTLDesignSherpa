@@ -329,6 +329,16 @@ module char_engine_block
     chargen_regs_pkg::chargen_regs__out_t cg_out;
     chargen_regs_pkg::chargen_regs__in_t  cg_in;
 
+    // The regblock's slot count is a build choice (chargen_regs.f = eight,
+    // chargen_regs_g4.f = four; see chargen_regs.rdl). A generator with no
+    // slot would index past the array, so a filelist that pairs the four-slot
+    // block with NUM_GEN > 4 stops here instead of building.
+    localparam int CG_SLOTS = $size(cg_out.WR_GEN);
+    if (NUM_GEN > CG_SLOTS) begin : g_cg_slots_short
+        $error("char_engine_block: NUM_GEN (%0d) exceeds the chargen_regs build's %0d generator slots -- use filelists/chargen_regs.f, not chargen_regs_g4.f",
+               NUM_GEN, CG_SLOTS);
+    end
+
     chargen_regs u_chargen_regs (
         .clk                   (mc_clk),
         .rst                   (~mc_rst_n),

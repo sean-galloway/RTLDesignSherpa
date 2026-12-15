@@ -70,6 +70,24 @@
 // 0x400 for GO is the thing this comment is for.
 //=============================================================================
 
+//=============================================================================
+// SLOT COUNT IS A BUILD CHOICE, THE MAP IS NOT (MC-044, 2026-12-14)
+//=============================================================================
+// CHARGEN_GEN_SLOTS sizes the two arrays. This file elaborates at eight, the
+// map every host and the Python regmap know. chargen_regs_g4.rdl defines it as
+// four and includes this file, so the four-slot regblock is generated from the
+// SAME source: same module name, same addresses for slots 0..3, RD_GEN still
+// at 0x200 and the global block still at 0x600. Only slots 4..7 are absent,
+// and the host never reaches them on a four-injector build: it reads
+// GEN_CONFIG and refuses a generator index at or above num_wr_gen. Each slot
+// is ~370 sw-writable flops plus its share of the readback mux, which Vivado
+// cannot trim because software can read it back; on the Nexys A7 pumice
+// harness (four injectors) slots 4..7 cost ~3.4k LUT and ~3.0k FF for nothing.
+// char_engine_block refuses at elaboration a NUM_GEN above the slot count.
+`ifndef CHARGEN_GEN_SLOTS
+`define CHARGEN_GEN_SLOTS 8
+`endif
+
 addrmap chargen_regs {
     name = "DDR2 characterization traffic-generator configuration";
     desc = "Per-bank AXI4 write/read pattern-generator config, staged then launched together";
@@ -272,8 +290,8 @@ addrmap chargen_regs {
     // programmed. Getting this wrong does not fail; it silently measures
     // something other than bank concurrency, so the host asserts the mapping.
     //=========================================================================
-    wr_gen_t WR_GEN[8] @ 0x000 += 0x40;
-    rd_gen_t RD_GEN[8] @ 0x200 += 0x80;
+    wr_gen_t WR_GEN[`CHARGEN_GEN_SLOTS] @ 0x000 += 0x40;
+    rd_gen_t RD_GEN[`CHARGEN_GEN_SLOTS] @ 0x200 += 0x80;
 
     //=========================================================================
     // Global launch and roll-up (0x600..)

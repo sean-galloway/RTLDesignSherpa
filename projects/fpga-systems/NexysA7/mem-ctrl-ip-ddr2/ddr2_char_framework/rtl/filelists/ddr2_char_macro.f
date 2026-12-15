@@ -38,8 +38,13 @@
 -f $REPO_ROOT/projects/components/utility-ip/converters/rtl/filelists/peakrdl_to_cmdrsp.f
 -f $REPO_ROOT/projects/components/utility-ip/converters/rtl/filelists/apb4_to_peakrdl.f
 
-# The generator config block.
--f $REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/filelists/chargen_regs.f
+# The generator config block, FOUR-slot build (MC-044, 2026-12-14). The pumice
+# board and its FPGA sim harness build four injectors per direction, so slots
+# 4..7 of the eight-slot block were ~3.4k LUT the host can never address (it
+# gates every generator index on GEN_CONFIG). Same module, same addresses for
+# slots 0..3. A bench that builds NUM_GEN > 4 on this closure swaps in
+# chargen_regs.f; char_engine_block refuses the mismatch at elaboration.
+-f $REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/filelists/chargen_regs_g4.f
 
 # The generator unit: two write and two read generator blocks and the N:1 merge
 # that puts them on pumice's single s_axi port. Each generator spans

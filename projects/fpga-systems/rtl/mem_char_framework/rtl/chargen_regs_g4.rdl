@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 sean galloway
+//
+// Four-slot build of chargen_regs: WR_GEN[0..3] and RD_GEN[0..3] only.
+//
+// Not a second register map. It is chargen_regs.rdl with CHARGEN_GEN_SLOTS set
+// to four, so every address it decodes is the address the eight-slot block
+// decodes and the generated module keeps the name chargen_regs. A build
+// chooses it by filelist (filelists/chargen_regs_g4.f) when it builds at most
+// four injectors per direction; see "SLOT COUNT IS A BUILD CHOICE" in
+// chargen_regs.rdl for why. The Python regmap comes from the eight-slot file
+// only, so this one is generated without one:
+//
+//   cd $REPO_ROOT && source env_python
+//   python3 bin/peakrdl_generate.py \
+//       projects/fpga-systems/rtl/mem_char_framework/rtl/chargen_regs_g4.rdl \
+//       -o projects/fpga-systems/rtl/mem_char_framework/rtl/generated/chargen_regs_g4 \
+//       --rtl-only --no-regmap
+
+`define CHARGEN_GEN_SLOTS 4
+`include "chargen_regs.rdl"

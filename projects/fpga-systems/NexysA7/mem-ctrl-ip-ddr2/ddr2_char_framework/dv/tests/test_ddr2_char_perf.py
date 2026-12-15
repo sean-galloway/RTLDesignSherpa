@@ -1160,8 +1160,20 @@ def _run_pumice_perf(request, over=None):
     dut_name = "ddr2_char_uart_tb_top"
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root, filelist_path=_FILELIST)
+    # The macro's closure carries the FOUR-slot chargen_regs (the board builds
+    # four injectors; MC-044). More than four per direction needs the
+    # eight-slot block -- same module, same map -- so swap it in, and build it
+    # in its own tree. char_engine_block refuses the mismatch if this is missed.
+    n_gen_build = max(4, int(over.get("TEST_NUM_GEN", os.environ.get("TEST_NUM_GEN", "1")), 0))
+    if n_gen_build > 4:
+        g4 = "/generated/chargen_regs_g4/"
+        n_swapped = sum(g4 in src for src in verilog_sources)
+        assert n_swapped == 2, f"expected the 2 four-slot chargen_regs sources, found {n_swapped}"
+        verilog_sources = [src.replace(g4, "/generated/chargen_regs/") for src in verilog_sources]
 
     tag = request.node.name.replace("[", "_").replace("]", "").replace("-", "_")
+    if n_gen_build > 4:
+        tag += f"_g{n_gen_build}"   # another netlist: the eight-slot regblock and more injectors
     if os.environ.get("TEST_DUAL", "1") != "1":
         tag += "_nodual"      # the lane built out: a different netlist, its own build tree
     if os.environ.get("TEST_WR_CAM_DEPTH"):
@@ -1284,7 +1296,7 @@ def _run_pumice_perf(request, over=None):
                  if os.environ.get("CHAR_RESEARCH_CFG", "0") == "1" else {}),
               # injectors per direction: the macro default (4) unless the run
               # asks for more (eight per direction is the Micro Architect's load point)
-              "NUM_GEN": str(max(4, int(over.get("TEST_NUM_GEN", os.environ.get("TEST_NUM_GEN", "1")), 0))),
+              "NUM_GEN": str(n_gen_build),
               "UART_BAUD": str(UART_BAUD),
               "DFI_RATE": str(dfi_rate),
               "DRAM_BL": str(dram_bl),
