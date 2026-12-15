@@ -1,0 +1,31 @@
+[tasks]
+starve
+cover
+da_mutant
+
+[options]
+# BMC from reset (starve to depth 40, 38 s): dir_starve <= 4, so a waiting side's whole bound and the
+# turn fit well inside the depth; the knobs are anyconst.
+starve: mode bmc
+starve: depth 40
+cover: mode cover
+cover: depth 24
+# the mutant must FAIL (a counterexample is the expected result)
+da_mutant: mode bmc
+da_mutant: depth 24
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+starve: read_verilog -formal dir_adapt_flat.v
+cover: read_verilog -formal dir_adapt_flat.v
+da_mutant: read_verilog -formal dir_adapt_mut_flat.v
+read -formal -sv formal_dir_adapt.sv
+prep -top formal_dir_adapt
+
+[files]
+formal_dir_adapt.sv
+starve: dir_adapt_flat.v
+cover: dir_adapt_flat.v
+da_mutant: dir_adapt_mut_flat.v
