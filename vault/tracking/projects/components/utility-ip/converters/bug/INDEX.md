@@ -12,15 +12,15 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 3 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 2 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 14 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-017** — uart_axil_bridge / axi4_to_apb4_convert Synth 8-7137 registers: latent sim/synth mismatch; area-strategy board build answered "0X" and autodetect failed (MC-044)
+- **BUG-017** — uart_axil_bridge / axi4_to_apb4_convert Synth 8-7137 registers: latent sim/synth mismatch; area-strategy board build answered "0X" and autodetect failed (MC-044) -- ACTIVE 2026-12-15
 - **BUG-010** — peakrdl_to_cmdrsp presents every access to the regblock twice (singlepulse fields fire for 2 cycles)
 - **BUG-016** — axi4_dwidth_to_axil4_wr_chain narrow_within_wide gets 1 narrow beat per wide beat at 128 to 64 (params6/7/8, every level; 64 to 32 and 128 to 32 pass)
 

@@ -876,44 +876,13 @@ module uart_axil_bridge (
 				4'd9:
 					if (w_fub_rvalid && w_fub_rready) begin
 						r_resp_data <= w_fub_rdata;
-						if (w_fub_rresp != AXI_RESP_OKAY) begin
-							r_response_buffer[0] <= "E";
-							r_response_buffer[1] <= "R";
-							r_response_buffer[2] <= "R";
-							r_response_buffer[3] <= "\n";
-							r_response_index <= 1'sb0;
-							r_response_length <= sv2v_cast_1E9FA_signed(RESP_ERR_LEN);
-						end
-						else begin
-							r_response_buffer[0] <= "0";
-							r_response_buffer[1] <= "x";
-							begin : sv2v_autoblock_1
-								reg signed [31:0] i;
-								for (i = 0; i < DATA_HEX_DIGITS; i = i + 1)
-									r_response_buffer[2 + i] <= val_to_hex(w_fub_rdata[(AXIL_DATA_WIDTH - 1) - (i * 4)-:4]);
-							end
-							r_response_buffer[2 + DATA_HEX_DIGITS] <= "\n";
-							r_response_index <= 1'sb0;
-							r_response_length <= sv2v_cast_1E9FA_signed(RESP_OK_LEN);
-						end
+						r_response_index <= 1'sb0;
+						r_response_length <= (w_fub_rresp != AXI_RESP_OKAY ? sv2v_cast_1E9FA_signed(RESP_ERR_LEN) : sv2v_cast_1E9FA_signed(RESP_OK_LEN));
 					end
 				4'd7:
 					if (w_fub_bvalid && w_fub_bready) begin
-						if (w_fub_bresp != AXI_RESP_OKAY) begin
-							r_response_buffer[0] <= "E";
-							r_response_buffer[1] <= "R";
-							r_response_buffer[2] <= "R";
-							r_response_buffer[3] <= "\n";
-							r_response_index <= 1'sb0;
-							r_response_length <= sv2v_cast_1E9FA_signed(RESP_ERR_LEN);
-						end
-						else begin
-							r_response_buffer[0] <= "O";
-							r_response_buffer[1] <= "K";
-							r_response_buffer[2] <= "\n";
-							r_response_index <= 1'sb0;
-							r_response_length <= sv2v_cast_1E9FA_signed(3);
-						end
+						r_response_index <= 1'sb0;
+						r_response_length <= (w_fub_bresp != AXI_RESP_OKAY ? sv2v_cast_1E9FA_signed(RESP_ERR_LEN) : sv2v_cast_1E9FA_signed(3));
 					end
 				4'd10:
 					if (w_tx_valid && w_tx_ready)
@@ -921,6 +890,38 @@ module uart_axil_bridge (
 				default:
 					;
 			endcase
+		end
+	always @(posedge aclk)
+		if (((r_cmd_state == 4'd9) && w_fub_rvalid) && w_fub_rready) begin
+			if (w_fub_rresp != AXI_RESP_OKAY) begin
+				r_response_buffer[0] <= "E";
+				r_response_buffer[1] <= "R";
+				r_response_buffer[2] <= "R";
+				r_response_buffer[3] <= "\n";
+			end
+			else begin
+				r_response_buffer[0] <= "0";
+				r_response_buffer[1] <= "x";
+				begin : sv2v_autoblock_1
+					reg signed [31:0] i;
+					for (i = 0; i < DATA_HEX_DIGITS; i = i + 1)
+						r_response_buffer[2 + i] <= val_to_hex(w_fub_rdata[(AXIL_DATA_WIDTH - 1) - (i * 4)-:4]);
+				end
+				r_response_buffer[2 + DATA_HEX_DIGITS] <= "\n";
+			end
+		end
+		else if (((r_cmd_state == 4'd7) && w_fub_bvalid) && w_fub_bready) begin
+			if (w_fub_bresp != AXI_RESP_OKAY) begin
+				r_response_buffer[0] <= "E";
+				r_response_buffer[1] <= "R";
+				r_response_buffer[2] <= "R";
+				r_response_buffer[3] <= "\n";
+			end
+			else begin
+				r_response_buffer[0] <= "O";
+				r_response_buffer[1] <= "K";
+				r_response_buffer[2] <= "\n";
+			end
 		end
 	always @(*) begin
 		if (_sv2v_0)

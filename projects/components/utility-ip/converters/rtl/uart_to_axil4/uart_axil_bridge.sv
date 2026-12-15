@@ -251,55 +251,20 @@ module uart_axil_bridge #(
 
                 CMD_AXIL_READ_DATA: begin
                     if (w_fub_rvalid && w_fub_rready) begin
-                        r_resp_data <= w_fub_rdata;
-                        if (w_fub_rresp != AXI_RESP_OKAY) begin
-                            // SLVERR/DECERR: say so. Returning "0x" plus
-                            // whatever sat on rdata reports a failed read as a
-                            // successful one, and the host cannot tell.
-                            r_response_buffer[0] <= "E";
-                            r_response_buffer[1] <= "R";
-                            r_response_buffer[2] <= "R";
-                            r_response_buffer[3] <= "\n";
-                            r_response_index  <= '0;
-                            r_response_length <= RESPONSE_INDEX_WIDTH'(RESP_ERR_LEN);
-                        end else begin
-                            // Prepare response: "0x<DATA_HEX_DIGITS>\n"
-                            // Dynamic formatting based on AXIL_DATA_WIDTH
-                            r_response_buffer[0] <= "0";
-                            r_response_buffer[1] <= "x";
-                            // Generate hex digits from MSB to LSB
-                            for (int i = 0; i < DATA_HEX_DIGITS; i++) begin
-                                r_response_buffer[2 + i] <= val_to_hex(
-                                    w_fub_rdata[(AXIL_DATA_WIDTH - 1) - (i * 4) -: 4]
-                                );
-                            end
-                            r_response_buffer[2 + DATA_HEX_DIGITS] <= "\n";
-                            r_response_index <= '0;
-                            r_response_length <= RESPONSE_INDEX_WIDTH'(RESP_OK_LEN);
-                        end
+                        r_resp_data       <= w_fub_rdata;
+                        r_response_index  <= '0;
+                        r_response_length <= (w_fub_rresp != AXI_RESP_OKAY)
+                                           ? RESPONSE_INDEX_WIDTH'(RESP_ERR_LEN)
+                                           : RESPONSE_INDEX_WIDTH'(RESP_OK_LEN);
                     end
                 end
 
                 CMD_AXIL_WRITE_RESP: begin
                     if (w_fub_bvalid && w_fub_bready) begin
-                        if (w_fub_bresp != AXI_RESP_OKAY) begin
-                            // SLVERR/DECERR: answering "OK" to a write that
-                            // failed is the one answer a host cannot recover
-                            // from, because it looks exactly like success.
-                            r_response_buffer[0] <= "E";
-                            r_response_buffer[1] <= "R";
-                            r_response_buffer[2] <= "R";
-                            r_response_buffer[3] <= "\n";
-                            r_response_index  <= '0;
-                            r_response_length <= RESPONSE_INDEX_WIDTH'(RESP_ERR_LEN);
-                        end else begin
-                            // Prepare "OK\n" response
-                            r_response_buffer[0] <= "O";
-                            r_response_buffer[1] <= "K";
-                            r_response_buffer[2] <= "\n";
-                            r_response_index <= '0;
-                            r_response_length <= RESPONSE_INDEX_WIDTH'(3);  // "OK\n"
-                        end
+                        r_response_index  <= '0;
+                        r_response_length <= (w_fub_bresp != AXI_RESP_OKAY)
+                                           ? RESPONSE_INDEX_WIDTH'(RESP_ERR_LEN)
+                                           : RESPONSE_INDEX_WIDTH'(3);  // "OK\n"
                     end
                 end
 
@@ -315,6 +280,56 @@ module uart_axil_bridge #(
             endcase
         end
     )
+
+    // Response buffer: storage, so it lives in its own clock-only block.
+    //
+    // It is written only when a response is formed (the R or B handshake)
+    // and read only in CMD_SEND_RESPONSE, which always follows that write,
+    // so no reset value is ever observable. It used to be written from the
+    // else arm of the reset block above without appearing in the reset arm;
+    // the async reset then acted as a hold term on an unreset register
+    // (Vivado Synth 8-7137, "set and reset with same priority"), and under
+    // the AREA_OPTIMIZED block strategy Vivado dropped two bits of entry 1
+    // -- every read reply came back "0X..." on the board (converters
+    // BUG-017). The write conditions are unchanged: r_cmd_state is held in
+    // CMD_IDLE by the reset, so neither arm can fire while it is asserted.
+    always_ff @(posedge aclk) begin
+        if ((r_cmd_state == CMD_AXIL_READ_DATA) && w_fub_rvalid && w_fub_rready) begin
+            if (w_fub_rresp != AXI_RESP_OKAY) begin
+                // SLVERR/DECERR: say so. Returning "0x" plus whatever sat on
+                // rdata reports a failed read as a successful one, and the
+                // host cannot tell.
+                r_response_buffer[0] <= "E";
+                r_response_buffer[1] <= "R";
+                r_response_buffer[2] <= "R";
+                r_response_buffer[3] <= "\n";
+            end else begin
+                // "0x<DATA_HEX_DIGITS>\n", hex digits MSB first
+                r_response_buffer[0] <= "0";
+                r_response_buffer[1] <= "x";
+                for (int i = 0; i < DATA_HEX_DIGITS; i++) begin
+                    r_response_buffer[2 + i] <= val_to_hex(
+                        w_fub_rdata[(AXIL_DATA_WIDTH - 1) - (i * 4) -: 4]
+                    );
+                end
+                r_response_buffer[2 + DATA_HEX_DIGITS] <= "\n";
+            end
+        end else if ((r_cmd_state == CMD_AXIL_WRITE_RESP) && w_fub_bvalid && w_fub_bready) begin
+            if (w_fub_bresp != AXI_RESP_OKAY) begin
+                // SLVERR/DECERR: answering "OK" to a write that failed is the
+                // one answer a host cannot recover from, because it looks
+                // exactly like success.
+                r_response_buffer[0] <= "E";
+                r_response_buffer[1] <= "R";
+                r_response_buffer[2] <= "R";
+                r_response_buffer[3] <= "\n";
+            end else begin
+                r_response_buffer[0] <= "O";
+                r_response_buffer[1] <= "K";
+                r_response_buffer[2] <= "\n";
+            end
+        end
+    end
 
     // State machine transitions
     always_comb begin

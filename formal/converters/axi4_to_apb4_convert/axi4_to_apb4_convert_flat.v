@@ -700,6 +700,9 @@ module axi4_to_apb4_convert (
 			r_axi_data_shift <= 'b0;
 			r_axi_rd_data_pointer <= 'b0;
 			r_axi_rsp_data_pointer <= 'b0;
+			r_axi_wr_data_pointer <= 'b0;
+			r_pslverr <= 1'b0;
+			r_beat_pslverr <= 1'b0;
 		end
 		else begin
 			r_apb_state <= w_apb_next_state;

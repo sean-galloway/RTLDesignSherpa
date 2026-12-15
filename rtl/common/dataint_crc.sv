@@ -95,8 +95,10 @@
 //   Latency:        2 cycles (cascade computation + output register)
 //   Throughput:     CHUNKS bytes per cycle
 //   Clock-to-Q:     Registered output (1 FF delay)
-//   Reset:          Asynchronous. The accumulator r_crc_value resets to
-//                   POLY_INIT; the `crc` OUTPUT register resets to 0, not to
+//   Reset:          Asynchronous. The accumulator reads POLY_INIT from reset
+//                   (applied synchronously through r_seed_pending, so the
+//                   register itself resets to a constant -- rtl/common
+//                   BUG-014); the `crc` OUTPUT register resets to 0, not to
 //                   POLY_INIT. On load_crc_start the output takes the raw seed
 //                   POLY_INIT, while every other cycle it takes the
 //                   conditioned value reflect(r_crc_value) ^ XOROUT -- so for
@@ -278,6 +280,8 @@ module dataint_crc #(
     localparam int CH = CHUNKS;              // Convenience alias for chunks
 
     logic [CW-1:0] r_crc_value;
+    logic          r_seed_pending;   // set by reset: w_crc_acc reads POLY_INIT
+    logic [CW-1:0] w_crc_acc;        // effective accumulator (see below)
     logic [CW-1:0] w_poly;
     logic [7:0]    w_block_data[CH];  // verilog_lint: waive unpacked-dimensions-range-ordering
     // verilator lint_off UNOPTFLAT
@@ -320,12 +324,35 @@ module dataint_crc #(
         end
     end
 
+    // Accumulator. The seed POLY_INIT is a PORT, so the register cannot take
+    // it as an async reset value: that needs an asynchronous load, which
+    // Vivado builds as equal-priority set/clear and flags (Synth 8-7137,
+    // rtl/common BUG-014). The register resets to a constant and the seed is
+    // applied synchronously instead:
+    //   - r_seed_pending is set by reset and clears on the first clock after
+    //     it; while set, the effective accumulator w_crc_acc is POLY_INIT
+    //     itself (live, exactly what the old async load presented).
+    //   - On that first clock the register loads whatever the old one would
+    //     have: POLY_INIT, or the cascade computed from POLY_INIT.
+    // So w_crc_acc is cycle-identical to the old r_crc_value from reset
+    // onward, for any POLY_INIT, whether or not the user pulses
+    // load_crc_start first.
     `ALWAYS_FF_RST(clk, rst_n,
-        if (~rst_n) r_crc_value <= POLY_INIT;
-        else if (load_crc_start) r_crc_value <= POLY_INIT;  // Reset the CRC to the initial value
-        else if (load_from_cascade)
-            r_crc_value <= w_selected_cascade_output;  // Use pre-selected output
+        if (`RST_ASSERTED(rst_n)) begin
+            r_crc_value    <= '0;
+            r_seed_pending <= 1'b1;
+        end else begin
+            r_seed_pending <= 1'b0;
+            if (load_crc_start)
+                r_crc_value <= POLY_INIT;  // Reset the CRC to the initial value
+            else if (load_from_cascade)
+                r_crc_value <= w_selected_cascade_output;  // Use pre-selected output
+            else
+                r_crc_value <= w_crc_acc;  // hold (takes the seed after reset)
+        end
     )
+
+    assign w_crc_acc = r_seed_pending ? POLY_INIT : r_crc_value;
 
 
     ////////////////////////////////////////////////////////////////////////////
@@ -336,7 +363,7 @@ module dataint_crc #(
                 dataint_crc_xor_shift_cascade #(
                     .CRC_WIDTH(CRC_WIDTH)
                 ) dataint_crc_xor_shift_cascade_0 (
-                    .block_input(r_crc_value),
+                    .block_input(w_crc_acc),
                     .poly(w_poly),
                     .data_input(w_block_data[i]),
                     .block_output(w_cascade[i])
@@ -359,8 +386,8 @@ module dataint_crc #(
     generate
         // FIX: Use explicit comparison for REFOUT
         if (REFOUT != 0) begin : gen_reflect_result
-            for (idx = 0; idx < CW; idx = idx + 1) assign w_result[idx] = r_crc_value[(CW-1)-idx];
-        end else assign w_result = r_crc_value;
+            for (idx = 0; idx < CW; idx = idx + 1) assign w_result[idx] = w_crc_acc[(CW-1)-idx];
+        end else assign w_result = w_crc_acc;
     endgenerate
 
     // The final xor'd output
@@ -369,7 +396,7 @@ module dataint_crc #(
     ////////////////////////////////////////////////////////////////////////////
     // flop the output path
     `ALWAYS_FF_RST(clk, rst_n,
-        if (~rst_n) crc <= 'b0;
+        if (`RST_ASSERTED(rst_n)) crc <= 'b0;
         else if (load_crc_start) crc <= POLY_INIT;  // Reset the CRC to the initial value
         else crc <= w_result_xor;
     )

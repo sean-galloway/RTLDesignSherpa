@@ -288,6 +288,18 @@ module axi4_to_apb4_convert #(
             r_axi_data_shift       <= 'b0;
             r_axi_rd_data_pointer  <= 'b0;
             r_axi_rsp_data_pointer <= 'b0;
+            // These three were assigned in the else arm but missing from
+            // this one, so the async reset acted as a hold term on
+            // registers with no reset value (Vivado Synth 8-7137, "set and
+            // reset with same priority"; converters BUG-017). They are
+            // control state, so they take a constant reset. Every value
+            // they reach after reset is unchanged: r_pslverr and
+            // r_beat_pslverr are cleared in RSP_IDLE (the reset state) on
+            // the first clock, and the write pointer is loaded with 0 on
+            // every IDLE->WRITE before it selects a slice.
+            r_axi_wr_data_pointer  <= 'b0;
+            r_pslverr              <= 1'b0;
+            r_beat_pslverr         <= 1'b0;
         end else begin
             r_apb_state            <= w_apb_next_state;
             r_apb_last_state       <= r_apb_state;

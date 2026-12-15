@@ -110,6 +110,12 @@ one-hot `cascade_sel` taps the stage that matches the number of valid bytes,
 and `load_from_cascade` writes that tap into `r_crc_value`. The output stage
 reflects the register when `REFOUT=1`, XORs in `XOROUT`, and registers the
 result as `crc`. `load_crc_start` returns both registers to `POLY_INIT`.
+Reset clears `r_crc_value` to zero and sets a one-bit `r_seed_pending`;
+while that bit is set (the first clock after reset) the cascade and the
+output stage read `POLY_INIT` in place of the register, and the register
+takes the seed on that clock. The accumulator therefore starts at
+`POLY_INIT` exactly as before, but no register needs `POLY_INIT`, a port, as
+an asynchronous reset value (rtl/common BUG-014).
 The two boxes at the top are legends. The build-time parameters `REFIN` and
 `REFOUT` select bit reflection; the runtime ports `POLY`, `POLY_INIT` and
 `XOROUT` define which CRC standard is computed, and each is described where it
@@ -155,7 +161,7 @@ end
 for (i = 0; i < CH; i++) begin : gen_xor_shift_cascade
     if (i == 0) begin : gen_xor_cascade_0
         dataint_crc_xor_shift_cascade #(.CRC_WIDTH(CRC_WIDTH)) cascade_0 (
-            .block_input(r_crc_value),     // Start with current CRC
+            .block_input(w_crc_acc),       // Current CRC (POLY_INIT after reset)
             .poly(w_poly),
             .data_input(w_block_data[i]),
             .block_output(w_cascade[i])
