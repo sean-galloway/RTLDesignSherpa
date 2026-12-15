@@ -69,6 +69,12 @@ Knobs (the Makefile `perf` target and dv/scripts/pumice_char_perf.py set them):
   PERF_DRAM_BL      4 (the SKU) or 8 (memory-controllers MC-044: the BL8 gate geometry)
   PERF_AGG_DEPTH    MC-044 aggregation CAM entries per direction (0 = not built)
   PERF_AGG          "enable=1,age=16,bypass_thresh=0": the AGG CSR (unset = resets)
+  PERF_CONTROLLER   pumice (default) or granite: which char harness is the DUT
+                    (_CONTROLLERS: filelist, TB top, VPI scope, elaboration,
+                    the host's CSR regmap). memory-controllers MC-045 runs
+                    granite through the same suite as pumice.
+  PERF_PARAMS       "NAME=value,...": extra TB-top parameters (a directed A/B;
+                    give it its own --tag)
   PERF_CELL_RESET   1 (default): soft reset + the same setup before EVERY
                     cell, so a cell does not depend on the cells before it
                     (nor on the job split); 0 = the proxy's carried history
@@ -106,16 +112,36 @@ from pumice_char_perf_host import DirectAxilHost       # noqa: E402
 
 dc, pc = hp.dc, hp.pc
 
-_FILELIST = ("projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/"
-             "ddr2_char_framework/dv/filelists/ddr2_char_uart_tb_top.f")
-_TOP = "ddr2_char_uart_tb_top"
+_FPGA_CLK_HZ = 75_000_000
+_FL_DIR = "projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2_char_framework/dv/filelists/"
+# Per controller: the harness TB filelist and top, the VPI scope file, the
+# host regmap name, and the elaboration beyond the shared board geometry --
+# each the controller's BOARD build (granite: granite_char_top passes
+# RD_RET_DEPTH 64 and HAS_LPDDR2 0; the combiner is off on the SKU).
+_CONTROLLERS = {
+    "pumice": {
+        "filelist": _FL_DIR + "ddr2_char_uart_tb_top.f",
+        "top": "ddr2_char_uart_tb_top",
+        "vlt": os.path.join(_PUMICE_DV, "tb", "char_perf_public.vlt"),
+        "params": {"SCHED_CORE": "1"},
+    },
+    "granite": {
+        "filelist": _FL_DIR + "granite_char_uart_tb_top.f",
+        "top": "granite_char_uart_tb_top",
+        "vlt": os.path.join(_PUMICE_DV, "tb", "char_perf_public_granite.vlt"),
+        "params": {"RD_RET_DEPTH": "64", "HAS_LPDDR2": "0", "STORE_MERGE_EN": "0"},
+    },
+}
+_CTRL = os.environ.get("PERF_CONTROLLER", "pumice")
+assert _CTRL in _CONTROLLERS, f"PERF_CONTROLLER must be one of {sorted(_CONTROLLERS)}"
+_FILELIST = _CONTROLLERS[_CTRL]["filelist"]
+_TOP = _CONTROLLERS[_CTRL]["top"]
 # The TB host port's own filelist (registered: pumice's dv/filelists dir in
 # bin/filelists.toml); always resolved from THIS tree, never the A/B tree.
 _HOST_PORT_F = ("projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/"
                 "dv/filelists/char_host_axil_port.f")
-_PUBLIC_VLT = os.path.join(_PUMICE_DV, "tb", "char_perf_public.vlt")
+_PUBLIC_VLT = _CONTROLLERS[_CTRL]["vlt"]
 _UART_BRIDGE_SV = "/uart_to_axil4/uart_axil_bridge.sv"
-_FPGA_CLK_HZ = 75_000_000
 
 
 def _progress_line(msg: str) -> None:
@@ -213,7 +239,7 @@ async def _bringup(dut):
     host = DirectAxilHost(dut.u_dut.u_uart, dut.aclk,
                           host_clks_per_bit=float(os.environ.get("PERF_HOST_CLKS_PER_BIT", "0.25")),
                           log=dut._log)
-    drv = dc.DDR2CharDriver(bridge=host)
+    drv = dc.DDR2CharDriver(bridge=host, controller=_CTRL)
     ra = os.environ.get("PERF_REF_ALIGN", "16").strip().lower()
     if ra not in ("off", "none", ""):
         host.pre_write[drv.chargen.addr("GO")] = _make_ref_align(dut, int(ra, 0))
@@ -388,7 +414,7 @@ def test_pumice_char_perf(request):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     rtl_root = os.path.abspath(os.environ.get("PERF_RTL_ROOT") or repo_root)
     sim_build = os.environ.get("PERF_SIM_BUILD") or os.path.join(tests_dir, "local_sim_build",
-                                                                 "pumice_char_perf")
+                                                                 f"{_CTRL}_char_perf")
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     srcs, incs = _sources(rtl_root)
@@ -407,6 +433,7 @@ def test_pumice_char_perf(request):
         "PERF_REF_ALIGN": os.environ.get("PERF_REF_ALIGN", "16"),
         "PERF_ID_TRACE": os.environ.get("PERF_ID_TRACE", "0"),
         "PERF_AGG": os.environ.get("PERF_AGG", ""),
+        "PERF_CONTROLLER": _CTRL,
         # fixed seeds: nothing in a cell may depend on the run (see module doc)
         "COCOTB_RANDOM_SEED": "1", "RANDOM_SEED": "1", "PYTHONHASHSEED": "0",
         "CHAR_CONFIGS": os.environ.get("CHAR_CONFIGS", ""),
@@ -427,10 +454,16 @@ def test_pumice_char_perf(request):
     }
     # The proxy's elaboration at its defaults: the shipping SKU (record store,
     # BANK_PICK, dual issue, pool 16), 4 injectors per direction, board geometry.
-    params = {"FPGA_CLK_HZ": str(_FPGA_CLK_HZ), "SCHED_CORE": "1", "DUAL_ISSUE": "1",
+    params = {"FPGA_CLK_HZ": str(_FPGA_CLK_HZ), "DUAL_ISSUE": "1",
               "NUM_GEN": "4", "UART_BAUD": str(_FPGA_CLK_HZ // 4),
               "DFI_RATE": "2", "DRAM_BL": os.environ.get("PERF_DRAM_BL", "4"), "DRAM_BEAT_WIDTH": "32",
-              "DRAM_DEVICE_WIDTH": "16"}
+              "DRAM_DEVICE_WIDTH": "16", **_CONTROLLERS[_CTRL]["params"]}
+    # PERF_PARAMS="NAME=value,..." (memory-controllers MC-045): extra TB-top
+    # parameters for a directed A/B (give the run its own --tag: a different
+    # elaboration is a different model)
+    for kv in filter(None, os.environ.get("PERF_PARAMS", "").split(",")):
+        k, v = kv.split("=", 1)
+        params[k.strip()] = v.strip()
     # memory-controllers MC-044: the aggregation CAM (0 = not built, the SKU)
     if os.environ.get("PERF_AGG_DEPTH", "0") != "0":
         params["AGG_DEPTH"] = os.environ["PERF_AGG_DEPTH"]

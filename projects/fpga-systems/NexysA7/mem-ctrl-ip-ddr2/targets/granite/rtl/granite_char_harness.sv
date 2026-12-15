@@ -83,7 +83,7 @@ module granite_char_harness
     parameter int NUM_ENTRIES        = 16,
     parameter int STORE_BACKEND      = 1,
     parameter bit DUAL_ISSUE         = 1'b1,  // the pick core's row lane (memory-controllers MC-014); the FPGA SKU since 2026-11-16
-    parameter int DIR_BATCH_MAX      = 255,   // the pick core's direction batch cap (TEST_DIR_BATCH_MAX; memory-controllers MC-017)
+    parameter int DIR_BATCH_MAX      = 0,     // 0 = no cap, GRANITE_DIR_BATCH_MAX since the record store (MC-045); the pick core's direction batch cap (TEST_DIR_BATCH_MAX; memory-controllers MC-017)
     parameter int BANK_FIFO_DEPTH    = 0,  // 0 = NUM_ENTRIES
     parameter bit HEAD2_EN           = 1'b1,  // 0 = one head record per bank (FIFO store)
     parameter bit FIXED_TIMINGS      = 1'b0, // 1 = T_* constants replace the TIMINGS CSRs

@@ -39,24 +39,17 @@ the v2 generation will never see
 
 ## Configuration intent (ch5.2 defaults for v2)
 
-- **Storage plane, lite configuration** — N=8 slots per direction on the
-  per-bank FIFO store (`mc_bank_fifo_store`, `STORE_BACKEND=1`, the default
-  since 2026-10-23): bank queues pool-deep, head records read off the
-  queue fronts, no age matrix; a read entering an empty bank queue is that
-  bank's head record a cycle sooner (`HEAD_BYPASS`), and an AR that finds
-  the AR hold empty is placed in its bank queue in the push cycle
-  (`AR_DIRECT`); granite sets both since 2026-10-31. The store's
-  registered pop (`POP_REG`, a commit / issue pops its bank FIFO a cycle
-  late behind a logical queue view) is built and tested but off: across
-  four placements it moved the failing paths without a net timing gain.
-  The scheduler's pick owns the banks for the direction holding the bus
-  (`mc_cmd_arb_bank` `DIR_OWNS_ROWS` 1, `DIR_HOLD_IDLE` 8, since 2026-11-01).
-  `STORE_BACKEND=0` keeps the entry store +
-  `mc_bank_head_records` for A/B. Storage "off" shrinks toward one, never
-  to zero. `HAS_LPDDR2=0` compiles the LPDDR2 training plane out of a
-  DDR2-only build; `FIXED_TIMINGS=1` replaces the TIMINGS CSRs with the
-  `T_*` constants (one-part product). Measured in the mem-ctrl recovery
-  Phase 3 report, section 5.10.
+- **The record store** (memory-controllers MC-045, 2026-12-15): granite
+  builds `mc_axi4_rec_plane`, the plane pumice proved in MC-043 -- one CAM
+  record per page chunk of an AR / AW, 16 per direction, exact per-bank head
+  records, the read return a FIFO in issue order, one B per AW in AW order
+  per id -- with BANK_PICK, the record lock, the MC-037 streak cap and the
+  adaptive direction switch (`SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT`,
+  `SCHED_DIR_STARVE` at pumice's addresses). The per-bank FIFO store, its
+  combiner, the entry-store A/B path and the direction lock are retired (the
+  Micro Architect: "this won't be a parameter"). `HAS_LPDDR2=0` compiles the
+  LPDDR2 training plane out of a DDR2-only build; `FIXED_TIMINGS=1` replaces
+  the TIMINGS CSRs with the `T_*` constants (one-part product).
 - **RAS plane absent** — true bypass: no transform pair instantiated, no
   scrub; only the reserved CSR decode.
 - **Ocelus observability optional** — `HAS_MON` (default 0) builds

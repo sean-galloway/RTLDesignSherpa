@@ -72,7 +72,7 @@ module granite_top_geared
     parameter int DFI_WD_FIFO_DEPTH  = 16,  // DFI plane write-data FIFO (32 before; 16 measured cycle-identical)
     parameter int DFI_RD_FIFO_DEPTH  = 4,   // DFI plane read-return FIFO, same-clock builds only (DFI_CDC_EN = 0); with the crossing on
                                             // granite_core uses the whole window, RD_RET_DEPTH x BURST_WORDS (pumice ISSUE-026)
-    parameter int STORE_BACKEND   = 1,    // granite_core storage backend (1 = per-bank FIFO store, 0 = entry store)
+    parameter int STORE_BACKEND   = 1,    // RETIRED (MC-045, the record store): 1 is the only legal value
     parameter bit DUAL_ISSUE      = 1'b1, // the pick core's row lane (granite_core; memory-controllers MC-014); 1 = the FPGA SKU since 2026-11-16 (MC-017 board cells)
     parameter int DIR_BATCH_MAX   = GRANITE_DIR_BATCH_MAX, // the direction register's column batch cap (0 = none); the package value, overridable for a sweep (memory-controllers MC-017)
     parameter int BANK_FIFO_DEPTH = 0,    // 0 = NUM_ENTRIES (pool-only admission)
@@ -559,6 +559,16 @@ module granite_top_geared
         .sched_prio_sub_i   (hwif_out.SCHED_POLICY.prio_sub.value),
         .sched_qos_en_i     (hwif_out.SCHED_POLICY.qos_en.value),
         .sched_age_thresh_i (hwif_out.SCHED_POLICY.age_thresh.value),
+        // the record store's scheduler knobs (memory-controllers MC-045; pumice's addresses and resets)
+        .fair_en_i          (hwif_out.SCHED_FAIR_CFG.streak_en.value),
+        .fair_cap_i         (hwif_out.SCHED_FAIR_CFG.streak_cap.value),
+        .dir_adapt_en_i     (hwif_out.SCHED_DIR_ADAPT.en.value),
+        .dir_wr_hi_i        (hwif_out.SCHED_DIR_ADAPT.wr_hi.value),
+        .dir_wr_lo_i        (hwif_out.SCHED_DIR_ADAPT.wr_lo.value),
+        .dir_idle_i         (hwif_out.SCHED_DIR_ADAPT.idle.value),
+        .dir_starve_i       (hwif_out.SCHED_DIR_STARVE.starve.value),
+        .dir_close_i        (hwif_out.SCHED_DIR_ADAPT.close.value),
+        .dir_close_excl_i   (hwif_out.SCHED_DIR_ADAPT.close_excl.value),
         .bank_lsb_i         (hwif_out.ADDR_MAP.bank_lsb.value),
         .hash_en_i          (hwif_out.ADDR_MAP.hash_en.value),
         .hash_seed_i        (hwif_out.ADDR_MAP.hash_seed.value),

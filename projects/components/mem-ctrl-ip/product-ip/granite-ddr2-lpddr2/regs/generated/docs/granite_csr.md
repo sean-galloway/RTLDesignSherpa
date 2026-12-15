@@ -12,84 +12,87 @@ Don't override. Generated from: $root
 
 <p>Configuration and observation registers for the granite DDR2/LPDDR2 product SKU. Address-for-address derived from pumice_csr.rdl; absent features are reserved rather than removed.</p>
 
-|Offset|       Identifier      |                    Name                   |
-|------|-----------------------|-------------------------------------------|
-| 0x000|          CTRL         |              Control Register             |
-| 0x004|         STATUS        |              Status Register              |
-| 0x010| TIMINGS_RC_RCD_RP_RAS |      Timings: tRC / tRCD / tRP / tRAS     |
-| 0x014|    TIMINGS_RFC_REFI   |           Timings: tRFC / tREFI           |
-| 0x018|TIMINGS_RRD_FAW_WTR_CCD|     Timings: tRRD / tFAW / tWTR / tCCD    |
-| 0x01C|   TIMINGS_CL_CWL_WR   |      Timings: CL / CWL / tWR / tRFCpb     |
-| 0x020|          MR0          |              Mode Register 0              |
-| 0x024|          MR1          |              Mode Register 1              |
-| 0x028|          MR2          |              Mode Register 2              |
-| 0x02C|          MR3          |              Mode Register 3              |
-| 0x048|     REFRESH_TUNING    |               Refresh Tuning              |
-| 0x04C|        ADDR_MAP       |                Address Map                |
-| 0x050|     TIMINGS_RP_AP     |Timings: auto-precharge tRP per column path|
-| 0x054|    TIMINGS_RTP_RTW    |            Timings: tRTP / tRTW           |
-| 0x058|      INIT_TIMING0     |        Init Timing 0: tINIT / tDLLK       |
-| 0x05C|      INIT_TIMING1     |  Init Timing 1: tMRD / tRP / tRFC (init)  |
-| 0x060|       DFI_PHASE       |        DFI Command Phase Placement        |
-| 0x064|       PHY_TIMING      |   PHY / DFI data timing + memory config   |
-| 0x068|      SCHED_POLICY     |              Scheduler Policy             |
-| 0x06C|      SCHED_WR_WM      |         Scheduler Write Watermarks        |
-| 0x070|    PAGE_POLICY_CFG    |             Page Policy Config            |
-| 0x074|    PAGE_TIMEOUT_CFG   |            Page Timeout Config            |
-| 0x0A0|        CAL_CTRL       |            Calibration Control            |
-| 0x0A4|    CAL_ZQ_INTERVAL    |                ZQ Interval                |
-| 0x0A8|     CAL_ZQ_TIMING     |             ZQ Post-Grant Hold            |
-| 0x0AC|    CAL_TRAIN_TIMING   |              Training Timing              |
-| 0x0B0|   CAL_MRR32_DATA[0]   |            MRR32 Captured Data            |
-| 0x0B4|   CAL_MRR32_DATA[1]   |            MRR32 Captured Data            |
-| 0x0B8|   CAL_MRR32_DATA[2]   |            MRR32 Captured Data            |
-| 0x0BC|   CAL_MRR32_DATA[3]   |            MRR32 Captured Data            |
-| 0x0E0|   CAL_MRR40_DATA[0]   |            MRR40 Captured Data            |
-| 0x0E4|   CAL_MRR40_DATA[1]   |            MRR40 Captured Data            |
-| 0x0E8|   CAL_MRR40_DATA[2]   |            MRR40 Captured Data            |
-| 0x0EC|   CAL_MRR40_DATA[3]   |            MRR40 Captured Data            |
-| 0x0F0|       CAL_STATUS      |             Calibration Status            |
-| 0x180|       LP_MR1_OP       |             LPDDR2 MR1 OP Data            |
-| 0x184|       LP_MR2_OP       |             LPDDR2 MR2 OP Data            |
-| 0x188|       LP_MR3_OP       |             LPDDR2 MR3 OP Data            |
-| 0x18C|   STORE_STATS_MERGE   |         Store Stats: Write Merges         |
-| 0x190|  STORE_STATS_RD_MERGE |          Store Stats: Read Merges         |
-| 0x194|      SCHED_DIR_RP     | Scheduler Read-Priority Direction Register|
-| 0x200|        MON_CTRL       |              Ocelus: Control              |
-| 0x204|   MON_LATENCY_THRESH  |         Ocelus: Latency Threshold         |
-| 0x208|       MON_ROUTE       |           Ocelus: Packet Routing          |
-| 0x20C|      MON_CORE_EV      |          Ocelus: Internal Events          |
-| 0x210|     MON_BASE_ADDR     |         Ocelus: Trace Window Base         |
-| 0x214|     MON_LIMIT_ADDR    |         Ocelus: Trace Window Limit        |
-| 0x218|   MON_ERR_BASE_ADDR   |         Ocelus: Error Window Base         |
-| 0x21C|   MON_ERR_LIMIT_ADDR  |         Ocelus: Error Window Limit        |
-| 0x220|     MON_WATERMARK     |          Ocelus: Flush Watermarks         |
-| 0x224|     MON_ERR_STATUS    |           Ocelus: Error Records           |
-| 0x228|      MON_RD_STATS     |         Ocelus: Read Monitor Stats        |
-| 0x22C|      MON_WR_STATS     |        Ocelus: Write Monitor Stats        |
-| 0x230|     MON_CORE_STATS    |        Ocelus: Internal Event Stats       |
-| 0x300|       PERF_CTRL       |        Performance Counter Control        |
-| 0x304|       PERF_INFO       |         Performance Counter Build         |
-| 0x308|     PERF_CYCLES_LO    |               PERF_CYCLES_LO              |
-| 0x30C|     PERF_CYCLES_HI    |               PERF_CYCLES_HI              |
-| 0x310|      PERF_CMD_RD      |                PERF_CMD_RD                |
-| 0x314|      PERF_CMD_RDA     |                PERF_CMD_RDA               |
-| 0x318|      PERF_CMD_WR      |                PERF_CMD_WR                |
-| 0x31C|      PERF_CMD_WRA     |                PERF_CMD_WRA               |
-| 0x320|      PERF_CMD_ACT     |                PERF_CMD_ACT               |
-| 0x324|      PERF_CMD_PRE     |                PERF_CMD_PRE               |
-| 0x328|      PERF_ROW_HIT     |                PERF_ROW_HIT               |
-| 0x32C|     PERF_ROW_EMPTY    |               PERF_ROW_EMPTY              |
-| 0x330|   PERF_ROW_CONFLICT   |             PERF_ROW_CONFLICT             |
-| 0x334|     PERF_AR_STALL     |               PERF_AR_STALL               |
-| 0x338|  PERF_RDQ_OCC_SUM_LO  |            PERF_RDQ_OCC_SUM_LO            |
-| 0x33C|  PERF_RDQ_OCC_SUM_HI  |            PERF_RDQ_OCC_SUM_HI            |
-| 0x340|    PERF_RDQ_OCC_MAX   |              PERF_RDQ_OCC_MAX             |
-| 0x344|   PERF_RD_LAT_SUM_LO  |             PERF_RD_LAT_SUM_LO            |
-| 0x348|   PERF_RD_LAT_SUM_HI  |             PERF_RD_LAT_SUM_HI            |
-| 0x34C|    PERF_RD_LAT_CNT    |              PERF_RD_LAT_CNT              |
-| 0xFF0|           ID          |                 Module ID                 |
-| 0xFF4|         BUILD         |                 Build Hash                |
+|Offset|       Identifier      |                     Name                     |
+|------|-----------------------|----------------------------------------------|
+| 0x000|          CTRL         |               Control Register               |
+| 0x004|         STATUS        |                Status Register               |
+| 0x010| TIMINGS_RC_RCD_RP_RAS |       Timings: tRC / tRCD / tRP / tRAS       |
+| 0x014|    TIMINGS_RFC_REFI   |             Timings: tRFC / tREFI            |
+| 0x018|TIMINGS_RRD_FAW_WTR_CCD|      Timings: tRRD / tFAW / tWTR / tCCD      |
+| 0x01C|   TIMINGS_CL_CWL_WR   |       Timings: CL / CWL / tWR / tRFCpb       |
+| 0x020|          MR0          |                Mode Register 0               |
+| 0x024|          MR1          |                Mode Register 1               |
+| 0x028|          MR2          |                Mode Register 2               |
+| 0x02C|          MR3          |                Mode Register 3               |
+| 0x048|     REFRESH_TUNING    |                Refresh Tuning                |
+| 0x04C|        ADDR_MAP       |                  Address Map                 |
+| 0x050|     TIMINGS_RP_AP     |  Timings: auto-precharge tRP per column path |
+| 0x054|    TIMINGS_RTP_RTW    |             Timings: tRTP / tRTW             |
+| 0x058|      INIT_TIMING0     |         Init Timing 0: tINIT / tDLLK         |
+| 0x05C|      INIT_TIMING1     |    Init Timing 1: tMRD / tRP / tRFC (init)   |
+| 0x060|       DFI_PHASE       |          DFI Command Phase Placement         |
+| 0x064|       PHY_TIMING      |     PHY / DFI data timing + memory config    |
+| 0x068|      SCHED_POLICY     |               Scheduler Policy               |
+| 0x06C|      SCHED_WR_WM      |          Scheduler Write Watermarks          |
+| 0x070|    PAGE_POLICY_CFG    |              Page Policy Config              |
+| 0x074|    PAGE_TIMEOUT_CFG   |              Page Timeout Config             |
+| 0x0A0|        CAL_CTRL       |              Calibration Control             |
+| 0x0A4|    CAL_ZQ_INTERVAL    |                  ZQ Interval                 |
+| 0x0A8|     CAL_ZQ_TIMING     |              ZQ Post-Grant Hold              |
+| 0x0AC|    CAL_TRAIN_TIMING   |                Training Timing               |
+| 0x0B0|   CAL_MRR32_DATA[0]   |              MRR32 Captured Data             |
+| 0x0B4|   CAL_MRR32_DATA[1]   |              MRR32 Captured Data             |
+| 0x0B8|   CAL_MRR32_DATA[2]   |              MRR32 Captured Data             |
+| 0x0BC|   CAL_MRR32_DATA[3]   |              MRR32 Captured Data             |
+| 0x0E0|   CAL_MRR40_DATA[0]   |              MRR40 Captured Data             |
+| 0x0E4|   CAL_MRR40_DATA[1]   |              MRR40 Captured Data             |
+| 0x0E8|   CAL_MRR40_DATA[2]   |              MRR40 Captured Data             |
+| 0x0EC|   CAL_MRR40_DATA[3]   |              MRR40 Captured Data             |
+| 0x0F0|       CAL_STATUS      |              Calibration Status              |
+| 0x180|       LP_MR1_OP       |              LPDDR2 MR1 OP Data              |
+| 0x184|       LP_MR2_OP       |              LPDDR2 MR2 OP Data              |
+| 0x188|       LP_MR3_OP       |              LPDDR2 MR3 OP Data              |
+| 0x18C|   STORE_STATS_MERGE   |           Store Stats: Write Merges          |
+| 0x190|  STORE_STATS_RD_MERGE |           Store Stats: Read Merges           |
+| 0x194|      SCHED_DIR_RP     |  Scheduler Read-Priority Direction Register  |
+| 0x1AC|     SCHED_FAIR_CFG    |          Scheduler Fairness (MC-037)         |
+| 0x1D0|    SCHED_DIR_ADAPT    |     Scheduler: Adaptive Direction Switch     |
+| 0x1D4|    SCHED_DIR_STARVE   |Scheduler: Adaptive Direction Starvation Bound|
+| 0x200|        MON_CTRL       |                Ocelus: Control               |
+| 0x204|   MON_LATENCY_THRESH  |           Ocelus: Latency Threshold          |
+| 0x208|       MON_ROUTE       |            Ocelus: Packet Routing            |
+| 0x20C|      MON_CORE_EV      |            Ocelus: Internal Events           |
+| 0x210|     MON_BASE_ADDR     |           Ocelus: Trace Window Base          |
+| 0x214|     MON_LIMIT_ADDR    |          Ocelus: Trace Window Limit          |
+| 0x218|   MON_ERR_BASE_ADDR   |           Ocelus: Error Window Base          |
+| 0x21C|   MON_ERR_LIMIT_ADDR  |          Ocelus: Error Window Limit          |
+| 0x220|     MON_WATERMARK     |           Ocelus: Flush Watermarks           |
+| 0x224|     MON_ERR_STATUS    |             Ocelus: Error Records            |
+| 0x228|      MON_RD_STATS     |          Ocelus: Read Monitor Stats          |
+| 0x22C|      MON_WR_STATS     |          Ocelus: Write Monitor Stats         |
+| 0x230|     MON_CORE_STATS    |         Ocelus: Internal Event Stats         |
+| 0x300|       PERF_CTRL       |          Performance Counter Control         |
+| 0x304|       PERF_INFO       |           Performance Counter Build          |
+| 0x308|     PERF_CYCLES_LO    |                PERF_CYCLES_LO                |
+| 0x30C|     PERF_CYCLES_HI    |                PERF_CYCLES_HI                |
+| 0x310|      PERF_CMD_RD      |                  PERF_CMD_RD                 |
+| 0x314|      PERF_CMD_RDA     |                 PERF_CMD_RDA                 |
+| 0x318|      PERF_CMD_WR      |                  PERF_CMD_WR                 |
+| 0x31C|      PERF_CMD_WRA     |                 PERF_CMD_WRA                 |
+| 0x320|      PERF_CMD_ACT     |                 PERF_CMD_ACT                 |
+| 0x324|      PERF_CMD_PRE     |                 PERF_CMD_PRE                 |
+| 0x328|      PERF_ROW_HIT     |                 PERF_ROW_HIT                 |
+| 0x32C|     PERF_ROW_EMPTY    |                PERF_ROW_EMPTY                |
+| 0x330|   PERF_ROW_CONFLICT   |               PERF_ROW_CONFLICT              |
+| 0x334|     PERF_AR_STALL     |                 PERF_AR_STALL                |
+| 0x338|  PERF_RDQ_OCC_SUM_LO  |              PERF_RDQ_OCC_SUM_LO             |
+| 0x33C|  PERF_RDQ_OCC_SUM_HI  |              PERF_RDQ_OCC_SUM_HI             |
+| 0x340|    PERF_RDQ_OCC_MAX   |               PERF_RDQ_OCC_MAX               |
+| 0x344|   PERF_RD_LAT_SUM_LO  |              PERF_RD_LAT_SUM_LO              |
+| 0x348|   PERF_RD_LAT_SUM_HI  |              PERF_RD_LAT_SUM_HI              |
+| 0x34C|    PERF_RD_LAT_CNT    |                PERF_RD_LAT_CNT               |
+| 0xFF0|           ID          |                   Module ID                  |
+| 0xFF4|         BUILD         |                  Build Hash                  |
 
 ### CTRL register
 
@@ -849,7 +852,7 @@ write run. Still a runtime CSR: this is only the reset value.</p>
 |-----|------------|------|-----|----|
 | 7:0 | wr_high_wm |  rw  | 0x2 |  — |
 | 15:8|  wr_low_wm |  rw  | 0x1 |  — |
-|23:16|wr_batch_max|   r  | 0xFF|  — |
+|23:16|wr_batch_max|   r  | 0x0 |  — |
 |31:24|    RSVD    |   r  | 0x0 |  — |
 
 #### wr_high_wm field
@@ -865,10 +868,12 @@ write run. Still a runtime CSR: this is only the reset value.</p>
 <p>Direction batch cap: consecutive column fires in one
 direction (read or write) before the scheduler hands the
 bus to the other direction while it is waiting. Read-only
-in granite at GRANITE_DIR_BATCH_MAX (=255, the field
-maximum; measured best of 64/128/255 on concurrent
-read+write, 2026-10-30). Until then the controller was
-built with no cap at all while this field read 16.</p>
+in granite at GRANITE_DIR_BATCH_MAX. 0 = no cap since the
+record store (memory-controllers MC-045, 2026-12-15): the
+adaptive direction switch bounds a hold by starvation
+(SCHED_DIR_STARVE), and the 255 cap measured -3.7% on the
+mixed col_major cells where 0 measured +1.5..+1.9%. Was 255
+from 2026-10-30 (best of 64/128/255 on the FIFO store).</p>
 
 #### RSVD field
 
@@ -1465,6 +1470,126 @@ a run. 0 when STORE_MERGE_EN = 0.</p>
 <p>Write hold cap, columns: a write hold turns the bus back to waiting reads after this many write columns. 0 = no cap. Reset 128. Longer bursts give the writes more of a contended bus with fewer turnarounds; the worst read waits about one burst (~2 cycles a column).</p>
 
 #### RSVD_31_24 field
+
+<p>Reserved</p>
+
+### SCHED_FAIR_CFG register
+
+- Absolute Address: 0x1AC
+- Base Offset: 0x1AC
+- Size: 0x4
+
+<p>Row-hit streak cap + batch fairness by AXI id. Once one (bank,
+row) has taken streak_cap consecutive column commands while
+records of other AXI ids wait, the waiting records are served
+as a batch before the stream's next column (the batch also ends
+the record lock). Takes effect immediately.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+|  0  | streak_en|  rw  | 0x1 |  — |
+| 7:1 | RSVD_7_1 |   r  | 0x0 |  — |
+| 15:8|streak_cap|  rw  | 0x20|  — |
+|31:16|RSVD_31_16|   r  | 0x0 |  — |
+
+#### streak_en field
+
+<p>streak cap enable</p>
+
+#### RSVD_7_1 field
+
+<p>Reserved</p>
+
+#### streak_cap field
+
+<p>row-hit streak cap, consecutive column commands to one (bank, row) (0 = off)</p>
+
+#### RSVD_31_16 field
+
+<p>Reserved</p>
+
+### SCHED_DIR_ADAPT register
+
+- Absolute Address: 0x1D0
+- Base Offset: 0x1D0
+- Size: 0x4
+
+<p>The bus leaves the current direction only when the other side
+has work and the current one is dry, has fired no column of its
+own for max(idle, the turnaround the switch costs: tRTW leaving
+reads, tWTR leaving writes) cycles, the other side starves
+(SCHED_DIR_STARVE), or the write queue
+depth (schedulable head + head2 records over all banks, 0..2 x
+NUM_BANKS) reaches wr_hi (0 = off) -- the writes then keep the bus
+until it falls to wr_lo. Resets are the recommended values.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+|  0  |    en    |  rw  | 0x1 |  — |
+|  1  |close_excl|  rw  | 0x0 |  — |
+| 3:2 | RSVD_3_2 |   r  | 0x0 |  — |
+| 7:4 |   close  |  rw  | 0x0 |  — |
+| 13:8|   wr_hi  |  rw  | 0x0 |  — |
+|15:14|RSVD_15_14|   r  | 0x0 |  — |
+|21:16|   wr_lo  |  rw  | 0x4 |  — |
+|23:22|RSVD_23_22|   r  | 0x0 |  — |
+|31:24|   idle   |  rw  | 0x20|  — |
+
+#### en field
+
+<p>1 = the adaptive switch; 0 = BANK_PICK's register as before</p>
+
+#### close_excl field
+
+<p>1 = the owner closes the other side's row only while it has no column request in any bank</p>
+
+#### RSVD_3_2 field
+
+<p>Reserved</p>
+
+#### close field
+
+<p>own-column drought after which a BLOCKED owner may close a row the other direction holds open (the precharge courtesy otherwise parks it there until the bus turns). Reset 0: close at once, as the per-entry arbiter's owner does -- 1 / 2 / 4 cost the concurrent col_major_interleaved cell 0.89 / 0.85 / 0.81x in the proxy</p>
+
+#### wr_hi field
+
+<p>write depth that forces the writes (0 = no watermark, the reset: pumice runs read priority, where a watermark drain turned the bus every ~100 cycles on concurrent col_major_interleaved)</p>
+
+#### RSVD_15_14 field
+
+<p>Reserved</p>
+
+#### wr_lo field
+
+<p>write depth that releases a watermark drain</p>
+
+#### RSVD_23_22 field
+
+<p>Reserved</p>
+
+#### idle field
+
+<p>own-column drought before a switch, cycles (raised to the turnaround)</p>
+
+### SCHED_DIR_STARVE register
+
+- Absolute Address: 0x1D4
+- Base Offset: 0x1D4
+- Size: 0x4
+
+<p>Cycles the waiting direction may hold live work with no column
+of its own before it takes the bus (0 = no bound).</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 11:0|  starve  |  rw  |0x200|  — |
+|31:12|RSVD_31_12|   r  | 0x0 |  — |
+
+#### starve field
+
+<p>starvation bound, cycles</p>
+
+#### RSVD_31_12 field
 
 <p>Reserved</p>
 

@@ -163,10 +163,19 @@ async def cocotb_test_granite_top_perf(dut):
                        "cas_n": dut.dfi_cas_n_o, "we_n": dut.dfi_we_n_o,
                        "bank": dut.dfi_bank_o, "address": dut.dfi_address_o},
                       dfi_rate=DFI_RATE, row_width=ROW_WIDTH, num_banks=NUM_BANKS)
+    # memory-controllers MC-045, the record store: the read record CAM's insert
+    # and the read issue's slot (as test_pumice_top_perf), so a read column
+    # retires the record that issued
+    rcam = dut.u_core.u_rec_plane.u_rd_cam
     probe.watch_pick(dut.u_core.u_sched_plane,
-                      {"valid": dut.u_core.g_fifo_store.u_fifo_store.w_ar_fire,
-                       "bank": dut.u_core.g_fifo_store.u_fifo_store.w_ars_bank,
-                       "row": dut.u_core.g_fifo_store.u_fifo_store.w_ars_row})
+                      {"valid": rcam.ins_valid_i,
+                       "ready": rcam.ins_ready_o,
+                       "bank": rcam.w_in_bank,
+                       "row": rcam.w_in_row,
+                       "slot": rcam.w_free_slot,
+                       "iss_valid": dut.u_core.w_rd_issue_v,
+                       "iss_ready": dut.u_core.w_rd_issue_rdy,
+                       "iss_slot": dut.u_core.w_rd_issue_slot})
     if os.environ.get("PERF_DEBUG"):    # diagnostics only, never a reference
         probe.watch_rtl_classes(dut.u_core.g_perf.u_perf)
     probe.start()
@@ -235,7 +244,12 @@ async def cocotb_test_granite_top_perf(dut):
                     rng.randrange(0, 1 << COL_WIDTH, cols_per_burst)) for _ in range(64)]
     wt = cocotb.start_soon(bfm.write_many([(a, [rng.getrandbits(DW) for _ in range(BL_WORDS)])
                                            for a in waddrs]))
-    await bfm.read_many(raddrs)
+    # one DRAM burst per AR (memory-controllers MC-045): on the record store an
+    # AR is ONE record and the counters classify each of its bursts, while
+    # row_classes_pick replays one classification per record (the model
+    # pumice's perf test uses with one-burst ARs, BEATS = one DRAM burst).
+    # The serial phase above still checks multi-burst reads burst by burst.
+    await bfm.read_many(raddrs, length=1)
     await wt
     s3m = await _quiet_snap(dut, csr, probe, chk, "mixed end")
     got = await read_perf(csr)

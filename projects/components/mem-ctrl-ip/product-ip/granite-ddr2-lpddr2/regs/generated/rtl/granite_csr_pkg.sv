@@ -808,6 +808,60 @@ package granite_csr_pkg;
 
     typedef struct {
         logic value;
+    } granite_csr__SCHED_FAIR_CFG__streak_en__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } granite_csr__SCHED_FAIR_CFG__streak_cap__out_t;
+
+    typedef struct {
+        granite_csr__SCHED_FAIR_CFG__streak_en__out_t streak_en;
+        granite_csr__SCHED_FAIR_CFG__streak_cap__out_t streak_cap;
+    } granite_csr__SCHED_FAIR_CFG__out_t;
+
+    typedef struct {
+        logic value;
+    } granite_csr__SCHED_DIR_ADAPT__en__out_t;
+
+    typedef struct {
+        logic value;
+    } granite_csr__SCHED_DIR_ADAPT__close_excl__out_t;
+
+    typedef struct {
+        logic [3:0] value;
+    } granite_csr__SCHED_DIR_ADAPT__close__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } granite_csr__SCHED_DIR_ADAPT__wr_hi__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } granite_csr__SCHED_DIR_ADAPT__wr_lo__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } granite_csr__SCHED_DIR_ADAPT__idle__out_t;
+
+    typedef struct {
+        granite_csr__SCHED_DIR_ADAPT__en__out_t en;
+        granite_csr__SCHED_DIR_ADAPT__close_excl__out_t close_excl;
+        granite_csr__SCHED_DIR_ADAPT__close__out_t close;
+        granite_csr__SCHED_DIR_ADAPT__wr_hi__out_t wr_hi;
+        granite_csr__SCHED_DIR_ADAPT__wr_lo__out_t wr_lo;
+        granite_csr__SCHED_DIR_ADAPT__idle__out_t idle;
+    } granite_csr__SCHED_DIR_ADAPT__out_t;
+
+    typedef struct {
+        logic [11:0] value;
+    } granite_csr__SCHED_DIR_STARVE__starve__out_t;
+
+    typedef struct {
+        granite_csr__SCHED_DIR_STARVE__starve__out_t starve;
+    } granite_csr__SCHED_DIR_STARVE__out_t;
+
+    typedef struct {
+        logic value;
     } granite_csr__MON_CTRL__RD_EN__out_t;
 
     typedef struct {
@@ -971,6 +1025,9 @@ package granite_csr_pkg;
         granite_csr__LP_MR2_OP__out_t LP_MR2_OP;
         granite_csr__LP_MR3_OP__out_t LP_MR3_OP;
         granite_csr__SCHED_DIR_RP__out_t SCHED_DIR_RP;
+        granite_csr__SCHED_FAIR_CFG__out_t SCHED_FAIR_CFG;
+        granite_csr__SCHED_DIR_ADAPT__out_t SCHED_DIR_ADAPT;
+        granite_csr__SCHED_DIR_STARVE__out_t SCHED_DIR_STARVE;
         granite_csr__MON_CTRL__out_t MON_CTRL;
         granite_csr__MON_LATENCY_THRESH__out_t MON_LATENCY_THRESH;
         granite_csr__MON_ROUTE__out_t MON_ROUTE;

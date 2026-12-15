@@ -52,7 +52,16 @@ package granite_pkg;
     // never ran dry was never made to yield: concurrent col_major split
     // 166 / 345 and the cap-on runs went 2048 reads, then 2048 writes.
     // ------------------------------------------------------------------
-    parameter int GRANITE_DIR_BATCH_MAX = 255;
+    //
+    // 0 (no cap) since the record store (memory-controllers MC-045,
+    // 2026-12-15): the adaptive direction switch (DIR_ADAPT) bounds a hold by
+    // the other side's starvation (SCHED_DIR_STARVE, 512 cycles) and its own
+    // drought, so the cap no longer guards against the 2048-run holds above;
+    // it only cut long read runs and flipped the row preference mid-stream.
+    // char perf suite, record store, multigen / concurrent col_major_bl8
+    // union MB/s against the FIFO-store build (cap 255): cap 255 -3.65% /
+    // -3.71%, 64 -23.6% / -17.9%, 16 -28.4% / -21.8%, 0 +1.49% / +1.94%.
+    parameter int GRANITE_DIR_BATCH_MAX = 0;
 
     // ------------------------------------------------------------------
     // Fast read release (mc_scheduler_plane FAST_RD_RELEASE): a command

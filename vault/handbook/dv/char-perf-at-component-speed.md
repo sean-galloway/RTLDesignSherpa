@@ -37,6 +37,15 @@ blanket `--public-flat-rw` (the model ran ~8x slower; the suite scopes VPI with
               PERF_ARGS="--compare perf/csv/<baseline>.csv"          # A/B
     make perf-clean                             # skips builds a live run marks
 
+Granite runs the same suite on its own char harness (memory-controllers
+MC-045): `python3 ../scripts/pumice_char_perf.py --controller granite ...` from
+pumice `dv/tests` (the test reads `PERF_CONTROLLER`; the model, run dir and CSV
+are named `granite_char_perf*`). The elaboration is granite's board build:
+`RD_RET_DEPTH` 64, `HAS_LPDDR2` 0, the combiner off -- the granite TB top took
+the harness defaults (32, LPDDR2 built, combiner on) until then, so its UART
+proxy measured a design the board never carried. A/B against another tree as
+pumice does (`--rtl-root`, `--tag`, `--compare`).
+
 `CELLS` narrows what RUNS, not only the CSV (`CHAR_CELLS`, the host's own
 filter; a job with no matching cell is not started): `CELLS='_fid'` runs only
 the fixed-id cells.

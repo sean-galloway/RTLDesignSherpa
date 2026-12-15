@@ -62,7 +62,7 @@ module granite_char_uart_tb_top
     parameter int NUM_ENTRIES     = 16,  // the FPGA SKU since 2026-11-16 (8 before; MC-015)
     parameter int STORE_BACKEND   = 1,
     parameter bit DUAL_ISSUE      = 1'b1,// the pick core's row lane (TEST_DUAL; memory-controllers MC-014); the FPGA SKU since 2026-11-16
-    parameter int DIR_BATCH_MAX      = 255,   // the pick core's direction batch cap (TEST_DIR_BATCH_MAX; memory-controllers MC-017)
+    parameter int DIR_BATCH_MAX      = 0,     // 0 = no cap, GRANITE_DIR_BATCH_MAX since the record store (MC-045); the pick core's direction batch cap (TEST_DIR_BATCH_MAX; memory-controllers MC-017)
     parameter int BANK_FIFO_DEPTH = 0,   // 0 = NUM_ENTRIES
     parameter bit HEAD2_EN        = 1'b1,// 0 = one head record per bank (FIFO store)
     parameter bit DFI_CDC_EN      = 1'b0,// the macro ties dfi_clk to mc_clk: no DFI crossing (board default)
@@ -76,14 +76,20 @@ module granite_char_uart_tb_top
     parameter int BANK_CAP_MIXED    = 6,    // FIFO store per-bank cap while the other direction holds entries (0 = off)
     parameter bit HAS_AGE           = 1'b0, // store age promotion (CSR age_thresh -> aged-first pick); 0 compiles the ages out (pumice TASK-059)
     parameter bit HAS_MON           = 1'b0, // Ocelus plane (granite TASK-008); the macro's write-ack sink takes its packets
-    parameter bit STORE_MERGE_EN    = 1'b1, // FIFO-store combining (granite TASK-006, default ON); 0 = none
+    parameter bit STORE_MERGE_EN    = 1'b0, // the board SKU (granite_char_harness default since 2026-11-08); this TB carried 1 until MC-045
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
     parameter int BANK_TW           = 5,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
     parameter int DFI_CMD_FIFO_DEPTH = 4,   // DFI plane command FIFO (8 before; 4 measured cycle-identical on every cell)
     parameter int DFI_WD_FIFO_DEPTH  = 16,  // DFI plane write-data FIFO (32 before; 16 measured cycle-identical)
     parameter int DFI_RD_FIFO_DEPTH  = 4,   // DFI plane read-return FIFO (0 = RD_RET_DEPTH x BURST_WORDS, the whole window, before); 4 holds the
                                             // return in the same-clock form where the ring is always ready; 2 loses beats where dfi_clk runs at 2x aclk
-    parameter bit FIXED_TIMINGS   = 1'b0
+    parameter bit FIXED_TIMINGS   = 1'b0,
+    // The board build's values (granite_char_top passes both): reads in
+    // flight 64, the LPDDR2 training plane compiled out. Until MC-045 this TB
+    // took the harness defaults (32, built in), so the proxy ran a design the
+    // board never carried.
+    parameter int RD_RET_DEPTH    = 64,
+    parameter bit HAS_LPDDR2      = 1'b0
 ) (
     input  logic aclk,
     input  logic aresetn,
@@ -173,7 +179,9 @@ module granite_char_uart_tb_top
         .DFI_CMD_FIFO_DEPTH(DFI_CMD_FIFO_DEPTH),
         .DFI_WD_FIFO_DEPTH (DFI_WD_FIFO_DEPTH),
         .DFI_RD_FIFO_DEPTH (DFI_RD_FIFO_DEPTH),
-        .FIXED_TIMINGS   (FIXED_TIMINGS)
+        .FIXED_TIMINGS   (FIXED_TIMINGS),
+        .RD_RET_DEPTH    (RD_RET_DEPTH),
+        .HAS_LPDDR2      (HAS_LPDDR2)
     ) u_dut (
         .aclk        (aclk),
         .aresetn     (aresetn),

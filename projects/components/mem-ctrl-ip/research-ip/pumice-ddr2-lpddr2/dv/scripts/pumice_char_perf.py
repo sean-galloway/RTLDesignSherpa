@@ -257,6 +257,9 @@ def main() -> int:
     ap.add_argument("--dram-bl", default="4", choices=("4", "8"),
                     help="DDR2 burst length of the build (4 = the SKU; 8 = the MC-044 gate "
                          "geometry, one DRAM burst = 2 AXI beats)")
+    ap.add_argument("--controller", default="pumice", choices=("pumice", "granite"),
+                    help="which char harness is the DUT (memory-controllers MC-045: granite "
+                         "runs the same profiles and cells); names the model and the CSV")
     ap.add_argument("--agg-depth", default="0",
                     help="MC-044 aggregation CAM entries per direction (0 = not built, the SKU)")
     a = ap.parse_args()
@@ -270,8 +273,8 @@ def main() -> int:
     if geo and geo not in tag:
         tag = f"{tag}_{geo}" if tag else geo
     sfx = f"_{tag}" if tag else ""
-    build = os.path.join(TESTS, "local_sim_build", f"pumice_char_perf{sfx}")
-    run_dir = os.path.join(TESTS, "local_sim_build", f"perf_run{sfx}")
+    build = os.path.join(TESTS, "local_sim_build", f"{a.controller}_char_perf{sfx}")
+    run_dir = os.path.join(TESTS, "local_sim_build", ("perf_run" if a.controller == "pumice" else f"{a.controller}_perf_run") + sfx)
     for d in (build, run_dir):
         owner = sim_build_is_busy(d)
         if owner:
@@ -306,9 +309,10 @@ def main() -> int:
                 PERF_PROGRESS=progress, TEST_LEVEL="FUNC",
                 PERF_REF_ALIGN=a.ref_align, PERF_CELL_RESET="0" if a.no_cell_reset else "1",
                 CHAR_THREADS=a.threads, CHAR_CELLS=a.cells,
-                PERF_DRAM_BL=a.dram_bl, PERF_AGG_DEPTH=a.agg_depth)
+                PERF_DRAM_BL=a.dram_bl, PERF_AGG_DEPTH=a.agg_depth,
+                PERF_CONTROLLER=a.controller)
     t0 = time.monotonic()
-    print(f"==== pumice char perf: {len(jobs)} jobs, {n_par} parallel, RTL {rtl_root}", flush=True)
+    print(f"==== {a.controller} char perf: {len(jobs)} jobs, {n_par} parallel, RTL {rtl_root}", flush=True)
     print(f"==== [1/3] compiling the model -> {build}", flush=True)
     rc = _pytest(dict(base, PERF_BUILD_ONLY="1", PERF_JOB="build"), os.path.join(run_dir, "build.log"))
     if rc:
@@ -348,7 +352,7 @@ def main() -> int:
 
     print("==== [3/3] merging", flush=True)
     rows = _rows(dumps, a.cells or None)
-    out = os.path.join(a.out_dir, f"pumice_char_perf{sfx}.csv")
+    out = os.path.join(a.out_dir, f"{a.controller}_char_perf{sfx}.csv")
     cols = ["profile", "cell", "wr_mbs", "rd_mbs", "union_mbs", "mismatches", "ok",
             "wr_cycles", "rd_cycles", "job"]
     with open(out, "w", newline="") as fh:

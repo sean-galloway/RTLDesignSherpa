@@ -1,0 +1,8 @@
+`verilator_config
+// char perf suite, granite harness (PERF_CONTROLLER=granite; memory-controllers
+// MC-045): the same VPI scope as char_perf_public.vlt, on granite's TB top and
+// macro. See that file for why the scope is narrow.
+public_flat_rw -module "granite_char_uart_tb_top" -var "*"
+public_flat_rw -module "uart_axil_bridge" -var "tb_m_axil_*"
+public_flat_rd -module "granite_char_macro" -var "wr_aw*"
+public_flat_rd -module "granite_char_macro" -var "rd_ar*"

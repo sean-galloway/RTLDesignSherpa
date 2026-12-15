@@ -295,18 +295,21 @@ async def _dfi_model(dut, cap):
 def _run_matrix():
     """(test_level, num_entries, many) cells.
 
-    The level grid runs at the environment/default NUM_ENTRIES (1). When that
-    default is in force, one extra cell always runs the N-deep configuration
+    The level grid runs at the environment/default NUM_ENTRIES (16, the SKU;
+    1 until MC-045). When that default is in force, one extra cell always runs the N-deep configuration
     with MORE outstanding bursts than entries: slot recycling is what the
     commit/issue-ready contract deadlock needed, and N=1 self-heals it (the
     2026-10-13/14 granite hang). GRANITE_NUM_ENTRIES in the env replaces the
     whole matrix for directed runs.
     """
     lvl = reg_level_grid()
-    n_env = os.environ.get("GRANITE_NUM_ENTRIES", "1")
+    # memory-controllers MC-045: the record store's minimum is the SKU's pool
+    # (16 records per direction; a one-entry CAM has no slot pointer), so the
+    # level grid runs at 16 -- the N=1 seam of the entry store is gone.
+    n_env = os.environ.get("GRANITE_NUM_ENTRIES", "16")
     many_env = os.environ.get("GRANITE_MANY", "0")
     runs = [(l, n_env, many_env) for l in lvl]
-    if n_env == "1":
+    if n_env == "16":
         # gate-8-12: its DFI model is a write-capture replay list, NOT an
         # addressable memory -- the write-stream order and the readback are
         # coupled to the FRFCFS core's oldest-first interleave. The per-bank
