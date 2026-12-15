@@ -5,18 +5,10 @@
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 7 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
+| [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 32 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
-| [deferred/](deferred/) | 2 | parked pending a named condition |
-
-## Active
-
-- **MC-044** -- AXI4-plane aggregation CAM in front of the record store: gathers
-  consecutive same-id sub-burst AXI reads and writes into one DRAM burst
-  (depth 4 per direction, a PRD range 2-8). Ruled 2026-12-14: gate = a BL8 pumice
-  board build, BL4 SKU unchanged. Design: common-ip/docs/mc_agg_cam.md.
-  [active/MC-044.md](active/MC-044.md).
+| [deferred/](deferred/) | 3 | parked pending a named condition |
 
 ## Open
 
@@ -57,6 +49,12 @@ None.
 
 ## Deferred
 
+- **MC-044** -- AXI4-plane aggregation CAM in front of the record store: gathers
+  consecutive same-id sub-burst AXI reads and writes into one DRAM burst
+  (depth 4 per direction, a PRD range 2-8). Ruled 2026-12-14: gate = a BL8 pumice
+  board build, BL4 SKU unchanged. Design: common-ip/docs/mc_agg_cam.md.
+  Deferred 2026-12-15 by the Micro Architect
+  (BL8+AGG depth 4 misses 75 MHz). [deferred/MC-044.md](deferred/MC-044.md).
 - **MC-026** -- the bank_interleave write levels: the model reaches the RTL's
   ~518 level only with `ref_drain_pb`, in the wrong proportion (26 / 40 against
   6 / 16). Filed out of MC-023 item 3 and deferred 2026-11-26 (Micro Architect).
