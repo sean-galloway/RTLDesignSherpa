@@ -4,16 +4,14 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 10 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 9 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 33 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
 
 ## Open
 
-- **MC-045** -- record store on granite (first migration, Nexys A7, compare
-  with the last granite board CSVs). [open/MC-045.md](open/MC-045.md).
 - **MC-046** -- record store on gabbro (Genesys2), after MC-045.
   [open/MC-046.md](open/MC-046.md).
 - **MC-047** -- record store on scoria, after MC-046; held, no scoria runs.
@@ -50,7 +48,9 @@
 
 ## Active
 
-None.
+- **MC-045** -- record store on granite (first migration, Nexys A7, compare
+  with the last granite board CSVs). Started 2026-12-15.
+  [active/MC-045.md](active/MC-045.md).
 
 ## Deferred
 
