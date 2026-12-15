@@ -1082,3 +1082,20 @@ the P3 baseline):
     within +0.05 % per profile. Two `half_pair_gap0` cells sit at -0.98 % and
     -0.70 %, inside the +/-0.9 % those cells moved between the c30 and c31
     board runs of the same controller; sim is cycle-identical.
+- **Depth 4 with H1 + the corrected H2: the placement band crosses zero,
+  so it is not board-run.** The Micro Architect's test: three
+  PLACE_DIRECTIVE routes, all at 75 MHz with the 0.2 ns uncertainty, and
+  all must be >= 0.
+
+  | place directive | WNS | WHS | LUT | slices |
+  |---|---|---|---|---|
+  | AltSpreadLogic_high (the default) | +0.062 | +0.028 | 55,370 | 96.85 % |
+  | ExtraTimingOpt | +0.015 | +0.014 | 55,397 | 96.91 % |
+  | ExtraNetDelay_high | **-0.155** (60 endpoints, TNS -4.426) | +0.029 | 55,958 | 98.86 % |
+
+  The band is about 0.22 ns wide, the size the XDC budgets for, but it
+  starts at +0.062 rather than at +0.2. That leaves no room for the spread,
+  so this is not closure. Every failing path is inside the controller's
+  record plane (`u_rd_heads` lookup to `u_rd_cam` `r_tot` enables, and
+  `u_rd_cam` to `u_rd_heads`), not the harness. Per the ruling, the board
+  run is not done; the next step is the Micro Architect's call.
