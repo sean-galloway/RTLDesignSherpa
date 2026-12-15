@@ -86,3 +86,27 @@ Mutant A shows the grouped queue is needed even with the new drain: hot16 loses 
 - `observer_exact_test` at full: r128k_we64, disjoint64k_we64 and hot16_we179, 10,000 transactions per side. Every cell has every observer lost 0, lane stall 0, drop bins 0 and UNEXPECTED 0. These are the cells where mutant A lost 6 / 52 / 956.
 
 Next: the jet rig bitstream with timing and the Genesys2 board pass against bin26 (TS 20261214T171136Z). The ref rig builds `jet_top` only in its out-of-context area targets, so it has no board rebuild. Formal follows the board pass.
+
+### Board pass (2026-12-15, jet rig bin27, TS 20261215T155523Z)
+
+Built from a clean worktree at 68b3a5714.
+
+**Timing met:** WNS +0.084 ns, WHS +0.051 ns. The worst setup path is not in the changed logic. It is jet's known control-to-data-array address path (`u_control/r_fq_done_ptr` to `u_data/g_way[2].mem` ADDRB): 23 levels, 82% route. Its slack has ranged from +0.053 (bin24) to +0.386 (bin26) across builds.
+
+**Utilization against bin26:** LUT 22,621 -> 21,959 (-662, the dropped `monbus_axil4_group_1wr`); LUTRAM 2,426 -> 2,578 (+152, the group queues); FF 24,066 -> 23,894; BRAM 160, unchanged.
+
+**Against bin26 (TS 20261214T171136Z):** one board_lock session, all steps rc=0.
+
+| | dual bin26 | dual bin27 | single bin26 | single bin27 |
+|---|---|---|---|---|
+| cells identical (cycles, CRCs) | | 55/55 | | 55/55 |
+| cells with a drop report | 55 | 0 | 52 | 0 |
+| core drop reports (bin 10) | 1,512 | 0 | 1,348 | 0 |
+| J7 drop reports (bin 17) | 19,342 | 0 | 719 | 0 |
+| core packets | 2,137,360 | 5,189,922 | 981,586 | 1,910,884 |
+| J7 packets | 2,044,009 | 3,246,043 | 502,515 | 1,101,112 |
+| MISS / FILL_START | 299,306 / 453,456 | 721,048 / 743,771 | 64,285 / 124,822 | 227,627 / 228,707 |
+
+The drop counters saturate, so the old reports badly understated the loss: 2.4x more core packets now reach the tally on dual cells. MISS is now 97% to 99.5% of FILL_START, as on the jet-prime rigs.
+
+Next: formal. The `jet_monlite` gq tasks and the new `formal/jet/jet_mon_merge` harness are ported from jet-prime.
