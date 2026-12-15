@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-011** — never recycle a number, even when its item closed.
+**Next ID: BUG-013** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,7 +14,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 4 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -22,6 +22,10 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **BUG-011** -- `mc_cmd_arb_bank` `r_rslot_reg`: 16 Synth 8-7137 in the pumice
+  build (class of converters BUG-017). [open/BUG-011.md](open/BUG-011.md).
+- **BUG-012** -- `mc_bank_fifo_store`: 4 Synth 8-7137 in the gabbro build; may
+  be overtaken by MC-046. [open/BUG-012.md](open/BUG-012.md).
 - **BUG-010** -- AXI starts not aligned to a DRAM burst issue a burst-unaligned
   column from `mc_axi_burst_chopper`: R hang near a row end, misplaced data across
   a `bank_lsb` chunk. Fixed by the MC-043 record store per controller, not in the

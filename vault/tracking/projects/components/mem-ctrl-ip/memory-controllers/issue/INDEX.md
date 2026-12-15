@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-019** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-020** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 5 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 6 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 13 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -25,7 +25,10 @@ exactly one state by construction rather than by discipline.
 
 - **ISSUE-018** -- DIR_ADAPT: a turn can be undone the next cycle (r_starved / r_stalled registered from
   counters the turn clears). Found by MC-045 formal; matters more with granite's batch cap 0. Ruling needed
-  (common-ip). [open/ISSUE-018.md](open/ISSUE-018.md).
+  (common-ip). Fix after MC-049 (ruled 12-15). [open/ISSUE-018.md](open/ISSUE-018.md).
+- **ISSUE-019** -- board cells swing up to +-16% between runs of one bitstream
+  (granite bank_interleave reads, gabbro every/windows/half_burst8).
+  [open/ISSUE-019.md](open/ISSUE-019.md).
 - **ISSUE-014** -- proposal from basalt TASK-007: reset `ADDR_MAP.hash_en` to 1. Under the row-major reset
   map an L2's write-backs land in its fills' bank; the hash cut basalt's dirty-victim read pass 1.801 -> 1.523
   (256k depth 4) on the Genesys2, no row worse. Owner's decision. [open/ISSUE-014.md](open/ISSUE-014.md).

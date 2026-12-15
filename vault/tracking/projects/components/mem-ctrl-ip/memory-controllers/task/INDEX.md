@@ -1,12 +1,12 @@
 # memory-controllers — task lane
 
-**Next ID: MC-049** — never recycle a number.
+**Next ID: MC-050** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 8 | accepted, not started |
 | [active/](active/) | 2 | in progress right now |
-| [closed/](closed/) | 33 | done (kept for history) |
+| [closed/](closed/) | 34 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
 
@@ -48,9 +48,9 @@
 - **MC-045** -- record store on granite (first migration, Nexys A7, compare
   with the last granite board CSVs). Started 2026-12-15.
   [active/MC-045.md](active/MC-045.md).
-- **MC-048** -- pipelined head-record lookup behind a switch (`RD_ISS_PIPE`,
-  default off = c31): the BL4 SKU's +0.056 ns and MC-044's failing paths are
-  both u_rd_heads -> u_rd_cam. [active/MC-048.md](active/MC-048.md).
+- **MC-049** -- a pipeline stage inside head-record formation: timing margin
+  for pumice (-0.136) and granite (-0.201) on ExtraNetDelay_high.
+  [active/MC-049.md](active/MC-049.md).
 
 ## Deferred
 
@@ -90,6 +90,9 @@
 
 ## Closed
 
+- **MC-048** -- registered read issue (`RD_ISS_PIPE`, default off). CLOSED
+  2026-12-15: 0 cycles, no BL4 gain; the fix for MC-044 if it resumes.
+  [closed/MC-048.md](closed/MC-048.md).
 - **MC-043** -- record store: one CAM record per AR and per AW. CLOSED
   2026-12-15: pumice c31 within 1% of i29 on all 285 sim cells and 193 board
   cells, 0 mismatches; migrations carried to MC-045..047.

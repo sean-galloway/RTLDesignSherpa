@@ -3,8 +3,9 @@
 > Filed 2026-12-15 from MC-045 formal (granite on the record store).
 
 **Priority:** P2
-**Status:** open; needs the Micro Architect's ruling (common-ip, pumice's
-configuration too).
+**Status:** open; ruled 2026-12-15 (Micro Architect): FIX it after MC-049 lands
+(no two common-ip changes in flight), with pumice re-proved (285 perf cells,
+board, formal).
 **Owner:** TBD
 
 ## What was seen
