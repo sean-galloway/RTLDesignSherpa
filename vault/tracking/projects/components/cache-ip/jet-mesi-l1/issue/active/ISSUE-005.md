@@ -37,3 +37,52 @@ Recommendation: option 1. jet-prime already proved it, and BUG-014's MISS packet
 ## Ruling (2026-12-14)
 
 The Micro Architect: port jet-prime's grouped observer queue (`GROUP_QUEUE=1`, delta 07) to jet. Order: sim, then the jet rig board pass with timing, then formal if any property is touched.
+
+## Work (2026-12-15)
+
+### Scope addition: the jet rig's drain
+
+The queue was only half the problem. The jet rig drained both caches' MonBus streams through `monbus_arbiter`, `monbus_axil4_group_1wr` (three AXI-lite beats per packet) and `monbus_tally_axil`. That path carries about 0.216 packets a cycle in total. Each cache offers about 0.55 a cycle under load. The back-pressure reached the observers, so their queues overflowed whatever their depth.
+
+The ref rig fixed the same path in 77d725ad1 with `monbus_tally_lanes_axil`. This change ports that fix to the jet rig harness (`jet_pair_harness.sv`):
+- two lanes, one per cache;
+- ONE_PER_CYCLE=1;
+- each lane behind a 2-deep `gaxi_skid_buffer`;
+- `monbus_axil4_group_1wr` dropped from `jet_pair_genesys2_top.f`.
+
+The latch bank is now split across the lanes, so latch captures are no longer in arrival order across the two caches.
+
+### RTL
+
+jet-prime delta 07 (65d23d3cb) is replayed onto jet:
+- `jet_monlite` gains GROUP_QUEUE and GROUP_DEPTH. `jet_coh_core` sets GROUP_QUEUE=1 and MON_GROUP_DEPTH=32 on both observers.
+- The new `jet_mon_merge` replaces `monbus_arbiter` in `jet_top` and `jet_ace_top`. It has per-client 2-deep skids, round-robin arbitration, one packet a cycle and no idle grant.
+- `monbus_arbiter` stays in `jet_top.f`, because the pair-rig benches use it to merge the two caches.
+
+### Sim
+
+- jet component suite, FULL from clean: 155 passed, 0 reruns. That is the previous 149 plus the new `jet_monlite` gq/gq32 cells.
+- The jet rig has a new `observer_exact_test`. It runs `jet_pair_harness` end to end and asserts:
+  - every observer's lost count is 0;
+  - drop bins (4, 10, 17) and UNEXPECTED are 0;
+  - the core tally bins equal the core observers' fired count;
+  - the J7 bins equal the J7 fired count.
+
+  The gate level runs 1,500 transactions per side on r128k_we64. On that cell: lost 0, core 13,251 = fired 6,667 + 6,584, J7 10,137 = fired 5,088 + 5,049, lane stall 0.
+
+### Mutants (each in a worktree, the same test)
+
+| Mutant | Cells | Result |
+|---|---|---|
+| A: GROUP_QUEUE=0, new drain | r128k_we64, 1,500 per side | pass (too light to show it) |
+| A: GROUP_QUEUE=0, new drain | r128k / disjoint64k / hot16, 10,000 per side | FAIL: lost 6 / 52 / 956 |
+| B: GROUP_QUEUE=1, lanes ONE_PER_CYCLE=0 | r128k_we64, 1,500 per side | pass, lost 0; lanes stall about 7,800 cycles per client (0 with ONE_PER_CYCLE=1) |
+
+Mutant A shows the grouped queue is needed even with the new drain: hot16 loses about 1% of core events with the old queue. Mutant B shows the observers' queue absorbs a slower lane at this load. ONE_PER_CYCLE=1 stays, because it removes the stall rather than relying on the queue to absorb it.
+
+### Rig levels (from clean, main tree)
+
+- gate 2/2, func 4/4, full 6/6 passed, 0 reruns.
+- `observer_exact_test` at full: r128k_we64, disjoint64k_we64 and hot16_we179, 10,000 transactions per side. Every cell has every observer lost 0, lane stall 0, drop bins 0 and UNEXPECTED 0. These are the cells where mutant A lost 6 / 52 / 956.
+
+Next: the jet rig bitstream with timing and the Genesys2 board pass against bin26 (TS 20261214T171136Z). The ref rig builds `jet_top` only in its out-of-context area targets, so it has no board rebuild. Formal follows the board pass.

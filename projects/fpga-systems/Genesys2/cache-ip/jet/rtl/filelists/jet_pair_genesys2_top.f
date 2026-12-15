@@ -29,8 +29,8 @@
 # Generated 1x6 bridge for this harness
 -f $JET_FRAMEWORK_ROOT/rtl/bridges/filelists/bridge_jet_axil.f
 
-# MonBus group + tally
--f $REPO_ROOT/rtl/amba/filelists/monbus_axil4_group_1wr.f
+# MonBus tally: one lane per cache (monbus_tally_axil.f carries
+# monbus_tally_lanes_axil and monbus_pkt_tally; jet ISSUE-005)
 -f $MISC_ROOT/rtl/filelists/monbus_tally_axil.f
 
 # Verilator-only Xilinx primitive stubs for lint.

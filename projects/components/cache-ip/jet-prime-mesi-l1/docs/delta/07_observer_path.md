@@ -23,7 +23,9 @@
 # jet-prime delta 07: the observers lose no event
 
 **Status:** landed 2026-12-05 (Micro Architect-approved RTL change). The seventh place
-jet-prime differs from jet. jet's
+jet-prime differed from jet; jet took the same change on 2026-12-15 (jet
+ISSUE-005: `jet_mon_merge`, both observers at `GROUP_QUEUE=1`), so it is
+no longer a difference. jet's
 [MAS ch04](../../../jet-mesi-l1/docs/jet_mas/ch04_monbus_observation/01_event_map.md)
 and [HAS ch04/02](../../../jet-mesi-l1/docs/jet_has/ch04_interfaces/02_observation_monbus.md)
 still describe the observation path as jet has it: the same event classes,

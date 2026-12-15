@@ -16,5 +16,9 @@
 # Shared storage primitive used by the output queue
 -f $REPO_ROOT/rtl/amba/filelists/gaxi_fifo_sync.f
 
+# GROUP_QUEUE=1 output engine (common-ip; generate-gated, listed so the
+# configuration jet_coh_core builds elaborates from this closure)
+-f $CACHE_COMMON_ROOT/rtl/filelists/l1_mon_group_queue.f
+
 # The J7 observer itself
 $JET_ROOT/rtl/fub/jet_monlite.sv

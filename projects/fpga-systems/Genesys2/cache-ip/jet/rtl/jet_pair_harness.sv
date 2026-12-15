@@ -7,7 +7,8 @@
 //      harness_csr, cycle_injector0, cycle_injector1, tally_cnt/cfgw/cfgr }
 //   Two cycle injectors drive two jet_top caches; caches connect through
 //   jet_pair_fabric to a shared sdpram_slave_axi4_axi4 memory. Cache
-//   MonBus streams merge and feed a monbus_tally_axil for host read-out.
+//   MonBus streams each feed a lane of monbus_tally_lanes_axil for host
+//   read-out (jet ISSUE-005).
 
 `timescale 1ns / 1ps
 
@@ -1122,169 +1123,78 @@ module jet_pair_harness
     );
 
     // ------------------------------------------------------------------
-    // MonBus merge: {jet0, jet1} -> monbus_axil4_group_1wr -> tally
+    // MonBus: {jet0, jet1}, ONE TALLY LANE EACH (jet ISSUE-005; the ref
+    // rig's drain from 77d725ad1).  The host reads the bins through the
+    // tally apertures (s3/s4/s5) with the harness CSR's CTRL[0] clear and
+    // CTRL[1] freeze, as before; a bin reads as the lanes' summed count.
+    //
+    // This was monbus_arbiter -> monbus_axil4_group_1wr ->
+    // monbus_tally_axil: every packet three single-beat AXI-lite writes,
+    // which the ref rig measured at 0.216 packets a cycle for the whole
+    // chain, against about 0.55 a cycle offered by each cache on the
+    // heaviest cells.  Deeper observer queues (GROUP_QUEUE=1) only delay
+    // the overflow behind that drain, so each cache now feeds its own
+    // monbus_pkt_tally at one packet a cycle.  A cache is backpressured
+    // only while the host freezes or clears.  Each lane takes its stream
+    // through a two-deep skid so the tally's CAM lookup starts from a
+    // flop next to it.
     // ------------------------------------------------------------------
-    logic                    arb_vld [2];
-    logic                    arb_rdy [2];
-    ocelus_common_pkg::monitor_packet_t   arb_pkt [2];
-    ocelus_common_pkg::monbus_timestamp_t arb_ts  [2];
+    localparam int MON_LANES  = 2;
+    localparam int MON_SKID_W = ocelus_common_pkg::MONBUS_PKT_WIDTH + ocelus_common_pkg::MONBUS_TS_WIDTH;
+    logic [MON_LANES-1:0]                 cl_vld, cl_rdy;
+    logic [MON_LANES-1:0][MON_SKID_W-1:0] cl_data;
+    assign cl_vld     = {mon1_valid, mon0_valid};
+    assign cl_data[0] = {mon0_timestamp, mon0_packet};
+    assign cl_data[1] = {mon1_timestamp, mon1_packet};
+    assign mon0_ready = cl_rdy[0];
+    assign mon1_ready = cl_rdy[1];
 
-    assign arb_vld[0] = mon0_valid;
-    assign arb_vld[1] = mon1_valid;
-    assign mon0_ready = arb_rdy[0];
-    assign mon1_ready = arb_rdy[1];
-    assign arb_pkt[0] = mon0_packet;
-    assign arb_pkt[1] = mon1_packet;
-    assign arb_ts[0]  = mon0_timestamp;
-    assign arb_ts[1]  = mon1_timestamp;
-
-    logic merged_valid, merged_ready;
-    logic [127:0] merged_packet;
-    logic [63:0]  merged_timestamp;
-
-    monbus_arbiter #(
-        .CLIENTS            (2),
-        .INPUT_SKID_ENABLE  (1),
-        .OUTPUT_SKID_ENABLE (1),
-        .INPUT_SKID_DEPTH   (2),
-        .OUTPUT_SKID_DEPTH  (2)
-    ) u_monbus_arbiter (
-        .axi_aclk            (aclk),
-        .axi_aresetn         (aresetn),
-        .block_arb           (1'b0),
-        .monbus_valid_in     (arb_vld),
-        .monbus_ready_in     (arb_rdy),
-        .monbus_packet_in    (arb_pkt),
-        .monbus_timestamp_in (arb_ts),
-        .monbus_valid        (merged_valid),
-        .monbus_ready        (merged_ready),
-        .monbus_packet       (merged_packet),
-        .monbus_timestamp    (merged_timestamp),
-        .grant_valid         (),
-        .grant               (),
-        .grant_id            (),
-        .last_grant          ()
-    );
-
-    // monbus_axil4_group_1wr: write-only egress -- everything the arbiter
-    // accepts goes to memory (the tally record ingest below); there is no
-    // slave-read drain to tie off. err_select masks are all zero, so the
-    // error window never receives a record; it is strapped to a dead
-    // null window (base == limit == 0).
-    logic [31:0] group_awaddr;
-    logic [2:0]  group_awprot;
-    logic        group_awvalid, group_awready;
-    logic [63:0] group_wdata;
-    logic [7:0]  group_wstrb;
-    logic        group_wvalid, group_wready;
-    logic [1:0]  group_bresp;
-    logic        group_bvalid, group_bready;
-    logic [63:0] mon_time_out_unused;
-
-    monbus_axil4_group_1wr #(
-        .ADDR_WIDTH        (32),
-        .USE_COMPRESSION   (0),
-        .HALF_BEAT_EN      (0)
-    ) u_group (
-        .axi_aclk     (aclk),
-        .axi_aresetn  (aresetn),
-        .cam_clear    (1'b0),
-        .monbus_valid (merged_valid),
-        .monbus_ready (merged_ready),
-        .monbus_packet(merged_packet),
-        .monbus_timestamp(merged_timestamp),
-        .mon_time_out (mon_time_out_unused),
-        // bulk capture write -> tally record ingest
-        .m_axil_awvalid(group_awvalid),
-        .m_axil_awready(group_awready),
-        .m_axil_awaddr (group_awaddr),
-        .m_axil_awprot (group_awprot),
-        .m_axil_wvalid (group_wvalid),
-        .m_axil_wready (group_wready),
-        .m_axil_wdata  (group_wdata),
-        .m_axil_wstrb  (group_wstrb),
-        .m_axil_bvalid (group_bvalid),
-        .m_axil_bready (group_bready),
-        .m_axil_bresp  (group_bresp),
-        .irq_out       (),
-        .err_rec_count (),
-        .cfg_base_addr (32'h0000_0000),
-        .cfg_limit_addr(32'hFFFF_FFFF),
-        // Flush early and often: the group drains ONLY on flush triggers
-        // (one epoch per trigger), so a high watermark throttles record
-        // drain far below the arrival rate and the caches' monlite drops
-        // ~80% of events under injector load (BUG-004 fidelity finding).
-        // 48 beats = 16 records; the 1024-cycle timeout stays as backstop.
-        .cfg_flush_watermark(16'd48),
-        .cfg_err_base_addr (32'h0000_0000),
-        .cfg_err_limit_addr(32'h0000_0000),
-        .cfg_err_flush_watermark(16'd3),
-        .cfg_compress_en(1'b0),
-        .cfg_axi_pkt_mask   (16'h0000),
-        .cfg_axi_err_select (16'h0000),
-        .cfg_axi_error_mask (16'h0000),
-        .cfg_axi_timeout_mask(16'h0000),
-        .cfg_axi_compl_mask (16'h0000),
-        .cfg_axi_thresh_mask(16'h0000),
-        .cfg_axi_perf_mask  (16'h0000),
-        .cfg_axi_addr_mask  (16'h0000),
-        .cfg_axi_debug_mask (16'h0000),
-        .cfg_axis_pkt_mask   (16'h0000),
-        .cfg_axis_err_select (16'h0000),
-        .cfg_axis_error_mask (16'h0000),
-        .cfg_axis_timeout_mask(16'h0000),
-        .cfg_axis_compl_mask (16'h0000),
-        .cfg_axis_credit_mask(16'h0000),
-        .cfg_axis_channel_mask(16'h0000),
-        .cfg_axis_stream_mask(16'h0000),
-        .cfg_core_pkt_mask   (16'h0000),
-        .cfg_core_err_select (16'h0000),
-        .cfg_core_error_mask (16'h0000),
-        .cfg_core_timeout_mask(16'h0000),
-        .cfg_core_compl_mask (16'h0000),
-        .cfg_core_thresh_mask(16'h0000),
-        .cfg_core_perf_mask  (16'h0000),
-        .cfg_core_debug_mask (16'h0000),
-        .err_fifo_full  (),
-        .write_fifo_full(),
-        .err_fifo_count (),
-        .write_fifo_count(),
-        .mon_compressor_stat_tier1_a(),
-        .mon_compressor_stat_tier1_b(),
-        .mon_compressor_stat_tier1_c(),
-        .mon_compressor_stat_tier0(),
-        .mon_compressor_stat_cam_miss(),
-        .mon_compressor_stat_delta_ts_ovf(),
-        .mon_compressor_stat_event_data_ovf(),
-        .mon_compressor_stat_ed_delta_ovf()
-    );
+    logic [MON_LANES-1:0]                                          lane_vld, lane_rdy;
+    logic [MON_LANES-1:0][ocelus_common_pkg::MONBUS_PKT_WIDTH-1:0] lane_pkt;
+    logic [MON_LANES-1:0][ocelus_common_pkg::MONBUS_TS_WIDTH-1:0]  lane_ts;
+    for (genvar c = 0; c < MON_LANES; c++) begin : g_mon_lane
+        logic [MON_SKID_W-1:0] w_skid_rd;
+        gaxi_skid_buffer #(
+            .DATA_WIDTH (MON_SKID_W),
+            .DEPTH      (2)
+        ) u_skid (
+            .axi_aclk    (aclk),
+            .axi_aresetn (aresetn),
+            .wr_valid    (cl_vld[c]),
+            .wr_ready    (cl_rdy[c]),
+            .wr_data     (cl_data[c]),
+            .rd_valid    (lane_vld[c]),
+            .rd_ready    (lane_rdy[c]),
+            .rd_data     (w_skid_rd),
+            /* verilator lint_off PINCONNECTEMPTY */
+            .count       (),
+            .rd_count    ()
+            /* verilator lint_on PINCONNECTEMPTY */
+        );
+        assign lane_pkt[c] = w_skid_rd[ocelus_common_pkg::MONBUS_PKT_WIDTH-1:0];
+        assign lane_ts[c]  = w_skid_rd[MON_SKID_W-1:ocelus_common_pkg::MONBUS_PKT_WIDTH];
+    end
 
     // ------------------------------------------------------------------
     // MonBus tally
     // ------------------------------------------------------------------
     localparam int MON_TALLY_ADDR_BITS = $clog2(MON_N_PROFILE + 1);
 
-    monbus_tally_axil #(
+    monbus_tally_lanes_axil #(
         .ADDR_WIDTH      (32),
         .DATA_WIDTH      (64),
         .TALLY_ADDR_BITS (MON_TALLY_ADDR_BITS),
         .N_PROFILE       (MON_N_PROFILE),
-        .TALLY_NUM_LATCH (16)
+        .TALLY_NUM_LATCH (16),
+        .N_LANES         (MON_LANES),
+        .ONE_PER_CYCLE   (1'b1)
     ) u_tally (
         .aclk(aclk),
         .aresetn(aresetn),
-        // record ingest from monbus group
-        .rec_awaddr (group_awaddr),
-        .rec_awprot (group_awprot),
-        .rec_awvalid(group_awvalid),
-        .rec_awready(group_awready),
-        .rec_wdata  (group_wdata),
-        .rec_wstrb  (group_wstrb),
-        .rec_wvalid (group_wvalid),
-        .rec_wready (group_wready),
-        .rec_bresp  (group_bresp),
-        .rec_bvalid (group_bvalid),
-        .rec_bready (group_bready),
+        .in_valid  (lane_vld),
+        .in_ready  (lane_rdy),
+        .in_packet (lane_pkt),
+        .in_ts     (lane_ts),
         // count readback
         .cnt_araddr (s3_araddr),
         .cnt_arprot (s3_arprot),

@@ -78,7 +78,8 @@ pipelined fabric, with the DV and formal to carry them.
   a stale claimed tag of the same line is found) and [07 the observer
   path](docs/delta/07_observer_path.md) (both observers on cycle-group
   queues, `jet_prime_mon_merge` in place of the house arbiter: the
-  reference rig's caches lose no MonBus event).
+  reference rig's caches lose no MonBus event; jet carries it too since
+  jet ISSUE-005, 2026-12-15).
 - Board measurement: the reference rig,
   `projects/fpga-systems/Genesys2/cache-ip/ref`, with `REF_CACHE_SEL=2`
   (one jet-prime straight onto memory, snoop port tied off) or

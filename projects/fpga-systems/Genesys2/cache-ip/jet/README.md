@@ -47,10 +47,11 @@ talks to the design over UART through a generated AXI4-Lite bridge.
 3. **Host control over UART** — a `uart_axil_bridge` translates ASCII write/read
    commands into AXI4-Lite transactions that program injectors, poll status,
    and read back MonBus tallies.
-4. **Observation** — cache MonBus streams merge through `monbus_arbiter`, are
-   ingested by `monbus_axil4_group_1wr` (write-only: everything lands in the
-   tally record window), and counted by
-   `monbus_tally_axil`; the host reads the resulting bin counts. The tally's
+4. **Observation** — each cache's MonBus stream feeds its own lane of
+   `monbus_tally_lanes_axil` at one packet a cycle (jet ISSUE-005; it was
+   `monbus_arbiter` -> `monbus_axil4_group_1wr` -> `monbus_tally_axil`, about
+   0.22 packets a cycle for both caches); the host reads the bins, each the
+   lanes' summed count. The tally's
    16-slot first-event latch bank captures raw packets under a watch mask and
    re-arms on every tally clear (harness CSR `CTRL[0]`/`CTRL[1]`).
 

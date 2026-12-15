@@ -76,8 +76,8 @@ engines sit behind the same event table, selected by `GROUP_QUEUE`:
 
 | `GROUP_QUEUE` | Engine | Loses an event when | Built by |
 |---|---|---|---|
-| 0 (default) | two-intake packet queue, `OUT_DEPTH` packets: two events a cycle at most, the second through a one-entry deferral | the queue is full, the deferral is busy, or a third class fires in the cycle | amber, jet |
-| 1 | `l1_mon_group_queue`, `GROUP_DEPTH` busy cycles: one entry holds every class that fired in a cycle, serialized one packet a cycle | the queue is full (the whole cycle is lost) | jet-prime ([delta 07](../../../../jet-prime-mesi-l1/docs/delta/07_observer_path.md)) |
+| 0 (default) | two-intake packet queue, `OUT_DEPTH` packets: two events a cycle at most, the second through a one-entry deferral | the queue is full, the deferral is busy, or a third class fires in the cycle | amber |
+| 1 | `l1_mon_group_queue`, `GROUP_DEPTH` busy cycles: one entry holds every class that fired in a cycle, serialized one packet a cycle | the queue is full (the whole cycle is lost) | jet-prime ([delta 07](../../../../jet-prime-mesi-l1/docs/delta/07_observer_path.md)), jet (jet ISSUE-005, 2026-12-15) |
 
 : Table 4.1.2: l1_monlite output engines
 

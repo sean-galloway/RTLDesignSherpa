@@ -76,7 +76,7 @@ jet_top  /  jet_ace_top            (jet-mesi-l1/rtl/top/)
 +-- jet_ace_issue                  (jet_ace_top only; cache events -> ACE)
 +-- axi4_master_rd/wr_monlite      (jet_top)  or
 |   axi4ace_master_rd/wr_monlite   (jet_ace_top)
-+-- monbus_arbiter                 (merges the observer streams)
++-- jet_mon_merge                 (merges the observer streams, one packet a cycle)
 ```
 
 Figure 1.1 is the same whole-unit drawing as the HAS Figure 2.1 (derived

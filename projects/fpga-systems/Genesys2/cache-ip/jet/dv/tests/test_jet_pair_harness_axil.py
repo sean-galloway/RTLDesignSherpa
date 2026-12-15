@@ -618,9 +618,9 @@ async def tally_latch_bank_test(dut):
 
     # Walk all slots: VALID set, timestamps present.  We do not assert
     # monotonic capture order across slots because the latch bank records
-    # events from two independent cache monitors; the arbiter may deliver a
-    # cache-1 event with a slightly earlier hardware timestamp after a cache-0
-    # event (slot 3 ts 727 < slot 2 ts 729 observed in simulation).
+    # events from two independent cache monitors, each into its own tally
+    # lane (jet ISSUE-005), and the slots read lane by lane, so a cache-1
+    # event can carry an earlier timestamp than a cache-0 slot before it.
     for slot in range(TALLY_NUM_LATCH):
         await tb.write32(ADDR_TALLY_CFGW + TALLY_LATCH_SEL, slot)
         st = await tb.read32(ADDR_TALLY_CFGR + TALLY_LATCH_STATUS)
@@ -888,6 +888,157 @@ async def hit_stream_snoop_liveness_test(dut):
     for depth, cyc in results.items():
         assert max(cyc) <= 1.25 * min(cyc), \
             f"depth {depth}: one injector starved behind the other's hit stream: run_cycles {cyc[0]} / {cyc[1]}"
+
+
+# observer_exact_test shapes: (address mask, injector-1 base, write mix), the
+# ref rig's heaviest sweep cells (test_ref_harness_axil OBS_SHAPES).
+OBS_SHAPES = {"r128k_we64": (0x01FFFF, 0x00000, 64),
+              "disjoint64k_we64": (0x00FFFF, 0x40000, 64),
+              "hot16_we179": (0x00E07F, 0x00000, 179)}
+OBS_CORE_BINS = (0, 1, 2, 3, 5, 6, 7, 8, 9)      # l1_monlite events (agent 0xA0)
+OBS_J7_BINS = (11, 12, 13, 14, 15, 16)           # jet_monlite events (agent 0xA2)
+OBS_DROP_BINS = {"AXI transport": 4, "core": 10, "J7": 17}
+TALLY_UNEXPECTED_BIN = 32                        # MON_N_PROFILE
+
+
+def _obs_handles(dut) -> dict:
+    """Each cache observer's per-cycle loss and events offered (every class
+    that fired, taken or lost), read-only."""
+    h = dut.u_dut
+    caches = [h.u_jet0.u_coh, h.u_jet1.u_coh]
+    lost, fired = {}, {}
+    for c, coh in enumerate(caches):
+        lost[f"l1_{c}"], fired[f"l1_{c}"] = coh.u_monlite.w_lost, coh.u_monlite.w_fire_n
+        lost[f"j7_{c}"], fired[f"j7_{c}"] = coh.u_jet_monlite.w_lost, coh.u_jet_monlite.w_fire_n
+    return {"h": h, "lost": lost, "fired": fired}
+
+
+async def _obs_stage_monitor(dut, st: dict) -> None:
+    """Per cycle while st["on"]: each cache's handshakes into its tally lane,
+    the cycles it waited on the lane, and every observer's loss and events
+    offered."""
+    hd = _obs_handles(dut)
+    h = hd["h"]
+    while True:
+        await cocotb.triggers.RisingEdge(dut.aclk)
+        if not st["on"]:
+            continue
+        st["cycles"] += 1
+        vld = int(h.cl_vld.value)
+        rdy = int(h.cl_rdy.value)
+        for c in range(2):
+            st["client"][c] += (vld & rdy) >> c & 1
+            st["stall"][c] += (vld & ~rdy) >> c & 1
+        for k, sig in hd["lost"].items():
+            st["lost"][k] += int(sig.value)
+        for k, sig in hd["fired"].items():
+            st["fired"][k] += int(sig.value)
+
+
+async def _obs_run(dut, tb, st: dict, *, shape: str, count: int, depth: int) -> dict:
+    """One sweep cell from cleared counters, drained, frozen and read."""
+    mask, base1, we_mix = OBS_SHAPES[shape]
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x1)          # clear tally (W1P)
+    for _ in range(256):                                          # the clear walk
+        await cocotb.triggers.RisingEdge(dut.aclk)
+    ctrl = (depth << 16) | (we_mix << 8)
+    for ci_base, seed, base in [(ADDR_CYCLE_INJECTOR0, 0x1234_5678, 0),
+                                (ADDR_CYCLE_INJECTOR1, 0xDEAD_BEEF, base1)]:
+        await tb.write32(ci_base + CI_SEED, seed)
+        await tb.write32(ci_base + CI_ADDR_BASE, base)
+        await tb.write32(ci_base + CI_ADDR_MASK, mask)
+        await tb.write32(ci_base + CI_TRANS_COUNT, count)
+        await tb.write32(ci_base + CI_CTRL, ctrl)
+    st.update(cycles=0, client=[0, 0], stall=[0, 0],
+              lost={k: 0 for k in st["lost"]}, fired={k: 0 for k in st["fired"]}, on=True)
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_GO, 0x3)
+    for _ in range(4_000_000):
+        if ((await tb.read32(ADDR_HARNESS_CSR + HCSR_STATUS)) & 0x03) == 0x03:
+            break
+    else:
+        raise AssertionError(f"observer run {shape}: cycle injectors did not finish")
+    run_cycles = st["cycles"]
+    # drain: the observers' queues, the merges and the lanes go quiet
+    h = dut.u_dut
+    quiet = 0
+    for _ in range(200_000):
+        await cocotb.triggers.RisingEdge(dut.aclk)
+        busy = int(h.cl_vld.value) | int(h.lane_vld.value)
+        quiet = 0 if busy else quiet + 1
+        if quiet >= 64:
+            break
+    else:
+        raise AssertionError(f"observer run {shape}: MonBus path never drained")
+    st["on"] = False
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x2)          # freeze
+    bins = await _read_bins(tb, 18)
+    unexpected = await tb.read64(ADDR_TALLY_CNT + TALLY_UNEXPECTED_BIN * 8)
+    ci = [await _ci_snapshot(tb, b) for b in (ADDR_CYCLE_INJECTOR0, ADDR_CYCLE_INJECTOR1)]
+    await tb.write32(ADDR_HARNESS_CSR + HCSR_CTRL, 0x0)          # unfreeze
+    return {"shape": shape, "count": count, "depth": depth, "run_cycles": run_cycles,
+            "bins": bins, "unexpected": unexpected,
+            "ci_err": [c["err"] for c in ci], "ci_rsp": [c["rsp"] for c in ci],
+            "stage": {k: (list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v)
+                      for k, v in st.items() if k != "on"}}
+
+
+@cocotb.test(timeout_time=60000, timeout_unit="ms")
+async def observer_exact_test(dut):
+    """The jet caches' observers are exact under the heaviest sweep traffic
+    (jet ISSUE-005): both injectors at depth 16 on the ref rig's heaviest
+    cells.  No observer (l1_monlite, jet_monlite, either cache) loses an
+    event; no drop report reaches the tally; nothing lands in UNEXPECTED;
+    the core bins (0-3, 5-9) and the J7 bins (11-16), summed over both
+    caches, equal the events the observers were offered.  Before ISSUE-005
+    (two-intake observers, house arbiters, arbiter -> group -> tally drain)
+    every dual cell on the board dropped events.  The stage counts are
+    written beside the cell log."""
+    clk_task = cocotb.start_soon(_manual_clock(dut))
+    tb = JetPairHarnessAXILTest(dut, clk_task)
+    await tb.reset()
+    level = os.environ.get('TEST_LEVEL', 'gate')
+    count = int(os.environ.get('OBS_COUNT', {'gate': 1500, 'func': 4000, 'full': 10000}.get(level, 1500)))
+    depth = int(os.environ.get('OBS_DEPTH', '16'))
+    shapes = os.environ.get('OBS_SHAPES', {'gate': 'r128k_we64',
+                                           'func': 'r128k_we64,disjoint64k_we64',
+                                           'full': 'r128k_we64,disjoint64k_we64,hot16_we179'}
+                            .get(level, 'r128k_we64')).split(',')
+    await _load_default_profile(tb)
+    st = {"on": False, "cycles": 0, "client": [0, 0], "stall": [0, 0],
+          "lost": {k: 0 for k in ("l1_0", "j7_0", "l1_1", "j7_1")},
+          "fired": {k: 0 for k in ("l1_0", "j7_0", "l1_1", "j7_1")}}
+    mon = cocotb.start_soon(_obs_stage_monitor(dut, st))
+    runs = []
+    for shape in shapes:
+        r = await _obs_run(dut, tb, st, shape=shape, count=count, depth=depth)
+        s = r["stage"]
+        cyc = max(1, s["cycles"])
+        dut._log.info(
+            f"observer run {shape} depth {depth} count {count}: {cyc} cycles (run {r['run_cycles']}); "
+            f"lane handshakes {s['client']} ({', '.join(f'{v / cyc:.4f}' for v in s['client'])}/cycle), "
+            f"cycles a cache waited on its lane {s['stall']}; events offered {s['fired']}; "
+            f"lost at the observers {s['lost']}")
+        runs.append(r)
+    mon.cancel()
+    log_path = os.environ.get('LOG_PATH')
+    if log_path:
+        with open(os.path.splitext(log_path)[0] + "_observer_exact.json", "w") as fh:
+            json.dump(runs, fh, indent=1)
+    for r in runs:
+        tag = f"{r['shape']} depth {r['depth']}"
+        assert r["ci_err"] == [0, 0] and r["ci_rsp"] == [r["count"]] * 2, f"{tag}: injectors {r}"
+        assert r["unexpected"] == 0, f"{tag}: UNEXPECTED {r['unexpected']}"
+        s = r["stage"]
+        assert all(v == 0 for v in s["lost"].values()), f"{tag}: observers lost events {s['lost']}"
+        for name, b in OBS_DROP_BINS.items():
+            assert r["bins"][b] == 0, f"{tag}: {name} drop reports {r['bins'][b]}"
+        core_fired = s["fired"]["l1_0"] + s["fired"]["l1_1"]
+        j7_fired = s["fired"]["j7_0"] + s["fired"]["j7_1"]
+        core_bins = sum(r["bins"][b] for b in OBS_CORE_BINS)
+        j7_bins = sum(r["bins"][b] for b in OBS_J7_BINS)
+        assert core_fired > 0 and j7_fired > 0, f"{tag}: no observer traffic {s['fired']}"
+        assert core_bins == core_fired, f"{tag}: core bins {core_bins} != events offered {core_fired}"
+        assert j7_bins == j7_fired, f"{tag}: J7 bins {j7_bins} != events offered {j7_fired}"
 
 
 @pytest.mark.parametrize("test_level", reg_level_grid())
