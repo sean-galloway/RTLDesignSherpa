@@ -126,6 +126,7 @@ module formal_basalt_top_bounds (
 
     // exposed internals (basalt_top.sby: flatten, then expose)
     logic [3:0] x_act;
+    logic [FWS-1:0] x_wp;   // the write claim (basalt ISSUE-001)
     logic       x_lk_b;
     logic [1:0] x_lk_kind;
     logic [FWW-1:0] x_lk_ws;
@@ -313,7 +314,7 @@ module formal_basalt_top_bounds (
         .cnt_pass_rd(), .cnt_pass_wr(), .cnt_evict_dev(), .cnt_mem_rd(), .cnt_mem_wr(),
         .cnt_mshr_full(), .cnt_vict_full(), .cnt_repl_fallback(), .cnt_vict_err(x_cnt_vict_err),
         .cnt_mshr_occ_sum(), .cnt_mshr_occ_max(),
-        .\u_ctrl.w_act (x_act),
+        .\u_ctrl.w_act (x_act), .\u_ctrl.w_wp (x_wp),
         .\u_ctrl.r_lk_b (x_lk_b),
         .\u_ctrl.r_lk_kind (x_lk_kind), .\u_ctrl.r_lk_ws (x_lk_ws),
         .\u_ctrl.r_init_done (x_init_done),
@@ -2997,6 +2998,27 @@ module formal_basalt_top_bounds (
         for (int m = 0; m < 2; m++) if (r_mw_act[m] && !inbq[m]) w_q_bad = 1'b1;
     end
     always_ff @(posedge clk) if (aresetn) ab_fair: assert(!w_q_bad);
+`ifdef BOUND_CLAIM
+    // basalt ISSUE-001, the claim: a write sent back to WAIT on anything but
+    // another write slot holds a claim (x_wp) from that verdict to its next
+    // one. While it holds it, no read lookup allocates a way in its set --
+    // the mechanism cp_ws_relost shows for unclaimed waits cannot re-block a
+    // claimed write. Also: a claimed write that is a candidate wins the pick
+    // (G1), and the claim is held only in W_LOOK after a WAIT.
+    logic w_claim_set_bad, w_claim_st_bad;
+    always_comb begin
+        w_claim_set_bad = 1'b0; w_claim_st_bad = 1'b0;
+        for (int q = 0; q < FWS; q++) begin
+            if (x_wp[q] && (x_act == 4'd3) && (x_lk_kind == 2'd0)
+                && (x_lk_line[3:0] == x_ws_lo[q][3:0])) w_claim_set_bad = 1'b1;
+            if (x_wp[q] && (x_ws_st[q] != 3'd1)) w_claim_st_bad = 1'b1;
+        end
+    end
+    always_ff @(posedge clk) if (aresetn) begin
+        ab_claim_set: assert(!w_claim_set_bad);
+        ab_claim_st:  assert(!w_claim_st_bad);
+    end
+`endif
 `ifdef COVER
     // a write that was told to wait loses the next lookup race: a read
     // allocates a way in the write's set between two WAIT verdicts of the

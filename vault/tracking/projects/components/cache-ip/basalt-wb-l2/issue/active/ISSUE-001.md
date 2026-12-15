@@ -136,3 +136,27 @@ Results: projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/iss
   - 585 cells, every CRC identical, 0 errors.
   - 21 dual disjoint64k_we64 cells move by at most 0.29% either way.
 - Next: the formal bound.
+
+### Formal (2026-12-15)
+
+The flats were regenerated: md5 5b99456a, the same in both basalt_top and
+basalt_top_bounds.
+
+- Regression:
+  - The ten basalt_top unbounded groups all PASS (2,421 s wall).
+  - The bound's b_red PASS (620 s) and b_tail PASS (1,088 s). Same N and T1.
+- New task b_claim, k-induction with the helpers: PASS in 528 s.
+  - ab_claim_set: while a write holds its claim, no read lookup allocates a
+    way in its set.
+  - ab_claim_st: a claim is held only in W_LOOK.
+  - Mutant: removing the RT ALLOC claim wait makes b_claim_bmc FAIL
+    ab_claim_set at step 14.
+- cp_ws_relost stays a cover. It counts waits on write-slot bits, which by
+  design take no claim.
+- P1 is still open. The claim bounds how often reads can re-block the
+  oldest write. T_look still needs:
+  - the owners' completion bounds: fill, drain and the read-slot walk;
+  - the W_WALK and W_ARR stage bounds;
+  - the composition of the stages;
+  - counters wider than 9 bits, because N includes the bound's extra
+    terms.

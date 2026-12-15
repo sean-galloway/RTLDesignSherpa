@@ -5,8 +5,32 @@ b_tail: ind prv kind tail
 b_pdr: ind prv pdr
 b_bmc: ind prv bmc
 b_cover: ind cover
+b_claim: ind prv kind claim
+b_claim_bmc: ind prv bmc claim
 
 [options]
+# --- 2026-12-15, basalt ISSUE-001: the write claim (efca479a7) ---
+# RTL: a write sent back to WAIT on anything but another write slot holds a
+# claim bit (busy B_WP+q, u_ctrl.w_wp) until its next verdict; a candidate
+# holding one wins the pick, and read lookups that would re-block it (ALLOC
+# in its set, ALLOC with a dirty victim while it waits on victims, PASS /
+# TAKE_EP overlapping it) wait on the claim. Flat regenerated: md5 5b99456a
+# (was a7e5cd97), identical to basalt_top's; harness md5 64079a05.
+# b_claim (k-induction depth 4, with the helpers): ab_claim_set (no read
+#   ALLOC verdict in a claimed write's set) + ab_claim_st (a claim only in
+#   W_LOOK): PASS 528 s rc=0. Mutant (flat: the RT ALLOC claim wait
+#   removed): b_claim_bmc depth 24 FAIL ab_claim_set step 14 (453 s) --
+#   killed. cp_ws_relost stays a cover: it counts WAITs on write-slot bits,
+#   which take no claim by design (reads must not depend on an older
+#   write's upstream W).
+# b_red PASS 620 s, b_tail PASS 1088 s on the new flat (same N, T1;
+# run beside the basalt_top groups, host load ~50-60).
+# P1 is still open: the claim bounds the rounds a read can re-block the
+# oldest write, but T_look also needs the owners' completion bounds (fill,
+# drain, RS walk), W_WALK and W_ARR stage bounds and the composition; with
+# the bound's extra terms (one victim round, a fresh epoch after the one
+# DEFER or a wait on up to WR_SLOTS-1 older slots) N passes the 9-bit
+# counters.
 # --- write-response time bound (basalt ISSUE-001; PRD criterion 3 / T6) ---
 # Goal: an upstream write whose AW and last W beat were accepted gets its
 # BRESP within N cycles (ab_bresp0..2), s_axi_bready free but fair.
@@ -146,7 +170,7 @@ read_verilog -formal -sv basalt_top_flat.v
 hierarchy -top basalt_top
 proc
 flatten
-expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/u_ctrl.r_m_sp basalt_top/u_ctrl.r_m_drop basalt_top/u_ctrl.r_m_skip basalt_top/u_ctrl.r_m_own basalt_top/u_ctrl.r_lk_sp basalt_top/u_ctrl.r_lk_sm basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_lk_ws basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line basalt_top/b_addr basalt_top/u_victim.r_ce_act basalt_top/u_victim.r_ce_cap basalt_top/u_victim.r_ce_k basalt_top/u_victim.r_ce_cap_k
+expose basalt_top/u_ctrl.w_act basalt_top/u_ctrl.w_wp basalt_top/u_ctrl.r_lk_b basalt_top/u_ctrl.r_lk_kind basalt_top/u_ctrl.r_init_done basalt_top/tg_wr_mask basalt_top/tg_wr_set basalt_top/tg_wr_valid basalt_top/tg_wr_dirty basalt_top/tg_wr_tag basalt_top/da_wr_en basalt_top/da_wr_way_onehot basalt_top/da_wr_addr basalt_top/hq basalt_top/u_ctrl.r_m_busy basalt_top/u_ctrl.r_m_vh basalt_top/u_ctrl.r_m_ar basalt_top/u_ctrl.r_m_sp basalt_top/u_ctrl.r_m_drop basalt_top/u_ctrl.r_m_skip basalt_top/u_ctrl.r_m_own basalt_top/u_ctrl.r_lk_sp basalt_top/u_ctrl.r_lk_sm basalt_top/vic_busy basalt_top/vic_copied basalt_top/u_ctrl.r_lk_ws basalt_top/u_ctrl.r_rs_st basalt_top/u_ctrl.r_rs_lo basalt_top/u_ctrl.r_rs_hi basalt_top/u_ctrl.w_gnt_ws basalt_top/u_ctrl.r_lk_line basalt_top/f_rvalid basalt_top/f_rready basalt_top/f_rid basalt_top/f_rlast basalt_top/u_ctrl.w_pick basalt_top/u_ctrl.w_pick_kind basalt_top/u_ctrl.w_rt_e basalt_top/elig basalt_top/u_rtab.r_vld basalt_top/ev_fallback basalt_top/rsv_valid basalt_top/rsv_line basalt_top/b_addr basalt_top/u_victim.r_ce_act basalt_top/u_victim.r_ce_cap basalt_top/u_victim.r_ce_k basalt_top/u_victim.r_ce_cap_k
 ind: expose basalt_top/u_cnt.r_ev basalt_top/u_ctrl.r_init_set basalt_top/u_ctrl.r_wp_prio basalt_top/u_rtab.u_ar_skid.r_data_count basalt_top/u_rtab.u_ar_skid.rd_valid basalt_top/u_rtab.u_ar_skid.wr_ready basalt_top/u_rtab.u_r_skid.r_data_count basalt_top/u_rtab.u_r_skid.rd_valid basalt_top/u_rtab.u_r_skid.wr_ready basalt_top/u_mrd.ar_channel.r_data_count basalt_top/u_mrd.ar_channel.rd_valid basalt_top/u_mrd.ar_channel.wr_ready basalt_top/u_mrd.r_channel.r_data_count basalt_top/u_mrd.r_channel.rd_valid basalt_top/u_mrd.r_channel.wr_ready basalt_top/u_mwr.aw_channel.r_data_count basalt_top/u_mwr.aw_channel.rd_valid basalt_top/u_mwr.aw_channel.wr_ready basalt_top/u_mwr.w_channel.r_data_count basalt_top/u_mwr.w_channel.rd_valid basalt_top/u_mwr.w_channel.wr_ready basalt_top/u_mwr.b_channel.r_data_count basalt_top/u_mwr.b_channel.rd_valid basalt_top/u_mwr.b_channel.wr_ready basalt_top/u_ctrl.r_rt_ptr basalt_top/u_ctrl.r_rt_ovt basalt_top/u_ctrl.r_ar_vld basalt_top/u_ctrl.r_ar_pass basalt_top/u_ctrl.r_ar_m basalt_top/u_ctrl.r_m_inv basalt_top/u_ctrl.r_wa basalt_top/u_ctrl.r_ww basalt_top/u_ctrl.r_wd basalt_top/u_ctrl.r_wb basalt_top/u_ctrl.r_w_lastin basalt_top/u_victim.r_sq basalt_top/u_victim.r_sq_pass basalt_top/u_victim.r_sq_e basalt_top/u_victim.r_wr basalt_top/u_victim.r_cp basalt_top/u_victim.r_dr basalt_top/u_victim.r_cpp basalt_top/u_victim.r_wq_v basalt_top/u_victim.r_wq_pass basalt_top/u_victim.r_wq_e basalt_top/u_victim.r_w_k basalt_top/u_ctrl.u_wbuf.r_wr_ptr_bin basalt_top/u_ctrl.u_wbuf.r_rd_ptr_bin basalt_top/u_ctrl.u_wbuf.fifo_control_inst.wr_full basalt_top/u_ctrl.u_wbuf.fifo_control_inst.rd_empty basalt_top/u_ctrl.w_wf_pop basalt_top/u_ctrl.r_ws_ep basalt_top/u_ctrl.r_ws_whole basalt_top/u_rtab.r_s2_v basalt_top/u_rtab.r_s2_e basalt_top/u_rtab.r_s2_last basalt_top/u_ctrl.r_lk_c basalt_top/u_ctrl.r_lk_e basalt_top/u_rtab.r_rp_act basalt_top/u_rtab.r_pass basalt_top/u_rtab.r_mcnt* basalt_top/u_ctrl.r_rs_ent basalt_top/u_rtab.r_rp_e basalt_top/u_rtab.r_act basalt_top/u_rtab.r_done basalt_top/u_rtab.u_ar_skid.r_data* basalt_top/u_rtab.u_r_skid.r_data* basalt_top/u_ctrl.r_c_rvw basalt_top/u_ctrl.r_c_meq basalt_top/u_ctrl.r_c_mset basalt_top/u_ctrl.r_c_veq basalt_top/u_ctrl.r_c_vset basalt_top/u_ctrl.r_c_inws basalt_top/u_ctrl.r_c_wsset basalt_top/u_ctrl.r_c_ovws_rt basalt_top/u_ctrl.r_c_inrs basalt_top/u_ctrl.r_c_ovws_rs basalt_top/u_ctrl.r_c_ovws_ws basalt_top/u_ctrl.r_c_hit basalt_top/u_ctrl.r_c_hdirty basalt_top/u_ctrl.r_c_hway basalt_top/u_ctrl.r_c_tv basalt_top/u_ctrl.r_c_td basalt_top/u_ctrl.r_c_tags basalt_top/u_ctrl.r_c_cls basalt_top/u_ctrl.r_c_lo basalt_top/u_ctrl.r_c_hi basalt_top/u_ctrl.r_m_vd basalt_top/u_ctrl.r_ws_vh basalt_top/u_ctrl.r_ws_go basalt_top/u_ctrl.r_rs_cur basalt_top/u_ctrl.r_rs_wt basalt_top/u_tags.gen_way[*].r_q basalt_top/u_ctrl.r_ws_cur* basalt_top/u_ctrl.r_ws_way* basalt_top/u_ctrl.r_ws_vi* basalt_top/u_rtab.r_src_hit basalt_top/u_rtab.r_hs basalt_top/u_rtab.r_he_act basalt_top/u_rtab.r_he_e basalt_top/u_rtab.r_he_k basalt_top/u_rtab.r_he_cap basalt_top/u_rtab.r_he_cap_e basalt_top/u_rtab.r_he_cap_k basalt_top/u_rtab.r_he_cap_last basalt_top/u_rtab.r_hcnt* basalt_top/u_ctrl.r_m_beat* basalt_top/u_ctrl.r_m_err basalt_top/u_rtab.r_wd*
 memory -nomap
 memory_map basalt_top/u_rtab.r_* basalt_top/u_ctrl.r_m_* basalt_top/u_ctrl.r_ws_* basalt_top/u_victim.r_* basalt_top/u_repl.* basalt_top/u_tags.*
@@ -158,6 +182,7 @@ setparam -set ARST_VALUE 1'1 basalt_top/w:u_ctrl.r_init_done %ci1:+$adff[Q] t:$a
 setundef -zero -init basalt_top/w:u_tags.gen_way*
 ind: expose basalt_top/u_tags.gen_way*
 red: verilog_defines -DBOUND_P1_ASSUME
+claim: verilog_defines -DBOUND_CLAIM -DBOUND_P1_OFF
 tail: verilog_defines -DBOUND_P1_OFF -DBOUND_BEATS
 prv: read -formal -sv -DPROVE_CORE -DPROVE_IND -DX_TAGS -DBOUND formal_basalt_top_bounds.sv
 cover: read -formal -sv -DCOVER -DPROVE_IND -DX_TAGS -DBOUND formal_basalt_top_bounds.sv
@@ -174,6 +199,8 @@ tail: chformal -assert -remove formal_basalt_top_bounds/c:ab_* formal_basalt_top
 # pdr: the helpers become assumptions (each is proven unbounded, by b_ind
 # and by basalt_top's groups, in an environment that contains this one)
 pdr: chformal -assert2assume formal_basalt_top_bounds/c:ap_inv_* formal_basalt_top_bounds/c:ap_sp_* %u
+# claim: the claim lemmas alone (ab_claim_*), with the helpers
+claim: chformal -assert -remove formal_basalt_top_bounds/c:ab_* formal_basalt_top_bounds/c:*ab_claim_* %d
 # cover: no assertions; the bound's covers only
 cover: chformal -assert -remove
 cover: chformal -cover -remove formal_basalt_top_bounds/c:cp_* formal_basalt_top_bounds/c:cp_b formal_basalt_top_bounds/c:cp_b_lat %u formal_basalt_top_bounds/c:cp_ws_relost %u formal_basalt_top_bounds/c:cp_lb_max %u formal_basalt_top_bounds/c:cp_li_near %u formal_basalt_top_bounds/c:cp_lm_gap %u formal_basalt_top_bounds/c:cp_lm3_near %u %d

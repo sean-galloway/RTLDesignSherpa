@@ -27,6 +27,12 @@ init
 
 [options]
 # --- unbounded results (begin) ---
+# 2026-12-15, basalt ISSUE-001 (the write claim, efca479a7): flat md5
+# 5b99456a, harness unchanged. The ten PROVE_TASKS groups (p_proto,
+# p_proto_exokay, p_t2, p_verr, p_t3, p_t5, p_dev, p_fence, p_memr,
+# p_park), one invocation, -j 2, shared host load ~50-60: all PASS, 2421 s
+# wall. prove_cold / covers not rerun (time-boxed; the cold groups were
+# already at their box before this change).
 # 2026-12-10, basalt TASK-006 closed: SPEC_EN 1 is the default, so the
 # committed flat is FSPEC 1 now (Makefile FSPEC ?= 1; "make prove FSPEC=0"
 # rebuilds a SPEC_EN 0 flat). f_spec_mode is anyconst over all four modes.
