@@ -694,8 +694,10 @@ controller is cycle-identical with the switch on.
   check, and the ISS_REG fub cells, which drive the slot alone, decode it).
 
 **What it does not cut.** The head records still take the fire as their late
-version select (one mux after the fire, as on c31), and the CAM -> head
-records rank is unchanged.
+version select (one mux after the fire, as on c31), the CAM -> head records
+rank is unchanged, and the insert's id compare -> sum -> adder into `r_tot`
+keeps its depth (only its late fire select left). The routes (MC-048) put
+the critical set in the head records' own formation after this stage.
 
 **Two variants, measured and dropped.**
 - *Records one issue behind, patched in front of the pick core.* The plane
