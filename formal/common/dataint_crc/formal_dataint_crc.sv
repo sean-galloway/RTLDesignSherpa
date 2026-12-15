@@ -25,9 +25,10 @@ module formal_dataint_crc #(
     logic [CRC_WIDTH-1:0] POLY;
     assign POLY = 8'h07;
 
-    // POLY_INIT = 0x00 for CRC-8
-    logic [CRC_WIDTH-1:0] POLY_INIT;
-    assign POLY_INIT = '0;
+    // POLY_INIT: any constant. It was tied to 0x00 (CRC-8), and a zero seed
+    // cannot tell "the accumulator starts at POLY_INIT" from "it starts at
+    // 0" -- the difference rtl/common BUG-014's fix has to preserve.
+    (* anyconst *) logic [CRC_WIDTH-1:0] POLY_INIT;
 
     // XOROUT = 0x00 for CRC-8
     logic [CRC_WIDTH-1:0] XOROUT;
@@ -114,6 +115,45 @@ module formal_dataint_crc #(
     end
 
     // =========================================================================
+    // Reference model: the accumulator as it was before rtl/common BUG-014,
+    // with POLY_INIT as its ASYNCHRONOUS reset value. The DUT now resets the
+    // register to 0 and applies the seed synchronously (r_seed_pending); the
+    // output must match this model on every cycle, from reset onward.
+    // =========================================================================
+    logic [CRC_WIDTH-1:0] f_ref_acc;
+    logic [CRC_WIDTH-1:0] f_ref_next;
+    logic [CRC_WIDTH-1:0] f_ref_crc;
+
+    // DATA_WIDTH = 8 here: one chunk, cascade_sel = 1, so the selected
+    // cascade output is stage 0 over the reference accumulator.
+    dataint_crc_xor_shift_cascade #(
+        .CRC_WIDTH(CRC_WIDTH)
+    ) f_ref_cascade (
+        .block_input (f_ref_acc),
+        .poly        (POLY),
+        .data_input  (data[7:0]),
+        .block_output(f_ref_next)
+    );
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)                 f_ref_acc <= POLY_INIT;
+        else if (load_crc_start)    f_ref_acc <= POLY_INIT;
+        else if (load_from_cascade) f_ref_acc <= f_ref_next;
+    end
+
+    // REFOUT = 0, XOROUT = 0 in this harness: the output stage is a copy.
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)              f_ref_crc <= '0;
+        else if (load_crc_start) f_ref_crc <= POLY_INIT;
+        else                     f_ref_crc <= f_ref_acc ^ XOROUT;
+    end
+
+    // The CRC output is cycle-identical to the async-seed reference.
+    always @(*) begin
+        ap_crc_matches_async_seed_ref: assert (crc == f_ref_crc);
+    end
+
+    // =========================================================================
     // Cover properties
     // =========================================================================
 
@@ -133,6 +173,14 @@ module formal_dataint_crc #(
     always @(posedge clk) begin
         if (f_past_valid > 0 && rst_n && $past(rst_n))
             cp_crc_changes: cover (crc != $past(crc));
+    end
+
+    // Cover: a nonzero seed reaches the output straight from reset, with no
+    // load_crc_start (the path BUG-014's fix re-implements)
+    always @(posedge clk) begin
+        if (f_past_valid > 1 && rst_n && $past(rst_n) && !$past(rst_n, 2)
+            && !$past(load_crc_start) && !$past(load_from_cascade))
+            cp_seed_from_reset: cover (crc == POLY_INIT && POLY_INIT != '0);
     end
 
     // Cover: load_from_cascade active
