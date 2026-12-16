@@ -21,12 +21,21 @@ $(MUT_FLAT): $(FLAT)
 	sed -E 's/(\|\| *)r_starved\b/\1 1'"'"'b0/' $< > $@
 	@if cmp -s $< $@; then echo "mutant: no r_starved term found in $<"; exit 1; fi
 
-TASKS := starve cover
+# The SERVE mutant: the same mutant with DA_STARVE (spliced, always in the
+# flat) turned into a cover, so the kill is the serve bound's own, not the
+# turn bound's (which fails first, at the shorter bound).
+SRV_MUT_FLAT := dir_adapt_srvmut_flat.v
+$(SRV_MUT_FLAT): $(MUT_FLAT)
+	sed -E 's/assert \(f_da_wait <=/cover (f_da_wait <=/' $< > $@
+	@if cmp -s $< $@; then echo "serve mutant: no DA_STARVE assert found in $<"; exit 1; fi
+
+TASKS := starve cover serve serve_cover serve_rp
 .PHONY: all mutant clean $(TASKS)
 all: $(TASKS) mutant
 $(TASKS): $(FLAT)
 	timeout 1260 sby -f dir_adapt.sby $@
-mutant: $(MUT_FLAT)
+mutant: $(MUT_FLAT) $(SRV_MUT_FLAT)
 	timeout 1260 sby -f dir_adapt.sby da_mutant
+	timeout 1260 sby -f dir_adapt.sby serve_mutant
 clean: flat-clean
-	rm -rf dir_adapt_starve dir_adapt_cover dir_adapt_da_mutant $(FLAT) $(MUT_FLAT)
+	rm -rf dir_adapt_starve dir_adapt_cover dir_adapt_da_mutant dir_adapt_serve dir_adapt_serve_cover dir_adapt_serve_mutant dir_adapt_serve_rp $(FLAT) $(MUT_FLAT) $(SRV_MUT_FLAT)

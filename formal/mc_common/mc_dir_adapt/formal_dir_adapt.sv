@@ -28,13 +28,18 @@
 // the switch -- the holding direction then keeps the bus for as long as it
 // stays productive, and DA_STARVE must fail.
 //
-// What DA_STARVE does NOT say: that the waiting side is then SERVED. The turn
-// can be undone the next cycle -- r_starved and r_stalled are registered from
-// counters that a turn clears, so for one cycle after a turn they still
-// describe the old hold and can turn the bus straight back (seen in the
-// counterexamples of a serve property tried on this harness, 2026-12-15;
-// memory-controllers ISSUE-018). A serve bound needs a DRAM-side model (open
-// rows, timers) this free-input harness does not have.
+// What DA_STARVE does NOT say: that the waiting side is then SERVED. That is
+// SERVE (`ifdef SERVE, tasks serve / serve_cover / serve_mutant, and serve_rp
+// with pumice's read-priority mode on): a DRAM-side model (below) and the
+// bound "a side with a column-ready head fires a column within
+// 2 x dir_starve + 12". It caught memory-controllers ISSUE-018: the DIR_ADAPT
+// flags (r_stalled / r_starved / r_own_blk) and the read-priority
+// r_wr_starved were registered from counters a turn (or a write fire) had
+// just cleared, so for one cycle they described the hold that had ended and
+// turned the bus straight back -- the waiting side was never served (fail
+// at step 31, both modes, on the unfixed RTL; each half of the fix reverted
+// fails its own task at step 31). SERVE leaves dir_wr_hi at 0 (the drain
+// term is ISSUE-020).
 //
 // YOSYS-COMPATIBLE FORM: the DUT pre-flattened by sv2v; immediate assertions.
 `timescale 1ns / 1ps
@@ -82,13 +87,31 @@ module formal_dir_adapt #(
     (* anyseq *) reg [5:0]                 dir_wr_lo;
     (* anyseq *) reg                       dir_close_excl;
 
+`ifdef SERVE_RP
+    // SERVE_RP: pumice's read-priority mode on (BP_RD_PRIO; WR_STARVE 512 /
+    // WR_BURST 128 scaled to the depth): the write-starvation flip, then the
+    // write hold capped at wr_burst columns
+    (* anyconst *) reg [11:0] f_wr_starve;
+    (* anyconst *) reg [7:0]  f_wr_burst;
+    always @(*) assume (f_wr_starve >= 12'd6 && f_wr_starve <= 12'd8 && f_wr_burst >= 8'd2 && f_wr_burst <= 8'd4);
+`endif
     // the static knobs (CSRs): constant per run, small enough for the depth
     (* anyconst *) reg [11:0] dir_starve;
     (* anyconst *) reg [7:0]  dir_idle, dir_t_rtw, dir_t_wtr, dir_batch_max;
     (* anyconst *) reg [3:0]  dir_close;
     always @(*) begin
+`ifdef SERVE
+        // SERVE: a starvation bound that covers a turn (the turn, the old
+        // side's leftover, the turnaround, the pick pipe) -- below it the
+        // two sides ping-pong with neither firing, whatever the switch does;
+        // the CSR resets to 512
+        assume (dir_starve >= 12'd6 && dir_starve <= 12'd8);
+`else
         assume (dir_starve >= 12'd1 && dir_starve <= 12'd4);
+`endif
+`ifndef SERVE
         assume (dir_idle   <= 8'd6);
+`endif
         assume (dir_t_rtw  <= 8'd4 && dir_t_wtr <= 8'd4);
         assume (dir_batch_max == 8'd0);          // granite: no batch cap
     end
@@ -149,7 +172,11 @@ module formal_dir_adapt #(
         .bank_act_ready_la_i(act_la), .bank_rdwr_ready_la_i(rdwr_la), .bank_pre_ready_la_i(pre_la), .bank_row_active_i(row_active),
         .tfaw_ok_i(tfaw_ok), .trrd_ok_i(trrd_ok), .twtr_ok_i(twtr_ok), .trtw_ok_i(trtw_ok),
         .t_ccd_i(t_ccd), .t_rcd_i(t_rcd), .t_rp_i(t_rp), .t_wr_i(t_wr), .t_rtp_i(t_rtp), .dir_batch_max_i(dir_batch_max),
+`ifdef SERVE_RP
+        .rd_prio_en_i(1'b1), .wr_starve_i(f_wr_starve), .wr_burst_i(f_wr_burst),
+`else
         .rd_prio_en_i(1'b0), .wr_starve_i(12'd512), .wr_burst_i(8'd128),
+`endif
         .evt_act_o(evt_act), .evt_rd_o(evt_rd), .evt_wr_o(evt_wr), .evt_pre_o(evt_pre), .evt_ap_o(evt_ap),
         .evt_rank_o(evt_rank), .evt_bank_o(evt_bank), .evt_row_o(evt_row),
         .cmd_valid_o(cmd_valid), .cmd_timeout_pre_o(cmd_timeout_pre), .cmd_ready_i(cmd_ready), .cmd_op_o(cmd_op),
@@ -159,6 +186,137 @@ module formal_dir_adapt #(
         .stall_actlimit_o(), .stall_banktimer_o(), .stall_noreq_o(), .stall_zq_o(),
         .dbg_dir_flip_o(dir_flip), .dbg_dir_o(dir), .dbg_dir_cause_o(dir_cause), .dbg_dir_batch_o(dir_batch)
     );
+
+`ifdef SERVE
+    // ======================================================================
+    // SERVE (memory-controllers ISSUE-018): a minimal DRAM-side model, so a
+    // serve bound is not confounded by a free row image. Every input the
+    // free harness leaves to the solver that decides whether a column can
+    // fire is tied to the core's own commands:
+    //   * row image: f_open[b], opened by the core's ACT (main or row lane),
+    //     closed by its PRE / auto-precharge (main or row lane). One row per
+    //     bank (every queued record targets it): a record is a hit exactly
+    //     when the bank was open the cycle before -- the store classifies at
+    //     its edge against the REGISTERED image (mc_head_rec_t.hit);
+    //     bank_row_active_i is the live image.
+    //   * turnarounds: tRTW / tWTR as counters from the core's own column
+    //     fires (K_RTW / K_WTR, anyconst 1..4), and the CSR estimates the
+    //     switch reads (dir_t_rtw / dir_t_wtr) equal to them;
+    //   * every other timer, the sinks and the command port ready; no
+    //     refresh, ZQ, maintenance, init or timeout close; no same-id gate;
+    //   * a head record stays (same slot) until its own column fires -- a
+    //     record leaves the store only by being served.
+    // The idle threshold covers a turn into a closed bank (PRE / ACT, then
+    // the column through the pick pipe): dir_idle 6..8 (the CSR resets to
+    // 32; the board tRTW floor is near 21). Below it the new side is
+    // declared stalled before its first column can fire -- the policy
+    // working as specified, not a serve failure.
+    (* anyconst *) reg [2:0] K_RTW, K_WTR;
+    // the static CSRs the free harness leaves anyseq are constant here; the
+    // DRAM timings small (tCCD 1..2: a free tCCD holds every column off)
+    (* anyconst *) reg [7:0] K_CCD, K_RCD, K_RP, K_WR, K_RTP;
+    (* anyconst *) reg [1:0] K_PP;
+    (* anyconst *) reg       K_DUAL, K_APM, K_APC, K_EXCL;
+    reg [NUM_BANKS-1:0] f_open, f_open_q;
+    reg [3:0]           f_rd_since, f_wr_since;
+    integer m0, m1, m2, m3;
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_open <= '0; f_open_q <= '0;
+            f_rd_since <= 4'hF; f_wr_since <= 4'hF;
+        end else begin
+            f_open_q <= f_open;
+            for (m0 = 0; m0 < NUM_BANKS; m0 = m0 + 1) begin
+                if ((evt_act && (evt_bank == m0)) || (row2_act && (row2_bank == m0)))
+                    f_open[m0] <= 1'b1;
+                else if (((evt_pre || evt_ap) && (evt_bank == m0)) || (row2_pre && (row2_bank == m0)))
+                    f_open[m0] <= 1'b0;
+            end
+            f_rd_since <= evt_rd ? 4'd1 : ((f_rd_since != 4'hF) ? f_rd_since + 4'd1 : f_rd_since);
+            f_wr_since <= evt_wr ? 4'd1 : ((f_wr_since != 4'hF) ? f_wr_since + 4'd1 : f_wr_since);
+        end
+    end
+    always @(*) begin
+        assume (K_RTW >= 3'd1 && K_RTW <= 3'd4 && K_WTR >= 3'd1 && K_WTR <= 3'd4);
+        assume (dir_t_rtw == {5'd0, K_RTW} && dir_t_wtr == {5'd0, K_WTR});
+        assume (dir_idle >= 8'd6 && dir_idle <= 8'd8);
+        assume (K_CCD >= 8'd1 && K_CCD <= 8'd2 && K_RCD <= 8'd4 && K_RP <= 8'd4 && K_WR <= 8'd4 && K_RTP <= 8'd4);
+        assume (t_ccd == K_CCD && t_rcd == K_RCD && t_rp == K_RP && t_wr == K_WR && t_rtp == K_RTP);
+        assume (page_policy == K_PP && dual_issue_en == K_DUAL && ap_mode_en == K_APM
+                && ap_conflict_only == K_APC && dir_close_excl == K_EXCL);
+        assume (row_active == f_open);
+        assume (trtw_ok == (f_rd_since >= {1'b0, K_RTW}));
+        assume (twtr_ok == (f_wr_since >= {1'b0, K_WTR}));
+        assume (act_rdy == '1 && rdwr_rdy == '1 && pre_rdy == '1);
+        assume (act_la  == '1 && rdwr_la  == '1 && pre_la  == '1);
+        assume (tfaw_ok && trrd_ok && cmd_ready && rd_issue_ready && wr_commit_ready_now);
+        assume (!refresh_req && !refresh_drain && !zq_req && !maint_req && !maint_busy && !rd_ret_busy);
+        assume (init_done && !init_cmd_valid && !timeout_pre_req);
+        for (m1 = 0; m1 < NUM_BANKS; m1 = m1 + 1) begin
+            // gated / gsoon (bits 3 / 0) clear; hit (bit 4) from the image
+            assume (!wr_head [m1*RECW+3] && !wr_head [m1*RECW+0] && !rd_head [m1*RECW+3] && !rd_head [m1*RECW+0]);
+            assume (!wr_head2[m1*RECW+3] && !wr_head2[m1*RECW+0] && !rd_head2[m1*RECW+3] && !rd_head2[m1*RECW+0]);
+            assume (!wr_lu   [m1*RECW+3] && !wr_lu   [m1*RECW+0] && !rd_lu   [m1*RECW+3] && !rd_lu   [m1*RECW+0]);
+            assume (wr_head [m1*RECW+4] == (wr_head [m1*RECW+RECW-1] && f_open_q[m1]));
+            assume (rd_head [m1*RECW+4] == (rd_head [m1*RECW+RECW-1] && f_open_q[m1]));
+            assume (wr_head2[m1*RECW+4] == (wr_head2[m1*RECW+RECW-1] && f_open_q[m1]));
+            assume (rd_head2[m1*RECW+4] == (rd_head2[m1*RECW+RECW-1] && f_open_q[m1]));
+            assume (wr_lu   [m1*RECW+4] == (wr_lu   [m1*RECW+RECW-1] && f_open_q[m1]));
+            assume (rd_lu   [m1*RECW+4] == (rd_lu   [m1*RECW+RECW-1] && f_open_q[m1]));
+        end
+    end
+    // a head record leaves only by its own column (vld and slot, bits 16..8)
+    reg [NUM_BANKS*RECW-1:0] f_wr_head_q, f_rd_head_q;
+    reg                      f_evt_rd_q, f_evt_wr_q;
+    reg [BKW-1:0]            f_evt_bank_q;
+    reg                      f_srv_pv = 1'b0;
+    always @(posedge clk) begin
+        f_wr_head_q <= wr_head; f_rd_head_q <= rd_head;
+        f_evt_rd_q  <= evt_rd;  f_evt_wr_q  <= evt_wr; f_evt_bank_q <= evt_bank;
+        f_srv_pv    <= rst_n;
+    end
+    always @(*) if (f_srv_pv && rst_n)
+        for (m2 = 0; m2 < NUM_BANKS; m2 = m2 + 1) begin
+            if (f_wr_head_q[m2*RECW+RECW-1] && !(f_evt_wr_q && (f_evt_bank_q == m2)))
+                assume (wr_head[m2*RECW+8 +: 9] == f_wr_head_q[m2*RECW+8 +: 9]);
+            if (f_rd_head_q[m2*RECW+RECW-1] && !(f_evt_rd_q && (f_evt_bank_q == m2)))
+                assume (rd_head[m2*RECW+8 +: 9] == f_rd_head_q[m2*RECW+8 +: 9]);
+        end
+
+    // SERVE: a side with a column-ready head (valid, a hit) in every cycle
+    // fires a column within 2 x dir_starve + SRV_SLACK cycles: the rest of
+    // its own window (the policy may end it with the other side starved,
+    // before the pick pipe reaches the side's column -- a leftover of the
+    // other side can close its row), the other side's window (ended by this
+    // side's starvation term: DA_STARVE), then its own window's first
+    // column. f_srv_*: cycles a side has had a column-ready head with none
+    // of its columns fired.
+    localparam int SRV_SLACK = 12;
+    reg   f_rd_rdy, f_wr_rdy;
+    always @(*) begin
+        f_rd_rdy = 1'b0; f_wr_rdy = 1'b0;
+        for (m3 = 0; m3 < NUM_BANKS; m3 = m3 + 1) begin
+            if (rd_head[m3*RECW+RECW-1] && rd_head[m3*RECW+4]) f_rd_rdy = 1'b1;
+            if (wr_head[m3*RECW+RECW-1] && wr_head[m3*RECW+4]) f_wr_rdy = 1'b1;
+        end
+    end
+    reg [7:0] f_srv_rd, f_srv_wr;
+    always @(posedge clk) begin
+        if (!rst_n)                  f_srv_rd <= 8'd0;
+        else if (evt_rd || !f_rd_rdy) f_srv_rd <= 8'd0;
+        else if (f_srv_rd != 8'hFF)  f_srv_rd <= f_srv_rd + 8'd1;
+        if (!rst_n)                  f_srv_wr <= 8'd0;
+        else if (evt_wr || !f_wr_rdy) f_srv_wr <= 8'd0;
+        else if (f_srv_wr != 8'hFF)  f_srv_wr <= f_srv_wr + 8'd1;
+    end
+    always @(posedge clk) if (rst_n && f_srv_pv) begin
+        a_serve_rd: assert (f_srv_rd <= 8'(2 * dir_starve) + 8'(SRV_SLACK));
+        a_serve_wr: assert (f_srv_wr <= 8'(2 * dir_starve) + 8'(SRV_SLACK));
+        // non-vacuity: a side waits out the starvation bound and is served
+        c_serve_wr: cover (evt_wr && (f_srv_wr >= 8'(dir_starve)));
+        c_serve_rd: cover (evt_rd && (f_srv_rd >= 8'(dir_starve)));
+    end
+`endif
 
     reg [7:0] f_past_valid = 0;
     always @(posedge clk) f_past_valid <= f_past_valid + (f_past_valid < 8'hFF);

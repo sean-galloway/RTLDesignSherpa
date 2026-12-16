@@ -2181,7 +2181,16 @@ module mc_cmd_arb_bank
                 r_wr_wait    <= '0;
                 r_wr_starved <= 1'b0;
             end else begin
-                r_wr_starved <= rd_prio_en_i && (wr_starve_i != 12'd0) && (r_wr_wait >= wr_starve_i);
+                // the compare on the counter's NEXT value: a write column
+                // fire (or no write queued) clears r_wr_wait at this edge,
+                // so the flag clears with it. Loaded from the old count it
+                // said "starved" for one cycle after the writes were served:
+                // a leftover write right after a DIR_ADAPT starvation turn
+                // to the reads, and the rp branch below turned the bus
+                // straight back to the writes (memory-controllers ISSUE-018;
+                // formal mc_dir_adapt SERVE_RP)
+                r_wr_starved <= rd_prio_en_i && (wr_starve_i != 12'd0) && (r_wr_wait >= wr_starve_i)
+                                && !(w_col_fire_now && w_sel_is_wr) && w_wr_queued;
                 if (w_col_fire_now && w_sel_is_wr)  r_wr_wait <= '0;
                 else if (!w_wr_queued)              r_wr_wait <= '0;
                 else if (r_wr_wait != 12'hFFF)      r_wr_wait <= r_wr_wait + 12'd1;
@@ -2197,7 +2206,7 @@ module mc_cmd_arb_bank
     generate if (DIR_ADAPT) begin : g_dir_adapt
         logic       w_rd_live, w_wr_live, w_cur_live, w_oth_live;
         logic [5:0] w_wr_depth;
-        logic [7:0] w_turn, w_thr;
+        logic [7:0] w_turn, w_thr, w_turn_new, w_thr_new;
         logic [7:0]  r_cur_idle;
         logic [11:0] r_oth_wait;
         logic        r_stalled, r_starved, r_drain, r_own_blk;
@@ -2214,6 +2223,10 @@ module mc_cmd_arb_bank
             // cheaper to wait out
             w_turn = r_dir ? dir_t_wtr_i : dir_t_rtw_i;
             w_thr  = (dir_idle_i > w_turn) ? dir_idle_i : w_turn;
+            // ... and the threshold the direction a turn hands the bus to
+            // will hold (static CSRs only)
+            w_turn_new = r_dir ? dir_t_rtw_i : dir_t_wtr_i;
+            w_thr_new  = (dir_idle_i > w_turn_new) ? dir_idle_i : w_turn_new;
         end
         `ALWAYS_FF_RST(aclk, aresetn,
             if (`RST_ASSERTED(aresetn)) begin
@@ -2227,9 +2240,26 @@ module mc_cmd_arb_bank
                     || (w_col_fire_now && (w_sel_is_wr != r_dir)))
                                                          r_oth_wait <= '0;
                 else if (r_oth_wait != 12'hFFF)          r_oth_wait <= r_oth_wait + 12'd1;
-                r_stalled <= (r_cur_idle >= w_thr);
-                r_own_blk <= (r_cur_idle >= 8'(dir_close_i));
-                r_starved <= (dir_starve_i != 12'd0) && (r_oth_wait >= dir_starve_i);
+                // The three flags are the counters' compares one cycle late.
+                // A turn clears the counters, so at the turn the flags take
+                // the compare on the CLEARED counter (0) under the new
+                // direction's threshold. Loaded from the old counters they
+                // described the hold that just ended for one cycle, read
+                // against the new direction: with the old side still
+                // requesting a column, w_adapt_go turned the bus straight
+                // back before the new side's column could fire, every
+                // dir_starve + 2 cycles, and the waiting side was never
+                // served (memory-controllers ISSUE-018; formal
+                // mc_dir_adapt SERVE).
+                if (w_dir_nxt != r_dir) begin
+                    r_stalled <= (w_thr_new == 8'd0);
+                    r_own_blk <= (dir_close_i == 4'd0);
+                    r_starved <= 1'b0;
+                end else begin
+                    r_stalled <= (r_cur_idle >= w_thr);
+                    r_own_blk <= (r_cur_idle >= 8'(dir_close_i));
+                    r_starved <= (dir_starve_i != 12'd0) && (r_oth_wait >= dir_starve_i);
+                end
                 if ((dir_wr_hi_i == 6'd0) || (w_wr_depth <= dir_wr_lo_i)) r_drain <= 1'b0;
                 else if (w_wr_depth >= dir_wr_hi_i)                       r_drain <= 1'b1;
             end
@@ -2621,13 +2651,20 @@ module mc_cmd_arb_bank
     assign dbg_dir_batch_o = r_dir_end_batch;
 
     // ---- REC_LOCK (MC-043 hop bubble): the decode's "row just opened" term ----
+    // The bank index is an UNSIGNED variable (memory-controllers BUG-013): a
+    // size cast keeps its operand's signedness, so BKW'(p >> 1) on the int p
+    // was negative for the upper half of the banks -- out of range. Verilator
+    // indexed with the bit pattern; Vivado took the LRM's 0 (Synth 8-324), so
+    // the term was dead on the FPGA for those banks while live in sim.
     always_comb
-        for (int p = 0; p < NPAIR; p++)
+        for (int p = 0; p < NPAIR; p++) begin
+            automatic logic [BKW-1:0] pb = BKW'(p >> 1);   // the pair's bank
             w_hit_dec[p] = w_hit[p]
                         || (REC_LOCK && r_req[p] && (r_cls[p] == CL_ACT) && w_cand[p].vld
                             && (w_cand[p].slot == r_rslot[p])
-                            && bank_row_active_i[RK0][BKW'(p >> 1)] && !r_bank_act_q[BKW'(p >> 1)]
-                            && (r_act_wr[BKW'(p >> 1)] == p[0]));
+                            && bank_row_active_i[RK0][pb] && !r_bank_act_q[pb]
+                            && (r_act_wr[pb] == p[0]));
+        end
     // r_act_wr (declared with r_bank_act_q): the direction of the bank's
     // last ACT (main lane or row lane); the decode term above only trusts an
     // ACT of the pair's own direction (an ACT for the other direction's row

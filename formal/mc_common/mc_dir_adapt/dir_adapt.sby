@@ -2,6 +2,10 @@
 starve
 cover
 da_mutant
+serve
+serve_cover
+serve_mutant
+serve_rp
 
 [options]
 # BMC from reset (starve to depth 40, 38 s): dir_starve <= 4, so a waiting side's whole bound and the
@@ -13,6 +17,18 @@ cover: depth 24
 # the mutant must FAIL (a counterexample is the expected result)
 da_mutant: mode bmc
 da_mutant: depth 24
+# SERVE (memory-controllers ISSUE-018): the harness's DRAM-side model and the
+# serve bound (formal_dir_adapt.sv, `ifdef SERVE); dir_starve 6..8, so the
+# bound (2 x dir_starve + 12, at most 28) and a starvation round past it fit.
+serve: mode bmc
+serve: depth 40
+serve_cover: mode cover
+serve_cover: depth 24
+serve_mutant: mode bmc
+serve_mutant: depth 40
+# SERVE_RP: the same with pumice's read-priority mode on
+serve_rp: mode bmc
+serve_rp: depth 40
 
 [engines]
 smtbmc bitwuzla
@@ -21,7 +37,17 @@ smtbmc bitwuzla
 starve: read_verilog -formal dir_adapt_flat.v
 cover: read_verilog -formal dir_adapt_flat.v
 da_mutant: read_verilog -formal dir_adapt_mut_flat.v
-read -formal -sv formal_dir_adapt.sv
+serve: read_verilog -formal dir_adapt_flat.v
+serve_cover: read_verilog -formal dir_adapt_flat.v
+serve_mutant: read_verilog -formal dir_adapt_srvmut_flat.v
+starve: read -formal -sv formal_dir_adapt.sv
+cover: read -formal -sv formal_dir_adapt.sv
+da_mutant: read -formal -sv formal_dir_adapt.sv
+serve: read -formal -sv -DSERVE formal_dir_adapt.sv
+serve_cover: read -formal -sv -DSERVE formal_dir_adapt.sv
+serve_mutant: read -formal -sv -DSERVE formal_dir_adapt.sv
+serve_rp: read_verilog -formal dir_adapt_flat.v
+serve_rp: read -formal -sv -DSERVE -DSERVE_RP formal_dir_adapt.sv
 prep -top formal_dir_adapt
 
 [files]
@@ -29,3 +55,7 @@ formal_dir_adapt.sv
 starve: dir_adapt_flat.v
 cover: dir_adapt_flat.v
 da_mutant: dir_adapt_mut_flat.v
+serve: dir_adapt_flat.v
+serve_cover: dir_adapt_flat.v
+serve_mutant: dir_adapt_srvmut_flat.v
+serve_rp: dir_adapt_flat.v
