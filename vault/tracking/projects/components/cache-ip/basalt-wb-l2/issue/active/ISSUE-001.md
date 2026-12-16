@@ -364,3 +364,13 @@ sby.
     victim waits 1 per walk.
   - Mutant (w_wpw = 0): the gate cell fails, 2 walks lose the entry to a
     read (vrounds 2, vlost 1).
+- Sim: basalt FULL 406/406; rigs Genesys2 basalt 7/7, Genesys2 ref 30/30,
+  NexysA7 basalt 3/3, all from clean. Committed b0580ca47.
+- Board (Genesys2, results/issue001w_2026-12-16):
+  - basalt t5v8: WNS +0.705 / WHS +0.050 ns; basalt_top 10,006 LUT / 6,350
+    FF (no new flops).
+  - A-B-A against task007b: 0 failed rows, 0 mismatched beats. Neutral:
+    worst seq row +0.62% in both new runs.
+  - onyxl2: WNS +0.331 ns. 585 cells, CRCs identical to b2 and b14, and
+    cycle-identical to b2.
+- Next: W_ARR formal, with the harness updated for the walking claim.
