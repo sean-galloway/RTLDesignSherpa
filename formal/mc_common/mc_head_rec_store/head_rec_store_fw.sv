@@ -75,7 +75,7 @@ module head_rec_store_fw
         .sch_age_exceed_i('0),
         .bank_row_active_i(ract_i), .bank_open_row_i(orow_i),
         .ev_i(w_ev), .blk_i('0), .blk_act_i(1'b0), .blk_chg_i(1'b0),
-        .head_o(w_h), .head2_o(w_h2), .lu_o(w_lu), .cnt_o(w_cnt)
+        .head_o(w_h), .head2_o(w_h2), .lu_o(w_lu), .cnt_o(w_cnt), .iss_oh_o()
     );
 
     always_comb

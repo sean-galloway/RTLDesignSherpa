@@ -214,7 +214,7 @@ module mc_rec_head_records_tb_top
         .sch_colok_nx_i(w_rd_colok_nx), .sch_gsoon_nx_i(w_rd_gsoon_nx),
         .ins_gated_i(w_rd_ins_gated), .sch_colok_iss_i(w_rd_colok_iss),
         .sch_gsoon_iss_i(w_rd_gsoon_iss), .ins_gated_iss_i(w_rd_ins_gated_iss),
-        .head_o(w_rh), .head2_o(w_rh2), .lu_o(w_rlu), .cnt_o()
+        .head_o(w_rh), .head2_o(w_rh2), .lu_o(w_rlu), .cnt_o(), .iss_oh_o()
     );
     mc_bank_head_records #(
         .NUM_ENTRIES(NUM_ENTRIES), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH),
@@ -230,7 +230,7 @@ module mc_rec_head_records_tb_top
         .ins_left_i('0),
         .iss_i(commit_valid && commit_ready_now), .sch_drop_i(wr_drop),
         .sch_colok_nx_i('1), .sch_gsoon_nx_i('0), .ins_gated_i(1'b0),
-        .head_o(w_wh), .head2_o(w_wh2), .lu_o(w_wlu), .cnt_o()
+        .head_o(w_wh), .head2_o(w_wh2), .lu_o(w_wlu), .cnt_o(), .iss_oh_o()
     );
 
     always_comb begin

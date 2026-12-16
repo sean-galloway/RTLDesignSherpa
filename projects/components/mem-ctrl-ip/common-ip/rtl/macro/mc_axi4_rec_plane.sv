@@ -115,6 +115,18 @@ module mc_axi4_rec_plane
     // the combinational path in the netlist. 0 = the MC-043 plane, wire for
     // wire.
     parameter bit RD_ISS_PIPE    = 1'b0,
+    // HR_ISS_OH / HR_GS_REG (memory-controllers MC-049, design
+    // common-ip/docs/mc_record_store.md section 14): stages inside the head
+    // records' formation (mc_bank_head_records ISS_OH_REG / GS_HIT_REG).
+    // HR_ISS_OH: the issuing entry from registered per-entry head / lane
+    // flags (exact, cycle-identical; needs ISS_FROM_BANK). HR_GS_REG: the
+    // gate-soon hint's row-hit guard on a registered hit (a hint only).
+    parameter bit HR_ISS_OH      = 1'b1,
+    parameter bit HR_GS_REG      = 1'b1,
+    // HR_INS_TOT (MC-049): the read CAM's same-id total as r_ahead + r_left
+    // from flops (mc_rec_rd_cam TOT_SPLIT): the insert's add leaves the path
+    // after its youngest-record select. Exact.
+    parameter bit HR_INS_TOT     = 1'b1,
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
     parameter int AW   = AXI_ADDR_WIDTH,
@@ -535,6 +547,7 @@ module mc_axi4_rec_plane
     logic [NUM_ENTRIES-1:0]     w_rd_colok_nx, w_rd_gsoon_nx, w_rd_colok_iss, w_rd_gsoon_iss;
     logic                       w_rd_ins_gated, w_rd_ins_gated_iss;
     logic [NUM_ENTRIES-1:0]     w_rd_iss_oh;
+    logic [NUM_ENTRIES-1:0]     w_rd_iss_oh_hr;   // HR_ISS_OH: u_rd_heads' own
     logic [NUM_ENTRIES*LW-1:0]  w_wr_left, w_rd_left;
     logic [NUM_ENTRIES-1:0]     w_wr_lgt1, w_wr_lgt2, w_wr_lgt3;   // write CAM left > 1/2/3 flops
     logic [NUM_ENTRIES-1:0]     w_rd_col_ok;
@@ -717,7 +730,8 @@ module mc_axi4_rec_plane
         .LW                 (LW),
         .ISS_OH             (ISS_FROM_BANK),
         .HAS_MLAST          (AGG_DEPTH > 0),
-        .ISS_REG            (RD_ISS_PIPE)
+        .ISS_REG            (RD_ISS_PIPE),
+        .TOT_SPLIT          (HR_INS_TOT)
     ) u_rd_cam (
         .aclk            (aclk),
         .aresetn         (aresetn),
@@ -836,7 +850,8 @@ module mc_axi4_rec_plane
                                         && !(rd_head_o[bk].vld && ((rd_head_o[bk].hit && !rd_head_o[bk].gated)
                                                                    || rd_head_o[bk].age_exceed));
             automatic mc_head_rec_t   c  = ls ? rd_lu_o[MC_LU_ROW_HIT][bk] : rd_head_o[bk];
-            w_rd_iss_oh[i] = (bk == iss_bank_i) && c.vld && (c.slot == MC_HEAD_SLOT_W'(i));
+            w_rd_iss_oh[i] = (HR_ISS_OH && ISS_FROM_BANK) ? w_rd_iss_oh_hr[i]
+                           : ((bk == iss_bank_i) && c.vld && (c.slot == MC_HEAD_SLOT_W'(i)));
         end
 `ifndef SYNTHESIS
 `ifndef FORMAL
@@ -862,7 +877,8 @@ module mc_axi4_rec_plane
         .RECORD      (1'b1),
         .LEFT_W      (LW),
         .LEFT_FLAGS  (1'b1),
-        .ISS_FROM_BANK(ISS_FROM_BANK)
+        .ISS_FROM_BANK(ISS_FROM_BANK),
+        .ISS_OH_REG  (HR_ISS_OH && ISS_FROM_BANK)
     ) u_wr_heads (
         .clk              (aclk),
         .rst_n            (aresetn),
@@ -918,7 +934,8 @@ module mc_axi4_rec_plane
         .head_o           (wr_head_o),
         .head2_o          (wr_head2_o),
         .lu_o             (wr_lu_o),
-        .cnt_o            (wr_bank_cnt_o)
+        .cnt_o            (wr_bank_cnt_o),
+        .iss_oh_o         ()
     );
 
     mc_bank_head_records #(
@@ -930,7 +947,9 @@ module mc_axi4_rec_plane
         .BANK_CNT    (BANK_CNT),
         .RECORD      (1'b1),
         .LEFT_W      (LW),
-        .ISS_FROM_BANK(ISS_FROM_BANK)
+        .ISS_FROM_BANK(ISS_FROM_BANK),
+        .ISS_OH_REG  (HR_ISS_OH && ISS_FROM_BANK),
+        .GS_HIT_REG  (HR_GS_REG)
     ) u_rd_heads (
         .clk              (aclk),
         .rst_n            (aresetn),
@@ -971,7 +990,8 @@ module mc_axi4_rec_plane
         .head_o           (rd_head_o),
         .head2_o          (rd_head2_o),
         .lu_o             (rd_lu_o),
-        .cnt_o            (rd_bank_cnt_o)
+        .cnt_o            (rd_bank_cnt_o),
+        .iss_oh_o         (w_rd_iss_oh_hr)
     );
 
     // ======================================================================

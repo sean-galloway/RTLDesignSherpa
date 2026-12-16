@@ -233,7 +233,7 @@ module mc_rec_pick_tb_top
         .sch_gp1_nx_i(w_rd_gp1_nx), .sch_gp2_nx_i(w_rd_gp2_nx), .sch_gp1_iss_i(w_rd_gp1_iss),
         .sch_gp2_iss_i(w_rd_gp2_iss), .sch_pred_oh_i(w_rd_pred_oh), .sch_pred2_oh_i(w_rd_pred2_oh),
         .iss_bank_i(w_cand_bank),
-        .head_o(w_rh), .head2_o(w_rh2), .lu_o(w_rlu), .cnt_o()
+        .head_o(w_rh), .head2_o(w_rh2), .lu_o(w_rlu), .cnt_o(), .iss_oh_o()
     );
     mc_bank_head_records #(
         .NUM_ENTRIES(NUM_ENTRIES), .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH),
@@ -249,7 +249,7 @@ module mc_rec_pick_tb_top
         .ins_left_i('0),
         .iss_i(w_wr_cm_valid && w_wr_cm_ready_now), .sch_drop_i(w_wr_drop), .iss_bank_i(w_cand_bank),
         .sch_colok_nx_i('1), .sch_gsoon_nx_i('0), .ins_gated_i(1'b0),
-        .head_o(w_wh), .head2_o(w_wh2), .lu_o(w_wlu), .cnt_o()
+        .head_o(w_wh), .head2_o(w_wh2), .lu_o(w_wlu), .cnt_o(), .iss_oh_o()
     );
 
     // ------------------------------------------------------------- timers

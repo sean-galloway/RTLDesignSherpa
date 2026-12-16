@@ -20,7 +20,8 @@ module rec_rd_cam_fw
     parameter int PTRW   = $clog2(N),
     parameter int BKW    = $clog2(NB),
     parameter int BCW    = (BPB > 1) ? $clog2(BPB) : 1,
-    parameter int LW     = 8          // shipping width: $clog2(REC_MAX_BURSTS 255 + 1) (MC-043 width ruling)
+    parameter int LW     = 8,         // shipping width: $clog2(REC_MAX_BURSTS 255 + 1) (MC-043 width ruling)
+    parameter bit TOT_SPLIT = 1'b0    // MC-049: the same-id total as r_ahead + r_left
 ) (
     input  logic            aclk,
     input  logic            aresetn,
@@ -70,7 +71,7 @@ module rec_rd_cam_fw
     mc_rec_rd_cam #(
         .NUM_ENTRIES(N), .NUM_BANKS(NB), .ROW_WIDTH(RW), .COL_WIDTH(CW),
         .AXI_ID_WIDTH(IW), .AGE_WIDTH(4), .AXI_BEATS_PER_BURST(BPB), .COL_STRIDE(STRIDE),
-        .LW(LW)
+        .LW(LW), .TOT_SPLIT(TOT_SPLIT)
     ) u_cam (
         .aclk(aclk), .aresetn(aresetn),
         .ins_valid_i(ins_valid), .ins_ready_o(ins_ready), .ins_rec_i(rec),

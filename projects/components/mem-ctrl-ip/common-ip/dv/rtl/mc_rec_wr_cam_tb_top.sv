@@ -244,7 +244,8 @@ module mc_rec_wr_cam_tb_top
         .head_o           (w_head),
         .head2_o          (w_head2),
         .lu_o             (w_lu),
-        .cnt_o            (w_cnt)
+        .cnt_o            (w_cnt),
+        .iss_oh_o         ()
     );
 
     always_comb

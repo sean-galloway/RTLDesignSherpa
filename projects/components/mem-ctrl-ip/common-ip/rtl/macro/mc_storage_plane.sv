@@ -405,7 +405,8 @@ module mc_storage_plane #(
         .head_o           (wr_head_o),
         .head2_o          (wr_head2_o),
         .lu_o             (wr_lu_o),
-        .cnt_o            (wr_bank_cnt_o)
+        .cnt_o            (wr_bank_cnt_o),
+        .iss_oh_o         ()
     );
 
     mc_bank_head_records #(
@@ -435,7 +436,8 @@ module mc_storage_plane #(
         .head_o           (rd_head_o),
         .head2_o          (rd_head2_o),
         .lu_o             (rd_lu_o),
-        .cnt_o            (rd_bank_cnt_o)
+        .cnt_o            (rd_bank_cnt_o),
+        .iss_oh_o         ()
     );
 
     assign busy_o = w_wrc_busy || w_rdc_busy;

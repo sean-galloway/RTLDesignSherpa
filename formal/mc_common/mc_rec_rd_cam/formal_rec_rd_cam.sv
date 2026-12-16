@@ -35,7 +35,11 @@ module formal_rec_rd_cam #(
     parameter int PTRW   = 2,
     parameter int BKW    = 1,
     parameter int BCW    = 1,
-    parameter int LW     = 8   // shipping width (REC_MAX_BURSTS 255)
+    parameter int LW     = 8,  // shipping width (REC_MAX_BURSTS 255)
+    // MC-049: the CAM's TOT_SPLIT form (task prove_ts). AHEAD_EXACT then
+    // proves the insert's ahead from r_ahead + r_left; TOT_EXACT keeps
+    // proving the stored r_tot (still maintained, unread) equals that sum
+    parameter bit TOT_SPLIT = 1'b0
 ) (
     input logic aclk,
     input logic aresetn
@@ -63,7 +67,8 @@ module formal_rec_rd_cam #(
     wire w_iss_v = f_iss && sch_col_ok[f_slot];   // the scheduler issues a column candidate
 
     rec_rd_cam_fw #(
-        .N(N), .NB(NB), .RW(RW), .CW(CW), .IW(IW), .BPB(BPB), .STRIDE(STRIDE)
+        .N(N), .NB(NB), .RW(RW), .CW(CW), .IW(IW), .BPB(BPB), .STRIDE(STRIDE),
+        .TOT_SPLIT(TOT_SPLIT)
     ) dut (
         .aclk(aclk), .aresetn(aresetn),
         .ins_valid(f_ins), .ins_ready(ins_ready), .ins_bank(f_bank), .ins_row(f_row),

@@ -1,24 +1,33 @@
 [tasks]
 prove
 bmc
+prove_ts
+bmc_ts
 cover
 
 [options]
 prove: mode prove
+prove_ts: mode prove
 # bounded twin of prove: names the failing assertion on a mutant
 bmc: mode bmc
 bmc: depth 16
+bmc_ts: mode bmc
+bmc_ts: depth 16
 cover: mode cover
 cover: depth 20
 
 [engines]
 prove: abc pdr
+prove_ts: abc pdr
 bmc: smtbmc bitwuzla
+bmc_ts: smtbmc bitwuzla
 cover: smtbmc bitwuzla
 
 [script]
 read_verilog -formal rec_rd_cam_flat.v
 read -formal -sv formal_rec_rd_cam.sv
+prove_ts: chparam -set TOT_SPLIT 1 formal_rec_rd_cam
+bmc_ts: chparam -set TOT_SPLIT 1 formal_rec_rd_cam
 prep -top formal_rec_rd_cam
 
 [files]

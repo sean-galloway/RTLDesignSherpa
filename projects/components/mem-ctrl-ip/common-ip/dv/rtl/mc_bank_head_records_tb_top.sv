@@ -79,7 +79,8 @@ module mc_bank_head_records_tb_top
         .head_o           (w_head),
         .head2_o          (w_head2),
         .lu_o             (w_lu),
-        .cnt_o            ()
+        .cnt_o            (),
+        .iss_oh_o         ()
     );
 
     always_comb begin

@@ -168,6 +168,24 @@ module mc_bank_head_records
     // a store whose issues are the BANK_PICK core's (REC_LOCK on an exact
     // store); a bench that issues any entry keeps 0.
     parameter bit ISS_FROM_BANK   = 1'b0,
+    // ISS_OH_REG (RECORD + ISS_FROM_BANK, memory-controllers MC-049): the
+    // issuing entry is decoded from two REGISTERED per-entry flags loaded
+    // with the records -- r_hoh[i] "entry i is its bank's head record",
+    // r_loh[i] "... its bank's row-hit lane record" -- instead of an 8:1
+    // record mux by the entry's bank and a slot compare per entry. Exact:
+    // the flags are the records' own one-hots, so the derived entry is the
+    // same every cycle (the ISS_FROM_BANK check below compares it with the
+    // core's issued slot on every fire). 0 = the MC-043 round-4 decode.
+    parameter bit ISS_OH_REG      = 1'b0,
+    // GS_HIT_REG (RECORD, MC-049): the gate-soon hint's row-hit guard reads
+    // each predecessor's row hit REGISTERED (r_hitd: the compare against the
+    // row image a cycle earlier) OR its row being opened (sch_opening_i, an
+    // ACT of the slot fired in the last two cycles), instead of a compare
+    // against this cycle's row image -- the bank timers' open row leaves the
+    // gsoon cone. gsoon is a request hint only (the fire re-checks the gate),
+    // so a guard a cycle late can cost a cycle, never a wrong command;
+    // measured on the perf suite. 0 = the guard on this cycle's image.
+    parameter bit GS_HIT_REG      = 1'b0,
     // Derived
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int CNTW = $clog2(NUM_ENTRIES + 1),
@@ -297,11 +315,20 @@ module mc_bank_head_records
     // kind is not built); lane MC_LU_ROW_HIT = the oldest row hit per bank
     output mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] lu_o,
     // BANK_CNT: allocated entries per bank ('0 otherwise)
-    output logic [NUM_BANKS-1:0][CNTW-1:0]      cnt_o
+    output logic [NUM_BANKS-1:0][CNTW-1:0]      cnt_o,
+    // RECORD: the entry that issues if the core fires (one-hot, w_iss1),
+    // for a CAM's *_iss precomputes (mc_axi4_rec_plane w_rd_iss_oh)
+    output logic [NUM_ENTRIES-1:0]              iss_oh_o
 );
 
     generate if (HEAD_EXACT && ((BANK_CAM_DEPTH > 0) || HIT_FIRST)) begin : g_bad_exact
         $error("mc_bank_head_records: HEAD_EXACT needs the pooled CAM store (BANK_CAM_DEPTH 0) and HIT_FIRST 0");
+    end endgenerate
+    generate if (ISS_OH_REG && !(RECORD && ISS_FROM_BANK)) begin : g_bad_iss_oh
+        $error("mc_bank_head_records: ISS_OH_REG needs RECORD and ISS_FROM_BANK");
+    end endgenerate
+    generate if (GS_HIT_REG && !RECORD) begin : g_bad_gs_hit
+        $error("mc_bank_head_records: GS_HIT_REG needs RECORD");
     end endgenerate
     generate if (RECORD && !HEAD_EXACT) begin : g_bad_record
         $error("mc_bank_head_records: RECORD needs HEAD_EXACT (the exact store's STEP event)");
@@ -466,6 +493,9 @@ module mc_bank_head_records
         // the entry that issues if the core fires (round 4, see iss_bank_i)
         logic [NUM_BANKS-1:0]   w_lsel;    // the core takes bank b's lane record
         logic [NUM_ENTRIES-1:0] w_iss1;
+        // ISS_OH_REG: entry i is its bank's head / lane record (registered
+        // with the records), and their D values (g_late_rec)
+        logic [NUM_ENTRIES-1:0] r_hoh, r_loh, w_hoh_d, w_loh_d;
         logic [NUM_ENTRIES-1:0] w_hm_any, w_hm_one, w_bm_any, w_bm_one;
         // the entries behind_same_row counts: schedulable, or pending and
         // counted (RECORD: sch_bsr_pend_i; otherwise every pending entry)
@@ -599,11 +629,18 @@ module mc_bank_head_records
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 automatic logic [BKW-1:0] bk = sch_bank_i[i*BKW +: BKW];
                 automatic mc_head_rec_t   c  = w_lsel[bk] ? lu_o[MC_LU_ROW_HIT][bk] : head_o[bk];
-                w_iss1[i] = RECORD && (ISS_FROM_BANK
-                                       ? ((bk == iss_bank_i) && c.vld && (c.slot == MC_HEAD_SLOT_W'(i)))
-                                       : (step_slot_i == MC_HEAD_SLOT_W'(i)));
+                if (ISS_OH_REG)
+                    // MC-049: the winner bank's lane select once (a mux by
+                    // the core's flop), then the entry's own registered flags
+                    w_iss1[i] = (bk == iss_bank_i)
+                             && (w_lsel[iss_bank_i] ? r_loh[i] : r_hoh[i]);
+                else
+                    w_iss1[i] = RECORD && (ISS_FROM_BANK
+                                           ? ((bk == iss_bank_i) && c.vld && (c.slot == MC_HEAD_SLOT_W'(i)))
+                                           : (step_slot_i == MC_HEAD_SLOT_W'(i)));
             end
         end
+        assign iss_oh_o = w_iss1;
 `ifndef SYNTHESIS
 `ifndef FORMAL
         // the derived entry IS the core's issued slot whenever it fires
@@ -620,11 +657,27 @@ module mc_bank_head_records
         // older records it waits on are row hits (w_hit: this cycle's row
         // image, flops). Read only through gsoon (the decode's request).
         logic [NUM_ENTRIES-1:0] w_hok1, w_hok2, w_gs_nx, w_gs_iss;
+        // GS_HIT_REG (MC-049): the guard's hit, registered (see the parameter)
+        logic [NUM_ENTRIES-1:0] w_ghit1, w_ghit2;
+        if (GS_HIT_REG) begin : g_gs_hit_reg
+            logic [NUM_ENTRIES-1:0] r_hitd;
+            `ALWAYS_FF_RST(clk, rst_n,
+                if (`RST_ASSERTED(rst_n)) r_hitd <= '0;
+                else                      r_hitd <= w_hit;
+            )
+            // a row opened by an ACT of the slot shows through sch_opening_i
+            // for the two cycles until r_hitd has it (both guards)
+            assign w_ghit1 = r_hitd | sch_opening_i;
+            assign w_ghit2 = r_hitd | sch_opening_i;
+        end else begin : g_gs_hit_now
+            assign w_ghit1 = w_hit | sch_opening_i;
+            assign w_ghit2 = w_hit;
+        end
         always_comb
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 // every record named is a row hit
-                w_hok1[i]   = &(~sch_pred_oh_i[i] | w_hit | sch_opening_i);
-                w_hok2[i]   = w_hok1[i] && &(~sch_pred2_oh_i[i] | w_hit);
+                w_hok1[i]   = &(~sch_pred_oh_i[i] | w_ghit1);
+                w_hok2[i]   = w_hok1[i] && &(~sch_pred2_oh_i[i] | w_ghit2);
                 w_gs_nx[i]  = sch_gsoon_nx_i[i]  || (sch_gp1_nx_i[i]  && w_hok1[i])
                                                  || (sch_gp2_nx_i[i]  && w_hok2[i]);
                 w_gs_iss[i] = sch_gsoon_iss_i[i] || (sch_gp1_iss_i[i] && w_hok1[i])
@@ -748,6 +801,10 @@ module mc_bank_head_records
         end
 
         if (!RECORD) begin : g_late_pop
+            assign r_hoh   = '0;
+            assign r_loh   = '0;
+            assign w_hoh_d = '0;
+            assign w_loh_d = '0;
             always_comb begin
                 for (int v = 0; v < NV; v++)
                     for (int b = 0; b < NUM_BANKS; b++) begin
@@ -908,8 +965,57 @@ module mc_bank_head_records
                     w_head2[b]             = h2;
                     w_lu[MC_LU_ROW_HIT][b] = hr;
                 end
+            // ISS_OH_REG (MC-049): the head / lane membership of each entry
+            // after the edge, formed per entry beside the records (the same
+            // terms the record selects use, without the 16-wide field
+            // select): entry i heads its bank from the rank (rank 0 of the
+            // version its bank takes, its bank not resynced) or as the insert
+            // into a bank left empty; it is the lane record when it is the
+            // version's oldest held hit and still a hit now. Loaded with
+            // head_o / lu_o, so r_hoh[i] == (head_o[bank(i)].vld &&
+            // head_o[bank(i)].slot == i) every cycle (lane likewise).
+            if (ISS_OH_REG) begin : g_iss_oh
+                logic [NUM_BANKS-1:0] w_rsb, w_any0;
+                logic                 w_anyI, w_ins_hd;
+                always_comb begin
+                    for (int b = 0; b < NUM_BANKS; b++) begin
+                        w_rsb[b]  = (blk_chg_i && blk_chg_bank_i[b])
+                                 || (ev_i.rsync && (ev_i.rsync_bank == MC_HEAD_BANK_W'(b)));
+                        w_any0[b] = |(v_rk0[0] & w_inb[b]);
+                    end
+                    w_anyI = |(v_rk0[1] & w_inbI);
+                    // the insert heads its bank: no rank-0 record in the
+                    // version the bank takes, not resynced, outside a batch
+                    w_ins_hd = ev_i.ins && !blk_act_i
+                            && !w_rsb[BKW'(ev_i.ins_bank)]
+                            && !((iss_i && (BKW'(ev_i.ins_bank) == w_ibank)) ? w_anyI
+                                                                             : w_any0[BKW'(ev_i.ins_bank)]);
+                    for (int i = 0; i < NUM_ENTRIES; i++) begin
+                        automatic logic [BKW-1:0] bk = sch_bank_i[i*BKW +: BKW];
+                        automatic logic           vi = iss_i && w_inbI[i];
+                        w_hoh_d[i] = (!w_rsb[bk] && (vi ? v_rk0[1][i] : v_rk0[0][i]))
+                                  || (w_ins_hd && (ev_i.ins_slot == MC_HEAD_SLOT_W'(i)));
+                        w_loh_d[i] = !w_rsb[bk] && w_hit[i] && (vi ? v_ho[1][i] : v_ho[0][i]);
+                    end
+                end
+                `ALWAYS_FF_RST(clk, rst_n,
+                    if (`RST_ASSERTED(rst_n)) begin
+                        r_hoh <= '0;
+                        r_loh <= '0;
+                    end else begin
+                        r_hoh <= w_hoh_d;
+                        r_loh <= w_loh_d;
+                    end
+                )
+            end else begin : g_no_iss_oh
+                assign r_hoh   = '0;
+                assign r_loh   = '0;
+                assign w_hoh_d = '0;
+                assign w_loh_d = '0;
+            end
         end
     end else if (BANK_CAM_DEPTH > 0) begin : g_banked
+        assign iss_oh_o = '0;
         if (NUM_ENTRIES != NUM_BANKS * BANK_CAM_DEPTH) begin : g_bad_depth
             $error("mc_bank_head_records: BANK_CAM_DEPTH > 0 needs NUM_ENTRIES == NUM_BANKS * BANK_CAM_DEPTH");
         end
@@ -1002,6 +1108,7 @@ module mc_bank_head_records
         end
         wire _unused_bank = &{1'b0, sch_bank_i};
     end else begin : g_flat
+        assign iss_oh_o = '0;
         // ---- per-entry "a younger same-bank same-row entry exists behind me" --
         // Bank- and row-equality over entry pairs, independent of which bank is
         // being scanned, so it is computed once per entry (N*(N-1) compares) and

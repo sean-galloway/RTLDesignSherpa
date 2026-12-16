@@ -108,7 +108,18 @@ module mc_rec_rd_cam
     // plane's one-hot, from flops) ANDed with the fire, not a decode of the
     // late issue slot. The outputs are those of the unregistered CAM, cycle
     // for cycle. 0 = as before.
-    parameter bit ISS_REG   = 1'b0
+    parameter bit ISS_REG   = 1'b0,
+    // TOT_SPLIT (memory-controllers MC-049, mc_axi4_rec_plane HR_INS_TOT;
+    // common-ip/docs/mc_record_store.md section 14): a record's same-id total
+    // (its bursts ahead plus its own) is r_ahead + r_left, formed from flops
+    // per entry, instead of a stored r_tot that the insert loads from the
+    // sum of the youngest same-id record's total and the new record's left.
+    // The insert then selects that total and loads r_ahead only: the add
+    // runs beside the id compare, not after the select. r_tot == r_ahead +
+    // r_left held at every edge (every update moves both by the same burst),
+    // so the counters are those of the stored form cycle for cycle. 0 = the
+    // stored r_tot.
+    parameter bit TOT_SPLIT = 1'b0
 ) (
     input  logic                                aclk,
     input  logic                                aresetn,
@@ -368,7 +379,12 @@ module mc_rec_rd_cam
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             w_ahead_m1[i] = r_ahead[i] - AHW'(1);
             w_tot_m1[i]   = r_tot[i]   - AHW'(1);
-            w_tot_e[i]    = (ISS_REG && (r_dd[i] || r_do[i])) ? w_tot_m1[i] : r_tot[i];
+            if (TOT_SPLIT)
+                // the registered issue lags r_ahead only (r_dd); r_left
+                // already took the record's own burst at the fire
+                w_tot_e[i] = ((ISS_REG && r_dd[i]) ? w_ahead_m1[i] : r_ahead[i]) + AHW'(r_left[i]);
+            else
+                w_tot_e[i] = (ISS_REG && (r_dd[i] || r_do[i])) ? w_tot_m1[i] : r_tot[i];
         end
     end
     // Issue: a burst of an older same-id record comes off r_ahead. Only the

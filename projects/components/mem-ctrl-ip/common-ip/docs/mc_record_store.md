@@ -726,3 +726,74 @@ consumer costs every consumer. The built form resolves every fire-dependent
 term at a register's D input, one gate after the fire.
 
 Measurements and the adoption ruling: memory-controllers MC-048.
+
+## 14. Stages inside head-record formation (MC-049)
+
+*(Micro Architect, 2026-12-15: a stage inside the head records' formation so
+pumice and granite both hold 75 MHz with the 0.2 ns XDC uncertainty on all
+three placement directives; prefer no cycle cost.)*
+
+**Path evidence (routed, before the change).** After MC-048 every failing
+or top-20 setup path of both controllers ends in the read or write head
+records (`u_rd_heads` / `u_wr_heads` `head_o` / `lu_o` D) or in the read
+CAM's insert. Four classes:
+1. *Row image -> gate-soon guard.* bank timer `r_open_row` -> the entry's
+   row compare (`w_hit`, an 8:1 row mux by the entry's bank and a 14-bit
+   compare) -> the predecessor guard (`w_hok1` / `w_hok2`, a 16-wide AND)
+   -> `gsoon` -> the record select -> `head_o` / `lu_o` `.gsoon`.
+2. *Records -> issuing entry -> records.* `head_o` / `lu_o` (flops) -> the
+   lane select per bank -> per entry an 8:1 RECORD mux by the entry's bank
+   and a slot compare (`w_iss1`, and its copy `w_rd_iss_oh` in the plane
+   that feeds the read CAM's `*_iss` precomputes) -> the issue version's
+   rank / behind_same_row / gate bits -> the late select -> `head_o` /
+   `lu_o` D. The same entry derivation is behind the CAM `r_bank` ->
+   `lu_o.gated` paths (the entry's bank selects the record).
+3. *CAM rank -> records* (`r_bank` / `r_valid` -> rank -> select).
+4. *Read CAM insert.* `r_valid` / `r_id` -> id compare -> youngest-record
+   select -> `+ left` adder -> `r_tot` D.
+
+**What is built** (three build parameters of `mc_axi4_rec_plane`, default
+ON; each 0 is the MC-048 plane wire for wire):
+
+- **`HR_ISS_OH` -> `mc_bank_head_records ISS_OH_REG`.** Two per-entry
+  registers loaded with the records: `r_hoh[i]` = "entry i is its bank's
+  head record", `r_loh[i]` = "... its bank's row-hit lane record". Their D
+  inputs are formed per entry from the same terms the record selects use
+  (rank 0 / the lane's oldest held hit of the version the entry's bank
+  takes, the bank not resynced; or the insert into a bank left empty),
+  without the 16-wide field select. The issuing entry is then
+  `w_iss1[i] = (bank(i) == iss_bank) && (lsel[iss_bank] ? r_loh[i] :
+  r_hoh[i])`: the lane select once, by the core's winner-bank flop, and one
+  LUT per entry. It replaces the per-entry record mux and slot compare, and
+  the plane's read-CAM one-hot (`w_rd_iss_oh`) is this same vector
+  (`iss_oh_o`) instead of a second copy of the decode. Exact: `r_hoh[i] ==
+  (head_o[bank(i)].vld && head_o[bank(i)].slot == i)` at every cycle (a
+  slot that is a record after an edge is live, so its bank is the one the
+  record was formed in), and the existing ISS_FROM_BANK check (the derived
+  entry equals the core's fired slot on every fire) runs in every asserted
+  simulation.
+- **`HR_GS_REG` -> `mc_bank_head_records GS_HIT_REG`.** The gate-soon
+  guard's "every older same-id record is a row hit" reads each
+  predecessor's hit REGISTERED (`r_hitd`, the compare a cycle earlier) OR
+  its row being opened (`sch_opening_i`: an ACT of that slot fired in the
+  last two cycles), for both guards. The row image leaves the gsoon cone.
+  An ACT the slot itself fires is covered with no lag: `sch_opening_i` is up
+  the two cycles until `r_hitd` has the row. What can differ: a row opened by
+  another record's ACT shows in the guard a cycle later, and a row just
+  closed holds the hint a cycle longer. `gsoon` is a request hint only: the
+  pick core's column request may stand on it, but the fire re-checks the
+  gate (`w_cok`, COLOK), so a late or early hint can move a cycle, never a
+  command (no column through a closed gate, no JEDEC timing touched: the
+  bank timers' ready bits are unchanged).
+- **`HR_INS_TOT` -> `mc_rec_rd_cam TOT_SPLIT`.** A record's same-id total
+  (its bursts ahead plus its own) is `r_ahead + r_left`, formed per entry
+  from flops, instead of the stored `r_tot` the insert loaded as "the
+  youngest same-id record's total + the new record's left". The insert now
+  selects a total and loads `r_ahead` only: the add sits beside the id
+  compare, not after the select. Exact because every update moves `r_tot`
+  and `r_ahead + r_left` by the same burst (an older same-id burst: ahead;
+  the record's own: left; under `RD_ISS_PIPE` the registered lag applies to
+  `r_ahead` alone, `r_left` already stepped at the fire). The formal unit
+  `mc_rec_rd_cam` proves the identity (TOT_EXACT: `r_tot == ahead + left`)
+  unbounded; its `prove_ts` task proves AHEAD_EXACT with the split form.
+

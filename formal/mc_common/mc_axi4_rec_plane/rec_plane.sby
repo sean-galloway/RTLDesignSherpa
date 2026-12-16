@@ -27,7 +27,7 @@ cover_wr: depth 20
 smtbmc bitwuzla
 
 [script]
-read_verilog -formal rec_plane_flat.v
+read_verilog -formal -sv rec_plane_flat.v
 read -formal -sv formal_rec_plane.sv
 rd:       chparam -set F_RD 1 formal_rec_plane
 cover_rd: chparam -set F_RD 1 formal_rec_plane

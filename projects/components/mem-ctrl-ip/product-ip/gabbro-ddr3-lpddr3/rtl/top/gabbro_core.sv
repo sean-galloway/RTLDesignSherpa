@@ -932,7 +932,8 @@ module gabbro_core
             .head_o           (w_wr_head),
             .head2_o          (w_wr_head2),
             .lu_o             (),   // CAM_LOOKUP lanes / BANK_CNT (scoria TASK-013, pumice TASK-063), unused here
-            .cnt_o            ()
+            .cnt_o            (),
+            .iss_oh_o         ()
         );
 
         mc_bank_head_records #(
@@ -953,7 +954,8 @@ module gabbro_core
             .head_o           (w_rd_head),
             .head2_o          (w_rd_head2),
             .lu_o             (),   // CAM_LOOKUP lanes / BANK_CNT (scoria TASK-013, pumice TASK-063), unused here
-            .cnt_o            ()
+            .cnt_o            (),
+            .iss_oh_o         ()
         );
     end endgenerate
 

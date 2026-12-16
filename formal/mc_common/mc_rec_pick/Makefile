@@ -14,8 +14,8 @@ FLAT_SPLICE       := $(REPO_ROOT)/formal/mc_common/mc_rec_pick/rec_pick_arb_prop
 FLAT_SPLICE_INTO  := mc_cmd_arb_bank.sv
 include $(REPO_ROOT)/make/formal_flat.mk
 
-TASKS  := exact noap lock
-COVERS := cover
+TASKS  := exact noap lock exact_hr noap_hr lock_hr
+COVERS := cover cover_hr
 .PHONY: prove cover all clean $(TASKS) $(COVERS)
 all: prove cover
 prove: $(TASKS)
@@ -23,4 +23,4 @@ cover: $(COVERS)
 $(TASKS) $(COVERS): $(FLAT)
 	timeout 1260 sby -f rec_pick.sby $@
 clean: flat-clean
-	rm -rf rec_pick_exact rec_pick_noap rec_pick_lock rec_pick_cover $(FLAT)
+	rm -rf rec_pick_exact rec_pick_noap rec_pick_lock rec_pick_cover rec_pick_*_hr $(FLAT)

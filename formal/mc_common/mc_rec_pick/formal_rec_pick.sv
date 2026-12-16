@@ -42,7 +42,13 @@ module formal_rec_pick #(
     parameter IW = 2, parameter BKW = 1, parameter PTRW = 2, parameter LW = 8,
     parameter HXW = 4,
     parameter F_EXACT = 0, parameter F_NOAP = 0, parameter F_LOCK = 0,
-    parameter F_FREE = 0     // the CAM's issues free (the core muted), not the core's
+    parameter F_FREE = 0,    // the CAM's issues free (the core muted), not the core's
+    // MC-049: the head-record formation stages on (rec_pick_fw HR; tasks *_hr).
+    // ISS_OH (F_NOAP): on every core fire the head records' derived issuing
+    // entry (registered head / lane flags) is exactly the fired slot -- the
+    // one-hot the read CAM and the issue version load from.
+    //   Mutant hr_lane: the derivation ignores the lane (head flag only).
+    parameter F_HR = 0
 ) (
     input wire aclk,
     input wire aresetn
@@ -74,9 +80,10 @@ module formal_rec_pick #(
     wire               rd_fire, cmd_valid, cmd_ap, ins_ready;
     wire [PTRW-1:0]    rd_slot;
     wire [4:0]         cmd_op;
+    wire [NE-1:0]      iss_oh;
 
     rec_pick_fw #(.NE(NE), .NB(NB), .RW(RW), .CW(CW), .IW(IW), .FREE_ISSUE(FREE),
-                  .BKW(BKW), .PTRW(PTRW)) dut (
+                  .BKW(BKW), .PTRW(PTRW), .HR(F_HR)) dut (
         .aclk(aclk), .aresetn(aresetn),
         .ins_valid_i(ins_valid), .ins_bank_i(ins_bank), .ins_row_i(ins_row), .ins_id_i(ins_id),
         .ins_left_i(ins_left), .ins_ready_o(ins_ready),
@@ -96,7 +103,7 @@ module formal_rec_pick #(
         .h_gated_o(h_gated), .h_more_o(h_more), .h_more2_o(h_more2), .h_gsoon_o(h_gsoon),
         .gsoon_o(gsoon),
         .rd_fire_o(rd_fire), .rd_slot_o(rd_slot), .cmd_valid_o(cmd_valid), .cmd_op_o(cmd_op),
-        .cmd_ap_o(cmd_ap)
+        .cmd_ap_o(cmd_ap), .iss_oh_o(iss_oh)
     );
 
     reg [7:0] f_past_valid = 0;
@@ -173,6 +180,8 @@ module formal_rec_pick #(
         always @(posedge aclk) if (f_past_valid >= 3 && aresetn) begin
             if (rd_fire && cmd_valid && (lft(rd_slot) > 1)) assert (!cmd_ap);
             if (rd_fire) assert (colok[rd_slot]);                         // GATE_SAFE
+            if (F_HR && rd_fire) assert (iss_oh == (NE'(1) << rd_slot));  // ISS_OH (MC-049)
+            if (F_HR) cover (rd_fire && (rd_slot != h_slot[(bank[rd_slot*BKW +: BKW])*PTRW +: PTRW]));
             cover (rd_fire && cmd_valid && cmd_ap && lft(rd_slot) == 1);
             // MC-043 fix round (round 11 cause 2): a record gated last cycle
             // fires right after its predecessor's last burst (the gate-soon

@@ -22,7 +22,13 @@ module rec_pick_fw
     parameter bit FREE_ISSUE = 1'b0,
     parameter int BKW  = 1,
     parameter int PTRW = 2,
-    parameter int LW   = 8            // shipping width: $clog2(REC_MAX_BURSTS 255 + 1) (MC-043 width ruling)
+    parameter int LW   = 8,           // shipping width: $clog2(REC_MAX_BURSTS 255 + 1) (MC-043 width ruling)
+    // MC-049: the head-record formation stages as mc_axi4_rec_plane builds
+    // them (HR_ISS_OH / HR_GS_REG / HR_INS_TOT): registered head / lane
+    // flags for the issuing entry (core issues only), the gate-soon guard on
+    // a registered hit, the read CAM's total as ahead + left; the CAM then
+    // takes the issuing entry from the head records' one-hot (ISS_OH)
+    parameter bit HR   = 1'b0
 ) (
     input  logic                aclk,
     input  logic                aresetn,
@@ -70,7 +76,8 @@ module rec_pick_fw
     output logic [PTRW-1:0]     rd_slot_o,
     output logic                cmd_valid_o,
     output logic [4:0]          cmd_op_o,
-    output logic                cmd_ap_o
+    output logic                cmd_ap_o,
+    output logic [NE-1:0]       iss_oh_o      // the head records' derived issuing entry
 );
     mc_rec_rd_t w_rec;
     always_comb begin
@@ -101,7 +108,8 @@ module rec_pick_fw
     assign gsoon_o = w_gsoon;
     mc_rec_rd_cam #(
         .NUM_ENTRIES(NE), .NUM_BANKS(NB), .ROW_WIDTH(RW), .COL_WIDTH(CW), .AXI_ID_WIDTH(IW),
-        .AGE_WIDTH(8), .AXI_BEATS_PER_BURST(2), .COL_STRIDE(1), .LW(LW)
+        .AGE_WIDTH(8), .AXI_BEATS_PER_BURST(2), .COL_STRIDE(1), .LW(LW),
+        .ISS_OH(HR && !FREE_ISSUE), .TOT_SPLIT(HR)
     ) u_cam (
         .aclk(aclk), .aresetn(aresetn),
         .ins_valid_i(ins_valid_i), .ins_ready_o(ins_ready_o), .ins_rec_i(w_rec),
@@ -115,7 +123,8 @@ module rec_pick_fw
         .sch_colok_nx_o(w_colok_nx), .sch_gsoon_nx_o(w_gsoon_nx), .ins_gated_o(w_ins_gated),
         .sch_colok_iss_o(w_colok_iss), .sch_gsoon_iss_o(w_gsoon_iss), .ins_gated_iss_o(w_ins_gated_iss),
         .sch_gp1_nx_o(w_gp1_nx), .sch_gp2_nx_o(w_gp2_nx), .sch_gp1_iss_o(w_gp1_iss), .sch_gp2_iss_o(w_gp2_iss),
-        .sch_pred_oh_o(w_pred_oh), .sch_pred2_oh_o(w_pred2_oh)
+        .sch_pred_oh_o(w_pred_oh), .sch_pred2_oh_o(w_pred2_oh),
+        .iss_oh_i(iss_oh_o)
     );
 
     mc_head_rec_t [NB-1:0] w_h, w_h2;
@@ -133,7 +142,8 @@ module rec_pick_fw
     mc_bank_head_records #(
         .NUM_ENTRIES(NE), .NUM_BANKS(NB), .ROW_WIDTH(RW), .HEAD_EXACT(1'b1),
         .CAM_LOOKUP(MC_LU_N'(1) << MC_LU_ROW_HIT), .RECORD(1'b1), .LEFT_W(LW),
-        .ISS_FROM_BANK(!FREE_ISSUE)
+        .ISS_FROM_BANK(!FREE_ISSUE),
+        .ISS_OH_REG(HR && !FREE_ISSUE), .GS_HIT_REG(HR)
     ) u_hr (
         .clk(aclk), .rst_n(aresetn),
         .sch_valid_i(valid_o), .sch_pend_i('0), .sch_bank_i(bank_o), .sch_row_i(row_o),
@@ -149,7 +159,7 @@ module rec_pick_fw
         .sch_gp1_nx_i(w_gp1_nx), .sch_gp2_nx_i(w_gp2_nx), .sch_gp1_iss_i(w_gp1_iss), .sch_gp2_iss_i(w_gp2_iss),
         .sch_pred_oh_i(w_pred_oh), .sch_pred2_oh_i(w_pred2_oh),
         .iss_bank_i(w_cand_bank),
-        .head_o(w_h), .head2_o(w_h2), .lu_o(w_lu), .cnt_o()
+        .head_o(w_h), .head2_o(w_h2), .lu_o(w_lu), .cnt_o(), .iss_oh_o(iss_oh_o)
     );
 
     dram_op_e w_op;
