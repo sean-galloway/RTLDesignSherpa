@@ -301,3 +301,47 @@ Task b_p1a in formal/basalt/basalt_top_bounds (k-induction depth 4, flat
   The one source the claim does not stop is a read-slot walk already in
   progress, which takes one victim entry per dirty line in its range. The
   ranking is a potential over these blockers.
+
+### P1 step 2, time box 2 (2026-12-16): lemma C and the W_LOOK stage
+
+Task b_p1a: PASS, with lemmas A, B and C and L_L together. Notes are in the
+sby.
+
+- Lemma C (ab_p1c), the WAIT rounds.
+  - Claim: during its phase, the oldest write gets at most 72 WAIT
+    verdicts in W_LOOK.
+  - At most one of them is unclaimed: the first in the phase, whose vector
+    may still name an older slot.
+  - T1, claimed waits on owners. The claim admits no new blocker, so a
+    potential over the blockers only falls, and each round ends with one
+    of them released. The blockers are:
+    - MSHRs that own, or are still waited on, in its set;
+    - the victim entry in its set;
+    - the dirty lines in its set;
+    - the read slot over its range.
+  - T2, a run of waits for a free victim entry. While the run lasts no
+    read takes the entry and no new walk starts. Only a walk already going
+    can retake the entry, once per dirty line left in its range.
+  - Six helpers, all proven. They are listed in the sby.
+- L_L (ab_p1l): the oldest write spends at most 5,183 cycles in W_LOOK per
+  phase.
+  - That is 73 rounds of at most 71 cycles each: the wait, one cycle while
+    the wake registers, the pick, and the lookup.
+  - The bound is loose. It is the product of the worst cases.
+- Covers (depth 30):
+  - a claimed owner round and two rounds in one phase are reached at step
+    21;
+  - a claimed victim-entry round (cp_p1c_vic) is unreached. T2 is proven
+    but its run is not yet shown reachable. Still open.
+- Mutations:
+  - without G2's set rule (reads do not yield the set), T1 fails;
+  - without G2's victim rule, T2 fails.
+- Remaining in step 2:
+  - W_ARR: the fence (unfinished read-hit jobs), the victim's copy-out
+    and the fill/write grant. Each needs its own bound, as an assumption
+    or a lemma.
+  - W_WALK: a walking write holds no claim. A read with a dirty victim can
+    take the entry ahead of it, so the bound rests on the dirty lines,
+    which are finite: those in the cache and those the younger writes add.
+  - The composition with b_tail. r_ph and the reduction's counters are
+    9 bits, and L_L alone is 5,183, so they must be widened.
