@@ -254,3 +254,50 @@ Results: projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/iss
 - All ten basalt_top unbounded groups PASS.
 - b_red, b_tail and b_claim PASS.
 - Next: P1 step 2.
+
+### P1 step 2, time box 1 (2026-12-15, night): lemmas A and B
+
+Task b_p1a in formal/basalt/basalt_top_bounds (k-induction depth 4, flat
+9135e86a). PASS. Notes are in the sby.
+
+- Lemma A (ab_p1a, ab_p1a_rk), wake to pick.
+  - Claim: during its phase, the oldest write in W_LOOK that is ready (not
+    waiting, or woken) is picked within 25 cycles.
+  - Proof: a ranking over the cycles that can still hold the pick off:
+    - the lookup in flight;
+    - errored-fill invalidations, at most one per busy MSHR;
+    - round-robin turns, which count only without the claim, since G1
+      gives the claimed write the pick.
+  - No owner assumptions.
+- Lemma B (ab_p1b, ab_p1b_age), one wait.
+  - Claim: a wait of the oldest write that has not woken lasts at most
+    T_OWN = 40 cycles.
+  - Assumed: each MSHR, the victim entry and the read slot is busy fewer
+    than 40 consecutive cycles (ap_own_*). Step 3 discharges these.
+  - Invariant: each owner the write waits on has been busy at least as
+    long as the wait.
+- Helpers (all proven):
+  - ab_p1h_young: no younger slot is past W_LOOK while an older one is in
+    it.
+  - ab_p1h_noclaim: no write slot waits on a claim bit.
+  - ab_p1b_nz: a waiting slot's vector is never empty.
+  - ab_p1b_bits: the oldest write waits only on MSHR, victim and read-slot
+    bits.
+- Non-vacuous: cp_p1a_long is reached at step 11 and cp_p1b_long at step
+  16, both under the same assumptions.
+- Mutation-checked:
+  - G1 removed: ab_p1a_rk fails.
+  - The sticky wake taken out of write-slot candidacy: ab_p1a_rk fails.
+  - T_OWN = 20: ab_p1b fails.
+- Next: lemma C, the WAIT rounds (scoped below), then the W_WALK and W_ARR
+  stage bounds and the composition with b_tail.
+- Lemma C scope, from the verdict: within its phase the oldest write has
+  no DEFER and no older slot. Its remaining WAIT causes are:
+  - owners of its line (MSHR, victim entry, read slot over its range);
+    new ones are held off by the claim;
+  - every way of its set reserved; new read reservations are held off;
+  - no free victim entry; reads yield entries to it.
+
+  The one source the claim does not stop is a read-slot walk already in
+  progress, which takes one victim entry per dirty line in its range. The
+  ranking is a potential over these blockers.
