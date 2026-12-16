@@ -64,15 +64,18 @@ module gabbro_top_geared
     parameter int RD_RET_DEPTH    = 32,
     parameter int CMD_DELAY       = 0,
     parameter int AGE_WIDTH       = 16,
-    parameter int STORE_BACKEND   = 1,    // 1 = per-bank FIFO store, 0 = entry store
+    parameter int STORE_BACKEND   = 1,    // RETIRED (MC-046, the record store): 1 is the only legal value
     // the pick core's row lane (gabbro_core; granite's MC-014 on DDR3, gabbro
     // TASK-001); 1 = the FPGA SKU, as granite. Runtime: SCHED_POLICY.dual_issue
     // with DFI_PHASE.row_phase off rd_phase / wr_phase.
     parameter bit DUAL_ISSUE      = 1'b1,
-    parameter int BANK_FIFO_DEPTH = 0,    // 0 = NUM_ENTRIES (pool-only admission)
-    parameter bit HEAD2_EN        = 1'b1, // 0 = one head record per bank (FIFO store)
+    parameter int BANK_FIFO_DEPTH = 0,    // RETIRED (MC-046): 0 only
+    parameter bit HEAD2_EN        = 1'b1, // RETIRED (MC-046): 1 only
     parameter bit DFI_CDC_EN      = 1'b1, // 0 = aclk and dfi_clk are one clock (the board)
-    // AXI-plane / scheduler / DFI knobs, gabbro_core's (= granite's) defaults
+    // AXI-plane / scheduler / DFI knobs, gabbro_core's (= granite's) defaults;
+    // HAS_SNARF, INTAKE_FIFO_DEPTH, AXI_SKID_DEPTH, SHARED_ADDR_MAP,
+    // BANK_CAP_MIXED, HAS_AGE and STORE_MERGE_EN are RETIRED with the FIFO
+    // store and mc_axi4_plane (MC-046): only these defaults elaborate
     parameter bit HAS_SNARF        = 1'b0,
     parameter int INTAKE_FIFO_DEPTH = 0,
     parameter int AXI_SKID_DEPTH   = 2,
@@ -710,6 +713,16 @@ module gabbro_top_geared
         .sched_prio_sub_i            (hwif_out.SCHED_POLICY.prio_sub.value),
         .sched_qos_en_i              (hwif_out.SCHED_POLICY.qos_en.value),
         .sched_age_thresh_i          (hwif_out.SCHED_POLICY.age_thresh.value),
+        // the record store's scheduler knobs (memory-controllers MC-046; pumice's addresses and resets)
+        .fair_en_i                   (hwif_out.SCHED_FAIR_CFG.streak_en.value),
+        .fair_cap_i                  (hwif_out.SCHED_FAIR_CFG.streak_cap.value),
+        .dir_adapt_en_i              (hwif_out.SCHED_DIR_ADAPT.en.value),
+        .dir_wr_hi_i                 (hwif_out.SCHED_DIR_ADAPT.wr_hi.value),
+        .dir_wr_lo_i                 (hwif_out.SCHED_DIR_ADAPT.wr_lo.value),
+        .dir_idle_i                  (hwif_out.SCHED_DIR_ADAPT.idle.value),
+        .dir_starve_i                (hwif_out.SCHED_DIR_STARVE.starve.value),
+        .dir_close_i                 (hwif_out.SCHED_DIR_ADAPT.close.value),
+        .dir_close_excl_i            (hwif_out.SCHED_DIR_ADAPT.close_excl.value),
         // address map
         .bank_lsb_i                  (hwif_out.ADDR_MAP.bank_lsb.value),
         .hash_en_i                   (hwif_out.ADDR_MAP.hash_en.value),

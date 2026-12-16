@@ -4,9 +4,10 @@
 # not a new RTL tree: this filelist IS the SKU's plane selection. gabbro is
 # granite's composition on the DDR3 blocks (mc_xddr3_*, mc_dfi_3p1_plane).
 #
-#   mc_axi4_plane            - AXI4 front end                         (as granite)
-#   mc_bank_fifo_store       - per-bank FIFO store (STORE_BACKEND 1)  (as granite)
-#   mc_xddr2_entry_store     - + mc_bank_head_records (STORE_BACKEND 0)
+#   mc_axi4_narrow_pack      - narrow INCR at the host edge (NARROW_EN; per-id R)
+#   mc_axi4_rec_plane        - the record store: AXI4 front end + record CAMs + head
+#                              records + read return (memory-controllers MC-046, as
+#                              granite MC-045; replaced mc_axi4_plane + mc_bank_fifo_store)
 #   mc_xddr3_init_sequencer - JESD79-3 power-up, RESET# + CKE
 #   mc_xddr3_mode_register   - MR shadow (CL/CWL/BL, tWR, write-leveling enable)
 #   mc_xddr3_refresh_ctrl    - elastic DDR3 refresh (outside the scheduler plane)
@@ -18,10 +19,9 @@
 #   (mc_ras_plane            - ABSENT)
 
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl/filelists/includes/gabbro_pkg.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_axi4_plane.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr2_entry_store.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_bank_fifo_store.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_bank_head_records.f
+# generate-gated (NARROW_EN): listed unconditionally, see the filelists note
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_axi4_narrow_pack.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_axi4_rec_plane.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_init_sequencer.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_mode_register.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_refresh_ctrl.f

@@ -299,6 +299,20 @@ module gabbro_core_tb
     assign phy_dfi_training_phase   = 1'b0;
     assign phy_dfi_dram_clk_disable = '0;
 
+    // ---- the record store's scheduler knobs (memory-controllers MC-046):
+    // the CSR resets (SCHED_FAIR_CFG / SCHED_DIR_ADAPT / SCHED_DIR_STARVE),
+    // held here as internal nets so `.*` binds them; the core TB does not
+    // sweep them (gabbro_top_geared reaches them through the CSRs)
+    logic        fair_en_i        = 1'b1;
+    logic [7:0]  fair_cap_i       = 8'd32;
+    logic        dir_adapt_en_i   = 1'b1;
+    logic [5:0]  dir_wr_hi_i      = 6'd0;
+    logic [5:0]  dir_wr_lo_i      = 6'd4;
+    logic [7:0]  dir_idle_i       = 8'd32;
+    logic [11:0] dir_starve_i     = 12'd512;
+    logic [3:0]  dir_close_i      = 4'd0;
+    logic        dir_close_excl_i = 1'b0;
+
     // ---- the DUT ----
     gabbro_core #(
         .AXI_ID_WIDTH(AXI_ID_WIDTH), .AXI_ADDR_WIDTH(AXI_ADDR_WIDTH),

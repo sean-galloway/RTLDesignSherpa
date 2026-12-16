@@ -862,6 +862,60 @@ package gabbro_csr_pkg;
 
     typedef struct {
         logic value;
+    } gabbro_csr__SCHED_FAIR_CFG__streak_en__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } gabbro_csr__SCHED_FAIR_CFG__streak_cap__out_t;
+
+    typedef struct {
+        gabbro_csr__SCHED_FAIR_CFG__streak_en__out_t streak_en;
+        gabbro_csr__SCHED_FAIR_CFG__streak_cap__out_t streak_cap;
+    } gabbro_csr__SCHED_FAIR_CFG__out_t;
+
+    typedef struct {
+        logic value;
+    } gabbro_csr__SCHED_DIR_ADAPT__en__out_t;
+
+    typedef struct {
+        logic value;
+    } gabbro_csr__SCHED_DIR_ADAPT__close_excl__out_t;
+
+    typedef struct {
+        logic [3:0] value;
+    } gabbro_csr__SCHED_DIR_ADAPT__close__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } gabbro_csr__SCHED_DIR_ADAPT__wr_hi__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } gabbro_csr__SCHED_DIR_ADAPT__wr_lo__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } gabbro_csr__SCHED_DIR_ADAPT__idle__out_t;
+
+    typedef struct {
+        gabbro_csr__SCHED_DIR_ADAPT__en__out_t en;
+        gabbro_csr__SCHED_DIR_ADAPT__close_excl__out_t close_excl;
+        gabbro_csr__SCHED_DIR_ADAPT__close__out_t close;
+        gabbro_csr__SCHED_DIR_ADAPT__wr_hi__out_t wr_hi;
+        gabbro_csr__SCHED_DIR_ADAPT__wr_lo__out_t wr_lo;
+        gabbro_csr__SCHED_DIR_ADAPT__idle__out_t idle;
+    } gabbro_csr__SCHED_DIR_ADAPT__out_t;
+
+    typedef struct {
+        logic [11:0] value;
+    } gabbro_csr__SCHED_DIR_STARVE__starve__out_t;
+
+    typedef struct {
+        gabbro_csr__SCHED_DIR_STARVE__starve__out_t starve;
+    } gabbro_csr__SCHED_DIR_STARVE__out_t;
+
+    typedef struct {
+        logic value;
     } gabbro_csr__MON_CTRL__RD_EN__out_t;
 
     typedef struct {
@@ -1026,6 +1080,9 @@ package gabbro_csr_pkg;
         gabbro_csr__WRLVL_TIMING2__out_t WRLVL_TIMING2;
         gabbro_csr__REF_CTRL__out_t REF_CTRL;
         gabbro_csr__SCHED_DIR_RP__out_t SCHED_DIR_RP;
+        gabbro_csr__SCHED_FAIR_CFG__out_t SCHED_FAIR_CFG;
+        gabbro_csr__SCHED_DIR_ADAPT__out_t SCHED_DIR_ADAPT;
+        gabbro_csr__SCHED_DIR_STARVE__out_t SCHED_DIR_STARVE;
         gabbro_csr__MON_CTRL__out_t MON_CTRL;
         gabbro_csr__MON_LATENCY_THRESH__out_t MON_LATENCY_THRESH;
         gabbro_csr__MON_ROUTE__out_t MON_ROUTE;

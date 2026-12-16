@@ -23,13 +23,16 @@ command stream agree on which window a command belongs to.
             (the first command that acts for each read, from the pins).
   mixed     hybrid page policy (the reset), refresh on, WRITES IN FLIGHT
             (so the command release delay is live): the core TB's
-            write / mixed / read-back traffic, eight ids outstanding, then a
-            storm of 64 four-beat read bursts on 16 ids (AR back-pressure,
-            first R before RLAST). Every counter == the probe's window;
-            hit / empty / conflict == the probe's row model replayed from the
-            scheduler's pick stream (itself checked against the DFI pins). Every
-            counter == the probe's window (commands, AR stall, occupancy sum
-            and max, latency sum and count); hit + empty + conflict == RD.
+            write / mixed / read-back traffic, eight ids outstanding. Every
+            counter == the probe's window; hit / empty / conflict == the
+            probe's row model replayed from the scheduler's pick stream
+            (itself checked against the DFI pins).
+  storm     64 four-beat read bursts on 16 ids (AR back-pressure, first R
+            before RLAST), a window of its own: on the record store one AR is
+            one record of four bursts, which the per-record row model does not
+            replay (memory-controllers MC-046). Every counter == the probe's
+            window (commands, AR stall, occupancy sum and max, latency sum and
+            count); hit + empty + conflict == RD.
   idle      a snap right after the last: every counter reads 0 except cycles
             (the snap-to-snap distance), so the snap cleared the live counters.
 
@@ -132,10 +135,19 @@ async def cocotb_test_gabbro_top_perf(dut):
                        "cas_n": dut.phy_dfi_cas_n, "we_n": dut.phy_dfi_we_n,
                        "bank": dut.phy_dfi_bank, "address": dut.phy_dfi_address},
                       dfi_rate=DFI_RATE, row_width=ROW_WIDTH, num_banks=NUM_BANKS)
+    # memory-controllers MC-046, the record store: the read record CAM's insert
+    # and the read issue's slot (as test_pumice_top_perf / test_granite_top_perf),
+    # so a read column retires the record that issued
+    rcam = core.u_rec_plane.u_rd_cam
     probe.watch_pick(core.u_sched_plane,
-                      {"valid": core.g_fifo_store.u_fifo_store.w_ar_fire,
-                       "bank": core.g_fifo_store.u_fifo_store.w_ars_bank,
-                       "row": core.g_fifo_store.u_fifo_store.w_ars_row})
+                      {"valid": rcam.ins_valid_i,
+                       "ready": rcam.ins_ready_o,
+                       "bank": rcam.w_in_bank,
+                       "row": rcam.w_in_row,
+                       "slot": rcam.w_free_slot,
+                       "iss_valid": core.w_rd_issue_v,
+                       "iss_ready": core.w_rd_issue_rdy,
+                       "iss_slot": core.w_rd_issue_slot})
     if os.environ.get("PERF_DEBUG"):    # diagnostics only, never a reference
         probe.watch_rtl_classes(core.g_perf.u_perf)
     probe.start()
@@ -176,22 +188,21 @@ async def cocotb_test_gabbro_top_perf(dut):
     chk(got["cmd_rd"] == len(reads), f"serial: {got['cmd_rd']} RD for {len(reads)} reads")
 
     # ---- mixed: hybrid paging, refresh on, eight ids outstanding ---------
+    # memory-controllers MC-046, the record store: one AR is ONE record and the
+    # counters classify each of its DRAM bursts, while row_classes_pick replays
+    # one classification per record (the model pumice's and granite's perf
+    # tests use with one-burst ARs). The core TB's traffic is one DRAM burst
+    # per AR (a 256-bit beat), so its window keeps the row-model compare; the
+    # four-beat read storm (four bursts per record) has a window of its own,
+    # checked on every counter and on hit + empty + conflict == RD.
     await csr.write("PAGE_POLICY_CFG", policy_mode=4)
     s1 = await _quiet_snap(tb, csr, probe, chk, "mixed start")
     await read_perf(csr)
     tfails, st = await tb.run_traffic(160, seed)
     fails.extend(tfails)
-    # then a read storm: 64 four-beat bursts on 16 ids at once, more than the
-    # return ring's tickets, so AR back-pressures and first R != last R
-    storm_addrs = tb.make_addresses(rng, 64)
-    storm = [cocotb.start_soon(tb.axi_rd.read_transaction(
-                 a & ~0x7F, burst_len=4, id=j % 16))
-             for j, a in enumerate(storm_addrs)]
-    for t in storm:
-        await t
-    s2 = await _quiet_snap(tb, csr, probe, chk, "mixed end")
+    s1b = await _quiet_snap(tb, csr, probe, chk, "mixed end")
     got = await read_perf(csr)
-    exp = probe.expected(s1, s2)
+    exp = probe.expected(s1, s1b)
     _compare(chk, tb.log, "mixed", got, exp, _COUNTERS)
     rows_sum = got["row_hit"] + got["row_empty"] + got["row_conflict"]
     chk(rows_sum == got["cmd_rd"],
@@ -200,20 +211,41 @@ async def cocotb_test_gabbro_top_perf(dut):
     # their pick, so the row outcome must be the PICK's (memory-controllers
     # MC-042 review HIGH-1). The model replays the pick stream, which is tied
     # to the pins first.
-    for m in probe.check_pick_vs_pins(s1, s2):
+    for m in probe.check_pick_vs_pins(s1, s1b):
         chk(False, f"mixed: {m}")
-    _compare(chk, tb.log, "mixed rows", got, probe.row_classes_pick(s1, s2),
+    _compare(chk, tb.log, "mixed rows", got, probe.row_classes_pick(s1, s1b),
              ("row_hit", "row_empty", "row_conflict"))
     if os.environ.get("PERF_DEBUG"):
-        for d in probe.class_diff(s1, s2):
+        for d in probe.class_diff(s1, s1b):
             tb.log.info(f"PERF_DEBUG {d}")
     chk(st["mismatch"] == 0, f"mixed traffic: {st['mismatch']} data mismatches")
-    chk(got["ar_stall"] > 0 and got["rdq_occ_max"] > 1
-        and got["rd_lat_sum"] < got["rdq_occ_sum"],
-        f"mixed: no back-pressure, no concurrency or no multi-beat bursts "
-        f"to measure: {got}")
+    chk(got["cmd_wr"] > 0 and got["cmd_rd"] > 0, f"mixed: not both directions: {got}")
     tb.log.info(f"PERF mixed rows: hit {got['row_hit']} empty {got['row_empty']} "
                 f"conflict {got['row_conflict']}; traffic {st}")
+
+    # ---- storm: 64 four-beat bursts on 16 ids at once, more than the return
+    # FIFO's tickets, so AR back-pressures and first R != last R
+    storm_addrs = tb.make_addresses(rng, 64)
+    storm = [cocotb.start_soon(tb.axi_rd.read_transaction(
+                 a & ~0x7F, burst_len=4, id=j % 16))
+             for j, a in enumerate(storm_addrs)]
+    for t in storm:
+        await t
+    s2 = await _quiet_snap(tb, csr, probe, chk, "storm end")
+    got = await read_perf(csr)
+    exp = probe.expected(s1b, s2)
+    _compare(chk, tb.log, "storm", got, exp, _COUNTERS)
+    rows_sum = got["row_hit"] + got["row_empty"] + got["row_conflict"]
+    chk(rows_sum == got["cmd_rd"],
+        f"storm: hit + empty + conflict = {rows_sum}, RD = {got['cmd_rd']}")
+    chk(got["cmd_rd"] == 4 * len(storm_addrs),
+        f"storm: {got['cmd_rd']} RD for {len(storm_addrs)} four-burst reads")
+    for m in probe.check_pick_vs_pins(s1b, s2):
+        chk(False, f"storm: {m}")
+    chk(got["ar_stall"] > 0 and got["rdq_occ_max"] > 1
+        and got["rd_lat_sum"] < got["rdq_occ_sum"],
+        f"storm: no back-pressure, no concurrency or no multi-beat bursts "
+        f"to measure: {got}")
 
     # ---- idle: a second snap with nothing between -------------------------
     for _ in range(50):
@@ -226,7 +258,7 @@ async def cocotb_test_gabbro_top_perf(dut):
     chk(got["cycles"] == s3 - s2, f"idle: cycles {got['cycles']}, snaps {s3 - s2} apart")
     nonzero = {k: v for k, v in got.items() if k != "cycles" and v}
     chk(not nonzero, f"idle: counters not cleared by the snap: {nonzero}")
-    for s in (s0, s1, s2, s3):
+    for s in (s0, s1, s1b, s2, s3):
         near = probe.quiet_around(s)
         chk(not near, f"command within 48 cycles of the snap at {s}: {near[:3]}")
     tb.log.info(f"PERF idle: cycles {got['cycles']}, every other counter 0; snaps "

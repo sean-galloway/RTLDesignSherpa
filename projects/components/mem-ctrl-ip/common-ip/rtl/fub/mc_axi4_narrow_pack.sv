@@ -37,6 +37,18 @@
 //          relies on the controller returning R bursts in AR order, which
 //          mc_rd_return_ring guarantees.
 //
+//          R_PER_ID = 1 (memory-controllers MC-046, gabbro on the record
+//          store): the controller returns R in AR order PER ID only -- the
+//          record store's return FIFO interleaves ids word by word. The AR
+//          side record then goes into a table instead of the FIFO: each entry
+//          holds its AR's id, its conversion record and its own replay state
+//          (offset, beats presented), and counts the same-id entries ahead of
+//          it at insert. A returned word selects the entry with its RID and
+//          none ahead (the oldest outstanding AR of that id), is replayed from
+//          that entry's state, and the entry frees on the burst's last narrow
+//          beat (the other same-id entries step forward). REC_DEPTH is the
+//          table size: ARs between upstream acceptance and their RLAST.
+//
 //          W never waits on the controller's AW handshake. An AW is accepted
 //          upstream whenever its W record and an AW-queue slot are free; with
 //          the queue empty and the controller ready it passes straight
@@ -57,6 +69,8 @@
 //     can run ahead into the controller as it does without this block
 //   - REC_DEPTH: side-queue depth = commands in flight per direction; size it
 //     at or above the plane's outstanding capacity or it throttles traffic
+//   - R_PER_ID: 0 = R in AR order (the FIFO replay, every existing user);
+//     1 = R in AR order per id only (the table replay, above)
 //
 // Documentation: granite TASK-007 (vault/tracking/.../granite-ddr2-lpddr2/task).
 `timescale 1ns / 1ps
@@ -71,6 +85,7 @@ module mc_axi4_narrow_pack
     parameter int AXI_USER_WIDTH = 1,
     parameter int REC_DEPTH      = 32,
     parameter int AWQ_DEPTH      = 8,
+    parameter bit R_PER_ID       = 1'b0,
     parameter int IW = AXI_ID_WIDTH,
     parameter int AW = AXI_ADDR_WIDTH,
     parameter int DW = AXI_DATA_WIDTH,
@@ -354,67 +369,193 @@ module mc_axi4_narrow_pack
     // ======================================================================
     // R: present each word once per narrow beat in it
     // ======================================================================
-    logic              w_rq_valid, w_rq_pop;
-    logic [RREC_W-1:0] w_rq_data;
-    logic              w_rrec_conv;
-    logic [OW-1:0]     w_rrec_off;
-    logic [2:0]        w_rrec_size;
-    logic [7:0]        w_rrec_len;
+    generate if (!R_PER_ID) begin : g_r_fifo
+        logic              w_rq_valid, w_rq_pop;
+        logic [RREC_W-1:0] w_rq_data;
+        logic              w_rrec_conv;
+        logic [OW-1:0]     w_rrec_off;
+        logic [2:0]        w_rrec_size;
+        logic [7:0]        w_rrec_len;
 
-    logic              r_r_first;                          // next R beat is a burst's first
-    logic [OW-1:0]     r_r_off;
-    logic [7:0]        r_r_cnt;                            // narrow beats presented, this burst
-    logic [OW-1:0]     w_r_off;
-    logic [7:0]        w_r_cnt;
-    logic [OW:0]       w_r_next;
-    logic              w_r_last, w_r_word_done, w_r_hs;
+        logic              r_r_first;                          // next R beat is a burst's first
+        logic [OW-1:0]     r_r_off;
+        logic [7:0]        r_r_cnt;                            // narrow beats presented, this burst
+        logic [OW-1:0]     w_r_off;
+        logic [7:0]        w_r_cnt;
+        logic [OW:0]       w_r_next;
+        logic              w_r_last, w_r_word_done, w_r_hs;
 
-    gaxi_fifo_sync #(
-        .DATA_WIDTH (RREC_W),
-        .DEPTH      (REC_DEPTH)
-    ) u_rrec (
-        .axi_aclk    (aclk),
-        .axi_aresetn (aresetn),
-        .wr_valid    (w_ar_issue),
-        .wr_ready    (w_rrec_ready),
-        .wr_data     ({w_ar_conv, w_ar_off, fub_arsize, fub_arlen}),
-        .rd_ready    (w_rq_pop),
-        /* verilator lint_off PINCONNECTEMPTY */
-        .count       (),
-        /* verilator lint_on PINCONNECTEMPTY */
-        .rd_valid    (w_rq_valid),
-        .rd_data     (w_rq_data)
-    );
+        gaxi_fifo_sync #(
+            .DATA_WIDTH (RREC_W),
+            .DEPTH      (REC_DEPTH)
+        ) u_rrec (
+            .axi_aclk    (aclk),
+            .axi_aresetn (aresetn),
+            .wr_valid    (w_ar_issue),
+            .wr_ready    (w_rrec_ready),
+            .wr_data     ({w_ar_conv, w_ar_off, fub_arsize, fub_arlen}),
+            .rd_ready    (w_rq_pop),
+            /* verilator lint_off PINCONNECTEMPTY */
+            .count       (),
+            /* verilator lint_on PINCONNECTEMPTY */
+            .rd_valid    (w_rq_valid),
+            .rd_data     (w_rq_data)
+        );
 
-    assign {w_rrec_conv, w_rrec_off, w_rrec_size, w_rrec_len} = w_rq_data;
+        assign {w_rrec_conv, w_rrec_off, w_rrec_size, w_rrec_len} = w_rq_data;
 
-    assign w_r_off       = r_r_first ? w_rrec_off : r_r_off;
-    assign w_r_cnt       = r_r_first ? 8'd0       : r_r_cnt;
-    assign w_r_next      = next_off(w_r_off, w_rrec_size);
-    assign w_r_last      = w_rrec_conv ? (w_r_cnt == w_rrec_len) : m_rlast;
-    // the downstream word is consumed with the last narrow beat that uses it
-    assign w_r_word_done = !w_rrec_conv || w_r_next[OW] || w_r_last;
+        assign w_r_off       = r_r_first ? w_rrec_off : r_r_off;
+        assign w_r_cnt       = r_r_first ? 8'd0       : r_r_cnt;
+        assign w_r_next      = next_off(w_r_off, w_rrec_size);
+        assign w_r_last      = w_rrec_conv ? (w_r_cnt == w_rrec_len) : m_rlast;
+        // the downstream word is consumed with the last narrow beat that uses it
+        assign w_r_word_done = !w_rrec_conv || w_r_next[OW] || w_r_last;
 
-    assign fub_rid    = m_rid;
-    assign fub_rdata  = m_rdata;
-    assign fub_rresp  = m_rresp;
-    assign fub_ruser  = m_ruser;
-    assign fub_rlast  = w_r_last;
-    assign fub_rvalid = m_rvalid && w_rq_valid;
-    assign m_rready   = fub_rready && w_rq_valid && w_r_word_done;
-    assign w_r_hs     = fub_rvalid && fub_rready;
-    assign w_rq_pop   = w_r_hs && w_r_last;
+        assign fub_rid    = m_rid;
+        assign fub_rdata  = m_rdata;
+        assign fub_rresp  = m_rresp;
+        assign fub_ruser  = m_ruser;
+        assign fub_rlast  = w_r_last;
+        assign fub_rvalid = m_rvalid && w_rq_valid;
+        assign m_rready   = fub_rready && w_rq_valid && w_r_word_done;
+        assign w_r_hs     = fub_rvalid && fub_rready;
+        assign w_rq_pop   = w_r_hs && w_r_last;
 
-    `ALWAYS_FF_RST(aclk, aresetn,
-        if (`RST_ASSERTED(aresetn)) begin
-            r_r_first <= 1'b1;
-            r_r_off   <= '0;
-            r_r_cnt   <= '0;
-        end else if (w_r_hs) begin
-            r_r_first <= w_r_last;
-            r_r_off   <= w_r_next[OW-1:0];
-            r_r_cnt   <= w_r_cnt + 8'd1;
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_r_first <= 1'b1;
+                r_r_off   <= '0;
+                r_r_cnt   <= '0;
+            end else if (w_r_hs) begin
+                r_r_first <= w_r_last;
+                r_r_off   <= w_r_next[OW-1:0];
+                r_r_cnt   <= w_r_cnt + 8'd1;
+            end
+        )
+    end else begin : g_r_per_id
+        // ------------------------------------------------------------------
+        // R_PER_ID: a table of the outstanding ARs, oldest per id first
+        // ------------------------------------------------------------------
+        localparam int ND  = REC_DEPTH;
+        localparam int AHW = $clog2(ND + 1);
+
+        logic [ND-1:0]          r_v;                         // entry holds an AR whose RLAST is not out
+        logic [ND-1:0][IW-1:0]  r_id;
+        logic [ND-1:0]          r_conv;
+        logic [ND-1:0][OW-1:0]  r_off0;                      // the first beat's offset
+        logic [ND-1:0][2:0]     r_size;
+        logic [ND-1:0][7:0]     r_len;                       // the upstream AxLEN
+        logic [ND-1:0]          r_first;                     // next beat is the burst's first
+        logic [ND-1:0][OW-1:0]  r_off;                       // replay offset after the first beat
+        logic [ND-1:0][7:0]     r_cnt;                       // narrow beats presented
+        logic [ND-1:0][AHW-1:0] r_ahead;                     // same-id entries older than this one
+
+        // ---- insert: the first free entry; ahead = live same-id entries
+        // (one freeing this cycle is not counted: it steps the others too)
+        logic [ND-1:0]  w_free_oh, w_same_ins, w_sel, w_pop_oh;
+        logic [AHW-1:0] w_ins_ahead;
+        always_comb begin
+            w_free_oh = '0;
+            for (int e = ND - 1; e >= 0; e--)
+                if (!r_v[e]) w_free_oh = ND'(1) << e;
         end
-    )
+        assign w_rrec_ready = |w_free_oh;
+        always_comb begin
+            w_ins_ahead = '0;
+            for (int e = 0; e < ND; e++) begin
+                w_same_ins[e] = r_v[e] && (r_id[e] == fub_arid) && !w_pop_oh[e];
+                w_ins_ahead   = w_ins_ahead + AHW'(w_same_ins[e]);
+            end
+        end
+
+        // ---- the returned word's entry: its id, none ahead
+        always_comb begin
+            for (int e = 0; e < ND; e++)
+                w_sel[e] = r_v[e] && (r_id[e] == m_rid) && (r_ahead[e] == '0);
+        end
+
+        logic              w_s_vld, w_s_conv, w_s_first;
+        logic [OW-1:0]     w_s_off0, w_s_off;
+        logic [2:0]        w_s_size;
+        logic [7:0]        w_s_len, w_s_cnt;
+        always_comb begin
+            w_s_vld = 1'b0; w_s_conv = 1'b0; w_s_first = 1'b0;
+            w_s_off0 = '0;  w_s_off = '0;    w_s_size = '0;
+            w_s_len = '0;   w_s_cnt = '0;
+            for (int e = 0; e < ND; e++) begin
+                if (w_sel[e]) begin
+                    w_s_vld   = 1'b1;
+                    w_s_conv  = r_conv[e];  w_s_first = r_first[e];
+                    w_s_off0  = r_off0[e];  w_s_off   = r_off[e];
+                    w_s_size  = r_size[e];  w_s_len   = r_len[e];
+                    w_s_cnt   = r_cnt[e];
+                end
+            end
+        end
+
+        logic [OW-1:0] w_r_off;
+        logic [7:0]    w_r_cnt;
+        logic [OW:0]   w_r_next;
+        logic          w_r_last, w_r_word_done, w_r_hs;
+
+        assign w_r_off       = w_s_first ? w_s_off0 : w_s_off;
+        assign w_r_cnt       = w_s_first ? 8'd0     : w_s_cnt;
+        assign w_r_next      = next_off(w_r_off, w_s_size);
+        assign w_r_last      = w_s_conv ? (w_r_cnt == w_s_len) : m_rlast;
+        assign w_r_word_done = !w_s_conv || w_r_next[OW] || w_r_last;
+
+        assign fub_rid    = m_rid;
+        assign fub_rdata  = m_rdata;
+        assign fub_rresp  = m_rresp;
+        assign fub_ruser  = m_ruser;
+        assign fub_rlast  = w_r_last;
+        assign fub_rvalid = m_rvalid && w_s_vld;
+        assign m_rready   = fub_rready && w_s_vld && w_r_word_done;
+        assign w_r_hs     = fub_rvalid && fub_rready;
+        assign w_pop_oh   = (w_r_hs && w_r_last) ? w_sel : '0;
+
+        logic [IW-1:0] w_pop_id;
+        assign w_pop_id = m_rid;
+
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                r_v     <= '0;
+                r_first <= '0;
+                r_off   <= '0;
+                r_cnt   <= '0;
+                r_ahead <= '0;
+            end else begin
+                for (int e = 0; e < ND; e++) begin
+                    // a pop of an older same-id entry steps this one forward
+                    if (r_v[e] && !w_pop_oh[e] && (|w_pop_oh) && (r_id[e] == w_pop_id))
+                        r_ahead[e] <= r_ahead[e] - AHW'(1);
+                    if (w_r_hs && w_sel[e]) begin
+                        r_first[e] <= 1'b0;
+                        r_off[e]   <= w_r_next[OW-1:0];
+                        r_cnt[e]   <= w_r_cnt + 8'd1;
+                    end
+                    if (w_pop_oh[e]) r_v[e] <= 1'b0;
+                    if (w_ar_issue && w_free_oh[e]) begin
+                        r_v[e]     <= 1'b1;
+                        r_first[e] <= 1'b1;
+                        r_ahead[e] <= w_ins_ahead;
+                    end
+                end
+            end
+        )
+
+        // payload: loaded at insert only, read only while the entry is live
+        always_ff @(posedge aclk) begin
+            for (int e = 0; e < ND; e++) begin
+                if (w_ar_issue && w_free_oh[e]) begin
+                    r_id[e]   <= fub_arid;
+                    r_conv[e] <= w_ar_conv;
+                    r_off0[e] <= w_ar_off;
+                    r_size[e] <= fub_arsize;
+                    r_len[e]  <= fub_arlen;
+                end
+            end
+        end
+    end endgenerate
 
 endmodule : mc_axi4_narrow_pack

@@ -8,32 +8,50 @@
 // Purpose: gabbro (DDR3 v3 product) controller core. granite_core's
 //          composition moved onto the DDR3 stack (the reference wiring for
 //          every DDR3 piece is scoria_scheduler_plane / scoria_core):
-//            1. mc_axi4_plane            (host AXI; intakes + return ring)   = granite
-//            2. mc_bank_fifo_store       (per-bank FIFO store; STORE_BACKEND = 1)
-//               or mc_xddr2_entry_store + mc_bank_head_records (0)        = granite
-//            3. mc_xddr3_init_sequencer (JESD79-3 power-up: RESET#, CKE,
+//            1. mc_axi4_rec_plane        (the record store: host AXI -> one CAM
+//                                         record per page chunk of an AR / AW,
+//                                         exact head records, FIFO read return;
+//                                         memory-controllers MC-043 / MC-046) = granite
+//               behind mc_axi4_narrow_pack (NARROW_EN; R_PER_ID, since the
+//                                         record return interleaves ids)
+//            2. mc_xddr3_init_sequencer (JESD79-3 power-up: RESET#, CKE,
 //               + mc_xddr3_mode_register  tXPR, MR2/3/1/0, ZQCL, tDLLK/tZQinit;
 //                                         MR shadow)
-//            4. mc_xddr3_refresh_ctrl    (elastic DDR3 refresh, outside the
+//            3. mc_xddr3_refresh_ctrl    (elastic DDR3 refresh, outside the
 //                                         scheduler plane, as scoria wires it)
-//            5. mc_scheduler_plane       (BANK_PICK core, external init and
+//            4. mc_scheduler_plane       (BANK_PICK with the record lock, the
+//                                         adaptive direction switch and the
+//                                         MC-037 streak cap; external init and
 //                                         refresh, HAS_ZQ = 1)                = granite knobs
-//            6. mc_xddr3_training_plane  (ZQCS scheduling + write leveling)
-//            7. mc_dfi_3p1_plane         (DFI 3.1 datapath + write-leveling CDC)
-//            8. mc_ocelus_plane          (Ocelus port monitors + events)     = granite
+//            5. mc_xddr3_training_plane  (ZQCS scheduling + write leveling)
+//            6. mc_dfi_3p1_plane         (DFI 3.1 datapath + write-leveling CDC)
+//            7. mc_ocelus_plane          (Ocelus port monitors + events)     = granite
 //          No mc_storage_plane, no mc_ras_plane. DDR3 only (no memtype port).
 //          DUAL_ISSUE builds the pick core's row lane (granite's): a demand
 //          ACT / PRE to another bank in the same DFI word as a column, driven
 //          by mc_dfi_3p1_plane's second formatter on row_phase_i. CSR/timer
 //          ports are simple inputs, driven by gabbro_csr in gabbro_top_geared.
 //
+//          The record store is not a parameter (the Micro Architect,
+//          2026-12-09: "All IP will move to this uarch once proven out");
+//          MC-046 moved gabbro the way MC-045 moved granite.
+//          Retired by MC-046 (kept on the parameter list so instantiations
+//          elaborate; a value that asks for the retired path is an
+//          elaboration $error): STORE_BACKEND, BANK_FIFO_DEPTH, HEAD2_EN,
+//          BANK_CAP_MIXED, HAS_AGE, STORE_MERGE_EN, HAS_SNARF,
+//          INTAKE_FIFO_DEPTH, AXI_SKID_DEPTH, SHARED_ADDR_MAP, SCHED_CORE.
+//          NARROW_EN stays: gabbro's 32-byte DFI word makes the half-burst
+//          host traffic narrow (16-byte beats), so the narrow pack is kept in
+//          front of the record plane, in its per-id R form.
+//
 // Parameters (defaults = the Genesys2 board, gabbro_pkg):
 //   - AXI_ID_WIDTH / AXI_ADDR_WIDTH: host AXI id / address widths (8 / 32)
 //   - NUM_RANKS 1, NUM_CS = NUM_RANKS, NUM_BANKS 8, ROW_WIDTH 15, COL_WIDTH 10
 //   - DFI_RATE 4 (must equal the PHY's nphases), DRAM_BEAT_WIDTH 64 (DFI data
 //     per phase), DRAM_DEVICE_WIDTH 32 (the DQ bus), DRAM_BL 8
-//   - SCHED_CORE / STORE_BACKEND / store, scheduler, DFI and Ocelus knobs: as
-//     granite_core, values in gabbro_pkg
+//   - NUM_ENTRIES (records per direction) / N_SRAM_SLOTS / RD_RET_DEPTH /
+//     REC_MAX_BURSTS / REC_FAIR_AGE: the record store, granite's values
+//   - scheduler, DFI and Ocelus knobs: as granite_core, values in gabbro_pkg
 //   - FIXED_TIMINGS + T_*: compile-time JEDEC timings in mc_clk cycles
 // Notes:
 //   - dfi_reset_n_o and dfi_cke_o are aclk-domain levels (the init
@@ -66,11 +84,18 @@ module gabbro_core
     parameter int DRAM_BEAT_WIDTH   = GABBRO_DRAM_BEAT_WIDTH,
     parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH,
     parameter int DRAM_BL           = GABBRO_DRAM_BL,
-    parameter int NUM_ENTRIES    = GABBRO_SEAM_N,
-    parameter int RD_RET_DEPTH   = 32,
+    parameter int NUM_ENTRIES    = GABBRO_SEAM_N,  // records per direction (MC-043 Q3: 16)
+    parameter int N_SRAM_SLOTS   = NUM_ENTRIES,    // write-data burst slots (MC-043 NQ5: 16)
+    // Bursts one record may hold (the read same-id gate's counter width; a
+    // longer AXI burst splits at the intake). pumice_core's / granite's value.
+    parameter int REC_MAX_BURSTS = 255,
+    // The streak cap's age gate: a batch starts only when another id's
+    // non-gated record has waited this many cycles (pumice / granite).
+    parameter int REC_FAIR_AGE   = 2048,
+    parameter int RD_RET_DEPTH   = 32,    // read bursts in flight, issue to R (the return FIFO), power of 2
     parameter int CMD_DELAY      = 0,
     parameter int AGE_WIDTH      = 16,
-    // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK, as granite.
+    // RETIRED (MC-046): the record store's pick core is BANK_PICK, nothing else.
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
     parameter bit FAST_REARM_SPAN = GABBRO_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; gabbro's default 1 = the span rule, 0 = the idle-run rule)
     // DUAL_ISSUE (gabbro TASK-001; granite's MC-014 lane on DDR3): the pick
@@ -81,31 +106,34 @@ module gabbro_core
     // memtype term, gabbro is DDR3 only). 0 = single issue, bit-identical
     // to the pre-lane core. 1 = the FPGA SKU, as granite.
     parameter bit DUAL_ISSUE     = 1'b1,
-    // Storage backend, as granite: 1 = mc_bank_fifo_store (BANK_PICK only),
-    // 0 = mc_xddr2_entry_store + mc_bank_head_records. (The entry store's
-    // "xddr2" name is historical; nothing in it is DDR2-specific.)
+    // RETIRED (MC-046, the record store): the per-bank FIFO store and the
+    // entry store are gone; these keep their old SKU values legal (1 / 0 / 1)
+    // so every harness and tb top elaborates unchanged, and refuse the rest.
     parameter int STORE_BACKEND  = 1,
-    // FIFO store queue depth per (direction, bank); 0 = NUM_ENTRIES
     parameter int BANK_FIFO_DEPTH = 0,
-    parameter bit HEAD2_EN        = 1'b1,// FIFO store: 0 = one head record per bank
+    parameter bit HEAD2_EN        = 1'b1,
     // 0 = aclk and dfi_clk are one clock (the Genesys2 board): no DFI crossing, synchronous FIFOs
     parameter bit DFI_CDC_EN     = 1'b1,
-    // AXI-plane lean knobs, granite defaults:
+    // RETIRED with mc_axi4_plane (MC-046): only these values are legal.
     parameter bit HAS_SNARF        = 1'b0,
     parameter int INTAKE_FIFO_DEPTH = 0,
     parameter int AXI_SKID_DEPTH   = 2,
     parameter bit SHARED_ADDR_MAP  = 1'b0,
     // Scheduler / DFI knobs, granite defaults:
     parameter bit HAS_PAGE_POLICY   = 1'b1,
-    parameter int BANK_CAP_MIXED    = 6,
-    parameter bit HAS_AGE           = 1'b0,
+    parameter int BANK_CAP_MIXED    = 6,    // RETIRED (FIFO store; unread)
+    parameter bit HAS_AGE           = 1'b0, // RETIRED (FIFO store): 0 only
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1,
     // per-bank timer width: 5 covers the DDR3 T_* below (tRC 6, tWR 5 at 100 MHz); a CSR
     // value above 31 arms mc_bank_timers' out-of-range guard (never enforced short, ISSUE-010)
     parameter int BANK_TW           = 5,
     parameter bit BANK_EVT_REG      = 1'b1,
-    parameter bit STORE_MERGE_EN    = 1'b0, // the FPGA SKU value (granite)
-    parameter bit NARROW_EN         = 1'b0, // the FPGA SKU value (granite)
+    parameter bit STORE_MERGE_EN    = 1'b0, // RETIRED: no combining on records (spec section 8): 0 only
+    // mc_axi4_narrow_pack in front of the record plane (narrow INCR: the
+    // half-burst families' 16-byte beats on the 32-byte word), in its per-id
+    // R form (R_PER_ID: the record return interleaves ids). The board builds
+    // set 1 (gabbro_char_macro); 0 = full-width host traffic only.
+    parameter bit NARROW_EN         = 1'b0,
     // Performance counters (mc_perf_counters; Micro Architect 2026-12-09):
     // 1 builds them and drives perf_stat_o, the PERF_* CSRs. 0 (default) = no
     // counter logic, perf_stat_o reads 0, the core bit-identical to before.
@@ -202,6 +230,18 @@ module gabbro_core
     input  logic [1:0]                 sched_prio_sub_i,
     input  logic                       sched_qos_en_i,
     input  logic [7:0]                 sched_age_thresh_i,
+    // MC-037 streak cap (SCHED_FAIR_CFG; always built on records, ruled Q6)
+    input  wire logic                  fair_en_i      = 1'b1,
+    input  wire logic [7:0]            fair_cap_i     = 8'd32,
+    // the adaptive read / write switch (SCHED_DIR_ADAPT / SCHED_DIR_STARVE,
+    // pumice TASK-063); defaults = the CSR resets, pumice's measured values
+    input  wire logic                  dir_adapt_en_i = 1'b1,
+    input  wire logic [5:0]            dir_wr_hi_i    = 6'd0,
+    input  wire logic [5:0]            dir_wr_lo_i    = 6'd4,
+    input  wire logic [7:0]            dir_idle_i     = 8'd32,
+    input  wire logic [11:0]           dir_starve_i   = 12'd512,
+    input  wire logic [3:0]            dir_close_i    = 4'd0,
+    input  wire logic                  dir_close_excl_i = 1'b0,
 
     // ---- address map ----
     input  logic [4:0]                 bank_lsb_i,
@@ -296,7 +336,7 @@ module gabbro_core
     input  logic                       perf_snap_i,     // PERF_CTRL.snap
     output mc_perf_stat_t              perf_stat_o,
 
-    // ---- store combining telemetry (STORE_MERGE_EN; constant 0 otherwise) ----
+    // ---- store combining telemetry (no combining on records: constant 0) ----
     output logic [31:0]                stat_wr_merge_o,
     output logic [31:0]                stat_rd_merge_o,
 
@@ -376,6 +416,42 @@ module gabbro_core
     localparam memtype_e MEMTYPE = MEMTYPE_DDR3;
 
     localparam int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1;
+
+    // ======================================================================
+    // MC-046 elaboration guards: gabbro is on the record store outright (as
+    // granite, MC-045). The retired knobs keep their old SKU values legal (so
+    // every harness, tb top and the basalt rig elaborate unchanged) and
+    // refuse anything else.
+    // ======================================================================
+    generate
+        if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
+            $error("gabbro_core: SCHED_CORE must be BANK_PICK (1): gabbro is on the record store (MC-046)");
+        end
+        if ((STORE_BACKEND != 1) || (BANK_FIFO_DEPTH != 0) || !HEAD2_EN || HAS_AGE) begin : g_bad_store
+            $error("gabbro_core: the per-bank FIFO store and the entry store are retired (MC-046): STORE_BACKEND 1, BANK_FIFO_DEPTH 0, HEAD2_EN 1, HAS_AGE 0 are the only legal values (unread)");
+        end
+        if (STORE_MERGE_EN) begin : g_bad_merge
+            $error("gabbro_core: STORE_MERGE_EN is not carried into the record store (MC-043 spec section 8)");
+        end
+        if (HAS_SNARF) begin : g_bad_snarf
+            $error("gabbro_core: HAS_SNARF is not built on the record store (MC-043)");
+        end
+        if ((INTAKE_FIFO_DEPTH != 0) || (AXI_SKID_DEPTH != 2) || SHARED_ADDR_MAP) begin : g_bad_axi
+            $error("gabbro_core: the mc_axi4_plane knobs are retired with it (MC-046): INTAKE_FIFO_DEPTH 0, AXI_SKID_DEPTH 2, SHARED_ADDR_MAP 0 (unread)");
+        end
+    endgenerate
+    wire _unused_retired = &{1'b0, 32'(BANK_CAP_MIXED)};
+    // The record store's lookup lanes: the row-hit lane (pumice_core's CAM_LOOKUP)
+    localparam logic [MC_LU_N-1:0] REC_LOOKUP = MC_LU_N'(1) << MC_LU_ROW_HIT;
+    // a record's column step per DRAM burst, in mapper column units (one CAM
+    // burst is BURST_WORDS DFI words): 8 device beats of 4 bytes on the board
+    localparam int REC_COL_STRIDE = (BURST_WORDS * (DW / 8)) >> BYTE_OFFSET_WIDTH;
+    localparam int CNTW = $clog2(NUM_ENTRIES + 1);
+    // the narrow pack's AR table: every AR between acceptance and its RLAST --
+    // the record pool, the return FIFO's bursts in flight and the intake's
+    // skid / split stage
+    localparam int NARROW_DEPTH = NUM_ENTRIES + RD_RET_DEPTH + 4;
+
     // mc_dfi_3p1_plane command word: no MRR bit; DUAL_ISSUE adds {row_phase,
     // act, pre, bank, row} above it (the lane and the phase every row command
     // rides, carried with the command through the DFI crossing)
@@ -428,34 +504,44 @@ module gabbro_core
         w_sub_phase_stride = PHW'(w_bl_pumice);
     end
 
-    // ---- scheduler <-> entry store per-entry vectors ----
+    // ---- record store <-> scheduler per-slot vectors (the record CAMs) ----
     logic [NUM_ENTRIES-1:0]             w_wr_sch_v,     w_rd_sch_v;
     logic [NUM_ENTRIES*BKW-1:0]         w_wr_sch_bank,  w_rd_sch_bank;
     logic [NUM_ENTRIES*ROW_WIDTH-1:0]   w_wr_sch_row,   w_rd_sch_row;
     logic [NUM_ENTRIES*COL_WIDTH-1:0]   w_wr_sch_col,   w_rd_sch_col;
     logic [NUM_ENTRIES*NUM_ENTRIES-1:0] w_wr_sch_older, w_rd_sch_older;
+    logic [NUM_ENTRIES-1:0]             w_wr_sch_pend;  // allocated, data not landed
     logic [NUM_ENTRIES-1:0]             w_wr_sch_agex,  w_rd_sch_agex;
+    logic [NUM_ENTRIES-1:0]             w_wr_sch_old,   w_rd_sch_old;    // MC-043 age gate
     logic [NUM_ENTRIES*4-1:0]           w_wr_sch_qos,   w_rd_sch_qos;
-    logic [15:0]                        w_wr_sch_hrel,  w_rd_sch_hrel;
-    logic [NUM_ENTRIES-1:0]             w_wr_sch_pend;
+    // the record lock's per-slot facts and the per-record ids for the streak cap
+    logic [NUM_ENTRIES-1:0][MC_HX_W-1:0] w_rd_slot_x, w_wr_slot_x;
+    logic [IW-1:0]                      w_rd_push_id, w_wr_push_id;
+    // per-bank head records (storage -> scheduler contract), the lookup
+    // lanes and per-bank counts; the scheduler's registered row image back
     mc_head_rec_t [NUM_BANKS-1:0]       w_wr_head, w_wr_head2, w_rd_head, w_rd_head2;
+    mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] w_wr_lu, w_rd_lu;
+    logic [NUM_BANKS-1:0][CNTW-1:0]     w_wr_bcnt, w_rd_bcnt;
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                w_bank_row_active;
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0][ROW_WIDTH-1:0] w_bank_open_row;
+    // the plane's MC-037 streak-block mask, the hop bubble, the winner bank
+    logic [NUM_ENTRIES-1:0]             w_wr_sch_blk, w_rd_sch_blk;
+    logic                               w_sch_blk_act, w_sch_blk_chg;
+    logic [NUM_BANKS-1:0]               w_sch_blk_chg_rd_bank, w_sch_blk_chg_wr_bank, w_ins_hold;
+    logic [NUM_ENTRIES-1:0]             w_rd_opening;
+    logic [BKW-1:0]                     w_cand_bank;
     logic                      w_wr_commit_v, w_wr_commit_rdy;
-    logic w_wr_commit_rdy_now;
+    logic                      w_wr_commit_rdy_now;
     logic [PTRW-1:0]           w_wr_commit_slot;
     logic                      w_rd_issue_v, w_rd_issue_rdy;
     logic [PTRW-1:0]           w_rd_issue_slot;
-    logic                      w_wr_cmt_cand, w_rd_iss_cand;
-    logic [$clog2(NUM_BANKS)-1:0] w_cand_bank;
-    logic                      w_cand_second;
 
-    // ---- entry store wr commit-data -> DFI wrdata ----
+    // ---- record store wr commit-data -> DFI wrdata ----
     logic                      w_cm_v, w_cm_rdy, w_cm_last;
     logic [DW-1:0]             w_cm_data;
     logic [SW-1:0]             w_cm_strb;
 
-    // ---- DFI rddata -> AXI4 return ring ----
+    // ---- DFI rddata -> the record store's read return ----
     logic                      w_ret_v, w_ret_rdy, w_ret_last;
     logic [DW-1:0]             w_ret_data;
     logic [1:0]                w_ret_resp;
@@ -524,440 +610,235 @@ module gabbro_core
 
     // ---- internal-event taps for mc_ocelus_plane (pruned at HAS_MON 0) ----
     logic                      w_ev_aw_ragged, w_ev_ret_orphan, w_ev_rd_beat_lost;
+    logic                      w_ev_aw_stall, w_ev_ar_stall, w_ev_ring_full;
     logic                      w_ev_accept, w_ev_to_pre;
     dram_op_e                  w_ev_accept_op;
     logic                      w_ev_dir_flip, w_ev_dir;
     logic [1:0]                w_ev_dir_cause;
     logic [7:0]                w_ev_dir_batch;
 
-    // ---- AXI4 plane <-> entry store inter-plane nets ----
-    logic                aw_push_valid, aw_push_ready;
-    logic [BKW-1:0]      aw_push_bank;  logic [ROW_WIDTH-1:0] aw_push_row;
-    logic [COL_WIDTH-1:0] aw_push_col;  logic [IW-1:0]        aw_push_id;
-    logic                aw_push_agg,   aw_push_last;
-    logic                wd_valid, wd_ready, wd_last;
-    logic [DW-1:0]       wd_data;       logic [SW-1:0]        wd_strb;
-    logic                wr_done_valid; logic [IW-1:0]        wr_done_id;
-    logic                wr_done_ready;
-
-    logic                snarf_probe_valid;
-    logic [BKW-1:0]      snarf_bank;    logic [ROW_WIDTH-1:0] snarf_row;
-    logic [COL_WIDTH-1:0] snarf_col;
-    logic [IW-1:0]       snarf_id;      logic [7:0]           snarf_len;
-    logic                snarf_hit,     snarf_accept;
-    logic                snarf_rd_valid, snarf_rd_ready, snarf_rd_last;
-    logic [DW-1:0]       snarf_rd_data;
-    logic                ar_push_valid, ar_push_ready;
-    logic                rt_alloc_ready, rd_cam_ins_ready, rt_alloc_merge;
-    logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_src;
-    logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_ticket, rd_iss_ticket;
-    logic                rd_iss_valid, rd_iss_ready;
-    logic [BKW-1:0]      ar_push_bank;  logic [ROW_WIDTH-1:0] ar_push_row;
-    logic [COL_WIDTH-1:0] ar_push_col;  logic [IW-1:0]        ar_push_id;
-    logic [3:0]          ar_push_qos;   logic [3:0]           aw_push_qos;
+    // No combining in the record store (spec section 8): the two merge
+    // counters (STORE_STATS_MERGE / STORE_STATS_RD_MERGE) read 0.
+    assign stat_wr_merge_o = '0;
+    assign stat_rd_merge_o = '0;
 
     // ======================================================================
-    // Plane 1: AXI4 interface
+    // Plane 1a: narrow-transfer pack (NARROW_EN). The record plane is
+    // full-width INCR only; gabbro's 32-byte DFI word makes the half-burst
+    // host traffic narrow (16-byte beats). The pack rewrites a narrow INCR
+    // burst into the full-width one over the same words, packs W by strobe
+    // and replays R per narrow beat -- in its per-id form (R_PER_ID), since
+    // the record store's return FIFO interleaves ids (R is in AR order per
+    // id only). B passes through.
     // ======================================================================
-    mc_axi4_plane #(
-        .AXI_ID_WIDTH  (IW),
-        .AXI_ADDR_WIDTH(AW),
-        .AXI_DATA_WIDTH(DW),
-        .AXI_USER_WIDTH(UW),
-        .DRAM_BEAT_WIDTH  (DW),
-        .NUM_RANKS        (NUM_RANKS),
-        .NUM_BANKS        (NUM_BANKS),
-        .ROW_WIDTH        (ROW_WIDTH),
-        .COL_WIDTH        (COL_WIDTH),
-        .BYTE_OFFSET_WIDTH(BYTE_OFFSET_WIDTH),
-        .AXI_BEATS_PER_BURST   (BURST_WORDS),
-        .NUM_ENTRIES      (NUM_ENTRIES),
-        .N_SRAM_SLOTS     (NUM_ENTRIES),
-        .RD_RET_DEPTH     (RD_RET_DEPTH),
-        .N_SCHED_LU       (N_LU),
-        .AGE_WIDTH        (AGE_WIDTH),
-        .HAS_SNARF        (HAS_SNARF),
-        .NARROW_EN        (NARROW_EN),
-        // own knobs, not derived from STORE_MERGE_EN (gabbro_pkg)
-        .RD_AR_STAGE_REG  (GABBRO_RD_AR_STAGE_REG),
-        .RD_MERGE_MARK_REG(GABBRO_RD_MERGE_MARK_REG),
-        .RD_RET_BYPASS    (GABBRO_RD_RET_BYPASS),
-        .RD_RET_FALLTHRU  (GABBRO_RD_RET_FALLTHRU),
-        .RD_FIFO_DEPTH    (INTAKE_FIFO_DEPTH),
-        .WDATA_FIFO_DEPTH (INTAKE_FIFO_DEPTH),
-        .SKID_DEPTH_R     (AXI_SKID_DEPTH),
-        .SKID_DEPTH_W     (AXI_SKID_DEPTH),
-        .SHARED_ADDR_MAP  (SHARED_ADDR_MAP)
-    ) u_axi_plane (
-        .aclk          (aclk),
-        .aresetn       (aresetn),
-        .bank_lsb_i    (bank_lsb_i),
-        .hash_en_i     (hash_en_i),
-        .hash_seed_i   (hash_seed_i),
-        .s_axi_awid    (s_axi_awid),
-        .s_axi_awaddr  (s_axi_awaddr),
-        .s_axi_awlen   (s_axi_awlen),
-        .s_axi_awsize  (s_axi_awsize),
-        .s_axi_awburst (s_axi_awburst),
-        .s_axi_awlock  (s_axi_awlock),
-        .s_axi_awcache (s_axi_awcache),
-        .s_axi_awprot  (s_axi_awprot),
-        .s_axi_awqos   (s_axi_awqos),
-        .s_axi_awregion(s_axi_awregion),
-        .s_axi_awuser  (s_axi_awuser),
-        .s_axi_awvalid (s_axi_awvalid),
-        .s_axi_awready (s_axi_awready),
-        .s_axi_wdata   (s_axi_wdata),
-        .s_axi_wstrb   (s_axi_wstrb),
-        .s_axi_wlast   (s_axi_wlast),
-        .s_axi_wuser   (s_axi_wuser),
-        .s_axi_wvalid  (s_axi_wvalid),
-        .s_axi_wready  (s_axi_wready),
-        .s_axi_bid     (s_axi_bid),
-        .s_axi_bresp   (s_axi_bresp),
-        .s_axi_buser   (s_axi_buser),
-        .s_axi_bvalid  (s_axi_bvalid),
-        .s_axi_bready  (s_axi_bready),
-        .s_axi_arid    (s_axi_arid),
-        .s_axi_araddr  (s_axi_araddr),
-        .s_axi_arlen   (s_axi_arlen),
-        .s_axi_arsize  (s_axi_arsize),
-        .s_axi_arburst (s_axi_arburst),
-        .s_axi_arlock  (s_axi_arlock),
-        .s_axi_arcache (s_axi_arcache),
-        .s_axi_arprot  (s_axi_arprot),
-        .s_axi_arqos   (s_axi_arqos),
-        .s_axi_arregion(s_axi_arregion),
-        .s_axi_aruser  (s_axi_aruser),
-        .s_axi_arvalid (s_axi_arvalid),
-        .s_axi_arready (s_axi_arready),
-        .s_axi_rid     (s_axi_rid),
-        .s_axi_rdata   (s_axi_rdata),
-        .s_axi_rresp   (s_axi_rresp),
-        .s_axi_rlast   (s_axi_rlast),
-        .s_axi_ruser   (s_axi_ruser),
-        .s_axi_rvalid  (s_axi_rvalid),
-        .s_axi_rready  (s_axi_rready),
-        .aw_push_valid_o    (aw_push_valid),
-        .aw_push_ready_i    (aw_push_ready),
-        .aw_push_bank_o     (aw_push_bank),
-        .aw_push_row_o      (aw_push_row),
-        .aw_push_col_o      (aw_push_col),
-        .aw_push_id_o       (aw_push_id),
-        .aw_push_qos_o      (aw_push_qos),
-        .aw_push_agg_o      (aw_push_agg),
-        .aw_push_last_o     (aw_push_last),
-        .wd_valid_o         (wd_valid),
-        .wd_ready_i         (wd_ready),
-        .wd_data_o          (wd_data),
-        .wd_strb_o          (wd_strb),
-        .wd_last_o          (wd_last),
-        .wr_done_valid_i    (wr_done_valid),
-        .wr_done_ready_o    (wr_done_ready),
-        .wr_done_id_i       (wr_done_id),
-        .snarf_probe_valid_o(snarf_probe_valid),
-        .snarf_probe_bank_o (snarf_bank),
-        .snarf_probe_row_o  (snarf_row),
-        .snarf_probe_col_o  (snarf_col),
-        .snarf_probe_id_o   (snarf_id),
-        .snarf_probe_len_o  (snarf_len),
-        .snarf_hit_i        (snarf_hit),
-        .snarf_accept_o     (snarf_accept),
-        .snarf_rd_valid_i   (snarf_rd_valid),
-        .snarf_rd_ready_o   (snarf_rd_ready),
-        .snarf_rd_data_i    (snarf_rd_data),
-        .snarf_rd_last_i    (snarf_rd_last),
-        .ar_push_valid_o    (ar_push_valid),
-        .ar_push_ready_i    (ar_push_ready),
-        .ar_push_bank_o     (ar_push_bank),
-        .ar_push_row_o      (ar_push_row),
-        .ar_push_col_o      (ar_push_col),
-        .ar_push_id_o       (ar_push_id),
-        .ar_push_qos_o      (ar_push_qos),
-        .rt_alloc_ready_o   (rt_alloc_ready),
-        .rt_alloc_ticket_o  (rt_alloc_ticket),
-        .rd_iss_ready_o     (rd_iss_ready),
-        .rd_iss_valid_i     (rd_iss_valid),
-        .rd_iss_ticket_i    (rd_iss_ticket),
-        .rd_cam_ins_ready_i (rd_cam_ins_ready),
-        // the FIFO store's shadow alloc (STORE_MERGE_EN); 0 on the entry store
-        .rt_alloc_merge_i   (rt_alloc_merge),
-        .rt_alloc_src_i     (rt_alloc_src),
+    logic [IW-1:0] na_awid;   logic [AW-1:0] na_awaddr;  logic [7:0] na_awlen;  logic [2:0] na_awsize;
+    logic [1:0]    na_awburst; logic na_awlock; logic [3:0] na_awcache; logic [2:0] na_awprot;
+    logic [3:0]    na_awqos;  logic [3:0] na_awregion; logic [UW-1:0] na_awuser; logic na_awvalid, na_awready;
+    logic [DW-1:0] na_wdata;  logic [SW-1:0] na_wstrb; logic na_wlast; logic [UW-1:0] na_wuser; logic na_wvalid, na_wready;
+    logic [IW-1:0] na_bid;    logic [1:0] na_bresp; logic [UW-1:0] na_buser; logic na_bvalid, na_bready;
+    logic [IW-1:0] na_arid;   logic [AW-1:0] na_araddr;  logic [7:0] na_arlen;  logic [2:0] na_arsize;
+    logic [1:0]    na_arburst; logic na_arlock; logic [3:0] na_arcache; logic [2:0] na_arprot;
+    logic [3:0]    na_arqos;  logic [3:0] na_arregion; logic [UW-1:0] na_aruser; logic na_arvalid, na_arready;
+    logic [IW-1:0] na_rid;    logic [DW-1:0] na_rdata; logic [1:0] na_rresp; logic na_rlast; logic [UW-1:0] na_ruser; logic na_rvalid, na_rready;
+
+    generate if (NARROW_EN) begin : g_narrow
+        mc_axi4_narrow_pack #(
+            .AXI_ID_WIDTH   (IW),
+            .AXI_ADDR_WIDTH (AW),
+            .AXI_DATA_WIDTH (DW),
+            .AXI_USER_WIDTH (UW),
+            .REC_DEPTH      (NARROW_DEPTH),
+            .AWQ_DEPTH      (8),
+            .R_PER_ID       (1'b1)
+        ) u_narrow (
+            .aclk        (aclk),
+            .aresetn     (aresetn),
+            .fub_awid    (s_axi_awid),       .fub_awaddr  (s_axi_awaddr),     .fub_awlen   (s_axi_awlen),
+            .fub_awsize  (s_axi_awsize),     .fub_awburst (s_axi_awburst),    .fub_awlock  (s_axi_awlock),
+            .fub_awcache (s_axi_awcache),    .fub_awprot  (s_axi_awprot),     .fub_awqos   (s_axi_awqos),
+            .fub_awregion(s_axi_awregion),   .fub_awuser  (s_axi_awuser),     .fub_awvalid (s_axi_awvalid),
+            .fub_awready (s_axi_awready),
+            .fub_wdata   (s_axi_wdata),      .fub_wstrb   (s_axi_wstrb),      .fub_wlast   (s_axi_wlast),
+            .fub_wuser   (s_axi_wuser),      .fub_wvalid  (s_axi_wvalid),     .fub_wready  (s_axi_wready),
+            .fub_bid     (s_axi_bid),        .fub_bresp   (s_axi_bresp),      .fub_buser   (s_axi_buser),
+            .fub_bvalid  (s_axi_bvalid),     .fub_bready  (s_axi_bready),
+            .fub_arid    (s_axi_arid),       .fub_araddr  (s_axi_araddr),     .fub_arlen   (s_axi_arlen),
+            .fub_arsize  (s_axi_arsize),     .fub_arburst (s_axi_arburst),    .fub_arlock  (s_axi_arlock),
+            .fub_arcache (s_axi_arcache),    .fub_arprot  (s_axi_arprot),     .fub_arqos   (s_axi_arqos),
+            .fub_arregion(s_axi_arregion),   .fub_aruser  (s_axi_aruser),     .fub_arvalid (s_axi_arvalid),
+            .fub_arready (s_axi_arready),
+            .fub_rid     (s_axi_rid),        .fub_rdata   (s_axi_rdata),      .fub_rresp   (s_axi_rresp),
+            .fub_rlast   (s_axi_rlast),      .fub_ruser   (s_axi_ruser),      .fub_rvalid  (s_axi_rvalid),
+            .fub_rready  (s_axi_rready),
+            .m_awid      (na_awid),       .m_awaddr    (na_awaddr),     .m_awlen     (na_awlen),
+            .m_awsize    (na_awsize),     .m_awburst   (na_awburst),    .m_awlock    (na_awlock),
+            .m_awcache   (na_awcache),    .m_awprot    (na_awprot),     .m_awqos     (na_awqos),
+            .m_awregion  (na_awregion),   .m_awuser    (na_awuser),     .m_awvalid   (na_awvalid),
+            .m_awready   (na_awready),
+            .m_wdata     (na_wdata),      .m_wstrb     (na_wstrb),      .m_wlast     (na_wlast),
+            .m_wuser     (na_wuser),      .m_wvalid    (na_wvalid),     .m_wready    (na_wready),
+            .m_bid       (na_bid),        .m_bresp     (na_bresp),      .m_buser     (na_buser),
+            .m_bvalid    (na_bvalid),     .m_bready    (na_bready),
+            .m_arid      (na_arid),       .m_araddr    (na_araddr),     .m_arlen     (na_arlen),
+            .m_arsize    (na_arsize),     .m_arburst   (na_arburst),    .m_arlock    (na_arlock),
+            .m_arcache   (na_arcache),    .m_arprot    (na_arprot),     .m_arqos     (na_arqos),
+            .m_arregion  (na_arregion),   .m_aruser    (na_aruser),     .m_arvalid   (na_arvalid),
+            .m_arready   (na_arready),
+            .m_rid       (na_rid),        .m_rdata     (na_rdata),      .m_rresp     (na_rresp),
+            .m_rlast     (na_rlast),      .m_ruser     (na_ruser),      .m_rvalid    (na_rvalid),
+            .m_rready    (na_rready)
+        );
+    end else begin : g_no_narrow
+        assign {na_awid, na_awaddr, na_awlen, na_awsize, na_awburst, na_awlock, na_awcache,
+                na_awprot, na_awqos, na_awregion, na_awuser, na_awvalid} =
+               {s_axi_awid, s_axi_awaddr, s_axi_awlen, s_axi_awsize, s_axi_awburst, s_axi_awlock,
+                s_axi_awcache, s_axi_awprot, s_axi_awqos, s_axi_awregion, s_axi_awuser, s_axi_awvalid};
+        assign s_axi_awready = na_awready;
+        assign {na_wdata, na_wstrb, na_wlast, na_wuser, na_wvalid} =
+               {s_axi_wdata, s_axi_wstrb, s_axi_wlast, s_axi_wuser, s_axi_wvalid};
+        assign s_axi_wready = na_wready;
+        assign {s_axi_bid, s_axi_bresp, s_axi_buser, s_axi_bvalid} = {na_bid, na_bresp, na_buser, na_bvalid};
+        assign na_bready = s_axi_bready;
+        assign {na_arid, na_araddr, na_arlen, na_arsize, na_arburst, na_arlock, na_arcache,
+                na_arprot, na_arqos, na_arregion, na_aruser, na_arvalid} =
+               {s_axi_arid, s_axi_araddr, s_axi_arlen, s_axi_arsize, s_axi_arburst, s_axi_arlock,
+                s_axi_arcache, s_axi_arprot, s_axi_arqos, s_axi_arregion, s_axi_aruser, s_axi_arvalid};
+        assign s_axi_arready = na_arready;
+        assign {s_axi_rid, s_axi_rdata, s_axi_rresp, s_axi_rlast, s_axi_ruser, s_axi_rvalid} =
+               {na_rid, na_rdata, na_rresp, na_rlast, na_ruser, na_rvalid};
+        assign na_rready = s_axi_rready;
+    end endgenerate
+
+    // ======================================================================
+    // Plane 1: the record store (memory-controllers MC-043, MC-046): host AXI
+    // -> record intakes -> record CAMs -> exact head records; the read return
+    // a FIFO in issue order (R interleaves ids), one B per AW in AW order per
+    // id. Replaces mc_axi4_plane + mc_bank_fifo_store outright -- the same
+    // common-ip plane pumice_core and granite_core build, granite's knobs.
+    // ======================================================================
+    mc_axi4_rec_plane #(
+        .AXI_ID_WIDTH       (IW),
+        .AXI_ADDR_WIDTH     (AW),
+        .AXI_DATA_WIDTH     (DW),
+        .AXI_USER_WIDTH     (UW),
+        .NUM_RANKS          (NUM_RANKS),
+        .NUM_BANKS          (NUM_BANKS),
+        .ROW_WIDTH          (ROW_WIDTH),
+        .COL_WIDTH          (COL_WIDTH),
+        .BYTE_OFFSET_WIDTH  (BYTE_OFFSET_WIDTH),
+        .AXI_BEATS_PER_BURST(BURST_WORDS),
+        .COL_STRIDE         (REC_COL_STRIDE),
+        .NUM_ENTRIES        (NUM_ENTRIES),
+        .REC_MAX_BURSTS     (REC_MAX_BURSTS),
+        .FAIR_OLD_AGE       (REC_FAIR_AGE),
+        .N_SRAM_SLOTS       (N_SRAM_SLOTS),
+        .RD_RET_DEPTH       (RD_RET_DEPTH),
+        .AGE_WIDTH          (AGE_WIDTH),
+        .CAM_LOOKUP         (REC_LOOKUP),
+        .BANK_CNT           (1'b1),
+        .ISS_FROM_BANK      (1'b1),               // BANK_PICK REC_LOCK drives iss_bank_i
+        .AGG_DEPTH          (0)
+    ) u_rec_plane (
+        .aclk               (aclk),
+        .aresetn            (aresetn),
+        .bank_lsb_i         (bank_lsb_i),
+        .hash_en_i          (hash_en_i),
+        .hash_seed_i        (hash_seed_i),
+        .s_axi_awid    (na_awid),    .s_axi_awaddr  (na_awaddr),  .s_axi_awlen   (na_awlen),
+        .s_axi_awsize  (na_awsize),  .s_axi_awburst (na_awburst), .s_axi_awlock  (na_awlock),
+        .s_axi_awcache (na_awcache), .s_axi_awprot  (na_awprot),  .s_axi_awqos   (na_awqos),
+        .s_axi_awregion(na_awregion),.s_axi_awuser  (na_awuser),  .s_axi_awvalid (na_awvalid),
+        .s_axi_awready (na_awready),
+        .s_axi_wdata   (na_wdata),   .s_axi_wstrb   (na_wstrb),   .s_axi_wlast   (na_wlast),
+        .s_axi_wuser   (na_wuser),   .s_axi_wvalid  (na_wvalid),  .s_axi_wready  (na_wready),
+        .s_axi_bid     (na_bid),     .s_axi_bresp   (na_bresp),   .s_axi_buser   (na_buser),
+        .s_axi_bvalid  (na_bvalid),  .s_axi_bready  (na_bready),
+        .s_axi_arid    (na_arid),    .s_axi_araddr  (na_araddr),  .s_axi_arlen   (na_arlen),
+        .s_axi_arsize  (na_arsize),  .s_axi_arburst (na_arburst), .s_axi_arlock  (na_arlock),
+        .s_axi_arcache (na_arcache), .s_axi_arprot  (na_arprot),  .s_axi_arqos   (na_arqos),
+        .s_axi_arregion(na_arregion),.s_axi_aruser  (na_aruser),  .s_axi_arvalid (na_arvalid),
+        .s_axi_arready (na_arready),
+        .s_axi_rid     (na_rid),     .s_axi_rdata   (na_rdata),   .s_axi_rresp   (na_rresp),
+        .s_axi_rlast   (na_rlast),   .s_axi_ruser   (na_ruser),   .s_axi_rvalid  (na_rvalid),
+        .s_axi_rready  (na_rready),
+        // scheduler vectors
+        .sched_age_thresh_i (sched_age_thresh_i),
+        .wr_sch_valid_o     (w_wr_sch_v),
+        .wr_sch_pend_o      (w_wr_sch_pend),
+        .wr_sch_bank_o      (w_wr_sch_bank),
+        .wr_sch_row_o       (w_wr_sch_row),
+        .wr_sch_col_o       (w_wr_sch_col),
+        .wr_sch_older_o     (w_wr_sch_older),
+        .wr_sch_age_exceed_o(w_wr_sch_agex),
+        .wr_sch_old_o       (w_wr_sch_old),
+        .wr_sch_qos_o       (w_wr_sch_qos),
+        .rd_sch_valid_o     (w_rd_sch_v),
+        .rd_sch_bank_o      (w_rd_sch_bank),
+        .rd_sch_row_o       (w_rd_sch_row),
+        .rd_sch_col_o       (w_rd_sch_col),
+        .rd_sch_older_o     (w_rd_sch_older),
+        .rd_sch_age_exceed_o(w_rd_sch_agex),
+        .rd_sch_old_o       (w_rd_sch_old),
+        .rd_sch_qos_o       (w_rd_sch_qos),
+        .rd_slot_x_o        (w_rd_slot_x),
+        .wr_slot_x_o        (w_wr_slot_x),
+        .rd_push_id_o       (w_rd_push_id),
+        .wr_push_id_o       (w_wr_push_id),
+        // per-bank head records
+        .bank_row_active_i  (w_bank_row_active[0]),
+        .bank_open_row_i    (w_bank_open_row[0]),
+        .wr_head_o          (w_wr_head),
+        .wr_head2_o         (w_wr_head2),
+        .rd_head_o          (w_rd_head),
+        .rd_head2_o         (w_rd_head2),
+        .wr_lu_o            (w_wr_lu),
+        .rd_lu_o            (w_rd_lu),
+        .wr_bank_cnt_o      (w_wr_bcnt),
+        .rd_bank_cnt_o      (w_rd_bcnt),
+        .wr_sch_blk_i       (w_wr_sch_blk),   // MC-037 streak block, applied by the exact records
+        .rd_sch_blk_i       (w_rd_sch_blk),
+        .sch_blk_act_i      (w_sch_blk_act),
+        .sch_blk_chg_i      (w_sch_blk_chg),
+        .rd_opening_i       (w_rd_opening),
+        .sch_blk_chg_rd_bank_i (w_sch_blk_chg_rd_bank),
+        .sch_blk_chg_wr_bank_i (w_sch_blk_chg_wr_bank),
+        .ins_hold_o         (w_ins_hold),
+        .iss_bank_i         (w_cand_bank),        // the pick core's winner bank
+        // scheduler -> CAMs
+        .wr_commit_valid_i  (w_wr_commit_v),
+        .wr_commit_slot_i   (w_wr_commit_slot),
+        .wr_commit_ready_o  (w_wr_commit_rdy),
+        .wr_commit_ready_now_o(w_wr_commit_rdy_now),
+        .rd_issue_valid_i   (w_rd_issue_v),
+        .rd_issue_slot_i    (w_rd_issue_slot),
+        .rd_issue_ready_o   (w_rd_issue_rdy),
+        // DFI data
+        .wr_cm_rd_valid_o   (w_cm_v),
+        .wr_cm_rd_ready_i   (w_cm_rdy),
+        .wr_cm_rd_data_o    (w_cm_data),
+        .wr_cm_rd_strb_o    (w_cm_strb),
+        .wr_cm_rd_last_o    (w_cm_last),
         .rd_dfi_ret_valid_i (w_ret_v),
         .rd_dfi_ret_ready_o (w_ret_rdy),
         .rd_dfi_ret_data_i  (w_ret_data),
         .rd_dfi_ret_resp_i  (w_ret_resp),
         .rd_dfi_ret_last_i  (w_ret_last),
+        // observability
+        .ev_aw_stall_o      (w_ev_aw_stall),
+        .ev_ar_stall_o      (w_ev_ar_stall),
+        .ev_ring_full_o     (w_ev_ring_full),
+        .dbg_aw_slverr_o    (w_ev_aw_ragged),  // the ragged-AW event now means "an AW answered SLVERR" (FIXED / WRAP)
+        .dbg_ar_slverr_o    (),
+        .dbg_ret_orphan_o   (w_ev_ret_orphan),
         .busy_o             (),
-        .dbg_aw_ragged_o    (w_ev_aw_ragged),
-        .dbg_ret_orphan_o   (w_ev_ret_orphan)
+        .agg_enable_i       (1'b0),            // no aggregation CAM on gabbro (AGG_DEPTH 0)
+        .agg_age_i          ('0),
+        .agg_bypass_thresh_i('0),
+        .agg_idle_i         ('0),
+        .agg_wr_merge_o     (),
+        .agg_rd_merge_o     ()
     );
-
-    // ======================================================================
-    // Plane 1b: storage backend. STORE_BACKEND selects the per-bank FIFO store
-    // (default) or the entry store + records; both present the plane contract.
-    // ======================================================================
-    generate if (STORE_BACKEND != 0) begin : g_fifo_store
-        if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
-            $error({"gabbro_core: STORE_BACKEND=1 (mc_bank_fifo_store) produces head records ",
-                    "only -- SCHED_CORE must be BANK_PICK"});
-        end
-        mc_bank_fifo_store #(
-            .NUM_ENTRIES        (NUM_ENTRIES),
-            .BANK_FIFO_DEPTH    (BANK_FIFO_DEPTH),
-            .HEAD2_EN           (HEAD2_EN),
-            .BANK_CAP_MIXED     (BANK_CAP_MIXED),
-            .HAS_AGE            (HAS_AGE),
-            .MERGE_EN           (STORE_MERGE_EN),
-            .AXI_ID_WIDTH       (IW),
-            .AXI_DATA_WIDTH     (DW),
-            .NUM_RANKS          (NUM_RANKS),
-            .NUM_BANKS          (NUM_BANKS),
-            .ROW_WIDTH          (ROW_WIDTH),
-            .COL_WIDTH          (COL_WIDTH),
-            .AXI_BEATS_PER_BURST(BURST_WORDS),
-            .RD_RET_DEPTH       (RD_RET_DEPTH),
-            .WR_DATA_BUF_WORDS  (GABBRO_WR_DATA_BUF_WORDS),
-            .HEAD_BYPASS        (GABBRO_STORE_HEAD_BYPASS),
-            .AR_DIRECT          (GABBRO_STORE_AR_DIRECT),
-            .POP_REG            (GABBRO_STORE_POP_REG)
-        ) u_fifo_store (
-            .aclk               (aclk),
-            .aresetn            (aresetn),
-            .aw_push_valid_i    (aw_push_valid),
-            .aw_push_ready_o    (aw_push_ready),
-            .aw_push_bank_i     (aw_push_bank),
-            .aw_push_row_i      (aw_push_row),
-            .aw_push_col_i      (aw_push_col),
-            .aw_push_id_i       (aw_push_id),
-            .aw_push_qos_i      (aw_push_qos),
-            .aw_push_agg_i      (aw_push_agg),
-            .aw_push_last_i     (aw_push_last),
-            .wd_valid_i         (wd_valid),
-            .wd_ready_o         (wd_ready),
-            .wd_data_i          (wd_data),
-            .wd_strb_i          (wd_strb),
-            .wd_last_i          (wd_last),
-            .wr_done_valid_o    (wr_done_valid),
-            .wr_done_ready_i    (wr_done_ready),
-            .wr_done_id_o       (wr_done_id),
-            .snarf_probe_valid_i(snarf_probe_valid),
-            .snarf_probe_bank_i (snarf_bank),
-            .snarf_probe_row_i  (snarf_row),
-            .snarf_probe_col_i  (snarf_col),
-            .snarf_probe_id_i   (snarf_id),
-            .snarf_probe_len_i  (snarf_len),
-            .snarf_hit_o        (snarf_hit),
-            .snarf_accept_i     (snarf_accept),
-            .snarf_rd_valid_o   (snarf_rd_valid),
-            .snarf_rd_ready_i   (snarf_rd_ready),
-            .snarf_rd_data_o    (snarf_rd_data),
-            .snarf_rd_last_o    (snarf_rd_last),
-            .ar_push_valid_i    (ar_push_valid),
-            .ar_push_ready_o    (ar_push_ready),
-            .ar_push_bank_i     (ar_push_bank),
-            .ar_push_row_i      (ar_push_row),
-            .ar_push_col_i      (ar_push_col),
-            .ar_push_id_i       (ar_push_id),
-            .ar_push_qos_i      (ar_push_qos),
-            .rt_alloc_ready_i   (rt_alloc_ready),
-            .rt_alloc_ticket_i  (rt_alloc_ticket),
-            .rd_iss_ready_i     (rd_iss_ready),
-            .rd_iss_valid_o     (rd_iss_valid),
-            .rd_iss_ticket_o    (rd_iss_ticket),
-            .rd_cam_ins_ready_o (rd_cam_ins_ready),
-            .sched_age_thresh_i (sched_age_thresh_i),
-            .wr_commit_valid_i  (w_wr_commit_v),
-            .wr_commit_ready_o  (w_wr_commit_rdy),
-            .wr_commit_ready_now_o (w_wr_commit_rdy_now),
-            .wr_commit_slot_i   (w_wr_commit_slot),
-            .rd_issue_valid_i   (w_rd_issue_v),
-            .rd_issue_ready_o   (w_rd_issue_rdy),
-            .rd_issue_slot_i    (w_rd_issue_slot),
-            .wr_commit_cand_i   (w_wr_cmt_cand),
-            .rd_issue_cand_i    (w_rd_iss_cand),
-            .cand_bank_i        (w_cand_bank),
-            .cand_second_i      (w_cand_second),
-            .bank_row_active_i  (w_bank_row_active[0]),
-            .bank_open_row_i    (w_bank_open_row[0]),
-            .wr_head_o          (w_wr_head),
-            .wr_head2_o         (w_wr_head2),
-            .rd_head_o          (w_rd_head),
-            .rd_head2_o         (w_rd_head2),
-            .wr_sch_row_o       (w_wr_sch_row),
-            .wr_sch_col_o       (w_wr_sch_col),
-            .rd_sch_row_o       (w_rd_sch_row),
-            .rd_sch_col_o       (w_rd_sch_col),
-            .wr_cm_rd_valid_o   (w_cm_v),
-            .wr_cm_rd_ready_i   (w_cm_rdy),
-            .wr_cm_rd_data_o    (w_cm_data),
-            .wr_cm_rd_strb_o    (w_cm_strb),
-            .wr_cm_rd_last_o    (w_cm_last),
-            .busy_o             (),
-            .ar_merge_o         (rt_alloc_merge),
-            .ar_merge_ticket_o  (rt_alloc_src),
-            .stat_wr_merge_o    (stat_wr_merge_o),
-            .stat_rd_merge_o    (stat_rd_merge_o)
-        );
-        // The FR-FCFS core's N-wide vectors do not exist on this backend; the
-        // scheduler plane's BANK_PICK branch sinks them.
-        assign w_wr_sch_v     = '0;
-        assign w_wr_sch_pend  = '0;
-        assign w_wr_sch_bank  = '0;
-        assign w_wr_sch_older = '0;
-        assign w_wr_sch_agex  = '0;
-        assign w_wr_sch_qos   = '0;
-        assign w_wr_sch_hrel  = '0;
-        assign w_rd_sch_v     = '0;
-        assign w_rd_sch_bank  = '0;
-        assign w_rd_sch_older = '0;
-        assign w_rd_sch_agex  = '0;
-        assign w_rd_sch_qos   = '0;
-        assign w_rd_sch_hrel  = '0;
-    end else begin : g_entry_store
-        // mc_xddr2_entry_store has no combiner: the shadow alloc is the FIFO
-        // store's (STORE_MERGE_EN) and pumice's (mc_storage_plane)
-        assign rt_alloc_merge  = 1'b0;
-        assign rt_alloc_src    = '0;
-        assign stat_wr_merge_o = '0;
-        assign stat_rd_merge_o = '0;
-        // ======================================================================
-        // Plane 1b: storage-lite entry store (N=1 in-order seam)
-        // ======================================================================
-        mc_xddr2_entry_store #(
-            .NUM_ENTRIES        (NUM_ENTRIES),
-            .AXI_ID_WIDTH       (IW),
-            .AXI_DATA_WIDTH     (DW),
-            .NUM_RANKS          (NUM_RANKS),
-            .NUM_BANKS          (NUM_BANKS),
-            .ROW_WIDTH          (ROW_WIDTH),
-            .COL_WIDTH          (COL_WIDTH),
-            .AXI_BEATS_PER_BURST(BURST_WORDS),
-            .RD_RET_DEPTH       (RD_RET_DEPTH),
-            .WR_DATA_BUF_WORDS  (GABBRO_WR_DATA_BUF_WORDS)
-        ) u_entry_store (
-            .aclk               (aclk),
-            .aresetn            (aresetn),
-            .aw_push_valid_i    (aw_push_valid),
-            .aw_push_ready_o    (aw_push_ready),
-            .aw_push_bank_i     (aw_push_bank),
-            .aw_push_row_i      (aw_push_row),
-            .aw_push_col_i      (aw_push_col),
-            .aw_push_id_i       (aw_push_id),
-            .aw_push_qos_i      (aw_push_qos),
-            .aw_push_agg_i      (aw_push_agg),
-            .aw_push_last_i     (aw_push_last),
-            .wd_valid_i         (wd_valid),
-            .wd_ready_o         (wd_ready),
-            .wd_data_i          (wd_data),
-            .wd_strb_i          (wd_strb),
-            .wd_last_i          (wd_last),
-            .wr_done_valid_o    (wr_done_valid),
-            .wr_done_ready_i    (wr_done_ready),
-            .wr_done_id_o       (wr_done_id),
-            .snarf_probe_valid_i(snarf_probe_valid),
-            .snarf_probe_bank_i (snarf_bank),
-            .snarf_probe_row_i  (snarf_row),
-            .snarf_probe_col_i  (snarf_col),
-            .snarf_probe_id_i   (snarf_id),
-            .snarf_probe_len_i  (snarf_len),
-            .snarf_hit_o        (snarf_hit),
-            .snarf_accept_i     (snarf_accept),
-            .snarf_rd_valid_o   (snarf_rd_valid),
-            .snarf_rd_ready_i   (snarf_rd_ready),
-            .snarf_rd_data_o    (snarf_rd_data),
-            .snarf_rd_last_o    (snarf_rd_last),
-            .ar_push_valid_i    (ar_push_valid),
-            .ar_push_ready_o    (ar_push_ready),
-            .ar_push_bank_i     (ar_push_bank),
-            .ar_push_row_i      (ar_push_row),
-            .ar_push_col_i      (ar_push_col),
-            .ar_push_id_i       (ar_push_id),
-            .ar_push_qos_i      (ar_push_qos),
-            .rt_alloc_ready_i   (rt_alloc_ready),
-            .rt_alloc_ticket_i  (rt_alloc_ticket),
-            .rd_iss_ready_i     (rd_iss_ready),
-            .rd_iss_valid_o     (rd_iss_valid),
-            .rd_iss_ticket_o    (rd_iss_ticket),
-            .rd_cam_ins_ready_o (rd_cam_ins_ready),
-            .sched_age_thresh_i (sched_age_thresh_i),
-            .wr_commit_valid_i  (w_wr_commit_v),
-            .wr_commit_ready_o  (w_wr_commit_rdy),
-            .wr_commit_ready_now_o  (w_wr_commit_rdy_now),
-            .wr_commit_slot_i   (w_wr_commit_slot),
-            .rd_issue_valid_i   (w_rd_issue_v),
-            .rd_issue_ready_o   (w_rd_issue_rdy),
-            .rd_issue_slot_i    (w_rd_issue_slot),
-            .wr_sch_valid_o     (w_wr_sch_v),
-            .wr_sch_pend_o      (w_wr_sch_pend),
-            .wr_sch_bank_o      (w_wr_sch_bank),
-            .wr_sch_row_o       (w_wr_sch_row),
-            .wr_sch_col_o       (w_wr_sch_col),
-            .wr_sch_older_o     (w_wr_sch_older),
-            .wr_sch_age_exceed_o(w_wr_sch_agex),
-            .wr_sch_qos_o       (w_wr_sch_qos),
-            .wr_sch_head_rel_o  (w_wr_sch_hrel),
-            .rd_sch_valid_o     (w_rd_sch_v),
-            .rd_sch_bank_o      (w_rd_sch_bank),
-            .rd_sch_row_o       (w_rd_sch_row),
-            .rd_sch_col_o       (w_rd_sch_col),
-            .rd_sch_older_o     (w_rd_sch_older),
-            .rd_sch_age_exceed_o(w_rd_sch_agex),
-            .rd_sch_qos_o       (w_rd_sch_qos),
-            .rd_sch_head_rel_o  (w_rd_sch_hrel),
-            .wr_cm_rd_valid_o   (w_cm_v),
-            .wr_cm_rd_ready_i   (w_cm_rdy),
-            .wr_cm_rd_data_o    (w_cm_data),
-            .wr_cm_rd_strb_o    (w_cm_strb),
-            .wr_cm_rd_last_o    (w_cm_last),
-            .busy_o             ()
-        );
-
-        // ---- per-bank head records, registered at the storage edge ----
-        mc_bank_head_records #(
-            .NUM_ENTRIES (NUM_ENTRIES),
-            .NUM_BANKS   (NUM_BANKS),
-            .ROW_WIDTH   (ROW_WIDTH)
-        ) u_wr_heads (
-            .clk              (aclk),
-            .rst_n            (aresetn),
-            .bank_row_active_i(w_bank_row_active[0]),
-            .bank_open_row_i  (w_bank_open_row[0]),
-            .sch_valid_i      (w_wr_sch_v),
-            .sch_pend_i       (w_wr_sch_pend),
-            .sch_bank_i       (w_wr_sch_bank),
-            .sch_row_i        (w_wr_sch_row),
-            .sch_older_i      (w_wr_sch_older),
-            .sch_age_exceed_i (w_wr_sch_agex),
-            .head_o           (w_wr_head),
-            .head2_o          (w_wr_head2),
-            .lu_o             (),   // CAM_LOOKUP lanes / BANK_CNT (scoria TASK-013, pumice TASK-063), unused here
-            .cnt_o            (),
-            .iss_oh_o         ()
-        );
-
-        mc_bank_head_records #(
-            .NUM_ENTRIES (NUM_ENTRIES),
-            .NUM_BANKS   (NUM_BANKS),
-            .ROW_WIDTH   (ROW_WIDTH)
-        ) u_rd_heads (
-            .clk              (aclk),
-            .rst_n            (aresetn),
-            .bank_row_active_i(w_bank_row_active[0]),
-            .bank_open_row_i  (w_bank_open_row[0]),
-            .sch_valid_i      (w_rd_sch_v),
-            .sch_pend_i       ('0),
-            .sch_bank_i       (w_rd_sch_bank),
-            .sch_row_i        (w_rd_sch_row),
-            .sch_older_i      (w_rd_sch_older),
-            .sch_age_exceed_i (w_rd_sch_agex),
-            .head_o           (w_rd_head),
-            .head2_o          (w_rd_head2),
-            .lu_o             (),   // CAM_LOOKUP lanes / BANK_CNT (scoria TASK-013, pumice TASK-063), unused here
-            .cnt_o            (),
-            .iss_oh_o         ()
-        );
-    end endgenerate
+    wire _unused_rec = &{1'b0, w_wr_bcnt, w_rd_bcnt};
 
     // ======================================================================
     // Runtime init restart: the quiesce condition (gabbro TASK-001)
@@ -1070,13 +951,11 @@ module gabbro_core
     // Plane 2b: elastic DDR3 refresh, outside the scheduler plane
     // (HAS_REFRESH_CTRL = 0 below), as scoria_scheduler_plane wires it.
     // ======================================================================
-    // Demand = any queued head in either direction. Both storage backends
-    // publish per-bank head records (the FIFO store directly, the entry store
-    // through mc_bank_head_records); the entry store's N-wide valid vectors
-    // are ORed in as well (they are 0 on the FIFO store), so the term is the
-    // scheduler plane's own w_demand on either backend.
+    // Demand = any head record in either direction: the scheduler plane's
+    // own w_demand on the BANK_PICK core (its g_demand_rec), read off the
+    // record store's exact head records.
     always_comb begin
-        w_demand = (|w_wr_sch_v) || (|w_rd_sch_v);
+        w_demand = 1'b0;
         for (int b = 0; b < NUM_BANKS; b++) begin
             if (w_wr_head[b].vld || w_rd_head[b].vld) w_demand = 1'b1;
         end
@@ -1122,7 +1001,13 @@ module gabbro_core
     );
 
     // ======================================================================
-    // Plane 2: command scheduler (external init and refresh; ZQ port on)
+    // Plane 2: command scheduler (external init and refresh; ZQ port on).
+    // granite_core's record configuration (MC-045, pumice_core's MC-043 c31):
+    // BANK_PICK on exact records, the record lock, the streak cap, the
+    // adaptive direction switch, the row-hit lookup lane, the MC-034
+    // head-record knobs and the close-on-drain pair. gabbro keeps its
+    // read-priority register (SCHED_POLICY.dir_mode, runtime, reset 0), the
+    // quiescing restart, the ZQ port and the external DDR3 init / refresh.
     // ======================================================================
     mc_scheduler_plane #(
         .HAS_PAGE_POLICY    (HAS_PAGE_POLICY),
@@ -1141,9 +1026,23 @@ module gabbro_core
         .CMD_DELAY     (CMD_DELAY_EFF),
         .FAST_RD_RELEASE(GABBRO_FAST_RD_RELEASE),
         .FAST_REARM_SPAN(FAST_REARM_SPAN),
-        .DIR_OWNS_ROWS (GABBRO_SCHED_DIR_OWNS_ROWS),
-        .DIR_HOLD_IDLE (GABBRO_SCHED_DIR_HOLD_IDLE),
         .HAS_RD_PRIO   (GABBRO_SCHED_RD_PRIO),
+        .BANK_AP_DRAIN_ARMED   (1'b1),
+        // granite's / pumice_core's pair (MC-045): a drained bank
+        // auto-precharges only where the page policy's predictor has armed
+        // it, and the predictor also arms in page mode 0 (the host's
+        // open_page preset)
+        .BANK_DRAIN_CLOSE_ARMED(1'b1),
+        .PP_OPEN_DRAIN_ARM     (1'b1),
+        .BANK_AP_SIBLING_HOLD  (1'b1),
+        .BANK_ROW_FIRE_STALE   (1'b1),
+        .DIR_ADAPT     (1'b1),
+        .DEMAND_PIPE   (1'b1),
+        .HEAD_EXACT    (1'b1),
+        .HAS_STREAK_CAP(1'b1),
+        .REC_LOCK      (1'b1),
+        .CAM_LOOKUP    (REC_LOOKUP),
+        .RUNTIME_PICK_MODES(1'b0),
         .RESTART_QUIESCE(1'b1),       // no demand while init_done is low; close every open bank
         .HAS_ZQ        (1'b1),        // ZQCS from mc_xddr3_training_plane
         .HAS_INIT_SEQUENCER(1'b0),    // u_init / u_mode_reg above
@@ -1152,11 +1051,15 @@ module gabbro_core
         .MAINT_EXTRA_WIDTH(1),
         .CLOSE_ON_DRAIN(1'b1),
         .DUAL_ISSUE    (DUAL_ISSUE),  // the row lane (mc_dfi_3p1_plane's second formatter)
-        .SCHED_CORE    (SCHED_CORE),
+        .SCHED_CORE    (mc_common_pkg::MC_SCHED_BANK_PICK),
         .HAS_CMD_HISTORY(1'b0)
     ) u_sched_plane (
-        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
+        .rd_opening_o       (w_rd_opening),   // MC-043 hop bubble
         .aclk               (aclk),
+        .fair_en_i          (fair_en_i),
+        .fair_cap_i         (fair_cap_i),
+        .rd_push_id_i       (w_rd_push_id),
+        .wr_push_id_i       (w_wr_push_id),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),      // the pick core's row lane (granite MC-014)
@@ -1249,8 +1152,9 @@ module gabbro_core
         .wr_sch_pend_i      (w_wr_sch_pend),
         .rd_sch_pend_i      ('0),
         .wr_sch_age_exceed_i(w_wr_sch_agex),
+        .wr_sch_old_i       (w_wr_sch_old),
         .wr_sch_qos_i       (w_wr_sch_qos),
-        .wr_sch_head_rel_i  (w_wr_sch_hrel),
+        .wr_sch_head_rel_i  (16'd0),           // the FR-FCFS core's input; unread on BANK_PICK
         .wr_head_i          (w_wr_head),
         .wr_head2_i         (w_wr_head2),
         .wr_commit_ready_i  (w_wr_commit_rdy),
@@ -1263,23 +1167,40 @@ module gabbro_core
         .rd_sch_col_i       (w_rd_sch_col),
         .rd_sch_older_i     (w_rd_sch_older),
         .rd_sch_age_exceed_i(w_rd_sch_agex),
+        .rd_sch_old_i       (w_rd_sch_old),
         .rd_sch_qos_i       (w_rd_sch_qos),
-        .rd_sch_head_rel_i  (w_rd_sch_hrel),
+        .rd_sch_head_rel_i  (16'd0),
+        .rd_push_bank_i     ('0),              // ROW_HIT_HELD (FR-FCFS only): unread
+        .rd_push_row_i      ('0),
+        .wr_push_bank_i     ('0),
+        .wr_push_row_i      ('0),
+        .rd_slot_x_i        (w_rd_slot_x),     // MC-043 record lock: the CAMs' per-slot facts
+        .wr_slot_x_i        (w_wr_slot_x),
         .rd_head_i          (w_rd_head),
         .rd_head2_i         (w_rd_head2),
-        .wr_sch_blk_o       (),   // streak-block export for a HEAD_EXACT store (scoria TASK-013), unused here
-        .rd_sch_blk_o       (),
-        .sch_blk_act_o      (),
-        .sch_blk_chg_o      (),
-        .sch_blk_chg_rd_bank_o (),
-        .sch_blk_chg_wr_bank_o (),
+        .wr_lu_i            (w_wr_lu),
+        .rd_lu_i            (w_rd_lu),
+        .dir_adapt_en_i     (dir_adapt_en_i),
+        .dir_wr_hi_i        (dir_wr_hi_i),
+        .dir_wr_lo_i        (dir_wr_lo_i),
+        .dir_idle_i         (dir_idle_i),
+        .dir_starve_i       (dir_starve_i),
+        .dir_close_i        (dir_close_i),
+        .dir_close_excl_i   (dir_close_excl_i),
+        .wr_sch_blk_o       (w_wr_sch_blk),   // MC-037 streak-block export to the exact records
+        .rd_sch_blk_o       (w_rd_sch_blk),
+        .sch_blk_act_o      (w_sch_blk_act),
+        .sch_blk_chg_o      (w_sch_blk_chg),
+        .sch_blk_chg_rd_bank_o (w_sch_blk_chg_rd_bank),
+        .sch_blk_chg_wr_bank_o (w_sch_blk_chg_wr_bank),
+        .ins_hold_i         (w_ins_hold),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),
-        .wr_commit_cand_o   (w_wr_cmt_cand),
-        .rd_issue_cand_o    (w_rd_iss_cand),
+        .wr_commit_cand_o   (),
+        .rd_issue_cand_o    (),
         .cand_bank_o        (w_cand_bank),
-        .cand_second_o      (w_cand_second),
+        .cand_second_o      (),
         .rd_ret_busy_i      (w_rd_ret_busy),
         .sched_order_mode_i (sched_order_mode_i),
         .sched_row_sel_i    (sched_row_sel_i),
@@ -1552,21 +1473,22 @@ module gabbro_core
     //              whatever DFI_CDC_EN is.
     //   row class  at the PICK: the plane's pick_evt_o (the command as the
     //              pick core fires it, before the release delay), the
-    //              read issue (w_rd_issue_v / slot), the bank image, and (w_rd_head, either
-    //              storage backend) and the store's per-slot rows
+    //              read issue (w_rd_issue_v / slot), the bank image, the exact
+    //              head records (w_rd_head) and the record CAM's rows
     //              (w_rd_sch_row), against the same command stream.
     //   AXI read   the core's s_axi_ar* / s_axi_r* (the DFI-word side of the
-    //              top's width converter). R is in AR order on gabbro (the
-    //              AR-order return ring, no per-id release), so R bursts never
-    //              interleave: R_PER_ID = 0.
+    //              top's width converter). R interleaves across ids on the
+    //              record store (its return FIFO answers in issue order):
+    //              R_PER_ID = 1, as pumice_core and granite_core.
     generate if (GABBRO_PERF_CNT) begin : g_perf
         mc_perf_counters #(
             .NUM_BANKS    (NUM_BANKS),
             .ROW_WIDTH    (ROW_WIDTH),
             .NUM_ENTRIES  (NUM_ENTRIES),
             .AXI_ID_WIDTH (IW),
-            .HEAD_LAG     (1'b1),
-            .R_PER_ID     (1'b0)
+            .HEAD_LAG     (1'b0),             // the record store's head records are exact
+            .R_PER_ID     (1'b1),             // R interleaves ids (the record return FIFO)
+            .ROW_CLASS_EN (1'b1)
         ) u_perf (
             .aclk          (aclk),
             .aresetn       (aresetn),
@@ -1664,9 +1586,9 @@ module gabbro_core
         .ev_cmd_accept_i         (w_ev_accept),
         .ev_cmd_accept_op_i      (w_ev_accept_op),
         .ev_accept_to_pre_i      (w_ev_to_pre),
-        .ev_store_wr_full_i      (aw_push_valid && !aw_push_ready),
-        .ev_store_rd_full_i      (ar_push_valid && !ar_push_ready),
-        .ev_ring_full_i          (!rt_alloc_ready),
+        .ev_store_wr_full_i      (w_ev_aw_stall),
+        .ev_store_rd_full_i      (w_ev_ar_stall),
+        .ev_ring_full_i          (w_ev_ring_full),
         .cfg_rd_enable           (mon_cfg_i.rd_enable),
         .cfg_wr_enable           (mon_cfg_i.wr_enable),
         .cfg_core_enable         (mon_cfg_i.core_enable),

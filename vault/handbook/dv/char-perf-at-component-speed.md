@@ -46,6 +46,22 @@ the harness defaults (32, LPDDR2 built, combiner on) until then, so its UART
 proxy measured a design the board never carried. A/B against another tree as
 pumice does (`--rtl-root`, `--tag`, `--compare`).
 
+gabbro (DDR3, Genesys2) runs the method on its OWN harness (memory-controllers
+MC-046): `python3 dv/scripts/gabbro_char_perf.py` in
+`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/`, test
+`dv/tests/perf/test_gabbro_char_perf.py`, CSVs `dv/tests/perf/csv/`. The DUT is
+`gabbro_char_uart_tb_top` at the board elaboration (256-bit port, NARROW_EN 1,
+GABBRO_PERF_CNT 1, one clock) with pumice's TB host port swapped in, the board
+gate's k7ddrphy DFI model, and the board host program
+(`gabbro_char_profiles.bring_up` + `run_profiles`, granite's eight profiles).
+pumice's runner is imported for the job split / merge / compare; the GO
+alignment waits for a DDR3 REF; the per-cell reset is the board bring-up. Two
+traps it hit: a profile that does not pin its families (every, concurrent,
+multigen) ignores CHAR_FAMILIES, so a per-family split runs every family once
+per job -- the gabbro runner splits those by config only (the 83 duplicate
+cells of the first run came back cycle-identical, a free determinism check);
+and `gabbro_run_profile` did not read CHAR_CELLS until MC-046.
+
 `CELLS` narrows what RUNS, not only the CSV (`CHAR_CELLS`, the host's own
 filter; a job with no matching cell is not started): `CELLS='_fid'` runs only
 the fixed-id cells.

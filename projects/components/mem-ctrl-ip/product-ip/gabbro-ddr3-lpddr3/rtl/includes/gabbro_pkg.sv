@@ -7,7 +7,8 @@
 // Module: gabbro_pkg
 // Purpose: gabbro (DDR3 product, v3) SKU parameters. gabbro is granite's
 //          composition (the DDR2 product) moved onto the DDR3 stack: the same
-//          AXI plane, FIFO store, BANK_PICK scheduler and Ocelus plane, with
+//          record store (mc_axi4_rec_plane, memory-controllers MC-046; the
+//          FIFO store before), BANK_PICK scheduler and Ocelus plane, with
 //          the DDR3 init / refresh / ZQ + write-leveling / DFI 3.1 blocks that
 //          scoria proved (promoted to common-ip as mc_xddr3_*). This package is
 //          the single place the SKU's structural choices live.
@@ -53,8 +54,11 @@ package gabbro_pkg;
     parameter int GABBRO_DFI_MHZ  = 400;   // DRAM CK (sys4x); 800 MT/s on DQ
 
     // ------------------------------------------------------------------
-    // Storage: per-bank FIFO store seam, carried from granite (granite_pkg
-    // GRANITE_SEAM_N = 16, memory-controllers MC-015 / MC-017 on DDR2).
+    // Storage: the record store's pool, 16 records per direction (MC-043 Q3;
+    // was the per-bank FIFO store seam, granite_pkg GRANITE_SEAM_N = 16).
+    // GABBRO_ENTRY_STORE_DEPTH / GABBRO_WR_DATA_BUF_WORDS and the store /
+    // return-ring knobs below belonged to the retired FIFO store and
+    // mc_axi4_plane (MC-046) and are unread; kept as granite_pkg keeps its.
     // ------------------------------------------------------------------
     parameter int GABBRO_SEAM_N             = 16;
     parameter int GABBRO_ENTRY_STORE_DEPTH  = 8;
@@ -64,8 +68,12 @@ package gabbro_pkg;
     // here, BURST_WORDS = 1).
     parameter int GABBRO_WR_DATA_BUF_WORDS  = 16;
 
-    // Direction batch cap (granite_pkg GRANITE_DIR_BATCH_MAX).
-    parameter int GABBRO_DIR_BATCH_MAX      = 255;
+    // Direction batch cap (granite_pkg GRANITE_DIR_BATCH_MAX). 0 (no cap)
+    // since the record store (memory-controllers MC-046, as granite MC-045):
+    // the adaptive direction switch (DIR_ADAPT) bounds a hold by the other
+    // side's starvation (SCHED_DIR_STARVE, 512 cycles) and its own drought.
+    // Was 255, carried from granite's FIFO store.
+    parameter int GABBRO_DIR_BATCH_MAX      = 0;
 
     // ------------------------------------------------------------------
     // Latency knobs, all carried from granite (granite TASK-003 measured them
@@ -91,6 +99,8 @@ package gabbro_pkg;
     // mc_rd_return_ring MERGE_MARK_REG (inert with STORE_MERGE_EN = 0)
     parameter bit GABBRO_RD_MERGE_MARK_REG  = 1'b1;
     parameter bit GABBRO_STORE_POP_REG      = 1'b0;  // mc_bank_fifo_store POP_REG
+    // the FIFO store's direction lock (unread since MC-046: the record store
+    // runs DIR_ADAPT, as granite)
     parameter bit GABBRO_SCHED_DIR_OWNS_ROWS = 1'b1; // mc_cmd_arb_bank DIR_OWNS_ROWS
     parameter int GABBRO_SCHED_DIR_HOLD_IDLE = 8;    // mc_cmd_arb_bank DIR_HOLD_IDLE
     parameter bit GABBRO_SCHED_RD_PRIO      = 1'b1;  // mc_cmd_arb_bank HAS_RD_PRIO (MC-024)

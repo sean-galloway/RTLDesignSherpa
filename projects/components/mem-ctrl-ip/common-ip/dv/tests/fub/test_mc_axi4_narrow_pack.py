@@ -34,9 +34,21 @@ word count that ignores the first beat's offset (unaligned starts lose their
 last word).
 
 Cells: AXI_DATA_WIDTH 32 and 128, timing profile backtoback and
-gaxi_realistic on both BFMs. Levels: TEST_LEVEL gate = 60 bursts, func =
-400, full = 2000, plus a concurrent phase of multi-ID reads (R order is AR
-order, the contract the controller's return ring gives this block).
+gaxi_realistic on both BFMs, and the R order the controller gives:
+  * ar: R in AR order (R_PER_ID 0, the FIFO replay; the contract
+    mc_rd_return_ring gives this block);
+  * per_id (memory-controllers MC-046): R_PER_ID 1, and the controller-side
+    slave interleaves R beats of different ids and reorders across ids
+    (interleave_r, enable_ooo; per-id order kept), as the record store's
+    return FIFO does. Its concurrent phases also run several reads of ONE id
+    in flight (the table's same-id ahead count), and the run must see R
+    interleaved mid-burst and a same-id read waiting behind another.
+Production changes that fail the per_id cells: selecting an entry by id
+alone, ignoring the ahead count (a younger same-id AR replays with the older
+one's record), not stepping the ahead count on a pop, replay state shared
+across entries (an interleaved word continues the other AR's offset).
+Levels: TEST_LEVEL gate = 60 bursts, func = 400, full = 2000, plus
+concurrent phases of multi-ID reads.
 """
 import os
 import random
@@ -87,6 +99,9 @@ class NarrowPackTB(TBBase):
         self.SW = self.DW // 8
         self.FULL = self.SW.bit_length() - 1
         self.profile = os.environ.get("NP_PROFILE", "backtoback")
+        self.per_id = os.environ.get("NP_RORDER", "ar") == "per_id"
+        self.r_interleaves = 0           # controller R beats of another id inside a burst
+        self.same_id_waits = 0           # cycles a same-id AR waited behind another in the table
         self.image = bytearray(MEM_BYTES)
         self.cmd_errors = []
         self.cmds_checked = 0
@@ -104,6 +119,8 @@ class NarrowPackTB(TBBase):
         cocotb.start_soon(self._cmd_monitor("aw"))
         cocotb.start_soon(self._cmd_monitor("ar"))
         cocotb.start_soon(self._ahead_monitor())
+        if self.per_id:
+            cocotb.start_soon(self._interleave_monitor())
 
     async def assert_reset(self):
         self.dut.aresetn.value = 0
@@ -124,8 +141,11 @@ class NarrowPackTB(TBBase):
                                          ifc_name="host_rd", **kw)
         self.swr = create_axi4_slave_wr(self.dut, self.dut.aclk, prefix="m_", log=self.log,
                                         ifc_name="ctrl_wr", memory_model=self.mem, **kw)
+        # per_id: the record store's R shape -- ids interleave beat by beat and
+        # reorder across ids, each id's bursts in AR order
+        ilv = dict(interleave_r=True, enable_ooo=True) if self.per_id else {}
         self.srd = create_axi4_slave_rd(self.dut, self.dut.aclk, prefix="m_", log=self.log,
-                                        ifc_name="ctrl_rd", memory_model=self.mem, **kw)
+                                        ifc_name="ctrl_rd", memory_model=self.mem, **ilv, **kw)
         cfg = GAXI_RANDOMIZER_CONFIGS[self.profile]
         for bfm, chans, role in ((self.mwr, ("AW", "W"), "master"), (self.mrd, ("AR",), "master"),
                                  (self.swr, ("AW", "W"), "slave"), (self.srd, ("AR",), "slave"),
@@ -182,6 +202,32 @@ class NarrowPackTB(TBBase):
             prev = cur
             if int(d.w_awq_valid.value) and int(d.fub_wvalid.value) and int(d.fub_wready.value):
                 self.w_beats_awq += 1
+
+    async def _interleave_monitor(self):
+        """Coverage (per_id): a controller R beat of another id while a burst
+        is open, and a table entry held behind a same-id one (ahead > 0)."""
+        d = self.dut
+        open_ids = set()
+        tbl = d.g_r_per_id
+        while True:
+            await FallingEdge(d.aclk)
+            await ReadOnly()
+            if int(d.aresetn.value) == 0:
+                continue
+            if int(d.m_rvalid.value) and int(d.m_rready.value):
+                rid = int(d.m_rid.value)
+                if open_ids - {rid}:
+                    self.r_interleaves += 1
+                if int(d.m_rlast.value):
+                    open_ids.discard(rid)
+                else:
+                    open_ids.add(rid)
+            v = int(tbl.r_v.value)
+            ah = int(tbl.r_ahead.value)
+            nd = len(tbl.r_v)
+            aw = len(tbl.r_ahead) // nd
+            if any((v >> e) & 1 and (ah >> (e * aw)) & ((1 << aw) - 1) for e in range(nd)):
+                self.same_id_waits += 1
 
     # ---- stimulus ----
     def rand_burst(self, rng):
@@ -259,11 +305,21 @@ async def cocotb_test_narrow_pack(dut):
             bad += await tb.read_check(*rng.choice(history), txn_id=rng.randrange(1 << IW))
 
     # 2. concurrent multi-ID reads of written regions: R comes back in AR order
+    #    (ar), or per id with ids interleaved (per_id)
     for _ in range(max(4, n // 20)):
         picks = [rng.choice(history) for _ in range(rng.randint(2, 6))]
         tasks = [cocotb.start_soon(tb.read_check(*c, txn_id=j)) for j, c in enumerate(picks)]
         for t in tasks:
             bad += await t
+
+    # 3. per_id: several reads of one id in flight beside other ids
+    if tb.per_id:
+        for _ in range(max(4, n // 20)):
+            picks = [rng.choice(history) for _ in range(rng.randint(3, 8))]
+            ids = [rng.choice([1, 1, 2, 5]) for _ in picks]
+            tasks = [cocotb.start_soon(tb.read_check(*c, txn_id=i)) for c, i in zip(picks, ids)]
+            for t in tasks:
+                bad += await t
 
     await tb.wait_clocks("aclk", 20)
     for e in tb.cmd_errors[:8]:
@@ -271,18 +327,24 @@ async def cocotb_test_narrow_pack(dut):
     tb.log.info(f"DW {tb.DW} profile {tb.profile}: {n} bursts, sizes {sorted(sizes)}, "
                 f"{tb.cmds_checked} commands checked, {tb.narrow_rewrites} narrow INCR rewritten, "
                 f"W ahead of the controller's AW: {tb.w_beats_awq} beats (AW queue), "
-                f"{tb.w_ahead_bursts} bursts (presented AW); {bad} bad bytes")
+                f"{tb.w_ahead_bursts} bursts (presented AW); {bad} bad bytes"
+                + (f"; R interleaved mid-burst {tb.r_interleaves} beats, same-id table waits "
+                   f"{tb.same_id_waits} cycles" if tb.per_id else ""))
     assert not tb.cmd_errors, f"{len(tb.cmd_errors)} command-rewrite errors"
     assert bad == 0, f"{bad} read bytes differ from the written image"
     assert tb.narrow_rewrites > n // 4, "too few narrow INCR bursts: the rewrite was barely exercised"
     assert sizes == set(range(tb.FULL + 1)), f"not every AxSIZE was driven: {sorted(sizes)}"
     if tb.profile != "backtoback":
         assert tb.w_beats_awq > 0, "no W beat ran ahead of a queued AW: that path was not exercised"
+    if tb.per_id:
+        assert tb.r_interleaves > 0, "no R beat interleaved inside another id's burst: per-id replay not exercised"
+        assert tb.same_id_waits > 0, "no same-id AR ever waited behind another: the ahead count not exercised"
 
 
+@pytest.mark.parametrize("rorder", ["ar", "per_id"])
 @pytest.mark.parametrize("profile", ["backtoback", "gaxi_realistic"])
 @pytest.mark.parametrize("dw", [32, 128])
-def test_mc_axi4_narrow_pack(request, dw, profile):
+def test_mc_axi4_narrow_pack(request, dw, profile, rorder):
     from cocotb_test.simulator import run
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "mc_axi4_narrow_pack"
@@ -293,14 +355,16 @@ def test_mc_axi4_narrow_pack(request, dw, profile):
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     params = {"AXI_ID_WIDTH": str(IW), "AXI_ADDR_WIDTH": str(AW), "AXI_DATA_WIDTH": str(dw),
-              "AXI_USER_WIDTH": "1", "REC_DEPTH": "8"}
+              "AXI_USER_WIDTH": "1", "REC_DEPTH": "8",
+              "R_PER_ID": "1" if rorder == "per_id" else "0"}
     extra_env = {"DUT": dut_name,
                  "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
                  "TEST_LEVEL": os.environ.get("TEST_LEVEL", "gate"),
                  "SEED": os.environ.get("SEED", "7"),
                  "NP_DW": str(dw),
-                 "NP_PROFILE": profile}
+                 "NP_PROFILE": profile,
+                 "NP_RORDER": rorder}
     run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,
         toplevel=dut_name, module=module, testcase="cocotb_test_narrow_pack",
         sim_build=sim_build, simulator="verilator", extra_env=extra_env, parameters=params,

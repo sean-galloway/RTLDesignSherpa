@@ -144,7 +144,8 @@ def gabbro_run_profile(drv: GabbroCharDriver, profile: str, *, txn_scale: int = 
                        progress: Optional[Callable[[str, int, int], None]] = None
                        ) -> List["pc.CharRecord"]:
     """pumice_char.run_profile for gabbro: the same resolution of the profile
-    and of its CHAR_* environment, plus gabbro_sc_over, then run_matrix."""
+    and of its CHAR_* environment (CHAR_CONFIGS / CHAR_FAMILIES / CHAR_THREADS /
+    CHAR_SC_OVER / CHAR_CELLS), plus gabbro_sc_over, then run_matrix."""
     if profile not in pc.RUN_PROFILES:
         raise ValueError(f"unknown run profile {profile!r}; available: {sorted(pc.RUN_PROFILES)}")
     p = pc.RUN_PROFILES[profile]
@@ -169,7 +170,11 @@ def gabbro_run_profile(drv: GabbroCharDriver, profile: str, *, txn_scale: int = 
                          sc_over=sc_over, do_leveling=False, sc_sweep=sc_sweep,
                          same_bank_rows=p.get("same_bank_rows", 8), n_hot=p.get("n_hot"),
                          bank_spread=p.get("bank_spread", 1),
-                         cold_blen=p.get("cold_blen", 2))
+                         cold_blen=p.get("cold_blen", 2),
+                         # CHAR_CELLS: a regex on "<config>/<scenario>", as
+                         # pumice_char.run_profile reads it (the component
+                         # perf suite narrows a job with it; unset on the board)
+                         cell_filter=(os.environ.get("CHAR_CELLS") or None))
 
 
 def bring_up(drv: GabbroCharDriver, *, level_json: Optional[str] = None,

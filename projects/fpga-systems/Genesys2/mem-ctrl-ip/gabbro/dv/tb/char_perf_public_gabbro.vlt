@@ -1,0 +1,8 @@
+`verilator_config
+// gabbro char perf suite (dv/tests/perf, memory-controllers MC-046): VPI
+// visibility for exactly what the testbench touches -- the TB top's ports and
+// phy_dfi_* nets (the k7ddrphy DFI model, reset, clock) and the TB host port's
+// tb_m_axil_* (the AXIL4 master BFM). pumice's char_perf_public.vlt, on
+// gabbro's TB top: the blanket --public-flat-rw slows the model several-fold.
+public_flat_rw -module "gabbro_char_uart_tb_top" -var "*"
+public_flat_rw -module "uart_axil_bridge" -var "tb_m_axil_*"
