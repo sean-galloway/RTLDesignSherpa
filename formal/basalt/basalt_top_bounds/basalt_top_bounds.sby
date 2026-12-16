@@ -9,6 +9,17 @@ b_claim: ind prv kind claim
 b_claim_bmc: ind prv bmc claim
 
 [options]
+# --- 2026-12-15 evening, basalt ISSUE-001: the sticky wake (a56f7e495) ---
+# A BMC cover (cp_cand_lost, scratch harness) found a claimed write woken
+# and sent back to waiting before its lookup: the read slot it waits on frees
+# and an in-flight read's TAKE_EP elsewhere re-takes it in that cycle
+# (step 15 on efca479a7). RTL: r_ws_wk / r_rs_wk (basalt_ctrl), r_wk
+# (basalt_rtab; the same gap for a parked read, cp_rt_lost step 15): a
+# waiter stays a candidate from the cycle a waited bit clears to its next
+# verdict. Both covers unreached to depth 30 on the new flat. Flat md5
+# 9135e86a (both dirs). b_red PASS, b_tail PASS, b_claim PASS (beside the
+# ten basalt_top groups, -j 2 each, host idle; done 19:23 / 19:23 / 19:29
+# from 19:16).
 # --- 2026-12-15, basalt ISSUE-001: the write claim (efca479a7) ---
 # RTL: a write sent back to WAIT on anything but another write slot holds a
 # claim bit (busy B_WP+q, u_ctrl.w_wp) until its next verdict; a candidate

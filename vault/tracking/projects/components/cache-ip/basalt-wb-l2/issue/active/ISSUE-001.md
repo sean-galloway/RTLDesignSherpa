@@ -247,3 +247,10 @@ Results: projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/iss
   - The regression: every basalt_top group, b_red, b_tail and b_claim on the
     new flat (md5 9135e86a).
   - Then P1 step 2.
+
+### Formal regression (2026-12-15, evening)
+
+- Flats regenerated: md5 9135e86a in both basalt_top and basalt_top_bounds.
+- All ten basalt_top unbounded groups PASS.
+- b_red, b_tail and b_claim PASS.
+- Next: P1 step 2.

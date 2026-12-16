@@ -341,6 +341,7 @@ module basalt_rtab (
 	reg [NR - 1:0] r_hq;
 	reg [NR - 1:0] r_hs;
 	reg [NR - 1:0] r_done;
+	reg [NR - 1:0] r_wk;
 	reg r_s2_v;
 	reg [EW - 1:0] r_s2_e;
 	reg [2:0] r_s2_slot;
@@ -476,7 +477,7 @@ module basalt_rtab (
 		begin : sv2v_autoblock_3
 			reg signed [31:0] e;
 			for (e = 0; e < NR; e = e + 1)
-				elig_o[e] = (r_vld[e] && !r_act[e]) && (!r_wt[e] || |(r_wv[e] & ~busy_i));
+				elig_o[e] = (r_vld[e] && !r_act[e]) && ((!r_wt[e] || r_wk[e]) || |(r_wv[e] & ~busy_i));
 		end
 	end
 	genvar _gv_e_1;
@@ -735,6 +736,7 @@ module basalt_rtab (
 			r_s2_hit <= 1'b0;
 			r_s2_last <= 1'b0;
 			r_wt <= 1'sb0;
+			r_wk <= 1'sb0;
 			r_src_hit <= 1'sb0;
 			r_pass <= 1'sb0;
 			r_hq <= 1'sb0;
@@ -764,11 +766,18 @@ module basalt_rtab (
 			end
 		end
 		else begin
+			begin : sv2v_autoblock_12
+				reg signed [31:0] e;
+				for (e = 0; e < NR; e = e + 1)
+					if (r_wt[e] && |(r_wv[e] & ~busy_i))
+						r_wk[e] <= 1'b1;
+			end
 			if (w_ar_pop) begin
 				r_vld[w_free_idx] <= 1'b1;
 				r_act[w_free_idx] <= 1'b0;
 				r_done[w_free_idx] <= 1'b0;
 				r_wt[w_free_idx] <= 1'b0;
+				r_wk[w_free_idx] <= 1'b0;
 				r_src_hit[w_free_idx] <= 1'b0;
 				r_pass[w_free_idx] <= 1'b0;
 				r_hq[w_free_idx] <= 1'b0;
@@ -778,7 +787,8 @@ module basalt_rtab (
 				r_kout[w_free_idx] <= 1'sb0;
 				r_wd[w_free_idx] <= q_addr[5-:BW];
 			end
-			if (vd_valid)
+			if (vd_valid) begin
+				r_wk[vd_entry] <= 1'b0;
 				case (vd_kind)
 					2'd0: begin
 						r_wt[vd_entry] <= 1'b1;
@@ -795,6 +805,7 @@ module basalt_rtab (
 						r_pass[vd_entry] <= 1'b1;
 					end
 				endcase
+			end
 			r_he_cap <= w_he_pres;
 			r_he_cap_e <= w_he_pe;
 			r_he_cap_k <= w_he_pk;
@@ -818,7 +829,7 @@ module basalt_rtab (
 			r_brdy <= w_brdy_n;
 			if (mw_valid)
 				r_mcnt[mw_entry] <= r_mcnt[mw_entry] + 9'd1;
-			begin : sv2v_autoblock_12
+			begin : sv2v_autoblock_13
 				reg signed [31:0] e;
 				for (e = 0; e < NR; e = e + 1)
 					if (w_push && (w_rp_e == sv2v_cast_CECD5_signed(e)))
@@ -1560,6 +1571,7 @@ module basalt_ctrl (
 	reg [LINE_W - 1:0] r_ws_hi [0:WS - 1];
 	reg [LINE_W - 1:0] r_ws_cur [0:WS - 1];
 	reg [WS - 1:0] r_ws_wt;
+	reg [WS - 1:0] r_ws_wk;
 	reg [NB - 1:0] r_ws_wv [0:WS - 1];
 	reg [SET_W - 1:0] r_ws_set [0:WS - 1];
 	reg [WAY_W - 1:0] r_ws_way [0:WS - 1];
@@ -1582,6 +1594,7 @@ module basalt_ctrl (
 	reg [LINE_W - 1:0] r_rs_hi;
 	reg [LINE_W - 1:0] r_rs_cur;
 	reg r_rs_wt;
+	reg r_rs_wk;
 	reg [NB - 1:0] r_rs_wv;
 	reg [WS - 1:0] w_ws_own;
 	always @(*) begin : sv2v_autoblock_1
@@ -1718,7 +1731,7 @@ module basalt_ctrl (
 						if ((f_ws_age(sv2v_cast_D6ED5_signed(k), r_wb) < f_ws_age(sv2v_cast_D6ED5_signed(q), r_wb)) && (r_ws_st[k] == 3'd1))
 							older_look = 1'b1;
 				end
-				w_wsq_cand[q] = ((((r_ws_st[q] == 3'd1) && ((r_ws_ep[q] || r_w_lastin[q]) || !r_ws_try[q])) || (r_ws_st[q] == 3'd2)) && (!r_ws_wt[q] || |(r_ws_wv[q] & ~w_busy))) && !older_look;
+				w_wsq_cand[q] = ((((r_ws_st[q] == 3'd1) && ((r_ws_ep[q] || r_w_lastin[q]) || !r_ws_try[q])) || (r_ws_st[q] == 3'd2)) && ((!r_ws_wt[q] || r_ws_wk[q]) || |(r_ws_wv[q] & ~w_busy))) && !older_look;
 			end
 	end
 	wire w_ws_cand = |w_wsq_cand;
@@ -1739,7 +1752,7 @@ module basalt_ctrl (
 				end
 		end
 	end
-	wire w_rs_cand = (r_rs_st == 2'd1) && (!r_rs_wt || |(r_rs_wv & ~w_busy));
+	wire w_rs_cand = (r_rs_st == 2'd1) && ((!r_rs_wt || r_rs_wk) || |(r_rs_wv & ~w_busy));
 	reg w_inv_vld;
 	reg [MW - 1:0] w_inv_m;
 	function automatic signed [MW - 1:0] sv2v_cast_73DDD_signed;
@@ -2544,41 +2557,44 @@ module basalt_ctrl (
 	endfunction
 	task automatic ws_verdict;
 		input reg signed [31:0] q;
-		case (w_act)
-			4'd1, 4'd7: begin
-				r_ws_wt[q] <= 1'b1;
-				r_ws_wv[q] <= w_wv;
-			end
-			4'd9: begin
-				r_ws_try[q] <= 1'b1;
-				r_ws_wt[q] <= 1'b0;
-			end
-			4'd2, 4'd3: begin
-				r_ws_st[q] <= 3'd3;
-				r_ws_hev[q] <= !r_c_lastin;
-				r_ws_set[q] <= S;
-				r_ws_way[q] <= (w_act == 4'd2 ? w_hway : w_vw);
-				r_ws_vh[q] <= (w_act == 4'd3) && w_vdirty;
-				r_ws_vi[q] <= w_v_idx;
-				r_ws_go[q] <= !f_fence(S, (w_act == 4'd2 ? w_hway : w_vw));
-				r_ws_k[q] <= 1'sb0;
-			end
-			4'd4: r_ws_st[q] <= 3'd4;
-			4'd5: begin
-				r_ws_st[q] <= 3'd2;
-				r_ws_cur[q] <= r_ws_lo[q];
-				r_ws_wt[q] <= 1'b0;
-			end
-			4'd6, 4'd8: begin
-				r_ws_wt[q] <= 1'b0;
-				if (r_ws_cur[q] == r_ws_hi[q])
-					r_ws_st[q] <= 3'd4;
-				else
-					r_ws_cur[q] <= r_ws_cur[q] + sv2v_cast_51585_signed(1);
-			end
-			default:
-				;
-		endcase
+		begin
+			r_ws_wk[q] <= 1'b0;
+			case (w_act)
+				4'd1, 4'd7: begin
+					r_ws_wt[q] <= 1'b1;
+					r_ws_wv[q] <= w_wv;
+				end
+				4'd9: begin
+					r_ws_try[q] <= 1'b1;
+					r_ws_wt[q] <= 1'b0;
+				end
+				4'd2, 4'd3: begin
+					r_ws_st[q] <= 3'd3;
+					r_ws_hev[q] <= !r_c_lastin;
+					r_ws_set[q] <= S;
+					r_ws_way[q] <= (w_act == 4'd2 ? w_hway : w_vw);
+					r_ws_vh[q] <= (w_act == 4'd3) && w_vdirty;
+					r_ws_vi[q] <= w_v_idx;
+					r_ws_go[q] <= !f_fence(S, (w_act == 4'd2 ? w_hway : w_vw));
+					r_ws_k[q] <= 1'sb0;
+				end
+				4'd4: r_ws_st[q] <= 3'd4;
+				4'd5: begin
+					r_ws_st[q] <= 3'd2;
+					r_ws_cur[q] <= r_ws_lo[q];
+					r_ws_wt[q] <= 1'b0;
+				end
+				4'd6, 4'd8: begin
+					r_ws_wt[q] <= 1'b0;
+					if (r_ws_cur[q] == r_ws_hi[q])
+						r_ws_st[q] <= 3'd4;
+					else
+						r_ws_cur[q] <= r_ws_cur[q] + sv2v_cast_51585_signed(1);
+				end
+				default:
+					;
+			endcase
+		end
 	endtask
 	function automatic signed [SET_W - 1:0] sv2v_cast_DCA8A_signed;
 		input reg signed [SET_W - 1:0] inp;
@@ -2620,6 +2636,7 @@ module basalt_ctrl (
 					end
 			end
 			r_ws_wt <= 1'sb0;
+			r_ws_wk <= 1'sb0;
 			r_ws_go <= 1'sb0;
 			r_w_lastin <= 1'sb0;
 			r_w_allstrb <= 1'sb1;
@@ -2631,6 +2648,7 @@ module basalt_ctrl (
 			r_wb <= 1'sb0;
 			r_rs_st <= 2'd0;
 			r_rs_wt <= 1'b0;
+			r_rs_wk <= 1'b0;
 			r_rs_wv <= 1'sb0;
 			r_rt_ptr <= 1'sb0;
 			r_rt_ovt <= 1'sb0;
@@ -2777,11 +2795,18 @@ module basalt_ctrl (
 			begin : sv2v_autoblock_39
 				reg signed [31:0] q;
 				for (q = 0; q < WS; q = q + 1)
+					if (r_ws_wt[q] && |(r_ws_wv[q] & ~w_busy))
+						r_ws_wk[q] <= 1'b1;
+			end
+			begin : sv2v_autoblock_40
+				reg signed [31:0] q;
+				for (q = 0; q < WS; q = q + 1)
 					case (r_ws_st[q])
 						3'd0:
 							if (w_aw_hs && (r_wa == sv2v_cast_D6ED5_signed(q))) begin
 								r_ws_st[q] <= 3'd1;
 								r_ws_wt[q] <= 1'b0;
+								r_ws_wk[q] <= 1'b0;
 								r_ws_try[q] <= 1'b0;
 								r_w_lastin[q] <= 1'b0;
 								r_w_allstrb[q] <= 1'b1;
@@ -2818,10 +2843,13 @@ module basalt_ctrl (
 								r_ws_st[q] <= 3'd0;
 					endcase
 			end
+			if (r_rs_wt && |(r_rs_wv & ~w_busy))
+				r_rs_wk <= 1'b1;
 			if (w_rt_b && ((w_act == 4'd4) || (w_act == 4'd5))) begin
 				r_rs_st <= (w_act == 4'd4 ? 2'd2 : 2'd1);
 				r_rs_ent <= r_lk_e;
 				r_rs_wt <= 1'b0;
+				r_rs_wk <= 1'b0;
 				if (w_act == 4'd4) begin
 					r_rs_lo <= r_lk_line;
 					r_rs_hi <= r_lk_line;
@@ -2833,6 +2861,7 @@ module basalt_ctrl (
 				end
 			end
 			if (w_rs_b) begin
+				r_rs_wk <= 1'b0;
 				if ((w_act == 4'd1) || (w_act == 4'd7)) begin
 					r_rs_wt <= 1'b1;
 					r_rs_wv <= w_wv;

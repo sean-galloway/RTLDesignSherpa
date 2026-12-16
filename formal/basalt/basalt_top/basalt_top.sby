@@ -27,6 +27,10 @@ init
 
 [options]
 # --- unbounded results (begin) ---
+# 2026-12-15 evening, basalt ISSUE-001 (the sticky wake, a56f7e495): flat
+# md5 9135e86a, harness unchanged. The ten PROVE_TASKS groups, one
+# invocation, -j 2, host idle (load ~1 at start, beside the bounds run): all
+# PASS, about 29 min wall (19:16-19:45). prove_cold / covers not rerun.
 # 2026-12-15, basalt ISSUE-001 (the write claim, efca479a7): flat md5
 # 5b99456a, harness unchanged. The ten PROVE_TASKS groups (p_proto,
 # p_proto_exokay, p_t2, p_verr, p_t3, p_t5, p_dev, p_fence, p_memr,
