@@ -374,3 +374,25 @@ sby.
   - onyxl2: WNS +0.331 ns. 585 cells, CRCs identical to b2 and b14, and
     cycle-identical to b2.
 - Next: W_ARR formal, with the harness updated for the walking claim.
+
+### P1 step 2, time box 3 (2026-12-16): formal for the W_WALK claim; W_ARR
+
+- Flats regenerated, md5 188e832c. b_red, b_tail and b_p1a PASS unchanged.
+- b_claim: the claim properties now cover walking writes. New ab_claim_vic:
+  no read verdict takes a victim entry while a walking write holds the
+  claim. PASS.
+- L_W (ab_p1w), proven by k-induction (b_p1a PASS): the oldest write
+  spends at most 105 cycles in W_ARR per phase.
+  - Each cycle is one of: the fence, a victim stall, a fill winning the
+    port, or a beat granted. There are no W stalls: the phase starts at
+    WLAST, so every beat is already in the buffer.
+  - The fence is bounded by the hit jobs' queue time. That is a new
+    assumption, ap_own_hq (< 30 cycles), for step 3; the hit engine never
+    stalls, so it should be provable outright.
+  - The victim stall is bounded by the victim's busy age (ap_own_v).
+  - Fills win at most 8 times per burst.
+- Covers reached: a loss at step 16, the fence at step 24, a victim stall
+  at step 26.
+- Mutation: with r_wp_prio never set, ab_p1w_sum fails.
+- Remaining in step 2: the W_WALK stage bound (now with the claim) and the
+  composition with b_tail.

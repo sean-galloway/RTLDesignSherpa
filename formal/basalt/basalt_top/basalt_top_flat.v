@@ -1605,14 +1605,20 @@ module basalt_ctrl (
 			w_ws_own[q] = (((r_ws_st[q] == 3'd2) || (r_ws_st[q] == 3'd3)) || (r_ws_st[q] == 3'd4)) || (r_ws_st[q] == 3'd5);
 	end
 	wire w_rs_own = r_rs_st != 2'd0;
-	reg [WS - 1:0] w_wp;
+	reg [WS - 1:0] w_wpl;
+	reg [WS - 1:0] w_wpw;
+	wire [WS - 1:0] w_wp;
 	always @(*) begin : sv2v_autoblock_2
 		reg signed [31:0] q;
 		if (_sv2v_0)
 			;
 		for (q = 0; q < WS; q = q + 1)
-			w_wp[q] = ((r_ws_st[q] == 3'd1) && r_ws_wt[q]) && !(|r_ws_wv[q][B_WS+:WS]);
+			begin
+				w_wpl[q] = ((r_ws_st[q] == 3'd1) && r_ws_wt[q]) && !(|r_ws_wv[q][B_WS+:WS]);
+				w_wpw[q] = (((r_ws_st[q] == 3'd2) && r_ws_wt[q]) && |r_ws_wv[q][M+:V]) && !(|r_ws_wv[q][B_WS+:WS]);
+			end
 	end
+	assign w_wp = w_wpl | w_wpw;
 	wire [NB - 1:0] w_busy;
 	assign w_busy = {w_wp, w_rs_own, w_ws_own, vic_busy_i, r_m_busy};
 	assign busy_o = w_busy;
@@ -2078,9 +2084,9 @@ module basalt_ctrl (
 		for (q = 0; q < WS; q = q + 1)
 			w_wpb_vic[q] = w_wp[q] && |(r_ws_wv[q] & W_VICS);
 	end
-	wire [WS - 1:0] w_wpb_set = w_wp & r_c_wpset;
+	wire [WS - 1:0] w_wpb_set = w_wpl & r_c_wpset;
 	wire [WS - 1:0] w_wpb_rt = w_wpb_set | (w_wpb_vic & {WS {w_vdirty}});
-	wire [WS - 1:0] w_wpb_ovl = w_wp & r_c_ovws_rt;
+	wire [WS - 1:0] w_wpb_ovl = w_wpl & r_c_ovws_rt;
 	wire [WS - 1:0] w_wpb_ep = w_wpb_ovl | w_wpb_vic;
 	reg [3:0] w_act;
 	reg [NB - 1:0] w_wv;

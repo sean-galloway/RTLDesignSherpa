@@ -189,6 +189,8 @@ module formal_basalt_top_bounds (
     logic [4:0]  x_bsk [2];         // memory B skid slots {BID, BRESP, BUSER}
     logic [1:0]  x_rt_ptr, x_rt_ovt; // the read-table pick's turn pointer and overtake count
     logic        x_wp_prio;          // the write port's priority for the head write slot
+    logic [3:0]  x_wp_cnt;           // fills that won the port against the head write (ISSUE-001 W_ARR)
+    logic        x_ws_wreq;          // the head write slot requests the port
     logic [3:0]  x_init_set;         // the reset sweep's next set
     logic        x_ar_vld, x_ar_pass, x_ar_m; // ctrl's memory AR register
     logic [1:0]  x_m_inv;
@@ -387,6 +389,7 @@ module formal_basalt_top_bounds (
         , .\u_mwr.b_channel.r_data[0] (x_bsk[0])
         , .\u_mwr.b_channel.r_data[1] (x_bsk[1])
         , .\u_ctrl.r_wp_prio (x_wp_prio), .\u_ctrl.r_init_set (x_init_set)
+        , .\u_ctrl.r_wp_cnt (x_wp_cnt), .\u_ctrl.w_ws_wreq (x_ws_wreq)
         , .\u_ctrl.r_rt_ptr (x_rt_ptr)
         , .\u_ctrl.r_rt_ovt (x_rt_ovt)
         , .\u_ctrl.r_ar_vld (x_ar_vld)
@@ -3248,9 +3251,106 @@ module formal_basalt_top_bounds (
             ab_p1l:    assert(r_lt <= 13'(LL_N));
         end
     end
+    // L_W (W_ARR): the oldest write in W_ARR during its phase stays there at
+    // most LW_N cycles. Each cycle there is one of: the fence (!go: a
+    // read-hit job on its {set, way} still reading), a victim stall (go,
+    // a beat in the W buffer, but the copy-out has not read that beat),
+    // a W stall (go, the W buffer empty: none in the phase, which starts
+    // at the WLAST), a loss (the request lost the
+    // array's write port to a fill), or a grant (one beat written). The
+    // counts: fence <= T_H (each matching hit job has been queued since
+    // the write entered W_ARR; ap_own_hq), victim <= the victim entry's busy
+    // age < T_V (ap_own_v), W 0, losses <= 8 (r_wp_cnt then
+    // r_wp_prio), grants <= 8 (the burst). Hit jobs never stall (the hit
+    // engine runs a beat a cycle, round robin), so ap_own_hq is for step 3
+    // to discharge, with ap_own_*.
+    localparam int T_H = 30;
+    localparam int LW_N = T_H + T_V + 18 + 8 + 8 + 1;
+    logic [7:0] r_hag [3];    // consecutive cycles each hit job has been queued, before this one
+    always_ff @(posedge clk)
+        for (int e = 0; e < 3; e++)
+            if (!aresetn || !x_hq[e])  r_hag[e] <= '0;
+            else if (r_hag[e] != 8'hff) r_hag[e] <= r_hag[e] + 8'd1;
+    always_ff @(posedge clk) if (aresetn) begin
+        if (x_hq[0]) ap_own_hq0: assume(r_hag[0] < 8'(T_H));
+        if (x_hq[1]) ap_own_hq1: assume(r_hag[1] < 8'(T_H));
+        if (x_hq[2]) ap_own_hq2: assume(r_hag[2] < 8'(T_H));
+    end
+    wire w_pw_in = w_ow && (w_ost == 3'd3);
+    wire w_pw_go = x_ws_go[h_wb];
+    wire w_pw_f  = !w_pw_go;
+    wire w_pw_g  = x_gnt_ws;
+    wire w_pw_l  = x_ws_wreq && !x_gnt_ws;
+    wire w_pw_w  = w_pw_go && x_wb_empty;
+    wire w_pw_v  = w_pw_go && !x_wb_empty && !x_ws_wreq;
+    logic [7:0] r_nf, r_nv, r_nw;
+    logic [1:0] r_wrun;       // W stall cycles since the last grant (or entry)
+    always_ff @(posedge clk)
+        if (!aresetn || !w_pw_in) begin r_nf <= '0; r_nv <= '0; r_nw <= '0; r_wrun <= '0; end
+        else begin
+            if (w_pw_f && (r_nf != 8'hff)) r_nf <= r_nf + 8'd1;
+            if (w_pw_v && (r_nv != 8'hff)) r_nv <= r_nv + 8'd1;
+            if (w_pw_w && (r_nw != 8'hff)) r_nw <= r_nw + 8'd1;
+            if (w_pw_g)                    r_wrun <= '0;
+            else if (w_pw_w && (r_wrun != 2'd3)) r_wrun <= r_wrun + 2'd1;
+        end
+    // the phase may start (the WLAST) with beats already written and fills
+    // already won: both are counted from the first cycle in
+    logic       r_pw_d;
+    logic [2:0] r_k0;
+    logic [3:0] r_nl0;
+    wire  [3:0] w_pw_nla = x_wp_cnt + 4'(x_wp_prio);
+    wire  [2:0] w_k0  = r_pw_d ? r_k0  : x_ws_k[h_wb];
+    wire  [3:0] w_nl0 = r_pw_d ? r_nl0 : w_pw_nla;
+    always_ff @(posedge clk)
+        if (!aresetn) begin r_pw_d <= 1'b0; r_k0 <= '0; r_nl0 <= '0; end
+        else begin r_pw_d <= w_pw_in; r_k0 <= w_k0; r_nl0 <= w_nl0; end
+    wire [3:0] w_pw_nl = w_pw_nla - w_nl0;
+    wire [3:0] w_pw_ng = 4'(x_ws_k[h_wb]) - 4'(w_k0);
+    logic w_pw_fen_bad;
+    always_comb begin
+        w_pw_fen_bad = 1'b0;
+        for (int e = 0; e < 3; e++)
+            if (x_hq[e] && (x_hset[e] == x_ws_set[h_wb]) && (x_hway[e] == x_ws_way[h_wb])
+                && (r_hag[e] < r_nf)) w_pw_fen_bad = 1'b1;
+    end
+    // a slot in W_ARR has written at most its last beat's index (its
+    // WLAST beat takes it to W_B): with ap_inv_wbuf's head pointer (past
+    // the fully consumed slots, in age order) the oldest in W_ARR is the head
+    logic w_pw_k_bad;
+    always_comb begin
+        w_pw_k_bad = 1'b0;
+        for (int q = 0; q < FWS; q++)
+            if ((x_ws_st[q] == 3'd3) && (8'(x_ws_k[q]) > x_ws_len[q])) w_pw_k_bad = 1'b1;
+    end
+    always_ff @(posedge clk) if (aresetn) begin
+        ab_p1w_kg: assert(!w_pw_k_bad);
+        // the write port's loss count saturates at 7, then the priority
+        ab_p1w_cnt: assert((x_wp_cnt <= 4'd7) && (!x_wp_prio || (x_wp_cnt == 4'd7)));
+        if (w_pw_in) begin
+            ab_p1w_wd:   assert(x_wd == h_wb);
+            ab_p1w_sum:  assert(9'(r_nf) + 9'(r_nv) + 9'(r_nw) + 9'(w_pw_nl) + 9'(w_pw_ng) + 9'd1 == w_stc);
+            ab_p1w_mono: assert((w_pw_nla >= w_nl0) && (x_ws_k[h_wb] >= w_k0));
+            if (!w_pw_go) ab_p1w_fen: assert(!w_pw_fen_bad);
+            // a matching job has age >= r_nf and < T_H; one more !go cycle
+            // may follow the last one (go registers a cycle later)
+            if (!w_pw_go) ab_p1w_nf0: assert(r_nf <= 8'(T_H));
+            ab_p1w_nf:   assert(r_nf <= 8'(T_H + 1));
+            if (x_ws_vh[h_wb] && !x_vic_copied) ab_p1w_vage: assert(x_vic_busy && (r_ag[2] >= r_nv));
+            ab_p1w_nv:   assert(r_nv <= 8'(T_V));
+            // the phase starts at the WLAST: every beat is in the W
+            // buffer, so no W stall happens in the phase
+            ab_p1w_nw:   assert(!x_wb_empty && (r_nw == 8'd0) && (r_wrun == 2'd0));
+            ab_p1w_nl:   assert(w_pw_nla <= 4'd8);
+            ab_p1w:      assert(w_stc <= 9'(LW_N));
+        end
+    end
 `ifdef COVER
     // non-vacuity: each lemma's counted state lasts several cycles
     always_ff @(posedge clk) if (aresetn) begin
+        cp_p1w_fen:  cover(w_pw_in && (r_nf >= 8'd2));
+        cp_p1w_vic:  cover(w_pw_in && (r_nv >= 8'd2));
+        cp_p1w_loss: cover(w_pw_in && (w_pw_nl >= 4'd1));
         cp_p1a_long: cover(w_pa_rdy && (r_pa >= 6'd4));
         cp_p1b_long: cover(w_pb_wt && (r_pb >= 8'd4));
         cp_p1c_rn1:  cover(w_pc_in && (r_rn1 >= 4'd1));
@@ -3265,19 +3365,27 @@ module formal_basalt_top_bounds (
     // one. While it holds it, no read lookup allocates a way in its set --
     // the mechanism cp_ws_relost shows for unclaimed waits cannot re-block a
     // claimed write. Also: a claimed write that is a candidate wins the pick
-    // (G1), and the claim is held only in W_LOOK after a WAIT.
-    logic w_claim_set_bad, w_claim_st_bad;
+    // (G1), and the claim is held only in W_LOOK after a WAIT, or in
+    // W_WALK after a WAIT that names a victim entry (the walking claim,
+    // b0580ca47: victim entries only, so the set rule is W_LOOK's). While
+    // any claim is held no read verdict takes a victim entry.
+    logic w_claim_set_bad, w_claim_st_bad, w_claim_vic_bad;
     always_comb begin
-        w_claim_set_bad = 1'b0; w_claim_st_bad = 1'b0;
+        w_claim_set_bad = 1'b0; w_claim_st_bad = 1'b0; w_claim_vic_bad = 1'b0;
         for (int q = 0; q < FWS; q++) begin
-            if (x_wp[q] && (x_act == 4'd3) && (x_lk_kind == 2'd0)
+            if (x_wp[q] && (x_ws_st[q] == 3'd1) && (x_act == 4'd3) && (x_lk_kind == 2'd0)
                 && (x_lk_line[3:0] == x_ws_lo[q][3:0])) w_claim_set_bad = 1'b1;
-            if (x_wp[q] && (x_ws_st[q] != 3'd1)) w_claim_st_bad = 1'b1;
+            if (x_wp[q] && !((x_ws_st[q] == 3'd1)
+                             || ((x_ws_st[q] == 3'd2) && x_ws_wt[q] && x_ws_wv[q][2])))
+                w_claim_st_bad = 1'b1;
+            if (x_wp[q] && (x_ws_st[q] == 3'd2) && (x_lk_kind == 2'd0)
+                && (x_rsv_valid || (x_act == 4'd5))) w_claim_vic_bad = 1'b1;
         end
     end
     always_ff @(posedge clk) if (aresetn) begin
         ab_claim_set: assert(!w_claim_set_bad);
         ab_claim_st:  assert(!w_claim_st_bad);
+        ab_claim_vic: assert(!w_claim_vic_bad);
     end
 `endif
 `ifdef COVER
