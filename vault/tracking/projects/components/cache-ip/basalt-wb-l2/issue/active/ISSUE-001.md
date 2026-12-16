@@ -227,3 +227,23 @@ These are bounded checks only. The unbounded statement is part of step 2.
 - basalt component suite, FULL from clean: 403 passed, 0 reruns (396 + the 7 reblock cells).
 - Rig sims, FULL from clean: Genesys2 basalt 7/7, Genesys2 ref 30/30, NexysA7 basalt 3/3, 0 reruns.
 - Next: board with timing (Genesys2 basalt A-B-A against efca479a7's run, ref SEL 6 onyxl2 against b14), then formal (regression, then P1 step 2).
+
+### Board and timing (2026-12-15, evening)
+
+Results: projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/issue001b_2026-12-15/README.txt.
+
+- basalt rig (t5v8, Explore), built from a56f7e495:
+  - WNS +0.588 ns, WHS +0.050 ns.
+  - basalt_top 10,011 LUT / 6,350 FF. The wake costs +15 FF.
+- basalt A-B-A against task007b:
+  - neutral, with 0 failed rows and 0 mismatched beats;
+  - the worst seq row where both new runs are worse is +0.26%;
+  - against the claim-only build, +0.19%.
+- ref SEL 6 onyxl2:
+  - WNS +0.378 ns, WHS +0.048 ns.
+  - 585 cells, CRC-identical to b14 and to b1, 0 errors.
+  - Only the dual disjoint64k_we64 cells move, by at most 0.56% either way.
+- Next: formal.
+  - The regression: every basalt_top group, b_red, b_tail and b_claim on the
+    new flat (md5 9135e86a).
+  - Then P1 step 2.

@@ -1,0 +1,56 @@
+TS 20261216T030133Z
+=== [new] program /tmp/claude-1000/s/306926494321/scratchpad/wt_b2_basalt/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/bitstream/basalt_gabbro.bit sha256 393402327191c348
+[new] program rc=0
+=== basalt new 19:01:51
+basalt new rc=0
+=== [old] program /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/task007b_2026-12-10/basalt_gabbro_task007b_2026-12-10.bit sha256 2cc770bca9754450
+[old] program rc=0
+=== basalt old 19:03:01
+basalt old rc=0
+=== [new2] program /tmp/claude-1000/s/306926494321/scratchpad/wt_b2_basalt/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/bitstream/basalt_gabbro.bit sha256 393402327191c348
+[new2] program rc=0
+=== basalt new2 19:04:11
+basalt new2 rc=0
+=== [onyxl2] program /tmp/claude-1000/s/306926494321/scratchpad/wt_b2_onyxl2/projects/fpga-systems/Genesys2/cache-ip/ref/build-bringup/fpga/bitstream/ref_onyxl2_bringup.bit sha256 2d5be89529fd5778
+[onyxl2] program rc=0
+=== onyxl2 init 19:05:17
+onyxl2 init rc=0
+=== onyxl2 dfirst lat0 19:05:21
+onyxl2 dfirst lat0 rc=0
+=== onyxl2 dfirst lat128 19:05:29
+onyxl2 dfirst lat128 rc=0
+=== onyxl2 smoke 19:05:38
+onyxl2 smoke rc=0
+=== onyxl2 single lat0 19:05:42
+onyxl2 single lat0 rc=0
+=== onyxl2 single lat16 19:06:26
+onyxl2 single lat16 rc=0
+=== onyxl2 single lat32 19:07:10
+onyxl2 single lat32 rc=0
+=== onyxl2 single lat64 19:07:53
+onyxl2 single lat64 rc=0
+=== onyxl2 single lat128 19:08:37
+onyxl2 single lat128 rc=0
+=== onyxl2 dual lat0 19:09:21
+onyxl2 dual lat0 rc=0
+=== onyxl2 dual lat16 19:10:06
+onyxl2 dual lat16 rc=0
+=== onyxl2 dual lat32 19:10:51
+onyxl2 dual lat32 rc=0
+=== onyxl2 dual lat64 19:11:36
+onyxl2 dual lat64 rc=0
+=== onyxl2 dual lat128 19:12:22
+onyxl2 dual lat128 rc=0
+=== onyxl2 hot lat0 19:13:07
+onyxl2 hot lat0 rc=0
+=== onyxl2 hot lat16 19:13:16
+onyxl2 hot lat16 rc=0
+=== onyxl2 hot lat32 19:13:24
+onyxl2 hot lat32 rc=0
+=== onyxl2 hot lat64 19:13:33
+onyxl2 hot lat64 rc=0
+=== onyxl2 hot lat128 19:13:42
+onyxl2 hot lat128 rc=0
+=== onyxl2 io 19:13:50
+onyxl2 io rc=0
+=== done 19:13:55
