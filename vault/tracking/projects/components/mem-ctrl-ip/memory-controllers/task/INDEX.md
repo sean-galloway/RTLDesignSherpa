@@ -4,16 +4,14 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 8 | accepted, not started |
+| [open/](open/) | 7 | accepted, not started |
 | [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 35 | done (kept for history) |
+| [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
 
 ## Open
 
-- **MC-046** -- record store on gabbro (Genesys2), after MC-045.
-  [open/MC-046.md](open/MC-046.md).
 - **MC-047** -- record store on scoria, after MC-046; held, no scoria runs.
   [open/MC-047.md](open/MC-047.md).
 - **MC-041** -- quiescing runtime restart on the FR-FCFS core and in
@@ -45,9 +43,8 @@
 
 ## Active
 
-- **MC-045** -- record store on granite (first migration, Nexys A7, compare
-  with the last granite board CSVs). Started 2026-12-15.
-  [active/MC-045.md](active/MC-045.md).
+- **MC-046** -- record store on gabbro (Genesys2), keeping the DDR3 row lane.
+  Started 2026-12-16 (Micro Architect). [active/MC-046.md](active/MC-046.md).
 
 ## Deferred
 
@@ -86,6 +83,10 @@
   Dropped: no timing gain, 277 LUT against a measured loss.
 
 ## Closed
+
+- **MC-045** -- record store on granite. CLOSED 2026-12-16 (Micro Architect):
+  75 MHz +0.022 / +0.163 / +0.036 ns with MC-049 + ISSUE-018, board 285 cells
+  0 mismatched. [closed/MC-045.md](closed/MC-045.md).
 
 - **MC-049** -- stages inside head-record formation (`HR_ISS_OH`,
   `HR_GS_REG`, `HR_INS_TOT`, default on). CLOSED 2026-12-15: pumice and

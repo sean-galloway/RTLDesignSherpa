@@ -4,7 +4,7 @@
 > no RTL change).
 
 **Priority:** P3 (unreachable at reset on pumice and granite)
-**Status:** open
+**Status:** CLOSED 2026-12-16, no action: reading 1, drain wins (Micro Architect)
 **Owner:** TBD
 
 ## What was seen
@@ -58,3 +58,12 @@ Does the write drain outrank the read starvation bound? Two readings:
 
 A recorded no-action (reading 1) or a bug with the fix and a SERVE task that
 leaves `dir_wr_hi` free (reading 2).
+
+## Resolution 2026-12-16
+
+Micro Architect: **drain wins** (reading 1). A deep write queue (at or above
+`dir_wr_hi`) may hold the bus against starving reads until it falls to
+`dir_wr_lo`. SCHED_DIR_STARVE is therefore NOT a bound on the reads while the
+drain is armed; this is intended behaviour. No RTL change. The SERVE tasks of
+`formal/mc_common/mc_dir_adapt` stay with `dir_wr_hi` 0, which is the only
+configuration in which the starvation bound is claimed.

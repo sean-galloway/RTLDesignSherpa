@@ -15,17 +15,14 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 6 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 5 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 14 | done (kept for history) |
+| [closed/](closed/) | 15 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-020** -- DIR_ADAPT: the write-drain term of `w_adapt_go` can undo a starvation turn the next
-  cycle (fresh, not stale). Off at reset (`dir_wr_hi` 0); not covered by SERVE. Design question: does the
-  drain outrank the starvation bound? [open/ISSUE-020.md](open/ISSUE-020.md).
 - **ISSUE-019** -- board cells swing up to +-16% between runs of one bitstream
   (granite bank_interleave reads, gabbro every/windows/half_burst8).
   [open/ISSUE-019.md](open/ISSUE-019.md).
@@ -47,6 +44,9 @@ None.
 
 ## Closed
 
+- **ISSUE-020** -- DIR_ADAPT write-drain term can undo a starvation turn. CLOSED 2026-12-16, no action
+  (Micro Architect): drain wins; SCHED_DIR_STARVE is not a bound while the drain is armed.
+  [closed/ISSUE-020.md](closed/ISSUE-020.md).
 - **ISSUE-018** -- DIR_ADAPT (and the read-priority `r_wr_starved`) undid a turn the next cycle: switch
   flags registered from counters the turn had cleared. CLOSED 2026-12-16: the flags load the compare on the
   cleared counter (a9345fa62); formal SERVE / SERVE_RP with a DRAM-side model fail at step 31 on the
