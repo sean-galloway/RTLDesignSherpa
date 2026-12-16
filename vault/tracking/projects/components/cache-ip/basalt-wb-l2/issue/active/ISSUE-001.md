@@ -345,3 +345,22 @@ sby.
     which are finite: those in the cache and those the younger writes add.
   - The composition with b_tail. r_ph and the reduction's counters are
     9 bits, and L_L alone is 5,183, so they must be widened.
+
+### W_WALK claim (2026-12-16, Micro Architect ruling)
+
+- Ruling: a walking write gets the victim part of the claim (the option (a)
+  ruling extended to walking writes), then W_ARR. Order: sim, board plus
+  timing, then formal.
+- RTL (basalt_ctrl): w_wpw[q] = W_WALK && r_ws_wt && the wait names a
+  victim entry && no write-slot bit. w_wp = w_wpl | w_wpw is the whole
+  claim (busy bit B_WP + q, G1, the victim rule); w_wpl, the W_LOOK claim,
+  alone guards the set and the range (a walk owns its range already).
+- Deadlock: a walking write with the claim waits only on owners and victim
+  entries; only parked read-table entries wait on the claim.
+- MAS 2.2 updated.
+- test_basalt_reblock, new `walk` cells: a Device write walks two dirty
+  lines while reads evicting dirty lines race it for the victim entries.
+  - New RTL: 40 walks over 2 cells, 36 waited for an entry, vlost 0, max
+    victim waits 1 per walk.
+  - Mutant (w_wpw = 0): the gate cell fails, 2 walks lose the entry to a
+    read (vrounds 2, vlost 1).

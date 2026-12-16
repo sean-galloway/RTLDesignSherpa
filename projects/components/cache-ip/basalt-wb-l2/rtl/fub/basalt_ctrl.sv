@@ -444,11 +444,24 @@ module basalt_ctrl
     // on a claim (bit B_WP + q). A parked entry holds nothing, so that wait
     // cannot close a cycle; no owner (the read slot, a walking write) ever
     // waits on one. The resulting bound on WAIT rounds is in MAS 2.2.
-    logic [WS-1:0] w_wp;
+    // A walking write slot sent back to WAIT on a victim entry holds the
+    // victim part of the claim (w_wpw): until its next verdict no read may
+    // take a victim entry, and it takes the next pick. Without it, reads
+    // with a dirty victim could take the freed entry ahead of the walk at
+    // every round (ISSUE-001, W_WALK). It needs no set or range part: the
+    // walk owns its range, so reads overlapping it wait on the owner.
+    // w_wp is the whole claim (busy bit, G1, victim entries); w_wpl is the
+    // W_LOOK claim alone, the one that also guards the set and the range.
+    logic [WS-1:0] w_wpl, w_wpw, w_wp;
     always_comb
-        for (int q = 0; q < WS; q++)
-            w_wp[q] = (r_ws_st[q] == W_LOOK) && r_ws_wt[q]
-                   && !(|r_ws_wv[q][B_WS +: WS]);
+        for (int q = 0; q < WS; q++) begin
+            w_wpl[q] = (r_ws_st[q] == W_LOOK) && r_ws_wt[q]
+                    && !(|r_ws_wv[q][B_WS +: WS]);
+            w_wpw[q] = (r_ws_st[q] == W_WALK) && r_ws_wt[q]
+                    && |(r_ws_wv[q][M +: V])
+                    && !(|r_ws_wv[q][B_WS +: WS]);
+        end
+    assign w_wp = w_wpl | w_wpw;
     logic [NB-1:0] w_busy;
     assign w_busy = {w_wp, w_rs_own, w_ws_own, vic_busy_i, r_m_busy};
     assign busy_o = w_busy;
@@ -842,18 +855,18 @@ module basalt_ctrl
     wire [NB-1:0] W_OWS_WS = NB'(w_ows_ws) << B_WS;
     // G2 (ISSUE-001): the waiting write slots a read's way reservation in
     // this set (w_wpb_set) or its taking a victim entry (w_wpb_vic) would
-    // re-block
+    // re-block; a walking slot's claim (w_wpw) guards victim entries only
     logic [WS-1:0] w_wpb_vic;
     always_comb
         for (int q = 0; q < WS; q++)
             w_wpb_vic[q] = w_wp[q] && |(r_ws_wv[q] & W_VICS);
-    wire [WS-1:0] w_wpb_set = w_wp & r_c_wpset;
+    wire [WS-1:0] w_wpb_set = w_wpl & r_c_wpset;
     // a read's allocation: its way always, a victim entry only when dirty
     wire [WS-1:0] w_wpb_rt  = w_wpb_set | (w_wpb_vic & {WS{w_vdirty}});
     // a read taking the read slot: a pass over the slot's range; an
     // end-point read also when the slot waits on victims (its walk takes
     // victim entries)
-    wire [WS-1:0] w_wpb_ovl = w_wp & r_c_ovws_rt;
+    wire [WS-1:0] w_wpb_ovl = w_wpl & r_c_ovws_rt;
     wire [WS-1:0] w_wpb_ep  = w_wpb_ovl | w_wpb_vic;
 
     // the verdict's actions

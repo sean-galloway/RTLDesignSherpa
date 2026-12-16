@@ -8,7 +8,10 @@ allocates in the write's set while the write waits (relost 0, the sim form
 of the formal lemma ab_claim_set), and the write's WAIT rounds stay within
 RB_MAX_ROUNDS. Data is checked by the shadow and read back at the end.
 The end-point trials (the `ep` cells) race Device reads against a write
-waiting on the read slot. Both kinds check the sticky wake every cycle: a
+waiting on the read slot; the walk trials (the `walk` cells) race reads that
+evict dirty lines against a walking write waiting for a victim entry (no
+read takes one while it waits: vlost 0, and its victim waits stay within
+RB_WALK_MAX_VROUNDS). Both kinds check the sticky wake every cycle: a
 write slot whose wait cleared stays a pick candidate until its lookup.
 
 GATE, FUNC and FULL: the formal geometry (2 KB / 2 ways: 16 sets), MSHR
@@ -30,7 +33,7 @@ from TBClasses.shared.utilities import create_view_cmd, get_paths, get_repo_root
 repo_root = get_repo_root()
 sys.path.insert(0, repo_root)
 from projects.components.cache_ip.basalt_wb_l2.dv.tbclasses.basalt_reblock_tb import (  # noqa: E402
-    BasaltReblockTB, RB_MAX_ROUNDS,
+    BasaltReblockTB, RB_MAX_ROUNDS, RB_WALK_MAX_VROUNDS,
 )
 
 FILELIST = 'projects/components/cache-ip/basalt-wb-l2/rtl/filelists/basalt_top.f'
@@ -70,6 +73,31 @@ async def cocotb_test_basalt_reblock(dut):
     _check(tb, await tb.run())
 
 
+def _check_walk(tb, ok):
+    for delay, vrounds, vlost, aw_b in tb.walks:
+        tb.log.info(f"REBLOCK walk delay {delay:2d}: vrounds {vrounds} vlost {vlost} aw_b {aw_b}")
+    assert ok, f"basalt_reblock: data or handshake errors; first: {tb.errors[:3]}"
+    assert tb.walks, "basalt_reblock: no walk completed"
+    waited = sum(1 for w in tb.walks if w[1] > 0)
+    assert waited, "basalt_reblock: no walk waited for a victim entry; the probe built no race"
+    lost = [w for w in tb.walks if w[2]]
+    assert not lost, (f"basalt_reblock: {len(lost)} walks lost a victim entry to a read while "
+                      f"waiting for one; first (delay, vrounds, vlost, aw_b): {lost[0]}")
+    over = [w for w in tb.walks if w[1] > RB_WALK_MAX_VROUNDS]
+    assert not over, (f"basalt_reblock: {len(over)} walks over {RB_WALK_MAX_VROUNDS} victim "
+                      f"waits; first: {over[0]}")
+    assert tb.woke_lost == 0 and tb.rt_woke_lost == 0, "basalt_reblock: a sticky wake was lost"
+    tb.log.info(f"REBLOCK {len(tb.walks)} walks, {waited} waited for a victim entry, "
+                f"max vrounds {max(w[1] for w in tb.walks)}")
+
+
+@cocotb.test(timeout_time=400, timeout_unit="ms")
+async def cocotb_test_basalt_reblock_walk(dut):
+    tb = BasaltReblockTB(dut)
+    await tb.setup_clocks_and_reset()
+    _check_walk(tb, await tb.run_walk())
+
+
 @cocotb.test(timeout_time=400, timeout_unit="ms")
 async def cocotb_test_basalt_reblock_ep(dut):
     tb = BasaltReblockTB(dut)
@@ -81,14 +109,15 @@ async def cocotb_test_basalt_reblock_ep(dut):
 # 'ep' the read-slot race
 def generate_params():
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
-    gate = [('set', 4, 16, 2, 'gate'), ('ep', 4, 16, 2, 'gate')]
+    gate = [('set', 4, 16, 2, 'gate'), ('ep', 4, 16, 2, 'gate'), ('walk', 4, 16, 2, 'gate')]
     if reg_level == 'GATE':
         return gate
-    func = gate + [('set', 8, 16, 2, 'func'), ('ep', 8, 4, 2, 'func')]
+    func = gate + [('set', 8, 16, 2, 'func'), ('ep', 8, 4, 2, 'func'),
+                   ('walk', 8, 32, 2, 'func')]
     if reg_level == 'FUNC':
         return func
     return func + [('set', 4, 32, 2, 'full'), ('set', 8, 32, 3, 'full'),
-                   ('ep', 4, 32, 3, 'full')]
+                   ('ep', 4, 32, 3, 'full'), ('walk', 4, 32, 3, 'full')]
 
 
 @pytest.mark.parametrize("kind, mshr, mem_delay, wr_slots, test_level", generate_params())
@@ -140,7 +169,7 @@ def test_basalt_reblock(request, kind, mshr, mem_delay, wr_slots, test_level):
         includes=includes,
         toplevel=DUT_TOP,
         module=module,
-        testcase="cocotb_test_basalt_reblock" + ("_ep" if kind == 'ep' else ''),
+        testcase="cocotb_test_basalt_reblock" + ('' if kind == 'set' else f"_{kind}"),
         parameters=rtl_parameters,
         sim_build=sim_build,
         extra_env=extra_env,

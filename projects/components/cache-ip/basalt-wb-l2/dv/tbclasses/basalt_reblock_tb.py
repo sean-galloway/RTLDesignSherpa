@@ -38,6 +38,19 @@ sticky wake: a slot whose wait has cleared (u_ctrl.w_wsq_cand with
 r_ws_wt) stays a pick candidate until its next lookup starts (woke_lost 0).
 Without the sticky wake (efca479a7 alone) a new owner can take the freed bit
 first and leave the slot waiting again.
+The walk trials (run_walk) build the third race: an end-point (Device)
+write walks two dirty lines while readers' misses evict dirty lines of other
+sets, so the victim entries stay taken. A walk step that finds a dirty line
+with no free entry is told WAIT on the victim entries; with the walking
+write's victim claim (ISSUE-001, W_WALK) no read may take a victim entry
+until the walk's next verdict. Per walk the probe counts
+
+  vrounds  the walk's WAIT verdicts for a free victim entry (w_why_vic)
+  vlost    read verdicts that take a victim entry (ALLOC with a dirty
+           victim, or TAKE_EP) while the walk waits for one
+
+vlost is 0 with the claim. Without it (before the W_WALK claim) reads take
+the freed entries ahead of the walk; the test was checked against that RTL.
 Data is checked by the shadow as in the transparency test, and every touched
 line is read back at the end.
 """
@@ -47,7 +60,7 @@ from cocotb.triggers import RisingEdge
 from .basalt_top_tb import BasaltTopTB, LINE, INCR, CACHE_WB
 
 K_RT, K_WS = 0, 1
-A_WAIT, A_ALLOC = 1, 3
+A_WAIT, A_ALLOC, A_TAKE_EP = 1, 3, 5
 
 RB_READERS = (2, 3)        # readers per trial, one pass each
 RB_READS = 4               # read misses per reader per trial
@@ -61,6 +74,14 @@ RB_MAX_ROUNDS = 3
 RB_EP_DELAYS = range(0, 64)   # one cycle at a time across the slot's release
 RB_EP_OTHERS = 1
 RB_EP_READS = 1
+# the walk trials: the walk's launch delay sweep, the sets the readers evict
+# dirty lines from, readers, and the bound on the walk's victim waits per
+# dirty line (the first, and one more for a lookup already in flight)
+RB_WALK_DELAYS = range(0, 40, 2)
+RB_WALK_PSETS = 6
+RB_WALK_READERS = 3
+RB_WALK_LINES = 2
+RB_WALK_MAX_VROUNDS = 2 * RB_WALK_LINES
 
 
 class BasaltReblockTB(BasaltTopTB):
@@ -77,6 +98,11 @@ class BasaltReblockTB(BasaltTopTB):
         self.woke_lost = 0         # of those, back to waiting before the lookup
         self.rt_woken = 0          # read-table entries likewise (basalt_rtab r_wt / elig)
         self.rt_woke_lost = 0
+        self.walking = False       # a walk trial's write is in flight
+        self.w_vwait = False       # the walk waits for a free victim entry
+        self.vrounds = 0
+        self.vlost = 0
+        self.walks = []            # (delay, vrounds, vlost, aw_b)
 
     async def setup_clocks_and_reset(self):
         await super().setup_clocks_and_reset()
@@ -120,6 +146,16 @@ class BasaltReblockTB(BasaltTopTB):
                                  f"then waits again before its lookup")
             self.rt_woken += bin(rwt & relig & ~rown & ~rt_seen).count('1')
             rt_seen = (rt_seen | (rwt & relig)) & rwt & ~rown & ~rlost
+            if self.walking and int(c.r_lk_c.value):
+                kind, act = int(c.r_lk_kind.value), int(c.w_act.value)
+                if kind == K_WS and int(c.w_lk_ws_walk.value):
+                    self.w_vwait = act == A_WAIT and bool(int(c.w_why_vic.value))
+                    self.vrounds += int(self.w_vwait)
+                elif kind == K_RT and self.w_vwait and (
+                        (act == A_ALLOC and int(c.w_vdirty.value)) or act == A_TAKE_EP):
+                    self.vlost += 1
+                    self.log.warning(f"cycle {self.now}: a read takes a victim entry while "
+                                     f"the walk waits for one (round {self.vrounds})")
             if self.w_set is None or not int(c.r_lk_c.value):
                 continue
             kind, act = int(c.r_lk_kind.value), int(c.w_act.value)
@@ -189,6 +225,49 @@ class BasaltReblockTB(BasaltTopTB):
 
             tasks = [cocotb.start_soon(walker()), cocotb.start_soon(writer())]
             tasks += [cocotb.start_soon(other(k)) for k in range(RB_EP_OTHERS)]
+            for t in tasks:
+                await t
+            await self.wait_clocks('aclk', 60)
+        await self._readback()
+        return not self.errors and self.mismatches == 0
+
+    async def run_walk(self) -> bool:
+        """Walk trials: an end-point write walks dirty lines while reads
+        evicting dirty lines race it for the victim entries."""
+        while not int(self.dut.u_ctrl.r_init_done.value):
+            await RisingEdge(self.dut.aclk)
+        shape = lambda a: ('line', a, 7, 3, INCR, CACHE_WB)  # noqa: E731
+        psets = [2 * RB_WALK_LINES + k for k in range(RB_WALK_PSETS)]
+        tag = 1
+        for delay in RB_WALK_DELAYS:
+            # the walk's range: RB_WALK_LINES consecutive lines, made dirty
+            base = self._line(0, tag)
+            for i in range(RB_WALK_LINES):
+                await self._write(0, shape=shape(base + i * LINE), strb=0xFF)
+            # both ways of every pressure set dirty, then fresh misses there
+            for s in psets:
+                for w in range(self.ways):
+                    await self._write(0, shape=shape(self._line(s, tag + w)), strb=0xFF)
+            fresh = tag + self.ways
+            tag += 2 * self.ways
+
+            async def reader(q, fresh=fresh):
+                for k, s in enumerate(psets):
+                    if k % RB_WALK_READERS == q:
+                        for w in range(self.ways):
+                            await self._read(1 + q, shape=shape(self._line(s, fresh + w)))
+
+            async def walker(base=base, delay=delay):
+                await self.wait_clocks('aclk', delay)
+                self.walking, self.w_vwait, self.vrounds, self.vlost = True, False, 0, 0
+                t0 = self.now
+                await self._write(1, shape=('dev', base, 8 * RB_WALK_LINES - 1, 3, INCR, 0x0),
+                                  strb=0xFF)
+                self.walks.append((delay, self.vrounds, self.vlost, self.now - t0))
+                self.walking = False
+
+            tasks = [cocotb.start_soon(reader(q)) for q in range(RB_WALK_READERS)]
+            tasks.append(cocotb.start_soon(walker()))
             for t in tasks:
                 await t
             await self.wait_clocks('aclk', 60)
