@@ -37,8 +37,8 @@ module formal_rec_rd_cam #(
     parameter int BCW    = 1,
     parameter int LW     = 8,  // shipping width (REC_MAX_BURSTS 255)
     // MC-049: the CAM's TOT_SPLIT form (task prove_ts). AHEAD_EXACT then
-    // proves the insert's ahead from r_ahead + r_left; TOT_EXACT keeps
-    // proving the stored r_tot (still maintained, unread) equals that sum
+    // proves the insert's ahead from r_ahead + r_left; TOT_EXACT proves the
+    // total the insert reads (r_ahead + r_left; no stored r_tot is built)
     parameter bit TOT_SPLIT = 1'b0
 ) (
     input logic aclk,

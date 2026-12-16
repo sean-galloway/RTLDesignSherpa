@@ -15,8 +15,10 @@
                 // AHEAD_EXACT: bursts ahead = the bursts not yet issued of
                 // every older live record of my id
                 assert (r_ahead[i] == f_sum);
-                // TOT_EXACT: ... plus my own
-                assert (r_tot[i] == f_sum + AHW'(r_left[i]));
+                // TOT_EXACT: ... plus my own -- the total the insert reads
+                // (w_tot_e: the stored r_tot, or r_ahead + r_left under
+                // TOT_SPLIT, which builds no r_tot; ISS_REG is 0 here)
+                assert (w_tot_e[i] == f_sum + AHW'(r_left[i]));
                 // SM_EXACT: the same-id row names exactly those records
                 assert (r_sm[i] == f_sm);
                 // SID_AHEAD: the gate is "bursts ahead"

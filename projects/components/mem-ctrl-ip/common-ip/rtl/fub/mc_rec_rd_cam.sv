@@ -117,8 +117,8 @@ module mc_rec_rd_cam
     // The insert then selects that total and loads r_ahead only: the add
     // runs beside the id compare, not after the select. r_tot == r_ahead +
     // r_left held at every edge (every update moves both by the same burst),
-    // so the counters are those of the stored form cycle for cycle. 0 = the
-    // stored r_tot.
+    // so the counters are those of the stored form cycle for cycle. 1 builds
+    // no r_tot at all (g_tot_stored below); 0 = the stored r_tot.
     parameter bit TOT_SPLIT = 1'b0
 ) (
     input  logic                                aclk,
@@ -249,7 +249,6 @@ module mc_rec_rd_cam
     // per-record same-id compare against the issuing entry, as a flop row.
     localparam int AHW = LW + PTRW;
     logic [AHW-1:0]         r_ahead [NUM_ENTRIES];
-    logic [AHW-1:0]         r_tot   [NUM_ENTRIES];   // r_ahead + r_left: my id's bursts up to and including mine
     logic [NUM_ENTRIES-1:0] r_sm    [NUM_ENTRIES];
     logic [NUM_ENTRIES-1:0] r_gsoon;                 // gated, the gate opens soon (registered hint)
 
@@ -369,30 +368,55 @@ module mc_rec_rd_cam
             w_ins_sum = w_ins_sum | (w_ins_y[k] ? w_tot_e[k] : '0);
         w_ins_sum_m1 = w_ins_sum - AHW'(1);
     end
+    // the same-id issue decrements (w_dec below)
+    logic [NUM_ENTRIES-1:0] w_dec_iss, w_dec;
+    logic                   w_ins_dec_iss;
     // every subtract / add runs on flops; the fire only selects (late)
-    logic [AHW-1:0] w_ins_tot, w_ins_tot_m1;
     logic [AHW-1:0] w_ahead_m1 [NUM_ENTRIES];
-    logic [AHW-1:0] w_tot_m1   [NUM_ENTRIES];
-    always_comb begin
-        w_ins_tot    = w_ins_sum + AHW'(ins_rec_i.left);
-        w_ins_tot_m1 = w_ins_tot - AHW'(1);
-        for (int i = 0; i < NUM_ENTRIES; i++) begin
+    always_comb
+        for (int i = 0; i < NUM_ENTRIES; i++)
             w_ahead_m1[i] = r_ahead[i] - AHW'(1);
-            w_tot_m1[i]   = r_tot[i]   - AHW'(1);
-            if (TOT_SPLIT)
-                // the registered issue lags r_ahead only (r_dd); r_left
-                // already took the record's own burst at the fire
+    generate if (TOT_SPLIT) begin : g_tot_split
+        // the registered issue lags r_ahead only (r_dd); r_left already
+        // took the record's own burst at the fire
+        always_comb
+            for (int i = 0; i < NUM_ENTRIES; i++)
                 w_tot_e[i] = ((ISS_REG && r_dd[i]) ? w_ahead_m1[i] : r_ahead[i]) + AHW'(r_left[i]);
-            else
-                w_tot_e[i] = (ISS_REG && (r_dd[i] || r_do[i])) ? w_tot_m1[i] : r_tot[i];
+    end else begin : g_tot_stored
+        // r_tot = r_ahead + r_left stored: my id's bursts up to and
+        // including mine. Loaded at the insert from the youngest same-id
+        // record's total plus the new record's left; each issue of an
+        // older same-id burst (w_dec) or of the record's own (w_issk)
+        // takes one off. ISS_REG: one issue late (r_dd / r_do).
+        logic [AHW-1:0] r_tot    [NUM_ENTRIES];
+        logic [AHW-1:0] w_tot_m1 [NUM_ENTRIES];
+        logic [AHW-1:0] w_ins_tot, w_ins_tot_m1;
+        always_comb begin
+            w_ins_tot    = w_ins_sum + AHW'(ins_rec_i.left);
+            w_ins_tot_m1 = w_ins_tot - AHW'(1);
+            for (int i = 0; i < NUM_ENTRIES; i++) begin
+                w_tot_m1[i] = r_tot[i] - AHW'(1);
+                w_tot_e[i]  = (ISS_REG && (r_dd[i] || r_do[i])) ? w_tot_m1[i] : r_tot[i];
+            end
         end
-    end
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                for (int i = 0; i < NUM_ENTRIES; i++) r_tot[i] <= '0;
+            end else begin
+                for (int i = 0; i < NUM_ENTRIES; i++)
+                    r_tot[i] <= ISS_REG ? w_tot_e[i]
+                              : ((w_dec[i] || w_issk[i]) ? w_tot_m1[i] : r_tot[i]);
+                if (w_ins_fire)
+                    r_tot[w_free_slot] <= (!ISS_REG && w_iss_fire && |(w_ins_m & w_issk))
+                                          ? w_ins_tot_m1 : w_ins_tot;
+            end
+        )
+    end endgenerate
     // Issue: a burst of an older same-id record comes off r_ahead. Only the
     // oldest record of an id issues (the gate), so the issuer is older than
     // every other live record of its id; w_dec_iss without the fire (the
-    // head records' issue version), w_dec with it.
-    logic [NUM_ENTRIES-1:0] w_dec_iss, w_dec;
-    logic                   w_ins_dec_iss;
+    // head records' issue version), w_dec with it (declared above, read by
+    // g_tot_stored).
     always_comb begin
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             w_dec_iss[i] = |(r_sm[i] & w_iss_oh);
@@ -552,7 +576,6 @@ module mc_rec_rd_cam
             r_old        <= '0;
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 r_ahead[i] <= '0;
-                r_tot[i]   <= '0;
                 r_sm[i]    <= '0;
                 r_ae[i]    <= 4'b0001;     // ahead 0
             end
@@ -575,13 +598,11 @@ module mc_rec_rd_cam
                 if (ISS_REG) begin
                     // one issue late (r_dd / r_do), the flags at the fire
                     r_ahead[i] <= r_dd[i] ? w_ahead_m1[i] : r_ahead[i];
-                    r_tot[i]   <= w_tot_e[i];
                     r_dd[i]    <= w_iss_fire && w_dec_iss[i];
                     r_do[i]    <= w_issk[i];
                     r_ae[i]    <= (w_iss_fire && w_dec_iss[i]) ? w_eq[i][4:1] : w_eq[i][3:0];
                 end else begin
-                    r_ahead[i] <= w_dec[i]                ? w_ahead_m1[i] : r_ahead[i];
-                    r_tot[i]   <= (w_dec[i] || w_issk[i]) ? w_tot_m1[i]   : r_tot[i];
+                    r_ahead[i] <= w_dec[i] ? w_ahead_m1[i] : r_ahead[i];
                 end
                 r_sid[i]   <= !(w_a0[i] || (w_a1[i] && w_dec[i]));
                 r_gsoon[i] <= w_iss_fire ? w_gsoon_iss[i] : w_gsoon_nx[i];
@@ -598,7 +619,6 @@ module mc_rec_rd_cam
                 // this cycle's same-id burst comes off a cycle later (r_dd)
                 if (ISS_REG) begin
                     r_ahead   [w_free_slot] <= w_ins_sum;
-                    r_tot     [w_free_slot] <= w_ins_tot;
                     r_dd      [w_free_slot] <= w_iss_fire && w_ins_dec_iss;
                     r_do      [w_free_slot] <= 1'b0;
                     r_ae      [w_free_slot] <= (w_iss_fire && w_ins_dec_iss)
@@ -606,7 +626,6 @@ module mc_rec_rd_cam
                                                : {w_ins_sum == AHW'(3), w_ins_sum == AHW'(2), w_ins_sum == AHW'(1), w_ins_sum == AHW'(0)};
                 end else begin
                     r_ahead   [w_free_slot] <= (w_iss_fire && |(w_ins_m & w_issk)) ? w_ins_sum_m1 : w_ins_sum;
-                    r_tot     [w_free_slot] <= (w_iss_fire && |(w_ins_m & w_issk)) ? w_ins_tot_m1 : w_ins_tot;
                 end
                 r_sid       [w_free_slot] <= |w_ins_m && !(w_ins_one && w_iss_fire && |(w_ins_m & w_issk));
                 r_sm        [w_free_slot] <= w_ins_m & ~w_popk;

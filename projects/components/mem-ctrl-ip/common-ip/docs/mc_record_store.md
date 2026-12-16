@@ -793,9 +793,11 @@ ON; each 0 is the MC-048 plane wire for wire):
   compare, not after the select. Exact because every update moves `r_tot`
   and `r_ahead + r_left` by the same burst (an older same-id burst: ahead;
   the record's own: left; under `RD_ISS_PIPE` the registered lag applies to
-  `r_ahead` alone, `r_left` already stepped at the fire). The formal unit
-  `mc_rec_rd_cam` proves the identity (TOT_EXACT: `r_tot == ahead + left`)
-  unbounded; its `prove_ts` task proves AHEAD_EXACT with the split form.
+  `r_ahead` alone, `r_left` already stepped at the fire). With
+  `TOT_SPLIT` on, no `r_tot` register is built at all; the stored form
+  lives only in the `TOT_SPLIT 0` branch. The formal unit `mc_rec_rd_cam`
+  proves TOT_EXACT on the total the insert reads (`w_tot_e == ahead +
+  left`), in both forms (`prove`, `prove_ts`), unbounded.
 
 **Evidence (the MC-049 gate, 2026-12-15).** Built in ce4d6f1c4.
 
