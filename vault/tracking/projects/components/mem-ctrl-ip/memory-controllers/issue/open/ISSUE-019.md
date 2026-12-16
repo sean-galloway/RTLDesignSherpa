@@ -36,3 +36,23 @@ close_page 288.4 / 579.2. The sim reads 251 / 250 in every config. Every
 other `windows` cell repeats within 0.1%, with 0 mismatches throughout. So
 the cell has at least three levels, and which level it reads is set at
 programming, not by the design.
+
+## Data point: the granite mixed_bl8 cell after the ISSUE-018 fix (2026-12-16)
+
+ISSUE-018 (a9345fa62) fixed DIR_ADAPT's stale switch flags: every starvation
+turn to the reads was undone the next cycle. On that bitstream (ExtraTimingOpt,
+same board point) the cell reads, wr / rd MB/s:
+
+| programming | defaults | close_page | open_page |
+|---|---|---|---|
+| `sku75iss018` (eight-profile pass) | 270.9 / 579.4 | 288.4 / 579.2 | 288.4 / 579.1 |
+| `sku75iss018r2` (windows) | 270.8 / 578.3 | 288.4 / 579.2 | 288.4 / 579.1 |
+
+The sim moved the same way (rd 250 -> 543, deterministic). So for this cell
+the 251 level was the flip-back livelock: both sides crawling at one column
+per starvation window. Whether a programming fell into it depended on the
+start-up phase, which is why the level was set at programming. The fix
+removes that level; whether the cell still has two high levels (270.9 vs
+288.4 writes in defaults across the earlier runs) needs more programmings.
+The gabbro swings (every / half_burst8, +-7.5% between two programmings of
+the ISSUE-018 bitstream) are untouched by it: gabbro builds DIR_ADAPT 0.

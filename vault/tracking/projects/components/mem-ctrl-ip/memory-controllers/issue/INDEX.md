@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-020** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-021** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -17,15 +17,15 @@ exactly one state by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 6 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 13 | done (kept for history) |
+| [closed/](closed/) | 14 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-018** -- DIR_ADAPT: a turn can be undone the next cycle (r_starved / r_stalled registered from
-  counters the turn clears). Found by MC-045 formal; matters more with granite's batch cap 0. Ruling needed
-  (common-ip). Fix after MC-049 (ruled 12-15). [open/ISSUE-018.md](open/ISSUE-018.md).
+- **ISSUE-020** -- DIR_ADAPT: the write-drain term of `w_adapt_go` can undo a starvation turn the next
+  cycle (fresh, not stale). Off at reset (`dir_wr_hi` 0); not covered by SERVE. Design question: does the
+  drain outrank the starvation bound? [open/ISSUE-020.md](open/ISSUE-020.md).
 - **ISSUE-019** -- board cells swing up to +-16% between runs of one bitstream
   (granite bank_interleave reads, gabbro every/windows/half_burst8).
   [open/ISSUE-019.md](open/ISSUE-019.md).
@@ -47,6 +47,11 @@ None.
 
 ## Closed
 
+- **ISSUE-018** -- DIR_ADAPT (and the read-priority `r_wr_starved`) undid a turn the next cycle: switch
+  flags registered from counters the turn had cleared. CLOSED 2026-12-16: the flags load the compare on the
+  cleared counter (a9345fa62); formal SERVE / SERVE_RP with a DRAM-side model fail at step 31 on the
+  unfixed RTL; granite windows mixed_bl8 reads 251 -> 579 MB/s on the board; pumice, granite, gabbro
+  0 mismatched. [closed/ISSUE-018.md](closed/ISSUE-018.md).
 - **ISSUE-013** -- multi-generator char cells checked only reader 0 (4,186 board rows), and 1w+2r regions
   overlapped the writer (220 rows). CLOSED 2026-12-05: the host checks every launched reader and keeps regions
   inside the device; pumice fr38 is clean across every reader; the Micro Architect waived the granite and gabbro re-runs (DDR3

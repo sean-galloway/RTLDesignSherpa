@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-013** — never recycle a number, even when its item closed.
+**Next ID: BUG-014** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -16,7 +16,7 @@ exactly one state by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 4 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 7 | done (kept for history) |
+| [closed/](closed/) | 8 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -42,6 +42,11 @@ exactly one state by construction rather than by discipline.
 
 ## Closed
 
+- **BUG-013** -- `mc_cmd_arb_bank`'s REC_LOCK "row just opened" decode indexed banks with
+  `BKW'(p >> 1)` on an int: signed, out of range for the upper half of the banks. Verilator
+  used the bit pattern, Vivado the LRM's 0 (Synth 8-324): dead on the FPGA for banks 4..7 on
+  pumice and granite. CLOSED 2026-12-16 (a9345fa62, with ISSUE-018).
+  [closed/BUG-013.md](closed/BUG-013.md).
 - **BUG-007** -- FR-FCFS spaced a row's columns one pick-pipeline transit apart under auto-precharge;
   close_page `col_major` at half its floor. Fixed behind `AP_GUARD_SAME_ROW` plus `PRE_EARLY`,
   `AP_ON_CONFLICT`, `ANRE_LANE`, `RD_PRIO`, `REF_EARLY` (pumice on). CLOSED 2026-12-05: board fr36 1.21x
