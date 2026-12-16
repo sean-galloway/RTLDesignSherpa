@@ -797,3 +797,67 @@ ON; each 0 is the MC-048 plane wire for wire):
   `mc_rec_rd_cam` proves the identity (TOT_EXACT: `r_tot == ahead + left`)
   unbounded; its `prove_ts` task proves AHEAD_EXACT with the split form.
 
+**Evidence (the MC-049 gate, 2026-12-15).** Built in ce4d6f1c4.
+
+- *Timing.* Routed at 75 MHz on the Nexys A7 with the 0.2 ns clock
+  uncertainty. WNS for AltSpreadLogic_high / ExtraTimingOpt /
+  ExtraNetDelay_high:
+
+  | design | before (MC-048 plane) | with the three stages |
+  |---|---|---|
+  | pumice BL4 SKU | n/a / -0.072 / -0.261 | +0.047 / +0.365 / +0.330 |
+  | granite (record store) | +0.117 / +0.007 / 0.000 | +0.076 / +0.107 / +0.085 |
+
+  Every directive closes on both controllers. Slice LUT on ExtraTimingOpt:
+  pumice 54,137 -> 54,094, granite 59,343 -> 58,523.
+- *Cycles.* The pumice and granite char-perf suites (285 cells each) are
+  cycle-identical on 284 cells, with 0 mismatches; the one that differs
+  is +0.009% (faster) on each controller, and no cell is slower.
+- *Sim.* All regressions pass from clean builds with 0 reruns:
+  - common-ip fub: 335.
+  - common-ip macro: 55, plus 6 standing xfails.
+  - pumice at both geometries: fub 32, macro 117, top 602 / 601, phy 48.
+  - granite top: 44, plus 1 standing xfail.
+  - gabbro top: 21.
+  - ddr2_char harness, granite and pumice UART: 32, plus 2 strict
+    negative-model xfails.
+- *Board.* Nexys A7 at 75 MHz, txn-scale 4000, eight profiles, from the
+  ExtraTimingOpt bitstreams. pumice: 289 rows, 0 mismatches. Against the
+  bug017 board run (d8aaff867), every cell is within -0.82..+0.99% (per
+  profile mean -0.01..+0.02%). granite: 289 rows, 0 mismatches. Against the MC-045 board run
+  (`sku75mc045`), 287 cells are within -0.98..+0.83%. The other two are
+  `windows` mixed_bl8 in defaults and close_page. Their write side is the
+  same (251.1 MB/s). Their reads are 251 MB/s where MC-045's board read
+  them at 578 / 579. That is MC-045's recorded "reads finish early" state of
+  this bimodal cell (an ISSUE-009-class cell). The sim reads 251 / 250 in
+  both builds, cycle for cycle, so this run is the balanced state the sim
+  shows. Two more programmings of the same bitstream
+  (`sku75mc049r2` / `r3`, `windows` only) read defaults mixed_bl8 at wr
+  270.8 / rd 578.0 and wr 270.9 / rd 578.9: the cell changes level from one
+  programming to the next on an unchanged design (ISSUE-019), and its three
+  states span MC-045's values. close_page stays at 251 / 251 in all three,
+  and every other `windows` cell repeats within 0.1%.
+- *Formal.*
+  - `mc_rec_rd_cam` `prove_ts` (TOT_SPLIT) and `prove` (the stored form)
+    pass unbounded (abc pdr).
+  - Mutant: drop `+ r_left` from the split total. `bmc_ts` fails AHEAD_EXACT
+    and TOT_EXACT at once.
+  - `mc_rec_pick` with the stages on (`*_hr`): `lock_hr` passes BMC to
+    depth 20, and `cover_hr` reaches every cover, including a fire of a lane
+    (non-head) record.
+  - `exact_hr` and `noap_hr` reach steps 17 and 13 in the time box with no
+    failure. The stage-free `exact` and `noap` reach 16 and 12. This is the
+    standing depth ceiling, ISSUE-016.
+  - ISS_OH (on every core fire the derived one-hot is the fired slot). Two
+    mutants fail ISS_OH itself at step 7: the lane term dropped from the
+    derivation, and the insert-heads-an-empty-bank term dropped from
+    `r_hoh`. A third mutant drops the "still a hit now" term from `r_loh`
+    and survives the box (step 15). That term is masked by the winner
+    bank's lane select: the core picks the lane only when the lane record is
+    valid, and the record's own `hr.vld && hr.hit` carries the same term.
+    So the flag may differ from the lane record's membership while the
+    issuing one-hot does not.
+  - The whole plane (`mc_axi4_rec_plane` rd / wr / cover_rd / cover_wr, the
+    three stages at their defaults) passes.
+  - `mc_head_rec_store` and `mc_row_hit_track`, the stage-off consumers of
+    `mc_bank_head_records`, pass.

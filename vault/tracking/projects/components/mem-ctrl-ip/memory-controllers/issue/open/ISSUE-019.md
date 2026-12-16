@@ -18,3 +18,21 @@ not the BUG-017 change. Not a flake: find the mechanism. Candidates to test:
 the two-level cells of pumice ISSUE-009 (per-programming bimodality), refresh
 phase, host timing. CSVs: the `*bug017*` and `*base*` board CSVs of
 2026-12-15 (6380b9bc2, 66d7a47f4).
+
+## Data point: granite on the record store, one bitstream, three programmings (2026-12-15, MC-049)
+
+This is the MC-049 ExtraTimingOpt bitstream, unchanged across the three
+programmings (Nexys A7, 75 MHz, txn-scale 4000, `windows`). Cell
+mixed_bl8, wr / rd MB/s:
+
+| programming | defaults | close_page | open_page |
+|---|---|---|---|
+| `sku75mc049` (eight-profile pass) | 251.1 / 251.1 | 251.1 / 251.1 | 251.1 / 251.1 |
+| `sku75mc049r2` | 270.8 / 578.0 | 251.1 / 251.1 | 251.1 / 251.1 |
+| `sku75mc049r3` | 270.9 / 578.9 | 251.1 / 251.1 | 251.1 / 251.1 |
+
+MC-045's board run (`sku75mc045`) read defaults 251.1 / 578.6 and
+close_page 288.4 / 579.2. The sim reads 251 / 250 in every config. Every
+other `windows` cell repeats within 0.1%, with 0 mismatches throughout. So
+the cell has at least three levels, and which level it reads is set at
+programming, not by the design.

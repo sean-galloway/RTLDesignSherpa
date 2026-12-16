@@ -5,8 +5,8 @@
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 8 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
-| [closed/](closed/) | 34 | done (kept for history) |
+| [active/](active/) | 1 | in progress right now |
+| [closed/](closed/) | 35 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
 
@@ -48,9 +48,6 @@
 - **MC-045** -- record store on granite (first migration, Nexys A7, compare
   with the last granite board CSVs). Started 2026-12-15.
   [active/MC-045.md](active/MC-045.md).
-- **MC-049** -- a pipeline stage inside head-record formation: timing margin
-  for pumice (-0.136) and granite (-0.201) on ExtraNetDelay_high.
-  [active/MC-049.md](active/MC-049.md).
 
 ## Deferred
 
@@ -90,6 +87,10 @@
 
 ## Closed
 
+- **MC-049** -- stages inside head-record formation (`HR_ISS_OH`,
+  `HR_GS_REG`, `HR_INS_TOT`, default on). CLOSED 2026-12-15: pumice and
+  granite close 75 MHz with 0.2 ns uncertainty on all three directives, 0
+  cycles, board 0 mismatches on both. [closed/MC-049.md](closed/MC-049.md).
 - **MC-048** -- registered read issue (`RD_ISS_PIPE`, default off). CLOSED
   2026-12-15: 0 cycles, no BL4 gain; the fix for MC-044 if it resumes.
   [closed/MC-048.md](closed/MC-048.md).
