@@ -49,7 +49,7 @@ This document is the Micro-Architecture Specification (MAS) for `basalt`, the sh
 
 **Owner.** The one structure holding a line in flight: an MSHR, a victim entry, a write slot or the read slot (a slot may own a range of lines) (HAS 3.2).
 
-**Wait vector.** The owner and resource busy bits a waiting request is waiting on; it is offered again when one clears.
+**Wait vector.** The owner and resource busy bits a waiting request is waiting on; it is offered again when one clears, and stays offered until its next verdict (the sticky wake).
 
 **Hit job.** A read of a line from the data array into a read-table entry's hit buffer.
 

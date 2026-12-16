@@ -391,6 +391,12 @@ module basalt_ctrl
     logic [LINE_W-1:0] r_ws_hi     [WS];
     logic [LINE_W-1:0] r_ws_cur    [WS];
     logic [WS-1:0]     r_ws_wt;
+    // the wait cleared (ISSUE-001, the sticky wake): set once any bit the
+    // slot waits on clears, held to its next verdict, so a new owner taking
+    // that bit in the meantime cannot keep the slot from the pick (the
+    // re-lookup checks the real state; G2 keeps out a new owner that would
+    // block it again)
+    logic [WS-1:0]     r_ws_wk;
     logic [NB-1:0]     r_ws_wv     [WS];
     logic [SET_W-1:0]  r_ws_set    [WS];
     logic [WAY_W-1:0]  r_ws_way    [WS];
@@ -417,6 +423,7 @@ module basalt_ctrl
     logic [EW-1:0]     r_rs_ent;
     logic [LINE_W-1:0] r_rs_lo, r_rs_hi, r_rs_cur;
     logic              r_rs_wt;
+    logic              r_rs_wk;          // the sticky wake, as r_ws_wk
     logic [NB-1:0]     r_rs_wv;
 
     // busy vector
@@ -538,7 +545,7 @@ module basalt_ctrl
                     older_look = 1'b1;
             w_wsq_cand[q] = (((r_ws_st[q] == W_LOOK) && (r_ws_ep[q] || r_w_lastin[q] || !r_ws_try[q]))
                              || (r_ws_st[q] == W_WALK))
-                         && (!r_ws_wt[q] || |(r_ws_wv[q] & ~w_busy))
+                         && (!r_ws_wt[q] || r_ws_wk[q] || |(r_ws_wv[q] & ~w_busy))
                          && !older_look;
         end
     wire w_ws_cand = |w_wsq_cand;
@@ -557,7 +564,7 @@ module basalt_ctrl
             if (w_ws_pri ? (w_wsq_cand[qi] && w_wp[qi]) : w_wsq_cand[qi]) w_ws_q = qi;
         end
     end
-    wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || |(r_rs_wv & ~w_busy));
+    wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || r_rs_wk || |(r_rs_wv & ~w_busy));
 
     // an errored fill's invalidation
     logic          w_inv_vld;
@@ -1306,6 +1313,7 @@ module basalt_ctrl
 
     // a write slot's verdict (called inside the state block for slot q)
     task automatic ws_verdict(input int q);
+        r_ws_wk[q] <= 1'b0;
         case (w_act)
             A_WAIT, A_WALK_DIRTY: begin
                 r_ws_wt[q] <= 1'b1;
@@ -1372,6 +1380,7 @@ module basalt_ctrl
                 r_ws_resp[q] <= '0;
             end
             r_ws_wt     <= '0;
+            r_ws_wk     <= '0;
             r_ws_go     <= '0;
             r_w_lastin  <= '0;
             r_w_allstrb <= '1;
@@ -1383,6 +1392,7 @@ module basalt_ctrl
             r_wb        <= '0;
             r_rs_st     <= R_IDLE;
             r_rs_wt     <= 1'b0;
+            r_rs_wk     <= 1'b0;
             r_rs_wv     <= '0;
             r_rt_ptr    <= '0;
             r_rt_ovt    <= '0;
@@ -1536,11 +1546,14 @@ module basalt_ctrl
             if (w_aw_hs)   r_wa <= f_ws_inc(r_wa);
             if (w_wd_done) r_wd <= f_ws_inc(r_wd);
             if (w_b_hs)    r_wb <= f_ws_inc(r_wb);
+            for (int q = 0; q < WS; q++)
+                if (r_ws_wt[q] && |(r_ws_wv[q] & ~w_busy)) r_ws_wk[q] <= 1'b1;
             for (int q = 0; q < WS; q++) begin
                 case (r_ws_st[q])
                     W_IDLE: if (w_aw_hs && (r_wa == WSW'(q))) begin
                         r_ws_st[q]     <= W_LOOK;
                         r_ws_wt[q]     <= 1'b0;
+                        r_ws_wk[q]     <= 1'b0;
                         r_ws_try[q]    <= 1'b0;
                         r_w_lastin[q]  <= 1'b0;
                         r_w_allstrb[q] <= 1'b1;
@@ -1573,10 +1586,12 @@ module basalt_ctrl
             end
 
             // ----- the read slot -----
+            if (r_rs_wt && |(r_rs_wv & ~w_busy)) r_rs_wk <= 1'b1;
             if (w_rt_b && ((w_act == A_PASS) || (w_act == A_TAKE_EP))) begin
                 r_rs_st  <= (w_act == A_PASS) ? R_ISSUE : R_WALK;
                 r_rs_ent <= r_lk_e;
                 r_rs_wt  <= 1'b0;
+                r_rs_wk  <= 1'b0;
                 if (w_act == A_PASS) begin
                     r_rs_lo  <= r_lk_line;
                     r_rs_hi  <= r_lk_line;
@@ -1587,6 +1602,7 @@ module basalt_ctrl
                 end
             end
             if (w_rs_b) begin
+                r_rs_wk <= 1'b0;
                 if ((w_act == A_WAIT) || (w_act == A_WALK_DIRTY)) begin
                     r_rs_wt <= 1'b1;
                     r_rs_wv <= w_wv;

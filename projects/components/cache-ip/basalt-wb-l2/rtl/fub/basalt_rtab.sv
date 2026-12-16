@@ -24,7 +24,9 @@
 //   buffer). The entry is classified once (basalt_pkg) and offered to the
 //   lookup through elig_o. The lookup answers with a verdict:
 //     WAIT  park: the entry is offered again once a bit of its wait vector
-//           is clear in busy_i (an owner retired, a resource freed)
+//           is clear in busy_i (an owner retired, a resource freed), and
+//           stays offered until its next verdict even if a new owner
+//           takes that bit first (r_wk, the sticky wake)
 //     HIT   a hit job: the hit engine reads the entry's beats from port A,
 //           in beat order, into the entry's hit buffer
 //     FILL  an MSHR fills the line; its beats arrive on mw_* in line order
@@ -179,6 +181,10 @@ module basalt_rtab
     // ------------------------------------------------------------------
     logic [NR-1:0]     r_vld, r_act, r_wt, r_src_hit, r_pass, r_hq, r_hs;
     logic [NR-1:0]     r_done;          // last beat picked; freed when it leaves the read stage
+    // the wait cleared (basalt ISSUE-001, the sticky wake): set once any bit
+    // the entry waits on clears, held to its next verdict, so a new owner
+    // taking that bit before the entry is picked cannot pass it over
+    logic [NR-1:0]     r_wk;
     // the read stage (pick + 1): the beat picked last cycle, reading its buffer
     logic              r_s2_v;
     logic [EW-1:0]     r_s2_e;
@@ -244,7 +250,7 @@ module basalt_rtab
 
     always_comb begin
         for (int e = 0; e < NR; e++)
-            elig_o[e] = r_vld[e] && !r_act[e] && (!r_wt[e] || |(r_wv[e] & ~busy_i));
+            elig_o[e] = r_vld[e] && !r_act[e] && (!r_wt[e] || r_wk[e] || |(r_wv[e] & ~busy_i));
     end
 
     for (genvar e = 0; e < NR; e++) begin : gen_out
@@ -479,6 +485,7 @@ module basalt_rtab
             r_s2_hit      <= 1'b0;
             r_s2_last     <= 1'b0;
             r_wt          <= '0;
+            r_wk          <= '0;
             r_src_hit     <= '0;
             r_pass        <= '0;
             r_hq          <= '0;
@@ -503,12 +510,15 @@ module basalt_rtab
                 r_wd[e]   <= '0;
             end
         end else begin
+            for (int e = 0; e < NR; e++)
+                if (r_wt[e] && |(r_wv[e] & ~busy_i)) r_wk[e] <= 1'b1;
             // accept
             if (w_ar_pop) begin
                 r_vld[w_free_idx]     <= 1'b1;
                 r_act[w_free_idx]     <= 1'b0;
                 r_done[w_free_idx]    <= 1'b0;
                 r_wt[w_free_idx]      <= 1'b0;
+                r_wk[w_free_idx]      <= 1'b0;
                 r_src_hit[w_free_idx] <= 1'b0;
                 r_pass[w_free_idx]    <= 1'b0;
                 r_hq[w_free_idx]      <= 1'b0;
@@ -521,6 +531,7 @@ module basalt_rtab
 
             // verdict
             if (vd_valid) begin
+                r_wk[vd_entry] <= 1'b0;
                 case (vd_kind)
                     BASALT_RV_WAIT: begin
                         r_wt[vd_entry] <= 1'b1;

@@ -160,3 +160,70 @@ basalt_top_bounds.
   - the composition of the stages;
   - counters wider than 9 bits, because N includes the bound's extra
     terms.
+
+## Work (2026-12-15, evening): the plan, a directed test, and the sticky wake
+
+The Micro Architect asked for three steps, in order:
+1. A directed sim test for re-blocking.
+2. P1 proven with the owners' completion bounds as assumptions.
+3. Each of those assumptions proven as its own lemma.
+
+ISSUE-001 closes after step 3, on the Micro Architect's word.
+
+### Step 1: test_basalt_reblock
+
+- **New files:** `dv/tests/test_basalt_reblock.py` and `dv/tbclasses/basalt_reblock_tb.py`.
+- **Geometry:** the 16-set formal geometry, with memory delay 16 so fills stay in flight.
+- **Set trials (32):** readers send back-to-back read misses into one set while both of its ways wait on fills. One allocating line write to that set starts at a swept delay.
+- **End-point trials (64):** a Device read walks a range in the read slot, and a write to a line in that range waits on the slot. One more Device read is swept one cycle at a time across the slot's release.
+- **Checks, every write:**
+  - no read ALLOC in the write's set while the write waits (the sim form of ab_claim_set);
+  - at most 3 WAIT rounds.
+- **Check, every cycle:** a write slot or read-table entry whose wait has cleared stays offered until its own lookup starts.
+- **The RTL before the claim (7736c12d6) fails the set trials.** 10 of 32 writes lose their set to a read while waiting. Each of those writes gets its BRESP 27 cycles later (aw_b 74 against 47).
+
+### The hole the claim left, and the fix
+
+A cover added for step 2 found a write that was woken and then sent back to waiting before its lookup:
+
+- `cp_cand_lost`: a claimed write is a pick candidate, then is not, and no lookup of it has started.
+- It is reached at step 15 on efca479a7.
+- The trace:
+  1. A write waits on the read slot (B_RS).
+  2. In the cycle the slot frees, a read lookup already in flight gets TAKE_EP for a range that does not overlap the write, and takes the slot.
+  3. B_RS is busy again, so the write is no longer a candidate and is never looked up.
+- The race can repeat without bound. A read in another set taking a freed MSHR is the same race.
+- G2 does not stop either case, because neither new owner blocks the write. The write's wait vector only names a bit, not which owner holds it.
+- The end-point trials fail on efca479a7: woken write slots go back to waiting before their lookup.
+
+**Fix: the sticky wake.** A waiting slot becomes a pick candidate from the first cycle in which any bit it waits on is clear, and stays one until its next verdict.
+- `basalt_ctrl`: `r_ws_wk` for the write slots, `r_rs_wk` for the read slot's walk.
+- The re-lookup checks the real state. A new owner that would block the write is one G2 already holds back.
+- The claim is unchanged: it still lasts until the next verdict.
+
+**The same gap in the read table.** An independent rds-rtl-review of the fix found it.
+- A parked read waiting on the read slot or an MSHR can be passed over without bound.
+- The `cp_rt_lost` cover is reached at step 15 without the fix. In the trace, an in-flight PASS verdict takes the read slot in the cycle it frees.
+- Fixed the same way: `basalt_rtab` `r_wk`.
+- Sim never reaches this case: 0 lost wakes in every run, with or without the fix. Formal is the evidence for this one.
+
+The review found no defect in the change. It noted that the W_IDLE->W_LOOK clear of `r_ws_wk` is required: without it a stale wake could reach the slot's next write.
+
+**Bounded checks (BMC cover, depth 30) on the new flat (md5 9135e86a):**
+- cp_cand_lost: unreached through depth 30. Before the fix it was reached at step 15.
+- cp_rt_lost: unreached through depth 30. Without the fix it was reached at step 15.
+
+These are bounded checks only. The unbounded statement is part of step 2.
+
+**MAS:**
+- 02_lookup.md: "The wake sticks".
+- 01_architecture.md: owners and waits.
+- 00_document_info.md: the wait vector.
+- 01_simulation.md: the test.
+- The basalt_rtab header.
+
+### Sim (2026-12-15, evening)
+
+- basalt component suite, FULL from clean: 403 passed, 0 reruns (396 + the 7 reblock cells).
+- Rig sims, FULL from clean: Genesys2 basalt 7/7, Genesys2 ref 30/30, NexysA7 basalt 3/3, 0 reruns.
+- Next: board with timing (Genesys2 basalt A-B-A against efca479a7's run, ref SEL 6 onyxl2 against b14), then formal (regression, then P1 step 2).
