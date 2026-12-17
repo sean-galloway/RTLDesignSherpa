@@ -15,8 +15,8 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 4 | accepted, not started (the BUG-000 template is not counted) |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 8 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -36,12 +36,13 @@ exactly one state by construction rather than by discipline.
 
 ## Active
 
-- **BUG-009** -- the fast-read release re-arms only after the line idles for the largest timing
-  CSR + `CMD_DELAY`; a single-read stream after a write phase can stay slow for the whole phase
-  (basalt TASK-005 on gabbro). pumice, scoria, granite, gabbro. [active/BUG-009.md](active/BUG-009.md).
+None.
 
 ## Closed
 
+- **BUG-009** -- the fast-read release re-armed only after the line idled for the largest timing CSR.
+  CLOSED 2026-12-16: the span rule (`mc_cmd_release` `FAST_REARM_SPAN`) ships on gabbro, granite and pumice;
+  boards 1.000 on 189 / 189 cells; formal proved. [closed/BUG-009.md](closed/BUG-009.md).
 - **BUG-013** -- `mc_cmd_arb_bank`'s REC_LOCK "row just opened" decode indexed banks with
   `BKW'(p >> 1)` on an int: signed, out of range for the upper half of the banks. Verilator
   used the bit pattern, Vivado the LRM's 0 (Synth 8-324): dead on the FPGA for banks 4..7 on
