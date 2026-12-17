@@ -6,6 +6,9 @@ serve
 serve_cover
 serve_mutant
 serve_rp
+serve_drain
+serve_drain_cover
+serve_drain_mutant
 
 [options]
 # BMC from reset (starve to depth 40, 38 s): dir_starve <= 4, so a waiting side's whole bound and the
@@ -29,6 +32,14 @@ serve_mutant: depth 40
 # SERVE_RP: the same with pumice's read-priority mode on
 serve_rp: mode bmc
 serve_rp: depth 40
+# SERVE_DRAIN (memory-controllers ISSUE-020): dir_wr_hi free (1..4), the
+# write-drain term armed; the mutant drops the r_rd_turn guard and must FAIL
+serve_drain: mode bmc
+serve_drain: depth 40
+serve_drain_cover: mode cover
+serve_drain_cover: depth 24
+serve_drain_mutant: mode bmc
+serve_drain_mutant: depth 40
 
 [engines]
 smtbmc bitwuzla
@@ -48,6 +59,12 @@ serve_cover: read -formal -sv -DSERVE formal_dir_adapt.sv
 serve_mutant: read -formal -sv -DSERVE formal_dir_adapt.sv
 serve_rp: read_verilog -formal dir_adapt_flat.v
 serve_rp: read -formal -sv -DSERVE -DSERVE_RP formal_dir_adapt.sv
+serve_drain: read_verilog -formal dir_adapt_flat.v
+serve_drain: read -formal -sv -DSERVE -DSERVE_DRAIN formal_dir_adapt.sv
+serve_drain_cover: read_verilog -formal dir_adapt_flat.v
+serve_drain_cover: read -formal -sv -DSERVE -DSERVE_DRAIN formal_dir_adapt.sv
+serve_drain_mutant: read_verilog -formal dir_adapt_drmut_flat.v
+serve_drain_mutant: read -formal -sv -DSERVE -DSERVE_DRAIN formal_dir_adapt.sv
 prep -top formal_dir_adapt
 
 [files]
@@ -59,3 +76,6 @@ serve: dir_adapt_flat.v
 serve_cover: dir_adapt_flat.v
 serve_mutant: dir_adapt_srvmut_flat.v
 serve_rp: dir_adapt_flat.v
+serve_drain: dir_adapt_flat.v
+serve_drain_cover: dir_adapt_flat.v
+serve_drain_mutant: dir_adapt_drmut_flat.v

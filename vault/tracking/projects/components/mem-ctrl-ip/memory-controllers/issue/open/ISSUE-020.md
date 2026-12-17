@@ -58,3 +58,35 @@ Does the write drain outrank the read starvation bound? Two readings:
 
 A recorded no-action (reading 1) or a bug with the fix and a SERVE task that
 leaves `dir_wr_hi` free (reading 2).
+
+## Ruling and fix, 2026-12-16
+
+Micro Architect ruling: **starvation wins** (reading 2). RTL change, a SERVE
+formal task with `dir_wr_hi` free, sim and both boards.
+
+Fix (`mc_cmd_arb_bank` `g_dir_adapt`): a flop `r_rd_turn` sets while the
+direction is write and clears when the direction flips or a read column
+fires. The drain term of `w_adapt_go` is `!r_dir && r_drain && !r_rd_turn`:
+once a read turn is taken, the drain cannot flip back until a read column
+has fired. Writes are held out at most the stall threshold
+(max(dir_idle, tRTW) + 1). This is a latency bound, not a bandwidth share.
+Cycle-identical at `dir_wr_hi` = 0 (the reset value on pumice and granite);
+independent RTL review found no defect.
+
+Evidence (sim):
+- `pumice/dv/tests/top/test_pumice_dir_drain.py` (new): 24 write workers
+  against 4 read workers, drain armed and the starvation bound set by name.
+  Fixed RTL passes GATE / FUNC / FULL (GATE: max read latency 414 cycles,
+  1 bounce in 64 turns). Old HEAD fails (220 / 242 bounces); ablation
+  (term without `!r_rd_turn`) fails (281 / 303, max latency 3,627).
+- From-clean FULL regression: common fub 335, common macro 55 + 6 xfail,
+  pumice (all suites) green, granite 65 + 1 xfail, gabbro 21, gabbro char 8,
+  ddr2 char 231 + 2 xfail. No reruns.
+
+Formal harness ready, not yet run (order: sim, board, then formal):
+`formal/mc_common/mc_dir_adapt` adds `serve_drain` (bmc 40),
+`serve_drain_cover` and `serve_drain_mutant` (the `!r_rd_turn` term removed by
+sed; must FAIL), with `dir_wr_hi` an anyconst in 1..4 above `dir_wr_lo`.
+
+Remaining: perf proxy A/B (expect cycle-identical), pumice + granite boards,
+then formal.

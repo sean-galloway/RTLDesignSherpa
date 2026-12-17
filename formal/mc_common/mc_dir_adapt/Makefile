@@ -29,13 +29,20 @@ $(SRV_MUT_FLAT): $(MUT_FLAT)
 	sed -E 's/assert \(f_da_wait <=/cover (f_da_wait <=/' $< > $@
 	@if cmp -s $< $@; then echo "serve mutant: no DA_STARVE assert found in $<"; exit 1; fi
 
-TASKS := starve cover serve serve_cover serve_rp
+# The ISSUE-020 mutant: the read-turn guard dropped from the drain term
+DR_MUT_FLAT := dir_adapt_drmut_flat.v
+$(DR_MUT_FLAT): $(FLAT)
+	sed -E 's/ && !r_rd_turn\)/)/' $< > $@
+	@if cmp -s $< $@; then echo "drain mutant: no r_rd_turn guard found in $<"; exit 1; fi
+
+TASKS := starve cover serve serve_cover serve_rp serve_drain serve_drain_cover
 .PHONY: all mutant clean $(TASKS)
 all: $(TASKS) mutant
 $(TASKS): $(FLAT)
 	timeout 1260 sby -f dir_adapt.sby $@
-mutant: $(MUT_FLAT) $(SRV_MUT_FLAT)
+mutant: $(MUT_FLAT) $(SRV_MUT_FLAT) $(DR_MUT_FLAT)
 	timeout 1260 sby -f dir_adapt.sby da_mutant
 	timeout 1260 sby -f dir_adapt.sby serve_mutant
+	timeout 1260 sby -f dir_adapt.sby serve_drain_mutant
 clean: flat-clean
-	rm -rf dir_adapt_starve dir_adapt_cover dir_adapt_da_mutant dir_adapt_serve dir_adapt_serve_cover dir_adapt_serve_mutant dir_adapt_serve_rp $(FLAT) $(MUT_FLAT) $(SRV_MUT_FLAT)
+	rm -rf dir_adapt_starve dir_adapt_cover dir_adapt_da_mutant dir_adapt_serve dir_adapt_serve_cover dir_adapt_serve_mutant dir_adapt_serve_rp dir_adapt_serve_drain dir_adapt_serve_drain_cover dir_adapt_serve_drain_mutant $(FLAT) $(DR_MUT_FLAT) $(MUT_FLAT) $(SRV_MUT_FLAT)

@@ -12,18 +12,19 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 26 | done (kept for history) |
+| [closed/](closed/) | 27 | done (kept for history) |
 | [dropped/](dropped/) | 3 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-030** — BANK_PICK on the head-record CAM store stops issuing at `NUM_ENTRIES` 64 (windows mixed, open_page; TASK-063 round 10): no AR after cycle 246,651, killed at 2 h. Undiagnosed; MC-043 must not inherit it. [open/ISSUE-030.md](open/ISSUE-030.md).
+None.
 
 ## Closed
 
+- **ISSUE-030** — CLOSED 2026-12-16 (does not reproduce): seen on the retired head-record CAM store; on the record store (MC-043) 64 records elaborate and run windows mixed clean in all three configs (union 693.0 vs 695.1 MB/s at 16). Latent `g_agg` backlog-compare truncation at 64 fixed in `mc_axi4_rec_plane`. [closed/ISSUE-030.md](closed/ISSUE-030.md).
 - **ISSUE-029** — CLOSED 2026-12-09 (fixed): BANK_PICK on the head-record CAM store missed three core perf floors (write ceiling, read in-flight, paging sweep) because it closed every drained bank with the page policy off; `mc_cmd_arb_bank` `DRAIN_CLOSE_ARMED` (pumice with the store; granite/gabbro/scoria 0, equivalence proven) gates that close on `drain_close_ok_i`. Cells un-pinned, original floors met; board i29 1.000 vs bpdef. [closed/ISSUE-029.md](closed/ISSUE-029.md).
 
 - **ISSUE-028** — CLOSED 2026-12-04 (test fixed): `test_pumice_core_refresh_credit` arm B's demand batches now overlap (next batch issued before the previous one's Bs return, disjoint id halves), and the arm fails if the refresh controller confirms idle inside the stretch; the zero-REF assertion is kept. Passes with `PP_OPEN_DRAIN_ARM` at both geometries; a removed postpone gate fails it at both. [closed/ISSUE-028.md](closed/ISSUE-028.md).

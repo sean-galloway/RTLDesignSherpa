@@ -330,6 +330,7 @@ rtl_roots = ["projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/rtl
 filelist_dirs = [
     "projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/rtl/filelists",
     "projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/filelists",
+    "projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/dv/filelists",
 ]
 
 [[area]]

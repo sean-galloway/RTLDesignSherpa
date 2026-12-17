@@ -307,6 +307,7 @@ module mc_axi4_rec_plane
     generate if (AGG_DEPTH > 0) begin : g_agg
         // backlog (ruled Q5): records of the direction queued, registered,
         // against AGG.bypass_thresh -- an entry waits only behind older work
+        localparam int BLW = (CNTW > 5) ? CNTW : 5;   // backlog compare width (agg_bypass_thresh_i is 5 bits)
         logic [CNTW-1:0] r_wr_live, r_rd_live;
         logic            r_wr_backlog, r_rd_backlog;
         `ALWAYS_FF_RST(aclk, aresetn,
@@ -318,8 +319,11 @@ module mc_axi4_rec_plane
             end else begin
                 r_wr_live    <= CNTW'($countones(wr_sch_valid_o | wr_sch_pend_o));
                 r_rd_live    <= CNTW'($countones(rd_sch_valid_o));
-                r_wr_backlog <= (6'(r_wr_live) > 6'(agg_bypass_thresh_i));
-                r_rd_backlog <= (6'(r_rd_live) > 6'(agg_bypass_thresh_i));
+                // compared at the wider of the two widths: the old 6-bit cast
+                // truncated a 64-record count (CNTW 7) to 0, so a full pool
+                // read as no backlog (pumice ISSUE-030 follow-up, 2026-12-16)
+                r_wr_backlog <= (BLW'(r_wr_live) > BLW'(agg_bypass_thresh_i));
+                r_rd_backlog <= (BLW'(r_rd_live) > BLW'(agg_bypass_thresh_i));
             end
         )
         logic w_wr_busy, w_rd_busy;

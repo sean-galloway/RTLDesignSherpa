@@ -12,9 +12,9 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 33 | done (kept for history) |
+| [closed/](closed/) | 34 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -22,9 +22,6 @@ exactly one state by construction rather than by discipline.
 
 - **BUG-038** -- `pumice_top` reads `w_memtype` (line 331) before its declaration (line 359);
   yosys-slang rejects it. [open/BUG-038.md](open/BUG-038.md).
-- **BUG-037** -- `pumice_top_csr_tb_top` never passes `DRAM_DEVICE_WIDTH`, so the
-  `bl4x16` "board geometry" cells elaborate a x32 device (2 AXI beats per
-  burst), not the board's x16 (1 beat). Found in MC-044. [open/BUG-037.md](open/BUG-037.md).
 
 ## Active
 
@@ -32,6 +29,9 @@ None.
 
 ## Closed
 
+- **BUG-037** -- `pumice_top_csr_tb_top` never passes `DRAM_DEVICE_WIDTH`, so the
+  `bl4x16` "board geometry" cells elaborate a x32 device (2 AXI beats per
+  burst), not the board's x16 (1 beat). Found in MC-044; fixed 22241ac13, closed 12-16. [closed/BUG-037.md](closed/BUG-037.md).
 - **BUG-036** — CLOSED 2026-12-13: board-geometry W stalls on the record store
   were refused inserts -- the write CAM's B release queue (`B_Q_DEPTH` =
   NUM_ENTRIES) filled, a B entry outliving its record by the DFI write latency

@@ -921,7 +921,6 @@ module mc_cmd_arb_bank
                 r_cls   [p] <= cls;
                 r_is_col[p] <= (cls == CL_COL);
                 r_aged  [p] <= req && w_cand[p].age_exceed;
-                r_rslot [p] <= w_cand[p].slot;
                 // REC_LOCK: the oldest live read record's ACT leads the row
                 // tie-break (first-come among equals; MC-043 REF recovery:
                 // after a REF every bank's ACT asks at once and the rotor
@@ -935,6 +934,15 @@ module mc_cmd_arb_bank
             end
         end
     )
+
+    // REC_LOCK: the record slot each pair's request was decoded for. Data
+    // only -- every read is qualified by r_req / r_is_col (both reset 0), so
+    // it takes no reset (memory-controllers BUG-011: loaded in the reset
+    // block's else arm with no reset value, it was a set/reset-same-priority
+    // register, Synth 8-7137, the class of converters BUG-017).
+    always_ff @(posedge aclk) begin
+        for (int p = 0; p < NPAIR; p++) r_rslot[p] <= w_cand[p].slot;
+    end
 
     // ======================================================================
     // Stage 2: arbiter -> registered winner {vld, pair, class}
@@ -2210,6 +2218,20 @@ module mc_cmd_arb_bank
         logic [7:0]  r_cur_idle;
         logic [11:0] r_oth_wait;
         logic        r_stalled, r_starved, r_drain, r_own_blk;
+        // r_rd_turn: the bus turned to reads and no read column has fired
+        // since. While set the write-drain term may not turn it back
+        // (memory-controllers ISSUE-020, Micro Architect 2026-12-16:
+        // starvation wins). Without it a deep write queue (r_drain) undid
+        // a starvation or stall turn the next cycle, before the read column
+        // picked under the old direction could fire: SCHED_DIR_STARVE was no
+        // bound while the drain was armed. The other exits stay open -- the
+        // reads running dry (!w_cur_live), stalling (r_stalled), the writes'
+        // own starvation (r_starved) and the read-priority write-starve turn
+        // -- so a read that cannot fire holds the writes out for at most the
+        // stall threshold (max(dir_idle, tRTW) + 1 cycles). A latency bound
+        // for the reads, not a bandwidth share: with the drain still armed
+        // they get about one column per starvation window.
+        logic        r_rd_turn;
         always_comb begin
             w_rd_live  = 1'b0; w_wr_live = 1'b0; w_wr_depth = '0;
             for (int b = 0; b < NUM_BANKS; b++) begin
@@ -2232,7 +2254,14 @@ module mc_cmd_arb_bank
             if (`RST_ASSERTED(aresetn)) begin
                 r_cur_idle <= '0; r_oth_wait <= '0;
                 r_stalled  <= 1'b0; r_starved <= 1'b0; r_drain <= 1'b0; r_own_blk <= 1'b0;
+                r_rd_turn  <= 1'b0;
             end else begin
+                // set on a turn to reads that no read column paid for (a
+                // read fire under the write direction also turns the bus:
+                // that read has had its column); cleared by a read column
+                // or any direction back to writes
+                if (w_dir_nxt || (w_col_fire_now && !w_sel_is_wr)) r_rd_turn <= 1'b0;
+                else if (r_dir)                                     r_rd_turn <= 1'b1;
                 if ((w_dir_nxt != r_dir) || (w_col_fire_now && (w_sel_is_wr == r_dir)))
                                                          r_cur_idle <= '0;
                 else if (r_cur_idle != 8'hFF)            r_cur_idle <= r_cur_idle + 8'd1;
@@ -2272,7 +2301,7 @@ module mc_cmd_arb_bank
                          && !(dir_close_excl_i && (r_dir ? w_wr_col_any : w_rd_col_any));
         assign w_adapt_go = w_oth_live
                          && (!w_cur_live || r_stalled || r_starved
-                             || (!r_dir && r_drain)
+                             || (!r_dir && r_drain && !r_rd_turn)
                              || (r_dir && !r_drain && w_dir_batch_done));
     end else begin : g_no_dir_adapt
         assign w_adapt_on = 1'b0;

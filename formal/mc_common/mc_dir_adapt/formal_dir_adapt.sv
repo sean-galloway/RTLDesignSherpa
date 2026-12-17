@@ -38,8 +38,12 @@
 // just cleared, so for one cycle they described the hold that had ended and
 // turned the bus straight back -- the waiting side was never served (fail
 // at step 31, both modes, on the unfixed RTL; each half of the fix reverted
-// fails its own task at step 31). SERVE leaves dir_wr_hi at 0 (the drain
-// term is ISSUE-020).
+// fails its own task at step 31). SERVE leaves dir_wr_hi at 0; SERVE_DRAIN
+// (task serve_drain) frees it (1..4 of the 8 write records the harness can
+// hold, dir_wr_lo below it): memory-controllers ISSUE-020, the write-drain
+// term undoing a starvation turn the next cycle. Ruled 2026-12-16 that
+// starvation wins: the turn stands until the reads fire a column
+// (r_rd_turn); serve_drain_mutant removes that guard and must fail.
 //
 // YOSYS-COMPATIBLE FORM: the DUT pre-flattened by sv2v; immediate assertions.
 `timescale 1ns / 1ps
@@ -94,6 +98,13 @@ module formal_dir_adapt #(
     (* anyconst *) reg [11:0] f_wr_starve;
     (* anyconst *) reg [7:0]  f_wr_burst;
     always @(*) assume (f_wr_starve >= 12'd6 && f_wr_starve <= 12'd8 && f_wr_burst >= 8'd2 && f_wr_burst <= 8'd4);
+`endif
+    // the write-drain watermark: 0 (off, the reset) unless SERVE_DRAIN
+`ifdef SERVE_DRAIN
+    (* anyconst *) reg [5:0] f_wr_hi;
+    always @(*) assume (f_wr_hi >= 6'd1 && f_wr_hi <= 6'd4 && dir_wr_lo < f_wr_hi);
+`else
+    wire [5:0] f_wr_hi = 6'd0;
 `endif
     // the static knobs (CSRs): constant per run, small enough for the depth
     (* anyconst *) reg [11:0] dir_starve;
@@ -154,7 +165,7 @@ module formal_dir_adapt #(
         .wr_head_i(wr_head), .wr_head2_i(wr_head2), .rd_head_i(rd_head), .rd_head2_i(rd_head2),
         .wr_lu_i(wr_lu), .rd_lu_i(rd_lu),
         .rd_slot_x_i(rd_slot_x), .wr_slot_x_i(wr_slot_x), .rec_lock_brk_i(lock_brk),
-        .dir_adapt_en_i(1'b1), .dir_wr_hi_i(6'd0), .dir_wr_lo_i(dir_wr_lo), .dir_idle_i(dir_idle),
+        .dir_adapt_en_i(1'b1), .dir_wr_hi_i(f_wr_hi), .dir_wr_lo_i(dir_wr_lo), .dir_idle_i(dir_idle),
         .dir_starve_i(dir_starve), .dir_close_i(dir_close), .dir_close_excl_i(dir_close_excl),
         .dir_t_rtw_i(dir_t_rtw), .dir_t_wtr_i(dir_t_wtr),
         .wr_slot_row_i(wr_slot_row), .wr_slot_col_i(wr_slot_col), .rd_slot_row_i(rd_slot_row), .rd_slot_col_i(rd_slot_col),
