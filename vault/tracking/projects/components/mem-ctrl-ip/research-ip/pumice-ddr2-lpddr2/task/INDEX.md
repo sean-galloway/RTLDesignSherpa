@@ -13,8 +13,8 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 53 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 54 | done (kept for history) |
 | [dropped/](dropped/) | 4 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
 
@@ -44,9 +44,11 @@ None.
 
 ## Active
 
-- **TASK-063** — head-record CAM store on pumice behind `HEAD_REC_STORE` (default 0), BANK_PICK with `CAM_LOOKUP` lanes and the adaptive direction switch (`SCHED_DIR_ADAPT` / `SCHED_DIR_STARVE` CSRs); origin scoria TASK-013. Board 75 MHz vs fr38: 0.995 all cells, 189/189 clean; windows mixed / random still under FR-FCFS.
+None.
 
 ## Closed
+
+- **TASK-063** — head-record CAM store on pumice, BANK_PICK with CAM lookups and the adaptive direction switch. CLOSED 2026-12-16: rounds 1-8 committed (ba8e813bf .. d86eca38c); superseded as the default by the record store (memory-controllers MC-043). [closed/TASK-063.md](closed/TASK-063.md).
 
 - **TASK-047** — CLOSED 2026-11-27: the DFI 1:2 row lane (a demand ACT / PRE beside a column, on `DFI_PHASE.row_phase`) is pumice's default; the lane serves only its column's direction. Board at 75 MHz: 0 mismatched, `every` +19 / +25 percent, `mixed_bl8` union +9 / +40 percent.
 - **TASK-062** — CLOSED 2026-11-02: Ocelus on both controllers, delivered as granite TASK-008 (`mc_ocelus_plane`, common-ip): lite AXI monitors, `mc_monlite` internal events, one AXI-Lite packet writer; granite on the board at 100 MHz, pumice sim-verified (6 cells). The TASK-061 age invariant and a write-merge fallback have no RTL source and were not built.

@@ -5,8 +5,8 @@
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 8 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 35 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
 
@@ -19,7 +19,8 @@
 - **MC-041** -- quiescing runtime restart on the FR-FCFS core and in
   `mc_xddr2_init_sequencer` (pumice parity, default off), plus the default-off
   runtime pick-core knobs (`RUNTIME_POLICY_KNOBS`) and the MC-037 plane hook.
-  Built 2026-12-06, uncommitted; default builds proven equivalent to HEAD.
+  Built and committed 2026-12-06 (b2de11ea8); default builds proven equivalent
+  to HEAD. Awaiting review; stays with scoria (ruled 2026-12-16).
   [open/MC-041.md](open/MC-041.md).
 - **MC-037** -- redefined 2026-12-06 (Micro Architect): one cfg bit, reset =
   row-hit streak cap + AXI-id batch fairness (built in `mc_scheduler_plane
@@ -45,9 +46,7 @@
 
 ## Active
 
-- **MC-045** -- record store on granite (first migration, Nexys A7, compare
-  with the last granite board CSVs). Started 2026-12-15.
-  [active/MC-045.md](active/MC-045.md).
+None.
 
 ## Deferred
 
@@ -86,6 +85,11 @@
   Dropped: no timing gain, 277 LUT against a measured loss.
 
 ## Closed
+
+- **MC-045** -- record store on granite (Nexys A7). CLOSED 2026-12-16: sim
+  285 cells 0 below -1%, board 289 / 285 cells 0 mismatched, formal
+  (adaptive switch bound); timing +0.022 / +0.163 / +0.036 ns after MC-049
+  and ISSUE-018; area 7,908 -> 26,848 LUT accepted. [closed/MC-045.md](closed/MC-045.md).
 
 - **MC-049** -- stages inside head-record formation (`HR_ISS_OH`,
   `HR_GS_REG`, `HR_INS_TOT`, default on). CLOSED 2026-12-15: pumice and

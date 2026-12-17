@@ -18,7 +18,7 @@
 > if it is enabled/present."
 
 **Priority:** P1
-**Status:** active 2026-12-06
+**Status:** closed 2026-12-16 (Micro Architect: "finish up all of ddr2"). Rounds 1-8 committed (ba8e813bf .. d86eca38c); BANK_PICK on the head-record CAM store became pumice's default and was carried into the record store by memory-controllers MC-043 (closed 2026-12-15). Open follow-ups live in their own items: pumice ISSUE-030, memory-controllers ISSUE-017 (closed), ISSUE-020.
 **Owner:** TBD
 **Depends on:** scoria TASK-013 (the store), memory-controllers MC-034 (the
 BANK_PICK knobs, the per-bank CAM store).
@@ -1063,3 +1063,6 @@ TB / host regmap copy `dv/tbclasses/pumice_regmap.py` re-synced; read-only so
   vs bpdef 1.000; granite n8rearm vs n8s4k 1.000. Regressions and the
   affected formal suite all green. Windows mixed thr 4 vs fr38r7c: 0.889 /
   0.923 / 0.927, unchanged as the next perf target. Not committed.
+- 2026-12-16: closed. Every round is committed; the default it made (BANK_PICK on
+  the head-record CAM store) was superseded by the record store
+  (memory-controllers MC-043, closed 2026-12-15), which pumice ships.

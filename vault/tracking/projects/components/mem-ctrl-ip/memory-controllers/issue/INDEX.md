@@ -15,9 +15,9 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 6 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 5 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 14 | done (kept for history) |
+| [closed/](closed/) | 15 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -37,9 +37,6 @@ exactly one state by construction rather than by discipline.
   [open/ISSUE-015.md](open/ISSUE-015.md).
 - **ISSUE-016** -- mc_rec_pick formal `exact` / `noap` do not reach depth 20 inside 60 min (c30 and c10
   alike). [open/ISSUE-016.md](open/ISSUE-016.md).
-- **ISSUE-017** -- read-chain slow hops: record store 3.35% vs i29 1.39% on
-  the board-geometry sid_chain cell (strict xfail); accepted cost 2026-12-12,
-  kept visible. [open/ISSUE-017.md](open/ISSUE-017.md).
 
 ## Active
 
@@ -47,6 +44,9 @@ None.
 
 ## Closed
 
+- **ISSUE-017** -- read-chain slow hops: record store 3.35% vs i29 1.39% on the board-geometry sid_chain
+  cell. CLOSED 2026-12-16, no action (Micro Architect): the known fixes cost multi-id bank_interleave up
+  to -4.3%; the strict xfail stays, citing it. [closed/ISSUE-017.md](closed/ISSUE-017.md).
 - **ISSUE-018** -- DIR_ADAPT (and the read-priority `r_wr_starved`) undid a turn the next cycle: switch
   flags registered from counters the turn had cleared. CLOSED 2026-12-16: the flags load the compare on the
   cleared counter (a9345fa62); formal SERVE / SERVE_RP with a DRAM-side model fail at step 31 on the
