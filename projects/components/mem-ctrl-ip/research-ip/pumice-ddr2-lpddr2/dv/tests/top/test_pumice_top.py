@@ -89,7 +89,7 @@ GEOMETRIES = {
     "bl8":   (2, 64, 64, 8),   # historical sim point: one burst = 4 AXI beats
     "bl4x16": (2, 32, 16, 4),  # the Nexys A7 board: one burst = 1 AXI beat
     # MC-044: one burst = 2 AXI beats, the BL8 board build's beats per burst
-    # (this bench's DFI slave takes device == beat, so BL4 on a 32-bit device)
+    # (BL4 on a 32-bit device; BUG-037: the bench now models x16 too)
     "bl4x32": (2, 32, 32, 4),
 }
 
@@ -98,7 +98,7 @@ def _geom_params(name):
     """RTL parameters + matching TEST env for one named geometry."""
     rate, beat, dev, bl = GEOMETRIES[name]
     return ({"DFI_RATE": str(rate), "DRAM_BEAT_WIDTH": str(beat),
-             "DRAM_BL": str(bl)},
+             "DRAM_BL": str(bl), "DRAM_DEVICE_WIDTH": str(dev)},
             {"DRAM_DEVICE_WIDTH": str(dev)})
 
 
@@ -192,7 +192,8 @@ async def _bringup(dut, *, mem_type="DDR2", page_policy=2, profile="backtoback",
     random.seed(int(os.environ.get("SEED", "1")))
     tb = PumiceTopCsrTB(dut, dram_beat_width=DRAM_BEAT, dfi_rate=DFI_RATE,
                         dram_bl=BL, num_ranks=NUM_RANKS, num_banks=NUM_BANKS,
-                        row_width=ROW_WIDTH, col_width=COL_WIDTH, mem_type=mem_type)
+                        row_width=ROW_WIDTH, col_width=COL_WIDTH, mem_type=mem_type,
+                        dram_device_width=DRAM_DEV_W)
     await tb.reset()
     tb.init_dfi_slave()
     # T_REFI from the environment when the caller did not pin one, so a test
@@ -1731,6 +1732,9 @@ def _run(request, testcase, extra_env=None, params_over=None):
                  + "_r" + params["DFI_RATE"]
                  + "_b" + params["DRAM_BEAT_WIDTH"]
                  + "_bl" + params["DRAM_BL"]
+                 # device width: bl4x16 and bl4x32 differ ONLY in it (BUG-037)
+                 + ("_dw" + params["DRAM_DEVICE_WIDTH"]
+                    if "DRAM_DEVICE_WIDTH" in params else "")
                  # netlist knobs a cell may set (pumice TASK-063 round 6);
                  # absent from every other cell, so their keys are unchanged
                  + "".join(f"_{k.lower()}{params[k]}" for k in

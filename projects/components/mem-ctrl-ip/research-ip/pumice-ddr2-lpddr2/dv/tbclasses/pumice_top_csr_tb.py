@@ -102,7 +102,8 @@ class PumiceTopCsrTB:
                  num_ranks: int = 1, num_banks: int = 8,
                  row_width: int = 14, col_width: int = 10,
                  mem_type: str = "DDR2",
-                 host_axi_data_width: int = 0) -> None:
+                 host_axi_data_width: int = 0,
+                 dram_device_width: int = 0) -> None:
         self.dut = dut
         self.log = logging.getLogger("pumice_top_csr_tb")
         self.log.setLevel(logging.INFO)
@@ -118,6 +119,13 @@ class PumiceTopCsrTB:
         self.dfi_rate = dfi_rate
         self.dram_beat_width = dram_beat_width
         self.dram_beat_bytes = dram_beat_width // 8
+        # PHYSICAL device word (x16 => 16 bits). Must equal the RTL's
+        # DRAM_DEVICE_WIDTH: the golden memory stores one DEVICE word per line
+        # and the DFI slave frames one beat (K device words) per DFI phase, so
+        # a x16 part under a 32-bit beat is modelled as the RTL builds it
+        # (pumice BUG-037). 0 => device == beat (the historical sim point).
+        self.dram_device_width = dram_device_width or dram_beat_width
+        self.dram_device_bytes = self.dram_device_width // 8
         self.axi_data_width = dram_beat_width * dfi_rate
         self.bytes_per_beat = self.axi_data_width // 8
         # Host-side AXI width (may differ from the core's DW via the geared
@@ -146,7 +154,7 @@ class PumiceTopCsrTB:
         )
         num_lines = num_ranks * num_banks * (1 << row_width) * (1 << col_width)
         self.memory = MemoryModel(
-            num_lines=num_lines, bytes_per_line=self.dram_beat_bytes, log=self.log,
+            num_lines=num_lines, bytes_per_line=self.dram_device_bytes, log=self.log,
         )
         self.mem_type = mem_type.upper()
         _mt = MemoryType.LPDDR2 if self.mem_type == "LPDDR2" else MemoryType.DDR2
