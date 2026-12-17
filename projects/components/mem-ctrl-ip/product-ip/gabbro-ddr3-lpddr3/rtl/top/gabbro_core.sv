@@ -6,11 +6,12 @@
 //
 // Module: gabbro_core
 // Purpose: gabbro (DDR3 v3 product) controller core. granite_core's
-//          composition moved onto the DDR3 stack (the reference wiring for
-//          every DDR3 piece is scoria_scheduler_plane / scoria_core):
-//            1. mc_axi4_plane            (host AXI; intakes + return ring)   = granite
+//          pre-MC-045 composition (granite has since moved to the record
+//          store, mc_axi4_rec_plane) on the DDR3 stack (the reference wiring
+//          for every DDR3 piece is scoria_core):
+//            1. mc_axi4_plane            (host AXI; intakes + return ring)   = granite before MC-045
 //            2. mc_bank_fifo_store       (per-bank FIFO store; STORE_BACKEND = 1)
-//               or mc_xddr2_entry_store + mc_bank_head_records (0)        = granite
+//               or mc_xddr2_entry_store + mc_bank_head_records (0)        = granite before MC-045
 //            3. mc_xddr3_init_sequencer (JESD79-3 power-up: RESET#, CKE,
 //               + mc_xddr3_mode_register  tXPR, MR2/3/1/0, ZQCL, tDLLK/tZQinit;
 //                                         MR shadow)
@@ -1000,7 +1001,7 @@ module gabbro_core
 
     // ======================================================================
     // Plane 2a: DDR3 init (JESD79-3 power-up) + MR shadow, wired as
-    // scoria_scheduler_plane wires them. The sequencer owns RESET# and CKE;
+    // scoria_core wires them. The sequencer owns RESET# and CKE;
     // its commands inject through the scheduler plane's external-init port.
     // ======================================================================
     mc_xddr3_init_sequencer #(
@@ -1068,7 +1069,7 @@ module gabbro_core
 
     // ======================================================================
     // Plane 2b: elastic DDR3 refresh, outside the scheduler plane
-    // (HAS_REFRESH_CTRL = 0 below), as scoria_scheduler_plane wires it.
+    // (HAS_REFRESH_CTRL = 0 below), as scoria_core wires it.
     // ======================================================================
     // Demand = any queued head in either direction. Both storage backends
     // publish per-bank head records (the FIFO store directly, the entry store

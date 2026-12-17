@@ -12,12 +12,12 @@
 //          (mc_rec_pkg mc_rec_rd_t, from the record intake), so it never
 //          changes bank or row and issues `left` bursts in column order.
 //
-//          mc_rd_cmd_cam is untouched (granite, gabbro and scoria keep it);
-//          this block sits beside it.
+//          mc_rd_cmd_cam is untouched (kept in mc_storage_plane, which only
+//          scoria still builds); this block sits beside it.
 //
 //          Life of a record:
 //            insert  : a free slot (lowest), the youngest of the age matrix;
-//                      the same-id gate bit registered (below).
+//                      the same-id gate counter loaded (below).
 //            STEP    : a burst issues and the record has more: col += the
 //                      burst's column stride, left -= 1, skip -> 0 (only the
 //                      record's FIRST burst drops leading beats). It stays put:
@@ -28,17 +28,19 @@
 //          One issue a cycle; the stepper writes only the issued slot, whose
 //          number is the scheduler's (registered) winner.
 //
-//          Same-id issue gate (spec section 6, option A, ruled NQ2): one bit
-//          per record, r_sid = "an OLDER live read record has my AXI id".
-//            * registered at insert: the new record's id against every live
-//              one (all older, the age matrix's insert rule), excluding a
-//              record popping in the same edge;
-//            * cleared when the older same-id record retires: on a pop, the
-//              OLDEST remaining live record of the popped record's id (the
-//              popped id against every live id, then a 1-bit age-matrix
-//              reduce among the matches) drops its bit. Same-id records
-//              retire oldest first (only the oldest of an id is ungated),
-//              so that is the one record whose predecessor just left.
+//          Same-id issue gate (spec section 6, option A, ruled NQ2; MC-043
+//          early request): a COUNTER per record, r_ahead = bursts of OLDER
+//          live read records of my AXI id not yet issued; the gate r_sid is
+//          registered as r_ahead != 0.
+//            * loaded at insert: the total (bursts ahead plus own left) of
+//              the YOUNGEST live record of the new id, a one-hot AND-OR
+//              select, less one if a same-id burst issues in the same edge;
+//              r_sm[i] latches the set of older same-id records;
+//            * decremented as each burst of an older same-id record issues
+//              (r_sm row against the issuing slot; ISS_REG takes it a cycle
+//              late), with r_sm column k cleared at k's pop. The gate opens
+//              when the predecessor's LAST burst issues, and r_ahead in 1..2
+//              drives the registered early-request hint (r_gsoon).
 //          A gated record is NOT a column candidate (sch_col_ok_o) but stays a
 //          row candidate (sch_valid_o): the row lane may open its row while
 //          the older same-id record streams. With tickets taken at issue

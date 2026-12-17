@@ -9,7 +9,8 @@
 //            1. Assert dfi_init_start_o; wait dfi_init_complete_i (PHY runs
 //               its own DLL-lock / IO training). Then wait tINIT (CKE settle).
 //            2. Precharge All.
-//            3. Load EMR3=0, EMR2=0, EMR/MR1=0 (JEDEC order MR3, MR2, MR1).
+//            3. Load EMR2=0, EMR3=0, EMR/MR1=0 (JESD79-2 order EMRS(2),
+//               EMRS(3), EMRS(1)).
 //            4. Load MR0 + DLL-reset (MR0.VAL CSR | 0x100; reset default
 //               0x433 = BL8/CL3/tWR3 -> 0x533 with DLL_RESET); wait for
 //               the DLL to lock (~200 DRAM clocks).

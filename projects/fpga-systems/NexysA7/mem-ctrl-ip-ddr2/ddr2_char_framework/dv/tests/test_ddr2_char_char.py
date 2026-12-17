@@ -502,14 +502,11 @@ async def cocotb_test_char_families(dut):
     def prog():
         drv.soft_reset()
         drv.set_dfi_cmd_delay(int(os.environ.get("TEST_CMD_DELAY", "0")))
-        # set_dfi_phase writes the WHOLE DFI_PHASE word, so gear_ratio and bl
-        # must be passed or they are clobbered rather than preserved.
-        # gear_ratio = log2(active DFI rate): rate-2 => 1. Its CSR reset is 2
-        # (the board's fixed 1:4), and pumice computes
-        #     active_rate = (RATEW'(1) << gear_i),  RATEW = clog2(DFI_RATE)+1
-        # so a stale gear_i=2 overflows the 2-bit shift to 0, every DFI phase
-        # reads inactive, and dfi_wrdata_en is held low -- writes vanish with
-        # B=OKAY and memory stays zero.
+        # set_dfi_phase writes the WHOLE DFI_PHASE word, so bl must be passed
+        # or it is clobbered rather than preserved. gear_ratio is read-only
+        # since 2026-12-17 (driven by the build's DFI_RATE), so the value
+        # passed here is ignored by the hardware; it is kept equal to the
+        # build's gear so the write is self-consistent.
         drv.set_dfi_phase(rd_phase=int(os.environ.get("TEST_RD_PHASE", "0")),
                           wr_phase=int(os.environ.get("TEST_WR_PHASE", "0")),
                           gear_ratio=DFI_RATE.bit_length() - 1,

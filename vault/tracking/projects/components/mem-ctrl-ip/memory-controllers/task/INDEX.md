@@ -1,10 +1,10 @@
 # memory-controllers — task lane
 
-**Next ID: MC-050** — never recycle a number.
+**Next ID: MC-051** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 8 | accepted, not started |
+| [open/](open/) | 9 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
@@ -12,6 +12,8 @@
 
 ## Open
 
+- **MC-050** -- carry the rank through the record store and BANK_PICK (ISSUE-022 ruling:
+  keep rank, no guard). [open/MC-050.md](open/MC-050.md).
 - **MC-046** -- record store on gabbro (Genesys2), after MC-045.
   [open/MC-046.md](open/MC-046.md).
 - **MC-047** -- record store on scoria, after MC-046; held, no scoria runs.

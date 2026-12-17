@@ -398,6 +398,7 @@ module granite_top_geared
         hwif_in = '{default: '0};
         // Live status back to CSR
         hwif_in.STATUS.init_done.next      = init_done_o;
+        hwif_in.DFI_PHASE.gear_ratio.next  = 2'(GEAR_RATIO); // build-driven, read-only (2026-12-17 ruling)
         hwif_in.CAL_STATUS.zq_busy.next    = w_zq_busy;
         hwif_in.CAL_STATUS.cal_busy.next   = w_cal_busy;
         hwif_in.CAL_STATUS.cal_done.next   = w_cal_done;
@@ -624,8 +625,11 @@ module granite_top_geared
         .t_zqcs_i           (hwif_out.CAL_ZQ_TIMING.t_zqcs.value),
         .t_zqcl_i           (hwif_out.CAL_ZQ_TIMING.t_zqcl.value),
         .zq_overdue_max_i   (hwif_out.CAL_CTRL.zq_overdue_max.value),
-        .cal_start_i        (hwif_out.CAL_CTRL.cal_start.swmod),
-        .cal_abort_i        (hwif_out.CAL_CTRL.cal_abort.swmod),
+        // cal_start / cal_abort are singlepulse command fields: the VALUE is
+        // a one-cycle pulse after a write of 1 (BUG-017: the swmod strobe
+        // fired on every write of the byte, whatever was written)
+        .cal_start_i        (hwif_out.CAL_CTRL.cal_start.value),
+        .cal_abort_i        (hwif_out.CAL_CTRL.cal_abort.value),
         .t_mrr_i            (hwif_out.CAL_TRAIN_TIMING.t_mrr.value),
         .t_readout_i        (hwif_out.CAL_TRAIN_TIMING.t_readout.value),
         .mrr32_data_o       (w_mrr32_data),

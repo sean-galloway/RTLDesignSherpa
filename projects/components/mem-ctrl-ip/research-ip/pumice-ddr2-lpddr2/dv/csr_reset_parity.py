@@ -27,7 +27,7 @@ OBS_* registers, +10 writable fields with the 2026-10-07 LPDDR2 calibration
 block, 78 by 2026-11-01 (three added without the count moving), +20 with
 the MON_* Ocelus block that day; 101 by 2026-11-30 with the count left at 98 (three
 more added without it moving), 103 with TIMINGS_RP_AP that day (MC-031). 111 on 2026-12-06 (pumice TASK-063: the seven SCHED_DIR_* fields, and the
-count re-based from 103 to the 104 already listed). 114 on 2026-12-10 (memory-controllers MC-043: SCHED_FAIR_CFG.streak_en / streak_cap, and the count re-based from 111 to the 112 already listed). DOCUMENTED_FIELD_COUNT below must always
+count re-based from 103 to the 104 already listed). 114 on 2026-12-10 (memory-controllers MC-043: SCHED_FAIR_CFG.streak_en / streak_cap, and the count re-based from 111 to the 112 already listed). 117 on 2026-12-17 (the CSR reset ruling: DFI_PHASE.gear_ratio became read-only, driven by the build, and the count re-based from 114 to the 117 already listed -- it had drifted again). DOCUMENTED_FIELD_COUNT below must always
 equal len(FIELDS) --
 bin/tests/test_check_csr_reset_parity.py enforces it, because a count pinned
 anywhere else went stale and red for ten days (BUG-023).
@@ -71,7 +71,7 @@ _JEDEC = ("the JEDEC command-stream checker (dv/tbclasses/pumice_cmd_stream_chec
 # asserts len(FIELDS) == this number; the tripwire only works if the count
 # moves in the SAME commit as the fields. BUG-023: the old floor (>= 70) lived
 # in bin/tests, was never re-based at BUG-020, and was red for ten days.
-DOCUMENTED_FIELD_COUNT = 114
+DOCUMENTED_FIELD_COUNT = 117
 
 _MON_TEST = "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/dv/tbclasses/mc_ocelus_tb.py"  # run by dv/tests/top/test_pumice_ocelus.py
 _MON_ORACLE = "packets land in the programmed windows with the expected types and counts; with a source off, none do"
@@ -119,16 +119,8 @@ FIELDS = {
     "LP_MR2_OP.VAL": dict(ships=0x01, note="MR2: RL3/WL1 -- the JEDEC default OP; LPDDR2 only"),
     "LP_MR3_OP.VAL": dict(ships=0x02, note="MR3: 40-ohm drive strength -- the JEDEC default OP; LPDDR2 only"),
 
-    "DFI_PHASE.gear_ratio": dict(
-        waived="RESET IS A DIFFERENT BUILD'S GEOMETRY, and the driver compensates. "
-               "The reset 0x2 is log2(1:4); this board build is 1:2 and "
-               "DDR2CharDriver.BOARD_GEAR_RATIO writes 0x1 after every soft_reset "
-               "(program_geometry), because soft_reset reverts the CSRs to the RTL "
-               "resets. Whether an RDL reset should track one build's geometry, in a "
-               "controller parameterised for several, is a design decision and not a "
-               "sweep -- pumice ISSUE-016. Not `ships`: I first declared ships=0x2 by "
-               "reading the reset instead of the board, which is the vacuous "
-               "declaration this file's header warns against."),
+    # DFI_PHASE.gear_ratio left the gate 2026-12-17 (CSR reset ruling): it is
+    # sw=r now, driven by pumice_top from DFI_RATE, so it has no reset to ship.
     "DFI_PHASE.rd_phase": dict(ships=0x0, note="board bring-up tuple, ILA-verified 2026-09-05"),
     "DFI_PHASE.wr_phase": dict(ships=0x0, note="board bring-up tuple, ILA-verified 2026-09-05"),
     "DFI_PHASE.row_phase": dict(ships=0x0, note="TASK-047: every non-column command on phase 0, the legacy placement; the dual-issue lane (deferred) needs 1"),
@@ -183,7 +175,7 @@ FIELDS = {
     "REF_TIMING_PB.trefi_pb": dict(ships=0x0000, note="per-bank refresh interval; unused while REF_CTRL.mode=0"),
     "REF_TIMING_PB.trfc_pb": dict(ships=0x00, note="per-bank tRFC; unused while REF_CTRL.mode=0"),
 
-    "SCHED_POLICY.dual_issue": dict(ships=0x0, note="TASK-047 row lane: resets OFF (power up is the generic setting); the lane is BUILT by default since 2026-11-27 and the host turns it on with DFI_PHASE.row_phase 1, as granite does"),
+    "SCHED_POLICY.dual_issue": dict(ships=0x1, note="TASK-047 row lane: resets ON since 2026-12-17 (CSR reset ruling; the recommended setting). Inert until DFI_PHASE.row_phase is moved off the column phases, which the host does (row_phase 1), as granite does"),
     "SCHED_POLICY.fast_rd_release": dict(ships=0x1, note="fast read release ON again (2026-11-07): BUG-033 was a lost release token in the scheduler plane (e91fb524e), 24 interleaved board runs clean since; the bit is 6 cycles of read latency"),
     "SCHED_POLICY.fast_rearm_span": dict(ships=0x1, note="memory-controllers BUG-009: the span re-arm of the fast release, reset ON since 2026-12-09 (the Micro Architect); proved in formal/mc_common/mc_cmd_release, measured in test_pumice_core_fast_rearm"),
     "SCHED_POLICY.order_mode": dict(ships=0x0, note="FR-FCFS. TASK-002 measured reordering worth 3.9x, so this is the shipping choice"),
@@ -237,8 +229,8 @@ FIELDS = {
 
     # ---- waived: command strobes ---------------------------------------------
     "CTRL.init_start": dict(waived="write-1 command strobe, not configuration; reset 0 is the only correct reset"),
-    "CAL_CTRL.cal_start": dict(waived="write-1 command strobe; self-clearing, not configuration"),
-    "CAL_CTRL.cal_abort": dict(waived="write-1 command strobe; self-clearing, not configuration"),
+    "CAL_CTRL.cal_start": dict(waived="write-1 command (singlepulse since BUG-017, reads 0); not configuration"),
+    "CAL_CTRL.cal_abort": dict(waived="write-1 command (singlepulse since BUG-017, reads 0); not configuration"),
     "CTRL.init_force_restart": dict(waived="write-1 command strobe"),
     "CTRL.soft_reset": dict(waived="write-1 command strobe; clears every instrument by design"),
     "CTRL.pwr_req_active": dict(waived="power-state request strobe"),

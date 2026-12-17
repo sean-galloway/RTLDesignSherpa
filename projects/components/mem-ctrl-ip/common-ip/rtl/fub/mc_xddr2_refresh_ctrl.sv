@@ -33,8 +33,8 @@
 //
 // v3 (TASK-001 Axis 3): JEDEC +-8 credits (REF_CTRL.postpone/pullin).
 //   * postpone_limit_i: while demand_i is high, the request is WITHHELD until
-//     the pending backlog exceeds the limit (clamped to 7 so the JEDEC
-//     8-postponed ceiling can always force). 0 = strict = the old behaviour
+//     the pending backlog exceeds the limit (clamped to MAX_PENDING-2 = 6
+//     so the JEDEC 8-postponed ceiling can always force). 0 = strict = the old behaviour
 //     (request the moment anything is pending).
 //   * pullin_limit_i: while idle (no demand, no backlog) refreshes run AHEAD
 //     of tREFI, banking up to the limit (clamped to 8) as credit; each later
@@ -85,7 +85,7 @@ module mc_xddr2_refresh_ctrl
     input  logic        refi_reload_i,
 
     // REF_CTRL credits (0 = strict / off)
-    input  logic [3:0]  postpone_limit_i, // defer under demand, max 7 effective
+    input  logic [3:0]  postpone_limit_i, // defer under demand, max 6 effective (MAX_PENDING-2)
     input  logic [3:0]  pullin_limit_i,   // run ahead on idle, max 8
     input  logic        demand_i,         // scheduler has read/write work
 

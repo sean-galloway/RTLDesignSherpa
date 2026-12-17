@@ -79,26 +79,31 @@ module pumice_core
     parameter bit RD_ISS_PIPE    = 1'b0,
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // read bursts in flight, issue to R (the return FIFO), power of 2
-    parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
-    parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
-    // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK = the per-bank
-    // core on the storage plane's head records (recovery Phase 2, the family
-    // design); FRFCFS = the research arbiter on the CAM per-entry vectors
-    // (order modes, row/col selectors, QoS). DV overrides per test.
-    // Micro Architect, 2026-12-08: pumice's default is BANK_PICK on the
-    // head-record CAM store (HEAD_REC_STORE follows SCHED_CORE, lagged
-    // records): the hrcam13 board configuration. The per-entry arbiter
-    // (FRFCFS, mc_cmd_arb_frfcfs; pumice's default 2026-10-22 .. 12-08) stays
-    // selectable: SCHED_CORE = 0 builds it on the pooled CAM store as before.
+    parameter bit RD_RET_BYPASS  = 1'b0,  // retired (MC-043): an option of the old mc_rd_return_ring; must be 0 (elaboration error otherwise)
+    parameter bit RD_RET_FALLTHRU = 1'b0, // retired (MC-043): as RD_RET_BYPASS; must be 0
+    // ----------------------------------------------------------------------
+    // RETIRED SELECTORS (MC-043). pumice builds ONE configuration: the record
+    // store (mc_axi4_rec_plane, pooled, exact head records) under the
+    // BANK_PICK pick core. The parameters below that once chose among the
+    // per-burst path (FR-FCFS core, lagged / per-bank CAM stores, combining,
+    // snarf, narrow pack) stay on the port list only so existing
+    // instantiations elaborate; the guards after the parameter list
+    // ($error, "the retired path") reject any value that asks for the old
+    // path, and the rest are unread (the core uses its BP_* localparams).
+    // The per-parameter notes below record what each knob did.
+    // ----------------------------------------------------------------------
+    // Scheduler pick core (mc_common_pkg MC_SCHED_*). MUST be BANK_PICK (1):
+    // any other value is an elaboration error. (Until MC-043, 0 built the
+    // per-entry FR-FCFS arbiter, mc_cmd_arb_frfcfs, pumice's default
+    // 2026-10-22 .. 12-08; it is retired for pumice.)
     parameter int SCHED_CORE     = 1,
     // LPDDR2 training plane (ZQ calibration, DQ calibration) built in. 1 =
     // the research default; a DDR2-only build sets 0 and the plane's generate
     // branches tie the LPDDR2 machinery off (231 LUT / 518 FF on the board,
     // mem-ctrl recovery Phase 3 report 5.10).
     parameter bit HAS_LPDDR2 = 1'b1,
-    // pumice BUG-034: write Bs leave in AW order (a release queue in the wr
-    // CAM). The FR-FCFS pick commits across banks with no id term, so commit
-    // order breaks AXI same-id B order. 0 = the old commit-order B.
+    // pumice BUG-034: write Bs leave in AW order. Unread since MC-043: the
+    // record store's write intake always releases one B per AW in AW order.
     parameter bit WR_B_AW_ORDER = 1'b1,
     // memory-controllers MC-034: the per-bank head records rank row hits
     // first (FR-FCFS inside a bank) for the BANK_PICK core; 0 = oldest first.
@@ -149,9 +154,8 @@ module pumice_core
     //   - MC-034's BANK_PICK knobs (BANK_AP_DRAIN_ARMED, BANK_AP_SIBLING_HOLD,
     //     BANK_ROW_FIRE_STALE, BANK_RD_PRIO) on: the configuration that took
     //     BANK_PICK level with FR-FCFS on pumice (MC-034's "rf").
-    // 0 = the per-entry store (FR-FCFS on the pooled CAM store), bit for bit;
-    // the counts read 0. Defaults to SCHED_CORE == BANK_PICK (2026-12-08), so
-    // SCHED_CORE = 0 alone selects the per-entry arbiter.
+    // Since MC-043 it MUST be 1 (elaboration error otherwise): the record
+    // store is the pooled exact head-record store, BANK_PICK the only core.
     parameter bit HEAD_REC_STORE = (SCHED_CORE == 1),
     // pumice TASK-063: with HEAD_REC_STORE on the pooled CAM store, 1 = the
     // EXACT records (the CAM's next-edge events, no lag; scoria TASK-013), 0 =
@@ -159,7 +163,8 @@ module pumice_core
     // behind; the pick core's pop shadow and lookup shadow cover the lag).
     // The exact form puts the scheduler's fire -> CAM pop -> record next state
     // in one cycle: 19 levels, -1.13 ns at 75 MHz on the Nexys A7 (2026-12-06).
-    // 0 (lagged) is the default since 2026-12-08: the board configuration.
+    // UNREAD since MC-043: the record store's head records are always exact
+    // (HR_EXACT), whatever this is set to.
     parameter bit HEAD_REC_EXACT = 1'b0,
     // memory-controllers MC-037 row-hit streak cap with AXI-id batch fairness
     // (mc_scheduler_plane HAS_STREAK_CAP), as scoria builds it. pumice does
@@ -182,13 +187,13 @@ module pumice_core
     // on so the research configuration is unchanged; the board build turns
     // them off with PUMICE_FPGA_SKU.
     parameter bit HAS_SNARF   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
+    parameter bit RD_PER_ID      = !HAS_SNARF, // MUST be 1 (MC-043): R interleaves ids (the record store's return FIFO answers in issue order, one id's bursts in AR order); also feeds mc_perf_counters R_PER_ID
     parameter bit NARROW_EN   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     // Performance counters (mc_perf_counters; Micro Architect 2026-12-09):
     // 1 builds them and drives perf_stat_o, the PERF_* CSRs. 0 (default) = no
     // counter logic, perf_stat_o reads 0, the core bit-identical to before.
     parameter bit PUMICE_PERF_CNT = 1'b0,
-    parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // 0 on the FPGA SKU: the SCHED_POLICY pick knobs fold to their reset values (MC-009 c)
+    parameter bit RUNTIME_PICK_MODES = 1'b0, // passed to mc_scheduler_plane, where it feeds only the retired FR-FCFS core (SCHED_POLICY order / row / col / access knobs, MC-009 c); inert on BANK_PICK, the only pumice core since MC-043
     parameter bit RD_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // read combining in the rd CAM: two reads of one unissued DRAM burst issue once, the ring returns it twice (pumice TASK-060)
     parameter bit DFI_CDC_EN = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing, synchronous FIFOs
     // DFI command CDC FIFO depth (mc_dfi_cdc CMD_DEPTH). It sits DOWNSTREAM
@@ -202,8 +207,11 @@ module pumice_core
     // check that it never fills.
     parameter int DFI_CMD_FIFO_DEPTH = 32,
     parameter bit FAST_RD_RELEASE = 1'b1, // build the mc_scheduler_plane fast release (commands skip the CMD_DELAY write-data lead while no write is in the line); runtime enable SCHED_POLICY.fast_rd_release (reset ON since 2026-11-07; it was reset OFF 11-04..11-07 as the pumice BUG-033 workaround)
-    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm of the fast release (memory-controllers BUG-009, mc_cmd_release); runtime select SCHED_POLICY.fast_rearm_span (reset OFF = the idle-run rule)
+    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm of the fast release (memory-controllers BUG-009, mc_cmd_release); runtime select SCHED_POLICY.fast_rearm_span (reset ON = the span rule since 2026-12-09; 0 = the idle-run rule)
     parameter bit CLOSE_ON_DRAIN = 1'b1, // last same-row column carries auto-precharge.
+    // The FR-FCFS-core knobs below (PREPICK_AP_LAST .. ROW_HIT_HELD) are still
+    // passed to mc_scheduler_plane but are read only by the FR-FCFS core,
+    // retired for pumice at MC-043: inert on this build. Notes kept as history.
     // PREPICK_AP_LAST (memory-controllers MC-031): 0 = the FR-FCFS core decides
     // close-on-drain at the fire stage alone (w_ap_last && !w_ap_sibling on the
     // live pool); the pre-pick's age-order hint was the arbiter's worst path at
@@ -1422,10 +1430,9 @@ module pumice_core
     //   row class  at the PICK: the plane's pick_evt_o (the command as the
     //              pick core fires it, before the release delay), the
     //              read issue (w_rd_issue_v / slot), the bank image, and (w_rd_head) and the
-    //              store's per-slot rows (w_rd_sch_row). Only the BANK_PICK
-    //              core (SCHED_CORE_EFF, pumice's default) has head records;
-    //              the per-entry FR-FCFS build (SCHED_CORE = 0) builds the
-    //              row-outcome counters out (ROW_CLASS_EN 0, they read 0).
+    //              store's per-slot rows (w_rd_sch_row). The BANK_PICK core
+    //              (SCHED_CORE_EFF, pumice's only core since MC-043) has head
+    //              records, so ROW_CLASS_EN is always 1 here.
     //   AXI read   s_axi_ar* / s_axi_r* at the core. R interleaves across ids
     //              (the record store's return FIFO answers in issue order), so the
     //              first-beat tracking is per id: R_PER_ID = RD_PER_ID.

@@ -24,8 +24,9 @@
 //
 // Granite parameters surfaced as read-only CSR fields:
 //   - SCHED_WR_WM.wr_batch_max is read-only at GRANITE_DIR_BATCH_MAX (=0, no cap).
-//   - DFI_PHASE.gear_ratio is read-only at log2(GRANITE_DFI_MHZ/GRANITE_ACLK_MHZ)
-//     (=2 for the placeholder 300/75 MHz plan).
+//   - DFI_PHASE.gear_ratio is read-only and driven by the build:
+//     granite_top_geared feeds it its GEAR_RATIO = log2(DFI_RATE), the gear
+//     the DFI plane runs (Micro Architect CSR reset ruling, 2026-12-17).
 //   Other GRANITE_* package parameters (SEAM_N, ENTRY_STORE_DEPTH, ACLK_MHZ)
 //   do not have direct CSR field mappings in this map.
 //
@@ -283,13 +284,10 @@ addrmap granite_csr {
 
         field { sw = rw; hw = r; desc = "READ command DFI sub-phase";  } rd_phase[2:0]   = 3'd0;
         field { sw = rw; hw = r; desc = "WRITE command DFI sub-phase"; } wr_phase[6:4]   = 3'd0;
-        // gear_ratio = log2(active DFI_RATE): 0=1:1, 1=1:2, 2=1:4, 3=1:8. The
-        // controller datapath is BUILT for MAX_DFI_RATE (this build = 4); this
-        // register selects how many of those phases are ACTIVE at runtime and
-        // MUST equal the PHY's gear (nphases). On this board the a7ddrphy is
-        // fixed nphases=4, so reset = 2 (1:4). Prep for a variable-gear PHY
-        // (task #144/#145) -- gear is NEVER inferred, always this fixed register.
-        field { sw = r; hw = na; desc = "gear_ratio = log2(active DFI_RATE). Read-only in granite at log2(GRANITE_DFI_MHZ/GRANITE_ACLK_MHZ) = log2(300/75) = 2; the product frequency plan is the single source of truth."; } gear_ratio[8:7] = 2'd2;
+        // gear_ratio: 0=1:1, 1=1:2, 2=1:4, 3=1:8. Read-only, driven by the
+        // build: granite_top_geared's GEAR_RATIO = log2(DFI_RATE), the same
+        // constant the DFI plane runs (Micro Architect ruling 2026-12-17).
+        field { sw = r; hw = w; desc = "gear_ratio = log2(DFI_RATE), read-only: the build's DFI gear (granite_top_geared GEAR_RATIO), which the DFI plane runs. The Nexys A7 board build (DFI_RATE 4) reads 2; the DV default (DFI_RATE 2) reads 1."; } gear_ratio[8:7];
         // JEDEC burst length (MR0 device beats): 4, 8, or 16. The SINGLE source
         // of truth for the burst geometry (task #146). Combined with gear_ratio
         // it selects the ACTIVE sub-DFI-word framing at runtime: when one DFI
@@ -512,8 +510,8 @@ addrmap granite_csr {
         field { sw = rw; hw = r; desc = "Enable periodic ZQCS/ZQCL"; } zq_en[0:0] = 1'b0;
         field { sw = rw; hw = r; desc = "Mode-C deferral: hold ZQ under demand"; } zq_defer_en[1:1] = 1'b0;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_3_2[3:2] = 2'h0;
-        field { sw = rw; hw = r; swmod; desc = "Write 1 to start a DQ-cal sequence (self-clearing command)"; } cal_start[4:4] = 1'b0;
-        field { sw = rw; hw = r; swmod; desc = "Write 1 to abort the current DQ-cal sequence"; } cal_abort[5:5] = 1'b0;
+        field { sw = rw; hw = r; singlepulse; desc = "DQ-cal start command. Write 1 to start one DQ-cal sequence (ignored while one is running); writing 0 does nothing. Single pulse: the calibrator sees the field's value for the one cycle after the write, and it reads back 0. Only the value written acts, so a write of CAL_CTRL that changes only the ZQ enables (cal_start 0) starts nothing (memory-controllers BUG-017)."; } cal_start[4:4] = 1'b0;
+        field { sw = rw; hw = r; singlepulse; desc = "DQ-cal abort command. Write 1 to abort the running DQ-cal sequence (cal_done / cal_err keep their values); writing 0 does nothing. Single pulse, reads back 0, as cal_start (memory-controllers BUG-017)."; } cal_abort[5:5] = 1'b0;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_6[15:6] = 10'h0;
         field { sw = rw; hw = r; desc = "Max ZQ deferral cycles before overdue (0 = no cap)"; } zq_overdue_max[28:16] = 13'h0;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_29[31:29] = 3'h0;
@@ -670,8 +668,8 @@ addrmap granite_csr {
 
         field {
             sw = rw; hw = r;
-            desc = "Dual issue (memory-controllers MC-014): a ready demand ACT or PRE to another bank rides the same DFI word as a column (on DFI_PHASE.row_phase) instead of taking a command slot of its own; a row command that can ride the lane no longer takes a column's slot (one whose bank has columns pending still does). Takes effect only on a DUAL_ISSUE build, on DDR2, with row_phase different from rd_phase and wr_phase and one column command per DFI word. Filed from the 2026-11-12 sim: the single slot per MC cycle is the measured ceiling on the bank-parallel miss families (97 percent occupancy, an ACT every 9 cycles).";
-        } dual_issue[12:12] = 1'b0;
+            desc = "Dual issue (memory-controllers MC-014): a ready demand ACT or PRE to another bank rides the same DFI word as a column (on DFI_PHASE.row_phase) instead of taking a command slot of its own; a row command that can ride the lane no longer takes a column's slot (one whose bank has columns pending still does). Takes effect only on a DUAL_ISSUE build, on DDR2, with row_phase different from rd_phase and wr_phase and one column command per DFI word. Filed from the 2026-11-12 sim: the single slot per MC cycle is the measured ceiling on the bank-parallel miss families (97 percent occupancy, an ACT every 9 cycles). Resets ON (the recommended setting; CSR reset ruling 2026-12-17): with DFI_PHASE.row_phase at its reset (equal to the column phases) the lane stays inert until row_phase is moved off them.";
+        } dual_issue[12:12] = 1'b1;
 
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_13[15:13] = 3'h0;
 

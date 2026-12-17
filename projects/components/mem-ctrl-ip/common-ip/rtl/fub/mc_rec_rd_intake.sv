@@ -7,8 +7,8 @@
 // Module: mc_rec_rd_intake
 // Purpose: The read intake of the record store (memory-controllers MC-043,
 //          common-ip/docs/mc_record_store.md sections 1, 2 and 6). It takes the
-//          WHOLE host AR -- no chopper in front; mc_axi4_narrow_pack ahead of it
-//          as before -- and emits one RECORD per page chunk the AR touches (a
+//          WHOLE host AR -- no chopper and no narrow pack in front (the
+//          record plane builds none) -- and emits one RECORD per page chunk the AR touches (a
 //          span of constant (bank, row) under the runtime bank_lsb). On the R
 //          side it frames the store's returned DRAM bursts by the beat window
 //          the store wrote with each burst's ticket at issue.
@@ -45,13 +45,15 @@
 // Kept from the per-burst path (section 2.2): short reads return only the
 // asked beats (the trailing drop, now with a leading drop for burst-unaligned
 // starts); a sub-beat start aligns down to the beat (the byte lanes ride the
-// data, as before); narrow INCR arrives already packed to full width.
+// data, as before). AxSIZE is ignored: a narrow INCR is treated as full
+// width (narrow transfers under records are an open point carried from
+// MC-043; NARROW_EN must be 0 on a record-store build).
 //
 // FSM-free: a remainder-valid bit, a beat counter on R and an error-beat
 // counter, all qualifiers.
 //
 // Parameters:
-//   - AXI_*: host port widths (after the narrow pack: full-width INCR)
+//   - AXI_*: host port widths (full-width INCR assumed; AxSIZE unread)
 //   - NUM_RANKS / NUM_BANKS / ROW_WIDTH / COL_WIDTH / BYTE_OFFSET_WIDTH /
 //     BG_WIDTH / HAS_BG: the address map, as mc_addr_mapper
 //   - AXI_BEATS_PER_BURST: AXI beats per DRAM burst, power of 2
@@ -59,8 +61,8 @@
 //   - OUTST_W: width of the in-flight AR count that orders the error R
 //   - RET_FRAMED: 1 = the return is pre-framed (mc_rec_rd_return's R)
 // Notes:
-//   - An INCR AR with AxSIZE below the bus width is treated as full width:
-//     mc_axi4_narrow_pack in front guarantees none arrives.
+//   - An INCR AR with AxSIZE below the bus width is treated as full width;
+//     nothing in front packs it (open MC-043 point, see Purpose).
 //   - Documentation: common-ip/docs/mc_record_store.md
 
 `timescale 1ns / 1ps

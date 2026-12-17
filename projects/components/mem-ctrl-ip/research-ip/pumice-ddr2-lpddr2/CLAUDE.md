@@ -11,24 +11,36 @@ it is a rule that should be elsewhere."*
 
 ## Where it landed
 
-Nexys A7, 75 MHz / DDR2-300 / BL4 on x16, **peak 600 MB/s**:
+Nexys A7, 75 MHz / DDR2-300 / BL4 on x16, **peak 600 MB/s**. Current figures
+are the record-store build (MC-043 c31 + MC-049 stages + the ISSUE-018 fix),
+board pass `sku75iss018`, 2026-12-16, txn-scale 4000, 285 cells, 0 mismatched
+(`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_pumice_sku75iss018_*_2026-12-16.csv`):
 
-| workload | measured | of peak |
+| workload (`every` / `concurrent`, BL8 unless noted) | measured | of peak |
 |---|---|---|
-| streaming read (open page, row_major) | 572.3 MB/s | 95.4% |
-| streaming write | 570.3 MB/s | 95.1% |
-| concurrent read+write, bus total | ~570 MB/s | 95% (2.00x LiteDRAM, identical harness) |
-| close page (`close_page` reference corner) | 45.0 MB/s | 7.5% |
+| streaming read, row_major, defaults | 580.5 MB/s | 96.7% |
+| streaming write, row_major, defaults | 578.5 MB/s | 96.4% |
+| concurrent 1 writer + 1 reader, row_major, bus total | 567.6 MB/s (283.8 + 283.8) | 94.6% |
+| close_page, row_major (rd / wr) | 580.5 / 578.4 MB/s | 96.7 / 96.4% |
+| close_page, col_major (rd / wr) | 388.4 / 332.9 MB/s | 64.7 / 55.5% |
 
-`defaults` (power-on, nothing programmed) measures identical to `open_page` to
-+-0.0 MB/s — build default is OPEN page
-(`localparam PAGE_POLICY_BUILD_DEFAULT = PAGE_POLICY_OPEN` in `pumice_top`).
+`defaults` (power-on, nothing programmed) and `open_page` agree within 0.1%
+on these cells (`PAGE_POLICY_CFG.policy_mode` resets to 3, fixed_open).
+
+Superseded (pre-record-store, per-entry FR-FCFS on the CAM store, recorded
+here by 2026-10-09): streaming read 572.3 MB/s (95.4%), write 570.3 MB/s,
+concurrent ~570 MB/s bus total (2.00x LiteDRAM on the identical harness),
+the `close_page` reference corner 45.0 MB/s. Do not quote those as today's.
 
 Board build: `PUMICE_SYS_75=1 make bitstream` in `build-perf`. **Without that
 define you get 66.67 MHz and every number is wrong.**
 
-Area: `pumice_top` is 12 224 LUT / 7 878 FF, ~5x LiteDRAM's controller+PHY for
-equal streaming bandwidth. That is the deliberate research-controller trade.
+Area (as of 2026-10-09, the pre-record-store build): `pumice_top` was
+12 224 LUT / 7 878 FF, ~5x LiteDRAM's controller+PHY for equal streaming
+bandwidth. That is the deliberate research-controller trade. Current
+whole-bitstream figure (ddr2_char harness + pumice, ExtraTimingOpt,
+2026-12-16, ISSUE-018): 53,664 slice LUT; no fresh `pumice_top`-only number
+is recorded.
 
 ## Traps that have cost real sessions here
 
@@ -76,16 +88,16 @@ equal streaming bandwidth. That is the deliberate research-controller trade.
    counted those closes as conflict MISSES. Any "the policy is not it" claim
    needs the ACT count with `TEST_TR_INIT=0` beside it.
 
-7. **R interleaves across ids by default (TASK-063 round 7).** `RD_PER_ID`
-   defaults to `!HAS_SNARF`: the read return ring releases a read as soon as
-   its data is back and every older read of its AXI id has left, so DRAM-burst
-   sub-reads of DIFFERENT ids interleave on R (AXI4-legal; same-id order and
-   each burst's order are exact). Anything that assumes AR-order, uninterleaved
-   R from pumice is wrong at the default: use an id-matched reader (the char
-   harness's hash mode, the golden `_wr_rd_check`). The AR-order ring's
-   internals (`u_rd_ring.r_head` ...) are tied off and read 0; the live ring is
-   `u_rd_ring.g_per_id.u_id`. `RD_PER_ID = 0` (and the snarf research
-   configuration) restores the AR-order ring and the no-interleave R.
+7. **R interleaves across ids (record store, MC-043).** R leaves through
+   `mc_rec_rd_return` (`u_rec_plane.u_rd_ret`), a plain FIFO in DRAM issue
+   order: no per-id ring and no forced-shadow merge. Same-id order comes from
+   the read CAM's same-id issue gate (a read issues only after every older
+   same-id record finished issuing), so R is in AR order within an id, but
+   bursts of DIFFERENT ids interleave (AXI4-legal). Anything that assumes
+   AR-order, uninterleaved R from pumice is wrong: use an id-matched reader
+   (the char harness's hash mode, the golden `_wr_rd_check`). The per-id
+   return ring of TASK-063 round 7 (`u_rd_ring.g_per_id.u_id`) and the
+   `RD_PER_ID = 0` AR-order ring are retired with the pre-record-store planes.
 
 ## Scheduler shape
 

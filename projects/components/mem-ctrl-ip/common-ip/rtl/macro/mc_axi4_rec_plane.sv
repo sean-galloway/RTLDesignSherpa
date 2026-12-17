@@ -10,8 +10,8 @@
 //          scheduler contract out: it replaces mc_axi4_plane (splitter,
 //          chopper, per-burst intakes, AR-order / per-id return ring) AND
 //          mc_storage_plane (per-burst CAMs, head records) for a controller
-//          that has moved to records (pumice first). Neither of those planes
-//          is touched; granite, gabbro and scoria keep them.
+//          that has moved to records (pumice first; granite since MC-045).
+//          Neither of those planes is touched; gabbro and scoria keep them.
 //
 //   host AW/W -> mc_rec_wr_intake -> records + W beats -> mc_rec_wr_cam
 //                                 <- B (one per AW, AW order) <- release queue

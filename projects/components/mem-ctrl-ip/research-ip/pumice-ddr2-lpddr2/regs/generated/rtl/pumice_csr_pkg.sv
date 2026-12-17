@@ -57,6 +57,14 @@ package pumice_csr_pkg;
     } pumice_csr__TEMP_DERATE_RANK0__in_t;
 
     typedef struct {
+        logic [1:0] next;
+    } pumice_csr__DFI_PHASE__gear_ratio__in_t;
+
+    typedef struct {
+        pumice_csr__DFI_PHASE__gear_ratio__in_t gear_ratio;
+    } pumice_csr__DFI_PHASE__in_t;
+
+    typedef struct {
         logic [31:0] next;
     } pumice_csr__OBS_ROW_HIT__ROW_HIT__VAL__in_t;
 
@@ -487,6 +495,7 @@ package pumice_csr_pkg;
         pumice_csr__STATUS__in_t STATUS;
         pumice_csr__STATUS_HISTORY__in_t STATUS_HISTORY;
         pumice_csr__TEMP_DERATE_RANK0__in_t TEMP_DERATE_RANK0;
+        pumice_csr__DFI_PHASE__in_t DFI_PHASE;
         pumice_csr__OBS_ROW_HIT__in_t OBS_ROW_HIT[8];
         pumice_csr__CAL_MRR32_DATA__in_t CAL_MRR32_DATA[4];
         pumice_csr__CAL_MRR40_DATA__in_t CAL_MRR40_DATA[4];
@@ -809,10 +818,6 @@ package pumice_csr_pkg;
     } pumice_csr__DFI_PHASE__wr_phase__out_t;
 
     typedef struct {
-        logic [1:0] value;
-    } pumice_csr__DFI_PHASE__gear_ratio__out_t;
-
-    typedef struct {
         logic [3:0] value;
     } pumice_csr__DFI_PHASE__bl__out_t;
 
@@ -823,7 +828,6 @@ package pumice_csr_pkg;
     typedef struct {
         pumice_csr__DFI_PHASE__rd_phase__out_t rd_phase;
         pumice_csr__DFI_PHASE__wr_phase__out_t wr_phase;
-        pumice_csr__DFI_PHASE__gear_ratio__out_t gear_ratio;
         pumice_csr__DFI_PHASE__bl__out_t bl;
         pumice_csr__DFI_PHASE__row_phase__out_t row_phase;
     } pumice_csr__DFI_PHASE__out_t;
@@ -984,12 +988,10 @@ package pumice_csr_pkg;
 
     typedef struct {
         logic value;
-        logic swmod;
     } pumice_csr__CAL_CTRL__cal_start__out_t;
 
     typedef struct {
         logic value;
-        logic swmod;
     } pumice_csr__CAL_CTRL__cal_abort__out_t;
 
     typedef struct {

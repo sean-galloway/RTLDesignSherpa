@@ -125,8 +125,9 @@ module mc_scheduler_plane
     // mc_bank_timers EVT_REG: the per-bank counters load one register after
     // the core's fire strobe (readiness stays exact; mc_bank_timer SET_LAG).
     // On for the pick core, whose fire cone the counters were the widest set
-    // of near-failing endpoints of (granite 100 MHz, 2026-10-28); the FR-FCFS
-    // research core and pumice are unchanged.
+    // of near-failing endpoints of (granite 100 MHz, 2026-10-28). Granite and
+    // gabbro set it explicitly; pumice and scoria take this default, so every
+    // BANK_PICK build has it on. Off only on the FR-FCFS research core.
     parameter bit BANK_EVT_REG       = (SCHED_CORE == MC_SCHED_BANK_PICK),
     parameter bit HAS_STALL_STATS    = 1'b1, // 0 = the stall_*_o counters read 0 (mc_cmd_arb_bank)
     parameter bit DIR_OWNS_ROWS      = 1'b0, // mc_cmd_arb_bank: the bus direction may close the other direction's row

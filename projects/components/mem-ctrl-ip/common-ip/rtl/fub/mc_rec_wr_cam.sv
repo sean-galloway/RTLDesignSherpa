@@ -12,7 +12,9 @@
 //          pool of N_SRAM_SLOTS burst-sized slots, filled in AW order
 //          from a free list and reclaimed out of order (c22). The pooled
 //          CAM store's sibling of
-//          mc_wr_data_cam (which granite, gabbro and scoria keep unchanged).
+//          mc_wr_data_cam (kept unchanged in mc_storage_plane, which only
+//          scoria still builds; granite moved to records at MC-045, gabbro
+//          builds the FIFO / entry store).
 //
 // The record (mc_rec_pkg mc_rec_wr_t, from the record intake):
 //   {bank, row, col, id, qos, left, skip, keep, first, last}. The entry keeps

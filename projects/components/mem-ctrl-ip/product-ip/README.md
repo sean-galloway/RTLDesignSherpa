@@ -42,7 +42,7 @@ short product book: the common architecture book + the chosen configuration
 
 | Product | Directory | Generation | Memory | DFI plane | Source rock (research-ip) | Role |
 |---|---|---|---|---|---|---|
-| **granite** | [`granite-ddr2-lpddr2/`](granite-ddr2-lpddr2/) | v2 | DDR2 / LPDDR2 | `mc_dfi_2p1_plane` | pumice (board-validated) | **Bypass-validation testbed** — cheapest full proof the common core runs with optional planes at minimum / absent; candidate first build |
+| **granite** | [`granite-ddr2-lpddr2/`](granite-ddr2-lpddr2/) | v2 | DDR2 / LPDDR2 | `mc_dfi_2p1_plane` | pumice (board-validated) | **Bypass-validation testbed** — cheapest full proof the common core runs with optional planes absent (no storage plane, no RAS plane); on the record store (`mc_axi4_rec_plane`) since MC-045, 2026-12-15, as pumice |
 | **gabbro** | [`gabbro-ddr3-lpddr3/`](gabbro-ddr3-lpddr3/) | v3 | DDR3 / LPDDR3 | `mc_dfi_3p1_plane` | scoria (sim-verified) | Mid line; consumes scoria's elastic-refresh convergence |
 | **diorite** | [`diorite-ddr4-lpddr4/`](diorite-ddr4-lpddr4/) | v4 | DDR4 / LPDDR4 | `mc_dfi_4p0_plane` | andesite (planned) | Top line; carries the v4 command surface (bank groups, gear-down, CA parity, DBI) |
 
@@ -57,9 +57,11 @@ future research rock), and the README will be reconciled.
 What a product **may** leave out (granite / v2 shown — each generation's
 list is in the product's own brief):
 
-- Storage plane in its **lite configuration** — the stripped, N=1 in-order
-  seam. "Off" is not literal: the entry store can shrink toward one entry,
-  never to zero.
+- The separate **storage plane** — granite builds none: since MC-045 its
+  entries live in the record store inside `mc_axi4_rec_plane` (16 records
+  per direction), and before that in a storage-lite `mc_xddr2_entry_store` /
+  `mc_bank_fifo_store` (gabbro still builds those two). "Off" is not
+  literal: some entry store is always present, never zero deep.
 - **RAS plane absent** — a true bypass: no transform pair, no scrub.
 - Write-data buffer at the **SKU minimum** (staging can shrink, never to
   zero).

@@ -5,17 +5,19 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: mc_xddr3_training_plane
-// Purpose: Scoria-specific wrapper around the common mc_training_plane shell.
+// Purpose: DDR3 wrapper around the common mc_training_plane shell, built by
+//          both DDR3 controllers (scoria and gabbro).
 //          Owns the rock-side training FUBs (mc_xddr3_zq_ctrl, mc_xddr3_wrlvl_ifc).
 //          ZQ calibration is the only command-channel source, so it occupies
 //          slot 0 of the shell; slot 1 is tied off. Write-leveling owns the
 //          DFI training pins directly and does not use the command channel.
 //
-//          The shell's generic maintenance-command output is unused in scoria;
-//          the scheduler keeps its native zq_req_i/zq_grant_o port.
+//          The shell's generic maintenance-command output is unused in scoria
+//          and gabbro; the scheduler keeps its native zq_req_i/zq_grant_o port.
 //
 // Documentation:
 //   projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/docs/scoria_has/
+//   projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/ (gabbro_core.sv)
 
 `timescale 1ns / 1ps
 

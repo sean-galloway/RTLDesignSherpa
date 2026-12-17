@@ -107,49 +107,49 @@ _RID = 'projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_rd_return_ring_id.s
 _HRS = 'projects/components/mem-ctrl-ip/common-ip/rtl/fub/mc_bank_head_records.sv'
 _SPL = 'projects/components/mem-ctrl-ip/common-ip/rtl/macro/mc_scheduler_plane.sv'
 CITES = [
-    (_ARB, 274, "age_exceed flag is NOT a term"),
-    (_ARB, 555, "w_cand[p]    = r_shadow[p] ? w_rec2[p] : w_rec1[p];"),
-    (_ARB, 559, "if (LU_ROW_HIT && w_rech[p].vld && !r_shadow[p]"),
+    (_ARB, 307, "age_exceed flag is NOT a term"),
+    (_ARB, 616, "w_cand[p]    = r_shadow[p] ? w_rec2[p] : w_rec1[p];"),
+    (_ARB, 625, "if (LU_ROW_HIT && w_rech[p].vld && !r_shadow[p]"),
     (_ARB, 560, "&& !(w_rec1[p].vld && (w_rec1[p].hit || w_rec1[p].age_exceed))) begin"),
-    (_ARB, 569, "if (r_shadow_lu[p]) begin"),
-    (_ARB, 570, "w_cand[p]    = w_rech[p].vld ? w_rech[p] : w_rec1[p];"),
-    (_ARB, 571, "w_cand_lu[p] = w_rech[p].vld;"),
+    (_ARB, 636, "if (r_shadow_lu[p]) begin"),
+    (_ARB, 637, "w_cand[p]    = w_rech[p].vld ? w_rech[p] : w_rec1[p];"),
+    (_ARB, 638, "w_cand_lu[p] = w_rech[p].vld;"),
     (_ARB, 1006, "w_req_col    [p] = w_req_ok[p] && r_is_col[p];"),
-    (_ARB, 1022, "if (w_req_col[2*b])   w_rd_col_any = 1'b1;"),
-    (_ARB, 1057, "w_xdir_ok = w_adapt_on ? w_adapt_go"),
-    (_ARB, 1058, ": (!((r_dir ? w_wr_col_pend : w_rd_col_pend) || w_dir_hold_idle)"),
-    (_ARB, 1059, "|| w_dir_batch_done);"),
-    (_ARB, 1827, "assign w_rp = HAS_RD_PRIO && rd_prio_en_i;"),
+    (_ARB, 1199, "if (w_req_col[2*b])   w_rd_col_any = 1'b1;"),
+    (_ARB, 1234, "w_xdir_ok = w_adapt_on ? w_adapt_go"),
+    (_ARB, 1235, ": (!((r_dir ? w_wr_col_pend : w_rd_col_pend) || w_dir_hold_idle)"),
+    (_ARB, 1236, "|| w_dir_batch_done);"),
+    (_ARB, 2176, "assign w_rp = HAS_RD_PRIO && rd_prio_en_i;"),
     (_ARB, 1842, "r_wr_starved <= rd_prio_en_i && (wr_starve_i != 12'd0) && (r_wr_wait >= wr_starve_i);"),
-    (_ARB, 1867, "w_wr_depth = w_wr_depth + 6'(wr_head_i[b].vld) + 6'(wr_head2_i[b].vld);"),
-    (_ARB, 1869, "w_cur_live = r_dir ? w_wr_live : w_rd_live;"),
-    (_ARB, 1870, "w_oth_live = r_dir ? w_rd_live : w_wr_live;"),
-    (_ARB, 1873, "w_turn = r_dir ? dir_t_wtr_i : dir_t_rtw_i;"),
-    (_ARB, 1874, "w_thr  = (dir_idle_i > w_turn) ? dir_idle_i : w_turn;"),
-    (_ARB, 1881, "if ((w_dir_nxt != r_dir) || (w_col_fire_now && (w_sel_is_wr == r_dir)))"),
-    (_ARB, 1884, "if ((w_dir_nxt != r_dir) || !w_oth_live"),
-    (_ARB, 1888, "r_stalled <= (r_cur_idle >= w_thr);"),
-    (_ARB, 1889, "r_own_blk <= (r_cur_idle >= 8'(dir_close_i));"),
-    (_ARB, 1890, "r_starved <= (dir_starve_i != 12'd0) && (r_oth_wait >= dir_starve_i);"),
-    (_ARB, 1891, "if ((dir_wr_hi_i == 6'd0) || (w_wr_depth <= dir_wr_lo_i)) r_drain <= 1'b0;"),
-    (_ARB, 1892, "else if (w_wr_depth >= dir_wr_hi_i)                       r_drain <= 1'b1;"),
-    (_ARB, 1895, "assign w_adapt_on = dir_adapt_en_i;"),
-    (_ARB, 1899, "assign w_own_blk  = dir_adapt_en_i && r_own_blk && w_cur_live"),
-    (_ARB, 1900, "&& !(dir_close_excl_i && (r_dir ? w_wr_col_any : w_rd_col_any));"),
-    (_ARB, 1901, "assign w_adapt_go = w_oth_live"),
-    (_ARB, 1902, "&& (!w_cur_live || r_stalled || r_starved"),
-    (_ARB, 1903, "|| (!r_dir && r_drain)"),
-    (_ARB, 1904, "|| (r_dir && !r_drain && w_dir_batch_done));"),
-    (_ARB, 1920, "if (w_col_fire_now && (w_sel_is_wr != r_dir) && r_dir_flip) begin"),
-    (_ARB, 1922, "end else if (w_col_fire_now && (w_sel_is_wr != r_dir)) begin"),
-    (_ARB, 1923, "w_dir_nxt       = w_sel_is_wr;"),
-    (_ARB, 1925, "end else if (w_rp && !r_dir && w_wr_starved) begin"),
-    (_ARB, 1930, "end else if (w_adapt_on) begin"),
-    (_ARB, 1933, "if (w_adapt_go && (r_dir ? w_rd_col_any : w_wr_col_any)) begin"),
-    (_ARB, 1934, "w_dir_nxt       = ~r_dir;"),
-    (_ARB, 2079, "r_shadow <= (!EXACT_REC && w_col_fire_now) ? (NPAIR'(1) << w_win_pair) : '0;"),
-    (_ARB, 2081, "r_shadow_lu <= ((CAM_LOOKUP != '0) && !EXACT_REC && w_col_fire_now"),
-    (_ARB, 2082, "&& w_cand_lu[w_win_pair]) ? (NPAIR'(1) << w_win_pair) : '0;"),
+    (_ARB, 2239, "w_wr_depth = w_wr_depth + 6'(wr_head_i[b].vld) + 6'(wr_head2_i[b].vld);"),
+    (_ARB, 2241, "w_cur_live = r_dir ? w_wr_live : w_rd_live;"),
+    (_ARB, 2242, "w_oth_live = r_dir ? w_rd_live : w_wr_live;"),
+    (_ARB, 2245, "w_turn = r_dir ? dir_t_wtr_i : dir_t_rtw_i;"),
+    (_ARB, 2246, "w_thr  = (dir_idle_i > w_turn) ? dir_idle_i : w_turn;"),
+    (_ARB, 2264, "if ((w_dir_nxt != r_dir) || (w_col_fire_now && (w_sel_is_wr == r_dir)))"),
+    (_ARB, 2267, "if ((w_dir_nxt != r_dir) || !w_oth_live"),
+    (_ARB, 2287, "r_stalled <= (r_cur_idle >= w_thr);"),
+    (_ARB, 2288, "r_own_blk <= (r_cur_idle >= 8'(dir_close_i));"),
+    (_ARB, 2289, "r_starved <= (dir_starve_i != 12'd0) && (r_oth_wait >= dir_starve_i);"),
+    (_ARB, 2291, "if ((dir_wr_hi_i == 6'd0) || (w_wr_depth <= dir_wr_lo_i)) r_drain <= 1'b0;"),
+    (_ARB, 2292, "else if (w_wr_depth >= dir_wr_hi_i)                       r_drain <= 1'b1;"),
+    (_ARB, 2295, "assign w_adapt_on = dir_adapt_en_i;"),
+    (_ARB, 2299, "assign w_own_blk  = dir_adapt_en_i && r_own_blk && w_cur_live"),
+    (_ARB, 2300, "&& !(dir_close_excl_i && (r_dir ? w_wr_col_any : w_rd_col_any));"),
+    (_ARB, 2301, "assign w_adapt_go = w_oth_live"),
+    (_ARB, 2302, "&& (!w_cur_live || r_stalled || r_starved"),
+    (_ARB, 2303, "|| (!r_dir && r_drain && !r_rd_turn)"),
+    (_ARB, 2304, "|| (r_dir && !r_drain && w_dir_batch_done));"),
+    (_ARB, 2320, "if (w_col_fire_now && (w_sel_is_wr != r_dir) && r_dir_flip) begin"),
+    (_ARB, 2322, "end else if (w_col_fire_now && (w_sel_is_wr != r_dir)) begin"),
+    (_ARB, 2323, "w_dir_nxt       = w_sel_is_wr;"),
+    (_ARB, 2325, "end else if (w_rp && !r_dir && w_wr_starved) begin"),
+    (_ARB, 2330, "end else if (w_adapt_on) begin"),
+    (_ARB, 2333, "if (w_adapt_go && (r_dir ? w_rd_col_any : w_wr_col_any)) begin"),
+    (_ARB, 2334, "w_dir_nxt       = ~r_dir;"),
+    (_ARB, 2583, "r_shadow <= (!EXACT_REC && w_col_fire_now) ? (NPAIR'(1) << w_win_pair) : '0;"),
+    (_ARB, 2585, "r_shadow_lu <= ((CAM_LOOKUP != '0) && !EXACT_REC && w_col_fire_now"),
+    (_ARB, 2586, "&& w_cand_lu[w_win_pair]) ? (NPAIR'(1) << w_win_pair) : '0;"),
     (_HRS, 351, "w_ho[i]  = w_cand[i] && r_lu_hit[i] && !w_popv[i]"),
     (_HRS, 409, "rs = blk_chg_i || (ev_i.rsync"),
     (_HRS, 411, "h.vld  = 1'b0;"),
@@ -2071,22 +2071,22 @@ def build_bank_pick_sheets(wb):
          "waiting."])
 
     km.kmap(
-        "w_adapt_go", "mc_cmd_arb_bank.sv:1901-1904",
+        "w_adapt_go", "mc_cmd_arb_bank.sv:2301-2304",
         "w_adapt_go = w_oth_live && (!w_cur_live || r_stalled || r_starved || "
-        "(!r_dir && r_drain) || (r_dir && !r_drain && w_dir_batch_done))   "
-        "[press folds the last two terms; its own map follows]",
+        "(!r_dir && r_drain && !r_rd_turn) || (r_dir && !r_drain && w_dir_batch_done))   "
+        "[press folds the last two terms, r_rd_turn included; its own map follows]",
         [("oth_live", "w_oth_live = r_dir ? w_rd_live : w_wr_live (any valid head record of the waiting side)",
-          "mc_cmd_arb_bank.sv:1870"),
+          "mc_cmd_arb_bank.sv:2242"),
          ("cur_live", "w_cur_live = r_dir ? w_wr_live : w_rd_live (any valid head record of the owner)",
-          "mc_cmd_arb_bank.sv:1869"),
+          "mc_cmd_arb_bank.sv:2241"),
          ("r_stalled", "r_stalled <= (r_cur_idle >= w_thr); w_thr = max(dir_idle_i, r_dir ? dir_t_wtr_i : dir_t_rtw_i); "
           "r_cur_idle cleared on a turn or an own-direction column",
-          "mc_cmd_arb_bank.sv:1888, :1873-1874, :1881"),
+          "mc_cmd_arb_bank.sv:2287, :2245-2246, :2264"),
          ("r_starved", "r_starved <= (dir_starve_i != 0) && (r_oth_wait >= dir_starve_i); r_oth_wait cleared "
-          "on a turn, when the other side is dry, or on its own column", "mc_cmd_arb_bank.sv:1890, :1884"),
-         ("press", "(!r_dir && r_drain) || (r_dir && !r_drain && w_dir_batch_done)", "mc_cmd_arb_bank.sv:1903-1904"),
+          "on a turn, when the other side is dry, or on its own column", "mc_cmd_arb_bank.sv:2289, :2267"),
+         ("press", "(!r_dir && r_drain && !r_rd_turn) || (r_dir && !r_drain && w_dir_batch_done)", "mc_cmd_arb_bank.sv:2303-2304"),
          ("oth_age_exc", "OMITTED TERM: any head record of the waiting side with age_exceed set "
-          "(the store's per-bank reorder bound). NOT read by w_adapt_go.", "mc_cmd_arb_bank.sv:274")],
+          "(the store's per-bank reorder bound). NOT read by w_adapt_go.", "mc_cmd_arb_bank.sv:307")],
         lambda o, c, st, sv, pr, ag: o and ((not c) or st or sv or pr),
         "Every 1-cell has oth_live = 1 (the bus never turns toward an empty side). On the "
         "oth_live = 1 half the only 0-cells are cur_live = 1 with stalled = starved = press = 0: "
@@ -2097,41 +2097,53 @@ def build_bank_pick_sheets(wb):
         relations=[
             ("cur_live and r_stalled are independent: r_cur_idle counts while the owner has heads it "
              "cannot fire AND while it is dry, so a stalled owner may or may not be live.", None,
-             "mc_cmd_arb_bank.sv:1881-1883"),
+             "mc_cmd_arb_bank.sv:2264-2266"),
             ("oth_live and r_starved are not tied in the SAME cycle: r_oth_wait clears on !w_oth_live "
              "but r_starved is the registered compare of last cycle's count, so starved=1 with "
              "oth_live=0 occurs for one cycle after the other side runs dry.", None,
-             "mc_cmd_arb_bank.sv:1884, :1890"),
+             "mc_cmd_arb_bank.sv:2267, :2289"),
         ],
         depends_only_on="Given DIR_ADAPT built, w_adapt_go is the AND of oth_live with a five-way OR; "
-        "every input of the RTL expression is an axis here (the press axis folds r_dir, r_drain and "
-        "w_dir_batch_done, mapped separately below). The thresholds (dir_idle_i, dir_starve_i, "
+        "every input of the RTL expression is an axis here (the press axis folds r_dir, r_drain, "
+        "r_rd_turn and w_dir_batch_done, mapped separately below). The thresholds (dir_idle_i, dir_starve_i, "
         "dir_wr_hi/lo_i, tRTW/tWTR) act only through the registered compares r_stalled, r_starved "
         "and r_drain, which is why they are not axes. oth_age_exc is carried to show independence.",
         rtl_sop="oth_live & !cur_live | oth_live & r_stalled | oth_live & r_starved | oth_live & press")
 
     km.kmap(
-        "w_adapt_go: write-pressure / batch-cap term (press)", "mc_cmd_arb_bank.sv:1903-1904",
+        "w_adapt_go: write-pressure / batch-cap term (press)", "mc_cmd_arb_bank.sv:2303-2304",
         "w_adapt_go = w_oth_live && (!w_cur_live || r_stalled || r_starved || "
-        "(!r_dir && r_drain) || (r_dir && !r_drain && w_dir_batch_done))   "
-        "[mapped here: press = (!r_dir && r_drain) || (r_dir && !r_drain && w_dir_batch_done)]",
-        [("r_dir", "r_dir: 0 = reads own the bus, 1 = writes", "mc_cmd_arb_bank.sv:2066"),
+        "(!r_dir && r_drain && !r_rd_turn) || (r_dir && !r_drain && w_dir_batch_done))   "
+        "[mapped here: press = (!r_dir && r_drain && !r_rd_turn) || (r_dir && !r_drain && w_dir_batch_done)]",
+        [("r_dir", "r_dir: 0 = reads own the bus, 1 = writes (r_dir <= w_dir_nxt)", "mc_cmd_arb_bank.sv:2570"),
          ("r_drain", "set when w_wr_depth >= dir_wr_hi_i (hi != 0), cleared when depth <= dir_wr_lo_i or hi == 0; "
-          "w_wr_depth = sum over banks of wr_head.vld + wr_head2.vld", "mc_cmd_arb_bank.sv:1891-1892, :1867"),
+          "w_wr_depth = sum over banks of wr_head.vld + wr_head2.vld", "mc_cmd_arb_bank.sv:2291-2292, :2239"),
          ("w_dir_batch_done", "w_dir_batch_done = r_batch_done (the write hold's batch cap reached, registered)",
-          "mc_cmd_arb_bank.sv:989")],
-        lambda d, dr, bd: ((not d) and dr) or (d and (not dr) and bd),
-        "Reads owning (r_dir = 0): write pressure alone lets the writes in (batch cap ignored). "
-        "Writes owning (r_dir = 1): pressure HOLDS them (drain style) and only the batch cap, with "
-        "no pressure left, lets the reads in. So the r_dir = 1, r_drain = 1 row is all 0. At the "
+          "mc_cmd_arb_bank.sv:1152"),
+         ("r_rd_turn", "set on a turn writes -> reads (else if (r_dir) with w_dir_nxt = 0); cleared by a read "
+          "column fire or any next direction of writes (memory-controllers ISSUE-20: the read turn stands "
+          "against the write drain until a read column has fired)",
+          "mc_cmd_arb_bank.sv:2262-2263")],
+        lambda d, dr, bd, rt: ((not d) and dr and (not rt)) or (d and (not dr) and bd),
+        "Reads owning (r_dir = 0): write pressure lets the writes in (batch cap ignored) -- but NOT "
+        "while r_rd_turn is set: a turn to reads stands until a read column fires (ISSUE-20), so the "
+        "r_dir = 0, r_drain = 1, r_rd_turn = 1 cells are 0. Writes owning (r_dir = 1): pressure HOLDS "
+        "them (drain style) and only the batch cap, with no pressure left, lets the reads in. So the "
+        "r_dir = 1, r_drain = 1 row is all 0, and r_rd_turn = 1 with r_dir = 1 is X (unreachable). At the "
         "reset values (wr_hi = 0) r_drain stays 0, so the term reduces to 'writes at their cap'.",
         relations=[
             ("r_drain does not depend on r_dir (the watermark compare runs in both directions).", None,
-             "mc_cmd_arb_bank.sv:1891-1892"),
+             "mc_cmd_arb_bank.sv:2291-2292"),
+            ("r_rd_turn = 1 implies r_dir = 0: it is set only at an edge where r_dir was 1 and w_dir_nxt "
+             "is 0 (r_dir <= w_dir_nxt), and every edge with w_dir_nxt = 1 clears it; both reset to 0.",
+             lambda d, dr, bd, rt: not (rt and d),
+             "mc_cmd_arb_bank.sv:2262-2263, :2570"),
+            ("r_rd_turn does not constrain r_drain or w_dir_batch_done (the watermark and the batch cap "
+             "run regardless of the turn flag).", None, "mc_cmd_arb_bank.sv:2262-2263"),
         ],
-        depends_only_on="press is three named terms of the RTL expression and nothing else; the "
+        depends_only_on="press is four named terms of the RTL expression and nothing else; the "
         "thresholds enter only through the r_drain flop and the batch cap only through r_batch_done.",
-        rtl_sop="!r_dir & r_drain | r_dir & !r_drain & w_dir_batch_done")
+        rtl_sop="!r_dir & r_drain & !r_rd_turn | r_dir & !r_drain & w_dir_batch_done")
 
     km.kmap(
         "w_xdir_ok", "mc_cmd_arb_bank.sv:1057-1059",

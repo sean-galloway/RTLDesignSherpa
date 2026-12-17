@@ -822,12 +822,11 @@ module mc_cmd_arb_bank
             end
         )
     end else begin : g_no_zq
-        `ALWAYS_FF_RST(aclk, aresetn,
-            if (`RST_ASSERTED(aresetn)) begin
-                r_zqcs_cnt <= '0;
-                r_zq_nz    <= 1'b0;
-            end
-        )
+        // No ZQ: both are constant 0, so tie them off. A reset-only
+        // ALWAYS_FF_RST (no else arm) does not elaborate in yosys-slang
+        // (memory-controllers BUG-014).
+        assign r_zqcs_cnt = '0;
+        assign r_zq_nz    = 1'b0;
     end endgenerate
 
     // ======================================================================
@@ -1610,7 +1609,14 @@ module mc_cmd_arb_bank
                        && !w_rank_busy && !w_rdret_gate;
     assign w_refpb_safe = bank_act_ready_i[RK0][refresh_bank_i] && !w_rank_busy && !w_rdret_gate
                        && !(r_actfire0 && (r_actfire0_bank == refresh_bank_i));
-    assign w_maint_safe = w_all_act_ready && !w_rfc_busy && !w_zq_busy && !maint_busy_i;
+    // maint_busy_i is NOT a term here (memory-controllers BUG-015): it blocks
+    // demand only, the FR-FCFS contract (mc_cmd_arb_frfcfs "demand-class
+    // block"). The maintenance requester is its source -- mc_lpddr2_dq_cal
+    // raises it from CAL_WAIT_GRANT32 on -- so gating the grant on it meant
+    // a DQ calibration was never granted and demand ACTs stayed blocked
+    // until software aborted it. Keeping two maintenance requesters apart is
+    // the training plane's job (its port ownership), not this core's.
+    assign w_maint_safe = w_all_act_ready && !w_rfc_busy && !w_zq_busy;
 
     logic        c_ovr_vld;
     dram_op_e    c_ovr_op;
@@ -1808,9 +1814,14 @@ module mc_cmd_arb_bank
     // simply re-arbitrated next cycle (no hold: the winner register loads
     // every cycle, so no fire-cone term sits on its load path)
     logic w_class_ok, w_timer_ok, w_blocked, w_dmd_ok;
-    // demand may fire: always, or (RESTART_QUIESCE) only once init is done
+    // demand may fire only once init is done, on every build (memory-
+    // controllers BUG-016; the FR-FCFS contract). It was
+    // `!w_rq_en || init_done_i`: with RESTART_QUIESCE off (pumice's and
+    // granite's default) a queued ACT / column / timeout PRE fired in the
+    // waits between init commands, at power-up and on a runtime restart.
+    // The quiesce knob now decides only whether open banks are closed first.
     logic w_dmd_en;
-    assign w_dmd_en = !w_rq_en || init_done_i;
+    assign w_dmd_en = init_done_i;
     always_comb begin
         w_class_ok = 1'b0;
         w_timer_ok = 1'b0;
@@ -1890,7 +1901,11 @@ module mc_cmd_arb_bank
                 OK_REF:   w_ovr_safe = w_ref_safe;
                 OK_REFPB: w_ovr_safe = bank_act_ready_i[RK0][w_ovr_bank] && !w_rank_busy && !w_rdret_gate
                                     && !(r_actfire0 && (r_actfire0_bank == w_ovr_bank));
-                default:  w_ovr_safe = w_maint_safe;   // ZQ / maintenance
+                OK_ZQ:    w_ovr_safe = w_maint_safe;
+                // a maintenance requester may withdraw (cal_abort) after the
+                // override was decided: fire only while it still asks
+                // (BUG-015 review; the combinational override reads it live)
+                default:  w_ovr_safe = w_maint_safe && maint_req_i;
             endcase
     end
 

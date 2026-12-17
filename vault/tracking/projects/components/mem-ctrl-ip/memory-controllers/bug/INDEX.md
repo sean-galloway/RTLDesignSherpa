@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-015** — never recycle a number, even when its item closed.
+**Next ID: BUG-019** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,7 +14,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 5 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 9 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -22,6 +22,15 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **BUG-018** -- non-quiescing runtime restart with rows open loses writes: init's PRE-all
+  does not clear the bank image. [open/BUG-018.md](open/BUG-018.md).
+- **BUG-017** -- `CAL_CTRL.cal_start` / `cal_abort` wired from `swmod`: any write to
+  byte 0 starts and aborts DQ calibration (pumice, granite). [open/BUG-017.md](open/BUG-017.md).
+- **BUG-016** -- `mc_cmd_arb_bank`: demand fires while `init_done` is low unless
+  RESTART_QUIESCE is on (`w_dmd_en`); FR-FCFS never allowed it. [open/BUG-016.md](open/BUG-016.md).
+- **BUG-015** -- `mc_cmd_arb_bank` gates the maintenance grant on `maint_busy_i`:
+  LPDDR2 DQ calibration is never granted on BANK_PICK and demand ACTs block
+  until abort (`HAS_LPDDR2` 1 builds; boards unaffected). [open/BUG-015.md](open/BUG-015.md).
 - **BUG-014** -- `mc_cmd_arb_bank` `g_no_zq`: reset-only `ALWAYS_FF_RST` (no else) will not
   elaborate in yosys-slang; tie the two constant regs off. [open/BUG-014.md](open/BUG-014.md).
 - **BUG-011** -- `mc_cmd_arb_bank` `r_rslot_reg`: 16 Synth 8-7137 in the pumice

@@ -655,7 +655,7 @@ when DFI_RATE &lt; the field width.</p>
 |-----|----------|------|-----|----|
 | 2:0 | rd_phase |  rw  | 0x0 |  — |
 | 6:4 | wr_phase |  rw  | 0x0 |  — |
-| 8:7 |gear_ratio|   r  | 0x2 |  — |
+| 8:7 |gear_ratio|   r  |  —  |  — |
 | 12:9|    bl    |  rw  | 0x8 |  — |
 |15:13| row_phase|  rw  | 0x0 |  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
@@ -670,7 +670,7 @@ when DFI_RATE &lt; the field width.</p>
 
 #### gear_ratio field
 
-<p>gear_ratio = log2(active DFI_RATE). Read-only in granite at log2(GRANITE_DFI_MHZ/GRANITE_ACLK_MHZ) = log2(300/75) = 2; the product frequency plan is the single source of truth.</p>
+<p>gear_ratio = log2(DFI_RATE), read-only: the build's DFI gear (granite_top_geared GEAR_RATIO), which the DFI plane runs. The Nexys A7 board build (DFI_RATE 4) reads 2; the DV default (DFI_RATE 2) reads 1.</p>
 
 #### bl field
 
@@ -757,7 +757,7 @@ request. All hw-readable so they drive the controller core.</p>
 | 9:8 |access_pref|  rw  | 0x0 |  — |
 |  10 |  RSVD_10  |   r  | 0x0 |  — |
 |  11 |   qos_en  |  rw  | 0x0 |  — |
-|  12 | dual_issue|  rw  | 0x0 |  — |
+|  12 | dual_issue|  rw  | 0x1 |  — |
 |15:13| RSVD_15_13|   r  | 0x0 |  — |
 |23:16| age_thresh|  rw  | 0x0 |  — |
 |  24 |  dir_mode |  rw  | 0x0 |  — |
@@ -793,7 +793,7 @@ request. All hw-readable so they drive the controller core.</p>
 
 #### dual_issue field
 
-<p>Dual issue (memory-controllers MC-014): a ready demand ACT or PRE to another bank rides the same DFI word as a column (on DFI_PHASE.row_phase) instead of taking a command slot of its own; a row command that can ride the lane no longer takes a column's slot (one whose bank has columns pending still does). Takes effect only on a DUAL_ISSUE build, on DDR2, with row_phase different from rd_phase and wr_phase and one column command per DFI word. Filed from the 2026-11-12 sim: the single slot per MC cycle is the measured ceiling on the bank-parallel miss families (97 percent occupancy, an ACT every 9 cycles).</p>
+<p>Dual issue (memory-controllers MC-014): a ready demand ACT or PRE to another bank rides the same DFI word as a column (on DFI_PHASE.row_phase) instead of taking a command slot of its own; a row command that can ride the lane no longer takes a column's slot (one whose bank has columns pending still does). Takes effect only on a DUAL_ISSUE build, on DDR2, with row_phase different from rd_phase and wr_phase and one column command per DFI word. Filed from the 2026-11-12 sim: the single slot per MC cycle is the measured ceiling on the bank-parallel miss families (97 percent occupancy, an ACT every 9 cycles). Resets ON (the recommended setting; CSR reset ruling 2026-12-17): with DFI_PHASE.row_phase at its reset (equal to the column phases) the lane stays inert until row_phase is moved off them.</p>
 
 #### RSVD_15_13 field
 
@@ -984,11 +984,11 @@ from 2026-10-30 (best of 64/128/255 on the FIFO store).</p>
 
 #### cal_start field
 
-<p>Write 1 to start a DQ-cal sequence (self-clearing command)</p>
+<p>DQ-cal start command. Write 1 to start one DQ-cal sequence (ignored while one is running); writing 0 does nothing. Single pulse: the calibrator sees the field's value for the one cycle after the write, and it reads back 0. Only the value written acts, so a write of CAL_CTRL that changes only the ZQ enables (cal_start 0) starts nothing (memory-controllers BUG-017).</p>
 
 #### cal_abort field
 
-<p>Write 1 to abort the current DQ-cal sequence</p>
+<p>DQ-cal abort command. Write 1 to abort the running DQ-cal sequence (cal_done / cal_err keep their values); writing 0 does nothing. Single pulse, reads back 0, as cal_start (memory-controllers BUG-017).</p>
 
 #### RSVD_15_6 field
 

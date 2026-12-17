@@ -116,6 +116,9 @@ package granite_pkg;
     // direction's row, and keeps the bus while it has a queued head for up to
     // DIR_HOLD_IDLE idle cycles, instead of turning the bus round every row
     // in a mixed load (granite TASK-003, 2026-11-01).
+    // UNUSED since MC-045: nothing reads these two (granite_core no longer
+    // passes them to the scheduler plane). Kept so the package is unchanged;
+    // removal is a candidate for a package clean-up, not done here.
     parameter bit GRANITE_SCHED_DIR_OWNS_ROWS = 1'b1;
     parameter int GRANITE_SCHED_DIR_HOLD_IDLE = 8;
     // Read-priority direction register (mc_cmd_arb_bank HAS_RD_PRIO,

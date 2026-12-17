@@ -5,8 +5,9 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: mc_xddr2_entry_store
-// Purpose: N-deep in-order entry store for the storage-less v2 product SKU
-//          (granite).  Allocates read and write descriptors in FIFO order and
+// Purpose: N-deep in-order entry store for the storage-less product SKU
+//          (gabbro, STORE_BACKEND 0; granite used it until MC-045 moved it to
+//          the record store).  Allocates read and write descriptors in FIFO order and
 //          presents the scheduler with N-wide schedulable-entry vectors plus
 //          the age-order matrix it expects.  Read tickets are forwarded to the
 //          return ring at issue time; write descriptors are freed when their

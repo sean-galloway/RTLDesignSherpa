@@ -7,8 +7,8 @@
 // Module: mc_rec_wr_intake
 // Purpose: The write intake of the record store (memory-controllers MC-043,
 //          common-ip/docs/mc_record_store.md sections 1, 2 and 3). It takes the
-//          WHOLE host AW -- no splitter in front; mc_axi4_narrow_pack ahead of
-//          it as before -- and emits one RECORD per page chunk the AW touches,
+//          WHOLE host AW -- no splitter and no narrow pack in front (the
+//          record plane builds none) -- and emits one RECORD per page chunk the AW touches,
 //          the host's W beats (unpadded, AW order), and one B per AW.
 //
 // Structure:
@@ -39,7 +39,8 @@
 // Kept from the per-burst path (section 2.2): every legal AxLEN works, AxLEN 0
 // included (skip / keep tell the store which beats of the first / last burst
 // to pad with zero strobes); sub-beat starts align down to the beat with WSTRB
-// carrying the bytes; narrow INCR arrives packed. SLVERR only for FIXED / WRAP
+// carrying the bytes. AxSIZE is ignored: a narrow INCR is treated as full
+// width (open MC-043 point; NARROW_EN must be 0). SLVERR only for FIXED / WRAP
 // (Q9).
 //
 // FSM-free: a remainder-valid bit, a W beat counter, two error flags.

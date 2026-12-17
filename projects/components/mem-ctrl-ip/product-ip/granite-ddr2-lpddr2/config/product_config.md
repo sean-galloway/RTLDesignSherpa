@@ -9,7 +9,9 @@ common stack, not a new RTL tree — the plane selection itself is
 
 Status: **first build in progress 2026-10-11** — storage plane dissolved into
 a storage-lite `mc_xddr2_entry_store`, refresh option set reduced, and the
-real `granite_core.sv` top composed. No values below are committed silicon;
+real `granite_core.sv` top composed. Since MC-045 (2026-12-15) the storage is
+the record store (`mc_axi4_rec_plane`, below); the entry store and the
+per-bank FIFO store are no longer built. No values below are committed silicon;
 anything marked TBD is decided at bring-up.
 
 ## Plane selection
@@ -20,13 +22,13 @@ anything marked TBD is decided at bring-up.
 | `mc_init_plane` | JEDEC init sequencing, mode-register shadow + CL/CWL/BL decode, DFI PHY init handshake, `init_state_o` telemetry. Common to both xDDR2 rocks; identical instantiation in pumice. |
 | `mc_scheduler_plane` | BANK_PICK on the record store (pumice_core's record configuration: `REC_LOCK`, `HEAD_EXACT`, the MC-037 streak cap, the adaptive direction switch `DIR_ADAPT`), external-init mode (`HAS_INIT_SEQUENCER=0`, `HAS_MODE_REGISTER=0`): init commands arrive from `mc_init_plane` through the external-init port. Common v2 children: `mc_xddr2_refresh_ctrl` (reduced option set), `mc_page_policy`. Command history checker omitted in this SKU. |
 | `mc_training_plane` | Shell composing the common LPDDR2 clients: `mc_lpddr2_zq_ctrl`, `mc_lpddr2_dq_cal`. DDR2 has no ZQ/DQ-cal maintenance requirement. |
-| `mc_storage_plane` | **Absent** — replaced by `mc_xddr2_entry_store` above. |
+| `mc_storage_plane` | **Absent** — the record store in `mc_axi4_rec_plane` above holds the entries (`mc_xddr2_entry_store` until MC-045). |
 | `mc_ras_plane` | **Absent** — true bypass: no transform pair instantiated, no scrub; only the reserved CSR decode. Omission, not a parameter. |
 | `mc_dfi_2p1_plane` | Full — command / write / read pipelines + aclk↔dfi_clk CDC, encoding via `mc_xddr2_cmd_formatter`. |
 
-Never-omitted check (ch5.2): entry store present (`mc_xddr2_entry_store`,
-one entry per direction), write-data staging present
-(`GRANITE_WR_DATA_BUF_WORDS = 16`, SKU minimum, never zero), aclk↔dfi_clk
+Never-omitted check (ch5.2): entry store present (the record store's CAMs,
+`NUM_ENTRIES` = 16 records per direction), write-data staging present
+(`N_SRAM_SLOTS` = 16 write-data burst slots, never zero), aclk↔dfi_clk
 CDC present (in the DFI plane), maintenance request/grant present (training
 plane). A product that cannot refresh correctly is not a smaller product, it
 is a broken one.
@@ -50,8 +52,10 @@ Pumice (research reference) keeps all options at their default 1.
 ## Parameters / knobs
 
 **Pool depth** (`NUM_ENTRIES`, default `GRANITE_SEAM_N` = 16; board builds
-override with `GRANITE_NUM_ENTRIES`; `BANK_FIFO_DEPTH` 0 follows it). Measured
-at 75 MHz on the Nexys A7, 2026-12-01: depth 8 saves 931 LUT / 673 FF
+override with `GRANITE_NUM_ENTRIES`). Since MC-045 this is the record store's
+records per direction. The measurement that follows predates MC-045: it was
+taken on the per-bank FIFO store (`BANK_FIFO_DEPTH` 0 followed the depth then).
+Measured at 75 MHz on the Nexys A7, 2026-12-01: depth 8 saves 931 LUT / 673 FF
 (controller 7,206 -> 6,275, 13 %; the queue store is all of it) and gains
 0.2 ns of slack, for about 3-4 % on the broad `every` sweep, 4 % on writes
 from four or more threads, 9-13 % on the window mixes and up to 40 % on
@@ -60,7 +64,10 @@ traffic are unchanged. Every cell:
 `fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/granite_depth8_vs16_2026-12-01.md`.
 
 Committed in `granite_pkg.sv`: `GRANITE_SEAM_N`, `GRANITE_ENTRY_STORE_DEPTH`,
-`GRANITE_WR_DATA_BUF_WORDS`, `GRANITE_ACLK_MHZ`, `GRANITE_DFI_MHZ`.
+`GRANITE_WR_DATA_BUF_WORDS`, `GRANITE_ACLK_MHZ`, `GRANITE_DFI_MHZ`. Of these
+only `GRANITE_SEAM_N` is read by the RTL today; the entry-store and
+write-buffer depths went with the entry store (MC-045), and the two clock
+constants are recorded values, not read.
 **Every timer CSR is an mc_clk cycle count derived from the
 frequency plan — a frequency change invalidates the whole set** (common HAS
 frequency warning). Granite A7 plan: 75 MHz sys / 300 MT/s DDR2-300, with

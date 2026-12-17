@@ -61,13 +61,14 @@
 //              a WRA's auto-precharge) while the record's hit is 0 -> conflict
 //          The record is the bank's read-head record, except in the cycle after
 //          a read column on that bank: a lagged store (HEAD_LAG 1, every store
-//          but pumice's exact head-record build) still shows the popped head
+//          but the record store's exact head records, pumice and granite)
+//          still shows the popped head
 //          then, and the pick core decodes the 2nd record (its pop shadow), so
 //          this block reads rd_head2_i for that bank in that cycle too.
 //          One "classified" bit PER STORE SLOT (r_done): a row command sets the
 //          head's slot, the slot's column clears it and counts a hit only if it
 //          was clear. Per slot, not per bank, because a row-hit lookup lane
-//          (pumice's CAM_LOOKUP) may issue a read past the head: the head's
+//          (CAM_LOOKUP on a CAM store) may issue a read past the head: the head's
 //          classification stays with the head. hit + empty + conflict = cmd_rd
 //          exactly whenever, at both snaps, no read is part-way (classified,
 //          not yet issued) and the release FIFO is empty (hits count at the
@@ -95,9 +96,10 @@
 //          first R handshake. The sum does not care which read a first beat
 //          belongs to, so R need not be in AR order; it needs only that a
 //          burst's first beat is recognisable: R_PER_ID = 0 assumes bursts do
-//          not interleave on R (the AR-order return ring: granite, gabbro);
-//          R_PER_ID = 1 tracks a mid-burst bit per AXI id (mc_rd_return_ring_id,
-//          pumice: bursts of different ids interleave, one id's do not).
+//          not interleave on R (the AR-order return ring: gabbro);
+//          R_PER_ID = 1 tracks a mid-burst bit per AXI id (the record store's
+//          return FIFO, pumice and granite since MC-045: bursts of different
+//          ids interleave, one id's do not).
 //
 // Parameters:
 //   NUM_BANKS    banks (rank 0), 2..16
@@ -107,7 +109,7 @@
 //   AXI_ID_WIDTH AXI id width (R_PER_ID tracking)
 //   R_PER_ID     0 = R bursts never interleave; 1 = interleave across ids
 //   ROW_CLASS_EN 1 = the row-outcome counters; 0 = they read 0 (a core with
-//                no BANK_PICK head records: pumice's per-entry FR-FCFS)
+//                no BANK_PICK head records: the per-entry FR-FCFS core)
 //   HEAD_LAG     1 = the records lag the store by a cycle (the pick core's pop
 //                shadow); 0 = exact records (mc_bank_head_records HEAD_EXACT)
 //   CNT_W        width of the plain counters, 16..32

@@ -41,6 +41,14 @@ package granite_csr_pkg;
     } granite_csr__STATUS__in_t;
 
     typedef struct {
+        logic [1:0] next;
+    } granite_csr__DFI_PHASE__gear_ratio__in_t;
+
+    typedef struct {
+        granite_csr__DFI_PHASE__gear_ratio__in_t gear_ratio;
+    } granite_csr__DFI_PHASE__in_t;
+
+    typedef struct {
         logic [31:0] next;
     } granite_csr__CAL_MRR32_DATA__VAL__VAL__in_t;
 
@@ -314,6 +322,7 @@ package granite_csr_pkg;
 
     typedef struct {
         granite_csr__STATUS__in_t STATUS;
+        granite_csr__DFI_PHASE__in_t DFI_PHASE;
         granite_csr__CAL_MRR32_DATA__in_t CAL_MRR32_DATA[4];
         granite_csr__CAL_MRR40_DATA__in_t CAL_MRR40_DATA[4];
         granite_csr__CAL_STATUS__in_t CAL_STATUS;
@@ -715,12 +724,10 @@ package granite_csr_pkg;
 
     typedef struct {
         logic value;
-        logic swmod;
     } granite_csr__CAL_CTRL__cal_start__out_t;
 
     typedef struct {
         logic value;
-        logic swmod;
     } granite_csr__CAL_CTRL__cal_abort__out_t;
 
     typedef struct {

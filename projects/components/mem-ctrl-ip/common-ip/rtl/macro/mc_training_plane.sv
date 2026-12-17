@@ -202,12 +202,58 @@ module mc_training_plane
     endgenerate
 
     //=========================================================================
+    // Port ownership: the two requesters never overlap (memory-controllers
+    // BUG-015).
+    //
+    // The scheduler's maintenance grant no longer waits for cal_busy_o (the
+    // DQ calibration is itself the source of it, so it was never granted).
+    // That wait was also what kept the two requesters apart, so the plane
+    // does it here, at the source:
+    //   - a ZQ request may take the port only outside a DQ calibration
+    //     (w_lp_busy: CAL_WAIT_GRANT32 .. the MR40 readout);
+    //   - a DQ-calibration MRR may take the port only outside the ZQ hold
+    //     (zq_busy_o: tZQCS / tZQCL after the ZQ MRW);
+    //   - ZQ keeps its priority when both are free.
+    // The owner is a register and only the owner's request is presented, so
+    // the request and its payload cannot change under the scheduler's
+    // one-cycle-early override decision (MC-043 REC_LOCK). The owner is
+    // released by its grant (or when its request drops, a cal_abort), and no
+    // new owner is taken in the cycle after: mc_lpddr2_zq_ctrl's request and
+    // busy are registered, so for that one cycle its request is still high
+    // and zq_busy_o not yet up.
+    //=========================================================================
+    logic r_own_zq, r_own_lp, r_own_hold;
+    logic w_zq_req_own, w_lp_req_own;
+    assign w_zq_req_own = w_zq_req && r_own_zq;
+    assign w_lp_req_own = w_lp_req && r_own_lp;
+    `ALWAYS_FF_RST(mc_clk, mc_rst_n,
+        if (`RST_ASSERTED(mc_rst_n)) begin
+            r_own_zq   <= 1'b0;
+            r_own_lp   <= 1'b0;
+            r_own_hold <= 1'b0;
+        end else if (r_own_zq || r_own_lp) begin
+            if ((r_own_zq && (w_zq_grant || !w_zq_req))
+                    || (r_own_lp && (w_lp_grant || !w_lp_req))) begin
+                r_own_zq   <= 1'b0;
+                r_own_lp   <= 1'b0;
+                r_own_hold <= 1'b1;
+            end
+        end else begin
+            r_own_hold <= 1'b0;
+            if (!r_own_hold) begin
+                r_own_zq <= w_zq_req && !w_lp_busy;
+                r_own_lp <= !(w_zq_req && !w_lp_busy) && w_lp_req && !zq_busy_o;
+            end
+        end
+    )
+
+    //=========================================================================
     // Slot assignment: ZQ = slot 0, lp_cal = slot 1.
     // ZQ is periodic maintenance; lp_cal is a firmware-initiated one-shot.
     //=========================================================================
     generate
         if (NUM_SLOTS == 2) begin : g_slots_2
-            assign w_slot_req  = {w_lp_req,  w_zq_req};
+            assign w_slot_req  = {w_lp_req_own, w_zq_req_own};
             assign w_slot_op   = {OP_MRS,    w_zq_op};
             assign w_slot_bank = {BKW'(w_lp_bank), BKW'(w_zq_bank)};
             assign w_slot_row  = {ROW_WIDTH'(w_lp_row),  ROW_WIDTH'(w_zq_row)};
@@ -219,7 +265,7 @@ module mc_training_plane
         end else begin : g_slots_n
             // Generic slot mapping: assign live clients to the lowest slots.
             for (genvar s = 0; s < NUM_SLOTS; s++) begin : g_map
-                assign w_slot_req[s]  = (s == 0) ? w_zq_req  : w_lp_req;
+                assign w_slot_req[s]  = (s == 0) ? w_zq_req_own : w_lp_req_own;
                 assign w_slot_op[s]   = (s == 0) ? w_zq_op   : OP_MRS;
                 assign w_slot_bank[s] = (s == 0) ? BKW'(w_zq_bank) : BKW'(w_lp_bank);
                 assign w_slot_row[s]  = (s == 0) ? ROW_WIDTH'(w_zq_row)  : ROW_WIDTH'(w_lp_row);

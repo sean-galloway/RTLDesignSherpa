@@ -216,7 +216,7 @@ package mc_common_pkg;
     // and built only where the CAM_LOOKUP bit mask (one bit per kind) asks.
     // A new kind = a new index here, its formation in mc_bank_head_records
     // and its consumer in mc_cmd_arb_bank; the ports and every other path of
-    // the planes stay as they are. A store that is not a CAM (granite's
+    // the planes stay as they are. A store that is not a CAM (gabbro's
     // mc_bank_fifo_store) cannot answer and $errors on a non-zero mask.
     //   MC_LU_ROW_HIT : the bank's OLDEST candidate on the bank's open row
     //                   (the registered row image). The pick core takes it

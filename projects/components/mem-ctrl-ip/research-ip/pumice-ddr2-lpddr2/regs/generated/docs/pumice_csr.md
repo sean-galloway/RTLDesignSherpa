@@ -155,7 +155,7 @@ Don't override. Generated from: $root
 
 #### init_start field
 
-<p>Write 1 to start init</p>
+<p>Not wired in pumice: pumice_top does not read this field (init runs from reset; a re-init is init_force_restart). Stores the written value only.</p>
 
 #### init_force_restart field
 
@@ -200,7 +200,7 @@ at once: restart only an idle, precharged controller.</p>
 
 #### soft_reset field
 
-<p>Write 1 to assert internal soft reset (self-clearing)</p>
+<p>Not wired in pumice: pumice_top does not read this field, so a write resets nothing. Stores the written value (not self-clearing).</p>
 
 ### STATUS register
 
@@ -557,7 +557,7 @@ pulse CTRL.init_force_restart.</p>
 - Base Offset: 0x40
 - Size: 0x4
 
-<p>RETIRED 2026-09-09. lookahead_active / force_inorder / age_max_runtime / txn_queue_high_water / lookahead_max_obs belonged to the pre-rearchitecture scheduler; nothing has consumed them since the CAM+arbiter scheduler (pumice_scheduler_plane) landed, so a write here was a silent no-op. Scheduling is SCHED_POLICY (order_mode selects in_order / age_threshold; FR-FCFS is the default and reorders across the whole CAM, so there is no lookahead window to size). The address is kept so the map does not shift.</p>
+<p>RETIRED 2026-09-09. lookahead_active / force_inorder / age_max_runtime / txn_queue_high_water / lookahead_max_obs belonged to the pre-rearchitecture scheduler; nothing has consumed them since the CAM+arbiter scheduler (pumice_scheduler_plane) landed, so a write here was a silent no-op. Scheduling is the BANK_PICK core on the record store (pumice's only core since MC-043), so there is no lookahead window to size. The address is kept so the map does not shift.</p>
 
 |Bits|Identifier|Access|Reset|Name|
 |----|----------|------|-----|----|
@@ -775,7 +775,7 @@ when DFI_RATE &lt; the field width.</p>
 |-----|----------|------|-----|----|
 | 2:0 | rd_phase |  rw  | 0x0 |  — |
 | 6:4 | wr_phase |  rw  | 0x0 |  — |
-| 8:7 |gear_ratio|  rw  | 0x2 |  — |
+| 8:7 |gear_ratio|   r  |  —  |  — |
 | 12:9|    bl    |  rw  | 0x8 |  — |
 |15:13| row_phase|  rw  | 0x0 |  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
@@ -790,7 +790,7 @@ when DFI_RATE &lt; the field width.</p>
 
 #### gear_ratio field
 
-<p>gear_ratio = log2(active DFI_RATE)</p>
+<p>gear_ratio = log2(DFI_RATE), read-only: the build's DFI gear (pumice_top DFI_RATE), which the DFI plane runs at. Must equal the PHY's nphases (Nexys A7 a7ddrphy: 4, reads 2). Writes are ignored.</p>
 
 #### bl field
 
@@ -866,7 +866,7 @@ request. All hw-readable so they drive the controller core.</p>
 - Base Offset: 0x68
 - Size: 0x4
 
-<p>Axis 1 (Rixner FR-FCFS variants). All fields 0 = build default.</p>
+<p>Axis 1 (Rixner FR-FCFS variants). All fields 0 = build default. On pumice (BANK_PICK only since MC-043) order_mode, prio_sub, row_sel, col_sel, access_pref and qos_en feed only the retired FR-FCFS core and are inert; dual_issue, fast_rd_release and fast_rearm_span are live.</p>
 
 | Bits|   Identifier  |Access|Reset|Name|
 |-----|---------------|------|-----|----|
@@ -877,7 +877,7 @@ request. All hw-readable so they drive the controller core.</p>
 | 9:8 |  access_pref  |  rw  | 0x0 |  — |
 |  10 |    RSVD_10    |   r  | 0x0 |  — |
 |  11 |     qos_en    |  rw  | 0x0 |  — |
-|  12 |   dual_issue  |  rw  | 0x0 |  — |
+|  12 |   dual_issue  |  rw  | 0x1 |  — |
 |  13 |fast_rd_release|  rw  | 0x1 |  — |
 |  14 |fast_rearm_span|  rw  | 0x1 |  — |
 |  15 |    RSVD_15    |   r  | 0x0 |  — |
@@ -902,11 +902,11 @@ request. All hw-readable so they drive the controller core.</p>
 
 #### access_pref field
 
-<p>Address-arbiter class preference. 0=default: BANK PREPARATION -- the classes alternate as mc_cmd_arb_bank's do (after a column a ready row command takes the slot: an ACT to an idle bank, the demand PRE of a drained one; after a row command, columns; with one class pending the other falls through), so the next bank's ACT rides inside the current column run and tRCD is hidden. TASK-045, 2026-10-23: the research core's col_major_interleaved went 383 -&gt; 455 MB/s one thread, 469 -&gt; 502 eight threads (FR-FCFS core, perf proxy). 1=column_first: the pre-TASK-045 default, every row command behind the column stream (identical to 0 at tCCD &gt;= 2, where the ACT already lands in the column's dead time). 2=row_first, 3=precharge_first: fixed class orders (TASK-002). FR-FCFS core only; BANK_PICK ignores the field.</p>
+<p>Address-arbiter class preference. 0=default: BANK PREPARATION -- the classes alternate as mc_cmd_arb_bank's do (after a column a ready row command takes the slot: an ACT to an idle bank, the demand PRE of a drained one; after a row command, columns; with one class pending the other falls through), so the next bank's ACT rides inside the current column run and tRCD is hidden. TASK-045, 2026-10-23: the research core's col_major_interleaved went 383 -&gt; 455 MB/s one thread, 469 -&gt; 502 eight threads (FR-FCFS core, perf proxy). 1=column_first: the pre-TASK-045 default, every row command behind the column stream (identical to 0 at tCCD &gt;= 2, where the ACT already lands in the column's dead time). 2=row_first, 3=precharge_first: fixed class orders (TASK-002). FR-FCFS core only; BANK_PICK ignores the field, so it is inert on pumice (BANK_PICK only since MC-043).</p>
 
 #### RSVD_10 field
 
-<p>Reserved (was auto_precharge_en, never consumed: auto-precharge is driven by PAGE_POLICY_CFG.policy_mode -- static_close and the modes 5..7 predictors)</p>
+<p>Reserved (was auto_precharge_en, never consumed: auto-precharge is driven by PAGE_POLICY_CFG.policy_mode -- static_close, and mode 4 drain_timeout's conflict close)</p>
 
 #### qos_en field
 
@@ -914,7 +914,7 @@ request. All hw-readable so they drive the controller core.</p>
 
 #### dual_issue field
 
-<p>TASK-047 dual issue: a ready demand ACT or PRE rides the same DFI word as a column (on DFI_PHASE.row_phase) instead of taking a command slot of its own; under the default access_pref a row command that can ride the lane no longer takes a column's slot (one whose bank a column candidate holds still does). Takes effect only on a DUAL_ISSUE build, on DDR2, with row_phase different from rd_phase and wr_phase and one column command per DFI word. FR-FCFS core only.</p>
+<p>TASK-047 dual issue: a ready demand ACT or PRE rides the same DFI word as a column (on DFI_PHASE.row_phase) instead of taking a command slot of its own; under the default access_pref a row command that can ride the lane no longer takes a column's slot (one whose bank a column candidate holds still does). Takes effect only on a DUAL_ISSUE build, on DDR2, with row_phase different from rd_phase and wr_phase and one column command per DFI word. Read by the BANK_PICK core's row lane (mc_cmd_arb_bank DUAL_ISSUE), pumice's only core since MC-043. Resets ON (the recommended setting since TASK-047; CSR reset ruling 2026-12-17): with DFI_PHASE.row_phase at its reset (equal to the column phases) the lane stays inert until row_phase is moved off them.</p>
 
 #### fast_rd_release field
 
@@ -1012,7 +1012,7 @@ further amortisation while costing read forward progress.</p>
 
 #### policy_mode field
 
-<p>0=build default, 1=static_open, 2=static_close, 3=fixed_open. 4/5 RETIRED 2026-09-27 (were adapt_time/adapt_access) and 6/7 RETIRED 2026-09-26 (were rbl_static/rbl_dyn) -- a write of 4..7 falls through to the build default. RESET IS 0. Mode 3 (fixed_open) is the RECOMMENDED default; since 2026-10-23 its reset companion tr_init is 0 (no idle timer -- the armed close-on-drain carries the row walk, see PAGE_TIMEOUT_CFG). The 2026-09-27 board result below was measured with tr_init 2 and before close-on-drain existed: strictly dominant over open page on the board across every scenario -- +41.2% col_major_interleaved, +8.6..11.6% col_major, and EXACTLY flat on incremental/row_major, with no scenario regressing. The win is the background precharge gated on bank idle (timeout_pre_req_o), not a predictor. Mode 4 was measured to BE fixed_open(tr_min): moving only tr_min moved the result onto the matching fixed point every time, because its mistake counter is dominated by the held-too-long case so TR decayed to the floor and stayed. Mode 5 drove auto-precharge, which costs 4.9x the activations of a background precharge and double the read latency, and AP commits at the column op before it is known whether more same-row requests are coming -- it fights the FR-FCFS reordering that justifies this design. See TASK-013 and TASK-014.</p>
+<p>0=build default, 1=static_open, 2=static_close, 3=fixed_open, 4=drain_timeout (live since 2026-10-30, mc_page_policy MODE_DRAIN_TIMEOUT: the idle timeout plus an auto-precharge on a known conflict, and on a drained queue only where the bank's history arms it). 5 RETIRED 2026-09-27 (was adapt_access; 4 was adapt_time until then, now reused) and 6/7 RETIRED 2026-09-26 (were rbl_static/rbl_dyn) -- a write of 5..7 falls through to the build default. RESET IS 3 (fixed_open). Mode 3 (fixed_open) is the RECOMMENDED default; since 2026-10-23 its reset companion tr_init is 0 (no idle timer -- the armed close-on-drain carries the row walk, see PAGE_TIMEOUT_CFG). The 2026-09-27 board result below was measured with tr_init 2 and before close-on-drain existed: strictly dominant over open page on the board across every scenario -- +41.2% col_major_interleaved, +8.6..11.6% col_major, and EXACTLY flat on incremental/row_major, with no scenario regressing. The win is the background precharge gated on bank idle (timeout_pre_req_o), not a predictor. The retired adapt_time (the old mode 4) was measured to BE fixed_open(tr_min): moving only tr_min moved the result onto the matching fixed point every time, because its mistake counter is dominated by the held-too-long case so TR decayed to the floor and stayed. Mode 5 drove auto-precharge, which costs 4.9x the activations of a background precharge and double the read latency, and AP commits at the column op before it is known whether more same-row requests are coming -- it fights the FR-FCFS reordering that justifies this design. See TASK-013 and TASK-014.</p>
 
 #### RSVD_3 field
 
@@ -1511,11 +1511,11 @@ timeout precharge before its column command issues, and reopened
 
 #### cal_start field
 
-<p>Write 1 to start a DQ-cal sequence (self-clearing command)</p>
+<p>DQ-cal start command. Write 1 to start one DQ-cal sequence (ignored while one is running); writing 0 does nothing. Single pulse: the calibrator sees the field's value for the one cycle after the write, and it reads back 0. Only the value written acts, so a write of CAL_CTRL that changes only the ZQ enables (cal_start 0) starts nothing (memory-controllers BUG-017).</p>
 
 #### cal_abort field
 
-<p>Write 1 to abort the current DQ-cal sequence</p>
+<p>DQ-cal abort command. Write 1 to abort the running DQ-cal sequence (cal_done / cal_err keep their values); writing 0 does nothing. Single pulse, reads back 0, as cal_start (memory-controllers BUG-017).</p>
 
 #### RSVD_15_6 field
 
@@ -2226,7 +2226,8 @@ the AWs that joined an aggregation entry.</p>
 
 <p>TASK-060. Reads COMBINED into an older unissued read of the same
 {bank,row,col} in the rd CAM (one DRAM burst, returned twice through
-the return ring, each read framed to its own AxLEN). Free-running;
+the pre-record-store return ring, each read framed to its own AxLEN;
+not built on the record store). Free-running;
 read as a delta around a run. With PAGE_STATS_HIT (column ops) the
 aggregation ratio is (host reads - merges) / host reads per column
 op. 0 when RD_MERGE_EN = 0. Under the record store with the MC-044
@@ -2938,7 +2939,10 @@ to a busy monitor bus. Both wrap / saturate; read as a delta.</p>
 - Size: 0x4
 
 <p>Write 1 to snap: every live counter is copied to its PERF_*
-shadow and restarted from zero in the same cycle.</p>
+shadow and restarted in the same cycle -- from THAT cycle's
+increment, not from zero, so no event is lost across the snap
+(the row-outcome counters take a two-cycle-delayed snap; see
+mc_perf_counters).</p>
 
 |Bits|Identifier|Access|Reset|Name|
 |----|----------|------|-----|----|

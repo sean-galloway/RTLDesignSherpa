@@ -196,12 +196,18 @@ module formal_cmd_arb_bank_dual #(
     // records and timers are anything. Every assertion is on the current
     // cycle's signals (k-induction closes at the register depth).
     localparam [4:0] OP_PRE = 5'h06;
+    // No demand while init_done is low, on EVERY build (memory-controllers
+    // BUG-016): with RESTART_QUIESCE 0 demand used to be enabled during init.
+    // Checked by every task of this harness that leaves init_done free
+    // (dual, dual_mc034, drain_armed, restart).
+    always @(posedge clk) if (rst_n && !init_done) begin
+        // no demand command: no ACT / column event, no timeout PRE, no
+        // row-lane command
+        a_init_no_dmd: assert (!(evt_act || evt_rd || evt_wr || evt_ap
+                                 || cmd_timeout_pre || lane_fire));
+    end
     generate if (RESTART_QUIESCE) begin : g_restart_prop
         always @(posedge clk) if (rst_n && !init_done) begin
-            // no demand command: no ACT / column event, no timeout PRE, no
-            // row-lane command
-            a_rq_no_dmd:  assert (!(evt_act || evt_rd || evt_wr || evt_ap
-                                    || cmd_timeout_pre || lane_fire));
             // what fires is the init sequencer's command, or a PRE into a
             // bank whose LIVE pre-ready gate is open (tRAS / tRTP / tWR met)
             a_rq_only:    assert (!cmd_valid || init_cmd_valid

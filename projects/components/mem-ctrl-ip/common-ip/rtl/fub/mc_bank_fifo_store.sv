@@ -5,7 +5,9 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: mc_bank_fifo_store
-// Purpose: Per-bank FIFO storage backend for the product SKU (granite); the
+// Purpose: Per-bank FIFO storage backend for the DDR3 product SKU (gabbro,
+//          STORE_BACKEND 1; granite used it until MC-045 moved it to the
+//          record store); the
 //          recovery plan's section 2.4 "FIFO backend", Phase 4.
 //
 //          Same ports and the same data path as mc_xddr2_entry_store (write

@@ -6,7 +6,8 @@
 //
 // Module: scoria_core
 // Purpose: The scoria DDR3/LPDDR3 research controller core: pumice_core's
-//          plane stack with gabbro_core's DDR3 blocks (scoria TASK-010).
+//          pre-record-store plane stack (pumice before MC-043 moved it to
+//          mc_axi4_rec_plane) with gabbro_core's DDR3 blocks (scoria TASK-010).
 //          Wires the common-ip planes directly, no scoria-local plane:
 //            1. mc_axi4_plane            (host AXI; intakes + return ring)   = pumice
 //            2. mc_storage_plane         (the wr / rd CAM store; per-entry
@@ -16,8 +17,8 @@
 //               + mc_xddr3_mode_register  tXPR, MR2/3/1/0, ZQCL; MR shadow) = gabbro
 //            4. mc_xddr3_refresh_ctrl    (elastic DDR3 refresh, LPDDR3
 //                                         REFpb; outside the scheduler)      = gabbro
-//            5. mc_scheduler_plane       (SCHED_CORE: FR-FCFS by default,
-//                                         BANK_PICK selectable; external init
+//            5. mc_scheduler_plane       (SCHED_CORE: BANK_PICK by default,
+//                                         FR-FCFS selectable; external init
 //                                         and refresh; HAS_ZQ = 1)           = pumice knobs
 //            6. mc_xddr3_training_plane  (ZQCS scheduling + write leveling)  = gabbro
 //            7. mc_dfi_3p1_plane         (DFI 3.1 datapath + write-leveling

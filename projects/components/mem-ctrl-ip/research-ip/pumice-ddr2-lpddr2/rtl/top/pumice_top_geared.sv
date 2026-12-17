@@ -22,11 +22,13 @@
 //          generate — the host AXI connects directly to the core, so existing
 //          builds are bit-identical (no converter, no added latency).
 //
-//          Burst geometry: the core still requires one AXI burst == one DRAM
-//          burst at its DW side ((awlen+1)*DFI_RATE == DRAM_BL). The host issues
-//          bursts at HOST width; the converter translates them to DW-width
-//          bursts of that geometry (host burst sizing is the host's contract,
-//          same spirit as the core's ragged-burst check).
+//          Burst geometry: the core's record store (mc_axi4_rec_plane,
+//          MC-043) takes any legal INCR AxLEN at its DW side: an AXI burst is
+//          cut into one record per page chunk, each issuing as many DRAM
+//          bursts as it spans, with short / unaligned ends padded or dropped
+//          by the beat window. The host issues bursts at HOST width; the
+//          converter translates them to DW-width bursts (full-width INCR:
+//          the record store ignores AxSIZE).
 //
 // =====================================================================
 // *** HARD WIDTH CONSTRAINT (COMPILE-ENFORCED) — READ BEFORE SETTING DWs ***
@@ -73,7 +75,7 @@ module pumice_top_geared
     parameter int BANK_CAM_DEPTH  = 0,     // memory-controllers MC-034: > 0 = the per-bank CAM store (needs BANK_PICK)
     parameter bit CLOSE_ON_DRAIN  = 1'b1, // last same-row column carries auto-precharge (pumice_core; TASK-044)
     parameter bit RESTART_QUIESCE = 1'b0, // pumice_top: the quiescing runtime restart (MC-041); 0 = not built
-    parameter bit DUAL_ISSUE      = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets off)
+    parameter bit DUAL_ISSUE      = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets on since 2026-12-17)
     parameter bit FAST_RD_RELEASE = 1'b1, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset OFF for pumice BUG-033
     parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset OFF
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)

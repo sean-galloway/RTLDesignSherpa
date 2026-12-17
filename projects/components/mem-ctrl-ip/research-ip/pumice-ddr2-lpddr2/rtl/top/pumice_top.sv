@@ -5,7 +5,8 @@
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: pumice_top
-// Purpose: The rearchitected pumice controller top: pumice_core (3 planes) +
+// Purpose: The rearchitected pumice controller top: pumice_core (the record
+//          plane, init, scheduler, training, DFI 2.1 and Ocelus planes) +
 //          the PeakRDL-generated pumice_csr register block. Config is driven
 //          BY-NAME from the CSR (hwif_out.*) — no config ports — so software
 //          programs timings/phases/policy via the register bus. Presents the
@@ -35,39 +36,41 @@ module pumice_top
     // longest burst the host side issues at the shipping geometry.
     parameter int REC_MAX_BURSTS = 255,
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
-    parameter int RD_RET_DEPTH   = 32,   // reads in flight (return ring), power of 2
+    parameter int RD_RET_DEPTH   = 32,   // read bursts in flight, issue to R (the record store's return FIFO), power of 2
     parameter int AGG_DEPTH      = 0,    // MC-044 aggregation CAM entries per direction (0 = not built)
     parameter bit RD_ISS_PIPE    = 1'b0, // MC-048 registered read head-record lookup (0 = c31)
-    parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
-    parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
+    parameter bit RD_RET_BYPASS  = 1'b0,  // retired (MC-043): an option of the old mc_rd_return_ring; pumice_core requires 0
+    parameter bit RD_RET_FALLTHRU = 1'b0, // retired (MC-043): as RD_RET_BYPASS; must be 0
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
     parameter int CMD_HISTORY_EN = 0,  // DV: arm the scheduler's history scoreboard
-    parameter int SCHED_CORE     = 1,  // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (default), 0 = FRFCFS research core
+    parameter int SCHED_CORE     = 1,  // mc_common_pkg MC_SCHED_*: must be 1 = BANK_PICK (pumice_core $errors otherwise; the FR-FCFS core is retired for pumice, MC-043)
     // pumice TASK-063: the head-record CAM store configuration (pumice_core
     // HEAD_REC_STORE; forces BANK_PICK) and its CAM lookups; the store's
-    // per-bank counts read through SCHED_BANK_CNT_*. BANK_CAM_DEPTH > 0 puts
-    // it on the per-bank CAM store (memory-controllers MC-034). 0 / 0 = as before.
+    // per-bank counts read through SCHED_BANK_CNT_*. Since MC-043 pumice_core
+    // requires HEAD_REC_STORE 1 and BANK_CAM_DEPTH 0 (the per-bank CAM store,
+    // MC-034, is retired for pumice).
     parameter bit HEAD_REC_STORE = (SCHED_CORE == 1),
-    parameter bit HEAD_REC_EXACT  = 1'b0,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
+    parameter bit HEAD_REC_EXACT  = 1'b0,  // unread since MC-043: the record store's head records are always exact
     parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(1) << mc_common_pkg::MC_LU_ROW_HIT,
     parameter int BANK_CAM_DEPTH = 0,
     parameter bit CLOSE_ON_DRAIN = 1'b1, // last same-row column carries auto-precharge (pumice_core; TASK-044)
     parameter bit RESTART_QUIESCE = 1'b0, // build the quiescing runtime restart (pumice_core; memory-controllers MC-041); runtime CTRL.restart_quiesce_en (reset off). 0 = not built
-    parameter bit DUAL_ISSUE     = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets off)
-    parameter bit FAST_RD_RELEASE = 1'b1, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset OFF for pumice BUG-033
-    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset OFF
+    parameter bit DUAL_ISSUE     = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets on since 2026-12-17)
+    parameter bit FAST_RD_RELEASE = 1'b1, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset ON (since 2026-11-07, after the pumice BUG-033 fix)
+    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset ON (since 2026-12-09)
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
     parameter bit DFI_CDC_EN     = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing
     // FPGA SKU knobs (pumice_core; memory-controllers MC-006): combiners,
-    // snarf and the narrow pack, all default on (research configuration).
+    // snarf and the narrow pack. All default 0 (the FPGA SKU), and since
+    // MC-043 pumice_core rejects 1 on every one: the record store builds none.
     parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     parameter bit HAS_SNARF      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
+    parameter bit RD_PER_ID      = !HAS_SNARF, // must be 1 (MC-043): R interleaves ids, one id's bursts in AR order (the record store's return FIFO answers in issue order)
     parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
     parameter bit PUMICE_PERF_CNT = 1'b0,
-    parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    parameter bit RUNTIME_PICK_MODES = 1'b0, // feeds only the retired FR-FCFS core's SCHED_POLICY pick knobs (MC-009 c): inert on BANK_PICK
     parameter int HIST_T_RFC_CORE = 0,   // DV: DFI-WIRE checker windows; the
     parameter int HIST_T_RTW_CORE = 0,   // scheduler-side checker is blind to
     parameter int HIST_T_WTR_CORE = 0,   // spacing changed below its own output
@@ -166,9 +169,17 @@ module pumice_top
     input  logic                       dfi_init_complete_i
 );
 
+    // the build's DFI gear: DFI_PHASE.gear_ratio reports it (read-only) and
+    // the DFI plane runs at it (CSR reset ruling 2026-12-17)
+    localparam int GEAR_RATIO = (DFI_RATE > 1) ? $clog2(DFI_RATE) : 0;
+
     // ---- CSR register block (PeakRDL) ----
     pumice_csr_pkg::pumice_csr__in_t  hwif_in;
     pumice_csr_pkg::pumice_csr__out_t hwif_out;
+    // Config decoded from hwif_out (assigned below the CSR instance); declared
+    // here because the CSR hookup reads w_memtype first (pumice BUG-038).
+    memtype_e         w_memtype;
+    page_policy_e     w_page_policy;
     // hwif_in: everything defaults to 0 (unwired status/obs readback), the
     // live telemetry members are assigned below. always_comb so members can
     // be overridden without a second driver on the struct.
@@ -232,6 +243,8 @@ module pumice_top
         hwif_in.STORE_STATS_RD_MERGE.VAL.next = w_stat_rd_merge;
         // performance counters: the snapped shadows (all 0 when not built)
         hwif_in.PERF_INFO.built.next          = PUMICE_PERF_CNT;
+        // the build's DFI gear, read-only (CSR reset ruling 2026-12-17)
+        hwif_in.DFI_PHASE.gear_ratio.next     = 2'(GEAR_RATIO);
         hwif_in.PERF_CYCLES_LO.VAL.next       = w_perf.cycles[31:0];
         hwif_in.PERF_CYCLES_HI.VAL.next       = w_perf.cycles[47:32];
         hwif_in.PERF_CMD_RD.VAL.next          = w_perf.cmd_rd;
@@ -356,8 +369,6 @@ module pumice_top
     // 1=LPDDR2 encoding (zero-CSR-visible-change ruling, see common-ip/docs/
     // mc_common_pkg_knobs.md); LPDDR2 is 3'b100 in the family enum, so the
     // raw cast would have aliased it to MEMTYPE_DDR3.
-    memtype_e         w_memtype;
-    page_policy_e     w_page_policy;
     assign w_memtype     = (hwif_out.PHY_TIMING.memtype.value == 1'b0)
                            ? MEMTYPE_DDR2 : MEMTYPE_LPDDR2;
     // REFRESH_TUNING.page_policy_or uses the SOFTWARE encoding (0=use build
@@ -564,7 +575,9 @@ module pumice_top
         .fast_rearm_span_i  (hwif_out.SCHED_POLICY.fast_rearm_span.value),
         .t_phy_wrlat_i      (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i      (hwif_out.PHY_TIMING.t_rddata_en.value),
-        .gear_i             (hwif_out.DFI_PHASE.gear_ratio.value),
+        // the build's gear (CSR reset ruling 2026-12-17): DFI_PHASE.gear_ratio
+        // is read-only and reports this same constant
+        .gear_i             (2'(GEAR_RATIO)),
         .bl_i               (hwif_out.DFI_PHASE.bl.value),
         .cl_o               (),
         .cwl_o              (),
@@ -576,8 +589,11 @@ module pumice_top
         .t_zqcs_i           (hwif_out.CAL_ZQ_TIMING.t_zqcs.value),
         .t_zqcl_i           (hwif_out.CAL_ZQ_TIMING.t_zqcl.value),
         .zq_overdue_max_i   (hwif_out.CAL_CTRL.zq_overdue_max.value),
-        .cal_start_i        (hwif_out.CAL_CTRL.cal_start.swmod),
-        .cal_abort_i        (hwif_out.CAL_CTRL.cal_abort.swmod),
+        // cal_start / cal_abort are singlepulse command fields: the VALUE is
+        // a one-cycle pulse after a write of 1 (BUG-017: the swmod strobe
+        // fired on every write of the byte, whatever was written)
+        .cal_start_i        (hwif_out.CAL_CTRL.cal_start.value),
+        .cal_abort_i        (hwif_out.CAL_CTRL.cal_abort.value),
         .t_mrr_i            (hwif_out.CAL_TRAIN_TIMING.t_mrr.value),
         .t_readout_i        (hwif_out.CAL_TRAIN_TIMING.t_readout.value),
         .mrr32_data_o       (w_mrr32_data),

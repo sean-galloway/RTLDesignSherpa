@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-022** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-024** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,14 +15,16 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 6 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 7 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 15 | done (kept for history) |
+| [closed/](closed/) | 16 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
+- **ISSUE-023** -- maintenance has no drain of its own; refresh not held off during ZQ /
+  DQ calibration (LPDDR2). [open/ISSUE-023.md](open/ISSUE-023.md).
 - **ISSUE-021** -- `mc_bank_head_records` exceeds slang's 4,000 unroll limit (`f_therm`); head records
   are the record store's largest ASAP7 block. [open/ISSUE-021.md](open/ISSUE-021.md).
 - **ISSUE-020** -- DIR_ADAPT: the write-drain term of `w_adapt_go` can undo a starvation turn the next
@@ -45,6 +47,9 @@ exactly one state by construction rather than by discipline.
 None.
 
 ## Closed
+
+- **ISSUE-022** -- the record store drops the rank: resolved into MC-050 (carry the rank;
+  no guard), Micro Architect 2026-12-17. [closed/ISSUE-022.md](closed/ISSUE-022.md).
 
 - **ISSUE-017** -- read-chain slow hops: record store 3.35% vs i29 1.39% on the board-geometry sid_chain
   cell. CLOSED 2026-12-16, no action (Micro Architect): the known fixes cost multi-id bank_interleave up

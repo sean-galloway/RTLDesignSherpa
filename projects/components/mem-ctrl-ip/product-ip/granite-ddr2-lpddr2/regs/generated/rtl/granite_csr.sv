@@ -2357,7 +2357,7 @@ module granite_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_POLICY.dual_issue.value <= 1'h0;
+            field_storage.SCHED_POLICY.dual_issue.value <= 1'h1;
         end else begin
             if(field_combo.SCHED_POLICY.dual_issue.load_next) begin
                 field_storage.SCHED_POLICY.dual_issue.value <= field_combo.SCHED_POLICY.dual_issue.next;
@@ -2558,6 +2558,9 @@ module granite_csr (
         if(decoded_reg_strb.CAL_CTRL && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.CAL_CTRL.cal_start.value & ~decoded_wr_biten[4:4]) | (decoded_wr_data[4:4] & decoded_wr_biten[4:4]);
             load_next_c = '1;
+        end else begin // singlepulse clears back to 0
+            next_c = '0;
+            load_next_c = '1;
         end
         field_combo.CAL_CTRL.cal_start.next = next_c;
         field_combo.CAL_CTRL.cal_start.load_next = load_next_c;
@@ -2572,7 +2575,6 @@ module granite_csr (
         end
     end
     assign hwif_out.CAL_CTRL.cal_start.value = field_storage.CAL_CTRL.cal_start.value;
-    assign hwif_out.CAL_CTRL.cal_start.swmod = decoded_reg_strb.CAL_CTRL && decoded_req_is_wr && |(decoded_wr_biten[4:4]);
     // Field: granite_csr.CAL_CTRL.cal_abort
     always_comb begin
         automatic logic [0:0] next_c;
@@ -2581,6 +2583,9 @@ module granite_csr (
         load_next_c = '0;
         if(decoded_reg_strb.CAL_CTRL && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.CAL_CTRL.cal_abort.value & ~decoded_wr_biten[5:5]) | (decoded_wr_data[5:5] & decoded_wr_biten[5:5]);
+            load_next_c = '1;
+        end else begin // singlepulse clears back to 0
+            next_c = '0;
             load_next_c = '1;
         end
         field_combo.CAL_CTRL.cal_abort.next = next_c;
@@ -2596,7 +2601,6 @@ module granite_csr (
         end
     end
     assign hwif_out.CAL_CTRL.cal_abort.value = field_storage.CAL_CTRL.cal_abort.value;
-    assign hwif_out.CAL_CTRL.cal_abort.swmod = decoded_reg_strb.CAL_CTRL && decoded_req_is_wr && |(decoded_wr_biten[5:5]);
     // Field: granite_csr.CAL_CTRL.zq_overdue_max
     always_comb begin
         automatic logic [12:0] next_c;
@@ -3626,7 +3630,7 @@ module granite_csr (
     assign readback_array[16][2:0] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.rd_phase.value : '0;
     assign readback_array[16][3:3] = '0;
     assign readback_array[16][6:4] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.wr_phase.value : '0;
-    assign readback_array[16][8:7] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 2'h2 : '0;
+    assign readback_array[16][8:7] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? hwif_in.DFI_PHASE.gear_ratio.next : '0;
     assign readback_array[16][12:9] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.bl.value : '0;
     assign readback_array[16][15:13] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.row_phase.value : '0;
     assign readback_array[16][31:16] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 16'h0 : '0;

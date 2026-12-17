@@ -289,6 +289,24 @@ class PumiceTopCsrTB:
         addr, lsb, mask = self._field_loc(register, field)
         await self._cpuif_write(addr, (value << lsb) & mask, mask)
 
+    async def csr_write_register(self, register: str, value: int,
+                                 strb: int = 0xF) -> None:
+        """Write a whole register BY NAME with BYTE strobes, as an APB / AXI-lite
+        host does (pstrb / wstrb): every bit of a strobed byte is written,
+        whatever field it belongs to. csr_write_field masks to the field's
+        own bits, which no bus host can do."""
+        addr = int(self._REGMAP[register]["address"], 16)
+        biten = 0
+        for b in range(4):
+            if (strb >> b) & 1:
+                biten |= 0xFF << (8 * b)
+        await self._cpuif_write(addr, value & biten, biten)
+
+    def field_value(self, register: str, field: str, value: int) -> int:
+        """value placed in REGISTER.field's bit position (for csr_write_register)."""
+        _, lsb, mask = self._field_loc(register, field)
+        return (value << lsb) & mask
+
     async def csr_read_register(self, register: str) -> int:
         addr = int(self._REGMAP[register]["address"], 16)
         return await self._cpuif_read(addr)
@@ -322,7 +340,8 @@ class PumiceTopCsrTB:
                                t_phy_wrlat: int = 1, t_rddata_en: int = 2,
                                mem_type: str = "DDR2", bank_lsb: int = 10,
                                hash_en: int = 0, hash_seed: int = 0,
-                               t_refi: int = 0x0400) -> None:
+                               t_refi: int = 0x0400,
+                               init_waits: Optional[dict] = None) -> None:
         """Program the timing / PHY / policy CSRs (by name) to a fast-sim-safe
         DDR2 config, then release init. page_policy is REFRESH_TUNING.page_policy_or
         in the SOFTWARE encoding: 0=build default(OPEN), 1=OPEN, 2=CLOSE,
@@ -391,17 +410,29 @@ class PumiceTopCsrTB:
         await w("ADDR_MAP", "bank_lsb", bank_lsb)      # 10 = COL_WIDTH = ROW_MAJOR
         await w("ADDR_MAP", "hash_en", hash_en)
         await w("ADDR_MAP", "hash_seed", hash_seed)
-        # fast init (zero the init waits)
-        await w("INIT_TIMING0", "t_init_wait", 0)
-        await w("INIT_TIMING0", "t_dll_wait", 0)
-        await w("INIT_TIMING1", "t_mrd_wait", 0)
-        await w("INIT_TIMING1", "t_rp_wait", 0)
-        await w("INIT_TIMING1", "t_rfc_wait", 0)
+        # fast init (zero the init waits). init_waits overrides any of them by
+        # field name, for a test that needs gaps between the init commands
+        # (memory-controllers BUG-016: demand must not fire in those gaps).
+        await self.program_init_waits(init_waits)
         # kick init
         await w("CTRL", "init_start", 1)
         # config is now programmed -> release the PHY-init-complete gate so the
         # init sequencer proceeds and latches the correct memtype.
         self._cfg_gate.set()
+
+    INIT_WAIT_FIELDS = (("INIT_TIMING0", "t_init_wait"), ("INIT_TIMING0", "t_dll_wait"),
+                        ("INIT_TIMING1", "t_mrd_wait"), ("INIT_TIMING1", "t_rp_wait"),
+                        ("INIT_TIMING1", "t_rfc_wait"))
+
+    async def program_init_waits(self, init_waits: Optional[dict] = None) -> None:
+        """Write the init-sequence waits by name: 0 unless init_waits names
+        the field ({"t_mrd_wait": 20, ...})."""
+        waits = init_waits or {}
+        unknown = set(waits) - {f for _, f in self.INIT_WAIT_FIELDS}
+        if unknown:
+            raise ValueError(f"unknown init wait field(s): {sorted(unknown)}")
+        for reg, field in self.INIT_WAIT_FIELDS:
+            await self.csr_write_field(reg, field, int(waits.get(field, 0)))
 
     async def wait_for_init_done(self, timeout_cycles: int = 4000) -> None:
         for _ in range(timeout_cycles):
