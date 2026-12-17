@@ -1614,8 +1614,8 @@ module basalt_ctrl (
 			;
 		for (q = 0; q < WS; q = q + 1)
 			begin
-				w_wpl[q] = ((r_ws_st[q] == 3'd1) && r_ws_wt[q]) && !(|r_ws_wv[q][B_WS+:WS]);
-				w_wpw[q] = (((r_ws_st[q] == 3'd2) && r_ws_wt[q]) && |r_ws_wv[q][M+:V]) && !(|r_ws_wv[q][B_WS+:WS]);
+				w_wpl[q] = (((r_ws_st[q] == 3'd1) && r_ws_wt[q]) && !(|r_ws_wv[q][B_WS+:WS])) && !(|r_ws_wv[q][B_WP+:WS]);
+				w_wpw[q] = ((((r_ws_st[q] == 3'd2) && r_ws_wt[q]) && |r_ws_wv[q][M+:V]) && !(|r_ws_wv[q][B_WS+:WS])) && !(|r_ws_wv[q][B_WP+:WS]);
 			end
 	end
 	assign w_wp = w_wpl | w_wpw;
@@ -2085,6 +2085,15 @@ module basalt_ctrl (
 			w_wpb_vic[q] = w_wp[q] && |(r_ws_wv[q] & W_VICS);
 	end
 	wire [WS - 1:0] w_wpb_set = w_wpl & r_c_wpset;
+	reg [WS - 1:0] w_wpb_old;
+	always @(*) begin : sv2v_autoblock_27
+		reg signed [31:0] q;
+		if (_sv2v_0)
+			;
+		for (q = 0; q < WS; q = q + 1)
+			w_wpb_old[q] = w_wpb_vic[q] && (f_ws_age(sv2v_cast_D6ED5_signed(q), r_wb) < f_ws_age(r_lk_ws, r_wb));
+	end
+	wire w_ws_vblk = (r_lk_kind == 2'd1) && |w_wpb_old;
 	wire [WS - 1:0] w_wpb_rt = w_wpb_set | (w_wpb_vic & {WS {w_vdirty}});
 	wire [WS - 1:0] w_wpb_ovl = w_wpl & r_c_ovws_rt;
 	wire [WS - 1:0] w_wpb_ep = w_wpb_ovl | w_wpb_vic;
@@ -2108,9 +2117,13 @@ module basalt_ctrl (
 					w_wv = w_own;
 				end
 				else if (w_hit && w_hdirty) begin
-					if (w_v_free) begin
+					if (w_v_free && !w_ws_vblk) begin
 						w_act = 4'd7;
 						w_wv = sv2v_cast_EFBBB_signed(1) << (M + sv2v_cast_32_signed(w_v_idx));
+					end
+					else if (w_v_free) begin
+						w_act = 4'd1;
+						w_wv = sv2v_cast_EFBBB(w_wpb_old) << B_WP;
 					end
 					else begin
 						w_act = 4'd1;
@@ -2173,6 +2186,10 @@ module basalt_ctrl (
 					w_act = 4'd1;
 					w_wv = W_VICS;
 					w_why_vic = 1'b1;
+				end
+				else if (w_vdirty && w_ws_vblk) begin
+					w_act = 4'd1;
+					w_wv = sv2v_cast_EFBBB(w_wpb_old) << B_WP;
 				end
 				else if ((r_lk_kind == 2'd0) && |w_wpb_rt) begin
 					w_act = 4'd1;
@@ -2331,7 +2348,7 @@ module basalt_ctrl (
 				if (_sv2v_0)
 					;
 				w_gate = !(|vic_busy_i);
-				begin : sv2v_autoblock_27
+				begin : sv2v_autoblock_28
 					reg signed [31:0] q;
 					for (q = 0; q < WS; q = q + 1)
 						if ((r_ws_st[q] == 3'd4) || (r_ws_st[q] == 3'd5))
@@ -2339,7 +2356,7 @@ module basalt_ctrl (
 				end
 				w_pk_free = 1'b0;
 				w_pk_m = 1'sb0;
-				begin : sv2v_autoblock_28
+				begin : sv2v_autoblock_29
 					reg signed [31:0] m;
 					for (m = M - 1; m >= 0; m = m - 1)
 						if (!r_m_busy[m]) begin
@@ -2366,7 +2383,7 @@ module basalt_ctrl (
 		input reg signed [((MW + 0) >= 0 ? MW + 1 : 1 - (MW + 0)) - 1:0] inp;
 		sv2v_cast_5C329_signed = inp;
 	endfunction
-	always @(*) begin : sv2v_autoblock_29
+	always @(*) begin : sv2v_autoblock_30
 		reg lo_v;
 		reg hi_v;
 		reg [MW:0] lo_i;
@@ -2378,10 +2395,10 @@ module basalt_ctrl (
 		hi_v = 1'b0;
 		lo_i = 1'sb0;
 		hi_i = 1'sb0;
-		begin : sv2v_autoblock_30
+		begin : sv2v_autoblock_31
 			reg signed [31:0] c;
 			for (c = M; c >= 0; c = c - 1)
-				begin : sv2v_autoblock_31
+				begin : sv2v_autoblock_32
 					reg el;
 					el = (c == M ? r_rs_st == 2'd2 : ((((r_m_busy[c] && r_m_vd[c]) && !r_m_ar[c]) && !r_m_inv[c]) && !w_m_skip[c]) || (((w_rt_alloc && !w_sp_adopt) && (sv2v_cast_73DDD_signed(c) == w_m_idx)) && w_m_vde));
 					if (el) begin
@@ -2481,7 +2498,7 @@ module basalt_ctrl (
 			;
 		w_pw_free = 1'b1;
 		w_pw_q = 1'sb0;
-		begin : sv2v_autoblock_32
+		begin : sv2v_autoblock_33
 			reg signed [31:0] q;
 			for (q = 0; q < WS; q = q + 1)
 				if (r_ws_st[q] == 3'd5) begin
@@ -2521,16 +2538,16 @@ module basalt_ctrl (
 	always @(*) begin
 		if (_sv2v_0)
 			;
-		begin : sv2v_autoblock_33
+		begin : sv2v_autoblock_34
 			reg signed [31:0] q;
 			for (q = 0; q < WS; q = q + 1)
 				w_hev_q[q] = (r_ws_hev[q] && r_w_lastin[q]) && !r_lk_c;
 		end
 		w_hev_s = f_ws_inc(r_wb);
-		begin : sv2v_autoblock_34
+		begin : sv2v_autoblock_35
 			reg signed [31:0] i;
 			for (i = WS - 1; i >= 0; i = i - 1)
-				begin : sv2v_autoblock_35
+				begin : sv2v_autoblock_36
 					reg [WSW - 1:0] qi;
 					qi = ((sv2v_cast_32(r_wb) + i) >= WS ? sv2v_cast_D6ED5((sv2v_cast_32(r_wb) + i) - WS) : sv2v_cast_D6ED5(sv2v_cast_32(r_wb) + i));
 					if (w_hev_q[qi])
@@ -2626,12 +2643,12 @@ module basalt_ctrl (
 			r_m_own <= 1'sb0;
 			r_lk_sp <= 1'b0;
 			r_lk_sm <= 1'sb0;
-			begin : sv2v_autoblock_36
+			begin : sv2v_autoblock_37
 				reg signed [31:0] m;
 				for (m = 0; m < M; m = m + 1)
 					r_m_beat[m] <= 1'sb0;
 			end
-			begin : sv2v_autoblock_37
+			begin : sv2v_autoblock_38
 				reg signed [31:0] q;
 				for (q = 0; q < WS; q = q + 1)
 					begin
@@ -2700,7 +2717,7 @@ module basalt_ctrl (
 				r_m_busy[w_inv_m] <= 1'b0;
 				r_m_own[w_inv_m] <= 1'b0;
 			end
-			begin : sv2v_autoblock_38
+			begin : sv2v_autoblock_39
 				reg signed [31:0] m;
 				for (m = 0; m < M; m = m + 1)
 					if (((w_m_own[m] && !r_m_vd[m]) && ((!r_m_vh[m] || vic_copied_i[r_m_vi[m]]) || ((vic_rd_e_i == r_m_vi[m]) && (vic_rd_n_i != {4 {1'sb0}})))) && !f_fence(r_m_set[m], r_m_way[m]))
@@ -2798,13 +2815,13 @@ module basalt_ctrl (
 				r_wd <= f_ws_inc(r_wd);
 			if (w_b_hs)
 				r_wb <= f_ws_inc(r_wb);
-			begin : sv2v_autoblock_39
+			begin : sv2v_autoblock_40
 				reg signed [31:0] q;
 				for (q = 0; q < WS; q = q + 1)
 					if (r_ws_wt[q] && |(r_ws_wv[q] & ~w_busy))
 						r_ws_wk[q] <= 1'b1;
 			end
-			begin : sv2v_autoblock_40
+			begin : sv2v_autoblock_41
 				reg signed [31:0] q;
 				for (q = 0; q < WS; q = q + 1)
 					case (r_ws_st[q])

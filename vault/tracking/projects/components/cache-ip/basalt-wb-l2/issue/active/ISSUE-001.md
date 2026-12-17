@@ -396,3 +396,41 @@ sby.
 - Mutation: with r_wp_prio never set, ab_p1w_sum fails.
 - Remaining in step 2: the W_WALK stage bound (now with the claim) and the
   composition with b_tail.
+
+### W_WALK: younger writes took the victim entry (2026-12-17, Micro Architect: option c)
+
+- Found scoping the W_WALK lemma: the walking claim (b0580ca47) held reads
+  off the victim entries but not younger write slots. A younger write
+  whose lookup is in flight when the entry frees takes it (an ALLOC with a
+  dirty victim, or its own walk's dirty line) ahead of the claimed walk.
+  Its slot is then refilled by a new AW that can do the same again, so the
+  W_WALK stage had no bound. (In W_LOOK no younger slot is picked while an
+  older one is there, so lemma C was not affected.)
+- Reachability: the cover cp_p1k_vw (the oldest walks holding the claim)
+  is reached at step 26. cp_p1k_steal is unreached through step 44 at a
+  3 h box. In sim, a new walkw cell (younger writes race the walk) saw no
+  steal in 720 walks: every younger lookup landed while the entry was
+  still busy. So the race is shown by the mutant below, not by a trace.
+- RTL (a8e667523): a write verdict that would take a victim entry waits on
+  the older slots that hold a victim claim (w_wpb_old, bits B_WP + q). A
+  slot waiting on a claim holds none itself. Acyclic: the older slot's
+  next verdict waits only on victim entries and the owners of its own
+  range, which no younger slot can be. MAS 2.2 updated.
+- Sim, from clean: basalt FULL 408/408 (the walkw cells included);
+  Genesys2 basalt rig 7/7, Genesys2 ref 30/30, NexysA7 basalt 3/3, 0
+  reruns.
+- Board (Genesys2, build-gabbro/results/issue001y_2026-12-17):
+  - basalt t5v8: WNS +0.187 / WHS +0.008 ns. The worst 20 paths are one
+    gabbro reset net (read converter reset sync to start_reg CLR, 98%
+    route); no basalt path among them. Inside the placement spread:
+    recorded, not claimed as closure. basalt_top 10,077 LUT / 6,350 FF (no
+    new flops).
+  - A-B-A against task007b: 0 failed rows, 0 mismatched beats; worst seq
+    row +0.51% in both new runs (16k_d4_counter).
+  - onyxl2: WNS +0.547 ns; 585 cells, CRCs and cycles identical to w1.
+- Formal (flat a3a3ee1a): ab_claim_vic now also covers younger write
+  verdicts; ab_p1h_noclaim relaxed to "no own claim bit; an unwoken
+  W_LOOK / W_WALK wait names only older claims". b_claim, b_p1a, b_red,
+  b_tail and every basalt_top group PASS. Mutation: the same harness on
+  the pre-fix flat fails ab_claim_vic (induction).
+- Next: the W_WALK stage bound, then the composition with b_tail.

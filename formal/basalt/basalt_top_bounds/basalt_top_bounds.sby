@@ -56,6 +56,20 @@ b_p1a_bmc: ind prv bmc p1c
 # Mutations (scratch flats): G2's set rule removed (w_wpb_set = 0) ->
 #   ab_p1c_t1 FAIL; G2's victim rule removed (w_wpb_vic = 0) -> ab_p1c_t2
 #   FAIL (both induction).
+# --- 2026-12-17: the victim claim against younger writes (a8e667523) ---
+# Flat a3a3ee1a. ab_claim_vic extended: while a walking write holds the
+#   claim, no younger write slot's verdict takes a victim entry either.
+#   ab_p1h_noclaim relaxed: no slot names its own claim bit; an unwoken
+#   W_LOOK / W_WALK wait names only older slots' claims (a stale vector may
+#   name any other slot: the wake fired when that claim cleared).
+# b_claim PASS 403 s; b_p1a PASS 385 s; b_red PASS 427 s; b_tail PASS 465 s;
+#   every basalt_top group PASS on the same flat.
+# Mutation: these files on the pre-fix flat 188e832c -> ab_claim_vic FAIL
+#   (induction, 174 s).
+# Cover cp_p1k_vw (the oldest walks holding the claim) step 26;
+#   cp_p1k_steal (a younger write takes the entry under it, pre-fix flat)
+#   unreached through step 44 at the 3 h box: the race is shown by the
+#   mutant, not by a reset trace.
 # Not yet: W_ARR (fence, victim copy-out, fill/write grant), W_WALK (no
 # claim: reads with dirty victims can take the entry; bounded by the dirty
 # lines), the composition with b_tail (r_ph is 9 bits; L_L alone is 5183).

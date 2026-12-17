@@ -3092,10 +3092,21 @@ module formal_basalt_top_bounds (
         w_wv_empty = 1'b0;
         for (int q = 0; q < FWS; q++)
             if (x_ws_wt[q] && (x_ws_wv[q] == '0)) w_wv_empty = 1'b1;
-        // no write slot waits on a claim (only read-table entries do)
+        // a write slot never names its own claim, and an unwoken wait of a
+        // slot in W_LOOK / W_WALK names only OLDER slots' claims (the victim
+        // rule against write verdicts, ISSUE-001 W_WALK). A stale vector
+        // (woken, or the slot past its verdict) may name any other slot:
+        // the older slot may since have left and been refilled by a younger
+        // AW, but the wake fired the cycle its claim cleared.
         w_wv_claim = 1'b0;
         for (int q = 0; q < FWS; q++)
-            if (|(x_ws_wv[q] >> (4 + FWS))) w_wv_claim = 1'b1;
+            for (int r = 0; r < FWS; r++)
+                if (x_ws_wv[q][4 + FWS + r]
+                    && ((r == q)
+                        || (x_ws_wt[q] && !x_ws_wk[q]
+                            && ((x_ws_st[q] == 3'd1) || (x_ws_st[q] == 3'd2))
+                            && (f_p1_age(FWW'(r)) >= f_p1_age(FWW'(q))))))
+                    w_wv_claim = 1'b1;
         w_young_bad = 1'b0;
         for (int q = 0; q < FWS; q++)
             for (int r = 0; r < FWS; r++)
@@ -3368,7 +3379,13 @@ module formal_basalt_top_bounds (
     // (G1), and the claim is held only in W_LOOK after a WAIT, or in
     // W_WALK after a WAIT that names a victim entry (the walking claim,
     // b0580ca47: victim entries only, so the set rule is W_LOOK's). While
-    // any claim is held no read verdict takes a victim entry.
+    // any claim is held no read verdict takes a victim entry, and while a
+    // walking write holds one no younger write slot's verdict does.
+    // age from the oldest (h_wb), for the write-verdict half of ab_claim_vic
+    function automatic [2:0] f_cl_age(input logic [FWW-1:0] q);
+        if (q >= h_wb) f_cl_age = 3'(q) - 3'(h_wb);
+        else           f_cl_age = 3'(q) + 3'(FWS) - 3'(h_wb);
+    endfunction
     logic w_claim_set_bad, w_claim_st_bad, w_claim_vic_bad;
     always_comb begin
         w_claim_set_bad = 1'b0; w_claim_st_bad = 1'b0; w_claim_vic_bad = 1'b0;
@@ -3380,6 +3397,10 @@ module formal_basalt_top_bounds (
                 w_claim_st_bad = 1'b1;
             if (x_wp[q] && (x_ws_st[q] == 3'd2) && (x_lk_kind == 2'd0)
                 && (x_rsv_valid || (x_act == 4'd5))) w_claim_vic_bad = 1'b1;
+            // nor a younger write slot's verdict (a dirty-victim ALLOC or a
+            // walk's dirty line)
+            if (x_wp[q] && (x_ws_st[q] == 3'd2) && (x_lk_kind == 2'd1) && x_rsv_valid
+                && (f_cl_age(x_lk_ws) > f_cl_age(FWW'(q)))) w_claim_vic_bad = 1'b1;
         end
     end
     always_ff @(posedge clk) if (aresetn) begin
