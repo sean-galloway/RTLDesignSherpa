@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-021** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-022** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 5 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 6 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 15 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -23,6 +23,8 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **ISSUE-021** -- `mc_bank_head_records` exceeds slang's 4,000 unroll limit (`f_therm`); head records
+  are the record store's largest ASAP7 block. [open/ISSUE-021.md](open/ISSUE-021.md).
 - **ISSUE-020** -- DIR_ADAPT: the write-drain term of `w_adapt_go` can undo a starvation turn the next
   cycle (fresh, not stale). Off at reset (`dir_wr_hi` 0); not covered by SERVE. Design question: does the
   drain outrank the starvation bound? [open/ISSUE-020.md](open/ISSUE-020.md).

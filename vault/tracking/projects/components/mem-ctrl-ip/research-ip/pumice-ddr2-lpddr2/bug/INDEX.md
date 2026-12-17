@@ -2,7 +2,7 @@
 
 # pumice — bugs
 
-**Next ID: BUG-038** — never recycle a number, even when its item closed.
+**Next ID: BUG-039** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,7 +12,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 33 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
@@ -20,6 +20,8 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **BUG-038** -- `pumice_top` reads `w_memtype` (line 331) before its declaration (line 359);
+  yosys-slang rejects it. [open/BUG-038.md](open/BUG-038.md).
 - **BUG-037** -- `pumice_top_csr_tb_top` never passes `DRAM_DEVICE_WIDTH`, so the
   `bl4x16` "board geometry" cells elaborate a x32 device (2 AXI beats per
   burst), not the board's x16 (1 beat). Found in MC-044. [open/BUG-037.md](open/BUG-037.md).

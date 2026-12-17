@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-014** — never recycle a number, even when its item closed.
+**Next ID: BUG-015** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,7 +14,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 4 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 5 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -22,6 +22,8 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **BUG-014** -- `mc_cmd_arb_bank` `g_no_zq`: reset-only `ALWAYS_FF_RST` (no else) will not
+  elaborate in yosys-slang; tie the two constant regs off. [open/BUG-014.md](open/BUG-014.md).
 - **BUG-011** -- `mc_cmd_arb_bank` `r_rslot_reg`: 16 Synth 8-7137 in the pumice
   build (class of converters BUG-017). [open/BUG-011.md](open/BUG-011.md).
 - **BUG-012** -- `mc_bank_fifo_store`: 4 Synth 8-7137 in the gabbro build; may
