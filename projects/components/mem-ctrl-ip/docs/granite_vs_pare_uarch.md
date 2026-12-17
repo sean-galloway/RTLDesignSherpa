@@ -98,6 +98,16 @@ CAM in the same change. Its gain is best explained by granularity plus
 streaming. Row-hit search explains less of it (MC-043's own diagnosis,
 section 6.2).
 
+**Bytes per burst sharpen this (section 4.3).** A PARE column command moves
+a 32 B atom. On granite's DDR2 board a column command moves 8 B (x16, BL4),
+so one 128 B PARE request is 16 granite bursts. PARE's own equation (2)
+gives 113 B per activate as the minimum to keep its bus busy over 8 banks.
+On granite's board the minimum is 4.5 B, under one burst. granite is
+therefore limited by per-burst command slots and turnarounds, not by row
+cycles, and grouping a request's bursts pays there whether or not it finds
+extra row hits. gabbro's DDR3 board (x32, BL8) moves PARE's 32 B per
+command and needs about 24-48 B per activate, between the two.
+
 ---
 
 ## 1. The two designs, one page each
@@ -1203,10 +1213,16 @@ fails, or partly fails, for granite's board:
      random, multi-thread, half-burst and gap families.
    - So the natural locality a non-sorting store "inherits" was both
      smaller and deliberately broken up.
+   - Each granite burst is also a quarter of a PARE atom (8 B against
+     32 B, section 4.3). The same 128 B of locality costs granite 16 picks
+     and 16 column commands, where it costs PARE four.
 2. **Enough BLP that extra hits add only slack.**
    - PARE: BpA_min(8) ~ 113 B.
-   - granite: tRC is never the limit (section 4.9). The binding resources
-     are command slots and turnarounds.
+   - granite: tRC is never the limit (section 4.9). By equation (2) the
+     DDR2 board needs 4.5 B per activate across 8 banks, under one 8 B
+     burst (section 4.3). The binding resources are command slots and
+     turnarounds: a BL4 burst leaves two command slots, and ACT plus a
+     column command with auto-precharge already fills both.
    - Streaming a record's columns back to back removes per-column
      arbitration churn and turnarounds. That pays on an FPGA DDR2 controller
      whether or not it finds extra row hits.
