@@ -81,12 +81,13 @@ def _check_walk(tb, ok):
     waited = sum(1 for w in tb.walks if w[1] > 0)
     assert waited, "basalt_reblock: no walk waited for a victim entry; the probe built no race"
     lost = [w for w in tb.walks if w[2]]
-    assert not lost, (f"basalt_reblock: {len(lost)} walks lost a victim entry to a read while "
+    assert not lost, (f"basalt_reblock: {len(lost)} walks lost a victim entry to a read or a younger write while "
                       f"waiting for one; first (delay, vrounds, vlost, aw_b): {lost[0]}")
     over = [w for w in tb.walks if w[1] > RB_WALK_MAX_VROUNDS]
     assert not over, (f"basalt_reblock: {len(over)} walks over {RB_WALK_MAX_VROUNDS} victim "
                       f"waits; first: {over[0]}")
     assert tb.woke_lost == 0 and tb.rt_woke_lost == 0, "basalt_reblock: a sticky wake was lost"
+    tb.log.info(f"REBLOCK younger-write verdicts while a walk waits (action: count): {tb.yv}")
     tb.log.info(f"REBLOCK {len(tb.walks)} walks, {waited} waited for a victim entry, "
                 f"max vrounds {max(w[1] for w in tb.walks)}")
 
@@ -99,6 +100,13 @@ async def cocotb_test_basalt_reblock_walk(dut):
 
 
 @cocotb.test(timeout_time=400, timeout_unit="ms")
+async def cocotb_test_basalt_reblock_walkw(dut):
+    tb = BasaltReblockTB(dut)
+    await tb.setup_clocks_and_reset()
+    _check_walk(tb, await tb.run_walk(racer='write'))
+
+
+@cocotb.test(timeout_time=400, timeout_unit="ms")
 async def cocotb_test_basalt_reblock_ep(dut):
     tb = BasaltReblockTB(dut)
     await tb.setup_clocks_and_reset()
@@ -106,10 +114,12 @@ async def cocotb_test_basalt_reblock_ep(dut):
 
 
 # (kind, mshr, mem_delay, wr_slots, test_level); kind 'set' is the set race,
-# 'ep' the read-slot race
+# 'ep' the read-slot race, 'walk' / 'walkw' a walking write's victim race
+# against reads / younger writes
 def generate_params():
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
-    gate = [('set', 4, 16, 2, 'gate'), ('ep', 4, 16, 2, 'gate'), ('walk', 4, 16, 2, 'gate')]
+    gate = [('set', 4, 16, 2, 'gate'), ('ep', 4, 16, 2, 'gate'), ('walk', 4, 16, 2, 'gate'),
+            ('walkw', 4, 16, 2, 'gate')]
     if reg_level == 'GATE':
         return gate
     func = gate + [('set', 8, 16, 2, 'func'), ('ep', 8, 4, 2, 'func'),
@@ -117,7 +127,8 @@ def generate_params():
     if reg_level == 'FUNC':
         return func
     return func + [('set', 4, 32, 2, 'full'), ('set', 8, 32, 3, 'full'),
-                   ('ep', 4, 32, 3, 'full'), ('walk', 4, 32, 3, 'full')]
+                   ('ep', 4, 32, 3, 'full'), ('walk', 4, 32, 3, 'full'),
+                   ('walkw', 4, 32, 3, 'full')]
 
 
 @pytest.mark.parametrize("kind, mshr, mem_delay, wr_slots, test_level", generate_params())

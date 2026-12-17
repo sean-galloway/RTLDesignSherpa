@@ -103,6 +103,7 @@ class BasaltReblockTB(BasaltTopTB):
         self.vrounds = 0
         self.vlost = 0
         self.walks = []            # (delay, vrounds, vlost, aw_b)
+        self.yv = {}               # younger-write verdicts while the walk waits, by action
 
     async def setup_clocks_and_reset(self):
         await super().setup_clocks_and_reset()
@@ -151,10 +152,14 @@ class BasaltReblockTB(BasaltTopTB):
                 if kind == K_WS and int(c.w_lk_ws_walk.value):
                     self.w_vwait = act == A_WAIT and bool(int(c.w_why_vic.value))
                     self.vrounds += int(self.w_vwait)
-                elif kind == K_RT and self.w_vwait and (
+                elif kind == K_WS and self.w_vwait:
+                    self.yv[act] = self.yv.get(act, 0) + 1
+                if kind in (K_RT, K_WS) and not (kind == K_WS and int(c.w_lk_ws_walk.value)) \
+                        and self.w_vwait and (
                         (act == A_ALLOC and int(c.w_vdirty.value)) or act == A_TAKE_EP):
                     self.vlost += 1
-                    self.log.warning(f"cycle {self.now}: a read takes a victim entry while "
+                    who = "a read" if kind == K_RT else "a younger write"
+                    self.log.warning(f"cycle {self.now}: {who} takes a victim entry while "
                                      f"the walk waits for one (round {self.vrounds})")
             if self.w_set is None or not int(c.r_lk_c.value):
                 continue
@@ -231,15 +236,16 @@ class BasaltReblockTB(BasaltTopTB):
         await self._readback()
         return not self.errors and self.mismatches == 0
 
-    async def run_walk(self) -> bool:
+    async def run_walk(self, racer: str = 'read') -> bool:
         """Walk trials: an end-point write walks dirty lines while reads
-        evicting dirty lines race it for the victim entries."""
+        (racer 'read') or younger writes (racer 'write') evicting dirty
+        lines race it for the victim entries."""
         while not int(self.dut.u_ctrl.r_init_done.value):
             await RisingEdge(self.dut.aclk)
         shape = lambda a: ('line', a, 7, 3, INCR, CACHE_WB)  # noqa: E731
         psets = [2 * RB_WALK_LINES + k for k in range(RB_WALK_PSETS)]
         tag = 1
-        for delay in RB_WALK_DELAYS:
+        for delay in (RB_WALK_DELAYS if racer == 'read' else range(0, 60)):
             # the walk's range: RB_WALK_LINES consecutive lines, made dirty
             base = self._line(0, tag)
             for i in range(RB_WALK_LINES):
@@ -255,7 +261,14 @@ class BasaltReblockTB(BasaltTopTB):
                 for k, s in enumerate(psets):
                     if k % RB_WALK_READERS == q:
                         for w in range(self.ways):
-                            await self._read(1 + q, shape=shape(self._line(s, fresh + w)))
+                            if racer == 'write':
+                                # a random gap moves each write's lookup across
+                                # the victim entry's release
+                                await self.wait_clocks('aclk', self.rng.randrange(0, 8))
+                                await self._write(2 + q, shape=shape(self._line(s, fresh + w)),
+                                                  strb=0xFF)
+                            else:
+                                await self._read(1 + q, shape=shape(self._line(s, fresh + w)))
 
             async def walker(base=base, delay=delay):
                 await self.wait_clocks('aclk', delay)

@@ -440,10 +440,15 @@ module basalt_ctrl
     // verdict), and once its wait clears it takes the next pick (G1).
     // No claim while it waits on another write slot (that wait ends on the
     // older write's upstream W, and reads must not wait on upstream W
-    // through it), and an A_DEFER drops it. Only read-table entries wait
-    // on a claim (bit B_WP + q). A parked entry holds nothing, so that wait
-    // cannot close a cycle; no owner (the read slot, a walking write) ever
-    // waits on one. The resulting bound on WAIT rounds is in MAS 2.2.
+    // through it), and an A_DEFER drops it. Read-table entries wait on a
+    // claim (bit B_WP + q); a parked entry holds nothing, so that wait
+    // cannot close a cycle, and the read slot never waits on one. A write
+    // slot waits only on an OLDER slot's victim claim (w_wpb_old, below),
+    // and holds no claim of its own while it does. The older slot's claim
+    // ends at its next verdict, which waits on victim entries and on the
+    // owners of its own line range; a younger slot cannot own in that range
+    // (it would have waited on the older owner), so no cycle closes. The
+    // resulting bound on WAIT rounds is in MAS 2.2.
     // A walking write slot sent back to WAIT on a victim entry holds the
     // victim part of the claim (w_wpw): until its next verdict no read may
     // take a victim entry, and it takes the next pick. Without it, reads
@@ -456,10 +461,10 @@ module basalt_ctrl
     always_comb
         for (int q = 0; q < WS; q++) begin
             w_wpl[q] = (r_ws_st[q] == W_LOOK) && r_ws_wt[q]
-                    && !(|r_ws_wv[q][B_WS +: WS]);
+                    && !(|r_ws_wv[q][B_WS +: WS]) && !(|r_ws_wv[q][B_WP +: WS]);
             w_wpw[q] = (r_ws_st[q] == W_WALK) && r_ws_wt[q]
                     && |(r_ws_wv[q][M +: V])
-                    && !(|r_ws_wv[q][B_WS +: WS]);
+                    && !(|r_ws_wv[q][B_WS +: WS]) && !(|r_ws_wv[q][B_WP +: WS]);
         end
     assign w_wp = w_wpl | w_wpw;
     logic [NB-1:0] w_busy;
@@ -861,6 +866,19 @@ module basalt_ctrl
         for (int q = 0; q < WS; q++)
             w_wpb_vic[q] = w_wp[q] && |(r_ws_wv[q] & W_VICS);
     wire [WS-1:0] w_wpb_set = w_wpl & r_c_wpset;
+    // ... and against a write slot's verdict: the older slots whose victim
+    // claim a victim entry taken by this slot (a dirty-victim ALLOC, a walk's
+    // dirty line) would re-block (ISSUE-001, W_WALK). Without it a younger
+    // write whose lookup is in flight when the entry frees takes it ahead of
+    // the claimed walk, once per refill of its slot. Only older claims hold
+    // a write back: the oldest never waits on a younger one, so the wait
+    // ends at the older slot's next verdict, which waits on no W_LOOK slot.
+    logic [WS-1:0] w_wpb_old;
+    always_comb
+        for (int q = 0; q < WS; q++)
+            w_wpb_old[q] = w_wpb_vic[q]
+                        && (f_ws_age(WSW'(q), r_wb) < f_ws_age(r_lk_ws, r_wb));
+    wire w_ws_vblk = (r_lk_kind == K_WS) && |w_wpb_old;
     // a read's allocation: its way always, a victim entry only when dirty
     wire [WS-1:0] w_wpb_rt  = w_wpb_set | (w_wpb_vic & {WS{w_vdirty}});
     // a read taking the read slot: a pass over the slot's range; an
@@ -890,8 +908,10 @@ module basalt_ctrl
                 if (|w_own) begin
                     w_act = A_WAIT; w_wv = w_own;
                 end else if (w_hit && w_hdirty) begin
-                    if (w_v_free) begin
+                    if (w_v_free && !w_ws_vblk) begin
                         w_act = A_WALK_DIRTY; w_wv = NB'(1) << (M + int'(w_v_idx));
+                    end else if (w_v_free) begin
+                        w_act = A_WAIT; w_wv = NB'(w_wpb_old) << B_WP;
                     end else begin
                         w_act = A_WAIT; w_wv = W_VICS; w_why_vic = 1'b1;
                     end
@@ -936,6 +956,8 @@ module basalt_ctrl
                     w_act = A_WAIT; w_wv = w_resown;
                 end else if (w_vdirty && !w_v_free) begin
                     w_act = A_WAIT; w_wv = W_VICS; w_why_vic = 1'b1;
+                end else if (w_vdirty && w_ws_vblk) begin
+                    w_act = A_WAIT; w_wv = NB'(w_wpb_old) << B_WP;
                 end else if ((r_lk_kind == K_RT) && |w_wpb_rt) begin
                     w_act = A_WAIT; w_wv = NB'(w_wpb_rt) << B_WP;
                 end else begin
