@@ -12,18 +12,15 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 4 | done (kept for history) |
+| [closed/](closed/) | 5 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-004** -- the granite perf proxy does not reproduce the board on
-  multi-thread half-burst: 67 / 94 MB/s in sim against 282-290 on the board
-  (`half_pair_thr4`). Filed 2026-11-30 from memory-controllers MC-031.
-  [open/ISSUE-004.md](open/ISSUE-004.md).
+None.
 
 ## Active
 
@@ -31,6 +28,9 @@ None.
 
 ## Closed
 
+- **ISSUE-004** -- the granite proxy read 67 / 94 MB/s on `half_pair_thr4` against 282-290 on the board.
+  CLOSED 2026-12-16: the proxy ran 4,000 bursts per thread, the board 16,000; at the board's size the proxy
+  reads 287.8 / 288.0 against the board's 287.92 / 288.05. [closed/ISSUE-004.md](closed/ISSUE-004.md).
 - **ISSUE-005** -- `bank_interleave` `row_major` reads bimodal (436 / ~570). CLOSED 2026-12-05, no action
   (Micro Architect): compare mode for mode. [closed/ISSUE-005.md](closed/ISSUE-005.md).
 

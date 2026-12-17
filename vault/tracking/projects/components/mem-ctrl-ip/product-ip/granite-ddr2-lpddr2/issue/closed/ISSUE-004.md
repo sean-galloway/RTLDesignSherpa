@@ -6,7 +6,7 @@
 on this family it predicts a 4x collapse the board does not show, so any
 granite A/B on the thread profiles from the proxy is unusable until this is
 explained.
-**Status:** open 2026-11-30
+**Status:** closed 2026-12-16 -- the proxy ran a different address walk, not a different controller; at the board's size the proxy matches the board within 0.05%
 **Owner:** TBD
 
 ## The observation
@@ -51,3 +51,36 @@ every column; on the granite board it does not.
 
 The proxy and the board agree on `half_pair_thr4` within a few percent, or
 this records why the cell cannot be proxied.
+
+## Closed 2026-12-16: the cell was not the board's cell
+
+The board's `half_pair_thr4` is 32,000 transactions PER THREAD
+(`pumice_char.py:1748`, `n_bursts = txn_count // 2`, per thread; board CSV
+`char_granite_sku75iss018_half_threads_2026-12-16.csv` row thr4: txn_count
+32,000, bytes_moved 512,000). The proxy knob `TEST_HALF_BURSTS` is bursts per
+thread (`test_granite_char_perf.py:801-804`), so the board's size is
+`TEST_HALF_BURSTS=16000`, not 4000 as filed above.
+
+The size sets each thread's start (`half_burst_family.py:139`, thread t at
+`t * n_bursts * 8`). At 4000 the four threads start at (bank, row) (0,0),
+(7,1), (7,3), (6,5) and chase each other 768 B apart: at every step two
+threads share a bank on different rows, so BANK_PICK correctly closes a row
+nearly every column. At 16000 they start in banks 0, 6, 5, 3, 3,072 B apart,
+and never share a bank. Pumice's FR-FCFS core absorbed the same-bank thrash,
+which is why the gap followed the pick core.
+
+| run (75 MHz, defaults) | bursts / thread | W / R MB/s | ACT + row-lane ACT |
+|---|---|---|---|
+| proxy, filed size, today's tree | 4000 | 198.2 / 248.7 | 4,744 + 765 |
+| proxy, board size, today's tree | 16000 | 287.8 / 288.0 | 916 + 1,429 |
+| board `sku75iss018` | 16000 | 287.92 / 288.05 | -- |
+
+Cycles 133,380 / 133,304 in the proxy against 133,371 / 133,308 on the board;
+0 mismatched. No CSR or build-knob difference is needed to explain it. One
+build difference exists and plays no part on this cell (one direction per
+pass): the proxy builds `DIR_BATCH_MAX = 255` (`test_granite_char_perf.py:1322`)
+where the board harness defaults to 0 (no cap).
+
+Confirming run (env knobs only):
+`TEST_FAMILIES=half_pair TEST_NUM_GEN=4 TEST_HALF_THREADS=4 TEST_HALF_BURSTS=16000 python3 -m pytest -q test_granite_char_perf.py::test_granite_char_perf`
+in `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2_char_framework/dv/tests` (9 m 12 s, 1 passed).
