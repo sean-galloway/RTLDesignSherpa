@@ -1,0 +1,342 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec 17 12:20:26 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -max_paths 5 -nworst 1 -input_pins -file /tmp/claude-1000/s/969805200278/scratchpad/wt_y1_basalt/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/timing_worst_detail.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (MET) :             0.187ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                            (rising edge-triggered cell FDPE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[242]/CLR
+                            (recovery check against rising-edge clock w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             **async_default**
+  Path Type:              Recovery (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.474ns  (logic 0.204ns (2.153%)  route 9.270ns (97.847%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.220ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.294ns = ( 8.706 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.193ns
+    Clock Pessimism Removal (CPR):    -0.680ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.383    -2.193    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/w_sys
+    SLICE_X71Y116        FDPE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X71Y116        FDPE (Prop_fdpe_C_Q)         0.204    -1.989 f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/Q
+                         net (fo=8504, routed)        9.270     7.281    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sync_rst_h
+    SLICE_X55Y22         FDCE                                         f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[242]/CLR
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.588     8.706    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sys
+    SLICE_X55Y22         FDCE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[242]/C
+                         clock pessimism             -0.680     8.027    
+                         clock uncertainty           -0.267     7.760    
+    SLICE_X55Y22         FDCE (Recov_fdce_C_CLR)     -0.292     7.468    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[242]
+  -------------------------------------------------------------------
+                         required time                          7.468    
+                         arrival time                          -7.281    
+  -------------------------------------------------------------------
+                         slack                                  0.187    
+
+Slack (MET) :             0.187ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                            (rising edge-triggered cell FDPE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[249]/CLR
+                            (recovery check against rising-edge clock w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             **async_default**
+  Path Type:              Recovery (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.474ns  (logic 0.204ns (2.153%)  route 9.270ns (97.847%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.220ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.294ns = ( 8.706 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.193ns
+    Clock Pessimism Removal (CPR):    -0.680ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.383    -2.193    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/w_sys
+    SLICE_X71Y116        FDPE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X71Y116        FDPE (Prop_fdpe_C_Q)         0.204    -1.989 f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/Q
+                         net (fo=8504, routed)        9.270     7.281    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sync_rst_h
+    SLICE_X55Y22         FDCE                                         f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[249]/CLR
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.588     8.706    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sys
+    SLICE_X55Y22         FDCE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[249]/C
+                         clock pessimism             -0.680     8.027    
+                         clock uncertainty           -0.267     7.760    
+    SLICE_X55Y22         FDCE (Recov_fdce_C_CLR)     -0.292     7.468    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[249]
+  -------------------------------------------------------------------
+                         required time                          7.468    
+                         arrival time                          -7.281    
+  -------------------------------------------------------------------
+                         slack                                  0.187    
+
+Slack (MET) :             0.232ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                            (rising edge-triggered cell FDPE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[250]/CLR
+                            (recovery check against rising-edge clock w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             **async_default**
+  Path Type:              Recovery (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.486ns  (logic 0.204ns (2.151%)  route 9.282ns (97.849%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.219ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.295ns = ( 8.705 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.193ns
+    Clock Pessimism Removal (CPR):    -0.680ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.383    -2.193    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/w_sys
+    SLICE_X71Y116        FDPE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X71Y116        FDPE (Prop_fdpe_C_Q)         0.204    -1.989 f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/Q
+                         net (fo=8504, routed)        9.282     7.292    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sync_rst_h
+    SLICE_X56Y23         FDCE                                         f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[250]/CLR
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.587     8.705    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sys
+    SLICE_X56Y23         FDCE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[250]/C
+                         clock pessimism             -0.680     8.026    
+                         clock uncertainty           -0.267     7.759    
+    SLICE_X56Y23         FDCE (Recov_fdce_C_CLR)     -0.234     7.525    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[250]
+  -------------------------------------------------------------------
+                         required time                          7.525    
+                         arrival time                          -7.292    
+  -------------------------------------------------------------------
+                         slack                                  0.232    
+
+Slack (MET) :             0.245ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                            (rising edge-triggered cell FDPE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[241]/CLR
+                            (recovery check against rising-edge clock w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             **async_default**
+  Path Type:              Recovery (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.474ns  (logic 0.204ns (2.153%)  route 9.270ns (97.847%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.220ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.294ns = ( 8.706 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.193ns
+    Clock Pessimism Removal (CPR):    -0.680ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.383    -2.193    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/w_sys
+    SLICE_X71Y116        FDPE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X71Y116        FDPE (Prop_fdpe_C_Q)         0.204    -1.989 f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/Q
+                         net (fo=8504, routed)        9.270     7.281    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sync_rst_h
+    SLICE_X54Y22         FDCE                                         f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[241]/CLR
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.588     8.706    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sys
+    SLICE_X54Y22         FDCE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[241]/C
+                         clock pessimism             -0.680     8.027    
+                         clock uncertainty           -0.267     7.760    
+    SLICE_X54Y22         FDCE (Recov_fdce_C_CLR)     -0.234     7.526    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[241]
+  -------------------------------------------------------------------
+                         required time                          7.526    
+                         arrival time                          -7.281    
+  -------------------------------------------------------------------
+                         slack                                  0.245    
+
+Slack (MET) :             0.261ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                            (rising edge-triggered cell FDPE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[71]/CLR
+                            (recovery check against rising-edge clock w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             **async_default**
+  Path Type:              Recovery (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.400ns  (logic 0.204ns (2.170%)  route 9.196ns (97.830%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.220ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.294ns = ( 8.706 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.193ns
+    Clock Pessimism Removal (CPR):    -0.680ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.383    -2.193    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/w_sys
+    SLICE_X71Y116        FDPE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X71Y116        FDPE (Prop_fdpe_C_Q)         0.204    -1.989 f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/Q
+                         net (fo=8504, routed)        9.196     7.207    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sync_rst_h
+    SLICE_X57Y22         FDCE                                         f  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[71]/CLR
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66644, routed)       1.588     8.706    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/w_sys
+    SLICE_X57Y22         FDCE                                         r  u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[71]/C
+                         clock pessimism             -0.680     8.027    
+                         clock uncertainty           -0.267     7.760    
+    SLICE_X57Y22         FDCE (Recov_fdce_C_CLR)     -0.292     7.468    u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[71]
+  -------------------------------------------------------------------
+                         required time                          7.468    
+                         arrival time                          -7.207    
+  -------------------------------------------------------------------
+                         slack                                  0.261    
+
+
+
+

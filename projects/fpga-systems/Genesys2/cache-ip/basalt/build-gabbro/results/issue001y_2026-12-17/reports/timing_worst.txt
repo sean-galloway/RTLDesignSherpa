@@ -1,0 +1,139 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec 17 12:20:26 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /tmp/claude-1000/s/969805200278/scratchpad/wt_y1_basalt/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/timing_worst.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[242]/CLR
+                                                              0.187         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[249]/CLR
+                                                              0.187         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[250]/CLR
+                                                              0.232         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[241]/CLR
+                                                              0.245         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[71]/CLR
+                                                              0.261         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[74]/CLR
+                                                              0.261         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[149]/CLR
+                                                              0.286         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[203]/CLR
+                                                              0.286         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[64]/CLR
+                                                              0.319         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[88]/CLR
+                                                              0.319         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[213]/CLR
+                                                              0.344         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[214]/CLR
+                                                              0.344         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[202]/CLR
+                                                              0.356         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[70]/CLR
+                                                              0.356         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[69]/CLR
+                                                              0.414         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.rem_reg[64][0]/CLR
+                                                              0.456         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[198]/CLR
+                                                              0.458         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[229]/CLR
+                                                              0.458         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][14]/CE
+                                                              0.507         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][16]/CE
+                                                              0.507         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][10]/CE
+                                                              0.513         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][11]/CE
+                                                              0.513         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][8]/CE
+                                                              0.513         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][9]/CE
+                                                              0.513         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[234]/CLR
+                                                              0.514         
+u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_ctrl/g_conv.u_rd_conv/gen_rilv.gen_slice.start_reg[66]/CLR
+                                                              0.514         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][0]/CE
+                                                              0.519         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][1]/CE
+                                                              0.519         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][21]/CE
+                                                              0.519         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][22]/CE
+                                                              0.519         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][12]/CE
+                                                              0.544         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][13]/CE
+                                                              0.544         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][15]/CE
+                                                              0.544         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][17]/CE
+                                                              0.544         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][18]/CE
+                                                              0.544         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][23]/CE
+                                                              0.544         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][24]/CE
+                                                              0.544         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][25]/CE
+                                                              0.544         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][19]/CE
+                                                              0.545         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][15]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[2][20]/CE
+                                                              0.545         
+
+
+
