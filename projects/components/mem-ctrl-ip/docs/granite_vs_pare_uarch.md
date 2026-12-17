@@ -19,6 +19,10 @@
 >   origin (section 1.2), the stage-1 framing (sections 2, 3.1, 4.1), the
 >   head / second-head question (section 3.3), and an ASAP7 area comparison
 >   with SRAM-priced memories (section 5.1).
+> - Revised 2026-12-17: a full-hierarchy ASAP7 run of granite and pumice,
+>   with every module instance reported separately (section 5.2).
+>   Same date: bytes per DRAM burst on the DDR2 and DDR3 boards against
+>   PARE's 32 B atom, with PARE's equation (2) applied to both (section 4.3).
 
 ## Abbreviations
 
@@ -29,7 +33,11 @@
 | AP | auto-precharge (RDA / WRA) |
 | AR / AW / W / R / B | AXI read address / write address / write data / read data / write response channels |
 | AxLEN | AXI burst length field |
-| BL | JEDEC DRAM burst length (BL4 / BL8) |
+| CDC | clock-domain crossing |
+| ID | AXI transaction identifier (ARID / AWID) |
+| BL | JEDEC DRAM burst length (BL4 / BL8); BC4 = DDR3 burst chop to 4 |
+| CK / tCK | DRAM clock / its period |
+| tRC / tCCD / tFAW | DRAM row-cycle time / column-to-column spacing / four-activate window |
 | BpA | bytes per activate (PARE's locality metric) |
 | BLP | bank-level parallelism |
 | BANK_PICK | the per-bank pick core `mc_cmd_arb_bank` |
@@ -599,6 +607,83 @@ In PARE's terms, MC-043 gave granite PARE's 128 B transaction scaled up to a
 page, together with the CAM. Section 6.2 separates the two effects as far as
 the data allows.
 
+**Bytes per burst: DDR2 and DDR3 against PARE's atom.** One column command
+moves very different amounts of data in the two projects. PARE's
+evaluation channel moves a 32 B "atom" per column command, and a 128 B
+transaction is four atoms (section VII-A, Table II). A DDR2 or DDR3 burst
+moves the bus width times the burst length:
+
+| configuration | bytes per column command | commands per 128 B | row (page) | commands per row |
+|---|---|---|---|---|
+| PARE F-3DMem channel | **32 B** (atom) | 4 | 512 B | 16 |
+| DDR2 x16, BL4: **granite board** (Nexys A7) | **8 B** | 16 | 2 KB | 256 |
+| DDR2 x16, BL8 | 16 B | 8 | 2 KB | 128 |
+| DDR3 x16, BL8 (BC4: 8 B) | 16 B | 8 | 2 KB | 128 |
+| DDR3 x32 (two x16 parts), BL8: **gabbro board** (Genesys2) | **32 B** | 4 | 4 KB | 128 |
+
+What this means for the comparison:
+- **Command count.** The FIFO-era granite entry was a quarter of a PARE
+  atom. To move one 128 B PARE transaction it made 16 entries, 16 picks
+  and 16 column commands. "One entry, one pick" therefore meant 16 times
+  the per-byte pick and command overhead of PARE's non-sorting design.
+- **Locality.** A 128 B transaction is a quarter of PARE's 512 B row. It
+  is 1/16 of granite's 2 KB page and 1/32 of gabbro's 4 KB page. The DRAM
+  pages are four to eight times PARE's row, so the same request stream
+  leaves much more of each opened row unused unless something groups it.
+- **gabbro matches PARE's atom.** gabbro's DDR3 board point moves PARE's
+  32 B per column command, with one burst per 100 MHz controller cycle.
+  It is the closest board point to PARE's channel in data per command.
+
+**PARE's equation (2) on the two boards.** PARE defines
+BpA_min(b) = (tRC / tCCD) x atom / b: the bytes each activate must supply
+so that b banks keep the bus busy over one row cycle. tFAW adds a second
+floor: at most four activates per tFAW window.
+
+| | PARE F-3DMem | granite DDR2 board | gabbro DDR3 board |
+|---|---|---|---|
+| clock, rate | 625 MHz controller | CK 150 MHz (DDR2-300), controller 75 MHz | CK 400 MHz (DDR3-800), controller 100 MHz |
+| tCCD = one burst on the bus | 1.6 ns | 2 CK = 13.3 ns | 4 CK = 10 ns |
+| tRC | 45 ns | 60 ns (MT47H64M16) | 60 ns (`T_RC` 6 as built) |
+| bursts per tRC | 28 | 4.5 | 6 |
+| BpA_min(1) / (2) / (8) | 900 / 450 / 113 B | 36 / 18 / 4.5 B | 192 / 96 / 24 B |
+| tFAW floor per activate | 16 ns / 4 -> 2.5 atoms = 80 B | 45 ns / 4 -> 0.84 bursts: none | 50 ns / 4 -> 1.25 bursts = 40 B |
+| command-bus slots per burst | separate row and column paths, one of each per cycle | 2 (shared bus, 2 CK) | 4 (shared bus, 4 CK) |
+
+- **PARE needs about 113 B per activate** across 8 banks. Its natural
+  128 B transaction already gives that, which is why MS-PARE gives up so
+  little performance.
+- **granite's DDR2 board needs under one 8 B burst per activate** for the
+  row cycle, and tFAW does not bind. The limit is elsewhere. A closed-row
+  access needs at least ACT plus a column command with auto-precharge.
+  That fills both command slots a BL4 burst provides, and an explicit PRE,
+  a refresh or a read/write turnaround overflows them. Section 4.9 reaches
+  the same conclusion from the cycle counts.
+- **gabbro's DDR3 board sits in between.** With four or more busy banks
+  the row cycle needs at most 48 B per activate, and tFAW needs 40 B. One
+  32 B burst per activate falls just short, and two clear both. BL8's four
+  command slots per burst also leave room for ACT, PRE and the column
+  command together.
+- **At rated speed the DDR2 part moves toward PARE but does not reach it.**
+  At DDR2-800 (tCK 2.5 ns, BL4 = 5 ns) the part needs 12 B per activate
+  across 8 banks and 18 B for tFAW, two to three bursts.
+  - The gap to PARE comes from the ratio of row time to burst time: 28
+    bursts per tRC in PARE, 4.5 to 12 on DDR2.
+  - Burst size alone does not explain it.
+
+**Is it relevant? Yes, for the reason the two projects disagree.**
+- PARE's case against sorting assumes each column command moves enough
+  data that per-command overhead is minor. On its channel only tRC is
+  left to hide, and bank parallelism hides it.
+- On granite's DDR2 board each command moves 8 B and gets two command
+  slots. Overhead is paid per burst, not per byte. Grouping a host burst's
+  columns into one record and streaming them under `REC_LOCK` cuts that
+  overhead whether or not any extra row hit is found.
+- This supports section 7's reading of the +40.5 %: granularity explains
+  more of it than row-hit search does.
+- The fairest board test of PARE's claim would be at gabbro's 32 B burst.
+  The FIFO store is retired (section 1.2), so that A/B is not available
+  today.
+
 ### 4.4 Host interface and ordering
 
 | concern | PARE family | granite |
@@ -699,14 +784,16 @@ is a SKU reduction. It is not a statement about the paper's approach.
 | data per controller cycle | one 32 B atom | one 64-bit DFI word = one 8 B BL4 burst |
 | burst per column command | 32 B | 8 B (BL4) / 16 B (BL8) |
 | row size | 512 B | 2 KB page (x16, `COL_WIDTH` 10) |
-| tRC in controller cycles | 45 ns / 1.6 ns ~ 28 | ~55 ns / 13.3 ns ~ 4-5 (assumed DDR2 tRC ~55 ns) |
+| tRC in controller cycles | 45 ns / 1.6 ns ~ 28 | 60 ns / 13.3 ns ~ 4.5 (MT47H64M16 tRC 60 ns, `pumice_device.py`) |
 | channels | many (256 per stack) | one |
 | what limits bandwidth | tRC across banks (BpA x BLP) | command slots, turnarounds, and window depth |
 
 PARE's equation (2) is BpA_min(b) = (tRC / tCCD) x atom / b. At granite's
 board point tCCD is one controller cycle and an atom is 8 B, so:
-- BpA_min(1) ~ 5 x 8 B = 40 B;
-- BpA_min(2) ~ 20 B.
+- BpA_min(1) ~ 4.5 x 8 B = 36 B;
+- BpA_min(2) ~ 18 B.
+
+Section 4.3 sets these figures beside PARE's and gabbro's DDR3 board.
 
 **By PARE's own criterion, granite's DRAM is almost never tRC-bound.** The
 scarce resources are different:
@@ -878,14 +965,14 @@ The SRAM macros in the primary column:
    - The rest of pumice's extra area is about 1,350 um^2 of runtime mode
      logic in the pick, timers, page policy, refresh and CSR (the
      selectable scheduling, paging and refresh axes).
-   - These builds have `DFI_CDC_EN` 0, so those depths buy nothing. They
-     are worth a look.
+   - These builds have `DFI_CDC_EN` 0, so those depths buy nothing.
+     Section 5.2 traces the sizing to the RTL.
 4. **The AXI width converters are the same in all three builds and as
    large as a whole core.**
    - 10.8k um^2 and about 10k flops, the board's 64-bit host side geared
      to the 128-bit controller.
-   - That is outside this comparison, but an ASIC integration would want
-     to know why the read-side converter alone is about 9.9k um^2.
+   - That is outside this comparison. Section 5.2 finds the cause: the
+     read-side converter keeps a reassembly record for each of 256 AXI IDs.
 5. **Against PARE's absolute numbers, order of magnitude only.**
    - ASAP7 is a predictive 7 nm library, and PARE's 3 nm figure includes
      ECC that granite lacks.
@@ -908,6 +995,137 @@ would elaborate. The repo RTL is unchanged; the run used scratch copies.
 
 The scripts and logs are in the session scratchpad. They are not in the
 repo.
+
+### 5.2 Full-hierarchy ASAP7 run: granite and pumice block by block (2026-12-17)
+
+Section 5.1 keeps only the planes and their main sub-blocks as separate
+blocks. This run keeps **every module instance**, so each block in granite
+and pumice gets its own area.
+
+- **Builds:** `granite_top_geared` and `pumice_top_geared` from the
+  working tree at `d48540ba9`. The tree then carried the ISSUE-020 /
+  BUG-011 edits to `mc_cmd_arb_bank.sv`, since committed as `bf0cfbf27`.
+- **Settings:** the same geometry, flow and SRAM pricing as the SRAM column
+  of section 5.1.
+- **Cost of the extra boundaries:** keeping every module separate stops
+  optimization across them. Standard-cell area rises 2.5 % for granite
+  (31,841 against 31,058 um^2) and 1.3 % for pumice (47,468 against
+  46,861). The per-block conclusions are not affected.
+- **Output:** each run gives a 113- or 114-row instance tree. The trees are
+  in the session scratchpad and are not in the repo. The tables below are
+  condensed from them.
+
+**By plane (um^2, standard cells plus SRAM macros; flops in brackets).**
+
+| block | granite | pumice | pumice - granite |
+|---|---|---|---|
+| **whole top** | **33,499** (28,025) | **49,126** (48,800) | **+15,627** |
+| read width converter `axi4_dwidth_converter_rd` | 9,970 (9,050) | 9,809 (8,973) | -161 |
+| write width converter `axi4_dwidth_converter_wr` | 888 (933) | 817 (870) | -71 |
+| CSR block | 869 (873) | 1,093 (943) | +224 |
+| record plane `mc_axi4_rec_plane` | 14,956 (10,285) | 14,884 (10,187) | -72 |
+| scheduler plane `mc_scheduler_plane` | 3,950 (3,006) | 5,072 (3,893) | +1,122 |
+| DFI plane `mc_dfi_2p1_plane` | 2,540 (3,416) | 17,124 (23,472) | **+14,584** |
+| init plane | 104 (68) | 105 (68) | 0 |
+| training plane | 199 (394) | 199 (394) | 0 |
+
+**Inside the record plane.** The record plane is the same RTL in both
+designs, and it gives the same area in both, within 0.5 %.
+
+| instance | module | granite | pumice |
+|---|---|---|---|
+| `u_wr_cam` (of which the write-data macro) | `mc_rec_wr_cam` | 3,967 (689) | 3,974 (689) |
+| `u_rd_heads` | `mc_bank_head_records` | 2,448 | 2,454 |
+| `u_wr_heads` | `mc_bank_head_records` | 2,437 | 2,437 |
+| `u_rd_cam` | `mc_rec_rd_cam` | 1,968 | 1,971 |
+| `u_rd_ret` (of which the 128x131 data macro) | `mc_rec_rd_return` | 1,965 (969) | 1,965 (969) |
+| `u_wr_intake` | `mc_rec_wr_intake` | 1,014 | 964 |
+| `u_rd_intake` | `mc_rec_rd_intake` | 925 | 885 |
+| plane glue | -- | 233 | 233 |
+
+**Inside the scheduler plane.**
+
+| instance | module | granite | pumice |
+|---|---|---|---|
+| `u_bank_pick` (incl. `u_row_lane`, 54) | `mc_cmd_arb_bank` | 1,020 (455) | 1,370 (679) |
+| `u_cmd_release` (of which `u_cmd_fifo`) | `mc_cmd_release` | 1,062 (636) | 1,062 (636) |
+| `u_bank_timers` (8 x `mc_bank_timer`) | `mc_bank_timers` | 735 (8 x 69) | 937 (8 x 103) |
+| `u_page_policy` | `mc_page_policy` | 292 (305) | 827 (802) |
+| `u_global_timers` | `mc_global_timers` | 108 | 108 |
+| `u_refresh` | `mc_xddr2_refresh_ctrl` | 65 | 100 |
+| plane glue | -- | 669 | 668 |
+
+**Inside the DFI plane's clock-crossing block `mc_dfi_cdc`.**
+
+| FIFO | granite | pumice |
+|---|---|---|
+| read data `u_rd_fifo` | 380 (534) | **12,191 (16,788)** |
+| write data `u_wd_fifo` | 1,694 (2,334) | 3,374 (4,656) |
+| command `u_cmd_fifo` | 158 (218) | 1,233 (1,680) |
+| write token `u_wtok_fifo` | 32 | 50 |
+| whole `u_cdc` | 2,277 (3,118) | 16,862 (23,174) |
+
+**What the full run adds to section 5.1.**
+
+1. **The DFI read FIFO is a quarter of pumice.**
+   - pumice sizes the read CDC FIFO as `RD_RET_DEPTH x BURST_WORDS`, which
+     is 128 entries here (`pumice_core.sv:1354`). That one FIFO is
+     12,191 um^2, 24.8 % of the design, and 16,788 flops.
+   - pumice's write-data FIFO is fixed at 32 entries and its command FIFO
+     at `DFI_CMD_FIFO_DEPTH` 32. They add 4,607 um^2 between them.
+   - granite applies the same depths only when the crossing is present.
+     With `DFI_CDC_EN` 0, `DFI_WD_FIFO_EFF` and `DFI_CMD_FIFO_EFF` take
+     the depth as given (`granite_core.sv:1006-1017`). The 2026-11-06
+     measurement found 16 cycle-identical to 32 on the same clock.
+   - pumice has no such rule, so its same-clock build pays the full
+     crossing depth. Of the 15,627 um^2 between the two designs, 14,584 is
+     this plane.
+   - Porting granite's same-clock rule would remove most of the gap.
+     Pricing the 128-deep FIFO as SRAM would also help, but it needs a
+     registered read (section 5.1, SRAM+).
+2. **The scheduling machinery is the same RTL and costs the same.**
+   - The two CAMs and the two head-record blocks come to 10,820 um^2 in
+     granite and 10,836 in pumice.
+   - The head records (4,885 against 4,891) are still the largest single
+     cost, as section 5.1 found.
+   - pumice's scheduler plane is 1,122 um^2 larger, all of it
+     runtime-selectable mode logic:
+     - BANK_PICK, +350;
+     - page policy, +535;
+     - bank timers, +202 (34 um^2 per bank);
+     - refresh, +35.
+   - With the CSR block's +224, that is about 1,350 um^2 for pumice's
+     three runtime axes: scheduling, paging and refresh.
+3. **The read width converter's area is a per-ID table.**
+   - `axi4_dwidth_converter_rd` is 9,970 um^2, 29.8 % of granite, and
+     9,014 um^2 of that is its own logic. Its three skid buffers are
+     955 um^2.
+   - The own logic holds about 8.1k flops. Most of them are the per-ID
+     reassembly records `rasm_rec_*[NUM_IDS]` (lines 227-254), with
+     `NUM_IDS = 1 << AXI_ID_WIDTH`, which is 256 at the board's
+     `AXI_ID_WIDTH` 8.
+   - Each record carries valid, final, beat count, narrow length, lane,
+     mode, mask, size and burst: about 28 bits in the upsize
+     configuration, or about 7.2k flops in all.
+   - The write converter, which has no per-ID table, is 888 um^2.
+   - On an ASIC this block is priced by the ID width, not by the
+     controller. One record per ID is enough because a master's AR issue
+     for an ID waits while its previous burst is outstanding (the RTL's
+     own comment). A table sized to the IDs actually outstanding, or a
+     narrower `AXI_ID_WIDTH` at the converter, would shrink it. That
+     belongs to `utility-ip/converters`, not to this comparison.
+4. **What is left of the PARE comparison.**
+   - The like-for-like controller figure is the record plane plus the
+     scheduler plane:
+     - granite: 18,906 um^2 (14,956 + 3,950);
+     - pumice: 19,956 um^2 (14,884 + 5,072).
+   - Of granite's 18,906, the scheduling machinery is 12,500 um^2 (section
+     5.1). The rest is host protocol and data movement that PARE's
+     3,608 um^2 does not include (section 5).
+   - The width converters, the CSR block, the DFI plane and the training
+     plane have no PARE counterpart. Neither does pumice's oversized CDC.
+   - This run does not separate CAM cost from depth cost. That needs the
+     same builds at several values of `NUM_ENTRIES` (section 9).
 ---
 
 ## 6. The record store: granite crossed back to the SMC side
@@ -1065,6 +1283,14 @@ These are suggestions for the Micro Architect to weigh. None is a decision.
 - **Energy.** granite has no power numbers, FPGA or ASAP7. The paper's
   energy result has no granite counterpart. Section 5.1 gives ASAP7 cell
   area only: no placement, routing, clock tree or power.
+- **How PARE's 4.28x splits between removing the CAM and halving the
+  depth.** SMC holds 64 entries per direction and PARE 32. The paper gives
+  no area for an SMC at 32 entries. The ASAP7 runs here compare the FIFO
+  store and the record store at equal depth (16): the scheduling machinery
+  is 2.25x larger in the record store. The slope with depth is unmeasured.
+  It needs a sweep over `NUM_ENTRIES` 8, 16, 32 and 64 for the FIFO store,
+  the record store and pumice's pooled FR-FCFS store (last buildable at
+  `b68765a60`), at about 3 minutes per build.
 - **BpA of granite's profiles.** It is computable from the existing
   counters but not yet reported (item 8.5).
 - **PARE's exact write policy and AP decision.** The paper does not specify
