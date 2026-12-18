@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-10): this block lives in common-ip now.** The RTL is `mc_bank_timer` / `mc_bank_timers`, inside `mc_scheduler_plane`; the plane that composes it is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Common-ip block.** The RTL is `mc_bank_timer` / `mc_bank_timers`, built as `u_bank_timers` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:947-956`); the plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history, and records the pumice (BANK_PICK) configuration.
 
 # Bank Timer (`mc_bank_timer` + `mc_bank_timers`)
 
@@ -58,8 +58,9 @@ when its counter reads 0. The per-command readiness outputs (`safe_act`,
 `safe_rd`, `safe_wr`, `safe_pre`) are a **combinational AND** of the relevant
 timers plus a one-bit row-open flag — no FSM, no multi-stage lag.
 
-The scheduler (`mc_cmd_arb_frfcfs`, the single command issuer in the design)
-drives one `set_*` strobe per issued command. Each timer reloads its config
+The scheduler (in pumice `mc_cmd_arb_bank`, [ch02/26](26_cmd_arb_bank.md))
+drives one `set_*` strobe per issued command on the main lane, plus an ACT or PRE on the
+`DUAL_ISSUE` row lane (`evt2_*`, rank 0 only). Each timer reloads its config
 value on its trigger; the `safe_*` outputs therefore reflect the just-issued
 command one cycle later. The arbiter ANDs these per-bank `safe_*` signals with
 the channel-wide turnaround windows from `mc_global_timers` (§2.10) to decide
@@ -81,6 +82,10 @@ continue counting down.
 |--------------|---------|-----------------------------------------------------------------|
 | `ROW_WIDTH`  | 14      | Width of `open_row_o` register and the `row_i` input            |
 | `TW`         | 8       | Timer width (bits) for all five countdown timers                |
+| `LA`         | 0       | Advisory lookahead depth for `safe_*_la_o` (cycles)             |
+| `LA_AP`      | 0       | Extrapolate the auto-precharge self-close into `safe_act_la_o`  |
+| `SET_LAG`    | 0       | Counters load one cycle after the strobe, from a register here; readiness stays exact (the pending load is folded into every counter read) |
+| `ZF_REG`     | 0       | Zero-detect and lookahead compares registered from the counters' next values; cycle-exact |
 
 ### `mc_bank_timers`
 
@@ -91,6 +96,12 @@ continue counting down.
 | `ROW_WIDTH`  | 14                  | Passed to each `mc_bank_timer`                                     |
 | `RKW`        | `clog2(NUM_RANKS)`  | Rank-select width (min 1)                                       |
 | `BKW`        | `clog2(NUM_BANKS)`  | Bank-select width                                              |
+| `BANK_LA`    | 0                   | `LA` of every timer                                             |
+| `TW`         | 8                   | Timer width; a value above 2^TW - 1 arms the out-of-range guard (memory-controllers ISSUE-010) |
+| `BANK_LA_AP` | 0                   | `LA_AP` of every timer                                          |
+| `EVT_REG`    | 0                   | `SET_LAG` and `ZF_REG` of every timer                           |
+
+Pumice (BANK_PICK) builds `BANK_LA = 2`, `BANK_LA_AP = 1`, `EVT_REG = 1` and `TW = 8` (the plane's `BANK_LA_EFF`, `BANK_EVT_REG` and `BANK_TW`).
 
 There is **no per-instance rank/bank identifier parameter**. Identity comes from
 the genvar position in `mc_bank_timers`' nested generate loop; the arbiter
@@ -112,7 +123,8 @@ for (genvar k = 0; k < NUM_RANKS; k++) begin : g_rank
         logic w_sel;
         assign w_sel = (evt_rank_i == RKW'(k)) && (evt_bank_i == BKW'(b));
 
-        mc_bank_timer #(.ROW_WIDTH(ROW_WIDTH)) u_bt (
+        mc_bank_timer #(.ROW_WIDTH(ROW_WIDTH), .TW(TW), .LA(BANK_LA), .LA_AP(BANK_LA_AP),
+                        .SET_LAG(EVT_REG), .ZF_REG(EVT_REG)) u_bt (
             .clk(aclk), .rst_n(aresetn),
             // CSR-derived loads and flags, computed ONCE in mc_bank_timers for
             // every bank and registered (MC-007 row 6, 2026-11-08): the
@@ -129,12 +141,13 @@ for (genvar k = 0; k < NUM_RANKS; k++) begin : g_rank
             .rcd_la_i(r_rcd_la), .ras_la_i(r_ras_la), .rc_la_i(r_rc_la),
             .rp_la_i(r_rp_la), .rtp_la_i(r_rtp_la), .wr_la_i(r_wr_la),
             .rtp_w1_i(r_rtp_w1), .wr_w1_i(r_wr_w1), .ras_w1_i(r_ras_w1),
-            .set_act_i(evt_act_i && w_sel),
+            // w_sel2: the DUAL_ISSUE row lane's ACT / PRE (evt2_*, rank 0)
+            .set_act_i((evt_act_i && w_sel) || (evt2_act_i && w_sel2)),
             .set_rd_i (evt_rd_i  && w_sel),
             .set_wr_i (evt_wr_i  && w_sel),
-            .set_pre_i(evt_pre_i && w_sel),
+            .set_pre_i((evt_pre_i && w_sel) || (evt2_pre_i && w_sel2)),
             .set_ap_i (evt_ap_i),
-            .row_i(evt_row_i),
+            .row_i((evt2_act_i && w_sel2) ? evt2_row_i : evt_row_i),
             .safe_act_o (bank_act_ready_o [k][b]),
             .safe_rd_o  (bank_rdwr_ready_o[k][b]),
             .safe_wr_o  (/* == safe_rd */),
@@ -156,8 +169,9 @@ compares on the live CSR every cycle. The timers only count.
 
 The per-(rank, bank) readiness outputs are 2-D-packed arrays
 (`logic [NUM_RANKS-1:0][NUM_BANKS-1:0]`) consumed directly by
-`mc_cmd_arb_frfcfs`. There is no aggregation logic beyond the packing — pure
-structural fan-out. Note that `safe_wr_o` is left unconnected in the aggregator
+the pick core (`mc_cmd_arb_bank` in pumice). Beyond the packing the aggregator
+adds the registered CSR arithmetic above, the out-of-range guard, and the
+`*_la_o` lookahead arrays. Note that `safe_wr_o` is left unconnected in the aggregator
 because inside `mc_bank_timer` it is identical to `safe_rd_o` (see the RTL: `assign
 safe_wr_o = safe_rd_o`); the arbiter uses the single `bank_rdwr_ready_o` bit for
 both RD and WR column commands.
@@ -248,13 +262,18 @@ registers — one register stage behind the arbiter's issue decision:
 
 ```systemverilog
 // ACT: bank precharged (row closed), tRP since PRE, tRC since last ACT.
-assign safe_act_o = !r_row_valid && (r_rp == '0) && (r_rc == '0);
+assign safe_act_o = !r_row_valid && w_rp_z && w_rc_z;
 // RD/WR: row open, tRCD met, not auto-precharging.
-assign safe_rd_o  = r_row_valid && (r_rcd == '0) && !r_ap_pending;
+assign safe_rd_o  = r_row_valid && w_rcd_z && !r_ap_pending;
 assign safe_wr_o  = safe_rd_o;
 // PRE: row open, tRAS + tRTP/tWR met, not auto-precharging.
-assign safe_pre_o = r_row_valid && (r_ras == '0) && (r_preblk == '0) && !r_ap_pending;
+assign safe_pre_o = r_row_valid && w_ras_z && w_preblk_z && !r_ap_pending;
 ```
+
+(`mc_bank_timer.sv:330-335`.) The `w_*_z` zero flags are the counters' effective
+view: with `SET_LAG` a load pending from last cycle's strobe is folded in, and
+with `ZF_REG` the flags are registered from the counters' next values. Both
+keep the outputs cycle-exact; pumice builds both (`EVT_REG = 1`).
 
 The `!r_ap_pending` term on `safe_rd_o` / `safe_pre_o` is what makes an
 auto-precharging bank refuse further column commands and a redundant explicit
@@ -322,6 +341,9 @@ and the auto-pre bit: `obs_rcd_nz_o`, `obs_preblk_nz_o`, `obs_ras_nz_o`,
 | `evt_rank_i`  | RKW   | Rank of the issued command (selects instance) |
 | `evt_bank_i`  | BKW   | Bank of the issued command (selects instance) |
 | `evt_row_i`   | ROW_WIDTH | Row operand (latched on ACT)          |
+| `evt2_act_i`, `evt2_pre_i` | 1 each | `DUAL_ISSUE` row-lane ACT / PRE this cycle (rank 0) |
+| `evt2_bank_i` | BKW | Bank of the row-lane command |
+| `evt2_row_i`  | ROW_WIDTH | Row operand of the row-lane ACT |
 
 ### Per-bank readiness to the arbiter (combinational, single-stage)
 
@@ -333,6 +355,7 @@ and the auto-pre bit: `obs_rcd_nz_o`, `obs_preblk_nz_o`, `obs_ras_nz_o`,
 | `bank_row_active_o[NR][NB]`  | 1 each          | `row_valid` per bank            |
 | `bank_open_row_o[NR][NB]`    | ROW_WIDTH each  | Open row per bank               |
 | `bank_state_o[NR][NB]`       | `bank_state_e`  | Decoded state (observability)   |
+| `bank_act_ready_la_o`, `bank_rdwr_ready_la_o`, `bank_pre_ready_la_o` `[NR][NB]` | 1 each | Advisory lookahead twins (`LA` cycles ahead; see [ch02/10](10_xbank_timers.md)) |
 
 ### Observability
 
@@ -352,7 +375,11 @@ cycle T+1: safe_act_o[r][b] = 0 (r_rc/row_valid now block ACT),
            safe_rd_o[r][b]  gated by r_rcd countdown
 ```
 
-`safe_*_o` is combinational from the registers, so the arbiter consumes the
+With `SET_LAG = 1` (pumice) the counters themselves load at T+1 from a register
+in the timer, but the readiness at T+1 already includes the pending load, so the
+sequence above is what the pick core sees.
+
+`safe_*_o` is one LUT from the registers, so the arbiter consumes the
 post-event readiness on the very next cycle — no race allowing a second issue to
 the same bank while its constraint is still counting. This one-cycle discipline
 is the whole point of the FSM-free rework: readiness is exactly one register

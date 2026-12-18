@@ -624,6 +624,13 @@ class Pumice(Device):
         self._wr("SCHED_WR_WM", wr_high_wm=high_wm & 0xFF,
                  wr_low_wm=low_wm & 0xFF)
 
+    def set_sched_wr_batch_max(self, batch_max: int) -> None:
+        """SCHED_WR_WM.wr_batch_max: the write-hold cap of the BANK_PICK
+        direction register in columns (0 = no cap). Pumice reads the CSR
+        (reset 16); granite's cap is a build constant and its map has the
+        field unread, so this is a pumice knob (memory-controllers ISSUE-025)."""
+        self._wr("SCHED_WR_WM", wr_batch_max=batch_max & 0xFF)
+
     def set_agg(self, *, enable: Optional[int] = None, age: Optional[int] = None,
                 bypass_thresh: Optional[int] = None, idle: Optional[int] = None) -> None:
         """The MC-044 aggregation CAM's controls (AGG; read only by a build

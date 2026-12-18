@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-11): this block lives in common-ip now.** The RTL is `mc_page_policy`, a default child of `mc_scheduler_plane`; the plane that composes it is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Common-ip block.** The RTL is `mc_page_policy`, built as `g_page_policy.u_page_policy` inside `mc_scheduler_plane` (`HAS_PAGE_POLICY = 1`); the plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history. Several measurements below were taken on the per-entry arbiter, which pumice no longer builds (MC-043); the engine and its CSRs are unchanged.
 
 # Page-Policy Engine (`mc_page_policy`)
 
@@ -72,6 +72,21 @@ Two notes for anyone changing it:
 
 See `vault/tracking/projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/task/open/TASK-013.md` for the full campaign.
 
+## What pumice builds
+
+| Parameter | Pumice value | Effect |
+|---|---|---|
+| `DRAIN_ARM_MAX_COLS` | 8 (default) | a row that served at most this many columns before its bank moved to another row arms close-on-drain |
+| `HAS_TIMEOUT_CLOSE` | 1 (plane `PP_TIMEOUT_CLOSE` default) | the per-bank idle timers and the timeout PRE request are built |
+| `HAS_TELEMETRY` | 1 (plane `PP_TELEMETRY` default) | the `*_STATS` counters are built |
+| `PRED_CMD_REG` | 1 (BANK_PICK) | the predictor and the telemetry read the issued command one cycle late through a register; the idle timers and the close request keep the live stream |
+| `OPEN_DRAIN_ARM` | 1 (`pumice_core` `PP_OPEN_DRAIN_ARM`) | the predictor also arms `drain_close_ok_o` in page mode 0, and its history clears on every `policy_mode` change (memory-controllers MC-035) |
+| `RUNTIME_OPEN_DRAIN_ARM` | 0 (plane `RUNTIME_POLICY_KNOBS` default) | `OPEN_DRAIN_ARM` is the build value |
+
+: Table 2.8.1: mc_page_policy as pumice builds it
+
+BANK_PICK consumes `drain_close_ok_o` through its `AP_DRAIN_ARMED` / `DRAIN_CLOSE_ARMED` close-on-drain, with the record store's own vetoes: no auto-precharge on a record with bursts left, and none on a bank under the streak-cap or insert drain hold ([ch02/26](26_cmd_arb_bank.md)).
+
 ## Modes
 
 | `policy_mode` | Name         | Behaviour |
@@ -87,7 +102,7 @@ See `vault/tracking/projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpdd
 1. **Auto-precharge override** — `ap_mode_en` + a per-bank `ap_close` mask.
    When enabled, the arbiter's column picks take `ap_close[bank]` instead of
    the legacy flat `w_ap`.
-2. **Timeout close** — `timeout_pre_req` + bank. A new arbiter branch below
+2. **Timeout close** — `timeout_pre_req` + bank. BANK_PICK takes it on `timeout_pre_req_i` / `timeout_pre_bank_i` as its lowest-priority row command. In the per-entry arbiter where it was first built, a branch below
    the conflict-precharge path issues the PRE, gated identically (registered
    `row_active` + `pre_ready` + the 2-cycle re-issue guard), so demand,
    refresh and JEDEC timing always outrank a housekeeping close.
@@ -154,7 +169,7 @@ was removed from the pumice area 2026-10-13 (pumice tests target only pumice DUT
 
 ## Related
 
-- `ch02/07` scheduler — the arbiter pick order this engine feeds.
+- [ch02/26](26_cmd_arb_bank.md) — BANK_PICK, the pick core this engine feeds in pumice (its `ap_close` / `drain_close_ok` / timeout-PRE inputs). [ch02/07](07_scheduler.md) is the retired per-entry arbiter the measurements below were taken on.
 - `docs/design-requirements.md` "Advanced modes", Axis 2 — the mode catalog
   and the serial landing order.
 

@@ -472,8 +472,17 @@ class ControllerConfig:
     # and takes False as a no-op. TEST_READ_PRIORITY=1 turns it on for every
     # config of a run (an A/B), as TEST_DUAL_ISSUE does the lane.
     read_priority: bool = os.environ.get("TEST_READ_PRIORITY", "0") == "1"
-    wr_starve:     Optional[int] = None
-    wr_burst:      Optional[int] = None
+    # TEST_WR_STARVE / TEST_WR_BURST override SCHED_DIR_RP for every config of
+    # a run (an A/B, memory-controllers ISSUE-025); unset = the 512 / 128 written below.
+    wr_starve:     Optional[int] = (None if os.environ.get("TEST_WR_STARVE") in (None, "")
+                                    else int(os.environ["TEST_WR_STARVE"], 0))
+    wr_burst:      Optional[int] = (None if os.environ.get("TEST_WR_BURST") in (None, "")
+                                    else int(os.environ["TEST_WR_BURST"], 0))
+    # SCHED_WR_WM.wr_batch_max (the BANK_PICK write-hold cap, pumice reset 16):
+    # None = left at its reset; TEST_WR_BATCH_MAX=<n> writes it on every config
+    # of a run, as an A/B (memory-controllers ISSUE-025).
+    wr_batch_max:  Optional[int] = (None if os.environ.get("TEST_WR_BATCH_MAX") in (None, "")
+                                    else int(os.environ["TEST_WR_BATCH_MAX"], 0))
     # JEDEC DDR2 timings (MC cycles) derived from the part + the MC clock.
     # Until 2026-09-08 nothing programmed TIMINGS_*, so every board number was
     # taken on the RDL resets (tRCD/tRP 15 cycles, tCCD 4 = 8 CK, tREFI 1950
@@ -632,6 +641,8 @@ class ControllerConfig:
         drv.set_dir_mode(read_priority=self.read_priority,
                          wr_starve=self.wr_starve if self.wr_starve is not None else 512,
                          wr_burst=self.wr_burst if self.wr_burst is not None else 128)
+        if self.wr_batch_max is not None:
+            drv.set_sched_wr_batch_max(self.wr_batch_max)
 
 
 # Presets. Every knob here is a CSR the CURRENT controller reads (2026-09-09

@@ -65,6 +65,15 @@ merged registers (a bit-blasted `r_bank[2:0]` is one), not raw flop cells.
 > these blocks, so the table cannot be rerun until the generator learns the
 > common-ip filelists. One row is already known to disagree with the RTL:
 > `mc_xddr2_cmd_formatter` has strict-flop outputs, so it is not 0 clocks.
+>
+> **Seven rows describe blocks pumice no longer builds.** Since
+> memory-controllers MC-043 (2026-12-12/13) the host side is the record store
+> (`mc_axi4_rec_plane`) and the pick core is `mc_cmd_arb_bank`; the rows
+> marked "not built" below are kept as the record of the per-burst design.
+> The record-store blocks (`mc_rec_wr_intake`, `mc_rec_rd_intake`,
+> `mc_rec_page_split`, `mc_rec_wr_cam`, `mc_rec_rd_cam`, `mc_rec_rd_return`,
+> `mc_bank_head_records`, `mc_cmd_arb_bank`) have no generated row; their
+> pipeline stages are stated from the RTL on their chapter 2 pages.
 
 | Block | Depth (clocks) | Registers | State nodes |
 |---|---|---|---|
@@ -75,21 +84,21 @@ merged registers (a bit-blasted `r_bank[2:0]` is one), not raw flop cells.
 | `mc_dfi_cdc` | 2 | 53 | 78 |
 | `mc_dfi_rd_aligner` | 2 | 3 | 14 |
 | `mc_dfi_wr_serializer` | 2 | 2 | 12 |
-| `mc_wr_splitter` | 2 | 13 | 51 |
+| `mc_wr_splitter` (not built in pumice) | 2 | 13 | 51 |
 | `mc_bank_timers` | 3 | 48 | 72 |
-| `mc_cmd_arb_frfcfs` | 3 | 57 | 128 |
-| `mc_rd_cmd_cam` | 3 | 11 | 49 |
-| `mc_rd_intake` | 3 | 24 | 75 |
+| `mc_cmd_arb_frfcfs` (not built in pumice) | 3 | 57 | 128 |
+| `mc_rd_cmd_cam` (not built in pumice) | 3 | 11 | 49 |
+| `mc_rd_intake` (not built in pumice) | 3 | 24 | 75 |
 | `mc_xddr2_refresh_ctrl` | 3 | 6 | 26 |
-| `mc_rd_return_ring` | 5 | 23 | 41 |
-| `mc_wr_data_cam` | 5 | 60 | 120 |
+| `mc_rd_return_ring` (not built in pumice) | 5 | 23 | 41 |
+| `mc_wr_data_cam` (not built in pumice) | 5 | 60 | 120 |
 | `mc_page_policy` | 7 | 39 | 70 |
-| `mc_wr_intake` | 7 | 31 | 79 |
+| `mc_wr_intake` (not built in pumice) | 7 | 31 | 79 |
 
 `mc_addr_mapper` is purely combinational: it transforms a request in place and
 adds no clock. (The table also reports `mc_xddr2_cmd_formatter` as 0 clocks; see
-the note above.) The two deepest live blocks are `mc_page_policy` and
-`mc_wr_intake`.
+the note above.) The deepest block in the table that pumice still builds is
+`mc_page_policy`.
 
 ### Retired blocks
 
@@ -108,35 +117,27 @@ latency record for the pre-removal netlist only.
 
 ## Datapath latencies worth knowing
 
-Read return, the path that sets read bandwidth:
+The two path figures this section used to carry described blocks pumice no
+longer builds: the read-return ring (`dfi_ret_data_i` -> `drain_data_o`, 3
+flops) and the FR-FCFS pick pipeline (`*_sch_*` -> `rd_issue_slot_o` /
+`wr_commit_slot_o`, 3 flops). They were generated from those blocks and are
+not restated for their replacements until the generator can elaborate the
+common-ip record-store blocks. For the live build:
 
-| Path | Flops |
-|---|---|
-| `dfi_ret_data_i` -> `drain_data_o` (return ring) | 3 |
-
-That is slot write, then the block RAM, then the skid — the three register
-boundaries the ring is built from.
-
-Scheduling, from a CAM entry becoming schedulable to the command issuing:
-
-| Path | Flops |
-|---|---|
-| `*_sch_*` / `bank_*_ready_i` -> `rd_issue_slot_o` | 3 |
-| `*_sch_*` / `bank_*_ready_i` -> `wr_commit_slot_o` | 3 |
-
-This is the arbiter's pick pipeline, and it is the reason strict in-order
-scheduling costs bandwidth under the auto-precharge paging modes: those modes
-need two dependent commands per access (activate, then column-with-
-auto-precharge), so each access pays the pick-pipeline traversal twice. See the
-scheduler chapter and pumice ISSUE-006 (was PUMICE-021).
+- the read return is `mc_rec_rd_return`, a FIFO in issue order -- see
+  [Read Data Path](../ch02_blocks/18_rd_data_path.md);
+- the pick is `mc_cmd_arb_bank` on registered per-bank head records -- see
+  [BANK_PICK](../ch02_blocks/26_cmd_arb_bank.md) and
+  [Head-Record CAM Store](../ch02_blocks/25_head_rec_store.md).
 
 ## Combinational feedthroughs
 
 A zero-flop input-to-output path is **not latency, it is a timing path** —
 typically a ready/valid handshake. The generator reports these separately for
-exactly that reason. In the return ring, for example, `alloc_ready_o`,
-`issue_ready_o` and `dfi_ret_ready_o` are all combinational from their
-respective valids. They belong in timing review, not in a latency budget.
+exactly that reason. In the retired return ring, for example,
+`alloc_ready_o`, `issue_ready_o` and `dfi_ret_ready_o` were all combinational
+from their respective valids. They belong in timing review, not in a latency
+budget.
 
 ## The schematics
 

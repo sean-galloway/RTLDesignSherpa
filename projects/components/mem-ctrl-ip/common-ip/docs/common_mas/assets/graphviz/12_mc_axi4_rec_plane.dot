@@ -1,0 +1,82 @@
+// mc_axi4_rec_plane internal block diagram -- house style per
+// vault/handbook/authoring/block-diagrams.md.
+// Plane scale: the host AXI4 port is the top, the plane edge toward the
+// scheduler, the DFI write path and the DFI read return is the bar.
+// Write side on the left (commands and write data), read side on the right;
+// read data climbs back up the right edge, B climbs up the left.
+// Source: common-ip/rtl/macro/mc_axi4_rec_plane.sv (memory-controllers
+// MC-043 record store; MC-044 aggregation CAM optional).
+digraph mc_axi4_rec_plane {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.9", ranksep="0.75", splines=ortho,
+           label=<<B>mc_axi4_rec_plane - the record store: one CAM record per page chunk of an AR / AW (aclk)</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
+
+    // ---- host port ----
+    host [label="Host AXI4 slave port\n(whole bursts: AW / W / B, AR / R)", style="rounded,filled", fillcolor="#E2EFDA", width=7];
+    cfg  [label="AGG CSR fields (AGG_DEPTH > 0)\nbank_lsb / hash (address map)\nsched_age_thresh", shape=note];
+
+    // ---- optional aggregation CAM ----
+    agg_wr [group=W, label="Write Aggregation Entries\nmc_agg_wr - FUB (AGG_DEPTH > 0)\nsame-id sub-burst AWs gathered;\none B per member AW", fillcolor="#E8DFF5", shape=cylinder];
+    agg_rd [group=R, label="Read Aggregation Entries\nmc_agg_rd - FUB (AGG_DEPTH > 0)\nsame-id sub-burst ARs gathered;\nmember mask to the return", fillcolor="#E8DFF5", shape=cylinder];
+
+    // ---- intakes ----
+    wr_in [group=W, label="Write Record Intake\nmc_rec_wr_intake - FUB\npage split (mc_rec_page_split), address map;\none record per page chunk, W beats unpadded,\nSLVERR for FIXED / WRAP"];
+    rd_in [group=R, label="Read Record Intake\nmc_rec_rd_intake - FUB\npage split (mc_rec_page_split), address map;\none record per page chunk; R framing,\nSLVERR for FIXED / WRAP"];
+
+    wr_reg [group=W, label="Write Record Register\n(two deep; +1 cycle AW to CAM)", peripheries=2, fillcolor="#D6E4F0"];
+    rd_reg [group=R, label="Read Record Register\n(one deep; +1 cycle AR to CAM)", peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- the record CAMs ----
+    wr_cam [group=W, label="Write Record CAM + Write Data Pool\nmc_rec_wr_cam - FUB\nrecords step col / left per burst;\nN_SRAM_SLOTS burst slots, out-of-order reclaim;\nB release queue (one B per AW, AW order)", shape=cylinder, fillcolor="#E8DFF5"];
+    rd_cam [group=R, label="Read Record CAM\nmc_rec_rd_cam - FUB\nrecords step col / left per burst;\nsame-id issue gate (older same-id record live)", shape=cylinder, fillcolor="#E8DFF5"];
+
+    rec [label="Exact Per-bank Head Records, one per direction\nmc_bank_head_records - FUB x 2 (HEAD_EXACT, RECORD)\nhead / head2 / row-hit lane / bank counts (registered);\nSTEP event, record-extension bits", peripheries=2, fillcolor="#D6E4F0"];
+
+    rd_ret [group=T, label="Read Return FIFO\nmc_rec_rd_return - FUB\nentry per burst taken at issue;\nbeat window, RLAST, id", shape=cylinder, fillcolor="#E8DFF5"];
+
+    bar [label="Plane edge - mc_scheduler_plane (entry views, head records, commit / issue), the DFI write path and the DFI read return (flopped)",
+         width=15, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
+
+    // ---- write side, down the left ----
+    host -> agg_wr [xlabel="AW + W"];
+    agg_wr -> wr_in [xlabel="AW + W\n(gathered or passed)"];
+    wr_in -> wr_reg [xlabel="write record"];
+    wr_reg -> wr_cam [xlabel="WR record insert"];
+    wr_in -> wr_cam [xlabel="W beats\n(AW order)"];
+    wr_cam -> wr_in [style=dashed, color="#2E7D32", xlabel="B release\n(per AW)"];
+    wr_in -> agg_wr [style=dashed, color="#2E7D32", xlabel="B"];
+    agg_wr -> host [style=dashed, color="#2E7D32", xlabel="B (one per AW)"];
+
+    // ---- read side, down the right ----
+    host -> agg_rd [xlabel="AR"];
+    agg_rd -> rd_in [xlabel="AR (+ member mask)"];
+    rd_in -> rd_reg [xlabel="read record"];
+    rd_reg -> rd_cam [xlabel="RD record insert"];
+
+    // ---- to the records ----
+    wr_cam -> rec [xlabel="WR vectors,\nnext-edge events (STEP)"];
+    rd_cam -> rec [xlabel="RD vectors, gate,\nnext-edge events (STEP)"];
+
+    // ---- to the scheduler and DFI ----
+    rec -> bar    [penwidth=1.8, xlabel="head records,\nlanes, counts"];
+    wr_cam -> bar [xlabel="Write to DDR\n(data, commit order)"];
+    bar -> wr_cam [style=dashed, color="#777777", xlabel="commit slot"];
+    bar -> rd_cam [style=dashed, color="#777777", xlabel="issue slot"];
+    rd_cam -> rd_ret [xlabel="burst entry at issue\n(id, skip, keep, last)"];
+
+    // ---- read data back up the right edge ----
+    bar -> rd_ret [style=dashed, color="#2E7D32", xlabel="Read from DDR\n(issue order)"];
+    rd_ret -> rd_in [style=dashed, color="#2E7D32", xlabel="R beats\n(framed)"];
+    rd_in -> host [style=dashed, color="#2E7D32", xlabel="R"];
+
+    { rank=same; host; cfg; }
+    { rank=same; agg_wr; agg_rd; }
+    { rank=same; wr_in; rd_in; }
+    { rank=same; wr_reg; rd_reg; }
+    { rank=same; wr_cam; rd_cam; rd_ret; }
+    wr_cam -> rd_cam -> rd_ret [style=invis];
+}

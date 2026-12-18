@@ -1,31 +1,36 @@
 // Family whole-unit uarch diagram - the DDR-MC course style per STYLE.md.
 // Reference: design-a-ddr-memory-controller-i-top-level-diagram.webp
 // Drawn from the RTL: common-ip/rtl/macro/*_plane.sv as composed by
-// pumice_core.sv (scoria / andesite swap the DFI plane revision). Kept in
-// step with the per-plane figures in common_mas/assets/graphviz/.
+// pumice_core.sv and granite_core.sv (the record store, memory-controllers
+// MC-043 / MC-045). gabbro / scoria / andesite still compose the per-burst
+// path (mc_axi4_plane + a store) and swap the DFI plane revision; the HAS
+// text (ch02 01_plane_stack.md) carries that difference.
 // Rank geography mirrors the reference:
-//   channels -> packetizers (+cfg) -> pools -> maintenance + reorder ring ->
-//   scheduler trapezium (+timing ctl, page policy) -> command queue ->
-//   DFI plane -> PHY bar.
+//   channels -> packetizers (+cfg) -> pools -> head records + maintenance +
+//   return FIFO -> scheduler trapezium (+timing ctl, page policy) ->
+//   release line -> DFI plane -> PHY bar.
 // Vocabulary mapped onto the common-ip stack:
-//   packetizers  = mc_axi4_plane splitter / chopper + intakes (address map)
-//   pools/buffer = mc_storage_plane CAMs (wr_data_cam / rd_cmd_cam)
+//   packetizers  = mc_axi4_rec_plane record intakes (mc_rec_wr_intake /
+//                  mc_rec_rd_intake: address map + page split; B / R out)
+//   pools/buffer = mc_rec_wr_cam (write records + the write-data slot pool)
+//                  and mc_rec_rd_cam (read records, same-id issue gate)
+//   head records = mc_bank_head_records (exact, lookup lanes, bank counts)
 //   maintenance  = init (mc_init_plane: init_sequencer + mode_register,
 //                  injected into the scheduler's external-init port) and
 //                  refresh (mc_xddr2_refresh_ctrl, scheduler plane child),
 //                  plus the training plane (ZQ / DQ-cal slot select)
-//   scheduler    = mc_scheduler_plane - mc_cmd_arb_frfcfs, fed straight by the
-//                  CAMs' schedulable-entry views (no separate arbitration stage)
+//   scheduler    = mc_scheduler_plane - BANK_PICK (mc_cmd_arb_bank) with the
+//                  record lock, the streak cap and the adaptive switch
 //   timing ctl   = mc_bank_timers + mc_global_timers
-//   reorder buf  = mc_rd_return_ring (mc_axi4_plane), drained through
-//                  mc_rd_intake's R source select
-// There is no merge buffer and no forward buffer: write data leaves the wr
-// CAM by its commit stream to the DFI plane, and the read-your-writes snarf
-// returns wr CAM data to the read intake (host side), never to the DFI plane.
+//   release line = mc_cmd_release (command FIFO, CMD_DELAY, fast read release)
+//   return       = mc_rec_rd_return, a plain FIFO in issue order (no reorder),
+//                  drained through mc_rec_rd_intake onto R
+// There is no merge buffer, no forward buffer and no snarf: write data
+// leaves the write CAM's slot pool by its commit stream to the DFI plane.
 digraph whole_unit {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.35", ranksep="0.60", splines=ortho,
-           label=<<B>mem-ctrl-ip whole unit - the family stack in the classic DDR-MC course diagram form</B>>,
+           label=<<B>mem-ctrl-ip whole unit - the record store (pumice, granite) in the classic DDR-MC course diagram form</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
@@ -34,35 +39,37 @@ digraph whole_unit {
     // ---- external interfaces (white) ----
     axi_wr [label="AXI Write Channel\n(AW, W in / B out)", fillcolor="white", group=W, style="rounded,filled", fillcolor="#E2EFDA"];
     axi_rd [label="AXI Read Channel\n(AR in / R out)",  fillcolor="white", group=R, style="rounded,filled", fillcolor="#E2EFDA"];
-    phy    [label="DDR PHY  (DFI 2.1 / 3.1 / 4.0 - one revision per product)",
+    phy    [label="DDR PHY  (DFI 2.1 here; DFI 3.1 / 4.0 on the DDR3 / DDR4 controllers)",
             fillcolor="white", rank=sink, width=8.0, fontsize=11, group=C, style="rounded,filled,bold", fillcolor="#E2EFDA"];
 
-    // ---- host side: mc_axi4_plane ----
-    wr_pkt [label="Write Request Packetizer\nmc_axi4_plane - mc_wr_splitter,\nmc_wr_intake (address map, B)", group=W, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    rd_pkt [label="Read Request Packetizer\nmc_axi4_plane - mc_axi_burst_chopper,\nmc_rd_intake (address map, R select)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    cfg    [label="Configuration Registers\npumice_csr / scoria_csr / granite_csr (PeakRDL)\nsideband config to all planes", group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    // ---- host side: mc_axi4_rec_plane record intakes ----
+    wr_pkt [label="Write Request Packetizer\nmc_axi4_rec_plane - mc_rec_wr_intake\n(address map, page split, B in AW order)", group=W, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    rd_pkt [label="Read Request Packetizer\nmc_axi4_rec_plane - mc_rec_rd_intake\n(address map, page split, R out)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    cfg    [label="Configuration Registers\npumice_csr / granite_csr (PeakRDL)\nsideband config to all planes", group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
-    // ---- storage: mc_storage_plane ----
-    wr_pool [label="DDR Write Command Pool\n+ Write Data Buffer\nmc_storage_plane - mc_wr_data_cam", group=W, width=3.6, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    rd_pool [label="DDR Read Command Pool\nmc_storage_plane - mc_rd_cmd_cam", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    // ---- storage: the record CAMs + head records ----
+    wr_pool [label="DDR Write Record Pool\n+ Write Data Slot Pool\nmc_axi4_rec_plane - mc_rec_wr_cam", group=W, width=3.6, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    rd_pool [label="DDR Read Record Pool\nmc_axi4_rec_plane - mc_rec_rd_cam\n(same-id issue gate)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+
+    hrec   [label="Per-bank Head Records\nmc_axi4_rec_plane - mc_bank_head_records\n(exact; head / head2, row-hit lane, bank counts)", group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- maintenance requesters ----
     initref [label="Init — mc_init_plane\n(mc_xddr2_init_sequencer + mode_register,\nexternal-init port into the scheduler)\nRefresh — mc_scheduler_plane child\n(mc_xddr2_refresh_ctrl)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     maint   [label="DDR Maintenance Requester\nmc_training_plane - ZQ cal, DQ cal,\nmaintenance slot select\n(cal sideband to the DFI read aligner)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- scheduler: mc_scheduler_plane ----
-    sched  [label="DDR Command Scheduler\nmc_scheduler_plane - FR-FCFS pick: mc_cmd_arb_frfcfs (per-entry, default)\nor mc_cmd_arb_bank (BANK_PICK, HEAD_REC_STORE)",
+    sched  [label="DDR Command Scheduler\nmc_scheduler_plane - FR-FCFS pick: BANK_PICK (mc_cmd_arb_bank)\nrecord lock, streak cap, adaptive read / write switch, row lane",
             shape=invtrapezium, width=10, fillcolor="#BFD7EE", fontsize=11, group=C, style="filled", fillcolor="#FFF2CC"];
     tctl   [label="DDR Timing Control\nmc_bank_timers + mc_global_timers\n(tRCD/tRP/tRAS/tFAW/tRRD/... next-state)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     ppol   [label="Page Policy\nmc_scheduler_plane - mc_page_policy\n(auto-PRE / timeout PRE)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    cmdq   [label="DDR Command Queue\nmc_scheduler_plane - gaxi_fifo_sync\n+ CMD_DELAY release (write data leads)", group=C, shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    cmdq   [label="DDR Command Release\nmc_scheduler_plane - mc_cmd_release\ncommand FIFO + CMD_DELAY release\n(write data leads) + fast read release", group=C, shape=cylinder, style="filled", fillcolor="#E8DFF5"];
 
     // ---- the DFI plane as ONE container: command + write + read + CDC ----
-    dfi [label="DFI plane - mc_dfi_2p1 / 3p1 / 4p0_plane (one per product)\nmc_dfi_cdc (ctl_clk <-> dfi_clk) + mc_dfi_cmd_path + mc_dfi_wr_serializer + mc_dfi_rd_aligner\nwrite data in at the left, read data out at the right, command through the center",
+    dfi [label="DFI plane - mc_dfi_2p1_plane (one DFI revision per controller)\nmc_dfi_cdc (aclk <-> dfi_clk; synchronous FIFOs with DFI_CDC_EN = 0) + mc_dfi_cmd_path + mc_dfi_wr_serializer + mc_dfi_rd_aligner\nwrite data in at the left, read data out at the right, command through the center",
          width=10.5, height=1.7, fontsize=10, group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
-    // ---- return path: mc_axi4_plane ----
-    ring [label="Read Data\nReorder Buffer\nmc_axi4_plane -\nmc_rd_return_ring\n(fill in issue order,\ndrain in AR order or\nper AXI ID: RD_PER_ID)",
+    // ---- return path: mc_axi4_rec_plane ----
+    ring [label="Read Return FIFO\nmc_axi4_rec_plane -\nmc_rec_rd_return\n(entry taken at issue,\ndrained in issue order;\nno reorder)",
           height=1.6, group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- host channels ----
@@ -70,24 +77,26 @@ digraph whole_unit {
     axi_rd -> rd_pkt [dir=both];
 
     // ---- write flow: command to the pick, data down the left ----
-    wr_pkt -> wr_pool [dir=both, xlabel="WR push + write data\n(write done back, for B)"];
+    wr_pkt -> wr_pool [dir=both, xlabel="WR records + W beats\n(AW done back, for B)"];
     w3  [shape=point, width=0.01, label=""];
     spw [style=invis, fixedsize=true, width=1.7, height=0.02, label=""];
     wr_pool -> w3  [dir=none, headclip=false];
     w3 -> dfi      [xlabel="Write data (commit order)", tailclip=false];
-    wr_pool -> sched [dir=both, xlabel="WR (commit slot back)"];
+    wr_pool -> hrec [xlabel="WR records"];
+    wr_pool -> sched [dir=back, style=dashed, color="#777777", xlabel="commit slot", constraint=false];
 
     // ---- read flow: command down the center, data back up the right ----
-    rd_pkt -> rd_pool [xlabel="RD push (snarf miss)"];
-    rd_pool -> sched [dir=both, xlabel="RD (issue slot back)"];
-    rd_pool -> ring [style=dashed, color="#777777", dir=both, label="ticket at insert / issue"];
-    rd_pkt -> wr_pool [style=dashed, color="#777777", dir=both, xlabel="snarf probe / hit + data", constraint=false];
+    rd_pkt -> rd_pool [xlabel="RD records\n(one per page chunk)"];
+    rd_pool -> hrec [xlabel="RD records"];
+    rd_pool -> sched [dir=back, style=dashed, color="#777777", xlabel="issue slot", constraint=false];
+    hrec -> sched [penwidth=1.8, label="head records per bank"];
+    rd_pool -> ring [style=dashed, color="#777777", label="entry at issue"];
     r4 [shape=point, style=invis, width=0.01, group=R];
     r5 [shape=point, style=invis, width=0.01, group=R];
     ring -> r4     [dir=back, xlabel="Read data (issue order)", headclip=false];
     r4 -> r5       [dir=none, tailclip=false, headclip=false];
     r5 -> dfi      [dir=none, tailclip=false];
-    rd_pkt -> ring [dir=back, xlabel="drain (AR order\nor per AXI ID)"];
+    rd_pkt -> ring [dir=back, xlabel="drain (issue order)"];
 
     // ---- maintenance + timing into the pick ----
     initref -> sched [label="INIT / MRS / REF"];
@@ -125,8 +134,7 @@ digraph whole_unit {
     cfg    -> rd_pkt [style=invis];
     rcol2 [shape=point, style=invis, width=0.01, group=R];
     c2 [shape=point, style=invis, width=0.01, group=C];
-    c3 [shape=point, style=invis, width=0.01, group=C];
-    cfg -> c2 -> c3 -> sched [style=invis, weight=10];
+    cfg -> c2 -> hrec [style=invis, weight=10];
     sched -> cmdq -> dfi [style=invis, weight=10];
     { rank=same; wr_pool; c2; rd_pool; rcol2; }
     wr_pool -> c2 -> rd_pool -> rcol2 [style=invis];
@@ -134,8 +142,8 @@ digraph whole_unit {
     d3 [shape=point, style=invis, width=0.01, group=D];
     rd_pool [group=D];
     rd_pool -> d3 -> sched [style=invis, weight=10];
-    { rank=same; w3; spw; initref; c3; d3; maint; ring; }
-    w3 -> spw -> initref -> c3 -> d3 -> maint [style=invis];
+    { rank=same; w3; spw; initref; hrec; d3; maint; ring; }
+    w3 -> spw -> initref -> hrec -> d3 -> maint [style=invis];
     maint   -> ring  [style=invis];
     { rank=same; sched; tctl; r4; }
     sched -> tctl -> r4 [style=invis];

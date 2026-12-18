@@ -38,12 +38,12 @@ BODY = '''
     // ---- controller-side ports (ctl_clk) ----
     p_wd  [label="Write data in (ctl_clk)\\n{wd_src}", fillcolor="white"];
     p_cmd [label="DDR Command in (ctl_clk)\\nfrom mc_scheduler_plane", fillcolor="white"];
-    p_rd  [label="Read data out (ctl_clk)\\nto mc_rd_return_ring", fillcolor="white"];
+    p_rd  [label="Read data out (ctl_clk)\\n{rd_dst}", fillcolor="white"];
 {extra_nodes}
-    // ---- the single CDC: mc_dfi_cdc (gaxi_fifo_async only) ----
-    cdc_wd  [label="Write Data CDC FIFO\\nmc_dfi_cdc - gaxi_fifo_async\\n(ctl_clk -> dfi_clk)"];
-    cdc_cmd [label="Command CDC FIFO\\nmc_dfi_cdc - gaxi_fifo_async\\n(ctl_clk -> dfi_clk);\\ndfi_init start / complete tokens (to the PHY pins)"];
-    cdc_rd  [label="Read Data CDC FIFO\\nmc_dfi_cdc - gaxi_fifo_async\\n(dfi_clk -> ctl_clk)"];
+    // ---- the single CDC: mc_dfi_cdc (gaxi_fifo_async; gaxi_fifo_sync at DFI_CDC_EN=0) ----
+    cdc_wd  [label="Write Data CDC FIFO\\nmc_dfi_cdc - gaxi_fifo_async\\n(ctl_clk -> dfi_clk; sync FIFO\\nwhen DFI_CDC_EN = 0)"];
+    cdc_cmd [label="Command CDC FIFO\\nmc_dfi_cdc - gaxi_fifo_async\\n(ctl_clk -> dfi_clk; sync FIFO\\nwhen DFI_CDC_EN = 0);\\ndfi_init start / complete tokens (to the PHY pins)"];
+    cdc_rd  [label="Read Data CDC FIFO\\nmc_dfi_cdc - gaxi_fifo_async\\n(dfi_clk -> ctl_clk; sync FIFO\\nwhen DFI_CDC_EN = 0)"];
 
     // ---- dfi_clk datapath ----
 {cmd_nodes}    wr_ser   [label="Write Serializer\\nmc_dfi_wr_serializer - FUB\\n{wr_note}"];
@@ -83,9 +83,10 @@ COMMON_LEGEND = ("Runtime inputs (dfi_clk side, CSR-driven)\\l"
                  "  rd_phase / wr_phase: DFI phase of the column\\l"
                  "  gear: active DFI phases (masks the data enables)\\l")
 
-# The command column. 3.1 and 4.0 draw the command path as one block; 2.1
-# opens it up to show the DUAL_ISSUE row-lane formatter (memory-controllers
-# MC-029), since only the DDR2 / LPDDR2 path carries the row lane.
+# The command column. 4.0 draws the command path as one block; 2.1 and 3.1
+# open it up to show the DUAL_ISSUE row-lane formatter (memory-controllers
+# MC-029 on 2.1; gabbro TASK-001 on 3.1, where the row phase rides in the
+# command word and the formatter output is rotated onto it).
 CMD_ONE_NODE = '    cmd_path [label="{cmd_label}"];\n'
 CMD_ONE_EDGES = (
     '    cdc_cmd  -> cmd_path [penwidth=1.8, xlabel="DDR Command"];\n'
@@ -118,9 +119,20 @@ CMD_2P1_RANKS = ('    {{ rank=same; wr_ser; cmd_path; rd_al; }}\n'
                  '    wr_ser -> cmd_path -> rd_al [style=invis];\n'
                  '    fmt_main -> fmt_row2 [style=invis];\n')
 
+CMD_3P1_NODES = (
+    '    cmd_path [label="Command Unpack + Pacing Gate\\nmc_dfi_3p1_cmd_path - FUB\\n'
+    'pops one word: main command + row lane\\n{{row_phase, act, pre, bank, row}}; write / read fire strobes"];\n'
+    '    fmt_main [label="Main-Lane Formatters\\nmc_xddr3_dfi_cmd_formatter - g_sub[N_SUBCMD].u_fmt\\n'
+    'column on rd_phase / wr_phase (+ sub stride);\\nnon-column sub 0 rotated onto row_phase"];\n'
+    '    fmt_row2 [label="Row-Lane Formatter\\nmc_xddr3_dfi_cmd_formatter - g_row2.u_fmt_row2\\n'
+    '(DUAL_ISSUE=1; DDR3 only)\\nACT / PRE rotated onto row_phase"];\n'
+    '    merge    [label="Phase Merge (comb)\\nmc_dfi_3p1_cmd_path - FUB\\n'
+    'one command slot per DFI phase:\\ncs_n / ras_n / cas_n / we_n AND, address / bank / odt OR"];\n')
+
 PLANES = {
     "06_mc_dfi_2p1_plane": dict(
         name="mc_dfi_2p1_plane", bar_w=9,
+        rd_dst="to the read return (mc_rec_rd_return\\non the record store)",
         title="mc_dfi_2p1_plane - DFI 2.1 boundary (single ctl_clk / dfi_clk crossing)",
         wd_src="from the write-data commit stream",
         wd_lbl="write data + strb + last",
@@ -142,12 +154,17 @@ PLANES = {
     ),
     "07_mc_dfi_3p1_plane": dict(
         name="mc_dfi_3p1_plane", bar_w=11,
+        rd_dst="to mc_axi4_plane's return ring\\n(mc_rd_return_ring)",
         title="mc_dfi_3p1_plane - DFI 3.1 boundary:\\nthe 2.1 pipeline + 3.1 command path + write-leveling crossing",
         wd_src="from the write-data commit stream",
         wd_lbl="write data + strb + last",
         rd_lbl="read data + resp + last",
-        legend=COMMON_LEGEND + "  n_subcmd / strides: sub-command split\\l",
+        legend=(COMMON_LEGEND + "  n_subcmd / strides: sub-command split\\l"
+                "  row_phase: in the command word (DUAL_ISSUE)\\l"),
         cmd_label="DFI 3.1 Command Path\\nmc_dfi_3p1_cmd_path - FUB\\nDDR3 / LPDDR3 pins, sub-command split,\\nwrite / read fire strobes",
+        title_attr='<<B>mc_dfi_3p1_plane - DFI 3.1 boundary: the 2.1 pipeline + 3.1 command path<BR/>(DUAL_ISSUE row lane) + write-leveling crossing</B>>',
+        nodesep="1.3",
+        cmd_nodes=CMD_3P1_NODES, cmd_edges=CMD_2P1_EDGES, mid_ranks=CMD_2P1_RANKS,
         wr_note="launch at t_phy_wrlat",
         rd_note="dfi_rddata_en at t_rddata_en",
         bar="DDR PHY (DFI 3.1 pin bus, dfi_clk) - command, dfi_wrdata, dfi_rddata, dfi_init, leveling",
@@ -161,6 +178,7 @@ PLANES = {
     ),
     "08_mc_dfi_4p0_plane": dict(
         name="mc_dfi_4p0_plane", bar_w=9,
+        rd_dst="to mc_axi4_plane's return ring",
         title="mc_dfi_4p0_plane - DFI 4.0 boundary:\\nthe shared pipeline + DDR4 / LPDDR4 command path + DBI",
         wd_src="from the write-data commit stream",
         wd_lbl="write data + strb + DBI + last",
@@ -214,7 +232,9 @@ BASE = dict(p_wd="interface", p_cmd="interface", p_rd="interface", p_cal="interf
             cdc_rd="storage", cmd_path="logic", wr_ser="registered", rd_al="registered",
             bar="bar", legend="note")
 CLASSES = {"06_mc_dfi_2p1_plane": dict(BASE, fmt_main="registered",
-                                       fmt_row2="registered_opt", merge="logic"), "07_mc_dfi_3p1_plane": BASE,
+                                       fmt_row2="registered_opt", merge="logic"),
+           "07_mc_dfi_3p1_plane": dict(BASE, fmt_main="registered",
+                                       fmt_row2="registered_opt", merge="logic"),
            "08_mc_dfi_4p0_plane": dict(BASE, cmd_path="registered")}
 RETURNS = {("p_rd", "cdc_rd"), ("cdc_rd", "rd_al"), ("rd_al", "bar")}
 

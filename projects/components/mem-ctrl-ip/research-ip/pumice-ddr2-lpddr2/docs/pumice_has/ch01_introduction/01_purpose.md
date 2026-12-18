@@ -30,21 +30,22 @@ This Hardware Architecture Specification (HAS) defines the high-level architectu
 - **System Integration** — understanding the controller's external interfaces and system-level requirements
 - **RTL Implementation Planning** — module decomposition, interface contracts, and parameter sweeps
 - **Verification Planning** — system-level test scenarios and the characterization sweep matrix
-- **Driver Development** — programming model and APB register interface
+- **Driver Development** — programming model and the CSR register interface (a PeakRDL passthrough cpuif, not APB)
 
-This document complements the upcoming Micro-Architecture Specification (MAS), which will provide detailed block-level implementation specifics, signal-level pinouts, and timing diagrams.
+This document complements the pumice Micro-Architecture Specification (MAS) and the common-ip MAS, which give the block-level implementation, signal-level pinouts and timing.
 
 ---
 
 ## Scope
 
-This HAS covers a single unified controller that supports both DDR2 and LPDDR2 memory. The memory type is a runtime CSR selection (`PHY_TIMING.memtype`: 0 = DDR2, 1 = LPDDR2). The controller is built as five planes under `pumice_core`, all of them common-ip macros instantiated directly (there is no pumice-local plane or wrapper):
+This HAS covers a single unified controller that supports both DDR2 and LPDDR2 memory. The memory type is a runtime CSR selection (`PHY_TIMING.memtype`: 0 = DDR2, 1 = LPDDR2). `pumice_core` is built from common-ip macros instantiated directly (there is no pumice-local plane or wrapper). As of 2026-12-17:
 
-- **`mc_axi4_plane`** — AXI4 slave host interface: dumb write/read intakes (each with an `mc_addr_mapper`), the write splitter and burst chopper, and the `mc_rd_return_ring` that returns read data per AXI ID by default (`RD_PER_ID = 1`: reads of different IDs may interleave on R) or in AR order (`RD_PER_ID = 0`).
-- **`mc_storage_plane`** — the write-data CAM (`mc_wr_data_cam`: write buffer + read-your-write snarf source) and the read-command CAM (`mc_rd_cmd_cam`).
-- **`mc_scheduler_plane`** — the command-scheduling plane: a single command arbiter (`mc_cmd_arb_frfcfs`, open-page decision inline), per-(rank,bank) FSM-free JEDEC "safe" timers (`mc_bank_timers` / `mc_bank_timer`), global turnaround timers (`mc_global_timers`: tFAW / tRRD / tWTR / tRTW / tCCD), and its default DDR2/LPDDR2 children: `mc_xddr2_refresh_ctrl`, `mc_xddr2_init_sequencer` (DDR2 and LPDDR2 JEDEC MR init), `mc_xddr2_mode_register` (CL / CWL / BL / AL decode) and `mc_page_policy` (runtime page policy).
-- **`mc_training_plane`** — LPDDR2 maintenance clients `mc_lpddr2_zq_ctrl` (periodic ZQ calibration) and `mc_lpddr2_dq_cal` (MRR DQ calibration) behind a two-slot arbiter, plus the `mc_training_shell` calibration-data crossing. Inert for DDR2.
-- **`mc_dfi_2p1_plane`** — a single controller-to-PHY clock crossing (`mc_dfi_cdc`, async FIFOs) plus the DFI-domain command path (`mc_dfi_cmd_path` around `mc_xddr2_cmd_formatter`, which drives the phase-packed DFI buses directly), write serializer, and read aligner, presenting the DFI v2.1 pin bus.
+- **`mc_axi4_rec_plane`**: the AXI4 slave and the record store (memory-controllers MC-043). The write and read intakes split each AW and AR at DRAM page boundaries and map it (`mc_addr_mapper`); each page chunk becomes one record in `mc_rec_wr_cam` or `mc_rec_rd_cam`. Write data fills a pool of burst slots. Two `mc_bank_head_records` blocks present each bank's oldest records to the scheduler. Reads return through a FIFO in issue order; reads of different IDs may interleave on R, reads of one ID stay in AR order. An optional aggregation CAM (`AGG_DEPTH > 0`, MC-044) sits in front of the intakes.
+- **`mc_init_plane`**: `mc_xddr2_init_sequencer` (DDR2 and LPDDR2 JEDEC MR init) and `mc_xddr2_mode_register` (CL / CWL / BL / AL decode), with the DFI init handshake.
+- **`mc_scheduler_plane`**: the BANK_PICK pick core (`mc_cmd_arb_bank`, with the record lock, the streak cap and the `mc_row_lane` second command slot), per-(rank, bank) FSM-free JEDEC timers (`mc_bank_timers` / `mc_bank_timer`), global timers (`mc_global_timers`: tFAW / tRRD / tWTR / tRTW / tCCD), `mc_xddr2_refresh_ctrl` and `mc_page_policy`.
+- **`mc_training_plane`**: the LPDDR2 maintenance clients `mc_lpddr2_zq_ctrl` (periodic ZQ calibration) and `mc_lpddr2_dq_cal` (MRR DQ calibration) behind a two-slot arbiter, plus the `mc_training_shell` calibration-data crossing. Inert for DDR2.
+- **`mc_dfi_2p1_plane`**: the controller-to-PHY datapath clock crossing (`mc_dfi_cdc`, async FIFOs), the DFI-domain command path (`mc_dfi_cmd_path` around `mc_xddr2_cmd_formatter`), the write serializer and the read aligner, presenting the DFI v2.1 pin bus.
+- **`mc_perf_counters`** (only when `PUMICE_PERF_CNT = 1`) and **`mc_ocelus_plane`** (monitors only when `HAS_MON = 1`): observability.
 
 Configuration (timings, phases, page policy, address map, memtype) is delivered by name from a PeakRDL-generated CSR register block (`pumice_csr`) instantiated in `pumice_top`. An optional outer wrapper, `pumice_top_geared`, gives the host a free AXI data width by inserting the repository's formally-verified `axi4_dwidth_converter_wr` / `_rd` between a host-width slave and the fixed-width core.
 
@@ -58,8 +59,9 @@ This controller is intended as a **characterization-first** design. Algorithmic 
 
 The principal characterization knobs, all programmed by name through the CSR block, are:
 
-- **Page policy** — static OPEN / CLOSE via `REFRESH_TUNING.page_policy_or`, plus the runtime page-policy engine (`mc_page_policy`, selected by `PAGE_POLICY_CFG.policy_mode`): `fixed_open` idle-timeout close. The adaptive modes are retired: `adapt_time` (the Ghasempour-2015 adapting-timeout scheme) and `adapt_access` (a per-row 2-bit close predictor) were removed 2026-09-27 — `adapt_time` measured as `fixed_open(tr_min)` and `adapt_access` drove auto-precharge at 4.9x the activations (TASK-014). The earlier HAPPY_HYBRID address-hash predictor had already been retired; it was never wired into the rearchitected core. The open-page decision itself is inline in `mc_cmd_arb_frfcfs`.
-- **Refresh policy** (`REFRESH_TUNING.refpb_policy_or`: ROUND_ROBIN / OLDEST_FIRST / DARP) — where DARP is the dynamic access refresh parallelization scheme from Chang et al. (HPCA 2014).
+- **Page policy** — static OPEN / CLOSE via `REFRESH_TUNING.page_policy_or`, plus the runtime page-policy engine (`mc_page_policy`, selected by `PAGE_POLICY_CFG.policy_mode`): `fixed_open` idle-timeout close. The adaptive modes are retired: `adapt_time` (the Ghasempour-2015 adapting-timeout scheme) and `adapt_access` (a per-row 2-bit close predictor) were removed 2026-09-27 — `adapt_time` measured as `fixed_open(tr_min)` and `adapt_access` drove auto-precharge at 4.9x the activations (TASK-014). The earlier HAPPY_HYBRID address-hash predictor had already been retired; it was never wired into the rearchitected core. Close-on-drain (`CLOSE_ON_DRAIN`) auto-precharges a row's last visible column.
+- **Refresh** (`REF_CTRL.mode`, `postpone_limit`, `pullin_limit`; `PHY_TIMING.refresh_burst`; `REF_TIMING_PB`): all-bank or (LPDDR2) per-bank refresh, postpone and pull-in credits, and the drain burst. The earlier `REFRESH_TUNING.refpb_policy_or` (ROUND_ROBIN / OLDEST_FIRST / DARP) was retired 2026-09-09; per-bank refresh rotates over the banks.
+- **Scheduling** (`SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`): the row-hit streak cap and the read/write direction policy of the BANK_PICK core.
 - **Address map** (`ADDR_MAP.bank_lsb`, `hash_en`, `hash_seed`) — a single knob that slides the bank field within the word address, subsuming the classic ROW_MAJOR / BANK_INTERLEAVE schemes, with an optional bank XOR-hash.
 
 These are described in detail in Chapter 5.

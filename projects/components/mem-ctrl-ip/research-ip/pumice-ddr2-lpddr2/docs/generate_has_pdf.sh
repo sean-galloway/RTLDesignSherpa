@@ -17,7 +17,7 @@ set -euo pipefail
 # ------------------------------------------------------------
 
 # Default values
-REV="1.0-draft"
+REV="1.2-draft"
 ASSETS="pumice_has/assets"
 HAS_INDEX="pumice_has/pumice_has_index.md"
 

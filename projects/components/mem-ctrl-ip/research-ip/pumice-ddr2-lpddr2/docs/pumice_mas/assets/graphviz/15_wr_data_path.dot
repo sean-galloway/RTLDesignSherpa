@@ -1,69 +1,65 @@
-// pumice write data path (common-ip FUBs) -- house style per
-// vault/handbook/authoring/block-diagrams.md. Replaces the Mermaid
-// 15_wr_data_path_pipeline figure. Write data falls down the left from the
-// intake into the BRAM; commit and snarf requests come down the center onto
-// the one BRAM read port; committed data drops to the PHY bar, snarf data
-// climbs the right edge back to the read intake.
+// pumice write data path on the record store (memory-controllers MC-043) --
+// house style per vault/handbook/authoring/block-diagrams.md. Host W beats
+// fall down the left through the fill mover into the write-data BRAM; the
+// scheduler's commit comes down the center through the drain queue onto the
+// BRAM read port; committed data drops to the PHY bar; the B completion
+// climbs the right edge back to the write intake.
 digraph wr_data_path {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
-           nodesep="0.45", ranksep="0.50", splines=ortho,
-           label="pumice write data path - mc_wr_data_cam movers + the DFI write serializer (no datapath FSM)",
+           nodesep="0.55", ranksep="0.55", splines=ortho,
+           label=<<B>pumice write data path on the record store: mc_rec_wr_cam pool + the DFI write serializer (aclk above the CDC, dfi_clk below)</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
-    edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
-    p_w   [label="Write beats\nmc_wr_intake - u_wr_data_fifo\n(data, strb, last)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
-    p_cm  [label="Commit slot\nmc_scheduler_plane\n(wr_commit_*)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
-    p_sn  [label="Read Intake (mc_rd_intake)\nsnarf probe hit in / snarf data out", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_rec [label="Write record insert\nmc_axi4_rec_plane - r_aw_rec (flopped)\n(beat window: left, skip, keep; first / last)", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_w   [label="Host W beats\nmc_rec_wr_intake - wd_* (comb)\n(data, strb; AW order, unpadded)", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_cm  [label="Commit (WR column fire)\nmc_scheduler_plane - wr_commit_* (flopped)\n(slot; fires on commit_ready_now)", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_b   [label="B completion to the write intake\nmc_rec_wr_intake - done_* (comb)\n(one per AW, AW order)", style="rounded,filled", fillcolor="#E2EFDA"];
 
-    fill  [label="Fill Mover\nmc_wr_data_cam - u_fill_q + r_fill_beat\n(one beat per cycle into the slot)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    dq    [label="Commit Drain Queue\nmc_wr_data_cam - u_drain_q\n(up to WR_DRAIN_AHEAD bursts)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    sq    [label="Snarf Queue\nmc_wr_data_cam - u_snarf_q\n(youngest matching slot)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    fq    [label="Fill Queue\nmc_rec_wr_cam - u_fill_q (gaxi_fifo_sync, NUM_ENTRIES)\n(entry, left, skip, keep) per record, AW order", shape=cylinder, fillcolor="#E8DFF5"];
+    fill  [label="Fill Mover\nmc_rec_wr_cam - r_fbeat / r_fburst / r_fslot\nwrites the burst at r_wfill into a reserved slot;\nbeats before skip / after keep written strobe 0", peripheries=2, fillcolor="#D6E4F0"];
+    dq    [label="Drain Queue\nmc_rec_wr_cam - u_drain_q (gaxi_fifo_sync, 4)\n(slot, record's last burst, entry, B entry)\ncommit accepted while < WR_DRAIN_AHEAD queued", shape=cylinder, fillcolor="#E8DFF5"];
+    bq    [label="B Release Queue\nmc_rec_wr_cam - r_rq_* (2 x NUM_ENTRIES)\n(id, records k, open count, closed) per AW\nan AW's first record takes the entry at insert", shape=cylinder, fillcolor="#E8DFF5"];
 
-    pick  [label="BRAM Read-Port Pick\ncommit first; a snarf preempted 16 cycles wins one fetch",
-           shape=polygon, sides=4, distortion=0.10, width=5.6, height=0.55, fillcolor="#BDD7EE", style="filled", fillcolor="#FFF2CC"];
+    mem   [label="Write-Data Pool (block RAM)\nmc_rec_wr_cam - r_mem [N_SRAM_SLOTS x AXI_BEATS_PER_BURST] {strb, data}\nslots from the free list r_sfree; a slot frees at its fetch-last (out of order)",
+           shape=cylinder, width=8.0, fillcolor="#E8DFF5"];
 
-    mem   [label="Write-Data BRAM\nmc_wr_data_cam - r_mem [N_SRAM_SLOTS x AXI_BEATS_PER_BURST] + r_sram_occ\none write port (fill), one read port (commit or snarf)",
-           width=8.5, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    skid  [label="2-deep Prefetch Skid\nmc_rec_wr_cam - r_sk_* (synchronous-read RAM, 1 beat / cycle)\nlast beat of a record's last burst: completion", peripheries=2, fillcolor="#D6E4F0"];
 
-    skid  [label="2-deep Prefetch Skid\nmc_wr_data_cam - r_sk_* (synchronous-read BRAM, 1 beat / cycle)\ncommit last beat evicts the slot and raises commit done (-> B)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-
-    cdc   [label="Write Data CDC FIFO\nmc_dfi_cdc - u_wd_fifo (gaxi_fifo_async)\n(ctl_clk -> dfi_clk)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    fire  [label="DFI Command Path\nmc_dfi_cmd_path\n(write fire)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
-    ser   [label="Write Serializer\nmc_dfi_wr_serializer - FUB\non write fire wait t_phy_wrlat, then one DFI word / cycle", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    cdc   [label="Write Data CDC FIFO\nmc_dfi_cdc - u_wd_fifo (gaxi_fifo_async)\n(aclk -> dfi_clk)", shape=cylinder, fillcolor="#E8DFF5"];
+    fire  [label="DFI Command Path\nmc_dfi_cmd_path\n(write fire)", style="rounded,filled", fillcolor="#E2EFDA"];
+    ser   [label="Write Serializer\nmc_dfi_wr_serializer - FUB\non write fire wait t_phy_wrlat, then one DFI word / cycle", peripheries=2, fillcolor="#D6E4F0"];
 
     phy   [label="DDR PHY - dfi_wrdata / dfi_wrdata_en / dfi_wrdata_mask (dfi_clk)",
-           fillcolor="white", width=8.5, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
+           width=8.5, height=0.5, fontsize=11, style="rounded,filled,bold", penwidth=2.2, fillcolor="#E2EFDA"];
 
-    // ---- data in ----
-    p_w  -> fill [xlabel="write beats"];
-    fill -> mem  [xlabel="fill (slot, beat)"];
+    // ---- write data in (left) ----
+    p_rec -> fq   [xlabel="record window"];
+    p_w   -> fill [xlabel="WR beats"];
+    fq    -> fill [xlabel="window"];
+    fill  -> mem  [xlabel="fill (slot, beat)"];
 
-    // ---- read requests onto the one port ----
-    p_cm -> dq   [xlabel="commit slot"];
-    p_sn -> sq   [xlabel="snarf hit slot"];
-    dq   -> pick [xlabel="commit"];
-    sq   -> pick [xlabel="snarf"];
-    pick -> mem  [penwidth=1.8, xlabel="read slot, beat"];
+    // ---- commit request (center) ----
+    p_cm -> dq    [xlabel="WR commit"];
+    dq   -> mem   [penwidth=1.8, xlabel="read (slot, beat)"];
 
-    // ---- data out ----
-    mem  -> skid [xlabel="read beat"];
-    skid -> cdc  [xlabel="commit stream\n(data, strb, last)"];
-    cdc  -> ser  [xlabel="write data"];
-    ser  -> phy  [xlabel="Write to DDR"];
-    fire -> ser  [style=dashed, color="#777777", xlabel="write fire"];
-    p_sn -> x_sn [color="#1A7A1A", dir=back, xlabel="snarf stream\n(data, last)"];
-    x_sn -> skid [color="#1A7A1A", dir=none];
+    // ---- committed data out ----
+    mem  -> skid  [xlabel="read beat"];
+    skid -> cdc   [xlabel="Write to DDR\n(data, strb, last)"];
+    cdc  -> ser   [xlabel="write data"];
+    fire -> ser   [style=dashed, color="#777777", xlabel="write fire"];
+    ser  -> phy   [xlabel="Write to DDR"];
 
-    x_sn [shape=point, width=0.01, height=0.01, label="", style=invis];
+    // ---- B return (right edge, climbing) ----
+    skid  -> bq   [color="#1A7A1A", xlabel="record done\n(cnt - 1)"];
+    bq    -> p_b  [color="#1A7A1A", xlabel="B (id) when closed\nand cnt == 0"];
 
-    { rank=same; p_w; p_cm; p_sn; }
-    { rank=same; fill; dq; sq; }
-    { rank=same; x_sn; pick; }
+    { rank=same; p_rec; p_w; p_cm; p_b; }
+    { rank=same; fq; dq; bq; }
     { rank=same; cdc; fire; }
-    p_w -> p_cm -> p_sn [style=invis];
-    fill -> dq -> sq [style=invis];
-    pick -> x_sn [style=invis];
+    p_rec -> p_w -> p_cm -> p_b [style=invis];
+    fq -> dq -> bq [style=invis];
     cdc -> fire [style=invis];
 }

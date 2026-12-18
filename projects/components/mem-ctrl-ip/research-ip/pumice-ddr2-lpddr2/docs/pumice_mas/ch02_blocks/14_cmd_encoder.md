@@ -70,7 +70,13 @@ from here. No module drives `dfi_dram_clk_disable`.
 
 The formatter runs in the DFI clock domain inside `mc_dfi_2p1_plane` (see
 [the DFI plane / gearing chapter](15_gear_dfi.md)); it is instantiated by
-`mc_dfi_cmd_path`, one instance per packed sub-command.
+`mc_dfi_cmd_path`, one instance per packed sub-command (`g_sub[*].u_fmt`,
+`common-ip/rtl/fub/mc_dfi_cmd_path.sv:264-319`) plus, with `DUAL_ISSUE = 1`
+(pumice's build default), one more for the row lane (`g_row2.u_fmt_row2`,
+`mc_dfi_cmd_path.sv:336-377`). The row-lane instance gets `row_phase_i` on
+all three phase inputs, so its ACT or PRE lands on the row phase. Only a
+column op fans out to sub-commands above 0; a non-column op drives sub 0
+alone (`mc_dfi_cmd_path.sv:279-282`).
 
 ---
 
@@ -111,12 +117,19 @@ FIFO:
 | `cmd_row_i`     | ROW_WIDTH       | Row (ACT); DDR2 MR data; LPDDR2 packed MRW field |
 | `cmd_col_i`     | COL_WIDTH       | Column (RD/WR)                                  |
 | `cmd_len_i`     | BURST_LEN_WIDTH | Burst length (reserved; unused in v1)           |
+| `cmd_mrr_i`     | 1               | LPDDR2: with `OP_MRS`, 1 = MRR, 0 = MRW (sets CA3r) |
 | `rd_phase_i`    | PHW             | DFI sub-phase carrying the READ command         |
 | `wr_phase_i`    | PHW             | DFI sub-phase carrying the WRITE command        |
+| `row_phase_i`   | PHW             | DFI sub-phase carrying every non-column command |
 
-`rd_phase_i` / `wr_phase_i` are CSR-driven (`DFI_PHASE` CSR). The decoded command
-is placed on `wr_phase` for WR/WRA, `rd_phase` for RD/RDA, and phase 0 for
-everything else. This matches a PHY that consumes a per-command rdphase/wrphase
+: Table 2.14.1: `mc_xddr2_cmd_formatter` command inputs
+
+`rd_phase_i` / `wr_phase_i` / `row_phase_i` are CSR-driven (`DFI_PHASE` CSR,
+fields `rd_phase`, `wr_phase`, `row_phase`, all reset 0). The decoded command
+is placed on `wr_phase` for WR/WRA, `rd_phase` for RD/RDA, and `row_phase` for
+everything else (`mc_xddr2_cmd_formatter.sv:352-359`). The scheduler's row lane
+(`SCHED_POLICY.dual_issue`) runs only when `row_phase` differs from both column
+phases (`pumice_core.sv:701-703`). This matches a PHY that consumes a per-command rdphase/wrphase
 off the DFI bus. Defaults are 0, which reproduces the legacy "everything on phase
 0" behavior — notably the LiteDRAM a7ddrphy takes the command on phase 0 and
 applies its rdphase internally, so on the board target these stay 0. (See the
@@ -188,7 +201,7 @@ transcribed from the RTL `unique case`:
 | `OP_PREA`         | CA0r=1, CA1r=1, CA3r=1, CA4r=1 (AB=1)      | bank don't-care |
 | `OP_REF`          | CA2r=1, CA3r=1 (all-bank)                  | — |
 | `OP_REFPB`        | CA2r=1 (per-bank; CA3r=0)                  | bank implied by device counter |
-| `OP_MRS` (MRW)    | all opcode bits 0                          | MA0..MA5 → CA4r..CA9r; MA6,MA7 → CA0f,CA1f; OP0..OP7 → CA2f..CA9f |
+| `OP_MRS` (MRW / MRR) | CA3r = `cmd_mrr_i` (0 = MRW, 1 = MRR); other opcode bits 0 | MA0..MA5 → CA4r..CA9r; MA6,MA7 → CA0f,CA1f; OP0..OP7 → CA2f..CA9f |
 | default (NOP)     | CA0r=CA1r=CA2r=CA3r=1                       | — |
 
 Auto-precharge is `w_ca_ap = (op == OP_RDA) || (op == OP_WRA)`, placed on CA0f.
@@ -210,7 +223,7 @@ After the decode, a combinational stage packs the command into the multi-phase
 buses (`w_dfi_*`). Every phase starts at NOP (cs_n = 1, ras/cas/we = 1); then:
 
 - **DDR2:** the decoded `w_p0_*` fields are placed on the target phase
-  `w_cmd_phase` (rd_phase for reads, wr_phase for writes, phase 0 otherwise); the
+  `w_cmd_phase` (rd_phase for reads, wr_phase for writes, row_phase otherwise); the
   other phases stay NOP.
 - **LPDDR2:** the whole 20-bit CA word is written to `w_dfi_address[19:0]` (low
   bits), ras/cas/we stay idle, and `dfi_cs_n` is asserted for the target rank on
@@ -261,11 +274,9 @@ with no further register.
 ## Timing Budget
 
 The formatter is combinational decode into a single output flop; nothing
-re-registers it before the pins (the sub-command merge in `mc_dfi_cmd_path` is
-a few OR/AND gates). The worst path is the LPDDR2 ACT with full row-bit spreading
-across CA0r/CA0f (bank + 5 rising row bits + 8 falling row bits), which is a few
-LUT levels feeding the output register — well within the DFI clock budget. The
-formatter is not the controller's critical path; that is the arbiter upstream.
+re-registers it before the pins (the merge of the sub-command and row-lane
+formatters in `mc_dfi_cmd_path` is combinational). Command-to-pin latency
+through the formatter is therefore one `dfi_clk` cycle.
 
 ---
 

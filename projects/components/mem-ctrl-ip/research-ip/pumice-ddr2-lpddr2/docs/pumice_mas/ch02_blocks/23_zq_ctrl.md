@@ -87,6 +87,11 @@ ZQ_DEFER — interval expired but demand is high, holding off (Mode C)
   reloads `r_interval`. The hold itself does not block traffic; the block
   just declines to start the next interval early. The actual bus-quiet
   enforcement is the arbiter's job (below).
+
+Every output (`zq_req_o`, `cal_busy_o`, the payload and the telemetry) is a
+flop loaded from the state of the previous cycle (`mc_lpddr2_zq_ctrl.sv:175-196`),
+so `zq_req_o` rises one cycle after the FSM enters `ZQ_REQ` and falls one
+cycle after the grant, and `cal_busy_o` covers `ZQ_HOLD` one cycle late.
 - **`ZQ_DEFER`** exits to `ZQ_REQ` when demand drops, when
   `zq_defer_en_i` is cleared, or when `overdue_max_i != 0 && r_defer_cnt
   >= overdue_max_i`. Any exit with `r_defer_cnt != 0` requests **ZQCL**
@@ -103,13 +108,13 @@ ZQ_DEFER — interval expired but demand is high, holding off (Mode C)
 | `mc_rst_n`          | in        | 1     | active-low reset                                       |
 | `zq_en_i`           | in        | 1     | periodic ZQ enable (`CAL_CTRL.zq_en`)                  |
 | `init_done_i`       | in        | 1     | scheduler init complete                                 |
-| `memtype_i`         | in        | 1     | `MEMTYPE_LPDDR2` required                               |
+| `memtype_i`         | in        | `memtype_e` | `MEMTYPE_LPDDR2` required                         |
 | `t_zqcs_interval_i` | in        | 32    | MC cycles between calibrations; 0 disables              |
 | `t_zqcs_i`          | in        | 16    | post-grant hold, ZQCS                                   |
 | `t_zqcl_i`          | in        | 16    | post-grant hold, ZQCL                                   |
 | `zq_defer_en_i`     | in        | 1     | Mode-C deferral under sustained demand                  |
 | `overdue_max_i`     | in        | 13    | max deferral cycles; 0 = no cap                         |
-| `demand_i`          | in        | 1     | scheduler has read/write work (tied 0 in the plane today — see Notes) |
+| `demand_i`          | in        | 1     | read/write work queued; in pumice any schedulable record in either record CAM, the OR of `wr_sch_valid` and `rd_sch_valid` (`pumice_core.sv:1309`) |
 
 ### Arbiter handshake and telemetry
 
@@ -132,11 +137,19 @@ grant-to-next-request spacing is `t_zqcs_interval_i + hold` cycles.
 `t_zqcs_interval_i` counts mc_clk cycles; convert from the JEDEC tZQCS
 interval at the MC frequency.
 
-Traffic blocking is the arbiter's job, not this FUB's: `cal_busy_o` from
-the training plane folds into the arbiter's `w_out_safe` term, which blocks
-every demand-class fire during the hold window. That keeps the BUG-003
-discipline intact — `w_fire_out == cmd_valid_o && cmd_ready_i` holds by
-construction, and the new gate never touches the pick cone.
+Traffic blocking is the arbiter's job, not this FUB's. The training plane's
+`cal_busy_o` (this block's `cal_busy_o` OR the DQ-cal FUB's busy) reaches the
+scheduler plane as `maint_busy_i`. Pumice's pick core, `mc_cmd_arb_bank`,
+blocks demand ACTs while it is high (`common-ip/rtl/fub/mc_cmd_arb_bank.sv:896`,
+`:1850`); since memory-controllers BUG-015 (2026-12-17) it is not a term of
+the maintenance grant (`:1612-1619`). Keeping a DQ-calibration MRR out of
+this FUB's hold is the training plane's port ownership instead: a DQ-cal
+request may take the port only while `zq_busy_o` is low, and a ZQ request
+only outside a DQ calibration
+([ch02/05](../ch02_macros/05_training_plane_macro.md)). The ZQ request
+reaches the arbiter through the generic `maint_*` slot; the arbiter's
+dedicated `zq_req_i` is tied 0 in pumice (`pumice_core.sv:1276`). Refresh is
+not held off during the hold (memory-controllers ISSUE-023, open).
 
 MR10 writes are transient commands: they flow through the arbiter
 maintenance path and are never shadowed into the `mc_xddr2_mode_register` FUB, same
@@ -144,30 +157,32 @@ rule `mc_xddr2_init_sequencer`'s ZQ step follows today.
 
 ## Verification Notes (cocotb test plan)
 
-No directed unit test today: `test_pumice_zq_ctrl.py` was removed from the pumice area 2026-10-13 (pumice tests target only pumice DUTs); no common-ip replacement exists yet. It covered interval expiry →
-request, grant → hold → reload, Mode-C deferral under sustained demand,
-overdue expiry selects ZQCL, `zq_row_o` MRW packing (`MR10` + `0x56`/`0xAB`),
-`obs_zqcs_total_o` accounting, and DDR2-inert behavior
-(`memtype_i != MEMTYPE_LPDDR2` never requests).
+`common-ip/dv/tests/fub/test_mc_lpddr2_zq_ctrl.py` tests the FUB, and
+`common-ip/dv/tests/macro/test_mc_training_plane.py` tests it inside the
+plane: ZQCS at the interval with the `{MR10, 0x56}` row and its hold window,
+the Mode-C deferral through `demand_i` with the ZQCL (`0xAB`) release on loss
+of demand and at `zq_overdue_max`, `zqcs_total_o` accounting, and the run
+gating (no request before `init_done`, for DDR2, or with `zq_en` clear). The
+pumice-area `test_pumice_zq_ctrl.py` was removed on 2026-10-13. The pumice
+top-level `dv/tests/top/test_pumice_lpddr2_dq_cal.py` (2026-12-17) enables
+periodic ZQ in its `cal_zq` cell, beside repeated DQ calibrations and
+traffic, and checks the maintenance-port contract every cycle.
 
 ## Notes
 
 - **ZQ never preempts.** It raises `zq_req_o` and waits, matching the
   family doctrine that maintenance is request-and-wait traffic.
-- **`demand_i` is tied off in the plane today.** The training plane grounds
-  `demand_i` (`1'b0`), so the `ZQ_DEFER` entry condition (`zq_defer_en_i &&
-  demand_i` at interval expiry) can never fire: expiry goes straight to
-  `ZQ_REQ`, the ZQCL escalation path is unreachable, and `obs_overdue_o`
-  never sets. Mode-C and the overdue cap are dormant until something wires
-  this port to the scheduler's demand indicator. The RTL keeps the FSM so
-  the policy is one wire away.
+- **`demand_i` is live.** Until 2026-10-29 the training plane grounded
+  `demand_i`, which made Mode-C and the ZQCL escalation unreachable (pumice
+  ISSUE-021). `pumice_core` now drives it from the record CAMs' valid
+  vectors (`pumice_core.sv:1309`), so with `CAL_CTRL.zq_defer_en` set an
+  interval that expires under load defers, and a deferral that ends with
+  `r_defer_cnt != 0` issues ZQCL.
 - **Overdue is a starvation indicator, not an error.** High `obs_overdue_o`
   under load says calibration is losing arbitration; it should be bounded
   by `overdue_max_i` or the workload starves ZQ entirely.
 
 ## Open Questions / Future Work
 
-- **Demand wiring.** `demand_i` grounded in `mc_training_plane`; feed it
-  from the scheduler's demand indicator to make Mode-C placement live.
 - **Multi-rank.** Single-rank today; the rank loop for a shared ZQ resistor
   is a documented `generate` hook.

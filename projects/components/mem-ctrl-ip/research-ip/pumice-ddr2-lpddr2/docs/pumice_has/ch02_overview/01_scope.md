@@ -25,109 +25,180 @@
 
 ## High-Level Goals
 
-This controller provides a single parameterized RTL implementation supporting both DDR2 and LPDDR2 memory devices via DFI v2.1. Primary design goals:
+This controller provides one parameterized RTL implementation for both DDR2
+and LPDDR2 devices over DFI v2.1. Pumice is the family's research
+controller: new scheduler and storage structures are proven here first and
+then carried to the product controllers. The design goals:
 
-1. **Unified engine, one command formatter with a memtype branch.** DDR2 and LPDDR2 differ only at the wire-encoding plane (ras/cas/we vs the 10-bit CA bus, both in `mc_xddr2_cmd_formatter`) and in the init MR sequence; the command arbiter, bank/global timers, refresh policy, init sequencer, address mapper, and AXI interface are shared between both targets. Memtype is a runtime CSR selection (`PHY_TIMING.memtype`).
-2. **Embedded / mobile / mid-range SoC targets.** Not optimized for high-end server DRAM (DDR5, RDIMM, multi-rank). Optimized for power efficiency and area economy.
-3. **Characterization-first parameterization.** Algorithmic choices with research-backed alternatives are exposed as build-time parameters so the design can be swept on real workloads before defaults are locked.
-4. **Verification-friendly.** Mirrors the data structures and conventions of the DDR2 / LPDDR2 DFI BFM in the DV repository so the same address mapping, timing parameters, and command encodings can drive both RTL and simulation.
+1. **One engine, one command formatter with a memtype branch.** DDR2 and
+   LPDDR2 differ only in the wire encoding (ras/cas/we vs the 10-bit CA bus,
+   both in `mc_xddr2_cmd_formatter`) and in the init MR sequence. The record
+   store, the pick core, the bank and global timers, refresh, init and the
+   AXI interface are shared. Memtype is a runtime CSR selection
+   (`PHY_TIMING.memtype`).
+2. **Embedded and mid-range SoC targets.** Not aimed at server DRAM (DDR5,
+   RDIMM, multi-rank).
+3. **Characterization first.** Policies with research-backed alternatives
+   are runtime CSR fields where that is safe, so one bitstream can be swept
+   on real workloads before defaults are fixed.
+4. **Verification-friendly.** The address mapping, timing parameters and
+   command encodings mirror the DDR2 / LPDDR2 DFI BFM in the DV repository,
+   so the same objects drive the RTL and the simulation.
 
 ---
 
-## In Scope
+## In Scope (implemented)
 
-The following features are explicitly within scope for this controller:
+The features below are in the RTL as of 2026-12-17:
 
-- **AXI4 slave** at the fixed core data width `DW = DRAM_BEAT_WIDTH * DFI_RATE`; an optional `pumice_top_geared` wrapper gives the host a free AXI data width (verified host ∈ {64, 128, 256}) via formally-verified data-width converters
-- **DFI v2.1 master** driving the command, write-data, and read-data sub-interfaces
-- **CSR register block** (PeakRDL-generated `pumice_csr`, passthrough cpuif) for configuration and observation, programmed by name
-- **DDR2 and LPDDR2 device support** selected at runtime by the `PHY_TIMING.memtype` CSR field
-- **DFI frequency ratio** of 1, 2, or 4 phases via the `DFI_RATE` parameter
-- **Multi-rank operation** — 1, 2, or 4 ranks via `NUM_RANKS` parameter; per-rank `CS_n`, `CKE`, `ODT`, and refresh tracking; rank-aware ODT cross-termination rules per JEDEC
-- **Page policies:** OPEN, CLOSE, plus the runtime page-policy engine (`fixed_open` idle-timeout; the adaptive modes retired 2026-09-27, TASK-014; CSR-selected via `PAGE_POLICY_CFG.policy_mode`; open-page decision inline in `pumice_cmd_arbiter`)
-- **Per-bank refresh** for LPDDR2 with DARP-style scheduling (parameterized)
-- **All-bank refresh** for DDR2 (and as LPDDR2 fallback)
-- **Elastic refresh deferral** up to JEDEC ceiling of 8× tREFI (parameterized)
-- **Partial-array self-refresh (PASR)** for LPDDR2 with CSR-configurable mask
-- **Temperature-compensated refresh** (LPDDR2 MR4 derating)
-- **Cold-boot initialization** via microprogram step tables
-- **Power state management** (Active, Active Power-Down, Self-Refresh, Deep Power Down)
-- **Bring-up observability** via CSR-exposed counters (row-hit rate, refresh latency, queue depth)
+- **AXI4 slave** at the core data width `DW = DRAM_BEAT_WIDTH * DFI_RATE`,
+  INCR bursts only (FIXED and WRAP are answered SLVERR). The optional
+  `pumice_top_geared` wrapper gives the host a free AXI data width through
+  formally verified data-width converters; `test_pumice_top_geared.py`
+  covers host widths 64, 128 and 256 against `DW = 128`.
+- **Record store** (`mc_axi4_rec_plane`, MC-043): one CAM record per page
+  chunk of an AR or AW, 16 per direction by default, with a write burst-slot
+  pool and exact per-bank head records.
+- **BANK_PICK scheduling with a record lock**: the pick core streams one
+  record's bursts until the record drains or a cap, age, refresh or
+  maintenance ends the lock, with a row-hit streak cap and AXI-ID batch
+  fairness (`SCHED_FAIR_CFG`) and an adaptive read/write direction policy
+  (`SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`).
+- **Optional aggregation CAM** (`AGG_DEPTH > 0`, MC-044): gathers
+  consecutive same-ID sub-burst transactions into one DRAM burst. Off in the
+  default and board builds; MC-044 is deferred.
+- **DFI v2.1 master** driving the command, write-data, read-data and init
+  handshake sub-interfaces.
+- **CSR register block** (PeakRDL-generated `pumice_csr`, passthrough cpuif)
+  for configuration and observation, programmed by name.
+- **DDR2 and LPDDR2** selected at runtime by `PHY_TIMING.memtype`.
+- **DFI frequency ratio** set by `DFI_RATE` (default 2; the board build uses
+  2).
+- **Page policies**: OPEN and CLOSE build defaults through
+  `REFRESH_TUNING.page_policy_or`, the runtime page-policy engine
+  (`PAGE_POLICY_CFG.policy_mode`; the adaptive modes retired 2026-09-27) and
+  close-on-drain (`CLOSE_ON_DRAIN`).
+- **Refresh**: all-bank refresh for DDR2 and LPDDR2; per-bank refresh
+  (REFpb) on LPDDR2 with `REF_CTRL.mode = 2`; postpone and pull-in credits up
+  to the JEDEC limit (`REF_CTRL.postpone_limit`, `pullin_limit`); a
+  back-to-back drain burst (`PHY_TIMING.refresh_burst`).
+- **LPDDR2 maintenance**: periodic ZQ calibration and MRR DQ calibration
+  (`mc_training_plane`).
+- **Cold-boot initialization** for DDR2 and LPDDR2 from CSR-held MR values,
+  and a runtime re-init (`CTRL.init_force_restart`), optionally quiescing
+  first (`RESTART_QUIESCE`, `CTRL.restart_quiesce_en`).
+- **Observability**: page, scheduler, stall and refresh counters, the
+  optional PERF_* counter block (`PUMICE_PERF_CNT`) and the optional Ocelus
+  monitor bus (`HAS_MON`).
+
+## In the CSR map but not implemented
+
+These have registers or fields but no logic behind them in the current RTL
+(`pumice_top.sv` does not read them):
+
+- PASR (`PASR_BANK_MASK_RANK0`, `PASR_SEG_MASK_RANK0`) and temperature
+  derating (`TEMP_DERATE_RANK0`).
+- Power states: `CTRL.pwr_req_low_power`, `pwr_req_dpd`, `pwr_req_active`,
+  `pwr_req_self_refresh`. Active power-down, self-refresh and deep power-down
+  are not implemented (Ch 3.5).
+- `CTRL.init_start`, `CTRL.soft_reset`, `INIT_TUNING`.
+
+## Not supported by the current build
+
+- **More than one rank.** `NUM_RANKS` is a parameter, but the record plane
+  discards the mapper's rank field (`mc_axi4_rec_plane.sv:480, :494, :702,
+  :718`) and the head records read rank 0 only. Build with `NUM_RANKS = 1`.
+- **ODT.** The formatter drives `dfi_odt_o` to 0 for every command
+  (`mc_xddr2_cmd_formatter.sv:140`).
+- **Narrow transfers.** A narrow INCR is treated as full width
+  (`NARROW_EN` must be 0).
+- **QoS.** `AxQOS` is not read by the BANK_PICK core.
 
 ---
 
 ## Out of Scope
 
-Explicitly **not** addressed in this controller version:
-
-| Feature                       | Reason                                                       |
-|-------------------------------|--------------------------------------------------------------|
-| Inline ECC                    | Out-of-controller responsibility (SoC sideband)              |
-| DFI training sub-interface    | Not required for v2.1 DDR2 / LPDDR2 operation                |
-| DFI frequency-change protocol | No use case for this generation                              |
-| DFI low-power sub-interface   | Power-state FSM uses CKE only                                |
-| AXI exclusive accesses        | Embedded targets don't require                               |
-| Bank groups                   | Not present in DDR2 / LPDDR2 (introduced in DDR4 / LPDDR4)   |
-| Command/Address parity        | Not present in DDR2 / LPDDR2 (introduced in DDR4 / LPDDR4)   |
-| Write CRC                     | Not present in DDR2 / LPDDR2                                 |
-| Data Bus Inversion (DBI)      | Not present in DDR2 / LPDDR2                                 |
-| DDR3 write leveling           | Not present in DDR2 / LPDDR2 (LPDDR3 introduces)             |
-| DDR3 ZQCS / ZQCL on column   | DDR2 uses OCD calibration; LPDDR2 uses MR10 ZQ               |
-| Higher DDR / LPDDR generations | Will be addressed in DDR3-LPDDR3 and DDR4-LPDDR4 controllers |
+| Feature                        | Reason                                                       |
+|--------------------------------|--------------------------------------------------------------|
+| Inline ECC                     | Out-of-controller responsibility (SoC sideband)              |
+| DFI training sub-interface     | Not required for v2.1 DDR2 / LPDDR2 operation                |
+| DFI frequency-change protocol  | No use case for this generation                              |
+| DFI low-power sub-interface    | No power states are implemented                              |
+| AXI exclusive accesses         | Not required by the embedded targets                         |
+| Bank groups                    | Not present in DDR2 / LPDDR2 (introduced in DDR4 / LPDDR4)   |
+| Command/Address parity         | Not present in DDR2 / LPDDR2 (introduced in DDR4 / LPDDR4)   |
+| Write CRC                      | Not present in DDR2 / LPDDR2                                 |
+| Data Bus Inversion (DBI)       | Not present in DDR2 / LPDDR2                                 |
+| DDR3 write leveling            | Not present in DDR2 / LPDDR2                                 |
+| DDR3 ZQCS / ZQCL               | DDR2 uses OCD calibration; LPDDR2 uses MR10 ZQ               |
+| Higher DDR / LPDDR generations | Covered by the DDR3 and DDR4 controllers                     |
 
 ---
 
 ## Target Performance Envelope
 
-| Metric                          | Target                                    |
-|---------------------------------|-------------------------------------------|
-| DRAM data rate                  | Up to DDR2-800 / LPDDR2-1066              |
-| AXI clock                       | Up to 200 MHz (typical embedded SoC)      |
-| Sustained read bandwidth        | ≥ 70% peak on stream workloads            |
-| 99th-percentile read latency    | ≤ 200 ns (typical)                        |
-| Refresh blocking overhead       | < 5% (LPDDR2 with DARP); < 8% (DDR2)      |
-| Area                            | < 50K gates                               |
+These are the original design targets. They are goals, not measurements,
+and most have not been checked against the current RTL:
 
-These are target envelopes for v1; not guarantees. They will be validated and refined during the characterization sweep.
+| Metric                          | Target                                    | Status |
+|---------------------------------|-------------------------------------------|--------|
+| DRAM data rate                  | Up to DDR2-800 / LPDDR2-1066              | not measured; the board runs DDR2-300 (75 MHz controller clock, Nexys A7) |
+| AXI clock                       | Up to 200 MHz                             | not met on FPGA; the board build closes at 75 MHz with a 0.2 ns uncertainty budget (MC-049, 2026-12-15) |
+| Sustained read bandwidth        | at least 70% of peak on stream workloads  | not re-measured as a stream fraction on the record store; see Ch 5.3 |
+| 99th-percentile read latency    | at most 200 ns                            | not measured |
+| Refresh blocking overhead       | under 8% (DDR2)                           | not measured |
+| Area                            | under 50K gates                           | not met on FPGA: about 59.9k LUT / 41.0k FF for the whole board build at c30 + BUG-036 (MC-043, 2026-12-13), which includes the characterization harness |
 
 ---
 
 ## Differentiating Features
 
-This controller is informed by published memory-controller literature and the open-source memory-controller ecosystem (LiteDRAM in particular — used as the cross-validation reference; see §6.4), but it is not a re-implementation of any existing controller. The design's distinguishing features:
+The controller draws on published memory-controller work and on the
+open-source ecosystem (LiteDRAM in particular, the cross-validation
+reference, see Ch 6.4), but it is not a re-implementation of an existing
+controller. Its distinguishing features as built:
 
-1. **Centralized FR-FCFS scheduler with full out-of-order issue.** A single scheduler scans the full transaction queue every cycle, considering all banks' readiness and row-hit state in one decision. This is closer to the commercial-vendor pattern (Synopsys, Cadence, Xilinx MIG) than to most open-source RTL controllers — open-source controllers typically expose OoO only at the cross-bank level (a per-bank FIFO model where bank parallelism is the only source of reordering). True per-port within-stream reordering — where a younger row-hit request bypasses an older row-conflict request — is uncommon outside vendor IP. AXI4 per-ID ordering is honored at the response side regardless. **For real-time / safety-critical / formally-verifiable systems**, OoO reordering can be disabled at runtime via the `SCHED_TUNING.force_inorder` CSR field (§3.2); the scheduler degrades to a first-ready FIFO that preserves arrival order at the cost of 10–25% sustained bandwidth on streaming workloads.
-
-2. **Multi-rank support with JEDEC-compliant cross-rank ODT.** Most open-source DDR2/3 controllers are single-rank only — LiteDRAM's default config, UberDDR3, and most academic prototypes assume one rank per channel. This controller supports 1, 2, or 4 ranks via the `NUM_RANKS` build parameter. Per-rank `CS_n`, `CKE`, and `ODT` signals are driven; the rank-aware refresh manager tracks `last_ref_age` per (rank, bank); and the cross-rank ODT termination rules (read from rank N → ODT-high on rank ≠N during the read window; write to rank N → ODT-high on rank N during the write window) are handled inside `dfi_cmd_formatter` / `mode_register` (no standalone ODT block) per JESD79-2 §x.y. Multi-rank is what makes the controller usable on real DIMM-class platforms rather than just on-board point-to-point DRAM.
-
-3. **Unified DDR2 + LPDDR2 engine with one command formatter.** A single controller core supports both memtypes via the runtime `PHY_TIMING.memtype` CSR field. The LPDDR2 path includes the 10-bit CA bus encoding (JESD209-2F Table 60; packed two edges onto `dfi_address` in `dfi_cmd_formatter`), PASR mask handling (MR16/17), per-bank refresh (REFpb), temperature-compensated refresh (MR4 derating), and Deep Power Down — none of which are present in the open-source DDR2/3/4 reference controllers. LPDDR2 is fully functional (reads and writes) and passes the full simulation suite.
-
-4. **DARP-style per-bank refresh scheduling** — picks the *idle* bank with the longest time since last refresh, falling back to oldest-first when no banks are idle. Based on Chang et al. (HPCA 2014); not present in available open-source controllers.
-
-5. **Two-stage page management** — exact lookahead first, history-based fallback second.
-   - Stage 1: a lookahead window (`SCHED_TUNING.lookahead_active`, 0 disables) provides exact auto-precharge decisions when the next same-bank request is already visible to the arbiter.
-   - Stage 2: when lookahead is inconclusive (shallow queue or bursty traffic), the adaptive-timeout page policy (Ghasempour et al. 2015) uses address-bit-hashed saturating counters to predict the next access.
-   Open-source controllers typically have either lookahead OR a fixed page policy. The two-stage combination is original to this design.
-
-6. **Characterization-first parameterization.** Page policy, lookahead depth, refresh policy, refresh deferral, and address mapping are all runtime CSR fields with a defined sweep matrix (see §5 and §6.4). Most published controllers expose only a subset of these; few expose them all.
-
-7. **Closed-page policy as an explicit option.** `REFRESH_TUNING.page_policy_or ∈ {OPEN, CLOSE}` (the HYBRID encoding is retired; adaptive policies are `PAGE_POLICY_CFG.policy_mode`). Most open-source controllers expose only on/off auto-precharge (effectively OPEN with optional lookahead). The CLOSE option is useful for adversarial / security-sensitive workloads where row-state side channels matter.
-
-8. **Single-knob address mapping.** `ADDR_MAP.bank_lsb` slides the bank field within the byte-offset-stripped word address; the column auto-splits below (`col_lo`) and above (`col_hi`) it while the row/rank positions stay invariant. The classic schemes are just settings of this one knob (`bank_lsb == COL_WIDTH` = ROW_MAJOR; `bank_lsb == log2(DRAM_BL)` = maximum bank interleave), and an optional bank XOR-hash (`ADDR_MAP.hash_en` / `hash_seed`) folds row bits into the bank index to defeat pathological row-conflict strides. There is no separate scheme selector.
-
-9. **AXI4-first interface** with ID-aware out-of-order completion. The AXI integration is a first-class design constraint rather than a wrapper on a native protocol.
-
-10. **Mirrored verification address-mapping object.** The `addr_mapper` mirrors a Python address-mapping class used by the DFI BFM, so the same mapping function drives both RTL and simulation. This eliminates a common source of address-decode bugs between RTL and verification.
+1. **A record per AXI transaction, not per DRAM burst.** Each AR and AW
+   becomes one record per DRAM page chunk, holding the count of its bursts.
+   With 16 records per direction the scheduler sees up to 16 transactions,
+   not 16 bursts. MC-043 measured this as the main gain over the per-burst
+   CAMs: the per-burst pool saw about two 8-burst ARs at a time in the
+   `windows` mixed profile (MC-043 round 10, 2026-12-09).
+2. **Bank pick on exact head records, with a record lock.** The pick
+   chooses among the banks' oldest records and then streams the chosen
+   record's bursts, so a row is used to the end of the record. A row-hit
+   streak cap with AXI-ID batch fairness bounds how long one stream can hold
+   a row while other IDs wait.
+3. **Unified DDR2 + LPDDR2 engine with one command formatter.** The LPDDR2
+   path includes the 10-bit CA bus encoding (JESD209-2F Table 60), per-bank
+   refresh, ZQ calibration and MRR DQ calibration. LPDDR2 passes the
+   simulation suite; it has not been run on a board.
+4. **Characterization-first configuration.** Page policy, close-on-drain,
+   refresh credits and drain, direction policy, streak cap and address
+   mapping are runtime CSR fields (Ch 5).
+5. **Closed-page policy as an explicit option**
+   (`REFRESH_TUNING.page_policy_or`, `PAGE_POLICY_CFG.policy_mode`), useful
+   for adversarial workloads where row state is a side channel.
+6. **Single-knob address mapping.** `ADDR_MAP.bank_lsb` slides the bank
+   field within the word address; the column splits below and above it
+   while row and rank stay fixed. `bank_lsb == COL_WIDTH` is row-major;
+   `bank_lsb == log2(DRAM_BL)` is maximum bank interleave. An optional bank
+   XOR-hash (`ADDR_MAP.hash_en` / `hash_seed`) folds row bits into the bank.
+7. **AXI4 first.** Reads of different IDs return out of order and may
+   interleave on R at DRAM-burst granularity; reads of one ID stay in AR
+   order, and writes return one B per AW in AW order.
+8. **Mirrored verification address-mapping object.** `mc_addr_mapper`
+   mirrors the Python mapping class used by the DFI BFM.
 
 ### Features Adopted from Standard Memory-Controller Patterns
 
-These design patterns are widespread in the memory-controller literature and the open-source controllers we examined. Adopting them is the right call; they are noted here so the design rationale is transparent:
-
-- **Per-bank FSM-free JEDEC "safe" timers** (`bank_timer`, stamped per (rank,bank) by `mc_bank_timers`) + a central cross-bank/rank timer pool (`mc_global_timers`: tRRD / tFAW / tWTR / tRTW / tCCD) — the standard bank/global split, here without a per-bank state machine.
-- **FR-FCFS scheduler baseline** (Rixner et al. ISCA 2000) — the academic baseline; realized in `mc_cmd_arb_frfcfs`.
-- **Elastic Refresh deferral** (Stuecheli et al. MICRO 2010) — postponer with deterministic back-to-back drain, in `refresh_ctrl`.
-- **Refresh arbitrated against bank readiness** — the arbiter waits for the addressed banks to be safe before issuing REF; established pattern.
-- **Periodic ZQCS piggybacked on the refresh window** — established pattern for systems with thermal drift.
-- **Init sequencer** issuing the memtype-specific JEDEC MR/init sequence (`init_sequencer`) — established pattern.
-
-The design rationale for adopting versus extending each is documented in the relevant section.
+- **Per-bank FSM-free JEDEC timers** (`mc_bank_timer`, stamped per
+  (rank, bank) by `mc_bank_timers`) and a cross-bank timer pool
+  (`mc_global_timers`: tRRD / tFAW / tWTR / tRTW / tCCD).
+- **First-ready scheduling** (Rixner et al., ISCA 2000), applied per bank to
+  the head records rather than per entry.
+- **Refresh postpone and pull-in** with a back-to-back drain, in
+  `mc_xddr2_refresh_ctrl`.
+- **Refresh arbitrated against bank readiness**: the core precharges the
+  open banks, then issues REF.
+- **JEDEC init sequencer** (`mc_xddr2_init_sequencer`).

@@ -25,11 +25,11 @@
 
 **Module:** `macro/mc_dfi_3p1_plane.sv`  
 **Family boundary:** DFI 3.1 controller/PHY seam  
-**Status:** extracted from `scoria_dfi_plane` during the Phase 2 common-plane reorg; consumed today by `scoria_core` (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:866`).
+**Status:** extracted from `scoria_dfi_plane` during the Phase 2 common-plane reorg; built by `gabbro_core` (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1404`, `DUAL_ISSUE` on, `DFI_CDC_EN = 0` on the Genesys2 board) and `scoria_core` (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1382`, single issue).
 
 ## Purpose and scope
 
-`mc_dfi_3p1_plane` holds the single `ctl_clk`/`dfi_clk` crossing in the controller and presents the controller-clock command/write-data/read-data streams on one side and the DFI 3.1 pin bus on the other (`macro/mc_dfi_3p1_plane.sv:8-12`). It is a constant-latency conduit: all JEDEC spacing is enforced upstream in the scheduler, and this plane must not stall the in-order command stream (`fub/mc_dfi_3p1_cmd_path.sv:160-184`).
+`mc_dfi_3p1_plane` holds the single `ctl_clk`/`dfi_clk` crossing in the controller and presents the controller-clock command/write-data/read-data streams on one side and the DFI 3.1 pin bus on the other (`macro/mc_dfi_3p1_plane.sv:8-12`). It is a constant-latency conduit: all JEDEC spacing is enforced upstream in the scheduler, and this plane must not stall the in-order command stream (`fub/mc_dfi_3p1_cmd_path.sv:204-241`).
 
 ### Figure 8.1: `mc_dfi_3p1_plane` internal block diagram
 
@@ -39,10 +39,10 @@
 
 The internal datapath unit is one DFI word; one FIFO word equals one DFI cycle, so the crossing is bubble-free (`macro/mc_dfi_3p1_plane.sv:19-20`). The 2.1 and 3.1 planes share these child instances and behaviours:
 
-- **`mc_dfi_cdc`** — the single async-FIFO crossing for command, write data, read data, and init start/complete (`macro/mc_dfi_3p1_plane.sv:254`).
-- **`mc_dfi_wr_serializer`** — delays write data by `t_phy_wrlat_i` and drives `dfi_wrdata_o`/`dfi_wrdata_en_o`/`dfi_wrdata_mask_o` (`macro/mc_dfi_3p1_plane.sv:350`).
-- **`mc_dfi_rd_aligner`** — delays `dfi_rddata_en_o` by `t_rddata_en_i` and captures read data into the return FIFO (`macro/mc_dfi_3p1_plane.sv:373`).
-- **Active-gear phase mask** — `gear_i` selects the active DFI rate; the unmasked `dfi_wrdata_en`/`dfi_rddata_en` from the serializer/aligner are gated by `w_phase_active` before the pins. At `gear_i == log2(DFI_RATE)` the mask is all-ones (`macro/mc_dfi_3p1_plane.sv:221-238`).
+- **`mc_dfi_cdc`** — the single async-FIFO crossing for command, write data, read data, and init start/complete (`macro/mc_dfi_3p1_plane.sv:269`); the same `DFI_CDC_EN` same-clock form and `CMD_FALLTHRU` bypass as the 2.1 plane (chapter 7), including the product FIFO-depth rule, which gabbro and scoria copy from granite.
+- **`mc_dfi_wr_serializer`** — delays write data by `t_phy_wrlat_i` and drives `dfi_wrdata_o`/`dfi_wrdata_en_o`/`dfi_wrdata_mask_o` (`macro/mc_dfi_3p1_plane.sv:368`).
+- **`mc_dfi_rd_aligner`** — delays `dfi_rddata_en_o` by `t_rddata_en_i` and captures read data into the return FIFO (`macro/mc_dfi_3p1_plane.sv:392`). Its outstanding count drives `rd_ret_busy_o` to the scheduler, and its lost-beat pulse leaves as `rd_beat_lost_o` on `ctl_clk` (through `sync_pulse` when `DFI_CDC_EN`), as on the 2.1 plane (`macro/mc_dfi_3p1_plane.sv:149-153`, `425-437`).
+- **Active-gear phase mask** — `gear_i` selects the active DFI rate; the unmasked `dfi_wrdata_en`/`dfi_rddata_en` from the serializer/aligner are gated by `w_phase_active` before the pins. At `gear_i == log2(DFI_RATE)` the mask is all-ones (`macro/mc_dfi_3p1_plane.sv:235-253`).
 
 ## What the 3.1 delta adds
 
@@ -50,25 +50,25 @@ The generation delta is concentrated in the command path and the write-leveling 
 
 ### Command path: `mc_dfi_3p1_cmd_path`
 
-The 3.1 plane instantiates `fub/mc_dfi_3p1_cmd_path.sv` (`macro/mc_dfi_3p1_plane.sv:300`) in place of the 2.1 `mc_dfi_cmd_path`. The 3.1 path:
+The 3.1 plane instantiates `fub/mc_dfi_3p1_cmd_path.sv` (`macro/mc_dfi_3p1_plane.sv:317`) in place of the 2.1 `mc_dfi_cmd_path`. The 3.1 path:
 
-- Drops the optional 2.1 mode-register-read bit; the command word is `{ap, col, row, bank, rank, op}` (`fub/mc_dfi_3p1_cmd_path.sv:99-101`, `fub/mc_dfi_3p1_cmd_path.sv:158`).
-- Formats commands through the silicon-proven `scoria_dfi_cmd_formatter` (`fub/mc_dfi_3p1_cmd_path.sv:255`).
-- Supports sub-DFI-word burst packing via `N_SUBCMD`, `SUB_COL_STRIDE`, and `SUB_PHASE_STRIDE`: when `N_SUBCMD > 1`, one scheduled column command fans out into `N_SUBCMD` sub-commands placed on distinct DFI phases of the same cycle, and the per-sub buses merge by AND for control/CS and OR for address/bank/ODT (`fub/mc_dfi_3p1_cmd_path.sv:199-215`, `fub/mc_dfi_3p1_cmd_path.sv:291-315`).
-- Uses the `scoria_cmd_history_checker` when `CMD_HISTORY_EN` is set (`fub/mc_dfi_3p1_cmd_path.sv:333-352`).
-- With `DUAL_ISSUE = 1` (gabbro TASK-001) drives the scheduler's row lane: the command word carries `{row_phase, act, pre, bank, row}` above the main command, so the phase travels with the command through the crossing and the port list is unchanged. A second `mc_xddr3_dfi_cmd_formatter` formats the lane's ACT or PRE; because that formatter places every non-column command on phase 0, its registered output is rotated to `row_phase` (output phase p takes formatter phase (p - row_phase) mod `DFI_RATE`), and a non-column main command is rotated the same way, so every row command shares one phase. Columns and LPDDR3 words are never rotated, and the lane is masked off under LPDDR3 (the formatter drives its CA word whether or not the command is valid). The lane merges like one more sub-command. Keeping it off the column phases is the consumer's gate (gabbro_core: `row_phase` differs from `rd_phase` and `wr_phase`, one sub-command per word). `DUAL_ISSUE = 0` is the single-issue module unchanged.
+- Drops the optional 2.1 mode-register-read bit; the command word is `{ap, col, row, bank, rank, op}` (`fub/mc_dfi_3p1_cmd_path.sv:191`).
+- Formats commands through `mc_xddr3_dfi_cmd_formatter`, one per sub-command (`g_sub[gs].u_fmt`, `fub/mc_dfi_3p1_cmd_path.sv:306`). The formatter is scoria's DDR3 formatter promoted to common-ip in gabbro TASK-001 phase 1a; it carries the DDR3 truth table and the LPDDR3 CA-bus encoding, selected by `memtype_i`, and places every non-column command on phase 0.
+- Supports sub-DFI-word burst packing via `N_SUBCMD`, `SUB_COL_STRIDE`, and `SUB_PHASE_STRIDE`: when `N_SUBCMD > 1`, one scheduled column command fans out into `N_SUBCMD` sub-commands placed on distinct DFI phases of the same cycle, and the per-sub buses merge by AND for control/CS and OR for address/bank/ODT (`fub/mc_dfi_3p1_cmd_path.sv:243-268`, `fub/mc_dfi_3p1_cmd_path.sv:342-350`, `495-512`).
+- Uses `mc_cmd_history_checker`, the same module the scheduler uses, when `CMD_HISTORY_EN` is set (`fub/mc_dfi_3p1_cmd_path.sv:526-550`).
+- With `DUAL_ISSUE = 1` (gabbro TASK-001) drives the scheduler's row lane: the command word carries `{row_phase, act, pre, bank, row}` above the main command, so the phase travels with the command through the crossing and the port list is unchanged. A second `mc_xddr3_dfi_cmd_formatter` (`g_row2.u_fmt_row2`, `fub/mc_dfi_3p1_cmd_path.sv:388`) formats the lane's ACT or PRE; because that formatter places every non-column command on phase 0, its registered output is rotated to `row_phase` (output phase p takes formatter phase (p - row_phase) mod `DFI_RATE`), and a non-column main command is rotated the same way, so every row command shares one phase. Columns and LPDDR3 words are never rotated, and the lane is masked off under LPDDR3 (the formatter drives its CA word whether or not the command is valid). The lane merges like one more sub-command. Keeping it off the column phases is the consumer's gate (gabbro_core: `row_phase` differs from `rd_phase` and `wr_phase`, one sub-command per word). `DUAL_ISSUE = 0` is the single-issue module unchanged.
 
-Clause-level DFI 3.1 pin semantics and the per-PHY integration contract are owned by the scoria book (`../../../research-ip/scoria-ddr3-lpddr3/docs/scoria_mas/ch03_interfaces/02_dfi_v31_pins.md`); this chapter does not restate them.
+Clause-level DFI 3.1 pin semantics and the per-PHY integration contract are owned by the scoria book (`../../../research-ip/scoria-ddr3-lpddr3/docs/scoria_mas/ch04_interfaces/02_dfi_v31_pins.md`); this chapter does not restate them.
 
 ### Write-leveling CDC
 
-The 3.1 plane adds the DDR3 write-leveling handshake crossing. Because the plane owns the only `ctl_clk`/`dfi_clk` boundary, routing these signals through it avoids an unsynchronized crossing (`macro/mc_dfi_3p1_plane.sv:184-189`). Slow levels use `cdc_synchronizer` flop chains; the one-cycle `wl_strobe_i` pulse uses `sync_pulse` so the pulse count survives arbitrary clock ratios (`macro/mc_dfi_3p1_plane.sv:192-195`, `macro/mc_dfi_3p1_plane.sv:425-470`). Active-low `_n` signals are inverted to active-high for synchronization and inverted again at the output to avoid spurious assertions out of reset (`macro/mc_dfi_3p1_plane.sv:409-422`).
+The 3.1 plane adds the DDR3 write-leveling handshake crossing. Because the plane owns the only `ctl_clk`/`dfi_clk` boundary, routing these signals through it avoids an unsynchronized crossing (`macro/mc_dfi_3p1_plane.sv:199-204`). Slow levels use `cdc_synchronizer` flop chains; the one-cycle `wl_strobe_i` pulse uses `sync_pulse` so the pulse count survives arbitrary clock ratios (`macro/mc_dfi_3p1_plane.sv:206-210`, `macro/mc_dfi_3p1_plane.sv:459-505`). Active-low `_n` signals are inverted to active-high for synchronization and inverted again at the output to avoid spurious assertions out of reset (`macro/mc_dfi_3p1_plane.sv:444-457`). The leveling crossing is built unconditionally: a same-clock build (`DFI_CDC_EN = 0`) still passes these signals through the three-flop synchronizers.
 
-The scoria book states that this PHY family does not implement the DFI leveling handshake, so on the Genesys 2 build these pins are unused and write leveling is the PHY's own (`../../../research-ip/scoria-ddr3-lpddr3/docs/scoria_mas/ch03_interfaces/02_dfi_v31_pins.md:123`). The protocol state machine is documented in the scoria MAS (`../../../research-ip/scoria-ddr3-lpddr3/docs/scoria_mas/ch02_blocks/20_wrlvl_ifc.md`).
+The scoria book states that this PHY family does not implement the DFI leveling handshake, so on the Genesys 2 build these pins are unused and write leveling is the PHY's own (`../../../research-ip/scoria-ddr3-lpddr3/docs/scoria_mas/ch04_interfaces/02_dfi_v31_pins.md:124`). The protocol state machine is documented in the scoria MAS (`../../../research-ip/scoria-ddr3-lpddr3/docs/scoria_mas/ch02_blocks/18_wrlvl_ifc.md`).
 
 ### Calibration sideband removed
 
-The 2.1 plane exposes `cal_expect_i`, `cal_data_o`, and `cal_valid_o` on the `dfi_clk` domain (`macro/mc_dfi_2p1_plane.sv:173-176`). The 3.1 plane removes these ports and ties `HAS_CAL_CAPTURE` to 0 inside `mc_dfi_rd_aligner` (`macro/mc_dfi_3p1_plane.sv:380`).
+The 2.1 plane exposes `cal_expect_i`, `cal_data_o`, and `cal_valid_o` on the `dfi_clk` domain (`macro/mc_dfi_2p1_plane.sv:186-189`). The 3.1 plane removes these ports and ties `HAS_CAL_CAPTURE` to 0 inside `mc_dfi_rd_aligner` (`macro/mc_dfi_3p1_plane.sv:399`).
 
 ## Parameters
 
@@ -92,6 +92,8 @@ The 2.1 plane exposes `cal_expect_i`, `cal_data_o`, and `cal_valid_o` on the `df
 | `RD_FIFO_DEPTH` | 32 | Read-data async FIFO depth. Required because `dfi_rddata_valid` is fire-and-forget; depth 16 dropped beats under paced adjacent bursts (`macro/mc_dfi_3p1_plane.sv:56-64`). |
 | `N_FLOP_CROSS` | 2 | Pointer synchronizer flop stages. |
 | `USE_JOHNSON` | 0 | Async FIFO pointer encoding: 0 = Gray, 1 = Johnson. |
+| `DFI_CDC_EN` | 1 | 0 = `ctl_clk` and `dfi_clk` are one clock: synchronous FIFOs in `mc_dfi_cdc`, no crossing. Gabbro's board build sets 0. |
+| `CMD_FALLTHRU` | 0 | `mc_dfi_cdc` `CMD_FALLTHRU` (same-clock form only): a command that finds the command FIFO empty skips it. Gabbro sets 1 (`GABBRO_DFI_CMD_FALLTHRU`). |
 | `CMD_HISTORY_EN` | 0 | Enable DFI-wire command-history scoreboard (sim only). |
 | `HIST_T_RCD` | 0 | History checker `tRCD`. |
 | `HIST_T_RP` | 0 | History checker `tRP`. |
@@ -101,12 +103,12 @@ The 2.1 plane exposes `cal_expect_i`, `cal_data_o`, and `cal_valid_o` on the `df
 | `HIST_T_RTW` | 0 | History checker `tRTW`. |
 | `BL_WORDS` | `BURST_WORDS` | Alias exposed to the read aligner. |
 | `RD_MAX_OUTSTANDING` | 16 | Read aligner outstanding-read tracking depth. |
-| `RD_EN_CYC` | `BL_WORDS` | `dfi_rddata_en` window width. The default is wrong when `DRAM_BEAT_WIDTH > DRAM_DEVICE_WIDTH`; scoria overrides explicitly (`macro/mc_dfi_3p1_plane.sv:104-112`). |
+| `RD_EN_CYC` | `BL_WORDS` | `dfi_rddata_en` window width. The default is wrong when `DRAM_BEAT_WIDTH > DRAM_DEVICE_WIDTH`; scoria overrides explicitly (`macro/mc_dfi_3p1_plane.sv:108-116`); gabbro sets `RD_EN_CYC_CORE = ceil(BL / DFI_RATE)` as scoria does. |
 | `DUAL_ISSUE` | 0 | The row lane: the command word grows by `PHW + 2 + BKW + ROW_WIDTH` bits `{row_phase, act, pre, bank, row}`. 1 on gabbro; 0 on scoria. |
 
 : Table 8.1: `mc_dfi_3p1_plane` parameters
 
-Derived geometry parameters (`DFI_DATA_WIDTH`, `DFI_STRB_WIDTH`, `DFI_EN_WIDTH`, `DFI_VALID_WIDTH`, `DFI_ADDR_WIDTH`, `DFI_BANK_WIDTH`, `DFI_CTRL_WIDTH`, `DFI_CS_WIDTH`, the `*_BUS_W` widths, `RKW`, `BKW`, `PHW`, and FIFO payload widths `CMD_DW`/`WD_DW`/`RD_DW`) are computed in `macro/mc_dfi_3p1_plane.sv:71-116`.
+Derived geometry parameters (`DFI_DATA_WIDTH`, `DFI_STRB_WIDTH`, `DFI_EN_WIDTH`, `DFI_VALID_WIDTH`, `DFI_ADDR_WIDTH`, `DFI_BANK_WIDTH`, `DFI_CTRL_WIDTH`, `DFI_CS_WIDTH`, the `*_BUS_W` widths, `RKW`, `BKW`, `PHW`, and FIFO payload widths `CMD_DW`/`WD_DW`/`RD_DW`) are computed in `macro/mc_dfi_3p1_plane.sv:75-126`.
 
 ## Ports
 
@@ -127,6 +129,8 @@ Derived geometry parameters (`DFI_DATA_WIDTH`, `DFI_STRB_WIDTH`, `DFI_EN_WIDTH`,
 | `rd_data_o` | out | `RD_DW` | Read data `{last, resp, data}`. |
 | `init_start_i` | in | 1 | Init start level. |
 | `init_complete_o` | out | 1 | Init complete sticky. |
+| `rd_ret_busy_o` | out | 1 | A read is outstanding in the read aligner, to the scheduler (`FAST_RD_RELEASE`). |
+| `rd_beat_lost_o` | out | 1 | The aligner lost a beat, one `ctl_clk` pulse, for `mc_ocelus_plane` (`MC_EV_RD_BEAT_LOST`). |
 
 : Table 8.2: Controller-domain ports
 
@@ -186,5 +190,5 @@ DFI revision is a family boundary, not a tunable parameter: a given controller i
 
 ## Open questions and verification notes
 
-- `scoria_core.sv` at `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:866` instantiates `mc_dfi_3p1_plane` and wires every write-leveling port (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:937-947`), yet a stale comment at `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:234` claims the handshake does not go through the plane. The RTL wiring is the operative fact; the comment is inconsistent.
-- The sibling scoria MAS chapter (`../../../research-ip/scoria-ddr3-lpddr3/docs/scoria_mas/ch02_blocks/03_dfi_plane.md`) still documents the removed `scoria_dfi_plane`; no `scoria_dfi_plane.sv` or `scoria_dfi_cmd_path.sv` remains in the scoria RTL tree (`Glob` returned no matches). That chapter is therefore out of date with respect to current RTL.
+- The scoria MAS now documents this plane as `ch02_macros/06_dfi_3p1_plane.md` and the shared DFI datapath FUBs as `ch02_blocks/19_dfi_datapath_fubs.md`; the rock-local `scoria_dfi_plane` and `scoria_dfi_cmd_path` no longer exist in the scoria RTL tree.
+- The write-leveling crossing is unconditional, so a same-clock build (gabbro on the Genesys2, `DFI_CDC_EN = 0`) still pays three flops of latency on each leveling level and the `sync_pulse` toggle handshake on the strobe. The leveling windows (tWLO and up) are orders of magnitude longer, so the cost is latency only; whether to bypass it in the same-clock form is open.

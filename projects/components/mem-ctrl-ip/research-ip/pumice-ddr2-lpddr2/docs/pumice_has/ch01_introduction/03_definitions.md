@@ -37,9 +37,12 @@
 | APB | ARM AMBA Advanced Peripheral Bus |
 | APD | Active power-down |
 | AR / AW | AXI read-address / write-address channel |
-| AXI / AXI4 / AXI5 | ARM AMBA Advanced eXtensible Interface (version 4 / 5) |
+| AXI / AXI4 / AXI5 / AXI4-Lite | ARM AMBA Advanced eXtensible Interface (version 4 / 5; Lite = single-beat subset) |
+| AGG | Aggregation CAM (MC-044): gathers same-ID sub-burst transactions into one DRAM burst |
 | AxLEN | AXI burst length field, AWLEN / ARLEN (beats = AxLEN + 1); not the DRAM burst length |
+| B | AXI write-response channel |
 | BA | Bank address |
+| BANK_PICK | The per-bank pick core, `mc_cmd_arb_bank` (`SCHED_CORE = 1`) |
 | BFM | Bus functional model: a testbench driver or monitor for one protocol |
 | BL / BL4 / BL8 / BL16 | DRAM burst length (data beats per column command, set in MR0); not AxLEN |
 | BUG / ISSUE / TASK | Tracker item prefixes: a defect, an open question, a work item |
@@ -54,7 +57,6 @@
 | CRC | Cyclic redundancy check |
 | CSR | Control and status register |
 | CWL | CAS write latency: write command to first data |
-| DARP | Dynamic Access Refresh Parallelization (refresh scheduling scheme) |
 | DBI | Data bus inversion |
 | DDR / DDR2 / DDR3 / DDR4 / DDR5 | Double data rate SDRAM and its JEDEC generations |
 | DFI | DDR PHY Interface: the controller-to-PHY protocol |
@@ -68,20 +70,21 @@
 | DV | Design verification |
 | ECC | Error-correcting code |
 | EMR / EMRS | Extended mode register / Extended Mode Register Set command |
+| FF | Flip-flop (FPGA utilisation figure) |
 | FIFO | First-in, first-out queue |
 | FPGA | Field-programmable gate array |
 | FR-FCFS | First-ready, first-come first-served: ready row hits first, then oldest first |
 | FSM | Finite state machine |
 | FUB | Functional unit block: one leaf module of the controller |
-| HAPPY | Hybrid Address-based Page Policy in DRAMs (retired predictor; see mc_page_policy) |
 | HAS | Hardware Architecture Specification |
 | ID | AXI transaction identifier |
+| INCR / FIXED / WRAP | AXI burst types: incrementing / fixed-address / wrapping |
 | IO | Input/output |
 | IP | A reusable design block (intellectual property) |
 | JEDEC | The standards body that publishes the DRAM specifications |
 | JESD79 / JESD209 | JEDEC DDR (JESD79-x) and LPDDR (JESD209-x) standards |
-| JSON | JavaScript Object Notation |
 | KB / MB | Kilobytes / megabytes |
+| LUT | Look-up table (FPGA utilisation figure) |
 | LPDDR / LPDDR2 / LPDDR3 / LPDDR4 | Low-power DDR SDRAM and its JEDEC generations |
 | LSB / MSB | Least / most significant bit |
 | MAS | Micro-Architecture Specification |
@@ -89,8 +92,8 @@
 | MHz | Megahertz |
 | MPC | Multi-purpose command (LPDDR4) |
 | MR / MRS | Mode register / Mode Register Set command |
-| MRR | Mode register read |
 | MRR / MRW | LPDDR mode register read / write |
+| MON / Ocelus | The family's monitor-bus packet format and the plane that writes it (`mc_ocelus_plane`) |
 | NOP | No operation command |
 | OCD | Off-chip driver impedance calibration (DDR2) |
 | ODT | On-die termination |
@@ -98,12 +101,16 @@
 | OP | Mode-register operand field |
 | PASR | Partial array self-refresh (LPDDR2) |
 | PDE | Power-down entry |
+| PERF | The performance-counter block (`mc_perf_counters`) and its PERF_* CSRs |
 | PHY | Physical layer: the I/O block that drives the DRAM pins |
 | PRE / PREA | Precharge one bank / all banks |
+| QoS | AXI quality-of-service field (AxQOS) |
+| R | AXI read-data channel |
 | RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
 | RAS | Reliability, availability and serviceability; also DRAM row address strobe |
 | RD / RDA | Read / read with auto precharge |
 | RDL | SystemRDL, the register description language |
+| REC | Record: one CAM entry per page chunk of an AXI transaction (MC-043) |
 | REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
 | RID | AXI read-data ID: the ID an R beat carries, matching its ARID |
 | RL / WL | Read / write latency |
@@ -118,9 +125,11 @@
 | TB | Testbench |
 | tCCD | Column-to-column command delay |
 | TCSR | Temperature-compensated self-refresh (LPDDR2) |
+| tDLLK | DLL lock time after a DLL reset |
 | tFAW | Four-activate window |
 | tINIT | Initialization wait time |
 | tMRD | Mode-register-set command cycle time |
+| tMRW | LPDDR2 mode-register-write command period |
 | tRAS | Activate-to-precharge minimum |
 | tRC | Activate-to-activate, same bank |
 | tRCD | Activate-to-column delay |
@@ -132,7 +141,11 @@
 | tRTW | Read-to-write turnaround |
 | tWR | Write recovery time |
 | tWTR | Write-to-read turnaround |
+| tXSDLL / tXSNR / tXSR | Self-refresh exit to a DLL-locked / non-read / any command |
 | tZQCS | Short ZQ calibration time |
+| tZQINIT | Initial ZQ calibration time (LPDDR2) |
+| W | AXI write-data channel |
+| WNS / WHS | Worst negative slack / worst hold slack (timing closure) |
 | WR / WRA | Write / write with auto precharge |
 | XOR | Exclusive OR |
 | ZQ / ZQCS / ZQCL | Output-driver impedance calibration; short / long calibration command |
@@ -143,24 +156,28 @@
 
 ## Defined Terms
 
-**Bank Timer** — A per-bank JEDEC "safe" timing tracker (`bank_timer`). It is *not* a finite state machine: it is a set of preset/decrement countdown timers (tRCD, tRAS, tRC, tRP, precharge-block) plus a small open-row register and a single auto-precharge bit. The per-command `safe_*` outputs are combinational off the timers (one register stage). `mc_bank_timers` stamps one instance per (rank, bank).
+**Bank Timer** — A per-bank JEDEC "safe" timing tracker (`mc_bank_timer`). It is *not* a finite state machine: it is a set of preset/decrement countdown timers (tRCD, tRAS, tRC, tRP, precharge-block) plus a small open-row register and a single auto-precharge bit. The per-command `safe_*` outputs are combinational off the timers (one register stage). `mc_bank_timers` stamps one instance per (rank, bank).
 
 **Characterization Knob** — A build-time or runtime CSR field intentionally exposed for performance sweeping during system characterization. Page policy, refresh policy, and address map are the principal knobs in this controller.
 
 **Command Formatter** — `mc_xddr2_cmd_formatter` (inside `mc_dfi_cmd_path`): the module that translates the controller's abstract command record into DFI wire signals. A single module with a memtype branch — DDR2 drives ras/cas/we; LPDDR2 packs the 10-bit CA bus (two edges) onto `dfi_address`. It drives the phase-packed DFI buses directly; there is no separate packing stage.
 
-**Command Arbiter** — `mc_cmd_arb_frfcfs`: the single command-pick core. It scans CAM readiness against the bank and global timers, applies the page policy (the open-page decision is inline here), and emits one abstract DRAM command per cycle.
+**Command Arbiter / Pick Core** — `mc_cmd_arb_bank` (BANK_PICK), inside `mc_scheduler_plane`: the single command-pick core. It decodes each bank's head records against the bank and global timers, picks one bank, and with the record lock streams that record's column commands. Close-on-drain and the page policy decide auto-precharge. It emits one abstract DRAM command per cycle, plus an optional row command on the row lane (`DUAL_ISSUE`). The per-entry FR-FCFS core, `mc_cmd_arb_frfcfs`, was pumice's default until 2026-12-08 and is retired on pumice (MC-043).
 
-**FR-FCFS** — First-Ready, First-Come-First-Served. The baseline DRAM scheduling policy: ready commands beat unready, row-hits beat row-misses, older entries beat younger on ties. Established by Rixner et al. (ISCA 2000).
+**FR-FCFS** — First-Ready, First-Come-First-Served. The baseline DRAM scheduling policy: ready commands beat unready, row-hits beat row-misses, older entries beat younger on ties. Established by Rixner et al. (ISCA 2000). BANK_PICK applies it per bank to the head records.
 
 **Gearing (two senses)** — (1) The internal DFI-rate split: one AXI/DFI word is spread across `DFI_RATE` DRAM beats and packed to per-phase buses by the DFI plane (`mc_xddr2_cmd_formatter` for commands, `mc_dfi_wr_serializer` / `mc_dfi_rd_aligner` for data). (2) Host-width gearing: `pumice_top_geared` inserts formally-verified AXI data-width converters so the host AXI data width can differ from the core width.
 
-**Init Sequencer** — `init_sequencer`: the cold-boot engine that issues the memtype-specific JEDEC MR/init sequence, driving MR loads and commands and holding off traffic until init completes.
+**Init Sequencer** — `mc_xddr2_init_sequencer` (in `mc_init_plane`): the cold-boot engine that issues the memtype-specific JEDEC MR/init sequence, driving MR loads and commands and holding off traffic until init completes.
 
 **Page Hit / Row Hit** — An access whose target row matches the currently open row in the target bank. Avoids the tRP + tRCD penalty.
 
 **Page Conflict / Row Miss** — An access whose target row differs from the currently open row in the target bank. Pays tRP + tRCD before the access can begin.
 
-**Page Policy** — The strategy for when to close an open row. Static OPEN / CLOSE via `REFRESH_TUNING.page_policy_or`; the runtime idle-timeout mode (`fixed_open`) via `PAGE_POLICY_CFG.policy_mode` in `mc_page_policy`. The per-command decision is inline in `mc_cmd_arb_frfcfs`.
+**Page Policy** — The strategy for when to close an open row. Static OPEN / CLOSE via `REFRESH_TUNING.page_policy_or`; the runtime idle-timeout mode (`fixed_open`) via `PAGE_POLICY_CFG.policy_mode` in `mc_page_policy`. The per-command auto-precharge decision is made in the pick core (close-on-drain, armed per bank by `mc_page_policy`).
 
-**Command CAMs** — The two content-addressable buffers that hold in-flight requests between the AXI interface and the scheduler: `mc_wr_data_cam` (write data buffer + snarf source) and `mc_rd_cmd_cam` (read reorder buffer). Both store burst data in an SRAM with FIFO-fed / oldest-pick streaming read engines and no active-slot state latch.
+**Record / Record Store** — `mc_axi4_rec_plane` (MC-043): each AR or AW becomes one record per DRAM page chunk it touches, held in `mc_rec_rd_cam` or `mc_rec_wr_cam` (16 per direction by default). A record carries its bank, row, starting column and the count of DRAM bursts left; the scheduler issues the bursts one at a time. Write data sits in a pool of burst slots.
+
+**Head Record** — The oldest (and next-oldest) record of one bank in one direction, presented to the pick core by `mc_bank_head_records`. Pumice builds them exact: the record shown is the bank's true oldest eligible record.
+
+**Record Lock** — `REC_LOCK`: once the pick core starts a record, it keeps issuing that record's bursts until the record drains or the lock ends (batch cap, an aged record, refresh or maintenance, or the streak cap).

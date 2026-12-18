@@ -29,116 +29,86 @@
 
 ## Tuning Refresh Behavior
 
+Refresh is autonomous after `init_done`: `mc_xddr2_refresh_ctrl` (in the
+scheduler plane) counts tREFI and asks the pick core for a refresh, which the
+override path serves ahead of demand. Software sets the interval, the
+recovery, the drain count and the JEDEC credits.
+
 ```c
-void configure_refresh(refresh_config_t* cfg) {
-    // Base tREFI / tRFC (also set during init; retunable at runtime)
-    csr_write(TIMINGS_RFC_REFI, REFI_PACK(cfg->trfc, cfg->trefi));
-
-    // REFRESH_TUNING packs deferral count, page/refpb policy, ZQCS interval.
-    // JEDEC refresh credits: how many REFs may be postponed under demand and
-    // pulled in when idle (0..8 each; 0 = strict tREFI).
-    uint32_t v = POSTPONE_LIMIT(cfg->postpone) | PULLIN_LIMIT(cfg->pullin);
-
-    // Refresh mode: 01 REFab, 02 REFpb round-robin (LPDDR2; needs the
-    // REF_CTRL.perbank_supported capability strap). 0 = build default.
-    v |= MODE(cfg->refpb ? 2 : 1);
-
-    csr_write(REF_CTRL, v);   // live on the next refresh event boundary
+void configure_refresh(uint16_t trefi, uint16_t trfc,
+                       uint8_t postpone, uint8_t pullin, int refpb) {
+    csr_write(TIMINGS_RFC_REFI, TREFI(trefi) | TRFC(trfc));   // MC cycles
+    csr_write_field(PHY_TIMING, refresh_burst, 1);           // REFs per request, 1..8
+    // JEDEC credits: refreshes postponed under demand / pulled in when idle.
+    // 0 = strict tREFI. postpone is clamped to 6, pull-in to 8.
+    csr_write(REF_CTRL, POSTPONE_LIMIT(postpone) | PULLIN_LIMIT(pullin)
+                      | MODE(refpb ? 2 : 1));                // 2 = REFpb, LPDDR2 only
 }
 ```
 
-> **Updated 2026-09-09.** This recipe previously programmed
-> `REFRESH_TUNING.refresh_defer_active`, `.refpb_policy_or` and `.zqcs_freq_hz`.
-> All three are retired and reserved: refresh mode and the JEDEC credits are
-> `REF_CTRL`, and no ZQCS engine ever consumed the interval. Writing the old
-> fields was a silent no-op. The DARP and OLDEST_FIRST per-bank policies are
-> not commodity-legal on this part and were never built — see
-> `ADVANCED_MODES_ROADMAP.md`.
+| Field | Effect |
+|---|---|
+| `TIMINGS_RFC_REFI.tREFI` | A refresh request every `tREFI` cycles (exactly N) |
+| `TIMINGS_RFC_REFI.tRFC` | Recovery after a REFab; blocks ACT and the next REF |
+| `PHY_TIMING.refresh_burst` | Pending refreshes drained per request (1..8) |
+| `REF_CTRL.postpone_limit` | While demand is waiting, a due refresh is withheld until the pending count exceeds the limit (0 = strict). The limit is clamped to 6 and the pending count saturates at 8, so a refresh is always forced before the JEDEC limit |
+| `REF_CTRL.pullin_limit` | While idle (no demand, no backlog) refreshes run ahead of tREFI, banking up to this many as credit (clamped to 8); each later tREFI tick spends a credit instead of adding a pending refresh (0 = never) |
+| `REF_CTRL.mode` | 0 / 1 / 3 = REFab; 2 = REFpb round-robin, taken only when `PHY_TIMING.memtype` = LPDDR2 (`REF_CTRL.perbank_supported` = 1) |
+| `REF_TIMING_PB.trefi_pb`, `.trfc_pb` | REFpb interval (0 = tREFI / 8) and recovery |
 
-`PHY_TIMING.refresh_burst` (1..8) additionally controls how many REFs are drained per refresh request.
+: Table 5.2.1: Refresh controls
+
+Changes take effect at the next counter reload. The refresh fields of
+`REFRESH_TUNING` (`refresh_defer_active`, `refpb_policy_or`, `zqcs_freq_hz`)
+were retired on 2026-09-09 and are reserved.
 
 ### When to Tune
 
-| Workload                                | Recommended config                       |
-|-----------------------------------------|------------------------------------------|
-| Streaming (DMA, video)                  | `defer_active = 8`, ZQCS = 1 Hz          |
-| Low-latency bursty (CPU access)         | `defer_active = 1` (no batching), ZQCS = 0.1 Hz |
-| Power-sensitive (sleep-heavy)           | `defer_active = 4`, ZQCS = 0.1 Hz        |
-| Real-time / safety-critical             | `defer_active = 1`, deterministic refresh latency |
+| Workload | Starting point |
+|---|---|
+| Streaming | Credits on (`postpone_limit` 6, `pullin_limit` 8), `refresh_burst` 1: refreshes move out of busy windows and run during idle |
+| Latency-sensitive | Strict (`postpone_limit` 0, `pullin_limit` 0): each refresh at its interval, a bounded tRFC stall |
+| Reset value | Strict, `refresh_burst` 1 |
 
-## LPDDR2 PASR (Partial Array Self-Refresh)
+: Table 5.2.2: Refresh tuning starting points
 
-PASR masks DRAM regions that hold no data, reducing refresh power.
+Measure the cost with `REF_STATS_REF_BUSY` (refreshes issued with work
+pending) and `STALL_REFRESH`, not with `REF_STATS_REF`, which also counts
+during host idle ([§4.2](../ch04_apb_config/02_csr_map.md)).
 
-```c
-void set_pasr_rank0(uint8_t bank_mask, uint8_t seg_mask) {
-    csr_write(PASR_BANK_MASK_RANK0, bank_mask);
-    csr_write(PASR_SEG_MASK_RANK0,  seg_mask);
-    // Propagated to DRAM via MR16/MR17 at the next self-refresh entry.
-}
-```
+## ZQ Calibration (LPDDR2)
 
-The single-rank build exposes `PASR_BANK_MASK_RANK0` / `PASR_SEG_MASK_RANK0`; multi-rank `*_RANK{N}` registers are a follow-up (see §4.2). The PASR mask is propagated lazily — typically at the next self-refresh entry — to avoid an extra bus-blocking MR write during normal operation.
+On a `HAS_LPDDR2` build with LPDDR2 selected, periodic ZQCS is
+`CAL_CTRL.zq_en` with a nonzero `CAL_ZQ_INTERVAL`, and `CAL_ZQ_TIMING` holds the
+bus quiet after each grant. It runs through the training plane's maintenance
+channel ([§4.5](../ch04_apb_config/05_training_interface_contracts.md)).
+DDR2 has no ZQ; its OCD default / exit steps are part of init.
 
-## Temperature Compensation (LPDDR2)
+## Power States
 
-LPDDR2 devices expose temperature classification in MR4. The SoC reads this via PHY-side mechanisms (out of scope for the controller; the PHY signals temperature change via interrupt or polled register).
+pumice has **no power-state machine**. There is no self-refresh, power-down or
+deep power-down path, and nothing drives CKE low after init. The declared
+fields are inert:
 
-Software updates the controller's tREFI scaling:
+| Field | Status |
+|---|---|
+| `CTRL.pwr_req_low_power`, `pwr_req_self_refresh`, `pwr_req_active`, `pwr_req_dpd` | Not connected; a write has no effect |
+| `STATUS.power_state`, `STATUS.pasr_active`, `STATUS_HISTORY` | Read 0 |
+| `PASR_BANK_MASK_RANK0`, `PASR_SEG_MASK_RANK0` | Stored, never issued (no MR16 / MR17 write) |
+| `TEMP_DERATE_RANK0.temp_class` | Reads 0 (nothing reads MR4) |
 
-`TEMP_DERATE_RANK0.temp_class` (0 = nominal, 1 = 2x refresh, 2 = 4x refresh) is a **read-only, hardware-written** field in this build — the controller captures the LPDDR2 MR4 class rather than software programming it. Software reads it to inform its own tREFI scaling via `TIMINGS_RFC_REFI`:
+: Table 5.2.3: Inert power-state fields
 
-```c
-uint8_t temp = csr_read(TEMP_DERATE_RANK0) & 0x3;
-// Scale tREFI down for 2x/4x refresh as temp rises
-csr_write(TIMINGS_RFC_REFI, REFI_PACK(trfc, trefi >> temp));  // live next reload
-```
-
-## Self-Refresh Entry
-
-For periods of inactivity, software (or auto-detection) can put the DRAM into self-refresh:
-
-The power-state request bits live in `CTRL`: `pwr_req_low_power`, `pwr_req_self_refresh`, `pwr_req_active`, `pwr_req_dpd`. `STATUS.power_state[7:4]` reports the current encoded state (RO, hw-written).
-
-```c
-void enter_self_refresh(void) {
-    csr_write(CTRL, CTRL_PWR_REQ_SELF_REFRESH);
-    while (STATUS_POWER_STATE(csr_read(STATUS)) != POWER_STATE_SELF_REFRESH);
-}
-
-void exit_self_refresh(void) {
-    csr_write(CTRL, CTRL_PWR_REQ_ACTIVE);
-    while (STATUS_POWER_STATE(csr_read(STATUS)) != POWER_STATE_ACTIVE);
-}
-```
-
-Note: any AXI traffic to a rank will auto-wake it from SR. Explicit exit is only needed when the application wants to be ready before issuing.
-
-There is no `POWER_TUNING` register in this build — idle-threshold auto-APD/SRF is not a CSR knob here. Power-state entry is software-requested via `CTRL`. (An auto-low-power threshold register is a possible follow-up; see below.)
-
-## DPD (LPDDR2 Deep Power Down)
-
-DPD is the deepest power state on LPDDR2 — DRAM is fully off; software must full-init to exit. The request bit is `CTRL.pwr_req_dpd` (inert on DDR2). Check the build memtype via `ID` (0xFF0) rather than a capability vector (there is no `0xFF8`):
-
-```c
-void enter_dpd(void) {
-    if (((csr_read(ID) >> 8) & 0xFF) != MEMTYPE_LPDDR2) {
-        log_error("DPD is LPDDR2-only");
-        return;
-    }
-    csr_write(CTRL, CTRL_PWR_REQ_DPD);
-    while (STATUS_POWER_STATE(csr_read(STATUS)) != POWER_STATE_DPD);
-}
-
-void exit_dpd(void) {
-    start_dram_init();   // full re-init
-}
-```
-
-DPD is rare in practice (DRAM fully unused for hours). Note the runtime family select is `PHY_TIMING.memtype`; `ID.memtype` is the build-time echo.
+Temperature derating, if a platform needs it, is software's job: read the
+device temperature by other means and scale `TIMINGS_RFC_REFI.tREFI` (2x
+refresh = half the interval). The new interval takes effect at the next
+reload.
 
 ## Open Questions / Future Work
 
-- **Auto power-down thresholds.** This build has no `POWER_TUNING` register — APD/SRF is request-driven. Adding idle-threshold CSRs for automatic low-power entry is a candidate feature.
-- **Per-rank power control.** `CTRL.pwr_req_*` is channel-wide. Per-rank request registers are a multi-rank follow-up.
-- **Observation readback.** `STATUS.power_state` and `STATUS_HISTORY` are declared but `hwif_in` is tied off in `pumice_top` today (see §4.1). The `OBS_REFRESH_DEFER_HIST_*` registers this bullet used to name were REMOVED on 2026-09-28 for exactly that reason (pumice BUG-020) -- this chapter had recorded the tie-off while other chapters went on presenting them as live telemetry. Refresh remains observable through `REF_STATS_REF` and `REF_STATS_REF_BUSY`, which are driven.
+- **Power states.** Self-refresh, power-down and LPDDR2 DPD would need a
+  power-state machine, CKE control and the `pwr_req_*` / `power_state` wiring.
+- **PASR.** The masks would be issued as MR16 / MR17 at self-refresh entry,
+  once self-refresh exists.
+- **Auto low power.** An idle-threshold CSR for automatic power-down is a
+  candidate once the state machine exists.

@@ -16,7 +16,7 @@ set -euo pipefail
 # ------------------------------------------------------------
 
 # Default values
-REV="0.1"
+REV="0.3"
 ASSETS="common_has/assets"
 HAS_INDEX="common_has/common_has_index.md"
 

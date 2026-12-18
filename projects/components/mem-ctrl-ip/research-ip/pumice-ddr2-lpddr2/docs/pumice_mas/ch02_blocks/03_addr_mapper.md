@@ -21,14 +21,14 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-11): this block lives in common-ip now.** The RTL is `mc_addr_mapper`, inside `mc_wr_intake` / `mc_rd_intake` of `mc_axi4_plane`; the plane that composes it is documented in [common_mas mc_axi4_plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Status (2026-12-17): this block lives in common-ip.** The RTL is `mc_addr_mapper`. In pumice it is instantiated once inside each record intake of `mc_axi4_rec_plane` (`u_rec_plane.u_wr_intake.g_map.u_addr_mapper`, `u_rec_plane.u_rd_intake.g_map.u_addr_mapper`) since memory-controllers MC-043; the per-burst intakes of `mc_axi4_plane` that held it before are not built by pumice. This chapter keeps pumice's provenance and measured history.
 
 # Address Mapper (`mc_addr_mapper`)
 
 **Module:** `mc_addr_mapper.sv`
 **Location:** `common-ip/rtl/fub/`
 **Category:** FUB (combinational; no clock)
-**Parent:** `mc_wr_intake` / `mc_rd_intake`
+**Parent:** `mc_rec_wr_intake` / `mc_rec_rd_intake` (one instance each, `HAS_ADDR_MAP = 1`)
 **Status:** Implemented
 
 > **Rearchitected:** the SWAG described a three-scheme decoder
@@ -45,9 +45,13 @@
 
 `mc_addr_mapper` decodes a flat `AXI_ADDR_WIDTH`-bit address into the DRAM-plane
 `(rank, bank, row, col)` tuple. It is **pure combinational** — no clock, no flop,
-no FSM. The output is valid the same cycle as the input. One instance sits at the
-head-address decode of each intake (`mc_wr_intake`, `mc_rd_intake`), so
-the CAMs store the decoded tuple rather than the raw AXI address.
+no FSM. The output is valid the same cycle as the input. One instance sits in
+each record intake and decodes the record's burst-aligned first address
+(`mc_rec_page_split` `burst_addr_o`; `common-ip/rtl/fub/mc_rec_wr_intake.sv:337`,
+`mc_rec_rd_intake.sv:337`), so the record CAMs store the decoded tuple rather
+than the raw AXI address. A record never changes bank or row (the intake cuts
+it at the chunk end), so one decode per record is enough; the CAM steps the
+column per burst.
 
 The mapper is driven entirely from the `ADDR_MAP` CSR register (see
 [`rtl/macro/pumice_csr.rdl`](../../../rtl/macro/pumice_csr.rdl)) via three runtime
@@ -62,7 +66,8 @@ inputs; there are no per-scheme build parameters.
 | `NUM_BANKS`         | 8       | 4 or 8 (bank field width `BW = $clog2(NUM_BANKS)`)   |
 | `ROW_WIDTH`         | 14      | Row field width `RW`                                 |
 | `COL_WIDTH`         | 10      | Column field width `CW`                              |
-| `BYTE_OFFSET_WIDTH` | 3       | `log2(beat byte size)`; low bits stripped to word addr |
+| `BYTE_OFFSET_WIDTH` | 3       | `log2(device word bytes)`; low bits stripped to word addr. pumice binds `$clog2(DRAM_DEVICE_WIDTH / 8)` (`rtl/top/pumice_core.sv:333`): 1 for the board's x16 device |
+| `BG_WIDTH` / `HAS_BG` | 1 / 0 | Bank-group field (andesite delta); 0 in pumice, so `bg_o` is `'0` and the DDR2 layout is unchanged |
 
 ## Interface
 
@@ -74,6 +79,7 @@ inputs; there are no per-scheme build parameters.
 | `hash_seed_i` | input     | 8                        | XOR-hash seed (`ADDR_MAP.hash_seed`)               |
 | `rank_o`      | output    | `$clog2(max(NR,2))`      | Decoded rank                                       |
 | `bank_o`      | output    | `$clog2(NUM_BANKS)`      | Decoded bank                                       |
+| `bg_o`        | output    | `BG_WIDTH`               | Decoded bank group; `'0` with `HAS_BG = 0` (unconnected in the record intakes) |
 | `row_o`       | output    | `ROW_WIDTH`              | Decoded row                                        |
 | `col_o`       | output    | `COL_WIDTH`              | Decoded column                                     |
 
@@ -99,11 +105,11 @@ word address (low → high):
                                          auto-splits around it)
 ```
 
-### Field extraction (variable-base shifts/masks)
+### Field extraction
 
 The RTL clamps `bank_lsb` to `[0, COL_WIDTH]` first (`w_blsb`), so `col_hi`'s
 width `CW - bank_lsb` never goes negative and the row/rank slices stay legal.
-Then, over 32-bit intermediates:
+The fields are, over 32-bit intermediates:
 
 ```
 col_lo = w_word & ((1 << bank_lsb) - 1)
@@ -113,6 +119,17 @@ row    = (w_word >> (CW + BW)) & ((1 << RW) - 1)
 rank   = (w_word >> (CW + BW + RW)) & ((1 << KW) - 1)   // 0 when NUM_RANKS == 1
 col    = col_lo | (col_hi << bank_lsb)
 ```
+
+Row and rank sit above the whole column-and-bank field, so their slices are
+constant shifts. Column and bank move with `bank_lsb`; since memory-controllers
+MC-006 (2026-11-07) neither is a variable shift. The RTL lays the word out once
+per legal `bank_lsb` position (`COL_WIDTH + 1` of them, `g_pos`), where every
+shift and mask is a constant, and a one-hot decode of the clamped CSR selects
+one layout with an AND-OR per output bit. The result is bit-identical to the
+shift form above for every `bank_lsb` in `[0, COL_WIDTH]`;
+`formal/mc_common/mc_addr_mapper` proves it against the old expression. The
+record intakes' `mc_rec_page_split` uses the same one-hot pattern for its chunk
+arithmetic.
 
 ## The classic schemes are just `bank_lsb` settings
 
@@ -128,9 +145,10 @@ Software is expected to keep `log2(DRAM_BL) <= bank_lsb <= COL_WIDTH` so a
 DRAM burst's column walk never crosses a bank boundary; the RTL clamp enforces
 the upper edge. (`DRAM_BL`, not `BL/DFI_RATE` — the mapper indexes device
 words, so a burst spans `DRAM_BL` columns here. Both older formulas were
-wrong, in opposite directions; measured in
-`dv/tests/fub/test_addr_mapper.py::minimum_bank_lsb_is_measured`. pumice
-BUG-022.)
+wrong, in opposite directions; pumice BUG-022. The measurement was pumice's
+`minimum_bank_lsb_is_measured` FUB test, which is no longer in the pumice
+tree; andesite carries the same measurement in
+`andesite-ddr4-lpddr4/dv/tests/fub/test_andesite_addr_mapper.py`.)
 
 ## Bank XOR-hash
 
@@ -152,17 +170,21 @@ bring-up engineer can change the hash without rebuilding.
 This RTL is the bit-exact mirror of the DV-side address model; both must produce
 identical `(rank, bank, row, col)` for the same input and the same
 `bank_lsb`/`hash_en`/`hash_seed`. The mirror eliminates the class of bugs where
-the BFM decodes one way and the controller decodes another. It is exercised by
-the `mc_addr_mapper` FUB test, which sweeps addresses and `bank_lsb` values and
-asserts bit-equality against the model.
+the BFM decodes one way and the controller decodes another. The RTL side is
+covered by `formal/mc_common/mc_addr_mapper` (the one-hot slice form against
+the shift form) and by the record-intake tests
+(`common-ip/dv/tests/fub/test_mc_rec_wr_intake.py`,
+`test_mc_rec_rd_intake.py`), which run the intakes across several `bank_lsb`
+maps and, at the full level, a hashed map.
 
 ## Timing
 
-Purely combinational. The longest path is the hash fold (a few XOR levels) plus
-the variable-base shift/mask extraction. At the board target this is comfortably
-within a cycle; if a future high-frequency target cannot meet timing, the mapper
-can be treated as a multi-cycle path (the placement knob only changes at quiet
-points).
+Purely combinational. The address side is one AND-OR level per output bit
+behind the one-hot position decode (the decode is on the quasi-static
+`bank_lsb` side), followed by the hash XOR fold and its select. In pumice the
+mapper output is not timed into a CAM directly: the intake's record is
+registered in `mc_axi4_rec_plane`'s record register before the CAM insert
+(`common-ip/rtl/macro/mc_axi4_rec_plane.sv:500-547`, `:640-655`).
 
 ## Notes / flags
 
@@ -170,6 +192,9 @@ points).
 - `rank_o` width uses `$clog2(NUM_RANKS > 1 ? NUM_RANKS : 2)` so a single-rank
   build still has a legal 1-bit port; `rank_o` is tied to `'0` when
   `NUM_RANKS == 1`.
-- There is **no** `bg_field_pos` / bank-group input (DDR2/LPDDR2 have no bank
-  groups), no `scheme_active_i`, and no CSR `pslverr` path for unsupported
-  schemes — those SWAG concepts are gone.
+- The bank-group field exists only behind `HAS_BG` (andesite); pumice builds
+  `HAS_BG = 0`. There is no `scheme_active_i` and no CSR `pslverr` path for
+  unsupported schemes; those SWAG concepts are gone.
+- The XOR hash keeps a chunk's bank constant (the raw bank and the row are
+  both constant across a chunk), so the record intakes' chunk split holds with
+  `hash_en` set.

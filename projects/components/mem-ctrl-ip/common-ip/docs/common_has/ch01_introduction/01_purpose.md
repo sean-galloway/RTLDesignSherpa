@@ -47,22 +47,26 @@ at one address.
 ## The premise: one common core, many controllers
 
 Three research controllers exist — pumice (DDR2/LPDDR2), scoria
-(DDR3/LPDDR3), andesite (DDR4/LPDDR4) — and for a long time each carried its
+(DDR3/LPDDR3), andesite (DDR4/LPDDR4) — and before the Phase-2 campaign each carried its
 own copy of the same logic: the AXI intakes, the CAMs, the timers, the
 arbiter, the DFI pipeline. The Phase-2 campaign (2026-10-09 → 2026-10-10)
 extracted what had two live customers into common-ip: one package
 (`mc_common_pkg`), eight planes, seventeen FUBs. The premise of this book is
 that the extraction is not a code-dedup exercise — it is an architecture.
-The blocks in common-ip are the family; the rocks are instantiations.
+The blocks in common-ip are the family; the rocks are instantiations. The
+tree has grown since by the same rule; Chapter 5.1 lists what is there
+today.
 
 The test for what moves to common-ip is the **two-customer rule** (from the
 common-ip README, predating the campaign): a block moves here only when it
 has two live customers at extraction time. Speculative one-customer
 abstractions stay in the research controllers. This rule is why common-ip
-contains what it contains and — just as important — why the rocks still own
-their init sequencers, mode registers, refresh controllers, and page-policy
-engines: those blocks are generation-specific today, and a common core with
-one customer would be a guess.
+contains what it contains and — just as important — why andesite still owns
+its init sequencer, mode register, refresh controller and page-policy
+engine: those blocks are DDR4-specific and have one customer, and a common
+core with one customer would be a guess. The DDR2 / LPDDR2 and DDR3
+equivalents, which each gained a second customer (granite beside pumice,
+gabbro beside scoria), are in common-ip.
 
 ## The two lines: research and product
 
@@ -72,15 +76,17 @@ The family runs two lines off the same common core:
   prove out generations, run the characterisation harnesses, and close
   timing on real boards. They are where features land first and where
   measured numbers come from.
-- **Product** — granite (v2: DDR2/LPDDR2), gabbro (v3: DDR3), diorite (v4:
-  DDR4/LPDDR4). Realistic, area-conscious SKUs built from the same planes.
-  Product naming and the product line's reason to exist are Chapter 5.2.
+- **Product** — granite (v2: DDR2/LPDDR2, Nexys A7), gabbro (v3: DDR3,
+  Genesys2), diorite (v4: DDR4/LPDDR4; a configuration document, no RTL
+  yet). Realistic, area-conscious SKUs built from the same planes. Product
+  naming and the product line's reason to exist are Chapter 5.2.
 
-granite doubles as the **bypass-validation testbed**: because the v2
-generation needs no storage-plane reordering and no RAS features, a granite
-build with the storage plane in its lite configuration and the RAS plane
-bypassed is the cheapest full proof that the common core works without its
-optional planes (Ch 5.2).
+granite was planned as the **bypass-validation testbed**: storage in a lite
+configuration and the RAS plane bypassed, the cheapest full proof that the
+common core works without its optional planes. It now ships the record
+store, the same store as pumice (MC-045), so of that plan only the RAS
+bypass remains, and it holds for every controller: none instantiates the
+RAS plane (Ch 5.2).
 
 ## What this book binds
 

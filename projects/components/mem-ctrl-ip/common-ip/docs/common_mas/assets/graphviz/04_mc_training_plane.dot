@@ -18,6 +18,9 @@ digraph mc_training_plane {
     zq  [label="ZQ Calibration Controller\nmc_lpddr2_zq_ctrl - FUB\n(HAS_LP_ZQ=1; slot 0)", style="filled,dashed", peripheries=2, style="filled,diagonals,dashed", fillcolor="#FCE4D6"];
     dqc [label="DQ Calibration Sequencer\nmc_lpddr2_dq_cal - FUB\n(HAS_LP_DQ_CAL=1; slot 1)", style="filled,dashed", peripheries=2, style="filled,diagonals,dashed", fillcolor="#FCE4D6"];
 
+    own [label="Maintenance Port Ownership\nr_own_zq / r_own_lp / r_own_hold\n(one requester at a time; BUG-015)",
+         peripheries=2, style="filled", fillcolor="#D6E4F0"];
+
     sel [label="Maintenance Slot Select\nmc_training_shell (fixed priority: slot 0 > slot 1)",
          shape=polygon, sides=4, distortion=0.10, width=5.2, height=0.6, fillcolor="#BDD7EE", style="filled", fillcolor="#FFF2CC"];
 
@@ -32,8 +35,9 @@ digraph mc_training_plane {
     csr_cal -> dqc [dir=both, style=dashed, color="#777777", xlabel="start, abort /\nbusy, done, err, MR32 / MR40"];
 
     // ---- request flow: the slot pick ----
-    zq  -> sel [xlabel="slot 0: ZQ (MRW MR10)"];
-    dqc -> sel [xlabel="slot 1: MRR MR32 / MR40"];
+    zq  -> own [xlabel="ZQ request (MRW MR10),\nZQ hold busy"];
+    dqc -> own [xlabel="MRR request (MR32 / MR40),\nDQ-cal busy"];
+    own -> sel [xlabel="owner's request only:\nslot 0 ZQ or slot 1 MRR"];
     sel -> bar [dir=both, penwidth=1.8, xlabel="Maintenance command\n(grant back)"];
 
     // ---- calibration sideband ----
@@ -48,5 +52,6 @@ digraph mc_training_plane {
     csr_zq -> csr_cal [style=invis];
     zq -> dqc [style=invis];
     exp_sync -> dat_sync [style=invis];
+    own -> exp_sync [style=invis];
     sel -> exp_sync [style=invis];
 }

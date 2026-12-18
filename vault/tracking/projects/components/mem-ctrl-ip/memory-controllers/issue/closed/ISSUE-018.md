@@ -171,3 +171,19 @@ CSVs (83c187076): `char_results/csv/char_{pumice,granite}_sku75iss018*_2026-12-1
 ISSUE-020: the write-drain term of `w_adapt_go` can undo a starvation turn the
 same way (fresh, not stale; off at reset, not covered by SERVE). A design
 question, filed open.
+
+### Post-close: the rdprio harness (2026-12-17)
+
+`formal/mc_common/mc_cmd_arb_bank` task `rdprio` has failed since a9345fa62
+(`a_starve`, step 5; bisected: passes at e7da3fb6e, fails at a9345fa62,
+bf0cfbf27 and c0d1128fd). The harness keeps a port-side copy of
+`r_wr_starved`, and that copy kept the pre-fix form, loaded from the old count:
+it expected the starvation flip this item's fix removes. The reference now
+takes the next-value form (`&& !evt_wr && f_wr_queued`); `rdprio` and
+`rdprio_cover` pass, and the RTL with the old `r_wr_starved` restored fails
+`a_cause3` at step 5 (mutation killed). Not run when this item closed: the
+fix's formal was `mc_dir_adapt` SERVE / SERVE_RP. Also fixed:
+`mc_dir_adapt/Makefile` target `mutant` stopped after `da_mutant`'s expected
+FAIL, so `serve_mutant` and `serve_drain_mutant` never ran; each line now
+requires sby rc 2. Both run by hand at c0d1128fd: FAIL at step 31 (`a_serve_rd`),
+as recorded above.

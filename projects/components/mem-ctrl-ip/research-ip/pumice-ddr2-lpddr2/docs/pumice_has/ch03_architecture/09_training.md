@@ -26,8 +26,8 @@
 The training plane is the common `mc_training_plane`
 (`common-ip/rtl/macro/mc_training_plane.sv`), instantiated directly by `pumice_core`
 as `u_train_plane` between the scheduler plane and the DFI plane ("Plane 2b" in the
-RTL, `rtl/top/pumice_core.sv:756`). Pumice builds it with both LPDDR2 clients
-enabled (`HAS_LP_ZQ = 1`, `HAS_LP_DQ_CAL = 1`), so it holds the two calibration
+RTL, `rtl/top/pumice_core.sv:1296`). Pumice builds it with both LPDDR2 clients
+enabled when `HAS_LPDDR2 = 1`, the default (`HAS_LP_ZQ = HAS_LP_DQ_CAL = HAS_LPDDR2`), so it holds the two calibration
 FUBs — `mc_lpddr2_zq_ctrl` (periodic ZQ calibration) and `mc_lpddr2_dq_cal`
 (one-shot DQ calibration via mode-register reads) — muxes both onto a single
 maintenance command channel into the scheduler's arbiter, and, through
@@ -139,11 +139,18 @@ in the loop. `mc_lpddr2_dq_cal` is the one-shot sequencer that issues those two
 reads and captures the answers; what firmware does with the answers — the tap
 sweep — is deliberately outside the core.
 
-The eight-state FSM, started by a `cal_start` pulse (a self-clearing CSR write):
+The eight-state FSM, started by a `cal_start` pulse (a write of 1 to the
+`singlepulse` field `CAL_CTRL.cal_start`; it reads back 0, and writing 0 does
+nothing — memory-controllers BUG-017):
 
-1. Wait for the maintenance grant (the arbiter's all-banks-idle contract plus the
-   `w_out_safe` demand gate leave no read or write data in flight — which also
-   satisfies the JEDEC MRR spacings: RD→MRR ≥ BL/2, WR→MRR ≥ WL+1+BL/2+tWTR).
+1. Wait for the maintenance grant: all banks precharged and act-ready, no tRFC
+   or ZQ recovery (the pick core's `w_maint_safe`), and the training plane's
+   port ownership, which presents the request only outside a ZQ hold. While
+   the sequencer is busy its `cal_busy` blocks every demand ACT and column, so
+   no new demand command starts. The grant rule does not itself wait for read
+   data still returning or for the JEDEC MRR spacings after a column
+   (RD→MRR ≥ BL/2, WR→MRR ≥ WL+1+BL/2+tWTR); closing every bank first covers
+   them only in practice (see the pumice MAS, DQ calibration chapter).
 2. Issue MRR to **MR32** — `OP_MRS` with the MRR flag set, row
    `{MR32_index[5:0], OP=8'h00}` — and pulse `cal_expect` for one cycle, arming
    the DFI-plane read aligner.
@@ -159,7 +166,8 @@ The eight-state FSM, started by a `cal_start` pulse (a self-clearing CSR write):
 
 `cal_abort` (or losing the run condition mid-sequence) returns the FSM to idle;
 abort additionally drops the captured-data valids. The sticky `cal_done` /
-`cal_err` survive both — they are cleared only by soft reset — so a host can
+`cal_err` survive both — the next `cal_start` clears them (`CTRL.soft_reset`
+is not wired in pumice) — so a host can
 always distinguish "never ran", "ran and converged", "ran and timed out", and
 "ran, aborted" after the fact.
 
@@ -189,31 +197,45 @@ the first `dfi_rddata_valid` beat is latched into `cal_data_o` (full DFI read
 width, held until the next arm) with a one-cycle `cal_valid_o` pulse, and the
 register disarms. The sideband cannot collide with the normal read FIFO push
 path because it only fires while armed, and the arbiter's grant contract
-guarantees no read is outstanding when calibration runs.
+relies on no read being outstanding when calibration runs.
 
 ## Arbitration policy
 
-The scheduler's arbiter gains exactly one maintenance client (`trn_cmd_*`), in
-the family's standing shape — the same contract scoria and andesite use for ZQ
-and training. Priority, descending: **init > refresh > trn > demand** (column,
-then ACT, then PRE). The training branch fires only under `w_trn_safe`: every
-bank idle in the registered view, no row-affecting command in flight or inside
-its 2-cycle guard window, no tRFC recovery running, and no grant in flight. The
-granted op passes through verbatim; the grant is a single-cycle pulse on the fire.
-Refresh outranks training, so a pending refresh drains banks and wins the bus
-first; training outranks every demand class.
+The scheduler plane carries one generic maintenance client (`maint_*`), wired to
+the training plane's `trn_cmd_*` (Ch 3.2), in the family's standing shape. In the
+BANK_PICK core, `mc_cmd_arb_bank`, the priority from highest to lowest is: an
+init command, the restart-quiesce precharge, refresh, ZQ (tied off in pumice),
+**maintenance (training)**, demand, and the background idle-timeout precharge.
+The maintenance command fires only when `w_maint_safe` holds: every bank
+act-ready (precharged and its timers clear), no tRFC recovery running and no ZQ
+hold active. The training plane's own busy (`maint_busy`) is not a term of the
+grant: until memory-controllers BUG-015 (fixed 2026-12-17) it was, and since
+the DQ calibration raises its busy while it waits for its grant, the
+calibration was never granted and demand ACTs stayed blocked until software
+aborted it. Keeping the ZQ and DQ-calibration commands apart is now the
+training plane's port-ownership register: one client owns the maintenance slot
+at a time, ZQ only outside a DQ calibration and a DQ-calibration MRR only
+outside the ZQ hold. The granted op passes through verbatim; the grant is
+a single-cycle pulse on the fire. A maintenance request withdrawn by
+`cal_abort` after the override was decided does not fire. Refresh outranks training, so a pending refresh
+drains the banks and takes the bus first; training outranks every demand class
+and ends a record lock.
 
 The post-grant hold is where BUG-003 discipline matters. Both FUBs drive
-`cal_busy` during their bus-quiet windows (ZQ hold, lp_cal until done), and the
-arbiter folds `cal_busy_i` into `w_out_safe` for **every demand class** — ACT,
-RD/WR and PRE all carry a `!cal_busy_i` term, while the training class itself is
-unconditional. The gate lives in the fire stage, never the pick cone:
-`cmd_valid_o = r_pick_valid && w_out_safe` and
-`w_fire_out = r_pick_valid && cmd_ready_i && w_out_safe`, so a pick the safety
-gate rejects is never pushed to the cmd FIFO and the fire is the push by
-construction. That is precisely the invariant BUG-003 restored for the bank
-timers; the training gate had to land there, not in the pick pipeline, or it
-would have reopened the same divergence.
+`cal_busy` during their bus-quiet windows (ZQ hold, lp_cal until done), and
+`pumice_core` wires it to `maint_busy_i`. While it is set, every demand class
+(ACT, RD/WR, PRE) is blocked. The core's command output is its fire
+(`cmd_valid_o = w_fire`), so a command the safety terms reject is never pushed
+to the command FIFO. With the record lock, an override such as maintenance is
+decided one cycle ahead in a register and re-checks its live safety at the
+fire. A maintenance grant waits for every bank to close but does nothing to
+close them, and refresh is not held off during a ZQ hold or a DQ-calibration
+sequence (memory-controllers ISSUE-023, open). The detailed terms are in the
+common MAS
+([chapter 4](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)).
+
+The per-entry FR-FCFS core that this chapter described before 2026-12-10
+(`w_trn_safe`, `w_out_safe`, `r_pick_valid`) is retired on pumice (MC-043).
 
 ## CSR summary
 
@@ -222,7 +244,7 @@ of `pumice_csr` (field definitions and resets: `rtl/macro/pumice_csr.rdl`):
 
 | Address | Register | Access | Contents |
 |---|---|---|---|
-| 0x0A0 | `CAL_CTRL` | rw | `zq_en[0]`, `zq_defer_en[1]` (Mode-C), `cal_start[4]` (wo, self-clearing), `cal_abort[5]` (wo), `zq_overdue_max[28:16]` (max deferral, 0 = no cap) |
+| 0x0A0 | `CAL_CTRL` | rw | `zq_en[0]`, `zq_defer_en[1]` (Mode-C), `cal_start[4]` (`singlepulse`: write 1 to start, reads 0), `cal_abort[5]` (`singlepulse`: write 1 to abort, reads 0), `zq_overdue_max[28:16]` (max deferral, 0 = no cap) |
 | 0x0A4 | `CAL_ZQ_INTERVAL` | rw | ZQCS interval in MC cycles, 0 = disabled |
 | 0x0A8 | `CAL_ZQ_TIMING` | rw | `t_zqcs[15:0]`, `t_zqcl[31:16]` post-grant hold windows |
 | 0x0AC | `CAL_TRAIN_TIMING` | rw | `t_mrr[15:0]` (reset 2), `t_readout[31:16]` MRR issue→data timeout |
@@ -234,7 +256,7 @@ of `pumice_csr` (field definitions and resets: `rtl/macro/pumice_csr.rdl`):
 
 The data arrays start at 0x0B0 and 0x0E0 because the retired 0x0C0–0x0DC hole is
 never reused (pumice doctrine) — 0x0E0 clears it. `cal_done` / `cal_err` are
-sticky and clear only on soft reset.
+sticky and are cleared by the next `cal_start`.
 
 ## Verification and integration notes
 
@@ -245,12 +267,22 @@ sticky and clear only on soft reset.
   `test_dfi_cmd_formatter.py::lpddr2_mrr` (`mc_xddr2_cmd_formatter`, MRR CA
   encoding against JESD209-2F §5.12) and `test_pumice_scheduler_plane.py`
   (training priority vs refresh / demand, all-banks-idle gating, demand
-  blocked during `cal_busy`, fire==valid) -- were removed from the pumice area 2026-10-13 (pumice tests target only pumice DUTs); no common-ip replacement exists yet. The
+  blocked during `cal_busy`, fire==valid) -- were removed from the pumice area 2026-10-13 (pumice tests target only pumice DUTs). The common-ip
+  `test_mc_training_plane.py` and `test_mc_lpddr2_zq_ctrl.py` cover the plane
+  and the ZQ FUB with the testbench as the grant source. The
   read-aligner cal capture is `mc_dfi_rd_aligner`'s. The command-stream
   checker allows MRR and MRW-MR10 in its stream rules.
-- **Top**: none yet. No test under `dv/tests/top/` writes `CAL_CTRL.cal_start`
-  or enables ZQ (checked 2026-10-13), so calibration currently has no
-  coverage in the pumice area at any level.
+- **Top** (since 2026-12-17, memory-controllers BUG-015 / BUG-017):
+  `dv/tests/top/test_pumice_lpddr2_dq_cal.py` builds `HAS_LPDDR2` 1 on
+  BANK_PICK and runs a calibration on an idle controller then traffic
+  (`cal_idle`), a calibration started under eight-id traffic across every bank
+  (`cal_traffic`), periodic ZQ beside repeated calibrations with the
+  maintenance-port contract checked every cycle (`cal_zq`), and byte-strobed
+  `CAL_CTRL` writes that act on the value written (`cal_strobe`). Granite runs
+  the same scenarios (`product-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_lpddr2_dq_cal.py`,
+  shared checks in `dv/tbclasses/lpddr2_cal_checks.py`). The readout timeout
+  has no test. Neither Nexys A7 board build compiles `HAS_LPDDR2`, so none of
+  this is board-run.
 - **TB tie-off**: `pumice_core_tb_top.sv` ties every training input to 0
   (`zq_en`, `zq_defer_en`, `zq_interval`, `t_zqcs/t_zqcl`, `zq_overdue_max`,
   `cal_start`, `cal_abort`, `t_mrr`, `t_readout`) and leaves the status outputs

@@ -35,32 +35,32 @@
 
 ## Contract: scheduler command FIFO word (MRR flag)
 
-**Source.** `common-ip/rtl/macro/mc_scheduler_plane.sv` — pack at the `w_cmd_wr_data`
-assign, unpack at `w_cmd_rd_data`.
+**Source.** `common-ip/rtl/macro/mc_scheduler_plane.sv`: pack at
+`w_cmd1_wr_data` / `w_cmd_wr_data`, unpack at `w_cmd_rd_data`.
 
-The arbiter-to-DFI command FIFO word grew one bit for training: the MRR
-flag rides on top of the demand-path fields. MSB first:
+The word the pick core pushes toward the DFI plane carries the maintenance
+extra bit (the MRR flag) next to the opcode. MSB first:
 
-| Field  | Width         | Meaning                                            |
-|--------|---------------|----------------------------------------------------|
-| `mrr`  | 1             | 1 = MRR (mode-register read); 0 = normal / MRW     |
-| `ap`   | 1             | auto-precharge verdict carried with the pick       |
-| `col`  | `COL_WIDTH`   | column address                                     |
-| `row`  | `ROW_WIDTH`   | row address (MR index + OP packing for MRS/MRR)    |
-| `bank` | `BKW`         | bank address                                       |
-| `rank` | `RKW`         | rank (single-rank today)                           |
-| `op`   | 4             | `dram_op_e`; MRR rides as `OP_MRS` + `mrr = 1`     |
+| Field | Width | Meaning |
+|---|---|---|
+| `a2_act`, `a2_pre`, `a2_bank`, `a2_row` | `2 + BKW + ROW_WIDTH` | Dual-issue row lane; present only on a `DUAL_ISSUE` build |
+| `ap` | 1 | Auto-precharge verdict carried with the pick |
+| `col` | `COL_WIDTH` | Column address |
+| `row` | `ROW_WIDTH` | Row address (MR index and OP packing for MRS / MRW / MRR) |
+| `bg` | `BGW_EFF` | Bank group; 1 bit, always 0, on DDR2 / LPDDR2 (`NUM_BG` = 1) |
+| `bank` | `BKW` | Bank |
+| `rank` | `RKW` | Rank (single rank) |
+| `extra` | `MAINT_EXTRA_WIDTH` (1) | 1 = MRR; 0 = every other command |
+| `op` | `$bits(dram_op_e)` | Opcode; MRR rides as `OP_MRS` with `extra` = 1 |
 
-`CMD_W = 4 + RKW + BKW + ROW_WIDTH + COL_WIDTH + 1 + 1`. `dram_op_e` is not
-widened — all 16 opcodes were consumed, and MRR never enters the demand
-path. The word is a `gaxi_fifo_sync` data width; the only pack/unpack sites
-are the scheduler plane and `mc_dfi_cmd_path`, so no external consumer
-sees the packing.
+: Table 4.5.1: Scheduler command word
 
-The arbiter registers the flag with the decision:
-`r_cmd_mrr <= w_do_trn ? trn_cmd_mrr_i : 1'b0` — demand-class commands
-always carry `mrr = 0`, so a set flag by construction means a maintenance
-MRR got through.
+`CMD_W1 = $bits(dram_op_e) + RKW + BKW + BGW_EFF + ROW_WIDTH + COL_WIDTH + 1 + MAINT_EXTRA_WIDTH`,
+plus `2 + BKW + ROW_WIDTH` on a `DUAL_ISSUE` build. `dram_op_e` is not widened
+for MRR. The only pack and unpack sites are the scheduler plane and the DFI
+plane's `mc_dfi_cmd_path`, so no external consumer sees the packing. Demand
+commands always carry `extra` = 0; a set flag means a maintenance MRR was
+granted.
 
 ## Contract: formatter MRR CA word
 
@@ -106,50 +106,55 @@ a returning demand read. Crossing into mc_clk for `mc_lpddr2_dq_cal` is a
 
 ## Contract: `trn_cmd` maintenance arbitration
 
-**Source.** `common-ip/rtl/fub/mc_cmd_arb_frfcfs.sv` — priority pick, `w_trn_safe`,
-grant output; channel driven by `mc_training_plane`.
+**Source.** `common-ip/rtl/fub/mc_cmd_arb_bank.sv` (the override pick and
+`w_maint_safe`); `pumice_core` binds the training plane's `trn_cmd_*` channel to
+the pick core's `maint_*` channel (`maint_extra_i` = the MRR flag,
+`maint_busy_i` = the training plane's `cal_busy`, `zq_req_i` tied 0).
 
-The training plane is one more maintenance client on the arbiter, in
+The training plane is one maintenance client of BANK_PICK's override path. In
 priority order:
 
 ```text
-init > refresh > trn (training) > demand
+init (until init_done) > refresh (request or drain) > maintenance (training) > demand
 ```
 
-Same shape scoria uses (ZQ below refresh there, same here). The contract
-rows:
-
 | # | Term | Contract |
-|---|------|----------|
-| 1 | Request payload | `trn_cmd_req_i/op_i/bank_i/row_i/mrr_i` from the training-plane mux; the granted op passes **verbatim** onto the command output — the arbiter never re-encodes maintenance commands |
-| 2 | Grant safety (`w_trn_safe`) | all banks idle (`!w_any_active`), no ACT/PRE in flight (`!w_inflight_preact`), both guard windows clear (`r_guard0/1 == 0`), no REF recovery (`!w_rfc_busy`), no in-flight write data (satisfied by the scheduler draining the write path before `trn_cmd_req_i` asserts) |
-| 3 | Priority | training picks only when init is done and no refresh request/drain is pending; it never preempts either, and demand never preempts it |
-| 4 | Grant return | `trn_cmd_grant_o = w_fire_out && r_do_trn` — the grant is the fired command, so grant and issue cannot diverge |
-| 5 | Post-grant hold | `cal_busy` from the training plane folds into `w_out_safe`; all demand-class fires are blocked during the ZQ/lp_cal bus-quiet window |
+|---|---|---|
+| 1 | Request payload | `maint_req_i`, `maint_op_i`, `maint_bank_i`, `maint_row_i`, `maint_extra_i` (MRR), `maint_col_i` tied 0. The granted op passes verbatim to the command word; the pick core never re-encodes it |
+| 2 | Grant safety (`w_maint_safe`) | Every bank ready for an ACT (`w_all_act_ready`: no row open, no bank timer running), no refresh recovery (`!w_rfc_busy`) and no ZQ hold (`mc_cmd_arb_bank.sv:1612-1619`). `maint_busy_i` is not a term (memory-controllers BUG-015, 2026-12-17: the DQ calibration is its own source of it, so with the term it was never granted). The override re-checks `maint_req_i` as it fires (`:1908`), so a request withdrawn by `cal_abort` does not fire |
+| 3 | Priority | Taken only with `init_done` high and no refresh request or drain; it never pre-empts either |
+| 4 | Grant return | `maint_grant_o` is the fire of the override with kind `OK_MAINT`, so grant and issue cannot diverge |
+| 5 | Post-grant hold | While `maint_busy_i` (`cal_busy`) is high, no demand ACT or column fires and the row lane is held |
+| 6 | One requester at a time | The training plane's port-ownership register presents only one client's request: a ZQ MRW only outside a DQ calibration, a DQ-cal MRR only outside the ZQ hold, ZQ first when both are free (`mc_training_plane.sv:204-248`, BUG-015) |
 
-Row 5 is the BUG-003 discipline applied again: the new gate lives in
-`w_out_safe`, never in the pick cone, so `w_fire_out == cmd_valid_o &&
-cmd_ready_i` holds by construction.
+: Table 4.5.2: Maintenance arbitration contract
+
+A maintenance grant waits for every bank to close but does nothing to close
+them, and refresh is not held off during a ZQ hold or a DQ-calibration
+sequence; both are open as memory-controllers ISSUE-023.
 
 ## Contract: CSR map additions
 
 **Source.** `rtl/macro/pumice_csr.rdl` — full field-level detail in
 [§4.2](02_csr_map.md).
 
-Seven registers added at 0x0A0–0x0F0 (free range between `OBS_ROW_HIT`
-0x080–0x09F and the retired 0x0C0 hole; retired holes are never reused):
+Seven registers at 0x0A0–0x0F0, in the free range between `OBS_ROW_HIT`
+(0x080–0x09F) and the retired 0x0C0 hole. They are live on a `HAS_LPDDR2`
+build; the board SKU builds `HAS_LPDDR2` = 0.
 
 | Offset | Register | Acc | Reset | Contents |
 |--------|----------|-----|-------|----------|
-| 0x0A0 | `CAL_CTRL` | rw | `0x00000000` | `zq_en[0]`, `zq_defer_en[1]` (Mode C), `cal_start[4]` (self-clearing strobe), `cal_abort[5]` (strobe), `zq_overdue_max[28:16]` (0 = no cap) |
+| 0x0A0 | `CAL_CTRL` | rw | `0x00000000` | `zq_en[0]`, `zq_defer_en[1]` (Mode C), `cal_start[4]` (`singlepulse`: a write of 1 starts one sequence, writing 0 does nothing, reads 0), `cal_abort[5]` (`singlepulse`: a write of 1 aborts), `zq_overdue_max[28:16]` (0 = no cap) |
 | 0x0A4 | `CAL_ZQ_INTERVAL` | rw | `0x00000000` | 32-bit ZQCS interval in MC cycles, 0 = off |
 | 0x0A8 | `CAL_ZQ_TIMING` | rw | `0x00000000` | `t_zqcs[15:0]`, `t_zqcl[31:16]` post-grant hold windows |
-| 0x0AC | `CAL_TRAIN_TIMING` | rw | `0x00020000` | `t_mrr[15:0]` = 2 (JEDEC tMRR), `t_readout[31:16]` MRR issue→data timeout |
+| 0x0AC | `CAL_TRAIN_TIMING` | rw | `0x00000002` | `t_mrr[15:0]` = 2 (JEDEC tMRR), `t_readout[31:16]` MRR issue→data timeout |
 | 0x0B0–0x0BC | `CAL_MRR32_DATA[4]` | ro | `0` (hw-written) | first captured DFI read-data beat for MRR MR32 (pattern A), four 32-bit slices |
 | 0x0E0–0x0EC | `CAL_MRR40_DATA[4]` | ro | `0` (hw-written) | first captured DFI read-data beat for MRR MR40 (pattern B), four 32-bit slices |
 | 0x0F0 | `CAL_STATUS` | ro | `0x00000000` | `zq_busy[0]`, `cal_busy[1]`, `cal_done[2]` (sticky), `cal_err[3]` (sticky), `zq_overdue[4]`, `zqcs_total[31:16]` |
 
-The sticky done/err bits survive `cal_abort` and clear on soft reset (a
-fresh `cal_start` re-arms them). Config-drive applies like everywhere else
+: Table 4.5.3: Training-plane registers
+
+The sticky done / err bits survive `cal_abort`; a fresh `cal_start` re-arms
+them. (`CTRL.soft_reset` is not connected.) Config-drive applies like everywhere else
 in this map: a written field tracks straight into the datapath, no staging
 or quiet point (see [§4.1](01_apb_interface_spec.md)).

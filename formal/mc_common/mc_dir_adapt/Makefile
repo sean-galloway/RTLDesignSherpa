@@ -41,8 +41,8 @@ all: $(TASKS) mutant
 $(TASKS): $(FLAT)
 	timeout 1260 sby -f dir_adapt.sby $@
 mutant: $(MUT_FLAT) $(SRV_MUT_FLAT) $(DR_MUT_FLAT)
-	timeout 1260 sby -f dir_adapt.sby da_mutant
-	timeout 1260 sby -f dir_adapt.sby serve_mutant
-	timeout 1260 sby -f dir_adapt.sby serve_drain_mutant
+	timeout 1260 sby -f dir_adapt.sby da_mutant; test $$? -eq 2   # a mutant must FAIL (sby rc 2)
+	timeout 1260 sby -f dir_adapt.sby serve_mutant; test $$? -eq 2   # a mutant must FAIL (sby rc 2)
+	timeout 1260 sby -f dir_adapt.sby serve_drain_mutant; test $$? -eq 2   # a mutant must FAIL (sby rc 2)
 clean: flat-clean
 	rm -rf dir_adapt_starve dir_adapt_cover dir_adapt_da_mutant dir_adapt_serve dir_adapt_serve_cover dir_adapt_serve_mutant dir_adapt_serve_rp dir_adapt_serve_drain dir_adapt_serve_drain_cover dir_adapt_serve_drain_mutant $(FLAT) $(DR_MUT_FLAT) $(MUT_FLAT) $(SRV_MUT_FLAT)

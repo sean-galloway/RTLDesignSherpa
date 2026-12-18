@@ -21,12 +21,15 @@ digraph mc_scheduler_plane {
     p_rd    [label="RD entry view (flopped)\nstorage plane: rd head records / CAM", style="rounded,filled", fillcolor="#E2EFDA"];
     p_maint [label="Maintenance / ZQ request (flopped)\ntraining plane slot", style="rounded,filled", fillcolor="#E2EFDA"];
 
+    // ---- the MC-037 streak cap between the entry views and the core ----
+    streak [label="Streak Cap + AXI-ID Batch Fairness\ng_streak_cap; mc_sched_blk_mask - u_blk_mask\n(HAS_STREAK_CAP=1; REC_LOCK: counts records,\nlock break and drain hold to the core)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+
     // ---- request sources inside the plane (build-dependent) ----
     init [label="Init Sequencer\nmc_xddr2_init_sequencer - u_init\n(HAS_INIT_SEQUENCER=1)", peripheries=2, style="filled,diagonals,dashed", fillcolor="#FCE4D6"];
     refc [label="Refresh Controller\nmc_xddr2_refresh_ctrl - u_refresh\n(HAS_REFRESH_CTRL=1)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
 
     // ---- the pick ----
-    sched [group=main, label="DDR Command Pick Core (SCHED_CORE)\nBANK_PICK: mc_cmd_arb_bank - g_bank_pick.u_bank_pick (granite, gabbro, pumice HEAD_REC_STORE)  |  per-entry arbiter: mc_cmd_arb_frfcfs - g_arbiter.u_arbiter (pumice default)",
+    sched [group=main, label="DDR Command Pick Core (SCHED_CORE)\nBANK_PICK: mc_cmd_arb_bank - g_bank_pick.u_bank_pick (granite, pumice, gabbro, scoria)  |  per-entry arbiter: mc_cmd_arb_frfcfs - g_arbiter.u_arbiter (andesite)",
            shape=polygon, sides=4, distortion=0.08, width=13, height=0.55, fontsize=11, style="filled", fillcolor="#FFF2CC"];
 
     // ---- the row lane (inside the core) ----
@@ -35,7 +38,7 @@ digraph mc_scheduler_plane {
 
     // ---- shared state both lanes feed ----
     timers [label="DDR Timing Control\nmc_bank_timers - u_bank_timers (evt, evt2)\nmc_global_timers - u_global_timers\n(tFAW / tRRD count both lanes' ACTs)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    fifo [group=main, label="Command FIFO + fixed-delay release\ngaxi_fifo_sync - u_cmd_fifo (CMD_FIFO_DEPTH)\none word: main lane + row lane {act, pre, bank, row}\n+ CMD_DELAY token count", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    fifo [group=main, label="Command Release Line\nmc_cmd_release - u_cmd_release\n(gaxi_fifo_sync u_cmd_fifo, CMD_FIFO_DEPTH)\none word: main lane + row lane {act, pre, bank, row}\nCMD_DELAY tokens; fast release (idle-run / span re-arm)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
     pp   [label="Page Policy\nmc_page_policy - u_page_policy\n(HAS_PAGE_POLICY=1; watches cmd and cmd2)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
 
     mreg [label="Mode Register Shadow\nmc_xddr2_mode_register - u_mode_reg\n(HAS_MODE_REGISTER=1;\nloaded by the init MR writes)", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
@@ -49,8 +52,9 @@ digraph mc_scheduler_plane {
     // ---- contenders onto the wide edge (pick result rides back) ----
     init    -> sched [xlabel="INIT / MRS"];
     refc    -> sched [xlabel="REF / REFpb"];
-    p_wr    -> sched [dir=both, xlabel="WR\n(commit slot back)"];
-    p_rd    -> sched [dir=both, xlabel="RD\n(issue slot back)"];
+    p_wr    -> streak [dir=both, xlabel="WR records / entries\n(commit slot back)"];
+    p_rd    -> streak [dir=both, xlabel="RD records / entries\n(issue slot back)"];
+    streak  -> sched [dir=both, xlabel="unblocked records\n(block mask out to an exact store)"];
     p_maint -> sched [dir=both, xlabel="ZQ / training\n(grant back)"];
 
     // ---- the two lanes out of the core ----
@@ -73,6 +77,7 @@ digraph mc_scheduler_plane {
     // timers on the left, page policy right (the row lane's cmd2 crosses the
     // main lane once, at a right angle); scoreboard, mode shadow, config below ----
     { rank=same; init; refc; p_wr; p_rd; p_maint; }
+    { rank=same; streak; }
     { rank=same; lane; }
     { rank=same; timers; fifo; pp; }
     { rank=same; cfg; hist; mreg; }

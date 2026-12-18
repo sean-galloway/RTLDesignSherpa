@@ -23,9 +23,24 @@
 
 # `mc_storage_plane` — Storage Plane and Entry-Pool FUBs
 
-**Files:** `macro/mc_storage_plane.sv`, `fub/mc_wr_data_cam.sv`, `fub/mc_rd_cmd_cam.sv`, `fub/mc_addr_mapper.sv`
+**Files:** `macro/mc_storage_plane.sv`, `fub/mc_wr_data_cam.sv`, `fub/mc_rd_cmd_cam.sv`, `fub/mc_bank_head_records.sv`, `fub/mc_bank_fifo_store.sv`, `fub/mc_bank_queue.sv`, `fub/mc_xddr2_entry_store.sv`, `fub/mc_addr_mapper.sv`
 
-The storage plane holds the family’s schedulable-entry pools: the write-data CAM (write buffer + snarf source) and the read-command CAM (read scheduling window). It presents the scheduler-facing per-entry image and the registered per-bank head records (`mc_bank_head_records`), and accepts the read-snoop probe from the upstream AXI4 plane. With `HEAD_EXACT`, `CAM_LOOKUP` and `BANK_CNT` the pooled CAM store becomes the head-record CAM store (section "`mc_bank_head_records`" below), the store BANK_PICK runs on in pumice's `HEAD_REC_STORE` configuration. Within the eight-plane family stack it is the N=8 full provider of the descriptor seam; the stack architecture is documented in [common_has](../../common_has/common_has_index.md).
+The storage plane holds the family’s schedulable-entry pools: the write-data CAM (write buffer + snarf source) and the read-command CAM (read scheduling window). It presents the scheduler-facing per-entry image and the registered per-bank head records (`mc_bank_head_records`), and accepts the read-snoop probe from the upstream AXI4 plane. With `HEAD_EXACT`, `CAM_LOOKUP` and `BANK_CNT` the pooled CAM store becomes the head-record CAM store (section "`mc_bank_head_records`" below), the store BANK_PICK runs on in scoria's `HEAD_REC_STORE` configuration (scoria_core default 1, exact records when the store is pooled and age-ordered: `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:132`, `:518`). Within the eight-plane family stack it is the N=8 full provider of the descriptor seam; the stack architecture is documented in [common_has](../../common_has/common_has_index.md).
+
+## Which product builds which store
+
+The storage plane is one of four stores in the family. Each presents the same plane contract to the scheduler (per-bank head records, chapter 1), so the scheduler plane does not change with the store.
+
+| Store | Blocks | Built by |
+|---|---|---|
+| Record store | `mc_axi4_rec_plane` (chapter 12): record CAMs, `mc_bank_head_records` with `RECORD` | pumice since memory-controllers MC-043 (2026-12-12); granite since MC-045 (2026-12-15) |
+| Per-bank FIFO store | `mc_bank_fifo_store` (its own head registers; queues `mc_bank_queue` or `gaxi_age_fifo_sync`) beside `mc_axi4_plane` | gabbro, `STORE_BACKEND = 1` (the default), until MC-046 |
+| Entry store | `mc_xddr2_entry_store` + two `mc_bank_head_records` beside `mc_axi4_plane` | gabbro, `STORE_BACKEND = 0` |
+| Pooled CAM store / head-record CAM store / per-bank CAM store | `mc_storage_plane` (`mc_wr_data_cam`, `mc_rd_cmd_cam`, two `mc_bank_head_records`) | scoria, andesite |
+
+: Storage backends by product (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:697-960`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:757`, `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:561`)
+
+gabbro instantiates its store directly in its core, not through `mc_storage_plane`; pumice and granite build neither `mc_storage_plane` nor `mc_axi4_plane`.
 
 ### Figure 3.1: `mc_storage_plane` internal block diagram
 
@@ -203,7 +218,7 @@ Commit is rate-matched: `WR_DRAIN_AHEAD = 2` bounds how far the command stream c
 
 `mc_bank_head_records` is the storage-to-scheduler contract. From a backend's per-entry vectors (`sch_valid`, `sch_pend`, `sch_bank`, `sch_row`, the insert-time age matrix `sch_older`, `sch_age_exceed`) it finds, per bank, the oldest schedulable entry (`head`) and the one behind it (`head2`), and registers both as `mc_head_rec_t` (chapter 1, section 1.3.1). The scheduler plane sees only these flops: no array view, no pointer-indexed read and no state of another plane crosses the boundary combinationally (`fub/mc_bank_head_records.sv:7-20`). The record's `hit` flag is classified here against the scheduler's registered row image, one cycle stale by contract, which keeps the row compare off the scheduler's fire cone.
 
-When the backend is a CAM (the pooled CAM store, or the per-bank CAM store with `BANK_CAM_DEPTH > 0`), three optional parameters turn the records into the **head-record CAM store**: exact records (`HEAD_EXACT`), CAM lookup lanes (`CAM_LOOKUP`) and per-bank counts (`BANK_CNT`). The per-bank FIFO store (`mc_bank_fifo_store`, granite and gabbro) carries its own head registers and builds none of them; it `$error`s on a non-zero `CAM_LOOKUP` because it has no CAM to look up (`fub/mc_bank_fifo_store.sv:182-186`, `:307-308`).
+When the backend is a CAM (the pooled CAM store, or the per-bank CAM store with `BANK_CAM_DEPTH > 0`), three optional parameters turn the records into the **head-record CAM store**: exact records (`HEAD_EXACT`), CAM lookup lanes (`CAM_LOOKUP`) and per-bank counts (`BANK_CNT`). The per-bank FIFO store (`mc_bank_fifo_store`, gabbro; granite until MC-045) carries its own head registers and builds none of them; it `$error`s on a non-zero `CAM_LOOKUP` because it has no CAM to look up (`fub/mc_bank_fifo_store.sv:182-186`, `:307`).
 
 ### Figure 3.2: The head-record CAM store (`mc_bank_head_records` on a pooled CAM)
 
@@ -223,10 +238,16 @@ When the backend is a CAM (the pooled CAM store, or the per-bank CAM store with 
 | `HEAD_EXACT` | 0 | Exact (lag-free) records from the CAM's next-edge events `ev_i`; pooled CAM store and `HIT_FIRST = 0` only (`$error` otherwise) |
 | `CAM_LOOKUP` | `'0` | Bit mask over `MC_LU_*`: the lookup lanes to build on `lu_o` (exact with `HEAD_EXACT`, one cycle lagged otherwise) |
 | `BANK_CNT` | 0 | Per-bank allocated-entry counts on `cnt_o` |
+| `RECORD` | 0 | The backend holds records (`mc_rec_rd_cam` / `mc_rec_wr_cam`) that issue `left` bursts each and report a STEP event; `HEAD_EXACT` only (`$error` otherwise). Chapter 12, section 12.7 |
+| `LEFT_W` | 9 | Width of the backend's `sch_left` field (`RECORD`) |
+| `LEFT_FLAGS` | 0 | Take left > 1 / > 2 / > 3 from the CAM's flops (`sch_lgt*_i`) instead of comparing `sch_left_i` (`RECORD`; the record plane's write side sets it) |
+| `ISS_FROM_BANK` | 0 | `RECORD`: derive the issuing entry from the pick core's winner bank (`iss_bank_i`) and this block's own records instead of decoding the issue slot; for a store whose issues are `mc_cmd_arb_bank` `REC_LOCK`'s |
+| `ISS_OH_REG` | 0 | MC-049: decode the issuing entry from registered per-entry head / lane flags (`r_hoh`, `r_loh`) and drive it on `iss_oh_o`; needs `RECORD` and `ISS_FROM_BANK` (`$error` otherwise) |
+| `GS_HIT_REG` | 0 | MC-049: the gate-soon hint's row-hit guard reads a registered hit (`r_hitd`) or the row being opened; needs `RECORD` (`$error` otherwise) |
 
 : mc_bank_head_records parameters
 
-*Parameter block:* `fub/mc_bank_head_records.sv:96-127`. The column width and pointer width the module once took (`COL_WIDTH`, `PTRW`) and its `sch_col_i` port were removed in pumice TASK-063 with the record's row and column fields; nothing read them.
+*Parameter block:* `fub/mc_bank_head_records.sv:127-193`; the build checks are at `:324-350`. The column width and pointer width the module once took (`COL_WIDTH`, `PTRW`) and its `sch_col_i` port were removed in pumice TASK-063 with the record's row and column fields; nothing read them.
 
 ### Ports
 
@@ -243,26 +264,32 @@ When the backend is a CAM (the pooled CAM store, or the per-bank CAM store with 
 | `head_o`, `head2_o` | output | `mc_head_rec_t [NUM_BANKS]` each | Registered per-bank oldest and second-oldest records |
 | `lu_o` | output | `mc_head_rec_t [MC_LU_N][NUM_BANKS]` | `CAM_LOOKUP` lanes, registered; `'0` for an unbuilt kind |
 | `cnt_o` | output | `[NUM_BANKS][CNTW]` | `BANK_CNT` per-bank allocated-entry counts; `'0` otherwise |
+| `blk_chg_bank_i` | input | `NUM_BANKS` | MC-043 B2: the banks a block change resyncs (default all ones, the earlier all-bank behaviour) |
+| `step_i`, `step_slot_i`, `sch_col_ok_i`, `sch_left_i`, `ins_left_i`, `iss_i`, `sch_drop_i`, `sch_lgt1_i`..`sch_lgt3_i` | input | per entry or scalar | `RECORD`: the STEP event, column permission, bursts left, the single late issue strobe and the entry's own pop / step / drop flags |
+| `sch_colok_nx_i`, `sch_gsoon_nx_i`, `ins_gated_i`, `sch_colok_iss_i`, `sch_gsoon_iss_i`, `ins_gated_iss_i`, `sch_gp1_*`, `sch_gp2_*`, `sch_pred_oh_i`, `sch_pred2_oh_i`, `sch_opening_i` | input | per entry | `RECORD`, read side: the read CAM's post-edge gate and hints, both without and with this cycle's issue |
+| `sch_bsr_pend_i`, `alloc_bsr_i`, `pins_*`, `pins1_*` | input | per entry / scalar | `RECORD`: which pending entries, allocations and waiting intake records count in `behind_same_row` (defaults count every pending entry and allocation, and no intake record) |
+| `iss_bank_i` | input | `BKW` | `ISS_FROM_BANK`: the pick core's winner bank |
+| `iss_oh_o` | output | `NUM_ENTRIES` | `RECORD`: the entry that issues if the core fires (one-hot); tied off at every non-record instance |
 
 : mc_bank_head_records ports
 
-*Port block:* `fub/mc_bank_head_records.sv:127-161`.
+Every input after `ev_i` has a default, so a non-record instance leaves it unconnected. *Port block:* `fub/mc_bank_head_records.sv:193-322`.
 
 ### Build forms
 
-The module has three generate branches (`fub/mc_bank_head_records.sv:273-615`); `HEAD_EXACT` picks the first and `BANK_CAM_DEPTH > 0` the second.
+The module has three generate branches (`fub/mc_bank_head_records.sv:455-1214`); `HEAD_EXACT` picks the first and `BANK_CAM_DEPTH > 0` the second.
 
 | Branch | Selected by | Records | Rank |
 |---|---|---|---|
-| `g_exact` | `HEAD_EXACT = 1` | post-edge state, no lag: the edge's pop and insert are applied before registering | per entry, from flops; the late pop enters only through a slot decode and one AND-OR |
+| `g_exact` | `HEAD_EXACT = 1` | post-edge state, no lag: the edge's pop and insert are applied before registering; with `RECORD` also the STEP event and the record bits (chapter 12) | per entry, from flops; the late pop enters only through a slot decode and one AND-OR |
 | `g_banked` | `BANK_CAM_DEPTH > 0` | one cycle lagged | per bank over its own `BANK_CAM_DEPTH` slots (a D x D rank instead of N x N); optional `HIT_FIRST` |
 | `g_flat` | otherwise | one cycle lagged | once per entry over its own bank's candidates (`ahead[i][j]`), then a one-hot select per bank; optional `HIT_FIRST` |
 
 : mc_bank_head_records build forms
 
-**Lagged records.** On `g_flat` and `g_banked` a record is registered from this cycle's CAM flops, so a push into an empty bank is visible the cycle after it lands and a pop is still shown the cycle after it fires. BANK_PICK's pop shadow covers the lag: the cycle after a column fires from a pair, that pair's candidate is `head2` (common MAS chapter 4). The rank is formed once per entry; the earlier form re-ranked every entry for every bank, an 8x replication of the 16 x 16 popcounts (about 5 k LUT on the Nexys A7 pumice build), with the same records bit for bit (`fub/mc_bank_head_records.sv:543-550`).
+**Lagged records.** On `g_flat` and `g_banked` a record is registered from this cycle's CAM flops, so a push into an empty bank is visible the cycle after it lands and a pop is still shown the cycle after it fires. BANK_PICK's pop shadow covers the lag: the cycle after a column fires from a pair, that pair's candidate is `head2` (common MAS chapter 4). The rank is formed once per entry; the earlier form re-ranked every entry for every bank, an 8x replication of the 16 x 16 popcounts (about 5 k LUT on the Nexys A7 pumice build), with the same records bit for bit (`fub/mc_bank_head_records.sv:1146-1150`).
 
-**Exact records (`HEAD_EXACT`).** The CAM reports what its next edge does (`ev_i`: one insert, one pop, a resync), and the records register the post-edge state (`fub/mc_bank_head_records.sv:48-72`):
+**Exact records (`HEAD_EXACT`).** The CAM reports what its next edge does (`ev_i`: one insert, one pop, a resync), and the records register the post-edge state (`fub/mc_bank_head_records.sv:48-72`). The rules below are for a burst-per-entry CAM; a record CAM adds the STEP event (chapter 12, section 12.7):
 
 | Event at the edge | Records of the bank after the edge |
 |---|---|
@@ -271,31 +298,69 @@ The module has three generate branches (`fub/mc_bank_head_records.sv:273-615`); 
 | pop deeper in the bank | unchanged (only the count moves) |
 | insert | `head` if the bank is empty after the pop, `head2` if it holds one, otherwise nothing |
 | pop and insert together | the pop first, then the insert |
-| `rsync` on the bank, or a streak-block change (`blk_chg_i`) | every record of the bank (all banks for `blk_chg_i`) shows `vld = 0` for one cycle; the next cycle is exact again |
+| `rsync` on the bank, or a streak-block change (`blk_chg_i`) | every record of the bank (for `blk_chg_i`, every bank set in `blk_chg_bank_i`, all by default) shows `vld = 0` for one cycle; the next cycle is exact again |
 
 : HEAD_EXACT record update rules
 
-The MC-037 streak block is applied inside the records on this branch: a blocked entry is not a candidate, an insert during a batch (`blk_act_i`) is blocked, and the scheduler plane stops masking the records itself. The pop is the scheduler's fire of this cycle, the end of the pick cone, so every term except the pop is formed from flops once per entry and the pop enters through a slot decode, one 16-wide AND-OR and the record select: `rank'(i) = rank(i) - [the popped slot is an older same-bank candidate]`. The first form, the pop inside a per-bank re-rank, was 19 logic levels and -1.13 ns at 75 MHz on the Nexys A7 (`fub/mc_bank_head_records.sv:274-288`). After two restructures the exact cone still moved between +0.002 and -0.835 ns between two builds of the same RTL, so pumice's board configuration runs the lagged records (`HEAD_REC_EXACT = 0`); the exact form is the scoria TASK-013 board configuration.
+The MC-037 streak block is applied inside the records on this branch: a blocked entry is not a candidate, an insert during a batch (`blk_act_i`) is blocked, and the scheduler plane stops masking the records itself. The pop is the scheduler's fire of this cycle, the end of the pick cone, so every term except the pop is formed from flops once per entry and the pop enters through a slot decode, one 16-wide AND-OR and the record select: `rank'(i) = rank(i) - [the popped slot is an older same-bank candidate]`. The first form, the pop inside a per-bank re-rank, was 19 logic levels and -1.13 ns at 75 MHz on the Nexys A7 (`fub/mc_bank_head_records.sv:455-470`). After two restructures the exact cone still moved between +0.002 and -0.835 ns between two builds of the same RTL, so pumice's board configuration on the pooled store ran the lagged records (`HEAD_REC_EXACT = 0`). That parameter is now unread: pumice's record store is always exact (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:592`), and so is granite's. On `mc_storage_plane` the exact form is the scoria TASK-013 configuration.
 
-**`behind_same_row`.** A record's `behind_same_row` is set when a younger entry of the same bank and row exists, schedulable or pending. With `CAM_LOOKUP` built, a lagged record also counts the entry the CAM allocates at this edge (`ev_i.alloc`, the AXI side, early), as the exact records always did (`w_bsr_al`). Without it a burst's last column, inserted the cycle the column ahead of it fires, read "nothing behind", took the auto-precharge and re-opened the row for one column: windows random reads split 92 rows where the per-entry arbiter split 31 (pumice TASK-063 tweak 3; `fub/mc_bank_head_records.sv:240-253`). A `CAM_LOOKUP = 0` build (granite, gabbro) keeps its records bit for bit.
+**`behind_same_row`.** A record's `behind_same_row` is set when a younger entry of the same bank and row exists, schedulable or pending. With `CAM_LOOKUP` built, a lagged record also counts the entry the CAM allocates at this edge (`ev_i.alloc`, the AXI side, early), as the exact records always did (`w_bsr_al`). Without it a burst's last column, inserted the cycle the column ahead of it fires, read "nothing behind", took the auto-precharge and re-opened the row for one column: windows random reads split 92 rows where the per-entry arbiter split 31 (pumice TASK-063 tweak 3; `fub/mc_bank_head_records.sv:422-434`). A `CAM_LOOKUP = 0` build (gabbro's entry-store option) keeps its records bit for bit.
 
 ### CAM lookup lanes (`CAM_LOOKUP`)
 
-Each built lookup kind is one registered per-bank record lane on `lu_o[kind]` (`fub/mc_bank_head_records.sv:628-640`). The one kind defined, `MC_LU_ROW_HIT`, is the bank's **oldest candidate whose row is the registered open row**, anywhere in the CAM, not only among `head` and `head2`:
+Each built lookup kind is one registered per-bank record lane on `lu_o[kind]` (`fub/mc_bank_head_records.sv:1229-1239`). The one kind defined, `MC_LU_ROW_HIT`, is the bank's **oldest candidate whose row is the registered open row**, anywhere in the CAM, not only among `head` and `head2`:
 
-- **Ranked on a held per-slot hit.** `r_lu_hit[i]` registers each live slot's open-row compare, and the lane ranks on last cycle's compare (the per-entry arbiter's held hit, MC-033 cut 1). Every branch then shows its pick only if it is still a hit against this cycle's image (`vld &= hit`), so the lane never offers a miss and a row opened last cycle reaches the lane one cycle after the head's `hit`. The direct compare, a 16 x 16 older-hit matrix and select, was the 75 MHz cone (10 levels, 80 % route, -0.29 ns on the Nexys A7) (`fub/mc_bank_head_records.sv:221-271`).
+- **Ranked on a held per-slot hit.** `r_lu_hit[i]` registers each live slot's open-row compare, and the lane ranks on last cycle's compare (the per-entry arbiter's held hit, MC-033 cut 1). Every branch then shows its pick only if it is still a hit against this cycle's image (`vld &= hit`), so the lane never offers a miss and a row opened last cycle reaches the lane one cycle after the head's `hit`. The direct compare, a 16 x 16 older-hit matrix and select, was the 75 MHz cone (10 levels, 80 % route, -0.29 ns on the Nexys A7) (`fub/mc_bank_head_records.sv:403-453`).
 - **Exact branch.** The popped slot is excluded from the post-edge lane like any other record; an insert shows a cycle later.
-- **Lagged branches.** Each bank ranks its oldest (A) and second-oldest (B) held hit from flops; when the CAM pops A's slot at this edge (`ev_i.pop`, late) the lane registers B instead (`f_lu_pick`, `fub/mc_bank_head_records.sv:254-256`). The lane registered at the edge of a lane fire is therefore already right the next cycle, and BANK_PICK re-takes it at once instead of idling the pair (pumice TASK-063 tweak 1: multigen incremental 0.825 / 0.840 -> 0.978 / 0.984 of the per-entry arbiter). Masking the whole rank with the late pop closed 75 MHz at only +0.006 ns; the A/B select is cycle-identical and left the worst path elsewhere (+0.487 ns).
+- **Lagged branches.** Each bank ranks its oldest (A) and second-oldest (B) held hit from flops; when the CAM pops A's slot at this edge (`ev_i.pop`, late) the lane registers B instead (`f_lu_pick`, `fub/mc_bank_head_records.sv:436-438`). The lane registered at the edge of a lane fire is therefore already right the next cycle, and BANK_PICK re-takes it at once instead of idling the pair (pumice TASK-063 tweak 1: multigen incremental 0.825 / 0.840 -> 0.978 / 0.984 of the per-entry arbiter). Masking the whole rank with the late pop closed 75 MHz at only +0.006 ns; the A/B select is cycle-identical and left the worst path elsewhere (+0.487 ns).
 
 The consumer re-qualifies the lane's entry at issue against the live bank timers, as it does the head's (common MAS chapter 4, "BANK_PICK: CAM lookups").
 
 ### Per-bank counts (`BANK_CNT`)
 
-`cnt_o[b]` counts the allocated entries of bank b, 0..`NUM_ENTRIES`, from `ev_i.alloc` / `ev_i.free`: a write counts from AW admission (pending data included) to its eviction, a read from insert to issue. It is exact the cycle after each event (`fub/mc_bank_head_records.sv:642-663`). In pumice the counts reach the read-only debug CSRs `SCHED_BANK_CNT_RD0..3` (0x1B0-0x1BC) and `SCHED_BANK_CNT_WR0..3` (0x1C0-0x1CC), one 8-bit lane per bank. No scheduler term reads them: the write-pressure term they could refine is off by measurement, so the direction policy's depth measure stays the head records, which works on both stores.
+`cnt_o[b]` counts the allocated entries of bank b, 0..`NUM_ENTRIES`, from `ev_i.alloc` / `ev_i.free`: a write counts from AW admission (pending data included) to its eviction, a read from insert to issue. It is exact the cycle after each event (`fub/mc_bank_head_records.sv:1242-1262`). In pumice (on the record store, where the counts are of records) they reach the read-only debug CSRs `SCHED_BANK_CNT_RD0..3` (0x1B0-0x1BC, `research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:1050`) and `SCHED_BANK_CNT_WR0..3` (0x1C0-0x1CC), one 8-bit lane per bank. No scheduler term reads them: the write-pressure term they could refine is off by measurement, so the direction policy's depth measure stays the head records, which works on both stores.
 
 ### Verification name: `mc_head_rec_store`
 
 `mc_head_rec_store` is not an RTL module. It names the verification of the head-record CAM store as a unit: the macro test `common-ip/dv/tests/macro/test_mc_head_rec_store.py` on `common-ip/dv/rtl/mc_head_rec_store_tb_top.sv` (both CAMs and both record instances, the `HEAD_EXACT` records checked cycle for cycle against a per-bank re-rank), and the formal proof `formal/mc_common/mc_head_rec_store/` (prove, bmc and cover pass on the current RTL).
+
+## `mc_bank_fifo_store` — the per-bank FIFO store (gabbro)
+
+**File:** `fub/mc_bank_fifo_store.sv`. Built by gabbro with `STORE_BACKEND = 1`, its default (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:700-816`); granite built it until it moved to the record store (MC-045). It pairs only with `SCHED_CORE = BANK_PICK` (gabbro_core `$error`s otherwise), because it produces head records and none of the FR-FCFS core's N-wide vectors.
+
+It has the same ports and data path as `mc_xddr2_entry_store`: write beats in one simple-dual-port block RAM, a 2-deep prefetch skid, a drain queue in commit order, B consolidation from the carried skid tag, and read tickets forwarded at issue. The scheduler's view is not an N x N age matrix. Descriptors are slots in a pool; each (direction, bank) keeps a FIFO of slots in arrival order, and the per-bank head and second records are read off the FIFO fronts and registered at the edge. Because write data arrives in AW order, a global fill-order FIFO names the slot each W beat belongs to, and a bank FIFO head that is still filling has nothing schedulable behind it (`fub/mc_bank_fifo_store.sv:7-110`).
+
+- **`behind_same_row` is a stored bit.** At push the incoming row is compared with the bank's tail row and the result rides the queue position; for an in-order per-bank queue that is exactly "the entry behind this one shares its row". head2's `hit` is the same stored bit: the pick core reads head2 only under its one-cycle pop shadow, when head2's row matching the open row is the same as matching head's row. The only per-cycle row compares are the two heads' hits.
+- **Records carry no row or column.** The pick core looks the payload up by slot from `wr_sch_row_o` / `wr_sch_col_o` / `rd_sch_row_o` / `rd_sch_col_o`.
+- **A commit or issue always names a bank queue's head** (or, under the pop shadow, the second record, which is then the head).
+- **The queues.** With `HAS_AGE = 1` each queue is a `gaxi_age_fifo_sync` with a pool age column: every queue shares one rank space, so the head at age 0 is the oldest entry in the pool and its age flag is the record's `age_exceed` (CSR `SCHED_POLICY.age_thresh` non-zero enables it; its magnitude is not read). With `HAS_AGE = 0` (gabbro's setting) each queue is an `mc_bank_queue`, the FPGA form with the same handshakes and timing (below) (`fub/mc_bank_fifo_store.sv:1150-1240`).
+- **Admission hold.** A push lands in a one-entry register per direction and is admitted from it a cycle later, so the intake's meta-FIFO pointer no longer runs through every bank FIFO's flags (granite TASK-003 census, -0.346 ns at 100 MHz). Pops decode by comparing the fired slot with each queue's live head.
+
+| Parameter | Default | gabbro | Meaning |
+|---|---|---|---|
+| `NUM_ENTRIES` | 8 | 16 | Descriptor slots per direction (the write data buffer size) |
+| `BANK_FIFO_DEPTH` | 0 | 0 | Per (direction, bank) queue depth; 0 = `NUM_ENTRIES` (pool-only admission). A cap below the pool is measured, not recommended: at 4 an 8-beat burst blocked the address channel half way through and eight threads lost 23 % |
+| `BANK_CAP_MIXED` | 0 | 6 | Per-bank cap applied only while the other direction holds entries; 0 = off |
+| `HAS_AGE` | 1 | 0 | Pool-age oldest-first promotion; 0 folds the age column away and `SCHED_POLICY.age_thresh` is inert |
+| `MERGE_EN` | 0 | 0 (`STORE_MERGE_EN`) | Same-key, same-id write and read combining (granite TASK-006); different ids never combine |
+| `HEAD2_EN` | 1 | 1 | 0 = one head record per bank (head2 constant 0); costs the one-column-per-cycle single-bank stream |
+| `HEAD_BYPASS` | 0 | 1 | A read entering an empty bank queue is that bank's head record in the cycle it is written |
+| `AR_DIRECT` | 0 | 1 | An AR that can be placed at once goes into its bank queue in the push cycle, not through the hold |
+| `POP_REG` | 0 | 0 | A commit or issue pops its bank FIFO a cycle late from a register, behind a logical view that keeps records cycle-identical |
+| `CAM_LOOKUP` | `'0` | `'0` | Must be `'0`: the store is not a CAM (`$error` otherwise) |
+| `WR_DATA_BUF_WORDS` | 16 | `GABBRO_WR_DATA_BUF_WORDS` | Port compatibility with the entry store; unused |
+
+: mc_bank_fifo_store parameters (`fub/mc_bank_fifo_store.sv:118-195`; gabbro values `gabbro_core.sv:87-107`, `gabbro_pkg.sv:59`, `:86-93`)
+
+Its ports are the entry store's (`aw_push_*`, `wd_*`, `wr_done_*`, the tied-off snarf group, `ar_push_*`, the return-ring handshake, commit / issue), plus the pick's column candidate as coordinates (`wr_commit_cand_i`, `rd_issue_cand_i`, `cand_bank_i`, `cand_second_i`, which the merge searches skip), the row image, the four head-record arrays, the slot payload arrays and the merge outputs `ar_merge_o`, `ar_merge_ticket_o`, `stat_wr_merge_o`, `stat_rd_merge_o` (`fub/mc_bank_fifo_store.sv:195-305`).
+
+### `mc_bank_queue` — one FPGA bank queue
+
+**File:** `fub/mc_bank_queue.sv`. One per-(direction, bank) command queue for `mc_bank_fifo_store` when `HAS_AGE = 0`. The head and the `PEEK` entries behind it live in a shift register of flops, so the three values the record build reads every cycle are register outputs; the rest sits in a small reset-free LUTRAM touched once per push and once per pop. There is no FIFO controller: the valids and the ready are flags registered from one count's next value (memory-controllers MC-011: as compares on the count they were one LUT level on every granite 100 MHz failing path). It is a drop-in for `gaxi_age_fifo_sync` with the age column off, with the same handshake and observable timing, and `formal/mc_common/mc_bank_queue` proves the two agree on every output (`fub/mc_bank_queue.sv:4-40`). Parameters: `DATA_WIDTH` (`{same-row-as-previous, slot}` in the store), `DEPTH` (>= `PEEK + 1`, not necessarily a power of two), `PEEK` (entries behind the head exposed on `pk_*`).
+
+## `mc_xddr2_entry_store` — the N-deep in-order entry store
+
+**File:** `fub/mc_xddr2_entry_store.sv`. Built by gabbro with `STORE_BACKEND = 0`, together with one `mc_bank_head_records` per direction (`gabbro_core.sv:817-960`); its header still names granite, which built it before the FIFO store. It allocates read and write descriptors in FIFO order and presents the scheduler with N-wide schedulable-entry vectors plus the age-order matrix, from which the head records are formed. Read tickets are forwarded to the return ring at issue; a write descriptor is freed when its last beat has been fetched from the data SRAM. Write beats live in one simple-dual-port block RAM (one word per (slot, beat), `{strb, data}`, registered read) with a 2-deep prefetch skid, the pattern of `mc_wr_data_cam`; fill and drain never touch the same entry in one cycle because W beats arrive in AW order. It has no combiner, so gabbro ties the shadow allocation and merge counters to 0 on this branch (`fub/mc_xddr2_entry_store.sv:7-60`). `NUM_ENTRIES` defaults to 1 (never zero); gabbro passes its `NUM_ENTRIES`.
 
 ## `mc_addr_mapper` — flat address to DRAM tuple
 
@@ -330,11 +395,12 @@ The mapper strips byte offsets to a 32-bit word address and slides a `BW`-bit ba
 
 When `hash_en_i` is set, each bank bit is folded with row bits and the seed: `bank_hashed[i] = bank_raw[i] ^ row[i] ^ row[MID] ^ hash_seed[i]` where `MID` is clamped to `ROW_WIDTH-1` (`fub/mc_addr_mapper.sv:160-166`). `HAS_BG` adds the bank-group field above bank for generation-4 geometries while keeping generation-2/3 arithmetic bit-identical (`fub/mc_addr_mapper.sv:63-65`).
 
-`mc_addr_mapper` was extracted on 2026-10-10 (`fub/mc_addr_mapper.sv:43`). It is not instantiated in this plane: `mc_wr_intake` and `mc_rd_intake` each instantiate one (`fub/mc_wr_intake.sv:346`, `fub/mc_rd_intake.sv:268`), or with `SHARED_ADDR_MAP=1` `mc_axi4_plane` instantiates a single one shared by both, so it sits in `mc_axi4_plane`, and all three research rocks reach it through that plane (`pumice_core`, `scoria_core` and `andesite_core` each instantiate `mc_axi4_plane`). It is documented here because it produces the `{bank,row,col}` key the pools are searched on.
+`mc_addr_mapper` was extracted on 2026-10-10 (`fub/mc_addr_mapper.sv:43`). It is not instantiated in this plane: `mc_wr_intake` and `mc_rd_intake` each instantiate one (`fub/mc_wr_intake.sv:346`, `fub/mc_rd_intake.sv:268`), or with `SHARED_ADDR_MAP=1` `mc_axi4_plane` instantiates a single one shared by both, so it sits in `mc_axi4_plane`, and gabbro, scoria and andesite reach it through that plane. On the record store each intake (`mc_rec_rd_intake`, `mc_rec_wr_intake`, `HAS_ADDR_MAP = 1`) instantiates its own, on the record's burst-aligned address (chapter 12). It is documented here because it produces the `{bank,row,col}` key the pools are searched on.
 
 ## Open questions
 
 - The legacy `sched_lu_*` and `oldest_*` ports on both CAMs are tied off inside `mc_storage_plane`. Will they be removed or reconnected for a future scheduler variant?
+- The headers of `mc_bank_fifo_store` (`fub/mc_bank_fifo_store.sv:8`), `mc_xddr2_entry_store` (`:8`) and the CAM-lookup comment in `mc_common_pkg` (`includes/mc_common_pkg.sv:220`) still name granite as the FIFO-store or entry-store product; since MC-045 granite builds the record store and gabbro is the remaining user.
 
 ## References
 

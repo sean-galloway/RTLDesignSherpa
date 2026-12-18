@@ -1196,3 +1196,32 @@ not allow (there: the CAM issued from free inputs, not from the core),
 mute the core (`cmd_ready` 0) or the spliced property fails for nothing --
 and put its covers in a task where the core runs, or they read unreachable.
 Case: formal/mc_common/mc_rec_pick.
+
+## A fix to logic a harness mirrors: run the module's whole suite, not the task you wrote (2026-12-17)
+
+Two `mc_cmd_arb_bank` tasks went red and stayed red unnoticed because each fix
+ran only the task written for it.
+
+- `rdprio` keeps a **port-side reference copy** of the RTL's write-starvation
+  flag. memory-controllers ISSUE-018 (a9345fa62) changed that flag to compare
+  on the counter's next value; its formal ran `mc_dir_adapt` SERVE only, and
+  `rdprio` failed (`a_starve`, step 5) from that commit on.
+- `equiv` / `equiv_n4` compare against a **gold model**. BUG-015 / BUG-016
+  (c0d1128fd) changed the maintenance-grant and demand gates and ran `make
+  dual` only; the gold kept the old behaviour and `equiv_n4` failed at step 2.
+
+Both were harness lag, not RTL defects, and both looked like a regression in
+the first full run afterwards. The rule: when a change touches anything a
+harness mirrors (a gold model, a reference counter or flag, a shadow), update
+the mirror in the same commit and run every task of the module's Makefile,
+sequentially (see the sqlite note above: `make -j` on one `.sby` trips it).
+A bisect over the module's commits (`git log -- <rtl> formal/<dir>`) finds
+the commit in minutes when the failure is shallow. Then mutate: restore the
+old RTL term and confirm the updated mirror catches it.
+
+A Makefile `mutant` target whose recipe lines run sby one after another stops
+at the first line's expected FAIL (make treats rc 2 as an error), so the
+later mutants never run. End each mutant line with `; test $$? -eq 2`.
+
+Case: memory-controllers ISSUE-018 post-close note, BUG-016 formal section
+(2026-12-17).

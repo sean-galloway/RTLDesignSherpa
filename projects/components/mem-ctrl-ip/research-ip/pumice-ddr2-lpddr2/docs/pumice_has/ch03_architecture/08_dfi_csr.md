@@ -23,24 +23,24 @@
 
 # DFI Plane and CSR
 
-The bottom of the controller is the DFI v2.1 plane. Until 2026-10-09 this plane was pumice-local (`pumice_dfi_plane`); it is now the common `mc_dfi_2p1_plane` consumed from `common-ip`. `pumice_top` instantiates it and wires the scheduler command stream, write-data stream, read-data return, and init tokens across the single controller-to-PHY clock-domain crossing. The family architecture and generation split are documented in the family HAS ([Plane Stack](../../../../../common-ip/docs/common_has/ch02_architecture/01_plane_stack.md), [DFI Generations](../../../../../common-ip/docs/common_has/ch03_dfi_generations/01_dfi_planes.md)). The block microarchitecture is in the family MAS ([`mc_dfi_2p1_plane`](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md)); this chapter only describes the pumice integration and the pumice-owned CSR surface.
+The bottom of the controller is the DFI v2.1 plane. Until 2026-10-09 this plane was pumice-local (`pumice_dfi_plane`); it is now the common `mc_dfi_2p1_plane` consumed from `common-ip`. `pumice_core` instantiates it (`u_dfi_plane`, `rtl/top/pumice_core.sv:1344`, with `ctl_clk = aclk`) and wires the scheduler command stream, write-data stream, read-data return, and init tokens across the controller-to-PHY datapath clock-domain crossing. The family architecture and generation split are documented in the family HAS ([Plane Stack](../../../../../common-ip/docs/common_has/ch02_architecture/01_plane_stack.md), [DFI Generations](../../../../../common-ip/docs/common_has/ch03_dfi_generations/01_dfi_planes.md)). The block microarchitecture is in the family MAS ([`mc_dfi_2p1_plane`](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md)); this chapter only describes the pumice integration and the pumice-owned CSR surface.
 
 ## `mc_dfi_2p1_plane` in pumice
 
 ### Purpose
 
-Present the controller-clock command / write-data / read-data streams on one side and the DFI v2.1 pin bus on the other, with exactly one clock-domain crossing between them. RTL in the build is `common-ip/rtl/macro/mc_dfi_2p1_plane.sv`. The controller runs on `ctl_clk`; the PHY-facing datapath runs on `dfi_clk`.
+Present the controller-clock command / write-data / read-data streams on one side and the DFI v2.1 pin bus on the other, with one datapath clock-domain crossing between them. RTL in the build is `common-ip/rtl/macro/mc_dfi_2p1_plane.sv`. The controller runs on `ctl_clk`; the PHY-facing datapath runs on `dfi_clk`.
 
-### The Single CDC
+### The Datapath CDC
 
-`mc_dfi_cdc` is the only clock-domain crossing in the whole controller. It is built from asynchronous `gaxi` FIFOs — three streams cross it:
+`mc_dfi_cdc` is the only datapath clock-domain crossing in the controller (the training plane's narrow calibration sideband is the other crossing, Ch 3.9). It is built from asynchronous `gaxi` FIFOs — three streams cross it:
 
 - **cmd** (`ctl_clk -> dfi_clk`): the abstract command stream from the scheduler.
-- **wrdata** (`ctl_clk -> dfi_clk`): DFI-word-granular `{last, strb, data}` drained from the write CAM.
+- **wrdata** (`ctl_clk -> dfi_clk`): DFI-word-granular `{last, strb, data}` drained from the record plane's write burst slots.
 - **rddata** (`dfi_clk -> ctl_clk`): `{last, resp, data}` captured from the PHY.
 - plus the init handshake (`init_start` across, `init_complete` back).
 
-The internal datapath unit is the DFI word (`dfi_wrdata` width, all `DFI_RATE` phases), so one FIFO word equals one DFI cycle and the crossing is bubble-free. Keeping the CDC in one place is what makes the rest of the controller a single-clock design.
+The internal datapath unit is the DFI word (`dfi_wrdata` width, all `DFI_RATE` phases), so one FIFO word equals one DFI cycle and the crossing is bubble-free. Keeping the datapath crossing in one place is what makes the rest of the controller a single-clock design.
 
 ### DFI-Domain Datapath
 
@@ -94,12 +94,12 @@ The RDL is authoritative; the registers that drive the DFI plane and PHY integra
 
 | Register     | Offset | Notable fields                                                     |
 |--------------|--------|--------------------------------------------------------------------|
-| `DFI_PHASE`  | 0x060  | `rd_phase[2:0]`, `wr_phase[6:4]` — DFI sub-phase placement (default 0/0) |
-| `PHY_TIMING` | 0x064  | `t_phy_wrlat[7:0]` (reset 0; Nexys A7 tuple programs 1), `t_rddata_en[15:8]` (reset 6), `memtype[16]` (0=DDR2, 1=LPDDR2), `refresh_burst[23:20]` (1..8) |
+| `DFI_PHASE`  | 0x060  | `rd_phase[2:0]`, `wr_phase[6:4]`, `row_phase[15:13]` (DFI sub-phase placement, resets 0), `gear_ratio[8:7]` (read-only, the build's log2(`DFI_RATE`): 1 on the default `DFI_RATE` = 2 build, 2 on the Nexys A7 board's `DFI_RATE` = 4; the DFI plane runs the same build constant, Micro Architect CSR reset ruling 2026-12-17), `bl[12:9]` (reset 8) |
+| `PHY_TIMING` | 0x064  | `t_phy_wrlat[7:0]` (reset 1, the Nexys A7 value), `t_rddata_en[15:8]` (reset 6), `memtype[16]` (0=DDR2, 1=LPDDR2), `refresh_burst[23:20]` (1..8) |
 | `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcs[15:0]` / `t_zqcl[31:16]` — ZQ post-grant holds consumed by the training plane (see `09_training.md`) |
 | `CAL_TRAIN_TIMING` | 0x0AC | `t_mrr[15:0]`, `t_readout[31:16]` — MRR spacing and readout timeout |
 
-`memtype` selects DDR2 vs LPDDR2 at runtime and is consumed by `init_sequencer`, `mc_dfi_cmd_path`, and `mode_register`. Confirm every register and field against the RDL and the generated regmap. The full register map (JEDEC timing, address mapping, refresh/policy modes, calibration, and observation registers) is in the pumice MAS [Register Map](../../pumice_mas/ch04_apb_config/02_csr_map.md).
+`memtype` selects DDR2 vs LPDDR2 at runtime and is consumed by `mc_xddr2_init_sequencer`, `mc_dfi_cmd_path`, `mc_xddr2_mode_register` and the REFpb enable in `mc_scheduler_plane`. `row_phase` places the row lane's command when `SCHED_POLICY.dual_issue` is set (it resets 1 since the 2026-12-17 ruling, so the lane arms as soon as `row_phase` is moved); the row lane needs DDR2 and a `row_phase` different from `rd_phase` and `wr_phase`. Confirm every register and field against the RDL and the generated regmap. The full register map is in Ch 6.3 and in the pumice MAS [Register Map](../../pumice_mas/ch04_apb_config/02_csr_map.md).
 
 ### Narrow-Device (x16) Width Granularities
 

@@ -25,14 +25,15 @@
 
 **Version:** 0.3
 **Date:** 2026-10-20
-**Status:** v0.1, the vision edition. This book is the family-level HAS: the
-plane-stack architecture the partner set out during the Phase-2 common-IP
-campaign, written down as the binding contract the rocks and the products are
+**Status:** the vision edition, kept in step with the RTL. This book is the
+family-level HAS: the plane-stack architecture the Micro Architect set out
+during the Phase-2 common-IP campaign, written down as the binding contract the rocks and the products are
 built against. The per-block microarchitecture lives in
 [common_mas](../common_mas/common_mas_index.md); this book owns the shape of
 the whole and the rules no single block owns.
 
-> **Read this first.** A controller book (pumice/scoria/andesite HAS/MAS) and
+> **Read this first.** A controller book (pumice/scoria/andesite HAS/MAS, the
+> granite/gabbro product documents) and
 > a family doc disagree → the family doc wins and the book is the defect. That
 > rule predates this book (the family INDEX states it); this book is one of
 > the docs it protects. Every claim here is either (a) measured in a named

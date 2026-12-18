@@ -25,105 +25,124 @@
 
 > Per HAS §5.4 for the family-wide config philosophy. This MAS chapter is the **implementation-level** detail for **this controller** specifically: which CSR fields select DDR2-vs-LPDDR2 behavior and which fields are present-but-inert on this generation.
 >
-> The controller is a two-family design (DDR2 + LPDDR2). The single most important family selector is `PHY_TIMING.memtype` (0 = DDR2, 1 = LPDDR2), which `pumice_top` maps to the core's `memtype_i` and which the init sequencer and DFI command formatter branch on. There is **no** separate family capability vector register; `ID` @ 0xFF0 echoes the build's memtype and phase count.
+> The controller is a two-family design (DDR2 + LPDDR2). The single most important family selector is `PHY_TIMING.memtype` (0 = DDR2, 1 = LPDDR2), which `pumice_top` maps to the core's `memtype_i` and which the init sequencer and DFI command formatter branch on. There is **no** family capability register, and `ID` @ 0xFF0 is a constant: it does not report the build's memtype or phase count.
 
 ---
 
 ## The Family Selector: `PHY_TIMING.memtype`
 
-| memtype | Family | What it changes                                                                 |
-|---------|--------|---------------------------------------------------------------------------------|
-| 0       | DDR2   | `mc_xddr2_init_sequencer` runs the DDR2 MRS/precharge/refresh chain; `mc_xddr2_cmd_formatter` drives the DDR2 RAS/CAS/WE command bus |
-| 1       | LPDDR2 | `mc_xddr2_init_sequencer` runs the LPDDR2 MRW chain (MR63/MR10/MR1/MR2/MR3); `mc_xddr2_cmd_formatter` packs the JESD209-2F CA-bus word onto `dfi_address` |
+| memtype | Family | What it changes |
+|---|---|---|
+| 0 | DDR2 | `mc_xddr2_init_sequencer` runs the DDR2 PREA / EMRS / MRS / REF chain; `mc_xddr2_cmd_formatter` drives the RAS / CAS / WE command bus; the dual-issue row lane may run |
+| 1 | LPDDR2 | The init chain runs the MRW chain (MR63, MR10, MR1, MR2, MR3); the formatter packs the JESD209-2F CA word onto `dfi_address`; REFpb becomes available (`REF_CTRL.mode` = 2) and `REF_CTRL.perbank_supported` reads 1; the training plane may run on a `HAS_LPDDR2` build |
 
-`memtype` is set before init and left fixed (see §4.3). DDR2 is the board target; LPDDR2 is the family-reuse path. Both pass the full sim suite.
+: Table 4.4.1: The family selector
+
+`memtype` is set before init and left fixed ([§4.3](03_runtime_overrides.md)).
+DDR2 is the board target; the board SKU builds `HAS_LPDDR2` = 0, which removes
+the LPDDR2 training plane (ZQ and DQ calibration).
 
 ## Field-by-Field Applicability
 
-Fields below are the real CSR fields in `rtl/macro/pumice_csr.rdl` (see §4.2). "DDR2 / LPDDR2" notes whether the field is meaningful on each family in this build.
+Fields below are the CSR fields of `rtl/macro/pumice_csr.rdl`. The full map,
+with the live / inert status of every field, is [§4.2](02_csr_map.md).
 
-### SCHED_TUNING (0x040) — RETIRED, reserved in full
+### SCHED_TUNING (0x040), retired
 
-Every field of this register belonged to the pre-rearchitecture scheduler and
-the CAM + arbiter has never read any of them (retired 2026-09-09). Scheduling
-applicability is `SCHED_POLICY` below.
+Reserved in full since 2026-09-09.
 
 ### SCHED_POLICY (0x068)
 
-| Field         | Applicability                                                        |
-|---------------|----------------------------------------------------------------------|
-| `order_mode`  | Both; 0 FR-FCFS, 1 in_order, 3 age_threshold. **Build-tiered:** in_order is per-channel FIFO on the base build; GLOBAL read-vs-write age order additionally requires `+define+PUMICE_ENHANCED` |
-| `age_thresh`  | Both; age (MC cycles / 16) above which a reference is boosted, for `order_mode` 3 |
-| `prio_sub`    | Both; read-vs-write key within a class (load_over_store / none / age_boost) |
-| `row_sel` / `col_sel` | Both; most- / fewest-pending row and column selection            |
-| `access_pref` | Both; bank_prep (default), column_first, row_first, precharge_first  |
-| `qos_en`      | Both; makes AxQOS the outer pick key                                 |
+| Field | DDR2 | LPDDR2 |
+|---|---|---|
+| `dual_issue` | Live on a `DUAL_ISSUE` build with `row_phase` off both column phases and one column per DFI word | Ignored (an LPDDR2 command fills the CA word) |
+| `fast_rd_release`, `fast_rearm_span` | Live | Live |
+| `order_mode`, `prio_sub`, `row_sel`, `col_sel`, `access_pref`, `qos_en`, `age_thresh` | Inert (BANK_PICK does not read them) | Inert |
+
+: Table 4.4.2: SCHED_POLICY applicability
 
 ### REFRESH_TUNING (0x048)
 
-| Field                  | Applicability                                                        |
-|------------------------|----------------------------------------------------------------------|
-| `page_policy_or`       | Both; drives `page_policy_i` (00 build-time, 01 OPEN, 10 CLOSE, 11 reserved — was HYBRID) |
-| `refresh_defer_active` | **Retired 2026-09-09** — reserved; the JEDEC credits are `REF_CTRL.postpone_limit` / `pullin_limit` |
-| `zqcs_freq_hz`         | **Retired 2026-09-09** — reserved; no ZQCS engine consumed it        |
-| `refpb_policy_or`      | **Retired 2026-09-09** — reserved; refresh mode is `REF_CTRL.mode` (02 = REFpb round-robin, LPDDR2) |
+| Field | Applicability |
+|---|---|
+| `page_policy_or` | Both: 0 build default (OPEN), 1 OPEN, 2 CLOSE, 3 build default |
 
-### ADDR_MAP (0x04C) — family-agnostic
+: Table 4.4.3: REFRESH_TUNING applicability
 
-| Field       | Applicability                                                               |
-|-------------|-----------------------------------------------------------------------------|
-| `bank_lsb`  | Both; the single address-map knob. `= COL_WIDTH` -> ROW_MAJOR; smaller -> interleave. No scheme selector exists. |
-| `hash_en`   | Both; enables the bank XOR-hash (the old XOR_HASH "scheme")                  |
-| `hash_seed` | Both; XOR-hash seed                                                         |
+The refresh fields of this register were retired on 2026-09-09; refresh mode
+and credits are `REF_CTRL` (both families; REFpb on LPDDR2 only).
 
-DDR2/LPDDR2 have no bank groups, so there is no bank-group field. The retired `ADDR_MAP_TUNING` register (with `scheme_or` / `synth_mask_obs` / `xor_seed_runtime`) does not exist; all address mapping is the `ADDR_MAP` register above.
+### ADDR_MAP (0x04C), family-agnostic
 
-### INIT_TUNING (0x050) / INIT_TIMING0/1 (0x058/0x05C)
+| Field | Applicability |
+|---|---|
+| `bank_lsb` | Both; the single address-map knob. `COL_WIDTH` = row-major; smaller = bank interleave |
+| `hash_en`, `hash_seed` | Both; bank XOR hash |
 
-| Field                                     | Applicability                                                |
-|-------------------------------------------|--------------------------------------------------------------|
-| `zq_retries`, `init_timeout_ms`           | Both                                                         |
-| `t_init_wait`, `t_dll_wait`               | Both; on LPDDR2 the sequencer reuses `t_init_wait` for tINIT4 and `t_dll_wait` for tZQINIT (see §5.1) |
-| `t_mrd_wait`, `t_rp_wait`, `t_rfc_wait`   | DDR2 uses all three; LPDDR2 reuses `t_mrd_wait` for post-MRW (`t_rp_wait`/`t_rfc_wait` are inert on the LPDDR2 chain) |
+: Table 4.4.4: ADDR_MAP applicability
+
+DDR2 and LPDDR2 have no bank groups, so there is no bank-group field.
+
+### INIT_TUNING (0x050), INIT_TIMING0/1 (0x058 / 0x05C)
+
+| Field | DDR2 | LPDDR2 |
+|---|---|---|
+| `zq_retries`, `init_timeout_ms` | Inert | Inert |
+| `t_init_wait` | After `dfi_init_complete` | After `dfi_init_complete`, and after MRW(MR63) (tINIT4) |
+| `t_dll_wait` | After MRS(0) + DLL reset (tDLLK) | After MRW(MR10) (tZQINIT) |
+| `t_mrd_wait` | After each MRS / EMRS | After MRW(MR1), MR2, MR3 (tMRW) |
+| `t_rp_wait`, `t_rfc_wait` | After each PREA, each REF | Unused |
+
+: Table 4.4.5: Init field applicability
+
+### Mode-register words
+
+| Register | Applicability |
+|---|---|
+| `MR0`..`MR3` | DDR2 only: the words the DDR2 chain issues |
+| `LP_MR1_OP`..`LP_MR3_OP` | LPDDR2 only: the OP bytes of MRW(MR1..MR3) |
+
+: Table 4.4.6: Mode-register applicability
 
 ### PHY_TIMING (0x064)
 
-| Field           | Applicability                                                             |
-|-----------------|---------------------------------------------------------------------------|
-| `memtype`       | The family selector (above)                                              |
-| `t_phy_wrlat`   | Both; WR cmd -> dfi_wrdata_en (0 = a7ddrphy pre-pull)                     |
-| `t_rddata_en`   | Both; RD cmd -> dfi_rddata_en window                                     |
-| `refresh_burst` | Both; REFs drained per request                                           |
+| Field | Applicability |
+|---|---|
+| `memtype` | The family selector (above) |
+| `t_phy_wrlat` | Both; WR command to `dfi_wrdata_en` (reset 1) |
+| `t_rddata_en` | Both; RD command to `dfi_rddata_en` (reset 6) |
+| `refresh_burst` | Both; REFs drained per request |
 
-### LPDDR2-only registers
+: Table 4.4.7: PHY_TIMING applicability
 
-| Register                          | Applicability                                             |
-|-----------------------------------|-----------------------------------------------------------|
-| `PASR_BANK_MASK_RANK0` (0x030)    | LPDDR2 partial-array self-refresh (MR16); inert on DDR2   |
-| `PASR_SEG_MASK_RANK0` (0x034)     | LPDDR2 PASR segment mask; inert on DDR2                    |
-| `TEMP_DERATE_RANK0` (0x038)       | LPDDR2 MR4 temperature class (RO); inert on DDR2          |
-| `TIMINGS_CL_CWL_WR.tRFCpb`        | LPDDR2 per-bank tRFC; unused by DDR2                      |
-| `CTRL.pwr_req_dpd`                | LPDDR2 Deep Power Down request; inert on DDR2             |
+### LPDDR2-specific registers that pumice does not use
+
+| Register / field | Status |
+|---|---|
+| `PASR_BANK_MASK_RANK0` (0x030), `PASR_SEG_MASK_RANK0` (0x034) | Inert on both families: pumice has no self-refresh path |
+| `TEMP_DERATE_RANK0` (0x038) | Inert; reads 0 (nothing reads MR4) |
+| `TIMINGS_CL_CWL_WR.tRFCpb` | Inert; REFpb recovery is `REF_TIMING_PB.trfc_pb` |
+| `CTRL.pwr_req_dpd` and the other `pwr_req_*` bits | Inert; there is no power-state machine |
+
+: Table 4.4.8: Declared but unused LPDDR2 fields
 
 ## Feature Discovery
 
-There is no `0xFF8` capability vector in this RDL. Software identifies the build via the `ID` register at 0xFF0:
-
-| Bits  | Field       | Meaning                            |
-|-------|-------------|------------------------------------|
-| 7:0   | `version`   | Build version (0x01)               |
-| 15:8  | `memtype`   | Build memtype echo (0 DDR2 / 1 LPDDR2) |
-| 23:16 | `n_phases`  | Gear ratio (1 / 2 / 4)             |
-| 31:24 | `module_id` | Fixed 0xD2                         |
-
-Note the `ID.memtype` field is a build-time echo (default reflects the DDR2 build); the **runtime** family select is `PHY_TIMING.memtype`, which software programs before init.
+There is no capability register. `ID` @ 0xFF0 reads the constant 0xD2020001
+(`module_id` 0xD2, `n_phases` 0x02, `memtype` 0x00, `version` 0x01) on every
+build, and `BUILD` @ 0xFF4 reads 0. The two discoverable facts at run time are
+`REF_CTRL.perbank_supported` (follows `PHY_TIMING.memtype`) and
+`PERF_INFO.built` (`PUMICE_PERF_CNT`). Everything else (`DFI_RATE`,
+`HAS_LPDDR2`, `DUAL_ISSUE`, `HAS_MON`) is known from the build.
 
 ## Not Present in This Generation
 
-The following belong to higher DDR/LPDDR generations and have **no** field in this controller's CSR map: fine-granularity refresh (FGR), write-leveling, MPR, CA training, command-bus training (CBT), bank groups, and inline ECC. They were speculative entries in an earlier family registry and are omitted here rather than tied off.
+Fine-granularity refresh, write levelling, MPR, CA training, command-bus
+training, bank groups and inline ECC have no field in this controller's map.
 
 ## Open Questions / Future Work
 
-- **Multi-rank family fields.** PASR/temperature registers are declared for rank 0 only; a `NUM_RANKS` loop in the RDL would add `*_RANK{N}`.
-- **Capability register.** If a family capability vector proves useful for a generic SoC driver, it can be re-added as an RO register; for now `ID` carries the essentials.
-- **DPD power-state path.** `CTRL.pwr_req_dpd` is defined; the LPDDR2 DPD entry/exit datapath is a follow-up (see §5.2).
+- **Multi-rank family fields.** PASR and temperature registers exist for rank 0
+  only, and are inert.
+- **Capability register.** A build-reflecting `ID` would need `hwif_in` drive.
+- **Power states.** `CTRL.pwr_req_*` (including DPD) have no datapath.

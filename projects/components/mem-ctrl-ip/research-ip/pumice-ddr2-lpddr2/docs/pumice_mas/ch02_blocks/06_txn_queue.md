@@ -29,14 +29,26 @@
 > **never built as a separate block**. The scheduling-view function it was meant
 > to provide is delivered directly by the two command CAMs:
 >
-> - **Pending writes** live in [`mc_wr_data_cam`](05_wr_cmd_cam.md) —
->   `{bank, row, col}` key, free-running age, and the burst data in SRAM.
-> - **Pending reads** live in [`mc_rd_cmd_cam`](04_rd_cmd_cam.md) —
->   `{bank, row, col}` key, free-running age, and a return-ring ticket; the
->   entry frees at issue and `mc_rd_return_ring` owns the return.
-> - **Per-direction completion** is FIFO-based in the intakes
->   ([`mc_wr_intake` / `mc_rd_intake`](02_axi4_slave.md)): the write B
->   FIFO and the read order + rd-data FIFOs.
+> - **Pending writes** live in the write record CAM
+>   [`mc_rec_wr_cam`](05_wr_cmd_cam.md): one entry per page-chunk record of
+>   an AW, `{bank, row, col}` stepping per burst, a free-running age, and the
+>   burst data in a pool of `N_SRAM_SLOTS` slots.
+> - **Pending reads** live in the read record CAM
+>   [`mc_rec_rd_cam`](04_rd_cmd_cam.md): one entry per page-chunk record of
+>   an AR; a burst's return metadata leaves at issue for the return FIFO
+>   `mc_rec_rd_return` ([ch02/18](18_rd_data_path.md)).
+> - **Per-direction completion**: B from the write CAM's AW-order release
+>   queue, R from the return FIFO, both framed by the record intakes
+>   ([`mc_rec_wr_intake` / `mc_rec_rd_intake`](02_axi4_slave.md)).
+>
+> Since memory-controllers MC-043 (2026-12-12) these are the record store
+> (`mc_axi4_rec_plane`). The sections below were written against the
+> per-burst CAMs of `mc_storage_plane` (`mc_wr_data_cam`, `mc_rd_cmd_cam`),
+> which pumice no longer builds; read them as the history of where the
+> queue's responsibilities went. The scheduler-visibility, lifecycle, age and
+> backpressure points hold for the record CAMs with "entry" read as
+> "record", except that a record stays live across its bursts (it steps
+> rather than pops) and a read record frees at its last burst's issue.
 >
 > This chapter is retained to document *where the queue's responsibilities went*
 > and *why*. The SWAG's entry-format, four-state lifecycle, `cam_slot_idx`

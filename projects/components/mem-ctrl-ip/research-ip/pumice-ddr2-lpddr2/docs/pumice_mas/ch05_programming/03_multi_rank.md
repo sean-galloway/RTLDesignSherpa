@@ -25,13 +25,13 @@
 
 > Per HAS §2.1 (multi-rank as differentiator), HAS §3.3 / §3.4 / §3.6 (architecture). FUB-level detail in MAS §2 (`mc_bank_timers` per (rank,bank), `mc_xddr2_refresh_ctrl` round-robin, `mc_xddr2_cmd_formatter` CS_n / ODT).
 >
-> Note: the default board build is single-rank (`NUM_RANKS = 1`). This chapter documents the intended multi-rank programming model; the single-rank RDL declares only `*_RANK0` registers, and per-rank register generation is a follow-up (see §4.2).
+> Note: the default board build is single-rank (`NUM_RANKS = 1`). This chapter documents the intended multi-rank programming model; the single-rank RDL declares only `*_RANK0` registers, and per-rank register generation is a follow-up (see §4.2). Multi-rank is not supported until memory-controllers MC-050 (carry the rank through the record store and BANK_PICK; ISSUE-022 closed into it on 2026-12-17) lands: today the record plane drops the rank and every access goes to rank 0.
 
 ---
 
 ## Discovery
 
-There is no capability vector register in this build. Software knows `NUM_RANKS` from the build parameter (it is a synthesis-time geometry parameter, see §6.1); the `ID` register (0xFF0) reports memtype and phase count but not rank count. Treat the build parameter as authoritative.
+There is no capability register, and `ID` (0xFF0) is a constant that reports nothing about the build. Software knows `NUM_RANKS` from the build parameter ([§6.1](../ch06_configuration/01_build_config.md)). Every pumice build to date is single-rank.
 
 ## Per-Rank Mode Register Loads
 
@@ -44,11 +44,11 @@ csr_write(MR2, mr2_value);
 csr_write(MR3, mr3_value);
 ```
 
-For DDR2 the sequencer uses its own JEDEC-correct MR words; the `MR*` CSRs are the software-visible shadow (see §5.1). Per-rank MR variation (rare) is a future feature.
+The `MR*` CSRs are the words the DDR2 chain issues ([§5.1](01_initialization.md)); a programmed value takes effect at the next init run. Per-rank MR variation is a future feature.
 
 ## Per-Rank PASR (LPDDR2)
 
-Already covered in §5.2. In the single-rank build:
+The PASR registers are declared but inert: pumice has no self-refresh path ([§5.2](02_refresh_power.md)). In the single-rank build:
 
 ```c
 csr_write(PASR_BANK_MASK_RANK0, mask);
@@ -82,9 +82,7 @@ A multi-rank system distributes refresh across the timeline so any single rank o
 
 ## Power State Per-Rank
 
-- Channel-wide CSR `CTRL.pwr_req_*` applies to all ranks (there is no per-rank power request CSR)
-- `STATUS.power_state[7:4]` reports the encoded state
-- Per-rank auto-low-power is not a CSR feature in this build (there is no `POWER_TUNING`; see §5.2)
+pumice has no power-state machine. `CTRL.pwr_req_*` are not connected and `STATUS.power_state` reads 0 ([§5.2](02_refresh_power.md)); per-rank power control would come with that machine.
 
 ## Per-Rank / Per-Bank Observation
 
@@ -108,7 +106,6 @@ driven and had no consumer (pumice BUG-020).
 | Step                                                                 | Why                                       |
 |----------------------------------------------------------------------|-------------------------------------------|
 | Verify the build's `NUM_RANKS` matches the expected DIMM rank count  | Build / board mismatch                    |
-| Program `PASR_*_RANK{N}` if using LPDDR2                              | PASR for LPDDR2 bring-up                   |
 | Verify per-rank ZQ calibration succeeds during init                   | Each rank's drive impedance               |
 | Stress-test rank-switching (read alternating ranks)                   | tRTRS / tCS timing                        |
 
@@ -116,5 +113,5 @@ driven and had no consumer (pumice BUG-020).
 
 - **Per-rank register generation.** The RDL declares only `*_RANK0`; a `NUM_RANKS` loop is needed for PASR/temp/observation and rank-enable.
 - **Per-rank MR override.** Some DIMMs have rank-specific tuning (rare).
-- **Per-rank power control.** `CTRL.pwr_req_*` is channel-wide; per-rank request registers are a follow-up.
+- **Power control.** No power-state machine exists; per-rank power requests would follow it.
 - **Runtime ODT rule select.** ODT is currently baked into `mc_xddr2_cmd_formatter`; a runtime CSR knob could be reintroduced if board diversity needs it.

@@ -33,16 +33,28 @@
 
 Most of the controller's behavior is programmed at runtime by CSR fields, not fixed by parameters. The following are all live CSR-driven core inputs (see the `u_core` port map in `rtl/top/pumice_top.sv`):
 
-| Domain            | CSR field(s)                                                        | Core input                              |
-|-------------------|---------------------------------------------------------------------|-----------------------------------------|
-| Memory type       | `PHY_TIMING.memtype`                                                 | `memtype_i` (0=DDR2, 1=LPDDR2)          |
-| Page policy       | `REFRESH_TUNING.page_policy_or`                                     | `page_policy_i`                         |
-| Address mapping   | `ADDR_MAP.bank_lsb` / `.hash_en` / `.hash_seed`                     | `bank_lsb_i` / `hash_en_i` / `hash_seed_i` |
-| Core JEDEC timing | `TIMINGS_RC_RCD_RP_RAS`, `TIMINGS_CL_CWL_WR.tWR`, `TIMINGS_RTP_RTW`, `TIMINGS_RRD_FAW_WTR_CCD`, `TIMINGS_RFC_REFI.tREFI` | `t_rcd_i`/`t_rp_i`/`t_ras_i`/`t_rc_i`/`t_wr_i`/`t_rtp_i`/`t_rtw_i`/`t_faw_i`/`t_rrd_i`/`t_wtr_i`/`t_ccd_i`/`t_refi_i` |
-| Refresh burst     | `PHY_TIMING.refresh_burst`                                          | `refresh_burst_i`                       |
-| Init waits        | `INIT_TIMING0` / `INIT_TIMING1`                                     | `t_init_wait_i`/`t_dll_wait_i`/`t_mrd_wait_i`/`t_rp_wait_i`/`t_rfc_wait_i` |
-| DFI phase         | `DFI_PHASE.rd_phase` / `.wr_phase`                                  | `rd_phase_i`/`wr_phase_i` (sliced to `clog2(DFI_RATE)`) |
-| PHY data timing   | `PHY_TIMING.t_phy_wrlat` / `.t_rddata_en`                          | `t_phy_wrlat_i`/`t_rddata_en_i`         |
+| Domain | CSR field(s) | Core input |
+|---|---|---|
+| Memory type | `PHY_TIMING.memtype` | `memtype_i` (0 = DDR2, 1 = LPDDR2) |
+| Static page override | `REFRESH_TUNING.page_policy_or` | `page_policy_i` |
+| Page-policy mode | `PAGE_POLICY_CFG.policy_mode`, `PAGE_TIMEOUT_CFG.tr_init` | `page_mode_i`, `page_tr_init_i` |
+| Address mapping | `ADDR_MAP.bank_lsb` / `.hash_en` / `.hash_seed` | `bank_lsb_i` / `hash_en_i` / `hash_seed_i` |
+| JEDEC timing | `TIMINGS_RC_RCD_RP_RAS`, `TIMINGS_RP_AP`, `TIMINGS_CL_CWL_WR.tWR`, `TIMINGS_RTP_RTW`, `TIMINGS_RRD_FAW_WTR_CCD`, `TIMINGS_RFC_REFI` | `t_rcd_i`, `t_rp_i`, `t_rp_ap_rd_i`, `t_rp_ap_wr_i`, `t_ras_i`, `t_rc_i`, `t_wr_i`, `t_rtp_i`, `t_rtw_i` (floored), `t_faw_i`, `t_rrd_i`, `t_wtr_i`, `t_ccd_i`, `t_refi_i`, `t_rfc_i` |
+| Refresh | `PHY_TIMING.refresh_burst`, `REF_CTRL.mode` / `.postpone_limit` / `.pullin_limit`, `REF_TIMING_PB` | `refresh_burst_i`, `ref_mode_i`, `ref_postpone_i`, `ref_pullin_i`, `ref_trefi_pb_i`, `ref_trfc_pb_i` |
+| Init | `INIT_TIMING0` / `INIT_TIMING1`, `MR0`..`MR3`, `LP_MR1_OP`..`LP_MR3_OP`, `CTRL.init_force_restart`, `CTRL.restart_quiesce_en` | the init plane's wait, MR and restart inputs |
+| DFI framing | `DFI_PHASE.rd_phase` / `.wr_phase` / `.row_phase` / `.bl` | `rd_phase_i`, `wr_phase_i`, `row_phase_i` (sliced to `clog2(DFI_RATE)`), `bl_i`. `gear_i` is not a CSR: `pumice_top` ties it to the build's log2(`DFI_RATE`), and `DFI_PHASE.gear_ratio` reports that constant read-only (Micro Architect CSR reset ruling, 2026-12-17) |
+| PHY data timing | `PHY_TIMING.t_phy_wrlat` / `.t_rddata_en` | `t_phy_wrlat_i`, `t_rddata_en_i` |
+| Pick core | `SCHED_POLICY.dual_issue` / `.fast_rd_release` / `.fast_rearm_span`, `SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE` | `dual_issue_en_i`, `fast_rd_en_i`, `fast_rearm_span_i`, `fair_en_i`, `fair_cap_i`, `dir_*_i` |
+| Aggregation | `AGG` | `agg_*_i` (read only when `AGG_DEPTH` > 0) |
+| LPDDR2 calibration | `CAL_CTRL`, `CAL_ZQ_INTERVAL`, `CAL_ZQ_TIMING`, `CAL_TRAIN_TIMING` | the training plane's inputs (`HAS_LPDDR2` builds) |
+| Observability | `MON_*`, `PERF_CTRL.snap` | the Ocelus plane (`HAS_MON`), `perf_snap_i` (`PUMICE_PERF_CNT`) |
+
+: Table 4.3.1: CSR fields that drive the core
+
+`SCHED_POLICY.order_mode` / `prio_sub` / `row_sel` / `col_sel` /
+`access_pref` / `qos_en` / `age_thresh` and all of `SCHED_WR_WM` are also wired
+into the core, but the BANK_PICK pick core does not read them; see
+[§4.2](02_csr_map.md) for every inert field.
 
 ### What a JEDEC timing value MEANS: exactly N, in both blocks
 
@@ -54,6 +66,8 @@ cycles after the first. Both timing blocks now treat the count the same way:
 |---|---|---|
 | `mc_bank_timer` (per bank) | tRC, tRP, tRCD, tRAS, tRTP, tWR | exactly `N` (since b409f364e, MC-003, 2026-10-17) |
 | `mc_global_timers` (per rank / global) | tRRD, tFAW, tCCD, tWTR, tRTW | exactly `N` (since memory-controllers BUG-004, 2026-11-18) |
+
+: Table 4.3.2: Exact-N timing convention
 
 The bank timers load `N-1` (saturating) on the event, so the gate opens exactly
 `N` cycles after the commanding command. The global timers load `N` and open
@@ -78,16 +92,22 @@ subtract a cycle for either block. The one empirical field, the host's
 `rtw_guard` inside tRTW, went from 6 to 7 with BUG-004 so the PHY turnaround the
 board was measured clean at (21 cycles on DQ) did not move.
 
-CL/CWL/BL are **not** driven from the timing CSRs at the core boundary — they are decoded from the mode-register shadow inside the scheduler plane (`mc_xddr2_mode_register.sv`) as the init sequencer programs MR0..MR3 (see §5.1). The `TIMINGS_CL_CWL_WR.CL`/`.CWL` fields are informational in this build.
+CL, CWL and BL are **not** taken from the timing CSRs: they are decoded from the mode-register shadow (`mc_xddr2_mode_register.sv`) as the init chain issues the MR words ([§5.1](../ch05_programming/01_initialization.md)). `TIMINGS_CL_CWL_WR.CL` / `.CWL` are not connected.
+
+Two values are adjusted in hardware before they reach the timers. tCCD is clamped up to `BURST_WORDS` (one column's DQ occupancy), and tRTW is floored at the read-capture window, `t_rddata_en + ceil(DRAM_BL / DFI_RATE) - t_phy_wrlat` ([§4.2](02_csr_map.md)).
 
 ## Commit Semantics
 
-Because the fields drive the core directly, a write takes effect as soon as it lands in the register storage. There is no explicit apply step. Two practical timing classes:
+Because the fields drive the core directly, a write takes effect as soon as it lands in the register storage. There is no explicit apply step. Four practical timing classes:
 
 | Class                         | Fields                                                       | When it takes effect                          |
 |-------------------------------|--------------------------------------------------------------|-----------------------------------------------|
-| Sampled at an event boundary  | JEDEC timings, refresh interval/burst, page policy, scheduler knobs | On the next counter reload / arbiter decision that consumes the value |
-| Sampled continuously          | `memtype`, `bank_lsb`/`hash_*`, DFI phase, PHY data timing    | Combinationally; affects the next command that uses the mapper/formatter |
+| Sampled at an event boundary  | JEDEC timings, refresh interval / burst / credits, page policy | On the next counter reload or pick decision that consumes the value |
+| Sampled at the next init run  | `MR0`..`MR3`, `LP_MR*_OP`, `INIT_TIMING0/1` | On the next init run: reset release or a `CTRL.init_force_restart` edge |
+| Immediate                     | `SCHED_POLICY.fast_rd_release` / `.fast_rearm_span`, `SCHED_FAIR_CFG`, `SCHED_DIR_*` | From the next cycle; safe to change under traffic |
+| Sampled continuously          | `memtype`, `bank_lsb` / `hash_*`, DFI phase and framing, PHY data timing | Combinationally; affects the next command that uses the mapper or formatter |
+
+: Table 4.3.3: When a written field takes effect
 
 ## Safe-Change Guidance
 
@@ -99,32 +119,39 @@ The controller does not enforce a quiet point, so **software** is responsible fo
 
 ## Recommended Programming Order
 
-For a clean bring-up the register writes happen while init is still gated (before `CTRL.init_start`):
+The init chain starts by itself when `aresetn` is released and runs on the
+reset values of the CSRs. Software therefore programs the part and then
+restarts init ([§5.1](../ch05_programming/01_initialization.md)); this is what
+the board host does (`pumice_device.init_restart`).
 
 ```c
-// 1. Select memory type and address mapping (must be set before init)
-csr_write(PHY_TIMING, memtype_field | t_rddata_en_field | t_phy_wrlat_field | refresh_burst_field);
-csr_write(ADDR_MAP,   bank_lsb_field | hash_en_field | hash_seed_field);
+// 1. Family, address map, PHY data timing (before any traffic)
+csr_write(PHY_TIMING, MEMTYPE(DDR2) | T_RDDATA_EN(6) | T_PHY_WRLAT(1) | REFRESH_BURST(1));
+csr_write(ADDR_MAP,   BANK_LSB(COL_WIDTH));
+csr_write(DFI_PHASE,  RD_PHASE(0) | WR_PHASE(0) | ROW_PHASE(1) | GEAR(1) | BL(4));
 
-// 2. Program JEDEC timings for the attached part
-csr_write(TIMINGS_RC_RCD_RP_RAS, ...);
-csr_write(TIMINGS_RFC_REFI,      ...);
-csr_write(TIMINGS_RRD_FAW_WTR_CCD, ...);
-csr_write(TIMINGS_CL_CWL_WR,     ...);
-csr_write(TIMINGS_RTP_RTW,       ...);
-csr_write(INIT_TIMING0, ...);  csr_write(INIT_TIMING1, ...);
+// 2. JEDEC timings for the attached part, in MC cycles
+csr_write(TIMINGS_RC_RCD_RP_RAS, ...);   csr_write(TIMINGS_RP_AP, ...);
+csr_write(TIMINGS_RFC_REFI, ...);        csr_write(TIMINGS_RRD_FAW_WTR_CCD, ...);
+csr_write(TIMINGS_CL_CWL_WR, ...);       csr_write(TIMINGS_RTP_RTW, ...);
+csr_write(INIT_TIMING0, ...);            csr_write(INIT_TIMING1, ...);
 
-// 3. Program MR0..MR3 and (LPDDR2) PASR
+// 3. The MR words the init chain will issue
 csr_write(MR0, ...); csr_write(MR1, ...); csr_write(MR2, ...); csr_write(MR3, ...);
 
-// 4. Trigger init — the values above are already live at the core boundary
-csr_write(CTRL, CTRL_INIT_START);
+// 4. Re-run init on the programmed values: the restart is the rising edge
+csr_write_field(CTRL, init_force_restart, 1);
+csr_write_field(CTRL, init_force_restart, 0);
+while (!csr_read_field(STATUS, init_done)) ;
 ```
 
-There is no apply/poll handshake between the writes — each write is already visible to the core.
+The policy fields (page mode, direction switch, fairness, fast release) reset
+to the recommended values and need no write.
 
 ## Open Questions / Future Work
 
-- **Mid-traffic re-tuning guard.** A future revision could add an optional per-field commit gate (re-introducing a lightweight quiet point) for fields that software wants to change under load. Not present in this build.
-- **CL/CWL CSR coupling.** The `TIMINGS_CL_CWL_WR.CL`/`.CWL` fields are currently informational; the live decode comes from the MR shadow. Deciding whether the CSR or the MR shadow is authoritative is a cleanup item.
-- **Observation readback.** `STATUS`/`OBS_*` are declared but `hwif_in` is tied off in `pumice_top` (see §4.1); wiring them back is a follow-up.
+- **Mid-traffic re-tuning guard.** An optional per-field commit gate for fields
+  software wants to change under load. Not present.
+- **CL / CWL CSR coupling.** `TIMINGS_CL_CWL_WR.CL` / `.CWL` are unconnected;
+  the live decode comes from the MR shadow. Deciding which is authoritative is
+  a cleanup item.

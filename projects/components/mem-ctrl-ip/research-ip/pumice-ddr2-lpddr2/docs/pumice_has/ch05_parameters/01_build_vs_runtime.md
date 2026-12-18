@@ -30,7 +30,7 @@ This controller distinguishes between **build-time parameters** that set the sil
 | Plane | What it controls | Frozen at | Cost of changing |
 |---|---|---|---|
 | **Build-time parameter** | Synthesized silicon footprint: signal widths, table depths, queue sizes, instantiation counts, encoder selection, MAX bounds of runtime values | Elaboration time | Full RTL rebuild + place-and-route + tape-out (silicon) or bitstream rebuild (FPGA) |
-| **Runtime CSR register** | Behavior selection *within* the synthesized footprint: policy choices, threshold values, on/off toggles, active counts up to the build-time MAX | Programmable any time the configuration quiet point is reached (typically during init or under SoC orchestration) | A single APB write |
+| **Runtime CSR register** | Behavior selection *within* the synthesized footprint: policy choices, threshold values, on/off toggles | Programmable while the controller is quiet (see Configuration Quiet Points) | One CSR write |
 
 The architectural rule is straightforward: **if a knob is changing silicon area, it must be build-time. If a knob is only changing behavior of already-synthesized hardware, it must be runtime.**
 
@@ -43,49 +43,36 @@ A controller designed without this distinction tends to collapse one of two ways
 
 This controller targets the middle: **build-time picks what's physically present; runtime picks what's active.**
 
-## The Hybrid Pattern: "Build-Time MAX + Runtime Active"
+## The "Build-Time Enable + Runtime Select" Pattern
 
-Many of this controller's knobs follow a hybrid pattern where the build-time parameter sets a synthesized MAX, and a paired runtime CSR field selects the actually-used value within that MAX.
+Many of this controller's knobs pair a build-time parameter that decides whether a piece of hardware exists with a runtime CSR field that decides whether it is used. A build with the parameter at 0 has no such hardware and the CSR field is inert. The pairs in the current RTL:
 
-Concrete example for `LOOKAHEAD_DEPTH`:
+| Build-time parameter (default) | Runtime CSR field (reset) | What it gates |
+|---|---|---|
+| `DUAL_ISSUE` (1) | `SCHED_POLICY.dual_issue` (1 since the 2026-12-17 CSR reset ruling; was 0) | the row lane, a second command slot for ACT / PRE; runs only on DDR2 with `DFI_PHASE.row_phase` distinct from `rd_phase` and `wr_phase`, so it is inert at the `row_phase` reset (0) |
+| `FAST_RD_RELEASE` (1) | `SCHED_POLICY.fast_rd_release` (1) | commands skip the `CMD_DELAY` write-data lead while no write is in the release line |
+| `FAST_REARM_SPAN` (1) | `SCHED_POLICY.fast_rearm_span` (1) | the span re-arm of the fast release (memory-controllers BUG-009) |
+| `RESTART_QUIESCE` (0) | `CTRL.restart_quiesce_en` (0) | quiescing before a runtime re-init |
+| `AGG_DEPTH` (0) | `AGG.enable` (1), `AGG.age`, `bypass_thresh`, `idle` | the aggregation CAM (MC-044) |
+| `PUMICE_PERF_CNT` (0) | `PERF_CTRL.snap` | the PERF_* counter block; `PERF_INFO.built` reads the parameter |
+| `HAS_MON` (0) | `MON_*` | the Ocelus monitor bus |
+| `HAS_LPDDR2` (1) | `CAL_CTRL`, `CAL_*` | the LPDDR2 ZQ and DQ calibration clients |
 
-```
-Build-time:    LOOKAHEAD_DEPTH_MAX = 4
-               → synthesizes 4 row-address comparators per bank machine
+: Build-time enables with runtime selects
 
-Runtime CSR:   sched_tuning.lookahead_active [3:0]
-               → scheduler peeks min(LOOKAHEAD_DEPTH_MAX, lookahead_active)
-                 same-bank requests per cycle
+## The "Runtime Override of a Build Default" Pattern
 
-For debug:     Write lookahead_active = 0 to force pure page-policy mode
-               Write lookahead_active = 4 to use the full synthesized window
-               No rebuild required.
-```
-
-The same pattern applies to `TXN_QUEUE_DEPTH`, `AGE_MAX`, `REFRESH_DEFER_MAX`, `INIT_ZQ_RETRIES`, `ZQCS_FREQ_HZ`, and others — area is paid once at synthesis for the MAX; runtime selects how much of the synthesized hardware is actively gated.
-
-## The "Build-Time + Runtime Mux" Pattern
-
-For algorithmic choices where multiple alternatives have similar area cost, the build-time parameter selects **which** code paths are synthesized, and a runtime CSR field picks **which** of the synthesized paths is active.
-
-Concrete example for `PAGE_POLICY`:
+The page policy has no build parameter; the engine is always present. `REFRESH_TUNING.page_policy_or` overrides the build default, which is OPEN (`PAGE_POLICY_BUILD_DEFAULT` in `pumice_top`):
 
 ```
-Build-time:    (page policy has no build-time parameter -- the engine is
-                always present; a mode is a CSR value, not a build)
-
-Runtime CSR:   refresh_tuning.page_policy_or [1:0]
-               00 = use build-time default (HAPPY_HYBRID here)
-               01 = force OPEN
-               10 = force CLOSE
-               11 = force HAPPY_HYBRID
-
-For debug:     Sweep policies on real workloads with no rebuilds.
+Runtime CSR:   REFRESH_TUNING.page_policy_or [3:2]
+               0 = build default (OPEN)
+               1 = force OPEN
+               2 = force CLOSE
+               3 = build default (OPEN); the HAPPY_HYBRID encoding is retired
 ```
 
-The build-time choice `PAGE_POLICY = OPEN` would have omitted the HAPPY predictor table from the synthesized design entirely, saving area but losing the ability to switch to HAPPY at runtime. The build-time choice `PAGE_POLICY = HAPPY_HYBRID` synthesizes everything, paying the area cost for the predictor table, in exchange for the ability to switch among any of the three at runtime.
-
-The same pattern applies to `REFPB_POLICY`, `SCHEDULER_MODE`, and HAPPY enable/disable.
+The runtime page-policy engine is selected separately by `PAGE_POLICY_CFG.policy_mode` (Ch 5.4).
 
 Note that address mapping is **not** an example of this pattern. Earlier revisions exposed an `ADDR_MAP_SCHEME` build-time set plus an `ADDR_MAP_TUNING.scheme_or` runtime mux; both have been retired. Address mapping is now a single runtime placement knob — see "The 'Runtime Placement' Pattern" below.
 
@@ -93,7 +80,7 @@ Note that address mapping is **not** an example of this pattern. Earlier revisio
 
 Some knobs neither gate synthesized alternatives nor cap a synthesized MAX — they simply reposition a field within already-present combinational logic. There is no mux and no area choice; the same decode hardware produces different behavior depending on a runtime value.
 
-Address mapping is the canonical case. `addr_mapper.sv` decodes a flat AXI address into `{rank, bank, row, col}` from **one** runtime CSR field, `ADDR_MAP.bank_lsb`, which selects where the bank field sits in the byte-offset-stripped word address. The column fills below (`col_lo`) and above (`col_hi`) the bank; row/rank stack above at invariant positions. The classic "schemes" are just settings of `bank_lsb`:
+Address mapping is the canonical case. `mc_addr_mapper.sv` decodes a flat AXI address into `{rank, bank, row, col}` from **one** runtime CSR field, `ADDR_MAP.bank_lsb`, which selects where the bank field sits in the byte-offset-stripped word address. The column fills below (`col_lo`) and above (`col_hi`) the bank; row/rank stack above at invariant positions. The classic "schemes" are just settings of `bank_lsb`:
 
 ```
 Runtime CSR:   ADDR_MAP.bank_lsb [4:0]   (reset = 0x0A = COL_WIDTH = ROW_MAJOR)
@@ -112,15 +99,15 @@ There is no build-time parameter and no scheme selector: `ROW_MAJOR`, `BANK_INTE
 
 ## The "Runtime Only" Pattern
 
-A small number of knobs have zero area cost and are runtime-only: simple counter compare values, timeout thresholds, retry counts. Examples include `ZQCS_FREQ_HZ`, `INIT_ZQ_RETRIES`, and the various observation-counter clear-on-read controls.
+Many knobs have no build-time presence at all: the JEDEC timings (`TIMINGS_*`, `INIT_TIMING*`), the MR values, the DFI phase and PHY latency fields, the refresh mode and credits (`REF_CTRL`, `REF_TIMING_PB`), the page policy (`PAGE_POLICY_CFG`, `PAGE_TIMEOUT_CFG`), the streak cap (`SCHED_FAIR_CFG`), the direction policy (`SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`) and the ZQ / calibration timings (`CAL_*`). The hardware behind each is always built.
 
-These have no build-time presence at all.
+Some fields exist in the CSR map but are not read by the BANK_PICK core: `SCHED_POLICY.order_mode`, `prio_sub`, `row_sel`, `col_sel`, `access_pref`, `qos_en`, `age_thresh`, and `SCHED_WR_WM`. They were the per-entry arbiter's knobs (retired on pumice, MC-043) and are kept so the register map does not move.
 
 ## Configuration Quiet Points
 
-Runtime CSR writes that change scheduler or refresh-manager behavior take effect at the next **configuration quiet point** — defined as: no DRAM commands in flight, no refresh sequence in progress, and the relevant FSM in its idle state. The CSR slave does not enforce quiet-point writes; the SoC firmware is responsible for sequencing. Writing during normal operation is well-defined but the change does not apply until the next quiet point. There is **no** `config_apply` strobe in this generation — the SoC owns the drain and must quiesce host AXI traffic (and, if needed, wait out any in-flight refresh) before the change is guaranteed to take effect.
+The configuration fields are read by the core directly from the register block; there is no shadow copy and no `config_apply` strobe, so a write reaches the logic at once. The configuration registers are timed as false paths in the board XDCs (the Micro Architect's rule, 2026-11-08), so a change is safe only while the logic that reads it is quiet. Software owns the drain: change scheduler, page-policy, refresh, timing or address-map fields only when host traffic is stopped and the controller is idle. The MR values and `PHY_TIMING.memtype` take effect at the next init run (cold, or `CTRL.init_force_restart`).
 
-Writes to register-file CSRs that have no FSM impact (timing parameter overrides, MR override values, observation counters) take effect immediately and have no quiet-point requirement.
+Command and observation fields (`CTRL.init_force_restart`, `CAL_CTRL.cal_start` / `cal_abort` (single-pulse), `PERF_CTRL.snap`, the status and counter registers) have no quiet-point requirement.
 
 ## Summary
 

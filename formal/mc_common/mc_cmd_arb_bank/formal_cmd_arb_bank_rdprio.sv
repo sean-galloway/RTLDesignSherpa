@@ -147,7 +147,10 @@ module formal_cmd_arb_bank_rdprio #(
         if (!rst_n) begin
             f_wait <= 12'd0; f_starved <= 1'b0; f_starved_q <= 1'b0;
         end else begin
-            f_starved   <= (f_wait >= wr_starve);
+            // the RTL's r_wr_starved since memory-controllers ISSUE-018: the
+            // compare on the counter's NEXT value, so a write column fire or an
+            // empty write side clears the flag at the same edge as the counter
+            f_starved   <= (f_wait >= wr_starve) && !evt_wr && f_wr_queued;
             f_starved_q <= f_starved;
             if (evt_wr)                  f_wait <= 12'd0;
             else if (!f_wr_queued)       f_wait <= 12'd0;

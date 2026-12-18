@@ -1,5 +1,5 @@
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#e8f4e8', 'primaryTextColor': '#000', 'primaryBorderColor': '#228B22', 'lineColor': '#404040', 'secondaryColor': '#f0f0f0', 'tertiaryColor': '#fff'}}}%%
-graph TD
+graph LR
     geared["pumice_top_geared<br/><i>optional host-width wrapper</i>"]
     dwc["axi4_dwidth_converter_wr / _rd<br/><i>formal IP; only when HOST != DW</i>"]
     top["pumice_top"]
@@ -11,31 +11,35 @@ graph TD
     top --> csr
     top --> core
 
-    core --> axi["mc_axi4_plane<br/><i>common-ip</i>"]
-    core --> stor["mc_storage_plane<br/><i>common-ip</i>"]
+    core --> rec["mc_axi4_rec_plane<br/><i>common-ip; record store</i>"]
+    core --> ini["mc_init_plane<br/><i>common-ip</i>"]
     core --> sched["mc_scheduler_plane<br/><i>common-ip</i>"]
     core --> trn["mc_training_plane<br/><i>common-ip</i>"]
     core --> dfi["mc_dfi_2p1_plane<br/><i>common-ip</i>"]
+    core --> perf["mc_perf_counters<br/><i>common-ip; PUMICE_PERF_CNT = 1</i>"]
+    core --> oce["mc_ocelus_plane<br/><i>common-ip; monitors when HAS_MON = 1</i>"]
 
-    axi --> wr_intake["mc_wr_intake<br/><i>axi4_slave_wr + AW-meta FIFO + wr-data FIFO + mc_addr_mapper</i>"]
-    axi --> rd_intake["mc_rd_intake<br/><i>axi4_slave_rd + mc_addr_mapper + snarf probe</i>"]
-    axi --> rd_ring["mc_rd_return_ring<br/><i>read return; RD_PER_ID = 1: mc_rd_return_ring_id (per-ID release)</i>"]
+    rec --> agg["mc_agg_wr / mc_agg_rd<br/><i>aggregation CAM; AGG_DEPTH > 0 only</i>"]
+    rec --> wr_intake["mc_rec_wr_intake<br/><i>axi4_slave_wr + page split + mc_addr_mapper</i>"]
+    rec --> rd_intake["mc_rec_rd_intake<br/><i>axi4_slave_rd + page split + mc_addr_mapper</i>"]
+    rec --> wr_cam["mc_rec_wr_cam<br/><i>write records + burst-slot pool</i>"]
+    rec --> rd_cam["mc_rec_rd_cam<br/><i>read records + same-id issue gate</i>"]
+    rec --> rd_ret["mc_rec_rd_return<br/><i>read return FIFO, issue order</i>"]
+    rec --> head_rec["mc_bank_head_records x 2<br/><i>exact per-bank head records + lanes + counts</i>"]
 
-    stor --> wr_data_cam["mc_wr_data_cam<br/><i>WR CAM + wr-data SRAM; fill/commit-drain/snarf</i>"]
-    stor --> rd_cmd_cam["mc_rd_cmd_cam<br/><i>RD CAM, insert to issue; ring ticket</i>"]
-    stor --> head_rec["mc_bank_head_records x 2<br/><i>per-bank head records; lookup lanes + counts (HEAD_REC_STORE)</i>"]
+    ini --> init_sequencer["mc_xddr2_init_sequencer<br/><i>DDR2 + LPDDR2 JEDEC MR init</i>"]
+    ini --> mode_register["mc_xddr2_mode_register<br/><i>CL/CWL/BL/AL decode</i>"]
 
-    sched --> sched_core["mc_cmd_arb_frfcfs (default) or mc_cmd_arb_bank (HEAD_REC_STORE)<br/>(+ mc_row_lane, DUAL_ISSUE) + mc_bank_timers + mc_global_timers<br/><i>FR-FCFS pick + row lane + timers + cmd FIFO</i>"]
-    sched --> init_sequencer["mc_xddr2_init_sequencer<br/><i>DDR2 + LPDDR2 JEDEC MR init</i>"]
-    sched --> mode_register["mc_xddr2_mode_register<br/><i>CL/CWL/BL/AL decode</i>"]
-    sched --> refresh_ctrl["mc_xddr2_refresh_ctrl<br/><i>tREFI accumulator + drain</i>"]
+    sched --> sched_core["mc_cmd_arb_bank (BANK_PICK) + mc_row_lane<br/>mc_bank_timers + mc_global_timers + mc_sched_blk_mask<br/><i>record pick + row lane + timers + streak cap</i>"]
+    sched --> refresh_ctrl["mc_xddr2_refresh_ctrl<br/><i>tREFI + postpone / pull-in + REFpb</i>"]
     sched --> page_policy["mc_page_policy<br/><i>runtime page policy</i>"]
+    sched --> release["mc_cmd_release<br/><i>command FIFO + release line</i>"]
 
     trn --> trn_shell["mc_training_shell<br/><i>cal-data sideband CDC</i>"]
     trn --> zq_ctrl["mc_lpddr2_zq_ctrl<br/><i>periodic ZQ calibration (slot 0)</i>"]
     trn --> lp_cal["mc_lpddr2_dq_cal<br/><i>LPDDR2 MRR DQ calibration (slot 1)</i>"]
 
-    dfi --> dfi_cdc["mc_dfi_cdc<br/><i>SINGLE CDC; async gaxi FIFOs</i>"]
+    dfi --> dfi_cdc["mc_dfi_cdc<br/><i>datapath CDC; async gaxi FIFOs</i>"]
     dfi --> dfi_cmd_path["mc_dfi_cmd_path<br/><i>+ mc_xddr2_cmd_formatter; drives the phase-packed bus</i>"]
     dfi --> dfi_wr_ser["mc_dfi_wr_serializer"]
     dfi --> dfi_rd_align["mc_dfi_rd_aligner"]
@@ -48,6 +52,6 @@ graph TD
 
     class geared,top top
     class core macro
-    class axi,stor,sched,trn,dfi common
+    class rec,ini,sched,trn,dfi,perf,oce common
     class csr,dwc ip
-    class wr_intake,rd_intake,rd_ring,wr_data_cam,rd_cmd_cam,head_rec,sched_core,init_sequencer,mode_register,refresh_ctrl,page_policy,trn_shell,zq_ctrl,lp_cal,dfi_cdc,dfi_cmd_path,dfi_wr_ser,dfi_rd_align fub
+    class agg,wr_intake,rd_intake,wr_cam,rd_cam,rd_ret,head_rec,init_sequencer,mode_register,sched_core,refresh_ctrl,page_policy,release,trn_shell,zq_ctrl,lp_cal,dfi_cdc,dfi_cmd_path,dfi_wr_ser,dfi_rd_align fub

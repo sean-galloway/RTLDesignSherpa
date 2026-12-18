@@ -882,6 +882,10 @@ class DDR2CharDriver:
         Pumice.set_dir_mode."""
         self.pumice.set_dir_mode(**kw)
 
+    def set_sched_wr_batch_max(self, batch_max: int) -> None:
+        """SCHED_WR_WM.wr_batch_max -- see Pumice.set_sched_wr_batch_max."""
+        self.pumice.set_sched_wr_batch_max(batch_max)
+
     def set_refresh(self, **kw) -> None:
         """REF_CTRL: mode / postpone / pullin -- see Pumice.set_refresh."""
         self.pumice.set_refresh(**kw)

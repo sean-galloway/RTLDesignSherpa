@@ -21,108 +21,94 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-10): this block lives in common-ip now.** The RTL is `mc_axi4_plane`; its microarchitecture is owned by [common_mas mc_axi4_plane — AXI4 host interface and read-return ring](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md). This chapter keeps the pumice provenance and measured history; for current interfaces and parameters, read the common chapter.
+> **Status (2026-12-17): the read return is the record store's FIFO.** Since memory-controllers MC-043 (2026-12-12) pumice returns read data through `mc_rec_rd_return` inside `mc_axi4_rec_plane`: a plain FIFO in issue order, one entry per DRAM burst taken at issue (Micro Architect ruling 2026-12-10). The ticketed return rings `mc_rd_return_ring` / `mc_rd_return_ring_id` are not built by pumice ([ch02/22](22_rd_return_ring.md) keeps their history). The DFI half (`mc_dfi_rd_aligner`, `mc_dfi_cdc`) is unchanged by MC-043.
 
-# Read Data Path (`mc_dfi_rd_aligner` + `mc_rd_return_ring`)
+# Read Data Path (`mc_dfi_rd_aligner` + `mc_rec_rd_return`)
 
-**Modules:** `mc_dfi_rd_aligner.sv`, `mc_dfi_cdc.sv`, `mc_rd_return_ring.sv`, `mc_rd_intake.sv`, with `mc_rd_cmd_cam.sv` as the scheduling window
+**Modules:** `mc_dfi_rd_aligner.sv`, `mc_rec_rd_return.sv` (with `mc_dfi_cdc.sv` between them)
 **Location:** `common-ip/rtl/fub/`
 **Category:** FUB
-**Parents:** `mc_dfi_2p1_plane` (aligner, CDC), `mc_axi4_plane` (ring, intake), `mc_storage_plane` (CAM)
-**Status:** implemented
-
-> The old single-block `rd_cl_aligner` / `rd_data_path_fub` no longer
-> exists. The read data path is split across two clock domains:
->
-> - `mc_dfi_rd_aligner` (`dfi_clk`, `u_rd` in `mc_dfi_2p1_plane`,
->   `mc_dfi_2p1_plane.sv:364-393`) drives `dfi_rddata_en` for each issued
->   READ and captures `dfi_rddata` words into the read CDC FIFO.
-> - `mc_dfi_cdc` (`u_cdc`, `mc_dfi_2p1_plane.sv:240-281`) carries the words to
->   `aclk` in `u_rd_fifo`, a `gaxi_fifo_async` (synchronous FIFO when
->   `DFI_CDC_EN = 0`).
-> - `mc_rd_return_ring` (`aclk`, `u_rd_ring` in `mc_axi4_plane`,
->   `mc_axi4_plane.sv:633-664`) is the outstanding-read buffer. Returns arrive
->   in *issue* order into the slot named by the read's ticket, and the ring
->   drains from its head in *AR* order. Detail in
->   [ch02/22](22_rd_return_ring.md).
-> - `mc_rd_intake` (`u_rd_intake`, `mc_axi4_plane.sv:502-523`) merges the
->   ring's stream with snarf data by its AR-order FIFO and drives the AXI R
->   channel.
-> - `mc_rd_cmd_cam` (`mc_storage_plane`) is the scheduling window only; its
->   entry frees the cycle the column issues ([ch02/04](04_rd_cmd_cam.md)).
->
-> None of these has a datapath FSM: the aligner is a delay line plus
-> counters, the ring is pointers plus per-slot ready bits.
+**Parents:** `mc_dfi_2p1_plane` (`u_rd`, `common-ip/rtl/macro/mc_dfi_2p1_plane.sv:364`), `mc_axi4_rec_plane` (`u_rd_ret`, `common-ip/rtl/macro/mc_axi4_rec_plane.sv:789-822`)
+**Status:** Implemented
 
 ---
 
 ## Purpose
 
-The read data path is the miss path: reads that cannot be satisfied by a
-snarf from the write CAM (see §17) go to DRAM. A read is admitted with a CAM
-entry and a ring ticket in the same cycle, scheduled from the CAM, issued as a
-column command, and from then on followed only by its ticket. The aligner
-turns the PHY's `dfi_rddata` into a framed stream of DFI words, the CDC brings
-it to `aclk`, the ring parks each burst in its ticket's slot, and the ring's
-head releases bursts in AR order to the intake.
+The read data path carries DRAM read data from the PHY to the AXI R channel:
 
-In `pumice_core` the DFI plane's read return lands on `w_ret_*`
-(`{w_ret_last, w_ret_resp, w_ret_data}`, `pumice_core.sv:1230-1232`) and enters
-`mc_axi4_plane` as `rd_dfi_ret_*` (`pumice_core.sv:750-754`). There is no read
-data in `mc_storage_plane`.
+- **`mc_dfi_rd_aligner`** (dfi_clk) drives the `dfi_rddata_en` window for
+  each admitted READ and captures `BL_WORDS` DFI words per read into the read
+  CDC FIFO.
+- **`mc_dfi_cdc`** carries `{last, resp, data}` words from dfi_clk to aclk.
+- **`mc_rec_rd_return`** (aclk) holds one entry per issued DRAM burst, in
+  issue order, and frames R: it drops the beats outside each burst's beat
+  window, attaches the burst's AXI id, and marks RLAST.
+- **`mc_rec_rd_intake`** ([ch02/02](02_axi4_slave.md)) passes R through its
+  skid to the host.
 
-**History.** Until 2026-09-08 `mc_rd_cmd_cam` was the reorder buffer: it held
-each read's data in an SRAM (issue-order return fill, oldest-valid drain gated
-on `r_ready`), so a CAM entry lived for the whole DRAM round trip and the CAM
-depth was the in-flight limit. That capped board reads by Little's law at
-roughly 180 MB/s; the ticketed return ring took them to ~572 MB/s. The DFI
-aligner of that time was a single-window `S_IDLE` / `S_WAIT` / `S_EN` pacing
-FSM with a pending-fire counter; it has since become the multi-outstanding
-delay line described below.
+Read data comes back in issue order (one DRAM, in-order data bus), and the
+read CAM's same-id gate ([ch02/04](04_rd_cmd_cam.md)) makes issue order AR
+order within an id. So the return needs no reorder: it is a FIFO.
+
+## Figure
+
+### Figure 2.4: Read data path: DFI aligner, CDC, return FIFO in issue order
+
+![Read data path on the record store](../assets/graphviz/16_rd_data_path.png)
+
+**Source:** [16_rd_data_path.dot](../assets/graphviz/16_rd_data_path.dot)
 
 ---
 
-## `mc_rd_return_ring` — ticketed return buffer (AR-order release; per-ID with `RD_PER_ID`)
+## `mc_rec_rd_return`: the return FIFO
 
-FSM-free: a head / tail pointer pair, a per-slot ready bit and resp, an
-issue-order ticket FIFO, a fetch pointer, and one BRAM
-(`mc_rd_return_ring.sv:7-40`).
+| Parameter | Module default | Bound in pumice | Purpose |
+|-----------|----------------|-----------------|---------|
+| `DEPTH` | 32 | `RD_RET_DEPTH` (`pumice_top` default 32) | DRAM bursts in flight, issue to R (power of 2) |
+| `AXI_DATA_WIDTH` / `AXI_ID_WIDTH` | 64 / 8 | core `DW` / `IW` | R widths |
+| `AXI_BEATS_PER_BURST` | 4 | `BURST_WORDS` | R beats per DRAM burst |
+| `HAS_MLAST` | 0 | `AGG_DEPTH > 0` | carry the aggregation member mask |
 
-| Stage           | Mechanism | RTL |
-|-----------------|-----------|-----|
-| **allocate**    | the ticket is the tail slot, taken with the CAM insert in AR order; `alloc_ready_o = !full && !tail_pinned` | `mc_rd_return_ring.sv:144-154` |
-| **issue**       | the CAM forwards the issued read's ticket into `u_issue_q` (`gaxi_fifo_sync`, depth `DEPTH`) | `:156-174` |
-| **return fill** | each returned beat is written to `r_mem[ticket x beats + beat]` of the `u_issue_q` head; the last beat sets `r_ready` / `r_resp` and pops the FIFO. `dfi_ret_ready_o` = a ticket is waiting; the slot was allocated at admit, so the fill never waits on storage | `:176-187`, `:300-311`, `:381-384` |
-| **fetch**       | a fetch pointer walks allocated slots in ring order and reads each complete slot's beats into a 2-deep prefetch skid (BRAM read latency exactly 1 cycle), so the next slot prefetches while the current one drains | `:189-259`, `:330-356` |
-| **drain / free** | the skid head is the drain port (`drain_*`: data, resp, last); the head slot frees when its last beat is consumed | `:261-263`, `:358-361` |
+: Table 2.18.1: `mc_rec_rd_return` parameters (`mc_rec_rd_return.sv:64-77`)
 
-Read combining (`RD_MERGE_EN`, 0 on the FPGA SKU) allocates a ticket as a
-*shadow* of an unissued source: it is never issued or filled, becomes ready
-when its source is, fetches the source's beats, and pins the source slot until
-it has been fetched. `RET_BYPASS` / `RET_FALLTHRU` / `MERGE_MARK_REG` are
-granite options; `mc_axi4_plane` defaults them to 0 and pumice does not set
-them. `err_orphan_o` (a return with no ticket in flight, or an issue into an
-empty ring) feeds `mc_ocelus_plane` as `dbg_ret_orphan_o` (`:386`).
+**Structure** (`mc_rec_rd_return.sv:35-46`), all repo FIFOs
+(`gaxi_fifo_sync`), no FSM:
 
-### Ordering guarantee
+| FIFO | Contents | Role |
+|------|----------|------|
+| `u_meta` (`:136`) | `DEPTH` x `{last, keep, skip, id}` (+ member mask with `HAS_MLAST`) | pushed at issue from the read CAM's `iss_*`, popped when the burst's last beat leaves; its fullness is the issue credit (`alloc_ready_o` = its `wr_ready`) |
+| `u_data` (`:157`) | `DEPTH * AXI_BEATS_PER_BURST` beats `{dfi_last, resp, data}` | block RAM, pushed by the DFI return; registered read (a beat popped in cycle t is on the output in t+1) |
+| `u_skid` (`:182`) | 4 beats | credited by `r_cred` (`:197-200`) so a beat popped from block RAM always lands; four credits cover the two-cycle pop-to-visible loop, so R streams one beat per cycle with no combinational path from `r_ready_i` into the block RAM read |
 
-AR order **is** ring order: tickets are allocated from the tail in AR order,
-the fetch pointer and the head both advance in ring order, and a slot is
-fetched only once `r_ready` (or its source's, for a shadow) is set. DRAM returns
-arrive in issue order, which is why the fill is indexed by the issue-order
-ticket FIFO rather than by position. The intake's order FIFO
-(`ORDER_FIFO_DEPTH = RD_RET_DEPTH + 8`, `mc_axi4_plane.sv:517`) holds
-`{source, AxLEN, id}` per admitted read, so it pairs each drained burst with
-its R id and frames each read's AxLEN.
+: Table 2.18.2: `mc_rec_rd_return` storage
 
-### Sizing
+**Issue-time credit.** The read CAM issues a burst only with
+`iss_ready_i` high (its `issue_ready_o` is that signal, never
+slot-qualified). The burst takes its `u_meta` entry in the same cycle and
+frees it when its last beat leaves on R or is dropped by the window. The beat
+FIFO holds `DEPTH` bursts of beats, so a reserved burst always has room:
+`dfi_ret_ready_o` is never low on a legal return.
 
-`RD_RET_DEPTH` (32 in pumice) is the in-flight read limit: 32 x 8 B per cycle
-covers the ~27-cycle board round trip. The DFI plane is sized from it in
-`pumice_core` (`pumice_core.sv:1204-1209`):
-`RD_MAX_OUTSTANDING = RD_RET_DEPTH` for the aligner and
-`RD_FIFO_DEPTH = RD_RET_DEPTH * BURST_WORDS` for the read CDC FIFO, because
-the PHY return cannot be stalled.
+**Beat window** (BUG-010). Every beat of a DRAM burst comes back. Beats
+before `skip` (a record's first burst) and after `keep` (its last burst) are
+consumed without an R beat. RLAST rides beat `keep` of a burst whose `last` is
+set (the AR's last burst), or, with `HAS_MLAST`, a beat the aggregation
+member mask marks as a member AR's last
+(`r_last_o = (w_m_last && r_beat == w_m_keep) || w_m_mark`, `:232`). A burst
+keeps at least one beat, so R ends on RLAST exactly once per AR (per member
+AR when aggregated). The id comes from the burst entry, the response per beat
+from the DFI return.
+
+**Status.** `busy_o` (`:259`) is any burst holding an entry; `occ_o` the
+registered entry count; `err_orphan_o` (`:260`, registered) flags a DFI beat
+that arrived with no issued burst owing beats.
+
+**R contract.** Same-id reads return in AR order (issue gate); reads of
+different ids may interleave on R at DRAM-burst granularity, one burst's kept
+beats contiguous (AXI4-legal; the Micro Architect's ruling of 2026-12-07,
+carried to the record store). Anything that assumes uninterleaved R in AR
+order across ids is wrong for pumice; match R beats to their AR by RID.
 
 ---
 
@@ -158,7 +144,7 @@ is to reject the a7ddrphy preamble valid that arrives one cycle before the
 window. The word goes out as `rd_data_o = dfi_rddata_i`,
 `rd_resp_o = OKAY`, and `rd_last_o` on word `BL_WORDS - 1` (`:169-176`).
 `rd_ret_busy_o` is "a read outstanding"; the scheduler plane synchronizes it to
-`aclk`, and only the BANK_PICK core uses it (pumice's FR-FCFS build does not).
+`aclk`.
 
 The PHY return has no backpressure: a word presented while the CDC FIFO is
 full is lost. The sizing above makes that unreachable; a simulation assertion
@@ -166,32 +152,6 @@ and the `err_beat_lost_o` pulse (to `mc_ocelus_plane` as `rd_beat_lost_o`)
 catch a sizing break (`:312-320`). A calibration sideband (`HAS_CAL_CAPTURE`,
 armed by `cal_expect_i`) captures one word for the training plane's DQ
 calibration (`:178-211`).
-
----
-
-## Block Pipeline View
-
-### Figure 2.4: Read data path: DFI aligner, CDC, ticketed return ring, R per AXI ID or in AR order
-
-![Read Data Path — DFI en-window aligner, CDC, ticketed return ring, R per AXI ID or in AR order](../assets/graphviz/16_rd_data_path.png)
-
-**Source:** [16_rd_data_path.dot](../assets/graphviz/16_rd_data_path.dot)
-
----
-
-## `mc_rd_return_ring` interface
-
-| Signal group | Dir | Description |
-|--------------|-----|-------------|
-| `alloc_valid_i` / `alloc_ready_o` / `alloc_ticket_o` | in / out | Ticket = tail slot, with the CAM insert (`ar_push_valid && rd_cam_ins_ready`) |
-| `alloc_merge_i` / `alloc_src_i` | in | Allocate as a shadow of `alloc_src_i` (read combining; 0 without it) |
-| `issue_valid_i` / `issue_ready_o` / `issue_ticket_i` | in / out | Issued read's ticket from the CAM (`rd_iss_*`) into `u_issue_q` |
-| `dfi_ret_valid_i` / `dfi_ret_ready_o` + `{data, resp, last}` | in / out | Return beats, issue order; ready while a ticket is waiting |
-| `drain_valid_o` / `drain_ready_i` + `{data, resp, last}` | out / in | AR-order stream to `mc_rd_intake` |
-| `occ_o`, `busy_o`, `err_orphan_o` | out | Occupancy (unused), busy, contract-break pulse |
-
-`mc_rd_return_ring.sv:77-123`. The ring carries no AXI id: the intake's order
-FIFO does.
 
 ---
 
@@ -220,7 +180,7 @@ FIFO does.
 | `DFI_RATE`        | 2       | Phases per DFI word (`= DFI_EN_WIDTH`, `DFI_VALID_WIDTH`) |
 | `BL_WORDS`        | 4       | DFI words captured per read; pumice `BURST_WORDS` |
 | `EN_CYC`          | `BL_WORDS` | Enable-window width (DQ occupancy of one read); the plane's `RD_EN_CYC` defaults to `BL_WORDS` |
-| `MAX_OUTSTANDING` | 8       | Outstanding-read tracking depth; pumice `RD_RET_DEPTH` (32) |
+| `MAX_OUTSTANDING` | 8       | Outstanding-read tracking depth; pumice binds `RD_RET_DEPTH` (`rtl/top/pumice_core.sv`, `u_dfi_plane` `RD_MAX_OUTSTANDING`) |
 | `RDEN_W`          | 8       | Width of `t_rddata_en_i`                   |
 | `HAS_CAL_CAPTURE` | 1       | Calibration sideband (2.1 plane)           |
 | `HAS_DBI`         | 0       | Read DBI (DFI 4.0 only)                    |
@@ -229,47 +189,19 @@ FIFO does.
 
 ---
 
-## Out-of-Order Completion (across AXI IDs)
+## Latency and sizing
 
-AXI requires reads of one id to complete in order and lets different ids
-complete out of order. The scheduler may issue reads in any order (row hits
-first). What the R channel sees depends on `RD_PER_ID`:
+- One DFI word per cycle through the aligner and the CDC; one R beat per
+  cycle from the skid once the first beat of a burst is visible.
+- `DEPTH` bounds the bursts in flight from issue to R. The aligner's
+  `MAX_OUTSTANDING` and the read CDC FIFO (`RD_RET_DEPTH * BURST_WORDS`
+  words) are sized from the same parameter in `pumice_core`, so neither
+  backpressures in steady state.
 
-- **`RD_PER_ID = 1`, the pumice default (`!HAS_SNARF`, TASK-063 round 7).**
-  The ring (`mc_rd_return_ring_id`) releases a read as soon as its data is
-  complete and every older read of its id has left; the intake frames R from
-  the metadata drained with each beat. Same-id order and each burst's
-  sub-read order are exact, and the sub-reads of different ids may interleave
-  on R, one sub-read's beats contiguous. AXI4 allows it, and the Micro
-  Architect ruled it the pumice contract. See [ch02/22](22_rd_return_ring.md).
-- **`RD_PER_ID = 0` (and the snarf research configuration).** The ring
-  releases in AR order across all ids, and the intake echoes each burst's id
-  from its order FIFO; cross-id reordering is not used on R.
+## Verification
 
-The sections above describe the AR-order ring; the per-ID ring keeps its
-allocation, fill, BRAM and skid and changes only the release.
-
----
-
-## Verification Notes (cocotb test plan)
-
-| Scenario                                                                 | What it proves                              |
-|--------------------------------------------------------------------------|---------------------------------------------|
-| Insert AR, issue, DFI return, drain: BL burst round-trips                | Full miss-path smoke                        |
-| Returns in issue order land in their tickets' slots                      | Ticket-indexed return fill                  |
-| Out-of-AR-order issue, AR-order R release (`RD_PER_ID = 0`)              | Ring ordering guarantee                     |
-| Out-of-AR-order issue, per-ID release (`test_pumice_top_rd_per_id`, 4 types x 4 cores incl. `ar_order`) | Same-id order, sub-read interleave across ids |
-| Head slot not yet returned stalls the drain while later slots are ready  | Ready-gated fetch                           |
-| `RD_RET_DEPTH` reads in flight: allocation backpressures the AR channel  | In-flight limit at the ring, not the CAM    |
-| DFI aligner `t_rddata_en` sweep (0, 1, N); enable at admit+`t_rddata_en` | Read-latency window alignment               |
-| Back-to-back and tCCD-bubbled read fires                                 | Delay-line enable windows, no lost window   |
-| PHY preamble valid one cycle before the window                           | Credit gate rejects it, framing intact      |
-| `rd_last_o` on DFI word `BL_WORDS-1`                                      | Word counter / burst boundary               |
-| Read combining: two same-id reads of one unissued burst                  | Shadow ticket, one burst returned twice     |
-
----
-
-## Open Questions / Future Work
-
-- **DFI rddata error propagation.** `rd_resp_o` is fixed OKAY; the PHY has no
-  rddata-error input wired, so AXI `rresp` from DRAM is always OKAY.
+- `common-ip/dv/tests/fub/test_mc_rec_rd_intake.py` (intake with the return);
+  formal `formal/mc_common/mc_rec_rd_return` (order and beat window, RLAST,
+  no overflow, credit, no orphan, progress) and `formal/mc_common/mc_axi4_rec_plane`.
+- Every pumice core and top test reads through this path; the
+  char-framework harness matches R to AR by RID (hash mode).

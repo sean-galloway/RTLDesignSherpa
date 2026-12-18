@@ -27,152 +27,172 @@
 
 ---
 
+## Recommended Defaults
+
+The Micro Architect's rule: a mode defaults to the recommended one. Every
+policy field of pumice resets to its recommended value, so a controller that
+software has given only its part timings runs the recommended configuration.
+
+| Field(s) | Reset = recommended | What it selects |
+|---|---|---|
+| `PAGE_POLICY_CFG.policy_mode`, `PAGE_TIMEOUT_CFG.tr_init` | 3, 0 | fixed_open with no idle timer: open page plus the predictor-armed drain close |
+| `REFRESH_TUNING.page_policy_or` | 0 | No static override (build default OPEN) |
+| `SCHED_DIR_ADAPT` | en 1, idle 32, wr_lo 4, wr_hi 0, close 0, close_excl 0 | The adaptive read / write switch, no write-depth drain |
+| `SCHED_DIR_STARVE.starve` | 512 | Starvation bound on the waiting direction |
+| `SCHED_FAIR_CFG` | streak_en 1, streak_cap 32 | Row-hit streak cap |
+| `SCHED_POLICY.fast_rd_release`, `.fast_rearm_span` | 1, 1 | Fast read release with the span re-arm |
+| `SCHED_POLICY.dual_issue` | 1 | The row lane (CSR reset ruling, 2026-12-17; was 0). Inert until `DFI_PHASE.row_phase` is moved off both column phases |
+| `AGG` | enable 1, age 16, bypass_thresh 0, idle 2 | Aggregation on, if built |
+| `REF_CTRL` | mode 0, credits 0 | REFab at the programmed tREFI, strict |
+| `ADDR_MAP` | bank_lsb = `COL_WIDTH`, hash off | Row-major |
+
+: Table 6.2.1: Policy resets (recommended values)
+
+Two fields are not policy but configuration (Micro Architect CSR reset
+ruling, 2026-12-17):
+
+- **`DFI_PHASE.row_phase`** resets 0, the column phases' value, so the row
+  lane that `SCHED_POLICY.dual_issue` enables at reset stays inert until
+  software moves it. Placing it off both column phases is a PHY decision;
+  the board host writes `row_phase` 1.
+- **`DFI_PHASE.gear_ratio`** is read-only, driven by the build:
+  log2(`DFI_RATE`), the same constant the DFI plane runs. It reads 1 on a
+  `DFI_RATE` = 2 build and 2 on a `DFI_RATE` = 4 build; a write is ignored,
+  so there is nothing to program. `DFI_PHASE.bl` resets 8 and must match the
+  MR0 burst length.
+
+The JEDEC timing, init-wait and MR resets are placeholders, not a part: derive
+them from the datasheet and the MC clock ([§5.1](../ch05_programming/01_initialization.md)).
+
 ## Bring-Up Configuration Order
 
-When bring-up software first comes up, recommended order (address map and memtype are set **before** init — see §5.1):
+1. **Family, PHY tuple and address map**: `PHY_TIMING`, `DFI_PHASE`,
+   `ADDR_MAP`. Change the address map only before traffic.
+2. **JEDEC timings**: the `TIMINGS_*` registers, `INIT_TIMING0/1`.
+3. **Mode registers**: `MR0`..`MR3` (DDR2) or `LP_MR*_OP` (LPDDR2).
+4. **Restart init** with a `CTRL.init_force_restart` edge and wait for
+   `STATUS.init_done`.
+5. **Optional**: `DFI_PHASE.row_phase` (arms the row lane, `dual_issue`
+   resets 1), refresh credits (`REF_CTRL`), page mode.
 
-1. **Family + address map (pre-init)** — `PHY_TIMING.memtype`; `ADDR_MAP.bank_lsb` / `.hash_en` / `.hash_seed`.
-2. **JEDEC timings** — the `TIMINGS_*` registers. These do **not** default to
-   anything usable for a given part and clock; leaving them at reset runs the
-   DRAM at the RDL defaults, which is how the board spent a long time at a
-   fraction of its bandwidth. Derive them from the part and the MC clock.
-3. **Static page policy** — `REFRESH_TUNING.page_policy_or` (00 build-time,
-   01 OPEN, 10 CLOSE; 11 reserved).
-4. **Adaptive page policy (optional)** — `PAGE_POLICY_CFG.policy_mode`
-   (0 build default, 1 static_open, 2 static_close, 3 fixed_open,
-   4 adapt_time, 5 adapt_access; 6/7 retired 2026-09-26). Program the table
-   shape **before** the mode select so the predictor starts from a known
-   table: `PAGE_POLICY_CFG.ctr_open_max` / `.ctr_init` for mode 5,
-   `PAGE_TIMEOUT_CFG` for modes 3/4.
-5. **Scheduling order** — `SCHED_POLICY.order_mode` (0 FR-FCFS, 1 in_order,
-   3 age_threshold) plus `.age_thresh` for mode 3. See the build-tier note
-   below.
-6. **Refresh** — `REF_CTRL.mode` / `.postpone_limit` / `.pullin_limit`, and
-   `TIMINGS_RFC_REFI.tREFI`; `PHY_TIMING.refresh_burst`.
-
-> **Build tier.** `order_mode = 1` (in_order) is per-channel FIFO on the base
-> bitstream: each CAM issues only its oldest entry and the arbiter's normal
-> read/write preference chooses the side. GLOBAL read-versus-write age order
-> additionally requires a `+define+PUMICE_ENHANCED` build. A base bitstream
-> accepts the write either way, so software cannot detect the difference by
-> readback — check the build, not the register.
-
-Each write is live immediately at the core boundary; there is no `config_apply` and no quiet-point drain. Quiesce AXI traffic before changing a field that would corrupt in-flight state (see §4.3).
+Each write is live at the core boundary at once; there is no apply step
+([§4.3](../ch04_apb_config/03_runtime_overrides.md)).
 
 ## Address-Map Tuning (single knob)
 
-Address mapping is `ADDR_MAP.bank_lsb` alone (plus the optional XOR-hash). There is no scheme selector, `scheme_or`, or `xor_seed_runtime`:
+Address mapping is `ADDR_MAP.bank_lsb` plus the optional XOR hash:
 
 ```c
-// ROW_MAJOR: bank field above the whole column
+// Row-major: bank field above the whole column
 csr_write(ADDR_MAP, BANK_LSB(COL_WIDTH));
 
-// Max BANK_INTERLEAVE: bank field just above the burst's low column bits
-csr_write(ADDR_MAP, BANK_LSB(log2_cols_per_burst));
+// Bank interleave: bank field just above one DRAM burst's columns
+csr_write(ADDR_MAP, BANK_LSB(log2(DRAM_BL)));
 
-// XOR_HASH folded on top of any placement
+// XOR hash on top of any placement
 csr_write(ADDR_MAP, BANK_LSB(COL_WIDTH) | HASH_EN | HASH_SEED(seed));
 ```
 
-RTL clamps `bank_lsb` to `[0, COL_WIDTH]`; keep `log2(DRAM_BL) <= bank_lsb <= COL_WIDTH` so a DRAM burst stays inside one bank (see §4.4 and `common-ip/rtl/fub/mc_addr_mapper.sv`). `DRAM_BL`, not `BL/DFI_RATE`: the mapper indexes device words, so a burst spans `DRAM_BL` columns here (pumice BUG-022, measured in `dv/tests/fub/test_addr_mapper.py::minimum_bank_lsb_is_measured`). Change address mapping only before init or with the datapath idle.
+The mapper clamps `bank_lsb` to [0, `COL_WIDTH`]. Keep
+`log2(DRAM_BL) <= bank_lsb` so a DRAM burst stays in one bank and one record's
+page chunk: the mapper indexes device words, so a burst spans `DRAM_BL` columns
+(pumice BUG-022). `bank_lsb` also sets the page chunk the intakes cut records
+at, so a smaller value means more, shorter records per transfer.
+
+## Page Policy
+
+| `policy_mode` | Name | Behaviour |
+|---|---|---|
+| 0 | build default | OPEN |
+| 1 | static_open | Rows stay open until a conflict or refresh |
+| 2 | static_close | Every column auto-precharges |
+| 3 | fixed_open (reset) | Open page; `tr_init` > 0 adds an idle-close timer; the predictor arms close-on-drain per bank |
+| 4 | drain_timeout | Auto-precharge on a known conflict plus a history-gated drain close |
+| 5..7 | retired | Fall through to the build default |
+
+: Table 6.2.2: Page-policy modes
+
+`REFRESH_TUNING.page_policy_or` (1 OPEN, 2 CLOSE) is the older static
+override. The adaptive modes adapt_time / adapt_access (old 4 / 5) and
+rbl_static / rbl_dyn (6 / 7) are retired, with their table-shape fields.
+
+## Scheduler Knobs That Exist on BANK_PICK
+
+| Knob | Field | Effect |
+|---|---|---|
+| Direction switch | `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE` | When the bus turns between reads and writes; `wr_hi` / `wr_lo` add a write-depth drain, which a starvation turn outranks (ISSUE-020) |
+| Streak cap | `SCHED_FAIR_CFG` | Bounds one row's column run while other ids wait |
+| Fast read release | `SCHED_POLICY.fast_rd_release`, `.fast_rearm_span` | Reads skip the write-data lead after a write phase |
+| Row lane | `SCHED_POLICY.dual_issue` | ACT / PRE beside a column |
+
+: Table 6.2.3: Live scheduler knobs
+
+`SCHED_POLICY.order_mode`, `prio_sub`, `row_sel`, `col_sel`, `access_pref`,
+`qos_en`, `age_thresh` and all of `SCHED_WR_WM` are inert: they belonged to the
+per-entry FR-FCFS core, which pumice no longer builds. In-order scheduling,
+age-threshold boosting and QoS priority are not available.
 
 ## Characterization Sweep Order
 
-| Sweep order | Knob                                   | Why                                        |
-|-------------|----------------------------------------|--------------------------------------------|
-| 1           | `ADDR_MAP.bank_lsb`                     | Largest impact on row-hit / bank parallelism |
-| 2           | `ADDR_MAP.hash_en` / `.hash_seed`       | Defeat power-of-two-stride hot-banking     |
-| 3           | `REFRESH_TUNING.page_policy_or`         | OPEN vs CLOSE for the workload mix         |
-| 4           | `PAGE_POLICY_CFG.policy_mode`           | Adaptive paging: 4 adapt_time, 5 adapt_access (6/7 retired) |
-| 5           | `SCHED_POLICY.access_pref`              | column_first vs row_first vs precharge_first |
-| 6           | `REF_CTRL.postpone_limit` / `.pullin_limit` | Refresh latency vs sustained BW        |
-| 7           | `SCHED_POLICY.order_mode` / `.age_thresh` | Ordering guarantee vs bandwidth          |
-| 8           | `SCHED_WR_WM.wr_high_wm` / `.wr_low_wm` | Write-batching turnaround                  |
+| Order | Knob | Why |
+|---|---|---|
+| 1 | `ADDR_MAP.bank_lsb` | Largest effect on row hits and bank parallelism |
+| 2 | `ADDR_MAP.hash_en` / `.hash_seed` | Breaks power-of-two stride hot-banking |
+| 3 | `PAGE_POLICY_CFG.policy_mode`, `PAGE_TIMEOUT_CFG.tr_init` | Paging for the workload mix |
+| 4 | `SCHED_DIR_ADAPT` / `SCHED_DIR_STARVE` | Turnaround count against read latency |
+| 5 | `SCHED_FAIR_CFG.streak_cap` | Fairness across ids against row hits |
+| 6 | `REF_CTRL.postpone_limit` / `.pullin_limit` | Refresh latency against sustained bandwidth |
+
+: Table 6.2.4: Characterization sweep order
 
 ## Telemetry to Watch
 
-Observation registers per §4.2. All of these are DRIVEN and free-running: read
-two and subtract for a window.
+All free-running: read twice and subtract for a window. The `PERF_*` block
+(`PUMICE_PERF_CNT` builds) gives a coherent snapped window instead.
 
-| Telemetry register              | What it tells you                    | Tune action                          |
-|---------------------------------|--------------------------------------|--------------------------------------|
-| `OBS_ROW_HIT[bank]`             | Per-bank row hits                    | address mapping (`bank_lsb`/`hash`), page policy |
-| `PAGE_STATS_{HIT,MISS,EMPTY}`   | Column ops, and the cause of each activation | page policy, `tr_init`       |
-| `SCHED_STATS_{ACT,PRE}`         | Activations and closes               | page policy, `tr_init`               |
-| `REF_STATS_REF` / `_REF_BUSY`   | Refreshes, and those firing with work pending | `tREFI`, `REF_CTRL.postpone_limit` |
-| `STALL_*`                       | Stall-cause attribution              | whichever cause dominates            |
+| Telemetry | What it tells you | Tune |
+|---|---|---|
+| `OBS_ROW_HIT[bank]` | Per-bank row hits | Address map, page policy |
+| `PAGE_STATS_{HIT,MISS,EMPTY}`, `SCHED_STATS_{ACT,PRE}` | Column count, cause of each ACT, closes | Page policy, `tr_init` |
+| `REF_STATS_REF_BUSY` | Refreshes issued with work pending | `tREFI`, refresh credits |
+| `STALL_*` | Stall-cause attribution | Whichever cause dominates (confirm by moving the knob) |
+| `SCHED_BANK_CNT_*` | Records waiting per bank | Address map |
+| `PERF_ROW_{HIT,EMPTY,CONFLICT}`, `PERF_RD_LAT_*`, `PERF_RDQ_OCC_*` | Read row outcome, AR-to-R latency, read occupancy | Page policy, `RD_RET_DEPTH` at build |
 
-**AXI latency and queue occupancy are not here on purpose.** They are properties
-of the interface, measured outside the controller by `axi_bus_meter` and
-`axi_perf_latency_hist` (the characterisation harness instantiates both). The
-`OBS_AXI_*` and `OBS_TXN_QUEUE_DEPTH_*` registers this table used to list were
-removed on 2026-09-28 -- they were never driven and always read zero, so every
-"tune action" in those rows was keyed on a constant (pumice BUG-020).
-| `OBS_WORDS[9]`                  | Packed obs_* harvest                 | FUB-internal diagnostics             |
+: Table 6.2.5: Telemetry
 
-## Workload-Specific Recipes
+AXI-side latency and queue occupancy outside the controller are measured by
+`axi_bus_meter` and `axi_perf_latency_hist` in the characterization harness.
 
-### Streaming (DMA, video, audio capture)
+## Workload Recipes
+
+### Streaming (DMA, video)
 
 ```c
-// Maximize row-hit, credit refresh, interleave banks
-csr_write(REFRESH_TUNING, PAGE_POLICY_OR(1 /*OPEN*/));
-csr_write(SCHED_POLICY,   ORDER_MODE(0 /*FR-FCFS*/));   // reorders across the whole CAM
-csr_write(REF_CTRL,       POSTPONE_LIMIT(8) | PULLIN_LIMIT(8));
-csr_write(ADDR_MAP,       BANK_LSB(log2_cols_per_burst));   // bank-interleave (pre-init)
+csr_write(ADDR_MAP, BANK_LSB(COL_WIDTH));                  // row-major, before traffic
+csr_write(REF_CTRL, POSTPONE_LIMIT(6) | PULLIN_LIMIT(8));  // refresh into idle time
+// page mode, direction switch, streak cap and fast release: leave at reset
 ```
 
-### Low-Latency Bursty (CPU)
+### Many Concurrent Masters
 
 ```c
-// Adaptive close: let the per-row predictor decide when to shut the page.
-// Table shape FIRST, then the mode select.
-csr_write(PAGE_POLICY_CFG, CTR_OPEN_MAX(2) | CTR_INIT(0));
-csr_write(PAGE_POLICY_CFG, CTR_OPEN_MAX(2) | CTR_INIT(0) | POLICY_MODE(5 /*adapt_access*/));
-csr_write(REFRESH_TUNING,  PAGE_POLICY_OR(1 /*OPEN*/));
-csr_write(REF_CTRL,        POSTPONE_LIMIT(1) | PULLIN_LIMIT(1));
-csr_write(ADDR_MAP,        BANK_LSB(COL_WIDTH) | HASH_EN | HASH_SEED(seed));  // pre-init
+csr_write(ADDR_MAP, BANK_LSB(COL_WIDTH) | HASH_EN | HASH_SEED(seed));
+// keep SCHED_FAIR_CFG on; lower streak_cap if one stream starves the others
 ```
 
-### Real-Time / Safety-Critical
+### Latency-Bounded
 
 ```c
-// in_order = per-channel FIFO (global rd-vs-wr age order needs an
-// ENHANCED build). Expect a bandwidth cost: under the auto-precharge paging
-// modes each access is two dependent commands, so it pays the arbiter's pick
-// pipeline twice -- see ch02 §7 and pumice ISSUE-006 (was PUMICE-021).
-csr_write(SCHED_POLICY,   ORDER_MODE(1 /*in_order*/));
-csr_write(REFRESH_TUNING, PAGE_POLICY_OR(2 /*CLOSE*/));
-csr_write(REF_CTRL,       POSTPONE_LIMIT(0) | PULLIN_LIMIT(0));   // strict tREFI
+csr_write(SCHED_DIR_STARVE, STARVE(128));                  // tighter turn bound
+csr_write(REF_CTRL, POSTPONE_LIMIT(0) | PULLIN_LIMIT(0));  // strict refresh
 ```
 
-If strict ordering is not actually required and the goal is only bounded
-latency, prefer `ORDER_MODE(3 /*age_threshold*/)` with `AGE_THRESH(n)`: it runs
-FR-FCFS until a reference ages past `16*n` MC cycles and only then narrows to
-the aged set, which bounds starvation at a fraction of the bandwidth cost.
-
-## Telemetry-Driven Auto-Tuning Loop
-
-For SoCs with firmware capable of background loops (once observation readback is wired):
-
-```c
-void periodic_autotune(void) {
-    static uint8_t defer = 8;
-    uint32_t pending_max = csr_read(OBS_REFRESH_PENDING_MAX);
-
-    if (pending_max > DEFER_BUDGET * 7 / 8)      { if (defer > 1) defer--; }
-    else if (pending_max < DEFER_BUDGET / 4)     { if (defer < 8) defer++; }
-
-    uint32_t v = csr_read(REFRESH_TUNING);
-    v = (v & ~REFRESH_DEFER_ACTIVE_MASK) | REFRESH_DEFER_ACTIVE(defer);
-    csr_write(REFRESH_TUNING, v);   // live on the next refresh event boundary
-}
-```
-
-Run every ~100 ms. Writes are cheap (no commit drain) and workload-dependent tuning is automatic.
+There is no in-order mode on BANK_PICK; ordering is AXI's (per id, per
+direction).
 
 ## Open Questions / Future Work
 
-- **Observation readback.** The telemetry recipes assume `hwif_in` is wired; it is tied off today (§4.1).
-- **Profile-select CSR.** A single "workload profile" field that switches all knobs at once would simplify firmware; adds CSR area. Punt.
-- **QoS priority.** `awqos`/`arqos` are on the AXI port but not yet consumed by the scheduler; a v2 hook.
+- **QoS priority.** `AxQOS` reaches the records but not the pick.
+- **Profile select.** One field that switches all knobs at once would simplify
+  firmware; not built.

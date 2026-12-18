@@ -11,11 +11,11 @@
         "wave": "01....0....1....0."
       },
       {
-        "name": "rt_alloc_ready",
+        "name": "ret entry free",
         "wave": "1.....0....1....0."
       },
       {
-        "name": "ring occupancy",
+        "name": "ret FIFO occupancy",
         "wave": "2.2.2.2....2.2.2..",
         "data": [
           "0",
@@ -41,7 +41,7 @@
     ]
   ],
   "head": {
-    "text": "BAD PERF: reads bounded by ring depth / round-trip -- 470.9 MB/s"
+    "text": "BAD PERF: reads bounded by RD_RET_DEPTH / round trip -- 470.9 MB/s at 32"
   },
   "config": {
     "hscale": 1

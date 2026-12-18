@@ -288,14 +288,19 @@ def bad_admit_gate_half_rate():
 
 
 def bad_ring_depth_bound():
-    """Reads bounded by RD_RET_DEPTH / round-trip rather than by tCCD."""
+    """Reads bounded by RD_RET_DEPTH / round trip rather than by tCCD.
+
+    Measured 2026-09 on the old return ring (entries taken at admit). The
+    record store's return FIFO (MC-043) takes its entry at issue and frees it
+    when R drains, so the same bound, depth / round trip, still applies.
+    """
     return {
         "signal": [
             {"name": "aclk",                "wave": "p................."},
             ["issue",
              {"name": "cmd_valid_o",        "wave": "01....0....1....0."},
-             {"name": "rt_alloc_ready",     "wave": "1.....0....1....0."},
-             {"name": "ring occupancy",     "wave": "2.2.2.2....2.2.2..",
+             {"name": "ret entry free",     "wave": "1.....0....1....0."},
+             {"name": "ret FIFO occupancy", "wave": "2.2.2.2....2.2.2..",
               "data": ["0", "16", "32 FULL", "32 FULL", "16", "32 FULL", "32"]},
             ],
             ["return",
@@ -303,7 +308,7 @@ def bad_ring_depth_bound():
              {"name": "s_axi_rvalid",       "wave": "0.........1......."},
             ],
         ],
-        "head": {"text": "BAD PERF: reads bounded by ring depth / round-trip -- 470.9 MB/s"},
+        "head": {"text": "BAD PERF: reads bounded by RD_RET_DEPTH / round trip -- 470.9 MB/s at 32"},
         "config": {"hscale": 1},
     }
 
@@ -427,137 +432,40 @@ def patho_inorder_serialization():
 
 
 def rd_return_ring():
-    """Reads in flight beyond the scheduling window (pumice_rd_return_ring).
+    """Reads in flight beyond the record window (mc_rec_rd_return).
 
-    Folded into the generator 2026-09-10. It had been committed as a
-    hand-written JSON -- the only wave in the set with no generator, so it
-    sat outside every check the others get, and its bus labels outnumbered
-    its slots (the last one rendered nowhere).
+    Redrawn 2026-12-17 for the record store (memory-controllers MC-043): the
+    read return is a plain FIFO in ISSUE order, its entry taken when the pick
+    core issues the burst (not at AR). The read CAM's same-id issue gate keeps
+    one id in AR order, so R is AR order per id and ids interleave. The
+    AR-order / per-id return ring this diagram used to show is gone.
     """
     return {
         "signal": [
-            {
-                "name": "aclk",
-                "wave": "p................"
-            },
-            [
-                "admit",
-                {
-                    "name": "ar_push (AR k)",
-                    "wave": "x3333x...........",
-                    "data": [
-                        "k0",
-                        "k1",
-                        "k2",
-                        "k3"
-                    ]
-                },
-                {
-                    "name": "ring alloc_ticket",
-                    "wave": "x3333x...........",
-                    "data": [
-                        "t0",
-                        "t1",
-                        "t2",
-                        "t3"
-                    ]
-                },
-                {
-                    "name": "cam ins (slot,ticket)",
-                    "wave": "x3333x...........",
-                    "data": [
-                        "s0:t0",
-                        "s1:t1",
-                        "s2:t2",
-                        "s3:t3"
-                    ]
-                }
+            {"name": "aclk",                    "wave": "p................"},
+            ["admit",
+             {"name": "AR (id)",                "wave": "x3333x...........",
+              "data": ["A", "B", "A", "C"]},
+             {"name": "rd CAM record",          "wave": "x3333x...........",
+              "data": ["r0:A", "r1:B", "r2:A", "r3:C"]},
             ],
-            [
-                "issue",
-                {
-                    "name": "arbiter rd issue slot",
-                    "wave": "x.....2.2.2.2....",
-                    "data": [
-                        "s1",
-                        "s0",
-                        "s3",
-                        "s2"
-                    ]
-                },
-                {
-                    "name": "cam sch_valid",
-                    "wave": "=.=.=.=.=.=.=.=..",
-                    "data": [
-                        "0",
-                        "1",
-                        "3",
-                        "7",
-                        "F",
-                        "D",
-                        "C",
-                        "4"
-                    ]
-                },
-                {
-                    "name": "ring issue_q push",
-                    "wave": "x.....2.2.2.2....",
-                    "data": [
-                        "t1",
-                        "t0",
-                        "t3",
-                        "t2"
-                    ]
-                }
+            ["issue",
+             {"name": "pick: RD burst",         "wave": "x.....2x2x2x2x...",
+              "data": ["r1", "r0", "r3", "r2"]},
+             {"name": "ret FIFO push (at issue)", "wave": "x.....2x2x2x2x...",
+              "data": ["B", "A", "C", "A"]},
+             {"name": "ret FIFO occupancy",     "wave": "=.....=.=.=...=.=",
+              "data": ["0", "1", "2", "3", "2", "1"]},
             ],
-            [
-                "return",
-                {
-                    "name": "dfi_ret burst",
-                    "wave": "x..........2.2.2.",
-                    "data": [
-                        "t1",
-                        "t0",
-                        "t3"
-                    ]
-                },
-                {
-                    "name": "ring ready[t]",
-                    "wave": "=..........=.=.=.",
-                    "data": [
-                        "0000",
-                        "0010",
-                        "0011",
-                        "1011"
-                    ]
-                }
+            ["return",
+             {"name": "dfi read burst",         "wave": "x..........2x2x2x",
+              "data": ["B", "A", "C"]},
+             {"name": "s_axi_rid (R)",          "wave": "x...........2x2x2",
+              "data": ["B", "A", "C"]},
             ],
-            [
-                "drain",
-                {
-                    "name": "drain (head)",
-                    "wave": "x............2.2.",
-                    "data": [
-                        "t0",
-                        "t1"
-                    ]
-                },
-                {
-                    "name": "ring head/free",
-                    "wave": "=............=.=.",
-                    "data": [
-                        "t0",
-                        "t1",
-                        "t2"
-                    ]
-                }
-            ]
         ],
-        "head": {
-            "text": "Read return ring -- reads in flight beyond the CAM window"},
-        "config": {
-            "hscale": 1
-        }
+        "head": {"text": "Read return FIFO: entry at issue, R in issue order, ids interleave"},
+        "config": {"hscale": 1},
     }
 
 

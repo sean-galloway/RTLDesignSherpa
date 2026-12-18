@@ -40,7 +40,11 @@ wedged or about to be.
 > reproduces the healthy endpoints these shapes are measured against (writes
 > 570.3, row_major read 572.3 MB/s — `char-perf/reports/char_postfix_2026-10-03.csv`,
 > FINDINGS_litedram_ab_2026-10-03.md). Captions below keep their capture-date
-> numbers; where a post-fix re-measure exists it is noted inline.
+> numbers; where a post-fix re-measure exists it is noted inline. They were
+> also captured before the record store (memory-controllers MC-043,
+> 2026-12-10) replaced the per-burst CAMs and the return ring, and before
+> BANK_PICK became pumice's only pick core; each caption says where that
+> changes the mechanism.
 
 ## Bad performance -- correct, just slow
 
@@ -48,13 +52,13 @@ wedged or about to be.
 
 ![Admit gate at half rate](../assets/waves/13_bad_admit_gate_half_rate.png)
 
-BAD PERF -- read admit at HALF rate. The arm bit was cleared by its own admit and could only re-set the next cycle, so one sub-command (= one DRAM burst = one column here) admitted every TWO cycles. Ceiling 0.5 x 8 B x 75 MHz = 300 MB/s; measured 291.7 against 570 for writes. Integrity was perfect throughout -- this shape is the ONLY symptom.
+BAD PERF -- read admit at HALF rate. The arm bit was cleared by its own admit and could only re-set the next cycle, so one sub-command (= one DRAM burst = one column here) admitted every TWO cycles. Ceiling 0.5 x 8 B x 75 MHz = 300 MB/s; measured 291.7 against 570 for writes. Integrity was perfect throughout -- this shape is the ONLY symptom. (The per-burst intake this was measured on is gone; the shape is how any half-rate intake presents.)
 
-#### Waveform 7.12: Reads bounded by the return ring
+#### Waveform 7.12: Reads bounded by the read-return depth
 
-![Reads bounded by the return ring](../assets/waves/14_bad_ring_depth_bound.png)
+![Reads bounded by the read-return depth](../assets/waves/14_bad_ring_depth_bound.png)
 
-BAD PERF -- reads bounded by the RETURN RING, not by tCCD. Tickets allocate at admit and free only when the beat drains ~49 cycles later, so the sustained rate is DEPTH/latency: 32/49 = 0.78 col/cycle = 470.9 MB/s, which is exactly what the board measured at depth 32. Issue goes idle in bursts (alloc_ready low) even though every DRAM timer is clear. Depth 64 -> 571.3 MB/s (572.3 re-measured on the post-fix image, 2026-10-03).
+BAD PERF -- reads bounded by `RD_RET_DEPTH`, not by tCCD. An entry is held from allocation until its beat drains to R ~49 cycles later, so the sustained rate is depth / latency: 32/49 = 0.78 col/cycle = 470.9 MB/s, exactly what the board measured at depth 32 on the 2026-09 return ring (entries taken at admit). Issue goes idle in bursts (no free entry) even though every DRAM timer is clear. Depth 64 -> 571.3 MB/s (572.3 re-measured on the post-fix image, 2026-10-03), which is why the board builds 64. The record store's return FIFO takes its entry at issue rather than admit, which shortens the hold by the queueing time but leaves the bound depth / round trip.
 
 #### Waveform 7.13: Page thrash
 
@@ -86,27 +90,30 @@ PATHOLOGICAL -- row ping-pong between masters. Two generators on different ROWS 
 
 ![In-order serialization](../assets/waves/19_patho_inorder_serialization.png)
 
-PATHOLOGICAL -- in_order (SCHED_POLICY.order_mode=1). Every entry is eligible and several are page hits, but only the HEAD may issue, so a row-interleaved stream pays PRE+ACT between consecutive columns while the hit sits two entries back. This is the cost of the mode, not a defect: it exists to make ordering observable. Roughly 13x on the board (2026-10-03 post-fix image: 45.0 MB/s vs 572.3 open_page, row_major bl8; was ~17x against the 2026-09 close-page baseline) -- use it to prove reordering is what is buying the bandwidth, never in production.
+PATHOLOGICAL -- in_order (SCHED_POLICY.order_mode=1, a mode of the retired per-entry FR-FCFS core; BANK_PICK ignores order_mode, so pumice can no longer select it). Every entry is eligible and several are page hits, but only the HEAD may issue, so a row-interleaved stream pays PRE+ACT between consecutive columns while the hit sits two entries back. This is the cost of the mode, not a defect: it exists to make ordering observable. Roughly 13x on the board (2026-10-03 post-fix image: 45.0 MB/s vs 572.3 open_page, row_major bl8; was ~17x against the 2026-09 close-page baseline) -- it was used to prove reordering is what buys the bandwidth. The shape remains the signature of any head-of-line serialisation.
 
 #### Waveform 7.18: Stale bank image (closed)
 
 ![Stale bank image (closed)](../assets/waves/09_failure_stale_image_wedge.png)
 
-CURRENT FAILURE (mask relaxed, no forward-state): 2nd same-bank RD classified on STALE row image -> lands on closing row -> never returns -> in-order AR-drain wedges -> stuck RD head-of-line-blocks WRs in the shared cmd FIFO -> write 'wedges first'. Reference only.
+CLOSED FAILURE (2026-09, mask relaxed, no forward state): the 2nd same-bank RD classified on a STALE row image -> lands on a closing row -> never returns -> the in-order AR drain wedges -> the stuck RD head-of-line-blocks WRs in the shared command FIFO -> the write path 'wedges first'. Reference only.
 
 #### Waveform 7.19: Write drain wedge (closed)
 
 ![Write drain wedge (closed)](../assets/waves/11_write_same_bank_wedge_ref.png)
 
-CURRENT WEDGE (hypothesis, to confirm by waveform): same-bank WR pipelining fills the drain FIFO (8); cm_rd_ready (DFI accepting writes) stalls -> commit_ready=0 -> arbiter WR stops -> gen_wr_done never asserts. MEASURE which CM_RD_STALL candidate holds wr_fire off (see kmap sheet 2).
+CLOSED WEDGE (2026-09 hypothesis, kept as reference): same-bank WR pipelining fills the drain FIFO (8); cm_rd_ready (DFI accepting writes) stalls -> commit_ready=0 -> the arbiter's WRs stop -> gen_wr_done never asserts. The signal names are the pre-record-store write CAM's.
 
 ## How to use these
 
 Take the board's own numbers first (`build-perf/host/pumice_master.py --char`),
 then match the shape. The bandwidth alone rarely says which of these you have:
-the admit gate, the ring bound and a refresh storm all present as "reads are
-slow and the data is fine", and they are told apart by *where* the idle cycles
-sit -- at the intake, at the ticket allocator, or behind a tRFC counter.
+the admit gate, the return-depth bound and a refresh storm all present as
+"reads are slow and the data is fine", and they are told apart by *where* the
+idle cycles sit -- at the intake, at the return FIFO, or behind a tRFC
+counter. On a `PUMICE_PERF_CNT` build, `PERF_AR_STALL` (AR held at the
+port) and the mean AR-to-R latency (`PERF_RD_LAT_SUM / PERF_RD_LAT_CNT`)
+narrow it down before an ILA is needed.
 
 The last two diagrams are historical. They are the failure chains this design
 closed, kept because recognising them is still the fastest way to rule them out.

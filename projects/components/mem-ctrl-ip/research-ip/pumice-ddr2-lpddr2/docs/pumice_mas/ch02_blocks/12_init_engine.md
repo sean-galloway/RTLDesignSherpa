@@ -21,14 +21,14 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-11): this block lives in common-ip now.** The RTL is `mc_xddr2_init_sequencer`, a default child of `mc_scheduler_plane`; the plane that composes it is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Common-ip block.** The RTL is `mc_xddr2_init_sequencer`. In pumice it is built inside `mc_init_plane` (`u_init_plane`, `pumice_core.sv:999-1035`) as `u_init` (`mc_init_plane.sv:98-135`), beside the mode-register shadow `u_mode_reg` ([ch02/20](20_mode_register.md)). `mc_scheduler_plane` runs in its external-init mode (`HAS_INIT_SEQUENCER = 0`) and only forwards the sequencer's commands. The plane is documented in [common_mas Chapter 10 — Init Plane](../../../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md). This chapter keeps pumice's provenance and measured history.
 
 # Init Sequencer (`mc_xddr2_init_sequencer`)
 
 **Module:** `mc_xddr2_init_sequencer.sv`
 **Location:** `common-ip/rtl/fub/`
 **Category:** FUB
-**Parent macro:** `mc_scheduler_plane`
+**Parent macro:** `mc_init_plane` (`u_init_plane.u_init`)
 **Status:** Implemented — DDR2 and LPDDR2 sequences both complete (DDR2 validated on the Nexys A7 board; LPDDR2 passes the full sim suite for family reuse)
 
 > **Renamed / re-scoped:** an early sketch called this an `init_engine_fub`
@@ -83,6 +83,7 @@ periodic refresh does not start until init reports done.
 |--------------|---------|--------------------------------------------------------------------|
 | `ROW_WIDTH`  | 14      | Width of the `init_cmd_row_o` request field (carries MR data; must hold DDR2 MR0=0x533 which needs bit 10, so a narrower COL-based path would truncate). |
 | `NUM_BANKS`  | 8       | Number of DRAM banks.                                              |
+| `RESTART_QUIESCE` | 0 | 1 = a restart with `restart_quiesce_en_i` high drops `init_done_o` the next cycle, waits `QSETTLE` (8) cycles, then waits in `S_QUIESCE` for `quiesce_done_i` before re-running the chain (memory-controllers MC-041). Pumice passes its own `RESTART_QUIESCE` parameter, default 0. |
 | `BKW`        | derived | `$clog2(NUM_BANKS)` — width of `init_cmd_bank_o` (bank / MR index). |
 
 There is no `MEMTYPE` synthesis parameter — the sequence is selected at
@@ -119,6 +120,21 @@ so these were promoted from hardcoded constants to `INIT_TIMING`-programmable.
 | `t_rp_wait_i`   | 8     | `W_RP`        | tRP, post precharge.                     |
 | `t_rfc_wait_i`  | 8     | `W_RFC`       | tRFC, post auto-refresh.                 |
 
+### Mode-register values (CSR-backed)
+
+| Signal | Width | Source in pumice |
+|---|---|---|
+| `mr0_i` .. `mr3_i` | 16 each | `MR0.VAL` .. `MR3.VAL` (0x020-0x02C); resets 0x0433, 0, 0, 0 |
+| `lp_mr1_op_i` .. `lp_mr3_op_i` | 8 each | `LP_MR1_OP` .. `LP_MR3_OP` (0x180-0x188); resets 0x23, 0x01, 0x02 |
+
+### Restart
+
+| Signal | Direction | Description |
+|---|---|---|
+| `init_restart_i` | input | A rising edge re-runs the chain from `S_RESET` with the current CSR MR values, without a controller reset (`CTRL.init_force_restart`). |
+| `quiesce_done_i` | input | `RESTART_QUIESCE` only: every bank closed and nothing in flight, sampled in `S_QUIESCE`. Pumice drives it from the core's quiesce condition (`pumice_core.sv:991`). |
+| `restart_quiesce_en_i` | input | `RESTART_QUIESCE` only: the runtime enable, sampled on the restart edge. |
+
 ### DFI status
 
 | Signal                | Direction | Description                                                       |
@@ -126,7 +142,7 @@ so these were promoted from hardcoded constants to `INIT_TIMING`-programmable.
 | `dfi_init_start_o`    | output    | Asserted (registered) once `r_state != S_RESET`. Tells the PHY to begin its own init. |
 | `dfi_init_complete_i` | input     | PHY reports its DLL-lock / IO training complete. Gates the exit from `S_DFI_INIT`. |
 
-### MR-shadow write port (muxed with CSR by `mc_scheduler_plane`)
+### MR-shadow write port (to `u_mode_reg` inside `mc_init_plane`)
 
 | Signal           | Direction | Width | Description                          |
 |------------------|-----------|-------|--------------------------------------|
@@ -155,7 +171,8 @@ so these were promoted from hardcoded constants to `INIT_TIMING`-programmable.
 | Signal        | Direction | Description                                                        |
 |---------------|-----------|--------------------------------------------------------------------|
 | `init_busy_o` | output    | Registered; high whenever `r_state != S_DONE`. Reset value is 1.   |
-| `init_done_o` | output    | Registered; high when `r_state == S_DONE`. Drives `mc_xddr2_refresh_ctrl.enable_i`. |
+| `init_done_o` | output    | Registered; high when `r_state == S_DONE`, and low the cycle after a quiescing restart edge. In pumice it becomes `pumice_core`'s `init_done_o` and the scheduler plane's `init_done_i`, which enables `mc_xddr2_refresh_ctrl`. |
+| `init_state_o` | output   | Registered 5-bit mirror of `r_state` for bring-up telemetry; not a stable ABI. |
 
 ---
 
@@ -190,13 +207,13 @@ state).
 | `S_L_MR1`    | 17    | LPDDR2: MRW(MR1) BL8 / nWR3.                                | `W_MRD` → `S_L_MR2`      |
 | `S_L_MR2`    | 18    | LPDDR2: MRW(MR2) RL3 / WL1.                                 | `W_MRD` → `S_L_MR3`      |
 | `S_L_MR3`    | 19    | LPDDR2: MRW(MR3) drive strength 40ohm.                     | `W_MRD` → `S_DONE`       |
+| `S_QUIESCE`  | 20    | `RESTART_QUIESCE`: wait for `quiesce_done_i`, then `S_RESET`. | —                     |
 
 `memtype_i` only branches once: on exit from `S_DFI_INIT`, `r_next` is set to
 `S_PREA1` for DDR2 or `S_L_RESET` otherwise. From there each path is a fixed
 chain of command states separated by `S_WAIT`.
 
-`S_DONE` is a hard self-loop — there is no restart, no `init_error`, and no
-software-triggered re-run in the RTL. A fresh init requires `mc_rst_n`.
+`S_DONE` self-loops until a restart. A rising edge on `init_restart_i` (`CTRL.init_force_restart`) re-runs the chain from `S_RESET` with the current CSR MR values (`mc_xddr2_init_sequencer.sv:250-262`); with `RESTART_QUIESCE` and `restart_quiesce_en_i` the edge first goes through `S_WAIT` (`QSETTLE`) and `S_QUIESCE`. There is no `init_error` path.
 
 ---
 
@@ -208,7 +225,7 @@ reference proven on the Nexys A7:
 1. Assert `dfi_init_start_o`; wait `dfi_init_complete_i` (PHY runs its own
    DLL-lock / IO training). Then wait `W_INIT` (tINIT / CKE settle).
 2. Precharge All (`S_PREA1`), wait `W_RP`.
-3. Load the extended mode registers in JEDEC JESD79-2 order **EMR(2), EMR(3),
+3. Load the extended mode registers (values from `MR2.VAL`, `MR3.VAL`, `MR1.VAL`) in JEDEC JESD79-2 order **EMR(2), EMR(3),
    EMR(1)** — the state chain is `S_EMR2 → S_EMR3 → S_EMR1` — each followed by
    `W_MRD`. (Note the enum numbering: `S_EMR2` = 4, `S_EMR3` = 3, so the values
    are out of numeric order but the executed order is 2 → 3 → 1.)
@@ -217,8 +234,8 @@ reference proven on the Nexys A7:
 5. Precharge All (`S_PREA2`), wait `W_RP`.
 6. Auto Refresh x2 (`S_REF1`, `S_REF2`), each followed by `W_RFC`.
 7. Load MR0 with the DLL-reset bit cleared (`S_MR0`, MR0.VAL; reset 0x433); wait `W_MRD`.
-8. EMR(1) + OCD Default (`S_OCD_DEF`, 0x380) → EMR(1) + OCD Exit
-   (`S_OCD_EXIT`, 0x000).
+8. EMR(1) + OCD Default (`S_OCD_DEF`, `MR1.VAL | 0x380`) → EMR(1) + OCD Exit
+   (`S_OCD_EXIT`, `MR1.VAL`).
 9. `S_DONE`: `init_done_o = 1`.
 
 MR data is carried on `init_cmd_row_o` (ROW_WIDTH wide, MR index on
@@ -227,18 +244,21 @@ path would truncate it.
 
 ### DDR2 MR values
 
-Localparams, transcribed exactly:
+Since the MR values became CSR-backed, only the two OR masks are localparams (`DDR2_DLL_RESET` = 0x100, `DDR2_OCD_DEF` = 0x380); the base values arrive on `mr0_i` .. `mr3_i` (`mc_xddr2_init_sequencer.sv:325-421`). The CSR resets reproduce the former fixed values.
 
-| Symbol          | Value    | State        | Meaning                                   | Shadowed? |
-|-----------------|----------|--------------|-------------------------------------------|-----------|
-| `DDR2_MR0_DLL`  | `MR0.VAL \| 0x100` (reset `0x0533`) | `S_MR0_DLL`  | MR0: BL8 / CL3 / tWR3, DLL_RESET ORed in. | Yes (MR0) |
-| `DDR2_MR0`      | `MR0.VAL` (reset `0x0433`) | `S_MR0`      | MR0 with DLL_RESET cleared.               | Yes (MR0) |
-| `DDR2_MR1`      | `0x0000` | `S_EMR1`, `S_OCD_EXIT` | EMR(1): Rtt disabled, ODS full. | Yes (MR1) |
-| `DDR2_MR1_OCD`  | `0x0380` | `S_OCD_DEF`  | EMR(1) + OCD calibration default.         | No — transient calibration; shadow left at final EMR value. |
-| `DDR2_MR2`      | `0x0000` | `S_EMR2`     | EMR(2).                                   | Yes (MR2) |
-| `DDR2_MR3`      | `0x0000` | `S_EMR3`     | EMR(3).                                   | Yes (MR3) |
+| State | Value on `init_cmd_row_o` | Reset value | Shadowed? |
+|---|---|---|---|
+| `S_EMR2` | `mr2_i` | 0x0000 | Yes (MR2) |
+| `S_EMR3` | `mr3_i` | 0x0000 | Yes (MR3) |
+| `S_EMR1` | `mr1_i` | 0x0000 | Yes (MR1) |
+| `S_MR0_DLL` | `mr0_i \| 0x100` | 0x0533 | Yes (MR0) |
+| `S_MR0` | `mr0_i` | 0x0433 | Yes (MR0) |
+| `S_OCD_DEF` | `mr1_i \| 0x380` | 0x0380 | No: transient calibration; the shadow keeps the final EMR value |
+| `S_OCD_EXIT` | `mr1_i` | 0x0000 | Yes (MR1) |
 
-`DDR2_MR0_DLL` decomposes as `log2(BL=4)=2 | (CL=3<<4)=0x30 | (tWR=3<<9)=0x400 =
+: Table 2.12.1: DDR2 MR values issued by the init sequencer
+
+The reset MR0 decomposes as `log2(BL=4)=2 | (CL=3<<4)=0x30 | (tWR=3<<9)=0x400 =
 0x433`, plus `reset_dll = 1<<8 = 0x100`, giving 0x533. OCD default = `EMR |
 (7<<7) = 0x380`; OCD exit = `EMR = 0`.
 
@@ -295,8 +315,7 @@ issued to the DRAM but not shadowed.
 `init_busy_o` is high from reset (its reset value is 1) through every state
 except `S_DONE`. While busy:
 
-- The parent `mc_scheduler_plane` forwards the sequencer's command
-  request to `mc_xddr2_cmd_formatter` and issues nothing of its own — the scheduler
+- `mc_init_plane` hands the command request to `mc_scheduler_plane`'s `init_cmd_*_i` inputs (external-init mode), whose pick core forwards it toward `mc_xddr2_cmd_formatter` and issues nothing of its own — the scheduler
   parks so exactly one command reaches DFI per `init_cmd_valid_o` pulse.
 - `mc_xddr2_refresh_ctrl.enable_i` is low (driven by `init_done_o`), so periodic refresh
   does not start until init completes.
@@ -325,12 +344,7 @@ the scheduler and refresh controller take over normal operation.
 
 ## Open Questions / Future Work
 
-- **No restart / error path.** `S_DONE` is terminal and there is no
-  `init_error`, timeout, or software-triggered re-run — a fresh init requires
-  `mc_rst_n`. If a DFI handshake never completes, the FSM simply parks in
-  `S_DFI_INIT` forever. A future variant could add a timeout on
-  `dfi_init_complete_i` and a status/restart CSR, but that machinery is not in
-  the current RTL.
+- **No error path.** There is no `init_error` or timeout: if a DFI handshake never completes, the FSM parks in `S_DFI_INIT`. A restart is available (`init_restart_i`); a timeout on `dfi_init_complete_i` is not in the current RTL.
 - **MR4 readback (LPDDR2).** LPDDR2 supports reading MR4 for device temperature
   class. The current sequencer only writes mode registers; it does no MRR
   readback. Folding a temperature read into or after init is possible future

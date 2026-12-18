@@ -33,7 +33,7 @@
 
 ## Inherited shared pipeline
 
-The plane instantiates four shared FUBs (`mc_dfi_4p0_plane.sv:14-18`): `mc_dfi_cdc` for the async command/write/read/init-token crossings (`mc_dfi_4p0_plane.sv:220-259`), `mc_dfi_4p0_cmd_path` for the widened scheduler word to DFI 4.0 pins (`mc_dfi_4p0_plane.sv:266-297`), `mc_dfi_wr_serializer` with `HAS_DBI=1` (`mc_dfi_4p0_plane.sv:302-321`), and `mc_dfi_rd_aligner` with `HAS_DBI=1` (`mc_dfi_4p0_plane.sv:326-354`). Training pins live on rock-specific `mc_training_plane` wrappers, not here (`mc_dfi_4p0_plane.sv:25`).
+The plane instantiates four shared FUBs (`mc_dfi_4p0_plane.sv:14-18`): `mc_dfi_cdc` for the async command/write/read/init-token crossings (`mc_dfi_4p0_plane.sv:221-261`), `mc_dfi_4p0_cmd_path` for the widened scheduler word to DFI 4.0 pins (`mc_dfi_4p0_plane.sv:268-299`), `mc_dfi_wr_serializer` with `HAS_DBI=1` (`mc_dfi_4p0_plane.sv:304-323`), and `mc_dfi_rd_aligner` with `HAS_DBI=1` (`mc_dfi_4p0_plane.sv:328-360`). Training pins live on rock-specific `mc_training_plane` wrappers, not here (`mc_dfi_4p0_plane.sv:25`).
 
 ## What the 4.0 delta adds
 
@@ -49,7 +49,7 @@ The command path accepts the widened word `{ap, col, row, bg, bank, rank, op}` (
 
 **Gear-down.** `gear_i[1:0]` selects the active DFI rate as `1 << gear_i`; the phase-active mask is applied to `dfi_wrdata_en_o` and `dfi_rddata_en_o` (`mc_dfi_4p0_plane.sv:182-195`). The andesite HAS states that the init sequencer drives gear-down entry after init (andesite HAS §3.13 Geardown Mode); that sequencing is not visible in this common block's RTL §TBC(TASK-005).
 
-**DBI.** Write DBI travels with the CDC word `{last,strb,dbi,data}` and is driven through `dfi_wrdata_mask_o` (`mc_dfi_4p0_plane.sv:75`, `96`, `148`, `302-321`). Read DBI enters on `dfi_rddata_dbi_i` and exits on `rd_dbi_o` (`mc_dfi_4p0_plane.sv:103`, `155`, `326-354`); both child instances set `HAS_DBI=1` (`mc_dfi_4p0_plane.sv:305`, `333`). This matches the andesite HAS correction that DFI 4.0 has no `dfi_wrdata_dbi` pin (andesite HAS §3.2.1 Write Data Mask/Write DBI, §3.3.1 Read DBI).
+**DBI.** Write DBI travels with the CDC word `{last,strb,dbi,data}` and is driven through `dfi_wrdata_mask_o` (`mc_dfi_4p0_plane.sv:97`, `204`, `304-323`). Read DBI enters on `dfi_rddata_dbi_i` and exits on `rd_dbi_o` (`mc_dfi_4p0_plane.sv:104`, `156`, `216`, `328-360`); both child instances set `HAS_DBI=1` (`mc_dfi_4p0_plane.sv:307`, `335`). This matches the andesite HAS correction that DFI 4.0 has no `dfi_wrdata_dbi` pin (andesite HAS §3.2.1 Write Data Mask/Write DBI, §3.3.1 Read DBI).
 
 **Alert_n.** `dfi_alert_n*` handling is not in this plane; the andesite HAS places it in a boundary `alert_n` submodule surfaced through `dfi_error` (andesite HAS §3.5.7 CRC and CA Parity), while the common plane leaves alerts to the rock training wrapper (`mc_dfi_4p0_plane.sv:25`) §TBC(TASK-005).
 
@@ -62,7 +62,7 @@ The command path accepts the widened word `{ap, col, row, bg, bank, rank, op}` (
 | `dfi_lp_*` request consumption | Dormant-pair condition; requests stay presented | andesite HAS §3.7 |
 | Training pins | Live on `mc_training_plane` rock wrappers | `mc_dfi_4p0_plane.sv:25`; andesite HAS §3.6 |
 
-`dfi_cke_o` is registered from `cke_i`, not produced by the command-path formatter (`mc_dfi_4p0_plane.sv:125`, `362-373`). At `NUM_RANKS=1`, `dfi_wrdata_cs_o` and `dfi_rddata_cs_o` are driven zero, matching the scoria v3.1 precedent (`mc_dfi_4p0_plane.sv:30-31`, `359-360`).
+`dfi_cke_o` is registered from `cke_i`, not produced by the command-path formatter (`mc_dfi_4p0_plane.sv:126`, `373-379`). At `NUM_RANKS=1`, `dfi_wrdata_cs_o` and `dfi_rddata_cs_o` are driven zero, matching the scoria v3.1 precedent (`mc_dfi_4p0_plane.sv:30-31`, `365-366`).
 
 ## Parameters
 
@@ -76,7 +76,7 @@ The command path accepts the widened word `{ap, col, row, bg, bank, rank, op}` (
 | `ROW_WIDTH` | 14 | Row width |
 | `COL_WIDTH` | 10 | Column width |
 | `ADDR_WIDTH` | 18 | DFI address width |
-| `DFI_RATE` | 2 | DFI:DRAM clock ratio minus one (1:4 default) |
+| `DFI_RATE` | 2 | Compile-time DRAM beats (phases) per DFI word |
 | `DRAM_BEAT_WIDTH` | 64 | DRAM beat width |
 | `DFI_DATA_WIDTH` | `DRAM_BEAT_WIDTH * DFI_RATE` | DFI data width |
 | `CMD_FIFO_DEPTH` | 8 | Command FIFO depth |
@@ -87,6 +87,7 @@ The command path accepts the widened word `{ap, col, row, bg, bank, rank, op}` (
 | `BL_WORDS` | `RD_EN_CYC` | DFI words per read |
 | `N_FLOP_CROSS` | 2 | CDC synchronizer flops |
 | `USE_JOHNSON` | 0 | 0 = Gray, 1 = Johnson |
+| `DFI_CDC_EN` | 1 | 0 = `ctl_clk` and `dfi_clk` are one clock: synchronous FIFOs in `mc_dfi_cdc`, no crossing. The 4.0 plane has no `CMD_FALLTHRU` parameter, so its `mc_dfi_cdc` keeps the default 0 |
 | `DFI_STRB_WIDTH` | `DFI_DATA_WIDTH / 8` | Byte/mask/DBI width |
 | `DFI_EN_WIDTH` | `DFI_RATE` | `dfi_*data_en` width |
 | `DFI_VALID_WIDTH` | `DFI_RATE` | `dfi_rddata_valid` width |
@@ -198,4 +199,4 @@ The rule that assigns each controller generation to its DFI revision, and the do
 
 ## Verification record
 
-As of today, andesite's top-level RTL instantiates `mc_dfi_4p0_plane` directly (`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:882`) and the andesite filelists pull in `common-ip/rtl/filelists/macro/mc_dfi_4p0_plane.f` (`research-ip/andesite-ddr4-lpddr4/rtl/filelists/andesite_all.f:19`, `andesite_core.f:46`). The rock-local `andesite_dfi_plane` is no longer the top boundary; only its P1 formatter `andesite_dfi_cmd_formatter` remains inside `mc_dfi_4p0_cmd_path`.
+As of today, andesite's top-level RTL instantiates `mc_dfi_4p0_plane` directly (`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:941`) and the andesite filelists pull in `common-ip/rtl/filelists/macro/mc_dfi_4p0_plane.f` (`research-ip/andesite-ddr4-lpddr4/rtl/filelists/andesite_all.f:22`, `top/andesite_core.f:49`). The rock-local `andesite_dfi_plane` is no longer the top boundary; only its P1 formatter `andesite_dfi_cmd_formatter` remains inside `mc_dfi_4p0_cmd_path`.

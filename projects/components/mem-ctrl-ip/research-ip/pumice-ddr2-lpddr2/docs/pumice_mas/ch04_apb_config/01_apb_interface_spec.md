@@ -31,86 +31,111 @@
 
 ## The cpuif Contract
 
-`pumice_top` presents the PeakRDL passthrough interface on `aclk`/`aresetn`:
+`pumice_top` presents the PeakRDL passthrough interface on `aclk` / `aresetn`
+(`pumice_top_geared` forwards it unchanged):
 
-| Direction | Signal                    | Meaning                                             |
-|-----------|---------------------------|-----------------------------------------------------|
-| in        | `s_cpuif_req`             | Request strobe                                      |
-| in        | `s_cpuif_req_is_wr`       | 1 = write, 0 = read                                 |
-| in        | `s_cpuif_addr[11:0]`      | Byte address (12-bit, 4 KB region)                  |
-| in        | `s_cpuif_wr_data[31:0]`   | Write data                                          |
-| in        | `s_cpuif_wr_biten[31:0]`  | Per-bit write-enable (bit strobe)                   |
-| out       | `s_cpuif_req_stall_wr`    | Back-pressure a write request                       |
-| out       | `s_cpuif_req_stall_rd`    | Back-pressure a read request                        |
-| out       | `s_cpuif_rd_ack`          | Read response valid                                 |
-| out       | `s_cpuif_rd_err`          | Read decode error (unmapped address)                |
-| out       | `s_cpuif_rd_data[31:0]`   | Read data                                           |
-| out       | `s_cpuif_wr_ack`          | Write response valid                                |
-| out       | `s_cpuif_wr_err`          | Write decode error (unmapped address)               |
+| Direction | Signal | Meaning |
+|---|---|---|
+| in | `s_cpuif_req` | Request strobe, one cycle per access |
+| in | `s_cpuif_req_is_wr` | 1 = write, 0 = read |
+| in | `s_cpuif_addr[CSR_ADDR_W-1:0]` | Byte address; `CSR_ADDR_W` = 12 (4 KB region) |
+| in | `s_cpuif_wr_data[31:0]` | Write data |
+| in | `s_cpuif_wr_biten[31:0]` | Per-bit write enable |
+| out | `s_cpuif_req_stall_wr` | Tied 0 by the generated block |
+| out | `s_cpuif_req_stall_rd` | Tied 0 by the generated block |
+| out | `s_cpuif_rd_ack` | Read response, same cycle as the request |
+| out | `s_cpuif_rd_err` | Tied 0 |
+| out | `s_cpuif_rd_data[31:0]` | Read data, same cycle as `rd_ack` |
+| out | `s_cpuif_wr_ack` | Write response, same cycle as the request |
+| out | `s_cpuif_wr_err` | Tied 0 |
 
-The interface is single-request/single-response with a stall handshake. Registers are 32-bit, naturally aligned on 4-byte boundaries. Sub-word writes use `s_cpuif_wr_biten` (per-bit granularity); a full-word write drives all 32 biten bits.
+: Table 4.1.1: Register cpuif signals
+
+The generated block (`regs/generated/rtl/pumice_csr.sv`) never stalls and
+answers every request in the cycle it arrives: `rd_ack = req & !is_wr`,
+`wr_ack = req & is_wr`, with read data from a combinational OR of the decoded
+registers. A write lands in the field storage at the next `aclk` edge.
+Registers are 32 bits on 4-byte boundaries; sub-word writes use
+`s_cpuif_wr_biten`.
 
 ## Attaching an APB / AXI-Lite Bridge
 
-Because the interface is a generic passthrough cpuif, the register transport is an integration choice made **outside** this controller:
+The register transport is an integration choice made outside the controller:
 
-- An APB3/APB4 slave bridge translates `psel`/`penable`/`pwrite`/`paddr`/`pwdata`/`prdata`/`pslverr` to the cpuif and back. `pslverr` maps from `s_cpuif_rd_err`/`s_cpuif_wr_err`.
-- An AXI-Lite slave bridge is equally valid; the cpuif does not assume APB.
-- If the register bus is in a different clock domain than `aclk`, the CDC lives in that external bridge — not in `pumice_csr`.
+- An APB3 / APB4 bridge maps `psel` / `penable` / `pwrite` / `paddr` / `pwdata`
+  / `prdata` to the cpuif. `pslverr` can be tied low: the block never reports
+  an error.
+- An AXI-Lite bridge is equally valid.
+- If the register bus runs on another clock, the crossing lives in the bridge.
 
-No `pumice_top` parameter selects the transport; the bridge is a separate module in the SoC's register fabric.
+The Nexys A7 characterization harness reaches the block through its own
+APB-to-cpuif shim. No `pumice_top` parameter selects the transport.
 
 ## Address Space
 
-The register block decodes a 4 KB region (12-bit address). Layout, matching `rtl/macro/pumice_csr.rdl`:
+The block decodes a 4 KB region. Layout, matching `rtl/macro/pumice_csr.rdl`:
 
-| Address range  | Region                                                   |
-|----------------|----------------------------------------------------------|
-| 0x000 – 0x008  | Control / Status / Status-history                        |
-| 0x010 – 0x01C  | Timing parameters (RC/RCD/RP/RAS, RFC/REFI, RRD/FAW/WTR/CCD, CL/CWL/WR) |
-| 0x020 – 0x02C  | Mode Register values (MR0..MR3)                          |
-| 0x030 – 0x038  | LPDDR2-specific (PASR bank/segment masks, temp derate)   |
-| 0x040 – 0x05C  | Scheduler / Page / Refresh / Addr-map / Init tuning + init timing |
-| 0x054, 0x060, 0x064 | tRTP/tRTW, DFI command phase, PHY/DFI data timing    |
-| 0x080 – 0x09C  | Per-bank row-hit observation (NUM_BANKS = 8)             |
-| 0x0A0 – 0x0BC  | LPDDR2 calibration / training control (`CAL_CTRL`, `CAL_ZQ_INTERVAL`, `CAL_ZQ_TIMING`, `CAL_TRAIN_TIMING`, `CAL_MRR32_DATA[4]`) |
-| 0x0E0 – 0x0F0  | `CAL_MRR40_DATA[4]` + `CAL_STATUS` (training telemetry)  |
-| 0x0C0 – 0x0DC  | Retired — was `OBS_REF_LATENCY[8]`; removed 2026-09-28 (BUG-020), never reused |
-| 0x100 – 0x138  | Retired observation registers (BUG-020), holes          |
-| 0x140 – 0x190  | Refresh mode (`REF_CTRL`, `REF_TIMING_PB`), page / scheduler / refresh stats, stall counters, LPDDR2 MR OP data, merge counts |
-| 0x1B0 – 0x1D4  | Head-record CAM store scheduler: `SCHED_BANK_CNT_RD0..3` / `WR0..3` (RO), `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE` (TASK-063); the old packed observation words are retired |
-| 0x200 – 0x230  | Ocelus observability block (`MON_*`; inert without `HAS_MON`) |
-| 0xFF0 – 0xFF4  | Module identification + build hash                        |
+| Address range | Region |
+|---|---|
+| 0x000..0x008 | Control, status, status history |
+| 0x010..0x01C | JEDEC timings (RC / RCD / RP / RAS, RFC / REFI, RRD / FAW / WTR / CCD, CL / CWL / WR) |
+| 0x020..0x02C | DDR2 mode-register words MR0..MR3 |
+| 0x030..0x038 | LPDDR2 PASR masks, temperature class (inert) |
+| 0x040..0x05C | Retired `SCHED_TUNING`, `REFRESH_TUNING`, `ADDR_MAP`, `INIT_TUNING`, tRTP / tRTW, init waits |
+| 0x060..0x064 | DFI phases and burst framing, PHY data timing and memtype |
+| 0x068..0x07C | Scheduler policy, write watermarks, page policy, `TIMINGS_RP_AP` (0x078), `AGG` (0x07C) |
+| 0x080..0x09C | Per-bank row-hit counts |
+| 0x0A0..0x0F0 | LPDDR2 calibration and training |
+| 0x0C0..0x0DC, 0x100..0x13C | Retired holes (pumice BUG-020) |
+| 0x140..0x190 | Refresh mode, telemetry, stall counters, LPDDR2 MRW OP data, aggregation counts |
+| 0x1AC..0x1D4 | Streak cap, per-bank record counts, direction switch |
+| 0x200..0x230 | Ocelus observability `MON_*` (`HAS_MON` builds) |
+| 0x300..0x34C | Performance counters `PERF_*` (`PUMICE_PERF_CNT` builds) |
+| 0xFF0..0xFF4 | `ID`, `BUILD` (constants) |
 
-The complete register/field table is in §4.2; it is generated from the RDL and must match it exactly.
+: Table 4.1.2: Register address regions
+
+The field-level map, with the live / inert status of every field, is
+[§4.2](02_csr_map.md).
 
 ## Behavior
 
 ### Access Cycles
 
-Each request drives `s_cpuif_req` with `s_cpuif_req_is_wr`, `s_cpuif_addr`, and (for writes) `s_cpuif_wr_data`/`s_cpuif_wr_biten`. The block responds with `s_cpuif_rd_ack`/`s_cpuif_wr_ack` (and optionally asserts a stall while it is busy). Reads return `s_cpuif_rd_data`; unmapped accesses assert `s_cpuif_rd_err`/`s_cpuif_wr_err`.
+A request is one cycle of `s_cpuif_req` with `s_cpuif_req_is_wr`,
+`s_cpuif_addr` and, for a write, `s_cpuif_wr_data` / `s_cpuif_wr_biten`. The
+acknowledge and the read data come back in the same cycle.
 
 ### Sub-Word Accesses
 
-`s_cpuif_wr_biten` carries a per-bit write mask, so byte- or field-level writes are supported natively. A bridge that lacks byte strobes simply drives all biten bits on every write.
+`s_cpuif_wr_biten` is a per-bit mask, so byte or field writes are native. A
+bridge without byte strobes drives all 32 bits.
 
 ### Error Conditions
 
-The block asserts a decode error (`s_cpuif_rd_err` / `s_cpuif_wr_err`) for:
-
-| Condition                                        | Notes                                       |
-|--------------------------------------------------|---------------------------------------------|
-| Access to an unmapped address (gaps / RSVD)      | `rd_err`/`wr_err`; read data is 0            |
-| Write to a read-only register/field              | Write is dropped; field unchanged           |
-
-Writes to reserved (`sw = r`) fields inside an otherwise-writable register are ignored per the RDL field access; the register keeps its value. There is no scheme/rule sub-decode error (the old `ADDR_MAP_TUNING` scheme decode is retired — address mapping is now the plain `ADDR_MAP.bank_lsb` field, see §4.2/§4.4).
+There are none. A read of an unmapped address or a reserved field returns 0
+with `rd_ack`; a write to an unmapped address, a reserved field or a read-only
+field is acknowledged and has no effect. Software that needs to detect a bad
+address must do it before the access.
 
 ## Config-Drive Model
 
-`pumice_top` wires the register block's `hwif_out.*` outputs **by name** directly into `pumice_core` (see the top-level instantiation in `rtl/top/pumice_top.sv`). Configuration is therefore live combinational drive from the register storage into the datapath — software writes a field and the corresponding core input tracks it. There is no staging/commit or quiet-point protocol in this architecture (see §4.3). Status/observation readback (`hwif_in.*`) is currently tied off in `pumice_top`.
+`pumice_top` wires the block's `hwif_out.*` outputs by name into `pumice_core`:
+a written field drives the datapath directly, with no staging, commit or quiet
+point ([§4.3](03_runtime_overrides.md)). The read-only telemetry is driven
+through `hwif_in.*`: `STATUS.init_done`, `REF_CTRL.perbank_supported`,
+`OBS_ROW_HIT`, the page, scheduler, refresh and stall counters, the
+aggregation counts, the per-bank record counts, the calibration status, the
+`MON_*` statistics and the `PERF_*` shadows. The other read-only fields
+(`STATUS` apart from `init_done`, `STATUS_HISTORY`, `TEMP_DERATE_RANK0`) are
+left at 0.
 
 ## Open Questions / Future Work
 
-- **Observation readback.** `hwif_in` is presently tied to 0; wiring the live status/telemetry counters back into the read path is a follow-up.
-- **Bridge selection.** The passthrough cpuif is transport-agnostic. A packaged APB and AXI-Lite bridge pair (with the CDC option) would simplify SoC integration.
-- **Quiet-point commit.** The old two-cell staging/commit model was removed with the config-drive refactor. If a future field must not change mid-transaction, a per-field commit gate can be reintroduced.
+- **Bridge selection.** The cpuif is transport-agnostic; a packaged APB and
+  AXI-Lite bridge pair would simplify integration.
+- **Decode error.** The block never errors; a bridge that wants `pslverr` on
+  an unmapped address would need a decode of its own.
+- **Quiet-point commit.** If a future field must not change mid-transaction, a
+  per-field commit gate can be added. `RESTART_QUIESCE` already provides the
+  one quiesce point pumice has, for an init restart.

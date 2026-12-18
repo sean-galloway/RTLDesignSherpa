@@ -60,6 +60,18 @@
 > [common_mas](../../../../common-ip/docs/common_mas/common_mas_index.md),
 > which now own the moved blocks' microarchitecture.
 
+> **Current composition (synced to the RTL 2026-12-17):** since
+> memory-controllers MC-043 package 5 (2026-12-10; MC-043 closed 2026-12-15)
+> `pumice_core` builds the record store, `mc_axi4_rec_plane`, in place of
+> `mc_axi4_plane` + `mc_storage_plane`, and the BANK_PICK pick core is the only
+> scheduler (`SCHED_CORE = 0`, the per-entry FR-FCFS arbiter, is an
+> elaboration `$error`). The instantiated planes are `mc_axi4_rec_plane`,
+> `mc_init_plane`, `mc_scheduler_plane`, `mc_training_plane` and
+> `mc_dfi_2p1_plane`, plus the optional `mc_perf_counters` and
+> `mc_ocelus_plane`. The version notes above are history; see
+> [Block Diagram](ch02_overview/02_block_diagram.md) and
+> [Module Hierarchy](ch02_overview/03_module_hierarchy.md).
+
 > **Warning:** all timing CSRs are counts of `aclk` cycles, correct only at
 > the MC clock frequency they were derived for. Change the MC clock frequency
 > and every one of them must be re-derived and reprogrammed before traffic
@@ -93,13 +105,13 @@
 
 ### Chapter 3: Architecture
 
-- [AXI4 Interface (`mc_axi4_plane` via common-ip; address-map configuration)](ch03_architecture/01_axi_frontend.md)
+- [AXI4 Interface (record store `mc_axi4_rec_plane` via common-ip; address-map configuration)](ch03_architecture/01_axi_frontend.md)
 - [Scheduler (common `mc_scheduler_plane`)](ch03_architecture/02_scheduler.md)
 - [Bank + Global Timers (`mc_bank_timer`, `mc_global_timers`)](ch03_architecture/03_bank_machines.md)
 - [Refresh Controller (`mc_xddr2_refresh_ctrl`)](ch03_architecture/04_refresh.md)
-- [Init Sequencer and Power-Down (`mc_xddr2_init_sequencer`, `mc_xddr2_mode_register`)](ch03_architecture/05_init_power.md)
+- [Init Sequencer, Restart and Power-Down (`mc_init_plane`: `mc_xddr2_init_sequencer`, `mc_xddr2_mode_register`)](ch03_architecture/05_init_power.md)
 - [DFI v2.1 Command Path (`mc_xddr2_cmd_formatter`, `mc_dfi_cmd_path`)](ch03_architecture/06_encoder_output.md)
-- [Write / Read Data Paths (CAMs + DFI serializer/aligner)](ch03_architecture/07_data_paths.md)
+- [Write / Read Data Paths (record-plane data pool and read return + DFI serializer/aligner)](ch03_architecture/07_data_paths.md)
 - [DFI v2.1 Plane and CSR (`mc_dfi_2p1_plane` via common-ip; `pumice_csr`)](ch03_architecture/08_dfi_csr.md)
 - [Training Plane (`mc_training_plane`, `mc_lpddr2_zq_ctrl`, `mc_lpddr2_dq_cal`) — LPDDR2](ch03_architecture/09_training.md)
 

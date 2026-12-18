@@ -78,7 +78,7 @@ MRR rides the same `OP_MRS` branch as a mode: `cmd_mrr_i` drives CA3r (`1` for M
 
 ### Idle Defaults
 
-When not issuing, every phase is driven to its deselected idle: `cs_n=1, ras_n=1, cas_n=1, we_n=1, bank=0, address=0, odt=0` (DFI v2.1 Table 2 defaults). ODT is driven from this module — there is no standalone `odt_ctrl` block.
+When not issuing, every phase is driven to its deselected idle: `cs_n=1, ras_n=1, cas_n=1, we_n=1, bank=0, address=0, odt=0` (DFI v2.1 Table 2 defaults). ODT is owned by this module (there is no standalone `odt_ctrl` block), and it is never asserted: the formatter drives `odt = 0` on every phase, issuing or idle (`mc_xddr2_cmd_formatter.sv:140`). DDR2 ODT is therefore off.
 
 ---
 

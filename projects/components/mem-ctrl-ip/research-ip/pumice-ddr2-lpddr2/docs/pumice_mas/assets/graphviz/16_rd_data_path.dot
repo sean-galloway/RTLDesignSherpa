@@ -1,53 +1,50 @@
-// pumice read data path (common-ip FUBs) -- house style per
-// vault/handbook/authoring/block-diagrams.md. Replaces the Mermaid
-// 16_rd_data_path_pipeline figure, which still showed the pre-2026-09-08
-// CAM-as-reorder-buffer. Read data is a return flow: it enters at the PHY bar
-// and climbs the center column to the AXI R channel; tickets and fire
-// strobes are dashed sideband; snarf data joins from the right.
+// pumice read data path on the record store (memory-controllers MC-043) --
+// house style per vault/handbook/authoring/block-diagrams.md. Read data is a
+// return flow: it enters at the PHY bar and climbs the center column to the
+// AXI R channel. The issue-time burst entry and the read fire are dashed
+// sideband from the right.
 digraph rd_data_path {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
-           nodesep="0.50", ranksep="0.45", splines=ortho,
-           label=<<B>pumice read data path - DFI aligner, CDC, ticketed return ring; R per AXI ID (RD_PER_ID = 1, default) or in AR order</B>>,
+           nodesep="1.30", ranksep="0.45", splines=ortho,
+           label=<<B>pumice read data path on the record store: DFI aligner, CDC, return FIFO in issue order (mc_rec_rd_return)</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
-    edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
 
-    p_r   [group=C, label="AXI R channel (s_axi_r*, flopped)\none RLAST per host burst;\nIDs may interleave (RD_PER_ID = 1)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_r   [group=C, label="AXI R channel (s_axi_r*, flopped)\none RLAST per AR; ids may interleave\nat DRAM-burst granularity", style="rounded,filled", fillcolor="#E2EFDA"];
 
-    rin   [group=C, label="R Framing + R FIFO\nmc_rd_intake - RD_PER_ID = 1: from the drained metadata;\nRD_PER_ID = 0: u_order_fifo head picks snarf or DRAM\nu_rd_data_fifo -> R", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    p_sn  [label="Snarf stream (HAS_SNARF = 1 only)\nmc_wr_data_cam (read-your-writes)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    rin   [group=C, label="R Skid\nmc_rec_rd_intake - slave skid (R depth 4)\n(id, data, resp, last)", shape=cylinder, fillcolor="#E8DFF5"];
 
-    drain [group=C, label="Release + Drain\nRD_PER_ID = 1: mc_rd_return_ring_id - oldest complete slot with\nno pending same-ID predecessor; RD_PER_ID = 0: the head (AR order)\n2-deep prefetch skid", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    ring  [group=C, label="Return Ring Storage\nmc_rd_return_ring - BRAM, one slot per ticket (RD_RET_DEPTH) + r_ready[ ]\nticket handed out at insert from r_tail, in AR order", width=7.5, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    fill  [group=C, label="Fill by Ticket (issue order)\nmc_rd_return_ring - u_issue_q ticket FIFO\nnext returned burst lands in the head ticket's slot", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    p_tk  [label="Ticket ports\nalloc at insert -> mc_rd_cmd_cam\nissue ticket <- mc_rd_cmd_cam at issue", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    skid  [group=C, label="Latency Skid + Beat Window\nmc_rec_rd_return - u_skid (4, credited by r_cred)\nbeats before skip / after keep dropped; RLAST on keep of the last burst", peripheries=2, fillcolor="#D6E4F0"];
+    data  [group=C, label="Beat FIFO (block RAM)\nmc_rec_rd_return - u_data (DEPTH x AXI_BEATS_PER_BURST beats)\nregistered read; pushed by the DFI return", shape=cylinder, width=7.0, fillcolor="#E8DFF5"];
+    meta  [label="Burst Entry FIFO\nmc_rec_rd_return - u_meta (DEPTH)\n{last, keep, skip, id} per burst;\nits fullness is the issue credit", shape=cylinder, fillcolor="#E8DFF5"];
+    p_is  [label="Read issue\nmc_rec_rd_cam - iss_* (comb, from flops)\none entry per DRAM burst, at issue", style="rounded,filled", fillcolor="#E2EFDA"];
 
-    cdc   [group=C, label="Read Data CDC FIFO\nmc_dfi_cdc - u_rd_fifo (gaxi_fifo_async)\n(dfi_clk -> ctl_clk)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    al    [group=C, label="Read Aligner\nmc_dfi_rd_aligner - FUB\ndfi_rddata_en t_rddata_en after the read; captures BL_WORDS words", peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    fire  [label="DFI Command Path\nmc_dfi_cmd_path\n(read fire)", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    cdc   [group=C, label="Read Data CDC FIFO\nmc_dfi_cdc - u_rd_fifo (gaxi_fifo_async)\n(dfi_clk -> aclk)", shape=cylinder, fillcolor="#E8DFF5"];
+    al    [group=C, label="Read Aligner\nmc_dfi_rd_aligner - FUB\ndfi_rddata_en t_rddata_en after the read; captures BL_WORDS words", peripheries=2, fillcolor="#D6E4F0"];
+    fire  [label="DFI Command Path\nmc_dfi_cmd_path\n(read fire)", style="rounded,filled", fillcolor="#E2EFDA"];
 
     phy   [group=C, label="DDR PHY - dfi_rddata / dfi_rddata_valid in, dfi_rddata_en out (dfi_clk)",
-           fillcolor="white", width=7.5, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
+           width=7.5, height=0.5, fontsize=11, style="rounded,filled,bold", penwidth=2.2, fillcolor="#E2EFDA"];
 
     // ---- the return climb ----
     p_r   -> rin   [color="#1A7A1A", dir=back, xlabel="R (id, data, resp, last)"];
-    rin   -> drain [color="#1A7A1A", dir=back, xlabel="drain (data, resp,\nlast, metadata)"];
-    drain -> ring  [color="#1A7A1A", dir=back, xlabel="slot read"];
-    ring  -> fill  [color="#1A7A1A", dir=back, xlabel="slot write"];
-    fill  -> cdc   [color="#1A7A1A", dir=back, xlabel="read data (issue order)"];
+    rin   -> skid  [color="#1A7A1A", dir=back, xlabel="R beat (kept beats only)"];
+    skid  -> data  [color="#1A7A1A", dir=back, xlabel="beat pop"];
+    data  -> cdc   [color="#1A7A1A", dir=back, xlabel="read data (issue order)"];
     cdc   -> al    [color="#1A7A1A", dir=back, xlabel="read data"];
     al    -> phy   [color="#1A7A1A", dir=back, xlabel="Read from DDR"];
 
-    // ---- joins and sideband ----
-    p_sn  -> rin   [xlabel="snarf data"];
-    p_tk  -> fill  [dir=both, style=dashed, color="#777777", xlabel="tickets"];
+    // ---- sideband ----
+    p_is  -> meta  [style=dashed, color="#777777", xlabel="burst entry"];
+    meta  -> skid  [style=dashed, color="#777777", xlabel="window, id, last"];
     fire  -> al    [style=dashed, color="#777777", xlabel="read fire"];
 
-    { rank=same; p_r; p_sn; }
-    { rank=same; ring; p_tk; }
+    { rank=same; skid; meta; }
+    { rank=same; data; p_is; }
     { rank=same; cdc; fire; }
-    p_r -> p_sn [style=invis];
-    ring -> p_tk [style=invis];
+    skid -> meta [style=invis];
+    data -> p_is [style=invis];
     cdc -> fire [style=invis];
 }

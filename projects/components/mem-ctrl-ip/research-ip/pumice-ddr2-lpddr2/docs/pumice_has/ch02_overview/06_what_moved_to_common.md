@@ -35,16 +35,22 @@ book that tells the move story.
 
 ## What pumice consumes from common-ip
 
-pumice_core instantiates six common planes directly, and every leaf FUB beneath them is common-ip as well:
+As of 2026-12-17 `pumice_core` instantiates five common planes always, and
+`mc_perf_counters` and `mc_ocelus_plane` beside them. Every leaf FUB beneath
+them is common-ip as well. The 2026-10-09 extraction used `mc_axi4_plane`
+and `mc_storage_plane`; MC-043 (2026-12-10 to 2026-12-15) replaced both on
+pumice with the record store, `mc_axi4_rec_plane` (see
+[FUB Breakdown](05_fub_breakdown.md) section 3).
 
 | Common block | Role in pumice | Microarchitecture |
 |---|---|---|
-| `mc_axi4_plane` | AXI4 slave intakes, burst chop/split, coalescing, read-return ring | [common_mas ch02](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) |
-| `mc_storage_plane` | rd/wr CAMs, read snooping, bank image | [common_mas ch03](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md) |
+| `mc_axi4_rec_plane` | AXI4 slave intakes, page split, address map, write and read record CAMs, burst-slot pool, read return FIFO, exact head records, optional aggregation CAM (MC-043, MC-044) | [common_mas ch12](../../../../../common-ip/docs/common_mas/ch12_rec_plane/01_mc_axi4_rec_plane.md) |
 | `mc_init_plane` | JEDEC init sequencing, mode-register shadow + CL/CWL/BL decode, DFI PHY init handshake, `init_state_o` telemetry (extracted from the scheduler plane 2026-10-15; granite instantiates the identical plane) | [common_mas ch10](../../../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md) |
-| `mc_scheduler_plane` | pick machinery, timers, generic maintenance slot, in external-init mode (`HAS_INIT_SEQUENCER=0`, `HAS_MODE_REGISTER=0`), plus its DDR2/LPDDR2 children `mc_xddr2_refresh_ctrl` and `mc_page_policy` | [common_mas ch04](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) |
+| `mc_scheduler_plane` | BANK_PICK pick core (`mc_cmd_arb_bank`), timers, generic maintenance slot, in external-init mode (`HAS_INIT_SEQUENCER=0`, `HAS_MODE_REGISTER=0`), plus its DDR2/LPDDR2 children `mc_xddr2_refresh_ctrl` and `mc_page_policy` | [common_mas ch04](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) |
 | `mc_training_plane` | LPDDR2 ZQ (`mc_lpddr2_zq_ctrl`) and DQ calibration (`mc_lpddr2_dq_cal`) behind the two-slot arbiter and `mc_training_shell` CDC | [common_mas ch05](../../../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md) |
-| `mc_dfi_2p1_plane` | DFI 2.1 command/data pipeline (`mc_xddr2_cmd_formatter` inside `mc_dfi_cmd_path`) + the single aclk↔dfi_clk CDC | [common_mas ch07](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) |
+| `mc_dfi_2p1_plane` | DFI 2.1 command/data pipeline (`mc_xddr2_cmd_formatter` inside `mc_dfi_cmd_path`) + the datapath aclk to dfi_clk CDC | [common_mas ch07](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) |
+| `mc_perf_counters` | PERF_* event counters with snapshot shadows (MC-042); built only when `PUMICE_PERF_CNT = 1` | [common_mas ch04](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) |
+| `mc_ocelus_plane` | Ocelus monitor-packet writer; built only when `HAS_MON = 1` | [common_mas ch11](../../../../../common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md) |
 
 The package is the family's `mc_common_pkg`; `pumice_pkg` remains and
 re-exports it (the shipping-CSR widening argument for not migrating the
@@ -84,6 +90,7 @@ unaffected except where names changed.
 The Phase-2 re-integration was gated on pumice's full suite passing on the
 common stack (top/FUB/macro/phy, SEED=12345) and on the Nexys A7 timing
 closures being re-established at 66.67 MHz and 75 MHz after the
-`rd_crc_check` popcount fix. Those numbers — and every pre-extraction
-measurement in this book — describe pumice as it runs today; the extraction
-changed where the logic lives, not what it does.
+`rd_crc_check` popcount fix. The extraction changed where the logic lives,
+not what it did. The MC-043 record store did change what pumice does, so a
+measurement dated before 2026-12-10 describes the pre-record-store
+controller, not the current one.

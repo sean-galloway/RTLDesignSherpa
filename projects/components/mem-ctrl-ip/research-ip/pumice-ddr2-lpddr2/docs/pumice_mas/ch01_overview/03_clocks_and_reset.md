@@ -32,7 +32,7 @@ separate APB CSR clock).
 
 | Clock       | Polarity | Domain members                                                                 |
 |-------------|----------|--------------------------------------------------------------------------------|
-| `aclk`      | Posedge  | `pumice_csr`, `mc_axi4_plane` (AXI slave, burst splitters, intakes, return ring), `mc_storage_plane` (both CAMs), `mc_scheduler_plane` (arbiter, bank/global timers, refresh, init, mode register, page policy), `mc_training_plane` (ZQ + DQ-cal clients) |
+| `aclk`      | Posedge  | `pumice_csr`, `mc_axi4_rec_plane` (AXI slaves, record intakes, record CAMs, head records, read return FIFO, aggregation CAM when built), `mc_init_plane` (init sequencer, mode register), `mc_scheduler_plane` (pick core, bank/global timers, refresh, page policy, command release), `mc_training_plane` (ZQ + DQ-cal clients), `mc_perf_counters`, `mc_ocelus_plane` |
 | `dfi_clk`   | Posedge  | `mc_dfi_2p1_plane` command path, write serializer, read aligner; the DFI 2.1 pin bus |
 
 `aclk` and `dfi_clk` are independent. The DFI-word datapath unit means one FIFO
@@ -61,14 +61,15 @@ gaxi FIFOs only** (`N_FLOP_CROSS` = 2 by default). Four things cross it:
 
 | Stream               | Direction            | Payload                                  |
 |----------------------|----------------------|------------------------------------------|
-| Command              | `aclk` -> `dfi_clk`  | `{mrr, ap, col, row, bank, rank, op}` (`CMD_DW`) |
+| Command              | `aclk` -> `dfi_clk`  | `{mrr, ap, col, row, bank, rank, op}`, prefixed with the row lane `{act, pre, bank, row}` when `DUAL_ISSUE` (`CMD_DW`) |
 | Write data           | `aclk` -> `dfi_clk`  | `{last, strb, data}` DFI-word (`WD_DW`)   |
 | Read data            | `dfi_clk` -> `aclk`  | `{last, resp, data}` DFI-word (`RD_DW`)   |
 | Init handshake       | both                 | `init_start` out, `init_complete` back    |
 
 There is **no** APB-to-MC CSR crossing, no quiet-point override-staging
-crossing, and no CDC in the AXI4 datapath -- `mc_axi4_plane` runs entirely on
-`aclk`. If the SoC's AXI master is on a different clock, an external clock
+crossing, and no CDC in the AXI4 datapath -- `mc_axi4_rec_plane` runs entirely on
+`aclk`. With `DFI_CDC_EN = 0` the two clocks are one and `mc_dfi_cdc` builds
+synchronous FIFOs in place of the async ones. If the SoC's AXI master is on a different clock, an external clock
 converter is required upstream. The register block also runs on `aclk`, so CSR
 writes take effect combinationally through `hwif_out.*` into the config ports of
 `pumice_core` (no staging register). Timing/phase/policy fields should be
@@ -89,16 +90,27 @@ On power-on:
 2. The SoC deasserts both resets. `pumice_csr` becomes R/W-able on `aclk`;
    software programs the timing, DFI-phase, page-policy, and address-map fields
    by name (never by hardcoded offset -- see `dv/tbclasses/pumice_regmap.py`).
-   The controller idles with `init_done_o = 0`; AXI traffic is held off.
-3. The `mc_xddr2_init_sequencer` (inside `mc_scheduler_plane`) drives
-   `dfi_init_start_o` and walks the per-memtype JEDEC MRS init sequence,
-   emitting init commands into the same arbiter path as normal traffic and
-   waiting on the programmed init timings (`t_init_wait`, `t_dll_wait`,
-   `t_mrd_wait`, `t_rp_wait`, `t_rfc_wait`) plus `dfi_init_complete_i` from the
-   PHY. The `mc_xddr2_mode_register` shadow captures the MRS writes and exposes
-   CL/CWL/BL to the DFI plane.
-4. On completion the sequencer asserts `init_done_o`; the controller begins
-   honoring host AXI traffic and the refresh controller is enabled.
+   The controller idles with `init_done_o = 0`. The record store may accept
+   AXI requests in this window, but the pick core fires no demand command
+   while `init_done` is low, on every build (memory-controllers BUG-016,
+   fixed 2026-12-17).
+3. The `mc_xddr2_init_sequencer` inside `mc_init_plane` (`u_init_plane`,
+   `rtl/top/pumice_core.sv:999`) drives the PHY init handshake
+   (`dfi_init_start` through the DFI plane) and walks the per-memtype JEDEC
+   init sequence, injecting init commands on the scheduler plane's external
+   init port (the scheduler is built with `HAS_INIT_SEQUENCER = 0`); while
+   init is not done the pick core forwards them unarbitrated. It waits on the
+   programmed init timings (`t_init_wait`, `t_dll_wait`, `t_mrd_wait`,
+   `t_rp_wait`, `t_rfc_wait`) plus `dfi_init_complete_i` from the PHY. The
+   `mc_xddr2_mode_register` shadow in the same plane captures the MRS writes
+   and decodes CL / CWL / BL onto `pumice_core`'s `cl_o` / `cwl_o` / `bl_o`
+   (left unconnected in `pumice_top`).
+4. On completion the sequencer asserts `init_done_o`; the pick core begins
+   issuing demand commands and the refresh controller is enabled. A runtime
+   restart (`CTRL.init_force_restart`) re-runs the chain; with
+   `RESTART_QUIESCE` built and `CTRL.restart_quiesce_en` set it first drains
+   in-flight reads and writes and closes every bank. Without it a restart
+   with a row open loses writes (memory-controllers BUG-018, open).
 
 Because the CSR block and the scheduler share `aclk`, no inter-clock handshake
 gates step 2; software only needs both resets released and the register bus

@@ -23,143 +23,184 @@
 
 # Open Issues and TODOs
 
-Items where design choices were made provisionally and should be reviewed before the HAS is promoted to formal status.
+Items where design choices are provisional or the design has a known gap, to
+be reviewed before the HAS is promoted to formal status. Statuses were checked
+against the RTL and the trackers on 2026-12-17. The work-item authority is
+`vault/tracking/projects/components/mem-ctrl-ip/` (the pumice lanes and
+`memory-controllers/`); this list is a reading aid, not a tracker.
 
 ## Open Issues
 
-### 1. AXI4 Narrow-Burst Handling Confirmation
+### 1. Narrow Transfers
 
-AXI4 allows narrow transfers (data width less than bus width). The current plan is to handle them via byte-mask through `wrdata_mask`. **Confirm** the wstrb-to-wrdata-mask wiring honors the AXI partial-write semantics correctly, particularly for unaligned bursts.
+The record store does not support narrow transfers (AxSIZE below the bus
+width). There is no narrow packer on the pumice path (`mc_axi4_narrow_pack`
+belongs to the retired `mc_axi4_plane`). **Decide** whether narrow support is
+needed; until then a SoC must not issue narrow bursts to pumice.
 
-### 2. AXI4 Read-Modify-Write Strobe Handling
+### 2. Write Strobes
 
-Partial writes in DDR2 / LPDDR2 use `wrdata_mask` to mask byte lanes; this is straightforward. **Confirm** that per-byte masking is wired all the way through the write path (`mc_wr_intake` -> `mc_wr_data_cam` -> `mc_dfi_wr_serializer`) and that `mc_wr_intake` doesn't widen narrow writes implicitly.
+`wstrb` is carried with each write beat through the record plane's write data
+pool to the DFI write mask, so partial writes are byte-masked, not
+read-modify-written. **Confirm** the masking at the board geometry with a
+directed partial-strobe test across a DRAM-burst boundary.
 
 ### 3. CSR Address Space Allocation
 
-The config bus is a PeakRDL passthrough cpuif on `aclk` (no APB slave, no separate `apb_pclk`). `CSR_ADDR_W = 12` provides a 4 KB register region. **Confirm** the SoC's address-map allocation has at least 4 KB available for the cpuif window, and that there's no conflict with adjacent peripherals.
+The config bus is a PeakRDL passthrough cpuif on `aclk` (no APB slave, no
+separate `apb_pclk`). `CSR_ADDR_W = 12` provides a 4 KB register region.
+**Confirm** the SoC's address map has 4 KB available for the cpuif window.
 
-### 4. Per-Bank Refresh Book-Keeping Cost
+### 4. Inert CSR Fields
 
-Keeping `last_ref_age` per bank costs one counter per bank. For 8 banks this is 8 small counters. **Confirm** the synthesis area impact is acceptable; we expect ~200 LUTs for the per-bank refresh tracking on a typical FPGA.
+Several writable fields are not read by the RTL (§6.3): `SCHED_POLICY`
+`order_mode` / `prio_sub` / `row_sel` / `col_sel` / `access_pref` / `qos_en` /
+`age_thresh`, all of `SCHED_WR_WM`, `TIMINGS_CL_CWL_WR.CL` / `CWL` /
+`tRFCpb`, the PASR registers, `INIT_TUNING`, and `CTRL.init_start` /
+`soft_reset` / `pwr_req_*`. `STATUS_HISTORY` and `TEMP_DERATE_RANK0` are never
+driven. The RDL descriptions now say which of these are not wired (the
+2026-12-17 RDL cleanup also corrected the `PAGE_POLICY_CFG.policy_mode` text,
+which had called mode 4 retired and the reset 0). **Decide** whether to retire
+the inert fields in the RDL or wire them.
 
-### 5. HAPPY Predictor Hash Function
+### 5. Self-Refresh and Power Down
 
-RESOLVED (2026-08-25): the HAPPY address-hash predictor is retired — it was
-never wired into the rearchitected core. Its Ghasempour-2015 successors landed
-as runtime modes of `mc_page_policy` (`adapt_time` and `adapt_access`) and
-have since been retired themselves (2026-09-27, TASK-014): `adapt_time`
-measured as `fixed_open(tr_min)`, and `adapt_access` drove auto-precharge,
-which costs 4.9x the activations of a background precharge. The surviving
-mechanism is `fixed_open`'s background close, which needs no predictor and no
-address hash.
+Not implemented (the optional `powerdown_ctrl` was removed 2026-10-11). Any
+block that adds self-refresh must precharge all banks first and enforce tXSNR
+(DDR2, about 200 ns) / tXSR (LPDDR2) before the scheduler issues again.
 
-### 6. Self-Refresh Exit Latency
+### 6. Init Error Handling
 
-JESD79-2 requires `tXSNR` (~200 ns) before any command after SR exit. Self-refresh is not implemented (the optional `powerdown_ctrl` was removed 2026-10-11); whichever block implements SR exit must enforce this and gate the scheduler for the full duration.
+`INIT_TUNING` (`zq_retries`, `init_timeout_ms`) is in the map but not read, and
+`STATUS.init_error` is not driven. The init sequencer has no retry or timeout
+path. **Decide** between fail-fast and retry, then wire or retire the fields.
 
-### 7. Init Sequencer Retry on Error
+### 7. CSR Write Atomicity
 
-If ZQ fails, do we retry up to 3 times then halt, or just halt? Current plan: 3 retries (parameter `INIT_ZQ_RETRIES`) then raise `init_error`. **Confirm** with the system architect — some systems prefer fail-fast. (Note: DDR2 ZQ init differs from LPDDR2 — `init_sequencer` handles both JEDEC sequences.)
+There is no `config_apply` strobe and no shadow. Software quiesces AXI traffic
+before reprogramming timing or mode CSRs, and re-runs init
+(`CTRL.init_force_restart`, optionally quiesced by `restart_quiesce_en`) to
+apply MR changes. **Document** the software drain protocol in the driver
+guide.
 
-### 8. CSR Write Atomicity
+### 8. Multi-Rank
 
-Multi-register parameter changes (e.g., updating both `MR0` and a related timing) need a "config quiet period" to take effect atomically. Today the SoC owns the drain: software is expected to quiesce AXI traffic before reprogramming timing/mode CSRs. A dedicated `config_apply` strobe (hardware-enforced quiet period) is **not implemented** and is a possible future addition. **Document** the software drain protocol regardless.
+`NUM_RANKS` is a build parameter and the DFI `cs_n` / `odt` buses are sized
+per rank, but the record plane discards the rank
+(`mc_axi4_rec_plane.sv:480, 494, 702, 718`), so every command goes to rank 0.
+A `NUM_RANKS > 1` build elaborates without an error. ODT is not driven
+(`dfi_odt_o` is tied 0, `mc_xddr2_cmd_formatter.sv:140`). The Micro Architect
+ruled on 2026-12-17 to keep the rank and carry it, not to guard it: "don't
+drop rank; we will need it someday". The work is memory-controllers MC-050
+(carry the rank through the records, per-(rank, bank) head records, and the
+BANK_PICK core), into which ISSUE-022 was closed. Until MC-050 lands,
+multi-rank is not supported.
 
-### 9. Burst Splitting at Row Boundaries
+### 9. ECC
 
-AXI4 allows up to 256 beats per burst; a DRAM row contains `2^COL_WIDTH` columns. Burst splitting into fixed-BL commands happens in `mc_wr_intake` / `mc_rd_intake`. **Confirm** the split logic correctly tracks partial-burst completion for ID-based ordering.
+Out of scope. ECC is expected at the SoC level or in a sideband wrapper.
 
-### 10. Multi-Rank
+### 10. DFI Training Sub-Interface
 
-Multi-rank scaffolding now exists: `NUM_RANKS` is a real build parameter (default 1), the DFI `dfi_cs_n_o` / `dfi_odt_o` buses are per-rank (width `NUM_RANKS * DFI_RATE`), and `addr_mapper` carries a rank field (`rank_o`) at the top of the address stack. The command path and bank timers are stamped per (rank, bank). **Remaining gap**: per-rank refresh coordination, PASR (partial-array self-refresh), and per-rank observation registers are not yet implemented. **Confirm** the multi-rank data path with a `NUM_RANKS > 1` build before relying on it.
+Pumice drives LPDDR2 ZQ calibration and MRR-based DQ calibration through the
+training plane (§3.9). DFI 2.1 read / write leveling and gate training are not
+driven; the board PHY (A7 DDR PHY) does not need them for DDR2-300.
+**Confirm** with the PHY vendor before any silicon target.
 
-### 11. ECC
+### 11. AXI QoS
 
-Out of scope for this controller. ECC is expected to be handled at the SoC level or in a sideband wrapper, not the controller itself.
+`AxQOS` is accepted and ignored. The record store and BANK_PICK have no QoS
+term. **Decide** whether QoS is needed.
 
-### 12. DFI Training Sub-Interface
+### 12. Multi-Master AXI
 
-Not driven in v1; the assumption is that the PHY handles its own training or training is not required for this DDR2 / LPDDR2 target. **Confirm** with the PHY vendor before silicon tape-out.
+Single AXI port. Upstream arbitration is the SoC's job.
 
-### 13. AXI Quality of Service (QoS)
+### 13. Counter Overflow
 
-Currently the `awqos` / `arqos` fields are forwarded to the scheduler as priority hints, but the scheduler does not implement explicit QoS classes. **Decide** whether to add proper QoS support (multi-class scheduler) or leave QoS as a future enhancement.
+The `STALL_*`, `PAGE_STATS_*`, `SCHED_STATS_*`, `REF_STATS_*` and `OBS_ROW_HIT*`
+counters are 32-bit, free-running and wrap modulo 2^32; read them as a delta
+over a window shorter than the wrap. The PERF_* counters saturate and are
+windowed by `PERF_CTRL.snap`.
 
-### 14. Multi-Master AXI
+### 14. Refresh-Collision Liveness at Tiny tREFI
 
-Currently single AXI port. **Decide** whether to add a multi-port AXI crossbar internally (simplifies SoC integration but adds area) or leave as a single-port with the SoC responsible for AXI arbitration upstream.
+Measured 2026-10-11 (pumice) and 2026-10-14 (granite), on the pre-record-store
+controllers: the board refresh-pressure soak (`pumice_master.py --soak`, Nexys
+A7, 75 MHz) wedged writes (`done=False`, no mismatches) in 5/5 rounds at
+`tREFI = 0x40`, about 850 ns, far tighter than any real DDR2 tREFI. Default
+and `0xFFFF` tREFI were clean. No tracker item exists and no re-run on the
+record store has been recorded. **Re-run** the soak corner on the current
+bitstream and file it if it reproduces.
 
-### 15. Observation Counter Overflow
+### 15. Non-Quiescing Restart With Rows Open
 
-Observation counters (row-hit, queue depth max, etc.) are 32-bit. At high traffic rates they could wrap. **Decide** on overflow handling: saturate, clear-on-read, or rely on SoC reading frequently.
+A runtime restart on a build without `RESTART_QUIESCE` (the default) with a row
+open loses writes: the init chain's precharge-all closes every DRAM row, but
+the controller's bank image is not updated by it, so after init the pick core
+issues columns to banks it believes open. The quiescing restart is the
+supported path; no board flow restarts at runtime. Tracked as
+memory-controllers BUG-018 (open, 2026-12-17). **Fix** by having init's
+precharges clear the bank image, or force the quiesce whenever a row is open.
 
-### 16. Retired-Architecture Modules Still on Disk (`OLD/`)
+### 16. Maintenance Has No Drain; Refresh During Calibration
 
-The pre-rearchitecture modules still live under `rtl/fub/OLD/`, `rtl/macro/OLD/`, and `rtl/top/OLD/` (e.g. `scheduler.sv`, `wr_cmd_cam.sv`, `rd_cmd_cam.sv`, `xbank_timers.sv`, `axi_intake.sv`, the `*_macro.sv` blocks, `pumice_csr_slave.sv`). They are referenced only by retired sentinel tests in `dv/tests/` (`test_scheduler.py`, `test_wr_cmd_cam.py`, `test_xbank_timers.py`, `test_axi_intake.py`, and the `*_macro` tests). **Remove** the `OLD/` trees and their sentinel tests once the new architecture is fully signed off, so the live module set is the only thing that builds.
+A maintenance request (LPDDR2 ZQ, DQ calibration) waits until every bank is
+closed but does nothing to close them, so under steady row hits it waits on
+the page policy or idle traffic. Refresh is not held off inside a ZQ hold or
+a DQ-calibration sequence. LPDDR2 only; neither board build compiles it.
+Tracked as memory-controllers ISSUE-023 (open, 2026-12-17). **Decide** whether
+maintenance claims the bus as refresh does, and whether refresh defers to a
+calibration in progress.
 
-> Status (2026-07-22): done — the `OLD/` trees and their sentinel tests have been removed; only the rearchitected module set remains under `rtl/`.
+## Resolved or Retired
 
-### 17. Open-Page Read-Fetches-Zero Under Gapped Reads
+- **LPDDR2 DQ calibration never granted** (memory-controllers BUG-015). The
+  BANK_PICK maintenance grant required the training plane's busy low, and the
+  DQ calibration raises that busy while it waits for its grant. Fixed in RTL
+  2026-12-17: the grant no longer reads it, and the training plane's
+  port-ownership register keeps ZQ and DQ calibration apart (§3.9). The
+  tracker item closes after the board pass.
+- **Demand during init** (memory-controllers BUG-016). A build without
+  `RESTART_QUIESCE` let a queued demand command fire between init commands.
+  Fixed in RTL 2026-12-17: demand needs `init_done` on every build (§3.5).
+- **`CAL_CTRL` command bits acting on any write** (memory-controllers
+  BUG-017). `cal_start` / `cal_abort` were wired from the `swmod` strobe, so a
+  write that changed only the ZQ enables started and aborted a calibration.
+  Fixed in RTL 2026-12-17: both are `singlepulse` and act on the value
+  written (§4.3).
+- **`DFI_PHASE.gear_ratio` reset mismatch.** The field was writable, reset 2,
+  and a `DFI_RATE` = 2 build had to write 1. Micro Architect CSR reset ruling,
+  2026-12-17: it is read-only, driven by the build, and the DFI plane runs the
+  same constant. The same ruling resets `SCHED_POLICY.dual_issue` to 1.
 
-A known scheduler/CAM interaction: under open-page policy with gapped read traffic, a read can be fetched before its data is valid (returns zero) in a narrow timing window (reproduces at `PUMICE_SEED=2`, the burst-pause / hit-miss-oscillation pattern). **Root-cause and fix** the read-fetch gating in the open-page path before promoting the HAS to formal status. The `r_fdone` fill-complete gating in the CAMs is the relevant mechanism.
-
-### 18. Refresh-Collision Liveness Wedge at Tiny tREFI (common-IP)
-
-The refresh-pressure soak (`pumice_master.py --soak`, Nexys A7 @75 MHz) fails
-the `tREFI = 0x40` corner (~850 ns, a refresh every ~4 BL8 bursts) on **both**
-pumice (RTL 2026-10-11) and granite (fixed entry store, 2026-10-14): writes
-never complete (`done=False`, `WR HANG`) in 5/5 rounds while `mism=0`
-everywhere — a pure liveness wedge, no data corruption. `tREFI` default and
-`0xFFFF` are 5/5 clean on both. The corner is far tighter than any real DDR2
-tREFI, so this is robustness debt, not a shipping defect; no real DRAM runs
-refresh at 0x40.
-
-Suspected area: the common scheduler-plane refresh path — the arbiter's
-`w_ref_col_block` all-bank column block while `refresh_req_i/drain_i` are
-asserted interacting with the refresh grant/drain handshake and the write
-drain-in-progress indication. Under 0x40 the request line is effectively
-permanent, so any `drain waits for idle / idle waits for grant` circularity
-latches.
-
-**Next crack**: reproduce in `test_pumice_core_sched_order`-style sim with
-waves at tREFI=0x40 (the board repro is `pumice_master.py --soak`), find the
-circular wait, and re-soak silicon on both controllers.
+- **HAPPY predictor and adaptive page modes.** HAPPY retired 2026-08-25;
+  `adapt_time` / `adapt_access` retired 2026-09-27 (TASK-014).
+- **`OLD/` RTL trees.** Removed 2026-07-22.
+- **Burst splitting at row boundaries.** The record store cuts every AR / AW
+  into page-chunk records at the intake (`mc_rec_page_split`), each carrying
+  skip / keep windows; same-id order is kept by the issue gate and the B
+  release queue (§3.1).
+- **Open-page read-fetches-zero under gapped reads** (the CAM `r_fdone`
+  gating, `PUMICE_SEED=2`). This described the retired write-data / read
+  CAM path. It has no tracker item; whether it was fixed before that path was
+  retired is not recorded here.
 
 ## TODOs Before v0.2
 
-- Add bit-level pinout tables for the AXI, DFI, and cpuif (register) interfaces
-- Add timing diagrams for the WR / RD command issue, including CWL / CL alignment
-- Add sequence diagrams for `init_sequencer` (DDR2 and LPDDR2 MR init) and, once power-down exists, its entry/exit; document the FSM-free `bank_timer` countdown timers rather than an FSM diagram
-- Add a draft of the Verilog package skeletons for `ddr2_init_steps_pkg.sv` and `lpddr2_init_steps_pkg.sv`
-- Cross-reference each section to the corresponding pre-aspec.md bullet
-- Add quantitative area / power estimates per module (synthesis pass needed)
-- Add waveform examples for the canonical init sequences
+- Bit-level pinout tables for the AXI, DFI and cpuif interfaces
+- Timing diagrams for WR / RD issue, including CWL / CL alignment
+- Sequence diagrams for `mc_xddr2_init_sequencer` (DDR2 and LPDDR2)
+- Per-module area figures for the record-store build (synthesis pass needed)
+- Waveform examples of the canonical init sequences
 
-## Feature Roadmap — planned advanced modes (ordered)
+## Feature Roadmap
 
-The full catalog of planned, config-bit-selectable advanced modes lives in
-`docs/design-requirements.md` ("Advanced modes — selectable scheduling /
-paging / refresh"); the family-level split (commodity-legal here vs
-model-only parked for DDR3/DDR4) is in
-`vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/ADVANCED_MODES_ROADMAP.md`. Entry
-gate (TASKS.md TASK-FEATURES): board reads validated at the bring-up tuple,
-refresh-collision fix re-soaked on silicon.
-
-Serial pre-silicon implementation order (each step OFF-by-default with its own
-red-to-green model test):
-
-1. **Foundation** — `SCHED_POLICY` / `PAGE_POLICY_CFG` / `REFRESH_MODE`
-   mode-select CSRs + `*_STATS` telemetry + PHY capability straps (no behavior
-   change; defaults bit-identical).
-2. **Scheduling (Axis 1)** — `in_order` -> `fr_fcfs` (confirm current) ->
-   `age_threshold` -> `most/fewest_pending` -> `ACCESS_PREF` ->
-   write-batching -> **QoS** (AxQOS-aware pick, `QOS_EN`).
-3. **Paging (Axis 2)** — `static_open/close` (confirm) -> `fixed_open`.
-   (`adapt_time`/`adapt_access` retired 2026-09-27; `rbl_static`/`rbl_dyn`
-   retired 2026-09-26. Modes 4..7 fall through to the build default.)
-4. **Refresh (Axis 3, commodity)** — JEDEC pull-in/postpone sweep ->
-   `refpb_rr`.
-
-None of the mode-select CSRs above exist in the RDL yet; open issue 13 (QoS)
-is subsumed by step 2 of this order.
+The runtime mode CSRs exist (`SCHED_POLICY`, `PAGE_POLICY_CFG`, `REF_CTRL`,
+`SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT`), but on the BANK_PICK core most of the
+`SCHED_POLICY` scheduling modes (order mode, access preference, QoS, age
+threshold) and the write watermarks are not implemented (issue 4). The family
+catalog of planned modes is
+`vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/ADVANCED_MODES_ROADMAP.md`.
+The current work items are MC-046 (gabbro) and MC-047 (scoria) moving onto the
+record store, and the aggregation CAM (MC-044, deferred).

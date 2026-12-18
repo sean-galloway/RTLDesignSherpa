@@ -23,99 +23,90 @@
 
 # FUB Breakdown
 
-This section inventories the post-Phase-2 pumice block breakdown. Pumice is now
-a consumer of the common-ip memory-controller stack plus a small set of
-rock-specific FUBs. The family-wide architecture, ownership rules, and plane
-stack are documented in
-[common-ip HAS ch05](../../../../../common-ip/docs/common_has/ch05_lineup/01_common_ip_layout.md);
-per-block microarchitecture is in
+This section lists the pumice block breakdown as of 2026-12-17. Pumice
+consumes the common-ip memory-controller stack and owns no leaf FUBs. The
+family-wide architecture, ownership rules and plane stack are documented in
+[common-ip HAS ch05](../../../../../common-ip/docs/common_has/ch05_lineup/01_common_ip_layout.md).
+Per-block microarchitecture is in
 [common-ip MAS](../../../../../common-ip/docs/common_mas/common_mas_index.md).
-The rest of this chapter only records which common blocks pumice uses and where
-they are wired.
+This chapter records only which common blocks pumice uses and where they are
+wired. Line numbers are those of `rtl/top/pumice_core.sv` at the 2026-12-17
+RTL.
 
 ## 1. What pumice consumes from common-ip
 
-Pumice imports the family package and instantiates five common planes
-directly, with no pumice-side wrappers; its choices are parameters on those
-planes. The shared leaf FUBs live inside the planes; pumice does not
-instantiate them directly.
+Pumice imports the family package and instantiates the common planes
+directly, with no pumice-side wrappers. Its choices are parameters on those
+planes. The leaf FUBs live inside the planes; pumice does not instantiate
+them directly.
 
 | Common block | common_mas chapter | Pumice instantiation site |
 |---|---|---|
-| `mc_common_pkg` | [ch01 — package](../../../../../common-ip/docs/common_mas/ch01_package/01_mc_common_pkg.md) | imported in [`pumice_core.sv:30`](../../../rtl/top/pumice_core.sv) and the common macros that compose it |
-| `mc_axi4_plane` | [ch02 — host-side plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) | [`pumice_core.sv:376`](../../../rtl/top/pumice_core.sv) (`u_axi_plane`) |
-| `mc_axi_burst_chopper` | [ch02 — host-side plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) | inside `mc_axi4_plane` ([`pumice_core.sv:376`](../../../rtl/top/pumice_core.sv)) |
-| `mc_wr_splitter` | [ch02 — host-side plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) | inside `mc_axi4_plane` ([`pumice_core.sv:376`](../../../rtl/top/pumice_core.sv)) |
-| `mc_wr_intake` | [ch02 — host-side plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) | inside `mc_axi4_plane` ([`pumice_core.sv:376`](../../../rtl/top/pumice_core.sv)) |
-| `mc_rd_intake` | [ch02 — host-side plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) | inside `mc_axi4_plane` ([`pumice_core.sv:376`](../../../rtl/top/pumice_core.sv)) |
-| `mc_rd_return_ring` | [ch02 — host-side plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) | inside `mc_axi4_plane` ([`pumice_core.sv:376`](../../../rtl/top/pumice_core.sv)) |
-| `mc_addr_mapper` | [ch02 — host-side plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) | inside `mc_wr_intake`/`mc_rd_intake` of `mc_axi4_plane` ([`pumice_core.sv:376`](../../../rtl/top/pumice_core.sv)) |
-| `mc_storage_plane` | [ch03 — entry-pool plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md) | [`pumice_core.sv:504`](../../../rtl/top/pumice_core.sv) (`u_store_plane`) |
-| `mc_wr_data_cam` | [ch03 — entry-pool plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md) | inside `mc_storage_plane` ([`pumice_core.sv:504`](../../../rtl/top/pumice_core.sv)) |
-| `mc_rd_cmd_cam` | [ch03 — entry-pool plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md) | inside `mc_storage_plane` ([`pumice_core.sv:504`](../../../rtl/top/pumice_core.sv)) |
-| `mc_scheduler_plane` | [ch04 — scheduler plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) | [`pumice_core.sv:601`](../../../rtl/top/pumice_core.sv) (`u_sched_plane`) |
-| `mc_bank_timers` | [ch04 — scheduler plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) | inside `mc_scheduler_plane` |
-| `mc_bank_timer` | [ch04 — scheduler plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) | inside `mc_bank_timers` inside `mc_scheduler_plane` |
-| `mc_global_timers` | [ch04 — scheduler plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) | inside `mc_scheduler_plane` |
-| `mc_cmd_arb_frfcfs` | [ch04 — scheduler plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) | inside `mc_scheduler_plane` |
-| `mc_training_plane` | [ch05 — training plane](../../../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md) | [`pumice_core.sv:756`](../../../rtl/top/pumice_core.sv) (`u_train_plane`) |
-| `mc_dfi_2p1_plane` | [ch07 — DFI 2.1 plane](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) | [`pumice_core.sv:803`](../../../rtl/top/pumice_core.sv) (`u_dfi_plane`) |
-| `mc_dfi_cdc` | [ch07 — DFI 2.1 plane](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) | inside `mc_dfi_2p1_plane` ([`pumice_core.sv:803`](../../../rtl/top/pumice_core.sv)) |
-| `mc_dfi_cmd_path` | [ch07 — DFI 2.1 plane](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) | inside `mc_dfi_2p1_plane` ([`pumice_core.sv:803`](../../../rtl/top/pumice_core.sv)) |
-| `mc_dfi_wr_serializer` | [ch07 — DFI 2.1 plane](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) | inside `mc_dfi_2p1_plane` ([`pumice_core.sv:803`](../../../rtl/top/pumice_core.sv)) |
-| `mc_dfi_rd_aligner` | [ch07 — DFI 2.1 plane](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) | inside `mc_dfi_2p1_plane` ([`pumice_core.sv:803`](../../../rtl/top/pumice_core.sv)) |
-| `mc_dfi_3p1_cmd_path` | [ch08 — DFI 3.1 plane](../../../../../common-ip/docs/common_mas/ch08_dfi_3p1_plane/01_mc_dfi_3p1_plane.md) | not used by pumice (scoria) |
-| `mc_dfi_4p0_cmd_path` | [ch09 — DFI 4.0 plane](../../../../../common-ip/docs/common_mas/ch09_dfi_4p0_plane/01_mc_dfi_4p0_plane.md) | not used by pumice (andesite) |
+| `mc_common_pkg` | [ch01 package](../../../../../common-ip/docs/common_mas/ch01_package/01_mc_common_pkg.md) | imported at [`pumice_core.sv:35`](../../../rtl/top/pumice_core.sv) |
+| `mc_axi4_rec_plane` | [ch12 record plane](../../../../../common-ip/docs/common_mas/ch12_rec_plane/01_mc_axi4_rec_plane.md) | [`pumice_core.sv:832`](../../../rtl/top/pumice_core.sv) (`u_rec_plane`) |
+| `mc_rec_wr_intake`, `mc_rec_rd_intake` | ch12 | inside `mc_axi4_rec_plane`; each holds `axi4_slave_wr` / `axi4_slave_rd`, `mc_rec_page_split` and `mc_addr_mapper` |
+| `mc_rec_wr_cam`, `mc_rec_rd_cam` | ch12 | inside `mc_axi4_rec_plane` |
+| `mc_rec_rd_return` | ch12 | inside `mc_axi4_rec_plane` |
+| `mc_bank_head_records` (x2) | ch12 | inside `mc_axi4_rec_plane` (`u_wr_heads`, `u_rd_heads`) |
+| `mc_agg_wr`, `mc_agg_rd` (each with `mc_agg_cam`) | [mc_agg_cam.md](../../../../../common-ip/docs/mc_agg_cam.md) | inside `mc_axi4_rec_plane`, only when `AGG_DEPTH > 0` |
+| `mc_init_plane` | [ch10 init plane](../../../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md) | [`pumice_core.sv:999`](../../../rtl/top/pumice_core.sv) (`u_init_plane`) |
+| `mc_xddr2_init_sequencer`, `mc_xddr2_mode_register` | ch10 | inside `mc_init_plane` |
+| `mc_scheduler_plane` | [ch04 scheduler plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) | [`pumice_core.sv:1041`](../../../rtl/top/pumice_core.sv) (`u_sched_plane`) |
+| `mc_cmd_arb_bank` (with `mc_row_lane`) | ch04 | inside `mc_scheduler_plane` (`g_bank_pick`) |
+| `mc_bank_timers` / `mc_bank_timer`, `mc_global_timers` | ch04 | inside `mc_scheduler_plane` |
+| `mc_sched_blk_mask`, `mc_cmd_release` | ch04 | inside `mc_scheduler_plane` |
+| `mc_xddr2_refresh_ctrl`, `mc_page_policy` | ch04 | inside `mc_scheduler_plane` |
+| `mc_training_plane` | [ch05 training plane](../../../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md) | [`pumice_core.sv:1296`](../../../rtl/top/pumice_core.sv) (`u_train_plane`) |
+| `mc_lpddr2_zq_ctrl`, `mc_lpddr2_dq_cal`, `mc_training_shell` | ch05 | inside `mc_training_plane` (the two clients only when `HAS_LPDDR2 = 1`) |
+| `mc_dfi_2p1_plane` | [ch07 DFI 2.1 plane](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) | [`pumice_core.sv:1344`](../../../rtl/top/pumice_core.sv) (`u_dfi_plane`) |
+| `mc_dfi_cdc`, `mc_dfi_cmd_path` (with `mc_xddr2_cmd_formatter`), `mc_dfi_wr_serializer`, `mc_dfi_rd_aligner` | ch07 | inside `mc_dfi_2p1_plane` |
+| `mc_perf_counters` | ch04 / [mc_common_pkg](../../../../../common-ip/docs/common_mas/ch01_package/01_mc_common_pkg.md) | [`pumice_core.sv:1440`](../../../rtl/top/pumice_core.sv) (`g_perf.u_perf`, only when `PUMICE_PERF_CNT = 1`) |
+| `mc_ocelus_plane` | [ch11 Ocelus plane](../../../../../common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md) | [`pumice_core.sv:1495`](../../../rtl/top/pumice_core.sv) (`u_ocelus_plane`; monitors only when `HAS_MON = 1`) |
+| `mc_dfi_3p1_cmd_path`, `mc_dfi_4p0_cmd_path` | ch08, ch09 | not used by pumice |
+| `mc_axi4_plane`, `mc_storage_plane`, `mc_cmd_arb_frfcfs` | ch02, ch03, ch04 | not used by pumice since MC-043 (gabbro and scoria still use them) |
 
 ## 2. What pumice owns
 
-Pumice owns no leaf FUBs any more. The DDR2/LPDDR2-generation
-initialization, mode-register, refresh, page-policy, training, and
-DFI-encoding FUBs it used to own now live in common-ip and are composed
-directly by the common `mc_scheduler_plane`, `mc_training_plane`, and
-`mc_dfi_2p1_plane` macros in `pumice_core`. Pumice owns the tops
-(`pumice_top_geared`, `pumice_top`, `pumice_core`), `pumice_pkg`, the
-`pumice_csr` register description, and the build-time selection of these
-children:
+Pumice owns the tops (`pumice_top_geared`, `pumice_top`, `pumice_core`),
+`pumice_pkg`, the `pumice_csr` register description, and the build-time
+selection of the common children. `pumice_core` itself adds three pieces of
+logic beyond wiring:
 
-| Block | Role | Location |
-|---|---|---|
-| `mc_xddr2_init_sequencer` | DDR2/LPDDR2 JEDEC MR/init cold-boot engine. | [`common-ip/rtl/fub/mc_xddr2_init_sequencer.sv`](../../../../../common-ip/rtl/fub/mc_xddr2_init_sequencer.sv), composed inside `mc_scheduler_plane` ([`pumice_core.sv:601`](../../../rtl/top/pumice_core.sv)) |
-| `mc_xddr2_mode_register` | Per-rank MR shadow + live decode to CL/CWL/BL/AL. | [`common-ip/rtl/fub/mc_xddr2_mode_register.sv`](../../../../../common-ip/rtl/fub/mc_xddr2_mode_register.sv), composed inside `mc_scheduler_plane` |
-| `mc_xddr2_refresh_ctrl` | tREFI down-counter, postponer, and REFab/REFpb dispatch. | [`common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv`](../../../../../common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv), composed inside `mc_scheduler_plane` |
-| `mc_page_policy` | Runtime page-policy engine and command telemetry. | [`common-ip/rtl/fub/mc_page_policy.sv`](../../../../../common-ip/rtl/fub/mc_page_policy.sv), composed inside `mc_scheduler_plane` |
-| `mc_xddr2_cmd_formatter` | JEDEC command encoding into DFI v2.1 wires (DDR2 truth table / LPDDR2 CA bus, OP `0x56`/`0xAB` for ZQ). | [`common-ip/rtl/fub/mc_xddr2_cmd_formatter.sv`](../../../../../common-ip/rtl/fub/mc_xddr2_cmd_formatter.sv); instantiated inside common `mc_dfi_cmd_path`, which pumice consumes via `mc_dfi_2p1_plane`. |
-| `mc_lpddr2_zq_ctrl` (common-ip) | Periodic LPDDR2 ZQ calibration maintenance (MRW to MR10). | [`common-ip rtl/fub/mc_lpddr2_zq_ctrl.sv`](../../../../../common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv), composed inside `mc_training_plane` ([`pumice_core.sv:756`](../../../rtl/top/pumice_core.sv)) |
-| `mc_lpddr2_dq_cal` (common-ip) | One-shot LPDDR2 DQ calibration interface (MRR MR32/MR40). | [`common-ip rtl/fub/mc_lpddr2_dq_cal.sv`](../../../../../common-ip/rtl/fub/mc_lpddr2_dq_cal.sv), composed inside `mc_training_plane` |
+- the elaboration guards that reject a retired configuration
+  (`pumice_core.sv:585-622`, Ch 5.2);
+- the restart-quiesce in-flight counters (`g_rq`, built only when
+  `RESTART_QUIESCE = 1`, Ch 3.5);
+- the effective-value localparams it passes to the planes (`CMD_DELAY_EFF`,
+  `REC_COL_STRIDE`, the BANK_PICK constants in Ch 3.2).
+
+`pumice_top` adds the CSR-to-config decode: the tRTW floor (pumice BUG-014)
+and the `REFRESH_TUNING.page_policy_or` decode (Ch 5.4).
 
 ## 3. Retired and absorbed blocks
 
-The pre-Phase-2 pumice-local plane macros and their leaf FUBs have been
-replaced by common-ip equivalents. The old names may still appear in retired
-sentinel tests and filelist comments; they are not part of the current build.
+The old names may still appear in retired sentinel tests and filelist
+comments. They are not part of the current pumice build.
 
-| Retired/absorbed block | Status after Phase-2 |
+| Retired block | Status |
 |---|---|
-| `pumice_axi4_plane` | Replaced by common `mc_axi4_plane` ([`pumice_core.sv:376`](../../../rtl/top/pumice_core.sv)). |
-| `pumice_wr_intake` / `pumice_rd_intake` | Replaced by common `mc_wr_intake` / `mc_rd_intake` inside `mc_axi4_plane`. |
-| `pumice_wr_data_cam` / `pumice_rd_cmd_cam` | Replaced by common `mc_wr_data_cam` / `mc_rd_cmd_cam` inside `mc_storage_plane` ([`pumice_core.sv:504`](../../../rtl/top/pumice_core.sv)). |
-| `pumice_bank_timers` (local) | Replaced by common `mc_bank_timers` inside `mc_scheduler_plane`. |
-| `pumice_cmd_arbiter` (behavioral core) | Replaced by common `mc_cmd_arb_frfcfs` inside `mc_scheduler_plane`. The pumice port-adapter wrapper was **removed 2026-10-11** — never instantiated in the default build (it survived only as the issue-rate test DUT); history in git. |
-| `pumice_scheduler_plane` (behavioral macro) | **Removed 2026-10-11** — its init/refresh/page-policy children are now composed directly by common `mc_scheduler_plane` ([`pumice_core.sv:601`](../../../rtl/top/pumice_core.sv)). |
-| `pumice_training_plane` (behavioral macro) | **Removed 2026-10-11** — its LPDDR2 ZQ/DQ-cal clients are now composed directly by common `mc_training_plane` ([`pumice_core.sv:756`](../../../rtl/top/pumice_core.sv)). |
-| `pumice_dfi_cdc` / `pumice_dfi_cmd_path` / `pumice_dfi_wr_serializer` / `pumice_dfi_rd_aligner` | Pumice-local DFI wrappers retired; common `mc_dfi_2p1_plane` owns the CDC and datapath ([`pumice_core.sv:803`](../../../rtl/top/pumice_core.sv)). |
-| `txn_queue` | Replaced by the two common CAMs: `mc_wr_data_cam` + `mc_rd_cmd_cam`. |
-| `bank_machine` | Replaced by FSM-free common `mc_bank_timer`, stamped by `mc_bank_timers`. |
-| `xbank_timers` | Replaced by common `mc_global_timers` (turnaround) + `mc_bank_timers` (per-bank). |
-| `cmd_encoder` | Replaced by common `mc_dfi_cmd_path` (which instantiates common `mc_xddr2_cmd_formatter`). |
-| `odt_ctrl` | ODT handling now lives inside `mc_xddr2_cmd_formatter` / `mc_xddr2_mode_register`; no standalone block. |
-| `page_predictor` (standalone) | Open-page decision is inline in common `mc_cmd_arb_frfcfs`; runtime policy is provided by common `mc_page_policy`. The adaptive modes retired 2026-09-27 (`mc_page_policy`: the `adapt_time`/`adapt_access` encodings 4/5 now fall through to the build default). |
-| `wr_cmd_cam` | Replaced by common `mc_wr_data_cam`. |
-| `scheduler` | Replaced by common `mc_scheduler_plane`. |
-| `gear_dfi` | Replaced by common `mc_dfi_2p1_plane`. |
-| `axi_frontend` / `axi_intake` / `*_macro`-as-architecture | Replaced by common `mc_axi4_plane`, generated `pumice_csr`, and `pumice_core`. |
-| `powerdown_ctrl` | **Removed 2026-10-11** — was never wired into the default `pumice_core` build; no replacement block (low-power entry is a scheduler maintenance concern, not a standalone FUB). |
-| `dfi_signal_pack` | **Removed 2026-10-11** — final DFI register stage dropped; common `mc_dfi_cmd_path` drives the bus from the formatter's registered outputs. |
-| `addr_mapper` (local copy) | **Removed 2026-10-11** — the local copy was never instantiated; address mapping is the common `mc_addr_mapper`, instantiated inside `mc_wr_intake` / `mc_rd_intake`. |
+| `mc_axi4_plane` (`mc_wr_splitter`, `mc_axi_burst_chopper`, `mc_wr_intake`, `mc_rd_intake`, `mc_rd_return_ring`, `mc_rd_return_ring_id`) | Replaced on pumice by `mc_axi4_rec_plane` in MC-043 (2026-12-10). Still in common-ip. |
+| `mc_storage_plane` (`mc_wr_data_cam`, `mc_rd_cmd_cam`, the lagged head-record store) | Replaced on pumice by the record CAMs and exact head records of `mc_axi4_rec_plane` (MC-043). Still in common-ip. |
+| `mc_cmd_arb_frfcfs` (per-entry FR-FCFS) | Pumice's default from 2026-10-22 to 2026-12-08; retired on pumice in MC-043. `SCHED_CORE = 0` now stops elaboration. |
+| Snarf, write merge, read merge, narrow transfers | Retired with `mc_storage_plane`; the parameters must be 0 (Ch 5.2). |
+| `pumice_axi4_plane`, `pumice_wr_intake` / `pumice_rd_intake`, `pumice_wr_data_cam` / `pumice_rd_cmd_cam` | Pre-Phase-2 pumice-local blocks, replaced 2026-10-09 by the common planes. |
+| `pumice_bank_timers` (local) | Replaced by common `mc_bank_timers`. |
+| `pumice_cmd_arbiter` | Replaced by common `mc_cmd_arb_frfcfs`, itself retired on pumice in MC-043. The wrapper was removed 2026-10-11. |
+| `pumice_scheduler_plane`, `pumice_training_plane` | Removed 2026-10-11. Their children moved to common-ip. |
+| `pumice_dfi_cdc` / `pumice_dfi_cmd_path` / `pumice_dfi_wr_serializer` / `pumice_dfi_rd_aligner` | Replaced by common `mc_dfi_2p1_plane`. |
+| `txn_queue`, `wr_cmd_cam` | Replaced by the common CAMs, now by the record CAMs. |
+| `bank_machine`, `xbank_timers` | Replaced by FSM-free `mc_bank_timer` and `mc_global_timers`. |
+| `cmd_encoder` | Replaced by common `mc_dfi_cmd_path` with `mc_xddr2_cmd_formatter`. |
+| `odt_ctrl` | ODT handling lives in `mc_xddr2_cmd_formatter` / `mc_xddr2_mode_register`. |
+| `page_predictor` | Runtime policy is common `mc_page_policy`. The adaptive modes retired 2026-09-27 (encodings 4/5 fall through to the build default). |
+| `scheduler`, `gear_dfi`, `axi_frontend` / `axi_intake` | Replaced by the common planes and the generated `pumice_csr`. |
+| `powerdown_ctrl` | Removed 2026-10-11; never wired into the default build. No replacement. |
+| `dfi_signal_pack` | Removed 2026-10-11; `mc_dfi_cmd_path` drives the bus from the formatter's registered outputs. |
+| `addr_mapper` (local copy) | Removed 2026-10-11; address mapping is common `mc_addr_mapper`. |
 
-Verified host-width freedom via [`pumice_top_geared`](../../../rtl/top/pumice_top_geared.sv) remains {64, 128, 256}.
+Host-width freedom through [`pumice_top_geared`](../../../rtl/top/pumice_top_geared.sv)
+is covered by `dv/tests/top/test_pumice_top_geared.py` (Ch 6.4).

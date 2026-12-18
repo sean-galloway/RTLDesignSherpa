@@ -52,18 +52,15 @@ For AXI signals, direction follows the standard AXI4 convention with the control
 
 ## Module Diagram Conventions
 
-ASCII block diagrams in this document use the following conventions:
-
-All diagrams in this document are rendered from Mermaid source files
-in `assets/mermaid/`. The Mermaid source files (`.mmd`) are linked alongside
-each rendered image so the diagrams can be edited and re-rendered.
-
-- **Rectangular boxes with sharp corners** denote RTL modules.
-- **Subgraph rectangles** group modules by functional plane.
-- **Solid arrows** show primary data or control flow.
-- **Dashed arrows** show configuration or observation paths (typically
-  from the CSR slave to other modules).
-- **Trapezoidal nodes** denote external interface ports (AXI, DFI, APB).
+The whole-unit block diagram is rendered from Graphviz source
+(`assets/graphviz/01_block_diagram.dot`) by `bin/render_block_diagram.py`,
+which also generates the element key printed under it: the shape and fill
+name the class (registered block, FSM, storage, arbiter / pick, interface)
+and the line style names the flow (flow, heavy command flow, read return,
+sideband). The module hierarchy is rendered from Mermaid source
+(`assets/mermaid/02_module_hierarchy.mmd`). Each source file is linked
+beside its rendered image so the diagram can be edited and re-rendered.
+ASCII trees in the text use `+--` for a child module.
 
 ## Cross-Reference Conventions
 

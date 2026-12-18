@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-019** — never recycle a number, even when its item closed.
+**Next ID: BUG-020** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,7 +14,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 9 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 10 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -22,6 +22,8 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **BUG-019** -- BANK_PICK maintenance grant does not wait for read data in flight or the
+  LPDDR2 MRR spacing (LPDDR2 only). [open/BUG-019.md](open/BUG-019.md).
 - **BUG-018** -- non-quiescing runtime restart with rows open loses writes: init's PRE-all
   does not clear the bank image. [open/BUG-018.md](open/BUG-018.md).
 - **BUG-017** -- `CAL_CTRL.cal_start` / `cal_abort` wired from `swmod`: any write to

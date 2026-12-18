@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-11): this block lives in common-ip now.** The RTL is `mc_xddr2_refresh_ctrl`, a default child of `mc_scheduler_plane`; the plane that composes it is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Common-ip block.** The RTL is `mc_xddr2_refresh_ctrl`, built as `u_refresh` inside `mc_scheduler_plane` (`HAS_REFRESH_CTRL = 1`, `mc_scheduler_plane.sv:806`; `enable_i` is the plane's `init_done`, which in pumice is `mc_init_plane`'s `init_done_o`). The plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history.
 
 # Refresh Controller (`mc_xddr2_refresh_ctrl`)
 
@@ -32,9 +32,9 @@
 **Status:** Implemented — FSM-free tREFI/pending/drain accumulator with a REFab/REFpb selector and REFpb bank rotor.
 
 > Refresh **recovery** (tRFC) is not this block's job: the arbiter
-> (`mc_cmd_arb_frfcfs`) loads a down-counter from `TIMINGS_RFC_REFI.tRFC` on
+> (in pumice `mc_cmd_arb_bank`, `r_rfc_cnt`, `mc_cmd_arb_bank.sv:704-785`) loads a down-counter from `TIMINGS_RFC_REFI.tRFC` on
 > each fired REF and blocks ACT/REF picks until it expires — see
-> [ch02/07](07_scheduler.md). `mc_xddr2_refresh_ctrl` only meters *when* refreshes are
+> [ch02/26](26_cmd_arb_bank.md). `mc_xddr2_refresh_ctrl` only meters *when* refreshes are
 > owed.
 
 > Scope note: this module is `mc_xddr2_refresh_ctrl`. It is a compact, FSM-free
@@ -52,7 +52,7 @@
 > `refresh_req`/`refresh_gnt` handshake arrays. Refresh does not use a
 > bank-machine handshake: it raises a single `refresh_req_o` and wins
 > against other scheduler commands by priority inside
-> `mc_cmd_arb_frfcfs`. Those retired features are collected under
+> the pick core (`mc_cmd_arb_bank` in pumice). Those retired features are collected under
 > [Open Questions / Future Work](#open-questions--future-work).
 
 ---
@@ -84,8 +84,9 @@ counter blocks and a bank rotor, with no control FSM.
 |--------------|---------------------|-------------------------------------------------------------------|
 | `NUM_BANKS`  | 8                   | Number of banks the REFpb rotor cycles through (`0..NUM_BANKS-1`) |
 | `BA_W`       | `$clog2(NUM_BANKS)` | Width of `refresh_bank_o` / the bank rotor (derived)              |
+| `HAS_POSTPONE`, `HAS_PULLIN`, `HAS_REFPB`, `HAS_DRAIN_BURST` | 1 each | Build selectors for the postpone credits, pull-in, REFpb (rotor and `trefi_pb_i`) and the drain-burst quota; the plane passes `REF_HAS_*` |
 
-The module imports `pumice_pkg::*` and uses the standard reset macros
+The module imports `mc_common_pkg::*` and uses the standard reset macros
 (`reset_defs.svh`). Clock is `mc_clk`; reset is `mc_rst_n` (active-low).
 
 ---
@@ -102,8 +103,13 @@ A 16-bit down-counter that measures the refresh interval in MC cycles.
 - Only ticks when `enable_i` is high (`enable_i` comes from
   `mc_xddr2_init_sequencer` — refresh is gated off until init completes). While
   `enable_i` is low, the counter is held reloaded at `t_refi_i`.
-- When it reaches 0 (`w_refi_expired`), it reloads `t_refi_i` and that
-  expiry event drives one increment of the pending accumulator.
+- When it reaches 0 (`w_refi_expired`), it reloads the effective interval
+  minus one and that expiry event drives one increment of the pending
+  accumulator. A CSR value of N therefore issues a refresh every N cycles (it
+  reloaded N, a period of N + 1, until memory-controllers MC-023, 2026-11-26).
+  The effective interval is `t_refi_i` for REFab, and for REFpb
+  `trefi_pb_i` or, when that is 0, `t_refi_i >> 3`
+  (`mc_xddr2_refresh_ctrl.sv:128-149`).
 
 ### 2. Pending Accumulator (`r_pending`)
 
@@ -247,7 +253,7 @@ them yet.
   request and drain hint; the scheduler decides when to pulse
   `refresh_grant_i`, and the module bookkeeps against those pulses.
 - **Priority, not handshake.** Refresh wins against other scheduler
-  commands by priority in `mc_cmd_arb_frfcfs`; there is no per-bank
+  commands by priority in the pick core (`mc_cmd_arb_bank` in pumice); there is no per-bank
   `refresh_req`/`refresh_gnt` array and no bank-machine handshake.
 
 ---

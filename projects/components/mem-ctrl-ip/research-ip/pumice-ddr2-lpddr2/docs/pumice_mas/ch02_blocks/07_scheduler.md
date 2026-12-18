@@ -21,20 +21,37 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-13): this block lives in common-ip now.** The RTL is `mc_cmd_arb_frfcfs` inside `mc_scheduler_plane`; its microarchitecture is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history, and describes the interface pumice builds: the arbiter reads per-entry schedulable vectors from `mc_storage_plane` (`*_sch_valid/bank/row/col/older/age_exceed/qos/head_rel`, `wr_sch_pend`) and, with `ROW_HIT_HELD`, the per-slot row hit `rd_sch_hit_i` / `wr_sch_hit_i` from `mc_row_hit_track`. The pumice-era per-bank CAM lookup ports (`N_SCHED_LU`, `N_LU = NUM_BANKS`) are history; the CAMs still carry them, tied off in `mc_storage_plane`.
+> **NOT BUILT IN PUMICE (since memory-controllers MC-043, 2026-12-10).**
+> `mc_cmd_arb_frfcfs` is not part of any pumice build. `pumice_core` stops
+> elaboration with `$error` when `SCHED_CORE` is anything but BANK_PICK
+> (`pumice_core.sv:603-605`), and the record store does not carry the per-entry
+> vectors this arbiter reads. Pumice's pick core is `mc_cmd_arb_bank`
+> (BANK_PICK) on the record store's head records: see
+> [ch02/26](26_cmd_arb_bank.md) for the pick core,
+> [ch02/25](25_head_rec_store.md) for the head records, and
+> [ch02 macro 02](../ch02_macros/02_command_scheduler_macro.md) for how
+> `mc_scheduler_plane` is bound. The module still lives in common-ip
+> (`common-ip/rtl/fub/mc_cmd_arb_frfcfs.sv`) for the other controllers that
+> select it; [common_mas Chapter 4](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)
+> owns its description.
+>
+> **Everything below this banner is history:** the per-entry FR-FCFS core as
+> pumice built it from 2026-10-22 to 2026-12-08 (and as the A/B reference until
+> MC-043). Present-tense wording below describes that retired build, not
+> the live pumice controller.
 
-# Command Arbiter (`mc_cmd_arb_frfcfs`)
+# Command Arbiter (`mc_cmd_arb_frfcfs`) -- history, not built in pumice
 
 **Module:** `mc_cmd_arb_frfcfs.sv`
 **Location:** `common-ip/rtl/fub/`
 **Category:** FUB (the pick core)
-**Parent:** `mc_scheduler_plane`
-**Status:** Implemented (single-rank v1; one command per cycle, plus a row-lane ACT/PRE beside it with `DUAL_ISSUE`)
+**Parent:** `mc_scheduler_plane` (`g_arbiter`, built only when `SCHED_CORE` is FRFCFS; never in pumice)
+**Status:** Not built in pumice since MC-043 (2026-12-10). Kept as the record of pumice's FR-FCFS build.
 
 > **Rearchitected:** the SWAG `scheduler.sv` was a multi-mask priority-encoder
 > pipeline (Stages 1–4) over a wide `txn_queue` snapshot with a column-op FSM
 > (S_NEED_PRE → S_NEED_ACT → S_NEED_RDWR → S_DONE) and a round-robin W/R toggle.
-> That block is retired. The live pick core is `mc_cmd_arb_frfcfs` — a
+> That block is retired. Its replacement in pumice was `mc_cmd_arb_frfcfs`, itself retired for pumice by MC-043 — a
 > **pipelined, FSM-free** priority picker that reads the CAMs'
 > per-entry schedulable vectors and the per-bank / global readiness inputs and emits ONE
 > abstract DRAM command per cycle (with `DUAL_ISSUE`, plus one row-lane ACT/PRE
@@ -420,7 +437,7 @@ of the write FIFO. There is no command queue downstream of the timing decision.
 `cmd_valid_o` is asserted whenever a command is picked; `cmd_rank_o` is tied to
 rank 0 (`RK0`) — v1 is a single-rank pick.
 
-## Pumice's FR-FCFS build (2026-12-05)
+## Pumice's FR-FCFS build (2026-12-05, history)
 
 Between 2026-11-29 and 2026-12-05 the arbiter gained a set of build options that bring pumice level with granite's BANK_PICK core. Each defaults off in common-ip, so scoria and andesite are unchanged. [common_mas section 8.2](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) describes each rule; this table records what `pumice_core` builds.
 
@@ -441,21 +458,23 @@ Between 2026-11-29 and 2026-12-05 the arbiter gained a set of build options that
 | `FR_PRE_HOLD_HIT` | 1 | ISSUE-012 | no demand PRE on a bank whose open row still has live demand |
 | `PP_OPEN_DRAIN_ARM` | 1 | MC-035 | page mode 0 closes on drain where the page-policy predictor has armed the bank |
 
-: Pumice's FR-FCFS build options
+: Table 2.7.1: Pumice's FR-FCFS build options
 
 The row lane also drops a held command while a refresh or ZQ request is pending (memory-controllers BUG-006; before the fix a lane command held through a refresh hung the board at four threads). On the Nexys A7 at 75 MHz the fr38 build (all of the above) is ahead of granite or within 2% of it on every characterization cell (granite never leads by more than 2%); see the DDR2 characterization comparison of 2026-12-05.
 
-## v1 scope / TODO
+## v1 scope / TODO (history)
 
-- **Single-rank** pick (`RK0 = 0`); multi-rank arbitration is a TODO.
+- **Single-rank** pick (`RK0 = 0`); multi-rank arbitration is memory-controllers MC-050 (open, 2026-12-17).
 - `PAGE_POLICY_HAPPY_HYBRID` was retired 2026-08-25; per-bank auto-precharge comes from `mc_page_policy` (see [ch02/08](08_page_policy.md)).
 - The write-drain watermarks exist in the arbiter; pumice builds `FR_RD_PRIO`, the read-priority direction register, in their place (table above). Powerdown is a TODO.
 - The pumice-era unused CAM buses (`wr_lu_id_i`, `rd_lu_id_i`,
   `*_oldest_slot_i`) no longer exist; the common arbiter takes per-entry vectors.
 
-## Enclosing macro: `mc_scheduler_plane`
+## Enclosing macro: `mc_scheduler_plane` (history)
 
-In the pumice configuration (`HAS_INIT_SEQUENCER = 0`, `HAS_MODE_REGISTER = 0`; init and the MR shadow are in `mc_init_plane`) the macro instantiates, on a single `aclk`:
+This table is the pre-MC-043 binding. The live pumice binding has no `u_hit_track` and no `u_arbiter`; it builds `g_bank_pick.u_bank_pick` and `u_cmd_release` instead (see [ch02 macro 02](../ch02_macros/02_command_scheduler_macro.md)).
+
+In the pre-MC-043 pumice configuration (`HAS_INIT_SEQUENCER = 0`, `HAS_MODE_REGISTER = 0`; init and the MR shadow are in `mc_init_plane`) the macro instantiates, on a single `aclk`:
 
 | Instance          | Module               | Role                                              |
 |-------------------|----------------------|---------------------------------------------------|

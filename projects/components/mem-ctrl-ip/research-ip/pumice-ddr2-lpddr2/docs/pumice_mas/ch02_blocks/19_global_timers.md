@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-10): this block lives in common-ip now.** The RTL is `mc_scheduler_plane`; its microarchitecture is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps the pumice provenance and measured history; for current interfaces and parameters, read the common chapter.
+> **Common-ip block.** The RTL is `mc_global_timers` (`common-ip/rtl/fub/mc_global_timers.sv`), built as `u_global_timers` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:1002-1008`). Its general description is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md); [ch02/10](10_xbank_timers.md) covers the counter mechanics in more detail. This chapter keeps the pumice provenance and measured history.
 
 # Global Timers (`mc_global_timers`)
 
@@ -88,8 +88,8 @@ All timers are 8-bit down-counters that saturate at 0 (they decrement each
 `mc_clk` while non-zero). Reload values come in on the `t_*_i` ports:
 
 - **`evt_act_i`** (with `evt_act_rank_i`): installs `t_faw_i` into the
-  targeted rank's tFAW slot with the smallest remaining count (the freed
-  slot), and reloads that rank's tRRD with `t_rrd_i`.
+  targeted rank's tFAW slot named by the registered pick `r_slot_pick` (the
+  slot with the smallest remaining count, chosen a cycle ahead), and reloads that rank's tRRD with `t_rrd_i`.
 - **`evt_wr_i`**: reloads the global tWTR (`t_wtr_global_i`) *and* tCCD
   (`t_ccd_i`).
 - **`evt_rd_i`**: reloads the global tRTW (`t_rtw_i`) *and* tCCD
@@ -99,6 +99,8 @@ All timers are 8-bit down-counters that saturate at 0 (they decrement each
 0 next cycle (i.e. fewer than 4 ACTs will still be inside the window when a
 command issued now would land). On an ACT the slot being reloaded does not count
 as free, since it is about to hold `t_faw_i`.
+
+Every `_ok` flag tests the next count against 1, not 0 (`event ? (reload <= 1) : (count <= 2)`), so a window loaded with N on the command at cycle E opens at E + N: a programmed N is enforced as N, not N + 1 (memory-controllers BUG-004, 2026-11-18; `mc_global_timers.sv:242-290`).
 
 ## Observability
 
@@ -121,6 +123,7 @@ obs_twtr_nz_o               obs_trtw_nz_o               obs_tccd_nz_o
 |-------------|---------|--------------------------------|
 | `NUM_RANKS` | 1       | Per-rank tFAW/tRRD array depth |
 | `NUM_BANKS` | 8       | (`BKW` derivation)             |
+| `NUM_BG`, `BGW`, `HAS_LS_PAIRS` | 4, 2, 0 | DDR4 long/short and bank-group windows; not built at `HAS_LS_PAIRS = 0` (pumice), outputs constant 1 |
 
 ## Scope
 

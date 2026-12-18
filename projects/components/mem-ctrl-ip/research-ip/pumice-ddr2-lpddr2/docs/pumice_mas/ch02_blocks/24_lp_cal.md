@@ -48,10 +48,21 @@ mirrored on DQ8 for x16); MR40 returns pattern B (`0011`). Firmware compares
 each DQ lane against the expected pattern across its tap sweep and picks
 the working window. The FSM here just runs the sequence:
 
-1. Wait for a `cal_start_i` pulse, then wait for the arbiter grant
-   (which guarantees all banks idle, no ACT/PRE in flight or guard window,
-   no REF recovery, and a drained write path — the JESD209-2F MRR spacing
-   rules RD→MRR ≥ BL/2, WR→MRR ≥ WL+1+BL/2+tWTR come along for free).
+1. Wait for a `cal_start_i` pulse, then wait for the arbiter grant. On
+   pumice's pick core, `mc_cmd_arb_bank`, a maintenance grant needs every
+   bank activate-ready and no tRFC or ZQ recovery (`w_maint_safe`,
+   `common-ip/rtl/fub/mc_cmd_arb_bank.sv:1612-1619`). `maint_busy_i` (this
+   FUB's `cal_busy_o`) is not a term of the grant; it blocks demand only
+   (memory-controllers BUG-015, fixed 2026-12-17). The override re-checks
+   `maint_req_i` as it fires (`:1908`), so a request withdrawn by
+   `cal_abort_i` after the override was decided does not fire. The grant
+   rule does not by itself wait for outstanding read data or the JESD209-2F
+   MRR spacing after a column (RD to MRR at least BL/2, WR to MRR at least
+   WL+1+BL/2+tWTR); the per-entry arbiter's maintenance grant also checked
+   the pick pipeline and its guard windows (`mc_cmd_arb_frfcfs.sv:2291-2294`).
+   The training plane gives the maintenance port to one requester at a time,
+   so this FUB's MRR never interleaves with a ZQ command (see
+   [ch02/05](../ch02_macros/05_training_plane_macro.md)).
 2. Issue MRR to MR32: `OP_MRS` + `cmd_mrr_o = 1`, row `{4'd0, MA=32, OP=0}`.
    Pulse `cal_expect_o` for one cycle to arm the DFI-plane read aligner.
 3. Capture the first `dfi_rddata_valid` beat (MRR data lands
@@ -108,8 +119,8 @@ fresh.
 |------------------|-----------|-------|--------------------------------------------------------|
 | `mc_clk`         | in        | 1     | controller clock                                        |
 | `mc_rst_n`       | in        | 1     | active-low reset                                        |
-| `cal_start_i`    | in        | 1     | start one shot (`CAL_CTRL.cal_start`, self-clearing)    |
-| `cal_abort_i`    | in        | 1     | cancel the current sequence (`CAL_CTRL.cal_abort`)      |
+| `cal_start_i`    | in        | 1     | start one shot (`CAL_CTRL.cal_start`, a `singlepulse` field: one cycle high after a write of 1) |
+| `cal_abort_i`    | in        | 1     | cancel the current sequence (`CAL_CTRL.cal_abort`, `singlepulse` as `cal_start`) |
 | `init_done_i`    | in        | 1     | scheduler init complete                                  |
 | `memtype_i`      | in        | —     | `MEMTYPE_LPDDR2` required                                |
 | `t_mrr_i`        | in        | 16    | MRR-to-MRR spacing, MC cycles (`CAL_TRAIN_TIMING.t_mrr`, reset 2) |
@@ -154,20 +165,45 @@ coverage: `t_readout_i = 0` makes the wait-data states time out on the first
 cycle without data, so programming zero buys an immediate error rather than
 an infinite wait (worth knowing before bumping the timeout down).
 
-The arbiter's grant contract is what makes the capture safe: no read may be
-outstanding when calibration is active, so the aligner sideband cannot
-collide with the normal read FIFO push path (see
-[ch04/05](../ch04_apb_config/05_training_interface_contracts.md)).
+The capture is safe only if no demand read is still returning when the MRR
+data lands: the aligner arms on `cal_expect` and captures the first valid
+beat after it (`common-ip/rtl/fub/mc_dfi_rd_aligner.sv:179-194`). The
+per-entry arbiter's grant rule provided that; `mc_cmd_arb_bank`'s
+`w_maint_safe` does not check the read return (its read-return gate,
+`REF_WAIT_RD_RETURN`, applies to refresh only and defaults off). See
+[ch04/05](../ch04_apb_config/05_training_interface_contracts.md).
 
 ## Verification Notes (cocotb test plan)
 
-No directed unit test today: `test_pumice_lp_cal.py` was removed from the pumice area 2026-10-13 (pumice tests target only pumice DUTs); no common-ip replacement exists yet. It covered the one-shot sequence
-(start → grant32 → arm → capture → tMRR → grant40 → arm → capture → done),
-readout-timeout error path, abort mid-sequence, MRR row packing
-(`MA` + OP=0), and DDR2-inert behavior.
+`common-ip/dv/tests/macro/test_mc_training_plane.py` runs one shot through
+the plane with the testbench as the grant source: start, MRR32 with row
+`{MR32, 0}`, the `cal_expect_o` pulse, a returned beat, MRR40, done, both
+captures held, `cal_err_o` clear. The pumice-area `test_pumice_lp_cal.py`
+was removed on 2026-10-13; it also covered the readout timeout, which no
+current test covers. Since 2026-12-17 (memory-controllers BUG-015, BUG-017)
+pumice and granite top-level tests run the sequence on BANK_PICK with
+`HAS_LPDDR2` 1: `dv/tests/top/test_pumice_lpddr2_dq_cal.py` and
+`product-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_lpddr2_dq_cal.py`,
+sharing `dv/tbclasses/lpddr2_cal_checks.py`. Their cells: a calibration on
+an idle controller then traffic (`cal_idle`); a calibration started under
+eight-id traffic across every bank (`cal_traffic`); periodic ZQ beside
+repeated calibrations with the maintenance-port contract checked every cycle
+(`cal_zq`); and byte-strobed `CAL_CTRL` writes acting on the value written,
+including an abort (`cal_strobe`).
 
 ## Open Questions / Future Work
 
+- **The BANK_PICK grant (history, fixed 2026-12-17).** `cal_busy_o` is
+  high in every state but `CAL_IDLE`, including the two grant waits
+  (`mc_lpddr2_dq_cal.sv:234`), and reaches `mc_cmd_arb_bank` as
+  `maint_busy_i`. Until memory-controllers BUG-015 the BANK_PICK grant
+  required that input low, so the MR32 MRR was never granted and
+  `cal_abort_i` was the only way out of `CAL_WAIT_GRANT32`. The fix drops
+  the term from `w_maint_safe` (`mc_cmd_arb_bank.sv:1612-1619`) and moves
+  the separation of the two maintenance requesters into the training
+  plane's port ownership. `CAL_WAIT_GRANT32` still has no timeout of its
+  own: a grant waits for every bank to close, and maintenance does nothing
+  to close them (memory-controllers ISSUE-023).
 - **Timeout default.** `CAL_TRAIN_TIMING.t_readout` resets to 0, so the
   readout-timeout error path fires immediately (a degenerate default that
   software must reprogram); firmware must program a real window

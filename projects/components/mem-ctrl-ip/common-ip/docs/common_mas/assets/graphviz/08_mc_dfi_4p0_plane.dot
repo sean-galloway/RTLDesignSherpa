@@ -13,12 +13,12 @@ digraph mc_dfi_4p0_plane {
     // ---- controller-side ports (ctl_clk) ----
     p_wd  [label="Write data in (ctl_clk)\nfrom the write-data commit stream", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
     p_cmd [label="DDR Command in (ctl_clk)\nfrom mc_scheduler_plane", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
-    p_rd  [label="Read data out (ctl_clk)\nto mc_rd_return_ring", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_rd  [label="Read data out (ctl_clk)\nto mc_axi4_plane's return ring", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
 
-    // ---- the single CDC: mc_dfi_cdc (gaxi_fifo_async only) ----
-    cdc_wd  [label="Write Data CDC FIFO\nmc_dfi_cdc - gaxi_fifo_async\n(ctl_clk -> dfi_clk)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    cdc_cmd [label="Command CDC FIFO\nmc_dfi_cdc - gaxi_fifo_async\n(ctl_clk -> dfi_clk);\ndfi_init start / complete tokens (to the PHY pins)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
-    cdc_rd  [label="Read Data CDC FIFO\nmc_dfi_cdc - gaxi_fifo_async\n(dfi_clk -> ctl_clk)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    // ---- the single CDC: mc_dfi_cdc (gaxi_fifo_async; gaxi_fifo_sync at DFI_CDC_EN=0) ----
+    cdc_wd  [label="Write Data CDC FIFO\nmc_dfi_cdc - gaxi_fifo_async\n(ctl_clk -> dfi_clk; sync FIFO\nwhen DFI_CDC_EN = 0)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    cdc_cmd [label="Command CDC FIFO\nmc_dfi_cdc - gaxi_fifo_async\n(ctl_clk -> dfi_clk; sync FIFO\nwhen DFI_CDC_EN = 0);\ndfi_init start / complete tokens (to the PHY pins)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
+    cdc_rd  [label="Read Data CDC FIFO\nmc_dfi_cdc - gaxi_fifo_async\n(dfi_clk -> ctl_clk; sync FIFO\nwhen DFI_CDC_EN = 0)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
 
     // ---- dfi_clk datapath ----
     cmd_path [label="DFI 4.0 Command Path\nmc_dfi_4p0_cmd_path - FUB\nACT_n, bank group, CA parity,\nwrite / read fire strobes", peripheries=2, style="filled", fillcolor="#D6E4F0"];

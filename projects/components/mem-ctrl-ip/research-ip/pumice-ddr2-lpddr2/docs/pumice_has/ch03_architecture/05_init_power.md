@@ -23,7 +23,7 @@
 
 # Init Sequencer and Power-Down
 
-Cold-boot bring-up is handled by `mc_xddr2_init_sequencer`, a default child of the common `mc_scheduler_plane` (Ch 3.2). The controller has no power-down block: the earlier optional `powerdown_ctrl` was removed on 2026-10-11 (see the last section).
+Cold-boot bring-up is handled by `mc_xddr2_init_sequencer` inside the common `mc_init_plane` (`u_init_plane`, `rtl/top/pumice_core.sv:999`), beside `mc_xddr2_mode_register`. The init plane was extracted from the scheduler plane on 2026-10-15; `pumice_core` builds the scheduler plane with `HAS_INIT_SEQUENCER = 0` and `HAS_MODE_REGISTER = 0` (Ch 3.2). The controller has no power-down block: the earlier optional `powerdown_ctrl` was removed on 2026-10-11 (see the last section).
 
 ## `init_sequencer`
 
@@ -33,13 +33,13 @@ Sequence post-reset DRAM bring-up: the DFI init handshake, JEDEC mode-register l
 
 ### Command Path
 
-While `init_busy_o` is high, the scheduler stays idle and forwards the sequencer's single-cycle command pulses (`init_cmd_valid_o` / `init_cmd_op_o` / `init_cmd_bank_o` / `init_cmd_row_o`) straight to the command formatter (`mc_xddr2_cmd_formatter`). Each command state is occupied for exactly one cycle, then the FSM parks in `S_WAIT` for the JEDEC inter-command delay before advancing. Because the formatter is always `cmd_ready`, a single-cycle pulse issues exactly one command with no grant handshake.
+The init plane drives the scheduler plane's `init_done_i` and its init command port (`init_cmd_valid_i` / op / bank / row). Until `init_done` is high the pick core issues no demand, on every build (`w_dmd_en = init_done_i`; memory-controllers BUG-016, fixed 2026-12-17 — before it a build without `RESTART_QUIESCE` let a queued ACT, column or idle-timeout precharge fire in the waits between init commands; `test_pumice_init_demand_gate.py` checks every cycle); an init command has the highest priority in the core (Ch 3.2) and goes down the normal command path to `mc_xddr2_cmd_formatter`. Each command state is occupied for one cycle, then the FSM parks in `S_WAIT` for the JEDEC inter-command delay before advancing.
 
-The `mode_register` shadow is updated in lockstep (`mr_seq_we_o` / `mr_seq_index_o` / `mr_seq_data_o`) so the live CL/CWL/BL decode tracks what was programmed.
+The `mc_xddr2_mode_register` shadow is updated in lockstep (`mr_seq_we_o` / `mr_seq_index_o` / `mr_seq_data_o`) so the live CL/CWL/BL decode tracks what was programmed.
 
 ### CSR-Backed Waits
 
-The inter-command delays are CSR-backed (INIT_TIMING registers), zero-extended into a 16-bit countdown, rather than hardcoded:
+The inter-command delays are CSR-backed (`INIT_TIMING0`, `INIT_TIMING1`; defaults are the CSR resets), zero-extended into a 16-bit countdown, rather than hardcoded:
 
 | Input            | JEDEC          | Default |
 |------------------|----------------|---------|
@@ -47,7 +47,7 @@ The inter-command delays are CSR-backed (INIT_TIMING registers), zero-extended i
 | `t_dll_wait_i`   | DLL lock tDLLK | 256     |
 | `t_mrd_wait_i`   | tMRD           | 8       |
 | `t_rp_wait_i`    | tRP            | 8       |
-| `t_rfc_wait_i`   | tRFC           | 8       |
+| `t_rfc_wait_i`   | tRFC           | 16      |
 
 ### DDR2 Sequence
 
@@ -72,7 +72,7 @@ Per JESD209-2F power-up and mode-register configuration:
 1. Assert `dfi_init_start_o`; wait `dfi_init_complete_i`; tINIT settle.
 2. MRW(MR63) = Reset (OP don't-care).
 3. MRW(MR10) = `0xFF` ZQ Init Calibration.
-4. MRW(MR1) = `0x23` (BL8 / nWR3), MRW(MR2) = `0x01` (RL3 / WL1), MRW(MR3) = `0x02` (DS 40 ohm).
+4. MRW(MR1) = `LP_MR1_OP` (reset `0x23`, BL8 / nWR3), MRW(MR2) = `LP_MR2_OP` (reset `0x01`, RL3 / WL1), MRW(MR3) = `LP_MR3_OP` (reset `0x02`, DS 40 ohm).
 5. `init_done_o = 1`.
 
 Only MR1/MR2/MR3 update the CL/CWL/BL decode shadow; MR63/MR10 are issued to the DRAM but not shadowed (they exceed the 5-bit shadow index). The MR index (MA, up to MR63) and data (OP) are carried packed as `{MA[5:0], OP[7:0]}` in the ROW request field, so `mc_xddr2_cmd_formatter` can build the full LPDDR2 CA MRW word — a 3-bit bank port alone could not reach MR10/MR63.
@@ -90,6 +90,12 @@ Only MR1/MR2/MR3 update the CL/CWL/BL decode shadow; MR63/MR10 are issued to the
 | `init_done_o`      | Asserted at `S_DONE`                            |
 | `zqcl_req_o`       | Tied off — DDR2 has no ZQCL                      |
 
+### Runtime Restart
+
+Writing `CTRL.init_force_restart` re-runs the init chain at runtime. With `CTRL.restart_quiesce_en = 0` (reset) the chain re-runs at once. Demand is held until `init_done` returns (BUG-016), but the chain's precharge-all closes the DRAM rows without clearing the controller's bank image, so a restart with a row open loses writes (memory-controllers BUG-018, open); software should restart only an idle, precharged controller. A build with `RESTART_QUIESCE = 1` (default 0) honors `CTRL.restart_quiesce_en = 1`: `init_done` drops, demand stops, the pick core closes every open bank through its normal precharge path, and `pumice_core`'s in-flight counters wait until every issued read has returned and every committed write has drained to the DFI plane (`g_rq` in `pumice_core.sv`). Only then does the sequencer restart (`S_QUIESCE`). Queued transactions are kept and complete after the re-init (memory-controllers MC-041; `test_pumice_restart_quiesce.py`).
+
+`CTRL.init_start` and `INIT_TUNING` are not read by the current RTL; init starts on its own after reset.
+
 ---
 
 ## Power-down (removed)
@@ -98,4 +104,4 @@ The optional `powerdown_ctrl` FUB (idle-detect into precharge power-down or self
 
 ### Scope / TODO
 
-Precharge power-down, self-refresh, Deep Power Down (LPDDR2), per-rank power-down, and `dfi_dram_clk_disable` control are all open TODOs. When they land they belong in the scheduler plane's maintenance path, not in a standalone FUB.
+Precharge power-down, self-refresh, Deep Power Down (LPDDR2), per-rank power-down, and `dfi_dram_clk_disable` control are all open TODOs. The `CTRL.pwr_req_*` fields exist in the CSR map but are not read. When they land they belong in the scheduler plane's maintenance path, not in a standalone FUB.

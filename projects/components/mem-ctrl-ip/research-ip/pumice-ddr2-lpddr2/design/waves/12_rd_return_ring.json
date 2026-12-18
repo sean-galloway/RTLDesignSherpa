@@ -7,118 +7,85 @@
     [
       "admit",
       {
-        "name": "ar_push (AR k)",
+        "name": "AR (id)",
         "wave": "x3333x...........",
         "data": [
-          "k0",
-          "k1",
-          "k2",
-          "k3"
+          "A",
+          "B",
+          "A",
+          "C"
         ]
       },
       {
-        "name": "ring alloc_ticket",
+        "name": "rd CAM record",
         "wave": "x3333x...........",
         "data": [
-          "t0",
-          "t1",
-          "t2",
-          "t3"
-        ]
-      },
-      {
-        "name": "cam ins (slot,ticket)",
-        "wave": "x3333x...........",
-        "data": [
-          "s0:t0",
-          "s1:t1",
-          "s2:t2",
-          "s3:t3"
+          "r0:A",
+          "r1:B",
+          "r2:A",
+          "r3:C"
         ]
       }
     ],
     [
       "issue",
       {
-        "name": "arbiter rd issue slot",
-        "wave": "x.....2.2.2.2....",
+        "name": "pick: RD burst",
+        "wave": "x.....2x2x2x2x...",
         "data": [
-          "s1",
-          "s0",
-          "s3",
-          "s2"
+          "r1",
+          "r0",
+          "r3",
+          "r2"
         ]
       },
       {
-        "name": "cam sch_valid",
-        "wave": "=.=.=.=.=.=.=.=..",
+        "name": "ret FIFO push (at issue)",
+        "wave": "x.....2x2x2x2x...",
+        "data": [
+          "B",
+          "A",
+          "C",
+          "A"
+        ]
+      },
+      {
+        "name": "ret FIFO occupancy",
+        "wave": "=.....=.=.=...=.=",
         "data": [
           "0",
           "1",
+          "2",
           "3",
-          "7",
-          "F",
-          "D",
-          "C",
-          "4"
-        ]
-      },
-      {
-        "name": "ring issue_q push",
-        "wave": "x.....2.2.2.2....",
-        "data": [
-          "t1",
-          "t0",
-          "t3",
-          "t2"
+          "2",
+          "1"
         ]
       }
     ],
     [
       "return",
       {
-        "name": "dfi_ret burst",
-        "wave": "x..........2.2.2.",
+        "name": "dfi read burst",
+        "wave": "x..........2x2x2x",
         "data": [
-          "t1",
-          "t0",
-          "t3"
+          "B",
+          "A",
+          "C"
         ]
       },
       {
-        "name": "ring ready[t]",
-        "wave": "=..........=.=.=.",
+        "name": "s_axi_rid (R)",
+        "wave": "x...........2x2x2",
         "data": [
-          "0000",
-          "0010",
-          "0011",
-          "1011"
-        ]
-      }
-    ],
-    [
-      "drain",
-      {
-        "name": "drain (head)",
-        "wave": "x............2.2.",
-        "data": [
-          "t0",
-          "t1"
-        ]
-      },
-      {
-        "name": "ring head/free",
-        "wave": "=............=.=.",
-        "data": [
-          "t0",
-          "t1",
-          "t2"
+          "B",
+          "A",
+          "C"
         ]
       }
     ]
   ],
   "head": {
-    "text": "Read return ring -- reads in flight beyond the CAM window"
+    "text": "Read return FIFO: entry at issue, R in issue order, ids interleave"
   },
   "config": {
     "hscale": 1

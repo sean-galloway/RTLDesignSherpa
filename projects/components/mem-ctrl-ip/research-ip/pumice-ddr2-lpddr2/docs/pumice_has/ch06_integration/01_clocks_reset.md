@@ -30,12 +30,13 @@ passthrough `cpuif` clocked by `aclk` — there is no separate management clock.
 
 ### `aclk`
 
-Controller clock. All host-AXI4 logic, the scheduler, the bank timers, the
-write/read CAMs, and the register block (`pumice_csr`) run on `aclk`. The
+Controller clock. All host-AXI4 logic, the record store, the scheduler, the
+bank timers, the init and training planes, and the register block
+(`pumice_csr`) run on `aclk`. The
 controller-side of the command / write-data / read-data streams into the DFI
 plane is on `aclk`.
 
-Typical frequency: 100 – 200 MHz on FPGA SoCs; higher on silicon.
+The Nexys A7 board build runs `aclk` at 75 MHz (MC-049 closed timing there with a 0.2 ns uncertainty budget, 2026-12-15). Higher frequencies have not been closed on FPGA.
 
 > **Warning — `aclk`'s frequency is a CSR-visible property.** Every timing
 > CSR in the register map (§6.3) is a count of `aclk` cycles. Change this
@@ -53,8 +54,9 @@ aligner run on `dfi_clk`; the PHY consumes and drives the DFI pin bus on this
 clock. The gear ratio (`DFI_RATE`) sets how many DRAM phases each `dfi_clk`
 cycle carries.
 
-`aclk` and `dfi_clk` are asynchronous to each other. The single crossing
-between them lives inside `mc_dfi_2p1_plane` (see the CDC summary below).
+With `DFI_CDC_EN = 1` (default) `aclk` and `dfi_clk` are asynchronous to each
+other; the datapath crossing between them lives inside `mc_dfi_2p1_plane` (see
+the CDC summary below). With `DFI_CDC_EN = 0` they must be one clock.
 
 ## Reset Signals
 
@@ -65,10 +67,11 @@ Both resets are active-low.
 Controller reset, tied to the `aclk` domain. The register block resets on
 `~aresetn` (`pumice_csr` `.rst(~aresetn)`). Resets:
 
-- Host AXI4 interface state (`mc_axi4_plane`)
-- Write-data and read-command CAMs
-- Command scheduler and bank timers (`mc_scheduler_plane`)
-- Refresh manager and init sequencer
+- Host AXI4 interface state and the record store (`mc_axi4_rec_plane`)
+- Init sequencer and mode-register shadow (`mc_init_plane`)
+- Command scheduler, bank timers and refresh control (`mc_scheduler_plane`)
+- Training-plane `aclk` state (`mc_training_plane`)
+- Performance counters and Ocelus plane, when built
 - Register block (`pumice_csr`) and observation state
 
 ### `dfi_rstn` (active low, DFI / PHY domain)
@@ -77,8 +80,7 @@ DFI-domain reset, tied to the `dfi_clk` domain. Resets the DFI command path,
 the write serializer, the read aligner, and the DFI-side of the CDC FIFOs
 inside `mc_dfi_2p1_plane`.
 
-> Note: `init_sequencer` names its ports `mc_clk` / `mc_rst_n` internally, but
-> the top level (`pumice_top` → `pumice_core`) ties these to `aclk` / `aresetn`.
+> Note: `mc_xddr2_init_sequencer` and `mc_xddr2_refresh_ctrl` name their ports `mc_clk` / `mc_rst_n` internally; `pumice_core` ties these to `aclk` / `aresetn`.
 
 ## Reset Sequencing
 
@@ -86,8 +88,10 @@ inside `mc_dfi_2p1_plane`.
 
 1. Both resets asserted (`aresetn`, `dfi_rstn`)
 2. Clocks stable
-3. `dfi_rstn` deasserted; `aresetn` deasserted (software programs the CSR
-   timings/phases/policy via the register `cpuif`, or defaults are used)
+3. `dfi_rstn` deasserted; `aresetn` deasserted. Software programs the CSR
+   timings, phases, MR values and memtype through the register `cpuif`
+   before the PHY asserts `dfi_init_complete_i`, or the reset values are used
+   (§4.3)
 4. The init sequencer asserts `dfi_init_start_o` and waits on
    `dfi_init_complete_i` (the PHY runs its own DLL-lock / IO training)
 5. The init sequencer walks the JEDEC MRS / precharge / refresh sequence
@@ -107,16 +111,20 @@ The SoC can warm-reset the controller without losing DRAM content:
 
 ## Clock Domain Crossing Summary
 
-There is exactly one clock-domain crossing in the design: the `aclk` ↔
-`dfi_clk` crossing inside `mc_dfi_2p1_plane` (`mc_dfi_cdc.sv`). It is built
+There are two crossings. The datapath crossing is the `aclk` ↔ `dfi_clk`
+crossing inside `mc_dfi_2p1_plane` (`mc_dfi_cdc.sv`). It is built
 from asynchronous `gaxi` FIFOs only — command, write-data, and read-data each
 get their own async FIFO, plus the `init_start` / `init_complete` handshake.
-The register `cpuif` shares the `aclk` domain, so there is no CSR-clock CDC.
+The second is the training plane's narrow calibration sideband
+(`mc_training_shell`: `cal_expect` down to `dfi_clk`, the captured MRR beat back
+to `aclk`, through `sync_pulse` / `cdc_synchronizer`, not FIFOs; §3.9). The
+register `cpuif` shares the `aclk` domain, so there is no CSR-clock CDC.
 
 | Crossing              | Mechanism                                          | Latency                     |
 |-----------------------|----------------------------------------------------|-----------------------------|
 | `aclk` → `dfi_clk`    | Async `gaxi` FIFOs (cmd / wrdata) in `mc_dfi_cdc` | FIFO + `N_FLOP_CROSS`-flop sync |
 | `dfi_clk` → `aclk`    | Async `gaxi` FIFO (rddata) in `mc_dfi_cdc`     | FIFO + `N_FLOP_CROSS`-flop sync |
+| `aclk` ↔ `dfi_clk` (calibration sideband) | `sync_pulse` / `cdc_synchronizer` in `mc_training_shell` | synchronizer |
 
 ## Reset and Power Considerations
 

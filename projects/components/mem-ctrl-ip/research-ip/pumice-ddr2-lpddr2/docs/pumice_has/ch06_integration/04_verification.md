@@ -23,153 +23,127 @@
 
 # Verification Strategy
 
-A planeed verification approach with the existing DFI BFM as the primary reference.
+Verification is layered. The DFI BFM slave and its memory model are the primary
+reference, and the char harness ties simulation to the board. Method (levels,
+clean-all, the board gate) lives in `vault/handbook/dv/running-regressions.md`;
+this chapter names what is tested and where.
 
-## Planeed Approach
+## Layered Approach
 
-### Plane 1: Module-Level Unit Tests
+### Layer 1: Module-Level Unit Tests (common-ip)
 
 Every FUB pumice instantiates is a common-ip `mc_*` module
-(`projects/components/mem-ctrl-ip/common-ip/rtl/`). Their unit tests belong
-with that RTL, not in the pumice area: a pumice test points only at a pumice
-DUT (Micro Architect ruling, 2026-10-13). The `mc_*` FUB tests that lived under
-`dv/tests/fub/` were removed for that reason. common-ip carries no tests of
-its own yet. The table lists the blocks whose pumice-area test was removed;
-`mc_global_timers` and `mc_wr_splitter` keep a directed test in the scoria and
-andesite areas, the rest now have none. `mc_addr_mapper`, `mc_cmd_arb_frfcfs`,
-`mc_page_policy`, `mc_dfi_cdc`, `mc_dfi_cmd_path`, `mc_dfi_wr_serializer` and
-`mc_dfi_rd_aligner` lost their pumice tests earlier, in the common-ip move
-(scoria/andesite cover the last two; `mc_bank_timers`' leaf `mc_bank_timer`
-is also tested there, the array wrapper is not):
+(`projects/components/mem-ctrl-ip/common-ip/rtl/`). Their unit tests live with
+that RTL, not in the pumice area: a pumice test points only at a pumice DUT
+(Micro Architect ruling, 2026-10-13). The common-ip suites in
+`common-ip/dv/tests/fub/` and `common-ip/dv/tests/macro/` as of 2026-12-17:
 
-| Module                      | Test focus a common-ip unit test should cover                          |
-|-----------------------------|------------------------------------------------------------------------|
-| `mc_wr_intake`          | AW-meta + wr-data FIFO handshakes; backpressure; burst splitting into fixed-BL commands |
-| `mc_rd_intake`          | AR channel handshakes; address mapping; snarf (read-your-write) probe   |
-| `mc_wr_splitter`        | Host burst split / pad / ragged-tail into fixed-BL sub-commands          |
-| `mc_wr_data_cam`        | WR CAM fill / commit-drain / snarf movers; `r_fdone` fill-complete gating |
-| `mc_rd_cmd_cam`         | RD CAM return-fill / drain movers; oldest-first, data-ready gating       |
-| `mc_rd_return_ring`     | Read-return ring wrap and occupancy at each depth                        |
-| `mc_bank_timers`        | Per-(rank,bank) preset/decrement timers; combinational safe_act/rd/wr/pre readiness |
-| `mc_global_timers`      | tFAW / tRRD / tWTR / tRTW / tCCD against JESD79-2 / JESD209-2 truth tables |
-| `mc_xddr2_refresh_ctrl` | tREFI counter; refresh-deferral; refresh request/ack handshake          |
-| `mc_xddr2_init_sequencer` | Step-by-step DDR2 and LPDDR2 JEDEC MR init sequences                   |
-| `mc_xddr2_mode_register` | CL / CWL / BL / AL decode (DDR2 and LPDDR2 MR2 RL/WL enum)              |
-| `mc_xddr2_cmd_formatter` | Round-trip table tests against JEDEC encoding; LPDDR2 CA-bus branch     |
-| `mc_lpddr2_zq_ctrl`     | ZQ interval expiry, Mode-C deferral, overdue escalation, DDR2-inert      |
-| `mc_lpddr2_dq_cal`      | One-shot DQ calibration sequence                                         |
+| Area | Tests |
+|------|-------|
+| Record store (MC-043) | `test_mc_rec_wr_intake`, `test_mc_rec_rd_intake`, `test_mc_rec_wr_cam`, `test_mc_rec_rd_cam`, `test_mc_rec_head_records`, `test_mc_rec_pick_lock`, `test_mc_bank_head_records`, `test_mc_agg_cam` |
+| Scheduler | `test_mc_bank_timers`, `test_mc_cmd_history_checker`, `test_mc_head_rec_store`, `test_mc_store_arbiter_contract` |
+| Init / training | `test_mc_xddr2_init_sequencer`, `test_mc_lpddr2_zq_ctrl`, `test_mc_init_plane`, `test_mc_training_plane` |
+| Observability | `test_mc_perf_counters`, `test_mc_monlite` |
+| Other generations / retired-path blocks | `test_mc_xddr3_*`, `test_mc_dfi_3p1_cmd_path`, `test_mc_axi4_narrow_pack`, `test_mc_rd_return_ring` |
+
+Blocks without a direct common-ip unit test (`mc_cmd_arb_bank`, `mc_row_lane`,
+`mc_page_policy`, `mc_global_timers`, `mc_xddr2_refresh_ctrl`,
+`mc_xddr2_mode_register`, `mc_xddr2_cmd_formatter`, the DFI 2.1 plane
+leaves) are exercised through `pumice_core` and `pumice_top` (Layer 2) and,
+for several, by formal harnesses under `formal/mc_common/`.
+
+### Layer 2: Core and Top Tests (pumice area)
 
 The pumice area verifies what pumice owns: `pumice_core` and `pumice_top`
-(with the PeakRDL `pumice_csr` register block), at the default and the board
-geometry, plus the pure-Python oracles the top tests rely on.
+(with the PeakRDL `pumice_csr` block), at the default and the board geometry
+(`TEST_DRAM_BEAT=32 TEST_DRAM_BL=4 TEST_DRAM_DEVICE_W=16`), plus the
+pure-Python oracles the top tests rely on. `dv/tests/top/`:
 
-### Plane 2: Subsystem Tests
+| Test | What it covers |
+|------|----------------|
+| `test_pumice_core`, `test_pumice_core_dfi`, `test_pumice_top`, `test_pumice_top_csr` | End-to-end traffic, the DFI stream and the CSR map |
+| `test_pumice_core_elab_guards` | The retired-configuration `$error` guards |
+| `test_pumice_core_rec_cap` | `REC_MAX_BURSTS` record cut |
+| `test_pumice_core_rec_gate` | The read same-id issue gate against the streak batch and the row lane |
+| `test_pumice_core_sid_chain` | Same-id read chains on an interleaved map |
+| `test_pumice_core_streak_lane` | The MC-037 streak block reaching the lookup lanes |
+| `test_pumice_core_b_order` | B in AW order per id, under JEDEC timings |
+| `test_pumice_core_bankprep`, `test_pumice_core_fast_rearm` | Cycles per row; the fast-read release re-arm |
+| `test_pumice_close_drain`, `test_pumice_dir_drain` | Close-on-drain; DIR_ADAPT write drain against a starvation turn (ISSUE-020) |
+| `test_pumice_top_unaligned`, `test_pumice_top_geared` | Burst-unaligned transfers; the geared AXI wrapper |
+| `test_pumice_top_agg` | The aggregation CAM (`AGG_DEPTH > 0`) |
+| `test_pumice_restart_quiesce` | `RESTART_QUIESCE` runtime restart |
+| `test_pumice_init_demand_gate` | No demand command fires while `init_done` is low, on the default `RESTART_QUIESCE` = 0 build: traffic before init, and a restart under traffic (memory-controllers BUG-016, 2026-12-17) |
+| `test_pumice_lpddr2_dq_cal` | LPDDR2 DQ calibration on BANK_PICK (`HAS_LPDDR2` 1): idle, under traffic, beside periodic ZQ with the maintenance-port contract checked every cycle, and the single-pulse `CAL_CTRL` writes (memory-controllers BUG-015, BUG-017, 2026-12-17; granite runs the same checks in `test_granite_lpddr2_dq_cal`) |
+| `test_pumice_top_perf`, `test_pumice_ocelus` | PERF_* counters; the Ocelus plane |
+| `test_pumice_config_sweep` | Configuration sweep |
 
-The three macro planes are common-ip too -- `mc_axi4_plane` (wr/rd intakes +
-the two CAMs), `mc_scheduler_plane` (cmd arbiter + bank/global timers +
-refresh + init + mode register + page policy) and `mc_dfi_2p1_plane` (single
-CDC + cmd path + wr serializer + rd aligner). Their plane-level tests were
-removed from `dv/tests/macro/` under the same ruling and have no common-ip
-replacement yet. Inside pumice they are exercised only through `pumice_core`
-and `pumice_top` (Plane 3). `dv/tests/macro/` keeps the JEDEC command-stream
-oracle's own unit test (`test_pumice_cmd_stream_checker.py`).
+`dv/tests/fub/` holds pumice-specific config and telemetry checks;
+`dv/tests/macro/` keeps the JEDEC command-stream oracle's own unit test
+(`test_pumice_cmd_stream_checker.py`); `dv/tests/phy/` tests the board PHY
+read window; `dv/tests/perf/` is the perf proxy (`make perf`).
 
-### Plane 3: End-to-End with DFI BFM Slave
+### Layer 3: End-to-End with the DFI BFM Slave
 
-The full controller drives the DFI BFM slave through our existing co-sim harness (`tests/sim/dfi/test_litedram/...` patterns in the DV repo).
+The full controller drives the DFI BFM slave. AXI4 stimulus comes from the
+framework BFMs; the DFI slave captures the command stream; the JEDEC
+command-stream checker validates timing; data integrity round-trips through
+the slave's memory model with an id-matched reader (R interleaves across ids).
 
-- AXI4 stimulus generators issue representative traffic
-- DFI BFM slave captures the controller's command stream
-- Assertions check: command sequencing matches AXI, timing constraints are honored, data integrity round-trips through the slave's MemoryModel
+### Layer 4: Board and External Reference
 
-### Plane 4: External-Reference Cross-Validation
+The char-framework simulation (`ddr2_char` harness) runs the same host program
+as the Nexys A7 board, and is the board gate before any pumice RTL commit.
+A LiteDRAM DDR2 memtest on the same board confirmed board, PHY, pin-out and
+DRAM; LiteDRAM is also the throughput reference on the identical harness.
+The record-store controller is board-proven at 75 MHz: MC-043 c31 (2026-12-13,
+193 cells, 0 mismatches) and MC-049 (2026-12-15, 289 rows, 0 mismatches).
 
-For DDR2: cross-validate against LiteDRAM's DDR2 model.
+LPDDR2 has no LiteDRAM analog and no board; it is verified in simulation only
+(reads and writes, bit-exact JESD209-2F CA encoding, full MR init, and since
+2026-12-17 the ZQ and DQ calibration against the BANK_PICK grant).
 
-- Generate LiteDRAM controller alongside ours
-- Both drive the same DFI BFM slave with the same AXI stimulus
-- Compare command streams; differences flag potential design issues
+## Characterization
 
-This is a real, proven path. A LiteDRAM DDR2 memtest passes on the Nexys A7 board (128 MiB), which confirmed the board, PHY, pin-out, and DRAM are good. pumice itself is now board-proven on the same Nexys A7: DDR2 reads and writes are clean (0 mismatches across the characterization traffic). Both memtypes pass the full sim suite.
+Characterization method, knobs and dated results are in §5.3. The sweep is
+one knob at a time over the char workloads, on the board build and on the perf
+proxy at board geometry. The earlier sweep matrix in this chapter
+(`LOOKAHEAD_DEPTH`, `HAPPY_HYBRID`, `REFPB_POLICY`, `REFRESH_DEFER_MAX`,
+`TXN_QUEUE_DEPTH`) named parameters that no longer exist and is withdrawn.
 
-LPDDR2 has no LiteDRAM analog, so cross-validation for LPDDR2 is limited to the BFM master to BFM slave path. LPDDR2 is nonetheless fully functional in sim (reads and writes, bit-exact JESD209-2F CA encoding, full MR init) and passes the sim suite.
+## Scheduler Verification Concerns
 
-## Characterization Sweep
+The out-of-order pick (BANK_PICK on the record store) carries concerns a
+per-bank FIFO controller would not:
 
-Post-functional verification, the sweep runs each characterization parameter through its choices on the benchmark suite from §5.2:
-
-### Sweep Matrix
-
-| Parameter            | Sweep values                                |
-|----------------------|---------------------------------------------|
-| `LOOKAHEAD_DEPTH`    | 0, 1, 2, 4                                  |
-| `PAGE_POLICY`        | OPEN, CLOSE, HAPPY_HYBRID                   |
-| `REFPB_POLICY`       | ROUND_ROBIN, OLDEST_FIRST, DARP             |
-| `REFRESH_DEFER_MAX`  | 1, 2, 4, 8                                  |
-| `TXN_QUEUE_DEPTH`    | 8, 16, 32                                   |
-| `DFI_RATE`           | (build-determined; usually 4)               |
-| `ADDR_MAP.bank_lsb`  | ROW_MAJOR (== COL_WIDTH), interleave, hash on/off |
-
-The full cross-product would be 4 × 3 × 3 × 4 × 3 = 432 builds; in practice we sweep one parameter at a time holding others at recommended defaults, which reduces to ~17 builds per memtype. The exception is the `LOOKAHEAD_DEPTH × PAGE_POLICY` pair — these interact strongly (the fallback policy only matters when lookahead is inconclusive), so this pair is swept as a full 4 × 3 = 12-point grid.
-
-### Sweep Outputs
-
-Each (parameter, value) run produces a JSON report:
-
-```json
-{
-  "memtype": "LPDDR2",
-  "page_policy": "HAPPY_HYBRID",
-  "refpb_policy": "DARP",
-  "workload": "mobile-mixed",
-  "metrics": {
-    "read_bw_pct": 73.2,
-    "write_bw_pct": 68.1,
-    "read_latency_avg_ns": 142,
-    "read_latency_p99_ns": 198,
-    "refresh_block_pct": 4.3,
-    "row_hit_rate_avg": 0.81,
-    "page_predictor_accuracy": 0.91
-  }
-}
-```
-
-These feed into a sweep visualization tool that selects defaults from data.
-
-### Out-of-Order Scheduler Trade-Offs
-
-The centralized FR-FCFS scheduler proposed in §1 (Differentiating Features) is the most architecturally aggressive choice in this controller and warrants explicit characterization beyond just the sweep matrix above. Three concrete concerns:
-
-- **Timing-critical path scales with `TXN_QUEUE_DEPTH`.** Scanning the full queue every cycle for the best candidate is a comparator pyramid: priority resolves over (ready-flag, row-hit-flag, age) for every entry simultaneously. At `TXN_QUEUE_DEPTH = 16` this is well within an embedded-SoC clock budget; at 32 it stays comfortable; at 64 it becomes the critical path on the controller side. The characterization sweep should report scheduler combinational depth at synthesis time alongside the performance numbers — the right `TXN_QUEUE_DEPTH` is the largest value that doesn't push the scheduler off the clock budget.
-- **Area cost is super-linear in queue depth.** Each queue entry needs its full metadata replicated (bank, row, col, ID, age, row-hit cache). At depth 16, ~2K gates; at depth 64, ~10K gates — comparable to the rest of the scheduler combined. The HAPPY predictor's gate cost is a separate line item.
-- **Verification cost is significantly higher than FIFO.** OoO issue means assertions like "request N landed at cycle X" can't be used. The DV plan relies on protocol-level scoreboarding: the BFM master records arrival order per ID, the BFM slave records issue order, and the scoreboard verifies the AXI4 per-ID ordering invariant is preserved. Within-ID ordering violations are a higher-severity bug than performance regressions and should be caught at Plane 1 unit tests, not deferred to integration.
-- **Fairness tail matters under adversarial workloads.** With `AGE_MAX` as the only anti-starvation cap, pathological patterns can drive 99th-percentile latency well above mean. The `random-narrow` and `multi-master` workloads in the benchmark suite intentionally exercise this; the `mobile-mixed` workload simulates the common case. The recommended default for `AGE_MAX` should be picked based on tail-latency targets, not throughput targets.
-
-These concerns are unique to the OoO scheduler design choice — a simpler per-bank FIFO controller (the typical open-source pattern) would not face them, at the cost of leaving row-hit reordering performance on the table.
+- **Ordering.** Commands issue out of AXI order. Checks are protocol-level:
+  per-id read order (R may interleave across ids), B in AW order per id, and
+  data integrity, scored by the BFMs and the memory model rather than by
+  per-cycle expectations.
+- **Timing.** The pick's select depth grows with the store. Pool growth has
+  been timed against 75 MHz every time it changed (MC-031, MC-049).
+- **Fairness tail.** Starvation is bounded by the record lock, the streak cap
+  (`SCHED_FAIR_CFG`) and the direction starvation threshold
+  (`SCHED_DIR_STARVE`); the multi-generator char workloads exercise the tail.
 
 ## Verification Hooks
 
-Internal observation outputs are exposed via CSR (see §6.3) for in-system characterization. Additionally, the controller emits internal "event" signals that can be tied to waveform-dump triggers:
-
-- `ev_init_done`
-- `ev_refresh_issued`
-- `ev_page_conflict_detected`
-- `ev_queue_full`
-- `ev_refresh_pending_critical`
-
-Specific events can be wired to a test-bench-controlled waveform-capture trigger during bring-up.
+Observation is through the CSR statistics, the PERF_* block
+(`PUMICE_PERF_CNT = 1`) and the Ocelus plane (`HAS_MON = 1`), all in §6.3. The
+curated GTKWave views under each test directory's `GTKW/` cover the live
+record-store hierarchy.
 
 ## Coverage Targets
 
 Functional coverage (collected during regression):
 
-- All FSM states reached in each module that has one (the bank timers and CAMs are FSM-free; their timer/counter states are covered instead)
-- All page policies exercised
-- All refresh policies exercised
-- All scheduler priority levels exercised
-- All AXI burst types exercised (if enabled)
-- All `ADDR_MAP.bank_lsb` settings (ROW_MAJOR .. interleave) exercised, with hash on and off
+- Every FSM state in the modules that have one (the init sequencer, refresh
+  control, training)
+- Every live page-policy mode (0 to 4) and `tr_init` zero and nonzero
+- REFab and REFpb refresh, with postpone and pull-in credits
+- Both directions of the DIR_ADAPT switch, including the starvation turn
+- INCR bursts, burst-unaligned starts, and FIXED / WRAP rejection
+- `ADDR_MAP.bank_lsb` from ROW_MAJOR to interleave, with hash on and off
 
-Code coverage targets: 100% line / branch coverage for all modules.
-
-Assertion coverage: all design assertions (registered protocol checks) hit during regression.
+Code coverage target: 100% line and branch coverage of pumice-owned RTL.
+Assertion coverage: every design assertion hit during regression.

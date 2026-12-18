@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Charts for the LiteDRAM / granite / pumice comparison (compare_three_way_2026-12-05.md).
+"""Charts for the LiteDRAM / granite / pumice comparison (compare_three_way_2026-12-17.md).
 
-    plot_three_way.py            # writes plots/three_way_2026-12-05/*.png
+    plot_three_way.py            # writes plots/three_way_2026-12-17/*.png
 
 Every bandwidth comes from compare_three_way.load() -- the same loader the tables
 use -- so a chart and its table cannot disagree. The area figures are the routed-
@@ -23,8 +23,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 import compare_three_way as c3   # noqa: E402
 
-OUT = Path(__file__).parent / "plots" / "three_way_2026-12-05"
-T75 = ("sweep75", "2026-10-29", "sku75head", "2026-11-29", "sku75fr38s4k", "2026-12-05")
+OUT = Path(__file__).parent / "plots" / "three_way_2026-12-17"
+T75 = ("sweep75", "2026-10-29", "sku75fin", "2026-12-17", "sku75fin", "2026-12-17")
 T100 = ("hx100", "2026-10-31", "sku100head", "2026-11-29", "-", "-")
 
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
@@ -32,10 +32,10 @@ COLOR = {"LiteDRAM": "#2a78d6", "granite": "#eb6834", "pumice": "#1baf7a"}
 
 # Controller-only area, routed checkpoints, 75 MHz builds (the comparison's Area
 # section). LiteDRAM is one flat module: its controller figure is an upper bound.
-AREA_TOTAL = {"LiteDRAM": (2260, 1580), "granite": (7206, 5561), "pumice": (13300, 6989)}  # (LUT, FF)
-AREA_BLOCKS = ("scheduler plane", "queue store / CAMs", "AXI plane", "DFI plane", "init plane", "CSR")
-AREA_LUT = {"granite": (2393, 2953, 996, 411, 138, 322),
-            "pumice": (8193, 2906, 1268, 480, 128, 348)}
+AREA_TOTAL = {"LiteDRAM": (2260, 1580), "granite": (26131, 9075), "pumice": (27025, 10163)}  # (LUT, FF)
+AREA_BLOCKS = ("scheduler plane", "record store", "AXI intakes", "DFI plane", "init plane", "CSR")
+AREA_LUT = {"granite": (5054, 18860, 951, 417, 110, 852),
+            "pumice": (5680, 19220, 911, 457, 119, 668)}
 
 
 def style(ax, *, xlabel: str = "", ylabel: str = "") -> None:
@@ -161,7 +161,7 @@ def threads(tags, name: str) -> None:
 def area(name: str) -> None:
     fig, (at, ab) = figure(2, "Controller area, 75 MHz builds (routed checkpoints)",
                            "Left: whole controller, LUT and flip-flops. Right: granite and pumice LUT "
-                           "by block (LiteDRAM is one flat module).", 3.4, wspace=0.6)
+                           "by block (LiteDRAM is one flat module).", 3.4, wspace=0.45)
     names = list(AREA_TOTAL)
     for k, (what, idx) in enumerate((("LUT", 0), ("FF", 1))):
         ys = [i + (k - 0.5) * 0.38 for i in range(3)]
@@ -172,10 +172,10 @@ def area(name: str) -> None:
             at.text(v, y, f" {v:,} {what}", va="center", fontsize=6.5, color=INK)
     at.set_yticks(range(3), names)
     at.invert_yaxis()
-    at.set_xlim(0, 17500)
+    at.set_xlim(0, 36000)
     style(at, xlabel="count (LiteDRAM is an upper bound)")
     hbars(ab, list(AREA_BLOCKS), {m: list(AREA_LUT[m]) for m in ("granite", "pumice")}, "{:,.0f}")
-    ab.set_xlim(0, 11000)
+    ab.set_xlim(0, 22500)
     ab.legend(loc="lower right", fontsize=7, frameon=False)
     style(ab, xlabel="LUT")
     save(fig, name)

@@ -85,35 +85,33 @@
 
 ### Chapter 2: Functional Blocks
 
-**Integration (Macros — pure structural):**
+**Integration (Macros -- pure structural):**
 - [Top-Level Integration (`pumice_core`)](ch02_blocks/01_top_integration.md)
-- [AXI4 Interface (`mc_axi4_plane` via common-ip)](ch02_macros/01_axi_frontend_macro.md)
+- [AXI front-end macro (`mc_axi4_rec_plane`, the record store)](ch02_macros/01_axi_frontend_macro.md)
 - [Command Scheduler (`mc_scheduler_plane` via common-ip)](ch02_macros/02_command_scheduler_macro.md)
-- [Data Path (`mc_storage_plane` via common-ip)](ch02_macros/03_data_path_macro.md)
+- [Data path macro (data path on the record store)](ch02_macros/03_data_path_macro.md)
 - [DFI v2.1 Plane (`mc_dfi_2p1_plane` via common-ip)](ch02_macros/04_dfi_v21_interface_macro.md)
 
-**AXI4 Interface FUBs (`mc_axi4_plane` via common-ip — banners point to the owning common_mas chapters):**
-- [AXI4 Intakes (`mc_wr_intake`, `mc_rd_intake`)](ch02_blocks/02_axi4_slave.md)
+**Record store FUBs (`mc_axi4_rec_plane` via common-ip):**
+- [AXI4 Slave + Record Intakes (`mc_rec_wr_intake`, `mc_rec_rd_intake`, `mc_rec_page_split`)](ch02_blocks/02_axi4_slave.md)
 - [Address Mapper (`mc_addr_mapper`, bank_lsb)](ch02_blocks/03_addr_mapper.md)
-- [Read Command CAM (`mc_rd_cmd_cam`)](ch02_blocks/04_rd_cmd_cam.md)
-- [Read Return Ring (`mc_rd_return_ring`, per-ID `mc_rd_return_ring_id`)](ch02_blocks/22_rd_return_ring.md)
-- [Write Data CAM (`mc_wr_data_cam`)](ch02_blocks/05_wr_cmd_cam.md)
-- [Write-to-Read Forward (snarf in `mc_wr_data_cam`)](ch02_blocks/21_wr2rd_forward.md)
+- [Read Record CAM (`mc_rec_rd_cam`)](ch02_blocks/04_rd_cmd_cam.md)
+- [Write Record CAM and Data Pool (`mc_rec_wr_cam`)](ch02_blocks/05_wr_cmd_cam.md)
+- [Aggregation CAM (`mc_agg_wr`, `mc_agg_rd`, `mc_agg_cam`; AGG_DEPTH > 0)](ch02_blocks/27_agg_cam.md)
 
-**Scheduling FUBs (`mc_scheduler_plane` via common-ip):**
-- [Head-Record CAM Store (`mc_bank_head_records`)](ch02_blocks/25_head_rec_store.md)
-- [Command Arbiter, per-entry (`mc_cmd_arb_frfcfs`)](ch02_blocks/07_scheduler.md) — CLOSE/OPEN/HAPPY_HYBRID
-- [BANK_PICK on the Head-Record CAM Store (`mc_cmd_arb_bank`)](ch02_blocks/26_cmd_arb_bank.md)
+**Scheduling FUBs (`mc_scheduler_plane` and `mc_init_plane` via common-ip):**
+- [Head Records on the Record Store (`mc_bank_head_records`)](ch02_blocks/25_head_rec_store.md)
+- [BANK_PICK on the Record Store (`mc_cmd_arb_bank`)](ch02_blocks/26_cmd_arb_bank.md)
 - [Page-policy engine (`mc_page_policy`)](ch02_blocks/08_page_policy.md)
 - [Cross-bank Turnaround Timers (`mc_global_timers`)](ch02_blocks/10_xbank_timers.md)
 - [Global Timers (`mc_global_timers`)](ch02_blocks/19_global_timers.md)
 - [Refresh Controller (`mc_xddr2_refresh_ctrl`)](ch02_blocks/11_refresh_mgr.md)
-- [Init Sequencer (`mc_xddr2_init_sequencer`)](ch02_blocks/12_init_engine.md)
-- [Mode Register (`mc_xddr2_mode_register`)](ch02_blocks/20_mode_register.md)
+- [Init Sequencer (`mc_xddr2_init_sequencer`, in `mc_init_plane`)](ch02_blocks/12_init_engine.md)
+- [Mode Register (`mc_xddr2_mode_register`, in `mc_init_plane`)](ch02_blocks/20_mode_register.md)
 
-**Data Path FUBs (CAMs + DFI plane — common-owned):**
-- [Write Data Path (`mc_wr_data_cam` + `mc_dfi_wr_serializer`)](ch02_blocks/17_wr_data_path.md)
-- [Read Data Path (`mc_dfi_rd_aligner` + `mc_rd_return_ring`)](ch02_blocks/18_rd_data_path.md)
+**Data Path FUBs (record store + DFI plane -- common-owned):**
+- [Write Data Path (`mc_rec_wr_cam` pool + `mc_dfi_wr_serializer`)](ch02_blocks/17_wr_data_path.md)
+- [Read Data Path (`mc_dfi_rd_aligner` + `mc_rec_rd_return`)](ch02_blocks/18_rd_data_path.md)
 
 **DFI v2.1 FUBs (`mc_dfi_2p1_plane` via common-ip):**
 - [DFI Command Formatter (`mc_xddr2_cmd_formatter`)](ch02_blocks/14_cmd_encoder.md)
@@ -124,11 +122,19 @@
 - [ZQ Calibration Controller (`mc_lpddr2_zq_ctrl`)](ch02_blocks/23_zq_ctrl.md)
 - [DQ-Calibration Sequencer (`mc_lpddr2_dq_cal`)](ch02_blocks/24_lp_cal.md)
 
+**Observability:**
+- [Performance Counters (`mc_perf_counters`, `PUMICE_PERF_CNT`)](ch02_blocks/28_perf_counters.md)
+
+**Not built in pumice since MC-043 (kept as history; elaboration `$error` on the selecting parameter):**
+- [Command Arbiter (`mc_cmd_arb_frfcfs`) -- not built](ch02_blocks/07_scheduler.md)
+- [Write-to-Read Forward (snarf) -- not built](ch02_blocks/21_wr2rd_forward.md)
+- [Read Return Ring (`mc_rd_return_ring`, per-ID `mc_rd_return_ring_id`) -- not built](ch02_blocks/22_rd_return_ring.md)
+
 **Absorbed (kept for design rationale; no standalone FUB exists today):**
-- [Transaction Queue — absorbed into intake+CAMs](ch02_blocks/06_txn_queue.md)
-- [Bank Machine — replaced by FSM-free mc_bank_timer](ch02_blocks/09_bank_machine.md)
-- [ODT Control — absorbed into mc_xddr2_cmd_formatter](ch02_blocks/16_odt_ctrl.md)
-- [Power-Down Controller (`powerdown_ctrl`) — removed 2026-10-11](ch02_blocks/13_power_state.md)
+- [Transaction Queue -- absorbed into the record intakes and CAMs](ch02_blocks/06_txn_queue.md)
+- [Bank Machine -- replaced by FSM-free mc_bank_timer](ch02_blocks/09_bank_machine.md)
+- [ODT Control -- absorbed into mc_xddr2_cmd_formatter](ch02_blocks/16_odt_ctrl.md)
+- [Power-Down Controller (`powerdown_ctrl`) -- removed 2026-10-11](ch02_blocks/13_power_state.md)
 
 ### Chapter 3: AXI / DFI Interfaces
 

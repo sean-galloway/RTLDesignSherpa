@@ -23,9 +23,9 @@
 
 # mem-ctrl-ip Common IP — Micro-Architecture Specification
 
-**Version:** 0.3
-**Date:** 2026-10-20
-**Status:** v0.1. One chapter per common block. The architecture these blocks
+**Version:** 0.75
+**Date:** 2026-11-29 (brought to the RTL of 2026-12-17 at the same revision)
+**Status:** Partner-review draft. One chapter per common block. The architecture these blocks
 implement — the plane stack, the descriptor seam, the doctrines — is the
 family HAS ([common_has](../common_has/common_has_index.md)); this book is
 the per-block microarchitecture and never restates the architecture. Where
@@ -58,7 +58,7 @@ the two disagree, the HAS wins and this book is the defect.
 
 ### Chapter 3: `mc_storage_plane` and the Entry-Pool FUBs
 
-- [`mc_storage_plane` — CAMs, read snooping, bank image](ch03_storage_plane/01_mc_storage_plane.md)
+- [`mc_storage_plane` — CAMs, read snooping, head records; the per-bank FIFO store and the entry store; which product builds which store](ch03_storage_plane/01_mc_storage_plane.md)
 
 ### Chapter 4: `mc_scheduler_plane` and the Pick Machinery
 
@@ -66,7 +66,7 @@ the two disagree, the HAS wins and this book is the defect.
 
 ### Chapter 5: `mc_training_plane`
 
-- [`mc_training_plane` — LPDDR2 clients, generic shell, maintenance slot](ch05_training_plane/01_mc_training_plane.md)
+- [`mc_training_plane` / `mc_xddr3_training_plane` — LPDDR2 clients and DDR3 ZQ + write leveling on the generic shell](ch05_training_plane/01_mc_training_plane.md)
 
 ### Chapter 6: `mc_ras_plane`
 
@@ -86,12 +86,18 @@ the two disagree, the HAS wins and this book is the defect.
 
 ### Chapter 10: `mc_init_plane`
 
-- [`mc_init_plane` — JEDEC init, MR shadow, PHY handshake](ch10_init_plane/01_mc_init_plane.md)
+- [`mc_init_plane` — JEDEC init, MR shadow, PHY handshake; DDR3 init / mode register / refresh FUBs](ch10_init_plane/01_mc_init_plane.md)
 
 ### Chapter 11: `mc_ocelus_plane`
-- [`mc_ocelus_plane` — port monitors, internal events (`mc_monlite`), the packet writer](ch11_ocelus_plane/01_mc_ocelus_plane.md)
+- [`mc_ocelus_plane` — port monitors, internal events (`mc_monlite`), the packet writer; `mc_perf_counters`](ch11_ocelus_plane/01_mc_ocelus_plane.md)
+
+### Chapter 12: `mc_axi4_rec_plane`
+
+- [`mc_axi4_rec_plane` — the record store: record intakes, record CAMs, read return FIFO, head records on records, aggregation CAM](ch12_rec_plane/01_mc_axi4_rec_plane.md)
 
 > Command-flow order (per the family HAS plane stack) places the init plane
 > between the storage plane and the scheduler plane; it is filed as chapter
-> 10 so chapters 2–9 keep stable paths for inbound links. The architecture
+> 10 so chapters 2–9 keep stable paths for inbound links. Likewise the record
+> store, which replaces chapters 2 and 3 for pumice and granite, is filed as
+> chapter 12. The architecture
 > statement is the HAS stack, not the chapter number.

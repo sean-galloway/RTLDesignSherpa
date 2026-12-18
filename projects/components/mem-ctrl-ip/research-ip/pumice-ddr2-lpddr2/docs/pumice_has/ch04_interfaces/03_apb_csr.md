@@ -64,8 +64,14 @@ Standard PeakRDL passthrough behavior:
   block to hold a request when needed.
 - `s_cpuif_rd_err` / `s_cpuif_wr_err` are raised for unmapped addresses; the
   error terminates the access and does not disturb controller state.
-- Read-only fields ignore writes; write-only / self-modifying fields (e.g.
-  `CTRL.init_start`, `CTRL.soft_reset`) pulse `swmod`.
+- Read-only fields ignore writes (`DFI_PHASE.gear_ratio` among them since
+  the 2026-12-17 CSR reset ruling: it reports the build's gear).
+  `CAL_CTRL.cal_start` and `cal_abort` are `singlepulse`: a write of 1 is a
+  one-cycle command, a write of 0 does nothing, and they read 0
+  (memory-controllers BUG-017, 2026-12-17; they were `swmod` strobes that fired
+  on any write of their byte). `PERF_CTRL.snap` is a single-cycle pulse.
+  `CTRL.init_force_restart` is a stored bit whose rising edge restarts init.
+  `CTRL.init_start` and `CTRL.soft_reset` are not read by the current RTL.
 
 ## Clock Domain
 
@@ -73,7 +79,7 @@ The register block is clocked by `aclk` (the controller / host-AXI clock) and
 reset by `~aresetn`. It is **not** on a separate management clock in this
 generation — there is no independent `apb_pclk`. Config fields (`hwif_out.*`,
 `hw = r`) are read combinationally by `pumice_top` and fanned out to the core;
-the single clock-domain crossing to the PHY side (`dfi_clk`) lives inside
+the datapath clock-domain crossing to the PHY side (`dfi_clk`) lives inside
 `mc_dfi_2p1_plane` (async gaxi FIFOs), not in the register block. Observation
 fields (`hwif_in.*`, `hw = w`) are written from the core clock domain.
 
@@ -84,16 +90,25 @@ The full address map is documented in §6.3, reconciled against
 
 ## Configuration Sequencing
 
-Recommended bring-up order (see §6.1 for reset details):
+The register block is reset with the controller (`~aresetn`), so it cannot be
+programmed while `aresetn` is asserted. Init starts on its own after reset: the
+sequencer raises `dfi_init_start_o`, waits for `dfi_init_complete_i`, and
+latches `PHY_TIMING.memtype` when it leaves that state. Recommended bring-up
+order (see §6.1 for reset details):
 
-1. Hold `aresetn` asserted.
-2. Program timing parameters (`TIMINGS_*`), MR overrides, and `PHY_TIMING`
-   (including `memtype` and `t_phy_wrlat` / `t_rddata_en`).
+1. Release `aresetn` / `dfi_rstn`.
+2. Program timing parameters (`TIMINGS_*`, `INIT_TIMING*`), the MR values
+   (`MR0..MR3` for DDR2, `LP_MR1..3_OP` for LPDDR2) and `PHY_TIMING`
+   (including `memtype` and `t_phy_wrlat` / `t_rddata_en`), before the PHY
+   asserts `dfi_init_complete_i`. The DV bench holds init-complete until this is
+   done (`pumice_top_csr_tb.py`, `reset()`).
 3. Program `ADDR_MAP` (`bank_lsb` / `hash_en` / `hash_seed`) and `DFI_PHASE`.
-4. Configure PASR mask (LPDDR2 only).
-5. Release `aresetn`.
-6. Wait for `STATUS.init_done`.
-7. Begin AXI traffic.
+4. Wait for `STATUS.init_done`.
+5. Begin AXI traffic.
+
+If the PHY completes its init before software can program the registers,
+program them and then re-run init with `CTRL.init_force_restart` on an idle
+controller (§3.5). The PASR registers are not read by the current RTL.
 
 Runtime tuning writes (scheduler / refresh / page policy) take effect at the
 next configuration quiet point; the SoC owns the drain — see §5.4.

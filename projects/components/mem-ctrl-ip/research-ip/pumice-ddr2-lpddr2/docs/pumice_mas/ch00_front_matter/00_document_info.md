@@ -74,12 +74,31 @@ This document does **not** cover:
 
 ---
 
+## References
+
+| Key | Document |
+|-----|----------|
+| AXI4 | Arm AMBA AXI and ACE Protocol Specification (ARM IHI 0022) |
+| DDR2 | JEDEC JESD79-2, DDR2 SDRAM Specification |
+| LPDDR2 | JEDEC JESD209-2F, Low Power Double Data Rate 2 (LPDDR2) |
+| DFI | DDR PHY Interface (DFI) Specification, version 2.1.1 |
+| pumice HAS | DDR2 / LPDDR2 Family Controller HAS (`../pumice_has/`) |
+| common MAS | mem-ctrl common-ip MAS (`common-ip/docs/common_mas/`) -- per-block microarchitecture of the shared planes and FUBs |
+| record store | `common-ip/docs/mc_record_store.md` -- the MC-043 record-store design note |
+| aggregation CAM | `common-ip/docs/mc_agg_cam.md` -- the MC-044 aggregation CAM design note |
+| CSR source | `rtl/macro/pumice_csr.rdl` -- the register map (PeakRDL source of truth) |
+
+: References
+
+---
+
 ## Abbreviations
 
 | Abbreviation | Meaning |
 |------------------------|------------------------------------------------------------|
 | A10 | DRAM address bit 10: selects auto precharge on RD/WR and all banks on PRE |
 | A7 | Artix-7, the Xilinx FPGA family on the Nexys A7 board |
+| AGG | Aggregation: the MC-044 aggregation CAM and its CSR |
 | ACT | Activate command: opens a row in a bank |
 | AHB | ARM AMBA Advanced High-performance Bus |
 | AMBA | ARM Advanced Microcontroller Bus Architecture (AXI, AHB, APB) |
@@ -89,6 +108,8 @@ This document does **not** cover:
 | AR / AW | AXI read-address / write-address channel |
 | AXI / AXI4 / AXI5 | ARM AMBA Advanced eXtensible Interface (version 4 / 5) |
 | AxLEN | AXI burst length field, AWLEN / ARLEN (beats = AxLEN + 1); not the DRAM burst length |
+| AxQOS | AXI quality-of-service field, AWQOS / ARQOS |
+| B / R / W | AXI write-response / read-data / write-data channel |
 | BC4 | DDR3 burst chop 4 |
 | BFM | Bus functional model: a testbench driver or monitor for one protocol |
 | BL / BL4 / BL8 / BL16 | DRAM burst length (data beats per column command, set in MR0); not AxLEN |
@@ -133,6 +154,7 @@ This document does **not** cover:
 | HAS | Hardware Architecture Specification |
 | ID | AXI transaction identifier |
 | ILA | Xilinx Integrated Logic Analyzer |
+| INCR / FIXED / WRAP | AXI burst types: incrementing / fixed-address / wrapping |
 | IO | Input/output |
 | IP | A reusable design block (intellectual property) |
 | IRQ | Interrupt request |
@@ -147,7 +169,6 @@ This document does **not** cover:
 | MC | Memory controller; also the memory-controllers tracker prefix (MC-nnn) |
 | MHz | Megahertz |
 | MR / MRS | Mode register / Mode Register Set command |
-| MRR | Mode register read |
 | MRR / MRW | LPDDR mode register read / write |
 | NOP | No operation command |
 | OCD | Off-chip driver impedance calibration (DDR2) |
@@ -159,6 +180,7 @@ This document does **not** cover:
 | PHY | Physical layer: the I/O block that drives the DRAM pins |
 | PMU | Performance monitoring unit |
 | PRE / PREA | Precharge one bank / all banks |
+| QoS | Quality of service |
 | RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
 | RAS | Reliability, availability and serviceability; also DRAM row address strobe |
 | RD / RDA | Read / read with auto precharge |
@@ -166,6 +188,7 @@ This document does **not** cover:
 | REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
 | RID | AXI read-data ID: the ID an R beat carries, matching its ARID |
 | RL / WL | Read / write latency |
+| RON | Output-driver on-resistance (set by ZQ calibration) |
 | RLAST | AXI read last: marks the final beat of a read burst |
 | RTL | Register-transfer level: the synthesizable SystemVerilog |
 | SDRAM | Synchronous dynamic RAM |
@@ -176,13 +199,16 @@ This document does **not** cover:
 | SV | SystemVerilog |
 | TB | Testbench |
 | tCCD | Column-to-column command delay |
+| tDQSCK / tDQSQ | DQS output access time from CK / DQS-to-DQ skew |
 | tFAW | Four-activate window |
 | tINIT | Initialization wait time |
 | tMRD | Mode-register-set command cycle time |
+| tMRR | Mode-register-read command period |
 | tRAS | Activate-to-precharge minimum |
 | tRC | Activate-to-activate, same bank |
 | tRCD | Activate-to-column delay |
 | tREFI | Average refresh interval |
+| tREFIpb | Per-bank refresh interval (LPDDR2 REFpb) |
 | tRFC | Refresh cycle time |
 | tRP | Precharge period (precharge to activate) |
 | tRRD | Activate-to-activate, different banks |

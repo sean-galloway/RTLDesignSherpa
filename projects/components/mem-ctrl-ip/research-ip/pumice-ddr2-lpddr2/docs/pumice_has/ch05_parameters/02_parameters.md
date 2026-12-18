@@ -23,97 +23,135 @@
 
 # Top-Level Parameter Table
 
-All build-time parameters for the controller, with type, default, valid range, the section that governs their use, and a one-line purpose summary.
+All build-time parameters of the controller, with default, the constraint the RTL enforces (if any), the governing section, and a one-line purpose. Defaults are those of `pumice_top` at the 2026-12-17 RTL (`rtl/top/pumice_top.sv`); `pumice_top_geared` has the same defaults and adds `HOST_AXI_DATA_WIDTH`. Where a column says "not checked", the RTL accepts other values without an elaboration check and only the default and the board configuration are exercised.
 
-## Parameter Table
+## Geometry and Width Parameters
 
-The parameters below are the actual elaboration parameters of `pumice_top` / `pumice_core` (with the host-width parameter added by `pumice_top_geared`). Several knobs that earlier revisions listed as build-time — `MEMTYPE`, `WRPHASE`, `RDPHASE`, and the address-map scheme set — are runtime CSR fields in this generation and are called out under "Runtime CSR knobs (not build parameters)" below.
+| Parameter             | Type | Default | Constraint | Section | Purpose |
+|-----------------------|------|---------|------------|---------|---------|
+| `AXI_ID_WIDTH`        | int  | 8       | not checked | §3.1 | AXI ID width (`IW`). |
+| `AXI_ADDR_WIDTH`      | int  | 32      | not checked | §3.1 | AXI byte-address width (`AW`). |
+| `NUM_RANKS`           | int  | 1       | must be 1 in practice (the record plane discards the rank, §2.1, until memory-controllers MC-050 carries it) | §3.3 | Physical ranks. Sizes the `dfi_cs_n_o` / `dfi_odt_o` buses. |
+| `NUM_BANKS`           | int  | 8       | not checked | §3.3 | Banks per device. |
+| `ROW_WIDTH`           | int  | 14      | not checked | §3.3 | Row-address width; also sizes `dfi_address_o`. |
+| `COL_WIDTH`           | int  | 10      | not checked | §3.3 | Column-address width; the `ROW_MAJOR` setting of `ADDR_MAP.bank_lsb`. |
+| `DFI_RATE`            | int  | 2       | not checked | §3.6 | DFI frequency ratio (phase count). Drives every DFI bus width. |
+| `DRAM_BEAT_WIDTH`     | int  | 64      | not checked | §3.6 | Data width of one DRAM beat (one DFI phase). The board build uses 32. |
+| `DRAM_DEVICE_WIDTH`   | int  | `DRAM_BEAT_WIDTH` | not checked | §3.8 | Physical device word (DQ width, 16 for x16). The MR0 burst length and the column stride are device-word quantities. |
+| `DRAM_BL`             | int  | 8       | not checked | §3.6 | DRAM burst length in device words. The board build uses 4. |
+| `CSR_ADDR_W`          | int  | 12      | — | §4.3 | CSR cpuif address width (4 KB). |
+| `HOST_AXI_DATA_WIDTH` | int  | 128     | power-of-two ratio to `DW` (`$fatal` at elaboration) | §3.1 | **`pumice_top_geared` only.** Host AXI data width; converters bridge it to `DW`, bypassed when equal. |
 
-| Parameter             | Type | Default | Range / valid set        | Section | Purpose                                                                 |
-|-----------------------|------|---------|--------------------------|---------|-------------------------------------------------------------------------|
-| `AXI_ID_WIDTH`        | int  | 8       | 1-16                     | §3.1    | AXI ID tag width (`IW`).                                                 |
-| `AXI_ADDR_WIDTH`      | int  | 32      | 24-40                    | §3.1    | AXI flat address width (`AW`).                                          |
-| `NUM_RANKS`           | int  | 1       | `{1, 2, 4}`              | §3.3    | Number of physical ranks (per-rank `CS_n`, `CKE`, `ODT`). 1 = single-rank point-to-point; 2 / 4 = DIMM-class. Rank bits stack at the top of the address map (§3.1) and refresh state is tracked per (rank, bank). |
-| `NUM_BANKS`           | int  | 8       | `{4, 8}`                 | §3.3    | Per-device bank count (per rank). Sets the bank-machine / lookup count. |
-| `ROW_WIDTH`           | int  | 14      | 12-16                    | §3.3    | Row-address width.                                                      |
-| `COL_WIDTH`           | int  | 10      | 9-12                     | §3.3    | Column-address width. Also the `ROW_MAJOR` setting of `ADDR_MAP.bank_lsb`. |
-| `DFI_RATE`            | int  | 2       | `{1, 2, 4}`              | §3.6    | DFI frequency-ratio gear (phase count). Drives all DFI bus widths and the internal data-unit width. This is the gear parameter formerly called `N_PHASES`. |
-| `DRAM_BEAT_WIDTH`     | int  | 64      | `{16, 32, 64}`           | §3.6    | Width of one DRAM data beat (per DFI phase).                            |
-| `BL`                  | int  | 8       | `{4, 8}`                 | §3.6    | DRAM burst length in beats. The AXI intake splits host bursts into fixed-`BL` commands; one AXI burst at the core (`DW`) side is `(awlen+1)*DFI_RATE == BL`. |
-| `NUM_ENTRIES`         | int  | 16      | 4-32 (power of 2)        | §3.2    | Depth of the read/write command CAMs per direction (16 since 2026-11-30, memory-controllers MC-031). Pointer width is `clog2(NUM_ENTRIES)`. |
-| `N_SRAM_SLOTS`        | int  | 8       | 4-32 (power of 2)        | §3.2    | Write-data SRAM slot count (buffered write payloads awaiting commit).   |
-| `BYTE_OFFSET_WIDTH`   | int  | 3       | `clog2(beat byte size)`  | §3.1    | Low byte-offset bits stripped before address decode (`log2` of beat byte size). |
-| `AGE_WIDTH`           | int  | 16      | 8-24                     | §3.2    | Width of the per-transaction age counter used for FR-FCFS anti-starvation tie-breaking. |
-| `HOST_AXI_DATA_WIDTH` | int  | 128     | `{64, 128, 256}` (verified) | §3.1 | **`pumice_top_geared` only.** Free host-side AXI data width. Formally-verified `axi4_dwidth_converter_wr/_rd` shims bridge the host width to the fixed core width `DW`. `HOST_AXI_DATA_WIDTH == DW` is a generate-bypassed, bit-identical direct connection (no converter, no added latency). |
+## Record Store Parameters
 
-### Scheduler, store and read-return parameters
+| Parameter | Type | Default | Constraint | Purpose |
+|---|---|---|---|---|
+| `NUM_ENTRIES` | int | 16 | not checked | Records per direction in `mc_rec_wr_cam` / `mc_rec_rd_cam`. The B release queue is `2 x NUM_ENTRIES`. |
+| `N_SRAM_SLOTS` | int | `NUM_ENTRIES` | not checked | Write burst slots in the write CAM's pool. |
+| `REC_MAX_BURSTS` | int | 255 | not checked | Most DRAM bursts one record may cover. |
+| `RD_RET_DEPTH` | int | 32 | power of 2 (module comment) | DRAM read bursts in flight from issue to R; also sizes the DFI read FIFO. The Nexys A7 board top builds 64 (`build-perf/rtl/ddr2_char_top.sv:320-324`; `PUMICE_RD_RET_DEPTH` overrides it). |
+| `AGG_DEPTH` | int | 0 | — | Aggregation-CAM entries per direction (MC-044); 0 = not built. MC-044 is deferred. |
+| `RD_ISS_PIPE` | bit | 0 | — | A registered read-issue stage (MC-048). Kept off: the BL4 build was no better with it on (MC-048, 2026-12-15). |
 
-The pick core, the store it runs on and the read-return ring are build parameters of `pumice_core`, forwarded by `pumice_top` and `pumice_top_geared` (and by the Nexys A7 characterization harness). Both pick cores schedule FR-FCFS; they differ in the hardware that implements it (§3.2).
+: Record store parameters
 
-| Parameter | Type | Default (`pumice_core`) | Purpose |
+## Scheduler Parameters
+
+| Parameter | Type | Default | Constraint | Purpose |
+|---|---|---|---|---|
+| `SCHED_CORE` | int | 1 (BANK_PICK) | must be 1 (`$error`, `pumice_core.sv:605`) | The pick core. 0, the per-entry FR-FCFS arbiter, was the default from 2026-10-22 to 2026-12-08 and is retired on pumice (MC-043). |
+| `HEAD_REC_STORE` | bit | `SCHED_CORE == 1` | must be 1 (`$error`, `:600`) | The head-record store; always on. |
+| `HEAD_REC_EXACT` | bit | 0 | unread | Records are always exact on the record store. |
+| `CAM_LOOKUP` | `logic [MC_LU_N-1:0]` | `1 << MC_LU_ROW_HIT` (= 1) | — | The head records' lookup lanes; the row-hit lane by default. |
+| `BANK_CAM_DEPTH` | int | 0 | must be 0 (`$error`, `:600`) | The retired per-bank CAM store. |
+| `CLOSE_ON_DRAIN` | bit | 1 | — | The last visible column of a row carries auto-precharge, armed per bank by the page policy. |
+| `DUAL_ISSUE` | bit | 1 | — | Builds the row lane; runtime `SCHED_POLICY.dual_issue` (reset 1 since the 2026-12-17 CSR reset ruling) enables it once `DFI_PHASE.row_phase` is moved off the column phases (§5.1). |
+| `FAST_RD_RELEASE` | bit | 1 | — | Builds the fast command release; runtime `SCHED_POLICY.fast_rd_release` (reset 1). |
+| `FAST_REARM_SPAN` | bit | 1 | — | Builds the span re-arm (BUG-009); runtime `SCHED_POLICY.fast_rearm_span` (reset 1). |
+| `CMD_DELAY` | int | 0 | — | Command release lead in cycles; 0 = auto, `5 + 2 x BURST_WORDS`. |
+| `RESTART_QUIESCE` | bit | 0 | — | Builds the quiescing runtime restart (§3.5). |
+| `RUNTIME_PICK_MODES` | bit | 0 | — | Read only by the retired per-entry core; no effect on pumice. |
+
+: Scheduler parameters
+
+## Retired Configuration Parameters
+
+These remain on `pumice_top` so existing instantiations elaborate. Any value other than the one shown stops elaboration (`pumice_core.sv:603-622`, `test_pumice_core_elab_guards.py`):
+
+| Parameter | Required value | Was |
+|---|---|---|
+| `WR_MERGE_EN`, `RD_MERGE_EN` | 0 | write / read combining in the per-burst CAMs |
+| `HAS_SNARF` | 0 | read-from-write forwarding |
+| `NARROW_EN` | 0 | narrow-transfer packing |
+| `RD_PER_ID` | 1 (default `!HAS_SNARF`) | the AR-order return ring (0) |
+| `RD_RET_BYPASS`, `RD_RET_FALLTHRU` | 0 | the AR-order ring's bypass and fall-through |
+
+`pumice_core` has further parameters that `pumice_top` does not expose, kept for the same reason: `HEAD_HIT_FIRST` and `BANK_CAM_WR_POOL` (must be 0), `WR_B_AW_ORDER` and `HAS_STREAK_CAP` (unread; B order and the streak cap are always built), the `BANK_*` and `FR_*` / `AP_*` knobs of the retired cores, `REC_FAIR_AGE` (2048), `DFI_CMD_FIFO_DEPTH` (32) and `AGE_WIDTH` (16).
+
+## Observability and DV Parameters
+
+| Parameter | Type | Default | Purpose |
 |---|---|---|---|
-| `SCHED_CORE` | int | 1 (BANK_PICK) | 1 = BANK_PICK (`mc_cmd_arb_bank`) on the head-record CAM store, the default build and the board bitstream since 2026-12-08; 0 = the per-entry arbiter (`mc_cmd_arb_frfcfs`; the default 2026-10-22 .. 12-08), the A/B reference. Every top, the char macro, harness and TB tops default to 1; the board top binds 1 unless `PUMICE_SCHED_CORE` overrides it |
-| `HEAD_REC_STORE` | bit | `SCHED_CORE == BANK_PICK` (1) | 1 = BANK_PICK on the head-record CAM store (pumice TASK-063): forces `SCHED_CORE` to BANK_PICK, builds the head records' lookups and per-bank counts, turns on MC-034's BANK_PICK knobs (`BANK_AP_DRAIN_ARMED`, `BANK_AP_SIBLING_HOLD`, `BANK_ROW_FIRE_STALE`, `BANK_RD_PRIO`) and the adaptive read / write switch (`DIR_ADAPT`) |
-| `HEAD_REC_EXACT` | bit | 0 | With `HEAD_REC_STORE` on the pooled CAM store: 1 = exact records from the CAM's next-edge events, 0 = lagged records (one cycle behind, the pick core's pop shadow covers it). The board configuration is 0: the exact form's fire-to-pop-to-record cone did not close 75 MHz predictably |
-| `CAM_LOOKUP` | `logic [MC_LU_N-1:0]` | `MC_LU_ROW_HIT` | The CAM lookups the store builds and BANK_PICK consumes; read only with `HEAD_REC_STORE`. `'0` there is the store without lookups (an ablation) |
-| `BANK_CAM_DEPTH` | int | 0 | > 0 = the per-bank CAM store (`NUM_BANKS` CAMs of this depth per direction); needs BANK_PICK. 0 = the pooled CAM store |
-| `RD_RET_DEPTH` | int | 32 | Reads in flight (return-ring depth), a power of 2. The board harness builds 64 |
-| `RD_PER_ID` | bit | `!HAS_SNARF` | 1 = the per-AXI-ID return ring (`mc_rd_return_ring_id`): a read leaves on R as soon as its data is back and every older read of its ID has left; R of different IDs may interleave at DRAM-burst granularity (§4.1). 0 = the AR-order ring. The FPGA SKU (`HAS_SNARF = 0`) builds 1; the research configuration (`HAS_SNARF = 1`) keeps 0 |
-| `RD_RET_BYPASS`, `RD_RET_FALLTHRU` | bit | 0, 0 | The AR-order ring's return bypass and fall-through (granite and gabbro build both). Plumbed for A/B, left off; not built with `RD_PER_ID = 1` |
+| `HAS_LPDDR2` | bit | 1 | Builds the LPDDR2 ZQ and DQ calibration clients; 0 = a DDR2-only build. |
+| `DFI_CDC_EN` | bit | 1 | 1 = `aclk` and `dfi_clk` are separate clocks, async FIFOs in the DFI plane; 0 = one clock, synchronous FIFOs. |
+| `PUMICE_PERF_CNT` | bit | 0 | Builds `mc_perf_counters` (PERF_* CSRs); `PERF_INFO.built` reads it. |
+| `HAS_MON` | bit | 0 | Builds the Ocelus monitors in `mc_ocelus_plane`. |
+| `MON_ACLK_MHZ` | int | 100 | Clock frequency the monitor timestamps assume. |
+| `MON_UNIT_ID` | 8-bit | `8'h20` | Ocelus unit ID. |
+| `MON_AGENT_RD`, `MON_AGENT_WR`, `MON_AGENT_CORE` | 16-bit | `16'h0010`, `16'h0011`, `16'h0012` | Ocelus agent IDs. |
+| `CMD_HISTORY_EN` | int | 0 | DV: arms the DFI-wire command-history checker in `mc_dfi_cmd_path`. |
+| `HIST_T_RFC_CORE`, `HIST_T_RTW_CORE`, `HIST_T_WTR_CORE` | int | 0 | DV: the checker's spacing windows. |
 
-: Pumice scheduler, store and read-return parameters
-
-`pumice_core` also builds `mc_scheduler_plane` with `DEMAND_PIPE = 1`: the open-row demand that vetoes the page policy's idle-timeout close takes one more register stage on the per-entry arbiter, which closed the 75 MHz board build with the per-ID ring (round 7). It is not a `pumice_core` parameter.
+: Observability and DV parameters
 
 **Derived parameters** (computed at elaboration, not overridable independently):
 
-- `DW = DRAM_BEAT_WIDTH * DFI_RATE` — the fixed core AXI data width **and** the DFI word width (default `64 * 2 = 128`). `DFI_DATA_WIDTH = DW`. One core AXI beat == one DFI word == `DFI_RATE` DRAM beats.
-- `SW = DW / 8` — core AXI / DFI strobe width.
-- `PHW = clog2(DFI_RATE)` (min 1) — DFI sub-phase index width.
-- `DFI_STRB_WIDTH = DW/8`, `DFI_EN_WIDTH = DFI_VALID_WIDTH = DFI_RATE`, `DFI_ADDR_BUS_W = ROW_WIDTH*DFI_RATE`, `DFI_BANK_BUS_W = clog2(NUM_BANKS)*DFI_RATE`, `DFI_CS_BUS_W = NUM_RANKS*DFI_RATE` — the DFI 2.1 pin-bus widths, all scaled by `DFI_RATE`.
+- `DW = DRAM_BEAT_WIDTH * DFI_RATE`: the core AXI data width and the DFI word width (default 128). One core AXI beat is one DFI word, `DFI_RATE` DRAM beats.
+- `SW = DW / 8`: strobe width. `PHW = clog2(DFI_RATE)` (min 1): DFI sub-phase index width.
+- `BYTE_OFFSET_WIDTH = clog2(DRAM_DEVICE_WIDTH / 8)`: byte-offset bits stripped before address decode.
+- `BL_PUMICE = DRAM_BL >> BL_SHIFT` (`BL_SHIFT` from `DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH`), `BURST_WORDS = max(1, BL_PUMICE / DFI_RATE)` DFI words per DRAM burst, `N_SUBCMD = max(1, DFI_RATE / BL_PUMICE)` JEDEC bursts per DFI word.
+- `DFI_STRB_WIDTH = DW/8`, `DFI_EN_WIDTH = DFI_VALID_WIDTH = DFI_RATE`, `DFI_ADDR_BUS_W = ROW_WIDTH*DFI_RATE`, `DFI_BANK_BUS_W = clog2(NUM_BANKS)*DFI_RATE`, `DFI_CS_BUS_W = NUM_RANKS*DFI_RATE`: the DFI 2.1 pin-bus widths.
 
-**Runtime CSR knobs (not build parameters):**
+**Runtime CSR knobs (not build parameters).** Full field detail is in §5.4 and §6.3.
 
-These select behavior at runtime and have no build-time parameter in this generation. Full field detail is in §6.3.
-
-- `PHY_TIMING.memtype` (1-bit) — `0 = DDR2`, `1 = LPDDR2`. The core decodes `memtype_e` from this field (`pumice_top.sv` `w_memtype`); there is no build-time `MEMTYPE` string.
-- `DFI_PHASE.wr_phase` / `DFI_PHASE.rd_phase` (3-bit each, sliced to `PHW` downstream) — which DFI sub-phase carries the WRITE / READ command. Defaults 0/0. These replace the former build-time `WRPHASE` / `RDPHASE`.
-- `ADDR_MAP.bank_lsb` (5-bit, reset `0x0A` = `COL_WIDTH` = ROW_MAJOR), `ADDR_MAP.hash_en` (1-bit), `ADDR_MAP.hash_seed` (8-bit) — the single address-map placement knob (+ optional bank XOR-hash). The classic ROW_MAJOR / BANK_INTERLEAVE / XOR_HASH "schemes" are just settings of these fields; there is no `ADDR_MAP_SCHEMES_SYNTH` / `ADDR_MAP_SCHEME_DEFAULT` build parameter and no scheme mux. See `addr_mapper.sv`.
-- `REFRESH_TUNING.page_policy_or` (2-bit) — `00 = build-time default`, `01 = OPEN`, `10 = CLOSE`, `11 = reserved` (was HYBRID — retired; maps to build default). Adaptive paging is `PAGE_POLICY_CFG.policy_mode`.
-- `REFRESH_TUNING.refpb_policy_or` (2-bit), `REFRESH_TUNING.refresh_defer_active` (4-bit), `REFRESH_TUNING.zqcs_freq_hz` (16-bit, reset 1 Hz).
-- `SCHED_TUNING.lookahead_active` (4-bit), `force_inorder` (1-bit), `age_max_runtime` (8-bit), `txn_queue_high_water` (8-bit); `lookahead_max_obs` (4-bit, RO echo of the build MAX).
-- `PAGE_POLICY_CFG.policy_mode`, `PAGE_TIMEOUT_CFG.tr_init` (the only live fields after TASK-014; `policy_scope`, `tr_min`/`tr_max`/`tr_step` and the whole `PAGE_ADAPT_CFG` register retired 2026-09-27) — the runtime page-policy engine (replaced the retired `PAGE_PRED_TUNING`). **`policy_mode` RESETS TO 0.** Mode 3 (`fixed_open`) with `tr_init = 2` is the measured best default and is RECOMMENDED, but the reset change is BLOCKED on BUG-003 (a short timeout precharges under an in-flight read). Measured 2026-09-26: measured strictly dominant over open page on the board (+41.2% `col_major_interleaved_bl4`, +8.6..11.6% `col_major`, exactly flat on `incremental`/`row_major`, nothing regressing) (pre-sdpram-fix 2026-10-02; off-datapath fix, reproduced 2026-10-03 — FINDINGS_litedram_ab_2026-10-03.md). Beware two traps on these fields — `tr_init = 0` DISABLES the timeout rather than selecting a build default, and `check_interval = 0` gates the whole `adapt_time` TR adjustment off, which is why mode 4 measured inert for every campaign before 2026-09-26. See TASK-013.
-- Timing CSRs — `TIMINGS_RC_RCD_RP_RAS` (tRC/tRCD/tRP/tRAS), `TIMINGS_RFC_REFI` (tRFC/tREFI), `TIMINGS_RRD_FAW_WTR_CCD` (tRRD/tFAW/tWTR/tCCD), `TIMINGS_CL_CWL_WR` (CL/CWL/tWR/tRFCpb), `TIMINGS_RTP_RTW` (tRTP/tRTW).
-- `PHY_TIMING.refresh_burst` (4-bit, 1..8), `PHY_TIMING.t_phy_wrlat` (8-bit), `PHY_TIMING.t_rddata_en` (8-bit).
-- Init timings — `INIT_TIMING0` (t_init_wait/t_dll_wait), `INIT_TIMING1` (t_mrd_wait/t_rp_wait/t_rfc_wait), `INIT_TUNING.zq_retries` (4-bit, reset 3), `INIT_TUNING.init_timeout_ms` (8-bit, reset 10).
-
-These cost zero silicon area beyond the register flops; making them build-time parameters would have been wrong (and was, in earlier revisions of this document).
+- `PHY_TIMING.memtype`: 0 = DDR2, 1 = LPDDR2 (`pumice_top.sv` `w_memtype`). There is no build-time `MEMTYPE`.
+- `DFI_PHASE.rd_phase` / `wr_phase` / `row_phase`: the DFI sub-phase of read, write and row-lane commands (resets 0).
+- `ADDR_MAP.bank_lsb` (reset `0x0A`), `hash_en`, `hash_seed`: the address-map placement knob and optional bank XOR-hash.
+- `REFRESH_TUNING.page_policy_or`: 0 or 3 = build default (OPEN), 1 = OPEN, 2 = CLOSE. `refpb_policy_or`, `refresh_defer_active` and `zqcs_freq_hz` were retired 2026-09-09.
+- `PAGE_POLICY_CFG.policy_mode` (reset 3, `fixed_open`) and `PAGE_TIMEOUT_CFG.tr_init` (reset 0 since 2026-10-23, pumice TASK-048: no idle timer; the armed close-on-drain carries the row walk). `tr_init = 0` disables the idle timeout; it is not a build-default value. Modes 5 to 7 are retired and fall through to the build default; mode 4 is implemented in RTL as drain-timeout although the RDL calls it retired (§5.4).
+- `REF_CTRL.mode` / `postpone_limit` / `pullin_limit`, `REF_TIMING_PB`, `PHY_TIMING.refresh_burst`: refresh (§3.4).
+- `SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`: the streak cap and the direction policy (§3.2).
+- `SCHED_POLICY.dual_issue`, `fast_rd_release`, `fast_rearm_span`: runtime selects of the build-time features above. The other `SCHED_POLICY` fields and `SCHED_WR_WM` are not read on BANK_PICK.
+- `AGG.*`: the aggregation CAM, read only when `AGG_DEPTH > 0`.
+- Timing CSRs: `TIMINGS_RC_RCD_RP_RAS`, `TIMINGS_RFC_REFI`, `TIMINGS_RRD_FAW_WTR_CCD`, `TIMINGS_CL_CWL_WR` (only `tWR` is read), `TIMINGS_RTP_RTW`, `TIMINGS_RP_AP`; init timings `INIT_TIMING0` / `INIT_TIMING1`.
+- The retired `SCHED_TUNING` register (0x040) is all reserved.
 
 ## Memtype-Dependent Constraints
 
-`MEMTYPE` is a runtime CSR field (`PHY_TIMING.memtype`) rather than an elaboration parameter, so the DDR2-vs-LPDDR2 selection does not gate elaboration-time asserts. The memtype-dependent behavior is instead enforced at run time within the synthesized datapath:
+`PHY_TIMING.memtype` is a runtime CSR field, so the DDR2-vs-LPDDR2 selection does not gate elaboration. At run time:
 
-- `PHY_TIMING.memtype == 1` (LPDDR2) enables the LPDDR2-only features (PASR bank/segment masks, DPD request, temperature-derate readback, per-bank tRFC via `TIMINGS_CL_CWL_WR.tRFCpb`).
-- `PHY_TIMING.memtype == 0` (DDR2) uses the DDR2 command encoding and all-bank refresh.
-- The DFI address bus is `ROW_WIDTH * DFI_RATE` wide (`DFI_ADDR_BUS_W`) and carries the LPDDR2 CA packing when `memtype == 1`; it must be wide enough for whichever memtype is programmed, which is guaranteed by `ROW_WIDTH >= 14`.
+- `memtype == 1` (LPDDR2) selects the CA-bus encoding and the LPDDR2 init, enables the training-plane clients, allows per-bank refresh (`REF_CTRL.mode = 2`, with `REF_TIMING_PB.trfc_pb` as the per-bank recovery) and sets `REF_CTRL.perbank_supported`.
+- `memtype == 0` (DDR2) uses the DDR2 command encoding and all-bank refresh, and allows the row lane.
+- The DFI address bus is `ROW_WIDTH * DFI_RATE` wide and carries the LPDDR2 CA packing when `memtype == 1`.
 
 ## Timing-Configuration Sanity Checks
 
-The controller expects the following relationships to hold on the loaded timing CSR values. Because timings are runtime CSRs, these are boot-time programming contracts the SoC firmware must honor (they are documented here so the sweep tool and bring-up scripts can assert them):
+These relationships are boot-time programming contracts the firmware must honor; the RTL does not check them:
 
-- `tREFI_cycles >= 100` — the MC clock must be fast enough relative to tREFI that the refresh timer is well-resolved.
-- `tRCD_cycles >= 2`, `tRP_cycles >= 2`, `tRC_cycles >= tRAS + tRP` — basic JEDEC consistency checks.
-- `tRFC_cycles > tRP_cycles` — the refresh-cycle time must exceed the precharge time.
+- `tREFI_cycles >= 100`: the refresh timer must be well resolved.
+- `tRCD_cycles >= 2`, `tRP_cycles >= 2`, `tRC_cycles >= tRAS + tRP`: basic JEDEC consistency.
+- `tRFC_cycles > tRP_cycles`.
 
-These are configuration bugs that should be caught at boot time before traffic starts, not preventable run-time faults.
+`pumice_top` floors the read-to-write turnaround itself: the value used is `max(tRTW, t_rddata_en + ceil(DRAM_BL / DFI_RATE) - t_phy_wrlat)` (pumice BUG-014). `t_ccd` is clamped to at least `BURST_WORDS`.
 
 ## Parameter Categories
 
-| Category         | Parameters                                                                                          |
-|------------------|-----------------------------------------------------------------------------------------------------|
-| Geometry         | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH`                                                  |
-| Multi-rank       | `NUM_RANKS`                                                                                         |
-| Bus widths       | `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH`, `DRAM_BEAT_WIDTH`, `BYTE_OFFSET_WIDTH`, `HOST_AXI_DATA_WIDTH`; derived `DW`/`DFI_DATA_WIDTH` |
-| Gear / DFI       | `DFI_RATE`, `BL` (with runtime `DFI_PHASE.rd_phase` / `DFI_PHASE.wr_phase`)                         |
-| Capacity         | `NUM_ENTRIES`, `N_SRAM_SLOTS`, `AGE_WIDTH`                                                          |
-| Characterization | Runtime CSR knobs paired with the geometry above — `SCHED_TUNING.lookahead_active`, `REFRESH_TUNING.page_policy_or` / `refpb_policy_or` / `refresh_defer_active`, `PAGE_POLICY_CFG.*` / `PAGE_TIMEOUT_CFG.*` / `PAGE_ADAPT_CFG.*`, `ADDR_MAP.bank_lsb` / `hash_en` (see §5.3 and §6.3) |
+| Category         | Parameters |
+|------------------|------------|
+| Geometry         | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH` |
+| Bus widths       | `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH`, `DRAM_BEAT_WIDTH`, `DRAM_DEVICE_WIDTH`, `HOST_AXI_DATA_WIDTH`; derived `DW` |
+| Gear / DFI       | `DFI_RATE`, `DRAM_BL` (with runtime `DFI_PHASE`) |
+| Record store     | `NUM_ENTRIES`, `N_SRAM_SLOTS`, `REC_MAX_BURSTS`, `RD_RET_DEPTH`, `AGG_DEPTH`, `RD_ISS_PIPE` |
+| Scheduler        | `SCHED_CORE`, `CAM_LOOKUP`, `CLOSE_ON_DRAIN`, `DUAL_ISSUE`, `FAST_RD_RELEASE`, `FAST_REARM_SPAN`, `CMD_DELAY`, `RESTART_QUIESCE` |
+| Observability    | `PUMICE_PERF_CNT`, `HAS_MON`, `MON_*`, `CMD_HISTORY_EN`, `HIST_T_*` |
+| Characterization | runtime CSRs, see §5.3 |

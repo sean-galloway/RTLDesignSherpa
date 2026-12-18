@@ -24,9 +24,10 @@
 # Init Sequences
 
 The cold-boot init sequences for DDR2 and LPDDR2 are implemented as a single
-FSM in `common-ip/rtl/fub/mc_xddr2_init_sequencer.sv` (not separate step-package files). The FSM
-issues real MRS / precharge / refresh commands to the DRAM through the command
-scheduler while `init_busy_o` is high, and updates the mode-register shadow in
+FSM in `common-ip/rtl/fub/mc_xddr2_init_sequencer.sv` (not separate step-package files), inside
+`mc_init_plane`. The FSM issues real MRS / precharge / refresh commands to the
+DRAM through the scheduler plane's init command port (the highest-priority
+command in the pick core) while `init_done` is low, and updates the mode-register shadow in
 lockstep so the live CL / CWL / BL decode tracks what was programmed. The
 `memtype_i` input selects the DDR2 or the LPDDR2 branch.
 
@@ -35,7 +36,7 @@ the Nexys A7 board.
 
 ## DDR2 Cold Init
 
-Per JESD79-2F. FSM states from `init_sequencer.sv`; MR data rides the ROW
+Per JESD79-2F. FSM states from `mc_xddr2_init_sequencer.sv`; MR data rides the ROW
 request field (`init_cmd_row_o`), and the MR / EMR number is carried in the bank
 index (`init_cmd_bank_o`).
 
@@ -43,22 +44,21 @@ index (`init_cmd_bank_o`).
 |------|--------------|------------------------|----------|-----------|
 | 1    | `S_DFI_INIT` | assert `dfi_init_start`, wait `dfi_init_complete`, then tINIT | —        | `t_init_wait` |
 | 2    | `S_PREA1`    | PRECHARGE all          | —        | `t_rp_wait` (tRP)  |
-| 3    | `S_EMR2`     | MRS EMR(2)             | `0x0000` | `t_mrd_wait` (tMRD) |
-| 4    | `S_EMR3`     | MRS EMR(3)             | `0x0000` | `t_mrd_wait` |
-| 5    | `S_EMR1`     | MRS EMR(1)             | `0x0000` | `t_mrd_wait` |
+| 3    | `S_EMR2`     | MRS EMR(2)             | `MR2.VAL` (reset `0x0000`) | `t_mrd_wait` (tMRD) |
+| 4    | `S_EMR3`     | MRS EMR(3)             | `MR3.VAL` (reset `0x0000`) | `t_mrd_wait` |
+| 5    | `S_EMR1`     | MRS EMR(1)             | `MR1.VAL` (reset `0x0000`) | `t_mrd_wait` |
 | 6    | `S_MR0_DLL`  | MRS MR0 + DLL reset    | `MR0.VAL \| 0x100` (reset default `0x0533` = BL8 / CL3 / tWR3 / DLL_RESET) | `t_dll_wait` (tDLLK) |
 | 7    | `S_PREA2`    | PRECHARGE all          | —        | `t_rp_wait` |
 | 8    | `S_REF1`     | AUTO REFRESH           | —        | `t_rfc_wait` (tRFC) |
 | 9    | `S_REF2`     | AUTO REFRESH           | —        | `t_rfc_wait` |
 | 10   | `S_MR0`      | MRS MR0 (DLL reset cleared) | `MR0.VAL` (reset default `0x0433`) | `t_mrd_wait` |
-| 11   | `S_OCD_DEF`  | MRS EMR(1) + OCD default | `0x0380` | `t_mrd_wait` |
-| 12   | `S_OCD_EXIT` | MRS EMR(1) + OCD exit  | `0x0000` | `t_mrd_wait` |
+| 11   | `S_OCD_DEF`  | MRS EMR(1) + OCD default | `MR1.VAL \| 0x0380` | `t_mrd_wait` |
+| 12   | `S_OCD_EXIT` | MRS EMR(1) + OCD exit  | `MR1.VAL` | `t_mrd_wait` |
 | 13   | `S_DONE`     | assert `init_done`     | —        | —          |
 
 Note the JEDEC extended-mode-register order: EMR(2), then EMR(3), then EMR(1),
 before MR0. The OCD-default state (`S_OCD_DEF`) leaves the MR1 shadow unchanged;
-`S_OCD_EXIT` restores it to the final `0x0000` value so the live decode is
-stable.
+`S_OCD_EXIT` restores it to `MR1.VAL` so the live decode is stable.
 
 ## LPDDR2 Cold Init
 
@@ -74,9 +74,9 @@ MR10 are issued to the DRAM but not shadowed.
 | 1    | `S_DFI_INIT`| assert `dfi_init_start`, wait `dfi_init_complete`, then tINIT | —       | `t_init_wait`           |
 | 2    | `S_L_RESET` | MRW(MR63) Reset            | `0x00`  | `t_init_wait` (tINIT4)  |
 | 3    | `S_L_ZQ`    | MRW(MR10) ZQ Init Calibration | `0xFF`  | `t_dll_wait` (tZQINIT)  |
-| 4    | `S_L_MR1`   | MRW(MR1) BL8 / nWR3        | `0x23`  | `t_mrd_wait` (tMRW)     |
-| 5    | `S_L_MR2`   | MRW(MR2) RL3 / WL1         | `0x01`  | `t_mrd_wait`            |
-| 6    | `S_L_MR3`   | MRW(MR3) DS 40 ohm         | `0x02`  | `t_mrd_wait`            |
+| 4    | `S_L_MR1`   | MRW(MR1) BL8 / nWR3        | `LP_MR1_OP` (reset `0x23`) | `t_mrd_wait` (tMRW)     |
+| 5    | `S_L_MR2`   | MRW(MR2) RL3 / WL1         | `LP_MR2_OP` (reset `0x01`) | `t_mrd_wait`            |
+| 6    | `S_L_MR3`   | MRW(MR3) DS 40 ohm         | `LP_MR3_OP` (reset `0x02`) | `t_mrd_wait`            |
 | 7    | `S_DONE`    | assert `init_done`         | —       | —                       |
 
 The LPDDR2 branch reuses the same CSR waits as DDR2: `t_init_wait` covers both
@@ -95,10 +95,12 @@ swept values in the DFI slave's decoded CA MRW stream.
 
 Since 2026-10-15 the sequencer and the mode-register shadow compose the
 common `mc_init_plane` (family MAS ch10); the sequencing documented here is
-unchanged.
+unchanged. A runtime restart can quiesce first (`RESTART_QUIESCE`,
+`CTRL.restart_quiesce_en`; §3.5), in which case the FSM waits in `S_QUIESCE`
+until every bank is closed and nothing is in flight.
 
-LPDDR2 is now fully functional in sim: reads and writes, bit-exact JESD209-2F CA
-encoding, and the full MR init chain above.
+LPDDR2 is functional in simulation (reads and writes, bit-exact JESD209-2F CA
+encoding, and the full MR init chain above). It has not been run on a board.
 
 ## Inter-Command Waits (CSR-Backed)
 
@@ -134,11 +136,9 @@ entry modes it implemented were:
 - Self Refresh (SR) — CKE low plus the SRE command; the DRAM self-refreshes
   internally and the controller stops issuing REFs.
 
-Self-refresh entry requires all banks precharged first (the scheduler enforces
-this precondition before granting). Self-refresh exit timing (tXSDLL for DDR2 /
-tXSR for LPDDR2) is enforced by the scheduler; the power-state FSM itself only
-drops and restores CKE.
+Self-refresh entry would require all banks precharged first, and self-refresh
+exit timing (tXSDLL for DDR2 / tXSR for LPDDR2) would have to be enforced by the
+scheduler; no current block does either.
 
-LPDDR2 Deep Power Down (DPD) is supported as a planned power-state entry (CKE
-low after precharge-all). DPD exit loses DRAM content, so the full LPDDR2 cold
-init sequence above must run again.
+LPDDR2 Deep Power Down (DPD) is not implemented. If added, DPD exit loses DRAM
+content, so the full LPDDR2 cold init sequence above must run again.

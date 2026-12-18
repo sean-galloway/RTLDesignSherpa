@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-10): this block lives in common-ip now.** The RTL is `mc_scheduler_plane`; its microarchitecture is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps the pumice provenance and measured history; for current interfaces and parameters, read the common chapter.
+> **Common-ip block.** The RTL is `mc_global_timers` (`common-ip/rtl/fub/mc_global_timers.sv`), built as `u_global_timers` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:1002-1008`). Its general description is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md); [ch02/19](19_global_timers.md) is this book's companion page for the same block. This chapter keeps the pumice provenance and measured history.
 
 # Global Timers (`mc_global_timers`)
 
@@ -94,6 +94,7 @@ ranks because the DQ bus is physically shared.
 | `NUM_BANKS`  | 8                  | Present for interface symmetry; not used to size counters |
 | `RKW`        | `clog2(NUM_RANKS)` | Width of `evt_act_rank_i` (min 1)                         |
 | `BKW`        | `clog2(NUM_BANKS)` | Bank-select width (interface symmetry)                    |
+| `NUM_BG`, `BGW`, `HAS_LS_PAIRS` | 4, 2, 0 | DDR4 long/short pairs and bank-group windows; with `HAS_LS_PAIRS = 0` (pumice) those counters are not built and their readiness outputs are constant 1 |
 
 All timing reload values are runtime CSR-backed 8-bit inputs (`t_faw_i`,
 `t_rrd_i`, `t_wtr_global_i`, `t_rtw_i`, `t_ccd_i`) — not parameters.
@@ -106,47 +107,35 @@ All timing reload values are runtime CSR-backed 8-bit inputs (`t_faw_i`,
 
 Each rank owns a 4-deep pool of 8-bit down-counters (`logic
 [NUM_RANKS-1:0][3:0][7:0]`). Every cycle each non-zero slot decrements. On an
-ACT to a rank, the slot with the **smallest remaining count** is reloaded with
-`t_faw_i`:
+ACT to a rank, the slot named by the registered pick `r_slot_pick[k]` is
+reloaded with `t_faw_i`. The pick is computed a cycle ahead: the slot with the
+smallest remaining count (lowest index on a tie), by a two-level tournament
+`f_argmin4` (memory-controllers MC-011); in the cycle of an ACT the next pick
+excludes the slot being reloaded (`mc_global_timers.sv:176-240`):
 
 ```systemverilog
-if (evt_act_i) begin
-    // pick the slot with the smallest remaining count for this rank
-    automatic int unsigned slot_pick = 0;
-    automatic logic [7:0] slot_min = 8'hFF;
-    for (int unsigned i = 0; i < 4; i++) begin
-        if (r_faw_slots[evt_act_rank_i][i] < slot_min) begin
-            slot_min  = r_faw_slots[evt_act_rank_i][i];
-            slot_pick = i;
-        end
-    end
-    r_faw_slots[evt_act_rank_i][slot_pick] <= t_faw_i;
-    r_trrd_cnt [evt_act_rank_i]            <= t_rrd_i;
-end
+// next state (one function, shared with the readiness below)
+w_faw_nxt[k][i] = (r_faw_slots[k][i] > 0) ? r_faw_slots[k][i] - 1 : 0;
+if (w_act_rank[k]) w_faw_nxt[k][r_slot_pick[k]] = t_faw_i;
+// the pick for the next ACT
+r_slot_pick[k] <= w_act_rank[k] ? w_pick_other[k] : w_pick_all[k];
 ```
 
-The window is "OK" (an ACT may issue) when **at least one** of the rank's four
-slots is at 0 — i.e. fewer than four of the most-recent ACTs are still inside the
-tFAW window:
-
-```systemverilog
-w_tfaw_ok[k] = 1'b0;
-for (int unsigned i = 0; i < 4; i++)
-    if (r_faw_slots[k][i] == 8'd0) w_tfaw_ok[k] = 1'b1;
-```
+The window is "OK" (an ACT may issue) when at least one of the rank's four
+slots will be free; see "Readiness Outputs" below for the exact next-state form.
 
 The "pick smallest count" load policy is equivalent to "replace the oldest
 entry," which is the correct rolling-window behavior. It avoids a timestamp FIFO
-(which would need a subtractor at check time); the check is a 4-way
-compare-to-zero, one LUT plane.
+(which would need a subtractor at check time). Where two slots tie at 0 the
+registered pick may name either; both are free, so the published windows are
+the same (proved in `formal/mc_common/mc_global_timers`).
 
 ### tRRD — `r_trrd_cnt[NUM_RANKS]`
 
 One 8-bit down-counter per rank, reloaded with `t_rrd_i` on each ACT to that rank
 (see the ACT block above). `trrd_window_ok_o[r]` is registered from the counter's
-NEXT value, so it reads `(w_trrd_nxt[r] == 0)` -- written in the RTL as
-`w_act_rank[r] ? (t_rrd_i == 0) : (r_trrd_cnt[r] <= 1)`, which keeps the late
-`evt_act_i` on a one-bit mux select. It is **not** `(r_trrd_cnt[r] == 0)`: that
+NEXT value, as `w_act_rank[r] ? (t_rrd_i <= 1) : (r_trrd_cnt[r] <= 2)`, which keeps the late
+`evt_act_i` on a one-bit mux select (see "Readiness Outputs" for why `<= 1` / `<= 2`). It is **not** `(r_trrd_cnt[r] == 0)`: that
 was the old form, and flopping it left the gate open for a cycle after the ACT
 that should have closed it (pumice ISSUE-018).
 An ACT on rank 0 does not affect `r_trrd_cnt[1]`.
@@ -185,33 +174,34 @@ parameter consistency and forward-compatibility with DDR3+ where tRTW matters.
 
 ## Readiness Outputs (strict-flop)
 
-The `*_window_ok_o` outputs are **registered** (strict-flop house style). Each
-cycle the module computes the next-cycle window-ok values combinationally, then
-flops them:
+The `*_window_ok_o` outputs are **registered** (strict-flop house style), from the
+same next-state function the counters load (`mc_global_timers.sv:242-290`). Each
+is written so the late `evt_*` strobe drives only a one-bit mux select:
 
 ```systemverilog
-// next-cycle tFAW-ok (combinational, per rank)
-tfaw_window_ok_o <= w_tfaw_ok;
-for (int unsigned k = 0; k < NUM_RANKS; k++)
-    trrd_window_ok_o[k] <= (r_trrd_cnt[k] == 8'd0);
-twtr_global_ok_o <= (r_twtr_cnt == 8'd0);
-trtw_window_ok_o <= (r_trtw_cnt == 8'd0);
-tccd_window_ok_o <= (r_tccd_cnt == 8'd0);
+// next(c) <= 1   <=>   event ? (reload <= 1) : (c <= 2)
+w_trrd_ok_nxt[k] = w_act_rank[k] ? (t_rrd_i <= 1)        : (r_trrd_cnt[k] <= 2);
+w_twtr_ok_nxt    = evt_wr_i      ? (t_wtr_global_i <= 1) : (r_twtr_cnt    <= 2);
+w_trtw_ok_nxt    = evt_rd_i      ? (t_rtw_i <= 1)        : (r_trtw_cnt    <= 2);
+w_tccd_ok_nxt    = w_evt_col     ? (t_ccd_i <= 1)        : (r_tccd_cnt    <= 2);
+// tFAW: some slot frees next cycle; on an ACT, one other than the slot it claims
+w_tfaw_ok_nxt[k] = w_act_rank[k] ? (any_free_other || (t_faw_i <= 1)) : any_free_all;
 ```
+
+"`<= 1`", not "`== 0`": the gate for cycle C+1 opens when the count will be at
+most 1 at C+1, so a window loaded with N on the event at cycle E opens at E + N,
+exactly N cycles of spacing (memory-controllers BUG-004; the `== 0` form enforced
+N + 1). Registering from the current count instead left every gate open for one
+cycle after the command that should have closed it (pumice ISSUE-018).
 
 Out of reset, every `*_ok` output is driven to its permissive value (`'1` /
 `1'b1`) so the arbiter is not spuriously blocked before any command has issued.
 
-Because the outputs are flopped, the arbiter sees a one-cycle-registered view of
-the counters — the same single-stage discipline as `mc_bank_timer`'s combinational
-`safe_*`, one flop deeper. The arbiter accounts for this uniform one-cycle
-readiness latency across both timer FUBs.
-
----
-
 ## Advisory lookahead — `safe_{act,rdwr,pre}_la_o`
 
-Added 2026-09-25. The pick pipeline decides on a **registered** bank image and
+These outputs belong to `mc_bank_timer` ([ch02/09](09_bank_machine.md)), not to `mc_global_timers`; the section is kept here because this is where it was first written up.
+
+Added 2026-09-25 for the per-entry arbiter. Its pick pipeline decides on a **registered** bank image and
 the command fires four register stages later (`r_bank_*_ready` -> STAGE-1a ->
 pre-pick -> output), so a bank inside a tRCD/tRP/tRAS window read as not-ready
 even when that window would have closed before the command reached the DRAM.
@@ -220,12 +210,12 @@ The arbiter idled through the latency instead of pipelining into it.
 Every constraint here is a **saturating down-counter** that decrements once per
 cycle, so `r_X <= LA` is exactly "reaches 0 within LA cycles" — the lookahead
 is the same AND tree with a different comparator threshold, not a second timer.
-`BANK_LA` (default 4) is the select-to-fire stage count.
+`BANK_LA` is the select-to-fire stage count: the plane sets it to 4 for the per-entry arbiter and to 2 for BANK_PICK (`BANK_LA_EFF`, `mc_scheduler_plane.sv:947`), so pumice builds `LA = 2`.
 
 These outputs are **ADVISORY**. A reload can only come from a command the
 scheduler itself issues, so the prediction can be wrong; the scheduler's final
 stage re-checks the LIVE `safe_*` before anything leaves (see
-`07_scheduler.md`). A lookahead that guessed wrong therefore costs one dropped
+[ch02/26](26_cmd_arb_bank.md)). A lookahead that guessed wrong therefore costs one dropped
 pick, never a JEDEC violation.
 
 Two terms are deliberately **not** extrapolated, and both omissions are
@@ -239,12 +229,17 @@ conservative — they can only under-report safety:
   is `max(preblk, ras) + 1 + t_rp <= LA`. An arm for this was built and
   measured: it changed nothing at any LA, because that ETA (5–7 cycles) exceeds
   the select-to-fire distance (3–4), so it predicts readiness LATER than the
-  command arrives and the pick is dropped. Reverted, not shipped.
+  command arrives and the pick is dropped. Reverted then, on the per-entry
+  arbiter. It returned later as `mc_bank_timer` `LA_AP`, which BANK_PICK builds
+  (`BANK_LA_AP = 1`): `safe_act_la_o` also asserts for an AP-pending bank whose
+  self-close plus `tRP_AP` falls within `LA`, so an RDA/WRA row switch requests
+  its ACT exactly tRP after the internal close (`mc_bank_timer.sv:396-425`).
+  Pumice builds it.
 
 `LA=0` collapses each term to its `safe_*_o` twin exactly, which is how the
 plumbing was gated before the depth was turned up.
 
-**Measured on silicon** (isolated A/B, same bitstream, only `BANK_LA` 0 -> 4):
+**Measured on silicon** (per-entry arbiter, isolated A/B, same bitstream, only `BANK_LA` 0 -> 4):
 close-page reads +32.8%, page-hostile col_major +19.2%, streaming +0.5%. The
 gain lands where bank timers bind and nowhere else, which is the mechanism.
 
@@ -316,10 +311,10 @@ Event → readiness is single-cycle plus the output flop:
 ```
 cycle T:   arbiter asserts evt_act_i, evt_act_rank_i = r
 cycle T:   r_trrd_cnt[r] <- t_rrd_i; picked tFAW slot <- t_faw_i
-cycle T+1: trrd_window_ok_o[r] = 0 (registered); another ACT to rank r blocked
+cycle T+1: trrd_window_ok_o[r] = (t_rrd_i <= 1) (registered); with tRRD > 1 another ACT to rank r is blocked
 ```
 
-The window-ok comparators are one LUT plane (compare-to-zero) feeding the output
+The window-ok comparators are small constant compares (`<= 1` on the reload, `<= 2` on the count) behind a one-bit mux on the event, feeding the output
 flop, so the path is short. The arbiter combines these with the per-bank
 `safe_*` bits; the aggregate eligibility AND is the arbiter's own critical path
 (§2.7), not this module's.
@@ -337,7 +332,7 @@ flop, so the path is short. The arbiter combines these with the per-bank
 | Multi-rank: ACTs on rank 0 do not block ACTs on rank 1              | Per-rank tRRD / tFAW isolation                  |
 | WR then RD before tWTR elapses                                      | RD blocked; `twtr_global_ok_o` low              |
 | RD then WR before tRTW elapses                                      | WR blocked; `trtw_window_ok_o` low              |
-| Back-to-back column commands before tCCD elapses                    | Second column blocked; `tccd_global_ok_o` low   |
+| Back-to-back column commands before tCCD elapses                    | Second column blocked; `tccd_window_ok_o` low   |
 | Reset → all `*_ok` outputs assert permissively                      | Reset default correctness                       |
 | tFAW "pick smallest" evicts the oldest slot                         | Rolling-window load policy                      |
 

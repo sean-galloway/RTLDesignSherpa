@@ -49,12 +49,16 @@
 |----------------------------------|----------------------------------|----------------------------------------|
 | `dfi_odt_o` bus (per-rank, per-phase) | `mc_xddr2_cmd_formatter.sv` output | Driven to 0 in v1 (decode leaves `w_p0_odt` at the NOP default for every op) |
 | `dfi_odt_o` reset value          | `mc_xddr2_cmd_formatter.sv` output flop | 0 (ODT off during reset / before init) |
-| DDR2 ODT-rule decode from MRs     | `mc_xddr2_mode_register.sv` `odt_o[1:0]`  | Decoded from MR1 (`{w_mr1[6], w_mr1[2]}`); informational, not wired to the pin driver |
+| DDR2 ODT-rule decode from MRs     | `mc_xddr2_mode_register.sv` `odt_o[1:0]`  | Decoded from MR1 (`{w_mr1[6], w_mr1[2]}`, `mc_xddr2_mode_register.sv:161`); the instance in `mc_init_plane` leaves the port open (`.odt_o ()`, `common-ip/rtl/macro/mc_init_plane.sv:157`) |
 | LPDDR2 ODT                        | `mc_xddr2_mode_register.sv`               | `odt_o = 0` (LPDDR2 typically point-to-point) |
 
-`mc_xddr2_mode_register` exposes `odt_o` as one of its live decoded outputs, but the RTL
-comment marks it "informational; not used" — the value is computed from the DDR2
-MR1 ODT bits but is not currently consumed to time a termination window.
+: Table 2.16.1: Where ODT lives
+
+`mc_xddr2_mode_register` exposes `odt_o` as one of its live decoded outputs. In
+pumice the mode register is built inside `mc_init_plane` (`u_init_plane.u_mode_reg`;
+the scheduler plane's own copy is not built, `HAS_MODE_REGISTER = 0`), and that
+instance leaves `odt_o` unconnected: the value is computed from the DDR2 MR1 ODT
+bits but nothing consumes it to time a termination window.
 `mc_xddr2_cmd_formatter` drives `dfi_odt_o` from `w_p0_odt`, which the DDR2 decode
 never raises above its NOP default, so on the DDR2/LPDDR2 board targets (both
 effectively single-rank point-to-point) ODT stays off.

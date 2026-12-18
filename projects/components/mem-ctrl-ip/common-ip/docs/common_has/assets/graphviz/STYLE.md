@@ -12,8 +12,8 @@ The reference the Micro Architect chose
 (`design-a-ddr-memory-controller-i-top-level-diagram.webp`) is the classic
 DDR-MC course diagram. `01_whole_unit.dot` in this directory implements it
 and is the reference implementation for the whole repo. It is drawn from
-the RTL (`common-ip/rtl/macro/*_plane.sv` as `pumice_core` composes them) and
-kept consistent with the per-plane figures in `common_mas/assets/graphviz/`.
+the RTL (`common-ip/rtl/macro/*_plane.sv` as `pumice_core` and `granite_core`
+compose them on the record store) and kept consistent with the per-plane figures in `common_mas/assets/graphviz/`.
 
 ## The three flows in a memory controller
 
@@ -25,19 +25,20 @@ A reader must be able to answer, from the drawing alone:
 
 | Flow | Direction | Geography |
 |---|---|---|
-| **Command** | strictly top-down | the center column: channels, then packetizers/intakes, the pools (whose entry views land straight on the scheduler; there is no separate arbitration stage), the scheduler, the command queue, the DFI plane and the PHY. Commands never share an arrow with data. |
-| **Write data** | top-down, own route | enters with the write channel, waits in the write CAM (`mc_wr_data_cam`) and leaves by its own path: the commit stream down the left edge into the DFI plane's write side, then to the PHY. There is no merge or forward buffer. |
-| **Read data** | **back up**, own route | returns from the PHY on a separate route: out of the DFI plane's read side, up the right edge into the reorder buffer (`mc_rd_return_ring`, filled in issue order), then drained in AR order through the read intake's R select home to the AXI read channel. The snarf (a read that hits a pending write) is a dashed host-side hop from the write CAM to the read intake; it never reaches the DFI plane. |
+| **Command** | strictly top-down | the center column: channels, then packetizers/intakes, the record pools, the per-bank head records (which land straight on the scheduler; there is no separate arbitration stage), the scheduler, the release line, the DFI plane and the PHY. Commands never share an arrow with data. |
+| **Write data** | top-down, own route | enters with the write channel, waits in the write CAM's slot pool (`mc_rec_wr_cam`) and leaves by its own path: the commit stream down the left edge into the DFI plane's write side, then to the PHY. There is no merge or forward buffer. |
+| **Read data** | **back up**, own route | returns from the PHY on a separate route: out of the DFI plane's read side, up the right edge into the return FIFO (`mc_rec_rd_return`, entry taken at issue, drained in issue order), then through the read intake home to the AXI read channel. The record store has no snarf. On the per-burst path (gabbro, scoria) the same lane is the reorder ring `mc_rd_return_ring`, and the snarf is a dashed host-side hop from the write CAM to the read intake. |
 
 Per-plane diagrams apply the same discipline at plane scale, with the plane
 edge as the boundary bar.
 
 ## Rank geography
 
-- The pools sit directly above the scheduler's wide edge (a center spine and
-  an alignment point keep them there); the maintenance requesters (init +
-  refresh, the training plane) share the rank between the pools and the
-  trapezium.
+- The pools sit above the scheduler's wide edge (a center spine and an
+  alignment point keep them there); the per-bank head records sit on the
+  spine between them and the trapezium, sharing that rank with the
+  maintenance requesters (init + refresh, the training plane) and the
+  return FIFO.
 - The write data lane drops down the left edge on its own point scaffold and
   enters the DFI plane's left side; the read return leaves the DFI plane's
   right side and climbs the right edge on point scaffolds. The two lanes
@@ -51,14 +52,15 @@ edge as the boundary bar.
 
 | Where | Labels |
 |---|---|
-| Into the scheduler trapezium | `WR (commit slot back)`, `RD (issue slot back)`, `INIT / MRS / REF`, `ZQ / MRR (grant back)`, `timer window` (a same-rank `xlabel`), `PRE request` (dashed, from page policy) |
-| Scheduler output (narrow edge, `penwidth=1.8`) | `DDR Command` (through the command queue) |
-| Data lanes | `Write data (commit order)`, `Read data (issue order)`, `drain (AR order)` |
+| Into the scheduler trapezium | `head records per bank`, `commit slot` / `issue slot` (dashed, back to the CAMs), `INIT / MRS / REF`, `ZQ / MRR (grant back)`, `timer window` (a same-rank `xlabel`), `PRE request` (dashed, from page policy) |
+| Scheduler output (narrow edge, `penwidth=1.8`) | `DDR Command` (through the release line) |
+| Data lanes | `Write data (commit order)`, `Read data (issue order)`, `drain (issue order)` |
 | PHY bar crossings | `Write to DDR`, `DDR Command`, `Read from DDR` |
-| Sideband (dashed) | `ticket at insert / issue`, `snarf probe / hit + data` |
+| Sideband (dashed) | `entry at issue`; on the per-burst path `ticket at insert / issue`, `snarf probe / hit + data` |
 
 The scheduler is the family's trapezium (handbook rule 9). It is drawn only
-for the command scheduler, `mc_scheduler_plane - mc_cmd_arb_frfcfs`.
+for the command scheduler, `mc_scheduler_plane` with its pick core (BANK_PICK,
+`mc_cmd_arb_bank`, in the figure).
 
 ## Rendering
 

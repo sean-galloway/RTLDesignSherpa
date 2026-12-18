@@ -55,8 +55,11 @@ parameter, not per-product.
 
 **Reason.** The refresh-controller divergences across the three rocks
 ({REFpb, Mode A/B/C, FGR, MPC, ZQCS}) fail (a) — the cross-products are
-illegal — so generation features of refresh stay in thin rock children over
-an extractable `mc_refresh_base`, per the two-customer rule. Page-policy
+illegal — so refresh stays one controller per generation family
+(`mc_xddr2_refresh_ctrl` for DDR2 / LPDDR2, `mc_xddr3_refresh_ctrl` for DDR3 /
+LPDDR3, andesite's own for DDR4 / LPDDR4) rather than one parameterized
+controller. The shared `mc_refresh_base` the campaign proposed beneath them
+has not been built. Page-policy
 strategies pass (runtime `policy_mode` enum) but will split at ~4+
 strategies. Learned from the scheduler-merge knob inventory
 ([mc_scheduler_knobs.md](../../mc_scheduler_knobs.md), 2026-10-10).
@@ -77,26 +80,33 @@ question is asked once, at design time, not per pull request.
 
 The RAS plane (`mc_ras_plane`) is defined as a transform pair (ECC
 insert/check) plus scrub-as-maintenance-client, with `HAS_ECC` ∈
-{OFF, DETECT, CORRECT} and a reserved CSR surface. Beyond that, RAS features
-are added only when a customer needs them, at which point the partner
-decides. The skeleton is deliberately *not* a menu.
+{OFF, DETECT, CORRECT} and a reserved CSR surface. Today the RTL is that
+skeleton only (`HAS_ECC = 0` elaborates to straight wiring) and no
+controller instantiates it. Beyond that, RAS features are added only when a
+customer needs them, at which point the Micro Architect decides. The
+skeleton is deliberately *not* a menu.
 
 **Reason.** "Possible more features in the ras plane are controlled by
-params. we will discuss as needed." (partner, 2026-10-10.) A plane whose
+params. we will discuss as needed." (the Micro Architect, 2026-10-10.) A plane whose
 feature list is speculative is a plane nobody can validate; the transform
 pair is the only RAS structure with two customers today.
 
 ## 10. The return path is its own contract — and perfect is the enemy of good
 
-Read data returns on `mc_rd_return_ring` under its own ordering contract
-(AXI-ID reorder); it does not ride the descriptor seam, and the seam's
-symmetry goal must not absorb it. Unify the seams in a future revision if a
+Read data returns under its own ordering contract, on its own block: the
+return ring (`mc_rd_return_ring` in AR order, `mc_rd_return_ring_id` per AXI
+ID) on the per-burst path, the return FIFO (`mc_rec_rd_return`, issue order,
+no reorder) on the record store. It does not ride the descriptor seam, and
+the seam's symmetry goal must not absorb it. Unify the seams in a future revision if a
 real customer appears; until then a separate, honest contract beats an
 elegant one that is wrong.
 
 **Reason.** The descriptor seam (Ch 2.2) is command-direction; forcing the
 read-data reorder through it would couple every drop-in feature to AXI
-ordering. Partner ruling, 2026-10-10: "never let the perfect get in the way
+ordering. The record store kept the contract separate and made it simpler:
+its read CAM issues same-ID reads in AR order, so the return needs no
+reorder at all (Micro Architect, 2026-12-10: "fifo only please. this is the
+proper uarch."). Micro Architect ruling, 2026-10-10: "never let the perfect get in the way
 of the good."
 
 ## 11. A block with one customer stays rock-side
@@ -108,7 +118,11 @@ no matter how clean the dedup looks.
 
 **Reason.** Common-ip exists so features compose across controllers, not so
 that code is written once. Every block in common-ip today met the rule at
-extraction; every block still rock-side (init sequencer, mode register,
-refresh personalities, page policy, power-down) is there because it has one
-customer, and its extraction is a later campaign's decision, made when the
-second customer exists.
+extraction, and the blocks that joined since meet it too: the DDR2 / LPDDR2
+init sequencer, mode register and refresh controller (customers pumice and
+granite), the page policy (every controller on `mc_scheduler_plane`), the
+DDR3 init sequencer, mode register, refresh controller and training blocks
+(gabbro and scoria), and the record store (pumice and granite). What is still rock-side (andesite's
+DDR4 / LPDDR4 init, mode register, refresh, ZQ, page policy, power-down and
+training blocks) is there because it has one customer; its extraction waits
+for the second (diorite).

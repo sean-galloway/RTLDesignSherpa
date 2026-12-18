@@ -1,0 +1,9 @@
+config,scenario,family,burst_len,txn_count,gap,id_mode,ok,mismatched,bytes_moved,clk_mhz,wr_cycles,wr_util,wr_bw_mb_s,rd_cycles,rd_util,rd_bw_mb_s,rd_avg_latency_cyc,rd_hist_total,rd_hist_gap,threads,notes,rd_lat_mean,rd_lat_min,rd_lat_max
+defaults,incremental_bl8,incremental,8,32000,0,0,1,0,2048000,75.0,542907,0.0093,282.92,542907,0.0093,282.92,261.34,32000,0,1,"concurrent 1w+1r of 4w+4r built, region 0x200000",246.40,28,620
+defaults,row_major_bl8,row_major,8,32000,0,0,1,0,2048000,75.0,541174,0.0093,283.83,541174,0.0093,283.83,254.03,32000,0,1,"concurrent 1w+1r of 4w+4r built, region 0x800",238.87,28,356
+defaults,col_major_bl8,col_major,8,32000,0,0,1,0,2048000,75.0,872719,0.0093,176.00,872719,0.0093,176.00,546.82,32000,0,1,"concurrent 1w+1r of 4w+4r built, region 0x4000000",400.33,28,533
+defaults,col_major_interleaved_bl8,col_major_interleaved,8,32000,0,0,1,0,2048000,75.0,549043,0.0093,279.76,549043,0.0093,279.76,256.12,32000,0,1,"concurrent 1w+1r of 4w+4r built, region 0x4000000",245.57,28,383
+open_page,incremental_bl8,incremental,8,32000,0,0,1,0,2048000,75.0,542851,0.0093,282.95,542851,0.0093,282.95,261.43,32000,0,1,"concurrent 1w+1r of 4w+4r built, region 0x200000",246.35,28,620
+open_page,row_major_bl8,row_major,8,32000,0,0,1,0,2048000,75.0,541183,0.0093,283.82,541183,0.0093,283.82,254.04,32000,0,1,"concurrent 1w+1r of 4w+4r built, region 0x800",238.88,28,356
+open_page,col_major_bl8,col_major,8,32000,0,0,1,0,2048000,75.0,872678,0.0093,176.01,872678,0.0093,176.01,546.79,32000,0,1,"concurrent 1w+1r of 4w+4r built, region 0x4000000",400.29,28,533
+open_page,col_major_interleaved_bl8,col_major_interleaved,8,32000,0,0,1,0,2048000,75.0,549162,0.0093,279.70,549162,0.0093,279.70,256.06,32000,0,1,"concurrent 1w+1r of 4w+4r built, region 0x4000000",245.68,28,420

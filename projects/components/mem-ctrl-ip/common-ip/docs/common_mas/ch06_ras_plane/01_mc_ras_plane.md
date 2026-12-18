@@ -25,7 +25,7 @@
 
 `mc_ras_plane` is the Reliability/Availability/Serviceability transform plane on the two memory-data seams: write-data forward and read-return backward (`macro/mc_ras_plane.sv:8-9`). The common-ip extraction intentionally leaves it a skeleton; the only binding decisions are the module boundary, the transform-pair placement, the `HAS_ECC` parameter intent, and a reserved CSR surface. The architecture context is in the family HAS ([`common_has`](../../common_has/common_has_index.md)); this chapter does not restate it.
 
-The plane is not yet instantiated into any controller, research or product ([`mc_ras_plane_knobs.md`](../../mc_ras_plane_knobs.md)).
+The plane is not yet instantiated into any controller, research or product ([`mc_ras_plane_knobs.md`](../../mc_ras_plane_knobs.md)); the granite and gabbro core headers state it (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:20`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:24`), and no pumice, scoria or andesite core builds it.
 
 ### Figure 6.1: `mc_ras_plane`
 
@@ -50,6 +50,13 @@ The plane is not yet instantiated into any controller, research or product ([`mc
 | `ECC_CODE_WIDTH` | `8` | Reserved knob for ECC code-word width | `macro/mc_ras_plane.sv:26` |
 
 ## Ports
+
+### Clock and reset
+
+| Port | Direction | Width | Description | RTL |
+|---|---|---|---|---|
+| `clk` | input | 1 | Plane clock; unused by the passthrough branches | `macro/mc_ras_plane.sv:28` |
+| `rst_n` | input | 1 | Active-low reset; unused by the passthrough branches | `macro/mc_ras_plane.sv:29` |
 
 ### Write-data forward seam (upstream → downstream)
 

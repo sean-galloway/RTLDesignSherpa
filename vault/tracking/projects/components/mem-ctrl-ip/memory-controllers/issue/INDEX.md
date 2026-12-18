@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-024** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-026** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 7 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 9 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 16 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -25,6 +25,10 @@ exactly one state by construction rather than by discipline.
 
 - **ISSUE-023** -- maintenance has no drain of its own; refresh not held off during ZQ /
   DQ calibration (LPDDR2). [open/ISSUE-023.md](open/ISSUE-023.md).
+- **ISSUE-024** -- record store: loaded read latency about 3x the FIFO store's at the same
+  bandwidth (unloaded floor +4 cycles). [open/ISSUE-024.md](open/ISSUE-024.md).
+- **ISSUE-025** -- `windows` mixed_bl8: pumice reads 418 MB/s, granite 579, same record
+  store, deterministic. [open/ISSUE-025.md](open/ISSUE-025.md).
 - **ISSUE-021** -- `mc_bank_head_records` exceeds slang's 4,000 unroll limit (`f_therm`); head records
   are the record store's largest ASAP7 block. [open/ISSUE-021.md](open/ISSUE-021.md).
 - **ISSUE-020** -- DIR_ADAPT: the write-drain term of `w_adapt_go` can undo a starvation turn the next

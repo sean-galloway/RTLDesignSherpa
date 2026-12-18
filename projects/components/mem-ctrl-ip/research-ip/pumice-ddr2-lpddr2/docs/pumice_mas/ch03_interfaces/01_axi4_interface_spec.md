@@ -24,135 +24,163 @@
 # AXI4 Slave Protocol
 
 > This chapter is the **wire-level contract** of the controller's host AXI4
-> slave face -- what's supported, what's relaxed, what's omitted, and the
-> timing / ordering / backpressure semantics the integrator can rely on.
+> slave face: what is supported, what is ignored, and the ordering,
+> backpressure and error behaviour an integrator can rely on.
 >
-> The interface is implemented by `mc_axi4_plane` (section 2.1): a pair of
-> AMBA burst splitters feed the dumb `mc_wr_intake` / `mc_rd_intake`
-> blocks (each wrapping `axi4_slave_wr` / `axi4_slave_rd`), which push into the
-> write / read CAMs.
+> Since memory-controllers MC-043 (package 5, 2026-12-10) the interface is
+> implemented by the record store's host plane, `mc_axi4_rec_plane`
+> (common-ip). Its write intake `mc_rec_wr_intake` and read intake
+> `mc_rec_rd_intake` each wrap an `axi4_slave_wr` / `axi4_slave_rd` skid, cut
+> each AW / AR into **records** (one per page chunk, `mc_rec_page_split`), map
+> their addresses and push them into the write and read record CAMs. There is
+> no burst splitter, no chopper, no snarf, no read or write combining and no
+> narrow pack; `pumice_core` stops elaboration with `$error` if a parameter
+> asks for one ([§6.1](../ch06_configuration/01_build_config.md)).
 
 ---
 
 ## Compliance Profile
 
-| Aspect                          | Support level                                              |
-|---------------------------------|------------------------------------------------------------|
-| AXI4 (ARM IHI 0022) signal set  | Full AW/W/B/AR/R                                            |
-| AXI4-Lite                       | Not supported (use the register cpuif for control)         |
-| AXI4-Stream                     | Not applicable                                              |
-| AXI5                            | Not supported                                              |
+| Aspect | Support level |
+|---|---|
+| AXI4 (ARM IHI 0022) signal set | Full AW / W / B / AR / R |
+| Burst types | INCR. FIXED and WRAP are answered with SLVERR |
+| Transfer size | Full data width only (`AxSIZE` is ignored) |
+| AXI4-Lite, AXI4-Stream, AXI5 | Not supported (control is the register cpuif) |
+
+: Table 3.1.1: Compliance profile
 
 ## Data Width
 
-The core's AXI data width is the **DFI word**: `DW = DRAM_BEAT_WIDTH * DFI_RATE`
-(128 by default). One AXI beat == one DFI word == `DFI_RATE` DRAM beats. If the
-SoC master runs a different width, wrap the core in `pumice_top_geared`, which
-inserts the formally-verified `axi4_dwidth_converter_wr/_rd` between a
-host-width AXI slave and the fixed-`DW` core (`HOST_AXI_DATA_WIDTH == DW` is a
-bit-identical generate bypass). See `docs/AXI_DRAM_GEARING_SCOPE.md`.
+The core's AXI data width is the DFI word, `DW = DRAM_BEAT_WIDTH * DFI_RATE`
+(128 at the `pumice_top` defaults, 64 on the board: a 32-bit beat at
+`DFI_RATE` 2). One AXI beat is one DFI word, and one DRAM burst is
+`BURST_WORDS = BL_PUMICE / DFI_RATE` AXI beats (at least 1), where
+`BL_PUMICE = DRAM_BL / (DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH)`. At the defaults
+a DRAM burst is four AXI beats; on the board (BL4 on a x16 device, 32-bit
+beat) it is one.
 
-**Hard width rule (compile-enforced).** `HOST_AXI_DATA_WIDTH : DW` **MUST** be an
-exact power-of-two ratio (`AXI:DFI = G:1` or `1:G`, `G ∈ {1,2,4,8,…}`). An
-`initial assert … $fatal` in `pumice_top_geared` **fails elaboration / Vivado
-synthesis** on any other pairing — a bad width choice is a compile error, not a
-silent broken build. This mirrors LiteDRAM exactly (AXI frontend 1:1 with its
-native port; all width change via a power-of-two stride converter). Because the
-DFI word is the atomic memory-side transfer, an AXI beat must be a whole
-power-of-two number of DFI words. `HOST_AXI_DATA_WIDTH` and `DW` are the **only**
-compile-time width parameters; **gear ratio and burst length are runtime CSRs**
-(`gear_ratio`, `bl`), built for max and selected at runtime — a wrong value is
-bad config programming, never a parameter/synthesis mismatch.
+A host at another width wraps the core in `pumice_top_geared`, which places
+the formally verified `axi4_dwidth_converter_wr` / `_rd` between a
+`HOST_AXI_DATA_WIDTH` slave and the `DW` core. `HOST_AXI_DATA_WIDTH == DW` is a
+generate bypass, bit-identical to bare `pumice_top`; the board build is that
+case (64 to 64).
 
-## Burst Splitting
+**Hard width rule (elaboration-enforced).** `HOST_AXI_DATA_WIDTH : DW` must be
+an exact power-of-two ratio. An `initial assert ... $fatal` in
+`pumice_top_geared` fails elaboration and synthesis on any other pairing. The gear
+ratio is the build's (`DFI_RATE`; `DFI_PHASE.gear_ratio` reports it,
+read-only) and the burst length is a runtime CSR (`DFI_PHASE.bl`).
 
-Each host burst is split at DRAM-burst-byte boundaries by
-`axi_master_wr_splitter` / `axi_master_rd_splitter`
-(`ALIGN_MASK = BL*(DRAM_BEAT_WIDTH/8) - 1`), so every command handed to an
-intake is exactly one DRAM burst. This is how an arbitrary AXI `awlen`/`arlen`
-maps onto the fixed DRAM burst length.
+## Transfer Rules
 
-## Supported Features
+- **INCR, any length.** Every `AxLEN` is legal, 0 included. The intake cuts a
+  transfer into one record per page chunk it touches (the span over which the
+  address map's bank and row are constant, set by `ADDR_MAP.bank_lsb`), and
+  further at `REC_MAX_BURSTS` DRAM bursts. A record issues its DRAM bursts in
+  column order.
+- **Partial bursts.** A transfer need not start or end on a DRAM-burst
+  boundary. The record carries the first and last requested beat; the write
+  store pads the rest of the burst with zero strobes, and the read return drops
+  the beats nobody asked for.
+- **Sub-beat start addresses** align down to the beat; on writes `WSTRB`
+  carries the bytes.
+- **Full-width only.** `AxSIZE` is not read. A narrow transfer is treated as
+  full width, so the host must issue full-width INCR (`NARROW_EN` = 0 is
+  enforced).
+- **Ignored fields.** `AxLOCK` (no exclusive access), `AxCACHE`, `AxPROT`,
+  `AxREGION`. `AxQOS` is carried into the records but the BANK_PICK pick core
+  does not use it.
+- **User signals.** `awuser`, `wuser` and `aruser` are accepted and dropped;
+  `buser` and `ruser` are driven 0.
 
-- INCR burst type (mandatory)
-- Arbitrary INCR burst length (split into DRAM-burst commands as above)
-- ID-carried requests; per-ID in-order completion (AXI4 mandate)
-- Cross-ID reordering at the DRAM plane, with AXI response ordering honored at
-  the response side (per HAS 3.1)
-- `awqos`/`arqos`/`awregion`/`arregion` carried through the splitters (observed,
-  not yet used for scheduler priority)
-- Single-bit `awuser`/`aruser`/`wuser` ports carried through the front-end
-  (echoed on B/R `buser`/`ruser`)
+## Backpressure
 
-## Unsupported / Ignored
+| Channel | `ready` drops when |
+|---|---|
+| AW | The skid is full: the split stage holds the skid head until the AW's last record is pushed, and a record waits for a free write-CAM record (`NUM_ENTRIES`) |
+| W | W beats are taken only once their AW has pushed its first record; then the circular write-data pool (`N_SRAM_SLOTS` burst slots) must have room |
+| AR | The skid is full: the split stage holds the skid head until the AR's last record is pushed, and a record waits for a free read-CAM record (`NUM_ENTRIES`) |
+| B | Standard `bready` handshake |
+| R | Standard `rready` handshake; the return FIFO holds the data |
 
-- AXI4 exclusive accesses (`awlock`, `arlock` observed but ignored; treated as
-  normal accesses)
-- AXI4 cache-coherent behavior (`awcache`/`arcache` observed, no behavior)
-- FIXED / WRAP burst types are not a design target; the front-end is built for
-  INCR traffic
+: Table 3.1.2: Backpressure sources
 
-## Backpressure Semantics
-
-The slave asserts backpressure via the standard AXI handshake. Backpressure
-originates in the intake FIFOs and CAM fill:
-
-| Channel | Backpressure reason                                                            |
-|---------|--------------------------------------------------------------------------------|
-| AW      | AW-meta FIFO full in `mc_wr_intake`, or `mc_wr_data_cam` has no free slot |
-| W       | Write-data FIFO / write-data SRAM full in the write path                        |
-| AR      | `mc_rd_cmd_cam` has no free slot                                            |
-| B       | Standard `bready` handshake                                                     |
-| R       | Standard `rready` handshake; the drain mover in `mc_rd_cmd_cam` stalls until `rready` |
-
-Total in-flight depth per direction is set by `NUM_ENTRIES` (CAM depth) with
-`N_SRAM_SLOTS` burst-data SRAM slots per CAM.
+The skids are `axi4_slave_wr` (AW 2, W 4, B 2) and `axi4_slave_rd` (AR 2, R 4).
+A read takes its read-return entries when the pick core issues its bursts,
+not at AR, so the number of read bursts in flight between issue and R is
+bounded by `RD_RET_DEPTH`, separately from the record count.
 
 ## Response Ordering
 
-1. **Per-ID in-order** -- always enforced. Two accesses with the same ID
-   complete in issue order.
-2. **Cross-ID** -- reordering is allowed at the DRAM plane (the scheduler picks
-   by bank/row/age), but the CAMs drain and the intakes emit responses so that
-   the AXI-visible ordering rules hold.
-
-## Read-Your-Write Forwarding (snarf)
-
-`mc_rd_intake` probes `mc_wr_data_cam` before a read is scheduled. On a
-hit against an unscheduled write with the same id and same burst length, the
-read is streamed straight from the write CAM's SRAM (the **snarf mover**) with
-no DRAM round-trip. On a miss the read goes through the normal DRAM path.
+- **B.** One B per AW, in AW order, released once the AW's last record has
+  drained to the DRAM. Because the release queue is in AW order, Bs of
+  different ids do not overtake each other either.
+- **R.** The read return is a FIFO in issue order. The read CAM's same-id
+  issue gate keeps reads of one id in AR order, so R is in AR order per id,
+  each burst's beats in order, and RLAST on the AR's last beat. Reads of
+  **different ids may interleave on R** at DRAM-burst granularity (AXI4-legal).
+  A reader that assumes AR-order, uninterleaved R across ids is wrong.
+- **Writes and reads** are not ordered against each other: a read issued after
+  a write to the same address can be scheduled before it. A host that needs
+  read-after-write must wait for the B.
 
 ## Timing Contract
 
-| Path                                       | Behavior                                          |
-|--------------------------------------------|---------------------------------------------------|
-| `awvalid` -> `awready`                      | <= 1 cycle when the AW-meta FIFO has space         |
-| `awready` accept -> CAM push                | 1 cycle                                            |
-| CAM push -> DRAM issue                      | scheduler / refresh dependent (typically 0 to ~256 cycles) |
-| Last W beat -> B response                   | commit + write-recovery window + scheduler backlog  |
-| `arvalid` -> first R beat                   | DRAM access latency (typically 30-100 ns) + bus rounding, or ~0 on a snarf hit |
-| Successive R beats (same burst)            | 1 per `aclk` cycle (sustained streaming)           |
+| Path | Behaviour |
+|---|---|
+| `awvalid` to `awready` | One cycle when the skid has room |
+| AW accept to first record in the CAM | Through the skid and the split stage, one record per cycle |
+| Record to DRAM issue | Scheduler dependent (bank state, direction, refresh) |
+| Last W beat to B | After the AW's last record drains (write data reaches the DFI), and after every earlier AW's B |
+| `arvalid` to first R beat | DRAM access latency plus the DFI round trip (`t_rddata_en` and the PHY) |
+| Successive R beats of one burst | One per `aclk` while `rready` is high |
 
-The slave does not embed an AXI register slice. If a target needs one for
-closure, add an external `axi_register_slice` from the AMBA library, or use
-`pumice_top_geared` (whose dwidth converters register the boundary).
+: Table 3.1.3: Timing contract
+
+`PERF_RD_LAT_SUM / PERF_RD_LAT_CNT` measures the mean AR-to-first-R latency on
+a `PUMICE_PERF_CNT` build ([§4.2](../ch04_apb_config/02_csr_map.md)).
 
 ## Error Responses
 
-| Condition                                              | Response       | Notes                               |
-|--------------------------------------------------------|----------------|-------------------------------------|
-| Traffic before `init_done_o`                           | held / SLVERR  | Poll `STATUS.init_done` (or the `init_done_o` pin) before issuing traffic |
-| DFI read return flagged bad by the aligner             | `SLVERR`       | Propagated on the affected R beats  |
+| Condition | Response |
+|---|---|
+| FIXED or WRAP write | SLVERR on B, once the AW's W beats are drained (and dropped) and every earlier AW has had its B |
+| FIXED or WRAP read | `len+1` SLVERR beats with RLAST, after every earlier read has finished |
+| Any INCR transfer | OKAY. The DFI read aligner returns OKAY on every beat; there is no read-data error path |
 
-DECERR is never returned -- the address space is monolithic.
+: Table 3.1.4: Error responses
+
+DECERR is never returned; the address space is monolithic.
+
+**Traffic before init.** The AXI side does not stall until `init_done`:
+records are accepted at reset and wait in the record store. The pick core's
+demand path is gated by `init_done` on every build (`w_dmd_en = init_done_i`,
+`common-ip/rtl/fub/mc_cmd_arb_bank.sv:1823-1824`; memory-controllers BUG-016,
+fixed 2026-12-17, before which a `RESTART_QUIESCE` = 0 build let demand
+commands fire between init commands), so traffic issued before
+`STATUS.init_done` (or the `init_done_o` port) completes after it
+(`dv/tests/top/test_pumice_init_demand_gate.py`). Software must still stop
+traffic, and let every row close, before a `CTRL.init_force_restart` unless
+the build has `RESTART_QUIESCE` and `CTRL.restart_quiesce_en` is set: a
+non-quiescing restart with a row open loses writes (memory-controllers
+BUG-018, open; [§5.1](../ch05_programming/01_initialization.md)).
+
+## Other Ports on the Same Face
+
+| Port | Purpose |
+|---|---|
+| `init_done_o` | Same signal as `STATUS.init_done` |
+| `m_axil_mon_*` (AW / W / B of an AXI-Lite master, 64-bit data) | Ocelus packet writer on a `HAS_MON` build; idle otherwise |
+| `mon_irq_o` | One pulse per Ocelus error record landed (`HAS_MON`) |
+
+: Table 3.1.5: Other host-side ports
 
 ## Open Questions / Future Work
 
-- **QoS-driven priority.** `awqos`/`arqos` are carried but not yet consumed by
-  `mc_cmd_arb_frfcfs`. A future revision would fold them into the pick.
-- **Wider USER signals.** The front-end carries single-bit user today; wider
-  sideband would need a `USER_WIDTH` parameter threaded through the intakes and
-  CAMs.
-- **AXI register-slice option.** Currently external / via the geared wrapper; a
-  build-time embed could be added for very-high-frequency targets.
+- **Narrow transfers.** The record store does not support them; a narrow host
+  must sit behind a width converter that issues full-width INCR.
+- **QoS.** `AxQOS` reaches the records but not the pick.
+- **Wider USER.** User signals are single-bit and dropped.
+- **Read-data errors.** The aligner has no error input; a PHY-side error would
+  need a DFI error path.

@@ -28,7 +28,7 @@
 | Document | mem-ctrl-ip Family — Overarching Hardware Architecture Specification |
 | Version | 0.3 |
 | Date | 2026-10-20 |
-| Status | Partner-review draft — the Micro Architect reads and comments before scoria/andesite books are moved to this stack |
+| Status | Review draft — the Micro Architect reads and comments before scoria/andesite books are moved to this stack |
 | Owner | mem-ctrl-ip family (common-ip/docs/) |
 | Audience | Anyone building, porting, or productizing a family memory controller |
 | Binding force | Family level: controller books reference this; they never restate it |
@@ -37,9 +37,9 @@
 
 | Version | Date | Change |
 |---|---|---|
-| 0.1 | 2026-10-10 | First edition. The Phase-2 common-IP campaign (2026-10-09 → 2026-10-10) extracted the shared package, eight planes, and seventeen FUBs into common-ip; this book records the architecture those blocks implement — the partner's planeed-stack vision — as the family's binding contract. Doctrines added by the campaign are Chapter 4; the original five doctrines remain in [02_family_doctrine.md](../../02_family_doctrine.md) and are not restated. |
+| 0.1 | 2026-10-10 | First edition. The Phase-2 common-IP campaign (2026-10-09 → 2026-10-10) extracted the shared package, eight planes, and seventeen FUBs into common-ip; this book records the architecture those blocks implement — the Micro Architect's plane-stack vision — as the family's binding contract. Doctrines added by the campaign are Chapter 4; the original five doctrines remain in [02_family_doctrine.md](../../02_family_doctrine.md) and are not restated. |
 | 0.2 | 2026-10-20 | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |
-| 0.3 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. Updated 2026-12-05 at the same revision: the front matter gains a list of abbreviations, and the Micro Architect is named as such. |
+| 0.3 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. Updated 2026-12-05 at the same revision: the front matter gains a list of abbreviations, and the Micro Architect is named as such. Updated 2026-12-17 at the same revision: every chapter brought into line with the RTL at bf0cfbf27: the record store (`mc_axi4_rec_plane`) on pumice and granite, the per-bank FIFO store on gabbro, BANK_PICK as the family core, the three R contracts, the DDR3 blocks in common-ip, the current block inventory; Figure 2.1 redrawn from the record store. |
 
 ## Related documents
 
@@ -49,7 +49,10 @@
 | [02_family_doctrine.md](../../02_family_doctrine.md) | the original five doctrines; Chapter 4 adds to them, never replaces them |
 | [01_mem_ctrl_pkg.md](../../01_mem_ctrl_pkg.md) | the shared package design (memtype enum, shared types) |
 | [03_dfi_boundary_lineage.md](../../03_dfi_boundary_lineage.md) | the DFI 2.1 → 3.1 → 4.0 boundary story this book's Chapter 3 summarizes |
+| [mc_record_store.md](../../mc_record_store.md) | the record store design (MC-043; MC-048, MC-049) |
+| [mc_agg_cam.md](../../mc_agg_cam.md) | the aggregation CAM design (MC-044) |
 | Rock HAS/MAS books (pumice, scoria, andesite) | per-rock instantiations of this architecture; deltas recorded there, not here |
+| Product configurations (`product-ip/<product>/config/product_config.md`) | granite, gabbro, diorite: the chosen configuration of each product |
 
 ## Abbreviations
 
@@ -60,6 +63,7 @@
 | AR / AW | AXI read-address / write-address channel |
 | AXI / AXI4 / AXI5 | ARM AMBA Advanced eXtensible Interface (version 4 / 5) |
 | AxLEN | AXI burst length field (AWLEN / ARLEN): beats per burst minus one |
+| B / R / W | AXI write-response / read-data / write-data channel |
 | BL / BL4 / BL8 / BL16 | DRAM burst length (data beats per column command, set in MR0); not AxLEN |
 | CA | Command/address bus (LPDDR2 and later, multiplexed) |
 | CAM | Content-addressable memory: a store searched by key in one clock |
@@ -76,6 +80,7 @@
 | ECC | Error-correcting code |
 | FGR | Fine-granularity refresh (DDR4) |
 | FIFO | First-in, first-out queue |
+| FPGA | Field-programmable gate array |
 | FR-FCFS | First-ready, first-come-first-served: row hits first, then age |
 | FUB | Functional unit block: one leaf module of the controller |
 | HAS | Hardware Architecture Specification |
@@ -93,6 +98,8 @@
 | MRR / MRW | LPDDR mode register read / write |
 | ODT | On-die termination |
 | PHY | Physical layer: the I/O block that drives the DRAM pins |
+| PRE | Precharge command: closes a bank's open row |
+| QoS | AXI quality-of-service field (AWQOS / ARQOS) |
 | RAM / ROM / SRAM | Random-access / read-only / static random-access memory |
 | RAS | Reliability, availability and serviceability; also DRAM row address strobe |
 | REF / REFab / REFpb / REFPB | Refresh command; all-bank / per-bank refresh |
