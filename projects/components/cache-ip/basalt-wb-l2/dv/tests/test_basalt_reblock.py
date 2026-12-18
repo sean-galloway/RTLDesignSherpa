@@ -11,7 +11,9 @@ The end-point trials (the `ep` cells) race Device reads against a write
 waiting on the read slot; the walk trials (the `walk` cells) race reads that
 evict dirty lines against a walking write waiting for a victim entry (no
 read takes one while it waits: vlost 0, and its victim waits stay within
-RB_WALK_MAX_VROUNDS). The G1 trials (the `g1` cells) wake a walk without a
+RB_WALK_MAX_VROUNDS). The rswalk trials (the `rswalk` cells) are the walk
+trials with the read slot walking (a Device read): the same checks hold
+through its victim claim. The G1 trials (the `g1` cells) wake a walk without a
 claim and a younger claimed write in the same cycle: the pick must not pass
 over the walk (g1pass 0, every cell), and the trial must build the race
 (g1walk > 0). All kinds check the sticky wake every cycle: a write slot
@@ -116,6 +118,13 @@ async def cocotb_test_basalt_reblock_walkw(dut):
 
 
 @cocotb.test(timeout_time=400, timeout_unit="ms")
+async def cocotb_test_basalt_reblock_rswalk(dut):
+    tb = BasaltReblockTB(dut)
+    await tb.setup_clocks_and_reset()
+    _check_walk(tb, await tb.run_walk(walker_kind='read'))
+
+
+@cocotb.test(timeout_time=400, timeout_unit="ms")
 async def cocotb_test_basalt_reblock_g1(dut):
     tb = BasaltReblockTB(dut)
     await tb.setup_clocks_and_reset()
@@ -137,12 +146,13 @@ async def cocotb_test_basalt_reblock_ep(dut):
 
 # (kind, mshr, mem_delay, wr_slots, test_level); kind 'set' is the set race,
 # 'ep' the read-slot race, 'walk' / 'walkw' a walking write's victim race
-# against reads / younger writes, 'g1' a walking write's pick against a
-# younger write's claim
+# against reads / younger writes, 'rswalk' the read slot's walk (a Device
+# read) against reads, 'g1' a walking write's pick against a younger
+# write's claim
 def generate_params():
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
     gate = [('set', 4, 16, 2, 'gate'), ('ep', 4, 16, 2, 'gate'), ('walk', 4, 16, 2, 'gate'),
-            ('walkw', 4, 16, 2, 'gate'), ('g1', 4, 16, 3, 'gate')]
+            ('walkw', 4, 16, 2, 'gate'), ('g1', 4, 16, 3, 'gate'), ('rswalk', 4, 16, 2, 'gate')]
     if reg_level == 'GATE':
         return gate
     func = gate + [('set', 8, 16, 2, 'func'), ('ep', 8, 4, 2, 'func'),

@@ -73,7 +73,7 @@ from cocotb.triggers import RisingEdge
 
 from .basalt_top_tb import BasaltTopTB, LINE, INCR, CACHE_WB
 
-K_RT, K_WS = 0, 1
+K_RT, K_WS, K_RS = 0, 1, 2
 A_WAIT, A_ALLOC, A_TAKE_EP = 1, 3, 5
 W_WALK = 2
 
@@ -115,6 +115,7 @@ class BasaltReblockTB(BasaltTopTB):
         self.rt_woken = 0          # read-table entries likewise (basalt_rtab r_wt / elig)
         self.rt_woke_lost = 0
         self.walking = False       # a walk trial's write is in flight
+        self.rs_walking = False    # the walk is the read slot's (a Device read)
         self.w_vwait = False       # the walk waits for a free victim entry
         self.vrounds = 0
         self.vlost = 0
@@ -180,12 +181,15 @@ class BasaltReblockTB(BasaltTopTB):
                     self.g1walk += 1
             if self.walking and int(c.r_lk_c.value):
                 kind, act = int(c.r_lk_kind.value), int(c.w_act.value)
-                if kind == K_WS and int(c.w_lk_ws_walk.value):
+                walk_lk = (kind == K_RS) if self.rs_walking else \
+                    (kind == K_WS and int(c.w_lk_ws_walk.value))
+                if walk_lk:
                     self.w_vwait = act == A_WAIT and bool(int(c.w_why_vic.value))
                     self.vrounds += int(self.w_vwait)
                 elif kind == K_WS and self.w_vwait:
                     self.yv[act] = self.yv.get(act, 0) + 1
-                if kind in (K_RT, K_WS) and not (kind == K_WS and int(c.w_lk_ws_walk.value)) \
+                if kind in (K_RT, K_WS) and not (kind == K_WS and int(c.w_lk_ws_walk.value)
+                                                 and not self.rs_walking) \
                         and self.w_vwait and (
                         (act == A_ALLOC and int(c.w_vdirty.value)) or act == A_TAKE_EP):
                     self.vlost += 1
@@ -267,10 +271,11 @@ class BasaltReblockTB(BasaltTopTB):
         await self._readback()
         return not self.errors and self.mismatches == 0
 
-    async def run_walk(self, racer: str = 'read') -> bool:
-        """Walk trials: an end-point write walks dirty lines while reads
-        (racer 'read') or younger writes (racer 'write') evicting dirty
-        lines race it for the victim entries."""
+    async def run_walk(self, racer: str = 'read', walker_kind: str = 'write') -> bool:
+        """Walk trials: an end-point write (walker_kind 'write') or an
+        end-point read (walker_kind 'read': the read slot's walk) walks
+        dirty lines while reads (racer 'read') or younger writes (racer
+        'write') evicting dirty lines race it for the victim entries."""
         while not int(self.dut.u_ctrl.r_init_done.value):
             await RisingEdge(self.dut.aclk)
         shape = lambda a: ('line', a, 7, 3, INCR, CACHE_WB)  # noqa: E731
@@ -304,11 +309,15 @@ class BasaltReblockTB(BasaltTopTB):
             async def walker(base=base, delay=delay):
                 await self.wait_clocks('aclk', delay)
                 self.walking, self.w_vwait, self.vrounds, self.vlost = True, False, 0, 0
+                self.rs_walking = walker_kind == 'read'
                 t0 = self.now
-                await self._write(1, shape=('dev', base, 8 * RB_WALK_LINES - 1, 3, INCR, 0x0),
-                                  strb=0xFF)
+                dev = ('dev', base, 8 * RB_WALK_LINES - 1, 3, INCR, 0x0)
+                if self.rs_walking:
+                    await self._read(0, shape=dev)
+                else:
+                    await self._write(1, shape=dev, strb=0xFF)
                 self.walks.append((delay, self.vrounds, self.vlost, self.now - t0))
-                self.walking = False
+                self.walking = self.rs_walking = False
 
             tasks = [cocotb.start_soon(reader(q)) for q in range(RB_WALK_READERS)]
             tasks.append(cocotb.start_soon(walker()))

@@ -425,6 +425,7 @@ module basalt_ctrl
     logic              r_rs_wt;
     logic              r_rs_wk;          // the sticky wake, as r_ws_wk
     logic [NB-1:0]     r_rs_wv;
+    logic              r_rs_vc;          // its wait is for a free victim entry (the claim)
 
     // busy vector
     logic [WS-1:0] w_ws_own;
@@ -594,6 +595,17 @@ module basalt_ctrl
         end
     end
     wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || r_rs_wk || |(r_rs_wv & ~w_busy));
+    // The read slot's victim claim (ISSUE-001, the read slot's walk): a walk
+    // step sent back to WAIT for a free victim entry holds it until its next
+    // verdict. No other lookup takes a victim entry meanwhile (w_rs_vblk:
+    // a read's or write's dirty ALLOC, a write walk's dirty line), and once
+    // it is a candidate the read slot takes the next pick, ahead of a
+    // claimed write slot (the read slot already passes write claims at its
+    // own verdict). Without it a lookup in flight when the entry frees takes
+    // it ahead of the walk at every round, and the read slot, and every
+    // write waiting on it, has no bound under steady read traffic. The
+    // wait after a dirty line's own copy (A_WALK_DIRTY) holds no claim.
+    wire w_rsc = (r_rs_st == R_WALK) && r_rs_wt && r_rs_vc;
 
     // an errored fill's invalidation
     logic          w_inv_vld;
@@ -638,6 +650,7 @@ module basalt_ctrl
             if (c[k]) w_pick_kind = lk_t'(k);
         end
         if (w_ws_pri) w_pick_kind = K_WS;
+        if (w_rsc && w_rs_cand) w_pick_kind = K_RS;
     end
     logic [LINE_W-1:0] w_pick_line;
     always_comb begin
@@ -890,6 +903,8 @@ module basalt_ctrl
             w_wpb_old[q] = w_wpb_vic[q]
                         && (f_ws_age(WSW'(q), r_wb) < f_ws_age(r_lk_ws, r_wb));
     wire w_ws_vblk = (r_lk_kind == K_WS) && |w_wpb_old;
+    // ... and the read slot's victim claim, against every other lookup
+    wire w_rs_vblk = w_rsc && (r_lk_kind != K_RS);
     // a read's allocation: its way always, a victim entry only when dirty
     wire [WS-1:0] w_wpb_rt  = w_wpb_set | (w_wpb_vic & {WS{w_vdirty}});
     // a read taking the read slot: a pass over the slot's range; an
@@ -919,10 +934,14 @@ module basalt_ctrl
                 if (|w_own) begin
                     w_act = A_WAIT; w_wv = w_own;
                 end else if (w_hit && w_hdirty) begin
-                    if (w_v_free && !w_ws_vblk) begin
+                    if (w_v_free && !w_ws_vblk && !w_rs_vblk) begin
                         w_act = A_WALK_DIRTY; w_wv = NB'(1) << (M + int'(w_v_idx));
-                    end else if (w_v_free) begin
+                    end else if (w_v_free && w_ws_vblk) begin
                         w_act = A_WAIT; w_wv = NB'(w_wpb_old) << B_WP;
+                    end else if (w_v_free) begin
+                        // the read slot's claim: wait for its verdict (it
+                        // takes the next pick)
+                        w_act = A_WAIT; w_wv = W_VICS;
                     end else begin
                         w_act = A_WAIT; w_wv = W_VICS; w_why_vic = 1'b1;
                     end
@@ -967,6 +986,8 @@ module basalt_ctrl
                     w_act = A_WAIT; w_wv = w_resown;
                 end else if (w_vdirty && !w_v_free) begin
                     w_act = A_WAIT; w_wv = W_VICS; w_why_vic = 1'b1;
+                end else if (w_vdirty && w_rs_vblk) begin
+                    w_act = A_WAIT; w_wv = W_VICS;
                 end else if (w_vdirty && w_ws_vblk) begin
                     w_act = A_WAIT; w_wv = NB'(w_wpb_old) << B_WP;
                 end else if ((r_lk_kind == K_RT) && |w_wpb_rt) begin
@@ -1440,6 +1461,7 @@ module basalt_ctrl
             r_rs_wt     <= 1'b0;
             r_rs_wk     <= 1'b0;
             r_rs_wv     <= '0;
+            r_rs_vc     <= 1'b0;
             r_rt_ptr    <= '0;
             r_rt_ovt    <= '0;
             r_lk_b      <= 1'b0;
@@ -1638,6 +1660,7 @@ module basalt_ctrl
                 r_rs_ent <= r_lk_e;
                 r_rs_wt  <= 1'b0;
                 r_rs_wk  <= 1'b0;
+                r_rs_vc  <= 1'b0;
                 if (w_act == A_PASS) begin
                     r_rs_lo  <= r_lk_line;
                     r_rs_hi  <= r_lk_line;
@@ -1649,6 +1672,7 @@ module basalt_ctrl
             end
             if (w_rs_b) begin
                 r_rs_wk <= 1'b0;
+                r_rs_vc <= w_why_vic;
                 if ((w_act == A_WAIT) || (w_act == A_WALK_DIRTY)) begin
                     r_rs_wt <= 1'b1;
                     r_rs_wv <= w_wv;
