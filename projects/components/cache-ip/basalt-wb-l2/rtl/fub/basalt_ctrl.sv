@@ -568,9 +568,20 @@ module basalt_ctrl
         end
     wire w_ws_cand = |w_wsq_cand;
     // G1 (ISSUE-001): a candidate write slot that was sent back to WAIT
-    // takes the pick ahead of the round robin, and the slot picked is that
-    // one (the oldest such), not an older walking slot
+    // takes the pick ahead of the round robin. The slot picked is the oldest
+    // candidate that holds a claim or walks: a walking slot is never passed
+    // over by a younger write's claim (ISSUE-001, W_WALK). Without that, a
+    // walk woken from an MSHR wait (no claim) lost every pick to younger
+    // W_LOOK slots while their claims were waking, bounded only by their
+    // rounds. Every walking slot is older than every W_LOOK slot (a younger
+    // slot is not picked while an older one is in W_LOOK), so when one is
+    // a candidate it is the slot taken, and a claimed W_LOOK slot still
+    // wins the pick over reads.
     wire w_ws_pri  = |(w_wsq_cand & w_wp);
+    logic [WS-1:0] w_ws_walk;
+    always_comb
+        for (int q = 0; q < WS; q++)
+            w_ws_walk[q] = (r_ws_st[q] == W_WALK);
     // the slot the pick takes: the oldest candidate (the slot after r_wb when
     // there is none; that value is not used)
     logic [WSW-1:0] w_ws_q;
@@ -579,7 +590,7 @@ module basalt_ctrl
         for (int i = WS - 1; i >= 0; i--) begin
             logic [WSW-1:0] qi;
             qi = (32'(r_wb) + i >= WS) ? WSW'(32'(r_wb) + i - WS) : WSW'(32'(r_wb) + i);
-            if (w_ws_pri ? (w_wsq_cand[qi] && w_wp[qi]) : w_wsq_cand[qi]) w_ws_q = qi;
+            if (w_ws_pri ? (w_wsq_cand[qi] && (w_wp[qi] || w_ws_walk[qi])) : w_wsq_cand[qi]) w_ws_q = qi;
         end
     end
     wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || r_rs_wk || |(r_rs_wv & ~w_busy));

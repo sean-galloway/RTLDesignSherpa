@@ -11,13 +11,16 @@ The end-point trials (the `ep` cells) race Device reads against a write
 waiting on the read slot; the walk trials (the `walk` cells) race reads that
 evict dirty lines against a walking write waiting for a victim entry (no
 read takes one while it waits: vlost 0, and its victim waits stay within
-RB_WALK_MAX_VROUNDS). Both kinds check the sticky wake every cycle: a
-write slot whose wait cleared stays a pick candidate until its lookup.
+RB_WALK_MAX_VROUNDS). The G1 trials (the `g1` cells) wake a walk without a
+claim and a younger claimed write in the same cycle: the pick must not pass
+over the walk (g1pass 0, every cell), and the trial must build the race
+(g1walk > 0). All kinds check the sticky wake every cycle: a write slot
+whose wait cleared stays a pick candidate until its lookup.
 
 GATE, FUNC and FULL: the formal geometry (2 KB / 2 ways: 16 sets), MSHR
 {4, 8}, VICTIM 2, write slots 2, the fast upstream profile with memory
 delay 16 (fills stay in flight long enough for the race). FULL adds memory
-delay 32 and three write slots.
+delay 32 and three write slots; the g1 cells use three write slots.
 """
 import os
 import random
@@ -61,6 +64,9 @@ def _check(tb, ok):
     assert tb.rt_woke_lost == 0, (f"basalt_reblock: {tb.rt_woke_lost} of {tb.rt_woken} woken read "
                                   f"entries went back to waiting before their lookup")
     tb.log.info(f"REBLOCK read entries: {tb.rt_woken} wakes, {tb.rt_woke_lost} lost")
+    assert tb.g1pass == 0, (f"basalt_reblock: {tb.g1pass} write picks passed over an older "
+                           f"walking candidate for a younger slot's claim (G1)")
+    tb.log.info(f"REBLOCK G1 picks of an unclaimed walk: {tb.g1walk}, passed over: {tb.g1pass}")
     tb.log.info(f"REBLOCK {len(tb.results)} writes, {waited} waited, "
                 f"max rounds {max(r[3] for r in tb.results)}, {tb.woken} wakes, "
                 f"{tb.woke_lost} lost")
@@ -87,6 +93,9 @@ def _check_walk(tb, ok):
     assert not over, (f"basalt_reblock: {len(over)} walks over {RB_WALK_MAX_VROUNDS} victim "
                       f"waits; first: {over[0]}")
     assert tb.woke_lost == 0 and tb.rt_woke_lost == 0, "basalt_reblock: a sticky wake was lost"
+    assert tb.g1pass == 0, (f"basalt_reblock: {tb.g1pass} write picks passed over an older "
+                           f"walking candidate for a younger slot's claim (G1)")
+    tb.log.info(f"REBLOCK G1 picks of an unclaimed walk: {tb.g1walk}, passed over: {tb.g1pass}")
     tb.log.info(f"REBLOCK younger-write verdicts while a walk waits (action: count): {tb.yv}")
     tb.log.info(f"REBLOCK {len(tb.walks)} walks, {waited} waited for a victim entry, "
                 f"max vrounds {max(w[1] for w in tb.walks)}")
@@ -107,6 +116,19 @@ async def cocotb_test_basalt_reblock_walkw(dut):
 
 
 @cocotb.test(timeout_time=400, timeout_unit="ms")
+async def cocotb_test_basalt_reblock_g1(dut):
+    tb = BasaltReblockTB(dut)
+    await tb.setup_clocks_and_reset()
+    ok = await tb.run_g1()
+    assert ok, f"basalt_reblock: data or handshake errors; first: {tb.errors[:3]}"
+    assert tb.woke_lost == 0 and tb.rt_woke_lost == 0, "basalt_reblock: a sticky wake was lost"
+    assert tb.g1pass == 0, (f"basalt_reblock: {tb.g1pass} write picks passed over an older "
+                           f"walking candidate for a younger slot's claim (G1)")
+    assert tb.g1walk, "basalt_reblock: no G1 pick took an unclaimed walk; the trial built no race"
+    tb.log.info(f"REBLOCK G1 picks of an unclaimed walk: {tb.g1walk}, passed over: {tb.g1pass}")
+
+
+@cocotb.test(timeout_time=400, timeout_unit="ms")
 async def cocotb_test_basalt_reblock_ep(dut):
     tb = BasaltReblockTB(dut)
     await tb.setup_clocks_and_reset()
@@ -115,11 +137,12 @@ async def cocotb_test_basalt_reblock_ep(dut):
 
 # (kind, mshr, mem_delay, wr_slots, test_level); kind 'set' is the set race,
 # 'ep' the read-slot race, 'walk' / 'walkw' a walking write's victim race
-# against reads / younger writes
+# against reads / younger writes, 'g1' a walking write's pick against a
+# younger write's claim
 def generate_params():
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
     gate = [('set', 4, 16, 2, 'gate'), ('ep', 4, 16, 2, 'gate'), ('walk', 4, 16, 2, 'gate'),
-            ('walkw', 4, 16, 2, 'gate')]
+            ('walkw', 4, 16, 2, 'gate'), ('g1', 4, 16, 3, 'gate')]
     if reg_level == 'GATE':
         return gate
     func = gate + [('set', 8, 16, 2, 'func'), ('ep', 8, 4, 2, 'func'),
@@ -128,7 +151,7 @@ def generate_params():
         return func
     return func + [('set', 4, 32, 2, 'full'), ('set', 8, 32, 3, 'full'),
                    ('ep', 4, 32, 3, 'full'), ('walk', 4, 32, 3, 'full'),
-                   ('walkw', 4, 32, 3, 'full')]
+                   ('walkw', 4, 32, 3, 'full'), ('g1', 4, 32, 3, 'full')]
 
 
 @pytest.mark.parametrize("kind, mshr, mem_delay, wr_slots, test_level", generate_params())

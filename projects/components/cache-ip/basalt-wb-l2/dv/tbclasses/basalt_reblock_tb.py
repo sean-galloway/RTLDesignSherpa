@@ -51,6 +51,20 @@ until the walk's next verdict. Per walk the probe counts
 
 vlost is 0 with the claim. Without it (before the W_WALK claim) reads take
 the freed entries ahead of the walk; the test was checked against that RTL.
+The G1 trials (run_g1) build the fourth race: two line reads reserve both
+ways of a set, an end-point write walks a line one of them fills (it waits on
+that MSHR, holding no claim), and a younger whole-line write to the set
+waits on both MSHRs, holding one. When the first fill ends both wake in the
+same cycle. Every cycle the probe checks each write pick:
+
+  g1pass   write picks that went to a slot younger than a walking candidate
+  g1walk   G1 picks (a claim forced the write kind) that took an unclaimed
+           walking slot
+
+g1pass is 0 when the slot G1 takes is the oldest claimed or walking
+candidate (ISSUE-001, W_WALK). Before that change G1 took the oldest claimed
+one and the younger write won the pick in every trial; the test was checked
+against that RTL.
 Data is checked by the shadow as in the transparency test, and every touched
 line is read back at the end.
 """
@@ -61,6 +75,7 @@ from .basalt_top_tb import BasaltTopTB, LINE, INCR, CACHE_WB
 
 K_RT, K_WS = 0, 1
 A_WAIT, A_ALLOC, A_TAKE_EP = 1, 3, 5
+W_WALK = 2
 
 RB_READERS = (2, 3)        # readers per trial, one pass each
 RB_READS = 4               # read misses per reader per trial
@@ -82,6 +97,7 @@ RB_WALK_PSETS = 6
 RB_WALK_READERS = 3
 RB_WALK_LINES = 2
 RB_WALK_MAX_VROUNDS = 2 * RB_WALK_LINES
+RB_G1_DELAYS = range(0, 32)   # the walk's start across the fills' verdicts
 
 
 class BasaltReblockTB(BasaltTopTB):
@@ -104,6 +120,8 @@ class BasaltReblockTB(BasaltTopTB):
         self.vlost = 0
         self.walks = []            # (delay, vrounds, vlost, aw_b)
         self.yv = {}               # younger-write verdicts while the walk waits, by action
+        self.g1pass = 0            # write picks that passed over an older walking candidate
+        self.g1walk = 0            # G1 picks that took an unclaimed walking slot
 
     async def setup_clocks_and_reset(self):
         await super().setup_clocks_and_reset()
@@ -147,6 +165,19 @@ class BasaltReblockTB(BasaltTopTB):
                                  f"then waits again before its lookup")
             self.rt_woken += bin(rwt & relig & ~rown & ~rt_seen).count('1')
             rt_seen = (rt_seen | (rwt & relig)) & rwt & ~rown & ~rlost
+            # G1 and walks (ISSUE-001, W_WALK): a write pick never passes
+            # over an older walking candidate for a younger slot's claim
+            if int(c.w_pick.value) and int(c.w_pick_kind.value) == K_WS:
+                cand, wp = int(c.w_wsq_cand.value), int(c.w_wp.value)
+                wb, qp = int(c.r_wb.value), int(c.w_ws_q.value)
+                walk = [int(c.r_ws_st[q].value) == W_WALK for q in range(nws)]
+                if any((cand >> q) & 1 and walk[q] and (q - wb) % nws < (qp - wb) % nws
+                       for q in range(nws)):
+                    self.g1pass += 1
+                    self.log.warning(f"cycle {self.now}: write slot {qp} picked over an "
+                                     f"older walking candidate (claims {wp:b})")
+                if int(c.w_ws_pri.value) and walk[qp] and not (wp >> qp) & 1:
+                    self.g1walk += 1
             if self.walking and int(c.r_lk_c.value):
                 kind, act = int(c.r_lk_kind.value), int(c.w_act.value)
                 if kind == K_WS and int(c.w_lk_ws_walk.value):
@@ -281,6 +312,48 @@ class BasaltReblockTB(BasaltTopTB):
 
             tasks = [cocotb.start_soon(reader(q)) for q in range(RB_WALK_READERS)]
             tasks.append(cocotb.start_soon(walker()))
+            for t in tasks:
+                await t
+            await self.wait_clocks('aclk', 60)
+        await self._readback()
+        return not self.errors and self.mismatches == 0
+
+    async def run_g1(self) -> bool:
+        """G1 trials (ISSUE-001, W_WALK): two line reads fill set S, one of
+        them a line an end-point write then walks: the walk waits on that
+        MSHR and holds no claim. A younger whole-line write to a third line
+        of S finds both ways reserved and waits on both MSHRs, holding a
+        claim. When the first fill ends both wake in the same cycle; the
+        walk must not be passed over for the younger write (g1pass)."""
+        while not int(self.dut.u_ctrl.r_init_done.value):
+            await RisingEdge(self.dut.aclk)
+        shape = lambda a: ('line', a, 7, 3, INCR, CACHE_WB)  # noqa: E731
+        s, tag = 2, 1
+        for delay in RB_G1_DELAYS:
+            a, b, y = self._line(s, tag), self._line(s, tag + 1), self._line(s, tag + 2)
+            tag += 3
+
+            async def fill_a(a=a):
+                await self._read(1, shape=shape(a))
+
+            async def fill_b(b=b):
+                await self.wait_clocks('aclk', 1)
+                await self._read(2, shape=shape(b))
+
+            # reads reach their lookup later than writes: the walk follows
+            # the fills by delay (the sweep moves it across their verdicts).
+            # The walk is 4 beats across a's end (2 lines, an end point), so
+            # the younger write's beats, behind it on W, are all in by its
+            # first verdict (else it defers and holds no claim)
+            async def walker(a=a, delay=delay):
+                await self.wait_clocks('aclk', 6 + delay)
+                await self._write(1, shape=('dev', a + 40, 3, 3, INCR, 0x0), strb=0xFF)
+
+            async def young(y=y, delay=delay):
+                await self.wait_clocks('aclk', 7 + delay)
+                await self._write(2, shape=shape(y), strb=0xFF)
+
+            tasks = [cocotb.start_soon(t()) for t in (fill_a, fill_b, walker, young)]
             for t in tasks:
                 await t
             await self.wait_clocks('aclk', 60)
