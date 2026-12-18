@@ -379,6 +379,9 @@ async def cocotb_test_pumice_char_perf(dut):
 # =============================================================================
 # pytest side
 # =============================================================================
+_WAVES = os.environ.get("PERF_WAVES", "0") == "1"
+
+
 class _ScopedVerilator(Verilator):
     """cocotb-test's Verilator flow minus its blanket --public-flat-rw: VPI
     visibility comes from dv/tb/char_perf_public.vlt (the TB top and the host
@@ -505,5 +508,8 @@ def test_pumice_char_perf(request):
         toplevel=_TOP, module=module, testcase="cocotb_test_pumice_char_perf",
         sim_build=sim_build, extra_env=extra_env, parameters=params,
         compile_args=compile_args, compile_only=build_only,
-        waves=False, keep_files=True, timescale="1ns/1ps",
+        # PERF_WAVES=1: an FST of the run (one cell, its own --tag: a traced
+        # model is a different build); off for every sweep
+        waves=_WAVES, plus_args=(["--trace"] if _WAVES else []),
+        keep_files=True, timescale="1ns/1ps",
         make_args=["-j", str(min(16, os.cpu_count() or 1))]).run()
