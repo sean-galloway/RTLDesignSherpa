@@ -544,3 +544,69 @@ sby.
   - re-run the step-2 lemmas (a claimed write can now lose one pick to the
     read slot's claim) at the proven owner constants;
   - then the full suite.
+
+### The read slot lost its turn to claimed writes (2026-12-18, Micro Architect: RS keeps its turn)
+
+- Scoping L_RS found a second hole. A claimed write slot took the pick
+  ahead of the round robin (G1). A chain of claimed writes, each handing
+  the turn to the read slot and then taking the next pick anyway, kept a
+  read-slot walk from being picked, so ap_own_rs had no bound.
+- Sim first: new reblock cell `rsturn` (sets 3 and 9 alternated over 64
+  trials). On the old RTL the read slot lost 16 of 104 turns; probe
+  counters rs_turn / rs_turn_lost.
+- Ruling: the read slot keeps its turn.
+- RTL:
+  - b451696d7: a claimed write is not picked on the read slot's turn while
+    the read slot is a candidate.
+  - bc50dcd7f: the pick kind as one flat priority (the read slot on its
+    claim or its turn, then a claimed write, then the round robin), and
+    the read slot's wake leaves out the claim bits (it never waits on
+    one). b451696d7 alone built at basalt WNS +0.126 ns (17 levels,
+    read-table eligibility through the pick kind to the tag address); it
+    was not run on the board.
+- Sim at bc50dcd7f, FULL from clean, 0 reruns:
+  - rsturn: 88 turns, 0 lost;
+  - basalt component suite: 412 passed;
+  - Genesys2 basalt 7/7, Genesys2 ref 30/30, NexysA7 basalt 3/3.
+- Board and timing (2cfefc016,
+  projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/issue001t_2026-12-18/README.txt):
+  - basalt t5v8: WNS +0.705 ns, WHS +0.040 ns (worst path r_ws_st to
+    r_rs_st, 15 levels); 9,996 LUT / 6,348 FF.
+  - A-B-A against task007b: 0 failed rows, 0 mismatched beats. Neutral:
+    the worst seq row where both new runs are worse is +0.09%.
+  - ref SEL 6 onyxl2: WNS +0.561 ns, WHS +0.047 ns. 585 cells,
+    CRC-identical and cycle-identical to issue001r.
+
+### Step 3, part 2: L_RS, and the write bound with no assumed owner bound (2026-12-18)
+
+Notes in formal/basalt/basalt_top_bounds/basalt_top_bounds.sby (the
+2026-12-18 part 2 section).
+
+- L_RS (b_own): the read slot is busy fewer than 6778 cycles.
+  - Walk: 626 + 234 x 25.
+  - ISSUE: 18.
+  - DATA: L_R's 284.
+- The owner bounds are shared constants. b_own proves them (MSHR 626,
+  victim 206, read slot 6778, hit job 26), and P1's ap_own_* assume
+  exactly those values. b_own assumes no P1 lemma.
+- The step-2 lemmas did not hold as written for the new RTL. Fixed in the
+  harness; no RTL change:
+  - Lemma A: a claimed write can lose 2 picks to the read slot (its turn,
+    then the claim that pick's verdict may take), an unclaimed one up to
+    4. LA_N goes from 25 to 41.
+  - Lemmas C and K: a write verdict held off by the read slot's claim is
+    a victim round, paid by phi2 (which now counts the claim). RC2 goes
+    from 7 to 10.
+- Result: every write's BRESP comes within N = 3 x 1,822,546 - 2 =
+  5,467,636 cycles of its WLAST.
+  - T1 = 757,575 (W_LOOK) + 1,064,700 (W_WALK) + 267 + 4.
+  - The bound is loose. Every wait round is charged the slowest owner's
+    6778 cycles. It is a derived bound, not a latency estimate.
+- Full suite on flat af8a736b: b_own, b_comp, b_claim, b_red, b_redc,
+  b_tail and b_p1a all PASS. basalt_top: init, prove (10 groups) and
+  prove_cold (2) all PASS. Covers at the 5400 s time box: warm 26/33
+  (step 24), cold 29/33 (step 43). This matches the earlier run: the same
+  four deep covers (cp_fill_stall, cp_long_pass_hold, cp_ovt_max,
+  cp_vict_err) are reached by neither.
+- Mutants (b_own): M1, the read slot's victim claim removed, and M2, the
+  turn rule reverted. Each fails at ab_ow_swcp.

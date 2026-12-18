@@ -1225,3 +1225,31 @@ later mutants never run. End each mutant line with `; test $$? -eq 2`.
 
 Case: memory-controllers ISSUE-018 post-close note, BUG-016 formal section
 (2026-12-17).
+
+## An induction start state sits at the saturation value: give every sum headroom (2026-12-18)
+
+k-induction starts from any state the assertions allow, and a saturating
+counter at its top value is such a state. Five of the sixteen b_own runs on
+basalt's read-slot bound (ISSUE-001 step 3, L_RS) failed this way, and none
+of the five was a design behaviour:
+
+- `8-bit r + 1` wraps to 0 when `r` is at `8'hff`. A ranking lemma
+  `count + cost <= K` evaluated at the counter's width wraps the same way. The
+  first k steps then pass vacuously, and the step where the sum stops wrapping
+  fails. The trace shows a counter at 62, 1020 or 16383 and an assertion that
+  "held" until it didn't.
+- The fix is width, not a lemma. Every `w = r + inc` and every compare of a
+  sum needs at least one bit more than the widest operand. A real count that
+  can pass the saturation value (here 206 x 25 victim-wait cycles against a
+  10-bit counter) needs the counter itself widened.
+- How to read the trace: a counter in the CTI far above anything the design
+  reaches, beside an assertion that is a sum, is this trap. Check the widths
+  before adding an invariant.
+
+Also seen in the same run: `assert((v & ~W'(7)) == '0)` failed on a trace
+where `v` was 4 in every step and the guard held. Rewritten as
+`assert(v[W-1:3] == '0)`, it passed. Prefer a part-select to a cast-and-invert
+mask in a property.
+
+Case: formal/basalt/basalt_top_bounds, L_RS (ab_ow_svl, ab_ow_swcp,
+ab_ow_swc, ab_ow_swsum, ab_ow_swv, ab_ow_swk1), 2026-12-18.

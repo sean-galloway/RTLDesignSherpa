@@ -1596,6 +1596,7 @@ module basalt_ctrl (
 	reg r_rs_wt;
 	reg r_rs_wk;
 	reg [NB - 1:0] r_rs_wv;
+	reg r_rs_vc;
 	reg [WS - 1:0] w_ws_own;
 	always @(*) begin : sv2v_autoblock_1
 		reg signed [31:0] q;
@@ -1766,7 +1767,13 @@ module basalt_ctrl (
 				end
 		end
 	end
-	wire w_rs_cand = (r_rs_st == 2'd1) && ((!r_rs_wt || r_rs_wk) || |(r_rs_wv & ~w_busy));
+	function automatic [NB - 1:0] sv2v_cast_EFBBB;
+		input reg [NB - 1:0] inp;
+		sv2v_cast_EFBBB = inp;
+	endfunction
+	wire [NB - 1:0] W_NOWP = ~(sv2v_cast_EFBBB({WS {1'b1}}) << B_WP);
+	wire w_rs_cand = (r_rs_st == 2'd1) && ((!r_rs_wt || r_rs_wk) || |((r_rs_wv & ~w_busy) & W_NOWP));
+	wire w_rsc = ((r_rs_st == 2'd1) && r_rs_wt) && r_rs_vc;
 	reg w_inv_vld;
 	reg [MW - 1:0] w_inv_m;
 	function automatic signed [MW - 1:0] sv2v_cast_73DDD_signed;
@@ -1802,6 +1809,8 @@ module basalt_ctrl (
 	wire w_do_inv = w_pick_slot && w_inv_vld;
 	reg w_pick;
 	reg [1:0] w_pick_kind;
+	reg [1:0] w_rr_kind;
+	wire w_rs_first = w_rs_cand && (w_rsc || (r_lk_turn == 2'd2));
 	function automatic [1:0] sv2v_cast_2;
 		input reg [1:0] inp;
 		sv2v_cast_2 = inp;
@@ -1816,7 +1825,7 @@ module basalt_ctrl (
 			;
 		c = {w_rs_cand, w_ws_cand, w_rt_vld};
 		w_pick = (w_pick_slot && !w_inv_vld) && |c;
-		w_pick_kind = 2'd0;
+		w_rr_kind = 2'd0;
 		begin : sv2v_autoblock_15
 			reg signed [31:0] i;
 			for (i = 2; i >= 0; i = i - 1)
@@ -1824,11 +1833,10 @@ module basalt_ctrl (
 					reg signed [31:0] k;
 					k = (sv2v_cast_32_signed(r_lk_turn) + i) % 3;
 					if (c[k])
-						w_pick_kind = sv2v_cast_2(k);
+						w_rr_kind = sv2v_cast_2(k);
 				end
 		end
-		if (w_ws_pri)
-			w_pick_kind = 2'd1;
+		w_pick_kind = (w_rs_first ? 2'd2 : (w_ws_pri ? 2'd1 : w_rr_kind));
 	end
 	reg [LINE_W - 1:0] w_pick_line;
 	always @(*) begin
@@ -2068,10 +2076,6 @@ module basalt_ctrl (
 	wire w_m_free = b_m_free || w_lk_sp;
 	wire [MW - 1:0] w_m_idx = (w_lk_sp ? r_lk_sm : b_m_idx);
 	wire [VW - 1:0] w_v_idx = b_v_idx;
-	function automatic [NB - 1:0] sv2v_cast_EFBBB;
-		input reg [NB - 1:0] inp;
-		sv2v_cast_EFBBB = inp;
-	endfunction
 	wire [NB - 1:0] W_MSHRS = sv2v_cast_EFBBB({M {1'b1}});
 	wire [NB - 1:0] W_VICS = sv2v_cast_EFBBB({V {1'b1}}) << M;
 	function automatic signed [NB - 1:0] sv2v_cast_EFBBB_signed;
@@ -2102,6 +2106,7 @@ module basalt_ctrl (
 			w_wpb_old[q] = w_wpb_vic[q] && (f_ws_age(sv2v_cast_D6ED5_signed(q), r_wb) < f_ws_age(r_lk_ws, r_wb));
 	end
 	wire w_ws_vblk = (r_lk_kind == 2'd1) && |w_wpb_old;
+	wire w_rs_vblk = w_rsc && (r_lk_kind != 2'd2);
 	wire [WS - 1:0] w_wpb_rt = w_wpb_set | (w_wpb_vic & {WS {w_vdirty}});
 	wire [WS - 1:0] w_wpb_ovl = w_wpl & r_c_ovws_rt;
 	wire [WS - 1:0] w_wpb_ep = w_wpb_ovl | w_wpb_vic;
@@ -2125,13 +2130,17 @@ module basalt_ctrl (
 					w_wv = w_own;
 				end
 				else if (w_hit && w_hdirty) begin
-					if (w_v_free && !w_ws_vblk) begin
+					if ((w_v_free && !w_ws_vblk) && !w_rs_vblk) begin
 						w_act = 4'd7;
 						w_wv = sv2v_cast_EFBBB_signed(1) << (M + sv2v_cast_32_signed(w_v_idx));
 					end
-					else if (w_v_free) begin
+					else if (w_v_free && w_ws_vblk) begin
 						w_act = 4'd1;
 						w_wv = sv2v_cast_EFBBB(w_wpb_old) << B_WP;
+					end
+					else if (w_v_free) begin
+						w_act = 4'd1;
+						w_wv = W_VICS;
 					end
 					else begin
 						w_act = 4'd1;
@@ -2194,6 +2203,10 @@ module basalt_ctrl (
 					w_act = 4'd1;
 					w_wv = W_VICS;
 					w_why_vic = 1'b1;
+				end
+				else if (w_vdirty && w_rs_vblk) begin
+					w_act = 4'd1;
+					w_wv = W_VICS;
 				end
 				else if (w_vdirty && w_ws_vblk) begin
 					w_act = 4'd1;
@@ -2681,6 +2694,7 @@ module basalt_ctrl (
 			r_rs_wt <= 1'b0;
 			r_rs_wk <= 1'b0;
 			r_rs_wv <= 1'sb0;
+			r_rs_vc <= 1'b0;
 			r_rt_ptr <= 1'sb0;
 			r_rt_ovt <= 1'sb0;
 			r_lk_b <= 1'b0;
@@ -2874,13 +2888,14 @@ module basalt_ctrl (
 								r_ws_st[q] <= 3'd0;
 					endcase
 			end
-			if (r_rs_wt && |(r_rs_wv & ~w_busy))
+			if (r_rs_wt && |((r_rs_wv & ~w_busy) & W_NOWP))
 				r_rs_wk <= 1'b1;
 			if (w_rt_b && ((w_act == 4'd4) || (w_act == 4'd5))) begin
 				r_rs_st <= (w_act == 4'd4 ? 2'd2 : 2'd1);
 				r_rs_ent <= r_lk_e;
 				r_rs_wt <= 1'b0;
 				r_rs_wk <= 1'b0;
+				r_rs_vc <= 1'b0;
 				if (w_act == 4'd4) begin
 					r_rs_lo <= r_lk_line;
 					r_rs_hi <= r_lk_line;
@@ -2893,6 +2908,7 @@ module basalt_ctrl (
 			end
 			if (w_rs_b) begin
 				r_rs_wk <= 1'b0;
+				r_rs_vc <= w_why_vic;
 				if ((w_act == 4'd1) || (w_act == 4'd7)) begin
 					r_rs_wt <= 1'b1;
 					r_rs_wv <= w_wv;
