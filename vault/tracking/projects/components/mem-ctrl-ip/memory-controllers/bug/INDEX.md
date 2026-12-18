@@ -14,17 +14,21 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 6 | accepted, not started (the BUG-000 template is not counted) |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 5 | accepted, not started (the BUG-000 template is not counted) |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 14 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
-## Open
+## Active
 
 - **BUG-020** -- DIR_ADAPT starvation cannot turn the bus when the waiting direction needs a row
-  command first: row preference and hint yield follow the batch cap only (writes starved 25k cycles,
-  bound inert). [open/BUG-020.md](open/BUG-020.md).
+  command first. Fixed in sim 12-18 (starvation yields the row preference when the starved side is
+  row-only; worst write wait 25,620 -> 628 cycles at starve 128); boards and formal pending.
+  [active/BUG-020.md](active/BUG-020.md).
+
+## Open
+
 - **BUG-019** -- BANK_PICK maintenance grant does not wait for read data in flight or the
   LPDDR2 MRR spacing (LPDDR2 only). [open/BUG-019.md](open/BUG-019.md).
 - **BUG-018** -- non-quiescing runtime restart with rows open loses writes: init's PRE-all

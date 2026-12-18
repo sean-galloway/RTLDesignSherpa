@@ -81,6 +81,14 @@ RD_COL_BASE = 512                    # reads live in columns 512.., writes in 0.
 #     turned straight back to writes before any read column fired
 #     (ISSUE-020). Fixed RTL: 1 in every cell. HEAD, gate cell: 373 of 396
 #     turns. Bound: <= MAX_BOUNCES (2).
+#     2026-12-18 (memory-controllers BUG-020, the starvation row yield): the
+#     observer attributes each bounce to the exit term that turned the bus
+#     back, and only DRAIN bounces count against the bound. The other exits
+#     stay open by design (read priority's write starvation, a write column
+#     fire, the reads stalling); the yield made those 2-4 per cell at starve
+#     16. The observer also credited a read column that itself turned the bus
+#     to the turn before it, not after it: that miscount was the "1 in every
+#     cell" above. With both fixed: 0 drain bounces in every cell.
 #   * SECONDARY: max read latency <= MAX_LAT_PER_STARVE * starve. Fixed-RTL
 #     maxima: starve 16 -> 270, 32 -> 370 and 629, 48 -> 1783, 64 -> 784;
 #     the bound (1200 / 2400 / 3600 / 4800) is >= 2x every one of them.
@@ -185,8 +193,31 @@ async def cocotb_test_pumice_dir_drain(dut):
     da = arb.g_dir_adapt
     obs = {"drain_cyc": 0, "to_rd": 0, "rd_cols": 0, "wr_cols": 0, "bounce": 0}
 
+    obs["why"] = {}
+
+    def _why():
+        # the exit terms the direction next state read in the cycle before a
+        # turn back to writes: which one fired the bounce. The drain is the
+        # last resort: with no other exit term set, an armed drain is what
+        # turned the bus (r_rd_turn is NOT consulted -- the check must still
+        # see the ISSUE-020 bug, where the drain ignores it).
+        if int(arb.w_col_fire_now.value) and int(arb.w_sel_is_wr.value):
+            return "wr_col_fire"
+        rp = getattr(arb, "w_wr_starved", None)
+        if rp is not None and int(rp.value):
+            return "rp_wr_starved"
+        if not int(da.w_cur_live.value):
+            return "rd_dry"
+        if int(da.r_stalled.value):
+            return "stalled"
+        if int(da.r_starved.value):
+            return "wr_starved"
+        if int(da.r_drain.value):
+            return "drain"
+        return "other(drain=%d,rd_turn=%d)" % (int(da.r_drain.value), int(da.r_rd_turn.value))
+
     async def observer():
-        prev_dir, rd_since_turn = 1, True
+        prev_dir, rd_since_turn, why, prev_rd_fire = 1, True, "", False
         while True:
             await RisingEdge(dut.aclk)
             r_dir = int(arb.r_dir.value)
@@ -194,16 +225,22 @@ async def cocotb_test_pumice_dir_drain(dut):
             is_wr = int(arb.w_sel_is_wr.value)
             if int(da.r_drain.value):
                 obs["drain_cyc"] += 1
+            # A read column fire under the write direction turns the bus at
+            # that edge: it pays for the turn it causes, so the turn starts
+            # "read served" (the fire is sampled one cycle before r_dir moves).
+            if prev_dir == 1 and r_dir == 0:
+                obs["to_rd"] += 1
+                rd_since_turn = prev_rd_fire
             if fire:
                 obs["wr_cols" if is_wr else "rd_cols"] += 1
                 if not is_wr:
                     rd_since_turn = True
-            if prev_dir == 1 and r_dir == 0:
-                obs["to_rd"] += 1
-                rd_since_turn = False
+            prev_rd_fire = bool(fire and not is_wr)
             if prev_dir == 0 and r_dir == 1 and not rd_since_turn:
                 obs["bounce"] += 1
+                obs["why"][why] = obs["why"].get(why, 0) + 1
             prev_dir = r_dir
+            why = _why() if r_dir == 0 else ""
 
     cocotb.start_soon(observer())
     wtasks = [cocotb.start_soon(wr_worker(w)) for w in range(N_WR_WORKERS)]
@@ -229,6 +266,7 @@ async def cocotb_test_pumice_dir_drain(dut):
                round(get_sim_time("ns") / period_ns),
                obs["drain_cyc"], obs["to_rd"], obs["bounce"], obs["rd_cols"],
                obs["wr_cols"]))
+    line += " bounce_by=" + (",".join(f"{k}:{v}" for k, v in sorted(obs["why"].items())) or "-")
     dut._log.info(line)
     stats = os.environ.get("DIR_DRAIN_STATS")      # optional side file (calibration)
     if stats:
@@ -237,9 +275,11 @@ async def cocotb_test_pumice_dir_drain(dut):
     lat_bound = MAX_LAT_PER_STARVE * starve
     chk(obs["to_rd"] > 0, "vacuity: the bus never turned to reads")
     chk(obs["drain_cyc"] > 0, "vacuity: the write drain was never armed")
-    chk(obs["bounce"] <= MAX_BOUNCES,
-        f"{obs['bounce']} of {obs['to_rd']} turns to reads were turned straight back "
-        f"to writes by the drain term before a read column fired (ISSUE-020; max {MAX_BOUNCES})")
+    n_drain = obs["why"].get("drain", 0)
+    chk(n_drain <= MAX_BOUNCES,
+        f"{n_drain} of {obs['to_rd']} turns to reads were turned straight back "
+        f"to writes by the drain term before a read column fired (ISSUE-020; max {MAX_BOUNCES}; "
+        f"all bounces by cause: {obs['why']})")
     chk(mx <= lat_bound,
         f"max read latency {mx} cycles > {lat_bound} (mean {mean:.1f}): reads got "
         f"about one column per starvation window while the drain was armed")

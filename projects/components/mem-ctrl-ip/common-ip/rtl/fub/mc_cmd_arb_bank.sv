@@ -1150,6 +1150,31 @@ module mc_cmd_arb_bank
     // (constant-folded away until 2026-10-30): -0.53 ns at 100 MHz.
     logic             w_dir_batch_done;
     assign w_dir_batch_done = r_batch_done;
+    // Row yield: the holder's row commands stop going first. At the batch
+    // cap, and under DIR_ADAPT when the waiting direction is starved
+    // (r_starved, a register). The starvation turn needs a column on the
+    // waiting side; a side whose bank holds the other direction's row has
+    // only a PRE / ACT, and with the holder's row commands preferred and its
+    // short-hop hint chaining rows those never won: one writer and two
+    // readers on one bank held the writes 3,318-25,620 cycles at every
+    // SCHED_DIR_STARVE (memory-controllers BUG-020, 2026-12-17). Yielding
+    // lets the starved side's ACT open its row, its first column fires and
+    // the cross-direction fire turns the bus.
+    // Only a ROW-ONLY starved side yields: with any column request of its
+    // own (registered requests, off the select loop) the starvation turn
+    // already serves it, and yielding the holder's rows there let the
+    // waiting side's PREs close rows the holder was still streaming
+    // (granite windows mixed_bl8: 837.7 -> 684.7 MB/s with the
+    // unconditional yield, reads 568 -> 425).
+    logic             w_adapt_starved;
+    logic             w_oth_col_req;
+    logic             w_row_yield;
+    always_comb begin
+        w_oth_col_req = 1'b0;
+        for (int p = 0; p < NPAIR; p++)
+            if (r_req[p] && r_is_col[p] && (p[0] != r_dir)) w_oth_col_req = 1'b1;
+    end
+    assign w_row_yield = w_dir_batch_done || (w_adapt_starved && !w_oth_col_req);
 
     // ---- DIR_ADAPT: the adaptive switch permission (see the parameter) -----
     // w_adapt_on: the policy is live this cycle; w_adapt_go: the other
@@ -1263,7 +1288,7 @@ module mc_cmd_arb_bank
         // leaves the class empty for that cycle (no other-direction
         // fall-through), one bubble at most.
         for (int p = 0; p < NPAIR; p++)
-            w_row_pref_mask[p] = (p[0] == r_dir) != w_dir_batch_done;
+            w_row_pref_mask[p] = (p[0] == r_dir) != w_row_yield;
         w_row_pref_any = 1'b0;
         for (int p = 0; p < NPAIR; p++)
             if (r_req[p] && !r_is_col[p] && w_row_pref_mask[p]) w_row_pref_any = 1'b1;
@@ -1284,10 +1309,11 @@ module mc_cmd_arb_bank
                         && !(w_hint_is_col && r_hint_weak
                              && |(w_req_col_dir & ~(NPAIR'(1) << r_hint_pair)))
                         // the short-hop hint (PRE -> ACT -> COL on one pair)
-                        // yields at the batch cap when the other direction
+                        // yields at the batch cap, or the other direction's
+                        // starvation (w_row_yield), when the other direction
                         // is waiting; it would otherwise chain one
                         // direction's rows past the cap indefinitely
-                        && !(w_dir_batch_done && (r_hint_pair[0] == r_dir) && w_oth_req_any)
+                        && !(w_row_yield && (r_hint_pair[0] == r_dir) && w_oth_req_any)
                         // and a COLUMN hint of the direction that does not
                         // hold the register obeys the direction gate the
                         // plain column set obeys (memory-controllers MC-017,
@@ -2309,6 +2335,7 @@ module mc_cmd_arb_bank
             end
         )
         assign w_adapt_on = dir_adapt_en_i;
+        assign w_adapt_starved = dir_adapt_en_i && r_starved;
         // dir_close_excl_i (pumice TASK-063 tweak 2): the close only while
         // the owner has no column request anywhere -- blocked, not merely
         // missing in one bank while it streams hits in others
@@ -2321,6 +2348,7 @@ module mc_cmd_arb_bank
     end else begin : g_no_dir_adapt
         assign w_adapt_on = 1'b0;
         assign w_adapt_go = 1'b0;
+        assign w_adapt_starved = 1'b0;
         assign w_own_blk  = 1'b0;
         wire _unused_da = &{1'b0, dir_adapt_en_i, dir_wr_hi_i, dir_wr_lo_i, dir_idle_i,
                             dir_starve_i, dir_close_i, dir_close_excl_i, dir_t_rtw_i, dir_t_wtr_i};
