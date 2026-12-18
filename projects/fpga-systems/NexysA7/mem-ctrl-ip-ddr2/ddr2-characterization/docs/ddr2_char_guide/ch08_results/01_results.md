@@ -2,11 +2,11 @@
 
 Every number in this chapter is from the Nexys A7, not simulation. The first
 section is the current comparison of the three controllers the harness drives
-(first published 2026-11-29; granite and pumice re-measured 2026-12-17 on the
-record store). Sections 8.1-8.6 are the September 2026 characterization of
+(first published 2026-11-29; granite and pumice last re-measured 2026-12-18 on
+the record store). Sections 8.1-8.6 are the September 2026 characterization of
 pumice alone and stay as the record of what the instrument showed and how.
 
-## Current comparison: LiteDRAM, granite and pumice (2026-12-17)
+## Current comparison: LiteDRAM, granite and pumice (2026-12-18)
 
 All three controllers on the board through the same harness (4 writers + 4
 readers) and the same host program, DDR2-300 x16, BL4, DFI 1:2, every
@@ -16,31 +16,32 @@ reader. LiteDRAM's other multi-reader profiles were checked on reader 0 only
 (memory-controllers ISSUE-013).
 
 Granite and pumice run their shipped `defaults`: the FPGA SKUs, both built
-from c0d1128fd on 2026-12-17, both on the record store with the BANK_PICK
-scheduler, both meeting timing under the 0.2 ns budget (+0.027 / +0.039 ns).
+from b1a0f1b84 on 2026-12-18, both on the record store with the BANK_PICK
+scheduler and the memory-controllers BUG-020 write-starvation fix, both
+meeting timing under the 0.2 ns budget (+0.141 / +0.068 ns).
 LiteDRAM has one configuration.
 
 The full record, with every profile's per-scenario table and the per-plane
-area breakdown, is `char_results/compare_three_way_2026-12-17.md`, and as a
-PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-17.pdf`.
+area breakdown, is `char_results/compare_three_way_2026-12-18.md`, and as a
+PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-18.pdf`.
 
 | | LiteDRAM | granite | pumice |
 |---|---|---|---|
-| LUT (of which LUTRAM) | about 2,260 (235) | 26,131 (316) | 27,025 (360) |
-| FF | about 1,580 | 9,075 | 10,163 |
+| LUT (of which LUTRAM) | about 2,260 (235) | 26,126 (316) | 26,836 (360) |
+| FF | about 1,580 | 9,079 | 10,155 |
 | RAMB36 / RAMB18 | 3 at most / 1 | 2 / 0 | 2 / 0 |
-| LUT vs LiteDRAM | 1.0x | 11.6x | 12.0x |
+| LUT vs LiteDRAM | 1.0x | 11.6x | 11.9x |
 
 : Controller-only area at 75 MHz (routed checkpoints; LiteDRAM is an upper bound, its SoC glue included)
 
 | workload (write / read MB/s, peak 600) | LiteDRAM | granite | pumice |
 |---|---|---|---|
-| incremental, 8-beat | 554 / 564 | 579 / 578 | 579 / 578 |
+| incremental, 8-beat | 554 / 564 | 579 / 579 | 579 / 578 |
 | col-major interleaved, 8-beat | 277 / 280 | 574 / 574 | 574 / 574 |
 | random window, 8-beat | 286 / 298 | 540 / 573 | 540 / 573 |
-| mixed window, 8-beat | 119 / 119 | 271 / 579 | 272 / 418 |
+| mixed window, 8-beat | 119 / 119 | 265 / 427 | 276 / 424 |
 | half_pair, 4 threads | 70 / 71 | 288 / 288 | 288 / 288 |
-| concurrent, incremental | 124 / 124 | 283 / 283 | 283 / 283 |
+| concurrent, incremental | 124 / 124 | 269 / 269 | 269 / 269 |
 
 : Headline cells at 75 MHz, shipped defaults: each cell is write MB/s / read MB/s
 
@@ -54,11 +55,11 @@ profile and charts these multiples.
 | profile | granite write | granite read | pumice write | pumice read |
 |--------------------|--------------|--------------|--------------|--------------|
 | every | 1.24x | 1.20x | 1.24x | 1.20x |
-| windows | 2.09x | 2.69x | 2.09x | 2.41x |
-| half_threads | 3.53x | 3.41x | 3.53x | 3.41x |
+| windows | 2.07x | 2.43x | 2.10x | 2.42x |
+| half_threads | 3.53x | 3.41x | 3.53x | 3.40x |
 | half_burst8 | 3.60x | 3.86x | 3.60x | 3.87x |
-| concurrent | 1.98x | 1.98x | 1.96x | 1.96x |
-| multigen | 1.81x | 1.81x | 1.77x | 1.77x |
+| concurrent | 1.90x | 1.90x | 1.90x | 1.90x |
+| multigen | 1.74x | 1.74x | 1.74x | 1.74x |
 | half_burst | 1.09x | 1.01x | 1.09x | 1.01x |
 | half_gap | 1.02x | 1.00x | 1.02x | 1.00x |
 
@@ -73,9 +74,15 @@ profile and charts these multiples.
   per 1,000 controller LUT at four threads: 31 against 11 for each DDR2
   controller). The record store tripled the DDR2 controllers' area; their
   bandwidth held or rose.
+- **Writes are bounded under mixed load** (memory-controllers ISSUE-025,
+  BUG-020). Granite's 579 MB/s mixed-window read of 12-17 was its reads
+  running as one block while the writes starved; with the fix both
+  controllers interleave in bounded turns (worst write wait in simulation
+  about 630 cycles at every read / write mix, from up to 25,620). The cost
+  is 4-6 % on `concurrent` and `multigen`.
 - **Granite against pumice.** On the record store the two are within 1 % on
-  every cell but the mixed window, where granite reads 579 MB/s and pumice
-  418 (memory-controllers ISSUE-025). Granite is 894 LUT smaller.
+  284 of 285 cells; granite's `defaults` mixed window writes 265 MB/s
+  against pumice's 276. Granite is 710 LUT smaller.
 - **Read latency under load is about 3x the FIFO store's** at the same
   bandwidth (granite sequential reads: mean 182 cycles from AR to first data,
   against 57.5); the unloaded floor moved 4 cycles (memory-controllers

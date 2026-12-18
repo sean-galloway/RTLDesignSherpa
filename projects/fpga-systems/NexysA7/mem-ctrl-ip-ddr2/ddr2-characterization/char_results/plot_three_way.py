@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Charts for the LiteDRAM / granite / pumice comparison (compare_three_way_2026-12-17.md).
+"""Charts for the LiteDRAM / granite / pumice comparison (compare_three_way_2026-12-18.md).
 
-    plot_three_way.py            # writes plots/three_way_2026-12-17/*.png
+    plot_three_way.py            # writes plots/three_way_2026-12-18/*.png
 
 Every bandwidth comes from compare_three_way.load() -- the same loader the tables
 use -- so a chart and its table cannot disagree. The area figures are the routed-
@@ -23,8 +23,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 import compare_three_way as c3   # noqa: E402
 
-OUT = Path(__file__).parent / "plots" / "three_way_2026-12-17"
-T75 = ("sweep75", "2026-10-29", "sku75fin", "2026-12-17", "sku75fin", "2026-12-17")
+OUT = Path(__file__).parent / "plots" / "three_way_2026-12-18"
+T75 = ("sweep75", "2026-10-29", "sku75b20", "2026-12-18", "sku75b20", "2026-12-18")
 T100 = ("hx100", "2026-10-31", "sku100head", "2026-11-29", "-", "-")
 
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
@@ -32,10 +32,10 @@ COLOR = {"LiteDRAM": "#2a78d6", "granite": "#eb6834", "pumice": "#1baf7a"}
 
 # Controller-only area, routed checkpoints, 75 MHz builds (the comparison's Area
 # section). LiteDRAM is one flat module: its controller figure is an upper bound.
-AREA_TOTAL = {"LiteDRAM": (2260, 1580), "granite": (26131, 9075), "pumice": (27025, 10163)}  # (LUT, FF)
+AREA_TOTAL = {"LiteDRAM": (2260, 1580), "granite": (26126, 9079), "pumice": (26836, 10155)}  # (LUT, FF)
 AREA_BLOCKS = ("scheduler plane", "record store", "AXI intakes", "DFI plane", "init plane", "CSR")
-AREA_LUT = {"granite": (5054, 18860, 951, 417, 110, 852),
-            "pumice": (5680, 19220, 911, 457, 119, 668)}
+AREA_LUT = {"granite": (5031, 18942, 952, 399, 122, 833),
+            "pumice": (5566, 19085, 960, 458, 122, 668)}
 
 
 def style(ax, *, xlabel: str = "", ylabel: str = "") -> None:
