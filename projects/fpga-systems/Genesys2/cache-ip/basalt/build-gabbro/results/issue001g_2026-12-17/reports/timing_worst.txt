@@ -1,0 +1,119 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec 17 17:45:31 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /tmp/claude-1000/s/969805200278/scratchpad/wt_g1_basalt/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/timing_worst.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[8]/D
+                                                              0.843         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[12]/D
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[0]/D
+                                                              0.850         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[6]/D
+                                                              0.857         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[14]/D
+                                                              0.858         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[9]/D
+                                                              0.860         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[13]/D
+                                                              0.863         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[1]/D
+                                                              0.868         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[15]/D
+                                                              0.871         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[7]/D
+                                                              0.871         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[4]/D
+                                                              0.876         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[5]/D
+                                                              0.889         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_dfi_plane/u_cmd/g_sub[0].u_fmt/dfi_address_o_reg[25]/D
+                                                              0.936         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[18]/D
+                                                              0.940         
+u_harness/u_macro/u_ctrl/u_core/u_sched_plane/g_bank_pick.u_bank_pick/r_row_act_reg[0][5]/C
+                               u_harness/u_macro/u_ctrl/u_core/g_perf.u_perf/r_pre_reg[16]/D
+                                                              0.941         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[0][16]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[0][17]/CE
+                                                              0.945         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[0][16]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[0][18]/CE
+                                                              0.945         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[0][16]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[0][19]/CE
+                                                              0.945         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[0][16]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[0][20]/CE
+                                                              0.945         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[0][16]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[0][21]/CE
+                                                              0.945         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[6]/CLR
+                                                              1.337         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[9]/CLR
+                                                              1.337         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[8]/CLR
+                                                              1.342         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[11]/CLR
+                                                              1.370         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[12]/CLR
+                                                              1.370         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[0]/CLR
+                                                              1.375         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[7]/CLR
+                                                              1.375         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[15]/CLR
+                                                              1.380         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[16]/CLR
+                                                              1.380         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[17]/CLR
+                                                              1.380         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[10]/CLR
+                                                              1.413         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[13]/CLR
+                                                              1.413         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[14]/CLR
+                                                              1.413         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[3]/CLR
+                                                              1.428         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[5]/CLR
+                                                              1.428         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_slow_clk_raw_reg/CLR
+                                                              1.428         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_wr_engine[0].u_wr_engine/u_addr_gen_w/g_input_reg.r_s0_index_1_reg[11]/CLR
+                                                              1.432         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_wr_engine[0].u_wr_engine/u_addr_gen_w/g_input_reg.r_s0_index_1_reg[8]/CLR
+                                                              1.432         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[1]/CLR
+                                                              1.461         
+r_rst_sync_reg[7]/C            u_harness/u_led/r_div_count_reg[2]/CLR
+                                                              1.461         
+
+
+
