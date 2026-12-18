@@ -594,7 +594,10 @@ module basalt_ctrl
             if (w_ws_pri ? (w_wsq_cand[qi] && (w_wp[qi] || w_ws_walk[qi])) : w_wsq_cand[qi]) w_ws_q = qi;
         end
     end
-    wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || r_rs_wk || |(r_rs_wv & ~w_busy));
+    // the read slot never waits on a claim bit (B_WP + q: only a write
+    // slot's verdict names one), so its wake leaves them out of the cone
+    wire [NB-1:0] W_NOWP = ~(NB'({WS{1'b1}}) << B_WP);
+    wire w_rs_cand = (r_rs_st == R_WALK) && (!r_rs_wt || r_rs_wk || |(r_rs_wv & ~w_busy & W_NOWP));
     // The read slot's victim claim (ISSUE-001, the read slot's walk): a walk
     // step sent back to WAIT for a free victim entry holds it until its next
     // verdict. No other lookup takes a victim entry meanwhile (w_rs_vblk:
@@ -637,25 +640,29 @@ module basalt_ctrl
     wire w_pick_slot = r_init_done && !r_lk_b && !r_lk_c && !w_tw_pend;
     wire w_do_inv    = w_pick_slot && w_inv_vld;
     logic   w_pick;
-    lk_t    w_pick_kind;
+    lk_t    w_pick_kind, w_rr_kind;
+    wire    w_rs_first = w_rs_cand && (w_rsc || (r_lk_turn == K_RS));
     always_comb begin
         logic [2:0] c;
         c = {w_rs_cand, w_ws_cand, w_rt_vld};
         w_pick      = w_pick_slot && !w_inv_vld && (|c);
-        w_pick_kind = K_RT;
+        w_rr_kind = K_RT;
         // round robin from r_lk_turn
         for (int i = 2; i >= 0; i--) begin
             int k;
             k = (int'(r_lk_turn) + i) % 3;
-            if (c[k]) w_pick_kind = lk_t'(k);
+            if (c[k]) w_rr_kind = lk_t'(k);
         end
-        // a claimed write slot takes the pick ahead of the round robin (G1),
-        // except the read slot's own turn (ISSUE-001): every write pick
-        // hands the turn to the read slot, so a run of claimed write picks
-        // (each woken by an owner's release) cannot hold off its walk. A
-        // claimed write loses at most one pick to it.
-        if (w_ws_pri && !(w_rs_cand && (r_lk_turn == K_RS))) w_pick_kind = K_WS;
-        if (w_rsc && w_rs_cand) w_pick_kind = K_RS;
+        // a flat priority, so the read table's eligibility (the latest
+        // input) enters only at the last mux: the read slot first on its
+        // own turn or under its victim claim, then a claimed write slot
+        // (G1), then the round robin. On its own turn the read slot is what
+        // the round robin would pick; the claimed write's priority does not
+        // override it (ISSUE-001): every write pick hands the turn to the
+        // read slot, so a run of claimed write picks (each woken by an
+        // owner's release) cannot hold off its walk. A claimed write loses
+        // at most one pick to it.
+        w_pick_kind = w_rs_first ? K_RS : w_ws_pri ? K_WS : w_rr_kind;
     end
     logic [LINE_W-1:0] w_pick_line;
     always_comb begin
@@ -1659,7 +1666,7 @@ module basalt_ctrl
             end
 
             // ----- the read slot -----
-            if (r_rs_wt && |(r_rs_wv & ~w_busy)) r_rs_wk <= 1'b1;
+            if (r_rs_wt && |(r_rs_wv & ~w_busy & W_NOWP)) r_rs_wk <= 1'b1;
             if (w_rt_b && ((w_act == A_PASS) || (w_act == A_TAKE_EP))) begin
                 r_rs_st  <= (w_act == A_PASS) ? R_ISSUE : R_WALK;
                 r_rs_ent <= r_lk_e;
