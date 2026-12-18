@@ -1,0 +1,597 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Fri Dec 18 11:15:53 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -max_paths 5 -nworst 1 -input_pins -file /tmp/claude-1000/s/969805200278/scratchpad/wt_rt_basalt/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/timing_worst_detail.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (MET) :             0.705ns  (required time - arrival time)
+  Source:                 u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_client/u_client/u_l2/u_ctrl/r_rs_st_reg[0]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        8.992ns  (logic 1.072ns (11.921%)  route 7.920ns (88.079%))
+  Logic Levels:           15  (LUT2=1 LUT3=2 LUT5=1 LUT6=11)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.288ns = ( 8.712 - 10.000 ) 
+    Source Clock Delay      (SCD):    -1.789ns
+    Clock Pessimism Removal (CPR):    -0.603ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.787    -1.789    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X47Y30         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X47Y30         FDCE (Prop_fdce_C_Q)         0.223    -1.566 r  u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/Q
+                         net (fo=40, routed)          0.752    -0.814    u_client/u_client/u_l2/u_ctrl/r_ws_st_reg[1]__0[1]
+    SLICE_X43Y39                                                      r  u_client/u_client/u_l2/u_ctrl/i___23_i_1/I0
+    SLICE_X43Y39         LUT2 (Prop_lut2_I0_O)        0.043    -0.771 r  u_client/u_client/u_l2/u_ctrl/i___23_i_1/O
+                         net (fo=6, routed)           0.684    -0.087    u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]_0
+    SLICE_X42Y31                                                      r  u_client/u_client/u_l2/u_ctrl/i___23/I1
+    SLICE_X42Y31         LUT6 (Prop_lut6_I1_O)        0.043    -0.044 r  u_client/u_client/u_l2/u_ctrl/i___23/O
+                         net (fo=1, routed)           0.471     0.427    u_client/u_client/u_l2/u_ctrl/i___23_n_0
+    SLICE_X43Y31                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9/I2
+    SLICE_X43Y31         LUT6 (Prop_lut6_I2_O)        0.043     0.470 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9/O
+                         net (fo=5, routed)           0.441     0.911    u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9_n_0
+    SLICE_X45Y31                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4/I1
+    SLICE_X45Y31         LUT6 (Prop_lut6_I1_O)        0.043     0.954 f  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4/O
+                         net (fo=2, routed)           0.327     1.281    u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4_n_0
+    SLICE_X44Y32                                                      f  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2/I0
+    SLICE_X44Y32         LUT6 (Prop_lut6_I0_O)        0.043     1.324 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2/O
+                         net (fo=8, routed)           0.285     1.609    u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2_n_0
+    SLICE_X45Y32                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_1/I1
+    SLICE_X45Y32         LUT3 (Prop_lut3_I1_O)        0.054     1.663 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_1/O
+                         net (fo=76, routed)          0.516     2.178    u_client/u_client/u_l2/u_ctrl/r_c_rvw_reg[1]_0
+    SLICE_X51Y29                                                      r  u_client/u_client/u_l2/u_ctrl/i___16_i_7/I2
+    SLICE_X51Y29         LUT6 (Prop_lut6_I2_O)        0.137     2.315 r  u_client/u_client/u_l2/u_ctrl/i___16_i_7/O
+                         net (fo=10, routed)          0.688     3.003    u_client/u_client/u_l2/u_ctrl/i___16_i_7_n_0
+    SLICE_X50Y29                                                      r  u_client/u_client/u_l2/u_ctrl/i___17_i_3/I0
+    SLICE_X50Y29         LUT5 (Prop_lut5_I0_O)        0.043     3.046 r  u_client/u_client/u_l2/u_ctrl/i___17_i_3/O
+                         net (fo=8, routed)           0.944     3.990    u_client/u_client/u_l2/u_rtab/g_spec.r_sp_vhist_reg[0]
+    SLICE_X35Y36                                                      r  u_client/u_client/u_l2/u_rtab/i___3_i_28/I1
+    SLICE_X35Y36         LUT6 (Prop_lut6_I1_O)        0.043     4.033 f  u_client/u_client/u_l2/u_rtab/i___3_i_28/O
+                         net (fo=1, routed)           0.471     4.504    u_client/u_client/u_l2/u_ctrl/i___3_i_22_0
+    SLICE_X45Y36                                                      f  u_client/u_client/u_l2/u_ctrl/i___3_i_14/I5
+    SLICE_X45Y36         LUT6 (Prop_lut6_I5_O)        0.043     4.547 f  u_client/u_client/u_l2/u_ctrl/i___3_i_14/O
+                         net (fo=21, routed)          0.441     4.989    u_client/u_client/u_l2/u_ctrl/i___3_i_14_n_0
+    SLICE_X46Y36                                                      f  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_17/I1
+    SLICE_X46Y36         LUT3 (Prop_lut3_I1_O)        0.051     5.040 f  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_17/O
+                         net (fo=4, routed)           0.451     5.490    u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_17_n_0
+    SLICE_X46Y37                                                      f  u_client/u_client/u_l2/u_ctrl/i___3_i_7/I4
+    SLICE_X46Y37         LUT6 (Prop_lut6_I4_O)        0.134     5.624 r  u_client/u_client/u_l2/u_ctrl/i___3_i_7/O
+                         net (fo=2, routed)           0.643     6.267    u_client/u_client/u_l2/u_ctrl/i___3_i_7_n_0
+    SLICE_X46Y34                                                      r  u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_4/I0
+    SLICE_X46Y34         LUT6 (Prop_lut6_I0_O)        0.043     6.310 r  u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_4/O
+                         net (fo=1, routed)           0.455     6.764    u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_4_n_0
+    SLICE_X53Y33                                                      r  u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_2/I2
+    SLICE_X53Y33         LUT6 (Prop_lut6_I2_O)        0.043     6.807 r  u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_2/O
+                         net (fo=3, routed)           0.353     7.160    u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_2_n_0
+    SLICE_X54Y33                                                      r  u_client/u_client/u_l2/u_ctrl/r_rs_st[0]_i_1/I1
+    SLICE_X54Y33         LUT6 (Prop_lut6_I1_O)        0.043     7.203 r  u_client/u_client/u_l2/u_ctrl/r_rs_st[0]_i_1/O
+                         net (fo=1, routed)           0.000     7.203    u_client/u_client/u_l2/u_ctrl/r_rs_st[0]_i_1_n_0
+    SLICE_X54Y33         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/r_rs_st_reg[0]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.594     8.712    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X54Y33         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/r_rs_st_reg[0]/C
+                         clock pessimism             -0.603     8.110    
+                         clock uncertainty           -0.267     7.843    
+    SLICE_X54Y33         FDCE (Setup_fdce_C_D)        0.065     7.908    u_client/u_client/u_l2/u_ctrl/r_rs_st_reg[0]
+  -------------------------------------------------------------------
+                         required time                          7.908    
+                         arrival time                          -7.203    
+  -------------------------------------------------------------------
+                         slack                                  0.705    
+
+Slack (MET) :             0.711ns  (required time - arrival time)
+  Source:                 u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_client/u_client/u_l2/u_ctrl/r_ar_m_reg[0]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        8.900ns  (logic 0.973ns (10.932%)  route 7.927ns (89.068%))
+  Logic Levels:           15  (LUT2=1 LUT3=3 LUT5=1 LUT6=10)
+  Clock Path Skew:        -0.100ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.287ns = ( 8.713 - 10.000 ) 
+    Source Clock Delay      (SCD):    -1.789ns
+    Clock Pessimism Removal (CPR):    -0.603ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.787    -1.789    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X47Y30         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X47Y30         FDCE (Prop_fdce_C_Q)         0.223    -1.566 r  u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/Q
+                         net (fo=40, routed)          0.752    -0.814    u_client/u_client/u_l2/u_ctrl/r_ws_st_reg[1]__0[1]
+    SLICE_X43Y39                                                      r  u_client/u_client/u_l2/u_ctrl/i___23_i_1/I0
+    SLICE_X43Y39         LUT2 (Prop_lut2_I0_O)        0.043    -0.771 r  u_client/u_client/u_l2/u_ctrl/i___23_i_1/O
+                         net (fo=6, routed)           0.684    -0.087    u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]_0
+    SLICE_X42Y31                                                      r  u_client/u_client/u_l2/u_ctrl/i___23/I1
+    SLICE_X42Y31         LUT6 (Prop_lut6_I1_O)        0.043    -0.044 r  u_client/u_client/u_l2/u_ctrl/i___23/O
+                         net (fo=1, routed)           0.471     0.427    u_client/u_client/u_l2/u_ctrl/i___23_n_0
+    SLICE_X43Y31                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9/I2
+    SLICE_X43Y31         LUT6 (Prop_lut6_I2_O)        0.043     0.470 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9/O
+                         net (fo=5, routed)           0.441     0.911    u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9_n_0
+    SLICE_X45Y31                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4/I1
+    SLICE_X45Y31         LUT6 (Prop_lut6_I1_O)        0.043     0.954 f  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4/O
+                         net (fo=2, routed)           0.327     1.281    u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4_n_0
+    SLICE_X44Y32                                                      f  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2/I0
+    SLICE_X44Y32         LUT6 (Prop_lut6_I0_O)        0.043     1.324 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2/O
+                         net (fo=8, routed)           0.285     1.609    u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2_n_0
+    SLICE_X45Y32                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_1/I1
+    SLICE_X45Y32         LUT3 (Prop_lut3_I1_O)        0.054     1.663 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_1/O
+                         net (fo=76, routed)          0.516     2.178    u_client/u_client/u_l2/u_ctrl/r_c_rvw_reg[1]_0
+    SLICE_X51Y29                                                      r  u_client/u_client/u_l2/u_ctrl/i___16_i_7/I2
+    SLICE_X51Y29         LUT6 (Prop_lut6_I2_O)        0.137     2.315 f  u_client/u_client/u_l2/u_ctrl/i___16_i_7/O
+                         net (fo=10, routed)          0.688     3.003    u_client/u_client/u_l2/u_ctrl/i___16_i_7_n_0
+    SLICE_X50Y29                                                      f  u_client/u_client/u_l2/u_ctrl/i___17_i_3/I0
+    SLICE_X50Y29         LUT5 (Prop_lut5_I0_O)        0.043     3.046 f  u_client/u_client/u_l2/u_ctrl/i___17_i_3/O
+                         net (fo=8, routed)           0.944     3.990    u_client/u_client/u_l2/u_rtab/g_spec.r_sp_vhist_reg[0]
+    SLICE_X35Y36                                                      f  u_client/u_client/u_l2/u_rtab/i___3_i_28/I1
+    SLICE_X35Y36         LUT6 (Prop_lut6_I1_O)        0.043     4.033 r  u_client/u_client/u_l2/u_rtab/i___3_i_28/O
+                         net (fo=1, routed)           0.471     4.504    u_client/u_client/u_l2/u_ctrl/i___3_i_22_0
+    SLICE_X45Y36                                                      r  u_client/u_client/u_l2/u_ctrl/i___3_i_14/I5
+    SLICE_X45Y36         LUT6 (Prop_lut6_I5_O)        0.043     4.547 r  u_client/u_client/u_l2/u_ctrl/i___3_i_14/O
+                         net (fo=21, routed)          0.485     5.032    u_client/u_client/u_l2/u_ctrl/i___3_i_14_n_0
+    SLICE_X48Y36                                                      r  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_19/I1
+    SLICE_X48Y36         LUT3 (Prop_lut3_I1_O)        0.043     5.075 r  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_19/O
+                         net (fo=5, routed)           0.427     5.502    u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_19_n_0
+    SLICE_X45Y37                                                      r  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_16/I1
+    SLICE_X45Y37         LUT6 (Prop_lut6_I1_O)        0.043     5.545 r  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_16/O
+                         net (fo=1, routed)           0.236     5.781    u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_16_n_0
+    SLICE_X45Y37                                                      r  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_5/I4
+    SLICE_X45Y37         LUT6 (Prop_lut6_I4_O)        0.043     5.824 f  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_5/O
+                         net (fo=4, routed)           0.381     6.204    u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_5_n_0
+    SLICE_X47Y35                                                      f  u_client/u_client/u_l2/u_ctrl/i___3_i_1/I0
+    SLICE_X47Y35         LUT6 (Prop_lut6_I0_O)        0.043     6.247 r  u_client/u_client/u_l2/u_ctrl/i___3_i_1/O
+                         net (fo=11, routed)          0.601     6.848    u_client/u_client/u_l2/u_ctrl/i___3_i_1_n_0
+    SLICE_X55Y34                                                      r  u_client/u_client/u_l2/u_ctrl/r_ar_m[0]_i_1/I2
+    SLICE_X55Y34         LUT3 (Prop_lut3_I2_O)        0.043     6.891 r  u_client/u_client/u_l2/u_ctrl/r_ar_m[0]_i_1/O
+                         net (fo=1, routed)           0.220     7.111    u_client/u_client/u_l2/u_ctrl/r_ar_m[0]_i_1_n_0
+    SLICE_X55Y34         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/r_ar_m_reg[0]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.595     8.713    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X55Y34         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/r_ar_m_reg[0]/C
+                         clock pessimism             -0.603     8.111    
+                         clock uncertainty           -0.267     7.844    
+    SLICE_X55Y34         FDCE (Setup_fdce_C_D)       -0.022     7.822    u_client/u_client/u_l2/u_ctrl/r_ar_m_reg[0]
+  -------------------------------------------------------------------
+                         required time                          7.822    
+                         arrival time                          -7.111    
+  -------------------------------------------------------------------
+                         slack                                  0.711    
+
+Slack (MET) :             0.727ns  (required time - arrival time)
+  Source:                 u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_client/u_client/u_l2/u_ctrl/r_m_ar_reg[0]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        8.969ns  (logic 1.072ns (11.953%)  route 7.897ns (88.047%))
+  Logic Levels:           15  (LUT2=1 LUT3=2 LUT5=1 LUT6=11)
+  Clock Path Skew:        -0.101ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.288ns = ( 8.712 - 10.000 ) 
+    Source Clock Delay      (SCD):    -1.789ns
+    Clock Pessimism Removal (CPR):    -0.603ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.787    -1.789    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X47Y30         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X47Y30         FDCE (Prop_fdce_C_Q)         0.223    -1.566 r  u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]/Q
+                         net (fo=40, routed)          0.752    -0.814    u_client/u_client/u_l2/u_ctrl/r_ws_st_reg[1]__0[1]
+    SLICE_X43Y39                                                      r  u_client/u_client/u_l2/u_ctrl/i___23_i_1/I0
+    SLICE_X43Y39         LUT2 (Prop_lut2_I0_O)        0.043    -0.771 r  u_client/u_client/u_l2/u_ctrl/i___23_i_1/O
+                         net (fo=6, routed)           0.684    -0.087    u_client/u_client/u_l2/u_ctrl/FSM_sequential_r_ws_st_reg[1][1]_0
+    SLICE_X42Y31                                                      r  u_client/u_client/u_l2/u_ctrl/i___23/I1
+    SLICE_X42Y31         LUT6 (Prop_lut6_I1_O)        0.043    -0.044 r  u_client/u_client/u_l2/u_ctrl/i___23/O
+                         net (fo=1, routed)           0.471     0.427    u_client/u_client/u_l2/u_ctrl/i___23_n_0
+    SLICE_X43Y31                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9/I2
+    SLICE_X43Y31         LUT6 (Prop_lut6_I2_O)        0.043     0.470 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9/O
+                         net (fo=5, routed)           0.441     0.911    u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_9_n_0
+    SLICE_X45Y31                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4/I1
+    SLICE_X45Y31         LUT6 (Prop_lut6_I1_O)        0.043     0.954 f  u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4/O
+                         net (fo=2, routed)           0.327     1.281    u_client/u_client/u_l2/u_ctrl/r_m_way[0][2]_i_4_n_0
+    SLICE_X44Y32                                                      f  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2/I0
+    SLICE_X44Y32         LUT6 (Prop_lut6_I0_O)        0.043     1.324 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2/O
+                         net (fo=8, routed)           0.285     1.609    u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_2_n_0
+    SLICE_X45Y32                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_1/I1
+    SLICE_X45Y32         LUT3 (Prop_lut3_I1_O)        0.054     1.663 r  u_client/u_client/u_l2/u_ctrl/r_m_way[0][1]_i_1/O
+                         net (fo=76, routed)          0.516     2.178    u_client/u_client/u_l2/u_ctrl/r_c_rvw_reg[1]_0
+    SLICE_X51Y29                                                      r  u_client/u_client/u_l2/u_ctrl/i___16_i_7/I2
+    SLICE_X51Y29         LUT6 (Prop_lut6_I2_O)        0.137     2.315 f  u_client/u_client/u_l2/u_ctrl/i___16_i_7/O
+                         net (fo=10, routed)          0.688     3.003    u_client/u_client/u_l2/u_ctrl/i___16_i_7_n_0
+    SLICE_X50Y29                                                      f  u_client/u_client/u_l2/u_ctrl/i___17_i_3/I0
+    SLICE_X50Y29         LUT5 (Prop_lut5_I0_O)        0.043     3.046 f  u_client/u_client/u_l2/u_ctrl/i___17_i_3/O
+                         net (fo=8, routed)           0.944     3.990    u_client/u_client/u_l2/u_rtab/g_spec.r_sp_vhist_reg[0]
+    SLICE_X35Y36                                                      f  u_client/u_client/u_l2/u_rtab/i___3_i_28/I1
+    SLICE_X35Y36         LUT6 (Prop_lut6_I1_O)        0.043     4.033 r  u_client/u_client/u_l2/u_rtab/i___3_i_28/O
+                         net (fo=1, routed)           0.471     4.504    u_client/u_client/u_l2/u_ctrl/i___3_i_22_0
+    SLICE_X45Y36                                                      r  u_client/u_client/u_l2/u_ctrl/i___3_i_14/I5
+    SLICE_X45Y36         LUT6 (Prop_lut6_I5_O)        0.043     4.547 r  u_client/u_client/u_l2/u_ctrl/i___3_i_14/O
+                         net (fo=21, routed)          0.441     4.989    u_client/u_client/u_l2/u_ctrl/i___3_i_14_n_0
+    SLICE_X46Y36                                                      r  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_17/I1
+    SLICE_X46Y36         LUT3 (Prop_lut3_I1_O)        0.051     5.040 r  u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_17/O
+                         net (fo=4, routed)           0.451     5.490    u_client/u_client/u_l2/u_ctrl/r_ar_ptr[3]_i_17_n_0
+    SLICE_X46Y37                                                      r  u_client/u_client/u_l2/u_ctrl/i___3_i_7/I4
+    SLICE_X46Y37         LUT6 (Prop_lut6_I4_O)        0.134     5.624 f  u_client/u_client/u_l2/u_ctrl/i___3_i_7/O
+                         net (fo=2, routed)           0.643     6.267    u_client/u_client/u_l2/u_ctrl/i___3_i_7_n_0
+    SLICE_X46Y34                                                      f  u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_4/I0
+    SLICE_X46Y34         LUT6 (Prop_lut6_I0_O)        0.043     6.310 f  u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_4/O
+                         net (fo=1, routed)           0.455     6.764    u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_4_n_0
+    SLICE_X53Y33                                                      f  u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_2/I2
+    SLICE_X53Y33         LUT6 (Prop_lut6_I2_O)        0.043     6.807 f  u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_2/O
+                         net (fo=3, routed)           0.329     7.136    u_client/u_client/u_l2/u_ctrl/r_rs_st[1]_i_2_n_0
+    SLICE_X54Y33                                                      f  u_client/u_client/u_l2/u_ctrl/r_m_ar[0]_i_1/I3
+    SLICE_X54Y33         LUT6 (Prop_lut6_I3_O)        0.043     7.179 r  u_client/u_client/u_l2/u_ctrl/r_m_ar[0]_i_1/O
+                         net (fo=1, routed)           0.000     7.179    u_client/u_client/u_l2/u_ctrl/r_m_ar[0]_i_1_n_0
+    SLICE_X54Y33         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/r_m_ar_reg[0]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.594     8.712    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X54Y33         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/r_m_ar_reg[0]/C
+                         clock pessimism             -0.603     8.110    
+                         clock uncertainty           -0.267     7.843    
+    SLICE_X54Y33         FDCE (Setup_fdce_C_D)        0.064     7.907    u_client/u_client/u_l2/u_ctrl/r_m_ar_reg[0]
+  -------------------------------------------------------------------
+                         required time                          7.907    
+                         arrival time                          -7.179    
+  -------------------------------------------------------------------
+                         slack                                  0.727    
+
+Slack (MET) :             0.737ns  (required time - arrival time)
+  Source:                 u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][9]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][0]/CE
+                            (rising edge-triggered cell FDRE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        8.607ns  (logic 1.352ns (15.708%)  route 7.255ns (84.292%))
+  Logic Levels:           20  (LUT2=2 LUT4=4 LUT5=8 LUT6=6)
+  Clock Path Skew:        -0.099ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.292ns = ( 8.708 - 10.000 ) 
+    Source Clock Delay      (SCD):    -1.795ns
+    Clock Pessimism Removal (CPR):    -0.603ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.781    -1.795    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X49Y23         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][9]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X49Y23         FDCE (Prop_fdce_C_Q)         0.204    -1.591 r  u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][9]/Q
+                         net (fo=2, routed)           0.443    -1.148    u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1]_4[9]
+    SLICE_X49Y23                                                      r  u_client/u_client/u_l2/u_ctrl/i___38_i_7/I0
+    SLICE_X49Y23         LUT4 (Prop_lut4_I0_O)        0.124    -1.024 r  u_client/u_client/u_l2/u_ctrl/i___38_i_7/O
+                         net (fo=1, routed)           0.349    -0.676    u_client/u_client/u_l2/u_ctrl/i___38_i_7_n_0
+    SLICE_X48Y23                                                      r  u_client/u_client/u_l2/u_ctrl/i___38_i_4/I4
+    SLICE_X48Y23         LUT5 (Prop_lut5_I4_O)        0.043    -0.633 r  u_client/u_client/u_l2/u_ctrl/i___38_i_4/O
+                         net (fo=4, routed)           0.471    -0.162    u_client/u_client/u_l2/u_ctrl/i___38_i_4_n_0
+    SLICE_X48Y25                                                      r  u_client/u_client/u_l2/u_ctrl/i___291/I3
+    SLICE_X48Y25         LUT5 (Prop_lut5_I3_O)        0.049    -0.113 r  u_client/u_client/u_l2/u_ctrl/i___291/O
+                         net (fo=12, routed)          0.357     0.244    u_client/u_client/u_l2/u_ctrl/busy[13]
+    SLICE_X48Y27                                                      r  u_client/u_client/u_l2/u_ctrl/r_wk[10]_i_13/I0
+    SLICE_X48Y27         LUT4 (Prop_lut4_I0_O)        0.136     0.380 f  u_client/u_client/u_l2/u_ctrl/r_wk[10]_i_13/O
+                         net (fo=1, routed)           0.359     0.739    u_client/u_client/u_l2/u_rtab/r_wk[10]_i_2_0
+    SLICE_X48Y27                                                      f  u_client/u_client/u_l2/u_rtab/r_wk[10]_i_7/I4
+    SLICE_X48Y27         LUT5 (Prop_lut5_I4_O)        0.043     0.782 f  u_client/u_client/u_l2/u_rtab/r_wk[10]_i_7/O
+                         net (fo=1, routed)           0.329     1.111    u_client/u_client/u_l2/u_rtab/r_wk[10]_i_7_n_0
+    SLICE_X52Y27                                                      f  u_client/u_client/u_l2/u_rtab/r_wk[10]_i_2/I4
+    SLICE_X52Y27         LUT5 (Prop_lut5_I4_O)        0.043     1.154 r  u_client/u_client/u_l2/u_rtab/r_wk[10]_i_2/O
+                         net (fo=2, routed)           0.289     1.443    u_client/u_client/u_l2/u_rtab/r_wk[10]_i_2_n_0
+    SLICE_X56Y27                                                      r  u_client/u_client/u_l2/u_rtab/i___256_i_4/I0
+    SLICE_X56Y27         LUT5 (Prop_lut5_I0_O)        0.043     1.486 f  u_client/u_client/u_l2/u_rtab/i___256_i_4/O
+                         net (fo=6, routed)           0.210     1.695    u_client/u_client/u_l2/u_ctrl/elig[10]
+    SLICE_X59Y26                                                      f  u_client/u_client/u_l2/u_ctrl/i___303_i_12/I0
+    SLICE_X59Y26         LUT4 (Prop_lut4_I0_O)        0.043     1.738 f  u_client/u_client/u_l2/u_ctrl/i___303_i_12/O
+                         net (fo=1, routed)           0.232     1.970    u_client/u_client/u_l2/u_ctrl/i___303_i_12_n_0
+    SLICE_X59Y26                                                      f  u_client/u_client/u_l2/u_ctrl/i___303_i_10/I2
+    SLICE_X59Y26         LUT6 (Prop_lut6_I2_O)        0.043     2.013 r  u_client/u_client/u_l2/u_ctrl/i___303_i_10/O
+                         net (fo=1, routed)           0.350     2.363    u_client/u_client/u_l2/u_ctrl/i___303_i_10_n_0
+    SLICE_X59Y27                                                      r  u_client/u_client/u_l2/u_ctrl/i___303_i_7/I2
+    SLICE_X59Y27         LUT6 (Prop_lut6_I2_O)        0.043     2.406 r  u_client/u_client/u_l2/u_ctrl/i___303_i_7/O
+                         net (fo=1, routed)           0.184     2.590    u_client/u_client/u_l2/u_ctrl/i___303_i_7_n_0
+    SLICE_X59Y28                                                      r  u_client/u_client/u_l2/u_ctrl/i___303_i_1/I2
+    SLICE_X59Y28         LUT6 (Prop_lut6_I2_O)        0.043     2.633 r  u_client/u_client/u_l2/u_ctrl/i___303_i_1/O
+                         net (fo=1, routed)           0.150     2.783    u_client/u_client/u_l2/u_ctrl/i___303_i_1_n_0
+    SLICE_X59Y28                                                      r  u_client/u_client/u_l2/u_ctrl/i___303/I2
+    SLICE_X59Y28         LUT6 (Prop_lut6_I2_O)        0.043     2.826 f  u_client/u_client/u_l2/u_ctrl/i___303/O
+                         net (fo=2, routed)           0.297     3.123    u_client/u_client/u_l2/u_ctrl/i___303_n_0
+    SLICE_X59Y29                                                      f  u_client/u_client/u_l2/u_ctrl/i___307/I4
+    SLICE_X59Y29         LUT6 (Prop_lut6_I4_O)        0.043     3.166 f  u_client/u_client/u_l2/u_ctrl/i___307/O
+                         net (fo=88, routed)          0.302     3.468    u_client/u_client/u_l2/u_ctrl/r_wk_reg[0]
+    SLICE_X56Y30                                                      f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_13/I0
+    SLICE_X56Y30         LUT2 (Prop_lut2_I0_O)        0.043     3.511 f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_13/O
+                         net (fo=2, routed)           0.389     3.900    u_client/u_client/u_l2/u_ctrl/i___302_0
+    SLICE_X54Y37                                                      f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_10/I4
+    SLICE_X54Y37         LUT5 (Prop_lut5_I4_O)        0.043     3.943 f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_10/O
+                         net (fo=1, routed)           0.319     4.262    u_client/u_client/u_l2/u_rtab/r_lk_sp_i_2_2
+    SLICE_X55Y37                                                      f  u_client/u_client/u_l2/u_rtab/r_lk_sp_i_4/I1
+    SLICE_X55Y37         LUT6 (Prop_lut6_I1_O)        0.043     4.305 f  u_client/u_client/u_l2/u_rtab/r_lk_sp_i_4/O
+                         net (fo=1, routed)           0.348     4.653    u_client/u_client/u_l2/u_ctrl/r_lk_sp_reg_0
+    SLICE_X55Y36                                                      f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_2/I2
+    SLICE_X55Y36         LUT5 (Prop_lut5_I2_O)        0.043     4.696 f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_2/O
+                         net (fo=1, routed)           0.355     5.051    u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_2_n_0
+    SLICE_X55Y36                                                      f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_1/I3
+    SLICE_X55Y36         LUT4 (Prop_lut4_I3_O)        0.049     5.100 r  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_1/O
+                         net (fo=12, routed)          0.389     5.489    u_client/u_client/u_l2/u_ctrl/w_sp_go
+    SLICE_X57Y36                                                      r  u_client/u_client/u_l2/u_ctrl/i___153_i_1/I0
+    SLICE_X57Y36         LUT5 (Prop_lut5_I0_O)        0.136     5.625 r  u_client/u_client/u_l2/u_ctrl/i___153_i_1/O
+                         net (fo=8, routed)           0.474     6.098    u_client/u_client/u_l2/u_ctrl/p_1_in__0[3]
+    SLICE_X57Y32                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_line[3][25]_i_1/I1
+    SLICE_X57Y32         LUT2 (Prop_lut2_I1_O)        0.052     6.150 r  u_client/u_client/u_l2/u_ctrl/r_m_line[3][25]_i_1/O
+                         net (fo=35, routed)          0.661     6.812    u_client/u_client/u_l2/u_ctrl/r_m_skip[3]
+    SLICE_X77Y32         FDRE                                         r  u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][0]/CE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.590     8.708    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X77Y32         FDRE                                         r  u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][0]/C
+                         clock pessimism             -0.603     8.106    
+                         clock uncertainty           -0.267     7.839    
+    SLICE_X77Y32         FDRE (Setup_fdre_C_CE)      -0.290     7.549    u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][0]
+  -------------------------------------------------------------------
+                         required time                          7.549    
+                         arrival time                          -6.812    
+  -------------------------------------------------------------------
+                         slack                                  0.737    
+
+Slack (MET) :             0.737ns  (required time - arrival time)
+  Source:                 u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][9]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][1]/CE
+                            (rising edge-triggered cell FDRE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        8.607ns  (logic 1.352ns (15.708%)  route 7.255ns (84.292%))
+  Logic Levels:           20  (LUT2=2 LUT4=4 LUT5=8 LUT6=6)
+  Clock Path Skew:        -0.099ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.292ns = ( 8.708 - 10.000 ) 
+    Source Clock Delay      (SCD):    -1.795ns
+    Clock Pessimism Removal (CPR):    -0.603ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.781    -1.795    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X49Y23         FDCE                                         r  u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][9]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X49Y23         FDCE (Prop_fdce_C_Q)         0.204    -1.591 r  u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][9]/Q
+                         net (fo=2, routed)           0.443    -1.148    u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1]_4[9]
+    SLICE_X49Y23                                                      r  u_client/u_client/u_l2/u_ctrl/i___38_i_7/I0
+    SLICE_X49Y23         LUT4 (Prop_lut4_I0_O)        0.124    -1.024 r  u_client/u_client/u_l2/u_ctrl/i___38_i_7/O
+                         net (fo=1, routed)           0.349    -0.676    u_client/u_client/u_l2/u_ctrl/i___38_i_7_n_0
+    SLICE_X48Y23                                                      r  u_client/u_client/u_l2/u_ctrl/i___38_i_4/I4
+    SLICE_X48Y23         LUT5 (Prop_lut5_I4_O)        0.043    -0.633 r  u_client/u_client/u_l2/u_ctrl/i___38_i_4/O
+                         net (fo=4, routed)           0.471    -0.162    u_client/u_client/u_l2/u_ctrl/i___38_i_4_n_0
+    SLICE_X48Y25                                                      r  u_client/u_client/u_l2/u_ctrl/i___291/I3
+    SLICE_X48Y25         LUT5 (Prop_lut5_I3_O)        0.049    -0.113 r  u_client/u_client/u_l2/u_ctrl/i___291/O
+                         net (fo=12, routed)          0.357     0.244    u_client/u_client/u_l2/u_ctrl/busy[13]
+    SLICE_X48Y27                                                      r  u_client/u_client/u_l2/u_ctrl/r_wk[10]_i_13/I0
+    SLICE_X48Y27         LUT4 (Prop_lut4_I0_O)        0.136     0.380 f  u_client/u_client/u_l2/u_ctrl/r_wk[10]_i_13/O
+                         net (fo=1, routed)           0.359     0.739    u_client/u_client/u_l2/u_rtab/r_wk[10]_i_2_0
+    SLICE_X48Y27                                                      f  u_client/u_client/u_l2/u_rtab/r_wk[10]_i_7/I4
+    SLICE_X48Y27         LUT5 (Prop_lut5_I4_O)        0.043     0.782 f  u_client/u_client/u_l2/u_rtab/r_wk[10]_i_7/O
+                         net (fo=1, routed)           0.329     1.111    u_client/u_client/u_l2/u_rtab/r_wk[10]_i_7_n_0
+    SLICE_X52Y27                                                      f  u_client/u_client/u_l2/u_rtab/r_wk[10]_i_2/I4
+    SLICE_X52Y27         LUT5 (Prop_lut5_I4_O)        0.043     1.154 r  u_client/u_client/u_l2/u_rtab/r_wk[10]_i_2/O
+                         net (fo=2, routed)           0.289     1.443    u_client/u_client/u_l2/u_rtab/r_wk[10]_i_2_n_0
+    SLICE_X56Y27                                                      r  u_client/u_client/u_l2/u_rtab/i___256_i_4/I0
+    SLICE_X56Y27         LUT5 (Prop_lut5_I0_O)        0.043     1.486 f  u_client/u_client/u_l2/u_rtab/i___256_i_4/O
+                         net (fo=6, routed)           0.210     1.695    u_client/u_client/u_l2/u_ctrl/elig[10]
+    SLICE_X59Y26                                                      f  u_client/u_client/u_l2/u_ctrl/i___303_i_12/I0
+    SLICE_X59Y26         LUT4 (Prop_lut4_I0_O)        0.043     1.738 f  u_client/u_client/u_l2/u_ctrl/i___303_i_12/O
+                         net (fo=1, routed)           0.232     1.970    u_client/u_client/u_l2/u_ctrl/i___303_i_12_n_0
+    SLICE_X59Y26                                                      f  u_client/u_client/u_l2/u_ctrl/i___303_i_10/I2
+    SLICE_X59Y26         LUT6 (Prop_lut6_I2_O)        0.043     2.013 r  u_client/u_client/u_l2/u_ctrl/i___303_i_10/O
+                         net (fo=1, routed)           0.350     2.363    u_client/u_client/u_l2/u_ctrl/i___303_i_10_n_0
+    SLICE_X59Y27                                                      r  u_client/u_client/u_l2/u_ctrl/i___303_i_7/I2
+    SLICE_X59Y27         LUT6 (Prop_lut6_I2_O)        0.043     2.406 r  u_client/u_client/u_l2/u_ctrl/i___303_i_7/O
+                         net (fo=1, routed)           0.184     2.590    u_client/u_client/u_l2/u_ctrl/i___303_i_7_n_0
+    SLICE_X59Y28                                                      r  u_client/u_client/u_l2/u_ctrl/i___303_i_1/I2
+    SLICE_X59Y28         LUT6 (Prop_lut6_I2_O)        0.043     2.633 r  u_client/u_client/u_l2/u_ctrl/i___303_i_1/O
+                         net (fo=1, routed)           0.150     2.783    u_client/u_client/u_l2/u_ctrl/i___303_i_1_n_0
+    SLICE_X59Y28                                                      r  u_client/u_client/u_l2/u_ctrl/i___303/I2
+    SLICE_X59Y28         LUT6 (Prop_lut6_I2_O)        0.043     2.826 f  u_client/u_client/u_l2/u_ctrl/i___303/O
+                         net (fo=2, routed)           0.297     3.123    u_client/u_client/u_l2/u_ctrl/i___303_n_0
+    SLICE_X59Y29                                                      f  u_client/u_client/u_l2/u_ctrl/i___307/I4
+    SLICE_X59Y29         LUT6 (Prop_lut6_I4_O)        0.043     3.166 f  u_client/u_client/u_l2/u_ctrl/i___307/O
+                         net (fo=88, routed)          0.302     3.468    u_client/u_client/u_l2/u_ctrl/r_wk_reg[0]
+    SLICE_X56Y30                                                      f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_13/I0
+    SLICE_X56Y30         LUT2 (Prop_lut2_I0_O)        0.043     3.511 f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_13/O
+                         net (fo=2, routed)           0.389     3.900    u_client/u_client/u_l2/u_ctrl/i___302_0
+    SLICE_X54Y37                                                      f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_10/I4
+    SLICE_X54Y37         LUT5 (Prop_lut5_I4_O)        0.043     3.943 f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_10/O
+                         net (fo=1, routed)           0.319     4.262    u_client/u_client/u_l2/u_rtab/r_lk_sp_i_2_2
+    SLICE_X55Y37                                                      f  u_client/u_client/u_l2/u_rtab/r_lk_sp_i_4/I1
+    SLICE_X55Y37         LUT6 (Prop_lut6_I1_O)        0.043     4.305 f  u_client/u_client/u_l2/u_rtab/r_lk_sp_i_4/O
+                         net (fo=1, routed)           0.348     4.653    u_client/u_client/u_l2/u_ctrl/r_lk_sp_reg_0
+    SLICE_X55Y36                                                      f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_2/I2
+    SLICE_X55Y36         LUT5 (Prop_lut5_I2_O)        0.043     4.696 f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_2/O
+                         net (fo=1, routed)           0.355     5.051    u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_2_n_0
+    SLICE_X55Y36                                                      f  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_1/I3
+    SLICE_X55Y36         LUT4 (Prop_lut4_I3_O)        0.049     5.100 r  u_client/u_client/u_l2/u_ctrl/r_lk_sp_i_1/O
+                         net (fo=12, routed)          0.389     5.489    u_client/u_client/u_l2/u_ctrl/w_sp_go
+    SLICE_X57Y36                                                      r  u_client/u_client/u_l2/u_ctrl/i___153_i_1/I0
+    SLICE_X57Y36         LUT5 (Prop_lut5_I0_O)        0.136     5.625 r  u_client/u_client/u_l2/u_ctrl/i___153_i_1/O
+                         net (fo=8, routed)           0.474     6.098    u_client/u_client/u_l2/u_ctrl/p_1_in__0[3]
+    SLICE_X57Y32                                                      r  u_client/u_client/u_l2/u_ctrl/r_m_line[3][25]_i_1/I1
+    SLICE_X57Y32         LUT2 (Prop_lut2_I1_O)        0.052     6.150 r  u_client/u_client/u_l2/u_ctrl/r_m_line[3][25]_i_1/O
+                         net (fo=35, routed)          0.661     6.812    u_client/u_client/u_l2/u_ctrl/r_m_skip[3]
+    SLICE_X77Y32         FDRE                                         r  u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][1]/CE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=66658, routed)       1.590     8.708    u_client/u_client/u_l2/u_ctrl/w_sys
+    SLICE_X77Y32         FDRE                                         r  u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][1]/C
+                         clock pessimism             -0.603     8.106    
+                         clock uncertainty           -0.267     7.839    
+    SLICE_X77Y32         FDRE (Setup_fdre_C_CE)      -0.290     7.549    u_client/u_client/u_l2/u_ctrl/r_m_line_reg[3][1]
+  -------------------------------------------------------------------
+                         required time                          7.549    
+                         arrival time                          -6.812    
+  -------------------------------------------------------------------
+                         slack                                  0.737    
+
+
+
+
