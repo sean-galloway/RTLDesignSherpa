@@ -4,7 +4,7 @@
 > no RTL change).
 
 **Priority:** P3 (unreachable at reset on pumice and granite)
-**Status:** open
+**Status:** closed 2026-12-17
 **Owner:** TBD
 
 ## What was seen
@@ -90,3 +90,7 @@ sed; must FAIL), with `dir_wr_hi` an anyconst in 1..4 above `dir_wr_lo`.
 
 Remaining: perf proxy A/B (expect cycle-identical), pumice + granite boards,
 then formal.
+
+## Closed 2026-12-17
+
+The ruling's fix (bf0cfbf27) on the board and in formal. Board, from c0d1128fd, txn-scale 4000, eight profiles, two programmings each (b3a49a006): granite and pumice Nexys A7 75 MHz 285 / 285 cells, 0 mismatched, within -1.06..+0.99% of `sku75iss018`; gabbro Genesys2 100 MHz 189 / 189, 0 mismatched. Builds met timing with the 0.2 ns uncertainty (granite +0.027, pumice +0.039, gabbro +0.658 ns). Formal (b3a49a006): `mc_dir_adapt` serve_drain clean to step 34 in the 21-minute box, serve_drain_cover PASS, serve_drain_mutant FAIL at step 31; `mc_cmd_arb_bank` full suite 16 / 16 PASS.

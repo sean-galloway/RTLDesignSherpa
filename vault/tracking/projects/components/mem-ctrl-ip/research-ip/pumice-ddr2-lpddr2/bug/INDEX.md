@@ -12,16 +12,15 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 34 | done (kept for history) |
+| [closed/](closed/) | 35 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-038** -- `pumice_top` reads `w_memtype` (line 331) before its declaration (line 359);
-  yosys-slang rejects it. [open/BUG-038.md](open/BUG-038.md).
+None.
 
 ## Active
 
@@ -29,6 +28,8 @@ None.
 
 ## Closed
 
+- **BUG-038** -- `pumice_top` reads `w_memtype` (line 331) before its declaration (line 359);
+  yosys-slang rejects it. CLOSED 2026-12-17 (fix c0d1128fd; yosys-slang 0 errors). [closed/BUG-038.md](closed/BUG-038.md).
 - **BUG-037** -- `pumice_top_csr_tb_top` never passes `DRAM_DEVICE_WIDTH`, so the
   `bl4x16` "board geometry" cells elaborate a x32 device (2 AXI beats per
   burst), not the board's x16 (1 beat). Found in MC-044; fixed 22241ac13, closed 12-16. [closed/BUG-037.md](closed/BUG-037.md).

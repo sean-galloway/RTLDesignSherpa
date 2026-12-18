@@ -27,7 +27,7 @@ filing; IDs are per-lane sequences.
 | Lane | For | open | active | closed | dropped |
 |---|---|---|---|---|---|
 | [task/](task/INDEX.md) | planned work we decided to do | 1 | 0 | 53 | 4 |
-| [bug/](bug/INDEX.md) | a defect with a reproduction | 2 | 0 | 34 | 2 |
+| [bug/](bug/INDEX.md) | a defect with a reproduction | 1 | 0 | 35 | 2 |
 | [issue/](issue/INDEX.md) | an anomaly/risk/question not yet diagnosed | 1 | 0 | 27 | 3 |
 
 Counts INCLUDE each lane's `NNN-000` template, which lives in `open/` -- that is
@@ -36,7 +36,7 @@ area's counts went wrong on 2026-09-27.
 
 ## What is actually open
 
-**Bug lane: BUG-038 open:** `pumice_top` reads `w_memtype` before its declaration; yosys-slang rejects it ([bug/open/BUG-038.md](bug/open/BUG-038.md)). BUG-037 (2026-12-14, the `pumice_top_csr_tb_top` "board geometry" cells elaborated a x32 device, not x16) closed 2026-12-16, fix 22241ac13 ([bug/closed/BUG-037.md](bug/closed/BUG-037.md)). Before it the lane was empty from 2026-12-13. BUG-036 (2026-12-10, W data stalls at board geometry on the record store) closed 2026-12-13: the write B release queue refused inserts; depth now 2 x NUM_ENTRIES ([bug/closed/BUG-036.md](bug/closed/BUG-036.md)). Before it, the lane was empty from 2026-11-07: BUG-033, the board read corruption
+**Bug lane: empty since 2026-12-17.** BUG-038 (`pumice_top` read `w_memtype` before its declaration; yosys-slang rejected it) closed 2026-12-17, fix c0d1128fd, yosys-slang 0 errors ([bug/closed/BUG-038.md](bug/closed/BUG-038.md)). BUG-037 (2026-12-14, the `pumice_top_csr_tb_top` "board geometry" cells elaborated a x32 device, not x16) closed 2026-12-16, fix 22241ac13 ([bug/closed/BUG-037.md](bug/closed/BUG-037.md)). Before it the lane was empty from 2026-12-13. BUG-036 (2026-12-10, W data stalls at board geometry on the record store) closed 2026-12-13: the write B release queue refused inserts; depth now 2 x NUM_ENTRIES ([bug/closed/BUG-036.md](bug/closed/BUG-036.md)). Before it, the lane was empty from 2026-11-07: BUG-033, the board read corruption
 under the fast read release, closed today: a lost release token in the
 scheduler plane (`e91fb524e`), 16 / 16 interleaved board runs clean on the
 fixed bitstream. Before it, BUG-022 (the `ADDR_MAP.bank_lsb` documented bound)

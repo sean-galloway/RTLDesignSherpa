@@ -15,9 +15,9 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 9 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 8 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 16 | done (kept for history) |
+| [closed/](closed/) | 17 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -31,9 +31,6 @@ exactly one state by construction rather than by discipline.
   store, deterministic. [open/ISSUE-025.md](open/ISSUE-025.md).
 - **ISSUE-021** -- `mc_bank_head_records` exceeds slang's 4,000 unroll limit (`f_therm`); head records
   are the record store's largest ASAP7 block. [open/ISSUE-021.md](open/ISSUE-021.md).
-- **ISSUE-020** -- DIR_ADAPT: the write-drain term of `w_adapt_go` can undo a starvation turn the next
-  cycle (fresh, not stale). Off at reset (`dir_wr_hi` 0); not covered by SERVE. Design question: does the
-  drain outrank the starvation bound? [open/ISSUE-020.md](open/ISSUE-020.md).
 - **ISSUE-019** -- board cells swing up to +-16% between runs of one bitstream
   (granite bank_interleave reads, gabbro every/windows/half_burst8).
   [open/ISSUE-019.md](open/ISSUE-019.md).
@@ -52,6 +49,9 @@ None.
 
 ## Closed
 
+- **ISSUE-020** -- DIR_ADAPT: the write-drain term of `w_adapt_go` can undo a starvation turn the next
+  cycle (fresh, not stale). Off at reset (`dir_wr_hi` 0); not covered by SERVE. Design question: does the
+  drain outrank the starvation bound? CLOSED 2026-12-17 (fix bf0cfbf27; boards, serve_drain to step 34). [closed/ISSUE-020.md](closed/ISSUE-020.md).
 - **ISSUE-022** -- the record store drops the rank: resolved into MC-050 (carry the rank;
   no guard), Micro Architect 2026-12-17. [closed/ISSUE-022.md](closed/ISSUE-022.md).
 

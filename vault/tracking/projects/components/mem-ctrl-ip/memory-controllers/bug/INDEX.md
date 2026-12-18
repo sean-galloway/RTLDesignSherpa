@@ -14,9 +14,9 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 10 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 5 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 9 | done (kept for history) |
+| [closed/](closed/) | 14 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -26,17 +26,6 @@ exactly one state by construction rather than by discipline.
   LPDDR2 MRR spacing (LPDDR2 only). [open/BUG-019.md](open/BUG-019.md).
 - **BUG-018** -- non-quiescing runtime restart with rows open loses writes: init's PRE-all
   does not clear the bank image. [open/BUG-018.md](open/BUG-018.md).
-- **BUG-017** -- `CAL_CTRL.cal_start` / `cal_abort` wired from `swmod`: any write to
-  byte 0 starts and aborts DQ calibration (pumice, granite). [open/BUG-017.md](open/BUG-017.md).
-- **BUG-016** -- `mc_cmd_arb_bank`: demand fires while `init_done` is low unless
-  RESTART_QUIESCE is on (`w_dmd_en`); FR-FCFS never allowed it. [open/BUG-016.md](open/BUG-016.md).
-- **BUG-015** -- `mc_cmd_arb_bank` gates the maintenance grant on `maint_busy_i`:
-  LPDDR2 DQ calibration is never granted on BANK_PICK and demand ACTs block
-  until abort (`HAS_LPDDR2` 1 builds; boards unaffected). [open/BUG-015.md](open/BUG-015.md).
-- **BUG-014** -- `mc_cmd_arb_bank` `g_no_zq`: reset-only `ALWAYS_FF_RST` (no else) will not
-  elaborate in yosys-slang; tie the two constant regs off. [open/BUG-014.md](open/BUG-014.md).
-- **BUG-011** -- `mc_cmd_arb_bank` `r_rslot_reg`: 16 Synth 8-7137 in the pumice
-  build (class of converters BUG-017). [open/BUG-011.md](open/BUG-011.md).
 - **BUG-012** -- `mc_bank_fifo_store`: 4 Synth 8-7137 in the gabbro build; may
   be overtaken by MC-046. [open/BUG-012.md](open/BUG-012.md).
 - **BUG-010** -- AXI starts not aligned to a DRAM burst issue a burst-unaligned
@@ -53,6 +42,17 @@ None.
 
 ## Closed
 
+- **BUG-011** -- `mc_cmd_arb_bank` `r_rslot_reg`: 16 Synth 8-7137 in the pumice
+  build (class of converters BUG-017). CLOSED 2026-12-17 (fix bf0cfbf27, boards and formal). [closed/BUG-011.md](closed/BUG-011.md).
+- **BUG-014** -- `mc_cmd_arb_bank` `g_no_zq`: reset-only `ALWAYS_FF_RST` (no else) will not
+  elaborate in yosys-slang; tie the two constant regs off. CLOSED 2026-12-17 (tie-off c0d1128fd; yosys-slang 0 errors). [closed/BUG-014.md](closed/BUG-014.md).
+- **BUG-015** -- `mc_cmd_arb_bank` gates the maintenance grant on `maint_busy_i`:
+  LPDDR2 DQ calibration is never granted on BANK_PICK and demand ACTs block
+  until abort (`HAS_LPDDR2` 1 builds; boards unaffected). CLOSED 2026-12-17 (fix c0d1128fd; boards, gold mirrored, 16 / 16). [closed/BUG-015.md](closed/BUG-015.md).
+- **BUG-016** -- `mc_cmd_arb_bank`: demand fires while `init_done` is low unless
+  RESTART_QUIESCE is on (`w_dmd_en`); FR-FCFS never allowed it. CLOSED 2026-12-17 (fix c0d1128fd; boards, formal 16 / 16). [closed/BUG-016.md](closed/BUG-016.md).
+- **BUG-017** -- `CAL_CTRL.cal_start` / `cal_abort` wired from `swmod`: any write to
+  byte 0 starts and aborts DQ calibration (pumice, granite). CLOSED 2026-12-17 (fix c0d1128fd; boards). [closed/BUG-017.md](closed/BUG-017.md).
 - **BUG-009** -- the fast-read release re-armed only after the line idled for the largest timing CSR.
   CLOSED 2026-12-16: the span rule (`mc_cmd_release` `FAST_REARM_SPAN`) ships on gabbro, granite and pumice;
   boards 1.000 on 189 / 189 cells; formal proved. [closed/BUG-009.md](closed/BUG-009.md).
