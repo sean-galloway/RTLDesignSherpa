@@ -73,6 +73,20 @@ the next session reads. This note is the authority on where each kind goes.
    the code expects them even though they look like docs. Check whether
    something is *read by code* before "tidying" it.
 
+6. **In `projects/fpga-systems/`, every deliverable sits in
+   `<board>/<ip group>/docs/`, never deeper** (the Micro Architect,
+   2026-12-18: "if they are buried somewhere, they are worthless as no one
+   will find them"). The case: the LiteDRAM / granite / pumice comparison
+   and the DDR2 characterization guide were built into
+   `NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/docs/`, one level below
+   the IP group's `docs/`. The Micro Architect could not find them. A
+   sub-project (`ddr2-characterization/`, a target, a harness) may keep its
+   markdown sources and its generator script, but the generator writes the
+   PDF / DOCX into the IP group's `docs/`, and superseded revisions go to
+   that folder's `Archived/`. The same holds for `reports/perf/` style
+   folders: a report PDF is a deliverable, so it goes in `docs/` too.
+   `projects/fpga-systems/fpga-library.md` links each one at that path.
+
 ## Every book directory has an index and an overview
 
 **Rule (Sean, 2026-07-25): every directory under `docs/markdown/` carries both

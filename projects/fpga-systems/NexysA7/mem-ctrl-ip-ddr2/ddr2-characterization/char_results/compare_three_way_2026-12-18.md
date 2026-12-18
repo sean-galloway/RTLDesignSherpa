@@ -303,7 +303,7 @@ run twice (`fin`, `fin2`); the two agreed. This edition ran once.
 ## Previous editions
 
 The four earlier editions are in git history; the 12-05 and 12-17 PDFs are
-in `docs/Archived/`. The 12-17 edition's account of the mixed window
+in `NexysA7/mem-ctrl-ip-ddr2/docs/Archived/`. The 12-17 edition's account of the mixed window
 (granite 579 MB/s read, pumice 418, ISSUE-025 open) is superseded by this
 one's. Their account of pumice's 16-entry pool (MC-031), the
 FR-FCFS work (MC-032, MC-033, BUG-007, MC-035, ISSUE-012) and the run-size
@@ -619,7 +619,8 @@ build's routed checkpoint (`fpga/build/vivado_project/ddr2_char.runs/impl_1/
 from the commit in the builds table to regenerate one). The figures above
 are the record.
 
-PDF: `docs/LiteDRAM_granite_pumice_Comparison_2026-12-18.pdf`, built by
+PDF: `NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-18.pdf`
+(the IP group's docs folder, beside the other mem-ctrl board books), built by
 `docs/generate_compare_pdf.sh` (the house pipeline, the guide's fonts and title
 header; its index and style file are in `docs/compare_three_way/`). The CSVs
 are in `csv/` beside this file.

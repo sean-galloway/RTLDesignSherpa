@@ -44,8 +44,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 OUTPUT_BASENAME="DDR2_Characterization_Guide_v${REV}"
-OUTPUT_DOCX="${OUTPUT_BASENAME}.docx"
-OUTPUT_PDF="${OUTPUT_BASENAME}.pdf"
+# Deliverables live in the IP group docs/ (<board>/<ip group>/docs, Micro Architect 2026-12-18)
+OUT_DIR="${SCRIPT_DIR}/../../docs"
+OUTPUT_DOCX="${OUT_DIR}/${OUTPUT_BASENAME}.docx"
+OUTPUT_PDF="${OUT_DIR}/${OUTPUT_BASENAME}.pdf"
 
 cd "${SCRIPT_DIR}"
 

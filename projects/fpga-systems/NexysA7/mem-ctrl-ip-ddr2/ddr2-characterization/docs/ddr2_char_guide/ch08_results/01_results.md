@@ -23,7 +23,7 @@ LiteDRAM has one configuration.
 
 The full record, with every profile's per-scenario table and the per-plane
 area breakdown, is `char_results/compare_three_way_2026-12-18.md`, and as a
-PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-18.pdf`.
+PDF `NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-18.pdf`.
 
 | | LiteDRAM | granite | pumice |
 |---|---|---|---|
