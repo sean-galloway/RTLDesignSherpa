@@ -100,8 +100,8 @@ when DFI_RATE &lt; the field width.</p>
         <td>[8:7]</td>
         <td><a href="#gear_ratio.desc">gear_ratio</a></td>
         <td>
-            <span title='Readable and Writable'>rw</span></td>
-        <td>0x2
+            <span title='Read-only'>r</span></td>
+        <td>-
         </td>
         <td>
             <input id="_FieldValueTestergear_ratio" class="field-value-tester"
@@ -200,7 +200,7 @@ when DFI_RATE &lt; the field width.</p>
     <a class="headerlink" href="#gear_ratio.desc" title="Permalink to this headline"></a>
 </h3>
 <div id="_Content.gear_ratio.desc">
-<p>gear_ratio = log2(active DFI_RATE)</p>
+<p>gear_ratio = log2(DFI_RATE), read-only: the build's DFI gear (pumice_top DFI_RATE), which the DFI plane runs at. Must equal the PHY's nphases (Nexys A7 a7ddrphy: 4, reads 2). Writes are ignored.</p>
 </div>
 
 <h3 id="wr_phase.desc">wr_phase

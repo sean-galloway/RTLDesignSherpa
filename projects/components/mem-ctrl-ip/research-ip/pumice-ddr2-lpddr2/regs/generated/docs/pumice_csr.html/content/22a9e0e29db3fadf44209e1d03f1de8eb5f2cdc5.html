@@ -243,7 +243,7 @@
     <a class="headerlink" href="#soft_reset.desc" title="Permalink to this headline"></a>
 </h3>
 <div id="_Content.soft_reset.desc">
-<p>Write 1 to assert internal soft reset (self-clearing)</p>
+<p>Not wired in pumice: pumice_top does not read this field, so a write resets nothing. Stores the written value (not self-clearing).</p>
 </div>
 
 <h3 id="RSVD_30_9.desc">RSVD_30_9
@@ -315,6 +315,6 @@ at once: restart only an idle, precharged controller.</p>
     <a class="headerlink" href="#init_start.desc" title="Permalink to this headline"></a>
 </h3>
 <div id="_Content.init_start.desc">
-<p>Write 1 to start init</p>
+<p>Not wired in pumice: pumice_top does not read this field (init runs from reset; a re-init is init_force_restart). Stores the written value only.</p>
 </div>
 </div>

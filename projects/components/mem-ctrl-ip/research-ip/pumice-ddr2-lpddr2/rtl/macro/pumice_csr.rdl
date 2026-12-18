@@ -1086,7 +1086,7 @@ addrmap pumice_csr {
         name = "Scheduler: Adaptive Direction Starvation Bound";
         desc = "Cycles the waiting direction may hold live work with no column
                 of its own before it takes the bus (0 = no bound).";
-        field { sw = rw; hw = r; desc = "starvation bound, cycles"; } starve[11:0] = 12'd512;
+        field { sw = rw; hw = r; desc = "starvation bound, cycles (reset 128 since 2026-12-17, ISSUE-025: the worst write wait is least near 128; a smaller bound turns the bus so often the writes get less service)"; } starve[11:0] = 12'd128;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_12[31:12] = 20'h0;
     } SCHED_DIR_STARVE @ 0x1D4;
 

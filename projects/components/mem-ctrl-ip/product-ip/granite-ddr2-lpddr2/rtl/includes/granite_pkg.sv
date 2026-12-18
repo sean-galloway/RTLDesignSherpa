@@ -55,7 +55,7 @@ package granite_pkg;
     //
     // 0 (no cap) since the record store (memory-controllers MC-045,
     // 2026-12-15): the adaptive direction switch (DIR_ADAPT) bounds a hold by
-    // the other side's starvation (SCHED_DIR_STARVE, 512 cycles) and its own
+    // the other side's starvation (SCHED_DIR_STARVE, 128 cycles) and its own
     // drought, so the cap no longer guards against the 2048-run holds above;
     // it only cut long read runs and flipped the row preference mid-stream.
     // char perf suite, record store, multigen / concurrent col_major_bl8

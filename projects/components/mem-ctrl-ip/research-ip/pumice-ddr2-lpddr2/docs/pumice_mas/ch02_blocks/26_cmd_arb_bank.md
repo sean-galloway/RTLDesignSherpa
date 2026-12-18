@@ -139,7 +139,7 @@ Two fixes changed this logic after the TASK-063 measurements below:
 | Register | Fields (reset) |
 |---|---|
 | `SCHED_DIR_ADAPT` (0x1D0) | `en` (1), `close_excl` (0), `close` (0), `wr_hi` (0 = off), `wr_lo` (4), `idle` (32) |
-| `SCHED_DIR_STARVE` (0x1D4) | `starve` (512; 0 = no bound) |
+| `SCHED_DIR_STARVE` (0x1D4) | `starve` (128; 0 = no bound) |
 
 : Table 2.26.5: BANK_PICK direction CSRs
 

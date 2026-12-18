@@ -3053,7 +3053,7 @@ module granite_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_DIR_STARVE.starve.value <= 12'h200;
+            field_storage.SCHED_DIR_STARVE.starve.value <= 12'h80;
         end else begin
             if(field_combo.SCHED_DIR_STARVE.starve.load_next) begin
                 field_storage.SCHED_DIR_STARVE.starve.value <= field_combo.SCHED_DIR_STARVE.starve.next;

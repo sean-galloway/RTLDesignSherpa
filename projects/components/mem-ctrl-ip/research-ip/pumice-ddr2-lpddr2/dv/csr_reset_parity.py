@@ -272,7 +272,7 @@ FIELDS = {
     "SCHED_DIR_ADAPT.idle": dict(ships=0x20, note="32-cycle own-column drought (FR-FCFS FR_DIR_IDLE), raised to the turnaround"),
     "SCHED_DIR_ADAPT.close": dict(ships=0x0, note="the owner closes the other side's open row at once (the 64-column-run fix; 1/2/4 measured worse)"),
     "SCHED_DIR_ADAPT.close_excl": dict(ships=0x0, note="tweak 2 candidate; reset per the TASK-063 measurement"),
-    "SCHED_DIR_STARVE.starve": dict(ships=0x200, note="512-cycle starvation bound (FR-FCFS FR_WR_STARVE)"),
+    "SCHED_DIR_STARVE.starve": dict(ships=0x80, note="128-cycle starvation bound (512 until 2026-12-17, ISSUE-025)"),
     # ---- memory-controllers MC-043: the MC-037 streak cap, always built on
     #      the record store; the resets are the Micro Architect's rulings ----
     "SCHED_FAIR_CFG.streak_en": dict(ships=0x1, note="streak cap on under records (MC-043 ruled Q6)"),

@@ -1582,12 +1582,12 @@ of its own before it takes the bus (0 = no bound).</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 11:0|  starve  |  rw  |0x200|  — |
+| 11:0|  starve  |  rw  | 0x80|  — |
 |31:12|RSVD_31_12|   r  | 0x0 |  — |
 
 #### starve field
 
-<p>starvation bound, cycles</p>
+<p>starvation bound, cycles (reset 128 since 2026-12-17, ISSUE-025: the worst write wait is least near 128; a smaller bound turns the bus so often the writes get less service)</p>
 
 #### RSVD_31_12 field
 

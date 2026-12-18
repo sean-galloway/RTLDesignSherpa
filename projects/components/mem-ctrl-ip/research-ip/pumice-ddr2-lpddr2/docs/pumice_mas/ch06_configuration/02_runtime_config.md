@@ -38,7 +38,7 @@ software has given only its part timings runs the recommended configuration.
 | `PAGE_POLICY_CFG.policy_mode`, `PAGE_TIMEOUT_CFG.tr_init` | 3, 0 | fixed_open with no idle timer: open page plus the predictor-armed drain close |
 | `REFRESH_TUNING.page_policy_or` | 0 | No static override (build default OPEN) |
 | `SCHED_DIR_ADAPT` | en 1, idle 32, wr_lo 4, wr_hi 0, close 0, close_excl 0 | The adaptive read / write switch, no write-depth drain |
-| `SCHED_DIR_STARVE.starve` | 512 | Starvation bound on the waiting direction |
+| `SCHED_DIR_STARVE.starve` | 128 | Starvation bound on the waiting direction |
 | `SCHED_FAIR_CFG` | streak_en 1, streak_cap 32 | Row-hit streak cap |
 | `SCHED_POLICY.fast_rd_release`, `.fast_rearm_span` | 1, 1 | Fast read release with the span re-arm |
 | `SCHED_POLICY.dual_issue` | 1 | The row lane (CSR reset ruling, 2026-12-17; was 0). Inert until `DFI_PHASE.row_phase` is moved off both column phases |

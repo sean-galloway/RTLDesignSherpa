@@ -549,7 +549,7 @@ built in pumice). Resets are the measured recommended values. Mechanism:
 | | 13:8 | `wr_hi` | 0 | Write depth (schedulable `head` + `head2` records) that forces a write drain; 0 = off |
 | | 21:16 | `wr_lo` | 4 | Write depth that releases the drain |
 | | 31:24 | `idle` | 32 | Own-column drought before the bus may turn (at least tRTW leaving reads, tWTR leaving writes) |
-| `SCHED_DIR_STARVE` | 11:0 | `starve` | 512 | Cycles the waiting direction may hold live work with no column before it takes the bus; 0 = no bound |
+| `SCHED_DIR_STARVE` | 11:0 | `starve` | 128 | Cycles the waiting direction may hold live work with no column before it takes the bus; 0 = no bound |
 
 : Table 4.2.28: SCHED_DIR_ADAPT and SCHED_DIR_STARVE fields
 

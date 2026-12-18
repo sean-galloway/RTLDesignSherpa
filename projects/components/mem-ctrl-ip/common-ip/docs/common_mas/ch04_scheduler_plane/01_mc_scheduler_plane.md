@@ -469,7 +469,7 @@ The bus leaves the owning direction `r_dir` only when the other side has a live 
 | `dir_wr_hi_i` | `SCHED_DIR_ADAPT.wr_hi` (bits 13:8) | 0 | write depth that forces the writes; 0 = no watermark (pumice runs read priority) |
 | `dir_wr_lo_i` | `SCHED_DIR_ADAPT.wr_lo` (bits 21:16) | 4 | write depth that releases a watermark drain |
 | `dir_idle_i` | `SCHED_DIR_ADAPT.idle` (bits 31:24) | 32 | own-column drought before the switch (at least the turnaround) |
-| `dir_starve_i` | `SCHED_DIR_STARVE.starve` (0x1D4) | 512 | the other side's wait bound; 0 = off |
+| `dir_starve_i` | `SCHED_DIR_STARVE.starve` (0x1D4) | 128 | the other side's wait bound; 0 = off |
 
 : DIR_ADAPT ports and the pumice / granite CSRs, identical in both register maps (resets are the measured recommended values)
 

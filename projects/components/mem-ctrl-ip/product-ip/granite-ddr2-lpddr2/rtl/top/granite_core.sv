@@ -202,7 +202,7 @@ module granite_core
     input  wire logic [5:0]            dir_wr_hi_i    = 6'd0,
     input  wire logic [5:0]            dir_wr_lo_i    = 6'd4,
     input  wire logic [7:0]            dir_idle_i     = 8'd32,
-    input  wire logic [11:0]           dir_starve_i   = 12'd512,
+    input  wire logic [11:0]           dir_starve_i   = 12'd128,
     input  wire logic [3:0]            dir_close_i    = 4'd0,
     input  wire logic                  dir_close_excl_i = 1'b0,
 

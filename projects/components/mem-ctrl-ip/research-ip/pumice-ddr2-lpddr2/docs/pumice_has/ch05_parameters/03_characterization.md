@@ -33,7 +33,7 @@ The controller exposes the algorithmic choices that have research-backed alterna
 | `PAGE_TIMEOUT_CFG.tr_init` | 0 to 255 idle cycles | 0 | 0 = no idle timer; the armed close-on-drain closes the row walk (pumice TASK-048). |
 | `REFRESH_TUNING.page_policy_or` | 0/3 build default (OPEN), 1 OPEN, 2 CLOSE | 0 | Static override (§5.1). |
 | `SCHED_FAIR_CFG.streak_en`, `streak_cap` | on / off, 0 to 255 columns | on, 32 | Row-hit streak cap with AXI-ID batch fairness (MC-037). |
-| `SCHED_DIR_ADAPT.*`, `SCHED_DIR_STARVE.starve` | see §3.2 | en 1, idle 32, wr_hi 0, wr_lo 4, close 0, starve 512 | Read / write direction policy. |
+| `SCHED_DIR_ADAPT.*`, `SCHED_DIR_STARVE.starve` | see §3.2 | en 1, idle 32, wr_hi 0, wr_lo 4, close 0, starve 128 | Read / write direction policy. |
 | `SCHED_POLICY.dual_issue` | on / off | 1 (since 2026-12-17; was 0) | The row lane (needs `DUAL_ISSUE = 1`, DDR2, and a distinct `DFI_PHASE.row_phase`). |
 | `SCHED_POLICY.fast_rd_release`, `fast_rearm_span` | on / off | 1, 1 | Fast command release and its span re-arm. |
 | `REF_CTRL.mode` | build default / REFab / REFpb (LPDDR2) | 0 (REFab) | |

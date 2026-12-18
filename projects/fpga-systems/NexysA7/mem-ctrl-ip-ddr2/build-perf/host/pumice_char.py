@@ -921,7 +921,7 @@ CLOSE_PAGE = CONFIGS["close_page"]
 # and the reference corner sits next to it for the single-lever delta.
 # The write-starvation bound sweep (memory-controllers ISSUE-025, Micro Architect
 # 2026-12-17: find where the cliff is, in 8-cycle steps). `defaults` plus one
-# write to SCHED_DIR_STARVE.starve (DIR_ADAPT's bound; reset 512). Spec
+# write to SCHED_DIR_STARVE.starve (DIR_ADAPT's bound; reset 128, 512 until 2026-12-17). Spec
 # "dstarve" in a profile's configs names all of them.
 DIR_STARVE_STEPS: Tuple[int, ...] = tuple(range(8, 513, 8))
 CONFIGS.update({f"dstarve{v}": ControllerConfig(f"dstarve{v}", page_reset=True, dir_starve=v)

@@ -2001,7 +2001,7 @@ BANK_PICK_CONTRACT = [
      "Own-column drought before the owner counts as stalled; the threshold is max(idle, the "
      "turnaround the switch would cost: tWTR leaving writes, tRTW leaving reads).",
      "r_stalled <= r_cur_idle >= max(dir_idle_i, r_dir ? dir_t_wtr_i : dir_t_rtw_i)", ""),
-    ("DIR_ADAPT ports", "dir_starve_i", "12", "in", "CSR SCHED_DIR_STARVE.starve (reset 512)",
+    ("DIR_ADAPT ports", "dir_starve_i", "12", "in", "CSR SCHED_DIR_STARVE.starve (reset 128)",
      "Cycles the other side may wait with live heads and no column of its own; 0 = off.",
      "r_starved <= starve != 0 && r_oth_wait >= starve", "store age_exceed deliberately NOT a term (58 turns)"),
     ("DIR_ADAPT ports", "dir_wr_hi_i / dir_wr_lo_i", "6 / 6", "in", "CSR SCHED_DIR_ADAPT.wr_hi/wr_lo (reset 0 / 4)",

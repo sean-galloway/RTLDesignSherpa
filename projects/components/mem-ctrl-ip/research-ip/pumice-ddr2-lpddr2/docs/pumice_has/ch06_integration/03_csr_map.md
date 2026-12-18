@@ -124,7 +124,7 @@ if any field is writable, `r` for read-only registers, `w` for `PERF_CTRL`.
 | 0x1C8 | `SCHED_BANK_CNT_WR2` | r | 0x00000000 | `b0[7:0]`=0x00, `b1[15:8]`=0x00, `b2[23:16]`=0x00, `b3[31:24]`=0x00 |  |
 | 0x1CC | `SCHED_BANK_CNT_WR3` | r | 0x00000000 | `b0[7:0]`=0x00, `b1[15:8]`=0x00, `b2[23:16]`=0x00, `b3[31:24]`=0x00 |  |
 | 0x1D0 | `SCHED_DIR_ADAPT` | rw | 0x20040001 | `en[0]`=0x1, `close_excl[1]`=0x0, `close[7:4]`=0x0, `wr_hi[13:8]`=0x00, `wr_lo[21:16]`=0x04, `idle[31:24]`=0x20 | §3.2. |
-| 0x1D4 | `SCHED_DIR_STARVE` | rw | 0x00000200 | `starve[11:0]`=0x200 |  |
+| 0x1D4 | `SCHED_DIR_STARVE` | rw | 0x00000080 | `starve[11:0]`=0x080 |  |
 | 0x200 | `MON_CTRL` | rw | 0x03E80028 | `RD_EN[0]`=0x0, `WR_EN[1]`=0x0, `CORE_EN[2]`=0x0, `ERROR_EN[3]`=0x1, `COMPL_EN[4]`=0x0, `TIMEOUT_EN[5]`=0x1, `THRESH_EN[6]`=0x0, `FREQ_SEL[11:8]`=0x0, `TIMEOUT_US[31:16]`=0x03E8 |  |
 | 0x204 | `MON_LATENCY_THRESH` | rw | 0x00001000 | `VAL[31:0]`=0x00001000 |  |
 | 0x208 | `MON_ROUTE` | rw | 0x00090000 | `PKT_MASK[15:0]`=0x0000, `ERR_SELECT[31:16]`=0x0009 |  |
