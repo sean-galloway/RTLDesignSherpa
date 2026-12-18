@@ -56,6 +56,28 @@ b_p1a_bmc: ind prv bmc p1c
 # Mutations (scratch flats): G2's set rule removed (w_wpb_set = 0) ->
 #   ab_p1c_t1 FAIL; G2's victim rule removed (w_wpb_vic = 0) -> ab_p1c_t2
 #   FAIL (both induction).
+# --- 2026-12-17 evening: the W_WALK stage bound; G1 walk slot (9175b5716) ---
+# Flat 4c8b31b2 (G1 takes the oldest claimed or walking candidate).
+# Lemma K (ab_p1k*): the oldest write's verdicts in W_WALK during its phase
+#   are at most RC_K = 116. A walk owns its range (ab_p1k_ovl), so psi (per
+#   line cur..hi: 1 visit, 1 per MSHR / victim entry holding it, 2 if dirty;
+#   at most 12) never rises outside its verdicts, and every verdict but a
+#   victim wait spends it (a wait on owners at its wake, u1). Victim-wait
+#   runs are held to RC2 + 1 by the claim (phi2, as lemma C's T2).
+#   kt <= (RC2 + 2) * kn + kv.
+# Lemmas A and B now cover W_WALK too. L_K (ab_p1k_rk / ab_p1k_l): the
+#   oldest is in W_WALK at most LK_N = (RC_K + 1) * KR = 8307 cycles of its
+#   phase, under the same ap_own_* owner bounds.
+# Before 9175b5716 lemma A did not hold for a walk: woken without a claim
+#   (after an MSHR wait or a step) it lost the pick to a younger W_LOOK
+#   slot's claim (cover cp_p1k_g1, scratch, reached at step 23 from reset).
+#   Mutation: these files on the pre-change flat a3a3ee1a -> ab_p1a_rk FAIL
+#   (induction, 174 s).
+# Full suite on 4c8b31b2: b_claim 753 s, b_red 769 s, b_tail 800 s, b_p1a
+#   959 s, every basalt_top group PASS (run in parallel, 14 jobs).
+# Covers (scratch kc task, depth 40): cp_p1k_rdy step 9, cp_p1k_two step 19.
+# Next: the composition with b_tail (r_ph and the reduction counters must
+#   widen: L_L 5183, L_K 8307), then step 3 (discharge ap_own_*, ap_own_hq).
 # --- 2026-12-17: the victim claim against younger writes (a8e667523) ---
 # Flat a3a3ee1a. ab_claim_vic extended: while a walking write holds the
 #   claim, no younger write slot's verdict takes a victim entry either.

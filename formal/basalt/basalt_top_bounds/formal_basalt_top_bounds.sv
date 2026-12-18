@@ -3014,11 +3014,13 @@ module formal_basalt_top_bounds (
     always_ff @(posedge clk) if (aresetn) ab_fair: assert(!w_q_bad);
 `ifdef BOUND_P1C
     // ------------------------------------------------------------------
-    // P1, step 2 (ISSUE-001): the oldest write's lookup stage.
-    // Lemma A (wake to pick): the oldest write in W_LOOK during its phase
-    // that is ready (no wait, or its wait has cleared: the sticky wake) is
-    // picked within LA_N cycles. r_pa counts its ready cycles with no
-    // lookup of its own in flight.
+    // P1, step 2 (ISSUE-001): the oldest write's lookup and walk stages.
+    // Lemma A (wake to pick): the oldest write in W_LOOK or W_WALK during
+    // its phase that is ready (no wait, or its wait has cleared: the sticky
+    // wake) is picked within LA_N cycles. r_pa counts its ready cycles with
+    // no lookup of its own in flight. A walk is never passed over for a
+    // younger write's claim: G1 takes the oldest claimed or walking
+    // candidate (ISSUE-001, W_WALK), and younger slots are in W_LOOK.
     // ------------------------------------------------------------------
     // Its ranking (ab_p1a_rk): r_pa plus the cycles the pick can still
     // be held off. The pick slot frees within w_pa_g cycles (a lookup's
@@ -3031,7 +3033,8 @@ module formal_basalt_top_bounds (
     // the MSHR it may reserve or allocate).
     localparam int LA_N = 25;
     wire w_pa_own = (x_lk_b || x_lk_c) && (x_lk_kind == 2'd1) && (x_lk_ws == h_wb);
-    wire w_pa_rdy = w_ow && (x_ws_st[h_wb] == 3'd1) && (!x_ws_wt[h_wb] || x_ws_wk[h_wb]) && !w_pa_own;
+    wire w_pa_lw  = (x_ws_st[h_wb] == 3'd1) || (x_ws_st[h_wb] == 3'd2);
+    wire w_pa_rdy = w_ow && w_pa_lw && (!x_ws_wt[h_wb] || x_ws_wk[h_wb]) && !w_pa_own;
     wire [2:0] w_pa_g = x_lk_b ? 3'd3 : x_lk_c ? 3'd2 : (x_tg_mask != 2'b00) ? 3'd1 : 3'd0;
     wire [1:0] w_pa_o = x_wp[h_wb] ? 2'd0 : (x_lk_turn == 2'd1) ? 2'd0 : (x_lk_turn == 2'd0) ? 2'd1 : 2'd2;
     wire       w_pa_rt = (x_lk_b || x_lk_c) && (x_lk_kind == 2'd0);
@@ -3045,7 +3048,7 @@ module formal_basalt_top_bounds (
         if (w_pa_rdy) ab_p1a: assert(r_pa <= 6'(LA_N));
         if (w_pa_rdy) ab_p1a_rk: assert(7'(r_pa) + 7'(w_pa_cost) <= 7'(LA_N));
     end
-    // Lemma B (one wait): the oldest write in W_LOOK during its phase,
+    // Lemma B (one wait): the oldest write in W_LOOK or W_WALK during its phase,
     // waiting with no bit of its wait vector clear yet (not woken), stays
     // so at most T_OWN cycles. Owner completion bounds are assumed here
     // (ISSUE-001 step 2; step 3 discharges each): an MSHR, the victim
@@ -3070,7 +3073,7 @@ module formal_basalt_top_bounds (
         if (w_ag_b[3]) ap_own_rs: assume(r_ag[3] < 8'(T_RS));
     end
     wire [FNB-1:0] w_pb_wv = x_ws_wv[h_wb];
-    wire w_pb_wt = w_ow && (x_ws_st[h_wb] == 3'd1) && x_ws_wt[h_wb] && !x_ws_wk[h_wb]
+    wire w_pb_wt = w_ow && w_pa_lw && x_ws_wt[h_wb] && !x_ws_wk[h_wb]
                 && !(|(w_pb_wv & ~x_busy));
     logic [7:0] r_pb;
     always_ff @(posedge clk)
@@ -3165,7 +3168,8 @@ module formal_basalt_top_bounds (
     always_comb begin
         w_vwq_bad = 1'b0;
         for (int q = 0; q < FWS; q++)
-            if (r_vwq[q] && (x_ws_st[q] == 3'd1) && (!x_ws_wt[q] || (x_ws_wv[q] != FNB'(4)))) w_vwq_bad = 1'b1;
+            if (r_vwq[q] && ((x_ws_st[q] == 3'd1) || (x_ws_st[q] == 3'd2))
+                && (!x_ws_wt[q] || (x_ws_wv[q] != FNB'(4)))) w_vwq_bad = 1'b1;
     end
     logic [3:0] w_phi1, w_phi2;
     wire  [1:0] w_pc_mw = (x_ws_wt[h_wb] && !r_vw) ? x_ws_wv[h_wb][1:0] : 2'b00;
@@ -3356,6 +3360,121 @@ module formal_basalt_top_bounds (
             ab_p1w:      assert(w_stc <= 9'(LW_N));
         end
     end
+    // Lemma K (walk rounds, ISSUE-001 W_WALK): the oldest write's verdicts
+    // during its phase, in W_WALK, are at most RC_K. A walk owns its whole
+    // range from its TAKE_EP on (ab_p1k_ovl: no other write slot owning, and
+    // not the read slot, overlaps it), so no verdict makes a new owner of a
+    // line in it: an allocation there waits on the walk, and a write to it
+    // too. What is left of the walk is psi: per line from cur to hi, 1 for
+    // the visit, 1 per MSHR and victim entry holding it, 2 if it is dirty in
+    // the array. Every verdict but a victim wait spends psi: a step (CLEAN,
+    // NEXT) its line's visit, a DIRTY its line's dirty copy (2) for the
+    // victim entry it takes (1), a wait on owners one owner at its wake
+    // (u1 until then: ab_p1k_own). Outside the walk's verdicts psi never
+    // rises: an MSHR or a victim entry frees, a read's allocation evicts a
+    // dirty line of the range into the victim entry (2 for 1), a fill
+    // leaves its line clean. A run of victim waits is held to RC2 + 1 by
+    // the claim, as lemma C's T2 (phi2: only the read slot's walk can
+    // retake the entry). So kt <= (RC2 + 2) * kn + kv, kn <= PSI_MAX.
+    localparam int PSI_MAX = 3 + 2 + 1 + 2 * 3;
+    localparam int RC_K = (RC2 + 2) * PSI_MAX + RC2 + 1;
+    wire        w_pk_in  = w_ow && (x_ws_st[h_wb] == 3'd2);
+    wire        w_pk_vd  = x_lk_c && (x_lk_kind == 2'd1) && (x_lk_ws == h_wb);
+    wire        w_pk_vv  = (x_act == 4'd1) && x_why_vic;
+    wire [25:0] w_pk_cur = x_ws_cur[h_wb];
+    wire [25:0] w_pk_hi  = x_ws_hi[h_wb];
+    wire        w_pk_unw = x_ws_wt[h_wb] && !x_ws_wk[h_wb] && !(|(x_ws_wv[h_wb] & ~x_busy));
+    wire        w_pk_u1  = w_pk_unw && !r_vw;
+    wire        w_pk_u2  = w_pk_unw &&  r_vw;
+    wire  [1:0] w_pk_mw  = w_pk_u1 ? x_ws_wv[h_wb][1:0] : 2'b00;
+    logic [3:0] w_psi;
+    always_comb begin
+        logic [3:0] p;
+        p = '0;
+        for (int j = 0; j < 3; j++) begin
+            logic [25:0] l;
+            l = w_pk_cur + 26'(j);
+            if ((26'(j) == 26'd0) || (l <= w_pk_hi)) begin
+                p = p + 4'd1;
+                for (int m = 0; m < 2; m++)
+                    if ((x_m_own[m] || (x_m_busy[m] && w_pk_mw[m])) && (x_m_line[m] == l)) p = p + 4'd1;
+                if (x_vic_busy && (x_vic_line == l)) p = p + 4'd1;
+                for (int st = 0; st < 16; st++)
+                    if ((4'(st) == l[3:0])
+                        && ((w_eff0[st][23] && w_eff0[st][22] && (w_eff0[st][21:0] == l[25:4]))
+                         || (w_eff1[st][23] && w_eff1[st][22] && (w_eff1[st][21:0] == l[25:4]))))
+                        p = p + 4'd2;
+            end
+        end
+        w_psi = p;
+    end
+    logic [7:0] r_kt;
+    logic [3:0] r_kn, r_kv;
+    always_ff @(posedge clk)
+        if (!aresetn || !w_pk_in) begin r_kt <= '0; r_kn <= '0; r_kv <= '0; end
+        else if (w_pk_vd) begin
+            if (r_kt != 8'hff) r_kt <= r_kt + 8'd1;
+            if (w_pk_vv) begin if (r_kv != 4'hf) r_kv <= r_kv + 4'd1; end
+            else begin r_kv <= '0; if (r_kn != 4'hf) r_kn <= r_kn + 4'd1; end
+        end
+    // helpers. A write's range is at most 3 lines; a walk overlaps no other
+    // owner; an owner wait of a walking slot (not woken, not a victim wait)
+    // names only MSHRs and victim entries, each holding its cursor's line
+    // while busy; a slot's lookup in flight was a candidate at its pick
+    logic w_pk_rng_bad, w_pk_ovl_bad, w_pk_own_bad, w_pk_lk_bad;
+    always_comb begin
+        w_pk_rng_bad = 1'b0; w_pk_ovl_bad = 1'b0; w_pk_own_bad = 1'b0; w_pk_lk_bad = 1'b0;
+        for (int q = 0; q < FWS; q++) begin
+            if ((x_ws_st[q] != 3'd0) && ((x_ws_hi[q] < x_ws_lo[q]) || (x_ws_hi[q] - x_ws_lo[q] > 26'd2)))
+                w_pk_rng_bad = 1'b1;
+            if (x_ws_st[q] == 3'd2) begin
+                for (int r = 0; r < FWS; r++)
+                    if ((r != q) && (x_ws_st[r] >= 3'd2) && (x_ws_st[r] <= 3'd5)
+                        && (x_ws_lo[r] <= x_ws_hi[q]) && (x_ws_lo[q] <= x_ws_hi[r])) w_pk_ovl_bad = 1'b1;
+                if ((x_rs_st != 2'd0) && (x_rs_lo <= x_ws_hi[q]) && (x_ws_lo[q] <= x_rs_hi)) w_pk_ovl_bad = 1'b1;
+                if (x_ws_wt[q] && !x_ws_wk[q] && !r_vwq[q]
+                    && ((x_ws_wv[q][3 +: FWS + 1] != '0)
+                        || (x_ws_wv[q][0] && x_m_busy[0] && (x_m_line[0] != x_ws_cur[q]))
+                        || (x_ws_wv[q][1] && x_m_busy[1] && (x_m_line[1] != x_ws_cur[q]))
+                        || (x_ws_wv[q][2] && x_vic_busy && (x_vic_line != x_ws_cur[q]))))
+                    w_pk_own_bad = 1'b1;
+            end
+        end
+        if ((x_lk_b || x_lk_c) && (x_lk_kind == 2'd1) && (x_ws_st[x_lk_ws] == 3'd2)
+            && x_ws_wt[x_lk_ws] && !x_ws_wk[x_lk_ws] && !(|(x_ws_wv[x_lk_ws] & ~x_busy))) w_pk_lk_bad = 1'b1;
+    end
+    always_ff @(posedge clk) if (aresetn) begin
+        ab_p1k_rng: assert(!w_pk_rng_bad);
+        ab_p1k_ovl: assert(!w_pk_ovl_bad);
+        ab_p1k_own: assert(!w_pk_own_bad);
+        ab_p1k_lk:  assert(!w_pk_lk_bad);
+        if (w_pk_in) begin
+            ab_p1k_psi: assert(w_psi >= 4'd1);
+            ab_p1k_rv:  assert((r_kv == 4'd0) || r_vw);
+            ab_p1k_cnt: assert(9'(r_kn) + 9'(r_kv) <= 9'(r_kt));
+            ab_p1k_t1:  assert(5'(r_kn) + 5'(w_psi) <= 5'(PSI_MAX) + 5'(w_pk_u1));
+            if (r_vw) ab_p1k_t2: assert(5'(r_kv) + 5'(w_phi2) <= 5'(RC2 + 1) + 5'(w_pk_u2));
+            ab_p1k_kv:  assert(r_kv <= 4'(RC2 + 1));
+            ab_p1k_tot: assert(12'(r_kt) <= 12'(RC2 + 2) * 12'(r_kn) + 12'(r_kv));
+            ab_p1k:     assert(r_kt <= 8'(RC_K));
+        end
+    end
+    // L_K (the W_WALK stage, from lemmas A, B and K): the oldest write is in
+    // W_WALK at most LK_N cycles of its phase, KR per round as L_L (an
+    // unwoken wait, the wake, ready to pick, the lookup), at most RC_K + 1
+    // rounds (K: RC_K verdicts that keep it walking, then the step out).
+    localparam int LK_N = (RC_K + 1) * KR;
+    logic [13:0] r_kc;
+    always_ff @(posedge clk)
+        if (!aresetn || !w_pk_in) r_kc <= '0;
+        else if (r_kc != 14'h3fff) r_kc <= r_kc + 14'd1;
+    wire [14:0] w_lk_cost = 15'(8'(RC_K) - r_kt) * 15'(KR) + 15'(w_ll_c);
+    always_ff @(posedge clk) if (aresetn) begin
+        if (w_pk_in) begin
+            ab_p1k_rk: assert(15'(r_kc) + w_lk_cost <= 15'(LK_N));
+            ab_p1k_l:  assert(r_kc <= 14'(LK_N));
+        end
+    end
 `ifdef COVER
     // non-vacuity: each lemma's counted state lasts several cycles
     always_ff @(posedge clk) if (aresetn) begin
@@ -3367,6 +3486,10 @@ module formal_basalt_top_bounds (
         cp_p1c_rn1:  cover(w_pc_in && (r_rn1 >= 4'd1));
         cp_p1c_vic:  cover(w_pc_in && (r_rnv >= 4'd1));
         cp_p1c_two:  cover(w_pc_in && (r_tot >= 8'd2));
+        // the walk: two verdicts in its phase, and a ready walk held off
+        // its pick for a while (lemma A on W_WALK)
+        cp_p1k_two:  cover(w_pk_in && (r_kt >= 8'd2));
+        cp_p1k_rdy:  cover(w_pk_in && w_pa_rdy && (r_pa >= 6'd2));
     end
 `endif
 `endif

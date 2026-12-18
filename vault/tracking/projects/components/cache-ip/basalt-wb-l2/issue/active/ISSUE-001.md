@@ -434,3 +434,38 @@ sby.
   b_tail and every basalt_top group PASS. Mutation: the same harness on
   the pre-fix flat fails ab_claim_vic (induction).
 - Next: the W_WALK stage bound, then the composition with b_tail.
+
+### W_WALK stage bound; G1 takes the walk (2026-12-17 evening, Micro Architect: walker wins the slot)
+
+- Lemma K (formal, ab_p1k*): the oldest write's verdicts in W_WALK during
+  its phase are at most 116. A walk owns its range, so what is left of it
+  (per line: the visit, each MSHR and victim entry holding it, 2 if dirty)
+  never grows outside its own verdicts, and each verdict but a victim wait
+  spends some; victim-wait runs are held by the claim, as in lemma C.
+- Gap found extending lemma A (wake to pick) to the walk: G1 took the
+  oldest *claimed* candidate, so a walk woken without a claim (after an
+  MSHR wait, or between steps) lost the pick to a younger W_LOOK slot whose
+  claim woke in the same cycle, bounded only by those slots' rounds. Cover
+  cp_p1k_g1 reached it from reset at step 23 (6.5 min).
+- RTL (9175b5716): under G1 the slot taken is the oldest candidate that is
+  claimed or walking. Walking slots are always older than W_LOOK slots, so
+  a candidate walk is never passed over; reads are unaffected. MAS 2.2.
+- Sim: new g1 cells in test_basalt_reblock (two fills reserve a set, the
+  walk waits on one MSHR unclaimed, a younger whole-line write waits on
+  both claimed; both wake together). Old RTL: a pass-over in every trial.
+  New: g1pass 0, g1walk 22 / 54. From clean: basalt FULL 410/410,
+  Genesys2 basalt 7/7, Genesys2 ref 30/30, NexysA7 basalt 3/3, 0 reruns.
+- Board (Genesys2, build-gabbro/results/issue001g_2026-12-17, 88a2f49e6):
+  basalt WNS +0.843 / WHS +0.013 ns, 10,115 LUT / 6,350 FF; A-B-A against
+  task007b 0 failed rows, 0 mismatched beats, worst seq row +0.61% (the old
+  run's rd1 was the outlier). onyxl2 WNS +0.432 ns, 585 cells CRC- and
+  cycle-identical to y1.
+- Formal (flat 4c8b31b2): lemmas A and B cover W_WALK; L_K: the oldest
+  write is in W_WALK at most 8307 cycles of its phase (under ap_own_*).
+  Full suite PASS (b_claim, b_red, b_tail, b_p1a, every basalt_top group).
+  Mutation: the harness on the pre-change flat fails ab_p1a_rk. Covers
+  cp_p1k_rdy step 9, cp_p1k_two step 19.
+- Every pre-B stage of the oldest write now has a lemma: W_LOOK (L_L
+  5183), W_WALK (L_K 8307), W_ARR (L_W), W_ISSUE / W_MEMB / W_B (b_tail).
+- Next: compose them with b_tail into P1 (r_ph and the reduction counters
+  widen past 9 bits), then step 3: discharge ap_own_* and ap_own_hq.
