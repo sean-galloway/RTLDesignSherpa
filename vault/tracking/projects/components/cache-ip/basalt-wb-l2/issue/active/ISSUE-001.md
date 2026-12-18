@@ -447,7 +447,8 @@ sby.
   MSHR wait, or between steps) lost the pick to a younger W_LOOK slot whose
   claim woke in the same cycle, bounded only by those slots' rounds. Cover
   cp_p1k_g1 reached it from reset at step 23 (6.5 min).
-- RTL (9175b5716): under G1 the slot taken is the oldest candidate that is
+- RTL (26c199d9a; built and board-run as 9175b5716 before a rebase onto
+  main, identical cache-ip files): under G1 the slot taken is the oldest candidate that is
   claimed or walking. Walking slots are always older than W_LOOK slots, so
   a candidate walk is never passed over; reads are unaffected. MAS 2.2.
 - Sim: new g1 cells in test_basalt_reblock (two fills reserve a set, the
@@ -455,7 +456,7 @@ sby.
   both claimed; both wake together). Old RTL: a pass-over in every trial.
   New: g1pass 0, g1walk 22 / 54. From clean: basalt FULL 410/410,
   Genesys2 basalt 7/7, Genesys2 ref 30/30, NexysA7 basalt 3/3, 0 reruns.
-- Board (Genesys2, build-gabbro/results/issue001g_2026-12-17, 88a2f49e6):
+- Board (Genesys2, build-gabbro/results/issue001g_2026-12-17, 9fbd66729):
   basalt WNS +0.843 / WHS +0.013 ns, 10,115 LUT / 6,350 FF; A-B-A against
   task007b 0 failed rows, 0 mismatched beats, worst seq row +0.61% (the old
   run's rd1 was the outlier). onyxl2 WNS +0.432 ns, 585 cells CRC- and

@@ -7,7 +7,8 @@ step) is no longer passed over for a younger W_LOOK write whose claim woke
 in the same cycle. ../issue001y_2026-12-17 is the build before it.
 
 Bitstreams are not committed; their sha256 values are in bitstreams.sha256.
-Both were built from clean worktrees of 9175b5716, each sourcing its own
+Both were built from clean worktrees of 9175b5716 (rebased onto main as
+26c199d9a; cache-ip and formal/basalt are identical), each sourcing its own
 env_python, with the gitignored vendor/ trees and gabbro's untracked
 k7ddrphy copied in (logs/build.txt).
 

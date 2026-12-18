@@ -56,7 +56,7 @@ b_p1a_bmc: ind prv bmc p1c
 # Mutations (scratch flats): G2's set rule removed (w_wpb_set = 0) ->
 #   ab_p1c_t1 FAIL; G2's victim rule removed (w_wpb_vic = 0) -> ab_p1c_t2
 #   FAIL (both induction).
-# --- 2026-12-17 evening: the W_WALK stage bound; G1 walk slot (9175b5716) ---
+# --- 2026-12-17 evening: the W_WALK stage bound; G1 walk slot (26c199d9a) ---
 # Flat 4c8b31b2 (G1 takes the oldest claimed or walking candidate).
 # Lemma K (ab_p1k*): the oldest write's verdicts in W_WALK during its phase
 #   are at most RC_K = 116. A walk owns its range (ab_p1k_ovl), so psi (per
