@@ -114,3 +114,40 @@ wait is not measured here; the board's histogram is read-latency only.
 Open for the Micro Architect: what the 64-cycle limit protects (write latency
 for a client, a forwarding / ordering window, fairness), which sets whether
 the eight cells' loss is the price or the bound should be measured another way.
+
+## Write-starvation bound sweep, 8 to 512 in steps of 8 (2026-12-17)
+
+The Micro Architect's guide: at a high reads:writes ratio (128:1) a 512 bound is
+fine; at 2:1 the writes should wait 32 / 64 at most, so they do not sink deep in
+the queues and stall the engines writing. Measured: granite at its power-on
+settings (DIR_ADAPT), `SCHED_DIR_STARVE.starve` = 8, 16, ..., 512 (configs
+`dstarve<N>`), profiles `wrbound_r1/r2/r4/r8` = one writer at its built
+outstanding (32; the store holds 16 records, reads and writes together)
+against 1 / 2 / 4 / 8 readers (r8 on a NUM_GEN 8 build), the four bl8
+families. 1,024 cells, 0 mismatches; `dstarve512` reproduces `concurrent` /
+`multigen` defaults to the 0.1 MB/s. New proxy columns: AW->B (and AR->R)
+exact mean / max and log2-bin p99, the writer's W backpressure share.
+CSVs `dv/tests/perf/csv/granite_char_perf_wb_r124.csv`, `..._wb_r8.csv`.
+
+1. **No step; a slope that steepens below 48.** Union against the 512 reset,
+   row_major 1:1 / 2:1: 256 -2.1 / -1.4%, 128 -5.8 / -4.8%, 64 -12.4 /
+   -11.7%, 32 -23.0 / -29.3%, 16 -33.0 / -40.0%. Incremental 2:1: 128 -2.4%,
+   64 -6.3%, 32 -27.7%.
+2. **The worst write wait is lowest near 128, not 64.** row_major 1:1: 621
+   cycles at 512, 252 at 128, 275 at 64, 431 at 32, ~4,400 at 16 (2:1 the
+   same shape, ~8,800 at 16). Under ~32 the bus turns so often that the
+   writes get less service, not more.
+3. **The worst starvation is out of the bound's reach.** col_major at every
+   ratio and row_major at 8:1 are identical from 8 to 512: worst write wait
+   3,318 / 6,509 / 12,890 / 25,620 cycles (col_major 1:1..8:1), 17,232
+   (row_major 8:1); writer W backpressure 73-89%. The bound is a gap between
+   write COLUMNS (`r_oth_wait` clears on any column of the waiting side) over
+   writes that hold a store record (`w_oth_live`); hypothesis, not yet seen in
+   waves: there the 16 records fill with reads and the writes wait at the
+   intake, invisible to the counter.
+
+Recommendation: if the bound is tightened, 128 (the worst-wait minimum, -2 to
+-6% union on the cells it touches). Item 3 is the engines-stall case and needs
+a store-side remedy (intake writes counted live, or a write slot reservation),
+which is shared record-store RTL (granite, pumice, gabbro): for the Micro
+Architect's ruling.

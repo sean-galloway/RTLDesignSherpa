@@ -207,7 +207,15 @@ def _rows(dumps: Dict[str, str], cell_re: Optional[str]) -> List[dict]:
                          "union_mbs": round(c["wr_bw_mb_s"] + c["rd_bw_mb_s"], 1),
                          "mismatches": c["mismatched"], "ok": int(c["ok"]),
                          "wr_cycles": c["wr_cycles"], "rd_cycles": c["rd_cycles"],
-                         "job": job})
+                         "job": job,
+                         # latency (exact mean / max, log2-bin p99 upper edge) and
+                         # the writer's W backpressure share; 0 where a cell has none
+                         "rd_lat_mean": c.get("rd_lat_mean", 0), "rd_lat_p99": c.get("rd_lat_p99", 0),
+                         "rd_lat_max": c.get("rd_lat_max", 0),
+                         "wr_lat_mean": c.get("wr_lat_mean", 0), "wr_lat_p99": c.get("wr_lat_p99", 0),
+                         "wr_lat_max": c.get("wr_lat_max_x", 0),
+                         "wr_bp_pct": (round(100.0 * c["wr_bp"] / c["wr_meter_total"], 2)
+                                       if c.get("wr_meter_total") else 0.0)})
     return rows
 
 
@@ -358,7 +366,8 @@ def main() -> int:
     rows = _rows(dumps, a.cells or None)
     out = os.path.join(a.out_dir, f"{a.controller}_char_perf{sfx}.csv")
     cols = ["profile", "cell", "wr_mbs", "rd_mbs", "union_mbs", "mismatches", "ok",
-            "wr_cycles", "rd_cycles", "job"]
+            "wr_cycles", "rd_cycles", "job", "rd_lat_mean", "rd_lat_p99", "rd_lat_max",
+            "wr_lat_mean", "wr_lat_p99", "wr_lat_max", "wr_bp_pct"]
     with open(out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols)
         w.writeheader()

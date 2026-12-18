@@ -279,8 +279,30 @@ def _record(rec) -> dict:
         "wr_cycles": int(rec.wr_cycles), "rd_cycles": int(rec.rd_cycles),
         "wr_bw_mb_s": round(rec.wr_bw_mb_s, 1), "rd_bw_mb_s": round(rec.rd_bw_mb_s, 1),
         "rd_lat_max": (rec.rd_lat.max if rec.rd_lat is not None else 0),
+        **_lat("rd", rec.rd_lat, rec.rd_hist), **_lat("wr", rec.wr_lat, rec.wr_hist),
+        "wr_bp": int(rec.wr_meter.bp), "wr_meter_total": int(rec.wr_meter.total),
         "notes": list(rec.notes),
     }
+
+
+def _lat(side: str, lat, hist) -> dict:
+    """Exact mean / min / max of one side's latency, and the log2-bin p99:
+    the upper edge (2^(b+1) - 1) of the bin holding the 99th percentile,
+    an upper bound. Zeros where the record has no histogram for the side."""
+    out = {f"{side}_lat_mean": 0.0, f"{side}_lat_min": 0, f"{side}_lat_p99": 0}
+    if lat is not None and lat.total:
+        out.update({f"{side}_lat_mean": round(lat.sum / lat.total, 1),
+                    f"{side}_lat_min": int(lat.min), f"{side}_lat_max_x": int(lat.max)})
+    hist = list(hist or ())
+    n = sum(hist)
+    if n:
+        acc, need = 0, 0.99 * n
+        for b, c in enumerate(hist):
+            acc += c
+            if acc >= need:
+                out[f"{side}_lat_p99"] = (1 << (b + 1)) - 1
+                break
+    return out
 
 
 @cocotb.test(timeout_time=60000, timeout_unit="ms")

@@ -919,6 +919,14 @@ CLOSE_PAGE = CONFIGS["close_page"]
 # The default matrix isolates one lever per axis (map, page policy, order).
 # `defaults` leads: the power-on state is the first thing a reader should see,
 # and the reference corner sits next to it for the single-lever delta.
+# The write-starvation bound sweep (memory-controllers ISSUE-025, Micro Architect
+# 2026-12-17: find where the cliff is, in 8-cycle steps). `defaults` plus one
+# write to SCHED_DIR_STARVE.starve (DIR_ADAPT's bound; reset 512). Spec
+# "dstarve" in a profile's configs names all of them.
+DIR_STARVE_STEPS: Tuple[int, ...] = tuple(range(8, 513, 8))
+CONFIGS.update({f"dstarve{v}": ControllerConfig(f"dstarve{v}", page_reset=True, dir_starve=v)
+                for v in DIR_STARVE_STEPS})
+
 DEFAULT_MATRIX = ["defaults", "close_page", "bank_interleave", "open_page",
                   "inorder", "age_thr"]
 
@@ -1291,6 +1299,11 @@ class CharRecord:
     # Exact AR->firstR latency (sum/min/max) when the build keeps it; None on
     # a bitstream without the histogram's EXACT_STATS.
     rd_lat: Optional[dc.LatStats] = None
+    # The write side of the same histogram: AW->B, exact sum/min/max and the
+    # 16 log2 bins. measure_concurrent fills them (the write-starvation bound
+    # sweep, memory-controllers ISSUE-025); empty / None elsewhere.
+    wr_lat: Optional[dc.LatStats] = None
+    wr_hist: Tuple[int, ...] = ()
     # Generators actually programmed. 1/1 on the single-engine path;
     # measure_concurrent fills in the real counts so a caller can scale a
     # per-generator invariant -- the latency histogram holds ONE entry per
@@ -2262,6 +2275,8 @@ def measure_concurrent(drv: DDR2CharDriver, sc: Scenario, *,
     rd_stats = _delta_page_stats(_ps_cc0, _try_page_stats(drv))
     rd_hist, rd_total = drv.perf_hist_dump(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
     rd_lat = drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
+    wr_hist, _wr_total = drv.perf_hist_dump(dc.HIST_BUS_WR, dc.HIST_METRIC_0)
+    wr_lat = drv.perf_hist_stats(dc.HIST_BUS_WR, dc.HIST_METRIC_0)
     drv.freeze_trace(False)
 
     mism, rd_clean = read_verdict(drv, notes)
@@ -2301,6 +2316,7 @@ def measure_concurrent(drv: DDR2CharDriver, sc: Scenario, *,
         wr_cycles=window, wr_meter=wr_meter,
         rd_cycles=window, rd_meter=rd_meter,
         rd_hist=tuple(rd_hist), rd_lat=rd_lat, rd_hist_total=rd_total, rd_hist_gap=rd_hist_gap,
+        wr_lat=wr_lat, wr_hist=tuple(wr_hist),
         bytes_moved=per_gen_bytes * max(n_rd, 1),
         wr_bytes=per_gen_bytes * max(n_wr, 1), clk_mhz=clk_mhz,
         wr_window_cyc=wr_window, rd_window_cyc=rd_window,
@@ -2839,6 +2855,14 @@ RUN_PROFILES: Dict[str, dict] = {
     # write bridge routes by position -- so writers stay at one.
     "multigen": dict(configs=["defaults", "open_page"], level="basic", families=None,
                      concurrent=(1, 2)),
+    # The write-starvation bound sweep (memory-controllers ISSUE-025): one
+    # writer at its built outstanding (32, deeper than the 16-slot store, so
+    # starved writes back up into the writer) against 1 / 2 / 4 readers, the
+    # four families, every DIR_STARVE_STEPS bound. The row carries AW->B
+    # latency and the writer's W backpressure as well as bandwidth.
+    **{f"wrbound_r{n}": dict(configs=[f"dstarve{v}" for v in DIR_STARVE_STEPS],
+                             level="basic", families=None, concurrent=(1, n))
+       for n in (1, 2, 4, 8)},
     # Everything: every preset x the full grid.
     "full": dict(configs="all", level="full", families=None),
     # Every stream pattern the board injectors make (Micro Architect 2026-10-29, the
