@@ -1,14 +1,22 @@
 # memory-controllers — task lane
 
-**Next ID: MC-051** — never recycle a number.
+**Next ID: MC-053** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 9 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [active/](active/) | 2 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 2 | ended without completing |
 | [deferred/](deferred/) | 3 | parked pending a named condition |
+
+## Active
+
+- **MC-051** -- aplite, the DDR2 budget product: a single-threaded storage plane from the
+  record-store uarch, LUT reported beside perf. [active/MC-051.md](active/MC-051.md).
+- **MC-052** -- rhyolite, the DDR2 PARE-MS research build: records in per-bank in-order
+  queues plus MS-PARE's miss-entry guard; the four-build A/B on PARE's axes.
+  [active/MC-052.md](active/MC-052.md).
 
 ## Open
 
