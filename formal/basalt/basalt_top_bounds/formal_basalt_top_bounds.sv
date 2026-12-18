@@ -257,6 +257,10 @@ module formal_basalt_top_bounds (
     logic        x_he_act, x_he_cap, x_he_cap_last;   // rtab hit engine
     logic [1:0]  x_he_e, x_he_cap_e;
     logic [2:0]  x_he_k, x_he_cap_k;
+    logic [1:0]  x_he_ptr;                   // rtab hit engine round-robin pointer
+    logic        x_f_wvalid, x_f_wready;     // the victim sequencer's W port (into the master W skid)
+    logic        x_pw_valid;                 // a pass write offered to the sequencer
+    logic [1:0]  x_ar_ptr;                   // ctrl's AR round-robin pointer (MSHRs 0, 1; 2 the read slot)
     logic [3:0]  x_rt_hcnt [3];
     logic [2:0]  x_m_beat [2];
     logic [1:0]  x_m_ent [2], x_m_err;
@@ -326,6 +330,7 @@ module formal_basalt_top_bounds (
         .\u_ctrl.r_lk_b (x_lk_b),
         .\u_ctrl.r_lk_kind (x_lk_kind), .\u_ctrl.r_lk_ws (x_lk_ws),
         .\u_ctrl.r_init_done (x_init_done),
+        .f_wvalid(x_f_wvalid), .f_wready(x_f_wready), .pw_valid(x_pw_valid),
         .tg_wr_mask(x_tg_mask), .tg_wr_set(x_tg_set), .tg_wr_valid(x_tg_valid),
         .tg_wr_dirty(x_tg_dirty), .tg_wr_tag(x_tg_tag),
         .da_wr_en(x_da_en), .da_wr_way_onehot(x_da_way), .da_wr_addr(x_da_addr),
@@ -525,6 +530,8 @@ module formal_basalt_top_bounds (
         , .\u_rtab.r_he_cap_e (x_he_cap_e)
         , .\u_rtab.r_he_cap_k (x_he_cap_k)
         , .\u_rtab.r_he_cap_last (x_he_cap_last)
+        , .\u_rtab.r_he_ptr (x_he_ptr)
+        , .\u_ctrl.r_ar_ptr (x_ar_ptr)
         , .\u_rtab.r_hcnt[0] (x_rt_hcnt[0])
         , .\u_rtab.r_hcnt[1] (x_rt_hcnt[1])
         , .\u_rtab.r_hcnt[2] (x_rt_hcnt[2])
@@ -3567,6 +3574,514 @@ module formal_basalt_top_bounds (
         // its pick for a while (lemma A on W_WALK)
         cp_p1k_two:  cover(w_pk_in && (r_kt >= 8'd2));
         cp_p1k_rdy:  cover(w_pk_in && w_pa_rdy && (r_pa >= 6'd2));
+    end
+`endif
+`endif
+`ifdef BOUND_OWN
+    // ==================================================================
+    // ISSUE-001 step 3: the owner bounds that P1's lemmas assume (ap_own_*,
+    // ap_own_hq*), each proven here without them. Order: hit job (L_H),
+    // then the victim entry, the MSHRs and the read slot.
+    // ==================================================================
+    // L_H: a hit job is queued (rtab r_hq) fewer than LH_N cycles. The hit
+    // engine owns data-array port A, runs one job at a time, a beat a cycle,
+    // and starts the next waiting job (round robin from r_he_ptr) the cycle
+    // it is idle. A waiting job e has ahead of it at most: the running
+    // job's beats still to present, and one job (8 beats) per entry
+    // strictly between the pointer and e; then its own len + 1 beats and
+    // the capture of its last. Its queued age plus that work never grows:
+    // each cycle the engine presents a beat of it, or starts a job whose
+    // beats are fewer than the 8 charged for it.
+    localparam int LH_N = 26;
+    logic [7:0] r_oh [3];     // consecutive cycles each hit job has been queued, before this one
+    always_ff @(posedge clk)
+        for (int e = 0; e < 3; e++)
+            if (!aresetn || !x_hq[e])  r_oh[e] <= '0;
+            else if (r_oh[e] != 8'hff) r_oh[e] <= r_oh[e] + 8'd1;
+    wire [3:0] w_oh_run = x_he_act ? (4'(x_rt_len[x_he_e]) + 4'd1 - 4'(x_he_k)) : 4'd0;
+    logic [5:0] w_oh_u [3];
+    always_comb
+        for (int e = 0; e < 3; e++) begin
+            logic [1:0] d;
+            d = (2'(e) >= x_he_ptr) ? 2'(e) - x_he_ptr : 2'(e) + 2'd3 - x_he_ptr;
+            if (!x_rt_hs[e])
+                w_oh_u[e] = 6'(w_oh_run) + 6'd8 * 6'(d) + 6'(x_rt_len[e]) + 6'd2;
+            else if (x_he_act && (32'(x_he_e) == e))
+                w_oh_u[e] = 6'(x_rt_len[e]) + 6'd2 - 6'(x_he_k);
+            else
+                w_oh_u[e] = 6'd1;
+        end
+    always_ff @(posedge clk) if (aresetn) begin
+        ab_ow_hptr: assert((x_he_ptr <= 2'd2)
+                           && (!x_he_act || (x_he_ptr == ((x_he_e == 2'd2) ? 2'd0 : x_he_e + 2'd1))));
+        if (x_hq[0]) ab_ow_hu0: assert(9'(r_oh[0]) + 9'(w_oh_u[0]) <= 9'(LH_N));
+        if (x_hq[0]) ab_ow_h0:  assert(r_oh[0] < 8'(LH_N));
+        if (x_hq[1]) ab_ow_hu1: assert(9'(r_oh[1]) + 9'(w_oh_u[1]) <= 9'(LH_N));
+        if (x_hq[1]) ab_ow_h1:  assert(r_oh[1] < 8'(LH_N));
+        if (x_hq[2]) ab_ow_hu2: assert(9'(r_oh[2]) + 9'(w_oh_u[2]) <= 9'(LH_N));
+        if (x_hq[2]) ab_ow_h2:  assert(r_oh[2] < 8'(LH_N));
+    end
+    // L_V: the victim entry (VICTIM_DEPTH 1) is busy fewer than LV_N
+    // consecutive cycles. Its life is seven stages, in order (a stage may
+    // be skipped, never revisited):
+    //   1 C   copy: reserved, not yet copied (8 beats on port B, then the
+    //         capture; the copy engine has no other work)          <= LV_C
+    //   2 Q   copied, drain pending, not yet in the AW stage: behind at
+    //         most one pass write's AW (drains and the pass write
+    //         alternate on a tie)                                   <= LV_Q
+    //   3 A   its AW in the sequencer's AW stage                    <= LV_A
+    //   4 W   its burst in the sequencer's W queue: behind at most one
+    //         pass burst (<= 16 beats; one pass write in flight), then
+    //         its own 8. Counted in events, each within LV_G of the last:
+    //         a beat at the sequencer port, a beat memory takes from the
+    //         W skid, or memory taking an AW at or ahead of the drain's.
+    //         At most LV_EV: each port beat is two (port, then memory),
+    //         plus the W skid's beats and the AWs ahead     <= LV_W
+    //   then W done at the sequencer (every beat it still owes memory is
+    //   in the W skid):
+    //   5 B1  its AW in the master AW skid (L_M's M1 for ID 0)     <= LV_B1
+    //   6 B2  at memory, W beats owed: those of the burst ahead of it
+    //         and its own, all in the W skid; one within LV_G2      <= LV_B2
+    //   7 B3  W done at memory; its B owed or in the B skid (M3)   <= LV_B3
+    localparam int LV_C = 9, LV_Q = 6, LV_A = 4, LV_G = 3, LV_EV = 54;
+    localparam int LV_W = LV_G * LV_EV + LV_G;
+    localparam int LV_B1 = 5, LV_G2 = 2, LV_BEATS2 = 4, LV_B3 = 7;
+    localparam int LV_B2 = LV_G2 * LV_BEATS2 + LV_G2;
+    localparam int LV_N = LV_C + LV_Q + LV_A + LV_W + LV_B1 + LV_B2 + LV_B3;
+    logic w_v_b1;
+    logic [1:0] w_v_awpos;      // the drain AW's place in the AW skid, 1 = head
+    always_comb begin
+        w_v_b1 = 1'b0; w_v_awpos = '0;
+        for (int k = 1; k >= 0; k--)
+            if ((4'(k) < x_sk_cnt[4]) && (x_awsk[k][63:62] == 2'd0)) begin
+                w_v_b1 = 1'b1; w_v_awpos = 2'(k + 1);
+            end
+    end
+    wire w_v_c = x_vic_busy && (x_vwr != x_vcp);
+    wire w_v_q = x_vic_busy && (x_vwr == x_vcp) && (x_vcp != x_vdr);
+    wire w_v_a = (x_sq == 2'd1) && !x_sq_pass;
+    wire w_v_w = (x_wq_v[0] && !x_wq_pass[0]) || (x_wq_v[1] && !x_wq_pass[1]);
+    wire w_v_b2 = r_mw_act[0] && !r_mw_wdone[0];
+    wire [2:0] w_vs = !x_vic_busy ? 3'd0 : w_v_c ? 3'd1 : w_v_q ? 3'd2
+                    : w_v_a ? 3'd3 : w_v_w ? 3'd4 : w_v_b1 ? 3'd5 : w_v_b2 ? 3'd6 : 3'd7;
+    function automatic [8:0] f_v_pre(input logic [2:0] st);   // stage bounds before st
+        case (st)
+            3'd1:    f_v_pre = 9'd0;
+            3'd2:    f_v_pre = 9'(LV_C);
+            3'd3:    f_v_pre = 9'(LV_C + LV_Q);
+            3'd4:    f_v_pre = 9'(LV_C + LV_Q + LV_A);
+            3'd5:    f_v_pre = 9'(LV_C + LV_Q + LV_A + LV_W);
+            3'd6:    f_v_pre = 9'(LV_C + LV_Q + LV_A + LV_W + LV_B1);
+            default: f_v_pre = 9'(LV_C + LV_Q + LV_A + LV_W + LV_B1 + LV_B2);
+        endcase
+    endfunction
+    logic [9:0] r_ov;         // consecutive cycles the victim entry has been busy, before this one
+    logic [2:0] r_vs_d;
+    logic [7:0] r_vt, r_vg, r_vgap;
+    wire        w_vs_same = (w_vs != 3'd0) && (w_vs == r_vs_d);
+    wire        w_v_gs = (w_vs == 3'd4) || (w_vs == 3'd6);   // stages counted in beats
+    wire        w_v_ghs = (w_vs == 3'd4) ? ((x_f_wvalid && x_f_wready) || m_w_hs || (m_aw_hs && (w_v_awpos != 2'd0)))
+                                         : m_w_hs;
+    wire [7:0]  w_vt   = (w_vs == 3'd0) ? 8'd0 : w_vs_same ? ((r_vt == 8'hff) ? r_vt : r_vt + 8'd1) : 8'd1;
+    wire [7:0]  w_vg   = !w_v_gs ? 8'd0 : w_vs_same ? r_vg : 8'd0;
+    wire [7:0]  w_vgap = !w_v_gs ? 8'd0 : w_vs_same ? ((r_vgap == 8'hff) ? r_vgap : r_vgap + 8'd1) : 8'd1;
+    always_ff @(posedge clk)
+        if (!aresetn) begin r_ov <= '0; r_vs_d <= '0; r_vt <= '0; r_vg <= '0; r_vgap <= '0; end
+        else begin
+            r_ov   <= !x_vic_busy ? 10'd0 : (r_ov == 10'h3ff) ? r_ov : r_ov + 10'd1;
+            r_vs_d <= w_vs;
+            r_vt   <= w_vt;
+            r_vg   <= w_vg + 8'(w_v_ghs && w_v_gs && (w_vg != 8'hff));
+            r_vgap <= w_v_ghs ? 8'd0 : w_vgap;
+        end
+    // the pass burst's beats through the sequencer port so far: r_cons,
+    // the beats its slot popped from the W line buffer (S10a; r_w_k is
+    // 3 bits: it counts a drain's 8 beats and wraps on a pass burst of 16)
+    wire [4:0] r_vpk = r_cons[x_wd];
+    // W beats still owed at the sequencer port through the drain's last:
+    // the burst on W ([0]) and, when the drain is [1], its 8
+    wire [5:0] w_v_rem = (x_wq_v[0] ? (x_wq_pass[0] ? (6'(x_ws_len[x_wd]) + 6'd1 - 6'(r_vpk)) : (6'd8 - 6'(x_wk))) : 6'd0)
+                       + ((x_wq_v[1] && !x_wq_pass[1]) ? 6'd8 : 6'd0);
+    // ... and at memory (B2): the drain's and a pass burst's ahead of it
+    wire [5:0] w_v_rem2 = 6'd8 - 6'(r_mw_k[0])
+                        + (((r_wq_n == 2'd2) && (r_wq[0] == 1'b1)) ? (6'(r_mw_len[1]) + 6'd1 - 6'(r_mw_k[1])) : 6'd0);
+    // B3's ranking (L_M's S8 for ID 0): a B in the B skid at place k
+    // leaves in k cycles; a B memory owes comes within 1 - r_b_wait
+    // cycles, the pass write's B ahead of it (AW order) first
+    logic [3:0] w_v3_cost;
+    always_comb begin
+        logic bsk;
+        bsk = 1'b0; w_v3_cost = 4'd0;
+        for (int k = 1; k >= 0; k--)
+            if ((4'(k) < x_sk_cnt[6]) && (x_bsk[k][4:3] == 2'd0)) begin bsk = 1'b1; w_v3_cost = 4'(k); end
+        if (!bsk)
+            w_v3_cost = 4'd1 - 4'(r_b_wait) + 4'd1 + x_sk_cnt[6]
+                      + (((r_bq_n == 2'd2) && (r_bq[0] == 1'b1)) ? 4'd2 : 4'd0);
+    end
+    always_ff @(posedge clk) if (aresetn) begin
+        if (x_vic_busy) begin
+            ab_ow_vsum: assert(11'(r_ov) + 11'd1 <= 11'(f_v_pre(w_vs)) + 11'(w_vt));
+            ab_ow_v:    assert(r_ov < 10'(LV_N));
+        end
+        if (x_vic_busy && (r_vs_d != 3'd0)) ab_ow_vmono: assert(w_vs >= r_vs_d);
+        if (w_vs == 3'd1) begin
+            ab_ow_vc: assert(w_vt <= 8'(LV_C));
+            // the copy engine presents the entry's beats from its first
+            // busy cycle on, one a cycle; then the capture of beat 7
+            ab_ow_vck: assert((x_cpp != x_vwr) ? (w_vt == (x_ce_act ? 8'(x_ce_k) : 8'd0) + 8'd1)
+                                               : (w_vt == 8'(LV_C)));
+        end
+        if (w_vs == 3'd2) ab_ow_vq: assert(w_vt <= 8'(LV_Q));
+        if (w_vs == 3'd3) ab_ow_va: assert(w_vt <= 8'(LV_A));
+        // the pass burst on W has sent fewer beats than its length
+        if (x_wq_v[0] && x_wq_pass[0]) ab_ow_vpk: assert(8'(r_vpk) <= x_ws_len[x_wd]);
+        if (w_vs == 3'd4) begin
+            ab_ow_vgap:  assert(w_vgap <= 8'(LV_G));
+            ab_ow_vsumw: assert(12'(w_vt) <= 12'(LV_G) * 12'(w_vg) + 12'(w_vgap));
+            ab_ow_vbeats: assert(9'd2 * 9'(w_v_rem) + 9'(x_sk_cnt[5]) + 9'(w_v_awpos) + 9'(w_vg) <= 9'(LV_EV));
+        end
+        if (w_vs == 3'd5) begin
+            ab_ow_vb1:   assert(w_vt <= 8'(LV_B1));
+            ab_ow_vb1rk: assert(w_vt + 8'd2 * 8'(w_v_awpos) <= 8'd5 + 8'(r_aw_wait));
+        end
+        if (w_vs == 3'd6) begin
+            ab_ow_vgap2:  assert(w_vgap <= 8'(LV_G2));
+            ab_ow_vsum2:  assert(12'(w_vt) <= 12'(LV_G2) * 12'(w_vg) + 12'(w_vgap));
+            ab_ow_vbeats2: assert(9'(w_v_rem2) + 9'(w_vg) <= 9'(LV_BEATS2));
+            ab_ow_vrem2:  assert(4'(w_v_rem2) <= x_sk_cnt[5]);
+        end
+        if (w_vs == 3'd7) begin
+            ab_ow_vb3:   assert(w_vt <= 8'(LV_B3));
+            ab_ow_vb3rk: assert(w_vt + 8'(w_v3_cost) <= 8'd6);
+        end
+    end
+    // L_R: a memory read (ID 0, 1: the MSHRs' bursts; 2: the pass read) is
+    // outstanding fewer than LR_N consecutive cycles, from ctrl's AR
+    // register to its RLAST at ctrl. Three stages, in order:
+    //   1 its AR in ctrl's AR register (the AR skid takes it when not
+    //     full; the skid drains at E = 1)                        <= LR_1
+    //   2 its AR in the AR skid (L_M's M1 for reads)             <= LR_2
+    //   3 at memory or its beats in the R skid: memory returns bursts in
+    //     AR order, so every beat ctrl takes is one ahead of its last or
+    //     its own; at most LR_BEATS of them (three IDs, 8 beats each: R8
+    //     and the fills' 8), one within LR_G of the last (a fill's beat
+    //     loses the write port to a write at most 8 cycles running,
+    //     r_wp_cnt / r_wp_prio)                         <= LR_G * 25
+    localparam int LR_1 = 4, LR_2 = 5, LR_G = 11, LR_BEATS = 24;
+    localparam int LR_3 = LR_G * LR_BEATS + LR_G;
+    localparam int LR_N = LR_1 + LR_2 + LR_3;
+    logic [1:0] w_r_st [3];
+    logic [1:0] w_r_arpos [3];     // the AR's place in the AR skid, 1 = head
+    logic [5:0] w_r_ahead [3];     // beats ctrl takes up to and including the read's last
+    always_comb
+        for (int i = 0; i < 3; i++) begin
+            logic reg_i, sk_i, mem_i, rsk_i;
+            logic [5:0] a;
+            logic       seen, done;
+            reg_i = x_ar_vld && (x_ar_pass ? (i == 2) : ((i < 2) && (32'(x_ar_m) == i)));
+            sk_i = 1'b0; w_r_arpos[i] = '0;
+            for (int k = 1; k >= 0; k--)
+                if ((4'(k) < x_sk_cnt[2]) && (32'(x_arsk[k][63:62]) == i)) begin
+                    sk_i = 1'b1; w_r_arpos[i] = 2'(k + 1);
+                end
+            rsk_i = 1'b0;
+            for (int k = 0; k < 4; k++)
+                if ((4'(k) < x_sk_cnt[3]) && (32'(x_rsk[k][69:68]) == i)) rsk_i = 1'b1;
+            mem_i = r_mr_act[i] || rsk_i;
+            w_r_st[i] = reg_i ? 2'd1 : sk_i ? 2'd2 : mem_i ? 2'd3 : 2'd0;
+            a = '0; seen = 1'b0; done = 1'b0;
+            if (r_mr_act[i]) begin
+                for (int j = 0; j < 3; j++)
+                    if ((2'(j) < r_rq_n) && !seen) begin
+                        a = a + 6'(r_mr_len[r_rq[j]]) + 6'd1 - 6'(r_mr_k[r_rq[j]]);
+                        if (32'(r_rq[j]) == i) seen = 1'b1;
+                    end
+                a = a + 6'(x_sk_cnt[3]);
+            end else begin
+                for (int k = 0; k < 4; k++)
+                    if ((4'(k) < x_sk_cnt[3]) && !done) begin
+                        a = a + 6'd1;
+                        if ((32'(x_rsk[k][69:68]) == i) && x_rsk[k][1]) done = 1'b1;
+                    end
+            end
+            w_r_ahead[i] = a;
+        end
+    wire w_r_hs = x_f_rvalid && x_f_rready;    // ctrl takes a beat from the R skid
+    // a write holding the write port's priority takes at most the rest of
+    // its burst (<= 8 beats, r_ws_k written) before its last clears it
+    wire [3:0] w_wprem = x_wp_prio ? (4'd8 - 4'(x_ws_k[x_wd])) : 4'd0;
+    // R8 carried into the state: every read in the upstream AR skid, in the
+    // read table and at memory is at most 8 beats
+    always_ff @(posedge clk) if (aresetn) begin
+        ab_ow_rlen:  assert(!(x_rt_vld[0] && (x_rt_len[0] > 8'd7)) && !(x_rt_vld[1] && (x_rt_len[1] > 8'd7))
+                            && !(x_rt_vld[2] && (x_rt_len[2] > 8'd7)));
+        ab_ow_rmlen: assert(!(r_mr_act[0] && (r_mr_len[0] > 8'd7)) && !(r_mr_act[1] && (r_mr_len[1] > 8'd7))
+                            && !(r_mr_act[2] && (r_mr_len[2] > 8'd7)));
+        // the write port's priority is set only at the eighth fill grant
+        if (x_wp_prio) ab_ow_wpc: assert(x_wp_cnt == 4'd7);
+        ab_ow_rulen: assert(!((4'd0 < x_sk_cnt[0]) && (x_uarsk[0][29:22] > 8'd7))
+                            && !((4'd1 < x_sk_cnt[0]) && (x_uarsk[1][29:22] > 8'd7)));
+    end
+    logic [1:0] r_r_st_d [3];
+    logic [9:0] r_ra [3];                      // consecutive cycles each read has been outstanding, before this one
+    logic [9:0] r_rt [3];
+    logic [7:0] r_rg [3], r_rgap [3];
+    logic [9:0] w_rt [3];
+    logic [7:0] w_rg [3], w_rgap [3];
+    always_comb
+        for (int i = 0; i < 3; i++) begin
+            logic same;
+            same = (w_r_st[i] != 2'd0) && (w_r_st[i] == r_r_st_d[i]);
+            w_rt[i]   = (w_r_st[i] == 2'd0) ? 10'd0 : same ? ((r_rt[i] == 10'h3ff) ? r_rt[i] : r_rt[i] + 10'd1) : 10'd1;
+            w_rg[i]   = (w_r_st[i] != 2'd3) ? 8'd0 : same ? r_rg[i] : 8'd0;
+            w_rgap[i] = (w_r_st[i] != 2'd3) ? 8'd0 : same ? ((r_rgap[i] == 8'hff) ? r_rgap[i] : r_rgap[i] + 8'd1) : 8'd1;
+        end
+    always_ff @(posedge clk)
+        for (int i = 0; i < 3; i++)
+            if (!aresetn) begin r_r_st_d[i] <= '0; r_ra[i] <= '0; r_rt[i] <= '0; r_rg[i] <= '0; r_rgap[i] <= '0; end
+            else begin
+                r_r_st_d[i] <= w_r_st[i];
+                r_ra[i]     <= (w_r_st[i] == 2'd0) ? 10'd0 : (r_ra[i] == 10'h3ff) ? r_ra[i] : r_ra[i] + 10'd1;
+                r_rt[i]     <= w_rt[i];
+                r_rg[i]     <= w_rg[i] + 8'(w_r_hs && (w_r_st[i] == 2'd3) && (w_rg[i] != 8'hff));
+                r_rgap[i]   <= w_r_hs ? 8'd0 : w_rgap[i];
+            end
+    function automatic [9:0] f_r_pre(input logic [1:0] st);
+        case (st)
+            2'd1:    f_r_pre = 10'd0;
+            2'd2:    f_r_pre = 10'(LR_1);
+            default: f_r_pre = 10'(LR_1 + LR_2);
+        endcase
+    endfunction
+        always_ff @(posedge clk) if (aresetn) begin
+            if (w_r_st[0] != 2'd0) begin
+                ab_ow_rsum0: assert(11'(r_ra[0]) + 11'd1 <= 11'(f_r_pre(w_r_st[0])) + 11'(w_rt[0]));
+                ab_ow_r0:    assert(r_ra[0] < 10'(LR_N));
+            end
+            if ((w_r_st[0] != 2'd0) && (r_r_st_d[0] != 2'd0)) ab_ow_rmono0: assert(w_r_st[0] >= r_r_st_d[0]);
+            if (w_r_st[0] == 2'd1) ab_ow_r10: assert(w_rt[0] <= 10'(LR_1));
+            if (w_r_st[0] == 2'd2) begin
+                ab_ow_r20:   assert(w_rt[0] <= 10'(LR_2));
+                ab_ow_r2rk0: assert(w_rt[0] + 10'd2 * 10'(w_r_arpos[0]) <= 10'd5 + 10'(r_ar_wait));
+            end
+            if (w_r_st[0] == 2'd3) begin
+                ab_ow_rgaprk0: assert(w_rgap[0] + 8'(w_wprem) <= 8'(LR_G));
+                ab_ow_rgap0:   assert(w_rgap[0] <= 8'(LR_G));
+                ab_ow_rsum30:  assert(12'(w_rt[0]) <= 12'(LR_G) * 12'(w_rg[0]) + 12'(w_rgap[0]));
+                ab_ow_rbeats0: assert(9'(w_r_ahead[0]) + 9'(w_rg[0]) <= 9'(LR_BEATS));
+            end
+        end
+        always_ff @(posedge clk) if (aresetn) begin
+            if (w_r_st[1] != 2'd0) begin
+                ab_ow_rsum1: assert(11'(r_ra[1]) + 11'd1 <= 11'(f_r_pre(w_r_st[1])) + 11'(w_rt[1]));
+                ab_ow_r1:    assert(r_ra[1] < 10'(LR_N));
+            end
+            if ((w_r_st[1] != 2'd0) && (r_r_st_d[1] != 2'd0)) ab_ow_rmono1: assert(w_r_st[1] >= r_r_st_d[1]);
+            if (w_r_st[1] == 2'd1) ab_ow_r11: assert(w_rt[1] <= 10'(LR_1));
+            if (w_r_st[1] == 2'd2) begin
+                ab_ow_r21:   assert(w_rt[1] <= 10'(LR_2));
+                ab_ow_r2rk1: assert(w_rt[1] + 10'd2 * 10'(w_r_arpos[1]) <= 10'd5 + 10'(r_ar_wait));
+            end
+            if (w_r_st[1] == 2'd3) begin
+                ab_ow_rgaprk1: assert(w_rgap[1] + 8'(w_wprem) <= 8'(LR_G));
+                ab_ow_rgap1:   assert(w_rgap[1] <= 8'(LR_G));
+                ab_ow_rsum31:  assert(12'(w_rt[1]) <= 12'(LR_G) * 12'(w_rg[1]) + 12'(w_rgap[1]));
+                ab_ow_rbeats1: assert(9'(w_r_ahead[1]) + 9'(w_rg[1]) <= 9'(LR_BEATS));
+            end
+        end
+        always_ff @(posedge clk) if (aresetn) begin
+            if (w_r_st[2] != 2'd0) begin
+                ab_ow_rsum2: assert(11'(r_ra[2]) + 11'd1 <= 11'(f_r_pre(w_r_st[2])) + 11'(w_rt[2]));
+                ab_ow_r2:    assert(r_ra[2] < 10'(LR_N));
+            end
+            if ((w_r_st[2] != 2'd0) && (r_r_st_d[2] != 2'd0)) ab_ow_rmono2: assert(w_r_st[2] >= r_r_st_d[2]);
+            if (w_r_st[2] == 2'd1) ab_ow_r12: assert(w_rt[2] <= 10'(LR_1));
+            if (w_r_st[2] == 2'd2) begin
+                ab_ow_r22:   assert(w_rt[2] <= 10'(LR_2));
+                ab_ow_r2rk2: assert(w_rt[2] + 10'd2 * 10'(w_r_arpos[2]) <= 10'd5 + 10'(r_ar_wait));
+            end
+            if (w_r_st[2] == 2'd3) begin
+                ab_ow_rgaprk2: assert(w_rgap[2] + 8'(w_wprem) <= 8'(LR_G));
+                ab_ow_rgap2:   assert(w_rgap[2] <= 8'(LR_G));
+                ab_ow_rsum32:  assert(12'(w_rt[2]) <= 12'(LR_G) * 12'(w_rg[2]) + 12'(w_rgap[2]));
+                ab_ow_rbeats2: assert(9'(w_r_ahead[2]) + 9'(w_rg[2]) <= 9'(LR_BEATS));
+            end
+        end
+    // L_F: an MSHR is busy fewer than LF_N consecutive cycles. Six stages,
+    // in order (one may be skipped, none revisited):
+    //   1 S  reserved at a pick (SPEC_EN), its verdict two cycles on  <= LF_1
+    //   2 K  adopted, its speculative burst being skipped (the read's
+    //        L_R age covers it: the burst left at the reservation)   <= LR_N
+    //   3 V  owning, its victim job not done: the victim's copy starts
+    //        the cycle after the verdict that reserved it, and a hit
+    //        job on its {set, way} was queued before that verdict (no
+    //        lookup hits a way an MSHR owns): L_H; a reservation of the
+    //        drained entry for another line can delay it 2 more  <= LF_3
+    //   4 P  victim job done, its AR not yet in ctrl's AR register: the
+    //        register takes one AR at a time, round robin over the
+    //        MSHRs and the read slot, a speculative AR first     <= LF_4
+    //   5 R  its burst (or a dropped burst) outstanding: L_R      <= LR_N
+    //   6 I  an errored fill's invalidation, first in the pick   <= LF_6
+    localparam int LF_1 = 3, LF_3 = LH_N + 3, LF_4 = 18, LF_6 = 8;
+    localparam int LF_N = LF_1 + LR_N + LF_3 + LF_4 + LR_N + LF_6;
+    function automatic [11:0] f_f_pre(input logic [2:0] st);
+        case (st)
+            3'd1:    f_f_pre = 12'd0;
+            3'd2:    f_f_pre = 12'(LF_1);
+            3'd3:    f_f_pre = 12'(LF_1 + LR_N);
+            3'd4:    f_f_pre = 12'(LF_1 + LR_N + LF_3);
+            3'd5:    f_f_pre = 12'(LF_1 + LR_N + LF_3 + LF_4);
+            default: f_f_pre = 12'(LF_1 + LR_N + LF_3 + LF_4 + LR_N);
+        endcase
+    endfunction
+    // stage 6's ranking: the pick slot frees after the lookup in flight
+    // (compare, verdict) and a registered tag write; no lookup is picked
+    // while an invalidation waits; MSHR 0's goes first, and its own tag
+    // write holds the slot a cycle. MSHR 0 goes first even when its fill
+    // errors after MSHR 1's did (once: no lookup, so no allocation, while
+    // an invalidation waits), so MSHR 1 is charged for a busy MSHR 0
+    wire [3:0] w_f_slot = x_lk_b ? 4'd3 : x_lk_c ? 4'd2 : (x_tg_mask != 2'b00) ? 4'd1 : 4'd0;
+    wire [3:0] w_f6c [2];
+    assign w_f6c[0] = w_f_slot + 4'd1;
+    assign w_f6c[1] = w_f_slot + (x_m_busy[0] ? 4'd2 : 4'd0) + 4'd1;
+    // stage 4's ranking: ctrl's AR register takes one AR a cycle when
+    // empty (round robin from r_ar_ptr over MSHR 0, 1 and the read slot;
+    // a speculative AR, for a free MSHR, first); it empties into the AR
+    // skid when the skid is not full; the skid drains at E = 1. Charge 3
+    // for a full register, 2 per skid AR less the wait spent, and 4 for
+    // each requester that can still load ahead of this MSHR: one ahead
+    // in the round robin not yet past its AR, a free MSHR (speculation)
+    wire [3:0] w_f4c [2];
+    for (genvar m = 0; m < 2; m++) begin : g_f4c
+        localparam int O = 1 - m;
+        wire [1:0] d_m  = (2'(m) >= x_ar_ptr) ? 2'(m) - x_ar_ptr : 2'(m) + 2'd3 - x_ar_ptr;
+        wire [1:0] d_o  = (2'(O) >= x_ar_ptr) ? 2'(O) - x_ar_ptr : 2'(O) + 2'd3 - x_ar_ptr;
+        wire [1:0] d_rs = (2'd2 >= x_ar_ptr) ? 2'd2 - x_ar_ptr : 2'd2 + 2'd3 - x_ar_ptr;
+        // the other MSHR can still load ahead: free (a speculative AR), or
+        // waiting for its AR (not yet sent, not a skip, which has its AR
+        // in flight already) and ahead in the round robin
+        wire o_pot  = !x_m_busy[O] || (!x_m_ar[O] && !x_m_inv[O] && !x_m_skip[O] && (d_o < d_m));
+        wire rs_pot = (x_rs_st != 2'd3) && (d_rs < d_m);
+        assign w_f4c[m] = 4'd3 * 4'(x_ar_vld) + 4'd2 * x_sk_cnt[2] - ((x_sk_cnt[2] != 4'd0) ? 4'(r_ar_wait) : 4'd0)
+                        + 4'd4 * 4'(o_pot) + 4'd4 * 4'(rs_pot);
+    end
+    // VICTIM_DEPTH 1: an MSHR with a victim job names entry 0 (r_m_vi has
+    // no reset; every allocation that sets r_m_vh writes it from the free
+    // entry's index, which is 0)
+    always_ff @(posedge clk) if (aresetn) begin
+        ab_ow_arptr: assert(x_ar_ptr <= 2'd2);
+        ab_ow_mvi: assert(!(x_m_busy[0] && x_m_vh[0] && x_m_vi[0]) && !(x_m_busy[1] && x_m_vh[1] && x_m_vi[1]));
+        // a victim job's entry was reserved: busy, or copied (r_copied
+        // clears only at a reservation and sets before the release)
+        ab_ow_mvh: assert(!(x_m_busy[0] && x_m_vh[0]) && !(x_m_busy[1] && x_m_vh[1]) || x_vic_busy || x_vic_copied);
+    end
+    // the victim's copy has presented a beat (vic_rd_n_o != 0), is done, or
+    // is pending (it presents beat 0 next cycle). The entry may since have
+    // been drained and reserved again for another line (a fence can
+    // outlast the drain): its copy then counts the same way
+    wire w_f_cpgo = x_vic_copied || x_ce_act || (x_ce_cap && (x_ce_cap_k == 3'd7)) || (x_vwr != x_cpp);
+    logic [2:0] w_fs [2];
+    always_comb
+        for (int m = 0; m < 2; m++)
+            w_fs[m] = !x_m_busy[m] ? 3'd0 : x_m_inv[m] ? 3'd6 : x_m_sp[m] ? 3'd1 : x_m_skip[m] ? 3'd2
+                    : x_m_ar[m] ? 3'd5 : x_m_vd[m] ? 3'd4 : 3'd3;
+    logic [2:0]  r_fs_d [2];
+    logic [10:0] r_of [2];    // consecutive cycles each MSHR has been busy, before this one
+    logic [9:0]  r_ft [2];
+    logic [9:0]  w_ft [2];
+    always_comb
+        for (int m = 0; m < 2; m++)
+            w_ft[m] = (w_fs[m] == 3'd0) ? 10'd0
+                    : ((w_fs[m] == r_fs_d[m]) ? ((r_ft[m] == 10'h3ff) ? r_ft[m] : r_ft[m] + 10'd1) : 10'd1);
+    always_ff @(posedge clk)
+        for (int m = 0; m < 2; m++)
+            if (!aresetn) begin r_fs_d[m] <= '0; r_of[m] <= '0; r_ft[m] <= '0; end
+            else begin
+                r_fs_d[m] <= w_fs[m];
+                r_of[m]   <= !x_m_busy[m] ? 11'd0 : (r_of[m] == 11'h7ff) ? r_of[m] : r_of[m] + 11'd1;
+                r_ft[m]   <= w_ft[m];
+            end
+        logic w_fen_bad0;
+        always_comb begin
+            w_fen_bad0 = 1'b0;
+            for (int e = 0; e < 3; e++)
+                if (x_hq[e] && (x_hset[e] == x_m_set[0]) && (x_hway[e] == x_m_way[0])
+                    && (11'(w_ft[0]) > 11'(r_oh[e]) + 11'd1)) w_fen_bad0 = 1'b1;
+        end
+        always_ff @(posedge clk) if (aresetn) begin
+            if (x_m_busy[0]) begin
+                ab_ow_fsum0: assert(12'(r_of[0]) + 12'd1 <= f_f_pre(w_fs[0]) + 12'(w_ft[0]));
+                ab_ow_f0:    assert(r_of[0] < 11'(LF_N));
+            end
+            if (x_m_busy[0] && (r_fs_d[0] != 3'd0)) ab_ow_fmono0: assert(w_fs[0] >= r_fs_d[0]);
+            if (w_fs[0] == 3'd1) ab_ow_f10: assert(w_ft[0] <= 10'(LF_1));
+            if ((w_fs[0] == 3'd2) || (w_fs[0] == 3'd5)) begin
+                // the burst is out, and has been since the stage began
+                ab_ow_fr0:  assert(w_r_st[0] != 2'd0);
+                ab_ow_fra0: assert(11'(w_ft[0]) <= 11'(r_ra[0]) + 11'd1);
+            end
+            if (w_fs[0] == 3'd3) begin
+                ab_ow_f30:   assert(w_ft[0] <= 10'(LF_3));
+                ab_ow_ffen0: assert(!w_fen_bad0);
+                if (x_m_vh[0]) ab_ow_fcp0: assert(w_f_cpgo || (w_ft[0] <= 10'd1));
+            end
+            if (w_fs[0] == 3'd4) begin
+                ab_ow_f40:   assert(w_ft[0] <= 10'(LF_4));
+                ab_ow_f4rk0: assert(11'(w_ft[0]) + 11'(w_f4c[0]) <= 11'(LF_4));
+            end
+            if (w_fs[0] == 3'd6) begin
+                ab_ow_f60:   assert(w_ft[0] <= 10'(LF_6));
+                ab_ow_f6rk0: assert(11'(w_ft[0]) + 11'(w_f6c[0]) <= 11'(LF_6));
+            end
+        end
+        logic w_fen_bad1;
+        always_comb begin
+            w_fen_bad1 = 1'b0;
+            for (int e = 0; e < 3; e++)
+                if (x_hq[e] && (x_hset[e] == x_m_set[1]) && (x_hway[e] == x_m_way[1])
+                    && (11'(w_ft[1]) > 11'(r_oh[e]) + 11'd1)) w_fen_bad1 = 1'b1;
+        end
+        always_ff @(posedge clk) if (aresetn) begin
+            if (x_m_busy[1]) begin
+                ab_ow_fsum1: assert(12'(r_of[1]) + 12'd1 <= f_f_pre(w_fs[1]) + 12'(w_ft[1]));
+                ab_ow_f1:    assert(r_of[1] < 11'(LF_N));
+            end
+            if (x_m_busy[1] && (r_fs_d[1] != 3'd0)) ab_ow_fmono1: assert(w_fs[1] >= r_fs_d[1]);
+            if (w_fs[1] == 3'd1) ab_ow_f11: assert(w_ft[1] <= 10'(LF_1));
+            if ((w_fs[1] == 3'd2) || (w_fs[1] == 3'd5)) begin
+                // the burst is out, and has been since the stage began
+                ab_ow_fr1:  assert(w_r_st[1] != 2'd0);
+                ab_ow_fra1: assert(11'(w_ft[1]) <= 11'(r_ra[1]) + 11'd1);
+            end
+            if (w_fs[1] == 3'd3) begin
+                ab_ow_f31:   assert(w_ft[1] <= 10'(LF_3));
+                ab_ow_ffen1: assert(!w_fen_bad1);
+                if (x_m_vh[1]) ab_ow_fcp1: assert(w_f_cpgo || (w_ft[1] <= 10'd1));
+            end
+            if (w_fs[1] == 3'd4) begin
+                ab_ow_f41:   assert(w_ft[1] <= 10'(LF_4));
+                ab_ow_f4rk1: assert(11'(w_ft[1]) + 11'(w_f4c[1]) <= 11'(LF_4));
+            end
+            if (w_fs[1] == 3'd6) begin
+                ab_ow_f61:   assert(w_ft[1] <= 10'(LF_6));
+                ab_ow_f6rk1: assert(11'(w_ft[1]) + 11'(w_f6c[1]) <= 11'(LF_6));
+            end
+        end
+`ifdef COVER
+    always_ff @(posedge clk) if (aresetn) begin
+        cp_ow_h2: cover(x_hq[0] && x_hq[1] && x_hq[2] && (r_oh[0] >= 8'd12));
+        cp_ow_vw: cover((w_vs == 3'd4) && x_wq_v[0] && x_wq_pass[0]);
+    end
+    // the read slot's walk sent back to wait on the victim entry, then
+    // again in the same walk: the entry was freed, the slot woken, and
+    // another lookup's verdict took the entry first
+    logic [2:0] r_rsvw;
+    always_ff @(posedge clk)
+        if (!aresetn || (x_rs_st == 2'd0)) r_rsvw <= '0;
+        else if (x_lk_c && (x_lk_kind == 2'd2) && x_why_vic && (r_rsvw != 3'd7)) r_rsvw <= r_rsvw + 3'd1;
+    always_ff @(posedge clk) if (aresetn) begin
+        cp_ow_rsvic1: cover(r_rsvw >= 3'd1);
+        cp_ow_rsvic2: cover(r_rsvw >= 3'd2);
     end
 `endif
 `endif
