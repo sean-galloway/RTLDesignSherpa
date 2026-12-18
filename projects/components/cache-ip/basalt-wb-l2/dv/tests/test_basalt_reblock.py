@@ -13,7 +13,10 @@ evict dirty lines against a walking write waiting for a victim entry (no
 read takes one while it waits: vlost 0, and its victim waits stay within
 RB_WALK_MAX_VROUNDS). The rswalk trials (the `rswalk` cells) are the walk
 trials with the read slot walking (a Device read): the same checks hold
-through its victim claim. The G1 trials (the `g1` cells) wake a walk without a
+through its victim claim. The rsturn trials (the `rsturn` cells) wake the
+read slot's walk and two claimed writes off one fill: on the read slot's
+turn no claimed write takes the pick (rs_turn_lost 0, checked in every
+kind), and the trial must build the race (rs_turn > 0). The G1 trials (the `g1` cells) wake a walk without a
 claim and a younger claimed write in the same cycle: the pick must not pass
 over the walk (g1pass 0, every cell), and the trial must build the race
 (g1walk > 0). All kinds check the sticky wake every cycle: a write slot
@@ -69,6 +72,9 @@ def _check(tb, ok):
     assert tb.g1pass == 0, (f"basalt_reblock: {tb.g1pass} write picks passed over an older "
                            f"walking candidate for a younger slot's claim (G1)")
     tb.log.info(f"REBLOCK G1 picks of an unclaimed walk: {tb.g1walk}, passed over: {tb.g1pass}")
+    assert tb.rs_turn_lost == 0, (f"basalt_reblock: {tb.rs_turn_lost} of {tb.rs_turn} picks on the "
+                                  f"read slot's turn went to a claimed write slot")
+    tb.log.info(f"REBLOCK read-slot turns: {tb.rs_turn}, lost: {tb.rs_turn_lost}")
     tb.log.info(f"REBLOCK {len(tb.results)} writes, {waited} waited, "
                 f"max rounds {max(r[3] for r in tb.results)}, {tb.woken} wakes, "
                 f"{tb.woke_lost} lost")
@@ -98,6 +104,9 @@ def _check_walk(tb, ok):
     assert tb.g1pass == 0, (f"basalt_reblock: {tb.g1pass} write picks passed over an older "
                            f"walking candidate for a younger slot's claim (G1)")
     tb.log.info(f"REBLOCK G1 picks of an unclaimed walk: {tb.g1walk}, passed over: {tb.g1pass}")
+    assert tb.rs_turn_lost == 0, (f"basalt_reblock: {tb.rs_turn_lost} of {tb.rs_turn} picks on the "
+                                  f"read slot's turn went to a claimed write slot")
+    tb.log.info(f"REBLOCK read-slot turns: {tb.rs_turn}, lost: {tb.rs_turn_lost}")
     tb.log.info(f"REBLOCK younger-write verdicts while a walk waits (action: count): {tb.yv}")
     tb.log.info(f"REBLOCK {len(tb.walks)} walks, {waited} waited for a victim entry, "
                 f"max vrounds {max(w[1] for w in tb.walks)}")
@@ -135,6 +144,22 @@ async def cocotb_test_basalt_reblock_g1(dut):
                            f"walking candidate for a younger slot's claim (G1)")
     assert tb.g1walk, "basalt_reblock: no G1 pick took an unclaimed walk; the trial built no race"
     tb.log.info(f"REBLOCK G1 picks of an unclaimed walk: {tb.g1walk}, passed over: {tb.g1pass}")
+    assert tb.rs_turn_lost == 0, (f"basalt_reblock: {tb.rs_turn_lost} of {tb.rs_turn} picks on the "
+                                  f"read slot's turn went to a claimed write slot")
+    tb.log.info(f"REBLOCK read-slot turns: {tb.rs_turn}, lost: {tb.rs_turn_lost}")
+
+
+@cocotb.test(timeout_time=400, timeout_unit="ms")
+async def cocotb_test_basalt_reblock_rsturn(dut):
+    tb = BasaltReblockTB(dut)
+    await tb.setup_clocks_and_reset()
+    ok = await tb.run_rsturn()
+    assert ok, f"basalt_reblock: data or handshake errors; first: {tb.errors[:3]}"
+    assert tb.woke_lost == 0 and tb.rt_woke_lost == 0, "basalt_reblock: a sticky wake was lost"
+    assert tb.rs_turn_lost == 0, (f"basalt_reblock: {tb.rs_turn_lost} of {tb.rs_turn} picks on the "
+                                  f"read slot's turn went to a claimed write slot")
+    assert tb.rs_turn, "basalt_reblock: the read slot never had the turn; the trial built no race"
+    tb.log.info(f"REBLOCK read-slot turns: {tb.rs_turn}, lost: {tb.rs_turn_lost}")
 
 
 @cocotb.test(timeout_time=400, timeout_unit="ms")
@@ -147,12 +172,13 @@ async def cocotb_test_basalt_reblock_ep(dut):
 # (kind, mshr, mem_delay, wr_slots, test_level); kind 'set' is the set race,
 # 'ep' the read-slot race, 'walk' / 'walkw' a walking write's victim race
 # against reads / younger writes, 'rswalk' the read slot's walk (a Device
-# read) against reads, 'g1' a walking write's pick against a younger
-# write's claim
+# read) against reads, 'rsturn' the read slot's turn against claimed
+# writes, 'g1' a walking write's pick against a younger write's claim
 def generate_params():
     reg_level = os.environ.get('REG_LEVEL', 'FUNC').upper()
     gate = [('set', 4, 16, 2, 'gate'), ('ep', 4, 16, 2, 'gate'), ('walk', 4, 16, 2, 'gate'),
-            ('walkw', 4, 16, 2, 'gate'), ('g1', 4, 16, 3, 'gate'), ('rswalk', 4, 16, 2, 'gate')]
+            ('walkw', 4, 16, 2, 'gate'), ('g1', 4, 16, 3, 'gate'), ('rswalk', 4, 16, 2, 'gate'),
+            ('rsturn', 4, 16, 3, 'gate')]
     if reg_level == 'GATE':
         return gate
     func = gate + [('set', 8, 16, 2, 'func'), ('ep', 8, 4, 2, 'func'),

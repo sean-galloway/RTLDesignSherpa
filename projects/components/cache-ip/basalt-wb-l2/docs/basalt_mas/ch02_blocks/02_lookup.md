@@ -31,7 +31,7 @@ In each pick cycle (the cycle after a verdict, or any idle cycle):
 
 1. **An errored fill's invalidation** takes the cycle first: one tag write, no lookup (Chapter 2.4).
 2. Otherwise **the read slot's walk holding a victim claim** takes the cycle once its wait has cleared (ISSUE-001, below).
-3. Otherwise **a write slot that was sent back to `WAIT`** takes the cycle once its wait has cleared, ahead of the round robin (ISSUE-001).
+3. Otherwise **a write slot that was sent back to `WAIT`** takes the cycle once its wait has cleared, ahead of the round robin (ISSUE-001), except on the read slot's turn when the read slot is a candidate. Every write pick hands the turn to the read slot, so a run of claimed write picks, each woken by an owner's release, cannot hold off the read slot's walk; a claimed write loses at most one pick to it (ISSUE-001, Micro Architect 2026-12-18; the `rsturn` cells of `test_basalt_reblock`).
 4. Otherwise **round robin by class** among: the read table, the write slot (its first lookup, from the cycle after its AW; a deferred lookup once its WLAST is in; or a step of its walk), and the read slot's walk.
 5. **Within the read table**, onyx's `slot_pick`: the lowest eligible entry, or the turn-holder (first eligible at or after `r_rt_ptr`) once `r_rt_ovt` reaches `SLOT_PICK_T`, so an eligible entry is passed at most `(SLOT_PICK_T + 1)(RD_INFLIGHT - 1)` times (Chinnakonda §9.3 asks for oldest-first; this is the bounded form the family uses).
 

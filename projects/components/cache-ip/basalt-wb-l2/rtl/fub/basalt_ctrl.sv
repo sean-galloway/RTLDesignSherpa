@@ -649,7 +649,12 @@ module basalt_ctrl
             k = (int'(r_lk_turn) + i) % 3;
             if (c[k]) w_pick_kind = lk_t'(k);
         end
-        if (w_ws_pri) w_pick_kind = K_WS;
+        // a claimed write slot takes the pick ahead of the round robin (G1),
+        // except the read slot's own turn (ISSUE-001): every write pick
+        // hands the turn to the read slot, so a run of claimed write picks
+        // (each woken by an owner's release) cannot hold off its walk. A
+        // claimed write loses at most one pick to it.
+        if (w_ws_pri && !(w_rs_cand && (r_lk_turn == K_RS))) w_pick_kind = K_WS;
         if (w_rsc && w_rs_cand) w_pick_kind = K_RS;
     end
     logic [LINE_W-1:0] w_pick_line;

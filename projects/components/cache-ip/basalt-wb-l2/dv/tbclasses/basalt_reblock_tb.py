@@ -98,6 +98,7 @@ RB_WALK_READERS = 3
 RB_WALK_LINES = 2
 RB_WALK_MAX_VROUNDS = 2 * RB_WALK_LINES
 RB_G1_DELAYS = range(0, 32)   # the walk's start across the fills' verdicts
+RB_RSTURN_DELAYS = range(0, 64)  # the Device read's start (8) x the writes' (8); two sets in turn keep the lines inside the span
 
 
 class BasaltReblockTB(BasaltTopTB):
@@ -123,6 +124,8 @@ class BasaltReblockTB(BasaltTopTB):
         self.yv = {}               # younger-write verdicts while the walk waits, by action
         self.g1pass = 0            # write picks that passed over an older walking candidate
         self.g1walk = 0            # G1 picks that took an unclaimed walking slot
+        self.rs_turn = 0           # picks on the read slot's turn with it a candidate
+        self.rs_turn_lost = 0      # of those, picks that went to a claimed write slot
 
     async def setup_clocks_and_reset(self):
         await super().setup_clocks_and_reset()
@@ -179,6 +182,15 @@ class BasaltReblockTB(BasaltTopTB):
                                      f"older walking candidate (claims {wp:b})")
                 if int(c.w_ws_pri.value) and walk[qp] and not (wp >> qp) & 1:
                     self.g1walk += 1
+            # the read slot keeps its turn (ISSUE-001): a claimed write's
+            # priority does not take the pick from a candidate read slot
+            # whose turn it is
+            if int(c.w_pick.value) and int(c.w_rs_cand.value) and int(c.r_lk_turn.value) == K_RS:
+                self.rs_turn += 1
+                if int(c.w_pick_kind.value) != K_RS:
+                    self.rs_turn_lost += 1
+                    self.log.warning(f"cycle {self.now}: the read slot's turn went to a "
+                                     f"claimed write slot")
             if self.walking and int(c.r_lk_c.value):
                 kind, act = int(c.r_lk_kind.value), int(c.w_act.value)
                 walk_lk = (kind == K_RS) if self.rs_walking else \
@@ -363,6 +375,49 @@ class BasaltReblockTB(BasaltTopTB):
                 await self._write(2, shape=shape(y), strb=0xFF)
 
             tasks = [cocotb.start_soon(t()) for t in (fill_a, fill_b, walker, young)]
+            for t in tasks:
+                await t
+            await self.wait_clocks('aclk', 60)
+        await self._readback()
+        return not self.errors and self.mismatches == 0
+
+    async def run_rsturn(self) -> bool:
+        """Read-slot turn trials (ISSUE-001): two line reads fill set S
+        (both ways reserved); a Device read of the first line takes the
+        read slot and its walk waits on that MSHR; two younger whole-line
+        writes to S find no way and wait on both MSHRs, holding claims.
+        When the first fill ends all three wake: the first claimed write
+        takes the pick, the turn passes to the read slot, and the second
+        claimed write must not take it (rs_turn_lost)."""
+        while not int(self.dut.u_ctrl.r_init_done.value):
+            await RisingEdge(self.dut.aclk)
+        shape = lambda a: ('line', a, 7, 3, INCR, CACHE_WB)  # noqa: E731
+        tags = {3: 1, 9: 1}
+        for delay in RB_RSTURN_DELAYS:
+            s = 3 if delay % 2 == 0 else 9
+            tag = tags[s]
+            a, b = self._line(s, tag), self._line(s, tag + 1)
+            y1, y2 = self._line(s, tag + 2), self._line(s, tag + 3)
+            tags[s] = tag + 4
+
+            async def fill_a(a=a):
+                await self._read(1, shape=shape(a))
+
+            async def fill_b(b=b):
+                await self.wait_clocks('aclk', 1)
+                await self._read(2, shape=shape(b))
+
+            async def walker(a=a, delay=delay):
+                await self.wait_clocks('aclk', 4 + delay % 8)
+                await self._read(3, shape=('dev', a, 7, 3, INCR, 0x0))
+
+            async def young(y, wid, gap, delay=delay):
+                await self.wait_clocks('aclk', 2 + delay // 8 + gap)
+                await self._write(wid, shape=shape(y), strb=0xFF)
+
+            tasks = [cocotb.start_soon(fill_a()), cocotb.start_soon(fill_b()),
+                     cocotb.start_soon(walker()), cocotb.start_soon(young(y1, 1, 0)),
+                     cocotb.start_soon(young(y2, 2, 1))]
             for t in tasks:
                 await t
             await self.wait_clocks('aclk', 60)
