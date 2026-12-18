@@ -24,7 +24,7 @@ exactly one state by construction rather than by discipline.
 
 - **BUG-020** -- DIR_ADAPT starvation cannot turn the bus when the waiting direction needs a row
   command first. Fixed in sim 12-18 (starvation yields the row preference when the starved side is
-  row-only; worst write wait 25,620 -> 628 cycles at starve 128); boards and formal pending.
+  row-only; worst write wait 25,620 -> 628 cycles at starve 128); both boards clean 12-18; formal pending.
   [active/BUG-020.md](active/BUG-020.md).
 
 ## Open
