@@ -2556,6 +2556,10 @@ module formal_basalt_top_bounds (
 `define BOUND_N (`BASALT_FWS * `BOUND_T1 - 2)
 `endif
     localparam int NB_W = `BOUND_N;
+    // the phase and age counters: 16 bits holds N = FWS * T1 - 2 for the
+    // composed T1 (about 14.2k, BOUND_COMP)
+    localparam int PHW = 16;
+    localparam int PHW2 = PHW + 2;
 
     always_comb if (s_arvalid) assume(s_arlen <= 8'd7);                  // R8
 
@@ -2622,34 +2626,34 @@ module formal_basalt_top_bounds (
     // (1 in the cycle after), counted while it waits for its BRESP;
     // saturates. At the B handshake the age is the write's latency from
     // its WLAST handshake to its B handshake.
-    logic [8:0] r_bage [FWS];
+    logic [PHW-1:0] r_bage [FWS];
     always_ff @(posedge clk)
         for (int q = 0; q < FWS; q++)
             if (!aresetn) r_bage[q] <= '0;
             else if (s_b_hs && (h_wb == FWW'(q))) r_bage[q] <= '0;
-            else if (s_w_hs && s_wlast && (h_ww == FWW'(q))) r_bage[q] <= 9'd1;
-            else if (r_uw_open[q] && r_uw_wdone[q] && (r_bage[q] != 9'h1ff))
-                r_bage[q] <= r_bage[q] + 9'd1;
+            else if (s_w_hs && s_wlast && (h_ww == FWW'(q))) r_bage[q] <= PHW'(1);
+            else if (r_uw_open[q] && r_uw_wdone[q] && (r_bage[q] != {PHW{1'b1}}))
+                r_bage[q] <= r_bage[q] + PHW'(1);
     always_ff @(posedge clk) if (aresetn) begin
         // slot 0: the bound, and the counter's bookkeeping
-        if (r_uw_open[0] && r_uw_wdone[0]) ab_bresp0: assert(r_bage[0] <= 9'(NB_W));
-        if (!(r_uw_open[0] && r_uw_wdone[0])) ab_bage0_0: assert(r_bage[0] == 9'd0);
-        else ab_bage1_0: assert(r_bage[0] != 9'd0);
+        if (r_uw_open[0] && r_uw_wdone[0]) ab_bresp0: assert(r_bage[0] <= PHW'(NB_W));
+        if (!(r_uw_open[0] && r_uw_wdone[0])) ab_bage0_0: assert(r_bage[0] == PHW'(0));
+        else ab_bage1_0: assert(r_bage[0] != PHW'(0));
         // slot 1: the bound, and the counter's bookkeeping
-        if (r_uw_open[1] && r_uw_wdone[1]) ab_bresp1: assert(r_bage[1] <= 9'(NB_W));
-        if (!(r_uw_open[1] && r_uw_wdone[1])) ab_bage0_1: assert(r_bage[1] == 9'd0);
-        else ab_bage1_1: assert(r_bage[1] != 9'd0);
+        if (r_uw_open[1] && r_uw_wdone[1]) ab_bresp1: assert(r_bage[1] <= PHW'(NB_W));
+        if (!(r_uw_open[1] && r_uw_wdone[1])) ab_bage0_1: assert(r_bage[1] == PHW'(0));
+        else ab_bage1_1: assert(r_bage[1] != PHW'(0));
 `ifdef BASALT_FWS_GT2
         // slot 2: the bound, and the counter's bookkeeping
-        if (r_uw_open[2] && r_uw_wdone[2]) ab_bresp2: assert(r_bage[2] <= 9'(NB_W));
-        if (!(r_uw_open[2] && r_uw_wdone[2])) ab_bage0_2: assert(r_bage[2] == 9'd0);
-        else ab_bage1_2: assert(r_bage[2] != 9'd0);
+        if (r_uw_open[2] && r_uw_wdone[2]) ab_bresp2: assert(r_bage[2] <= PHW'(NB_W));
+        if (!(r_uw_open[2] && r_uw_wdone[2])) ab_bage0_2: assert(r_bage[2] == PHW'(0));
+        else ab_bage1_2: assert(r_bage[2] != PHW'(0));
 `endif
 `ifdef BASALT_FWS_GT3
         // slot 3: the bound, and the counter's bookkeeping
-        if (r_uw_open[3] && r_uw_wdone[3]) ab_bresp3: assert(r_bage[3] <= 9'(NB_W));
-        if (!(r_uw_open[3] && r_uw_wdone[3])) ab_bage0_3: assert(r_bage[3] == 9'd0);
-        else ab_bage1_3: assert(r_bage[3] != 9'd0);
+        if (r_uw_open[3] && r_uw_wdone[3]) ab_bresp3: assert(r_bage[3] <= PHW'(NB_W));
+        if (!(r_uw_open[3] && r_uw_wdone[3])) ab_bage0_3: assert(r_bage[3] == PHW'(0));
+        else ab_bage1_3: assert(r_bage[3] != PHW'(0));
 `endif
     end
     // S1 (strengthening): writes complete their W in AW order, so an older
@@ -2663,7 +2667,7 @@ module formal_basalt_top_bounds (
                 if ((f_age(FWW'(k), h_wb) < f_age(FWW'(q), h_wb))
                     && r_uw_open[q] && r_uw_wdone[q]) begin
                     if (!(r_uw_open[k] && r_uw_wdone[k])) w_ord_bad = 1'b1;
-                    else if (!((r_bage[k] > r_bage[q]) || (r_bage[k] == 9'h1ff))) w_ord_bad = 1'b1;
+                    else if (!((r_bage[k] > r_bage[q]) || (r_bage[k] == {PHW{1'b1}}))) w_ord_bad = 1'b1;
                 end
     end
     always_ff @(posedge clk) if (aresetn) ab_ord: assert(!w_ord_bad);
@@ -2679,38 +2683,38 @@ module formal_basalt_top_bounds (
     // ------------------------------------------------------------------
     wire            w_ow  = r_uw_open[h_wb] && r_uw_wdone[h_wb];
     wire [FWW-1:0]  w_nxt = f_inc(h_wb);
-    logic [8:0]     r_ph;
+    logic [PHW-1:0] r_ph;
     always_ff @(posedge clk)
         if (!aresetn) r_ph <= '0;
         else if (s_b_hs)
             r_ph <= (r_uw_open[w_nxt] && (r_uw_wdone[w_nxt] || (s_w_hs && s_wlast && (h_ww == w_nxt))))
-                  ? 9'd1 : 9'd0;
-        else if (s_w_hs && s_wlast && (h_ww == h_wb)) r_ph <= 9'd1;
-        else if (w_ow && (r_ph != 9'h1ff)) r_ph <= r_ph + 9'd1;
+                  ? PHW'(1) : PHW'(0);
+        else if (s_w_hs && s_wlast && (h_ww == h_wb)) r_ph <= PHW'(1);
+        else if (w_ow && (r_ph != {PHW{1'b1}})) r_ph <= r_ph + PHW'(1);
     // T1 * (pos + 1), a constant per position (keeps the solver off a multiply)
-    function automatic logic [10:0] f_red_c(input logic [FWW-1:0] pos);
+    function automatic logic [PHW2-1:0] f_red_c(input logic [FWW-1:0] pos);
         f_red_c = '0;
-        for (int i = 0; i < FWS; i++) if (32'(pos) == i) f_red_c = 11'(T1_W * (i + 1));
+        for (int i = 0; i < FWS; i++) if (32'(pos) == i) f_red_c = PHW2'(T1_W * (i + 1));
     endfunction
     logic w_red_bad;
     always_comb begin
         w_red_bad = 1'b0;
         for (int q = 0; q < FWS; q++)
             if (r_uw_open[q] && r_uw_wdone[q])
-                if (11'(r_bage[q]) + f_red_c(f_age(FWW'(q), h_wb)) > 11'(r_ph) + 11'(NB_W))
+                if (PHW2'(r_bage[q]) + f_red_c(f_age(FWW'(q), h_wb)) > PHW2'(r_ph) + PHW2'(NB_W))
                     w_red_bad = 1'b1;
     end
     always_ff @(posedge clk) if (aresetn) begin
         // the phase timer's bookkeeping
-        if (!w_ow) ab_ph0: assert(r_ph == 9'd0);
-        else       ab_ph1: assert((r_ph != 9'd0) && (r_ph <= r_bage[h_wb]));
+        if (!w_ow) ab_ph0: assert(r_ph == PHW'(0));
+        else       ab_ph1: assert((r_ph != PHW'(0)) && (r_ph <= r_bage[h_wb]));
         ab_red: assert(!w_red_bad);
 `ifdef BOUND_P1_ASSUME
-        if (w_ow) assume(r_ph <= 9'(T1_W));
+        if (w_ow) assume(r_ph <= PHW'(T1_W));
 `elsif BOUND_P1_OFF
 `else
         // P1: the oldest write's service bound
-        if (w_ow) ab_p1: assert(r_ph <= 9'(T1_W));
+        if (w_ow) ab_p1: assert(r_ph <= PHW'(T1_W));
 `endif
     end
     // ------------------------------------------------------------------
@@ -2975,7 +2979,7 @@ module formal_basalt_top_bounds (
             ab_lm_sum:   assert(12'(w_mt) <= 12'(LM_G) * 12'(w_mg) + 12'(w_mgap));
 `ifdef BOUND_BEATS
             // the beat count: at most LM_BEATS memory W beats in M2
-            ab_lm_beats: assert(8'(w_m_rem) + w_mg <= 8'(LM_BEATS));
+            ab_lm_beats: assert(9'(w_m_rem) + 9'(w_mg) <= 9'(LM_BEATS));
 `endif
         end
         if (w_ms == 2'd3) begin
@@ -3475,6 +3479,79 @@ module formal_basalt_top_bounds (
             ab_p1k_l:  assert(r_kc <= 14'(LK_N));
         end
     end
+`ifdef BOUND_COMP
+    // ------------------------------------------------------------------
+    // P1 composed (BOUND_COMP). Within a phase the oldest write's state
+    // only moves forward (ctrl:1361-1398, 1597-1631: LOOK -> WALK -> ARR or
+    // ISSUE -> MEMB -> B; ARR goes straight to B), so its phase is the sum
+    // of the cycles it spends in each state, each capped by that state's
+    // lemma: L_L (r_lt), L_K (r_kc), L_W / L_I / L_B (w_stc) and L_M (the
+    // three MEMB steps, w_mt). The stage lemmas are proven in b_p1a and
+    // b_tail; this task assumes them (chformal -assert2assume) and proves
+    // the sum. ab_red, which assumes P1, is not among them.
+    // w_cc[s]: cycles of this phase in state s, this one included.
+    // ------------------------------------------------------------------
+    localparam int LM2_N = LM_G * LM_BEATS + LM_G;
+    localparam int LM_N  = LM1_N + LM2_N + LM3_N;
+    localparam int LT_N  = (LW_N > LI_N + LM_N) ? LW_N : (LI_N + LM_N);
+    localparam int T1_C  = LL_N + LK_N + LT_N + LB_N;
+    wire        w_cp_new = w_ow && !(r_ow_d && (h_wb == r_hwb_d));
+    logic [14:0] r_cc [7];
+    logic [14:0] w_cc [7];
+    logic [7:0]  r_cm [4];
+    logic [7:0]  w_cm [4];
+    always_comb begin
+        for (int s = 0; s < 7; s++)
+            w_cc[s] = !w_ow ? 15'd0 : ((w_cp_new ? 15'd0 : r_cc[s]) + 15'(w_ost == 3'(s)));
+        for (int s = 0; s < 4; s++)
+            w_cm[s] = !w_ow ? 8'd0 : ((w_cp_new ? 8'd0 : r_cm[s]) + 8'((s != 0) && (w_ms == 2'(s))));
+    end
+    always_ff @(posedge clk) begin
+        for (int s = 0; s < 7; s++) r_cc[s] <= !aresetn ? 15'd0 : w_cc[s];
+        for (int s = 0; s < 4; s++) r_cm[s] <= !aresetn ? 8'd0 : w_cm[s];
+    end
+    wire [17:0] w_cc_sum = 18'(w_cc[0]) + 18'(w_cc[1]) + 18'(w_cc[2]) + 18'(w_cc[3])
+                         + 18'(w_cc[4]) + 18'(w_cc[5]) + 18'(w_cc[6]);
+    logic w_cp_fut_bad;
+    always_comb begin
+        w_cp_fut_bad = 1'b0;
+        for (int s = 0; s < 7; s++) if ((3'(s) > w_ost) && (w_cc[s] != 15'd0)) w_cp_fut_bad = 1'b1;
+        // the MEMB steps: none before MEMB; in MEMB, none past the present one
+        for (int s = 1; s < 4; s++)
+            if (((w_ost < 3'd5) || ((w_ost == 3'd5) && (2'(s) > w_ms))) && (w_cm[s] != 8'd0))
+                w_cp_fut_bad = 1'b1;
+    end
+    always_ff @(posedge clk) if (aresetn) begin
+        if (w_ow) begin
+            ab_cp_sum:  assert(18'(r_ph) == w_cc_sum);
+            ab_cp_fut:  assert(!w_cp_fut_bad);
+            if (!w_cp_new) ab_cp_mono: assert(w_ost >= r_ost_d);
+            if ((w_ost == 3'd5) && !w_cp_new && (r_ms_d != 2'd0)) ab_cp_mmono: assert(w_ms >= r_ms_d);
+            ab_cp_path: assert((w_cc[3] == 15'd0) || ((w_cc[4] == 15'd0) && (w_cc[5] == 15'd0)));
+            ab_cp_idle: assert(w_cc[0] == 15'd0);
+            // the current state's count is its lemma's counter
+            if (w_ost == 3'd1) ab_cp_t1: assert(w_cc[1] == 15'(r_lt) + 15'd1);
+            if (w_ost == 3'd2) ab_cp_t2: assert(w_cc[2] == 15'(r_kc) + 15'd1);
+            if (w_ost == 3'd3) ab_cp_t3: assert(w_cc[3] == 15'(w_stc));
+            if (w_ost == 3'd4) ab_cp_t4: assert(w_cc[4] == 15'(w_stc));
+            if (w_ost == 3'd6) ab_cp_t6: assert(w_cc[6] == 15'(w_stc));
+            if (w_ost == 3'd5) ab_cp_t5: assert((w_cc[5] == 15'(w_cm[1]) + 15'(w_cm[2]) + 15'(w_cm[3]))
+                                                && (w_cm[w_ms] == w_mt));
+            // and every count within its lemma's bound
+            ab_cp_c1: assert(w_cc[1] <= 15'(LL_N));
+            ab_cp_c2: assert(w_cc[2] <= 15'(LK_N));
+            ab_cp_c3: assert(w_cc[3] <= 15'(LW_N));
+            ab_cp_c4: assert(w_cc[4] <= 15'(LI_N));
+            ab_cp_c5: assert((w_cm[1] <= 8'(LM1_N)) && (w_cm[2] <= 8'(LM2_N)) && (w_cm[3] <= 8'(LM3_N))
+                             && (w_cc[5] == 15'(w_cm[1]) + 15'(w_cm[2]) + 15'(w_cm[3])));
+            ab_cp_c6: assert(w_cc[6] <= 15'(LB_N));
+            // P1 at T1_C
+            ab_cp_p1: assert(r_ph <= PHW'(T1_C));
+            // the reduction's T1 (b_redc) is this one
+            ab_cp_t1w: assert(T1_C == T1_W);
+        end
+    end
+`endif
 `ifdef COVER
     // non-vacuity: each lemma's counted state lasts several cycles
     always_ff @(posedge clk) if (aresetn) begin
@@ -3554,8 +3631,8 @@ module formal_basalt_top_bounds (
         cp_li_near:  cover(w_ow && (w_ost == 3'd4) && (w_stc >= 9'(LI_N - 2)));
         cp_lm_gap:   cover((w_ms == 2'd2) && (w_mgap == 8'(LM_G)));
         cp_lm3_near: cover((w_ms == 2'd3) && (w_mt >= 8'(LM3_N - 2)));
-        cp_b_near: cover(s_b_hs && (r_bage[h_wb] >= 9'(NB_W - 2)));
-        cp_b_lat:  cover(s_b_hs && (r_bage[h_wb] >= 9'(`COVER_LAT)));
+        cp_b_near: cover(s_b_hs && (r_bage[h_wb] >= PHW'(NB_W - 2)));
+        cp_b_lat:  cover(s_b_hs && (r_bage[h_wb] >= PHW'(`COVER_LAT)));
     end
 `endif
 `endif

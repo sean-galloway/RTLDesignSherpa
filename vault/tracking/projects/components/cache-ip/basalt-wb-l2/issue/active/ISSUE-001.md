@@ -467,6 +467,30 @@ sby.
   Mutation: the harness on the pre-change flat fails ab_p1a_rk. Covers
   cp_p1k_rdy step 9, cp_p1k_two step 19.
 - Every pre-B stage of the oldest write now has a lemma: W_LOOK (L_L
-  5183), W_WALK (L_K 8307), W_ARR (L_W), W_ISSUE / W_MEMB / W_B (b_tail).
+  5751), W_WALK (L_K 8307), W_ARR (L_W), W_ISSUE / W_MEMB / W_B (b_tail).
 - Next: compose them with b_tail into P1 (r_ph and the reduction counters
   widen past 9 bits), then step 3: discharge ap_own_* and ap_own_hq.
+
+### P1 composed: the write bound at T1 = 14167 (2026-12-17 night)
+
+- Within a phase the oldest write's state only moves forward (LOOK, WALK,
+  then ARR or ISSUE -> MEMB, then B), so its phase is the sum of its
+  cycles per state, each capped by that state's lemma. New task b_comp
+  (BOUND_COMP, ab_cp*) assumes the stage lemmas (b_p1a, b_tail) and the
+  helpers, and proves P1 at T1 = L_L 5751 + L_K 8307 + max(L_W 105,
+  L_I 10 + L_M 87) + L_B 4 = 14167. The oldest never sits in W_IDLE during
+  its phase (ab_cp_idle).
+- b_redc: the reduction at that T1. **Every write's BRESP comes within
+  N = 3 * 14167 - 2 = 42499 cycles of its WLAST**, given the owner bounds
+  still assumed (ap_own_*, ap_own_hq*).
+- r_ph / r_bage widened to 16 bits. Found on the way: ab_lm_beats summed in
+  8 bits and wrapped (a saturated gap count passed it); now 9 bits.
+- Full bounds suite on the final harness: b_claim, b_red, b_tail, b_p1a,
+  b_comp, b_redc PASS (basalt_top groups unchanged since 8c3c23e88).
+  b_comp without the W_WALK lemmas fails ab_cp_c2; a probe asserting the
+  oldest never reaches W_B with phase >= 5 fails at step 13 (the assumed
+  lemmas block no real path).
+- Step 2 is done, conditional on the owner bounds. Next, step 3: discharge
+  ap_own_* (an MSHR, the victim entry, the read slot busy at most T_OWN =
+  40 cycles; owner slots at most T_OWN) and ap_own_hq* (hit job queued
+  < T_H = 30).

@@ -9,6 +9,8 @@ b_claim: ind prv kind claim
 b_claim_bmc: ind prv bmc claim
 b_p1a: ind prv kind p1c
 b_p1a_bmc: ind prv bmc p1c
+b_comp: ind prv kind comp t1c
+b_redc: ind prv kind red t1c
 
 [options]
 # --- 2026-12-15 night, basalt ISSUE-001 step 2 (conditional P1) ---
@@ -56,6 +58,23 @@ b_p1a_bmc: ind prv bmc p1c
 # Mutations (scratch flats): G2's set rule removed (w_wpb_set = 0) ->
 #   ab_p1c_t1 FAIL; G2's victim rule removed (w_wpb_vic = 0) -> ab_p1c_t2
 #   FAIL (both induction).
+# --- 2026-12-17 night: P1 composed; the bound at T1 = 14167 ---
+# b_comp (BOUND_COMP): the oldest write's state only moves forward within a
+#   phase (LOOK, WALK, then ARR or ISSUE -> MEMB, then B), so its phase is
+#   the sum of its cycles per state (ab_cp_sum), each capped by its stage
+#   lemma: T1_C = L_L 5751 + L_K 8307 + max(L_W 105, L_I 10 + L_M 87) +
+#   L_B 4 = 14167. W_IDLE takes no cycle of a phase (ab_cp_idle). The
+#   stage lemmas (b_p1a, b_tail) and the helpers (b_ind, basalt_top) are
+#   assumed; ab_red / ab_bresp*, which assume P1, are not. PASS 35 s.
+# b_redc: the reduction at T1 = 14167: every write's BRESP within
+#   N = 3 * 14167 - 2 = 42499 cycles of its WLAST. PASS 11:52.
+# r_ph / r_bage widened to 16 bits (PHW). ab_lm_beats was 8-bit and
+#   wrapped (w_mg 255 passed it); now 9-bit, b_tail re-proven.
+# Checks (scratch): b_comp without the ab_p1k* lemmas fails ab_cp_c2;
+#   a probe "never in W_B with phase >= 5" fails in the base case at step
+#   13 (the assumptions do not block the path).
+# Still assumed: ap_own_* and ap_own_hq* (owner bounds). Step 3 discharges
+#   them.
 # --- 2026-12-17 evening: the W_WALK stage bound; G1 walk slot (26c199d9a) ---
 # Flat 4c8b31b2 (G1 takes the oldest claimed or walking candidate).
 # Lemma K (ab_p1k*): the oldest write's verdicts in W_WALK during its phase
@@ -76,8 +95,7 @@ b_p1a_bmc: ind prv bmc p1c
 # Full suite on 4c8b31b2: b_claim 753 s, b_red 769 s, b_tail 800 s, b_p1a
 #   959 s, every basalt_top group PASS (run in parallel, 14 jobs).
 # Covers (scratch kc task, depth 40): cp_p1k_rdy step 9, cp_p1k_two step 19.
-# Next: the composition with b_tail (r_ph and the reduction counters must
-#   widen: L_L 5183, L_K 8307), then step 3 (discharge ap_own_*, ap_own_hq).
+# (L_L is 5751: (RC_N + 1) * KR = 81 * 71.)
 # --- 2026-12-17: the victim claim against younger writes (a8e667523) ---
 # Flat a3a3ee1a. ab_claim_vic extended: while a walking write holds the
 #   claim, no younger write slot's verdict takes a victim entry either.
@@ -307,6 +325,9 @@ red: verilog_defines -DBOUND_P1_ASSUME
 p1c: verilog_defines -DBOUND_P1C -DBOUND_P1_OFF
 claim: verilog_defines -DBOUND_CLAIM -DBOUND_P1_OFF
 tail: verilog_defines -DBOUND_P1_OFF -DBOUND_BEATS
+# t1c: T1 = the composed bound T1_C (ab_cp_t1w checks they agree)
+t1c: verilog_defines -DBOUND_T1=14167
+comp: verilog_defines -DBOUND_P1C -DBOUND_BEATS -DBOUND_COMP -DBOUND_P1_OFF
 prv: read -formal -sv -DPROVE_CORE -DPROVE_IND -DX_TAGS -DBOUND formal_basalt_top_bounds.sv
 cover: read -formal -sv -DCOVER -DPROVE_IND -DX_TAGS -DBOUND formal_basalt_top_bounds.sv
 prep -top formal_basalt_top_bounds
@@ -326,6 +347,12 @@ pdr: chformal -assert2assume formal_basalt_top_bounds/c:ap_inv_* formal_basalt_t
 claim: chformal -assert -remove formal_basalt_top_bounds/c:ab_* formal_basalt_top_bounds/c:*ab_claim_* %d
 # p1c: P1 step 2's lemmas alone (ab_p1a*), with the helpers
 p1c: chformal -assert -remove formal_basalt_top_bounds/c:ab_* formal_basalt_top_bounds/c:*ab_p1* %d
+# comp: P1 composed from the stage lemmas (ab_cp*). The lemmas b_p1a and
+# b_tail prove (ab_p1*, ab_l*, ab_s* and their bookkeeping) and the helpers
+# (ap_inv_*, ap_sp_*, proven by b_ind and basalt_top) become assumptions;
+# ab_red and ab_bresp*, which take P1 as an assumption, are dropped
+comp: chformal -assert -remove formal_basalt_top_bounds/c:ab_* formal_basalt_top_bounds/c:*ab_p1* formal_basalt_top_bounds/c:ab_l* %u formal_basalt_top_bounds/c:ab_fair %u formal_basalt_top_bounds/c:ab_ord %u formal_basalt_top_bounds/c:ab_bage* %u formal_basalt_top_bounds/c:ab_ph* %u formal_basalt_top_bounds/c:ab_s* %u formal_basalt_top_bounds/c:*ab_cp* %u %d
+comp: chformal -assert2assume formal_basalt_top_bounds/c:*ab_p1* formal_basalt_top_bounds/c:ab_l* %u formal_basalt_top_bounds/c:ab_fair %u formal_basalt_top_bounds/c:ab_ord %u formal_basalt_top_bounds/c:ab_bage* %u formal_basalt_top_bounds/c:ab_ph* %u formal_basalt_top_bounds/c:ab_s* %u formal_basalt_top_bounds/c:ap_inv_* %u formal_basalt_top_bounds/c:ap_sp_* %u
 # cover: no assertions; the bound's covers only
 cover: chformal -assert -remove
 cover: chformal -cover -remove formal_basalt_top_bounds/c:cp_* formal_basalt_top_bounds/c:cp_b formal_basalt_top_bounds/c:cp_b_lat %u formal_basalt_top_bounds/c:cp_ws_relost %u formal_basalt_top_bounds/c:cp_lb_max %u formal_basalt_top_bounds/c:cp_li_near %u formal_basalt_top_bounds/c:cp_lm_gap %u formal_basalt_top_bounds/c:cp_lm3_near %u %d
