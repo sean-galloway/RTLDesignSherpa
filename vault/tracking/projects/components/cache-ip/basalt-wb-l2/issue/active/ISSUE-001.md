@@ -494,3 +494,53 @@ sby.
   ap_own_* (an MSHR, the victim entry, the read slot busy at most T_OWN =
   40 cycles; owner slots at most T_OWN) and ap_own_hq* (hit job queued
   < T_H = 30).
+
+### Step 3, part 1: owner lemmas (2026-12-18)
+
+- New task b_own (BOUND_OWN, P1 off, so no ap_own_* in it) proves the owner
+  bounds as lemmas (ab_ow_*, 89), assuming the stall lemmas (b_tail) and
+  the invariants (b_ind, basalt_top). PASS 143 s, 984853da3.
+  - L_H: a queued hit job is done within 26 cycles.
+  - L_V: the victim entry is busy at most 206 cycles.
+  - L_R: an AR is answered within 284 cycles.
+  - L_F: an MSHR is busy at most 626 cycles.
+- Still open: L_RS, the read slot's busy time. Scoping it found the hole
+  below.
+
+### The read slot's walk lost victim entries (2026-12-18, Micro Architect: RS victim claim)
+
+- A read-slot walk step that finds a dirty line with no free victim entry
+  waits on the victim entries. Nothing held the freed entry for it: a read
+  (or a write) whose lookup was in flight when the entry freed took it
+  ahead of the walk, at every round. Under steady read traffic the read
+  slot, and so every write waiting on it, had no bound (ap_own_rs false).
+- Sim first: new reblock cell `rswalk` (the walk trials with a Device read
+  walking). On the old RTL, delay 34 lost the entry twice (vrounds 3,
+  vlost 2).
+- Ruling: the read slot holds a victim claim, mirroring the W_WALK claim.
+- RTL (basalt_ctrl, bd3b09f4a): r_rs_vc is set by a walk verdict that
+  waits for a free victim entry (w_why_vic). While it holds (w_rsc):
+  - other lookups that would take a victim entry (a dirty-victim ALLOC, a
+    write walk's dirty line) wait on the victim entries (w_rs_vblk);
+  - the read slot takes the next pick once a candidate, ahead of a claimed
+    write slot.
+  The wait after a dirty line's own copy (A_WALK_DIRTY) holds no claim.
+  MAS lookup chapter: the pick order and the claim.
+- Sim, FULL from clean, 0 reruns:
+  - rswalk delay 34: vrounds 1, vlost 0;
+  - basalt component suite: 411 passed;
+  - Genesys2 basalt 7/7, Genesys2 ref 30/30, NexysA7 basalt 3/3.
+- Board and timing (f4589657e,
+  projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/issue001r_2026-12-18/README.txt):
+  - basalt t5v8: WNS +0.567 ns, WHS +0.029 ns; 10,071 LUT / 6,351 FF
+    (+1 FF).
+  - A-B-A against task007b: 0 failed rows, 0 mismatched beats. Neutral:
+    the worst seq row where both new runs are worse is +0.41%.
+  - ref SEL 6 onyxl2: WNS +0.391 ns, WHS +0.054 ns. 585 cells,
+    CRC-identical and cycle-identical to g1.
+- Next, formal:
+  - regenerate the flats;
+  - L_RS in b_own;
+  - re-run the step-2 lemmas (a claimed write can now lose one pick to the
+    read slot's claim) at the proven owner constants;
+  - then the full suite.
