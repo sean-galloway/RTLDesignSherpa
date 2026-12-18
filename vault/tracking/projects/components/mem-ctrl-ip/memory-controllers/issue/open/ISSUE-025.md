@@ -74,3 +74,43 @@ and reset `SCHED_WR_WM.wr_batch_max` to 0 -- both settings as config bits,
 defaulting to the measured best. Then the full cycle: regenerate the CSRs,
 clean-all FULL regressions, the proxy, the Nexys A7 board, formal
 (`mc_cmd_arb_bank` rdprio stays exercised through the CSR).
+
+## Starvation bound at 64 or less (2026-12-17)
+
+The Micro Architect: 512 cycles of writes held is far too long; it should
+never exceed 64. Measured on the proxy (285 cells each, 0 mismatches; host
+knobs `TEST_WR_STARVE` / `TEST_WR_BURST` for `SCHED_DIR_RP`,
+`TEST_DIR_STARVE` for `SCHED_DIR_STARVE`, all unset = not written).
+
+Read priority, against granite's default (read priority off):
+
+| wr_starve / wr_burst | mean | worst | mixed_bl8 reads MB/s | cells < -1% |
+|---|---|---|---|---|
+| (off) | 0 | 0 | 543 | 0 |
+| 512 / 128 (reset) | -0.24% | -16.1% | 422 | 13 |
+| 64 / 128 | -0.64% | -35.8% | 232 | 19 |
+| 32 / 128 | -0.59% | -30.6% | 233 | 19 |
+| 16 / 128 | -0.55% | -27.7% | 232 | 19 |
+| 64 / 32 | -1.20% | -40.2% | 271 | 19 |
+| 64 / 16 | -1.17% | -32.3% | 328 | 19 |
+
+Pumice built with `BANK_WR_STARVE` 64 matches the granite 64 / 128 row
+(-0.64%, -35.9%). No cell gains in any row: a shorter bound starts more forced
+write runs, and each pays two bus turnarounds.
+
+DIR_ADAPT (the default mode), `SCHED_DIR_STARVE.starve`, against its 512 reset:
+
+| starve | mean | worst | best | cells < -1% / > +1% |
+|---|---|---|---|---|
+| 128 | -0.09% | -5.8% (concurrent row_major_bl8) | +3.2% | 8 / 3 |
+| 64 | -0.26% | -12.4% (concurrent row_major_bl8; multigen row_major -11.7%) | +3.7% (mixed_bl8 reads 543 -> 572) | 8 / 3 |
+| 32 | -0.67% | -29.3% (multigen row_major_bl8) | +3.9% | 8 / 3 |
+
+Pumice with read priority off, no batch cap, starve 64: -0.25% / -12.4% /
++3.7% against the same at 512 (and the same eight losing cells).
+
+The proxy reports bandwidth only, so what the bound buys in worst-case write
+wait is not measured here; the board's histogram is read-latency only.
+Open for the Micro Architect: what the 64-cycle limit protects (write latency
+for a client, a forwarding / ordering window, fairness), which sets whether
+the eight cells' loss is the price or the bound should be measured another way.

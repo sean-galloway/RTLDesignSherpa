@@ -474,6 +474,10 @@ class ControllerConfig:
     read_priority: bool = os.environ.get("TEST_READ_PRIORITY", "0") == "1"
     # TEST_WR_STARVE / TEST_WR_BURST override SCHED_DIR_RP for every config of
     # a run (an A/B, memory-controllers ISSUE-025); unset = the 512 / 128 written below.
+    # TEST_DIR_STARVE overrides SCHED_DIR_STARVE.starve (DIR_ADAPT's bound) for
+    # every config of a run; unset = not written (reset 512). ISSUE-025 A/B.
+    dir_starve:    Optional[int] = (None if os.environ.get("TEST_DIR_STARVE") in (None, "")
+                                    else int(os.environ["TEST_DIR_STARVE"], 0))
     wr_starve:     Optional[int] = (None if os.environ.get("TEST_WR_STARVE") in (None, "")
                                     else int(os.environ["TEST_WR_STARVE"], 0))
     wr_burst:      Optional[int] = (None if os.environ.get("TEST_WR_BURST") in (None, "")
@@ -643,6 +647,8 @@ class ControllerConfig:
                          wr_burst=self.wr_burst if self.wr_burst is not None else 128)
         if self.wr_batch_max is not None:
             drv.set_sched_wr_batch_max(self.wr_batch_max)
+        if self.dir_starve is not None:
+            drv.set_sched_dir_starve(self.dir_starve)
 
 
 # Presets. Every knob here is a CSR the CURRENT controller reads (2026-09-09

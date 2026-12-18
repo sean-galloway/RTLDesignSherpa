@@ -882,6 +882,10 @@ class DDR2CharDriver:
         Pumice.set_dir_mode."""
         self.pumice.set_dir_mode(**kw)
 
+    def set_sched_dir_starve(self, starve: int) -> None:
+        """SCHED_DIR_STARVE.starve -- see Pumice.set_sched_dir_starve."""
+        self.pumice.set_sched_dir_starve(starve)
+
     def set_sched_wr_batch_max(self, batch_max: int) -> None:
         """SCHED_WR_WM.wr_batch_max -- see Pumice.set_sched_wr_batch_max."""
         self.pumice.set_sched_wr_batch_max(batch_max)

@@ -631,6 +631,12 @@ class Pumice(Device):
         field unread, so this is a pumice knob (memory-controllers ISSUE-025)."""
         self._wr("SCHED_WR_WM", wr_batch_max=batch_max & 0xFF)
 
+    def set_sched_dir_starve(self, starve: int) -> None:
+        """SCHED_DIR_STARVE.starve: DIR_ADAPT's starvation bound in cycles, the
+        longest the waiting direction holds live work with no column (reset
+        512; both maps). An A/B knob (memory-controllers ISSUE-025)."""
+        self._wr("SCHED_DIR_STARVE", starve=starve & 0xFFF)
+
     def set_agg(self, *, enable: Optional[int] = None, age: Optional[int] = None,
                 bypass_thresh: Optional[int] = None, idle: Optional[int] = None) -> None:
         """The MC-044 aggregation CAM's controls (AGG; read only by a build
