@@ -1,0 +1,108 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Fri Dec 18 07:25:39 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /tmp/claude-1000/s/969805200278/scratchpad/wt_rc_basalt/projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/fpga/reports/timing_worst.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_tags/gen_way[0].mem_reg/ADDRARDADDR[7]
+                                                              0.567         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_tags/gen_way[3].mem_reg/ADDRARDADDR[7]
+                                                              0.567         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[0]/CLR
+                                                              0.567         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[22]/CLR
+                                                              0.567         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][STRIDE_1][stride][value][10]/R
+                                                              0.589         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][STRIDE_1][stride][value][11]/R
+                                                              0.589         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][STRIDE_1][stride][value][19]/R
+                                                              0.589         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[11]/CLR
+                                                              0.616         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[13]/CLR
+                                                              0.616         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[21]/CLR
+                                                              0.616         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[28]/CLR
+                                                              0.616         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][STRIDE_1][stride][value][8]/R
+                                                              0.616         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][STRIDE_1][stride][value][9]/R
+                                                              0.616         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[31]/CLR
+                                                              0.618         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[10]/CLR
+                                                              0.635         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_t_wait_reg[15]/CLR
+                                                              0.649         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_addr_gen_ar/g_input_reg.r_s0_index_1_reg[10]/CLR
+                                                              0.656         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_addr_gen_ar/g_input_reg.r_s0_index_1_reg[5]/CLR
+                                                              0.656         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_addr_gen_ar/g_input_reg.r_s0_index_1_reg[9]/CLR
+                                                              0.656         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_stride_0_reg[13]/CLR
+                                                              0.659         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_stride_0_reg[17]/CLR
+                                                              0.659         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_stride_1_reg[12]/CLR
+                                                              0.659         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_stride_1_reg[13]/CLR
+                                                              0.659         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_stride_1_reg[14]/CLR
+                                                              0.659         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/r_stride_1_reg[15]/CLR
+                                                              0.659         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_addr_gen_ar/g_input_reg.r_s0_index_1_reg[13]/CLR
+                                                              0.659         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[2].u_rd_engine/u_addr_gen_ar/g_input_reg.r_s0_index_1_reg[6]/CLR
+                                                              0.659         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][STRIDE_0][stride][value][8]/R
+                                                              0.667         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][STRIDE_0][stride][value][9]/R
+                                                              0.667         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_ctrl/r_m_line_reg[6][13]/D
+                                                              0.675         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_tags/gen_way[4].mem_reg/ADDRARDADDR[7]
+                                                              0.693         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_tags/gen_way[7].mem_reg/ADDRARDADDR[7]
+                                                              0.693         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_tags/gen_way[1].mem_reg/ADDRARDADDR[7]
+                                                              0.693         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_tags/gen_way[2].mem_reg/ADDRARDADDR[7]
+                                                              0.693         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_tags/gen_way[5].mem_reg/ADDRARDADDR[7]
+                                                              0.712         
+u_client/u_client/u_l2/u_ctrl/r_ws_wv_reg[1][8]/C
+                               u_client/u_client/u_l2/u_tags/gen_way[6].mem_reg/ADDRARDADDR[7]
+                                                              0.712         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][STRIDE_1][stride][value][22]/R
+                                                              0.718         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][WRAP_MASK_0][mask][value][20]/R
+                                                              0.720         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][WRAP_MASK_0][mask][value][21]/R
+                                                              0.720         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_chargen_regs/genblk2[2].field_storage_reg[RD_GEN][2][WRAP_MASK_0][mask][value][22]/R
+                                                              0.720         
+
+
+
