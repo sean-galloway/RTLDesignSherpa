@@ -222,14 +222,18 @@ package l1_pkg;
         case (state)
             AMBER_STATE_M: begin
                 case (snoop)
+                    // WasUnique on every answering M row: the line was
+                    // held unique. IsShared only where a copy stays
+                    // (ReadShared/CleanShared -> S); CleanInvalid leaves
+                    // Invalid, so IsShared 0 (IHI0022 C5; ISSUE-002).
                     AMBER_SNOOP_READ_SHARED,
-                    AMBER_SNOOP_CLEAN_SHARED,
-                    AMBER_SNOOP_CLEAN_INVALID: begin
-                        dt = 1'b1; pd = 1'b1; is = 1'b1;
+                    AMBER_SNOOP_CLEAN_SHARED: begin
+                        dt = 1'b1; pd = 1'b1; is = 1'b1; wu = 1'b1;
                     end
+                    AMBER_SNOOP_CLEAN_INVALID,
                     AMBER_SNOOP_READ_ONCE,
                     AMBER_SNOOP_READ_UNIQUE: begin
-                        dt = 1'b1; pd = 1'b1;
+                        dt = 1'b1; pd = 1'b1; wu = 1'b1;
                     end
                     default: ;  // MakeInvalid: no transfer (IHI0022 forbids DT)
                 endcase

@@ -61,11 +61,11 @@ MAS_CONTROL = f"{MAS}/ch02_blocks/01_l1_control.md"
 # ---------------------------------------------------------------------------
 CRRESP_TABLE = {
     # (state, snoop): (DT, PD, IS, WU, next_state)
-    (3, 0): (1, 1, 1, 0, 1),  # M + ReadShared    -> S
-    (3, 1): (1, 1, 0, 0, 0),  # M + ReadOnce      -> I
-    (3, 2): (1, 1, 0, 0, 0),  # M + ReadUnique    -> I
-    (3, 3): (1, 1, 1, 0, 1),  # M + CleanShared   -> S
-    (3, 4): (1, 1, 1, 0, 0),  # M + CleanInvalid  -> I
+    (3, 0): (1, 1, 1, 1, 1),  # M + ReadShared    -> S
+    (3, 1): (1, 1, 0, 1, 0),  # M + ReadOnce      -> I
+    (3, 2): (1, 1, 0, 1, 0),  # M + ReadUnique    -> I
+    (3, 3): (1, 1, 1, 1, 1),  # M + CleanShared   -> S
+    (3, 4): (1, 1, 0, 1, 0),  # M + CleanInvalid  -> I
     (3, 5): (0, 0, 0, 0, 0),  # M + MakeInvalid   -> I
     (2, 0): (1, 0, 1, 1, 1),  # E + ReadShared    -> S
     (2, 1): (1, 0, 1, 1, 1),  # E + ReadOnce      -> S

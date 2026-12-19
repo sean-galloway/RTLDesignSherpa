@@ -1368,14 +1368,16 @@ module jet_prime_control (
 			case (state)
 				3'b011:
 					case (snoop)
-						3'b000, 3'b011, 3'b100: begin
+						3'b000, 3'b011: begin
 							dt = 1'b1;
 							pd = 1'b1;
 							is = 1'b1;
+							wu = 1'b1;
 						end
-						3'b001, 3'b010: begin
+						3'b100, 3'b001, 3'b010: begin
 							dt = 1'b1;
 							pd = 1'b1;
+							wu = 1'b1;
 						end
 						default:
 							;

@@ -61,10 +61,10 @@ def amber_crresp(state: CacheState, snoop: SnoopType) -> CRRESP:
     """
     dt = pd = is_ = wu = False
     if state == CacheState.MODIFIED:
-        if snoop in (SnoopType.READ_SHARED, SnoopType.CLEAN_SHARED, SnoopType.CLEAN_INVALID):
-            dt = pd = is_ = True
-        elif snoop in (SnoopType.READ_ONCE, SnoopType.READ_UNIQUE):
-            dt = pd = True
+        if snoop in (SnoopType.READ_SHARED, SnoopType.CLEAN_SHARED):
+            dt = pd = is_ = wu = True
+        elif snoop in (SnoopType.READ_ONCE, SnoopType.READ_UNIQUE, SnoopType.CLEAN_INVALID):
+            dt = pd = wu = True
         # MakeInvalid: no transfer (IHI0022 forbids DataTransfer)
     elif state == CacheState.EXCLUSIVE:
         if snoop in (SnoopType.READ_SHARED, SnoopType.READ_ONCE):

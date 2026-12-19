@@ -12,15 +12,15 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 1 | done (kept for history) |
+| [closed/](closed/) | 2 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-002** ([page](open/ISSUE-002.md)) -- Table 3.0 answers CleanInvalid on a Modified line with IsShared set while the next state is I (and never WasUnique on M); now reached on jet_pair_fabric since jet BUG-010. A Table 3.0 decision for the Micro Architect. Filed 2026-12-12.
+(none)
 
 ## Active
 
@@ -29,3 +29,4 @@ by construction rather than by discipline.
 ## Closed
 
 - **ISSUE-001** ([page](closed/ISSUE-001.md)) -- the Vivado flow defines no `XILINX` macro; every `ifdef XILINX (* ram_style *)` was dead on the board. Filed 2026-11-08. **Closed 2026-11-10:** the guards are gone and the attributes are unconditional in all 25 files repo-wide; measured on four rigs and both cache-ip boards.
+- **ISSUE-002** ([page](closed/ISSUE-002.md)) -- Table 3.0 answered CleanInvalid on a Modified line with IsShared set while the next state is I (and never WasUnique on M). Filed 2026-12-12. **Closed 2026-12-19** on the Micro Architect's ruling: M x CleanInvalid = DT+PD+WU, WU on every answering M row; pkg, oracle, TBs, BFM, formal spec copies, HAS/MAS and the kmap workbook changed together; all five cache-ip FUNC suites green.

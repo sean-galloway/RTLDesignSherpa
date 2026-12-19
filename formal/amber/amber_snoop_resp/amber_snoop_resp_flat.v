@@ -338,6 +338,7 @@ module l1_snoop_resp (
 	wire fub_cdready;
 	wire w_busy;
 	axi4ace_snoop_slave #(
+		.SKID_DEPTH_AC(2),
 		.ADDR_WIDTH(32),
 		.DATA_WIDTH(64)
 	) u_transport(

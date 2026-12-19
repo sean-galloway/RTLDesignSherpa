@@ -69,8 +69,8 @@ Authority: HAS Table 3.0, implemented in `cache-ip/common-ip/rtl/includes/l1_pkg
 |-----|---------|--------------------------|
 | DT (DataTransfer) | **RTL-REDUNDANT** | Truth table matches the HAS Table 3.0 1-cells exactly for all reachable {state,snoop} combinations. The RTL expresses the map as a readable `case` decode over `{state,snoop}` rather than the QM-derived minimal SOP; reserved snoop codes (6/7) and the reserved `STATE_O` code are folded to the safe default `0` instead of being exploited as don't-cares. This is defensive coding: the adapter (`l1_snoop_resp`) routes illegal 4-bit ACSNOOP encodings to the reserved 3-bit code `3'b110`, and the kmap safe default prevents spurious data transfer on those paths (Review Focus 10: recorded gaps stay recorded). |
 | PD (PassDirty) | **RTL-REDUNDANT** | Same case-decode implementation and truth-table match as DT. The RTL produces PD=1 only for M-state snoops that transfer data, matching Table 3.0. |
-| IS (IsShared) | **RTL-REDUNDANT** | Same case-decode implementation and truth-table match as DT. Notably, M + CleanInvalid returns IS=1 per the corrected Table 3.0 (this was the discrepancy caught and fixed during the first-verdict TB bring-up). |
-| WU (WasUnique) | **RTL-REDUNDANT** | Same case-decode implementation and truth-table match as DT. WU=1 only for E-state data-transfer snoops. |
+| IS (IsShared) | **RTL-REDUNDANT** | Same case-decode implementation and truth-table match as DT. M + CleanInvalid returns IS=0: the line ends Invalid, and IHI0022 C5 reserves IS for a kept copy (common-ip ISSUE-002, 2026-12-19; the first-verdict bring-up had set IS=1 there to match the BFM). |
+| WU (WasUnique) | **RTL-REDUNDANT** | Same case-decode implementation and truth-table match as DT. WU=1 on every answering M row (ReadShared, ReadOnce, ReadUnique, CleanShared, CleanInvalid) and on the E rows that answer (ReadShared, ReadOnce, ReadUnique, CleanShared); MakeInvalid and E/S CleanInvalid answer 0. |
 
 ### `K-maps snoop next-state` (l1_snoop_kmap_test / l1_pkg)
 
@@ -109,7 +109,7 @@ The workbook does not contain K-map sheets for MonBus events or address decode. 
 
 The first RTL slice landed: `l1_pkg` (the Table 3.0 decode functions `amber_snoop_crresp` / `amber_snoop_next_state`) and its module wrapper `l1_snoop_kmap_test`. Verdicts for the six snoop sheets (the four CRRESP maps and the two next-state maps):
 
-- **Truth-table equivalence: PASS at gate/func/full.** The TB (`cache-ip/common-ip/dv/tests/test_l1_snoop_kmap.py`) carries an independent copy of HAS Table 3.0 and exhausts the reachable space at gate, adds the reserved encodings at func, and the whole 3-bit x 3-bit space at full. One real discrepancy was caught and resolved in the TB's favor of the documentation: Modified + CleanInvalid carries `IsShared=1` per Table 3.0.
+- **Truth-table equivalence: PASS at gate/func/full.** The TB (`cache-ip/common-ip/dv/tests/test_l1_snoop_kmap.py`) carries an independent copy of HAS Table 3.0 and exhausts the reachable space at gate, adds the reserved encodings at func, and the whole 3-bit x 3-bit space at full. One real discrepancy was caught at bring-up: Modified + CleanInvalid's `IsShared` bit. It was first resolved to IS=1 to match the BFM, then corrected to IS=0 (with WasUnique=1 on the answering M rows) by common-ip ISSUE-002 on 2026-12-19.
 - **SOP-literal diff against the QM-derived covers: NOT CHECKED, deferred.** The RTL implements the table as a case decode, not minimal SOP literals; the meaningful diff is the truth-table one above. Supplying `rtl_sop=` and re-deriving is deferred until `l1_snoop_resp` integrates this decode — if the integration restructures the logic, the literal diff would be repeated work.
 
 ---

@@ -82,11 +82,11 @@ CODE_STATE = {v: k for k, v in STATE_CODE.items()}
 # ported bit-exactly for the snoop scoreboard.
 _CRRESP_DT, _CRRESP_PD, _CRRESP_IS, _CRRESP_WU = 1, 4, 8, 16
 _CRRESP_TABLE = {
-    'M': {SN_READ_SHARED: _CRRESP_DT | _CRRESP_PD | _CRRESP_IS,
-          SN_READ_ONCE: _CRRESP_DT | _CRRESP_PD,
-          SN_READ_UNIQUE: _CRRESP_DT | _CRRESP_PD,
-          SN_CLEAN_SHARED: _CRRESP_DT | _CRRESP_PD | _CRRESP_IS,
-          SN_CLEAN_INVALID: _CRRESP_DT | _CRRESP_PD | _CRRESP_IS,
+    'M': {SN_READ_SHARED: _CRRESP_DT | _CRRESP_PD | _CRRESP_IS | _CRRESP_WU,
+          SN_READ_ONCE: _CRRESP_DT | _CRRESP_PD | _CRRESP_WU,
+          SN_READ_UNIQUE: _CRRESP_DT | _CRRESP_PD | _CRRESP_WU,
+          SN_CLEAN_SHARED: _CRRESP_DT | _CRRESP_PD | _CRRESP_IS | _CRRESP_WU,
+          SN_CLEAN_INVALID: _CRRESP_DT | _CRRESP_PD | _CRRESP_WU,
           SN_MAKE_INVALID: 0},
     'E': {SN_READ_SHARED: _CRRESP_DT | _CRRESP_IS | _CRRESP_WU,
           SN_READ_ONCE: _CRRESP_DT | _CRRESP_IS | _CRRESP_WU,
@@ -2171,7 +2171,8 @@ class JetControlTB(TBBase):
         saved = self.fill_done_latency
         self.fill_done_latency = 14
         # (a) RU fill, two beats landed: CleanInvalid -> guarded answer
-        # (DT/PD cleared), zero CD beats, IsShared still set (never the
+        # (DT/PD cleared), zero CD beats, the M row's IsShared/WasUnique
+        # kept (WasUnique for CleanInvalid since ISSUE-002; never the
         # Invalid row).
         wdata = 0x1212343456567878
         wr = await self._req(self._compose_addr(0x110, 12), 1, 0xFF, wdata,
@@ -2184,8 +2185,9 @@ class JetControlTB(TBBase):
                                and p['beat'] == 1)
         res = await self._snoop(line, SN_CLEAN_INVALID, 'pfg:ci',
                                 ref='M', deliver=False)
-        self._score("pfg: guarded answer carries the post-fill row (IS)",
-                    res['crresp'] & 0b01000, 0b01000)
+        self._score("pfg: guarded answer carries the post-fill row (IS/WU)",
+                    res['crresp'] & (_CRRESP_IS | _CRRESP_WU),
+                    _CRRESP_TABLE['M'][SN_CLEAN_INVALID] & (_CRRESP_IS | _CRRESP_WU))
         self._score("pfg: guarded answer drops DT/PD",
                     res['crresp'] & 0b00101, 0)
         self._score("pfg: no CD beat presented", len(res['beats']), 0)

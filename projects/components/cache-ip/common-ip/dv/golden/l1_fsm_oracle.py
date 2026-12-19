@@ -123,11 +123,11 @@ StepResult = namedtuple('StepResult',
 # ---------------------------------------------------------------------------
 _DECODE = {
     'M': {
-        'SNOOP_READ_SHARED':   ('S', 0b01101),   # DT+PD+IS: dirty out, downgrade
-        'SNOOP_READ_ONCE':     ('I', 0b00101),   # DT+PD: dirty out, invalidate
-        'SNOOP_READ_UNIQUE':   ('I', 0b00101),   # DT+PD: dirty out, invalidate
-        'SNOOP_CLEAN_SHARED':  ('S', 0b01101),   # DT+PD+IS: writeback, downgrade
-        'SNOOP_CLEAN_INVALID': ('I', 0b01101),   # DT+PD+IS: writeback, invalidate
+        'SNOOP_READ_SHARED':   ('S', 0b11101),   # DT+PD+IS+WU: dirty out, downgrade
+        'SNOOP_READ_ONCE':     ('I', 0b10101),   # DT+PD+WU: dirty out, invalidate
+        'SNOOP_READ_UNIQUE':   ('I', 0b10101),   # DT+PD+WU: dirty out, invalidate
+        'SNOOP_CLEAN_SHARED':  ('S', 0b11101),   # DT+PD+IS+WU: writeback, downgrade
+        'SNOOP_CLEAN_INVALID': ('I', 0b10101),   # DT+PD+WU: writeback, invalidate (no IS: no copy kept)
         'SNOOP_MAKE_INVALID':  ('I', 0b00000),   # IHI0022 forbids DT
     },
     'E': {

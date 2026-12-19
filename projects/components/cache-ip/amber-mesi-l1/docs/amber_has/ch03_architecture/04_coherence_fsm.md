@@ -29,11 +29,11 @@ Each tag entry carries a 3-bit state field. Only M/E/S/I are used in v1.0; the e
 
 | Current state | Snoop type | Action | Next state | CRRESP (DT/PD/IS/WU/Err) |
 |---|---|---|---|---|
-| Modified | ReadShared | Transfer dirty data, pass dirty, downgrade to Shared | Shared | 1 / 1 / 1 / 0 / 0 |
-| Modified | ReadOnce | Transfer dirty data, pass dirty, invalidate | Invalid | 1 / 1 / 0 / 0 / 0 |
-| Modified | ReadUnique | Transfer dirty data, pass dirty, invalidate | Invalid | 1 / 1 / 0 / 0 / 0 |
-| Modified | CleanShared | Transfer dirty data, pass dirty, downgrade to Shared | Shared | 1 / 1 / 1 / 0 / 0 |
-| Modified | CleanInvalid | Transfer dirty data, pass dirty, invalidate | Invalid | 1 / 1 / 1 / 0 / 0 |
+| Modified | ReadShared | Transfer dirty data, pass dirty, downgrade to Shared | Shared | 1 / 1 / 1 / 1 / 0 |
+| Modified | ReadOnce | Transfer dirty data, pass dirty, invalidate | Invalid | 1 / 1 / 0 / 1 / 0 |
+| Modified | ReadUnique | Transfer dirty data, pass dirty, invalidate | Invalid | 1 / 1 / 0 / 1 / 0 |
+| Modified | CleanShared | Transfer dirty data, pass dirty, downgrade to Shared | Shared | 1 / 1 / 1 / 1 / 0 |
+| Modified | CleanInvalid | Transfer dirty data, pass dirty, invalidate (no copy kept, so no IsShared) | Invalid | 1 / 1 / 0 / 1 / 0 |
 | Modified | MakeInvalid | Invalidate without data transfer (IHI0022 forbids DT here) | Invalid | 0 / 0 / 0 / 0 / 0 |
 | Exclusive | ReadShared | Transfer clean data, downgrade to Shared | Shared | 1 / 0 / 1 / 1 / 0 |
 | Exclusive | ReadOnce | Transfer clean data, downgrade to Shared | Shared | 1 / 0 / 1 / 1 / 0 |
@@ -64,6 +64,13 @@ already clean, so the line stays `Exclusive` while the response carries
 the gem5 `MESI_Two_Level` transient-state tables for the transitions. The DV
 scoreboard checks every CRRESP against this table, and
 `CRRESP.validate_for_snoop` is the in-BFM guard for the same rules.
+
+The Modified rows were corrected on 2026-12-19 (common-ip ISSUE-002, the
+Micro Architect's ruling): every answering Modified row now sets
+`WasUnique`, since the line was held unique, and Modified + CleanInvalid no
+longer sets `IsShared`. IHI0022 C5 defines `IsShared` as the snooped master
+keeping a copy, and CleanInvalid leaves the line Invalid. The BFM default
+handler changed with it.
 
 ## Snoop flow
 

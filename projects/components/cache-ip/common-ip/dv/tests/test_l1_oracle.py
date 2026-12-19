@@ -58,8 +58,8 @@ FILELIST_DIR = 'projects/components/cache-ip/common-ip/rtl/filelists'
 # packing the l1_pkg functions return. HAS Table 3.0 rows.
 # ---------------------------------------------------------------------------
 CR_NONE = 0b00000
-CR_M_RS = 0b01101   # DT+PD+IS: dirty out, downgrade, shared
-CR_M_RO = 0b00101   # DT+PD:    dirty out, invalidate (ReadOnce/ReadUnique)
+CR_M_RS = 0b11101   # DT+PD+IS+WU: dirty out, downgrade, shared
+CR_M_RO = 0b10101   # DT+PD+WU:    dirty out, invalidate (ReadOnce/ReadUnique/CleanInvalid)
 CR_E_RS = 0b11001   # DT+IS+WU: clean out, downgrade, was unique
 CR_E_RU = 0b10001   # DT+WU:    clean out, invalidate
 CR_E_CS = 0b11000   # IS+WU:    no transfer, stays Exclusive per Table 3.0
@@ -191,8 +191,8 @@ def _build_table():
         exp_crresp=CR_M_RS,
         cite=f'{SM}: none; analog .sm:1338; HAS T3.0 M row (downgrade S, dirty out)')
     add('M', 'SNOOP_CLEAN_INVALID', exp_next='I', exp_result='RESPOND', ref='M',
-        exp_crresp=CR_M_RS,
-        cite=f'{SM}:1321 (M, Inv, I) f_sendDataToL2; pkg adds IS per family matrix')
+        exp_crresp=CR_M_RO,
+        cite=f'{SM}:1321 (M, Inv, I) f_sendDataToL2; no IS: no copy kept (ISSUE-002)')
     add('M', 'SNOOP_MAKE_INVALID', exp_next='I', exp_result='RESPOND', ref='M',
         exp_crresp=CR_NONE,
         cite=f'{SM}:1321 analog; HAS T3.0 M row (IHI0022 forbids DT; DIVERGES from gem5 writeback)')
@@ -306,7 +306,7 @@ def _build_table():
         ref='M', exp_crresp=CR_M_RS, exp_pending='S',
         cite=f'{SM}: none; HAS T3.0 M row applied post-commit')
     add('IM', 'SNOOP_CLEAN_INVALID', exp_next='IM', exp_result='RESPOND',
-        ref='M', exp_crresp=CR_M_RS, exp_pending='I',
+        ref='M', exp_crresp=CR_M_RO, exp_pending='I',
         cite=f'{SM}:1475 analog DIVERGES (as RU); HAS T3.0 M row post-commit')
     add('IM', 'SNOOP_MAKE_INVALID', exp_next='IM', exp_result='RESPOND',
         ref='M', exp_crresp=CR_NONE, exp_pending='I',
@@ -394,7 +394,7 @@ def _build_table():
         ref='M', exp_crresp=CR_M_RS,
         cite=f'{SM}: none; ft analog .sm:1327 (dirty drains, stays out)')
     add('M_I', 'SNOOP_CLEAN_INVALID', exp_next='SINK_WB_ACK', exp_result='RESPOND',
-        ref='M', exp_crresp=CR_M_RS, cite=f'{SM}:1327 (M_I, Inv, SINK_WB_ACK)')
+        ref='M', exp_crresp=CR_M_RO, cite=f'{SM}:1327 (M_I, Inv, SINK_WB_ACK)')
     add('M_I', 'SNOOP_MAKE_INVALID', exp_next='SINK_WB_ACK', exp_result='RESPOND',
         ref='M', exp_crresp=CR_NONE,
         cite=f'{SM}:1327 analog; IHI0022 forbids DT; drain not canceled')
@@ -426,10 +426,10 @@ def _build_table():
         exp_result='RESPOND', ref='M', exp_crresp=CR_M_RS,
         cite=f'{SM}: none; HAS T3.0 M row; contrast .sm:1562')
     add('SINK_WB_ACK', 'SNOOP_CLEAN_INVALID', exp_next='SINK_WB_ACK',
-        exp_result='RESPOND', ref='M', exp_crresp=CR_M_RS,
+        exp_result='RESPOND', ref='M', exp_crresp=CR_M_RO,
         cite=f'{SM}:1562 (SINK_WB_ACK, Inv) CONTRAST: gem5 acks only '
              f'(fi_sendInvAck -- its WB already delivered the data); amber '
-             f're-serves DT+PD+IS from the victim buffer (derivation)')
+             f're-serves DT+PD+WU from the victim buffer (derivation)')
     add('SINK_WB_ACK', 'SNOOP_MAKE_INVALID', exp_next='SINK_WB_ACK',
         exp_result='RESPOND', ref='M', exp_crresp=CR_NONE,
         cite=f'{SM}:1562 as CONTRAST (ack-only); IHI0022 forbids DT')

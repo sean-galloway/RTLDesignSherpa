@@ -930,8 +930,10 @@ module formal_jet_prime_control (
             case (state)
                 ST_M: begin
                     case (snoop)
-                        3'b000, 3'b011, 3'b100: begin dt = 1'b1; pd = 1'b1; is = 1'b1; end
-                        3'b001, 3'b010:         begin dt = 1'b1; pd = 1'b1; end
+                        // ISSUE-002: WasUnique on every answering M row; IsShared only
+                        // where a copy stays (CleanInvalid leaves Invalid: IHI0022 C5)
+                        3'b000, 3'b011:         begin dt = 1'b1; pd = 1'b1; is = 1'b1; wu = 1'b1; end
+                        3'b001, 3'b010, 3'b100: begin dt = 1'b1; pd = 1'b1; wu = 1'b1; end
                         default: ;
                     endcase
                 end

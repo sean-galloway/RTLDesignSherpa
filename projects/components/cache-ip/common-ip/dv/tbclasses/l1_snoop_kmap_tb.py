@@ -71,11 +71,13 @@ class L1SnoopKmapTB(TBBase):
     # also how the kmap workbook marks those cells don't-care.
     def model(self, state, snoop):
         if state == self.STATE_M:
-            if snoop in (self.SNOOP_READ_SHARED, self.SNOOP_CLEAN_SHARED,
+            # WasUnique on every answering row; IsShared only where a copy
+            # stays (CleanInvalid leaves Invalid: IHI0022 C5, ISSUE-002).
+            if snoop in (self.SNOOP_READ_SHARED, self.SNOOP_CLEAN_SHARED):
+                return (1, 0, 1, 1, 1), self.STATE_S
+            if snoop in (self.SNOOP_READ_ONCE, self.SNOOP_READ_UNIQUE,
                          self.SNOOP_CLEAN_INVALID):
-                return (1, 0, 1, 1, 0), self.STATE_I if snoop == self.SNOOP_CLEAN_INVALID else self.STATE_S
-            if snoop in (self.SNOOP_READ_ONCE, self.SNOOP_READ_UNIQUE):
-                return (1, 0, 1, 0, 0), self.STATE_I
+                return (1, 0, 1, 0, 1), self.STATE_I
             if snoop == self.SNOOP_MAKE_INVALID:
                 return (0, 0, 0, 0, 0), self.STATE_I
         elif state == self.STATE_E:

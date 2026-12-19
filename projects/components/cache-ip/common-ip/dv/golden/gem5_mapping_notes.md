@@ -172,10 +172,12 @@ All citations are `transition(...)` blocks in `MESI_Two_Level-L1cache.sm`.
    `Fwd_GETS` (.sm:1338), which also transfers to the *requestor*; the
    write-back-to-memory-only reading of CleanShared on M exists solely in
    HAS Table 3.0.
-7. **CRRESP `IsShared` on M × CleanInvalid** (pkg sets IS=1 where gem5's
-   writeback at .sm:1321 carries no such notion): the pkg follows the
-   cocotb-framework 1.2.0 ACE BFM default handler family matrix — the pkg
-   is binding, the oracle matches it, end of story.
+7. **CRRESP on M × CleanInvalid is `DT+PD+WU`, no `IsShared`** (gem5's
+   writeback at .sm:1321 carries neither notion). Until 2026-12-19 the pkg
+   set IS=1 here after the cocotb-framework ACE BFM default handler; that
+   contradicted IHI0022 C5 (IS = the snooped master keeps a copy) since
+   the line ends Invalid. common-ip ISSUE-002 cleared IS and set WasUnique
+   on every answering M row, in the pkg, the oracle and the BFM together.
 8. **IS_I × exclusive-fill-data: gem5 installs E; amber commits Invalid**.
    `.sm:1438` is `transition(IS_I, Data_Exclusive, E)` — the directory was
    blocked when it sent the exclusive data, so gem5 installs the line
