@@ -1,7 +1,7 @@
 # ISSUE-001: the MSHR, victim and write-response time bounds (PRD criterion 3, T6) are not yet proven
 
 **Priority:** P2
-**Status:** active (the Micro Architect ruled option (a), 2026-12-14: bound the WAIT rounds in RTL)
+**Status:** closed (2026-12-18, the Micro Architect): all three bounds proven in `formal/basalt/basalt_top_bounds`
 **Owner:** TBD
 
 Filed 2026-12-02 from basalt TASK-001 step 4 (`formal/basalt/basalt_top`).
@@ -610,3 +610,25 @@ Notes in formal/basalt/basalt_top_bounds/basalt_top_bounds.sby (the
   cp_vict_err) are reached by neither.
 - Mutants (b_own): M1, the read slot's victim claim removed, and M2, the
   turn rule reverted. Each fails at ab_ow_swcp.
+
+## Closed (2026-12-18)
+
+The Micro Architect closed the issue once step 3 was in (1e5c52982).
+Under the bounds harness's fair environment (R8, FW, FB, EM), at
+`WR_SLOTS` 3, k-induction proves:
+
+- an MSHR is busy fewer than 626 cycles;
+- the victim entry is busy fewer than 206 cycles;
+- the read slot is busy fewer than 6778 cycles;
+- every write's BRESP comes within 5,467,636 cycles of its WLAST.
+
+That is PRD criterion 3's T6, MSHR retire and victim drain, each with a
+derived bound. MAS 5.2 and 2.8 now state this.
+
+The RTL changes this issue made, each a Micro Architect ruling:
+- the write claim and sticky wake (2026-12-15);
+- the W_WALK victim claim (2026-12-16);
+- the younger-write yield (2026-12-17);
+- G1's walk slot (2026-12-17);
+- the read slot's victim claim and turn (2026-12-18).
+Each change passed sim, board and timing on every rig.

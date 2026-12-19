@@ -2568,7 +2568,7 @@ module formal_basalt_top_bounds (
 `endif
     localparam int NB_W = `BOUND_N;
     // the phase and age counters: 23 bits holds N = FWS * T1 - 2 for the
-    // composed T1 (about 1.35M, BOUND_COMP; N about 4.05M)
+    // composed T1 (1822546, BOUND_COMP; N 5467636 < 2^23)
     localparam int PHW = 23;
     // The owner bounds (ISSUE-001 step 3): an MSHR, the victim entry, the
     // read slot and a hit job are busy (queued) fewer than PB_F, PB_V,

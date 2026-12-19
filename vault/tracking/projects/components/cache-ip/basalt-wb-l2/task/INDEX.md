@@ -13,8 +13,8 @@ by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
-| [closed/](closed/) | 6 | done (kept for history) |
+| [active/](active/) | 1 | in progress right now |
+| [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -24,12 +24,12 @@ by construction rather than by discipline.
 
 ## Active
 
-- **TASK-001** ([page](active/TASK-001.md)) — basalt v1, the memory-side write-back L2 per the D rulings (PRD v0.4, 2026-12-01): RTL, standalone transparency test, D9 observer, cache_sim parity, formal, onyx pair-rig, the Genesys2 reference rig with a latency stage and the Nexys A7 with granite. Done when PRD criteria 1-6 hold. Filed and started 2026-12-02; steps 1-5 done (RTL core and transparency test, D9 observer, cache_sim parity, formal, onyx pair rig).
 
 - **TASK-002** ([page](active/TASK-002.md)) — cache-ip board work moves to the Genesys2 with gabbro DDR3: basalt at an EXT_AXI insertion point in gabbro's rig, a gabbro 1x4 bridge, 64-bit engines geared by gabbro. Filed 2026-12-04; started 2026-12-05.
 
 ## Closed
 
+- **TASK-001** ([page](closed/TASK-001.md)) — basalt v1, the memory-side write-back L2 per the D rulings. PRD criteria 1-6 hold; T1 data integrity is off formal by decision. Closed 2026-12-18, when ISSUE-001 (criterion 3's time bounds) closed.
 - **TASK-008** ([page](closed/TASK-008.md)) — the book-conformance chapter and the drifted HAS chapters brought to the MAS and RTL, the owner rule restored, and the block diagram redrawn as built (two fresh-reviewer rounds). Closed 2026-12-12 on the Micro Architect's word.
 
 - **TASK-007** ([page](closed/TASK-007.md)) — the DRAM row cost of dirty write-backs interleaved with read fills. Filed 2026-12-09, started 2026-12-10. Closed 2026-12-11 by the Micro Architect: gabbro's row-major map put every victim in its fill's bank, fixed by ADDR_MAP.hash_en on the rig (reset-value proposal memory-controllers ISSUE-014); basalt's 11-cycle copy wait removed (a dirty fill's AR leaves once the copy-out started), board rd1 256k d1 1.427 -> 1.255x the bypass, no area change. Batched drains not taken.

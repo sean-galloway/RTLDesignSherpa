@@ -1,7 +1,7 @@
 # TASK-001: basalt v1 -- the memory-side write-back L2 per the D rulings, measured against onyx without it
 
 **Priority:** P2
-**Status:** active (filed and started 2026-12-02); steps 1-6 done; step 7 done on both rigs (ISSUE-003's RTL fix closes 75 MHz; rig (a) re-swept); the formal suite on the final flat in (ISSUE-003 closed); step 8 done 2026-12-03 (cost; ISSUE-004 filed); ISSUE-002 and ISSUE-004 closed 2026-12-03 (the early write lookup; four timing cuts; both rigs rebuilt and re-run; formal suite in); ISSUE-005 closed 2026-12-05 (two write slots; formal unbounded, T1 off formal by Micro Architect decision); open: ISSUE-001
+**Status:** closed (2026-12-18): PRD criteria 1-6 hold; ISSUE-001, the last open item, closed 2026-12-18 (criterion 3's time bounds proven)
 **Owner:** TBD
 
 Filed 2026-12-02 when the Micro Architect said "continue" after the PRD's D1-D12
@@ -963,3 +963,12 @@ on a tracked byte did not converge; last bounded result clean through 24 /
 | `make clean; make all` (20:10-20:58, harness md5 1ab792de) | every target rc 0: init PASS 22; ten warm groups PROVED (46-126 s); prove_cold, prove_cold_exokay PROVED (88 s, 81 s); cover 24/24 (deepest 45); cover_cold 24/24 in depth 64 (deepest 61) |
 
 Per-task detail: `basalt_top.sby` header and MAS 5.2. ISSUE-005 closed.
+
+## Closed (2026-12-18)
+
+ISSUE-001 closed: the bounds harness (`formal/basalt/basalt_top_bounds`)
+proves PRD criterion 3's time bounds. Those are T6 (BRESP within 5,467,636
+cycles of WLAST) and the MSHR and victim bounds (626 and 206 cycles). They
+hold at `WR_SLOTS` 3 under a fair environment. With them every criterion
+1-6 holds. T1 data integrity stays off formal, by the Micro Architect's
+2026-12-05 decision. Rig work continues under TASK-002.

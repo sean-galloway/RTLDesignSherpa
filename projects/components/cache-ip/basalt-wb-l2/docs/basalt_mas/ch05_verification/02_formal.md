@@ -59,7 +59,15 @@
 
 T1 and T4 (a read returns the bytes last written; after `BRESP` the array or an owner holds them) are not proven formally. The data invariants on a tracked byte run through the data array, the victim RAM, both R skids, the response table's buffers and the W buffer, about 17 Kbit of RAM; six k-induction attempts did not converge, and the last bounded result (2026-12-03) was clean through step 24 in the full environment and 27 in a narrowed one. They are validated by focused FPGA tests if needed. `ap_t2_*` still hold a dirty line from the array to memory. T5 is narrower than "one owner of any kind": a slot's range is a claim taken at TAKE_EP before its walk, an MSHR or victim entry can sit inside it, and the walk waits on each; `ap_t5_alloc` and `ap_dev_endpoint` hold the two ends of that.
 
-Not proven: the MSHR, victim and write-response time bounds (`ap_mshr_bound`, `ap_vict_bound`, `ap_wr_bound` in the plan). Each needs fairness on memory and on upstream W (a pass write holds the sequencer for its upstream W beats), and the shortest victim lifetime under that fairness (copy, a pass write's beats, AW, 8 W beats, B) is past the depth BMC reaches here. Recorded as cache-ip/basalt-wb-l2 ISSUE-001.
+The MSHR, victim and write-response time bounds are proven in a separate harness, `formal/basalt/basalt_top_bounds` (ISSUE-001, closed 2026-12-18), at `WR_SLOTS` 3. It adds a fair environment: upstream reads of at most 8 beats; upstream W and B, and memory AR, AW, W, R and B, never held off more than one cycle in a row. Under it, k-induction proves:
+
+- an MSHR is busy fewer than 626 cycles in a row;
+- the victim entry fewer than 206;
+- the read slot fewer than 6778;
+- a queued hit job is done within 26;
+- every write's `BRESP` comes within N = 5,467,636 cycles of its `WLAST`.
+
+N is the oldest write's service bound T1 = 1,822,546, times the three write slots, minus 2. T1 is the sum of the write's per-stage bounds, and each wait round in them is charged the slowest owner's 6778 cycles. N is therefore loose: it proves that a finite bound exists, not a latency. The owner bounds are proven first (task `b_own`, which assumes none of the write lemmas). The write lemmas then assume exactly those values. The derivation, each task's run time, and the mutants that fail it are in the `.sby` header.
 
 ## Tasks and results
 
