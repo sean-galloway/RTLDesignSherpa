@@ -1032,3 +1032,30 @@ parameters against the bitstream's** (`granite_char_top.sv` defines,
 `granite_char_macro` defaults) and the host's programmed CSRs against the
 proxy's (the board's read-path pair needs `TEST_STRICT_READ_TIMING=1` to
 decode in the sim PHY).
+
+## Model first, then RTL (the Micro Architect, 2026-12-19)
+
+"Randomly making changes to the RTL, then spending days on the board testing
+them out seems wildly inefficient." A scheduling or page-policy change is
+priced in the model BEFORE any RTL is written: add the change as a one-term
+knob on `GraniteSKU`, run the four board presets with and without it (the
+`every` suite at board counts is about two minutes for eight runs), and take to
+RTL only what pays there. Then one RTL perf-suite A/B to confirm it, and the
+board once at the end ([[char-perf-at-component-speed]]). The 11-26 ruling
+that ended model-vs-RTL syncing (MC-023) is superseded by this one.
+
+Calibrate before trusting a what-if: board-compare the base config against the
+latest board CSVs of the same build. On 2026-12-19 the model needed only the
+75 MHz preset (`DDR2_GRANITE_SKU75_PX`, pinned to the host derivation by a
+test) and the read-priority register (`dir_mode` 1) to land 47 of 48 cells of
+the sku75gfifo board run within tolerance, most within 1 %; three weeks of RTL
+work since the last sync had not moved what the model describes.
+
+The first question priced this way, granite's close-page sibling hold
+(`ap_sibling_hold`, the pick core's AP_SIBLING_HOLD), predicted
+bank_interleave x1.31 and close_page x5.06 with defaults / open_page unchanged.
+The RTL perf A/B gave x1.25 and x4.99 on the same cells (92 of 96
+direction-cells within 5 % of the model's ratio, all within 10 %), no cell
+worse, and it showed the gain on the half-burst profiles the model cannot run.
+Granite with the hold lands on pumice's measured board numbers in both
+presets, so the model also said the hold is the whole of that gap.

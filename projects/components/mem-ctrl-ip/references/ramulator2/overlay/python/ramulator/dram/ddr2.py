@@ -268,11 +268,22 @@ _SKU100 = {"rate": 400, "nBL": 2, "tCK_ps": 5000,
 # margin set is no longer what makes the WRA -> ACT count the RTL's -- the controller sequences it.
 _SKU100_PX = dict(_SKU100, nRC=12, nWR=3, nWTR=2, nRRD=2, nRFC=26)
 
+# The granite SKU at 75 MHz, the board point since 2026-11-07 (CK 150 MHz, tCK 6667 ps, DFI 1:2): what
+# ddr2_timings_mc_cycles(75e6, phase_exact=True) programs on the SKU's phases (RD / WR 0, row 1) -- tRCD 2, tRP 2,
+# tRAS 4, tRC 5, tWR 3, tRTP 1, tRRD 1, tFAW 4, tRFC 10, tWTR 3, tRTW 22, tREFI 585 MC. Same rule as _SKU100_PX: the
+# JEDEC CK count where it rounds to the RTL's count on the even slot (all of them here), the host's RTW window
+# doubled. nREFI is the class's 7.8 us at tCK (1169 CK = 585 MC). tests/test_char_model.py pins it to the host.
+_SKU75_PX = {"rate": 300, "nBL": 2, "tCK_ps": 6667,
+             "nCL": 3, "nRCD": 3, "nRP": 3, "nRAS": 7, "nRC": 9,
+             "nWR": 3, "nRTP": 2, "nCWL": -1, "nCCD": 2, "nWTR": 2,
+             "nRRD": 2, "nFAW": 7, "nRFC": 20, "nRTW": 44, "nCS": 2}
+
 DDR2.timing_presets = {
     **_JEDEC_BINS,
     # the granite SKU's own counters (MC-018), see _SKU100
     "DDR2_GRANITE_SKU100": _SKU100,
     "DDR2_GRANITE_SKU100_PX": _SKU100_PX,
+    "DDR2_GRANITE_SKU75_PX": _SKU75_PX,
     # the board point: CK 150 MHz (sys 75 MHz, DFI 1:2), CL3 -- pumice_dram_configs "board_ddr2_300"
     "DDR2_MT47H64M16_300_CL3": _part_preset(300, 6667, 3),
     # CK 200 MHz (sys 100 MHz), CL3 -- "ddr2_400_cl3_bl4"

@@ -508,6 +508,9 @@ class ModelConfig:
                                        #   winner yielding that slot (MC-020's candidate form)
     close_on_drain: bool = True        # GraniteSKU: CLOSE_ON_DRAIN auto-precharge
     alternate: bool = True             # GraniteSKU: the row / column alternation of the select
+    ap_sibling_hold: bool = False      # GraniteSKU: mc_cmd_arb_bank AP_SIBLING_HOLD -- a close-page auto-precharge withheld while the
+                                       #   column's queue has the same row behind it or the other direction's head hits the row
+    mc_clk_mhz: float = 100.0          # the MC clock the cycle counts are scaled by (MB/s); the 75 MHz configs set 75
     page_close: bool = False           # GraniteSKU: every column auto-precharges (the board's close_page preset)
     page_mode: int = 4                 # GraniteSKU: PAGE_POLICY_CFG.policy_mode -- 4 the hybrid (the board's `defaults`, the RDL reset:
                                        #   the drain auto-precharge on a known conflict always, on a drained queue only where the bank's
@@ -703,6 +706,26 @@ CONFIGS.update({c.name: c for c in [
          timing_preset="DDR2_MT47H64M16_400_CL3"),
 ]})
 
+# ---- the 75 MHz board point (2026-12-19): granite as it is built now --------------------------------------
+# The board's char runs since 2026-11-07 are at sys 75 MHz (CK 150), and granite since then carries the
+# read-priority direction register by default (GRANITE_SCHED_RD_PRIO 1 -> dir_mode 1). The four board presets
+# again, and each with the pick core's AP_SIBLING_HOLD (the granite option-A step 1 question, 2026-12-19).
+SKU75 = replace(SKU, name="granite_sku75", timing_preset="DDR2_GRANITE_SKU75_PX", mc_clk_mhz=75.0, dir_mode=1,
+                note="the SKU at the 75 MHz board point (DDR2_GRANITE_SKU75_PX) with the read-priority register: "
+                     "the board's `defaults` preset as granite is built since 2026-12-18 (959490acf)")
+_SKU75_PRESETS = [
+    SKU75,
+    replace(SKU75, name="granite_sku75_bi", addr_map="bank_interleave", page_close=True, page_mode=0,
+            note="granite_sku75 under the board's bank_interleave preset (bank_lsb 2, close page, policy_mode 0)"),
+    replace(SKU75, name="granite_sku75_close", page_close=True, page_mode=0,
+            note="granite_sku75 under the board's close_page preset (policy_mode 0)"),
+    replace(SKU75, name="granite_sku75_open", page_mode=0,
+            note="granite_sku75 under the board's open_page preset (policy_mode 0)"),
+]
+CONFIGS.update({c.name: c for c in _SKU75_PRESETS})
+CONFIGS.update({f"{c.name}_sibhold": replace(c, name=f"{c.name}_sibhold", ap_sibling_hold=True,
+                                             note=c.note + "; AP_SIBLING_HOLD on") for c in _SKU75_PRESETS})
+
 SKU_VARIANTS = [c for c in CONFIGS if c.startswith("sku_")]
 
 
@@ -796,7 +819,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             admit_lag=cfg.admit_lag, pool_gate_lag=cfg.pool_gate_lag, cap_gate_lag=cfg.cap_gate_lag,
             dir_batch_max=cfg.dir_batch_max,
             dir_hold_idle=cfg.dir_hold_idle, dir_owns_rows=cfg.dir_owns_rows, lane=cfg.lane, lane_idle=cfg.lane_idle,
-            close_on_drain=cfg.close_on_drain, alternate=cfg.alternate, page_close=cfg.page_close,
+            close_on_drain=cfg.close_on_drain, alternate=cfg.alternate, page_close=cfg.page_close, ap_sibling_hold=cfg.ap_sibling_hold,
             page_mode=cfg.page_mode, tr_init=cfg.tr_init,
             peek_depth=cfg.peek_depth, req_bank_timing=cfg.req_bank_timing,
             pick_la=cfg.pick_la, rank_ok_lag=cfg.rank_ok_lag, ap_act_la=cfg.ap_act_la, ap_stale=cfg.ap_stale,
@@ -877,8 +900,11 @@ def _wr_bw_rd_live(fe: dict, wr_bytes: int) -> float:
     return _bw(live_bytes, max(int(fe["read_last_complete_tick"]) - int(fe["write_first_send_tick"]), 0))
 
 
+_MC_MHZ = [MC_CLK_MHZ]   # the clock of the config being run (set by run_scenario / run_trace_files)
+
+
 def _bw(bytes_moved: int, cycles: int) -> float:
-    return round(bytes_moved / cycles * MC_CLK_MHZ, 2) if cycles else 0.0
+    return round(bytes_moved / cycles * _MC_MHZ[0], 2) if cycles else 0.0
 
 
 def run_pass(cfg: ModelConfig, trace_path: str, *, split: bool = False) -> Tuple[dict, dict]:
@@ -947,7 +973,8 @@ def run_trace_files(cfg: ModelConfig, name: str, *, wr: Optional[str] = None, rd
     passes, or one trace carrying both directions. The bandwidth definition is unchanged: bytes the trace
     moves per direction over that direction's first-send to last-complete window."""
     t0 = time.time()
-    row = dict(config=cfg.name, scenario=name, family="trace", burst_len=0, threads=0, clk_mhz=MC_CLK_MHZ)
+    _MC_MHZ[0] = cfg.mc_clk_mhz
+    row = dict(config=cfg.name, scenario=name, family="trace", burst_len=0, threads=0, clk_mhz=cfg.mc_clk_mhz)
     if both:
         wb, rb = trace_bytes(both)
         fe, c = run_pass(cfg, both, split=split)
@@ -975,11 +1002,12 @@ def run_trace_files(cfg: ModelConfig, name: str, *, wr: Optional[str] = None, rd
 
 def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     t0 = time.time()
+    _MC_MHZ[0] = cfg.mc_clk_mhz
     w_walks, r_walks = injector_walks(sc)
     per_dir_bytes = sum(len(w) for w in w_walks) * sc.burst_bytes
     notes: List[str] = []
     row = dict(config=cfg.name, scenario=sc.name, family=sc.family, burst_len=sc.burst_len,
-               txn_count=sc.txn_count, threads=sc.threads, bytes_moved=per_dir_bytes, clk_mhz=MC_CLK_MHZ)
+               txn_count=sc.txn_count, threads=sc.threads, bytes_moved=per_dir_bytes, clk_mhz=cfg.mc_clk_mhz)
     am = cfg.addr_map
     if sc.family == "mixed":
         path = os.path.join(tmpdir, f"{sc.name}.trace")
@@ -1162,7 +1190,9 @@ def cmd_compare(args: argparse.Namespace) -> int:
 
 # model config -> the board preset it stands for
 BOARD_PRESET_OF = {"granite_sku100": ("defaults",), "granite_sku100_open": ("open_page",),
-                   "granite_sku100_bi": ("bank_interleave",), "granite_sku100_close": ("close_page",)}
+                   "granite_sku100_bi": ("bank_interleave",), "granite_sku100_close": ("close_page",),
+                   **{f"granite_sku75{s}{h}": (p,) for s, p in (("", "defaults"), ("_open", "open_page"),
+                      ("_bi", "bank_interleave"), ("_close", "close_page")) for h in ("", "_sibhold")}}
 # percent of the board cell the model must land within, per family. The single-direction row-hit families
 # are where the DRAM alone sets the number; random / col_major / mixed are where the SKU terms matter and
 # where the match is the test (the task's wording); close_page is timer-bound and host-path heavy.
@@ -1179,7 +1209,7 @@ def cmd_board_compare(args: argparse.Namespace) -> int:
     model = _load_runs(args.model)
     board = _load_runs(_board_paths(args.measured, "granite", args.granite) + list(args.board_also or []))
     lines = [f"# The SKU model beside the board: granite {args.granite}", "",
-             "Cells are write / read MB/s at 100 MHz (bandwidth = bytes over first-beat-in to last-response-out);",
+             "Cells are write / read MB/s at each CSV's clk_mhz (bandwidth = bytes over first-beat-in to last-response-out);",
              "delta = (model - board) / board per direction, and the cell is IN when both directions land within",
              "the family's tolerance. `mixed` compares the union (both directions' bytes over the longer window).",
              "A cell with several board runs (`--board-also`) is read BY MODE: runs within the tolerance of each",
@@ -1258,7 +1288,7 @@ def _board_obs(r: dict) -> Obs:
 def _model_obs(r: dict) -> Obs:
     import re
     cyc = max(int(r["wr_cycles"]), int(r["rd_cycles"]))
-    union = 2 * float(r["bytes_moved"]) / cyc * MC_CLK_MHZ if cyc else 0.0
+    union = 2 * float(r["bytes_moved"]) / cyc * float(r.get("clk_mhz") or MC_CLK_MHZ) if cyc else 0.0
     m = re.search(r"GO offset (\d+)", r.get("notes", "") or "")
     return float(r["wr_bw_mb_s"]), float(r["rd_bw_mb_s"]), union, (f"GO {m.group(1)}" if m else "")
 
@@ -1364,7 +1394,7 @@ def _row_cells(r: dict) -> Tuple[float, float, float]:
     w, rd = float(r["wr_bw_mb_s"]), float(r["rd_bw_mb_s"])
     if r["family"] in ("mixed", "rw_mix", "trace") and int(r["wr_cycles"]) and int(r["rd_cycles"]):
         bytes_total = float(r["bytes_moved"]) * (2 if r["family"] == "mixed" else 1)
-        return w, rd, bytes_total / max(int(r["wr_cycles"]), int(r["rd_cycles"])) * MC_CLK_MHZ
+        return w, rd, bytes_total / max(int(r["wr_cycles"]), int(r["rd_cycles"])) * float(r.get("clk_mhz") or MC_CLK_MHZ)
     return w, rd, max(w, rd)
 
 

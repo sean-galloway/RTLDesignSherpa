@@ -268,6 +268,9 @@ class GraniteSKUController : public ControllerBase {
   bool m_close_on_drain = true;
   bool m_alternate = true;
   bool m_page_close = false;
+  bool m_ap_sibling_hold = false; // mc_cmd_arb_bank AP_SIBLING_HOLD (MC-034; granite 2026-12-19): a close-page auto-precharge
+                                //   is withheld while a same-row entry is live behind the column (behind_same_row) or the
+                                //   other direction's head hits the row (w_hit[pair ^ 1]); false = every close-page column closes
   // the page policy as the RTL has it (mc_page_policy; memory-controllers ISSUE-006, 2026-11-20)
   int m_page_mode = 4;          // PAGE_POLICY_CFG.policy_mode: 0 = the legacy flat rule (page_close, else close-on-drain: the
                                 //   board's open_page preset, which writes mode 0), 1 static_open (never an auto-precharge),
@@ -428,6 +431,7 @@ class GraniteSKUController : public ControllerBase {
     RAMULATOR_PARSE_PARAM(m_close_on_drain, bool, "close_on_drain").default_val(true);
     RAMULATOR_PARSE_PARAM(m_alternate, bool, "alternate").default_val(true);
     RAMULATOR_PARSE_PARAM(m_page_close, bool, "page_close").default_val(false);
+    RAMULATOR_PARSE_PARAM(m_ap_sibling_hold, bool, "ap_sibling_hold").default_val(false);
     RAMULATOR_PARSE_PARAM(m_page_mode, int, "page_mode").default_val(4);
     RAMULATOR_PARSE_PARAM(m_tr_init, int, "tr_init").default_val(2);
     RAMULATOR_PARSE_PARAM(m_drain_arm_max_cols, int, "drain_arm_max_cols").default_val(8);
@@ -1050,7 +1054,7 @@ class GraniteSKUController : public ControllerBase {
       const Head& o = m_heads[W.pair ^ 1];
       other_pair_hit = o.vld && o.is_col;
     }
-    const bool w_ap_policy = ap_policy(W.vld ? bank_of(W.pair) : -1, w_bsr, w_bempty);
+    const bool w_ap_policy = ap_policy(W.vld ? bank_of(W.pair) : -1, w_bsr, w_bempty, other_pair_hit);
     bool fired_ap = false;
     int fired_cmd = -1;   // the command as issued (the AP variant when it closes)
     if (dmd_fire) {
@@ -1357,8 +1361,8 @@ class GraniteSKUController : public ControllerBase {
   // the pick's auto-precharge decision for the column firing now (w_sel_ap): the runtime policy owns it in the
   // static modes; otherwise the flat rule, or the exact close-on-drain term -- which in the hybrid applies on a
   // drained queue only where the bank's history arms it (ap_conflict_only / drain_close_ok)
-  bool ap_policy(int bank, bool bsr, bool bempty) const {
-    if (m_page_close || m_page_mode == 2) return true;
+  bool ap_policy(int bank, bool bsr, bool bempty, bool other_hit) const {
+    if (m_page_close || m_page_mode == 2) return !(m_ap_sibling_hold && (bsr || other_hit));
     if (m_page_mode == 1 || m_page_mode == 3) return false;
     const bool conflict_only = m_page_mode == 4;
     return m_close_on_drain && !bsr && !(conflict_only && bempty && bank >= 0 && !m_drain_ok[bank]);

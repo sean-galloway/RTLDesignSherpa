@@ -253,6 +253,27 @@ def test_px_preset_is_the_phase_exact_host_derivation(pumice_char):
     assert 2 * host["tWTR"] >= 2 + 2 + ck["tWTR"]
 
 
+def test_sku75_px_preset_is_the_host_derivation(pumice_char):
+    """DDR2_GRANITE_SKU75_PX is what ddr2_timings_mc_cycles(phase_exact=True) programs at the 75 MHz board point
+    on the SKU's phases, by the same CK -> MC rounding as the 100 MHz preset."""
+    import math
+    import ramulator
+    pd = pytest.importorskip("pumice_device")
+    host = pd.ddr2_timings_mc_cycles(75e6, cl=3, rd_phase=0, wr_phase=0, row_phase=1, phase_exact=True,
+                                     t_phy_wrlat=0, t_rddata_en=6, rddata_delay=8, cmd_delay=1)
+    _, t = ramulator.dram.DDR2(org_preset="DDR2_1Gb_x16", timing_preset="DDR2_GRANITE_SKU75_PX").resolve()
+    mc = lambda ck: math.ceil(ck / 2)                                           # noqa: E731
+    assert mc(t["nRCD"]) == host["tRCD"] and mc(t["nRP"]) == host["tRP"]
+    assert mc(t["nRAS"]) == host["tRAS"] and mc(t["nRC"]) == host["tRC"]
+    assert mc(t["nRRD"]) == host["tRRD"] and mc(t["nFAW"]) == host["tFAW"] and mc(t["nRFC"]) == host["tRFC"]
+    assert mc(t["nBL"] + t["nRTP"] - 2) == host["tRTP"]
+    assert mc(t["nCWL"] + t["nBL"] + t["nWR"]) == host["tWR"] + 1
+    assert mc(t["nCWL"] + t["nBL"] + t["nWTR"]) == host["tWTR"]
+    assert mc(t["nCWL"] + t["nBL"] + t["nWR"] + t["nRP"]) == host["tWR"] + host["tRP"]
+    assert mc(t["nRTW"]) == host["tRTW"]
+    assert mc(t["nREFI"]) == host["tREFI"]
+
+
 def test_t_rp_ap_fields_are_the_host_derivation(pumice_char):
     """MC-020 decision 2: the SKU config's t_rp_ap_rd / t_rp_ap_wr are what the host programs into TIMINGS_RP_AP at
     100 MHz on the SKU's phases, and sku_margin's are the margin host's (the shared tRP)."""
