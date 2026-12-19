@@ -29,8 +29,8 @@ prove_l2_rpl
 #   prove_l2_mr   PASS, depth 50 (62 s)
 #   prove_l2_rpl  PASS, depth 128 (78 s, abc bmc3: no output asserted
 #                 in 128 frames)
-#   prove_rstab   (LIVE_E=1) RUNNING at hand-off (11:21, 3 h 25 min):
-#                 steps 0-28 clean, on step 29 of depth 40
+#   prove_rstab   (LIVE_E=1) PASS, depth 40 (143277 s = 39 h 48 min,
+#                 boolector)
 #   prove_rsrc    (LIVE_E=0, rready free) PASS, depth 40 (6113 s)
 # PRE-FIX RTL (HEAD jet_prime_pair_fabric.sv md5 a51e38ab, flat md5 5eeec614
 # = the committed pre-fix flat byte for byte), the same tasks unchanged:
@@ -44,9 +44,8 @@ prove_l2_rpl
 #                 full environment too): slot 1, a CleanUnique due from step
 #                 7, loaded into cache 1's engine at step 8, not presented
 #                 until step 125 (118 cycles of cache 1 memory beats).  The
-#                 task as committed (abc bmc3, full environment): RUNNING
-#                 at hand-off (11:21, 3 h 12 min) on frame 126 of 128, no
-#                 output asserted through frame 125
+#                 task as committed (abc bmc3, full environment): FAIL,
+#                 asserted in frame 126 (29157 s; abc gives no trace)
 #                 and with the asserted bound lowered to 40 (-DB_RPL_OVR=40,
 #                 boolector, depth 60, scratch only): FAIL ap_l2_rpl step 48
 #                 (203 s) -- the starvation trace (harness header)
