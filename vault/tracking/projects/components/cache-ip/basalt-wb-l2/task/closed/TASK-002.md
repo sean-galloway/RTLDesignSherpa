@@ -1,7 +1,7 @@
 # TASK-002: move basalt's larger-cache FPGA testing to the Genesys2 with the gabbro DDR3 controller
 
 **Priority:** P2
-**Status:** active (2026-12-05)
+**Status:** closed (2026-12-18, the Micro Architect)
 **Owner:** TBD
 
 Filed 2026-12-04 at the Micro Architect's request.
@@ -187,3 +187,12 @@ builds, and A/B regions sized against them. The open question from the
 12-06 perf pass, whether the PRD default victim depth should move to 4, is
 settled by the 12-06 ruling that sizing knobs are ranges in the PRD (the
 value lives in the build; the rig builds victim 8).
+
+## Closed (2026-12-18)
+
+Closed by the Micro Architect. The rig (basalt at gabbro's EXT_AXI
+insertion point on the Genesys2, with a bypass build for the A/B), the
+larger-cache builds (256 KB / 8 ways and 512 KB / 16 ways, both closing
+100 MHz) and A/B regions sized to them are done and board-passed
+(be3c2fd2d). Results are in
+`projects/fpga-systems/Genesys2/cache-ip/basalt/build-gabbro/results/geom_2026-12-18/`.
