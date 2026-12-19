@@ -656,18 +656,28 @@ module formal_jet_prime_control_live (
             // fairness per slot: the AR within 4 cycles of the accept, the
             // done within 24 (three fills' bursts share one beat stream:
             // 8 + 8 + the CU's beat, plus the AR waits)
+`ifndef F_RSTALL
             as_ar_fair0: assume (!r_sl_busy[0] || r_sl_ar[0]
                 || (r_sl_age[0] < 5'd4)
                 || (fill_ar_done && (fill_ar_done_idx == 1'b0)));
+`endif
+`ifndef F_RSTALL
             as_ar_fair1: assume (!r_sl_busy[1] || r_sl_ar[1]
                 || (r_sl_age[1] < 5'd4)
                 || (fill_ar_done && (fill_ar_done_idx == 1'b1)));
+`endif
+`ifndef F_RSTALL
             as_done_fair0: assume (!r_sl_busy[0] || (r_sl_age[0] < 5'd24)
                 || (fill_done && (w_done_sl == 2'd0)));
+`endif
+`ifndef F_RSTALL
             as_done_fair1: assume (!r_sl_busy[1] || (r_sl_age[1] < 5'd24)
                 || (fill_done && (w_done_sl == 2'd1)));
+`endif
+`ifndef F_RSTALL
             as_done_fair2: assume (!r_sl_busy[2] || (r_sl_age[2] < 5'd24)
                 || (fill_done && (w_done_sl == SL_CU)));
+`endif
             // PassDirty is only meaningful for an RNSD done
             as_pd_scope: assume (!(fill_done && fill_pass_dirty)
                                  || (fill_done_cls == CLS_RNSD));
@@ -807,8 +817,12 @@ module formal_jet_prime_control_live (
 
     always @(posedge clk) begin
         if (rst_n) begin
+`ifndef F_RSTALL
             ap_age0: assert (!sh_vld[0] || (f_age0 < 8'd80));
+`endif
+`ifndef F_RSTALL
             ap_age1: assert (!sh_vld[1] || (f_age1 < 8'd80));
+`endif
         end
     end
 
@@ -900,8 +914,13 @@ module formal_jet_prime_control_live (
     end
 
     always @(posedge clk) begin
-        if (rst_n)
+        if (rst_n) begin
+`ifndef F_RSTALL
+            // fill beats count as progress here: with R held (F_RSTALL)
+            // the corner's bound is not a claim; the snoop's own bound is
             ap_corner: assert (f_corner_cnt < 8'd16);
+`endif
+        end
     end
 
     // =========================================================================

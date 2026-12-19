@@ -3,6 +3,9 @@ prove
 prove_pfg
 cover
 cover_pfg
+prove_rstall
+prove_rstall_pfg
+cover_rstall_pfg
 
 [options]
 prove: mode bmc
@@ -15,6 +18,24 @@ cover: mode cover
 cover: depth 80
 cover_pfg: mode cover
 cover_pfg: depth 80
+# onyx ISSUE-006 (2026-12-19): F_RSTALL drops all fill fairness -- the
+# fabric may hold the fill's R anywhere (before the first beat, between
+# beats).  The snoop bounds (ap_sn_wait_bounded < 25, ap_snoop_bounded,
+# ap_cw_*) must hold anyway; the fill residence and whole-request bounds
+# are not claims there.  Flats cceb6d88 / d31d95ee (pfg):
+#   prove_rstall      PASS depth 80 (31 s)
+#   prove_rstall_pfg  PASS depth 80 (30 s)
+#   cover_rstall_pfg  PASS (12 s): cp_rstall_snoop step 35 (a snoop granted
+#                     with the fill held >= 14 cycles, no beat landed),
+#                     cp_rstall_mid step 36 (the fill parked mid-line)
+#   MUTANT (scratch flat): no snoop grant in MISS_FILL (sn_fill_ok -> 0):
+#                     prove_rstall FAIL ap_sn_wait_bounded step 44 (5 s)
+prove_rstall: mode bmc
+prove_rstall: depth 80
+prove_rstall_pfg: mode bmc
+prove_rstall_pfg: depth 80
+cover_rstall_pfg: mode cover
+cover_rstall_pfg: depth 60
 
 [engines]
 # Engine: boolector, not the house-default z3 -- see l1_control.sby and
@@ -28,9 +49,20 @@ prove:     read_verilog -formal -sv amber_control_flat.v
 cover:     read_verilog -formal -sv amber_control_flat.v
 prove_pfg: read_verilog -formal -sv amber_control_flat_pfg.v
 cover_pfg: read_verilog -formal -sv amber_control_flat_pfg.v
-read -formal -sv formal_amber_control_live.sv
+prove_rstall:     read_verilog -formal -sv amber_control_flat.v
+prove_rstall_pfg: read_verilog -formal -sv amber_control_flat_pfg.v
+cover_rstall_pfg: read_verilog -formal -sv amber_control_flat_pfg.v
+prove:     read -formal -sv formal_amber_control_live.sv
+cover:     read -formal -sv formal_amber_control_live.sv
+prove_pfg: read -formal -sv formal_amber_control_live.sv
+cover_pfg: read -formal -sv formal_amber_control_live.sv
+prove_rstall:     read -formal -sv -DF_RSTALL formal_amber_control_live.sv
+prove_rstall_pfg: read -formal -sv -DF_RSTALL formal_amber_control_live.sv
+cover_rstall_pfg: read -formal -sv -DF_RSTALL formal_amber_control_live.sv
 prove_pfg: chparam -set F_PFG 1 formal_amber_control_live
 cover_pfg: chparam -set F_PFG 1 formal_amber_control_live
+prove_rstall_pfg: chparam -set F_PFG 1 formal_amber_control_live
+cover_rstall_pfg: chparam -set F_PFG 1 formal_amber_control_live
 prep -top formal_amber_control_live
 memory_map
 # sv2v keeps the RTL's elaboration-time $error guards as $print cells

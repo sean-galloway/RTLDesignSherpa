@@ -204,8 +204,16 @@ module formal_amber_control_live #(
         if (rst_n) begin
             as_fill_done_after_start: assume (!fill_done || f_fill_start_seen);
             as_fill_done_once: assume (!fill_done || !f_fill_done_seen);
+`ifndef F_RSTALL
             as_fill_done_fair: assume (!(f_fill_start_seen && !f_fill_done_seen)
                                        || (f_fill_wait < 12) || fill_done);
+`endif
+            // F_RSTALL (onyx ISSUE-006): no fill fairness at all.  The fabric
+            // may hold the fill's R without bound before its first beat, and
+            // between any two beats (onyx holds a slot's memory beats while
+            // its gather waits on PEER answers; an interleaving memory may
+            // park a burst mid-line).  The snoop bounds below must hold
+            // anyway: the answer never waits on this cache's own fill.
             as_fill_done_is_rlast: assume (!fill_done
                 || (f_no_data_fill ? (f_beat_count == 4'd0)
                                    : (f_beat_count == 4'd8)));
@@ -369,7 +377,11 @@ module formal_amber_control_live #(
         if (rst_n) begin
             ap_hit_run_bounded: assert (f_hitrd_res < 10);
             cp_hit_run_max: cover (f_hitrd_res == 9);
+`ifndef F_RSTALL
+            // F_RSTALL holds the fill unboundedly: its residence and the
+            // whole-request bound are not claims there
             ap_fill_bounded: assert (f_fill_res < 16);
+`endif
             ap_drain_bounded: assert (f_drain_res < 8);
             ap_victim_bounded: assert (f_victim_res < 12);
             ap_snoop_bounded: assert (f_snoop_res < 40);
@@ -433,11 +445,14 @@ module formal_amber_control_live #(
     end
 
     always @(posedge clk) begin
-        if (rst_n)
+        if (rst_n) begin
             // a clean-all request is exempt (see above: its length is the
             // number of Modified lines, unbounded with free tags)
+`ifndef F_RSTALL
             ap_txn_bounded: assert (!f_req_pending || f_req_maint_q
                                     || (f_txn_timer < 104));
+`endif
+        end
     end
 
     // ------------------------------------------------------------------
@@ -518,6 +533,17 @@ module formal_amber_control_live #(
             ap_sn_wait_bounded: assert (f_sn_wait < 25);
             cp_cw_len_max: cover (f_cw && (f_cw_len == 4'd5));
             cp_sn_wait_max: cover (f_sn_wait == 6'd24);
+`ifdef F_RSTALL
+            // non-vacuity: a snoop granted while the fill's R has been
+            // held >= 14 cycles (past the old 12-cycle window), with no
+            // beat landed, and with the fill parked mid-line
+            cp_rstall_snoop: cover (f_fill_start_seen && !f_fill_done_seen
+                                    && (f_beat_count == 4'd0) && (f_fill_wait >= 4'd14)
+                                    && ctrl_snoop_ready);
+            cp_rstall_mid:   cover (f_fill_start_seen && !f_fill_done_seen
+                                    && (f_beat_count >= 4'd2) && (f_beat_count <= 4'd6)
+                                    && (f_fill_wait >= 4'd14) && ctrl_snoop_ready);
+`endif
             cp_cw_held_snoop: cover (f_cw && snoop_req && (f_cw_len == 4'd4));
             cp_cw_store: cover (f_cw && ctrl_rsp_valid && (ctrl_state == 4'd4));
         end

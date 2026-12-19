@@ -30,7 +30,7 @@ FLAT_SV2V_FLAGS := --define=FORMAL --exclude=Assert
 FLAT_POST       := python3 ../specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param SETS=16 --param WAYS=2 --param LINE_BYTES=64 --param BUS_WIDTH=64 --param PF_GUARD=0 --param DATA_SYNC_READ=1 --param HIT_RUN_MAX=8 --param READ_FILL_E=0 --param BUS_ERR_EN=0 --module l1_control
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove prove-pfg prove-live cover cover-pfg cover-live all clean
+.PHONY: prove prove-pfg prove-live prove-rstall cover cover-pfg cover-live all clean
 
 all: prove prove-pfg prove-live cover cover-pfg cover-live
 
@@ -49,6 +49,10 @@ endif
 
 # bounded-liveness (no deadlock/livelock) -- model-free wrapper, BMC; the
 # _pfg tasks and the live covers (amber TASK-009) alongside
+# onyx ISSUE-006: the snoop bounds with the fill's R held anywhere
+prove-rstall: amber_control_flat.v amber_control_flat_pfg.v
+	sby -f amber_control_live.sby prove_rstall prove_rstall_pfg cover_rstall_pfg
+
 prove-live: amber_control_flat.v amber_control_flat_pfg.v
 	sby -f amber_control_live.sby prove prove_pfg
 
@@ -70,4 +74,6 @@ cover-pfg: amber_control_flat_pfg.v
 clean:
 	rm -rf amber_control_prove amber_control_cover amber_control_prove_pfg \
 	       amber_control_cover_pfg amber_control_live_prove \
-	       amber_control_live_prove_pfg amber_control_live_cover amber_control_live_cover_pfg
+	       amber_control_live_prove_pfg amber_control_live_cover amber_control_live_cover_pfg \
+	       amber_control_live_prove_rstall amber_control_live_prove_rstall_pfg \
+	       amber_control_live_cover_rstall_pfg

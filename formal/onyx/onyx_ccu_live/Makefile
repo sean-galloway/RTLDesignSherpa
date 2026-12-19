@@ -34,4 +34,4 @@ $(TASKS): onyx_ccu_flat.v
 	sby -f onyx_ccu_live.sby $@
 
 clean:
-	rm -rf $(addprefix onyx_ccu_live_,$(TASKS) ovt_abs_t1 ovt_mar_t1 ovt_rpl_t1 ovt_abs_t2 ovt_mar_t2 ovt_rpl_t2 cover_ovt_t1 cover_ovt_t2)
+	rm -rf $(addprefix onyx_ccu_live_,$(TASKS) ovt_abs_t1 ovt_mar_t1 ovt_rpl_t1 ovt_abs_t2 ovt_mar_t2 ovt_rpl_t2 cover_ovt_t1 cover_ovt_t2 prove_mf prove_mf_ilv cover_mf)

@@ -573,12 +573,16 @@ module formal_jet_control_live (
                 || ((r_flight_cls == CLS_CU) ? (r_beat_cnt == 4'd0)
                                              : (r_beat_cnt == 4'd8)));
             as_done_ar:    assume (!fill_done || r_ar_done_sh);
+`ifndef F_RSTALL
             as_done_fair:  assume (!r_eng_busy || (r_since_accept < 5'd15)
                                    || fill_done);
+`endif
             as_ar_scope: assume (!fill_ar_done
                                  || (r_eng_busy && !r_ar_done_sh));
+`ifndef F_RSTALL
             as_ar_fair:  assume (!r_eng_busy || r_ar_done_sh
                                  || (r_since_accept < 5'd4) || fill_ar_done);
+`endif
             as_pd_scope: assume (!(fill_done && fill_pass_dirty)
                                  || (r_flight_cls == CLS_RNSD));
         end
@@ -692,8 +696,12 @@ module formal_jet_control_live (
 
     always @(posedge clk) begin
         if (rst_n) begin
+`ifndef F_RSTALL
             ap_age0: assert (!sh_vld[0] || (f_age0 < 8'd112));
+`endif
+`ifndef F_RSTALL
             ap_age1: assert (!sh_vld[1] || (f_age1 < 8'd112));
+`endif
         end
     end
 
@@ -764,8 +772,13 @@ module formal_jet_control_live (
     end
 
     always @(posedge clk) begin
-        if (rst_n)
+        if (rst_n) begin
+`ifndef F_RSTALL
+            // fill beats count as progress here: with R held (F_RSTALL)
+            // the corner's bound is not a claim; the snoop's own bound is
             ap_corner: assert (f_corner_cnt < 8'd16);
+`endif
+        end
     end
 
     // =========================================================================

@@ -1253,3 +1253,29 @@ mask in a property.
 
 Case: formal/basalt/basalt_top_bounds, L_RS (ab_ow_svl, ab_ow_swcp,
 ab_ow_swc, ab_ow_swsum, ab_ow_swv, ab_ow_swk1), 2026-12-18.
+
+## Fairness on a shared channel counts handshakes, never cycles; per ID, or the solver starves one (2026-12-19)
+
+onyx ISSUE-006 asked whether onyx could deadlock against an interleaving
+memory. The first `F_MEM_ILV` model only kept F-mem's "some beat within E
+cycles while a read is outstanding". It failed on `DEFER_AR=1`, where no
+deadlock exists: memory kept serving three other IDs and parked one fill's
+burst mid-line for 40 cycles. That is starvation by the environment, not
+a defect. The fix is per-ID fairness, "an outstanding read is overtaken by
+at most K beats of other reads", and the counter must count **handshakes**.
+A cycle count ("each ID gets a beat within N cycles") would have pruned
+the real counterexample. In the `DEFER_AR=0` deadlock, memory presents a
+beat it must hold (AXI) and onyx never takes it, so no cycle-based rule
+can be met and the solver discards the trace as inadmissible. Counting
+handshakes leaves a stalled channel admissible, so the deadlock stays
+reachable and showed up at step 47.
+
+Rule: a fairness assumption over a channel the DUT can stall must count
+the environment's own completed transfers, not elapsed time. Run the
+property once on a configuration known to be deadlock-free (here
+`DEFER_AR=1`) before trusting its failure on the suspect one.
+
+The cache side's counterpart is to drop the fill fairness altogether
+(`-DF_RSTALL`, amber / jet / jet-prime `prove_rstall`), so a snoop bound
+holds however the fabric moves R. A watchdog that counts fill beats as
+"progress" (jet's `ap_corner`) is not a snoop claim and is dropped there.

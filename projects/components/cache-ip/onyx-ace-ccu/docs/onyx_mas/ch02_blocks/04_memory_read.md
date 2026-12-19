@@ -186,7 +186,17 @@ else                                       -> held (mem_rready low)
   discarded.
 - **Hold:** the gather is not complete (only possible with `DEFER_AR = 0`).
   The memory R channel stalls for the bounded remainder of the slowest
-  peer's service; with idle peers it does not happen.
+  peer's service; with idle peers it does not happen. The bound needs each
+  peer to answer its snoop without waiting on its own reads, which
+  IHI0022E C6.6.1 requires of an ACE master. The interconnect may hold AR
+  progress behind snoops, and amber, jet and jet-prime are proven to
+  answer with their fill's R held anywhere. A cache that withheld the
+  answer until its own fill completed would deadlock here behind a memory
+  that interleaves read bursts. Memory presents another slot's beat and
+  must hold it. onyx holds that beat for the gather. The gather waits on
+  the cache, and the cache's remaining beats are queued behind the held
+  one. This is the onyx ISSUE-006 counterexample (`prove_mf_ilv`), and
+  basalt below onyx (rig SEL 6) interleaves. `DEFER_AR = 1` has no hold.
 - **No read outstanding:** `live` requires the slot to have a read issued
   and undrained. A beat for anything else is a memory fault: it is held,
   never routed, and the simulation check names it

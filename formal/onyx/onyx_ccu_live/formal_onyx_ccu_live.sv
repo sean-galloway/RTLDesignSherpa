@@ -998,9 +998,11 @@ module formal_onyx_ccu_live #(
     reg [3:0]           q_nd    [0:NP-1];
     reg [7:0]           f_infl  [0:NP-1];
     reg [7:0]           f_last  [0:NP-1];
+    reg [7:0]           f_mid   [0:NP-1];
     always @(posedge clk) begin
         if (!rst_n) begin
             for (d = 0; d < NP; d = d + 1) begin
+                f_mid[d]  <= 8'd0;
                 q_cnt[d]  <= 3'd0;
                 q_line[d] <= '0;
                 q_nd[d]   <= 4'd0;
@@ -1026,6 +1028,9 @@ module formal_onyx_ccu_live #(
                 end
                 if (c_ar_hs[d]) f_infl[d][p3(c_arid, d)] <= 1'b1;
                 if (c_r_hs[d] && c_rlast[d]) f_last[d][p3(c_rid, d)] <= 1'b1;
+                // mid-fill (onyx ISSUE-006): a beat of the ID has landed and
+                // its last has not -- the caches' commit window
+                if (c_r_hs[d]) f_mid[d][p3(c_rid, d)] <= !c_rlast[d];
                 if (done_vld[d]) begin
                     f_infl[d][p3(c_coh_done_id, d)] <= 1'b0;
                     f_last[d][p3(c_coh_done_id, d)] <= 1'b0;
@@ -1221,6 +1226,21 @@ module formal_onyx_ccu_live #(
     reg [31:0] mr_data_d;
     reg [1:0] mr_resp_d;
     wire      mr_done = mr_hs && mem_rlast;
+    // F-mem-ilv: other reads' beats taken while read s is outstanding
+`ifndef K_ILV
+`define K_ILV 8
+`endif
+    localparam integer K_ILV = `K_ILV;
+    reg [4:0] f_movt [0:SLOTS-1];
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            for (s = 0; s < SLOTS; s = s + 1) f_movt[s] <= 5'd0;
+        end else begin
+            for (s = 0; s < SLOTS; s = s + 1)
+                if (!mo[s] || (mr_hs && (mr_slot == s))) f_movt[s] <= 5'd0;
+                else if (mr_hs && (f_movt[s] != 5'h1F)) f_movt[s] <= f_movt[s] + 5'd1;
+        end
+    end
     always @(posedge clk) begin
         if (!rst_n) begin
             mo <= 4'd0;  mbeat <= 8'd0;  mlen <= 8'd0;  wo <= 1'b0;
@@ -1261,7 +1281,16 @@ module formal_onyx_ccu_live #(
                     && (mem_rresp == mr_resp_d) && (mem_rlast == mr_last_d)));
             as_mb_outstanding: assume (!mem_bvalid || wo);
             // F-mem: in AR order (a narrowing of A-mem's free interleave)
+`ifndef F_MEM_ILV
             as_mr_inorder: assume (!mem_rvalid || ((mq_cnt != 3'd0) && (mr_slot == mq[1:0])));
+`else
+            // F-mem-ilv: bursts may interleave, but an outstanding read is
+            // overtaken by at most K_ILV beats of other reads.  Only
+            // handshakes count, so a stalled memory R (a held beat) never
+            // makes a trace inadmissible: a deadlock stays reachable.
+            for (s = 0; s < SLOTS; s = s + 1)
+                assume /* as_mr_ilv_fair */ (f_movt[s] < K_ILV);
+`endif
         end
     end
 
@@ -1399,8 +1428,18 @@ module formal_onyx_ccu_live #(
                                          && (line_of(pa(c_awaddr, d)) == sl_line(s))));
             end
             for (p = 0; p < NP; p = p + 1) begin
+`ifdef F_CW
+                // F-cw (onyx ISSUE-006): the caches' commit window.  amber
+                // TASK-009 / jet / jet-prime grant no snoop from a fill's
+                // first landed beat to its last, so while port p is
+                // mid-fill its responder may refuse AC and withhold CD/CR
+                // without bound; outside the window F-ac / F-snoop as before
+                assume /* as_f_ac */ (!s_acvalid[p] || s_acready[p] || (f_acs[p] < E) || (|f_mid[p]));
+                assume /* as_f_snoop */ ((sn_out[p] == 2'd0) || s_cdvalid[p] || s_crvalid[p] || (f_sng[p] < E) || (|f_mid[p]));
+`else
                 assume /* as_f_ac */ (!s_acvalid[p] || s_acready[p] || (f_acs[p] < E));
                 assume /* as_f_snoop */ ((sn_out[p] == 2'd0) || s_cdvalid[p] || s_crvalid[p] || (f_sng[p] < E));
+`endif
             end
             as_f_mar:  assume (!mem_arvalid || mem_arready || (f_mars < E));
             as_f_maw:  assume (!mem_awvalid || mem_awready || (f_maws < E));
@@ -2067,6 +2106,56 @@ module formal_onyx_ccu_live #(
             cp_l4_blocked:    cover (|w_l4blk);
             cp_io_ar_wait:    cover (f_l1io > 8'd8);
             cp_io_aw_wait:    cover (f_l4io > 8'd8);
+        end
+    end
+`endif
+
+    // ------------------------------------------------------------------
+    // MF (onyx ISSUE-006, the fabric half of N3 liveness): a cache that is
+    // mid-fill gets its fill's next beat within B_MF cycles.  With F_CW the
+    // responder of a mid-fill cache answers nothing, so MF is what bounds
+    // the commit window: if MF holds, F-cw collapses to F-snoop with E' =
+    // E + the window, and the L-bounds above apply at E'.  A counterexample
+    // is a deadlock: onyx holds the fill's beats behind a snoop answer the
+    // cache cannot give.  F_MEM_ILV lifts F-mem's in-order narrowing (AXI
+    // lets memory interleave read bursts across IDs).
+    // ------------------------------------------------------------------
+`ifndef B_MF
+`define B_MF 16
+`endif
+`ifdef P_MF
+    localparam int B_MF = `B_MF;
+    reg [6:0] f_mfw [0:NP-1];
+    reg [NP-1:0] w_mf_hs;
+    always @(*) begin
+        for (d = 0; d < NP; d = d + 1)
+            w_mf_hs[d] = c_r_hs[d] && f_mid[d][p3(c_rid, d)];
+    end
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            for (d = 0; d < NP; d = d + 1) f_mfw[d] <= 7'd0;
+        end else begin
+            for (d = 0; d < NP; d = d + 1)
+                f_mfw[d] <= ((|f_mid[d]) && !w_mf_hs[d])
+                            ? f_mfw[d] + (f_mfw[d] != 7'h7F) : 7'd0;
+        end
+    end
+    always @(posedge clk) begin
+        if (f_live) begin
+            for (d = 0; d < NP; d = d + 1)
+                assert /* ap_mf_beat */ (f_mfw[d] < B_MF);
+        end
+    end
+    always @(posedge clk) begin
+        if (f_live) begin
+            // non-vacuity: a mid-fill cache with a snoop outstanding that
+            // it is withholding (the F-cw case), and a mid-fill wait
+            cp_mf_cw:   cover ((|f_mid[0]) && (sn_out[0] != 2'd0) && !s_crvalid[0] && (f_sng[0] > E));
+            cp_mf_wait: cover ((f_mfw[0] >= 7'd4) || (f_mfw[1] >= 7'd4));
+`ifdef F_MEM_ILV
+            // the memory really interleaves: a read overtaken by two beats
+            cp_mf_ilv:  cover ((f_movt[0] >= 5'd2) || (f_movt[1] >= 5'd2) || (f_movt[2] >= 5'd2) || (f_movt[3] >= 5'd2));
+`endif
         end
     end
 `endif

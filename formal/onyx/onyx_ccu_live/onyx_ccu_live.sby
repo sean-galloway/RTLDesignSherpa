@@ -18,6 +18,9 @@ ovt_mar_t2
 ovt_rpl_t2
 cover_ovt_t1
 cover_ovt_t2
+prove_mf
+prove_mf_ilv
+cover_mf
 
 [options]
 # --- hybrid-pick re-proof results (begin) ---
@@ -152,6 +155,39 @@ cover_ovt_t1: mode cover
 cover_ovt_t1: depth 90
 cover_ovt_t2: mode cover
 cover_ovt_t2: depth 120
+# --- onyx ISSUE-006 (2026-12-19): N3 fabric liveness, MF + the F-cw cache
+# model.  F_CW lets a responder withhold AC/CR without bound while its own
+# fill is mid-line (a first beat landed, not the last): a cache that waits
+# on its own read to answer a snoop.  No house cache does (amber, jet and
+# jet-prime answer with their fill's R held anywhere: the caches'
+# prove_rstall tasks), and IHI0022E C6.6.1 lets an interconnect hold AR
+# progress behind snoops, so such a cache is non-compliant.  These tasks
+# record what onyx does against one.  Flat md5 f35250fc (DEFER_AR=0);
+# DEFER_AR=1 runs used a scratch flat, md5 dbb87156, same recipe.
+#   cover_mf      PASS (6 s): cp_mf_cw step 8, cp_mf_ilv step 9,
+#                 cp_mf_wait step 11
+#   prove_mf_ilv  (F_MEM_ILV, K_ILV=8, B_MF=40, depth 72) DEFER_AR=0:
+#                 FAIL ap_mf_beat step 47 (63 s) -- DEADLOCK: from step 19
+#                 memory presents slot 3's beat and must hold it (AXI);
+#                 onyx holds it (slot 3's gather waits on cache 0's CR);
+#                 cache 0 is mid-fill on another slot, whose remaining
+#                 beats sit behind the held one, and withholds the CR.
+#                 Nothing moves for 28 cycles.  Same at B_MF=16 (step 23)
+#                 and without the K_ILV fairness (B_MF=40, step 47).
+#                 DEFER_AR=1 (no hold: the AR waits for the gather):
+#                 clean through step 52 at the stop (B_MF=40; stopped
+#                 after 27 min on step 53, past the DEFER_AR=0 failure);
+#                 without K_ILV it failed (step 48) by memory starving one
+#                 ID, which is why K_ILV exists.
+#   prove_mf      (in-order memory, B_MF=16, depth 48) DEFER_AR=0: clean
+#                 through step 32 at the stop (stopped after 40 min on
+#                 step 33; the interleaved counterexample fires at 23)
+prove_mf: mode bmc
+prove_mf: depth 48
+prove_mf_ilv: mode bmc
+prove_mf_ilv: depth 72
+cover_mf: mode cover
+cover_mf: depth 48
 
 [engines]
 cover: smtbmc boolector
@@ -173,6 +209,9 @@ ovt_mar_t2: abc bmc3
 ovt_rpl_t2: abc bmc3
 cover_ovt_t1: smtbmc boolector
 cover_ovt_t2: smtbmc boolector
+prove_mf: smtbmc boolector
+prove_mf_ilv: smtbmc boolector
+cover_mf: smtbmc boolector
 
 [script]
 read_verilog -formal -sv -mem2reg onyx_ccu_flat.v
@@ -195,6 +234,9 @@ ovt_mar_t2: read -formal -sv -DNP=2 -DLIVE_E=4 -DLIVE_T=2 -DP_L2OVT -DP_OVT_MAR 
 ovt_rpl_t2: read -formal -sv -DNP=2 -DLIVE_E=4 -DLIVE_T=2 -DP_L2OVT -DP_OVT_RPL formal_onyx_ccu_live.sv
 cover_ovt_t1: read -formal -sv -DNP=2 -DLIVE_E=4 -DLIVE_T=1 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 -DP_COVER_OVT formal_onyx_ccu_live.sv
 cover_ovt_t2: read -formal -sv -DNP=2 -DLIVE_E=0 -DLIVE_T=2 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 -DP_COVER_OVT formal_onyx_ccu_live.sv
+prove_mf: read -formal -sv -DNP=2 -DLIVE_E=0 -DLIVE_T=64 -DF_CW -DP_MF formal_onyx_ccu_live.sv
+prove_mf_ilv: read -formal -sv -DNP=2 -DLIVE_E=0 -DLIVE_T=64 -DF_CW -DF_MEM_ILV -DP_MF -DB_MF=40 formal_onyx_ccu_live.sv
+cover_mf: read -formal -sv -DNP=2 -DLIVE_E=0 -DLIVE_T=64 -DF_CW -DF_MEM_ILV -DP_MF formal_onyx_ccu_live.sv
 proc
 expose onyx_ccu/w:w_gathered onyx_ccu/w:r_dt onyx_ccu/w:r_pd onyx_ccu/w:r_abs_done onyx_ccu/w:r_iow onyx_ccu/w:w_cand_locked onyx_ccu/w:r_rr onyx_ccu/w:r_wstate onyx_ccu/w:r_aw_old onyx_ccu/w:w_wb_blocked onyx_ccu/w:r_iow_slot_vld onyx_ccu/w:r_iow_done onyx_ccu/w:r_ior_slot onyx_ccu/w:r_cr_left* onyx_ccu/w:r_iow_slot onyx_ccu/w:r_ar_taken onyx_ccu/w:r_nodata onyx_ccu/w:r_rpl_done onyx_ccu/w:r_mem_issued onyx_ccu/w:w_ac_all onyx_ccu/w:w_aw_younger onyx_ccu/w:r_rack onyx_ccu/w:r_ior_busy onyx_ccu/w:r_iow_busy onyx_ccu/w:r_dir* onyx_ccu/w:r_line* onyx_ccu/w:w_sni_head* onyx_ccu/w:w_cand_addr* onyx_ccu/w:r_snq* onyx_ccu/w:r_sni* onyx_ccu/w:w_absc_vld onyx_ccu/w:w_absc_slot onyx_ccu/w:r_abs_issued onyx_ccu/w:w_absc_elig onyx_ccu/w:r_w_sel onyx_ccu/w:r_w_slot onyx_ccu/w:r_wfly_line onyx_ccu/w:r_rpl_vld onyx_ccu/w:r_rpl_slot* onyx_ccu/w:r_mar_vld
 prep -top formal_onyx_ccu_live

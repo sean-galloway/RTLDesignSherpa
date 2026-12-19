@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-- **ISSUE-006** ([page](open/ISSUE-006.md)) — N3 liveness: a snoop answer against a fabric that holds R behind the snoop is unproven (needs a fabric model). Filed 2026-12-14 from the N3 ruling.
+- **ISSUE-006** ([page](open/ISSUE-006.md)) — N3 liveness: a snoop answer against a fabric that holds R behind the snoop is unproven. Filed 2026-12-14 from the N3 ruling. **2026-12-19:** assume-guarantee split done: every cache proven to answer with its fill R held anywhere (prove_rstall); onyx DEFER_AR=0 deadlocks only against a cache that breaks IHI0022E C6.6.1 (prove_mf_ilv trace); E-scale gap recorded; close recommended, awaiting the Micro Architect.
 
 ## Active
 
