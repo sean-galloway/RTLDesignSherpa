@@ -60,6 +60,10 @@ _AB = _rigb_seq("seq_basalt_ab")
 DEFAULT_REGIONS, DEFAULT_DEPTHS = _AB.DEFAULT_REGIONS, _AB.DEFAULT_DEPTHS
 DEFAULT_ID_MODES, DEFAULT_SEED = _AB.DEFAULT_ID_MODES, _AB.DEFAULT_SEED
 DEFAULT_MON_CLASSES = _AB.DEFAULT_MON_CLASSES
+# regions accepted by --regions but not run by default: the larger-cache
+# builds' fit and over-capacity sizes (basalt TASK-002; 2m is 32768 lines,
+# inside the chargen's 16-bit txn_count)
+EXTRA_REGIONS = [("512k", 8192), ("2m", 32768)]
 
 
 def build_runner() -> SequenceRunner:
@@ -113,7 +117,8 @@ def main(argv=None) -> int:
     ap.add_argument("--no-leveling", action="store_true",
                     help="neither apply nor run leveling (reads are then meaningless)")
     ap.add_argument("--regions", default=",".join(r for r, _ in DEFAULT_REGIONS),
-                    help="basalt_ab regions, from " + ",".join(r for r, _ in DEFAULT_REGIONS))
+                    help="basalt_ab regions, from "
+                    + ",".join(r for r, _ in DEFAULT_REGIONS + EXTRA_REGIONS))
     ap.add_argument("--depths", default=",".join(str(d) for d in DEFAULT_DEPTHS),
                     help="basalt_ab read depths (the engine's max outstanding)")
     ap.add_argument("--id-modes", default=",".join(DEFAULT_ID_MODES),
@@ -145,7 +150,7 @@ def main(argv=None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         print(runner.catalog(), file=sys.stderr)
         return 2
-    known = dict(DEFAULT_REGIONS)
+    known = dict(DEFAULT_REGIONS + EXTRA_REGIONS)
     want = [r for r in args.regions.split(",") if r]
     unknown = [r for r in want if r not in known]
     if unknown:

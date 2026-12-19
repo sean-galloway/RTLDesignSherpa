@@ -142,3 +142,48 @@ the clean worktrees kept them out.
 Open from this pass: basalt ISSUE-006 (third write slot or slot-at-WLAST to
 reach 8 cycles a line), and whether the PRD default victim depth should move
 to 4 (the Micro Architect's call).
+
+## Larger caches (2026-12-18, Micro Architect: 512 KB / 16 ways and 256 KB / 8 ways)
+
+Results: `build-gabbro/results/geom_2026-12-18/README.txt`. No RTL change;
+the bitstreams were built at 6cdb4d8d3. Each build sets BASALT_CACHE_KB and
+BASALT_WAYS; the rest is t5v8 (MSHR 8, victim 8, 3 write slots, SPEC_EN 1).
+
+- **Sim first**, FULL from clean, 0 reruns:
+  - basalt component suite: 444 passed (32 new cells at 256/8 and 512/16 in
+    `test_basalt_top` and `test_basalt_parity`);
+  - Genesys2 rig cosim: 9 passed, including the new
+    `test_basalt_gabbro_geom` cells, built with the bitstreams' defines.
+- **Timing and cost**, with the clock uncertainty included:
+
+  | Build | WNS / WHS (ns) | basalt LUT / FF | BRAM tiles (of 445) |
+  |---|---|---|---|
+  | 128 KB / 8 (baseline) | +0.705 / +0.040 | 9,996 / 6,348 | 76 |
+  | 256 KB / 8 | +0.821 / +0.047 | 10,342 / 6,621 | 140 |
+  | 512 KB / 16 | +0.652 / +0.038 | 11,562 / 6,813 | 272 |
+
+  The 512 KB worst path is the lookup line to the LRU rank LUTRAM (10
+  levels, 88% route).
+- **Board**, one session: base, 256, 512, base again. Each run covered 42
+  rows: regions 16k to 2m (512k and 2m newly accepted by `run_basalt_ab.py`),
+  depths 1/4/16, both ID modes. All passed, with 0 failed rows and 0
+  mismatched beats. base and base2 are cycle-identical on every pass basalt
+  serves alone. Passes that reach DRAM move by up to 0.27% (the refresh
+  phase).
+- **What the larger caches do:**
+  - A fitting region gives the same basalt / bypass ratio at every
+    geometry: 0.61 at depth 1, about 0.90 at depth 4, 1.00 at depth 16,
+    0.53 with a fixed ID. Each larger cache moves the next region into that
+    regime: 256k at 256 KB, 512k at 512 KB.
+  - Over capacity, rd2 is unchanged across geometries (1.22 / 1.23 / 1.05).
+  - Over capacity, the whole sequence gets a few percent worse with a
+    larger cache (1m d4: 1.16 / 1.18 / 1.21), all of it in rd1. The write
+    pass leaves a cache-full of dirty lines, and rd1 writes them back
+    between its fills (TASK-007's interleaved write-back cost, about 3.7
+    cycles each).
+
+Every scope item of this task is now done: the rig, the larger-cache
+builds, and A/B regions sized against them. The open question from the
+12-06 perf pass, whether the PRD default victim depth should move to 4, is
+settled by the 12-06 ruling that sizing knobs are ranges in the PRD (the
+value lives in the build; the rig builds victim 8).

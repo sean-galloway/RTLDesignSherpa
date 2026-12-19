@@ -36,6 +36,9 @@ than basalt); full doubles the fitting region. FULL also runs
 test_basalt_gabbro_victim (basalt TASK-007): the 192 KB region at read depths
 1 and 4, one cell per gabbro setting in gabbro_cfgs.py (address hash, read
 priority), rows named <row>_<setting>.
+FULL also runs test_basalt_gabbro_geom (basalt TASK-002): the larger-cache
+bitstreams' geometry (256 KB / 8 ways, 512 KB / 16 ways), each with a region
+that fits and one twice the cache, at read depth 4.
 """
 
 from __future__ import annotations
@@ -113,8 +116,16 @@ LEVELS = {
     # basalt TASK-007: the over-capacity region alone, at read depths 1 and 4,
     # one cell per gabbro setting (TEST_MC_CFG, gabbro_cfgs.py)
     "victim": {"regions": [("192k", 3072)], "depths": [1, 4]},
+    # basalt TASK-002's larger-cache bitstreams (BASALT_CACHE_KB / _WAYS), one
+    # region that fits and one twice the cache, at read depth 4
+    "k256w8": {"regions": [("192k", 3072), ("512k", 8192)], "depths": [4]},
+    "k512w16": {"regions": [("384k", 6144), ("1m", 16384)], "depths": [4]},
 }
-BASALT_BYTES = 128 * 1024        # basalt_top's default geometry (the PRD default)
+# the larger-cache cells' build geometry: (BASALT_CACHE_KB, BASALT_WAYS)
+GEOMS = {"k256w8": (256, 8), "k512w16": (512, 16)}
+# basalt's capacity in this build (the default geometry, 128 KB, unless the
+# cell sets TEST_BASALT_KB)
+BASALT_BYTES = int(os.environ.get("TEST_BASALT_KB", "128")) * 1024
 
 
 def _sim_row_checks(row):
@@ -242,6 +253,12 @@ if os.environ.get("REG_LEVEL", "FUNC").upper() == "FULL":
     def test_basalt_gabbro_victim(request, mc_cfg):
         _run_rig("victim", mc_cfg)
 
+    # basalt TASK-002's larger-cache builds: the bitstreams' BASALT_CACHE_KB /
+    # BASALT_WAYS defines, at the board's other defaults
+    @pytest.mark.parametrize("geom", list(GEOMS))
+    def test_basalt_gabbro_geom(request, geom):
+        _run_rig(geom)
+
 
 def _run_rig(level, mc_cfg=""):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
@@ -261,6 +278,11 @@ def _run_rig(level, mc_cfg=""):
         "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
         "RESULT_JSON": os.path.join(log_dir, f"{tag}_result.json"),
     }
+    geom_defs = []
+    if level in GEOMS:
+        kb, ways = GEOMS[level]
+        extra_env["TEST_BASALT_KB"] = str(kb)
+        geom_defs = [f"+define+BASALT_CACHE_KB={kb}", f"+define+BASALT_WAYS={ways}"]
     compile_args = [
         "+define+USE_ASYNC_RESET",
         FIELD_COMBO_VLT, "-Wno-UNUSED", "-Wno-UNDRIVEN", "-Wno-WIDTH",
@@ -268,7 +290,7 @@ def _run_rig(level, mc_cfg=""):
         "-Wno-UNUSEDSIGNAL", "-Wno-VARHIDDEN", "-Wno-IMPLICIT",
         "-Wno-CASEOVERLAP", "-Wno-MODDUP", "-Wno-PINMISSING",
         "-Wno-fatal", "-Werror-MULTIDRIVEN",
-    ]
+    ] + geom_defs
     run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,
         toplevel=dut_name, module=module, testcase="cocotb_test_basalt_gabbro",
         sim_build=sim_build, simulator="verilator", extra_env=extra_env,

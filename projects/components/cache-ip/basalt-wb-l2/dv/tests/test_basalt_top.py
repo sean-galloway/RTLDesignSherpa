@@ -13,6 +13,10 @@ FUNC:  + the formal geometry (2 KB / 2 ways: 16 sets) at MSHR {1, 2} x
          exactly; drops past the drop counter's saturating ceiling)
 FULL:  geometry {2 KB/2, 32 KB/4, 128 KB/8} x MSHR {1, 2, 8, 16} x
          VICTIM {1, 2, 4} x policy {LRU, FIFO, RANDOM} at the stress profile
+Larger caches (TASK-002, the Genesys2 builds): FUNC runs 256 KB / 8 ways
+and 512 KB / 16 ways at the board's MSHR 8, VICTIM 8, three write slots and
+mode 1; FULL sweeps both x MSHR {2, 16} x VICTIM {1, 8} x the three
+policies at three write slots.
 
 Speculation (basalt TASK-006): a cell's `sp` is cfg_spec_mode in a SPEC_EN
 build (1 predicted, 2 always, 3 predicted on misses alone); 0 builds without
@@ -92,7 +96,12 @@ def generate_params():
                    _cell(2, 2, 2, 2, 'random', 'stress', 'func', sp=2),
                    _cell(32, 4, 8, 2, 'lru', 'fast', 'func', sp=1),
                    _cell(128, 8, 8, 4, 'lru', 'stress', 'func', '', 3, sp=2),
-                   _cell(2, 2, 8, 2, 'lru', 'fast', 'func', '0.15', sp=2)]
+                   _cell(2, 2, 8, 2, 'lru', 'fast', 'func', '0.15', sp=2),
+                   # the larger-cache board builds (TASK-002): 256 KB / 8 ways
+                   # and the PRD maximum 512 KB / 16 ways, at the board's
+                   # MSHR 8, victim 8, 3 write slots, spec mode 1
+                   _cell(256, 8, 8, 8, 'lru', 'stress', 'func', '', 3, sp=1),
+                   _cell(512, 16, 8, 8, 'lru', 'stress', 'func', '', 3, sp=1)]
     if reg_level == 'FUNC':
         return func
     full = [_cell(kb, w, m, v, p, 'stress', 'full')
@@ -103,6 +112,9 @@ def generate_params():
                                                  ('lru', 'random'), (3, 4))]
     full += [_cell(kb, w, m, v, 'lru', 'stress', 'full', sp=2)
              for (kb, w), m, v in product(((2, 2), (32, 4), (128, 8)), (1, 2, 8, 16), (1, 2, 4))]
+    full += [_cell(kb, w, m, v, p, 'stress', 'full', '', 3)
+             for (kb, w), m, v, p in product(((256, 8), (512, 16)), (2, 16), (1, 8),
+                                             ('lru', 'fifo', 'random'))]
     return func + full
 
 

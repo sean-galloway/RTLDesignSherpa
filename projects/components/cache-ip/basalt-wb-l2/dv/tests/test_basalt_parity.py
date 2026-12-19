@@ -10,7 +10,7 @@ FUNC:  + strided_8k and walk_16k x {LRU, FIFO, RANDOM} at 16 sets;
          thrash_32k, LRU, 32 KB / 4 ways
 FULL:  {seq_1k, strided_8k, walk_16k, thrash_32k} x {LRU, FIFO, RANDOM}
          x {2 KB / 2, 32 KB / 4, 128 KB / 8}; mix_100k x {LRU, FIFO,
-         RANDOM} at 128 KB / 8
+         RANDOM} at 128 KB / 8, 256 KB / 8 and 512 KB / 16
 """
 import json
 import os
@@ -68,6 +68,8 @@ def generate_params():
                                          ('lru', 'fifo', 'random'),
                                          ((2, 2), (32, 4), (128, 8)))]
     full += [('mix_100k', p, 128, 8, 'full') for p in ('lru', 'fifo', 'random')]
+    full += [('mix_100k', p, kb, w, 'full') for p in ('lru', 'fifo', 'random')
+             for kb, w in ((256, 8), (512, 16))]
     return func + full
 
 
